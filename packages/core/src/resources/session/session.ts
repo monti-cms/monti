@@ -50,8 +50,8 @@ async function deleteSession(input: z.infer<typeof tokenInput>, ctx: WriteContex
 	await ctx.db.deleteFrom("session").where("token_hash", "=", hashToken(input.token)).execute();
 }
 
-const get = defineRead({ input: tokenInput, run: getSession });
-const create = defineWrite({ input: signInInput, run: createSession });
-const remove = defineWrite({ input: tokenInput, run: deleteSession });
+const get = defineRead({ input: tokenInput, sensitive: true, run: getSession });
+const create = defineWrite({ input: signInInput, sensitive: true, run: createSession });
+const remove = defineWrite({ input: tokenInput, sensitive: true, run: deleteSession });
 
 export const session = { get, create, delete: remove };

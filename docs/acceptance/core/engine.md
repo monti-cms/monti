@@ -2,10 +2,10 @@
 
 | 기능 | 하는 일 | 주요 거절 |
 |---|---|---|
-| 직접 호출 | 읽기는 트랜잭션 없이, 쓰기는 트랜잭션·커밋·`onEvent` 통지 순으로 실행한다 | 입력 스키마 불일치 `BAD_REQUEST` |
-| `onEvent` | 커밋된 쓰기 이벤트를 구독자마다 독립된 값으로 비동기 격리 통지한다(해제 가능) | 구독자 오류가 커밋을 막지 않음, 이벤트로 보낼 입력·결과를 복사할 수 없으면 저장하지 않고 오류 |
-| `transaction` · `dryRun` | 여러 호출을 한 트랜잭션으로 묶거나(`transaction`), 쓰기만 시험 실행 후 롤백(`dryRun`)한다. 콜백은 두 번째 인자로 그 트랜잭션의 DB(`trx`)를 받는다 | DB 고유 제약 위반(`23505`) `CONFLICT`, 콜백이 잡아도 DB 오류면 실패(`trx`로 직접 실행한 쿼리의 오류 포함), 콜백이 기다리지 않은 쓰기가 있으면 실패하고 아무것도 저장하지 않음 |
-| `plugins` · `spec` | 플러그인 작업·이벤트를 연결하고 모든 Operation의 이름·종류·JSON Schema를 반환한다 | 중복 경로·`monti` 최상위 메서드 이름(`spec`, `transaction`, `dryRun`, `onEvent`, `withStoredKey`) 충돌 시 `CONFLICT` |
+| 직접 호출 | 읽기는 트랜잭션 없이, 쓰기는 트랜잭션·커밋·`onEvent` 통지 순으로, 외부 효과(`effect`)는 트랜잭션 없이 실행 뒤 `onEvent` 통지 순으로 실행한다 | 입력 스키마 불일치 `BAD_REQUEST` |
+| `onEvent` | 커밋된 쓰기·성공한 외부 효과 이벤트를 구독자마다 독립된 값으로 비동기 격리 통지한다(해제 가능, `sensitive: true` 작업은 미통지) | 구독자 오류가 커밋을 막지 않음, 이벤트로 보낼 입력·결과를 복사할 수 없으면 저장하지 않고 오류 |
+| `transaction` · `dryRun` | 여러 호출을 한 트랜잭션으로 묶거나(`transaction`, 읽기·쓰기만 노출), 쓰기만 시험 실행 후 롤백(`dryRun`)한다. 콜백은 두 번째 인자로 그 트랜잭션의 DB(`trx`)를 받는다 | DB 고유 제약 위반(`23505`) `CONFLICT`, 콜백이 잡아도 DB 오류면 실패(`trx`로 직접 실행한 쿼리의 오류 포함), 콜백이 기다리지 않은 쓰기가 있으면 실패하고 아무것도 저장하지 않음 |
+| `plugins` · `spec` | 플러그인 작업·이벤트를 연결하고 모든 Operation의 이름·종류·민감 여부·JSON Schema를 반환한다 | 중복 경로·`monti` 최상위 메서드 이름(`spec`, `transaction`, `dryRun`, `onEvent`, `withStoredKey`) 충돌 시 `CONFLICT` |
 
 ---
 
@@ -38,6 +38,18 @@
 
 </details>
 
+<details>
+<summary><strong><code>ENG-OP-5</code></strong> 외부 효과 작업을 직접 호출하면 트랜잭션 없이 실행하고 끝난 뒤 이벤트를 통지한다</summary>
+
+- **전제**: 외부 효과 Operation(`defineEffect`)과 `onEvent` 구독자가 등록되어 있다
+- **행동**: 유효한 입력으로 해당 외부 효과 Operation을 호출한다
+- **결과**:
+  - `ENG-OP-5.1` 트랜잭션 없이(`ctx.db.isTransaction === false`) `run`이 실행된다
+  - `ENG-OP-5.2` `run`의 결과가 반환된다
+  - `ENG-OP-5.3` 실행이 끝난 뒤 `onEvent` 구독자가 `{ operation, input, output }`으로 호출된다
+
+</details>
+
 ### 경계 · 방어 검증
 
 <details>
@@ -64,6 +76,17 @@
 
 </details>
 
+<details>
+<summary><strong><code>ENG-OP-6</code></strong> 외부 효과 작업이 실행 중 실패하면 이벤트를 통지하지 않는다</summary>
+
+- **전제**: 실행 중 오류를 던지는 외부 효과 Operation(`defineEffect`)과 `onEvent` 구독자가 등록되어 있다
+- **행동**: 해당 외부 효과 Operation을 호출한다
+- **결과**:
+  - `ENG-OP-6.1` 오류가 던져진다
+  - `ENG-OP-6.2` `onEvent` 구독자가 호출되지 않는다
+
+</details>
+
 ## 2. 이벤트 구독 (`onEvent`)
 
 ### 핵심 요구사항
@@ -87,6 +110,17 @@
 - **행동**: 쓰기 Operation을 호출한다
 - **결과**:
   - `ENG-EVT-2.1` 해제한 구독자가 호출되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ENG-EVT-6</code></strong> 민감 작업은 성공해도 이벤트 구독자에게 통지하지 않는다</summary>
+
+- **전제**: `sensitive: true`가 붙은 쓰기 Operation과 외부 효과 Operation, `onEvent` 구독자가 등록되어 있다
+- **행동**: 두 작업을 직접 호출하고, 민감 쓰기 Operation은 `monti.transaction` 안에서도 호출한다
+- **결과**:
+  - `ENG-EVT-6.1` 세 호출 모두 정상 실행되어 결과를 반환한다
+  - `ENG-EVT-6.2` `onEvent` 구독자가 한 번도 호출되지 않는다
 
 </details>
 
@@ -187,6 +221,17 @@
 - **결과**:
   - `ENG-TX-9.1` 반환값에 쓰기 Operation이 추가한 행과 `trx`로 직접 추가한 행이 모두 들어 있다
   - `ENG-TX-9.2` 두 행 모두 롤백되어 DB에 남아 있지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ENG-TX-12</code></strong> 외부 효과 작업은 트랜잭션과 시험 실행 안에서 부를 수 없다</summary>
+
+- **전제**: 읽기·쓰기·외부 효과 Operation이 각각 하나씩 등록되어 있다
+- **행동**: `monti.transaction` 콜백의 `tx`와 `monti.dryRun` 콜백의 `tx`를 확인한다
+- **결과**:
+  - `ENG-TX-12.1` `transaction`의 `tx`에 외부 효과 Operation이 노출되지 않는다
+  - `ENG-TX-12.2` `dryRun`의 `tx`에 외부 효과 Operation이 노출되지 않는다
 
 </details>
 
@@ -292,14 +337,15 @@
 ## 5. 명세 (`spec`)
 
 <details>
-<summary><strong><code>ENG-SPEC-1</code></strong> 명세는 엔진의 모든 Operation을 이름, 읽기·쓰기 구분, 입력 JSON Schema로 나열한다</summary>
+<summary><strong><code>ENG-SPEC-1</code></strong> 명세는 엔진의 모든 Operation을 이름, 종류, 민감 여부, 입력 JSON Schema로 나열한다</summary>
 
-- **전제**: 읽기 Operation 하나(입력: 문자열 `id`와 선택 문자열 `locale`)와 쓰기 Operation 하나를 가진 리소스, 같은 리소스에 쓰기 Operation을 더하는 플러그인이 등록되어 있다
+- **전제**: 읽기 Operation 하나(입력: 문자열 `id`와 선택 문자열 `locale`), 쓰기 Operation 하나, `sensitive: true`인 외부 효과 Operation 하나를 가진 리소스와, 같은 리소스에 쓰기 Operation을 더하는 플러그인이 등록되어 있다
 - **행동**: `monti.spec()`을 실행한다
 - **결과**:
   - `ENG-SPEC-1.1` Operation마다 `{ name, kind, input }` 하나씩이고 `name`은 `<resource>.<action>` 키 경로이다
-  - `ENG-SPEC-1.2` `kind`가 읽기 Operation은 `"read"`, 쓰기 Operation은 `"write"`이다
+  - `ENG-SPEC-1.2` `kind`가 읽기는 `"read"`, 쓰기는 `"write"`, 외부 효과는 `"effect"`이다
   - `ENG-SPEC-1.3` 읽기 Operation의 `input`이 `id`는 필수 문자열, `locale`은 선택 문자열인 객체의 JSON Schema이다
   - `ENG-SPEC-1.4` 플러그인이 더한 Operation도 포함된다
+  - `ENG-SPEC-1.5` `sensitive: true`인 Operation만 명세에 `sensitive: true`가 포함된다
 
 </details>

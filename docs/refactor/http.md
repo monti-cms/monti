@@ -88,7 +88,7 @@ export function createHttpHandler(monti: Monti, options?: HttpHandlerOptions): H
 - **`?dryRun`과 쓰기 요청 쿼리 보호**:
   - 쿼리에서 `dryRun`은 예약 파라미터로 소비하며 Operation 입력 객체에 넘기지 않는다.
   - `dryRun=true`이면 쓰기(`kind === "write"`) Operation을 `monti.dryRun((tx) => tx[resource][action](input))`으로 실행한다.
-  - 읽기(`kind === "read"`) Operation에 `dryRun=true`를 붙이면 `400 BAD_REQUEST`로 거절한다.
+  - 쓰기가 아닌(`kind !== "write"`, 즉 읽기·외부 효과) Operation에 `dryRun=true`를 붙이면 `400 BAD_REQUEST`로 거절한다.
   - `dryRun=false`는 일반 실행으로 취급하고, `true`/`false` 외의 값이나 `dryRun` 중복 지정은 `400 BAD_REQUEST`로 거절한다.
   - 쓰기 메서드(`POST`, `PATCH`, `DELETE`) 요청에 `dryRun` 외의 쿼리 키(`dryrun`, `dry_run`, `locale` 등)가 하나라도 들어 있으면 실수 실행을 막기 위해 `400 BAD_REQUEST`로 거절한다.
 - **쿼리 파라미터 변환 (`GET`)**:
@@ -172,7 +172,7 @@ export function createHttpHandler(monti: Monti, options?: HttpHandlerOptions): H
 
 | 오류 원인 | HTTP 상태 | `error.code` |
 |---|---|---|
-| `MontiError("BAD_REQUEST")` / 잘못된 JSON·`Content-Type`·쿼리·인코딩·읽기 `dryRun` | `400` | `"BAD_REQUEST"` |
+| `MontiError("BAD_REQUEST")` / 잘못된 JSON·`Content-Type`·쿼리·인코딩·읽기·외부 효과 `dryRun` | `400` | `"BAD_REQUEST"` |
 | `MontiError("UNAUTHORIZED")` / 미인증 요청 | `401` | `"UNAUTHORIZED"` |
 | `MontiError("FORBIDDEN")` | `403` | `"FORBIDDEN"` |
 | `MontiError("NOT_FOUND")` / 없는 경로·리소스 | `404` | `"NOT_FOUND"` |

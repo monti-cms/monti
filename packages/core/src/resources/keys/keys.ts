@@ -113,8 +113,8 @@ const remove = defineWrite({ input: idInput, run: deleteKey });
  * 작업만 쓴다. `withStoredKey`는 Operation이 아니어서 명세에 나오지 않고, 읽을 DB를 첫 인자로 받는다.
  */
 export function createKeys(services: KeyServiceDefinition[], secret?: string) {
-	const create = defineWrite({ input: createInput, run: createWith(secret) });
-	const update = defineWrite({ input: updateInput, run: updateWith(secret) });
-	const check = defineRead({ input: checkInput, run: checkWith(services, secret) });
+	const create = defineWrite({ input: createInput, sensitive: true, run: createWith(secret) });
+	const update = defineWrite({ input: updateInput, sensitive: true, run: updateWith(secret) });
+	const check = defineRead({ input: checkInput, sensitive: true, run: checkWith(services, secret) });
 	return { resource: { list, create, update, delete: remove, check }, withStoredKey: useStoredWith(secret) };
 }

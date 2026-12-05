@@ -145,7 +145,7 @@ it("HTTP-RUT-4 표준 동사 외의 고유 액션과 플러그인 액션을 이�
 		route(withPlugin, "POST", "/api/media/startUpload"),
 	]).toEqual([
 		{ name: "entries.publish", kind: "write", id: undefined },
-		{ name: "media.startUpload", kind: "write", id: undefined },
+		{ name: "media.startUpload", kind: "effect", id: undefined },
 	]);
 	// HTTP-RUT-4.2
 	expect(route(withPlugin, "POST", "/api/keys/check")).toEqual({ name: "keys.check", kind: "read", id: undefined });
@@ -288,14 +288,15 @@ it("HTTP-RUT-15 `GET` 쿼리에서 명세 타입으로 바꿀 수 없는 값은 
 	expect(parsed.input).toEqual({ limit: "abc", score: "", draft: "yes" });
 });
 
-it("HTTP-RUT-16 읽기 작업에 `?dryRun=true`를 붙이면 거절한다(`400`)", async () => {
+it("HTTP-RUT-16 읽기·외부 효과 작업에 `?dryRun=true`를 붙이면 거절한다(`400`)", async () => {
 	const results = await Promise.allSettled([
 		parse(core, "GET", "/api/entries?dryRun=true"),
 		parse(core, "POST", "/api/keys/check?dryRun=true"),
+		parse(core, "POST", "/api/media/startUpload?dryRun=true"),
 	]);
 	const codes = results.map((result) => (result.status === "rejected" ? result.reason.code : "통과"));
 	// HTTP-RUT-16.1
-	expect(codes).toEqual(["BAD_REQUEST", "BAD_REQUEST"]);
+	expect(codes).toEqual(["BAD_REQUEST", "BAD_REQUEST", "BAD_REQUEST"]);
 });
 
 it("HTTP-RUT-17 `dryRun` 값이 `true`나 `false`가 아니거나 두 번 이상 지정되면 거절한다(`400`)", async () => {

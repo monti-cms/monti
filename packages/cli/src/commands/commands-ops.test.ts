@@ -309,18 +309,22 @@ it("CLI-OPS-13 비대화형 터미널에서 필수 민감 필드가 빠지면 �
 	expect(stderr()).toMatch(/^\[BAD_REQUEST\] /);
 });
 
-it("CLI-OPS-14 읽기 작업에 `--dry-run`을 붙이면 DB를 열지 않고 사용법 오류로 거절한다", async () => {
+it("CLI-OPS-14 읽기·외부 효과 작업에 `--dry-run`을 붙이면 DB를 열지 않고 사용법 오류로 거절한다", async () => {
 	await writeProject(cwd);
-	const { io, stdout, stderr } = testIo(cwd);
+	const read = testIo(cwd);
+	const effect = testIo(cwd);
 
-	const code = await runCli(["folders", "list", "--scope", "posts", "--dry-run"], io);
+	const codes = [
+		await runCli(["folders", "list", "--scope", "posts", "--dry-run"], read.io),
+		await runCli(["media", "startUpload", "--mime_type", "image/png", "--size", "10", "--dry-run"], effect.io),
+	];
 
 	// CLI-OPS-14.1
-	expect(code).toBe(2);
+	expect(codes).toEqual([2, 2]);
 	// CLI-OPS-14.2
-	expect(stderr()).toMatch(/\S/);
+	expect([read.stderr(), effect.stderr()]).toEqual([expect.stringMatching(/\S/), expect.stringMatching(/\S/)]);
 	// CLI-OPS-14.3
-	expect(stdout()).toBe("");
+	expect([read.stdout(), effect.stdout()]).toEqual(["", ""]);
 });
 
 it("CLI-OPS-15 알 수 없는 명령은 사용법 오류로 거절한다", async () => {

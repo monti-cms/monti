@@ -9,7 +9,7 @@ import { initial } from "../db/migrations/0001-initial";
 import type { Database } from "../db/types";
 import { createMonti } from "./engine";
 import { MontiError } from "./errors";
-import { defineRead, defineWrite } from "./operation";
+import { defineEffect, defineRead, defineWrite } from "./operation";
 import type { Monti, MontiEvent, Plugin, ReadContext, WriteContext } from "./types";
 
 let testDb: TestDatabase;
@@ -138,6 +138,56 @@ it("ENG-OP-4 rolls back a write that fails while running and sends no event", as
 	expect(listener).not.toHaveBeenCalled();
 });
 
+/** 외부 효과 테스트의 입력: 보낼 알림의 대상. */
+const notifyInput = z.object({ to: z.string() });
+
+it("ENG-OP-5 외부 효과 작업을 직접 호출하면 트랜잭션 없이 실행하고 끝난 뒤 이벤트를 통지한다", async () => {
+	let inTransaction: boolean | undefined;
+	let notifiedWhileRunning: number | undefined;
+	const listener = vi.fn();
+	const send = defineEffect({
+		input: notifyInput,
+		run: async (input, ctx) => {
+			inTransaction = ctx.db.isTransaction;
+			notifiedWhileRunning = listener.mock.calls.length;
+			return { sent: input.to };
+		},
+	});
+	const monti = createMonti(db, { notices: { send } });
+	monti.onEvent(listener);
+	const input = { to: "editor@example.com" };
+
+	const output = await monti.notices.send(input);
+
+	// ENG-OP-5.1
+	expect(inTransaction).toBe(false);
+	// ENG-OP-5.2
+	expect(output).toEqual({ sent: input.to });
+	// ENG-OP-5.3
+	expect(listener).toHaveBeenCalledExactlyOnceWith({ operation: "notices.send", input, output });
+	// ENG-OP-5.3
+	expect(notifiedWhileRunning).toBe(0);
+});
+
+it("ENG-OP-6 외부 효과 작업이 실행 중 실패하면 이벤트를 통지하지 않는다", async () => {
+	const send = defineEffect({
+		input: notifyInput,
+		run: async () => {
+			throw new Error("외부 효과 실패");
+		},
+	});
+	const monti = createMonti(db, { notices: { send } });
+	const listener = vi.fn();
+	monti.onEvent(listener);
+
+	const call = monti.notices.send({ to: "editor@example.com" });
+
+	// ENG-OP-6.1
+	await expect(call).rejects.toThrow("외부 효과 실패");
+	// ENG-OP-6.2
+	expect(listener).not.toHaveBeenCalled();
+});
+
 it("ENG-EVT-1 keeps the write's result and the other subscribers when a subscriber fails", async () => {
 	const monti = createMonti(db, { folders: { create: defineWrite({ input: folderInput, run: insertFolder }) } });
 	monti.onEvent(() => {
@@ -169,6 +219,27 @@ it("ENG-EVT-2 does not notify a subscriber that was removed", async () => {
 	await monti.folders.create({ id: randomUUID(), name: "Photos" });
 
 	// ENG-EVT-2.1
+	expect(listener).not.toHaveBeenCalled();
+});
+
+it("ENG-EVT-6 민감 작업은 성공해도 이벤트 구독자에게 통지하지 않는다", async () => {
+	const create = defineWrite({ input: folderInput, sensitive: true, run: insertFolder });
+	const send = defineEffect({ input: notifyInput, sensitive: true, run: async (input) => ({ sent: input.to }) });
+	const monti = createMonti(db, { folders: { create }, notices: { send } });
+	const listener = vi.fn();
+	monti.onEvent(listener);
+	const first = { id: randomUUID(), name: "Photos" };
+	const second = { id: randomUUID(), name: "Videos" };
+
+	const outputs = [
+		await monti.folders.create(first),
+		await monti.notices.send({ to: "editor@example.com" }),
+		await monti.transaction((tx) => tx.folders.create(second)),
+	];
+
+	// ENG-EVT-6.1
+	expect(outputs).toEqual([{ id: first.id }, { sent: "editor@example.com" }, { id: second.id }]);
+	// ENG-EVT-6.2
 	expect(listener).not.toHaveBeenCalled();
 });
 
@@ -285,6 +356,21 @@ it("ENG-TX-3 shows only the writes in a dryRun callback, rolls them back and sen
 	expect(listener).not.toHaveBeenCalled();
 });
 
+it("ENG-TX-12 외부 효과 작업은 트랜잭션과 시험 실행 안에서 부를 수 없다", async () => {
+	const list = defineRead({ input: z.object({}), run: async () => [] });
+	const create = defineWrite({ input: folderInput, run: insertFolder });
+	const send = defineEffect({ input: notifyInput, run: async (input) => ({ sent: input.to }) });
+	const monti = createMonti(db, { folders: { list, create, send } });
+
+	const inTransaction = await monti.transaction(async (tx) => Object.keys(tx.folders));
+	const inDryRun = await monti.dryRun(async (tx) => Object.keys(tx.folders));
+
+	// ENG-TX-12.1
+	expect(inTransaction).toEqual(["list", "create"]);
+	// ENG-TX-12.2
+	expect(inDryRun).toEqual(["create"]);
+});
+
 it("ENG-PLG-1 connects a plugin's operations and onEvent to the engine", async () => {
 	const create = defineWrite({ input: folderInput, run: insertFolder });
 	const pluginListener = vi.fn();
@@ -328,31 +414,39 @@ it("ENG-PLG-2 rejects a plugin whose operation path is already taken", () => {
 	);
 });
 
-it("ENG-SPEC-1 lists every operation with its name, its kind and its input as JSON Schema", () => {
+/** ENG-SPEC-1의 엔진: 읽기·쓰기·민감한 외부 효과를 가진 리소스와, 같은 리소스에 쓰기를 더하는 플러그인. */
+function specMonti() {
 	const get = defineRead({
 		input: z.object({ id: z.string(), locale: z.string().optional() }),
 		run: async () => null,
 	});
 	const create = defineWrite({ input: folderInput, run: insertFolder });
+	const upload = defineEffect({ input: notifyInput, sensitive: true, run: async () => null });
 	const rename = defineWrite({ input: folderInput, run: insertFolder });
 	const plugin: Plugin = { name: "albums-plugin", operations: { albums: { rename } } };
-	const monti = createMonti(db, { albums: { get, create } }, [plugin]);
+	return createMonti(db, { albums: { get, create, upload } }, [plugin]);
+}
 
-	const spec = monti.spec();
+it("ENG-SPEC-1 명세는 엔진의 모든 Operation을 이름, 종류, 민감 여부, 입력 JSON Schema로 나열한다", () => {
+	const spec = specMonti().spec();
 	const named = (name: string) => spec.find((entry) => entry.name === name);
+	const keys = (name: string) => Object.keys(named(name) ?? {}).sort();
 
 	// ENG-SPEC-1.1
-	expect(spec.map((entry) => Object.keys(entry).sort())).toEqual([
-		["input", "kind", "name"],
-		["input", "kind", "name"],
-		["input", "kind", "name"],
-	]);
+	expect(["albums.get", "albums.create", "albums.rename"].map(keys)).toEqual(Array(3).fill(["input", "kind", "name"]));
 	// ENG-SPEC-1.1
-	expect(spec.map((entry) => entry.name).sort()).toEqual(["albums.create", "albums.get", "albums.rename"]);
+	expect(spec.map((entry) => entry.name).sort()).toEqual([
+		"albums.create",
+		"albums.get",
+		"albums.rename",
+		"albums.upload",
+	]);
 	// ENG-SPEC-1.2
-	expect(named("albums.get")?.kind).toBe("read");
-	// ENG-SPEC-1.2
-	expect(named("albums.create")?.kind).toBe("write");
+	expect(["albums.get", "albums.create", "albums.upload"].map((name) => named(name)?.kind)).toEqual([
+		"read",
+		"write",
+		"effect",
+	]);
 	// ENG-SPEC-1.3
 	expect(named("albums.get")?.input).toEqual({
 		$schema: "https://json-schema.org/draft/2020-12/schema",
@@ -362,6 +456,10 @@ it("ENG-SPEC-1 lists every operation with its name, its kind and its input as JS
 	});
 	// ENG-SPEC-1.4
 	expect(named("albums.rename")).toMatchObject({ name: "albums.rename", kind: "write" });
+	// ENG-SPEC-1.5
+	expect(keys("albums.upload")).toEqual(["input", "kind", "name", "sensitive"]);
+	// ENG-SPEC-1.5
+	expect(named("albums.upload")?.sensitive).toBe(true);
 });
 
 it("ENG-TX-4 turns a PostgreSQL unique violation in a write into CONFLICT and rolls it back", async () => {

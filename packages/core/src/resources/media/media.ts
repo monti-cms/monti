@@ -3,8 +3,8 @@ import { z } from "zod";
 import { lockFolderScope } from "../../db/locks";
 import type { MediaUsesTable } from "../../db/types";
 import { MontiError } from "../../engine/errors";
-import { defineRead, defineWrite } from "../../engine/operation";
-import type { ReadContext, StorageAdapter, WriteContext } from "../../engine/types";
+import { defineEffect, defineRead, defineWrite } from "../../engine/operation";
+import type { EffectContext, ReadContext, StorageAdapter, WriteContext } from "../../engine/types";
 import { uuidInput } from "../_shared/input";
 import {
 	addLooseFile,
@@ -31,8 +31,11 @@ const fileInfoInput = {
 
 const startUploadInput = z.object({ mime_type: z.string(), size: z.number().int().nonnegative().max(MAX_INTEGER) });
 
-/** 새 키로 업로드 티켓을 발급한다. 그 키는 `create`가 등록할 때까지 업로드 티켓으로 `loose_files`에서 기다린다. */
-async function startUpload(input: z.infer<typeof startUploadInput>, ctx: WriteContext) {
+/**
+ * 새 키로 업로드 티켓을 발급한다. 그 키는 `create`가 등록할 때까지 업로드 티켓으로 `loose_files`에서 기다린다. 티켓
+ * 발급은 롤백으로 되돌릴 수 없는 외부 효과라 엔진 트랜잭션 밖에서 실행한다.
+ */
+async function startUpload(input: z.infer<typeof startUploadInput>, ctx: EffectContext) {
 	const storage = storageOf(ctx);
 	const key = randomUUID();
 	const ticket = await storage.ticket(key, { mime: input.mime_type, size: input.size });
@@ -196,7 +199,7 @@ async function updateMany(input: z.infer<typeof updateManyInput>, ctx: WriteCont
 
 /** `media` 리소스: 스토리지에 올라간 파일과 그 파일 정보. */
 export const media = {
-	startUpload: defineWrite({ input: startUploadInput, run: startUpload }),
+	startUpload: defineEffect({ input: startUploadInput, sensitive: true, run: startUpload }),
 	create: defineWrite({ input: createInput, run: createMedia }),
 	list: defineRead({ input: listInput, run: listMedia }),
 	get: defineRead({ input: getInput, run: getMedia }),

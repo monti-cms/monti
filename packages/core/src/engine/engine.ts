@@ -20,10 +20,12 @@ import { withPlugins } from "./plugins";
 import { specsOf } from "./spec";
 import { createState } from "./state";
 import type {
+	EffectContext,
 	Monti,
 	MontiClient,
 	MontiEvent,
 	MontiState,
+	MontiTransactionClient,
 	MontiWriteClient,
 	Operation,
 	OperationSpec,
@@ -40,6 +42,8 @@ type State = ReturnType<typeof createState>;
 interface Runner {
 	/** What a read's `run` gets. */
 	context(): ReadContext;
+	/** 외부 효과의 `run`이 받는 것: 어느 러너에서든 엔진 트랜잭션 밖의 DB다. */
+	effectContext(): EffectContext;
 	/** Runs a write's `run` in a transaction: a new one for a direct call, the callback's own one inside a callback. */
 	write(run: (ctx: WriteContext) => Promise<unknown>): Promise<unknown>;
 	/** Takes a write's event: sent at once after a direct call's commit, queued inside a callback. */
@@ -64,7 +68,7 @@ export function createMonti<R extends ResourceTree>(
 	const events = createEvents();
 	const state = createState((initial ?? {}) as MontiState);
 	const tree = withPlugins(resources, plugins);
-	const client = buildClient(tree, "", directRunner(db, state, events.emit), true) as MontiClient<R>;
+	const client = buildClient(tree, "", directRunner(db, state, events.emit), DIRECT_KINDS) as MontiClient<R>;
 	function spec(): OperationSpec[] {
 		return specsOf(tree);
 	}
@@ -107,24 +111,24 @@ async function committed<T>(
 }
 
 function directRunner(db: Kysely<Database>, state: State, emit: (event: MontiEvent) => void): Runner {
-	function context(): ReadContext {
-		return state.readContext(db);
-	}
+	const context = state.readContext.bind(null, db);
 	function write(run: (ctx: WriteContext) => Promise<unknown>): Promise<unknown> {
 		return committed(db, state, (trx, stage) => run(stage.context(trx)));
 	}
 	function call<T>(work: () => Promise<T>): Promise<T> {
 		return work();
 	}
-	return { context, write, emit, call };
+	return { context, effectContext: context, write, emit, call };
 }
 
+/** 콜백의 러너. 외부 효과는 콜백의 클라이언트에 없지만, 러너는 엔진 트랜잭션 밖의 맥락(`effectContext`)도 그대로 든다. */
 function callbackRunner(
 	trx: Transaction<Database>,
 	stage: Stage,
 	queue: MontiEvent[],
 	aborts: unknown[],
 	work: CallbackWork,
+	effectContext: () => EffectContext,
 ): Runner {
 	function context(): ReadContext {
 		return stage.context(trx);
@@ -142,7 +146,7 @@ function callbackRunner(
 		work.open();
 		return work.track(run);
 	}
-	return { context, write, emit, abort, call };
+	return { context, effectContext, write, emit, abort, call };
 }
 
 /** 콜백이 기다리지 않은 작업이 있어 호출 전체를 실패시킬 때 던지는 오류의 메시지. */
@@ -277,7 +281,9 @@ function transactionOf<R extends ResourceTree>(
 	tree: ResourceTree,
 	emit: (event: MontiEvent) => void,
 ) {
-	return async function transaction<T>(fn: (tx: MontiClient<R>, trx: Transaction<Database>) => Promise<T>): Promise<T> {
+	return async function transaction<T>(
+		fn: (tx: MontiTransactionClient<R>, trx: Transaction<Database>) => Promise<T>,
+	): Promise<T> {
 		const queue: MontiEvent[] = [];
 		const aborts: unknown[] = [];
 		const work = callbackWork();
@@ -286,8 +292,9 @@ function transactionOf<R extends ResourceTree>(
 			state,
 			async (trx, stage) => {
 				const tracked = trackedTrx(trx, work);
-				const client = buildClient(tree, "", callbackRunner(tracked, stage, queue, aborts, work), true);
-				return runSettled(() => fn(client as MontiClient<R>, tracked), aborts, trx, work);
+				const runner = callbackRunner(tracked, stage, queue, aborts, work, state.readContext.bind(null, db));
+				const client = buildClient(tree, "", runner, TRANSACTION_KINDS);
+				return runSettled(() => fn(client as MontiTransactionClient<R>, tracked), aborts, trx, work);
 			},
 			work.assertAwaited,
 		);
@@ -301,19 +308,20 @@ class DryRunRollback extends Error {}
 
 /**
  * 쓰기만 보이는 콜백을 실제와 같이 실행한 뒤 롤백한다. 콜백은 그 트랜잭션의 DB(`trx`)도 받는다. `trx`는 직접 커밋할 수
- * 있는 트랜잭션이 아니라, 엔진이 끝을 정하는 트랜잭션이다. 쌓인 이벤트와 단계는 버린다. 단계의 저장소는 롤백으로 되돌릴
- * 수 없는 티켓 발급(`ticket`)과 삭제(`remove`)를 `BAD_REQUEST`로 거절한다. 롤백이 실패해도 단계의 차례는 넘긴다.
+ * 있는 트랜잭션이 아니라, 엔진이 끝을 정하는 트랜잭션이다. 쌓인 이벤트와 단계는 버린다. 롤백으로 되돌릴 수 없는 외부
+ * 효과는 콜백에 보이지 않는다. 롤백이 실패해도 단계의 차례는 넘긴다.
  */
 function dryRunOf<R extends ResourceTree>(db: Kysely<Database>, state: State, tree: ResourceTree) {
 	return async function dryRun<T>(fn: (tx: MontiWriteClient<R>, trx: Transaction<Database>) => Promise<T>): Promise<T> {
-		const stage = state.stage(true);
+		const stage = state.stage();
 		const aborts: unknown[] = [];
 		const work = callbackWork();
 		const outcome: { value?: T } = {};
 		try {
 			await db.transaction().execute(async (trx) => {
 				const tracked = trackedTrx(trx, work);
-				const client = buildClient(tree, "", callbackRunner(tracked, stage, [], aborts, work), false);
+				const runner = callbackRunner(tracked, stage, [], aborts, work, state.readContext.bind(null, db));
+				const client = buildClient(tree, "", runner, DRY_RUN_KINDS);
 				outcome.value = await runSettled(() => fn(client as MontiWriteClient<R>, tracked), aborts, trx, work);
 				work.assertAwaited();
 				throw new DryRunRollback();
@@ -327,13 +335,30 @@ function dryRunOf<R extends ResourceTree>(db: Kysely<Database>, state: State, tr
 	};
 }
 
-function buildClient(tree: ResourceTree, prefix: string, runner: Runner, reads: boolean): Record<string, unknown> {
+type Kind = Operation["kind"];
+
+/** 직접 호출에 보이는 작업: 모두. */
+const DIRECT_KINDS: readonly Kind[] = ["read", "write", "effect"];
+
+/** `transaction` 콜백에 보이는 작업: 롤백으로 되돌릴 수 없는 외부 효과를 뺀 읽기와 쓰기. */
+const TRANSACTION_KINDS: readonly Kind[] = ["read", "write"];
+
+/** `dryRun` 콜백에 보이는 작업: 쓰기만. */
+const DRY_RUN_KINDS: readonly Kind[] = ["write"];
+
+/** `tree`의 작업 가운데 종류가 `kinds`에 드는 것만 `runner`로 부르는 클라이언트. 리소스는 그대로 둔다. */
+function buildClient(
+	tree: ResourceTree,
+	prefix: string,
+	runner: Runner,
+	kinds: readonly Kind[],
+): Record<string, unknown> {
 	return Object.fromEntries(
 		Object.entries(tree)
-			.filter(([, node]) => reads || !isOperation(node) || node.kind === "write")
+			.filter(([, node]) => !isOperation(node) || kinds.includes(node.kind))
 			.map(([key, node]) => {
 				const path = prefix === "" ? key : `${prefix}.${key}`;
-				return [key, isOperation(node) ? bind(node, path, runner) : buildClient(node, path, runner, reads)];
+				return [key, isOperation(node) ? bind(node, path, runner) : buildClient(node, path, runner, kinds)];
 			}),
 	);
 }
@@ -344,20 +369,9 @@ function bind(operation: Operation, path: string, runner: Runner): (input: unkno
 	};
 }
 
-/** 비밀번호·세션 토큰·외부 API 키 원문이 오가는 리소스: 이 리소스들의 쓰기는 구독자에게 통지하지 않는다. */
-const SILENT_RESOURCES = ["admin", "session", "keys"];
-
-/** 서명된 업로드 URL·헤더를 돌려주는 쓰기: 구독자에게 통지하지 않는다. */
-const SILENT_OPERATIONS = ["media.startUpload"];
-
-/** `path`의 Operation이 통지하지 않는 리소스에 속하거나 통지하지 않는 쓰기인지. */
-function isSilent(path: string): boolean {
-	return SILENT_RESOURCES.includes(path.split(".")[0]) || SILENT_OPERATIONS.includes(path);
-}
-
 /**
- * 구독자마다 사본으로 보낼 이벤트가 복사되는지 확인한다. 함수처럼 복사할 수 없는 값이 들어 있으면 커밋 전에 오류를 던져,
- * 이벤트가 조용히 빠지는 대신 쓰기를 만든 쪽이 바로 알게 한다.
+ * 구독자마다 사본으로 보낼 이벤트가 복사되는지 확인한다. 함수처럼 복사할 수 없는 값이 들어 있으면 오류를 던져(쓰기는
+ * 커밋 전에), 이벤트가 조용히 빠지는 대신 작업을 만든 쪽이 바로 알게 한다.
  */
 function assertCloneable(event: MontiEvent): void {
 	try {
@@ -370,21 +384,24 @@ function assertCloneable(event: MontiEvent): void {
 }
 
 /**
- * 읽기는 러너의 DB에서 실행한다. 쓰기는 러너의 트랜잭션에서 실행하고 그 이벤트를 러너에 넘기되, `admin`·`session`·`keys`
- * 리소스의 쓰기와 `media.startUpload`는 이벤트를 넘기지 않는다. 넘길 이벤트가 복사되지 않으면 커밋하지 않는다.
+ * 읽기는 러너의 DB에서 실행한다. 쓰기는 러너의 트랜잭션에서, 외부 효과는 엔진 트랜잭션 밖에서 실행하고 그 이벤트를 러너에
+ * 넘기되, `sensitive` 작업은 이벤트를 넘기지 않는다. 넘길 이벤트가 복사되지 않으면 쓰기는 커밋하지 않고 외부 효과는
+ * 통지하지 않고 던진다.
  */
 async function execute(operation: Operation, path: string, raw: unknown, runner: Runner): Promise<unknown> {
 	const input = parseInput(operation, raw);
 	if (operation.kind === "read") return operation.run(input, runner.context());
-	const silent = isSilent(path);
-	const output = await runner
-		.write(async (ctx) => {
-			const result = await operation.run(input, ctx);
-			if (!silent) assertCloneable({ operation: path, input, output: result });
-			return result;
-		})
-		.catch((error) => asAborted(error, runner));
-	if (!silent) runner.emit({ operation: path, input, output });
+	const notify = operation.sensitive !== true;
+	function checked(output: unknown): unknown {
+		if (notify) assertCloneable({ operation: path, input, output });
+		return output;
+	}
+	const running =
+		operation.kind === "effect"
+			? (async () => checked(await operation.run(input, runner.effectContext())))()
+			: runner.write(async (ctx) => checked(await operation.run(input, ctx)));
+	const output = await running.catch((error) => asAborted(error, runner));
+	if (notify) runner.emit({ operation: path, input, output });
 	return output;
 }
 

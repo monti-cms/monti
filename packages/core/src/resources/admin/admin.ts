@@ -48,7 +48,7 @@ async function updateAdmin(
 	return { id: current.id, email: input.email };
 }
 
-const create = defineWrite({ input: createInput, run: createAdmin });
-const update = defineWrite({ input: updateInput, run: updateAdmin });
+const create = defineWrite({ input: createInput, sensitive: true, run: createAdmin });
+const update = defineWrite({ input: updateInput, sensitive: true, run: updateAdmin });
 
 export const admin = { create, update };

@@ -42,9 +42,11 @@ export type {
 	TemplatesTable,
 } from "./db/types";
 export { MontiError } from "./engine/errors";
-export { defineRead, defineWrite } from "./engine/operation";
+export { defineEffect, defineRead, defineWrite } from "./engine/operation";
 export type {
 	CollectionSchema,
+	EffectContext,
+	EffectOperation,
 	ErrorCode,
 	FieldSchema,
 	KeyServiceDefinition,

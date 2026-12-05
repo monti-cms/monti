@@ -24,7 +24,7 @@
 - 스키마 검사, 개발 서버에서의 `monti.schema.ts`·`monti.config.ts` 파일 갱신.
 - 본문(리치 텍스트) JSON 구조 검증(`rich-text/`)과 미디어 사용처 색인(`resources/media/`).
 - 외부 서비스 키의 암호화 보관(`keys`).
-- 공개 호출(`monti.<resource>.<action>(input)`)과 Operation 명세(이름, 종류, 입력 JSON Schema).
+- 공개 호출(`monti.<resource>.<action>(input)`)과 Operation 명세(이름, 종류, 민감 여부, 입력 JSON Schema).
 
 **core가 하지 않는 일**
 - HTTP·쿠키·권한 입구(`next`), CLI 입출력과 마이그레이션 파일 생성 명령(`cli`), 관리 화면과 개인 보기 설정(`admin`), AI 대화·제안(`ai`), 콘텐츠 내보내기·가져오기, Markdown/MDX 변환(`mdx`), 본문 화면 렌더링(`rendering`, `blocks`), S3 등 저장소 어댑터 구현(`storage-s3`), SEO(`seo`).
@@ -33,9 +33,9 @@
 
 ### 3.1 정의
 
-- Operation은 `defineRead` 또는 `defineWrite`로 정의하고 리소스 객체 트리(`{ entries: { list, get, ... } }`)에 둔다. 키 경로(`entries.get`)가 곧 이름이다.
-- 속성은 **`input`**(Zod 스키마)과 **`run`**(`(input, ctx) => Promise<output>`) 둘뿐이다. 모든 입력이 선택인 Operation은 인자를 생략해 호출할 수 있다.
-- 읽기는 상태를 바꾸지 않는다. 쓰기는 항상 트랜잭션 안에서 실행된다.
+- Operation은 `defineRead`, `defineWrite`, `defineEffect`로 정의하고 리소스 객체 트리(`{ entries: { list, get, ... } }`)에 둔다. 키 경로(`entries.get`)가 곧 이름이다.
+- 필수 속성은 **`input`**(Zod 스키마)과 **`run`**(`(input, ctx) => Promise<output>`)이며, 비밀번호·토큰·API 키·서명된 업로드 URL 등 민감한 값이 오가는 작업은 선택 속성 **`sensitive: true`**를 붙인다. 모든 입력이 선택인 Operation은 인자를 생략해 호출할 수 있다.
+- 읽기는 상태를 바꾸지 않는다. 쓰기는 항상 트랜잭션 안에서 실행된다. 외부 효과(`effect`)는 DB 트랜잭션으로 롤백할 수 없는 외부 부수효과 작업으로, 트랜잭션 없이 실행되며 `transaction`·`dryRun`에서 노출되지 않는다.
 - 다른 쓰기가 참조할 수 있는 생성 액션(`folders.create`, `templates.create`, `media.create`, `entries.create`, `entries.duplicate`)은 선택 입력 `__preset_id`(UUID, 소문자로 저장)를 받아 앞뒤 쓰기를 한 트랜잭션에서 이을 수 있게 한다.
 
 ### 3.2 호출 방식
@@ -43,9 +43,10 @@
 | 호출 | 동작 |
 |---|---|
 | 읽기 `monti.a.b(input)` | 입력 검사 후 `run` 실행. 트랜잭션 없음. |
-| 쓰기 `monti.a.b(input)` | 입력 검사, 트랜잭션 시작, `run`, 커밋, 파일 반영(스키마·설정 변경 시), 이벤트 통지. |
-| `monti.transaction(async (tx, trx) => …)` | 콜백 안의 호출들이 한 트랜잭션을 공유한다. 커밋된 뒤 쌓인 이벤트를 호출 순서대로 통지한다. 실패하면 롤백하고 파일 쓰기와 이벤트는 일어나지 않는다. |
-| `monti.dryRun(async (tx, trx) => …)` | `tx`에는 쓰기만 보인다. 실제와 같이 실행한 뒤 마지막에 무조건 롤백한다. 파일 쓰기와 이벤트는 일어나지 않으며, 롤백할 수 없는 외부 티켓 발급·삭제(`storage.ticket`·`remove`)는 `BAD_REQUEST`로 거절한다. |
+| 쓰기 `monti.a.b(input)` | 입력 검사, 트랜잭션 시작, `run`, 커밋, 파일 반영(스키마·설정 변경 시), 이벤트 통지(`sensitive` 제외). |
+| 외부 효과 `monti.a.b(input)` | 입력 검사 후 트랜잭션 없이 `run` 실행. 성공 뒤 이벤트 통지(`sensitive` 제외). `transaction`·`dryRun`에서는 노출되지 않는다. |
+| `monti.transaction(async (tx, trx) => …)` | `tx`에는 읽기와 쓰기만 보인다(외부 효과 제외). 콜백 안의 호출들이 한 트랜잭션을 공유한다. 커밋된 뒤 쌓인 이벤트를 호출 순서대로 통지한다. 실패하면 롤백하고 파일 쓰기와 이벤트는 일어나지 않는다. |
+| `monti.dryRun(async (tx, trx) => …)` | `tx`에는 쓰기만 보인다(읽기·외부 효과 제외). 실제와 같이 실행한 뒤 마지막에 무조건 롤백한다. 파일 쓰기와 이벤트는 일어나지 않는다. |
 | `monti.withStoredKey({ id, service }, use)` | 서버 전용 메서드. 저장된 키의 복호화한 비밀값을 `use`에 넘기고 `use`의 결과를 돌려준다. Operation이 아니다. |
 
 - **트랜잭션 DB(`trx`)**: `transaction`과 `dryRun`의 콜백은 두 번째 인자로 그 트랜잭션의 Kysely DB(`Transaction<Database>`)를 받는다. 플러그인은 `trx`로 자기 테이블에 쓴 것을 `tx`의 Operation 쓰기와 함께 커밋하거나 함께 롤백한다. 인자를 하나만 받는 콜백은 그대로 동작한다 (소유자 승인 2026-11-23).
@@ -86,16 +87,16 @@ sequenceDiagram
 
 ### 3.3 이벤트 (`onEvent`)
 
-- 쓰기가 커밋된 직후 `{ operation, input, output }`을 구독자마다 독립된 값(사본)으로 통지해, 한 구독자가 받은 값을 바꿔도 호출자 반환값이나 다른 구독자에 영향을 주지 않는다. 읽기와 `dryRun`은 통지하지 않는다.
-- 비밀번호·세션 토큰·외부 API 키 원문·업로드 티켓(서명된 URL·헤더)이 구독자에게 새어 나가지 않도록 `admin`·`session`·`keys` 리소스의 쓰기와 `media.startUpload`는 `onEvent`로 통지하지 않는다.
-- 통지할 이벤트(`input`·`output`)에 함수처럼 복사할 수 없는 값이 있으면 커밋하지 않고 오류를 던진다. 이벤트가 조용히 빠지는 대신 쓰기를 만든 쪽이 바로 알게 한다 (소유자 승인 2026-11-23).
+- 쓰기가 커밋된 직후 또는 외부 효과(`effect`)가 성공한 직후 `{ operation, input, output }`을 구독자마다 독립된 값(사본)으로 통지해, 한 구독자가 받은 값을 바꿔도 호출자 반환값이나 다른 구독자에 영향을 주지 않는다. 읽기와 `dryRun`은 통지하지 않는다.
+- 비밀번호·세션 토큰·외부 API 키 원문·업로드 티켓(서명된 URL·헤더)이 구독자에게 새어 나가지 않도록, 그런 작업은 정의에 `sensitive: true`를 표시해 `onEvent`로 통지하지 않는다(코어 대상: `admin.create`·`admin.update`·`session.get`·`session.create`·`session.delete`·`keys.create`·`keys.update`·`keys.check`·`media.startUpload`).
+- 통지할 이벤트(`input`·`output`)에 함수처럼 복사할 수 없는 값이 있으면 쓰기는 커밋하지 않고, 외부 효과는 통지하지 않고 오류를 던진다. 이벤트가 조용히 빠지는 대신 작업을 만든 쪽이 바로 알게 한다 (소유자 승인 2026-11-23).
 - core는 통지만 발행하고 구독자 완료를 기다리지 않는다. 한 구독자의 실패가 커밋 결과나 다른 구독자의 통지에 영향을 주지 않게 격리해 호출한다.
 
 ### 3.4 오류 (`MontiError`)
 
 - 오류는 `MontiError` 하나로 통일하며 코드는 `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT` 다섯 가지다.
 - 입력 검사 실패는 `BAD_REQUEST`다.
-- 쓰기 중 발생하는 PostgreSQL 고유 제약 위반(`23505`, 중복 `id` 등)은 엔진이 `CONFLICT`로 변환한다. DB 쓰기 오류는 트랜잭션 자체를 중단시키므로 콜백이 잡아도 해당 `transaction`·`dryRun`은 끝에서 그 오류로 실패한다.
+- 쓰기·외부 효과 실행 중 발생하는 PostgreSQL 고유 제약 위반(`23505`, 중복 `id` 등)은 엔진이 `CONFLICT`로 변환한다. DB 쓰기 오류는 트랜잭션 자체를 중단시키므로 콜백이 잡아도 해당 `transaction`·`dryRun`은 끝에서 그 오류로 실패한다.
 - 이것은 의도한 동작이다: `monti.transaction` 안에서는 고유 제약 위반의 `CONFLICT`를 포함해 어떤 DB 오류든 트랜잭션 전체를 실패시킨다. 호출자가 `CONFLICT`를 잡고 같은 트랜잭션에서 이어 갈 수 없다 (소유자 승인 2026-11-23).
 
 ### 3.5 주요 타입 계약
@@ -117,6 +118,10 @@ export interface WriteContext extends ReadContext {
   setConfig: (config: Pick<MontiConfig, "name">) => Promise<void>; // 개발 서버가 아니면 FORBIDDEN
 }
 
+export interface EffectContext extends ReadContext {
+  db: Kysely<Database>; // 엔진 트랜잭션 밖에서 실행한다. 필요하면 안에서 직접 db.transaction()을 연다
+}
+
 export type ErrorCode = "BAD_REQUEST" | "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT";
 
 export class MontiError extends Error {
@@ -136,7 +141,7 @@ export interface MontiEvent<TInput = unknown, TOutput = unknown> {
 }
 
 export type Monti<R extends ResourceTree = ResourceTree> = MontiClient<R> & {
-  transaction<T>(fn: (tx: MontiClient<R>, trx: Transaction<Database>) => Promise<T>): Promise<T>;
+  transaction<T>(fn: (tx: MontiTransactionClient<R>, trx: Transaction<Database>) => Promise<T>): Promise<T>;
   dryRun<T>(fn: (tx: MontiWriteClient<R>, trx: Transaction<Database>) => Promise<T>): Promise<T>;
   onEvent(listener: (event: MontiEvent) => void | Promise<void>): () => void;
 };
@@ -153,7 +158,7 @@ export interface Migration {
 
 export interface Plugin<R extends ResourceTree = ResourceTree> {
   name: string;
-  operations?: Record<string, Record<string, ReadOperation<any, any> | WriteOperation<any, any>>>;
+  operations?: Record<string, Record<string, ReadOperation<any, any> | WriteOperation<any, any> | EffectOperation<any, any>>>;
   keyServices?: KeyServiceDefinition[];
   migrations?: Migration[];
   onEvent?: (event: MontiEvent, ctx: { monti: Monti<R> }) => void | Promise<void>;
@@ -405,7 +410,7 @@ packages/core/src/
 ├── engine/                     층 2: db, rich-text만 import한다
 │   ├── types.ts                [타입] 컨텍스트, Operation, Plugin, MontiConfig, Schema, StorageAdapter 등
 │   ├── errors.ts               [함수] MontiError
-│   ├── operation.ts            [함수] defineRead, defineWrite
+│   ├── operation.ts            [함수] defineRead, defineWrite, defineEffect
 │   ├── engine.ts               [함수] 직접 호출, transaction, dryRun
 │   ├── events.ts               [함수] onEvent 구독 및 통지
 │   ├── state.ts                [함수] 현재 schema·config 상태와 트랜잭션 사본 관리
@@ -436,7 +441,7 @@ packages/core/src/
 1. **`db/`**: 고정 테이블 마이그레이션, 마이그레이션 실행기, 컬렉션 테이블 동기화 받침.
 2. **`engine/`**: Operation 정의·실행, 트랜잭션, `dryRun`, 이벤트, 오류, 플러그인 조립.
 3. **`resources/`와 `rich-text/`**: 리소스별 Operation과 본문 검증.
-4. **공개 출구(`index.ts`)와 명세**: `startMonti`, `migrateMonti`, `coreMigrations`, `specOf`, `migrate`, `snapshotOf`, `planSchemaDiff`, `defineRead`·`defineWrite`, `MontiError`, `validateDoc`, `removeLooseFiles`와 Operation 명세.
+4. **공개 출구(`index.ts`)와 명세**: `startMonti`, `migrateMonti`, `coreMigrations`, `specOf`, `migrate`, `snapshotOf`, `planSchemaDiff`, `defineRead`·`defineWrite`·`defineEffect`, `MontiError`, `validateDoc`, `removeLooseFiles`와 Operation 명세.
 
 - **인수 조건(AC)**: 단계마다 `docs/acceptance/core/`에 1~2초 안에 읽히는 쉬운 문장으로 규칙 하나당 AC 하나씩 간결하게 적고 소유자의 승인을 받는다. 제목에는 오류 코드나 내부 변수명을 넣지 않는다.
 - **테스트와 검증**: 승인된 AC마다 테스트 하나를 작성하며 제목은 AC 번호로 시작하고 각 `expect` 위에 결과 번호(`// DB-3.1`) 주석을 단다. 모든 테스트는 실제 PostgreSQL에서 실행한다.
@@ -459,6 +464,7 @@ packages/core/src/
 | 2026-11-23 | 인증·키·폴더·템플릿 보강: `0001-initial`에 `admin` 단일 행·`api_keys(name)`·활성 `folders` 위치별 이름·`templates(collection, name)` DB 고유 제약을 추가한다. `session.create`는 미등록 이메일에서도 타이밍 노출을 막기 위해 더미 `verifyPassword`를 실행하고, `admin.update`는 `admin` 행 잠금으로 동시 로그인·수정 경합을 차단한다. `keys.check`는 복호화 실패를 비밀값 노출 없이 `BAD_REQUEST`로 변환한다. `folders.update`와 `templates.update`는 행·범위 잠금으로 순환 이동·휴지통 이동·영구 삭제·동시 필드 편집 경합을 막는다. |
 | 2026-11-23 | 글·휴지통·번역 상태·리치 텍스트·미디어 보강: `entries`·`trash`·`translationStatus`의 동시 슬러그/언어/복제/참조 교체/필드·다언어 편집/휴지통 이동·복원·영구 삭제 경합을 잠금으로 차단한다. `rich-text`는 블록 최대 중첩 32단계와 내장 `link` 마크 `href` 허용 스킴(`http:`, `https:`, `mailto:`, `/`, `#`)을 강제한다. `media.create`/`update`는 `media.startUpload`로 발급된 티켓 키만 허용하고(교체·삭제 대기 키는 구분해 차단, 이미 등록된 키는 `CONFLICT` 우선, 동일 키 재전달은 성공 유지) 이미지 `width`·`height` 상한을 PostgreSQL `integer` 최대치(`2_147_483_647`)로 제한한다. |
 | 2026-11-23 | 서버 플러그인(`ai`) 선행 변경: `monti.transaction`·`monti.dryRun` 콜백은 두 번째 인자로 그 트랜잭션의 DB(`trx`)를 받고, 콜백이 `trx`의 DB 오류를 잡고 정상 반환해도 엔진이 커밋 전에 중단된 트랜잭션을 확인해 실패시키며 이벤트를 통지하지 않는다. `startMonti`는 서버 전용 `monti.withStoredKey`를 더한 새 객체를 돌려주고, 이 메서드는 명세와 플러그인의 `onEvent`가 받는 `monti`에 없다. 플러그인 테이블 타입은 `TTables` 제네릭 없이 Kysely `$extendTables`로 플러그인이 직접 더하며, `public` 스키마는 core와 사용자 컬렉션 전용이고 플러그인은 자기 PostgreSQL 스키마에 테이블을 둔다 (소유자 승인 2026-11-23) |
+| 2026-12-06 | `defineEffect`(`kind: "effect"`)와 `sensitive?: true` 도입: DB 롤백으로 되돌릴 수 없는 외부 부수효과 작업은 `defineEffect`로 정의해 트랜잭션 없이 실행하고 `transaction`·`dryRun`에서 타입·런타임 모두 제외한다(성공 뒤 `sensitive`가 아니면 `onEvent` 통지). 하드코딩 `SILENT_RESOURCES`·`SILENT_OPERATIONS`를 Operation 정의의 `sensitive?: true`로 대체하고 `OperationSpec`에 실어 보낸다. `media.startUpload`를 `defineEffect` + `sensitive: true`로 옮기고 예외 처리였던 `dryRunStorage`를 제거하며, 비밀값이 오가는 코어 9개 작업(`admin.create`·`admin.update`·`session.*`·`keys.create`·`keys.update`·`keys.check`·`media.startUpload`)에 `sensitive: true`를 붙인다 (소유자 승인 2026-12-06) |
 
 ## 11. 정하지 않은 것
 
