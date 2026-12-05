@@ -14,6 +14,7 @@ import {
 	tableExists,
 	testServer,
 } from "./__test__/database";
+import { createMemoryStorage } from "./__test__/memory-storage";
 import { holdingAfter, overlap } from "./__test__/race";
 import { initial } from "./db/migrations/0001-initial";
 import type { Database, Migration } from "./db/types";
@@ -306,16 +307,23 @@ it("START-14 엔진 조립만 호출하면 개발 설정이어도 DB 테이블�
 	expect(await tableExists(testDb.db, "posts")).toBe(false);
 });
 
-it("START-8 관리자·세션·키 리소스의 쓰기는 이벤트 구독자에게 통지하지 않는다", async () => {
+/** START-8.2: `sensitive: true`로 표시되어야 하는 코어 작업. */
+const SENSITIVE = [
+	"admin.create",
+	"admin.update",
+	"session.get",
+	"session.create",
+	"session.delete",
+	"keys.create",
+	"keys.update",
+	"keys.check",
+	"media.startUpload",
+];
+
+it("START-8 비밀값이 오가는 코어 작업은 이벤트 구독자에게 통지하지 않고 명세에 민감으로 표시된다", async () => {
 	await prepare([]);
-	const monti = startMonti({
-		db,
-		schema,
-		config: { name: "Monti Blog" },
-		schemaFile,
-		configFile,
-		secret: "test monti secret",
-	});
+	const config = { name: "Monti Blog", storage: createMemoryStorage() };
+	const monti = startMonti({ db, schema, config, schemaFile, configFile, secret: "test monti secret" });
 	const listener = vi.fn();
 	monti.onEvent(listener);
 	const account = { email: "admin@example.com", password: "admin-password" };
@@ -323,9 +331,19 @@ it("START-8 관리자·세션·키 리소스의 쓰기는 이벤트 구독자에
 	await monti.admin.create(account);
 	await monti.session.create(account);
 	await monti.keys.create({ service: "mail", name: "Mail", secret: "mail-secret-1234" });
+	await monti.media.startUpload({ mime_type: "image/png", size: 10 });
+	const spec = monti.spec();
 
 	// START-8.1
 	expect(listener).not.toHaveBeenCalled();
+	// START-8.2
+	expect(spec.filter((entry) => "sensitive" in entry).map((entry) => [entry.name, entry.sensitive])).toEqual(
+		expect.arrayContaining(SENSITIVE.map((name) => [name, true])),
+	);
+	// START-8.2
+	expect(spec.filter((entry) => "sensitive" in entry)).toHaveLength(SENSITIVE.length);
+	// START-8.2
+	expect(spec.find((entry) => entry.name === "media.startUpload")?.kind).toBe("effect");
 });
 
 it("START-9 DB 연결 없이도 코어와 플러그인의 Operation 명세를 얻을 수 있다", async () => {

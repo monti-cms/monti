@@ -82,7 +82,7 @@ export async function rejectFolder(ctx: WriteContext, folderId: string): Promise
 }
 
 /** `key`를 `kind`(업로드 티켓 `"upload"` 또는 더는 쓰지 않는 파일 `"cleanup"`)로 `loose_files`에 올려 24시간 뒤 지우게 한다. */
-export async function addLooseFile(ctx: WriteContext, key: string, kind: "upload" | "cleanup"): Promise<void> {
+export async function addLooseFile(ctx: ReadContext, key: string, kind: "upload" | "cleanup"): Promise<void> {
 	const remove_after = new Date(Date.now() + LOOSE_FOR_MS);
 	await ctx.db
 		.insertInto("loose_files")

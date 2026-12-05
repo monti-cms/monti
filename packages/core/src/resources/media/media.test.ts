@@ -186,16 +186,16 @@ it("MED-UPL-2 rejects media.startUpload with BAD_REQUEST on an engine without st
 	expect(await looseKeys()).toEqual([]);
 });
 
-it("MED-UPL-3 시험 실행(dryRun)에서는 업로드 티켓을 발급할 수 없고 등록 시험 실행은 DB를 남기지 않는다", async () => {
+it("MED-UPL-3 업로드 시작은 트랜잭션과 시험 실행 안에서 부를 수 없고, 등록 시험 실행은 DB에 남지 않는다", async () => {
 	const key = await issuedKey({ mime: "image/png", size: 10 });
 	const monti = montiOf();
-	const before = { tickets: [...storage.tickets], loose: await looseKeys() };
 
-	const upload = monti.dryRun((tx) => tx.media.startUpload({ mime_type: "image/png", size: 10 }));
+	const exposed = [
+		await monti.transaction(async (tx) => Object.keys(tx.media)),
+		await monti.dryRun(async (tx) => Object.keys(tx.media)),
+	];
 	// MED-UPL-3.1
-	await expect(upload).rejects.toMatchObject({ code: "BAD_REQUEST" });
-	// MED-UPL-3.1
-	expect({ tickets: storage.tickets, loose: await looseKeys() }).toEqual(before);
+	expect(exposed.map((actions) => actions.includes("startUpload"))).toEqual([false, false]);
 
 	const output = await monti.dryRun((tx) => tx.media.create({ key }));
 	// MED-UPL-3.2

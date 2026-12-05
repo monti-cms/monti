@@ -48,11 +48,12 @@ function unknownCommand(command: string): CliUsageError {
 
 /**
  * 작업 `spec`을 명령줄의 입력으로 실행하고 반환값을 JSON으로 쓴다. 대화형 터미널이면 비어 있는 필수 민감 필드를 먼저 묻는다.
- * 쓰기 작업의 `--dry-run`은 실행해 본 뒤 되돌리고, 읽기 작업의 `--dry-run`은 DB를 열기 전에 사용법 오류로 거절한다.
+ * 쓰기 작업의 `--dry-run`은 실행해 본 뒤 되돌리고, 읽기·외부 효과 작업의 `--dry-run`은 DB를 열기 전에 사용법 오류로
+ * 거절한다.
  */
 async function execute(spec: OperationSpec, project: LoadedProject, parsed: ParsedArgs, io: CliIo): Promise<void> {
-	if (spec.kind === "read" && parsed.dryRun) {
-		throw new CliUsageError(`읽기 작업에는 --dry-run을 쓸 수 없다: ${spec.name}`);
+	if (spec.kind !== "write" && parsed.dryRun) {
+		throw new CliUsageError(`쓰기 작업에만 --dry-run을 쓸 수 있다: ${spec.name}`);
 	}
 	const built = await buildOperationInput(spec, parsed.input, parsed.flags, io.readStdin);
 	const input = io.isTTY ? await withSecrets(spec, built, io.promptSecret) : built;

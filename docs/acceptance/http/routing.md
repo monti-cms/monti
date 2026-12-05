@@ -5,7 +5,7 @@
 | 기능 | 하는 일 | 주요 거절 |
 |---|---|---|
 | 라우트 매칭 (`schema.ts`, `match.ts`) | `OperationSpec[]`의 JSON Schema를 읽어 단일 리소스·단건·다건·고유 액션 경로와 HTTP 메서드를 자동 매핑한다 | `basePath` 밖·경계 위반·없는 리소스·단일 리소스 `:id`·열린 메서드가 없는 경로는 `404`, 다른 메서드로 열린 경로의 메서드 불일치·표준 동사 액션 경로는 `405` + `Allow`, 잘못된 인코딩은 `400` |
-| 입력 조립 (`input.ts`) | 경로 `:id`, `GET` 쿼리(스칼라·`null`·배열·점 중첩 객체), `Content-Type`·JSON 본문(최대 1 MiB), `?dryRun`을 해석해 Operation 입력을 만든다 | 읽기 `?dryRun=true`, 잘못된 `dryRun` 값, 쓰기 요청의 `dryRun` 외 쿼리 키, `application/json`이 아닌 본문·깨진/비객체 JSON 본문, 위험한 점 키(`__proto__` 등) 시 `400`, 본문 1 MiB 초과 시 `PAYLOAD_TOO_LARGE` |
+| 입력 조립 (`input.ts`) | 경로 `:id`, `GET` 쿼리(스칼라·`null`·배열·점 중첩 객체), `Content-Type`·JSON 본문(최대 1 MiB), `?dryRun`을 해석해 Operation 입력을 만든다 | 읽기·외부 효과 `?dryRun=true`, 잘못된 `dryRun` 값, 쓰기 요청의 `dryRun` 외 쿼리 키, `application/json`이 아닌 본문·깨진/비객체 JSON 본문, 위험한 점 키(`__proto__` 등) 시 `400`, 본문 1 MiB 초과 시 `PAYLOAD_TOO_LARGE` |
 
 ---
 
@@ -189,9 +189,9 @@
 </details>
 
 <details>
-<summary><strong><code>HTTP-RUT-16</code></strong> 읽기 작업에 `?dryRun=true`를 붙이면 거절한다(`400`)</summary>
+<summary><strong><code>HTTP-RUT-16</code></strong> 읽기·외부 효과 작업에 `?dryRun=true`를 붙이면 거절한다(`400`)</summary>
 
-- **전제**: 읽기 작업의 `GET` 요청과 읽기 고유 액션의 `POST` 요청에 `?dryRun=true`가 붙어 있다
+- **전제**: 읽기 작업의 `GET` 요청, 읽기 고유 액션의 `POST` 요청, 외부 효과 작업(`media.startUpload`)의 `POST` 요청에 `?dryRun=true`가 붙어 있다
 - **행동**: 요청의 입력을 해석한다
 - **결과**:
   - `HTTP-RUT-16.1` `BAD_REQUEST` 오류를 던진다

@@ -139,6 +139,14 @@ export interface WriteContext extends ReadContext {
 	setConfig: (config: Pick<MontiConfig, "name">) => Promise<void>;
 }
 
+/**
+ * 외부 효과의 `run`이 받는 것: 엔진 트랜잭션 밖의 DB. 여러 문장을 묶어야 하면 `run` 안에서 직접 `db.transaction()`을
+ * 연다.
+ */
+export interface EffectContext extends ReadContext {
+	db: Kysely<Database>;
+}
+
 /** One transaction's copy of the schema and config: its changes reach the shared state and the files only on `commit`. */
 export interface Stage {
 	context(db: Transaction<Database>): WriteContext;
@@ -153,16 +161,32 @@ export interface Stage {
 export interface ReadOperation<TInput, TOutput> {
 	kind: "read";
 	input: z.ZodType<TInput>;
+	/** 비밀번호·토큰·API 키·서명된 URL처럼 민감한 값이 오가는 작업: 명세에 표시되고 이벤트를 통지하지 않는다. */
+	sensitive?: true;
 	run(input: TInput, ctx: ReadContext): Promise<TOutput>;
 }
 
 export interface WriteOperation<TInput, TOutput> {
 	kind: "write";
 	input: z.ZodType<TInput>;
+	/** 비밀번호·토큰·API 키·서명된 URL처럼 민감한 값이 오가는 작업: 명세에 표시되고 이벤트를 통지하지 않는다. */
+	sensitive?: true;
 	run(input: TInput, ctx: WriteContext): Promise<TOutput>;
 }
 
-export type Operation = ReadOperation<unknown, unknown> | WriteOperation<unknown, unknown>;
+/** DB 롤백으로 되돌릴 수 없는 외부 부수효과 작업: 트랜잭션 없이 실행하고 `transaction`·`dryRun`에는 보이지 않는다. */
+export interface EffectOperation<TInput, TOutput> {
+	kind: "effect";
+	input: z.ZodType<TInput>;
+	/** 비밀번호·토큰·API 키·서명된 URL처럼 민감한 값이 오가는 작업: 명세에 표시되고 이벤트를 통지하지 않는다. */
+	sensitive?: true;
+	run(input: TInput, ctx: EffectContext): Promise<TOutput>;
+}
+
+export type Operation =
+	| ReadOperation<unknown, unknown>
+	| WriteOperation<unknown, unknown>
+	| EffectOperation<unknown, unknown>;
 
 /** The resource tree: its key path to an operation (`entries.get`) is the operation's name. */
 export interface ResourceTree {
@@ -171,7 +195,7 @@ export interface ResourceTree {
 
 export type ErrorCode = "BAD_REQUEST" | "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT";
 
-/** Sent to the subscribers after a write commits. */
+/** 쓰기가 커밋된 뒤, 또는 외부 효과가 성공한 뒤 구독자에게 보낸다. */
 export interface MontiEvent<TInput = unknown, TOutput = unknown> {
 	/** The operation's key path in the resource tree, e.g. "entries.publish". */
 	operation: string;
@@ -185,7 +209,10 @@ export type EventListener = (event: MontiEvent) => void | Promise<void>;
 export type MontiClient<R extends ResourceTree> = { [K in keyof R]: ClientNode<R[K]> };
 
 /** One node of `MontiClient`, mapped member by member so a node typed `Operation | ResourceTree` maps too. */
-type ClientNode<N> = N extends ReadOperation<infer I, infer O> | WriteOperation<infer I, infer O>
+type ClientNode<N> = N extends
+	| ReadOperation<infer I, infer O>
+	| WriteOperation<infer I, infer O>
+	| EffectOperation<infer I, infer O>
 	? Call<I, O>
 	: N extends ResourceTree
 		? MontiClient<N>
@@ -198,9 +225,21 @@ type Call<I, O> = [undefined] extends [I]
 		? (input?: I) => Promise<O>
 		: (input: I) => Promise<O>;
 
-/** The writes of a resource tree only, at the same key paths: what a `dryRun` callback gets. */
+/** 리소스 트리의 읽기와 쓰기만, 같은 키 경로로: `transaction` 콜백이 받는 것. 외부 효과는 보이지 않는다. */
+export type MontiTransactionClient<R extends ResourceTree> = {
+	[K in keyof R as R[K] extends { kind: "effect" } ? never : K]: TransactionClientNode<R[K]>;
+};
+
+/** `MontiTransactionClient`의 한 노드: `ClientNode`처럼 항목별로 매핑해 `Operation | ResourceTree`도 처리한다. */
+type TransactionClientNode<N> = N extends ReadOperation<infer I, infer O> | WriteOperation<infer I, infer O>
+	? Call<I, O>
+	: N extends ResourceTree
+		? MontiTransactionClient<N>
+		: never;
+
+/** 리소스 트리의 쓰기만, 같은 키 경로로: `dryRun` 콜백이 받는 것. 읽기와 외부 효과는 보이지 않는다. */
 export type MontiWriteClient<R extends ResourceTree> = {
-	[K in keyof R as R[K] extends { kind: "read" } ? never : K]: WriteClientNode<R[K]>;
+	[K in keyof R as R[K] extends { kind: "read" } | { kind: "effect" } ? never : K]: WriteClientNode<R[K]>;
 };
 
 /** One node of `MontiWriteClient`, mapped member by member like `ClientNode`. */
@@ -213,19 +252,20 @@ export type Monti<R extends ResourceTree = Record<never, never>> = MontiClient<R
 	 * 플러그인은 `trx`로 자기 테이블을 Operation 쓰기와 함께 커밋한다. `trx`로 직접 실행한 쿼리의 DB 오류는 콜백이 잡아도
 	 * 트랜잭션을 실패시킨다.
 	 */
-	transaction<T>(fn: (tx: MontiClient<R>, trx: Transaction<Database>) => Promise<T>): Promise<T>;
+	transaction<T>(fn: (tx: MontiTransactionClient<R>, trx: Transaction<Database>) => Promise<T>): Promise<T>;
 	/** 콜백의 쓰기를 실제와 같이 실행한 뒤 롤백한다: 이벤트를 통지하지 않는다. `trx`는 `transaction`의 것과 같다. */
 	dryRun<T>(fn: (tx: MontiWriteClient<R>, trx: Transaction<Database>) => Promise<T>): Promise<T>;
-	/** Adds a subscriber to committed writes; the returned function removes it. */
+	/** 커밋된 쓰기와 성공한 외부 효과의 구독자를 더한다(`sensitive` 작업 제외). 돌려준 함수는 구독을 해제한다. */
 	onEvent(listener: EventListener): () => void;
 	/** Every operation of the resource tree, plugin operations included. */
 	spec(): OperationSpec[];
 };
 
-/** One operation in `monti.spec()`: its key path, whether it reads or writes, and its input as JSON Schema. */
+/** `monti.spec()`의 작업 하나: 키 경로, 종류, 민감 여부(민감한 작업에만 있다), 입력의 JSON Schema. */
 export interface OperationSpec {
 	name: string;
 	kind: Operation["kind"];
+	sensitive?: true;
 	input: Record<string, unknown>;
 }
 

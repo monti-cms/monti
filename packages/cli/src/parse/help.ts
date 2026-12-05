@@ -33,7 +33,7 @@ const dryRunOption: Row = ["--dry-run", "실행 결과만 확인하고 저장하
 /** 민감 필드의 설명: 명령줄에 값을 적지 않고 넘기는 두 방법. */
 const secretNote = "필수인데 비워 두면 숨김 입력으로 묻는다 (파이프에서는 --input -로 넘긴다)";
 
-const kindLabels: Record<OperationSpec["kind"], string> = { read: "읽기", write: "쓰기" };
+const kindLabels: Record<OperationSpec["kind"], string> = { read: "읽기", write: "쓰기", effect: "외부 효과" };
 
 /** 두 칸 표: 왼쪽 칸을 가장 긴 값에 맞춰 채운다. */
 function columns(rows: readonly Row[]): string[] {
@@ -60,7 +60,7 @@ export function formatGlobalHelp(): string {
 	]);
 }
 
-/** 리소스 도움말: `resource`의 작업 이름과 읽기·쓰기 구분. */
+/** 리소스 도움말: `resource`의 작업 이름과 종류 구분. */
 export function formatResourceHelp(resource: string, specs: readonly OperationSpec[]): string {
 	const prefix = `${resource}.`;
 	const actions = specs

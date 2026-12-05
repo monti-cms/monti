@@ -67,7 +67,7 @@ monti <command> [options]
 
 ### 4.2 `--dry-run`
 - `write` Operation에 `--dry-run`을 붙이면 `monti.dryRun((tx) => tx[resource][action](input))`으로 실행하고 결과 JSON을 출력한다.
-- `read` Operation이나 `--dry-run`을 지원하지 않는 내장 명령(`clean-files`, `migrate status` 등)에 `--dry-run`을 붙이면 사용 오류(종료 코드 `2`)로 거절한다.
+- 쓰기가 아닌 Operation(`read`·`effect`)이나 `--dry-run`을 지원하지 않는 내장 명령(`clean-files`, `migrate status` 등)에 `--dry-run`을 붙이면 사용 오류(종료 코드 `2`)로 거절한다.
 
 ### 4.3 출력과 종료 코드
 - **표준 출력 (`stdout`)**: 성공 시 순수 JSON을 출력한다(`--help`·`-h`·인자 없는 실행·`monti migrate --help`는 표준 CLI 관례대로 도움말을, `--version`·`-v`는 버전 문자열을 `stdout`에 출력). 반환값이 없는 명령(`keys.delete`, `session.delete`, `clean-files`, 변경 없는 `migrate generate` 등)은 `null`을 출력하고, `config.get`처럼 직렬화할 수 없는 값(함수·순환 참조)이 섞인 객체는 조상 경로 순환 참조만 안전하게 끊어 직렬화 가능한 중첩 값을 보존하며 출력한다.
@@ -76,7 +76,7 @@ monti <command> [options]
 - **종료 코드**:
   - `0`: 성공
   - `1`: 실행 오류 (`core`가 던진 모든 `MontiError`, DB·파일·네트워크 오류)
-  - `2`: CLI 명령·플래그 사용법 오류 (`core` 호출 전 파서 단계에서 잡은 알 수 없는 명령, 잘못된 플래그 조합, 읽기 명령의 `--dry-run` 등)
+  - `2`: CLI 명령·플래그 사용법 오류 (`core` 호출 전 파서 단계에서 잡은 알 수 없는 명령, 잘못된 플래그 조합, 읽기·외부 효과 명령의 `--dry-run` 등)
 
 ## 5. 스냅샷 기반 운영 마이그레이션 (`monti migrate`)
 

@@ -31,14 +31,14 @@ function badRequest(message: string): MontiError {
 	return new MontiError("BAD_REQUEST", message);
 }
 
-/** `?dryRun`의 값: 없거나 `false`면 일반 실행, `true`면 시험 실행이다. 중복 지정과 읽기 시험 실행은 거절한다. */
+/** `?dryRun`의 값: 없거나 `false`면 일반 실행, `true`면 시험 실행이다. 중복 지정과 쓰기가 아닌 작업의 시험 실행은 거절한다. */
 function dryRunOf(query: URLSearchParams, operation: RouteOperation): boolean {
 	const values = query.getAll(DRY_RUN);
 	if (values.length > 1) throw badRequest("dryRun은 한 번만 지정할 수 있다");
 	const [value] = values;
 	if (value === undefined || value === "false") return false;
 	if (value !== "true") throw badRequest("dryRun은 true나 false만 쓸 수 있다");
-	if (operation.kind === "read") throw badRequest(`읽기 작업은 시험 실행할 수 없다: ${operation.name}`);
+	if (operation.kind !== "write") throw badRequest(`쓰기 작업만 시험 실행할 수 있다: ${operation.name}`);
 	return true;
 }
 

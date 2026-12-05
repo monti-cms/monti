@@ -4,7 +4,7 @@
 
 | 액션 / 함수 | 하는 일 | 주요 거절 |
 |---|---|---|
-| `media.startUpload` | 새 UUID `key`로 `storage.ticket` 발급 및 `loose_files` 24시간 만료 등록(`onEvent` 미통지) | `storage` 미설정·`dryRun` 실행·크기 범위 초과 시 `BAD_REQUEST` |
+| `media.startUpload` | 새 UUID `key`로 `storage.ticket` 발급 및 `loose_files` 24시간 만료 등록(`effect` · `sensitive`, `onEvent` 미통지) | `storage` 미설정·크기 범위 초과 시 `BAD_REQUEST`, `transaction`·`dryRun` 미노출 |
 | `media.create` | `storage.stat` 확인 후 미디어 등록(`filename` 생략 시 `key`) 및 `loose_files` 제거(폴더의 휴지통 이동과 겹쳐도 휴지통 폴더 아래 활성 미디어를 남기지 않음) | `storage` 없음·미발급/삭제 대기 키·없는 파일·크기 범위 초과·빈 `filename`·잘못된 폴더 `BAD_REQUEST`, 중복 `key`(동시 등록 포함) `CONFLICT` |
 | `media.list` · `get` | 활성 미디어를 `url`과 함께 조회(`get`은 `uses` 포함, `folder_id` 생략=전체·`null`=루트) | 휴지통·미존재 `NOT_FOUND` |
 | `media.update` | 단건 메타 수정·폴더 이동·파일 교체(동시 교체 시에도 바뀌기 전 `key`를 모두 24시간 삭제 대기로 등록), 다건 폴더 일괄 이동(폴더의 휴지통 이동이 먼저 적용되면 미디어는 폴더와 함께 휴지통에 들어감) | 미발급/삭제 대기 키·빈 `filename`·잘못된 폴더 `BAD_REQUEST`, 휴지통 포함 시 전체 롤백 `NOT_FOUND` |
@@ -44,12 +44,12 @@
 </details>
 
 <details>
-<summary><strong><code>MED-UPL-3</code></strong> 시험 실행(dryRun)에서는 업로드 티켓을 발급할 수 없고 등록 시험 실행은 DB를 남기지 않는다</summary>
+<summary><strong><code>MED-UPL-3</code></strong> 업로드 시작은 트랜잭션과 시험 실행 안에서 부를 수 없고, 등록 시험 실행은 DB에 남지 않는다</summary>
 
 - **전제**: `storage`가 설정되어 있고 `media.startUpload`로 발급해 올린 파일 하나가 있으며 `media`가 비어 있다
-- **행동**: `monti.dryRun` 안에서 `media.startUpload`를 실행하고, 이어서 `monti.dryRun` 안에서 발급해 올린 파일로 `media.create`를 실행한다
+- **행동**: `monti.transaction`과 `monti.dryRun` 콜백의 `tx`를 확인하고, `monti.dryRun` 안에서 발급해 올린 파일로 `media.create`를 실행한다
 - **결과**:
-  - `MED-UPL-3.1` `media.startUpload`는 `BAD_REQUEST` 오류를 던지고 `storage.ticket`이 호출되지 않으며 `loose_files`에 새 행이 늘지 않는다
+  - `MED-UPL-3.1` `transaction`과 `dryRun`의 `tx.media` 모두에 `startUpload`가 노출되지 않는다
   - `MED-UPL-3.2` `media.create`는 `storage.stat`·`url`로 계산한 결과를 돌려주고 `media` 테이블은 비어 있다
 
 </details>
