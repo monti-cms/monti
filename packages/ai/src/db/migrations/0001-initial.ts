@@ -3,7 +3,7 @@ import { type Kysely, sql } from "kysely";
 
 // ai.md 3절 그대로다. `search_path`는 건드리지 않고 모든 이름을 `ai` 스키마로 한정한다.
 
-/** 기본 키·모델 1쌍과 공통 지침. 가리키던 API 키가 지워지면 `key_id`가 비워진다. */
+/** 기본 키·모델 1쌍. 가리키던 API 키가 지워지면 `key_id`가 비워진다. */
 async function createSettings(db: Kysely<unknown>): Promise<void> {
 	await db.schema
 		.withSchema("ai")
@@ -11,7 +11,6 @@ async function createSettings(db: Kysely<unknown>): Promise<void> {
 		.addColumn("id", "boolean", (column) => column.primaryKey().defaultTo(true))
 		.addColumn("key_id", "text", (column) => column.references("public.api_keys.id").onDelete("set null"))
 		.addColumn("model", "text")
-		.addColumn("instructions", "text", (column) => column.notNull().defaultTo(""))
 		.execute();
 	// 설정은 하나뿐이다: 모든 행이 같은 값(`true`)을 갖는 고유 색인이라 두 번째 행은 들어갈 수 없다.
 	await db.schema.createIndex("settings_single_row").unique().on("ai.settings").expression(sql`(true)`).execute();

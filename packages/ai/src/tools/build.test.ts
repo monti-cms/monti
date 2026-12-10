@@ -176,16 +176,19 @@ it("AI-TL-4 도구 실행 결과에 함수나 순환 참조가 섞여 있어도 
 	expect(result).toStrictEqual({ title: "첫 메모", count: 2, tags: ["a", "b"], nested: { ok: true } });
 });
 
-it("AI-TL-5 exclude에 명세에 없는 작업 이름이나 리소스를 적으면 거절한다", () => {
+it("AI-TL-5 exclude에 명세에 없는 작업 이름이나 잘못된 와일드카드를 적으면 거절한다", () => {
 	const monti = start();
 
 	const missingAction = thrownCode(() => buildTools(monti, { exclude: ["entries.nonexistent"] }));
 	const missingResource = thrownCode(() => buildTools(monti, { exclude: ["unknown.*"] }));
+	const invalidWildcard = thrownCode(() => buildTools(monti, { exclude: ["entries.*.typo"] }));
 
 	// AI-TL-5.1
 	expect(missingAction).toBe("BAD_REQUEST");
 	// AI-TL-5.2
 	expect(missingResource).toBe("BAD_REQUEST");
+	// AI-TL-5.3
+	expect(invalidWildcard).toBe("BAD_REQUEST");
 });
 
 it("AI-TL-6 서로 다른 두 작업의 변환된 도구 이름이 겹치면 거절한다", () => {

@@ -12,7 +12,6 @@ interface SettingsTable {
 	/** 코어 `public.api_keys(id)`를 가리킨다. 그 키가 지워지면 null이 된다. */
 	key_id: Nullable<string>;
 	model: Nullable<string>;
-	instructions: Generated<string>;
 }
 
 interface ConversationsTable {

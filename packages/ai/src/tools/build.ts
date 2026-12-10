@@ -39,8 +39,8 @@ function excludedNames(specs: OperationSpec[], targets: readonly string[]): Set<
 
 /** 작업 이름 `name`이 제외 항목 `target`에 드는지: `<resource>.*`는 그 리소스의 모든 작업, 그 밖은 같은 이름의 작업이다. */
 function isTarget(name: string, target: string): boolean {
-	const [resource, action] = target.split(".");
-	return action === "*" ? name.startsWith(`${resource}.`) : name === target;
+	const parts = target.split(".");
+	return parts.length === 2 && parts[1] === "*" ? name.startsWith(`${parts[0]}.`) : name === target;
 }
 
 /** 작업 하나의 도구: 객체로 맞춘 입력 스키마와, 실제 작업을 불러 결과를 JSON으로 안전하게 정리하는 `execute`. */

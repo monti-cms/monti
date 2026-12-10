@@ -58,7 +58,6 @@ it("AI-SCH-1 첫 마이그레이션이 ai 스키마에 3개 고정 테이블과 
 		id: "boolean",
 		key_id: "text",
 		model: "text",
-		instructions: "text",
 	});
 	// AI-SCH-1.3
 	expect(await aiColumnTypesOf(testDb.db, "conversations")).toEqual({
@@ -77,9 +76,7 @@ it("AI-SCH-1 첫 마이그레이션이 ai 스키마에 3개 고정 테이블과 
 		created_at: "timestamp with time zone",
 	});
 	// AI-SCH-1.5
-	expect(await db.selectFrom("ai.settings").selectAll().execute()).toEqual([
-		{ id: true, key_id: null, model: null, instructions: "" },
-	]);
+	expect(await db.selectFrom("ai.settings").selectAll().execute()).toEqual([{ id: true, key_id: null, model: null }]);
 	// AI-SCH-1.6
 	expect(await searchPath(testDb.db)).toBe(before);
 	// AI-SCH-1.7
