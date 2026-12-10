@@ -1,6 +1,6 @@
 # `@monti-cms/ai` 개발 기준
 
-이 문서는 `@monti-cms/ai`(`packages/ai`)를 개발할 때 따르는 기준이다. 코어의 계약(`Operation`, `Plugin`, `MontiError`, `withStoredKey`)은 [core.md](core.md)를 따른다. HTTP·쿠키 인증·SSE 전송은 `@monti-cms/http`([http.md](http.md))의 책임이며 이 패키지에 두지 않는다.
+이 문서는 `@monti-cms/ai`(`packages/ai`)를 개발할 때 따르는 기준이다. 코어의 계약(`Operation`, `Plugin`, `MontiError`, `withStoredKey`)은 [core.md](core.md)를 따른다. `@monti-cms/ai`와 `@monti-cms/http`([http.md](http.md))는 서로 의존하지 않는 `core`의 형제 패키지이며, HTTP·쿠키 인증·SSE 라우트 연결은 둘을 함께 조합하는 상위 앱이나 프레임워크 어댑터가 맡는다.
 
 ## 1. 경계와 원칙
 
@@ -17,7 +17,7 @@
 - **단발 생성 (`complete`)**: 제목·요약·대체 텍스트·선택지 등 칸 채우기용 무상태 1회 생성(`generateText` 및 `schema` 지정 시 `Output.object`)을 제공한다.
 
 **`ai`가 하지 않는 일**
-- HTTP(`Request`·`Response`), 세션 쿠키 인증, 본문 크기 제한, SSE 와이어 포맷 변환(`@monti-cms/http` 한 입구에서 통합 처리).
+- HTTP(`Request`·`Response`), 세션 쿠키 인증, 본문 크기 제한, SSE 와이어 포맷 변환(상위 앱·프레임워크 어댑터가 `@monti-cms/http`와 쿠키 인증을 공유해 조합).
 - 별도 `proposals` 테이블, `dryRun` 미리보기, 자체 커스텀 스트림 이벤트 포맷, 코어 데이터 검증 중복 구현.
 - `ai.key_models` 모델 목록 DB 캐시 테이블, 다중 서버 분산 락(단일 관리자·단일 서버 프로세스 기준), 코어 작업별 수동 설명 사전 하드코딩.
 - 서버 환경 변수(`OPENAI_API_KEY`, `OPENAI_BASE_URL` 등) 암묵 조회(`packages/ai/env.d.ts` 및 명시적 공식 `baseURL`로 차단).
@@ -117,7 +117,7 @@ export function ai(options?: AiPluginOptions): Plugin;
 export function startAi(options: StartAiOptions): Promise<MontiAi>;
 ```
 
-- **조립과 시작 시 검사**: 최종 사용자는 `monti.config.ts`의 `plugins`에 `ai()`(필요 시 `ai({ exclude: [...] })`) 한 줄만 등록한다(`name: "@monti-cms/ai"`). `ai()`는 반환하는 `Plugin` 인스턴스를 키로 모듈 내부 `WeakMap<Plugin, AiPluginOptions>`에 옵션을 보관한다. 서버·`@monti-cms/http`는 `await startAi({ db, monti })`를 호출하며, `startAi`는 시작 시점에 `await monti.config.get({})`으로 등록된 `ai` 플러그인을 찾아 `exclude`가 `monti.spec()`에 존재하는지 즉시 검증한다(`ai` 플러그인 미등록 또는 `exclude` 오타 시 `MontiError("BAD_REQUEST")`).
+- **조립과 시작 시 검사**: 최종 사용자는 `monti.config.ts`의 `plugins`에 `ai()`(필요 시 `ai({ exclude: [...] })`) 한 줄만 등록한다(`name: "@monti-cms/ai"`). `ai()`는 반환하는 `Plugin` 인스턴스를 키로 모듈 내부 `WeakMap<Plugin, AiPluginOptions>`에 옵션을 보관한다. 서버나 상위 어댑터는 `await startAi({ db, monti })`를 호출하며, `startAi`는 시작 시점에 `await monti.config.get({})`으로 등록된 `ai` 플러그인을 찾아 `exclude`가 `monti.spec()`에 존재하는지 즉시 검증한다(`ai` 플러그인 미등록 또는 `exclude` 오타 시 `MontiError("BAD_REQUEST")`).
 - **오류 규격**: 도메인 거절 오류는 코어와 동일하게 `MontiError`(`BAD_REQUEST`, `NOT_FOUND`, `CONFLICT`, `FORBIDDEN`)를 던진다.
 
 ## 3. 데이터베이스 구조 (`ai` 스키마)
@@ -192,6 +192,6 @@ packages/ai/src/
 
 ## 6. 정하지 않은 것 (추후 필요 시)
 
-- `@monti-cms/http`의 통합 `/api/ai/*` 라우트 및 쿠키 인증 연결.
-- 관리자 화면 전용 클라이언트 도구(`screen.*`, `list.*`) 및 열린 글 임시 수정(`useDraft`) 연동.
+- 상위 앱·프레임워크 어댑터에서의 HTTP·SSE 라우트 및 쿠키 인증 통합 연결.
+- 관리자 화면 전용 클라이언트 도구(`screen.*`, `list.*`) 연동.
 - 모델 목록 캐싱, 채팅·단발 생성 모델 분리, 도구 결과 크기 상한, 토큰 사용량·예산 추적.
