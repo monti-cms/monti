@@ -1,36 +1,53 @@
-import { createServer, type IncomingHttpHeaders } from "node:http";
+import { createServer, type IncomingHttpHeaders, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { inspect } from "node:util";
 
-/** 테스트 `fetch`를 거친 요청 하나: 원래 요청 대상 공식 주소와 방법, 헤더. */
+/** 모듈을 불러올 때의 전역 `fetch`. 대역 `fetch`를 전역으로 바꿔 끼워도 실제 요청은 이것으로 보낸다. */
+const originalFetch = globalThis.fetch;
+
+/** 테스트 `fetch`를 거친 요청 하나: 원래 요청 대상 공식 주소와 방법, 헤더, JSON 본문(없으면 null). */
 export interface RecordedRequest {
 	url: string;
 	method: string;
 	headers: Headers;
+	body: unknown;
 }
 
-/** 대역 서버가 받은 요청: 원래 요청 대상 주소(공식 호스트 + 경로)와 헤더. */
+/** 대역 서버가 받은 요청: 원래 요청 대상 주소(공식 호스트 + 경로), 방법, 헤더. */
 interface FakeRequest {
 	url: URL;
+	method: string;
 	headers: IncomingHttpHeaders;
 }
 
-/** 대역 서버의 응답. `location`이 있으면 그 경로로 보내는 리다이렉트다. */
-interface FakeReply {
+/**
+ * 대역 서버의 응답. `location`이 있으면 그 경로로 보내는 리다이렉트다. `events`가 있으면 SSE(`text/event-stream`)로 하나씩 보내고,
+ * `hold`가 있으면 `events`를 보낸 뒤 응답을 열어 두었다가 `hold`가 풀리면 그 이벤트들을 마저 보내고 끝낸다.
+ */
+export interface FakeReply {
 	status: number;
 	body?: unknown;
 	location?: string;
+	headers?: Record<string, string>;
+	events?: unknown[];
+	hold?: Promise<unknown[]>;
 }
+
+export type FakeHandler = (request: FakeRequest) => FakeReply;
 
 export interface FakeLlm {
 	/** 테스트 `fetch`가 기록한 요청들, 보낸 순서대로. */
 	readonly requests: RecordedRequest[];
 	/** 대역 서버에 실제로 닿은 요청의 경로들. 테스트 `fetch`를 거치지 않은 리다이렉트 후속 요청도 들어간다. */
 	readonly hits: string[];
+	/** 끝까지 보내기 전에 상대가 연결을 끊은 응답의 수. */
+	readonly interrupted: number;
 	/** 원래 요청 대상 주소·헤더를 기록하고, 같은 요청을 로컬 대역 서버로 보내는 `fetch`. */
 	readonly fetch: typeof fetch;
 	/** 다음 요청부터 `handler`로 응답한다. 처음에는 `officialReply`로 응답한다. */
-	reply(handler: (request: FakeRequest) => FakeReply): void;
+	reply(handler: FakeHandler): void;
+	/** `close`까지 전역 `fetch`를 이 대역의 `fetch`로 바꿔 끼운다. */
+	routeGlobalFetch(): void;
 	close(): Promise<void>;
 }
 
@@ -43,18 +60,48 @@ function originalUrl(path: string): URL {
 	return match === null ? new URL(path, "http://127.0.0.1") : new URL(`https://${match[1]}${match[2]}`);
 }
 
+/** SSE 이벤트 하나의 글. */
+function sseOf(event: unknown): string {
+	return `data: ${JSON.stringify(event)}\n\n`;
+}
+
+/** `reply`를 `outgoing`으로 보낸다. `events`가 있으면 SSE로, 없으면 JSON 본문으로. */
+async function send(outgoing: ServerResponse, reply: FakeReply): Promise<void> {
+	const type = reply.events === undefined ? "application/json" : "text/event-stream";
+	const location = reply.location === undefined ? {} : { location: reply.location };
+	outgoing.writeHead(reply.status, { "content-type": type, ...location, ...reply.headers });
+	if (reply.events === undefined) return void outgoing.end(JSON.stringify(reply.body ?? {}));
+	for (const event of reply.events) outgoing.write(sseOf(event));
+	const rest = reply.hold === undefined ? [] : await reply.hold;
+	if (outgoing.destroyed) return;
+	for (const event of rest) outgoing.write(sseOf(event));
+	outgoing.end();
+}
+
+/** 요청 본문을 JSON으로 읽는다. 문자열이 아니면 null이다. */
+function bodyOf(body: RequestInit["body"]): unknown {
+	return typeof body === "string" ? JSON.parse(body) : null;
+}
+
 /** 로컬 `node:http` LLM 대역 서버를 띄운다. 포트는 운영체제가 비어 있는 것으로 고른다. */
 export async function startFakeLlm(): Promise<FakeLlm> {
 	const requests: RecordedRequest[] = [];
 	const hits: string[] = [];
-	let handler = officialReply;
+	let interrupted = 0;
+	let handler: FakeHandler = officialReply;
 	const server = createServer((incoming, outgoing) => {
 		hits.push(incoming.url ?? "");
+		outgoing.on("close", () => {
+			if (!outgoing.writableEnded) interrupted += 1;
+		});
 		incoming.resume();
 		incoming.on("end", () => {
-			const reply = handler({ url: originalUrl(incoming.url ?? "/"), headers: incoming.headers });
-			const headers = { "content-type": "application/json", ...(reply.location ? { location: reply.location } : {}) };
-			outgoing.writeHead(reply.status, headers).end(JSON.stringify(reply.body ?? {}));
+			const request = {
+				url: originalUrl(incoming.url ?? "/"),
+				method: incoming.method ?? "GET",
+				headers: incoming.headers,
+			};
+			void send(outgoing, handler(request));
 		});
 	});
 	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -62,10 +109,10 @@ export async function startFakeLlm(): Promise<FakeLlm> {
 	async function forward(input: string | URL | Request, init?: RequestInit): Promise<Response> {
 		const request = new Request(input, init);
 		const url = new URL(request.url);
-		requests.push({ url: request.url, method: request.method, headers: request.headers });
+		requests.push({ url: request.url, method: request.method, headers: request.headers, body: bodyOf(init?.body) });
 		const target = `${origin}/${url.host}${url.pathname}${url.search}`;
 		const body = init?.body ?? null;
-		return fetch(target, {
+		return originalFetch(target, {
 			method: request.method,
 			headers: request.headers,
 			body,
@@ -76,12 +123,19 @@ export async function startFakeLlm(): Promise<FakeLlm> {
 	return {
 		requests,
 		hits,
+		get interrupted() {
+			return interrupted;
+		},
 		fetch: forward as typeof fetch,
 		reply: (next) => {
 			handler = next;
 		},
+		routeGlobalFetch: () => {
+			globalThis.fetch = forward as typeof fetch;
+		},
 		close: () =>
 			new Promise<void>((resolve) => {
+				globalThis.fetch = originalFetch;
 				server.closeAllConnections();
 				server.close(() => resolve());
 			}),
@@ -204,4 +258,84 @@ export function exposes(error: unknown, secret: string): boolean {
 	const parts = [Reflect.get(Object(error), "message"), Reflect.get(Object(error), "details")];
 	const texts = [...parts, Reflect.get(Object(error), "cause"), error].map((part) => inspect(part, { depth: null }));
 	return texts.some((text) => text.includes(secret));
+}
+
+/** OpenAI Responses 스트림의 시작과 끝 이벤트. */
+function openaiFrame(items: unknown[]): unknown[] {
+	return [
+		{ type: "response.created", response: { id: "resp_1", created_at: 0, model: "gpt-4o" } },
+		...items,
+		{ type: "response.completed", response: { usage: { input_tokens: 1, output_tokens: 1 } } },
+	];
+}
+
+/** OpenAI Responses 스트림으로 `text`를 답하는 SSE 이벤트들. */
+export function openaiText(text: string): unknown[] {
+	return openaiFrame([
+		{ type: "response.output_item.added", output_index: 0, item: { type: "message", id: "msg_1" } },
+		{ type: "response.output_text.delta", item_id: "msg_1", output_index: 0, delta: text },
+		{ type: "response.output_item.done", output_index: 0, item: { type: "message", id: "msg_1" } },
+	]);
+}
+
+/** OpenAI Responses 스트림으로 도구 호출들을 한 턴에 내보내는 SSE 이벤트들. `id`는 호출 ID다. */
+export function openaiToolCalls(calls: { id: string; name: string; input: unknown }[]): unknown[] {
+	return openaiFrame(
+		calls.flatMap((call, index) => {
+			const item = { type: "function_call", id: `fc_${call.id}`, call_id: call.id, name: call.name };
+			return [
+				{ type: "response.output_item.added", output_index: index, item: { ...item, arguments: "" } },
+				{
+					type: "response.output_item.done",
+					output_index: index,
+					item: { ...item, arguments: JSON.stringify(call.input), status: "completed" },
+				},
+			];
+		}),
+	);
+}
+
+/** Anthropic Messages 스트림으로 `text`를 답하는 SSE 이벤트들. */
+export function anthropicText(text: string): unknown[] {
+	const usage = { input_tokens: 1, output_tokens: 1 };
+	const message = { id: "msg_1", type: "message", role: "assistant", model: "claude", content: [], usage };
+	return [
+		{ type: "message_start", message: { ...message, stop_reason: null, stop_sequence: null } },
+		{ type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+		{ type: "content_block_delta", index: 0, delta: { type: "text_delta", text } },
+		{ type: "content_block_stop", index: 0 },
+		{ type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 1 } },
+		{ type: "message_stop" },
+	];
+}
+
+/** SSE `events`를 `200`으로 보내는 응답. */
+export function streamReply(events: unknown[], hold?: Promise<unknown[]>): FakeReply {
+	return { status: 200, events, hold };
+}
+
+/**
+ * 생성 요청(`POST`)마다 `replies`를 차례로 하나씩 돌려주는 응답기. 그 밖의 요청은 `officialReply`로 답하고, 차례가 다 떨어진 생성
+ * 요청에는 `500`으로 답한다.
+ */
+export function inOrder(replies: FakeReply[]): FakeHandler {
+	const queue = [...replies];
+	return (request) => {
+		if (request.method !== "POST") return officialReply(request);
+		return queue.shift() ?? { status: 500, body: { error: "준비한 대역 응답이 더 없습니다" } };
+	};
+}
+
+/** 밖에서 풀 수 있는 약속: 보류한 스트림을 테스트가 원하는 때 이어 보내게 한다. */
+export function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+	let resolve: (value: T) => void = () => undefined;
+	const promise = new Promise<T>((done) => {
+		resolve = done;
+	});
+	return { promise, resolve };
+}
+
+/** OpenAI Responses 형식으로 `text`를 한 번에 답하는 `generateText` 응답. */
+export function openaiReply(text: string): FakeReply {
+	return { status: 200, body: generationBody("/responses", text) };
 }

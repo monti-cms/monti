@@ -1,9 +1,10 @@
 import { type Database, MontiError } from "@monti-cms/core";
+import type { LanguageModel } from "ai";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { isAiProvider } from "../db/settings";
-import { requestProvider } from "./adapters";
-import type { AiModelInfo, AiProviderId, ListModelsOptions } from "./types";
+import { createModel, requestProvider } from "./adapters";
+import type { AiModelInfo, AiProviderId, ListModelsOptions, StoredModelOptions } from "./types";
 
 /** `openai`: `data[].id`. */
 const openaiModels = z.object({ data: z.array(z.object({ id: z.string() })) });
@@ -29,6 +30,18 @@ export async function listModels(options: ListModelsOptions): Promise<AiModelInf
 		return modelsOf(service, await requestProvider(service, secret, "/models", options));
 	}
 	return options.monti.withStoredKey({ id: options.keyId, service }, fetchModels);
+}
+
+/**
+ * 저장된 키 `keyId`로 부르는 `model` 언어 모델. 키 원문은 `monti.withStoredKey`로만 꺼낸다. 키가 없으면 `NOT_FOUND`, AI 공급자의
+ * 키가 아니면 `BAD_REQUEST`다.
+ */
+export async function storedModel(options: StoredModelOptions): Promise<LanguageModel> {
+	const service = await serviceOf(options.db, options.keyId);
+	async function modelWith(apiKey: string): Promise<LanguageModel> {
+		return createModel({ service, apiKey, model: options.model });
+	}
+	return options.monti.withStoredKey({ id: options.keyId, service }, modelWith);
 }
 
 /** 저장된 키 `keyId`의 공급자. 키가 없으면 `NOT_FOUND`, 내장 AI 공급자의 키가 아니면 `BAD_REQUEST`다. */

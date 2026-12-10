@@ -1,3 +1,4 @@
+import type { UIMessage } from "ai";
 import type { ColumnType, Generated, JSONColumnType } from "kysely";
 
 /** `timestamptz` 열: `Date`로 읽고, 넣을 때는 생략하면 `now()`가 들어간다. */
@@ -33,8 +34,21 @@ interface MessagesTable {
 }
 
 /** `ai` 스키마의 고정 테이블 3개. 스키마 한정 이름으로 조회한다. */
-export interface AiDatabase {
+export type AiDatabase = {
 	"ai.settings": SettingsTable;
 	"ai.conversations": ConversationsTable;
 	"ai.messages": MessagesTable;
+};
+
+/** 대화 목록의 한 줄. */
+export interface ConversationSummary {
+	id: string;
+	title: string;
+	createdAt: Date;
+	updatedAt: Date;
+}
+
+/** 대화 하나와 그 `UIMessage`들, `position` 순. */
+export interface ConversationDetail extends ConversationSummary {
+	messages: UIMessage[];
 }

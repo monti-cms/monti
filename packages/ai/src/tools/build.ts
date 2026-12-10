@@ -46,8 +46,14 @@ function isTarget(name: string, target: string): boolean {
 /** 작업 하나의 도구: 객체로 맞춘 입력 스키마와, 실제 작업을 불러 결과를 JSON으로 안전하게 정리하는 `execute`. */
 function toolOf(monti: Monti, spec: OperationSpec): Tool {
 	const call = callOf(monti, spec.name);
-	async function execute(input: unknown): Promise<unknown> {
-		return jsonSafe(await call(input));
+	async function execute(input: unknown, options?: { abortSignal?: AbortSignal }): Promise<unknown> {
+		options?.abortSignal?.throwIfAborted();
+		try {
+			return jsonSafe(await call(input));
+		} catch (error) {
+			if (options?.abortSignal?.aborted || error instanceof MontiError) throw error;
+			throw new Error("작업을 실행하는 중 오류가 발생했습니다");
+		}
 	}
 	return tool({ inputSchema: jsonSchema(objectSchema(spec.input)), execute });
 }

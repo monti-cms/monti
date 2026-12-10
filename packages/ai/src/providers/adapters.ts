@@ -26,12 +26,22 @@ const CHECK_PATHS: Record<AiProviderId, string> = {
 	openrouter: "/key",
 };
 
+/** 모든 공급자 요청에서 리다이렉트를 차단하는 `fetch` 래퍼. `send`를 주지 않으면 호출 시점의 전역 `fetch`를 쓴다. */
+function noRedirectFetch(send?: typeof fetch): typeof fetch {
+	return ((input: Parameters<typeof fetch>[0], init?: RequestInit) =>
+		(send ?? fetch)(input, { ...init, redirect: "error" })) as typeof fetch;
+}
+
 /**
  * `service` 공급자의 `model` 모델. 공식 주소와 전달한 키를 명시해, 환경 변수의 주소나 키를 쓰지 않는다. 공급자는 호출마다 새로
  * 만든다.
  */
 export function createModel(options: CreateModelOptions): LanguageModel {
-	const settings = { baseURL: BASE_URLS[options.service], apiKey: options.apiKey, fetch: options.fetch };
+	const settings = {
+		baseURL: BASE_URLS[options.service],
+		apiKey: options.apiKey,
+		fetch: noRedirectFetch(options.fetch),
+	};
 	switch (options.service) {
 		case "openai":
 			return createOpenAI(settings)(options.model);

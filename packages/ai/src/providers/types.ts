@@ -31,3 +31,11 @@ export interface ListModelsOptions extends ProviderRequestOptions {
 	monti: Pick<ReturnType<typeof startMonti>, "withStoredKey">;
 	keyId: string;
 }
+
+/** `storedModel`의 입력: 코어 DB, 키 원문을 꺼낼 `monti`, 저장된 키 ID와 모델 ID. */
+export interface StoredModelOptions {
+	db: Kysely<Database>;
+	monti: Pick<ReturnType<typeof startMonti>, "withStoredKey">;
+	keyId: string;
+	model: string;
+}
