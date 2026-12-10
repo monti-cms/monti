@@ -1,0 +1,92 @@
+import { createAnthropic } from "@ai-sdk/anthropic";
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { createOpenAI } from "@ai-sdk/openai";
+import type { KeyServiceDefinition } from "@monti-cms/core";
+import { createOpenRouter } from "@openrouter/ai-sdk-provider";
+import type { LanguageModel } from "ai";
+import { AI_PROVIDERS } from "../db/settings";
+import type { AiProviderId, CreateModelOptions, ProviderRequestOptions } from "./types";
+
+/**
+ * 공급자마다의 공식 API 주소. SDK가 `OPENAI_BASE_URL`·`ANTHROPIC_BASE_URL` 같은 환경 변수를 읽지 않도록 언제나 이 주소를
+ * 명시해 넘긴다.
+ */
+const BASE_URLS: Record<AiProviderId, string> = {
+	openai: "https://api.openai.com/v1",
+	anthropic: "https://api.anthropic.com/v1",
+	google: "https://generativelanguage.googleapis.com/v1beta",
+	openrouter: "https://openrouter.ai/api/v1",
+};
+
+/** 키 연결 확인에 쓰는 경로: 키가 맞을 때만 `2xx`로 답하는 가벼운 `GET` 경로. */
+const CHECK_PATHS: Record<AiProviderId, string> = {
+	openai: "/models",
+	anthropic: "/models",
+	google: "/models",
+	openrouter: "/key",
+};
+
+/**
+ * `service` 공급자의 `model` 모델. 공식 주소와 전달한 키를 명시해, 환경 변수의 주소나 키를 쓰지 않는다. 공급자는 호출마다 새로
+ * 만든다.
+ */
+export function createModel(options: CreateModelOptions): LanguageModel {
+	const settings = { baseURL: BASE_URLS[options.service], apiKey: options.apiKey, fetch: options.fetch };
+	switch (options.service) {
+		case "openai":
+			return createOpenAI(settings)(options.model);
+		case "anthropic":
+			return createAnthropic(settings)(options.model);
+		case "google":
+			return createGoogleGenerativeAI(settings)(options.model);
+		case "openrouter":
+			return createOpenRouter(settings)(options.model);
+	}
+}
+
+/** `service` 공급자 API가 받는 인증 헤더. */
+function authHeaders(service: AiProviderId, secret: string): Record<string, string> {
+	switch (service) {
+		case "anthropic":
+			return { "x-api-key": secret, "anthropic-version": "2023-06-01" };
+		case "google":
+			return { "x-goog-api-key": secret };
+		default:
+			return { authorization: `Bearer ${secret}` };
+	}
+}
+
+/**
+ * `service` 공급자 API의 `path`에 `secret`으로 `GET` 요청을 보내 JSON 본문을 돌려준다. 리다이렉트는 따라가지 않고 거절한다(인증
+ * 헤더가 다른 곳으로 가지 않게). 요청이 실패하거나 `2xx`가 아니면 오류를 던지며, 오류에는 키도 응답 본문도 담지 않는다.
+ * `signal`이 취소되면 그 취소 사유를 그대로 던진다.
+ */
+export async function requestProvider(
+	service: AiProviderId,
+	secret: string,
+	path: string,
+	options: ProviderRequestOptions = {},
+): Promise<unknown> {
+	const send = options.fetch ?? fetch;
+	const init = { headers: authHeaders(service, secret), redirect: "error" as const, signal: options.signal };
+	const response = await send(`${BASE_URLS[service]}${path}`, init).catch((error: unknown) => {
+		throw options.signal?.aborted ? error : new Error(`"${service}" 공급자 API에 연결하지 못했습니다`);
+	});
+	if (!response.ok) {
+		await response.body?.cancel().catch(() => undefined);
+		throw new Error(`"${service}" 공급자 API가 ${response.status} 오류로 응답했습니다`);
+	}
+	return response.json().catch((error: unknown) => {
+		throw options.signal?.aborted ? error : new Error(`"${service}" 공급자 API 응답을 해석하지 못했습니다`);
+	});
+}
+
+/** 내장 AI 공급자 4종의 키 서비스: 공급자의 확인 경로에 비밀값으로 요청해, 키가 맞으면 끝나고 아니면 오류를 던진다. */
+export function createAiKeyServices(send?: typeof fetch): KeyServiceDefinition[] {
+	return AI_PROVIDERS.map((service) => {
+		async function check(secret: string): Promise<void> {
+			await requestProvider(service, secret, CHECK_PATHS[service], { fetch: send });
+		}
+		return { service, check };
+	});
+}

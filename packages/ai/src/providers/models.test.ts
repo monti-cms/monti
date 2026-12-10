@@ -1,0 +1,185 @@
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { coreMigrations, type Database, migrate, startMonti } from "@monti-cms/core";
+import type { Kysely } from "kysely";
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { codeOf, createTestDatabase, type TestDatabase } from "../__test__/database";
+import { exposes, type FakeLlm, modelListBody, secretOf, sentOf, startFakeLlm } from "../__test__/fake-llm";
+import { listModels } from "./models";
+
+let testDb: TestDatabase;
+let db: Kysely<Database>;
+let monti: ReturnType<typeof startMonti>;
+let fake: FakeLlm;
+
+beforeEach(async () => {
+	testDb = await createTestDatabase();
+	db = testDb.db as Kysely<Database>;
+	await migrate(testDb.db, "@monti-cms/core", coreMigrations);
+	const dir = tmpdir();
+	monti = startMonti({
+		db,
+		schema: { locales: ["ko"], collections: {} },
+		config: { name: "테스트 사이트" },
+		schemaFile: path.join(dir, "monti.schema.ts"),
+		configFile: path.join(dir, "monti.config.ts"),
+		secret: "테스트 암호화 비밀값",
+	});
+	fake = await startFakeLlm();
+});
+
+afterEach(async () => {
+	await fake.close();
+	await testDb.drop();
+});
+
+/** `service` 서비스의 키를 비밀값 `secret`으로 저장하고 그 `id`를 돌려준다. */
+async function createKey(service: string, secret = `sk-${service}-stored`): Promise<string> {
+	const key = await monti.keys.create({ service, name: `${service} 키`, secret });
+	return key.id;
+}
+
+/** `keyId`의 모델 목록을 대역 서버를 거쳐 조회한다. */
+function list(keyId: string, signal?: AbortSignal) {
+	return listModels({ db, monti, keyId, signal, fetch: fake.fetch });
+}
+
+it("AI-MDL-1 저장된 키 ID로 해당 공급자 API에서 모델 목록을 매 호출마다 직접 조회한다", async () => {
+	let models: { id: string; name?: string }[] = [
+		{ id: "model-a", name: "모델 A" },
+		{ id: "model-b", name: "모델 B" },
+	];
+	fake.reply((request) => ({
+		status: 200,
+		body: modelListBody(
+			request.url.host,
+			request.url.host === "generativelanguage.googleapis.com"
+				? [{ id: "model-a", name: "모델 A" }, { id: "model-b" }]
+				: models,
+		),
+	}));
+	const keyIds = {
+		openai: await createKey("openai"),
+		anthropic: await createKey("anthropic"),
+		google: await createKey("google"),
+		openrouter: await createKey("openrouter"),
+	};
+	const lists = {
+		openai: await list(keyIds.openai),
+		anthropic: await list(keyIds.anthropic),
+		google: await list(keyIds.google),
+		openrouter: await list(keyIds.openrouter),
+	};
+	const firstRequests = fake.requests.map(sentOf);
+	models = [{ id: "model-c", name: "모델 C" }];
+	const again = await list(keyIds.anthropic);
+
+	// AI-MDL-1.1
+	expect(lists).toEqual({
+		openai: [{ id: "model-a" }, { id: "model-b" }],
+		anthropic: [
+			{ id: "model-a", name: "모델 A" },
+			{ id: "model-b", name: "모델 B" },
+		],
+		google: [{ id: "model-a", name: "모델 A" }, { id: "model-b" }],
+		openrouter: [
+			{ id: "model-a", name: "모델 A" },
+			{ id: "model-b", name: "모델 B" },
+		],
+	});
+	// AI-MDL-1.2
+	expect(firstRequests).toEqual([
+		{
+			url: "https://api.openai.com/v1/models",
+			method: "GET",
+			authorization: "Bearer sk-openai-stored",
+			"x-api-key": null,
+			"anthropic-version": null,
+			"x-goog-api-key": null,
+		},
+		{
+			url: "https://api.anthropic.com/v1/models",
+			method: "GET",
+			authorization: null,
+			"x-api-key": "sk-anthropic-stored",
+			"anthropic-version": "2023-06-01",
+			"x-goog-api-key": null,
+		},
+		{
+			url: "https://generativelanguage.googleapis.com/v1beta/models",
+			method: "GET",
+			authorization: null,
+			"x-api-key": null,
+			"anthropic-version": null,
+			"x-goog-api-key": "sk-google-stored",
+		},
+		{
+			url: "https://openrouter.ai/api/v1/models",
+			method: "GET",
+			authorization: "Bearer sk-openrouter-stored",
+			"x-api-key": null,
+			"anthropic-version": null,
+			"x-goog-api-key": null,
+		},
+	]);
+	// AI-MDL-1.3
+	expect(again).toEqual([{ id: "model-c", name: "모델 C" }]);
+});
+
+it("AI-MDL-2 존재하지 않는 키 ID로는 모델 목록을 조회할 수 없다", async () => {
+	// AI-MDL-2.1
+	expect(await codeOf(list("없는-키"))).toBe("NOT_FOUND");
+});
+
+it("AI-MDL-3 내장 AI 공급자가 아닌 서비스의 키로는 모델 목록을 조회할 수 없다", async () => {
+	const keyId = await createKey("mail");
+
+	// AI-MDL-3.1
+	expect(await codeOf(list(keyId))).toBe("BAD_REQUEST");
+});
+
+it("AI-MDL-4 모델 목록 조회 요청이 3xx 리다이렉트를 받으면 따라가지 않고 거절한다", async () => {
+	const keyId = await createKey("openai");
+	fake.reply((request) =>
+		request.url.pathname === "/elsewhere" ? { status: 200 } : { status: 302, location: "/elsewhere" },
+	);
+
+	const error = await list(keyId).then(
+		() => null,
+		(thrown: unknown) => thrown,
+	);
+
+	// AI-MDL-4.1
+	expect(error).toBeInstanceOf(Error);
+	// AI-MDL-4.2
+	expect(fake.hits.filter((hit) => hit === "/elsewhere")).toEqual([]);
+});
+
+it("AI-MDL-5 공급자가 오류 응답을 돌려주면 모델 목록 조회가 실패하고 오류에 키 원문이 노출되지 않는다", async () => {
+	const keyId = await createKey("openai", "sk-stored-must-not-leak");
+	fake.reply((request) => ({ status: 500, body: { error: `받은 키: ${secretOf(request.headers)}` } }));
+
+	const error = await list(keyId).then(
+		() => null,
+		(thrown: unknown) => thrown,
+	);
+
+	// AI-MDL-5.1
+	expect(error).toBeInstanceOf(Error);
+	// AI-MDL-5.2
+	expect(exposes(error, "sk-stored-must-not-leak")).toBe(false);
+});
+
+it("AI-MDL-6 signal이 취소되면 모델 목록 조회 요청을 중단한다", async () => {
+	const keyId = await createKey("openai");
+	const controller = new AbortController();
+	controller.abort();
+
+	const error = await list(keyId, controller.signal).then(
+		() => null,
+		(thrown: unknown) => thrown,
+	);
+
+	// AI-MDL-6.1
+	expect({ name: Reflect.get(Object(error), "name"), hits: fake.hits }).toEqual({ name: "AbortError", hits: [] });
+});
