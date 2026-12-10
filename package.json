@@ -3,13 +3,13 @@
 	"private": true,
 	"license": "MIT",
 	"scripts": {
-		"test": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --fail-if-no-match test",
-		"typecheck": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --fail-if-no-match exec tsc --noEmit",
+		"test": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --fail-if-no-match test",
+		"typecheck": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --fail-if-no-match exec tsc --noEmit",
 		"lint": "pnpm exec biome check . && pnpm lint:secrets && pnpm lint:deps && pnpm lint:unused && pnpm lint:dup",
 		"lint:secrets": "secretlint \"packages/**\" \"scripts/**\"",
-		"lint:deps": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --fail-if-no-match lint:deps",
-		"lint:unused": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --fail-if-no-match lint:unused",
-		"lint:dup": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --fail-if-no-match lint:dup",
+		"lint:deps": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --fail-if-no-match lint:deps",
+		"lint:unused": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --fail-if-no-match lint:unused",
+		"lint:dup": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --fail-if-no-match lint:dup",
 		"lint:fix": "pnpm exec biome check . --write",
 		"prepare": "husky"
 	},

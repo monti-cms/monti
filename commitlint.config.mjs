@@ -31,6 +31,7 @@ export default {
 				"ai",
 				"next",
 				"storage-s3",
+				"render",
 				"seo",
 				"mdx",
 				"blocks",
