@@ -1,4 +1,4 @@
-// Import rules of @monti-cms/ai (docs/refactor/ai.md, section 6).
+// Import rules of @monti-cms/ai (docs/refactor/ai.md, section 5).
 
 module.exports = {
 	forbidden: [
