@@ -13,7 +13,7 @@
 - **표준 스트림과 도구 승인 (`run`)**: AI SDK v7 표준 `streamText` + `toolApproval` + `toUIMessageStream`(`@ai-sdk/react`의 `useChat` 호환)을 그대로 사용한다.
   - `read`는 즉시 실행하고, `write`·`effect`는 호출 시 일시정지해 `tool-approval-request`를 내보내며 승인·거절(`approvals`) 후 대화를 이어서 실행한다.
   - 저장형 대화(`conversationId`)는 AI SDK 공식 영속화 가이드대로 `UIMessage`를 `ai.messages`에 저장하고 모델 호출 시 `convertToModelMessages`로 변환한다.
-  - 에디터 버블용 임시 대화(`messages`)는 DB에 저장하지 않으며 도구 없음(`"none"`, 기본) 또는 읽기 도구(`"read"`)까지만 허용한다.
+  - 에디터 버블용 임시 대화(`messages`)는 DB에 저장하지 않으며 서버 CMS 도구를 붙이지 않는다.
 - **단발 생성 (`complete`)**: 제목·요약·대체 텍스트·선택지 등 칸 채우기용 무상태 1회 생성(`generateText` 및 `schema` 지정 시 `Output.object`)을 제공한다.
 
 **`ai`가 하지 않는 일**
@@ -86,7 +86,7 @@ export interface ToolApprovalDecision {
 export type AiRunInput =
 	| { conversationId: string; message: string; signal?: AbortSignal }
 	| { conversationId: string; approvals: readonly ToolApprovalDecision[]; signal?: AbortSignal }
-	| { messages: readonly UIMessage[]; tools?: "none" | "read"; signal?: AbortSignal };
+	| { messages: readonly UIMessage[]; signal?: AbortSignal };
 
 export interface CompleteInput {
 	prompt: string;
@@ -140,7 +140,7 @@ export function startAi(options: StartAiOptions): Promise<MontiAi>;
 ### 4.2 도구 변환, 스트리밍 실행, 단발 생성 (`tools`, `run`)
 - **도구 노출과 스키마 정규화**:
   - `monti.spec()`에서 `sensitive: true`인 작업과 `ai({ exclude })`에 포함된 작업만 제외한다. `<resource>.<action>`을 `<resource>_<action>`으로 매핑한다(이름 충돌 시 `BAD_REQUEST`).
-  - 입력 JSON Schema에서 `__preset_id`는 숨기고 실행 시에도 제거한다. 코어 `entries.get`처럼 최상위가 `anyOf`·`oneOf`인 스키마는 Anthropic API 호환을 위해 최상위 `type: "object"`로 정규화한다(실제 입력 검증은 코어 실행 시 Zod가 수행).
+  - 코어 `entries.get`처럼 최상위가 `anyOf`·`oneOf`인 스키마는 Anthropic API 호환을 위해 최상위 `type: "object"`로 정규화한다(실제 입력 검증은 코어 실행 시 Zod가 수행).
   - 도구 실행 결과는 함수·순환 참조를 제거해 안전하게 직렬화한다(`config.get`의 플러그인·스토리지 함수 객체가 그대로 직렬화되지 않는다).
 - **도구 승인 (`toolApproval`)**: AI SDK v7 `streamText`(`stopWhen: stepCountIs(20)`, `toolCallConcurrency: 1`)와 독립 `toUIMessageStream({ originalMessages, generateMessageId: randomUUID, onError, onEnd })`을 사용한다.
   - `kind === "read"` → `"not-applicable"` (즉시 실행)
@@ -151,7 +151,7 @@ export function startAi(options: StartAiOptions): Promise<MontiAi>;
   - 대기 중인 승인 요청이 남아 있는 대화에 새 `message`를 보내면, 기존 미응답 도구 파트를 `output-denied`로 확정 저장한 뒤 새 `user` 메시지를 붙여 모델에 넘긴다.
   - 단일 서버 프로세스 기준 프로세스 내 활성 대화 집합으로 같은 대화의 동시 `run` 및 실행 중 `conversations.delete`를 모두 `CONFLICT`로 거절하고, 종료·오류·`AbortSignal`·스트림 취소 시 `finally`에서 해제한다.
 - **임시 대화 (`messages`, 에디터 버블 등)**:
-  - `conversationId` 없이 `UIMessage[]`를 넘기면 DB에 저장하지 않고 `ReadableStream<UIMessageChunk>`를 돌려준다. `tools`는 `"none"`(기본) 또는 `"read"`(읽기 도구만)까지 허용해 클라이언트 이력 위조를 통한 쓰기 우회를 원천 차단한다.
+  - `conversationId` 없이 `UIMessage[]`를 넘기면 DB에 저장하지 않고 서버 CMS 도구 없이 `ReadableStream<UIMessageChunk>`를 돌려준다.
 - **단발 생성 (`complete`)**:
   - 설정된 기본 `keyId`·`model`(미설정 시 `BAD_REQUEST`)로 도구·DB 저장 없이 AI SDK `generateText`를 1회 호출해 `{ value }`를 반환한다.
   - `schema`가 주어지면 OpenAI·Anthropic 구조화 출력 호환을 위해 내부적으로 `{ type: "object", properties: { value: schema }, required: ["value"], additionalProperties: false }` 객체 스키마로 감싸고 `z.fromJSONSchema` 검증기를 붙인 `Output.object`로 생성·검증한 뒤 `output.value`를 돌려준다.
@@ -186,7 +186,7 @@ packages/ai/src/
 ```
 
 1. **1단계 (`db/` 초기 스키마)**: `docs/acceptance/ai/db.md` 승인 → `0001-initial` 마이그레이션과 3개 테이블·열 타입·제약·`search_path` 유지 검증.
-2. **2단계 (`tools/`)**: `docs/acceptance/ai/tools.md` 승인 → `sensitive`·`exclude` 필터, 이름 매핑·충돌, `anyOf` 최상위 객체 정규화, `__preset_id` 숨김·제거, 안전 직렬화, `toolApproval` 설정 검증.
+2. **2단계 (`tools/`)**: `docs/acceptance/ai/tools.md` 승인 → `sensitive`·`exclude` 필터, 이름 매핑·충돌, `anyOf` 최상위 객체 정규화, 안전 직렬화, `toolApproval` 설정 검증.
 3. **3단계 (`providers/` · `settings`)**: `docs/acceptance/ai/providers.md` 승인 → `settings.get`·`update`, 4종 `keyServices`·`models.list`, 명시적 `baseURL`·리다이렉트 차단 검증.
 4. **4단계 (`run/` · `index.ts`)**: `docs/acceptance/ai/run.md` 승인 → `ai`·`startAi` 시작 시 검사, `conversations.*`, `run`(`UIMessage` 저장·복원, `toolApproval` 일시정지/선저장 재개, 미응답 자동 거절, 버블 임시 채팅, 동시 실행·삭제 충돌), `complete`(텍스트·구조화 스키마 검증), `README.md`·`README.ko.md` 및 Stryker 마무리.
 
