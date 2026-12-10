@@ -1,0 +1,35 @@
+{
+	"name": "@monti-cms/render",
+	"version": "0.2.0-next.16",
+	"private": true,
+	"description": "Monti's React document renderer: turns rich-text Doc JSON into semantic HTML with TOC extraction and custom component overrides.",
+	"license": "MIT",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"lint:deps": "depcruise --config .dependency-cruiser.cjs src",
+		"lint:dup": "jscpd src",
+		"lint:unused": "knip --no-config-hints",
+		"typecheck": "tsc --noEmit -p .",
+		"test": "vitest run",
+		"test:mutation": "stryker run"
+	},
+	"peerDependencies": {
+		"@monti-cms/core": "workspace:*",
+		"react": "^19"
+	},
+	"devDependencies": {
+		"@monti-cms/core": "workspace:*",
+		"@stryker-mutator/core": "^10.1.1",
+		"@stryker-mutator/vitest-runner": "^10.1.1",
+		"@types/node": "^24.19.2",
+		"@types/react": "^19",
+		"@types/react-dom": "^19",
+		"react": "^19",
+		"react-dom": "^19",
+		"vitest": "^5.1.0"
+	},
+	"sideEffects": false
+}

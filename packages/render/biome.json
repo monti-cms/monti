@@ -1,0 +1,76 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.3.10/schema.json",
+	"root": false,
+	"extends": "//",
+	"linter": {
+		"rules": {
+			"correctness": {
+				"noUnusedVariables": "error",
+				"noUnusedImports": "error"
+			},
+			"style": {
+				"noRestrictedImports": {
+					"level": "error",
+					"options": {
+						"patterns": [
+							{
+								"group": ["next", "next/**", "@monti-cms/ui", "@monti-cms/ui/**", "kysely", "pg"],
+								"message": "render is a pure React document renderer and knows no framework, UI kit, or database."
+							}
+						]
+					}
+				}
+			}
+		}
+	},
+	"overrides": [
+		{
+			"includes": ["src/**", "!**/*.test.{ts,mts,cts,tsx}", "!**/__test__/**"],
+			"plugins": [
+				"../../biome-plugins/no-inline-function-in-object.grit",
+				"../../biome-plugins/no-double-assertion.grit"
+			],
+			"linter": {
+				"rules": {
+					"complexity": {
+						"noExcessiveLinesPerFunction": {
+							"level": "error",
+							"options": {
+								"maxLines": 30,
+								"skipBlankLines": true
+							}
+						}
+					},
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["react-dom", "react-dom/**"],
+										"message": "render runtime stays pure React (RSC-safe) and does not import react-dom."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/**/*.test.{ts,mts,cts,tsx}", "src/**/__test__/**"],
+			"linter": {
+				"rules": {
+					"suspicious": {
+						"noFocusedTests": "error",
+						"noSkippedTests": "error"
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/**/types.{ts,mts,cts,tsx}"],
+			"plugins": ["../../biome-plugins/types-only.grit"]
+		}
+	]
+}
