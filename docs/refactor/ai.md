@@ -8,7 +8,7 @@
 
 **`ai`가 하는 일**
 - **코어 플러그인 등록 (`ai`)**: `monti.config.ts`에 `plugins: [ai()]`(필요 시 `ai({ exclude })`) 한 줄로 PostgreSQL `ai` 스키마 테이블 3개(`settings`, `conversations`, `messages`) 마이그레이션, 내장 공급자 4종(`openai`, `anthropic`, `google`, `openrouter`)의 `keyServices` 연결 확인, 사이트별 도구 제외 목록을 등록한다.
-- **설정과 모델 조회 (`settings`, `models`)**: 코어 `api_keys`(`monti.withStoredKey`)에 저장된 키 중 기본 키·모델 1쌍과 공통 지침을 관리하고, 키별 모델 목록은 DB 캐시 없이 필요할 때 공급자 API에서 직접 조회한다.
+- **설정과 모델 조회 (`settings`, `models`)**: 코어 `api_keys`(`monti.withStoredKey`)에 저장된 키 중 사이트 기본 키·모델 1쌍을 관리하고, 키별 모델 목록은 DB 캐시 없이 필요할 때 공급자 API에서 직접 조회한다.
 - **CMS `Operation` → AI SDK 도구 자동 변환**: `monti.spec()`에서 `sensitive: true`와 `exclude`만 제외하고 나머지 모든 코어·플러그인 작업을 특정 이름 하드코딩 없이 AI SDK 도구로 변환한다.
 - **표준 스트림과 도구 승인 (`run`)**: AI SDK v7 표준 `streamText` + `toolApproval` + `toUIMessageStream`(`@ai-sdk/react`의 `useChat` 호환)을 그대로 사용한다.
   - `read`는 즉시 실행하고, `write`·`effect`는 호출 시 일시정지해 `tool-approval-request`를 내보내며 승인·거절(`approvals`) 후 대화를 이어서 실행한다.
@@ -52,13 +52,11 @@ export interface StartAiOptions {
 export interface AiSettings {
 	keyId: string | null;
 	model: string | null;
-	instructions: string;
 }
 
 export interface UpdateAiSettingsInput {
 	keyId?: string | null;
 	model?: string | null;
-	instructions?: string;
 }
 
 export interface AiModelInfo {
@@ -84,9 +82,15 @@ export interface ToolApprovalDecision {
 }
 
 export type AiRunInput =
-	| { conversationId: string; message: string; signal?: AbortSignal }
-	| { conversationId: string; approvals: readonly ToolApprovalDecision[]; signal?: AbortSignal }
-	| { messages: readonly UIMessage[]; signal?: AbortSignal };
+	| { conversationId: string; message: string; keyId?: string; model?: string; signal?: AbortSignal }
+	| {
+			conversationId: string;
+			approvals: readonly ToolApprovalDecision[];
+			keyId?: string;
+			model?: string;
+			signal?: AbortSignal;
+	  }
+	| { messages: readonly UIMessage[]; keyId?: string; model?: string; signal?: AbortSignal };
 
 export interface CompleteInput {
 	prompt: string;
@@ -122,11 +126,11 @@ export function startAi(options: StartAiOptions): Promise<MontiAi>;
 
 ## 3. 데이터베이스 구조 (`ai` 스키마)
 
-`@monti-cms/ai` 마이그레이션(`0001-initial`)은 `search_path`를 변경하지 않고 스키마 한정 이름만 사용해 `ai` 스키마에 고정 테이블 3개를 만들며(`public.api_keys(id)` 명시 참조), `ai.settings`에 초기 기본 행(`id = true`, `instructions = ""`)을 넣는다. `conversations.id`와 `messages.id`는 코드에서 `randomUUID()`로 생성한다.
+`@monti-cms/ai` 마이그레이션(`0001-initial`)은 `search_path`를 변경하지 않고 스키마 한정 이름만 사용해 `ai` 스키마에 고정 테이블 3개를 만들며(`public.api_keys(id)` 명시 참조), `ai.settings`에 초기 기본 행(`id = true`, `key_id = null`, `model = null`)을 넣는다. `conversations.id`와 `messages.id`는 코드에서 `randomUUID()`로 생성한다.
 
 | 테이블 | 열 정의와 제약 |
 |---|---|
-| `ai.settings` | `id boolean PRIMARY KEY DEFAULT true`, `key_id text REFERENCES public.api_keys(id) ON DELETE SET NULL`, `model text`, `instructions text NOT NULL DEFAULT ''`. 코어 `admin`과 동일한 `((true))` 고유 색인으로 두 번째 행 삽입을 `23505`로 차단한다. 조회 시 `key_id`가 `null`이면 `model`도 `null`로 정규화해 돌려준다 |
+| `ai.settings` | `id boolean PRIMARY KEY DEFAULT true`, `key_id text REFERENCES public.api_keys(id) ON DELETE SET NULL`, `model text`. 코어 `admin`과 동일한 `((true))` 고유 색인으로 두 번째 행 삽입을 `23505`로 차단한다. 조회 시 `key_id`가 `null`이면 `model`도 `null`로 정규화해 돌려준다 |
 | `ai.conversations` | `id uuid PRIMARY KEY`, `title text NOT NULL DEFAULT ''`, `created_at timestamptz NOT NULL DEFAULT now()`, `updated_at timestamptz NOT NULL DEFAULT now()` |
 | `ai.messages` | `id uuid PRIMARY KEY`, `conversation_id uuid NOT NULL REFERENCES ai.conversations(id) ON DELETE CASCADE`, `position integer NOT NULL`, `role text NOT NULL` (`'user' \| 'assistant'`, 애플리케이션 타입 계약), `parts jsonb NOT NULL` (`UIMessage["parts"]`), `created_at timestamptz NOT NULL DEFAULT now()`. `UNIQUE (conversation_id, position)` |
 
@@ -134,7 +138,7 @@ export function startAi(options: StartAiOptions): Promise<MontiAi>;
 
 ### 4.1 설정과 공급자 (`settings`, `models`, `providers`)
 - **내장 공급자 4종**: `"openai"`, `"anthropic"`, `"google"`, `"openrouter"`. 각 공식 AI SDK 어댑터(`@ai-sdk/openai`, `@ai-sdk/anthropic`, `@ai-sdk/google`, `@openrouter/ai-sdk-provider`)를 사용하되, SDK가 `OPENAI_BASE_URL`·`ANTHROPIC_BASE_URL` 같은 환경 변수를 몰래 읽지 않도록 공식 `baseURL`을 명시한다. 키 원문은 항상 코어의 `monti.withStoredKey`로만 꺼내 쓰며, 모델 조회·키 연결 확인 요청은 `redirect: "error"`로 자격 증명 전달 리다이렉트를 차단한다.
-- **설정 수정 (`settings.update`)**: 트랜잭션 안에서 현재 설정 행을 기준으로 부분 수정한다(생략한 필드는 유지). `keyId: null`이면 `model`도 `null`로 비우고, `keyId`를 다른 키로 바꾸며 `model`을 생략하면 이전 키의 모델이 남지 않도록 `model`을 `null`로 비운다. 결과 `keyId`가 `null`인데 `model`만 지정하거나, 없거나 비-AI 서비스인 `keyId`(동시 삭제에 의한 FK 오류 `23503` 포함)는 `BAD_REQUEST`다.
+- **설정 수정 (`settings.update`)**: 트랜잭션 안에서 현재 설정 행을 기준으로 부분 수정한다(생략한 필드는 유지). `keyId: null`로 키를 비우며 `model`을 생략하면 `model`도 `null`로 비우고, `keyId`를 다른 키로 바꾸며 `model`을 생략하면 이전 키의 모델이 남지 않도록 `model`을 `null`로 비운다. 결과 `keyId`가 `null`인데 `model`이 지정된 경우(`{ keyId: null, model: "..." }` 포함)나, 없거나 비-AI 서비스인 `keyId`(동시 삭제에 의한 FK 오류 `23503` 포함)는 `BAD_REQUEST`다.
 - **모델 목록 (`models.list`)**: `api_keys`에 없는 키는 `NOT_FOUND`, 비-AI 서비스 키는 `BAD_REQUEST`다. DB에 캐시하지 않고 해당 공급자 API에서 바로 조회해 돌려준다.
 
 ### 4.2 도구 변환, 스트리밍 실행, 단발 생성 (`tools`, `run`)
@@ -142,7 +146,7 @@ export function startAi(options: StartAiOptions): Promise<MontiAi>;
   - `monti.spec()`에서 `sensitive: true`인 작업과 `ai({ exclude })`에 포함된 작업만 제외한다. `<resource>.<action>`을 `<resource>_<action>`으로 매핑한다(이름 충돌 시 `BAD_REQUEST`).
   - 코어 `entries.get`처럼 최상위가 `anyOf`·`oneOf`인 스키마는 Anthropic API 호환을 위해 최상위 `type: "object"`로 정규화한다(실제 입력 검증은 코어 실행 시 Zod가 수행).
   - 도구 실행 결과는 함수·순환 참조를 제거해 안전하게 직렬화한다(`config.get`의 플러그인·스토리지 함수 객체가 그대로 직렬화되지 않는다).
-- **도구 승인 (`toolApproval`)**: AI SDK v7 `streamText`(`stopWhen: stepCountIs(20)`, `toolCallConcurrency: 1`)와 독립 `toUIMessageStream({ originalMessages, generateMessageId: randomUUID, onError, onEnd })`을 사용한다.
+- **도구 승인 (`toolApproval`)**: AI SDK v7 `streamText`(`stopWhen: stepCountIs(20)`, `toolCallConcurrency: 1`)와 독립 `toUIMessageStream({ originalMessages, generateMessageId: randomUUID, onError, onEnd })`을 사용한다. 호출 시 `keyId`·`model`을 함께 넘기면 해당 키·모델로 실행하고(둘 중 하나만 넘기면 `BAD_REQUEST`), 생략하면 `ai.settings`의 기본값을 사용한다.
   - `kind === "read"` → `"not-applicable"` (즉시 실행)
   - `kind === "write" | "effect"` → `"user-approval"` (호출 시 일시정지해 `approval-requested` 상태로 저장·전송)
   - `toUIMessageStream`의 `onError`는 `MontiError`의 메시지만 노출하고, 그 밖의 내부·공급자 원본 오류(키 포함 가능성)는 일반 오류 문구로 가린다.

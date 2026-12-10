@@ -19,10 +19,10 @@
 - **행동**: `migrate(db, "@monti-cms/ai", [initial])`을 실행한다
 - **결과**:
   - `AI-SCH-1.1` `ai` 스키마의 테이블 목록이 정확히 `conversations`, `messages`, `settings` 3개이다
-  - `AI-SCH-1.2` `ai.settings` 테이블에 `id`(`boolean`), `key_id`(`text`), `model`(`text`), `instructions`(`text`) 열이 있다
+  - `AI-SCH-1.2` `ai.settings` 테이블에 `id`(`boolean`), `key_id`(`text`), `model`(`text`) 열이 있다
   - `AI-SCH-1.3` `ai.conversations` 테이블에 `id`(`uuid`), `title`(`text`), `created_at`(`timestamp with time zone`), `updated_at`(`timestamp with time zone`) 열이 있다
   - `AI-SCH-1.4` `ai.messages` 테이블에 `id`(`uuid`), `conversation_id`(`uuid`), `position`(`integer`), `role`(`text`), `parts`(`jsonb`), `created_at`(`timestamp with time zone`) 열이 있다
-  - `AI-SCH-1.5` `ai.settings`에 `id = true`, `key_id = null`, `model = null`, `instructions = ""`인 기본 행 하나가 들어 있다
+  - `AI-SCH-1.5` `ai.settings`에 `id = true`, `key_id = null`, `model = null`인 기본 행 하나가 들어 있다
   - `AI-SCH-1.6` 실행 전후 DB의 `search_path`가 그대로 유지된다
   - `AI-SCH-1.7` `migrations`에 `("@monti-cms/ai", "0001-initial")`이 기록된다
 

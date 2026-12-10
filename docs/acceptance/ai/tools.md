@@ -61,13 +61,14 @@
 ### 경계 · 방어 검증
 
 <details>
-<summary><strong><code>AI-TL-5</code></strong> <code>exclude</code>에 명세에 없는 작업 이름이나 리소스를 적으면 거절한다</summary>
+<summary><strong><code>AI-TL-5</code></strong> <code>exclude</code>에 명세에 없는 작업 이름이나 잘못된 와일드카드를 적으면 거절한다</summary>
 
 - **전제**: `startMonti`로 만든 `monti`가 있다
-- **행동**: 없는 작업(`"entries.nonexistent"`)과 없는 리소스(`"unknown.*"`)를 각각 `exclude`에 넣어 `buildTools`를 실행한다
+- **행동**: 없는 작업(`"entries.nonexistent"`), 없는 리소스(`"unknown.*"`), 잘못된 와일드카드(`"entries.*.typo"`)를 각각 `exclude`에 넣어 `buildTools`를 실행한다
 - **결과**:
   - `AI-TL-5.1` 없는 작업 지정 호출이 `BAD_REQUEST` 오류를 던진다
   - `AI-TL-5.2` 없는 리소스 와일드카드 지정 호출이 `BAD_REQUEST` 오류를 던진다
+  - `AI-TL-5.3` 잘못된 와일드카드 지정 호출이 `BAD_REQUEST` 오류를 던진다
 
 </details>
 
