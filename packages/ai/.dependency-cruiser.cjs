@@ -1,0 +1,52 @@
+// Import rules of @monti-cms/ai (docs/refactor/ai.md, section 5).
+
+module.exports = {
+	forbidden: [
+		{
+			name: "no-test-helpers-in-production",
+			comment: "Production code never imports test helpers under src/__test__/.",
+			severity: "error",
+			from: { path: "^src/", pathNot: "(?:\\.test\\.ts$|/__test__/)" },
+			to: { path: "^src/__test__/" },
+		},
+		{
+			name: "db-imports-no-other-layer",
+			comment: "db/ (layer 0) imports nothing from other internal layers.",
+			severity: "error",
+			from: { path: "^src/db/" },
+			to: { path: "^src/(providers|tools|run)/" },
+		},
+		{
+			name: "providers-imports-only-db",
+			comment: "providers/ (layer 1a) imports only db/.",
+			severity: "error",
+			from: { path: "^src/providers/" },
+			to: { path: "^src/(tools|run)/" },
+		},
+		{
+			name: "tools-imports-only-db",
+			comment: "tools/ (layer 1b) imports only db/.",
+			severity: "error",
+			from: { path: "^src/tools/" },
+			to: { path: "^src/(providers|run)/" },
+		},
+		{
+			name: "nobody-imports-root-index",
+			comment: "Nothing inside src/ imports src/index.ts except index.test.ts.",
+			severity: "error",
+			from: { path: "^src/(?!index\\.test\\.ts$)" },
+			to: { path: "^src/index\\.ts$" },
+		},
+		{
+			name: "no-circular-imports",
+			comment: "A cycle of imports, also one made only of `import type`.",
+			severity: "error",
+			from: {},
+			to: { circular: true },
+		},
+	],
+	options: {
+		tsPreCompilationDeps: true,
+		doNotFollow: { path: "node_modules" },
+	},
+};

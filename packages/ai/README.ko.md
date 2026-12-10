@@ -1,45 +1,65 @@
 # @monti-cms/ai
 
-Monti의 어시스턴트다. core는 AI를 모른다. core에는 기능(어시스턴트의 도구가 된다), 제안, 키가 있다. 이 패키지는 모델을 부르는 것을 더한다:
-실행 엔진, 모델 공급자, 빠른 작업.
+[English](README.md) | 한국어
+
+Monti의 서버 측 AI 어시스턴트 패키지입니다. 사이트의 `Operation` 트리를 Vercel AI SDK v7 도구로 자동 변환하고, 쓰기·외부 효과 작업은 승인을 거쳐 실행하며, 표준 `UIMessageChunk` 채팅 스트림과 단발 값 생성을 제공합니다.
+
+## 설정
+
+`monti.config.ts`에 `ai()` 플러그인을 등록하고 마이그레이션을 적용한 뒤, `startMonti`와 함께 `startAi`를 시작합니다.
 
 ```ts
-import { assistant } from "@monti-cms/ai";
-import { defineConfig } from "@monti-cms/core";
+// monti.config.ts
+import type { MontiConfig } from "@monti-cms/core";
+import { ai } from "@monti-cms/ai";
 
-export default defineConfig({
-	// …
-	plugins: [assistant()],
-});
+export default {
+	name: "My Site",
+	plugins: [ai({ exclude: ["trash.delete"] })],
+} satisfies MontiConfig;
 ```
-
-- **실행**은 요청 하나와 그에 답하는 턴들이다: 모델에 묻고, 모델이 부른 도구를 돌리고, 다시 묻는다. 흐름 `assistant.run`이다
-  (`POST …/streams/assistant.run`, 이벤트는 한 줄에 JSON 하나). 읽기는 바로 돌고, 쓰기는 제안의 항목이 되어 사람이 적용하기 전에는 아무것도
-  바꾸지 않고, 화면 도구는 브라우저로 가서 실행이 그 답을 기다린다. 하는 일을 그때그때 저장하므로, 끊긴 실행(시간 한도, 연결 끊김)은
-  `resume`으로 하던 곳에서 이어 간다.
-- **도구**는 사이트의 기능이고 플러그인의 기능도 든다(`assistant.tools`가 나열한다). 여기 코드는 도구 이름을 하나도 적지 않는다. 기능을
-  더하면 도구가 생긴다.
-- **빠른 작업**(`assistant.fill`)은 빠른 작업 모델을 한 번 불러 칸 하나를 채운다. 루프도 도구도 없고 저장하는 것도 없다.
-- **공급자.** 엔진은 모델 서비스를 `ModelProvider`(도구가 있는 턴 하나, 정해진 모양의 답 하나)로만 안다. 진짜 공급자는 AI SDK 위에
-  있다(`aiSdkProvider`): Anthropic, OpenAI, Google, OpenRouter, OpenAI 호환 서버. 저마다 API 키 화면이 저장한 키로 부른다. 테스트와
-  Storybook은 시킨 말만 하는 모델 `scriptedProvider`를 쓴다. 어떤 테스트도 모델을 부르지 않는다.
 
 ```ts
-import { assistant, scriptedProvider } from "@monti-cms/ai";
+import { startAi } from "@monti-cms/ai";
+import { migrateMonti, startMonti } from "@monti-cms/core";
 
-const model = scriptedProvider([
-	{ calls: [{ name: "entries_query", input: { collection: "post" } }] },
-	{ text: "요약이 없는 글은 두 편입니다." },
-]);
-createMonti({ db, schema, secret, plugins: [assistant({ provider: model.for })] });
+await migrateMonti({ db, schema, config });
+const monti = startMonti({ db, schema, config, schemaFile, configFile, secret });
+const assistant = await startAi({ db, monti });
 ```
 
-확인하지 못한 것: 어떤 테스트도 모델 서비스를 부르지 않는다. 손으로는 OpenRouter만, 무료 모델 둘로 불러 봤다(2026-11-12: 키 확인, 글이 오는 턴과 사용량, 도구 호출과 그 답, 정해진 모양의 답, 거절, 신호로 끝낸 턴, 생각 조각, 한 요청에 도구 65개, 실행 하나). 다른 서비스, 긴 침묵, 길이로 잘린 답, Anthropic 모델에 보내는 캐시 표시는 진짜 서비스에 대고 해 보지 못했다. 어댑터는 AI SDK(`ai` 7, `@ai-sdk/*` 4)가 읽는 서비스마다의
-답 모양(Anthropic Messages, OpenAI Responses, Google generateContent, OpenRouter와 호환 서버의 chat completions)으로 확인했다. 서비스가 지금 그
-모양으로 답하는지, 모델 id와 생각 옵션이 받아들여지는지는 확인하지 않았다. 어댑터는 API 버전을 맞춰 보지 않는다. Anthropic의
-`anthropic-version`은 AI SDK가 보내는 값이다. 설치된 AI SDK보다 새 Claude 모델은 SDK가 답을 4,096 토큰으로 묶는다. 그때는 SDK를 올린다.
+`startAi`는 시작 시점에 `ai()` 플러그인 등록 여부와 `exclude`에 적은 작업 이름이 `monti.spec()`에 존재하는지 검사해 오타를 `MontiError("BAD_REQUEST")`로 바로 잡아냅니다.
 
-키는 제 서비스로만 간다. 내장 서비스는 정해진 주소 하나로만 부르고(서버 환경 변수의 주소, 예를 들어 `ANTHROPIC_BASE_URL`은 쓰지 않는다),
-키를 실은 요청은 리다이렉트를 따라가지 않는다.
+## 내장 공급자와 기본 설정
 
-설계는 `docs/design/features/10-assistant.md`에 있다.
+`@monti-cms/ai`는 4종 AI 공급자(`openai`, `anthropic`, `google`, `openrouter`)의 `keyServices`를 `@monti-cms/core`의 암호화 키 저장소(`monti.keys.*`)에 등록합니다. 공급자 키는 항상 `monti.withStoredKey`로만 꺼내 쓰며 `OPENAI_API_KEY`, `OPENAI_BASE_URL` 같은 서버 환경 변수는 무시합니다.
+
+```ts
+// 1. 코어 키 저장소에 API 키 저장
+const key = await monti.keys.create({ service: "openai", name: "OpenAI", secret: "sk-..." });
+
+// 2. 공급자 API에서 사용 가능한 모델 목록 직접 조회 (DB 캐시 없음)
+const models = await assistant.models.list({ keyId: key.id });
+
+// 3. 사이트 기본 키·모델 1쌍 설정
+await assistant.settings.update({ keyId: key.id, model: models[0].id });
+```
+
+## API
+
+| 메서드 | 설명 |
+|---|---|
+| `ai(options?)` | `ai` 스키마 마이그레이션(`settings`, `conversations`, `messages`), 내장 4종 `keyServices`, 선택 `exclude` 목록(`<resource>.<action>` 또는 `<resource>.*`)을 등록하는 코어 플러그인 |
+| `startAi({ db, monti })` | 플러그인 등록과 `exclude`를 검증하고 `monti.spec()`으로 AI SDK 도구를 만들어 `MontiAi`를 반환 |
+| `settings.get()` / `settings.update(input)` | 사이트 기본 `{ keyId, model }` 1쌍을 조회하거나 부분 수정 |
+| `models.list({ keyId, signal? })` | 저장된 키의 공급자 API에서 모델 목록을 직접 조회 |
+| `conversations.{list, create, get, delete}` | 저장형 대화 목록·생성·`UIMessage[]` 상세 조회·삭제 |
+| `run(input)` | 저장형 채팅(`{ conversationId, message }`), 도구 승인 재개(`{ conversationId, approvals }`), 무상태 임시 채팅(`{ messages }`, DB 저장·서버 CMS 도구 없음)을 `@ai-sdk/react` `useChat` 호환 `ReadableStream<UIMessageChunk>`로 실행. 호출 시 선택 `{ keyId, model }`을 함께 넘겨 해당 턴만 다른 모델로 실행 가능 |
+| `complete({ prompt, schema?, signal? })` | 기본 `{ keyId, model }`로 서버 CMS 도구·DB 저장 없이 텍스트 또는 JSON Schema 검증 구조화 값을 1회 생성 |
+
+## 도구 노출과 승인
+
+- `monti.spec()`의 작업(코어·플러그인 포함) 중 `sensitive: true`와 `exclude`만 제외하고 모두 `<resource>_<action>` 도구로 노출합니다.
+- `read` 작업은 즉시 실행(`"not-applicable"`)합니다.
+- `write`·`effect` 작업은 `tool-approval-request`(`"user-approval"`)로 일시정지해 `ai.messages`에 저장하며, `run({ conversationId, approvals })`로 승인 결정을 먼저 DB에 저장한 뒤 순차 실행(`toolCallConcurrency: 1`)합니다.
+- HTTP 라우트, 세션 쿠키 인증, SSE 전송 계층은 `@monti-cms/ai`에 두지 않으며, 상위 앱이나 프레임워크 어댑터에서 `@monti-cms/http`와 함께 조합합니다.

@@ -41,7 +41,7 @@ jobs:
           if [ -z "${base//0/}" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             base=$(git merge-base origin/dev "$GITHUB_SHA" 2>/dev/null || git merge-base origin/main "$GITHUB_SHA" 2>/dev/null || git rev-list --max-parents=0 "$GITHUB_SHA" | tail -n 1)
           fi
-          if git diff -U0 "$base" "$GITHUB_SHA" -- packages/core packages/cli packages/http packages/storage-s3 | grep -E '^\+' | grep -vE '^\+\+\+ ' | grep -E 'biome-ignore|@ts-expect-error|@ts-nocheck|eslint-disable'; then
+          if git diff -U0 "$base" "$GITHUB_SHA" -- packages/core packages/cli packages/http packages/storage-s3 packages/ai | grep -E '^\+' | grep -vE '^\+\+\+ ' | grep -E 'biome-ignore|@ts-expect-error|@ts-nocheck|eslint-disable'; then
             echo "::error::A suppression was added under managed packages: fix the code instead."
             exit 1
           fi

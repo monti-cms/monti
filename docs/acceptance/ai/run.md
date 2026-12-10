@@ -1,0 +1,335 @@
+# `run/` · `index.ts` 인수 조건
+
+[`docs/refactor/ai.md`](../../refactor/ai.md) 2절(공개 API·조립), 4.2절(스트리밍 실행·도구 승인·단발 생성), 5절(`db/conversations.ts`, `run/`, `index.ts`)의 인수 조건이다.
+
+| 대상 | 하는 일 | 주요 거절 |
+|---|---|---|
+| `ai` · `startAi` | `ai(options?)` 플러그인(`migrations`, `keyServices`, `exclude`)을 등록하고 `startAi({ db, monti })`로 시작 시 등록 여부와 `exclude`를 검증한다 | `ai()` 미등록·`exclude` 오타 `BAD_REQUEST` |
+| `conversations.*` | 대화를 생성·목록 조회(최근 갱신순)·상세 조회(`UIMessage[]`)·삭제한다 | 없는·잘못된 ID `NOT_FOUND`, 실행 중 삭제 `CONFLICT` |
+| `complete` | 기본 키·모델로 서버 CMS 도구·DB 저장 없이 텍스트 또는 `schema` 검증 구조화 값을 1회 생성한다 | 기본 키·모델 미설정 `BAD_REQUEST`, 스키마 불일치 실패, `signal` 취소 중단 |
+| `run` | 저장형 대화(`conversationId`, `read` 즉시 실행, `write`·`effect` 승인 일시정지/선저장 재개, 미응답 자동 거절, 선택 `keyId`·`model`)와 임시 대화(`messages`, 무저장·서버 CMS 도구 없음)를 표준 `UIMessageChunk` 스트림으로 실행한다 | 없는 대화·없는 `keyId` `NOT_FOUND`, 키·모델 미설정·단독 지정·비-AI 키·없는/중복/누락/빈 `approvals` `BAD_REQUEST`, 이미 응답된 `approvalId`·동시 실행·실행 중 삭제 `CONFLICT`, 스트림·로그 비-`MontiError` 오류 마스킹 |
+
+---
+
+## 1. 플러그인과 시작 (`ai`, `startAi`)
+
+### 핵심 요구사항
+
+<details>
+<summary><strong><code>AI-INI-1</code></strong> <code>ai()</code> 플러그인을 등록한 엔진에서 <code>startAi</code>로 AI 엔진을 시작한다</summary>
+
+- **전제**: `plugins: [ai()]`로 `startMonti`를 만들고 코어와 `ai` 마이그레이션을 적용했으며, 로컬 `node:http` 대역 서버가 내장 4종 확인 경로에 `200`으로 응답한다
+- **행동**: `await startAi({ db, monti })`를 실행하고, 이어서 4종 서비스에 대해 `monti.keys.check({ service, secret })`를 실행한다
+- **결과**:
+  - `AI-INI-1.1` `settings`, `models`, `conversations`, `run`, `complete`를 가진 `MontiAi` 인스턴스를 돌려준다
+  - `AI-INI-1.2` `monti.keys.check`가 내장 AI 공급자 4종(`openai`, `anthropic`, `google`, `openrouter`) 모두 `{ ok: true }`를 돌려준다
+
+</details>
+
+### 경계 · 방어 검증
+
+<details>
+<summary><strong><code>AI-INI-2</code></strong> <code>ai()</code> 플러그인이 등록되지 않은 엔진에서는 시작할 수 없다</summary>
+
+- **전제**: `plugins`에 `ai()`를 넣지 않고 `startMonti`를 만들었다
+- **행동**: `await startAi({ db, monti })`를 실행한다
+- **결과**:
+  - `AI-INI-2.1` `BAD_REQUEST` 오류를 던진다
+
+</details>
+
+<details>
+<summary><strong><code>AI-INI-3</code></strong> <code>ai({ exclude })</code>에 명세에 없는 작업 이름이 있으면 시작 시 거절한다</summary>
+
+- **전제**: `plugins: [ai({ exclude: ["entries.nonexistent"] })]`로 `startMonti`를 만들었다
+- **행동**: `await startAi({ db, monti })`를 실행한다
+- **결과**:
+  - `AI-INI-3.1` `BAD_REQUEST` 오류를 던진다
+
+</details>
+
+---
+
+## 2. 대화 관리 (`conversations`)
+
+### 핵심 요구사항
+
+<details>
+<summary><strong><code>AI-CNV-1</code></strong> 제목 없이 만들면 빈 제목으로, 제목을 주면 그 제목으로 대화를 만든다</summary>
+
+- **전제**: `startAi`로 시작한 `ai`가 있고 `ai.conversations`가 비어 있다
+- **행동**: `conversations.create()`와 `conversations.create({ title: "둘째 대화" })`를 실행한다
+- **결과**:
+  - `AI-CNV-1.1` 첫 대화의 `title`은 `""`이고 둘째 대화의 `title`은 `"둘째 대화"`이다
+  - `AI-CNV-1.2` 두 대화 모두 `id`, `createdAt`, `updatedAt`을 가진다
+
+</details>
+
+<details>
+<summary><strong><code>AI-CNV-2</code></strong> 대화 목록은 가장 최근에 갱신된 대화부터 돌려준다</summary>
+
+- **전제**: 먼저 만든 첫 대화와 나중에 만든 둘째 대화가 있고, 기본 키·모델이 설정되어 있다
+- **행동**: 더 오래된 첫 대화에서 `ai.run({ conversationId: 첫 대화, message: "안녕" })` 스트림을 끝까지 읽은 뒤 `conversations.list()`를 실행한다
+- **결과**:
+  - `AI-CNV-2.1` `conversations.list()`의 첫 번째 항목이 첫 대화이고 두 번째 항목이 둘째 대화이다
+  - `AI-CNV-2.2` 첫 대화의 `updatedAt`이 둘째 대화의 `updatedAt`보다 크거나 같다
+
+</details>
+
+<details>
+<summary><strong><code>AI-CNV-3</code></strong> 대화를 삭제하면 그 대화와 메시지가 함께 지워진다</summary>
+
+- **전제**: 대화가 하나 있고 그 대화에 메시지가 저장되어 있다
+- **행동**: `conversations.delete({ id })`를 실행한다
+- **결과**:
+  - `AI-CNV-3.1` `conversations.list()`에 해당 대화가 없다
+  - `AI-CNV-3.2` `ai.messages`에 해당 대화의 행이 남아 있지 않다
+
+</details>
+
+### 경계 · 방어 검증
+
+<details>
+<summary><strong><code>AI-CNV-4</code></strong> 존재하지 않거나 형식이 잘못된 ID로는 대화를 조회할 수 없다</summary>
+
+- **전제**: `ai.conversations`가 비어 있다
+- **행동**: 존재하지 않는 UUID와 UUID 형식이 아닌 문자열로 각각 `conversations.get`을 실행한다
+- **결과**:
+  - `AI-CNV-4.1` 두 호출 모두 `NOT_FOUND` 오류를 던진다
+
+</details>
+
+<details>
+<summary><strong><code>AI-CNV-5</code></strong> 존재하지 않거나 형식이 잘못된 ID로는 대화를 삭제할 수 없다</summary>
+
+- **전제**: `ai.conversations`가 비어 있다
+- **행동**: 존재하지 않는 UUID와 UUID 형식이 아닌 문자열로 각각 `conversations.delete`를 실행한다
+- **결과**:
+  - `AI-CNV-5.1` 두 호출 모두 `NOT_FOUND` 오류를 던진다
+
+</details>
+
+---
+
+## 3. 단발 생성 (`complete`)
+
+### 핵심 요구사항
+
+<details>
+<summary><strong><code>AI-CMP-1</code></strong> 기본 키와 모델로 서버 CMS 도구와 대화 저장 없이 텍스트를 1회 생성한다</summary>
+
+- **전제**: 기본 `keyId`와 `model`이 설정되어 있고, 로컬 `node:http` 대역 서버가 텍스트 생성 응답을 돌려준다
+- **행동**: `ai.complete({ prompt: "제목을 한 줄로 써줘" })`를 실행한다
+- **결과**:
+  - `AI-CMP-1.1` 대역 서버가 생성한 텍스트를 `{ value }`로 돌려준다
+  - `AI-CMP-1.2` 대역 서버로 전송된 요청에 도구가 포함되어 있지 않다
+  - `AI-CMP-1.3` `ai.conversations`와 `ai.messages`가 비어 있다
+
+</details>
+
+<details>
+<summary><strong><code>AI-CMP-2</code></strong> <code>schema</code>를 넘기면 스키마에 맞는 구조화 값을 검증해 돌려준다</summary>
+
+- **전제**: 기본 `keyId`와 `model`이 설정되어 있고, 로컬 `node:http` 대역 서버가 `{ value }` 래핑 객체 JSON 응답을 돌려준다
+- **행동**: 열거 문자열 스키마(`{ type: "string", enum: ["draft", "published"] }`)와 객체 스키마로 각각 `ai.complete({ prompt, schema })`를 실행한다
+- **결과**:
+  - `AI-CMP-2.1` 대역 서버로 전달된 출력 스키마가 최상위 `type: "object"`, `properties.value`, `required: ["value"]`, `additionalProperties: false`로 감싸져 있고 서버 CMS 도구는 포함되어 있지 않다
+  - `AI-CMP-2.2` 두 호출 모두 래핑이 풀린 검증 결과 `{ value }`를 돌려준다
+
+</details>
+
+### 경계 · 방어 검증
+
+<details>
+<summary><strong><code>AI-CMP-3</code></strong> 기본 키나 모델이 설정되지 않았으면 단발 생성을 거절한다</summary>
+
+- **전제**: `ai.settings`의 `key_id` 또는 `model`이 `null`이다
+- **행동**: `ai.complete({ prompt: "요약" })`을 실행한다
+- **결과**:
+  - `AI-CMP-3.1` `BAD_REQUEST` 오류를 던진다
+
+</details>
+
+<details>
+<summary><strong><code>AI-CMP-4</code></strong> 모델 응답이 <code>schema</code>에 맞지 않으면 단발 생성이 실패한다</summary>
+
+- **전제**: 기본 `keyId`와 `model`이 설정되어 있고, 로컬 `node:http` 대역 서버가 `schema` 제약을 위반하는 값을 돌려준다
+- **행동**: `{ type: "string", enum: ["draft", "published"] }` 스키마로 `ai.complete({ prompt, schema })`를 실행한다
+- **결과**:
+  - `AI-CMP-4.1` 오류를 던지고 검증되지 않은 값을 돌려주지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>AI-CMP-5</code></strong> <code>signal</code>이 취소되면 단발 생성 요청을 중단한다</summary>
+
+- **전제**: 기본 `keyId`와 `model`이 설정되어 있고, 이미 취소된 `AbortSignal`이 준비되어 있다
+- **행동**: 취소된 `signal`로 `ai.complete({ prompt: "요약", signal })`을 실행한다
+- **결과**:
+  - `AI-CMP-5.1` 취소 오류를 던지고 대역 서버로 요청이 완료되지 않는다
+
+</details>
+
+---
+
+## 4. 대화 실행과 도구 승인 (`run`)
+
+### 핵심 요구사항
+
+<details>
+<summary><strong><code>AI-RUN-1</code></strong> 저장형 대화에서 <code>read</code> 도구를 즉시 실행해 답변을 스트리밍하고 대화를 저장·복원한다</summary>
+
+- **전제**: `ai({ exclude: ["trash.delete"] })`로 시작한 `ai`에 기본 키·모델과 대화가 하나 있고, 로컬 `node:http` 대역 서버가 첫 단계에서 `read` 도구 호출을 내보낸 뒤 두 번째 단계에서 최종 텍스트를 스트리밍한다
+- **행동**: `ai.run({ conversationId, message: "글 목록 보여줘" })`의 스트림을 끝까지 읽은 뒤 `conversations.get({ id: conversationId })`를 실행한다
+- **결과**:
+  - `AI-RUN-1.1` 대역 서버로 전달된 도구 목록에 `trash_delete`와 `sensitive: true` 작업이 빠져 있다
+  - `AI-RUN-1.2` 스트림에 도구 실행 결과와 최종 텍스트 청크가 순서대로 포함된다
+  - `AI-RUN-1.3` `conversations.get`이 `user`와 `assistant` `UIMessage` 2건을 순서대로 돌려주고, `assistant` 메시지에 `read` 도구 출력과 최종 텍스트 파트가 들어 있다
+
+</details>
+
+<details>
+<summary><strong><code>AI-RUN-2</code></strong> <code>write</code>·<code>effect</code> 도구는 즉시 실행하지 않고 승인 요청으로 일시정지해 저장한다</summary>
+
+- **전제**: `write` 작업과 `effect` 작업을 가진 `monti`에 기본 키·모델과 대화가 하나 있고, 로컬 `node:http` 대역 서버가 한 턴에 `write` 도구 호출과 `effect` 도구 호출을 반환한다
+- **행동**: `ai.run({ conversationId, message: "글 만들고 알림 보내줘" })`의 스트림을 끝까지 읽는다
+- **결과**:
+  - `AI-RUN-2.1` 스트림에 두 도구에 대한 `tool-approval-request` 청크가 포함된다
+  - `AI-RUN-2.2` `write` 작업과 `effect` 작업 모두 코어에 실제로 실행되지 않는다
+  - `AI-RUN-2.3` `conversations.get`으로 조회한 `assistant` 메시지의 두 도구 파트 상태가 모두 `approval-requested`이다
+
+</details>
+
+<details>
+<summary><strong><code>AI-RUN-3</code></strong> 승인을 보내면 도구를 순서대로 실행해 대화를 이어가고 같은 메시지 행을 갱신한다</summary>
+
+- **전제**: 한 턴에 `write` 도구 호출 두 건이 `approval-requested` 상태로 저장된 대화가 있고, 로컬 `node:http` 대역 서버가 도구 결과를 받아 마무리 텍스트를 스트리밍한다
+- **행동**: 두 `approvalId` 모두 `{ approved: true }`로 `ai.run({ conversationId, approvals })`의 스트림을 끝까지 읽는다
+- **결과**:
+  - `AI-RUN-3.1` 두 도구가 동시에 겹치지 않고 요청 순서대로 실행되어 코어에 반영된다
+  - `AI-RUN-3.2` `conversations.get`으로 조회한 `assistant` 메시지의 `id`와 행 수가 승인 전과 같고, 두 도구 결과가 `output-available` 상태와 마무리 텍스트로 갱신되어 있다
+
+</details>
+
+<details>
+<summary><strong><code>AI-RUN-4</code></strong> 거절을 보내면 도구를 실행하지 않고 거절 상태로 대화를 이어간다</summary>
+
+- **전제**: `write` 도구 호출이 `approval-requested` 상태로 저장된 대화가 있고, 로컬 `node:http` 대역 서버가 거절 결과를 받아 마무리 텍스트를 스트리밍한다
+- **행동**: `{ approvalId, approved: false, reason: "취소" }`로 `ai.run({ conversationId, approvals })`의 스트림을 끝까지 읽는다
+- **결과**:
+  - `AI-RUN-4.1` 해당 `write` 작업이 코어에 실행되지 않는다
+  - `AI-RUN-4.2` `conversations.get`으로 조회한 `assistant` 메시지의 도구 파트 상태가 `output-denied`이고 마무리 텍스트가 이어진다
+
+</details>
+
+<details>
+<summary><strong><code>AI-RUN-5</code></strong> 대기 중이거나 중단된 승인 요청이 남은 대화에 새 메시지를 보내면 이전 요청을 마무리한 뒤 이어서 실행한다</summary>
+
+- **전제**: `approval-requested` 상태의 `write` 도구가 남은 대화와, 승인이 저장된 뒤 결과 없이 중단된(`approval-responded`) `write` 도구가 남은 대화가 각각 있다
+- **행동**: 두 대화 각각에 `ai.run({ conversationId, message: "그냥 다른 질문할게" })`의 스트림을 끝까지 읽는다
+- **결과**:
+  - `AI-RUN-5.1` 두 대화 모두 이전 `write` 작업이 코어에 실행되지 않는다
+  - `AI-RUN-5.2` `approval-requested`였던 파트는 `output-denied`로, 결과 없이 중단됐던 `approval-responded` 파트는 `output-error`로 확정된 뒤 각 대화에 새 `user`·`assistant` 메시지가 이어진다
+
+</details>
+
+<details>
+<summary><strong><code>AI-RUN-6</code></strong> 호출 시 <code>keyId</code>와 <code>model</code>을 함께 넘기면 기본 설정을 바꾸지 않고 그 모델로 실행한다</summary>
+
+- **전제**: `openai` 키·모델이 기본 설정되어 있고, 별도의 `anthropic` 키가 `api_keys`에 저장되어 있으며 대화가 하나 있다
+- **행동**: `anthropic` 키의 `keyId`와 `model`을 함께 넣어 `ai.run({ conversationId, message: "안녕", keyId, model })`의 스트림을 끝까지 읽는다
+- **결과**:
+  - `AI-RUN-6.1` 대역 서버에 `anthropic` 공식 주소·인증 헤더와 지정한 모델로 요청이 전송된다
+  - `AI-RUN-6.2` `settings.get()`의 기본 `keyId`와 `model`은 원래 `openai` 설정 그대로이다
+
+</details>
+
+<details>
+<summary><strong><code>AI-RUN-7</code></strong> <code>conversationId</code> 없이 <code>messages</code>만 넘기면 DB 저장과 서버 CMS 도구 없이 스트리밍한다</summary>
+
+- **전제**: 기본 키·모델이 설정되어 있고 `ai.conversations`와 `ai.messages`가 비어 있다
+- **행동**: `ai.run({ messages })`의 스트림을 끝까지 읽는다
+- **결과**:
+  - `AI-RUN-7.1` 스트림으로 텍스트 응답 청크가 전달된다
+  - `AI-RUN-7.2` 대역 서버로 전송된 요청에 도구가 포함되어 있지 않다
+  - `AI-RUN-7.3` `ai.conversations`와 `ai.messages`가 비어 있다
+
+</details>
+
+### 경계 · 방어 검증
+
+<details>
+<summary><strong><code>AI-RUN-8</code></strong> 존재하지 않거나 형식이 잘못된 대화 ID로는 실행할 수 없다</summary>
+
+- **전제**: 기본 키·모델이 설정되어 있고 `ai.conversations`가 비어 있다
+- **행동**: 존재하지 않는 UUID와 UUID 형식이 아닌 문자열로 각각 `ai.run({ conversationId, message: "안녕" })`을 실행한다
+- **결과**:
+  - `AI-RUN-8.1` 두 호출 모두 `NOT_FOUND` 오류를 던진다
+
+</details>
+
+<details>
+<summary><strong><code>AI-RUN-9</code></strong> 기본 키·모델이 비어 있으면 실행을 거절한다</summary>
+
+- **전제**: `ai.settings`의 `key_id` 또는 `model`이 `null`이고 대화가 하나 있다
+- **행동**: `ai.run({ conversationId, message: "안녕" })`을 실행한다
+- **결과**:
+  - `AI-RUN-9.1` `BAD_REQUEST` 오류를 던진다
+
+</details>
+
+<details>
+<summary><strong><code>AI-RUN-10</code></strong> 호출 시 <code>keyId</code>·<code>model</code>을 하나만 넘기거나 잘못된 키를 지정하면 거절한다</summary>
+
+- **전제**: 기본 키·모델이 설정된 대화와 `mail` 같은 비-AI 서비스 키가 `api_keys`에 저장되어 있다
+- **행동**: `keyId`만 지정, `model`만 지정, 없는 `keyId`와 `model` 지정, 비-AI `keyId`와 `model` 지정으로 각각 `ai.run`을 실행한다
+- **결과**:
+  - `AI-RUN-10.1` `keyId` 단독 지정, `model` 단독 지정, 비-AI 키 지정 호출은 모두 `BAD_REQUEST` 오류를 던진다
+  - `AI-RUN-10.2` 없는 `keyId` 지정 호출은 `NOT_FOUND` 오류를 던진다
+
+</details>
+
+<details>
+<summary><strong><code>AI-RUN-11</code></strong> 없는·중복·누락된 <code>approvalId</code>나 빈 <code>approvals</code>로는 승인을 처리할 수 없다</summary>
+
+- **전제**: `write` 도구 호출 두 건이 `approval-requested` 상태로 저장된 대화와 대기 중인 승인이 없는 대화가 있다
+- **행동**: 없는 `approvalId`, 같은 `approvalId` 중복, 두 건 중 하나만 담은 `approvals`, 그리고 대기 건이 있거나 없는 대화에 빈 `approvals: []`로 각각 `ai.run({ conversationId, approvals })`을 실행한다
+- **결과**:
+  - `AI-RUN-11.1` 모든 호출이 `BAD_REQUEST` 오류를 던진다
+  - `AI-RUN-11.2` 대기 중인 두 도구가 실행되지 않고 `approval-requested` 상태 그대로 유지된다
+
+</details>
+
+<details>
+<summary><strong><code>AI-RUN-12</code></strong> 한 번 승인한 도구는 실행 전에 승인 상태가 저장되어 다시 실행할 수 없다</summary>
+
+- **전제**: 진입 시점에 별도 DB 조회로 자신의 승인 상태를 기록하고 실행 횟수를 센 뒤 실패하는 `write` 도구 호출이 `approval-requested` 상태로 저장된 대화가 있다
+- **행동**: `{ approvalId, approved: true }`로 `ai.run`의 스트림을 끝까지 읽은 뒤, 같은 `approvalId`로 `ai.run({ conversationId, approvals })`을 한 번 더 호출한다
+- **결과**:
+  - `AI-RUN-12.1` 도구 진입 시점에 DB의 `ai.messages`에 이미 `approval-responded` 상태가 저장되어 있다
+  - `AI-RUN-12.2` 두 번째 호출이 `CONFLICT` 오류를 던진다
+  - `AI-RUN-12.3` 해당 `write` 도구는 총 1회만 실행되었다
+
+</details>
+
+<details>
+<summary><strong><code>AI-RUN-13</code></strong> 실행 중인 대화는 동시에 실행하거나 삭제할 수 없고, 완료·오류·취소 뒤에는 잠금이 풀린다</summary>
+
+- **전제**: 기본 키·모델과 대화가 하나 있고, 로컬 `node:http` 대역 서버가 스트림 응답을 보류했다가 재개하거나 오류를 낼 수 있도록 준비되어 있다
+- **행동**: 스트림이 열려 있는 동안 같은 `conversationId`로 두 번째 `ai.run`과 `conversations.delete`를 호출해 거절을 확인한 뒤, 정상 완료·공급자 오류·`AbortSignal` 취소·스트림 `reader.cancel()` 네 종료 경로 각각 뒤에 같은 대화에서 새 작업을 실행한다
+- **결과**:
+  - `AI-RUN-13.1` 실행 중의 두 번째 `ai.run`과 `conversations.delete` 모두 `CONFLICT` 오류를 던진다
+  - `AI-RUN-13.2` 네 종료 경로(정상 완료·오류·`AbortSignal`·`reader.cancel()`) 뒤에는 모두 잠금이 풀려 후속 `ai.run` 또는 `conversations.delete`가 성공하고, 취소 경로에서는 기저 모델 스트림도 중단된다
+
+</details>
+
+<details>
+<summary><strong><code>AI-RUN-14</code></strong> 스트림 오류 시 <code>MontiError</code> 메시지만 전달하고 내부·공급자 오류와 키 원문은 가린다</summary>
+
+- **전제**: 기본 키·모델과 대화가 하나 있고, 로컬 `node:http` 대역 서버가 저장된 키 원문을 포함한 `500` 오류를 돌려주는 경우와 `read` 도구가 `MontiError`를 던지는 경우가 각각 준비되어 있다
+- **행동**: 두 경우 각각 `ai.run({ conversationId, message: "실행" })`의 스트림을 끝까지 읽는다
+- **결과**:
+  - `AI-RUN-14.1` 공급자 오류 시 스트림의 `error` 청크와 콘솔 오류 출력 어디에도 저장된 키 원문과 공급자 원본 본문이 들어 있지 않다
+  - `AI-RUN-14.2` `read` 도구가 `MontiError`를 던진 경우 스트림의 `tool-output-error` 청크 `errorText`에 해당 `MontiError`의 메시지가 전달된다
+
+</details>

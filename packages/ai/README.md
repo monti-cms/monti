@@ -1,46 +1,65 @@
 # @monti-cms/ai
 
-Monti's assistant. The core does not know AI: it has the operations (which become the assistant's tools), the proposals and the keys. This
-package brings what calls a model: the run engine, the model providers and the quick tasks.
+English | [한국어](README.ko.md)
+
+Monti's server-side AI assistant package: turns your site's `Operation` tree into Vercel AI SDK v7 tools with approval gates for mutations, streams `UIMessageChunk` chats, and generates single-shot values.
+
+## Setup
+
+Register `ai()` in `monti.config.ts`, apply its migration alongside core migrations, and start the assistant alongside `startMonti`:
 
 ```ts
-import { assistant } from "@monti-cms/ai";
-import { defineConfig } from "@monti-cms/core";
+// monti.config.ts
+import type { MontiConfig } from "@monti-cms/core";
+import { ai } from "@monti-cms/ai";
 
-export default defineConfig({
-	// …
-	plugins: [assistant()],
-});
+export default {
+	name: "My Site",
+	plugins: [ai({ exclude: ["trash.delete"] })],
+} satisfies MontiConfig;
 ```
-
-- **A run** is one request and the turns that answer it: ask the model, run the tools it called, ask again. It is the stream
-  `assistant.run` (`POST …/streams/assistant.run`, its events one JSON object per line). Reads run at once; a write becomes an item of a
-  proposal and changes nothing until a person applies it; a screen tool goes to the browser, and the run waits for its answer. Everything is
-  stored as it goes, so a run cut short (a time limit, a lost connection) goes on from where it was with `resume`.
-- **The tools** are the site's operations, the plugins' included (`assistant.tools` lists them). No code here names one: adding an
-  operation adds its tool.
-- **Quick tasks** (`assistant.fill`) fill one field with one call of the quick-task model: no loop, no tools, nothing stored.
-- **Providers.** The engine knows a model service only as `ModelProvider` (one turn with tools, one answer in a fixed shape). The real ones
-  are built on the AI SDK (`aiSdkProvider`): Anthropic, OpenAI, Google, OpenRouter and any OpenAI-compatible server, each called with the
-  key the keys screen stored. Tests and Storybook use `scriptedProvider`, a model that says what it was told to: no test calls a model.
 
 ```ts
-import { assistant, scriptedProvider } from "@monti-cms/ai";
+import { startAi } from "@monti-cms/ai";
+import { migrateMonti, startMonti } from "@monti-cms/core";
 
-const model = scriptedProvider([
-	{ calls: [{ name: "entries_query", input: { collection: "post" } }] },
-	{ text: "Two posts have no summary." },
-]);
-createMonti({ db, schema, secret, plugins: [assistant({ provider: model.for })] });
+await migrateMonti({ db, schema, config });
+const monti = startMonti({ db, schema, config, schemaFile, configFile, secret });
+const assistant = await startAi({ db, monti });
 ```
 
-What is not verified: no test calls a model service. By hand, only OpenRouter was called, with two free models (2026-11-12: the key check, a streamed turn with its usage, a tool call and its answer, an answer in a fixed shape, a refusal, a turn ended by its signal, thinking parts, 65 tools in one request, one whole run). The other services, a long silence, an answer cut for length and the cache marks sent for Anthropic's models were not tried against a live service. The adapters are checked against each service's answer
-shape as the AI SDK (`ai` 7, `@ai-sdk/*` 4) reads it (Anthropic Messages, OpenAI Responses, Google generateContent, chat completions for OpenRouter
-and compatible servers). Whether the services answer in those shapes today, and whether the model ids and thinking options are accepted, is not
-confirmed. The adapters do not negotiate an API version; Anthropic's `anthropic-version` is the one the AI SDK sends. A Claude model newer than the
-installed AI SDK gets its answers capped at 4,096 tokens by the SDK: update the SDK then.
+`startAi` checks at startup that `ai()` is registered on `monti` and that every entry in `exclude` exists in `monti.spec()` (throwing `MontiError("BAD_REQUEST")` on typos).
 
-A key goes to its own service only: the built-in services are called at one fixed address each (an address in the server's environment, such as
-`ANTHROPIC_BASE_URL`, is not used), and no request that carries a key follows a redirect.
+## Built-in Providers & Settings
 
-The design is in `docs/design/features/10-assistant.md`.
+`@monti-cms/ai` registers `keyServices` for four providers (`openai`, `anthropic`, `google`, `openrouter`) on `@monti-cms/core`'s encrypted key store (`monti.keys.*`). Provider keys are always read via `monti.withStoredKey` — environment variables such as `OPENAI_API_KEY` or `OPENAI_BASE_URL` are ignored.
+
+```ts
+// 1. Store and check a key via core
+const key = await monti.keys.create({ service: "openai", name: "OpenAI", secret: "sk-..." });
+
+// 2. Fetch available models directly from the provider API (no DB cache)
+const models = await assistant.models.list({ keyId: key.id });
+
+// 3. Configure the site default key + model pair
+await assistant.settings.update({ keyId: key.id, model: models[0].id });
+```
+
+## API
+
+| Method | Description |
+|---|---|
+| `ai(options?)` | Core plugin registering the `ai` schema migration (`settings`, `conversations`, `messages`), 4 built-in `keyServices`, and optional `exclude` list (`<resource>.<action>` or `<resource>.*`) |
+| `startAi({ db, monti })` | Validates plugin registration and `exclude`, builds AI SDK tools from `monti.spec()`, and returns `MontiAi` |
+| `settings.get()` / `settings.update(input)` | Gets or partially updates the site default `{ keyId, model }` pair |
+| `models.list({ keyId, signal? })` | Fetches models directly from the stored key's provider API |
+| `conversations.{list, create, get, delete}` | Manages stored conversations and their persisted `UIMessage[]` history |
+| `run(input)` | Streams `ReadableStream<UIMessageChunk>` (`@ai-sdk/react` `useChat` compatible) for stored chats (`{ conversationId, message }`), tool approval resumes (`{ conversationId, approvals }`), or stateless bubble chats (`{ messages }`, no DB writes and no server CMS tools). Pass optional `{ keyId, model }` to override the default model for a single run |
+| `complete({ prompt, schema?, signal? })` | Stateless one-shot text or JSON-Schema-validated structured value generation using the default `{ keyId, model }` |
+
+## Tool Exposure & Approval
+
+- All non-sensitive operations in `monti.spec()` (core and plugins) except `exclude` are exposed as `<resource>_<action>` tools.
+- `read` operations execute immediately (`"not-applicable"`).
+- `write` and `effect` operations pause with `tool-approval-request` (`"user-approval"`), save the `approval-requested` state in `ai.messages`, and execute sequentially (`toolCallConcurrency: 1`) only after `run({ conversationId, approvals })` persists the user's decision.
+- HTTP routes, session cookie auth, and SSE framing are intentionally outside `@monti-cms/ai` so your app or framework adapter composes `@monti-cms/ai` and `@monti-cms/http` together.
