@@ -79,15 +79,17 @@ export async function requestProvider(
 ): Promise<unknown> {
 	const send = options.fetch ?? fetch;
 	const init = { headers: authHeaders(service, secret), redirect: "error" as const, signal: options.signal };
-	const response = await send(`${BASE_URLS[service]}${path}`, init).catch((error: unknown) => {
-		throw options.signal?.aborted ? error : new Error(`"${service}" 공급자 API에 연결하지 못했습니다`);
+	const response = await send(`${BASE_URLS[service]}${path}`, init).catch(() => {
+		if (options.signal?.aborted) throw options.signal.reason;
+		throw new Error(`"${service}" 공급자 API에 연결하지 못했습니다`);
 	});
 	if (!response.ok) {
 		await response.body?.cancel().catch(() => undefined);
 		throw new Error(`"${service}" 공급자 API가 ${response.status} 오류로 응답했습니다`);
 	}
-	return response.json().catch((error: unknown) => {
-		throw options.signal?.aborted ? error : new Error(`"${service}" 공급자 API 응답을 해석하지 못했습니다`);
+	return response.json().catch(() => {
+		if (options.signal?.aborted) throw options.signal.reason;
+		throw new Error(`"${service}" 공급자 API 응답을 해석하지 못했습니다`);
 	});
 }
 

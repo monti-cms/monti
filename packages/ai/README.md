@@ -21,14 +21,10 @@ export default {
 
 ```ts
 import { startAi } from "@monti-cms/ai";
-import { coreMigrations, migrate, startMonti } from "@monti-cms/core";
+import { migrateMonti, startMonti } from "@monti-cms/core";
 
+await migrateMonti({ db, schema, config });
 const monti = startMonti({ db, schema, config, schemaFile, configFile, secret });
-await migrate(db, "@monti-cms/core", coreMigrations);
-for (const plugin of config.plugins ?? []) {
-	if (plugin.migrations) await migrate(db, plugin.name, plugin.migrations);
-}
-
 const assistant = await startAi({ db, monti });
 ```
 

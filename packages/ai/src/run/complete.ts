@@ -32,18 +32,21 @@ export async function complete(
 		const result = await generateText({ ...request, output: Output.object({ schema: wrappedSchema(input.schema) }) });
 		return { value: result.output.value };
 	} catch (error) {
-		if (input.signal?.aborted || error instanceof MontiError) throw error;
+		if (input.signal?.aborted) throw input.signal.reason;
+		if (error instanceof MontiError) throw error;
 		throw new Error("AI 생성 요청을 처리하지 못했습니다");
 	}
 }
 
 /**
- * `schema`를 `{ value }` 객체 스키마로 감싼다: OpenAI·Anthropic 구조화 출력은 최상위가 객체여야 한다. 안쪽의 `$defs`와
+ * `schema`를 `{ value }` 객체 스키마로 감싼다: OpenAI·Anthropic 구조화 출력은 최상위가 객체여야 한다. 안쪽의 `$schema`·`$defs`·
  * `definitions`는 참조가 풀리도록 바깥으로 올린다. 응답은 같은 스키마로 만든 Zod 검증기로 확인한다.
  */
 function wrappedSchema(schema: Record<string, unknown>): Schema<Wrapped> {
-	const { $defs, definitions, ...inner } = schema;
+	const { $schema, $defs, definitions, ...inner } = schema;
+	const draft = $schema ?? (definitions === undefined ? undefined : "http://json-schema.org/draft-07/schema#");
 	const wrapped: JSONSchema7 = {
+		...(draft === undefined ? {} : { $schema: draft }),
 		type: "object",
 		properties: { value: inner },
 		required: ["value"],

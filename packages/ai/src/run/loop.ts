@@ -195,6 +195,7 @@ function guarded(
 			.finally(finish);
 	}
 	external?.addEventListener("abort", onAbort, { once: true });
+	if (external?.aborted) onAbort();
 	async function pull(out: ReadableStreamDefaultController<UIMessageChunk>): Promise<void> {
 		try {
 			const next = await reader.read();
@@ -203,7 +204,7 @@ function guarded(
 			out.close();
 		} catch (error) {
 			await finish();
-			out.error(error);
+			out.error(error instanceof MontiError ? error : new Error(safeStreamError(error)));
 		}
 	}
 	async function cancel(reason: unknown): Promise<void> {
