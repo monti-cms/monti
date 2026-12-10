@@ -149,10 +149,10 @@ export function startAi(options: StartAiOptions): Promise<MontiAi>;
 - **도구 승인 (`toolApproval`)**: AI SDK v7 `streamText`(`stopWhen: stepCountIs(20)`, `toolCallConcurrency: 1`)와 독립 `toUIMessageStream({ originalMessages, generateMessageId: randomUUID, onError, onEnd })`을 사용한다. 호출 시 `keyId`·`model`을 함께 넘기면 해당 키·모델로 실행하고(둘 중 하나만 넘기면 `BAD_REQUEST`), 생략하면 `ai.settings`의 기본값을 사용한다.
   - `kind === "read"` → `"not-applicable"` (즉시 실행)
   - `kind === "write" | "effect"` → `"user-approval"` (호출 시 일시정지해 `approval-requested` 상태로 저장·전송)
-  - `toUIMessageStream`의 `onError`는 `MontiError`의 메시지만 노출하고, 그 밖의 내부·공급자 원본 오류(키 포함 가능성)는 일반 오류 문구로 가린다.
+  - `toUIMessageStream`의 `onError`는 `MontiError`의 메시지만 노출하고, 그 밖의 내부·공급자 원본 오류(키 포함 가능성)는 일반 오류 문구로 가린다(`streamText`의 기본 `console.error` 출력도 막는다).
 - **저장형 대화 (`conversationId`)**:
-  - `ai.run({ conversationId, approvals })`: 실행 전에 대기 중인 `approvalId`를 직접 검사해 없는·중복·누락된 `approvalId`는 `BAD_REQUEST`, 이미 응답된 `approvalId`는 `CONFLICT`로 거절한다. 검증을 통과하면 **도구 실행 전에 먼저 승인 결정을 `ai.messages`에 저장**해 스트림이 중간에 끊겨도 같은 `approvalId`가 두 번 실행되지 않게 한다. 이후 `convertToModelMessages`로 `streamText`를 재개해 승인된 도구를 순서대로 실행하고, `onEnd`에서 갱신된 `UIMessage` 행을 upsert한다.
-  - 대기 중인 승인 요청이 남아 있는 대화에 새 `message`를 보내면, 기존 미응답 도구 파트를 `output-denied`로 확정 저장한 뒤 새 `user` 메시지를 붙여 모델에 넘긴다.
+  - `ai.run({ conversationId, approvals })`: 실행 전에 대기 중인 `approvalId`를 직접 검사해 없는·중복·누락된 `approvalId`나 빈 배열은 `BAD_REQUEST`, 이미 응답된 `approvalId`는 `CONFLICT`로 거절한다. 검증을 통과하면 **도구 실행 전에 먼저 승인 결정을 `ai.messages`에 저장**해 스트림이 중간에 끊겨도 같은 `approvalId`가 두 번 실행되지 않게 한다. 이후 `convertToModelMessages`로 `streamText`를 재개해 승인된 도구를 순서대로 실행하고, `onEnd`에서 갱신된 `UIMessage` 행을 upsert한다.
+  - 대기 중(`approval-requested`)이거나 중단된(`approval-responded`, 결과 없음) 도구 파트가 남아 있는 대화에 새 `message`를 보내면, 미응답 파트는 `output-denied`로, 중단된 파트는 `output-error`로 확정 저장한 뒤 새 `user` 메시지를 붙여 모델에 넘긴다.
   - 단일 서버 프로세스 기준 프로세스 내 활성 대화 집합으로 같은 대화의 동시 `run` 및 실행 중 `conversations.delete`를 모두 `CONFLICT`로 거절하고, 종료·오류·`AbortSignal`·스트림 취소 시 `finally`에서 해제한다.
 - **임시 대화 (`messages`, 에디터 버블 등)**:
   - `conversationId` 없이 `UIMessage[]`를 넘기면 DB에 저장하지 않고 서버 CMS 도구 없이 `ReadableStream<UIMessageChunk>`를 돌려준다.
