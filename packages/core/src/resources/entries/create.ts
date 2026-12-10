@@ -3,7 +3,6 @@ import { z } from "zod";
 import { lockFolderScope } from "../../db/locks";
 import type { WriteContext } from "../../engine/types";
 import { collectionOf, rejectLocale } from "../_shared/collection";
-import { uuidInput } from "../_shared/input";
 import { recountEntryMediaUses } from "../media/uses";
 import { saveCopy } from "./copies";
 import { dataShape, folderInput, slugInput } from "./inputs";
@@ -13,7 +12,6 @@ import type { Entry } from "./types";
 import { checkData, rejectFolder, rejectTakenSlug } from "./validate";
 
 export const createInput = z.object({
-	__preset_id: uuidInput.optional(),
 	collection: z.string(),
 	locale: z.string(),
 	slug: slugInput.optional(),
@@ -33,7 +31,7 @@ export async function createEntry(input: z.infer<typeof createInput>, ctx: Write
 	const folder_id = input.folder_id ?? null;
 	await lockFolderScope(ctx.db, name);
 	if (folder_id !== null) await rejectFolder(ctx, folder_id, name);
-	const id = input.__preset_id ?? randomUUID();
+	const id = randomUUID();
 	const slug = input.slug ?? null;
 	await rejectTakenSlug(ctx, name, { id, locale: input.locale, slug }, "draft");
 	await tablesOf(ctx.db).insertInto(name).values({ id, source_locale: input.locale, folder_id }).execute();

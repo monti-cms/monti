@@ -1,10 +1,10 @@
 # `resources/templates/` · `resources/media/uses.ts` 인수 조건
 
-[`docs/refactor/core.md`](../../refactor/core.md) 3.1절(선택 입력 `__preset_id`), 6절(`templates`, `media_uses`), 7절(`templates` 리소스)의 인수 조건이다.
+[`docs/refactor/core.md`](../../refactor/core.md) 6절(`templates`, `media_uses`), 7절(`templates` 리소스)의 인수 조건이다.
 
 | 액션 | 하는 일 | 주요 거절 |
 |---|---|---|
-| `templates.create` | 컬렉션용 재사용 본문 템플릿 생성(`__preset_id` 선택), 본문 검증 및 `media_uses`(`field_path: "content"`) 기록 | 없는 컬렉션·빈 `name`·본문 오류·휴지통 미디어 `BAD_REQUEST`, 같은 컬렉션 이름 중복(동시 생성 포함) `CONFLICT` |
+| `templates.create` | 컬렉션용 재사용 본문 템플릿 생성, 본문 검증 및 `media_uses`(`field_path: "content"`) 기록 | 없는 컬렉션·빈 `name`·본문 오류·휴지통 미디어 `BAD_REQUEST`, 같은 컬렉션 이름 중복(동시 생성 포함) `CONFLICT` |
 | `templates.list` · `get` | 전체 또는 특정 컬렉션 템플릿 목록과 단건 조회 | 없는 `id` `NOT_FOUND` |
 | `templates.update` | `name`·`content` 수정 및 `media_uses` 갱신(기존 본문에 있던 휴지통 미디어 유지 허용, 동시 수정 시 본문·사용처 일관성 및 독립 필드 보존) | 빈 `name`·본문 오류·새 휴지통·삭제된 미디어 `BAD_REQUEST`, 없는 `id` `NOT_FOUND`, 이름 중복 `CONFLICT` |
 | `templates.delete` | 템플릿과 해당 `media_uses`만 즉시 삭제(휴지통 없음) | 없는 `id` `NOT_FOUND` |
@@ -23,17 +23,6 @@
 - **결과**:
   - `TPL-CRT-1.1` 반환값의 `id`가 UUID 형식이고 `collection`, `name`, `content`가 입력과 같다
   - `TPL-CRT-1.2` `templates` 테이블에 반환값과 같은 행이 생긴다
-
-</details>
-
-<details>
-<summary><strong><code>TPL-CRT-2</code></strong> 지정한 ID로 템플릿을 만든다</summary>
-
-- **전제**: 스키마에 컬렉션이 하나 있고 `templates`가 비어 있다
-- **행동**: 미리 정한 UUID `__preset_id`, 해당 `collection`, `name`, 유효한 `content`로 `templates.create`를 실행한다
-- **결과**:
-  - `TPL-CRT-2.1` 반환값의 `id`가 전달한 `__preset_id`이다
-  - `TPL-CRT-2.2` `templates` 테이블에 해당 `id`의 행이 하나 생긴다
 
 </details>
 

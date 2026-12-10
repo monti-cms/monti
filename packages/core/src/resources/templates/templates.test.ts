@@ -205,22 +205,6 @@ it("TPL-CRT-1 creates and returns a template of a collection on an engine withou
 	expect(await templateRows()).toEqual([output]);
 });
 
-it("TPL-CRT-2 creates a template with the given __preset_id", async () => {
-	const id = randomUUID();
-
-	const output = await montiOf().templates.create({
-		__preset_id: id,
-		collection: POSTS,
-		name: "Review",
-		content: PLAIN,
-	});
-
-	// TPL-CRT-2.1
-	expect(output.id).toBe(id);
-	// TPL-CRT-2.2
-	expect((await templateRows()).map((row) => row.id)).toEqual([id]);
-});
-
 it("TPL-CRT-3 creates a template whose name another collection already has", async () => {
 	const existing = await seedTemplate({ collection: PAGES, name: "Review" });
 

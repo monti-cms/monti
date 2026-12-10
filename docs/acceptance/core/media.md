@@ -82,17 +82,6 @@
 
 </details>
 
-<details>
-<summary><strong><code>MED-CRT-2</code></strong> 지정한 ID로 미디어를 등록한다</summary>
-
-- **전제**: `media.startUpload`로 발급해 `storage`에 올린 파일이 있고 `media`가 비어 있다
-- **행동**: 미리 정한 UUID `__preset_id`와 올라간 `key`로 `media.create`를 실행한다
-- **결과**:
-  - `MED-CRT-2.1` 반환값의 `id`가 전달한 `__preset_id`이다
-  - `MED-CRT-2.2` `media` 테이블에 해당 `id`의 행이 하나 생긴다
-
-</details>
-
 ### 경계 · 방어 검증
 
 <details>

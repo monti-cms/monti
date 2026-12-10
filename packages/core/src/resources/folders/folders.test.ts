@@ -17,6 +17,7 @@ let db: Kysely<Database>;
 
 const POSTS = "posts";
 const MEDIA = "media";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const SCHEMA: Schema = { locales: ["ko"], collections: { [POSTS]: { fields: { title: { type: "text" } } } } };
 
@@ -84,18 +85,17 @@ it("FLD-CRT-1 creates a root folder in a collection scope", async () => {
 	expect(rows.map((row) => row.id)).toEqual([output.id]);
 });
 
-it("FLD-CRT-2 creates a child folder in the media scope with the given __preset_id", async () => {
+it("FLD-CRT-2 미디어 범위의 하위 폴더를 만든다", async () => {
 	const root = await seedFolder({ scope: MEDIA, name: "Root" });
-	const id = randomUUID();
 
-	const output = await montiOf().folders.create({ __preset_id: id, scope: MEDIA, name: "Photos", parent_id: root });
+	const output = await montiOf().folders.create({ scope: MEDIA, name: "Photos", parent_id: root });
 
 	// FLD-CRT-2.1
-	expect(output.id).toBe(id);
+	expect(output).toMatchObject({ id: expect.stringMatching(UUID), scope: MEDIA, name: "Photos" });
 	// FLD-CRT-2.2
 	expect(output.parent_id).toBe(root);
 	// FLD-CRT-2.3
-	expect((await folderRow(id)).parent_id).toBe(root);
+	expect((await folderRow(output.id)).parent_id).toBe(root);
 });
 
 it("FLD-CRT-3 rejects folders.create with BAD_REQUEST for a scope not in the schema", async () => {
