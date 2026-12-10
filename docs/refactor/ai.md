@@ -12,21 +12,22 @@
 - **CMS `Operation` → AI SDK 도구 자동 변환**: `monti.spec()`에서 `sensitive: true`와 `exclude`만 제외하고 나머지 모든 코어·플러그인 작업을 특정 이름 하드코딩 없이 AI SDK 도구로 변환한다.
 - **표준 스트림과 도구 승인 (`run`)**: AI SDK v7 표준 `streamText` + `toolApproval` + `toUIMessageStream`(`@ai-sdk/react`의 `useChat` 호환)을 그대로 사용한다.
   - `read`는 즉시 실행하고, `write`·`effect`는 호출 시 일시정지해 `tool-approval-request`를 내보내며 승인·거절(`approvals`) 후 대화를 이어서 실행한다.
-  - `conversationId`가 있으면 PostgreSQL에 대화·메시지를 저장하는 사이드바 채팅으로, `conversationId` 없이 `messages`를 직접 넘기면 DB에 남기지 않는 에디터 버블용 임시 채팅으로 동작한다.
+  - 저장형 대화(`conversationId`)는 AI SDK 공식 영속화 가이드대로 `UIMessage`를 `ai.messages`에 저장하고 모델 호출 시 `convertToModelMessages`로 변환한다.
+  - 에디터 버블용 임시 대화(`messages`)는 DB에 저장하지 않으며 도구 없음(`"none"`, 기본) 또는 읽기 도구(`"read"`)까지만 허용한다.
 - **단발 생성 (`complete`)**: 제목·요약·대체 텍스트·선택지 등 칸 채우기용 무상태 1회 생성(`generateText` 및 `schema` 지정 시 `Output.object`)을 제공한다.
 
 **`ai`가 하지 않는 일**
 - HTTP(`Request`·`Response`), 세션 쿠키 인증, 본문 크기 제한, SSE 와이어 포맷 변환(`@monti-cms/http` 한 입구에서 통합 처리).
 - 별도 `proposals` 테이블, `dryRun` 미리보기, 자체 커스텀 스트림 이벤트 포맷, 코어 데이터 검증 중복 구현.
-- `ai.key_models` 모델 목록 DB 캐시 테이블, 5분 만료 DB 분산 락, 코어 작업별 수동 설명 사전 하드코딩.
-- 서버 환경 변수(`OPENAI_API_KEY` 등) 암묵 조회(`packages/ai/env.d.ts`로 펜스 강제).
+- `ai.key_models` 모델 목록 DB 캐시 테이블, 다중 서버 분산 락(단일 관리자·단일 서버 프로세스 기준), 코어 작업별 수동 설명 사전 하드코딩.
+- 서버 환경 변수(`OPENAI_API_KEY`, `OPENAI_BASE_URL` 등) 암묵 조회(`packages/ai/env.d.ts` 및 명시적 공식 `baseURL`로 차단).
 - 관리자 화면·에디터 UI 렌더링(`@monti-cms/admin`).
 
 ## 2. 공개 API
 
 ```ts
 import type { Database, Monti, Plugin, startMonti } from "@monti-cms/core";
-import type { AsyncIterableStream, ModelMessage, UIMessageChunk } from "ai";
+import type { UIMessage, UIMessageChunk } from "ai";
 import type { Kysely } from "kysely";
 
 export type StartedMonti = ReturnType<typeof startMonti>;
@@ -43,6 +44,7 @@ export interface AiPluginOptions {
 }
 
 export interface StartAiOptions {
+	/** `startMonti`에 넘긴 것과 동일한 데이터베이스 연결. */
 	db: Kysely<Database>;
 	monti: StartedMonti;
 }
@@ -59,6 +61,22 @@ export interface UpdateAiSettingsInput {
 	instructions?: string;
 }
 
+export interface AiModelInfo {
+	id: string;
+	name?: string;
+}
+
+export interface ConversationSummary {
+	id: string;
+	title: string;
+	createdAt: Date;
+	updatedAt: Date;
+}
+
+export interface ConversationDetail extends ConversationSummary {
+	messages: UIMessage[];
+}
+
 export interface ToolApprovalDecision {
 	approvalId: string;
 	approved: boolean;
@@ -68,11 +86,11 @@ export interface ToolApprovalDecision {
 export type AiRunInput =
 	| { conversationId: string; message: string; signal?: AbortSignal }
 	| { conversationId: string; approvals: readonly ToolApprovalDecision[]; signal?: AbortSignal }
-	| { messages: readonly ModelMessage[]; tools?: boolean; signal?: AbortSignal };
+	| { messages: readonly UIMessage[]; tools?: "none" | "read"; signal?: AbortSignal };
 
 export interface CompleteInput {
 	prompt: string;
-	/** 지정하면 해당 JSON Schema에 맞는 구조화 값(선택지·숫자·객체 등)을 `Output.object`로 생성한다. */
+	/** 지정하면 해당 JSON Schema에 맞는 값(선택지·숫자·문자열·객체 등)을 구조화 출력으로 생성·검증한다. */
 	schema?: Record<string, unknown>;
 	signal?: AbortSignal;
 }
@@ -83,7 +101,7 @@ export interface MontiAi {
 		update(input: UpdateAiSettingsInput): Promise<AiSettings>;
 	};
 	models: {
-		list(input: { keyId: string; signal?: AbortSignal }): Promise<ModelInfo[]>;
+		list(input: { keyId: string; signal?: AbortSignal }): Promise<AiModelInfo[]>;
 	};
 	conversations: {
 		list(): Promise<ConversationSummary[]>;
@@ -91,47 +109,52 @@ export interface MontiAi {
 		get(input: { id: string }): Promise<ConversationDetail>;
 		delete(input: { id: string }): Promise<void>;
 	};
-	run(input: AiRunInput): Promise<AsyncIterableStream<UIMessageChunk>>;
+	run(input: AiRunInput): Promise<ReadableStream<UIMessageChunk>>;
 	complete(input: CompleteInput): Promise<{ value: unknown }>;
 }
 
 export function ai(options?: AiPluginOptions): Plugin;
-export function startAi(options: StartAiOptions): MontiAi;
+export function startAi(options: StartAiOptions): Promise<MontiAi>;
 ```
 
-- **조립 방식**: 최종 사용자는 `monti.config.ts`의 `plugins`에 `ai()`(필요 시 `ai({ exclude: [...] })`) 한 줄만 등록한다(`name: "@monti-cms/ai"`). 서버·`@monti-cms/http`는 `startAi({ db, monti })`로 엔진을 만들며, `monti.config.get()`에 등록된 `ai` 플러그인에서 `exclude` 설정을 읽어 사용한다.
+- **조립과 시작 시 검사**: 최종 사용자는 `monti.config.ts`의 `plugins`에 `ai()`(필요 시 `ai({ exclude: [...] })`) 한 줄만 등록한다(`name: "@monti-cms/ai"`). `ai()`는 반환하는 `Plugin` 인스턴스를 키로 모듈 내부 `WeakMap<Plugin, AiPluginOptions>`에 옵션을 보관한다. 서버·`@monti-cms/http`는 `await startAi({ db, monti })`를 호출하며, `startAi`는 시작 시점에 `await monti.config.get({})`으로 등록된 `ai` 플러그인을 찾아 `exclude`가 `monti.spec()`에 존재하는지 즉시 검증한다(`ai` 플러그인 미등록 또는 `exclude` 오타 시 `MontiError("BAD_REQUEST")`).
 - **오류 규격**: 도메인 거절 오류는 코어와 동일하게 `MontiError`(`BAD_REQUEST`, `NOT_FOUND`, `CONFLICT`, `FORBIDDEN`)를 던진다.
 
 ## 3. 데이터베이스 구조 (`ai` 스키마)
 
-`@monti-cms/ai` 마이그레이션(`0001-initial`)은 `search_path`를 바꾸지 않고 스키마 한정 이름만 사용해 `ai` 스키마에 테이블 3개를 만들며(`public.api_keys(id)` 명시 참조), `ai.settings`에 초기 기본 행(`id = true`, `instructions = ""`)을 넣는다.
+`@monti-cms/ai` 마이그레이션(`0001-initial`)은 `search_path`를 변경하지 않고 스키마 한정 이름만 사용해 `ai` 스키마에 고정 테이블 3개를 만들며(`public.api_keys(id)` 명시 참조), `ai.settings`에 초기 기본 행(`id = true`, `instructions = ""`)을 넣는다. `conversations.id`와 `messages.id`는 코드에서 `randomUUID()`로 생성한다.
 
-| 테이블 | 열과 제약 |
+| 테이블 | 열 정의와 제약 |
 |---|---|
-| `ai.settings` | `id` (boolean PK, `(true)` 고유 색인으로 단일 행 강제 `23505`), `key_id` (text FK → `public.api_keys(id) ON DELETE SET NULL`), `model` (text), `instructions` (text NOT NULL DEFAULT `""`). 조회 시 `key_id`가 `null`이면 `model`도 `null`로 돌려준다 |
-| `ai.conversations` | `id` (uuid PK), `title` (text NOT NULL DEFAULT `""`), `created_at` (timestamptz), `updated_at` (timestamptz) |
-| `ai.messages` | `id` (uuid PK), `conversation_id` (uuid FK → `ai.conversations(id) ON DELETE CASCADE`), `position` (integer NOT NULL, `UNIQUE (conversation_id, position)`), `role` (`'user' \| 'assistant' \| 'tool'`), `content` (jsonb — AI SDK `ModelMessage["content"]`), `created_at` (timestamptz) |
+| `ai.settings` | `id boolean PRIMARY KEY DEFAULT true`, `key_id text REFERENCES public.api_keys(id) ON DELETE SET NULL`, `model text`, `instructions text NOT NULL DEFAULT ''`. 코어 `admin`과 동일한 `((true))` 고유 색인으로 두 번째 행 삽입을 `23505`로 차단한다. 조회 시 `key_id`가 `null`이면 `model`도 `null`로 정규화해 돌려준다 |
+| `ai.conversations` | `id uuid PRIMARY KEY`, `title text NOT NULL DEFAULT ''`, `created_at timestamptz NOT NULL DEFAULT now()`, `updated_at timestamptz NOT NULL DEFAULT now()` |
+| `ai.messages` | `id uuid PRIMARY KEY`, `conversation_id uuid NOT NULL REFERENCES ai.conversations(id) ON DELETE CASCADE`, `position integer NOT NULL`, `role text NOT NULL` (`'user' \| 'assistant'`, 애플리케이션 타입 계약), `parts jsonb NOT NULL` (`UIMessage["parts"]`), `created_at timestamptz NOT NULL DEFAULT now()`. `UNIQUE (conversation_id, position)` |
 
 ## 4. 핵심 동작 규칙
 
 ### 4.1 설정과 공급자 (`settings`, `models`, `providers`)
-- **내장 공급자 4종**: `"openai"`, `"anthropic"`, `"google"`, `"openrouter"`. 각 공식 AI SDK 어댑터(`@ai-sdk/openai`, `@ai-sdk/anthropic`, `@ai-sdk/google`, `@openrouter/ai-sdk-provider`)를 사용하며, 키 원문은 항상 코어의 `monti.withStoredKey`로만 꺼내 쓴다.
-- **설정 수정 (`settings.update`)**: 생략(`undefined`)한 필드는 유지한다. `keyId: null`이면 `model`도 `null`로 비우고, `keyId`를 다른 키로 바꾸며 `model`을 생략하면 `model`을 `null`로 비운다. 결과 `keyId`가 `null`인데 `model`만 지정하거나, 없거나 비-AI 서비스인 `keyId`를 주면 `BAD_REQUEST`다.
+- **내장 공급자 4종**: `"openai"`, `"anthropic"`, `"google"`, `"openrouter"`. 각 공식 AI SDK 어댑터(`@ai-sdk/openai`, `@ai-sdk/anthropic`, `@ai-sdk/google`, `@openrouter/ai-sdk-provider`)를 사용하되, SDK가 `OPENAI_BASE_URL`·`ANTHROPIC_BASE_URL` 같은 환경 변수를 몰래 읽지 않도록 공식 `baseURL`을 명시한다. 키 원문은 항상 코어의 `monti.withStoredKey`로만 꺼내 쓰며, 모델 조회·키 연결 확인 요청은 `redirect: "error"`로 자격 증명 전달 리다이렉트를 차단한다.
+- **설정 수정 (`settings.update`)**: 트랜잭션 안에서 현재 설정 행을 기준으로 부분 수정한다(생략한 필드는 유지). `keyId: null`이면 `model`도 `null`로 비우고, `keyId`를 다른 키로 바꾸며 `model`을 생략하면 이전 키의 모델이 남지 않도록 `model`을 `null`로 비운다. 결과 `keyId`가 `null`인데 `model`만 지정하거나, 없거나 비-AI 서비스인 `keyId`(동시 삭제에 의한 FK 오류 `23503` 포함)는 `BAD_REQUEST`다.
 - **모델 목록 (`models.list`)**: `api_keys`에 없는 키는 `NOT_FOUND`, 비-AI 서비스 키는 `BAD_REQUEST`다. DB에 캐시하지 않고 해당 공급자 API에서 바로 조회해 돌려준다.
 
 ### 4.2 도구 변환, 스트리밍 실행, 단발 생성 (`tools`, `run`)
-- **도구 노출**: `monti.spec()`에서 `sensitive: true`인 작업과 `ai({ exclude })`에 포함된 작업만 제외한다(`exclude`에 존재하지 않는 이름이 있으면 `BAD_REQUEST`). `<resource>.<action>`을 `<resource>_<action>`으로 매핑하고(충돌 시 `BAD_REQUEST`), 입력 스키마와 실행 입력에서 `__preset_id`는 제외한다.
-- **도구 승인 (`toolApproval`)**: AI SDK v7 `streamText`의 `toolApproval`과 `toUIMessageStream`을 그대로 사용한다.
+- **도구 노출과 스키마 정규화**:
+  - `monti.spec()`에서 `sensitive: true`인 작업과 `ai({ exclude })`에 포함된 작업만 제외한다. `<resource>.<action>`을 `<resource>_<action>`으로 매핑한다(이름 충돌 시 `BAD_REQUEST`).
+  - 입력 JSON Schema에서 `__preset_id`는 숨기고 실행 시에도 제거한다. 코어 `entries.get`처럼 최상위가 `anyOf`·`oneOf`인 스키마는 Anthropic API 호환을 위해 최상위 `type: "object"`로 정규화한다(실제 입력 검증은 코어 실행 시 Zod가 수행).
+  - 도구 실행 결과는 함수·순환 참조를 제거해 안전하게 직렬화한다(`config.get`의 플러그인·스토리지 함수 객체가 그대로 직렬화되지 않는다).
+- **도구 승인 (`toolApproval`)**: AI SDK v7 `streamText`(`stopWhen: stepCountIs(20)`, `toolCallConcurrency: 1`)와 독립 `toUIMessageStream({ originalMessages, generateMessageId: randomUUID, onError, onEnd })`을 사용한다.
   - `kind === "read"` → `"not-applicable"` (즉시 실행)
-  - `kind === "write" | "effect"` → `"user-approval"` (호출 시 일시정지하고 `tool-approval-request` 반환)
+  - `kind === "write" | "effect"` → `"user-approval"` (호출 시 일시정지해 `approval-requested` 상태로 저장·전송)
+  - `toUIMessageStream`의 `onError`는 `MontiError`의 메시지만 노출하고, 그 밖의 내부·공급자 원본 오류(키 포함 가능성)는 일반 오류 문구로 가린다.
 - **저장형 대화 (`conversationId`)**:
-  - `ai.run({ conversationId, approvals })`: 대기 중인 `approvalId` 결정을 받아 승인된 도구를 순서대로(`toolCallConcurrency: 1`) 실행하고 결과·오류·거절을 모델에 넘겨 대화를 이어 간다. 없는/중복/누락된 `approvalId`는 `BAD_REQUEST`, 이미 응답된 `approvalId`는 `CONFLICT`다.
-  - 대기 중인 승인 요청이 남아 있는 대화에 새 `message`를 보내면 미응답 요청을 자동 거절 마감한 뒤 새 메시지를 진행한다.
-  - 같은 대화의 동시 `run` 호출은 프로세스 내 활성 대화 집합으로 `CONFLICT` 거절하고, 종료·오류·`AbortSignal`·스트림 조기 종료 시 `finally`에서 해제한다.
+  - `ai.run({ conversationId, approvals })`: 실행 전에 대기 중인 `approvalId`를 직접 검사해 없는·중복·누락된 `approvalId`는 `BAD_REQUEST`, 이미 응답된 `approvalId`는 `CONFLICT`로 거절한다. 검증을 통과하면 **도구 실행 전에 먼저 승인 결정을 `ai.messages`에 저장**해 스트림이 중간에 끊겨도 같은 `approvalId`가 두 번 실행되지 않게 한다. 이후 `convertToModelMessages`로 `streamText`를 재개해 승인된 도구를 순서대로 실행하고, `onEnd`에서 갱신된 `UIMessage` 행을 upsert한다.
+  - 대기 중인 승인 요청이 남아 있는 대화에 새 `message`를 보내면, 기존 미응답 도구 파트를 `output-denied`로 확정 저장한 뒤 새 `user` 메시지를 붙여 모델에 넘긴다.
+  - 단일 서버 프로세스 기준 프로세스 내 활성 대화 집합으로 같은 대화의 동시 `run` 및 실행 중 `conversations.delete`를 모두 `CONFLICT`로 거절하고, 종료·오류·`AbortSignal`·스트림 취소 시 `finally`에서 해제한다.
 - **임시 대화 (`messages`, 에디터 버블 등)**:
-  - `conversationId` 없이 `messages` 배열을 넘기면 DB에 대화방을 만들거나 저장하지 않고 동일한 `UIMessageChunk` 스트림을 돌려준다. `tools`는 기본 `false`(필요 시 `true`로 CMS 도구 활성화)다.
+  - `conversationId` 없이 `UIMessage[]`를 넘기면 DB에 저장하지 않고 `ReadableStream<UIMessageChunk>`를 돌려준다. `tools`는 `"none"`(기본) 또는 `"read"`(읽기 도구만)까지 허용해 클라이언트 이력 위조를 통한 쓰기 우회를 원천 차단한다.
 - **단발 생성 (`complete`)**:
-  - 설정된 기본 `keyId`·`model`(미설정 시 `BAD_REQUEST`)로 도구·DB 저장 없이 AI SDK `generateText`를 1회 호출해 `{ value }`를 반환한다(`schema`가 있으면 `Output.object({ schema: jsonSchema(schema) })` 사용).
+  - 설정된 기본 `keyId`·`model`(미설정 시 `BAD_REQUEST`)로 도구·DB 저장 없이 AI SDK `generateText`를 1회 호출해 `{ value }`를 반환한다.
+  - `schema`가 주어지면 OpenAI·Anthropic 구조화 출력 호환을 위해 내부적으로 `{ type: "object", properties: { value: schema }, required: ["value"], additionalProperties: false }` 객체 스키마로 감싸고 `z.fromJSONSchema` 검증기를 붙인 `Output.object`로 생성·검증한 뒤 `output.value`를 돌려준다.
 
 ## 5. 폴더 구조와 작업 단계
 
@@ -146,11 +169,11 @@ packages/ai/src/
 │   │   └── 0001-initial.ts
 │   ├── settings.ts
 │   └── conversations.ts
-├── providers/              층 1a: 4종 AI SDK 모델 생성, keyServices, 모델 목록 조회 (db만)
+├── providers/              층 1a: 4종 AI SDK 모델 생성(명시적 baseURL), keyServices, 모델 목록 조회 (db만)
 │   ├── types.ts
 │   ├── adapters.ts
 │   └── models.ts
-├── tools/                  층 1b: monti.spec() → AI SDK ToolSet + toolApproval 변환 (db만)
+├── tools/                  층 1b: monti.spec() → AI SDK ToolSet + toolApproval 변환·스키마 정규화 (db만)
 │   ├── types.ts
 │   └── build.ts
 ├── run/                    층 2: ai, startAi, run(streamText + toUIMessageStream), complete(generateText)
@@ -162,13 +185,13 @@ packages/ai/src/
 └── __test__/               실제 PostgreSQL 테스트 DB 및 로컬 node:http LLM 대역 서버
 ```
 
-1. **1단계 (`db/` 초기 스키마)**: `docs/acceptance/ai/db.md` 승인 → `0001-initial` 마이그레이션과 3개 테이블·제약 검증.
-2. **2단계 (`tools/`)**: `docs/acceptance/ai/tools.md` 승인 → `sensitive`·`exclude` 필터, 이름 매핑, `toolApproval` 설정 검증.
-3. **3단계 (`providers/` · `settings`)**: `docs/acceptance/ai/providers.md` 승인 → `settings.get`·`update`, 4종 `keyServices`·`models.list` 검증.
-4. **4단계 (`run/` · `index.ts`)**: `docs/acceptance/ai/run.md` 승인 → `conversations.*`, `run`(저장형 채팅·`toolApproval` 재개·임시 버블 채팅·중단), `complete`, `README.md`·`README.ko.md` 및 Stryker 마무리.
+1. **1단계 (`db/` 초기 스키마)**: `docs/acceptance/ai/db.md` 승인 → `0001-initial` 마이그레이션과 3개 테이블·열 타입·제약·`search_path` 유지 검증.
+2. **2단계 (`tools/`)**: `docs/acceptance/ai/tools.md` 승인 → `sensitive`·`exclude` 필터, 이름 매핑·충돌, `anyOf` 최상위 객체 정규화, `__preset_id` 숨김·제거, 안전 직렬화, `toolApproval` 설정 검증.
+3. **3단계 (`providers/` · `settings`)**: `docs/acceptance/ai/providers.md` 승인 → `settings.get`·`update`, 4종 `keyServices`·`models.list`, 명시적 `baseURL`·리다이렉트 차단 검증.
+4. **4단계 (`run/` · `index.ts`)**: `docs/acceptance/ai/run.md` 승인 → `ai`·`startAi` 시작 시 검사, `conversations.*`, `run`(`UIMessage` 저장·복원, `toolApproval` 일시정지/선저장 재개, 미응답 자동 거절, 버블 임시 채팅, 동시 실행·삭제 충돌), `complete`(텍스트·구조화 스키마 검증), `README.md`·`README.ko.md` 및 Stryker 마무리.
 
 ## 6. 정하지 않은 것 (추후 필요 시)
 
-- `@monti-cms/http`의 통합 `/api/ai/*` 라우트 연결.
+- `@monti-cms/http`의 통합 `/api/ai/*` 라우트 및 쿠키 인증 연결.
 - 관리자 화면 전용 클라이언트 도구(`screen.*`, `list.*`) 및 열린 글 임시 수정(`useDraft`) 연동.
-- 모델 목록 캐싱, 채팅·단발 생성 모델 분리, 토큰 사용량·예산 추적.
+- 모델 목록 캐싱, 채팅·단발 생성 모델 분리, 도구 결과 크기 상한, 토큰 사용량·예산 추적.
