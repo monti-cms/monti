@@ -1,4 +1,4 @@
-// Import rules of @monti-cms/ai (docs/refactor/ai.md, section 7).
+// Import rules of @monti-cms/ai (docs/refactor/ai.md, section 6).
 
 module.exports = {
 	forbidden: [
@@ -14,27 +14,20 @@ module.exports = {
 			comment: "db/ (layer 0) imports nothing from other internal layers.",
 			severity: "error",
 			from: { path: "^src/db/" },
-			to: { path: "^src/(providers|tools|proposals|run)/" },
+			to: { path: "^src/(providers|tools|run)/" },
 		},
 		{
 			name: "providers-imports-only-db",
 			comment: "providers/ (layer 1a) imports only db/.",
 			severity: "error",
 			from: { path: "^src/providers/" },
-			to: { path: "^src/(tools|proposals|run)/" },
+			to: { path: "^src/(tools|run)/" },
 		},
 		{
 			name: "tools-imports-only-db",
 			comment: "tools/ (layer 1b) imports only db/.",
 			severity: "error",
 			from: { path: "^src/tools/" },
-			to: { path: "^src/(providers|proposals|run)/" },
-		},
-		{
-			name: "proposals-imports-only-db-and-tools",
-			comment: "proposals/ (layer 2) imports only db/ and tools/.",
-			severity: "error",
-			from: { path: "^src/proposals/" },
 			to: { path: "^src/(providers|run)/" },
 		},
 		{
