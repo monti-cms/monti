@@ -1,10 +1,10 @@
 # `resources/entries/` · `resources/media/uses.ts` (엔트리 확장) 인수 조건
 
-[`docs/refactor/core.md`](../../refactor/core.md) 3.1절(선택 입력 `__preset_id`), 6.1~6.5절(`<collection>`, `<collection>_data`, `<collection>_rels`, `media_uses`), 7절(`entries` 리소스)의 인수 조건이다.
+[`docs/refactor/core.md`](../../refactor/core.md) 6.1~6.5절(`<collection>`, `<collection>_data`, `<collection>_rels`, `media_uses`), 7절(`entries` 리소스)의 인수 조건이다.
 
 | 액션 | 하는 일 | 주요 거절 |
 |---|---|---|
-| `entries.create` | 원문 언어 초안(`status: "draft"`) 생성(`slug`·`required` 빈칸 허용, `__preset_id` 지원) 및 `media_uses` 기록 | 스키마·필드·본문·휴지통 참조 오류 `BAD_REQUEST`, 슬러그 중복(동시 생성 포함) `CONFLICT` |
+| `entries.create` | 원문 언어 초안(`status: "draft"`) 생성(`slug`·`required` 빈칸 허용) 및 `media_uses` 기록 | 스키마·필드·본문·휴지통 참조 오류 `BAD_REQUEST`, 슬러그 중복(동시 생성 포함) `CONFLICT` |
 | `entries.get` · `list` | `status`(기본 `"published"` / `"draft"`) 조회. 발행본은 휴지통 참조를 `fields`에서 제외하고 초안은 원래 ID를 유지한다 | 없는 컬렉션 `BAD_REQUEST`, 미발행·휴지통·없는 언어 `NOT_FOUND` |
 | `entries.update` | 단건은 전달된 `slug`·`fields`·`body`·`folder_id`만 갱신(기존 경로의 휴지통 참조 유지 허용, 독립 필드·다언어 동시 수정 보존, 휴지통 이동과 겹쳐도 사용처 보존), 다건은 폴더 일괄 이동(폴더의 휴지통 이동이 먼저 적용되면 글은 폴더와 함께 휴지통에 들어감) | 형식·새 휴지통 참조·폴더 범위 오류 `BAD_REQUEST`, 휴지통·없는 언어 `NOT_FOUND`, 슬러그 중복 `CONFLICT` |
 | `entries.publish` | 초안을 발행본(`status: "published"`)으로 저장(`slug`·필수값·모든 참조 필드와 본문의 활성 상태 검사) | 빈 슬러그·필수값·휴지통 참조·사라진 분기 `BAD_REQUEST`, 휴지통·없는 언어 `NOT_FOUND`, 발행 슬러그 중복 `CONFLICT` |
@@ -36,12 +36,12 @@
 </details>
 
 <details>
-<summary><strong><code>ENT-CRT-2</code></strong> 지정한 ID와 슬러그로 작업본을 만든다</summary>
+<summary><strong><code>ENT-CRT-2</code></strong> 지정한 슬러그로 작업본을 만든다</summary>
 
 - **전제**: 스키마에 컬렉션과 `locale`이 있고 컬렉션 테이블들이 비어 있다
-- **행동**: 미리 정한 UUID `__preset_id`, 해당 `collection`, `locale`, 유효한 `slug`로 `entries.create`를 실행한다
+- **행동**: 해당 `collection`, `locale`, 유효한 `slug`로 `entries.create`를 실행한다
 - **결과**:
-  - `ENT-CRT-2.1` 반환값의 `id`가 전달한 `__preset_id`이고 `slug`가 입력한 `slug`이다
+  - `ENT-CRT-2.1` 반환값의 `id`가 UUID 형식이고 `slug`가 입력한 `slug`이다
   - `ENT-CRT-2.2` `<collection>` 테이블에 해당 `id`의 행이 하나 생긴다
   - `ENT-CRT-2.3` `<collection>_data` 테이블에 해당 `entry_id`, `status: "draft"`, 입력한 `slug`의 행이 하나 생긴다
 
@@ -882,17 +882,6 @@
 - **결과**:
   - `ENT-DUP-2.1` 첫 번째 복제 반환값의 `slug`가 `"hello-copy-3"`이고 `<collection>_data` 테이블에 `slug`가 `"hello-copy-3"`인 새 작업본 행이 생긴다
   - `ENT-DUP-2.2` 두 번째 복제 반환값의 `slug`가 `null`이다
-
-</details>
-
-<details>
-<summary><strong><code>ENT-DUP-3</code></strong> 지정한 ID로 복제한다</summary>
-
-- **전제**: 활성 글이 하나 있다
-- **행동**: 해당 글의 `id`와 미리 정한 UUID `__preset_id`로 `entries.duplicate`를 실행한다
-- **결과**:
-  - `ENT-DUP-3.1` 반환값의 `id`가 전달한 `__preset_id`이다
-  - `ENT-DUP-3.2` `<collection>` 테이블에 해당 `id`의 행이 생긴다
 
 </details>
 

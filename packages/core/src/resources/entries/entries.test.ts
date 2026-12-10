@@ -411,17 +411,15 @@ it("ENT-CRT-1 필수 정보만으로 빈 초안 작업본을 만들면 슬러그
 	]);
 });
 
-it("ENT-CRT-2 지정한 ID와 슬러그로 작업본을 만든다", async () => {
-	const id = randomUUID();
-
-	const output = await montiOf().entries.create({ __preset_id: id, collection: POSTS, locale: "ko", slug: "hello" });
+it("ENT-CRT-2 지정한 슬러그로 작업본을 만든다", async () => {
+	const output = await montiOf().entries.create({ collection: POSTS, locale: "ko", slug: "hello" });
 
 	// ENT-CRT-2.1
-	expect(output).toMatchObject({ id, slug: "hello" });
+	expect(output).toMatchObject({ id: expect.stringMatching(UUID), slug: "hello" });
 	// ENT-CRT-2.2
-	expect(rowIds(await entryRows(POSTS))).toEqual([id]);
+	expect(rowIds(await entryRows(POSTS))).toEqual([output.id]);
 	// ENT-CRT-2.3
-	expect(await dataRows(POSTS)).toMatchObject([{ entry_id: id, status: "draft", slug: "hello" }]);
+	expect(await dataRows(POSTS)).toMatchObject([{ entry_id: output.id, status: "draft", slug: "hello" }]);
 });
 
 it("ENT-CRT-3 단일 값 필드와 본문, 폴더를 담아 작업본을 저장한다", async () => {
@@ -1713,18 +1711,6 @@ it("ENT-DUP-2 슬러그를 생략하고 복제하면 겹치지 않는 `-copy` �
 	});
 	// ENT-DUP-2.2
 	expect(second.slug).toBeNull();
-});
-
-it("ENT-DUP-3 지정한 ID로 복제한다", async () => {
-	const entry = await seedEntry();
-	const id = randomUUID();
-
-	const output = await montiOf().entries.duplicate({ id: entry.id, __preset_id: id });
-
-	// ENT-DUP-3.1
-	expect(output.id).toBe(id);
-	// ENT-DUP-3.2
-	expect(rowIds(await entryRows(POSTS))).toEqual(sortedIds([entry.id, id]));
 });
 
 it("ENT-DUP-4 슬러그 형식이 맞지 않으면 글을 복제할 수 없다", async () => {

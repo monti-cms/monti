@@ -1,10 +1,10 @@
 # `resources/folders/` 인수 조건
 
-[`docs/refactor/core.md`](../../refactor/core.md) 3.1절(선택 입력 `__preset_id`), 6절(`folders`), 7절(`folders` 리소스)의 인수 조건이다.
+[`docs/refactor/core.md`](../../refactor/core.md) 6절(`folders`), 7절(`folders` 리소스)의 인수 조건이다.
 
 | 액션 | 하는 일 | 주요 거절 |
 |---|---|---|
-| `folders.create` | `scope`(컬렉션 키 또는 `"media"`)에 폴더 생성(`parent_id`, `__preset_id` 선택) | 없는 `scope`·빈 `name`·잘못된 부모 `BAD_REQUEST`, 같은 위치 이름 중복(동시 생성 포함) `CONFLICT` |
+| `folders.create` | `scope`(컬렉션 키 또는 `"media"`)에 폴더 생성(`parent_id` 선택) | 없는 `scope`·빈 `name`·잘못된 부모 `BAD_REQUEST`, 같은 위치 이름 중복(동시 생성 포함) `CONFLICT` |
 | `folders.list` | 지정한 `scope`의 활성 폴더 목록을 돌려준다 | 없음 |
 | `folders.update` | 폴더 `name`·`parent_id`(`null`=루트) 변경(변경 항목 없으면 그대로 반환) | 빈 `name`·순환 이동(동시 이동 포함)·다른 범위 부모 `BAD_REQUEST`, 휴지통·미존재 `NOT_FOUND`, 이름 중복 `CONFLICT` |
 
@@ -28,12 +28,12 @@
 </details>
 
 <details>
-<summary><strong><code>FLD-CRT-2</code></strong> 미디어 범위의 하위 폴더를 지정한 ID로 만든다</summary>
+<summary><strong><code>FLD-CRT-2</code></strong> 미디어 범위의 하위 폴더를 만든다</summary>
 
 - **전제**: `"media"` `scope`의 루트 폴더가 하나 있다
-- **행동**: `scope` `"media"`, 미리 정한 UUID `__preset_id`, `name`, 루트 폴더의 `id`인 `parent_id`로 `folders.create`를 실행한다
+- **행동**: `scope` `"media"`, `name`, 루트 폴더의 `id`인 `parent_id`로 `folders.create`를 실행한다
 - **결과**:
-  - `FLD-CRT-2.1` 반환값의 `id`가 전달한 `__preset_id`이다
+  - `FLD-CRT-2.1` 반환값의 `id`가 UUID 형식이고 `scope`가 `"media"`, `name`이 전달한 `name`과 같다
   - `FLD-CRT-2.2` 반환값의 `parent_id`가 루트 폴더의 `id`이다
   - `FLD-CRT-2.3` `folders` 테이블에서 해당 `id` 행의 `parent_id`가 루트 폴더의 `id`이다
 

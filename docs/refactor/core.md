@@ -36,7 +36,6 @@
 - Operation은 `defineRead`, `defineWrite`, `defineEffect`로 정의하고 리소스 객체 트리(`{ entries: { list, get, ... } }`)에 둔다. 키 경로(`entries.get`)가 곧 이름이다.
 - 필수 속성은 **`input`**(Zod 스키마)과 **`run`**(`(input, ctx) => Promise<output>`)이며, 비밀번호·토큰·API 키·서명된 업로드 URL 등 민감한 값이 오가는 작업은 선택 속성 **`sensitive: true`**를 붙인다. 모든 입력이 선택인 Operation은 인자를 생략해 호출할 수 있다.
 - 읽기는 상태를 바꾸지 않는다. 쓰기는 항상 트랜잭션 안에서 실행된다. 외부 효과(`effect`)는 DB 트랜잭션으로 롤백할 수 없는 외부 부수효과 작업으로, 트랜잭션 없이 실행되며 `transaction`·`dryRun`에서 노출되지 않는다.
-- 다른 쓰기가 참조할 수 있는 생성 액션(`folders.create`, `templates.create`, `media.create`, `entries.create`, `entries.duplicate`)은 선택 입력 `__preset_id`(UUID, 소문자로 저장)를 받아 앞뒤 쓰기를 한 트랜잭션에서 이을 수 있게 한다.
 
 ### 3.2 호출 방식
 

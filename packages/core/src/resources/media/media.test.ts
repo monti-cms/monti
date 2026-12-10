@@ -662,18 +662,6 @@ it("MED-UPD-11 미디어 폴더를 휴지통에 보내는 동안 그 안의 미�
 	});
 });
 
-it("MED-CRT-2 registers the media with the given __preset_id", async () => {
-	const id = randomUUID();
-	const key = await issuedKey({ mime: "image/png", size: 1024 });
-
-	const output = await montiOf().media.create({ __preset_id: id, key });
-
-	// MED-CRT-2.1
-	expect(output.id).toBe(id);
-	// MED-CRT-2.2
-	expect((await mediaRows()).map((row) => row.id)).toEqual([id]);
-});
-
 function byId(a: { id: string }, b: { id: string }): number {
 	return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }

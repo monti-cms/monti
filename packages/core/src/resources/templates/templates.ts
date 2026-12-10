@@ -19,7 +19,6 @@ interface Template {
 const SHOWN = ["id", "collection", "name", "content"] as const;
 
 const createInput = z.object({
-	__preset_id: uuidInput.optional(),
 	collection: z.string(),
 	name: z.string().min(1),
 	content: z.unknown(),
@@ -34,7 +33,7 @@ async function createTemplate(input: z.infer<typeof createInput>, ctx: WriteCont
 		throw new MontiError("BAD_REQUEST", `"${input.collection}" 컬렉션이 없다`);
 	}
 	const doc = docOf(input.content, ctx);
-	const template = { id: input.__preset_id ?? randomUUID(), collection: input.collection, name: input.name };
+	const template = { id: randomUUID(), collection: input.collection, name: input.name };
 	await replaceMediaUses(ctx, { source_kind: "template", source_id: template.id }, "content", doc);
 	return ctx.db
 		.insertInto("templates")

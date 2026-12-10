@@ -11,7 +11,6 @@ import type { Entry } from "./types";
 export const duplicateInput = z.object({
 	id: uuidInput,
 	slug: slugInput.optional(),
-	__preset_id: uuidInput.optional(),
 });
 
 /** 컬렉션 `name`의 활성 글 작업본이 `locale`에서 쓰지 않는 `base`, `<base>-2`, `<base>-3`… 가운데 첫 번째. */
@@ -43,7 +42,6 @@ export async function duplicateEntry(input: z.infer<typeof duplicateInput>, ctx:
 	const source = await findLockedEntry(ctx, { id: input.id }, "draft");
 	return createEntry(
 		{
-			__preset_id: input.__preset_id,
 			collection: source.collection,
 			locale: source.locale,
 			slug: input.slug === undefined ? await copySlug(ctx, source) : input.slug,

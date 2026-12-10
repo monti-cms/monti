@@ -28,7 +28,6 @@ async function listFolders(input: z.infer<typeof listInput>, ctx: ReadContext): 
 }
 
 const createInput = z.object({
-	__preset_id: uuidInput.optional(),
 	scope: z.string(),
 	name: z.string().min(1),
 	parent_id: uuidInput.nullable().optional(),
@@ -45,7 +44,7 @@ async function createFolder(input: z.infer<typeof createInput>, ctx: WriteContex
 	}
 	await lockFolderScope(ctx.db, input.scope);
 	const folder = {
-		id: input.__preset_id ?? randomUUID(),
+		id: randomUUID(),
 		scope: input.scope,
 		name: input.name,
 		parent_id: input.parent_id ?? null,

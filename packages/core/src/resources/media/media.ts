@@ -44,7 +44,6 @@ async function startUpload(input: z.infer<typeof startUploadInput>, ctx: EffectC
 }
 
 const createInput = z.object({
-	__preset_id: uuidInput.optional(),
 	folder_id: uuidInput.nullable().optional(),
 	key: z.string(),
 	...fileInfoInput,
@@ -67,7 +66,7 @@ async function createMedia(input: z.infer<typeof createInput>, ctx: WriteContext
 	const row = await ctx.db
 		.insertInto("media")
 		.values({
-			id: input.__preset_id ?? randomUUID(),
+			id: randomUUID(),
 			folder_id: input.folder_id ?? null,
 			key: input.key,
 			filename: input.filename ?? input.key,
