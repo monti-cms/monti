@@ -17,8 +17,13 @@ export type Scenario = "default" | "extreme" | "empty";
 export const SCENARIOS: readonly Scenario[] = ["default", "extreme", "empty"];
 
 /** 화면 하나가 받는 데모 데이터 전부. 글은 작업본(원문 언어)이고 `locales`가 언어별 상태다. */
+/** 사이드바에서 컬렉션 앞에 서는 아이콘의 종류. core 스키마에는 아이콘이 없어 데모 데이터가 정한다(없으면 `document`). */
+type CollectionIcon = "document" | "tag" | "person";
+
 export interface Fixtures {
 	siteName: string;
+	/** 컬렉션 이름 → 사이드바 아이콘(shared-ui Sidebar 이야기와 같은 것: 글 Document, 태그 Tag, 사람 User). */
+	collectionIcons: Readonly<Record<string, CollectionIcon>>;
 	admin: { id: string; email: string };
 	schema: Schema;
 	entries: Entry[];
@@ -42,6 +47,8 @@ const EXTREME_LOCALES = [
 	...["ko", "en", "ja", "zh-Hans", "zh-Hant", "de", "fr", "es", "it"],
 	...["pt-BR", "ru", "ar", "hi", "th", "vi", "id", "tr", "pl"],
 ];
+
+const ICONS: Record<string, CollectionIcon> = { tags: "tag", people: "person" };
 
 function schemaOf(locales: string[]): Schema {
 	return {
@@ -222,6 +229,7 @@ function defaultFixtures(): Fixtures {
 	}
 	return {
 		siteName: "Monti 블로그",
+		collectionIcons: ICONS,
 		admin: { id: idOf(9, 1), email: "admin@example.dev" },
 		schema: schemaOf(DEFAULT_LOCALES),
 		entries: [...posts, ...tagsAndPeople("en")],
@@ -286,6 +294,7 @@ function extremeFixtures(): Fixtures {
 	const longName = `${"아주-긴-파일-이름-".repeat(12)}final-final-v2.png`;
 	return {
 		siteName: "아주 긴 이름의 사이트라서 사이드바 머리에서 잘리는 Monti 블로그",
+		collectionIcons: ICONS,
 		admin: { id: idOf(9, 1), email: "a-very-long-administrator-address@example-company-domain.dev" },
 		schema: schemaOf(EXTREME_LOCALES),
 		entries: [...posts, ...tagsAndPeople("en")],
@@ -328,6 +337,7 @@ function extremeFixtures(): Fixtures {
 function emptyFixtures(): Fixtures {
 	return {
 		siteName: "Monti 블로그",
+		collectionIcons: ICONS,
 		admin: { id: idOf(9, 1), email: "admin@example.dev" },
 		schema: schemaOf(DEFAULT_LOCALES),
 		entries: [],

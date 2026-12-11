@@ -113,6 +113,7 @@ export function collectionRows(fixtures: Fixtures, open?: string) {
 		name,
 		label: collection.label ?? name,
 		count: counts[name] ?? 0,
+		icon: fixtures.collectionIcons[name] ?? "document",
 		folders: name === open ? folderTree(fixtures.folders.filter((folder) => folder.scope === name)) : undefined,
 	}));
 }

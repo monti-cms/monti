@@ -263,9 +263,10 @@
 .mt-search-picker:hover {
 	background: var(--monti-bg-selected);
 }
+/* 알약 안의 조각이라 고리는 안쪽이다 */
 .mt-search-picker:focus-visible {
-	outline: 2px solid var(--mt-ring-color);
-	outline-offset: -2px;
+	outline: var(--mt-ring);
+	outline-offset: var(--mt-ring-inset);
 }
 .mt-search[data-width="full"] {
 	width: 100%;

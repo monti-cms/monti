@@ -73,6 +73,16 @@ describe("데모 도우미", () => {
 		]);
 	});
 
+	it("사이드바 아이콘: 태그 · 사람은 제 아이콘, 나머지는 문서", async () => {
+		const { collectionRows } = await import("../app/demo.tsx");
+		const rows = collectionRows(fixturesOf("default"));
+		expect(rows.map((row) => [row.name, row.icon])).toEqual([
+			["posts", "document"],
+			["tags", "tag"],
+			["people", "person"],
+		]);
+	});
+
 	it("extreme은 극단 사례를 갖는다", () => {
 		const extreme = fixturesOf("extreme");
 		const posts = extreme.entries.filter((e) => e.collection === "posts");

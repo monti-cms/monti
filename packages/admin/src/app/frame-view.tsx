@@ -1,5 +1,5 @@
 import { Frame, type ScreenMode, Sidebar, SidebarGroup, SidebarItem, SidebarScreenMode } from "@monti-cms/shared-ui";
-import { Document, Image, SettingsAdjust, Tools, TrashCan } from "@monti-cms/shared-ui/icons";
+import { Document, Image, SettingsAdjust, Tag, Tools, TrashCan, User } from "@monti-cms/shared-ui/icons";
 import type { ReactNode } from "react";
 import { useMessages } from "../i18n/i18n.tsx";
 
@@ -15,6 +15,8 @@ export interface AdminFrameViewProps {
 		name: string;
 		label: string;
 		count: number;
+		/** 이름 앞의 아이콘 종류(없으면 문서). */
+		icon?: "document" | "tag" | "person";
 		/** 연 컬렉션의 폴더 트리(깊이 1부터, 이름순). 폴더 행은 그 폴더의 목록으로 간다. */
 		folders?: readonly { id: string; name: string; depth: number }[];
 	}[];
@@ -25,6 +27,14 @@ export interface AdminFrameViewProps {
 	screenMode: ScreenMode;
 	onScreenModeChange: (mode: ScreenMode) => void;
 	children: ReactNode;
+}
+
+/** 컬렉션 아이콘 종류 → shared-ui 아이콘(Sidebar 이야기와 같다). */
+const COLLECTION_ICON = { document: Document, tag: Tag, person: User } as const;
+
+function CollectionIconOf({ kind = "document" }: { kind?: keyof typeof COLLECTION_ICON }) {
+	const Icon = COLLECTION_ICON[kind];
+	return <Icon />;
 }
 
 /** 관리자 틀(#564 frame.tsx): 컬렉션 · 미디어 위, 휴지통 · 도구 · 설정 아래, 바닥의 화면 모드, 그 옆의 페이지. */
@@ -78,7 +88,7 @@ export function AdminFrameView({
 							return (
 								<SidebarItem
 									key={collection.name}
-									icon={<Document />}
+									icon={<CollectionIconOf kind={collection.icon} />}
 									label={collection.label}
 									end={collection.count || undefined}
 									current={here && place.folder === undefined}
