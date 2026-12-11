@@ -32,6 +32,7 @@ export default {
 				"next",
 				"storage-s3",
 				"render",
+				"shared-ui",
 				"seo",
 				"mdx",
 				"blocks",

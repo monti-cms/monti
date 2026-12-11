@@ -1,0 +1,29 @@
+{
+	"name": "@monti-cms/shared-ui",
+	"version": "0.2.0-next.16",
+	"private": true,
+	"description": "Monti admin design system (next generation, temporary name): the design tokens, generated from one source file, and the check that keeps blue for the AI only.",
+	"license": "MIT",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts",
+		"./tokens.css": "./styles/tokens.css",
+		"./tokens.json": "./tokens/tokens.json"
+	},
+	"scripts": {
+		"tokens:build": "node scripts/build-tokens.ts",
+		"tokens:check": "node scripts/build-tokens.ts --check && node scripts/check-ai-color.ts && node scripts/check-type-usage.ts",
+		"lint:deps": "depcruise --config .dependency-cruiser.cjs src scripts",
+		"lint:dup": "jscpd src scripts",
+		"lint:unused": "knip --no-config-hints",
+		"typecheck": "tsc --noEmit -p .",
+		"test": "vitest run"
+	},
+	"devDependencies": {
+		"@types/node": "^24.19.2",
+		"vitest": "^5.1.0"
+	},
+	"sideEffects": [
+		"./styles/tokens.css"
+	]
+}

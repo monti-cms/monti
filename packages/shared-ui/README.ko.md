@@ -1,0 +1,50 @@
+# `@monti-cms/shared-ui`
+
+Monti 관리자 디자인 시스템(차세대, 임시 이름. 나중에 `@monti-cms/ui`를 대체한다). 이 단계는 디자인 토큰만 담는다.
+
+디자인 시스템은 `docs/acceptance`에서 제외된다(owner 결정). 그래서 인수 조건이 없다.
+
+## 토큰
+
+`tokens/tokens.json`이 유일한 원천이다(DTCG 비슷한 모양: `$type`, `$value`, `$description`). 색 값은 `{ "light": ..., "dark": ... }`, 별칭은 `"{gray-1}"`로 쓴다. `scripts/build-tokens.ts`가 결정적으로 다음을 만든다.
+
+- `styles/tokens.css`: light/dark `--monti-*` 변수(dark 블록에는 dark 값이 다른 토큰만 들어간다).
+- `src/tokens.generated.ts`: 풀어 쓴 값의 타입 상수(`color`, `space`, `radius`, `text` ...).
+
+```sh
+pnpm --filter @monti-cms/shared-ui tokens:build   # 두 파일을 다시 만든다
+pnpm --filter @monti-cms/shared-ui tokens:check   # CI: 산출물이 최신인지, 파랑이 AI 전용인지
+```
+
+```ts
+import { cssVar, color } from "@monti-cms/shared-ui";
+import "@monti-cms/shared-ui/tokens.css";
+
+cssVar("bg-page"); // "var(--monti-bg-page)"
+```
+
+## 파랑은 AI 전용
+
+`ai-*`, `fg-ai`, `bg-ai-muted`(와 이를 별칭으로 가리키는 토큰)가 AI 색이며 `"$extensions": { "monti": { "ai": true } }`를 달고, 이 표시는 정확히 이 토큰들에만 있어야 한다. `scripts/check-ai-color.ts`는 다음에 1로 끝나며 `file:line`과 이유를 적는다.
+
+1. AI가 아닌 토큰이 AI 토큰을 가리키거나 파랑 값(색상 200~260도, 채도 20% 이상, 불투명)을 가질 때.
+2. `tokens/ai-usage.json`의 스캔 대상이면서 `allow`(`src/ai/**`, `ai-*`, `*.ai.*`)에 없는 파일이 AI 토큰(CSS 변수, Tailwind 클래스, 따옴표 친 이름, `AiColorName`)을 쓸 때.
+3. 스캔 대상 어느 파일이든(허용 파일 포함) 파랑 색 리터럴(hex, `rgb()`, `hsl()`)이 있을 때: 토큰을 쓴다.
+
+## 글자
+
+글자 역할(`display`, `page`, `heading`, `subheading`, `reading`, `title`, `body`, `label`, `note`, `caption`, `micro`, `code`, 모두 12개)은 의미 색이 팔레트에서 나오듯 기본 눈금에서 만든다. `tokens.json`의 `font-scale`이 눈금이고, 각 역할(`text`)은 단계를 별칭으로 가리킨다: `"size": "{size.14}"`, `"line": "{line.20}"`, `"weight": "{weight.400}"`, `"tracking": "{tracking.normal}"`, `"family": "{family.sans}"`. 역할이나 변형이 없는 단계를 가리키면 빌드가 던진다.
+
+- 눈금 변수(light 블록, dark도 같다): `--monti-font-size-<11|12|13|14|16|17|19|22|32>`, `--monti-font-line-<14|16|18|20|22|24|28|30|40>`, `--monti-font-weight-<400|500|600|700>`, `--monti-font-tracking-<normal|tight|tighter>`, 글꼴 `--monti-font-sans` / `--monti-font-mono`. TS: `fontScale`, `font`.
+- 역할 변수는 눈금을 가리킨다: `--monti-text-body-size: var(--monti-font-size-14)`, `-line`, `-weight`, `-tracking`도 같다. TS의 `text`는 풀어 쓴 값(`"14px"`)을 그대로 둔다.
+- 변형(`text-variant`)은 역할 위에 얹는 정해진 이름 붙은 변경이며 줄 높이를 마음대로 덮어쓰는 길이 아니다: `multiline`(`--monti-text-multiline-line`, 줄 높이 24px)과 `mono`(`--monti-text-mono-family`, mono 글꼴). TS: `textVariant`. 예전 `prose`는 `body` + `multiline`(14/24), 예전 `editor-code`는 `body` + `multiline` + `mono`(mono 14/24)다.
+
+없앤 것: 역할 `prose`, `editor-code`. 색 `bg-block`(`bg-muted`를 쓴다), `bg-danger-emphasis`(`fg-danger`), `fg-disabled`(`fg-faint`), 팔레트 `gray-4`.
+
+## 화면은 역할만 쓴다
+
+`scripts/check-type-usage.ts`(`tokens:check`의 일부)는 `tokens/type-usage.json`을 읽는다: `screens`(역할과 이름 붙은 변형만 쓸 수 있는 경로. 글로브는 `../admin/src/screens/**`처럼 패키지 밖도 가리킬 수 있다), `components`(눈금을 써도 되는 shared-ui 부품 소스), `exclude`. 어느 쪽에도 안 맞는 파일은 본 체 않는다. 다음에 1로 끝나며 `file:line`과 이유를 적는다.
+
+1. 화면 파일이 눈금 변수(`--monti-font-size-*`, `-line-*`, `-weight-*`, `-tracking-*`)나 Tailwind 크기 이름(`text-xs`, `text-sm`, `text-lg` ...)을 쓸 때.
+2. 검사하는 어느 파일이든(화면, 부품) 날 크기 값을 가질 때: `text-[15px]`, `leading-[28px]`, `tracking-[0.02em]`, `font-size: 15px`, `fontSize: "15px"`.
+3. 검사하는 어느 파일이든 없앤 역할(`text-prose`, `text-editor-code`, `--monti-text-prose-*`, `--monti-text-editor-code-*`)을 쓸 때.
