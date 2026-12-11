@@ -1,0 +1,10 @@
+{
+	"format": ["typescript", "tsx"],
+	"ignore": ["**/*.test.ts", "**/*.test.tsx"],
+	"minLines": 8,
+	"minTokens": 60,
+	"threshold": 0,
+	"exitCode": 1,
+	"reporters": ["console"],
+	"gitignore": true
+}
