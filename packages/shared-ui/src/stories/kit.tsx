@@ -89,3 +89,36 @@ export function Stack({ children, gap = 16 }: { children: ReactNode; gap?: 8 | 1
 export function Line({ children }: { children: ReactNode }) {
 	return <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>{children}</div>;
 }
+
+/** 정해진 너비의 자리(페이지 단처럼): 표와 머리는 자기 너비를 놓는 쪽에서 받는다. */
+export function Width({ width = 960, children }: { width?: number; children: ReactNode }) {
+	return <div style={{ width, maxWidth: "100%" }}>{children}</div>;
+}
+
+/** 개요의 한 절: 제목과, 개요 폭(1440 - 양옆 24)에 맞는 내용. `columns`면 같은 너비의 칸으로 나란히 둔다. */
+export function Board({ title, columns = 1, children }: { title: string; columns?: 1 | 2 | 3; children: ReactNode }) {
+	return (
+		<section className="sb-sheet" style={{ width: 1392 }}>
+			<h2 className="sb-sheet-title">{title}</h2>
+			<div
+				style={{
+					display: "grid",
+					gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+					gap: 32,
+					alignItems: "start",
+				}}
+			>
+				{children}
+			</div>
+		</section>
+	);
+}
+
+/** 개요 칸 하나의 작은 이름. */
+export function Caption({ children }: { children: ReactNode }) {
+	return (
+		<p className="sb-col" style={{ margin: "0 0 8px" }}>
+			{children}
+		</p>
+	);
+}

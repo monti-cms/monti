@@ -1,0 +1,109 @@
+/*
+ * 내비게이션 행(`NavLink`). 32px, 양옆 8px, 6px 모서리, 아이콘과 이름 사이 8px. 끝의 개수(mono 12)는 행 끝에서 8px 안에서 끝나
+ * 모든 단계의 개수가 한 세로줄이다. 폴더 행(`depth`)은 28px, 13px `fg-muted`이고, 이름이 위 행의 이름(32px)에서 시작해 단계마다 12px 더 들어간다.
+ * 들여쓰기는 행 안의 여백이라 바탕은 위 행과 같은 폭으로 칠해진다.
+ */
+.mt-nav {
+	--mt-nav-ground: transparent;
+	display: flex;
+	box-sizing: border-box;
+	width: 100%;
+	min-height: var(--monti-height-control-md);
+	align-items: center;
+	gap: var(--monti-space-8);
+	margin: 0;
+	padding: var(--monti-space-6) var(--monti-space-8);
+	border: 0;
+	border-radius: var(--monti-radius-md);
+	background: var(--mt-nav-ground);
+	color: var(--monti-fg-muted);
+	font: inherit;
+	font-size: var(--monti-text-body-size);
+	line-height: var(--monti-text-body-line);
+	text-align: start;
+	text-decoration: none;
+	cursor: pointer;
+	outline: none;
+	transition: var(--mt-transition);
+}
+.mt-nav:hover {
+	--mt-nav-ground: var(--monti-bg-muted);
+	color: var(--monti-fg-default);
+}
+.mt-nav[aria-current="page"] {
+	--mt-nav-ground: var(--monti-bg-selected);
+	color: var(--monti-fg-default);
+	font-weight: var(--monti-font-weight-500);
+}
+.mt-nav:focus-visible {
+	outline: 2px solid var(--mt-ring-color);
+	outline-offset: -2px;
+}
+.mt-nav[data-depth] {
+	min-height: var(--monti-height-control-sm);
+	padding-block: var(--monti-space-4);
+	padding-inline-start: calc(var(--monti-space-32) + (var(--mt-nav-depth, 0) * var(--monti-space-12)));
+	font-size: var(--monti-text-label-size);
+	line-height: var(--monti-text-label-line);
+}
+.mt-nav[data-depth="2"] {
+	--mt-nav-depth: 1;
+}
+.mt-nav[data-depth="3"] {
+	--mt-nav-depth: 2;
+}
+.mt-nav[data-depth="4"] {
+	--mt-nav-depth: 3;
+}
+.mt-nav[data-depth][aria-current="page"] {
+	font-weight: var(--monti-font-weight-600);
+}
+.mt-nav-icon {
+	display: inline-flex;
+	flex: 0 0 auto;
+}
+.mt-nav-icon > svg {
+	width: var(--monti-size-icon-md);
+	height: var(--monti-size-icon-md);
+}
+.mt-nav-name {
+	display: inline-flex;
+	min-width: 0;
+	flex: 1 1 auto;
+	align-items: center;
+	gap: var(--monti-space-6);
+	overflow-wrap: anywhere;
+}
+.mt-nav-end {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: baseline;
+	gap: var(--monti-space-4);
+	color: var(--monti-fg-faint);
+	font-family: var(--monti-font-mono);
+	font-size: var(--monti-text-caption-size);
+	font-weight: var(--monti-font-weight-400);
+}
+.mt-nav-end[data-tone="warning"] {
+	color: var(--monti-fg-warning);
+}
+.mt-nav-end-label {
+	font-family: var(--monti-font-sans);
+}
+.mt-nav :is(.mt-nav-name, .mt-nav-end)[data-hidden] {
+	display: none;
+}
+.mt-nav[data-icon-only] {
+	position: relative;
+	justify-content: center;
+	padding-inline: var(--monti-space-8);
+}
+.mt-nav-alert {
+	position: absolute;
+	top: var(--monti-space-6);
+	right: var(--monti-space-6);
+	width: var(--monti-space-6);
+	height: var(--monti-space-6);
+	border-radius: var(--monti-radius-full);
+	background: var(--monti-fg-danger);
+}

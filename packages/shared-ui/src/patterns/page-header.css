@@ -1,0 +1,138 @@
+/*
+ * 페이지 머리(`PageHeader`). `ruled`: 제목 행은 동작이 있든 없든 36px이고, 그 아래 16px에 잉크 선(`border-contrast`) 하나.
+ * 그래서 잉크 선은 모든 페이지에서 같은 높이다. `bar`: 위 12px, 한 줄 가운데 정렬, 선 없음.
+ * 제목은 시작 선에서, 동작의 마지막 상자는 끝 선에서 끝난다.
+ */
+.mt-page-header {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	gap: var(--monti-space-6);
+}
+.mt-page-header[data-layout="ruled"] {
+	padding-bottom: var(--monti-space-16);
+	border-bottom: 1px solid var(--monti-border-contrast);
+}
+.mt-page-header[data-layout="bar"] {
+	padding-block: var(--monti-space-12) var(--monti-space-16);
+}
+.mt-page-header-trail {
+	color: var(--monti-fg-subtle);
+	font-size: var(--monti-text-caption-size);
+	line-height: var(--monti-text-caption-line);
+}
+.mt-page-header-row {
+	display: flex;
+	min-width: 0;
+	min-height: var(--monti-height-control-lg);
+	align-items: flex-start;
+	gap: var(--monti-space-16);
+}
+.mt-page-header[data-layout="bar"] .mt-page-header-row {
+	align-items: center;
+}
+.mt-page-header-title {
+	display: flex;
+	min-width: 0;
+	flex: 1 1 auto;
+	align-items: baseline;
+	gap: var(--monti-space-12);
+	padding-top: calc((var(--monti-height-control-lg) - var(--monti-text-page-line)) / 2);
+}
+.mt-page-header[data-layout="bar"] .mt-page-header-title {
+	padding-top: 0;
+}
+.mt-page-header-name {
+	min-width: 0;
+	flex: 0 1 auto;
+	margin: 0;
+	color: var(--monti-fg-default);
+	font-size: var(--monti-text-page-size);
+	line-height: var(--monti-text-page-line);
+	font-weight: var(--monti-text-page-weight);
+	letter-spacing: var(--monti-text-page-tracking);
+	overflow-wrap: anywhere;
+}
+.mt-page-header-title:has(.mt-page-header-address) > .mt-page-header-name {
+	/* 긴 제목이 주소의 자리(18ch, 좁으면 40%)를 남긴다: 주소의 알아볼 만한 앞부분이 늘 보인다 */
+	max-width: calc(100% - min(18ch, 40%) - var(--monti-space-12));
+}
+.mt-page-header-address {
+	display: flex;
+	min-width: 3ch;
+	flex: 0 1000 auto;
+	color: var(--monti-fg-faint);
+}
+.mt-page-header-note {
+	flex: 0 0 auto;
+	color: var(--monti-fg-faint);
+	font-size: var(--monti-text-note-size);
+	line-height: var(--monti-text-note-line);
+	white-space: nowrap;
+}
+.mt-page-header-actions {
+	display: flex;
+	min-height: var(--monti-height-control-lg);
+	flex: 0 0 auto;
+	align-items: center;
+	gap: var(--monti-space-8);
+}
+.mt-page-header-assistant {
+	display: inline-flex;
+	margin-inline-start: calc(var(--monti-space-4) - var(--monti-space-8));
+}
+
+/* 폴더까지의 길: 제목 크기, 위 폴더는 흐린 잉크, "/" 좌우 10px */
+.mt-page-path {
+	min-width: 0;
+}
+.mt-page-path-list {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.mt-page-path-item {
+	display: flex;
+	min-width: 0;
+	flex: 0 0 auto;
+	align-items: center;
+}
+.mt-page-path-step {
+	display: flex;
+	min-width: 0;
+	max-width: 240px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--monti-radius-sm);
+	background: transparent;
+	color: var(--monti-fg-subtle);
+	font: inherit;
+	text-decoration: none;
+	cursor: pointer;
+	outline: none;
+}
+.mt-page-path-step:hover {
+	color: var(--monti-fg-default);
+}
+.mt-page-path-step:focus-visible {
+	outline: 2px solid var(--mt-ring-color);
+	outline-offset: 2px;
+}
+.mt-page-path-sep {
+	flex: 0 0 auto;
+	padding-inline: var(--monti-space-10);
+	color: var(--monti-fg-faint);
+	font-weight: var(--monti-font-weight-400);
+}
+.mt-page-path-current {
+	flex: 0 1 auto;
+	min-width: 3ch;
+	color: var(--monti-fg-default);
+}
+.mt-page-path-current > .mt-cut {
+	max-width: 100%;
+}

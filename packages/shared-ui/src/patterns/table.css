@@ -1,0 +1,276 @@
+/*
+ * 표(`Table`). 행 높이는 표가 정한다: 머리 36px(`height-thead`), 한 줄 행 40px(`height-row`, 아래 선 포함).
+ * 머리 아래 선은 구역 경계라 `border-default`, 행 사이 선은 `border-muted`. 칸의 안쪽은 첫 칸 · 끝 칸 12px, 나머지 10px이고
+ * `--mt-cell-inset`으로 칸 안의 조건 버튼 · 칩에도 넘긴다. 가리킨 행과 고른 행의 바탕은 사각형이다(둥근 모서리 없음).
+ */
+.mt-table-scroll {
+	position: relative;
+	width: 100%;
+	overflow-x: auto;
+	overflow-y: visible;
+}
+.mt-table {
+	--mt-ground: var(--monti-bg-page);
+	width: 100%;
+	table-layout: fixed;
+	border-collapse: separate;
+	border-spacing: 0;
+	color: var(--monti-fg-default);
+	font-size: var(--monti-text-body-size);
+	line-height: var(--monti-text-body-line);
+}
+.mt-table-col,
+.mt-table-cell {
+	--mt-cell-inset: var(--monti-space-10);
+	box-sizing: border-box;
+	padding-block: 0;
+	padding-inline: var(--mt-cell-inset);
+	text-align: start;
+	vertical-align: middle;
+}
+:is(.mt-table-col, .mt-table-cell):first-child {
+	--mt-cell-inset: var(--monti-space-12);
+}
+:is(.mt-table-col, .mt-table-cell):last-child {
+	padding-inline-end: var(--monti-space-12);
+}
+:is(.mt-table-col, .mt-table-cell)[data-align="end"] {
+	text-align: end;
+	font-variant-numeric: tabular-nums;
+}
+
+/* 머리 */
+.mt-table-col {
+	position: relative;
+	height: var(--monti-height-thead);
+	border-bottom: 1px solid var(--monti-border-default);
+	padding-block: var(--monti-space-4);
+	background: var(--mt-ground);
+	color: var(--monti-fg-faint);
+	font-size: var(--monti-text-caption-size);
+	line-height: var(--monti-text-caption-line);
+	font-weight: var(--monti-font-weight-500);
+}
+.mt-table-col {
+	--mt-filter-in-start: var(--mt-cell-inset);
+}
+.mt-table-col[data-align="end"] {
+	--mt-filter-in-start: initial;
+	--mt-filter-in-end: var(--monti-space-10);
+	justify-content: flex-end;
+}
+.mt-table-col[data-align="end"]:last-child {
+	--mt-filter-in-end: var(--monti-space-12);
+}
+.mt-table-col-name {
+	overflow-wrap: anywhere;
+}
+.mt-table[data-sticky] .mt-table-col {
+	position: sticky;
+	z-index: 2;
+	top: 0;
+}
+
+/* 행 */
+.mt-table-row {
+	--mt-row-ground: transparent;
+	position: relative;
+	background: var(--mt-row-ground);
+}
+.mt-table-row:has([data-row-link]) {
+	cursor: pointer;
+}
+.mt-table-row:hover,
+.mt-table-row:has([aria-expanded="true"]) {
+	--mt-row-ground: var(--monti-bg-muted);
+}
+.mt-table-row[aria-selected="true"] {
+	--mt-row-ground: var(--monti-bg-selected);
+}
+.mt-table-row[aria-selected="true"] > td {
+	border-bottom-color: var(--monti-border-default);
+}
+.mt-table-row[aria-disabled="true"] {
+	opacity: var(--mt-disabled-opacity);
+	pointer-events: none;
+}
+.mt-table[data-stale] .mt-table-body {
+	opacity: 0.6;
+	transition: opacity var(--monti-duration-fast) var(--monti-ease-standard);
+}
+.mt-table-cell {
+	height: var(--monti-height-row);
+	border-bottom: 1px solid var(--monti-border-muted);
+	white-space: nowrap;
+}
+.mt-table-cell[data-wrap] {
+	height: auto;
+	padding-block: var(--monti-space-10);
+	white-space: normal;
+	overflow-wrap: anywhere;
+}
+.mt-table-row[data-two-line] > .mt-table-cell {
+	height: auto;
+	padding-block: var(--monti-space-16);
+}
+.mt-table-cell[data-tone="muted"] {
+	color: var(--monti-fg-muted);
+}
+.mt-table-cell[data-tone="subtle"] {
+	color: var(--monti-fg-subtle);
+	font-size: var(--monti-text-note-size);
+}
+.mt-table-cell > .mt-cut {
+	display: block;
+	position: relative;
+	z-index: 1;
+}
+.mt-table-value[data-mono],
+.mt-table-cell[data-align="end"] .mt-cut[data-mono] {
+	font-family: var(--monti-font-mono);
+	font-size: var(--monti-text-caption-size);
+}
+
+/* 체크 열과 끝 열: 상자는 행 바탕의 시작 · 끝에서 12px 안 */
+.mt-table-check {
+	position: relative;
+	z-index: 1;
+	padding-inline-end: 0;
+}
+.mt-table-check > * {
+	vertical-align: middle;
+}
+.mt-table-actions {
+	position: sticky;
+	z-index: 1;
+	right: 0;
+	padding-inline-start: 0;
+	text-align: end;
+}
+.mt-table-row > .mt-table-actions {
+	background: linear-gradient(var(--mt-row-ground), var(--mt-row-ground)), var(--mt-ground);
+}
+.mt-table-actions-in {
+	display: inline-flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--monti-space-4);
+	vertical-align: middle;
+}
+
+/* 제목 칸: 제목 뒤 12px에 주소. 주소가 먼저 줄고, 3ch보다 좁아지면 줄에서 빠진다 */
+.mt-row-title {
+	display: flex;
+	min-width: 0;
+	align-items: center;
+	gap: var(--monti-space-8);
+}
+.mt-row-title-icon {
+	display: inline-flex;
+	flex: 0 0 auto;
+	color: var(--monti-fg-subtle);
+}
+.mt-row-title-icon > svg {
+	width: var(--monti-size-icon-md);
+	height: var(--monti-size-icon-md);
+}
+.mt-row-title-line {
+	display: flex;
+	min-width: 0;
+	height: var(--monti-text-body-line);
+	flex: 1 1 0;
+	flex-wrap: wrap;
+	align-items: baseline;
+	column-gap: var(--monti-space-12);
+	overflow: hidden;
+}
+.mt-row-title-main {
+	display: flex;
+	min-width: 0;
+	max-width: 100%;
+	flex: 0 0 auto;
+}
+.mt-row-title-tail {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	min-width: 3ch;
+	flex: 0 1 auto;
+	flex-basis: 3ch;
+	flex-grow: 1;
+}
+.mt-row-title-tail > .mt-cut {
+	max-width: max-content;
+}
+.mt-row-title-note {
+	flex: 0 0 auto;
+	color: var(--monti-fg-faint);
+	font-size: var(--monti-text-caption-size);
+}
+.mt-row-link {
+	display: flex;
+	min-width: 0;
+	max-width: 100%;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	text-decoration: none;
+	cursor: pointer;
+	outline: none;
+}
+.mt-row-link::after {
+	position: absolute;
+	inset: 0;
+	content: "";
+}
+/* 키보드가 온 행의 고리: 행 전체에 하나(붙박이 끝 칸 위로도), 위아래 1px을 띄워 머리 선과 행 아래 선에 겹치지 않는다 */
+.mt-row-link:focus-visible::before {
+	position: absolute;
+	z-index: 3;
+	inset: 1px 1px 2px;
+	box-shadow: inset 0 0 0 2px var(--mt-ring-color);
+	content: "";
+	pointer-events: none;
+}
+.mt-row-link > .mt-cut {
+	position: relative;
+	z-index: 1;
+}
+
+/* 맞는 것 없음 */
+.mt-table-nomatch > td {
+	height: var(--monti-height-row);
+	padding-inline: var(--monti-space-12);
+	border-bottom: 1px solid var(--monti-border-muted);
+	color: var(--monti-fg-subtle);
+	font-size: var(--monti-text-note-size);
+	line-height: var(--monti-text-note-line);
+}
+.mt-table-nomatch-in {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--monti-space-12);
+}
+/* 끝 칸이 붙박인 행: 고리의 오른쪽 변은 늘 보이는 끝 칸이 그린다(표가 가로로 스크롤해도 네 변이 보인다). 위아래 변과 겹치지 않는다 */
+.mt-table-row:has(> .mt-table-actions) .mt-row-link:focus-visible::before {
+	box-shadow:
+		inset 2px 0 0 var(--mt-ring-color),
+		inset 0 2px 0 var(--mt-ring-color),
+		inset 0 -2px 0 var(--mt-ring-color);
+}
+.mt-table-row:has(.mt-row-link:focus-visible) > .mt-table-actions::after {
+	position: absolute;
+	z-index: 3;
+	top: 3px;
+	right: 1px;
+	bottom: 3px; /* 칸의 아래 선(1px) 위에서 잰다 */
+	width: 2px;
+	background: var(--mt-ring-color);
+	content: "";
+	pointer-events: none;
+}

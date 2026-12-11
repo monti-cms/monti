@@ -1,0 +1,8 @@
+/* 띠 자리(`BannerArea`): 가장자리에서 가장자리까지, 띠를 위아래로 쌓는다. 비면 높이가 0이다. */
+.mt-banner-area,
+.mt-banner-area-page {
+	display: flex;
+	width: 100%;
+	min-width: 0;
+	flex-direction: column;
+}

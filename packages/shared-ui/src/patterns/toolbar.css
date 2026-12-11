@@ -1,0 +1,39 @@
+/*
+ * 페이지 툴바(`Toolbar`): 시작 선에서 시작하고 끝 선에서 끝난다(안쪽 여백 없음, 안의 상자가 제 8px을 가진다).
+ * `page` 48px, `head` 36px(표의 열 이름 줄과 같은 자리 · 같은 선). 줄이 모자라면 조건이 다음 줄로 넘어간다.
+ */
+.mt-toolbar {
+	display: flex;
+	box-sizing: border-box;
+	min-width: 0;
+	min-height: var(--monti-height-toolbar);
+	align-items: center;
+	gap: var(--monti-space-12);
+	padding-block: var(--monti-space-4);
+}
+.mt-toolbar[data-size="head"] {
+	min-height: var(--monti-height-thead);
+	border-bottom: 1px solid var(--monti-border-default);
+	color: var(--monti-fg-faint);
+	font-size: var(--monti-text-caption-size);
+	line-height: var(--monti-text-caption-line);
+	font-weight: var(--monti-font-weight-500);
+}
+.mt-toolbar-start {
+	display: flex;
+	min-width: 0;
+	flex: 1 1 auto;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--monti-space-4);
+}
+.mt-toolbar-end {
+	display: flex;
+	flex: 0 0 auto;
+	align-items: center;
+	gap: var(--monti-space-8);
+	margin-inline-start: auto;
+}
+.mt-toolbar[data-size="head"] .mt-toolbar-end {
+	gap: var(--monti-space-12);
+}

@@ -14,6 +14,7 @@ export {
 	type SwitchProps,
 } from "./choice.tsx";
 export { Count, type CountProps } from "./count.tsx";
+export { CutText, type CutTextProps } from "./cut-text.tsx";
 export { ErrorBox, type ErrorBoxProps } from "./error-box.tsx";
 export { ErrorNote, type ErrorNoteProps } from "./error-note.tsx";
 export { Field, type FieldProps, Label, type LabelProps } from "./field.tsx";
@@ -73,6 +74,7 @@ export {
 	type PopoverTriggerProps,
 } from "./popover.tsx";
 export { Progress, type ProgressProps } from "./progress.tsx";
+export { ResizeHandle, type ResizeHandleProps, useResizableWidth } from "./resize-handle.tsx";
 export { SearchBox, type SearchBoxProps } from "./search-box.tsx";
 export { Segmented, type SegmentedItem, type SegmentedProps } from "./segmented.tsx";
 export { Select, type SelectItem, type SelectProps } from "./select.tsx";

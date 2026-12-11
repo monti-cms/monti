@@ -55,3 +55,16 @@ body {
 	background: var(--monti-bg-page);
 	box-shadow: var(--monti-shadow-floating);
 }
+
+/* 스토리 속 사람 표시(설정 줄의 lead): 32px 원, 고른 바탕, 13px 600. */
+.sb-avatar {
+	display: inline-flex;
+	width: var(--monti-height-control-md);
+	height: var(--monti-height-control-md);
+	align-items: center;
+	justify-content: center;
+	border-radius: var(--monti-radius-full);
+	background: var(--monti-bg-selected);
+	font-size: var(--monti-text-label-size);
+	font-weight: var(--monti-font-weight-600);
+}

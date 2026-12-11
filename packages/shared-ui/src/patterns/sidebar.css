@@ -1,0 +1,77 @@
+/*
+ * 사이드바(`Sidebar`): 도구 바탕, 오른쪽 1px 선, 양옆 12px, 52px 머리(이름은 왼쪽 8px, 접기 버튼 28px은 끝 선에서 끝난다).
+ * 행 사이 2px. 레일(48px)은 양옆 8px라 32px 행이 가운데에 선다. 안쪽 줄만 스크롤하고, 행의 고리는 행 안쪽이라 잘리지 않는다.
+ */
+.mt-sidebar {
+	position: relative;
+	display: flex;
+	box-sizing: border-box;
+	width: var(--monti-width-sidebar);
+	height: 100%;
+	min-height: 0;
+	flex: 0 0 auto;
+	flex-direction: column;
+	padding: 0 var(--monti-space-12) var(--monti-space-12);
+	border-right: 1px solid var(--monti-border-default);
+	background: var(--monti-bg-tool);
+	color: var(--monti-fg-default);
+	font-size: var(--monti-text-body-size);
+	line-height: var(--monti-text-body-line);
+}
+.mt-sidebar[data-rail] {
+	width: var(--monti-width-rail);
+	padding-inline: var(--monti-space-8) calc(var(--monti-space-8) - 1px);
+}
+.mt-sidebar-head {
+	display: flex;
+	min-height: var(--monti-height-header);
+	flex: 0 0 auto;
+	align-items: center;
+	gap: var(--monti-space-8);
+	padding-inline-start: var(--monti-space-8);
+}
+.mt-sidebar[data-rail] .mt-sidebar-head {
+	justify-content: center;
+	padding-inline-start: 0;
+}
+.mt-sidebar-title {
+	display: flex;
+	min-width: 0;
+	flex: 1 1 auto;
+	font-size: var(--monti-text-body-size);
+	font-weight: var(--monti-font-weight-600);
+}
+.mt-sidebar-content {
+	min-height: 0;
+	flex: 1 1 auto;
+	overflow-y: auto;
+}
+.mt-sidebar-group {
+	display: flex;
+	flex-direction: column;
+	gap: var(--monti-space-2);
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.mt-sidebar-sub {
+	padding-top: var(--monti-space-2);
+}
+.mt-sidebar-item {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+}
+.mt-sidebar-footer {
+	flex: 0 0 auto;
+	padding-top: var(--monti-space-12);
+}
+.mt-sidebar-foot {
+	display: grid;
+	flex: 0 0 auto;
+	justify-items: stretch;
+	padding-top: var(--monti-space-6);
+}
+.mt-sidebar[data-rail] .mt-sidebar-foot {
+	justify-items: center;
+}

@@ -17,6 +17,34 @@ export interface UiLabels {
 	show: string;
 	/** 비밀 값 가리기. */
 	hide: string;
+	/** 행이나 머리의 ⋯(나머지 동작). */
+	more: string;
+	/** 켜진 필터 칩의 ×. */
+	clearFilter: string;
+	/** 표 머리의 전체 고르기. */
+	selectAll: string;
+	/** 고른 것을 모두 푸는 글자 버튼. */
+	clearSelection: string;
+	/** 페이지 나누기의 앞쪽 끝. */
+	previous: string;
+	/** 페이지 나누기의 뒤쪽 끝. */
+	next: string;
+	/** 페이지 나누기 전체의 이름. */
+	pages: string;
+	/** 대화상자와 시트의 "취소". */
+	cancel: string;
+	/** 사이드바를 레일로 접기. */
+	collapse: string;
+	/** 레일을 사이드바로 펼치기. */
+	expand: string;
+	/** 화면 모드: 시스템을 따름, 밝게, 어둡게. */
+	themeSystem: string;
+	themeLight: string;
+	themeDark: string;
+	/** 화면 모드 고르기 전체의 이름. */
+	theme: string;
+	/** 너비 손잡이의 기본 이름. */
+	resize: string;
 }
 
 export const DEFAULT_UI_LABELS: UiLabels = {
@@ -26,6 +54,21 @@ export const DEFAULT_UI_LABELS: UiLabels = {
 	close: "Close",
 	show: "Show",
 	hide: "Hide",
+	more: "More",
+	clearFilter: "Clear filter",
+	selectAll: "Select all on this page",
+	clearSelection: "Clear selection",
+	previous: "Previous",
+	next: "Next",
+	pages: "Pages",
+	cancel: "Cancel",
+	collapse: "Collapse sidebar",
+	expand: "Expand sidebar",
+	themeSystem: "System",
+	themeLight: "Light",
+	themeDark: "Dark",
+	theme: "Theme",
+	resize: "Resize",
 };
 
 const UiLabelsContext = createContext<UiLabels>(DEFAULT_UI_LABELS);
