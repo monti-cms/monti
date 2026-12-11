@@ -42,6 +42,19 @@ export {
 	MenuSeparator,
 	MenuSub,
 } from "./menu.tsx";
+export {
+	Popover,
+	PopoverContent,
+	type PopoverContentProps,
+	PopoverDescription,
+	type PopoverDescriptionProps,
+	PopoverHeader,
+	type PopoverHeaderProps,
+	PopoverTitle,
+	type PopoverTitleProps,
+	PopoverTrigger,
+	type PopoverTriggerProps,
+} from "./popover.tsx";
 export { SearchBox, type SearchBoxProps } from "./search-box.tsx";
 export { Segmented, type SegmentedItem, type SegmentedProps } from "./segmented.tsx";
 export { Select, type SelectItem, type SelectProps } from "./select.tsx";
