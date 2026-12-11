@@ -13,7 +13,7 @@
 	},
 	"scripts": {
 		"tokens:build": "node scripts/build-tokens.ts",
-		"tokens:check": "node scripts/build-tokens.ts --check",
+		"tokens:check": "node scripts/build-tokens.ts --check && node scripts/check-contrast.ts",
 		"lint:deps": "depcruise --config .dependency-cruiser.cjs src scripts",
 		"lint:dup": "jscpd src scripts",
 		"lint:unused": "knip --no-config-hints",

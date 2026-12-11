@@ -1,0 +1,202 @@
+{
+	"common": {
+		"radius": {
+			"check": "{radius.5}",
+			"kbd": "{radius.6}",
+			"chip": "{radius.7}",
+			"switch": "{radius.7}",
+			"menu-item": "{radius.7}",
+			"control-xs": "{radius.7}",
+			"tooltip": "{radius.8}",
+			"segment-item": "{radius.8}",
+			"control-sm": "{radius.8}",
+			"control-md": "{radius.9}",
+			"control-lg": "{radius.11}",
+			"field": "{radius.11}",
+			"segmented": "{radius.11}",
+			"banner": "{radius.11}",
+			"toast": "{radius.12}",
+			"menu": "{radius.14}",
+			"chat-box": "{radius.15}",
+			"popover": "{radius.16}",
+			"card": "{radius.20}",
+			"dialog": "{radius.20}"
+		},
+		"height": {
+			"control-xs": "{size.control.xs}",
+			"control-sm": "{size.control.sm}",
+			"control-md": "{size.control.md}",
+			"control-lg": "{size.control.lg}",
+			"field": "{size.control.lg}"
+		},
+		"icon": {
+			"sm": "{size.icon.14}",
+			"md": "{size.icon.16}",
+			"lg": "{size.icon.20}"
+		},
+		"depth": {
+			"0-radius": "{depth.level-0.radius}",
+			"1-radius": "{depth.level-1.radius}",
+			"1-border": "{depth.level-1.border}",
+			"2-radius": "{depth.level-2.radius}",
+			"2-border": "{depth.level-2.border}"
+		},
+		"font": {
+			"sans": "{font.family.sans}",
+			"mono": "{font.family.mono}"
+		},
+		"text": {
+			"title": {
+				"size": "{font.size.24}",
+				"line": "{font.line.24}",
+				"weight": "{font.weight.600}"
+			},
+			"heading": {
+				"size": "{font.size.16}",
+				"line": "{font.line.16}",
+				"weight": "{font.weight.600}"
+			},
+			"body": {
+				"size": "{font.size.14}",
+				"line": "{font.line.14}",
+				"weight": "{font.weight.400}"
+			},
+			"control": {
+				"size": "{font.size.13}",
+				"line": "{font.line.13}",
+				"weight": "{font.weight.600}"
+			},
+			"menu": {
+				"size": "{font.size.13}",
+				"line": "{font.line.13}",
+				"weight": "{font.weight.400}"
+			},
+			"chip": {
+				"size": "{font.size.12-5}",
+				"line": "{font.line.12-5}",
+				"weight": "{font.weight.400}"
+			},
+			"label": {
+				"size": "{font.size.12}",
+				"line": "{font.line.12}",
+				"weight": "{font.weight.500}"
+			},
+			"caption": {
+				"size": "{font.size.12}",
+				"line": "{font.line.12}",
+				"weight": "{font.weight.400}"
+			}
+		},
+		"check": {
+			"size": "{size.check}"
+		},
+		"switch": {
+			"width": "{size.switch.width}",
+			"height": "{size.switch.height}",
+			"thumb": "{size.switch.thumb}"
+		}
+	},
+	"light": {
+		"surface-0": "{palette.light.page}",
+		"surface-1": "{palette.light.level-1}",
+		"surface-2": "{palette.light.level-2}",
+		"border": "{palette.light.border}",
+		"divider": "{palette.light.divider}",
+		"ink": "{palette.light.ink}",
+		"label": "{palette.light.label}",
+		"muted": "{palette.light.muted}",
+		"hover": "{palette.light.hover}",
+		"selected": "{palette.light.selected}",
+		"primary": "{palette.brand.vermilion}",
+		"primary-hover": "color-mix(in srgb, {palette.brand.vermilion} 88%, #000000)",
+		"on-primary": "{palette.brand.on-vermilion}",
+		"error": "{palette.light.error}",
+		"control-ring": "{palette.light.ring}",
+		"thumb": "{palette.light.thumb}",
+		"tooltip-bg": "{palette.light.tooltip-bg}",
+		"tooltip-ink": "{palette.light.tooltip-ink}",
+		"status-dot": "{palette.light.dot}",
+		"status-dot-changed": "{palette.brand.vermilion}",
+		"brand-eye": "{palette.brand.vermilion-eye}",
+		"focus-ring": "{shadow.light-focus}",
+		"shadow-1": "{shadow.light-1}",
+		"shadow-2": "{shadow.light-2}",
+		"field": "{palette.light.fill}",
+		"field-hover": "{palette.light.chip}",
+		"button": "{palette.light.fill}",
+		"button-hover": "{palette.light.chip}",
+		"chip": "{palette.light.chip}",
+		"chip-hover": "{palette.light.chip-hover}",
+		"segment-active": "{palette.light.segment-active}",
+		"ai-text": "{palette.light.ai-text}"
+	},
+	"dark": {
+		"surface-0": "{palette.dark.page}",
+		"surface-1": "{palette.dark.level-1}",
+		"surface-2": "{palette.dark.level-2}",
+		"border": "{palette.dark.border}",
+		"divider": "{palette.dark.divider}",
+		"ink": "{palette.dark.ink}",
+		"label": "{palette.dark.label}",
+		"muted": "{palette.dark.muted}",
+		"hover": "{palette.dark.hover}",
+		"selected": "{palette.dark.selected}",
+		"primary": "{palette.brand.vermilion}",
+		"primary-hover": "color-mix(in srgb, {palette.brand.vermilion} 88%, #000000)",
+		"on-primary": "{palette.brand.on-vermilion}",
+		"error": "{palette.dark.error}",
+		"control-ring": "{palette.dark.ring}",
+		"thumb": "{palette.dark.thumb}",
+		"tooltip-bg": "{palette.dark.tooltip-bg}",
+		"tooltip-ink": "{palette.dark.tooltip-ink}",
+		"status-dot": "{palette.dark.dot}",
+		"status-dot-changed": "{palette.brand.vermilion}",
+		"brand-eye": "{palette.brand.vermilion-eye}",
+		"focus-ring": "{shadow.dark-focus}",
+		"shadow-1": "{shadow.dark-1}",
+		"shadow-2": "{shadow.dark-2}",
+		"field": "{palette.dark.field-0}",
+		"field-hover": "{palette.dark.hover-0}",
+		"button": "{palette.dark.button-0}",
+		"button-hover": "{palette.dark.hover-0}",
+		"chip": "{palette.dark.chip-0}",
+		"chip-hover": "{palette.dark.hover-0}",
+		"segment-active": "{palette.dark.hover-0}",
+		"ai-text": "{palette.dark.ai-text-0}"
+	},
+	"dark-level": {
+		"0": {
+			"field": "{palette.dark.field-0}",
+			"field-hover": "{palette.dark.hover-0}",
+			"button": "{palette.dark.button-0}",
+			"button-hover": "{palette.dark.hover-0}",
+			"chip": "{palette.dark.chip-0}",
+			"chip-hover": "{palette.dark.hover-0}",
+			"segment-active": "{palette.dark.hover-0}",
+			"ai-text": "{palette.dark.ai-text-0}",
+			"error": "{palette.dark.error}"
+		},
+		"1": {
+			"field": "{palette.dark.field-1}",
+			"field-hover": "{palette.dark.hover-1}",
+			"button": "{palette.dark.button-1}",
+			"button-hover": "{palette.dark.hover-1}",
+			"chip": "{palette.dark.chip-1}",
+			"chip-hover": "{palette.dark.hover-1}",
+			"segment-active": "{palette.dark.hover-1}",
+			"ai-text": "{palette.dark.ai-text-1}",
+			"error": "{palette.dark.error}"
+		},
+		"2": {
+			"field": "{palette.dark.field-2}",
+			"field-hover": "{palette.dark.hover-2}",
+			"button": "{palette.dark.button-2}",
+			"button-hover": "{palette.dark.hover-2}",
+			"chip": "{palette.dark.chip-2}",
+			"chip-hover": "{palette.dark.hover-2}",
+			"segment-active": "{palette.dark.hover-2}",
+			"ai-text": "{palette.dark.ai-text-2}",
+			"error": "{palette.dark.error-2}"
+		}
+	}
+}

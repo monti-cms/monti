@@ -38,6 +38,7 @@
 			"ring": "#6E6665",
 			"dot": "#A39A99",
 			"error": "#E69399",
+			"error-2": "#F39FA5",
 			"thumb": "#EBE7E6",
 			"tooltip-bg": "#EBE7E6",
 			"tooltip-ink": "#191515",

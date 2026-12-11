@@ -39,6 +39,7 @@
 	--monti-palette-dark-ring: #6e6665;
 	--monti-palette-dark-dot: #a39a99;
 	--monti-palette-dark-error: #e69399;
+	--monti-palette-dark-error-2: #f39fa5;
 	--monti-palette-dark-thumb: #ebe7e6;
 	--monti-palette-dark-tooltip-bg: #ebe7e6;
 	--monti-palette-dark-tooltip-ink: #191515;
@@ -85,9 +86,7 @@
 	--monti-shadow-dark-2: 0 2px 6px rgba(0, 0, 0, 0.32), 0 14px 36px rgba(0, 0, 0, 0.46);
 	--monti-shadow-light-focus: 0 0 0 1.5px #e42226, 0 0 0 4px rgba(228, 34, 38, 0.14);
 	--monti-shadow-dark-focus: 0 0 0 1.5px #ef675c, 0 0 0 4px rgba(239, 103, 92, 0.28);
-	--monti-font-family-sans:
-		"Monti Pretendard", "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui,
-		"Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+	--monti-font-family-sans: "Monti Pretendard", "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
 	--monti-font-family-mono: "Monti Plex Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 	--monti-font-size-12: 12px;
 	--monti-font-size-13: 13px;

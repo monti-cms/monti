@@ -3,7 +3,7 @@
 export type Tree = { [key: string]: string | Tree };
 
 /** CSS 변수 이름의 접두사. 사이트가 `:root`에서 `--monti-*`를 덮어쓰면 기본값을 이긴다(기본값은 명시도 0). */
-export const PREFIX = "--monti-";
+const PREFIX = "--monti-";
 
 /** `{ a: { b: "x" } }` → `Map { "a.b" => "x" }`. `$`로 시작하는 키(설명)는 건너뛴다. */
 export function flatten(tree: Tree, path: string[] = [], out = new Map<string, string>()): Map<string, string> {
@@ -37,6 +37,9 @@ export function toLiteral(value: string, base: Map<string, string>, where: strin
 	});
 }
 
+/** biome가 16진 색을 소문자로 고치므로 처음부터 소문자로 쓴다(그래야 --check가 안정적이다). */
+const lower = (css: string): string => css.replace(/#[0-9A-Fa-f]{3,8}\b/g, (hex) => hex.toLowerCase());
+
 const block = (selector: string, lines: string[]): string =>
 	`${selector} {\n${lines.map((l) => `\t${l}`).join("\n")}\n}\n`;
 
@@ -46,7 +49,7 @@ export const HEADER = (source: string) =>
 /** 밝은 쪽 원본 → `:where(:root)` 블록 하나. */
 export function renderBase(base: Map<string, string>): string {
 	const lines = [...base].map(([path, value]) => `${cssName(path)}: ${value};`);
-	return HEADER("tokens/base.json") + block(":where(:root)", lines);
+	return lower(HEADER("tokens/base.json") + block(":where(:root)", lines));
 }
 
 export type Semantic = {
@@ -60,21 +63,32 @@ const DARK = ':where(.dark, [data-theme="dark"])';
 
 export function renderSemantic(sem: Semantic, base: Map<string, string>): string {
 	const lines = (tree: Tree, where: string) =>
-		[...flatten(tree)].map(([name, value]) => `${PREFIX}${name}: ${toCssValue(value, base, `${where}.${name}`)};`);
+		[...flatten(tree)].map(([name, value]) => {
+			const variable = `${PREFIX}${name.replaceAll(".", "-")}`;
+			const css = toCssValue(value, base, `${where}.${name}`);
+			// 의미 토큰이 같은 이름의 원본 토큰을 가리키면 변수가 자기 자신을 가리켜 값이 사라진다.
+			if (css === `var(${variable})`) throw new Error(`${where}.${name}: 자기 자신을 가리킨다`);
+			return `${variable}: ${css};`;
+		});
 	let css = HEADER("tokens/semantic.json");
 	css += block(":where(:root)", ["color-scheme: light;", ...lines(sem.common, "common"), ...lines(sem.light, "light")]);
-	css += "\n" + block(DARK, ["color-scheme: dark;", ...lines(sem.dark, "dark")]);
+	css += `\n${block(DARK, ["color-scheme: dark;", ...lines(sem.dark, "dark")])}`;
 	// 어두운 쪽에서만 채움 단계(0 바탕, 1 카드, 2 떠 있는 면)가 입력칸·버튼·칩의 색을 바꾼다. 밝은 쪽은 단계마다 같다.
 	for (const [level, tree] of Object.entries(sem["dark-level"])) {
-		css += "\n" + block(`${DARK} [data-monti-level="${level}"]`, lines(tree, `dark-level.${level}`));
+		css += `\n${block(`${DARK} [data-monti-level="${level}"]`, lines(tree, `dark-level.${level}`))}`;
 	}
-	return css;
+	return lower(css);
 }
 
 /** 풀어 쓴 값(토큰 이름 → 실제 값). 대비 검사와 `tokens.json`이 읽는다. */
 export function resolveAll(sem: Semantic, base: Map<string, string>) {
 	const lit = (tree: Tree, where: string) =>
-		Object.fromEntries([...flatten(tree)].map(([name, value]) => [name, toLiteral(value, base, `${where}.${name}`)]));
+		Object.fromEntries(
+			[...flatten(tree)].map(([name, value]) => [
+				name.replaceAll(".", "-"),
+				toLiteral(value, base, `${where}.${name}`),
+			]),
+		);
 	return {
 		base: Object.fromEntries(base),
 		semantic: {

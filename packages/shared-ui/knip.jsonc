@@ -6,7 +6,8 @@
 		"src/**/*.stories.tsx",
 		"src/**/*.test.{ts,tsx}",
 		".storybook/{main,preview}.{ts,tsx}",
-		"scripts/build-tokens.ts"
+		"scripts/build-tokens.ts",
+		"scripts/check-contrast.ts"
 	],
 	"project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts", ".storybook/**/*.{ts,tsx}"],
 	"include": ["files", "exports", "nsExports", "types", "nsTypes", "enumMembers", "duplicates"]
