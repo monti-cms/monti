@@ -60,7 +60,7 @@
 - **행동**: `body: true`인 컬렉션과 `body`가 없는 컬렉션을 추가한 스키마로 `schema.update`를 실행한다
 - **결과**:
   - `SCH-UPD-2.1` 글 기본 테이블에 `id`, `source_locale`, `folder_id`, `trashed_at` 열이 있다
-  - `SCH-UPD-2.2` `body: true` 컬렉션의 `<collection>_data` 테이블에 `entry_id`, `locale`, `status`, `slug`, `published_at`, `translation_seen`, `body`와 필드마다 열이 있다
+  - `SCH-UPD-2.2` `body: true` 컬렉션의 `<collection>_data` 테이블에 `entry_id`, `locale`, `status`, `slug`, `published_at`, `created_at`, `updated_at`, `translation_seen`, `body`와 필드마다 열이 있다
   - `SCH-UPD-2.3` `body`가 없는 컬렉션의 `<collection>_data` 테이블에는 `body` 열이 없다
 
 </details>
@@ -211,7 +211,7 @@
 <summary><strong><code>SCH-UPD-14</code></strong> 데이터 테이블의 고정 열 이름은 컬렉션의 필드 이름으로 쓸 수 없다</summary>
 
 - **전제**: `config.dev`가 `true`이고 초기 스키마 파일이 있다
-- **행동**: 고정 열 이름을 필드 키로 가진 컬렉션 스키마로 `schema.update`를 실행한다
+- **행동**: 고정 열 이름(`created_at`, `updated_at` 포함)을 필드 키로 가진 컬렉션 스키마로 `schema.update`를 실행한다
 - **결과**:
   - `SCH-UPD-14.1` `BAD_REQUEST` 오류를 던진다
   - `SCH-UPD-14.2` `schema.get`을 실행하면 원래 스키마 그대로이다

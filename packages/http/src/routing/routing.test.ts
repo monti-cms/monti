@@ -31,6 +31,15 @@ const plugin: Plugin = {
 					code: z.string(),
 					relation: z.object({ field: z.string(), id: z.string() }),
 					tags: z.array(z.string()),
+					where: z.record(
+						z.string(),
+						z.object({
+							in: z.array(z.string()),
+							empty: z.boolean(),
+							from: z.number(),
+							eq: z.union([z.string(), z.number(), z.boolean()]),
+						}),
+					),
 				}),
 				run: async () => [],
 			}),
@@ -255,6 +264,21 @@ it("HTTP-RUT-12 `GET` 쿼리의 배열 속성은 값이 하나만 와도 배열�
 	expect(single.input).toEqual({ tags: ["only"] });
 	// HTTP-RUT-12.2
 	expect(many.input).toEqual({ tags: ["a", "b"] });
+});
+
+it("HTTP-RUT-24 키를 미리 알 수 없는 조건 객체(`where`) 아래 배열·참거짓·숫자 값도 명세 타입에 맞춰 변환한다", async () => {
+	const query =
+		"where.category.in=dev&where.category.in=design&where.summary.empty=true&where.price.from=10&where.code.eq=001";
+	const parsed = await parse(withPlugin, "GET", `/api/probes?${query}`);
+	// HTTP-RUT-24.1
+	expect(parsed.input).toEqual({
+		where: {
+			category: { in: ["dev", "design"] },
+			summary: { empty: true },
+			price: { from: 10 },
+			code: { eq: "001" },
+		},
+	});
 });
 
 it("HTTP-RUT-13 경로 `:id`와 쿼리 또는 JSON 본문을 합쳐 입력을 만들며 경로 `:id`가 우선한다", async () => {

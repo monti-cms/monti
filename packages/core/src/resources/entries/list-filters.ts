@@ -1,0 +1,110 @@
+import { type RawBuilder, sql } from "kysely";
+import type { CollectionSchema } from "../../engine/types";
+import { containsPattern } from "../_shared/list";
+import type { CheckedWhere, ListInput, Target } from "./list-input";
+import { slotsOf } from "./slots";
+
+type Condition = RawBuilder<boolean>;
+
+/**
+ * 조회하는 행(`d`)의 발행 상태가 `states` 가운데 하나인지. 같은 글·언어의 발행본(`p`)이 없으면 `"draft"`, 작업본이 더 뒤에
+ * 고쳐졌으면 `"changed"`, 아니면 `"published"`다. 발행본을 읽을 때는 `d`가 곧 `p`라 늘 `"published"`여서, 작업본의 상태가
+ * 드러나지 않는다.
+ */
+export function publicationIn(states: string[]): Condition {
+	return sql<boolean>`(case
+		when p.entry_id is null then 'draft'
+		when d.updated_at > p.updated_at then 'changed'
+		else 'published'
+	end) in (${sql.join(states)})`;
+}
+
+/** 조회하는 행과 같은 글·언어·상태의 `<collection>_rels`에서 `path` 경로의 행들. */
+function relsRows(name: string, path: string | undefined): RawBuilder<unknown> {
+	return sql`select 1 from ${sql.table(`${name}_rels`)} as r
+		where r.entry_id = d.entry_id and r.locale = d.locale and r.status = d.status and r.path = ${path}`;
+}
+
+/** 값이 비어 있는지: `NULL`, 빈 글자, 빈 목록, 연결 행 없음. */
+function emptyOf(name: string, target: Target): Condition {
+	const ref = sql.ref(target.column);
+	if (target.shape === "rels") return sql<boolean>`not exists (${relsRows(name, target.path)})`;
+	if (target.shape === "array") return sql<boolean>`(${ref} is null or cardinality(${ref}) = 0)`;
+	if (target.value === "text") return sql<boolean>`(${ref} is null or ${ref} = '')`;
+	return sql<boolean>`${ref} is null`;
+}
+
+/** 값이 `values` 가운데 하나인지. 여러 값 필드는 하나라도 겹치면 맞다. */
+function inOf(name: string, target: Target, values: unknown[]): Condition {
+	const list = sql.join(values);
+	if (target.shape === "rels") {
+		return sql<boolean>`exists (${relsRows(name, target.path)} and ${sql.ref(`r.${target.column}`)} in (${list}))`;
+	}
+	if (target.shape === "array") return sql<boolean>`${sql.ref(target.column)} && array[${list}]::text[]`;
+	return sql<boolean>`${sql.ref(target.column)} in (${list})`;
+}
+
+/** 컬렉션 `name`의 필드 하나에 건 조건들을 모두 만족하는지. `from`과 `to`는 양 끝을 포함한다. */
+export function whereOf(name: string, where: CheckedWhere): Condition {
+	const ref = sql.ref(where.target.column);
+	const parts: Condition[] = [];
+	if (where.eq !== undefined) parts.push(sql<boolean>`${ref} = ${where.eq}`);
+	if (where.in !== undefined) parts.push(inOf(name, where.target, where.in));
+	if (where.from !== undefined) parts.push(sql<boolean>`${ref} >= ${where.from}`);
+	if (where.to !== undefined) parts.push(sql<boolean>`${ref} <= ${where.to}`);
+	if (where.empty === true) parts.push(emptyOf(name, where.target));
+	if (where.empty === false) parts.push(sql<boolean>`not (${emptyOf(name, where.target)})`);
+	return sql<boolean>`(${sql.join(parts, sql` and `)})`;
+}
+
+/**
+ * 본문에 `pattern`에 맞는 블록이 있는지: 문서의 `blocks`에서 `children`만 따라 내려가며 각 블록의 직접 `content` 안
+ * 글자 조각(`type: "text"`)을 순서대로 이어 붙여 비교하므로 서식으로 나뉜 글자도 찾고, 블록 구조 키나 `attrs` 안의
+ * 메타데이터는 찾지 않는다.
+ */
+function bodyMatches(pattern: string): Condition {
+	return sql<boolean>`exists (
+		with recursive nodes(block) as (
+			select elem from jsonb_array_elements(coalesce(d.body -> 'blocks', '[]'::jsonb)) as elem
+			union all
+			select child
+			from nodes,
+				jsonb_array_elements(
+					case when jsonb_typeof(block -> 'children') = 'array' then block -> 'children' else '[]'::jsonb end
+				) as child
+		)
+		select 1
+		from nodes
+		where jsonb_typeof(block -> 'content') = 'array'
+			and (
+				select string_agg(t.node ->> 'text', '' order by t.ord)
+				from jsonb_array_elements(block -> 'content') with ordinality as t(node, ord)
+				where t.node ->> 'type' = 'text'
+			) ilike ${pattern}
+	)`;
+}
+
+/**
+ * 검색할 열과 본문 여부. `search_in`을 생략하면 슬러그, 모든 최상위·조건부 하위 `text` 필드, 본문(있으면) 전부다. 고른
+ * 필드 키는 이미 검사를 마친 그 컬렉션의 최상위 `text` 필드다.
+ */
+function searchPlaces(collection: CollectionSchema, searchIn: string[] | undefined) {
+	if (searchIn === undefined) {
+		const texts = slotsOf(collection).filter((slot) => slot.field.type === "text");
+		return { columns: ["d.slug", ...texts.map((slot) => `d.${slot.column}`)], body: collection.body === true };
+	}
+	const columns = searchIn.filter((key) => key !== "body").map((key) => `d.${key}`);
+	return { columns, body: searchIn.includes("body") && collection.body === true };
+}
+
+/**
+ * 검색어가 검색할 곳 어딘가에 대소문자 구분 없이 들어 있는지. `%`·`_`·`\`는 글자 그대로 찾는다. 이 컬렉션에 검색할 곳이
+ * 없으면 undefined: 맞는 글이 없다.
+ */
+export function searchOf(collection: CollectionSchema, input: ListInput & { search: string }): Condition | undefined {
+	const pattern = containsPattern(input.search);
+	const places = searchPlaces(collection, input.search_in);
+	const parts = places.columns.map((column) => sql<boolean>`${sql.ref(column)} ilike ${pattern}`);
+	if (places.body) parts.push(bodyMatches(pattern));
+	return parts.length === 0 ? undefined : sql<boolean>`(${sql.join(parts, sql` or `)})`;
+}

@@ -190,6 +190,7 @@ it("SCH-UPD-2 컬렉션을 추가하면 글 기본 테이블과 글자·숫자·
 	expect(await columnsOf(testDb.db, "posts_data")).toEqual([
 		"body",
 		"category",
+		"created_at",
 		"day",
 		"entry_id",
 		"labels",
@@ -200,6 +201,7 @@ it("SCH-UPD-2 컬렉션을 추가하면 글 기본 테이블과 글자·숫자·
 		"status",
 		"title",
 		"translation_seen",
+		"updated_at",
 		"views",
 	]);
 	// SCH-UPD-2.3
@@ -544,6 +546,8 @@ it("SCH-UPD-14 데이터 테이블의 고정 열 이름은 컬렉션의 필드 �
 		withCollections({ posts: { fields: { title, status: { type: "text" } } } }),
 		withCollections({ posts: { fields: { slug: { type: "text" } } } }),
 		withCollections({ posts: { fields: { body: { type: "text" } } } }),
+		withCollections({ posts: { fields: { created_at: { type: "date" } } } }),
+		withCollections({ posts: { fields: { updated_at: { type: "date" } } } }),
 		withCollections({
 			posts: {
 				fields: { hero: { type: "conditional", options: { quote: { fields: { status: { type: "text" } } } } } },

@@ -12,9 +12,10 @@ interface Folder {
 	scope: string;
 	name: string;
 	parent_id: string | null;
+	created_at: Date;
 }
 
-const SHOWN = ["id", "scope", "name", "parent_id"] as const;
+const SHOWN = ["id", "scope", "name", "parent_id", "created_at"] as const;
 
 const listInput = z.object({ scope: z.string() });
 

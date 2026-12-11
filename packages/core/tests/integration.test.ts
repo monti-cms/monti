@@ -303,7 +303,7 @@ async function publishBoth(cms: Cms, post: Post) {
 	expect(ko).toMatchObject({ locale: "ko", slug: "hello", fields: postFields(post.refs, EDITED_TITLE, CAPTION) });
 	expect(en).toMatchObject({ locale: "en", slug: "hello", fields: { title: "Introducing Monti" } });
 	expect(ko.published_at).toBeInstanceOf(Date);
-	expect(await cms.monti.entries.list({ collection: "posts", locale: "en" })).toEqual([en]);
+	expect(await cms.monti.entries.list({ collection: "posts", locale: "en" })).toEqual({ items: [en], total: 1 });
 }
 
 /**
@@ -533,10 +533,10 @@ async function useProduction(prod: Stack, memberId: string, existing: Entry) {
 	const post = await entries.create({ collection: "posts", locale: "ko", slug: "launch", fields });
 	const published = await entries.publish({ id: post.id });
 	expect(published.fields).toEqual(fields);
-	// `entries.list`는 순서를 정하지 않는다.
+	// 순서는 이 시나리오가 보는 것이 아니다.
 	const listed = await entries.list({ collection: "posts" });
-	expect(listed).toHaveLength(2);
-	expect(listed).toEqual(expect.arrayContaining([existing, published]));
+	expect(listed.total).toBe(2);
+	expect(listed.items).toEqual(expect.arrayContaining([existing, published]));
 	await expect(prod.monti.schema.update(BEFORE)).rejects.toMatchObject({ code: "FORBIDDEN" });
 	await expect(prod.monti.config.update({ name: "운영에서 바꾼 이름" })).rejects.toMatchObject({ code: "FORBIDDEN" });
 }
@@ -820,7 +820,13 @@ async function signInAndOut(monti: CoreMonti) {
 async function checkStoredKey(stack: Stack, checked: string[]) {
 	const key = await stack.monti.keys.create({ service: "audit-mail", name: "감사 메일", secret: KEY_SECRET });
 	// 공개 필드만 있다: `toStrictEqual`은 값이 `undefined`인 `secret` 키가 붙어 있어도 실패한다.
-	expect(key).toStrictEqual({ id: expect.any(String), service: "audit-mail", name: "감사 메일", last4: "5678" });
+	expect(key).toStrictEqual({
+		id: expect.any(String),
+		service: "audit-mail",
+		name: "감사 메일",
+		last4: "5678",
+		created_at: expect.any(Date),
+	});
 	expect(await stack.monti.keys.check({ id: key.id })).toEqual({ ok: true });
 	expect(checked).toEqual([KEY_SECRET]);
 	const stored = await stack.db.selectFrom("api_keys").select("secret").executeTakeFirstOrThrow();

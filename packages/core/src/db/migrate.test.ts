@@ -119,12 +119,28 @@ it("DB-SCH-1 첫 마이그레이션이 8개 고정 도메인 테이블을 만든
 	await migrate(testDb.db, "@monti-cms/core", [initial]);
 
 	// DB-SCH-1.1
-	expect(await columnsOf(testDb.db, "templates")).toEqual(["id", "collection", "name", "content"].sort());
+	expect(await columnsOf(testDb.db, "templates")).toEqual(
+		["id", "collection", "name", "content", "created_at", "updated_at"].sort(),
+	);
 	// DB-SCH-1.2
-	expect(await columnsOf(testDb.db, "folders")).toEqual(["id", "scope", "parent_id", "name", "trashed_at"].sort());
+	expect(await columnsOf(testDb.db, "folders")).toEqual(
+		["id", "scope", "parent_id", "name", "created_at", "trashed_at"].sort(),
+	);
 	// DB-SCH-1.3
 	expect(await columnsOf(testDb.db, "media")).toEqual(
-		["id", "folder_id", "key", "filename", "mime_type", "size", "width", "height", "trashed_at"].sort(),
+		[
+			"id",
+			"folder_id",
+			"key",
+			"filename",
+			"mime_type",
+			"size",
+			"width",
+			"height",
+			"created_at",
+			"updated_at",
+			"trashed_at",
+		].sort(),
 	);
 	// DB-SCH-1.4
 	expect(await columnsOf(testDb.db, "media_uses")).toEqual(
@@ -137,7 +153,9 @@ it("DB-SCH-1 첫 마이그레이션이 8개 고정 도메인 테이블을 만든
 	// DB-SCH-1.7
 	expect(await columnsOf(testDb.db, "session")).toEqual(["token_hash", "admin_id", "expires_at"].sort());
 	// DB-SCH-1.8
-	expect(await columnsOf(testDb.db, "api_keys")).toEqual(["id", "service", "name", "secret", "last4"].sort());
+	expect(await columnsOf(testDb.db, "api_keys")).toEqual(
+		["id", "service", "name", "secret", "last4", "created_at"].sort(),
+	);
 	// DB-SCH-1.9
 	expect(await recordedMigrations(testDb.db)).toEqual([["@monti-cms/core", "0001-initial"]]);
 });

@@ -27,7 +27,16 @@ const conditionalField = z.object({
 });
 
 /** 스키마와 상관없이 늘 있는 `<collection>_data` 열. */
-export const fixedDataColumns = ["entry_id", "locale", "status", "slug", "published_at", "translation_seen"] as const;
+export const fixedDataColumns = [
+	"entry_id",
+	"locale",
+	"status",
+	"slug",
+	"published_at",
+	"created_at",
+	"updated_at",
+	"translation_seen",
+] as const;
 
 /** 필드(하위 필드 포함) 이름으로 쓸 수 없는 이름: 데이터 테이블의 고정 열과 본문 열 `body`. */
 const reservedFieldKeys: readonly string[] = [...fixedDataColumns, "body"];

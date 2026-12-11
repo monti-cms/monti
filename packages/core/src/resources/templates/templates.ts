@@ -6,6 +6,7 @@ import type { ReadContext, WriteContext } from "../../engine/types";
 import type { Doc } from "../../rich-text/types";
 import { docOf } from "../_shared/doc";
 import { uuidInput } from "../_shared/input";
+import { expectedUpdatedAtInput, nextUpdatedAt, rejectStale } from "../_shared/updated-at";
 import { removeMediaUses, replaceMediaUses } from "../media/uses";
 
 /** 템플릿 동작이 돌려주는 템플릿: 그 행. */
@@ -14,9 +15,11 @@ interface Template {
 	collection: string;
 	name: string;
 	content: Doc;
+	created_at: Date;
+	updated_at: Date;
 }
 
-const SHOWN = ["id", "collection", "name", "content"] as const;
+const SHOWN = ["id", "collection", "name", "content", "created_at", "updated_at"] as const;
 
 const createInput = z.object({
 	collection: z.string(),
@@ -67,22 +70,28 @@ async function getTemplate(input: z.infer<typeof idInput>, ctx: ReadContext): Pr
 	return found(await templateQuery(ctx, input.id).executeTakeFirst());
 }
 
-const updateInput = z.object({ id: uuidInput, name: z.string().min(1).optional(), content: z.unknown().optional() });
+const updateInput = z.object({
+	id: uuidInput,
+	name: z.string().min(1).optional(),
+	content: z.unknown().optional(),
+	expected_updated_at: expectedUpdatedAtInput,
+});
 
 /**
- * 템플릿의 이름을 바꾸거나 본문을 교체한다. 새 본문은 `media_uses`를 갈아 끼우고, 기존 본문에 이미 있던 미디어는
- * 휴지통에 있어도 그대로 둘 수 있다. 본문을 생략하면 `media_uses`를 그대로 둔다. 템플릿 행을 잠그고 읽어, 겹친 수정은 이
- * 수정이 커밋된 뒤의 이름과 본문에서 이어 간다.
+ * 템플릿의 이름을 바꾸거나 본문을 교체하고 `updated_at`을 뒤로 옮긴다. 새 본문은 `media_uses`를 갈아 끼우고, 기존 본문에
+ * 이미 있던 미디어는 휴지통에 있어도 그대로 둘 수 있다. 본문을 생략하면 `media_uses`를 그대로 둔다. 템플릿 행을 잠그고
+ * 읽어, 겹친 수정은 이 수정이 커밋된 뒤의 이름과 본문에서 이어 간다. `expected_updated_at`이 잠근 행과 다르면 거절한다.
  */
 async function updateTemplate(input: z.infer<typeof updateInput>, ctx: WriteContext): Promise<Template> {
 	const existing = found(await templateQuery(ctx, input.id).forUpdate().executeTakeFirst());
+	rejectStale(input.expected_updated_at, existing.updated_at);
 	const doc = input.content === undefined ? undefined : docOf(input.content, ctx);
 	const name = input.name ?? existing.name;
 	const source = { source_kind: "template" as const, source_id: input.id };
 	if (doc !== undefined) await replaceMediaUses(ctx, source, "content", doc, existing.content);
 	return ctx.db
 		.updateTable("templates")
-		.set({ name, content: doc === undefined ? undefined : JSON.stringify(doc) })
+		.set({ name, content: doc === undefined ? undefined : JSON.stringify(doc), updated_at: nextUpdatedAt() })
 		.where("id", "=", input.id)
 		.returning(SHOWN)
 		.executeTakeFirstOrThrow();

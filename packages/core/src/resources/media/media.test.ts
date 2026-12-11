@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../../__test__/database";
 import { createMemoryStorage, type MemoryStorage } from "../../__test__/memory-storage";
 import { codeOf, type Gate, gate, holdingAfter, overlap, waitForLockWaits } from "../../__test__/race";
+import { between } from "../../__test__/time";
 import { migrate } from "../../db/migrate";
 import { initial } from "../../db/migrations/0001-initial";
 import type { Database } from "../../db/types";
@@ -72,8 +73,11 @@ interface MediaSeed {
 	folder_id?: string | null;
 	key?: string;
 	filename?: string;
+	mime_type?: string;
+	size?: number;
 	width?: number | null;
 	height?: number | null;
+	created_at?: Date;
 	trashed?: boolean;
 }
 
@@ -84,14 +88,20 @@ async function seedMedia(seed: MediaSeed = {}) {
 		folder_id: seed.folder_id ?? null,
 		key: seed.key ?? randomUUID(),
 		filename: seed.filename ?? "image.png",
-		mime_type: "image/png",
-		size: 1024,
+		mime_type: seed.mime_type ?? "image/png",
+		size: seed.size ?? 1024,
 		width: seed.width ?? null,
 		height: seed.height ?? null,
+		created_at: seed.created_at,
 		trashed_at: seed.trashed === true ? new Date() : null,
 	};
 	await db.insertInto("media").values(row).execute();
 	return row;
+}
+
+/** `media.list` 결과의 `id` 목록과 전체 개수. */
+function idsAndTotal(output: { items: { id: string }[]; total: number }) {
+	return { ids: output.items.map((item) => item.id), total: output.total };
 }
 
 /** `key`를 `media.startUpload`가 발급한 업로드 티켓처럼 24시간 뒤 만료로 `loose_files`에 넣는다. */
@@ -222,7 +232,9 @@ it("MED-CRT-1 스토리지 파일을 확인해 미디어로 등록하고 임시 
 	await seedLooseFile(key);
 	await seedLooseFile(other);
 
+	const before = new Date();
 	const output = await montiOf().media.create({ key, width: 1200, height: 800 });
+	const after = new Date();
 	const row = await mediaRow(output.id);
 
 	// MED-CRT-1.1
@@ -269,6 +281,8 @@ it("MED-CRT-1 스토리지 파일을 확인해 미디어로 등록하고 임시 
 	expect(await looseFile(key)).toBeUndefined();
 	// MED-CRT-1.5
 	expect(await looseKeys()).toEqual([other]);
+	// MED-CRT-1.6
+	expect([output.created_at, output.updated_at]).toSatisfy((stamps: Date[]) => stamps.every(between(before, after)));
 });
 
 it("MED-CRT-3 rejects media.create with BAD_REQUEST for a key not in the storage", async () => {
@@ -385,7 +399,7 @@ it("MED-CRT-11 미디어 폴더를 휴지통에 보내는 동안 그 폴더에 �
 	expect(active).toEqual([]);
 });
 
-it("MED-READ-1 lists only the media directly in the given folder", async () => {
+it("MED-READ-1 지정한 폴더 직속의 미디어만 돌려준다", async () => {
 	const folder = await seedFolder("media");
 	const child = await seedFolder("media", folder);
 	const direct = await seedMedia({ folder_id: folder });
@@ -395,10 +409,10 @@ it("MED-READ-1 lists only the media directly in the given folder", async () => {
 	const output = await montiOf().media.list({ folder_id: folder });
 
 	// MED-READ-1.1
-	expect(output.map((item) => item.id)).toEqual([direct.id]);
+	expect([idsAndTotal(output), "total" in output.items[0]]).toEqual([{ ids: [direct.id], total: 1 }, false]);
 });
 
-it("MED-READ-2 lists only the media at the root for a null folder_id", async () => {
+it("MED-READ-2 폴더를 비워 조회하면 루트 미디어만 돌려준다", async () => {
 	const folder = await seedFolder("media");
 	const root = await seedMedia();
 	await seedMedia({ folder_id: folder });
@@ -406,24 +420,29 @@ it("MED-READ-2 lists only the media at the root for a null folder_id", async () 
 	const output = await montiOf().media.list({ folder_id: null });
 
 	// MED-READ-2.1
-	expect(output.map((item) => item.id)).toEqual([root.id]);
+	expect(idsAndTotal(output)).toEqual({ ids: [root.id], total: 1 });
 });
 
-it("MED-READ-3 lists every media not trashed, with its url, when called without an input", async () => {
+it("MED-READ-3 조건 없이 조회하면 모든 활성 미디어를 최근 올린 순으로 URL과 함께 돌려준다", async () => {
 	const folder = await seedFolder("media");
-	const root = await seedMedia();
-	const inFolder = await seedMedia({ folder_id: folder });
+	const earlier = await seedMedia({ created_at: new Date("2026-01-01T00:00:00.000Z") });
+	const later = await seedMedia({ folder_id: folder, created_at: new Date("2026-02-01T00:00:00.000Z") });
 	await seedMedia({ trashed: true });
 
 	const output = await montiOf().media.list();
 
 	// MED-READ-3.1
-	expect(output.map((item) => item.id).sort()).toEqual([root.id, inFolder.id].sort());
-	// MED-READ-3.2
-	expect(Object.fromEntries(output.map((item) => [item.id, item.url]))).toEqual({
-		[root.id]: storage.url(root.key),
-		[inFolder.id]: storage.url(inFolder.key),
+	expect({ ids: output.items.map((item) => item.id).sort(), total: output.total }).toEqual({
+		ids: [earlier.id, later.id].sort(),
+		total: 2,
 	});
+	// MED-READ-3.2
+	expect(Object.fromEntries(output.items.map((item) => [item.id, item.url]))).toEqual({
+		[earlier.id]: storage.url(earlier.key),
+		[later.id]: storage.url(later.key),
+	});
+	// MED-READ-3.3
+	expect(output.items.map((item) => item.id)).toEqual([later.id, earlier.id]);
 });
 
 it("MED-READ-4 활성 미디어 1건을 URL 및 사용처 목록과 함께 돌려준다", async () => {
@@ -449,6 +468,74 @@ it("MED-READ-5 rejects media.get with NOT_FOUND for a trashed media", async () =
 
 	// MED-READ-5.1
 	await expect(montiOf().media.get({ id: row.id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+});
+
+it("MED-READ-6 파일 이름 검색어로 대소문자 구분 없이 일치하는 미디어만 찾고 특수 기호는 글자 그대로 비교한다", async () => {
+	const banner = await seedMedia({ filename: "Hero_Banner.png" });
+	await seedMedia({ filename: "HeroXBanner.png" });
+	const sale = await seedMedia({ filename: "100%_sale.png" });
+	await seedMedia({ filename: "1000_sale.png" });
+	const monti = montiOf();
+
+	const underscore = await monti.media.list({ search: "hero_b" });
+	const percent = await monti.media.list({ search: "100%" });
+
+	// MED-READ-6.1
+	expect(idsAndTotal(underscore)).toEqual({ ids: [banner.id], total: 1 });
+	// MED-READ-6.2
+	expect(idsAndTotal(percent)).toEqual({ ids: [sale.id], total: 1 });
+});
+
+it("MED-READ-7 파일 종류를 지정하면 이미지·동영상·오디오·일반 파일 미디어만 골라 돌려준다", async () => {
+	const image = await seedMedia({ mime_type: "image/png" });
+	const video = await seedMedia({ mime_type: "video/mp4" });
+	const audio = await seedMedia({ mime_type: "audio/mpeg" });
+	const file = await seedMedia({ mime_type: "application/pdf" });
+	const monti = montiOf();
+
+	const [images, videos, audios, files] = [
+		await monti.media.list({ kind: "image" }),
+		await monti.media.list({ kind: "video" }),
+		await monti.media.list({ kind: "audio" }),
+		await monti.media.list({ kind: "file" }),
+	];
+
+	// MED-READ-7.1
+	expect(idsAndTotal(images)).toEqual({ ids: [image.id], total: 1 });
+	// MED-READ-7.2
+	expect(idsAndTotal(videos)).toEqual({ ids: [video.id], total: 1 });
+	// MED-READ-7.3
+	expect(idsAndTotal(audios)).toEqual({ ids: [audio.id], total: 1 });
+	// MED-READ-7.4
+	expect(idsAndTotal(files)).toEqual({ ids: [file.id], total: 1 });
+});
+
+it("MED-READ-8 정렬 기준과 방향, 개수와 시작 위치를 지정하면 순서대로 잘라 전체 개수와 함께 돌려준다", async () => {
+	const large = await seedMedia({ size: 300 });
+	await seedMedia({ size: 100 });
+	const middle = await seedMedia({ size: 200 });
+
+	const output = await montiOf().media.list({ sort: "size", order: "asc", limit: 2, offset: 1 });
+
+	// MED-READ-8.1
+	expect(output.items.map((item) => item.id)).toEqual([middle.id, large.id]);
+	// MED-READ-8.2
+	expect(output.total).toBe(3);
+});
+
+it("MED-READ-9 빈 검색어나 허용되지 않은 종류·정렬·페이지 값으로는 미디어를 조회할 수 없다", async () => {
+	await seedMedia();
+	const monti = montiOf();
+	const list = (input: Record<string, unknown>) => codeOf(monti.media.list(input as never));
+
+	// MED-READ-9.1
+	expect(await list({ search: "" })).toBe("BAD_REQUEST");
+	// MED-READ-9.2
+	expect(await list({ kind: "document" })).toBe("BAD_REQUEST");
+	// MED-READ-9.3
+	expect([await list({ limit: 0 }), await list({ limit: 201 })]).toEqual(["BAD_REQUEST", "BAD_REQUEST"]);
+	// MED-READ-9.4
+	expect(await list({ offset: -1 })).toBe("BAD_REQUEST");
 });
 
 it("MED-UPD-1 단건 수정에서 파일 정보만 주면 지정한 열을 바꾸고 폴더와 파일 키는 유지한다", async () => {

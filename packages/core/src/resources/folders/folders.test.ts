@@ -3,6 +3,7 @@ import type { Kysely } from "kysely";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../../__test__/database";
 import { overlap } from "../../__test__/race";
+import { between } from "../../__test__/time";
 import { migrate } from "../../db/migrate";
 import { initial } from "../../db/migrations/0001-initial";
 import type { Database } from "../../db/types";
@@ -72,7 +73,9 @@ async function folderRow(id: string) {
 }
 
 it("FLD-CRT-1 creates a root folder in a collection scope", async () => {
+	const before = new Date();
 	const output = await montiOf().folders.create({ scope: POSTS, name: "Drafts" });
+	const after = new Date();
 	const rows = await folderRows();
 
 	// FLD-CRT-1.1
@@ -83,6 +86,8 @@ it("FLD-CRT-1 creates a root folder in a collection scope", async () => {
 	expect(output.parent_id).toBeNull();
 	// FLD-CRT-1.4
 	expect(rows.map((row) => row.id)).toEqual([output.id]);
+	// FLD-CRT-1.5
+	expect(output.created_at).toSatisfy(between(before, after));
 });
 
 it("FLD-CRT-2 미디어 범위의 하위 폴더를 만든다", async () => {
@@ -278,10 +283,12 @@ it("FLD-UPD-10 바꿀 항목 없이 폴더 수정을 호출하면 기존 폴더�
 	const parent = await seedFolder({ name: "Root" });
 	const folder = await seedFolder({ name: "Drafts", parent_id: parent });
 
+	const { created_at } = await folderRow(folder);
+
 	const output = await montiOf().folders.update({ id: folder });
 
 	// FLD-UPD-10.1
-	expect(output).toEqual({ id: folder, scope: POSTS, name: "Drafts", parent_id: parent });
+	expect(output).toEqual({ id: folder, scope: POSTS, name: "Drafts", parent_id: parent, created_at });
 });
 
 it("FLD-UPD-11 같은 위치의 다른 활성 폴더와 같은 이름으로 바꿀 수 없다", async () => {

@@ -2,6 +2,7 @@ import { type Selectable, sql, type Transaction } from "kysely";
 import type { Database, MediaTable } from "../../db/types";
 import { MontiError } from "../../engine/errors";
 import type { ReadContext, StorageAdapter, WriteContext } from "../../engine/types";
+import { MAX_INTEGER } from "../_shared/input";
 import { isActiveFolder } from "../folders/folders";
 
 /** What the media actions return of a media item: its row without `trashed_at`, and where its file is read from. */
@@ -14,13 +15,23 @@ export interface MediaItem {
 	size: number;
 	width: number | null;
 	height: number | null;
+	created_at: Date;
+	updated_at: Date;
 	url: string;
 }
 
-export const SHOWN = ["id", "folder_id", "key", "filename", "mime_type", "size", "width", "height"] as const;
-
-/** 미디어의 정수 열(`size`, `width`, `height`)이 담을 수 있는 가장 큰 값: PostgreSQL `integer`의 최대값. */
-export const MAX_INTEGER = 2_147_483_647;
+export const SHOWN = [
+	"id",
+	"folder_id",
+	"key",
+	"filename",
+	"mime_type",
+	"size",
+	"width",
+	"height",
+	"created_at",
+	"updated_at",
+] as const;
 
 /** How long a file nothing uses waits in `loose_files` before it is removed. */
 const LOOSE_FOR_MS = 24 * 60 * 60 * 1000;

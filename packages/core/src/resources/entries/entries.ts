@@ -4,8 +4,9 @@ import type { ReadContext } from "../../engine/types";
 import { uuidInput } from "../_shared/input";
 import { createEntry, createInput } from "./create";
 import { duplicateEntry, duplicateInput } from "./duplicate";
-import { entryLocaleInput, folderInput } from "./inputs";
+import { entryLocaleInput } from "./inputs";
 import { listEntries } from "./list";
+import { listInput } from "./list-input";
 import { addLocale, addLocaleInput, removeLocale, setSourceLocale } from "./locales";
 import { publishEntry, publishInput, unpublishEntry, unpublishInput } from "./publish";
 import { findEntry } from "./read";
@@ -25,14 +26,6 @@ async function getEntry(input: z.infer<typeof getInput>, ctx: ReadContext): Prom
 	const { status, ...key } = input;
 	return findEntry(ctx, key, status ?? "published");
 }
-
-const listInput = z.object({
-	collection: z.string().optional(),
-	locale: z.string().optional(),
-	folder_id: folderInput.optional(),
-	relation: z.object({ field: z.string(), id: uuidInput }).optional(),
-	status: statusInput,
-});
 
 /** `entries` 리소스: 모든 컬렉션 글의 언어별 작업본과 발행본. */
 export const entries = {

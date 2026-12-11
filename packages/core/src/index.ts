@@ -60,11 +60,15 @@ export type {
 	WriteContext,
 	WriteOperation,
 } from "./engine/types";
+export type { ListResult } from "./resources/_shared/list";
+export type { FieldWhere } from "./resources/entries/list-input";
+export type { Entry, EntryData, PublicationState } from "./resources/entries/types";
 export {
 	type RemoveLooseFilesFailure,
 	type RemoveLooseFilesResult,
 	removeLooseFiles,
 } from "./resources/media/loose-files";
+export type { MediaItem } from "./resources/media/queries";
 export { planSchemaDiff } from "./resources/schema/schema-diff";
 export type { SchemaSnapshot } from "./resources/schema/snapshot";
 export { snapshotOf } from "./resources/schema/snapshot";

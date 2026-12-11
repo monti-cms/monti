@@ -6,7 +6,7 @@
 |---|---|---|
 | `templates.create` | 컬렉션용 재사용 본문 템플릿 생성, 본문 검증 및 `media_uses`(`field_path: "content"`) 기록 | 없는 컬렉션·빈 `name`·본문 오류·휴지통 미디어 `BAD_REQUEST`, 같은 컬렉션 이름 중복(동시 생성 포함) `CONFLICT` |
 | `templates.list` · `get` | 전체 또는 특정 컬렉션 템플릿 목록과 단건 조회 | 없는 `id` `NOT_FOUND` |
-| `templates.update` | `name`·`content` 수정 및 `media_uses` 갱신(기존 본문에 있던 휴지통 미디어 유지 허용, 동시 수정 시 본문·사용처 일관성 및 독립 필드 보존) | 빈 `name`·본문 오류·새 휴지통·삭제된 미디어 `BAD_REQUEST`, 없는 `id` `NOT_FOUND`, 이름 중복 `CONFLICT` |
+| `templates.update` | `name`·`content` 수정, `updated_at` 갱신, `expected_updated_at` 충돌 확인 및 `media_uses` 갱신(기존 본문에 있던 휴지통 미디어 유지 허용, 동시 수정 시 본문·사용처 일관성 및 독립 필드 보존) | 빈 `name`·본문 오류·새 휴지통·삭제된 미디어 `BAD_REQUEST`, 없는 `id` `NOT_FOUND`, 이름 중복·수정 시각 불일치 `CONFLICT` |
 | `templates.delete` | 템플릿과 해당 `media_uses`만 즉시 삭제(휴지통 없음) | 없는 `id` `NOT_FOUND` |
 
 ---
@@ -23,6 +23,7 @@
 - **결과**:
   - `TPL-CRT-1.1` 반환값의 `id`가 UUID 형식이고 `collection`, `name`, `content`가 입력과 같다
   - `TPL-CRT-1.2` `templates` 테이블에 반환값과 같은 행이 생긴다
+  - `TPL-CRT-1.3` 반환값의 `created_at`과 `updated_at`이 실행 전후 시각 사이이다
 
 </details>
 
@@ -204,6 +205,18 @@
 
 </details>
 
+<details>
+<summary><strong><code>TPL-UPD-13</code></strong> 마지막 수정 시각이 일치하면 템플릿을 수정하고 수정 시각을 갱신한다</summary>
+
+- **전제**: 템플릿이 하나 저장되어 있다
+- **행동**: 해당 템플릿의 `id`, 새 `name`, 저장된 `updated_at`의 ISO 문자열을 `expected_updated_at`으로 주어 `templates.update`를 실행한다
+- **결과**:
+  - `TPL-UPD-13.1` 반환값의 `name`이 새 `name`이다
+  - `TPL-UPD-13.2` 반환값의 `created_at`이 원래 그대로이고 `updated_at`이 이전보다 뒤 시각이다
+  - `TPL-UPD-13.3` `templates` 테이블의 해당 행이 반환값과 같다
+
+</details>
+
 ### 경계 · 방어 검증
 
 <details>
@@ -294,6 +307,28 @@
 - **결과**:
   - `TPL-UPD-12.1` `trash.delete`가 성공하고, `templates.update`는 `BAD_REQUEST` 오류를 던진다
   - `TPL-UPD-12.2` `templates` 테이블에서 해당 템플릿의 `content`가 원래 그대로이다
+
+</details>
+
+<details>
+<summary><strong><code>TPL-UPD-14</code></strong> 내가 열어 본 뒤 다른 곳에서 이미 바뀐 템플릿은 덮어쓸 수 없다</summary>
+
+- **전제**: 템플릿이 하나 있고, 그 템플릿을 읽어 둔 뒤 다른 호출이 `name`을 바꿔 저장했다
+- **행동**: 처음 읽어 둔 `updated_at`을 `expected_updated_at`으로, 또 다른 새 `name`을 주어 `templates.update`를 실행한다
+- **결과**:
+  - `TPL-UPD-14.1` `CONFLICT` 오류를 던진다
+  - `TPL-UPD-14.2` `templates` 테이블에서 해당 템플릿의 `name`이 직전에 저장된 값 그대로이다
+
+</details>
+
+<details>
+<summary><strong><code>TPL-UPD-15</code></strong> 같은 마지막 수정 시각으로 같은 템플릿을 동시에 두 번 수정하면 한 건만 성공하고 나머지는 거절된다</summary>
+
+- **전제**: 템플릿이 하나 저장되어 있다
+- **행동**: 같은 `expected_updated_at`(저장된 `updated_at`)과 서로 다른 `name`으로 `templates.update` 두 건을 동시에 실행한다
+- **결과**:
+  - `TPL-UPD-15.1` 한 건은 성공하고 나머지 한 건은 `CONFLICT` 오류를 던진다
+  - `TPL-UPD-15.2` `templates` 테이블에서 해당 템플릿의 `name`이 성공한 호출의 값과 같다
 
 </details>
 

@@ -196,6 +196,18 @@ it("HTTP-HDL-5 관리자 계정을 변경하면 모든 세션을 지우고 현�
 	expect(follow.status).toBe(401);
 });
 
+/** `posts` 컬렉션에 `PLAIN` 본문으로 만든 템플릿 `name`의 JSON 응답 본문. */
+function templateBody(name: string) {
+	return {
+		id: expect.any(String),
+		collection: "posts",
+		name,
+		content: PLAIN,
+		created_at: expect.any(String),
+		updated_at: expect.any(String),
+	};
+}
+
 it("HTTP-HDL-6 표준 CRUD 작업은 생성(`201`), 조회·수정(`200`), 빈 반환 삭제(`204`)의 상태 코드와 본문을 돌려준다", async () => {
 	const { db, handler, session: cookie } = await setup();
 	const json = { collection: "posts", name: "기본", content: PLAIN };
@@ -207,14 +219,14 @@ it("HTTP-HDL-6 표준 CRUD 작업은 생성(`201`), 조회·수정(`200`), 빈 �
 	const remove = await send(handler, "DELETE", `/api/templates/${created.id}`, { cookie });
 	const rows = await db.selectFrom("templates").selectAll().execute();
 	// HTTP-HDL-6.1
-	expect([create.status, created]).toEqual([
-		201,
-		{ id: expect.any(String), collection: "posts", name: "기본", content: PLAIN },
-	]);
+	expect([create.status, created]).toEqual([201, templateBody("기본")]);
 	// HTTP-HDL-6.2
 	expect([list.status, await bodyOf(list), get.status, await bodyOf(get)]).toEqual([200, [created], 200, created]);
 	// HTTP-HDL-6.3
-	expect([update.status, await bodyOf(update)]).toEqual([200, { ...created, name: "새 이름" }]);
+	expect([update.status, await bodyOf(update)]).toEqual([
+		200,
+		{ ...created, name: "새 이름", updated_at: expect.any(String) },
+	]);
 	// HTTP-HDL-6.4
 	expect([remove.status, await remove.text(), rows]).toEqual([204, "", []]);
 });
@@ -233,9 +245,9 @@ it("HTTP-HDL-7 글 목록 조회에서 `folder_id=null`과 점(`.`) 관계 쿼�
 	});
 	const query = `collection=posts&status=draft&folder_id=null&relation.field=author&relation.id=${author.id}`;
 	const response = await send(handler, "GET", `/api/entries?${query}`, { cookie });
-	const ids = (await bodyOf(response)).map((entry: { id: string }) => entry.id);
+	const { items, total } = await bodyOf(response);
 	// HTTP-HDL-7.1
-	expect([response.status, ids]).toEqual([200, [root.id]]);
+	expect([response.status, items.map((entry: { id: string }) => entry.id), total]).toEqual([200, [root.id], 1]);
 });
 
 it("HTTP-HDL-8 다건 수정 요청(`PATCH /api/entries`)으로 여러 글의 폴더를 한 번에 바꿀 수 있다", async () => {
@@ -286,10 +298,7 @@ it("HTTP-HDL-11 쓰기 요청에 `?dryRun=true`를 붙이면 예상 결과만 �
 	const response = await send(handler, "POST", "/api/templates?dryRun=true", { cookie, json });
 	const rows = await db.selectFrom("templates").selectAll().execute();
 	// HTTP-HDL-11.1
-	expect([response.status, await bodyOf(response)]).toEqual([
-		201,
-		{ id: expect.any(String), collection: "posts", name: "시험", content: PLAIN },
-	]);
+	expect([response.status, await bodyOf(response)]).toEqual([201, templateBody("시험")]);
 	// HTTP-HDL-11.2
 	expect(rows).toEqual([]);
 });

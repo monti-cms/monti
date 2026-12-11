@@ -11,9 +11,10 @@ interface StoredKey {
 	service: string;
 	name: string;
 	last4: string;
+	created_at: Date;
 }
 
-const SHOWN = ["id", "service", "name", "last4"] as const;
+const SHOWN = ["id", "service", "name", "last4", "created_at"] as const;
 
 async function listKeys(_input: unknown, ctx: ReadContext): Promise<StoredKey[]> {
 	return ctx.db.selectFrom("api_keys").select(SHOWN).execute();
@@ -25,11 +26,11 @@ const createInput = z.object({ service: z.string().min(1), name: z.string().min(
 function createWith(masterSecret: string | undefined) {
 	return async function createKey(input: z.infer<typeof createInput>, ctx: WriteContext): Promise<StoredKey> {
 		const key = { id: randomUUID(), service: input.service, name: input.name, last4: input.secret.slice(-4) };
-		await ctx.db
+		return ctx.db
 			.insertInto("api_keys")
 			.values({ ...key, secret: encryptSecret(masterSecret, input.secret) })
-			.execute();
-		return key;
+			.returning(SHOWN)
+			.executeTakeFirstOrThrow();
 	};
 }
 

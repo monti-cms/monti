@@ -20,6 +20,8 @@ function dataTable(key: string): string {
 		status text not null,
 		slug text,
 		published_at timestamptz,
+		created_at timestamptz(3) not null default date_trunc('milliseconds', now()),
+		updated_at timestamptz(3) not null default date_trunc('milliseconds', now()),
 		translation_seen jsonb not null default '{}'::jsonb,
 		primary key (entry_id, locale, status)
 	)`;

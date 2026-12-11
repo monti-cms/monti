@@ -69,13 +69,15 @@ function setAt(target: Record<string, unknown>, path: string[], value: unknown):
 }
 
 /**
- * 쿼리 값을 속성 타입 `types`에 맞춰 바꾼다: 배열은 모든 값을, `null`·참거짓·유한한 숫자는 그 값을. 바꿀 수 없으면 첫
- * 값을 글자 그대로 두어 core 검증이 거절하게 한다.
+ * 쿼리 값을 속성 타입 `types`에 맞춰 바꾼다: 배열은 모든 값을, `null`은 `"null"`을, 문자열을 받지 않는 속성의 참거짓·유한한
+ * 숫자는 그 값을. 문자열을 함께 받는 유니온(`where.<필드>.eq`)은 `"001"` 같은 원문을 잃지 않도록 글자 그대로 넘겨 core가
+ * 대상 필드 타입으로 정규화하게 한다. 바꿀 수 없으면 첫 값을 글자 그대로 두어 core 검증이 거절하게 한다.
  */
 function converted(values: string[], types: Set<unknown>): unknown {
 	if (types.has("array")) return values;
 	const [value] = values;
 	if (types.has("null") && value === "null") return null;
+	if (types.has("string")) return value;
 	if (types.has("boolean") && (value === "true" || value === "false")) return value === "true";
 	if ((types.has("number") || types.has("integer")) && value.trim() !== "" && Number.isFinite(Number(value))) {
 		return Number(value);

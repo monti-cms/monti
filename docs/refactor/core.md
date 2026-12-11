@@ -203,16 +203,16 @@ DB는 **고정 도메인 테이블 8개**와 스키마의 컬렉션마다 생성
 | 분류 | 테이블 | 역할 |
 |---|---|---|
 | 콘텐츠 (컬렉션별) | `<collection>` | 해당 컬렉션 글의 공통 정보(`id`, 원문 언어 `source_locale`, `folder_id`, `trashed_at`) |
-| | `<collection>_data` | 글의 언어·상태별 데이터(`(entry_id, locale, status)`, `status`는 `'draft'` \| `'published'`, `slug`, `published_at`, `translation_seen`, `body?`, 각 필드 컬럼) |
+| | `<collection>_data` | 글의 언어·상태별 데이터(`(entry_id, locale, status)`, `status`는 `'draft'` \| `'published'`, `slug`, `published_at`, `created_at`, `updated_at`, `translation_seen`, `body?`, 각 필드 컬럼) |
 | | `<collection>_rels` | 다중 참조(`many: true`인 `media`·`relation`) 연결 행(`(entry_id, locale, status, path, position)`, `media_id` 및 대상 컬렉션별 `<to>_id` 외래 키) |
-| 콘텐츠 (고정) | `templates` | 재사용 본문 템플릿 |
-| 미디어·폴더 | `media` | 파일 정보(`key`, `filename`, `mime_type`, `size`, `width`, `height`) |
+| 콘텐츠 (고정) | `templates` | 재사용 본문 템플릿(`id`, `collection`, `name`, `content`, `created_at`, `updated_at`) |
+| 미디어·폴더 | `media` | 파일 정보(`key`, `filename`, `mime_type`, `size`, `width`, `height`, `created_at`, `updated_at`) |
 | | `media_uses` | 글·템플릿의 미디어 사용처 색인 |
 | | `loose_files` | 저장소의 업로드 티켓·삭제 대기 파일 목록(`key`, `kind`, `remove_after`) |
-| | `folders` | 글·미디어용 폴더 트리 |
+| | `folders` | 글·미디어용 폴더 트리(`id`, `scope`, `parent_id`, `name`, `created_at`, `trashed_at`) |
 | 인증·키 | `admin` | 관리자 계정 |
 | | `session` | 로그인 세션(토큰 해시, 만료 시각) |
-| | `api_keys` | 외부 서비스 키의 암호화 보관 |
+| | `api_keys` | 외부 서비스 키의 암호화 보관(`id`, `service`, `name`, `secret`, `last4`, `created_at`) |
 
 ```mermaid
 erDiagram
@@ -244,6 +244,8 @@ erDiagram
     text status PK "draft | published"
     text slug
     timestamptz published_at
+    timestamptz created_at
+    timestamptz updated_at
     jsonb translation_seen
     jsonb body "body: true일 때"
   }
@@ -263,6 +265,8 @@ erDiagram
     text collection
     text name
     jsonb content
+    timestamptz created_at
+    timestamptz updated_at
   }
 
   folders {
@@ -270,6 +274,7 @@ erDiagram
     text scope "컬렉션 키 | media"
     uuid parent_id FK
     text name
+    timestamptz created_at
     timestamptz trashed_at
   }
 
@@ -282,6 +287,8 @@ erDiagram
     int size
     int width
     int height
+    timestamptz created_at
+    timestamptz updated_at
     timestamptz trashed_at
   }
 
@@ -316,12 +323,13 @@ erDiagram
     text name
     text secret
     text last4
+    timestamptz created_at
   }
 ```
 
 ### 6.1 8종 필드의 DB 매핑 규칙
 
-- **예약어·식별자·관계 대상 차단**: 고정 테이블 이름(`templates`, `folders`, `media`, `media_uses`, `loose_files`, `admin`, `session`, `api_keys`, `migrations`)과 `_data`, `_rels`로 끝나는 이름은 컬렉션 키로 쓸 수 없다. 데이터 테이블의 고정 열 이름(`entry_id`, `locale`, `status`, `slug`, `published_at`, `translation_seen`, `body`)은 필드(하위 필드 포함) 이름으로 쓸 수 없다. 빈 문자열(`""`)은 컬렉션·필드·분기 키로 쓸 수 없고, 컬렉션 키·필드 키·조건부 분기 이름에는 큰따옴표(`"`), 점(`.`), 연속 밑줄(`__`)을 쓸 수 없으며, 모든 키와 만들어질 테이블·열 이름(`<collection>_data`, `<collection>_rels`, `<field>__<option>__<subfield>`, `<to>_id`)은 PostgreSQL 식별자 한도(UTF-8 63바이트)를 넘을 수 없다. 모든 `relation` 필드(조건부 하위 포함)의 `to`는 같은 스키마의 `collections`에 존재하는 키여야 한다.
+- **예약어·식별자·관계 대상 차단**: 고정 테이블 이름(`templates`, `folders`, `media`, `media_uses`, `loose_files`, `admin`, `session`, `api_keys`, `migrations`)과 `_data`, `_rels`로 끝나는 이름은 컬렉션 키로 쓸 수 없다. 데이터 테이블의 고정 열 이름(`entry_id`, `locale`, `status`, `slug`, `published_at`, `created_at`, `updated_at`, `translation_seen`, `body`)은 필드(하위 필드 포함) 이름으로 쓸 수 없다. 빈 문자열(`""`)은 컬렉션·필드·분기 키로 쓸 수 없고, 컬렉션 키·필드 키·조건부 분기 이름에는 큰따옴표(`"`), 점(`.`), 연속 밑줄(`__`)을 쓸 수 없으며, 모든 키와 만들어질 테이블·열 이름(`<collection>_data`, `<collection>_rels`, `<field>__<option>__<subfield>`, `<to>_id`)은 PostgreSQL 식별자 한도(UTF-8 63바이트)를 넘을 수 없다. 모든 `relation` 필드(조건부 하위 포함)의 `to`는 같은 스키마의 `collections`에 존재하는 키여야 한다.
 - **단일 값 필드 (`<collection>_data` 컬럼)**
   - `text` → `text`
   - `number` → `double precision`
@@ -342,10 +350,26 @@ erDiagram
 - **개발 서버 (`config.dev === true`)**: `migrateMonti` 실행 시와 `schema.update` 실행 시 현재 연결의 DB 스키마(`current_schema()`)에서 컬렉션 테이블 구조를 읽어 같은 트랜잭션 안에서 테이블·컬럼·외래 키를 즉시 맞춘다(`CREATE` / `ALTER` / `DROP`). 다건 참조 필드나 컬렉션을 지우면 해당 `<collection>_rels` 행과 `media_uses` 기록도 함께 정리한다. 열의 타입을 바꿀 때 `number`·`boolean`·`date` → `text`는 기존 값을 문자열로 유지하고, `text` → `number`는 숫자 형태의 값만 숫자로 바꾸고 나머지는 `NULL`로 비우며, 단건 `select` → 다건 `select`(`text[]`)는 기존 값을 1개짜리 배열로 감싸고, 다건 `select`(`text[]`) → 단건 `select`는 첫 번째 원소만 남기며, `relation` 필드의 대상 컬렉션(`to`)이 바뀌거나 호환되지 않거나 변환할 수 없는 값은 `NULL`로 비워 변환한다. 변경하지 않은 필드의 기존 값은 그대로 유지한다. 이 스키마 스냅샷·SQL diff 순수 함수(`snapshotOf`, `planSchemaDiff`)는 `index.ts`에서 공개해 개발 서버 동기화와 마이그레이션 CLI가 완전히 동일한 규칙을 공유하며, `planSchemaDiff`는 이전 스냅샷의 식별자도 검증해 허용되지 않은 이름이 있으면 `BAD_REQUEST`로 거절한다.
 - **운영 서버 (`config.dev !== true`)**: 서버가 임의로 테이블을 추측해 바꾸지 않고 등록된 마이그레이션 단계만 순서대로 실행한다. 배포 전 마이그레이션 파일 생성과 실행은 CLI가 맡으며, 이를 위해 `index.ts`에서 `migrate`, `specOf`, `snapshotOf`, `planSchemaDiff`를 공개한다.
 
-### 6.3 초안(`draft`)과 발행본(`published`), `slug`와 필수값(`required`)
+### 6.3 초안(`draft`)과 발행본(`published`), `slug`·필수값, 시각·충돌 감지·목록 조회
 
 - `<collection>_data`에서 `status = 'draft'`는 편집자가 작업하는 초안이고, `status = 'published'`는 홈페이지에 노출되는 발행본이다.
 - 글 조회(`entries.get`, `entries.list`)는 `status?: "published" | "draft"`로 선택하며 기본값은 `"published"`다.
+- **시각(`created_at`·`updated_at`)과 발행 상태 요약(`locales`)**:
+  - `<collection>_data`·`media`·`templates`는 `created_at`·`updated_at`을, `folders`·`api_keys`는 `created_at`을 밀리초 정밀도(`timestamptz(3)`)로 저장하고 반환한다.
+  - `<collection>_data`의 `created_at`은 해당 언어 작업본이 만들어진 시각(`entries.create`·`addLocale`·`duplicate` 시 새 시각 기록)이다. `entries.publish`는 발행본 행을 저장할 때 작업본의 `created_at`과 `updated_at`을 그대로 복사하므로, 재발행해도 `created_at`이 변하지 않는다.
+  - `entries.update`에서 `slug`·`fields`·`body`를 고치면 해당 언어 작업본의 `updated_at`을 이전 값보다 최소 1ms 뒤 시각(`max(now, prev + 1ms)`)으로 갱신한다(`folder_id`만 옮기는 이동은 작업본 `updated_at`을 바꾸지 않는다). 같은 규칙으로 `templates.update`와 실제 변경이 있는 `media.update`도 `updated_at`을 엄격히 뒤 시각으로 갱신한다. `entries.replaceReferences`는 참조가 실제로 바뀐 행의 `updated_at`을 갱신하되(발행본이 있으면 작업본과 맞춰 `"published"` 상태를 유지), `translationStatus.update`·`entries.setSourceLocale`은 작업본 `updated_at`을 바꾸지 않는다.
+  - 글의 각 언어 상태(`PublicationState`)는 발행본이 없으면 `"draft"`, 발행본이 있고 작업본 `updated_at >` 발행본 `updated_at`이면 `"changed"`, 아니면 `"published"`다. `Entry`는 `created_at`, `updated_at`, `locales: Record<string, PublicationState>`을 돌려준다. 단, 공개 조회(`status: "published"`)의 `locales`에는 발행된 언어만 `"published"`로 담아 미발행 번역이나 `"changed"` 여부를 노출하지 않는다.
+- **낙관적 잠금 (`expected_updated_at`)**:
+  - 단건 `entries.update`와 `templates.update`는 선택 입력 `expected_updated_at`(타임존 포함 ISO 8601)을 받는다. 행 잠금 직후 DB 현재 `updated_at`(밀리초 단위)과 다르면 쓰지 않고 `CONFLICT`로 거절한다(존재하지 않거나 휴지통에 있는 대상은 `NOT_FOUND` 우선, 다건 `ids` 수정이나 잘못된 형식은 `BAD_REQUEST`, 생략하면 확인 없이 저장).
+- **목록 조회 (`entries.list`, `media.list`)**:
+  - 두 목록 작업 모두 `{ items, total }` (`ListResult<T>`)를 돌려준다. `total`은 `limit`·`offset` 적용 전 조건에 맞는 전체 개수다. `limit`은 기본 `50`·최대 `200`(1 이상 정수), `offset`은 기본 `0`(0 이상 `2_147_483_647` 이하 정수), `search`는 1~200자, 배열 입력(`publication`·`search_in`·`where.<키>.in`)은 1~100개(빈 배열 `BAD_REQUEST`)다.
+  - 모든 조건(`search`·`where`·`sort`)은 조회하는 `status` 행만 기준으로 평가한다(단, 작업본 행에는 자체 `published_at`이 없으므로 `where`/`sort`의 `published_at`만 응답의 `published_at`과 같이 같은 글·언어의 발행본 시각을 읽는다; 공개 `status: "published"` 조회에서는 발행본 자신이므로 작업본에 닿지 않는다). `collection`을 생략한 `entries.list`도 모든 컬렉션 결과를 하나의 정렬 순서로 합친 뒤 `limit`·`offset`으로 자른다. 정렬 값이 같으면 `id` 오름차순으로 보조 정렬하고, `NULL` 값은 방향과 무관하게 마지막(`NULLS LAST`)에 둔다.
+  - `entries.list`는 `collection`, `locale`, `folder_id`, `relation`, `status`에 더해 다음을 지원한다. 고정 열 이름(`slug`, `body`, `created_at`, `updated_at`, `published_at`)은 필드 이름으로 예약되어 있으므로 `search_in`·`where`·`sort` 모두 접두사 없이 같은 키 이름(`<고정열>` 또는 `<필드키>`)을 쓰며, 컬렉션 필드를 지정할 때는 `collection`을 함께 주어야 한다(`BAD_REQUEST`):
+    - `publication`: 조회하는 언어 행의 발행 상태(`PublicationState[]`) 필터.
+    - `search`·`search_in`: 대소문자 무시 부분 일치(`%`·`_`·`\` 리터럴 이스케이프). 본문(`body`)은 같은 텍스트 블록 안의 인라인 글자 조각을 이어 붙여 찾고 블록 구조 키는 찾지 않는다. `search_in`을 생략하면 `slug`, 모든 최상위·조건부 하위 `text` 필드, `body`(있을 때) 전체에서 찾고, 지정하면 `"slug"`·`"body"`·최상위 `text` 필드 키만 허용한다(`search` 없이 `search_in`만 주면 `BAD_REQUEST`).
+    - `where`: `slug`, `created_at`, `updated_at`, `published_at` 또는 컬렉션 최상위 필드에 대한 `{ eq?, in?, from?, to?, empty? }` 조건(연산자 없는 빈 객체 `{}`는 `BAD_REQUEST`). `eq`(문자열·숫자·불리언, `null` 미허용)와 `in`(문자열·숫자·불리언 배열)은 대상 필드 타입으로 정규화하며(`text`·`select`·`slug`는 문자열로, `number`는 유한 숫자로, `boolean`은 불리언으로, `date`/시각 열은 ISO 8601로, `relation`·`media`는 UUID로), 변환할 수 없는 값이나 호환되지 않는 연산자(다건 필드에 `eq`, `number`·`date`/시각 열 외에 `from`/`to`)는 `BAD_REQUEST`다. 다건 필드(`many: true`)의 `in`은 하나라도 겹침(overlap)이고, `empty: true`는 `NULL`·빈 문자열·빈 배열/연결 없음(`empty: false`는 반대), `from`/`to`는 양 끝 포함 구간(`from > to`면 빈 결과)이다.
+    - `sort`·`order`: `"updated_at"`(기본), `"created_at"`, `"published_at"`, `"slug"` 또는 컬렉션의 단건 값 필드(`text`·`number`·`boolean`·`date`·단건 `select`), `order`는 `"asc"` | `"desc"`(기본 `"desc"`). 다건·참조·조건부 필드는 `BAD_REQUEST`다.
+  - `media.list`는 `folder_id`에 더해 `search`(파일명 대소문자 무시 부분 일치, `%`·`_`·`\` 리터럴 이스케이프), `kind` (`"image"` | `"video"` | `"audio"` | `"file"`, `"file"`은 `image/*`·`video/*`·`audio/*`를 뺀 나머지 전부), `sort` (`"created_at"` 기본 | `"updated_at"` | `"filename"` | `"size"`), `order` (`"asc"` | `"desc"` 기본), `limit`, `offset`을 지원한다.
 - **초안 저장과 발행 검사**: `slug`와 `required: true` 필드는 초안(`draft`)을 만들거나 수정할 때 비워 둘 수 있고(`null`), 발행(`entries.publish`)할 때 모두 채워져 있는지 검사한다.
 - **번역 언어 추가(`entries.addLocale`)**: 새 번역 언어를 추가할 때 `slug`를 따로 주지 않으면 원문 언어(`source_locale`) 초안의 `slug`를 기본으로 복사한다.
 - **슬러그 중복 방지**: 활성 글(`trashed_at IS NULL`)끼리는 같은 컬렉션·같은 언어·같은 `status` 안에서 `slug`(`null` 제외)가 겹칠 수 없다.
@@ -464,6 +488,7 @@ packages/core/src/
 | 2026-11-23 | 글·휴지통·번역 상태·리치 텍스트·미디어 보강: `entries`·`trash`·`translationStatus`의 동시 슬러그/언어/복제/참조 교체/필드·다언어 편집/휴지통 이동·복원·영구 삭제 경합을 잠금으로 차단한다. `rich-text`는 블록 최대 중첩 32단계와 내장 `link` 마크 `href` 허용 스킴(`http:`, `https:`, `mailto:`, `/`, `#`)을 강제한다. `media.create`/`update`는 `media.startUpload`로 발급된 티켓 키만 허용하고(교체·삭제 대기 키는 구분해 차단, 이미 등록된 키는 `CONFLICT` 우선, 동일 키 재전달은 성공 유지) 이미지 `width`·`height` 상한을 PostgreSQL `integer` 최대치(`2_147_483_647`)로 제한한다. |
 | 2026-11-23 | 서버 플러그인(`ai`) 선행 변경: `monti.transaction`·`monti.dryRun` 콜백은 두 번째 인자로 그 트랜잭션의 DB(`trx`)를 받고, 콜백이 `trx`의 DB 오류를 잡고 정상 반환해도 엔진이 커밋 전에 중단된 트랜잭션을 확인해 실패시키며 이벤트를 통지하지 않는다. `startMonti`는 서버 전용 `monti.withStoredKey`를 더한 새 객체를 돌려주고, 이 메서드는 명세와 플러그인의 `onEvent`가 받는 `monti`에 없다. 플러그인 테이블 타입은 `TTables` 제네릭 없이 Kysely `$extendTables`로 플러그인이 직접 더하며, `public` 스키마는 core와 사용자 컬렉션 전용이고 플러그인은 자기 PostgreSQL 스키마에 테이블을 둔다 (소유자 승인 2026-11-23) |
 | 2026-12-06 | `defineEffect`(`kind: "effect"`)와 `sensitive?: true` 도입: DB 롤백으로 되돌릴 수 없는 외부 부수효과 작업은 `defineEffect`로 정의해 트랜잭션 없이 실행하고 `transaction`·`dryRun`에서 타입·런타임 모두 제외한다(성공 뒤 `sensitive`가 아니면 `onEvent` 통지). 하드코딩 `SILENT_RESOURCES`·`SILENT_OPERATIONS`를 Operation 정의의 `sensitive?: true`로 대체하고 `OperationSpec`에 실어 보낸다. `media.startUpload`를 `defineEffect` + `sensitive: true`로 옮기고 예외 처리였던 `dryRunStorage`를 제거하며, 비밀값이 오가는 코어 9개 작업(`admin.create`·`admin.update`·`session.*`·`keys.create`·`keys.update`·`keys.check`·`media.startUpload`)에 `sensitive: true`를 붙인다 (소유자 승인 2026-12-06) |
+| 2026-12-11 | 시각·낙관적 잠금·목록 조회 보강: `0001-initial`과 `<collection>_data`에 밀리초 정밀도(`timestamptz(3)`) `created_at`·`updated_at`(`folders`·`api_keys`는 `created_at`)을 추가하고 `fixedDataColumns`에 예약한다. `Entry`에 `created_at`, `updated_at`, 다국어 발행 상태 요약 `locales`(`draft` \| `published` \| `changed`; 공개 `status: "published"` 조회에서는 발행된 언어만 `"published"`로 노출)를 포함한다. 단건 `entries.update`와 `templates.update`에 선택 `expected_updated_at` 충돌 검사(`CONFLICT`)를 추가한다. `entries.list`와 `media.list` 반환을 `{ items, total }`로 통일하고 검색(`search`·`search_in`), 필터(`publication`·`where`·`kind`), 정렬(`sort`·`order`, `NULLS LAST`, `id` 보조 정렬), 페이지네이션(`limit` 기본 50·최대 200, `offset`)을 추가한다 (소유자 승인 2026-12-11) |
 
 ## 11. 정하지 않은 것
 

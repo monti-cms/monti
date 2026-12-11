@@ -47,15 +47,26 @@ function swapIds(ids: unknown[], swap: Swap): unknown[] {
 	return swapped.filter((id, index) => id !== swap.into || swapped.indexOf(id) === index);
 }
 
-/** 단건 관계 열 `column`에서 바꾸고, 바뀐 글의 `id`들을 돌려준다. */
-async function swapColumn(ctx: WriteContext, name: string, column: string, swap: Swap): Promise<string[]> {
+/** 참조가 바뀐 글 한 언어·상태 행. */
+interface Touched {
+	entry_id: string;
+	locale: string;
+	status: string;
+}
+
+function touchedOf(row: Row): Touched {
+	return { entry_id: String(row.entry_id), locale: String(row.locale), status: String(row.status) };
+}
+
+/** 단건 관계 열 `column`에서 바꾸고, 바뀐 글 언어·상태 행들을 돌려준다. */
+async function swapColumn(ctx: WriteContext, name: string, column: string, swap: Swap): Promise<Touched[]> {
 	const rows = await tablesOf(ctx.db)
 		.updateTable(`${name}_data`)
 		.set({ [column]: swap.into })
 		.where(column, "=", swap.from)
-		.returning("entry_id")
+		.returning(["entry_id", "locale", "status"])
 		.execute();
-	return rows.map((row) => String(row.entry_id));
+	return rows.map(touchedOf);
 }
 
 /** 다건 관계 `path`에서 `swap.from`을 가리키는 언어·상태 묶음들. 그 묶음들의 목록을 한 번에 읽어 바꿀 묶음을 고른다. */
@@ -126,27 +137,114 @@ async function changesOf(ctx: WriteContext, swap: Swap): Promise<Change[]> {
 	return changes;
 }
 
-/** 관계 하나를 바꾸고 바뀐 글의 `id`들을 돌려준다. */
-async function applyChange(ctx: WriteContext, change: Change, swap: Swap): Promise<string[]> {
+/** 관계 하나를 바꾸고 바뀐 글 언어들을 돌려준다. */
+async function applyChange(ctx: WriteContext, change: Change, swap: Swap): Promise<Touched[]> {
 	if (!isMany(change.slot.field)) return swapColumn(ctx, change.name, change.slot.column, swap);
 	for (const group of change.groups) await rewriteGroup(ctx, change.name, group, change.slot.path, swap);
-	return change.groups.map((group) => String(group.entry_id));
+	return change.groups.map(touchedOf);
+}
+
+/** 한 글·언어에서 참조가 실제로 바뀐 상태들. */
+interface TouchedLocale {
+	name: string;
+	entry_id: string;
+	locale: string;
+	draft: boolean;
+	published: boolean;
+}
+
+/** 바뀐 행의 `updated_at`을 새 시각으로 쓴다. */
+async function setUpdatedAt(
+	ctx: WriteContext,
+	item: TouchedLocale,
+	status: "draft" | "published",
+	at: Date,
+): Promise<void> {
+	await tablesOf(ctx.db)
+		.updateTable(`${item.name}_data`)
+		.set({ updated_at: at })
+		.where("entry_id", "=", item.entry_id)
+		.where("locale", "=", item.locale)
+		.where("status", "=", status)
+		.execute();
+}
+
+/**
+ * 실제 바뀐 상태(`draft`·`published`)에 맞춰 새 시각을 정한다. 둘 다 바뀌고 이전 시각이 같았으면(`"published"`) 같은 새
+ * 시각을 주어 상태를 지키고, 작업본이 더 뒤였으면(`"changed"`) 작업본이 계속 발행본보다 뒤에 있게 유지한다. 발행본만
+ * 바뀐 `"changed"` 행은 여유가 있으면 작업본 잠금 시각을 건드리지 않고 발행본만 뒤로 옮긴다.
+ */
+function nextCopyTimes(
+	draft: number | undefined,
+	published: number | undefined,
+	item: TouchedLocale,
+	now: number,
+): { draft?: number; published?: number } {
+	if (item.draft && item.published && draft !== undefined && published !== undefined) {
+		if (draft === published) {
+			const both = Math.max(now, draft + 1);
+			return { draft: both, published: both };
+		}
+		const nextPub = Math.max(now, published + 1);
+		return { draft: Math.max(now, draft + 1, nextPub + 1), published: nextPub };
+	}
+	const out: { draft?: number; published?: number } = {};
+	if (item.draft && draft !== undefined) out.draft = Math.max(now, draft + 1);
+	if (item.published && published !== undefined) {
+		const raw = Math.max(now, published + 1);
+		if (draft === undefined || draft <= published) out.published = raw;
+		else if (draft - published > 1) out.published = Math.min(raw, draft - 1);
+		else {
+			out.published = raw;
+			out.draft = Math.max(out.draft ?? draft, raw + 1);
+		}
+	}
+	return out;
+}
+
+/** 참조가 실제로 바뀐 한 글·언어의 `updated_at`을 갱신한다. */
+async function touchCopies(ctx: WriteContext, item: TouchedLocale): Promise<void> {
+	const rows = await tablesOf(ctx.db)
+		.selectFrom(`${item.name}_data`)
+		.select(["status", "updated_at"])
+		.where("entry_id", "=", item.entry_id)
+		.where("locale", "=", item.locale)
+		.execute();
+	const timeOf = (status: string) => {
+		const row = rows.find((one) => one.status === status);
+		return row === undefined ? undefined : (row.updated_at as Date).getTime();
+	};
+	const next = nextCopyTimes(timeOf("draft"), timeOf("published"), item, Date.now());
+	if (next.draft !== undefined) await setUpdatedAt(ctx, item, "draft", new Date(next.draft));
+	if (next.published !== undefined) await setUpdatedAt(ctx, item, "published", new Date(next.published));
+}
+
+/** 바뀐 행 목록을 `(컬렉션, 글, 언어)` 단위로 모아 `draft`·`published` 변경 여부를 합친다. */
+function recordTouched(map: Map<string, TouchedLocale>, name: string, copy: Touched): void {
+	const key = JSON.stringify([name, copy.entry_id, copy.locale]);
+	const item = map.get(key) ?? { name, entry_id: copy.entry_id, locale: copy.locale, draft: false, published: false };
+	if (copy.status === "draft") item.draft = true;
+	if (copy.status === "published") item.published = true;
+	map.set(key, item);
 }
 
 /**
  * `from_id`를 가리키던 모든 관계(조건부 하위, 여러 개 선택 포함)가 `into_id`를 가리키게 한다. 모든 언어의 작업본과
- * 발행본, 휴지통 글까지 고치고 `from_id`는 그대로 둔다. `updated_ids`에는 바뀐 글이 한 번씩 든다. 관계가 있는 컬렉션들의
- * `scope` 잠금을 이름 순으로 잡은 뒤 두 글을 다시 확인하고 바꿀 묶음을 다시 골라, 잠금을 기다리는 동안 커밋된 글 수정이
- * `from_id`를 새로 넣은 묶음과 그사이 휴지통에 들어간 `into_id`를 놓치지 않는다. 잠글 컬렉션은 처음 읽은 것과 같다.
+ * 발행본, 휴지통 글까지 고치고 `from_id`는 그대로 둔다. 실제로 바뀐 행은 `updated_at`을 뒤로 옮기고, `updated_ids`에는
+ * 바뀐 글이 한 번씩 든다. 관계가 있는 컬렉션들의 `scope` 잠금을 이름 순으로 잡은 뒤 두 글을 다시 확인하고 바꿀 묶음을
+ * 다시 골라, 잠금을 기다리는 동안 커밋된 글 수정이 `from_id`를 새로 넣은 묶음과 그사이 휴지통에 들어간 `into_id`를 놓치지
+ * 않는다. 잠글 컬렉션은 처음 읽은 것과 같다.
  */
 export async function replaceReferences(input: z.infer<typeof replaceInput>, ctx: WriteContext) {
 	const swap = { to: await collectionOfBoth(ctx, input), from: input.from_id, into: input.into_id };
 	const names = (await changesOf(ctx, swap)).map((change) => change.name);
 	for (const name of [...new Set(names)].sort()) await lockFolderScope(ctx.db, name);
 	await collectionOfBoth(ctx, input);
-	const updated = new Set<string>();
+	const touched = new Map<string, TouchedLocale>();
 	for (const change of await changesOf(ctx, swap)) {
-		for (const id of await applyChange(ctx, change, swap)) updated.add(id);
+		for (const copy of await applyChange(ctx, change, swap)) recordTouched(touched, change.name, copy);
 	}
+	for (const item of touched.values()) await touchCopies(ctx, item);
+	const updated = new Set([...touched.values()].map((item) => item.entry_id));
 	return { from_id: input.from_id, into_id: input.into_id, updated_ids: [...updated] };
 }
