@@ -1,0 +1,36 @@
+{
+	"name": "@monti-cms/transfer",
+	"version": "0.2.0-next.16",
+	"private": true,
+	"description": "Monti's content transfer plugin (`data.export`, `data.import`) and pluggable file/media/format helpers.",
+	"license": "MIT",
+	"type": "module",
+	"exports": {
+		".": "./src/index.ts"
+	},
+	"scripts": {
+		"lint:deps": "depcruise --config .dependency-cruiser.cjs src",
+		"lint:dup": "jscpd src",
+		"lint:unused": "knip --no-config-hints",
+		"typecheck": "tsc --noEmit -p .",
+		"test": "vitest run",
+		"test:mutation": "stryker run"
+	},
+	"peerDependencies": {
+		"@monti-cms/core": "workspace:*"
+	},
+	"dependencies": {
+		"zod": "^4.6.7"
+	},
+	"devDependencies": {
+		"@monti-cms/core": "workspace:*",
+		"@stryker-mutator/core": "^10.1.1",
+		"@stryker-mutator/vitest-runner": "^10.1.1",
+		"@types/node": "^24.19.2",
+		"@types/pg": "^8.23.1",
+		"kysely": "^0.29.8",
+		"pg": "^8.23.1",
+		"vitest": "^5.1.0"
+	},
+	"sideEffects": false
+}

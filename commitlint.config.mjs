@@ -33,6 +33,7 @@ export default {
 				"storage-s3",
 				"render",
 				"shared-ui",
+				"transfer",
 				"seo",
 				"mdx",
 				"blocks",
