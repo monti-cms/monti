@@ -1,0 +1,145 @@
+.monti-filterbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--monti-space-8);
+}
+
+.monti-filter-key {
+	color: var(--monti-label);
+}
+
+.monti-filterbar-trailing {
+	margin-left: auto;
+}
+
+.monti-table {
+	width: 100%;
+	border-collapse: collapse;
+	table-layout: fixed;
+	color: var(--monti-label);
+	font-size: var(--monti-text-chip-size);
+	line-height: var(--monti-text-chip-line);
+}
+
+.monti-table th,
+.monti-table td {
+	height: 40px;
+	padding: 0 var(--monti-space-12);
+	overflow: hidden;
+	border-bottom: 1px solid var(--monti-divider);
+	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.monti-table th {
+	font-weight: var(--monti-font-weight-400);
+}
+
+.monti-table [data-align="end"] {
+	text-align: right;
+}
+
+.monti-table td {
+	color: var(--monti-ink);
+}
+
+/* 체크 칸: 행 면 안쪽에서 왼쪽 여백을 둔다. */
+.monti-table .monti-table-check {
+	padding: 0 0 0 var(--monti-space-12);
+}
+
+.monti-table .monti-table-actions {
+	padding: 0 var(--monti-space-12) 0 var(--monti-space-8);
+	text-align: right;
+}
+
+.monti-table .monti-table-actions > * {
+	visibility: hidden;
+}
+
+/* 행 면은 네모다. 둥글게 칠하지 않는다. */
+.monti-table tbody tr:hover td {
+	background: var(--monti-hover);
+}
+
+.monti-table tbody tr[data-selected] td {
+	background: var(--monti-selected);
+}
+
+.monti-table tbody tr:hover .monti-table-actions > *,
+.monti-table tbody tr[data-selected] .monti-table-actions > *,
+.monti-table .monti-table-actions:focus-within > * {
+	visibility: visible;
+}
+
+.monti-status {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--monti-space-8);
+	color: var(--monti-label);
+}
+
+.monti-status-dot {
+	width: 7px;
+	height: 7px;
+	border-radius: var(--monti-radius-full);
+	background: var(--monti-status-dot);
+}
+
+.monti-status[data-tone="draft"] .monti-status-dot {
+	background: transparent;
+	box-shadow: inset 0 0 0 1.5px var(--monti-status-dot);
+}
+
+.monti-status[data-tone="changed"] {
+	color: var(--monti-ink);
+}
+
+.monti-status[data-tone="changed"] .monti-status-dot {
+	background: var(--monti-status-dot-changed);
+}
+
+.monti-table-empty {
+	padding: var(--monti-space-56) var(--monti-space-12) var(--monti-space-24);
+}
+
+.monti-table-empty-title {
+	margin: 0;
+	font-size: var(--monti-text-heading-size);
+	line-height: var(--monti-text-heading-line);
+	font-weight: var(--monti-text-heading-weight);
+}
+
+.monti-table-empty-description {
+	margin: var(--monti-space-4) 0 0;
+	color: var(--monti-label);
+	font-size: var(--monti-text-body-size);
+}
+
+.monti-table-empty-actions {
+	display: flex;
+	gap: var(--monti-space-8);
+	margin-top: var(--monti-space-16);
+}
+
+.monti-bulkbar {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--monti-space-4);
+	height: 52px;
+	padding: 0 var(--monti-space-8) 0 var(--monti-space-16);
+	border: var(--monti-depth-2-border) solid var(--monti-border);
+	border-radius: var(--monti-depth-2-radius);
+	background: var(--monti-surface-2);
+	box-shadow: var(--monti-shadow-2);
+	color: var(--monti-ink);
+	white-space: nowrap;
+}
+
+.monti-bulkbar-count {
+	margin-right: var(--monti-space-8);
+	font-weight: var(--monti-font-weight-600);
+	font-size: var(--monti-text-control-size);
+}
