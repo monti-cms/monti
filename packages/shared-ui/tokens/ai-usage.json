@@ -1,0 +1,5 @@
+{
+	"scan": ["src/**/*.{ts,tsx,css}", "styles/**/*.css"],
+	"exclude": ["src/tokens.generated.ts", "styles/tokens.css", "**/*.test.*", "scripts/**"],
+	"allow": ["src/ai/**", "src/**/ai-*.{ts,tsx,css}", "src/**/*.ai.{ts,tsx}", "src/**/*.ai.stories.{ts,tsx}"]
+}

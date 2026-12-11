@@ -1,0 +1,5 @@
+{
+	"screens": ["../admin/src/screens/**", "../admin/src/app/**", "src/screens/**", "src/app/**"],
+	"components": ["src/**"],
+	"exclude": ["src/tokens.generated.ts", "**/*.test.*", "**/node_modules/**"]
+}

@@ -1,0 +1,6 @@
+{
+	"$schema": "https://unpkg.com/knip@6/schema.json",
+	"entry": ["src/index.ts", "scripts/build-tokens.ts", "scripts/check-ai-color.ts"],
+	"project": ["src/**/*.ts", "scripts/**/*.ts"],
+	"include": ["files", "exports", "nsExports", "types", "nsTypes", "enumMembers", "duplicates"]
+}
