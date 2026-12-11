@@ -72,6 +72,19 @@ export const Overview: Story = {
 						size="sm"
 						width="fit"
 						items={SEGMENTS}
+						value="same"
+						onValueChange={() => {}}
+						disabled={disabled}
+					/>
+				)}
+			/>
+			<StateRow
+				name="Segmented · 고른 것 없음"
+				render={(disabled) => (
+					<Segmented
+						label="값"
+						width="fit"
+						items={SEGMENTS}
 						value={null}
 						onValueChange={() => {}}
 						disabled={disabled}

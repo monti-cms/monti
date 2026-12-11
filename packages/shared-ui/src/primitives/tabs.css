@@ -26,15 +26,13 @@
 	gap: var(--monti-space-20);
 	border-bottom: 1px solid var(--monti-border-default);
 }
-.mt-tabs-list[data-inset="page"],
+/* 들여쓰기(inset)는 창 머리의 bar에만 붙는다. line과 toolbar의 첫 탭은 목록의 시작선에 선다. */
+.mt-tabs-list[data-variant="bar"][data-inset="page"],
 .mt-tab-links[data-variant="page"] {
 	padding-inline: var(--monti-space-32);
 }
-.mt-tabs-list[data-inset="panel"] {
+.mt-tabs-list[data-variant="bar"][data-inset="panel"] {
 	padding-inline: var(--monti-space-24);
-}
-.mt-tabs-list[data-inset="none"] {
-	padding-inline: 0;
 }
 .mt-tabs-list[data-variant="toolbar"] {
 	align-items: baseline;
