@@ -7,6 +7,7 @@
 @import "../src/primitives/button.css";
 @import "../src/primitives/text-button.css";
 @import "../src/primitives/icon-button.css";
+@import "../src/primitives/field.css";
 @import "../src/primitives/choice.css";
 @import "../src/primitives/menu.css";
 @import "../src/primitives/ai-tone.css";

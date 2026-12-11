@@ -1,6 +1,7 @@
 export { Button, type ButtonProps, type ButtonVariant, type ControlSize } from "./button.tsx";
 export { Caret } from "./caret.tsx";
 export { CheckBox, CheckMark } from "./check-mark.tsx";
+export { Field, type FieldProps, Label, type LabelProps } from "./field.tsx";
 export {
 	IconButton,
 	IconButtonContext,
@@ -8,6 +9,15 @@ export {
 	type IconButtonSize,
 	type IconButtonTone,
 } from "./icon-button.tsx";
+export {
+	type FieldSize,
+	Input,
+	type InputProps,
+	SecretInput,
+	type SecretInputProps,
+	Textarea,
+	type TextareaProps,
+} from "./input.tsx";
 export { DEFAULT_UI_LABELS, type UiLabels, UiLabelsProvider, useUiLabels } from "./labels.tsx";
 export {
 	DropdownMenu,
@@ -22,6 +32,8 @@ export {
 	MenuSeparator,
 	MenuSub,
 } from "./menu.tsx";
+export { SearchBox, type SearchBoxProps } from "./search-box.tsx";
+export { Select, type SelectItem, type SelectProps } from "./select.tsx";
 export { formatShortcut, Shortcut, type ShortcutKey, type ShortcutKeys, useShortcut } from "./shortcut.tsx";
 export { Spinner } from "./spinner.tsx";
 export { SplitButton, type SplitButtonProps } from "./split-button.tsx";

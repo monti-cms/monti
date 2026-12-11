@@ -107,7 +107,7 @@
 	color: var(--monti-fg-default);
 	visibility: hidden;
 }
-.mt-menu-tick[data-checked] {
+.mt-menu-tick:is([data-checked], [data-selected]) {
 	visibility: visible;
 }
 .mt-menu-sub {
