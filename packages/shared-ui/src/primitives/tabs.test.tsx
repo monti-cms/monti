@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { markup, mount } from "../test/dom.ts";
 import { TabLink, TabLinks, Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs.tsx";
@@ -64,5 +66,22 @@ describe("Tabs", () => {
 				</TabLinks>,
 			),
 		).not.toMatch(/outside|style=/);
+	});
+
+	it("들여쓰기(inset)는 bar 목록에만 붙고 line과 toolbar의 첫 탭은 시작선에 선다", () => {
+		const css = readFileSync(join(import.meta.dirname, "tabs.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+		const insetSelectors = [...css.matchAll(/([^{}]+)\{[^}]*padding-inline/g)]
+			.flatMap((match) => (match[1] ?? "").split(","))
+			.map((selector) => selector.trim())
+			.filter((selector) => selector.includes("data-inset"));
+		expect(insetSelectors.length).toBeGreaterThan(0);
+		for (const selector of insetSelectors) expect(selector).toContain('[data-variant="bar"]');
+		expect(
+			markup(
+				<Tabs>
+					<TabsList aria-label="보기" />
+				</Tabs>,
+			),
+		).toContain('data-inset="panel"');
 	});
 });

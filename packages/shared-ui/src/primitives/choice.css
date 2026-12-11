@@ -81,7 +81,7 @@
 	border-color: var(--monti-border-emphasis);
 }
 .mt-switch[data-readonly]:not([data-checked]) {
-	background: var(--monti-border-default);
+	--mt-switch-edge: 0 0 transparent;
 }
 /* 틀린 선택: 빨간 테와 2px 빨간 고리를 모든 상태에서 지키고, 포커스의 선은 4px 물러난다. */
 .mt-checkbox[aria-invalid="true"],
@@ -148,7 +148,10 @@
 	height: var(--monti-size-icon-lg);
 	border: 0;
 	border-radius: var(--monti-radius-full);
-	background: var(--monti-border-strong);
+	/* 꺼진 트랙은 옅게 채우고, 안쪽 1px 테(border-strong)로 바탕과 3:1을 지킨다. */
+	--mt-switch-edge: inset 0 0 0 1px var(--monti-border-strong);
+	background: var(--monti-border-default);
+	box-shadow: var(--mt-switch-edge);
 	transition: var(--mt-transition);
 }
 .mt-switch::after {
@@ -158,20 +161,23 @@
 }
 .mt-switch:where(:not([data-checked], [data-disabled], [data-readonly])):hover,
 .mt-option:where(:not([data-disabled])):hover .mt-switch:not([data-checked], [data-readonly]) {
-	background: var(--monti-fg-muted);
+	--mt-switch-edge: inset 0 0 0 1px var(--monti-fg-muted);
 }
 .mt-switch:focus-visible {
 	outline: 2px solid var(--mt-ring-color);
 	outline-offset: 2px;
 }
 .mt-switch[data-checked] {
+	--mt-switch-edge: 0 0 transparent;
 	background: var(--monti-bg-emphasis);
 }
 .mt-switch[data-readonly][data-checked] {
 	background: var(--monti-fg-faint);
 }
 .mt-switch[aria-invalid="true"] {
-	box-shadow: 0 0 0 2px var(--monti-fg-danger);
+	box-shadow:
+		var(--mt-switch-edge),
+		0 0 0 2px var(--monti-fg-danger);
 }
 .mt-switch-thumb {
 	display: block;

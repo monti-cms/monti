@@ -76,12 +76,12 @@
  * 자리 지킴: 바뀔 수 있는 말(과 일하는 줄)을 한 칸에 겹쳐 놓아, 가장 넓은 것이 폭을 정한다.
  * 보이는 것은 하나이고 나머지는 숨은 채 자리만 차지한다. 말이 바뀌어도, 일을 시작해도 옆이 움직이지 않는다.
  */
-.mt-stack {
+.mt-layers {
 	display: inline-grid;
 	justify-items: center;
 	align-items: center;
 }
-.mt-stack > * {
+.mt-layers > * {
 	grid-area: 1 / 1;
 }
 .mt-ghost {

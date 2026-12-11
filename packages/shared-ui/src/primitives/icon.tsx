@@ -12,7 +12,7 @@ export interface IconProps {
 export function Icon({ icon: Glyph, size = "md", tone = "inherit", label }: IconProps) {
 	return (
 		<Glyph
-			className="mt-icon"
+			className="mt-glyph"
 			data-size={size}
 			data-tone={tone}
 			aria-hidden={label ? undefined : true}
