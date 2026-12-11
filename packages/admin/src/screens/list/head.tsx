@@ -1,4 +1,4 @@
-import { ColumnHeader, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator } from "@monti-cms/shared-ui";
+import { ColumnHeader, MenuGroup, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator } from "@monti-cms/shared-ui";
 import { Close } from "@monti-cms/shared-ui/icons";
 import type { ReactNode } from "react";
 import type { ListSearch, ListSort } from "../../app/search.ts";
@@ -151,7 +151,11 @@ export function ColumnHead({ column, state, onState, locales, options, onHide, r
 
 	const parts = [
 		sortRows || null,
-		values,
+		values === null ? null : (
+			<MenuGroup key="values" label={column.label}>
+				{values}
+			</MenuGroup>
+		),
 		chip ? (
 			<MenuItem key="clear" icon={<Close />} onSelect={() => onState(chip.clear)}>
 				{t.clearFilter}

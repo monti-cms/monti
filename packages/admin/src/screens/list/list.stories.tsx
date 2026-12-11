@@ -88,7 +88,7 @@ export const FilteredByRelation: Story = {
 export const SortedByTitle: Story = { args: { state: { sort: "title", order: "asc" } } };
 /** 고른 글 셋과 페이지 아래에 뜬 일괄 막대. */
 export const Selected: Story = { args: { selected: 3 } };
-export const ExtremeSelected: Story = { args: { scenario: "extreme", selected: 3, state: { page: 2 } } };
+export const ExtremeSelected: Story = { args: { scenario: "extreme", selected: 3 } };
 /** 폴더 안: 경로가 제목이고 첫 행은 "상위 폴더로". */
 export const InFolder: Story = { args: { state: { folder: guide } } };
 /** 검색 상자가 열린 채(찾을 곳 칩), 검색어가 있다. */
