@@ -1,0 +1,46 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { AiText, Card, Checkbox, Chip, Switch } from "../index.ts";
+
+describe("Card", () => {
+	it("단계를 data-level과 data-monti-level로 단다", () => {
+		const html = renderToStaticMarkup(<Card level={2}>a</Card>);
+		expect(html).toContain('data-level="2"');
+		expect(html).toContain('data-monti-level="2"');
+	});
+
+	it("기본은 단계 1이다", () => {
+		expect(renderToStaticMarkup(<Card>a</Card>)).toContain('data-level="1"');
+	});
+});
+
+describe("Chip", () => {
+	it("ai이면 말랑별이 앞에 선다", () => {
+		const html = renderToStaticMarkup(<Chip ai>값</Chip>);
+		expect(html.indexOf("monti-ai-mark")).toBeGreaterThan(-1);
+		expect(html.indexOf("monti-ai-mark")).toBeLessThan(html.indexOf("값"));
+	});
+
+	it("ai가 아니면 말랑별이 없다", () => {
+		expect(renderToStaticMarkup(<Chip>값</Chip>)).not.toContain("monti-ai-mark");
+	});
+
+	it("onRemove가 있으면 지우기 버튼이 선다", () => {
+		expect(renderToStaticMarkup(<Chip onRemove={() => {}}>값</Chip>)).toContain('aria-label="지우기"');
+	});
+});
+
+describe("AI가 바꾼 값", () => {
+	it("체크박스와 스위치는 라벨 뒤에 말랑별이 선다", () => {
+		for (const html of [
+			renderToStaticMarkup(<Checkbox label="공개" ai />),
+			renderToStaticMarkup(<Switch label="공개" ai />),
+		]) {
+			expect(html.indexOf("monti-ai-mark")).toBeGreaterThan(html.indexOf("공개"));
+		}
+	});
+
+	it("AiText는 값 글자만 감싼다", () => {
+		expect(renderToStaticMarkup(<AiText>값</AiText>)).toBe('<span class="monti-ai-text" data-ai="true">값</span>');
+	});
+});
