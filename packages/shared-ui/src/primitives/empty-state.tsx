@@ -1,5 +1,5 @@
-import { Card } from "@monti-cms/shared-ui";
 import type { ReactNode } from "react";
+import { Card } from "./surface.tsx";
 
 export interface EmptyStateProps {
 	title: ReactNode;

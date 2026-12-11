@@ -2,7 +2,7 @@
 	"name": "@monti-cms/ui",
 	"version": "0.2.0-next.16",
 	"private": true,
-	"description": "Monti's composed components (dialog, tooltip, banner, empty state) built on @monti-cms/shared-ui primitives and tokens",
+	"description": "Entry that re-exports @monti-cms/shared-ui (tokens, primitives, composites)",
 	"license": "MIT",
 	"type": "module",
 	"exports": {
@@ -11,16 +11,13 @@
 	},
 	"scripts": {
 		"typecheck": "tsc --noEmit -p .",
-		"build": "vite build",
-		"test": "vitest run"
+		"build": "vite build"
 	},
 	"sideEffects": [
 		"./styles/*.css"
 	],
 	"dependencies": {
-		"@base-ui/react": "^1.9.0",
-		"@monti-cms/shared-ui": "workspace:*",
-		"lucide-react": "^1.90.0"
+		"@monti-cms/shared-ui": "workspace:*"
 	},
 	"peerDependencies": {
 		"react": ">=19",
@@ -33,8 +30,7 @@
 		"react": "19.2.3",
 		"react-dom": "19.2.3",
 		"typescript": "^6.0.3",
-		"vite": "^8.3.2",
-		"vitest": "^5.1.0"
+		"vite": "^8.3.2"
 	},
 	"files": [
 		"dist",

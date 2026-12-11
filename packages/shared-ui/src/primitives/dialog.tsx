@@ -1,6 +1,6 @@
 import { Dialog as BaseDialog } from "@base-ui/react/dialog";
-import { Button } from "@monti-cms/shared-ui";
 import type { ReactNode } from "react";
+import { Button } from "./button.tsx";
 
 export interface DialogProps {
 	open?: boolean;

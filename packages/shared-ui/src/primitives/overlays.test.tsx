@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Banner, ConfirmDialog, EmptyState } from "./index.ts";
+import { Banner, ConfirmDialog, EmptyState } from "../index.ts";
 
 describe("Banner", () => {
 	it("오류는 alert로, 안내는 status로 선다", () => {

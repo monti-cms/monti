@@ -1,6 +1,6 @@
-import { Icon } from "@monti-cms/shared-ui";
 import { CircleAlert, Info } from "lucide-react";
 import type { ReactNode } from "react";
+import { Icon } from "./icon.tsx";
 
 export interface BannerProps {
 	tone?: "info" | "error";

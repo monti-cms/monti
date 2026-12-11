@@ -1,9 +1,9 @@
 import { Menu as BaseMenu } from "@base-ui/react/menu";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
 
 export interface MenuProps {
 	/** 메뉴를 여는 버튼. */
-	trigger: ReactNode;
+	trigger: ReactElement;
 	children: ReactNode;
 	align?: "start" | "center" | "end";
 }
@@ -12,7 +12,7 @@ export interface MenuProps {
 export function Menu({ trigger, children, align = "start" }: MenuProps) {
 	return (
 		<BaseMenu.Root>
-			<BaseMenu.Trigger render={<span style={{ display: "inline-flex" }}>{trigger}</span>} />
+			<BaseMenu.Trigger render={trigger} />
 			<BaseMenu.Portal>
 				<BaseMenu.Positioner className="monti-positioner" sideOffset={6} align={align}>
 					<BaseMenu.Popup className="monti-menu" data-monti-level="2">
