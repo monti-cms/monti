@@ -1,6 +1,6 @@
 # `@monti-cms/shared-ui`
 
-Monti 관리자 디자인 시스템(차세대, 임시 이름. 나중에 `@monti-cms/ui`를 대체한다). 이 단계는 디자인 토큰만 담는다.
+Monti 관리자 디자인 시스템(차세대, 임시 이름. 나중에 `@monti-cms/ui`를 대체한다). 디자인 토큰과 순수 기본 부품을 담는다.
 
 디자인 시스템은 `docs/acceptance`에서 제외된다(owner 결정). 그래서 인수 조건이 없다.
 
@@ -30,6 +30,12 @@ cssVar("bg-page"); // "var(--monti-bg-page)"
 1. AI가 아닌 토큰이 AI 토큰을 가리키거나 파랑 값(색상 200~260도, 채도 20% 이상, 불투명)을 가질 때.
 2. `tokens/ai-usage.json`의 스캔 대상이면서 `allow`(`src/ai/**`, `ai-*`, `*.ai.*`)에 없는 파일이 AI 토큰(CSS 변수, Tailwind 클래스, 따옴표 친 이름, `AiColorName`)을 쓸 때.
 3. 스캔 대상 어느 파일이든(허용 파일 포함) 파랑 색 리터럴(hex, `rgb()`, `hsl()`)이 있을 때: 토큰을 쓴다.
+
+## 부품
+
+앱에서 `@monti-cms/shared-ui/components.css`를 한 번 가져오고 의미를 담은 부품 속성을 쓴다. 머리 없는 상호작용은 Base UI로 처리하고, 일반 `mt-` CSS는 토큰 변수만 쓴다. 공개 API는 `className`이나 `style`을 받지 않는다.
+
+현재 기본 부품에는 버튼, 필드, 선택 컨트롤, 메뉴, 탭, 툴팁과 이들을 받치는 작은 부품이 있다. Storybook과 happy-dom을 쓰는 Vitest 동작 테스트도 이 패키지에 있다.
 
 ## 글자
 

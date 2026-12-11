@@ -1,6 +1,6 @@
 # `@monti-cms/shared-ui`
 
-The Monti admin design system (next generation; temporary name, it will replace `@monti-cms/ui`). This step holds the design tokens only.
+The Monti admin design system (next generation; temporary name, it will replace `@monti-cms/ui`). It contains design tokens and pure base components.
 
 The design system is exempt from `docs/acceptance` (owner decision), so it has no acceptance conditions.
 
@@ -30,6 +30,12 @@ Tokens named `ai-*`, `fg-ai` and `bg-ai-muted` (and any token aliasing them) are
 1. a non-AI token aliases an AI token, or has a blue value (hue 200 to 260 degrees, saturation 20% or more, not transparent);
 2. a source file scanned by `tokens/ai-usage.json` and not listed in its `allow` globs (`src/ai/**`, `ai-*`, `*.ai.*`) references an AI token (CSS variable, Tailwind class, quoted name, `AiColorName`);
 3. any scanned file, allowed or not, holds a raw blue colour literal (hex, `rgb()`, `hsl()`): use the tokens.
+
+## Components
+
+Import `@monti-cms/shared-ui/components.css` once in the app and use semantic component props. Components use Base UI for headless interaction and plain `mt-` CSS backed by the token variables; public APIs do not accept `className` or `style`.
+
+The current base set includes buttons, fields, choices, menus, tabs, tooltips, and their supporting primitives. Storybook lives in this package, and component behavior tests use Vitest with happy-dom.
 
 ## Typography
 

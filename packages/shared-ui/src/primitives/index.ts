@@ -48,5 +48,18 @@ export { Select, type SelectItem, type SelectProps } from "./select.tsx";
 export { formatShortcut, Shortcut, type ShortcutKey, type ShortcutKeys, useShortcut } from "./shortcut.tsx";
 export { Spinner } from "./spinner.tsx";
 export { SplitButton, type SplitButtonProps } from "./split-button.tsx";
+export {
+	TabLink,
+	type TabLinkProps,
+	TabLinks,
+	type TabLinksProps,
+	Tabs,
+	TabsContent,
+	type TabsContentProps,
+	TabsList,
+	type TabsListProps,
+	TabsTrigger,
+	type TabsTriggerProps,
+} from "./tabs.tsx";
 export { TextButton, type TextButtonProps } from "./text-button.tsx";
 export { Tooltip, type TooltipProps, TooltipProvider } from "./tooltip.tsx";
