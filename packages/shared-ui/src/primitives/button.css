@@ -32,7 +32,8 @@
 	transition: var(--mt-transition);
 }
 .mt-btn:focus-visible {
-	outline: 2px solid var(--mt-ring-color);
+	outline: var(--mt-ring);
+	outline-offset: var(--mt-ring-offset);
 }
 /* 떠 있는 네모 면(대화상자, 팝오버, 떠 있는 막대) 안에서는 그릇과 같은 모양 계열: 6px. */
 [data-shape="square"] .mt-btn {
@@ -172,7 +173,8 @@
 	--mt-press: var(--monti-bg-current);
 }
 .mt-split:has(:focus-visible) {
-	outline: 2px solid var(--mt-ring-color);
+	outline: var(--mt-ring);
+	outline-offset: var(--mt-ring-offset);
 }
 .mt-split[data-disabled] {
 	opacity: var(--mt-disabled-opacity);

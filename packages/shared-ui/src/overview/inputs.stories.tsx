@@ -18,20 +18,39 @@ const TOPICS = [
 	{ value: "notice", label: "공지" },
 ];
 
-const COLUMNS = [...STATES.map((state) => state.title), "error", "empty"];
+/** 칸은 한 번에 하나만 포커스를 받는다: 칸의 글(input focus)과 끝 버튼(button focus)을 따로 그린다. */
+const FIELD_STATES = STATES.flatMap<{ name: string; title: string; className?: string }>((state) =>
+	state.name === "focus"
+		? [
+				{ name: "input", title: "input focus", className: "sb-focus-input" },
+				{ name: "button", title: "button focus", className: "sb-focus-button" },
+			]
+		: [state],
+);
+
+const COLUMNS = [...FIELD_STATES.map((state) => state.title), "error", "empty"];
 
 function Line({
 	name,
+	action = false,
 	draw,
 }: {
 	name: string;
+	/** 끝 버튼이 있는 칸만 button focus 칸을 그린다(없으면 "—"). */
+	action?: boolean;
 	draw: (state: { disabled?: boolean; invalid?: boolean; empty?: boolean }) => ReactNode;
 }) {
 	return (
 		<Row name={name}>
-			{STATES.map((state) => (
+			{FIELD_STATES.map((state) => (
 				<Cell key={state.name} className={state.className}>
-					<div style={{ width: 150 }}>{draw({ disabled: state.name === "disabled" })}</div>
+					{state.name === "button" && !action ? (
+						<span className="sb-col" style={{ width: 150 }}>
+							—
+						</span>
+					) : (
+						<div style={{ width: 150 }}>{draw({ disabled: state.name === "disabled" })}</div>
+					)}
 				</Cell>
 			))}
 			<Cell>
@@ -59,6 +78,7 @@ export const Overview: Story = {
 				))}
 				<Line
 					name="Input + action"
+					action
 					draw={({ empty, ...state }) => (
 						<Input
 							mono
@@ -80,7 +100,24 @@ export const Overview: Story = {
 					)}
 				/>
 				<Line
+					name="Textarea + action"
+					action
+					draw={({ empty, ...state }) => (
+						<Textarea
+							defaultValue={empty ? "" : "봄에 새로 들어온 상품"}
+							placeholder="요약"
+							{...state}
+							action={
+								<IconButton label="다시 만들기">
+									<Renew />
+								</IconButton>
+							}
+						/>
+					)}
+				/>
+				<Line
 					name="SecretInput"
+					action
 					draw={({ empty, ...state }) => (
 						<SecretInput
 							defaultValue={empty ? "" : "sk-ant-api03"}

@@ -21,6 +21,11 @@
 	font-weight: var(--monti-font-weight-600);
 	white-space: nowrap;
 }
+/* 머리 칸은 표의 스크롤 상자 위 끝에 닿고 줄이 넘치면 위아래 여백이 없다: 버튼의 고리는 안쪽에 그려 잘리지 않는다. */
+.mt-bulk-cell .mt-btn,
+.mt-bulk-cell .mt-icon-btn {
+	--mt-ring-offset: var(--mt-ring-inset);
+}
 .mt-bulk-clear {
 	display: inline-flex;
 	margin-inline-start: auto;
