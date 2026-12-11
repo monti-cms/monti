@@ -1,5 +1,12 @@
 export { BulkBar, type BulkBarProps } from "./bulk-bar.tsx";
 export { CutText, type CutTextProps } from "./cut-text.tsx";
+export {
+	CountRow,
+	DescriptionItem,
+	type DescriptionItemProps,
+	DescriptionList,
+	type DescriptionListProps,
+} from "./description-list.tsx";
 export { Empty, type EmptyProps, EmptyStep, type EmptyStepProps } from "./empty.tsx";
 export { FilterButton, type FilterButtonProps, FilterChip, type FilterChipProps, type FilterSort } from "./filter.tsx";
 export { ListSection, type ListSectionProps, ListSectionRow, type ListSectionRowProps } from "./list-section.tsx";
@@ -20,6 +27,9 @@ export {
 	type PaginationProps,
 	pageItems,
 } from "./pagination.tsx";
+export { PropertyGroup, type PropertyGroupProps } from "./property-group.tsx";
+export { Section, type SectionProps } from "./section.tsx";
+export { SettingRow, type SettingRowProps } from "./setting-row.tsx";
 export {
 	ColumnHeader,
 	type ColumnHeaderProps,
