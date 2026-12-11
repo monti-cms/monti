@@ -1,7 +1,6 @@
 /*
  * 사이드바(`Sidebar`): 도구 바탕, 오른쪽 1px 선, 양옆 12px, 52px 머리(이름은 왼쪽 8px, 접기 버튼 28px은 끝 선에서 끝난다).
- * 행 사이 2px. 레일(56px)도 양옆 12px(오른쪽은 11px + 1px 선)라 32px 행이 펼친 때와 같은 자리에 서서, 접어도 아이콘(패널 끝에서 20px)과
- * 접기 버튼의 가운데(28px)가 움직이지 않는다. 안쪽 줄만 스크롤하고, 행의 고리는 행 안쪽이라 잘리지 않는다.
+ * 행 사이 2px. 레일(48px)은 양옆 8px라 32px 행이 가운데에 선다. 안쪽 줄만 스크롤하고, 행의 고리는 행 안쪽이라 잘리지 않는다.
  */
 .mt-sidebar {
 	position: relative;
@@ -21,7 +20,7 @@
 }
 .mt-sidebar[data-rail] {
 	width: var(--monti-width-rail);
-	padding-inline: var(--monti-space-12) calc(var(--monti-space-12) - 1px);
+	padding-inline: var(--monti-space-8) calc(var(--monti-space-8) - 1px);
 }
 .mt-sidebar-head {
 	display: flex;
