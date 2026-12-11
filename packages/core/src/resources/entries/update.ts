@@ -4,6 +4,7 @@ import { MontiError } from "../../engine/errors";
 import type { WriteContext } from "../../engine/types";
 import { collectionOf } from "../_shared/collection";
 import { uuidInput } from "../_shared/input";
+import { expectedUpdatedAtInput, nextUpdatedAt, rejectStale } from "../_shared/updated-at";
 import { recountEntryMediaUses } from "../media/uses";
 import { saveCopy } from "./copies";
 import { dataShape, folderInput, slugInput } from "./inputs";
@@ -18,6 +19,7 @@ const updateOneInput = z.object({
 	locale: z.string().optional(),
 	slug: slugInput.optional(),
 	folder_id: folderInput.optional(),
+	expected_updated_at: expectedUpdatedAtInput,
 	...dataShape,
 });
 
@@ -25,7 +27,7 @@ const moveInput = z.strictObject({ ids: z.array(uuidInput).nonempty(), folder_id
 
 export const updateInput = z.union([updateOneInput, moveInput]);
 
-/** 작업본의 슬러그를 바꾸고, 필드·본문(`data`)이 있으면 작업본을 통째로 교체한다. */
+/** 작업본의 슬러그를 바꾸고, 필드·본문(`data`)이 있으면 작업본을 통째로 교체한다. 어느 쪽이든 `updated_at`을 뒤로 옮긴다. */
 async function writeDraft(
 	ctx: WriteContext,
 	name: string,
@@ -36,7 +38,7 @@ async function writeDraft(
 	if (data !== undefined) return saveCopy(ctx, name, collectionOf(ctx, name), key, { slug, data });
 	await tablesOf(ctx.db)
 		.updateTable(`${name}_data`)
-		.set({ slug })
+		.set({ slug, updated_at: nextUpdatedAt() })
 		.where("entry_id", "=", key.entry_id)
 		.where("locale", "=", key.locale)
 		.where("status", "=", key.status)
@@ -55,10 +57,12 @@ function patchOf(input: DataInput, existing: EntryData): DataInput {
  * 활성 글의 `locale`(생략하면 원문 언어) 작업본의 슬러그와 필드·본문, 글 전체의 폴더를 바꾼다. `fields`를 주면 필드
  * 값 전체를, `body`를 주면 본문을 교체하고 생략한 쪽은 그대로 두며, 둘 중 하나라도 주면 모든 언어 기준으로 미디어
  * 사용처를 다시 센다. 그 작업본의 같은 경로에 이미 있던 참조는 대상이 휴지통에 있어도 그대로 둘 수 있다. 발행본은
- * 건드리지 않는다. 글을 잠근 뒤의 작업본에 덧붙여 쓰므로 겹친 다른 수정이 저장한 것을 잃지 않는다.
+ * 건드리지 않는다. 글을 잠근 뒤의 작업본에 덧붙여 쓰므로 겹친 다른 수정이 저장한 것을 잃지 않는다. 슬러그·필드·본문을
+ * 고치면 작업본 `updated_at`을 뒤로 옮기고, 폴더만 옮기면 그대로 둔다. `expected_updated_at`이 잠근 작업본과 다르면 거절한다.
  */
 async function updateOne(input: z.infer<typeof updateOneInput>, ctx: WriteContext): Promise<Entry> {
 	const existing = await findLockedEntry(ctx, { id: input.id, locale: input.locale }, "draft");
+	rejectStale(input.expected_updated_at, existing.updated_at);
 	const { id, locale, collection: name } = existing;
 	const collection = collectionOf(ctx, name);
 	const replaces = input.fields !== undefined || input.body !== undefined;
@@ -66,7 +70,9 @@ async function updateOne(input: z.infer<typeof updateOneInput>, ctx: WriteContex
 	if (typeof input.folder_id === "string") await rejectFolder(ctx, input.folder_id, name);
 	const slug = input.slug === undefined ? existing.slug : input.slug;
 	await rejectTakenSlug(ctx, name, { id, locale, slug }, "draft");
-	await writeDraft(ctx, name, { entry_id: id, locale, status: "draft" }, slug, data);
+	if (input.slug !== undefined || data !== undefined) {
+		await writeDraft(ctx, name, { entry_id: id, locale, status: "draft" }, slug, data);
+	}
 	if (input.folder_id !== undefined) {
 		await tablesOf(ctx.db).updateTable(name).set({ folder_id: input.folder_id }).where("id", "=", id).execute();
 	}

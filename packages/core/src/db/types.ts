@@ -4,6 +4,9 @@ import type { Doc } from "../rich-text/types";
 /** `timestamptz` 열: `Date`로 읽고 `Date`나 ISO 문자열로 쓴다. */
 type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+/** 기본값이 있는 밀리초 정밀도 `timestamptz(3)` 열: `Date`로 읽고, 넣을 때는 생략하면 지금 시각이다. */
+type StampedTimestamp = ColumnType<Date, Date | string | undefined, Date | string>;
+
 /** null을 허용하는 `timestamptz` 열: `Date | null`로 읽고, 넣을 때는 생략할 수 있다. */
 type NullableTimestamp = ColumnType<Date | null, Date | string | null | undefined, Date | string | null>;
 
@@ -19,6 +22,8 @@ export interface TemplatesTable {
 	name: string;
 	/** 리치 텍스트 본문을 담는 `jsonb` 열: JSON 텍스트로 쓴다. */
 	content: JSONColumnType<Doc>;
+	created_at: StampedTimestamp;
+	updated_at: StampedTimestamp;
 }
 
 /** `scope`는 컬렉션 키이거나 `media`다. */
@@ -27,6 +32,7 @@ export interface FoldersTable {
 	scope: string;
 	parent_id: NullableUuid;
 	name: string;
+	created_at: StampedTimestamp;
 	trashed_at: NullableTimestamp;
 }
 
@@ -39,6 +45,8 @@ export interface MediaTable {
 	size: number;
 	width: Nullable<number>;
 	height: Nullable<number>;
+	created_at: StampedTimestamp;
+	updated_at: StampedTimestamp;
 	trashed_at: NullableTimestamp;
 }
 
@@ -79,6 +87,7 @@ export interface ApiKeysTable {
 	name: string;
 	secret: string;
 	last4: string;
+	created_at: StampedTimestamp;
 }
 
 /** core의 고정 도메인 테이블 8개. 컬렉션별 테이블은 스키마에서 만들어진다. */

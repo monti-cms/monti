@@ -2,6 +2,7 @@ import type { Kysely } from "kysely";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../../__test__/database";
 import { codeOf, overlap } from "../../__test__/race";
+import { between } from "../../__test__/time";
 import { migrate } from "../../db/migrate";
 import { initial } from "../../db/migrations/0001-initial";
 import type { Database } from "../../db/types";
@@ -65,7 +66,9 @@ function byName(a: { name: string }, b: { name: string }): number {
 it("KEY-CRT-1 encrypts and stores a key and returns its last four characters", async () => {
 	const monti = montiOf([]);
 
+	const before = new Date();
 	const output = await monti.keys.create(mailKey);
+	const after = new Date();
 	const rows = await keyRows();
 
 	// KEY-CRT-1.1
@@ -78,6 +81,8 @@ it("KEY-CRT-1 encrypts and stores a key and returns its last four characters", a
 	expect(rows.map((row) => row.id)).toEqual([output.id]);
 	// KEY-CRT-1.5
 	expect(rows[0]?.secret).not.toBe(mailKey.secret);
+	// KEY-CRT-1.6
+	expect(output.created_at).toSatisfy(between(before, after));
 });
 
 it("KEY-CRT-2 rejects keys.create with CONFLICT for a name already taken", async () => {
@@ -114,7 +119,7 @@ it("KEY-CRT-4 서비스·이름·비밀값 중 하나라도 빈 문자열이면 
 	expect(await keyRows()).toEqual([]);
 });
 
-it("KEY-LST-1 lists only the id, service, name and last4 of the stored keys", async () => {
+it("KEY-LST-1 저장된 키들의 원문 비밀값을 제외한 목록을 돌려준다", async () => {
 	const monti = montiOf([]);
 	const mail = await monti.keys.create(mailKey);
 	const storage = await monti.keys.create(storageKey);
@@ -123,8 +128,8 @@ it("KEY-LST-1 lists only the id, service, name and last4 of the stored keys", as
 
 	// KEY-LST-1.1
 	expect([...output].sort(byName)).toEqual([
-		{ id: mail.id, service: "mail", name: "Mail", last4: "1234" },
-		{ id: storage.id, service: "storage", name: "Storage", last4: "5678" },
+		{ id: mail.id, service: "mail", name: "Mail", last4: "1234", created_at: mail.created_at },
+		{ id: storage.id, service: "storage", name: "Storage", last4: "5678", created_at: storage.created_at },
 	]);
 	// KEY-LST-1.2
 	expect(output.filter((item) => "secret" in item)).toEqual([]);

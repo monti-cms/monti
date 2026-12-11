@@ -55,7 +55,8 @@ async function rejectUnfilled(ctx: WriteContext, entry: Entry): Promise<void> {
 
 /**
  * 활성 글의 `locale`(생략하면 원문 언어) 작업본을 그 언어의 발행본으로 저장한다. `published_at`을 생략하면 처음
- * 발행은 지금, 다시 발행은 이미 발행된 시각이다.
+ * 발행은 지금, 다시 발행은 이미 발행된 시각이다. 발행본은 작업본의 `created_at`·`updated_at`을 그대로 받아, 그 언어가
+ * 다시 `"published"` 상태가 된다.
  */
 export async function publishEntry(input: z.infer<typeof publishInput>, ctx: WriteContext): Promise<Entry> {
 	const entry = await findLockedEntry(ctx, { id: input.id, locale: input.locale }, "draft");
@@ -64,11 +65,12 @@ export async function publishEntry(input: z.infer<typeof publishInput>, ctx: Wri
 	await rejectTakenSlug(ctx, name, { id, locale, slug }, "published");
 	const published_at = input.published_at ?? entry.published_at ?? new Date();
 	const key = { entry_id: id, locale, status: "published" as const };
-	await saveCopy(ctx, name, collectionOf(ctx, name), key, { slug, data: entry, published_at });
+	const stamps = { created_at: entry.created_at, updated_at: entry.updated_at };
+	await saveCopy(ctx, name, collectionOf(ctx, name), key, { slug, data: entry, published_at, stamps });
 	return findEntry(ctx, { id, locale }, "published");
 }
 
-/** 활성 글의 `locale`(생략하면 원문 언어) 발행본이 있으면 지우고 작업본을 돌려준다. */
+/** 활성 글의 `locale`(생략하면 원문 언어) 발행본이 있으면 지우고 그 뒤의 작업본을 돌려준다. */
 export async function unpublishEntry(input: z.infer<typeof unpublishInput>, ctx: WriteContext): Promise<Entry> {
 	const entry = await findEntry(ctx, { id: input.id, locale: input.locale }, "draft");
 	await tablesOf(ctx.db)
@@ -77,5 +79,5 @@ export async function unpublishEntry(input: z.infer<typeof unpublishInput>, ctx:
 		.where("locale", "=", entry.locale)
 		.where("status", "=", "published")
 		.execute();
-	return { ...entry, published_at: null };
+	return findEntry(ctx, { id: entry.id, locale: entry.locale }, "draft");
 }

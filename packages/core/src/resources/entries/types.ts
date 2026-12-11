@@ -6,7 +6,16 @@ export interface EntryData {
 	body?: Doc;
 }
 
-/** 글 액션이 돌려주는 한 언어의 글: 작업본과 발행본이 같은 모양이다. 필드 값과 본문은 껍데기 없이 펼친다. */
+/**
+ * 글 한 언어의 발행 상태: 발행본이 없으면 `"draft"`, 발행본이 있고 작업본이 그 뒤에 고쳐졌으면 `"changed"`, 아니면
+ * `"published"`.
+ */
+export type PublicationState = "draft" | "published" | "changed";
+
+/**
+ * 글 액션이 돌려주는 한 언어의 글: 작업본과 발행본이 같은 모양이다. 필드 값과 본문은 껍데기 없이 펼친다. `created_at`과
+ * `updated_at`은 읽은 행의 시각이고, `locales`는 그 글의 언어별 발행 상태다.
+ */
 export interface Entry extends EntryData {
 	id: string;
 	collection: string;
@@ -15,6 +24,9 @@ export interface Entry extends EntryData {
 	folder_id: string | null;
 	slug: string | null;
 	published_at: Date | null;
+	created_at: Date;
+	updated_at: Date;
+	locales: Record<string, PublicationState>;
 }
 
 /** `<collection>_data`의 `status`: 작업본 또는 발행본. */

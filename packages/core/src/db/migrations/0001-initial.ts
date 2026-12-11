@@ -1,7 +1,15 @@
-import { type Kysely, sql } from "kysely";
+import { type ColumnDefinitionBuilder, type Kysely, sql } from "kysely";
 import type { Migration } from "../types";
 
 // 각 테이블은 core.md 6절 그림 그대로다: 열, 기본 키, 외래 키. `media_uses.source_id`는 외래 키 없는 논리 참조다.
+
+/** 밀리초 정밀도 시각 열(`created_at`·`updated_at`)의 타입. */
+const MS_TIMESTAMP = sql`timestamptz(3)`;
+
+/** 시각 열은 비울 수 없고, 생략하면 행을 넣은 트랜잭션의 시작 시각을 밀리초로 잘라 기록한다. */
+function stampedNow(column: ColumnDefinitionBuilder): ColumnDefinitionBuilder {
+	return column.notNull().defaultTo(sql`date_trunc('milliseconds', now())`);
+}
 
 async function createFolders(db: Kysely<unknown>): Promise<void> {
 	await db.schema
@@ -10,6 +18,7 @@ async function createFolders(db: Kysely<unknown>): Promise<void> {
 		.addColumn("scope", "text", (column) => column.notNull())
 		.addColumn("parent_id", "uuid", (column) => column.references("folders.id"))
 		.addColumn("name", "text", (column) => column.notNull())
+		.addColumn("created_at", MS_TIMESTAMP, stampedNow)
 		.addColumn("trashed_at", "timestamptz")
 		.execute();
 	await createFolderNameIndexes(db);
@@ -42,6 +51,8 @@ async function createTemplates(db: Kysely<unknown>): Promise<void> {
 		.addColumn("collection", "text", (column) => column.notNull())
 		.addColumn("name", "text", (column) => column.notNull())
 		.addColumn("content", "jsonb", (column) => column.notNull())
+		.addColumn("created_at", MS_TIMESTAMP, stampedNow)
+		.addColumn("updated_at", MS_TIMESTAMP, stampedNow)
 		.addUniqueConstraint("templates_collection_name_key", ["collection", "name"])
 		.execute();
 }
@@ -57,6 +68,8 @@ async function createMedia(db: Kysely<unknown>): Promise<void> {
 		.addColumn("size", "integer", (column) => column.notNull())
 		.addColumn("width", "integer")
 		.addColumn("height", "integer")
+		.addColumn("created_at", MS_TIMESTAMP, stampedNow)
+		.addColumn("updated_at", MS_TIMESTAMP, stampedNow)
 		.addColumn("trashed_at", "timestamptz")
 		.execute();
 }
@@ -108,6 +121,7 @@ async function createApiKeys(db: Kysely<unknown>): Promise<void> {
 		.addColumn("name", "text", (column) => column.notNull())
 		.addColumn("secret", "text", (column) => column.notNull())
 		.addColumn("last4", "text", (column) => column.notNull())
+		.addColumn("created_at", MS_TIMESTAMP, stampedNow)
 		.addUniqueConstraint("api_keys_name_key", ["name"])
 		.execute();
 }

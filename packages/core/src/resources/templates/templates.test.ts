@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../../__test__/database";
 import { createMemoryStorage, type MemoryStorage } from "../../__test__/memory-storage";
 import { overlap } from "../../__test__/race";
+import { between } from "../../__test__/time";
 import { migrate } from "../../db/migrate";
 import { initial } from "../../db/migrations/0001-initial";
 import type { Database } from "../../db/types";
@@ -112,11 +113,11 @@ async function seedTemplate(seed: TemplateSeed = {}) {
 		name: seed.name ?? "Template",
 		content: seed.content ?? PLAIN,
 	};
-	await db
+	return db
 		.insertInto("templates")
 		.values({ ...row, content: JSON.stringify(row.content) })
-		.execute();
-	return row;
+		.returningAll()
+		.executeTakeFirstOrThrow();
 }
 
 interface UseSeed {
@@ -197,12 +198,16 @@ function byId<T extends { id: string }>(rows: T[]): T[] {
 }
 
 it("TPL-CRT-1 creates and returns a template of a collection on an engine without storage", async () => {
+	const before = new Date();
 	const output = await montiOf(false).templates.create({ collection: POSTS, name: "Review", content: PLAIN });
+	const after = new Date();
 
 	// TPL-CRT-1.1
-	expect(output).toEqual({ id: expect.stringMatching(UUID), collection: POSTS, name: "Review", content: PLAIN });
+	expect(output).toMatchObject({ id: expect.stringMatching(UUID), collection: POSTS, name: "Review", content: PLAIN });
 	// TPL-CRT-1.2
 	expect(await templateRows()).toEqual([output]);
+	// TPL-CRT-1.3
+	expect([output.created_at, output.updated_at]).toSatisfy((stamps: Date[]) => stamps.every(between(before, after)));
 });
 
 it("TPL-CRT-3 creates a template whose name another collection already has", async () => {
@@ -345,7 +350,7 @@ it("TPL-UPD-1 renames a template given only a name and keeps its content and med
 	const output = await montiOf().templates.update({ id: template.id, name: "Renamed" });
 
 	// TPL-UPD-1.1
-	expect(output).toEqual({ ...template, name: "Renamed" });
+	expect(output).toEqual({ ...template, name: "Renamed", updated_at: expect.any(Date) });
 	// TPL-UPD-1.2
 	expect(await templateRow(template.id)).toEqual(output);
 	// TPL-UPD-1.3
@@ -360,7 +365,7 @@ it("TPL-UPD-2 replaces the content and only the template's media_uses with the n
 	const output = await montiOf().templates.update({ id: target.template.id, content });
 
 	// TPL-UPD-2.1
-	expect(output).toEqual({ ...target.template, content });
+	expect(output).toEqual({ ...target.template, content, updated_at: expect.any(Date) });
 	// TPL-UPD-2.2
 	expect(await templateRow(target.template.id)).toEqual(output);
 	// TPL-UPD-2.3
@@ -604,4 +609,61 @@ it("TPL-UPD-12 미디어가 먼저 영구 삭제되면 그 미디어를 참조�
 	expect([removal.code, update.code]).toEqual([null, "BAD_REQUEST"]);
 	// TPL-UPD-12.2
 	expect((await templateRow(template.id)).content).toEqual(contentWith("Hello"));
+});
+
+it("TPL-UPD-13 마지막 수정 시각이 일치하면 템플릿을 수정하고 수정 시각을 갱신한다", async () => {
+	const template = await seedTemplate({ name: "Before" });
+
+	const output = await montiOf().templates.update({
+		id: template.id,
+		name: "After",
+		expected_updated_at: template.updated_at.toISOString(),
+	});
+
+	// TPL-UPD-13.1
+	expect(output.name).toBe("After");
+	// TPL-UPD-13.2
+	expect([output.created_at, output.updated_at > template.updated_at]).toEqual([template.created_at, true]);
+	// TPL-UPD-13.3
+	expect(await templateRow(template.id)).toEqual(output);
+});
+
+it("TPL-UPD-14 내가 열어 본 뒤 다른 곳에서 이미 바뀐 템플릿은 덮어쓸 수 없다", async () => {
+	const template = await seedTemplate({ name: "Before" });
+	const monti = montiOf();
+	await monti.templates.update({ id: template.id, name: "Saved" });
+
+	const run = monti.templates.update({
+		id: template.id,
+		name: "Late",
+		expected_updated_at: template.updated_at.toISOString(),
+	});
+
+	// TPL-UPD-14.1
+	await expect(run).rejects.toMatchObject({ code: "CONFLICT" });
+	// TPL-UPD-14.2
+	expect((await templateRow(template.id)).name).toBe("Saved");
+});
+
+it("TPL-UPD-15 같은 마지막 수정 시각으로 같은 템플릿을 동시에 두 번 수정하면 한 건만 성공하고 나머지는 거절된다", async () => {
+	const template = await seedTemplate({ name: "Before" });
+	const expected_updated_at = template.updated_at.toISOString();
+	const monti = montiOf();
+
+	// 첫 수정을 커밋 직전에 멈춰 두고 같은 시각을 기대하는 두 번째 수정을 시작한다.
+	const [first, second] = await overlap(
+		db,
+		(hold) =>
+			monti.transaction(async (tx) => {
+				const updated = await tx.templates.update({ id: template.id, name: "First", expected_updated_at });
+				await hold();
+				return updated;
+			}),
+		() => monti.templates.update({ id: template.id, name: "Second", expected_updated_at }),
+	);
+
+	// TPL-UPD-15.1
+	expect([first.code, second.code]).toEqual([null, "CONFLICT"]);
+	// TPL-UPD-15.2
+	expect((await templateRow(template.id)).name).toBe("First");
 });

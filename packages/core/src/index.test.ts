@@ -413,6 +413,8 @@ it("START-11 빈 스냅샷과 새 스키마의 차이를 SQL로 생성해 적용
 			status: "text",
 			slug: "text",
 			published_at: "timestamp with time zone",
+			created_at: "timestamp(3) with time zone",
+			updated_at: "timestamp(3) with time zone",
 			translation_seen: "jsonb",
 			body: "jsonb",
 			cover: "uuid references media",
