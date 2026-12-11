@@ -1,34 +1,10 @@
-/**
- * The screen mode's one source (doc 15): the key it is kept under in the browser, how it is read, and how it becomes the page's `data-theme`. It holds no
- * React, so a server page can import it: `screenModeScript()` is the script the admin's page puts before its content, which sets the attribute before the
- * first paint from the very functions the admin's own hook (`use-screen-mode.ts`) uses afterwards. `storedScreenMode` and `applyScreenMode` are written to
- * stand alone (they name nothing outside themselves), because the script is their source text.
- */
-export type ScreenMode = "system" | "light" | "dark";
-
-/** The key the mode is kept under in this browser. */
-export const SCREEN_MODE_KEY = "monti.screenMode";
-
-/** The mode kept under `key`: `light` or `dark`, and `system` when nothing, or something else, is kept (or the browser keeps nothing). */
-export function storedScreenMode(key: string): ScreenMode {
-	try {
-		const value = localStorage.getItem(key);
-		return value === "light" || value === "dark" ? value : "system";
-	} catch {
-		return "system";
-	}
-}
-
-/** Puts the mode on the page as `data-theme`: `system` follows the system's own. */
-export function applyScreenMode(mode: ScreenMode) {
-	const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-	document.documentElement.dataset.theme = mode === "system" ? (dark ? "dark" : "light") : mode;
-}
+import { SETTINGS_PREFIX } from "./settings/keys.ts";
 
 /**
- * A script that sets the page's mode before the page paints: the stored mode, or the system's. The admin's page puts it first, so its first frame has
- * the right mode and a dark user sees no light one. It is the two functions above as text, with the key.
+ * 첫 그림 전에 화면 모드를 거는 스크립트의 글: 이 브라우저에 저장한 모드(`monti.admin.screenMode`), 없으면 시스템의 모드를
+ * html의 `data-theme`에 건다. 사이트가 관리자 페이지의 `<head>`에 넣는다(서버는 브라우저의 저장소를 읽을 수 없다).
  */
-export function screenModeScript() {
-	return `try{(${applyScreenMode.toString()})((${storedScreenMode.toString()})(${JSON.stringify(SCREEN_MODE_KEY)}))}catch(e){}`;
+export function screenModeScript(): string {
+	const key = JSON.stringify(`${SETTINGS_PREFIX}screenMode`);
+	return `(function(){var m;try{m=JSON.parse(localStorage.getItem(${key}))}catch(e){}if(m!=="light"&&m!=="dark")m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",m)})();`;
 }

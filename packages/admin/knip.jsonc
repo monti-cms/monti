@@ -1,0 +1,13 @@
+{
+	"$schema": "https://unpkg.com/knip@6/schema.json",
+	"entry": [
+		"src/index.ts",
+		"src/screen-mode.ts",
+		"src/main.tsx",
+		"src/**/*.stories.tsx",
+		"src/**/*.test.{ts,tsx}",
+		".storybook/{main,preview}.{ts,tsx}"
+	],
+	"project": ["src/**/*.{ts,tsx}", ".storybook/**/*.{ts,tsx}"],
+	"include": ["files", "exports", "nsExports", "types", "nsTypes", "enumMembers", "duplicates"]
+}

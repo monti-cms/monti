@@ -1,0 +1,2 @@
+/* 관리자 앱의 스타일 전부: shared-ui의 토큰과 부품, 그리고 관리자 쪽 읽기 타이포(render). 앱은 이 파일 하나를 가져온다. */
+@import "@monti-cms/shared-ui/components.css";

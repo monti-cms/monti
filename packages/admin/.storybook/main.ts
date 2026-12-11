@@ -1,36 +1,19 @@
-import { fileURLToPath } from "node:url";
 import type { StorybookConfig } from "@storybook/react-vite";
-import tailwindcss from "@tailwindcss/vite";
-import { fontDirs, fontFaces } from "../../ui/.storybook/fonts";
+import { fontDirs, fontFaces } from "./fonts.ts";
 
 const withFonts = (head: string) => `${head}<style>${fontFaces()}</style>`;
-const stub = fileURLToPath(new URL("./node-stub.ts", import.meta.url));
 
-// The admin's screens on a whole site in the browser: PGlite and the core's real operations (build.md rule 6). Dev only; nothing here ships.
+// 관리자 화면의 카탈로그: 화면을 fixture 시나리오(default · extreme · empty · errors)마다, 밝은 테마와 어두운 테마로 본다(개발 전용).
 const config: StorybookConfig = {
 	framework: "@storybook/react-vite",
 	stories: ["../src/**/*.stories.tsx"],
+	addons: ["@storybook/addon-themes"],
 	staticDirs: [
 		{ from: fontDirs.pretendard, to: "/fonts/pretendard" },
 		{ from: fontDirs.plex, to: "/fonts/ibm-plex-mono" },
 	],
 	previewHead: withFonts,
-	managerHead: withFonts,
-	viteFinal: (vite) => ({
-		...vite,
-		plugins: [...(vite.plugins ?? []), tailwindcss()],
-		resolve: {
-			...vite.resolve,
-			alias: {
-				...(vite.resolve?.alias as object),
-				pg: stub,
-				"node:fs/promises": stub,
-				"node:path": stub,
-				"node:os": stub,
-			},
-		},
-		optimizeDeps: { ...vite.optimizeDeps, exclude: [...(vite.optimizeDeps?.exclude ?? []), "@electric-sql/pglite"] },
-	}),
+	core: { disableTelemetry: true },
 };
 
 export default config;
