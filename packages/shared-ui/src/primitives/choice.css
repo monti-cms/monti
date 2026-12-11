@@ -1,0 +1,306 @@
+/*
+ * 고르는 컨트롤의 표시: 체크 상자(16px, 4px 모서리). 켜진 상태는 색만이 아니라 모양(✓, –)으로도 보인다.
+ */
+.mt-check {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: var(--monti-size-icon-md);
+	height: var(--monti-size-icon-md);
+	/* 꺼진 상자의 테는 border-strong: 종이 바탕과 3:1 이상(border-emphasis는 1.9:1이라 상자가 잘 안 보였다) */
+	border: 1px solid var(--monti-border-strong);
+	border-radius: var(--monti-radius-sm);
+	background: var(--monti-bg-page);
+	color: var(--monti-fg-on-emphasis);
+	transition: var(--mt-transition);
+}
+.mt-check > svg {
+	width: var(--monti-size-icon-sm);
+	height: var(--monti-size-icon-sm);
+}
+.mt-check[data-checked] {
+	border-color: var(--monti-bg-emphasis);
+	background: var(--monti-bg-emphasis);
+}
+.mt-check[data-indeterminate] {
+	border-color: var(--monti-bg-emphasis);
+	background: var(--monti-bg-emphasis);
+}
+
+/* 체크박스 컨트롤: 상자 하나. 가리키면(상자나 그 줄) 상자 둘레에 옅은 둥근 바탕, 빈 상자의 테가 한 단계 진해진다. */
+.mt-checkbox,
+.mt-radio,
+.mt-switch {
+	position: relative;
+	margin: 0;
+	padding: 0;
+	cursor: pointer;
+	outline: none;
+}
+.mt-checkbox::after,
+.mt-radio::after {
+	/* 누르는 자리: 24px */
+	content: "";
+	position: absolute;
+	inset: calc((var(--monti-height-control-xs) - var(--monti-size-icon-md)) / -2);
+}
+.mt-check-indicator {
+	display: inline-flex;
+}
+.mt-check-indicator > svg {
+	width: var(--monti-size-icon-sm);
+	height: var(--monti-size-icon-sm);
+}
+.mt-checkbox:where(:not([data-disabled], [data-readonly])):hover,
+.mt-option:where(:not([data-disabled])):hover .mt-checkbox:not([data-readonly]) {
+	box-shadow: 0 0 0 5px var(--monti-bg-selected);
+}
+.mt-checkbox:where(:not([data-checked], [data-indeterminate], [data-disabled], [data-readonly])):hover,
+.mt-option:where(:not([data-disabled])):hover .mt-checkbox:not([data-checked], [data-indeterminate], [data-readonly]) {
+	border-color: var(--monti-fg-muted);
+}
+.mt-checkbox:focus-visible,
+.mt-radio:focus-visible {
+	outline: 2px solid var(--mt-ring-color);
+	outline-offset: 2px;
+}
+.mt-checkbox[data-readonly]:is([data-checked], [data-indeterminate]) {
+	border-color: var(--monti-fg-faint);
+	background: var(--monti-fg-faint);
+}
+.mt-checkbox[data-readonly],
+.mt-radio[data-readonly],
+.mt-switch[data-readonly] {
+	cursor: default;
+}
+/* 바꿀 수 없는 꺼진 선택은 누를 수 있는 것과 갈리도록 옅게 둔다. */
+.mt-checkbox[data-readonly]:not([data-checked], [data-indeterminate]),
+.mt-radio[data-readonly]:not([data-checked]) {
+	border-color: var(--monti-border-emphasis);
+}
+.mt-switch[data-readonly]:not([data-checked]) {
+	background: var(--monti-border-default);
+}
+/* 틀린 선택: 빨간 테와 2px 빨간 고리를 모든 상태에서 지키고, 포커스의 선은 4px 물러난다. */
+.mt-checkbox[aria-invalid="true"],
+.mt-radio-group[aria-invalid="true"] .mt-radio {
+	border-color: var(--monti-fg-danger);
+	box-shadow: 0 0 0 2px var(--monti-fg-danger);
+}
+.mt-checkbox[aria-invalid="true"]:hover,
+.mt-option:hover .mt-checkbox[aria-invalid="true"] {
+	box-shadow: 0 0 0 2px var(--monti-fg-danger);
+}
+.mt-checkbox[aria-invalid="true"]:focus-visible {
+	outline-offset: 4px;
+}
+.mt-checkbox[data-disabled],
+.mt-radio[data-disabled],
+.mt-switch[data-disabled] {
+	opacity: var(--mt-disabled-opacity);
+	cursor: default;
+}
+
+/* 라디오: 16px 동그라미, 골랐으면 잉크로 채운 고리(가운데 종이 점). */
+.mt-radio {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: var(--monti-size-icon-md);
+	height: var(--monti-size-icon-md);
+	border: 1px solid var(--monti-border-strong);
+	border-radius: var(--monti-radius-full);
+	background: var(--monti-bg-page);
+	transition: var(--mt-transition);
+}
+.mt-radio[data-checked] {
+	border-color: var(--monti-bg-emphasis);
+	background: var(--monti-bg-emphasis);
+}
+.mt-radio-dot {
+	width: var(--monti-space-6);
+	height: var(--monti-space-6);
+	border-radius: var(--monti-radius-full);
+	background: var(--monti-bg-page);
+}
+.mt-radio:where(:not([data-checked], [data-disabled], [data-readonly])):hover,
+.mt-option:where(:not([data-disabled])):hover .mt-radio:not([data-checked], [data-readonly]) {
+	border-color: var(--monti-fg-muted);
+	box-shadow: 0 0 0 5px var(--monti-bg-selected);
+}
+.mt-radio-group {
+	display: flex;
+	flex-direction: column;
+	gap: var(--monti-space-4);
+}
+
+/* 스위치: 34 × 20 트랙, 16px 손잡이. 손잡이는 옮겨 갈 뿐 트랙의 크기는 그대로다. */
+.mt-switch {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	box-sizing: border-box;
+	width: 34px;
+	height: var(--monti-size-icon-lg);
+	border: 0;
+	border-radius: var(--monti-radius-full);
+	background: var(--monti-border-strong);
+	transition: var(--mt-transition);
+}
+.mt-switch::after {
+	content: "";
+	position: absolute;
+	inset: calc((var(--monti-height-control-xs) - var(--monti-size-icon-lg)) / -2) 0;
+}
+.mt-switch:where(:not([data-checked], [data-disabled], [data-readonly])):hover,
+.mt-option:where(:not([data-disabled])):hover .mt-switch:not([data-checked], [data-readonly]) {
+	background: var(--monti-fg-muted);
+}
+.mt-switch:focus-visible {
+	outline: 2px solid var(--mt-ring-color);
+	outline-offset: 2px;
+}
+.mt-switch[data-checked] {
+	background: var(--monti-bg-emphasis);
+}
+.mt-switch[data-readonly][data-checked] {
+	background: var(--monti-fg-faint);
+}
+.mt-switch[aria-invalid="true"] {
+	box-shadow: 0 0 0 2px var(--monti-fg-danger);
+}
+.mt-switch-thumb {
+	display: block;
+	width: var(--monti-size-icon-md);
+	height: var(--monti-size-icon-md);
+	border-radius: var(--monti-radius-full);
+	background: var(--monti-bg-page);
+	box-shadow: 0 0 0 1px var(--monti-border-strong);
+	transform: translateX(var(--monti-space-2));
+	transition: transform var(--monti-duration-fast) var(--monti-ease-standard);
+	pointer-events: none;
+}
+.mt-switch-thumb[data-checked] {
+	background: var(--monti-fg-on-emphasis);
+	box-shadow: none;
+	transform: translateX(calc(34px - var(--monti-size-icon-md) - var(--monti-space-2)));
+}
+
+/* 고르는 줄: 컨트롤, 말, 설명, 메모. 줄은 언제나 컨트롤 높이 단계로 선다(위아래 여백으로 높이를 만들지 않는다). */
+.mt-option {
+	--mt-h: var(--monti-height-control-md);
+	display: flex;
+	align-items: center;
+	gap: var(--monti-space-8);
+	box-sizing: border-box;
+	min-height: var(--mt-h);
+	color: var(--monti-fg-default);
+	cursor: pointer;
+}
+.mt-option[data-height="lg"] {
+	--mt-h: var(--monti-height-control-lg);
+}
+.mt-option[data-height="sm"] {
+	--mt-h: var(--monti-height-control-sm);
+}
+.mt-option[data-spread] {
+	width: 100%;
+}
+.mt-option[data-disabled] {
+	cursor: default;
+}
+.mt-option[data-disabled] .mt-option-text {
+	opacity: var(--mt-disabled-opacity);
+}
+.mt-option-text {
+	display: flex;
+	flex: 1 1 auto;
+	flex-wrap: wrap;
+	align-items: baseline;
+	column-gap: var(--monti-space-8);
+	min-width: 0;
+}
+.mt-option-description {
+	color: var(--monti-fg-subtle);
+	font-size: var(--monti-text-note-size);
+	line-height: var(--monti-text-note-line);
+}
+.mt-option-note {
+	flex-shrink: 0;
+	color: var(--monti-fg-faint);
+	font-family: var(--monti-font-mono);
+	font-size: var(--monti-text-caption-size);
+	line-height: var(--monti-text-caption-line);
+}
+
+/* 몇 개 중 하나(`Segmented`): `bg-muted` 틀(6px, 안쪽 2px) 안의 붙은 칸(4px). 고른 칸은 종이 바탕에 1px 선, 잉크 500. */
+.mt-segmented {
+	--mt-h: var(--monti-height-control-md);
+	display: flex;
+	box-sizing: border-box;
+	height: var(--mt-h);
+	padding: var(--monti-space-2);
+	border-radius: var(--monti-radius-md);
+	background: var(--monti-bg-muted);
+	font-size: var(--monti-text-note-size);
+	line-height: var(--monti-text-note-line);
+}
+.mt-segmented[data-size="sm"] {
+	--mt-h: var(--monti-height-control-sm);
+	--mt-icon: var(--monti-size-icon-xs);
+	font-size: var(--monti-text-caption-size);
+	line-height: var(--monti-text-caption-line);
+}
+.mt-segmented[data-width="fit"] {
+	width: fit-content;
+}
+.mt-segment {
+	display: inline-flex;
+	flex: 1 1 0;
+	align-items: center;
+	justify-content: center;
+	gap: var(--monti-space-6);
+	min-width: 0;
+	margin: 0;
+	padding: 0 var(--monti-space-12);
+	border: 0;
+	border-radius: var(--monti-radius-sm);
+	background: transparent;
+	color: var(--monti-fg-subtle);
+	font: inherit;
+	font-weight: var(--monti-font-weight-400);
+	white-space: nowrap;
+	cursor: pointer;
+	outline: none;
+	transition: var(--mt-transition);
+}
+.mt-segmented[data-width="fit"] .mt-segment {
+	flex: none;
+}
+.mt-segment[data-icon] {
+	flex: none;
+	width: 30px;
+	padding: 0;
+}
+.mt-segment:where(:not([data-disabled], [data-pressed])):hover {
+	color: var(--monti-fg-default);
+}
+.mt-segment:focus-visible {
+	outline: 2px solid var(--mt-ring-color);
+	outline-offset: -2px;
+}
+.mt-segment[data-pressed] {
+	background: var(--monti-bg-page);
+	box-shadow: 0 0 0 1px var(--monti-border-default);
+	color: var(--monti-fg-default);
+	font-weight: var(--monti-font-weight-500);
+	cursor: default;
+}
+.mt-segment[data-disabled] {
+	opacity: var(--mt-disabled-opacity);
+	cursor: default;
+}

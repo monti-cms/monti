@@ -1,6 +1,14 @@
 {
 	"$schema": "https://unpkg.com/knip@6/schema.json",
-	"entry": ["src/index.ts", "scripts/build-tokens.ts", "scripts/check-ai-color.ts"],
-	"project": ["src/**/*.ts", "scripts/**/*.ts"],
+	"entry": [
+		"src/index.ts",
+		"src/icons.ts",
+		"src/**/*.stories.tsx",
+		"src/**/*.test.{ts,tsx}",
+		".storybook/{main,preview}.{ts,tsx}",
+		"scripts/build-tokens.ts",
+		"scripts/check-ai-color.ts"
+	],
+	"project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts", ".storybook/**/*.{ts,tsx}"],
 	"include": ["files", "exports", "nsExports", "types", "nsTypes", "enumMembers", "duplicates"]
 }

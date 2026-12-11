@@ -1,0 +1,18 @@
+/*
+ * @monti-cms/shared-ui의 부품 스타일 전부. 앱은 이 파일 하나를 가져온다(토큰 변수도 함께 온다).
+ * 부품은 `mt-` 클래스와 `data-` 상태 속성으로만 그리고, 값은 모두 `--monti-*` 토큰 변수다.
+ */
+@import "./tokens.css";
+@import "../src/primitives/base.css";
+@import "../src/primitives/button.css";
+@import "../src/primitives/text-button.css";
+@import "../src/primitives/icon-button.css";
+@import "../src/primitives/field.css";
+@import "../src/primitives/choice.css";
+@import "../src/primitives/menu.css";
+@import "../src/primitives/tabs.css";
+@import "../src/primitives/popover.css";
+@import "../src/primitives/status.css";
+@import "../src/primitives/layout.css";
+@import "../src/primitives/text-icon.css";
+@import "../src/primitives/ai-tone.css";

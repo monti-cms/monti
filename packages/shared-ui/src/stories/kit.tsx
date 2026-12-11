@@ -1,0 +1,91 @@
+import type { ReactNode } from "react";
+
+/**
+ * 스토리 도구(배포하지 않는다). 상태 열은 `storybook-addon-pseudo-states`가 강제로 그린다:
+ * `.sb-hover` 안은 가리킨 것, `.sb-focus` 안은 키보드 포커스, `.sb-active` 안은 누르는 중이다.
+ */
+export const PSEUDO = {
+	pseudo: {
+		hover: [".sb-hover *"],
+		focusVisible: [".sb-focus *"],
+		focusWithin: [".sb-focus *"],
+		active: [".sb-active *"],
+	},
+};
+
+/** 한 상태를 스토리 전체에 강제한다. */
+export const forced = (state: "hover" | "focusVisible" | "active") => ({
+	pseudo: { [state]: true, ...(state === "focusVisible" ? { focusWithin: true } : {}) },
+});
+
+export type StateName = "rest" | "hover" | "focus" | "active" | "disabled";
+
+export const STATES: readonly { name: StateName; title: string; className?: string }[] = [
+	{ name: "rest", title: "rest" },
+	{ name: "hover", title: "hover", className: "sb-hover" },
+	{ name: "focus", title: "focus-visible", className: "sb-focus" },
+	{ name: "active", title: "pressed", className: "sb-active" },
+	{ name: "disabled", title: "disabled" },
+];
+
+/** 이름이 붙은 격자: 첫 줄은 열 이름, 줄마다 이름과 칸들. */
+export function Sheet({
+	title,
+	columns,
+	children,
+}: {
+	title?: string;
+	columns: readonly string[];
+	children: ReactNode;
+}) {
+	return (
+		<section className="sb-sheet">
+			{title && <h2 className="sb-sheet-title">{title}</h2>}
+			<div className="sb-grid" style={{ gridTemplateColumns: `160px repeat(${columns.length}, max-content)` }}>
+				<span />
+				{columns.map((column) => (
+					<span key={column} className="sb-col">
+						{column}
+					</span>
+				))}
+				{children}
+			</div>
+		</section>
+	);
+}
+
+export function Row({ name, children }: { name: string; children: ReactNode }) {
+	return (
+		<>
+			<span className="sb-name">{name}</span>
+			{children}
+		</>
+	);
+}
+
+export function Cell({ className, children }: { className?: string; children: ReactNode }) {
+	return <div className={className ? `sb-cell ${className}` : "sb-cell"}>{children}</div>;
+}
+
+/** 부품 하나를 다섯 상태(쉼, 가리킴, 포커스, 누름, 꺼짐)로 한 줄에 그린다. */
+export function StateRow({ name, render }: { name: string; render: (disabled: boolean) => ReactNode }) {
+	return (
+		<Row name={name}>
+			{STATES.map((state) => (
+				<Cell key={state.name} className={state.className}>
+					{render(state.name === "disabled")}
+				</Cell>
+			))}
+		</Row>
+	);
+}
+
+/** 세로로 쌓는 묶음(스토리 안의 여러 예). */
+export function Stack({ children, gap = 16 }: { children: ReactNode; gap?: 8 | 16 | 24 }) {
+	return <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap }}>{children}</div>;
+}
+
+/** 가로 줄. */
+export function Line({ children }: { children: ReactNode }) {
+	return <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>{children}</div>;
+}
