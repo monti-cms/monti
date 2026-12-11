@@ -1,0 +1,19 @@
+/*
+ * AI의 파랑: `tone="ai"`(어시스턴트가 한 것, 어시스턴트에게 시키는 것)만 쓴다. 파랑을 쓰는 규칙은 모두 이 파일에 있다
+ * (`tokens/ai-usage.json`이 `ai-*` 파일에만 AI 토큰을 허락한다). 가리켜도 파랑 그대로다.
+ */
+.mt-text-btn[data-tone="ai"] {
+	--mt-fg: var(--monti-fg-ai);
+	text-decoration-color: var(--monti-fg-ai);
+	&:hover {
+		--mt-fg: var(--monti-fg-ai);
+		text-decoration-color: var(--monti-fg-ai);
+	}
+}
+
+.mt-icon-btn[data-tone="ai"] {
+	--mt-fg: var(--monti-fg-ai);
+	&:hover {
+		--mt-fg: var(--monti-fg-ai);
+	}
+}

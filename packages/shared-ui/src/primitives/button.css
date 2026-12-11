@@ -1,0 +1,142 @@
+/*
+ * 알약 버튼(`Button`)과 나뉜 알약(`SplitButton`)의 반쪽.
+ * 높이는 컨트롤 높이 단계, 양옆 여백은 높이의 절반 - 2px(36 → 16, 32 → 14, 28 → 12, 24 → 10). 변형(ghost 포함)과 상태가 여백을 바꾸지 않는다.
+ * 바탕은 `--mt-bg`, 글자는 `--mt-fg`, 안쪽 선은 `--mt-edge`로만 바뀐다: 크기와 글자 자리는 어떤 상태에서도 그대로다.
+ */
+.mt-btn {
+	--mt-h: var(--monti-height-control-md);
+	--mt-bg: transparent;
+	--mt-fg: var(--monti-fg-default);
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	gap: var(--monti-space-6);
+	box-sizing: border-box;
+	height: var(--mt-h);
+	margin: 0;
+	padding-block: 0;
+	padding-inline: calc(var(--mt-h) / 2 - var(--monti-space-2));
+	border: 0;
+	border-radius: var(--monti-radius-full);
+	background: var(--mt-bg);
+	box-shadow: var(--mt-edge, 0 0 #0000);
+	color: var(--mt-fg);
+	font-family: inherit;
+	font-weight: var(--monti-font-weight-500);
+	white-space: nowrap;
+	text-decoration: none;
+	cursor: pointer;
+	user-select: none;
+	outline: none;
+	transition: var(--mt-transition);
+}
+.mt-btn:focus-visible {
+	outline: 2px solid var(--mt-ring-color);
+}
+/* 떠 있는 네모 면(대화상자, 팝오버, 떠 있는 막대) 안에서는 그릇과 같은 모양 계열: 6px. */
+[data-shape="square"] .mt-btn {
+	border-radius: var(--monti-radius-md);
+}
+
+.mt-btn[data-size="lg"] {
+	--mt-h: var(--monti-height-control-lg);
+	font-size: var(--monti-text-body-size);
+	line-height: var(--monti-text-body-line);
+}
+.mt-btn[data-size="md"] {
+	--mt-h: var(--monti-height-control-md);
+	font-size: var(--monti-text-label-size);
+	line-height: var(--monti-text-label-line);
+}
+.mt-btn:is([data-size="sm"], [data-size="xs"]) {
+	font-size: var(--monti-text-caption-size);
+	line-height: var(--monti-text-caption-line);
+}
+.mt-btn[data-size="sm"] {
+	--mt-h: var(--monti-height-control-sm);
+}
+.mt-btn[data-size="xs"] {
+	--mt-h: var(--monti-height-control-xs);
+	--mt-icon: var(--monti-size-icon-sm);
+}
+.mt-btn[data-width="full"] {
+	width: 100%;
+}
+
+/* 변형: 쉴 때 */
+.mt-btn[data-variant="primary"] {
+	--mt-bg: var(--monti-bg-emphasis);
+	--mt-fg: var(--monti-fg-on-emphasis);
+}
+.mt-btn[data-variant="secondary"] {
+	--mt-bg: var(--monti-bg-muted);
+	--mt-fg: var(--monti-fg-default);
+}
+.mt-btn[data-variant="ghost"] {
+	--mt-fg: var(--monti-fg-muted);
+}
+.mt-btn:is([data-variant="ghost-danger"], [data-variant="outline-danger"]) {
+	--mt-fg: var(--monti-fg-danger);
+}
+.mt-btn[data-variant="outline-danger"] {
+	--mt-edge: inset 0 0 0 1px var(--monti-fg-danger);
+}
+.mt-btn[data-variant="danger"] {
+	--mt-bg: var(--monti-fg-danger);
+	--mt-fg: var(--monti-fg-on-emphasis);
+}
+
+/* 가리킴과 누름: 누를 수 있는 동안만 */
+.mt-btn:where(:not([disabled], [aria-disabled="true"])):hover {
+	&:is([data-variant="primary"], [data-variant="danger"]) {
+		--mt-bg: color-mix(in srgb, var(--mt-solid) 90%, transparent);
+	}
+	&[data-variant="secondary"] {
+		--mt-bg: var(--monti-bg-selected);
+	}
+	&[data-variant="ghost"] {
+		--mt-bg: var(--monti-bg-muted);
+		--mt-fg: var(--monti-fg-default);
+	}
+	&:is([data-variant="ghost-danger"], [data-variant="outline-danger"]) {
+		--mt-bg: var(--monti-bg-danger-muted);
+	}
+}
+.mt-btn:where(:not([disabled], [aria-disabled="true"])):active {
+	&:is([data-variant="primary"], [data-variant="danger"]) {
+		--mt-bg: color-mix(in srgb, var(--mt-solid) 80%, transparent);
+	}
+	&[data-variant="secondary"] {
+		--mt-bg: var(--monti-bg-current);
+	}
+	&[data-variant="ghost"] {
+		--mt-bg: var(--monti-bg-selected);
+		--mt-fg: var(--monti-fg-default);
+	}
+	&:is([data-variant="ghost-danger"], [data-variant="outline-danger"]) {
+		--mt-bg: color-mix(in srgb, var(--monti-fg-danger) 16%, var(--monti-bg-danger-muted));
+	}
+}
+.mt-btn[data-variant="primary"] {
+	--mt-solid: var(--monti-bg-emphasis);
+}
+.mt-btn[data-variant="danger"] {
+	--mt-solid: var(--monti-fg-danger);
+}
+/* 켜진 ghost(눌린 토글, 열린 메뉴) */
+.mt-btn[data-variant="ghost"]:is([aria-pressed="true"], [aria-expanded="true"], [data-popup-open]) {
+	--mt-bg: var(--monti-bg-selected);
+	--mt-fg: var(--monti-fg-default);
+}
+
+/* 누를 수 없음: 흐리게(.45). 일하는 중은 흐리지 않고 채움을 지킨다. */
+.mt-btn:is([disabled], [aria-disabled="true"]) {
+	cursor: default;
+}
+.mt-btn:is([disabled], [aria-disabled="true"]):not([data-loading]) {
+	opacity: var(--mt-disabled-opacity);
+}
+.mt-btn[data-loading] {
+	cursor: not-allowed;
+}

@@ -1,0 +1,122 @@
+/*
+ * 아이콘 버튼(`IconButton`): 정사각 상자에 아이콘 하나. 쉴 때 바탕이 없고, 가리키면 `bg-selected`, 누르면 `bg-current`.
+ * 켜진 토글과 열린 메뉴는 `bg-selected`를 지킨다(어두운 테마에서는 안쪽 1px `border-emphasis`를 더한다). 상자 크기는 어떤 상태에서도 같다.
+ */
+.mt-icon-btn {
+	--mt-size: var(--monti-height-control-md);
+	--mt-bg: transparent;
+	--mt-fg: var(--monti-fg-muted);
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: var(--mt-size);
+	height: var(--mt-size);
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--monti-radius-full);
+	background: var(--mt-bg);
+	box-shadow: var(--mt-edge, 0 0 #0000);
+	color: var(--mt-fg);
+	cursor: pointer;
+	outline: none;
+	transition: var(--mt-transition);
+}
+[data-shape="square"] .mt-icon-btn {
+	border-radius: var(--monti-radius-md);
+}
+.mt-icon-btn[data-size="sm"] {
+	--mt-size: var(--monti-height-control-sm);
+}
+.mt-icon-btn[data-size="xs"] {
+	--mt-size: var(--monti-height-control-xs);
+	--mt-icon: var(--monti-size-icon-sm);
+	border-radius: var(--monti-radius-sm);
+}
+.mt-icon-btn:focus-visible {
+	outline: 2px solid var(--mt-ring-color);
+}
+.mt-icon-btn[data-tone="quiet"] {
+	--mt-fg: var(--monti-fg-faint);
+}
+.mt-icon-btn[data-tone="danger"] {
+	--mt-fg: var(--monti-fg-danger);
+}
+.mt-icon-btn[data-variant="primary"] {
+	--mt-bg: var(--monti-bg-emphasis);
+	--mt-fg: var(--monti-fg-on-emphasis);
+}
+
+.mt-icon-btn:where(:not([disabled], [aria-disabled="true"])) {
+	&:hover {
+		--mt-bg: var(--monti-bg-selected);
+		--mt-fg: var(--monti-fg-default);
+	}
+	&:active {
+		--mt-bg: var(--monti-bg-current);
+	}
+	&[data-tone="danger"]:is(:hover, :active) {
+		--mt-bg: var(--monti-bg-danger-muted);
+		--mt-fg: var(--monti-fg-danger);
+	}
+	&[data-variant="primary"]:hover {
+		--mt-bg: color-mix(in srgb, var(--monti-bg-emphasis) 90%, transparent);
+		--mt-fg: var(--monti-fg-on-emphasis);
+	}
+	&[data-variant="primary"]:active {
+		--mt-bg: color-mix(in srgb, var(--monti-bg-emphasis) 80%, transparent);
+	}
+}
+.mt-icon-btn[data-variant="ghost"]:is([aria-pressed="true"], [aria-expanded="true"], [data-popup-open]) {
+	--mt-bg: var(--monti-bg-selected);
+	--mt-fg: var(--monti-fg-default);
+}
+:where([data-theme="dark"], .dark) .mt-icon-btn[aria-pressed="true"]:not(:focus-visible) {
+	--mt-edge: inset 0 0 0 1px var(--monti-border-emphasis);
+}
+.mt-icon-btn:is([disabled], [aria-disabled="true"]) {
+	opacity: var(--mt-disabled-opacity);
+	cursor: default;
+}
+
+/* 툴팁: 검은 바탕의 작은 이름표. 포인터를 받지 않는다. */
+.mt-tooltip-positioner {
+	z-index: 50;
+	pointer-events: none;
+}
+.mt-tooltip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--monti-space-6);
+	padding: var(--monti-space-4) var(--monti-space-8);
+	border-radius: var(--monti-radius-md);
+	background: var(--monti-bg-emphasis);
+	box-shadow: var(--monti-shadow-floating);
+	color: var(--monti-fg-on-emphasis);
+	white-space: nowrap;
+	pointer-events: none;
+	transform-origin: var(--transform-origin);
+	transition:
+		opacity var(--monti-duration-fast) var(--monti-ease-standard),
+		transform var(--monti-duration-fast) var(--monti-ease-standard);
+}
+.mt-tooltip:is([data-starting-style], [data-ending-style]) {
+	opacity: 0;
+	transform: scale(0.96);
+}
+.mt-tooltip .mt-kbd {
+	color: inherit;
+	opacity: 0.7;
+}
+
+/* 단축키 표시: 흐린 mono 11. */
+.mt-kbd {
+	font-family: var(--monti-font-mono);
+	font-size: var(--monti-text-micro-size);
+	line-height: var(--monti-text-micro-line);
+	font-weight: var(--monti-font-weight-400);
+	color: var(--monti-fg-subtle);
+	white-space: nowrap;
+}
