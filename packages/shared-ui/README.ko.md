@@ -35,7 +35,7 @@ cssVar("bg-page"); // "var(--monti-bg-page)"
 
 앱에서 `@monti-cms/shared-ui/components.css`를 한 번 가져오고 의미를 담은 부품 속성을 쓴다. 머리 없는 상호작용은 Base UI로 처리하고, 일반 `mt-` CSS는 토큰 변수만 쓴다. 공개 API는 `className`이나 `style`을 받지 않는다.
 
-현재 기본 부품에는 버튼, 필드, 선택 컨트롤, 메뉴, 탭, 툴팁과 이들을 받치는 작은 부품이 있다. Storybook과 happy-dom을 쓰는 Vitest 동작 테스트도 이 패키지에 있다.
+현재 기본 부품에는 버튼, 필드, 선택 컨트롤, 메뉴, 탭, 팝오버, 상태 부품, 툴팁과 이들을 받치는 작은 부품이 있다. Storybook과 happy-dom을 쓰는 Vitest 동작 테스트도 이 패키지에 있다.
 
 ## 글자
 
