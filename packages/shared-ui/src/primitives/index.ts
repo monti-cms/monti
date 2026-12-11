@@ -15,6 +15,7 @@ export {
 } from "./choice.tsx";
 export { Count, type CountProps } from "./count.tsx";
 export { CutText, type CutTextProps } from "./cut-text.tsx";
+export { EntryStatus, type EntryStatusKind, type EntryStatusProps } from "./entry-status.tsx";
 export { ErrorBox, type ErrorBoxProps } from "./error-box.tsx";
 export { ErrorNote, type ErrorNoteProps } from "./error-note.tsx";
 export { Field, type FieldProps, Label, type LabelProps } from "./field.tsx";
@@ -47,6 +48,7 @@ export {
 	Stack,
 	type StackProps,
 } from "./layout.tsx";
+export { type LocaleCode, LocaleCodes, type LocaleCodesProps } from "./locale-codes.tsx";
 export {
 	DropdownMenu,
 	type DropdownMenuProps,
@@ -75,7 +77,7 @@ export {
 } from "./popover.tsx";
 export { Progress, type ProgressProps } from "./progress.tsx";
 export { ResizeHandle, type ResizeHandleProps, useResizableWidth } from "./resize-handle.tsx";
-export { SearchBox, type SearchBoxProps } from "./search-box.tsx";
+export { SearchBox, type SearchBoxProps, type SearchChoice } from "./search-box.tsx";
 export { Segmented, type SegmentedItem, type SegmentedProps } from "./segmented.tsx";
 export { Select, type SelectItem, type SelectProps } from "./select.tsx";
 export { Separator, type SeparatorProps } from "./separator.tsx";

@@ -1,0 +1,30 @@
+/*
+ * 목록의 언어 칸(`LocaleCodes`): mono 캡션의 코드, 사이 " · ", 세기만 한 언어는 "+N". 바뀐 언어는 코드 뒤 2px에 6px 경고 표시색 점.
+ * 칸의 내용은 행의 링크 위에 서서 포인터가 닿고(툴팁), 눌러도 행이 열린다(`TableRow`).
+ */
+.mt-locale-codes {
+	position: relative;
+	z-index: 1;
+	display: block;
+	min-width: 0;
+	overflow: hidden;
+	color: var(--monti-fg-muted);
+	font-family: var(--monti-font-mono);
+	font-size: var(--monti-text-caption-size);
+	line-height: var(--monti-text-body-line);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.mt-locale-codes-unit {
+	position: absolute;
+	visibility: hidden;
+}
+.mt-locale-codes-dot {
+	display: inline-block;
+	width: 6px;
+	height: 6px;
+	margin-inline-start: var(--monti-space-2);
+	border-radius: var(--monti-radius-full);
+	background: var(--monti-bg-warning-emphasis);
+	vertical-align: 0.15em;
+}

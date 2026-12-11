@@ -13,6 +13,8 @@
 @import "../src/primitives/tabs.css";
 @import "../src/primitives/popover.css";
 @import "../src/primitives/status.css";
+@import "../src/primitives/entry-status.css";
+@import "../src/primitives/locale-codes.css";
 @import "../src/primitives/layout.css";
 @import "../src/primitives/text-icon.css";
 @import "../src/primitives/cut-text.css";

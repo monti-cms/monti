@@ -1,0 +1,49 @@
+/*
+ * 글의 상태(`EntryStatus`): 7px 표시와 이름. 발행됨은 채운 점(success), 바뀜은 경고 표시색의 채운 점(이름은 경고 글자색), 초안은 1.5px 빈 고리.
+ * `quiet`(목록의 상태 열)는 이름이 `fg-subtle` 보통 굵기이고 표시만 제 색이다. 이름은 칸이 좁으면 "…"로 잘리고 표시는 남는다.
+ */
+.mt-entry-status {
+	display: inline-flex;
+	max-width: 100%;
+	min-width: 0;
+	align-items: center;
+	gap: var(--monti-space-6);
+	vertical-align: middle;
+	font-size: var(--monti-text-label-size);
+	line-height: var(--monti-text-label-line);
+	font-weight: var(--monti-text-label-weight);
+	white-space: nowrap;
+}
+.mt-entry-status[data-status="published"] {
+	color: var(--monti-fg-success);
+}
+.mt-entry-status[data-status="changed"] {
+	color: var(--monti-fg-warning);
+}
+.mt-entry-status[data-status="draft"] {
+	color: var(--monti-fg-muted);
+}
+.mt-entry-status-mark {
+	box-sizing: border-box;
+	flex: 0 0 auto;
+	width: 7px;
+	height: 7px;
+	border-radius: var(--monti-radius-full);
+	background: currentColor;
+}
+.mt-entry-status[data-status="changed"] > .mt-entry-status-mark {
+	background: var(--monti-bg-warning-emphasis);
+}
+.mt-entry-status[data-status="draft"] > .mt-entry-status-mark {
+	border: 1.5px solid currentColor;
+	background: transparent;
+}
+.mt-entry-status-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.mt-entry-status[data-quiet] > .mt-entry-status-name {
+	color: var(--monti-fg-subtle);
+	font-weight: var(--monti-font-weight-400);
+}
