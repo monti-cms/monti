@@ -3,8 +3,8 @@
 	"private": true,
 	"license": "MIT",
 	"scripts": {
-		"test": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --filter @monti-cms/transfer --filter @monti-cms/shared-ui --filter @monti-cms/admin --fail-if-no-match test",
-		"typecheck": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --filter @monti-cms/transfer --filter @monti-cms/shared-ui --filter @monti-cms/admin --fail-if-no-match exec tsc --noEmit",
+		"test": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --filter @monti-cms/transfer --filter @monti-cms/shared-ui --filter @monti-cms/ui --filter @monti-cms/admin --fail-if-no-match test",
+		"typecheck": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --filter @monti-cms/transfer --filter @monti-cms/shared-ui --filter @monti-cms/ui --filter @monti-cms/admin --fail-if-no-match exec tsc --noEmit",
 		"lint": "pnpm exec biome check . && pnpm lint:secrets && pnpm lint:deps && pnpm lint:unused && pnpm lint:dup && pnpm lint:tokens",
 		"lint:secrets": "secretlint \"packages/**\" \"scripts/**\"",
 		"lint:deps": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --filter @monti-cms/transfer --filter @monti-cms/shared-ui --filter @monti-cms/admin --fail-if-no-match lint:deps",

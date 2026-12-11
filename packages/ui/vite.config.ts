@@ -1,0 +1,10 @@
+import { defineConfig } from "vite";
+
+// 라이브러리로 묶는다. 짝 패키지(react, shared-ui, base-ui, lucide)는 묶지 않는다.
+export default defineConfig({
+	build: {
+		lib: { entry: "src/index.ts", formats: ["es"], fileName: "index" },
+		rollupOptions: { external: [/^react($|\/)/, /^react-dom($|\/)/, /^@base-ui\//, /^@monti-cms\//, /^lucide-react$/] },
+		sourcemap: true,
+	},
+});
