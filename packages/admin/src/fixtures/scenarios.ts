@@ -30,7 +30,7 @@ export interface Fixtures {
 }
 
 /** 데모의 "지금": 2026-12-11 09:41 KST. 데모 시각은 모두 이보다 앞이다. */
-const FIXTURE_NOW = new Date(Date.UTC(2026, 11, 11, 0, 41));
+export const FIXTURE_NOW = new Date(Date.UTC(2026, 11, 11, 0, 41));
 
 const HOUR = 3_600_000;
 const before = (hours: number) => new Date(FIXTURE_NOW.getTime() - hours * HOUR);
@@ -274,7 +274,7 @@ function extremeFixtures(): Fixtures {
 			collection: "posts",
 			age: index * 0.7 + 1,
 			slug: index === 0 ? longSlug : index === 1 ? null : `post-${index + 1}`,
-			folder: index % 50 === 0 ? idOf(2, ((index / 50) % 6) + 1) : null,
+			folder: index % 50 === 25 ? idOf(2, (((index - 25) / 50) % 6) + 1) : null,
 			locales: index === 2 ? mixed : { ko: STATES[index % 4], ...(index % 4 === 0 ? { en: "draft" } : {}) },
 			fields: {
 				title: index === 0 ? longTitle : index === 1 ? "" : `${POST_TITLES[index % POST_TITLES.length]} ${index + 1}`,

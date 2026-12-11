@@ -17,6 +17,13 @@ describe("주소 검색 값", () => {
 		expect(listSearch.parse({ page: "2.5", q: "x".repeat(201) })).toEqual({});
 	});
 
+	it("목록: 정렬 · 찾을 곳 · 날짜 · 관계 거르기를 남기고 모르는 열은 버린다", () => {
+		expect(
+			listSearch.parse({ sort: "title", order: "asc", in: "slug", scope: "all", date: "7d", rel: { tags: "t1" } }),
+		).toEqual({ sort: "title", order: "asc", in: "slug", scope: "all", date: "7d", rel: { tags: "t1" } });
+		expect(listSearch.parse({ sort: "tags", order: "up", in: "fields", date: "1y", rel: "x" })).toEqual({});
+	});
+
 	it("글 · 미디어 · 설정 탭", () => {
 		expect(entrySearch.parse({ locale: "ja", extra: 1 })).toEqual({ locale: "ja" });
 		expect(mediaSearch.parse({ folder: "f", file: "" })).toEqual({ folder: "f" });

@@ -6,7 +6,9 @@ import {
 	Outlet,
 	redirect,
 	useLocation,
+	useNavigate,
 	useParams,
+	useSearch,
 } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMessages } from "../i18n/i18n.tsx";
@@ -15,13 +17,19 @@ import { SignInView } from "../screens/sign-in/view.tsx";
 import { usePref } from "../settings/prefs.ts";
 import { collectionRows, useFixtures } from "./demo.tsx";
 import { AdminFrameView, type Place } from "./frame-view.tsx";
+import { ListDemo } from "./list-demo.tsx";
 import { entrySearch, listSearch, mediaSearch, settingsTab } from "./search.ts";
 
 // 해시 주소의 화면들(plan §3.5). 화면이 아직 없는 곳은 자리(PlaceholderView)만 있다.
 
-function placeOf(pathname: string): Place | undefined {
-	const [first, second] = pathname.split("/").filter(Boolean);
-	if (first === "c" && second !== undefined) return { kind: "collection", collection: decodeURIComponent(second) };
+function placeOf(pathname: string, folder: unknown): Place | undefined {
+	const [first, second, third] = pathname.split("/").filter(Boolean);
+	if (first === "c" && second !== undefined)
+		return {
+			kind: "collection",
+			collection: decodeURIComponent(second),
+			folder: third === undefined && typeof folder === "string" ? folder : undefined,
+		};
 	if (first === "media" || first === "trash" || first === "settings") return { kind: first };
 	if (first === "tools") return { kind: "tools" };
 	return undefined;
@@ -30,15 +38,16 @@ function placeOf(pathname: string): Place | undefined {
 /** 틀의 데모 컨테이너: fixture에서 사이드바를 채우고, 개인 설정에서 화면 모드를 읽는다. */
 function FrameRoute() {
 	const fixtures = useFixtures();
-	const { pathname } = useLocation();
+	const { pathname, search } = useLocation();
+	const place = placeOf(pathname, (search as { folder?: unknown }).folder);
 	const [screenMode, setScreenMode] = usePref("screenMode");
 	const [rail, setRail] = useState(false);
 	return (
 		<AdminFrameView
 			siteName={fixtures.siteName}
-			collections={collectionRows(fixtures)}
+			collections={collectionRows(fixtures, place?.kind === "collection" ? place.collection : undefined)}
 			trashCount={fixtures.trash.length}
-			place={placeOf(pathname)}
+			place={place}
 			rail={rail}
 			onRailChange={setRail}
 			screenMode={screenMode}
@@ -80,8 +89,24 @@ const collection = createRoute({
 	validateSearch: listSearch,
 	component: function CollectionRoute() {
 		const { collection: name } = useParams({ from: "/frame/c/$collection" });
-		const label = useFixtures().schema.collections[name]?.label ?? name;
-		return <Placeholder title={label} />;
+		const search = useSearch({ from: "/frame/c/$collection" });
+		const navigate = useNavigate();
+		const known = useFixtures().schema.collections[name] !== undefined;
+		if (!known) return <Placeholder title={name} />;
+		const base = `#/c/${encodeURIComponent(name)}`;
+		return (
+			<ListDemo
+				key={name}
+				collection={name}
+				state={search}
+				onState={(next) =>
+					navigate({ to: "/c/$collection", params: { collection: name }, search: next, replace: true })
+				}
+				entryHref={(id) => `${base}/${encodeURIComponent(id)}`}
+				folderHref={(id) => (id === null ? base : `${base}?folder=${encodeURIComponent(id)}`)}
+				onNew={() => navigate({ to: "/c/$collection/$id", params: { collection: name, id: "new" } })}
+			/>
+		);
 	},
 });
 

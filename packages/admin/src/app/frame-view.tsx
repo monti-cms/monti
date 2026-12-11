@@ -4,12 +4,20 @@ import type { ReactNode } from "react";
 import { useMessages } from "../i18n/i18n.tsx";
 
 /** 사이드바에서 지금 있는 곳. */
-export type Place = { kind: "collection"; collection: string } | { kind: "media" | "trash" | "tools" | "settings" };
+export type Place =
+	| { kind: "collection"; collection: string; folder?: string }
+	| { kind: "media" | "trash" | "tools" | "settings" };
 
 export interface AdminFrameViewProps {
 	siteName: string;
 	/** 스키마의 컬렉션: 이름, 보이는 이름, 글 수. */
-	collections: readonly { name: string; label: string; count: number }[];
+	collections: readonly {
+		name: string;
+		label: string;
+		count: number;
+		/** 연 컬렉션의 폴더 트리(깊이 1부터, 이름순). 폴더 행은 그 폴더의 목록으로 간다. */
+		folders?: readonly { id: string; name: string; depth: number }[];
+	}[];
 	trashCount: number;
 	place?: Place;
 	rail: boolean;
@@ -64,16 +72,32 @@ export function AdminFrameView({
 					foot={<SidebarScreenMode value={screenMode} onValueChange={onScreenModeChange} />}
 				>
 					<SidebarGroup label={t.content}>
-						{collections.map((collection) => (
-							<SidebarItem
-								key={collection.name}
-								icon={<Document />}
-								label={collection.label}
-								end={collection.count || undefined}
-								current={place?.kind === "collection" && place.collection === collection.name}
-								href={`#/c/${encodeURIComponent(collection.name)}`}
-							/>
-						))}
+						{collections.map((collection) => {
+							const here = place?.kind === "collection" && place.collection === collection.name;
+							const href = `#/c/${encodeURIComponent(collection.name)}`;
+							return (
+								<SidebarItem
+									key={collection.name}
+									icon={<Document />}
+									label={collection.label}
+									end={collection.count || undefined}
+									current={here && place.folder === undefined}
+									href={href}
+								>
+									{collection.folders && collection.folders.length > 0
+										? collection.folders.map((folder) => (
+												<SidebarItem
+													key={folder.id}
+													label={folder.name}
+													depth={Math.min(folder.depth, 4) as 1 | 2 | 3 | 4}
+													current={here && place.folder === folder.id}
+													href={`${href}?folder=${encodeURIComponent(folder.id)}`}
+												/>
+											))
+										: undefined}
+								</SidebarItem>
+							);
+						})}
 						<SidebarItem icon={<Image />} label={t.media} current={at("media")} href="#/media" />
 					</SidebarGroup>
 				</Sidebar>

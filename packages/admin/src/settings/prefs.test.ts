@@ -8,6 +8,13 @@ describe("개인 설정", () => {
 		expect(readPref("language")).toBe("ko");
 		expect(readPref("listView")).toEqual({ pageSize: 50, mediaLayout: "grid" });
 		expect(readPref("recentModels")).toEqual([]);
+		expect(readPref("listColumns")).toEqual({});
+	});
+
+	it("목록의 열은 컬렉션마다 남고, 범위 밖 너비는 저장하지 않는다", () => {
+		writePref("listColumns", { posts: { shown: ["status", "title"], widths: { status: 140 } } });
+		expect(readPref("listColumns").posts).toEqual({ shown: ["status", "title"], widths: { status: 140 } });
+		expect(() => writePref("listColumns", { posts: { shown: null, widths: { status: 20 } } })).toThrow();
 	});
 
 	it("monti.admin. 앞머리로 저장하고 다시 읽는다", () => {
