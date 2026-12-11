@@ -4,6 +4,9 @@
 		"src/index.ts",
 		"src/screen-mode.ts",
 		"src/main.tsx",
+		// 화면과 스토리가 쓰는 데이터 층의 출구: 다음 단계의 화면이 여기서 가져온다.
+		"src/data/index.ts",
+		"src/data/fixture/index.ts",
 		"src/**/*.stories.tsx",
 		"src/**/*.test.{ts,tsx}",
 		".storybook/{main,preview}.{ts,tsx}"
