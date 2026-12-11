@@ -1,8 +1,10 @@
-import type { ErrorCode, Monti } from "@monti-cms/core";
+import type { Monti } from "@monti-cms/core";
+
+export type { Doc, ErrorCode, PublicationState } from "@monti-cms/core";
 
 /**
- * 관리자가 쓰는 core의 모양(plan §3.4): `Monti`에서 리소스만 골라 낸다. 어댑터(`fixtureCore`, `httpCore`)는 이 모양 그대로다:
- * 같은 키 경로, 같은 시그니처. 화면은 이 타입만 본다.
+ * 화면이 받는 값의 타입은 core에서만 뽑는다(plan §3.4): `Monti`에서 리소스만 골라 낸 모양. 복사한 타입은 없다:
+ * core가 바뀌면 fixture와 화면 props가 컴파일 오류를 낸다.
  */
 export type Core = Pick<
 	Monti,
@@ -50,26 +52,3 @@ export type TranslationStatus = Out<"translationStatus", "get">;
 export type TranslationCount = Out<"translationStatus", "list">[number];
 export type SessionState = Out<"session", "get">;
 export type SiteConfig = Out<"config", "get">;
-
-/**
- * 어댑터가 던지는 실패: core의 `MontiError`와 같은 `code`(`BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`).
- * core의 런타임(`MontiError` 클래스)은 서버 코드라 브라우저에 싣지 않고, 같은 모양을 여기서 만든다.
- */
-export class CoreError extends Error {
-	readonly code: ErrorCode;
-	readonly details?: unknown;
-
-	constructor(code: ErrorCode, message: string, details?: unknown) {
-		super(message);
-		this.name = "CoreError";
-		this.code = code;
-		this.details = details;
-	}
-}
-
-/** `error`가 core의 실패 코드를 가졌으면 그 코드. 네트워크 실패처럼 코드가 없으면 undefined. */
-export function errorCodeOf(error: unknown): ErrorCode | undefined {
-	const code = (error as { code?: unknown } | null)?.code;
-	const known: readonly string[] = ["BAD_REQUEST", "UNAUTHORIZED", "FORBIDDEN", "NOT_FOUND", "CONFLICT"];
-	return typeof code === "string" && known.includes(code) ? (code as ErrorCode) : undefined;
-}

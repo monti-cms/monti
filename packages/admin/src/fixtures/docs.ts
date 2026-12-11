@@ -82,7 +82,7 @@ export function richDoc(mediaId: string): Doc {
 					],
 				},
 			},
-			{ id: "fn1", type: "footnote", children: [paragraph(text("각주의 말입니다."))] },
+			{ id: "fn1", type: "footnote", content: [text("각주의 말입니다.")] },
 		],
 	};
 }

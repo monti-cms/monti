@@ -2,7 +2,7 @@
 	"name": "@monti-cms/admin",
 	"version": "0.2.0-next.16",
 	"private": true,
-	"description": "Monti's admin app: screens built from @monti-cms/shared-ui over a data layer typed by @monti-cms/core",
+	"description": "Monti's admin screens: views built from @monti-cms/shared-ui, fed typed fixture data (types from @monti-cms/core)",
 	"license": "MIT",
 	"type": "module",
 	"exports": {
@@ -28,7 +28,6 @@
 		"@monti-cms/core": "workspace:*",
 		"@monti-cms/render": "workspace:*",
 		"@monti-cms/shared-ui": "workspace:*",
-		"@tanstack/react-query": "^5.108.7",
 		"@tanstack/react-router": "^1.171.0",
 		"zod": "^4.6.7"
 	},

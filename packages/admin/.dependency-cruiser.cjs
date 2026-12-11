@@ -37,11 +37,11 @@ module.exports = {
 			to: { path: "node_modules/(@radix-ui|radix-ui|shadcn)" },
 		},
 		{
-			name: "screens-see-the-data-layer-only",
-			comment: "Screens reach core through src/data (hooks and types), never through an adapter directly.",
+			name: "views-take-props",
+			comment: "A view draws its typed props only: the demo container (or a story) feeds it the fixtures.",
 			severity: "error",
-			from: { path: "^src/(screens|app)/" },
-			to: { path: "^src/data/(fixture|http)/" },
+			from: { path: "(^src/screens/[^/]+/view\\.tsx$|^src/app/frame-view\\.tsx$)" },
+			to: { path: "^src/fixtures/" },
 		},
 		{
 			name: "runtime-imports-no-tests",
