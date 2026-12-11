@@ -17,7 +17,7 @@ export interface SegmentedProps<T extends string> {
 	onValueChange: (value: T) => void;
 	/** `md` 32px · 13px(기본), `sm` 28px · 12px(필터 줄, 좁은 패널). */
 	size?: "md" | "sm";
-	/** `full`(기본)은 칸이 폭을 나눠 가지고, `fit`은 칸들만큼. */
+	/** `full`은 칸이 폭을 나눠 가지고, `fit`은 칸들만큼. 없으면 글자 칸은 `full`, 아이콘만 든 칸은 `fit`이다. */
 	width?: "full" | "fit";
 	/** 묶음의 화면 읽기 이름. */
 	label: string;
@@ -30,7 +30,7 @@ export function Segmented<T extends string>({
 	value,
 	onValueChange,
 	size = "md",
-	width = "full",
+	width,
 	label,
 	disabled,
 }: SegmentedProps<T>) {
@@ -38,7 +38,7 @@ export function Segmented<T extends string>({
 		<BaseToggleGroup
 			className="mt-segmented"
 			data-size={size}
-			data-width={items.every((item) => item.icon !== undefined) ? "fit" : width}
+			data-width={width ?? (items.every((item) => item.icon !== undefined) ? "fit" : "full")}
 			aria-label={label}
 			disabled={disabled}
 			value={value === null ? [] : [value]}

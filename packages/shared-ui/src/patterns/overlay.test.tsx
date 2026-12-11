@@ -104,11 +104,9 @@ describe("Sheet", () => {
 	it("머리의 ×로 닫히고, closable={false}이면 ×가 없다", async () => {
 		const onOpenChange = vi.fn();
 		const view = mount(
-			<>
-				<Sheet defaultOpen title="필드 추가" of="노트" onOpenChange={onOpenChange}>
-					<Input aria-label="식별자" />
-				</Sheet>
-			</>,
+			<Sheet defaultOpen title="필드 추가" of="노트" onOpenChange={onOpenChange}>
+				<Input aria-label="식별자" />
+			</Sheet>,
 		);
 		cleanup = view.unmount;
 		await settle();

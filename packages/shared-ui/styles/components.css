@@ -30,4 +30,8 @@
 @import "../src/patterns/description-list.css";
 @import "../src/patterns/property-group.css";
 @import "../src/patterns/overlay.css";
+@import "../src/patterns/nav-link.css";
+@import "../src/patterns/sidebar.css";
+@import "../src/layout/side-panel.css";
+@import "../src/layout/frame.css";
 @import "../src/primitives/ai-tone.css";

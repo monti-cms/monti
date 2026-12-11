@@ -33,6 +33,16 @@ export interface UiLabels {
 	pages: string;
 	/** 대화상자와 시트의 "취소". */
 	cancel: string;
+	/** 사이드바를 레일로 접기. */
+	collapse: string;
+	/** 레일을 사이드바로 펼치기. */
+	expand: string;
+	/** 화면 모드: 시스템을 따름, 밝게, 어둡게. */
+	themeSystem: string;
+	themeLight: string;
+	themeDark: string;
+	/** 화면 모드 고르기 전체의 이름. */
+	theme: string;
 }
 
 export const DEFAULT_UI_LABELS: UiLabels = {
@@ -50,6 +60,12 @@ export const DEFAULT_UI_LABELS: UiLabels = {
 	next: "Next",
 	pages: "Pages",
 	cancel: "Cancel",
+	collapse: "Collapse sidebar",
+	expand: "Expand sidebar",
+	themeSystem: "System",
+	themeLight: "Light",
+	themeDark: "Dark",
+	theme: "Theme",
 };
 
 const UiLabelsContext = createContext<UiLabels>(DEFAULT_UI_LABELS);

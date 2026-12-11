@@ -10,6 +10,7 @@ export {
 export { Empty, type EmptyProps, EmptyStep, type EmptyStepProps } from "./empty.tsx";
 export { FilterButton, type FilterButtonProps, FilterChip, type FilterChipProps, type FilterSort } from "./filter.tsx";
 export { ListSection, type ListSectionProps, ListSectionRow, type ListSectionRowProps } from "./list-section.tsx";
+export { NavLink, type NavLinkProps } from "./nav-link.tsx";
 export {
 	AlertDialog,
 	type AlertDialogProps,
@@ -41,6 +42,15 @@ export {
 export { PropertyGroup, type PropertyGroupProps } from "./property-group.tsx";
 export { Section, type SectionProps } from "./section.tsx";
 export { SettingRow, type SettingRowProps } from "./setting-row.tsx";
+export {
+	type ScreenMode,
+	Sidebar,
+	SidebarGroup,
+	SidebarItem,
+	type SidebarItemProps,
+	type SidebarProps,
+	SidebarScreenMode,
+} from "./sidebar.tsx";
 export {
 	ColumnHeader,
 	type ColumnHeaderProps,

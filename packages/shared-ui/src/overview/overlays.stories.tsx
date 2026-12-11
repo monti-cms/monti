@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { TrashCan } from "../icons.ts";
+import { PropertyPanel, SidePanel } from "../layout/side-panel.tsx";
 import { AlertDialog, Dialog, DialogFormFooter, OverlayStage, Sheet, SheetSection } from "../patterns/overlay.tsx";
+import { PropertyGroup } from "../patterns/property-group.tsx";
 import { Button } from "../primitives/button.tsx";
 import { Switch } from "../primitives/choice.tsx";
 import { Field } from "../primitives/field.tsx";
@@ -127,6 +129,37 @@ export const Overview: Story = {
 						))}
 					</Sheet>
 				</OverlayStage>
+			</Board>
+			<Board title="사이드 패널" columns={3}>
+				<div style={{ height: 420, display: "flex", justifyContent: "flex-end" }}>
+					<SidePanel title="cover.jpg" label="파일" onClose={() => {}} footer={<Button variant="primary">저장</Button>}>
+						<Field label="대체 텍스트">
+							<Input defaultValue="봄의 첫 산책길" />
+						</Field>
+					</SidePanel>
+				</div>
+				<div style={{ height: 420, display: "flex", justifyContent: "flex-end" }}>
+					<PropertyPanel
+						label="속성"
+						value="props"
+						onValueChange={() => {}}
+						tabs={[
+							{ value: "props", label: "속성" },
+							{ value: "seo", label: "검색 노출", dot: "warning", dotLabel: "저장하지 않은 변경" },
+						]}
+					>
+						<PropertyGroup title="발행">
+							<Field label="주소">
+								<Input defaultValue="/posts/first-spring" />
+							</Field>
+						</PropertyGroup>
+					</PropertyPanel>
+				</div>
+				<div style={{ height: 420, display: "flex", justifyContent: "flex-end" }}>
+					<SidePanel title={LONG_TITLE} label="긴 제목" onClose={() => {}}>
+						<p>{LONG_SLUG}</p>
+					</SidePanel>
+				</div>
 			</Board>
 		</UiLabelsProvider>
 	),

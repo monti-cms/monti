@@ -292,6 +292,10 @@
 	width: 30px;
 	padding: 0;
 }
+.mt-segmented[data-width="full"] .mt-segment[data-icon] {
+	flex: 1 1 0;
+	width: auto;
+}
 .mt-segment:where(:not([data-disabled], [data-pressed])):hover {
 	color: var(--monti-fg-default);
 }
