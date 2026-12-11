@@ -178,6 +178,11 @@
 	gap: var(--monti-space-4);
 	min-width: 0;
 }
+/* Stacked form controls share the label and note start line. Inline/panel fields
+   outside FormField keep the ordinary 8px control inset. */
+.mt-form-field > .mt-field {
+	padding-inline: 0 var(--monti-space-4);
+}
 .mt-form-field-label {
 	display: flex;
 	align-items: center;

@@ -31,14 +31,14 @@ function Line({
 		<Row name={name}>
 			{STATES.map((state) => (
 				<Cell key={state.name} className={state.className}>
-					<div style={{ width: 180 }}>{draw({ disabled: state.name === "disabled" })}</div>
+					<div style={{ width: 150 }}>{draw({ disabled: state.name === "disabled" })}</div>
 				</Cell>
 			))}
 			<Cell>
-				<div style={{ width: 180 }}>{draw({ invalid: true })}</div>
+				<div style={{ width: 150 }}>{draw({ invalid: true })}</div>
 			</Cell>
 			<Cell>
-				<div style={{ width: 180 }}>{draw({ empty: true })}</div>
+				<div style={{ width: 150 }}>{draw({ empty: true })}</div>
 			</Cell>
 		</Row>
 	);
@@ -132,7 +132,7 @@ export const Overview: Story = {
 					<Cell>
 						<div style={{ width: 200 }}>
 							<Field label="비밀번호" description="10자 이상" required>
-								<SecretInput kind="password" />
+								<SecretInput kind="password" placeholder="비밀번호" />
 							</Field>
 						</div>
 					</Cell>
