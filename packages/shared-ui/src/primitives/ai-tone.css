@@ -31,3 +31,13 @@
 .mt-select[data-tone="ai"]:focus-visible {
 	--mt-line-width: 2px;
 }
+
+/* 어시스턴트가 고른 선택: 같은 표시의 파란색. */
+.mt-checkbox[data-tone="ai"]:is([data-checked], [data-indeterminate]),
+.mt-radio[data-tone="ai"][data-checked] {
+	border-color: var(--monti-fg-ai);
+	background: var(--monti-fg-ai);
+}
+.mt-switch[data-tone="ai"][data-checked] {
+	background: var(--monti-fg-ai);
+}

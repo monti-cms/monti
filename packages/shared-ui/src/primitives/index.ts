@@ -1,6 +1,16 @@
 export { Button, type ButtonProps, type ButtonVariant, type ControlSize } from "./button.tsx";
 export { Caret } from "./caret.tsx";
 export { CheckBox, CheckMark } from "./check-mark.tsx";
+export {
+	Checkbox,
+	type CheckboxProps,
+	type OptionHeight,
+	RadioGroup,
+	type RadioGroupProps,
+	type RadioItem,
+	Switch,
+	type SwitchProps,
+} from "./choice.tsx";
 export { Field, type FieldProps, Label, type LabelProps } from "./field.tsx";
 export {
 	IconButton,
@@ -33,6 +43,7 @@ export {
 	MenuSub,
 } from "./menu.tsx";
 export { SearchBox, type SearchBoxProps } from "./search-box.tsx";
+export { Segmented, type SegmentedItem, type SegmentedProps } from "./segmented.tsx";
 export { Select, type SelectItem, type SelectProps } from "./select.tsx";
 export { formatShortcut, Shortcut, type ShortcutKey, type ShortcutKeys, useShortcut } from "./shortcut.tsx";
 export { Spinner } from "./spinner.tsx";
