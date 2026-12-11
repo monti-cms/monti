@@ -1,0 +1,215 @@
+/*
+ * 오버레이: 묻는 창(`Dialog`, `AlertDialog`)과 만드는 창(`Sheet`). 뒤 바탕은 흐림 없이 `bg-backdrop`, 150ms에 나타나고 사라진다.
+ * 닫히는 중인 창은 아무것도 받지 않는다(포인터를 받지 않는다).
+ */
+.mt-overlay-backdrop {
+	position: fixed;
+	z-index: 40;
+	inset: 0;
+	background: var(--monti-bg-backdrop);
+	transition: opacity var(--monti-duration-normal) var(--monti-ease-standard);
+}
+.mt-overlay-backdrop:is([data-starting-style], [data-ending-style]) {
+	opacity: 0;
+}
+.mt-overlay-title-line {
+	display: flex;
+	min-width: 0;
+	align-items: baseline;
+	gap: var(--monti-space-4);
+}
+.mt-overlay-title-words {
+	min-width: 0;
+	max-width: calc(100% - 6ch - var(--monti-space-4));
+	flex: 0 0 auto;
+}
+.mt-overlay-of {
+	display: flex;
+	min-width: 6ch;
+	flex: 0 1000 auto;
+	gap: var(--monti-space-4);
+	color: var(--monti-fg-subtle);
+	font-weight: var(--monti-font-weight-400);
+	white-space: nowrap;
+}
+
+/* 묻는 창: 가운데 */
+.mt-dialog-viewport {
+	position: fixed;
+	z-index: 41;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: var(--monti-space-24);
+	overflow-y: auto;
+}
+.mt-dialog {
+	display: flex;
+	box-sizing: border-box;
+	width: 420px;
+	max-width: 100%;
+	flex-direction: column;
+	gap: var(--monti-space-20);
+	padding: var(--monti-space-24) var(--monti-space-24) var(--monti-space-20);
+	border: 1px solid var(--monti-border-default);
+	border-radius: var(--monti-radius-lg);
+	background: var(--monti-bg-page);
+	box-shadow: var(--monti-shadow-overlay);
+	color: var(--monti-fg-default);
+	font-size: var(--monti-text-body-size);
+	line-height: var(--monti-text-body-line);
+	outline: none;
+	transition:
+		opacity var(--monti-duration-normal) var(--monti-ease-standard),
+		transform var(--monti-duration-normal) var(--monti-ease-standard);
+}
+.mt-dialog:is([data-starting-style], [data-ending-style]) {
+	opacity: 0;
+	transform: scale(0.98);
+}
+.mt-dialog[data-ending-style] {
+	pointer-events: none;
+}
+.mt-dialog[data-size="md"] {
+	width: 480px;
+}
+.mt-dialog[data-size="wide"] {
+	width: var(--monti-width-sheet);
+}
+.mt-dialog[data-size="lg"] {
+	width: 560px;
+}
+.mt-dialog[data-size="xl"] {
+	width: 680px;
+}
+.mt-dialog-head {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	gap: var(--monti-space-6);
+}
+.mt-dialog-title {
+	margin: 0;
+	font-size: var(--monti-text-title-size);
+	line-height: var(--monti-text-title-line);
+	font-weight: var(--monti-text-title-weight);
+	overflow-wrap: anywhere;
+}
+.mt-dialog-description {
+	margin: 0;
+	color: var(--monti-fg-muted);
+	overflow-wrap: anywhere;
+}
+.mt-dialog-form {
+	display: contents;
+}
+.mt-dialog-body {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	gap: var(--monti-space-20);
+}
+.mt-dialog-footer,
+.mt-sheet-footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--monti-space-8) var(--monti-space-16);
+}
+.mt-dialog-footer-start {
+	display: inline-flex;
+	margin-inline-end: auto;
+}
+
+/* 만드는 창: 오른쪽 520px 판 */
+.mt-sheet {
+	position: fixed;
+	z-index: 41;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	display: flex;
+	box-sizing: border-box;
+	width: var(--monti-width-sheet);
+	max-width: 100%;
+	flex-direction: column;
+	border-left: 1px solid var(--monti-border-default);
+	background: var(--monti-bg-tool);
+	box-shadow: var(--monti-shadow-sheet);
+	color: var(--monti-fg-default);
+	font-size: var(--monti-text-body-size);
+	line-height: var(--monti-text-body-line);
+	outline: none;
+	transition: transform var(--monti-duration-normal) var(--monti-ease-standard);
+}
+.mt-sheet:is([data-starting-style], [data-ending-style]) {
+	transform: translateX(100%);
+}
+.mt-sheet[data-ending-style] {
+	pointer-events: none;
+}
+.mt-sheet-form {
+	display: contents;
+}
+.mt-sheet-head {
+	display: flex;
+	box-sizing: border-box;
+	min-height: var(--monti-height-panebar);
+	flex: 0 0 auto;
+	align-items: center;
+	gap: var(--monti-space-12);
+	padding-inline: var(--monti-space-24);
+	border-bottom: 1px solid var(--monti-border-default);
+}
+.mt-sheet-title {
+	min-width: 0;
+	flex: 1 1 auto;
+	margin: 0;
+	font-size: var(--monti-text-label-size);
+	line-height: var(--monti-text-label-line);
+	font-weight: var(--monti-font-weight-600);
+	overflow-wrap: anywhere;
+}
+.mt-sheet-body {
+	display: flex;
+	min-height: 0;
+	flex: 1 1 auto;
+	flex-direction: column;
+	gap: var(--monti-space-20);
+	padding: var(--monti-space-20) var(--monti-space-24);
+	overflow-y: auto;
+}
+.mt-sheet-body:has(> .mt-sheet-section) {
+	gap: var(--monti-space-40);
+}
+.mt-sheet-section {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	gap: calc(var(--monti-space-16) + var(--monti-space-2));
+}
+.mt-sheet-section-title {
+	margin: 0;
+	font-size: var(--monti-text-body-size);
+	line-height: var(--monti-text-body-line);
+	font-weight: var(--monti-font-weight-600);
+	overflow-wrap: anywhere;
+}
+.mt-sheet-footer {
+	flex: 0 0 auto;
+	padding: var(--monti-space-16) var(--monti-space-24);
+	border-top: 1px solid var(--monti-border-default);
+}
+
+/* 판(`OverlayStage`): 창이 화면 대신 이 상자 안에 선다 */
+.mt-overlay-stage {
+	position: relative;
+	overflow: hidden;
+	border: 1px solid var(--monti-border-muted);
+	background: var(--monti-bg-page);
+}
+:is(.mt-overlay-backdrop, .mt-dialog-viewport, .mt-sheet)[data-staged] {
+	position: absolute;
+}

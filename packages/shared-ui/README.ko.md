@@ -46,6 +46,7 @@ cssVar("bg-page"); // "var(--monti-bg-page)"
 - 제목 있는 목록: `ListSection`, `ListSectionRow`.
 - 페이지 머리와 상태: `PageHeader`(`ruled`: 36px 제목 행과 그 아래 16px의 monti 잉크 선. 동작이 있든 없든 같은 높이. `bar`: 개편의 한 줄 머리), `PagePath`(제목 자리의 폴더 길. 위 폴더는 버튼, 연 폴더 이름은 잘리고, 깊은 길은 ⋯로 접힌다), `Empty`와 `EmptyStep`, `BannerArea`(화면 맨 위의 라이브 띠 자리)와 `PageBanner`(페이지가 제 `Banner`를 그 자리에 보낸다).
 - 설정과 속성: `Section`(`flow`, 또는 200px 제목 열의 `grid`. 마지막 · stacked · dense 절은 선이 없다), `SettingRow`(앞 표시, 이름, 풀이, 컨트롤. `tone="danger"`는 테두리 있는 위험 상자), `DescriptionList` / `DescriptionItem` / `CountRow`, `PropertyGroup`.
+- 오버레이(Base UI dialog, alert dialog): `Dialog`(화면 가운데, 420/480/560/680px, 필드 안의 Enter가 알약을 누르는 폼, 열리면 첫 글 입력 칸이나 창 자체에 포커스), `AlertDialog`(자기 버튼이나 Esc로만 닫힘, 세 답은 `wide` 520px), `DialogFormFooter`(취소와 알약 하나. `lockWhileBusy`는 취소 · Esc · 창 밖 누르기를 막는다), `Sheet`와 `SheetSection`(오른쪽의 520px, 48px 머리, 스크롤하는 본문, 발 왼쪽 끝의 홀로 선 위험 동작). `OverlayStage`는 열린 창을 상자 안에 펼친다(개요가 쓴다).
 - 페이지 도구: `Toolbar`(`page` 48px, 또는 열 이름 줄 자리의 `head` 36px), `BulkBar`(`head`는 머리 줄 자리를 같은 높이로 대신하고 `float`는 페이지 아래에 뜬다. Esc로 푼다), `Pagination`(늘 같은 너비의 7칸이라 쪽을 넘겨도 너비가 그대로), `PageSizeMenu`, `ListFooter`.
 
 패턴마다 상태와 극단 사례(200자 제목, 끊김 없는 120자 주소, 빈 목록, 200행, 많은 열)의 스토리가 있고, 묶음마다 개요 스토리(`Overview/*`, 1440px, 밝은 테마와 어두운 테마)가 있다.

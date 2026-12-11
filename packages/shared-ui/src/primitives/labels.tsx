@@ -31,6 +31,8 @@ export interface UiLabels {
 	next: string;
 	/** 페이지 나누기 전체의 이름. */
 	pages: string;
+	/** 대화상자와 시트의 "취소". */
+	cancel: string;
 }
 
 export const DEFAULT_UI_LABELS: UiLabels = {
@@ -47,6 +49,7 @@ export const DEFAULT_UI_LABELS: UiLabels = {
 	previous: "Previous",
 	next: "Next",
 	pages: "Pages",
+	cancel: "Cancel",
 };
 
 const UiLabelsContext = createContext<UiLabels>(DEFAULT_UI_LABELS);
