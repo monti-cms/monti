@@ -22,4 +22,7 @@
 @import "../src/patterns/toolbar.css";
 @import "../src/patterns/bulk-bar.css";
 @import "../src/patterns/pagination.css";
+@import "../src/patterns/page-header.css";
+@import "../src/patterns/empty.css";
+@import "../src/patterns/page-banner.css";
 @import "../src/primitives/ai-tone.css";

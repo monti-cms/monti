@@ -5,6 +5,7 @@
 export {
 	Add,
 	ArrowDown,
+	ArrowRight,
 	ArrowUp,
 	Checkmark,
 	ChevronDown,
