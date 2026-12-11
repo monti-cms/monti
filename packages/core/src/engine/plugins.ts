@@ -28,9 +28,9 @@ export function withPlugins<R extends ResourceTree>(resources: ResourceTree, plu
 	return tree;
 }
 
-function addActions(
+function addActions<R extends ResourceTree>(
 	existing: Operation | ResourceTree | undefined,
-	actions: Record<string, Operation>,
+	actions: Record<string, Operation<R>>,
 	plugin: string,
 	resource: string,
 ): ResourceTree {
@@ -42,7 +42,7 @@ function addActions(
 				`The plugin "${plugin}" adds the operation "${resource}.${action}", whose path is already taken.`,
 			);
 		}
-		merged[action] = operation;
+		merged[action] = operation as Operation;
 	}
 	return merged;
 }

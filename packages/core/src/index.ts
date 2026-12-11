@@ -1,16 +1,28 @@
 import type { Kysely } from "kysely";
+import type { z } from "zod";
 import { migrate } from "./db/migrate";
 import { initial } from "./db/migrations/0001-initial";
 import type { Database, Migration } from "./db/types";
 import { createMonti } from "./engine/engine";
+import {
+	defineEffect as defineEngineEffect,
+	defineRead as defineEngineRead,
+	defineWrite as defineEngineWrite,
+} from "./engine/operation";
 import { checkPluginNames, keyServicesOf, withPlugins } from "./engine/plugins";
 import { validSchema } from "./engine/schema-file";
 import { specsOf } from "./engine/spec";
 import type {
+	EffectContext as EngineEffectContext,
+	EffectOperation as EngineEffectOperation,
 	Monti as EngineMonti,
 	MontiConfig as EngineMontiConfig,
 	MontiState as EngineMontiState,
 	Plugin as EnginePlugin,
+	ReadContext as EngineReadContext,
+	ReadOperation as EngineReadOperation,
+	WriteContext as EngineWriteContext,
+	WriteOperation as EngineWriteOperation,
 	OperationSpec,
 	ResourceTree,
 } from "./engine/types";
@@ -42,23 +54,20 @@ export type {
 	TemplatesTable,
 } from "./db/types";
 export { MontiError } from "./engine/errors";
-export { defineEffect, defineRead, defineWrite } from "./engine/operation";
 export type {
 	CollectionSchema,
-	EffectContext,
-	EffectOperation,
 	ErrorCode,
 	FieldSchema,
 	KeyServiceDefinition,
+	MontiClient,
 	MontiEvent,
+	MontiReadClient,
+	MontiTransactionClient,
+	MontiWriteClient,
 	OperationSpec,
-	ReadContext,
-	ReadOperation,
 	Schema,
 	StorageAdapter,
 	ValueFieldSchema,
-	WriteContext,
-	WriteOperation,
 } from "./engine/types";
 export type { ListResult } from "./resources/_shared/list";
 export type { FieldWhere } from "./resources/entries/list-input";
@@ -121,11 +130,57 @@ interface ServerMethods {
  */
 export type Monti<R extends ResourceTree = CoreResources> = EngineMonti<R>;
 
-/** 서버 플러그인 타입. `onEvent`의 `ctx.monti`는 기본적으로 코어 리소스 전체(`Monti`)를 안다. */
+/** 서버 플러그인 타입. `operations`의 `ctx.core`와 `onEvent`의 `ctx.monti`는 기본적으로 코어 리소스 전체(`CoreResources`)를 안다. */
 export type Plugin<R extends ResourceTree = CoreResources> = EnginePlugin<R>;
 
 /** 사이트 설정(`monti.config.ts`) 타입. */
 export type MontiConfig<R extends ResourceTree = CoreResources> = EngineMontiConfig<R>;
+
+/** 플러그인 읽기 Operation 컨텍스트(`ctx.core`는 기본적으로 코어 읽기 전체). */
+export type ReadContext<R extends ResourceTree = CoreResources> = EngineReadContext<R>;
+
+/** 플러그인 쓰기 Operation 컨텍스트(`ctx.core`는 기본적으로 코어 읽기·쓰기 전체). */
+export type WriteContext<R extends ResourceTree = CoreResources> = EngineWriteContext<R>;
+
+/** 플러그인 외부 효과 Operation 컨텍스트(`ctx.core`는 기본적으로 코어 전체). */
+export type EffectContext<R extends ResourceTree = CoreResources> = EngineEffectContext<R>;
+
+export type ReadOperation<TInput, TOutput, R extends ResourceTree = CoreResources> = EngineReadOperation<
+	TInput,
+	TOutput,
+	R
+>;
+export type WriteOperation<TInput, TOutput, R extends ResourceTree = CoreResources> = EngineWriteOperation<
+	TInput,
+	TOutput,
+	R
+>;
+export type EffectOperation<TInput, TOutput, R extends ResourceTree = CoreResources> = EngineEffectOperation<
+	TInput,
+	TOutput,
+	R
+>;
+
+/** 읽기 Operation을 정의한다(`ctx.core`는 기본적으로 코어 읽기 전체). */
+export const defineRead: <TInput, TOutput, R extends ResourceTree = CoreResources>(def: {
+	input: z.ZodType<TInput>;
+	sensitive?: true;
+	run: (input: TInput, ctx: ReadContext<R>) => Promise<TOutput>;
+}) => ReadOperation<TInput, TOutput, R> = defineEngineRead;
+
+/** 쓰기 Operation을 정의한다(`ctx.core`는 기본적으로 코어 읽기·쓰기 전체). */
+export const defineWrite: <TInput, TOutput, R extends ResourceTree = CoreResources>(def: {
+	input: z.ZodType<TInput>;
+	sensitive?: true;
+	run: (input: TInput, ctx: WriteContext<R>) => Promise<TOutput>;
+}) => WriteOperation<TInput, TOutput, R> = defineEngineWrite;
+
+/** 외부 효과 Operation을 정의한다(`ctx.core`는 기본적으로 코어 전체). */
+export const defineEffect: <TInput, TOutput, R extends ResourceTree = CoreResources>(def: {
+	input: z.ZodType<TInput>;
+	sensitive?: true;
+	run: (input: TInput, ctx: EffectContext<R>) => Promise<TOutput>;
+}) => EffectOperation<TInput, TOutput, R> = defineEngineEffect;
 
 /** 앱이 `startMonti`에 넘기는 것: DB와, 두 파일에서 불러온 스키마와 설정, 선택 암호화 비밀값. */
 export interface StartOptions extends EngineMontiState<CoreResources> {

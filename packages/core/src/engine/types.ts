@@ -119,17 +119,21 @@ export interface MontiState<R extends ResourceTree = Record<never, never>> {
 }
 
 /** What a read's `run` gets: the database, outside any transaction when the read is called directly. */
-export interface ReadContext {
+export interface ReadContext<R extends ResourceTree = Record<never, never>> {
 	db: Kysely<Database> | Transaction<Database>;
 	schema: Schema;
 	config: MontiConfig;
 	/** The same adapter as `config.storage`. */
 	storage?: StorageAdapter;
+	/** 코어 기본 리소스의 읽기 작업만 노출한다(같은 DB/트랜잭션 공유, 플러그인 제외). */
+	core: MontiReadClient<R>;
 }
 
 /** What a write's `run` gets: a write always runs inside a transaction. */
-export interface WriteContext extends ReadContext {
+export interface WriteContext<R extends ResourceTree = Record<never, never>> extends ReadContext<R> {
 	db: Transaction<Database>;
+	/** 코어 기본 리소스의 읽기·쓰기 작업(같은 트랜잭션·단계·이벤트 큐 공유, 플러그인·외부 효과 제외). */
+	core: MontiReadClient<R> & MontiTransactionClient<R>;
 	/**
 	 * 트랜잭션의 스키마 사본을 바꾸고, 차례를 받은 뒤의 이전 스키마를 돌려준다. 다른 스키마·설정 변경과 차례를 지키며, 커밋
 	 * 뒤 공유 상태와 파일에 반영된다. 받은 스키마는 사본으로 담는다.
@@ -143,13 +147,21 @@ export interface WriteContext extends ReadContext {
  * 외부 효과의 `run`이 받는 것: 엔진 트랜잭션 밖의 DB. 여러 문장을 묶어야 하면 `run` 안에서 직접 `db.transaction()`을
  * 연다.
  */
-export interface EffectContext extends ReadContext {
+export interface EffectContext<R extends ResourceTree = Record<never, never>> extends ReadContext<R> {
 	db: Kysely<Database>;
+	/** 코어 기본 리소스의 읽기·쓰기·외부 효과 작업(트랜잭션 밖 실행, 플러그인 제외). */
+	core: MontiReadClient<R> & MontiClient<R>;
 }
+
+/** `state`가 만드는 `core` 클라이언트 부착 전 읽기·외부 효과 맥락. */
+export type BaseEffectContext = Omit<EffectContext, "core">;
+
+/** `stage`가 만드는 `core` 클라이언트 부착 전 쓰기 맥락. */
+export type BaseWriteContext = Omit<WriteContext, "core">;
 
 /** One transaction's copy of the schema and config: its changes reach the shared state and the files only on `commit`. */
 export interface Stage {
-	context(db: Transaction<Database>): WriteContext;
+	context(db: Transaction<Database>): BaseWriteContext;
 	/** 커밋 전에 바뀐 파일의 자리를 확인하고 새 내용을 임시 파일로 써 둔다. 쓸 수 없으면 던져 트랜잭션을 롤백시킨다. */
 	prepare(): Promise<void>;
 	/** 커밋 뒤 임시 파일을 제자리로 바꾸고 사본의 변경을 공유 상태에 반영한다. 바꾼 순서대로. */
@@ -158,35 +170,35 @@ export interface Stage {
 	release(): Promise<void>;
 }
 
-export interface ReadOperation<TInput, TOutput> {
+export interface ReadOperation<TInput, TOutput, R extends ResourceTree = Record<never, never>> {
 	kind: "read";
 	input: z.ZodType<TInput>;
 	/** 비밀번호·토큰·API 키·서명된 URL처럼 민감한 값이 오가는 작업: 명세에 표시되고 이벤트를 통지하지 않는다. */
 	sensitive?: true;
-	run(input: TInput, ctx: ReadContext): Promise<TOutput>;
+	run(input: TInput, ctx: ReadContext<R>): Promise<TOutput>;
 }
 
-export interface WriteOperation<TInput, TOutput> {
+export interface WriteOperation<TInput, TOutput, R extends ResourceTree = Record<never, never>> {
 	kind: "write";
 	input: z.ZodType<TInput>;
 	/** 비밀번호·토큰·API 키·서명된 URL처럼 민감한 값이 오가는 작업: 명세에 표시되고 이벤트를 통지하지 않는다. */
 	sensitive?: true;
-	run(input: TInput, ctx: WriteContext): Promise<TOutput>;
+	run(input: TInput, ctx: WriteContext<R>): Promise<TOutput>;
 }
 
 /** DB 롤백으로 되돌릴 수 없는 외부 부수효과 작업: 트랜잭션 없이 실행하고 `transaction`·`dryRun`에는 보이지 않는다. */
-export interface EffectOperation<TInput, TOutput> {
+export interface EffectOperation<TInput, TOutput, R extends ResourceTree = Record<never, never>> {
 	kind: "effect";
 	input: z.ZodType<TInput>;
 	/** 비밀번호·토큰·API 키·서명된 URL처럼 민감한 값이 오가는 작업: 명세에 표시되고 이벤트를 통지하지 않는다. */
 	sensitive?: true;
-	run(input: TInput, ctx: EffectContext): Promise<TOutput>;
+	run(input: TInput, ctx: EffectContext<R>): Promise<TOutput>;
 }
 
-export type Operation =
-	| ReadOperation<unknown, unknown>
-	| WriteOperation<unknown, unknown>
-	| EffectOperation<unknown, unknown>;
+export type Operation<R extends ResourceTree = Record<never, never>> =
+	| ReadOperation<unknown, unknown, R>
+	| WriteOperation<unknown, unknown, R>
+	| EffectOperation<unknown, unknown, R>;
 
 /** The resource tree: its key path to an operation (`entries.get`) is the operation's name. */
 export interface ResourceTree {
@@ -210,9 +222,9 @@ export type MontiClient<R extends ResourceTree> = { [K in keyof R]: ClientNode<R
 
 /** One node of `MontiClient`, mapped member by member so a node typed `Operation | ResourceTree` maps too. */
 type ClientNode<N> = N extends
-	| ReadOperation<infer I, infer O>
-	| WriteOperation<infer I, infer O>
-	| EffectOperation<infer I, infer O>
+	| ReadOperation<infer I, infer O, infer _R>
+	| WriteOperation<infer I, infer O, infer _R>
+	| EffectOperation<infer I, infer O, infer _R>
 	? Call<I, O>
 	: N extends ResourceTree
 		? MontiClient<N>
@@ -225,13 +237,28 @@ type Call<I, O> = [undefined] extends [I]
 		? (input?: I) => Promise<O>
 		: (input: I) => Promise<O>;
 
-/** 리소스 트리의 읽기와 쓰기만, 같은 키 경로로: `transaction` 콜백이 받는 것. 외부 효과는 보이지 않는다. */
+/** 리소스 트리의 읽기만, 같은 키 경로로: `ReadContext.core`가 받는 것. 쓰기와 외부 효과는 보이지 않는다. */
+export type MontiReadClient<R extends ResourceTree> = {
+	[K in keyof R as R[K] extends { kind: "write" } | { kind: "effect" } ? never : K]: ReadClientNode<R[K]>;
+};
+
+/** `MontiReadClient`의 한 노드. */
+type ReadClientNode<N> =
+	N extends ReadOperation<infer I, infer O, infer _R>
+		? Call<I, O>
+		: N extends ResourceTree
+			? MontiReadClient<N>
+			: never;
+
+/** 리소스 트리의 읽기와 쓰기만, 같은 키 경로로: `transaction` 콜백과 `WriteContext.core`가 받는 것. 외부 효과는 보이지 않는다. */
 export type MontiTransactionClient<R extends ResourceTree> = {
 	[K in keyof R as R[K] extends { kind: "effect" } ? never : K]: TransactionClientNode<R[K]>;
 };
 
 /** `MontiTransactionClient`의 한 노드: `ClientNode`처럼 항목별로 매핑해 `Operation | ResourceTree`도 처리한다. */
-type TransactionClientNode<N> = N extends ReadOperation<infer I, infer O> | WriteOperation<infer I, infer O>
+type TransactionClientNode<N> = N extends
+	| ReadOperation<infer I, infer O, infer _R>
+	| WriteOperation<infer I, infer O, infer _R>
 	? Call<I, O>
 	: N extends ResourceTree
 		? MontiTransactionClient<N>
@@ -244,7 +271,11 @@ export type MontiWriteClient<R extends ResourceTree> = {
 
 /** One node of `MontiWriteClient`, mapped member by member like `ClientNode`. */
 type WriteClientNode<N> =
-	N extends WriteOperation<infer I, infer O> ? Call<I, O> : N extends ResourceTree ? MontiWriteClient<N> : never;
+	N extends WriteOperation<infer I, infer O, infer _R>
+		? Call<I, O>
+		: N extends ResourceTree
+			? MontiWriteClient<N>
+			: never;
 
 export type Monti<R extends ResourceTree = Record<never, never>> = MontiClient<R> & {
 	/**
@@ -281,7 +312,7 @@ export interface KeyServiceDefinition {
  */
 export interface Plugin<R extends ResourceTree = Record<never, never>> {
 	name: string;
-	operations?: Record<string, Record<string, Operation>>;
+	operations?: Record<string, Record<string, Operation<R>>>;
 	keyServices?: KeyServiceDefinition[];
 	/** core의 단계 다음에 배열 순서대로 한 번씩, 플러그인의 `name`을 출처(`source`)로 삼아 실행한다. */
 	migrations?: Migration[];
