@@ -1,0 +1,44 @@
+/* 탭: 높이 32, 모서리 9. 고른 탭은 채운 면에 굵은 글자. */
+.monti-tab-list {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--monti-space-2);
+}
+
+.monti-tab {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	height: var(--monti-height-control-md);
+	padding: 0 11px;
+	border: 0;
+	border-radius: var(--monti-radius-control-md);
+	background: transparent;
+	color: var(--monti-label);
+	font: inherit;
+	font-size: var(--monti-text-control-size);
+	font-weight: var(--monti-font-weight-500);
+	cursor: pointer;
+}
+
+.monti-tab:hover {
+	background: var(--monti-hover);
+}
+
+.monti-tab[data-active] {
+	background: var(--monti-button);
+	color: var(--monti-ink);
+	font-weight: var(--monti-font-weight-600);
+}
+
+.monti-tab-count {
+	color: var(--monti-muted);
+	font-size: var(--monti-text-label-size);
+	font-weight: var(--monti-font-weight-500);
+}
+
+.monti-tab-panel {
+	margin-top: var(--monti-space-16);
+	outline: none;
+}

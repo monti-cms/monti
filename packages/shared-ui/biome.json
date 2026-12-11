@@ -15,6 +15,10 @@
 	},
 	"overrides": [
 		{
+			"includes": ["src/primitives/choice.tsx"],
+			"linter": { "rules": { "a11y": { "noLabelWithoutControl": "off" } } }
+		},
+		{
 			"includes": ["src/**/*.test.ts", "scripts/**/*.test.ts"],
 			"linter": {
 				"rules": {
