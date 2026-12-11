@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { forced } from "../stories/kit.tsx";
+import { fieldFocus, forced } from "../stories/kit.tsx";
 import { SecretInput } from "./input.tsx";
 
 const meta = {
@@ -13,7 +13,10 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 export const Hover: Story = { parameters: forced("hover") };
-export const FocusVisible: Story = { parameters: forced("focusVisible") };
+/** 칸의 글에 포커스: 잉크 밑줄만(눈 버튼에는 고리가 없다). */
+export const FocusVisible: Story = { parameters: fieldFocus("input") };
+/** 눈 버튼에 키보드 포커스: 버튼 둘레의 고리만 보이고 밑줄은 쉴 때 색이다. */
+export const ButtonFocusVisible: Story = { parameters: fieldFocus("button") };
 export const Pressed: Story = { parameters: forced("active") };
 export const Disabled: Story = { args: { disabled: true } };
 export const WithError: Story = { args: { invalid: true } };

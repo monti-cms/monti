@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Renew } from "../icons.ts";
-import { forced, PSEUDO, Sheet, Stack, StateRow } from "../stories/kit.tsx";
+import { fieldFocus, forced, PSEUDO, Sheet, Stack, StateRow } from "../stories/kit.tsx";
 import { IconButton } from "./icon-button.tsx";
 import { type FieldSize, Input } from "./input.tsx";
 
@@ -19,6 +19,19 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 export const Hover: Story = { parameters: forced("hover") };
 export const FocusVisible: Story = { parameters: forced("focusVisible") };
+/** 끝 버튼에 키보드 포커스: 버튼 둘레의 고리만 보이고 밑줄은 쉴 때 색이다. */
+export const ButtonFocusVisible: Story = {
+	args: {
+		mono: true,
+		defaultValue: "spring-new-arrivals",
+		action: (
+			<IconButton label="제목으로 다시 만들기">
+				<Renew />
+			</IconButton>
+		),
+	},
+	parameters: fieldFocus("button"),
+};
 export const Pressed: Story = { parameters: forced("active") };
 export const Disabled: Story = { args: { disabled: true } };
 /** 틀린 값: 빨간 밑줄이 쉴 때도, 가리킬 때도, 포커스에서도 보인다. */

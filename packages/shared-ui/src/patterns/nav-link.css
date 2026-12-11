@@ -36,8 +36,8 @@
 	font-weight: var(--monti-font-weight-500);
 }
 .mt-nav:focus-visible {
-	outline: 2px solid var(--mt-ring-color);
-	outline-offset: -2px;
+	outline: var(--mt-ring);
+	outline-offset: var(--mt-ring-inset);
 }
 .mt-nav[data-depth] {
 	min-height: var(--monti-height-control-sm);

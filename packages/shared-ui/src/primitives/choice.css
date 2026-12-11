@@ -63,8 +63,8 @@
 }
 .mt-checkbox:focus-visible,
 .mt-radio:focus-visible {
-	outline: 2px solid var(--mt-ring-color);
-	outline-offset: 2px;
+	outline: var(--mt-ring);
+	outline-offset: var(--mt-ring-offset);
 }
 .mt-checkbox[data-readonly]:is([data-checked], [data-indeterminate]) {
 	border-color: var(--monti-fg-faint);
@@ -94,7 +94,7 @@
 	box-shadow: 0 0 0 2px var(--monti-fg-danger);
 }
 .mt-checkbox[aria-invalid="true"]:focus-visible {
-	outline-offset: 4px;
+	outline-offset: calc(var(--mt-ring-offset) + var(--mt-ring-width));
 }
 .mt-checkbox[data-disabled],
 .mt-radio[data-disabled],
@@ -164,8 +164,8 @@
 	--mt-switch-edge: inset 0 0 0 1px var(--monti-fg-muted);
 }
 .mt-switch:focus-visible {
-	outline: 2px solid var(--mt-ring-color);
-	outline-offset: 2px;
+	outline: var(--mt-ring);
+	outline-offset: var(--mt-ring-offset);
 }
 .mt-switch[data-checked] {
 	--mt-switch-edge: 0 0 transparent;
@@ -300,8 +300,8 @@
 	color: var(--monti-fg-default);
 }
 .mt-segment:focus-visible {
-	outline: 2px solid var(--mt-ring-color);
-	outline-offset: -2px;
+	outline: var(--mt-ring);
+	outline-offset: var(--mt-ring-inset);
 }
 .mt-segment[data-pressed] {
 	background: var(--monti-bg-page);

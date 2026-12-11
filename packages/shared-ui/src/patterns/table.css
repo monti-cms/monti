@@ -232,7 +232,7 @@
 	position: absolute;
 	z-index: 3;
 	inset: 1px 1px 2px;
-	box-shadow: inset 0 0 0 2px var(--mt-ring-color);
+	box-shadow: inset 0 0 0 var(--mt-ring-width) var(--mt-ring-color);
 	content: "";
 	pointer-events: none;
 }
@@ -259,9 +259,9 @@
 /* 끝 칸이 붙박인 행: 고리의 오른쪽 변은 늘 보이는 끝 칸이 그린다(표가 가로로 스크롤해도 네 변이 보인다). 위아래 변과 겹치지 않는다 */
 .mt-table-row:has(> .mt-table-actions) .mt-row-link:focus-visible::before {
 	box-shadow:
-		inset 2px 0 0 var(--mt-ring-color),
-		inset 0 2px 0 var(--mt-ring-color),
-		inset 0 -2px 0 var(--mt-ring-color);
+		inset var(--mt-ring-width) 0 0 var(--mt-ring-color),
+		inset 0 var(--mt-ring-width) 0 var(--mt-ring-color),
+		inset 0 calc(var(--mt-ring-width) * -1) 0 var(--mt-ring-color);
 }
 .mt-table-row:has(.mt-row-link:focus-visible) > .mt-table-actions::after {
 	position: absolute;
@@ -269,7 +269,7 @@
 	top: 3px;
 	right: 1px;
 	bottom: 3px; /* 칸의 아래 선(1px) 위에서 잰다 */
-	width: 2px;
+	width: var(--mt-ring-width);
 	background: var(--mt-ring-color);
 	content: "";
 	pointer-events: none;

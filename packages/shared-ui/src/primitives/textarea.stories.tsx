@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Renew } from "../icons.ts";
-import { forced } from "../stories/kit.tsx";
+import { fieldFocus, forced } from "../stories/kit.tsx";
 import { IconButton } from "./icon-button.tsx";
 import { Textarea } from "./input.tsx";
 
@@ -29,14 +29,15 @@ export const LongValue: Story = {
 	},
 };
 export const ThreeRows: Story = { args: { rows: 3, defaultValue: "" } };
-/** 끝 컨트롤은 첫 줄 높이에 선다. */
-export const WithAction: Story = {
-	args: {
-		defaultValue: "봄에 새로 들어온 상품을 소개합니다. 가벼운 겉옷과 셔츠, 바닥이 얇은 신발까지 모았습니다.",
-		action: (
-			<IconButton label="다시 만들기">
-				<Renew />
-			</IconButton>
-		),
-	},
+const WITH_ACTION = {
+	defaultValue: "봄에 새로 들어온 상품을 소개합니다. 가벼운 겉옷과 셔츠, 바닥이 얇은 신발까지 모았습니다.",
+	action: (
+		<IconButton label="다시 만들기">
+			<Renew />
+		</IconButton>
+	),
 };
+/** 끝 컨트롤은 첫 줄 높이에 선다. */
+export const WithAction: Story = { args: WITH_ACTION };
+/** 끝 버튼에 키보드 포커스: 버튼 둘레의 고리만 보이고 밑줄은 쉴 때 색이다. */
+export const ButtonFocusVisible: Story = { args: WITH_ACTION, parameters: fieldFocus("button") };

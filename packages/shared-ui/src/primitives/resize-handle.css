@@ -29,7 +29,7 @@
 	background: var(--monti-border-emphasis);
 }
 .mt-resize:focus-visible::after {
-	width: 2px;
-	left: calc(var(--monti-space-4) - 1px);
+	width: var(--mt-ring-width);
+	left: calc(var(--monti-space-4) - var(--mt-ring-width) / 2);
 	background: var(--mt-ring-color);
 }

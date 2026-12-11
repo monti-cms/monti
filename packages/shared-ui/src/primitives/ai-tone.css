@@ -43,7 +43,7 @@
 	--mt-line-width: 1.5px;
 	color: var(--monti-fg-ai);
 	&:hover,
-	&:focus-within {
+	&:is(:focus, :has(.mt-field-input:focus)) {
 		--mt-line: var(--monti-fg-ai);
 	}
 }

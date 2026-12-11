@@ -87,8 +87,8 @@
 }
 .mt-tab:focus-visible {
 	border-radius: var(--monti-radius-sm);
-	outline: 2px solid var(--mt-ring-color);
-	outline-offset: 2px;
+	outline: var(--mt-ring);
+	outline-offset: var(--mt-ring-offset);
 }
 .mt-tabs-list[data-variant="toolbar"] .mt-tab {
 	min-height: 0;
@@ -160,6 +160,6 @@
 	overflow: auto;
 }
 .mt-tabs-content:focus-visible {
-	outline: 2px solid var(--mt-ring-color);
-	outline-offset: -2px;
+	outline: var(--mt-ring);
+	outline-offset: var(--mt-ring-inset);
 }
