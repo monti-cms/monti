@@ -239,9 +239,20 @@ it("TRF-OP-5 `data.export`에 `includeMedia: false`를 주면 미디어 목록�
 
 it("TRF-OP-6 `data.export`는 휴지통 항목과 관리자·세션·API 키·설정 비밀값을 반환하지 않는다", async () => {
 	const secret = "0123456789abcdef0123456789abcdef";
-	const { monti } = await openSite({ schema: blogSchema, secret });
+	const { monti, db } = await openSite({
+		schema: blogSchema,
+		secret,
+		extraPlugins: [{ name: "mail-keys", keyServices: [{ service: "mail", check: async () => {} }] }],
+	});
 	await monti.admin.create({ email: "owner@example.com", password: "super-secret-password-123" });
 	const sess = await monti.session.create({ email: "owner@example.com", password: "super-secret-password-123" });
+	const apiKey = await monti.keys.create({ service: "mail", name: "mail-primary", secret: "sk-live-secret-9999" });
+	const adminRow = await db.selectFrom("admin").select(["password_hash"]).executeTakeFirstOrThrow();
+	const keyRow = await db
+		.selectFrom("api_keys")
+		.select(["secret"])
+		.where("id", "=", apiKey.id)
+		.executeTakeFirstOrThrow();
 	const active = await monti.entries.create({ collection: "posts", locale: "ko", fields: { title: "Keep" } });
 	const trashedEntry = await monti.entries.create({ collection: "posts", locale: "ko", fields: { title: "Trash" } });
 	const trashedFolder = await monti.folders.create({ scope: "posts", name: "TrashDir" });
@@ -269,9 +280,19 @@ it("TRF-OP-6 `data.export`는 휴지통 항목과 관리자·세션·API 키·�
 	});
 	// TRF-OP-6.2
 	expect(
-		["owner@example.com", "super-secret-password-123", sess.token, secret, "storage", "plugins"].some((needle) =>
-			serialized.includes(needle),
-		),
+		[
+			"owner@example.com",
+			"super-secret-password-123",
+			adminRow.password_hash,
+			sess.token,
+			apiKey.id,
+			"mail-primary",
+			"sk-live-secret-9999",
+			keyRow.secret,
+			secret,
+			"storage",
+			"plugins",
+		].some((needle) => serialized.includes(needle)),
 	).toBe(false);
 });
 
@@ -1266,10 +1287,23 @@ it("TRF-DRY-3 `transfer()` 플러그인의 `data.export`와 `data.import`는 `sp
 			{ name: "data.import", kind: "write" },
 		],
 	});
+	const summarize = (list: typeof fromSpecOf) =>
+		list.map((s) => ({
+			name: s.name,
+			type: s.input.type,
+			props: Object.keys((s.input.properties as Record<string, unknown> | undefined) ?? {}).sort(),
+		}));
 	// TRF-DRY-3.2
-	expect(fromMonti.every((s) => typeof s.input === "object" && s.input !== null && s.input.type === "object")).toBe(
-		true,
-	);
+	expect({ specOf: summarize(fromSpecOf), montiSpec: summarize(fromMonti) }).toEqual({
+		specOf: [
+			{ name: "data.export", type: "object", props: ["collections", "includeMedia"] },
+			{ name: "data.import", type: "object", props: ["bundle", "mediaKeys"] },
+		],
+		montiSpec: [
+			{ name: "data.export", type: "object", props: ["collections", "includeMedia"] },
+			{ name: "data.import", type: "object", props: ["bundle", "mediaKeys"] },
+		],
+	});
 });
 
 it("TRF-SEC-1 폴더 부모 순환·없는 부모·다른 범위 폴더 참조나 중복 ID가 들어 있는 번들은 거절한다", async () => {

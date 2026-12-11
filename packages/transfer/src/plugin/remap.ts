@@ -184,8 +184,8 @@ function stripConditional(
 /** 남아 있는 필드의 값 타입·제약을 검사해 어긋나면 문제 글 ID와 필드 경로를 담아 `BAD_REQUEST`를 던진다. */
 export function assertFieldTypes(schema: CollectionSchema, fields: Record<string, unknown>, entryId: string): void {
 	for (const [key, value] of Object.entries(fields)) {
+		if (!Object.hasOwn(schema.fields, key) || value === undefined) continue;
 		const def = schema.fields[key];
-		if (def === undefined || value === undefined) continue;
 		if (def.type === "conditional") checkConditionalValue(def, value, entryId, key);
 		else checkValueField(def, value, entryId, key);
 	}
@@ -205,10 +205,8 @@ function checkConditionalValue(
 		throw new MontiError("BAD_REQUEST", `글 "${entryId}"의 조건부 필드 "${path}" 분기가 스키마에 없다`);
 	}
 	for (const [subKey, subValue] of Object.entries(value.fields)) {
-		const subDef = branch.fields[subKey];
-		if (subDef !== undefined && subValue !== undefined) {
-			checkValueField(subDef, subValue, entryId, `${path}.${value.option}.${subKey}`);
-		}
+		if (!Object.hasOwn(branch.fields, subKey) || subValue === undefined) continue;
+		checkValueField(branch.fields[subKey], subValue, entryId, `${path}.${value.option}.${subKey}`);
 	}
 }
 
@@ -253,12 +251,14 @@ function mapFieldValues(
 ): Record<string, unknown> {
 	const out: Record<string, unknown> = {};
 	for (const [key, value] of Object.entries(fields)) {
+		if (!Object.hasOwn(schema.fields, key)) continue;
 		const def = schema.fields[key];
-		if (def === undefined) continue;
 		if (def.type === "conditional" && isRecord(value) && typeof value.option === "string" && isRecord(value.fields)) {
+			if (!Object.hasOwn(def.options, value.option)) continue;
 			const subDefs = def.options[value.option].fields;
 			const subOut: Record<string, unknown> = {};
 			for (const [subKey, subValue] of Object.entries(value.fields)) {
+				if (!Object.hasOwn(subDefs, subKey)) continue;
 				const mapped = visit(subDefs[subKey], subValue, `${key}.${value.option}.${subKey}`);
 				if (mapped !== undefined) subOut[subKey] = mapped;
 			}
@@ -358,14 +358,14 @@ function collectEmptyRequired(
 	out: string[],
 ): void {
 	for (const [key, def] of Object.entries(defs)) {
-		const value = values[key];
+		const value = Object.hasOwn(values, key) ? values[key] : undefined;
 		const path = `${prefix}.${key}`;
 		if (isEmptyValue(value)) {
 			if (def.required) out.push(path);
 			continue;
 		}
 		if (def.type === "conditional" && isRecord(value) && typeof value.option === "string" && isRecord(value.fields)) {
-			const branch = def.options[value.option];
+			const branch = Object.hasOwn(def.options, value.option) ? def.options[value.option] : undefined;
 			if (branch !== undefined) collectEmptyRequired(branch.fields, value.fields, `${path}.fields`, out);
 		}
 	}

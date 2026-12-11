@@ -1,4 +1,4 @@
-import type { Doc, DocIssue, Monti, MontiWriteClient, Schema, ValidateDocOptions } from "@monti-cms/core";
+import type { Doc, DocIssue, Monti, Schema, ValidateDocOptions } from "@monti-cms/core";
 
 export interface ExportedFolder {
 	id: string;
@@ -141,7 +141,7 @@ export interface DataClient {
 }
 
 /** `monti.dryRun` 콜백이 받는 쓰기 전용 클라이언트 타입. */
-export type DryRunClient = Parameters<Parameters<Monti["dryRun"]>[0]>[0] | MontiWriteClient<Record<never, never>>;
+export type DryRunClient = Parameters<Parameters<Monti["dryRun"]>[0]>[0];
 
 /** 파일 쓰기 대상(디렉터리·메모리 등). 모든 `path`는 `/` 구분 상대 경로다. */
 export interface TransferTarget {

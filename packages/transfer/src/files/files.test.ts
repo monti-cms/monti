@@ -252,6 +252,15 @@ it("TRF-FIL-6 `exportTo`로 내보낸 디렉터리 번들(미디어 바이너리
 	const newM1 = await dst.monti.media.get({ id: result.idMap.media[m1.id] });
 	const newM2 = await dst.monti.media.get({ id: result.idMap.media[m2.id] });
 	const newEntry = await dst.monti.entries.get({ id: result.idMap.entries[entry.id], locale: "ko", status: "draft" });
+	const newPubKo = await dst.monti.entries.get({
+		id: result.idMap.entries[entry.id],
+		locale: "ko",
+		status: "published",
+	});
+	const restoredFolders = await dst.monti.folders.list({ scope: "posts" });
+	const restoredRoot = restoredFolders.find((f) => f.name === "Root");
+	const restoredChild = restoredFolders.find((f) => f.name === "Child");
+	const restoredTemplates = await dst.monti.templates.list({ collection: "posts" });
 
 	// TRF-FIL-6.1
 	expect({
@@ -271,15 +280,23 @@ it("TRF-FIL-6 `exportTo`로 내보낸 디렉터리 번들(미디어 바이너리
 	expect({
 		bytes1: dst.storageServer?.objects.get(newM1.key)?.bytes,
 		bytes2: dst.storageServer?.objects.get(newM2.key)?.bytes,
+		childParentMatchesRoot: restoredChild?.parent_id === restoredRoot?.id && restoredRoot?.parent_id === null,
+		entryInChildFolder: newEntry.folder_id === restoredChild?.id,
+		templateMediaId: restoredTemplates[0]?.content.blocks[0]?.attrs?.mediaId,
 		stateKo: newEntry.locales.ko,
 		stateEn: newEntry.locales.en,
-		title: newEntry.fields.title,
+		draftTitle: newEntry.fields.title,
+		publishedTitle: newPubKo.fields.title,
 	}).toEqual({
 		bytes1,
 		bytes2,
+		childParentMatchesRoot: true,
+		entryInChildFolder: true,
+		templateMediaId: newM1.id,
 		stateKo: "changed",
 		stateEn: "published",
-		title: "수정 초안",
+		draftTitle: "수정 초안",
+		publishedTitle: "발행 원문",
 	});
 });
 

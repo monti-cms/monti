@@ -17,8 +17,8 @@ function assertInside(rootReal: string, targetReal: string, relPath: string): vo
 	}
 }
 
-/** 심볼릭 링크가 `rootReal` 밖을 가리키는지 확인한다(대상이 깨진 링크여도 거절). */
-async function checkLinkTarget(rootReal: string, fullPath: string, relPath: string): Promise<void> {
+/** 심볼릭 링크가 `rootReal` 밖을 가리키는지 확인하고 실제 경로를 돌려준다(대상이 깨진 링크여도 거절). */
+async function checkLinkTarget(rootReal: string, fullPath: string, relPath: string): Promise<string> {
 	let resolved: string;
 	try {
 		resolved = await realpath(fullPath);
@@ -26,6 +26,7 @@ async function checkLinkTarget(rootReal: string, fullPath: string, relPath: stri
 		throw new MontiError("BAD_REQUEST", `기준 디렉터리 밖이나 잘못된 심볼릭 링크다: "${relPath}"`);
 	}
 	assertInside(rootReal, resolved, relPath);
+	return resolved;
 }
 
 /** `relPath`의 모든 경로 세그먼트를 따라가며 이미 존재하는 심볼릭 링크가 `rootReal` 밖을 가리키지 않는지 확인한다. */
@@ -44,20 +45,32 @@ async function checkPathSegments(rootReal: string, relPath: string): Promise<str
 	return current;
 }
 
-/** `dir` 아래 일반 파일들의 상대 경로를 재귀 수집하며, 기준 디렉터리 밖을 가리키는 심볼릭 링크를 차단한다. */
-async function collectFiles(rootReal: string, dir: string, prefix: string, out: string[]): Promise<void> {
+/** `dir` 아래 일반 파일들의 상대 경로를 수집하며, 기준 디렉터리 밖 이탈과 심볼릭 링크 순환을 차단한다. */
+async function collectFiles(
+	rootReal: string,
+	dir: string,
+	prefix: string,
+	out: string[],
+	visited: Set<string>,
+): Promise<void> {
 	const entries = await readdir(dir);
 	for (const name of entries) {
 		const rel = prefix === "" ? name : `${prefix}/${name}`;
 		const full = path.join(dir, name);
 		const info = await lstat(full);
 		if (info.isSymbolicLink()) {
-			await checkLinkTarget(rootReal, full, rel);
-			const target = await stat(full);
-			if (target.isDirectory()) await collectFiles(rootReal, full, rel, out);
-			else if (target.isFile()) out.push(rel);
+			const resolved = await checkLinkTarget(rootReal, full, rel);
+			const target = await stat(resolved);
+			if (target.isDirectory()) {
+				if (visited.has(resolved)) throw new MontiError("BAD_REQUEST", `디렉터리 심볼릭 링크에 순환이 있다: "${rel}"`);
+				visited.add(resolved);
+				await collectFiles(rootReal, resolved, rel, out, visited);
+			} else if (target.isFile()) {
+				out.push(rel);
+			}
 		} else if (info.isDirectory()) {
-			await collectFiles(rootReal, full, rel, out);
+			visited.add(await realpath(full));
+			await collectFiles(rootReal, full, rel, out, visited);
 		} else if (info.isFile()) {
 			out.push(rel);
 		}
@@ -84,7 +97,7 @@ export function dirSource(rootDir: string): TransferSource {
 	async function list(): Promise<string[]> {
 		const rootReal = await realpath(rootDir);
 		const files: string[] = [];
-		await collectFiles(rootReal, rootReal, "", files);
+		await collectFiles(rootReal, rootReal, "", files, new Set([rootReal]));
 		return files.sort();
 	}
 	async function read(relPath: string, options?: ReadFileOptions): Promise<Uint8Array | null> {

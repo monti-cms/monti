@@ -93,19 +93,27 @@ function topoSortFolders(folders: ExportedFolder[]): ExportedFolder[] {
 	const byId = new Map(folders.map((folder) => [folder.id, folder]));
 	const state = new Map<string, "visiting" | "done">();
 	const out: ExportedFolder[] = [];
-	function visit(folder: ExportedFolder): void {
-		const mark = state.get(folder.id);
-		if (mark === "done") return;
-		if (mark === "visiting") throw new MontiError("BAD_REQUEST", "폴더 부모 구조에 순환 참조가 있다");
-		state.set(folder.id, "visiting");
-		if (folder.parent_id !== null) {
-			const parent = byId.get(folder.parent_id);
-			if (parent !== undefined) visit(parent);
+	const ordered = [...folders].sort((a, b) => compareText(a.id, b.id));
+	for (const root of ordered) {
+		if (state.get(root.id) === "done") continue;
+		const stack: Array<{ folder: ExportedFolder; expanded: boolean }> = [{ folder: root, expanded: false }];
+		while (stack.length > 0) {
+			const top = stack.pop();
+			if (top === undefined) continue;
+			const mark = state.get(top.folder.id);
+			if (top.expanded) {
+				state.set(top.folder.id, "done");
+				out.push(top.folder);
+				continue;
+			}
+			if (mark === "done") continue;
+			if (mark === "visiting") throw new MontiError("BAD_REQUEST", "폴더 부모 구조에 순환 참조가 있다");
+			state.set(top.folder.id, "visiting");
+			stack.push({ folder: top.folder, expanded: true });
+			const parent = top.folder.parent_id === null ? undefined : byId.get(top.folder.parent_id);
+			if (parent !== undefined) stack.push({ folder: parent, expanded: false });
 		}
-		state.set(folder.id, "done");
-		out.push(folder);
 	}
-	for (const folder of [...folders].sort((a, b) => compareText(a.id, b.id))) visit(folder);
 	return out;
 }
 
@@ -148,7 +156,10 @@ function planMedia(
 		if (typeof key !== "string" || key === "") throw new MontiError("BAD_REQUEST", `mediaKeys의 키가 비어 있다: ${id}`);
 		planned.push({ item, key });
 	}
-	return planned.sort((a, b) => compareText(a.key, b.key));
+	// 폴더 소속 미디어를 루트 미디어보다 먼저 등록해 media 범위 잠금을 첫 키 잠금보다 앞서 확보한다.
+	return planned.sort(
+		(a, b) => (a.item.folder_id === null ? 1 : 0) - (b.item.folder_id === null ? 1 : 0) || compareText(a.key, b.key),
+	);
 }
 
 function planTemplates(

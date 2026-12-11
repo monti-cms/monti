@@ -173,6 +173,7 @@ export async function createTestSite(options: {
 	withStorage?: boolean;
 	withPlugin?: boolean;
 	blocks?: MontiConfig["blocks"];
+	extraPlugins?: MontiConfig["plugins"];
 	secret?: string;
 }): Promise<TestSite> {
 	const dbName = `monti_trf_test_${randomUUID().replaceAll("-", "")}`;
@@ -186,7 +187,7 @@ export async function createTestSite(options: {
 		dev: true,
 		storage: storageServer?.storage,
 		blocks: options.blocks,
-		plugins: options.withPlugin === false ? [] : [transfer()],
+		plugins: options.withPlugin === false ? [] : [transfer(), ...(options.extraPlugins ?? [])],
 	};
 	await migrateMonti({ db, schema: options.schema, config });
 	const monti = startMonti({

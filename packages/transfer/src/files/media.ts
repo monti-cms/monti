@@ -41,21 +41,27 @@ function concatChunks(chunks: Uint8Array[], total: number): Uint8Array {
 	return out;
 }
 
+function isAbortError(error: unknown): boolean {
+	return error instanceof Error && error.name === "AbortError";
+}
+
 /** 미디어 1건을 HTTP로 내려받는다. 리다이렉트·비허용 스킴·크기 초과는 `BAD_REQUEST`, 실패 시 URL 쿼리·헤더를 노출하지 않는다. */
 async function downloadOne(item: ExportedMedia, maxBytes: number, signal?: AbortSignal): Promise<Uint8Array> {
 	if (item.url === undefined) throw new MontiError("BAD_REQUEST", `미디어 "${item.id}"에 다운로드 주소가 없다`);
 	assertHttpUrl(item.url, item.id);
-	let response: Response;
 	try {
-		response = await fetch(item.url, { redirect: "error", signal });
+		const response = await fetch(item.url, { redirect: "error", signal });
+		if (!response.ok) {
+			throw new MontiError(
+				"BAD_REQUEST",
+				`미디어 "${item.id}"(${item.filename}) 다운로드 실패: HTTP ${response.status}`,
+			);
+		}
+		return await readBoundedBody(response, maxBytes, item.id);
 	} catch (error) {
-		if (signal?.aborted) throw error;
+		if (error instanceof MontiError || isAbortError(error)) throw error;
 		throw new MontiError("BAD_REQUEST", `미디어 "${item.id}"(${item.filename}) 다운로드 요청에 실패했다`);
 	}
-	if (!response.ok) {
-		throw new Error(`미디어 "${item.id}"(${item.filename}) 다운로드 실패: HTTP ${response.status}`);
-	}
-	return readBoundedBody(response, maxBytes, item.id);
 }
 
 /** 번들의 모든 미디어 바이너리를 내려받아 `target`의 안전한 `media/<id>[.<ext>]`에 쓰고 `url`을 `file`로 바꾼 목록을 돌려준다. */
@@ -133,10 +139,10 @@ async function putMediaBytes(
 		const body = Uint8Array.from(bytes).buffer;
 		response = await fetch(url, { method: "PUT", headers, body, redirect: "error", signal });
 	} catch (error) {
-		if (signal?.aborted) throw error;
-		throw new Error(`미디어 "${item.id}"(${item.filename}) 업로드 요청에 실패했다`);
+		if (isAbortError(error)) throw error;
+		throw new MontiError("BAD_REQUEST", `미디어 "${item.id}"(${item.filename}) 업로드 요청에 실패했다`);
 	}
 	if (!response.ok) {
-		throw new Error(`미디어 "${item.id}"(${item.filename}) 업로드 실패: HTTP ${response.status}`);
+		throw new MontiError("BAD_REQUEST", `미디어 "${item.id}"(${item.filename}) 업로드 실패: HTTP ${response.status}`);
 	}
 }

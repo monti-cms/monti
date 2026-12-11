@@ -136,6 +136,7 @@ function pushChildren(
 	}
 	for (const [key, child] of Object.entries(node)) {
 		if (key.includes("\u0000")) throw new MontiError("BAD_REQUEST", "번들 키에 NUL 문자를 쓸 수 없다");
+		if (key === "__proto__") throw new MontiError("BAD_REQUEST", '번들 키에 "__proto__"를 쓸 수 없다');
 		stack.push({ node: child, objDepth, arrDepth });
 	}
 }

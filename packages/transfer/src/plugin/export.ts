@@ -54,23 +54,29 @@ function copyOf(entry: Entry): ExportedCopy {
 		: { slug: entry.slug, fields: entry.fields, body: entry.body };
 }
 
-async function readEntryLocale(
-	ctx: ReadContext,
-	source: Entry,
-	locale: string,
-	state: "draft" | "published" | "changed",
-): Promise<ExportedEntryLocale> {
+async function readEntryLocale(ctx: ReadContext, source: Entry, locale: string): Promise<ExportedEntryLocale> {
 	const draftEntry =
 		locale === source.locale ? source : await ctx.core.entries.get({ id: source.id, locale, status: "draft" });
+	const liveState = Object.hasOwn(draftEntry.locales, locale) ? draftEntry.locales[locale] : undefined;
+	if (liveState === undefined) {
+		throw new MontiError("CONFLICT", `내보내기 도중 글 "${source.id}"(${locale}) 상태가 변경되었다`);
+	}
 	const draft = copyOf(draftEntry);
-	if (state === "draft") return { draft };
-	if (state === "published") {
-		const published_at = draftEntry.published_at?.toISOString();
-		if (published_at !== undefined) return { draft, published: { published_at } };
+	if (liveState === "draft") return { draft };
+	if (liveState === "published" && draftEntry.published_at !== null) {
+		return { draft, published: { published_at: draftEntry.published_at.toISOString() } };
 	}
 	const pubEntry = await ctx.core.entries.get({ id: source.id, locale, status: "published" });
+	if (
+		liveState === "changed" &&
+		draftEntry.published_at !== null &&
+		pubEntry.published_at !== null &&
+		pubEntry.published_at.getTime() !== draftEntry.published_at.getTime()
+	) {
+		throw new MontiError("CONFLICT", `내보내기 도중 글 "${source.id}"(${locale}) 발행본이 변경되었다`);
+	}
 	const published_at = (pubEntry.published_at ?? draftEntry.published_at ?? pubEntry.updated_at).toISOString();
-	return state === "published"
+	return liveState === "published"
 		? { draft, published: { published_at } }
 		: { draft, published: { published_at, copy: copyOf(pubEntry) } };
 }
@@ -83,7 +89,8 @@ async function readEntriesOf(ctx: ReadContext, collection: string): Promise<Expo
 	for (const source of list) {
 		const locales: Record<string, ExportedEntryLocale> = {};
 		for (const locale of Object.keys(source.locales).sort(compareText)) {
-			locales[locale] = await readEntryLocale(ctx, source, locale, source.locales[locale]);
+			const exported = await readEntryLocale(ctx, source, locale);
+			Object.defineProperty(locales, locale, { value: exported, enumerable: true, writable: true, configurable: true });
 		}
 		out.push({
 			id: source.id,

@@ -98,6 +98,8 @@ async function writeJson(bundle: TransferBundle, target: TransferTarget): Promis
 	const templates = [...bundle.templates].sort(
 		(a, b) => compareText(a.collection, b.collection) || compareText(a.id, b.id),
 	);
+	// 덮어쓰기 도중 실패해도 기존 manifest.json이 새 파일과 옛 파일을 섞어 읽지 못하게 먼저 미완료 표시를 기록한다.
+	await target.write("manifest.json", toJson({ version: 1, format: "json", incomplete: true }));
 	await target.write("folders.json", toJson(folders));
 	await target.write("media.json", toJson(media));
 	await target.write("templates.json", toJson(templates));

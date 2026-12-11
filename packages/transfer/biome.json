@@ -52,6 +52,19 @@
 								"skipBlankLines": true
 							}
 						}
+					},
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["kysely", "kysely/**", "pg", "pg/**"],
+										"message": "@monti-cms/transfer uses @monti-cms/core public operations only and does not import DB drivers."
+									}
+								]
+							}
+						}
 					}
 				}
 			}
