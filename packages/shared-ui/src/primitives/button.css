@@ -140,3 +140,86 @@
 .mt-btn[data-loading] {
 	cursor: not-allowed;
 }
+
+/*
+ * 나뉜 알약(`SplitButton`): md 알약과 같은 32px, 13px 500. 반쪽이 바탕 위에 옅은 덧칠로 가리킴을 보이고,
+ * 키보드 고리는 알약 전체를 두른다. 꺼지면 알약째 흐리다(.45). 일하는 동안은 채움을 지킨다.
+ */
+.mt-split {
+	--mt-bg: var(--monti-bg-emphasis);
+	--mt-fg: var(--monti-fg-on-emphasis);
+	--mt-tint: color-mix(in srgb, var(--monti-fg-on-emphasis) 12%, transparent);
+	--mt-press: color-mix(in srgb, var(--monti-fg-on-emphasis) 20%, transparent);
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: stretch;
+	box-sizing: border-box;
+	height: var(--monti-height-control-md);
+	overflow: hidden;
+	border-radius: var(--monti-radius-full);
+	background: var(--mt-bg);
+	color: var(--mt-fg);
+	font-weight: var(--monti-font-weight-500);
+	white-space: nowrap;
+}
+[data-shape="square"] .mt-split {
+	border-radius: var(--monti-radius-md);
+}
+.mt-split[data-variant="secondary"] {
+	--mt-bg: var(--monti-bg-muted);
+	--mt-fg: var(--monti-fg-default);
+	--mt-tint: var(--monti-bg-selected);
+	--mt-press: var(--monti-bg-current);
+}
+.mt-split:has(:focus-visible) {
+	outline: 2px solid var(--mt-ring-color);
+}
+.mt-split[data-disabled] {
+	opacity: var(--mt-disabled-opacity);
+}
+.mt-split-main,
+.mt-split-caret {
+	display: inline-flex;
+	align-items: center;
+	margin: 0;
+	border: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	outline: none;
+	transition: var(--mt-transition);
+}
+.mt-split-main {
+	gap: var(--monti-space-6);
+	padding: 0 var(--monti-space-12) 0 calc(var(--monti-height-control-md) / 2 - var(--monti-space-2));
+}
+.mt-split-caret {
+	position: relative;
+	padding: 0 var(--monti-space-10) 0 var(--monti-space-8);
+}
+.mt-split-divider {
+	position: absolute;
+	top: 50%;
+	left: 0;
+	height: var(--monti-size-icon-sm);
+	border-left: 1px solid var(--monti-fg-faint);
+	transform: translateY(-50%);
+}
+.mt-split :is(.mt-split-main, .mt-split-caret):where(:not([disabled], [aria-disabled="true"])) {
+	&:hover,
+	&:focus-visible,
+	&[data-popup-open] {
+		background: var(--mt-tint);
+	}
+	&:active {
+		background: var(--mt-press);
+	}
+}
+.mt-split :is([disabled], [aria-disabled="true"]) {
+	cursor: default;
+}
+.mt-split[aria-busy="true"] :is(.mt-split-main, .mt-split-caret),
+.mt-split-main[aria-busy="true"] {
+	cursor: not-allowed;
+}

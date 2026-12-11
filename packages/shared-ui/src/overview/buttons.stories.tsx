@@ -3,6 +3,8 @@ import { Add, ArrowUp, OverflowMenuHorizontal, Settings, TrashCan } from "../ico
 import { Button, type ButtonVariant, type ControlSize } from "../primitives/button.tsx";
 import { Caret } from "../primitives/caret.tsx";
 import { IconButton } from "../primitives/icon-button.tsx";
+import { MenuItem } from "../primitives/menu.tsx";
+import { SplitButton } from "../primitives/split-button.tsx";
 import { TextButton } from "../primitives/text-button.tsx";
 import { Cell, PSEUDO, Row, Sheet, STATES, StateRow } from "../stories/kit.tsx";
 
@@ -110,6 +112,24 @@ export const Overview: Story = {
 						</IconButton>
 					)}
 				/>
+			</Sheet>
+			<Sheet title="SplitButton" columns={COLUMNS}>
+				{(["primary", "secondary"] as const).map((variant) => (
+					<StateRow
+						key={variant}
+						name={variant}
+						render={(disabled) => (
+							<SplitButton
+								variant={variant}
+								menuLabel="발행 방법"
+								menu={<MenuItem>오늘 날짜로 다시 발행</MenuItem>}
+								disabled={disabled}
+							>
+								발행하기
+							</SplitButton>
+						)}
+					/>
+				))}
 			</Sheet>
 			<Sheet title="TextButton" columns={COLUMNS}>
 				{(["plain", "underline", "quiet", "danger"] as const).map((variant) => (

@@ -1,0 +1,25 @@
+/*
+ * 고르는 컨트롤의 표시: 체크 상자(16px, 4px 모서리). 켜진 상태는 색만이 아니라 모양(✓, –)으로도 보인다.
+ */
+.mt-check {
+	display: inline-flex;
+	flex-shrink: 0;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: var(--monti-size-icon-md);
+	height: var(--monti-size-icon-md);
+	border: 1px solid var(--monti-border-emphasis);
+	border-radius: var(--monti-radius-sm);
+	background: var(--monti-bg-page);
+	color: var(--monti-fg-on-emphasis);
+	transition: var(--mt-transition);
+}
+.mt-check > svg {
+	width: var(--monti-size-icon-sm);
+	height: var(--monti-size-icon-sm);
+}
+.mt-check[data-checked] {
+	border-color: var(--monti-bg-emphasis);
+	background: var(--monti-bg-emphasis);
+}
