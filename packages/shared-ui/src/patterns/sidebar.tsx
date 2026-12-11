@@ -1,12 +1,16 @@
 import { createContext, type ReactNode, useContext } from "react";
 import { Moon, Screen, SidePanelClose, SidePanelOpen, Sun } from "../icons.ts";
+import { CutText } from "../primitives/cut-text.tsx";
 import { IconButton } from "../primitives/icon-button.tsx";
 import { useUiLabels } from "../primitives/labels.tsx";
 import { DropdownMenu, MenuRadioGroup, MenuRadioItem } from "../primitives/menu.tsx";
+import { ResizeHandle, useResizableWidth } from "../primitives/resize-handle.tsx";
 import { Segmented } from "../primitives/segmented.tsx";
 import { Tooltip } from "../primitives/tooltip.tsx";
-import { CutText } from "./cut-text.tsx";
 import { NavLink, type NavLinkProps } from "./nav-link.tsx";
+
+/** 끌기 전의 사이드바 너비(`width-sidebar`). */
+const SIDEBAR_WIDTH = 232;
 
 /** 레일로 접혔는지: 행이 아이콘만 남긴다. */
 const RailContext = createContext(false);
@@ -29,13 +33,45 @@ export interface SidebarProps {
 	footer?: ReactNode;
 	/** 맨 아래의 화면 모드(`SidebarScreenMode`). */
 	foot?: ReactNode;
+	/** 끌어 바꾼 너비(200–400px, 시작 232px)를 이 브라우저에 기억할 이름. */
+	resizeKey?: string;
+	/** 너비 손잡이의 이름("사이드바 너비 조절"). */
+	resizeLabel?: string;
 }
 
-/** 도구 바탕의 왼쪽 내비게이션(232px, 레일 48px). 오른쪽 가장자리에 선, 52px 머리, 묶음의 행, 바닥. */
-export function Sidebar({ label, title, rail = false, onRailChange, children, footer, foot }: SidebarProps) {
+/** 도구 바탕의 왼쪽 내비게이션(232px, 끌어서 200–400px, 레일 48px). 오른쪽 가장자리에 선, 52px 머리, 묶음의 행, 바닥. */
+export function Sidebar({
+	label,
+	title,
+	rail = false,
+	onRailChange,
+	children,
+	footer,
+	foot,
+	resizeKey = "sidebar",
+	resizeLabel,
+}: SidebarProps) {
 	const labels = useUiLabels();
+	const size = useResizableWidth({ key: resizeKey, initial: SIDEBAR_WIDTH, min: 200, max: 400 });
 	return (
-		<nav className="mt-sidebar" aria-label={label} data-rail={rail || undefined} data-shape="square">
+		<nav
+			className="mt-sidebar"
+			aria-label={label}
+			data-rail={rail || undefined}
+			data-shape="square"
+			style={rail ? undefined : { width: size.width }}
+		>
+			{!rail && (
+				<ResizeHandle
+					value={size.width}
+					min={size.min}
+					max={size.max}
+					onChange={size.change}
+					onReset={size.reset}
+					resizing={size.resizing}
+					label={resizeLabel}
+				/>
+			)}
 			<div className="mt-sidebar-head">
 				{!rail && (
 					<span className="mt-sidebar-title">

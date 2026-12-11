@@ -1,8 +1,9 @@
 /*
- * 사이드 패널(`SidePanel`): 도구 바탕, 왼쪽 1px 안쪽 선, 48px 머리(양옆 24px, 제목 13px 600), 본문 양옆 24px, 발 위에 선.
+ * 사이드 패널(`SidePanel`): 도구 바탕, 왼쪽 1px 안쪽 선, 48px이 바닥인 머리(양옆 24px, 제목 13px 600, 길면 자라고 버튼은 첫 줄에), 본문 양옆 24px, 발 위에 선.
  * 머리 끝의 버튼 상자는 본문의 끝 선(오른쪽 24px)에서 끝난다.
  */
 .mt-side-panel {
+	position: relative;
 	display: flex;
 	box-sizing: border-box;
 	width: var(--monti-width-side-panel);
@@ -28,15 +29,21 @@
 	box-sizing: border-box;
 	min-height: var(--monti-height-panebar);
 	flex: 0 0 auto;
-	align-items: center;
+	align-items: flex-start;
 	gap: var(--monti-space-8);
-	padding-inline: var(--monti-space-24);
+	padding: calc((var(--monti-height-panebar) - var(--monti-height-control-sm)) / 2) var(--monti-space-24);
+	padding-bottom: calc(
+		(var(--monti-height-panebar) - var(--monti-height-control-sm)) /
+		2 -
+		1px
+	); /* 아래 선 1px까지 48px */
 	border-bottom: 1px solid var(--monti-border-default);
 }
 .mt-side-panel-title {
 	min-width: 0;
 	flex: 1 1 auto;
 	margin: 0;
+	padding-block: calc((var(--monti-height-control-sm) - var(--monti-text-label-line)) / 2);
 	font-size: var(--monti-text-label-size);
 	line-height: var(--monti-text-label-line);
 	font-weight: var(--monti-font-weight-600);

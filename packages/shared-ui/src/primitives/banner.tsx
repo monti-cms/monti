@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CutText } from "./cut-text.tsx";
 
 export interface BannerProps {
 	title: ReactNode;
@@ -12,17 +13,13 @@ export interface BannerProps {
 export function Banner({ title, meta, plainMeta, tone = "warning", children }: BannerProps) {
 	return (
 		<div className="mt-banner" data-tone={tone} role="note">
-			<span className="mt-banner-title" title={typeof title === "string" ? title : undefined}>
+			<span className="mt-banner-title">
 				<span className="mt-banner-dot" aria-hidden="true" />
-				<span>{title}</span>
+				<CutText stop>{title}</CutText>
 			</span>
 			{meta !== undefined && (
-				<span
-					className="mt-banner-meta"
-					data-plain={plainMeta || tone === "neutral" || undefined}
-					title={typeof meta === "string" ? meta : undefined}
-				>
-					{meta}
+				<span className="mt-banner-meta" data-plain={plainMeta || tone === "neutral" || undefined}>
+					<CutText stop>{meta}</CutText>
 				</span>
 			)}
 			{children && <span className="mt-banner-actions">{children}</span>}

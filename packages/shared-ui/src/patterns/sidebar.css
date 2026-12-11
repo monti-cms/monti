@@ -3,6 +3,7 @@
  * 행 사이 2px. 레일(48px)은 양옆 8px라 32px 행이 가운데에 선다. 안쪽 줄만 스크롤하고, 행의 고리는 행 안쪽이라 잘리지 않는다.
  */
 .mt-sidebar {
+	position: relative;
 	display: flex;
 	box-sizing: border-box;
 	width: var(--monti-width-sidebar);

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { TrashCan } from "../icons.ts";
+import { Document, Link, TrashCan } from "../icons.ts";
 import { Button } from "../primitives/button.tsx";
 import { Switch } from "../primitives/choice.tsx";
 import { Field } from "../primitives/field.tsx";
@@ -8,7 +8,16 @@ import { Input } from "../primitives/input.tsx";
 import { UiLabelsProvider } from "../primitives/labels.tsx";
 import { LONG_LABEL, LONG_SLUG, LONG_TITLE } from "../stories/extremes.ts";
 import { forced } from "../stories/kit.tsx";
-import { AlertDialog, Dialog, DialogFormFooter, OverlayStage, Sheet, SheetSection } from "./overlay.tsx";
+import {
+	AlertDialog,
+	AlertDialogEffect,
+	AlertDialogEffects,
+	Dialog,
+	DialogFormFooter,
+	OverlayStage,
+	Sheet,
+	SheetSection,
+} from "./overlay.tsx";
 
 const meta = {
 	title: "Overlays/Overlays",
@@ -163,8 +172,8 @@ function FieldSheet({ fields = 3 }: { fields?: number }) {
 				</Field>
 			</SheetSection>
 			<SheetSection title="입력 규칙">
-				<Switch label="필수" />
-				<Switch label="여러 줄" defaultChecked />
+				<Switch label="필수" spread />
+				<Switch label="여러 줄" defaultChecked spread />
 				{Array.from({ length: fields }, (_, index) => (
 					<Field key={`field-${index + 1}`} label={`규칙 ${index + 1}`}>
 						<Input />
@@ -212,5 +221,51 @@ export const Staged: Story = {
 				actions={<Button variant="danger">영구 삭제</Button>}
 			/>
 		</OverlayStage>
+	),
+};
+
+/** 무엇을 건드리는지 한 줄씩 적는 상자: 원문 언어 바꾸기(넓은 물음). 꼭 알아야 할 말은 먹색 600. */
+export const Effects: Story = {
+	render: () => (
+		<AlertDialog
+			defaultOpen
+			wide
+			title="원문 언어를 English로 바꿀까요?"
+			description="모든 글의 기준이 English가 됩니다. 글 내용은 지워지지 않습니다."
+			actions={<Button variant="primary">English를 원문으로</Button>}
+		>
+			<AlertDialogEffects>
+				<AlertDialogEffect icon={<Document />}>
+					English 글이 있는 <strong>24편</strong>은 그 글이 원문이 됩니다.
+				</AlertDialogEffect>
+				<AlertDialogEffect icon={<Link />}>
+					공개 주소 <strong>50개</strong>가 바뀝니다.
+				</AlertDialogEffect>
+			</AlertDialogEffects>
+		</AlertDialog>
+	),
+};
+/** 긴 문장은 줄을 바꾸고 아이콘은 첫 줄에 선다. 끊김 없는 값도 상자 안에서 끊는다. */
+export const EffectsLongContent: Story = {
+	render: () => (
+		<AlertDialog defaultOpen wide title="원문 언어를 바꿀까요?" actions={<Button variant="primary">바꾸기</Button>}>
+			<AlertDialogEffects>
+				<AlertDialogEffect icon={<Document />}>{LONG_TITLE}</AlertDialogEffect>
+				<AlertDialogEffect icon={<Link />}>{LONG_SLUG}</AlertDialogEffect>
+			</AlertDialogEffects>
+		</AlertDialog>
+	),
+};
+export const EffectsManyItems: Story = {
+	render: () => (
+		<AlertDialog defaultOpen wide title="영구 삭제할까요?" actions={<Button variant="danger">영구 삭제</Button>}>
+			<AlertDialogEffects>
+				{Array.from({ length: 10 }, (_, index) => (
+					<AlertDialogEffect key={`effect-${index + 1}`} icon={<Document />}>
+						글 <strong>{index + 1}</strong>편이 사라집니다.
+					</AlertDialogEffect>
+				))}
+			</AlertDialogEffects>
+		</AlertDialog>
 	),
 };

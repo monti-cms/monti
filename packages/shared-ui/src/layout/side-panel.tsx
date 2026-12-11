@@ -2,6 +2,7 @@ import { type ReactNode, useState } from "react";
 import { Close } from "../icons.ts";
 import { IconButton, IconButtonContext } from "../primitives/icon-button.tsx";
 import { useUiLabels } from "../primitives/labels.tsx";
+import { ResizeHandle, useResizableWidth } from "../primitives/resize-handle.tsx";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../primitives/tabs.tsx";
 
 export interface SidePanelProps {
@@ -20,9 +21,15 @@ export interface SidePanelProps {
 	children: ReactNode;
 	/** 발(위에 선): 보통 알약 하나. */
 	footer?: ReactNode;
-	/** 폭: `side` 360px(목록 옆의 파일, 활동), `panel` 360px(속성), `assistant` 380px. */
+	/** 시작 폭: `side` 360px(목록 옆의 파일, 활동), `panel` 360px(속성), `assistant` 380px. 왼쪽 가장자리를 끌어 그 두 배까지 넓히고, 시작 폭보다 좁히지 않는다. */
 	width?: "side" | "panel" | "assistant";
+	/** 바꾼 폭을 기억할 이름. 없으면 `panel:<width>`(같은 종류의 패널끼리 나눈다). */
+	resizeKey?: string;
+	/** 너비 손잡이의 이름. */
+	resizeLabel?: string;
 }
+
+const START_WIDTH = { side: 360, panel: 360, assistant: 380 } as const;
 
 /**
  * 함께 보는 패널: 창 오른쪽에, 페이지를 가리지 않고 그 옆에 선다. 도구 바탕, 왼쪽 안쪽 선, 48px 머리(왼쪽 24px). 머리 줄도 오른쪽 24px 안에서
@@ -38,8 +45,12 @@ export function SidePanel({
 	children,
 	footer,
 	width = "side",
+	resizeKey,
+	resizeLabel,
 }: SidePanelProps) {
 	const labels = useUiLabels();
+	const start = START_WIDTH[width];
+	const size = useResizableWidth({ key: resizeKey ?? `panel:${width}`, initial: start, min: start, max: start * 2 });
 	const [opener] = useState(() =>
 		typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null),
 	);
@@ -48,7 +59,17 @@ export function SidePanel({
 		if (byKeys && opener?.isConnected) requestAnimationFrame(() => opener.focus());
 	};
 	return (
-		<aside className="mt-side-panel" aria-label={label} data-width={width} data-shape="square">
+		<aside className="mt-side-panel" aria-label={label} data-width={width} style={{ width: size.width }}>
+			<ResizeHandle
+				edge="start"
+				value={size.width}
+				min={size.min}
+				max={size.max}
+				onChange={size.change}
+				onReset={size.reset}
+				resizing={size.resizing}
+				label={resizeLabel}
+			/>
 			{(title !== undefined || onClose !== undefined || actions !== undefined) && (
 				<div className="mt-side-panel-head">
 					{title !== undefined && <h2 className="mt-side-panel-title">{title}</h2>}

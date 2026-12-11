@@ -33,10 +33,21 @@ const menu = (
 const more = <RowMore menu={<MenuItem>복제</MenuItem>} />;
 const COLUMNS = [TABLE_COLUMN.check, 104, undefined, 104, TABLE_COLUMN.actions] as const;
 
-function Head({ filtered, label = "제목" }: { filtered?: boolean; label?: string }) {
+/** 머리의 전체 고르기는 행을 따른다: 고른 행 수에 따라 none · some · all, 행이 없으면 꺼진 빈 상자. */
+function Head({
+	filtered,
+	label = "제목",
+	state = "none",
+	empty = false,
+}: {
+	filtered?: boolean;
+	label?: string;
+	state?: "none" | "some" | "all";
+	empty?: boolean;
+}) {
 	return (
 		<TableHeader>
-			<SelectAll state="some" onChange={() => {}} />
+			<SelectAll state={state} disabled={empty} onChange={() => {}} />
 			<ColumnHeader
 				label="상태"
 				menu={menu}
@@ -92,7 +103,7 @@ function StateTable({
 			<Caption>{name}</Caption>
 			<div className={className}>
 				<Table label={name} columns={COLUMNS}>
-					<Head />
+					<Head state={selected ? "all" : "none"} />
 					<TableBody>
 						<Row state={name} selected={selected} disabled={disabled} />
 					</TableBody>
@@ -136,7 +147,7 @@ export const Overview: Story = {
 				<div>
 					<Caption>맞는 것 없음 · 폴더 행 · 제목 없음</Caption>
 					<Table label="빈 표" columns={COLUMNS}>
-						<Head filtered />
+						<Head filtered empty />
 						<TableBody>
 							<NoMatchRow
 								span={COLUMNS.length}

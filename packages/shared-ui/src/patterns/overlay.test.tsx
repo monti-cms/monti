@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "../primitives/button.tsx";
 import { Input } from "../primitives/input.tsx";
 import { mount } from "../test/dom.ts";
-import { AlertDialog, Dialog, DialogFormFooter, Sheet } from "./overlay.tsx";
+import { AlertDialog, AlertDialogEffect, AlertDialogEffects, Dialog, DialogFormFooter, Sheet } from "./overlay.tsx";
 
 let cleanup: (() => void) | undefined;
 afterEach(() => {
@@ -73,6 +73,24 @@ describe("Dialog", () => {
 });
 
 describe("AlertDialog", () => {
+	it("건드리는 것은 목록의 줄이고, 아이콘은 장식이다", async () => {
+		const view = mount(
+			<AlertDialog defaultOpen title="원문 언어를 바꿀까요?" actions={<Button>바꾸기</Button>}>
+				<AlertDialogEffects>
+					<AlertDialogEffect icon={<svg />}>
+						공개 주소 <strong>50개</strong>가 바뀝니다.
+					</AlertDialogEffect>
+				</AlertDialogEffects>
+			</AlertDialog>,
+		);
+		cleanup = view.unmount;
+		await settle();
+		const items = document.querySelectorAll(".mt-dialog-effects > li");
+		expect(items).toHaveLength(1);
+		expect(items[0]?.querySelector(".mt-dialog-effect-icon")?.getAttribute("aria-hidden")).toBe("true");
+		expect(items[0]?.querySelector("strong")?.textContent).toBe("50개");
+	});
+
 	it("취소를 누르면 닫히고, 하는 답은 화면이 쥔 동작을 부른다", async () => {
 		const onOpenChange = vi.fn();
 		const onAction = vi.fn();

@@ -1,7 +1,16 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { TrashCan } from "../icons.ts";
+import { Document, Link, TrashCan } from "../icons.ts";
 import { PropertyPanel, SidePanel } from "../layout/side-panel.tsx";
-import { AlertDialog, Dialog, DialogFormFooter, OverlayStage, Sheet, SheetSection } from "../patterns/overlay.tsx";
+import {
+	AlertDialog,
+	AlertDialogEffect,
+	AlertDialogEffects,
+	Dialog,
+	DialogFormFooter,
+	OverlayStage,
+	Sheet,
+	SheetSection,
+} from "../patterns/overlay.tsx";
 import { PropertyGroup } from "../patterns/property-group.tsx";
 import { Button } from "../primitives/button.tsx";
 import { Switch } from "../primitives/choice.tsx";
@@ -86,6 +95,39 @@ export const Overview: Story = {
 					<AlertDialog defaultOpen title={LONG_TITLE} actions={<Button variant="danger">지우기</Button>} />
 				</OverlayStage>
 			</Board>
+			<Board title="건드리는 것의 상자" columns={2}>
+				<OverlayStage height={320}>
+					<AlertDialog
+						defaultOpen
+						wide
+						title="원문 언어를 English로 바꿀까요?"
+						description="모든 글의 기준이 English가 됩니다."
+						actions={<Button variant="primary">English를 원문으로</Button>}
+					>
+						<AlertDialogEffects>
+							<AlertDialogEffect icon={<Document />}>
+								English 글이 있는 <strong>24편</strong>은 그 글이 원문이 됩니다.
+							</AlertDialogEffect>
+							<AlertDialogEffect icon={<Link />}>
+								공개 주소 <strong>50개</strong>가 바뀝니다.
+							</AlertDialogEffect>
+						</AlertDialogEffects>
+					</AlertDialog>
+				</OverlayStage>
+				<OverlayStage height={320}>
+					<AlertDialog
+						defaultOpen
+						wide
+						title="원문 언어를 바꿀까요?"
+						actions={<Button variant="primary">바꾸기</Button>}
+					>
+						<AlertDialogEffects>
+							<AlertDialogEffect icon={<Document />}>{LONG_TITLE}</AlertDialogEffect>
+							<AlertDialogEffect icon={<Link />}>{LONG_SLUG}</AlertDialogEffect>
+						</AlertDialogEffects>
+					</AlertDialog>
+				</OverlayStage>
+			</Board>
 			<Board title="시트" columns={2}>
 				<OverlayStage height={520}>
 					<Sheet
@@ -110,18 +152,13 @@ export const Overview: Story = {
 							</Field>
 						</SheetSection>
 						<SheetSection title="입력 규칙">
-							<Switch label="필수" />
-							<Switch label="여러 줄" defaultChecked />
+							<Switch label="필수" spread />
+							<Switch label="여러 줄" defaultChecked spread />
 						</SheetSection>
 					</Sheet>
 				</OverlayStage>
 				<OverlayStage height={520}>
-					<Sheet
-						defaultOpen
-						closable={false}
-						title={LONG_TITLE}
-						footer={<DialogFormFooter submitLabel="저장" busy busyLabel="저장 중…" lockWhileBusy />}
-					>
+					<Sheet defaultOpen title={LONG_TITLE} of={LONG_SLUG} footer={<DialogFormFooter submitLabel="저장" />}>
 						{Array.from({ length: 12 }, (_, index) => (
 							<Field key={`rule-${index + 1}`} label={`규칙 ${index + 1}`}>
 								<Input defaultValue={index === 0 ? LONG_SLUG : ""} />

@@ -53,6 +53,10 @@
 	letter-spacing: var(--monti-text-page-tracking);
 	overflow-wrap: anywhere;
 }
+.mt-page-header-title:has(.mt-page-header-address) > .mt-page-header-name {
+	/* 긴 제목이 주소의 자리(18ch, 좁으면 40%)를 남긴다: 주소의 알아볼 만한 앞부분이 늘 보인다 */
+	max-width: calc(100% - min(18ch, 40%) - var(--monti-space-12));
+}
 .mt-page-header-address {
 	display: flex;
 	min-width: 3ch;

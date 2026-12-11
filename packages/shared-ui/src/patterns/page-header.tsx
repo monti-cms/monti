@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { OverflowMenuHorizontal } from "../icons.ts";
+import { CutText } from "../primitives/cut-text.tsx";
 import { IconButton } from "../primitives/icon-button.tsx";
 import { useUiLabels } from "../primitives/labels.tsx";
 import { DropdownMenu, MenuItem } from "../primitives/menu.tsx";
-import { CutText } from "./cut-text.tsx";
 
 export interface PageHeaderProps {
 	/** 페이지 제목(`text-page`). 이름표라 줄을 바꿀 뿐 자르지 않는다. `PagePath`를 줄 수도 있다. */

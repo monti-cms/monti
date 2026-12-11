@@ -1,10 +1,11 @@
 import type { MouseEvent, ReactNode } from "react";
 import { Folder, OverflowMenuHorizontal } from "../icons.ts";
 import { Checkbox } from "../primitives/choice.tsx";
+import { CutText } from "../primitives/cut-text.tsx";
 import { IconButton, IconButtonContext } from "../primitives/icon-button.tsx";
 import { useUiLabels } from "../primitives/labels.tsx";
 import { DropdownMenu } from "../primitives/menu.tsx";
-import { CutText } from "./cut-text.tsx";
+import { ResizeHandle } from "../primitives/resize-handle.tsx";
 import { FilterButton, FilterChip, type FilterSort } from "./filter.tsx";
 
 /** 열 하나의 너비(px). 없으면 남은 자리를 모두 갖는 열이다(제목). */
@@ -80,12 +81,26 @@ export interface ColumnHeaderProps {
 	sort?: FilterSort;
 	/** 켜진 필터: 이름 자리에 칩이 선다(점 없음). */
 	filter?: { value: ReactNode; named?: boolean; onClear?: () => void; clearLabel?: string };
+	/**
+	 * 열 너비를 끌어 바꾼다(60–480px): 손잡이는 이 열의 오른쪽 경계 안쪽이다. 남은 자리를 갖는 열(제목)이 그만큼 넓어지거나 좁아진다.
+	 * 너비는 화면이 쥐고 `Table columns`로 돌려준다.
+	 */
+	resize?: {
+		value: number;
+		onChange: (value: number, commit: boolean) => void;
+		onReset: () => void;
+		label?: string;
+		resizing?: boolean;
+	};
 }
+
+/** 끌어 바꾸는 열 너비의 범위. */
+export const COLUMN_WIDTH_RANGE = { min: 60, max: 480 } as const;
 
 const ARIA_SORT = { asc: "ascending", desc: "descending" } as const;
 
 /** 열 이름 칸: 메뉴가 없으면 글자, 있으면 `FilterButton`, 필터가 켜지면 같은 자리의 `FilterChip`. */
-export function ColumnHeader({ label, align = "start", menu, sort, filter }: ColumnHeaderProps) {
+export function ColumnHeader({ label, align = "start", menu, sort, filter, resize }: ColumnHeaderProps) {
 	const menuAlign = align === "end" ? "end" : "start";
 	let content: ReactNode;
 	if (filter)
@@ -106,6 +121,17 @@ export function ColumnHeader({ label, align = "start", menu, sort, filter }: Col
 	return (
 		<th className="mt-table-col" scope="col" data-align={align} aria-sort={sort ? ARIA_SORT[sort] : undefined}>
 			{content}
+			{resize && (
+				<ResizeHandle
+					value={resize.value}
+					min={COLUMN_WIDTH_RANGE.min}
+					max={COLUMN_WIDTH_RANGE.max}
+					onChange={resize.onChange}
+					onReset={resize.onReset}
+					label={resize.label}
+					resizing={resize.resizing}
+				/>
+			)}
 		</th>
 	);
 }
@@ -116,16 +142,19 @@ export interface SelectAllProps {
 	/** 누르면 지금 쪽만 고르거나 모두 푼다. */
 	onChange: (next: boolean) => void;
 	label?: string;
+	/** 고를 행이 없다(빈 표, 맞는 것 없음): 꺼진 빈 상자. */
+	disabled?: boolean;
 }
 
 /** 체크 열의 머리: 행 체크와 같은 세로선의 전체 고르기. */
-export function SelectAll({ state, onChange, label }: SelectAllProps) {
+export function SelectAll({ state, onChange, label, disabled }: SelectAllProps) {
 	const labels = useUiLabels();
 	return (
 		<th className="mt-table-check mt-table-col" scope="col">
 			<Checkbox
-				checked={state === "all"}
-				indeterminate={state === "some"}
+				checked={!disabled && state === "all"}
+				indeterminate={!disabled && state === "some"}
+				disabled={disabled}
 				onCheckedChange={(next) => onChange(next)}
 				aria-label={label ?? labels.selectAll}
 			/>

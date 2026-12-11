@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Count } from "../primitives/count.tsx";
-import { CutText } from "./cut-text.tsx";
+import { CutText } from "../primitives/cut-text.tsx";
 
 export interface ListSectionProps {
 	/** 묶음 제목(13px 굵게). 이름표라 줄을 바꾼다. */

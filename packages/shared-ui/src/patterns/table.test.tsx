@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CutText } from "../primitives/cut-text.tsx";
 import { UiLabelsProvider } from "../primitives/labels.tsx";
 import { markup, mount } from "../test/dom.ts";
-import { CutText } from "./cut-text.tsx";
 import { FilterButton, FilterChip } from "./filter.tsx";
 import { ListSection, ListSectionRow } from "./list-section.tsx";
 import {
@@ -125,6 +125,21 @@ describe("Table", () => {
 		expect(doc.querySelector(".mt-cut .mt-filter-name, .mt-filter-name .mt-cut")).toBeNull();
 		expect(doc.querySelector(".mt-list-section-name .mt-cut")).toBeNull();
 		expect(doc.querySelector(".mt-list-section-meta .mt-cut")).not.toBeNull();
+	});
+
+	it("행이 없는 표의 전체 고르기는 꺼진 빈 상자다(일부 고름 표시가 없다)", () => {
+		const view = mount(
+			<Table label="빈 표" columns={[TABLE_COLUMN.check, undefined]}>
+				<TableHeader>
+					<SelectAll state="some" disabled onChange={() => {}} />
+					<ColumnHeader label="제목" />
+				</TableHeader>
+			</Table>,
+		);
+		cleanup = view.unmount;
+		const box = view.container.querySelector("[role=checkbox]");
+		expect(box?.getAttribute("aria-checked")).toBe("false");
+		expect(box?.hasAttribute("data-disabled")).toBe(true);
 	});
 
 	it("맞는 것이 없으면 한 행이 모든 열을 덮고, 끝 칸은 버튼을 24px로 맞춘다", () => {

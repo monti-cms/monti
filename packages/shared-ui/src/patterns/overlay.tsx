@@ -11,9 +11,9 @@ import {
 } from "react";
 import { Close } from "../icons.ts";
 import { Button } from "../primitives/button.tsx";
+import { CutText } from "../primitives/cut-text.tsx";
 import { IconButton } from "../primitives/icon-button.tsx";
 import { useUiLabels } from "../primitives/labels.tsx";
-import { CutText } from "./cut-text.tsx";
 
 /** 열릴 때의 포커스: 첫 글 입력 칸, 없으면 창 자체(그래서 열리는 순간 고리를 두른 버튼이 없다). */
 function firstField(popup: HTMLElement | null): HTMLElement | null {
@@ -362,12 +362,7 @@ export function Sheet({
 				{trigger && <BaseDialog.Trigger render={trigger} />}
 				<BaseDialog.Portal container={stage.container}>
 					<BaseDialog.Backdrop className="mt-overlay-backdrop" data-staged={stage.staged} />
-					<BaseDialog.Popup
-						className="mt-sheet mt-surface"
-						data-shape="square"
-						data-staged={stage.staged}
-						initialFocus={() => null}
-					>
+					<BaseDialog.Popup className="mt-sheet mt-surface" data-staged={stage.staged} initialFocus={() => null}>
 						<PopupFocus />
 						<div className="mt-sheet-head">
 							<BaseDialog.Title className="mt-sheet-title">
@@ -376,7 +371,7 @@ export function Sheet({
 							{closable && !state.locked && (
 								<BaseDialog.Close
 									render={
-										<IconButton label={labels.close} size="sm">
+										<IconButton label={labels.close}>
 											<Close />
 										</IconButton>
 									}
@@ -404,5 +399,29 @@ export function SheetSection({ title, children }: { title?: ReactNode; children:
 			{title !== undefined && <h3 className="mt-sheet-section-title">{title}</h3>}
 			{children}
 		</section>
+	);
+}
+
+/** 묻는 일이 무엇을 건드리는지 한 줄씩 적는 상자(설명 아래): 도구 바탕, 6px 모서리, 안쪽 12 · 14px, 줄 사이 8px, 13px `fg-muted`. */
+export function AlertDialogEffects({ children }: { children: ReactNode }) {
+	return <ul className="mt-dialog-effects">{children}</ul>;
+}
+
+export interface AlertDialogEffectProps {
+	/** 16px 흐린 아이콘(첫 줄 가운데에 선다). */
+	icon: ReactNode;
+	/** 문장. 꼭 알아야 할 말은 `<strong>`으로 감싸 먹색 600으로 둔다. 길면 줄을 바꾼다. */
+	children: ReactNode;
+}
+
+/** 건드리는 것 한 줄: 아이콘, 8px 뒤에 문장. */
+export function AlertDialogEffect({ icon, children }: AlertDialogEffectProps) {
+	return (
+		<li className="mt-dialog-effect">
+			<span className="mt-dialog-effect-icon" aria-hidden="true">
+				{icon}
+			</span>
+			<span className="mt-dialog-effect-text">{children}</span>
+		</li>
 	);
 }

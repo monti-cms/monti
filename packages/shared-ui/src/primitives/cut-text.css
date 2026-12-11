@@ -24,6 +24,11 @@
 .mt-cut[data-tone="faint"] {
 	color: var(--monti-fg-faint);
 }
+.mt-cut[tabindex]:focus-visible {
+	border-radius: var(--monti-radius-sm);
+	outline: 2px solid var(--mt-ring-color);
+	outline-offset: -2px;
+}
 .mt-cut-tip {
 	max-width: 300px;
 	white-space: normal;

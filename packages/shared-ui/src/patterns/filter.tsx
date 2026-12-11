@@ -1,9 +1,9 @@
 import type { ReactElement, ReactNode } from "react";
 import { ArrowDown, ArrowUp, Close } from "../icons.ts";
 import { Caret } from "../primitives/caret.tsx";
+import { CutText } from "../primitives/cut-text.tsx";
 import { useUiLabels } from "../primitives/labels.tsx";
 import { DropdownMenu } from "../primitives/menu.tsx";
-import { CutText } from "./cut-text.tsx";
 
 /** 정렬된 조건: 캐럿 자리에 ↑(오름차순) · ↓(내림차순), 이름은 잉크. */
 export type FilterSort = "asc" | "desc";

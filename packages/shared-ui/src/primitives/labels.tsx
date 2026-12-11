@@ -43,6 +43,8 @@ export interface UiLabels {
 	themeDark: string;
 	/** 화면 모드 고르기 전체의 이름. */
 	theme: string;
+	/** 너비 손잡이의 기본 이름. */
+	resize: string;
 }
 
 export const DEFAULT_UI_LABELS: UiLabels = {
@@ -66,6 +68,7 @@ export const DEFAULT_UI_LABELS: UiLabels = {
 	themeLight: "Light",
 	themeDark: "Dark",
 	theme: "Theme",
+	resize: "Resize",
 };
 
 const UiLabelsContext = createContext<UiLabels>(DEFAULT_UI_LABELS);

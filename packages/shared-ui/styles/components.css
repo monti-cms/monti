@@ -15,7 +15,8 @@
 @import "../src/primitives/status.css";
 @import "../src/primitives/layout.css";
 @import "../src/primitives/text-icon.css";
-@import "../src/patterns/cut-text.css";
+@import "../src/primitives/cut-text.css";
+@import "../src/primitives/resize-handle.css";
 @import "../src/patterns/filter.css";
 @import "../src/patterns/table.css";
 @import "../src/patterns/list-section.css";

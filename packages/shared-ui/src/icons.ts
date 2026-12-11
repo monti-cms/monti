@@ -20,6 +20,7 @@ export {
 	Grid,
 	Image,
 	Launch,
+	Link,
 	List,
 	Moon,
 	OverflowMenuHorizontal,

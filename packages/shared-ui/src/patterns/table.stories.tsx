@@ -83,7 +83,11 @@ function Demo({ rows, picked = [], filtered, disabledRow, titleLabel = "제목",
 	return (
 		<Table label="글" columns={COLUMNS} stale={stale}>
 			<TableHeader>
-				<SelectAll state={state} onChange={(on) => setSelected(on ? rows.map((row) => row.id) : [])} />
+				<SelectAll
+					state={state}
+					disabled={rows.length === 0}
+					onChange={(on) => setSelected(on ? rows.map((row) => row.id) : [])}
+				/>
 				<ColumnHeader
 					label="상태"
 					menu={statusMenu}
@@ -266,4 +270,52 @@ export const Dark: Story = {
 	...Default,
 	globals: { theme: "dark" },
 	render: () => <Demo rows={ROWS} picked={["row-1"]} filtered />,
+};
+
+/** 열 경계를 끌거나(포커스 후 ←→ 16px, Shift 64px) 두 번 눌러 시작 너비로: 끈 열만 바뀌고 제목 열이 나머지를 갖는다. */
+export const ResizableColumns: Story = {
+	render: () => {
+		function Demo2() {
+			const [widths, setWidths] = useState({ status: 120, tags: 152 });
+			const [held, setHeld] = useState(false);
+			const resize = (id: keyof typeof widths, initial: number, label: string) => ({
+				value: widths[id],
+				label,
+				resizing: held,
+				onChange: (value: number, commit: boolean) => {
+					setWidths((now) => ({ ...now, [id]: value }));
+					setHeld(!commit);
+				},
+				onReset: () => setWidths((now) => ({ ...now, [id]: initial })),
+			});
+			const rows = storyRows(4);
+			return (
+				<Table label="글" columns={[TABLE_COLUMN.check, widths.status, undefined, widths.tags, TABLE_COLUMN.actions]}>
+					<TableHeader>
+						<SelectAll state="none" onChange={() => {}} />
+						<ColumnHeader label="상태" menu={statusMenu} resize={resize("status", 120, "상태 열 너비 조절")} />
+						<ColumnHeader label="제목" />
+						<ColumnHeader label="태그" menu={statusMenu} resize={resize("tags", 152, "태그 열 너비 조절")} />
+						<HeadEnd />
+					</TableHeader>
+					<TableBody>
+						{rows.map((row) => (
+							<TableRow key={row.id}>
+								<RowCheck checked={false} onCheckedChange={() => {}} label={`${row.title} 고르기`} />
+								<TableCell truncate>{row.status}</TableCell>
+								<RowTitle title={row.title} address={row.slug} href={`#${row.id}`} />
+								<TableCell truncate tone="muted">
+									{row.tags}
+								</TableCell>
+								<RowActions>
+									<RowMore menu={rowMenu} />
+								</RowActions>
+							</TableRow>
+						))}
+					</TableBody>
+				</Table>
+			);
+		}
+		return <Demo2 />;
+	},
 };

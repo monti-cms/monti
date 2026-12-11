@@ -50,7 +50,7 @@
 	width: 420px;
 	max-width: 100%;
 	flex-direction: column;
-	gap: var(--monti-space-20);
+	gap: var(--monti-space-24);
 	padding: var(--monti-space-24) var(--monti-space-24) var(--monti-space-20);
 	border: 1px solid var(--monti-border-default);
 	border-radius: var(--monti-radius-lg);
@@ -99,6 +99,7 @@
 .mt-dialog-description {
 	margin: 0;
 	color: var(--monti-fg-muted);
+	line-height: var(--monti-text-multiline-line);
 	overflow-wrap: anywhere;
 }
 .mt-dialog-form {
@@ -121,6 +122,10 @@
 .mt-dialog-footer-start {
 	display: inline-flex;
 	margin-inline-end: auto;
+}
+/* 발 왼쪽 끝의 홀로 선 위험 동작: 알약의 안쪽 여백만큼 바탕이 시작 선 밖으로 나가, 아이콘과 글자가 시작 선에 선다(FilterChip과 같은 짜임) */
+.mt-sheet-footer .mt-dialog-footer-start {
+	margin-inline-start: calc(var(--monti-space-2) - var(--monti-height-control-md) / 2);
 }
 
 /* 만드는 창: 오른쪽 520px 판 */
@@ -153,20 +158,29 @@
 .mt-sheet-form {
 	display: contents;
 }
+/*
+ * 시트 머리: 48px이 바닥이고 제목이 길면 자란다. 위아래 여백은 그대로(×가 48px 줄 가운데), ×는 첫 줄에 맞춰 위에 선다.
+ */
 .mt-sheet-head {
 	display: flex;
 	box-sizing: border-box;
 	min-height: var(--monti-height-panebar);
 	flex: 0 0 auto;
-	align-items: center;
+	align-items: flex-start;
 	gap: var(--monti-space-12);
-	padding-inline: var(--monti-space-24);
+	padding: calc((var(--monti-height-panebar) - var(--monti-height-control-md)) / 2) var(--monti-space-24);
+	padding-bottom: calc(
+		(var(--monti-height-panebar) - var(--monti-height-control-md)) /
+		2 -
+		1px
+	); /* 아래 선 1px까지 48px */
 	border-bottom: 1px solid var(--monti-border-default);
 }
 .mt-sheet-title {
 	min-width: 0;
 	flex: 1 1 auto;
 	margin: 0;
+	padding-block: calc((var(--monti-height-control-md) - var(--monti-text-label-line)) / 2);
 	font-size: var(--monti-text-label-size);
 	line-height: var(--monti-text-label-line);
 	font-weight: var(--monti-font-weight-600);
@@ -212,4 +226,43 @@
 }
 :is(.mt-overlay-backdrop, .mt-dialog-viewport, .mt-sheet)[data-staged] {
 	position: absolute;
+}
+
+/* 건드리는 것의 상자(`AlertDialogEffects`) */
+.mt-dialog-effects {
+	display: flex;
+	flex-direction: column;
+	gap: var(--monti-space-8);
+	margin: 0;
+	padding: var(--monti-space-12) calc(var(--monti-space-12) + var(--monti-space-2));
+	border-radius: var(--monti-radius-md);
+	background: var(--monti-bg-tool);
+	color: var(--monti-fg-muted);
+	font-size: var(--monti-text-label-size);
+	line-height: var(--monti-text-label-line);
+	list-style: none;
+}
+.mt-dialog-effect {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--monti-space-8);
+}
+.mt-dialog-effect-icon {
+	display: inline-flex;
+	height: var(--monti-text-label-line);
+	flex: 0 0 auto;
+	align-items: center;
+	color: var(--monti-fg-faint);
+}
+.mt-dialog-effect-icon > svg {
+	width: var(--monti-size-icon-md);
+	height: var(--monti-size-icon-md);
+}
+.mt-dialog-effect-text {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.mt-dialog-effect-text strong {
+	color: var(--monti-fg-default);
+	font-weight: var(--monti-font-weight-600);
 }
