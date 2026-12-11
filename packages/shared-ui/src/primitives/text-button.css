@@ -37,8 +37,8 @@
 }
 .mt-text-btn:focus-visible {
 	border-radius: var(--monti-radius-sm);
-	outline: 2px solid var(--mt-ring-color);
-	outline-offset: 2px;
+	outline: var(--mt-ring);
+	outline-offset: var(--mt-ring-offset);
 }
 .mt-text-btn[data-variant="underline"] {
 	text-decoration-line: underline;

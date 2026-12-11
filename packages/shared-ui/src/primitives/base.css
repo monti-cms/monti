@@ -3,9 +3,17 @@
  * 값은 토큰 변수뿐이다. 상태는 `data-` 속성과 표준 의사 클래스로만 고른다.
  */
 
-/* 포커스 고리는 하나다: 2px, 잉크 60%. 부품의 모서리를 따른다(outline). */
+/*
+ * 포커스 고리는 하나다: 2px, 잉크 60%. 부품의 모서리를 따른다(outline).
+ * 혼자 서는 컨트롤(버튼, 아이콘 버튼, 체크 · 라디오 · 스위치, 칩의 ×)은 2px 띄워 바깥에(`--mt-ring-offset`),
+ * 그릇을 채우거나 시작선에 서거나 잘리는 것(행, 칸, 조각, 잘리는 값)은 안쪽에(`--mt-ring-inset`) 그린다.
+ */
 :where(html) {
 	--mt-ring-color: color-mix(in srgb, var(--monti-border-contrast) 60%, transparent);
+	--mt-ring-width: 2px;
+	--mt-ring: var(--mt-ring-width) solid var(--mt-ring-color);
+	--mt-ring-offset: 2px;
+	--mt-ring-inset: calc(var(--mt-ring-width) * -1);
 	--mt-disabled-opacity: 0.45;
 	--mt-transition:
 		background-color var(--monti-duration-fast) var(--monti-ease-standard), color var(--monti-duration-fast)

@@ -1,22 +1,49 @@
 import type { ReactNode } from "react";
 
+/** 칸에서 포커스를 받는 글(입력, 고르기 칸 자신)과 칸 끝의 버튼. */
+const FIELD_CONTROL = [".mt-field-input", ".mt-select"];
+const FIELD_BUTTON = ".mt-field-action button";
+const inside = (scope: string, selectors: readonly string[]) => selectors.map((selector) => `${scope} ${selector}`);
+
 /**
  * 스토리 도구(배포하지 않는다). 상태 열은 `storybook-addon-pseudo-states`가 강제로 그린다:
  * `.sb-hover` 안은 가리킨 것, `.sb-focus` 안은 키보드 포커스, `.sb-active` 안은 누르는 중이다.
+ * 칸에서는 한 번에 하나만 포커스를 받는다: `.sb-focus-input` 안은 칸의 글만, `.sb-focus-button` 안은 칸 끝 버튼만.
  */
 export const PSEUDO = {
 	pseudo: {
 		hover: [".sb-hover *"],
-		focusVisible: [".sb-focus *"],
-		focusWithin: [".sb-focus *"],
+		focus: [".sb-focus *", ...inside(".sb-focus-input", FIELD_CONTROL), ...inside(".sb-focus-button", [FIELD_BUTTON])],
+		focusVisible: [
+			".sb-focus *",
+			...inside(".sb-focus-input", FIELD_CONTROL),
+			...inside(".sb-focus-button", [FIELD_BUTTON]),
+		],
+		focusWithin: [
+			".sb-focus *",
+			...inside(".sb-focus-input", [".mt-field"]),
+			...inside(".sb-focus-button", [".mt-field", ".mt-field-action"]),
+		],
 		active: [".sb-active *"],
 	},
 };
 
 /** 한 상태를 스토리 전체에 강제한다. */
 export const forced = (state: "hover" | "focusVisible" | "active") => ({
-	pseudo: { [state]: true, ...(state === "focusVisible" ? { focusWithin: true } : {}) },
+	pseudo: { [state]: true, ...(state === "focusVisible" ? { focus: true, focusWithin: true } : {}) },
 });
+
+/** 칸 하나에서 포커스를 강제한다: `input`은 칸의 글만, `button`은 칸 끝 버튼만. */
+export const fieldFocus = (target: "input" | "button") => {
+	const scope = target === "input" ? FIELD_CONTROL : [FIELD_BUTTON];
+	return {
+		pseudo: {
+			focus: scope,
+			focusVisible: scope,
+			focusWithin: target === "input" ? [".mt-field"] : [".mt-field", ".mt-field-action"],
+		},
+	};
+};
 
 export type StateName = "rest" | "hover" | "focus" | "active" | "disabled";
 

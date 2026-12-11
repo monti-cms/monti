@@ -51,8 +51,8 @@
 	font-weight: var(--monti-font-weight-600);
 }
 .mt-page:focus-visible {
-	outline: 2px solid var(--mt-ring-color);
-	outline-offset: 0;
+	outline: var(--mt-ring);
+	outline-offset: var(--mt-ring-offset);
 }
 .mt-page:disabled {
 	opacity: var(--mt-disabled-opacity);
@@ -89,8 +89,8 @@
 	color: var(--monti-fg-default);
 }
 .mt-page-size:focus-visible {
-	outline: 2px solid var(--mt-ring-color);
-	outline-offset: 2px;
+	outline: var(--mt-ring);
+	outline-offset: var(--mt-ring-offset);
 }
 
 .mt-list-footer {

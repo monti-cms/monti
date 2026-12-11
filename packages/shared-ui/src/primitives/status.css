@@ -65,8 +65,8 @@
 	color: var(--monti-fg-default);
 }
 .mt-chip-remove:focus-visible {
-	outline: 2px solid var(--mt-ring-color);
-	outline-offset: 2px;
+	outline: var(--mt-ring);
+	outline-offset: var(--mt-ring-offset);
 }
 .mt-chip:has(.mt-chip-remove) {
 	padding-inline-end: var(--monti-space-4);
@@ -258,7 +258,8 @@
 	font-weight: var(--monti-font-weight-600);
 	cursor: pointer;
 }
+/* 토스트는 짙은 면이라 잉크 고리가 보이지 않는다: 고리 색만 글자색(면 위 글자)을 따른다. */
 .mt-toast-action:focus-visible {
-	outline: 2px solid currentColor;
-	outline-offset: 2px;
+	outline: var(--mt-ring-width) solid currentColor;
+	outline-offset: var(--mt-ring-offset);
 }
