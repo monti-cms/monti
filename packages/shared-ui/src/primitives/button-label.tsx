@@ -26,7 +26,7 @@ export function ButtonLabel({
 	const words = [children, ...(reserve ?? [])];
 	if (!spinner && words.length === 1) return children;
 	return (
-		<span className="mt-stack">
+		<span className="mt-layers">
 			<span className="mt-row">
 				{spinner && loading && <Spinner size={spinner} />}
 				{children}

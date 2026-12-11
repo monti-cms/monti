@@ -4,8 +4,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Settings } from "../icons.ts";
 import { markup, mount } from "../test/dom.ts";
 import { Button } from "./button.tsx";
+import { Icon } from "./icon.tsx";
 import { IconButton, IconButtonContext } from "./icon-button.tsx";
 import { UiLabelsProvider } from "./labels.tsx";
+import { MenuItem } from "./menu.tsx";
+import { SplitButton } from "./split-button.tsx";
 import { TextButton } from "./text-button.tsx";
 
 let cleanup: (() => void) | undefined;
@@ -90,6 +93,34 @@ describe("Button", () => {
 	it("href가 있으면 같은 모양의 링크다", () => {
 		const html = markup(<Button href="/docs">문서</Button>);
 		expect(html).toMatch(/^<a [^>]*href="\/docs"[^>]*class="mt-btn"/);
+	});
+});
+
+describe("버튼의 일하는 줄", () => {
+	// happy-dom에는 배치가 없어, 가운데 서는 것은 한 칸에 겹치는 클래스(mt-layers)를 쓰는지로 본다.
+	// 배치 부품 Stack의 mt-stack(세로 flex)을 쓰면 숨은 겹이 아래로 쌓여 보이는 줄이 위로 밀린다.
+	const loadingButtons = {
+		Button: <Button loading>저장 중</Button>,
+		TextButton: <TextButton loading>저장 중</TextButton>,
+		SplitButton: (
+			<SplitButton loading menuLabel="발행 방법" menu={<MenuItem>오늘 날짜로</MenuItem>}>
+				저장 중
+			</SplitButton>
+		),
+	};
+	it.each(Object.entries(loadingButtons))("%s는 고리와 말을 숨은 겹과 한 칸(mt-layers)에 겹친다", (_name, node) => {
+		const view = mount(node);
+		cleanup = view.unmount;
+		const layers = view.container.querySelector("button .mt-layers");
+		expect(layers?.firstElementChild?.querySelector(".mt-spinner")).not.toBeNull();
+		expect(layers?.querySelectorAll(":scope > .mt-ghost").length).toBeGreaterThan(0);
+		expect(view.container.querySelector("button .mt-stack")).toBeNull();
+	});
+
+	it("버튼 밖의 Icon은 버튼 아이콘 칸(mt-icon)이 아니라 제 클래스(mt-glyph)를 쓴다", () => {
+		const html = markup(<Icon icon={Settings} size="sm" />);
+		expect(html).toContain('class="mt-glyph"');
+		expect(html).not.toContain("mt-icon");
 	});
 });
 

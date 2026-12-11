@@ -163,39 +163,40 @@
 	clip-path: inset(50%);
 	white-space: nowrap;
 }
-.mt-icon {
+.mt-glyph {
 	display: inline-block;
 	flex: 0 0 auto;
+	pointer-events: none;
 }
-.mt-icon[data-size="xs"] {
+.mt-glyph[data-size="xs"] {
 	width: var(--monti-size-icon-xs);
 	height: var(--monti-size-icon-xs);
 }
-.mt-icon[data-size="sm"] {
+.mt-glyph[data-size="sm"] {
 	width: var(--monti-size-icon-sm);
 	height: var(--monti-size-icon-sm);
 }
-.mt-icon[data-size="md"] {
+.mt-glyph[data-size="md"] {
 	width: var(--monti-size-icon-md);
 	height: var(--monti-size-icon-md);
 }
-.mt-icon[data-size="lg"] {
+.mt-glyph[data-size="lg"] {
 	width: var(--monti-size-icon-lg);
 	height: var(--monti-size-icon-lg);
 }
-.mt-icon[data-tone="muted"] {
+.mt-glyph[data-tone="muted"] {
 	color: var(--monti-fg-muted);
 }
-.mt-icon[data-tone="subtle"] {
+.mt-glyph[data-tone="subtle"] {
 	color: var(--monti-fg-subtle);
 }
-.mt-icon[data-tone="danger"] {
+.mt-glyph[data-tone="danger"] {
 	color: var(--monti-fg-danger);
 }
-.mt-icon[data-tone="warning"] {
+.mt-glyph[data-tone="warning"] {
 	color: var(--monti-fg-warning);
 }
-.mt-icon[data-tone="success"] {
+.mt-glyph[data-tone="success"] {
 	color: var(--monti-fg-success);
 }
 .mt-error-box {
