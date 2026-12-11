@@ -104,21 +104,26 @@ sequenceDiagram
 import type { Kysely, Transaction } from "kysely";
 import type { z } from "zod";
 
-export interface ReadContext {
+// engine/types.ts는 리소스 트리를 제네릭 `R = Record<never, never>`로 유지하고,
+// 공개 출구 index.ts가 `ReadContext`·`WriteContext`·`EffectContext`·`defineRead`·`defineWrite`·`defineEffect`의 기본 `R`을 `CoreResources`로 고정한다.
+export interface ReadContext<R extends ResourceTree = CoreResources> {
   db: Kysely<Database> | Transaction<Database>; // 플러그인은 ctx.db.$extendTables<PluginTables>()로 자기 테이블 타입을 더한다
   schema: Schema;
   config: MontiConfig;
   storage?: StorageAdapter;
+  core: MontiReadClient<R>; // 코어 기본 리소스의 읽기 작업만 노출(같은 db/trx 공유, 플러그인 제외)
 }
 
-export interface WriteContext extends ReadContext {
+export interface WriteContext<R extends ResourceTree = CoreResources> extends ReadContext<R> {
   db: Transaction<Database>;
+  core: MontiTransactionClient<R>; // 코어 기본 리소스의 읽기·쓰기 작업(같은 trx·stage·이벤트 큐 공유, 플러그인·effect 제외)
   setSchema: (schema: Schema) => Promise<Schema>;                  // 개발 서버가 아니면 FORBIDDEN. 차례를 받은 뒤의 이전 스키마를 돌려준다
   setConfig: (config: Pick<MontiConfig, "name">) => Promise<void>; // 개발 서버가 아니면 FORBIDDEN
 }
 
-export interface EffectContext extends ReadContext {
+export interface EffectContext<R extends ResourceTree = CoreResources> extends ReadContext<R> {
   db: Kysely<Database>; // 엔진 트랜잭션 밖에서 실행한다. 필요하면 안에서 직접 db.transaction()을 연다
+  core: MontiClient<R>; // 코어 기본 리소스의 읽기·쓰기·외부 효과 작업(플러그인 제외)
 }
 
 export type ErrorCode = "BAD_REQUEST" | "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT";
@@ -195,6 +200,9 @@ export interface MontiConfig {
 - **마이그레이션(`migrations`)**: DB 준비 함수 `migrateMonti({ db, schema, config })`가 core(`"@monti-cms/core"`) 먼저, 그다음 플러그인(`plugin.name`) 순서로 한 번씩 실행하고 `migrations` 테이블(`(source, name)`)에 기록한다(`config.dev === true`이면 현재 DB 스키마 기준으로 컬렉션 테이블까지 동기화). 동시 `migrate`·`migrateMonti` 호출은 직렬화해 각 단계가 한 번만 실행되게 하며, 한 배열에 이름이 같은 단계가 중복되면 실행 전에 거절한다. `startMonti`는 DB를 변경하지 않고 스키마 검사와 엔진 조립만 수행한다.
 - **DB 타입 확장**: core는 플러그인 테이블 타입을 받는 제네릭을 두지 않는다. 플러그인 코드가 Kysely 0.29.8의 `ctx.db.$extendTables<PluginTables>()`(트랜잭션 콜백에서는 `trx.$extendTables<PluginTables>()`)로 자기 테이블 타입을 직접 더해 core 테이블과 함께 조회한다.
 - **DB 스키마 분리**: PostgreSQL `public` 스키마는 core의 고정 테이블과 사용자 컬렉션 테이블 전용이다. 플러그인은 자기 전용 PostgreSQL 스키마(예: `ai`)에 테이블을 둔다.
+- **코어 Operation 호출 (`ctx.core`)**: 플러그인 Operation은 `ctx.core`를 통해 코어의 기본 리소스 Operation만 단방향으로 호출한다(`ReadContext`는 읽기 전용, `WriteContext`는 같은 트랜잭션·단계·이벤트 큐를 공유하는 읽기+쓰기, `EffectContext`는 트랜잭션 밖 전체 코어 작업). `engine/`은 리소스를 import하지 않고 제네릭 `R`을 유지하며, 공개 출구 `index.ts`가 `ReadContext`·`WriteContext`·`EffectContext`·`defineRead`·`defineWrite`·`defineEffect`의 기본 `R`을 `CoreResources`로 고정한다. `ctx.core`는 플러그인을 합치기 전 코어 기본 트리만으로 조립하므로 플러그인 자신의 리소스나 기존 리소스에 덧붙인 작업이 세 컨텍스트 어디에도 노출되지 않아 자기 재귀·플러그인 간 순환 호출이 구조적으로 불가능하다.
+  - **트랜잭션·단계·작업 마감**: 직접 호출한 쓰기 Operation과 `monti.transaction`·`monti.dryRun` 안의 쓰기 Operation 모두 `ctx.core`가 바깥 쓰기와 같은 `trx`·`stage`(`schema.update`·`config.update` 포함)·이벤트 큐를 공유한다. 다만 미대기 작업 추적(`CallbackWork`)은 **각 쓰기 Operation 실행마다 독립 범위를 두어 그 Operation의 `run`이 반환되는 즉시 마감**하므로, 바깥 `transaction` 콜백이 다른 작업을 기다리는 동안 내부 미대기 `ctx.core` 호출이 몰래 끝나 통과하는 일을 막는다. 내부 DB 오류(`23505` 등)도 바깥에서 잡아도 전체 트랜잭션을 실패·롤백시킨다.
+  - **이벤트 사본 확정과 순서**: 이벤트는 완료 직후 복제 가능성을 검증한 **사본 자체를 큐에 보관**해, 바깥 Operation이 내부 반환값을 나중에 변이시켜도 큐에 쌓인 이벤트가 손상되거나 빠지지 않게 한다. 커밋 뒤에는 완료 순서대로 내부 `ctx.core` 쓰기 이벤트가 통지된 뒤 바깥 쓰기 이벤트가 통지되며, 롤백·`dryRun`이면 모두 버려진다. `monti.dryRun` 안에서 실행된 쓰기 Operation의 `ctx.core`에는 읽기·쓰기가 모두 열려 시험 실행 중 조회 뒤 쓰기를 수행하고 마지막에 함께 롤백한다.
 
 ## 6. 데이터베이스와 컬렉션 테이블 구조
 
@@ -489,6 +497,7 @@ packages/core/src/
 | 2026-11-23 | 서버 플러그인(`ai`) 선행 변경: `monti.transaction`·`monti.dryRun` 콜백은 두 번째 인자로 그 트랜잭션의 DB(`trx`)를 받고, 콜백이 `trx`의 DB 오류를 잡고 정상 반환해도 엔진이 커밋 전에 중단된 트랜잭션을 확인해 실패시키며 이벤트를 통지하지 않는다. `startMonti`는 서버 전용 `monti.withStoredKey`를 더한 새 객체를 돌려주고, 이 메서드는 명세와 플러그인의 `onEvent`가 받는 `monti`에 없다. 플러그인 테이블 타입은 `TTables` 제네릭 없이 Kysely `$extendTables`로 플러그인이 직접 더하며, `public` 스키마는 core와 사용자 컬렉션 전용이고 플러그인은 자기 PostgreSQL 스키마에 테이블을 둔다 (소유자 승인 2026-11-23) |
 | 2026-12-06 | `defineEffect`(`kind: "effect"`)와 `sensitive?: true` 도입: DB 롤백으로 되돌릴 수 없는 외부 부수효과 작업은 `defineEffect`로 정의해 트랜잭션 없이 실행하고 `transaction`·`dryRun`에서 타입·런타임 모두 제외한다(성공 뒤 `sensitive`가 아니면 `onEvent` 통지). 하드코딩 `SILENT_RESOURCES`·`SILENT_OPERATIONS`를 Operation 정의의 `sensitive?: true`로 대체하고 `OperationSpec`에 실어 보낸다. `media.startUpload`를 `defineEffect` + `sensitive: true`로 옮기고 예외 처리였던 `dryRunStorage`를 제거하며, 비밀값이 오가는 코어 9개 작업(`admin.create`·`admin.update`·`session.*`·`keys.create`·`keys.update`·`keys.check`·`media.startUpload`)에 `sensitive: true`를 붙인다 (소유자 승인 2026-12-06) |
 | 2026-12-11 | 시각·낙관적 잠금·목록 조회 보강: `0001-initial`과 `<collection>_data`에 밀리초 정밀도(`timestamptz(3)`) `created_at`·`updated_at`(`folders`·`api_keys`는 `created_at`)을 추가하고 `fixedDataColumns`에 예약한다. `Entry`에 `created_at`, `updated_at`, 다국어 발행 상태 요약 `locales`(`draft` \| `published` \| `changed`; 공개 `status: "published"` 조회에서는 발행된 언어만 `"published"`로 노출)를 포함한다. 단건 `entries.update`와 `templates.update`에 선택 `expected_updated_at` 충돌 검사(`CONFLICT`)를 추가한다. `entries.list`와 `media.list` 반환을 `{ items, total }`로 통일하고 검색(`search`·`search_in`), 필터(`publication`·`where`·`kind`), 정렬(`sort`·`order`, `NULLS LAST`, `id` 보조 정렬), 페이지네이션(`limit` 기본 50·최대 200, `offset`)을 추가한다 (소유자 승인 2026-12-11) |
+| 2026-12-11 | 플러그인 Operation 코어 호출(`ctx.core`): `ReadContext`·`WriteContext`·`EffectContext`에 플러그인을 제외한 코어 기본 리소스 클라이언트 `ctx.core`를 추가해 단방향 호출(플러그인 → 코어)로 순환 참조를 구조적으로 차단한다. `WriteContext.core`는 바깥 쓰기와 같은 트랜잭션·단계·이벤트 큐·미대기/DB오류 검사를 공유하며 `dryRun`에서도 읽기+쓰기를 수행한 뒤 함께 롤백한다. |
 
 ## 11. 정하지 않은 것
 

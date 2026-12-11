@@ -5,7 +5,7 @@
 | 직접 호출 | 읽기는 트랜잭션 없이, 쓰기는 트랜잭션·커밋·`onEvent` 통지 순으로, 외부 효과(`effect`)는 트랜잭션 없이 실행 뒤 `onEvent` 통지 순으로 실행한다 | 입력 스키마 불일치 `BAD_REQUEST` |
 | `onEvent` | 커밋된 쓰기·성공한 외부 효과 이벤트를 구독자마다 독립된 값으로 비동기 격리 통지한다(해제 가능, `sensitive: true` 작업은 미통지) | 구독자 오류가 커밋을 막지 않음, 이벤트로 보낼 입력·결과를 복사할 수 없으면 저장하지 않고 오류 |
 | `transaction` · `dryRun` | 여러 호출을 한 트랜잭션으로 묶거나(`transaction`, 읽기·쓰기만 노출), 쓰기만 시험 실행 후 롤백(`dryRun`)한다. 콜백은 두 번째 인자로 그 트랜잭션의 DB(`trx`)를 받는다 | DB 고유 제약 위반(`23505`) `CONFLICT`, 콜백이 잡아도 DB 오류면 실패(`trx`로 직접 실행한 쿼리의 오류 포함), 콜백이 기다리지 않은 쓰기가 있으면 실패하고 아무것도 저장하지 않음 |
-| `plugins` · `spec` | 플러그인 작업·이벤트를 연결하고 모든 Operation의 이름·종류·민감 여부·JSON Schema를 반환한다 | 중복 경로·`monti` 최상위 메서드 이름(`spec`, `transaction`, `dryRun`, `onEvent`, `withStoredKey`) 충돌 시 `CONFLICT` |
+| `plugins` · `spec` | 플러그인 작업·이벤트를 연결하고 `ctx.core`로 코어 기본 작업을 단방향 호출하게 하며, 모든 Operation의 이름·종류·민감 여부·JSON Schema를 반환한다 | 중복 경로·`monti` 최상위 메서드 이름(`spec`, `transaction`, `dryRun`, `onEvent`, `withStoredKey`) 충돌 시 `CONFLICT`, `ctx.core`에서 플러그인 작업·허용되지 않은 종류 제외, 내부 DB 오류·미대기 호출(직접·트랜잭션 내) 시 전체 롤백, 큐에 넣은 이벤트 사본 격리 |
 
 ---
 
@@ -312,6 +312,73 @@
 
 </details>
 
+<details>
+<summary><strong><code>ENG-PLG-4</code></strong> 플러그인 읽기 작업은 `ctx.core`로 코어 읽기 작업을 호출할 수 있다</summary>
+
+- **전제**: 행을 읽는 코어 읽기 Operation과 내부에서 `ctx.core`로 그 코어 읽기를 호출하는 플러그인 읽기 Operation이 등록되어 있다
+- **행동**: 플러그인 읽기 Operation을 직접 호출한다
+- **결과**:
+  - `ENG-PLG-4.1` 코어 읽기 Operation의 결과가 반환된다
+
+</details>
+
+<details>
+<summary><strong><code>ENG-PLG-5</code></strong> 트랜잭션 안에서 부른 플러그인 읽기 작업의 `ctx.core`는 같은 트랜잭션의 미커밋 변경을 본다</summary>
+
+- **전제**: 행을 추가하는 코어 쓰기 Operation, 행을 읽는 코어 읽기 Operation, 그리고 내부에서 `ctx.core`로 그 코어 읽기를 호출하는 플러그인 읽기 Operation이 등록되어 있다
+- **행동**: `monti.transaction` 안에서 코어 쓰기 Operation을 실행한 뒤 같은 트랜잭션에서 플러그인 읽기 Operation을 호출한다
+- **결과**:
+  - `ENG-PLG-5.1` 플러그인 읽기 Operation이 방금 추가한 미커밋 행을 읽어 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>ENG-PLG-6</code></strong> 플러그인 쓰기 작업은 `ctx.core`로 코어 읽기·쓰기 작업을 같은 트랜잭션에서 실행하고 커밋 뒤 완료 순서대로 이벤트를 통지한다</summary>
+
+- **전제**: 코어 읽기·쓰기 Operation과, 내부에서 `ctx.core`로 코어 쓰기·코어 읽기를 차례로 실행하고 반환값을 변이시키는 플러그인 쓰기 Operation, 그리고 `onEvent` 구독자가 등록되어 있다
+- **행동**: 플러그인 쓰기 Operation을 직접 호출한다
+- **결과**:
+  - `ENG-PLG-6.1` 내부 `ctx.core` 읽기가 방금 실행한 내부 `ctx.core` 쓰기의 행을 본다
+  - `ENG-PLG-6.2` 커밋 뒤 `onEvent`에 내부 코어 쓰기 이벤트, 그다음 바깥 플러그인 쓰기 이벤트 순서로 통지된다
+  - `ENG-PLG-6.3` 내부 코어 쓰기 반환값에 나중에 함수를 덧붙여도 큐에 확정된 내부 이벤트 사본이 손상 없이 통지된다
+
+</details>
+
+<details>
+<summary><strong><code>ENG-PLG-7</code></strong> 플러그인 쓰기 작업이 실패하면 내부 `ctx.core` 쓰기와 단계 변경이 함께 롤백되고 이벤트는 통지되지 않는다</summary>
+
+- **전제**: 개발 서버에서 내부 `ctx.core`로 코어 쓰기와 사이트 이름 변경(`config.update`)을 실행한 뒤 오류를 던지는 플러그인 쓰기 Operation과 `onEvent` 구독자가 등록되어 있다
+- **행동**: 플러그인 쓰기 Operation을 직접 호출한다
+- **결과**:
+  - `ENG-PLG-7.1` 오류가 던져진다
+  - `ENG-PLG-7.2` 내부 `ctx.core` 쓰기가 롤백되어 DB에 남지 않고 사이트 이름도 원래 값 그대로이다
+  - `ENG-PLG-7.3` `onEvent` 구독자가 호출되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ENG-PLG-8</code></strong> `monti.dryRun` 안에서 실행한 플러그인 쓰기 작업의 `ctx.core` 읽기·쓰기와 단계 변경은 시험 실행 뒤 함께 롤백된다</summary>
+
+- **전제**: 개발 서버에서 내부 `ctx.core`로 코어 쓰기, 사이트 이름 변경(`config.update`), 코어 읽기를 차례로 실행해 읽은 값을 돌려주는 플러그인 쓰기 Operation과 `onEvent` 구독자가 등록되어 있다
+- **행동**: `monti.dryRun` 콜백 안에서 그 플러그인 쓰기 Operation을 호출한다
+- **결과**:
+  - `ENG-PLG-8.1` 플러그인 쓰기 작업이 내부 `ctx.core` 쓰기로 넣은 행과 바뀐 사이트 이름을 확인해 반환한다
+  - `ENG-PLG-8.2` 호출이 끝난 뒤 DB에 행이 남아 있지 않고 사이트 이름도 원래 값 그대로이다
+  - `ENG-PLG-8.3` `onEvent` 구독자가 호출되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ENG-PLG-9</code></strong> 플러그인 외부 효과 작업은 `ctx.core`로 코어 읽기·쓰기·외부 효과 작업을 실행할 수 있다</summary>
+
+- **전제**: 코어 읽기·쓰기·외부 효과 Operation과, 내부에서 `ctx.core`로 세 작업을 차례로 호출하는 플러그인 외부 효과 Operation이 등록되어 있다
+- **행동**: 플러그인 외부 효과 Operation을 호출한다
+- **결과**:
+  - `ENG-PLG-9.1` 세 코어 작업이 모두 실행되고 결과가 반환된다
+  - `ENG-PLG-9.2` 내부 코어 쓰기가 DB에 커밋되어 남아 있다
+
+</details>
+
 ### 경계 · 방어 검증
 
 <details>
@@ -331,6 +398,42 @@
 - **행동**: 해당 플러그인으로 `createMonti`와 `specOf`를 각각 호출한다
 - **결과**:
   - `ENG-PLG-3.1` 두 호출 모두 `CONFLICT` 오류를 던진다
+
+</details>
+
+<details>
+<summary><strong><code>ENG-PLG-10</code></strong> 읽기·쓰기·외부 효과 컨텍스트의 `ctx.core`에는 플러그인 작업과 허용되지 않은 작업 종류가 노출되지 않는다</summary>
+
+- **전제**: 코어 읽기·쓰기·외부 효과 Operation이 있는 리소스에 새 액션을 덧붙이고 별도 리소스도 등록한 플러그인의 읽기·쓰기·외부 효과 Operation이 등록되어 있다
+- **행동**: 세 플러그인 Operation을 각각 호출해 `ctx.core`의 키 구성을 반환받는다
+- **결과**:
+  - `ENG-PLG-10.1` 세 컨텍스트의 `ctx.core` 모두 플러그인 리소스와 기존 코어 리소스에 플러그인이 덧붙인 액션을 포함하지 않는다
+  - `ENG-PLG-10.2` 읽기 컨텍스트의 `ctx.core`에는 코어 쓰기·외부 효과 작업이 없다
+  - `ENG-PLG-10.3` 쓰기 컨텍스트의 `ctx.core`에는 코어 외부 효과 작업이 없다
+
+</details>
+
+<details>
+<summary><strong><code>ENG-PLG-11</code></strong> 플러그인 쓰기 작업이 `ctx.core`의 DB 오류를 잡아도 트랜잭션 전체가 실패하고 롤백된다</summary>
+
+- **전제**: 내부에서 코어 정상 쓰기 뒤 DB 오류가 나는 코어 쓰기를 `try/catch`로 잡고 정상 반환하는 플러그인 쓰기 Operation과 `onEvent` 구독자가 등록되어 있다
+- **행동**: 플러그인 쓰기 Operation을 직접 호출한다
+- **결과**:
+  - `ENG-PLG-11.1` 그 DB 오류를 던지고 성공 값을 돌려주지 않는다
+  - `ENG-PLG-11.2` 먼저 쓴 행이 롤백되어 DB에 남지 않는다
+  - `ENG-PLG-11.3` `onEvent` 구독자가 호출되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ENG-PLG-12</code></strong> 플러그인 쓰기 작업이 `ctx.core` 호출을 기다리지 않고 반환하면 직접 호출과 트랜잭션 안 모두에서 실패하고 롤백된다</summary>
+
+- **전제**: 내부에서 코어 쓰기를 `await` 없이 시작하고 바로 반환하는 플러그인 쓰기 Operation과 `onEvent` 구독자가 등록되어 있다
+- **행동**: 그 플러그인 쓰기 Operation을 직접 호출하고, 또 `monti.transaction` 콜백 안에서 호출한 뒤 바깥 콜백이 잠깐 기다렸다가 반환하게 실행한다
+- **결과**:
+  - `ENG-PLG-12.1` 직접 호출과 `monti.transaction` 호출 모두 오류를 던진다
+  - `ENG-PLG-12.2` 두 경우 모두 DB에 행이 남지 않는다
+  - `ENG-PLG-12.3` 두 경우 모두 `onEvent` 구독자가 호출되지 않는다
 
 </details>
 

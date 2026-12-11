@@ -6,7 +6,7 @@ import { configWithName } from "./config-file";
 import { MontiError } from "./errors";
 import { type FileChange, fileChanges } from "./file-swap";
 import { schemaText } from "./schema-file";
-import type { EffectContext, MontiConfig, MontiState, Schema, Stage, WriteContext } from "./types";
+import type { BaseEffectContext, BaseWriteContext, MontiConfig, MontiState, Schema, Stage } from "./types";
 
 /** 차례를 기다려 받는 잠금: 받은 함수를 부르면 다음 차례로 넘어간다. */
 type Acquire = () => Promise<() => void>;
@@ -30,7 +30,7 @@ export function createState(initial: MontiState) {
 	const shared = { ...initial };
 	const acquire = createQueue();
 	/** 엔진 트랜잭션 밖의 맥락: 직접 부른 읽기와 외부 효과가 받는다. */
-	function readContext(db: Kysely<Database>): EffectContext {
+	function readContext(db: Kysely<Database>): BaseEffectContext {
 		return { db, schema: shared.schema, config: shared.config, storage: shared.config?.storage };
 	}
 	/** 트랜잭션 하나의 단계. */
@@ -116,8 +116,8 @@ function stageOf(shared: MontiState, acquire: Acquire): Stage {
 		copy.config = { ...copy.config, name: changed.name };
 		files.add(configChange(shared, copy.config));
 	}
-	function context(db: Transaction<Database>): WriteContext {
-		const changes: Pick<WriteContext, "setSchema" | "setConfig"> = {
+	function context(db: Transaction<Database>): BaseWriteContext {
+		const changes: Pick<BaseWriteContext, "setSchema" | "setConfig"> = {
 			setSchema: setSchema.bind(null, db),
 			setConfig: setConfig.bind(null, db),
 		};

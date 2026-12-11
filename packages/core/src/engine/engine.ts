@@ -20,10 +20,12 @@ import { withPlugins } from "./plugins";
 import { specsOf } from "./spec";
 import { createState } from "./state";
 import type {
+	BaseWriteContext,
 	EffectContext,
 	Monti,
 	MontiClient,
 	MontiEvent,
+	MontiReadClient,
 	MontiState,
 	MontiTransactionClient,
 	MontiWriteClient,
@@ -68,14 +70,15 @@ export function createMonti<R extends ResourceTree>(
 	const events = createEvents();
 	const state = createState((initial ?? {}) as MontiState);
 	const tree = withPlugins(resources, plugins);
-	const client = buildClient(tree, "", directRunner(db, state, events.emit), DIRECT_KINDS) as MontiClient<R>;
+	const direct = directRunner(db, state, resources, events.emit);
+	const client = buildClient(tree, "", direct, DIRECT_KINDS) as MontiClient<R>;
 	function spec(): OperationSpec[] {
 		return specsOf(tree);
 	}
 	const monti = Object.assign(client, {
 		onEvent: events.onEvent,
-		transaction: transactionOf<R>(db, state, tree, events.emit),
-		dryRun: dryRunOf<R>(db, state, tree),
+		transaction: transactionOf<R>(db, state, resources, tree, direct.effectContext, events.emit),
+		dryRun: dryRunOf<R>(db, state, resources, tree, direct.effectContext),
 		spec,
 	});
 	for (const plugin of plugins) {
@@ -110,31 +113,104 @@ async function committed<T>(
 	}
 }
 
-function directRunner(db: Kysely<Database>, state: State, emit: (event: MontiEvent) => void): Runner {
-	const context = state.readContext.bind(null, db);
-	function write(run: (ctx: WriteContext) => Promise<unknown>): Promise<unknown> {
-		return committed(db, state, (trx, stage) => run(stage.context(trx)));
+/** `ctx`의 기본 필드와 `core` 읽기 클라이언트로 `ReadContext`를 만든다. */
+function readContextOf(base: Pick<ReadContext, "db" | "schema" | "config" | "storage">, core: unknown): ReadContext {
+	const { db, schema, config, storage } = base;
+	return { db, schema, config, storage, core: core as MontiReadClient<Record<never, never>> };
+}
+
+/** `stage`의 쓰기 맥락에 `core` 트랜잭션 클라이언트를 붙여 `WriteContext`를 만든다. */
+function writeContextOf(base: BaseWriteContext, core: unknown): WriteContext {
+	return { ...base, core: core as MontiTransactionClient<Record<never, never>> };
+}
+
+/** `core` 클라이언트와 바깥 `directRunner`로 직접 호출 러너를 만든다. */
+function directRunner(
+	db: Kysely<Database>,
+	state: State,
+	resources: ResourceTree,
+	emit: (event: MontiEvent) => void,
+): Runner {
+	let coreRead: unknown;
+	let coreDirect: unknown;
+	function context(): ReadContext {
+		return readContextOf(state.readContext(db), coreRead);
+	}
+	function effectContext(): EffectContext {
+		return { ...state.readContext(db), core: coreDirect as MontiClient<Record<never, never>> };
+	}
+	async function write(run: (ctx: WriteContext) => Promise<unknown>): Promise<unknown> {
+		const queue: MontiEvent[] = [];
+		const aborts: unknown[] = [];
+		const work = callbackWork();
+		const output = await committed(
+			db,
+			state,
+			(trx, stage) =>
+				runScopedWrite(trx, trackedTrx(trx, work), stage, queue, aborts, work, resources, effectContext, run),
+			work.assertAwaited,
+		);
+		for (const event of queue) emit(event);
+		return output;
 	}
 	function call<T>(work: () => Promise<T>): Promise<T> {
 		return work();
 	}
-	return { context, effectContext: context, write, emit, call };
+	const runner: Runner = { context, effectContext, write, emit, call };
+	coreRead = buildClient(resources, "", runner, READ_KINDS);
+	coreDirect = buildClient(resources, "", runner, DIRECT_KINDS);
+	return runner;
 }
 
-/** 콜백의 러너. 외부 효과는 콜백의 클라이언트에 없지만, 러너는 엔진 트랜잭션 밖의 맥락(`effectContext`)도 그대로 든다. */
+/** 쓰기 Operation 하나를 자기 작업 추적(`work`)과 `ctx.core`로 실행하고 반환 시점에 마감한다. */
+async function runScopedWrite(
+	rawTrx: Transaction<Database>,
+	tracked: Transaction<Database>,
+	stage: Stage,
+	queue: MontiEvent[],
+	aborts: unknown[],
+	work: CallbackWork,
+	resources: ResourceTree,
+	effectContext: () => EffectContext,
+	run: (ctx: WriteContext) => Promise<unknown>,
+): Promise<unknown> {
+	const inner = callbackRunner(rawTrx, tracked, stage, queue, aborts, work, resources, effectContext);
+	const core = buildClient(resources, "", inner, TRANSACTION_KINDS);
+	try {
+		return await runSettled(() => run(writeContextOf(stage.context(tracked), core)), aborts, rawTrx, work);
+	} finally {
+		recordUnawaited(work, aborts);
+	}
+}
+
+/** `work`에 기다리지 않은 작업이 남았으면 `aborts`에 기록하고 던진다. */
+function recordUnawaited(work: CallbackWork, aborts: unknown[]): void {
+	try {
+		work.assertAwaited();
+	} catch (error) {
+		aborts.push(error);
+		throw error;
+	}
+}
+
+/** 콜백·중첩 쓰기의 러너. `ctx.core`는 플러그인을 제외한 `resources`만으로 조립해 순환 호출을 구조적으로 막는다. */
 function callbackRunner(
+	rawTrx: Transaction<Database>,
 	trx: Transaction<Database>,
 	stage: Stage,
 	queue: MontiEvent[],
 	aborts: unknown[],
 	work: CallbackWork,
+	resources: ResourceTree,
 	effectContext: () => EffectContext,
 ): Runner {
+	let coreRead: unknown;
 	function context(): ReadContext {
-		return stage.context(trx);
+		return readContextOf(stage.context(trx), coreRead);
 	}
 	function write(run: (ctx: WriteContext) => Promise<unknown>): Promise<unknown> {
-		return run(stage.context(trx));
+		const childWork = callbackWork((error) => aborts.push(error));
+		return runScopedWrite(rawTrx, trx, stage, queue, aborts, childWork, resources, effectContext, run);
 	}
 	function emit(event: MontiEvent): void {
 		queue.push(event);
@@ -146,7 +222,9 @@ function callbackRunner(
 		work.open();
 		return work.track(run);
 	}
-	return { context, effectContext, write, emit, abort, call };
+	const runner: Runner = { context, effectContext, write, emit, abort, call };
+	coreRead = buildClient(resources, "", runner, READ_KINDS);
+	return runner;
 }
 
 /** 콜백이 기다리지 않은 작업이 있어 호출 전체를 실패시킬 때 던지는 오류의 메시지. */
@@ -169,14 +247,16 @@ interface CallbackWork {
  * 시작되면 그 작업은 콜백이 기다리지 않은 것이다. 이때 호출 전체를 실패시켜, 쓰기 Operation이 여러 문장 가운데 일부만
  * 저장되거나 콜백이 끝난 뒤의 쿼리가 함께 커밋되지 않게 한다.
  */
-function callbackWork(): CallbackWork {
+function callbackWork(onLate?: (error: unknown) => void): CallbackWork {
 	let running = 0;
 	let settled = false;
 	let unawaited = false;
 	function open(): void {
 		if (!settled) return;
 		unawaited = true;
-		throw new Error("콜백이 끝난 뒤에는 트랜잭션을 쓸 수 없다: 콜백 안의 작업은 모두 기다려야 한다");
+		const error = new Error("콜백이 끝난 뒤에는 트랜잭션을 쓸 수 없다: 콜백 안의 작업은 모두 기다려야 한다");
+		onLate?.(error);
+		throw error;
 	}
 	async function track<T>(run: () => Promise<T>): Promise<T> {
 		running += 1;
@@ -278,7 +358,9 @@ async function assertNotAborted(trx: Transaction<Database>): Promise<void> {
 function transactionOf<R extends ResourceTree>(
 	db: Kysely<Database>,
 	state: State,
+	resources: ResourceTree,
 	tree: ResourceTree,
+	effectContext: () => EffectContext,
 	emit: (event: MontiEvent) => void,
 ) {
 	return async function transaction<T>(
@@ -292,7 +374,7 @@ function transactionOf<R extends ResourceTree>(
 			state,
 			async (trx, stage) => {
 				const tracked = trackedTrx(trx, work);
-				const runner = callbackRunner(tracked, stage, queue, aborts, work, state.readContext.bind(null, db));
+				const runner = callbackRunner(trx, tracked, stage, queue, aborts, work, resources, effectContext);
 				const client = buildClient(tree, "", runner, TRANSACTION_KINDS);
 				return runSettled(() => fn(client as MontiTransactionClient<R>, tracked), aborts, trx, work);
 			},
@@ -311,7 +393,13 @@ class DryRunRollback extends Error {}
  * 있는 트랜잭션이 아니라, 엔진이 끝을 정하는 트랜잭션이다. 쌓인 이벤트와 단계는 버린다. 롤백으로 되돌릴 수 없는 외부
  * 효과는 콜백에 보이지 않는다. 롤백이 실패해도 단계의 차례는 넘긴다.
  */
-function dryRunOf<R extends ResourceTree>(db: Kysely<Database>, state: State, tree: ResourceTree) {
+function dryRunOf<R extends ResourceTree>(
+	db: Kysely<Database>,
+	state: State,
+	resources: ResourceTree,
+	tree: ResourceTree,
+	effectContext: () => EffectContext,
+) {
 	return async function dryRun<T>(fn: (tx: MontiWriteClient<R>, trx: Transaction<Database>) => Promise<T>): Promise<T> {
 		const stage = state.stage();
 		const aborts: unknown[] = [];
@@ -320,7 +408,7 @@ function dryRunOf<R extends ResourceTree>(db: Kysely<Database>, state: State, tr
 		try {
 			await db.transaction().execute(async (trx) => {
 				const tracked = trackedTrx(trx, work);
-				const runner = callbackRunner(tracked, stage, [], aborts, work, state.readContext.bind(null, db));
+				const runner = callbackRunner(trx, tracked, stage, [], aborts, work, resources, effectContext);
 				const client = buildClient(tree, "", runner, DRY_RUN_KINDS);
 				outcome.value = await runSettled(() => fn(client as MontiWriteClient<R>, tracked), aborts, trx, work);
 				work.assertAwaited();
@@ -340,7 +428,10 @@ type Kind = Operation["kind"];
 /** 직접 호출에 보이는 작업: 모두. */
 const DIRECT_KINDS: readonly Kind[] = ["read", "write", "effect"];
 
-/** `transaction` 콜백에 보이는 작업: 롤백으로 되돌릴 수 없는 외부 효과를 뺀 읽기와 쓰기. */
+/** `ReadContext.core`에 보이는 작업: 읽기만. */
+const READ_KINDS: readonly Kind[] = ["read"];
+
+/** `transaction` 콜백과 `WriteContext.core`에 보이는 작업: 롤백으로 되돌릴 수 없는 외부 효과를 뺀 읽기와 쓰기. */
 const TRANSACTION_KINDS: readonly Kind[] = ["read", "write"];
 
 /** `dryRun` 콜백에 보이는 작업: 쓰기만. */
@@ -369,31 +460,36 @@ function bind(operation: Operation, path: string, runner: Runner): (input: unkno
 	};
 }
 
+/** 복사할 수 없는 이벤트 값 때문에 쓰기 커밋을 중단시키는 오류 표시. */
+class NonCloneableEventError extends Error {}
+
 /**
- * 구독자마다 사본으로 보낼 이벤트가 복사되는지 확인한다. 함수처럼 복사할 수 없는 값이 들어 있으면 오류를 던져(쓰기는
- * 커밋 전에), 이벤트가 조용히 빠지는 대신 작업을 만든 쪽이 바로 알게 한다.
+ * 구독자마다 사본으로 보낼 이벤트를 복사해 돌려준다. 함수처럼 복사할 수 없는 값이 들어 있으면 오류를 던져(쓰기는 커밋
+ * 전에), 이벤트가 조용히 빠지는 대신 작업을 만든 쪽이 바로 알게 한다. 돌려준 사본을 큐에 보관해 뒤이은 변이로부터 지킨다.
  */
-function assertCloneable(event: MontiEvent): void {
+function cloneEvent(event: MontiEvent): MontiEvent {
 	try {
-		structuredClone(event);
+		return structuredClone(event);
 	} catch (cause) {
-		throw new Error(`${event.operation}의 입력이나 결과에 복사할 수 없는 값(함수 등)이 있어 이벤트로 보낼 수 없다`, {
-			cause,
-		});
+		throw new NonCloneableEventError(
+			`${event.operation}의 입력이나 결과에 복사할 수 없는 값(함수 등)이 있어 이벤트로 보낼 수 없다`,
+			{ cause },
+		);
 	}
 }
 
 /**
- * 읽기는 러너의 DB에서 실행한다. 쓰기는 러너의 트랜잭션에서, 외부 효과는 엔진 트랜잭션 밖에서 실행하고 그 이벤트를 러너에
- * 넘기되, `sensitive` 작업은 이벤트를 넘기지 않는다. 넘길 이벤트가 복사되지 않으면 쓰기는 커밋하지 않고 외부 효과는
+ * 읽기는 러너의 DB에서 실행한다. 쓰기는 러너의 트랜잭션에서, 외부 효과는 엔진 트랜잭션 밖에서 실행하고 그 이벤트 사본을
+ * 러너에 넘기되, `sensitive` 작업은 이벤트를 넘기지 않는다. 넘길 이벤트가 복사되지 않으면 쓰기는 커밋하지 않고 외부 효과는
  * 통지하지 않고 던진다.
  */
 async function execute(operation: Operation, path: string, raw: unknown, runner: Runner): Promise<unknown> {
 	const input = parseInput(operation, raw);
 	if (operation.kind === "read") return operation.run(input, runner.context());
 	const notify = operation.sensitive !== true;
+	let cloned: MontiEvent | undefined;
 	function checked(output: unknown): unknown {
-		if (notify) assertCloneable({ operation: path, input, output });
+		if (notify) cloned = cloneEvent({ operation: path, input, output });
 		return output;
 	}
 	const running =
@@ -401,7 +497,7 @@ async function execute(operation: Operation, path: string, raw: unknown, runner:
 			? (async () => checked(await operation.run(input, runner.effectContext())))()
 			: runner.write(async (ctx) => checked(await operation.run(input, ctx)));
 	const output = await running.catch((error) => asAborted(error, runner));
-	if (notify) runner.emit({ operation: path, input, output });
+	if (cloned !== undefined) runner.emit(cloned);
 	return output;
 }
 
@@ -419,6 +515,10 @@ function isDatabaseError(error: unknown): error is { code: string; constraint?: 
  * `CONFLICT`로 바꿔 넘기고 던진다. 그 밖의 오류는 그대로 던진다: 리소스가 직접 던진 `CONFLICT`를 포함해 아무것도 중단시키지 않는다.
  */
 function asAborted(error: unknown, runner: Runner): never {
+	if (error instanceof NonCloneableEventError) {
+		runner.abort?.(error);
+		throw error;
+	}
 	if (!isDatabaseError(error)) throw error;
 	const aborted = error.code === "23505" ? new MontiError("CONFLICT", uniqueConflictMessage(error.constraint)) : error;
 	runner.abort?.(aborted);

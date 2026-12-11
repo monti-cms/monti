@@ -1,4 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { type Kysely, type KyselyPlugin, sql, type Transaction } from "kysely";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -891,4 +894,386 @@ it("ENG-TX-11 콜백이 기다리지 않은 쓰기가 있으면 트랜잭션과 
 	expect(await folderNames()).toEqual([]);
 	// ENG-TX-11.3
 	expect(listener).not.toHaveBeenCalled();
+});
+
+const emptyInput = z.object({});
+
+/** `ctx.core` 테스트용 코어 리소스: 폴더 목록 읽기, 폴더 추가 쓰기, 외부 효과 핑, 사이트 이름 수정 쓰기. */
+function coreTestResources() {
+	const list = defineRead({
+		input: emptyInput,
+		run: async (_input, ctx) => {
+			const rows = await ctx.db.selectFrom("folders").select("name").orderBy("name").execute();
+			return rows.map((item) => item.name);
+		},
+	});
+	const add = defineWrite({ input: folderInput, run: insertFolder });
+	const ping = defineEffect({
+		input: z.object({ label: z.string() }),
+		run: async (input) => `pong:${input.label}`,
+	});
+	const getConfig = defineRead({
+		input: emptyInput,
+		run: async (_input, ctx) => ({ name: ctx.config.name }),
+	});
+	const updateConfig = defineWrite({
+		input: z.object({ name: z.string() }),
+		run: async (input, ctx) => {
+			await ctx.setConfig({ name: input.name });
+			return { name: input.name };
+		},
+	});
+	return { folders: { list, add, ping }, config: { get: getConfig, update: updateConfig } };
+}
+
+type CoreTestResources = ReturnType<typeof coreTestResources>;
+
+/** 개발 서버 설정 파일이 있는 임시 디렉터리를 만들어 `initial` 상태와 정리 함수를 돌려준다. */
+async function devInitialState(name: string) {
+	const dir = await mkdtemp(path.join(tmpdir(), "monti-eng-core-"));
+	const configFile = path.join(dir, "monti.config.ts");
+	const schemaFile = path.join(dir, "monti.schema.ts");
+	await writeFile(configFile, `export default { name: "${name}", dev: true };\n`, "utf8");
+	await writeFile(schemaFile, `export default { locales: ["ko"], collections: {} };\n`, "utf8");
+	return {
+		initial: {
+			schema: { locales: ["ko"], collections: {} },
+			config: { name, dev: true },
+			schemaFile,
+			configFile,
+		},
+		cleanup: () => rm(dir, { recursive: true, force: true }),
+	};
+}
+
+it("ENG-PLG-4 플러그인 읽기 작업은 `ctx.core`로 코어 읽기 작업을 호출할 수 있다", async () => {
+	await db.insertInto("folders").values({ id: randomUUID(), scope: "media", name: "Photos" }).execute();
+	const resources = coreTestResources();
+	const mirror = defineRead<Record<string, never>, string[], CoreTestResources>({
+		input: emptyInput,
+		run: async (_input, ctx) => ctx.core.folders.list(),
+	});
+	const plugin: Plugin<CoreTestResources> = { name: "mirror", operations: { extra: { mirror } } };
+	const monti = createMonti(db, resources, [plugin]) as Monti<CoreTestResources> & {
+		extra: { mirror: () => Promise<string[]> };
+	};
+
+	const names = await monti.extra.mirror();
+
+	// ENG-PLG-4.1
+	expect(names).toEqual(["Photos"]);
+});
+
+it("ENG-PLG-5 트랜잭션 안에서 부른 플러그인 읽기 작업의 `ctx.core`는 같은 트랜잭션의 미커밋 변경을 본다", async () => {
+	const resources = coreTestResources();
+	const mirror = defineRead<Record<string, never>, string[], CoreTestResources>({
+		input: emptyInput,
+		run: async (_input, ctx) => ctx.core.folders.list(),
+	});
+	const plugin: Plugin<CoreTestResources> = { name: "mirror", operations: { extra: { mirror } } };
+	type WithExtra = CoreTestResources & { extra: { mirror: typeof mirror } };
+	const monti = createMonti(db, resources, [plugin]) as unknown as Monti<WithExtra>;
+
+	const seen = await monti.transaction(async (tx) => {
+		await tx.folders.add({ id: randomUUID(), name: "Drafts" });
+		return tx.extra.mirror();
+	});
+
+	// ENG-PLG-5.1
+	expect(seen).toEqual(["Drafts"]);
+});
+
+it("ENG-PLG-6 플러그인 쓰기 작업은 `ctx.core`로 코어 읽기·쓰기 작업을 같은 트랜잭션에서 실행하고 커밋 뒤 완료 순서대로 이벤트를 통지한다", async () => {
+	const resources = coreTestResources();
+	const createAndRead = defineWrite<{ name: string }, string[], CoreTestResources>({
+		input: z.object({ name: z.string() }),
+		run: async (input, ctx) => {
+			const created = (await ctx.core.folders.add({ id: randomUUID(), name: input.name })) as Record<string, unknown>;
+			// 내부 반환값을 나중에 오염시켜도 큐에 확정된 내부 이벤트 사본이 손상되지 않아야 한다.
+			created.poison = () => "boom";
+			return ctx.core.folders.list();
+		},
+	});
+	const plugin: Plugin<CoreTestResources> = { name: "helper", operations: { extra: { createAndRead } } };
+	const monti = createMonti(db, resources, [plugin]) as Monti<CoreTestResources> & {
+		extra: { createAndRead: (input: { name: string }) => Promise<string[]> };
+	};
+	const events: MontiEvent[] = [];
+	const namesAtEvents: Promise<string[]>[] = [];
+	monti.onEvent((event) => {
+		events.push(event);
+		namesAtEvents.push(folderNames());
+	});
+
+	const seen = await monti.extra.createAndRead({ name: "Photos" });
+
+	// ENG-PLG-6.1
+	expect(seen).toEqual(["Photos"]);
+	// ENG-PLG-6.2
+	expect({ ops: events.map((event) => event.operation), committed: await Promise.all(namesAtEvents) }).toEqual({
+		ops: ["folders.add", "extra.createAndRead"],
+		committed: [["Photos"], ["Photos"]],
+	});
+	// ENG-PLG-6.3
+	expect(events[0].output).toEqual({ id: expect.any(String) });
+});
+
+it("ENG-PLG-7 플러그인 쓰기 작업이 실패하면 내부 `ctx.core` 쓰기와 단계 변경이 함께 롤백되고 이벤트는 통지되지 않는다", async () => {
+	const { initial, cleanup } = await devInitialState("Original");
+	try {
+		const resources = coreTestResources();
+		const failAfterWrite = defineWrite<Record<string, never>, void, CoreTestResources>({
+			input: emptyInput,
+			run: async (_input, ctx) => {
+				await ctx.core.folders.add({ id: randomUUID(), name: "Transient" });
+				await ctx.core.config.update({ name: "Changed" });
+				throw new Error("플러그인 실패");
+			},
+		});
+		const plugin: Plugin<CoreTestResources> = { name: "helper", operations: { extra: { failAfterWrite } } };
+		const monti = createMonti(db, resources, [plugin], initial) as Monti<CoreTestResources> & {
+			extra: { failAfterWrite: () => Promise<void> };
+		};
+		const listener = vi.fn();
+		monti.onEvent(listener);
+
+		// ENG-PLG-7.1
+		await expect(monti.extra.failAfterWrite()).rejects.toThrow("플러그인 실패");
+		// ENG-PLG-7.2
+		expect({
+			folders: await folderNames(),
+			config: await monti.config.get(),
+			file: await readFile(initial.configFile, "utf8"),
+		}).toEqual({
+			folders: [],
+			config: { name: "Original" },
+			file: 'export default { name: "Original", dev: true };\n',
+		});
+		// ENG-PLG-7.3
+		expect(listener).not.toHaveBeenCalled();
+	} finally {
+		await cleanup();
+	}
+});
+
+it("ENG-PLG-8 `monti.dryRun` 안에서 실행한 플러그인 쓰기 작업의 `ctx.core` 읽기·쓰기와 단계 변경은 시험 실행 뒤 함께 롤백된다", async () => {
+	const { initial, cleanup } = await devInitialState("Original");
+	try {
+		const resources = coreTestResources();
+		const writeAndInspect = defineWrite<
+			Record<string, never>,
+			{ folders: string[]; config: { name: string } },
+			CoreTestResources
+		>({
+			input: emptyInput,
+			run: async (_input, ctx) => {
+				await ctx.core.folders.add({ id: randomUUID(), name: "Preview" });
+				await ctx.core.config.update({ name: "Preview Site" });
+				return { folders: await ctx.core.folders.list(), config: await ctx.core.config.get() };
+			},
+		});
+		const plugin: Plugin<CoreTestResources> = { name: "helper", operations: { extra: { writeAndInspect } } };
+		type WithExtra = CoreTestResources & { extra: { writeAndInspect: typeof writeAndInspect } };
+		const monti = createMonti(db, resources, [plugin], initial) as unknown as Monti<WithExtra>;
+		const listener = vi.fn();
+		monti.onEvent(listener);
+
+		const seen = await monti.dryRun((tx) => tx.extra.writeAndInspect());
+
+		// ENG-PLG-8.1
+		expect(seen).toEqual({ folders: ["Preview"], config: { name: "Preview Site" } });
+		// ENG-PLG-8.2
+		expect({
+			folders: await folderNames(),
+			config: await monti.config.get(),
+			file: await readFile(initial.configFile, "utf8"),
+		}).toEqual({
+			folders: [],
+			config: { name: "Original" },
+			file: 'export default { name: "Original", dev: true };\n',
+		});
+		// ENG-PLG-8.3
+		expect(listener).not.toHaveBeenCalled();
+	} finally {
+		await cleanup();
+	}
+});
+
+it("ENG-PLG-9 플러그인 외부 효과 작업은 `ctx.core`로 코어 읽기·쓰기·외부 효과 작업을 실행할 수 있다", async () => {
+	const resources = coreTestResources();
+	const runAll = defineEffect<Record<string, never>, { pong: string; folders: string[] }, CoreTestResources>({
+		input: emptyInput,
+		run: async (_input, ctx) => {
+			const pong = await ctx.core.folders.ping({ label: "ok" });
+			await ctx.core.folders.add({ id: randomUUID(), name: "SavedByEffect" });
+			const folders = await ctx.core.folders.list();
+			return { pong, folders };
+		},
+	});
+	const plugin: Plugin<CoreTestResources> = { name: "helper", operations: { extra: { runAll } } };
+	const monti = createMonti(db, resources, [plugin]) as Monti<CoreTestResources> & {
+		extra: { runAll: () => Promise<{ pong: string; folders: string[] }> };
+	};
+
+	const events: string[] = [];
+	monti.onEvent((event) => {
+		events.push(event.operation);
+	});
+
+	const result = await monti.extra.runAll();
+
+	// ENG-PLG-9.1
+	expect(result).toEqual({ pong: "pong:ok", folders: ["SavedByEffect"] });
+	// ENG-PLG-9.2
+	expect({ folders: await folderNames(), events }).toEqual({
+		folders: ["SavedByEffect"],
+		events: ["folders.ping", "folders.add", "extra.runAll"],
+	});
+});
+
+it("ENG-PLG-10 읽기·쓰기·외부 효과 컨텍스트의 `ctx.core`에는 플러그인 작업과 허용되지 않은 작업 종류가 노출되지 않는다", async () => {
+	const resources = coreTestResources();
+	const inspectCore = (core: Record<string, Record<string, unknown>>) => ({
+		resources: Object.keys(core).sort(),
+		folderActions: Object.keys(core.folders ?? {}).sort(),
+	});
+	const checkRead = defineRead({
+		input: emptyInput,
+		run: async (_input, ctx) => inspectCore(ctx.core as unknown as Record<string, Record<string, unknown>>),
+	});
+	const checkWrite = defineWrite({
+		input: emptyInput,
+		run: async (_input, ctx) => inspectCore(ctx.core as unknown as Record<string, Record<string, unknown>>),
+	});
+	const checkEffect = defineEffect({
+		input: emptyInput,
+		run: async (_input, ctx) => inspectCore(ctx.core as unknown as Record<string, Record<string, unknown>>),
+	});
+	const plugin: Plugin = {
+		name: "ext",
+		operations: {
+			folders: { custom: defineRead({ input: emptyInput, run: async () => null }) },
+			extra: { checkRead, checkWrite, checkEffect },
+		},
+	};
+	const monti = createMonti(db, resources, [plugin]) as Monti<CoreTestResources> & {
+		extra: {
+			checkRead: () => Promise<{ resources: string[]; folderActions: string[] }>;
+			checkWrite: () => Promise<{ resources: string[]; folderActions: string[] }>;
+			checkEffect: () => Promise<{ resources: string[]; folderActions: string[] }>;
+		};
+	};
+
+	const [readShape, writeShape, effectShape] = [
+		await monti.extra.checkRead(),
+		await monti.extra.checkWrite(),
+		await monti.extra.checkEffect(),
+	];
+
+	// ENG-PLG-10.1
+	expect(
+		[readShape, writeShape, effectShape].every(
+			(shape) => !shape.resources.includes("extra") && !shape.folderActions.includes("custom"),
+		),
+	).toBe(true);
+	// ENG-PLG-10.2
+	expect(readShape.folderActions).toEqual(["list"]);
+	// ENG-PLG-10.3
+	expect(writeShape.folderActions).toEqual(["add", "list"]);
+});
+
+it("ENG-PLG-11 플러그인 쓰기 작업이 `ctx.core`의 DB 오류를 잡아도 트랜잭션 전체가 실패하고 롤백된다", async () => {
+	const resources = coreTestResources();
+	const bad = defineWrite({
+		input: folderInput,
+		run: async (input, ctx) => {
+			await ctx.db
+				.insertInto("folders")
+				.values({ id: input.id, scope: "media", name: input.name, parent_id: randomUUID() })
+				.execute();
+			return { id: input.id };
+		},
+	});
+	const extendedResources = { ...resources, folders: { ...resources.folders, bad } };
+	type ExtendedCore = typeof extendedResources;
+	const swallowError = defineWrite<Record<string, never>, string, ExtendedCore>({
+		input: emptyInput,
+		run: async (_input, ctx) => {
+			await ctx.core.folders.add({ id: randomUUID(), name: "Photos" });
+			await ctx.core.folders.bad({ id: randomUUID(), name: "Orphan" }).catch(() => undefined);
+			return "ok";
+		},
+	});
+	const plugin: Plugin<ExtendedCore> = { name: "helper", operations: { extra: { swallowError } } };
+	const monti = createMonti(db, extendedResources, [plugin]) as Monti<ExtendedCore> & {
+		extra: { swallowError: () => Promise<string> };
+	};
+	const listener = vi.fn();
+	monti.onEvent(listener);
+
+	const outcome = await monti.extra.swallowError().catch((error: unknown) => error);
+
+	// ENG-PLG-11.1
+	expect(outcome).toMatchObject({ code: "23503" });
+	// ENG-PLG-11.2
+	expect(await folderNames()).toEqual([]);
+	// ENG-PLG-11.3
+	expect(listener).not.toHaveBeenCalled();
+});
+
+it("ENG-PLG-12 플러그인 쓰기 작업이 `ctx.core` 호출을 기다리지 않고 반환하면 직접 호출과 트랜잭션 안 모두에서 실패하고 롤백된다", async () => {
+	const parked = gate();
+	const started: Promise<unknown>[] = [];
+	const slowAdd = defineWrite({
+		input: folderInput,
+		run: async (input, ctx) => {
+			await parked.pass();
+			return insertFolder(input, ctx);
+		},
+	});
+	const resources = { folders: { add: defineWrite({ input: folderInput, run: insertFolder }), slowAdd } };
+	type SlowCore = typeof resources;
+	const forgetAwait = defineWrite<Record<string, never>, string, SlowCore>({
+		input: emptyInput,
+		run: async (_input, ctx) => {
+			await ctx.core.folders.add(row("First"));
+			const pending = ctx.core.folders.slowAdd(row("Late"));
+			started.push(pending.catch(() => undefined));
+			return "early";
+		},
+	});
+	const plugin: Plugin<SlowCore> = { name: "helper", operations: { extra: { forgetAwait } } };
+	type WithExtra = SlowCore & { extra: { forgetAwait: typeof forgetAwait } };
+	const monti = createMonti(db, resources, [plugin]) as unknown as Monti<WithExtra>;
+	const listener = vi.fn();
+	monti.onEvent(listener);
+
+	try {
+		const directOutcome = await monti.extra.forgetAwait().then(
+			() => false,
+			() => true,
+		);
+		const txOutcome = await monti
+			.transaction(async (tx) => {
+				await tx.extra.forgetAwait().catch(() => undefined);
+				// 바깥 콜백이 잠깐 기다리는 동안 내부 미대기 호출이 끝나더라도 이미 실패로 기록되어 롤백되어야 한다.
+				parked.open();
+				await Promise.allSettled(started);
+				return "done";
+			})
+			.then(
+				() => false,
+				() => true,
+			);
+
+		// ENG-PLG-12.1
+		expect([directOutcome, txOutcome]).toEqual([true, true]);
+		// ENG-PLG-12.2
+		expect(await folderNames()).toEqual([]);
+		// ENG-PLG-12.3
+		expect(listener).not.toHaveBeenCalled();
+	} finally {
+		parked.open();
+		await Promise.allSettled(started);
+	}
 });

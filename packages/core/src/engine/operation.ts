@@ -28,16 +28,16 @@ function operationOf<K extends Operation["kind"], TInput, TOutput, TContext>(
 }
 
 /** Defines a read: it runs without a transaction and sends no event. */
-export function defineRead<TInput, TOutput>(
-	def: Definition<TInput, TOutput, ReadContext>,
-): ReadOperation<TInput, TOutput> {
+export function defineRead<TInput, TOutput, R extends ResourceTree = Record<never, never>>(
+	def: Definition<TInput, TOutput, ReadContext<R>>,
+): ReadOperation<TInput, TOutput, R> {
 	return operationOf("read", def);
 }
 
 /** 쓰기 Operation을 정의한다: 트랜잭션 안에서 실행되며 커밋 뒤 이벤트를 통지한다(`sensitive` 제외). */
-export function defineWrite<TInput, TOutput>(
-	def: Definition<TInput, TOutput, WriteContext>,
-): WriteOperation<TInput, TOutput> {
+export function defineWrite<TInput, TOutput, R extends ResourceTree = Record<never, never>>(
+	def: Definition<TInput, TOutput, WriteContext<R>>,
+): WriteOperation<TInput, TOutput, R> {
 	return operationOf("write", def);
 }
 
@@ -45,9 +45,9 @@ export function defineWrite<TInput, TOutput>(
  * 외부 효과 Operation을 정의한다: DB 롤백으로 되돌릴 수 없는 일을 트랜잭션 없이 실행하고, 성공한 뒤 이벤트를
  * 통지한다(`sensitive` 제외). `transaction`·`dryRun` 콜백에는 보이지 않는다.
  */
-export function defineEffect<TInput, TOutput>(
-	def: Definition<TInput, TOutput, EffectContext>,
-): EffectOperation<TInput, TOutput> {
+export function defineEffect<TInput, TOutput, R extends ResourceTree = Record<never, never>>(
+	def: Definition<TInput, TOutput, EffectContext<R>>,
+): EffectOperation<TInput, TOutput, R> {
 	return operationOf("effect", def);
 }
 
