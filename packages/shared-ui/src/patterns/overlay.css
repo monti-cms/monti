@@ -123,10 +123,6 @@
 	display: inline-flex;
 	margin-inline-end: auto;
 }
-/* 발 왼쪽 끝의 홀로 선 위험 동작: 알약의 안쪽 여백만큼 바탕이 시작 선 밖으로 나가, 아이콘과 글자가 시작 선에 선다(FilterChip과 같은 짜임) */
-.mt-sheet-footer .mt-dialog-footer-start {
-	margin-inline-start: calc(var(--monti-space-2) - var(--monti-height-control-md) / 2);
-}
 
 /* 만드는 창: 오른쪽 520px 판 */
 .mt-sheet {
