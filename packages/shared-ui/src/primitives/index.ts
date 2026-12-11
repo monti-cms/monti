@@ -14,7 +14,10 @@ export {
 	type SwitchProps,
 } from "./choice.tsx";
 export { Count, type CountProps } from "./count.tsx";
+export { ErrorBox, type ErrorBoxProps } from "./error-box.tsx";
+export { ErrorNote, type ErrorNoteProps } from "./error-note.tsx";
 export { Field, type FieldProps, Label, type LabelProps } from "./field.tsx";
+export { Icon, type IconComponent, type IconProps } from "./icon.tsx";
 export {
 	IconButton,
 	IconButtonContext,
@@ -32,6 +35,17 @@ export {
 	type TextareaProps,
 } from "./input.tsx";
 export { DEFAULT_UI_LABELS, type UiLabels, UiLabelsProvider, useUiLabels } from "./labels.tsx";
+export {
+	Box,
+	type BoxProps,
+	type BoxTag,
+	Grid,
+	type GridProps,
+	Inline,
+	type InlineProps,
+	Stack,
+	type StackProps,
+} from "./layout.tsx";
 export {
 	DropdownMenu,
 	type DropdownMenuProps,
@@ -79,6 +93,7 @@ export {
 	TabsTrigger,
 	type TabsTriggerProps,
 } from "./tabs.tsx";
+export { Heading, type HeadingProps, Text, type TextProps, type TextTone, type TextVariant } from "./text.tsx";
 export { TextButton, type TextButtonProps } from "./text-button.tsx";
 export { Toaster, type ToastOptions, toast } from "./toast.tsx";
 export { Tooltip, type TooltipProps, TooltipProvider } from "./tooltip.tsx";
