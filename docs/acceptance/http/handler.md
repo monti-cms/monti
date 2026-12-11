@@ -104,7 +104,7 @@
 - **전제**: `authors`·`posts`(관계 필드 `author` 포함) 컬렉션과 `posts` 폴더, 글 3건(루트 폴더에 있고 `author`를 참조하는 글, 루트 폴더에 있지만 `author`를 참조하지 않는 글, 하위 폴더에 있고 `author`를 참조하는 글)이 있고 세션 쿠키가 있다
 - **행동**: `GET /api/entries?collection=posts&status=draft&folder_id=null&relation.field=author&relation.id=<authorId>`를 호출한다
 - **결과**:
-  - `HTTP-HDL-7.1` 상태 `200`으로 루트 폴더에 있고 해당 `author`를 참조하는 글 1건만 반환한다
+  - `HTTP-HDL-7.1` 상태 `200`으로 `items`에 루트 폴더에 있고 해당 `author`를 참조하는 글 1건만 담기고 `total`이 `1`이다
 
 </details>
 

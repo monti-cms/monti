@@ -94,14 +94,14 @@
 - **전제**: 비어 있는 데이터베이스가 있다
 - **행동**: `"@monti-cms/core"`의 첫 마이그레이션(`0001-initial`)을 실행한다
 - **결과**:
-  - `DB-SCH-1.1` `templates` 테이블에 `id`, `collection`, `name`, `content` 열이 있다
-  - `DB-SCH-1.2` `folders` 테이블에 `id`, `scope`, `parent_id`, `name`, `trashed_at` 열이 있다
-  - `DB-SCH-1.3` `media` 테이블에 `id`, `folder_id`, `key`, `filename`, `mime_type`, `size`, `width`, `height`, `trashed_at` 열이 있다
+  - `DB-SCH-1.1` `templates` 테이블에 `id`, `collection`, `name`, `content`, `created_at`, `updated_at` 열이 있다
+  - `DB-SCH-1.2` `folders` 테이블에 `id`, `scope`, `parent_id`, `name`, `created_at`, `trashed_at` 열이 있다
+  - `DB-SCH-1.3` `media` 테이블에 `id`, `folder_id`, `key`, `filename`, `mime_type`, `size`, `width`, `height`, `created_at`, `updated_at`, `trashed_at` 열이 있다
   - `DB-SCH-1.4` `media_uses` 테이블에 `media_id`, `source_kind`, `source_id`, `field_path` 열이 있다
   - `DB-SCH-1.5` `loose_files` 테이블에 `key`, `kind`, `remove_after` 열이 있다
   - `DB-SCH-1.6` `admin` 테이블에 `id`, `email`, `password_hash` 열이 있다
   - `DB-SCH-1.7` `session` 테이블에 `token_hash`, `admin_id`, `expires_at` 열이 있다
-  - `DB-SCH-1.8` `api_keys` 테이블에 `id`, `service`, `name`, `secret`, `last4` 열이 있다
+  - `DB-SCH-1.8` `api_keys` 테이블에 `id`, `service`, `name`, `secret`, `last4`, `created_at` 열이 있다
   - `DB-SCH-1.9` `migrations`에 `("@monti-cms/core", "0001-initial")`이 기록된다
 
 </details>

@@ -6,7 +6,7 @@
 |---|---|---|
 | `media.startUpload` | 새 UUID `key`로 `storage.ticket` 발급 및 `loose_files` 24시간 만료 등록(`effect` · `sensitive`, `onEvent` 미통지) | `storage` 미설정·크기 범위 초과 시 `BAD_REQUEST`, `transaction`·`dryRun` 미노출 |
 | `media.create` | `storage.stat` 확인 후 미디어 등록(`filename` 생략 시 `key`) 및 `loose_files` 제거(폴더의 휴지통 이동과 겹쳐도 휴지통 폴더 아래 활성 미디어를 남기지 않음) | `storage` 없음·미발급/삭제 대기 키·없는 파일·크기 범위 초과·빈 `filename`·잘못된 폴더 `BAD_REQUEST`, 중복 `key`(동시 등록 포함) `CONFLICT` |
-| `media.list` · `get` | 활성 미디어를 `url`과 함께 조회(`get`은 `uses` 포함, `folder_id` 생략=전체·`null`=루트) | 휴지통·미존재 `NOT_FOUND` |
+| `media.list` · `get` | 활성 미디어를 `url`·`created_at`·`updated_at`과 함께 조회(`list`는 `{ items, total }` 반환, `folder_id`·`search`·`kind`·`sort`·`order`·`limit`·`offset` 지원, `get`은 `uses` 포함) | 잘못된 검색·종류·정렬·페이지 입력 `BAD_REQUEST`, 휴지통·미존재 `NOT_FOUND` |
 | `media.update` | 단건 메타 수정·폴더 이동·파일 교체(동시 교체 시에도 바뀌기 전 `key`를 모두 24시간 삭제 대기로 등록), 다건 폴더 일괄 이동(폴더의 휴지통 이동이 먼저 적용되면 미디어는 폴더와 함께 휴지통에 들어감) | 미발급/삭제 대기 키·빈 `filename`·잘못된 폴더 `BAD_REQUEST`, 휴지통 포함 시 전체 롤백 `NOT_FOUND` |
 | `removeLooseFiles` | 만료된 `loose_files`만 동시 등록과 충돌하지 않게 `storage.remove`로 정리하고 `{ removed, failed }`를 돌려준다 | Operation 아님(`transaction`·`dryRun` 밖에서 호출) |
 
@@ -79,6 +79,7 @@
   - `MED-CRT-1.3` `media` 테이블에 해당 `id`, `key`, `filename`, `mime_type`, `size`, `folder_id`, `width`, `height`를 가진 행이 저장된다
   - `MED-CRT-1.4` `loose_files`에서 등록한 `key`는 삭제된다
   - `MED-CRT-1.5` `loose_files`에 원래 있던 다른 `key`는 남아 있다
+  - `MED-CRT-1.6` 반환값의 `created_at`과 `updated_at`이 실행 전후 시각 사이이다
 
 </details>
 
@@ -182,7 +183,7 @@
 - **전제**: 대상 폴더 직속의 미디어, 그 하위 폴더의 미디어, `folder_id`가 `null`인 미디어가 있다
 - **행동**: `folder_id`로 대상 폴더의 `id`를 주어 `media.list`를 실행한다
 - **결과**:
-  - `MED-READ-1.1` 대상 폴더 직속의 미디어 하나만 돌려준다
+  - `MED-READ-1.1` 반환값의 `items`에 대상 폴더 직속의 미디어 하나만 있고 `total`이 `1`이다
 
 </details>
 
@@ -192,18 +193,19 @@
 - **전제**: `folder_id`가 `null`인 미디어와 폴더에 속한 미디어가 있다
 - **행동**: `folder_id: null`로 `media.list`를 실행한다
 - **결과**:
-  - `MED-READ-2.1` `folder_id`가 `null`인 미디어 하나만 돌려준다
+  - `MED-READ-2.1` 반환값의 `items`에 `folder_id`가 `null`인 미디어 하나만 있고 `total`이 `1`이다
 
 </details>
 
 <details>
-<summary><strong><code>MED-READ-3</code></strong> 조건 없이 조회하면 모든 활성 미디어를 URL과 함께 돌려준다</summary>
+<summary><strong><code>MED-READ-3</code></strong> 조건 없이 조회하면 모든 활성 미디어를 최근 올린 순으로 URL과 함께 돌려준다</summary>
 
-- **전제**: `storage`가 설정되어 있고, 루트 미디어, 폴더에 속한 미디어, 휴지통에 들어가 있는(`trashed_at` 설정) 미디어가 있다
+- **전제**: `storage`가 설정되어 있고, 먼저 올린 루트 미디어, 나중에 올린 폴더 소속 미디어, 휴지통에 들어가 있는(`trashed_at` 설정) 미디어가 있다
 - **행동**: 인자 없이 `media.list`를 실행한다
 - **결과**:
-  - `MED-READ-3.1` `trashed_at`이 `null`인 미디어 두 개만 돌려준다
+  - `MED-READ-3.1` 반환값의 `items`에 `trashed_at`이 `null`인 미디어 두 개만 담기고 `total`이 `2`이다
   - `MED-READ-3.2` 반환된 각 항목의 `url`이 `storage.url(key)`이다
+  - `MED-READ-3.3` `items`가 나중에 올린 미디어, 먼저 올린 미디어 순서(`created_at` 내림차순)이다
 
 </details>
 
@@ -219,6 +221,41 @@
 
 </details>
 
+<details>
+<summary><strong><code>MED-READ-6</code></strong> 파일 이름 검색어로 대소문자 구분 없이 일치하는 미디어만 찾고 특수 기호는 글자 그대로 비교한다</summary>
+
+- **전제**: 이름이 `"Hero_Banner.png"`, `"HeroXBanner.png"`, `"100%_sale.png"`, `"1000_sale.png"`인 활성 미디어 넷이 있다
+- **행동**: `search: "hero_b"`와 `search: "100%"`로 `media.list`를 실행한다
+- **결과**:
+  - `MED-READ-6.1` `search: "hero_b"`의 `items`에 `"Hero_Banner.png"` 하나만 있고(`"HeroXBanner.png"` 제외) `total`이 `1`이다
+  - `MED-READ-6.2` `search: "100%"`의 `items`에 `"100%_sale.png"` 하나만 있고(`"1000_sale.png"` 제외) `total`이 `1`이다
+
+</details>
+
+<details>
+<summary><strong><code>MED-READ-7</code></strong> 파일 종류를 지정하면 이미지·동영상·오디오·일반 파일 미디어만 골라 돌려준다</summary>
+
+- **전제**: `mime_type`이 각각 `"image/png"`, `"video/mp4"`, `"audio/mpeg"`, `"application/pdf"`인 활성 미디어 넷이 있다
+- **행동**: `kind`를 `"image"`, `"video"`, `"audio"`, `"file"`로 주어 `media.list`를 조회한다
+- **결과**:
+  - `MED-READ-7.1` `kind: "image"`의 `items`에 `"image/png"` 미디어 하나만 있고 `total`이 `1`이다
+  - `MED-READ-7.2` `kind: "video"`의 `items`에 `"video/mp4"` 미디어 하나만 있고 `total`이 `1`이다
+  - `MED-READ-7.3` `kind: "audio"`의 `items`에 `"audio/mpeg"` 미디어 하나만 있고 `total`이 `1`이다
+  - `MED-READ-7.4` `kind: "file"`의 `items`에 `"application/pdf"` 미디어 하나만 있고 `total`이 `1`이다
+
+</details>
+
+<details>
+<summary><strong><code>MED-READ-8</code></strong> 정렬 기준과 방향, 개수와 시작 위치를 지정하면 순서대로 잘라 전체 개수와 함께 돌려준다</summary>
+
+- **전제**: 크기가 작은 미디어(`100`), 중간 미디어(`200`), 큰 미디어(`300`) 셋이 있다
+- **행동**: `sort: "size"`, `order: "asc"`, `limit: 2`, `offset: 1`로 `media.list`를 실행한다
+- **결과**:
+  - `MED-READ-8.1` 반환값의 `items`가 중간 미디어(`200`), 큰 미디어(`300`) 순서의 두 개이다
+  - `MED-READ-8.2` 반환값의 `total`이 `3`이다
+
+</details>
+
 ### 경계 · 방어 검증
 
 <details>
@@ -228,6 +265,19 @@
 - **행동**: 해당 미디어의 `id`로 `media.get`을 실행한다
 - **결과**:
   - `MED-READ-5.1` `NOT_FOUND` 오류를 던진다
+
+</details>
+
+<details>
+<summary><strong><code>MED-READ-9</code></strong> 빈 검색어나 허용되지 않은 종류·정렬·페이지 값으로는 미디어를 조회할 수 없다</summary>
+
+- **전제**: `storage`가 설정되어 있고 활성 미디어가 하나 있다
+- **행동**: 빈 `search`, 잘못된 `kind`, `limit: 0`, 상한을 넘는 `limit: 201`, `offset: -1`로 `media.list`를 실행한다
+- **결과**:
+  - `MED-READ-9.1` 빈 `search` 호출은 `BAD_REQUEST` 오류를 던진다
+  - `MED-READ-9.2` 잘못된 `kind` 호출은 `BAD_REQUEST` 오류를 던진다
+  - `MED-READ-9.3` `limit: 0`과 `limit: 201` 호출은 모두 `BAD_REQUEST` 오류를 던진다
+  - `MED-READ-9.4` `offset: -1` 호출은 `BAD_REQUEST` 오류를 던진다
 
 </details>
 

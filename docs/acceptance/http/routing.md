@@ -154,6 +154,16 @@
 </details>
 
 <details>
+<summary><strong><code>HTTP-RUT-24</code></strong> 키를 미리 알 수 없는 조건 객체(`where`) 아래 배열·참거짓·숫자 값도 명세 타입에 맞춰 변환한다</summary>
+
+- **전제**: `additionalProperties` 안에 배열(`in`), 참거짓(`empty`), 숫자(`from`), 문자열을 포함한 스칼라 유니온(`eq`) 속성이 정의된 `where` 객체를 받는 `GET` 작업 명세가 있다
+- **행동**: `?where.category.in=dev&where.category.in=design&where.summary.empty=true&where.price.from=10&where.code.eq=001` 요청의 입력을 조립한다
+- **결과**:
+  - `HTTP-RUT-24.1` `where`가 `{ category: { in: ["dev", "design"] }, summary: { empty: true }, price: { from: 10 }, code: { eq: "001" } }`로 조립된다
+
+</details>
+
+<details>
 <summary><strong><code>HTTP-RUT-13</code></strong> 경로 `:id`와 쿼리 또는 JSON 본문을 합쳐 입력을 만들며 경로 `:id`가 우선한다</summary>
 
 - **전제**: 경로 `:id`와 다른 `id`를 쿼리에 담은 `GET` 요청과, 경로 `:id`와 다른 `id`를 JSON 본문에 담은 `PATCH` 요청이 있다

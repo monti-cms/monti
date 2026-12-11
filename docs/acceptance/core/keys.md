@@ -4,7 +4,7 @@
 
 | 액션 | 하는 일 | 주요 거절 |
 |---|---|---|
-| `keys.create` | 외부 서비스 키를 암호화 저장하고 원문 없이 `id`, `service`, `name`, `last4` 반환 | 암호화 `secret` 미설정·빈 문자열 `BAD_REQUEST`, 이름 중복(동시 생성 포함) `CONFLICT` |
+| `keys.create` | 외부 서비스 키를 암호화 저장하고 원문 없이 `id`, `service`, `name`, `last4`, `created_at` 반환 | 암호화 `secret` 미설정·빈 문자열 `BAD_REQUEST`, 이름 중복(동시 생성 포함) `CONFLICT` |
 | `keys.list` | 원문 `secret`을 제외한 키 목록을 돌려준다 | 없음 |
 | `keys.update` | 키 `name`과 선택 `secret` 갱신 | 빈 문자열·`secret` 변경 시 암호화 `secret` 미설정 `BAD_REQUEST`, 미존재 `NOT_FOUND`, 이름 중복 `CONFLICT` |
 | `keys.delete` | 지정한 키 삭제 | 미존재 `NOT_FOUND` |
@@ -28,6 +28,7 @@
   - `KEY-CRT-1.3` 반환값에 `secret`은 들어 있지 않다
   - `KEY-CRT-1.4` `api_keys`에 해당 `id`의 행이 하나 생긴다
   - `KEY-CRT-1.5` `api_keys`에 저장된 `secret`은 평문 `secret`과 다르다
+  - `KEY-CRT-1.6` 반환값의 `created_at`이 실행 전후 시각 사이이다
 
 </details>
 
