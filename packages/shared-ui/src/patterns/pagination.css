@@ -7,10 +7,11 @@
 	align-items: center;
 	gap: var(--monti-space-4);
 }
+/* 슬롯 폭은 em으로 정한다: ch는 굵기를 따라 커져, 현재 쪽(600)만 1.2px 넓어지며 이웃 숫자를 밀었다 */
 .mt-page {
 	display: inline-flex;
 	box-sizing: border-box;
-	min-width: max(var(--monti-height-control-md), calc(var(--mt-page-digits, 1) * 1ch + var(--monti-space-16)));
+	min-width: max(var(--monti-height-control-md), calc(var(--mt-page-digits, 1) * 0.64em + var(--monti-space-16)));
 	height: var(--monti-height-control-md);
 	align-items: center;
 	justify-content: center;
@@ -59,7 +60,7 @@
 }
 .mt-page-gap {
 	display: inline-flex;
-	min-width: max(var(--monti-height-control-md), calc(var(--mt-page-digits, 1) * 1ch + var(--monti-space-16)));
+	min-width: max(var(--monti-height-control-md), calc(var(--mt-page-digits, 1) * 0.64em + var(--monti-space-16)));
 	height: var(--monti-height-control-md);
 	align-items: center;
 	justify-content: center;
