@@ -7,6 +7,8 @@ body {
 
 .sb-frame {
 	box-sizing: border-box;
+	width: max-content;
+	min-width: 100%;
 	min-height: 100vh;
 	padding: var(--monti-space-24);
 	background: var(--monti-bg-page);
@@ -18,7 +20,10 @@ body {
 
 /* 스토리 격자(src/stories/kit.tsx) */
 .sb-sheet {
+	width: max-content;
+	max-width: 100%;
 	margin-bottom: var(--monti-space-40);
+	background: var(--monti-bg-page);
 }
 .sb-sheet-title {
 	margin: 0 0 var(--monti-space-16);

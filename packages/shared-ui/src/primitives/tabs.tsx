@@ -55,7 +55,9 @@ export function TabsTrigger({ count, countTone, countLabel, dot, dotLabel, child
 	const { className: _className, style: _style, ...baseProps } = props as BaseTabs.Tab.Props;
 	return (
 		<BaseTabs.Tab {...baseProps} className="mt-tab">
-			{children}
+			<span className="mt-tab-label" data-toolbar-label={typeof children === "string" ? children : undefined}>
+				<span className="mt-tab-label-text">{children}</span>
+			</span>
 			<Tail count={count} countTone={countTone} countLabel={countLabel} dot={dot} dotLabel={dotLabel} />
 		</BaseTabs.Tab>
 	);
@@ -95,7 +97,9 @@ export function TabLink({ current, count, countTone, countLabel, dot, dotLabel, 
 	const { className: _className, style: _style, ...linkProps } = props as AnchorHTMLAttributes<HTMLAnchorElement>;
 	return (
 		<a {...linkProps} className="mt-tab" aria-current={current ? "page" : undefined} data-active={current || undefined}>
-			{children}
+			<span className="mt-tab-label" data-toolbar-label={typeof children === "string" ? children : undefined}>
+				<span className="mt-tab-label-text">{children}</span>
+			</span>
 			<Tail count={count} countTone={countTone} countLabel={countLabel} dot={dot} dotLabel={dotLabel} />
 		</a>
 	);

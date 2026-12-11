@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Children, type ReactNode } from "react";
 import { Close } from "../icons.ts";
 import { useUiLabels } from "./labels.tsx";
 
@@ -21,6 +21,8 @@ export function Chip({
 	disabled = false,
 }: ChipProps) {
 	const labels = useUiLabels();
+	const content = Children.toArray(children);
+	if (!content.some((child) => typeof child !== "string" || child.trim().length > 0)) return null;
 	return (
 		<span
 			className="mt-chip"

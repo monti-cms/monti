@@ -41,6 +41,7 @@ describe("Tabs", () => {
 				</TabsList>
 			</Tabs>,
 		);
+		expect(html).toContain('data-toolbar-label="실패"');
 		expect(html).toContain('<span class="mt-sr-only">실패 3개</span>');
 		expect(html).toContain('data-tone="warning"');
 		expect(html).toContain('<span class="mt-sr-only">어시스턴트 제안</span>');

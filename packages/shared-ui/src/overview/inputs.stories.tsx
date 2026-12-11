@@ -104,10 +104,7 @@ export const Overview: Story = {
 					)}
 				/>
 			</Sheet>
-			<Sheet
-				title="SearchBox · Field"
-				columns={["search", "search empty", "field", "field + error", "field + description"]}
-			>
+			<Sheet title="SearchBox" columns={["search", "search empty"]}>
 				<Row name="">
 					<Cell>
 						<SearchBox value="봄" onValueChange={() => {}} label="글 찾기" />
@@ -115,6 +112,10 @@ export const Overview: Story = {
 					<Cell>
 						<SearchBox value="" onValueChange={() => {}} label="글 찾기" placeholder="글 찾기" />
 					</Cell>
+				</Row>
+			</Sheet>
+			<Sheet title="Field" columns={["기본", "오류", "설명"]}>
+				<Row name="">
 					<Cell>
 						<div style={{ width: 200 }}>
 							<Field label="제목" error={null}>

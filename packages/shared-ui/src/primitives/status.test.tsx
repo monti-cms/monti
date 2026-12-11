@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mount } from "../test/dom.ts";
+import { markup, mount } from "../test/dom.ts";
 import { Chip } from "./chip.tsx";
 import { Count } from "./count.tsx";
 import { Progress } from "./progress.tsx";
@@ -17,7 +17,8 @@ afterEach(() => {
 const settle = () => act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
 
 describe("상태 부품", () => {
-	it("Chip의 제거 이름을 제공하고 비활성일 때 제거 동작을 숨긴다", () => {
+	it("Chip은 비어 있으면 그리지 않고 제거 이름을 제공하며 비활성일 때 제거 동작을 숨긴다", () => {
+		expect(markup(<Chip> </Chip>)).toBe("");
 		const view = mount(
 			<>
 				<Chip onRemove={() => {}}>발행됨</Chip>
