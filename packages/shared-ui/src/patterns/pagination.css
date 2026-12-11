@@ -105,6 +105,15 @@
 	font-size: var(--monti-text-caption-size);
 	line-height: var(--monti-text-caption-line);
 }
+/* `bar`(#564 목록): 표의 가장자리(시작 선)에서 시작하는 48px 한 줄, 조각 사이 12px */
+.mt-list-footer[data-layout="bar"] {
+	min-height: calc(var(--monti-height-control-lg) + var(--monti-space-12));
+	padding: 0;
+	column-gap: var(--monti-space-12);
+}
+.mt-list-footer[data-layout="bar"] > :is(.mt-list-footer-start, .mt-list-footer-end) {
+	gap: var(--monti-space-12);
+}
 .mt-list-footer-start,
 .mt-list-footer-end {
 	display: flex;

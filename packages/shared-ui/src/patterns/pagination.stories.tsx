@@ -29,17 +29,20 @@ function Footer({
 	count = 12,
 	total = 148,
 	filters = false,
+	layout,
 }: {
 	start?: number;
 	count?: number;
 	total?: number;
 	filters?: boolean;
+	layout?: "inset" | "bar";
 }) {
 	const [page, setPage] = useState(start);
 	const [size, setSize] = useState<25 | 50 | 100>(25);
 	const first = (page - 1) * size + 1;
 	return (
 		<ListFooter
+			layout={layout}
 			end={
 				<>
 					{filters && (
@@ -78,6 +81,8 @@ export const OnePage: Story = { render: () => <Footer count={1} total={8} /> };
 export const Empty: Story = { render: () => <Footer count={0} total={0} /> };
 /** 쪽이 아주 많다(세 자리): 모든 쪽 버튼이 같은 너비라 넘겨도 줄의 너비가 같다. */
 export const ManyItems: Story = { render: () => <Footer start={250} count={480} total={12000} filters /> };
+/** #564 목록의 바닥 줄: 표의 가장자리에서 시작하는 48px 한 줄. */
+export const Bar: Story = { render: () => <Footer layout="bar" filters /> };
 export const Hover: Story = { parameters: forced("hover"), render: () => <Footer /> };
 export const FocusVisible: Story = { parameters: forced("focusVisible"), render: () => <Footer /> };
 export const Dark: Story = { globals: { theme: "dark" }, render: () => <Footer start={6} filters /> };

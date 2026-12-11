@@ -45,6 +45,18 @@ describe("Pagination", () => {
 		cleanup = view.unmount;
 		expect(view.container.querySelector("nav")).toBeNull();
 	});
+
+	it("ListFooter는 기본이 안쪽 줄이고 `bar`를 data 속성으로 낸다", () => {
+		const view = mount(
+			<>
+				<ListFooter>1–8 / 8</ListFooter>
+				<ListFooter layout="bar">1–8 / 8</ListFooter>
+			</>,
+		);
+		cleanup = view.unmount;
+		const [inset, bar] = view.container.querySelectorAll(".mt-list-footer");
+		expect([inset.getAttribute("data-layout"), bar.getAttribute("data-layout")]).toEqual(["inset", "bar"]);
+	});
 });
 
 describe("BulkBar", () => {

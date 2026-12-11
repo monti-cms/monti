@@ -318,6 +318,7 @@ export function ListView(props: ListViewProps) {
 				</TableBody>
 			</Table>
 			<ListFooter
+				layout="bar"
 				end={
 					(filters > 0 || pages > 1) && (
 						<>
