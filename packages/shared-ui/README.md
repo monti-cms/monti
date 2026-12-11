@@ -44,6 +44,7 @@ The current base set includes buttons, fields, choices, menus, tabs, popovers, s
 - Table: `Table` (fixed layout, `columns` widths, horizontal scroll for many columns, sticky end column), `TableHeader`, `ColumnHeader` (sort, menu, filter chip in place of the name), `SelectAll`, `HeadEnd`, `TableBody`, `TableRow`, `TableCell`, `RowCheck`, `RowTitle` (row-wide link, address that shrinks first), `RowActions`, `RowMore`, `NoMatchRow`; `CutText` for any truncated value.
 - Filters: `FilterButton` and `FilterChip` (one geometry: the label keeps its x and y when the filter turns on; no dot).
 - Lists with a title: `ListSection`, `ListSectionRow`.
+- Page tools: `Toolbar` (`page` 48px or `head` 36px in the column-name row's place), `BulkBar` (`head` takes the header row's place at the same height, `float` floats above the page bottom; Esc clears), `Pagination` (always 7 slots of equal width, so turning pages never changes its width), `PageSizeMenu`, `ListFooter`.
 
 Every pattern has stories for its states and extreme cases (200-character titles, unbroken 120-character slugs, empty, 200 rows, many columns) and an overview story per group (`Overview/*`, 1440px wide, light and dark).
 

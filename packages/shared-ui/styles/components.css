@@ -19,4 +19,7 @@
 @import "../src/patterns/filter.css";
 @import "../src/patterns/table.css";
 @import "../src/patterns/list-section.css";
+@import "../src/patterns/toolbar.css";
+@import "../src/patterns/bulk-bar.css";
+@import "../src/patterns/pagination.css";
 @import "../src/primitives/ai-tone.css";
