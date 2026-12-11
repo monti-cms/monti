@@ -366,7 +366,7 @@ export type HeightName = keyof typeof height;
 
 export const width = {
 	sidebar: "232px",
-	rail: "48px",
+	rail: "56px",
 	menu: "240px",
 	panel: "360px",
 	label: "72px",
