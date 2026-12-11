@@ -37,6 +37,16 @@ Import `@monti-cms/shared-ui/components.css` once in the app and use semantic co
 
 The current base set includes buttons, fields, choices, menus, tabs, popovers, status components, tooltips, layout primitives (Box, Stack, Inline, Grid), semantic text (Text, Heading), icons, and error messages. These components sit alongside the supporting primitives. Storybook lives in this package, and component behavior tests use Vitest with happy-dom.
 
+## Patterns
+
+`src/patterns/` holds the composed pieces screens are built from. They follow the same rules as the base components (semantic props, labels from props or `UiLabelsProvider`, no `className`/`style`) and fix the layout numbers inside: one start line, 12px inner padding at both ends of a row, rectangular hover and selected rows, labels that wrap and values that truncate (with a tooltip only when cut).
+
+- Table: `Table` (fixed layout, `columns` widths, horizontal scroll for many columns, sticky end column), `TableHeader`, `ColumnHeader` (sort, menu, filter chip in place of the name), `SelectAll`, `HeadEnd`, `TableBody`, `TableRow`, `TableCell`, `RowCheck`, `RowTitle` (row-wide link, address that shrinks first), `RowActions`, `RowMore`, `NoMatchRow`; `CutText` for any truncated value.
+- Filters: `FilterButton` and `FilterChip` (one geometry: the label keeps its x and y when the filter turns on; no dot).
+- Lists with a title: `ListSection`, `ListSectionRow`.
+
+Every pattern has stories for its states and extreme cases (200-character titles, unbroken 120-character slugs, empty, 200 rows, many columns) and an overview story per group (`Overview/*`, 1440px wide, light and dark).
+
 ## Typography
 
 The text roles (`display`, `page`, `heading`, `subheading`, `reading`, `title`, `body`, `label`, `note`, `caption`, `micro`, `code`: 12 in all) are built from a primitive scale, as the semantic colours are from the palette. `tokens.json` holds the scale in `font-scale` and each role (`text`) names its steps by alias: `"size": "{size.14}"`, `"line": "{line.20}"`, `"weight": "{weight.400}"`, `"tracking": "{tracking.normal}"`, `"family": "{family.sans}"`. The build fails when a role or variant names a step that does not exist.

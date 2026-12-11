@@ -1,0 +1,31 @@
+/*
+ * 잘리는 값(`CutText`): 한 줄, 끝은 "…". 블록 상자라 `text-overflow`가 듣는다(flex 상자는 글자 한가운데를 자른다).
+ * 잘린 값을 말하는 툴팁은 300px에서 줄을 바꾼다.
+ */
+.mt-cut {
+	display: inline-block;
+	min-width: 0;
+	max-width: 100%;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	vertical-align: bottom;
+}
+.mt-cut[data-mono] {
+	font-family: var(--monti-font-mono);
+	font-size: var(--monti-text-caption-size);
+}
+.mt-cut[data-tone="muted"] {
+	color: var(--monti-fg-muted);
+}
+.mt-cut[data-tone="subtle"] {
+	color: var(--monti-fg-subtle);
+}
+.mt-cut[data-tone="faint"] {
+	color: var(--monti-fg-faint);
+}
+.mt-cut-tip {
+	max-width: 300px;
+	white-space: normal;
+	overflow-wrap: anywhere;
+}

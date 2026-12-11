@@ -4,9 +4,11 @@
  */
 export {
 	Add,
+	ArrowDown,
 	ArrowUp,
 	Checkmark,
 	ChevronDown,
+	ChevronLeft,
 	ChevronRight,
 	Close,
 	Copy,

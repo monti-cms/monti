@@ -7,4 +7,5 @@ export function cssVar(name: ColorName): `var(${string})` {
 	return `var(${color[name].cssVar})`;
 }
 
+export * from "./patterns/index.ts";
 export * from "./primitives/index.ts";

@@ -37,6 +37,16 @@ cssVar("bg-page"); // "var(--monti-bg-page)"
 
 현재 기본 부품에는 버튼, 필드, 선택 컨트롤, 메뉴, 탭, 팝오버, 상태 부품, 툴팁, 배치 부품(Box, Stack, Inline, Grid), 의미 글자(Text, Heading), 아이콘, 오류 메시지와 이들을 받치는 작은 부품이 있다. Storybook과 happy-dom을 쓰는 Vitest 동작 테스트도 이 패키지에 있다.
 
+## 패턴
+
+`src/patterns/`에는 화면을 짜는 조합 부품이 있다. 기본 부품과 같은 규칙(의미 속성, 말은 prop이나 `UiLabelsProvider`, `className`/`style` 없음)을 따르고 배치 수치를 안에 둔다: 시작 선 하나, 행 양 끝 12px 안쪽, 각진 가리킴 · 고름 행, 줄을 바꾸는 라벨과 잘리는 값(잘렸을 때만 툴팁).
+
+- 표: `Table`(고정 레이아웃, `columns` 너비, 열이 많으면 가로 스크롤, 붙박이 끝 열), `TableHeader`, `ColumnHeader`(정렬, 메뉴, 이름 자리의 필터 칩), `SelectAll`, `HeadEnd`, `TableBody`, `TableRow`, `TableCell`, `RowCheck`, `RowTitle`(행 전체 링크, 먼저 줄어드는 주소), `RowActions`, `RowMore`, `NoMatchRow`; 잘리는 값은 모두 `CutText`.
+- 필터: `FilterButton`과 `FilterChip`(한 짜임: 필터가 켜져도 이름의 x와 y가 그대로, 점 없음).
+- 제목 있는 목록: `ListSection`, `ListSectionRow`.
+
+패턴마다 상태와 극단 사례(200자 제목, 끊김 없는 120자 주소, 빈 목록, 200행, 많은 열)의 스토리가 있고, 묶음마다 개요 스토리(`Overview/*`, 1440px, 밝은 테마와 어두운 테마)가 있다.
+
 ## 글자
 
 글자 역할(`display`, `page`, `heading`, `subheading`, `reading`, `title`, `body`, `label`, `note`, `caption`, `micro`, `code`, 모두 12개)은 의미 색이 팔레트에서 나오듯 기본 눈금에서 만든다. `tokens.json`의 `font-scale`이 눈금이고, 각 역할(`text`)은 단계를 별칭으로 가리킨다: `"size": "{size.14}"`, `"line": "{line.20}"`, `"weight": "{weight.400}"`, `"tracking": "{tracking.normal}"`, `"family": "{family.sans}"`. 역할이나 변형이 없는 단계를 가리키면 빌드가 던진다.
