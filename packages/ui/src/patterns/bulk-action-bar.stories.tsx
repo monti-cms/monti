@@ -4,6 +4,7 @@ import { DemoBulkActions } from "../stories/demo.tsx";
 import { BulkActionBar } from "./bulk-action-bar.tsx";
 
 const meta = {
+	title: "Patterns/BulkActionBar",
 	component: BulkActionBar,
 	args: { count: 3, onClear: fn(), children: <DemoBulkActions /> },
 } satisfies Meta<typeof BulkActionBar>;

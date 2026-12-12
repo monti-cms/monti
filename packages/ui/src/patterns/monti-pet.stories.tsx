@@ -4,6 +4,7 @@ import { MontiPet } from "./monti-pet.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
 const meta = {
+	title: "Patterns/MontiPet",
 	tags: ["autodocs"],
 	component: MontiPet,
 	args: { state: "idle", onClick: fn() },

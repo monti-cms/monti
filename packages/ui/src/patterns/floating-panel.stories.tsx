@@ -5,6 +5,7 @@ import { Button, Field, Icon, Input, Textarea, ThinkingIndicator } from "../foun
 import { FloatingPanel } from "./floating-panel.tsx";
 
 const meta = {
+	title: "Patterns/FloatingPanel",
 	component: FloatingPanel,
 	parameters: { layout: "fullscreen" },
 	decorators: [

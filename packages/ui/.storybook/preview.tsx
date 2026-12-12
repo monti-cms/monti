@@ -8,6 +8,12 @@ const preview: Preview = {
 	parameters: {
 		layout: "padded",
 		a11y: { test: "todo" },
+		options: {
+			storySort: {
+				method: "alphabetical",
+				order: ["Overview", ["ComponentSheet", "Screens"], "Components", "Primitives", "Patterns", "*"],
+			},
+		},
 	},
 	decorators: [
 		withThemeByDataAttribute({

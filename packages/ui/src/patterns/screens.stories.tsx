@@ -42,7 +42,7 @@ import { Tooltip } from "./tooltip.tsx";
 // 화면 하나가 문서 쪽을 덮지 않게 문서(--docs)에서는 뺀다. 목록은 기초 Table로 서고, 체크박스로 줄을 고른다.
 // 바깥 틀은 언제나 [왼쪽 작업 칸] + [오른쪽 Monti AI 칸(열렸을 때)]이다. 편집 화면은 목록 사이드바 없이 작업 칸을 다 쓰고,
 // 그 안에서 [본문] + [글 설정]이 서며, Monti AI를 열면 둘 다 왼쪽으로 밀린다.
-const meta: Meta = { title: "화면 미리보기", tags: ["!autodocs"], parameters: { layout: "fullscreen" } };
+const meta: Meta = { title: "Overview/Screens", tags: ["!autodocs"], parameters: { layout: "fullscreen" } };
 export default meta;
 
 type Row = {

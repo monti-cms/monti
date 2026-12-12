@@ -6,6 +6,7 @@ import { Icon } from "./icon.tsx";
 import { SplitButton } from "./split-button.tsx";
 
 const meta = {
+	title: "Primitives/SplitButton",
 	component: SplitButton,
 	args: {
 		children: (

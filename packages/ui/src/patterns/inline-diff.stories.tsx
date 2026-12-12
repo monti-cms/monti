@@ -3,6 +3,7 @@ import { expect, fn } from "storybook/test";
 import { InlineDiff } from "./inline-diff.tsx";
 
 const meta = {
+	title: "Patterns/InlineDiff",
 	tags: ["autodocs"],
 	component: InlineDiff,
 	args: {

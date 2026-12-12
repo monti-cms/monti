@@ -27,6 +27,7 @@ import { PageFooter, PageHeader, PageSection, PageShell } from "./page-shell.tsx
 import { SearchInput } from "./search-input.tsx";
 
 const meta = {
+	title: "Patterns/PageShell",
 	component: PageShell,
 	parameters: { layout: "fullscreen" },
 	decorators: [

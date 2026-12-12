@@ -4,6 +4,7 @@ import { CodeBlock, CodeBlockContent, CodeBlockLine } from "./code-block.tsx";
 import { ToolApprovalCard } from "./tool-approval-card.tsx";
 
 const meta = {
+	title: "Patterns/ToolApprovalCard",
 	tags: ["autodocs"],
 	component: ToolApprovalCard,
 	args: {

@@ -5,6 +5,7 @@ import { Icon } from "../../primitives/icon.tsx";
 import { Button } from "./button.tsx";
 
 const meta = {
+	title: "Components/Button",
 	component: Button,
 	args: { children: "저장", variant: "secondary", size: "md", onClick: fn() },
 } satisfies Meta<typeof Button>;

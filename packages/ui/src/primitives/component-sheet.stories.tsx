@@ -32,7 +32,7 @@ import {
 // 시안 `component-sheet-light@2x.png` · `component-sheet-dark@2x.png`과 1:1로 견주는 한 장.
 // 대화상자·툴팁·토스트·배너·빈 상태는 packages/ui의 부품이라 여기 없다.
 const meta: Meta = {
-	title: "ComponentSheet",
+	title: "Overview/ComponentSheet",
 	// 시트는 두 장(밝게·어둡게)으로 견주는 그림이라 부품 문서 쪽을 만들지 않는다.
 	tags: ["!autodocs"],
 	// 펼쳐 둔 팝오버가 열린 뒤 입력칸으로 초점을 옮겨 화면이 내려가므로, 옮겨 간 초점을 풀고 맨 위로 돌린다.

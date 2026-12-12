@@ -11,6 +11,7 @@ import {
 } from "./suggestion.tsx";
 
 const meta = {
+	title: "Patterns/Suggestion",
 	component: SuggestedText,
 	args: { number: 1, onOpen: fn() },
 } satisfies Meta<typeof SuggestedText>;

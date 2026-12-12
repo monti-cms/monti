@@ -3,6 +3,7 @@ import { expect } from "storybook/test";
 import { Radio, RadioGroup } from "./radio-group.tsx";
 
 const meta = {
+	title: "Components/RadioGroup",
 	component: RadioGroup,
 	args: {
 		defaultValue: "translated",

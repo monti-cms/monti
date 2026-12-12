@@ -4,6 +4,7 @@ import { MontiLauncher } from "./monti-launcher.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
 const meta = {
+	title: "Patterns/MontiLauncher",
 	tags: ["autodocs"],
 	component: MontiLauncher,
 	args: { state: "idle", active: false, size: "md", onClick: fn() },

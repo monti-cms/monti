@@ -3,6 +3,7 @@ import { Button } from "../foundation.ts";
 import { EmptyState } from "./empty-state.tsx";
 
 const meta = {
+	title: "Patterns/EmptyState",
 	component: EmptyState,
 	args: {
 		title: "글이 없어요",

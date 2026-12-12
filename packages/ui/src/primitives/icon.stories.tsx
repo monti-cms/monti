@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { Icon } from "./icon.tsx";
 
 const meta = {
+	title: "Primitives/Icon",
 	component: Icon,
 	args: { icon: Plus, size: "md" },
 	argTypes: { icon: { control: false } },

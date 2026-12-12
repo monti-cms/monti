@@ -3,6 +3,7 @@ import { expect } from "storybook/test";
 import { Tab, TabList, TabPanel, Tabs } from "./tabs.tsx";
 
 const meta = {
+	title: "Components/Tabs",
 	component: Tabs,
 	args: { defaultValue: "site" },
 	render: (args) => (

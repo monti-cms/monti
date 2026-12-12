@@ -14,6 +14,7 @@ import {
 } from "./trace.tsx";
 
 const meta = {
+	title: "Patterns/Trace",
 	tags: ["autodocs"],
 	component: TraceLine,
 	subcomponents: {

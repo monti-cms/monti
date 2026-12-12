@@ -7,6 +7,7 @@ import { AiChatPanel } from "./ai-chat-panel.tsx";
 import { ChatInput } from "./chat-input.tsx";
 
 const meta = {
+	title: "Patterns/AIChatPanel",
 	tags: ["autodocs"],
 	component: AiChatPanel,
 	parameters: { layout: "fullscreen" },

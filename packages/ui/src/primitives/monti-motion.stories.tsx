@@ -8,6 +8,7 @@ const LOOPS: MontiMotionState[] = ["idle", "thinking", "writing", "waiting", "bl
 const ONCE: MontiMotionState[] = ["intro", "ack", "suggestion", "accept", "discard", "published"];
 
 const meta = {
+	title: "Primitives/MontiMotion",
 	component: MontiMotion,
 	subcomponents: { ThinkingIndicator },
 	args: { state: "idle", variant: "logo", size: "lg", label: "Monti", onComplete: fn() },

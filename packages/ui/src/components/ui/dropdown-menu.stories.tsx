@@ -6,6 +6,7 @@ import { Button } from "./button.tsx";
 import { Menu, MenuItem, MenuSeparator } from "./dropdown-menu.tsx";
 
 const meta = {
+	title: "Components/DropdownMenu",
 	component: Menu,
 	args: {
 		trigger: <Button>정렬</Button>,

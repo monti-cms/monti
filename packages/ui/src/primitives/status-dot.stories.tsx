@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { StatusDot } from "./status-dot.tsx";
 
 const meta = {
+	title: "Primitives/StatusDot",
 	component: StatusDot,
 	args: { status: "changed" },
 } satisfies Meta<typeof StatusDot>;
