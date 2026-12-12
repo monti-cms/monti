@@ -57,13 +57,13 @@ type HttpCall<I, O, Optional extends boolean> = Optional extends true
 
 /**
  * 서버 쿠키·REST 규약에 맞춘 코어 5개 호출의 HTTP 타입 보정.
- * - `session.get`·`session.delete`: 쿠키가 토큰을 대신하므로 입력을 생략할 수 있다.
+ * - `session.get`·`session.delete`: 쿠키로만 토큰을 보내므로 `token` 입력을 막고 빈 입력만 선택으로 받는다.
  * - `session.create`: 토큰 원문 대신 `{ ok: true }`를 반환한다.
  * - `admin.create`: 토큰 원문을 뺀 계정 정보만 반환한다.
  * - `entries.get`: HTTP 경로 규칙에 따라 `:id` 분기만 허용한다.
  */
 type OperationOverride<R, A, I, O, Optional extends boolean> = [R, A] extends ["session", "get" | "delete"]
-	? HttpCall<Partial<I>, O, true>
+	? HttpCall<Record<string, never>, O, true>
 	: [R, A] extends ["session", "create"]
 		? HttpCall<I, { ok: true }, Optional>
 		: [R, A] extends ["admin", "create"]
@@ -94,10 +94,27 @@ type DryRunTarget<M> = M extends {
 	? W
 	: never;
 
-/** `client.dryRun`의 타입: `M["dryRun"]`의 쓰기 전용 클라이언트에 HTTP 규칙을 적용한 형태. */
-export type HttpDryRunClient<M extends object = Monti> = [DryRunTarget<M>] extends [never]
-	? Record<string, never>
-	: HttpResources<DryRunTarget<M>>;
+/** 코어 리소스 부분: `M["dryRun"]`의 쓰기 전용 클라이언트에 HTTP 규칙을 적용한 형태. */
+type CoreDryRunResources<M> = [DryRunTarget<M>] extends [never] ? unknown : HttpResources<DryRunTarget<M>>;
+
+/** 읽기 표준 동사. 시험 실행 대상에서 뺀다. */
+type ReadAction = "list" | "get";
+
+/** 리소스 `R`에서 기본 `Monti`에 없고 읽기 동사(`list`·`get`)도 아닌 플러그인 액션 키. */
+type ExtraPluginAction<M, R extends keyof M> = R extends keyof Monti
+	? Exclude<keyof M[R], keyof Monti[R] | ReadAction>
+	: Exclude<keyof M[R], ReadAction>;
+
+/** 플러그인 리소스(새 리소스와 기존 코어 리소스 확장 포함)에서 읽기 동사를 뺀 작업을 HTTP 호출로 바꾼다. */
+type PluginDryRunResources<M> = {
+	[R in Exclude<keyof M, EngineMethodKey> as [ExtraPluginAction<M, R>] extends [never] ? never : R]: HttpResource<
+		R,
+		Pick<M[R], ExtraPluginAction<M, R>>
+	>;
+};
+
+/** `client.dryRun`의 타입: 코어 쓰기 전용 클라이언트에 플러그인 리소스의 쓰기 작업을 더한 형태. */
+export type HttpDryRunClient<M extends object = Monti> = CoreDryRunResources<M> & PluginDryRunResources<M>;
 
 /** `@monti-cms/http/client`가 돌려주는 타입 안전 HTTP 클라이언트. 플러그인은 `Monti & { ... }`로 확장한다. */
 export type HttpClient<M extends object = Monti> = HttpResources<M> & {

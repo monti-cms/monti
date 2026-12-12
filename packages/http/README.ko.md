@@ -86,6 +86,8 @@ interface ToolsClient {
 
 const client = createHttpClient<Monti & ToolsClient>();
 const result = await client.tools.ping({ note: "hello" });
+// 플러그인의 쓰기 작업도 `client.dryRun`으로 미리 볼 수 있습니다
+const preview = await client.dryRun.tools.ping({ note: "preview" });
 ```
 
 ### 공개 클라이언트 API

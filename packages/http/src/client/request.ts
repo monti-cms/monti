@@ -126,11 +126,14 @@ function isQueryScalar(value: unknown): value is string | number | boolean {
 function bodyOf(action: string, input: unknown): string | undefined {
 	if (input === undefined) return undefined;
 	if (action === "delete" && isPlainObject(input) && !hasDefinedField(input)) return undefined;
+	let body: string | undefined;
 	try {
-		return JSON.stringify(input);
+		body = JSON.stringify(input);
 	} catch {
 		throw badRequest("요청 본문을 JSON으로 직렬화할 수 없다");
 	}
+	if (body === undefined) throw badRequest("요청 본문을 JSON으로 직렬화할 수 없다");
+	return body;
 }
 
 function hasDefinedField(record: Record<string, unknown>): boolean {

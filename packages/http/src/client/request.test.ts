@@ -330,9 +330,28 @@ it("HTTP-CLI-16 보낼 본문에 순환 참조가 있어 JSON으로 만들 수 �
 	const client = createHttpClient<LooseEntriesClient>({ fetch });
 	const circular: Record<string, unknown> = {};
 	circular.self = circular;
-	const error = await catchError(() => client.entries.create(circular));
+	const unserializable = { toJSON: () => undefined };
+	const results = [
+		badRequestSummary(await catchError(() => client.entries.create(circular))),
+		badRequestSummary(await catchError(() => client.entries.create(unserializable))),
+	];
 	// HTTP-CLI-16.1
-	expect(badRequestSummary(error)).toEqual(BAD_REQUEST);
+	expect(results).toEqual([BAD_REQUEST, BAD_REQUEST]);
 	// HTTP-CLI-16.2
+	expect(calls.length).toBe(0);
+});
+
+it("HTTP-CLI-34 클라이언트를 `JSON.stringify`나 문자열 변환에 넘겨도 요청을 보내지 않는다", () => {
+	const { calls, fetch } = recorder();
+	const client = createHttpClient({ fetch });
+	const serialized = [JSON.stringify(client), JSON.stringify(client.entries)];
+	const accessed = [client, client.entries].flatMap((target) =>
+		["toJSON", "toString", "valueOf"].map((name) => Reflect.get(target, name)),
+	);
+	// HTTP-CLI-34.1
+	expect(serialized).toEqual(["{}", "{}"]);
+	// HTTP-CLI-34.2
+	expect(accessed).toEqual(Array(6).fill(undefined));
+	// HTTP-CLI-34.3
 	expect(calls.length).toBe(0);
 });

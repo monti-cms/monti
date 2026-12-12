@@ -30,20 +30,27 @@ function defaultFetch(input: Parameters<typeof fetch>[0], init?: RequestInit): P
 	return globalThis.fetch(input, init);
 }
 
-/** 루트(또는 `dryRun`) Proxy: `then`·`symbol` 접근은 `undefined`, 리소스 이름은 리소스 Proxy를 돌려준다. */
+/** Promise·직렬화·문자열 변환이 찾는 속성. Proxy는 이 이름들과 `symbol`에 `undefined`를 돌려준다. */
+const RESERVED_PROPS = ["then", "toJSON", "toString", "valueOf"] as const;
+
+function isReserved(prop: string | symbol): prop is symbol | (typeof RESERVED_PROPS)[number] {
+	return typeof prop === "symbol" || (RESERVED_PROPS as readonly string[]).includes(prop);
+}
+
+/** 루트(또는 `dryRun`) Proxy: 예약 속성·`symbol` 접근은 `undefined`, 리소스 이름은 리소스 Proxy를 돌려준다. */
 function createRootProxy<T>(config: ClientConfig, dryRun: boolean, dryRunProxy: unknown): T {
 	function get(_target: object, prop: string | symbol): unknown {
-		if (typeof prop === "symbol" || prop === "then") return undefined;
+		if (isReserved(prop)) return undefined;
 		if (!dryRun && prop === "dryRun") return dryRunProxy;
 		return createResourceProxy(config, prop, dryRun);
 	}
 	return new Proxy(Object.create(null), { get });
 }
 
-/** 한 리소스의 Proxy: `then`·`symbol` 접근은 `undefined`, 액션 이름은 호출 함수를 돌려준다. */
+/** 한 리소스의 Proxy: 예약 속성·`symbol` 접근은 `undefined`, 액션 이름은 호출 함수를 돌려준다. */
 function createResourceProxy(config: ClientConfig, resource: string, dryRun: boolean): object {
 	function get(_target: object, prop: string | symbol): unknown {
-		if (typeof prop === "symbol" || prop === "then") return undefined;
+		if (isReserved(prop)) return undefined;
 		return actionCaller(config, { resource, action: prop, dryRun });
 	}
 	return new Proxy(Object.create(null), { get });

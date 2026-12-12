@@ -113,6 +113,10 @@ it("HTTP-CLI-29 실제 서버와 붙였을 때 관리자 생성·로그인 쿠�
 	const session = await client.session.get();
 	const templates = await client.templates.list();
 	const deleted = await client.session.delete();
+	// 타입 검증(실행하지 않음): 세션 조회·종료는 빈 입력만 받고 `token` 입력은 받지 않는다
+	void (() => client.session.get({}, { signal: AbortSignal.abort() }));
+	type SessionInput = NonNullable<Parameters<typeof client.session.get | typeof client.session.delete>[0]>;
+	void (true satisfies { token: string } extends SessionInput ? false : true);
 	const afterLogout = await catchError(() => client.templates.list());
 	// HTTP-CLI-29.1
 	expect([created, Object.hasOwn(created, "token")]).toEqual([{ id: expect.any(String), email: EMAIL }, false]);
@@ -184,6 +188,26 @@ it("HTTP-CLI-31 실제 서버와 붙였을 때 `dryRun` 수정은 결과만 미�
 it("HTTP-CLI-32 실제 서버와 붙였을 때 플러그인이 추가한 고유 액션도 그대로 호출된다", async () => {
 	const { client } = await setup({ plugins: [toolsPlugin] });
 	const result = await client.tools.ping({ note: "hello" });
+	// 타입 검증(실행하지 않음): 새 플러그인 리소스와 기존 코어 리소스 확장 쓰기는 `dryRun`에 있고, 읽기 동사는 없다
+	void (() => client.dryRun.tools.ping({ note: "hello" }));
+	void (true satisfies "list" extends keyof typeof client.dryRun.entries ? false : true);
+	type ExtendedClient = ReturnType<
+		typeof createHttpClient<
+			Monti & {
+				tools: {
+					list: () => Promise<string[]>;
+					get: (input: { id: string }) => Promise<string>;
+					ping: () => Promise<void>;
+				};
+				entries: { reindex: (input: { collection: string }) => Promise<{ count: number }> };
+			}
+		>
+	>;
+	void (true satisfies "ping" extends keyof ExtendedClient["dryRun"]["tools"] ? true : false);
+	void (true satisfies "list" extends keyof ExtendedClient["dryRun"]["tools"] ? false : true);
+	void (true satisfies "get" extends keyof ExtendedClient["dryRun"]["tools"] ? false : true);
+	void (true satisfies "reindex" extends keyof ExtendedClient["dryRun"]["entries"] ? true : false);
+	void (true satisfies "list" extends keyof ExtendedClient["dryRun"]["entries"] ? false : true);
 	// HTTP-CLI-32.1
 	expect(result).toEqual({ pong: "hello" });
 });

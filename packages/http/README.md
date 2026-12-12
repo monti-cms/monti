@@ -86,6 +86,8 @@ interface ToolsClient {
 
 const client = createHttpClient<Monti & ToolsClient>();
 const result = await client.tools.ping({ note: "hello" });
+// Plugin write operations are also available on `client.dryRun`
+const preview = await client.dryRun.tools.ping({ note: "preview" });
 ```
 
 ### Public Client API
