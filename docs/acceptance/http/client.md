@@ -4,7 +4,7 @@
 
 | 기능 | 하는 일 | 주요 거절 |
 |---|---|---|
-| 요청 매핑과 직렬화 (`request`) | `list`·`get`·`create`·`update`·`delete`, 고유 액션(`<action>`), `dryRun`을 REST 메서드·경로(`/:id`)·쿼리·JSON 본문으로 바꿔 요청한다. 실수로 `await client`를 해도 요청을 보내지 않는다 | 빈 `id`·`.`·`..`, 서버가 복원 못 하는 쿼리 배열(빈 배열·`null`/객체/중첩 배열), `.` 포함 키·`dryRun` 키·금지 키(`__proto__` 등)·순환 참조, JSON으로 못 만드는 본문 시 요청 전 `BAD_REQUEST` |
+| 요청 매핑과 직렬화 (`request`) | `list`·`get`·`create`·`update`·`delete`, 고유 액션(`<action>`), `dryRun`을 REST 메서드·경로(`/:id`)·쿼리·JSON 본문으로 바꿔 요청한다. 실수로 `await client`나 `JSON.stringify(client.entries)`를 해도 요청을 보내지 않는다 | 빈 `id`·`.`·`..`, 서버가 복원 못 하는 쿼리 배열(빈 배열·`null`/객체/중첩 배열), `.` 포함 키·`dryRun` 키·금지 키(`__proto__` 등)·순환 참조, JSON으로 못 만드는 본문 시 요청 전 `BAD_REQUEST` |
 | 옵션과 응답 처리 (`client`) | `baseUrl` 정리, 쿠키 전송 설정(기본 `"same-origin"`), 기본·호출별 헤더 병합, 동시 요청 격리, JSON 성공 응답과 빈 응답(`204`) 처리, 서버 오류 JSON의 `HttpClientError` 변환을 수행한다 | `?`·`#`가 붙은 `baseUrl` 생성 거절, 취소·네트워크 오류 그대로 전파(재시도 없음), 비표준·HTML 오류의 상태별 코드 변환(원문·비밀번호 비노출), 깨진 `200` JSON 시 `INVALID_RESPONSE` |
 | 서버 핸들러 종단간 연결 (`integration`) | 실제 `createHttpHandler(monti)`에 메모리 `fetch`로 연결해 쿠키 로그인·로그아웃, 중첩 필터 목록, `dryRun` 수정, 플러그인 고유 액션, 서버 도메인 오류 전달을 검증한다 | 미인증 `401`, 중복 슬러그 `409` 등 서버 오류가 같은 상태와 코드의 `HttpClientError`로 전달 |
 
@@ -212,6 +212,18 @@
 - **결과**:
   - `HTTP-CLI-16.1` `status`가 `400`이고 `code`가 `"BAD_REQUEST"`인 `HttpClientError`로 거절된다
   - `HTTP-CLI-16.2` 커스텀 `fetch`가 한 번도 호출되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>HTTP-CLI-34</code></strong> 클라이언트를 <code>JSON.stringify</code>나 문자열 변환에 넘겨도 요청을 보내지 않는다</summary>
+
+- **전제**: 호출 횟수를 세는 커스텀 `fetch`로 `createHttpClient()`를 만들었다
+- **행동**: `JSON.stringify(client)`·`JSON.stringify(client.entries)`를 실행하고, `Reflect.get`으로 `client`와 `client.entries`의 `toJSON`·`toString`·`valueOf`를 읽는다
+- **결과**:
+  - `HTTP-CLI-34.1` `JSON.stringify(client)`와 `JSON.stringify(client.entries)`가 모두 `"{}"`를 돌려준다
+  - `HTTP-CLI-34.2` `client`와 `client.entries`의 `toJSON`·`toString`·`valueOf` 접근이 모두 `undefined`를 돌려준다
+  - `HTTP-CLI-34.3` 커스텀 `fetch`가 한 번도 호출되지 않는다
 
 </details>
 

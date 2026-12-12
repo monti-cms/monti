@@ -225,8 +225,8 @@ export function createHttpClient<M extends object = Monti>(options?: HttpClientO
 - **타입 변환 (`HttpClient<M>`)**:
   - `M`의 엔진 메서드(`spec`, `transaction`, `dryRun`, `onEvent`, `withStoredKey`)를 제외한 리소스 트리를 그대로 노출하고, 각 호출에 선택적 두 번째 인자 `HttpCallOptions`를 더한다.
   - 반환 타입은 JSON 직렬화 결과에 맞춰 `Date`·`bigint` → `string`, 함수 속성 제거(`Jsonified<T>`)로 변환한다.
-  - 서버 쿠키 규칙에 맞춰 5개 코어 호출의 HTTP 타입을 보정한다: `session.get`·`session.delete`는 입력 생략 가능, `session.create` 반환은 `{ ok: true }`, `admin.create` 반환은 `{ id, email }`, `entries.get` 입력은 `:id` 분기만 허용.
-  - `client.dryRun`은 `M["dryRun"]`의 쓰기 전용 클라이언트 타입(`MontiWriteClient`)을 추출해 제공하며, 요청 URL에 `?dryRun=true`를 붙인다.
+  - 서버 쿠키 규칙에 맞춰 5개 코어 호출의 HTTP 타입을 보정한다: `session.get`·`session.delete`는 쿠키로만 토큰을 보내므로 `token` 입력을 금지하고 빈 입력(`Record<string, never>`)만 선택 허용, `session.create` 반환은 `{ ok: true }`, `admin.create` 반환은 `{ id, email }`, `entries.get` 입력은 `:id` 분기만 허용.
+  - `client.dryRun`은 코어 리소스에 대해 `M["dryRun"]`의 쓰기 전용 클라이언트 타입(`MontiWriteClient`)을 추출하고, `Monti & { ... }`로 확장한 플러그인 리소스(읽기 동사 `list`·`get` 제외)도 함께 포함하며 요청 URL에 `?dryRun=true`를 붙인다.
   - 플러그인 Operation은 `createHttpClient<Monti & { data: DataClient }>()`처럼 타입을 합쳐 사용한다.
 
 ### 6.2 요청 매핑과 직렬화 규칙
@@ -249,7 +249,7 @@ export function createHttpClient<M extends object = Monti>(options?: HttpClientO
 - **본문 직렬화 및 헤더 병합**:
   - 본문을 JSON으로 직렬화할 수 없으면(순환 참조 등) 요청을 보내지 않고 `HttpClientError(400, "BAD_REQUEST", ...)`로 거절한다.
   - 기본 `headers` → 호출별 `headers` 순으로 대소문자 무관하게 병합한다. JSON 본문을 보내는 요청에서는 클라이언트가 설정하는 `content-type: application/json`이 항상 최종 값으로 적용된다.
-- **프록시 안전성**: `then`과 `symbol` 속성 접근은 `undefined`를 돌려줘 `await client` 등이 요청으로 오동작하지 않게 한다.
+- **프록시 안전성**: `then`·`toJSON`·`toString`·`valueOf`와 `symbol` 속성 접근은 `undefined`를 돌려줘 `await client`, `JSON.stringify(client.entries)`, `String(client.entries)` 등이 요청으로 오동작하지 않게 한다.
 
 ### 6.3 응답·오류·재시도 규칙
 
