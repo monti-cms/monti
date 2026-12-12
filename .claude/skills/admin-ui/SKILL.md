@@ -1,52 +1,50 @@
 ---
 name: admin-ui
-description: Rules for building or changing Monti admin UI (packages/admin screens, packages/ui parts, plugin screens shown in the admin). Load before writing or reviewing any admin component, style, story or screen, and before briefing an agent that will.
+description: Rules for building or changing Monti admin UI (packages/shared-ui, packages/ui, packages/admin). Load before writing, reviewing, or delegating any Monti admin component, style, story, or screen.
 ---
 
-# Building Monti admin UI
+# Building Monti Admin UI
 
-The admin is one design system. Its rules are in `docs/design/admin`; this page is the short version and the order to work in. `pnpm check:design` enforces the mechanical rules in CI.
+Monti's admin UI is built in three strict layers:
 
-## Read first
+1. **`packages/shared-ui` (`@monti-cms/shared-ui`)** — Locked design tokens (`tokens/base.json`, `tokens/semantic.json`, `tokens/tokens.json`), Base UI primitives (`Button`, `Input`, `Select`, `Switch`, `Checkbox`, `Menu`, `Popover`, `Tabs`, `Table`, `Card`, `Chip`, `SegmentedControl`, `Field`, `SecretInput`, `Textarea`), and Monti brand motion (`MontiLogo`, `MontiEyes`, `MontiMotion`, `ThinkingIndicator`).
+2. **`packages/ui` (`@monti-cms/ui`)** — Composed admin parts (`Sidebar`, `FloatingPanel`, `EditorTopbar`, `AiChatPanel`, `ChatInput`, `ChatThread`, `ToolApprovalCard`, `InlineDiff`, `MontiLauncher`, `MontiPet`, `LocaleBadge`, `BulkActionBar`, `EmptyState`, `Banner`, `Dialog`, `ConfirmDialog`, `Toast`, `SearchInput`, `ToggleButton`, `Tooltip`).
+3. **`packages/admin` (`@monti-cms/admin`)** — Screens, routes, i18n (`src/i18n/ko.ts`, `src/i18n/en.ts`), and browser `localStorage` preferences (`src/settings/prefs.ts`).
 
-1. `docs/design/admin/README.md`: principles and the section "관리자 화면 UI 만들기" (how to build admin UI).
-2. `docs/design/admin/tokens.md`: which token to use for what.
-3. The family page in `docs/design/admin/components/` for every part you touch.
-4. The screen's part map in `docs/design/admin/screens/` (which part goes in each place and how it behaves; what it does not name is not used). Use only the parts it names; if a place needs another part, change the map first.
-5. `docs/design/admin/screens.md` and the `flows/` file for the screen and flow you build.
-6. The screen's reference story (`packages/ui/src/screens/reference`, Storybook Screens/Reference) for the look. The canvas (https://claude.ai/artifact/BUBfqadfYBA1JZW9dT13co) shows a flow's order only: since 2026-11-05 it is not kept up, so where its corners, rings or spacing differ from the repo, the repo is right.
+## Hard Rules
 
-## Rules
+- **Design tokens are locked.** Never add or invent tokens in `packages/shared-ui/tokens/` without explicit owner approval. Style strictly with existing semantic token utilities (`bg-surface-0/1/2`, `bg-primary`, `bg-primary-soft`, `bg-field`, `bg-hover`, `bg-selected`, `text-ink`, `text-label`, `text-muted`, `border-border`, `border-divider`). Never use raw Tailwind palettes (`bg-gray-100`, `text-red-500`, `text-sm`, `#hex`).
+- **No external `className` or `style` props** on public exports of `packages/shared-ui` and `packages/ui`. Expose semantic props instead.
+- **No custom CSS** in `packages/ui` or `packages/admin`. Represent states with `data-*` attributes and Tailwind variants.
+- **Package boundaries (`depcruise`).** `packages/admin` composes `@monti-cms/shared-ui` and `@monti-cms/ui`; never import `@base-ui/react` directly in `packages/admin`.
+- **No duplicated code (`jscpd` 0% in `packages/admin`), no unused exports (`knip`), no Biome issues.** Extract shared helpers instead of copying blocks across screens or stories.
+- **Language rules.** UI copy, docs, code comments, and test titles are written in Korean (update `ko.ts` and `en.ts` together). Commit messages and PR titles are English Conventional Commits (`type(scope): subject`).
+- **Respect intentional exclusions (`docs/refactor/admin.md`).** Do NOT rebuild:
+  - Activity Log or 30-day snapshot time machine
+  - Separate persistent AI Proposals inbox (approvals live inside chat + editor margin)
+  - Editable collection schema in Settings (`monti.schema.ts` owns schema → read-only)
+  - Media `alt` text or AI image description generation (belongs in entries)
+  - Server-generated API keys (admins paste external provider keys)
+  - Left sidebar inside the Entry Editor
 
-- Style with `monti-*` token utilities only. No raw palette (`bg-gray-100`, `text-sm`) and no raw colors (`#fff`) anywhere. Screens use no arbitrary lengths (`w-[320px]`): a size belongs to a part in `@monti-cms/ui` (which may use its own measured lengths) or to a token in `packages/ui/tokens/tokens.json` and `tokens.md`.
-- No new stylesheets or CSS classes. `packages/ui/styles/admin.css` holds only document-wide base rules. A state is a `data-` attribute with a `data-[…]:` variant.
-- No `style={{}}` in screens, except a runtime-measured value marked `// design-allow: <reason>`.
-- Parts live in `@monti-cms/ui`, with stories. Screens compose them and never import Radix, Base UI or `cva`.
-- A part you add or change is named on its family page in `docs/design/admin/components/` in the same change.
-- Before building something, search `packages/ui/src/index.ts` and the component pages for an existing part. Reuse it; extend it with a prop only if the docs describe that variant.
-- A place that takes input holds the input part itself from the start (`Input`, `Textarea`, `Combobox`, `Select`, `Switch` …). Never draw the value as text or a button that turns into the input when pressed.
-- If the board disagrees with the docs or with an existing part (a width, a color, a label), do not pick one. Stop and report it.
-- A map row or a board detail is not a reason by itself. For each part a place gets, say what the person does with it; a mark, line or column that repeats what is already shown is dropped (and the map changed), not built.
-- No control is greyed out without its reason shown where the person acts (README principles 7–10).
-- Tab through the screen and look at each focus ring whole: a row that spans its box draws the ring inside (`ring-inset`), and a scrolling box keeps `scroll-py-monti-8`; an outside ring at a scrolling edge is cut (tokens.md, 상태).
-- A screen's banner (`Banner`) stands at the very top of the screen, edge to edge, whatever it is about (a list's failures too): never under the title, the tabs or over a list. Inside the sidebar frame the page gives it with `PageBanner`; a screen outside the frame gives it to the `banner` of `StandalonePage` (status.md, 알림 띠). `check:design` (`banner-place`) refuses any other place, in reference screens too.
-- A pressable thing's shape comes from where it sits (button.md, 모양 기준): a pill on the page ground at one line's height; 6px only for rows in a floating surface and blocks taller than a line; no shape for text buttons, tabs and whole rows. Every pressable thing changes when pointed at; nothing that cannot be pressed shows a pointer.
+## UI & Accessibility Essentials
 
-## Order of work
+- Every icon-only button has an `aria-label`; every input has a `<Field label>` or `aria-label`.
+- Every interactive control has a visible `:focus-visible` indicator (never bare `outline-none` without a replacement).
+- Use `<button type="button">` for actions (never clickable `<div>`/`<span>` without keyboard handling).
+- Korean IME guard: any Enter / `/` key handler must ignore `event.nativeEvent.isComposing || event.keyCode === 229`.
+- Destructive actions (deleting published/changed entries, deleting in-use media, permanent trash deletion, structural language/URL changes) require confirmation or an undo window.
+- Keep `Table` fixed-width proportional (`overflow-x-clip` so `sticky` headers work without horizontal scroll).
+- Use `text-label` (not `text-muted`) for small metadata, timestamps, and status captions to maintain crisp contrast.
 
-1. Read the docs and the board.
-2. List the parts the screen needs and which exist.
-3. Build missing or changed parts in `@monti-cms/ui` first, with stories and their docs entry.
-4. Then the screen, composing only those parts.
-5. Run `pnpm check:design` with the other checks.
-6. Before the change joins a shared branch, pass the three gates: `check:design`, the `design-review` agent on its diff, and a side-by-side of every changed state with its board at 1440×900. Run the agent once on the pull request, last: after the code review and the owner's look. Its last step records the admin UI it read (`scripts/design-review.json`); commit the record. `pnpm check:review` and the merge hook pass only when the admin UI is the one on record, so nothing is merged unread: after fixing what the review found, ask the agent for a delta read of the range the check names (minutes: only the changed lines, only what a person would meet), not another whole read. Never write the record yourself. `design-review` only reads (minutes); what a reading cannot show (row heights, what the pointer finds, presses, the keyboard) is the `screen-check` agent's, which also runs once on the pull request, after the owner has looked at the screens. Of what a review finds, fix in the pull request what a person would meet; wording of the docs and rare cases are reported to the owner.
-7. Before handing a screen over, check what a still screenshot cannot show:
-   - Measure the rows of each group (heights and gaps in px, from the DOM): one group, one control height, one gap.
-   - Box controls (buttons, inputs, selects, chips, option and switch rows, menu rows, sidebar items) measure 36, 32, 28 or 24 and nothing else; a text control (`TextButton`, tabs, `FilterButton`, a drag handle) is pressable over at least 24px (`HIT_AREA`). `check:design` (`fixed-height`) catches raw heights in classes, not heights made of padding; `pnpm test:browser` measures every story (`testing/measure.ts`), so a new state needs a story to be measured (tokens.md, 높이 기준).
-   - Look at the in-between states: mid-drag (mouse held, screenshot), right after a press, after a retry or a reload.
-   - Compare every panel with the board it reuses (a preview of the editor's property panel against the editor board), not only with its own map.
-   - An agent's "matches the board" is a claim: look yourself.
+## Verification Gate
 
-## When you brief another agent
+Run all checks before handing off:
 
-Admin UI needs design judgment: give it to the strongest model, in few large pieces (one parts piece first, one owner per screen); use a smaller model only for mechanical work with an exact spec. Do not retell the rules. Tell it to load this skill (`admin-ui`) first, name the docs pages and boards for its piece, and say which shared parts it may use and that it must not add parts to `@monti-cms/ui` unless that is its piece.
+```bash
+pnpm exec biome check packages/shared-ui packages/ui packages/admin
+pnpm --filter @monti-cms/shared-ui tokens:check
+pnpm --filter @monti-cms/shared-ui typecheck && pnpm --filter @monti-cms/shared-ui test && pnpm --filter @monti-cms/shared-ui lint:unused && pnpm --filter @monti-cms/shared-ui lint:deps
+pnpm --filter @monti-cms/ui typecheck && pnpm --filter @monti-cms/ui test && pnpm --filter @monti-cms/ui build
+pnpm --filter @monti-cms/admin typecheck && pnpm --filter @monti-cms/admin test && pnpm --filter @monti-cms/admin build && pnpm --filter @monti-cms/admin lint:deps && pnpm --filter @monti-cms/admin lint:unused && pnpm --filter @monti-cms/admin lint:dup
+```
