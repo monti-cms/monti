@@ -190,7 +190,9 @@ export function createHttpHandler(monti: Monti, options?: HttpHandlerOptions): H
 ### 6.1 공개 API
 
 ```ts
-export type HttpFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+export type HttpFetch = (input: Parameters<typeof fetch>[0], init?: RequestInit) => Promise<Response>;
+
+type HttpHeaders = NonNullable<RequestInit["headers"]>;
 
 export interface HttpClientOptions {
 	/** 접두 경로 또는 베이스 URL (기본: `"/api"`). `""`·`"/"`는 루트이며 끝 슬래시는 뗀다. `?`·`#`가 포함되면 생성 시 오류를 던진다. */
@@ -198,16 +200,16 @@ export interface HttpClientOptions {
 	/** 사용할 `fetch` 구현 (기본: `globalThis.fetch`). 테스트에서는 `createHttpHandler`를 감싼 메모리 `fetch`를 주입할 수 있다. */
 	fetch?: HttpFetch;
 	/** 쿠키 전송 정책 (기본: `"same-origin"`). */
-	credentials?: RequestCredentials;
+	credentials?: RequestInit["credentials"];
 	/** 모든 요청에 붙일 기본 헤더(정적 값 또는 동기·비동기 함수). */
-	headers?: HeadersInit | (() => HeadersInit | Promise<HeadersInit>);
+	headers?: HttpHeaders | (() => HttpHeaders | Promise<HttpHeaders>);
 }
 
 export interface HttpCallOptions {
 	/** 요청 취소 신호. 취소 시 `fetch`의 취소 오류를 그대로 전파한다. */
 	signal?: AbortSignal;
 	/** 해당 호출에만 덧붙이거나 덮어쓸 헤더(대소문자 무관 병합). */
-	headers?: HeadersInit;
+	headers?: HttpHeaders;
 }
 
 export class HttpClientError extends Error {

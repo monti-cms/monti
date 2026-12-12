@@ -1,0 +1,201 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import {
+	defineWrite,
+	type Monti,
+	type MontiConfig,
+	migrateMonti,
+	type Plugin,
+	type Schema,
+	startMonti,
+} from "@monti-cms/core";
+import { afterEach, expect, it } from "vitest";
+import { z } from "zod";
+import { createTestDatabase } from "./__test__/database";
+import { createHttpClient, HttpClientError, type HttpFetch } from "./client";
+import { createHttpHandler } from "./handler/handler";
+import type { HttpHandler } from "./protocol/types";
+
+const EMAIL = "admin@example.com";
+const PASSWORD = "correct-password";
+
+/** 제목과 조회수 필드를 가진 `posts` 컬렉션 스키마. */
+const schema: Schema = {
+	locales: ["ko"],
+	collections: {
+		posts: {
+			fields: {
+				title: { type: "text" },
+				views: { type: "number" },
+			},
+		},
+	},
+};
+
+/** 고유 액션 `tools.ping`을 추가하는 테스트용 플러그인. */
+const toolsPlugin: Plugin = {
+	name: "tools-plugin",
+	operations: {
+		tools: {
+			ping: defineWrite({
+				input: z.object({ note: z.string() }),
+				run: async (input) => ({ pong: input.note }),
+			}),
+		},
+	},
+};
+
+interface ToolsClient {
+	tools: {
+		ping: (input: { note: string }) => Promise<{ pong: string }>;
+	};
+}
+
+const cleanups: (() => Promise<void>)[] = [];
+
+afterEach(async () => {
+	for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
+});
+
+/** `createHttpHandler`를 호출하며 `set-cookie`를 다음 요청의 `cookie`에 싣는 메모리 `fetch`. */
+function memoryFetch(handler: HttpHandler): HttpFetch {
+	let cookie = "";
+	return async (input, init) => {
+		const url = String(input);
+		const fullUrl = url.startsWith("http") ? url : `http://localhost${url}`;
+		const headers = new Headers(init?.headers);
+		if (cookie !== "") headers.set("cookie", cookie);
+		const response = await handler(new Request(fullUrl, { method: init?.method, headers, body: init?.body }));
+		const setCookie = response.headers.get("set-cookie");
+		if (setCookie !== null) {
+			const [pair] = setCookie.split(";");
+			const value = pair.slice(pair.indexOf("=") + 1);
+			cookie = value === "" || /Max-Age=0\b/i.test(setCookie) ? "" : pair;
+		}
+		return response;
+	};
+}
+
+interface SetupOptions {
+	admin?: boolean;
+	plugins?: Plugin[];
+}
+
+/** 실제 PostgreSQL DB + `startMonti` + `createHttpHandler` + 메모리 쿠키 `createHttpClient`를 조립한다. */
+async function setup({ admin = true, plugins = [] }: SetupOptions = {}) {
+	const { db, drop } = await createTestDatabase();
+	const dir = await mkdtemp(path.join(tmpdir(), "monti-http-client-"));
+	cleanups.push(drop, () => rm(dir, { recursive: true, force: true }));
+	const config: MontiConfig = { name: "클라이언트 테스트", dev: true, plugins };
+	await migrateMonti({ db, schema, config });
+	const files = { schemaFile: path.join(dir, "monti.schema.ts"), configFile: path.join(dir, "monti.config.ts") };
+	const monti = startMonti({ db, schema, config, ...files });
+	const handler = createHttpHandler(monti);
+	const client = createHttpClient<Monti & ToolsClient>({ fetch: memoryFetch(handler) });
+	if (admin) await client.admin.create({ email: EMAIL, password: PASSWORD });
+	return { monti, client };
+}
+
+/** 비동기 호출이 던진 오류를 돌려준다. 성공하면 오류를 던진다. */
+async function catchError(run: () => Promise<unknown>): Promise<unknown> {
+	try {
+		await run();
+		throw new Error("예상한 오류가 던져지지 않았다");
+	} catch (error) {
+		return error;
+	}
+}
+
+it("HTTP-CLI-29 실제 서버와 붙였을 때 관리자 생성·로그인 쿠키 유지·로그아웃이 그대로 동작한다", async () => {
+	const { client } = await setup({ admin: false });
+	const created = await client.admin.create({ email: EMAIL, password: PASSWORD });
+	const session = await client.session.get();
+	const templates = await client.templates.list();
+	const deleted = await client.session.delete();
+	const afterLogout = await catchError(() => client.templates.list());
+	// HTTP-CLI-29.1
+	expect([created, Object.hasOwn(created, "token")]).toEqual([{ id: expect.any(String), email: EMAIL }, false]);
+	// HTTP-CLI-29.2
+	expect([session, templates]).toEqual([{ admin: { id: created.id, email: EMAIL } }, []]);
+	// HTTP-CLI-29.3
+	expect([
+		deleted,
+		afterLogout instanceof HttpClientError,
+		(afterLogout as HttpClientError).status,
+		(afterLogout as HttpClientError).code,
+	]).toEqual([undefined, true, 401, "UNAUTHORIZED"]);
+});
+
+it("HTTP-CLI-30 실제 서버와 붙였을 때 중첩 필터와 배열 조건으로 글 목록을 걸러 받을 수 있다", async () => {
+	const { monti, client } = await setup();
+	const draftInRange = await monti.entries.create({
+		collection: "posts",
+		locale: "ko",
+		fields: { title: "초안", views: 50 },
+	});
+	const publishedExcluded = await monti.entries.create({
+		collection: "posts",
+		locale: "ko",
+		slug: "published-post",
+		fields: { title: "발행됨", views: 60 },
+	});
+	await monti.entries.publish({ id: publishedExcluded.id, locale: "ko" });
+	const changedOutOfRange = await monti.entries.create({
+		collection: "posts",
+		locale: "ko",
+		slug: "changed-post",
+		fields: { title: "수정됨", views: 80 },
+	});
+	await monti.entries.publish({ id: changedOutOfRange.id, locale: "ko" });
+	await monti.entries.update({ id: changedOutOfRange.id, locale: "ko", fields: { title: "범위 밖", views: 200 } });
+	const result = await client.entries.list({
+		collection: "posts",
+		status: "draft",
+		publication: ["draft", "changed"],
+		where: { views: { from: 10, to: 100 } },
+	});
+	// HTTP-CLI-30.1
+	expect({ ids: result.items.map((entry) => entry.id), total: result.total }).toEqual({
+		ids: [draftInRange.id],
+		total: 1,
+	});
+});
+
+it("HTTP-CLI-31 실제 서버와 붙였을 때 `dryRun` 수정은 결과만 미리 보여주고 DB는 바꾸지 않는다", async () => {
+	const { monti, client } = await setup();
+	const entry = await monti.entries.create({
+		collection: "posts",
+		locale: "ko",
+		fields: { title: "원 제목" },
+	});
+	const preview = await client.dryRun.entries.update({
+		id: entry.id,
+		locale: "ko",
+		fields: { title: "바뀐 제목" },
+	});
+	const actual = await client.entries.get({ id: entry.id, locale: "ko", status: "draft" });
+	// HTTP-CLI-31.1
+	expect(Array.isArray(preview) ? undefined : preview.fields.title).toBe("바뀐 제목");
+	// HTTP-CLI-31.2
+	expect(actual.fields.title).toBe("원 제목");
+});
+
+it("HTTP-CLI-32 실제 서버와 붙였을 때 플러그인이 추가한 고유 액션도 그대로 호출된다", async () => {
+	const { client } = await setup({ plugins: [toolsPlugin] });
+	const result = await client.tools.ping({ note: "hello" });
+	// HTTP-CLI-32.1
+	expect(result).toEqual({ pong: "hello" });
+});
+
+it("HTTP-CLI-33 실제 서버가 중복 슬러그 등으로 거절하면 같은 상태와 코드의 오류로 돌아온다", async () => {
+	const { monti, client } = await setup();
+	await monti.entries.create({ collection: "posts", locale: "ko", slug: "hello" });
+	const error = await catchError(() => client.entries.create({ collection: "posts", locale: "ko", slug: "hello" }));
+	// HTTP-CLI-33.1
+	expect([
+		error instanceof HttpClientError,
+		(error as HttpClientError).status,
+		(error as HttpClientError).code,
+	]).toEqual([true, 409, "CONFLICT"]);
+});

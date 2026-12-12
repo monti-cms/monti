@@ -24,17 +24,26 @@ module.exports = {
 			to: { path: "^src/client/" },
 		},
 		{
-			name: "client-imports-no-server-layers",
-			comment: "client/ (layer 1 client) imports nothing from routing/, handler/, or src/index.ts.",
+			name: "protocol-imports-no-core-runtime",
+			comment:
+				"protocol/ only uses @monti-cms/core via type-only imports so client/ cannot inherit core runtime transitively.",
 			severity: "error",
-			from: { path: "^src/client/" },
+			from: { path: "^src/protocol/", pathNot: "\\.test\\.ts$" },
+			to: { path: "^@monti-cms/core($|/)", preCompilationOnly: false },
+		},
+		{
+			name: "client-imports-no-server-layers",
+			comment: "client/ and src/client.ts import nothing from routing/, handler/, or src/index.ts.",
+			severity: "error",
+			from: { path: "^src/client(/|\\.ts$)", pathNot: "\\.test\\.ts$" },
 			to: { path: "^src/(routing|handler)/|^src/index\\.ts$" },
 		},
 		{
 			name: "client-imports-no-core-runtime",
-			comment: "client/ only uses @monti-cms/core via type-only imports so browser bundles stay clean.",
+			comment:
+				"client/ and src/client.ts only use @monti-cms/core via type-only imports so browser bundles stay clean.",
 			severity: "error",
-			from: { path: "^src/client/" },
+			from: { path: "^src/client(/|\\.ts$)", pathNot: "\\.test\\.ts$" },
 			to: { path: "^@monti-cms/core($|/)", preCompilationOnly: false },
 		},
 		{

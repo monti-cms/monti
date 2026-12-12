@@ -315,11 +315,12 @@
 <details>
 <summary><strong><code>HTTP-CLI-25</code></strong> 요청을 취소하면 취소 오류가 그대로 나오고 재시도하지 않는다</summary>
 
-- **전제**: `signal`이 이미 취소되어 있으면 `DOMException("aborted", "AbortError")`로 실패하고 호출 횟수를 세는 커스텀 `fetch`와 이미 `abort()`된 `AbortController`가 있다
-- **행동**: 그 `signal`을 넘겨 `templates.list({}, { signal })`을 호출한다
+- **전제**: `signal`이 이미 취소되어 있으면 `DOMException("aborted", "AbortError")`로 실패하는 커스텀 `fetch`, 이미 `abort()`된 `AbortController`, 그리고 `200` 응답 본문 스트림이 `AbortError`로 중단되는 커스텀 `fetch`가 있다
+- **행동**: 취소된 `signal`로 `templates.list({}, { signal })`을 호출하고, 스트림이 중단되는 커스텀 `fetch`로도 `templates.list()`를 호출한다
 - **결과**:
   - `HTTP-CLI-25.1` `fetch`가 던진 취소 오류가 감싸지지 않고 그대로 전파된다
   - `HTTP-CLI-25.2` 커스텀 `fetch`가 1회만 호출된다
+  - `HTTP-CLI-25.3` `200` 응답 본문을 읽는 도중 발생한 `AbortError`도 `INVALID_RESPONSE`로 바뀌지 않고 그대로 전파되며 1회만 호출된다
 
 </details>
 
@@ -379,7 +380,7 @@
 <summary><strong><code>HTTP-CLI-30</code></strong> 실제 서버와 붙였을 때 중첩 필터와 배열 조건으로 글 목록을 걸러 받을 수 있다</summary>
 
 - **전제**: 로그인된 메모리 `fetch` 클라이언트가 있고, 실제 PostgreSQL에 조회수(`views`)와 발행 상태가 서로 다른 글 3건이 저장되어 있다
-- **행동**: `{ collection: "posts", publication: ["draft", "changed"], where: { views: { from: 10, to: 100 } } }`로 `entries.list`를 호출한다
+- **행동**: `{ collection: "posts", status: "draft", publication: ["draft", "changed"], where: { views: { from: 10, to: 100 } } }`로 `entries.list`를 호출한다
 - **결과**:
   - `HTTP-CLI-30.1` 조건에 맞는 글만 반환되고 `total`이 일치한다
 
