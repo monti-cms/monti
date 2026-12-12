@@ -62,6 +62,24 @@ describe("런타임 레이아웃 린트 (Chromium)", () => {
 		expect(issues.some((i) => i.type === "off-grid-spacing" && i.message.includes("4px"))).toBe(true);
 	});
 
+	it("클릭 영역 검사는 ::after 확장 히트 영역을 인정하고 24px 미만만 잡는다", () => {
+		const styleEl = document.createElement("style");
+		styleEl.textContent = `
+			.hit-btn { position: relative; width: 16px; height: 16px; padding: 0; border: 0; }
+			.hit-btn::after { content: ""; position: absolute; inset: -6px; }
+			.tiny-btn { width: 16px; height: 16px; padding: 0; border: 0; }
+		`;
+		const el = mount(`<button class="hit-btn" aria-label="확장됨"></button>`);
+		el.appendChild(styleEl);
+		expect(analyzeLayout(el)).toEqual([]);
+
+		root?.remove();
+		const elBad = mount(`<button class="tiny-btn" aria-label="작음"></button>`);
+		elBad.appendChild(styleEl.cloneNode(true));
+		const issues = analyzeLayout(elBad);
+		expect(issues.some((i) => i.type === "small-touch-target")).toBe(true);
+	});
+
 	it("그리드 이탈 여백 · 좁은 행간 · 글자 크기 난립을 탐지한다", () => {
 		const el = mount(`
 			<div style="padding: 13px; width: 200px; font-family: sans-serif;">

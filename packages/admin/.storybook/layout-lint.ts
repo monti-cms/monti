@@ -112,11 +112,16 @@ function collectVisibleElements(root: HTMLElement): Array<{
 	return list;
 }
 
-/** absolute 배지(`-end-1` 등 8px 이하 미세 돌출)만으로 생긴 scrollWidth 초과인지 판별한다. */
-function isOnlyAbsoluteBadgeOverhang(el: HTMLElement, rect: DOMRect): boolean {
+/** absolute 배지(`-end-1`)나 `::after`/`::before` 확장 히트 영역만으로 생긴 scrollWidth 초과인지 판별한다. */
+function isOnlyAbsoluteOverhang(el: HTMLElement, rect: DOMRect): boolean {
 	const overhang = el.scrollWidth - el.clientWidth;
-	if (overhang > 8) return false;
+	if (overhang > 16) return false;
 	let hasAbsoluteOverhang = false;
+	for (const pseudo of ["::after", "::before"] as const) {
+		const ps = getComputedStyle(el, pseudo);
+		if (ps.content === "none" || ps.position !== "absolute") continue;
+		if (parsePx(ps.right) < 0 || parsePx(ps.left) < 0) hasAbsoluteOverhang = true;
+	}
 	for (const desc of el.querySelectorAll<HTMLElement>("*")) {
 		const s = getComputedStyle(desc);
 		if (s.display === "none" || s.visibility === "hidden") continue;
@@ -151,12 +156,12 @@ function checkOverflowAndSpacing(
 	for (const { el, style, rect } of entries) {
 		const selector = describeElement(el);
 
-		// 1. 가로 넘침 (의도적 스크롤 · 말줄임표 · absolute 코너 배지 제외)
+		// 1. 가로 넘침 (의도적 스크롤 · 말줄임표 · absolute 코너 배지/히트 영역 제외)
 		if (
 			!isIntentionallyScrollable(style, "x") &&
 			!isIntentionalEllipsis(style) &&
 			el.scrollWidth > el.clientWidth + 2 &&
-			!isOnlyAbsoluteBadgeOverhang(el, rect)
+			!isOnlyAbsoluteOverhang(el, rect)
 		) {
 			issues.push({
 				type: "horizontal-overflow",
@@ -220,8 +225,28 @@ function checkOverflowAndSpacing(
 	}
 }
 
+/** 요소 자체 크기, `::after`/`::before` 확장 히트 영역, `[data-slot="touch-target"]` 중 가장 큰 클릭 영역을 구한다. */
+function measureHitArea(el: HTMLElement, rect: DOMRect): { width: number; height: number } {
+	let width = rect.width;
+	let height = rect.height;
+	for (const pseudo of ["::after", "::before"] as const) {
+		const ps = getComputedStyle(el, pseudo);
+		if (ps.content === "none" || ps.pointerEvents === "none" || ps.position !== "absolute") continue;
+		const pw = parsePx(ps.width);
+		const ph = parsePx(ps.height);
+		if (pw > width) width = pw;
+		if (ph > height) height = ph;
+	}
+	const touchChild = el.querySelector<HTMLElement>('[data-slot="touch-target"]');
+	if (touchChild) {
+		const cr = touchChild.getBoundingClientRect();
+		if (cr.width > width) width = cr.width;
+		if (cr.height > height) height = cr.height;
+	}
+	return { width, height };
+}
+
 function checkTouchTargets(root: HTMLElement, minTouchTarget: number, issues: LayoutIssue[]): void {
-	if (window.innerWidth >= 768) return;
 	for (const el of root.querySelectorAll<HTMLElement>(INTERACTIVE_SELECTOR)) {
 		const style = getComputedStyle(el);
 		const rect = el.getBoundingClientRect();
@@ -230,11 +255,14 @@ function checkTouchTargets(root: HTMLElement, minTouchTarget: number, issues: La
 			continue;
 		}
 		if (el.getAttribute("tabindex") === "-1") continue;
-		if (rect.width < minTouchTarget || rect.height < minTouchTarget) {
+		// WCAG 2.2 SC 2.5.8 예외: 문장 내부의 inline 텍스트 링크는 줄 높이를 따르므로 제외한다.
+		if (el.tagName === "A" && style.display === "inline") continue;
+		const hit = measureHitArea(el, rect);
+		if (hit.width < minTouchTarget || hit.height < minTouchTarget) {
 			issues.push({
 				type: "small-touch-target",
 				selector: describeElement(el),
-				message: `모바일 터치 영역(${rect.width.toFixed(1)}x${rect.height.toFixed(1)}px)이 최소 ${minTouchTarget}px 미만입니다.`,
+				message: `클릭 영역(${hit.width.toFixed(1)}x${hit.height.toFixed(1)}px)이 최소 ${minTouchTarget}px 미만입니다. 시각 크기를 키우지 말고 after:absolute 또는 투명 터치 영역으로 확장하세요.`,
 			});
 		}
 	}
@@ -294,7 +322,7 @@ export function analyzeLayout(root: HTMLElement, options: LayoutLintOptions = {}
 	const issues: LayoutIssue[] = [];
 	const entries = collectVisibleElements(root);
 	checkOverflowAndSpacing(entries, options.gridBase ?? 4, issues);
-	checkTouchTargets(root, options.minTouchTarget ?? 44, issues);
+	checkTouchTargets(root, options.minTouchTarget ?? 24, issues);
 	checkTypography(
 		entries,
 		options.minLineHeightRatio ?? 1.2,
