@@ -43,25 +43,24 @@ import {
 	X,
 } from "lucide-react";
 import { type DragEvent, type MouseEvent, useEffect, useRef, useState } from "react";
-import { useAiDock } from "../app/ai-context.tsx";
+import type { Entry, Field, PublicationState } from "../data/types.ts";
+import { useAiDock } from "../entities/ai/api/ai-dock.tsx";
 import {
-	folderPath,
-	localeName,
 	NEW_ENTRY,
 	relationNames,
 	statusOf,
 	titleFieldKey,
 	titleOf,
-	useFixtures,
-	useToast,
-	useUpdateFixtures,
 	validateEntryForPublish,
-} from "../app/demo.tsx";
-import type { Entry, Field, PublicationState } from "../data/types.ts";
+} from "../entities/entry/model/entry.ts";
+import { folderPath } from "../entities/folder/model/tree.ts";
 import { filterEntries, pageOf } from "../fixtures/query.ts";
 import type { Fixtures } from "../fixtures/scenarios.ts";
-import { useMessages } from "../i18n/i18n.tsx";
-import { usePref } from "../settings/prefs.ts";
+import { useFixtures, useUpdateFixtures } from "../shared/api/provider.tsx";
+import { localeName } from "../shared/i18n/format.ts";
+import { useMessages } from "../shared/i18n/i18n.tsx";
+import { usePref } from "../shared/settings/prefs.ts";
+import { useToast } from "../shared/ui/toast.ts";
 import { MoveFolderMenu, NewFolderDialog } from "./folder-dialog.tsx";
 import { AdminFrame, PageHeader, PageToast } from "./frame.tsx";
 

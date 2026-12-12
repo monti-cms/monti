@@ -2,8 +2,8 @@ import type { Block } from "@monti-cms/core";
 import { AiMark, Button, Icon, Input, Menu, MenuItem, ToggleButton, Tooltip } from "@monti-cms/ui";
 import { Bold, Check, ChevronDown, Code, Italic, Link2, Strikethrough, Underline, Unlink } from "lucide-react";
 import { Fragment, type KeyboardEvent, type RefObject, useCallback, useEffect, useRef, useState } from "react";
-import { useMessages } from "../i18n/i18n.tsx";
-import { usePref } from "../settings/prefs.ts";
+import { useMessages } from "../shared/i18n/i18n.tsx";
+import { usePref } from "../shared/settings/prefs.ts";
 import { FORMAT_TOOL_IDS, type FormatToolId, resolveTools } from "./editor-tools.ts";
 
 type Inline = NonNullable<Block["content"]>[number];

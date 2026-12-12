@@ -1,13 +1,31 @@
 import { TooltipProvider } from "@monti-cms/ui";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { AiDockProvider } from "../entities/ai/api/ai-dock.tsx";
 import { conversationOf } from "../fixtures/conversation.ts";
 import { scenarioOf } from "../fixtures/scenarios.ts";
-import { I18nProvider } from "../i18n/i18n.tsx";
-import { usePref } from "../settings/prefs.ts";
-import { AiDockProvider } from "./ai-context.tsx";
-import { FixturesProvider } from "./demo.tsx";
+import { createMemoryClient } from "../shared/api/memory-client.ts";
+import { AdminClientProvider, createAdminQueryClient } from "../shared/api/provider.tsx";
+import { I18nProvider } from "../shared/i18n/i18n.tsx";
+import { usePref } from "../shared/settings/prefs.ts";
 import { createAdminRouter } from "./routes.tsx";
+
+/** 주소의 `?delay=<ms>`: 메모리 클라이언트의 응답 지연. 없거나 숫자가 아니면 0. */
+function delayOf(search: string): number {
+	const value = Number(new URLSearchParams(search).get("delay"));
+	return Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+/** 데모 데이터 한 벌: 주소의 `?scenario=` · `?delay=`로 고른 메모리 클라이언트와 그 대본, 그리고 쿼리 캐시. */
+function createDemo(search: string) {
+	const scenario = scenarioOf(search);
+	return {
+		client: createMemoryClient({ scenario, delayMs: delayOf(search) }),
+		script: conversationOf(scenario),
+		queryClient: createAdminQueryClient(),
+	};
+}
 
 /** 화면 모드를 html의 `data-theme`에 건다(시스템이면 시스템의 모드를 따른다). */
 function useScreenMode(mode: "system" | "light" | "dark") {
@@ -25,24 +43,27 @@ function useScreenMode(mode: "system" | "light" | "dark") {
 }
 
 /**
- * 관리자 앱 한 벌(데모): 해시 라우터, 말, 개인 설정, 그리고 라우터 바깥의 Monti AI 상태(화면을 오가도 대화가 남는다).
- * 데이터는 주소의 `?scenario=default|extreme|empty`로 고른 fixture다. 사이트(예: `@monti-cms/next`)는 이것 하나를 페이지에 놓는다.
+ * 관리자 앱 한 벌(데모): 해시 라우터, 말, 개인 설정, 데이터 클라이언트와 쿼리 캐시, 그리고 라우터 바깥의 Monti AI 상태(화면을
+ * 오가도 대화가 남는다). 데이터는 주소의 `?scenario=default|extreme|empty`로 고른 메모리 픽스처이고, `?delay=<ms>`로 응답을 늦출 수
+ * 있다. 사이트(예: `@monti-cms/next`)는 이것 하나를 페이지에 놓는다.
  */
 export function MontiAdmin() {
 	const [router] = useState(createAdminRouter);
-	const [scenario] = useState(() => scenarioOf(window.location.search));
+	const [demo] = useState(() => createDemo(window.location.search));
 	const [language] = usePref("language");
 	const [screenMode] = usePref("screenMode");
 	useScreenMode(screenMode);
 	return (
-		<I18nProvider language={language}>
-			<TooltipProvider>
-				<FixturesProvider scenario={scenario}>
-					<AiDockProvider script={conversationOf(scenario)}>
-						<RouterProvider router={router} />
-					</AiDockProvider>
-				</FixturesProvider>
-			</TooltipProvider>
-		</I18nProvider>
+		<QueryClientProvider client={demo.queryClient}>
+			<AdminClientProvider client={demo.client}>
+				<I18nProvider language={language}>
+					<TooltipProvider>
+						<AiDockProvider script={demo.script}>
+							<RouterProvider router={router} />
+						</AiDockProvider>
+					</TooltipProvider>
+				</I18nProvider>
+			</AdminClientProvider>
+		</QueryClientProvider>
 	);
 }

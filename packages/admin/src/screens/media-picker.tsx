@@ -1,9 +1,9 @@
 import { Button, Dialog, EmptyState, Icon, SearchInput } from "@monti-cms/ui";
 import { Folder } from "lucide-react";
 import { useState } from "react";
-import { useFixtures } from "../app/demo.tsx";
 import type { MediaDetail } from "../data/types.ts";
-import { useMessages } from "../i18n/i18n.tsx";
+import { useFixtures } from "../shared/api/provider.tsx";
+import { useMessages } from "../shared/i18n/i18n.tsx";
 
 // 미디어 보관함 고르기 창: 에디터 `/` 그림 넣기와 글 설정의 대표 이미지 바꾸기가 함께 쓴다.
 

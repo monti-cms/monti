@@ -19,11 +19,12 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { Check, ChevronDown, Ellipsis, FileText, Folder, RotateCcw, Trash2 } from "lucide-react";
 import { type MouseEvent, useEffect, useState } from "react";
-import { useFixtures, useToast, useUpdateFixtures } from "../app/demo.tsx";
 import type { TrashItem } from "../data/types.ts";
 import type { Fixtures } from "../fixtures/scenarios.ts";
-import { useMessages } from "../i18n/i18n.tsx";
-import { ReadingDoc } from "../render/reading-doc.tsx";
+import { useFixtures, useUpdateFixtures } from "../shared/api/provider.tsx";
+import { useMessages } from "../shared/i18n/i18n.tsx";
+import { ReadingDoc } from "../shared/ui/reading-doc.tsx";
+import { useToast } from "../shared/ui/toast.ts";
 import { AdminFrame, PageHeader, PageToast } from "./frame.tsx";
 
 // 휴지통: 지운 글 · 폴더 · 파일. 줄을 누르면 옆 패널에서 읽기 전용으로 내용을 확인하고, 복원(글은 항상 초안 상태)하거나 영구 삭제한다.

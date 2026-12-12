@@ -1,0 +1,341 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { fixturesOf } from "../../fixtures/scenarios.ts";
+import { AdminClientError } from "./client.ts";
+import { createMemoryClient } from "./memory-client.ts";
+
+const posts = () => fixturesOf("default").entries.filter((entry) => entry.collection === "posts");
+
+/** 기본 시나리오에서 고른 글 하나. */
+function aPost(index = 0) {
+	const entry = posts()[index];
+	if (entry === undefined) throw new Error("기본 시나리오에 글이 있어야 한다");
+	return entry;
+}
+
+/** 실패한 호출이 던진 오류의 코드. */
+async function codeOf(call: Promise<unknown>): Promise<string> {
+	try {
+		await call;
+	} catch (error) {
+		if (error instanceof AdminClientError) return error.code;
+		throw error;
+	}
+	throw new Error("실패해야 할 호출이 성공했다");
+}
+
+afterEach(() => {
+	vi.useRealTimers();
+});
+
+describe("시나리오 복사본", () => {
+	it("클라이언트마다 시나리오를 따로 복사해 쥐고 원본은 고치지 않는다", async () => {
+		const original = structuredClone(fixturesOf("default"));
+		const a = createMemoryClient();
+		const b = createMemoryClient();
+		await a.config.update({ name: "바꾼 이름" });
+		await a.entries.update({ id: aPost().id, fields: { title: "바꾼 제목" } });
+		expect((await a.config.get({})).name).toBe("바꾼 이름");
+		expect((await b.config.get({})).name).toBe(original.siteName);
+		expect((await b.entries.get({ id: aPost().id })).fields.title).toBe(aPost().fields.title);
+		expect(fixturesOf("default")).toEqual(original);
+	});
+
+	it("고른 시나리오의 데이터로 시작한다", async () => {
+		const empty = createMemoryClient({ scenario: "empty" });
+		expect((await empty.entries.list()).total).toBe(fixturesOf("empty").entries.length);
+	});
+
+	it("바뀔 때만 구독자에게 알리고, 그 사이의 스냅샷은 같은 값이다", async () => {
+		const client = createMemoryClient();
+		const listener = vi.fn();
+		const unsubscribe = client.subscribe(listener);
+		const before = client.getSnapshot();
+		await client.entries.list();
+		expect(client.getSnapshot()).toBe(before);
+		expect(listener).not.toHaveBeenCalled();
+		await client.keys.create({ service: "openai", name: "새 키", secret: "sk-1234" });
+		expect(listener).toHaveBeenCalledTimes(1);
+		expect(client.getSnapshot()).not.toBe(before);
+		unsubscribe();
+		client.updateSnapshot((prev) => ({ ...prev, siteName: "다리로 바꿈" }));
+		expect(listener).toHaveBeenCalledTimes(1);
+		expect((await client.config.get({})).name).toBe("다리로 바꿈");
+	});
+});
+
+describe("응답 지연과 일부러 낸 오류", () => {
+	it("delayMs만큼 지난 뒤에 답한다", async () => {
+		vi.useFakeTimers();
+		const client = createMemoryClient({ delayMs: 300 });
+		const done = vi.fn();
+		const call = client.config.get({}).then(done);
+		await vi.advanceTimersByTimeAsync(299);
+		expect(done).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(1);
+		await call;
+		expect(done).toHaveBeenCalledWith({ name: fixturesOf("default").siteName });
+	});
+
+	it("failOn에 고른 작업은 그 코드의 오류로 실패하고 상태를 바꾸지 않는다", async () => {
+		const client = createMemoryClient({ failOn: { "entries.update": "CONFLICT", "trash.list": "INTERNAL_ERROR" } });
+		const before = client.getSnapshot();
+		expect(await codeOf(client.entries.update({ id: aPost().id, fields: { title: "x" } }))).toBe("CONFLICT");
+		expect(await codeOf(client.trash.list({}))).toBe("INTERNAL_ERROR");
+		expect(client.getSnapshot()).toBe(before);
+		expect((await client.entries.get({ id: aPost().id })).id).toBe(aPost().id);
+	});
+
+	it("failOn에 오류 객체를 주면 그 오류를 그대로 던진다", async () => {
+		const error = new AdminClientError("BAD_REQUEST", "필수 필드가 비었다", { path: "fields.title" });
+		const client = createMemoryClient({ failOn: { "entries.publish": error } });
+		await expect(client.entries.publish({ id: aPost().id })).rejects.toBe(error);
+	});
+
+	it("없는 id는 NOT_FOUND로 실패한다", async () => {
+		const client = createMemoryClient();
+		expect(await codeOf(client.entries.get({ id: "없음" }))).toBe("NOT_FOUND");
+		expect(await codeOf(client.media.get({ id: "없음" }))).toBe("NOT_FOUND");
+		expect(await codeOf(client.trash.restore({ id: "없음" }))).toBe("NOT_FOUND");
+		expect(await codeOf(client.keys.delete({ id: "없음" }))).toBe("NOT_FOUND");
+	});
+});
+
+describe("글", () => {
+	it("만든 글은 목록 맨 앞과 단건 읽기에 보이고, 원문 언어의 초안이다", async () => {
+		const client = createMemoryClient();
+		const created = await client.entries.create({ collection: "posts", locale: "ko", fields: { title: "새 글" } });
+		expect(created).toMatchObject({ source_locale: "ko", locales: { ko: "draft" }, folder_id: null, slug: null });
+		expect((await client.entries.list({ collection: "posts" })).items[0]?.id).toBe(created.id);
+		expect(await client.entries.get({ id: created.id })).toEqual(created);
+	});
+
+	it("목록은 조건으로 거르고 페이지로 자르며 전체 수를 함께 준다", async () => {
+		const client = createMemoryClient();
+		const page = await client.entries.list({ collection: "posts", limit: 2, offset: 1 });
+		expect(page.total).toBe(posts().length);
+		expect(page.items.map((entry) => entry.id)).toEqual(
+			posts()
+				.slice(1, 3)
+				.map((entry) => entry.id),
+		);
+		const published = await client.entries.list({ collection: "posts", publication: ["published"] });
+		expect(published.items.every((entry) => entry.locales[entry.source_locale] === "published")).toBe(true);
+	});
+
+	it("주소로도 읽는다", async () => {
+		const client = createMemoryClient();
+		const post = posts().find((entry) => entry.slug !== null) ?? aPost();
+		const found = await client.entries.get({ collection: "posts", locale: post.locale, slug: post.slug ?? "" });
+		expect(found.id).toBe(post.id);
+	});
+
+	it("고치면 준 값만 바뀌고 고친 시각이 뒤로 간다", async () => {
+		const client = createMemoryClient();
+		const post = aPost();
+		const updated = await client.entries.update({ id: post.id, slug: "new-slug" });
+		if (Array.isArray(updated)) throw new Error("글 하나를 고치면 글 하나가 돌아와야 한다");
+		expect(updated).toMatchObject({ slug: "new-slug", fields: post.fields, folder_id: post.folder_id });
+		expect(updated.updated_at.getTime()).toBeGreaterThanOrEqual(post.updated_at.getTime());
+	});
+
+	it("여러 글을 한 폴더로 옮긴다", async () => {
+		const client = createMemoryClient();
+		const ids = posts()
+			.slice(0, 2)
+			.map((entry) => entry.id);
+		expect(await client.entries.update({ ids: [ids[0] ?? "", ids[1] ?? ""], folder_id: null })).toEqual(
+			ids.map((id) => ({ id, folder_id: null })),
+		);
+		expect(
+			client
+				.getSnapshot()
+				.entries.filter((entry) => ids.includes(entry.id))
+				.map((e) => e.folder_id),
+		).toEqual([null, null]);
+	});
+
+	it("발행하면 그 언어가 발행 상태가 되고, 발행을 내리면 초안이 된다", async () => {
+		const client = createMemoryClient();
+		const post = aPost();
+		const published = await client.entries.publish({ id: post.id, published_at: "2026-12-01T00:00:00.000Z" });
+		expect(published.locales[post.source_locale]).toBe("published");
+		expect(published.published_at?.toISOString()).toBe("2026-12-01T00:00:00.000Z");
+		const drafted = await client.entries.unpublish({ id: post.id });
+		expect(drafted).toMatchObject({ published_at: null, locales: { [post.source_locale]: "draft" } });
+	});
+
+	it("복제한 글은 새 id의 초안이고 겹치지 않는 주소를 받는다", async () => {
+		const client = createMemoryClient();
+		const post = posts().find((entry) => entry.slug !== null) ?? aPost();
+		const copy = await client.entries.duplicate({ id: post.id });
+		expect(copy.id).not.toBe(post.id);
+		expect(copy.slug).toBe(`${post.slug}-2`);
+		expect(Object.values(copy.locales).every((state) => state === "draft")).toBe(true);
+		expect((await client.entries.duplicate({ id: post.id })).slug).toBe(`${post.slug}-3`);
+	});
+
+	it("언어를 더하고 빼고 원문 언어를 바꾼다", async () => {
+		const client = createMemoryClient();
+		const post = aPost();
+		expect((await client.entries.addLocale({ id: post.id, locale: "ja" })).locales.ja).toBe("draft");
+		expect(await client.entries.removeLocale({ id: post.id, locale: "ja" })).toEqual({ id: post.id, locale: "ja" });
+		expect((await client.entries.get({ id: post.id })).locales).not.toHaveProperty("ja");
+		expect((await client.entries.setSourceLocale({ id: post.id, locale: "en" })).source_locale).toBe("en");
+	});
+
+	it("한 글을 가리키던 관계 칸을 다른 글로 바꾼다", async () => {
+		const client = createMemoryClient();
+		const [from, into] = client.getSnapshot().entries.filter((entry) => entry.collection === "tags");
+		if (from === undefined || into === undefined) throw new Error("기본 시나리오에 태그가 둘 이상 있어야 한다");
+		const result = await client.entries.replaceReferences({ from_id: from.id, into_id: into.id });
+		expect(result.updated_ids.length).toBeGreaterThan(0);
+		const values = client
+			.getSnapshot()
+			.entries.filter((entry) => result.updated_ids.includes(entry.id))
+			.flatMap((entry) => Object.values(entry.fields).flat());
+		expect(values).not.toContain(from.id);
+		expect(values).toContain(into.id);
+	});
+});
+
+describe("폴더 · 미디어 · 휴지통", () => {
+	it("폴더를 만들고 이름과 위치를 바꾼다", async () => {
+		const client = createMemoryClient();
+		const folder = await client.folders.create({ scope: "posts", name: "새 폴더" });
+		expect(folder).toMatchObject({ scope: "posts", name: "새 폴더", parent_id: null });
+		const moved = await client.folders.update({ id: folder.id, name: "바꾼 폴더", parent_id: "p" });
+		expect(moved).toMatchObject({ name: "바꾼 폴더", parent_id: "p" });
+		expect((await client.folders.list({ scope: "posts" })).at(-1)).toEqual(moved);
+	});
+
+	it("업로드 티켓을 받은 키만 파일로 등록하고, 등록하면 티켓을 다 쓴다", async () => {
+		const client = createMemoryClient();
+		expect(await codeOf(client.media.create({ key: "모르는-키" }))).toBe("BAD_REQUEST");
+		const ticket = await client.media.startUpload({ mime_type: "image/png", size: 42 });
+		const file = await client.media.create({ key: ticket.key, filename: "a.png", width: 10, height: 5 });
+		expect(file).toMatchObject({ filename: "a.png", mime_type: "image/png", size: 42, uses: [] });
+		expect(await client.media.get({ id: file.id })).toEqual(file);
+		expect(await codeOf(client.media.create({ key: ticket.key }))).toBe("BAD_REQUEST");
+	});
+
+	it("미디어 목록은 폴더 · 종류 · 이름으로 거른다", async () => {
+		const client = createMemoryClient();
+		const media = client.getSnapshot().media;
+		const images = await client.media.list({ kind: "image", limit: 200 });
+		expect(images.total).toBe(media.filter((file) => file.mime_type.startsWith("image/")).length);
+		const name = media[0]?.filename ?? "";
+		const searched = await client.media.list({ search: name.toUpperCase() });
+		expect(searched.items.every((file) => file.filename.toLowerCase().includes(name.toLowerCase()))).toBe(true);
+		const root = await client.media.list({ folder_id: null, limit: 200 });
+		expect(root.items.every((file) => file.folder_id === null)).toBe(true);
+	});
+
+	it("파일 정보를 고치고 여러 파일을 한 폴더로 옮긴다", async () => {
+		const client = createMemoryClient();
+		const [a, b] = client.getSnapshot().media;
+		if (a === undefined || b === undefined) throw new Error("기본 시나리오에 파일이 둘 이상 있어야 한다");
+		const renamed = await client.media.update({ id: a.id, filename: "새 이름.png", folder_id: undefined });
+		expect(renamed).toMatchObject({ filename: "새 이름.png", folder_id: a.folder_id, width: a.width, key: a.key });
+		const moved = await client.media.update({ ids: [a.id, b.id], folder_id: null });
+		expect(Array.isArray(moved) && moved.map((file) => file.folder_id)).toEqual([null, null]);
+	});
+
+	it("휴지통으로 옮긴 글은 목록에서 빠지고, 복원하면 초안으로 돌아온다", async () => {
+		const client = createMemoryClient();
+		const post = aPost();
+		expect(await client.trash.move({ id: post.id })).toEqual({ kind: "entry", id: post.id });
+		expect(await codeOf(client.entries.get({ id: post.id }))).toBe("NOT_FOUND");
+		expect((await client.trash.get({ id: post.id })).name).toBe(post.slug);
+		await client.trash.restore({ id: post.id });
+		const restored = await client.entries.get({ id: post.id });
+		expect(Object.values(restored.locales).every((state) => state === "draft")).toBe(true);
+		expect((await client.trash.list({})).some((item) => item.id === post.id)).toBe(false);
+	});
+
+	it("휴지통에서 하나 · 여러 개 · 어떤 시각 전 · 전부를 영구 삭제한다", async () => {
+		const client = createMemoryClient();
+		const items = await client.trash.list({});
+		const [first, second] = items;
+		if (first === undefined || second === undefined) throw new Error("기본 시나리오의 휴지통에 둘 이상 있어야 한다");
+		expect(await client.trash.delete({ id: first.id })).toEqual({ kind: first.kind, id: first.id });
+		expect(await client.trash.delete({ ids: [second.id] })).toEqual([{ kind: second.kind, id: second.id }]);
+		const oldest = Math.min(...items.map((item) => item.trashed_at.getTime()));
+		expect(await client.trash.delete({ before: new Date(oldest).toISOString() })).toEqual([]);
+		await client.trash.delete({ all: true });
+		expect(await client.trash.list({})).toEqual([]);
+		expect(client.getSnapshot().trashedEntries).toEqual([]);
+	});
+
+	it("파일과 폴더도 휴지통으로 옮긴다", async () => {
+		const client = createMemoryClient();
+		const file = client.getSnapshot().media[0];
+		const folder = client.getSnapshot().folders[0];
+		if (file === undefined || folder === undefined) throw new Error("기본 시나리오에 파일과 폴더가 있어야 한다");
+		expect(await client.trash.move({ id: file.id })).toEqual({ kind: "media", id: file.id });
+		expect(await client.trash.move({ id: folder.id })).toEqual({ kind: "folder", id: folder.id });
+		expect(client.getSnapshot().trashedMedia[0]).toEqual(file);
+		expect(client.getSnapshot().folders.some((item) => item.id === folder.id)).toBe(false);
+	});
+});
+
+describe("설정 · 키 · 템플릿 · 번역 상태 · 로그인", () => {
+	it("키는 비밀값의 끝 네 자리만 남기고, 고치고 지운다", async () => {
+		const client = createMemoryClient();
+		const key = await client.keys.create({ service: "openai", name: "새 키", secret: "sk-abcd1234" });
+		expect(key).toMatchObject({ name: "새 키", last4: "1234" });
+		expect(await client.keys.update({ id: key.id, name: "바꾼 키", secret: "sk-9999" })).toMatchObject({
+			name: "바꾼 키",
+			last4: "9999",
+		});
+		expect(await client.keys.check({ id: key.id })).toEqual({ ok: true });
+		await client.keys.delete({ id: key.id });
+		expect((await client.keys.list({})).some((item) => item.id === key.id)).toBe(false);
+	});
+
+	it("템플릿을 만들고 컬렉션으로 거르고 고치고 지운다", async () => {
+		const client = createMemoryClient();
+		const content = { blocks: [] };
+		const template = await client.templates.create({ collection: "tags", name: "태그 틀", content });
+		expect((await client.templates.list({ collection: "tags" })).map((item) => item.id)).toContain(template.id);
+		expect((await client.templates.list({ collection: "posts" })).map((item) => item.id)).not.toContain(template.id);
+		expect(await client.templates.update({ id: template.id, name: "바꾼 틀" })).toMatchObject({
+			name: "바꾼 틀",
+			content,
+		});
+		await client.templates.delete({ id: template.id });
+		expect(await codeOf(client.templates.get({ id: template.id }))).toBe("NOT_FOUND");
+	});
+
+	it("스키마를 통째로 바꾼다", async () => {
+		const client = createMemoryClient();
+		const schema = await client.schema.get({});
+		const next = { ...schema, locales: ["ko"] };
+		expect(await client.schema.update(next)).toEqual(next);
+		expect((await client.schema.get({})).locales).toEqual(["ko"]);
+	});
+
+	it("번역 언어의 상태를 읽고, 원문 언어는 NOT_FOUND다", async () => {
+		const client = createMemoryClient();
+		const entry = client
+			.getSnapshot()
+			.entries.find((item) => Object.keys(item.locales).some((code) => code !== item.source_locale));
+		if (entry === undefined) throw new Error("기본 시나리오에 번역 언어가 있는 글이 있어야 한다");
+		const locale = Object.keys(entry.locales).find((code) => code !== entry.source_locale) ?? "";
+		const status = await client.translationStatus.get({ id: entry.id, locale });
+		expect(status).toMatchObject({ id: entry.id, locale, source_locale: entry.source_locale, blocks: [] });
+		expect(await codeOf(client.translationStatus.get({ id: entry.id, locale: entry.source_locale }))).toBe("NOT_FOUND");
+		const counts = await client.translationStatus.list({ id: entry.id });
+		expect(counts.map((row) => row.locale)).toContain(locale);
+	});
+
+	it("로그인은 픽스처 관리자의 이메일만 들이고, 로그아웃하면 관리자가 없다", async () => {
+		const client = createMemoryClient();
+		const admin = client.getSnapshot().admin;
+		expect(await client.session.get({ token: "" })).toEqual({ admin });
+		await client.session.delete({ token: "" });
+		expect(await client.session.get({ token: "" })).toEqual({ admin: null });
+		expect(await codeOf(client.session.create({ email: "other@example.dev", password: "x" }))).toBe("UNAUTHORIZED");
+		await client.session.create({ email: admin.email, password: "아무거나" });
+		expect(await client.session.get({ token: "" })).toEqual({ admin });
+	});
+});

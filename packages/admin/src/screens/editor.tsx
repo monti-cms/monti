@@ -30,27 +30,29 @@ import {
 	useRef,
 	useState,
 } from "react";
-import { type Proposal, useAiDock } from "../app/ai-context.tsx";
+import type { Entry } from "../data/types.ts";
+import { useAiDock } from "../entities/ai/api/ai-dock.tsx";
+import type { Proposal } from "../entities/ai/model/types.ts";
 import {
-	blankEntry,
 	blockText,
 	collectBlockTexts,
 	findBlockInTree,
-	localeName,
 	mutateBlockListInTree,
+	updateBlockInTree,
+	withText,
+} from "../entities/entry/model/blocks.ts";
+import {
+	blankEntry,
 	NEW_ENTRY,
 	titleFieldKey,
 	titleOf,
-	updateBlockInTree,
-	useFixtures,
-	useToast,
-	useUpdateFixtures,
 	validateEntryForPublish,
-	withText,
-} from "../app/demo.tsx";
-import type { Entry } from "../data/types.ts";
-import { useMessages } from "../i18n/i18n.tsx";
-import { ReadingDoc } from "../render/reading-doc.tsx";
+} from "../entities/entry/model/entry.ts";
+import { useFixtures, useUpdateFixtures } from "../shared/api/provider.tsx";
+import { localeName } from "../shared/i18n/format.ts";
+import { useMessages } from "../shared/i18n/i18n.tsx";
+import { ReadingDoc } from "../shared/ui/reading-doc.tsx";
+import { useToast } from "../shared/ui/toast.ts";
 import { acceptedText, ProposalCard, ProposalText } from "./editor-proposals.tsx";
 import { EntrySettingsPanel } from "./editor-settings.tsx";
 import { SlashBlockMenu, type SlashState } from "./editor-slash.tsx";

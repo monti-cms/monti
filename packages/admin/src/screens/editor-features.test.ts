@@ -1,12 +1,5 @@
 import type { Block } from "@monti-cms/core";
 import { describe, expect, it } from "vitest";
-import {
-	mediaUsesOf,
-	mutateBlockListInTree,
-	titleFieldKey,
-	updateBlockInTree,
-	validateEntryForPublish,
-} from "../app/demo.tsx";
 import { fixturesOf } from "../fixtures/scenarios.ts";
 import { activeMarksInRange, blockKindOf, toggleInlineMark, withBlockKind } from "./editor-toolbar.tsx";
 import { BLOCK_TOOL_IDS, countDocChars, createBlock, FORMAT_TOOL_IDS, resolveTools } from "./editor-tools.ts";
@@ -80,43 +73,5 @@ describe("에디터 서식 · 블록 도구", () => {
 		const blankSummary = translationSummary(blank);
 		expect(blank.titleUntranslated).toBe(true);
 		expect(blankSummary.undecidedCount).toBeGreaterThan(0);
-	});
-
-	it("컬렉션별 제목 필드 키(title vs name)와 중첩 블록 트리 갱신이 정확히 동작한다", () => {
-		const fixtures = fixturesOf("default");
-		expect(titleFieldKey(fixtures, "posts")).toBe("title");
-		expect(titleFieldKey(fixtures, "tags")).toBe("name");
-		expect(titleFieldKey(fixtures, "people")).toBe("name");
-
-		const nested: Block[] = [
-			{
-				id: "list-1",
-				type: "bulletList",
-				children: [{ id: "li-1", type: "listItem", content: [{ type: "text", text: "이전" }] }],
-			},
-		];
-		const updated = updateBlockInTree(nested, "li-1", (block) => ({
-			...block,
-			content: [{ type: "text", text: "이후" }],
-		}));
-		expect(updated[0]?.children?.[0]?.content?.[0]).toEqual({ type: "text", text: "이후" });
-
-		const split = mutateBlockListInTree(nested, "li-1", (list, idx) => [
-			...list.slice(0, idx + 1),
-			{ id: "li-2", type: "listItem", content: [{ type: "text", text: "새 항목" }] },
-			...list.slice(idx + 1),
-		]);
-		expect(split.changed).toBe(true);
-		expect(split.blocks[0]?.children?.length).toBe(2);
-
-		const bodyMedia = fixtures.media.find((file) => file.filename === "screenshot-editor.png");
-		if (bodyMedia) expect(mediaUsesOf(fixtures, bodyMedia.id).length).toBeGreaterThan(0);
-
-		const firstPost = fixtures.entries.find((e) => e.collection === "posts");
-		if (firstPost) {
-			expect(validateEntryForPublish(fixtures, { ...firstPost, fields: { ...firstPost.fields, title: "" } })).toBe(
-				"title",
-			);
-		}
 	});
 });

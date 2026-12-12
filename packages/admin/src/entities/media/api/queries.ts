@@ -1,0 +1,21 @@
+import { queryOptions } from "@tanstack/react-query";
+import type { MediaListInput } from "../../../data/types.ts";
+import type { AdminClient } from "../../../shared/api/client.ts";
+
+// 미디어의 쿼리 키와 읽기.
+
+export const mediaQueries = {
+	all: ["media"] as const,
+	/** 조건에 맞는 파일 한 페이지와 전체 수. */
+	list: (client: AdminClient, input: MediaListInput = {}) =>
+		queryOptions({
+			queryKey: [...mediaQueries.all, "list", input] as const,
+			queryFn: () => client.media.list(input),
+		}),
+	/** 파일 하나와 그 파일을 쓰는 곳. */
+	detail: (client: AdminClient, id: string) =>
+		queryOptions({
+			queryKey: [...mediaQueries.all, "detail", id] as const,
+			queryFn: () => client.media.get({ id }),
+		}),
+};

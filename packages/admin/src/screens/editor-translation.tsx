@@ -3,10 +3,12 @@ import type { RenderMedia } from "@monti-cms/render";
 import { AiMark, Banner, Button, Icon, Menu, MenuItem, MenuSeparator, Popover, SegmentedControl } from "@monti-cms/ui";
 import { Check, Ellipsis, Link2, PenLine, Trash2, X } from "lucide-react";
 import type { RefObject } from "react";
-import { blockText, localeName, titleOf } from "../app/demo.tsx";
 import type { Entry } from "../data/types.ts";
-import { useMessages } from "../i18n/i18n.tsx";
-import { ReadingDoc } from "../render/reading-doc.tsx";
+import { blockText } from "../entities/entry/model/blocks.ts";
+import { titleOf } from "../entities/entry/model/entry.ts";
+import { localeName } from "../shared/i18n/format.ts";
+import { useMessages } from "../shared/i18n/i18n.tsx";
+import { ReadingDoc } from "../shared/ui/reading-doc.tsx";
 import { domToInlines } from "./editor-toolbar.tsx";
 
 type Inline = NonNullable<Block["content"]>[number];

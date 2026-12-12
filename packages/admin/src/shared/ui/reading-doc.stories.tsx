@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
-import { fixturesOf } from "../fixtures/scenarios.ts";
+import { fixturesOf } from "../../fixtures/scenarios.ts";
 import { ReadingDoc } from "./reading-doc.tsx";
 
 const { entries, media } = fixturesOf("default");

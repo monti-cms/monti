@@ -24,8 +24,8 @@ import {
 	Underline,
 } from "lucide-react";
 import { useState } from "react";
-import { useMessages } from "../i18n/i18n.tsx";
-import { usePref } from "../settings/prefs.ts";
+import { useMessages } from "../shared/i18n/i18n.tsx";
+import { usePref } from "../shared/settings/prefs.ts";
 import { BLOCK_TOOL_IDS, type BlockToolId, FORMAT_TOOL_IDS, type FormatToolId, resolveTools } from "./editor-tools.ts";
 
 // 설정 → 관리자 탭의 편집기 도구 커스터마이저(`settings-toolbar.png`).

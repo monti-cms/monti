@@ -26,10 +26,12 @@ import {
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { Check, Download, Ellipsis, Plus } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
-import { blockText, useFixtures, useToast, useUpdateFixtures } from "../app/demo.tsx";
 import { TOOLS_TABS } from "../app/search.ts";
 import type { ApiKey, Template } from "../data/types.ts";
-import { useMessages } from "../i18n/i18n.tsx";
+import { blockText } from "../entities/entry/model/blocks.ts";
+import { useFixtures, useUpdateFixtures } from "../shared/api/provider.tsx";
+import { useMessages } from "../shared/i18n/i18n.tsx";
+import { useToast } from "../shared/ui/toast.ts";
 import { AdminFrame, PageHeader, PageToast } from "./frame.tsx";
 
 // 도구: API 키(서비스 검색 · OpenAI 호환 주소 지원)와 템플릿(새 템플릿 만들기 · 고치기 · 지우기) 탭.

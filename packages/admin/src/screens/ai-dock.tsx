@@ -46,12 +46,14 @@ import {
 	X,
 } from "lucide-react";
 import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } from "react";
-import { type AiTurn, type Proposal, useAiDock } from "../app/ai-context.tsx";
-import { titleOf, useFixtures } from "../app/demo.tsx";
+import { useAiDock } from "../entities/ai/api/ai-dock.tsx";
+import type { AiTurn, Proposal } from "../entities/ai/model/types.ts";
+import { titleOf } from "../entities/entry/model/entry.ts";
 import type { ScriptTrace } from "../fixtures/conversation.ts";
-import { useMessages } from "../i18n/i18n.tsx";
-import type { Messages } from "../i18n/ko.ts";
-import { usePref, withRecentModel } from "../settings/prefs.ts";
+import { useFixtures } from "../shared/api/provider.tsx";
+import { useMessages } from "../shared/i18n/i18n.tsx";
+import type { Messages } from "../shared/i18n/ko.ts";
+import { usePref, withRecentModel } from "../shared/settings/prefs.ts";
 
 // 화면 오른쪽 끝의 Monti AI 칸(앱 뿌리에 서서 화면을 오가도 남는다)과, 칸이 닫힌 동안 구석에 서는 Monti 펫.
 // 모델·생각 깊이 고르기(`recentModels` 연동), 이전 대화 기록, 메시지 복사·다시 만들기, 맥락 칩 붙이기/빼기를 포함한다.
