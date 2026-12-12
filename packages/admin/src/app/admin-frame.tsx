@@ -7,20 +7,37 @@ import {
 	SidebarGroup,
 	SidebarItem,
 	Tooltip,
+	WorkspaceShell,
 } from "@monti-cms/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { FileText, Image, PanelLeft, SlidersHorizontal, Tag, Trash2, User, Wrench } from "lucide-react";
-import { type ReactNode, useEffect } from "react";
+import { createContext, type ReactNode, useContext, useEffect } from "react";
 import { useAiDock } from "../entities/ai/api/ai-dock.tsx";
 import { configQueries, schemaQueries } from "../entities/schema/api/queries.ts";
 import { useAdminClient } from "../shared/api/provider.tsx";
 import { useMessages } from "../shared/i18n/i18n.tsx";
 import { usePref } from "../shared/settings/prefs.ts";
 
-// 사이드바 틀의 최소 껍데기(React Query 기반). 각 화면은 `src/pages/<name>/`에서 AC 승인 후 차례로 채운다.
+// 앱 최상위 틀(`WorkspaceShell` + `Sidebar`). 각 화면의 `PageHeader`에 꽂을 사이드바 열기 버튼과
+// 오른쪽 끝 `MontiLauncher`를 컨텍스트로 제공하고, `routes.tsx`가 페이지 props로 전달해 FSD 경계를 지킨다.
 
 const COLLECTION_ICONS = { tags: Tag, people: User } as const;
+
+export interface FrameControls {
+	/** 사이드바가 접혔을 때 `PageHeader.beforeTitle`에 놓을 열기 버튼. */
+	sidebarToggle?: ReactNode;
+	/** `PageHeader.trailing` 오른쪽 끝에 놓을 `MontiLauncher` 버튼. */
+	aiLauncher: ReactNode;
+}
+
+const FrameControlsContext = createContext<FrameControls | null>(null);
+
+export function useFrameControls(): FrameControls {
+	const value = useContext(FrameControlsContext);
+	if (value === null) throw new Error("useFrameControls는 AdminFrame 안에서만 호출할 수 있다");
+	return value;
+}
 
 function useActive(): { key: string; folder?: string } {
 	const { pathname } = useLocation();
@@ -117,34 +134,28 @@ export function AdminFrame({ children }: { children: ReactNode }) {
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, [collapsed, setCollapsed]);
 
+	const sidebarToggle = collapsed ? (
+		<Tooltip label={m.nav.openSidebar}>
+			<Button variant="quiet" size="sm" iconOnly aria-label={m.nav.openSidebar} onClick={() => setCollapsed(false)}>
+				<Icon icon={PanelLeft} />
+			</Button>
+		</Tooltip>
+	) : undefined;
+
+	const aiLauncher = <MontiLauncher size="lg" active={ai.open} badgeCount={ai.pending} onClick={ai.toggle} />;
+
 	return (
-		<div className="flex min-h-0 flex-1 bg-surface-0">
-			{collapsed ? null : (
-				<aside className="flex shrink-0 p-3 pr-0">
-					<AdminSidebar onToggle={() => setCollapsed(true)} />
-				</aside>
-			)}
-			<main className="flex min-w-0 flex-1 flex-col overflow-auto px-8 py-6">
-				<header className="mb-6 flex items-center justify-between gap-4 border-divider border-b pb-4">
-					<div className="flex items-center gap-2">
-						{collapsed ? (
-							<Tooltip label={m.nav.openSidebar}>
-								<Button
-									variant="quiet"
-									size="sm"
-									iconOnly
-									aria-label={m.nav.openSidebar}
-									onClick={() => setCollapsed(false)}
-								>
-									<Icon icon={PanelLeft} />
-								</Button>
-							</Tooltip>
-						) : null}
-					</div>
-					<MontiLauncher active={ai.open} badgeCount={ai.pending} onClick={ai.toggle} />
-				</header>
-				{children}
-			</main>
-		</div>
+		<FrameControlsContext.Provider value={{ sidebarToggle, aiLauncher }}>
+			<WorkspaceShell>
+				<div className="flex h-full min-h-0 flex-1">
+					{collapsed ? null : (
+						<div className="flex h-full flex-none py-3 ps-3">
+							<AdminSidebar onToggle={() => setCollapsed(true)} />
+						</div>
+					)}
+					<div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{children}</div>
+				</div>
+			</WorkspaceShell>
+		</FrameControlsContext.Provider>
 	);
 }

@@ -6,7 +6,7 @@ afterEach(() => localStorage.clear());
 describe("개인 설정", () => {
 	it("저장한 것이 없으면 기본값이다", () => {
 		expect(readPref("language")).toBe("ko");
-		expect(readPref("listView")).toEqual({ pageSize: 50, mediaLayout: "grid" });
+		expect(readPref("listView")).toEqual({ pageSize: 25, mediaLayout: "grid" });
 		expect(readPref("recentModels")).toEqual([]);
 		expect(readPref("showPet")).toBe(true);
 	});
@@ -29,7 +29,7 @@ describe("개인 설정", () => {
 		localStorage.setItem("monti.admin.language", "{broken");
 		localStorage.setItem("monti.admin.screenMode", JSON.stringify("blue"));
 		localStorage.setItem("monti.admin.listView", JSON.stringify({ pageSize: 7, mediaLayout: "grid" }));
-		expect([readPref("language"), readPref("screenMode"), readPref("listView").pageSize]).toEqual(["ko", "system", 50]);
+		expect([readPref("language"), readPref("screenMode"), readPref("listView").pageSize]).toEqual(["ko", "system", 25]);
 	});
 
 	it("틀린 값은 저장하지 않는다", () => {

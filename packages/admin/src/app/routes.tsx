@@ -1,4 +1,4 @@
-import { EmptyState } from "@monti-cms/ui";
+import { EmptyState, PageHeader, PageShell } from "@monti-cms/ui";
 import {
 	createHashHistory,
 	createRootRoute,
@@ -8,7 +8,7 @@ import {
 	redirect,
 	useLocation,
 } from "@tanstack/react-router";
-import { AdminFrame } from "./admin-frame.tsx";
+import { AdminFrame, useFrameControls } from "./admin-frame.tsx";
 import { entrySearch, listSearch, mediaSearch, SETTINGS_TABS, TOOLS_TABS, tabOf } from "./search.ts";
 
 // 해시 주소의 화면들. 각 화면은 `docs/acceptance/admin/` 승인 후 `src/pages/<name>/`에서 새로 구현해 연결한다.
@@ -32,6 +32,18 @@ function FrameLayout() {
 }
 
 function PagePlaceholder({ title }: { title: string }) {
+	const { pathname } = useLocation();
+	const frame = useFrameControls();
+	return (
+		<PageShell header={<PageHeader beforeTitle={frame.sidebarToggle} title={title} trailing={frame.aiLauncher} />}>
+			<div className="flex flex-1 items-center justify-center py-20">
+				<EmptyState title="준비 중" description={`${pathname} 화면은 AC 합의 후 차례로 구현합니다.`} />
+			</div>
+		</PageShell>
+	);
+}
+
+function StandalonePlaceholder({ title }: { title: string }) {
 	const { pathname } = useLocation();
 	return (
 		<div className="flex flex-1 items-center justify-center py-20">
@@ -62,7 +74,7 @@ const entry = createRoute({
 	getParentRoute: () => root,
 	path: "c/$collection/$id",
 	validateSearch: entrySearch,
-	component: () => <PagePlaceholder title="글 편집기" />,
+	component: () => <StandalonePlaceholder title="글 편집기" />,
 });
 
 const media = createRoute({
@@ -100,7 +112,7 @@ const tools = createRoute({
 const signIn = createRoute({
 	getParentRoute: () => root,
 	path: "sign-in",
-	component: () => <PagePlaceholder title="로그인" />,
+	component: () => <StandalonePlaceholder title="로그인" />,
 });
 
 const routeTree = root.addChildren([

@@ -31,7 +31,7 @@ const PREFS = {
 			pageSize: z.union([z.literal(25), z.literal(50), z.literal(100)]),
 			mediaLayout: z.enum(["grid", "list"]),
 		}),
-		fallback: { pageSize: 50, mediaLayout: "grid" },
+		fallback: { pageSize: 25, mediaLayout: "grid" },
 	},
 	/** 컬렉션별 목록 열 설정(차례 · 숨김 · 너비). */
 	listColumns: {

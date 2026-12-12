@@ -91,6 +91,20 @@ describe("응답 지연과 일부러 낸 오류", () => {
 		await expect(client.entries.publish({ id: aPost().id })).rejects.toBe(error);
 	});
 
+	it("failOn에 함수를 주면 입력과 호출 순서에 따라 선택적으로 실패한다", async () => {
+		let calls = 0;
+		const client = createMemoryClient({
+			failOn: {
+				"entries.list": () => {
+					calls += 1;
+					return calls === 1 ? "INTERNAL_ERROR" : undefined;
+				},
+			},
+		});
+		expect(await codeOf(client.entries.list({ collection: "posts" }))).toBe("INTERNAL_ERROR");
+		expect((await client.entries.list({ collection: "posts" })).total).toBe(posts().length);
+	});
+
 	it("없는 id는 NOT_FOUND로 실패한다", async () => {
 		const client = createMemoryClient();
 		expect(await codeOf(client.entries.get({ id: "없음" }))).toBe("NOT_FOUND");
@@ -120,6 +134,33 @@ describe("글", () => {
 		);
 		const published = await client.entries.list({ collection: "posts", publication: ["published"] });
 		expect(published.items.every((entry) => entry.locales[entry.source_locale] === "published")).toBe(true);
+	});
+
+	it("fallback 목록 조회는 미번역 글을 원문으로 포함하고 untranslated · where · sort를 지원한다", async () => {
+		const client = createMemoryClient();
+		const allEn = await client.entries.list({ collection: "posts", locale: "en", fallback: true, limit: 200 });
+		expect(allEn.total).toBe(posts().length);
+		const untranslated = await client.entries.list({
+			collection: "posts",
+			locale: "en",
+			fallback: true,
+			publication: ["untranslated"],
+			limit: 200,
+		});
+		expect(untranslated.total).toBeGreaterThan(0);
+		expect(untranslated.items.every((entry) => !Object.hasOwn(entry.locales, "en"))).toBe(true);
+
+		const sample = posts().find((entry) => Array.isArray(entry.fields.tags) && entry.fields.tags.length > 0) ?? aPost();
+		const tagId = (sample.fields.tags as string[])[0] ?? "";
+		const byTag = await client.entries.list({
+			collection: "posts",
+			where: { tags: { in: [tagId] }, author: { eq: String(sample.fields.author) } },
+			limit: 200,
+		});
+		expect(byTag.items.some((entry) => entry.id === sample.id)).toBe(true);
+
+		const asc = await client.entries.list({ collection: "posts", sort: "updated_at", order: "asc", limit: 5 });
+		expect(asc.items[0] && asc.items[1] && asc.items[0].updated_at <= asc.items[1].updated_at).toBe(true);
 	});
 
 	it("주소로도 읽는다", async () => {
@@ -199,10 +240,11 @@ describe("글", () => {
 });
 
 describe("폴더 · 미디어 · 휴지통", () => {
-	it("폴더를 만들고 이름과 위치를 바꾼다", async () => {
+	it("폴더를 만들고 이름과 위치를 바꾸며 같은 위치 중복 이름은 거절한다", async () => {
 		const client = createMemoryClient();
 		const folder = await client.folders.create({ scope: "posts", name: "새 폴더" });
 		expect(folder).toMatchObject({ scope: "posts", name: "새 폴더", parent_id: null });
+		expect(await codeOf(client.folders.create({ scope: "posts", name: "새 폴더" }))).toBe("CONFLICT");
 		const moved = await client.folders.update({ id: folder.id, name: "바꾼 폴더", parent_id: "p" });
 		expect(moved).toMatchObject({ name: "바꾼 폴더", parent_id: "p" });
 		expect((await client.folders.list({ scope: "posts" })).at(-1)).toEqual(moved);
