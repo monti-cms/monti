@@ -1,6 +1,5 @@
 import type { Doc } from "@monti-cms/core";
 import { type BlockRenderProps, MontiDoc, type RenderComponents, type RenderMedia } from "@monti-cms/render";
-import { Text } from "@monti-cms/shared-ui";
 
 /** 그림: render의 `<figure>`에 관리자 캡션(`caption` 역할, 흐림). 미디어를 찾지 못한 그림은 대체 글만 남긴다. */
 function ReadingImage({ attrs, media }: BlockRenderProps<{ alt?: string; caption?: string }>) {
@@ -8,15 +7,11 @@ function ReadingImage({ attrs, media }: BlockRenderProps<{ alt?: string; caption
 	return (
 		<figure>
 			{media === undefined ? (
-				<Text tone="subtle">{alt}</Text>
+				<span className="ma-reading-alt">{alt}</span>
 			) : (
 				<img src={media.url} alt={alt} width={media.width ?? undefined} height={media.height ?? undefined} />
 			)}
-			{attrs.caption ? (
-				<Text as="p" variant="caption" tone="subtle">
-					{attrs.caption}
-				</Text>
-			) : null}
+			{attrs.caption ? <figcaption>{attrs.caption}</figcaption> : null}
 		</figure>
 	);
 }

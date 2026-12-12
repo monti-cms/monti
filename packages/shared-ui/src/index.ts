@@ -11,6 +11,7 @@ export {
 	type ThreadEntry,
 	WritingColumn,
 } from "./composites/editor.tsx";
+export { AppFrame, type AppFrameProps, PageColumn } from "./composites/frame.tsx";
 export {
 	BulkBar,
 	type Column,
@@ -80,6 +81,7 @@ export { ConfirmDialog, type ConfirmDialogProps, Dialog, type DialogProps } from
 export { EmptyState, type EmptyStateProps } from "./primitives/empty-state.tsx";
 export { Field, type FieldProps, Input, type InputProps, Textarea, type TextareaProps } from "./primitives/field.tsx";
 export { Icon, type IconSize } from "./primitives/icon.tsx";
+export { type UiLabels, UiLabelsProvider, useUiLabels } from "./primitives/labels.tsx";
 export { Menu, MenuItem, type MenuItemProps, type MenuProps, MenuSeparator } from "./primitives/menu.tsx";
 export { Segmented, type SegmentedProps } from "./primitives/segmented.tsx";
 export { Select, type SelectOption, type SelectProps } from "./primitives/select.tsx";

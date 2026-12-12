@@ -1,108 +1,96 @@
 /*
- * 읽기 전용 본문의 타이포(render는 스타일을 주지 않는다). 값은 모두 토큰이다: 본문은 `reading` 역할, 제목은
- * `heading` · `subheading` · `title`, 코드는 `code` 역할과 mono. 사이트의 CSS가 아니라 관리자 토큰이다.
+ * 읽기 전용 본문의 타이포(render는 스타일을 주지 않는다): 편집기 글쓰기 칸(.monti-writing-body)과 같은 15/26 본문,
+ * 제목은 heading 역할. 값은 모두 shared-ui 토큰이다.
  */
 .ma-reading {
-	color: var(--monti-fg-default);
+	color: var(--monti-ink);
 	font-family: var(--monti-font-sans);
-	font-size: var(--monti-text-reading-size);
-	line-height: var(--monti-text-reading-line);
-	font-weight: var(--monti-text-reading-weight);
-	letter-spacing: var(--monti-text-reading-tracking);
+	font-size: 15px;
+	line-height: 26px;
 	overflow-wrap: anywhere;
 }
-.ma-reading > * + * {
-	margin-top: var(--monti-space-16);
-}
 .ma-reading :is(p, ul, ol, blockquote, figure, pre, table) {
-	margin-block: 0 var(--monti-space-16);
+	margin: 0 0 var(--monti-space-16);
 }
-.ma-reading h2 {
+.ma-reading :is(h2, h3, h4) {
 	margin: var(--monti-space-32) 0 var(--monti-space-12);
 	font-size: var(--monti-text-heading-size);
 	line-height: var(--monti-text-heading-line);
 	font-weight: var(--monti-text-heading-weight);
-	letter-spacing: var(--monti-text-heading-tracking);
 }
-.ma-reading h3 {
-	margin: var(--monti-space-24) 0 var(--monti-space-8);
-	font-size: var(--monti-text-subheading-size);
-	line-height: var(--monti-text-subheading-line);
-	font-weight: var(--monti-text-subheading-weight);
-	letter-spacing: var(--monti-text-subheading-tracking);
+.ma-reading :is(h3, h4) {
+	margin-top: var(--monti-space-24);
+	font-size: var(--monti-text-body-size);
+	font-weight: 650;
 }
-.ma-reading :is(h4, h5, h6) {
-	margin: var(--monti-space-20) 0 var(--monti-space-8);
-	font-size: var(--monti-text-title-size);
-	line-height: var(--monti-text-title-line);
-	font-weight: var(--monti-text-title-weight);
-}
-.ma-reading a {
-	color: inherit;
-	text-decoration: underline;
-	text-underline-offset: 2px;
+.ma-reading > :first-child {
+	margin-top: 0;
 }
 .ma-reading :is(ul, ol) {
-	padding-inline-start: var(--monti-space-24);
+	padding-left: var(--monti-space-24);
 }
 .ma-reading li > p {
 	margin: 0;
 }
-.ma-reading li + li {
-	margin-top: var(--monti-space-4);
+.ma-reading a {
+	color: inherit;
+	text-decoration: underline;
+	text-underline-offset: 3px;
 }
 .ma-reading blockquote {
-	margin-inline: 0;
-	padding-inline-start: var(--monti-space-16);
-	border-inline-start: 2px solid var(--monti-border-contrast);
-	color: var(--monti-fg-muted);
+	padding-left: var(--monti-space-16);
+	border-left: 2px solid var(--monti-border);
+	color: var(--monti-muted);
 }
-.ma-reading :is(code, pre) {
+.ma-reading code {
+	padding: 1px 5px;
+	border-radius: var(--monti-radius-chip);
+	background: var(--monti-chip);
 	font-family: var(--monti-font-mono);
-	font-size: var(--monti-text-code-size);
-	line-height: var(--monti-text-code-line);
-}
-.ma-reading :not(pre) > code {
-	padding: 0 var(--monti-space-4);
-	border-radius: var(--monti-radius-sm);
-	background: var(--monti-bg-muted);
+	font-size: 0.9em;
 }
 .ma-reading pre {
-	overflow-x: auto;
 	padding: var(--monti-space-12) var(--monti-space-16);
-	border-radius: var(--monti-radius-md);
-	background: var(--monti-bg-muted);
+	border-radius: var(--monti-radius-card);
+	background: var(--monti-chip);
+	overflow-x: auto;
 }
-.ma-reading hr {
-	border: 0;
-	border-top: 1px solid var(--monti-border-default);
-	margin-block: var(--monti-space-24);
-}
-.ma-reading figure {
-	margin-inline: 0;
+.ma-reading pre code {
+	padding: 0;
+	background: none;
 }
 .ma-reading img {
 	display: block;
 	max-width: 100%;
 	height: auto;
-	border-radius: var(--monti-radius-md);
+	border-radius: var(--monti-radius-card);
 }
-.ma-reading figure > p {
+.ma-reading figcaption,
+.ma-reading-alt {
 	margin-top: var(--monti-space-8);
+	color: var(--monti-muted);
+	font-size: var(--monti-text-caption-size);
+	line-height: var(--monti-text-caption-line);
 }
 .ma-reading table {
 	border-collapse: collapse;
+	width: 100%;
 }
 .ma-reading :is(th, td) {
-	padding: var(--monti-space-6) var(--monti-space-12);
-	border-bottom: 1px solid var(--monti-border-default);
-	text-align: start;
+	padding: var(--monti-space-8) var(--monti-space-12);
+	border-bottom: 1px solid var(--monti-divider);
+	text-align: left;
+}
+.ma-reading hr {
+	margin: var(--monti-space-32) 0;
+	border: 0;
+	border-top: 1px solid var(--monti-divider);
 }
 .ma-reading [data-monti-footnotes] {
 	margin-top: var(--monti-space-32);
 	padding-top: var(--monti-space-16);
-	border-top: 1px solid var(--monti-border-default);
-	color: var(--monti-fg-muted);
-	font-size: var(--monti-text-note-size);
-	line-height: var(--monti-text-note-line);
+	border-top: 1px solid var(--monti-divider);
+	color: var(--monti-muted);
+	font-size: var(--monti-text-caption-size);
+	line-height: var(--monti-text-caption-line);
 }

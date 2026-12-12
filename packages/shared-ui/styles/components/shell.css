@@ -264,3 +264,46 @@
 	color: var(--monti-label);
 	font-size: var(--monti-text-body-size);
 }
+
+.monti-frame {
+	position: relative;
+	height: 100%;
+	min-height: 100vh;
+	background: var(--monti-surface-0);
+	color: var(--monti-ink);
+}
+
+.monti-frame-sidebar {
+	position: fixed;
+	top: var(--monti-space-12);
+	bottom: var(--monti-space-12);
+	left: var(--monti-space-12);
+	z-index: 10;
+}
+
+.monti-frame-expand {
+	position: fixed;
+	top: var(--monti-space-16);
+	left: var(--monti-space-16);
+	z-index: 10;
+}
+
+.monti-frame-main {
+	min-width: 0;
+	min-height: 100vh;
+}
+
+.monti-frame[data-sidebar="open"] .monti-frame-main {
+	margin-left: 256px;
+}
+
+.monti-frame[data-sidebar="collapsed"] .monti-frame-main {
+	margin-left: 48px;
+}
+
+.monti-page-column {
+	display: flex;
+	flex-direction: column;
+	gap: var(--monti-space-16);
+	padding: var(--monti-space-32) var(--monti-space-40) var(--monti-space-48);
+}

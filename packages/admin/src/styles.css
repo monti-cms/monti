@@ -1,4 +1,7 @@
-/* 관리자 앱의 스타일 전부: shared-ui의 토큰과 부품, 관리자 뿌리, 읽기 전용 본문의 타이포(render). 앱은 이 파일 하나를 가져온다. */
+/* 관리자 앱의 스타일 전부: shared-ui의 토큰과 부품, 읽기 전용 본문의 타이포(render). 화면만의 CSS는 두지 않는다. */
 @import "@monti-cms/shared-ui/components.css";
-@import "./root.css";
 @import "./render/reading.css";
+
+.monti-admin {
+	min-height: 100vh;
+}

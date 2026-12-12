@@ -1,8 +1,0 @@
-/* 관리자 뿌리(.monti-admin): 그 안의 글꼴 · 글자색 · 기본 글자 역할. 틀 밖에 서는 화면(로그인)도 같은 글꼴로 선다. */
-.monti-admin {
-	background: var(--monti-bg-page);
-	color: var(--monti-fg-default);
-	font-family: var(--monti-font-sans);
-	font-size: var(--monti-text-body-size);
-	line-height: var(--monti-text-body-line);
-}

@@ -19,7 +19,7 @@ const preview: Preview = {
 	initialGlobals: { language: "ko" },
 	decorators: [
 		(Story, context) => (
-			<div className="monti-admin">
+			<div className="monti-root monti-admin">
 				<I18nProvider language={(context.globals.language as Language) ?? "ko"}>
 					<TooltipProvider>
 						<Story />

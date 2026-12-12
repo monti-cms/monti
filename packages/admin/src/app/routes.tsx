@@ -11,7 +11,6 @@ import {
 import { useState } from "react";
 import { useMessages } from "../i18n/i18n.tsx";
 import { PlaceholderView } from "../screens/placeholder/view.tsx";
-import { SignInView } from "../screens/sign-in/view.tsx";
 import { usePref } from "../settings/prefs.ts";
 import { collectionRows, useFixtures } from "./demo.tsx";
 import { AdminFrameView, type Place } from "./frame-view.tsx";
@@ -19,9 +18,11 @@ import { entrySearch, listSearch, mediaSearch, settingsTab } from "./search.ts";
 
 // 해시 주소의 화면들(plan §3.5). 화면이 아직 없는 곳은 자리(PlaceholderView)만 있다.
 
-function placeOf(pathname: string): Place | undefined {
+function placeOf(pathname: string, folder?: string): Place | undefined {
 	const [first, second] = pathname.split("/").filter(Boolean);
-	if (first === "c" && second !== undefined) return { kind: "collection", collection: decodeURIComponent(second) };
+	if (first === "c" && second !== undefined) {
+		return { kind: "collection", collection: decodeURIComponent(second), folder };
+	}
 	if (first === "media" || first === "trash" || first === "settings") return { kind: first };
 	if (first === "tools") return { kind: "tools" };
 	return undefined;
@@ -30,7 +31,8 @@ function placeOf(pathname: string): Place | undefined {
 /** 틀의 데모 컨테이너: fixture에서 사이드바를 채우고, 개인 설정에서 화면 모드를 읽는다. */
 function FrameRoute() {
 	const fixtures = useFixtures();
-	const { pathname } = useLocation();
+	const { pathname, search } = useLocation();
+	const folder = (search as { folder?: string }).folder;
 	const [screenMode, setScreenMode] = usePref("screenMode");
 	const [rail, setRail] = useState(false);
 	return (
@@ -38,7 +40,9 @@ function FrameRoute() {
 			siteName={fixtures.siteName}
 			collections={collectionRows(fixtures)}
 			trashCount={fixtures.trash.length}
-			place={placeOf(pathname)}
+			place={placeOf(pathname, folder)}
+			mediaCount={fixtures.media.length}
+			bare={pathname.split("/").filter(Boolean).length === 3}
 			rail={rail}
 			onRailChange={setRail}
 			screenMode={screenMode}
@@ -59,9 +63,7 @@ const root = createRootRoute({ component: Outlet });
 const signIn = createRoute({
 	getParentRoute: () => root,
 	path: "sign-in",
-	component: function SignInRoute() {
-		return <SignInView siteName={useFixtures().siteName} />;
-	},
+	component: () => <Placeholder title={useFixtures().siteName} />,
 });
 
 const frame = createRoute({ getParentRoute: () => root, id: "frame", component: FrameRoute });

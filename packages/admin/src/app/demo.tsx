@@ -12,12 +12,27 @@ export function FixturesProvider({ scenario, children }: { scenario: Scenario; c
 
 export const useFixtures = (): Fixtures => useContext(FixturesContext);
 
-/** 사이드바의 컬렉션 줄: 스키마의 차례, 보이는 이름(없으면 이름), 글 수. */
+/** 사이드바의 컬렉션 줄: 스키마의 차례, 보이는 이름(없으면 이름), 글 수, 그 아래 폴더(깊이 2까지). */
 export function collectionRows(fixtures: Fixtures) {
 	const counts = countByCollection(fixtures.entries);
 	return Object.entries(fixtures.schema.collections).map(([name, collection]) => ({
 		name,
 		label: collection.label ?? name,
 		count: counts[name] ?? 0,
+		folders: folderRows(fixtures, name),
 	}));
+}
+
+function folderRows(fixtures: Fixtures, scope: string) {
+	const folders = fixtures.folders.filter((folder) => folder.scope === scope);
+	const rows: { id: string; name: string; depth: 1 | 2; count: number }[] = [];
+	const walk = (parent: string | null, depth: 1 | 2) => {
+		for (const folder of folders.filter((item) => item.parent_id === parent)) {
+			const count = fixtures.entries.filter((entry) => entry.folder_id === folder.id).length;
+			rows.push({ id: folder.id, name: folder.name, depth, count });
+			if (depth === 1) walk(folder.id, 2);
+		}
+	};
+	walk(null, 1);
+	return rows;
 }

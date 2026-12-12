@@ -29,6 +29,7 @@
 		"@monti-cms/render": "workspace:*",
 		"@monti-cms/shared-ui": "workspace:*",
 		"@tanstack/react-router": "^1.171.0",
+		"lucide-react": "^1.90.0",
 		"zod": "^4.6.7"
 	},
 	"peerDependencies": {
