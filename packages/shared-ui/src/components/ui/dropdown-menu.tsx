@@ -44,7 +44,7 @@ export function MenuItem({ danger, trail, children, ...props }: MenuItemProps) {
 		<MenuPrimitive.Item
 			data-slot="dropdown-menu-item"
 			data-variant={danger ? "destructive" : "default"}
-			className="group/dropdown-menu-item relative flex h-8 cursor-pointer select-none items-center gap-2 rounded-sm px-2 outline-hidden data-disabled:pointer-events-none data-highlighted:bg-button data-[variant=destructive]:text-error data-disabled:opacity-40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0"
+			className="group/dropdown-menu-item relative flex h-8 cursor-pointer select-none items-center gap-2 rounded-control-sm px-2 outline-hidden data-disabled:pointer-events-none data-highlighted:bg-button data-[variant=destructive]:text-error data-disabled:opacity-40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0"
 			{...props}
 		>
 			{children}

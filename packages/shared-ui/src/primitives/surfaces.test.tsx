@@ -31,12 +31,13 @@ describe("Chip", () => {
 });
 
 describe("AI가 바꾼 값", () => {
-	it("체크박스와 스위치는 라벨 뒤에 말랑별이 선다", () => {
+	it("체크박스와 스위치는 컨트롤에 data-ai를 달고 말랑별을 두지 않는다", () => {
 		for (const html of [
 			renderToStaticMarkup(<Checkbox label="공개" ai />),
 			renderToStaticMarkup(<Switch label="공개" ai />),
 		]) {
-			expect(html.indexOf('data-slot="ai-mark"')).toBeGreaterThan(html.indexOf("공개"));
+			expect(html).toContain('data-ai="true"');
+			expect(html).not.toContain('data-slot="ai-mark"');
 		}
 	});
 

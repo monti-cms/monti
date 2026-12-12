@@ -58,14 +58,14 @@
 	--monti-switch-thumb: var(--monti-size-switch-thumb);
 	--monti-surface-0: var(--monti-color-warm-0);
 	--monti-surface-1: var(--monti-color-warm-25);
-	--monti-surface-2: var(--monti-color-warm-25);
-	--monti-border: var(--monti-color-warm-200);
-	--monti-divider: var(--monti-color-warm-75);
+	--monti-surface-2: var(--monti-color-warm-0);
+	--monti-border: var(--monti-color-warm-225);
+	--monti-divider: var(--monti-color-warm-185);
 	--monti-ink: var(--monti-color-warm-915);
 	--monti-label: var(--monti-color-warm-650);
 	--monti-muted: var(--monti-color-warm-500);
-	--monti-hover: var(--monti-color-warm-50);
-	--monti-selected: var(--monti-color-warm-125);
+	--monti-hover: var(--monti-color-warm-35);
+	--monti-selected: var(--monti-color-warm-60);
 	--monti-primary: var(--monti-color-vermilion-600);
 	--monti-primary-hover: color-mix(in srgb, var(--monti-color-vermilion-600) 88%, #000000);
 	--monti-on-primary: var(--monti-color-warm-0);
@@ -75,7 +75,11 @@
 	--monti-tooltip-bg: var(--monti-color-warm-915);
 	--monti-tooltip-ink: var(--monti-color-warm-0);
 	--monti-status-dot: var(--monti-color-warm-450);
-	--monti-status-dot-changed: var(--monti-color-vermilion-600);
+	--monti-status-dot-changed: var(--monti-color-amber-700);
+	--monti-status-published: var(--monti-color-green-700);
+	--monti-status-published-bg: var(--monti-color-green-100);
+	--monti-status-changed: var(--monti-color-amber-700);
+	--monti-status-changed-bg: var(--monti-color-amber-100);
 	--monti-brand-eye: var(--monti-color-vermilion-500);
 	--monti-focus-ring: var(--monti-shadow-light-focus);
 	--monti-shadow-1: var(--monti-shadow-light-1);
@@ -88,7 +92,7 @@
 	--monti-chip-hover: var(--monti-color-warm-175);
 	--monti-segment-active: var(--monti-color-warm-0);
 	--monti-ai-text: var(--monti-color-vermilion-700);
-	--monti-focus: var(--monti-color-vermilion-600);
+	--monti-focus: var(--monti-color-warm-925);
 }
 
 :where(.dark, [data-theme="dark"]) {
@@ -112,7 +116,11 @@
 	--monti-tooltip-bg: var(--monti-color-warm-160);
 	--monti-tooltip-ink: var(--monti-color-warm-975);
 	--monti-status-dot: var(--monti-color-warm-450);
-	--monti-status-dot-changed: var(--monti-color-vermilion-600);
+	--monti-status-dot-changed: var(--monti-color-amber-300);
+	--monti-status-published: var(--monti-color-green-300);
+	--monti-status-published-bg: var(--monti-color-green-900);
+	--monti-status-changed: var(--monti-color-amber-300);
+	--monti-status-changed-bg: var(--monti-color-amber-900);
 	--monti-brand-eye: var(--monti-color-vermilion-500);
 	--monti-focus-ring: var(--monti-shadow-dark-focus);
 	--monti-shadow-1: var(--monti-shadow-dark-1);
@@ -125,7 +133,7 @@
 	--monti-chip-hover: var(--monti-color-warm-815);
 	--monti-segment-active: var(--monti-color-warm-815);
 	--monti-ai-text: var(--monti-color-vermilion-350);
-	--monti-focus: var(--monti-color-vermilion-400);
+	--monti-focus: var(--monti-color-warm-125);
 }
 
 :where(.dark, [data-theme="dark"]) [data-monti-level="0"] {

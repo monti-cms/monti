@@ -43,6 +43,10 @@
 	--color-tooltip-ink: var(--monti-tooltip-ink);
 	--color-status-dot: var(--monti-status-dot);
 	--color-status-dot-changed: var(--monti-status-dot-changed);
+	--color-status-published: var(--monti-status-published);
+	--color-status-published-bg: var(--monti-status-published-bg);
+	--color-status-changed: var(--monti-status-changed);
+	--color-status-changed-bg: var(--monti-status-changed-bg);
 	--color-brand-eye: var(--monti-brand-eye);
 	--color-field: var(--monti-field);
 	--color-field-hover: var(--monti-field-hover);

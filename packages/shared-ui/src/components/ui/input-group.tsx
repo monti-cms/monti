@@ -18,7 +18,7 @@ export function InputGroup({ className, size = "md", ...props }: ComponentProps<
 			className={cn(
 				"group/input-group relative flex h-8 w-full min-w-0 items-center rounded-md border border-transparent bg-field outline-none transition-colors hover:not-has-focus-visible:bg-field-hover data-[size=lg]:h-9 data-[size=sm]:h-7 data-[size=lg]:rounded-lg data-[size=sm]:rounded-control-sm",
 				"has-focus-visible:outline-2 has-focus-visible:outline-focus has-focus-visible:outline-solid has-focus-visible:outline-offset-2",
-				"has-disabled:pointer-events-none has-[[data-slot][aria-invalid=true]]:border-error has-disabled:opacity-40 has-[>[data-align=inline-end]]:[&>input]:pr-1.5",
+				"has-disabled:pointer-events-none has-[[data-slot][aria-invalid=true]]:bg-error/10 has-disabled:opacity-40 dark:has-[[data-slot][aria-invalid=true]]:bg-error/15 has-[>[data-align=inline-end]]:[&>input]:pr-1.5",
 				className,
 			)}
 			{...props}

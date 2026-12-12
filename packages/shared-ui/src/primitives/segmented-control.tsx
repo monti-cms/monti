@@ -26,7 +26,7 @@ export function SegmentedControl({ options, onValueChange, ...props }: Segmented
 	return (
 		<RadioGroupPrimitive
 			data-slot="segmented-control"
-			className="inline-flex h-9 rounded-lg bg-field p-0.75"
+			className="inline-grid h-9 auto-cols-fr grid-flow-col rounded-lg bg-field p-0.75"
 			{...props}
 			onValueChange={(next) => {
 				if (typeof next === "string") onValueChange?.(next);

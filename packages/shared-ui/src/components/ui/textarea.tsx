@@ -16,7 +16,7 @@ export function Textarea({ ai, ...props }: TextareaProps) {
 			className={cn(
 				"field-sizing-content flex min-h-21 w-full rounded-lg border border-transparent bg-field px-3 py-2 text-ink text-type-body outline-none transition-colors placeholder:font-normal placeholder:text-muted hover:not-focus-visible:bg-field-hover",
 				focusRing,
-				"disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:border-error data-ai:text-ai-text",
+				"disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:bg-error/10 data-ai:text-ai-text dark:aria-invalid:bg-error/15",
 			)}
 			{...props}
 		/>

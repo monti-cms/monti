@@ -87,14 +87,14 @@
 	"light": {
 		"surface-0": "{color.warm.0}",
 		"surface-1": "{color.warm.25}",
-		"surface-2": "{color.warm.25}",
-		"border": "{color.warm.200}",
-		"divider": "{color.warm.75}",
+		"surface-2": "{color.warm.0}",
+		"border": "{color.warm.225}",
+		"divider": "{color.warm.185}",
 		"ink": "{color.warm.915}",
 		"label": "{color.warm.650}",
 		"muted": "{color.warm.500}",
-		"hover": "{color.warm.50}",
-		"selected": "{color.warm.125}",
+		"hover": "{color.warm.35}",
+		"selected": "{color.warm.60}",
 		"primary": "{color.vermilion.600}",
 		"primary-hover": "color-mix(in srgb, {color.vermilion.600} 88%, #000000)",
 		"on-primary": "{color.warm.0}",
@@ -104,7 +104,11 @@
 		"tooltip-bg": "{color.warm.915}",
 		"tooltip-ink": "{color.warm.0}",
 		"status-dot": "{color.warm.450}",
-		"status-dot-changed": "{color.vermilion.600}",
+		"status-dot-changed": "{color.amber.700}",
+		"status-published": "{color.green.700}",
+		"status-published-bg": "{color.green.100}",
+		"status-changed": "{color.amber.700}",
+		"status-changed-bg": "{color.amber.100}",
 		"brand-eye": "{color.vermilion.500}",
 		"focus-ring": "{shadow.light-focus}",
 		"shadow-1": "{shadow.light-1}",
@@ -117,7 +121,7 @@
 		"chip-hover": "{color.warm.175}",
 		"segment-active": "{color.warm.0}",
 		"ai-text": "{color.vermilion.700}",
-		"focus": "{color.vermilion.600}"
+		"focus": "{color.warm.925}"
 	},
 	"dark": {
 		"surface-0": "{color.warm.975}",
@@ -139,7 +143,11 @@
 		"tooltip-bg": "{color.warm.160}",
 		"tooltip-ink": "{color.warm.975}",
 		"status-dot": "{color.warm.450}",
-		"status-dot-changed": "{color.vermilion.600}",
+		"status-dot-changed": "{color.amber.300}",
+		"status-published": "{color.green.300}",
+		"status-published-bg": "{color.green.900}",
+		"status-changed": "{color.amber.300}",
+		"status-changed-bg": "{color.amber.900}",
 		"brand-eye": "{color.vermilion.500}",
 		"focus-ring": "{shadow.dark-focus}",
 		"shadow-1": "{shadow.dark-1}",
@@ -152,7 +160,7 @@
 		"chip-hover": "{color.warm.815}",
 		"segment-active": "{color.warm.815}",
 		"ai-text": "{color.vermilion.350}",
-		"focus": "{color.vermilion.400}"
+		"focus": "{color.warm.125}"
 	},
 	"dark-level": {
 		"0": {

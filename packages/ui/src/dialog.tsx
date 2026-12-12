@@ -1,6 +1,22 @@
-import { Dialog as BaseDialog } from "@base-ui/react/dialog";
+import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
+import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { Button } from "@monti-cms/shared-ui";
 import type { ReactNode } from "react";
+
+// shadcn/ui(base-nova) dialog · alert-dialog를 한 부품씩으로 묶었다. 떠 있는 면이라 깊이 단계 2다.
+
+/** 뒤 화면을 바탕 면 색으로 덮는 막. shadcn의 검은 반투명 막 대신 Monti 바탕 면을 쓴다. */
+const OVERLAY =
+	"fixed inset-0 isolate z-50 bg-surface-0/60 duration-100 data-closed:animate-out data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0";
+
+/** 가운데 뜨는 면. */
+const CONTENT =
+	"fixed top-1/2 left-1/2 z-50 flex w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4.5 rounded-3xl sm:max-w-90 border border-border bg-surface-2 p-5 font-sans text-ink shadow-2 outline-none duration-100 data-closed:animate-out data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95";
+
+const HEADER = "flex flex-col gap-1.5";
+const TITLE = "text-type-heading";
+const DESCRIPTION = "text-label text-type-menu";
+const FOOTER = "flex justify-end gap-2";
 
 export interface DialogProps {
 	open?: boolean;
@@ -13,22 +29,37 @@ export interface DialogProps {
 	children?: ReactNode;
 }
 
-/** 가운데 뜨는 대화상자. 떠 있는 면이라 깊이 단계 2다. */
+/** 가운데 뜨는 대화상자. Escape나 바깥 클릭으로 닫힌다. */
 export function Dialog({ open, defaultOpen, onOpenChange, title, description, actions, children }: DialogProps) {
 	return (
-		<BaseDialog.Root open={open} defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
-			<BaseDialog.Portal>
-				<BaseDialog.Backdrop className="monti-backdrop" />
-				<BaseDialog.Popup className="monti-dialog" data-monti-level="2">
-					<BaseDialog.Title className="monti-dialog-title">{title}</BaseDialog.Title>
-					{description ? (
-						<BaseDialog.Description className="monti-dialog-description">{description}</BaseDialog.Description>
-					) : null}
+		<DialogPrimitive.Root
+			data-slot="dialog"
+			open={open}
+			defaultOpen={defaultOpen}
+			onOpenChange={(next) => onOpenChange?.(next)}
+		>
+			<DialogPrimitive.Portal data-slot="dialog-portal">
+				<DialogPrimitive.Backdrop data-slot="dialog-overlay" className={OVERLAY} />
+				<DialogPrimitive.Popup data-slot="dialog-content" data-monti-level="2" className={CONTENT}>
+					<div data-slot="dialog-header" className={HEADER}>
+						<DialogPrimitive.Title data-slot="dialog-title" className={TITLE}>
+							{title}
+						</DialogPrimitive.Title>
+						{description ? (
+							<DialogPrimitive.Description data-slot="dialog-description" className={DESCRIPTION}>
+								{description}
+							</DialogPrimitive.Description>
+						) : null}
+					</div>
 					{children}
-					{actions ? <div className="monti-dialog-actions">{actions}</div> : null}
-				</BaseDialog.Popup>
-			</BaseDialog.Portal>
-		</BaseDialog.Root>
+					{actions ? (
+						<div data-slot="dialog-footer" className={FOOTER}>
+							{actions}
+						</div>
+					) : null}
+				</DialogPrimitive.Popup>
+			</DialogPrimitive.Portal>
+		</DialogPrimitive.Root>
 	);
 }
 
@@ -40,28 +71,42 @@ export interface ConfirmDialogProps extends Pick<DialogProps, "open" | "onOpenCh
 	onConfirm: () => void;
 }
 
+/** 할 일을 한 번 더 묻는 확인 창. 바깥을 눌러도 닫히지 않고, 취소나 확인으로만 끝난다. */
 export function ConfirmDialog({
+	open,
+	onOpenChange,
+	title,
+	description,
 	confirmLabel,
 	cancelLabel = "취소",
 	danger,
 	onConfirm,
-	onOpenChange,
-	...rest
 }: ConfirmDialogProps) {
 	return (
-		<Dialog
-			{...rest}
-			onOpenChange={onOpenChange}
-			actions={
-				<>
-					<Button variant="quiet" onClick={() => onOpenChange?.(false)}>
-						{cancelLabel}
-					</Button>
-					<Button variant={danger ? "danger" : "primary"} onClick={onConfirm}>
-						{confirmLabel}
-					</Button>
-				</>
-			}
-		/>
+		<AlertDialogPrimitive.Root data-slot="alert-dialog" open={open} onOpenChange={(next) => onOpenChange?.(next)}>
+			<AlertDialogPrimitive.Portal data-slot="alert-dialog-portal">
+				<AlertDialogPrimitive.Backdrop data-slot="alert-dialog-overlay" className={OVERLAY} />
+				<AlertDialogPrimitive.Popup data-slot="alert-dialog-content" data-monti-level="2" className={CONTENT}>
+					<div data-slot="alert-dialog-header" className={HEADER}>
+						<AlertDialogPrimitive.Title data-slot="alert-dialog-title" className={TITLE}>
+							{title}
+						</AlertDialogPrimitive.Title>
+						{description ? (
+							<AlertDialogPrimitive.Description data-slot="alert-dialog-description" className={DESCRIPTION}>
+								{description}
+							</AlertDialogPrimitive.Description>
+						) : null}
+					</div>
+					<div data-slot="alert-dialog-footer" className={FOOTER}>
+						<AlertDialogPrimitive.Close data-slot="alert-dialog-cancel" render={<Button variant="quiet" />}>
+							{cancelLabel}
+						</AlertDialogPrimitive.Close>
+						<Button data-slot="alert-dialog-action" variant={danger ? "danger" : "primary"} onClick={onConfirm}>
+							{confirmLabel}
+						</Button>
+					</div>
+				</AlertDialogPrimitive.Popup>
+			</AlertDialogPrimitive.Portal>
+		</AlertDialogPrimitive.Root>
 	);
 }

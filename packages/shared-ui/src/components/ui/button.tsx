@@ -21,8 +21,8 @@ export const buttonVariants = cva(
 			variant: {
 				primary: "bg-primary text-on-primary hover:bg-primary-hover aria-expanded:bg-primary-hover",
 				secondary: "bg-button text-ink hover:bg-button-hover aria-expanded:bg-button-hover",
-				quiet: "bg-transparent text-label hover:bg-hover hover:text-ink aria-expanded:bg-hover aria-expanded:text-ink",
-				danger: "border-error bg-transparent text-error hover:bg-error/8",
+				quiet: "bg-transparent text-ink hover:bg-hover aria-expanded:bg-hover",
+				danger: "bg-error/14 text-error hover:bg-error/20 dark:bg-error/18 dark:hover:bg-error/26",
 			},
 			size: {
 				xs: "h-6 rounded-sm px-2 text-type-label",

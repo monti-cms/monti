@@ -17,7 +17,7 @@ function SelectTrigger({ size, children, ...props }: SelectPrimitive.Trigger.Pro
 			className={cn(
 				"flex w-full cursor-pointer select-none items-center justify-between gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-field pr-2 pl-2.5 text-left text-ink text-type-body outline-none transition-colors hover:not-focus-visible:bg-field-hover",
 				focusRing,
-				"disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:border-error data-[size=lg]:h-9 data-[size=md]:h-8 data-[size=sm]:h-7 data-[size=lg]:rounded-lg data-[size=sm]:rounded-control-sm data-[size=lg]:pl-3 data-[size=sm]:text-type-menu data-ai:text-ai-text *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+				"disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:bg-error/10 data-[size=lg]:h-9 data-[size=md]:h-8 data-[size=sm]:h-7 data-[size=lg]:rounded-lg data-[size=sm]:rounded-control-sm data-[size=lg]:pl-3 data-[size=sm]:text-type-menu data-ai:text-ai-text *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 dark:aria-invalid:bg-error/15 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
 			)}
 			{...props}
 		>

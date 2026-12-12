@@ -1,0 +1,2 @@
+/* 미리보기 바탕: Monti 테마(토큰 + Tailwind)와 조합 부품의 클래스. 밝은/어두운은 도구 막대가 html의 data-theme를 바꾼다. */
+@import "../styles/theme.css";

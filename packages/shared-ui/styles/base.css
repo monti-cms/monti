@@ -7,14 +7,18 @@
 :where(:root) {
 	--monti-color-warm-0: #ffffff;
 	--monti-color-warm-25: #fbf7f6;
+	--monti-color-warm-35: #fafafa;
 	--monti-color-warm-50: #f9f6f5;
+	--monti-color-warm-60: #f5f5f5;
 	--monti-color-warm-75: #f5f1f1;
 	--monti-color-warm-100: #f1edec;
 	--monti-color-warm-125: #f1ebeb;
 	--monti-color-warm-150: #ede8e7;
 	--monti-color-warm-160: #ebe7e6;
 	--monti-color-warm-175: #e7e1e0;
+	--monti-color-warm-185: #e5e2e0;
 	--monti-color-warm-200: #e3dede;
+	--monti-color-warm-225: #dad6d4;
 	--monti-color-warm-300: #bcb5b5;
 	--monti-color-warm-325: #b9b3b2;
 	--monti-color-warm-400: #aba2a1;
@@ -48,6 +52,14 @@
 	--monti-color-crimson-250: #f39fa5;
 	--monti-color-crimson-300: #e69399;
 	--monti-color-crimson-800: #8f1b39;
+	--monti-color-green-100: #d6f0df;
+	--monti-color-green-300: #4ade80;
+	--monti-color-green-700: #156838;
+	--monti-color-green-900: #1c3527;
+	--monti-color-amber-100: #fbe6c4;
+	--monti-color-amber-300: #fbbf24;
+	--monti-color-amber-700: #9a4e04;
+	--monti-color-amber-900: #3b2b17;
 	--monti-radius-5: 5px;
 	--monti-radius-7: 7px;
 	--monti-radius-8: 8px;

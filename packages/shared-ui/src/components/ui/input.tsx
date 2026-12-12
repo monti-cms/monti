@@ -12,7 +12,7 @@ export const inputVariants = cva(
 	[
 		"w-full min-w-0 border border-transparent bg-field py-1 text-type-body text-ink transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:font-medium file:text-ink placeholder:font-normal placeholder:text-muted hover:not-focus-visible:bg-field-hover",
 		focusRing,
-		"disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:border-error data-ai:text-ai-text",
+		"disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:bg-error/10 dark:aria-invalid:bg-error/15 data-ai:text-ai-text",
 	],
 	{
 		variants: {
