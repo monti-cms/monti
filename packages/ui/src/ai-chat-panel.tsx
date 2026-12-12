@@ -1,7 +1,8 @@
-import { Button, MontiMotion, ThinkingIndicator } from "@monti-cms/shared-ui";
+import { AiMark, MontiMotion, ThinkingIndicator } from "@monti-cms/shared-ui";
 import type { ReactNode } from "react";
 import { ChatItem, ChatThread } from "./chat-thread.tsx";
 import { FloatingPanel } from "./floating-panel.tsx";
+import { focusRing } from "./lib/focus-ring.ts";
 
 export interface AiChatSuggestion {
 	label: string;
@@ -33,15 +34,16 @@ export interface AiChatPanelProps {
 /**
  * Monti AI 대화 패널. 떠 있는 패널(FloatingPanel) 위에 머리 줄(대화 이름 · 버튼 · 닫기), 대화 칸, 보내기 칸이 선다.
  * Monti 표시는 여는 알약 · 빈 대화의 Monti가 맡으므로 머리 줄에는 대화 이름만 둔다.
- * 대화 칸은 패널 본문을 다 채우고 제 안에서 스크롤한다. 빈 대화에서는 가만히 숨 쉬는 Monti와 첫 질문 제안이 가운데 선다.
+ * 대화 칸은 패널 본문을 다 채우고 제 안에서 스크롤한다. 빈 대화에서는 가만히 숨 쉬는 Monti와 인사가 가운데 서고,
+ * 첫 질문 제안 줄들이 보내기 칸 바로 위에 선다.
  */
 export function AiChatPanel({
 	title = "새 대화",
 	headerActions,
 	onClose,
 	empty = false,
-	emptyTitle = "무엇을 도와드릴까요?",
-	emptyDescription,
+	emptyTitle = "안녕하세요, monti예요",
+	emptyDescription = "무엇을 도와드릴까요?",
 	suggestions,
 	thinking = false,
 	thinkingLabel = "생각하는 중",
@@ -54,28 +56,32 @@ export function AiChatPanel({
 			headerActions={headerActions}
 			onClose={onClose}
 			footer={footer}
-			width="lg"
+			width="md"
 			scroll="none"
 		>
 			{empty ? (
-				<div
-					data-slot="ai-chat-empty"
-					className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto p-6 text-center"
-				>
-					<MontiMotion variant="logo" state="idle" size="lg" />
-					<h3 className="m-0 mt-2 text-type-heading">{emptyTitle}</h3>
-					{emptyDescription ? <p className="m-0 text-label text-type-body">{emptyDescription}</p> : null}
+				<div data-slot="ai-chat-empty" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+					<div className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center">
+						<MontiMotion variant="logo" state="idle" size="lg" />
+						<h3 className="m-0 mt-4 text-type-heading">{emptyTitle}</h3>
+						{emptyDescription ? <p className="m-0 text-label text-type-body">{emptyDescription}</p> : null}
+					</div>
 					{suggestions && suggestions.length > 0 ? (
 						<ul
 							data-slot="ai-chat-suggestions"
 							aria-label="이렇게 물어보세요"
-							className="m-0 mt-2 flex list-none flex-wrap justify-center gap-2 p-0"
+							className="m-0 flex list-none flex-col gap-2 px-4 pb-3"
 						>
 							{suggestions.map((suggestion) => (
 								<li key={suggestion.label}>
-									<Button variant="secondary" size="sm" onClick={suggestion.onSelect}>
-										{suggestion.label}
-									</Button>
+									<button
+										type="button"
+										onClick={suggestion.onSelect}
+										className={`flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-surface-0 px-4 text-start font-semibold text-ink text-type-control hover:bg-hover ${focusRing}`}
+									>
+										<AiMark />
+										<span className="truncate">{suggestion.label}</span>
+									</button>
 								</li>
 							))}
 						</ul>

@@ -13,6 +13,8 @@ The AI chat parts follow the shadcn chat components (`message-scroller`, `messag
 - `InlineDiff`: an AI suggestion for the open entry, shown beside the text, with a conflict strip.
 - `MontiLauncher`: the button that opens the panel: a borderless vermilion pill with Monti's eyes (28, 32 or 36px tall, matching the button beside it) and a pending-approval count; with a `label` or `shortcut` it shows them beside the eyes instead.
 - `MontiPet`: the full-body animated Monti as a bare button (no circle or card), floating slightly on hover, with a pending-approval count; an optional corner companion that opens the panel.
+- `SuggestedText`, `SuggestionCard`, `SuggestionDiff`, `SuggestionMessage`, `ChatProposal`, `FieldSuggestion`: inline body proposals (strikethrough + underline + numbered anchor), popover review thread card with follow-up prompt, chat proposal rows and field-level suggestion box.
+- `PrefixInput`, `TagField`, `TagFieldAdd`, `ToggleButton`: small screen controls for prefixed slugs, tag chip editors and neutral pressed topbar toggles.
 
 ```css
 /* app stylesheet: the Monti theme plus the classes these components use */

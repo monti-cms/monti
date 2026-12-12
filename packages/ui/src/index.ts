@@ -29,6 +29,16 @@ export {
 	type CodeBlockProps,
 	CodeBlockTitle,
 } from "./code-block.tsx";
+export {
+	PrefixInput,
+	type PrefixInputProps,
+	TagField,
+	TagFieldAdd,
+	type TagFieldItem,
+	type TagFieldProps,
+	ToggleButton,
+	type ToggleButtonProps,
+} from "./controls.tsx";
 export { ConfirmDialog, type ConfirmDialogProps, Dialog, type DialogProps } from "./dialog.tsx";
 export { EditorTopbar, type EditorTopbarProps } from "./editor-topbar.tsx";
 export { EmptyState, type EmptyStateProps } from "./empty-state.tsx";
@@ -46,6 +56,20 @@ export {
 	type SidebarItemProps,
 	type SidebarProps,
 } from "./sidebar.tsx";
+export {
+	ChatProposal,
+	type ChatProposalProps,
+	FieldSuggestion,
+	type FieldSuggestionProps,
+	SuggestedText,
+	type SuggestedTextProps,
+	SuggestionCard,
+	type SuggestionCardProps,
+	SuggestionDiff,
+	type SuggestionDiffProps,
+	SuggestionMessage,
+	type SuggestionMessageProps,
+} from "./suggestion.tsx";
 export { Toast, type ToastProps } from "./toast.tsx";
 export {
 	ToolApprovalCard,

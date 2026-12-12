@@ -13,6 +13,8 @@ AI 대화 부품은 shadcn의 대화 부품(`message-scroller`, `message`, `bubb
 - `InlineDiff`: 지금 열린 글에 대한 AI 제안을 본문 곁에 보인다. 충돌 띠가 설 수 있다.
 - `MontiLauncher`: 패널을 여닫는 버튼. 테두리 없는 다홍 알약에 Monti의 눈만 서고(곁의 버튼과 같은 28 · 32 · 36px 높이), 기다리는 승인 수가 붙는다. `label`이나 `shortcut`을 주면 눈 옆에 그것이 선다.
 - `MontiPet`: 몸 전체가 움직이는 Monti를 원 · 카드 없이 그대로 세운 버튼. 가리키면 살짝 떠오르고 기다리는 승인 수가 붙는다. 화면 구석에 두고 패널을 여는 선택 부품이다.
+- `SuggestedText`, `SuggestionCard`, `SuggestionDiff`, `SuggestionMessage`, `ChatProposal`, `FieldSuggestion`: 본문 속 AI 제안 표시(취소선 · 밑줄 · 번호), 이어서 요청할 수 있는 제안 팝오버 카드, 대화 속 제안 줄, 입력칸 자리의 제안 상자.
+- `PrefixInput`, `TagField`, `TagFieldAdd`, `ToggleButton`: 앞글이 붙은 주소 칸, 태그 칩 칸, 머리 줄 중립 토글 버튼.
 
 ```css
 /* 앱 스타일시트: Monti 테마와 이 부품들이 쓰는 클래스 */

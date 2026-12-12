@@ -25,8 +25,15 @@ export interface MontiLauncherProps
 const PILL = { sm: "h-7 w-10", md: "h-8 w-11.5", lg: "h-9 w-13" } as const;
 /** 글자가 붙은 모양의 크기. */
 const LABELLED = { sm: "h-7 ps-1 pe-2.5", md: "h-8 ps-1.5 pe-3", lg: "h-9 ps-1.5 pe-3.5" } as const;
-/** 알약 안 눈의 크기. */
-const EYES = { sm: "sm", md: "sm", lg: "md" } as const;
+/**
+ * 눈만 있는 알약 안의 눈 크기: 눈 Lottie(720 정사각)에서 실제 눈은 높이의 절반쯤을 차지하므로,
+ * `ThinkingIndicator`(19px 알약에 28px 눈)와 같은 비율로 알약 높이의 ~1.35배로 채운다.
+ */
+const PILL_EYES = {
+	sm: { size: "md" as const, scale: "scale-[1.32]" },
+	md: { size: "lg" as const, scale: "scale-[0.88]" },
+	lg: { size: "lg" as const, scale: "scale-100" },
+} as const;
 
 /**
  * Monti AI 패널을 여닫는 버튼. 기본은 테두리 없는 다홍 알약 가운데에 Monti 눈만 선다(글자 · 단축키 없음).
@@ -49,7 +56,8 @@ export function MontiLauncher({
 	const labelled = Boolean(label) || keys !== undefined;
 	const shape = labelled
 		? `gap-2 text-ink hover:bg-hover data-active:bg-selected ${LABELLED[size]}`
-		: `justify-center bg-brand-eye hover:brightness-95 active:scale-[0.97] ${PILL[size]}`;
+		: `justify-center bg-primary hover:bg-primary-hover active:scale-[0.97] ${PILL[size]}`;
+	const pillEyes = PILL_EYES[size];
 	return (
 		<button
 			{...rest}
@@ -62,7 +70,15 @@ export function MontiLauncher({
 			onClick={onClick}
 			className={`relative inline-flex flex-none cursor-pointer items-center rounded-full border-0 p-0 font-sans font-semibold text-type-control outline-none transition-[background-color,filter,scale] ${shape} ${focusRing}`}
 		>
-			<MontiMotion variant="eyes" state={state} size={labelled ? "sm" : EYES[size]} />
+			{labelled ? (
+				<MontiMotion variant="eyes" state={state} size="sm" />
+			) : (
+				<span aria-hidden="true" className="flex size-full items-center justify-center overflow-hidden rounded-full">
+					<span className={`flex flex-none items-center justify-center ${pillEyes.scale}`}>
+						<MontiMotion variant="eyes" state={state} size={pillEyes.size} />
+					</span>
+				</span>
+			)}
 			{label ? <span className="whitespace-nowrap">{label}</span> : null}
 			{keys ? (
 				<span data-slot="monti-launcher-shortcut" className="flex items-center gap-0.5">

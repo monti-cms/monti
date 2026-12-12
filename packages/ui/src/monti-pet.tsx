@@ -27,13 +27,13 @@ export function MontiPet({ state = "idle", ariaLabel = "Monti AI 열기", badgeC
 			data-slot="monti-pet"
 			aria-label={count === undefined ? ariaLabel : `${ariaLabel}, ${count}건 승인 대기`}
 			onClick={onClick}
-			className={`relative inline-flex flex-none cursor-pointer rounded-xl border-0 bg-transparent p-0 outline-none transition-transform hover:-translate-y-0.5 active:scale-[0.97] motion-reduce:transition-none ${focusRing}`}
+			className={`relative inline-flex flex-none cursor-pointer select-none rounded-2xl border-0 bg-transparent p-0 outline-none transition-transform hover:-translate-y-0.5 active:scale-[0.97] motion-reduce:transition-none ${focusRing}`}
 		>
-			<MontiMotion variant="logo" state={state} size="md" />
+			<MontiMotion variant="logo" state={state} size="lg" />
 			{count === undefined ? null : (
 				<span
 					data-slot="monti-pet-badge"
-					className="absolute -end-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-sans font-semibold text-on-primary text-type-caption tabular-nums leading-none ring-2 ring-surface-0"
+					className="absolute end-0 top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 font-sans font-semibold text-on-primary text-type-caption tabular-nums leading-none ring-2 ring-surface-0"
 				>
 					{count > 99 ? "99+" : count}
 				</span>

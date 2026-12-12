@@ -24,6 +24,8 @@ export interface ToolApprovalCardProps {
 	items: readonly ToolApprovalItem[];
 	/** 답하기 전에는 `pending`(버튼이 선다), 답한 뒤에는 `approved` · `rejected`(답이 글로 선다). */
 	status?: ToolApprovalStatus;
+	/** 이미 승인된 항목의 id 목록(부분 승인 후 다시 열어도 체크 상태를 유지한다). */
+	approvedIds?: readonly string[];
 	/** 승인한 요청들의 id. */
 	onApprove?: (ids: string[]) => void;
 	/** 거절한 요청들의 id. */
@@ -34,7 +36,13 @@ export interface ToolApprovalCardProps {
  * 도구 승인 카드. 1건은 제목 · 덧말 · 자세히와 `승인` · `거절` 버튼이 바로 선다.
  * 여러 건은 `도구 실행 N건 승인 대기` 접이식 머리 아래에 건마다 체크박스(처음에는 모두 고름)가 서고, `선택 승인 (K)` · `모두 거절`로 한꺼번에 답한다.
  */
-export function ToolApprovalCard({ items, status = "pending", onApprove, onReject }: ToolApprovalCardProps) {
+export function ToolApprovalCard({
+	items,
+	status = "pending",
+	approvedIds,
+	onApprove,
+	onReject,
+}: ToolApprovalCardProps) {
 	const titleId = useId();
 	return (
 		<section
@@ -46,7 +54,14 @@ export function ToolApprovalCard({ items, status = "pending", onApprove, onRejec
 			{items.length === 1 ? (
 				<Single item={items[0] as ToolApprovalItem} titleId={titleId} />
 			) : (
-				<Multi items={items} titleId={titleId} status={status} onApprove={onApprove} onReject={onReject} />
+				<Multi
+					items={items}
+					titleId={titleId}
+					status={status}
+					approvedIds={approvedIds}
+					onApprove={onApprove}
+					onReject={onReject}
+				/>
 			)}
 			{items.length === 1 ? (
 				<Actions status={status}>
@@ -101,11 +116,12 @@ interface MultiProps {
 	items: readonly ToolApprovalItem[];
 	titleId: string;
 	status: ToolApprovalStatus;
+	approvedIds?: readonly string[];
 	onApprove?: (ids: string[]) => void;
 	onReject?: (ids: string[]) => void;
 }
 
-function Multi({ items, titleId, status, onApprove, onReject }: MultiProps) {
+function Multi({ items, titleId, status, approvedIds, onApprove, onReject }: MultiProps) {
 	// 고르지 않은 것만 기억한다: 카드가 열린 뒤에 들어온 요청도 고른 채로 선다.
 	const [unpicked, setUnpicked] = useState<ReadonlySet<string>>(() => new Set());
 	const pick = (id: string, on: boolean) =>
@@ -139,7 +155,11 @@ function Multi({ items, titleId, status, onApprove, onReject }: MultiProps) {
 							<li key={item.id} className="flex min-w-0 items-start gap-2">
 								<Checkbox
 									aria-label={`${item.title} 고르기`}
-									checked={!unpicked.has(item.id)}
+									checked={
+										status === "approved" && approvedIds !== undefined
+											? approvedIds.includes(item.id)
+											: !unpicked.has(item.id)
+									}
 									disabled={status !== "pending"}
 									onCheckedChange={(on) => pick(item.id, on)}
 								/>

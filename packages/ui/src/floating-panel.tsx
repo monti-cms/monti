@@ -2,7 +2,7 @@ import { Button, Icon } from "@monti-cms/shared-ui";
 import { X } from "lucide-react";
 import { type ReactNode, useId } from "react";
 
-const WIDTH = { sm: "w-72", md: "w-80", lg: "w-96" } as const;
+const WIDTH = { sm: "w-72", md: "w-84", lg: "w-96" } as const;
 
 export interface FloatingPanelProps {
 	title?: ReactNode;
@@ -13,7 +13,7 @@ export interface FloatingPanelProps {
 	closeLabel?: string;
 	/** 맨 아래 칸(보내기 입력칸 · 적용 버튼). 구분선 아래에 붙는다. */
 	footer?: ReactNode;
-	/** 너비. sm 288px · md 320px · lg 384px. */
+	/** 너비. sm 288px · md 336px(글 설정 · Monti AI · 파일 상세) · lg 384px. */
 	width?: keyof typeof WIDTH;
 	/**
 	 * 본문 스크롤. `auto`는 본문이 안쪽 여백을 두고 제 안에서 스크롤한다. `none`은 여백도 스크롤도 두지 않아
@@ -70,7 +70,9 @@ export function FloatingPanel({
 				data-slot="floating-panel-body"
 				data-scroll={scroll}
 				className={
-					scroll === "none" ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "min-h-0 flex-1 overflow-y-auto p-4"
+					scroll === "none"
+						? "flex min-h-0 flex-1 flex-col overflow-hidden"
+						: "min-h-0 flex-1 overflow-y-auto overscroll-contain p-4"
 				}
 			>
 				{children}

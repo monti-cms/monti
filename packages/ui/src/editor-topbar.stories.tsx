@@ -45,7 +45,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
 	name: "기본",
 	play: async ({ args, canvas, userEvent }) => {
-		await userEvent.click(canvas.getByRole("button", { name: "목록으로" }));
+		await userEvent.click(canvas.getByRole("button", { name: "글 목록" }));
 		await expect(args.onBack).toHaveBeenCalledOnce();
 	},
 };

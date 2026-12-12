@@ -1,5 +1,5 @@
 import { Icon } from "@monti-cms/shared-ui";
-import { ArrowUp, Square } from "lucide-react";
+import { ArrowUp, FileText, Square } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useState } from "react";
 
 // shadcn/ui(base-nova) input-group으로 지은 보내기 칸(AI Elements의 Prompt Input). 바깥 묶음 하나가 채운 면과 초점 고리를 맡고,
@@ -12,7 +12,7 @@ const GROUP_RING =
 
 /** 칸 안의 둥근 버튼. 고리 대신 바탕으로 초점을 알린다. */
 const GROUP_BUTTON =
-	"inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none transition-colors disabled:pointer-events-none disabled:opacity-40";
+	"inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md outline-none transition-colors disabled:pointer-events-none disabled:opacity-40";
 
 export interface ChatInputProps {
 	/** 바깥에서 글을 쥘 때. 없으면 칸이 스스로 쥐고, 보낸 뒤 비운다. */
@@ -23,6 +23,8 @@ export interface ChatInputProps {
 	onSubmit: (text: string) => void;
 	/** 답이 흘러드는 중이면 보내기 버튼 자리에 멈추기 버튼이 선다. */
 	streaming?: boolean;
+	/** 답이 흘러드는 중에도 다음 메시지를 대기열로 보낼 수 있게 한다. */
+	allowQueue?: boolean;
 	/** 멈추기 버튼을 눌렀을 때. */
 	onStop?: () => void;
 	placeholder?: string;
@@ -32,6 +34,8 @@ export interface ChatInputProps {
 	attachments?: ReactNode;
 	/** 아래 줄 왼쪽 칸: 모델 고르기 · 글 붙이기 같은 버튼. */
 	toolbar?: ReactNode;
+	/** 지금 보고 있는 것(열린 글의 제목이나 맥락 칩). 글 칸 위에 서서 무엇을 두고 묻는지 알린다. */
+	context?: ReactNode;
 	disabled?: boolean;
 	submitLabel?: string;
 	stopLabel?: string;
@@ -47,11 +51,13 @@ export function ChatInput({
 	onValueChange,
 	onSubmit,
 	streaming = false,
+	allowQueue = false,
 	onStop,
-	placeholder = "Monti에게 묻기",
+	placeholder = "monti에게 부탁하기",
 	label = "메시지",
 	attachments,
 	toolbar,
+	context,
 	disabled = false,
 	submitLabel = "보내기",
 	stopLabel = "멈추기",
@@ -67,7 +73,7 @@ export function ChatInput({
 	};
 
 	const submit = () => {
-		if (empty || streaming || disabled) return;
+		if (empty || disabled || (streaming && !allowQueue)) return;
 		onSubmit(text);
 		if (!controlled) setOwn("");
 	};
@@ -91,7 +97,7 @@ export function ChatInput({
 				data-slot="input-group"
 				data-disabled={disabled || undefined}
 				role="group"
-				className={`group/input-group relative flex w-full min-w-0 flex-col rounded-xl bg-field transition-colors hover:not-has-focus-visible:bg-field-hover data-disabled:opacity-40 ${GROUP_RING}`}
+				className={`group/input-group relative flex w-full min-w-0 flex-col rounded-2xl bg-field transition-colors hover:not-has-focus-visible:bg-field-hover data-disabled:opacity-40 ${GROUP_RING}`}
 			>
 				{attachments ? (
 					<div
@@ -99,6 +105,21 @@ export function ChatInput({
 						className="flex min-w-0 gap-2 overflow-x-auto px-2.5 pt-2.5 [scrollbar-width:none] *:flex-none"
 					>
 						{attachments}
+					</div>
+				) : null}
+				{context ? (
+					<div
+						data-slot="chat-input-context"
+						className="flex min-w-0 items-center gap-1.5 px-3 pt-2.5 text-muted text-type-caption"
+					>
+						{typeof context === "string" ? (
+							<>
+								<Icon icon={FileText} size="sm" />
+								<span className="truncate">{context}</span>
+							</>
+						) : (
+							context
+						)}
 					</div>
 				) : null}
 				<textarea
@@ -110,22 +131,34 @@ export function ChatInput({
 					rows={1}
 					onChange={(event) => change(event.target.value)}
 					onKeyDown={onKeyDown}
-					className="field-sizing-content max-h-48 min-h-14 w-full resize-none bg-transparent px-3 pt-2.5 pb-1 text-ink text-type-body outline-none placeholder:text-muted disabled:cursor-not-allowed"
+					className="field-sizing-content max-h-48 min-h-14 w-full min-w-0 resize-none bg-transparent px-3 pt-2 pb-1 text-ink text-type-body outline-none placeholder:font-semibold placeholder:text-muted disabled:cursor-not-allowed"
 				/>
 				<div data-slot="input-group-addon" data-align="block-end" className="flex w-full items-center gap-2 px-2 pb-2">
 					<div data-slot="chat-input-toolbar" className="flex min-w-0 flex-1 items-center gap-1">
 						{toolbar}
 					</div>
 					{streaming ? (
-						<button
-							type="button"
-							data-slot="input-group-button"
-							aria-label={stopLabel}
-							onClick={onStop}
-							className={`${GROUP_BUTTON} bg-button text-ink hover:bg-button-hover focus-visible:bg-button-hover`}
-						>
-							<Square className="size-3.5 fill-current" aria-hidden="true" />
-						</button>
+						<div className="flex items-center gap-1.5">
+							{allowQueue && !empty && !disabled ? (
+								<button
+									type="submit"
+									data-slot="input-group-button"
+									aria-label={submitLabel}
+									className={`${GROUP_BUTTON} bg-primary text-on-primary hover:bg-primary-hover focus-visible:bg-primary-hover`}
+								>
+									<Icon icon={ArrowUp} />
+								</button>
+							) : null}
+							<button
+								type="button"
+								data-slot="input-group-button"
+								aria-label={stopLabel}
+								onClick={onStop}
+								className={`${GROUP_BUTTON} bg-ink text-surface-0 hover:opacity-85 focus-visible:opacity-85`}
+							>
+								<Square className="size-3.5 fill-current" aria-hidden="true" />
+							</button>
+						</div>
 					) : (
 						<button
 							type="submit"
