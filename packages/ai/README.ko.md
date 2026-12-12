@@ -62,4 +62,55 @@ await assistant.settings.update({ keyId: key.id, model: models[0].id });
 - `monti.spec()`의 작업(코어·플러그인 포함) 중 `sensitive: true`와 `exclude`만 제외하고 모두 `<resource>_<action>` 도구로 노출합니다.
 - `read` 작업은 즉시 실행(`"not-applicable"`)합니다.
 - `write`·`effect` 작업은 `tool-approval-request`(`"user-approval"`)로 일시정지해 `ai.messages`에 저장하며, `run({ conversationId, approvals })`로 승인 결정을 먼저 DB에 저장한 뒤 순차 실행(`toolCallConcurrency: 1`)합니다.
-- HTTP 라우트, 세션 쿠키 인증, SSE 전송 계층은 `@monti-cms/ai`에 두지 않으며, 상위 앱이나 프레임워크 어댑터에서 `@monti-cms/http`와 함께 조합합니다.
+- `@monti-cms/ai` 본체(`db/`·`providers/`·`tools/`·`run/`)는 HTTP를 모르도록 유지하며, 프레임워크 중립 Web Standard HTTP·SSE 핸들러는 `@monti-cms/ai/http`, 브라우저 클라이언트는 `@monti-cms/ai/client` subpath로 제공합니다.
+
+## HTTP·SSE 핸들러 (`@monti-cms/ai/http`)
+
+`createAiHttpHandler`는 Web Standard `Request`·`Response`로 AI 엔드포인트를 열고, `monti.session.get`으로 관리자 세션 쿠키를 검증하며(`@monti-cms/http`와 동일한 `"monti_session"` 기본 쿠키 이름·오류 JSON 형식), 엄격한 JSON 스키마와 1 MiB 본문 상한을 적용하고 `request.signal`을 전달하며 `/run`을 AI SDK v7 UI Message SSE로 스트리밍합니다(모든 응답에 `Cache-Control: no-store` 포함):
+
+```ts
+import { createAiHttpHandler } from "@monti-cms/ai/http";
+
+export const aiHandler = createAiHttpHandler({
+	ai: assistant,
+	monti,
+	basePath: "/api/ai", // 기본값; "" 또는 "/"는 루트 기준
+	cookie: { name: "monti_session" }, // 기본값
+});
+```
+
+| 메서드 | 경로 | 호출 | 응답 |
+|---|---|---|---|
+| `GET` | `/settings` | `ai.settings.get()` | `200` JSON |
+| `PATCH` | `/settings` | `ai.settings.update(body)` | `200` JSON |
+| `GET` | `/models?keyId=...` | `ai.models.list({ keyId, signal })` | `200` JSON |
+| `GET` | `/conversations` | `ai.conversations.list()` | `200` JSON |
+| `POST` | `/conversations` | `ai.conversations.create(body)` | `201` JSON |
+| `GET` | `/conversations/:id` | `ai.conversations.get({ id })` | `200` JSON |
+| `DELETE` | `/conversations/:id` | `ai.conversations.delete({ id })` | `204` 빈 응답 |
+| `POST` | `/run` | `ai.run({ ...body, signal })` | `200` SSE (`createUIMessageStreamResponse`) |
+| `POST` | `/complete` | `ai.complete({ ...body, signal })` | `200` JSON |
+
+## 브라우저 클라이언트 (`@monti-cms/ai/client`)
+
+`@monti-cms/ai/client`는 서버 코드나 외부 런타임 패키지를 import하지 않는 브라우저용 클라이언트로, 타입 안전 REST 메서드와 AI SDK v7 `DefaultChatTransport`용 `chatTransportOptions`를 제공합니다:
+
+```ts
+import { createAiClient } from "@monti-cms/ai/client";
+import { DefaultChatTransport } from "ai";
+
+const aiClient = createAiClient({ baseUrl: "/api/ai" });
+
+// 설정, 모델 목록, 대화 CRUD, 단발 생성
+const settings = await aiClient.settings.get();
+const conversation = await aiClient.conversations.create({ title: "초안" });
+const { value } = await aiClient.complete({ prompt: "제목 추천" });
+
+// DefaultChatTransport로 저장형 채팅 및 도구 승인 재개 연결
+const storedTransport = new DefaultChatTransport(
+	aiClient.chatTransportOptions({ conversationId: conversation.id }),
+);
+
+// 에디터 버블용 무상태 임시 채팅 (conversationId 생략)
+const bubbleTransport = new DefaultChatTransport(aiClient.chatTransportOptions());
+```

@@ -1,6 +1,6 @@
 {
 	"$schema": "https://unpkg.com/knip@6/schema.json",
-	"entry": ["src/index.ts"],
+	"entry": ["src/index.ts", "src/http.ts", "src/client.ts"],
 	"project": ["src/**/*.ts"],
 	"include": ["files", "exports", "nsExports", "types", "nsTypes", "enumMembers", "duplicates"]
 }
