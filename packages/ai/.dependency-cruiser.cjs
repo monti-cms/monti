@@ -52,25 +52,19 @@ module.exports = {
 			to: { path: "^src/run/", preCompilationOnly: false },
 		},
 		{
-			name: "client-imports-no-server-runtime",
-			comment: "client/ and src/client.ts never import server layers at runtime.",
+			name: "client-imports-runtime-only-within-client",
+			comment:
+				"client/ and src/client.ts only import client/ at runtime (no other src/ layers or external packages) so browser bundles stay clean.",
 			severity: "error",
 			from: { path: "^src/client(/|\\.ts$)", pathNot: "\\.test\\.ts$" },
-			to: { path: "^src/(db|providers|tools|run|http)(/|\\.ts$)", preCompilationOnly: false },
+			to: { pathNot: "^src/client/", preCompilationOnly: false },
 		},
 		{
 			name: "client-imports-no-db-providers-tools-http",
-			comment: "client/ and src/client.ts never import db/, providers/, tools/, or http/.",
+			comment: "client/ and src/client.ts never import db/, providers/, tools/, or http/ even by type.",
 			severity: "error",
 			from: { path: "^src/client(/|\\.ts$)", pathNot: "\\.test\\.ts$" },
 			to: { path: "^src/(db|providers|tools|http)(/|\\.ts$)" },
-		},
-		{
-			name: "client-imports-no-external-runtime",
-			comment: "client/ and src/client.ts have zero external runtime imports so browser bundles stay clean.",
-			severity: "error",
-			from: { path: "^src/client(/|\\.ts$)", pathNot: "\\.test\\.ts$" },
-			to: { path: "^(?!src/|\\.)", preCompilationOnly: false },
 		},
 		{
 			name: "nobody-imports-root-index",

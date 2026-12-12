@@ -6,7 +6,9 @@
 	"license": "MIT",
 	"type": "module",
 	"exports": {
-		".": "./src/index.ts"
+		".": "./src/index.ts",
+		"./http": "./src/http.ts",
+		"./client": "./src/client.ts"
 	},
 	"scripts": {
 		"lint:deps": "depcruise --config .dependency-cruiser.cjs src",

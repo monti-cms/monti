@@ -62,4 +62,55 @@ await assistant.settings.update({ keyId: key.id, model: models[0].id });
 - All non-sensitive operations in `monti.spec()` (core and plugins) except `exclude` are exposed as `<resource>_<action>` tools.
 - `read` operations execute immediately (`"not-applicable"`).
 - `write` and `effect` operations pause with `tool-approval-request` (`"user-approval"`), save the `approval-requested` state in `ai.messages`, and execute sequentially (`toolCallConcurrency: 1`) only after `run({ conversationId, approvals })` persists the user's decision.
-- HTTP routes, session cookie auth, and SSE framing are intentionally outside `@monti-cms/ai` so your app or framework adapter composes `@monti-cms/ai` and `@monti-cms/http` together.
+- `@monti-cms/ai` core (`db/`·`providers/`·`tools/`·`run/`) stays HTTP-agnostic; mount the Web Standard HTTP/SSE handler from `@monti-cms/ai/http` and connect browsers with `@monti-cms/ai/client`.
+
+## HTTP & SSE Handler (`@monti-cms/ai/http`)
+
+`createAiHttpHandler` exposes all AI endpoints over Web Standard `Request` / `Response`, validates the admin session cookie via `monti.session.get` (same `"monti_session"` default cookie name and error JSON format as `@monti-cms/http`), enforces strict JSON schemas and a 1 MiB body limit, forwards `request.signal`, and streams `/run` as AI SDK v7 UI Message SSE (`Cache-Control: no-store` on every response):
+
+```ts
+import { createAiHttpHandler } from "@monti-cms/ai/http";
+
+export const aiHandler = createAiHttpHandler({
+	ai: assistant,
+	monti,
+	basePath: "/api/ai", // default; "" or "/" mounts at root
+	cookie: { name: "monti_session" }, // default
+});
+```
+
+| Method | Path | Calls | Response |
+|---|---|---|---|
+| `GET` | `/settings` | `ai.settings.get()` | `200` JSON |
+| `PATCH` | `/settings` | `ai.settings.update(body)` | `200` JSON |
+| `GET` | `/models?keyId=...` | `ai.models.list({ keyId, signal })` | `200` JSON |
+| `GET` | `/conversations` | `ai.conversations.list()` | `200` JSON |
+| `POST` | `/conversations` | `ai.conversations.create(body)` | `201` JSON |
+| `GET` | `/conversations/:id` | `ai.conversations.get({ id })` | `200` JSON |
+| `DELETE` | `/conversations/:id` | `ai.conversations.delete({ id })` | `204` empty |
+| `POST` | `/run` | `ai.run({ ...body, signal })` | `200` SSE (`createUIMessageStreamResponse`) |
+| `POST` | `/complete` | `ai.complete({ ...body, signal })` | `200` JSON |
+
+## Browser Client (`@monti-cms/ai/client`)
+
+`@monti-cms/ai/client` has zero runtime dependencies on server code or external packages and provides typed REST calls plus `chatTransportOptions` for AI SDK v7's `DefaultChatTransport`:
+
+```ts
+import { createAiClient } from "@monti-cms/ai/client";
+import { DefaultChatTransport } from "ai";
+
+const aiClient = createAiClient({ baseUrl: "/api/ai" });
+
+// Settings, models, conversations, one-shot completion
+const settings = await aiClient.settings.get();
+const conversation = await aiClient.conversations.create({ title: "Draft" });
+const { value } = await aiClient.complete({ prompt: "Suggest a title" });
+
+// Stored chat (and tool approval resumes) via DefaultChatTransport
+const storedTransport = new DefaultChatTransport(
+	aiClient.chatTransportOptions({ conversationId: conversation.id }),
+);
+
+// Stateless editor bubble chat (no conversationId)
+const bubbleTransport = new DefaultChatTransport(aiClient.chatTransportOptions());
+```
