@@ -1,0 +1,319 @@
+// 관리자 앱(`packages/admin/src`)의 정적 디자인 린트.
+//
+// Tailwind v4 `theme.css`가 기본 팔레트·모서리·그림자를 꺼도, 임의 값(`[...]`), JSX 인라인 `style`, 생 HTML 컨트롤,
+// CSS 생 색상으로 토큰 체계를 우회할 수 있다. 이 가드는 AST와 CSS 스캔으로 그 우회를 막는다.
+//
+//   checkDesignLint(root) → 위반 메시지 목록(빈 배열이면 통과).
+
+import { spawnSync } from "node:child_process";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+
+const ADMIN_SRC = "packages/admin/src";
+const TS_FILE = /\.(?:ts|tsx)$/;
+const IGNORED_PATH = /(?:^|\/)fixtures\/|\.(?:test|spec|browser\.test|stories)\.(?:ts|tsx)$/;
+
+const CLASS_HELPER_CALLS = new Set(["cn", "clsx", "twMerge", "cva"]);
+
+// 구조 크기(`w-`, `max-w-`, `grid-cols-` 등)는 허용하고, 디자인 토큰 영역의 임의 값만 차단한다.
+const BLOCKED_ARBITRARY_PREFIX =
+	/^-?(?:bg|text|border(?:-[trblxyse])?|ring(?:-offset)?|outline|fill|stroke|from|via|to|decoration|accent|caret|divide|placeholder|rounded(?:-[trblse]{1,2})?|shadow|z|leading|tracking|font|p[trblxyse]?|m[trblxyse]?|gap(?:-[xy])?|space-[xy])-\[(.+)\]$/;
+
+const RAW_COLOR_VALUE =
+	/(?:^|[^a-zA-Z0-9_-])(?:#[0-9a-fA-F]{3,8}\b|(?:rgba?|hsla?|oklch|oklab|hwb|lab|lch|color-mix)\s*\()/i;
+const MONTI_VAR_ONLY = /^(?:[a-z-]+:)?var\(\s*--monti-[a-z0-9-]+\s*\)$/;
+
+// JSX `style={{ ... }}`에서 생 리터럴을 금지할 디자인 토큰 속성.
+const BLOCKED_STYLE_PROPS = new Set([
+	"color",
+	"background",
+	"backgroundColor",
+	"borderColor",
+	"borderTopColor",
+	"borderRightColor",
+	"borderBottomColor",
+	"borderLeftColor",
+	"outlineColor",
+	"fill",
+	"stroke",
+	"boxShadow",
+	"margin",
+	"marginTop",
+	"marginRight",
+	"marginBottom",
+	"marginLeft",
+	"marginInline",
+	"marginBlock",
+	"padding",
+	"paddingTop",
+	"paddingRight",
+	"paddingBottom",
+	"paddingLeft",
+	"paddingInline",
+	"paddingBlock",
+	"gap",
+	"rowGap",
+	"columnGap",
+	"fontFamily",
+	"fontSize",
+	"fontWeight",
+	"lineHeight",
+	"letterSpacing",
+	"borderRadius",
+	"zIndex",
+]);
+
+const ALLOWED_STYLE_KEYWORDS = new Set(["", "0", "inherit", "initial", "unset", "transparent", "currentcolor", "none"]);
+
+const RAW_HTML_CONTROLS = new Map([
+	["button", "@monti-cms/ui의 Button(또는 IconButton)"],
+	["input", "@monti-cms/ui의 Input(또는 Checkbox/Switch/SearchInput)"],
+	["select", "@monti-cms/ui의 Select"],
+	["textarea", "@monti-cms/ui의 Textarea"],
+]);
+
+function mainCheckout(root) {
+	const result = spawnSync("git", ["rev-parse", "--git-common-dir"], { cwd: root, encoding: "utf8" });
+	if (result.status !== 0) return undefined;
+	const common = path.resolve(root, result.stdout.trim());
+	return path.basename(common) === ".git" ? path.dirname(common) : common;
+}
+
+function loadTypeScript(root) {
+	const bases = [root, mainCheckout(root), path.dirname(new URL(import.meta.url).pathname)].filter(Boolean);
+	for (const base of bases) {
+		const req = createRequire(path.join(base, "package.json"));
+		try {
+			return req("typescript");
+		} catch {}
+	}
+	throw new Error("TypeScript 모듈을 찾을 수 없습니다.");
+}
+
+function walkFiles(dir, predicate, results = []) {
+	if (!existsSync(dir)) return results;
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const full = path.join(dir, entry.name);
+		if (entry.isDirectory()) {
+			walkFiles(full, predicate, results);
+		} else if (predicate(full)) {
+			results.push(full);
+		}
+	}
+	return results;
+}
+
+/**
+ * Tailwind 변형 접두사(`hover:`, `dark:`, `data-[state=open]:`, `[&>svg]:` 등)를 떼고
+ * 본체 유틸리티만 돌려준다. 괄호 안의 콜론(`bg-[color:var(...)]`)은 자르지 않는다.
+ */
+function stripVariants(token) {
+	let depth = 0;
+	let lastColon = -1;
+	for (let i = 0; i < token.length; i++) {
+		const ch = token[i];
+		if (ch === "[") depth++;
+		else if (ch === "]" && depth > 0) depth--;
+		else if (ch === ":" && depth === 0) lastColon = i;
+	}
+	const base = lastColon >= 0 ? token.slice(lastColon + 1) : token;
+	return base.startsWith("!") ? base.slice(1) : base;
+}
+
+function isMontiVar(value) {
+	return MONTI_VAR_ONLY.test(value.trim());
+}
+
+/** className 문자열에서 디자인 토큰을 우회하는 Tailwind 임의 값을 찾는다. */
+function checkClassString(text, relative, line, problems) {
+	for (const rawToken of text.split(/\s+/)) {
+		if (!rawToken || !rawToken.includes("[")) continue;
+		const base = stripVariants(rawToken);
+		// arbitrary property `[color:#fff]`
+		if (base.startsWith("[") && base.endsWith("]")) {
+			const inner = base.slice(1, -1);
+			if (RAW_COLOR_VALUE.test(inner)) {
+				problems.push(
+					`${relative}:${line}: Tailwind 임의 색상 \`${rawToken}\`을 금지합니다. \`theme.css\`의 Monti 토큰을 사용하세요.`,
+				);
+			}
+			continue;
+		}
+		const match = BLOCKED_ARBITRARY_PREFIX.exec(base);
+		if (!match) continue;
+		const value = match[1];
+		if (isMontiVar(value)) continue;
+		problems.push(
+			`${relative}:${line}: Tailwind 임의 값 \`${rawToken}\`은 디자인 토큰 우회입니다. \`theme.css\` 토큰 또는 표준 Tailwind 스케일을 사용하세요.`,
+		);
+	}
+}
+
+function isClassContext(ts, node) {
+	let current = node.parent;
+	while (current) {
+		if (ts.isJsxAttribute(current)) {
+			const name = ts.isIdentifier(current.name) ? current.name.text : "";
+			return name === "className" || name.endsWith("ClassName");
+		}
+		if (ts.isCallExpression(current) && ts.isIdentifier(current.expression)) {
+			if (CLASS_HELPER_CALLS.has(current.expression.text)) return true;
+		}
+		if (ts.isFunctionLike(current) || ts.isSourceFile(current)) return false;
+		current = current.parent;
+	}
+	return false;
+}
+
+function unwrapExpression(ts, expr) {
+	let cur = expr;
+	while (
+		ts.isParenthesizedExpression(cur) ||
+		ts.isAsExpression(cur) ||
+		ts.isSatisfiesExpression(cur) ||
+		ts.isNonNullExpression(cur)
+	) {
+		cur = cur.expression;
+	}
+	return cur;
+}
+
+function checkInlineStyleObject(ts, obj, sourceFile, relative, problems) {
+	for (const prop of obj.properties) {
+		if (!ts.isPropertyAssignment(prop)) continue;
+		const propName = ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name) ? prop.name.text : undefined;
+		if (!propName || propName.startsWith("--")) continue;
+
+		const init = unwrapExpression(ts, prop.initializer);
+		const line = sourceFile.getLineAndCharacterOfPosition(prop.getStart(sourceFile)).line + 1;
+
+		if (ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init)) {
+			const val = init.text.trim();
+			if (ALLOWED_STYLE_KEYWORDS.has(val.toLowerCase()) || isMontiVar(val)) continue;
+			if (BLOCKED_STYLE_PROPS.has(propName)) {
+				problems.push(
+					`${relative}:${line}: 인라인 style \`${propName}: "${val}"\`을 금지합니다. Monti 토큰 클래스나 \`var(--monti-*)\`를 사용하세요.`,
+				);
+			} else if (RAW_COLOR_VALUE.test(val)) {
+				problems.push(
+					`${relative}:${line}: 인라인 style \`${propName}\`에 생 색상 \`"${val}"\`을 금지합니다. \`var(--monti-*)\`를 사용하세요.`,
+				);
+			}
+			continue;
+		}
+
+		const isNum =
+			ts.isNumericLiteral(init) ||
+			(ts.isPrefixUnaryExpression(init) &&
+				(init.operator === ts.SyntaxKind.MinusToken || init.operator === ts.SyntaxKind.PlusToken) &&
+				ts.isNumericLiteral(init.operand));
+		if (isNum && BLOCKED_STYLE_PROPS.has(propName)) {
+			const rawNum = init.getText(sourceFile);
+			if (Number(rawNum) === 0) continue;
+			problems.push(
+				`${relative}:${line}: 인라인 style \`${propName}: ${rawNum}\`을 금지합니다. Monti 토큰 클래스나 \`var(--monti-*)\`를 사용하세요.`,
+			);
+		}
+	}
+}
+
+function hasFileInputType(ts, attributes) {
+	for (const prop of attributes.properties) {
+		if (!ts.isJsxAttribute(prop)) continue;
+		if (!ts.isIdentifier(prop.name) || prop.name.text !== "type") continue;
+		if (!prop.initializer) continue;
+		if (ts.isStringLiteral(prop.initializer) && prop.initializer.text === "file") return true;
+		if (
+			ts.isJsxExpression(prop.initializer) &&
+			prop.initializer.expression &&
+			ts.isStringLiteral(prop.initializer.expression) &&
+			prop.initializer.expression.text === "file"
+		) {
+			return true;
+		}
+	}
+	return false;
+}
+
+function checkTsFile(ts, file, root, problems) {
+	const relative = path.relative(root, file).split(path.sep).join("/");
+	const text = readFileSync(file, "utf8");
+	const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+	const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
+
+	const visit = (node) => {
+		if (
+			ts.isStringLiteral(node) ||
+			ts.isNoSubstitutionTemplateLiteral(node) ||
+			ts.isTemplateHead(node) ||
+			ts.isTemplateMiddle(node) ||
+			ts.isTemplateTail(node)
+		) {
+			if (isClassContext(ts, node)) {
+				const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
+				checkClassString(node.text, relative, line, problems);
+			}
+		}
+
+		if (
+			ts.isJsxAttribute(node) &&
+			ts.isIdentifier(node.name) &&
+			node.name.text === "style" &&
+			node.initializer &&
+			ts.isJsxExpression(node.initializer) &&
+			node.initializer.expression
+		) {
+			const expr = unwrapExpression(ts, node.initializer.expression);
+			if (ts.isObjectLiteralExpression(expr)) {
+				checkInlineStyleObject(ts, expr, sourceFile, relative, problems);
+			}
+		}
+
+		if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+			const tag = ts.isIdentifier(node.tagName) ? node.tagName.text : "";
+			const replacement = RAW_HTML_CONTROLS.get(tag);
+			if (replacement && !(tag === "input" && hasFileInputType(ts, node.attributes))) {
+				const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
+				problems.push(`${relative}:${line}: 생 HTML \`<${tag}>\` 대신 ${replacement}을 사용하세요.`);
+			}
+		}
+
+		ts.forEachChild(node, visit);
+	};
+
+	visit(sourceFile);
+}
+
+function checkCssFile(file, root, problems) {
+	const relative = path.relative(root, file).split(path.sep).join("/");
+	// 주석 내용은 같은 줄 수를 유지하며 지워 줄 번호가 어긋나지 않게 한다.
+	const stripped = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, (match) => match.replace(/[^\n]/g, " "));
+	const lines = stripped.split("\n");
+	for (let i = 0; i < lines.length; i++) {
+		const line = lines[i];
+		if (!RAW_COLOR_VALUE.test(line)) continue;
+		problems.push(`${relative}:${i + 1}: CSS에 생 색상을 직접 쓰지 마세요. \`var(--monti-*)\` 토큰을 사용하세요.`);
+	}
+}
+
+/** `packages/admin/src`의 정적 디자인 린트를 실행해 위반 목록을 돌려준다. */
+export function checkDesignLint(root) {
+	const adminDir = path.join(root, ADMIN_SRC);
+	if (!existsSync(adminDir)) return [];
+
+	const problems = [];
+	const tsFiles = walkFiles(adminDir, (full) => {
+		const rel = path.relative(adminDir, full).split(path.sep).join("/");
+		return TS_FILE.test(rel) && !IGNORED_PATH.test(rel);
+	});
+	if (tsFiles.length > 0) {
+		const ts = loadTypeScript(root);
+		for (const file of tsFiles) checkTsFile(ts, file, root, problems);
+	}
+
+	const cssFiles = walkFiles(adminDir, (full) => full.endsWith(".css"));
+	for (const file of cssFiles) checkCssFile(file, root, problems);
+
+	return problems;
+}

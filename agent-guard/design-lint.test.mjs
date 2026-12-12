@@ -1,0 +1,134 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, describe, it } from "node:test";
+import { checkDesignLint } from "./design-lint.mjs";
+
+const dirs = [];
+
+function createFixture(files) {
+	const root = mkdtempSync(path.join(tmpdir(), "monti-design-lint-"));
+	dirs.push(root);
+	for (const [rel, content] of Object.entries(files)) {
+		const full = path.join(root, rel);
+		mkdirSync(path.dirname(full), { recursive: true });
+		writeFileSync(full, content, "utf8");
+	}
+	return root;
+}
+
+afterEach(() => {
+	while (dirs.length > 0) rmSync(dirs.pop(), { recursive: true, force: true });
+});
+
+describe("정적 디자인 린트 (packages/admin/src)", () => {
+	it("Monti 토큰 · 표준 스케일 · 구조 크기 · 변형 선택자는 통과한다", () => {
+		const root = createFixture({
+			"packages/admin/src/pages/list/view.tsx": `
+				import { Button, Input } from "@monti-cms/ui";
+				const cls = cn("grid-cols-[240px_1fr] max-w-[680px] min-w-[200px]", "data-[state=open]:bg-hover [&>svg]:size-4");
+				export function View() {
+					return (
+						<div className={cls} style={{ color: "var(--monti-ink)", width: "100%", margin: 0, "--col-w": "240px" }}>
+							<div className="bg-[var(--monti-surface-1)] p-4 text-ink rounded-md" />
+							<input type="file" className="hidden" />
+							<Input />
+							<Button>저장</Button>
+						</div>
+					);
+				}
+			`,
+			"packages/admin/src/shared/ui/custom.css": `
+				/* 주석 속 #ff0000 은 무시한다 */
+				.box { color: var(--monti-ink); background: var(--monti-surface-0); }
+			`,
+		});
+		assert.deepEqual(checkDesignLint(root), []);
+	});
+
+	it("Tailwind 임의 색상 · 간격 · 타이포 · 모서리 · 그림자 · z-index를 차단한다", () => {
+		const root = createFixture({
+			"packages/admin/src/pages/list/bad.tsx": `
+				export function Bad({ active }: { active: boolean }) {
+					const extra = cn("gap-[7px]", active && "shadow-[0_2px_8px_rgba(0,0,0,0.1)]");
+					return (
+						<div className="hover:bg-[#f5f5f5] text-[13px] rounded-[6px] p-[13px] z-[999] [color:#111]">
+							<span className={extra} />
+						</div>
+					);
+				}
+			`,
+		});
+		const problems = checkDesignLint(root);
+		assert.equal(problems.length, 8, problems.join("\n"));
+		assert.ok(problems.some((p) => p.includes("hover:bg-[#f5f5f5]")));
+		assert.ok(problems.some((p) => p.includes("text-[13px]")));
+		assert.ok(problems.some((p) => p.includes("rounded-[6px]")));
+		assert.ok(problems.some((p) => p.includes("p-[13px]")));
+		assert.ok(problems.some((p) => p.includes("z-[999]")));
+		assert.ok(problems.some((p) => p.includes("[color:#111]")));
+		assert.ok(problems.some((p) => p.includes("gap-[7px]")));
+		assert.ok(problems.some((p) => p.includes("shadow-[0_2px_8px_rgba(0,0,0,0.1)]")));
+	});
+
+	it("JSX 인라인 style 생값과 생 색상을 차단한다", () => {
+		const root = createFixture({
+			"packages/admin/src/pages/list/inline.tsx": `
+				export function Inline() {
+					return (
+						<div style={{ color: "#333", padding: 14, borderRadius: "6px", border: "1px solid rgb(0, 0, 0)" }} />
+					);
+				}
+			`,
+		});
+		const problems = checkDesignLint(root);
+		assert.equal(problems.length, 4, problems.join("\n"));
+		assert.ok(problems.some((p) => p.includes("color")));
+		assert.ok(problems.some((p) => p.includes("padding")));
+		assert.ok(problems.some((p) => p.includes("borderRadius")));
+		assert.ok(problems.some((p) => p.includes("border")));
+	});
+
+	it("생 HTML button · input · select · textarea 우회를 차단한다", () => {
+		const root = createFixture({
+			"packages/admin/src/pages/list/raw.tsx": `
+				export function Raw() {
+					return (
+						<div>
+							<button type="button">클릭</button>
+							<input type="text" />
+							<select><option>a</option></select>
+							<textarea />
+						</div>
+					);
+				}
+			`,
+		});
+		const problems = checkDesignLint(root);
+		assert.equal(problems.length, 4, problems.join("\n"));
+		assert.ok(problems.some((p) => p.includes("<button>")));
+		assert.ok(problems.some((p) => p.includes("<input>")));
+		assert.ok(problems.some((p) => p.includes("<select>")));
+		assert.ok(problems.some((p) => p.includes("<textarea>")));
+	});
+
+	it("CSS 파일의 생 색상을 차단한다", () => {
+		const root = createFixture({
+			"packages/admin/src/pages/list/raw.css": `
+				.a { color: #123456; }
+				.b { background: rgba(0, 0, 0, 0.5); }
+			`,
+		});
+		const problems = checkDesignLint(root);
+		assert.equal(problems.length, 2, problems.join("\n"));
+	});
+
+	it("테스트 · 스토리 · 픽스처 파일은 검사에서 제외한다", () => {
+		const root = createFixture({
+			"packages/admin/src/pages/list/list.stories.tsx": `export const S = () => <button className="bg-[#fff]" style={{ padding: 12 }} />;`,
+			"packages/admin/src/fixtures/demo.ts": `export const x = "bg-[#fff]";`,
+		});
+		assert.deepEqual(checkDesignLint(root), []);
+	});
+});
