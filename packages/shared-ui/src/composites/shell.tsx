@@ -157,11 +157,22 @@ export function TopBar({
 	);
 }
 
-export function PageHeader({ title, count, children }: { title: string; count?: number; children?: ReactNode }) {
+export function PageHeader({
+	title,
+	count,
+	children,
+}: {
+	title: string;
+	/** 숫자면 "n편", 글이면 그대로(예: "8개"). */
+	count?: number | string;
+	children?: ReactNode;
+}) {
 	return (
 		<div className="monti-page-header">
 			<h1 className="monti-page-title">{title}</h1>
-			{count === undefined ? null : <span className="monti-page-count">{count}편</span>}
+			{count === undefined ? null : (
+				<span className="monti-page-count">{typeof count === "number" ? `${count}편` : count}</span>
+			)}
 			<span className="monti-topbar-spacer" />
 			{children}
 		</div>

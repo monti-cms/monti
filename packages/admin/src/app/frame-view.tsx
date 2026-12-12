@@ -17,10 +17,10 @@ export type Place =
 	| { kind: "collection"; collection: string; folder?: string }
 	| { kind: "media" | "trash" | "tools" | "settings" };
 
-export type ScreenMode = "system" | "light" | "dark";
+type ScreenMode = "system" | "light" | "dark";
 
 /** 사이드바의 폴더 한 줄(컬렉션 아래, 깊이 1 · 2). */
-export interface FolderRow {
+interface FolderRow {
 	id: string;
 	name: string;
 	depth: 1 | 2;

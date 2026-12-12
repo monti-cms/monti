@@ -1,4 +1,5 @@
 import type { Messages } from "./ko.ts";
+import { enScreens } from "./screens.ts";
 
 export const en: Messages = {
 	ui: {},
@@ -14,6 +15,7 @@ export const en: Messages = {
 	},
 	pages: { media: "Media", trash: "Trash", settings: "Settings", keys: "API keys", entry: "Entry" },
 	placeholder: "This screen is not drawn yet.",
+	screens: enScreens,
 	signIn: {
 		email: "Email",
 		password: "Password",

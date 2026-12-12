@@ -6,7 +6,6 @@ import {
 	Outlet,
 	redirect,
 	useLocation,
-	useParams,
 } from "@tanstack/react-router";
 import { useState } from "react";
 import { useMessages } from "../i18n/i18n.tsx";
@@ -14,6 +13,7 @@ import { PlaceholderView } from "../screens/placeholder/view.tsx";
 import { usePref } from "../settings/prefs.ts";
 import { collectionRows, useFixtures } from "./demo.tsx";
 import { AdminFrameView, type Place } from "./frame-view.tsx";
+import { ListRoute } from "./list-route.tsx";
 import { entrySearch, listSearch, mediaSearch, settingsTab } from "./search.ts";
 
 // 해시 주소의 화면들(plan §3.5). 화면이 아직 없는 곳은 자리(PlaceholderView)만 있다.
@@ -80,11 +80,7 @@ const collection = createRoute({
 	getParentRoute: () => frame,
 	path: "c/$collection",
 	validateSearch: listSearch,
-	component: function CollectionRoute() {
-		const { collection: name } = useParams({ from: "/frame/c/$collection" });
-		const label = useFixtures().schema.collections[name]?.label ?? name;
-		return <Placeholder title={label} />;
-	},
+	component: ListRoute,
 });
 
 const entry = createRoute({

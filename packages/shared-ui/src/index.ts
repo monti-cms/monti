@@ -20,10 +20,16 @@ export {
 	FilterBar,
 	type FilterBarProps,
 	type FilterChip,
+	LocaleList,
+	SortHeader,
+	SplitButton,
+	type SplitButtonProps,
 	StatusLabel,
 	type StatusTone,
 	TableEmpty,
 	type TableEmptyProps,
+	TableFooter,
+	TitleCell,
 } from "./composites/list.tsx";
 export { MontiLogo } from "./composites/logo.tsx";
 export {

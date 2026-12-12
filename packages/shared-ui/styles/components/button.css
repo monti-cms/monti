@@ -117,3 +117,7 @@
 		animation-duration: 2.4s;
 	}
 }
+
+.monti-button[data-variant="primary"][data-icon-only] {
+	color: var(--monti-on-primary);
+}

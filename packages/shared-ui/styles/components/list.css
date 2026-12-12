@@ -143,3 +143,130 @@
 	font-weight: var(--monti-font-weight-600);
 	font-size: var(--monti-text-control-size);
 }
+
+.monti-table .monti-table-actions-head {
+	padding: 0 var(--monti-space-12) 0 var(--monti-space-8);
+	text-align: right;
+}
+
+.monti-table-folder-link {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--monti-space-8);
+	color: var(--monti-ink);
+	font-weight: var(--monti-font-weight-600);
+	text-decoration: none;
+}
+
+.monti-table-folder-link .monti-icon {
+	color: var(--monti-label);
+}
+
+.monti-sort-header {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--monti-space-4);
+	color: var(--monti-ink);
+}
+
+.monti-title-cell {
+	display: flex;
+	align-items: baseline;
+	gap: var(--monti-space-8);
+	min-width: 0;
+}
+
+.monti-title-cell-link {
+	overflow: hidden;
+	color: var(--monti-ink);
+	font-weight: var(--monti-font-weight-600);
+	text-decoration: none;
+	text-overflow: ellipsis;
+}
+
+.monti-title-cell-link:hover {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.monti-title-cell-link[data-untitled] {
+	color: var(--monti-muted);
+	font-weight: var(--monti-font-weight-400);
+}
+
+.monti-title-cell-note {
+	flex: none;
+	color: var(--monti-muted);
+}
+
+.monti-locale-list {
+	color: var(--monti-ink);
+}
+
+.monti-locale-changed {
+	display: inline-block;
+	width: 5px;
+	height: 5px;
+	margin: 0 0 2px 2px;
+	border-radius: 50%;
+	background: var(--monti-status-dot);
+	vertical-align: middle;
+}
+
+.monti-split-button {
+	display: inline-flex;
+	gap: 1px;
+}
+
+.monti-split-button > .monti-button:first-child {
+	border-start-end-radius: 0;
+	border-end-end-radius: 0;
+}
+
+.monti-split-button > .monti-button:last-child {
+	width: 34px;
+	border-start-start-radius: 0;
+	border-end-start-radius: 0;
+}
+
+.monti-table-footer {
+	display: flex;
+	align-items: center;
+	gap: var(--monti-space-12);
+	min-height: 40px;
+	color: var(--monti-label);
+	font-size: var(--monti-text-chip-size);
+}
+
+.monti-table-footer-pager {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--monti-space-4);
+	margin-left: auto;
+	color: var(--monti-ink);
+}
+
+/* 고른 행의 막대: 페이지 칸 아래 가운데에 뜬다. */
+.monti-bulkbar-dock {
+	position: fixed;
+	bottom: var(--monti-space-24);
+	left: calc(50% + 128px);
+	z-index: 20;
+	translate: -50% 0;
+}
+
+.monti-bulkbar-divider {
+	width: 1px;
+	height: 20px;
+	margin: 0 var(--monti-space-4);
+	background: var(--monti-divider);
+}
+
+/* 막대 안의 위험 동작은 테두리 없이 글자만 빨갛다. */
+.monti-bulkbar .monti-button[data-variant="danger"] {
+	box-shadow: none;
+}
+
+.monti-bulkbar .monti-button[data-variant="danger"]:hover {
+	background: var(--monti-hover);
+}
