@@ -25,8 +25,3 @@ export function ConflictSlot(_props: { mine: Entry; latest: Entry }): ReactNode 
 export function MarginSuggestionSlot(_props: { entryId: string; locale: string }): ReactNode {
 	return null;
 }
-
-/** 목록 · 미디어의 날짜 열 자리(`updated_at` · `created_at`). 열의 모양이 정해지면 여기서 그린다. */
-export function DateColumnSlot(_props: { value: Date; label: string }): ReactNode {
-	return null;
-}

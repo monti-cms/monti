@@ -45,6 +45,10 @@
 	max-width: none;
 	padding: 0 var(--monti-space-40) var(--monti-space-40);
 }
+/* 잉크 선이 있는 머리는 위 여백이 없으면 제목이 창 위에 붙는다: 다른 단처럼 위 40px */
+.mt-page-column[data-width="full"]:has(> .mt-page-header[data-layout="ruled"]) {
+	padding-top: var(--monti-space-40);
+}
 @container (max-width: 720px) {
 	.mt-page-column:not([data-width="full"]) {
 		padding-inline: var(--monti-space-16);

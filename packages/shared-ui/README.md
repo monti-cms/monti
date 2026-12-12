@@ -35,7 +35,7 @@ Tokens named `ai-*`, `fg-ai` and `bg-ai-muted` (and any token aliasing them) are
 
 Import `@monti-cms/shared-ui/components.css` once in the app and use semantic component props. Components use Base UI for headless interaction and plain `mt-` CSS backed by the token variables; public APIs do not accept `className` or `style`.
 
-The current base set includes buttons, fields, choices, menus, tabs, popovers, status components, tooltips, layout primitives (Box, Stack, Inline, Grid), semantic text (Text, Heading), icons, and error messages. These components sit alongside the supporting primitives. Storybook lives in this package, and component behavior tests use Vitest with happy-dom.
+The current base set includes buttons, fields, choices, menus, tabs, popovers, status components, tooltips, layout primitives (Box, Stack, Inline, Grid), semantic text (Text, Heading), icons, and error messages. Status components include `EntryStatus` (an entry's draft / published / changed mark and name) and `LocaleCodes` (a list's language cell: as many codes as fit, the rest counted, a dot on changed languages). `SearchBox` can carry a picker chip for where to search (`targets`) and which folders (`scopes`). These components sit alongside the supporting primitives. Storybook lives in this package, and component behavior tests use Vitest with happy-dom.
 
 ## Patterns
 

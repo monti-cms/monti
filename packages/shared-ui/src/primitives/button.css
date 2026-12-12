@@ -77,6 +77,13 @@
 .mt-btn[data-variant="ghost"] {
 	--mt-fg: var(--monti-fg-muted);
 }
+/* 바탕이 없는 ghost는 글자가 가장자리에 더 가깝다(#562): lg · md 10px, xs 8px. sm은 알약과 같은 12px. */
+.mt-btn:is([data-variant="ghost"], [data-variant="ghost-danger"]):is([data-size="lg"], [data-size="md"]) {
+	padding-inline: var(--monti-space-10);
+}
+.mt-btn:is([data-variant="ghost"], [data-variant="ghost-danger"])[data-size="xs"] {
+	padding-inline: var(--monti-space-8);
+}
 .mt-btn:is([data-variant="ghost-danger"], [data-variant="outline-danger"]) {
 	--mt-fg: var(--monti-fg-danger);
 }

@@ -107,12 +107,14 @@ export interface ListFooterProps {
 	children: ReactNode;
 	/** 줄 끝: 쪽 넘기기, 또는 켜진 필터의 말("필터 2개 · 모두 지우기"). */
 	end?: ReactNode;
+	/** `inset`(기본): 행처럼 양 끝 12px 안. `bar`: 표의 가장자리에서 시작하는 48px 한 줄(#564 목록). */
+	layout?: "inset" | "bar";
 }
 
 /** 표 아래 줄: 행처럼 양 끝 12px 안쪽, 표에서 12px 아래. 범위는 시작에, 쪽 넘기기는 끝에 선다. */
-export function ListFooter({ children, end }: ListFooterProps) {
+export function ListFooter({ children, end, layout = "inset" }: ListFooterProps) {
 	return (
-		<div className="mt-list-footer">
+		<div className="mt-list-footer" data-layout={layout}>
 			<div className="mt-list-footer-start">{children}</div>
 			{end !== undefined && <div className="mt-list-footer-end">{end}</div>}
 		</div>

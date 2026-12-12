@@ -25,3 +25,26 @@ export const Pressed: Story = { parameters: forced("active") };
 export const EmptyValue: Story = { args: { value: "" } };
 export const LongValue: Story = { args: { value: "봄 신상품 안내와 배송 교환 환불 규칙을 함께 찾기" } };
 export const FullWidth: Story = { args: { width: "full" } };
+
+const TARGETS = [
+	{ value: "all", label: "전체" },
+	{ value: "title", label: "제목" },
+	{ value: "slug", label: "주소" },
+	{ value: "body", label: "본문" },
+];
+/** 찾을 곳 칩: 맨 위에서는 찾을 곳만, "전체"여도 칩이 선다(고를 길이 늘 있다). */
+export const Targets: Story = { args: { targets: TARGETS, target: "all", pickerLabel: "찾을 곳" } };
+export const TargetPicked: Story = { args: { targets: TARGETS, target: "title", pickerLabel: "찾을 곳" } };
+/** 폴더 안: 칩이 폴더를 말하고, 찾을 곳이 "전체"가 아니면 뒤에 붙인다. */
+export const InFolder: Story = {
+	args: {
+		targets: TARGETS,
+		target: "title",
+		scopes: [
+			{ value: "folder", label: "시리즈 원고" },
+			{ value: "all", label: "모든 폴더" },
+		],
+		scope: "folder",
+		pickerLabel: "찾을 곳",
+	},
+};

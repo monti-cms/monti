@@ -81,6 +81,10 @@
 	display: inline-flex;
 	margin-inline-start: calc(var(--monti-space-4) - var(--monti-space-8));
 }
+/* 어시스턴트가 없는 사이트: 빈 자리가 끝 선을 밀지 않는다 */
+.mt-page-header-assistant:empty {
+	display: none;
+}
 
 /* 폴더까지의 길: 제목 크기, 위 폴더는 흐린 잉크, "/" 좌우 10px */
 .mt-page-path {

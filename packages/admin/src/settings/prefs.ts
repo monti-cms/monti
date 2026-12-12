@@ -24,6 +24,20 @@ const PREFS = {
 		}),
 		fallback: { pageSize: 50, mediaLayout: "grid" },
 	},
+	/**
+	 * 글 목록의 열(컬렉션마다): 보이는 열의 차례(`null`이면 기본: 상태 · 제목 · 관계 필드마다 한 열 · 언어 · 수정한 날)와
+	 * 끌어 바꾼 너비(px, 60–480).
+	 */
+	listColumns: {
+		schema: z.record(
+			z.string().min(1),
+			z.object({
+				shown: z.array(z.string().min(1)).max(100).nullable(),
+				widths: z.record(z.string().min(1), z.number().int().min(60).max(480)),
+			}),
+		),
+		fallback: {},
+	},
 	/** 편집기 도구: 서식 막대와 / 블록 메뉴의 차례와 숨김. */
 	editorTools: {
 		schema: z.object({ formatBar: toolOrder, blockMenu: toolOrder }),

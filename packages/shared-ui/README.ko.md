@@ -35,7 +35,7 @@ cssVar("bg-page"); // "var(--monti-bg-page)"
 
 앱에서 `@monti-cms/shared-ui/components.css`를 한 번 가져오고 의미를 담은 부품 속성을 쓴다. 머리 없는 상호작용은 Base UI로 처리하고, 일반 `mt-` CSS는 토큰 변수만 쓴다. 공개 API는 `className`이나 `style`을 받지 않는다.
 
-현재 기본 부품에는 버튼, 필드, 선택 컨트롤, 메뉴, 탭, 팝오버, 상태 부품, 툴팁, 배치 부품(Box, Stack, Inline, Grid), 의미 글자(Text, Heading), 아이콘, 오류 메시지와 이들을 받치는 작은 부품이 있다. Storybook과 happy-dom을 쓰는 Vitest 동작 테스트도 이 패키지에 있다.
+현재 기본 부품에는 버튼, 필드, 선택 컨트롤, 메뉴, 탭, 팝오버, 상태 부품, 툴팁, 배치 부품(Box, Stack, Inline, Grid), 의미 글자(Text, Heading), 아이콘, 오류 메시지와 이들을 받치는 작은 부품이 있다. 상태 부품에는 `EntryStatus`(글의 초안 · 발행됨 · 바뀜 표시와 이름)와 `LocaleCodes`(목록의 언어 칸: 들어가는 만큼 코드를 적고 나머지는 세며, 바뀐 언어에 점)가 있다. `SearchBox`는 찾을 곳(`targets`)과 폴더(`scopes`)를 고르는 칩을 앞에 둘 수 있다. Storybook과 happy-dom을 쓰는 Vitest 동작 테스트도 이 패키지에 있다.
 
 ## 패턴
 

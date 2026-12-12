@@ -236,6 +236,38 @@
 	background: var(--monti-bg-muted);
 	color: var(--monti-fg-default);
 }
+.mt-search[data-picker] {
+	padding-inline-start: var(--monti-space-4);
+}
+/* 찾을 곳 칩: 알약 안 24px 알약(종이 바탕), 지금 고른 것과 캐럿. */
+.mt-search-picker {
+	display: inline-flex;
+	flex: 0 0 auto;
+	max-width: 160px;
+	min-width: 0;
+	height: var(--monti-height-control-xs);
+	box-sizing: border-box;
+	align-items: center;
+	gap: var(--monti-space-2);
+	margin: 0;
+	padding-inline: var(--monti-space-10) var(--monti-space-8);
+	border: 0;
+	border-radius: var(--monti-radius-full);
+	background: var(--monti-bg-page);
+	color: var(--monti-fg-default);
+	font-family: inherit;
+	font-size: var(--monti-text-note-size);
+	line-height: var(--monti-text-note-line);
+	cursor: pointer;
+}
+.mt-search-picker:hover {
+	background: var(--monti-bg-selected);
+}
+/* 알약 안의 조각이라 고리는 안쪽이다 */
+.mt-search-picker:focus-visible {
+	outline: var(--mt-ring);
+	outline-offset: var(--mt-ring-inset);
+}
 .mt-search[data-width="full"] {
 	width: 100%;
 }

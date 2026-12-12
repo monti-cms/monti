@@ -1,4 +1,4 @@
-import { Box, TooltipProvider } from "@monti-cms/shared-ui";
+import { Box, Toaster, TooltipProvider } from "@monti-cms/shared-ui";
 import { RouterProvider } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { scenarioOf } from "../fixtures/scenarios.ts";
@@ -40,6 +40,7 @@ export function MontiAdmin() {
 							<RouterProvider router={router} />
 						</Box>
 					</FixturesProvider>
+					<Toaster />
 				</TooltipProvider>
 			</I18nProvider>
 		</div>

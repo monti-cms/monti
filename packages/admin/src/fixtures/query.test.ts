@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countByCollection, filterEntries, pageOf } from "./query.ts";
+import { countByCollection, filterEntries, folderPath, folderSubtree, pageOf, sortEntries, titleOf } from "./query.ts";
 import { fixturesOf, scenarioOf } from "./scenarios.ts";
 
 const { entries } = fixturesOf("default");
@@ -21,6 +21,37 @@ describe("데모 도우미", () => {
 		expect(filterEntries(entries, { q: "  " })).toHaveLength(entries.length);
 	});
 
+	it("찾을 곳 · 관계 · 수정한 날 · 하위 폴더로 거른다", () => {
+		const { folders } = fixturesOf("default");
+		expect(filterEntries(entries, { q: "post-1", in: "title" })).toEqual([]);
+		expect(filterEntries(entries, { q: "post-12", in: "slug" })).toHaveLength(1);
+		expect(filterEntries(entries, { q: "인용한 말", in: "body" }).map(titleOf)).toEqual(["Monti를 시작하며"]);
+		const tag = entries.find((e) => e.collection === "tags")?.id ?? "";
+		expect(filterEntries(entries, { rel: { tags: tag } }).every((e) => (e.fields.tags as string[]).includes(tag))).toBe(
+			true,
+		);
+		const from = new Date(Date.UTC(2026, 11, 10));
+		expect(filterEntries(entries, { from }).every((e) => e.updated_at >= from)).toBe(true);
+		const guide = folders[0].id;
+		expect(folderSubtree(folders, guide)).toEqual(new Set([guide, folders[1].id]));
+		expect(filterEntries(entries, { folders: folderSubtree(folders, guide) })).toHaveLength(6);
+		expect(folderPath(folders, folders[1].id).map((f) => f.name)).toEqual(["안내", "국내"]);
+	});
+
+	it("정렬: 값이 없는 글은 방향과 상관없이 맨 뒤다", () => {
+		const posts = filterEntries(entries, { collection: "posts" });
+		for (const order of ["asc", "desc"] as const) {
+			const sorted = sortEntries(posts, "published_at", order, "ko");
+			const firstDraft = sorted.findIndex((e) => e.published_at === null);
+			expect(sorted.slice(firstDraft).every((e) => e.published_at === null)).toBe(true);
+		}
+		const newest = sortEntries(posts, "updated_at", "desc", "ko");
+		expect(newest[0].updated_at >= newest[1].updated_at).toBe(true);
+		// 제목은 관리자 화면 언어의 순서: 한국어에서는 한글이 먼저, 영어에서는 라틴 글자가 먼저다.
+		expect(sortEntries(posts, "title", "asc", "ko").map(titleOf)[0]).toBe("각주 달기");
+		expect(sortEntries(posts, "title", "asc", "en").map(titleOf)[0]).toBe("API 키 넣기");
+	});
+
 	it("한 쪽을 자르고 전체 수와 쪽 수를 센다", () => {
 		const posts = filterEntries(fixturesOf("extreme").entries, { collection: "posts" });
 		expect(pageOf(posts, 2, 50).items[0]).toBe(posts[50]);
@@ -39,6 +70,16 @@ describe("데모 도우미", () => {
 			"extreme",
 			"default",
 			"default",
+		]);
+	});
+
+	it("사이드바 아이콘: 태그 · 사람은 제 아이콘, 나머지는 문서", async () => {
+		const { collectionRows } = await import("../app/demo.tsx");
+		const rows = collectionRows(fixturesOf("default"));
+		expect(rows.map((row) => [row.name, row.icon])).toEqual([
+			["posts", "document"],
+			["tags", "tag"],
+			["people", "person"],
 		]);
 	});
 
