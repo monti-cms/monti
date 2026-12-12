@@ -1,9 +1,9 @@
-import { Menu as BaseMenu } from "@base-ui/react/menu";
 import { ChevronDown } from "lucide-react";
 import type { MouseEventHandler, ReactNode } from "react";
-import { Button } from "./button.tsx";
+import { Button } from "../components/ui/button.tsx";
+import { ButtonGroup, ButtonGroupSeparator } from "../components/ui/button-group.tsx";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "../components/ui/dropdown-menu.tsx";
 import { Icon } from "./icon.tsx";
-import { MenuPopup } from "./menu.tsx";
 
 export interface SplitButtonProps {
 	/** 왼쪽 기본 실행의 이름. 누르면 바로 실행된다. */
@@ -16,22 +16,26 @@ export interface SplitButtonProps {
 	disabled?: boolean;
 }
 
-/** 기본 실행과 다른 방법 메뉴를 한 덩어리로 묶은 주요 버튼(`+ 새 글 | ∨`). 높이는 lg(36px)다. */
+/**
+ * 기본 실행과 다른 방법 메뉴를 한 덩어리로 묶은 주요 버튼(`+ 새 글 | ∨`). 높이는 lg(36px)다.
+ * shadcn의 ButtonGroup이 맞닿는 모서리를 펴고, 사이의 선은 구분선 요소라 메뉴가 열려도 사라지지 않는다.
+ */
 export function SplitButton({ children, onClick, menu, menuLabel, disabled }: SplitButtonProps) {
 	return (
-		<span className="monti-split">
+		<ButtonGroup>
 			<Button variant="primary" size="lg" onClick={onClick} disabled={disabled}>
 				{children}
 			</Button>
-			<BaseMenu.Root>
-				<BaseMenu.Trigger
+			<ButtonGroupSeparator />
+			<DropdownMenu>
+				<DropdownMenuTrigger
 					disabled={disabled}
 					render={<Button variant="primary" size="lg" iconOnly aria-label={menuLabel} />}
 				>
 					<Icon icon={ChevronDown} />
-				</BaseMenu.Trigger>
-				<MenuPopup align="end">{menu}</MenuPopup>
-			</BaseMenu.Root>
-		</span>
+				</DropdownMenuTrigger>
+				<DropdownMenuContent align="end">{menu}</DropdownMenuContent>
+			</DropdownMenu>
+		</ButtonGroup>
 	);
 }

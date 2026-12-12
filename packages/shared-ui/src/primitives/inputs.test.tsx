@@ -12,24 +12,24 @@ describe("Button", () => {
 
 	it("loading이면 돌고 있는 표시가 서고 눌리지 않는다", () => {
 		const html = renderToStaticMarkup(<Button loading>저장</Button>);
-		expect(html).toContain("monti-spinner");
-		expect(html).toContain("disabled");
+		expect(html).toContain('data-slot="spinner"');
+		expect(html).toContain('disabled=""');
 		expect(html).toContain('aria-busy="true"');
 	});
 
 	it("아이콘만 있는 버튼은 표시를 단다", () => {
-		expect(renderToStaticMarkup(<Button iconOnly aria-label="설정" />)).toContain("data-icon-only");
+		expect(renderToStaticMarkup(<Button iconOnly aria-label="설정" />)).toContain('data-icon-only="true"');
 	});
 });
 
 describe("Input, Textarea", () => {
 	it("ai이면 data-ai가 붙는다", () => {
-		expect(renderToStaticMarkup(<Input ai defaultValue="a" />)).toContain("data-ai");
-		expect(renderToStaticMarkup(<Textarea ai />)).toContain("data-ai");
+		expect(renderToStaticMarkup(<Input ai defaultValue="a" />)).toContain('data-ai="true"');
+		expect(renderToStaticMarkup(<Textarea ai />)).toContain('data-ai="true"');
 	});
 
 	it("ai가 아니면 붙지 않는다", () => {
-		expect(renderToStaticMarkup(<Input defaultValue="a" />)).not.toContain("data-ai");
+		expect(renderToStaticMarkup(<Input defaultValue="a" />)).not.toContain('data-ai="true"');
 	});
 });
 

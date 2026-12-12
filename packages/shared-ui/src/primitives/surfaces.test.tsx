@@ -17,12 +17,12 @@ describe("Card", () => {
 describe("Chip", () => {
 	it("ai이면 말랑별이 앞에 선다", () => {
 		const html = renderToStaticMarkup(<Chip ai>값</Chip>);
-		expect(html.indexOf("monti-ai-mark")).toBeGreaterThan(-1);
-		expect(html.indexOf("monti-ai-mark")).toBeLessThan(html.indexOf("값"));
+		expect(html.indexOf('data-slot="ai-mark"')).toBeGreaterThan(-1);
+		expect(html.indexOf('data-slot="ai-mark"')).toBeLessThan(html.indexOf("값"));
 	});
 
 	it("ai가 아니면 말랑별이 없다", () => {
-		expect(renderToStaticMarkup(<Chip>값</Chip>)).not.toContain("monti-ai-mark");
+		expect(renderToStaticMarkup(<Chip>값</Chip>)).not.toContain('data-slot="ai-mark"');
 	});
 
 	it("onRemove가 있으면 지우기 버튼이 선다", () => {
@@ -36,11 +36,13 @@ describe("AI가 바꾼 값", () => {
 			renderToStaticMarkup(<Checkbox label="공개" ai />),
 			renderToStaticMarkup(<Switch label="공개" ai />),
 		]) {
-			expect(html.indexOf("monti-ai-mark")).toBeGreaterThan(html.indexOf("공개"));
+			expect(html.indexOf('data-slot="ai-mark"')).toBeGreaterThan(html.indexOf("공개"));
 		}
 	});
 
 	it("AiText는 값 글자만 감싼다", () => {
-		expect(renderToStaticMarkup(<AiText>값</AiText>)).toBe('<span class="monti-ai-text" data-ai="true">값</span>');
+		expect(renderToStaticMarkup(<AiText>값</AiText>)).toBe(
+			'<span data-slot="ai-text" data-ai="true" class="text-ai-text">값</span>',
+		);
 	});
 });

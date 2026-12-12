@@ -1,0 +1,44 @@
+import { Field as FieldPrimitive } from "@base-ui/react/field";
+import type { ReactNode } from "react";
+
+// shadcn/ui(base-nova) field의 세로 배치(Field · FieldLabel · FieldDescription · FieldError).
+// shadcn은 맨 요소를 쓰지만, 여기서는 Base UI Field 부품으로 그려 라벨과 칸이 저절로 이어지고 오류가 칸의 aria-invalid로 옮겨 간다.
+
+export interface FieldProps {
+	label?: ReactNode;
+	help?: ReactNode;
+	/** 오류 문구. 있으면 칸 테두리가 오류 색이 된다. */
+	error?: ReactNode;
+	children: ReactNode;
+}
+
+/** 라벨, 칸, 도움말 문구를 묶는다. 칸은 안에 Input, Textarea, Select를 넣는다. */
+export function Field({ label, help, error, children }: FieldProps) {
+	return (
+		<FieldPrimitive.Root
+			data-slot="field"
+			data-orientation="vertical"
+			invalid={Boolean(error)}
+			className="group/field flex w-full min-w-0 flex-col gap-1.5"
+		>
+			{label ? (
+				<FieldPrimitive.Label
+					data-slot="field-label"
+					className="flex w-fit select-none items-center gap-2 text-label text-type-label group-data-disabled/field:opacity-40"
+				>
+					{label}
+				</FieldPrimitive.Label>
+			) : null}
+			{children}
+			{error ? (
+				<FieldPrimitive.Error data-slot="field-error" match className="text-error text-type-caption">
+					{error}
+				</FieldPrimitive.Error>
+			) : help ? (
+				<FieldPrimitive.Description data-slot="field-description" className="text-label text-type-caption">
+					{help}
+				</FieldPrimitive.Description>
+			) : null}
+		</FieldPrimitive.Root>
+	);
+}

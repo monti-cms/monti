@@ -4,6 +4,8 @@ import {
 	Button,
 	Kbd,
 	MenuItem,
+	MontiEyes,
+	MontiLogo,
 	Popover,
 	ProgressBar,
 	SecretInput,
@@ -34,7 +36,7 @@ describe("SecretInput", () => {
 	});
 
 	it("ai이면 칸에 data-ai가 붙는다", () => {
-		expect(renderToStaticMarkup(<SecretInput ai />)).toContain("data-ai");
+		expect(renderToStaticMarkup(<SecretInput ai />)).toContain('data-ai="true"');
 	});
 });
 
@@ -88,5 +90,29 @@ describe("Popover", () => {
 		);
 		expect(html).toContain('aria-expanded="false"');
 		expect(html).not.toContain("내용");
+	});
+});
+
+describe("MontiLogo", () => {
+	it("이름이 없으면 장식으로 숨기고, 크기마다 원본 비율의 높이로 선다", () => {
+		const html = renderToStaticMarkup(<MontiLogo size="sm" />);
+		expect(html).toContain('aria-hidden="true"');
+		expect(html).toContain('height="20"');
+		expect(html).toContain('width="33.1"');
+	});
+
+	it("이름이 있으면 img로 서고 title을 단다", () => {
+		const html = renderToStaticMarkup(<MontiLogo label="Monti" />);
+		expect(html).toContain('role="img"');
+		expect(html).toContain("<title>Monti</title>");
+	});
+});
+
+describe("MontiEyes", () => {
+	it("다홍 원 위에 두 눈을 정사각으로 그린다", () => {
+		const html = renderToStaticMarkup(<MontiEyes size="lg" />);
+		expect(html).toContain('width="48"');
+		expect(html).toContain('height="48"');
+		expect(html).toContain('fill="var(--monti-brand-eye)"');
 	});
 });

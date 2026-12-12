@@ -8,7 +8,7 @@ describe("Checkbox", () => {
 	});
 
 	it("켜짐 상태를 표시한다", () => {
-		expect(renderToStaticMarkup(<Checkbox label="a" defaultChecked />)).toContain("data-checked");
+		expect(renderToStaticMarkup(<Checkbox label="a" defaultChecked />)).toContain('data-checked=""');
 	});
 });
 
@@ -42,7 +42,7 @@ describe("Tabs", () => {
 				<TabPanel value="a">내용</TabPanel>
 			</Tabs>,
 		);
-		expect(html).toContain("monti-tab-count");
+		expect(html).toContain('data-slot="tab-count"');
 		expect(html).toContain("내용");
 	});
 });

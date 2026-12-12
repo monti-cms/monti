@@ -1,0 +1,140 @@
+import { Select as SelectPrimitive } from "@base-ui/react/select";
+import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { cn, focusRing } from "../../lib/utils.ts";
+import type { FieldSize } from "./input.tsx";
+
+// shadcn/ui(base-nova) select(SelectTrigger · SelectContent · SelectItem)와 그 위의 Monti Select(보기 목록 API).
+
+const popupAnimation =
+	"duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
+
+function SelectTrigger({ size, children, ...props }: SelectPrimitive.Trigger.Props & { size: FieldSize }) {
+	return (
+		<SelectPrimitive.Trigger
+			data-slot="select-trigger"
+			data-size={size}
+			className={cn(
+				"flex w-full cursor-pointer select-none items-center justify-between gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-field pr-2 pl-2.5 text-left text-ink text-type-body outline-none transition-colors hover:not-focus-visible:bg-field-hover",
+				focusRing,
+				"disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:border-error data-[size=lg]:h-9 data-[size=md]:h-8 data-[size=sm]:h-7 data-[size=lg]:rounded-lg data-[size=sm]:rounded-control-sm data-[size=lg]:pl-3 data-[size=sm]:text-type-menu data-ai:text-ai-text *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+			)}
+			{...props}
+		>
+			{children}
+			<SelectPrimitive.Icon
+				render={<ChevronDownIcon className="pointer-events-none size-4 text-label" strokeWidth={1.75} />}
+			/>
+		</SelectPrimitive.Trigger>
+	);
+}
+
+function SelectContent({ children }: { children: ReactNode }) {
+	return (
+		<SelectPrimitive.Portal>
+			<SelectPrimitive.Positioner sideOffset={6} alignItemWithTrigger={false} className="isolate z-50">
+				<SelectPrimitive.Popup
+					data-slot="select-content"
+					data-monti-level="2"
+					className={cn(
+						"relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-45 origin-(--transform-origin) overflow-y-auto overflow-x-hidden rounded-xl border border-border bg-surface-2 p-1.5 font-sans text-ink text-type-menu shadow-2 outline-none",
+						popupAnimation,
+					)}
+				>
+					<SelectPrimitive.ScrollUpArrow
+						data-slot="select-scroll-up-button"
+						className="top-0 z-10 flex w-full cursor-default items-center justify-center bg-surface-2 py-1 [&_svg:not([class*='size-'])]:size-4"
+					>
+						<ChevronUpIcon strokeWidth={1.75} />
+					</SelectPrimitive.ScrollUpArrow>
+					<SelectPrimitive.List>{children}</SelectPrimitive.List>
+					<SelectPrimitive.ScrollDownArrow
+						data-slot="select-scroll-down-button"
+						className="bottom-0 z-10 flex w-full cursor-default items-center justify-center bg-surface-2 py-1 [&_svg:not([class*='size-'])]:size-4"
+					>
+						<ChevronDownIcon strokeWidth={1.75} />
+					</SelectPrimitive.ScrollDownArrow>
+				</SelectPrimitive.Popup>
+			</SelectPrimitive.Positioner>
+		</SelectPrimitive.Portal>
+	);
+}
+
+function SelectItem({ children, ...props }: SelectPrimitive.Item.Props) {
+	return (
+		<SelectPrimitive.Item
+			data-slot="select-item"
+			className="relative flex h-8 w-full cursor-pointer select-none items-center gap-2 rounded-sm pr-8 pl-2 outline-hidden data-disabled:pointer-events-none data-highlighted:bg-button data-disabled:opacity-40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0"
+			{...props}
+		>
+			<SelectPrimitive.ItemText className="flex flex-1 shrink-0 gap-2 whitespace-nowrap">
+				{children}
+			</SelectPrimitive.ItemText>
+			<SelectPrimitive.ItemIndicator
+				render={
+					<span className="pointer-events-none absolute right-2 flex size-4 items-center justify-center text-label" />
+				}
+			>
+				<CheckIcon className="pointer-events-none size-3.5" strokeWidth={1.75} />
+			</SelectPrimitive.ItemIndicator>
+		</SelectPrimitive.Item>
+	);
+}
+
+export interface SelectOption {
+	value: string;
+	label: string;
+}
+
+export interface SelectProps {
+	options: readonly SelectOption[];
+	value?: string | null;
+	defaultValue?: string | null;
+	onValueChange?: (value: string) => void;
+	placeholder?: ReactNode;
+	size?: FieldSize;
+	disabled?: boolean;
+	/** AI가 고른 값이면 값 글자가 AI 색이 된다. */
+	ai?: boolean;
+	invalid?: boolean;
+	"aria-label"?: string;
+}
+
+/** 목록에서 하나를 고른다. 접힌 쪽 끝에 Lucide 쐐기 아이콘이 선다. */
+export function Select({ options, placeholder, size = "md", ai, invalid, onValueChange, ...rest }: SelectProps) {
+	return (
+		<SelectPrimitive.Root
+			items={options as SelectOption[]}
+			onValueChange={(next) => {
+				if (typeof next === "string") onValueChange?.(next);
+			}}
+			disabled={rest.disabled}
+			value={rest.value}
+			defaultValue={rest.defaultValue}
+		>
+			<SelectTrigger
+				size={size}
+				data-ai={ai || undefined}
+				aria-invalid={invalid || undefined}
+				aria-label={rest["aria-label"]}
+			>
+				<SelectPrimitive.Value data-slot="select-value" className="flex flex-1 text-left">
+					{(selected: string | null) =>
+						selected ? (
+							(options.find((option) => option.value === selected)?.label ?? selected)
+						) : (
+							<span className="text-muted">{placeholder}</span>
+						)
+					}
+				</SelectPrimitive.Value>
+			</SelectTrigger>
+			<SelectContent>
+				{options.map((option) => (
+					<SelectItem key={option.value} value={option.value}>
+						{option.label}
+					</SelectItem>
+				))}
+			</SelectContent>
+		</SelectPrimitive.Root>
+	);
+}

@@ -5,18 +5,20 @@
  */
 
 @import "./tokens.css";
-@import "tailwindcss/theme.css" layer(theme) prefix(monti);
-@import "tailwindcss/utilities.css" layer(utilities) prefix(monti);
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* 이 테마를 가져오는 쪽(packages/ui, admin)도 shared-ui 부품의 클래스를 만들도록 소스를 함께 훑는다. */
+@source "../src";
+
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
-	/* 기본 Tailwind 네임스페이스를 비활성화해 Monti 토큰 밖의 값을 쓰지 못하게 막는다. */
+	/* 기본 팔레트·모서리·그림자를 끄고 Monti 토큰만 노출한다. 간격·글자 크기·굵기는 Tailwind 기본을 쓴다. */
 	--color-*: initial;
 	--radius-*: initial;
 	--shadow-*: initial;
-	--text-*: initial;
-	--font-*: initial;
-	--spacing-*: initial;
+	--font-serif: initial;
 
 	/* 색상 */
 	--color-transparent: transparent;
@@ -50,6 +52,7 @@
 	--color-chip-hover: var(--monti-chip-hover);
 	--color-segment-active: var(--monti-segment-active);
 	--color-ai-text: var(--monti-ai-text);
+	--color-focus: var(--monti-focus);
 
 	/* 모서리 */
 	--radius-xs: var(--monti-radius-xs);
@@ -62,13 +65,11 @@
 	--radius-3xl: var(--monti-radius-3xl);
 	--radius-full: var(--monti-radius-full);
 
-	/* 그림자 · 포커스 고리 */
-	--shadow-none: none;
+	/* 그림자 */
 	--shadow-1: var(--monti-shadow-1);
 	--shadow-2: var(--monti-shadow-2);
-	--shadow-focus: var(--monti-focus-ring);
 
-	/* 글꼴 · 크기 (색상 토큰 --color-label/--color-chip과 충돌하지 않게 type-* 접두사를 쓴다) */
+	/* 글꼴 · Monti 글자 단계 (색상 토큰 --color-label/--color-chip과 겹치지 않게 type-* 접두사를 쓴다) */
 	--font-sans: var(--monti-font-sans);
 	--font-mono: var(--monti-font-mono);
 	--text-type-title: var(--monti-text-title-size);
@@ -95,34 +96,14 @@
 	--text-type-caption: var(--monti-text-caption-size);
 	--text-type-caption--line-height: var(--monti-text-caption-line);
 	--text-type-caption--font-weight: var(--monti-text-caption-weight);
+}
 
-	/* 간격 · 컨트롤 치수 */
-	--spacing-0: var(--monti-space-0);
-	--spacing-2: var(--monti-space-2);
-	--spacing-4: var(--monti-space-4);
-	--spacing-6: var(--monti-space-6);
-	--spacing-8: var(--monti-space-8);
-	--spacing-10: var(--monti-space-10);
-	--spacing-12: var(--monti-space-12);
-	--spacing-14: var(--monti-space-14);
-	--spacing-16: var(--monti-space-16);
-	--spacing-18: var(--monti-space-18);
-	--spacing-20: var(--monti-space-20);
-	--spacing-24: var(--monti-space-24);
-	--spacing-28: var(--monti-space-28);
-	--spacing-32: var(--monti-space-32);
-	--spacing-40: var(--monti-space-40);
-	--spacing-48: var(--monti-space-48);
-	--spacing-56: var(--monti-space-56);
-	--spacing-control-xs: var(--monti-height-control-xs);
-	--spacing-control-sm: var(--monti-height-control-sm);
-	--spacing-control-md: var(--monti-height-control-md);
-	--spacing-control-lg: var(--monti-height-control-lg);
-	--spacing-icon-sm: var(--monti-icon-sm);
-	--spacing-icon-md: var(--monti-icon-md);
-	--spacing-icon-lg: var(--monti-icon-lg);
-	--spacing-check: var(--monti-check-size);
-	--spacing-switch-w: var(--monti-switch-width);
-	--spacing-switch-h: var(--monti-switch-height);
-	--spacing-switch-thumb: var(--monti-switch-thumb);
+@layer base {
+	* {
+		@apply border-border;
+	}
+
+	body {
+		@apply bg-surface-0 font-sans text-ink antialiased;
+	}
 }

@@ -116,7 +116,8 @@
 		"chip": "{color.warm.150}",
 		"chip-hover": "{color.warm.175}",
 		"segment-active": "{color.warm.0}",
-		"ai-text": "{color.vermilion.700}"
+		"ai-text": "{color.vermilion.700}",
+		"focus": "{color.vermilion.600}"
 	},
 	"dark": {
 		"surface-0": "{color.warm.975}",
@@ -150,7 +151,8 @@
 		"chip": "{color.warm.850}",
 		"chip-hover": "{color.warm.815}",
 		"segment-active": "{color.warm.815}",
-		"ai-text": "{color.vermilion.350}"
+		"ai-text": "{color.vermilion.350}",
+		"focus": "{color.vermilion.400}"
 	},
 	"dark-level": {
 		"0": {

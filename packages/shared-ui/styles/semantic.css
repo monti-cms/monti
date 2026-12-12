@@ -88,6 +88,7 @@
 	--monti-chip-hover: var(--monti-color-warm-175);
 	--monti-segment-active: var(--monti-color-warm-0);
 	--monti-ai-text: var(--monti-color-vermilion-700);
+	--monti-focus: var(--monti-color-vermilion-600);
 }
 
 :where(.dark, [data-theme="dark"]) {
@@ -124,6 +125,7 @@
 	--monti-chip-hover: var(--monti-color-warm-815);
 	--monti-segment-active: var(--monti-color-warm-815);
 	--monti-ai-text: var(--monti-color-vermilion-350);
+	--monti-focus: var(--monti-color-vermilion-400);
 }
 
 :where(.dark, [data-theme="dark"]) [data-monti-level="0"] {

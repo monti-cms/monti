@@ -3,13 +3,10 @@ import type { Preview } from "@storybook/react-vite";
 import "./preview.css";
 
 const preview: Preview = {
-	parameters: { layout: "fullscreen" },
+	// 부품마다 문서 쪽(기본 이야기 · 속성 표 · 이야기 모음)을 저절로 만든다.
+	tags: ["autodocs"],
+	parameters: { layout: "padded" },
 	decorators: [
-		(Story) => (
-			<div className="monti-root sb-frame">
-				<Story />
-			</div>
-		),
 		withThemeByDataAttribute({
 			themes: { light: "light", dark: "dark" },
 			defaultTheme: "light",

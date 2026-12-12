@@ -21,7 +21,7 @@ const imports = ["base.css"];
 if (existsSync(new URL("tokens/semantic.json", root))) {
 	const semantic = read("tokens/semantic.json") as unknown as Semantic;
 	outputs.push(["styles/semantic.css", renderSemantic(semantic, base)]);
-	outputs.push(["styles/theme.css", renderTailwindTheme(semantic, base)]);
+	outputs.push(["styles/theme.css", renderTailwindTheme(semantic)]);
 	outputs.push(["tokens/tokens.json", `${JSON.stringify(resolveAll(semantic, base), null, "\t")}\n`]);
 	imports.push("semantic.css");
 }

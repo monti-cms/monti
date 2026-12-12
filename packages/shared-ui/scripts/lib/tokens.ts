@@ -101,27 +101,23 @@ export function resolveAll(sem: Semantic, base: Map<string, string>) {
 }
 
 /**
- * Tailwind v4 `@theme inline` 블록을 만든다.
- * - 기본 팔레트·모서리·그림자·글자 크기·간격을 모두 `initial`로 끄고 Monti 토큰(`var(--monti-*)`)만 노출한다.
+ * Tailwind v4 테마(`styles/theme.css`)를 만든다. 표준 Tailwind 유틸리티(`h-8`, `px-3`, `gap-2`, `text-sm`)는 그대로 쓰고,
+ * 색·모서리·그림자·글꼴만 Monti 토큰(`var(--monti-*)`)으로 바꾼다.
+ * - 색은 `--color-*: initial`로 기본 팔레트를 끄고 Monti 의미 토큰만 연다. 그래서 `bg-blue-500`, `bg-muted`가 아닌 shadcn 이름(`bg-background`)은 만들어지지 않는다.
  * - `@theme inline`을 써야 `[data-theme="dark"]`·`[data-monti-level]`·외부 `:root` 덮어쓰기가 실시간 상속된다.
  */
-export function renderTailwindTheme(sem: Semantic, base: Map<string, string>): string {
+export function renderTailwindTheme(sem: Semantic): string {
 	const colorKeys = Object.keys(sem.light).filter((key) => !key.startsWith("shadow-") && key !== "focus-ring");
 	const commonFlat = flatten(sem.common);
-	const radiusKeys = [...commonFlat.keys()].filter((k) => k.startsWith("radius.") && k !== "radius.full");
-	const spaceKeys = [...base.keys()].filter((k) => k.startsWith("space."));
-	const heightKeys = [...commonFlat.keys()].filter((k) => k.startsWith("height."));
-	const iconKeys = [...commonFlat.keys()].filter((k) => k.startsWith("icon."));
+	const radiusKeys = [...commonFlat.keys()].filter((k) => k.startsWith("radius."));
 	const textStyles = Object.keys((sem.common.text as Tree | undefined) ?? {});
 
 	const lines: string[] = [
-		"/* 기본 Tailwind 네임스페이스를 비활성화해 Monti 토큰 밖의 값을 쓰지 못하게 막는다. */",
+		"/* 기본 팔레트·모서리·그림자를 끄고 Monti 토큰만 노출한다. 간격·글자 크기·굵기는 Tailwind 기본을 쓴다. */",
 		"--color-*: initial;",
 		"--radius-*: initial;",
 		"--shadow-*: initial;",
-		"--text-*: initial;",
-		"--font-*: initial;",
-		"--spacing-*: initial;",
+		"--font-serif: initial;",
 		"",
 		"/* 색상 */",
 		"--color-transparent: transparent;",
@@ -135,13 +131,11 @@ export function renderTailwindTheme(sem: Semantic, base: Map<string, string>): s
 		}),
 		"--radius-full: var(--monti-radius-full);",
 		"",
-		"/* 그림자 · 포커스 고리 */",
-		"--shadow-none: none;",
+		"/* 그림자 */",
 		"--shadow-1: var(--monti-shadow-1);",
 		"--shadow-2: var(--monti-shadow-2);",
-		"--shadow-focus: var(--monti-focus-ring);",
 		"",
-		"/* 글꼴 · 크기 (색상 토큰 --color-label/--color-chip과 충돌하지 않게 type-* 접두사를 쓴다) */",
+		"/* 글꼴 · Monti 글자 단계 (색상 토큰 --color-label/--color-chip과 겹치지 않게 type-* 접두사를 쓴다) */",
 		"--font-sans: var(--monti-font-sans);",
 		"--font-mono: var(--monti-font-mono);",
 		...textStyles.flatMap((style) => [
@@ -149,32 +143,24 @@ export function renderTailwindTheme(sem: Semantic, base: Map<string, string>): s
 			`--text-type-${style}--line-height: var(--monti-text-${style}-line);`,
 			`--text-type-${style}--font-weight: var(--monti-text-${style}-weight);`,
 		]),
-		"",
-		"/* 간격 · 컨트롤 치수 */",
-		...spaceKeys.map((key) => {
-			const name = key.slice("space.".length);
-			return `--spacing-${name}: var(${PREFIX}space-${name});`;
-		}),
-		...heightKeys.map((key) => {
-			const name = key.slice("height.".length);
-			return `--spacing-${name}: var(${PREFIX}height-${name});`;
-		}),
-		...iconKeys.map((key) => {
-			const name = key.slice("icon.".length);
-			return `--spacing-icon-${name}: var(${PREFIX}icon-${name});`;
-		}),
-		"--spacing-check: var(--monti-check-size);",
-		"--spacing-switch-w: var(--monti-switch-width);",
-		"--spacing-switch-h: var(--monti-switch-height);",
-		"--spacing-switch-thumb: var(--monti-switch-thumb);",
 	];
+
+	const base =
+		"@layer base {\n" +
+		"\t* {\n\t\t@apply border-border;\n\t}\n\n" +
+		"\tbody {\n\t\t@apply bg-surface-0 font-sans text-ink antialiased;\n\t}\n" +
+		"}\n";
 
 	return (
 		HEADER("tokens/*.json") +
 		'@import "./tokens.css";\n' +
-		'@import "tailwindcss/theme.css" layer(theme) prefix(monti);\n' +
-		'@import "tailwindcss/utilities.css" layer(utilities) prefix(monti);\n' +
+		'@import "tailwindcss";\n' +
+		'@import "tw-animate-css";\n\n' +
+		"/* 이 테마를 가져오는 쪽(packages/ui, admin)도 shared-ui 부품의 클래스를 만들도록 소스를 함께 훑는다. */\n" +
+		'@source "../src";\n\n' +
 		'@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));\n\n' +
-		block("@theme inline", lines)
+		block("@theme inline", lines) +
+		"\n" +
+		base
 	);
 }
