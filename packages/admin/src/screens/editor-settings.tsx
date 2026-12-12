@@ -1,5 +1,19 @@
-import { Button, Field, Icon, Input, Menu, MenuItem, Select, Switch, Textarea } from "@monti-cms/shared-ui";
-import { FieldSuggestion, FloatingPanel, PrefixInput, TagField, TagFieldAdd } from "@monti-cms/ui";
+import {
+	Button,
+	Field,
+	FieldSuggestion,
+	FloatingPanel,
+	Icon,
+	Input,
+	Menu,
+	MenuItem,
+	PrefixInput,
+	Select,
+	Switch,
+	TagField,
+	TagFieldAdd,
+	Textarea,
+} from "@monti-cms/ui";
 import { ImageOff } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { FieldProposal } from "../app/ai-context.tsx";

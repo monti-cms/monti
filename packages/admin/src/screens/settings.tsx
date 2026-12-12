@@ -1,6 +1,7 @@
 import {
 	Button,
 	Chip,
+	Dialog,
 	Field,
 	Icon,
 	Input,
@@ -19,8 +20,7 @@ import {
 	TableRow,
 	Tabs,
 	Textarea,
-} from "@monti-cms/shared-ui";
-import { Dialog } from "@monti-cms/ui";
+} from "@monti-cms/ui";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Ellipsis, LogOut, Plus, Star, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";

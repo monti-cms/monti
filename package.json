@@ -3,14 +3,14 @@
 	"private": true,
 	"license": "MIT",
 	"scripts": {
-		"test": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --filter @monti-cms/transfer --filter @monti-cms/shared-ui --filter @monti-cms/ui --filter @monti-cms/admin --fail-if-no-match test",
-		"typecheck": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --filter @monti-cms/transfer --filter @monti-cms/shared-ui --filter @monti-cms/ui --filter @monti-cms/admin --fail-if-no-match exec tsc --noEmit",
-		"lint": "pnpm exec biome check . && pnpm lint:secrets && pnpm lint:deps && pnpm lint:unused && pnpm lint:dup && pnpm lint:tokens",
+		"test": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --filter @monti-cms/transfer --filter @monti-cms/admin --fail-if-no-match test",
+		"test:stories": "pnpm --filter @monti-cms/ui --filter @monti-cms/admin --fail-if-no-match test:stories",
+		"typecheck": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --filter @monti-cms/transfer --filter @monti-cms/ui --filter @monti-cms/admin --fail-if-no-match exec tsc --noEmit",
+		"lint": "pnpm exec biome check . && pnpm lint:secrets && pnpm lint:deps && pnpm lint:unused && pnpm lint:dup",
 		"lint:secrets": "secretlint \"packages/**\" \"scripts/**\"",
-		"lint:deps": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --filter @monti-cms/transfer --filter @monti-cms/shared-ui --filter @monti-cms/admin --fail-if-no-match lint:deps",
-		"lint:unused": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --filter @monti-cms/transfer --filter @monti-cms/shared-ui --filter @monti-cms/admin --fail-if-no-match lint:unused",
-		"lint:dup": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --filter @monti-cms/transfer --filter @monti-cms/shared-ui --filter @monti-cms/admin --fail-if-no-match lint:dup",
-		"lint:tokens": "pnpm --filter @monti-cms/shared-ui tokens:check",
+		"lint:deps": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --filter @monti-cms/transfer --filter @monti-cms/ui --filter @monti-cms/admin --fail-if-no-match lint:deps",
+		"lint:unused": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --filter @monti-cms/transfer --filter @monti-cms/ui --filter @monti-cms/admin --fail-if-no-match lint:unused",
+		"lint:dup": "pnpm --filter @monti-cms/core --filter @monti-cms/cli --filter @monti-cms/http --filter @monti-cms/storage-s3 --filter @monti-cms/ai --filter @monti-cms/render --filter @monti-cms/transfer --filter @monti-cms/ui --filter @monti-cms/admin --fail-if-no-match lint:dup",
 		"lint:fix": "pnpm exec biome check . --write",
 		"prepare": "husky"
 	},
@@ -20,7 +20,7 @@
 		]
 	},
 	"devDependencies": {
-		"@biomejs/biome": "2.3.10",
+		"@biomejs/biome": "2.3.15",
 		"@commitlint/cli": "^21.2.3",
 		"@commitlint/config-conventional": "^21.2.3",
 		"@monti-cms/admin": "workspace:*",

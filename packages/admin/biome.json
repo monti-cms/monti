@@ -1,5 +1,5 @@
 {
-	"$schema": "https://biomejs.dev/schemas/2.3.10/schema.json",
+	"$schema": "https://biomejs.dev/schemas/2.3.15/schema.json",
 	"root": false,
 	"extends": "//",
 	"linter": {
@@ -12,9 +12,77 @@
 	},
 	"overrides": [
 		{
-			"includes": ["src/**/*.test.ts", "src/**/*.test.tsx"],
+			"includes": [
+				"src/shared/**",
+				"src/entities/**",
+				"src/pages/**",
+				"!**/*.stories.tsx",
+				"!**/*.test.{ts,tsx}",
+				"!src/shared/i18n/**"
+			],
 			"linter": {
 				"rules": {
+					"nursery": {
+						"noExcessiveLinesPerFile": {
+							"level": "error",
+							"options": {
+								"maxLines": 300,
+								"skipBlankLines": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/**/model/**", "!**/*.test.ts"],
+			"linter": {
+				"rules": {
+					"complexity": {
+						"noExcessiveLinesPerFunction": {
+							"level": "error",
+							"options": {
+								"maxLines": 30,
+								"skipBlankLines": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/screens/**", "!**/*.stories.tsx", "!**/*.test.{ts,tsx}"],
+			"linter": {
+				"rules": {
+					"nursery": {
+						"noExcessiveLinesPerFile": {
+							"level": "warn",
+							"options": {
+								"maxLines": 300,
+								"skipBlankLines": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/**/*.test.{ts,tsx}", "src/**/*.stories.tsx"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["react-dom/server", "react-dom/client", "happy-dom", "jsdom", "@testing-library/react"],
+										"message": "가짜 DOM이나 문자열 렌더 테스트는 금지합니다. 순수 로직은 model/*.test.ts(Node), 브라우저 동작은 *.stories.tsx 또는 *.browser.test.ts(Chromium)로 작성하세요."
+									}
+								]
+							}
+						}
+					},
 					"suspicious": {
 						"noFocusedTests": "error",
 						"noSkippedTests": "error"

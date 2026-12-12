@@ -2,7 +2,7 @@
 
 > 모든 UI 작업 전 이 문서를 먼저 읽는다. 컴포넌트 스펙은 [design-components.md](design-components.md), 접근성과 Do's/Don'ts는 [design-guidelines.md](design-guidelines.md)를 본다.
 
-Monti 관리자 UI는 따뜻한 오프화이트/웜 다크 표면 위에 버밀리온(다홍) 단일 포인트를 얹은 데스크톱 우선 디자인 시스템이다. `Pretendard`와 `IBM Plex Mono`를 기본 글꼴로 쓰며, `@base-ui/react` 프리미티브와 `lucide-react` 아이콘 위에 Tailwind v4(`prefix(monti)` + `@theme inline`)와 `--monti-*` CSS 변수로 구성한다(shadcn 미사용). 기준 토큰 원본은 [base.json](../../../packages/shared-ui/tokens/base.json)과 [semantic.json](../../../packages/shared-ui/tokens/semantic.json)이다.
+Monti 관리자 UI는 따뜻한 오프화이트/웜 다크 표면 위에 버밀리온(다홍) 단일 포인트를 얹은 데스크톱 우선 디자인 시스템이다. `Pretendard`와 `IBM Plex Mono`를 기본 글꼴로 쓰며, `@base-ui/react` 프리미티브와 `lucide-react` 아이콘 위에 Tailwind v4(`@theme inline`)와 `--monti-*` CSS 변수로 구성한다. 기준 토큰·테마 단일 원본은 [theme.css](../../../packages/ui/styles/theme.css)이다.
 
 ---
 
@@ -182,5 +182,5 @@ Monti 관리자 UI는 따뜻한 오프화이트/웜 다크 표면 위에 버밀�
   2. **Semantic (`tokens/semantic.json`)**: 목적별 별칭과 라이트/다크/다크 깊이(0·1·2) 매핑 (`--monti-surface-*`, `--monti-field`, `--monti-primary`, `--monti-radius-xs`~`3xl`, `--monti-height-control-*`).
   3. **Tailwind v4 Theme (`styles/theme.css`)**: `@theme inline` + `prefix(monti)` + 기본 네임스페이스 `--*: initial` 차단으로 Semantic 토큰만 유틸리티(`monti:bg-surface-1`, `monti:rounded-md`, `monti:h-control-md`)로 노출한다.
 - **생성 파이프라인**:
-  - 빌드: `pnpm --filter @monti-cms/shared-ui tokens:build` → `styles/base.css`, `styles/semantic.css`, `styles/theme.css`, `tokens/tokens.json` 생성
-  - 검증: `pnpm --filter @monti-cms/shared-ui tokens:check` (생성물 동기화 + 라이트/다크 L0·L1·L2 전수 WCAG 대비 검증)
+  - 단일 원본: `packages/ui/styles/theme.css` (`:where(:root)` · `[data-theme="dark"]` · `[data-monti-level]` · `@theme inline` 통합 관리)
+  - 검증: `pnpm test:stories` (`@storybook/addon-vitest` + `@storybook/addon-a11y`로 실제 Chromium에서 렌더링 및 WCAG 대비 검증)

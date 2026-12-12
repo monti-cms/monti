@@ -1,6 +1,6 @@
 # `@monti-cms/admin` 리팩토링 이관 기록
 
-상태: 이관 범위 합의, 상세 설계·구현 대기 (2026-11-18). 기존 메인 체크아웃의 초안을 바탕으로 [core.md](core.md)의 최신 경계에 맞춰 정리했다.
+상태: 이관 범위·프론트엔드 계층 및 검증 아키텍처 합의(2026-12-12). 기존 메인 체크아웃의 초안을 바탕으로 [core.md](core.md)의 최신 경계와 UI 하네스 설계를 반영했다.
 
 ## 1. core에서 받는 일
 
@@ -34,3 +34,65 @@
 - REST 클라이언트·이벤트 알림의 연결, 외부 변환기·렌더러의 소비 경로.
 
 화면의 상세 동작은 이관 기록만으로 구현하지 않고 관리자 설계 문서와 소유자 검토를 거쳐 정한다.
+
+## 5. 프론트엔드 계층 · 상태 · 검증 아키텍처 (2026-12-12 합의)
+
+서버 패키지가 계층 설계와 `dependency-cruiser` · Biome 가드로 품질을 고정하듯, 프론트엔드 2개 패키지(`@monti-cms/ui`, `@monti-cms/admin`)도 같은 원칙으로 경계를 잠근다. 기존 임시 패키지 `@monti-cms/shared-ui`는 `@monti-cms/ui`로 통합했다.
+
+### 5.1 패키지 2층 경계 (`@monti-cms/ui` ← `@monti-cms/admin`)
+
+```text
+@monti-cms/ui          디자인 시스템 전체 (Storybook :6007, 도메인·네트워크·저장소 모름)
+  ├─ styles/theme.css        단일 원본 Tailwind v4 테마 · 의미 토큰 (밝게 · 어둡게 · 깊이 L0/L1/L2)
+  ├─ src/components/ui/      Base UI 기반 원자 부품 (primitives · patterns 역참조 금지)
+  ├─ src/primitives/         Monti 기초 부품과 브랜드 모션 (patterns 역참조 금지)
+  └─ src/patterns/           어드민 조립 부품 (Sidebar, AiChatPanel, Dialog, InlineDiff — 순수 props)
+
+@monti-cms/admin       관리자 앱 (Storybook :6008, @monti-cms/ui를 import해 화면 조립)
+```
+
+- `packages/admin`은 `@base-ui/react` · `@shadcn/react`를 직접 import하지 않고 `@monti-cms/ui`만 통한다(`dependency-cruiser`로 강제).
+- `packages/ui` 내부는 `components/ui` → `primitives` → `patterns` 순서로 상위 조각만 하위 조각을 `import`하며, `lint:deps`, `lint:unused`, `lint:dup`와 Biome 규칙을 모두 적용한다.
+
+### 5.2 `@monti-cms/admin` 내부 4계층 (경량 FSD)
+
+정통 FSD(6층)에서 `@monti-cms/ui`와 겹치는 `widgets` · `features`를 덜어내고, 표준 FSD 용어(`shared / entities / pages / app`)와 슬라이스 내부 세그먼트(`model / api / ui`)만 유지한다.
+
+- **`shared`(0층)가 가장 아래 단순 기반층**이고, 위로 갈수록 아래층을 `import`해 더 큰 단위를 조립한다: `shared(0층)`를 `entities(1층)`가 쓰고, 그 둘을 `pages(2층)`가 쓰고, 전부 `app(3층)`이 조립한다.
+
+```text
+packages/admin/src/
+├─ shared/       [0층 · 가장 아래] 도메인 모르는 공통 기반 (HTTP/AI 클라이언트 · 픽스처 어댑터, i18n, localStorage prefs, toast, 단축키, reading-doc)
+├─ entities/     [1층] 여러 화면이 함께 쓰는 도메인 슬라이스 (entry, folder, media, schema, ai)
+│   └─ <entity>/
+│       ├─ model/      순수 TypeScript 로직 (React · DOM · @monti-cms/ui import 금지)
+│       └─ api/        @tanstack/react-query 훅 · 쿼리 키
+├─ pages/        [2층] 화면별 슬라이스 (list, editor, media, ai-dock, trash, tools, settings, sign-in)
+│   └─ <page>/
+│       ├─ model/      이 화면 전용 순수 TypeScript 로직 (React · DOM · @monti-cms/ui import 금지)
+│       └─ ui/         얇은 화면 뷰 컴포넌트 (파일당 300줄 상한; 저수준 DOM/Selection 엔진은 별도 모듈로 격리)
+└─ app/          [3층 · 가장 위] MontiAdmin 진입점과 routes.tsx 조립만 담당 (비즈니스 로직 0)
+```
+
+- **의존 규칙 (`dependency-cruiser` 강제)**:
+  1. 위층이 아래층만 `import`한다 (`app(3층)` → `pages(2층)` → `entities(1층)` → `shared(0층)`).
+  2. `pages/` 안의 서로 다른 화면 폴더끼리 직접 `import`하지 않는다(공유할 코드는 `entities/` 또는 `shared/`로 내린다).
+  3. 어느 층이든 `**/model/**` 폴더는 순수 TS만 담으며 React · DOM · `@monti-cms/ui`를 `import`하지 않는다.
+- **서버 상태 관리**: `@tanstack/react-query`를 표준으로 사용해 목록 · 편집기 · 미디어 · 사이드바 개수의 로딩 · 오류 · 재시도 · 캐시 무효화를 `useEffect` 없이 처리한다.
+- **어댑터 일원화**: 화면은 지금이 데모 픽스처인지 실제 서버인지 모른다. `shared/`의 동일한 비동기 클라이언트 계약 아래 메모리 픽스처 어댑터와 실제 `@monti-cms/http/client` · `@monti-cms/ai/client`를 교체해 끼운다.
+- **이관 단계**: 기존 `src/screens/**`, `src/app/demo.tsx`, `src/app/ai-context.tsx`는 후속 리팩토링 PR에서 위 4계층으로 분할 이관한다.
+
+### 5.3 기계적 가드 (파일 길이 · 함수 길이 · 테스트 경계)
+
+- **파일 길이 상한**: 프론트엔드는 한 파일 안에 하위 컴포넌트를 여러 개 쌓아 함수 길이 제한을 우회하기 쉽다. Biome `nursery/noExcessiveLinesPerFile`(`maxLines: 300`, `skipBlankLines: true`)를 `ui/src/**`와 `admin`의 신규 계층(`src/shared/**`, `src/entities/**`, `src/pages/**`)에 `error`로 적용한다(`*.stories.*`, `*.test.*`, `i18n/**`, `fixtures/**`, JSON 에셋 제외; 이관 전 레거시 `admin/src/screens/**`는 `warn`).
+- **`model/` 함수 길이 상한**: 서버와 동일하게 모든 `admin/src/**/model/**`에 Biome `complexity/noExcessiveLinesPerFunction`(`maxLines: 30`, `skipBlankLines: true`)을 적용한다.
+- **계층별 테스트 lint 잠금**: `packages/ui/biome.json`과 `packages/admin/biome.json`의 `style/noRestrictedImports`로 모든 테스트·스토리에서 `react-dom/server`, `react-dom/client`, `happy-dom`, `jsdom`, `@testing-library/react` `import`를 차단한다. 또한 `knip`과 Vitest `unit` 프로젝트는 `.test.ts`만 허용해 뷰 폴더에 `.test.tsx` 단위 테스트를 만드는 것을 거절한다.
+
+### 5.4 테스트 체계 (가짜 DOM 완전 제거)
+
+무거운 브라우저 조작(복잡한 드래그앤드롭 포인터 경로 시뮬레이션, 하드코딩된 `setTimeout` 대기)을 자동 테스트로 억지 구현하지 않고, 검증 대상에 따라 4곳으로 명확히 나눈다. `happy-dom`과 `renderToStaticMarkup` 문자열 테스트는 완전히 제거했다.
+
+1. **복잡한 로직 · 상태 전이 → `**/model/**` 순수 Node `unit` 테스트 (`pnpm test`)**: 열 순서 변경 계산, 페이지 클램핑, 발행 검증, 충돌 diff, 블록 트리 분할/병합, 잠금 규칙은 React/DOM 없이 순수 함수로 빼서 빠르게 검증한다.
+2. **브라우저 필수 동작 · 접근성 → Storybook 브라우저 스토리 테스트 (`pnpm test:stories`, `@storybook/addon-vitest` + `@storybook/addon-a11y` + Playwright Chromium)**: 실제 렌더 크래시, axe 접근성, 팝오버/모달 열림·ESC 닫힘·포커스 이동 등 짧고 결정적인 `play`만 검증한다. 브라우저 API 도우미(`localStorage`, `matchMedia`)는 `*.browser.test.ts`로 실제 Chromium에서 실행한다. 작업 중에는 `npx storybook tools test run --changed`로 변경 영향 스토리만 돌린다.
+3. **실서버 통합 흐름 → Playwright E2E (실제 HTTP/AI 서버 연동 시 추가)**: 로그인 · 저장 · 발행 · 새로고침 · 휴지통 복원 · AI 승인 등 핵심 골든 패스 5~10개만 실제 서버+DB 위에서 검증한다.
+4. **시각 완성도 · 촉감 · 드래그 실사용감 · 상식적 UX → 실제 브라우저 눈 검수 (`chrome-devtools-mcp` / `ui-review` + 오너 확인)**: 자동 테스트 코드로 억지 구현하지 않는다.

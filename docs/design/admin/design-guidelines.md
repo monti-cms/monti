@@ -105,7 +105,7 @@
 - **Don't** 페이지 전환이나 모달에 과한 바운스·스프링 애니메이션을 넣지 않는다.
 
 ### Components & Implementation
-- **Do** `@base-ui/react` 프리미티브를 직접 래핑하고 `packages/shared-ui`(원자 부품)와 `packages/ui`(조합 부품)로 분리한다.
+- **Do** `@base-ui/react` 프리미티브를 래핑하고 `packages/ui` 안에서 `src/components/ui`(원자 부품) → `src/primitives`(Monti 기초) → `src/patterns`(조합 부품)로 계층 분리한다.
 - **Do** Tailwind v4 유틸리티는 반드시 `monti:` 접두사와 `theme.css`에 노출된 Monti 토큰만 쓴다(`monti:bg-surface-1`, `monti:rounded-card`, `monti:gap-8`).
 - **Do** 외부 테마 커스텀은 `:root` / `[data-theme="dark"]`의 `--monti-*` CSS 변수 덮어쓰기로만 허용한다.
 - **Do** 새 컴포넌트를 만들거나 수정할 때마다 Storybook 스토리를 함께 작성하고, `storybook-addon-pseudo-states`로 `hover`·`focus` 상태를 육안 검수한다.

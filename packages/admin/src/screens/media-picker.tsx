@@ -1,5 +1,4 @@
-import { Button, Icon } from "@monti-cms/shared-ui";
-import { Dialog, EmptyState, SearchInput } from "@monti-cms/ui";
+import { Button, Dialog, EmptyState, Icon, SearchInput } from "@monti-cms/ui";
 import { Folder } from "lucide-react";
 import { useState } from "react";
 import { useFixtures } from "../app/demo.tsx";

@@ -1,5 +1,4 @@
-import { Button, Field, Icon, Input, Menu, MenuItem } from "@monti-cms/shared-ui";
-import { Dialog } from "@monti-cms/ui";
+import { Button, Dialog, Field, Icon, Input, Menu, MenuItem } from "@monti-cms/ui";
 import { ChevronDown } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { useUpdateFixtures } from "../app/demo.tsx";

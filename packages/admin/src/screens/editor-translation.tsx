@@ -1,7 +1,6 @@
 import type { Block, Doc } from "@monti-cms/core";
 import type { RenderMedia } from "@monti-cms/render";
-import { AiMark, Button, Icon, Menu, MenuItem, MenuSeparator, Popover, SegmentedControl } from "@monti-cms/shared-ui";
-import { Banner } from "@monti-cms/ui";
+import { AiMark, Banner, Button, Icon, Menu, MenuItem, MenuSeparator, Popover, SegmentedControl } from "@monti-cms/ui";
 import { Check, Ellipsis, Link2, PenLine, Trash2, X } from "lucide-react";
 import type { RefObject } from "react";
 import { blockText, localeName, titleOf } from "../app/demo.tsx";

@@ -1,0 +1,55 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.3.15/schema.json",
+	"root": false,
+	"extends": "//",
+	"linter": {
+		"rules": {
+			"correctness": {
+				"noUnusedVariables": "error",
+				"noUnusedImports": "error"
+			}
+		}
+	},
+	"overrides": [
+		{
+			"includes": ["src/**", "!**/*.stories.tsx", "!**/*.test.{ts,tsx}", "!src/assets/**"],
+			"linter": {
+				"rules": {
+					"nursery": {
+						"noExcessiveLinesPerFile": {
+							"level": "error",
+							"options": {
+								"maxLines": 300,
+								"skipBlankLines": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/**/*.test.{ts,tsx}", "src/**/*.stories.tsx"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["react-dom/server", "react-dom/client", "happy-dom", "jsdom", "@testing-library/react"],
+										"message": "가짜 DOM이나 문자열 렌더 테스트는 금지합니다. UI 검증은 Storybook 브라우저 스토리(*.stories.tsx)로 작성하세요."
+									}
+								]
+							}
+						}
+					},
+					"suspicious": {
+						"noFocusedTests": "error",
+						"noSkippedTests": "error"
+					}
+				}
+			}
+		}
+	]
+}

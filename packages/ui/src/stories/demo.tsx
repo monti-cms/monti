@@ -1,5 +1,5 @@
 // 스토리 전용 시안 조각: 부품 스토리와 화면 미리보기가 같은 사이드바·막대·대화를 쓴다. 부품 코드는 이 파일을 가져오지 않는다.
-import { Button, Icon, MontiEyes, SegmentedControl } from "@monti-cms/shared-ui";
+
 import {
 	BookOpen,
 	ChevronDown,
@@ -12,10 +12,11 @@ import {
 	Trash2,
 	User,
 } from "lucide-react";
-import { ChatItem, ChatMessage } from "../chat-thread.tsx";
-import { CodeBlock, CodeBlockContent } from "../code-block.tsx";
-import { Sidebar, SidebarGroup, SidebarItem } from "../sidebar.tsx";
-import { ToolApprovalCard } from "../tool-approval-card.tsx";
+import { Button, Icon, MontiEyes, SegmentedControl } from "../foundation.ts";
+import { ChatItem, ChatMessage } from "../patterns/chat-thread.tsx";
+import { CodeBlock, CodeBlockContent } from "../patterns/code-block.tsx";
+import { Sidebar, SidebarGroup, SidebarItem } from "../patterns/sidebar.tsx";
+import { ToolApprovalCard } from "../patterns/tool-approval-card.tsx";
 import {
 	Trace,
 	TraceCollapsible,
@@ -25,7 +26,7 @@ import {
 	TraceIcon,
 	TraceLine,
 	TraceTitle,
-} from "../trace.tsx";
+} from "../patterns/trace.tsx";
 
 const themes = [
 	{ value: "system", label: "시스템" },

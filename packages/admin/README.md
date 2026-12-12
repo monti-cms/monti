@@ -1,6 +1,6 @@
 # `@monti-cms/admin`
 
-Monti's admin screens, built with `@monti-cms/ui` and `@monti-cms/shared-ui` on typed fixture data. Every value a screen receives has a type taken from `@monti-cms/core` (`src/data/types.ts`: `Entry`, `MediaDetail`, `TrashItem`, `ApiKey`, ... extracted from core's `Monti`, never copied), so a change in core shows up as a compile error in the fixtures and the screens.
+Monti's admin screens, built with `@monti-cms/ui` on typed fixture data. Every value a screen receives has a type taken from `@monti-cms/core` (`src/data/types.ts`: `Entry`, `MediaDetail`, `TrashItem`, `ApiKey`, ... extracted from core's `Monti`, never copied), so a change in core shows up as a compile error in the fixtures and the screens.
 
 ```sh
 pnpm --filter @monti-cms/admin dev               # demo app: http://localhost:5174/?scenario=default#/c/posts

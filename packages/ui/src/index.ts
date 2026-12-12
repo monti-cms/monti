@@ -1,7 +1,8 @@
-export { AiChatPanel, type AiChatPanelProps, type AiChatSuggestion } from "./ai-chat-panel.tsx";
-export { Banner, type BannerProps } from "./banner.tsx";
-export { BulkActionBar, type BulkActionBarProps } from "./bulk-action-bar.tsx";
-export { ChatInput, type ChatInputProps } from "./chat-input.tsx";
+export * from "./foundation.ts";
+export { AiChatPanel, type AiChatPanelProps, type AiChatSuggestion } from "./patterns/ai-chat-panel.tsx";
+export { Banner, type BannerProps } from "./patterns/banner.tsx";
+export { BulkActionBar, type BulkActionBarProps } from "./patterns/bulk-action-bar.tsx";
+export { ChatInput, type ChatInputProps } from "./patterns/chat-input.tsx";
 export {
 	ChatAttachment,
 	type ChatAttachmentProps,
@@ -14,7 +15,7 @@ export {
 	type ChatMessageProps,
 	ChatThread,
 	type ChatThreadProps,
-} from "./chat-thread.tsx";
+} from "./patterns/chat-thread.tsx";
 export {
 	CodeBlock,
 	CodeBlockActions,
@@ -28,7 +29,7 @@ export {
 	type CodeBlockLineVariant,
 	type CodeBlockProps,
 	CodeBlockTitle,
-} from "./code-block.tsx";
+} from "./patterns/code-block.tsx";
 export {
 	PrefixInput,
 	type PrefixInputProps,
@@ -38,16 +39,16 @@ export {
 	type TagFieldProps,
 	ToggleButton,
 	type ToggleButtonProps,
-} from "./controls.tsx";
-export { ConfirmDialog, type ConfirmDialogProps, Dialog, type DialogProps } from "./dialog.tsx";
-export { EditorTopbar, type EditorTopbarProps } from "./editor-topbar.tsx";
-export { EmptyState, type EmptyStateProps } from "./empty-state.tsx";
-export { FloatingPanel, type FloatingPanelProps } from "./floating-panel.tsx";
-export { InlineDiff, type InlineDiffProps, type InlineDiffStatus } from "./inline-diff.tsx";
-export { LocaleBadge, type LocaleBadgeProps } from "./locale-badge.tsx";
-export { MontiLauncher, type MontiLauncherProps } from "./monti-launcher.tsx";
-export { MontiPet, type MontiPetProps } from "./monti-pet.tsx";
-export { SearchInput, type SearchInputProps } from "./search-input.tsx";
+} from "./patterns/controls.tsx";
+export { ConfirmDialog, type ConfirmDialogProps, Dialog, type DialogProps } from "./patterns/dialog.tsx";
+export { EditorTopbar, type EditorTopbarProps } from "./patterns/editor-topbar.tsx";
+export { EmptyState, type EmptyStateProps } from "./patterns/empty-state.tsx";
+export { FloatingPanel, type FloatingPanelProps } from "./patterns/floating-panel.tsx";
+export { InlineDiff, type InlineDiffProps, type InlineDiffStatus } from "./patterns/inline-diff.tsx";
+export { LocaleBadge, type LocaleBadgeProps } from "./patterns/locale-badge.tsx";
+export { MontiLauncher, type MontiLauncherProps } from "./patterns/monti-launcher.tsx";
+export { MontiPet, type MontiPetProps } from "./patterns/monti-pet.tsx";
+export { SearchInput, type SearchInputProps } from "./patterns/search-input.tsx";
 export {
 	Sidebar,
 	SidebarGroup,
@@ -55,7 +56,7 @@ export {
 	SidebarItem,
 	type SidebarItemProps,
 	type SidebarProps,
-} from "./sidebar.tsx";
+} from "./patterns/sidebar.tsx";
 export {
 	ChatProposal,
 	type ChatProposalProps,
@@ -69,15 +70,15 @@ export {
 	type SuggestionDiffProps,
 	SuggestionMessage,
 	type SuggestionMessageProps,
-} from "./suggestion.tsx";
-export { Toast, type ToastProps } from "./toast.tsx";
+} from "./patterns/suggestion.tsx";
+export { Toast, type ToastProps } from "./patterns/toast.tsx";
 export {
 	ToolApprovalCard,
 	type ToolApprovalCardProps,
 	type ToolApprovalItem,
 	type ToolApprovalStatus,
-} from "./tool-approval-card.tsx";
-export { Tooltip, type TooltipProps, TooltipProvider } from "./tooltip.tsx";
+} from "./patterns/tool-approval-card.tsx";
+export { Tooltip, type TooltipProps, TooltipProvider } from "./patterns/tooltip.tsx";
 export {
 	Trace,
 	TraceCollapsible,
@@ -90,4 +91,4 @@ export {
 	type TraceLineProps,
 	type TraceStatus,
 	TraceTitle,
-} from "./trace.tsx";
+} from "./patterns/trace.tsx";

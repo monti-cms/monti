@@ -1,4 +1,4 @@
-import { Icon } from "@monti-cms/shared-ui";
+import { Icon } from "@monti-cms/ui";
 import { Code2, Heading1, Heading2, Heading3, Image, List, ListOrdered, Minus, Pilcrow, Quote } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useMessages } from "../i18n/i18n.tsx";

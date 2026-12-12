@@ -1,4 +1,4 @@
-import { AiMark, Button, Card, Icon, SegmentedControl } from "@monti-cms/shared-ui";
+import { AiMark, Button, Card, Icon, SegmentedControl } from "@monti-cms/ui";
 import {
 	ArrowDown,
 	ArrowUp,

@@ -1,11 +1,16 @@
 import {
+	BulkActionBar,
 	Button,
 	Checkbox,
+	ConfirmDialog,
+	EmptyState,
 	Field,
+	FloatingPanel,
 	Icon,
 	Input,
 	Menu,
 	MenuItem,
+	SearchInput,
 	Select,
 	Table,
 	TableBody,
@@ -13,13 +18,6 @@ import {
 	TableHead,
 	TableHeader,
 	TableRow,
-} from "@monti-cms/shared-ui";
-import {
-	BulkActionBar,
-	ConfirmDialog,
-	EmptyState,
-	FloatingPanel,
-	SearchInput,
 	ToggleButton,
 	Tooltip,
 } from "@monti-cms/ui";

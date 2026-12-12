@@ -1,17 +1,21 @@
 import {
+	BulkActionBar,
 	Button,
 	Checkbox,
+	ConfirmDialog,
+	EmptyState,
+	FloatingPanel,
 	Icon,
 	Menu,
 	MenuItem,
+	SearchInput,
 	Table,
 	TableBody,
 	TableCell,
 	TableHead,
 	TableHeader,
 	TableRow,
-} from "@monti-cms/shared-ui";
-import { BulkActionBar, ConfirmDialog, EmptyState, FloatingPanel, SearchInput } from "@monti-cms/ui";
+} from "@monti-cms/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { Check, ChevronDown, Ellipsis, FileText, Folder, RotateCcw, Trash2 } from "lucide-react";
 import { type MouseEvent, useEffect, useState } from "react";
