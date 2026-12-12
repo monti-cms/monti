@@ -9,36 +9,42 @@ import {
 	useNavigate,
 	useSearch,
 } from "@tanstack/react-router";
-import { useMessages } from "../i18n/i18n.tsx";
-import { PlaceholderView } from "../screens/placeholder/view.tsx";
 import { SignInView } from "../screens/sign-in/view.tsx";
 import { usePref } from "../settings/prefs.ts";
 import { useAiDock } from "./ai-context.tsx";
-import { AiDock, AiLauncher } from "./ai-dock.tsx";
+import { AiDock, AiPet } from "./ai-dock.tsx";
 import { collectionRows, useFixtures } from "./demo.tsx";
 import { EntryEditorRoute } from "./editor-route.tsx";
 import { AdminFrameView, type Place } from "./frame-view.tsx";
+import { KeysRoute } from "./keys-route.tsx";
 import { CollectionListRoute } from "./list-route.tsx";
+import { MediaRoute } from "./media-route.tsx";
 import { entrySearch, listSearch, mediaSearch, settingsTab } from "./search.ts";
+import { SettingsRoute } from "./settings-route.tsx";
+import { TrashRoute } from "./trash-route.tsx";
 
 // 해시 주소의 화면들. 바깥 틀은 언제나 [왼쪽 작업 칸] + [오른쪽 Monti AI 칸(열렸을 때)]이다.
 // 목록 · 미디어 · 설정 · API 키 · 휴지통은 작업 칸 안에서 사이드바 틀(frame)에 서고, 글 편집은 틀 없이 작업 칸을 다 쓴다.
 // Monti AI 칸은 뿌리에 서므로 화면을 오가도 대화가 그대로 남는다. 로그인 화면에서는 서지 않는다.
+// 개인 설정 `showPet`이 켜져 있으면 칸이 닫힌 동안 오른쪽 아래 구석에 Monti 펫이 서서 칸을 연다.
 
 /** 뿌리: 왼쪽 작업 칸과 오른쪽 Monti AI 칸. */
 function RootLayout() {
 	const { pathname } = useLocation();
 	const ai = useAiDock();
+	const [showPet] = usePref("showPet");
+	const signedOut = pathname === "/sign-in";
 	return (
 		<div className="flex h-screen bg-surface-0 font-sans text-ink">
 			<div className="flex min-w-0 flex-1 flex-col overflow-hidden">
 				<Outlet />
 			</div>
-			{ai.open && pathname !== "/sign-in" ? (
+			{ai.open && !signedOut ? (
 				<div className="h-full flex-none py-3 pe-3">
 					<AiDock />
 				</div>
 			) : null}
+			{showPet && !signedOut ? <AiPet /> : null}
 		</div>
 	);
 }
@@ -90,11 +96,6 @@ function FrameRoute() {
 	);
 }
 
-/** 다음 단계(D2)에서 그릴 화면의 자리. */
-function Placeholder({ title }: { title: string }) {
-	return <PlaceholderView title={title} note={useMessages().placeholder} headerEnd={<AiLauncher />} />;
-}
-
 const root = createRootRoute({ component: RootLayout });
 
 /** 로그인은 화면 상태 하나다(`#/sign-in`). 틀 밖에 서고, Monti AI 칸도 서지 않는다. */
@@ -135,14 +136,10 @@ const media = createRoute({
 	getParentRoute: () => frame,
 	path: "media",
 	validateSearch: mediaSearch,
-	component: () => <Placeholder title={useMessages().pages.media} />,
+	component: MediaRoute,
 });
 
-const trash = createRoute({
-	getParentRoute: () => frame,
-	path: "trash",
-	component: () => <Placeholder title={useMessages().pages.trash} />,
-});
+const trash = createRoute({ getParentRoute: () => frame, path: "trash", component: TrashRoute });
 
 const settings = createRoute({
 	getParentRoute: () => frame,
@@ -150,14 +147,10 @@ const settings = createRoute({
 	beforeLoad: ({ params }) => {
 		if (settingsTab(params.tab) === undefined) throw redirect({ to: "/settings/$tab", params: { tab: "site" } });
 	},
-	component: () => <Placeholder title={useMessages().pages.settings} />,
+	component: SettingsRoute,
 });
 
-const keys = createRoute({
-	getParentRoute: () => frame,
-	path: "tools/keys",
-	component: () => <Placeholder title={useMessages().pages.keys} />,
-});
+const keys = createRoute({ getParentRoute: () => frame, path: "tools/keys", component: KeysRoute });
 
 const routeTree = root.addChildren([
 	signIn,

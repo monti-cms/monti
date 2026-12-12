@@ -1,8 +1,8 @@
-import { MontiLauncher, Tooltip } from "@monti-cms/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn } from "storybook/test";
 import { blockText, editorBlocks, latestOf, titleOf, withText } from "../../app/demo.tsx";
+import { storyLauncher } from "../../app/story-kit.tsx";
 import type { Block } from "../../data/types.ts";
 import { fixturesOf } from "../../fixtures/scenarios.ts";
 import { EntryEditorView, type EntrySettings } from "./view.tsx";
@@ -28,12 +28,6 @@ const SETTINGS: EntrySettings = {
 	seoDescription: "Monti를 시작하며에 대한 짧은 요약",
 	hidden: false,
 };
-
-const launcher = (
-	<Tooltip label="Monti AI · ⌘J">
-		<MontiLauncher size="lg" badgeCount={1} />
-	</Tooltip>
-);
 
 /** 편집 화면 하나: 제목 · 본문 · 모드 · 패널 · 제안을 스스로 쥔다. */
 function EditorStory({
@@ -112,7 +106,7 @@ function EditorStory({
 					onRevert={fn()}
 					onBack={fn()}
 					toast={toast}
-					headerEnd={launcher}
+					headerEnd={storyLauncher}
 				/>
 			</div>
 		</div>

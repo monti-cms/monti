@@ -1,9 +1,9 @@
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { Block, Doc, Entry, PublicationState } from "../data/types.ts";
 import { useMessages } from "../i18n/i18n.tsx";
 import { type EditorSuggestion, EntryEditorView, type EntrySettings } from "../screens/entry-editor/view.tsx";
-import { PlaceholderView } from "../screens/placeholder/view.tsx";
+import { MontiEmpty, ScreenPage } from "../screens/page.tsx";
 import { AiLauncher } from "./ai-dock.tsx";
 import {
 	blankEntry,
@@ -15,13 +15,13 @@ import {
 	relationNames,
 	titleOf,
 	useFixtures,
+	useToast,
 	withText,
 } from "./demo.tsx";
 
 // 글 편집의 데모 컨테이너: fixture의 글 하나로 편집 상태를 열고, 발행 · 되돌리기 · AI 제안 · 충돌 비교를 이 화면 안에서 흉내 낸다.
 // 저장은 하지 않는다(서버가 오면 Operation이 맡는다). 언어는 주소(`?locale`)에 둔다.
 
-const TOAST_MS = 2400;
 const ROOT_FOLDER = "root";
 
 export function EntryEditorRoute() {
@@ -33,7 +33,12 @@ export function EntryEditorRoute() {
 		id === NEW_ENTRY
 			? blankEntry(fixtures, collection, search.template)
 			: fixtures.entries.find((candidate) => candidate.id === id && candidate.collection === collection);
-	if (entry === undefined) return <PlaceholderView title={messages.pages.entry} note={messages.errors.NOT_FOUND} />;
+	if (entry === undefined)
+		return (
+			<ScreenPage title={messages.pages.entry} headerEnd={<AiLauncher />}>
+				<MontiEmpty title={messages.errors.NOT_FOUND} />
+			</ScreenPage>
+		);
 	return <EntryEditor key={`${entry.id}:${search.template ?? ""}`} entry={entry} />;
 }
 
@@ -55,17 +60,10 @@ function EntryEditor({ entry }: { entry: Entry }) {
 	const [suggestion, setSuggestion] = useState<EditorSuggestion | undefined>(() =>
 		entry.id === NEW_ENTRY ? undefined : suggestionOf(original.blocks, t.suggestionLabel),
 	);
-	const [toast, setToast] = useState<string | undefined>(undefined);
-	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-	useEffect(() => () => clearTimeout(timer.current), []);
+	const [toast, notify] = useToast();
 
 	const locale = search.locale !== undefined && search.locale in states ? search.locale : entry.source_locale;
 	const status = states[locale] ?? "draft";
-	const notify = (message: string) => {
-		setToast(message);
-		clearTimeout(timer.current);
-		timer.current = setTimeout(() => setToast(undefined), TOAST_MS);
-	};
 	/** 발행본이 있는 언어를 고치면 `바뀜`이 된다. */
 	const touched = () => setStates((prev) => (prev[locale] === "published" ? { ...prev, [locale]: "changed" } : prev));
 	const setLocale = (code: string) =>

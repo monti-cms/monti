@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { Block, Doc, Entry, Folder, PublicationState } from "../data/types.ts";
 import { countByCollection } from "../fixtures/query.ts";
 import { type Fixtures, fixturesOf, type Scenario } from "../fixtures/scenarios.ts";
@@ -6,15 +6,42 @@ import type { EditorBlock } from "../screens/entry-editor/view.tsx";
 import type { CollectionIcon, FrameFolder } from "./frame-view.tsx";
 
 // 데모 컨테이너가 데이터를 받는 곳: 고른 시나리오의 fixture 한 벌과, 그것을 화면(view)의 props 모양으로 옮기는 도우미.
-// 화면(view)은 이것을 모르고 props만 받는다.
+// 화면(view)은 이것을 모르고 props만 받는다. 미디어 · 휴지통 · 키 · 설정을 바꾸면 앱 한 벌의 상태가 새 값을 쥐므로
+// 사이드바의 개수도 함께 바뀐다. 시나리오의 원본(`fixturesOf`)은 고치지 않는다.
 
-const FixturesContext = createContext<Fixtures>(fixturesOf("default"));
+type UpdateFixtures = (change: (prev: Fixtures) => Fixtures) => void;
+
+const FixturesContext = createContext<{ fixtures: Fixtures; update: UpdateFixtures }>({
+	fixtures: fixturesOf("default"),
+	update: () => {},
+});
 
 export function FixturesProvider({ scenario, children }: { scenario: Scenario; children: ReactNode }) {
-	return <FixturesContext value={fixturesOf(scenario)}>{children}</FixturesContext>;
+	const [fixtures, setFixtures] = useState(() => fixturesOf(scenario));
+	const value = useMemo(() => ({ fixtures, update: setFixtures }), [fixtures]);
+	return <FixturesContext value={value}>{children}</FixturesContext>;
 }
 
-export const useFixtures = (): Fixtures => useContext(FixturesContext);
+export const useFixtures = (): Fixtures => useContext(FixturesContext).fixtures;
+
+/** 데모 데이터를 바꾸는 함수(서버가 오면 Operation이 맡는다). */
+export const useUpdateFixtures = (): UpdateFixtures => useContext(FixturesContext).update;
+
+/** 토스트가 떠 있는 시간(ms). */
+const TOAST_MS = 2400;
+
+/** 잠깐 뜨는 완료 알림: 지금 말과, 말을 띄우는 함수. 새 말이 오면 시간을 다시 잰다. */
+export function useToast(): [string | undefined, (message: string) => void] {
+	const [toast, setToast] = useState<string | undefined>(undefined);
+	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+	useEffect(() => () => clearTimeout(timer.current), []);
+	const notify = useCallback((message: string) => {
+		setToast(message);
+		clearTimeout(timer.current);
+		timer.current = setTimeout(() => setToast(undefined), TOAST_MS);
+	}, []);
+	return [toast, notify];
+}
 
 /** 새 글의 편집 주소에 쓰는 id(`#/c/posts/new`). 저장하기 전의 글이다. */
 export const NEW_ENTRY = "new";
@@ -61,10 +88,6 @@ export function localeName(code: string, display: string): string {
 		return display;
 	}
 }
-
-/** 목록 · 편집의 날짜(`12. 10`). */
-export const shortDate = (date: Date, language: string): string =>
-	new Intl.DateTimeFormat(language, { month: "2-digit", day: "2-digit" }).format(date);
 
 /** 폴더 하나에서 맨 위까지의 길(맨 위가 앞). */
 export function folderPath(folders: readonly Folder[], id: string | undefined): Folder[] {

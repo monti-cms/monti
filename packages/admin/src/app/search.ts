@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { SETTINGS_TABS, type SettingsTab } from "../screens/settings/view.tsx";
 
 // 주소에 남기는 화면 상태(plan §3.5). 틀린 값은 버리고(없는 것으로) 화면을 그대로 연다.
 
@@ -23,7 +24,5 @@ export const mediaSearch = z.object({
 	file: optional(z.string().min(1)),
 });
 
-/** `#/settings/:tab`의 탭(#564 settings). */
-const SETTINGS_TABS = ["site", "languages", "collections", "admin"] as const;
-export type SettingsTab = (typeof SETTINGS_TABS)[number];
+/** `#/settings/:tab`의 탭. 모르는 탭이면 없는 것으로. */
 export const settingsTab = (value: string): SettingsTab | undefined => SETTINGS_TABS.find((tab) => tab === value);

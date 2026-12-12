@@ -1,9 +1,10 @@
-import { MontiLauncher, Tooltip } from "@monti-cms/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn } from "storybook/test";
-import { relationNames, shortDate, statusOf, titleOf } from "../../app/demo.tsx";
+import { relationNames, statusOf, titleOf } from "../../app/demo.tsx";
+import { storyLauncher } from "../../app/story-kit.tsx";
 import { fixturesOf } from "../../fixtures/scenarios.ts";
+import { shortDate } from "../../i18n/format.ts";
 import { CollectionListView, type ListRow, type PageSize, type StatusFilter } from "./view.tsx";
 
 const fixtures = fixturesOf("default");
@@ -22,12 +23,6 @@ const toRow = (entry: (typeof posts)[number]): ListRow => ({
 	locales: Object.entries(entry.locales).map(([code, status]) => ({ code, status })),
 	updated: shortDate(entry.updated_at, "ko"),
 });
-
-const launcher = (
-	<Tooltip label="Monti AI · ⌘J">
-		<MontiLauncher size="lg" badgeCount={1} />
-	</Tooltip>
-);
 
 /** 목록 하나: 찾는 말 · 상태 · 한 쪽 행 수를 스스로 쥔다. */
 function ListStory({ inFolder, empty, query: startQuery }: { inFolder: boolean; empty: boolean; query: string }) {
@@ -94,7 +89,7 @@ function ListStory({ inFolder, empty, query: startQuery }: { inFolder: boolean; 
 				onPageChange={fn()}
 				pageSize={pageSize}
 				onPageSizeChange={setPageSize}
-				headerEnd={launcher}
+				headerEnd={storyLauncher}
 			/>
 		</div>
 	);

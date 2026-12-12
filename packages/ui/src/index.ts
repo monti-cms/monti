@@ -36,6 +36,7 @@ export { FloatingPanel, type FloatingPanelProps } from "./floating-panel.tsx";
 export { InlineDiff, type InlineDiffProps, type InlineDiffStatus } from "./inline-diff.tsx";
 export { LocaleBadge, type LocaleBadgeProps } from "./locale-badge.tsx";
 export { MontiLauncher, type MontiLauncherProps } from "./monti-launcher.tsx";
+export { MontiPet, type MontiPetProps } from "./monti-pet.tsx";
 export { SearchInput, type SearchInputProps } from "./search-input.tsx";
 export {
 	Sidebar,

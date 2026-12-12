@@ -2,7 +2,7 @@
 	"name": "@monti-cms/ui",
 	"version": "0.2.0-next.16",
 	"private": true,
-	"description": "Monti's composed components (dialog, tooltip, banner, empty state, toast, sidebar, search, bulk bar, locale badge, floating panel, editor top bar, AI chat panel, chat thread and input, trace, code block, tool approval, inline diff, launcher) built on @monti-cms/shared-ui (shadcn base-nova, Base UI) and its Tailwind v4 theme",
+	"description": "Monti's composed components (dialog, tooltip, banner, empty state, toast, sidebar, search, bulk bar, locale badge, floating panel, editor top bar, AI chat panel, chat thread and input, trace, code block, tool approval, inline diff, launcher, pet) built on @monti-cms/shared-ui (shadcn base-nova, Base UI) and its Tailwind v4 theme",
 	"license": "MIT",
 	"type": "module",
 	"exports": {

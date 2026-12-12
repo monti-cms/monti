@@ -11,7 +11,7 @@ const meta = {
 	component: AiChatPanel,
 	parameters: { layout: "fullscreen" },
 	args: {
-		title: "Monti AI",
+		title: "새 대화",
 		onClose: fn(),
 		empty: false,
 		thinking: false,
@@ -61,5 +61,10 @@ export const Empty: Story = {
 
 export const Conversation: Story = {
 	name: "대화 중",
-	args: { thinking: true, children: <DemoConversation /> },
+	args: { title: "요약 두 문장으로 줄이기", thinking: true, children: <DemoConversation /> },
+	play: async ({ canvas }) => {
+		const heading = canvas.getByRole("heading", { level: 2 });
+		await expect(heading).toHaveTextContent("요약 두 문장으로 줄이기");
+		await expect(heading.querySelector("svg, img")).toBeNull();
+	},
 };

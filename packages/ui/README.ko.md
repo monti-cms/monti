@@ -4,7 +4,7 @@ Monti의 조합 부품: 대화상자(와 확인 대화상자), 툴팁, 배너, �
 
 AI 대화 부품은 shadcn의 대화 부품(`message-scroller`, `message`, `bubble`, `marker`, `attachment`, `trace`, `code-block`, `input-group`, `item`)을 따른다.
 
-- `AiChatPanel`: `FloatingPanel` 위의 Monti AI 패널. 빈 대화(첫 질문 제안) 또는 대화, 생각하는 알약, 보내기 칸 자리가 선다.
+- `AiChatPanel`: `FloatingPanel` 위의 Monti AI 패널. 빈 대화(첫 질문 제안) 또는 대화, 생각하는 알약, 보내기 칸 자리가 선다. 머리 줄에는 대화 이름(기본 `새 대화`)과 버튼만 서고, Monti 표시는 여는 버튼과 빈 대화가 맡는다.
 - `ChatThread`, `ChatItem`, `ChatMessage`, `ChatMarker`, `ChatAttachment`: 스크롤하는 대화 칸(`@shadcn/react`의 `MessageScroller`), 그 줄들, 사람의 다홍 말풍선과 AI의 바탕 없는 답, 나눔 줄, 붙인 파일.
 - `ChatInput`: 보내기 칸(Enter로 보내고 Shift+Enter로 줄을 바꾸며, 입력기 조합 중의 Enter는 보내지 않는다. 답이 흘러드는 동안은 멈추기 버튼).
 - `Trace`와 그 조각: AI가 한 일을 한 줄에 하나씩, 펼칠 수도 있게 보인다.
@@ -12,6 +12,7 @@ AI 대화 부품은 shadcn의 대화 부품(`message-scroller`, `message`, `bubb
 - `ToolApprovalCard`: 대화 안의 도구 승인(1건은 바로, 여러 건은 체크박스로 한꺼번에).
 - `InlineDiff`: 지금 열린 글에 대한 AI 제안을 본문 곁에 보인다. 충돌 띠가 설 수 있다.
 - `MontiLauncher`: 패널을 여닫는 버튼. 테두리 없는 다홍 알약에 Monti의 눈만 서고(곁의 버튼과 같은 28 · 32 · 36px 높이), 기다리는 승인 수가 붙는다. `label`이나 `shortcut`을 주면 눈 옆에 그것이 선다.
+- `MontiPet`: 몸 전체가 움직이는 Monti를 원 · 카드 없이 그대로 세운 버튼. 가리키면 살짝 떠오르고 기다리는 승인 수가 붙는다. 화면 구석에 두고 패널을 여는 선택 부품이다.
 
 ```css
 /* 앱 스타일시트: Monti 테마와 이 부품들이 쓰는 클래스 */

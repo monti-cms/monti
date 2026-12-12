@@ -7,6 +7,7 @@ import {
 	CodeBlock,
 	CodeBlockContent,
 	MontiLauncher,
+	MontiPet,
 	ToolApprovalCard,
 	Tooltip,
 	Trace,
@@ -77,13 +78,17 @@ function Turn({ turn, onAnswer }: { turn: AiTurn; onAnswer: (answer: "approved" 
 	);
 }
 
-/** 오른쪽 끝에 붙는 Monti AI 대화 패널: 새 대화 · 닫기, 나눈 말, 생각하는 알약, 보내기 칸. */
+/** 대화의 이름: 처음 보낸 말, 아직 없으면 `새 대화`. */
+const topicOf = (turns: readonly AiTurn[], fallback: string): string =>
+	turns.find((turn) => turn.from === "user")?.text ?? fallback;
+
+/** 오른쪽 끝에 붙는 Monti AI 대화 패널: 대화 이름과 새 대화 · 닫기, 나눈 말, 생각하는 알약, 보내기 칸. */
 export function AiDock() {
 	const t = useMessages().ai;
 	const ai = useAiDock();
 	return (
 		<AiChatPanel
-			title={t.title}
+			title={topicOf(ai.turns, t.newChat)}
 			onClose={ai.close}
 			empty={ai.turns.length === 0 && !ai.thinking}
 			emptyTitle={t.emptyTitle}
@@ -118,6 +123,10 @@ export function AiDock() {
 	);
 }
 
+/** 알약 · 펫의 Monti가 짓는 표정: 답을 만드는 중, 승인을 기다리는 중, 쉬는 중. */
+const moodOf = (ai: { thinking: boolean; pending: number }) =>
+	ai.thinking ? "thinking" : ai.pending > 0 ? "waiting" : "idle";
+
 /** 화면 머리 끝의 Monti AI 알약(36px, 곁의 주요 버튼과 같은 높이). 기다리는 승인 수가 숫자 점으로 붙는다. */
 export function AiLauncher() {
 	const t = useMessages().ai;
@@ -127,11 +136,25 @@ export function AiLauncher() {
 			<MontiLauncher
 				size="lg"
 				ariaLabel={t.open}
-				state={ai.thinking ? "thinking" : ai.pending > 0 ? "waiting" : "idle"}
+				state={moodOf(ai)}
 				badgeCount={ai.pending}
 				active={ai.open}
 				onClick={ai.toggle}
 			/>
 		</Tooltip>
+	);
+}
+
+/** 오른쪽 아래 구석의 Monti 펫(개인 설정 `showPet`). 누르면 Monti AI 칸이 열린다. 칸이 열려 있는 동안은 서지 않는다. */
+export function AiPet() {
+	const t = useMessages().ai;
+	const ai = useAiDock();
+	if (ai.open) return null;
+	return (
+		<div className="fixed end-5 bottom-5 z-40">
+			<Tooltip label={t.tooltip}>
+				<MontiPet ariaLabel={t.open} state={moodOf(ai)} badgeCount={ai.pending} onClick={ai.toggle} />
+			</Tooltip>
+		</div>
 	);
 }

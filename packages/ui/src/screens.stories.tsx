@@ -285,6 +285,7 @@ function Workspace({ ai, children }: { ai: { open: boolean; close: () => void };
 function DemoAiPanel({ onClose }: { onClose: () => void }) {
 	return (
 		<AiChatPanel
+			title="«API 키 넣기» 요약 다듬기"
 			onClose={onClose}
 			thinking
 			headerActions={

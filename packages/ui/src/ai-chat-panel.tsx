@@ -1,4 +1,4 @@
-import { Button, MontiEyes, MontiMotion, ThinkingIndicator } from "@monti-cms/shared-ui";
+import { Button, MontiMotion, ThinkingIndicator } from "@monti-cms/shared-ui";
 import type { ReactNode } from "react";
 import { ChatItem, ChatThread } from "./chat-thread.tsx";
 import { FloatingPanel } from "./floating-panel.tsx";
@@ -9,6 +9,7 @@ export interface AiChatSuggestion {
 }
 
 export interface AiChatPanelProps {
+	/** 머리 줄의 대화 이름(`새 대화` 또는 지금 대화의 주제). 아이콘 없이 글자만 선다. */
 	title?: ReactNode;
 	/** 머리 줄 오른쪽(닫기 앞)의 버튼들: 새 대화 · 더보기. */
 	headerActions?: ReactNode;
@@ -30,11 +31,12 @@ export interface AiChatPanelProps {
 }
 
 /**
- * Monti AI 대화 패널. 떠 있는 패널(FloatingPanel) 위에 머리 줄(Monti 눈 · 제목 · 버튼 · 닫기), 대화 칸, 보내기 칸이 선다.
+ * Monti AI 대화 패널. 떠 있는 패널(FloatingPanel) 위에 머리 줄(대화 이름 · 버튼 · 닫기), 대화 칸, 보내기 칸이 선다.
+ * Monti 표시는 여는 알약 · 빈 대화의 Monti가 맡으므로 머리 줄에는 대화 이름만 둔다.
  * 대화 칸은 패널 본문을 다 채우고 제 안에서 스크롤한다. 빈 대화에서는 가만히 숨 쉬는 Monti와 첫 질문 제안이 가운데 선다.
  */
 export function AiChatPanel({
-	title = "Monti AI",
+	title = "새 대화",
 	headerActions,
 	onClose,
 	empty = false,
@@ -48,12 +50,7 @@ export function AiChatPanel({
 }: AiChatPanelProps) {
 	return (
 		<FloatingPanel
-			title={
-				<span className="flex min-w-0 items-center gap-2">
-					<MontiEyes size="sm" />
-					<span className="min-w-0 truncate">{title}</span>
-				</span>
-			}
+			title={title}
 			headerActions={headerActions}
 			onClose={onClose}
 			footer={footer}

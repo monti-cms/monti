@@ -16,15 +16,31 @@ export type Scenario = "default" | "extreme" | "empty";
 
 export const SCENARIOS: readonly Scenario[] = ["default", "extreme", "empty"];
 
+/** 사이트 설정 탭의 값 가운데 core `config`(`name`)에 없는 것. */
+interface SiteRules {
+	voice: string;
+	/** 주소 앞에 언어를 붙이는 때: 번역 글에만, 또는 원문까지 늘. */
+	localeInUrl: "translated" | "always";
+}
+
+const RULES: SiteRules = {
+	voice: "존댓말로, 짧은 문장으로 씁니다. 제품 이름은 영어 그대로 둡니다.",
+	localeInUrl: "translated",
+};
+
 /** 화면 하나가 받는 데모 데이터 전부. 글은 작업본(원문 언어)이고 `locales`가 언어별 상태다. */
 export interface Fixtures {
 	siteName: string;
+	/** 사이트 설정의 말투와 규칙 · 주소의 언어 표시. core의 `config`에는 아직 없는 값이라 데모에서만 쥔다. */
+	siteRules: SiteRules;
 	admin: { id: string; email: string };
 	schema: Schema;
 	entries: Entry[];
 	folders: Folder[];
 	media: MediaDetail[];
 	trash: TrashItem[];
+	/** 데모에서 휴지통으로 옮긴 파일의 원래 모습: 복원하면 미디어로 돌아간다. */
+	trashedMedia: MediaDetail[];
 	keys: ApiKey[];
 	templates: Template[];
 }
@@ -222,6 +238,7 @@ function defaultFixtures(): Fixtures {
 	}
 	return {
 		siteName: "Monti 블로그",
+		siteRules: RULES,
 		admin: { id: idOf(9, 1), email: "admin@example.dev" },
 		schema: schemaOf(DEFAULT_LOCALES),
 		entries: [...posts, ...tagsAndPeople("en")],
@@ -232,6 +249,7 @@ function defaultFixtures(): Fixtures {
 			{ kind: "entry", id: idOf(1, 902), name: null, trashed_at: before(100) },
 			{ kind: "media", id: idOf(3, 901), name: "banner-wide.png", trashed_at: before(170) },
 		],
+		trashedMedia: [],
 		keys: [
 			key(1, "openai", "작업용 OpenAI", "a1F9", 300),
 			key(2, "anthropic", "Claude", "Zq07", 200),
@@ -286,6 +304,7 @@ function extremeFixtures(): Fixtures {
 	const longName = `${"아주-긴-파일-이름-".repeat(12)}final-final-v2.png`;
 	return {
 		siteName: "아주 긴 이름의 사이트라서 사이드바 머리에서 잘리는 Monti 블로그",
+		siteRules: { voice: "아주 긴 규칙입니다. ".repeat(30), localeInUrl: "always" },
 		admin: { id: idOf(9, 1), email: "a-very-long-administrator-address@example-company-domain.dev" },
 		schema: schemaOf(EXTREME_LOCALES),
 		entries: [...posts, ...tagsAndPeople("en")],
@@ -303,6 +322,7 @@ function extremeFixtures(): Fixtures {
 			name: index % 10 === 0 ? null : `trashed-${index + 1}`,
 			trashed_at: before(index * 1.3),
 		})),
+		trashedMedia: [],
 		keys: [
 			key(
 				1,
@@ -328,12 +348,14 @@ function extremeFixtures(): Fixtures {
 function emptyFixtures(): Fixtures {
 	return {
 		siteName: "Monti 블로그",
+		siteRules: { voice: "", localeInUrl: "translated" },
 		admin: { id: idOf(9, 1), email: "admin@example.dev" },
 		schema: schemaOf(DEFAULT_LOCALES),
 		entries: [],
 		folders: [],
 		media: [],
 		trash: [],
+		trashedMedia: [],
 		keys: [],
 		templates: [],
 	};

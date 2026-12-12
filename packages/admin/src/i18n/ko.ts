@@ -1,4 +1,5 @@
 import type { ErrorCode } from "@monti-cms/core";
+import { fileSize, shortDate } from "./format.ts";
 
 /** 관리자 화면의 말 한 벌. 한국어가 기준이고 영어(`en.ts`)는 같은 모양이다. */
 export interface Messages {
@@ -13,7 +14,9 @@ export interface Messages {
 	};
 	theme: { label: string; system: string; light: string; dark: string };
 	pages: { media: string; trash: string; settings: string; keys: string; entry: string };
-	placeholder: string;
+	/** 값을 이 언어의 말로. */
+	format: { date: (date: Date) => string; size: (bytes: number) => string };
+	cancel: string;
 	signIn: {
 		email: string;
 		password: string;
@@ -108,8 +111,95 @@ export interface Messages {
 			close: string;
 		};
 	};
+	media: {
+		count: (count: number) => string;
+		search: string;
+		layout: string;
+		grid: string;
+		list: string;
+		upload: string;
+		folders: string;
+		all: string;
+		columns: { preview: string; name: string; type: string; size: string; updated: string };
+		detail: string;
+		closeDetail: string;
+		type: string;
+		size: string;
+		dimensions: string;
+		created: string;
+		uses: string;
+		noUses: string;
+		copyUrl: string;
+		copied: string;
+		remove: string;
+		removeTitle: (name: string) => string;
+		removeNote: string;
+		removed: string;
+		uploaded: string;
+		empty: { title: string; description: string };
+		noMatch: { title: string; description: string };
+	};
+	settings: {
+		tabs: { site: string; languages: string; collections: string; admin: string };
+		dirty: (count: number) => string;
+		revert: string;
+		save: string;
+		saved: string;
+		site: { name: string; voice: string; localeInUrl: string; translated: string; always: string };
+		languages: {
+			source: string;
+			translations: string;
+			add: string;
+			remove: (name: string) => string;
+			none: string;
+		};
+		collections: { body: string; key: string; label: string; type: string; required: string; relation: string };
+		admin: {
+			language: string;
+			screenMode: string;
+			pageSize: string;
+			pet: string;
+		};
+	};
+	keys: {
+		count: (count: number) => string;
+		create: string;
+		columns: { name: string; service: string; key: string; created: string };
+		revoke: string;
+		revokeTitle: (name: string) => string;
+		revokeNote: string;
+		revoked: string;
+		form: { name: string; service: string; submit: string; required: string };
+		reveal: {
+			title: string;
+			notice: string;
+			secret: (name: string) => string;
+			copy: string;
+			copied: string;
+			done: string;
+		};
+		empty: { title: string; description: string };
+	};
+	trash: {
+		count: (count: number) => string;
+		empty: string;
+		columns: { name: string; kind: string; trashed: string };
+		kinds: { entry: string; folder: string; media: string };
+		untitled: string;
+		selectAll: string;
+		select: (name: string) => string;
+		restore: string;
+		remove: string;
+		removeTitle: (count: number) => string;
+		removeNote: string;
+		emptyTitle: string;
+		emptyNote: (count: number) => string;
+		restored: (count: number) => string;
+		removed: (count: number) => string;
+		emptied: string;
+		blank: { title: string; description: string };
+	};
 	ai: {
-		title: string;
 		open: string;
 		/** 알약에 얹는 말풍선(`Monti AI · ⌘J`). */
 		tooltip: string;
@@ -140,7 +230,8 @@ export const ko: Messages = {
 	},
 	theme: { label: "화면 모드", system: "시스템", light: "밝게", dark: "어둡게" },
 	pages: { media: "미디어", trash: "휴지통", settings: "설정", keys: "API 키", entry: "글" },
-	placeholder: "이 화면은 아직 그리지 않았습니다.",
+	format: { date: (date) => shortDate(date, "ko"), size: (bytes) => fileSize(bytes, "ko") },
+	cancel: "취소",
 	signIn: {
 		email: "이메일",
 		password: "비밀번호",
@@ -232,8 +323,108 @@ export const ko: Messages = {
 			close: "비교 닫기",
 		},
 	},
+	media: {
+		count: (count) => `${count.toLocaleString("ko")}개`,
+		search: "파일 이름으로 찾기",
+		layout: "보기",
+		grid: "격자",
+		list: "목록",
+		upload: "파일 올리기",
+		folders: "폴더",
+		all: "전체",
+		columns: { preview: "미리보기", name: "파일 이름", type: "종류", size: "크기", updated: "수정한 날" },
+		detail: "파일 상세",
+		closeDetail: "파일 상세 닫기",
+		type: "종류",
+		size: "용량",
+		dimensions: "크기",
+		created: "올린 날",
+		uses: "사용 중인 글",
+		noUses: "사용 중인 곳 없음",
+		copyUrl: "주소 복사",
+		copied: "주소를 복사했어요",
+		remove: "삭제",
+		removeTitle: (name) => `«${name}» 파일을 삭제할까요?`,
+		removeNote: "휴지통으로 옮겨지고, 휴지통에서 복원할 수 있습니다.",
+		removed: "파일을 휴지통으로 옮겼어요",
+		uploaded: "파일을 올렸어요",
+		empty: { title: "아직 파일이 없습니다", description: "파일을 올리면 여기에 모입니다." },
+		noMatch: { title: "맞는 파일이 없습니다", description: "찾는 말이나 폴더를 바꿔 보세요." },
+	},
+	settings: {
+		tabs: { site: "사이트", languages: "언어", collections: "컬렉션", admin: "관리자" },
+		dirty: (count) => `변경 사항 ${count}`,
+		revert: "모두 되돌리기",
+		save: "저장하고 적용",
+		saved: "설정을 저장했어요",
+		site: {
+			name: "사이트 이름",
+			voice: "말투와 규칙",
+			localeInUrl: "주소에 언어 표시",
+			translated: "번역만",
+			always: "항상",
+		},
+		languages: {
+			source: "기본 언어",
+			translations: "번역 언어",
+			add: "언어 더하기",
+			remove: (name) => `${name} 빼기`,
+			none: "번역 언어가 없습니다.",
+		},
+		collections: {
+			body: "본문",
+			key: "이름",
+			label: "보이는 이름",
+			type: "종류",
+			required: "필수",
+			relation: "연결",
+		},
+		admin: {
+			language: "관리자 표시 언어",
+			screenMode: "화면 모드",
+			pageSize: "목록 페이지 크기",
+			pet: "Monti 펫 표시",
+		},
+	},
+	keys: {
+		count: (count) => `${count.toLocaleString("ko")}개`,
+		create: "새 키 만들기",
+		columns: { name: "이름", service: "서비스", key: "키", created: "만든 날" },
+		revoke: "폐기",
+		revokeTitle: (name) => `«${name}» 키를 폐기할까요?`,
+		revokeNote: "이 키를 쓰던 AI 기능이 멈춥니다.",
+		revoked: "키를 폐기했어요",
+		form: { name: "이름", service: "서비스", submit: "만들기", required: "채워 주세요." },
+		reveal: {
+			title: "키를 만들었습니다",
+			notice: "이 키는 창을 닫으면 다시 볼 수 없습니다.",
+			secret: (name) => `${name} 키`,
+			copy: "복사",
+			copied: "복사했어요",
+			done: "완료",
+		},
+		empty: { title: "아직 API 키가 없습니다", description: "AI 서비스의 키를 넣으면 여기에 모입니다." },
+	},
+	trash: {
+		count: (count) => `${count.toLocaleString("ko")}개`,
+		empty: "휴지통 비우기",
+		columns: { name: "이름", kind: "종류", trashed: "지운 날" },
+		kinds: { entry: "글", folder: "폴더", media: "파일" },
+		untitled: "이름 없음",
+		selectAll: "모두 고르기",
+		select: (name) => `${name} 고르기`,
+		restore: "복원",
+		remove: "영구 삭제",
+		removeTitle: (count) => `${count}개를 영구 삭제할까요?`,
+		removeNote: "영구 삭제하면 복원할 수 없습니다.",
+		emptyTitle: "휴지통을 비울까요?",
+		emptyNote: (count) => `${count.toLocaleString("ko")}개를 모두 영구 삭제합니다. 복원할 수 없습니다.`,
+		restored: (count) => `${count}개를 복원했어요`,
+		removed: (count) => `${count}개를 영구 삭제했어요`,
+		emptied: "휴지통을 비웠어요",
+		blank: { title: "휴지통이 비었습니다", description: "지운 글과 파일이 여기에 모입니다." },
+	},
 	ai: {
-		title: "Monti AI",
 		open: "Monti AI 열기",
 		tooltip: "Monti AI · ⌘J",
 		newChat: "새 대화",

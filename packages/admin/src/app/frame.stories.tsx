@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { conversationOf } from "../fixtures/conversation.ts";
 import { fixturesOf, SCENARIOS, type Scenario } from "../fixtures/scenarios.ts";
-import { PlaceholderView } from "../screens/placeholder/view.tsx";
+import { TrashView } from "../screens/trash/view.tsx";
 import { AiDockProvider, useAiDock } from "./ai-context.tsx";
 import { AiDock, AiLauncher } from "./ai-dock.tsx";
 import { collectionRows } from "./demo.tsx";
@@ -12,7 +12,7 @@ import { AdminFrameView, type Place, type ScreenMode } from "./frame-view.tsx";
 function Workspace({ scenario }: { scenario: Scenario }) {
 	const fixtures = fixturesOf(scenario);
 	const ai = useAiDock();
-	const [place, setPlace] = useState<Place>({ kind: "collection", collection: "posts" });
+	const [place, setPlace] = useState<Place>({ kind: "trash" });
 	const [mode, setMode] = useState<ScreenMode>("system");
 	return (
 		<div className="flex h-screen bg-surface-0 font-sans text-ink">
@@ -27,7 +27,15 @@ function Workspace({ scenario }: { scenario: Scenario }) {
 					screenMode={mode}
 					onScreenModeChange={setMode}
 				>
-					<PlaceholderView title="글" note="이 화면은 아직 그리지 않았습니다." headerEnd={<AiLauncher />} />
+					<TrashView
+						items={fixtures.trash}
+						selected={new Set()}
+						onSelectedChange={() => {}}
+						onRestore={() => {}}
+						onDeleteForever={() => {}}
+						onEmptyTrash={() => {}}
+						headerEnd={<AiLauncher />}
+					/>
 				</AdminFrameView>
 			</div>
 			{ai.open ? (
@@ -39,7 +47,7 @@ function Workspace({ scenario }: { scenario: Scenario }) {
 	);
 }
 
-/** 관리자 틀: 시나리오마다 사이드바(컬렉션 · 폴더 · 글 수 · 휴지통 수)와 아직 그리지 않은 화면의 자리, 오른쪽 Monti AI 칸. */
+/** 관리자 틀: 시나리오마다 사이드바(컬렉션 · 폴더 · 글 수 · 휴지통 수)와 그 안의 휴지통 화면, 오른쪽 Monti AI 칸. */
 function FrameStory({ scenario, aiOpen }: { scenario: Scenario; aiOpen: boolean }) {
 	return (
 		<AiDockProvider key={`${scenario}:${aiOpen}`} script={conversationOf(scenario)} defaultOpen={aiOpen}>

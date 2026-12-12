@@ -12,6 +12,7 @@ import {
 	CodeBlockLine,
 	InlineDiff,
 	MontiLauncher,
+	MontiPet,
 	ToolApprovalCard,
 } from "./index.ts";
 
@@ -252,7 +253,36 @@ describe("MontiLauncher", () => {
 	});
 });
 
+describe("MontiPet", () => {
+	it("감싸는 면 없이 몸 전체의 Monti만 선 버튼이고, 누르면 onClick을 부른다", () => {
+		const onClick = vi.fn();
+		const host = mount(<MontiPet onClick={onClick} />);
+		const el = host.querySelector('[data-slot="monti-pet"]');
+		expect(el?.getAttribute("aria-label")).toBe("Monti AI 열기");
+		expect(el?.querySelector('[data-variant="logo"]')).not.toBeNull();
+		click(el ?? undefined);
+		expect(onClick).toHaveBeenCalledOnce();
+	});
+
+	it("기다리는 승인이 있을 때만 숫자 점이 서고, 이름에 그 수가 붙는다", () => {
+		const host = mount(<MontiPet badgeCount={2} />);
+		expect(host.querySelector('[data-slot="monti-pet-badge"]')?.textContent).toBe("2");
+		expect(host.querySelector("button")?.getAttribute("aria-label")).toBe("Monti AI 열기, 2건 승인 대기");
+		const none = mount(<MontiPet badgeCount={0} />);
+		expect(none.querySelector('[data-slot="monti-pet-badge"]')).toBeNull();
+	});
+});
+
 describe("AiChatPanel", () => {
+	it("머리 줄에는 아이콘 없이 대화 이름만 서고, 기본 이름은 새 대화다", () => {
+		const plain = mount(<AiChatPanel empty />);
+		const heading = plain.querySelector('[data-slot="floating-panel-header"] h2');
+		expect(heading?.textContent).toBe("새 대화");
+		expect(heading?.querySelector("svg, img, [data-slot]")).toBeNull();
+		const named = mount(<AiChatPanel title="태그 정리하기" empty />);
+		expect(named.querySelector('[data-slot="floating-panel-header"] h2')?.textContent).toBe("태그 정리하기");
+	});
+
 	it("빈 대화에서는 대화 칸 대신 첫 질문 제안이 서고, 누르면 onSelect를 부른다", () => {
 		const onSelect = vi.fn();
 		const host = mount(<AiChatPanel empty suggestions={[{ label: "요약 줄이기", onSelect }]} />);

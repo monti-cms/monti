@@ -5,9 +5,7 @@ import {
 	Menu,
 	MenuItem,
 	MenuSeparator,
-	MontiMotion,
 	type PublishStatus,
-	SegmentedControl,
 	Select,
 	SplitButton,
 	Table,
@@ -17,7 +15,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@monti-cms/shared-ui";
-import { BulkActionBar, EmptyState, LocaleBadge, SearchInput } from "@monti-cms/ui";
+import { BulkActionBar, LocaleBadge, SearchInput } from "@monti-cms/ui";
 import {
 	ArrowDown,
 	ChevronDown,
@@ -31,6 +29,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useMessages } from "../../i18n/i18n.tsx";
+import { CountFilter, MontiEmpty, ScreenPage, withPicked } from "../page.tsx";
 
 /** 빠른 상태 거르기: 전체, 또는 원문 언어의 발행 상태 하나. */
 export type StatusFilter = "all" | PublishStatus;
@@ -104,8 +103,6 @@ const ON_ROW = "invisible in-data-[state=selected]:visible in-[[data-slot=table-
 
 const PAGE_SIZES: readonly PageSize[] = [25, 50, 100];
 const isPageSize = (value: number): value is PageSize => PAGE_SIZES.some((size) => size === value);
-const isStatus = (value: string): value is StatusFilter =>
-	value === "all" || value === "draft" || value === "changed" || value === "published";
 
 /**
  * 컬렉션 목록: 머리(제목 · 글 수 · 찾기 · `+ 새 글` · Monti AI), 빠른 상태 거르기, 폴더 길, 폴더 줄과 글 표,
@@ -118,35 +115,27 @@ export function CollectionListView(props: CollectionListViewProps) {
 	// 쪽이 바뀌어 보이지 않는 줄은 고른 것에서 뺀다.
 	const chosen = rows.filter((row) => picked.has(row.id)).map((row) => row.id);
 	const all = rows.length > 0 && chosen.length === rows.length;
-	const pick = (id: string, on: boolean) =>
-		setPicked((prev) => {
-			const next = new Set(prev);
-			if (on) next.add(id);
-			else next.delete(id);
-			return next;
-		});
+	const pick = (id: string, on: boolean) => setPicked((prev) => withPicked(prev, id, on));
 	const bulk = (action: BulkAction) => {
 		props.onBulk(action, chosen);
 		setPicked(new Set());
 	};
 	const empty = rows.length === 0 && folders.length === 0;
 	return (
-		<div className="relative flex h-full min-h-0 flex-col gap-4 overflow-y-auto px-8 pt-6">
-			<Header {...props} />
-			<SegmentedControl
-				aria-label={t.filter}
+		<ScreenPage
+			title={props.title}
+			count={t.count(props.total)}
+			actions={<HeaderActions {...props} />}
+			headerEnd={props.headerEnd}
+		>
+			<CountFilter
+				label={t.filter}
 				value={props.status}
-				onValueChange={(value) => {
-					if (isStatus(value)) props.onStatusChange(value);
-				}}
+				onValueChange={props.onStatusChange}
 				options={(["all", "published", "changed", "draft"] as const).map((value) => ({
 					value,
-					label: (
-						<span className="inline-flex items-center gap-1.5">
-							{t[value]}
-							<span className="text-muted tabular-nums">{props.statusCounts[value]}</span>
-						</span>
-					),
+					label: t[value],
+					count: props.statusCounts[value],
 				}))}
 			/>
 			{props.path.length > 1 ? <FolderPath path={props.path} onOpen={props.onFolderOpen} /> : null}
@@ -232,42 +221,31 @@ export function CollectionListView(props: CollectionListViewProps) {
 					</Button>
 				</BulkActionBar>
 			</div>
-		</div>
+		</ScreenPage>
 	);
 }
 
-function Header({ title, total, query, onQueryChange, templates, onCreate, headerEnd }: CollectionListViewProps) {
+/** 머리 오른쪽: 찾기와 `+ 새 글`(템플릿 메뉴). */
+function HeaderActions({ query, onQueryChange, templates, onCreate }: CollectionListViewProps) {
 	const t = useMessages().list;
 	return (
-		<header className="flex items-center justify-between gap-4">
-			<h1 className="m-0 flex min-w-0 items-baseline gap-3 text-type-title">
-				<span className="truncate">{title}</span>
-				<span className="flex-none text-muted text-type-body tabular-nums">{t.count(total)}</span>
-			</h1>
-			<div className="flex flex-none items-center gap-3">
-				<div className="w-60">
-					<SearchInput size="lg" value={query} onValueChange={onQueryChange} placeholder={t.search} />
-				</div>
-				<SplitButton
-					onClick={() => onCreate()}
-					menuLabel={t.createMenu}
-					menu={templates.map((name) => (
-						<MenuItem key={name} onClick={() => onCreate(name)}>
-							{t.fromTemplate(name)}
-						</MenuItem>
-					))}
-				>
-					<Icon icon={Plus} />
-					{t.create}
-				</SplitButton>
-				{headerEnd ? (
-					<>
-						<span aria-hidden="true" className="h-4.5 w-px flex-none bg-border" />
-						{headerEnd}
-					</>
-				) : null}
+		<>
+			<div className="w-60">
+				<SearchInput size="lg" value={query} onValueChange={onQueryChange} placeholder={t.search} />
 			</div>
-		</header>
+			<SplitButton
+				onClick={() => onCreate()}
+				menuLabel={t.createMenu}
+				menu={templates.map((name) => (
+					<MenuItem key={name} onClick={() => onCreate(name)}>
+						{t.fromTemplate(name)}
+					</MenuItem>
+				))}
+			>
+				<Icon icon={Plus} />
+				{t.create}
+			</SplitButton>
+		</>
 	);
 }
 
@@ -393,25 +371,22 @@ function Empty({ filtered, onClear, onCreate }: { filtered: boolean; onClear: ()
 	const t = useMessages().list;
 	const copy = filtered ? t.noMatch : t.empty;
 	return (
-		<div className="flex flex-col items-center gap-4 py-16">
-			<MontiMotion variant="logo" state="waiting" size="md" />
-			<EmptyState
-				title={copy.title}
-				description={copy.description}
-				action={
-					filtered ? (
-						<Button variant="secondary" size="sm" onClick={onClear}>
-							{t.noMatch.clear}
-						</Button>
-					) : (
-						<Button variant="primary" size="sm" onClick={onCreate}>
-							<Icon icon={Plus} />
-							{t.create}
-						</Button>
-					)
-				}
-			/>
-		</div>
+		<MontiEmpty
+			title={copy.title}
+			description={copy.description}
+			action={
+				filtered ? (
+					<Button variant="secondary" size="sm" onClick={onClear}>
+						{t.noMatch.clear}
+					</Button>
+				) : (
+					<Button variant="primary" size="sm" onClick={onCreate}>
+						<Icon icon={Plus} />
+						{t.create}
+					</Button>
+				)
+			}
+		/>
 	);
 }
 

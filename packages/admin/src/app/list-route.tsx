@@ -2,6 +2,7 @@ import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import type { Entry, PublicationState } from "../data/types.ts";
 import { filterEntries, pageOf } from "../fixtures/query.ts";
+import { shortDate } from "../i18n/format.ts";
 import { useMessages } from "../i18n/i18n.tsx";
 import {
 	type BulkAction,
@@ -12,7 +13,7 @@ import {
 } from "../screens/collection-list/view.tsx";
 import { usePref } from "../settings/prefs.ts";
 import { AiLauncher } from "./ai-dock.tsx";
-import { folderPath, NEW_ENTRY, relationNames, shortDate, statusOf, titleOf, useFixtures } from "./demo.tsx";
+import { folderPath, NEW_ENTRY, relationNames, statusOf, titleOf, useFixtures } from "./demo.tsx";
 
 // 컬렉션 목록의 데모 컨테이너: fixture에서 줄을 만들고, 거르기 · 폴더 · 쪽은 주소(`?status&folder&q&page`)에,
 // 한 쪽의 행 수는 개인 설정에 둔다. 일괄 작업은 이 화면 안에서만 데모 데이터에 덧입힌다(서버가 오면 Operation이 맡는다).
