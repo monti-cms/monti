@@ -10,11 +10,9 @@ import { type FieldSize, inputVariants } from "./input.tsx";
 
 export function InputGroup({ className, size = "md", ...props }: ComponentProps<"div"> & { size?: FieldSize }) {
 	return (
-		// biome-ignore lint/a11y/useSemanticElements: shadcn과 같이 묶음 표시만 한다. fieldset은 양식 묶음(legend)의 뜻과 기본 테두리를 들여온다.
 		<div
 			data-slot="input-group"
 			data-size={size}
-			role="group"
 			className={cn(
 				"group/input-group relative flex h-8 w-full min-w-0 items-center rounded-md border border-transparent bg-field outline-none transition-colors hover:not-has-focus-visible:bg-field-hover data-[size=lg]:h-9 data-[size=sm]:h-7 data-[size=lg]:rounded-lg data-[size=sm]:rounded-control-sm",
 				"has-focus-visible:outline-2 has-focus-visible:outline-focus has-focus-visible:outline-solid has-focus-visible:outline-offset-2",
@@ -28,17 +26,14 @@ export function InputGroup({ className, size = "md", ...props }: ComponentProps<
 
 export function InputGroupAddon({ className, ...props }: ComponentProps<"div">) {
 	return (
-		// biome-ignore lint/a11y/useKeyWithClickEvents: shadcn과 같이, 덧붙인 칸을 누르면 입력칸으로 초점을 옮기는 편의일 뿐이다(키보드는 입력칸에 바로 닿는다).
-		// biome-ignore lint/a11y/useSemanticElements: shadcn과 같이 묶음 표시만 한다. fieldset은 양식 묶음(legend)의 뜻과 기본 테두리를 들여온다.
 		<div
-			role="group"
 			data-slot="input-group-addon"
 			data-align="inline-end"
 			className={cn(
 				"order-last flex h-auto cursor-text select-none items-center justify-center gap-2 py-1.5 pr-2 text-label text-type-control has-[>button]:mr-[-0.3rem] [&>svg:not([class*='size-'])]:size-4",
 				className,
 			)}
-			onClick={(event) => {
+			onPointerDown={(event) => {
 				if ((event.target as HTMLElement).closest("button")) return;
 				event.currentTarget.parentElement?.querySelector("input")?.focus();
 			}}

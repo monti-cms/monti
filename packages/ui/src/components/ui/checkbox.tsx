@@ -1,6 +1,6 @@
 import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
 import { CheckIcon, MinusIcon } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useId } from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
 import { ChoiceLabel } from "./choice-label.tsx";
 
@@ -13,9 +13,12 @@ export interface CheckboxProps
 	ai?: boolean;
 }
 
-export function Checkbox({ label, ai, ...props }: CheckboxProps) {
+export function Checkbox({ label, ai, id, ...props }: CheckboxProps) {
+	const fallbackId = useId();
+	const controlId = id ?? fallbackId;
 	const box = (
 		<CheckboxPrimitive.Root
+			id={controlId}
 			data-slot="checkbox"
 			data-ai={ai || undefined}
 			className={cn(
@@ -38,7 +41,7 @@ export function Checkbox({ label, ai, ...props }: CheckboxProps) {
 		</CheckboxPrimitive.Root>
 	);
 	return label ? (
-		<ChoiceLabel disabled={props.disabled}>
+		<ChoiceLabel htmlFor={controlId} disabled={props.disabled}>
 			{box}
 			{label}
 		</ChoiceLabel>

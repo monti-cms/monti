@@ -1,6 +1,6 @@
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useId } from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
 import { ChoiceLabel } from "./choice-label.tsx";
 
@@ -17,10 +17,13 @@ export interface RadioProps
 	ai?: boolean;
 }
 
-export function Radio({ label, ai, ...props }: RadioProps) {
+export function Radio({ label, ai, id, ...props }: RadioProps) {
+	const fallbackId = useId();
+	const controlId = id ?? fallbackId;
 	return (
-		<ChoiceLabel disabled={props.disabled}>
+		<ChoiceLabel htmlFor={controlId} disabled={props.disabled}>
 			<RadioPrimitive.Root
+				id={controlId}
 				data-slot="radio-group-item"
 				data-ai={ai || undefined}
 				className={cn(

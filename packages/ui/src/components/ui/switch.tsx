@@ -1,5 +1,5 @@
 import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useId } from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
 import { ChoiceLabel } from "./choice-label.tsx";
 
@@ -12,9 +12,12 @@ export interface SwitchProps
 	ai?: boolean;
 }
 
-export function Switch({ label, ai, ...props }: SwitchProps) {
+export function Switch({ label, ai, id, ...props }: SwitchProps) {
+	const fallbackId = useId();
+	const controlId = id ?? fallbackId;
 	const control = (
 		<SwitchPrimitive.Root
+			id={controlId}
 			data-slot="switch"
 			data-ai={ai || undefined}
 			className={cn(
@@ -32,7 +35,7 @@ export function Switch({ label, ai, ...props }: SwitchProps) {
 		</SwitchPrimitive.Root>
 	);
 	return label ? (
-		<ChoiceLabel disabled={props.disabled}>
+		<ChoiceLabel htmlFor={controlId} disabled={props.disabled}>
 			{control}
 			{label}
 		</ChoiceLabel>

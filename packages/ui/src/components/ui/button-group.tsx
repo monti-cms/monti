@@ -7,9 +7,7 @@ import { Separator } from "./separator.tsx";
 
 export function ButtonGroup({ className, ...props }: ComponentProps<"div">) {
 	return (
-		// biome-ignore lint/a11y/useSemanticElements: shadcn과 같이 묶음 표시만 한다. fieldset은 양식 묶음(legend)의 뜻과 기본 테두리를 들여온다.
 		<div
-			role="group"
 			data-slot="button-group"
 			data-orientation="horizontal"
 			className={cn(
