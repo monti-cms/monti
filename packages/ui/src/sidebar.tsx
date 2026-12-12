@@ -34,7 +34,7 @@ export function Sidebar({ siteName, onToggle, toggleLabel = "사이드바 접기
 					</Button>
 				) : null}
 			</div>
-			{/* 스크롤 칸이 항목 밖 초점 고리(2px 띄움)와 떠오른 항목의 그림자를 자르지 않게 안쪽 여백을 둔다. */}
+			{/* 스크롤 칸이 항목 밖 초점 고리(2px 띄움)를 자르지 않게 안쪽 여백을 둔다. */}
 			<nav data-slot="sidebar-content" className="-m-1 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-1">
 				{children}
 			</nav>
@@ -79,8 +79,8 @@ export interface SidebarItemProps {
 }
 
 /**
- * 사이드바 항목. 지금 보는 항목은 밝은 테마에서 바탕 면(흰색)이 그림자와 함께 떠오르고, 어두운 테마에서는 채움이 한 단계 밝아진다.
- * 초점 고리는 outline이라 떠오른 항목의 그림자와 겹치지 않는다.
+ * 사이드바 항목. 지금 보는 항목은 밝은 테마와 어두운 테마 모두 옅은 다홍 알약(primary-soft) 위에 다홍 글자로 선다.
+ * 다른 항목은 가리키면 hover 채움으로 한 단계 짙어진다.
  */
 export function SidebarItem({ children, icon, depth = 0, count, active, onClick }: SidebarItemProps) {
 	return (
@@ -92,7 +92,7 @@ export function SidebarItem({ children, icon, depth = 0, count, active, onClick 
 				data-active={active || undefined}
 				aria-current={active ? "page" : undefined}
 				onClick={onClick}
-				className={`flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md border border-transparent bg-transparent ps-2.5 pe-2.5 text-start font-sans text-label text-type-body outline-none not-data-active:hover:bg-hover not-data-active:hover:text-ink data-[depth=1]:h-8 data-[depth=2]:h-8 data-active:border-border data-active:bg-surface-0 data-[depth=1]:ps-9 data-[depth=2]:ps-12.5 data-active:font-semibold data-active:text-ink data-active:shadow-1 dark:data-active:border-transparent dark:data-active:bg-button dark:data-active:shadow-none ${focusRing}`}
+				className={`flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-md border border-transparent bg-transparent ps-2.5 pe-2.5 text-start font-sans text-label text-type-body outline-none not-data-active:hover:bg-hover not-data-active:hover:text-ink data-[depth=1]:h-8 data-[depth=2]:h-8 data-active:border-transparent data-active:bg-primary-soft data-[depth=1]:ps-9 data-[depth=2]:ps-12.5 data-active:font-semibold data-active:text-primary-soft-ink data-active:shadow-none ${focusRing}`}
 			>
 				{icon ? <Icon icon={icon} /> : null}
 				<span className="min-w-0 flex-1 truncate">{children}</span>

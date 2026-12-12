@@ -56,24 +56,24 @@
 	--monti-switch-width: var(--monti-size-switch-width);
 	--monti-switch-height: var(--monti-size-switch-height);
 	--monti-switch-thumb: var(--monti-size-switch-thumb);
-	--monti-surface-0: var(--monti-color-warm-0);
-	--monti-surface-1: var(--monti-color-warm-25);
-	--monti-surface-2: var(--monti-color-warm-0);
-	--monti-border: var(--monti-color-warm-225);
-	--monti-divider: var(--monti-color-warm-185);
-	--monti-ink: var(--monti-color-warm-915);
-	--monti-label: var(--monti-color-warm-650);
-	--monti-muted: var(--monti-color-warm-500);
-	--monti-hover: var(--monti-color-warm-35);
-	--monti-selected: var(--monti-color-warm-60);
+	--monti-surface-0: var(--monti-color-neutral-0);
+	--monti-surface-1: var(--monti-color-neutral-25);
+	--monti-surface-2: var(--monti-color-neutral-0);
+	--monti-border: var(--monti-color-neutral-250);
+	--monti-divider: var(--monti-color-neutral-200);
+	--monti-ink: var(--monti-color-neutral-900);
+	--monti-label: var(--monti-color-neutral-650);
+	--monti-muted: var(--monti-color-neutral-500);
+	--monti-hover: var(--monti-color-neutral-100);
+	--monti-selected: var(--monti-color-neutral-50);
 	--monti-primary: var(--monti-color-vermilion-600);
 	--monti-primary-hover: color-mix(in srgb, var(--monti-color-vermilion-600) 88%, #000000);
 	--monti-on-primary: var(--monti-color-warm-0);
 	--monti-error: var(--monti-color-crimson-800);
-	--monti-control-ring: var(--monti-color-warm-325);
+	--monti-control-ring: var(--monti-color-neutral-350);
 	--monti-thumb: var(--monti-color-warm-0);
-	--monti-tooltip-bg: var(--monti-color-warm-915);
-	--monti-tooltip-ink: var(--monti-color-warm-0);
+	--monti-tooltip-bg: var(--monti-color-neutral-900);
+	--monti-tooltip-ink: var(--monti-color-neutral-0);
 	--monti-status-dot: var(--monti-color-warm-450);
 	--monti-status-dot-changed: var(--monti-color-amber-700);
 	--monti-status-published: var(--monti-color-green-700);
@@ -84,15 +84,17 @@
 	--monti-focus-ring: var(--monti-shadow-light-focus);
 	--monti-shadow-1: var(--monti-shadow-light-1);
 	--monti-shadow-2: var(--monti-shadow-light-2);
-	--monti-field: var(--monti-color-warm-100);
-	--monti-field-hover: var(--monti-color-warm-150);
-	--monti-button: var(--monti-color-warm-100);
-	--monti-button-hover: var(--monti-color-warm-150);
-	--monti-chip: var(--monti-color-warm-150);
-	--monti-chip-hover: var(--monti-color-warm-175);
+	--monti-field: var(--monti-color-neutral-75);
+	--monti-field-hover: var(--monti-color-neutral-150);
+	--monti-button: var(--monti-color-neutral-100);
+	--monti-button-hover: var(--monti-color-neutral-175);
+	--monti-chip: var(--monti-color-neutral-100);
+	--monti-chip-hover: var(--monti-color-neutral-175);
 	--monti-segment-active: var(--monti-color-warm-0);
 	--monti-ai-text: var(--monti-color-vermilion-700);
-	--monti-focus: var(--monti-color-warm-925);
+	--monti-focus: var(--monti-color-neutral-900);
+	--monti-primary-soft: var(--monti-color-vermilion-50);
+	--monti-primary-soft-ink: var(--monti-color-vermilion-700);
 }
 
 :where(.dark, [data-theme="dark"]) {
@@ -134,6 +136,8 @@
 	--monti-segment-active: var(--monti-color-warm-815);
 	--monti-ai-text: var(--monti-color-vermilion-350);
 	--monti-focus: var(--monti-color-warm-125);
+	--monti-primary-soft: var(--monti-color-vermilion-900);
+	--monti-primary-soft-ink: var(--monti-color-vermilion-300);
 }
 
 :where(.dark, [data-theme="dark"]) [data-monti-level="0"] {

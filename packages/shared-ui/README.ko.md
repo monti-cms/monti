@@ -30,6 +30,6 @@ pnpm --filter @monti-cms/shared-ui tokens:check   # CI: 산출물이 최신이�
 
 ## 부품
 
-부품은 `src/components/ui/`의 shadcn/ui(`base-nova`, `--base base`: 밑바탕 Base UI, 아이콘 Lucide)다. Base UI 구조, 위치 잡기, 키보드 연결은 그대로 두고 색·높이·모서리·종류만 Monti로 옮겼다. 그 위에 지은 Monti 부품(`SplitButton`, `SecretInput`, `SegmentedControl`, `Chip`, `StatusDot`, `AiText`, `Icon`, 로고)은 `src/primitives/`에 있다. 공개 부품은 `className`·`style`을 받지 않는다. 모양은 `variant`와 `size`로 고른다. `components.json`은 shadcn 설정을 적어 둔 것이다. 패키지를 소스 그대로 가져다 쓰므로, CLI로 더한 파일은 상대 경로 `.tsx` 가져오기로 고쳐 써야 한다.
+부품은 `src/components/ui/`의 shadcn/ui(`base-nova`, `--base base`: 밑바탕 Base UI, 아이콘 Lucide)다. Base UI 구조, 위치 잡기, 키보드 연결은 그대로 두고 색·높이·모서리·종류만 Monti로 옮겼다. 그 위에 지은 Monti 부품(`SplitButton`, `SecretInput`, `SegmentedControl`, `Chip`, `StatusDot`, `AiText`, `Icon`, 로고와 그 Lottie 움직임 `MontiMotion` · `ThinkingIndicator`)은 `src/primitives/`에 있다. 움직임은 `lottie-web`과 상태마다의 JSON(`src/assets/lottie/`)을 붙을 때에만 불러오고, 서버와 `prefers-reduced-motion: reduce`에서는 멈춘 로고를 보인다. 공개 부품은 `className`·`style`을 받지 않는다. 모양은 `variant`와 `size`로 고른다. `components.json`은 shadcn 설정을 적어 둔 것이다. 패키지를 소스 그대로 가져다 쓰므로, CLI로 더한 파일은 상대 경로 `.tsx` 가져오기로 고쳐 써야 한다.
 
 Storybook(`storybook`, `build-storybook`)은 부품마다 이야기 파일 하나와 저절로 만든 문서 쪽(`@storybook/addon-docs`)을 두고, 밝게·어둡게 컴포넌트 시트를 함께 둔다.

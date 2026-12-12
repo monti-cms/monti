@@ -5,6 +5,7 @@ import {
 	BulkActionBar,
 	ConfirmDialog,
 	EmptyState,
+	FloatingPanel,
 	LocaleBadge,
 	SearchInput,
 	Sidebar,
@@ -124,5 +125,17 @@ describe("LocaleBadge", () => {
 		);
 		expect(html).toContain("+1");
 		expect(html).not.toContain("JA");
+	});
+});
+
+describe("FloatingPanel", () => {
+	it("제목도 버튼도 없으면 머리 줄 없이 본문만 선다", () => {
+		const html = renderToStaticMarkup(<FloatingPanel>본문</FloatingPanel>);
+		expect(html).toContain('data-slot="floating-panel-body"');
+		expect(html).not.toContain('data-slot="floating-panel-header"');
+	});
+
+	it("onClose가 있으면 닫기 버튼이 선다", () => {
+		expect(renderToStaticMarkup(<FloatingPanel onClose={() => {}}>본문</FloatingPanel>)).toContain('aria-label="닫기"');
 	});
 });

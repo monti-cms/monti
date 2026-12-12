@@ -57,6 +57,8 @@
 	--color-segment-active: var(--monti-segment-active);
 	--color-ai-text: var(--monti-ai-text);
 	--color-focus: var(--monti-focus);
+	--color-primary-soft: var(--monti-primary-soft);
+	--color-primary-soft-ink: var(--monti-primary-soft-ink);
 
 	/* 모서리 */
 	--radius-xs: var(--monti-radius-xs);

@@ -1,0 +1,73 @@
+import { Button, Icon } from "@monti-cms/shared-ui";
+import { X } from "lucide-react";
+import { type ReactNode, useId } from "react";
+
+const WIDTH = { sm: "w-72", md: "w-80", lg: "w-96" } as const;
+
+export interface FloatingPanelProps {
+	title?: ReactNode;
+	/** 머리 줄 오른쪽(닫기 앞)에 서는 버튼들. */
+	headerActions?: ReactNode;
+	/** 닫기 버튼을 눌렀을 때. 없으면 버튼을 두지 않는다. */
+	onClose?: () => void;
+	closeLabel?: string;
+	/** 맨 아래 칸(보내기 입력칸 · 적용 버튼). 구분선 아래에 붙는다. */
+	footer?: ReactNode;
+	/** 너비. sm 288px · md 320px · lg 384px. */
+	width?: keyof typeof WIDTH;
+	children: ReactNode;
+}
+
+/**
+ * 편집 화면 옆에 떠 있는 둥근 패널(깊이 단계 1): 속성 패널과 AI 대화 패널이 쓴다.
+ * 머리 줄(제목 · 버튼 · 닫기), 제 안에서 스크롤하는 본문, 바닥 칸이 구분선으로 나뉘고, 높이는 놓인 칸을 다 채운다.
+ */
+export function FloatingPanel({
+	title,
+	headerActions,
+	onClose,
+	closeLabel = "닫기",
+	footer,
+	width = "md",
+	children,
+}: FloatingPanelProps) {
+	const titleId = useId();
+	const hasHeader = title !== undefined || headerActions !== undefined || onClose !== undefined;
+	return (
+		<section
+			data-slot="floating-panel"
+			data-monti-level="1"
+			aria-labelledby={title === undefined ? undefined : titleId}
+			className={`flex h-full flex-none flex-col rounded-2xl border border-border bg-surface-1 font-sans text-ink shadow-1 ${WIDTH[width]}`}
+		>
+			{hasHeader ? (
+				<div
+					data-slot="floating-panel-header"
+					className="flex h-12 flex-none items-center gap-1 border-divider border-b ps-4 pe-2"
+				>
+					{title === undefined ? (
+						<span className="flex-1" />
+					) : (
+						<h2 id={titleId} className="m-0 min-w-0 flex-1 truncate font-semibold text-type-body">
+							{title}
+						</h2>
+					)}
+					{headerActions}
+					{onClose ? (
+						<Button variant="quiet" size="sm" iconOnly aria-label={closeLabel} onClick={onClose}>
+							<Icon icon={X} />
+						</Button>
+					) : null}
+				</div>
+			) : null}
+			<div data-slot="floating-panel-body" className="min-h-0 flex-1 overflow-y-auto p-4">
+				{children}
+			</div>
+			{footer ? (
+				<div data-slot="floating-panel-footer" className="flex-none border-divider border-t p-3">
+					{footer}
+				</div>
+			) : null}
+		</section>
+	);
+}

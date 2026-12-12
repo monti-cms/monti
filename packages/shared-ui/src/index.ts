@@ -12,12 +12,33 @@ export { ProgressBar, type ProgressBarProps } from "./components/ui/progress.tsx
 export { Radio, RadioGroup, type RadioProps } from "./components/ui/radio-group.tsx";
 export { Select, type SelectOption, type SelectProps } from "./components/ui/select.tsx";
 export { Switch, type SwitchProps } from "./components/ui/switch.tsx";
+export {
+	Table,
+	TableBody,
+	TableCaption,
+	TableCell,
+	type TableCellProps,
+	TableFooter,
+	TableHead,
+	TableHeader,
+	type TableHeadProps,
+	type TableProps,
+	TableRow,
+	type TableRowProps,
+} from "./components/ui/table.tsx";
 export { Tab, TabList, TabPanel, type TabProps, Tabs } from "./components/ui/tabs.tsx";
 export { Textarea, type TextareaProps } from "./components/ui/textarea.tsx";
 export { AiMark, AiText } from "./primitives/ai.tsx";
 export { type BrandSize, MontiEyes, type MontiEyesProps, MontiLogo, type MontiLogoProps } from "./primitives/brand.tsx";
 export { Chip, type ChipProps } from "./primitives/chip.tsx";
 export { Icon, type IconSize } from "./primitives/icon.tsx";
+export {
+	MontiMotion,
+	type MontiMotionProps,
+	type MontiMotionState,
+	ThinkingIndicator,
+	type ThinkingIndicatorProps,
+} from "./primitives/monti-motion.tsx";
 export { SecretInput, type SecretInputProps } from "./primitives/secret-input.tsx";
 export {
 	SegmentedControl,
