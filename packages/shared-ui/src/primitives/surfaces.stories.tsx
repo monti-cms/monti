@@ -8,18 +8,20 @@ export const Cards: StoryObj = {
 	render: () => (
 		<div className="sb-row" style={{ alignItems: "flex-start" }}>
 			{([0, 1, 2] as const).map((level) => (
-				<Card key={level} level={level} style={{ width: 260 }}>
-					<div className="sb-col" style={{ width: "100%" }}>
-						<strong>단계 {level}</strong>
-						<Field label="칸">
-							<Input defaultValue="이 칸의 바탕은 단계를 따른다" />
-						</Field>
-						<div className="sb-row">
-							<Button>보조</Button>
-							<Chip>칩</Chip>
+				<div key={level} style={{ width: 260 }}>
+					<Card level={level}>
+						<div className="sb-col" style={{ width: "100%" }}>
+							<strong>단계 {level}</strong>
+							<Field label="칸">
+								<Input defaultValue="이 칸의 바탕은 단계를 따른다" />
+							</Field>
+							<div className="sb-row">
+								<Button>보조</Button>
+								<Chip>칩</Chip>
+							</div>
 						</div>
-					</div>
-				</Card>
+					</Card>
+				</div>
 			))}
 		</div>
 	),

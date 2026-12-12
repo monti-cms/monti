@@ -1,4 +1,4 @@
-/* 체크박스, 라디오, 스위치: 18px 정사각(모서리 5)과 36×20 스위치(모서리 7). */
+/* 체크박스(18px 정사각), 라디오(18px 원), 스위치(36×20 원형 트랙). */
 .monti-option {
 	display: inline-flex;
 	align-items: center;
@@ -31,10 +31,20 @@
 	cursor: pointer;
 }
 
+.monti-check-indicator {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
 .monti-check[data-checked],
 .monti-check[data-indeterminate] {
 	background: var(--monti-primary);
 	box-shadow: none;
+}
+
+.monti-radio {
+	border-radius: var(--monti-radius-full);
 }
 
 .monti-radio[data-checked] {
@@ -56,7 +66,7 @@
 	height: var(--monti-switch-height);
 	padding: var(--monti-space-2);
 	border: 0;
-	border-radius: var(--monti-radius-switch);
+	border-radius: 9999px;
 	background: var(--monti-chip);
 	cursor: pointer;
 }
@@ -69,7 +79,7 @@
 	display: block;
 	width: var(--monti-switch-thumb);
 	height: var(--monti-switch-thumb);
-	border-radius: var(--monti-radius-5);
+	border-radius: var(--monti-radius-full);
 	background: var(--monti-thumb);
 	transition: translate 120ms ease;
 }

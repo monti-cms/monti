@@ -1,6 +1,15 @@
 // 토큰 원본(tokens/*.json)에서 styles/*.css와 tokens/tokens.json을 만든다. `--check`는 파일을 쓰지 않고 오래됐는지만 본다.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { flatten, HEADER, renderBase, renderSemantic, resolveAll, type Semantic, type Tree } from "./lib/tokens.ts";
+import {
+	flatten,
+	HEADER,
+	renderBase,
+	renderSemantic,
+	renderTailwindTheme,
+	resolveAll,
+	type Semantic,
+	type Tree,
+} from "./lib/tokens.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (file: string) => JSON.parse(readFileSync(new URL(file, root), "utf8")) as Tree;
@@ -12,6 +21,7 @@ const imports = ["base.css"];
 if (existsSync(new URL("tokens/semantic.json", root))) {
 	const semantic = read("tokens/semantic.json") as unknown as Semantic;
 	outputs.push(["styles/semantic.css", renderSemantic(semantic, base)]);
+	outputs.push(["styles/theme.css", renderTailwindTheme(semantic, base)]);
 	outputs.push(["tokens/tokens.json", `${JSON.stringify(resolveAll(semantic, base), null, "\t")}\n`]);
 	imports.push("semantic.css");
 }

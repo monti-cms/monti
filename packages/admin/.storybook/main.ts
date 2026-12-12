@@ -1,4 +1,5 @@
 import type { StorybookConfig } from "@storybook/react-vite";
+import tailwindcss from "@tailwindcss/vite";
 import { fontDirs, fontFaces } from "./fonts.ts";
 
 const withFonts = (head: string) => `${head}<style>${fontFaces()}</style>`;
@@ -7,13 +8,17 @@ const withFonts = (head: string) => `${head}<style>${fontFaces()}</style>`;
 const config: StorybookConfig = {
 	framework: "@storybook/react-vite",
 	stories: ["../src/**/*.stories.tsx"],
-	addons: ["@storybook/addon-themes"],
+	addons: ["@storybook/addon-themes", "storybook-addon-pseudo-states"],
 	staticDirs: [
 		{ from: fontDirs.pretendard, to: "/fonts/pretendard" },
 		{ from: fontDirs.plex, to: "/fonts/ibm-plex-mono" },
 		"../public",
 	],
 	previewHead: withFonts,
+	viteFinal(viteConfig) {
+		viteConfig.plugins = [...(viteConfig.plugins ?? []), tailwindcss()];
+		return viteConfig;
+	},
 	core: { disableTelemetry: true },
 };
 

@@ -1,18 +1,17 @@
 import { X } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import { cx } from "../lib/cx.ts";
 import { AiMark } from "./ai.tsx";
 import { Icon } from "./icon.tsx";
 
 export type DepthLevel = 0 | 1 | 2;
 
-export interface CardProps extends ComponentProps<"div"> {
+export interface CardProps extends Omit<ComponentProps<"div">, "className" | "style"> {
 	/** 깊이 단계. 0은 바탕, 1은 카드, 2는 떠 있는 면. 어두운 테마에서는 안쪽 칸의 바탕도 이 단계를 따른다. */
 	level?: DepthLevel;
 }
 
-export function Card({ level = 1, className, ...rest }: CardProps) {
-	return <div {...rest} className={cx("monti-card", className)} data-level={level} data-monti-level={level} />;
+export function Card({ level = 1, ...rest }: CardProps) {
+	return <div {...rest} className="monti-card" data-level={level} data-monti-level={level} />;
 }
 
 export interface ChipProps {

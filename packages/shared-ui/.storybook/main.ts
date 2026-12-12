@@ -1,4 +1,5 @@
 import type { StorybookConfig } from "@storybook/react-vite";
+import tailwindcss from "@tailwindcss/vite";
 import { fontDirs, fontFaces } from "./fonts.ts";
 
 const withFonts = (head: string) => `${head}<style>${fontFaces()}</style>`;
@@ -13,6 +14,10 @@ const config: StorybookConfig = {
 		{ from: fontDirs.plex, to: "/fonts/ibm-plex-mono" },
 	],
 	previewHead: withFonts,
+	viteFinal(viteConfig) {
+		viteConfig.plugins = [...(viteConfig.plugins ?? []), tailwindcss()];
+		return viteConfig;
+	},
 	core: { disableTelemetry: true },
 };
 

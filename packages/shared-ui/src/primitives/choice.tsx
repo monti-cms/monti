@@ -4,11 +4,11 @@ import { RadioGroup as BaseRadioGroup } from "@base-ui/react/radio-group";
 import { Switch as BaseSwitch } from "@base-ui/react/switch";
 import { Check, Minus } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import { cx } from "../lib/cx.ts";
 import { AiMark } from "./ai.tsx";
 import { Icon } from "./icon.tsx";
 
-export interface CheckboxProps extends Omit<ComponentProps<typeof BaseCheckbox.Root>, "className" | "children"> {
+export interface CheckboxProps
+	extends Omit<ComponentProps<typeof BaseCheckbox.Root>, "className" | "style" | "children"> {
 	label?: ReactNode;
 	/** AI가 바꾼 값이면 라벨 뒤에 말랑별이 선다. */
 	ai?: boolean;
@@ -17,7 +17,7 @@ export interface CheckboxProps extends Omit<ComponentProps<typeof BaseCheckbox.R
 export function Checkbox({ label, ai, ...rest }: CheckboxProps) {
 	const box = (
 		<BaseCheckbox.Root {...rest} className="monti-check">
-			<BaseCheckbox.Indicator keepMounted={false}>
+			<BaseCheckbox.Indicator className="monti-check-indicator" keepMounted={false}>
 				<Icon icon={rest.indeterminate ? Minus : Check} size="sm" />
 			</BaseCheckbox.Indicator>
 		</BaseCheckbox.Root>
@@ -33,7 +33,7 @@ export function Checkbox({ label, ai, ...rest }: CheckboxProps) {
 	);
 }
 
-export interface SwitchProps extends Omit<ComponentProps<typeof BaseSwitch.Root>, "className" | "children"> {
+export interface SwitchProps extends Omit<ComponentProps<typeof BaseSwitch.Root>, "className" | "style" | "children"> {
 	label?: ReactNode;
 	/** AI가 바꾼 값이면 라벨 뒤에 말랑별이 선다. */
 	ai?: boolean;
@@ -56,11 +56,11 @@ export function Switch({ label, ai, ...rest }: SwitchProps) {
 	);
 }
 
-export function RadioGroup({ className, ...rest }: ComponentProps<typeof BaseRadioGroup>) {
-	return <BaseRadioGroup {...rest} className={cx("monti-radio-group", className as string | undefined)} />;
+export function RadioGroup(props: Omit<ComponentProps<typeof BaseRadioGroup>, "className" | "style">) {
+	return <BaseRadioGroup {...props} className="monti-radio-group" />;
 }
 
-export interface RadioProps extends Omit<ComponentProps<typeof BaseRadio.Root>, "className" | "children"> {
+export interface RadioProps extends Omit<ComponentProps<typeof BaseRadio.Root>, "className" | "style" | "children"> {
 	label?: ReactNode;
 }
 

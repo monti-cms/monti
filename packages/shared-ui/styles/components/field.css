@@ -94,6 +94,9 @@
 	color: var(--monti-muted);
 }
 
-.monti-select-trigger .monti-icon {
+.monti-select-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 	color: var(--monti-label);
 }

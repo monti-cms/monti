@@ -47,7 +47,7 @@ export function Select({ options, placeholder, ai, invalid, onValueChange, ...re
 						)
 					}
 				</BaseSelect.Value>
-				<BaseSelect.Icon>
+				<BaseSelect.Icon className="monti-select-icon">
 					<Icon icon={ChevronDown} />
 				</BaseSelect.Icon>
 			</BaseSelect.Trigger>

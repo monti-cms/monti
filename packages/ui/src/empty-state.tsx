@@ -10,10 +10,14 @@ export interface EmptyStateProps {
 
 export function EmptyState({ title, description, action }: EmptyStateProps) {
 	return (
-		<Card level={1} className="monti-empty">
-			<strong>{title}</strong>
-			{description ? <p className="monti-empty-description">{description}</p> : null}
-			{action}
-		</Card>
+		<div className="monti-empty-box">
+			<Card level={1}>
+				<div className="monti-empty">
+					<strong>{title}</strong>
+					{description ? <p className="monti-empty-description">{description}</p> : null}
+					{action}
+				</div>
+			</Card>
+		</div>
 	);
 }

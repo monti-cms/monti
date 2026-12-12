@@ -1,0 +1,140 @@
+/*
+ * tokens/*.json에서 scripts/build-tokens.ts가 만든다. 손으로 고치지 않는다.
+ * 원본을 고친 뒤 `pnpm --filter @monti-cms/shared-ui tokens:build`를 돌린다.
+ * 사이트는 :root나 .dark에서 --monti-* 를 덮어쓸 수 있다. 기본값은 :where()라 명시도가 0이다.
+ */
+
+@import "./tokens.css";
+@import "tailwindcss/theme.css" layer(theme) prefix(monti);
+@import "tailwindcss/utilities.css" layer(utilities) prefix(monti);
+
+@theme inline {
+	/* 기본 Tailwind 네임스페이스를 비활성화해 Monti 토큰 밖의 값을 쓰지 못하게 막는다. */
+	--color-*: initial;
+	--radius-*: initial;
+	--shadow-*: initial;
+	--text-*: initial;
+	--font-*: initial;
+	--spacing-*: initial;
+
+	/* 색상 */
+	--color-transparent: transparent;
+	--color-current: currentcolor;
+	--color-surface-0: var(--monti-surface-0);
+	--color-surface-1: var(--monti-surface-1);
+	--color-surface-2: var(--monti-surface-2);
+	--color-border: var(--monti-border);
+	--color-divider: var(--monti-divider);
+	--color-ink: var(--monti-ink);
+	--color-label: var(--monti-label);
+	--color-muted: var(--monti-muted);
+	--color-hover: var(--monti-hover);
+	--color-selected: var(--monti-selected);
+	--color-primary: var(--monti-primary);
+	--color-primary-hover: var(--monti-primary-hover);
+	--color-on-primary: var(--monti-on-primary);
+	--color-error: var(--monti-error);
+	--color-control-ring: var(--monti-control-ring);
+	--color-thumb: var(--monti-thumb);
+	--color-tooltip-bg: var(--monti-tooltip-bg);
+	--color-tooltip-ink: var(--monti-tooltip-ink);
+	--color-status-dot: var(--monti-status-dot);
+	--color-status-dot-changed: var(--monti-status-dot-changed);
+	--color-brand-eye: var(--monti-brand-eye);
+	--color-field: var(--monti-field);
+	--color-field-hover: var(--monti-field-hover);
+	--color-button: var(--monti-button);
+	--color-button-hover: var(--monti-button-hover);
+	--color-chip: var(--monti-chip);
+	--color-chip-hover: var(--monti-chip-hover);
+	--color-segment-active: var(--monti-segment-active);
+	--color-ai-text: var(--monti-ai-text);
+
+	/* 모서리 */
+	--radius-check: var(--monti-radius-check);
+	--radius-kbd: var(--monti-radius-kbd);
+	--radius-chip: var(--monti-radius-chip);
+	--radius-switch: var(--monti-radius-switch);
+	--radius-menu-item: var(--monti-radius-menu-item);
+	--radius-control-xs: var(--monti-radius-control-xs);
+	--radius-tooltip: var(--monti-radius-tooltip);
+	--radius-segment-item: var(--monti-radius-segment-item);
+	--radius-control-sm: var(--monti-radius-control-sm);
+	--radius-control-md: var(--monti-radius-control-md);
+	--radius-control-lg: var(--monti-radius-control-lg);
+	--radius-field: var(--monti-radius-field);
+	--radius-segmented: var(--monti-radius-segmented);
+	--radius-banner: var(--monti-radius-banner);
+	--radius-toast: var(--monti-radius-toast);
+	--radius-menu: var(--monti-radius-menu);
+	--radius-chat-box: var(--monti-radius-chat-box);
+	--radius-popover: var(--monti-radius-popover);
+	--radius-card: var(--monti-radius-card);
+	--radius-dialog: var(--monti-radius-dialog);
+	--radius-full: 9999px;
+
+	/* 그림자 · 포커스 고리 */
+	--shadow-none: none;
+	--shadow-1: var(--monti-shadow-1);
+	--shadow-2: var(--monti-shadow-2);
+	--shadow-focus: var(--monti-focus-ring);
+
+	/* 글꼴 · 크기 */
+	--font-sans: var(--monti-font-sans);
+	--font-mono: var(--monti-font-mono);
+	--text-title: var(--monti-text-title-size);
+	--text-title--line-height: var(--monti-text-title-line);
+	--text-title--font-weight: var(--monti-text-title-weight);
+	--text-heading: var(--monti-text-heading-size);
+	--text-heading--line-height: var(--monti-text-heading-line);
+	--text-heading--font-weight: var(--monti-text-heading-weight);
+	--text-body: var(--monti-text-body-size);
+	--text-body--line-height: var(--monti-text-body-line);
+	--text-body--font-weight: var(--monti-text-body-weight);
+	--text-control: var(--monti-text-control-size);
+	--text-control--line-height: var(--monti-text-control-line);
+	--text-control--font-weight: var(--monti-text-control-weight);
+	--text-menu: var(--monti-text-menu-size);
+	--text-menu--line-height: var(--monti-text-menu-line);
+	--text-menu--font-weight: var(--monti-text-menu-weight);
+	--text-chip: var(--monti-text-chip-size);
+	--text-chip--line-height: var(--monti-text-chip-line);
+	--text-chip--font-weight: var(--monti-text-chip-weight);
+	--text-label: var(--monti-text-label-size);
+	--text-label--line-height: var(--monti-text-label-line);
+	--text-label--font-weight: var(--monti-text-label-weight);
+	--text-caption: var(--monti-text-caption-size);
+	--text-caption--line-height: var(--monti-text-caption-line);
+	--text-caption--font-weight: var(--monti-text-caption-weight);
+
+	/* 간격 · 컨트롤 치수 */
+	--spacing-0: var(--monti-space-0);
+	--spacing-2: var(--monti-space-2);
+	--spacing-4: var(--monti-space-4);
+	--spacing-6: var(--monti-space-6);
+	--spacing-8: var(--monti-space-8);
+	--spacing-10: var(--monti-space-10);
+	--spacing-12: var(--monti-space-12);
+	--spacing-14: var(--monti-space-14);
+	--spacing-16: var(--monti-space-16);
+	--spacing-18: var(--monti-space-18);
+	--spacing-20: var(--monti-space-20);
+	--spacing-24: var(--monti-space-24);
+	--spacing-28: var(--monti-space-28);
+	--spacing-32: var(--monti-space-32);
+	--spacing-40: var(--monti-space-40);
+	--spacing-48: var(--monti-space-48);
+	--spacing-56: var(--monti-space-56);
+	--spacing-control-xs: var(--monti-height-control-xs);
+	--spacing-control-sm: var(--monti-height-control-sm);
+	--spacing-control-md: var(--monti-height-control-md);
+	--spacing-control-lg: var(--monti-height-control-lg);
+	--spacing-field: var(--monti-height-field);
+	--spacing-icon-sm: var(--monti-icon-sm);
+	--spacing-icon-md: var(--monti-icon-md);
+	--spacing-icon-lg: var(--monti-icon-lg);
+	--spacing-check: var(--monti-check-size);
+	--spacing-switch-w: var(--monti-switch-width);
+	--spacing-switch-h: var(--monti-switch-height);
+	--spacing-switch-thumb: var(--monti-switch-thumb);
+}

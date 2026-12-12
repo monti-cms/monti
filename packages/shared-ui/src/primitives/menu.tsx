@@ -24,7 +24,7 @@ export function Menu({ trigger, children, align = "start" }: MenuProps) {
 	);
 }
 
-export interface MenuItemProps extends Omit<ComponentProps<typeof BaseMenu.Item>, "className"> {
+export interface MenuItemProps extends Omit<ComponentProps<typeof BaseMenu.Item>, "className" | "style"> {
 	/** 지우기처럼 되돌리기 어려운 항목. */
 	danger?: boolean;
 	/** 끝에 흐리게 붙는 문구(단축키 등). */
