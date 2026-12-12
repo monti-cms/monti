@@ -1,0 +1,149 @@
+/* 대화상자, 툴팁, 배너, 빈 화면, 토스트. */
+.monti-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 40;
+	background: color-mix(in srgb, var(--monti-surface-0) 60%, transparent);
+}
+
+.monti-dialog {
+	position: fixed;
+	top: 50%;
+	left: 50%;
+	z-index: 50;
+	translate: -50% -50%;
+	width: min(360px, calc(100vw - var(--monti-space-32)));
+	padding: var(--monti-space-20);
+	border: var(--monti-depth-2-border) solid var(--monti-border);
+	border-radius: var(--monti-radius-dialog);
+	background: var(--monti-surface-2);
+	box-shadow: var(--monti-shadow-2);
+	color: var(--monti-ink);
+}
+
+.monti-dialog-title {
+	margin: 0 0 var(--monti-space-6);
+	font-size: var(--monti-text-heading-size);
+	line-height: var(--monti-text-heading-line);
+	font-weight: var(--monti-text-heading-weight);
+}
+
+.monti-dialog-description {
+	margin: 0;
+	color: var(--monti-label);
+	font-size: var(--monti-text-control-size);
+	line-height: var(--monti-text-control-line);
+}
+
+.monti-dialog-actions {
+	display: flex;
+	justify-content: flex-end;
+	gap: var(--monti-space-8);
+	margin-top: var(--monti-space-18);
+}
+
+.monti-tooltip {
+	display: inline-flex;
+	align-items: center;
+	height: 26px;
+	padding: 0 var(--monti-space-10);
+	border-radius: var(--monti-radius-tooltip);
+	background: var(--monti-tooltip-bg);
+	color: var(--monti-tooltip-ink);
+	font-size: var(--monti-text-label-size);
+	font-weight: var(--monti-font-weight-600);
+}
+
+.monti-banner {
+	display: flex;
+	align-items: center;
+	gap: var(--monti-space-8);
+	min-height: var(--monti-height-control-lg);
+	padding: var(--monti-space-8) var(--monti-space-12);
+	border-radius: var(--monti-radius-banner);
+	background: var(--monti-field);
+	color: var(--monti-ink);
+	font-size: var(--monti-text-control-size);
+	line-height: var(--monti-text-control-line);
+}
+
+.monti-banner[data-tone="error"] {
+	color: var(--monti-error);
+	box-shadow: inset 0 0 0 1px var(--monti-error);
+}
+
+.monti-banner .monti-icon {
+	color: var(--monti-label);
+}
+
+.monti-banner[data-tone="error"] .monti-icon {
+	color: inherit;
+}
+
+.monti-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--monti-space-8);
+	width: 280px;
+	max-width: 100%;
+}
+
+.monti-empty-description {
+	margin: 0;
+	color: var(--monti-label);
+	font-size: var(--monti-text-control-size);
+	line-height: var(--monti-text-control-line);
+}
+
+.monti-toast-viewport {
+	position: fixed;
+	right: var(--monti-space-24);
+	bottom: var(--monti-space-24);
+	z-index: 60;
+	display: flex;
+	flex-direction: column;
+	gap: var(--monti-space-8);
+	width: 360px;
+	max-width: calc(100vw - var(--monti-space-32));
+}
+
+.monti-toast {
+	display: flex;
+	align-items: center;
+	gap: var(--monti-space-10);
+	min-height: 40px;
+	padding: var(--monti-space-8) var(--monti-space-14);
+	border: var(--monti-depth-2-border) solid var(--monti-border);
+	border-radius: var(--monti-radius-toast);
+	background: var(--monti-surface-2);
+	box-shadow: var(--monti-shadow-2);
+	color: var(--monti-ink);
+	font-size: var(--monti-text-control-size);
+	line-height: var(--monti-text-control-line);
+}
+
+.monti-toast[data-type="error"] {
+	color: var(--monti-error);
+}
+
+.monti-toast-text {
+	flex: 1;
+	min-width: 0;
+}
+
+.monti-toast-description {
+	color: var(--monti-label);
+	font-size: var(--monti-text-caption-size);
+}
+
+.monti-toast-title,
+.monti-toast-description {
+	margin: 0;
+}
+
+.monti-toast-title {
+	font-size: var(--monti-text-control-size);
+	line-height: var(--monti-text-control-line);
+	font-weight: var(--monti-font-weight-500);
+}

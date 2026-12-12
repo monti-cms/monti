@@ -2,19 +2,18 @@
 	"name": "@monti-cms/shared-ui",
 	"version": "0.2.0-next.16",
 	"private": true,
-	"description": "Monti admin design system (next generation, temporary name): the design tokens, the AI-only blue check, and the base components (Base UI underneath).",
+	"description": "Monti design system: base and semantic tokens (light and dark) and the primitives built on them (Base UI underneath, Lucide icons).",
 	"license": "MIT",
 	"type": "module",
 	"exports": {
 		".": "./src/index.ts",
-		"./icons": "./src/icons.ts",
 		"./tokens.css": "./styles/tokens.css",
 		"./components.css": "./styles/components.css",
 		"./tokens.json": "./tokens/tokens.json"
 	},
 	"scripts": {
 		"tokens:build": "node scripts/build-tokens.ts",
-		"tokens:check": "node scripts/build-tokens.ts --check && node scripts/check-ai-color.ts && node scripts/check-type-usage.ts",
+		"tokens:check": "node scripts/build-tokens.ts --check && node scripts/check-contrast.ts",
 		"lint:deps": "depcruise --config .dependency-cruiser.cjs src scripts",
 		"lint:dup": "jscpd src scripts",
 		"lint:unused": "knip --no-config-hints",
@@ -24,12 +23,11 @@
 		"build-storybook": "storybook build"
 	},
 	"sideEffects": [
-		"./styles/*.css",
-		"./src/**/*.css"
+		"./styles/*.css"
 	],
 	"dependencies": {
 		"@base-ui/react": "^1.9.0",
-		"@carbon/icons-react": "11.90.0"
+		"lucide-react": "^1.90.0"
 	},
 	"peerDependencies": {
 		"react": ">=19",

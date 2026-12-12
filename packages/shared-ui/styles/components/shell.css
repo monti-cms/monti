@@ -1,0 +1,309 @@
+/* 앱 틀: 사이드바, 편집기 맨 위줄, 쪽 머리, 나눔 칸. */
+.monti-logo {
+	display: block;
+	flex: none;
+}
+
+.monti-sidebar {
+	display: flex;
+	flex-direction: column;
+	width: 232px;
+	height: 100%;
+	padding: 0 var(--monti-space-10) var(--monti-space-10);
+	border: var(--monti-depth-1-border) solid var(--monti-border);
+	border-radius: var(--monti-depth-1-radius);
+	background: var(--monti-surface-1);
+	box-shadow: var(--monti-shadow-1);
+	color: var(--monti-ink);
+	font-size: var(--monti-text-body-size);
+}
+
+.monti-sidebar-head {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--monti-space-10);
+	height: 56px;
+	padding: 0 var(--monti-space-4) 0 var(--monti-space-10);
+}
+
+.monti-sidebar-title {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	font-weight: var(--monti-font-weight-600);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.monti-sidebar-body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--monti-space-2);
+	min-height: 0;
+	overflow-y: auto;
+}
+
+.monti-sidebar-section {
+	display: flex;
+	flex-direction: column;
+	gap: var(--monti-space-2);
+}
+
+.monti-sidebar-section[data-bottom] {
+	margin-top: auto;
+}
+
+.monti-sidebar-label {
+	padding: var(--monti-space-14) var(--monti-space-10) var(--monti-space-6);
+	color: var(--monti-label);
+	font-size: var(--monti-text-chip-size);
+}
+
+.monti-sidebar-foot {
+	flex: none;
+	margin-top: var(--monti-space-10);
+}
+
+.monti-nav {
+	display: flex;
+	align-items: center;
+	gap: var(--monti-space-10);
+	height: 34px;
+	padding: 0 var(--monti-space-10);
+	border-radius: var(--monti-radius-control-md);
+	color: var(--monti-ink);
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.monti-nav .monti-icon {
+	color: var(--monti-label);
+}
+
+.monti-nav:hover:not([data-current]) {
+	background: var(--monti-hover);
+}
+
+.monti-nav:focus-visible {
+	outline: none;
+	box-shadow: var(--monti-focus-ring);
+}
+
+.monti-nav-label {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.monti-nav-count {
+	color: var(--monti-label);
+	font-size: var(--monti-text-chip-size);
+}
+
+.monti-nav[data-depth="1"],
+.monti-nav[data-depth="2"] {
+	height: var(--monti-height-control-sm);
+	color: var(--monti-label);
+}
+
+.monti-nav[data-depth="1"] .monti-nav-label {
+	padding-left: 26px;
+}
+
+.monti-nav[data-depth="2"] .monti-nav-label {
+	padding-left: 40px;
+}
+
+/* 고른 항목: 그림자 없이 평평한 흰 면. 어두운 테마에서는 고른 면(selected). */
+.monti-nav[data-current] {
+	background: var(--monti-surface-0);
+	color: var(--monti-ink);
+	font-weight: var(--monti-font-weight-600);
+}
+
+.monti-nav[data-current] .monti-icon {
+	color: var(--monti-ink);
+}
+
+:where(.dark, [data-theme="dark"]) .monti-nav[data-current] {
+	background: var(--monti-selected);
+}
+
+.monti-segmented {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: 1fr;
+	gap: var(--monti-space-2);
+	height: var(--monti-height-control-lg);
+	padding: 3px;
+	border-radius: var(--monti-radius-segmented);
+	background: var(--monti-field);
+}
+
+.monti-segment {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0 var(--monti-space-10);
+	border: 0;
+	border-radius: var(--monti-radius-segment-item);
+	background: transparent;
+	color: var(--monti-label);
+	font: inherit;
+	font-size: var(--monti-text-chip-size);
+	cursor: pointer;
+}
+
+.monti-segment[data-pressed] {
+	background: var(--monti-segment-active);
+	color: var(--monti-ink);
+	font-weight: var(--monti-font-weight-600);
+}
+
+.monti-segment:focus-visible {
+	outline: none;
+	box-shadow: var(--monti-focus-ring);
+}
+
+.monti-topbar {
+	display: flex;
+	align-items: center;
+	gap: var(--monti-space-4);
+	height: 52px;
+	padding: 0 var(--monti-space-16);
+	background: var(--monti-surface-0);
+	color: var(--monti-ink);
+	font-size: var(--monti-text-label-size);
+}
+
+.monti-topbar-title {
+	margin-left: var(--monti-space-12);
+	font-weight: var(--monti-font-weight-600);
+	white-space: nowrap;
+}
+
+.monti-topbar-spacer {
+	flex: 1;
+}
+
+.monti-topbar-saved {
+	margin-right: var(--monti-space-8);
+	color: var(--monti-label);
+}
+
+.monti-topbar-sep {
+	width: 1px;
+	height: 18px;
+	margin: 0 var(--monti-space-6);
+	background: var(--monti-divider);
+}
+
+.monti-topbar .monti-button[data-pressed] {
+	background: var(--monti-selected);
+	color: var(--monti-ink);
+}
+
+.monti-version {
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	height: var(--monti-height-control-md);
+	margin-left: var(--monti-space-4);
+	padding: 0 var(--monti-space-6) 0 var(--monti-space-8);
+	border: 0;
+	border-radius: var(--monti-radius-control-md);
+	background: transparent;
+	color: var(--monti-label);
+	font: inherit;
+	font-size: var(--monti-text-label-size);
+	font-weight: var(--monti-font-weight-500);
+	cursor: pointer;
+}
+
+.monti-version:hover,
+.monti-version[data-popup-open] {
+	background: var(--monti-button);
+	color: var(--monti-ink);
+}
+
+.monti-version:focus-visible {
+	outline: none;
+	box-shadow: var(--monti-focus-ring);
+}
+
+.monti-menu-check {
+	display: inline-flex;
+	justify-content: center;
+	width: var(--monti-icon-sm);
+}
+
+.monti-menu-item[data-selected] {
+	background: var(--monti-button);
+}
+
+.monti-page-header {
+	display: flex;
+	align-items: center;
+	gap: var(--monti-space-12);
+	min-height: 40px;
+}
+
+.monti-page-title {
+	margin: 0;
+	font-size: var(--monti-text-title-size);
+	line-height: var(--monti-text-title-line);
+	font-weight: var(--monti-text-title-weight);
+	letter-spacing: -0.01em;
+}
+
+.monti-page-count {
+	color: var(--monti-label);
+	font-size: var(--monti-text-body-size);
+}
+
+.monti-frame {
+	position: relative;
+	height: 100%;
+	min-height: 100vh;
+	background: var(--monti-surface-0);
+	color: var(--monti-ink);
+}
+
+.monti-frame-sidebar {
+	position: fixed;
+	top: var(--monti-space-12);
+	bottom: var(--monti-space-12);
+	left: var(--monti-space-12);
+	z-index: 10;
+}
+
+.monti-frame-expand {
+	position: fixed;
+	top: var(--monti-space-16);
+	left: var(--monti-space-16);
+	z-index: 10;
+}
+
+.monti-frame-main {
+	min-width: 0;
+	min-height: 100vh;
+}
+
+.monti-frame[data-sidebar="open"] .monti-frame-main {
+	margin-left: 256px;
+}
+
+.monti-frame[data-sidebar="collapsed"] .monti-frame-main {
+	margin-left: 48px;
+}
+
+.monti-page-column {
+	display: flex;
+	flex-direction: column;
+	gap: var(--monti-space-16);
+	padding: var(--monti-space-32) var(--monti-space-40) var(--monti-space-48);
+}

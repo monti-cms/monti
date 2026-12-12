@@ -1,0 +1,377 @@
+/* 편집기: 언어 탭, 글쓰기 칸, 본문 속 제안 표시, 제안 카드. */
+.monti-langs {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--monti-space-2);
+}
+
+.monti-lang {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--monti-space-4);
+	height: var(--monti-height-control-sm);
+	padding: 0 var(--monti-space-10);
+	border: 0;
+	border-radius: var(--monti-radius-control-sm);
+	background: transparent;
+	color: var(--monti-label);
+	font: inherit;
+	font-size: var(--monti-text-label-size);
+	font-weight: var(--monti-font-weight-500);
+	cursor: pointer;
+}
+
+.monti-lang em {
+	color: var(--monti-muted);
+	font-style: normal;
+	font-weight: var(--monti-font-weight-400);
+}
+
+.monti-lang:hover {
+	background: var(--monti-hover);
+}
+
+.monti-lang[data-active] {
+	background: var(--monti-button);
+	color: var(--monti-ink);
+	font-weight: var(--monti-font-weight-600);
+}
+
+.monti-lang[data-add] {
+	color: var(--monti-muted);
+}
+
+.monti-lang:focus-visible {
+	outline: none;
+	box-shadow: var(--monti-focus-ring);
+}
+
+.monti-writing {
+	max-width: 680px;
+	margin: 0 auto;
+	color: var(--monti-ink);
+}
+
+.monti-writing-title {
+	margin: var(--monti-space-24) 0 var(--monti-space-20);
+	font-size: var(--monti-text-title-size);
+	line-height: var(--monti-text-title-line);
+	font-weight: var(--monti-text-title-weight);
+	letter-spacing: -0.01em;
+}
+
+.monti-writing-body {
+	font-size: 15px;
+	line-height: 26px;
+}
+
+.monti-writing-body p {
+	margin: 0 0 var(--monti-space-16);
+}
+
+/* 제안 표시: 고칠 글은 다홍 밑줄, 번호는 글자 높이 위. 장식 없이 선과 숫자만이다. */
+.monti-mark {
+	display: inline;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: inherit;
+	cursor: pointer;
+}
+
+.monti-mark:focus-visible {
+	outline: none;
+	box-shadow: var(--monti-focus-ring);
+	border-radius: var(--monti-radius-5);
+}
+
+.monti-mark-old {
+	text-decoration: underline;
+	text-decoration-color: color-mix(in srgb, var(--monti-primary) 45%, transparent);
+	text-decoration-thickness: 1.5px;
+	text-underline-offset: 4px;
+}
+
+.monti-mark[data-open] .monti-mark-old {
+	color: var(--monti-muted);
+	text-decoration: line-through;
+	text-decoration-color: color-mix(in srgb, var(--monti-primary) 55%, transparent);
+	text-decoration-thickness: 1px;
+}
+
+.monti-mark-new {
+	background: var(--monti-surface-1);
+	box-shadow: 0 1.5px 0 color-mix(in srgb, var(--monti-primary) 50%, transparent);
+	text-decoration: none;
+}
+
+.monti-mark-n {
+	margin-left: 2px;
+	color: var(--monti-ai-text);
+	font-size: 11px;
+	font-weight: var(--monti-font-weight-600);
+	line-height: 0;
+	vertical-align: 4px;
+}
+
+.monti-avatar {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 24px;
+	height: 24px;
+	border-radius: var(--monti-radius-full);
+	background: var(--monti-chip);
+	color: var(--monti-label);
+}
+
+.monti-avatar[data-who="monti"] {
+	background: var(--monti-surface-0);
+	box-shadow: inset 0 0 0 1px var(--monti-border);
+}
+
+.monti-sug {
+	display: flex;
+	flex-direction: column;
+	width: 412px;
+	max-width: 100%;
+	max-height: 440px;
+	overflow: hidden;
+	border: var(--monti-depth-2-border) solid var(--monti-border);
+	border-radius: var(--monti-depth-2-radius);
+	background: var(--monti-surface-2);
+	box-shadow: var(--monti-shadow-2);
+	color: var(--monti-ink);
+}
+
+.monti-sug-head {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--monti-space-4);
+	height: 52px;
+	padding: 0 var(--monti-space-10);
+	border-bottom: 1px solid var(--monti-divider);
+}
+
+.monti-sug-step {
+	display: flex;
+	align-items: center;
+	height: var(--monti-height-control-md);
+	padding: 0 var(--monti-space-2);
+	border-radius: var(--monti-radius-control-md);
+	background: var(--monti-field);
+}
+
+.monti-sug-pos {
+	min-width: 34px;
+	color: var(--monti-label);
+	font-size: var(--monti-text-chip-size);
+	font-variant-numeric: tabular-nums;
+	text-align: center;
+}
+
+.monti-sug-title {
+	margin-left: var(--monti-space-6);
+	font-size: var(--monti-text-control-size);
+	font-weight: var(--monti-font-weight-600);
+	white-space: nowrap;
+}
+
+.monti-sug-n {
+	color: var(--monti-muted);
+}
+
+.monti-sug-body {
+	flex: 1;
+	min-height: 0;
+	padding: var(--monti-space-16) var(--monti-space-16) var(--monti-space-12);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+/* 위에 더 있을 때만 위쪽이 옅게 사라진다. */
+.monti-sug-body[data-more-above] {
+	mask-image: linear-gradient(transparent, #000 28px);
+}
+
+.monti-thread {
+	display: flex;
+	flex-direction: column;
+	gap: var(--monti-space-20);
+}
+
+.monti-thread-entry {
+	display: flex;
+	gap: var(--monti-space-10);
+}
+
+.monti-thread-main {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--monti-space-6);
+	min-width: 0;
+}
+
+.monti-thread-head {
+	display: flex;
+	align-items: baseline;
+	gap: var(--monti-space-6);
+	line-height: 24px;
+}
+
+.monti-thread-name {
+	font-size: var(--monti-text-control-size);
+	font-weight: var(--monti-font-weight-600);
+}
+
+.monti-thread-time {
+	color: var(--monti-muted);
+	font-size: var(--monti-text-caption-size);
+}
+
+.monti-thread-text {
+	margin: 0;
+	font-size: var(--monti-text-control-size);
+	line-height: 20px;
+}
+
+.monti-diff {
+	display: flex;
+	flex-direction: column;
+	gap: var(--monti-space-6);
+	padding: var(--monti-space-10) var(--monti-space-12);
+	border-radius: var(--monti-radius-field);
+	background: var(--monti-field);
+}
+
+.monti-diff-row {
+	display: flex;
+	gap: var(--monti-space-10);
+	font-size: var(--monti-text-control-size);
+	line-height: 20px;
+}
+
+.monti-diff-key {
+	flex: none;
+	width: 16px;
+	color: var(--monti-muted);
+	font-size: var(--monti-text-label-size);
+}
+
+.monti-diff del {
+	color: var(--monti-muted);
+	text-decoration-color: color-mix(in srgb, var(--monti-primary) 55%, transparent);
+}
+
+.monti-diff ins {
+	font-weight: var(--monti-font-weight-500);
+	text-decoration: none;
+}
+
+.monti-sug-foot {
+	flex: none;
+	padding: var(--monti-space-8);
+	border-top: 1px solid var(--monti-divider);
+}
+
+.monti-sug-input {
+	display: flex;
+	align-items: center;
+	gap: var(--monti-space-6);
+	height: 40px;
+	padding: 0 var(--monti-space-4) 0 var(--monti-space-12);
+	border-radius: var(--monti-radius-field);
+	background: var(--monti-field);
+}
+
+.monti-sug-input input {
+	flex: 1;
+	min-width: 0;
+	border: 0;
+	background: none;
+	color: var(--monti-ink);
+	font: inherit;
+	font-size: var(--monti-text-body-size);
+	outline: none;
+}
+
+.monti-sug-input input::placeholder {
+	color: var(--monti-muted);
+}
+
+.monti-sug-input:focus-within {
+	box-shadow: var(--monti-focus-ring);
+}
+
+.monti-editor {
+	min-height: 100vh;
+	background: var(--monti-surface-0);
+	color: var(--monti-ink);
+}
+
+.monti-editor-top {
+	position: sticky;
+	top: 0;
+	z-index: 15;
+}
+
+.monti-editor-body {
+	padding: var(--monti-space-12) var(--monti-space-24) 160px;
+}
+
+.monti-editor-column {
+	max-width: 712px;
+	margin: 0 auto;
+	padding: 0 var(--monti-space-16);
+}
+
+.monti-editor-column .monti-writing {
+	max-width: none;
+}
+
+.monti-editor-chat,
+.monti-editor-settings {
+	position: fixed;
+	top: 64px;
+	z-index: 12;
+	display: flex;
+}
+
+.monti-editor-chat {
+	bottom: 84px;
+	left: var(--monti-space-12);
+}
+
+.monti-editor-settings {
+	bottom: var(--monti-space-12);
+	right: var(--monti-space-12);
+}
+
+.monti-editor-chat > .monti-panel,
+.monti-editor-settings > .monti-panel {
+	height: 100%;
+}
+
+.monti-editor-launcher {
+	position: fixed;
+	bottom: var(--monti-space-12);
+	left: var(--monti-space-12);
+	z-index: 13;
+}
+
+.monti-suggestion-anchor {
+	position: relative;
+}
+
+.monti-suggestion-anchor-card {
+	position: absolute;
+	top: calc(100% - var(--monti-space-8));
+	left: 0;
+	z-index: 11;
+}

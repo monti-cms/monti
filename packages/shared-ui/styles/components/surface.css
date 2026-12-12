@@ -1,0 +1,83 @@
+/* 카드(깊이 단계 0·1·2), 칩, AI가 바꾼 값의 표시. */
+.monti-card {
+	padding: var(--monti-space-16);
+	color: var(--monti-ink);
+}
+
+.monti-card[data-level="0"] {
+	border-radius: var(--monti-depth-0-radius);
+	background: var(--monti-surface-0);
+	box-shadow: inset 0 0 0 1px var(--monti-border);
+}
+
+.monti-card[data-level="1"] {
+	border: var(--monti-depth-1-border) solid var(--monti-border);
+	border-radius: var(--monti-depth-1-radius);
+	background: var(--monti-surface-1);
+	box-shadow: var(--monti-shadow-1);
+}
+
+.monti-card[data-level="2"] {
+	border: var(--monti-depth-2-border) solid var(--monti-border);
+	border-radius: var(--monti-depth-2-radius);
+	background: var(--monti-surface-2);
+	box-shadow: var(--monti-shadow-2);
+}
+
+.monti-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--monti-space-4);
+	height: var(--monti-height-control-xs);
+	padding: 0 var(--monti-space-8);
+	border: 0;
+	border-radius: var(--monti-radius-chip);
+	background: var(--monti-chip);
+	color: var(--monti-ink);
+	font: inherit;
+	font-size: var(--monti-text-chip-size);
+	line-height: var(--monti-text-chip-line);
+	font-weight: var(--monti-text-chip-weight);
+	white-space: nowrap;
+}
+
+.monti-chip[data-ai] {
+	color: var(--monti-ai-text);
+}
+
+.monti-chip-remove {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0;
+	margin-right: calc(var(--monti-space-2) * -1);
+	border: 0;
+	border-radius: var(--monti-radius-5);
+	background: transparent;
+	color: var(--monti-label);
+	cursor: pointer;
+}
+
+.monti-chip-remove:hover {
+	background: var(--monti-chip-hover);
+	color: var(--monti-ink);
+}
+
+.monti-chip-remove:focus-visible {
+	outline: none;
+	box-shadow: var(--monti-focus-ring);
+}
+
+/* 말랑별: 색만으로 알리지 않도록 AI가 바꾼 값 곁에 붙는다. */
+.monti-ai-mark {
+	flex: none;
+	width: var(--monti-icon-sm);
+	height: var(--monti-icon-sm);
+	color: var(--monti-ai-text);
+	fill: currentcolor;
+}
+
+/* AI가 바꾼 글자: 값 글자만 AI 색이다. 밑줄도 배경도 없다. */
+.monti-ai-text {
+	color: var(--monti-ai-text);
+}

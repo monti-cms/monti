@@ -1,4 +1,4 @@
-import { Box, TooltipProvider } from "@monti-cms/shared-ui";
+import { ToastProvider, TooltipProvider } from "@monti-cms/shared-ui";
 import { RouterProvider } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { scenarioOf } from "../fixtures/scenarios.ts";
@@ -32,14 +32,14 @@ export function MontiAdmin() {
 	const [screenMode] = usePref("screenMode");
 	useScreenMode(screenMode);
 	return (
-		<div className="monti-admin">
+		<div className="monti-root monti-admin">
 			<I18nProvider language={language}>
 				<TooltipProvider>
-					<FixturesProvider scenario={scenarioOf(window.location.search)}>
-						<Box height="screen">
+					<ToastProvider>
+						<FixturesProvider scenario={scenarioOf(window.location.search)}>
 							<RouterProvider router={router} />
-						</Box>
-					</FixturesProvider>
+						</FixturesProvider>
+					</ToastProvider>
 				</TooltipProvider>
 			</I18nProvider>
 		</div>

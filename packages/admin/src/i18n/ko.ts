@@ -1,5 +1,6 @@
 import type { ErrorCode } from "@monti-cms/core";
 import type { UiLabels } from "@monti-cms/shared-ui";
+import { koScreens, type ScreenMessages } from "./screens.ts";
 
 /** 관리자 화면의 말 한 벌. 한국어가 기준이고 영어(`en.ts`)는 같은 모양이다. */
 export interface Messages {
@@ -16,6 +17,8 @@ export interface Messages {
 	};
 	pages: { media: string; trash: string; settings: string; keys: string; entry: string };
 	placeholder: string;
+	/** 화면들의 말. */
+	screens: ScreenMessages;
 	signIn: {
 		email: string;
 		password: string;
@@ -67,6 +70,7 @@ export const ko: Messages = {
 	},
 	pages: { media: "미디어", trash: "휴지통", settings: "설정", keys: "API 키", entry: "글" },
 	placeholder: "이 화면은 아직 그리지 않았습니다.",
+	screens: koScreens,
 	signIn: {
 		email: "이메일",
 		password: "비밀번호",

@@ -1,0 +1,56 @@
+/* 메뉴와 선택 목록: 단계 2 면, 모서리 14, 안쪽 여백 6. */
+.monti-positioner {
+	z-index: 50;
+}
+
+.monti-menu {
+	min-width: 180px;
+	padding: var(--monti-space-6);
+	border: var(--monti-depth-2-border) solid var(--monti-border);
+	border-radius: var(--monti-radius-menu);
+	background: var(--monti-surface-2);
+	box-shadow: var(--monti-shadow-2);
+	color: var(--monti-ink);
+	font-size: var(--monti-text-menu-size);
+	line-height: var(--monti-text-menu-line);
+	font-weight: var(--monti-text-menu-weight);
+	outline: none;
+}
+
+.monti-menu-item {
+	display: flex;
+	align-items: center;
+	gap: var(--monti-space-8);
+	height: var(--monti-height-control-md);
+	padding: 0 var(--monti-space-8);
+	border-radius: var(--monti-radius-menu-item);
+	cursor: pointer;
+	outline: none;
+	user-select: none;
+}
+
+.monti-menu-item[data-highlighted] {
+	background: var(--monti-button);
+}
+
+.monti-menu-item[data-danger] {
+	color: var(--monti-error);
+}
+
+.monti-menu-item[data-disabled] {
+	opacity: var(--monti-opacity-disabled);
+	pointer-events: none;
+}
+
+.monti-menu-trail {
+	display: inline-flex;
+	margin-left: auto;
+	color: var(--monti-label);
+	font-size: var(--monti-text-caption-size);
+}
+
+.monti-menu-separator {
+	height: 1px;
+	margin: var(--monti-space-4) calc(var(--monti-space-6) * -1);
+	background: var(--monti-divider);
+}

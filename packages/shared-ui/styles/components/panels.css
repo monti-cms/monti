@@ -1,0 +1,431 @@
+/* 옆 패널: monti 대화, 글 설정, 떠 있는 monti 버튼. */
+.monti-panel {
+	display: flex;
+	flex-direction: column;
+	width: 336px;
+	max-height: 100%;
+	border: var(--monti-depth-1-border) solid var(--monti-border);
+	border-radius: var(--monti-depth-1-radius);
+	background: var(--monti-surface-1);
+	box-shadow: var(--monti-shadow-2);
+	color: var(--monti-ink);
+	overflow: hidden;
+}
+
+.monti-panel-head {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--monti-space-8);
+	height: 52px;
+	padding: 0 var(--monti-space-10) 0 var(--monti-space-16);
+}
+
+.monti-panel-title {
+	margin: 0;
+	font-size: var(--monti-text-control-size);
+	line-height: var(--monti-text-control-line);
+	font-weight: var(--monti-font-weight-600);
+}
+
+.monti-panel-body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--monti-space-12);
+	min-height: 0;
+	padding: var(--monti-space-12) var(--monti-space-16) var(--monti-space-16);
+	overflow-y: auto;
+}
+
+.monti-panel-foot {
+	flex: none;
+	padding: var(--monti-space-8) var(--monti-space-12) var(--monti-space-12);
+}
+
+.monti-panel-section {
+	display: flex;
+	flex-direction: column;
+	gap: var(--monti-space-16);
+	padding: var(--monti-space-4) 0 var(--monti-space-12);
+}
+
+.monti-panel-section + .monti-panel-section {
+	padding-top: var(--monti-space-12);
+	border-top: 1px solid var(--monti-divider);
+}
+
+.monti-bubble {
+	display: flex;
+	font-size: var(--monti-text-control-size);
+	line-height: 20px;
+}
+
+.monti-bubble p {
+	margin: 0;
+}
+
+.monti-bubble[data-from="user"] {
+	justify-content: flex-end;
+}
+
+.monti-bubble[data-from="user"] p {
+	max-width: 85%;
+	padding: var(--monti-space-8) var(--monti-space-14);
+	border-radius: var(--monti-radius-field);
+	background: var(--monti-chip);
+}
+
+.monti-chat-suggestion {
+	display: flex;
+	align-items: center;
+	gap: var(--monti-space-10);
+	width: 100%;
+	padding: var(--monti-space-10) var(--monti-space-12);
+	border: 0;
+	border-radius: var(--monti-radius-field);
+	background: var(--monti-surface-0);
+	box-shadow: inset 0 0 0 1px var(--monti-border);
+	color: var(--monti-ink);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.monti-chat-suggestion:hover {
+	background: var(--monti-hover);
+}
+
+.monti-chat-suggestion:focus-visible {
+	outline: none;
+	box-shadow: var(--monti-focus-ring);
+}
+
+.monti-chat-suggestion > .monti-icon:first-child {
+	color: var(--monti-ai-text);
+	fill: currentcolor;
+}
+
+.monti-chat-suggestion-text {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	font-size: var(--monti-text-control-size);
+}
+
+.monti-chat-suggestion-text span {
+	color: var(--monti-label);
+	font-size: var(--monti-text-label-size);
+}
+
+.monti-thinking {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--monti-space-8);
+	color: var(--monti-label);
+	font-size: var(--monti-text-control-size);
+}
+
+.monti-chat-input {
+	display: flex;
+	flex-direction: column;
+	min-height: 84px;
+	padding: var(--monti-space-10) var(--monti-space-10) var(--monti-space-8) var(--monti-space-12);
+	border-radius: var(--monti-radius-chat-box);
+	background: var(--monti-field);
+}
+
+.monti-chat-input:focus-within {
+	box-shadow: var(--monti-focus-ring);
+}
+
+.monti-chat-flow {
+	display: flex;
+	flex: 1;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--monti-space-4);
+}
+
+.monti-chat-flow .monti-chip {
+	color: var(--monti-label);
+}
+
+.monti-chat-flow textarea {
+	flex: 1;
+	min-width: 120px;
+	max-height: 160px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--monti-ink);
+	font: inherit;
+	font-size: var(--monti-text-control-size);
+	line-height: 20px;
+	outline: none;
+	resize: none;
+}
+
+.monti-chat-flow textarea::placeholder {
+	color: var(--monti-muted);
+	font-weight: 400;
+}
+
+.monti-chat-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-top: var(--monti-space-8);
+}
+
+.monti-launcher {
+	position: relative;
+	display: inline-flex;
+	padding: var(--monti-space-6);
+	border: 0;
+	background: none;
+	cursor: pointer;
+	filter: drop-shadow(0 4px 10px rgba(80, 30, 30, 0.22));
+}
+
+.monti-launcher:focus-visible {
+	outline: none;
+	border-radius: var(--monti-radius-control-lg);
+	box-shadow: var(--monti-focus-ring);
+}
+
+.monti-launcher-badge {
+	position: absolute;
+	top: -2px;
+	right: -2px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 20px;
+	height: 20px;
+	padding: 0 var(--monti-space-6);
+	border-radius: var(--monti-radius-full);
+	background: var(--monti-ink);
+	color: var(--monti-surface-0);
+	font-size: 11px;
+	font-weight: var(--monti-font-weight-600);
+}
+
+.monti-prefix-input {
+	display: flex;
+	align-items: center;
+	height: var(--monti-height-field);
+	padding: 0 var(--monti-space-12);
+	border-radius: var(--monti-radius-field);
+	background: var(--monti-field);
+	font-size: var(--monti-text-body-size);
+}
+
+.monti-prefix-input:focus-within {
+	box-shadow: var(--monti-focus-ring);
+}
+
+.monti-prefix {
+	color: var(--monti-muted);
+}
+
+.monti-prefix-input input {
+	flex: 1;
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	outline: none;
+}
+
+.monti-prefix-input[data-ai] input {
+	color: var(--monti-ai-text);
+}
+
+.monti-chip-field {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--monti-space-6);
+	min-height: var(--monti-height-field);
+	padding: var(--monti-space-6) var(--monti-space-10);
+	border-radius: var(--monti-radius-field);
+	background: var(--monti-field);
+}
+
+.monti-chip-field .monti-chip {
+	background: var(--monti-chip);
+}
+
+.monti-chip-field-add {
+	color: var(--monti-muted);
+	font-size: var(--monti-text-chip-size);
+}
+
+.monti-ai-suggestion {
+	padding: var(--monti-space-10) var(--monti-space-12);
+	border-radius: var(--monti-radius-field);
+	background: var(--monti-field);
+}
+
+.monti-ai-suggestion-head {
+	display: flex;
+	align-items: center;
+	gap: var(--monti-space-6);
+	font-size: var(--monti-text-label-size);
+}
+
+.monti-ai-suggestion-head > .monti-icon {
+	color: var(--monti-ai-text);
+	fill: currentcolor;
+}
+
+.monti-ai-suggestion p {
+	margin: var(--monti-space-6) 0 0;
+	font-size: var(--monti-text-control-size);
+	line-height: 20px;
+}
+
+.monti-disclosure-trigger {
+	display: flex;
+	align-items: center;
+	gap: var(--monti-space-12);
+	width: 100%;
+	height: var(--monti-height-control-md);
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--monti-ink);
+	font: inherit;
+	font-size: var(--monti-text-label-size);
+	cursor: pointer;
+}
+
+.monti-disclosure-label {
+	font-weight: var(--monti-font-weight-600);
+}
+
+.monti-disclosure-value {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	color: var(--monti-label);
+	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.monti-disclosure-trigger:focus-visible {
+	outline: none;
+	box-shadow: var(--monti-focus-ring);
+}
+
+.monti-disclosure-panel {
+	padding-top: var(--monti-space-8);
+}
+
+/* monti의 눈: v18b/editor/eyes.mjs, v17.css에서 그대로 옮겼다. */
+.monti-eyes {
+	display: inline-block;
+	flex: none;
+}
+
+.monti-eyes-mask {
+	position: relative;
+	display: block;
+	width: 100%;
+	height: 100%;
+	background: #fff;
+	-webkit-mask: 0 0 / 100% 100% no-repeat;
+	mask: 0 0 / 100% 100% no-repeat;
+}
+
+.monti-eyes i {
+	position: absolute;
+	border-radius: 48% 52% 50% 50%;
+	background: #282322;
+}
+
+.monti-avatar[data-who="monti"] {
+	background: #f53836;
+	box-shadow: none;
+}
+
+/* 생각하는 중: 다홍 알약(34×26) 위의 눈과 글자 */
+.monti-thinking {
+	position: relative;
+	gap: var(--monti-space-8);
+	height: 26px;
+	padding-left: 4px;
+	color: var(--monti-ink);
+}
+
+.monti-thinking-mark {
+	position: relative;
+	z-index: 1;
+	display: inline-flex;
+}
+
+.monti-thinking::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 34px;
+	height: 26px;
+	border-radius: 13px;
+	background: #f53836;
+}
+
+/* 떠 있는 monti 버튼: 52px 다홍 원 */
+.monti-launcher {
+	align-items: center;
+	justify-content: center;
+	width: 52px;
+	height: 52px;
+	padding: 0;
+	border-radius: var(--monti-radius-full);
+	background: #f53836;
+	box-shadow:
+		0 6px 18px rgba(120, 20, 20, 0.22),
+		0 1px 3px rgba(120, 20, 20, 0.14);
+	filter: none;
+}
+
+.monti-launcher-badge {
+	top: -3px;
+	right: -3px;
+	min-width: 18px;
+	height: 18px;
+	padding: 0 5px;
+	border-radius: 9px;
+	background: #fff;
+	color: #e42226;
+	box-shadow: 0 0 0 1.5px #f53836;
+	font-size: 11px;
+	font-weight: 700;
+}
+
+.monti-media-field {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--monti-space-12);
+}
+
+.monti-media-field-image {
+	width: 128px;
+	height: 72px;
+	object-fit: cover;
+	border-radius: var(--monti-radius-card);
+	background: var(--monti-chip);
+}
+
+.monti-media-field-actions {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--monti-space-6);
+}

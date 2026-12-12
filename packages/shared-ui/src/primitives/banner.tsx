@@ -1,28 +1,18 @@
+import { CircleAlert, Info } from "lucide-react";
 import type { ReactNode } from "react";
-import { CutText } from "./cut-text.tsx";
+import { Icon } from "./icon.tsx";
 
 export interface BannerProps {
-	title: ReactNode;
-	meta?: ReactNode;
-	plainMeta?: boolean;
-	tone?: "warning" | "danger" | "neutral";
-	children?: ReactNode;
+	tone?: "info" | "error";
+	children: ReactNode;
 }
 
-/** 페이지 전체에 관한 한 줄 상태를 알린다. */
-export function Banner({ title, meta, plainMeta, tone = "warning", children }: BannerProps) {
+/** 줄 하나의 알림. 오류는 글자와 얇은 테두리가 오류 색이고, 아이콘으로도 알린다. */
+export function Banner({ tone = "info", children }: BannerProps) {
 	return (
-		<div className="mt-banner" data-tone={tone} role="note">
-			<span className="mt-banner-title">
-				<span className="mt-banner-dot" aria-hidden="true" />
-				<CutText stop>{title}</CutText>
-			</span>
-			{meta !== undefined && (
-				<span className="mt-banner-meta" data-plain={plainMeta || tone === "neutral" || undefined}>
-					<CutText stop>{meta}</CutText>
-				</span>
-			)}
-			{children && <span className="mt-banner-actions">{children}</span>}
+		<div className="monti-banner" data-tone={tone} role={tone === "error" ? "alert" : "status"}>
+			<Icon icon={tone === "error" ? CircleAlert : Info} />
+			<span>{children}</span>
 		</div>
 	);
 }

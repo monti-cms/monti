@@ -1,4 +1,4 @@
-/* 미리보기 바탕: 토큰과 부품 스타일, 그리고 관리자 뿌리(.monti-admin)의 글꼴과 바탕. */
+/* 미리보기 바탕: 부품 스타일과 Pretendard. 밝은/어두운은 도구 막대가 html의 data-theme를 바꾼다. */
 @import "../styles/components.css";
 
 body {
@@ -6,65 +6,28 @@ body {
 }
 
 .sb-frame {
-	box-sizing: border-box;
-	width: max-content;
-	min-width: 100%;
 	min-height: 100vh;
 	padding: var(--monti-space-24);
-	background: var(--monti-bg-page);
-	color: var(--monti-fg-default);
-	font-family: var(--monti-font-sans);
-	font-size: var(--monti-text-body-size);
-	line-height: var(--monti-text-body-line);
 }
 
-/* 스토리 격자(src/stories/kit.tsx) */
-.sb-sheet {
-	width: max-content;
-	max-width: 100%;
-	margin-bottom: var(--monti-space-40);
-	background: var(--monti-bg-page);
-}
-.sb-sheet-title {
-	margin: 0 0 var(--monti-space-16);
-	font-size: var(--monti-text-title-size);
-	line-height: var(--monti-text-title-line);
-	font-weight: var(--monti-text-title-weight);
-}
-.sb-grid {
-	display: grid;
-	align-items: center;
-	gap: var(--monti-space-16) var(--monti-space-24);
-}
-.sb-col,
-.sb-name {
-	color: var(--monti-fg-subtle);
-	font-size: var(--monti-text-caption-size);
-	line-height: var(--monti-text-caption-line);
-}
-.sb-cell {
+.sb-row {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--monti-space-12);
-}
-.sb-square {
-	display: inline-block;
-	padding: var(--monti-space-16);
-	border: 1px solid var(--monti-border-default);
-	border-radius: var(--monti-radius-lg);
-	background: var(--monti-bg-page);
-	box-shadow: var(--monti-shadow-floating);
+	gap: var(--monti-space-10);
+	margin-bottom: var(--monti-space-16);
 }
 
-/* 스토리 속 사람 표시(설정 줄의 lead): 32px 원, 고른 바탕, 13px 600. */
-.sb-avatar {
-	display: inline-flex;
-	width: var(--monti-height-control-md);
-	height: var(--monti-height-control-md);
-	align-items: center;
-	justify-content: center;
-	border-radius: var(--monti-radius-full);
-	background: var(--monti-bg-selected);
+.sb-col {
+	display: flex;
+	flex-direction: column;
+	gap: var(--monti-space-12);
+	width: 300px;
+}
+
+.sb-cap {
+	margin: var(--monti-space-24) 0 var(--monti-space-8);
+	color: var(--monti-label);
 	font-size: var(--monti-text-label-size);
-	font-weight: var(--monti-font-weight-600);
+	font-weight: var(--monti-text-label-weight);
 }

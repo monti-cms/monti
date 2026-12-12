@@ -14,7 +14,7 @@ import { richDoc, shortDoc } from "./docs.ts";
 /** 데모 데이터 한 벌(plan §3.4). 값의 타입은 모두 core에서 뽑은 것이다. */
 export type Scenario = "default" | "extreme" | "empty";
 
-export const SCENARIOS: readonly Scenario[] = ["default", "extreme", "empty"];
+const SCENARIOS: readonly Scenario[] = ["default", "extreme", "empty"];
 
 /** 화면 하나가 받는 데모 데이터 전부. 글은 작업본(원문 언어)이고 `locales`가 언어별 상태다. */
 export interface Fixtures {

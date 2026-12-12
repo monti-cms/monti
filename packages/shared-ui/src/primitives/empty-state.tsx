@@ -1,0 +1,19 @@
+import type { ReactNode } from "react";
+import { Card } from "./surface.tsx";
+
+export interface EmptyStateProps {
+	title: ReactNode;
+	description?: ReactNode;
+	/** 처음 할 일을 하나만 권하는 버튼. */
+	action?: ReactNode;
+}
+
+export function EmptyState({ title, description, action }: EmptyStateProps) {
+	return (
+		<Card level={1} className="monti-empty">
+			<strong>{title}</strong>
+			{description ? <p className="monti-empty-description">{description}</p> : null}
+			{action}
+		</Card>
+	);
+}
