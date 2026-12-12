@@ -392,7 +392,7 @@
 <summary><strong><code>HTTP-CLI-30</code></strong> 실제 서버와 붙였을 때 중첩 필터와 배열 조건으로 글 목록을 걸러 받을 수 있다</summary>
 
 - **전제**: 로그인된 메모리 `fetch` 클라이언트가 있고, 실제 PostgreSQL에 조회수(`views`)와 발행 상태가 서로 다른 글 3건이 저장되어 있다
-- **행동**: `{ collection: "posts", status: "draft", publication: ["draft", "changed"], where: { views: { from: 10, to: 100 } } }`로 `entries.list`를 호출한다
+- **행동**: `{ collection: "posts", draft: true, publication: ["draft", "changed"], where: { views: { from: 10, to: 100 } } }`로 `entries.list`를 호출한다
 - **결과**:
   - `HTTP-CLI-30.1` 조건에 맞는 글만 반환되고 `total`이 일치한다
 
