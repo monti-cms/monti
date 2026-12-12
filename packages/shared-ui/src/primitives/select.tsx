@@ -1,6 +1,7 @@
 import { Select as BaseSelect } from "@base-ui/react/select";
 import { Check, ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
+import type { FieldSize } from "./field.tsx";
 import { Icon } from "./icon.tsx";
 
 export interface SelectOption {
@@ -14,6 +15,7 @@ export interface SelectProps {
 	defaultValue?: string | null;
 	onValueChange?: (value: string) => void;
 	placeholder?: ReactNode;
+	size?: FieldSize;
 	disabled?: boolean;
 	ai?: boolean;
 	invalid?: boolean;
@@ -21,7 +23,7 @@ export interface SelectProps {
 }
 
 /** 목록에서 하나를 고른다. 접힌 쪽 끝에 Lucide 쐐기 아이콘이 선다. */
-export function Select({ options, placeholder, ai, invalid, onValueChange, ...rest }: SelectProps) {
+export function Select({ options, placeholder, size = "md", ai, invalid, onValueChange, ...rest }: SelectProps) {
 	return (
 		<BaseSelect.Root
 			items={options as SelectOption[]}
@@ -34,6 +36,7 @@ export function Select({ options, placeholder, ai, invalid, onValueChange, ...re
 		>
 			<BaseSelect.Trigger
 				className="monti-select-trigger"
+				data-size={size}
 				data-ai={ai || undefined}
 				aria-invalid={invalid || undefined}
 				aria-label={rest["aria-label"]}

@@ -1,97 +1,66 @@
 {
-	"$description": "Monti base tokens: raw values only, no meaning. Semantic tokens (tokens/semantic.json) choose among them. Values are those of the approved v18b mockups.",
-	"palette": {
-		"light": {
-			"page": "#FFFFFF",
-			"level-1": "#FBF7F6",
-			"level-2": "#FBF7F6",
-			"ink": "#2D1B19",
-			"label": "#695D5C",
-			"muted": "#8B8281",
-			"border": "#E3DEDE",
-			"divider": "#F5F1F1",
-			"fill": "#F1EDEC",
-			"chip": "#EDE8E7",
-			"chip-hover": "#E7E1E0",
-			"hover": "#F9F6F5",
-			"selected": "#F1EBEB",
-			"ring": "#B9B3B2",
-			"dot": "#A39A99",
-			"error": "#8F1B39",
-			"ai-text": "#C8231F",
-			"thumb": "#FFFFFF",
-			"segment-active": "#FFFFFF",
-			"tooltip-bg": "#2D1B19",
-			"tooltip-ink": "#FFFFFF"
+	"$description": "Monti primitive (base) tokens: raw, theme-agnostic scales only. Never use directly in components; semantic.json maps purpose and light/dark themes onto these values.",
+	"color": {
+		"warm": {
+			"0": "#FFFFFF",
+			"25": "#FBF7F6",
+			"50": "#F9F6F5",
+			"75": "#F5F1F1",
+			"100": "#F1EDEC",
+			"125": "#F1EBEB",
+			"150": "#EDE8E7",
+			"160": "#EBE7E6",
+			"175": "#E7E1E0",
+			"200": "#E3DEDE",
+			"300": "#BCB5B5",
+			"325": "#B9B3B2",
+			"400": "#ABA2A1",
+			"450": "#A39A99",
+			"500": "#8B8281",
+			"600": "#6E6665",
+			"650": "#695D5C",
+			"700": "#504B4A",
+			"725": "#4C4645",
+			"750": "#474241",
+			"775": "#46403F",
+			"800": "#413C3B",
+			"815": "#3E3838",
+			"825": "#3D3736",
+			"840": "#3A3433",
+			"850": "#393433",
+			"875": "#35302F",
+			"890": "#332E2D",
+			"900": "#2D2727",
+			"915": "#2D1B19",
+			"925": "#282322",
+			"950": "#221E1D",
+			"975": "#191515"
 		},
-		"dark": {
-			"page": "#191515",
-			"level-1": "#221E1D",
-			"level-2": "#2D2727",
-			"ink": "#EBE7E6",
-			"label": "#BCB5B5",
-			"muted": "#ABA2A1",
-			"border": "#3A3433",
-			"divider": "#332E2D",
-			"hover": "#282322",
-			"selected": "#35302F",
-			"ring": "#6E6665",
-			"dot": "#A39A99",
-			"error": "#E69399",
-			"error-2": "#F39FA5",
-			"thumb": "#EBE7E6",
-			"tooltip-bg": "#EBE7E6",
-			"tooltip-ink": "#191515",
-			"field-0": "#35302F",
-			"field-1": "#3D3736",
-			"field-2": "#474241",
-			"button-0": "#393433",
-			"button-1": "#413C3B",
-			"button-2": "#4C4645",
-			"chip-0": "#393433",
-			"chip-1": "#413C3B",
-			"chip-2": "#4C4645",
-			"hover-0": "#3E3838",
-			"hover-1": "#46403F",
-			"hover-2": "#504B4A",
-			"ai-text-0": "#FC7266",
-			"ai-text-1": "#FF8477",
-			"ai-text-2": "#FF9A8C"
+		"vermilion": {
+			"200": "#FF9A8C",
+			"300": "#FF8477",
+			"350": "#FC7266",
+			"400": "#EF675C",
+			"500": "#F53836",
+			"600": "#E42226",
+			"700": "#C8231F"
 		},
-		"brand": {
-			"vermilion": "#E42226",
-			"vermilion-eye": "#F53836",
-			"focus-dark": "#EF675C",
-			"on-vermilion": "#FFFFFF"
+		"crimson": {
+			"250": "#F39FA5",
+			"300": "#E69399",
+			"800": "#8F1B39"
 		}
 	},
 	"radius": {
 		"5": "5px",
-		"6": "6px",
 		"7": "7px",
 		"8": "8px",
 		"9": "9px",
 		"11": "11px",
-		"12": "12px",
 		"14": "14px",
-		"15": "15px",
 		"16": "16px",
 		"20": "20px",
-		"full": "50%"
-	},
-	"depth": {
-		"level-0": {
-			"radius": "16px",
-			"border": "0px"
-		},
-		"level-1": {
-			"radius": "20px",
-			"border": "1px"
-		},
-		"level-2": {
-			"radius": "16px",
-			"border": "1px"
-		}
+		"full": "9999px"
 	},
 	"shadow": {
 		"light-1": "0 1px 2px rgba(80, 30, 30, 0.04)",
@@ -108,19 +77,19 @@
 		},
 		"size": {
 			"12": "12px",
+			"12-5": "12.5px",
 			"13": "13px",
 			"14": "14px",
 			"16": "16px",
-			"24": "24px",
-			"12-5": "12.5px"
+			"24": "24px"
 		},
 		"line": {
 			"12": "18px",
+			"12-5": "18px",
 			"13": "20px",
 			"14": "20px",
 			"16": "24px",
-			"24": "32px",
-			"12-5": "18px"
+			"24": "32px"
 		},
 		"weight": {
 			"400": "400",
@@ -155,10 +124,9 @@
 			"lg": "36px"
 		},
 		"icon": {
-			"12": "12px",
-			"14": "14px",
-			"16": "16px",
-			"20": "20px"
+			"sm": "14px",
+			"md": "16px",
+			"lg": "20px"
 		},
 		"check": "18px",
 		"switch": {

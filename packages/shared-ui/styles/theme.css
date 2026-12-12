@@ -7,6 +7,7 @@
 @import "./tokens.css";
 @import "tailwindcss/theme.css" layer(theme) prefix(monti);
 @import "tailwindcss/utilities.css" layer(utilities) prefix(monti);
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
 	/* 기본 Tailwind 네임스페이스를 비활성화해 Monti 토큰 밖의 값을 쓰지 못하게 막는다. */
@@ -51,27 +52,15 @@
 	--color-ai-text: var(--monti-ai-text);
 
 	/* 모서리 */
-	--radius-check: var(--monti-radius-check);
-	--radius-kbd: var(--monti-radius-kbd);
-	--radius-chip: var(--monti-radius-chip);
-	--radius-switch: var(--monti-radius-switch);
-	--radius-menu-item: var(--monti-radius-menu-item);
-	--radius-control-xs: var(--monti-radius-control-xs);
-	--radius-tooltip: var(--monti-radius-tooltip);
-	--radius-segment-item: var(--monti-radius-segment-item);
+	--radius-xs: var(--monti-radius-xs);
+	--radius-sm: var(--monti-radius-sm);
 	--radius-control-sm: var(--monti-radius-control-sm);
-	--radius-control-md: var(--monti-radius-control-md);
-	--radius-control-lg: var(--monti-radius-control-lg);
-	--radius-field: var(--monti-radius-field);
-	--radius-segmented: var(--monti-radius-segmented);
-	--radius-banner: var(--monti-radius-banner);
-	--radius-toast: var(--monti-radius-toast);
-	--radius-menu: var(--monti-radius-menu);
-	--radius-chat-box: var(--monti-radius-chat-box);
-	--radius-popover: var(--monti-radius-popover);
-	--radius-card: var(--monti-radius-card);
-	--radius-dialog: var(--monti-radius-dialog);
-	--radius-full: 9999px;
+	--radius-md: var(--monti-radius-md);
+	--radius-lg: var(--monti-radius-lg);
+	--radius-xl: var(--monti-radius-xl);
+	--radius-2xl: var(--monti-radius-2xl);
+	--radius-3xl: var(--monti-radius-3xl);
+	--radius-full: var(--monti-radius-full);
 
 	/* 그림자 · 포커스 고리 */
 	--shadow-none: none;
@@ -129,7 +118,6 @@
 	--spacing-control-sm: var(--monti-height-control-sm);
 	--spacing-control-md: var(--monti-height-control-md);
 	--spacing-control-lg: var(--monti-height-control-lg);
-	--spacing-field: var(--monti-height-field);
 	--spacing-icon-sm: var(--monti-icon-sm);
 	--spacing-icon-md: var(--monti-icon-md);
 	--spacing-icon-lg: var(--monti-icon-lg);

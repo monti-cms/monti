@@ -9,7 +9,15 @@ export {
 	Switch,
 	type SwitchProps,
 } from "./primitives/choice.tsx";
-export { Field, type FieldProps, Input, type InputProps, Textarea, type TextareaProps } from "./primitives/field.tsx";
+export {
+	Field,
+	type FieldProps,
+	type FieldSize,
+	Input,
+	type InputProps,
+	Textarea,
+	type TextareaProps,
+} from "./primitives/field.tsx";
 export { Icon, type IconSize } from "./primitives/icon.tsx";
 export { Menu, MenuItem, type MenuItemProps, type MenuProps, MenuSeparator } from "./primitives/menu.tsx";
 export { Select, type SelectOption, type SelectProps } from "./primitives/select.tsx";

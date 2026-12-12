@@ -31,7 +31,7 @@
 	height: var(--monti-height-control-xs);
 	padding: 0 var(--monti-space-8);
 	border: 0;
-	border-radius: var(--monti-radius-chip);
+	border-radius: var(--monti-radius-sm);
 	background: var(--monti-chip);
 	color: var(--monti-ink);
 	font: inherit;
@@ -52,7 +52,7 @@
 	padding: 0;
 	margin-right: calc(var(--monti-space-2) * -1);
 	border: 0;
-	border-radius: var(--monti-radius-5);
+	border-radius: var(--monti-radius-xs);
 	background: transparent;
 	color: var(--monti-label);
 	cursor: pointer;

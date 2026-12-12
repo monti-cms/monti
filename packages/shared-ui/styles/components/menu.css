@@ -7,7 +7,7 @@
 	min-width: 180px;
 	padding: var(--monti-space-6);
 	border: var(--monti-depth-2-border) solid var(--monti-border);
-	border-radius: var(--monti-radius-menu);
+	border-radius: var(--monti-radius-xl);
 	background: var(--monti-surface-2);
 	box-shadow: var(--monti-shadow-2);
 	color: var(--monti-ink);
@@ -23,7 +23,7 @@
 	gap: var(--monti-space-8);
 	height: var(--monti-height-control-md);
 	padding: 0 var(--monti-space-8);
-	border-radius: var(--monti-radius-menu-item);
+	border-radius: var(--monti-radius-sm);
 	cursor: pointer;
 	outline: none;
 	user-select: none;

@@ -133,7 +133,7 @@ export function renderTailwindTheme(sem: Semantic, base: Map<string, string>): s
 			const name = key.slice("radius.".length);
 			return `--radius-${name}: var(${PREFIX}radius-${name});`;
 		}),
-		"--radius-full: 9999px;",
+		"--radius-full: var(--monti-radius-full);",
 		"",
 		"/* 그림자 · 포커스 고리 */",
 		"--shadow-none: none;",
@@ -173,7 +173,8 @@ export function renderTailwindTheme(sem: Semantic, base: Map<string, string>): s
 		HEADER("tokens/*.json") +
 		'@import "./tokens.css";\n' +
 		'@import "tailwindcss/theme.css" layer(theme) prefix(monti);\n' +
-		'@import "tailwindcss/utilities.css" layer(utilities) prefix(monti);\n\n' +
+		'@import "tailwindcss/utilities.css" layer(utilities) prefix(monti);\n' +
+		'@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));\n\n' +
 		block("@theme inline", lines)
 	);
 }

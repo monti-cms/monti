@@ -24,7 +24,7 @@
 	height: var(--monti-check-size);
 	padding: 0;
 	border: 0;
-	border-radius: var(--monti-radius-check);
+	border-radius: var(--monti-radius-xs);
 	background: var(--monti-field);
 	box-shadow: inset 0 0 0 1.5px var(--monti-control-ring);
 	color: var(--monti-on-primary);

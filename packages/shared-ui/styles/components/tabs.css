@@ -13,7 +13,7 @@
 	height: var(--monti-height-control-md);
 	padding: 0 11px;
 	border: 0;
-	border-radius: var(--monti-radius-control-md);
+	border-radius: var(--monti-radius-md);
 	background: transparent;
 	color: var(--monti-label);
 	font: inherit;

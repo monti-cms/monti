@@ -85,20 +85,17 @@ Monti 관리자 UI는 따뜻한 오프화이트/웜 다크 표면 위에 버밀�
 
 ### 기본 반지름 스케일
 
-| 토큰 (`--monti-radius-*`) | 값 | 대응 높이 / 컴포넌트 |
+| 토큰 (`--monti-radius-*` / `monti:rounded-*`) | 값 | 대응 높이 / 컴포넌트 |
 |---|---|---|
-| `check` (`radius.5`) | `5px` | 체크박스 `18px` |
-| `kbd` (`radius.6`) | `6px` | 단축키 키캡(`⌘ K`) |
-| `chip` / `control-xs` (`radius.7`) | `7px` | 칩·태그 `24px`, 작은 버튼 `24–26px`, 메뉴 항목 |
-| `tooltip` / `segment-item` / `control-sm` (`radius.8`) | `8px` | 툴팁, 세그먼트 활성 칸, `28px` 컨트롤 |
-| `control-md` (`radius.9`) | `9px` | `32px` 컨트롤(기본 버튼, 탭) |
-| `control-lg` / `field` / `segmented` / `banner` (`radius.11`) | `11px` | `36px` 컨트롤(주요 버튼, 입력칸, 선택칸, 세그먼트 외곽, 배너) |
-| `toast` (`radius.12`) | `12px` | 토스트 알림 |
-| `menu` (`radius.14`) | `14px` | 드롭다운 메뉴, 선택 목록 팝업 |
-| `chat-box` (`radius.15`) | `15px` | 채팅 입력칸, 채팅 말풍선(`44px`) |
-| `popover` (`radius.16`) | `16px` | 떠 있는 막대(`44–52px`: 일괄 작업 막대, 제안 카드 머리) |
-| `card` / `dialog` (`radius.20`) | `20px` | 카드, 사이드바, 채팅/설정 패널, 대화상자 |
-| `full` | `50%` / `9999px` | **원형 허용 예외 전용** |
+| `xs` | `5px` | 체크박스 `18px`, 칩 닫기, 검색칸 내부 칩 |
+| `sm` | `7px` | `24px` 칩·`xs` 컨트롤, 메뉴 항목, 키캡(`⌘ K`) |
+| `control-sm` | `8px` | `28px` 컨트롤(`sm`), 툴팁, 세그먼트 활성 칸 |
+| `md` | `9px` | `32px` 기본 컨트롤(`md`: 버튼·입력칸·선택칸·탭) |
+| `lg` | `11px` | `36px` 큰 컨트롤(`lg`: 여유 폼 버튼·입력칸, 세그먼트 외곽, 배너, 텍스트 영역) |
+| `xl` | `14px` | 드롭다운 메뉴, 선택 목록, 토스트, 채팅 입력 |
+| `2xl` | `16px` | 팝오버, 떠 있는 막대(`44–52px`: 일괄 작업 막대, 제안 카드 머리) |
+| `3xl` | `20px` | 카드, 사이드바, 채팅/설정 패널, 대화상자 |
+| `full` | `9999px` | **원형 허용 예외 전용** |
 
 ### 동심원 중첩표 (`radius-scale.png` 기준)
 
@@ -148,7 +145,7 @@ Monti 관리자 UI는 따뜻한 오프화이트/웜 다크 표면 위에 버밀�
 
 - **기준 해상도**: 데스크톱 `1440×900` 기준 설계 (반응형 좁은 폭에서는 패널을 오버레이/단일 패널로 전환 *(inferred)*)
 - **간격 단위**: `2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 56px` (`--monti-space-*`)
-- **컨트롤 높이 4단계**: `xs: 24px`, `sm: 28px`, `md: 32px`, `lg / field: 36px`
+- **컨트롤 높이 4단계 (버튼 · 입력칸 · 선택칸 공통)**: `xs: 24px`, `sm: 28px`, **`md: 32px` (공통 기본값)**, `lg: 36px` (여유 폼 · 페이지 대표 CTA)
 
 | 화면 구조 | 폭 / 배치 | 구성 |
 |---|---|---|
@@ -180,8 +177,10 @@ Monti 관리자 UI는 따뜻한 오프화이트/웜 다크 표면 위에 버밀�
 
 ## Design Tokens
 
-- **네이밍**: `--monti-<category>-<name>` (예: `--monti-surface-1`, `--monti-radius-field`, `--monti-height-control-md`, `--monti-space-12`)
+- **3계층 구조**:
+  1. **Primitive (`tokens/base.json`)**: 테마·의미 없는 원시 스케일 (`color.warm.0`~`975`, `color.vermilion.200`~`700`, `color.crimson.250`~`800`, `radius`, `space`, `size`, `font`). 컴포넌트에서 직접 쓰지 않는다.
+  2. **Semantic (`tokens/semantic.json`)**: 목적별 별칭과 라이트/다크/다크 깊이(0·1·2) 매핑 (`--monti-surface-*`, `--monti-field`, `--monti-primary`, `--monti-radius-xs`~`3xl`, `--monti-height-control-*`).
+  3. **Tailwind v4 Theme (`styles/theme.css`)**: `@theme inline` + `prefix(monti)` + 기본 네임스페이스 `--*: initial` 차단으로 Semantic 토큰만 유틸리티(`monti:bg-surface-1`, `monti:rounded-md`, `monti:h-control-md`)로 노출한다.
 - **생성 파이프라인**:
-  - 원본: [base.json](../../../packages/shared-ui/tokens/base.json) + [semantic.json](../../../packages/shared-ui/tokens/semantic.json)
-  - 빌드: `pnpm --filter @monti-cms/shared-ui tokens:build` → `styles/base.css`, `styles/semantic.css`, `styles/theme.css`(Tailwind v4 `@theme inline` + 기본 네임스페이스 `--*: initial` 차단), `tokens/tokens.json` 생성
+  - 빌드: `pnpm --filter @monti-cms/shared-ui tokens:build` → `styles/base.css`, `styles/semantic.css`, `styles/theme.css`, `tokens/tokens.json` 생성
   - 검증: `pnpm --filter @monti-cms/shared-ui tokens:check` (생성물 동기화 + 라이트/다크 L0·L1·L2 전수 WCAG 대비 검증)

@@ -27,13 +27,17 @@ export function Field({ label, help, error, children }: FieldProps) {
 	);
 }
 
-export interface InputProps extends Omit<ComponentProps<typeof BaseInput>, "className" | "style"> {
+export type FieldSize = "sm" | "md" | "lg";
+
+export interface InputProps extends Omit<ComponentProps<typeof BaseInput>, "className" | "style" | "size"> {
+	/** 컨트롤 높이 단계. Button과 같은 md(32px)가 기본이다. */
+	size?: FieldSize;
 	/** AI가 채운 값이면 값 글자가 AI 색이 된다. */
 	ai?: boolean;
 }
 
-export function Input({ ai, ...rest }: InputProps) {
-	return <BaseInput {...rest} className="monti-input" data-ai={ai || undefined} />;
+export function Input({ size = "md", ai, ...rest }: InputProps) {
+	return <BaseInput {...rest} className="monti-input" data-size={size} data-ai={ai || undefined} />;
 }
 
 export interface TextareaProps extends Omit<ComponentProps<"textarea">, "className" | "style"> {

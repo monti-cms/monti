@@ -1,4 +1,4 @@
-/* 입력칸: 밑줄 없이 채운 면. 높이 36, 모서리 11. */
+/* 입력칸: 밑줄 없이 채운 면. 기본 높이 md(32px · r9), 폼 여유 행은 lg(36px · r11), 좁은 곳은 sm(28px · r8). */
 .monti-field {
 	display: flex;
 	flex-direction: column;
@@ -29,7 +29,7 @@
 .monti-select-trigger {
 	width: 100%;
 	border: 0;
-	border-radius: var(--monti-radius-field);
+	border-radius: var(--monti-radius-md);
 	background: var(--monti-field);
 	color: var(--monti-ink);
 	font: inherit;
@@ -39,14 +39,30 @@
 
 .monti-input,
 .monti-select-trigger {
-	height: var(--monti-height-field);
+	height: var(--monti-height-control-md);
+	padding: 0 10px;
+}
+
+.monti-input[data-size="lg"],
+.monti-select-trigger[data-size="lg"] {
+	height: var(--monti-height-control-lg);
 	padding: 0 12px;
+	border-radius: var(--monti-radius-lg);
+}
+
+.monti-input[data-size="sm"],
+.monti-select-trigger[data-size="sm"] {
+	height: var(--monti-height-control-sm);
+	padding: 0 10px;
+	border-radius: var(--monti-radius-control-sm);
+	font-size: var(--monti-text-menu-size);
 }
 
 .monti-textarea {
 	display: block;
 	min-height: 84px;
 	padding: 8px 12px;
+	border-radius: var(--monti-radius-lg);
 	resize: vertical;
 }
 

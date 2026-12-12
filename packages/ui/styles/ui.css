@@ -17,7 +17,7 @@
 	width: min(360px, calc(100vw - var(--monti-space-32)));
 	padding: var(--monti-space-20);
 	border: var(--monti-depth-2-border) solid var(--monti-border);
-	border-radius: var(--monti-radius-dialog);
+	border-radius: var(--monti-radius-3xl);
 	background: var(--monti-surface-2);
 	box-shadow: var(--monti-shadow-2);
 	color: var(--monti-ink);
@@ -49,7 +49,7 @@
 	align-items: center;
 	height: 26px;
 	padding: 0 var(--monti-space-10);
-	border-radius: var(--monti-radius-tooltip);
+	border-radius: var(--monti-radius-control-sm);
 	background: var(--monti-tooltip-bg);
 	color: var(--monti-tooltip-ink);
 	font-size: var(--monti-text-label-size);
@@ -62,7 +62,7 @@
 	gap: var(--monti-space-8);
 	min-height: var(--monti-height-control-lg);
 	padding: var(--monti-space-8) var(--monti-space-12);
-	border-radius: var(--monti-radius-banner);
+	border-radius: var(--monti-radius-lg);
 	background: var(--monti-field);
 	color: var(--monti-ink);
 	font-size: var(--monti-text-control-size);

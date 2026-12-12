@@ -6,7 +6,7 @@
 	height: var(--monti-height-control-md);
 	padding: 0 13px;
 	border: 0;
-	border-radius: var(--monti-radius-control-md);
+	border-radius: var(--monti-radius-md);
 	background: transparent;
 	color: var(--monti-ink);
 	font: inherit;
@@ -20,7 +20,7 @@
 .monti-button[data-size="lg"] {
 	height: var(--monti-height-control-lg);
 	padding: 0 15px;
-	border-radius: var(--monti-radius-control-lg);
+	border-radius: var(--monti-radius-lg);
 	font-size: var(--monti-text-body-size);
 }
 
@@ -34,7 +34,7 @@
 .monti-button[data-size="xs"] {
 	height: var(--monti-height-control-xs);
 	padding: 0 9px;
-	border-radius: var(--monti-radius-control-xs);
+	border-radius: var(--monti-radius-sm);
 	font-size: var(--monti-text-label-size);
 }
 

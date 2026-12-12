@@ -21,6 +21,13 @@
 			"source": "albertzhangz10/design-system-skill",
 			"sourceType": "github"
 		},
+		"tailwind-design-system": {
+			"commit": "31c8c6b062bfdd68486c5af0792d050ea0157213",
+			"computedHash": "c807f0c9619e8c389879f55846c2e395956f1073ab6d01a93fbb30b340015ab1",
+			"skillPath": "plugins/frontend-mobile-development/skills/tailwind-design-system/SKILL.md",
+			"source": "wshobson/agents",
+			"sourceType": "github"
+		},
 		"test-stories": {
 			"commit": "2984d7950bfdb09e25b3a1389092d76b696d2511",
 			"computedHash": "eaef98166ba3cc644e5bc6c90a9ab0dfd2c3490c339dee992789123aa50ad203",

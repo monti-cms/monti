@@ -75,7 +75,7 @@
 
 | 속성 | 값 |
 |---|---|
-| 높이 · 모서리 · 패딩 | `36px` · `r11` · 좌우 `12px` |
+| 높이 · 모서리 · 패딩 | 기본 `md` (`32px · r9 · 좌우 10px`, `Button`과 동일) / `lg` (`36px · r11 · 좌우 12px`) / `sm` (`28px · r8 · 좌우 10px`) |
 | 상태 | Rest, Hover (`field-hover`), Focus (`focus-ring`), Invalid (`inset 1.5px error`), Disabled, AI-changed (`data-ai` → `ai-text`) |
 
 **Do**: AI가 채운 값을 사람이 수정하거나 저장하면 `data-ai`를 즉시 해제한다.
@@ -117,7 +117,7 @@
 
 | 속성 | 값 |
 |---|---|
-| 트리거 | `36px` · `r11` · 좌우 `12px`, 우측 `ChevronDown` (`inline-flex` 정중앙 정렬) |
+| 트리거 | 기본 `md` (`32px · r9 · 좌우 10px`) / `lg` (`36px · r11 · 좌우 12px`) / `sm` (`28px · r8`), 우측 `ChevronDown` (`inline-flex` 정중앙 정렬) |
 | 팝업 | L2 `monti-menu` (`r14`, `padding: 6px`), 선택 항목 우측 `Check` `14px` |
 | 상태 | Rest, Hover, Focus, Open, Invalid, Disabled, AI-changed (`data-ai`) |
 
