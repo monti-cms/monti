@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
 	AiSuggestion,
 	type Attachment,
+	Avatar,
 	Button,
 	ChatBubble,
 	ChatInput,
@@ -13,7 +14,6 @@ import {
 	Field,
 	Icon,
 	MontiLauncher,
-	MontiLogo,
 	Panel,
 	PanelSection,
 	PrefixInput,
@@ -38,7 +38,7 @@ function ChatDemo({ busy, attached }: { busy?: boolean; attached?: boolean }) {
 		<div style={{ height: 620, display: "flex" }}>
 			<Panel
 				title="monti"
-				leading={<MontiLogo height={16} />}
+				leading={<Avatar who="monti" />}
 				onClose={() => {}}
 				actions={
 					<Button iconOnly size="sm" variant="quiet" aria-label="새 대화">

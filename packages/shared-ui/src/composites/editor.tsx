@@ -2,7 +2,7 @@ import { ArrowUp, ChevronDown, ChevronUp, Plus, User } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../primitives/button.tsx";
 import { Icon } from "../primitives/icon.tsx";
-import { MontiLogo } from "./logo.tsx";
+import { MontiEyes } from "./eyes.tsx";
 
 export interface LanguageTab {
 	code: string;
@@ -89,11 +89,11 @@ export interface ThreadEntry {
 	change?: { before: string; after: string };
 }
 
-/** 24px 아바타. monti는 로고, 나는 기본 사람 아이콘이다. */
+/** 24px 아바타. monti는 다홍 원 위의 흰 눈(시안 sugcard의 scav.m), 나는 회색 원 위의 사람 아이콘이다. */
 export function Avatar({ who }: { who: ThreadAuthor }) {
 	return who === "monti" ? (
 		<span className="monti-avatar" data-who="monti">
-			<MontiLogo height={12} />
+			<MontiEyes width={17} pose="up" />
 		</span>
 	) : (
 		<span className="monti-avatar" data-who="me">

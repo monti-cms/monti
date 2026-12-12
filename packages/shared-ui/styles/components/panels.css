@@ -326,3 +326,85 @@
 .monti-disclosure-panel {
 	padding-top: var(--monti-space-8);
 }
+
+/* monti의 눈: v18b/editor/eyes.mjs, v17.css에서 그대로 옮겼다. */
+.monti-eyes {
+	display: inline-block;
+	flex: none;
+}
+
+.monti-eyes-mask {
+	position: relative;
+	display: block;
+	width: 100%;
+	height: 100%;
+	background: #fff;
+	-webkit-mask: 0 0 / 100% 100% no-repeat;
+	mask: 0 0 / 100% 100% no-repeat;
+}
+
+.monti-eyes i {
+	position: absolute;
+	border-radius: 48% 52% 50% 50%;
+	background: #282322;
+}
+
+.monti-avatar[data-who="monti"] {
+	background: #f53836;
+	box-shadow: none;
+}
+
+/* 생각하는 중: 다홍 알약(34×26) 위의 눈과 글자 */
+.monti-thinking {
+	position: relative;
+	gap: var(--monti-space-8);
+	height: 26px;
+	padding-left: 4px;
+	color: var(--monti-ink);
+}
+
+.monti-thinking-mark {
+	position: relative;
+	z-index: 1;
+	display: inline-flex;
+}
+
+.monti-thinking::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 34px;
+	height: 26px;
+	border-radius: 13px;
+	background: #f53836;
+}
+
+/* 떠 있는 monti 버튼: 52px 다홍 원 */
+.monti-launcher {
+	align-items: center;
+	justify-content: center;
+	width: 52px;
+	height: 52px;
+	padding: 0;
+	border-radius: var(--monti-radius-full);
+	background: #f53836;
+	box-shadow:
+		0 6px 18px rgba(120, 20, 20, 0.22),
+		0 1px 3px rgba(120, 20, 20, 0.14);
+	filter: none;
+}
+
+.monti-launcher-badge {
+	top: -3px;
+	right: -3px;
+	min-width: 18px;
+	height: 18px;
+	padding: 0 5px;
+	border-radius: 9px;
+	background: #fff;
+	color: #e42226;
+	box-shadow: 0 0 0 1.5px #f53836;
+	font-size: 11px;
+	font-weight: 700;
+}

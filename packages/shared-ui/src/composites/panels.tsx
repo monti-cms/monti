@@ -18,7 +18,7 @@ import { Button } from "../primitives/button.tsx";
 import { Icon } from "../primitives/icon.tsx";
 import { Menu, MenuItem } from "../primitives/menu.tsx";
 import { Chip } from "../primitives/surface.tsx";
-import { MontiLogo } from "./logo.tsx";
+import { MontiEyes } from "./eyes.tsx";
 
 export interface PanelProps {
 	title: ReactNode;
@@ -83,11 +83,13 @@ export function ChatSuggestion({ title, description, onClick }: ChatSuggestionPr
 	);
 }
 
-/** monti가 일하는 중. 로고가 다홍 몸에 눈을 가진 채 곁에 선다. */
+/** monti가 일하는 중. 다홍 알약 바탕 위의 눈과 글자(시안 epill). */
 export function ThinkingStatus({ label = "생각하는 중" }: { label?: string }) {
 	return (
 		<output className="monti-thinking">
-			<MontiLogo height={22} />
+			<span className="monti-thinking-mark">
+				<MontiEyes width={26} pose="up" />
+			</span>
 			{label}
 		</output>
 	);
@@ -198,7 +200,7 @@ export function ChatInput({
 	);
 }
 
-/** 떠 있는 monti 버튼. 다홍 몸에 눈인 로고 그대로이고, 새로 올라온 제안 수가 배지로 붙는다. */
+/** 떠 있는 monti 버튼: 다홍 원 위의 흰 눈(시안 fab). 새로 올라온 제안 수가 배지로 붙는다. */
 export function MontiLauncher({ count, onClick }: { count?: number; onClick?: () => void }) {
 	return (
 		<button
@@ -207,7 +209,7 @@ export function MontiLauncher({ count, onClick }: { count?: number; onClick?: ()
 			aria-label={count ? `monti 열기, 제안 ${count}개` : "monti 열기"}
 			onClick={onClick}
 		>
-			<MontiLogo height={34} />
+			<MontiEyes width={36} />
 			{count ? <span className="monti-launcher-badge">{count}</span> : null}
 		</button>
 	);
