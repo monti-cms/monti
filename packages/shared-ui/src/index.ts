@@ -26,6 +26,28 @@ export {
 } from "./composites/list.tsx";
 export { MontiLogo } from "./composites/logo.tsx";
 export {
+	AddButton,
+	AiSuggestion,
+	type AiSuggestionProps,
+	type Attachment,
+	type AttachmentKind,
+	ChatBubble,
+	ChatInput,
+	type ChatInputProps,
+	ChatSuggestion,
+	type ChatSuggestionProps,
+	ChipField,
+	type ChipFieldProps,
+	DisclosureRow,
+	MontiLauncher,
+	Panel,
+	type PanelProps,
+	PanelSection,
+	PrefixInput,
+	type PrefixInputProps,
+	ThinkingStatus,
+} from "./composites/panels.tsx";
+export {
 	PageHeader,
 	Sidebar,
 	SidebarItem,
