@@ -305,7 +305,7 @@ async function publishedTopic(name = "이름") {
 	const monti = montiOf();
 	const created = await monti.entries.create({ collection: TOPICS, locale: "ko", slug: "topic", fields: { name } });
 	await monti.entries.publish({ id: created.id });
-	return { monti, draft: await monti.entries.get({ id: created.id, status: "draft" }) };
+	return { monti, draft: await monti.entries.get({ id: created.id, draft: true }) };
 }
 
 interface UseSeed {
@@ -807,7 +807,7 @@ it("ENT-READ-2 컬렉션·언어·발행 슬러그로 발행본을 단건 조회
 	const post = await seedEntry({ columns: { title: "Draft" } });
 	await seedCopy(POSTS, post.id, "ko", "published", { slug: "shared", columns: { title: "Live" } });
 
-	const output = await montiOf().entries.get({ collection: TOPICS, locale: "ko", slug: "shared", status: "published" });
+	const output = await montiOf().entries.get({ collection: TOPICS, locale: "ko", slug: "shared" });
 
 	// ENT-READ-2.1
 	expect(output).toMatchObject({
@@ -821,7 +821,7 @@ it("ENT-READ-2 컬렉션·언어·발행 슬러그로 발행본을 단건 조회
 it("ENT-READ-3 초안 상태로 단건 조회하면 발행본이 있더라도 작업본을 돌려준다", async () => {
 	const { entry } = await seedPublishedEntry();
 
-	const output = await montiOf().entries.get({ id: entry.id, status: "draft" });
+	const output = await montiOf().entries.get({ id: entry.id, draft: true });
 
 	// ENT-READ-3.1
 	expect(output).toMatchObject({ slug: entry.slug, fields: { title: "Draft" } });
@@ -840,7 +840,7 @@ it("ENT-READ-5 휴지통에 있는 글은 초안 상태로도 조회할 수 없�
 	const { entry } = await seedPublishedEntry({ trashed: true });
 
 	// ENT-READ-5.1
-	await expect(montiOf().entries.get({ id: entry.id, status: "draft" })).rejects.toMatchObject({
+	await expect(montiOf().entries.get({ id: entry.id, draft: true })).rejects.toMatchObject({
 		code: "NOT_FOUND",
 	});
 });
@@ -892,7 +892,7 @@ it("ENT-READ-7 초안 상태로 목록을 조회하면 모든 활성 글의 원�
 	});
 	await seedPublishedEntry({ trashed: true });
 
-	const output = await montiOf().entries.list({ status: "draft" });
+	const output = await montiOf().entries.list({ draft: true });
 	const byId = new Map(output.items.map((entry) => [entry.id, entry]));
 
 	// ENT-READ-7.1
@@ -923,7 +923,7 @@ it("ENT-READ-8 컬렉션·언어·폴더를 지정하면 모두 일치하는 해
 	await seedEntry({ folder_id: folder, locale: "en" });
 	await seedEntry({ collection: PAGES, folder_id: folder });
 
-	const output = await montiOf().entries.list({ collection: POSTS, locale: "ko", folder_id: folder, status: "draft" });
+	const output = await montiOf().entries.list({ collection: POSTS, locale: "ko", folder_id: folder, draft: true });
 
 	// ENT-READ-8.1
 	expect(pageOf(output)).toEqual({ ids: [direct.id], total: 1 });
@@ -933,7 +933,7 @@ it("ENT-READ-9 폴더를 비워 목록을 조회하면 루트 글만 돌려준�
 	const root = await seedEntry({ folder_id: null });
 	await seedEntry({ folder_id: await seedFolder() });
 
-	const output = await montiOf().entries.list({ folder_id: null, status: "draft" });
+	const output = await montiOf().entries.list({ folder_id: null, draft: true });
 
 	// ENT-READ-9.1
 	expect(pageOf(output)).toEqual({ ids: [root.id], total: 1 });
@@ -984,7 +984,7 @@ it("ENT-READ-12 글에 없는 언어를 지정하면 조회할 수 없다", asyn
 	const entry = await seedEntry();
 
 	// ENT-READ-12.1
-	await expect(montiOf().entries.get({ id: entry.id, locale: "en", status: "draft" })).rejects.toMatchObject({
+	await expect(montiOf().entries.get({ id: entry.id, locale: "en", draft: true })).rejects.toMatchObject({
 		code: "NOT_FOUND",
 	});
 });
@@ -994,7 +994,7 @@ it("ENT-READ-13 언어를 생략해 목록을 조회하면 번역 언어가 있�
 	await seedCopy(POSTS, ko.id, "en", "draft");
 	const en = await seedEntry({ locale: "en" });
 
-	const output = await montiOf().entries.list({ status: "draft" });
+	const output = await montiOf().entries.list({ draft: true });
 
 	// ENT-READ-13.1
 	expect({ entries: idsAndLocales(output.items), total: output.total }).toEqual({
@@ -1036,7 +1036,7 @@ it("ENT-READ-15 초안 조회에서는 휴지통에 들어간 미디어나 글�
 	await trashMedia(media);
 	await trashEntry(TOPICS, first.id);
 
-	const output = await montiOf().entries.get({ id: entry.id, status: "draft" });
+	const output = await montiOf().entries.get({ id: entry.id, draft: true });
 
 	// ENT-READ-15.1
 	expect(output.fields).toEqual({ cover: media, related: [first.id, second.id] });
@@ -1059,7 +1059,7 @@ it("ENT-READ-16 스키마에 없는 컬렉션으로는 글을 조회할 수 없�
 it("ENT-READ-17 초안 단건 조회에서 글의 모든 언어 발행 상태(초안·발행됨·바뀜)를 한 번에 돌려준다", async () => {
 	const { monti, entry } = await seedThreeStates();
 
-	const output = await monti.entries.get({ id: entry.id, status: "draft" });
+	const output = await monti.entries.get({ id: entry.id, draft: true });
 
 	// ENT-READ-17.1
 	expect(output.locales).toEqual({ ko: "published", en: "changed", ja: "draft" });
@@ -1070,7 +1070,7 @@ it("ENT-READ-26 초안 목록 조회에서도 각 글의 모든 언어 발행 �
 	// 다른 글의 언어가 섞이지 않는지 보려고 한 언어만 가진 글을 하나 더 둔다.
 	const other = await monti.entries.create({ collection: TOPICS, locale: "ko", slug: "other" });
 
-	const output = await monti.entries.list({ status: "draft" });
+	const output = await monti.entries.list({ draft: true });
 	const localesOf = (id: string) => output.items.find((item) => item.id === id)?.locales;
 
 	// ENT-READ-26.1
@@ -1090,7 +1090,7 @@ it("ENT-READ-18 발행 상태 조건으로 해당 언어 행이 초안·발행�
 	await monti.entries.publish({ id: changed.id });
 	await monti.entries.update({ id: changed.id, fields: { name: "고침" } });
 
-	const output = await monti.entries.list({ collection: TOPICS, status: "draft", publication: ["draft", "changed"] });
+	const output = await monti.entries.list({ collection: TOPICS, draft: true, publication: ["draft", "changed"] });
 
 	// ENT-READ-18.1
 	expect(idsOf(output.items)).toEqual(sortedIds([unpublished.id, changed.id]));
@@ -1118,7 +1118,7 @@ it("ENT-READ-19 검색어를 주면 슬러그·텍스트 필드·본문 글자�
 	const monti = await seedEntry({ columns: { title: "Monti CMS" } });
 	const special = await seedEntry({ columns: { layout: "plain", layout__plain__note: "Special" } });
 	const greeting = await seedEntry({ columns: { body: JSON.stringify(SPLIT_GREETING) } });
-	const search = (text: string) => montiOf().entries.list({ status: "draft", search: text });
+	const search = (text: string) => montiOf().entries.list({ draft: true, search: text });
 
 	const [percent, slug, name, note, body, structure] = [
 		await search("100%"),
@@ -1156,7 +1156,7 @@ it("ENT-READ-20 검색 대상을 지정하면 고른 위치에서만 찾는다",
 
 	const output = await montiOf().entries.list({
 		collection: POSTS,
-		status: "draft",
+		draft: true,
 		search: "alpha",
 		search_in: ["title", "body"],
 	});
@@ -1176,7 +1176,7 @@ it("ENT-READ-21 단건 필드의 값 일치와 여러 값 포함 조건으로 �
 	});
 	await seedEntry({ collection: PRODUCTS, columns: { category: "news", featured: false, code: "2026" } });
 	const where = (condition: Record<string, FieldWhere>) =>
-		monti.entries.list({ collection: PRODUCTS, status: "draft", where: condition });
+		monti.entries.list({ collection: PRODUCTS, draft: true, where: condition });
 
 	const [featured, category, code] = [
 		await where({ featured: { eq: true } }),
@@ -1207,7 +1207,7 @@ it("ENT-READ-27 여러 값을 고르는 필드에서 포함 조건은 지정한 
 	});
 	await seedEntry({ collection: PRODUCTS, columns: { tags: ["design"] }, rels: authorsOf([authorB.id]) });
 	const where = (condition: Record<string, FieldWhere>) =>
-		monti.entries.list({ collection: PRODUCTS, status: "draft", where: condition });
+		monti.entries.list({ collection: PRODUCTS, draft: true, where: condition });
 
 	const [tags, authors] = [
 		await where({ tags: { in: ["news", "ops"] } }),
@@ -1227,7 +1227,7 @@ it("ENT-READ-28 비어 있음 조건으로 값이 없는 글이나 값이 채워
 	const blank = await seedEntry({ collection: PRODUCTS, columns: { summary: "" } });
 	const filled = await seedEntry({ collection: PRODUCTS, columns: { summary: "요약" }, rels: authorsOf([authorA.id]) });
 	const where = (condition: Record<string, FieldWhere>) =>
-		monti.entries.list({ collection: PRODUCTS, status: "draft", where: condition });
+		monti.entries.list({ collection: PRODUCTS, draft: true, where: condition });
 
 	const [emptySummary, filledSummary, emptyAuthors] = [
 		await where({ summary: { empty: true } }),
@@ -1251,7 +1251,7 @@ it("ENT-READ-22 날짜나 숫자 범위 조건으로 경계값을 포함한 구�
 	const second = await seedProduct("2026-06-01T00:00:00.000Z", 20, 2);
 	const third = await seedProduct("2026-12-01T00:00:00.000Z", 30, 3);
 	const where = (condition: Record<string, FieldWhere>) =>
-		monti.entries.list({ collection: PRODUCTS, status: "draft", where: condition });
+		monti.entries.list({ collection: PRODUCTS, draft: true, where: condition });
 
 	const [events, prices, updated] = [
 		await where({ event_at: { from: "2026-01-01T00:00:00.000Z", to: "2026-06-01T00:00:00.000Z" } }),
@@ -1273,10 +1273,10 @@ it("ENT-READ-23 슬러그나 컬렉션 필드로 정렬할 때 빈 값은 내림
 	const b = await seedEntry({ collection: PRODUCTS, slug: "b", columns: { title: "Beta" } });
 	const none = await seedEntry({ collection: PRODUCTS, slug: null, columns: { title: "Gamma" } });
 
-	const bySlug = await monti.entries.list({ collection: PRODUCTS, status: "draft", sort: "slug", order: "desc" });
+	const bySlug = await monti.entries.list({ collection: PRODUCTS, draft: true, sort: "slug", order: "desc" });
 	const byTitle = await monti.entries.list({
 		collection: PRODUCTS,
-		status: "draft",
+		draft: true,
 		sort: "title",
 		order: "asc",
 		limit: 2,
@@ -1296,7 +1296,7 @@ it("ENT-READ-29 컬렉션을 생략하고 목록을 조회해도 모든 컬렉�
 	await seedEntry({ collection: PAGES, columns: { updated_at: dayOf(4) } });
 
 	const output = await montiOf().entries.list({
-		status: "draft",
+		draft: true,
 		sort: "updated_at",
 		order: "desc",
 		limit: 2,
@@ -1307,6 +1307,77 @@ it("ENT-READ-29 컬렉션을 생략하고 목록을 조회해도 모든 컬렉�
 	expect(orderOf(output)).toEqual([third.id, second.id]);
 	// ENT-READ-29.2
 	expect(output.total).toBe(4);
+});
+
+/** 목록에 담긴 글의 `id`·읽힌 언어·`title`과 `locales`에 `en`이 있는지를 `id` 순으로. */
+function fallbackRows(items: Entry[]) {
+	return items
+		.map((entry) => ({ id: entry.id, locale: entry.locale, title: entry.fields.title, en: "en" in entry.locales }))
+		.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+it("ENT-READ-31 원문 대체 옵션으로 특정 언어 목록을 조회하면 번역본이 없는 글도 원문으로 함께 돌려주고 선택된 행 기준으로 검색·필터·정렬한다", async () => {
+	const monti = montiOf();
+	const a = await monti.entries.create({ collection: POSTS, locale: "ko", fields: { title: "한국어 A" } });
+	await monti.entries.addLocale({ id: a.id, locale: "en", fields: { title: "Alpha EN" } });
+	const b = await monti.entries.create({ collection: POSTS, locale: "ko", fields: { title: "Beta 원문" } });
+	const list = (input: { sort?: string; order?: "asc"; search?: string }) =>
+		monti.entries.list({ collection: POSTS, locale: "en", draft: true, fallback: true, ...input });
+
+	const all = await list({});
+	const sorted = await list({ sort: "title", order: "asc" });
+	const searched = [await list({ search: "Beta 원문" }), await list({ search: "한국어 A" })];
+
+	// ENT-READ-31.1
+	expect({ items: fallbackRows(all.items), total: all.total }).toEqual({
+		items: fallbackRows([
+			{ ...a, locale: "en", fields: { title: "Alpha EN" }, locales: { ko: "draft", en: "draft" } },
+			{ ...b, locale: "ko", fields: { title: "Beta 원문" }, locales: { ko: "draft" } },
+		]),
+		total: 2,
+	});
+	// ENT-READ-31.2
+	expect(sorted.items.map((entry) => entry.fields.title)).toEqual(["Alpha EN", "Beta 원문"]);
+	// ENT-READ-31.3
+	expect(searched.map(pageOf)).toEqual([
+		{ ids: [b.id], total: 1 },
+		{ ids: [], total: 0 },
+	]);
+});
+
+it("ENT-READ-32 원문 대체 목록 조회에서 미번역 발행 상태 조건으로 해당 언어 번역이 없는 글만 골라 돌려준다", async () => {
+	const monti = montiOf();
+	const live = await monti.entries.create({ collection: TOPICS, locale: "ko", slug: "live" });
+	await monti.entries.addLocale({ id: live.id, locale: "en", slug: "live" });
+	await monti.entries.publish({ id: live.id, locale: "en" });
+	const drafted = await monti.entries.create({ collection: TOPICS, locale: "ko", slug: "drafted" });
+	await monti.entries.addLocale({ id: drafted.id, locale: "en", slug: "drafted" });
+	const untranslated = await monti.entries.create({ collection: TOPICS, locale: "ko", slug: "untranslated" });
+	const list = (publication: ("draft" | "untranslated")[]) =>
+		monti.entries.list({ collection: TOPICS, locale: "en", draft: true, fallback: true, publication });
+
+	const only = await list(["untranslated"]);
+	const mixed = await list(["draft", "untranslated"]);
+	const draftOnly = await list(["draft"]);
+
+	// ENT-READ-32.1
+	expect({ items: idsAndLocales(only.items), total: only.total }).toEqual({
+		items: [{ id: untranslated.id, locale: "ko" }],
+		total: 1,
+	});
+	// ENT-READ-32.2
+	expect({ items: idsAndLocales(mixed.items), total: mixed.total }).toEqual({
+		items: idsAndLocales([
+			{ id: drafted.id, locale: "en" },
+			{ id: untranslated.id, locale: "ko" },
+		]),
+		total: 2,
+	});
+	// ENT-READ-32.3
+	expect({ items: idsAndLocales(draftOnly.items), total: draftOnly.total }).toEqual({
+		items: [{ id: drafted.id, locale: "en" }],
+		total: 1,
+	});
 });
 
 it("ENT-READ-30 공개 발행본 조회에서는 미발행 번역과 수정 중인 초안 내용이 드러나지 않는다", async () => {
@@ -1333,7 +1404,7 @@ it("ENT-READ-30 공개 발행본 조회에서는 미발행 번역과 수정 중�
 it("ENT-READ-24 빈 검색어나 허용되지 않은 검색 대상·필드 조건·정렬·페이지 값으로는 목록을 조회할 수 없다", async () => {
 	const monti = await listMonti();
 	const list = (input: Record<string, unknown>) =>
-		codeOf(monti.entries.list({ collection: PRODUCTS, status: "draft", ...input } as never));
+		codeOf(monti.entries.list({ collection: PRODUCTS, draft: true, ...input } as never));
 	const all = async (inputs: Record<string, unknown>[]) => {
 		const codes = [];
 		for (const input of inputs) codes.push(await list(input));
@@ -1378,6 +1449,43 @@ it("ENT-READ-25 컬렉션을 지정하지 않고 특정 컬렉션의 필드로 �
 	expect(await codeOf(monti.entries.list({ where: { title: { eq: "a" } } }))).toBe("BAD_REQUEST");
 	// ENT-READ-25.3
 	expect(await codeOf(monti.entries.list({ sort: "title" }))).toBe("BAD_REQUEST");
+});
+
+it("ENT-READ-33 공개 발행본 목록에서 원문 대체를 켜도 미발행 번역 초안은 드러나지 않고 발행된 원문만 대체 반환한다", async () => {
+	const monti = montiOf();
+	const a = await monti.entries.create({ collection: POSTS, locale: "ko", slug: "a", fields: { title: "공개 원문" } });
+	await monti.entries.publish({ id: a.id });
+	await monti.entries.addLocale({ id: a.id, locale: "en", slug: "a", fields: { title: "비밀 영어 초안" } });
+	const b = await monti.entries.create({ collection: POSTS, locale: "ko", slug: "b", fields: { title: "비공개" } });
+	await monti.entries.addLocale({ id: b.id, locale: "en", slug: "b", fields: { title: "비밀 영어" } });
+	const list = (search?: string) => monti.entries.list({ collection: POSTS, locale: "en", fallback: true, search });
+
+	const all = await list();
+	const searched = await list("비밀");
+
+	// ENT-READ-33.1
+	expect({
+		items: all.items.map(({ id, locale, fields, locales }) => ({ id, locale, title: fields.title, locales })),
+		total: all.total,
+	}).toEqual({ items: [{ id: a.id, locale: "ko", title: "공개 원문", locales: { ko: "published" } }], total: 1 });
+	// ENT-READ-33.2
+	expect(pageOf(searched)).toEqual({ ids: [], total: 0 });
+});
+
+it("ENT-READ-34 언어 지정 없이 원문 대체를 켜거나 없는 언어로 대체 조회하거나 대체 옵션 없이 미번역 필터를 쓰면 거절한다", async () => {
+	const monti = montiOf();
+	const inputs = [
+		{ collection: POSTS, fallback: true },
+		{ collection: POSTS, locale: "xx", fallback: true },
+		{ collection: POSTS, locale: "en", publication: ["untranslated" as const] },
+		{ collection: POSTS, publication: ["untranslated" as const] },
+	];
+
+	const codes = [];
+	for (const input of inputs) codes.push(await codeOf(monti.entries.list(input)));
+
+	// ENT-READ-34.1
+	expect(codes).toEqual(["BAD_REQUEST", "BAD_REQUEST", "BAD_REQUEST", "BAD_REQUEST"]);
 });
 
 it("ENT-UPD-1 단건 수정에서 필드·본문 없이 슬러그와 폴더만 주면 지정한 항목만 바꾸고 필드·본문·미디어 사용처·발행본은 유지한다", async () => {
@@ -2084,7 +2192,7 @@ it("ENT-PUB-14 발행 뒤 고친 글을 다시 발행하면 바뀜 상태가 발
 	// ENT-PUB-14.1
 	expect([output.locales.ko, output.created_at]).toEqual(["published", draft.created_at]);
 	// ENT-PUB-14.2
-	expect((await monti.entries.get({ id: draft.id, status: "draft" })).locales.ko).toBe("published");
+	expect((await monti.entries.get({ id: draft.id, draft: true })).locales.ko).toBe("published");
 });
 
 it("ENT-UNPUB-1 발행을 취소하면 발행본만 지우고 작업본과 미디어 사용처는 남긴다", async () => {

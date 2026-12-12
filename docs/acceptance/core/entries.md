@@ -487,23 +487,24 @@
 <details>
 <summary><strong><code>ENT-READ-31</code></strong> 원문 대체 옵션으로 특정 언어 목록을 조회하면 번역본이 없는 글도 원문으로 함께 돌려주고 선택된 행 기준으로 검색·필터·정렬한다</summary>
 
-- **전제**: 텍스트 필드(`title`)와 다국어(`ko`, `en`)를 가진 컬렉션에 `"ko"`(`title: "한국어 A"`)와 `"en"`(`title: "Alpha EN"`)이 모두 있는 글 A, `"ko"`(`title: "한국어 B"`)만 있고 `"en"`이 없는 글 B가 있다
-- **행동**: `collection`, `locale: "en"`, `draft: true`, `fallback: true`로 전체 조회, `sort: "title"`, `order: "asc"`, `search: "한국어 B"`, `search: "한국어 A"`를 각각 실행한다
+- **전제**: 텍스트 필드(`title`)와 다국어(`ko`, `en`)를 가진 컬렉션에 `"ko"`(`title: "한국어 A"`)와 `"en"`(`title: "Alpha EN"`)이 모두 있는 글 A, `"ko"`(`title: "Beta 원문"`)만 있고 `"en"`이 없는 글 B가 있다
+- **행동**: `collection`, `locale: "en"`, `draft: true`, `fallback: true`로 전체 조회, `sort: "title"`, `order: "asc"`, `search: "Beta 원문"`, `search: "한국어 A"`를 각각 실행한다
 - **결과**:
-  - `ENT-READ-31.1` 전체 조회의 `items`에 글 A(`locale: "en"`, `title: "Alpha EN"`, `locales`에 `"en"` 포함)와 글 B(`locale: "ko"`, `title: "한국어 B"`, `locales`에 `"en"` 없음)가 모두 담기고 `total`이 `2`이다
-  - `ENT-READ-31.2` `sort: "title"`, `order: "asc"` 조회의 `items`가 `"Alpha EN"`(글 A), `"한국어 B"`(글 B) 순서이다
-  - `ENT-READ-31.3` `search: "한국어 B"`는 글 B 하나를 돌려주고, `search: "한국어 A"`는 글 A의 선택된 `"en"` 행(`"Alpha EN"`)에 일치하지 않아 빈 목록(`total: 0`)을 돌려준다
+  - `ENT-READ-31.1` 전체 조회의 `items`에 글 A(`locale: "en"`, `title: "Alpha EN"`, `locales`에 `"en"` 포함)와 글 B(`locale: "ko"`, `title: "Beta 원문"`, `locales`에 `"en"` 없음)가 모두 담기고 `total`이 `2`이다
+  - `ENT-READ-31.2` `sort: "title"`, `order: "asc"` 조회의 `items`가 `"Alpha EN"`(글 A), `"Beta 원문"`(글 B) 순서이다
+  - `ENT-READ-31.3` `search: "Beta 원문"`은 글 B 하나를 돌려주고, `search: "한국어 A"`는 글 A의 선택된 `"en"` 행(`"Alpha EN"`)에 일치하지 않아 빈 목록(`total: 0`)을 돌려준다
 
 </details>
 
 <details>
 <summary><strong><code>ENT-READ-32</code></strong> 원문 대체 목록 조회에서 미번역 발행 상태 조건으로 해당 언어 번역이 없는 글만 골라 돌려준다</summary>
 
-- **전제**: 다국어(`ko`, `en`) 컬렉션에 `"en"`이 발행된 글 A, `"en"`이 초안인 글 B, `"ko"`만 있고 `"en"`이 없는 미번역 글 C 셋이 있다
-- **행동**: `collection`, `locale: "en"`, `draft: true`, `fallback: true`와 `publication: ["untranslated"]`, `publication: ["draft", "untranslated"]`를 각각 주어 `entries.list`를 실행한다
+- **전제**: 다국어(`ko`, `en`) 컬렉션에 `"en"`이 발행된 글 A, `"en"`이 초안인 글 B, `"ko"`만 초안으로 있고 `"en"`이 없는 미번역 글 C 셋이 있다
+- **행동**: `collection`, `locale: "en"`, `draft: true`, `fallback: true`와 `publication: ["untranslated"]`, `publication: ["draft", "untranslated"]`, `publication: ["draft"]`를 각각 주어 `entries.list`를 실행한다
 - **결과**:
   - `ENT-READ-32.1` `publication: ["untranslated"]`의 `items`에 글 C(`locale: "ko"`) 하나만 담기고 `total`이 `1`이다
   - `ENT-READ-32.2` `publication: ["draft", "untranslated"]`의 `items`에 글 B(`locale: "en"`)와 글 C(`locale: "ko"`) 두 개만 담기고 `total`이 `2`이다
+  - `ENT-READ-32.3` `publication: ["draft"]`의 `items`에 글 B(`locale: "en"`) 하나만 담기고 원문만 초안인 미번역 글 C는 빠지며 `total`이 `1`이다
 
 </details>
 

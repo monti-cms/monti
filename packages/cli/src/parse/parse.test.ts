@@ -88,14 +88,14 @@ it("CLI-PRS-1 `--config`, `--schema`, `--migrations`, `--dry-run` 같은 전역 
 });
 
 it("CLI-PRS-2 `--input`으로 JSON 문자열이나 표준 입력(`--input -`)을 넘겨 명령 입력 전체를 만든다", async () => {
-	const json = '{"collection":"posts","status":"draft"}';
+	const json = '{"collection":"posts","draft":true}';
 	const spec = specNamed("entries.list");
 	const fromFlag = await buildOperationInput(spec, json, {}, noStdin);
 	const fromStdin = await buildOperationInput(spec, "-", {}, async () => json);
 	// CLI-PRS-2.1
 	expect([fromFlag, fromStdin]).toEqual([
-		{ collection: "posts", status: "draft" },
-		{ collection: "posts", status: "draft" },
+		{ collection: "posts", draft: true },
+		{ collection: "posts", draft: true },
 	]);
 });
 

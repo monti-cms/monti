@@ -241,7 +241,7 @@ async function runContentWorkflow(ws: Workspace): Promise<void> {
 
 	const pub = runBin(ws.dir, ["entries", "publish", "--id", entry.id]);
 	expect(pub.status).toBe(0);
-	const live = runBin(ws.dir, ["entries", "get", "--id", entry.id, "--status", "published"]);
+	const live = runBin(ws.dir, ["entries", "get", "--id", entry.id]);
 	expect(live.status).toBe(0);
 	expect(parseOutput(live.stdout)).toMatchObject({
 		id: entry.id,

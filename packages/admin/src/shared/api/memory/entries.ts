@@ -6,8 +6,8 @@ import { found, type Handlers, paged, replaced } from "./store.ts";
 
 // `entries`의 메모리 작업. 픽스처의 글은 원문 언어의 작업본 한 벌이고, 언어별 상태는 `locales`에 있다.
 // core의 입력 검증 · 잠금 · 충돌 검사는 흉내 내지 않는다: 일부러 낼 오류는 `failOn`으로 고른다.
-// 받지만 쓰지 않는 입력: `list`의 `status` · `sort` · `order` · `where` · `relation` · `search_in`(픽스처 차례 그대로),
-// `get` · `update`의 `locale`과 `get`의 `status`(언어마다 따로 된 작업본 · 발행본이 없다).
+// 받지만 쓰지 않는 입력: `list`의 `draft` · `fallback` · `sort` · `order` · `where` · `relation` · `search_in`(픽스처 차례
+// 그대로), `get` · `update`의 `locale`과 `get`의 `draft`(언어마다 따로 된 작업본 · 발행본이 없다).
 
 /** 글 하나를 바꾼 픽스처와 바뀐 글. */
 function touched(state: Fixtures, id: string, change: (entry: Entry) => Entry) {

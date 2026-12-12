@@ -58,7 +58,7 @@ const client = createHttpClient({
 await client.session.create({ email: "admin@example.com", password: "secret" });
 const { items } = await client.entries.list({
 	collection: "posts",
-	status: "draft",
+	draft: true,
 	publication: ["draft", "changed"],
 	where: { views: { from: 10, to: 100 } },
 });

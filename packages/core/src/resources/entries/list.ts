@@ -2,26 +2,34 @@ import { sql } from "kysely";
 import type { ReadContext } from "../../engine/types";
 import { collectionNames, collectionOf } from "../_shared/collection";
 import { inReadSnapshot, type ListResult, pageOf } from "../_shared/list";
-import { publicationIn, searchOf, whereOf } from "./list-filters";
+import { publicationOf, searchOf, whereOf } from "./list-filters";
 import {
 	type CheckedWhere,
 	checkedWhere,
+	checkFallback,
 	checkSearchIn,
 	type ListInput,
 	sortTargetOf,
 	type Target,
 } from "./list-input";
-import { copyJoin, entriesOf, selectCopies } from "./read";
+import { copyJoin, copyStatus, entriesOf, selectCopies } from "./read";
 import { type Row, tablesOf } from "./tables";
 import type { Entry, Status } from "./types";
 
 type CopyJoin = ReturnType<typeof copyJoin>;
 
-/** 언어를 생략하면 글마다 원문 언어 하나, 주면 그 언어의 행. */
-function inLocale(query: CopyJoin, locale: string | undefined): CopyJoin {
-	return locale === undefined
-		? query.whereRef("d.locale", "=", "e.source_locale")
-		: query.where("d.locale", "=", locale);
+/**
+ * 컬렉션 `name`에서 글마다 읽을 한 언어의 행. 언어를 생략하면 원문 언어, 주면 그 언어다. 원문 대체(`fallback: true`)면 그
+ * 언어에 같은 상태의 사본이 없는 글은 원문 언어 행을 고른다: 발행본을 읽을 때 번역 작업본만 있는 글은 원문 발행본으로 대체된다.
+ */
+function inLocale(name: string, query: CopyJoin, input: ListInput): CopyJoin {
+	const { locale } = input;
+	if (locale === undefined) return query.whereRef("d.locale", "=", "e.source_locale");
+	if (input.fallback !== true) return query.where("d.locale", "=", locale);
+	return query.where(sql<boolean>`(d.locale = ${locale} or (d.locale = e.source_locale and not exists (
+		select 1 from ${sql.table(`${name}_data`)} as t
+		where t.entry_id = d.entry_id and t.locale = ${locale} and t.status = d.status
+	)))`);
 }
 
 /**
@@ -55,23 +63,26 @@ interface Plan {
 }
 
 /**
- * 조회 전에 검색할 곳·필드 조건·정렬을 검사한다. 필드는 입력의 `collection` 컬렉션 것만 고를 수 있고, 컬렉션 없이 필드를
+ * 조회 전에 원문 대체·검색할 곳·필드 조건·정렬을 검사한다. 필드는 입력의 `collection` 컬렉션 것만 고를 수 있고, 컬렉션 없이 필드를
  * 고르면 거절한다.
  */
 function planOf(ctx: ReadContext, input: ListInput): Plan {
 	const scope = input.collection === undefined ? undefined : collectionOf(ctx, input.collection);
+	checkFallback(ctx, input);
 	checkSearchIn(scope, input);
 	const wheres = Object.entries(input.where ?? {}).map(([key, where]) => checkedWhere(scope, key, where));
-	return { input, status: input.status ?? "published", wheres, sort: sortTargetOf(scope, input.sort ?? "updated_at") };
+	return { input, status: copyStatus(input.draft), wheres, sort: sortTargetOf(scope, input.sort ?? "updated_at") };
 }
 
 /** 컬렉션 `name`에서 조건에 모두 맞는 행들의 조회. 이 컬렉션에서는 맞을 수 없으면 undefined. */
 function matching(ctx: ReadContext, name: string, plan: Plan): CopyJoin | undefined {
 	const { input } = plan;
-	let query = inLocale(copyJoin(ctx, name, plan.status), input.locale);
+	let query = inLocale(name, copyJoin(ctx, name, plan.status), input);
 	if (input.folder_id === null) query = query.where("e.folder_id", "is", null);
 	if (typeof input.folder_id === "string") query = query.where("e.folder_id", "=", input.folder_id);
-	if (input.publication !== undefined) query = query.where(publicationIn(input.publication));
+	if (input.publication !== undefined) {
+		query = query.where(publicationOf(input.publication, input.fallback === true ? input.locale : undefined));
+	}
 	for (const where of plan.wheres) query = query.where(whereOf(name, where));
 	if (input.search !== undefined) {
 		const search = searchOf(collectionOf(ctx, name), { ...input, search: input.search });
@@ -97,7 +108,7 @@ async function entriesIn(ctx: ReadContext, plan: Plan, page: Row[]): Promise<Ent
 	const found = new Map<string, Entry>();
 	for (const name of new Set(page.map((row) => String(row.collection)))) {
 		const ids = page.filter((row) => row.collection === name).map((row) => String(row.id));
-		const query = inLocale(copyJoin(ctx, name, plan.status), plan.input.locale).where("e.id", "in", ids);
+		const query = inLocale(name, copyJoin(ctx, name, plan.status), plan.input).where("e.id", "in", ids);
 		for (const entry of await entriesOf(ctx, name, await selectCopies(query).execute())) found.set(entry.id, entry);
 	}
 	return page.flatMap((row) => {
@@ -135,7 +146,7 @@ async function pagedRows(
 }
 
 /**
- * 조건에 모두 맞는 활성 글들의 발행본(`status: "draft"`이면 작업본)을 모든 컬렉션에서 모아 하나의 순서로 정렬하고
+ * 조건에 모두 맞는 활성 글들의 발행본(`draft: true`이면 작업본)을 모든 컬렉션에서 모아 하나의 순서로 정렬하고
  * 페이지로 잘라, 자르기 전 전체 개수와 함께 돌려준다. 정렬은 `sort`(기본 `updated_at`) `order`(기본 내림차순)이고 빈 값은
  * 방향과 관계없이 마지막, 같으면 `id` 오름차순이다. 개수와 페이지를 한 SQL 문으로 읽고, 바깥 읽기 호출은 같은 스냅샷에서
  * 상세 행까지 읽어 중간 동시 변경이 섞이지 않게 한다.
