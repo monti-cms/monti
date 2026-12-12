@@ -4,12 +4,15 @@ import { fontDirs, fontFaces } from "./fonts.ts";
 
 const withFonts = (head: string) => `${head}<style>${fontFaces()}</style>`;
 
-// 조합 부품의 카탈로그: 부품마다 문서(--docs) 한 장과 상태 이야기, 그리고 화면 미리보기를 밝은 테마와 어두운 테마로 본다(개발 전용, 배포하지 않는다).
-// 이야기 제목은 파일 경로에서 온다. src를 뿌리로 잡아 `dialog`, `search-input`처럼 부품 이름만 남긴다.
+// 디자인 시스템 카탈로그: 원자 부품(components/ui), Monti 기초 부품(primitives), 조합 부품(patterns)의 문서와 이야기를 밝게·어둡게 본다.
 const config: StorybookConfig = {
 	framework: "@storybook/react-vite",
-	stories: [{ directory: "../src", files: "*.stories.tsx" }],
-	addons: ["@storybook/addon-docs", "@storybook/addon-themes"],
+	stories: [
+		{ directory: "../src/components/ui", files: "*.stories.tsx" },
+		{ directory: "../src/primitives", files: "*.stories.tsx" },
+		{ directory: "../src/patterns", files: "*.stories.tsx" },
+	],
+	addons: ["@storybook/addon-docs", "@storybook/addon-themes", "@storybook/addon-a11y", "@storybook/addon-vitest"],
 	staticDirs: [
 		{ from: fontDirs.pretendard, to: "/fonts/pretendard" },
 		{ from: fontDirs.plex, to: "/fonts/ibm-plex-mono" },

@@ -7,7 +7,7 @@
 
 ## Actions
 
-### Button `[구현됨 · shared-ui]`
+### Button `[구현됨 · ui]`
 
 **종류**: `primary`(다홍 채움) · `secondary`(중립 채움) · `quiet`(투명) · `danger`(오류 테두리).
 **크기**: `lg`(36px · r11 · 14px), `md`(32px · r9 · 13px, 기본), `sm`(28px · r8 · 12.5px), `xs`(24px · r7 · 12px).
@@ -23,7 +23,7 @@
 
 ---
 
-### SplitButton `[구현됨 · shared-ui]`
+### SplitButton `[구현됨 · ui]`
 
 목록 상단의 `+ 새 글 | ∨`처럼 기본 실행과 드롭다운 선택(예: 템플릿으로 시작하기)을 한 덩어리로 묶는다.
 
@@ -55,7 +55,7 @@
 
 ## Input
 
-### Field `[구현됨 · shared-ui]`
+### Field `[구현됨 · ui]`
 
 라벨(`12px/500 label`), 컨트롤, 도움말(`12px label`) 또는 오류 문구(`12px error`)를 세로 `gap: 6px`로 묶는다.
 
@@ -69,7 +69,7 @@
 
 ---
 
-### Input & SecretInput `[구현됨 · shared-ui]`
+### Input & SecretInput `[구현됨 · ui]`
 
 테두리·밑줄 없이 채운 면(`field`)을 쓰는 한 줄 입력칸. `SecretInput`은 비밀번호·API 키용 마스킹 + 보기(`Eye`/`EyeOff`) 토글을 포함한다.
 
@@ -97,7 +97,7 @@
 
 ---
 
-### Textarea `[구현됨 · shared-ui]`
+### Textarea `[구현됨 · ui]`
 
 여러 줄 입력칸(`말투와 규칙`, `긴 이름`).
 
@@ -111,7 +111,7 @@
 
 ---
 
-### Select `[구현됨 · shared-ui]`
+### Select `[구현됨 · ui]`
 
 `@base-ui/react/select` 기반 단일 선택 드롭다운(`주소에 언어 표시`, `카테고리`, `연재`).
 
@@ -126,7 +126,7 @@
 
 ---
 
-### Checkbox `[구현됨 · shared-ui]`
+### Checkbox `[구현됨 · ui]`
 
 복수 선택 및 목록 행 선택용 체크박스.
 
@@ -141,7 +141,7 @@
 
 ---
 
-### Radio & RadioGroup `[구현됨 · shared-ui]`
+### Radio & RadioGroup `[구현됨 · ui]`
 
 배타적 단일 선택(`번역만` / `항상`).
 
@@ -155,7 +155,7 @@
 
 ---
 
-### Switch `[구현됨 · shared-ui]`
+### Switch `[구현됨 · ui]`
 
 즉시 켜고 끄는 불리언 토글(`꺼짐` / `켜짐`, `검색에 노출`).
 
@@ -169,7 +169,7 @@
 
 ---
 
-### SegmentedControl `[구현됨 · shared-ui]`
+### SegmentedControl `[구현됨 · ui]`
 
 사이드바 하단 테마 전환(`시스템 | 밝게 | 어둡게`) 등 2~4개 상호 배타 보기 전환.
 
@@ -214,7 +214,7 @@
 
 ---
 
-### Tabs `[구현됨 · shared-ui]`
+### Tabs `[구현됨 · ui]`
 
 설정 하위 탭(`사이트`, `언어`, `컬렉션`, `관리자`)과 에디터 언어 전환 탭(`한국어`, `English 번역 전`, `+ 언어`).
 
@@ -228,7 +228,7 @@
 
 ---
 
-### Menu `[구현됨 · shared-ui]`
+### Menu `[구현됨 · ui]`
 
 `@base-ui/react/menu` 기반 드롭다운 메뉴(정렬·열 숨기기·태그 필터, 에디터 버전 전환 `초안`/`발행본`, 채팅 첨부 메뉴).
 
@@ -258,7 +258,7 @@
 
 ## Containment
 
-### Card `[구현됨 · shared-ui]`
+### Card `[구현됨 · ui]`
 
 깊이 단계 `0 | 1 | 2`를 선언하는 기본 컨테이너. `data-monti-level`을 함께 설정해 다크 하위 채움을 자동 조절한다.
 
@@ -314,7 +314,7 @@
 
 ---
 
-### Popover `[구현됨 · shared-ui]`
+### Popover `[구현됨 · ui]`
 
 링크 입력(`https://`) 등 입력칸이 들어가는 소형 L2 팝오버.
 
@@ -346,7 +346,7 @@
 
 ## Data Display
 
-### Icon `[구현됨 · shared-ui]`
+### Icon `[구현됨 · ui]`
 
 `lucide-react` 래퍼. `strokeWidth={1.75}`, 크기 `sm(14px)` · `md(16px)` · `lg(20px)`, `aria-hidden="true"`.
 
@@ -355,7 +355,7 @@
 
 ---
 
-### AiMark & AiText `[구현됨 · shared-ui]`
+### AiMark & AiText `[구현됨 · ui]`
 
 AI가 채우거나 바꾼 값을 알리는 말랑별(`Sparkle` 채움, `14px`, `ai-text`)과 글자 감싸개(`AiText`).
 
@@ -371,7 +371,7 @@ AI가 채우거나 바꾼 값을 알리는 말랑별(`Sparkle` 채움, `14px`, `
 
 ---
 
-### Chip `[구현됨 · shared-ui]`
+### Chip `[구현됨 · ui]`
 
 태그(`CMS`, `블로그`), 적용된 필터(`상태 초안 ×`, `기술 ×`), AI 추천 태그(`✦ 블로그`).
 
@@ -385,7 +385,7 @@ AI가 채우거나 바꾼 값을 알리는 말랑별(`Sparkle` 채움, `14px`, `
 
 ---
 
-### StatusDot `[구현됨 · shared-ui]`
+### StatusDot `[구현됨 · ui]`
 
 글의 발행 상태를 점과 짧은 단어로 표시한다.
 
@@ -413,7 +413,7 @@ AI가 채우거나 바꾼 값을 알리는 말랑별(`Sparkle` 채움, `14px`, `
 
 ---
 
-### Kbd `[구현됨 · shared-ui]`
+### Kbd `[구현됨 · ui]`
 
 단축키 키캡(`⌘`, `K`).
 
@@ -540,7 +540,7 @@ AI가 채우거나 바꾼 값을 알리는 말랑별(`Sparkle` 채움, `14px`, `
 
 ---
 
-### ProgressBar `[구현됨 · shared-ui]`
+### ProgressBar `[구현됨 · ui]`
 
 파일 업로드·일괄 작업 진행률 막대.
 
@@ -554,7 +554,7 @@ AI가 채우거나 바꾼 값을 알리는 말랑별(`Sparkle` 채움, `14px`, `
 
 ---
 
-### Spinner & ThinkingIndicator `[Spinner 구현됨 · ThinkingIndicator 미구현 · shared-ui/ui]`
+### Spinner & ThinkingIndicator `[구현됨 · ui]`
 
 - **Spinner**: `14px` 원형 테두리(`1.5px`), `0.8s linear` 회전(버튼 `loading` 및 `불러오는 중` 칩에 사용).
 - **ThinkingIndicator**: Monti 다홍 원형 눈 아이콘(`#F53836`) + `생각하는 중`(`13px 600`) — 채팅 패널과 제안 카드 스레드에서 AI 응답 생성 중에 표시.

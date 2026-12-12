@@ -1,4 +1,4 @@
-import { Button, Field, Input, MontiMotion, SecretInput } from "@monti-cms/shared-ui";
+import { Button, Field, Input, MontiMotion, SecretInput } from "@monti-cms/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
 import { useFixtures } from "../app/demo.tsx";

@@ -9,7 +9,7 @@ const withFonts = (head: string) => `${head}<style>${fontFaces()}</style>`;
 const config: StorybookConfig = {
 	framework: "@storybook/react-vite",
 	stories: ["../src/**/*.stories.tsx"],
-	addons: ["@storybook/addon-docs", "@storybook/addon-themes"],
+	addons: ["@storybook/addon-docs", "@storybook/addon-themes", "@storybook/addon-a11y", "@storybook/addon-vitest"],
 	staticDirs: [
 		{ from: fontDirs.pretendard, to: "/fonts/pretendard" },
 		{ from: fontDirs.plex, to: "/fonts/ibm-plex-mono" },

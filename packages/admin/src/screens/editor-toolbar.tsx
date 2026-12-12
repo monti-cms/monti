@@ -1,6 +1,5 @@
 import type { Block } from "@monti-cms/core";
-import { AiMark, Button, Icon, Input, Menu, MenuItem } from "@monti-cms/shared-ui";
-import { ToggleButton, Tooltip } from "@monti-cms/ui";
+import { AiMark, Button, Icon, Input, Menu, MenuItem, ToggleButton, Tooltip } from "@monti-cms/ui";
 import { Bold, Check, ChevronDown, Code, Italic, Link2, Strikethrough, Underline, Unlink } from "lucide-react";
 import { Fragment, type KeyboardEvent, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { useMessages } from "../i18n/i18n.tsx";

@@ -1,5 +1,14 @@
-import { Button, Icon, SegmentedControl } from "@monti-cms/shared-ui";
-import { MontiLauncher, Sidebar, SidebarGroup, SidebarItem, Toast, Tooltip } from "@monti-cms/ui";
+import {
+	Button,
+	Icon,
+	MontiLauncher,
+	SegmentedControl,
+	Sidebar,
+	SidebarGroup,
+	SidebarItem,
+	Toast,
+	Tooltip,
+} from "@monti-cms/ui";
 import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { FileText, Image, PanelLeft, SlidersHorizontal, Tag, Trash2, User, Wrench } from "lucide-react";
 import { type ReactNode, useEffect } from "react";

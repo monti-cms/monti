@@ -1,6 +1,9 @@
 import {
 	Button,
 	Card,
+	ConfirmDialog,
+	Dialog,
+	EmptyState,
 	Field,
 	Icon,
 	Input,
@@ -19,8 +22,7 @@ import {
 	TableRow,
 	Tabs,
 	Textarea,
-} from "@monti-cms/shared-ui";
-import { ConfirmDialog, Dialog, EmptyState } from "@monti-cms/ui";
+} from "@monti-cms/ui";
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { Check, Download, Ellipsis, Plus } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";

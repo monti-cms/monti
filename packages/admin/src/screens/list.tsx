@@ -1,11 +1,17 @@
 import {
+	BulkActionBar,
 	Button,
 	Checkbox,
+	ConfirmDialog,
+	Dialog,
+	EmptyState,
 	Icon,
+	LocaleBadge,
 	Menu,
 	MenuItem,
 	MenuSeparator,
 	Popover,
+	SearchInput,
 	SplitButton,
 	StatusDot,
 	Table,
@@ -15,8 +21,7 @@ import {
 	TableHeader,
 	TableRow,
 	Textarea,
-} from "@monti-cms/shared-ui";
-import { BulkActionBar, ConfirmDialog, Dialog, EmptyState, LocaleBadge, SearchInput } from "@monti-cms/ui";
+} from "@monti-cms/ui";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import {
 	ArrowDown,

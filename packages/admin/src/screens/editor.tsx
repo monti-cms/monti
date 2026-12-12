@@ -1,7 +1,21 @@
 import type { Block, Doc } from "@monti-cms/core";
 import type { BlockRenderProps } from "@monti-cms/render";
-import { Button, Icon, Menu, MenuItem, MenuSeparator, Popover, Tab, TabList, Tabs } from "@monti-cms/shared-ui";
-import { ConfirmDialog, Dialog, EditorTopbar, EmptyState, ToggleButton } from "@monti-cms/ui";
+import {
+	Button,
+	ConfirmDialog,
+	Dialog,
+	EditorTopbar,
+	EmptyState,
+	Icon,
+	Menu,
+	MenuItem,
+	MenuSeparator,
+	Popover,
+	Tab,
+	TabList,
+	Tabs,
+	ToggleButton,
+} from "@monti-cms/ui";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { Check, ChevronDown, ChevronUp, Copy, Ellipsis, Eye, RotateCcw, Settings2, Trash2 } from "lucide-react";
 import {

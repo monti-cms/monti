@@ -1,4 +1,4 @@
-/* 관리자 앱의 스타일 전부: @monti-cms/ui의 테마(shared-ui 토큰 · Tailwind · 부품의 클래스), 읽기 전용 본문의 타이포(render), 관리자 화면의 클래스. */
+/* 관리자 앱의 스타일 전부: @monti-cms/ui의 테마(토큰 · Tailwind · 부품의 클래스), 읽기 전용 본문의 타이포(render), 관리자 화면의 클래스. */
 @import "@monti-cms/ui/theme.css";
 @import "./render/reading.css";
 @source ".";

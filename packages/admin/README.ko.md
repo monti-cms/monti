@@ -1,6 +1,6 @@
 # `@monti-cms/admin`
 
-Monti 관리자 화면. `@monti-cms/ui`와 `@monti-cms/shared-ui`로 그리고, 타입이 붙은 데모 데이터(fixture)를 쓴다. 화면이 받는 값의 타입은 모두 `@monti-cms/core`에서 뽑는다(`src/data/types.ts`: core의 `Monti`에서 뽑은 `Entry`, `MediaDetail`, `TrashItem`, `ApiKey` 등. 복사하지 않는다). 그래서 core가 바뀌면 fixture와 화면에서 컴파일 오류가 난다.
+Monti 관리자 화면. `@monti-cms/ui`로 그리고, 타입이 붙은 데모 데이터(fixture)를 쓴다. 화면이 받는 값의 타입은 모두 `@monti-cms/core`에서 뽑는다(`src/data/types.ts`: core의 `Monti`에서 뽑은 `Entry`, `MediaDetail`, `TrashItem`, `ApiKey` 등. 복사하지 않는다). 그래서 core가 바뀌면 fixture와 화면에서 컴파일 오류가 난다.
 
 ```sh
 pnpm --filter @monti-cms/admin dev               # 데모 앱: http://localhost:5174/?scenario=default#/c/posts

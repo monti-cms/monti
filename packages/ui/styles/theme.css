@@ -1,2 +1,408 @@
-@import "@monti-cms/shared-ui/theme.css";
+/*
+ * Monti 디자인 시스템 테마 단일 원본 (Tailwind v4).
+ * 사이트는 :root나 .dark에서 --monti-* 변수를 덮어쓸 수 있다(기본값은 :where()라 명시도 0).
+ */
+
+@import "tailwindcss";
+@import "tw-animate-css";
+
+/* 이 테마를 가져오는 쪽(admin 등)도 ui 부품의 클래스를 만들도록 소스를 함께 훑는다. */
 @source "../src";
+
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+	/* 기본 팔레트·모서리·그림자를 끄고 Monti 토큰만 노출한다. 간격·글자 크기·굵기는 Tailwind 기본을 쓴다. */
+	--color-*: initial;
+	--radius-*: initial;
+	--shadow-*: initial;
+	--font-serif: initial;
+
+	/* 색상 */
+	--color-transparent: transparent;
+	--color-current: currentcolor;
+	--color-surface-0: var(--monti-surface-0);
+	--color-surface-1: var(--monti-surface-1);
+	--color-surface-2: var(--monti-surface-2);
+	--color-border: var(--monti-border);
+	--color-divider: var(--monti-divider);
+	--color-ink: var(--monti-ink);
+	--color-label: var(--monti-label);
+	--color-muted: var(--monti-muted);
+	--color-hover: var(--monti-hover);
+	--color-selected: var(--monti-selected);
+	--color-primary: var(--monti-primary);
+	--color-primary-hover: var(--monti-primary-hover);
+	--color-on-primary: var(--monti-on-primary);
+	--color-error: var(--monti-error);
+	--color-control-ring: var(--monti-control-ring);
+	--color-thumb: var(--monti-thumb);
+	--color-tooltip-bg: var(--monti-tooltip-bg);
+	--color-tooltip-ink: var(--monti-tooltip-ink);
+	--color-status-dot: var(--monti-status-dot);
+	--color-status-dot-changed: var(--monti-status-dot-changed);
+	--color-status-published: var(--monti-status-published);
+	--color-status-published-bg: var(--monti-status-published-bg);
+	--color-status-changed: var(--monti-status-changed);
+	--color-status-changed-bg: var(--monti-status-changed-bg);
+	--color-brand-eye: var(--monti-brand-eye);
+	--color-field: var(--monti-field);
+	--color-field-hover: var(--monti-field-hover);
+	--color-button: var(--monti-button);
+	--color-button-hover: var(--monti-button-hover);
+	--color-chip: var(--monti-chip);
+	--color-chip-hover: var(--monti-chip-hover);
+	--color-segment-active: var(--monti-segment-active);
+	--color-ai-text: var(--monti-ai-text);
+	--color-focus: var(--monti-focus);
+	--color-primary-soft: var(--monti-primary-soft);
+	--color-primary-soft-ink: var(--monti-primary-soft-ink);
+
+	/* 모서리 */
+	--radius-xs: var(--monti-radius-xs);
+	--radius-sm: var(--monti-radius-sm);
+	--radius-control-sm: var(--monti-radius-control-sm);
+	--radius-md: var(--monti-radius-md);
+	--radius-lg: var(--monti-radius-lg);
+	--radius-xl: var(--monti-radius-xl);
+	--radius-2xl: var(--monti-radius-2xl);
+	--radius-3xl: var(--monti-radius-3xl);
+	--radius-full: var(--monti-radius-full);
+
+	/* 그림자 */
+	--shadow-1: var(--monti-shadow-1);
+	--shadow-2: var(--monti-shadow-2);
+
+	/* 글꼴 · Monti 글자 단계 (색상 토큰 --color-label/--color-chip과 겹치지 않게 type-* 접두사를 쓴다) */
+	--font-sans: var(--monti-font-sans);
+	--font-mono: var(--monti-font-mono);
+	--text-type-title: var(--monti-text-title-size);
+	--text-type-title--line-height: var(--monti-text-title-line);
+	--text-type-title--font-weight: var(--monti-text-title-weight);
+	--text-type-heading: var(--monti-text-heading-size);
+	--text-type-heading--line-height: var(--monti-text-heading-line);
+	--text-type-heading--font-weight: var(--monti-text-heading-weight);
+	--text-type-body: var(--monti-text-body-size);
+	--text-type-body--line-height: var(--monti-text-body-line);
+	--text-type-body--font-weight: var(--monti-text-body-weight);
+	--text-type-control: var(--monti-text-control-size);
+	--text-type-control--line-height: var(--monti-text-control-line);
+	--text-type-control--font-weight: var(--monti-text-control-weight);
+	--text-type-menu: var(--monti-text-menu-size);
+	--text-type-menu--line-height: var(--monti-text-menu-line);
+	--text-type-menu--font-weight: var(--monti-text-menu-weight);
+	--text-type-chip: var(--monti-text-chip-size);
+	--text-type-chip--line-height: var(--monti-text-chip-line);
+	--text-type-chip--font-weight: var(--monti-text-chip-weight);
+	--text-type-label: var(--monti-text-label-size);
+	--text-type-label--line-height: var(--monti-text-label-line);
+	--text-type-label--font-weight: var(--monti-text-label-weight);
+	--text-type-caption: var(--monti-text-caption-size);
+	--text-type-caption--line-height: var(--monti-text-caption-line);
+	--text-type-caption--font-weight: var(--monti-text-caption-weight);
+}
+
+@layer base {
+	* {
+		@apply border-border;
+	}
+
+	body {
+		@apply bg-surface-0 font-sans text-ink antialiased;
+	}
+}
+
+/* 원본 팔레트 · 치수 · 글꼴 · 그림자 */
+:where(:root) {
+	--monti-color-neutral-0: #ffffff;
+	--monti-color-neutral-25: #f8f8f9;
+	--monti-color-neutral-50: #f5f5f7;
+	--monti-color-neutral-75: #f4f4f6;
+	--monti-color-neutral-100: #f1f1f4;
+	--monti-color-neutral-150: #ececf0;
+	--monti-color-neutral-175: #e7e7ec;
+	--monti-color-neutral-200: #efeff2;
+	--monti-color-neutral-250: #e5e5ea;
+	--monti-color-neutral-350: #c7c7ce;
+	--monti-color-neutral-500: #85858e;
+	--monti-color-neutral-650: #5c5c66;
+	--monti-color-neutral-900: #1d1d20;
+	--monti-color-warm-0: #ffffff;
+	--monti-color-warm-125: #f1ebeb;
+	--monti-color-warm-160: #ebe7e6;
+	--monti-color-warm-300: #bcb5b5;
+	--monti-color-warm-400: #aba2a1;
+	--monti-color-warm-450: #a39a99;
+	--monti-color-warm-600: #6e6665;
+	--monti-color-warm-700: #504b4a;
+	--monti-color-warm-725: #4c4645;
+	--monti-color-warm-750: #474241;
+	--monti-color-warm-775: #46403f;
+	--monti-color-warm-800: #413c3b;
+	--monti-color-warm-815: #3e3838;
+	--monti-color-warm-825: #3d3736;
+	--monti-color-warm-840: #3a3433;
+	--monti-color-warm-850: #393433;
+	--monti-color-warm-875: #35302f;
+	--monti-color-warm-890: #332e2d;
+	--monti-color-warm-900: #2d2727;
+	--monti-color-warm-925: #282322;
+	--monti-color-warm-950: #221e1d;
+	--monti-color-warm-975: #191515;
+	--monti-color-vermilion-50: #fceded;
+	--monti-color-vermilion-200: #fc9d9c;
+	--monti-color-vermilion-300: #fa8685;
+	--monti-color-vermilion-350: #f87674;
+	--monti-color-vermilion-400: #f35b59;
+	--monti-color-vermilion-500: #f53836;
+	--monti-color-vermilion-600: #f13230;
+	--monti-color-vermilion-700: #d81715;
+	--monti-color-vermilion-900: #3b1c1c;
+	--monti-color-crimson-250: #f39fa5;
+	--monti-color-crimson-300: #e69399;
+	--monti-color-crimson-800: #8f1b39;
+	--monti-color-green-100: #d6f0df;
+	--monti-color-green-300: #4ade80;
+	--monti-color-green-700: #156838;
+	--monti-color-green-900: #1c3527;
+	--monti-color-amber-100: #fbe6c4;
+	--monti-color-amber-300: #fbbf24;
+	--monti-color-amber-700: #9a4e04;
+	--monti-color-amber-900: #3b2b17;
+	--monti-radius-5: 5px;
+	--monti-radius-7: 7px;
+	--monti-radius-8: 8px;
+	--monti-radius-9: 9px;
+	--monti-radius-11: 11px;
+	--monti-radius-14: 14px;
+	--monti-radius-16: 16px;
+	--monti-radius-20: 20px;
+	--monti-radius-full: 9999px;
+	--monti-shadow-light-1: 0 1px 2px rgba(80, 30, 30, 0.04);
+	--monti-shadow-light-2: 0 2px 6px rgba(80, 30, 30, 0.06), 0 12px 32px rgba(80, 30, 30, 0.14);
+	--monti-shadow-dark-1: none;
+	--monti-shadow-dark-2: 0 2px 6px rgba(0, 0, 0, 0.32), 0 14px 36px rgba(0, 0, 0, 0.46);
+	--monti-shadow-light-focus: 0 0 0 1.5px #f13230, 0 0 0 4px rgba(241, 50, 48, 0.14);
+	--monti-shadow-dark-focus: 0 0 0 1.5px #f35b59, 0 0 0 4px rgba(243, 91, 89, 0.28);
+	--monti-font-family-sans:
+		"Monti Pretendard", "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui,
+		"Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+	--monti-font-family-mono: "Monti Plex Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+	--monti-font-size-12: 12px;
+	--monti-font-size-13: 13px;
+	--monti-font-size-14: 14px;
+	--monti-font-size-16: 16px;
+	--monti-font-size-24: 24px;
+	--monti-font-size-12-5: 12.5px;
+	--monti-font-line-12: 18px;
+	--monti-font-line-13: 20px;
+	--monti-font-line-14: 20px;
+	--monti-font-line-16: 24px;
+	--monti-font-line-24: 32px;
+	--monti-font-line-12-5: 18px;
+	--monti-font-weight-400: 400;
+	--monti-font-weight-500: 500;
+	--monti-font-weight-600: 600;
+	--monti-space-0: 0px;
+	--monti-space-2: 2px;
+	--monti-space-4: 4px;
+	--monti-space-6: 6px;
+	--monti-space-8: 8px;
+	--monti-space-10: 10px;
+	--monti-space-12: 12px;
+	--monti-space-14: 14px;
+	--monti-space-16: 16px;
+	--monti-space-18: 18px;
+	--monti-space-20: 20px;
+	--monti-space-24: 24px;
+	--monti-space-28: 28px;
+	--monti-space-32: 32px;
+	--monti-space-40: 40px;
+	--monti-space-48: 48px;
+	--monti-space-56: 56px;
+	--monti-size-control-xs: 24px;
+	--monti-size-control-sm: 28px;
+	--monti-size-control-md: 32px;
+	--monti-size-control-lg: 36px;
+	--monti-size-icon-sm: 14px;
+	--monti-size-icon-md: 16px;
+	--monti-size-icon-lg: 20px;
+	--monti-size-check: 18px;
+	--monti-size-switch-width: 36px;
+	--monti-size-switch-height: 20px;
+	--monti-size-switch-thumb: 16px;
+	--monti-opacity-disabled: 0.4;
+}
+
+/* 의미 토큰 (밝게 · 어둡게 · 깊이 단계 L0/L1/L2) */
+:where(:root) {
+	color-scheme: light;
+	--monti-radius-xs: var(--monti-radius-5);
+	--monti-radius-sm: var(--monti-radius-7);
+	--monti-radius-control-sm: var(--monti-radius-8);
+	--monti-radius-md: var(--monti-radius-9);
+	--monti-radius-lg: var(--monti-radius-11);
+	--monti-radius-xl: var(--monti-radius-14);
+	--monti-radius-2xl: var(--monti-radius-16);
+	--monti-radius-3xl: var(--monti-radius-20);
+	--monti-height-control-xs: var(--monti-size-control-xs);
+	--monti-height-control-sm: var(--monti-size-control-sm);
+	--monti-height-control-md: var(--monti-size-control-md);
+	--monti-height-control-lg: var(--monti-size-control-lg);
+	--monti-icon-sm: var(--monti-size-icon-sm);
+	--monti-icon-md: var(--monti-size-icon-md);
+	--monti-icon-lg: var(--monti-size-icon-lg);
+	--monti-depth-0-radius: var(--monti-radius-16);
+	--monti-depth-1-radius: var(--monti-radius-20);
+	--monti-depth-1-border: 1px;
+	--monti-depth-2-radius: var(--monti-radius-16);
+	--monti-depth-2-border: 1px;
+	--monti-font-sans: var(--monti-font-family-sans);
+	--monti-font-mono: var(--monti-font-family-mono);
+	--monti-text-title-size: var(--monti-font-size-24);
+	--monti-text-title-line: var(--monti-font-line-24);
+	--monti-text-title-weight: var(--monti-font-weight-600);
+	--monti-text-heading-size: var(--monti-font-size-16);
+	--monti-text-heading-line: var(--monti-font-line-16);
+	--monti-text-heading-weight: var(--monti-font-weight-600);
+	--monti-text-body-size: var(--monti-font-size-14);
+	--monti-text-body-line: var(--monti-font-line-14);
+	--monti-text-body-weight: var(--monti-font-weight-400);
+	--monti-text-control-size: var(--monti-font-size-13);
+	--monti-text-control-line: var(--monti-font-line-13);
+	--monti-text-control-weight: var(--monti-font-weight-600);
+	--monti-text-menu-size: var(--monti-font-size-13);
+	--monti-text-menu-line: var(--monti-font-line-13);
+	--monti-text-menu-weight: var(--monti-font-weight-400);
+	--monti-text-chip-size: var(--monti-font-size-12-5);
+	--monti-text-chip-line: var(--monti-font-line-12-5);
+	--monti-text-chip-weight: var(--monti-font-weight-400);
+	--monti-text-label-size: var(--monti-font-size-12);
+	--monti-text-label-line: var(--monti-font-line-12);
+	--monti-text-label-weight: var(--monti-font-weight-500);
+	--monti-text-caption-size: var(--monti-font-size-12);
+	--monti-text-caption-line: var(--monti-font-line-12);
+	--monti-text-caption-weight: var(--monti-font-weight-400);
+	--monti-check-size: var(--monti-size-check);
+	--monti-switch-width: var(--monti-size-switch-width);
+	--monti-switch-height: var(--monti-size-switch-height);
+	--monti-switch-thumb: var(--monti-size-switch-thumb);
+	--monti-surface-0: var(--monti-color-neutral-0);
+	--monti-surface-1: var(--monti-color-neutral-25);
+	--monti-surface-2: var(--monti-color-neutral-0);
+	--monti-border: var(--monti-color-neutral-250);
+	--monti-divider: var(--monti-color-neutral-200);
+	--monti-ink: var(--monti-color-neutral-900);
+	--monti-label: var(--monti-color-neutral-650);
+	--monti-muted: var(--monti-color-neutral-500);
+	--monti-hover: var(--monti-color-neutral-100);
+	--monti-selected: var(--monti-color-neutral-50);
+	--monti-primary: var(--monti-color-vermilion-600);
+	--monti-primary-hover: color-mix(in srgb, var(--monti-color-vermilion-600) 88%, #000000);
+	--monti-on-primary: var(--monti-color-warm-0);
+	--monti-error: var(--monti-color-crimson-800);
+	--monti-control-ring: var(--monti-color-neutral-350);
+	--monti-thumb: var(--monti-color-warm-0);
+	--monti-tooltip-bg: var(--monti-color-neutral-900);
+	--monti-tooltip-ink: var(--monti-color-neutral-0);
+	--monti-status-dot: var(--monti-color-warm-450);
+	--monti-status-dot-changed: var(--monti-color-amber-700);
+	--monti-status-published: var(--monti-color-green-700);
+	--monti-status-published-bg: var(--monti-color-green-100);
+	--monti-status-changed: var(--monti-color-amber-700);
+	--monti-status-changed-bg: var(--monti-color-amber-100);
+	--monti-brand-eye: var(--monti-color-vermilion-600);
+	--monti-focus-ring: var(--monti-shadow-light-focus);
+	--monti-shadow-1: var(--monti-shadow-light-1);
+	--monti-shadow-2: var(--monti-shadow-light-2);
+	--monti-field: var(--monti-color-neutral-75);
+	--monti-field-hover: var(--monti-color-neutral-150);
+	--monti-button: var(--monti-color-neutral-100);
+	--monti-button-hover: var(--monti-color-neutral-175);
+	--monti-chip: var(--monti-color-neutral-100);
+	--monti-chip-hover: var(--monti-color-neutral-175);
+	--monti-segment-active: var(--monti-color-warm-0);
+	--monti-ai-text: var(--monti-color-vermilion-700);
+	--monti-focus: var(--monti-color-neutral-900);
+	--monti-primary-soft: var(--monti-color-vermilion-50);
+	--monti-primary-soft-ink: var(--monti-color-vermilion-700);
+}
+
+:where(.dark, [data-theme="dark"]) {
+	color-scheme: dark;
+	--monti-surface-0: var(--monti-color-warm-975);
+	--monti-surface-1: var(--monti-color-warm-950);
+	--monti-surface-2: var(--monti-color-warm-900);
+	--monti-border: var(--monti-color-warm-840);
+	--monti-divider: var(--monti-color-warm-890);
+	--monti-ink: var(--monti-color-warm-160);
+	--monti-label: var(--monti-color-warm-300);
+	--monti-muted: var(--monti-color-warm-400);
+	--monti-hover: var(--monti-color-warm-925);
+	--monti-selected: var(--monti-color-warm-875);
+	--monti-primary: var(--monti-color-vermilion-600);
+	--monti-primary-hover: color-mix(in srgb, var(--monti-color-vermilion-600) 88%, #000000);
+	--monti-on-primary: var(--monti-color-warm-0);
+	--monti-error: var(--monti-color-crimson-300);
+	--monti-control-ring: var(--monti-color-warm-600);
+	--monti-thumb: var(--monti-color-warm-160);
+	--monti-tooltip-bg: var(--monti-color-warm-160);
+	--monti-tooltip-ink: var(--monti-color-warm-975);
+	--monti-status-dot: var(--monti-color-warm-450);
+	--monti-status-dot-changed: var(--monti-color-amber-300);
+	--monti-status-published: var(--monti-color-green-300);
+	--monti-status-published-bg: var(--monti-color-green-900);
+	--monti-status-changed: var(--monti-color-amber-300);
+	--monti-status-changed-bg: var(--monti-color-amber-900);
+	--monti-brand-eye: var(--monti-color-vermilion-600);
+	--monti-focus-ring: var(--monti-shadow-dark-focus);
+	--monti-shadow-1: var(--monti-shadow-dark-1);
+	--monti-shadow-2: var(--monti-shadow-dark-2);
+	--monti-field: var(--monti-color-warm-875);
+	--monti-field-hover: var(--monti-color-warm-815);
+	--monti-button: var(--monti-color-warm-850);
+	--monti-button-hover: var(--monti-color-warm-815);
+	--monti-chip: var(--monti-color-warm-850);
+	--monti-chip-hover: var(--monti-color-warm-815);
+	--monti-segment-active: var(--monti-color-warm-815);
+	--monti-ai-text: var(--monti-color-vermilion-350);
+	--monti-focus: var(--monti-color-warm-125);
+	--monti-primary-soft: var(--monti-color-vermilion-900);
+	--monti-primary-soft-ink: var(--monti-color-vermilion-300);
+}
+
+:where(.dark, [data-theme="dark"]) [data-monti-level="0"] {
+	--monti-field: var(--monti-color-warm-875);
+	--monti-field-hover: var(--monti-color-warm-815);
+	--monti-button: var(--monti-color-warm-850);
+	--monti-button-hover: var(--monti-color-warm-815);
+	--monti-chip: var(--monti-color-warm-850);
+	--monti-chip-hover: var(--monti-color-warm-815);
+	--monti-segment-active: var(--monti-color-warm-815);
+	--monti-ai-text: var(--monti-color-vermilion-350);
+	--monti-error: var(--monti-color-crimson-300);
+}
+
+:where(.dark, [data-theme="dark"]) [data-monti-level="1"] {
+	--monti-field: var(--monti-color-warm-825);
+	--monti-field-hover: var(--monti-color-warm-775);
+	--monti-button: var(--monti-color-warm-800);
+	--monti-button-hover: var(--monti-color-warm-775);
+	--monti-chip: var(--monti-color-warm-800);
+	--monti-chip-hover: var(--monti-color-warm-775);
+	--monti-segment-active: var(--monti-color-warm-775);
+	--monti-ai-text: var(--monti-color-vermilion-300);
+	--monti-error: var(--monti-color-crimson-300);
+}
+
+:where(.dark, [data-theme="dark"]) [data-monti-level="2"] {
+	--monti-field: var(--monti-color-warm-750);
+	--monti-field-hover: var(--monti-color-warm-700);
+	--monti-button: var(--monti-color-warm-725);
+	--monti-button-hover: var(--monti-color-warm-700);
+	--monti-chip: var(--monti-color-warm-725);
+	--monti-chip-hover: var(--monti-color-warm-700);
+	--monti-segment-active: var(--monti-color-warm-700);
+	--monti-ai-text: var(--monti-color-vermilion-200);
+	--monti-error: var(--monti-color-crimson-250);
+}

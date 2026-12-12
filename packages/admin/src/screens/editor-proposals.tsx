@@ -1,5 +1,4 @@
-import { ThinkingIndicator } from "@monti-cms/shared-ui";
-import { SuggestedText, SuggestionCard, SuggestionDiff, SuggestionMessage } from "@monti-cms/ui";
+import { SuggestedText, SuggestionCard, SuggestionDiff, SuggestionMessage, ThinkingIndicator } from "@monti-cms/ui";
 import { type ReactNode, type RefObject, useRef } from "react";
 import { type Proposal, type ProposalNote, useAiDock } from "../app/ai-context.tsx";
 import { useMessages } from "../i18n/i18n.tsx";
