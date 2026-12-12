@@ -80,7 +80,7 @@
 	--monti-status-published-bg: var(--monti-color-green-100);
 	--monti-status-changed: var(--monti-color-amber-700);
 	--monti-status-changed-bg: var(--monti-color-amber-100);
-	--monti-brand-eye: var(--monti-color-vermilion-500);
+	--monti-brand-eye: var(--monti-color-vermilion-600);
 	--monti-focus-ring: var(--monti-shadow-light-focus);
 	--monti-shadow-1: var(--monti-shadow-light-1);
 	--monti-shadow-2: var(--monti-shadow-light-2);
@@ -123,7 +123,7 @@
 	--monti-status-published-bg: var(--monti-color-green-900);
 	--monti-status-changed: var(--monti-color-amber-300);
 	--monti-status-changed-bg: var(--monti-color-amber-900);
-	--monti-brand-eye: var(--monti-color-vermilion-500);
+	--monti-brand-eye: var(--monti-color-vermilion-600);
 	--monti-focus-ring: var(--monti-shadow-dark-focus);
 	--monti-shadow-1: var(--monti-shadow-dark-1);
 	--monti-shadow-2: var(--monti-shadow-dark-2);

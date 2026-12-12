@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { AiText, Card, Checkbox, Chip, Switch } from "../index.ts";
+import { AiText, Card, Checkbox, Chip, Switch, Table, TableHead, TableHeader, TableRow } from "../index.ts";
 
 describe("Card", () => {
 	it("단계를 data-level과 data-monti-level로 단다", () => {
@@ -45,5 +45,34 @@ describe("AI가 바꾼 값", () => {
 		expect(renderToStaticMarkup(<AiText>값</AiText>)).toBe(
 			'<span data-slot="ai-text" data-ai="true" class="text-ai-text">값</span>',
 		);
+	});
+});
+
+describe("Table", () => {
+	it("fixed 레이아웃에서 비율 폭 · 열 너비 조절 손잡이 · 순서 바꾸기 속성을 단다", () => {
+		const html = renderToStaticMarkup(
+			<Table layout="fixed" fixedColumnsWidth={88}>
+				<TableHeader>
+					<TableRow>
+						<TableHead
+							widthPercent={40}
+							onResize={() => {}}
+							resizeLabel="제목 열 너비 조절"
+							reorderable
+							dropSide="start"
+						>
+							제목
+						</TableHead>
+					</TableRow>
+				</TableHeader>
+			</Table>,
+		);
+		expect(html).toContain('data-layout="fixed"');
+		expect(html).toContain("--table-fixed-px:88px");
+		expect(html).toContain("calc((100% - var(--table-fixed-px, 0px)) * 0.4)");
+		expect(html).toContain('draggable="true"');
+		expect(html).toContain('data-drop="start"');
+		expect(html).toContain('data-slot="table-resize-handle"');
+		expect(html).toContain('aria-label="제목 열 너비 조절"');
 	});
 });

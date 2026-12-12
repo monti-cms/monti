@@ -67,9 +67,17 @@ const FILES: Record<Variant, Record<MontiMotionState, Loader>> = {
 	},
 };
 
+/** Lottie 원본의 Monti 몸·눈꺼풀 색(`#F53836`)을 `--monti-primary`로 바꿔 사이트 커스텀 색을 그대로 따르게 한다. */
+const LOTTIE_PRIMARY = "[&_path[fill='rgb(245,56,54)']]:fill-primary";
+
+function bindPrimaryFill(host: HTMLElement) {
+	for (const path of host.querySelectorAll('path[fill="rgb(245,56,54)"], path[fill="#f53836"], path[fill="#F53836"]')) {
+		path.setAttribute("fill", "var(--monti-primary)");
+	}
+}
 /**
  * 움직임이 서는 정사각 틀. 로고 Lottie는 1024 정사각에 로고(너비 890)를 담으므로, 틀을 멈춘 로고 너비의 1024/890배로 잡아
- * 멈춘 로고와 움직이는 로고가 같은 크기로 겹친다. 눈 Lottie는 바탕이 비어 있어 틀이 brand-eye 원을 깐다(MontiEyes와 같은 크기).
+ * 멈춘 로고와 움직이는 로고가 같은 크기로 겹친다. 눈 Lottie는 바탕이 비어 있어 틀이 primary 원을 깐다(MontiEyes와 같은 크기).
  */
 const BOX: Record<Variant, Record<BrandSize, string>> = {
 	logo: { sm: "size-9.5", md: "size-13.25", lg: "size-23" },
@@ -130,7 +138,10 @@ function useLottie(
 					// lottie-web이 받은 데이터를 고쳐 쓰므로, 모듈에 하나뿐인 원본 대신 사본을 준다.
 					animationData: structuredClone(data.default),
 				});
-				animation.addEventListener("DOMLoaded", () => setDrawn(() => load));
+				animation.addEventListener("DOMLoaded", () => {
+					bindPrimaryFill(host);
+					setDrawn(() => load);
+				});
 				animation.addEventListener("complete", () => complete.current?.());
 			})
 			// 불러오지 못하면 멈춘 그림이 그대로 선다.
@@ -192,11 +203,11 @@ export function MontiMotion({
 			className={cn(
 				"relative inline-flex flex-none items-center justify-center",
 				BOX[variant][size],
-				variant === "eyes" && "overflow-hidden rounded-full bg-brand-eye",
+				variant === "eyes" && "overflow-hidden rounded-full bg-primary",
 			)}
 		>
 			{drawn ? null : variant === "eyes" ? <StillEyes size={size} /> : <MontiLogo size={size} />}
-			<span ref={container} className="absolute inset-0" />
+			<span ref={container} className={`absolute inset-0 ${LOTTIE_PRIMARY}`} />
 		</span>
 	);
 }
@@ -215,14 +226,14 @@ export function ThinkingIndicator({ label }: ThinkingIndicatorProps) {
 			data-slot="thinking-indicator"
 			className="inline-flex items-center gap-1.5 font-sans text-label text-type-caption"
 		>
-			{/* 눈 Lottie의 눈꺼풀이 brand-eye 색이라 알약도 같은 색이어야 깜빡일 때 경계가 보이지 않는다. */}
+			{/* 눈 Lottie의 눈꺼풀도 `--monti-primary`로 묶여 있어 사이트가 색을 바꿔도 깜빡임 경계가 생기지 않는다. */}
 			<span
 				aria-hidden="true"
-				className="relative inline-flex h-4.75 w-6.5 flex-none overflow-hidden rounded-full bg-brand-eye"
+				className="relative inline-flex h-4.75 w-6.5 flex-none overflow-hidden rounded-full bg-primary"
 			>
 				<span className="absolute top-1/2 left-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2">
 					{drawn ? null : <StillEyes size="md" />}
-					<span ref={container} className="absolute inset-0" />
+					<span ref={container} className={`absolute inset-0 ${LOTTIE_PRIMARY}`} />
 				</span>
 			</span>
 			{label ?? <span className="sr-only">생각하는 중</span>}

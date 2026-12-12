@@ -113,6 +113,6 @@ describe("MontiEyes", () => {
 		const html = renderToStaticMarkup(<MontiEyes size="lg" />);
 		expect(html).toContain('width="48"');
 		expect(html).toContain('height="48"');
-		expect(html).toContain('fill="var(--monti-brand-eye)"');
+		expect(html).toContain('fill="var(--monti-primary)"');
 	});
 });
