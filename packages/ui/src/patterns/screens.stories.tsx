@@ -687,11 +687,11 @@ function SettingsScreen() {
 					<PageHeader
 						title="설정"
 						actions={
-							<>
-								<span className="text-muted text-type-menu">변경 사항 1</span>
-								<Button variant="quiet">모두 되돌리기</Button>
+							<div className="flex items-center gap-2">
+								<span className="me-1 text-muted text-type-caption">변경 사항 1</span>
+								<Button variant="secondary">모두 되돌리기</Button>
 								<Button variant="primary">저장하고 적용</Button>
-							</>
+							</div>
 						}
 						trailing={<Launcher ai={ai} />}
 					/>
@@ -816,20 +816,30 @@ function EditorCanvas() {
 	);
 }
 
-/**
- * 켜고 끄는 머리 줄 버튼(`글 설정`). 켜진 모양은 중립 채움(selected)이다: 다홍은 주요 실행에만 쓴다.
- * 기초 Button은 눌린 모양을 두지 않으므로 같은 높이(36px) · 모서리 · 글자로 손수 짓는다.
- */
-function PanelToggle({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: ReactNode }) {
+/** 켜고 끄는 원형 알약 토글 버튼(`글 설정`). 목록 헤더의 원형 알약과 같은 높이(32px)·톤이다. */
+function PanelToggle({
+	pressed,
+	label,
+	onClick,
+	children,
+}: {
+	pressed: boolean;
+	label: string;
+	onClick: () => void;
+	children: ReactNode;
+}) {
 	return (
-		<button
-			type="button"
-			aria-pressed={pressed}
-			onClick={onClick}
-			className={`inline-flex h-8 flex-none cursor-pointer items-center gap-1.5 rounded-full border-0 bg-transparent px-3.5 font-sans font-semibold text-ink text-type-control outline-none transition-colors hover:bg-hover aria-pressed:bg-selected aria-pressed:text-ink [&_svg]:size-4 ${focusRing}`}
-		>
-			{children}
-		</button>
+		<Tooltip label={label}>
+			<button
+				type="button"
+				aria-label={label}
+				aria-pressed={pressed}
+				onClick={onClick}
+				className={`inline-flex size-8 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-button text-label outline-none transition-colors hover:bg-button-hover hover:text-ink aria-pressed:bg-selected aria-pressed:text-ink [&_svg]:size-4 ${focusRing}`}
+			>
+				{children}
+			</button>
+		</Tooltip>
 	);
 }
 
@@ -850,13 +860,14 @@ function EditorScreen() {
 							meta={<StatusDot status="changed" />}
 							actions={
 								<>
-									<span className="text-muted text-type-caption">저장됨</span>
-									<Button variant="quiet">
-										<Icon icon={Eye} />
-										미리보기
-									</Button>
-									<PanelToggle pressed={settings} onClick={() => setSettings((on) => !on)}>
-										<Icon icon={PanelRight} />글 설정
+									<span className="me-1 text-muted text-type-caption">저장됨</span>
+									<Tooltip label="미리보기">
+										<Button variant="secondary" iconOnly aria-label="미리보기">
+											<Icon icon={Eye} />
+										</Button>
+									</Tooltip>
+									<PanelToggle label="글 설정" pressed={settings} onClick={() => setSettings((on) => !on)}>
+										<Icon icon={PanelRight} />
 									</PanelToggle>
 									<SplitButton
 										menuLabel="발행 방법 더 보기"

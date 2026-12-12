@@ -21,16 +21,15 @@ export function EditorTopbar({ onBack, backLabel = "글 목록", title, meta, ac
 	return (
 		<header
 			data-slot="editor-topbar"
-			className="flex h-12 flex-none items-center gap-2 bg-surface-1 ps-3 pe-3 font-sans text-ink"
+			className="flex h-13 flex-none items-center gap-2.5 bg-surface-1 px-4 font-sans text-ink"
 		>
 			{onBack ? (
-				<Button variant="quiet" size="sm" onClick={onBack}>
+				<Button variant="secondary" size="md" iconOnly aria-label={backLabel} onClick={onBack}>
 					<Icon icon={ChevronLeft} />
-					{backLabel}
 				</Button>
 			) : null}
 			{title === undefined ? null : (
-				<h1 data-slot="editor-topbar-title" className="m-0 ms-2 min-w-0 truncate font-semibold text-type-body">
+				<h1 data-slot="editor-topbar-title" className="m-0 min-w-0 truncate font-semibold text-type-body">
 					{title}
 				</h1>
 			)}
@@ -40,7 +39,7 @@ export function EditorTopbar({ onBack, backLabel = "글 목록", title, meta, ac
 				</div>
 			) : null}
 			{actions ? (
-				<div data-slot="editor-topbar-actions" className="ms-auto flex flex-none items-center gap-1.5">
+				<div data-slot="editor-topbar-actions" className="ms-auto flex flex-none items-center gap-2">
 					{actions}
 				</div>
 			) : null}
