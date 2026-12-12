@@ -120,7 +120,7 @@ export function AdminFrame({ children }: { children: ReactNode }) {
 	return (
 		<div className="flex min-h-0 flex-1 bg-surface-0">
 			{collapsed ? null : (
-				<aside className="flex shrink-0 p-2.5 pr-0">
+				<aside className="flex shrink-0 p-3 pr-0">
 					<AdminSidebar onToggle={() => setCollapsed(true)} />
 				</aside>
 			)}

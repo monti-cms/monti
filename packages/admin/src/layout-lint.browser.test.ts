@@ -19,7 +19,7 @@ describe("런타임 레이아웃 린트 (Chromium)", () => {
 	it("정상 레이아웃과 말줄임표·의도적 스크롤 컨테이너는 통과한다", () => {
 		const el = mount(`
 			<div style="width: 300px; padding: 16px; font-family: sans-serif; font-size: 14px; line-height: 1.5;">
-				<p style="overflow: hidden; white-space: nowrap; text-overflow: ellipsis; width: 120px;">
+				<p style="margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; width: 120px;">
 					아주아주아주아주아주긴제목텍스트가말줄임표로처리된다
 				</p>
 				<div style="width: 120px; overflow-x: auto; white-space: nowrap;">
@@ -44,6 +44,22 @@ describe("런타임 레이아웃 린트 (Chromium)", () => {
 		const issues = analyzeLayout(el);
 		expect(issues.some((i) => i.type === "horizontal-overflow")).toBe(true);
 		expect(issues.some((i) => i.type === "vertical-clip")).toBe(true);
+	});
+
+	it("페이지 레이아웃은 4px 그리드를 강제하고, data-slot 내부만 2px·동심원 보정을 허용한다", () => {
+		const uiAllowed = mount(`
+			<div style="padding: 16px;">
+				<div data-slot="segmented-control" style="padding: 3px;">
+					<span data-slot="button" style="padding: 6px 10px;">항목</span>
+				</div>
+			</div>
+		`);
+		expect(analyzeLayout(uiAllowed)).toEqual([]);
+
+		root?.remove();
+		const pageViolation = mount(`<div style="padding: 10px;">페이지 여백</div>`);
+		const issues = analyzeLayout(pageViolation);
+		expect(issues.some((i) => i.type === "off-grid-spacing" && i.message.includes("4px"))).toBe(true);
 	});
 
 	it("그리드 이탈 여백 · 좁은 행간 · 글자 크기 난립을 탐지한다", () => {

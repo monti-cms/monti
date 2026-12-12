@@ -195,7 +195,10 @@ function checkOverflowAndSpacing(
 			});
 		}
 
-		// 4. 간격 그리드 이탈 (4px 미만 광학 보정 제외, 4px 이상은 2px 배수 그리드 준수)
+		// 4. 간격 그리드 이탈: 페이지 레이아웃은 4px 그리드, @monti-cms/ui 내부([data-slot])만 2px·동심원(<4px) 허용
+		const insideUiSlot = el.closest("[data-slot]") !== null;
+		const effectiveBase = insideUiSlot ? Math.min(gridBase, 2) : gridBase;
+		const minChecked = insideUiSlot ? 4 : 0.5;
 		const spacings = [
 			parsePx(style.paddingTop),
 			parsePx(style.paddingRight),
@@ -205,13 +208,13 @@ function checkOverflowAndSpacing(
 			parsePx(style.marginRight),
 			parsePx(style.marginBottom),
 			parsePx(style.marginLeft),
-		].filter((v) => v >= 4);
-		const badSpacing = spacings.find((v) => Math.abs(v / gridBase - Math.round(v / gridBase)) > 0.25);
+		].filter((v) => v >= minChecked);
+		const badSpacing = spacings.find((v) => Math.abs(v - Math.round(v / effectiveBase) * effectiveBase) > 0.25);
 		if (badSpacing !== undefined) {
 			issues.push({
 				type: "off-grid-spacing",
 				selector,
-				message: `여백 값 ${badSpacing.toFixed(1)}px이 ${gridBase}px 배수 그리드에서 벗어납니다.`,
+				message: `여백 값 ${badSpacing.toFixed(1)}px이 ${effectiveBase}px 배수 그리드에서 벗어납니다.`,
 			});
 		}
 	}
@@ -290,7 +293,7 @@ export function analyzeLayout(root: HTMLElement, options: LayoutLintOptions = {}
 	if (options.disable) return [];
 	const issues: LayoutIssue[] = [];
 	const entries = collectVisibleElements(root);
-	checkOverflowAndSpacing(entries, options.gridBase ?? 2, issues);
+	checkOverflowAndSpacing(entries, options.gridBase ?? 4, issues);
 	checkTouchTargets(root, options.minTouchTarget ?? 44, issues);
 	checkTypography(
 		entries,
