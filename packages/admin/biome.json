@@ -16,6 +16,7 @@
 				"src/shared/**",
 				"src/entities/**",
 				"src/pages/**",
+				"src/app/**",
 				"!**/*.stories.tsx",
 				"!**/*.test.{ts,tsx}",
 				"!src/shared/i18n/**"
@@ -43,22 +44,6 @@
 							"level": "error",
 							"options": {
 								"maxLines": 30,
-								"skipBlankLines": true
-							}
-						}
-					}
-				}
-			}
-		},
-		{
-			"includes": ["src/screens/**", "!**/*.stories.tsx", "!**/*.test.{ts,tsx}"],
-			"linter": {
-				"rules": {
-					"nursery": {
-						"noExcessiveLinesPerFile": {
-							"level": "warn",
-							"options": {
-								"maxLines": 300,
 								"skipBlankLines": true
 							}
 						}

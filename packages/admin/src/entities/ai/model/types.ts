@@ -20,7 +20,7 @@ export interface SelectionContext {
 export type ProposalStatus = "pending" | "accepted" | "rejected";
 
 /** 제안 카드 속 대화 한 마디. 이어서 요청한 뒤의 답은 새 글(`after`)을 함께 가진다. */
-export interface ProposalNote {
+interface ProposalNote {
 	from: "monti" | "me";
 	text: string;
 	after?: string;

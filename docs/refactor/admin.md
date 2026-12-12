@@ -80,11 +80,11 @@ packages/admin/src/
   3. 어느 층이든 `**/model/**` 폴더는 순수 TS만 담으며 React · DOM · `@monti-cms/ui`를 `import`하지 않는다.
 - **서버 상태 관리**: `@tanstack/react-query`를 표준으로 사용해 목록 · 편집기 · 미디어 · 사이드바 개수의 로딩 · 오류 · 재시도 · 캐시 무효화를 `useEffect` 없이 처리한다.
 - **어댑터 일원화**: 화면은 지금이 데모 픽스처인지 실제 서버인지 모른다. `shared/`의 동일한 비동기 클라이언트 계약 아래 메모리 픽스처 어댑터와 실제 `@monti-cms/http/client` · `@monti-cms/ai/client`를 교체해 끼운다.
-- **이관 단계**: `src/shared/` · `src/entities/` 기반 구축과 `src/app/demo.tsx` · `src/app/ai-context.tsx` 해체는 Slice 2-A에서 완료했다. 남은 `src/screens/**`와 임시 픽스처 브리지(`useFixtures` · `useUpdateFixtures`)는 Slice 2-B에서 `src/pages/**`로 분할 이관하며 제거한다.
+- **이관 단계**: `src/shared/` · `src/entities/` 기반 구축과 레거시 `src/screens/**` · `useFixtures` 임시 브리지 제거를 완료했다. 앞으로 모든 화면은 `docs/acceptance/admin/`에 AC를 먼저 합의해 잠근 뒤 `src/pages/<name>/`에 백지에서 구현한다.
 
 ### 5.3 기계적 가드 (파일 길이 · 함수 길이 · 테스트 경계)
 
-- **파일 길이 상한**: 프론트엔드는 한 파일 안에 하위 컴포넌트를 여러 개 쌓아 함수 길이 제한을 우회하기 쉽다. Biome `nursery/noExcessiveLinesPerFile`(`maxLines: 300`, `skipBlankLines: true`)를 `ui/src/**`와 `admin`의 신규 계층(`src/shared/**`, `src/entities/**`, `src/pages/**`)에 `error`로 적용한다(`*.stories.*`, `*.test.*`, `i18n/**`, `fixtures/**`, JSON 에셋 제외; 이관 전 레거시 `admin/src/screens/**`는 `warn`).
+- **파일 길이 상한**: 프론트엔드는 한 파일 안에 하위 컴포넌트를 여러 개 쌓아 함수 길이 제한을 우회하기 쉽다. Biome `nursery/noExcessiveLinesPerFile`(`maxLines: 300`, `skipBlankLines: true`)를 `ui/src/**`와 `admin`의 전체 계층(`src/shared/**`, `src/entities/**`, `src/pages/**`, `src/app/**`)에 `error`로 적용한다(`*.stories.*`, `*.test.*`, `i18n/**`, `fixtures/**`, JSON 에셋 제외).
 - **`model/` 함수 길이 상한**: 서버와 동일하게 모든 `admin/src/**/model/**`에 Biome `complexity/noExcessiveLinesPerFunction`(`maxLines: 30`, `skipBlankLines: true`)을 적용한다.
 - **계층별 테스트 lint 잠금**: `packages/ui/biome.json`과 `packages/admin/biome.json`의 `style/noRestrictedImports`로 모든 테스트·스토리에서 `react-dom/server`, `react-dom/client`, `happy-dom`, `jsdom`, `@testing-library/react` `import`를 차단한다. 또한 `knip`과 Vitest `unit` 프로젝트는 `.test.ts`만 허용해 뷰 폴더에 `.test.tsx` 단위 테스트를 만드는 것을 거절한다.
 
@@ -101,9 +101,9 @@ packages/admin/src/
 
 구조·린트 가드만으로는 사용성 디테일 누락과 시각·촉감 완성도를 보장할 수 없으므로, 화면 하나를 만들거나 개편할 때는 아래 4단계를 순서대로 거친다.
 
-1. **1페이지 화면 AC 합의 (개발 전)**: 구현 전에 **6가지 상태(기본 · 로딩 · 빈 상태 · 오류/충돌 · 극단 데이터 · 키보드/포커스)**와 핵심 행동 계약을 표로 소유자와 먼저 합의한다.
-   - **A. 행동 · 상태 계약**만 `model/*.test.ts`와 핵심 `*.stories.tsx`(`delayMs` · `failOn` 활용)에 연결한다.
-   - **B. 시각 · 촉감 · 레이아웃 감각**은 자동 테스트로 억지 구현하지 않고 아래 브라우저 검수(3~4단계)에서 확인한다.
+1. **화면 AC 합의 (개발 전, `docs/acceptance/admin/`)**: 구현 전에 FSD 경로에 1:1 대응하는 AC 문서(`docs/acceptance/admin/pages/<name>.md` 등)를 작성해 소유자 승인을 받고 커밋으로 잠근다([`docs/acceptance/admin/README.md`](../acceptance/admin/README.md)).
+   - AC 문서에는 자동 검증할 `[unit]`(`model/*.test.ts`)과 `[story]`(`ui/*.stories.tsx`) 항목만 적고 `agent-guard/fence.mjs`로 1:1 매칭을 강제한다(테스트·스토리 남용 차단).
+   - 시각 · 촉감 · 레이아웃 감각은 AC 문서에 적지 않고 아래 브라우저 검수(3~4단계)에서 확인한다.
 2. **FSD 계층 구현**: `pages/<name>/{model,ui}/` 구조로 구현하고(파일 ≤300줄, `model/` 함수 ≤30줄), A 계약에 대응하는 순수 unit 테스트와 핵심 스토리만 작성한다.
 3. **별도 모델 브라우저 3단계 검수 (Evaluator)**: 자기 평가 편향을 막기 위해 구현 세션과 분리된 세션/모델이 `chrome-devtools-mcp`로 실제 화면을 띄워 조작·스크린샷 확인하며 순서대로 점검한다.
    - **① 누락 점검 (`break-ui`)**: A의 6상태(`?delay`, `?scenario=extreme`, `failOn`), 긴 텍스트·좁은 화면 오버플로, 키보드·포커스 이동, 콘솔 오류 0 확인.

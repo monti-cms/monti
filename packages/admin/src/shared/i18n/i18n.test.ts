@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { en } from "./en.ts";
+import { localeName } from "./format.ts";
 import { errorMessage } from "./i18n.tsx";
 import { ko } from "./ko.ts";
 
@@ -23,5 +24,6 @@ describe("말 한 벌", () => {
 		expect(keys(en)).toEqual(keys(ko));
 		expect(en.ai.suggestions).toHaveLength(ko.ai.suggestions.length);
 		expect(ko.list.range(1, 25, 26)).toBe("1–25 / 26편");
+		expect(localeName("ko", "ko")).toBe("한국어");
 	});
 });
