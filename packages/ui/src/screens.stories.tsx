@@ -8,6 +8,8 @@ import {
 	type PublishStatus,
 	Select,
 	SplitButton,
+	StatusDot,
+	Switch,
 	Tab,
 	TabList,
 	Table,
@@ -20,13 +22,19 @@ import {
 	Textarea,
 } from "@monti-cms/shared-ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ArrowDown, ChevronDown, Ellipsis, Folder, Plus, Search } from "lucide-react";
+import { ArrowDown, ChevronDown, Ellipsis, Eye, Folder, Paperclip, Plus, Search, SquarePen } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { AiChatPanel } from "./ai-chat-panel.tsx";
 import { BulkActionBar } from "./bulk-action-bar.tsx";
+import { ChatInput } from "./chat-input.tsx";
+import { EditorTopbar } from "./editor-topbar.tsx";
+import { FloatingPanel } from "./floating-panel.tsx";
+import { InlineDiff } from "./inline-diff.tsx";
 import { LocaleBadge } from "./locale-badge.tsx";
-import { DemoBulkActions, DemoSidebar } from "./stories/demo.tsx";
+import { MontiLauncher } from "./monti-launcher.tsx";
+import { DemoBulkActions, DemoConversation, DemoSidebar } from "./stories/demo.tsx";
 
-// 시안(목록 · 설정)을 부품만으로 다시 세운 화면 미리보기. 다홍과 중립색의 실제 균형을 밝은/어두운 테마에서 본다.
+// 시안(목록 · 설정 · 편집)을 부품만으로 다시 세운 화면 미리보기. 다홍과 중립색의 실제 균형을 밝은/어두운 테마에서 본다.
 // 화면 하나가 문서 쪽을 덮지 않게 문서(--docs)에서는 뺀다. 목록은 shared-ui Table로 서고, 체크박스로 줄을 고른다.
 const meta: Meta = { title: "화면 미리보기", tags: ["!autodocs"], parameters: { layout: "fullscreen" } };
 export default meta;
@@ -423,7 +431,158 @@ function SettingsScreen() {
 	);
 }
 
+/** 편집 화면 왼쪽의 속성 패널. AI가 채운 칸은 값 글자가 AI 색이다. */
+function PropertiesPanel() {
+	return (
+		<FloatingPanel title="속성" width="sm">
+			<div className="flex flex-col gap-4">
+				<Field label="주소">
+					<Input defaultValue="api-key" />
+				</Field>
+				<Field label="요약">
+					<Textarea
+						ai
+						rows={3}
+						defaultValue="관리 화면에서 API 키를 넣는 길을 안내한다. 키는 처음 만들 때 한 번만 보인다."
+					/>
+				</Field>
+				<Field label="폴더">
+					<Select
+						aria-label="폴더"
+						defaultValue="guide"
+						options={[
+							{ value: "guide", label: "안내" },
+							{ value: "news", label: "소식" },
+						]}
+					/>
+				</Field>
+				<Field label="글쓴이">
+					<Input defaultValue="정유나" />
+				</Field>
+				<Field label="SEO 제목">
+					<Input ai defaultValue="Monti에서 API 키 넣는 법" />
+				</Field>
+				<Switch label="목록에 숨기기" />
+			</div>
+		</FloatingPanel>
+	);
+}
+
+/** 가운데 본문 칸: 제목, 문단들, 그리고 지금 열린 글을 고치려는 AI 제안이 본문 곁에 선다. */
+function EditorCanvas() {
+	const [diff, setDiff] = useState<"pending" | "applied" | "rejected">("pending");
+	return (
+		<main className="min-w-0 flex-1 overflow-y-auto rounded-2xl">
+			<article className="mx-auto flex max-w-160 flex-col gap-5 px-8 py-12 text-type-body leading-relaxed">
+				<h1 className="m-0 text-type-title">API 키 넣기</h1>
+				<p className="m-0 text-label">
+					관리 화면에서 API 키를 넣는 길을 차근차근 안내한다. 키는 처음 만들 때 한 번만 보인다. 잃어버리면 새로 만든다.
+				</p>
+				<InlineDiff
+					label="요약"
+					before={
+						"관리 화면에서 API 키를 넣는 길을 차근차근 안내한다.\n키는 처음 만들 때 한 번만 보인다.\n잃어버리면 새로 만든다."
+					}
+					after={"관리 화면에서 API 키를 넣는 길을 안내한다.\n키는 처음 만들 때 한 번만 보인다."}
+					status={diff}
+					onApply={() => setDiff("applied")}
+					onReject={() => setDiff("rejected")}
+				/>
+				<h2 className="m-0 text-type-heading">키 만들기</h2>
+				<p className="m-0">
+					설정의 관리자 탭에서 새 키를 만든다. 키 이름은 쓰는 곳을 알아볼 수 있게 짓는다. 만든 키는 이 화면을 닫으면
+					다시 볼 수 없으니, 바로 사이트의 환경 변수에 넣어 둔다.
+				</p>
+				<p className="m-0">
+					키는 쓰기 권한까지 가진다. 저장소에 올리지 않고, 새어 나갔다고 생각되면 곧바로 지우고 새로 만든다.
+				</p>
+				<h2 className="m-0 text-type-heading">사이트에 넣기</h2>
+				<p className="m-0">
+					환경 변수 이름은 <code className="rounded-xs bg-chip px-1 font-mono text-type-control">MONTI_API_KEY</code>
+					이다. 배포한 뒤에는 사이트를 다시 시작해야 새 키를 읽는다.
+				</p>
+			</article>
+		</main>
+	);
+}
+
+function EditorScreen() {
+	const [open, setOpen] = useState(true);
+	return (
+		<div className="flex h-screen min-h-190 flex-col bg-surface-0 font-sans text-ink">
+			<EditorTopbar
+				onBack={() => {}}
+				title="API 키 넣기"
+				meta={
+					<>
+						<StatusDot status="changed" />
+						<Select
+							size="sm"
+							aria-label="언어"
+							defaultValue="ko"
+							options={[
+								{ value: "ko", label: "한국어" },
+								{ value: "en", label: "English" },
+							]}
+						/>
+					</>
+				}
+				actions={
+					<>
+						<Button variant="quiet" size="sm">
+							<Icon icon={Eye} />
+							미리보기
+						</Button>
+						<MontiLauncher
+							label="Monti"
+							size="sm"
+							shortcut={["⌘", "J"]}
+							state="thinking"
+							badgeCount={1}
+							active={open}
+							onClick={() => setOpen((on) => !on)}
+						/>
+						<Button variant="primary" size="sm">
+							발행
+						</Button>
+					</>
+				}
+			/>
+			<div className="flex min-h-0 flex-1 gap-3 p-3">
+				<PropertiesPanel />
+				<EditorCanvas />
+				{open ? (
+					<AiChatPanel
+						onClose={() => setOpen(false)}
+						thinking
+						headerActions={
+							<Button variant="quiet" size="sm" iconOnly aria-label="새 대화">
+								<Icon icon={SquarePen} />
+							</Button>
+						}
+						footer={
+							<ChatInput
+								onSubmit={() => {}}
+								streaming
+								toolbar={
+									<Button variant="quiet" size="sm" iconOnly aria-label="파일 붙이기">
+										<Icon icon={Paperclip} />
+									</Button>
+								}
+							/>
+						}
+					>
+						<DemoConversation />
+					</AiChatPanel>
+				) : null}
+			</div>
+		</div>
+	);
+}
+
 export const ListLight: StoryObj = { name: "목록 · 밝게", render: ListScreen, globals: { theme: "light" } };
 export const ListDark: StoryObj = { name: "목록 · 어둡게", render: ListScreen, globals: { theme: "dark" } };
 export const SettingsLight: StoryObj = { name: "설정 · 밝게", render: SettingsScreen, globals: { theme: "light" } };
 export const SettingsDark: StoryObj = { name: "설정 · 어둡게", render: SettingsScreen, globals: { theme: "dark" } };
+export const EditorLight: StoryObj = { name: "에디터 · 밝게", render: EditorScreen, globals: { theme: "light" } };
+export const EditorDark: StoryObj = { name: "에디터 · 어둡게", render: EditorScreen, globals: { theme: "dark" } };

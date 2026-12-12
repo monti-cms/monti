@@ -15,6 +15,11 @@ export interface FloatingPanelProps {
 	footer?: ReactNode;
 	/** 너비. sm 288px · md 320px · lg 384px. */
 	width?: keyof typeof WIDTH;
+	/**
+	 * 본문 스크롤. `auto`는 본문이 안쪽 여백을 두고 제 안에서 스크롤한다. `none`은 여백도 스크롤도 두지 않아
+	 * 대화 칸(ChatThread)처럼 스스로 스크롤하는 내용이 본문을 다 채운다(스크롤 막대가 겹치지 않는다).
+	 */
+	scroll?: "auto" | "none";
 	children: ReactNode;
 }
 
@@ -29,6 +34,7 @@ export function FloatingPanel({
 	closeLabel = "닫기",
 	footer,
 	width = "md",
+	scroll = "auto",
 	children,
 }: FloatingPanelProps) {
 	const titleId = useId();
@@ -60,7 +66,13 @@ export function FloatingPanel({
 					) : null}
 				</div>
 			) : null}
-			<div data-slot="floating-panel-body" className="min-h-0 flex-1 overflow-y-auto p-4">
+			<div
+				data-slot="floating-panel-body"
+				data-scroll={scroll}
+				className={
+					scroll === "none" ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "min-h-0 flex-1 overflow-y-auto p-4"
+				}
+			>
 				{children}
 			</div>
 			{footer ? (

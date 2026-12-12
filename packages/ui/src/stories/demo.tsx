@@ -1,7 +1,31 @@
-// 스토리 전용 시안 조각: 부품 스토리와 화면 미리보기가 같은 사이드바·막대를 쓴다. 부품 코드는 이 파일을 가져오지 않는다.
-import { Button, Icon, SegmentedControl } from "@monti-cms/shared-ui";
-import { ChevronDown, FileText, Image, SlidersHorizontal, Tag, Trash2, User, Wrench } from "lucide-react";
+// 스토리 전용 시안 조각: 부품 스토리와 화면 미리보기가 같은 사이드바·막대·대화를 쓴다. 부품 코드는 이 파일을 가져오지 않는다.
+import { Button, Icon, MontiEyes, SegmentedControl } from "@monti-cms/shared-ui";
+import {
+	BookOpen,
+	ChevronDown,
+	FileText,
+	Image,
+	Search,
+	SlidersHorizontal,
+	Tag,
+	Trash2,
+	User,
+	Wrench,
+} from "lucide-react";
+import { ChatItem, ChatMessage } from "../chat-thread.tsx";
+import { CodeBlock, CodeBlockContent } from "../code-block.tsx";
 import { Sidebar, SidebarGroup, SidebarItem } from "../sidebar.tsx";
+import { ToolApprovalCard } from "../tool-approval-card.tsx";
+import {
+	Trace,
+	TraceCollapsible,
+	TraceCollapsibleContent,
+	TraceCollapsibleTrigger,
+	TraceDescription,
+	TraceIcon,
+	TraceLine,
+	TraceTitle,
+} from "../trace.tsx";
 
 const themes = [
 	{ value: "system", label: "시스템" },
@@ -78,6 +102,60 @@ export function DemoBulkActions() {
 				<Icon icon={Trash2} />
 				휴지통으로
 			</Button>
+		</>
+	);
+}
+
+/** 시안 대화: 사람의 질문, AI가 한 일(글 읽기 · 도구 실행), 승인을 기다리는 요청. 대화 패널 스토리와 편집 화면 미리보기가 함께 쓴다. */
+export function DemoConversation() {
+	return (
+		<>
+			<ChatItem messageId="m1" scrollAnchor>
+				<ChatMessage from="user">요약을 두 문장으로 줄이고, 태그에 «보안»을 더해 줘.</ChatMessage>
+			</ChatItem>
+			<ChatItem messageId="m2">
+				<ChatMessage from="assistant" avatar={<MontiEyes size="sm" />}>
+					<Trace>
+						<TraceLine>
+							<TraceIcon>
+								<BookOpen />
+							</TraceIcon>
+							<TraceTitle>글 «API 키 넣기» 읽음</TraceTitle>
+							<TraceDescription>1.2초</TraceDescription>
+						</TraceLine>
+						<TraceCollapsible>
+							<TraceCollapsibleTrigger>
+								<TraceLine>
+									<TraceIcon>
+										<Search />
+									</TraceIcon>
+									<TraceTitle>«보안» 태그 찾음</TraceTitle>
+									<TraceDescription>2건</TraceDescription>
+								</TraceLine>
+							</TraceCollapsibleTrigger>
+							<TraceCollapsibleContent>
+								<CodeBlock size="sm">
+									<CodeBlockContent wrap maxHeight="sm">
+										{'tags_search({ query: "보안" })\n→ 보안 (12편), 보안 점검 (3편)'}
+									</CodeBlockContent>
+								</CodeBlock>
+							</TraceCollapsibleContent>
+						</TraceCollapsible>
+					</Trace>
+					<p className="m-0">요약은 편집기 여백에 제안해 두었어요. 태그는 아래에서 승인해 주세요.</p>
+					<ToolApprovalCard
+						items={[
+							{
+								id: "t1",
+								title: "«API 키 넣기»에 태그 «보안» 더하기",
+								summary: "entries_update · 태그",
+							},
+						]}
+						onApprove={() => {}}
+						onReject={() => {}}
+					/>
+				</ChatMessage>
+			</ChatItem>
 		</>
 	);
 }
