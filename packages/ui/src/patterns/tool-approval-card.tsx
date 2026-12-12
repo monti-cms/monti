@@ -82,7 +82,7 @@ function Media() {
 	return (
 		<div
 			data-slot="item-media"
-			className="flex size-7 shrink-0 items-center justify-center self-start rounded-md bg-primary-soft text-primary-soft-ink"
+			className="flex size-7 shrink-0 items-center justify-center self-start rounded-md bg-brand-soft text-ai-text"
 		>
 			<Icon icon={ShieldQuestion} size="sm" />
 		</div>

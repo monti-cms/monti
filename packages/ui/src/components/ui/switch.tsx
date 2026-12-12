@@ -23,14 +23,14 @@ export function Switch({ label, ai, id, ...props }: SwitchProps) {
 			className={cn(
 				"peer group/switch relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent p-px outline-none transition-all after:absolute after:-inset-x-3 after:-inset-y-2",
 				focusRing,
-				"aria-invalid:border-error data-ai:data-checked:bg-primary data-disabled:cursor-not-allowed data-checked:bg-ink data-unchecked:bg-chip",
+				"aria-invalid:border-error data-ai:data-checked:bg-brand-eye data-disabled:cursor-not-allowed data-checked:bg-ink data-unchecked:bg-chip",
 				!label && "data-disabled:opacity-40",
 			)}
 			{...props}
 		>
 			<SwitchPrimitive.Thumb
 				data-slot="switch-thumb"
-				className="pointer-events-none block size-4 rounded-full bg-thumb ring-0 transition-transform data-checked:translate-x-4 data-unchecked:translate-x-0 data-checked:bg-surface-0 group-data-ai/switch:data-checked:bg-thumb motion-reduce:transition-none"
+				className="pointer-events-none block size-4 rounded-full bg-thumb ring-0 transition-transform data-checked:translate-x-4 data-unchecked:translate-x-0 data-checked:bg-on-primary group-data-ai/switch:data-checked:bg-thumb motion-reduce:transition-none"
 			/>
 		</SwitchPrimitive.Root>
 	);

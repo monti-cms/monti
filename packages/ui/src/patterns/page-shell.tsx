@@ -9,16 +9,24 @@ export interface WorkspaceShellProps {
 }
 
 /**
- * 어드민 최상위 2단 틀(깊이 단계 0): [왼쪽 작업 칸] + [열려 있을 때 오른쪽 끝 Monti AI 칸].
+ * 어드민 최상위 틀: 바깥 쿨 뉴트럴 바탕 위에 [주 작업 영역]이 서고,
+ * 열려 있을 때 오른쪽 아래에 Monti AI 플로팅 채팅 창이 뜬다.
  */
 export function WorkspaceShell({ children, aiPanel }: WorkspaceShellProps) {
 	return (
-		<div data-slot="workspace-shell" className="flex h-dvh min-h-0 bg-surface-0 font-sans text-ink">
+		<div
+			data-slot="workspace-shell"
+			data-monti-level="0"
+			className="relative flex h-dvh min-h-0 overflow-hidden bg-surface-0 font-sans text-ink"
+		>
 			<div data-slot="workspace-main" className="flex min-w-0 flex-1 flex-col overflow-hidden">
 				{children}
 			</div>
 			{aiPanel ? (
-				<div data-slot="workspace-ai" className="h-full flex-none py-3 pe-3">
+				<div
+					data-slot="workspace-ai"
+					className="pointer-events-none absolute end-5 bottom-5 z-40 h-[min(560px,calc(100%-5.5rem))] max-w-[calc(100%-2.5rem)] *:pointer-events-auto"
+				>
 					{aiPanel}
 				</div>
 			) : null}
@@ -60,35 +68,38 @@ export function PageShell({
 	sidePanel,
 }: PageShellProps) {
 	return (
-		<div data-slot="page-shell" data-width={width} className="flex h-full min-h-0 flex-1 gap-3 p-3">
+		<div data-slot="page-shell" data-width={width} className="flex h-full min-h-0 flex-1">
 			{sidebar}
-			<main
-				data-slot="page-shell-main"
-				className="relative flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-8 pt-6"
-			>
-				{header}
-				{tabs}
-				<div
-					data-slot="page-shell-body"
-					className={cn(
-						"min-w-0",
-						width === "content" && "flex max-w-160 flex-col gap-8 pt-4",
-						floatingBar ? "pb-14" : "pb-6",
-					)}
+			<div className={cn("flex min-h-0 min-w-0 flex-1 gap-2 py-2 pe-2", sidebar ? "ps-0" : "ps-2")}>
+				<main
+					data-slot="page-shell-main"
+					data-monti-level="1"
+					className="relative flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto rounded-xl border border-border bg-surface-1 px-8 pt-6"
 				>
-					{children}
-				</div>
-				{footer}
-				{floatingBar ? (
+					{header}
+					{tabs}
 					<div
-						data-slot="page-shell-floating"
-						className="pointer-events-none sticky bottom-6 -mt-14 flex justify-center *:pointer-events-auto"
+						data-slot="page-shell-body"
+						className={cn(
+							"min-w-0",
+							width === "content" && "flex max-w-160 flex-col gap-8 pt-4",
+							floatingBar ? "pb-14" : "pb-6",
+						)}
 					>
-						{floatingBar}
+						{children}
 					</div>
-				) : null}
-			</main>
-			{sidePanel}
+					{footer}
+					{floatingBar ? (
+						<div
+							data-slot="page-shell-floating"
+							className="pointer-events-none sticky bottom-6 -mt-14 flex justify-center *:pointer-events-auto"
+						>
+							{floatingBar}
+						</div>
+					) : null}
+				</main>
+				{sidePanel}
+			</div>
 		</div>
 	);
 }
@@ -116,7 +127,7 @@ export function PageHeader({ beforeTitle, title, meta, leading, actions, trailin
 		<header data-slot="page-header" className="flex flex-wrap items-center justify-between gap-4">
 			<div data-slot="page-header-start" className="flex min-w-0 flex-wrap items-center gap-3">
 				{beforeTitle}
-				<h1 data-slot="page-header-title" className="m-0 flex min-w-0 items-baseline gap-3 text-type-title">
+				<h1 data-slot="page-header-title" className="m-0 flex min-w-0 items-baseline gap-2 text-type-title">
 					<span className="truncate">{title}</span>
 					{meta === undefined ? null : (
 						<span data-slot="page-header-meta" className="shrink-0 font-normal text-muted text-type-body tabular-nums">

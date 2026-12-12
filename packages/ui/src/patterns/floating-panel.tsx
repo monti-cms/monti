@@ -20,6 +20,11 @@ export interface FloatingPanelProps {
 	 * 대화 칸(ChatThread)처럼 스스로 스크롤하는 내용이 본문을 다 채운다(스크롤 막대가 겹치지 않는다).
 	 */
 	scroll?: "auto" | "none";
+	/**
+	 * 표면 형태.
+	 * `inset`(기본)은 인셋 라운드 보조 섹션(글 설정 · 상세 패널), `floating`은 화면 구석에 그림자와 함께 뜨는 창(AI 채팅)이다.
+	 */
+	surface?: "inset" | "floating";
 	children: ReactNode;
 }
 
@@ -35,16 +40,22 @@ export function FloatingPanel({
 	footer,
 	width = "md",
 	scroll = "auto",
+	surface = "inset",
 	children,
 }: FloatingPanelProps) {
 	const titleId = useId();
 	const hasHeader = title !== undefined || headerActions !== undefined || onClose !== undefined;
+	const frame =
+		surface === "floating"
+			? "rounded-2xl border border-border bg-surface-2 shadow-2"
+			: "rounded-xl border border-border bg-surface-1";
 	return (
 		<section
 			data-slot="floating-panel"
-			data-monti-level="1"
+			data-surface={surface}
+			data-monti-level={surface === "floating" ? "2" : "1"}
 			aria-labelledby={title === undefined ? undefined : titleId}
-			className={`flex h-full flex-none flex-col rounded-2xl border border-border bg-surface-1 font-sans text-ink shadow-1 ${WIDTH[width]}`}
+			className={`flex h-full flex-none flex-col overflow-hidden font-sans text-ink ${frame} ${WIDTH[width]}`}
 		>
 			{hasHeader ? (
 				<div

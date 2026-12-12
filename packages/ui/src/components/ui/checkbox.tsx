@@ -22,10 +22,10 @@ export function Checkbox({ label, ai, id, ...props }: CheckboxProps) {
 			data-slot="checkbox"
 			data-ai={ai || undefined}
 			className={cn(
-				"peer relative flex size-4.5 shrink-0 cursor-pointer items-center justify-center rounded-xs border-[1.5px] border-control-ring bg-field text-surface-0 outline-none transition-colors after:absolute after:-inset-x-3 after:-inset-y-2",
+				"peer relative flex size-4.5 shrink-0 cursor-pointer items-center justify-center rounded-xs border-[1.5px] border-control-ring bg-field text-on-primary outline-none transition-colors after:absolute after:-inset-x-3 after:-inset-y-2",
 				focusRing,
 				"aria-invalid:border-error data-disabled:cursor-not-allowed data-checked:border-ink data-indeterminate:border-ink data-checked:bg-ink data-indeterminate:bg-ink",
-				"data-ai:data-checked:border-primary data-ai:data-indeterminate:border-primary data-ai:data-checked:bg-primary data-ai:data-indeterminate:bg-primary data-ai:text-on-primary",
+				"data-ai:data-checked:border-brand-eye data-ai:data-indeterminate:border-brand-eye data-ai:data-checked:bg-brand-eye data-ai:data-indeterminate:bg-brand-eye data-ai:text-on-brand",
 				// 라벨이 있으면 라벨 묶음이 통째로 흐려지므로 상자는 따로 흐리지 않는다.
 				!label && "data-disabled:opacity-40",
 			)}

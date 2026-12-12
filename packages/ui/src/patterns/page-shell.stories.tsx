@@ -93,7 +93,7 @@ export const FullWidthList: Story = {
 				actions={
 					<>
 						<div className="w-56">
-							<SearchInput size="lg" value="" onValueChange={fn()} placeholder="검색" />
+							<SearchInput size="md" value="" onValueChange={fn()} placeholder="검색" />
 						</div>
 						<SplitButton
 							onClick={fn()}
@@ -104,7 +104,7 @@ export const FullWidthList: Story = {
 						</SplitButton>
 					</>
 				}
-				trailing={<MontiLauncher size="lg" badgeCount={1} onClick={fn()} />}
+				trailing={<MontiLauncher size="md" badgeCount={1} onClick={fn()} />}
 			/>
 		),
 		children: sampleTable,

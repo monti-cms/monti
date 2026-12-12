@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import { type ComponentProps, useId } from "react";
 import { Kbd, MontiMotion, type MontiMotionState } from "../foundation.ts";
 import { focusRing } from "../lib/utils.ts";
 
@@ -21,8 +21,14 @@ export interface MontiLauncherProps
 	onClick?: () => void;
 }
 
-/** 눈만 있는 알약의 크기: 곁의 버튼과 같은 높이에 가로로 조금 긴 알약. */
-const PILL = { sm: "h-7 w-10", md: "h-8 w-11.5", lg: "h-9 w-13" } as const;
+/**
+ * 연속 곡률(G2) 슈퍼타원 알약 클립 경로(`objectBoundingBox` 0–1 정규화 좌표).
+ * CSS `rounded-full`은 직선(곡률 0)과 반원이 한 점에서 만나 뚝 끊겨 보이므로, 4개의 대칭 큐빅 베지어로 매끄럽게 잇는다.
+ */
+const PILL_CLIP_PATH =
+	"M 0.5 0 C 0.87 0 1 0.13 1 0.5 C 1 0.87 0.87 1 0.5 1 C 0.13 1 0 0.87 0 0.5 C 0 0.13 0.13 0 0.5 0 Z";
+/** 눈만 있는 알약의 크기: 꽉 찬 다홍 도형이라 곁의 사각 버튼보다 시각적으로 한 단계 작게 잡는다. */
+const PILL = { sm: "h-6 w-8.5", md: "h-7 w-10", lg: "h-8 w-11" } as const;
 /** 글자가 붙은 모양의 크기. */
 const LABELLED = { sm: "h-7 ps-1 pe-2.5", md: "h-8 ps-1.5 pe-3", lg: "h-9 ps-1.5 pe-3.5" } as const;
 /**
@@ -30,9 +36,9 @@ const LABELLED = { sm: "h-7 ps-1 pe-2.5", md: "h-8 ps-1.5 pe-3", lg: "h-9 ps-1.5
  * `ThinkingIndicator`(19px 알약에 28px 눈)와 같은 비율로 알약 높이의 ~1.35배로 채운다.
  */
 const PILL_EYES = {
-	sm: { size: "md" as const, scale: "scale-[1.32]" },
-	md: { size: "lg" as const, scale: "scale-[0.88]" },
-	lg: { size: "lg" as const, scale: "scale-100" },
+	sm: { size: "md" as const, scale: "scale-[1.12]" },
+	md: { size: "md" as const, scale: "scale-[1.32]" },
+	lg: { size: "lg" as const, scale: "scale-[0.88]" },
 } as const;
 
 /**
@@ -51,12 +57,13 @@ export function MontiLauncher({
 	onClick,
 	...rest
 }: MontiLauncherProps) {
+	const clipId = useId();
 	const count = badgeCount !== undefined && badgeCount > 0 ? badgeCount : undefined;
 	const keys = shortcut && shortcut.length > 0 ? shortcut : undefined;
 	const labelled = Boolean(label) || keys !== undefined;
 	const shape = labelled
 		? `gap-2 text-ink hover:bg-hover data-active:bg-selected ${LABELLED[size]}`
-		: `justify-center bg-primary hover:bg-primary-hover active:scale-[0.97] ${PILL[size]}`;
+		: `justify-center bg-transparent hover:[--monti-brand-eye:var(--monti-brand-eye-hover)] active:scale-[0.97] ${PILL[size]}`;
 	const pillEyes = PILL_EYES[size];
 	return (
 		<button
@@ -73,11 +80,24 @@ export function MontiLauncher({
 			{labelled ? (
 				<MontiMotion variant="eyes" state={state} size="sm" />
 			) : (
-				<span aria-hidden="true" className="flex size-full items-center justify-center overflow-hidden rounded-full">
-					<span className={`flex flex-none items-center justify-center ${pillEyes.scale}`}>
-						<MontiMotion variant="eyes" state={state} size={pillEyes.size} />
+				<>
+					<svg aria-hidden="true" width="0" height="0" className="pointer-events-none absolute">
+						<defs>
+							<clipPath id={clipId} clipPathUnits="objectBoundingBox">
+								<path d={PILL_CLIP_PATH} />
+							</clipPath>
+						</defs>
+					</svg>
+					<span
+						aria-hidden="true"
+						style={{ clipPath: `url(#${clipId})` }}
+						className="flex size-full items-center justify-center overflow-hidden bg-brand-eye transition-colors"
+					>
+						<span className={`flex flex-none items-center justify-center ${pillEyes.scale}`}>
+							<MontiMotion variant="eyes" state={state} size={pillEyes.size} />
+						</span>
 					</span>
-				</span>
+				</>
 			)}
 			{label ? <span className="whitespace-nowrap">{label}</span> : null}
 			{keys ? (
@@ -90,7 +110,7 @@ export function MontiLauncher({
 			{count === undefined ? null : (
 				<span
 					data-slot="monti-launcher-badge"
-					className="absolute -end-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-semibold text-on-primary text-type-caption tabular-nums leading-none ring-2 ring-surface-0"
+					className="absolute -end-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-eye px-1 font-semibold text-on-brand text-type-caption tabular-nums leading-none ring-2 ring-surface-1"
 				>
 					{count > 99 ? "99+" : count}
 					{label ? <span className="sr-only">건 승인 대기</span> : null}

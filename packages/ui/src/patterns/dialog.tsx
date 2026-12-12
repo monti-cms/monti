@@ -7,7 +7,7 @@ import { Button } from "../foundation.ts";
 
 /** 뒤 화면을 바탕 면 색으로 덮는 막. shadcn의 검은 반투명 막 대신 Monti 바탕 면을 쓴다. */
 const OVERLAY =
-	"fixed inset-0 isolate z-50 bg-surface-0/60 duration-100 data-closed:animate-out data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0";
+	"fixed inset-0 isolate z-50 bg-ink/20 backdrop-blur-[2px] duration-100 data-closed:animate-out data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0";
 
 /** 가운데 뜨는 면. */
 const CONTENT =

@@ -5,7 +5,7 @@ import {
 	ChevronDown,
 	FileText,
 	Image,
-	KeyRound,
+	MessageSquare,
 	Search,
 	SlidersHorizontal,
 	Tag,
@@ -34,7 +34,7 @@ const themes = [
 	{ value: "dark", label: "어둡게" },
 ];
 
-type Active = "posts" | "settings";
+type Active = "agent" | "posts" | "settings";
 
 /** 시안 사이드바의 바닥 칸(테마 고르기). */
 export function DemoSidebarFooter() {
@@ -48,15 +48,6 @@ export function DemoSidebarGroups({ active }: { active: Active }) {
 			<SidebarGroup label="콘텐츠">
 				<SidebarItem icon={FileText} count={26} active={active === "posts"}>
 					글
-				</SidebarItem>
-				<SidebarItem depth={1} count={4}>
-					안내
-				</SidebarItem>
-				<SidebarItem depth={2} count={2}>
-					국내
-				</SidebarItem>
-				<SidebarItem depth={1} count={4}>
-					소식
 				</SidebarItem>
 				<SidebarItem icon={Tag} count={8}>
 					태그
@@ -72,7 +63,9 @@ export function DemoSidebarGroups({ active }: { active: Active }) {
 				<SidebarItem icon={Trash2} count={3}>
 					휴지통
 				</SidebarItem>
-				<SidebarItem icon={KeyRound}>API 키</SidebarItem>
+				<SidebarItem icon={MessageSquare} active={active === "agent"}>
+					에이전트
+				</SidebarItem>
 				<SidebarItem icon={SlidersHorizontal} active={active === "settings"}>
 					설정
 				</SidebarItem>

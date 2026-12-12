@@ -35,7 +35,10 @@ export function Table({ layout = "auto", fixedColumnsWidth, ...props }: TablePro
 				data-slot="table"
 				data-layout={layout}
 				style={style}
-				className={cn("w-full caption-bottom font-sans text-ink text-type-body", layout === "fixed" && "table-fixed")}
+				className={cn(
+					"w-full caption-bottom border-separate border-spacing-0 font-sans text-ink text-type-menu",
+					layout === "fixed" && "table-fixed",
+				)}
 				{...props}
 			/>
 		</div>
@@ -46,14 +49,20 @@ export function TableHeader(props: Locked<"thead">) {
 	return (
 		<thead
 			data-slot="table-header"
-			className="sticky top-0 z-10 bg-surface-0 [&_tr]:border-border [&_tr]:border-b"
+			className="sticky top-0 z-10 bg-surface-1 [&_th]:border-divider [&_th]:border-b"
 			{...props}
 		/>
 	);
 }
 
 export function TableBody(props: Locked<"tbody">) {
-	return <tbody data-slot="table-body" className="[&_tr:last-child]:border-0" {...props} />;
+	return (
+		<tbody
+			data-slot="table-body"
+			className="[&>tr:not([data-state=selected]):hover>td]:bg-hover [&>tr:nth-child(even):not([data-state=selected]):not(:hover)>td]:bg-hover/55 [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:bg-selected"
+			{...props}
+		/>
+	);
 }
 
 export function TableFooter(props: Locked<"tfoot">) {
@@ -71,16 +80,9 @@ export interface TableRowProps extends Locked<"tr"> {
 	selected?: boolean;
 }
 
-/** 표의 한 줄. 본문(tbody) 줄만 가리키면 hover 채움이 깔리고, 머리·바닥 줄은 그대로다. */
+/** 표의 한 줄. Finder 목록처럼 가로선 없이 둥근 알약 채움(번갈아 옅은 줄 · hover · selected)으로 구분한다. */
 export function TableRow({ selected, ...props }: TableRowProps) {
-	return (
-		<tr
-			data-slot="table-row"
-			data-state={selected ? "selected" : undefined}
-			className="border-divider border-b transition-colors in-data-[slot=table-body]:hover:bg-hover data-[state=selected]:bg-selected"
-			{...props}
-		/>
-	);
+	return <tr data-slot="table-row" data-state={selected ? "selected" : undefined} className="group/row" {...props} />;
 }
 
 interface CellLayout {
@@ -205,7 +207,7 @@ export function TableHead({
 			onDragStart={handleDragStart}
 			className={cn(
 				cell({ align, compact, grow }),
-				"relative h-10 font-medium text-label text-type-label",
+				"relative h-9 font-medium text-label text-type-label",
 				reorderable && "cursor-grab select-none active:cursor-grabbing",
 				dragging && "opacity-50",
 				"data-[drop=start]:before:pointer-events-none data-[drop=start]:before:absolute data-[drop=start]:before:inset-y-1.5 data-[drop=start]:before:start-0 data-[drop=start]:before:w-0.5 data-[drop=start]:before:rounded-full data-[drop=start]:before:bg-primary",
@@ -252,7 +254,7 @@ export function TableCell({ align, compact, grow, ...props }: TableCellProps) {
 			data-slot="table-cell"
 			className={cn(
 				cell({ align, compact, grow }),
-				"h-10",
+				"h-9 transition-colors first:rounded-s-lg last:rounded-e-lg",
 				!compact && "in-data-[layout=fixed]:truncate",
 				grow && "truncate",
 			)}

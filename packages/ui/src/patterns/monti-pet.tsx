@@ -33,7 +33,7 @@ export function MontiPet({ state = "idle", ariaLabel = "Monti AI 열기", badgeC
 			{count === undefined ? null : (
 				<span
 					data-slot="monti-pet-badge"
-					className="absolute end-0 top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 font-sans font-semibold text-on-primary text-type-caption tabular-nums leading-none ring-2 ring-surface-0"
+					className="absolute end-0 top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-eye px-1.5 font-sans font-semibold text-on-brand text-type-caption tabular-nums leading-none ring-2 ring-surface-1"
 				>
 					{count > 99 ? "99+" : count}
 				</span>

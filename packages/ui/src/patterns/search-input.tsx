@@ -43,7 +43,7 @@ export function SearchInput({
 				placeholder={placeholder}
 				aria-label={rest["aria-label"] ?? placeholder}
 				onValueChange={(next) => onValueChange(next)}
-				className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 font-sans text-ink text-type-body outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:appearance-none"
+				className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 font-sans text-ink text-type-menu outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:appearance-none"
 			/>
 			{value ? (
 				<button

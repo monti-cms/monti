@@ -20,13 +20,13 @@ export interface SegmentedControlProps {
 
 /**
  * 서로 배타적인 보기 전환(`시스템 | 밝게 | 어둡게`). Base UI RadioGroup이라 화살표 키로 옮겨 다닌다.
- * 바깥 r11 · 여백 3px → 고른 칸 r8(동심원). 고른 칸은 그림자를 지니고, 초점 고리는 outline이라 그림자와 겹치지 않는다.
+ * 툴바·액션 계열은 전부 알약(`rounded-full`) 규칙을 따른다.
  */
 export function SegmentedControl({ options, onValueChange, ...props }: SegmentedControlProps) {
 	return (
 		<RadioGroupPrimitive
 			data-slot="segmented-control"
-			className="inline-grid h-9 auto-cols-fr grid-flow-col rounded-lg bg-field p-0.75"
+			className="inline-grid h-8 auto-cols-fr grid-flow-col rounded-full bg-field p-0.75"
 			{...props}
 			onValueChange={(next) => {
 				if (typeof next === "string") onValueChange?.(next);
@@ -38,9 +38,9 @@ export function SegmentedControl({ options, onValueChange, ...props }: Segmented
 					value={option.value}
 					data-slot="segmented-control-item"
 					className={cn(
-						"inline-flex cursor-pointer items-center justify-center rounded-control-sm px-3 font-medium text-label text-type-control outline-none hover:text-ink",
+						"inline-flex cursor-pointer items-center justify-center rounded-full px-3 font-medium text-label text-type-control outline-none hover:text-ink",
 						focusRing,
-						"data-disabled:pointer-events-none data-checked:bg-segment-active data-checked:font-semibold data-checked:text-ink data-disabled:opacity-40 data-checked:shadow-1",
+						"data-disabled:pointer-events-none data-checked:bg-segment-active data-checked:font-semibold data-checked:text-ink data-disabled:opacity-40",
 					)}
 				>
 					{option.label}

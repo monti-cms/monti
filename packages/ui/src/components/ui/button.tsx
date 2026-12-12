@@ -22,13 +22,13 @@ export const buttonVariants = cva(
 				primary: "bg-primary text-on-primary hover:bg-primary-hover aria-expanded:bg-primary-hover",
 				secondary: "bg-button text-ink hover:bg-button-hover aria-expanded:bg-button-hover",
 				quiet: "bg-transparent text-ink hover:bg-hover aria-expanded:bg-hover",
-				danger: "bg-error/14 text-error hover:bg-error/20 dark:bg-error/18 dark:hover:bg-error/26",
+				danger: "bg-danger text-on-brand hover:bg-danger-hover aria-expanded:bg-danger-hover",
 			},
 			size: {
-				xs: "h-6 rounded-sm px-2 text-type-label",
-				sm: "h-7 rounded-control-sm px-2.5 text-type-chip",
-				md: "h-8 rounded-md px-3 text-type-control",
-				lg: "h-9 rounded-lg px-3.5 text-type-body",
+				xs: "h-6 rounded-full px-2.5 text-type-label",
+				sm: "h-7 rounded-full px-3 text-type-chip",
+				md: "h-8 rounded-full px-3.5 text-type-control",
+				lg: "h-9 rounded-full px-4 text-type-body",
 			},
 			iconOnly: {
 				true: "px-0",

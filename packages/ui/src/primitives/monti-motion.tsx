@@ -67,12 +67,15 @@ const FILES: Record<Variant, Record<MontiMotionState, Loader>> = {
 	},
 };
 
-/** Lottie 원본의 Monti 몸·눈꺼풀 색(`#F53836`)을 `--monti-primary`로 바꿔 사이트 커스텀 색을 그대로 따르게 한다. */
-const LOTTIE_PRIMARY = "[&_path[fill='rgb(245,56,54)']]:fill-primary";
+/** Lottie 원본의 Monti 몸·눈꺼풀(`#F53836`)은 `--monti-brand-eye`, 연필 끝/손(`#22232B`)은 `--monti-brand-tip`(다크 흰색)으로 바꾼다. */
+const LOTTIE_PRIMARY = "[&_path[fill='rgb(245,56,54)']]:fill-brand-eye [&_path[fill='rgb(34,35,43)']]:fill-brand-tip";
 
 function bindPrimaryFill(host: HTMLElement) {
 	for (const path of host.querySelectorAll('path[fill="rgb(245,56,54)"], path[fill="#f53836"], path[fill="#F53836"]')) {
-		path.setAttribute("fill", "var(--monti-primary)");
+		path.setAttribute("fill", "var(--monti-brand-eye)");
+	}
+	for (const path of host.querySelectorAll('path[fill="rgb(34,35,43)"], path[fill="#22232b"], path[fill="#22232B"]')) {
+		path.setAttribute("fill", "var(--monti-brand-tip)");
 	}
 }
 /**
@@ -203,7 +206,7 @@ export function MontiMotion({
 			className={cn(
 				"relative inline-flex flex-none items-center justify-center",
 				BOX[variant][size],
-				variant === "eyes" && "overflow-hidden rounded-full bg-primary",
+				variant === "eyes" && "overflow-hidden rounded-full bg-brand-eye",
 			)}
 		>
 			{drawn ? null : variant === "eyes" ? <StillEyes size={size} /> : <MontiLogo size={size} />}
@@ -229,7 +232,7 @@ export function ThinkingIndicator({ label }: ThinkingIndicatorProps) {
 			{/* 눈 Lottie의 눈꺼풀도 `--monti-primary`로 묶여 있어 사이트가 색을 바꿔도 깜빡임 경계가 생기지 않는다. */}
 			<span
 				aria-hidden="true"
-				className="relative inline-flex h-4.75 w-6.5 flex-none overflow-hidden rounded-full bg-primary"
+				className="relative inline-flex h-4.75 w-6.5 flex-none overflow-hidden rounded-full bg-brand-eye"
 			>
 				<span className="absolute top-1/2 left-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2">
 					{drawn ? null : <StillEyes size="md" />}

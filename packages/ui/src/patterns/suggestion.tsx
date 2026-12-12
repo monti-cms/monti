@@ -35,7 +35,7 @@ export function SuggestedText({ number, before, text, active = false, onOpen, re
 				aria-label={`제안 ${number} 보기`}
 				aria-expanded={active}
 				onClick={onOpen}
-				className={`cursor-pointer rounded-xs text-primary text-type-label before:absolute before:-inset-2 before:content-[''] ${focusRing}`}
+				className={`cursor-pointer rounded-xs text-ai-text text-type-label before:absolute before:-inset-2 before:content-[''] ${focusRing}`}
 			>
 				{number}
 			</button>
@@ -47,7 +47,7 @@ export function SuggestedText({ number, before, text, active = false, onOpen, re
 			{insertOnly ? marker : null}
 			{before === undefined ? null : <del className="text-muted line-through">{before}</del>}
 			{text === undefined ? null : (
-				<ins className="in-data-active:bg-primary-soft text-ink no-underline">
+				<ins className="in-data-active:bg-brand-soft text-ink no-underline">
 					<button
 						type="button"
 						onClick={onOpen}

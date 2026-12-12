@@ -46,4 +46,4 @@ export {
 	type SegmentedOption,
 } from "./primitives/segmented-control.tsx";
 export { SplitButton, type SplitButtonProps } from "./primitives/split-button.tsx";
-export { type PublishStatus, StatusDot, type StatusDotProps } from "./primitives/status-dot.tsx";
+export { type PublishStatus, StatusDot, type StatusDotProps, type StatusDotValue } from "./primitives/status-dot.tsx";

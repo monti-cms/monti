@@ -29,13 +29,13 @@ export function Radio({ label, ai, id, ...props }: RadioProps) {
 				className={cn(
 					"group/radio-group-item peer relative flex aspect-square size-4.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-control-ring bg-field outline-none after:absolute after:-inset-x-3 after:-inset-y-2",
 					focusRing,
-					"aria-invalid:border-error data-ai:data-checked:border-primary data-disabled:cursor-not-allowed data-checked:border-ink",
+					"aria-invalid:border-error data-ai:data-checked:border-brand-eye data-disabled:cursor-not-allowed data-checked:border-ink",
 				)}
 				{...props}
 			>
 				<RadioPrimitive.Indicator
 					data-slot="radio-group-indicator"
-					className="flex size-2 items-center justify-center rounded-full bg-ink group-data-ai/radio-group-item:bg-primary"
+					className="flex size-2 items-center justify-center rounded-full bg-ink group-data-ai/radio-group-item:bg-brand-eye"
 				/>
 			</RadioPrimitive.Root>
 			{label}

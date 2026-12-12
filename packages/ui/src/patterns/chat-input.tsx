@@ -12,7 +12,7 @@ const GROUP_RING =
 
 /** 칸 안의 둥근 버튼. 고리 대신 바탕으로 초점을 알린다. */
 const GROUP_BUTTON =
-	"inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md outline-none transition-colors disabled:pointer-events-none disabled:opacity-40";
+	"inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none transition-colors disabled:pointer-events-none disabled:opacity-40";
 
 export interface ChatInputProps {
 	/** 바깥에서 글을 쥘 때. 없으면 칸이 스스로 쥐고, 보낸 뒤 비운다. */
@@ -101,7 +101,7 @@ export function ChatInput({
 				{attachments ? (
 					<div
 						data-slot="chat-input-attachments"
-						className="flex min-w-0 gap-2 overflow-x-auto px-2.5 pt-2.5 [scrollbar-width:none] *:flex-none"
+						className="flex min-w-0 gap-2 overflow-x-auto px-4 pt-3 [scrollbar-width:none] *:flex-none"
 					>
 						{attachments}
 					</div>
@@ -109,7 +109,7 @@ export function ChatInput({
 				{context ? (
 					<div
 						data-slot="chat-input-context"
-						className="flex min-w-0 items-center gap-1.5 px-3 pt-2.5 text-muted text-type-caption"
+						className="flex min-w-0 items-center gap-1.5 px-4 pt-3 text-muted text-type-caption"
 					>
 						{typeof context === "string" ? (
 							<>
@@ -130,9 +130,13 @@ export function ChatInput({
 					rows={1}
 					onChange={(event) => change(event.target.value)}
 					onKeyDown={onKeyDown}
-					className="field-sizing-content max-h-48 min-h-14 w-full min-w-0 resize-none bg-transparent px-3 pt-2 pb-1 text-ink text-type-body outline-none placeholder:font-semibold placeholder:text-muted disabled:cursor-not-allowed"
+					className="field-sizing-content max-h-48 min-h-14 w-full min-w-0 resize-none bg-transparent px-4 pt-3.5 pb-1.5 text-ink text-type-body outline-none placeholder:font-normal placeholder:text-muted disabled:cursor-not-allowed"
 				/>
-				<div data-slot="input-group-addon" data-align="block-end" className="flex w-full items-center gap-2 px-2 pb-2">
+				<div
+					data-slot="input-group-addon"
+					data-align="block-end"
+					className="flex w-full items-center gap-2 px-3 pt-1 pb-3"
+				>
 					<div data-slot="chat-input-toolbar" className="flex min-w-0 flex-1 items-center gap-1">
 						{toolbar}
 					</div>
@@ -153,7 +157,7 @@ export function ChatInput({
 								data-slot="input-group-button"
 								aria-label={stopLabel}
 								onClick={onStop}
-								className={`${GROUP_BUTTON} bg-ink text-surface-0 hover:opacity-85 focus-visible:opacity-85`}
+								className={`${GROUP_BUTTON} bg-ink text-on-primary hover:opacity-85 focus-visible:opacity-85`}
 							>
 								<Square className="size-3.5 fill-current" aria-hidden="true" />
 							</button>
