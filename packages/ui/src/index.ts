@@ -48,6 +48,18 @@ export { InlineDiff, type InlineDiffProps, type InlineDiffStatus } from "./patte
 export { LocaleBadge, type LocaleBadgeProps } from "./patterns/locale-badge.tsx";
 export { MontiLauncher, type MontiLauncherProps } from "./patterns/monti-launcher.tsx";
 export { MontiPet, type MontiPetProps } from "./patterns/monti-pet.tsx";
+export {
+	PageFooter,
+	type PageFooterProps,
+	PageHeader,
+	type PageHeaderProps,
+	PageSection,
+	type PageSectionProps,
+	PageShell,
+	type PageShellProps,
+	WorkspaceShell,
+	type WorkspaceShellProps,
+} from "./patterns/page-shell.tsx";
 export { SearchInput, type SearchInputProps } from "./patterns/search-input.tsx";
 export {
 	Sidebar,

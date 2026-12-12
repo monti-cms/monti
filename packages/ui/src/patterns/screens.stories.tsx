@@ -34,6 +34,7 @@ import { FloatingPanel } from "./floating-panel.tsx";
 import { InlineDiff } from "./inline-diff.tsx";
 import { LocaleBadge } from "./locale-badge.tsx";
 import { MontiLauncher } from "./monti-launcher.tsx";
+import { PageFooter, PageHeader, PageSection, PageShell, WorkspaceShell } from "./page-shell.tsx";
 import { SearchInput } from "./search-input.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
@@ -267,18 +268,9 @@ function PostRow({ row, picked, onPick }: { row: Row; picked: boolean; onPick: (
 	);
 }
 
-/** 화면 바깥 틀: 왼쪽 작업 칸(목록 · 설정 · 편집)과, 열려 있으면 오른쪽 끝에 붙는 Monti AI 칸. AI 칸은 화면을 옮겨도 그대로 남는다. */
+/** 화면 바깥 틀: 왼쪽 작업 칸(목록 · 설정 · 편집)과, 열려 있으면 오른쪽 끝에 붙는 Monti AI 칸. */
 function Workspace({ ai, children }: { ai: { open: boolean; close: () => void }; children: ReactNode }) {
-	return (
-		<div className="flex h-screen min-h-190 bg-surface-0 font-sans text-ink">
-			<div className="flex min-w-0 flex-1 flex-col overflow-hidden">{children}</div>
-			{ai.open ? (
-				<div className="h-full flex-none py-3 pe-3">
-					<DemoAiPanel onClose={ai.close} />
-				</div>
-			) : null}
-		</div>
-	);
+	return <WorkspaceShell aiPanel={ai.open ? <DemoAiPanel onClose={ai.close} /> : undefined}>{children}</WorkspaceShell>;
 }
 
 /** 오른쪽 끝 Monti AI 대화 패널. */
@@ -335,25 +327,6 @@ function useAi(start: boolean) {
 	return { open, toggle: () => setOpen((on) => !on), close: () => setOpen(false) };
 }
 
-/** 사이드바와 본문 칸. 사이드바는 화면 높이를 다 쓰고, 본문은 제 안에서 스크롤한다. */
-function Shell({ active, children }: { active: "posts" | "settings"; children: ReactNode }) {
-	return (
-		<div className="flex h-full gap-3 p-3">
-			<DemoSidebar active={active} />
-			<main className="relative flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-8 pt-6">{children}</main>
-		</div>
-	);
-}
-
-function PageHead({ title, children }: { title: ReactNode; children: ReactNode }) {
-	return (
-		<header className="flex items-center justify-between gap-4">
-			<h1 className="m-0 flex items-baseline gap-3 text-type-title">{title}</h1>
-			<div className="flex items-center gap-3">{children}</div>
-		</header>
-	);
-}
-
 function ListScreen() {
 	const ai = useAi(false);
 	const [picked, setPicked] = useState<ReadonlySet<string>>(new Set(PICKED));
@@ -368,92 +341,90 @@ function ListScreen() {
 	const all = picked.size === ROWS.length;
 	return (
 		<Workspace ai={ai}>
-			<Shell active="posts">
-				<PageHead
-					title={
-						<>
-							글 <span className="text-muted text-type-body">16편</span>
-						</>
-					}
-				>
-					<div className="w-60">
-						<SearchInput size="lg" value={query} onValueChange={setQuery} placeholder="제목 · 주소로 찾기" />
-					</div>
-					<SplitButton menuLabel="더 많은 만들기 방법" menu={<MenuItem>템플릿으로 시작하기</MenuItem>}>
-						<Icon icon={Plus} />새 글
-					</SplitButton>
-					<Divider />
-					<Launcher ai={ai} badgeCount={1} />
-				</PageHead>
-				<div className="pb-14">
-					<Table>
-						<TableHeader>
-							<TableRow>
-								<TableHead compact>
-									<Checkbox
-										aria-label="모두 고르기"
-										checked={all}
-										indeterminate={picked.size > 0 && !all}
-										onCheckedChange={(on) => setPicked(new Set(on ? ROWS.map((row) => row.slug) : []))}
-									/>
-								</TableHead>
-								<TableHead grow>제목</TableHead>
-								<TableHead>태그</TableHead>
-								<TableHead>글쓴이</TableHead>
-								<TableHead>언어</TableHead>
-								<TableHead>
-									<span className="inline-flex items-center gap-1">
-										<Icon icon={ArrowDown} size="sm" />
-										수정한 날
-									</span>
-								</TableHead>
-								<TableHead compact>
-									<Button variant="quiet" size="sm" iconOnly aria-label="열 더하기">
-										<Icon icon={Plus} />
-									</Button>
-								</TableHead>
-							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{["소식", "안내"].map((name) => (
-								<TableRow key={name}>
-									<TableCell compact />
-									<TableCell colSpan={6}>
-										<strong className="flex items-center gap-2 font-semibold">
-											<Icon icon={Folder} />
-											{name}
-										</strong>
-									</TableCell>
-								</TableRow>
-							))}
-							{ROWS.map((row) => (
-								<PostRow key={row.slug} row={row} picked={picked.has(row.slug)} onPick={(on) => pick(row.slug, on)} />
-							))}
-						</TableBody>
-					</Table>
-				</div>
-				<footer className="flex items-center gap-3 pb-6 text-label text-type-label">
-					<span>1–16 / 16편</span>
-					<Button variant="quiet" size="sm">
-						25개씩 <Icon icon={ChevronDown} size="sm" />
-					</Button>
-				</footer>
-				<div className="pointer-events-none sticky bottom-6 -mt-14 flex justify-center *:pointer-events-auto">
+			<PageShell
+				sidebar={<DemoSidebar active="posts" />}
+				header={
+					<PageHeader
+						title="글"
+						meta="16편"
+						actions={
+							<>
+								<div className="w-60">
+									<SearchInput size="lg" value={query} onValueChange={setQuery} placeholder="제목 · 주소로 찾기" />
+								</div>
+								<SplitButton menuLabel="더 많은 만들기 방법" menu={<MenuItem>템플릿으로 시작하기</MenuItem>}>
+									<Icon icon={Plus} />새 글
+								</SplitButton>
+							</>
+						}
+						trailing={<Launcher ai={ai} badgeCount={1} />}
+					/>
+				}
+				footer={
+					<PageFooter
+						start={
+							<>
+								<span>1–16 / 16편</span>
+								<Button variant="quiet" size="sm">
+									25개씩 <Icon icon={ChevronDown} size="sm" />
+								</Button>
+							</>
+						}
+					/>
+				}
+				floatingBar={
 					<BulkActionBar count={picked.size} onClear={() => setPicked(new Set())}>
 						<DemoBulkActions />
 					</BulkActionBar>
-				</div>
-			</Shell>
+				}
+			>
+				<Table>
+					<TableHeader>
+						<TableRow>
+							<TableHead compact>
+								<Checkbox
+									aria-label="모두 고르기"
+									checked={all}
+									indeterminate={picked.size > 0 && !all}
+									onCheckedChange={(on) => setPicked(new Set(on ? ROWS.map((row) => row.slug) : []))}
+								/>
+							</TableHead>
+							<TableHead grow>제목</TableHead>
+							<TableHead>태그</TableHead>
+							<TableHead>글쓴이</TableHead>
+							<TableHead>언어</TableHead>
+							<TableHead>
+								<span className="inline-flex items-center gap-1">
+									<Icon icon={ArrowDown} size="sm" />
+									수정한 날
+								</span>
+							</TableHead>
+							<TableHead compact>
+								<Button variant="quiet" size="sm" iconOnly aria-label="열 더하기">
+									<Icon icon={Plus} />
+								</Button>
+							</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{["소식", "안내"].map((name) => (
+							<TableRow key={name}>
+								<TableCell compact />
+								<TableCell colSpan={6}>
+									<strong className="flex items-center gap-2 font-semibold">
+										<Icon icon={Folder} />
+										{name}
+									</strong>
+								</TableCell>
+							</TableRow>
+						))}
+						{ROWS.map((row) => (
+							<PostRow key={row.slug} row={row} picked={picked.has(row.slug)} onPick={(on) => pick(row.slug, on)} />
+						))}
+					</TableBody>
+				</Table>
+			</PageShell>
 		</Workspace>
-	);
-}
-
-function Section({ title, children }: { title: ReactNode; children: ReactNode }) {
-	return (
-		<section className="flex flex-col gap-3">
-			<h2 className="m-0 text-type-heading">{title}</h2>
-			{children}
-		</section>
 	);
 }
 
@@ -461,55 +432,64 @@ function SettingsScreen() {
 	const ai = useAi(false);
 	return (
 		<Workspace ai={ai}>
-			<Shell active="settings">
-				<PageHead title="설정">
-					<span className="text-muted text-type-body">변경 사항 1</span>
-					<Button variant="quiet">모두 되돌리기</Button>
-					<Button variant="primary" size="lg">
-						저장하고 적용
-					</Button>
-					<Divider />
-					<Launcher ai={ai} />
-				</PageHead>
-				<Tabs defaultValue="site">
-					<TabList>
-						<Tab value="site">사이트</Tab>
-						<Tab value="locale">언어</Tab>
-						<Tab value="collection">컬렉션</Tab>
-						<Tab value="admin">관리자</Tab>
-					</TabList>
-				</Tabs>
-				<div className="flex max-w-160 flex-col gap-8 pt-4">
-					<Section title="이름">
-						<Field label="사이트 이름">
-							<Input size="lg" ai defaultValue="example.dev" />
-						</Field>
-					</Section>
-					<Section title="글 쓰는 방식">
-						<Field label="말투와 규칙">
-							<Textarea
-								rows={4}
-								defaultValue={
-									"'~다'체로 쓴다. 한 문장은 짧게, 영어 낱말은 꼭 필요할 때만.\n코드 이름과 제품 이름은 옮기지 않고 그대로 둔다."
-								}
-							/>
-						</Field>
-					</Section>
-					<Section title="공개 주소">
-						<Field label="주소에 언어 표시">
-							<Select
-								size="lg"
-								aria-label="주소에 언어 표시"
-								defaultValue="translated"
-								options={[
-									{ value: "translated", label: "번역만" },
-									{ value: "always", label: "항상" },
-								]}
-							/>
-						</Field>
-					</Section>
-				</div>
-			</Shell>
+			<PageShell
+				sidebar={<DemoSidebar active="settings" />}
+				width="content"
+				header={
+					<PageHeader
+						title="설정"
+						actions={
+							<>
+								<span className="text-muted text-type-body">변경 사항 1</span>
+								<Button variant="quiet">모두 되돌리기</Button>
+								<Button variant="primary" size="lg">
+									저장하고 적용
+								</Button>
+							</>
+						}
+						trailing={<Launcher ai={ai} />}
+					/>
+				}
+				tabs={
+					<Tabs defaultValue="site">
+						<TabList>
+							<Tab value="site">사이트</Tab>
+							<Tab value="locale">언어</Tab>
+							<Tab value="collection">컬렉션</Tab>
+							<Tab value="admin">관리자</Tab>
+						</TabList>
+					</Tabs>
+				}
+			>
+				<PageSection title="이름">
+					<Field label="사이트 이름">
+						<Input size="lg" ai defaultValue="example.dev" />
+					</Field>
+				</PageSection>
+				<PageSection title="글 쓰는 방식">
+					<Field label="말투와 규칙">
+						<Textarea
+							rows={4}
+							defaultValue={
+								"'~다'체로 쓴다. 한 문장은 짧게, 영어 낱말은 꼭 필요할 때만.\n코드 이름과 제품 이름은 옮기지 않고 그대로 둔다."
+							}
+						/>
+					</Field>
+				</PageSection>
+				<PageSection title="공개 주소">
+					<Field label="주소에 언어 표시">
+						<Select
+							size="lg"
+							aria-label="주소에 언어 표시"
+							defaultValue="translated"
+							options={[
+								{ value: "translated", label: "번역만" },
+								{ value: "always", label: "항상" },
+							]}
+						/>
+					</Field>
+				</PageSection>
+			</PageShell>
 		</Workspace>
 	);
 }

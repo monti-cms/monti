@@ -1,0 +1,186 @@
+import type { ReactNode } from "react";
+import { cn } from "../lib/utils.ts";
+
+export interface WorkspaceShellProps {
+	/** 왼쪽 주 작업 영역(사이드바+본문 또는 편집기). */
+	children: ReactNode;
+	/** 오른쪽 끝에 붙는 Monti AI 대화 패널(열렸을 때). 화면을 옮겨도 같은 자리에 남는다. */
+	aiPanel?: ReactNode;
+}
+
+/**
+ * 어드민 최상위 2단 틀(깊이 단계 0): [왼쪽 작업 칸] + [열려 있을 때 오른쪽 끝 Monti AI 칸].
+ */
+export function WorkspaceShell({ children, aiPanel }: WorkspaceShellProps) {
+	return (
+		<div data-slot="workspace-shell" className="flex h-dvh min-h-0 bg-surface-0 font-sans text-ink">
+			<div data-slot="workspace-main" className="flex min-w-0 flex-1 flex-col overflow-hidden">
+				{children}
+			</div>
+			{aiPanel ? (
+				<div data-slot="workspace-ai" className="h-full flex-none py-3 pe-3">
+					{aiPanel}
+				</div>
+			) : null}
+		</div>
+	);
+}
+
+export interface PageShellProps {
+	/** 왼쪽 사이드바(접혔으면 생략). */
+	sidebar?: ReactNode;
+	/** 본문 폭. 목록·미디어·휴지통은 `"full"`, 설정·도구는 `"content"`(좌측 정렬 최대 640px). */
+	width?: "full" | "content";
+	/** 맨 위 PageHeader. */
+	header?: ReactNode;
+	/** 머리 바로 아래 탭 줄(설정 · 도구 등). */
+	tabs?: ReactNode;
+	/** 본문 콘텐츠(표, 그리드, 설정 섹션 등). */
+	children: ReactNode;
+	/** 본문 아래 PageFooter. */
+	footer?: ReactNode;
+	/** 본문 하단 중앙에 떠 있는 일괄 작업 막대(BulkActionBar). 있을 때 하단 여백을 자동으로 확보한다. */
+	floatingBar?: ReactNode;
+	/** 오른쪽 보조 상세 패널(FloatingPanel — 미디어 · 태그 상세 등). */
+	sidePanel?: ReactNode;
+}
+
+/**
+ * 목록 · 미디어 · 휴지통 · 도구 · 설정 화면의 공통 뼈대.
+ * 사이드바 · 보조 패널은 `p-3` 떨어져 떠 있는 L1 둥근 카드로 서고, 가운데 본문은 `surface-0` 위에서 스크롤한다.
+ */
+export function PageShell({
+	sidebar,
+	width = "full",
+	header,
+	tabs,
+	children,
+	footer,
+	floatingBar,
+	sidePanel,
+}: PageShellProps) {
+	return (
+		<div data-slot="page-shell" data-width={width} className="flex h-full min-h-0 flex-1 gap-3 p-3">
+			{sidebar}
+			<main
+				data-slot="page-shell-main"
+				className="relative flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-8 pt-6"
+			>
+				{header}
+				{tabs}
+				<div
+					data-slot="page-shell-body"
+					className={cn(
+						"min-w-0",
+						width === "content" && "flex max-w-160 flex-col gap-8 pt-4",
+						floatingBar ? "pb-14" : "pb-6",
+					)}
+				>
+					{children}
+				</div>
+				{footer}
+				{floatingBar ? (
+					<div
+						data-slot="page-shell-floating"
+						className="pointer-events-none sticky bottom-6 -mt-14 flex justify-center *:pointer-events-auto"
+					>
+						{floatingBar}
+					</div>
+				) : null}
+			</main>
+			{sidePanel}
+		</div>
+	);
+}
+
+export interface PageHeaderProps {
+	/** 사이드바가 접혔을 때 제목 맨 앞에 붙는 열기 버튼 등. */
+	beforeTitle?: ReactNode;
+	/** 화면 제목 또는 폴더 브레드크럼. */
+	title: ReactNode;
+	/** 제목 옆 보조 개수(`16편` 등). `tabular-nums`를 자동 적용한다. */
+	meta?: ReactNode;
+	/** 제목·개수 옆 보조 제어(다국어 사이트의 언어 선택기 등). */
+	leading?: ReactNode;
+	/** 오른쪽 도구(검색칸, `+ 새글` 버튼 등). */
+	actions?: ReactNode;
+	/** 오른쪽 끝 세로 구분선 뒤에 서는 전역 도구(MontiLauncher 등). */
+	trailing?: ReactNode;
+}
+
+/**
+ * 화면 맨 위 1줄 머리: 구분선 없이 여백과 타이포 위계로 본문과 나눈다.
+ */
+export function PageHeader({ beforeTitle, title, meta, leading, actions, trailing }: PageHeaderProps) {
+	return (
+		<header data-slot="page-header" className="flex flex-wrap items-center justify-between gap-4">
+			<div data-slot="page-header-start" className="flex min-w-0 flex-wrap items-center gap-3">
+				{beforeTitle}
+				<h1 data-slot="page-header-title" className="m-0 flex min-w-0 items-baseline gap-3 text-type-title">
+					<span className="truncate">{title}</span>
+					{meta === undefined ? null : (
+						<span data-slot="page-header-meta" className="shrink-0 font-normal text-muted text-type-body tabular-nums">
+							{meta}
+						</span>
+					)}
+				</h1>
+				{leading ? (
+					<div data-slot="page-header-leading" className="flex shrink-0 items-center gap-2">
+						{leading}
+					</div>
+				) : null}
+			</div>
+			{actions || trailing ? (
+				<div data-slot="page-header-actions" className="flex shrink-0 flex-wrap items-center gap-3">
+					{actions}
+					{actions && trailing ? <span aria-hidden="true" className="h-4.5 w-px flex-none bg-border" /> : null}
+					{trailing}
+				</div>
+			) : null}
+		</header>
+	);
+}
+
+export interface PageFooterProps {
+	/** 왼쪽 묶음(범위 요약 · 페이지 크기 선택기). */
+	start?: ReactNode;
+	/** 오른쪽 묶음(필터 지우기 · 이전/다음 쪽 이동). */
+	end?: ReactNode;
+}
+
+/** 본문 아래 바닥글: 왼쪽에 현재 범위와 페이지 크기, 오른쪽에 필터 초기화와 쪽 이동 도구가 선다. */
+export function PageFooter({ start, end }: PageFooterProps) {
+	return (
+		<footer
+			data-slot="page-footer"
+			className="flex flex-wrap items-center justify-between gap-4 pb-6 text-label text-type-label"
+		>
+			<div data-slot="page-footer-start" className="flex flex-wrap items-center gap-3 tabular-nums">
+				{start}
+			</div>
+			{end ? (
+				<div data-slot="page-footer-end" className="flex flex-wrap items-center gap-3">
+					{end}
+				</div>
+			) : null}
+		</footer>
+	);
+}
+
+export interface PageSectionProps {
+	/** 구역 제목(`이름`, `글 쓰는 방식`, `공개 주소` 등). */
+	title: ReactNode;
+	children: ReactNode;
+}
+
+/** 설정 · 도구 화면에서 항목들을 제목과 함께 묶는 세로 구역. */
+export function PageSection({ title, children }: PageSectionProps) {
+	return (
+		<section data-slot="page-section" className="flex flex-col gap-3">
+			<h2 data-slot="page-section-title" className="m-0 text-type-heading">
+				{title}
+			</h2>
+			{children}
+		</section>
+	);
+}
