@@ -183,42 +183,127 @@ export function createHttpHandler(monti: Monti, options?: HttpHandlerOptions): H
 
 - 오류 응답 매핑은 코어 `ErrorCode` 5종(`BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`)과 HTTP 본문 크기 초과 코드(`PAYLOAD_TOO_LARGE` → `413`)를 판별한다.
 
-## 6. 폴더 구조와 코드 규칙
+## 6. 브라우저·공용 HTTP 클라이언트 (`@monti-cms/http/client`)
+
+`@monti-cms/http/client` subpath는 3~5절의 서버 REST 규약을 그대로 소비하는 프레임워크 무관 Proxy 클라이언트를 제공한다. 브라우저 번들에 서버 코드나 `@monti-cms/core` 런타임 코드가 섞이지 않도록 `client/`는 `protocol/`만 참조하며 `@monti-cms/core`는 `import type`으로만 사용한다(`.dependency-cruiser.cjs`로 강제).
+
+### 6.1 공개 API
+
+```ts
+export type HttpFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+
+export interface HttpClientOptions {
+	/** 접두 경로 또는 베이스 URL (기본: `"/api"`). `""`·`"/"`는 루트이며 끝 슬래시는 뗀다. `?`·`#`가 포함되면 생성 시 오류를 던진다. */
+	baseUrl?: string;
+	/** 사용할 `fetch` 구현 (기본: `globalThis.fetch`). 테스트에서는 `createHttpHandler`를 감싼 메모리 `fetch`를 주입할 수 있다. */
+	fetch?: HttpFetch;
+	/** 쿠키 전송 정책 (기본: `"same-origin"`). */
+	credentials?: RequestCredentials;
+	/** 모든 요청에 붙일 기본 헤더(정적 값 또는 동기·비동기 함수). */
+	headers?: HeadersInit | (() => HeadersInit | Promise<HeadersInit>);
+}
+
+export interface HttpCallOptions {
+	/** 요청 취소 신호. 취소 시 `fetch`의 취소 오류를 그대로 전파한다. */
+	signal?: AbortSignal;
+	/** 해당 호출에만 덧붙이거나 덮어쓸 헤더(대소문자 무관 병합). */
+	headers?: HeadersInit;
+}
+
+export class HttpClientError extends Error {
+	readonly status: number;
+	readonly code: string;
+	readonly details?: unknown;
+	constructor(status: number, code: string, message: string, details?: unknown);
+}
+
+export function createHttpClient<M extends object = Monti>(options?: HttpClientOptions): HttpClient<M>;
+```
+
+- **타입 변환 (`HttpClient<M>`)**:
+  - `M`의 엔진 메서드(`spec`, `transaction`, `dryRun`, `onEvent`, `withStoredKey`)를 제외한 리소스 트리를 그대로 노출하고, 각 호출에 선택적 두 번째 인자 `HttpCallOptions`를 더한다.
+  - 반환 타입은 JSON 직렬화 결과에 맞춰 `Date`·`bigint` → `string`, 함수 속성 제거(`Jsonified<T>`)로 변환한다.
+  - 서버 쿠키 규칙에 맞춰 5개 코어 호출의 HTTP 타입을 보정한다: `session.get`·`session.delete`는 입력 생략 가능, `session.create` 반환은 `{ ok: true }`, `admin.create` 반환은 `{ id, email }`, `entries.get` 입력은 `:id` 분기만 허용.
+  - `client.dryRun`은 `M["dryRun"]`의 쓰기 전용 클라이언트 타입(`MontiWriteClient`)을 추출해 제공하며, 요청 URL에 `?dryRun=true`를 붙인다.
+  - 플러그인 Operation은 `createHttpClient<Monti & { data: DataClient }>()`처럼 타입을 합쳐 사용한다.
+
+### 6.2 요청 매핑과 직렬화 규칙
+
+런타임 `monti.spec()` 조회 없이 3절의 고정 규칙으로 메서드·경로·입력 위치를 결정한다.
+
+| 호출 이름 | 메서드 | 경로 | 입력 처리 |
+|---|---|---|---|
+| `<res>.list` | `GET` | `<base>/<res>` | 쿼리 파라미터 (본문·`Content-Type` 없음) |
+| `<res>.get` | `GET` | `id`가 있으면 `<base>/<res>/<encodeURIComponent(id)>`, 없으면 `<base>/<res>` | 경로로 뺀 `id`를 제외한 나머지를 쿼리 파라미터로 전송 |
+| `<res>.create` | `POST` | `<base>/<res>` | 전체 입력(`id` 포함)을 JSON 본문으로 전송 |
+| `<res>.update` | `PATCH` | `id`가 있으면 `<base>/<res>/<encodeURIComponent(id)>`, 없으면 `<base>/<res>` | 경로로 뺀 `id`를 제외한 나머지를 JSON 본문으로 전송 |
+| `<res>.delete` | `DELETE` | `id`가 있으면 `<base>/<res>/<encodeURIComponent(id)>`, 없으면 `<base>/<res>` | 남는 필드가 있으면 JSON 본문, 없으면 본문·`Content-Type` 없이 전송 |
+| `<res>.<action>` | `POST` | `<base>/<res>/<encodeURIComponent(action)>` | 전체 입력(`id` 포함)을 JSON 본문으로 전송 |
+
+- **경로 식별자 검증**: `get`·`update`·`delete`에서 문자열 `id`가 `""`·`"."`·`".."`이면 요청을 보내지 않고 `HttpClientError(400, "BAD_REQUEST", ...)`로 거절한다.
+- **쿼리 직렬화 제약 (`GET`)**:
+  - `undefined` 속성은 생략하고, 스칼라 `null`은 `"null"`, `boolean`·`number`·`string`은 문자열, 중첩 일반 객체는 `.` 표기, 스칼라 배열은 같은 키 반복으로 직렬화한다.
+  - 서버 역변환(`routing/input.ts`)과 의미가 어긋나는 값 — **빈 배열 `[]`**, **배열 안의 `null`·객체·중첩 배열**, **키에 `.` 포함**, **예약 키 `dryRun`**, **금지 키(`__proto__`, `constructor`, `prototype`)**, **순환 참조** — 은 요청을 보내지 않고 `HttpClientError(400, "BAD_REQUEST", ...)`로 거절한다.
+- **본문 직렬화 및 헤더 병합**:
+  - 본문을 JSON으로 직렬화할 수 없으면(순환 참조 등) 요청을 보내지 않고 `HttpClientError(400, "BAD_REQUEST", ...)`로 거절한다.
+  - 기본 `headers` → 호출별 `headers` 순으로 대소문자 무관하게 병합한다. JSON 본문을 보내는 요청에서는 클라이언트가 설정하는 `content-type: application/json`이 항상 최종 값으로 적용된다.
+- **프록시 안전성**: `then`과 `symbol` 속성 접근은 `undefined`를 돌려줘 `await client` 등이 요청으로 오동작하지 않게 한다.
+
+### 6.3 응답·오류·재시도 규칙
+
+- **성공 응답**: `204`는 본문을 읽지 않고 `undefined`를 반환하고, 그 외 `2xx`는 JSON으로 파싱해 반환한다. `2xx` 본문이 유효한 JSON이 아니면 `HttpClientError(status, "INVALID_RESPONSE", ...)`를 던진다.
+- **오류 응답 (`!response.ok`)**:
+  - 본문이 표준 `{ error: { code: string, message: string, details? } }` 모양이면 그 `code`·`message`·`details`와 HTTP `status`로 `HttpClientError`를 던진다(`details`가 없으면 `undefined`).
+  - 비-JSON(HTML 502 등), 빈 본문, 또는 표준 모양이 아닌 JSON 오류 응답은 상태 코드에 대응하는 기본 코드(`400`→`BAD_REQUEST`, `401`→`UNAUTHORIZED`, `403`→`FORBIDDEN`, `404`→`NOT_FOUND`, `405`→`METHOD_NOT_ALLOWED`, `409`→`CONFLICT`, `413`→`PAYLOAD_TOO_LARGE`, 그 외 `INTERNAL_ERROR`)로 `HttpClientError`를 던지며, 비-JSON 원문(HTML 등)은 `message`에 그대로 싣지 않는다.
+  - 어떤 오류에도 요청 본문(비밀번호 등)과 요청 헤더는 포함하지 않는다.
+- **네트워크 오류·취소·무재시도**: `fetch` 자체가 던지는 네트워크 오류(`TypeError`)나 취소 오류(`AbortError`)는 감싸지 않고 그대로 전파하며, 실패해도 자동으로 재시도하지 않는다(`fetch`는 호출당 최대 1회).
+
+## 7. 폴더 구조와 코드 규칙
 
 `core`·`cli`와 동일하게 단방향 층 구조, 함수 30줄 제한, 타입 파일 분리, 린트·가드·Stryker 규칙을 따른다.
 
 ```text
 packages/http/src/
-├── index.ts                [공개 API] createHttpHandler 및 공개 타입 export
+├── index.ts                [공개 API] createHttpHandler 및 공개 타입 export (`@monti-cms/http`)
+├── client.ts               [공개 API] createHttpClient, HttpClientError 및 공개 타입 export (`@monti-cms/http/client`)
 │
 ├── protocol/               층 0: 순수 HTTP 유틸 (다른 내부 폴더 import 금지)
 │   ├── types.ts            [타입] HttpHandler, HttpHandlerOptions, CookieOptions, HttpErrorBody
 │   ├── cookie.ts           Cookie 헤더 파싱, 옵션 검증, Set-Cookie 발급·만료 헤더 생성
 │   └── response.ts         안전 JSON 직렬화, 성공(200/201/204)·오류(400~500) Response 생성
 │
-├── routing/                층 1: spec 기반 라우트 매칭과 입력 조립 (protocol만 import 가능)
+├── routing/                층 1 (서버): spec 기반 라우트 매칭과 입력 조립 (protocol만 import 가능)
 │   ├── types.ts            [타입] RouteTable, RouteOperation, RouteMatch, ParsedInput
 │   ├── schema.ts           JSON Schema 분석(hasIdBranch, hasNoIdBranch, 속성 타입 해석)
 │   ├── match.ts            basePath·메서드·경로 세그먼트 → Operation 매칭 및 404/405 판별
 │   └── input.ts            URL 쿼리·경로 `:id`·Content-Type·JSON 본문 조립 및 dryRun 파싱
 │
-└── handler/                층 2: 요청 처리 조율 (protocol, routing 조합)
-    ├── auth.ts             세션 검증, 인증 예외 판별, 세션·관리자 쿠키 후처리
-    └── handler.ts          createHttpHandler 메인 요청 파이프라인
+├── handler/                층 2 (서버): 요청 처리 조율 (protocol, routing 조합)
+│   ├── auth.ts             세션 검증, 인증 예외 판별, 세션·관리자 쿠키 후처리
+│   └── handler.ts          createHttpHandler 메인 요청 파이프라인
+│
+└── client/                 층 1 (클라이언트): 브라우저·공용 HTTP 클라이언트 (protocol만 import 가능, core 런타임 import 금지)
+    ├── types.ts            [타입] HttpClient, HttpClientOptions, HttpCallOptions, HttpFetch, Jsonified
+    ├── error.ts            HttpClientError 클래스 및 비표준 오류 상태 코드 매핑
+    ├── request.ts          baseUrl 정규화, 경로·쿼리·JSON 본문 직렬화 및 입력 경계 검증
+    └── client.ts           createHttpClient Proxy 조립, 헤더 병합, fetch 실행 및 응답 해석
 ```
 
-- **단방향 의존**: `protocol/` → `routing/` → `handler/` → `index.ts`.
+- **단방향 의존**:
+  - 서버: `protocol/` → `routing/` → `handler/` → `index.ts`
+  - 클라이언트: `protocol/` → `client/` → `client.ts` (`client/`는 `routing/`·`handler/`·`@monti-cms/core` 런타임 값 import 금지)
 - **런타임 의존성**: `@monti-cms/core`(`peerDependencies`) 외 0개. Next·React·Admin·UI 패키지 import 금지(`biome.json` 강제).
-- **테스트**: `protocol/`·`routing/`은 순수 단위 테스트, `handler/`와 통합 테스트는 실제 PostgreSQL + `startMonti` + 표준 `new Request(...)`로 실행한다(DB 모킹 금지).
+- **테스트**: `protocol/`·`routing/`과 `client/` 단위 테스트는 순수 단위 테스트(클라이언트는 커스텀 `fetch`), `handler/`와 종단간 통합 테스트는 실제 PostgreSQL + `startMonti` + 표준 `Request`/`Response`로 실행한다(DB 모킹 금지).
 
-## 7. 작업 단계
+## 8. 작업 단계
 
 1. **기반 세팅**: `docs/refactor/http.md`, `packages/http` 뼈대(`package.json`, `tsconfig.json`, `biome.json`, `.dependency-cruiser.cjs`, `knip.jsonc`, `.jscpd.json`, `vitest.config.ts`, `stryker.config.mjs`), `commitlint.config.mjs` `"http"` 스코프, 루트 린트 연결.
 2. **1단계 (`protocol/`)**: `docs/acceptance/http/protocol.md` AC 승인 → 쿠키·안전 JSON·응답/오류 변환 구현 및 테스트.
 3. **2단계 (`routing/`)**: `docs/acceptance/http/routing.md` AC 승인 → `spec` 기반 라우트 매칭(단일 리소스·단건·다건·액션·404/405) 및 쿼리·본문·`dryRun` 입력 조립 구현 및 테스트.
 4. **3단계 (`handler/` + `index.ts` + 통합 테스트)**: `docs/acceptance/http/handler.md` AC 승인 → 실제 PostgreSQL + `startMonti` 기반 인증·쿠키·전체 리소스·플러그인 Operation·`dryRun` 실행 구현, 통합 테스트 및 Stryker 마무리.
+5. **4단계 (`client/` + `client.ts` + 종단간 테스트)**: `docs/acceptance/http/client.md` AC 승인 → `@monti-cms/http/client` subpath, `createHttpClient`·`HttpClientError` 구현, 실제 `createHttpHandler` 종단간 테스트, `README.md`·`README.ko.md` 갱신 및 Stryker 마무리.
 
-## 8. 정하지 않은 것 (추후 필요 시)
+## 9. 정하지 않은 것 (추후 필요 시)
 
 - `entries.get`의 `{ collection, locale, slug }` 조회를 HTTP 경로로 별도 노출할지(현재 사이트 서버 코드는 JS에서 `monti.entries.get`을 직접 호출하고, 관리 화면은 `:id`를 사용한다).
 - `Origin` 검증, 빈 본문 `POST`의 `Content-Type` 필수 여부, 별도 CSRF 토큰 헤더(기본은 `HttpOnly; SameSite=Lax` 쿠키 + 본문 `Content-Type: application/json` 요구로 방어).
