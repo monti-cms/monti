@@ -1,4 +1,17 @@
 export {
+	Avatar,
+	type LanguageTab,
+	LanguageTabs,
+	type LanguageTabsProps,
+	SuggestionCard,
+	type SuggestionCardProps,
+	SuggestionMark,
+	type SuggestionMarkProps,
+	type ThreadAuthor,
+	type ThreadEntry,
+	WritingColumn,
+} from "./composites/editor.tsx";
+export {
 	BulkBar,
 	type Column,
 	DataTable,
