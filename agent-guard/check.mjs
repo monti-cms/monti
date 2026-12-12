@@ -37,6 +37,7 @@ const PROTECTED_FILES = new Set([
 ]);
 const PROTECTED_PACKAGE_PATTERNS = [
 	/^packages\/[^/]+\/(?:biome-plugins|tests)\//,
+	/^packages\/[^/]+\/\.storybook\/(?:layout-lint\.ts|preview\.tsx)$/,
 	/^packages\/[^/]+\/(?:biome\.json|\.dependency-cruiser\.cjs|knip\.jsonc|\.jscpd\.json|env\.d\.ts|stryker\.config\.mjs|vitest\.config\.ts)$/,
 ];
 
@@ -166,7 +167,8 @@ const tail = (text) => text.trimEnd().split("\n").slice(-OUTPUT_TAIL_LINES).join
 /** The core's tests against the acceptance conditions (fence.mjs). Loaded when needed, so a missing TypeScript only skips the hooks. */
 async function runFence(root) {
 	const { checkFence } = await import("./fence.mjs");
-	return checkFence(root);
+	const { checkDesignLint } = await import("./design-lint.mjs");
+	return [...checkFence(root), ...checkDesignLint(root)];
 }
 
 function fenceDetail(problems) {

@@ -86,6 +86,8 @@ packages/admin/src/
 
 - **파일 길이 상한**: 프론트엔드는 한 파일 안에 하위 컴포넌트를 여러 개 쌓아 함수 길이 제한을 우회하기 쉽다. Biome `nursery/noExcessiveLinesPerFile`(`maxLines: 300`, `skipBlankLines: true`)를 `ui/src/**`와 `admin`의 전체 계층(`src/shared/**`, `src/entities/**`, `src/pages/**`, `src/app/**`)에 `error`로 적용한다(`*.stories.*`, `*.test.*`, `i18n/**`, `fixtures/**`, JSON 에셋 제외).
 - **`model/` 함수 길이 상한**: 서버와 동일하게 모든 `admin/src/**/model/**`에 Biome `complexity/noExcessiveLinesPerFunction`(`maxLines: 30`, `skipBlankLines: true`)을 적용한다.
+- **정적 디자인 린트 (`agent-guard/design-lint.mjs`)**: `theme.css`가 Tailwind 기본 팔레트·모서리·그림자를 꺼도 생값으로 우회할 수 있으므로, `packages/admin/src/` 전체에서 ① 토큰 영역 Tailwind 임의 값(`bg-[#...]`, `p-[13px]`, `text-[13px]`, `rounded-[...]`, `shadow-[...]`, `z-[...]`), ② JSX `style={{ ... }}`의 `var(--monti-*)` 외 생값, ③ 생 HTML `<button>`·`<input>`(`type="file"` 제외)·`<select>`·`<textarea>`, ④ CSS 생 색상을 AST와 CSS 스캔으로 차단한다.
+- **런타임 레이아웃 린트 (`packages/admin/.storybook/layout-lint.ts`)**: `pnpm test:stories` 실행 시 모든 `admin` 스토리 종료 직후 실제 Chromium DOM에서 가로 넘침(말줄임표·의도적 스크롤·미세 코너 배지 제외), 세로 잘림, 뷰포트 이탈, 4px 그리드 이탈(`@monti-cms/ui` 내부 `[data-slot]`만 2px·동심원 광학 보정 허용), 최소 클릭 영역(`< 24px`, `::after` · `[data-slot="touch-target"]` 투명 히트 영역 포함 측정), 여러 줄 행간 비율, 글꼴 패밀리·크기 난립, `console.error` 발생을 자동 차단한다.
 - **계층별 테스트 lint 잠금**: `packages/ui/biome.json`과 `packages/admin/biome.json`의 `style/noRestrictedImports`로 모든 테스트·스토리에서 `react-dom/server`, `react-dom/client`, `happy-dom`, `jsdom`, `@testing-library/react` `import`를 차단한다. 또한 `knip`과 Vitest `unit` 프로젝트는 `.test.ts`만 허용해 뷰 폴더에 `.test.tsx` 단위 테스트를 만드는 것을 거절한다.
 
 ### 5.4 테스트 체계 (가짜 DOM 완전 제거)
@@ -106,7 +108,7 @@ packages/admin/src/
    - 시각 · 촉감 · 레이아웃 감각은 AC 문서에 적지 않고 아래 브라우저 검수(3~4단계)에서 확인한다.
 2. **FSD 계층 구현**: `pages/<name>/{model,ui}/` 구조로 구현하고(파일 ≤300줄, `model/` 함수 ≤30줄), A 계약에 대응하는 순수 unit 테스트와 핵심 스토리만 작성한다.
 3. **별도 모델 브라우저 3단계 검수 (Evaluator)**: 자기 평가 편향을 막기 위해 구현 세션과 분리된 세션/모델이 `chrome-devtools-mcp`로 실제 화면을 띄워 조작·스크린샷 확인하며 순서대로 점검한다.
-   - **① 누락 점검 (`break-ui`)**: A의 6상태(`?delay`, `?scenario=extreme`, `failOn`), 긴 텍스트·좁은 화면 오버플로, 키보드·포커스 이동, 콘솔 오류 0 확인.
-   - **② 덜어내기**: 불필요한 카드 중첩, 과한 1px 테두리·구분선, 중복 배지, 시각적 노이즈 제거.
+   - **① 누락 점검 (`break-ui`)**: AC의 6상태(`?delay`, `?scenario=extreme`, `failOn`), 긴 텍스트·좁은 화면 오버플로, 키보드·포커스 이동, 콘솔 오류 0 확인.
+   - **② 위계 · 사용성 · 덜어내기 (`impeccable` `critique` · `distill` + 블라인드 과업 수행)**: 코드를 보지 않고 핵심 과업 2~3개를 실제 브라우저에서 직접 수행해 헛클릭·되돌아가기·멈칫한 지점을 기록하고, `critique-rubric.md`(인지 부하·닐슨 10 휴리스틱·위계)로 진단한 뒤 `distill.md`로 카드 중첩·과한 테두리·중복 배지·노이즈를 덜어낸다.
    - **③ 촉감 · 마감 (`web-design-guidelines`, `emil-design-eng`)**: 진입 100~200ms `ease-out`(고빈도 액션 모션 0), 팝오버 `scale(0.95~0.97)` + 앵커 `transform-origin`, 버튼 눌림 피드백, 숫자 `tabular-nums`, 타이포 위계, 여백·정렬, 다크모드 균형을 점검하고 `Before / After / Why` 표로 수정한다.
 4. **오너 마감 리뷰 (`agentation`)**: 소유자가 로컬 개발 서버(`pnpm --filter @monti-cms/admin dev`)에서 화면을 직접 써보며 `agentation` 툴바로 핀을 꽂아 피드백한다(`agentation-mcp` 또는 마크다운 복사). 에이전트는 핀 단위로 즉시 수정해 마감한다.

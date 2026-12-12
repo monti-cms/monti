@@ -5,7 +5,7 @@ description: Monti-specific architecture, styling, and testing rules for package
 
 # Monti Admin UI Rules
 
-Use the installed upstream skills for general patterns (`base-ui`, `shadcn`, `web-design-guidelines`, `emil-design-eng`, `break-ui`, `component-docs`, `write-stories`, `test-stories`, `ui-review`). Follow these Monti-specific constraints (`docs/refactor/admin.md` §5–§6):
+Use the installed upstream skills for general patterns (`base-ui`, `shadcn`, `web-design-guidelines`, `emil-design-eng`, `break-ui`, `impeccable`, `component-docs`, `write-stories`, `test-stories`, `ui-review`). Follow these Monti-specific constraints (`docs/refactor/admin.md` §5–§6):
 
 ## Architecture
 
@@ -19,14 +19,14 @@ Use the installed upstream skills for general patterns (`base-ui`, `shadcn`, `we
 
 ## Design, Copy & Exclusions
 
-- Style with semantic token utilities from `packages/ui/styles/theme.css` only (no raw Tailwind palettes or `#hex`). Public exports of `@monti-cms/ui` never accept external `className` or `style`.
+- Style with semantic token utilities from `packages/ui/styles/theme.css` only. `agent-guard/design-lint.mjs` blocks Tailwind arbitrary design tokens (`bg-[#...]`, `p-[13px]`, `text-[13px]`, `rounded-[...]`, `shadow-[...]`, `z-[...]`), raw JSX inline `style` values, raw HTML controls (`<button>`, `<input>` except `type="file"`, `<select>`, `<textarea>`), and raw CSS colors in `packages/admin/src/`. Public exports of `@monti-cms/ui` never accept external `className` or `style`.
 - UI copy, comments, and test titles are Korean (keep `ko.ts` and `en.ts` in lockstep). Korean IME guard: `Enter` / `/` handlers ignore `event.nativeEvent.isComposing || event.keyCode === 229`.
 - Never rebuild intentionally excluded features (`docs/refactor/admin.md`): Activity Log / 30-day time machine, separate AI Proposals inbox, editable Settings schema, Media `alt` / AI image descriptions, server-generated API keys, or left sidebar in the Entry Editor.
 
 ## Testing & Verification
 
 - **Pure logic:** `**/model/**/*.test.ts` in Vitest Node (`pnpm test`).
-- **Browser behavior & a11y:** concise Storybook stories (`*.stories.tsx`) with short deterministic `play` functions (`npx storybook tools test run --changed`, full `pnpm test:stories`). Browser-API helpers use `*.browser.test.ts` (real Chromium).
+- **Browser behavior, layout lint & a11y:** concise Storybook stories (`*.stories.tsx`) with short deterministic `play` functions (`npx storybook tools test run --changed`, full `pnpm test:stories`). Every admin story automatically runs runtime layout lint (`packages/admin/.storybook/layout-lint.ts`: overflow, vertical clip, viewport overflow, 4px page grid / 2px inside `[data-slot]`, 24px min click target including `::after`/`[data-slot="touch-target"]` hit area, tight line-height, font variance, and `console.error`). Browser-API helpers use `*.browser.test.ts` (real Chromium).
 - **No fake DOM (Biome enforced):** `happy-dom`, `jsdom`, `react-dom/server`, `react-dom/client`, and `@testing-library/react` are banned in tests and stories.
-- **Visual craft & drag feel:** follow `docs/refactor/admin.md` §6 (1-page 6-state AC → FSD build → separate-session browser 3-pass audit with `chrome-devtools-mcp`, `break-ui`, `web-design-guidelines`, `emil-design-eng` → owner `agentation` pin review) instead of writing brittle pointer-drag or `setTimeout` test scripts.
+- **Visual craft & usability:** follow `docs/refactor/admin.md` §6 (AC lock → FSD build → separate-session browser 3-pass audit with `chrome-devtools-mcp`, `break-ui`, `impeccable` `critique`/`distill` + blind task walkthrough, `web-design-guidelines`, `emil-design-eng` → owner `agentation` pin review) instead of writing brittle pointer-drag or `setTimeout` test scripts.
 - **Before handoff:** `pnpm lint && pnpm --filter @monti-cms/ui typecheck && pnpm --filter @monti-cms/ui build && pnpm --filter @monti-cms/admin typecheck && pnpm --filter @monti-cms/admin test && pnpm --filter @monti-cms/admin build && pnpm test:stories`.

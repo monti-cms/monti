@@ -116,7 +116,8 @@ function fixture(extraFiles = {}) {
 	 * has TypeScript and a `.bin` folder; the guard's own files are committed in it, so the worktree runs its own copies.
 	 */
 	f.worktree = () => {
-		for (const file of ["check.mjs", "fence.mjs"]) f.write(`agent-guard/${file}`, readFileSync(path.join(GUARD, file)));
+		for (const file of ["check.mjs", "fence.mjs", "design-lint.mjs"])
+			f.write(`agent-guard/${file}`, readFileSync(path.join(GUARD, file)));
 		f.git("add", "-A");
 		f.git("commit", "-q", "-m", "guard");
 		mkdirSync(path.join(repo, "node_modules", ".bin"), { recursive: true });
