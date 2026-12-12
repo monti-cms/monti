@@ -1,41 +1,38 @@
 /*
- * 읽기 전용 본문의 타이포(render는 스타일을 주지 않는다). 값은 모두 토큰이다: 본문은 `reading` 역할, 제목은
- * `heading` · `subheading` · `title`, 코드는 `code` 역할과 mono. 사이트의 CSS가 아니라 관리자 토큰이다.
+ * 읽기 전용 본문의 타이포(render는 스타일을 주지 않는다). 색 · 모서리 · 글꼴 · 글자 단계는 Monti 토큰(`--monti-*`)이고,
+ * 사이는 rem이다. 본문은 16px · 1.75 줄 간격, 제목은 `title` · `heading` 단계, 코드는 mono와 `control` 단계.
  */
 .ma-reading {
-	color: var(--monti-fg-default);
+	color: var(--monti-ink);
 	font-family: var(--monti-font-sans);
-	font-size: var(--monti-text-reading-size);
-	line-height: var(--monti-text-reading-line);
-	font-weight: var(--monti-text-reading-weight);
-	letter-spacing: var(--monti-text-reading-tracking);
+	font-size: var(--monti-font-size-16);
+	line-height: 1.75;
+	font-weight: var(--monti-text-body-weight);
 	overflow-wrap: anywhere;
 }
 .ma-reading > * + * {
-	margin-top: var(--monti-space-16);
+	margin-top: 1rem;
 }
 .ma-reading :is(p, ul, ol, blockquote, figure, pre, table) {
-	margin-block: 0 var(--monti-space-16);
+	margin-block: 0 1rem;
 }
 .ma-reading h2 {
-	margin: var(--monti-space-32) 0 var(--monti-space-12);
-	font-size: var(--monti-text-heading-size);
-	line-height: var(--monti-text-heading-line);
-	font-weight: var(--monti-text-heading-weight);
-	letter-spacing: var(--monti-text-heading-tracking);
-}
-.ma-reading h3 {
-	margin: var(--monti-space-24) 0 var(--monti-space-8);
-	font-size: var(--monti-text-subheading-size);
-	line-height: var(--monti-text-subheading-line);
-	font-weight: var(--monti-text-subheading-weight);
-	letter-spacing: var(--monti-text-subheading-tracking);
-}
-.ma-reading :is(h4, h5, h6) {
-	margin: var(--monti-space-20) 0 var(--monti-space-8);
+	margin: 2rem 0 0.75rem;
 	font-size: var(--monti-text-title-size);
 	line-height: var(--monti-text-title-line);
 	font-weight: var(--monti-text-title-weight);
+}
+.ma-reading h3 {
+	margin: 1.5rem 0 0.5rem;
+	font-size: var(--monti-text-heading-size);
+	line-height: var(--monti-text-heading-line);
+	font-weight: var(--monti-text-heading-weight);
+}
+.ma-reading :is(h4, h5, h6) {
+	margin: 1.25rem 0 0.5rem;
+	font-size: var(--monti-text-body-size);
+	line-height: var(--monti-text-body-line);
+	font-weight: var(--monti-text-heading-weight);
 }
 .ma-reading a {
 	color: inherit;
@@ -43,40 +40,47 @@
 	text-underline-offset: 2px;
 }
 .ma-reading :is(ul, ol) {
-	padding-inline-start: var(--monti-space-24);
+	padding-inline-start: 1.5rem;
+}
+/* Tailwind preflight가 목록 표시를 지우므로 다시 건다. */
+.ma-reading ul {
+	list-style: disc;
+}
+.ma-reading ol {
+	list-style: decimal;
 }
 .ma-reading li > p {
 	margin: 0;
 }
 .ma-reading li + li {
-	margin-top: var(--monti-space-4);
+	margin-top: 0.25rem;
 }
 .ma-reading blockquote {
 	margin-inline: 0;
-	padding-inline-start: var(--monti-space-16);
-	border-inline-start: 2px solid var(--monti-border-contrast);
-	color: var(--monti-fg-muted);
+	padding-inline-start: 1rem;
+	border-inline-start: 2px solid var(--monti-border);
+	color: var(--monti-label);
 }
 .ma-reading :is(code, pre) {
 	font-family: var(--monti-font-mono);
-	font-size: var(--monti-text-code-size);
-	line-height: var(--monti-text-code-line);
+	font-size: var(--monti-text-control-size);
+	line-height: var(--monti-text-control-line);
 }
 .ma-reading :not(pre) > code {
-	padding: 0 var(--monti-space-4);
-	border-radius: var(--monti-radius-sm);
-	background: var(--monti-bg-muted);
+	padding: 0 0.25rem;
+	border-radius: var(--monti-radius-xs);
+	background: var(--monti-field);
 }
 .ma-reading pre {
 	overflow-x: auto;
-	padding: var(--monti-space-12) var(--monti-space-16);
+	padding: 0.75rem 1rem;
 	border-radius: var(--monti-radius-md);
-	background: var(--monti-bg-muted);
+	background: var(--monti-field);
 }
 .ma-reading hr {
 	border: 0;
-	border-top: 1px solid var(--monti-border-default);
-	margin-block: var(--monti-space-24);
+	border-top: 1px solid var(--monti-divider);
+	margin-block: 1.5rem;
 }
 .ma-reading figure {
 	margin-inline: 0;
@@ -88,21 +92,21 @@
 	border-radius: var(--monti-radius-md);
 }
 .ma-reading figure > p {
-	margin-top: var(--monti-space-8);
+	margin-top: 0.5rem;
 }
 .ma-reading table {
 	border-collapse: collapse;
 }
 .ma-reading :is(th, td) {
-	padding: var(--monti-space-6) var(--monti-space-12);
-	border-bottom: 1px solid var(--monti-border-default);
+	padding: 0.375rem 0.75rem;
+	border-bottom: 1px solid var(--monti-divider);
 	text-align: start;
 }
 .ma-reading [data-monti-footnotes] {
-	margin-top: var(--monti-space-32);
-	padding-top: var(--monti-space-16);
-	border-top: 1px solid var(--monti-border-default);
-	color: var(--monti-fg-muted);
-	font-size: var(--monti-text-note-size);
-	line-height: var(--monti-text-note-line);
+	margin-top: 2rem;
+	padding-top: 1rem;
+	border-top: 1px solid var(--monti-divider);
+	color: var(--monti-muted);
+	font-size: var(--monti-text-caption-size);
+	line-height: var(--monti-text-caption-line);
 }

@@ -5,12 +5,12 @@ import {
 	ChevronDown,
 	FileText,
 	Image,
+	KeyRound,
 	Search,
 	SlidersHorizontal,
 	Tag,
 	Trash2,
 	User,
-	Wrench,
 } from "lucide-react";
 import { ChatItem, ChatMessage } from "../chat-thread.tsx";
 import { CodeBlock, CodeBlockContent } from "../code-block.tsx";
@@ -71,7 +71,7 @@ export function DemoSidebarGroups({ active }: { active: Active }) {
 				<SidebarItem icon={Trash2} count={3}>
 					휴지통
 				</SidebarItem>
-				<SidebarItem icon={Wrench}>도구</SidebarItem>
+				<SidebarItem icon={KeyRound}>API 키</SidebarItem>
 				<SidebarItem icon={SlidersHorizontal} active={active === "settings"}>
 					설정
 				</SidebarItem>

@@ -22,7 +22,7 @@ import {
 	Textarea,
 } from "@monti-cms/shared-ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ArrowDown, ChevronDown, Ellipsis, Eye, Folder, Paperclip, Plus, Search, SquarePen } from "lucide-react";
+import { ArrowDown, ChevronDown, Ellipsis, Eye, Folder, PanelRight, Paperclip, Plus, SquarePen } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { AiChatPanel } from "./ai-chat-panel.tsx";
 import { BulkActionBar } from "./bulk-action-bar.tsx";
@@ -30,12 +30,17 @@ import { ChatInput } from "./chat-input.tsx";
 import { EditorTopbar } from "./editor-topbar.tsx";
 import { FloatingPanel } from "./floating-panel.tsx";
 import { InlineDiff } from "./inline-diff.tsx";
+import { focusRing } from "./lib/focus-ring.ts";
 import { LocaleBadge } from "./locale-badge.tsx";
 import { MontiLauncher } from "./monti-launcher.tsx";
+import { SearchInput } from "./search-input.tsx";
 import { DemoBulkActions, DemoConversation, DemoSidebar } from "./stories/demo.tsx";
+import { Tooltip } from "./tooltip.tsx";
 
 // 시안(목록 · 설정 · 편집)을 부품만으로 다시 세운 화면 미리보기. 다홍과 중립색의 실제 균형을 밝은/어두운 테마에서 본다.
 // 화면 하나가 문서 쪽을 덮지 않게 문서(--docs)에서는 뺀다. 목록은 shared-ui Table로 서고, 체크박스로 줄을 고른다.
+// 바깥 틀은 언제나 [왼쪽 작업 칸] + [오른쪽 Monti AI 칸(열렸을 때)]이다. 편집 화면은 목록 사이드바 없이 작업 칸을 다 쓰고,
+// 그 안에서 [본문] + [글 설정]이 서며, Monti AI를 열면 둘 다 왼쪽으로 밀린다.
 const meta: Meta = { title: "화면 미리보기", tags: ["!autodocs"], parameters: { layout: "fullscreen" } };
 export default meta;
 
@@ -262,10 +267,77 @@ function PostRow({ row, picked, onPick }: { row: Row; picked: boolean; onPick: (
 	);
 }
 
+/** 화면 바깥 틀: 왼쪽 작업 칸(목록 · 설정 · 편집)과, 열려 있으면 오른쪽 끝에 붙는 Monti AI 칸. AI 칸은 화면을 옮겨도 그대로 남는다. */
+function Workspace({ ai, children }: { ai: { open: boolean; close: () => void }; children: ReactNode }) {
+	return (
+		<div className="flex h-screen min-h-190 bg-surface-0 font-sans text-ink">
+			<div className="flex min-w-0 flex-1 flex-col overflow-hidden">{children}</div>
+			{ai.open ? (
+				<div className="h-full flex-none py-3 pe-3">
+					<DemoAiPanel onClose={ai.close} />
+				</div>
+			) : null}
+		</div>
+	);
+}
+
+/** 오른쪽 끝 Monti AI 대화 패널. */
+function DemoAiPanel({ onClose }: { onClose: () => void }) {
+	return (
+		<AiChatPanel
+			onClose={onClose}
+			thinking
+			headerActions={
+				<Button variant="quiet" size="sm" iconOnly aria-label="새 대화">
+					<Icon icon={SquarePen} />
+				</Button>
+			}
+			footer={
+				<ChatInput
+					onSubmit={() => {}}
+					streaming
+					toolbar={
+						<Button variant="quiet" size="sm" iconOnly aria-label="파일 붙이기">
+							<Icon icon={Paperclip} />
+						</Button>
+					}
+				/>
+			}
+		>
+			<DemoConversation />
+		</AiChatPanel>
+	);
+}
+
+/** Monti AI를 여닫는 눈 알약. 곁의 주요 버튼(36px)과 같은 높이다. */
+function Launcher({ ai, badgeCount }: { ai: { open: boolean; toggle: () => void }; badgeCount?: number }) {
+	return (
+		<Tooltip label="Monti AI · ⌘J">
+			<MontiLauncher
+				size="lg"
+				state={ai.open ? "thinking" : "idle"}
+				badgeCount={badgeCount}
+				active={ai.open}
+				onClick={ai.toggle}
+			/>
+		</Tooltip>
+	);
+}
+
+/** 머리 줄 끝, 주요 버튼과 Monti 알약 사이의 세로 선. */
+function Divider() {
+	return <span aria-hidden="true" className="h-4.5 w-px flex-none bg-border" />;
+}
+
+function useAi(start: boolean) {
+	const [open, setOpen] = useState(start);
+	return { open, toggle: () => setOpen((on) => !on), close: () => setOpen(false) };
+}
+
 /** 사이드바와 본문 칸. 사이드바는 화면 높이를 다 쓰고, 본문은 제 안에서 스크롤한다. */
 function Shell({ active, children }: { active: "posts" | "settings"; children: ReactNode }) {
 	return (
-		<div className="flex h-screen min-h-190 gap-3 bg-surface-0 p-3 font-sans text-ink">
+		<div className="flex h-full gap-3 p-3">
 			<DemoSidebar active={active} />
 			<main className="relative flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-8 pt-6">{children}</main>
 		</div>
@@ -282,7 +354,9 @@ function PageHead({ title, children }: { title: ReactNode; children: ReactNode }
 }
 
 function ListScreen() {
+	const ai = useAi(false);
 	const [picked, setPicked] = useState<ReadonlySet<string>>(new Set(PICKED));
+	const [query, setQuery] = useState("");
 	const pick = (slug: string, on: boolean) =>
 		setPicked((prev) => {
 			const next = new Set(prev);
@@ -292,81 +366,84 @@ function ListScreen() {
 		});
 	const all = picked.size === ROWS.length;
 	return (
-		<Shell active="posts">
-			<PageHead
-				title={
-					<>
-						글 <span className="text-muted text-type-body">16편</span>
-					</>
-				}
-			>
-				<Button variant="quiet" size="lg">
-					<Icon icon={Search} />
-					검색
-				</Button>
-				<SplitButton menuLabel="더 많은 만들기 방법" menu={<MenuItem>템플릿으로 시작하기</MenuItem>}>
-					<Icon icon={Plus} />새 글
-				</SplitButton>
-			</PageHead>
-			<div className="pb-14">
-				<Table>
-					<TableHeader>
-						<TableRow>
-							<TableHead compact>
-								<Checkbox
-									aria-label="모두 고르기"
-									checked={all}
-									indeterminate={picked.size > 0 && !all}
-									onCheckedChange={(on) => setPicked(new Set(on ? ROWS.map((row) => row.slug) : []))}
-								/>
-							</TableHead>
-							<TableHead grow>제목</TableHead>
-							<TableHead>태그</TableHead>
-							<TableHead>글쓴이</TableHead>
-							<TableHead>언어</TableHead>
-							<TableHead>
-								<span className="inline-flex items-center gap-1">
-									<Icon icon={ArrowDown} size="sm" />
-									수정한 날
-								</span>
-							</TableHead>
-							<TableHead compact>
-								<Button variant="quiet" size="sm" iconOnly aria-label="열 더하기">
-									<Icon icon={Plus} />
-								</Button>
-							</TableHead>
-						</TableRow>
-					</TableHeader>
-					<TableBody>
-						{["소식", "안내"].map((name) => (
-							<TableRow key={name}>
-								<TableCell compact />
-								<TableCell colSpan={6}>
-									<strong className="flex items-center gap-2 font-semibold">
-										<Icon icon={Folder} />
-										{name}
-									</strong>
-								</TableCell>
+		<Workspace ai={ai}>
+			<Shell active="posts">
+				<PageHead
+					title={
+						<>
+							글 <span className="text-muted text-type-body">16편</span>
+						</>
+					}
+				>
+					<div className="w-60">
+						<SearchInput size="lg" value={query} onValueChange={setQuery} placeholder="제목 · 주소로 찾기" />
+					</div>
+					<SplitButton menuLabel="더 많은 만들기 방법" menu={<MenuItem>템플릿으로 시작하기</MenuItem>}>
+						<Icon icon={Plus} />새 글
+					</SplitButton>
+					<Divider />
+					<Launcher ai={ai} badgeCount={1} />
+				</PageHead>
+				<div className="pb-14">
+					<Table>
+						<TableHeader>
+							<TableRow>
+								<TableHead compact>
+									<Checkbox
+										aria-label="모두 고르기"
+										checked={all}
+										indeterminate={picked.size > 0 && !all}
+										onCheckedChange={(on) => setPicked(new Set(on ? ROWS.map((row) => row.slug) : []))}
+									/>
+								</TableHead>
+								<TableHead grow>제목</TableHead>
+								<TableHead>태그</TableHead>
+								<TableHead>글쓴이</TableHead>
+								<TableHead>언어</TableHead>
+								<TableHead>
+									<span className="inline-flex items-center gap-1">
+										<Icon icon={ArrowDown} size="sm" />
+										수정한 날
+									</span>
+								</TableHead>
+								<TableHead compact>
+									<Button variant="quiet" size="sm" iconOnly aria-label="열 더하기">
+										<Icon icon={Plus} />
+									</Button>
+								</TableHead>
 							</TableRow>
-						))}
-						{ROWS.map((row) => (
-							<PostRow key={row.slug} row={row} picked={picked.has(row.slug)} onPick={(on) => pick(row.slug, on)} />
-						))}
-					</TableBody>
-				</Table>
-			</div>
-			<footer className="flex items-center gap-3 pb-6 text-label text-type-label">
-				<span>1–16 / 16편</span>
-				<Button variant="quiet" size="sm">
-					25개씩 <Icon icon={ChevronDown} size="sm" />
-				</Button>
-			</footer>
-			<div className="pointer-events-none sticky bottom-6 -mt-14 flex justify-center *:pointer-events-auto">
-				<BulkActionBar count={picked.size} onClear={() => setPicked(new Set())}>
-					<DemoBulkActions />
-				</BulkActionBar>
-			</div>
-		</Shell>
+						</TableHeader>
+						<TableBody>
+							{["소식", "안내"].map((name) => (
+								<TableRow key={name}>
+									<TableCell compact />
+									<TableCell colSpan={6}>
+										<strong className="flex items-center gap-2 font-semibold">
+											<Icon icon={Folder} />
+											{name}
+										</strong>
+									</TableCell>
+								</TableRow>
+							))}
+							{ROWS.map((row) => (
+								<PostRow key={row.slug} row={row} picked={picked.has(row.slug)} onPick={(on) => pick(row.slug, on)} />
+							))}
+						</TableBody>
+					</Table>
+				</div>
+				<footer className="flex items-center gap-3 pb-6 text-label text-type-label">
+					<span>1–16 / 16편</span>
+					<Button variant="quiet" size="sm">
+						25개씩 <Icon icon={ChevronDown} size="sm" />
+					</Button>
+				</footer>
+				<div className="pointer-events-none sticky bottom-6 -mt-14 flex justify-center *:pointer-events-auto">
+					<BulkActionBar count={picked.size} onClear={() => setPicked(new Set())}>
+						<DemoBulkActions />
+					</BulkActionBar>
+				</div>
+			</Shell>
+		</Workspace>
 	);
 }
 
@@ -380,61 +457,66 @@ function Section({ title, children }: { title: ReactNode; children: ReactNode })
 }
 
 function SettingsScreen() {
+	const ai = useAi(false);
 	return (
-		<Shell active="settings">
-			<PageHead title="설정">
-				<span className="text-muted text-type-body">변경 사항 1</span>
-				<Button variant="quiet">모두 되돌리기</Button>
-				<Button variant="primary" size="lg">
-					저장하고 적용
-				</Button>
-			</PageHead>
-			<Tabs defaultValue="site">
-				<TabList>
-					<Tab value="site">사이트</Tab>
-					<Tab value="locale">언어</Tab>
-					<Tab value="collection">컬렉션</Tab>
-					<Tab value="admin">관리자</Tab>
-				</TabList>
-			</Tabs>
-			<div className="flex max-w-160 flex-col gap-8 pt-4">
-				<Section title="이름">
-					<Field label="사이트 이름">
-						<Input size="lg" ai defaultValue="example.dev" />
-					</Field>
-				</Section>
-				<Section title="글 쓰는 방식">
-					<Field label="말투와 규칙">
-						<Textarea
-							rows={4}
-							defaultValue={
-								"'~다'체로 쓴다. 한 문장은 짧게, 영어 낱말은 꼭 필요할 때만.\n코드 이름과 제품 이름은 옮기지 않고 그대로 둔다."
-							}
-						/>
-					</Field>
-				</Section>
-				<Section title="공개 주소">
-					<Field label="주소에 언어 표시">
-						<Select
-							size="lg"
-							aria-label="주소에 언어 표시"
-							defaultValue="translated"
-							options={[
-								{ value: "translated", label: "번역만" },
-								{ value: "always", label: "항상" },
-							]}
-						/>
-					</Field>
-				</Section>
-			</div>
-		</Shell>
+		<Workspace ai={ai}>
+			<Shell active="settings">
+				<PageHead title="설정">
+					<span className="text-muted text-type-body">변경 사항 1</span>
+					<Button variant="quiet">모두 되돌리기</Button>
+					<Button variant="primary" size="lg">
+						저장하고 적용
+					</Button>
+					<Divider />
+					<Launcher ai={ai} />
+				</PageHead>
+				<Tabs defaultValue="site">
+					<TabList>
+						<Tab value="site">사이트</Tab>
+						<Tab value="locale">언어</Tab>
+						<Tab value="collection">컬렉션</Tab>
+						<Tab value="admin">관리자</Tab>
+					</TabList>
+				</Tabs>
+				<div className="flex max-w-160 flex-col gap-8 pt-4">
+					<Section title="이름">
+						<Field label="사이트 이름">
+							<Input size="lg" ai defaultValue="example.dev" />
+						</Field>
+					</Section>
+					<Section title="글 쓰는 방식">
+						<Field label="말투와 규칙">
+							<Textarea
+								rows={4}
+								defaultValue={
+									"'~다'체로 쓴다. 한 문장은 짧게, 영어 낱말은 꼭 필요할 때만.\n코드 이름과 제품 이름은 옮기지 않고 그대로 둔다."
+								}
+							/>
+						</Field>
+					</Section>
+					<Section title="공개 주소">
+						<Field label="주소에 언어 표시">
+							<Select
+								size="lg"
+								aria-label="주소에 언어 표시"
+								defaultValue="translated"
+								options={[
+									{ value: "translated", label: "번역만" },
+									{ value: "always", label: "항상" },
+								]}
+							/>
+						</Field>
+					</Section>
+				</div>
+			</Shell>
+		</Workspace>
 	);
 }
 
-/** 편집 화면 왼쪽의 속성 패널. AI가 채운 칸은 값 글자가 AI 색이다. */
-function PropertiesPanel() {
+/** 편집 화면 오른쪽의 글 설정 패널(따로 여닫는다). AI가 채운 칸은 값 글자가 AI 색이다. */
+function SettingsPanel({ onClose }: { onClose: () => void }) {
 	return (
-		<FloatingPanel title="속성" width="sm">
+		<FloatingPanel title="글 설정" width="sm" onClose={onClose}>
 			<div className="flex flex-col gap-4">
 				<Field label="주소">
 					<Input defaultValue="api-key" />
@@ -473,8 +555,8 @@ function EditorCanvas() {
 	const [diff, setDiff] = useState<"pending" | "applied" | "rejected">("pending");
 	return (
 		<main className="min-w-0 flex-1 overflow-y-auto rounded-2xl">
-			<article className="mx-auto flex max-w-160 flex-col gap-5 px-8 py-12 text-type-body leading-relaxed">
-				<h1 className="m-0 text-type-title">API 키 넣기</h1>
+			<article className="mx-auto flex max-w-170 flex-col gap-5 px-8 py-8 text-type-body leading-relaxed">
+				<h1 className="m-0 font-bold text-type-title">API 키 넣기</h1>
 				<p className="m-0 text-label">
 					관리 화면에서 API 키를 넣는 길을 차근차근 안내한다. 키는 처음 만들 때 한 번만 보인다. 잃어버리면 새로 만든다.
 				</p>
@@ -506,77 +588,63 @@ function EditorCanvas() {
 	);
 }
 
-function EditorScreen() {
-	const [open, setOpen] = useState(true);
+/**
+ * 켜고 끄는 머리 줄 버튼(`글 설정`). 켜진 모양은 중립 채움(selected)이다: 다홍은 주요 실행에만 쓴다.
+ * shared-ui Button은 눌린 모양을 두지 않으므로 같은 높이(36px) · 모서리 · 글자로 손수 짓는다.
+ */
+function PanelToggle({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: ReactNode }) {
 	return (
-		<div className="flex h-screen min-h-190 flex-col bg-surface-0 font-sans text-ink">
+		<button
+			type="button"
+			aria-pressed={pressed}
+			onClick={onClick}
+			className={`inline-flex h-9 flex-none cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-transparent px-3.5 font-sans font-semibold text-ink text-type-body outline-none transition-colors hover:bg-hover aria-pressed:bg-selected aria-pressed:text-ink [&_svg]:size-4 ${focusRing}`}
+		>
+			{children}
+		</button>
+	);
+}
+
+function EditorScreen() {
+	const ai = useAi(true);
+	const [settings, setSettings] = useState(true);
+	return (
+		<Workspace ai={ai}>
 			<EditorTopbar
 				onBack={() => {}}
 				title="API 키 넣기"
-				meta={
-					<>
-						<StatusDot status="changed" />
-						<Select
-							size="sm"
-							aria-label="언어"
-							defaultValue="ko"
-							options={[
-								{ value: "ko", label: "한국어" },
-								{ value: "en", label: "English" },
-							]}
-						/>
-					</>
-				}
+				meta={<StatusDot status="changed" />}
 				actions={
 					<>
-						<Button variant="quiet" size="sm">
+						<span className="text-muted text-type-caption">저장됨</span>
+						<Button variant="quiet" size="lg">
 							<Icon icon={Eye} />
 							미리보기
 						</Button>
-						<MontiLauncher
-							label="Monti"
-							size="sm"
-							shortcut={["⌘", "J"]}
-							state="thinking"
-							badgeCount={1}
-							active={open}
-							onClick={() => setOpen((on) => !on)}
-						/>
-						<Button variant="primary" size="sm">
-							발행
-						</Button>
+						<PanelToggle pressed={settings} onClick={() => setSettings((on) => !on)}>
+							<Icon icon={PanelRight} />글 설정
+						</PanelToggle>
+						<SplitButton
+							menuLabel="발행 방법 더 보기"
+							menu={
+								<>
+									<MenuItem>초안 되돌리기</MenuItem>
+									<MenuItem>충돌 비교 보기</MenuItem>
+								</>
+							}
+						>
+							발행하기
+						</SplitButton>
+						<Divider />
+						<Launcher ai={ai} badgeCount={1} />
 					</>
 				}
 			/>
 			<div className="flex min-h-0 flex-1 gap-3 p-3">
-				<PropertiesPanel />
 				<EditorCanvas />
-				{open ? (
-					<AiChatPanel
-						onClose={() => setOpen(false)}
-						thinking
-						headerActions={
-							<Button variant="quiet" size="sm" iconOnly aria-label="새 대화">
-								<Icon icon={SquarePen} />
-							</Button>
-						}
-						footer={
-							<ChatInput
-								onSubmit={() => {}}
-								streaming
-								toolbar={
-									<Button variant="quiet" size="sm" iconOnly aria-label="파일 붙이기">
-										<Icon icon={Paperclip} />
-									</Button>
-								}
-							/>
-						}
-					>
-						<DemoConversation />
-					</AiChatPanel>
-				) : null}
+				{settings ? <SettingsPanel onClose={() => setSettings(false)} /> : null}
 			</div>
-		</div>
+		</Workspace>
 	);
 }
 

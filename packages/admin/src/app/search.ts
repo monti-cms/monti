@@ -14,8 +14,8 @@ export const listSearch = z.object({
 	page: optional(z.coerce.number().int().min(1)),
 });
 
-/** `#/c/:collection/:id?locale` */
-export const entrySearch = z.object({ locale: optional(z.string().min(1)) });
+/** `#/c/:collection/:id?locale&template`. `template`은 새 글(`new`)이 시작할 템플릿 id다. */
+export const entrySearch = z.object({ locale: optional(z.string().min(1)), template: optional(z.string().min(1)) });
 
 /** `#/media?folder&file` */
 export const mediaSearch = z.object({

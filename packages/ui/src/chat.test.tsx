@@ -224,9 +224,31 @@ describe("MontiLauncher", () => {
 	it("기다리는 승인이 있을 때만 숫자 점이 선다", () => {
 		const host = mount(<MontiLauncher badgeCount={3} />);
 		expect(host.querySelector('[data-slot="monti-launcher-badge"]')?.textContent).toBe("3");
-		expect(host.querySelector("button")?.getAttribute("aria-label")).toBe("Monti AI, 3건 승인 대기");
+		expect(host.querySelector("button")?.getAttribute("aria-label")).toBe("Monti AI 열기, 3건 승인 대기");
 		const none = mount(<MontiLauncher badgeCount={0} />);
 		expect(none.querySelector('[data-slot="monti-launcher-badge"]')).toBeNull();
+	});
+
+	it("기본은 글자 · 단축키 없이 눈만 선 알약이고, 글자나 단축키를 주면 눈 옆에 그것이 선다", () => {
+		const pill = mount(<MontiLauncher size="lg" />);
+		const el = pill.querySelector("button");
+		expect(el?.getAttribute("data-shape")).toBe("pill");
+		expect(el?.getAttribute("aria-label")).toBe("Monti AI 열기");
+		expect(el?.textContent).toBe("");
+		const keysOnly = mount(<MontiLauncher shortcut={["⌘", "J"]} />);
+		expect(keysOnly.querySelector("button")?.getAttribute("data-shape")).toBe("labelled");
+		expect(keysOnly.querySelector("button")?.getAttribute("aria-label")).toBe("Monti AI 열기");
+		expect(keysOnly.querySelector('[data-slot="monti-launcher-shortcut"]')?.textContent).toBe("⌘J");
+		const labelled = mount(<MontiLauncher label="Monti" shortcut={["⌘", "J"]} />);
+		expect(labelled.querySelector("button")?.getAttribute("data-shape")).toBe("labelled");
+		expect(labelled.querySelector("button")?.textContent).toContain("Monti");
+	});
+
+	it("말풍선이 감쌀 수 있게 받은 속성을 버튼에 넘긴다", () => {
+		const host = mount(<MontiLauncher data-tooltip="yes" aria-describedby="tip" />);
+		const el = host.querySelector("button");
+		expect(el?.getAttribute("data-tooltip")).toBe("yes");
+		expect(el?.getAttribute("aria-describedby")).toBe("tip");
 	});
 });
 

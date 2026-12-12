@@ -2,7 +2,7 @@
 	"name": "@monti-cms/admin",
 	"version": "0.2.0-next.16",
 	"private": true,
-	"description": "Monti's admin screens: views built from @monti-cms/shared-ui, fed typed fixture data (types from @monti-cms/core)",
+	"description": "Monti's admin screens: views built from @monti-cms/ui and @monti-cms/shared-ui, fed typed fixture data (types from @monti-cms/core)",
 	"license": "MIT",
 	"type": "module",
 	"exports": {
@@ -28,7 +28,9 @@
 		"@monti-cms/core": "workspace:*",
 		"@monti-cms/render": "workspace:*",
 		"@monti-cms/shared-ui": "workspace:*",
+		"@monti-cms/ui": "workspace:*",
 		"@tanstack/react-router": "^1.171.0",
+		"lucide-react": "^1.90.0",
 		"zod": "^4.6.7"
 	},
 	"peerDependencies": {
@@ -37,6 +39,7 @@
 	},
 	"devDependencies": {
 		"@fontsource/ibm-plex-mono": "^5.3.0",
+		"@storybook/addon-docs": "11.0.5",
 		"@storybook/addon-themes": "11.0.5",
 		"@storybook/react-vite": "11.0.5",
 		"@tailwindcss/vite": "^4.3.3",
@@ -48,7 +51,6 @@
 		"react": "19.2.3",
 		"react-dom": "19.2.3",
 		"storybook": "11.0.5",
-		"storybook-addon-pseudo-states": "11.0.5",
 		"tailwindcss": "^4.3.3",
 		"vite": "^8.3.2",
 		"vitest": "^5.1.0"

@@ -1,6 +1,6 @@
 import type { Monti } from "@monti-cms/core";
 
-export type { Doc, ErrorCode, PublicationState } from "@monti-cms/core";
+export type { Block, Doc, ErrorCode, PublicationState } from "@monti-cms/core";
 
 /**
  * 화면이 받는 값의 타입은 core에서만 뽑는다(plan §3.4): `Monti`에서 리소스만 골라 낸 모양. 복사한 타입은 없다:

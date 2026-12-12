@@ -11,7 +11,7 @@ The AI chat parts follow the shadcn chat components (`message-scroller`, `messag
 - `CodeBlock` and its parts: code, tool output and diffs. `<CodeBlock>{string}</CodeBlock>` shows the text with a copy button.
 - `ToolApprovalCard`: a tool approval in the chat (one at once, or several with checkboxes).
 - `InlineDiff`: an AI suggestion for the open entry, shown beside the text, with a conflict strip.
-- `MontiLauncher`: the button that opens the panel, with Monti's eyes, a shortcut and a pending-approval count.
+- `MontiLauncher`: the button that opens the panel: a borderless vermilion pill with Monti's eyes (28, 32 or 36px tall, matching the button beside it) and a pending-approval count; with a `label` or `shortcut` it shows them beside the eyes instead.
 
 ```css
 /* app stylesheet: the Monti theme plus the classes these components use */

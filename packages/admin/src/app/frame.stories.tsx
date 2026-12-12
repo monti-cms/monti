@@ -1,44 +1,63 @@
-import { Box, type ScreenMode } from "@monti-cms/shared-ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
+import { conversationOf } from "../fixtures/conversation.ts";
 import { fixturesOf, SCENARIOS, type Scenario } from "../fixtures/scenarios.ts";
 import { PlaceholderView } from "../screens/placeholder/view.tsx";
+import { AiDockProvider, useAiDock } from "./ai-context.tsx";
+import { AiDock, AiLauncher } from "./ai-dock.tsx";
 import { collectionRows } from "./demo.tsx";
-import { AdminFrameView } from "./frame-view.tsx";
+import { AdminFrameView, type Place, type ScreenMode } from "./frame-view.tsx";
 
-/** 관리자 틀: 시나리오마다 사이드바(컬렉션 · 글 수 · 휴지통 수)와 아직 그리지 않은 화면의 자리. */
-function FrameStory({ scenario, rail: startRail }: { scenario: Scenario; rail: boolean }) {
+/** 바깥 틀: 왼쪽 작업 칸(사이드바 틀)과, 열려 있으면 오른쪽 끝의 Monti AI 칸. */
+function Workspace({ scenario }: { scenario: Scenario }) {
 	const fixtures = fixturesOf(scenario);
-	const [rail, setRail] = useState(startRail);
+	const ai = useAiDock();
+	const [place, setPlace] = useState<Place>({ kind: "collection", collection: "posts" });
 	const [mode, setMode] = useState<ScreenMode>("system");
 	return (
-		<Box height="screen">
-			<AdminFrameView
-				siteName={fixtures.siteName}
-				collections={collectionRows(fixtures)}
-				trashCount={fixtures.trash.length}
-				place={{ kind: "collection", collection: "posts" }}
-				rail={rail}
-				onRailChange={setRail}
-				screenMode={mode}
-				onScreenModeChange={setMode}
-			>
-				<PlaceholderView title="글" note="이 화면은 아직 그리지 않았습니다." />
-			</AdminFrameView>
-		</Box>
+		<div className="flex h-screen bg-surface-0 font-sans text-ink">
+			<div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+				<AdminFrameView
+					siteName={fixtures.siteName}
+					collections={collectionRows(fixtures)}
+					mediaCount={fixtures.media.length}
+					trashCount={fixtures.trash.length}
+					place={place}
+					onNavigate={setPlace}
+					screenMode={mode}
+					onScreenModeChange={setMode}
+				>
+					<PlaceholderView title="글" note="이 화면은 아직 그리지 않았습니다." headerEnd={<AiLauncher />} />
+				</AdminFrameView>
+			</div>
+			{ai.open ? (
+				<div className="h-full flex-none py-3 pe-3">
+					<AiDock />
+				</div>
+			) : null}
+		</div>
+	);
+}
+
+/** 관리자 틀: 시나리오마다 사이드바(컬렉션 · 폴더 · 글 수 · 휴지통 수)와 아직 그리지 않은 화면의 자리, 오른쪽 Monti AI 칸. */
+function FrameStory({ scenario, aiOpen }: { scenario: Scenario; aiOpen: boolean }) {
+	return (
+		<AiDockProvider key={`${scenario}:${aiOpen}`} script={conversationOf(scenario)} defaultOpen={aiOpen}>
+			<Workspace scenario={scenario} />
+		</AiDockProvider>
 	);
 }
 
 const meta = {
 	title: "Screens/Frame",
 	component: FrameStory,
-	args: { scenario: "default", rail: false },
+	args: { scenario: "default", aiOpen: false },
 	argTypes: { scenario: { control: "inline-radio", options: SCENARIOS } },
 } satisfies Meta<typeof FrameStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
-export const Extreme: Story = { args: { scenario: "extreme" } };
-export const Empty: Story = { args: { scenario: "empty" } };
-export const Rail: Story = { args: { rail: true } };
+export const Default: Story = { name: "기본" };
+export const AiOpen: Story = { name: "Monti AI 열림", args: { aiOpen: true } };
+export const Extreme: Story = { name: "극단", args: { scenario: "extreme" } };
+export const Empty: Story = { name: "빈 사이트", args: { scenario: "empty", aiOpen: true } };

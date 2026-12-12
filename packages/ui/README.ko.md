@@ -11,7 +11,7 @@ AI 대화 부품은 shadcn의 대화 부품(`message-scroller`, `message`, `bubb
 - `CodeBlock`과 그 조각: 코드 · 도구 출력 · 차이. `<CodeBlock>{string}</CodeBlock>`은 글자와 복사 버튼을 보인다.
 - `ToolApprovalCard`: 대화 안의 도구 승인(1건은 바로, 여러 건은 체크박스로 한꺼번에).
 - `InlineDiff`: 지금 열린 글에 대한 AI 제안을 본문 곁에 보인다. 충돌 띠가 설 수 있다.
-- `MontiLauncher`: 패널을 여닫는 버튼. Monti의 눈, 단축키, 기다리는 승인 수가 붙는다.
+- `MontiLauncher`: 패널을 여닫는 버튼. 테두리 없는 다홍 알약에 Monti의 눈만 서고(곁의 버튼과 같은 28 · 32 · 36px 높이), 기다리는 승인 수가 붙는다. `label`이나 `shortcut`을 주면 눈 옆에 그것이 선다.
 
 ```css
 /* 앱 스타일시트: Monti 테마와 이 부품들이 쓰는 클래스 */
