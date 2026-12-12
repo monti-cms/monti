@@ -444,7 +444,7 @@ it("SCH-UPD-17 값이 들어 있는 다건 관계 필드의 대상을 바꿔도 
 	});
 
 	await monti.schema.update(withContributors("members"));
-	const draft = await monti.entries.get({ id: post.id, status: "draft" });
+	const draft = await monti.entries.get({ id: post.id, draft: true });
 
 	// SCH-UPD-17.1
 	expect(draft.fields).not.toHaveProperty("contributors");

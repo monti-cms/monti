@@ -314,11 +314,11 @@ async function trashAndRestoreCover(cms: Cms, post: Post) {
 	const { id, refs } = post;
 	const fields = postFields(refs, EDITED_TITLE, CAPTION);
 	await cms.monti.trash.move({ id: refs.cover });
-	expect((await cms.monti.entries.get({ id, status: "published" })).fields).toEqual({ ...fields, cover: undefined });
-	expect((await cms.monti.entries.get({ id, status: "draft" })).fields).toEqual(fields);
+	expect((await cms.monti.entries.get({ id })).fields).toEqual({ ...fields, cover: undefined });
+	expect((await cms.monti.entries.get({ id, draft: true })).fields).toEqual(fields);
 	await expect(cms.monti.entries.publish({ id })).rejects.toMatchObject({ code: "BAD_REQUEST" });
 	await cms.monti.trash.restore({ id: refs.cover });
-	expect((await cms.monti.entries.get({ id, status: "published" })).fields).toEqual(fields);
+	expect((await cms.monti.entries.get({ id })).fields).toEqual(fields);
 	expect((await cms.monti.entries.publish({ id })).fields).toEqual(fields);
 }
 
@@ -458,7 +458,7 @@ async function evolveOnDev(dev: Stack, seeded: Seeded) {
 	const { id } = seeded.published;
 	const { memberId } = seeded;
 	expect(await dev.monti.schema.update(AFTER)).toEqual(AFTER);
-	const draft = await dev.monti.entries.get({ id, status: "draft" });
+	const draft = await dev.monti.entries.get({ id, draft: true });
 	expect(draft.fields).toEqual(CONVERTED);
 	const fields = {
 		title: "스키마 진화",
@@ -514,8 +514,8 @@ async function evolveProduction(old: Stack): Promise<Stack> {
 /** 마이그레이션 직후 기존 글: 초안과 발행본이 개발 서버와 같은 값으로 바뀌고, 발행본은 발행 시각·슬러그와 함께 남는다. */
 async function expectExistingConverted(prod: Stack, existing: Entry): Promise<Entry> {
 	const { id } = existing;
-	expect((await prod.monti.entries.get({ id, status: "draft" })).fields).toEqual(CONVERTED);
-	const published = await prod.monti.entries.get({ id, status: "published" });
+	expect((await prod.monti.entries.get({ id, draft: true })).fields).toEqual(CONVERTED);
+	const published = await prod.monti.entries.get({ id });
 	expect(published).toEqual({ ...existing, fields: CONVERTED });
 	return published;
 }
@@ -775,7 +775,7 @@ interface AuditProbe {
 async function auditPublish(event: MontiEvent, monti: Monti, published: Entry[]): Promise<void> {
 	if (event.operation !== "entries.publish") return;
 	const entry = event.output as { id: string; folder_id: string | null };
-	published.push(await entriesOf(monti).get({ id: entry.id, status: "published" }));
+	published.push(await entriesOf(monti).get({ id: entry.id }));
 	await auditOf(monti).record({ operation: event.operation, entry_id: entry.id, folder_id: entry.folder_id });
 }
 

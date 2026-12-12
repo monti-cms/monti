@@ -11,12 +11,28 @@ type Condition = RawBuilder<boolean>;
  * 고쳐졌으면 `"changed"`, 아니면 `"published"`다. 발행본을 읽을 때는 `d`가 곧 `p`라 늘 `"published"`여서, 작업본의 상태가
  * 드러나지 않는다.
  */
-export function publicationIn(states: string[]): Condition {
+function publicationIn(states: string[]): Condition {
 	return sql<boolean>`(case
 		when p.entry_id is null then 'draft'
 		when d.updated_at > p.updated_at then 'changed'
 		else 'published'
 	end) in (${sql.join(states)})`;
+}
+
+/**
+ * 발행 상태 조건. 원문 대체로 언어 `fallback`을 읽을 때는 그 언어가 기준이다: `"untranslated"`는 그 언어 사본이 없어 원문으로
+ * 대체된 행이고, 나머지 상태는 그 언어 사본이 있고 상태가 맞는 행이다. 원문 대체가 아니면(`fallback` undefined) 읽은 행의
+ * 상태로 고른다.
+ */
+export function publicationOf(states: string[], fallback: string | undefined): Condition {
+	const known = states.filter((state) => state !== "untranslated");
+	const parts: Condition[] = [];
+	if (known.length > 0) {
+		const matched = publicationIn(known);
+		parts.push(fallback === undefined ? matched : sql<boolean>`(d.locale = ${fallback} and ${matched})`);
+	}
+	if (known.length < states.length) parts.push(sql<boolean>`d.locale <> ${fallback}`);
+	return sql<boolean>`(${sql.join(parts, sql` or `)})`;
 }
 
 /** 조회하는 행과 같은 글·언어·상태의 `<collection>_rels`에서 `path` 경로의 행들. */

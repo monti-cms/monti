@@ -289,7 +289,7 @@ export function importFrom(monti: Monti, source: TransferSource, options?: Impor
 ### 4.1 `data.export` (`defineRead`)
 1. `ctx.core.schema.get()`과 `ctx.core.config.get()`으로 스키마, 사이트 이름(`config.name`), 저장소 유무(`config.storage !== undefined`)를 읽는다. `admin`·`session`·`api_keys`·`storage`·`plugins` 등 민감 정보는 절대 포함하지 않는다.
 2. `collections`를 지정하면 빈 배열·중복·스키마에 없는 컬렉션 이름을 `BAD_REQUEST`로 거절하고, 지정한 컬렉션의 폴더·템플릿·글만 수집한다. `schema` 참고 스냅샷에는 내보낸 컬렉션만 추려 담는다.
-3. 각 컬렉션의 글은 `ctx.core.entries.list({ collection, status: "draft", sort: "created_at", order: "asc", limit: 200, offset })`으로 끝까지 페이지네이션해 수집하고 `id` 기준으로 중복을 제거한다. 나머지 언어 작업본은 `ctx.core.entries.get({ id, locale, status: "draft" })`로, `state === "changed"`인 언어의 발행본은 `ctx.core.entries.get({ id, locale, status: "published" })`로 읽는다.
+3. 각 컬렉션의 글은 `ctx.core.entries.list({ collection, draft: true, sort: "created_at", order: "asc", limit: 200, offset })`으로 끝까지 페이지네이션해 수집하고 `id` 기준으로 중복을 제거한다. 나머지 언어 작업본은 `ctx.core.entries.get({ id, locale, draft: true })`로, `state === "changed"`인 언어의 발행본은 `ctx.core.entries.get({ id, locale })`로 읽는다.
 4. `includeMedia !== false`이고 `config.storage !== undefined`이면 `ctx.core.folders.list({ scope: "media" })`와 `ctx.core.media.list({ sort: "created_at", order: "asc", limit: 200, offset })`으로 끝까지 페이지네이션해 수집하고 `id` 기준으로 중복을 제거한다. 각 미디어 항목에 `url`을 담아 반환한다. `includeMedia === false`이거나 `config.storage === undefined`이면 `media: []`로 둔다(스토리지 미설정 사이트에서도 실패하지 않는다).
 5. **동시 변경 경계**: `data.export`는 공개 읽기 호출을 순차 실행한다. 다중 페이지 조회 중 첫 페이지의 `total`과 이후 페이지의 `total`이 달라지거나 수집된 고유 항목 수가 `total`과 어긋나면 조용히 누락하지 않고 `CONFLICT`로, `entries.get`이 `NOT_FOUND`를 내면 그대로 실패한다.
 

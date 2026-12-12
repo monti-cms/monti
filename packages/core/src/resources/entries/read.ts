@@ -6,6 +6,11 @@ import { decodeData, everyTarget, type Stored } from "./decode";
 import { type Row, tablesOf } from "./tables";
 import type { Entry, EntryData, PublicationState, Status } from "./types";
 
+/** 조회 입력의 `draft`가 고르는 사본: `true`면 작업본, 아니면(기본) 발행본. */
+export function copyStatus(draft: boolean | undefined): Status {
+	return draft === true ? "draft" : "published";
+}
+
 /** `entries.get`이 읽는 글: `id`와 `locale`(생략하면 원문 언어)로, 또는 컬렉션·언어·슬러그로. */
 export type EntryKey = { id: string; locale?: string } | { collection: string; locale: string; slug: string };
 
@@ -87,7 +92,7 @@ function stateOf(draft: Date, published: Date | undefined): PublicationState {
 }
 
 /**
- * 글 `entryId`의 언어별 발행 상태. 발행본(`status: "published"`)을 읽을 때는 발행된 언어만 `"published"`로 담아, 발행하지
+ * 글 `entryId`의 언어별 발행 상태. 발행본(`draft` 생략·`false`)을 읽을 때는 발행된 언어만 `"published"`로 담아, 발행하지
  * 않은 번역이나 고치는 중인 작업본을 드러내지 않는다.
  */
 function localesOf(copies: Row[], entryId: string, status: Status): Record<string, PublicationState> {

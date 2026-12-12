@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MontiError } from "../../engine/errors";
-import type { CollectionSchema, FieldSchema } from "../../engine/types";
+import type { CollectionSchema, FieldSchema, ReadContext } from "../../engine/types";
+import { rejectLocale } from "../_shared/collection";
 import { timestampInput, uuidInput } from "../_shared/input";
 import { listOf, pageShape, searchInput } from "../_shared/list";
 import { folderInput } from "./inputs";
@@ -29,8 +30,9 @@ export const listInput = z.object({
 	locale: z.string().optional(),
 	folder_id: folderInput.optional(),
 	relation: z.object({ field: z.string(), id: uuidInput }).optional(),
-	status: z.enum(["published", "draft"]).optional(),
-	publication: listOf(z.enum(["draft", "published", "changed"])).optional(),
+	fallback: z.boolean().optional(),
+	draft: z.boolean().optional(),
+	publication: listOf(z.enum(["draft", "published", "changed", "untranslated"])).optional(),
 	search: searchInput.optional(),
 	search_in: listOf(z.string()).optional(),
 	where: z.record(z.string(), fieldWhereInput).optional(),
@@ -104,6 +106,19 @@ export function sortTargetOf(scope: CollectionSchema | undefined, key: string): 
 	const target = targetOf(scope, key);
 	if (target.shape !== "one" || target.value === "uuid") throw badRequest(`정렬할 수 없는 필드다: ${key}`);
 	return target;
+}
+
+/**
+ * 원문 대체(`fallback: true`)는 스키마에 있는 `locale`과 함께, 미번역 조건(`publication`의 `"untranslated"`)은 원문 대체와
+ * 함께만 쓸 수 있다.
+ */
+export function checkFallback(ctx: ReadContext, input: ListInput): void {
+	if (input.fallback === true) {
+		if (input.locale === undefined) throw badRequest("원문 대체는 `locale`과 함께 지정해야 한다");
+		rejectLocale(ctx, input.locale);
+	} else if (input.publication?.includes("untranslated") === true) {
+		throw badRequest("`untranslated`는 `fallback: true`와 함께 지정해야 한다");
+	}
 }
 
 /**

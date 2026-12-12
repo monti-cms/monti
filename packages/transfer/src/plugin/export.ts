@@ -56,7 +56,7 @@ function copyOf(entry: Entry): ExportedCopy {
 
 async function readEntryLocale(ctx: ReadContext, source: Entry, locale: string): Promise<ExportedEntryLocale> {
 	const draftEntry =
-		locale === source.locale ? source : await ctx.core.entries.get({ id: source.id, locale, status: "draft" });
+		locale === source.locale ? source : await ctx.core.entries.get({ id: source.id, locale, draft: true });
 	const liveState = Object.hasOwn(draftEntry.locales, locale) ? draftEntry.locales[locale] : undefined;
 	if (liveState === undefined) {
 		throw new MontiError("CONFLICT", `내보내기 도중 글 "${source.id}"(${locale}) 상태가 변경되었다`);
@@ -66,7 +66,7 @@ async function readEntryLocale(ctx: ReadContext, source: Entry, locale: string):
 	if (liveState === "published" && draftEntry.published_at !== null) {
 		return { draft, published: { published_at: draftEntry.published_at.toISOString() } };
 	}
-	const pubEntry = await ctx.core.entries.get({ id: source.id, locale, status: "published" });
+	const pubEntry = await ctx.core.entries.get({ id: source.id, locale });
 	if (
 		liveState === "changed" &&
 		draftEntry.published_at !== null &&
@@ -83,7 +83,7 @@ async function readEntryLocale(ctx: ReadContext, source: Entry, locale: string):
 
 async function readEntriesOf(ctx: ReadContext, collection: string): Promise<ExportedEntry[]> {
 	const list = await pageAll((offset, limit) =>
-		ctx.core.entries.list({ collection, status: "draft", sort: "created_at", order: "asc", limit, offset }),
+		ctx.core.entries.list({ collection, draft: true, sort: "created_at", order: "asc", limit, offset }),
 	);
 	const out: ExportedEntry[] = [];
 	for (const source of list) {

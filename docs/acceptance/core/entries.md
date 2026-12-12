@@ -5,7 +5,7 @@
 | 액션 | 하는 일 | 주요 거절 |
 |---|---|---|
 | `entries.create` | 원문 언어 초안(`status: "draft"`) 생성(`slug`·`required` 빈칸 허용) 및 `media_uses` 기록 | 스키마·필드·본문·휴지통 참조 오류 `BAD_REQUEST`, 슬러그 중복(동시 생성 포함) `CONFLICT` |
-| `entries.get` · `list` | `status`(기본 `"published"` / `"draft"`) 조회. 발행본은 휴지통 참조를 `fields`에서 제외하고 초안은 원래 ID를 유지한다. `list`는 `{ items, total }` 반환과 `publication`·`search`·`search_in`·`where`·`sort`·`order`·`limit`·`offset`을 지원한다 | 없는 컬렉션·잘못된 검색/필터/정렬/페이지·컬렉션 없는 필드 지정 `BAD_REQUEST`, 미발행·휴지통·없는 언어 `NOT_FOUND` |
+| `entries.get` · `list` | `draft`(기본 `false` 발행본 / `true` 작업본) 조회. 발행본은 휴지통 참조를 `fields`에서 제외하고 초안은 원래 ID를 유지한다. `list`는 `{ items, total }` 반환과 `fallback`·`publication`·`search`·`search_in`·`where`·`sort`·`order`·`limit`·`offset`을 지원한다 | 없는 컬렉션·잘못된 `fallback`/검색/필터/정렬/페이지·컬렉션 없는 필드 지정 `BAD_REQUEST`, 미발행·휴지통·없는 언어 `NOT_FOUND` |
 | `entries.update` | 단건은 전달된 `slug`·`fields`·`body`·`folder_id`만 갱신(`slug`·`fields`·`body` 변경 시 작업본 `updated_at` 갱신, `expected_updated_at` 충돌 확인, 기존 경로의 휴지통 참조 유지 허용, 독립 필드·다언어 동시 수정 보존, 휴지통 이동과 겹쳐도 사용처 보존), 다건은 폴더 일괄 이동(폴더의 휴지통 이동이 먼저 적용되면 글은 폴더와 함께 휴지통에 들어감) | 형식·새 휴지통 참조·폴더 범위 오류 `BAD_REQUEST`, 휴지통·없는 언어 `NOT_FOUND`, 슬러그 중복·수정 시각 불일치 `CONFLICT` |
 | `entries.publish` | 초안을 발행본(`status: "published"`)으로 저장(`slug`·필수값·모든 참조 필드와 본문의 활성 상태 검사) | 빈 슬러그·필수값·휴지통 참조·사라진 분기 `BAD_REQUEST`, 휴지통·없는 언어 `NOT_FOUND`, 발행 슬러그 중복 `CONFLICT` |
 | `entries.unpublish` | 해당 언어 발행본만 삭제하고 초안과 `media_uses`는 유지(이미 미발행이어도 성공) | 휴지통·없는 언어 `NOT_FOUND` |
@@ -257,7 +257,7 @@
 <summary><strong><code>ENT-READ-3</code></strong> 초안 상태로 단건 조회하면 발행본이 있더라도 작업본을 돌려준다</summary>
 
 - **전제**: 작업본과 다른 `slug`·필드 값으로 발행본 행이 있는 활성 글이 하나 있다
-- **행동**: 해당 글의 `id`와 `status: "draft"`로 `entries.get`을 실행한다
+- **행동**: 해당 글의 `id`와 `draft: true`로 `entries.get`을 실행한다
 - **결과**:
   - `ENT-READ-3.1` 반환값의 `slug`와 `fields`가 `status = 'draft'` 작업본과 같다
   - `ENT-READ-3.2` 반환값의 `published_at`이 `status = 'published'` 행의 `published_at`과 같다
@@ -279,7 +279,7 @@
 <summary><strong><code>ENT-READ-7</code></strong> 초안 상태로 목록을 조회하면 모든 활성 글의 원문 언어 작업본을 최근 수정순으로 돌려준다</summary>
 
 - **전제**: 먼저 수정된 발행본 있는 활성 글, 나중에 수정된 미발행 활성 글, 휴지통에 들어가 있는(`trashed_at` 설정) 글이 각각 하나씩 있다
-- **행동**: `status: "draft"`로 `entries.list`를 실행한다
+- **행동**: `draft: true`로 `entries.list`를 실행한다
 - **결과**:
   - `ENT-READ-7.1` 반환값의 `items`에 `trashed_at`이 `null`인 글 두 개만 작업본 `fields`로 담기고 `total`이 `2`이다
   - `ENT-READ-7.2` 발행된 글의 `published_at`이 발행본 행의 시각이다
@@ -292,7 +292,7 @@
 <summary><strong><code>ENT-READ-8</code></strong> 컬렉션·언어·폴더를 지정하면 모두 일치하는 해당 폴더 직속 글만 돌려준다</summary>
 
 - **전제**: 대상 컬렉션과 `locale`에 속한 대상 폴더 직속 글, 그 하위 폴더의 글, `folder_id`가 `null`인 글, 다른 `locale`만 가진 글, 다른 컬렉션의 글이 각각 하나씩 있다
-- **행동**: 대상 `collection`, `locale`, 대상 폴더의 `id`인 `folder_id`, `status: "draft"`로 `entries.list`를 실행한다
+- **행동**: 대상 `collection`, `locale`, 대상 폴더의 `id`인 `folder_id`, `draft: true`로 `entries.list`를 실행한다
 - **결과**:
   - `ENT-READ-8.1` 반환값의 `items`에 조건에 모두 일치하는 대상 폴더 직속 글 하나만 있고 `total`이 `1`이다
 
@@ -302,7 +302,7 @@
 <summary><strong><code>ENT-READ-9</code></strong> 폴더를 비워 목록을 조회하면 루트 글만 돌려준다</summary>
 
 - **전제**: `folder_id`가 `null`인 글 하나와 폴더에 속한 글 하나가 있다
-- **행동**: `folder_id: null`과 `status: "draft"`로 `entries.list`를 실행한다
+- **행동**: `folder_id: null`과 `draft: true`로 `entries.list`를 실행한다
 - **결과**:
   - `ENT-READ-9.1` 반환값의 `items`에 `folder_id`가 `null`인 글 하나만 있고 `total`이 `1`이다
 
@@ -333,7 +333,7 @@
 <summary><strong><code>ENT-READ-13</code></strong> 언어를 생략해 목록을 조회하면 번역 언어가 있어도 글마다 원문 언어 한 행씩만 돌려준다</summary>
 
 - **전제**: 원문 언어(`ko`)와 번역 언어(`en`)가 모두 있는 활성 글 하나와, 원문 언어(`en`)만 있는 활성 글 하나가 있다
-- **행동**: `status: "draft"`만으로 `entries.list`를 실행한다
+- **행동**: `draft: true`만으로 `entries.list`를 실행한다
 - **결과**:
   - `ENT-READ-13.1` 반환값의 `items`에 첫 번째 글의 `"ko"` 행과 두 번째 글의 `"en"` 행 두 개만 있고 `total`이 `2`이다
 
@@ -353,7 +353,7 @@
 <summary><strong><code>ENT-READ-15</code></strong> 초안 조회에서는 휴지통에 들어간 미디어나 글을 가리키는 참조도 그대로 보인다</summary>
 
 - **전제**: 단건 `media` 필드와 다건 `relation` 필드를 가진 활성 글의 작업본이 미디어 하나와 대상 글 두 개(첫 번째 대상 글, 두 번째 대상 글)를 참조하도록 저장된 뒤, 그 미디어와 첫 번째 대상 글이 휴지통으로 이동했다
-- **행동**: 해당 글의 `id`와 `status: "draft"`로 `entries.get`을 실행한다
+- **행동**: 해당 글의 `id`와 `draft: true`로 `entries.get`을 실행한다
 - **결과**:
   - `ENT-READ-15.1` 반환값의 `fields`에서 단건 `media` 필드는 휴지통에 간 미디어의 `id`이고, 다건 `relation` 필드는 첫 번째 대상 글과 두 번째 대상 글을 원래 순서대로 담고 있다
 
@@ -363,7 +363,7 @@
 <summary><strong><code>ENT-READ-17</code></strong> 초안 단건 조회에서 글의 모든 언어 발행 상태(초안·발행됨·바뀜)를 한 번에 돌려준다</summary>
 
 - **전제**: 한 글에 세 언어가 있고, `"ko"`는 발행 뒤 그대로, `"en"`은 발행 뒤 초안을 수정한 상태, `"ja"`는 미발행 상태이다
-- **행동**: 해당 글의 `id`와 `status: "draft"`로 `entries.get`을 실행한다
+- **행동**: 해당 글의 `id`와 `draft: true`로 `entries.get`을 실행한다
 - **결과**:
   - `ENT-READ-17.1` 반환값의 `locales`가 `{ ko: "published", en: "changed", ja: "draft" }`이다
 
@@ -373,7 +373,7 @@
 <summary><strong><code>ENT-READ-26</code></strong> 초안 목록 조회에서도 각 글의 모든 언어 발행 상태를 한 번에 돌려준다</summary>
 
 - **전제**: 한 글에 세 언어가 있고, `"ko"`는 발행 뒤 그대로, `"en"`은 발행 뒤 초안을 수정한 상태, `"ja"`는 미발행 상태이다
-- **행동**: `status: "draft"`로 `entries.list`를 실행한다
+- **행동**: `draft: true`로 `entries.list`를 실행한다
 - **결과**:
   - `ENT-READ-26.1` 반환값 `items`의 해당 글 `locales`가 `{ ko: "published", en: "changed", ja: "draft" }`이다
 
@@ -383,7 +383,7 @@
 <summary><strong><code>ENT-READ-18</code></strong> 발행 상태 조건으로 해당 언어 행이 초안·발행됨·바뀜인 글만 골라 돌려준다</summary>
 
 - **전제**: 같은 컬렉션에 원문 언어가 미발행인 글, 발행 뒤 수정하지 않은 글(번역 언어는 미발행), 발행 뒤 원문 초안을 수정한 글 셋이 있다
-- **행동**: `status: "draft"`와 `publication: ["draft", "changed"]`로 `entries.list`를 실행한다
+- **행동**: `draft: true`와 `publication: ["draft", "changed"]`로 `entries.list`를 실행한다
 - **결과**:
   - `ENT-READ-18.1` 반환값의 `items`에 미발행 글과 바뀜 글 두 개만 담기고 발행 뒤 수정하지 않은 글은 빠진다
   - `ENT-READ-18.2` 반환값의 `total`이 `2`이다
@@ -394,7 +394,7 @@
 <summary><strong><code>ENT-READ-19</code></strong> 검색어를 주면 슬러그·텍스트 필드·본문 글자에서 대소문자 구분 없이 찾고 특수 기호와 블록 구조 이름을 오인하지 않는다</summary>
 
 - **전제**: `body: true`이고 텍스트 필드(`title`)와 조건부 하위 텍스트 필드(`note`)를 가진 컬렉션에 슬러그가 `"intro-guide"`이고 `title`이 `"100% 할인"`인 글, `title`이 `"1000 할인"`인 함정 글, `title`이 `"Monti CMS"`인 글, 조건부 하위 `note`가 `"Special"`인 글, 문단 본문이 서식이 나뉜 `"안녕"` + `"하세요"`인 글이 있다
-- **행동**: `status: "draft"`로 `search`에 `"100%"`, `"intro"`, `"monti"`, `"special"`, `"안녕하세요"`, `"paragraph"`를 주어 `entries.list`를 조회한다
+- **행동**: `draft: true`로 `search`에 `"100%"`, `"intro"`, `"monti"`, `"special"`, `"안녕하세요"`, `"paragraph"`를 주어 `entries.list`를 조회한다
 - **결과**:
   - `ENT-READ-19.1` `"100%"`와 `"intro"` 검색의 `items`에 각각 `"100% 할인"`·`"intro-guide"` 글 하나만 있고(`"1000 할인"` 제외) `total`이 `1`이다
   - `ENT-READ-19.2` `"monti"` 검색의 `items`에 `"Monti CMS"` 글 하나만 있고 `total`이 `1`이다
@@ -408,7 +408,7 @@
 <summary><strong><code>ENT-READ-20</code></strong> 검색 대상을 지정하면 고른 위치에서만 찾는다</summary>
 
 - **전제**: `body: true`이고 텍스트 필드(`title`)를 가진 컬렉션에 `slug`에만 `"alpha"`가 든 글, `title`에만 `"alpha"`가 든 글, `body`에만 `"alpha"`가 든 글이 있다
-- **행동**: `collection`, `status: "draft"`, `search: "alpha"`, `search_in: ["title", "body"]`로 `entries.list`를 실행한다
+- **행동**: `collection`, `draft: true`, `search: "alpha"`, `search_in: ["title", "body"]`로 `entries.list`를 실행한다
 - **결과**:
   - `ENT-READ-20.1` 반환값의 `items`에 `title`과 `body`가 일치하는 글 두 개만 담기고 `slug`만 일치하는 글은 빠진다
   - `ENT-READ-20.2` 반환값의 `total`이 `2`이다
@@ -419,7 +419,7 @@
 <summary><strong><code>ENT-READ-21</code></strong> 단건 필드의 값 일치와 여러 값 포함 조건으로 글을 걸러 돌려준다</summary>
 
 - **전제**: `select`(`category`), `boolean`(`featured`), `text`(`code`) 필드를 가진 컬렉션에 첫 번째 글(`category: "dev"`, `featured: true`, `code: "2024"`), 두 번째 글(`category: "design"`, `featured: false`, `code: "2025"`), 세 번째 글(`category: "news"`, `featured: false`, `code: "2026"`)이 있다
-- **행동**: `collection`, `status: "draft"`와 `where`로 `featured: { eq: true }`, `category: { in: ["dev", "design"] }`, `code: { eq: 2024 }` 조건을 각각 주어 `entries.list`를 조회한다
+- **행동**: `collection`, `draft: true`와 `where`로 `featured: { eq: true }`, `category: { in: ["dev", "design"] }`, `code: { eq: 2024 }` 조건을 각각 주어 `entries.list`를 조회한다
 - **결과**:
   - `ENT-READ-21.1` `featured: { eq: true }`의 `items`에 첫 번째 글 하나만 있고 `total`이 `1`이다
   - `ENT-READ-21.2` `category: { in: ["dev", "design"] }`의 `items`에 첫 번째·두 번째 글 두 개만 있고 `total`이 `2`이다
@@ -431,7 +431,7 @@
 <summary><strong><code>ENT-READ-27</code></strong> 여러 값을 고르는 필드에서 포함 조건은 지정한 값 중 하나라도 들어 있는 글을 돌려준다</summary>
 
 - **전제**: `many: true`인 `select`(`tags`)와 `relation`(`authors`) 필드를 가진 컬렉션에 첫 번째 글(`tags: ["news", "dev"]`, `authors: [저자A]`), 두 번째 글(`tags: ["design"]`, `authors: [저자B]`)이 있다
-- **행동**: `collection`, `status: "draft"`와 `where`로 `tags: { in: ["news", "ops"] }`, `authors: { in: [저자A] }` 조건을 각각 주어 `entries.list`를 조회한다
+- **행동**: `collection`, `draft: true`와 `where`로 `tags: { in: ["news", "ops"] }`, `authors: { in: [저자A] }` 조건을 각각 주어 `entries.list`를 조회한다
 - **결과**:
   - `ENT-READ-27.1` `tags: { in: ["news", "ops"] }`의 `items`에 첫 번째 글 하나만 있고 `total`이 `1`이다
   - `ENT-READ-27.2` `authors: { in: [저자A] }`의 `items`에 첫 번째 글 하나만 있고 `total`이 `1`이다
@@ -442,7 +442,7 @@
 <summary><strong><code>ENT-READ-28</code></strong> 비어 있음 조건으로 값이 없는 글이나 값이 채워진 글만 골라 돌려준다</summary>
 
 - **전제**: `text`(`summary`)와 `many: true` `relation`(`authors`) 필드를 가진 컬렉션에 첫 번째 글(`summary` 미설정, `authors` 미설정), 두 번째 글(`summary: ""`, `authors: []`), 세 번째 글(`summary: "요약"`, `authors: [저자A]`)이 있다
-- **행동**: `collection`, `status: "draft"`와 `where`로 `summary: { empty: true }`, `summary: { empty: false }`, `authors: { empty: true }` 조건을 각각 주어 `entries.list`를 조회한다
+- **행동**: `collection`, `draft: true`와 `where`로 `summary: { empty: true }`, `summary: { empty: false }`, `authors: { empty: true }` 조건을 각각 주어 `entries.list`를 조회한다
 - **결과**:
   - `ENT-READ-28.1` `summary: { empty: true }`의 `items`에 첫 번째·두 번째 글 두 개만 있고 `total`이 `2`이다
   - `ENT-READ-28.2` `summary: { empty: false }`의 `items`에 세 번째 글 하나만 있고 `total`이 `1`이다
@@ -454,7 +454,7 @@
 <summary><strong><code>ENT-READ-22</code></strong> 날짜나 숫자 범위 조건으로 경계값을 포함한 구간 안의 글만 골라 돌려준다</summary>
 
 - **전제**: `date`(`event_at`)와 `number`(`price`) 필드를 가진 컬렉션에 첫 번째 글(`event_at: "2026-01-01T00:00:00.000Z"`, `price: 10`), 두 번째 글(`event_at: "2026-06-01T00:00:00.000Z"`, `price: 20`), 세 번째 글(`event_at: "2026-12-01T00:00:00.000Z"`, `price: 30`)이 순서대로 생성·수정되어 있다
-- **행동**: `collection`, `status: "draft"`와 `where`로 `event_at: { from: "2026-01-01T00:00:00.000Z", to: "2026-06-01T00:00:00.000Z" }`, `price: { from: 20, to: 30 }`, `updated_at: { from: 두번째글.updated_at }` 조건을 각각 주어 `entries.list`를 조회한다
+- **행동**: `collection`, `draft: true`와 `where`로 `event_at: { from: "2026-01-01T00:00:00.000Z", to: "2026-06-01T00:00:00.000Z" }`, `price: { from: 20, to: 30 }`, `updated_at: { from: 두번째글.updated_at }` 조건을 각각 주어 `entries.list`를 조회한다
 - **결과**:
   - `ENT-READ-22.1` `event_at` 범위 호출의 `items`에 첫 번째·두 번째 글 두 개만 있고 `total`이 `2`이다
   - `ENT-READ-22.2` `price` 범위 호출의 `items`에 두 번째·세 번째 글 두 개만 있고 `total`이 `2`이다
@@ -477,10 +477,34 @@
 <summary><strong><code>ENT-READ-29</code></strong> 컬렉션을 생략하고 목록을 조회해도 모든 컬렉션의 글을 하나의 순서로 정렬해 페이지로 나눈다</summary>
 
 - **전제**: 두 컬렉션(`posts`, `pages`)에 `updated_at`이 서로 다른 활성 글이 각각 두 개씩(총 네 개, 수정 순으로 1·2·3·4번 글) 있다
-- **행동**: `collection` 없이 `status: "draft"`, `sort: "updated_at"`, `order: "desc"`, `limit: 2`, `offset: 1`로 `entries.list`를 실행한다
+- **행동**: `collection` 없이 `draft: true`, `sort: "updated_at"`, `order: "desc"`, `limit: 2`, `offset: 1`로 `entries.list`를 실행한다
 - **결과**:
   - `ENT-READ-29.1` 반환값의 `items`가 최근 수정순 3번·2번 글 두 개를 순서대로 담는다
   - `ENT-READ-29.2` 반환값의 `total`이 `4`이다
+
+</details>
+
+<details>
+<summary><strong><code>ENT-READ-31</code></strong> 원문 대체 옵션으로 특정 언어 목록을 조회하면 번역본이 없는 글도 원문으로 함께 돌려주고 선택된 행 기준으로 검색·필터·정렬한다</summary>
+
+- **전제**: 텍스트 필드(`title`)와 다국어(`ko`, `en`)를 가진 컬렉션에 `"ko"`(`title: "한국어 A"`)와 `"en"`(`title: "Alpha EN"`)이 모두 있는 글 A, `"ko"`(`title: "Beta 원문"`)만 있고 `"en"`이 없는 글 B가 있다
+- **행동**: `collection`, `locale: "en"`, `draft: true`, `fallback: true`로 전체 조회, `sort: "title"`, `order: "asc"`, `search: "Beta 원문"`, `search: "한국어 A"`를 각각 실행한다
+- **결과**:
+  - `ENT-READ-31.1` 전체 조회의 `items`에 글 A(`locale: "en"`, `title: "Alpha EN"`, `locales`에 `"en"` 포함)와 글 B(`locale: "ko"`, `title: "Beta 원문"`, `locales`에 `"en"` 없음)가 모두 담기고 `total`이 `2`이다
+  - `ENT-READ-31.2` `sort: "title"`, `order: "asc"` 조회의 `items`가 `"Alpha EN"`(글 A), `"Beta 원문"`(글 B) 순서이다
+  - `ENT-READ-31.3` `search: "Beta 원문"`은 글 B 하나를 돌려주고, `search: "한국어 A"`는 글 A의 선택된 `"en"` 행(`"Alpha EN"`)에 일치하지 않아 빈 목록(`total: 0`)을 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>ENT-READ-32</code></strong> 원문 대체 목록 조회에서 미번역 발행 상태 조건으로 해당 언어 번역이 없는 글만 골라 돌려준다</summary>
+
+- **전제**: 다국어(`ko`, `en`) 컬렉션에 `"en"`이 발행된 글 A, `"en"`이 초안인 글 B, `"ko"`만 초안으로 있고 `"en"`이 없는 미번역 글 C 셋이 있다
+- **행동**: `collection`, `locale: "en"`, `draft: true`, `fallback: true`와 `publication: ["untranslated"]`, `publication: ["draft", "untranslated"]`, `publication: ["draft"]`를 각각 주어 `entries.list`를 실행한다
+- **결과**:
+  - `ENT-READ-32.1` `publication: ["untranslated"]`의 `items`에 글 C(`locale: "ko"`) 하나만 담기고 `total`이 `1`이다
+  - `ENT-READ-32.2` `publication: ["draft", "untranslated"]`의 `items`에 글 B(`locale: "en"`)와 글 C(`locale: "ko"`) 두 개만 담기고 `total`이 `2`이다
+  - `ENT-READ-32.3` `publication: ["draft"]`의 `items`에 글 B(`locale: "en"`) 하나만 담기고 원문만 초안인 미번역 글 C는 빠지며 `total`이 `1`이다
 
 </details>
 
@@ -500,7 +524,7 @@
 <summary><strong><code>ENT-READ-5</code></strong> 휴지통에 있는 글은 초안 상태로도 조회할 수 없다</summary>
 
 - **전제**: 발행본 행이 있고 휴지통에 들어가 있는(`trashed_at` 설정) 글이 하나 있다
-- **행동**: 해당 글의 `id`와 `status: "draft"`로 `entries.get`을 실행한다
+- **행동**: 해당 글의 `id`와 `draft: true`로 `entries.get`을 실행한다
 - **결과**:
   - `ENT-READ-5.1` `NOT_FOUND` 오류를 던진다
 
@@ -510,7 +534,7 @@
 <summary><strong><code>ENT-READ-12</code></strong> 글에 없는 언어를 지정하면 조회할 수 없다</summary>
 
 - **전제**: 원문 언어(`ko`)만 있는 활성 글이 하나 있다
-- **행동**: 해당 글의 `id`, `locale: "en"`, `status: "draft"`로 `entries.get`을 실행한다
+- **행동**: 해당 글의 `id`, `locale: "en"`, `draft: true`로 `entries.get`을 실행한다
 - **결과**:
   - `ENT-READ-12.1` `NOT_FOUND` 오류를 던진다
 
@@ -530,7 +554,7 @@
 <summary><strong><code>ENT-READ-30</code></strong> 공개 발행본 조회에서는 미발행 번역과 수정 중인 초안 내용이 드러나지 않는다</summary>
 
 - **전제**: 텍스트 필드(`title`)를 가진 글 하나가 `"ko"`로 `title: "공개 제목"`으로 발행된 뒤 작업본 `title`을 `"비밀 초안"`으로 고쳤고, 미발행 번역 언어 `"ja"`도 추가되어 있다
-- **행동**: 기본 발행본 조회(`status` 생략)로 해당 글의 `entries.get`과 `search: "비밀"` 조건의 `entries.list`를 실행한다
+- **행동**: 기본 발행본 조회(`draft` 생략)로 해당 글의 `entries.get`과 `search: "비밀"` 조건의 `entries.list`를 실행한다
 - **결과**:
   - `ENT-READ-30.1` `entries.get` 반환값의 `locales`가 `{ ko: "published" }`뿐이고 `"ja"`나 `"changed"`가 드러나지 않는다
   - `ENT-READ-30.2` `search: "비밀"` `entries.list`의 `items`가 비어 있고 `total`이 `0`이다
@@ -559,6 +583,27 @@
   - `ENT-READ-25.1` `search_in: ["title"]` 호출은 `BAD_REQUEST` 오류를 던진다
   - `ENT-READ-25.2` `where: { title: { eq: "a" } }` 호출은 `BAD_REQUEST` 오류를 던진다
   - `ENT-READ-25.3` `sort: "title"` 호출은 `BAD_REQUEST` 오류를 던진다
+
+</details>
+
+<details>
+<summary><strong><code>ENT-READ-33</code></strong> 공개 발행본 목록에서 원문 대체를 켜도 미발행 번역 초안은 드러나지 않고 발행된 원문만 대체 반환한다</summary>
+
+- **전제**: 다국어(`ko`, `en`) 컬렉션에 `"ko"`가 발행(`title: "공개 원문"`)되고 `"en"`은 미발행 초안(`title: "비밀 영어 초안"`)인 글 A, `"ko"`와 `"en"` 모두 미발행인 글 B가 있다
+- **행동**: 기본 발행본 조회(`draft` 생략)로 `collection`, `locale: "en"`, `fallback: true` 전체 조회와 `search: "비밀"` 조회를 실행한다
+- **결과**:
+  - `ENT-READ-33.1` 전체 조회의 `items`에 글 A의 `"ko"` 발행본(`locale: "ko"`, `title: "공개 원문"`, `locales: { ko: "published" }`) 하나만 담기고 글 B는 빠지며 `total`이 `1`이다
+  - `ENT-READ-33.2` `search: "비밀"` 조회의 `items`가 비어 있고 `total`이 `0`이다
+
+</details>
+
+<details>
+<summary><strong><code>ENT-READ-34</code></strong> 언어 지정 없이 원문 대체를 켜거나 없는 언어로 대체 조회하거나 대체 옵션 없이 미번역 필터를 쓰면 거절한다</summary>
+
+- **전제**: 다국어(`ko`, `en`) 컬렉션이 있다
+- **행동**: `locale` 없이 `fallback: true`, 스키마에 없는 `locale: "xx"`와 `fallback: true`, `fallback` 없이 `locale: "en"`과 `publication: ["untranslated"]`, `locale` 없이 `publication: ["untranslated"]`로 각각 `entries.list`를 실행한다
+- **결과**:
+  - `ENT-READ-34.1` 네 호출 모두 `BAD_REQUEST` 오류를 던진다
 
 </details>
 
@@ -897,7 +942,7 @@
 - **행동**: 해당 글의 `id`만으로 `entries.publish`를 실행한다
 - **결과**:
   - `ENT-PUB-14.1` 반환값의 `locales[locale]`이 `"published"`이고 `created_at`이 작업본의 `created_at`과 같다
-  - `ENT-PUB-14.2` 작업본을 다시 조회(`status: "draft"`)해도 `locales[locale]`이 `"published"`이다
+  - `ENT-PUB-14.2` 작업본을 다시 조회(`draft: true`)해도 `locales[locale]`이 `"published"`이다
 
 </details>
 

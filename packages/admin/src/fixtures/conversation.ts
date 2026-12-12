@@ -135,7 +135,7 @@ const REPLIES: ConversationScript["replies"] = [
 				kind: "search",
 				title: "초안 글 찾음",
 				description: "3건",
-				code: 'entries_list({ status: "draft" })\n→ 블로그를 다시 만든 이유 · 각주 달기 · 자주 묻는 것',
+				code: "entries_list({ draft: true })\n→ 블로그를 다시 만든 이유 · 각주 달기 · 자주 묻는 것",
 			},
 		],
 		approvals: [

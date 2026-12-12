@@ -155,7 +155,7 @@ it("HTTP-CLI-30 실제 서버와 붙였을 때 중첩 필터와 배열 조건으
 	await monti.entries.update({ id: changedOutOfRange.id, locale: "ko", fields: { title: "범위 밖", views: 200 } });
 	const result = await client.entries.list({
 		collection: "posts",
-		status: "draft",
+		draft: true,
 		publication: ["draft", "changed"],
 		where: { views: { from: 10, to: 100 } },
 	});
@@ -178,7 +178,7 @@ it("HTTP-CLI-31 실제 서버와 붙였을 때 `dryRun` 수정은 결과만 미�
 		locale: "ko",
 		fields: { title: "바뀐 제목" },
 	});
-	const actual = await client.entries.get({ id: entry.id, locale: "ko", status: "draft" });
+	const actual = await client.entries.get({ id: entry.id, locale: "ko", draft: true });
 	// HTTP-CLI-31.1
 	expect(Array.isArray(preview) ? undefined : preview.fields.title).toBe("바뀐 제목");
 	// HTTP-CLI-31.2

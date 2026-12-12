@@ -251,11 +251,10 @@ it("TRF-FIL-6 `exportTo`로 내보낸 디렉터리 번들(미디어 바이너리
 	const result = await importFrom(dst.monti, dirSource(root));
 	const newM1 = await dst.monti.media.get({ id: result.idMap.media[m1.id] });
 	const newM2 = await dst.monti.media.get({ id: result.idMap.media[m2.id] });
-	const newEntry = await dst.monti.entries.get({ id: result.idMap.entries[entry.id], locale: "ko", status: "draft" });
+	const newEntry = await dst.monti.entries.get({ id: result.idMap.entries[entry.id], locale: "ko", draft: true });
 	const newPubKo = await dst.monti.entries.get({
 		id: result.idMap.entries[entry.id],
 		locale: "ko",
-		status: "published",
 	});
 	const restoredFolders = await dst.monti.folders.list({ scope: "posts" });
 	const restoredRoot = restoredFolders.find((f) => f.name === "Root");
@@ -330,7 +329,7 @@ it("TRF-FIL-7 `importFrom`에 사용자 정의 `TransferFormat`을 넘기면 해
 	expect({
 		format: result.format,
 		entries: result.counts.entries,
-		saved: (await monti.entries.list({ collection: "posts", status: "draft" })).items.map((e) => e.slug),
+		saved: (await monti.entries.list({ collection: "posts", draft: true })).items.map((e) => e.slug),
 	}).toEqual({ format: "custom", entries: 1, saved: ["from-custom"] });
 });
 
@@ -371,7 +370,7 @@ it("TRF-FIL-8 `importFrom`의 `dryRun: true`는 `data.import` 시험 실행 결�
 		folders: (await dst.db.selectFrom("folders").selectAll().execute()).length,
 		media: (await dst.db.selectFrom("media").selectAll().execute()).length,
 		loose: (await dst.db.selectFrom("loose_files").selectAll().execute()).length,
-		entries: (await dst.monti.entries.list({ collection: "posts", status: "draft" })).total,
+		entries: (await dst.monti.entries.list({ collection: "posts", draft: true })).total,
 		events: listener.mock.calls.length,
 	}).toEqual({ puts: 0, folders: 0, media: 0, loose: 0, entries: 0, events: 0 });
 });

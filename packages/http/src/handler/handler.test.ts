@@ -243,7 +243,7 @@ it("HTTP-HDL-7 글 목록 조회에서 `folder_id=null`과 점(`.`) 관계 쿼�
 		folder_id: folder.id,
 		fields: { author: author.id },
 	});
-	const query = `collection=posts&status=draft&folder_id=null&relation.field=author&relation.id=${author.id}`;
+	const query = `collection=posts&draft=true&folder_id=null&relation.field=author&relation.id=${author.id}`;
 	const response = await send(handler, "GET", `/api/entries?${query}`, { cookie });
 	const { items, total } = await bodyOf(response);
 	// HTTP-HDL-7.1

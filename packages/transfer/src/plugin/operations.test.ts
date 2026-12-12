@@ -365,9 +365,9 @@ it("TRF-IMP-1 `data.import`가 폴더, `mediaKeys`로 올린 미디어, 템플�
 
 	const newMediaId = result.idMap.media[media.id];
 	const newEntryId = result.idMap.entries[entry.id];
-	const dstKoDraft = await dst.monti.entries.get({ id: newEntryId, locale: "ko", status: "draft" });
-	const dstKoPub = await dst.monti.entries.get({ id: newEntryId, locale: "ko", status: "published" });
-	const dstEnPub = await dst.monti.entries.get({ id: newEntryId, locale: "en", status: "published" });
+	const dstKoDraft = await dst.monti.entries.get({ id: newEntryId, locale: "ko", draft: true });
+	const dstKoPub = await dst.monti.entries.get({ id: newEntryId, locale: "ko" });
+	const dstEnPub = await dst.monti.entries.get({ id: newEntryId, locale: "en" });
 	const dstTpl = (await dst.monti.templates.list({ collection: "posts" }))[0];
 
 	// TRF-IMP-1.1
@@ -450,8 +450,8 @@ it("TRF-IMP-2 서로 가리키는 순환 관계와 자기 자신 관계, 조건�
 	const result = await dataOf(monti).import({ bundle });
 	const newA = result.idMap.entries[idA];
 	const newB = result.idMap.entries[idB];
-	const readA = await monti.entries.get({ id: newA, locale: "ko", status: "draft" });
-	const readB = await monti.entries.get({ id: newB, locale: "ko", status: "draft" });
+	const readA = await monti.entries.get({ id: newA, locale: "ko", draft: true });
+	const readB = await monti.entries.get({ id: newB, locale: "ko", draft: true });
 
 	// TRF-IMP-2.1
 	expect(Object.keys(result.idMap.entries).sort()).toEqual([idA, idB].sort());
@@ -500,9 +500,9 @@ it("TRF-IMP-3 한 글의 발행본 슬러그가 다른 글의 작업본 슬러�
 	};
 
 	const result = await dataOf(monti).import({ bundle });
-	const pub1 = await monti.entries.get({ id: result.idMap.entries[id1], locale: "ko", status: "published" });
-	const draft1 = await monti.entries.get({ id: result.idMap.entries[id1], locale: "ko", status: "draft" });
-	const draft2 = await monti.entries.get({ id: result.idMap.entries[id2], locale: "ko", status: "draft" });
+	const pub1 = await monti.entries.get({ id: result.idMap.entries[id1], locale: "ko" });
+	const draft1 = await monti.entries.get({ id: result.idMap.entries[id1], locale: "ko", draft: true });
+	const draft2 = await monti.entries.get({ id: result.idMap.entries[id2], locale: "ko", draft: true });
 
 	// TRF-IMP-3.1
 	expect(result.counts.entries).toBe(2);
@@ -608,7 +608,7 @@ it("TRF-IMP-5 번들과 `mediaKeys`에 대문자 UUID가 섞여 있어도 소문
 	const newMediaId = result.idMap.media[oldMediaLower];
 	const newMediaFolderId = result.idMap.folders[mediaFolderLower];
 	const media = await monti.media.get({ id: newMediaId });
-	const entry = await monti.entries.get({ id: result.idMap.entries[entryId], locale: "ko", status: "draft" });
+	const entry = await monti.entries.get({ id: result.idMap.entries[entryId], locale: "ko", draft: true });
 
 	// TRF-IMP-5.1
 	expect({
@@ -652,7 +652,7 @@ it("TRF-IMP-6 대상 DB에 같은 이름의 템플릿이 이미 있으면 트랜
 	// TRF-IMP-6.2
 	expect({
 		folders: await monti.folders.list({ scope: "posts" }),
-		entries: (await monti.entries.list({ collection: "posts", status: "draft" })).items,
+		entries: (await monti.entries.list({ collection: "posts", draft: true })).items,
 	}).toEqual({ folders: [], entries: [] });
 });
 
@@ -689,7 +689,7 @@ it("TRF-IMP-7 대상 DB에 같은 슬러그의 글이 이미 있으면 트랜잭
 	// TRF-IMP-7.2
 	expect({
 		folders: await monti.folders.list({ scope: "posts" }),
-		slugs: (await monti.entries.list({ collection: "posts", status: "draft" })).items.map((e) => e.slug),
+		slugs: (await monti.entries.list({ collection: "posts", draft: true })).items.map((e) => e.slug),
 	}).toEqual({ folders: [], slugs: ["hello"] });
 });
 
@@ -774,8 +774,8 @@ it("TRF-SCH-1 대상 스키마에서 지워진 필드, 사라진 조건부 분�
 	};
 
 	const result = await dataOf(monti).import({ bundle });
-	const e1 = await monti.entries.get({ id: result.idMap.entries[id1], locale: "ko", status: "draft" });
-	const e2 = await monti.entries.get({ id: result.idMap.entries[id2], locale: "ko", status: "draft" });
+	const e1 = await monti.entries.get({ id: result.idMap.entries[id1], locale: "ko", draft: true });
+	const e2 = await monti.entries.get({ id: result.idMap.entries[id2], locale: "ko", draft: true });
 
 	// TRF-SCH-1.1
 	expect({ e1Fields: e1.fields, e1Body: e1.body, e2Fields: e2.fields }).toEqual({
@@ -851,7 +851,7 @@ it("TRF-SCH-2 본문 검사에 걸린 글과 템플릿만 건너뛰고 나머지
 
 	// TRF-SCH-2.1
 	expect({
-		entries: (await monti.entries.list({ collection: "posts", status: "draft" })).items.map((e) => e.slug),
+		entries: (await monti.entries.list({ collection: "posts", draft: true })).items.map((e) => e.slug),
 		templates: (await monti.templates.list({ collection: "posts" })).map((t) => t.name),
 	}).toEqual({ entries: ["good"], templates: ["Good"] });
 	// TRF-SCH-2.2
@@ -929,7 +929,7 @@ it("TRF-SCH-3 건너뛴 글, 다른 컬렉션의 글, `mediaKeys`에 없는 미�
 	};
 
 	const result = await dataOf(monti).import({ bundle });
-	const saved = await monti.entries.get({ id: result.idMap.entries[goodId], locale: "ko", status: "draft" });
+	const saved = await monti.entries.get({ id: result.idMap.entries[goodId], locale: "ko", draft: true });
 
 	// TRF-SCH-3.1
 	expect({
@@ -1016,7 +1016,7 @@ it("TRF-SCH-4 참조 정리로 필수 필드가 비게 된 발행 글은 전체 
 	};
 
 	const result = await dataOf(monti).import({ bundle });
-	const saved = await monti.entries.get({ id: result.idMap.entries[entryId], locale: "ko", status: "draft" });
+	const saved = await monti.entries.get({ id: result.idMap.entries[entryId], locale: "ko", draft: true });
 
 	// TRF-SCH-4.1
 	expect(saved.locales.ko).toBe("draft");
@@ -1070,7 +1070,7 @@ it("TRF-SCH-5 대상 스키마에 없는 컬렉션의 폴더·템플릿·글은 
 	const result = await dataOf(monti).import({ bundle });
 
 	// TRF-SCH-5.1
-	expect((await monti.entries.list({ collection: "posts", status: "draft" })).total).toBe(1);
+	expect((await monti.entries.list({ collection: "posts", draft: true })).total).toBe(1);
 	// TRF-SCH-5.2
 	expect(result.skipped).toEqual(
 		expect.arrayContaining([
@@ -1113,7 +1113,7 @@ it("TRF-SCH-6 대상 스키마에 없는 원문 언어 글은 건너뛰고, 추�
 	};
 
 	const result = await dataOf(monti).import({ bundle });
-	const saved = await monti.entries.get({ id: result.idMap.entries[koEnEntry], locale: "ko", status: "draft" });
+	const saved = await monti.entries.get({ id: result.idMap.entries[koEnEntry], locale: "ko", draft: true });
 
 	// TRF-SCH-6.1
 	expect(result.skipped).toEqual([{ kind: "entry", id: jaEntry, collection: "posts", reason: "unknown_locale" }]);
@@ -1161,7 +1161,7 @@ it("TRF-SCH-7 남아 있는 필드의 값이 대상 스키마의 타입이나 �
 	// TRF-SCH-7.1
 	expect({ code: error?.code, hasId: error?.message?.includes(badId) }).toEqual({ code: "BAD_REQUEST", hasId: true });
 	// TRF-SCH-7.2
-	expect((await monti.entries.list({ collection: "posts", status: "draft" })).total).toBe(0);
+	expect((await monti.entries.list({ collection: "posts", draft: true })).total).toBe(0);
 });
 
 it("TRF-DRY-1 `monti.dryRun`으로 `data.import`를 실행하면 `mediaKeys` 검증까지 수행한 뒤 전부 롤백하고 업로드 티켓도 보존한다", async () => {
@@ -1376,7 +1376,7 @@ it("TRF-SEC-1 폴더 부모 순환·없는 부모·다른 범위 폴더 참조�
 	// TRF-SEC-1.2
 	expect({
 		folders: (await monti.folders.list({ scope: "posts" })).length,
-		entries: (await monti.entries.list({ collection: "posts", status: "draft" })).total,
+		entries: (await monti.entries.list({ collection: "posts", draft: true })).total,
 	}).toEqual({ folders: 0, entries: 0 });
 });
 
@@ -1415,7 +1415,7 @@ it("TRF-SEC-2 같은 슬러그 글이 담긴 번들을 동시에 두 번 `data.i
 		rejectedCode: (rejected[0] as PromiseRejectedResult | undefined)?.reason?.code,
 	}).toEqual({ fulfilled: 1, rejectedCode: "CONFLICT" });
 	// TRF-SEC-2.2
-	expect((await monti.entries.list({ collection: "posts", status: "draft" })).total).toBe(2);
+	expect((await monti.entries.list({ collection: "posts", draft: true })).total).toBe(2);
 });
 
 it("TRF-SEC-3 NUL 문자, 발행본 전용 본문, 또는 64단계를 넘는 깊은 JSON이 들어 있는 번들은 거절한다", async () => {
@@ -1485,5 +1485,5 @@ it("TRF-SEC-3 NUL 문자, 발행본 전용 본문, 또는 64단계를 넘는 깊
 	// TRF-SEC-3.1
 	expect(codes).toEqual(["BAD_REQUEST", "BAD_REQUEST", "BAD_REQUEST"]);
 	// TRF-SEC-3.2
-	expect((await monti.entries.list({ collection: "posts", status: "draft" })).total).toBe(0);
+	expect((await monti.entries.list({ collection: "posts", draft: true })).total).toBe(0);
 });

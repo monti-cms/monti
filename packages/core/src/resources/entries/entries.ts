@@ -9,22 +9,22 @@ import { listEntries } from "./list";
 import { listInput } from "./list-input";
 import { addLocale, addLocaleInput, removeLocale, setSourceLocale } from "./locales";
 import { publishEntry, publishInput, unpublishEntry, unpublishInput } from "./publish";
-import { findEntry } from "./read";
+import { copyStatus, findEntry } from "./read";
 import { replaceInput, replaceReferences } from "./references";
 import type { Entry } from "./types";
 import { updateEntries, updateInput } from "./update";
 
-const statusInput = z.enum(["published", "draft"]).optional();
+const draftInput = z.boolean().optional();
 
 const getInput = z.union([
-	z.object({ id: uuidInput, locale: z.string().optional(), status: statusInput }),
-	z.strictObject({ collection: z.string(), locale: z.string(), slug: z.string(), status: statusInput }),
+	z.object({ id: uuidInput, locale: z.string().optional(), draft: draftInput }),
+	z.strictObject({ collection: z.string(), locale: z.string(), slug: z.string(), draft: draftInput }),
 ]);
 
-/** 한 언어의 글: 발행본, `status: "draft"`이면 작업본. */
+/** 한 언어의 글: 발행본, `draft: true`이면 작업본. */
 async function getEntry(input: z.infer<typeof getInput>, ctx: ReadContext): Promise<Entry> {
-	const { status, ...key } = input;
-	return findEntry(ctx, key, status ?? "published");
+	const { draft, ...key } = input;
+	return findEntry(ctx, key, copyStatus(draft));
 }
 
 /** `entries` 리소스: 모든 컬렉션 글의 언어별 작업본과 발행본. */

@@ -16,6 +16,6 @@ export const entryQueries = {
 	detail: (client: AdminClient, id: string) =>
 		queryOptions({
 			queryKey: [...entryQueries.all, "detail", id] as const,
-			queryFn: () => client.entries.get({ id, status: "draft" }),
+			queryFn: () => client.entries.get({ id, draft: true }),
 		}),
 };
