@@ -1,149 +1,177 @@
-"use client";
+import { Icon } from "@monti-cms/shared-ui";
+import { ArrowUp, FileText, Square } from "lucide-react";
+import { type FormEvent, type KeyboardEvent, type ReactNode, useState } from "react";
 
-import { type ComponentProps, type KeyboardEvent, type ReactNode, useEffect, useRef } from "react";
-import { cn } from "./cn";
-import { letHeldKeyGo } from "./held-key";
-import { IconButton } from "./icon-button";
-import { ArrowUp, StopFilledAlt } from "./icons";
+// shadcn/ui(base-nova) input-group으로 지은 보내기 칸(AI Elements의 Prompt Input). 바깥 묶음 하나가 채운 면과 초점 고리를 맡고,
+// 안의 글 칸과 보내기 버튼은 고리를 따로 그리지 않아 고리가 겹치지 않는다(shared-ui의 InputGroup과 같은 방식).
+// 도구 칸(toolbar)에 놓인 버튼은 제 고리를 그리므로, 바깥 고리는 글 칸이나 보내기 버튼에 초점이 있을 때만 선다.
+
+/** 바깥 고리가 서는 때: 글 칸이나 보내기 · 멈추기 버튼에 키보드 초점이 있을 때. */
+const GROUP_RING =
+	"has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:outline-2 has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:outline-focus has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:outline-offset-2 has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:outline-solid";
+
+/** 칸 안의 둥근 버튼. 고리 대신 바탕으로 초점을 알린다. */
+const GROUP_BUTTON =
+	"inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md outline-none transition-colors disabled:pointer-events-none disabled:opacity-40";
+
+export interface ChatInputProps {
+	/** 바깥에서 글을 쥘 때. 없으면 칸이 스스로 쥐고, 보낸 뒤 비운다. */
+	value?: string;
+	defaultValue?: string;
+	onValueChange?: (value: string) => void;
+	/** 보낼 때(Enter 또는 보내기 버튼). 빈 글은 보내지 않는다. */
+	onSubmit: (text: string) => void;
+	/** 답이 흘러드는 중이면 보내기 버튼 자리에 멈추기 버튼이 선다. */
+	streaming?: boolean;
+	/** 답이 흘러드는 중에도 다음 메시지를 대기열로 보낼 수 있게 한다. */
+	allowQueue?: boolean;
+	/** 멈추기 버튼을 눌렀을 때. */
+	onStop?: () => void;
+	placeholder?: string;
+	/** 글 칸의 이름(화면 읽기 프로그램). */
+	label?: string;
+	/** 글 칸 위에 서는 붙인 파일들(`ChatAttachment`). */
+	attachments?: ReactNode;
+	/** 아래 줄 왼쪽 칸: 모델 고르기 · 글 붙이기 같은 버튼. */
+	toolbar?: ReactNode;
+	/** 지금 보고 있는 것(열린 글의 제목이나 맥락 칩). 글 칸 위에 서서 무엇을 두고 묻는지 알린다. */
+	context?: ReactNode;
+	disabled?: boolean;
+	submitLabel?: string;
+	stopLabel?: string;
+}
 
 /**
- * The box a conversation is typed in: a rounded box with a text area, and under it a row with `aside` at the start (the model and thinking buttons) and a round send
- * button at the end that becomes a stop button while the answer is being written (`busy`). `context` sits over the text: what the message will be about. Enter sends, Shift+Enter breaks the line (not while an input
- * method is composing). Nothing is sent while the text is blank or the box is `disabled`. The words are the app's.
+ * AI에게 보내는 칸. 글 칸은 내용만큼 자라고(넘치면 제 안에서 스크롤), Enter로 보내고 Shift+Enter로 줄을 바꾼다.
+ * 한글처럼 조합 중인 글자의 Enter는 조합을 끝내는 것이라 보내지 않는다.
  */
 export function ChatInput({
 	value,
+	defaultValue = "",
 	onValueChange,
 	onSubmit,
+	streaming = false,
+	allowQueue = false,
 	onStop,
-	busy = false,
-	disabled = false,
-	label,
-	placeholder,
-	sendLabel,
-	stopLabel,
-	aside,
+	placeholder = "monti에게 부탁하기",
+	label = "메시지",
+	attachments,
+	toolbar,
 	context,
-	queue,
-	onQueue,
-	busyPlaceholder,
-	className,
-	...props
-}: Omit<ComponentProps<"form">, "onSubmit" | "children"> & {
-	value: string;
-	onValueChange: (value: string) => void;
-	onSubmit: (value: string) => void;
-	onStop: () => void;
-	busy?: boolean;
-	disabled?: boolean;
-	/** The screen reader name of the box. */
-	label: string;
-	placeholder?: string;
-	sendLabel: string;
-	stopLabel: string;
-	aside?: ReactNode;
-	/** What the message will be about, over the text: a `Chip` of the picked rows ("2 picked ×"). */
-	context?: ReactNode;
-	/** The messages waiting while the assistant works: `ChatQueueItem`s, drawn as a card tucked behind the top of the box. */
-	queue?: ReactNode;
-	/** Set, and Enter while `busy` puts the words in the queue instead of doing nothing. */
-	onQueue?: (value: string) => void;
-	/** The placeholder while `busy` and the box can queue ("더 말하기"). (cms-allow-korean: quotes the words) */
-	busyPlaceholder?: string;
-}) {
-	const blank = value.trim() === "";
-	// The stop button gives way to the send button when the answer ends, and that one is off while the box is empty: a focus the keyboard
-	// held on "stop" would fall to the page. It goes to the box, where the next thing is typed; a key still held does nothing there.
-	const words = useRef<HTMLTextAreaElement>(null);
-	const stopHeld = useRef(false);
-	useEffect(() => {
-		if (busy || !stopHeld.current) return;
-		stopHeld.current = false;
-		letHeldKeyGo();
-		words.current?.focus();
-	}, [busy]);
-	const submit = () => {
-		if (blank || disabled) return;
-		if (!busy) onSubmit(value.trim());
-		else if (onQueue) onQueue(value.trim());
+	disabled = false,
+	submitLabel = "보내기",
+	stopLabel = "멈추기",
+}: ChatInputProps) {
+	const [own, setOwn] = useState(defaultValue);
+	const controlled = value !== undefined;
+	const text = controlled ? value : own;
+	const empty = text.trim() === "";
+
+	const change = (next: string) => {
+		if (!controlled) setOwn(next);
+		onValueChange?.(next);
 	};
-	const onKeyDown = (event: KeyboardEvent) => {
-		// An Enter that ends a syllable being composed (Korean, Japanese, Chinese) is the input method's, not a send. Safari sends it after
-		// the composition has ended, with `isComposing` false; its key code is still the input method's, 229.
-		if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return;
+
+	const submit = () => {
+		if (empty || disabled || (streaming && !allowQueue)) return;
+		onSubmit(text);
+		if (!controlled) setOwn("");
+	};
+
+	const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+		if (event.key !== "Enter" || event.shiftKey) return;
+		// 조합 중(한글 · 일본어 입력기)의 Enter는 글자를 확정할 뿐이다. Safari는 조합을 끝낸 Enter를 isComposing 없이 keyCode 229로 보낸다.
+		if (event.nativeEvent.isComposing || event.keyCode === 229) return;
 		event.preventDefault();
 		submit();
 	};
-	const form = (
-		<form
-			data-slot="chat-input"
-			className={cn(
-				// 24px round: the 28px model pill and the 32px send button sit 8px from its edges, so their curves run with its own. The typed words,
-				// the queued ones and the model's name all start 18px in.
-				"rounded-[24px] border border-monti-emphasis bg-monti-page px-monti-12 pt-monti-10 pb-monti-8 has-[textarea:disabled]:opacity-45",
-				queue && "relative",
-				className,
-			)}
-			onSubmit={(event) => {
-				event.preventDefault();
-				submit();
-			}}
-			{...props}
-		>
-			{context && <div className="-mt-monti-2 mb-monti-6 -ml-monti-4 flex flex-wrap gap-monti-6">{context}</div>}
-			<textarea
-				aria-label={label}
-				placeholder={busy && onQueue && busyPlaceholder ? busyPlaceholder : placeholder}
-				ref={words}
-				value={value}
-				disabled={disabled}
-				rows={2}
-				onChange={(event) => onValueChange(event.target.value)}
-				onKeyDown={onKeyDown}
-				className="field-sizing-content max-h-40 min-h-[calc(2lh+4px)] w-full resize-none border-0 bg-transparent py-monti-2 pr-0 pl-monti-6 text-monti-body text-monti-default outline-none placeholder:text-monti-faint"
-			/>
-			<div className="mt-monti-4 flex items-end justify-between gap-monti-8">
-				{/* It gives way to the send button: a long model name is cut inside it rather than run on under the button (AS-41). */}
-				<div className="flex min-w-0 items-center gap-monti-2">{aside}</div>
-				{busy ? (
-					<IconButton
-						variant="primary"
-						label={stopLabel}
-						onClick={onStop}
-						className="-mr-monti-4"
-						onFocus={(event) => {
-							stopHeld.current = event.currentTarget.matches(":focus-visible");
-						}}
-						onBlur={() => {
-							stopHeld.current = false;
-						}}
+
+	const onFormSubmit = (event: FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		submit();
+	};
+
+	return (
+		<form data-slot="chat-input" onSubmit={onFormSubmit} className="w-full">
+			<div
+				data-slot="input-group"
+				data-disabled={disabled || undefined}
+				role="group"
+				className={`group/input-group relative flex w-full min-w-0 flex-col rounded-2xl bg-field transition-colors hover:not-has-focus-visible:bg-field-hover data-disabled:opacity-40 ${GROUP_RING}`}
+			>
+				{attachments ? (
+					<div
+						data-slot="chat-input-attachments"
+						className="flex min-w-0 gap-2 overflow-x-auto px-2.5 pt-2.5 [scrollbar-width:none] *:flex-none"
 					>
-						<StopFilledAlt aria-hidden className="size-3" />
-					</IconButton>
-				) : (
-					<IconButton
-						variant="primary"
-						type="submit"
-						label={sendLabel}
-						disabled={blank || disabled}
-						className="-mr-monti-4"
+						{attachments}
+					</div>
+				) : null}
+				{context ? (
+					<div
+						data-slot="chat-input-context"
+						className="flex min-w-0 items-center gap-1.5 px-3 pt-2.5 text-muted text-type-caption"
 					>
-						<ArrowUp aria-hidden />
-					</IconButton>
-				)}
+						{typeof context === "string" ? (
+							<>
+								<Icon icon={FileText} size="sm" />
+								<span className="truncate">{context}</span>
+							</>
+						) : (
+							context
+						)}
+					</div>
+				) : null}
+				<textarea
+					data-slot="input-group-control"
+					aria-label={label}
+					placeholder={placeholder}
+					value={text}
+					disabled={disabled}
+					rows={1}
+					onChange={(event) => change(event.target.value)}
+					onKeyDown={onKeyDown}
+					className="field-sizing-content max-h-48 min-h-14 w-full min-w-0 resize-none bg-transparent px-3 pt-2 pb-1 text-ink text-type-body outline-none placeholder:font-semibold placeholder:text-muted disabled:cursor-not-allowed"
+				/>
+				<div data-slot="input-group-addon" data-align="block-end" className="flex w-full items-center gap-2 px-2 pb-2">
+					<div data-slot="chat-input-toolbar" className="flex min-w-0 flex-1 items-center gap-1">
+						{toolbar}
+					</div>
+					{streaming ? (
+						<div className="flex items-center gap-1.5">
+							{allowQueue && !empty && !disabled ? (
+								<button
+									type="submit"
+									data-slot="input-group-button"
+									aria-label={submitLabel}
+									className={`${GROUP_BUTTON} bg-primary text-on-primary hover:bg-primary-hover focus-visible:bg-primary-hover`}
+								>
+									<Icon icon={ArrowUp} />
+								</button>
+							) : null}
+							<button
+								type="button"
+								data-slot="input-group-button"
+								aria-label={stopLabel}
+								onClick={onStop}
+								className={`${GROUP_BUTTON} bg-ink text-surface-0 hover:opacity-85 focus-visible:opacity-85`}
+							>
+								<Square className="size-3.5 fill-current" aria-hidden="true" />
+							</button>
+						</div>
+					) : (
+						<button
+							type="submit"
+							data-slot="input-group-button"
+							aria-label={submitLabel}
+							disabled={empty || disabled}
+							className={`${GROUP_BUTTON} bg-primary text-on-primary hover:bg-primary-hover focus-visible:bg-primary-hover`}
+						>
+							<Icon icon={ArrowUp} />
+						</button>
+					)}
+				</div>
 			</div>
 		</form>
-	);
-	// One tree with or without waiting messages: the box is the same element when the card over it comes and goes, so the words being
-	// typed keep their caret (a box made anew lost the focus each time a message was queued or taken).
-	return (
-		<div data-slot="chat-input-queue" className="flex flex-col">
-			{queue ? (
-				<ul className="-mb-[24px] flex flex-col gap-monti-4 rounded-t-[24px] border border-monti-default border-b-0 bg-monti-selected pt-monti-6 pr-monti-12 pb-[30px] pl-[18px]">
-					{queue}
-				</ul>
-			) : null}
-			{form}
-		</div>
 	);
 }

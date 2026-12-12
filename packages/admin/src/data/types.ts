@@ -1,6 +1,6 @@
 import type { Monti } from "@monti-cms/core";
 
-export type { Doc, ErrorCode, PublicationState } from "@monti-cms/core";
+export type { Block, Doc, ErrorCode, PublicationState } from "@monti-cms/core";
 
 /**
  * 화면이 받는 값의 타입은 core에서만 뽑는다(plan §3.4): `Monti`에서 리소스만 골라 낸 모양. 복사한 타입은 없다:
@@ -38,6 +38,7 @@ export type In<R extends Resource, A extends Action<R>> = Core[R][A] extends (in
 // 이름만 붙인다. 모양은 복사하지 않고 core에서 뽑는다.
 export type Schema = Out<"schema", "get">;
 export type Collection = Schema["collections"][string];
+export type Field = Collection["fields"][string];
 export type Entry = Out<"entries", "get">;
 export type EntryList = Out<"entries", "list">;
 export type EntryListInput = NonNullable<In<"entries", "list">>;

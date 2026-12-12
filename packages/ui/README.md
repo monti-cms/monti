@@ -1,41 +1,28 @@
 # @monti-cms/ui
 
-Monti's design system: the tokens and the components the admin and its extensions are built from.
+Composed components for Monti: dialog (and confirm dialog), tooltip, banner, empty state, toast, sidebar, search input, bulk action bar, locale badge, floating panel and editor top bar. They follow shadcn/ui (base-nova, Base UI) structures and are styled only with the Tailwind v4 utilities of the Monti theme from `@monti-cms/shared-ui`, so they follow light and dark and the depth levels (L0/L1/L2) without values or stylesheets of their own. Like shared-ui, they take no `className` or `style`.
 
-- **Tokens.** `tokens/tokens.json` is the design system's own token file and the single source. `pnpm gen:tokens` (at the repo root) writes `styles/tokens.css` (the values, light and dark, as `--monti-*` variables) and the token block of `styles/theme.css` (their names for Tailwind 4); `pnpm gen:tokens --check` (run in CI) fails when a generated file differs from what the script writes, and the script writes nothing when a text role falls under 4.5:1 on its ground or a role is declared twice. Every class carries `monti-` and then the design system's role name: colors per property (`bg-monti-tool`, `text-monti-faint`, `border-monti-muted`, `ring-monti-contrast`), the spacing scale (`gap-monti-12`, 2 to 48px), radii (`rounded-monti-md`), heights (`h-monti-control-md`, `h-monti-header`), widths (`w-monti-sidebar`, `max-w-monti-reading`), icon sizes (`size-monti-icon-md`), three shadows (`shadow-monti-floating`, `-overlay`, `-sheet`) and one type role per style, with size, line height, weight, letter spacing and family together (`text-monti-body` … `text-monti-display`); `font-mono` on the same element of a sans role always wins, and does not reach its children.
-- **Components.** Controls (`Button`, `IconButton`, `Input`, `Select`, `Combobox`, `Checkbox`, `Switch`, `Tabs`, ...), feedback (`EntryStatus`, `Count`, `Banner`, `Progress`), overlays (`Dialog`, `Sheet`, `Popover`, `DropdownMenu`, `Tooltip`), and layout (`Text`, `Heading`, `Stack`, `Table`, `PageHeader`, `StatusBar`). Components take a role or a tone as props, never a raw value.
-- **Built-in words.** A few components write words themselves (close, clear, pagination). They are English unless an app passes its own through `UiLabelsProvider`; the admin passes its dictionaries.
+The AI chat parts follow the shadcn chat components (`message-scroller`, `message`, `bubble`, `marker`, `attachment`, `trace`, `code-block`, `input-group`, `item`):
 
-The admin's prebuilt stylesheet (`@monti-cms/admin/styles.css`) compiles this package, so a site imports nothing from here. An extension in another repository builds its own CSS with the same names:
+- `AiChatPanel`: the Monti AI panel on a `FloatingPanel`, with an empty state (suggestions) or a conversation, a thinking pill and an input slot. Its header shows only the conversation's title (`새 대화` by default) and the actions; the launcher and the empty state carry Monti's mark.
+- `ChatThread`, `ChatItem`, `ChatMessage`, `ChatMarker`, `ChatAttachment`: the scrolling thread (on `@shadcn/react`'s `MessageScroller`), its rows, the user's vermilion bubble and the assistant's plain answer, separators and attached files.
+- `ChatInput`: the prompt box (Enter sends, Shift+Enter breaks the line, an IME composition's Enter does not send; a stop button while streaming).
+- `Trace` and its parts: what the assistant did, one line each, optionally expandable.
+- `CodeBlock` and its parts: code, tool output and diffs. `<CodeBlock>{string}</CodeBlock>` shows the text with a copy button.
+- `ToolApprovalCard`: a tool approval in the chat (one at once, or several with checkboxes).
+- `InlineDiff`: an AI suggestion for the open entry, shown beside the text, with a conflict strip.
+- `MontiLauncher`: the button that opens the panel: a borderless vermilion pill with Monti's eyes (28, 32 or 36px tall, matching the button beside it) and a pending-approval count; with a `label` or `shortcut` it shows them beside the eyes instead.
+- `MontiPet`: the full-body animated Monti as a bare button (no circle or card), floating slightly on hover, with a pending-approval count; an optional corner companion that opens the panel.
+- `SuggestedText`, `SuggestionCard`, `SuggestionDiff`, `SuggestionMessage`, `ChatProposal`, `FieldSuggestion`: inline body proposals (strikethrough + underline + numbered anchor), popover review thread card with follow-up prompt, chat proposal rows and field-level suggestion box.
+- `PrefixInput`, `TagField`, `TagFieldAdd`, `ToggleButton`: small screen controls for prefixed slugs, tag chip editors and neutral pressed topbar toggles.
 
 ```css
-/* the extension's Tailwind entry */
+/* app stylesheet: the Monti theme plus the classes these components use */
 @import "@monti-cms/ui/theme.css";
-@import "tailwindcss/utilities.css" source(none);
-@source "./src";
 ```
 
-A site changes the look by overriding the tokens on `:root` (see the admin README, "Admin theme").
-
-## Catalog
-
-Every component in every variant and state, in light and dark:
-
-```bash
-pnpm --filter @monti-cms/ui storybook
+```ts
+import { ConfirmDialog, EmptyState } from "@monti-cms/ui";
 ```
 
-The sidebar has five tiers, from the smallest part to the product's own: **Foundations** (the token pages), **Primitives** (layout atoms, text, icons and the AI mark: Box, Stack, Grid, Text, Icon, Label, Separator ...), **Controls** (what a person operates, by group: Button, Field, Choice, Tabs, Menu, Overlay, Status), **Patterns** (what is assembled from controls: List, Frame, Sheet) and **Monti** (what only a CMS has: EditorTools, Change, Proposal, Assistant, Translation). A story title is `Tier/Name` for Foundations and Primitives and `Tier/Group/Name` for the others, and every story sits in exactly one tier (`storySort` in `.storybook/preview.tsx`). Inside a tier, and for the screens, the sidebar and each component's stories go from A to Z.
-
-The admin's screen states (load failures, empty lists, open dialogs) join the same catalog from `packages/admin`, under `Screens`, after the five tiers.
-
-Stories show what the admin shows in Korean: `<html lang="ko">`, the words the components write themselves (`UiLabels`: close, cancel, save...) from `.storybook/ko-labels.ts`, and sample text in Korean. The toolbar's Language switches to the components' English defaults.
-
-## Development
-
-```bash
-pnpm gen:tokens   # after editing tokens/tokens.json
-pnpm gen:tokens --check   # what CI runs: names each generated file that differs, writes nothing
-```
-
-`pnpm check:design` (`scripts/check-design.mjs`, rule `off-system`) fails on any class outside the system in this package, the admin and the first-party plugins.
+`pnpm --filter @monti-cms/ui storybook` (port 6009) shows a docs page per component with its states in light and dark, and three screen previews (list, settings and editor).

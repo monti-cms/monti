@@ -1,0 +1,68 @@
+{
+	"skills": {
+		"base-ui": {
+			"commit": "319a0f1aac3b3580e736d457f217d716b356aa35",
+			"computedHash": "1bcd159f0c8a34ae0d413c1b3e0c71c873e1dac80727d22c9ab639ccfa8f4842",
+			"skillPath": "skills/base-ui/SKILL.md",
+			"source": "Jbmanllr/agent-skills",
+			"sourceType": "github"
+		},
+		"component-docs": {
+			"commit": "2984d7950bfdb09e25b3a1389092d76b696d2511",
+			"computedHash": "c0ff93cd23de5f55a3159aa70688595cbe3237ca98af50340074ecbcb05f4f1b",
+			"skillPath": "skills/component-docs/SKILL.md",
+			"source": "storybookjs/skills",
+			"sourceType": "github"
+		},
+		"design-system": {
+			"commit": "dc0ad3fb8240353da114427bee256c5e9ae93333",
+			"computedHash": "203b25933c48bde04a03ea7e4527dc74f1f71d9a48f0f92c6a67b5be85ef2476",
+			"skillPath": "SKILL.md",
+			"source": "albertzhangz10/design-system-skill",
+			"sourceType": "github"
+		},
+		"shadcn": {
+			"commit": "c666d3cf934de461faf5ebfb24717cf06ab3bbd5",
+			"computedHash": "837ecde5b9364a0fd9b8c422c00476e7b3e962d94d6380d6a203d5b6913463ed",
+			"skillPath": "skills/shadcn/SKILL.md",
+			"source": "shadcn-ui/ui",
+			"sourceType": "github"
+		},
+		"tailwind-design-system": {
+			"commit": "31c8c6b062bfdd68486c5af0792d050ea0157213",
+			"computedHash": "c807f0c9619e8c389879f55846c2e395956f1073ab6d01a93fbb30b340015ab1",
+			"skillPath": "plugins/frontend-mobile-development/skills/tailwind-design-system/SKILL.md",
+			"source": "wshobson/agents",
+			"sourceType": "github"
+		},
+		"test-stories": {
+			"commit": "2984d7950bfdb09e25b3a1389092d76b696d2511",
+			"computedHash": "eaef98166ba3cc644e5bc6c90a9ab0dfd2c3490c339dee992789123aa50ad203",
+			"skillPath": "skills/test-stories/SKILL.md",
+			"source": "storybookjs/skills",
+			"sourceType": "github"
+		},
+		"ui-review": {
+			"commit": "2984d7950bfdb09e25b3a1389092d76b696d2511",
+			"computedHash": "815d054e688fa19e6b4b77421a8d9a0f74aabd55b7ca835c14379912bb82b2a4",
+			"skillPath": "skills/ui-review/SKILL.md",
+			"source": "storybookjs/skills",
+			"sourceType": "github"
+		},
+		"web-design-guidelines": {
+			"commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+			"computedHash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71",
+			"skillPath": "skills/web-design-guidelines/SKILL.md",
+			"source": "vercel-labs/agent-skills",
+			"sourceType": "github"
+		},
+		"write-stories": {
+			"commit": "2984d7950bfdb09e25b3a1389092d76b696d2511",
+			"computedHash": "05567f5a8d34cd182f1388ccab05a11cff7419240e290489324cbec446947279",
+			"skillPath": "skills/write-stories/SKILL.md",
+			"source": "storybookjs/skills",
+			"sourceType": "github"
+		}
+	},
+	"version": 2
+}

@@ -6,8 +6,6 @@
 		"src/main.tsx",
 		// 화면 props의 타입이 오는 곳(core에서 뽑은 이름): 다음 단계의 화면이 여기서 가져온다.
 		"src/data/types.ts",
-		// 디자인이 오면 채울 자리들.
-		"src/slots/slots.tsx",
 		"src/**/*.stories.tsx",
 		"src/**/*.test.{ts,tsx}",
 		".storybook/{main,preview}.{ts,tsx}"

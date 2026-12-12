@@ -1,0 +1,204 @@
+{
+	"$description": "Monti semantic tokens: purpose-driven aliases referencing primitive scales in base.json. Light, dark, and dark surface elevation levels (0/1/2) are resolved here.",
+	"common": {
+		"radius": {
+			"xs": "{radius.5}",
+			"sm": "{radius.7}",
+			"control-sm": "{radius.8}",
+			"md": "{radius.9}",
+			"lg": "{radius.11}",
+			"xl": "{radius.14}",
+			"2xl": "{radius.16}",
+			"3xl": "{radius.20}"
+		},
+		"height": {
+			"control-xs": "{size.control.xs}",
+			"control-sm": "{size.control.sm}",
+			"control-md": "{size.control.md}",
+			"control-lg": "{size.control.lg}"
+		},
+		"icon": {
+			"sm": "{size.icon.sm}",
+			"md": "{size.icon.md}",
+			"lg": "{size.icon.lg}"
+		},
+		"depth": {
+			"0-radius": "{radius.16}",
+			"1-radius": "{radius.20}",
+			"1-border": "1px",
+			"2-radius": "{radius.16}",
+			"2-border": "1px"
+		},
+		"font": {
+			"sans": "{font.family.sans}",
+			"mono": "{font.family.mono}"
+		},
+		"text": {
+			"title": {
+				"size": "{font.size.24}",
+				"line": "{font.line.24}",
+				"weight": "{font.weight.600}"
+			},
+			"heading": {
+				"size": "{font.size.16}",
+				"line": "{font.line.16}",
+				"weight": "{font.weight.600}"
+			},
+			"body": {
+				"size": "{font.size.14}",
+				"line": "{font.line.14}",
+				"weight": "{font.weight.400}"
+			},
+			"control": {
+				"size": "{font.size.13}",
+				"line": "{font.line.13}",
+				"weight": "{font.weight.600}"
+			},
+			"menu": {
+				"size": "{font.size.13}",
+				"line": "{font.line.13}",
+				"weight": "{font.weight.400}"
+			},
+			"chip": {
+				"size": "{font.size.12-5}",
+				"line": "{font.line.12-5}",
+				"weight": "{font.weight.400}"
+			},
+			"label": {
+				"size": "{font.size.12}",
+				"line": "{font.line.12}",
+				"weight": "{font.weight.500}"
+			},
+			"caption": {
+				"size": "{font.size.12}",
+				"line": "{font.line.12}",
+				"weight": "{font.weight.400}"
+			}
+		},
+		"check": {
+			"size": "{size.check}"
+		},
+		"switch": {
+			"width": "{size.switch.width}",
+			"height": "{size.switch.height}",
+			"thumb": "{size.switch.thumb}"
+		}
+	},
+	"light": {
+		"surface-0": "{color.neutral.0}",
+		"surface-1": "{color.neutral.25}",
+		"surface-2": "{color.neutral.0}",
+		"border": "{color.neutral.250}",
+		"divider": "{color.neutral.200}",
+		"ink": "{color.neutral.900}",
+		"label": "{color.neutral.650}",
+		"muted": "{color.neutral.500}",
+		"hover": "{color.neutral.100}",
+		"selected": "{color.neutral.50}",
+		"primary": "{color.vermilion.600}",
+		"primary-hover": "color-mix(in srgb, {color.vermilion.600} 88%, #000000)",
+		"on-primary": "{color.warm.0}",
+		"error": "{color.crimson.800}",
+		"control-ring": "{color.neutral.350}",
+		"thumb": "{color.warm.0}",
+		"tooltip-bg": "{color.neutral.900}",
+		"tooltip-ink": "{color.neutral.0}",
+		"status-dot": "{color.warm.450}",
+		"status-dot-changed": "{color.amber.700}",
+		"status-published": "{color.green.700}",
+		"status-published-bg": "{color.green.100}",
+		"status-changed": "{color.amber.700}",
+		"status-changed-bg": "{color.amber.100}",
+		"brand-eye": "{color.vermilion.600}",
+		"focus-ring": "{shadow.light-focus}",
+		"shadow-1": "{shadow.light-1}",
+		"shadow-2": "{shadow.light-2}",
+		"field": "{color.neutral.75}",
+		"field-hover": "{color.neutral.150}",
+		"button": "{color.neutral.100}",
+		"button-hover": "{color.neutral.175}",
+		"chip": "{color.neutral.100}",
+		"chip-hover": "{color.neutral.175}",
+		"segment-active": "{color.warm.0}",
+		"ai-text": "{color.vermilion.700}",
+		"focus": "{color.neutral.900}",
+		"primary-soft": "{color.vermilion.50}",
+		"primary-soft-ink": "{color.vermilion.700}"
+	},
+	"dark": {
+		"surface-0": "{color.warm.975}",
+		"surface-1": "{color.warm.950}",
+		"surface-2": "{color.warm.900}",
+		"border": "{color.warm.840}",
+		"divider": "{color.warm.890}",
+		"ink": "{color.warm.160}",
+		"label": "{color.warm.300}",
+		"muted": "{color.warm.400}",
+		"hover": "{color.warm.925}",
+		"selected": "{color.warm.875}",
+		"primary": "{color.vermilion.600}",
+		"primary-hover": "color-mix(in srgb, {color.vermilion.600} 88%, #000000)",
+		"on-primary": "{color.warm.0}",
+		"error": "{color.crimson.300}",
+		"control-ring": "{color.warm.600}",
+		"thumb": "{color.warm.160}",
+		"tooltip-bg": "{color.warm.160}",
+		"tooltip-ink": "{color.warm.975}",
+		"status-dot": "{color.warm.450}",
+		"status-dot-changed": "{color.amber.300}",
+		"status-published": "{color.green.300}",
+		"status-published-bg": "{color.green.900}",
+		"status-changed": "{color.amber.300}",
+		"status-changed-bg": "{color.amber.900}",
+		"brand-eye": "{color.vermilion.600}",
+		"focus-ring": "{shadow.dark-focus}",
+		"shadow-1": "{shadow.dark-1}",
+		"shadow-2": "{shadow.dark-2}",
+		"field": "{color.warm.875}",
+		"field-hover": "{color.warm.815}",
+		"button": "{color.warm.850}",
+		"button-hover": "{color.warm.815}",
+		"chip": "{color.warm.850}",
+		"chip-hover": "{color.warm.815}",
+		"segment-active": "{color.warm.815}",
+		"ai-text": "{color.vermilion.350}",
+		"focus": "{color.warm.125}",
+		"primary-soft": "{color.vermilion.900}",
+		"primary-soft-ink": "{color.vermilion.300}"
+	},
+	"dark-level": {
+		"0": {
+			"field": "{color.warm.875}",
+			"field-hover": "{color.warm.815}",
+			"button": "{color.warm.850}",
+			"button-hover": "{color.warm.815}",
+			"chip": "{color.warm.850}",
+			"chip-hover": "{color.warm.815}",
+			"segment-active": "{color.warm.815}",
+			"ai-text": "{color.vermilion.350}",
+			"error": "{color.crimson.300}"
+		},
+		"1": {
+			"field": "{color.warm.825}",
+			"field-hover": "{color.warm.775}",
+			"button": "{color.warm.800}",
+			"button-hover": "{color.warm.775}",
+			"chip": "{color.warm.800}",
+			"chip-hover": "{color.warm.775}",
+			"segment-active": "{color.warm.775}",
+			"ai-text": "{color.vermilion.300}",
+			"error": "{color.crimson.300}"
+		},
+		"2": {
+			"field": "{color.warm.750}",
+			"field-hover": "{color.warm.700}",
+			"button": "{color.warm.725}",
+			"button-hover": "{color.warm.700}",
+			"chip": "{color.warm.725}",
+			"chip-hover": "{color.warm.700}",
+			"segment-active": "{color.warm.700}",
+			"ai-text": "{color.vermilion.200}",
+			"error": "{color.crimson.250}"
+		}
+	}
+}

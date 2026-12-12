@@ -1,25 +1,24 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useState } from "react";
+import { expect, fn } from "storybook/test";
 import { Chip } from "./chip.tsx";
 
-const meta = { title: "Status/Chip", component: Chip, args: { children: "상태: 발행됨" } } satisfies Meta<typeof Chip>;
+const meta = {
+	component: Chip,
+	args: { children: "블로그" },
+} satisfies Meta<typeof Chip>;
 export default meta;
+
 type Story = StoryObj<typeof meta>;
-export const Default: Story = {};
-export const Removable: Story = { args: { onRemove: () => {}, removeLabel: "상태 조건 빼기" } };
-export const Small: Story = { args: { size: "sm", children: "리액트" } };
-export const Disabled: Story = { args: { disabled: true, onRemove: () => {} } };
-export const Proposal: Story = { args: { proposal: true, children: "프론트엔드" } };
-export const LongLabel: Story = { args: { children: "검색 결과와 공유 카드에 보일 이 글의 짧은 설명" } };
-export const Removes: Story = {
-	render: function Render() {
-		const [visible, setVisible] = useState(true);
-		return visible ? (
-			<Chip onRemove={() => setVisible(false)} removeLabel="발행 상태 조건 빼기">
-				상태: 발행됨
-			</Chip>
-		) : (
-			<span>조건 없음</span>
-		);
+
+export const Default: Story = { name: "기본" };
+
+export const Removable: Story = {
+	name: "지우기",
+	args: { children: "기술", onRemove: fn() },
+	play: async ({ args, canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "지우기" }));
+		await expect(args.onRemove).toHaveBeenCalledOnce();
 	},
 };
+
+export const Ai: Story = { name: "AI가 채움", args: { children: "CMS", ai: true } };

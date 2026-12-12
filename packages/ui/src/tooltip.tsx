@@ -1,76 +1,32 @@
-"use client";
-
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
-import { cn } from "./cn";
-import { Shortcut, type ShortcutKeys } from "./shortcut";
+import type { ReactElement, ReactNode } from "react";
 
-function TooltipProvider({ delay = 0, ...props }: TooltipPrimitive.Provider.Props) {
-	return <TooltipPrimitive.Provider data-slot="tooltip-provider" delay={delay} {...props} />;
+// shadcn/ui(base-nova) tooltip(TooltipTrigger · TooltipContent)을 한 부품으로 묶었다.
+
+/** 말풍선들이 여는 지연을 함께 나누는 묶음. 화면 뿌리에 하나 둔다. */
+export const TooltipProvider = TooltipPrimitive.Provider;
+
+export interface TooltipProps {
+	/** 말풍선이 가리킬 요소. Button 같은 요소 하나를 준다. */
+	children: ReactElement;
+	label: ReactNode;
 }
 
-/**
- * A tooltip only says something: the pointer passes through it to what is under it, and it closes when the pointer leaves its trigger. In a list of
- * 41px rows the name of a row's ⋯ stands over the ⋯ of the row above, and a tooltip that held the pointer took the press meant for that one.
- */
-function Tooltip({ disableHoverablePopup = true, ...props }: TooltipPrimitive.Root.Props) {
-	return <TooltipPrimitive.Root data-slot="tooltip" disableHoverablePopup={disableHoverablePopup} {...props} />;
-}
-
-function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
-	return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
-}
-
-/**
- * The name of an icon button, a small black pill: 12px, one line, with its key combination after it in mono when it has one. Only names go in it (one or two
- * words), never a sentence; a text button needs no tooltip. It also says whole the words a box shows cut (`CutWords`: a row's title, a cut cell, a banner's
- * sentence, a row's languages), which lets long ones wrap and stands against its box (`anchor`) with no trigger. And on a lock (`LockMark`) it says why the
- * value is locked.
- */
-function TooltipContent({
-	className,
-	side = "top",
-	sideOffset = 6,
-	align = "center",
-	alignOffset = 0,
-	anchor,
-	shortcut,
-	children,
-	...props
-}: TooltipPrimitive.Popup.Props &
-	Pick<TooltipPrimitive.Positioner.Props, "align" | "alignOffset" | "anchor" | "side" | "sideOffset"> & {
-		/** The keys that do the same (`["mod", "S"]`), written for the system: "⌘S" on a Mac, "Ctrl+S" elsewhere. */
-		shortcut?: ShortcutKeys;
-	}) {
+/** 아이콘만 있는 버튼 같은 것에 이름을 보여 주는 짧은 말풍선. 가리키거나 키보드 초점이 닿으면 열린다. */
+export function Tooltip({ children, label }: TooltipProps) {
 	return (
-		<TooltipPrimitive.Portal>
-			<TooltipPrimitive.Positioner
-				align={align}
-				alignOffset={alignOffset}
-				anchor={anchor}
-				side={side}
-				sideOffset={sideOffset}
-				className="isolate z-50"
-			>
-				<TooltipPrimitive.Popup
-					// The library leaves the popup without a role; a tooltip says it is one, to a screen reader and to a test that asks for it.
-					role="tooltip"
-					data-slot="tooltip-content"
-					className={cn(
-						"data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 pointer-events-none z-50 inline-flex w-fit origin-(--transform-origin) items-center gap-monti-6 whitespace-nowrap rounded-monti-md bg-monti-emphasis px-monti-8 py-monti-4 text-monti-caption text-monti-on-emphasis shadow-monti-floating data-closed:animate-out data-open:animate-in",
-						className,
-					)}
-					{...props}
-				>
-					{children}
-					{shortcut && (
-						<span className="text-monti-micro opacity-70">
-							<Shortcut keys={shortcut} />
-						</span>
-					)}
-				</TooltipPrimitive.Popup>
-			</TooltipPrimitive.Positioner>
-		</TooltipPrimitive.Portal>
+		<TooltipPrimitive.Root data-slot="tooltip">
+			<TooltipPrimitive.Trigger data-slot="tooltip-trigger" render={children} />
+			<TooltipPrimitive.Portal>
+				<TooltipPrimitive.Positioner sideOffset={6} className="isolate z-50">
+					<TooltipPrimitive.Popup
+						data-slot="tooltip-content"
+						className="data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=delayed-open]:fade-in-0 data-closed:fade-out-0 data-open:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-closed:zoom-out-95 data-open:zoom-in-95 z-50 inline-flex h-6.5 w-fit max-w-xs origin-(--transform-origin) items-center rounded-control-sm bg-tooltip-bg px-2.5 font-sans font-semibold text-tooltip-ink text-type-label data-[state=delayed-open]:animate-in data-closed:animate-out data-open:animate-in"
+					>
+						{label}
+					</TooltipPrimitive.Popup>
+				</TooltipPrimitive.Positioner>
+			</TooltipPrimitive.Portal>
+		</TooltipPrimitive.Root>
 	);
 }
-
-export { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider };

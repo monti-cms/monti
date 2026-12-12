@@ -9,22 +9,69 @@ import type {
 	Template,
 	TrashItem,
 } from "../data/types.ts";
-import { richDoc, shortDoc } from "./docs.ts";
+import { rebuiltDoc, richDoc, shortDoc } from "./docs.ts";
 
 /** 데모 데이터 한 벌(plan §3.4). 값의 타입은 모두 core에서 뽑은 것이다. */
 export type Scenario = "default" | "extreme" | "empty";
 
-export const SCENARIOS: readonly Scenario[] = ["default", "extreme", "empty"];
+const SCENARIOS: readonly Scenario[] = ["default", "extreme", "empty"];
+
+/** 사이트 설정 탭의 값 가운데 core `config`(`name`)에 없는 것. */
+interface SiteRules {
+	voice: string;
+	/** 주소 앞에 언어를 붙이는 때: 안 함, 번역 글에만, 또는 원문까지 늘. */
+	localeInUrl: "never" | "translated" | "always";
+}
+
+/** 발행본 스냅샷(발행본 보기 · 발행본으로 초안 되돌리기에 쓴다). */
+interface PublishedSnapshot {
+	slug: string | null;
+	fields: Record<string, unknown>;
+	body: Doc | null;
+	published_at: Date;
+}
+
+/** 글의 번역 언어 하나에 저장된 상태. */
+interface StoredTranslation {
+	title: string;
+	titleUntranslated: boolean;
+	body: Doc;
+	blocks: Record<
+		string,
+		{
+			state: "translated" | "untranslated" | "follow" | "changed" | "added" | "removed" | "excluded";
+			beforeText?: string;
+			proposal?: string;
+		}
+	>;
+}
+
+const RULES: SiteRules = {
+	voice: "존댓말로, 짧은 문장으로 씁니다. 제품 이름은 영어 그대로 둡니다.",
+	localeInUrl: "translated",
+};
 
 /** 화면 하나가 받는 데모 데이터 전부. 글은 작업본(원문 언어)이고 `locales`가 언어별 상태다. */
 export interface Fixtures {
 	siteName: string;
+	/** 사이트 설정의 말투와 규칙 · 주소의 언어 표시. core의 `config`에는 아직 없는 값이라 데모에서만 쥔다. */
+	siteRules: SiteRules;
 	admin: { id: string; email: string };
 	schema: Schema;
 	entries: Entry[];
 	folders: Folder[];
 	media: MediaDetail[];
 	trash: TrashItem[];
+	/** 데모에서 휴지통으로 옮긴 파일의 원래 모습: 복원하면 미디어로 돌아간다. */
+	trashedMedia: MediaDetail[];
+	/** 데모에서 휴지통으로 옮긴 글의 원래 모습: 복원하면 글로 돌아간다. */
+	trashedEntries: Entry[];
+	/** 데모에서 휴지통으로 옮긴 폴더의 원래 모습: 복원하면 폴더로 돌아간다. */
+	trashedFolders: Folder[];
+	/** 발행된 글의 발행본 스냅샷(entryId 기준). */
+	publishedSnapshots: Record<string, PublishedSnapshot>;
+	/** 글별 번역본 저장소(`entryId` → `locale` → 번역 상태). */
+	translations: Record<string, Record<string, StoredTranslation>>;
 	keys: ApiKey[];
 	templates: Template[];
 }
@@ -53,7 +100,7 @@ function schemaOf(locales: string[]): Schema {
 				fields: {
 					title: { type: "text", label: "제목", required: true },
 					summary: { type: "text", label: "요약" },
-					cover: { type: "media", label: "표지" },
+					cover: { type: "media", label: "대표 이미지" },
 					tags: { type: "relation", to: "tags", many: true, label: "태그" },
 					author: { type: "relation", to: "people", label: "글쓴이" },
 				},
@@ -135,7 +182,14 @@ const key = (n: number, service: string, name: string, last4: string, age: numbe
 });
 
 const POST_TITLES = [
-	...["Monti를 시작하며", "첫 글 쓰기", "폴더로 글 정리하기", "미디어 올리기", "번역 언어 더하기", "발행과 되돌리기"],
+	...[
+		"블로그를 다시 만든 이유",
+		"첫 글 쓰기",
+		"폴더로 글 정리하기",
+		"미디어 올리기",
+		"번역 언어 더하기",
+		"발행과 되돌리기",
+	],
 	...["태그로 묶기", "글쓴이 소개", "검색이 찾는 곳", "사이트 이름 바꾸기", "API 키 넣기", "휴지통에서 되살리기"],
 	...["본문 블록 둘러보기", "코드 블록 쓰기", "표 넣기", "각주 달기", "그림과 캡션", "인용과 구분선"],
 	...["초안과 발행본", "바뀐 글 다시 발행하기", "언어별 주소", "여러 글 옮기기", "템플릿으로 시작하기", "빠른 길잡이"],
@@ -197,20 +251,23 @@ function defaultFixtures(): Fixtures {
 	];
 	const posts = POST_TITLES.map((title, index) => {
 		const locales: Record<string, PublicationState> = { ko: STATES[index % 4] };
-		if (index % 3 === 0) locales.en = index % 2 === 0 ? "published" : "draft";
-		if (index % 5 === 0) locales.ja = "draft";
-		if (index % 7 === 0) locales.de = "changed";
+		// 맨 앞 글(시안의 글)은 원문 초안 하나뿐이고 번역이 아직 없다.
+		if (index > 0) {
+			if (index % 3 === 0) locales.en = index % 2 === 0 ? "published" : "draft";
+			if (index % 5 === 0) locales.ja = "draft";
+			if (index % 7 === 0) locales.de = "changed";
+		}
 		return entry({
 			n: index + 1,
 			collection: "posts",
 			age: index * 9 + 1,
-			slug: index === 3 ? null : `post-${index + 1}`,
+			slug: index === 0 ? "why-i-rebuilt" : index === 3 ? null : `post-${index + 1}`,
 			folder: index < 4 ? idOf(2, 1) : index < 6 ? idOf(2, 2) : index < 10 ? idOf(2, 3) : null,
 			locales,
-			body: index === 0 ? richDoc(files[0].id) : shortDoc(title),
+			body: index === 0 ? rebuiltDoc(files[10].id) : index === 12 ? richDoc(files[0].id) : shortDoc(title),
 			fields: {
 				title,
-				summary: index % 2 === 0 ? `${title}에 대한 짧은 요약` : "",
+				summary: index === 0 ? "" : index % 2 === 0 ? `${title}에 대한 짧은 요약` : "",
 				cover: index < 4 ? files[index].id : null,
 				tags: [tagId(index), tagId(index + 3)],
 				author: personId(index),
@@ -220,8 +277,21 @@ function defaultFixtures(): Fixtures {
 	for (const [index, file] of files.slice(0, 4).entries()) {
 		file.uses.push({ source_kind: "entry", source_id: posts[index].id, field_path: "cover" });
 	}
+	const publishedSnapshots: Record<string, PublishedSnapshot> = {};
+	for (const post of posts) {
+		if (post.published_at === null) continue;
+		const srcState = post.locales[post.source_locale];
+		const baseTitle = String(post.fields.title ?? "");
+		publishedSnapshots[post.id] = {
+			slug: post.slug,
+			fields: { ...post.fields, title: srcState === "changed" ? `${baseTitle} (발행본)` : baseTitle },
+			body: post.body ? structuredClone(post.body) : null,
+			published_at: post.published_at,
+		};
+	}
 	return {
 		siteName: "Monti 블로그",
+		siteRules: RULES,
 		admin: { id: idOf(9, 1), email: "admin@example.dev" },
 		schema: schemaOf(DEFAULT_LOCALES),
 		entries: [...posts, ...tagsAndPeople("en")],
@@ -232,6 +302,23 @@ function defaultFixtures(): Fixtures {
 			{ kind: "entry", id: idOf(1, 902), name: null, trashed_at: before(100) },
 			{ kind: "media", id: idOf(3, 901), name: "banner-wide.png", trashed_at: before(170) },
 		],
+		// 휴지통 줄의 원래 모습: 복원하면 돌아간다.
+		trashedMedia: [media(901, "banner-wide.png", "image/png", 312_400, 170)],
+		trashedEntries: [
+			entry({
+				n: 901,
+				collection: "posts",
+				age: 30,
+				slug: "old-notice",
+				locales: { ko: "published" },
+				body: shortDoc("old-notice"),
+				fields: { title: "old-notice" },
+			}),
+			entry({ n: 902, collection: "posts", age: 100, slug: null, locales: { ko: "draft" }, fields: {} }),
+		],
+		trashedFolders: [],
+		publishedSnapshots,
+		translations: {},
 		keys: [
 			key(1, "openai", "작업용 OpenAI", "a1F9", 300),
 			key(2, "anthropic", "Claude", "Zq07", 200),
@@ -286,6 +373,7 @@ function extremeFixtures(): Fixtures {
 	const longName = `${"아주-긴-파일-이름-".repeat(12)}final-final-v2.png`;
 	return {
 		siteName: "아주 긴 이름의 사이트라서 사이드바 머리에서 잘리는 Monti 블로그",
+		siteRules: { voice: "아주 긴 규칙입니다. ".repeat(30), localeInUrl: "always" },
 		admin: { id: idOf(9, 1), email: "a-very-long-administrator-address@example-company-domain.dev" },
 		schema: schemaOf(EXTREME_LOCALES),
 		entries: [...posts, ...tagsAndPeople("en")],
@@ -303,6 +391,11 @@ function extremeFixtures(): Fixtures {
 			name: index % 10 === 0 ? null : `trashed-${index + 1}`,
 			trashed_at: before(index * 1.3),
 		})),
+		trashedMedia: [],
+		trashedEntries: [],
+		trashedFolders: [],
+		publishedSnapshots: {},
+		translations: {},
 		keys: [
 			key(
 				1,
@@ -328,12 +421,18 @@ function extremeFixtures(): Fixtures {
 function emptyFixtures(): Fixtures {
 	return {
 		siteName: "Monti 블로그",
+		siteRules: { voice: "", localeInUrl: "translated" },
 		admin: { id: idOf(9, 1), email: "admin@example.dev" },
 		schema: schemaOf(DEFAULT_LOCALES),
 		entries: [],
 		folders: [],
 		media: [],
 		trash: [],
+		trashedMedia: [],
+		trashedEntries: [],
+		trashedFolders: [],
+		publishedSnapshots: {},
+		translations: {},
 		keys: [],
 		templates: [],
 	};

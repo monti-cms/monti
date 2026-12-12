@@ -2,6 +2,16 @@
 	"$schema": "https://biomejs.dev/schemas/2.3.10/schema.json",
 	"root": false,
 	"extends": "//",
+	"files": {
+		"includes": [
+			"**",
+			"!styles/base.css",
+			"!styles/semantic.css",
+			"!styles/tokens.css",
+			"!tokens/tokens.json",
+			"!src/assets/lottie"
+		]
+	},
 	"linter": {
 		"rules": {
 			"correctness": {

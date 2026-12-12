@@ -1,0 +1,41 @@
+import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
+import type { ReactElement, ReactNode } from "react";
+
+// shadcn/ui(base-nova) popover(PopoverTrigger · PopoverContent · PopoverTitle)를 한 부품으로 묶었다.
+
+export interface PopoverProps {
+	/** 팝오버를 여는 버튼. Button 같은 요소 하나를 준다. */
+	trigger: ReactElement;
+	/** 팝오버 제목. 팝오버의 이름이 된다. */
+	title?: ReactNode;
+	children: ReactNode;
+	align?: "start" | "center" | "end";
+	open?: boolean;
+	defaultOpen?: boolean;
+	onOpenChange?: (open: boolean) => void;
+}
+
+/** 입력칸 한두 개로 끝나는 짧은 인라인 편집(링크 넣기 등). 떠 있는 면이라 깊이 단계 2다. Escape나 바깥 클릭으로 닫힌다. */
+export function Popover({ trigger, title, children, align = "start", onOpenChange, ...props }: PopoverProps) {
+	return (
+		<PopoverPrimitive.Root data-slot="popover" {...props} onOpenChange={(open) => onOpenChange?.(open)}>
+			<PopoverPrimitive.Trigger data-slot="popover-trigger" render={trigger} />
+			<PopoverPrimitive.Portal>
+				<PopoverPrimitive.Positioner align={align} sideOffset={6} className="isolate z-50">
+					<PopoverPrimitive.Popup
+						data-slot="popover-content"
+						data-monti-level="2"
+						className="data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 z-50 flex min-w-60 origin-(--transform-origin) flex-col gap-2 rounded-xl border border-border bg-surface-2 p-3 font-sans text-ink text-type-body shadow-2 outline-hidden duration-100 data-closed:animate-out data-open:animate-in"
+					>
+						{title ? (
+							<PopoverPrimitive.Title data-slot="popover-title" className="font-semibold text-type-body">
+								{title}
+							</PopoverPrimitive.Title>
+						) : null}
+						{children}
+					</PopoverPrimitive.Popup>
+				</PopoverPrimitive.Positioner>
+			</PopoverPrimitive.Portal>
+		</PopoverPrimitive.Root>
+	);
+}

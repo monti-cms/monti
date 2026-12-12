@@ -1,4 +1,3 @@
-import { PageColumn } from "@monti-cms/shared-ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { fixturesOf } from "../fixtures/scenarios.ts";
 import { ReadingDoc } from "./reading-doc.tsx";
@@ -12,9 +11,9 @@ const meta = {
 	component: ReadingDoc,
 	args: { doc, media, idPrefix: "preview-", backLabel: "본문으로" },
 	render: (args) => (
-		<PageColumn>
+		<div className="mx-auto max-w-170 px-8 py-8">
 			<ReadingDoc {...args} />
-		</PageColumn>
+		</div>
 	),
 } satisfies Meta<typeof ReadingDoc>;
 export default meta;

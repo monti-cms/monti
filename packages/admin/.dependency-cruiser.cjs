@@ -1,18 +1,11 @@
-// Import rules of `@monti-cms/admin` (plan §3.1): admin -> shared-ui, core (types and the client shape only), render.
+// Import rules of `@monti-cms/admin`: admin -> shared-ui, ui, core (types and the client shape only), render.
 
 module.exports = {
 	forbidden: [
 		{
-			name: "no-old-ui",
-			comment: "The old @monti-cms/ui is replaced by @monti-cms/shared-ui; the admin never imports it.",
-			severity: "error",
-			from: {},
-			to: { path: ["node_modules/@monti-cms/ui/", "^(\\.\\./)+ui/"] },
-		},
-		{
 			name: "only-known-packages",
 			comment:
-				"The admin depends on shared-ui, core, render only among the Monti packages (no ai, http, next, cli, storage).",
+				"The admin depends on shared-ui, ui, core, render only among the Monti packages (no ai, http, next, cli, storage).",
 			severity: "error",
 			from: {},
 			to: {
@@ -35,13 +28,6 @@ module.exports = {
 			severity: "error",
 			from: {},
 			to: { path: "node_modules/(@radix-ui|radix-ui|shadcn)" },
-		},
-		{
-			name: "views-take-props",
-			comment: "A view draws its typed props only: the demo container (or a story) feeds it the fixtures.",
-			severity: "error",
-			from: { path: "(^src/screens/[^/]+/view\\.tsx$|^src/app/frame-view\\.tsx$)" },
-			to: { path: "^src/fixtures/" },
 		},
 		{
 			name: "runtime-imports-no-tests",
