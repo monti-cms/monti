@@ -1,22 +1,23 @@
 import { z } from "zod";
-import { SETTINGS_TABS, type SettingsTab } from "../screens/settings/view.tsx";
 
-// 주소에 남기는 화면 상태(plan §3.5). 틀린 값은 버리고(없는 것으로) 화면을 그대로 연다.
+// 주소에 남기는 화면 상태. 틀린 값은 버리고(없는 것으로) 화면을 그대로 연다.
 
 const optional = <T extends z.ZodType>(schema: T) => schema.optional().catch(undefined);
 
-/** `#/c/:collection?status&locale&folder&q&page` */
+/** `#/c/:collection?folder&q&page` */
 export const listSearch = z.object({
-	status: optional(z.enum(["draft", "published", "changed"])),
-	locale: optional(z.string().min(1)),
-	/** 폴더 id. `root`는 폴더 밖(맨 위). */
+	/** 폴더 id. 없으면 폴더 밖(맨 위). */
 	folder: optional(z.string().min(1)),
 	q: optional(z.string().min(1).max(200)),
 	page: optional(z.coerce.number().int().min(1)),
 });
 
-/** `#/c/:collection/:id?locale&template`. `template`은 새 글(`new`)이 시작할 템플릿 id다. */
-export const entrySearch = z.object({ locale: optional(z.string().min(1)), template: optional(z.string().min(1)) });
+/** `#/c/:collection/:id?locale&template&folder`. `template`·`folder`는 새 글(`new`)이 시작할 값이다. */
+export const entrySearch = z.object({
+	locale: optional(z.string().min(1)),
+	template: optional(z.string().min(1)),
+	folder: optional(z.string().min(1)),
+});
 
 /** `#/media?folder&file` */
 export const mediaSearch = z.object({
@@ -24,5 +25,12 @@ export const mediaSearch = z.object({
 	file: optional(z.string().min(1)),
 });
 
-/** `#/settings/:tab`의 탭. 모르는 탭이면 없는 것으로. */
-export const settingsTab = (value: string): SettingsTab | undefined => SETTINGS_TABS.find((tab) => tab === value);
+/** 설정 탭. */
+export const SETTINGS_TABS = ["site", "languages", "collections", "admin"] as const;
+
+/** 도구 탭. */
+export const TOOLS_TABS = ["keys", "templates", "data"] as const;
+
+/** 주소의 탭 이름. 모르는 탭이면 없는 것으로. */
+export const tabOf = <T extends string>(tabs: readonly T[], value: string): T | undefined =>
+	tabs.find((tab) => tab === value);

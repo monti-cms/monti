@@ -1,5 +1,6 @@
 import type { Doc } from "@monti-cms/core";
 import { type BlockRenderProps, MontiDoc, type RenderComponents, type RenderMedia } from "@monti-cms/render";
+import { useMemo } from "react";
 
 /** 그림: render의 `<figure>`에 관리자 캡션(`caption` 단계, 흐림). 미디어를 찾지 못한 그림은 대체 글만 남긴다. */
 function ReadingImage({ attrs, media }: BlockRenderProps<{ alt?: string; caption?: string }>) {
@@ -29,16 +30,31 @@ export interface ReadingDocProps {
 	idPrefix?: string;
 	/** 각주에서 본문으로 돌아가는 링크의 이름. */
 	backLabel?: string;
+	/** 문단을 다르게 그릴 때(편집 화면의 고칠 수 있는 문단). 모듈 밖에서 한 번 만든 것을 준다. */
+	paragraph?: RenderComponents["paragraph"];
+	/** 제목을 다르게 그릴 때(편집 화면의 고칠 수 있는 제목). */
+	heading?: RenderComponents["heading"];
+	/** 코드 블록을 다르게 그릴 때(편집 화면의 고칠 수 있는 코드). */
+	codeBlock?: RenderComponents["codeBlock"];
 }
 
 /** 읽기 전용 본문(미리보기, 휴지통 · 비교의 본문): render가 그리고 관리자 토큰으로 읽기 타이포를 입힌다. */
-export function ReadingDoc({ doc, media, idPrefix, backLabel }: ReadingDocProps) {
+export function ReadingDoc({ doc, media, idPrefix, backLabel, paragraph, heading, codeBlock }: ReadingDocProps) {
+	const components = useMemo(
+		() => ({
+			...adminComponents,
+			...(paragraph ? { paragraph } : {}),
+			...(heading ? { heading } : {}),
+			...(codeBlock ? { codeBlock } : {}),
+		}),
+		[paragraph, heading, codeBlock],
+	);
 	return (
 		<div className="ma-reading">
 			<MontiDoc
 				doc={doc}
 				media={media === undefined ? undefined : [...media]}
-				components={adminComponents}
+				components={components}
 				idPrefix={idPrefix}
 				footnoteBackLabel={backLabel}
 			/>

@@ -1,13 +1,11 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import type { Block, Doc, Entry, Folder, PublicationState } from "../data/types.ts";
+import type { Block, Entry, Folder, PublicationState } from "../data/types.ts";
 import { countByCollection } from "../fixtures/query.ts";
 import { type Fixtures, fixturesOf, type Scenario } from "../fixtures/scenarios.ts";
-import type { EditorBlock } from "../screens/entry-editor/view.tsx";
-import type { CollectionIcon, FrameFolder } from "./frame-view.tsx";
 
-// 데모 컨테이너가 데이터를 받는 곳: 고른 시나리오의 fixture 한 벌과, 그것을 화면(view)의 props 모양으로 옮기는 도우미.
-// 화면(view)은 이것을 모르고 props만 받는다. 미디어 · 휴지통 · 키 · 설정을 바꾸면 앱 한 벌의 상태가 새 값을 쥐므로
-// 사이드바의 개수도 함께 바뀐다. 시나리오의 원본(`fixturesOf`)은 고치지 않는다.
+// 데모 앱이 데이터를 받는 곳: 고른 시나리오의 fixture 한 벌과, 화면이 쓰는 작은 도우미들.
+// 화면이 글 · 미디어 · 휴지통 · 키 · 설정을 바꾸면 앱 한 벌의 상태가 새 값을 쥐므로 사이드바의 개수도 함께 바뀐다.
+// 시나리오의 원본(`fixturesOf`)은 고치지 않는다.
 
 type UpdateFixtures = (change: (prev: Fixtures) => Fixtures) => void;
 
@@ -30,15 +28,34 @@ export const useUpdateFixtures = (): UpdateFixtures => useContext(FixturesContex
 /** 토스트가 떠 있는 시간(ms). */
 const TOAST_MS = 2400;
 
-/** 잠깐 뜨는 완료 알림: 지금 말과, 말을 띄우는 함수. 새 말이 오면 시간을 다시 잰다. */
-export function useToast(): [string | undefined, (message: string) => void] {
-	const [toast, setToast] = useState<string | undefined>(undefined);
+/** 토스트 상태(메시지 + 선택적 실행 버튼: 실행 취소 · 열기). */
+export interface ToastState {
+	message: string;
+	action?: { label: string; onClick: () => void };
+}
+
+/** 잠깐 뜨는 완료 알림: 지금 상태와 띄우는 함수. 액션 버튼이 있으면 4.5초간 머문다. */
+export function useToast(): [
+	ToastState | undefined,
+	(message: string, action?: { label: string; onClick: () => void }) => void,
+] {
+	const [toast, setToast] = useState<ToastState | undefined>(undefined);
 	const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 	useEffect(() => () => clearTimeout(timer.current), []);
-	const notify = useCallback((message: string) => {
-		setToast(message);
+	const notify = useCallback((message: string, action?: { label: string; onClick: () => void }) => {
+		const wrappedAction = action
+			? {
+					label: action.label,
+					onClick: () => {
+						clearTimeout(timer.current);
+						setToast(undefined);
+						action.onClick();
+					},
+				}
+			: undefined;
+		setToast({ message, action: wrappedAction });
 		clearTimeout(timer.current);
-		timer.current = setTimeout(() => setToast(undefined), TOAST_MS);
+		timer.current = setTimeout(() => setToast(undefined), action ? 4500 : TOAST_MS);
 	}, []);
 	return [toast, notify];
 }
@@ -46,12 +63,20 @@ export function useToast(): [string | undefined, (message: string) => void] {
 /** 새 글의 편집 주소에 쓰는 id(`#/c/posts/new`). 저장하기 전의 글이다. */
 export const NEW_ENTRY = "new";
 
+type CollectionIcon = "document" | "tag" | "person";
+
 const ICONS: Record<string, CollectionIcon> = { tags: "tag", people: "person" };
 
-/** 컬렉션이 지닌 폴더를 사이드바 차례(맨 위 폴더 · 그 안의 폴더)로, 두 단계까지. */
-function folderItems(fixtures: Fixtures, collection: string): FrameFolder[] {
-	const folders = fixtures.folders.filter((folder) => folder.scope === collection);
-	const count = (id: string) => fixtures.entries.filter((entry) => entry.folder_id === id).length;
+/** 사이드바의 폴더 줄(맨 위 폴더는 깊이 1, 그 안의 폴더는 2). */
+interface FrameFolder {
+	id: string;
+	name: string;
+	depth: 1 | 2;
+	count: number;
+}
+
+/** 주어진 폴더 목록을 깊이 1–2 사이드바 차례로 펼친다. */
+function buildFolderTree(folders: readonly Folder[], count: (id: string) => number): FrameFolder[] {
 	return folders
 		.filter((folder) => folder.parent_id === null)
 		.flatMap((top) => [
@@ -60,6 +85,14 @@ function folderItems(fixtures: Fixtures, collection: string): FrameFolder[] {
 				.filter((child) => child.parent_id === top.id)
 				.map((child) => ({ id: child.id, name: child.name, depth: 2 as const, count: count(child.id) })),
 		]);
+}
+
+/** 컬렉션이 지닌 폴더를 사이드바 차례(맨 위 폴더 · 그 안의 폴더)로, 두 단계까지. */
+function folderItems(fixtures: Fixtures, collection: string): FrameFolder[] {
+	return buildFolderTree(
+		fixtures.folders.filter((folder) => folder.scope === collection),
+		(id) => fixtures.entries.filter((entry) => entry.folder_id === id).length,
+	);
 }
 
 /** 사이드바의 컬렉션 줄: 스키마의 차례, 보이는 이름(없으면 이름), 아이콘, 글 수, 폴더. */
@@ -72,6 +105,116 @@ export function collectionRows(fixtures: Fixtures) {
 		count: counts[name] ?? 0,
 		folders: folderItems(fixtures, name),
 	}));
+}
+
+/** 미디어 폴더를 사이드바 차례(깊이 1–2)로. */
+export function mediaFolderItems(fixtures: Fixtures): FrameFolder[] {
+	return buildFolderTree(
+		fixtures.folders.filter((folder) => folder.scope === "media"),
+		(id) => fixtures.media.filter((file) => file.folder_id === id).length,
+	);
+}
+
+/** 컬렉션의 제목 필드 키(`title`이 있으면 `title`, 아니면 `name`, 둘 다 없으면 `title`). */
+export function titleFieldKey(fixtures: Fixtures, collection: string): string {
+	const fields = fixtures.schema.collections[collection]?.fields ?? {};
+	if ("title" in fields) return "title";
+	if ("name" in fields) return "name";
+	return "title";
+}
+
+/** 중첩 블록 트리(`bulletList` · `orderedList` · `quote` 자식 포함) 안에서 id가 일치하는 블록을 찾는다. */
+export function findBlockInTree(blocks: readonly Block[], blockId: string): Block | undefined {
+	for (const block of blocks) {
+		if (block.id === blockId) return block;
+		if (block.children?.length) {
+			const found = findBlockInTree(block.children, blockId);
+			if (found) return found;
+		}
+	}
+	return undefined;
+}
+
+/** 중첩 블록 트리에서 `blockId`가 속한 형제 배열을 찾아 `transform`으로 바꾼다(분할 · 병합 · 슬래시 교체에 쓴다). */
+export function mutateBlockListInTree(
+	blocks: readonly Block[],
+	blockId: string,
+	transform: (list: readonly Block[], index: number) => Block[],
+): { blocks: Block[]; changed: boolean } {
+	const direct = blocks.findIndex((item) => item.id === blockId);
+	if (direct !== -1) return { blocks: transform(blocks, direct), changed: true };
+	let changed = false;
+	const next = blocks.map((block) => {
+		if (!block.children?.length) return block;
+		const sub = mutateBlockListInTree(block.children, blockId, transform);
+		if (!sub.changed) return block;
+		changed = true;
+		return { ...block, children: sub.blocks };
+	});
+	return { blocks: changed ? next : [...blocks], changed };
+}
+
+/** 중첩 블록 트리에서 모든 텍스트 줄을 뽑는다(충돌 비교 등에 쓴다). */
+export function collectBlockTexts(blocks: readonly Block[]): string[] {
+	const lines: string[] = [];
+	for (const block of blocks) {
+		const text = blockText(block).trim();
+		if (text) lines.push(text);
+		if (block.children?.length) lines.push(...collectBlockTexts(block.children));
+	}
+	return lines;
+}
+
+/** 블록 트리 안에 특정 `mediaId`를 참조하는 그림 블록이 있는지 본다. */
+function blocksUseMedia(blocks: readonly Block[] | undefined, mediaId: string): boolean {
+	if (!blocks) return false;
+	for (const block of blocks) {
+		if (block.type === "image" && block.attrs?.mediaId === mediaId) return true;
+		if (blocksUseMedia(block.children, mediaId)) return true;
+	}
+	return false;
+}
+
+/** 특정 미디어 파일을 현재 쓰고 있는 글 목록(필드 · 본문 그림 블록 · 초기 `uses`를 모두 반영). */
+export function mediaUsesOf(fixtures: Fixtures, mediaId: string): Entry[] {
+	const file = fixtures.media.find((item) => item.id === mediaId);
+	const staticIds = new Set((file?.uses ?? []).map((use) => use.source_id));
+	return fixtures.entries.filter((entry) => {
+		if (staticIds.has(entry.id)) return true;
+		const schemaFields = fixtures.schema.collections[entry.collection]?.fields ?? {};
+		for (const [key, field] of Object.entries(schemaFields)) {
+			if (field.type === "media" && entry.fields[key] === mediaId) return true;
+		}
+		return blocksUseMedia(entry.body?.blocks, mediaId);
+	});
+}
+
+/** 발행 전 검증: 제목(이름)이 비었거나 같은 컬렉션 안에서 주소가 겹치면 원인을 돌려준다. */
+export function validateEntryForPublish(fixtures: Fixtures, entry: Entry): "title" | "slug" | null {
+	if (titleOf(entry).trim() === "") return "title";
+	if (entry.slug) {
+		const dup = fixtures.entries.some(
+			(item) => item.collection === entry.collection && item.id !== entry.id && item.slug === entry.slug,
+		);
+		if (dup) return "slug";
+	}
+	return null;
+}
+
+/** 중첩 블록 트리(`bulletList` · `orderedList` · `quote` 자식 포함) 안에서 id가 일치하는 블록을 바꾼다. */
+export function updateBlockInTree(
+	blocks: readonly Block[],
+	blockId: string,
+	updater: (block: Block) => Block,
+): Block[] {
+	return blocks.map((block) => {
+		if (block.id === blockId) return updater(block);
+		if (block.children && block.children.length > 0) {
+			const nextChildren = updateBlockInTree(block.children, blockId, updater);
+			if (nextChildren !== block.children) return { ...block, children: nextChildren };
+		}
+		return block;
+	});
 }
 
 /** 글의 보이는 제목: `title`, 없으면 `name`. 빈 글자면 빈 글자. */
@@ -115,34 +258,11 @@ export function blockText(block: Block): string {
 	return (block.content ?? []).map((inline) => (inline.type === "text" ? inline.text : "")).join("");
 }
 
-/** 본문 블록을 편집 칸으로: 문단 · 제목(단계와 함께)은 글 칸, 나머지는 읽기 그림. */
-export const editorBlocks = (blocks: readonly Block[]): EditorBlock[] =>
-	blocks.map((block) =>
-		block.type === "paragraph"
-			? { id: block.id, kind: "paragraph", text: blockText(block) }
-			: block.type === "heading"
-				? { id: block.id, kind: "heading", level: Number(block.attrs?.level ?? 2), text: blockText(block) }
-				: { id: block.id, kind: "other", doc: { blocks: [block] } },
-	);
-
 /** 블록의 글자를 바꾼다: 문단 · 제목은 마크 없는 글자 하나가 된다. */
 export const withText = (block: Block, text: string): Block => ({ ...block, content: [{ type: "text", text }] });
 
-/** 데모의 다른 저장본: 첫 문단을 그사이 다른 곳에서 고친 본문(충돌 비교). */
-export function latestOf(doc: Doc): Doc {
-	let changed = false;
-	return {
-		...doc,
-		blocks: doc.blocks.map((block) => {
-			if (changed || block.type !== "paragraph") return block;
-			changed = true;
-			return withText(block, `${blockText(block)} 그사이 다른 곳에서 이 문장을 덧붙였습니다.`);
-		}),
-	};
-}
-
-/** 아직 저장하지 않은 새 글: 원문 언어의 초안, 템플릿이 있으면 그 본문으로 시작한다. */
-export function blankEntry(fixtures: Fixtures, collection: string, templateId?: string): Entry {
+/** 아직 저장하지 않은 새 글: 원문 언어의 초안, 템플릿·폴더가 있으면 그대로 시작한다. */
+export function blankEntry(fixtures: Fixtures, collection: string, templateId?: string, folderId?: string): Entry {
 	const source = fixtures.schema.locales[0] ?? "ko";
 	const template = fixtures.templates.find((item) => item.id === templateId && item.collection === collection);
 	const now = new Date();
@@ -151,7 +271,7 @@ export function blankEntry(fixtures: Fixtures, collection: string, templateId?: 
 		collection,
 		locale: source,
 		source_locale: source,
-		folder_id: null,
+		folder_id: folderId ?? null,
 		slug: null,
 		published_at: null,
 		created_at: now,

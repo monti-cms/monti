@@ -38,6 +38,7 @@ export type In<R extends Resource, A extends Action<R>> = Core[R][A] extends (in
 // 이름만 붙인다. 모양은 복사하지 않고 core에서 뽑는다.
 export type Schema = Out<"schema", "get">;
 export type Collection = Schema["collections"][string];
+export type Field = Collection["fields"][string];
 export type Entry = Out<"entries", "get">;
 export type EntryList = Out<"entries", "list">;
 export type EntryListInput = NonNullable<In<"entries", "list">>;

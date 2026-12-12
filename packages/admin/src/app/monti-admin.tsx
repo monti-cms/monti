@@ -13,11 +13,11 @@ import { createAdminRouter } from "./routes.tsx";
 function useScreenMode(mode: "system" | "light" | "dark") {
 	useEffect(() => {
 		const query = matchMedia("(prefers-color-scheme: dark)");
-		const apply = () =>
-			document.documentElement.setAttribute(
-				"data-theme",
-				mode === "system" ? (query.matches ? "dark" : "light") : mode,
-			);
+		const apply = () => {
+			const theme = mode === "system" ? (query.matches ? "dark" : "light") : mode;
+			document.documentElement.setAttribute("data-theme", theme);
+			document.documentElement.style.colorScheme = theme;
+		};
 		apply();
 		query.addEventListener("change", apply);
 		return () => query.removeEventListener("change", apply);

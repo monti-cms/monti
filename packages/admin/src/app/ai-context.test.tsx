@@ -45,7 +45,7 @@ describe("AiDockProvider", () => {
 		act(() => root.unmount());
 	});
 
-	it("⌘J · Ctrl+J로 여닫고, 닫았다 열어도 대화와 승인 대기 수가 남는다", () => {
+	it("⌘J · Ctrl+J로 여닫고, 닫았다 열어도 대화와 결정을 기다리는 수가 남는다", () => {
 		const root = mount();
 		const pending = dock?.pending;
 		expect(pending).toBeGreaterThan(0);
@@ -54,9 +54,31 @@ describe("AiDockProvider", () => {
 		act(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "J", ctrlKey: true })));
 		expect(dock?.open).toBe(false);
 		expect(dock?.pending).toBe(pending);
-		const id = dock?.turns.find((turn) => turn.answer === "pending")?.id ?? "";
-		act(() => dock?.answer(id, "approved"));
+		for (const proposal of dock?.proposals ?? []) act(() => dock?.settle(proposal.id, "accepted"));
 		expect(dock?.pending).toBe(0);
+		act(() => root.unmount());
+	});
+
+	it("생각 중 추가 입력은 대기열에 쌓이고, 멈추면 대기열도 함께 비워지며 선택 승인 id를 유지한다", () => {
+		vi.useFakeTimers();
+		const root = mount();
+		act(() => dock?.send("첫 질문"));
+		expect(dock?.thinking).toBe(true);
+		act(() => dock?.send("대기열 질문"));
+		expect(dock?.queued).toBe("대기열 질문");
+		act(() => dock?.stop());
+		expect(dock?.thinking).toBe(false);
+		expect(dock?.queued).toBeNull();
+
+		act(() => dock?.send("승인 테스트"));
+		act(() => vi.runAllTimers());
+		const turn = dock?.turns.at(-1);
+		expect(turn?.approvals?.length).toBeGreaterThan(0);
+		const firstId = turn?.approvals?.[0]?.id;
+		if (turn && firstId) {
+			act(() => dock?.answer(turn.id, "approved", [firstId]));
+			expect(dock?.turns.at(-1)?.approvedIds).toEqual([firstId]);
+		}
 		act(() => root.unmount());
 	});
 });

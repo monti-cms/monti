@@ -2,7 +2,7 @@
 
 /** 목록 · 편집의 날짜(`12. 10`). */
 export const shortDate = (date: Date, language: string): string =>
-	new Intl.DateTimeFormat(language, { month: "2-digit", day: "2-digit" }).format(date);
+	new Intl.DateTimeFormat(language, { month: "2-digit", day: "2-digit" }).format(date).replace(/\.$/, "");
 
 const UNITS = ["byte", "kilobyte", "megabyte", "gigabyte"] as const;
 
@@ -20,4 +20,19 @@ export function fileSize(bytes: number, language: string): string {
 		unitDisplay: "short",
 		maximumFractionDigits: unit === 0 ? 0 : 1,
 	}).format(value);
+}
+
+/** 1분(ms). 이보다 짧으면 각 언어가 `방금`이라 부른다. */
+export const MINUTE = 60_000;
+
+const STEPS = [
+	{ unit: "day", ms: 86_400_000 },
+	{ unit: "hour", ms: 3_600_000 },
+	{ unit: "minute", ms: MINUTE },
+] as const;
+
+/** 지난 시간(`2분 전`, `3 hours ago`): 1분 이상일 때 쓴다. 가장 큰 단위 하나로 내림한다. */
+export function elapsed(ms: number, language: string): string {
+	const step = STEPS.find((item) => ms >= item.ms) ?? STEPS[2];
+	return new Intl.RelativeTimeFormat(language, { numeric: "always" }).format(-Math.floor(ms / step.ms), step.unit);
 }

@@ -8,15 +8,15 @@ describe("개인 설정", () => {
 		expect(readPref("language")).toBe("ko");
 		expect(readPref("listView")).toEqual({ pageSize: 50, mediaLayout: "grid" });
 		expect(readPref("recentModels")).toEqual([]);
-		expect(readPref("showPet")).toBe(false);
+		expect(readPref("showPet")).toBe(true);
 	});
 
-	it("Monti 펫 표시는 켜고 끈 값을 저장하고, 참 · 거짓이 아니면 꺼진 것으로 읽는다", () => {
-		writePref("showPet", true);
-		expect(localStorage.getItem("monti.admin.showPet")).toBe("true");
-		expect(readPref("showPet")).toBe(true);
-		localStorage.setItem("monti.admin.showPet", JSON.stringify("yes"));
+	it("Monti 펫 표시는 켜고 끈 값을 저장하고, 참 · 거짓이 아니면 켜진 것(기본값)으로 읽는다", () => {
+		writePref("showPet", false);
+		expect(localStorage.getItem("monti.admin.showPet")).toBe("false");
 		expect(readPref("showPet")).toBe(false);
+		localStorage.setItem("monti.admin.showPet", JSON.stringify("yes"));
+		expect(readPref("showPet")).toBe(true);
 	});
 
 	it("monti.admin. 앞머리로 저장하고 다시 읽는다", () => {

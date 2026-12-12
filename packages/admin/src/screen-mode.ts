@@ -6,5 +6,5 @@ import { SETTINGS_PREFIX } from "./settings/keys.ts";
  */
 export function screenModeScript(): string {
 	const key = JSON.stringify(`${SETTINGS_PREFIX}screenMode`);
-	return `(function(){var m;try{m=JSON.parse(localStorage.getItem(${key}))}catch(e){}if(m!=="light"&&m!=="dark")m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",m)})();`;
+	return `(function(){var m;try{m=JSON.parse(localStorage.getItem(${key}))}catch(e){}if(m!=="light"&&m!=="dark")m=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",m);document.documentElement.style.colorScheme=m})();`;
 }

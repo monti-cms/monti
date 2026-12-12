@@ -11,6 +11,15 @@ const toolOrder = z.object({
 	hidden: z.array(z.string().min(1)).max(100),
 });
 
+const collectionColumns = z.object({
+	/** 보이는 열 차례(열 키). 빠진 열은 기본 차례로 뒤에 붙는다. */
+	order: z.array(z.string().min(1)).max(50),
+	/** 숨긴 열(열 키). */
+	hidden: z.array(z.string().min(1)).max(50),
+	/** 사용자가 조절한 열 폭 비중(전체 폭 100% 안에서 상대 비율). */
+	widths: z.record(z.string().min(1), z.number().int().min(10).max(10000)),
+});
+
 const PREFS = {
 	/** 관리자 화면의 말. */
 	language: { schema: z.enum(["ko", "en"]), fallback: "ko" },
@@ -24,6 +33,11 @@ const PREFS = {
 		}),
 		fallback: { pageSize: 50, mediaLayout: "grid" },
 	},
+	/** 컬렉션별 목록 열 설정(차례 · 숨김 · 너비). */
+	listColumns: {
+		schema: z.record(z.string().min(1), collectionColumns),
+		fallback: {},
+	},
 	/** 편집기 도구: 서식 막대와 / 블록 메뉴의 차례와 숨김. */
 	editorTools: {
 		schema: z.object({ formatBar: toolOrder, blockMenu: toolOrder }),
@@ -32,7 +46,14 @@ const PREFS = {
 	/** 최근에 고른 AI 모델(최근 것이 앞, 5개까지). */
 	recentModels: { schema: z.array(z.string().min(1)).max(5), fallback: [] },
 	/** 오른쪽 아래 구석의 Monti 펫(누르면 Monti AI가 열린다). */
-	showPet: { schema: z.boolean(), fallback: false },
+	showPet: { schema: z.boolean(), fallback: true },
+	/** 왼쪽 사이드바 접힘 상태(⌘B). */
+	sidebarCollapsed: { schema: z.boolean(), fallback: false },
+	/** Monti 펫 위치(화면 왼쪽·위로부터의 px). null이면 기본 우측 하단. */
+	petPosition: {
+		schema: z.object({ x: z.number(), y: z.number() }).nullable(),
+		fallback: null,
+	},
 } as const;
 
 export type PrefName = keyof typeof PREFS;
@@ -75,12 +96,29 @@ function subscribe(listener: () => void): () => void {
 	};
 }
 
-/** 설정 하나와 그것을 바꾸는 함수. 다른 탭에서 바꿔도 따라온다. */
+function readRaw(name: PrefName): string | null {
+	try {
+		return localStorage.getItem(storageKey(name));
+	} catch {
+		return null;
+	}
+}
+
+/** 설정 하나와 그것을 바꾸는 함수. 다른 탭에서 바꿔도 따라온다. 저장소가 막혀 있어도 기본값으로 안전하게 연다. */
 export function usePref<N extends PrefName>(name: N): [Pref<N>, (value: Pref<N>) => void] {
 	// 같은 값이면 같은 참조여야 다시 그리지 않으므로, 저장된 글자를 기준으로 읽는다.
-	const raw = useSyncExternalStore(subscribe, () => localStorage.getItem(storageKey(name)));
+	const raw = useSyncExternalStore(subscribe, () => readRaw(name));
 	const value = useCachedPref(name, raw);
-	const set = useCallback((next: Pref<N>) => writePref(name, next), [name]);
+	const set = useCallback(
+		(next: Pref<N>) => {
+			try {
+				writePref(name, next);
+			} catch {
+				// 저장소 접근이 차단된 브라우저에서도 화면이 깨지지 않게 한다.
+			}
+		},
+		[name],
+	);
 	return [value, set];
 }
 
