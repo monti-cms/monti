@@ -466,14 +466,31 @@ function statementOf(ts, node) {
 	return current;
 }
 
-/** The result number in the `// DB-3.1` comment on the line right above `node`'s statement, or undefined. */
-function resultAbove(ts, sf, node) {
-	const statement = statementOf(ts, node);
-	const comment = ts.getLeadingCommentRanges(sf.text, statement.getFullStart())?.at(-1);
+/** The result number in the `// DB-3.1` comment on the line right above `node`'s statement, or right above `waitFor(() => expect(...))`. */
+function commentIdAbove(ts, sf, target) {
+	const comment = ts.getLeadingCommentRanges(sf.text, target.getFullStart())?.at(-1);
 	if (!comment || comment.kind !== ts.SyntaxKind.SingleLineCommentTrivia) return undefined;
 	const line = (position) => sf.getLineAndCharacterOfPosition(position).line;
-	if (line(comment.end) + 1 !== line(statement.getStart(sf))) return undefined;
+	if (line(comment.end) + 1 !== line(target.getStart(sf))) return undefined;
 	return RESULT_COMMENT.exec(sf.text.slice(comment.pos, comment.end))?.[1];
+}
+
+function resultAbove(ts, sf, node) {
+	const statement = statementOf(ts, node);
+	const direct = commentIdAbove(ts, sf, statement);
+	if (direct !== undefined) return direct;
+	const parent = statement.parent;
+	if (
+		parent &&
+		ts.isArrowFunction(parent) &&
+		parent.body === statement &&
+		parent.parent &&
+		ts.isCallExpression(parent.parent) &&
+		isName(ts, parent.parent.expression, "waitFor")
+	) {
+		return commentIdAbove(ts, sf, statementOf(ts, parent.parent));
+	}
+	return undefined;
 }
 
 /** Reads the tests in one file into `tests` and returns the problems inside the file itself. */
@@ -621,11 +638,217 @@ function checkIntegrationDirs(ts, root) {
 	return problems;
 }
 
+// ---- admin FSD slice fence (`docs/acceptance/admin/` ↔ `packages/admin/src/`) ----
+
+const ADMIN_AC_ROOT = `${ACCEPTANCE_ROOT}/admin`;
+const ADMIN_SRC_ROOT = "packages/admin/src";
+const STORY_FILE = /\.stories\.[jt]sx?$/;
+const ADMIN_AC_HEADER = new RegExp(`^<summary><strong><code>(${ID})<\\/code><\\/strong>\\s+(.*)<\\/summary>\\s*$`);
+const ADMIN_AC_TAG = /^<code>\[(unit|story)\]<\/code>\s+\S/;
+const ADMIN_RESULT_LINE = new RegExp(`^\\s*-\\s+\`(${ID}\\.\\d+)\`\\s+\\S`);
+
+/** Maps an AC path relative to `docs/acceptance/admin/` to its FSD target dir under `packages/admin/src/`. */
+export function adminTargetSlice(relFile) {
+	const parts = relFile.replace(/\.md$/, "").split("/");
+	return parts.length === 1 ? parts[0] : `${parts[0]}/${parts[1]}`;
+}
+
+function readAdminAcceptance(root) {
+	const names = readdirOrEmpty(path.join(root, ADMIN_AC_ROOT), { recursive: true })
+		.filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+		.map((entry) =>
+			path.relative(path.join(root, ADMIN_AC_ROOT), path.join(entry.parentPath, entry.name)).split(path.sep).join("/"),
+		)
+		.filter((rel) => rel !== "README.md")
+		.sort();
+	const slices = new Map();
+	const globalIds = new Map();
+	const problems = [];
+	for (const rel of names) {
+		const slice = adminTargetSlice(rel);
+		if (!slices.has(slice)) slices.set(slice, new Map());
+		const acs = slices.get(slice);
+		const file = `${ADMIN_AC_ROOT}/${rel}`;
+		let current;
+		for (const [index, line] of readFileSync(path.join(root, file), "utf8").split(/\r?\n/).entries()) {
+			const at = `${file}:${index + 1}`;
+			const header = ADMIN_AC_HEADER.exec(line);
+			const result = ADMIN_RESULT_LINE.exec(line);
+			if (header) {
+				const [, id, rest] = header;
+				const tagMatch = ADMIN_AC_TAG.exec(rest);
+				if (!tagMatch) {
+					problems.push(`${at}: ${id} must start with <code>[unit]</code> or <code>[story]</code>`);
+					current = undefined;
+					continue;
+				}
+				current = { id, kind: tagMatch[1], at, deferred: DEFERRED.test(line), results: new Map() };
+				if (globalIds.has(id)) problems.push(`${at}: ${id} is already defined at ${globalIds.get(id)}`);
+				else {
+					globalIds.set(id, at);
+					acs.set(id, current);
+				}
+			} else if (result) {
+				const id = result[1];
+				if (!current) problems.push(`${at}: ${id} is not under an acceptance condition`);
+				else if (!id.startsWith(`${current.id}.`)) problems.push(`${at}: ${id} is under ${current.id}`);
+				else if (current.results.has(id))
+					problems.push(`${at}: ${id} is already defined at ${current.results.get(id).at}`);
+				else current.results.set(id, { at, deferred: current.deferred || DEFERRED.test(line) });
+			}
+		}
+	}
+	for (const acs of slices.values()) {
+		for (const ac of acs.values()) {
+			if (!ac.deferred && ac.results.size === 0) problems.push(`${ac.at}: ${ac.id} has no result line`);
+		}
+	}
+	return { slices, problems };
+}
+
+function unwrapStoryObject(ts, expr) {
+	let current = expr;
+	while (current) {
+		if (ts.isParenthesizedExpression(current) || ts.isAsExpression(current) || ts.isSatisfiesExpression(current))
+			current = current.expression;
+		else break;
+	}
+	return current && ts.isObjectLiteralExpression(current) ? current : undefined;
+}
+
+function storyProperty(ts, obj, key) {
+	for (const prop of obj.properties) {
+		if (!prop.name) continue;
+		const propName = ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name) ? prop.name.text : undefined;
+		if (propName === key) return prop;
+	}
+	return undefined;
+}
+
+function readStories(ts, sf, nodes, at, tests) {
+	const problems = skippedTests(ts, nodes, at);
+	const found = [];
+	for (const stmt of sf.statements) {
+		if (!ts.isVariableStatement(stmt)) continue;
+		if (!stmt.modifiers?.some((mod) => mod.kind === ts.SyntaxKind.ExportKeyword)) continue;
+		for (const decl of stmt.declarationList.declarations) {
+			if (!ts.isIdentifier(decl.name) || !decl.initializer) continue;
+			const obj = unwrapStoryObject(ts, decl.initializer);
+			if (!obj) continue;
+			const where = (message) => at(decl.getStart(), message);
+			const nameProp = storyProperty(ts, obj, "name");
+			const title = nameProp && ts.isPropertyAssignment(nameProp) ? stringValue(ts, nameProp.initializer) : undefined;
+			const match = title === undefined ? null : TEST_TITLE.exec(title);
+			if (title === undefined) {
+				problems.push(where(`story "${decl.name.text}" must have a string name starting with an AC number`));
+				continue;
+			}
+			if (!match) {
+				problems.push(where(`story name "${title}" must start with an AC number and then say what is checked`));
+				continue;
+			}
+			const playProp = storyProperty(ts, obj, "play");
+			if (!playProp) {
+				problems.push(where(`story "${match[1]}" must define a play function`));
+				continue;
+			}
+			found.push({ node: playProp, id: match[1], kind: "story", at: at(decl.getStart()), expects: [] });
+		}
+	}
+	const ownerOf = (node) => found.find((story) => story.node.pos <= node.pos && node.end <= story.node.end);
+	for (const expectation of nodes.filter((node) => isExpectCall(ts, node))) {
+		const owner = ownerOf(expectation);
+		if (!owner) {
+			problems.push(at(expectation.getStart(), "expect is used outside a story play function"));
+			continue;
+		}
+		const result = resultAbove(ts, sf, expectation);
+		if (result === undefined)
+			problems.push(
+				at(
+					expectation.getStart(),
+					"the line above this expect must be a comment with the result number, like // ADM-LST-1.1",
+				),
+			);
+		owner.expects.push({ at: at(expectation.getStart()), result });
+	}
+	for (const story of found) {
+		if (story.expects.length === 0) problems.push(`${story.at}: ${story.id} has no expect`);
+		tests.push(story);
+	}
+	return problems;
+}
+
+function matchAdminSlice(acs, tests, slice) {
+	const problems = [];
+	const docScope = `${ADMIN_AC_ROOT}/${slice}`;
+	for (const test of tests) {
+		const ac = acs.get(test.id);
+		if (!ac) {
+			problems.push(`${test.at}: ${test.id} is not in ${docScope}`);
+			continue;
+		}
+		if (ac.kind !== test.kind) {
+			problems.push(`${test.at}: ${test.id} is marked [${ac.kind}] in AC, not [${test.kind}]`);
+		}
+	}
+	for (const ac of acs.values()) {
+		const own = tests.filter((test) => test.id === ac.id && test.kind === ac.kind);
+		if (own.length === 0 && !ac.deferred)
+			problems.push(`${ac.at}: ${ac.id} ([${ac.kind}]) has no matching ${ac.kind === "story" ? "story" : "test"}`);
+		if (own.length > 1)
+			problems.push(
+				`${ac.at}: ${ac.id} has ${own.length} ${ac.kind === "story" ? "stories" : "tests"}, expected one: ${own.map((t) => t.at).join(", ")}`,
+			);
+		const checked = new Set();
+		for (const { expects } of own) {
+			for (const { at, result } of expects) {
+				if (result === undefined) continue;
+				if (ac.results.has(result)) checked.add(result);
+				else problems.push(`${at}: ${result} is not a result of ${ac.id}`);
+			}
+		}
+		if (own.length === 0 || ac.deferred) continue;
+		for (const [result, { at, deferred }] of ac.results) {
+			if (!deferred && !checked.has(result)) problems.push(`${at}: ${result} is not checked by any expect in ${ac.id}`);
+		}
+	}
+	return problems;
+}
+
+function checkAdminFence(ts, root) {
+	const { slices, problems } = readAdminAcceptance(root);
+	for (const [slice, acs] of slices) {
+		const srcDir = `${ADMIN_SRC_ROOT}/${slice}`;
+		const tests = [];
+		for (const file of sourceFiles(root, srcDir)) {
+			const sf = ts.createSourceFile(file, readFileSync(path.join(root, file), "utf8"), ts.ScriptTarget.Latest, true);
+			const at = (position, message) => {
+				const place = `${file}:${sf.getLineAndCharacterOfPosition(position).line + 1}`;
+				return message === undefined ? place : `${place}: ${message}`;
+			};
+			const nodes = descendants(ts, sf);
+			problems.push(...suppressions(ts, sf, at));
+			if (STORY_FILE.test(file)) problems.push(...readStories(ts, sf, nodes, at, tests));
+			else if (TEST_FILE.test(file)) {
+				const before = tests.length;
+				problems.push(...readTests(ts, sf, nodes, at, tests));
+				for (let i = before; i < tests.length; i += 1) tests[i].kind = "unit";
+			}
+		}
+		problems.push(...matchAdminSlice(acs, tests, slice));
+	}
+	return problems;
+}
+
 /** Checks all fenced packages (`docs/acceptance/<pkg>` ↔ `packages/<pkg>/src`) and `packages/<pkg>/tests`. */
 export function checkFence(root) {
 	const ts = loadTypeScript(root);
 	const problems = [];
-	for (const pkg of fencedPackages(root)) problems.push(...checkPackageFence(ts, root, pkg));
+	for (const pkg of fencedPackages(root)) {
+		if (pkg === "admin") problems.push(...checkAdminFence(ts, root));
+		else problems.push(...checkPackageFence(ts, root, pkg));
+	}
 	problems.push(...checkIntegrationDirs(ts, root));
 	return problems;
 }

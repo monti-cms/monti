@@ -32,17 +32,17 @@ module.exports = {
 		},
 		{
 			name: "shared-imports-no-upper-layers",
-			comment: "Layer 0 (src/shared/) stays domain-free: never import entities, pages, screens or app.",
+			comment: "Layer 0 (src/shared/) stays domain-free: never import entities, pages or app.",
 			severity: "error",
 			from: { path: "^src/shared/" },
-			to: { path: "^src/(entities|pages|screens|app)/" },
+			to: { path: "^src/(entities|pages|app)/" },
 		},
 		{
 			name: "entities-imports-no-pages-or-app",
-			comment: "Layer 1 (src/entities/) imports shared or sibling entities only: never import pages, screens or app.",
+			comment: "Layer 1 (src/entities/) imports shared or sibling entities only: never import pages or app.",
 			severity: "error",
 			from: { path: "^src/entities/" },
-			to: { path: "^src/(pages|screens|app)/" },
+			to: { path: "^src/(pages|app)/" },
 		},
 		{
 			name: "pages-imports-no-app",

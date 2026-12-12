@@ -16,10 +16,7 @@ export interface MemoryClientOptions {
 	failOn?: Partial<Record<AdminOperationKey, AdminErrorCode | AdminClientError>>;
 }
 
-/**
- * 메모리 클라이언트: `AdminClient`와, 아직 옮기지 않은 화면(`src/screens/*`)이 픽스처를 직접 읽고 고치는 임시 다리.
- * 다리(`getSnapshot` · `updateSnapshot` · `subscribe`)는 화면을 쿼리로 옮기는 Slice 2-B에서 없앤다.
- */
+/** 메모리 클라이언트: `AdminClient` 구현과 메모리 저장소 스냅샷 조회/구독 도우미. */
 export type MemoryClient = AdminClient & {
 	getSnapshot: () => Fixtures;
 	updateSnapshot: (change: (prev: Fixtures) => Fixtures) => void;

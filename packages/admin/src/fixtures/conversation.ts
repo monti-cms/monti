@@ -4,7 +4,7 @@ import type { Scenario } from "./scenarios.ts";
 // 실제 AI 연결(AI SDK의 toolApproval 흐름)이 오기 전까지 패널과 편집 화면이 쓰는 데이터다.
 
 /** AI가 한 일 한 줄(Trace). */
-export interface ScriptTrace {
+interface ScriptTrace {
 	kind: "read" | "search" | "write";
 	title: string;
 	/** 걸린 시간 · 찾은 수. */
