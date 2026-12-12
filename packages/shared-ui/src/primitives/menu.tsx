@@ -13,14 +13,21 @@ export function Menu({ trigger, children, align = "start" }: MenuProps) {
 	return (
 		<BaseMenu.Root>
 			<BaseMenu.Trigger render={<span style={{ display: "inline-flex" }}>{trigger}</span>} />
-			<BaseMenu.Portal>
-				<BaseMenu.Positioner className="monti-positioner" sideOffset={6} align={align}>
-					<BaseMenu.Popup className="monti-menu" data-monti-level="2">
-						{children}
-					</BaseMenu.Popup>
-				</BaseMenu.Positioner>
-			</BaseMenu.Portal>
+			<MenuPopup align={align}>{children}</MenuPopup>
 		</BaseMenu.Root>
+	);
+}
+
+/** 메뉴의 떠 있는 면. SplitButton처럼 트리거를 따로 두는 부품도 같은 면을 쓴다. */
+export function MenuPopup({ children, align }: { children: ReactNode; align: MenuProps["align"] }) {
+	return (
+		<BaseMenu.Portal>
+			<BaseMenu.Positioner className="monti-positioner" sideOffset={6} align={align}>
+				<BaseMenu.Popup className="monti-menu" data-monti-level="2">
+					{children}
+				</BaseMenu.Popup>
+			</BaseMenu.Positioner>
+		</BaseMenu.Portal>
 	);
 }
 

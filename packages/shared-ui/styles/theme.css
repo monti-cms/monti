@@ -68,33 +68,33 @@
 	--shadow-2: var(--monti-shadow-2);
 	--shadow-focus: var(--monti-focus-ring);
 
-	/* 글꼴 · 크기 */
+	/* 글꼴 · 크기 (색상 토큰 --color-label/--color-chip과 충돌하지 않게 type-* 접두사를 쓴다) */
 	--font-sans: var(--monti-font-sans);
 	--font-mono: var(--monti-font-mono);
-	--text-title: var(--monti-text-title-size);
-	--text-title--line-height: var(--monti-text-title-line);
-	--text-title--font-weight: var(--monti-text-title-weight);
-	--text-heading: var(--monti-text-heading-size);
-	--text-heading--line-height: var(--monti-text-heading-line);
-	--text-heading--font-weight: var(--monti-text-heading-weight);
-	--text-body: var(--monti-text-body-size);
-	--text-body--line-height: var(--monti-text-body-line);
-	--text-body--font-weight: var(--monti-text-body-weight);
-	--text-control: var(--monti-text-control-size);
-	--text-control--line-height: var(--monti-text-control-line);
-	--text-control--font-weight: var(--monti-text-control-weight);
-	--text-menu: var(--monti-text-menu-size);
-	--text-menu--line-height: var(--monti-text-menu-line);
-	--text-menu--font-weight: var(--monti-text-menu-weight);
-	--text-chip: var(--monti-text-chip-size);
-	--text-chip--line-height: var(--monti-text-chip-line);
-	--text-chip--font-weight: var(--monti-text-chip-weight);
-	--text-label: var(--monti-text-label-size);
-	--text-label--line-height: var(--monti-text-label-line);
-	--text-label--font-weight: var(--monti-text-label-weight);
-	--text-caption: var(--monti-text-caption-size);
-	--text-caption--line-height: var(--monti-text-caption-line);
-	--text-caption--font-weight: var(--monti-text-caption-weight);
+	--text-type-title: var(--monti-text-title-size);
+	--text-type-title--line-height: var(--monti-text-title-line);
+	--text-type-title--font-weight: var(--monti-text-title-weight);
+	--text-type-heading: var(--monti-text-heading-size);
+	--text-type-heading--line-height: var(--monti-text-heading-line);
+	--text-type-heading--font-weight: var(--monti-text-heading-weight);
+	--text-type-body: var(--monti-text-body-size);
+	--text-type-body--line-height: var(--monti-text-body-line);
+	--text-type-body--font-weight: var(--monti-text-body-weight);
+	--text-type-control: var(--monti-text-control-size);
+	--text-type-control--line-height: var(--monti-text-control-line);
+	--text-type-control--font-weight: var(--monti-text-control-weight);
+	--text-type-menu: var(--monti-text-menu-size);
+	--text-type-menu--line-height: var(--monti-text-menu-line);
+	--text-type-menu--font-weight: var(--monti-text-menu-weight);
+	--text-type-chip: var(--monti-text-chip-size);
+	--text-type-chip--line-height: var(--monti-text-chip-line);
+	--text-type-chip--font-weight: var(--monti-text-chip-weight);
+	--text-type-label: var(--monti-text-label-size);
+	--text-type-label--line-height: var(--monti-text-label-line);
+	--text-type-label--font-weight: var(--monti-text-label-weight);
+	--text-type-caption: var(--monti-text-caption-size);
+	--text-type-caption--line-height: var(--monti-text-caption-line);
+	--text-type-caption--font-weight: var(--monti-text-caption-weight);
 
 	/* 간격 · 컨트롤 치수 */
 	--spacing-0: var(--monti-space-0);

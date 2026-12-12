@@ -23,7 +23,7 @@
 
 ---
 
-### SplitButton `[미구현 · shared-ui]`
+### SplitButton `[구현됨 · shared-ui]`
 
 목록 상단의 `+ 새 글 | ∨`처럼 기본 실행과 드롭다운 선택(예: 템플릿으로 시작하기)을 한 덩어리로 묶는다.
 
@@ -69,7 +69,7 @@
 
 ---
 
-### Input & SecretInput `[Input 구현됨 · SecretInput 미구현 · shared-ui]`
+### Input & SecretInput `[구현됨 · shared-ui]`
 
 테두리·밑줄 없이 채운 면(`field`)을 쓰는 한 줄 입력칸. `SecretInput`은 비밀번호·API 키용 마스킹 + 보기(`Eye`/`EyeOff`) 토글을 포함한다.
 
@@ -169,7 +169,7 @@
 
 ---
 
-### SegmentedControl `[미구현 · shared-ui]`
+### SegmentedControl `[구현됨 · shared-ui]`
 
 사이드바 하단 테마 전환(`시스템 | 밝게 | 어둡게`) 등 2~4개 상호 배타 보기 전환.
 
@@ -314,7 +314,7 @@
 
 ---
 
-### Popover `[미구현 · shared-ui]`
+### Popover `[구현됨 · shared-ui]`
 
 링크 입력(`https://`) 등 입력칸이 들어가는 소형 L2 팝오버.
 
@@ -385,7 +385,7 @@ AI가 채우거나 바꾼 값을 알리는 말랑별(`Sparkle` 채움, `14px`, `
 
 ---
 
-### StatusDot `[미구현 · shared-ui]`
+### StatusDot `[구현됨 · shared-ui]`
 
 글의 발행 상태를 점과 짧은 단어로 표시한다.
 
@@ -413,7 +413,7 @@ AI가 채우거나 바꾼 값을 알리는 말랑별(`Sparkle` 채움, `14px`, `
 
 ---
 
-### Kbd `[미구현 · shared-ui]`
+### Kbd `[구현됨 · shared-ui]`
 
 단축키 키캡(`⌘`, `K`).
 
@@ -540,7 +540,7 @@ AI가 채우거나 바꾼 값을 알리는 말랑별(`Sparkle` 채움, `14px`, `
 
 ---
 
-### ProgressBar `[미구현 · shared-ui]`
+### ProgressBar `[구현됨 · shared-ui]`
 
 파일 업로드·일괄 작업 진행률 막대.
 

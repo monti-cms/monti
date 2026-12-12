@@ -40,6 +40,7 @@
 		.monti-check,
 		.monti-switch,
 		.monti-radio,
+		.monti-segment,
 		.monti-menu-item
 	):focus-visible {
 	outline: none;
@@ -47,23 +48,29 @@
 }
 
 :where(
-		.monti-button,
+		.monti-button:not([aria-busy="true"]),
 		.monti-input,
 		.monti-textarea,
 		.monti-select-trigger,
 		.monti-check,
 		.monti-switch,
-		.monti-radio
+		.monti-radio,
+		.monti-segment
 	)[data-disabled],
 :where(
-		.monti-button,
+		.monti-button:not([aria-busy="true"]),
 		.monti-input,
 		.monti-textarea,
 		.monti-select-trigger,
 		.monti-check,
 		.monti-switch,
-		.monti-radio
+		.monti-radio,
+		.monti-segment
 	):disabled {
 	opacity: var(--monti-opacity-disabled);
+	pointer-events: none;
+}
+
+.monti-button[aria-busy="true"] {
 	pointer-events: none;
 }
