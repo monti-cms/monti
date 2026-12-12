@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Banner, ConfirmDialog, EmptyState } from "../index.ts";
+import { Banner, ConfirmDialog, EmptyState, ToastProvider } from "../index.ts";
 
 describe("Banner", () => {
 	it("오류는 alert로, 안내는 status로 선다", () => {
@@ -30,5 +30,11 @@ describe("ConfirmDialog", () => {
 		expect(
 			renderToStaticMarkup(<ConfirmDialog open={false} title="지울까요?" confirmLabel="지우기" onConfirm={() => {}} />),
 		).toBe("");
+	});
+});
+
+describe("ToastProvider", () => {
+	it("아이를 그대로 그린다", () => {
+		expect(renderToStaticMarkup(<ToastProvider>안녕</ToastProvider>)).toContain("안녕");
 	});
 });

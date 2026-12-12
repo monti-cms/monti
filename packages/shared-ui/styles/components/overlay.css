@@ -136,3 +136,14 @@
 	color: var(--monti-label);
 	font-size: var(--monti-text-caption-size);
 }
+
+.monti-toast-title,
+.monti-toast-description {
+	margin: 0;
+}
+
+.monti-toast-title {
+	font-size: var(--monti-text-control-size);
+	line-height: var(--monti-text-control-line);
+	font-weight: var(--monti-font-weight-500);
+}

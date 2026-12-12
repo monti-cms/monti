@@ -1,0 +1,33 @@
+.monti-settings-page {
+	display: flex;
+	flex-direction: column;
+	gap: var(--monti-space-16);
+	padding: var(--monti-space-32) var(--monti-space-40);
+	color: var(--monti-ink);
+}
+
+.monti-settings-changes {
+	margin-right: var(--monti-space-8);
+	color: var(--monti-label);
+	font-size: var(--monti-text-label-size);
+}
+
+.monti-settings-form {
+	display: flex;
+	flex-direction: column;
+	gap: var(--monti-space-28);
+	max-width: 640px;
+}
+
+.monti-settings-group {
+	display: flex;
+	flex-direction: column;
+	gap: var(--monti-space-12);
+}
+
+.monti-settings-group-title {
+	margin: 0;
+	font-size: var(--monti-text-control-size);
+	line-height: var(--monti-text-control-line);
+	font-weight: var(--monti-font-weight-600);
+}

@@ -48,6 +48,12 @@ export {
 	ThinkingStatus,
 } from "./composites/panels.tsx";
 export {
+	SettingsGroup,
+	SettingsPage,
+	type SettingsPageProps,
+	type SettingsTabDef,
+} from "./composites/settings-page.tsx";
+export {
 	PageHeader,
 	Sidebar,
 	SidebarItem,

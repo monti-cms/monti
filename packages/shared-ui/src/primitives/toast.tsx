@@ -15,7 +15,7 @@ function ToastList() {
 				<BaseToast.Root key={toast.id} toast={toast} className="monti-toast" data-type={toast.type}>
 					{toast.type === "error" ? <Icon icon={CircleAlert} /> : null}
 					<div className="monti-toast-text">
-						<BaseToast.Title />
+						<BaseToast.Title className="monti-toast-title" />
 						<BaseToast.Description className="monti-toast-description" />
 					</div>
 					{toast.actionProps ? <BaseToast.Action render={<Button size="sm" variant="quiet" />} /> : null}
