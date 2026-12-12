@@ -204,25 +204,30 @@ export function createAiHttpHandler(options: AiHttpHandlerOptions): AiHttpHandle
 | `POST` | `/complete` | `ai.complete({ ...body, signal: request.signal })` | `200` JSON |
 
 - **요청 처리 순서**:
-  1. **경로 매칭**: `basePath` 경계 밖·없는 경로 → `404 NOT_FOUND`, 다른 메서드로 열린 경로 → `405 METHOD_NOT_ALLOWED` + `Allow` 헤더(`GET, POST, PATCH, DELETE` 순서), 잘못된 퍼센트 인코딩 → `400 BAD_REQUEST`.
+  1. **경로 매칭** (고정 공개 라우트 9종이라 인증보다 먼저 매칭해 `404`/`405`를 구분하는 의도된 순서다): `basePath` 경계 밖·없는 경로 → `404 NOT_FOUND`, 다른 메서드로 열린 경로 → `405 METHOD_NOT_ALLOWED` + `Allow` 헤더(`GET, POST, PATCH, DELETE` 순서), 잘못된 퍼센트 인코딩 → `400 BAD_REQUEST`.
   2. **세션 인증**: 모든 라우트에서 `Cookie` 헤더의 `cookie.name` 토큰을 `monti.session.get({ token })`으로 검증한다. 쿠키 없거나 `{ admin: null }`이면 `ai.*`를 호출하지 않고 `401 UNAUTHORIZED`를 반환한다.
   3. **입력 검증**:
      - `GET /models`: 쿼리 `keyId`가 정확히 1개(비어 있지 않은 문자열) 있어야 하고, 그 외 쿼리 키는 허용하지 않는다(`400 BAD_REQUEST`).
      - 그 외 모든 라우트(`GET /settings`, `GET /conversations`, `GET /conversations/:id`, `POST`, `PATCH`, `DELETE`): 쿼리 파라미터가 하나라도 있으면 `400 BAD_REQUEST`로 거절한다.
      - 본문 크기 상한은 UTF-8 바이트 기준 **1 MiB (`1_048_576`바이트)**이며, 스트림을 읽는 도중 넘으면 즉시 취소하고 `413 PAYLOAD_TOO_LARGE`로 거절한다.
-     - 본문이 비어 있지 않으면 `Content-Type` 미디어 타입이 `application/json`(대소문자 무관, 파라미터 허용)이어야 하고 최상위 JSON 일반 객체여야 한다(`400 BAD_REQUEST`). `PATCH /settings`, `POST /conversations`, `DELETE /conversations/:id`는 빈 본문을 `{}`로 허용한다.
-     - 각 라우트의 본문 모양(`PATCH /settings`, `POST /conversations`, `POST /run` 3분기, `POST /complete`)을 Zod로 검증해 잘못된 필드는 `ai.*` 호출 전 `400 BAD_REQUEST`로 거절한다. 본문에 클라이언트가 임의 `signal`을 넣어도 무시하고 항상 `request.signal`을 전달한다.
+     - 본문이 비어 있지 않으면 `Content-Type` 미디어 타입이 `application/json`(대소문자 무관, 파라미터 허용)이어야 하고 최상위 JSON 일반 객체여야 한다(`400 BAD_REQUEST`). `PATCH /settings`, `POST /conversations`, `DELETE /conversations/:id`는 빈 본문을 `{}`로 허용한다(CSRF 방어는 `@monti-cms/http`와 동일하게 `SameSite=Lax` 쿠키와 비어 있지 않은 본문의 `application/json` 강제에 기댄다).
+     - 각 라우트 본문은 모두 **`z.strictObject`**로 검증해 모르는 키(`signal` 포함)·타입 오류·분기 혼합(`{ conversationId, message, approvals }`, `{ conversationId, messages }` 등)은 `ai.*` 호출 전 `400 BAD_REQUEST`로 거절한다.
+       - `PATCH /settings`: `{ keyId?: string | null, model?: string | null }`
+       - `POST /conversations`: `{ title?: string }`
+       - `POST /run`: 다음 3개 `strictObject` 분기 중 정확히 하나 (`{ conversationId: string, message: string, keyId?: string, model?: string }` | `{ conversationId: string, approvals: { approvalId: string, approved: boolean, reason?: string }[], keyId?: string, model?: string }` | `{ messages: { id: string, role: "user" | "assistant" | "system", parts: unknown[] }[], keyId?: string, model?: string }`). `messages`의 세부 파트 변환은 `ai.run` 내부의 AI SDK `convertToModelMessages`가 맡는다.
+       - `POST /complete`: `{ prompt: string, schema?: Record<string, unknown> }` (`schema`는 관리자 인증된 요청의 1 MiB 본문 상한 안에서 `ai.complete`의 `z.fromJSONSchema`에 전달한다).
+     - `ai.models.list`, `ai.run`, `ai.complete`에는 항상 `request.signal`을 전달한다.
   4. **응답과 오류**:
      - 모든 응답(JSON·`204`·SSE·오류)에 `Cache-Control: no-store`를 포함한다.
-     - `POST /run`은 AI SDK `createUIMessageStreamResponse({ stream, headers: { "cache-control": "no-store" } })`로 반환해 `@ai-sdk/react`의 `useChat`과 바로 호환된다.
+     - `POST /run`은 `ai.run(...)`이 스트림을 반환하면 AI SDK `createUIMessageStreamResponse({ stream, headers: { "cache-control": "no-store" } })`로 응답하고, 스트림 시작 전 거절(동시 실행 `CONFLICT`, 미존재 대화 `NOT_FOUND` 등)은 표준 오류 JSON으로 응답한다.
      - 오류 응답 본문은 `@monti-cms/http`와 동일한 `{ error: { code, message, details? } }` 형식이다(`MontiError` 5종 → `400`·`401`·`403`·`404`·`409`, 본문 초과 → `413 PAYLOAD_TOO_LARGE`, 예기치 않은 예외 → 원문·스택·API 키를 숨긴 `500 INTERNAL_ERROR`).
 
 ### 5.2 브라우저 클라이언트 (`@monti-cms/ai/client`)
 
-`@monti-cms/ai/client`는 브라우저 번들에 서버·DB·AI SDK 런타임 코드가 섞이지 않도록 `db/`·`providers/`·`tools/`·`run/`·`http/`와 모든 외부 런타임 패키지를 import하지 않으며(`@monti-cms/core`·`ai`는 `import type`만 허용, `.dependency-cruiser.cjs`로 강제), 채팅 스트림은 `@ai-sdk/react`의 `useChat({ api: client.runUrl })`을 그대로 쓰고 나머지 JSON API를 타입 안전하게 호출한다.
+`@monti-cms/ai/client`는 브라우저 번들에 서버·DB·AI SDK 런타임 코드가 섞이지 않도록 `db/`·`providers/`·`tools/`·`run/`·`http/`와 모든 외부 런타임 패키지를 import하지 않으며(`@monti-cms/core`·`ai`는 `import type`만 허용, `.dependency-cruiser.cjs`로 강제), 일반 JSON API 호출과 함께 AI SDK v7의 `new DefaultChatTransport(client.chatTransportOptions(...))`에 바로 넘길 수 있는 트랜스포트 옵션을 제공한다.
 
 ```ts
-import type { UIMessage } from "ai";
+import type { HttpChatTransportInitOptions, UIMessage } from "ai";
 import type { AiModelInfo, AiSettings, CompleteInput, UpdateAiSettingsInput } from "./run/types";
 
 export type AiFetch = (input: Parameters<typeof fetch>[0], init?: RequestInit) => Promise<Response>;
@@ -244,6 +249,13 @@ export interface AiCallOptions {
 	headers?: AiHeaders;
 }
 
+export interface AiChatTransportOptions {
+	/** 지정하면 저장형 대화(`conversationId`), 생략하면 에디터 버블 임시 대화(`messages`)로 보낸다. */
+	conversationId?: string;
+	keyId?: string;
+	model?: string;
+}
+
 export class AiClientError extends Error {
 	readonly status: number;
 	readonly code: string;
@@ -263,8 +275,10 @@ export interface AiClientConversationDetail extends AiClientConversationSummary 
 }
 
 export interface AiClient {
-	/** `useChat`의 `api`에 넘길 스트리밍 실행 URL (`<baseUrl>/run`). */
+	/** 스트리밍 실행 URL (`<baseUrl>/run`). */
 	readonly runUrl: string;
+	/** AI SDK v7 `new DefaultChatTransport(client.chatTransportOptions(...))`에 바로 넘길 옵션. */
+	chatTransportOptions(options?: AiChatTransportOptions): HttpChatTransportInitOptions<UIMessage>;
 	settings: {
 		get(options?: AiCallOptions): Promise<AiSettings>;
 		update(input: UpdateAiSettingsInput, options?: AiCallOptions): Promise<AiSettings>;
@@ -285,6 +299,10 @@ export function createAiClient(options?: AiClientOptions): AiClient;
 ```
 
 - **클라이언트 규칙**:
+  - `chatTransportOptions(options?)`는 `api: runUrl`, 클라이언트 `credentials`, 클라이언트 `fetch`(지정 시), 그리고 `prepareSendMessagesRequest`를 돌려준다:
+    - 클라이언트 기본 `headers`와 호출별 `headers`를 대소문자 무관하게 병합한다.
+    - `conversationId`가 없으면 `{ messages, ...(keyId/model) }` 본문(임시 대화)으로 변환한다.
+    - `conversationId`가 있으면(`""` 거절): 마지막 메시지가 `assistant`이고 `parts`에 `state === "approval-responded"` 도구 파트가 있으면 `{ conversationId, approvals, ...(keyId/model) }`로, 마지막 메시지가 `user`이면 `type === "text"` 파트를 합쳐 `{ conversationId, message, ...(keyId/model) }`로 변환한다. 둘 다 아니면 `AiClientError(400, "BAD_REQUEST", ...)`로 거절한다.
   - `conversations.get`·`delete`의 `id`가 `""`·`"."`·`".."`이거나 `models.list`의 `keyId`가 `""`이면 요청을 보내지 않고 `AiClientError(400, "BAD_REQUEST", ...)`로 거절한다.
   - 본문을 JSON으로 직렬화할 수 없으면(순환 참조, `JSON.stringify` 결과가 `undefined`인 값 등) 요청을 보내지 않고 `AiClientError(400, "BAD_REQUEST", ...)`로 거절한다.
   - 기본 `headers` 위에 호출별 `headers`를 대소문자 무관하게 덮어쓰며, JSON 본문 요청에서는 `content-type: application/json`을 최종 적용한다.
