@@ -31,3 +31,6 @@ storybook-static
 # Stryker mutation test artifacts and incremental cache
 .stryker-tmp
 .stryker-incremental.json
+
+# Vitest browser failure screenshots and cache
+.vitest
