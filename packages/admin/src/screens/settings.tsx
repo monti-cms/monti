@@ -24,10 +24,13 @@ import {
 import { useNavigate, useParams } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Ellipsis, LogOut, Plus, Star, X } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { localeName, titleFieldKey, titleOf, useFixtures, useToast, useUpdateFixtures } from "../app/demo.tsx";
 import { SETTINGS_TABS } from "../app/search.ts";
-import { useMessages } from "../i18n/i18n.tsx";
-import { usePref } from "../settings/prefs.ts";
+import { titleFieldKey, titleOf } from "../entities/entry/model/entry.ts";
+import { useFixtures, useUpdateFixtures } from "../shared/api/provider.tsx";
+import { localeName } from "../shared/i18n/format.ts";
+import { useMessages } from "../shared/i18n/i18n.tsx";
+import { usePref } from "../shared/settings/prefs.ts";
+import { useToast } from "../shared/ui/toast.ts";
 import { AdminFrame, PageHeader, PageToast } from "./frame.tsx";
 import { EditorToolsCustomizer } from "./settings-tools.tsx";
 

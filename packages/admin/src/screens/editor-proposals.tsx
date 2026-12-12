@@ -1,7 +1,8 @@
 import { SuggestedText, SuggestionCard, SuggestionDiff, SuggestionMessage, ThinkingIndicator } from "@monti-cms/ui";
 import { type ReactNode, type RefObject, useRef } from "react";
-import { type Proposal, type ProposalNote, useAiDock } from "../app/ai-context.tsx";
-import { useMessages } from "../i18n/i18n.tsx";
+import { useAiDock } from "../entities/ai/api/ai-dock.tsx";
+import type { Proposal, ProposalNote } from "../entities/ai/model/types.ts";
+import { useMessages } from "../shared/i18n/i18n.tsx";
 
 // 편집 화면의 AI 제안: 문단 글 사이에 선 제안 표시와, 표시를 누르면 문단 아래에 뜨는 제안 카드.
 

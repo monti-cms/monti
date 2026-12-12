@@ -9,13 +9,17 @@ import {
 	Toast,
 	Tooltip,
 } from "@monti-cms/ui";
+import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { FileText, Image, PanelLeft, SlidersHorizontal, Tag, Trash2, User, Wrench } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
-import { useAiDock } from "../app/ai-context.tsx";
-import { collectionRows, mediaFolderItems, type ToastState, useFixtures } from "../app/demo.tsx";
-import { useMessages } from "../i18n/i18n.tsx";
-import { usePref } from "../settings/prefs.ts";
+import { useAiDock } from "../entities/ai/api/ai-dock.tsx";
+import { collectionRows, mediaFolderItems } from "../entities/folder/model/tree.ts";
+import { configQueries } from "../entities/schema/api/queries.ts";
+import { useAdminClient, useFixtures } from "../shared/api/provider.tsx";
+import { useMessages } from "../shared/i18n/i18n.tsx";
+import { usePref } from "../shared/settings/prefs.ts";
+import type { ToastState } from "../shared/ui/toast.ts";
 
 // 사이드바 틀의 화면들(목록 · 미디어 · 도구 · 휴지통 · 설정)이 함께 쓰는 틀: 왼쪽 떠 있는 사이드바, 오른쪽 본문 칸,
 // 본문 맨 위의 머리 줄(제목 · 수 · 할 일 · Monti 알약). 편집 화면은 이 틀 밖에 서지만 Monti 알약은 함께 쓴다.
@@ -35,6 +39,8 @@ function useActive(): { key: string; folder?: string } {
 
 function AdminSidebar({ onToggle }: { onToggle: () => void }) {
 	const fixtures = useFixtures();
+	// 사이트 이름은 클라이언트에서 읽는다. 읽는 동안은 픽스처의 이름을 그대로 보인다(임시 다리, Slice 2-B에서 정리).
+	const config = useQuery(configQueries.get(useAdminClient()));
 	const m = useMessages();
 	const navigate = useNavigate();
 	const active = useActive();
@@ -46,7 +52,7 @@ function AdminSidebar({ onToggle }: { onToggle: () => void }) {
 	const openMedia = (folder?: string) => navigate({ to: "/media", search: folder === undefined ? {} : { folder } });
 	return (
 		<Sidebar
-			siteName={fixtures.siteName}
+			siteName={config.data?.name ?? fixtures.siteName}
 			onToggle={onToggle}
 			footer={
 				<SegmentedControl

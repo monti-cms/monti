@@ -40,10 +40,14 @@ import {
 	Upload,
 } from "lucide-react";
 import { type DragEvent, type MouseEvent, useEffect, useRef, useState } from "react";
-import { folderPath, mediaUsesOf, titleOf, useFixtures, useToast, useUpdateFixtures } from "../app/demo.tsx";
 import type { MediaDetail } from "../data/types.ts";
-import { useMessages } from "../i18n/i18n.tsx";
-import { usePref } from "../settings/prefs.ts";
+import { titleOf } from "../entities/entry/model/entry.ts";
+import { folderPath } from "../entities/folder/model/tree.ts";
+import { mediaUsesOf } from "../entities/media/model/uses.ts";
+import { useFixtures, useUpdateFixtures } from "../shared/api/provider.tsx";
+import { useMessages } from "../shared/i18n/i18n.tsx";
+import { usePref } from "../shared/settings/prefs.ts";
+import { useToast } from "../shared/ui/toast.ts";
 import { MoveFolderMenu, NewFolderDialog } from "./folder-dialog.tsx";
 import { AdminFrame, PageHeader, PageToast } from "./frame.tsx";
 

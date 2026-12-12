@@ -36,3 +36,12 @@ export function elapsed(ms: number, language: string): string {
 	const step = STEPS.find((item) => ms >= item.ms) ?? STEPS[2];
 	return new Intl.RelativeTimeFormat(language, { numeric: "always" }).format(-Math.floor(ms / step.ms), step.unit);
 }
+
+/** 언어 코드를 그 언어로 적은 이름으로(`ko` → `한국어`). 브라우저가 모르는 코드면 `display`. */
+export function localeName(code: string, display: string): string {
+	try {
+		return new Intl.DisplayNames([code], { type: "language" }).of(code) ?? code;
+	} catch {
+		return display;
+	}
+}

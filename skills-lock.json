@@ -7,6 +7,13 @@
 			"source": "Jbmanllr/agent-skills",
 			"sourceType": "github"
 		},
+		"break-ui": {
+			"commit": "8191efe18fc813cc77854c0b7dc10960d18130fa",
+			"computedHash": "d7e20a46c17c41355c8464b7a51bbd0b83c5aa81861a37b4cdcc95b310461622",
+			"skillPath": "skills/break-ui/SKILL.md",
+			"source": "emilkowalski/skills",
+			"sourceType": "github"
+		},
 		"component-docs": {
 			"commit": "2984d7950bfdb09e25b3a1389092d76b696d2511",
 			"computedHash": "c0ff93cd23de5f55a3159aa70688595cbe3237ca98af50340074ecbcb05f4f1b",
@@ -19,6 +26,13 @@
 			"computedHash": "203b25933c48bde04a03ea7e4527dc74f1f71d9a48f0f92c6a67b5be85ef2476",
 			"skillPath": "SKILL.md",
 			"source": "albertzhangz10/design-system-skill",
+			"sourceType": "github"
+		},
+		"emil-design-eng": {
+			"commit": "8191efe18fc813cc77854c0b7dc10960d18130fa",
+			"computedHash": "e66673cbf9a0bb6e215828f31f5e090a1e98ba61ae9bb69adfdaf1e4a3c0b859",
+			"skillPath": "skills/emil-design-eng/SKILL.md",
+			"source": "emilkowalski/skills",
 			"sourceType": "github"
 		},
 		"shadcn": {

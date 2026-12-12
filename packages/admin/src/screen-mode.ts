@@ -1,4 +1,4 @@
-import { SETTINGS_PREFIX } from "./settings/keys.ts";
+import { SETTINGS_PREFIX } from "./shared/settings/keys.ts";
 
 /**
  * 첫 그림 전에 화면 모드를 거는 스크립트의 글: 이 브라우저에 저장한 모드(`monti.admin.screenMode`), 없으면 시스템의 모드를

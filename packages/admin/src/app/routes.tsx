@@ -7,6 +7,7 @@ import {
 	redirect,
 	useLocation,
 } from "@tanstack/react-router";
+import { useAiDock } from "../entities/ai/api/ai-dock.tsx";
 import { AiDock, AiPet } from "../screens/ai-dock.tsx";
 import { EditorScreen } from "../screens/editor.tsx";
 import { ListScreen } from "../screens/list.tsx";
@@ -15,7 +16,6 @@ import { SettingsScreen } from "../screens/settings.tsx";
 import { SignInScreen } from "../screens/sign-in.tsx";
 import { ToolsScreen } from "../screens/tools.tsx";
 import { TrashScreen } from "../screens/trash.tsx";
-import { useAiDock } from "./ai-context.tsx";
 import { entrySearch, listSearch, mediaSearch, SETTINGS_TABS, TOOLS_TABS, tabOf } from "./search.ts";
 
 // 해시 주소의 화면들. 바깥 틀은 언제나 [왼쪽 작업 칸] + [오른쪽 Monti AI 칸(열렸을 때)]이다.

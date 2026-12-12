@@ -5,7 +5,7 @@ description: Monti-specific architecture, styling, and testing rules for package
 
 # Monti Admin UI Rules
 
-Use the installed upstream skills for general patterns (`base-ui`, `shadcn`, `web-design-guidelines`, `component-docs`, `write-stories`, `test-stories`, `ui-review`). Follow these Monti-specific constraints (`docs/refactor/admin.md` §5):
+Use the installed upstream skills for general patterns (`base-ui`, `shadcn`, `web-design-guidelines`, `emil-design-eng`, `break-ui`, `component-docs`, `write-stories`, `test-stories`, `ui-review`). Follow these Monti-specific constraints (`docs/refactor/admin.md` §5–§6):
 
 ## Architecture
 
@@ -28,5 +28,5 @@ Use the installed upstream skills for general patterns (`base-ui`, `shadcn`, `we
 - **Pure logic:** `**/model/**/*.test.ts` in Vitest Node (`pnpm test`).
 - **Browser behavior & a11y:** concise Storybook stories (`*.stories.tsx`) with short deterministic `play` functions (`npx storybook tools test run --changed`, full `pnpm test:stories`). Browser-API helpers use `*.browser.test.ts` (real Chromium).
 - **No fake DOM (Biome enforced):** `happy-dom`, `jsdom`, `react-dom/server`, `react-dom/client`, and `@testing-library/react` are banned in tests and stories.
-- **Visual craft & drag feel:** inspect live in browser via `chrome-devtools-mcp` / `ui-review` instead of writing brittle pointer-drag or `setTimeout` test scripts.
+- **Visual craft & drag feel:** follow `docs/refactor/admin.md` §6 (1-page 6-state AC → FSD build → separate-session browser 3-pass audit with `chrome-devtools-mcp`, `break-ui`, `web-design-guidelines`, `emil-design-eng` → owner `agentation` pin review) instead of writing brittle pointer-drag or `setTimeout` test scripts.
 - **Before handoff:** `pnpm lint && pnpm --filter @monti-cms/ui typecheck && pnpm --filter @monti-cms/ui build && pnpm --filter @monti-cms/admin typecheck && pnpm --filter @monti-cms/admin test && pnpm --filter @monti-cms/admin build && pnpm test:stories`.

@@ -80,7 +80,7 @@ packages/admin/src/
   3. 어느 층이든 `**/model/**` 폴더는 순수 TS만 담으며 React · DOM · `@monti-cms/ui`를 `import`하지 않는다.
 - **서버 상태 관리**: `@tanstack/react-query`를 표준으로 사용해 목록 · 편집기 · 미디어 · 사이드바 개수의 로딩 · 오류 · 재시도 · 캐시 무효화를 `useEffect` 없이 처리한다.
 - **어댑터 일원화**: 화면은 지금이 데모 픽스처인지 실제 서버인지 모른다. `shared/`의 동일한 비동기 클라이언트 계약 아래 메모리 픽스처 어댑터와 실제 `@monti-cms/http/client` · `@monti-cms/ai/client`를 교체해 끼운다.
-- **이관 단계**: 기존 `src/screens/**`, `src/app/demo.tsx`, `src/app/ai-context.tsx`는 후속 리팩토링 PR에서 위 4계층으로 분할 이관한다.
+- **이관 단계**: `src/shared/` · `src/entities/` 기반 구축과 `src/app/demo.tsx` · `src/app/ai-context.tsx` 해체는 Slice 2-A에서 완료했다. 남은 `src/screens/**`와 임시 픽스처 브리지(`useFixtures` · `useUpdateFixtures`)는 Slice 2-B에서 `src/pages/**`로 분할 이관하며 제거한다.
 
 ### 5.3 기계적 가드 (파일 길이 · 함수 길이 · 테스트 경계)
 
@@ -96,3 +96,17 @@ packages/admin/src/
 2. **브라우저 필수 동작 · 접근성 → Storybook 브라우저 스토리 테스트 (`pnpm test:stories`, `@storybook/addon-vitest` + `@storybook/addon-a11y` + Playwright Chromium)**: 실제 렌더 크래시, axe 접근성, 팝오버/모달 열림·ESC 닫힘·포커스 이동 등 짧고 결정적인 `play`만 검증한다. 브라우저 API 도우미(`localStorage`, `matchMedia`)는 `*.browser.test.ts`로 실제 Chromium에서 실행한다. 작업 중에는 `npx storybook tools test run --changed`로 변경 영향 스토리만 돌린다.
 3. **실서버 통합 흐름 → Playwright E2E (실제 HTTP/AI 서버 연동 시 추가)**: 로그인 · 저장 · 발행 · 새로고침 · 휴지통 복원 · AI 승인 등 핵심 골든 패스 5~10개만 실제 서버+DB 위에서 검증한다.
 4. **시각 완성도 · 촉감 · 드래그 실사용감 · 상식적 UX → 실제 브라우저 눈 검수 (`chrome-devtools-mcp` / `ui-review` + 오너 확인)**: 자동 테스트 코드로 억지 구현하지 않는다.
+
+## 6. 화면 작업 · 검수 절차 (2026-12-13 합의)
+
+구조·린트 가드만으로는 사용성 디테일 누락과 시각·촉감 완성도를 보장할 수 없으므로, 화면 하나를 만들거나 개편할 때는 아래 4단계를 순서대로 거친다.
+
+1. **1페이지 화면 AC 합의 (개발 전)**: 구현 전에 **6가지 상태(기본 · 로딩 · 빈 상태 · 오류/충돌 · 극단 데이터 · 키보드/포커스)**와 핵심 행동 계약을 표로 소유자와 먼저 합의한다.
+   - **A. 행동 · 상태 계약**만 `model/*.test.ts`와 핵심 `*.stories.tsx`(`delayMs` · `failOn` 활용)에 연결한다.
+   - **B. 시각 · 촉감 · 레이아웃 감각**은 자동 테스트로 억지 구현하지 않고 아래 브라우저 검수(3~4단계)에서 확인한다.
+2. **FSD 계층 구현**: `pages/<name>/{model,ui}/` 구조로 구현하고(파일 ≤300줄, `model/` 함수 ≤30줄), A 계약에 대응하는 순수 unit 테스트와 핵심 스토리만 작성한다.
+3. **별도 모델 브라우저 3단계 검수 (Evaluator)**: 자기 평가 편향을 막기 위해 구현 세션과 분리된 세션/모델이 `chrome-devtools-mcp`로 실제 화면을 띄워 조작·스크린샷 확인하며 순서대로 점검한다.
+   - **① 누락 점검 (`break-ui`)**: A의 6상태(`?delay`, `?scenario=extreme`, `failOn`), 긴 텍스트·좁은 화면 오버플로, 키보드·포커스 이동, 콘솔 오류 0 확인.
+   - **② 덜어내기**: 불필요한 카드 중첩, 과한 1px 테두리·구분선, 중복 배지, 시각적 노이즈 제거.
+   - **③ 촉감 · 마감 (`web-design-guidelines`, `emil-design-eng`)**: 진입 100~200ms `ease-out`(고빈도 액션 모션 0), 팝오버 `scale(0.95~0.97)` + 앵커 `transform-origin`, 버튼 눌림 피드백, 숫자 `tabular-nums`, 타이포 위계, 여백·정렬, 다크모드 균형을 점검하고 `Before / After / Why` 표로 수정한다.
+4. **오너 마감 리뷰 (`agentation`)**: 소유자가 로컬 개발 서버(`pnpm --filter @monti-cms/admin dev`)에서 화면을 직접 써보며 `agentation` 툴바로 핀을 꽂아 피드백한다(`agentation-mcp` 또는 마크다운 복사). 에이전트는 핀 단위로 즉시 수정해 마감한다.

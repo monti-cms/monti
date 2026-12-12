@@ -1,9 +1,9 @@
 import { Button, Dialog, Field, Icon, Input, Menu, MenuItem } from "@monti-cms/ui";
 import { ChevronDown } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
-import { useUpdateFixtures } from "../app/demo.tsx";
 import type { Folder } from "../data/types.ts";
-import { useMessages } from "../i18n/i18n.tsx";
+import { useUpdateFixtures } from "../shared/api/provider.tsx";
+import { useMessages } from "../shared/i18n/i18n.tsx";
 
 /** 일괄 작업 막대 안의 폴더로 옮기기 메뉴(목록 · 미디어 공통). */
 export function MoveFolderMenu({

@@ -1,8 +1,8 @@
 import { Icon } from "@monti-cms/ui";
 import { Code2, Heading1, Heading2, Heading3, Image, List, ListOrdered, Minus, Pilcrow, Quote } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useMessages } from "../i18n/i18n.tsx";
-import { usePref } from "../settings/prefs.ts";
+import { useMessages } from "../shared/i18n/i18n.tsx";
+import { usePref } from "../shared/settings/prefs.ts";
 import { BLOCK_TOOL_IDS, type BlockToolId, resolveTools } from "./editor-tools.ts";
 
 // `/` 슬래시 블록 메뉴: 빈 문단이나 문단 맨 앞에서 `/`를 치면 커서 아래에 떠서 블록을 바로 바꾼다.

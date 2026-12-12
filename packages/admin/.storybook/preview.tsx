@@ -1,7 +1,7 @@
 import { TooltipProvider } from "@monti-cms/ui";
 import { withThemeByDataAttribute } from "@storybook/addon-themes";
 import type { Preview } from "@storybook/react-vite";
-import { I18nProvider, type Language } from "../src/i18n/i18n.tsx";
+import { I18nProvider, type Language } from "../src/shared/i18n/i18n.tsx";
 import "../src/styles.css";
 
 // 화면 스토리의 바탕: 말(도구 막대의 language)과 툴팁. 테마는 html의 data-theme다.

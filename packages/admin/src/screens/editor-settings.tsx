@@ -16,10 +16,11 @@ import {
 } from "@monti-cms/ui";
 import { ImageOff } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import type { FieldProposal } from "../app/ai-context.tsx";
-import { titleFieldKey, titleOf, useFixtures } from "../app/demo.tsx";
 import type { Field as SchemaField } from "../data/types.ts";
-import { useMessages } from "../i18n/i18n.tsx";
+import type { FieldProposal } from "../entities/ai/model/types.ts";
+import { titleFieldKey, titleOf } from "../entities/entry/model/entry.ts";
+import { useFixtures } from "../shared/api/provider.tsx";
+import { useMessages } from "../shared/i18n/i18n.tsx";
 import { MediaPickerDialog } from "./media-picker.tsx";
 
 // 편집 화면 오른쪽의 글 설정 패널(따로 여닫는다): 주소 · 대표 이미지(보관함 선택) · 요약 · 글쓴이와 폴더 · 태그,

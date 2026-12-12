@@ -1,8 +1,8 @@
 import { Button, Field, Input, MontiMotion, SecretInput } from "@monti-cms/ui";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
-import { useFixtures } from "../app/demo.tsx";
-import { useMessages } from "../i18n/i18n.tsx";
+import { useFixtures } from "../shared/api/provider.tsx";
+import { useMessages } from "../shared/i18n/i18n.tsx";
 
 // 로그인: 틀 밖, 가운데 카드 하나. 오류 줄이 자리를 먼저 잡아 오류가 떠도 버튼이 밀리지 않고, 1분 뒤 잠금이 풀린다.
 
