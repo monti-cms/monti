@@ -133,16 +133,20 @@ export function TopBar({
 			{version ? <VersionPicker {...version} /> : null}
 			<span className="monti-topbar-spacer" />
 			{savedLabel ? <span className="monti-topbar-saved">{savedLabel}</span> : null}
-			<Button variant="quiet" size="sm" onClick={onSave}>
-				저장
-			</Button>
+			{onSave ? (
+				<Button variant="quiet" size="sm" onClick={onSave}>
+					저장
+				</Button>
+			) : null}
 			<Button variant="quiet" size="sm" onClick={onPreview}>
 				<Icon icon={Eye} />
 				미리보기
 			</Button>
-			<Button variant="primary" size="sm" onClick={onPublish}>
-				발행하기
-			</Button>
+			{onPublish ? (
+				<Button variant="primary" size="sm" onClick={onPublish}>
+					발행하기
+				</Button>
+			) : null}
 			<span className="monti-topbar-sep" aria-hidden="true" />
 			<Button
 				variant="quiet"

@@ -237,3 +237,42 @@ export function SuggestionCard({
 		</section>
 	);
 }
+
+export interface EditorLayoutProps {
+	topBar: ReactNode;
+	/** 왼쪽에 뜨는 채팅 패널(열렸을 때). */
+	chat?: ReactNode;
+	/** 오른쪽에 뜨는 글 설정 패널(열렸을 때). */
+	settings?: ReactNode;
+	/** 왼쪽 아래 monti 버튼. */
+	launcher?: ReactNode;
+	children: ReactNode;
+}
+
+/** 편집기 한 화면: 위 막대, 가운데 글쓰기 칸, 양옆에 뜨는 패널. 패널은 글 위에 떠서 글 칸 폭을 줄이지 않는다. */
+export function EditorLayout({ topBar, chat, settings, launcher, children }: EditorLayoutProps) {
+	return (
+		<div className="monti-editor">
+			<div className="monti-editor-top">{topBar}</div>
+			<div className="monti-editor-body">{children}</div>
+			{chat ? <div className="monti-editor-chat">{chat}</div> : null}
+			{settings ? <div className="monti-editor-settings">{settings}</div> : null}
+			{launcher ? <div className="monti-editor-launcher">{launcher}</div> : null}
+		</div>
+	);
+}
+
+/** 글쓰기 칸 위의 언어 탭과 그 아래 글: 같은 시작선에 선다. */
+export function EditorColumn({ children }: { children: ReactNode }) {
+	return <div className="monti-editor-column">{children}</div>;
+}
+
+/** 제안 카드를 그 제안이 있는 문단 아래에 띄우는 자리. */
+export function SuggestionAnchor({ children, card }: { children: ReactNode; card?: ReactNode }) {
+	return (
+		<div className="monti-suggestion-anchor">
+			{children}
+			{card ? <div className="monti-suggestion-anchor-card">{card}</div> : null}
+		</div>
+	);
+}

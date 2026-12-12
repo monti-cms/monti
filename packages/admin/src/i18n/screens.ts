@@ -60,6 +60,9 @@ export interface ScreenMessages {
 		askPlaceholder: string;
 		thinking: string;
 		suggestion: string;
+		marked: string;
+		change: string;
+		remove: string;
 		accept: string;
 		discard: string;
 		reply: string;
@@ -192,6 +195,9 @@ export const koScreens: ScreenMessages = {
 		askPlaceholder: "monti에게 부탁하기",
 		thinking: "생각하는 중",
 		suggestion: "제안",
+		marked: "본문에 표시했어요",
+		change: "바꾸기",
+		remove: "빼기",
 		accept: "적용",
 		discard: "버리기",
 		reply: "답하기",
@@ -324,6 +330,9 @@ export const enScreens: ScreenMessages = {
 		askPlaceholder: "Ask monti",
 		thinking: "Thinking",
 		suggestion: "Suggestion",
+		marked: "Marked in the text",
+		change: "Change",
+		remove: "Remove",
 		accept: "Apply",
 		discard: "Discard",
 		reply: "Reply",

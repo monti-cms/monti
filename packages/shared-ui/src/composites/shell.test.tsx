@@ -38,11 +38,18 @@ describe("TopBar", () => {
 				title="제목"
 				version={{ value: "draft", options: [{ value: "draft", label: "초안" }] }}
 				savedLabel="2분 전에 저장함"
+				onPublish={() => {}}
 			/>,
 		);
 		expect(html).toContain("초안");
 		expect(html).toContain("2분 전에 저장함");
 		expect(html).toContain("발행하기");
+	});
+
+	it("발행본(읽기 전용)에는 저장 · 발행하기를 두지 않는다", () => {
+		const html = renderToStaticMarkup(<TopBar backLabel="b" title="t" />);
+		expect(html).not.toContain("발행하기");
+		expect(html).not.toContain("저장");
 	});
 
 	it("글 설정이 열려 있으면 눌린 상태로 표시한다", () => {

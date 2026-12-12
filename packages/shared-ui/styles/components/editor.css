@@ -308,3 +308,70 @@
 .monti-sug-input:focus-within {
 	box-shadow: var(--monti-focus-ring);
 }
+
+.monti-editor {
+	min-height: 100vh;
+	background: var(--monti-surface-0);
+	color: var(--monti-ink);
+}
+
+.monti-editor-top {
+	position: sticky;
+	top: 0;
+	z-index: 15;
+}
+
+.monti-editor-body {
+	padding: var(--monti-space-12) var(--monti-space-24) 160px;
+}
+
+.monti-editor-column {
+	max-width: 712px;
+	margin: 0 auto;
+	padding: 0 var(--monti-space-16);
+}
+
+.monti-editor-column .monti-writing {
+	max-width: none;
+}
+
+.monti-editor-chat,
+.monti-editor-settings {
+	position: fixed;
+	top: 64px;
+	z-index: 12;
+	display: flex;
+}
+
+.monti-editor-chat {
+	bottom: 84px;
+	left: var(--monti-space-12);
+}
+
+.monti-editor-settings {
+	bottom: var(--monti-space-12);
+	right: var(--monti-space-12);
+}
+
+.monti-editor-chat > .monti-panel,
+.monti-editor-settings > .monti-panel {
+	height: 100%;
+}
+
+.monti-editor-launcher {
+	position: fixed;
+	bottom: var(--monti-space-12);
+	left: var(--monti-space-12);
+	z-index: 13;
+}
+
+.monti-suggestion-anchor {
+	position: relative;
+}
+
+.monti-suggestion-anchor-card {
+	position: absolute;
+	top: calc(100% - var(--monti-space-8));
+	left: 0;
+	z-index: 11;
+}

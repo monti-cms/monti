@@ -408,3 +408,24 @@
 	font-size: 11px;
 	font-weight: 700;
 }
+
+.monti-media-field {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--monti-space-12);
+}
+
+.monti-media-field-image {
+	width: 128px;
+	height: 72px;
+	object-fit: cover;
+	border-radius: var(--monti-radius-card);
+	background: var(--monti-chip);
+}
+
+.monti-media-field-actions {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: var(--monti-space-6);
+}

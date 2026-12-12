@@ -29,16 +29,18 @@ export interface ReadingDocProps {
 	idPrefix?: string;
 	/** 각주에서 본문으로 돌아가는 링크의 이름. */
 	backLabel?: string;
+	/** 관리자 모양 위에 더 덮을 블록(편집기의 제안 표시 등). */
+	components?: RenderComponents;
 }
 
 /** 읽기 전용 본문(미리보기, 휴지통 · 비교의 본문): render가 그리고 관리자 토큰으로 읽기 타이포를 입힌다. */
-export function ReadingDoc({ doc, media, idPrefix, backLabel }: ReadingDocProps) {
+export function ReadingDoc({ doc, media, idPrefix, backLabel, components }: ReadingDocProps) {
 	return (
 		<div className="ma-reading">
 			<MontiDoc
 				doc={doc}
 				media={media === undefined ? undefined : [...media]}
-				components={adminComponents}
+				components={components === undefined ? adminComponents : { ...adminComponents, ...components }}
 				idPrefix={idPrefix}
 				footnoteBackLabel={backLabel}
 			/>

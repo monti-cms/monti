@@ -305,3 +305,31 @@ export function AddButton({ children, onClick }: { children: ReactNode; onClick?
 		</Button>
 	);
 }
+
+export interface MediaFieldProps {
+	src?: string;
+	alt: string;
+	changeLabel: string;
+	removeLabel: string;
+	chooseLabel: string;
+	onChange?: () => void;
+	onRemove?: () => void;
+}
+
+/** 대표 이미지 같은 미디어 하나: 작은 그림과 그 옆의 바꾸기 · 빼기. 없으면 고르기 버튼만. */
+export function MediaField({ src, alt, changeLabel, removeLabel, chooseLabel, onChange, onRemove }: MediaFieldProps) {
+	if (src === undefined) return <AddButton onClick={onChange}>{chooseLabel}</AddButton>;
+	return (
+		<div className="monti-media-field">
+			<img className="monti-media-field-image" src={src} alt={alt} />
+			<div className="monti-media-field-actions">
+				<Button size="sm" variant="secondary" onClick={onChange}>
+					{changeLabel}
+				</Button>
+				<Button size="sm" variant="secondary" onClick={onRemove}>
+					{removeLabel}
+				</Button>
+			</div>
+		</div>
+	);
+}

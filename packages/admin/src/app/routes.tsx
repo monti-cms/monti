@@ -12,6 +12,7 @@ import { useMessages } from "../i18n/i18n.tsx";
 import { PlaceholderView } from "../screens/placeholder/view.tsx";
 import { usePref } from "../settings/prefs.ts";
 import { collectionRows, useFixtures } from "./demo.tsx";
+import { EditorRoute } from "./editor-route.tsx";
 import { AdminFrameView, type Place } from "./frame-view.tsx";
 import { ListRoute } from "./list-route.tsx";
 import { entrySearch, listSearch, mediaSearch, settingsTab } from "./search.ts";
@@ -87,7 +88,7 @@ const entry = createRoute({
 	getParentRoute: () => frame,
 	path: "c/$collection/$id",
 	validateSearch: entrySearch,
-	component: () => <Placeholder title={useMessages().pages.entry} />,
+	component: EditorRoute,
 });
 
 const media = createRoute({
