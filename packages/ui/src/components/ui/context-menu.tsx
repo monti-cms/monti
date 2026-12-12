@@ -1,0 +1,64 @@
+import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
+
+// Base UI ContextMenu(Root · Trigger · Portal · Positioner · Popup · Item · Separator)를 Monti L2 토큰으로 감싼다.
+// `trigger`를 `render`로 직접 붙여 `<tr>` 같은 표 행에도 불필요한 래퍼 없이 우클릭 메뉴를 달 수 있다.
+
+export interface ContextMenuItemProps
+	extends Omit<ComponentProps<typeof ContextMenuPrimitive.Item>, "className" | "style"> {
+	/** 지우기처럼 되돌리기 어려운 항목. */
+	danger?: boolean;
+	/** 끝에 흐리게 붙는 문구(단축키 등). */
+	trail?: ReactNode;
+}
+
+export function ContextMenuItem({ danger, trail, children, ...props }: ContextMenuItemProps) {
+	return (
+		<ContextMenuPrimitive.Item
+			data-slot="context-menu-item"
+			data-variant={danger ? "destructive" : "default"}
+			className="group/context-menu-item relative flex h-8 cursor-pointer select-none items-center gap-2 rounded-control-sm px-2 outline-hidden data-disabled:pointer-events-none data-highlighted:bg-button data-[variant=destructive]:text-error data-disabled:opacity-40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0"
+			{...props}
+		>
+			{children}
+			{trail ? (
+				<span data-slot="context-menu-shortcut" className="ml-auto inline-flex text-label text-type-caption">
+					{trail}
+				</span>
+			) : null}
+		</ContextMenuPrimitive.Item>
+	);
+}
+
+export function ContextMenuSeparator() {
+	return <ContextMenuPrimitive.Separator data-slot="context-menu-separator" className="-mx-1.5 my-1 h-px bg-divider" />;
+}
+
+export interface ContextMenuProps {
+	/** 우클릭 대상 요소. `<tr>`이나 `<div>` 등 단일 요소를 주면 래퍼 없이 그대로 트리거로 쓴다. */
+	trigger: ReactElement;
+	/** 메뉴 안의 항목(`ContextMenuItem` · `ContextMenuSeparator`). */
+	children: ReactNode;
+	/** 메뉴 열기를 잠시 끌 때. */
+	disabled?: boolean;
+}
+
+/** 우클릭으로 여는 컨텍스트 메뉴. 떠 있는 면이라 깊이 단계 2다. */
+export function ContextMenu({ trigger, children, disabled }: ContextMenuProps) {
+	return (
+		<ContextMenuPrimitive.Root data-slot="context-menu" disabled={disabled}>
+			<ContextMenuPrimitive.Trigger data-slot="context-menu-trigger" render={trigger} />
+			<ContextMenuPrimitive.Portal>
+				<ContextMenuPrimitive.Positioner className="isolate z-50 outline-none">
+					<ContextMenuPrimitive.Popup
+						data-slot="context-menu-content"
+						data-monti-level="2"
+						className="data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 z-50 max-h-(--available-height) min-w-45 origin-(--transform-origin) overflow-y-auto overflow-x-hidden rounded-xl border border-border bg-surface-2 p-1.5 font-sans text-ink text-type-menu shadow-2 outline-none duration-100 data-closed:animate-out data-open:animate-in data-closed:overflow-hidden"
+					>
+						{children}
+					</ContextMenuPrimitive.Popup>
+				</ContextMenuPrimitive.Positioner>
+			</ContextMenuPrimitive.Portal>
+		</ContextMenuPrimitive.Root>
+	);
+}

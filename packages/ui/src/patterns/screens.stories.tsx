@@ -3,7 +3,6 @@ import {
 	ArrowDown,
 	BookOpen,
 	ChevronDown,
-	ChevronRight,
 	Ellipsis,
 	Eye,
 	FilePenLine,
@@ -14,7 +13,6 @@ import {
 	PanelRight,
 	Paperclip,
 	Plus,
-	Rows3,
 	Search,
 	SlidersHorizontal,
 	SquarePen,
@@ -24,6 +22,9 @@ import { type ReactNode, useState } from "react";
 import {
 	Button,
 	Checkbox,
+	ContextMenu,
+	ContextMenuItem,
+	ContextMenuSeparator,
 	Field,
 	Icon,
 	Input,
@@ -256,36 +257,49 @@ const ON_ROW = "invisible in-data-[state=selected]:visible in-[[data-slot=table-
 function PostRow({ row, picked, onPick }: { row: Row; picked: boolean; onPick: (on: boolean) => void }) {
 	const muted = row.status === "untranslated";
 	return (
-		<TableRow selected={picked}>
-			<TableCell compact>
-				<Checkbox aria-label={`${row.title} 고르기`} checked={picked} onCheckedChange={onPick} />
-			</TableCell>
-			<TableCell>
-				<StatusDot status={row.status} />
-			</TableCell>
-			<TableCell grow>
-				<span className="flex min-w-0 items-center gap-2">
-					<strong className={muted ? "truncate font-medium text-label" : "truncate font-semibold"}>{row.title}</strong>
-					{row.fallbackLocale ? (
-						<span className="shrink-0 rounded-xs bg-chip px-1.5 py-0.5 font-mono text-muted text-type-caption">
-							{row.fallbackLocale}
+		<ContextMenu
+			trigger={
+				<TableRow selected={picked}>
+					<TableCell compact>
+						<Checkbox aria-label={`${row.title} 고르기`} checked={picked} onCheckedChange={onPick} />
+					</TableCell>
+					<TableCell>
+						<StatusDot status={row.status} />
+					</TableCell>
+					<TableCell grow>
+						<span className="flex min-w-0 items-center gap-2">
+							<strong className={muted ? "truncate font-medium text-label" : "truncate font-semibold"}>
+								{row.title}
+							</strong>
+							{row.fallbackLocale ? (
+								<span className="shrink-0 rounded-xs bg-chip px-1.5 py-0.5 font-mono text-muted text-type-caption">
+									{row.fallbackLocale}
+								</span>
+							) : null}
+							<span className={`font-mono text-muted text-type-caption ${ON_ROW}`}>{row.slug}</span>
 						</span>
-					) : null}
-					<span className={`font-mono text-muted text-type-caption ${ON_ROW}`}>{row.slug}</span>
-				</span>
-			</TableCell>
-			<TableCell>{row.tags}</TableCell>
-			<TableCell>
-				<span className="tabular-nums">{row.date}</span>
-			</TableCell>
-			<TableCell compact>
-				<span className={ON_ROW}>
-					<Button variant="quiet" size="sm" iconOnly aria-label="더보기">
-						<Icon icon={Ellipsis} />
-					</Button>
-				</span>
-			</TableCell>
-		</TableRow>
+					</TableCell>
+					<TableCell>{row.tags}</TableCell>
+					<TableCell>
+						<span className="tabular-nums">{row.date}</span>
+					</TableCell>
+					<TableCell compact>
+						<span className={ON_ROW}>
+							<Button variant="quiet" size="sm" iconOnly aria-label="더보기">
+								<Icon icon={Ellipsis} />
+							</Button>
+						</span>
+					</TableCell>
+				</TableRow>
+			}
+		>
+			<ContextMenuItem>열기</ContextMenuItem>
+			{muted ? null : <ContextMenuItem>{row.status === "published" ? "발행 취소" : "발행"}</ContextMenuItem>}
+			<ContextMenuItem>복제</ContextMenuItem>
+			<ContextMenuItem>폴더로 옮기기</ContextMenuItem>
+			<ContextMenuSeparator />
+			<ContextMenuItem danger>휴지통으로</ContextMenuItem>
+		</ContextMenu>
 	);
 }
 
@@ -380,104 +394,60 @@ function FolderSheetTile({ name, count }: { name: string; count: number }) {
 	);
 }
 
-/** 안 A (Finder / Apple Notes 문서 시트형) 4:3 종이 시트 미리보기 + 바깥 제목/상태. */
+/** 안 A (Finder / Apple Notes 문서 시트형) 4:3 종이 시트(상태 · 발췌 · 태그) + 바깥 제목 · 수정일. */
 function PostSheetTile({ row, picked, onPick }: { row: Row; picked: boolean; onPick: (on: boolean) => void }) {
-	const muted = row.status === "untranslated";
-	const excerpt = row.excerpt ?? DEFAULT_EXCERPT;
-	return (
-		<div data-state={picked ? "selected" : undefined} className="group/tile flex flex-col gap-2 rounded-xl p-1">
-			<div className="relative aspect-4/3 w-full overflow-hidden rounded-xl border border-border bg-surface-1 p-3.5 transition-all group-hover/tile:border-control-ring group-data-[state=selected]/tile:border-ink group-data-[state=selected]/tile:ring-2 group-data-[state=selected]/tile:ring-ink/15">
-				<div className="flex flex-col gap-1.5">
-					<div className="line-clamp-1 font-semibold text-[11px] text-ink leading-snug">{row.title}</div>
-					<p className="m-0 line-clamp-4 text-[10.5px] text-muted leading-relaxed">{excerpt}</p>
-				</div>
-				<div
-					aria-hidden="true"
-					className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-surface-1 to-transparent"
-				/>
-				<span className="invisible absolute end-2 top-2 group-hover/tile:visible group-data-[state=selected]/tile:visible">
-					<Checkbox aria-label={`${row.title} 고르기`} checked={picked} onCheckedChange={onPick} />
-				</span>
-			</div>
-			<div className="flex min-w-0 flex-col gap-1 px-1">
-				<div className="flex items-center gap-1.5">
-					<strong
-						className={
-							muted
-								? "truncate font-medium text-label text-type-menu"
-								: "truncate font-semibold text-ink text-type-menu"
-						}
-					>
-						{row.title}
-					</strong>
-					{row.fallbackLocale ? (
-						<span className="shrink-0 rounded-xs bg-chip px-1 py-0.5 font-mono text-muted text-type-caption">
-							{row.fallbackLocale}
-						</span>
-					) : null}
-				</div>
-				<div className="flex items-center justify-between gap-2 text-type-caption">
-					<StatusDot status={row.status} />
-					<span className="text-muted tabular-nums">{row.date}</span>
-				</div>
-			</div>
-		</div>
-	);
-}
-
-/** 안 B (Craft / Notion 매거진 갤러리 카드형) 넓은 발췌 + 태그 칩 카드. */
-function PostGalleryCard({ row, picked, onPick }: { row: Row; picked: boolean; onPick: (on: boolean) => void }) {
 	const muted = row.status === "untranslated";
 	const excerpt = row.excerpt ?? DEFAULT_EXCERPT;
 	const tags = row.tags.split(", ").filter(Boolean);
 	return (
-		<article
-			data-state={picked ? "selected" : undefined}
-			className="group/card relative flex flex-col gap-3 rounded-2xl border border-border bg-surface-1 p-5 transition-colors hover:border-control-ring hover:bg-hover/40 data-[state=selected]:border-ink data-[state=selected]:bg-selected/50"
+		<ContextMenu
+			trigger={
+				<div data-state={picked ? "selected" : undefined} className="group/tile flex flex-col gap-2 rounded-xl p-1">
+					<div className="relative flex aspect-4/3 w-full flex-col gap-2 overflow-hidden rounded-xl border border-border bg-surface-1 p-3.5 transition-all group-hover/tile:border-control-ring group-data-[state=selected]/tile:border-ink group-data-[state=selected]/tile:ring-2 group-data-[state=selected]/tile:ring-ink/15">
+						<div className="flex items-center justify-between gap-2">
+							<StatusDot status={row.status} />
+							<span className="invisible group-hover/tile:visible group-data-[state=selected]/tile:visible">
+								<Checkbox aria-label={`${row.title} 고르기`} checked={picked} onCheckedChange={onPick} />
+							</span>
+						</div>
+						<p className="m-0 line-clamp-3 text-[11px] text-label leading-relaxed">{excerpt}</p>
+						<div className="mt-auto flex flex-wrap items-center gap-1">
+							{tags.map((tag) => (
+								<span key={tag} className="rounded-full bg-chip px-2 py-0.5 text-[10.5px] text-label leading-tight">
+									{tag}
+								</span>
+							))}
+						</div>
+					</div>
+					<div className="flex min-w-0 items-baseline justify-between gap-2 px-1">
+						<div className="flex min-w-0 items-center gap-1.5">
+							<strong
+								className={
+									muted
+										? "truncate font-medium text-label text-type-menu"
+										: "truncate font-semibold text-ink text-type-menu"
+								}
+							>
+								{row.title}
+							</strong>
+							{row.fallbackLocale ? (
+								<span className="shrink-0 rounded-xs bg-chip px-1 py-0.5 font-mono text-muted text-type-caption">
+									{row.fallbackLocale}
+								</span>
+							) : null}
+						</div>
+						<span className="shrink-0 text-muted text-type-caption tabular-nums">{row.date}</span>
+					</div>
+				</div>
+			}
 		>
-			<div className="flex items-center justify-between gap-2">
-				<StatusDot status={row.status} />
-				<div className="flex items-center gap-2">
-					<span className="text-muted text-type-caption tabular-nums">{row.date}</span>
-					<span className="invisible group-hover/card:visible group-data-[state=selected]/card:visible">
-						<Checkbox aria-label={`${row.title} 고르기`} checked={picked} onCheckedChange={onPick} />
-					</span>
-				</div>
-			</div>
-			<div className="flex flex-col gap-1.5">
-				<div className="flex items-center gap-1.5">
-					<h3
-						className={
-							muted
-								? "m-0 truncate font-medium text-label text-type-heading"
-								: "m-0 truncate font-semibold text-ink text-type-heading"
-						}
-					>
-						{row.title}
-					</h3>
-					{row.fallbackLocale ? (
-						<span className="shrink-0 rounded-xs bg-chip px-1.5 py-0.5 font-mono text-muted text-type-caption">
-							{row.fallbackLocale}
-						</span>
-					) : null}
-				</div>
-				<p className="m-0 line-clamp-3 text-label text-type-menu leading-relaxed">{excerpt}</p>
-			</div>
-			<div className="mt-auto flex items-center justify-between gap-2 pt-1">
-				<div className="flex flex-wrap items-center gap-1.5">
-					{tags.map((tag) => (
-						<span key={tag} className="rounded-full bg-chip px-2.5 py-0.5 text-label text-type-caption">
-							{tag}
-						</span>
-					))}
-				</div>
-				<span className="invisible group-hover/card:visible group-data-[state=selected]/card:visible">
-					<Button variant="quiet" size="xs" iconOnly aria-label="더보기">
-						<Icon icon={Ellipsis} size="sm" />
-					</Button>
-				</span>
-			</div>
-		</article>
+			<ContextMenuItem>열기</ContextMenuItem>
+			{muted ? null : <ContextMenuItem>{row.status === "published" ? "발행 취소" : "발행"}</ContextMenuItem>}
+			<ContextMenuItem>복제</ContextMenuItem>
+			<ContextMenuItem>폴더로 옮기기</ContextMenuItem>
+			<ContextMenuSeparator />
+			<ContextMenuItem danger>휴지통으로</ContextMenuItem>
+		</ContextMenu>
 	);
 }
 
@@ -490,7 +460,7 @@ function ListScreen() {
 	const ai = useAi(false);
 	const [picked, setPicked] = useState<ReadonlySet<string>>(new Set(PICKED));
 	const [locale, setLocale] = useState("ko");
-	const [view, setView] = useState<"list" | "sheet" | "gallery">("list");
+	const [view, setView] = useState<"list" | "sheet">("list");
 	const [searchOpen, setSearchOpen] = useState(false);
 	const [query, setQuery] = useState("");
 	const pick = (slug: string, on: boolean) =>
@@ -540,26 +510,15 @@ function ListScreen() {
 											<Icon icon={List} size="sm" />
 										</button>
 									</Tooltip>
-									<Tooltip label="시트 보기 (안 A)">
+									<Tooltip label="시트 보기">
 										<button
 											type="button"
-											aria-label="시트 보기 (안 A)"
+											aria-label="시트 보기"
 											aria-pressed={view === "sheet"}
 											onClick={() => setView("sheet")}
 											className={`inline-flex h-full w-8 cursor-pointer items-center justify-center rounded-full text-label transition-colors hover:text-ink aria-pressed:bg-segment-active aria-pressed:text-ink ${focusRing}`}
 										>
 											<Icon icon={LayoutGrid} size="sm" />
-										</button>
-									</Tooltip>
-									<Tooltip label="카드 보기 (안 B)">
-										<button
-											type="button"
-											aria-label="카드 보기 (안 B)"
-											aria-pressed={view === "gallery"}
-											onClick={() => setView("gallery")}
-											className={`inline-flex h-full w-8 cursor-pointer items-center justify-center rounded-full text-label transition-colors hover:text-ink aria-pressed:bg-segment-active aria-pressed:text-ink ${focusRing}`}
-										>
-											<Icon icon={Rows3} size="sm" />
 										</button>
 									</Tooltip>
 								</fieldset>
@@ -647,36 +606,6 @@ function ListScreen() {
 								onPick={(on) => pick(row.slug, on)}
 							/>
 						))}
-					</div>
-				) : view === "gallery" ? (
-					<div className="flex flex-col gap-6 pt-1">
-						<div className="flex flex-wrap items-center gap-2.5">
-							{[
-								{ name: "소식", count: 4 },
-								{ name: "안내", count: 4 },
-							].map((folder) => (
-								<button
-									key={folder.name}
-									type="button"
-									className={`inline-flex cursor-pointer items-center gap-2 rounded-full border border-border bg-surface-1 py-1.5 ps-3.5 pe-3 text-type-menu transition-colors hover:border-control-ring hover:bg-hover ${focusRing}`}
-								>
-									<Icon icon={Folder} size="sm" />
-									<strong className="font-semibold text-ink">{folder.name}</strong>
-									<span className="text-muted text-type-caption tabular-nums">{folder.count}</span>
-									<Icon icon={ChevronRight} size="sm" />
-								</button>
-							))}
-						</div>
-						<div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-							{ROWS.map((row) => (
-								<PostGalleryCard
-									key={row.slug}
-									row={row}
-									picked={picked.has(row.slug)}
-									onPick={(on) => pick(row.slug, on)}
-								/>
-							))}
-						</div>
 					</div>
 				) : (
 					<Table>

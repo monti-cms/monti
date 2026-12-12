@@ -110,7 +110,7 @@ export function MontiLauncher({
 			{count === undefined ? null : (
 				<span
 					data-slot="monti-launcher-badge"
-					className="absolute -end-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-eye px-1 font-semibold text-on-brand text-type-caption tabular-nums leading-none ring-2 ring-surface-1"
+					className="absolute -end-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-semibold text-on-primary text-type-caption tabular-nums leading-none ring-2 ring-surface-1"
 				>
 					{count > 99 ? "99+" : count}
 					{label ? <span className="sr-only">건 승인 대기</span> : null}

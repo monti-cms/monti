@@ -3,6 +3,13 @@
 export { Button, type ButtonProps, type ButtonVariant, type ControlSize } from "./components/ui/button.tsx";
 export { Card, type CardProps, type DepthLevel } from "./components/ui/card.tsx";
 export { Checkbox, type CheckboxProps } from "./components/ui/checkbox.tsx";
+export {
+	ContextMenu,
+	ContextMenuItem,
+	type ContextMenuItemProps,
+	type ContextMenuProps,
+	ContextMenuSeparator,
+} from "./components/ui/context-menu.tsx";
 export { Menu, MenuItem, type MenuItemProps, type MenuProps, MenuSeparator } from "./components/ui/dropdown-menu.tsx";
 export { Field, type FieldProps } from "./components/ui/field.tsx";
 export { type FieldSize, Input, type InputProps } from "./components/ui/input.tsx";

@@ -142,17 +142,13 @@ export function AdminFrame({ children }: { children: ReactNode }) {
 		</Tooltip>
 	) : undefined;
 
-	const aiLauncher = <MontiLauncher size="lg" active={ai.open} badgeCount={ai.pending} onClick={ai.toggle} />;
+	const aiLauncher = <MontiLauncher size="md" active={ai.open} badgeCount={ai.pending} onClick={ai.toggle} />;
 
 	return (
 		<FrameControlsContext.Provider value={{ sidebarToggle, aiLauncher }}>
 			<WorkspaceShell>
 				<div className="flex h-full min-h-0 flex-1">
-					{collapsed ? null : (
-						<div className="flex h-full flex-none py-3 ps-3">
-							<AdminSidebar onToggle={() => setCollapsed(true)} />
-						</div>
-					)}
+					{collapsed ? null : <AdminSidebar onToggle={() => setCollapsed(true)} />}
 					<div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{children}</div>
 				</div>
 			</WorkspaceShell>
