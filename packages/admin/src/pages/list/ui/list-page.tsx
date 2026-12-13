@@ -232,16 +232,19 @@ export function ListPage({
 			) : state.view === "sheet" ? (
 				<ListSheetGrid
 					collection={collection}
+					inSubfolder={data.currentFolderId !== null && !data.filtering}
+					parentFolderId={data.breadcrumbs.length >= 2 ? (data.breadcrumbs.at(-2)?.id ?? null) : null}
 					folders={data.childFolders}
 					entries={data.entries}
 					columns={data.columns}
 					selectedLocale={data.locale}
 					selectedIds={state.selectedIds}
-					relationLookup={data.relationLookup}
+					mediaLookup={data.mediaLookup}
 					canvasActions={canvasActions}
 					folderActions={folderActions}
 					entryActions={entryActions}
 					onToggleSelect={state.toggleSelect}
+					onSelectFolder={state.selectFolder}
 					onDropEntriesOnFolder={(entryIds, targetFolderId) => {
 						void actions.moveEntriesToFolder(entryIds, targetFolderId);
 					}}

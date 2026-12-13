@@ -1,4 +1,5 @@
 import type { Doc, Entry, Folder, PublicationState } from "../../../data/types.ts";
+import type { ColumnDef } from "./columns.ts";
 
 /** 목록 행의 표시 상태(원본 발행 상태 + 미번역). */
 export type RowStatus = PublicationState | "untranslated";
@@ -26,24 +27,37 @@ export function summarizeValues(values: readonly string[], maxVisible = 2): stri
 	return `${head} +${cleaned.length - maxVisible}`;
 }
 
-function docPlainText(doc: Doc | undefined): string {
-	if (!doc?.blocks) return "";
+function docParagraphs(doc: Doc | undefined, maxCount: number): string[] {
+	if (!doc?.blocks) return [];
+	const lines: string[] = [];
 	for (const block of doc.blocks) {
 		if (!("content" in block) || !Array.isArray(block.content)) continue;
 		const text = block.content
 			.map((node) => ("text" in node && typeof node.text === "string" ? node.text : ""))
 			.join("")
 			.trim();
-		if (text.length > 0) return text;
+		if (text.length > 0) lines.push(text);
+		if (lines.length >= maxCount) break;
 	}
-	return "";
+	return lines;
 }
 
-/** 시트 타일 안쪽에 표시할 발췌 문구(요약 필드 우선, 없으면 본문 첫 문단). */
-export function extractExcerpt(entry: Entry): string {
+/** 시트 타일 미니어처 문서 미리보기에 표시할 문단 목록(요약 + 본문 문단 최대 3개). */
+export function extractPreviewLines(entry: Entry): string[] {
 	const summary = typeof entry.fields.summary === "string" ? entry.fields.summary.trim() : "";
-	if (summary.length > 0) return summary;
-	return docPlainText(entry.body);
+	const bodyLines = docParagraphs(entry.body, 3);
+	if (summary.length === 0) return bodyLines;
+	const deduped = bodyLines.filter((line) => line !== summary);
+	return [summary, ...deduped].slice(0, 3);
+}
+
+/** 스키마의 미디어 필드(대표 이미지 우선)에서 커버 미디어 ID를 뽑는다. */
+export function extractCoverMediaId(entry: Entry, columns: readonly ColumnDef[]): string | undefined {
+	const mediaCols = columns.filter((col) => col.fieldType === "media");
+	const preferred = mediaCols.find((col) => col.key === "cover") ?? mediaCols[0];
+	if (!preferred) return undefined;
+	const raw = entry.fields[preferred.key];
+	return typeof raw === "string" && raw.trim().length > 0 ? raw : undefined;
 }
 
 /** 현재 페이지 글 기준 헤더 체크박스 상태(`none` · `some` · `all`)를 계산한다. */

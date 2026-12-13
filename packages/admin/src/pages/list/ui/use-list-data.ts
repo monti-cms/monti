@@ -4,6 +4,7 @@ import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
 import { folderPath } from "../../../entities/folder/model/tree.ts";
+import { mediaQueries } from "../../../entities/media/api/queries.ts";
 import { schemaQueries, templateQueries } from "../../../entities/schema/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -69,6 +70,19 @@ export function useListData(input: UseListDataInput) {
 		}
 		return [...targets];
 	}, [columns]);
+
+	const hasMediaField = useMemo(() => columns.some((col) => col.fieldType === "media"), [columns]);
+	const mediaQuery = useQuery({
+		...mediaQueries.list(client, { limit: 200 }),
+		enabled: hasMediaField,
+	});
+	const mediaLookup = useMemo(() => {
+		const map = new Map<string, string>();
+		for (const item of mediaQuery.data?.items ?? []) {
+			if (item.mime_type.startsWith("image/") && item.url) map.set(item.id, item.url);
+		}
+		return map;
+	}, [mediaQuery.data?.items]);
 
 	const relationQueries = useQueries({
 		queries: relationTargets.map((target) =>
@@ -177,6 +191,7 @@ export function useListData(input: UseListDataInput) {
 		visibleColumns,
 		hiddenColumns,
 		relationLookup,
+		mediaLookup,
 		filterOptions,
 		currentFolderId,
 		filtering,

@@ -247,7 +247,12 @@ function defaultFixtures(): Fixtures {
 			fields: {
 				title,
 				summary: index === 0 ? "" : index % 2 === 0 ? `${title}에 대한 짧은 요약` : "",
-				cover: index < 4 ? files[index].id : null,
+				cover:
+					index < 4
+						? files[index].id
+						: index === 10 || index === 12 || index === 15 || index === 18
+							? files[(index - 10) % 4].id
+							: null,
 				tags: [tagId(index), tagId(index + 3)],
 			},
 		});
