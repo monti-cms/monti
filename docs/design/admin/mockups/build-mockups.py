@@ -72,6 +72,7 @@ CSS = """
 .lacts{margin-left:auto;display:flex;gap:12px}
 .lacts span{color:var(--label);cursor:pointer}
 .lacts span.apply{color:var(--deep)}
+.dot{position:absolute;top:6px;right:4px;width:10px;height:10px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px var(--page)}
 .say{position:absolute;right:calc(100% - 6px);top:7px;height:24px;padding:0 9px;border-radius:9px 9px 3px 9px;background:#fff;border:1px solid var(--border);box-shadow:0 2px 6px rgba(80,30,30,.06);font-size:12px;font-weight:600;color:var(--label);white-space:nowrap;display:flex;align-items:center;gap:4px}
 .say b{color:var(--deep)}
 .card{position:relative;z-index:1;background:var(--card);border:1px solid var(--border);border-radius:24px;box-shadow:0 2px 6px rgba(80,30,30,.04),0 18px 40px -12px rgba(80,30,30,.10);display:flex;flex-direction:column;min-width:0}
@@ -179,7 +180,7 @@ def page(title, inner):
 
 # 마스코트 런처: 카드 윗변 뒤에서 눈만 내민다(카드 위 여백 30px).
 def peek(right, badge=None):
-    b = f'<span class="say">제안 <b>{badge}</b></span>' if badge else ""
+    b = '<span class="dot"></span>' if badge else ""
     return f'<div class="peek" style="right:{right}px;top:2px">{logo(92, 56)}{b}</div>'
 
 
