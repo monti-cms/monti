@@ -28,7 +28,7 @@ export const buttonVariants = cva(
 			size: {
 				xs: "h-6 rounded-sm px-2 text-type-caption",
 				sm: "h-7 rounded-md px-2.5 text-type-label",
-				md: "h-8 rounded-lg px-3 text-type-label",
+				md: "h-8 rounded-lg px-3 text-type-control",
 				lg: "h-10 rounded-xl px-4 text-type-control",
 			},
 			iconOnly: {

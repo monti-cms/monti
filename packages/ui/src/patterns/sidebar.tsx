@@ -24,7 +24,7 @@ export function Sidebar({ brand, siteName, onToggle, toggleLabel = "사이드바
 		<aside
 			data-slot="sidebar"
 			data-monti-level="0"
-			className="flex h-full w-62 flex-none flex-col gap-6 bg-surface-0 px-3.5 pt-6 pb-4 font-sans text-ink"
+			className="flex h-full w-56 flex-none flex-col gap-4 bg-surface-0 px-3 pt-4 pb-3 font-sans text-ink"
 		>
 			<div data-slot="sidebar-header" className="flex items-center gap-2.5 ps-2">
 				{brand ? <span className="flex flex-none items-center">{brand}</span> : null}
@@ -97,14 +97,14 @@ export function SidebarItem({ children, icon, leading, depth = 0, count, active,
 				data-active={active || undefined}
 				aria-current={active ? "page" : undefined}
 				onClick={onClick}
-				className={`flex h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl border border-transparent bg-transparent px-3 text-start font-medium font-sans text-label text-type-menu outline-none transition-colors not-data-active:hover:bg-hover not-data-active:hover:text-ink data-[depth=1]:h-8 data-[depth=2]:h-8 data-active:border-border data-active:bg-surface-1 data-[depth=1]:ps-9 data-[depth=2]:ps-12.5 data-active:font-bold data-active:text-ink data-active:shadow-1 data-active:[&_svg]:text-brand-eye ${focusRing}`}
+				className={`flex h-8 w-full cursor-pointer items-center gap-2 rounded-lg border border-transparent bg-transparent px-2.5 text-start font-medium font-sans text-label text-type-menu outline-none transition-colors not-data-active:hover:bg-hover not-data-active:hover:text-ink data-[depth=1]:h-7 data-[depth=2]:h-7 data-active:border-border data-active:bg-surface-1 data-[depth=1]:ps-8 data-[depth=2]:ps-11 data-active:font-semibold data-active:text-ink data-active:shadow-1 data-active:[&_svg]:text-brand-eye ${focusRing}`}
 			>
 				{leading ? (
-					<span aria-hidden="true" className="flex size-4.5 flex-none items-center justify-center">
+					<span aria-hidden="true" className="flex size-4 flex-none items-center justify-center">
 						{leading}
 					</span>
 				) : icon ? (
-					<Icon icon={icon} />
+					<Icon icon={icon} size="sm" />
 				) : null}
 				<span className="min-w-0 flex-1 truncate">{children}</span>
 				{count === undefined ? null : (

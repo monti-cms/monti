@@ -58,7 +58,7 @@ export function StatusDot({ status, label = EXTENDED_LABELS[status] }: StatusDot
 		<span
 			data-slot="status"
 			data-status={status}
-			className="inline-flex h-6 items-center gap-1.5 rounded-md ps-2 pe-2.5 font-semibold text-type-label data-[status=changed]:bg-status-changed-bg data-[status=draft]:bg-fill data-[status=published]:bg-status-published-bg data-[status=untranslated]:bg-fill data-[status=changed]:text-status-changed data-[status=draft]:text-label data-[status=published]:text-status-published data-[status=untranslated]:text-muted"
+			className="inline-flex h-5 items-center gap-1.5 rounded-md ps-2 pe-2.5 font-semibold text-type-label data-[status=changed]:bg-status-changed-bg data-[status=draft]:bg-fill data-[status=published]:bg-status-published-bg data-[status=untranslated]:bg-fill data-[status=changed]:text-status-changed data-[status=draft]:text-label data-[status=published]:text-status-published data-[status=untranslated]:text-muted"
 		>
 			<StatusGlyph status={status} />
 			{label}

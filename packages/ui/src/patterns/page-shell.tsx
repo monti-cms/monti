@@ -80,16 +80,16 @@ export function PageShell({
 			{sidebar}
 			<div
 				className={cn(
-					"flex min-h-0 min-w-0 flex-1 flex-col pe-3 pt-3",
-					bottomBar ? "pb-0" : "pb-3",
-					sidebar ? "ps-0" : "ps-3",
+					"flex min-h-0 min-w-0 flex-1 flex-col pe-2 pt-2",
+					bottomBar ? "pb-0" : "pb-2",
+					sidebar ? "ps-0" : "ps-2",
 				)}
 			>
-				<div className="flex min-h-0 min-w-0 flex-1 gap-3">
+				<div className="flex min-h-0 min-w-0 flex-1 gap-2.5">
 					<main
 						data-slot="page-shell-main"
 						data-monti-level="1"
-						className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-4xl border border-border bg-surface-1 shadow-card"
+						className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface-1 shadow-card"
 					>
 						<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
 							<ScrollArea layout="page">
@@ -123,7 +123,11 @@ export function PageShell({
 							) : null}
 						</div>
 						{footer ? (
-							<div data-slot="page-shell-footer" className="flex-none border-divider border-t bg-surface-1 ps-8 pe-6">
+							<div
+								data-slot="page-shell-footer"
+								data-monti-surface="subtle"
+								className="flex-none border-border border-t bg-surface-subtle ps-6 pe-4"
+							>
 								{footer}
 							</div>
 						) : null}
@@ -131,7 +135,7 @@ export function PageShell({
 					{sidePanel}
 				</div>
 				{bottomBar ? (
-					<div data-slot="page-shell-bottom-bar" className="flex h-9 flex-none items-center justify-end gap-2 px-1">
+					<div data-slot="page-shell-bottom-bar" className="flex h-8 flex-none items-center justify-end gap-2 px-1">
 						{bottomBar}
 					</div>
 				) : null}
@@ -147,7 +151,7 @@ export interface HeaderCrumbButtonProps extends Omit<ComponentProps<"button">, "
 	flushStart?: boolean;
 }
 
-/** `PageHeader` 안의 브레드크럼 상위 항목·현재 제목 드롭다운 버튼: 제목과 같은 24px 크기(`text-type-title`)로 균형을 맞춘다. */
+/** `PageHeader` 안의 브레드크럼 상위 항목·현재 제목 드롭다운 버튼: 제목과 같은 크기(`text-type-title`)로 균형을 맞춘다. */
 export function HeaderCrumbButton({
 	type = "button",
 	variant = "crumb",
@@ -161,10 +165,10 @@ export function HeaderCrumbButton({
 			data-slot="header-crumb-button"
 			data-variant={variant}
 			className={cn(
-				"inline-flex h-8 min-w-0 max-w-full cursor-pointer items-center rounded-lg text-type-title outline-none transition-colors",
+				"inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center rounded-lg text-type-title outline-none transition-colors",
 				variant === "title"
 					? "gap-1 px-0 font-bold text-ink hover:text-label"
-					: cn("font-semibold text-muted hover:text-ink", flushStart ? "ps-0 pe-1.5" : "px-1.5 hover:bg-hover"),
+					: cn("min-w-6 font-semibold text-muted hover:text-ink", flushStart ? "ps-0 pe-1.5" : "px-1.5 hover:bg-hover"),
 				focusRing,
 			)}
 			{...props}
@@ -242,7 +246,7 @@ export function PageFooter({ start, end }: PageFooterProps) {
 	return (
 		<footer
 			data-slot="page-footer"
-			className="flex flex-wrap items-center justify-between gap-4 py-2.5 text-label text-type-label"
+			className="flex flex-wrap items-center justify-between gap-4 py-1.5 text-label text-type-label"
 		>
 			<div data-slot="page-footer-start" className="flex flex-wrap items-center gap-3 tabular-nums">
 				{start}

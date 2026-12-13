@@ -135,7 +135,7 @@ export function ListHeader({
 	);
 
 	const titleNode = !schemaReady ? (
-		<span aria-hidden="true" className="inline-block h-8 w-20" />
+		<span aria-hidden="true" className="inline-block h-7 w-20" />
 	) : !lastCrumb || isSearchingInFolder ? (
 		folders.length > 0 ? (
 			renderFolderJumpMenu(
@@ -150,7 +150,7 @@ export function ListHeader({
 			collectionLabel
 		)
 	) : (
-		<span className="inline-flex h-8 min-w-0 max-w-full items-center gap-0.5">
+		<span className="inline-flex h-7 min-w-0 max-w-full items-center gap-0.5">
 			<span className="shrink-0">
 				<HeaderCrumbButton flushStart onClick={() => onSelectFolder(null)}>
 					{collectionLabel}
@@ -207,9 +207,9 @@ export function ListHeader({
 			actions={
 				schemaReady ? (
 					<div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-						<form onSubmit={handleSubmit} onKeyDown={handleSearchKeyDown} className="w-65 min-w-44 max-w-full shrink">
+						<form onSubmit={handleSubmit} onKeyDown={handleSearchKeyDown} className="w-56 min-w-40 max-w-full shrink">
 							<SearchInput
-								size="lg"
+								size="md"
 								maxLength={200}
 								value={draftQuery}
 								onValueChange={(next) => {
@@ -225,7 +225,7 @@ export function ListHeader({
 							<Menu
 								align="end"
 								trigger={
-									<Button variant="secondary" size="lg" aria-label={m.list.localeLabel}>
+									<Button variant="secondary" size="md" aria-label={m.list.localeLabel}>
 										<span>{localeName(selectedLocale, selectedLocale)}</span>
 										<span className="text-muted">
 											<Icon icon={ChevronDown} size="sm" />
@@ -247,23 +247,23 @@ export function ListHeader({
 							</Menu>
 						) : null}
 						<SegmentedControl
-							size="lg"
+							size="md"
 							iconOnly
 							aria-label={m.list.viewMode}
 							value={view}
 							onValueChange={(next) => onSelectView(next as "list" | "sheet")}
 							options={[
-								{ value: "list", label: <Icon icon={ListIcon} />, ariaLabel: m.list.viewList },
-								{ value: "sheet", label: <Icon icon={LayoutGrid} />, ariaLabel: m.list.viewSheet },
+								{ value: "list", label: <Icon icon={ListIcon} size="sm" />, ariaLabel: m.list.viewList },
+								{ value: "sheet", label: <Icon icon={LayoutGrid} size="sm" />, ariaLabel: m.list.viewSheet },
 							]}
 						/>
-						<Button variant="primary" size="lg" onClick={onCreateEntry}>
-							<Icon icon={Plus} />
+						<Button variant="primary" size="md" onClick={onCreateEntry}>
+							<Icon icon={Plus} size="sm" />
 							{m.list.create}
 						</Button>
 					</div>
 				) : (
-					<div aria-hidden="true" className="h-10" />
+					<div aria-hidden="true" className="h-8" />
 				)
 			}
 		/>
