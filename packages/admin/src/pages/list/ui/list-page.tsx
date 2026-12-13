@@ -1,5 +1,5 @@
-import { Banner, Button, EmptyState, PageShell, Toast } from "@monti-cms/ui";
-import type { ReactNode } from "react";
+import { Banner, Button, ContextMenu, EmptyState, PageShell, Toast } from "@monti-cms/ui";
+import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { DataTableActiveFilters } from "../../../shared/ui/data-table.tsx";
@@ -17,6 +17,7 @@ import { FolderDialog, MoveFolderDialog, TrashConfirmDialog } from "./list-dialo
 import { ListDndProvider } from "./list-dnd.tsx";
 import { ListBulkBar, ListFooterBar } from "./list-footer-bar.tsx";
 import { ListHeader } from "./list-header.tsx";
+import { CanvasContextItems } from "./list-menus.tsx";
 import { ListSheetGrid } from "./list-sheet-grid.tsx";
 import { ListTable } from "./list-table.tsx";
 import { useListActions } from "./use-list-actions.ts";
@@ -80,7 +81,37 @@ export function ListPage({
 		folderId: data.currentFolderId,
 		selectedLocale: data.locale,
 		onClearSelection: state.clearSelection,
+		onDeselectId: (id) => state.toggleSelect(id, false),
 	});
+	const undoBtnRef = useRef<HTMLButtonElement>(null);
+
+	// 실제 total 기준으로 현재 페이지가 범위를 벗어나면 URL·조회 상태를 유효한 마지막 쪽으로 보정한다.
+	useEffect(() => {
+		if (!data.entriesReady || data.pagination.page === state.activePage) return;
+		state.setPage(data.pagination.page);
+	}, [data.entriesReady, data.pagination.page, state.activePage, state.setPage]);
+
+	// 삭제·이동 등으로 현재 폴더가 사라진 경우 루트로 복귀한다.
+	useEffect(() => {
+		if (!data.folderMissing) return;
+		state.selectFolder(null);
+	}, [data.folderMissing, state.selectFolder]);
+
+	// 되돌리기 가능한 휴지통 토스트가 떠 있을 때 ⌘Z/Ctrl+Z로 즉시 복원하고, 행 소실로 body에 떨어진 포커스를 되돌리기 버튼으로 옮긴다.
+	const hasUndo = Boolean(actions.toast?.undoIds && actions.toast.undoIds.length > 0);
+	useEffect(() => {
+		if (!hasUndo) return;
+		if (document.activeElement === document.body) undoBtnRef.current?.focus();
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.key.toLowerCase() !== "z") return;
+			const target = event.target as HTMLElement | null;
+			if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+			event.preventDefault();
+			void actions.undoTrash();
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [actions.undoTrash, hasUndo]);
 
 	const handleOpenEntry = (entry: Entry) => {
 		const { isFallback } = resolveRowStatus(entry, data.locale);
@@ -90,8 +121,18 @@ export function ListPage({
 		onCreateEntry?.({ collection, locale: data.locale, folderId: data.currentFolderId, templateId });
 	};
 
-	const checkState = headerCheckState(data.entries, state.selectedIds);
-	const bulkAllIds = data.entries.filter((entry) => state.selectedIds.has(entry.id)).map((entry) => entry.id);
+	const effectiveSelectedIds = useMemo(() => {
+		if (state.selectedIds.size === 0 || data.isTransitioning) return new Set<string>();
+		const visible = new Set(data.entries.map((entry) => entry.id));
+		const next = new Set<string>();
+		for (const id of state.selectedIds) {
+			if (visible.has(id)) next.add(id);
+		}
+		return next;
+	}, [data.entries, data.isTransitioning, state.selectedIds]);
+
+	const checkState = headerCheckState(data.entries, effectiveSelectedIds);
+	const bulkAllIds = [...effectiveSelectedIds];
 	const isEmptyCollection =
 		!data.isLoading && !data.isError && !data.filtering && data.entries.length === 0 && data.childFolders.length === 0;
 	const isNoMatch = !data.isLoading && !data.isError && data.filtering && data.entries.length === 0;
@@ -132,7 +173,7 @@ export function ListPage({
 				<ListHeader
 					collectionLabel={data.collectionLabel}
 					schemaReady={data.schemaReady}
-					isLoading={data.isLoading}
+					isLoading={data.isLoading || data.isTransitioning}
 					total={data.total}
 					folders={data.allFolders}
 					currentFolderId={data.currentFolderId}
@@ -168,15 +209,15 @@ export function ListPage({
 				) : undefined
 			}
 			floatingBar={
-				state.selectedIds.size > 0 ? (
+				effectiveSelectedIds.size > 0 ? (
 					<ListBulkBar
-						count={state.selectedIds.size}
-						pending={actions.pending}
+						count={effectiveSelectedIds.size}
+						pending={actions.pending || data.isTransitioning}
 						folders={data.allFolders}
 						allIds={bulkAllIds}
-						publishIds={publishableIds(data.entries, state.selectedIds, data.locale)}
-						unpublishIds={unpublishableIds(data.entries, state.selectedIds, data.locale)}
-						hasPublished={hasPublishedSelection(data.entries, state.selectedIds)}
+						publishIds={publishableIds(data.entries, effectiveSelectedIds, data.locale)}
+						unpublishIds={unpublishableIds(data.entries, effectiveSelectedIds, data.locale)}
+						hasPublished={hasPublishedSelection(data.entries, effectiveSelectedIds)}
 						onClear={state.clearSelection}
 						onBulkMove={actions.bulkMove}
 						onBulkPublish={actions.bulkPublish}
@@ -190,7 +231,7 @@ export function ListPage({
 					<Toast>
 						<span>{actions.toast.message}</span>
 						{actions.toast.undoIds && actions.toast.undoIds.length > 0 ? (
-							<Button variant="quiet" size="xs" disabled={actions.pending} onClick={actions.undoTrash}>
+							<Button ref={undoBtnRef} variant="quiet" size="xs" disabled={actions.pending} onClick={actions.undoTrash}>
 								{m.list.undo}
 							</Button>
 						) : null}
@@ -221,29 +262,41 @@ export function ListPage({
 					</Banner>
 				</div>
 			) : isEmptyCollection ? (
-				<div className="flex flex-1 items-center justify-center py-20">
-					<EmptyState
-						title={m.list.empty.title}
-						description={m.list.empty.description}
-						action={
-							<Button variant="primary" onClick={() => handleCreateEntry()}>
-								{m.list.create}
-							</Button>
-						}
-					/>
-				</div>
+				<ContextMenu
+					trigger={
+						<div data-slot="list-empty-canvas" className="flex min-h-60 flex-1 items-center justify-center py-20">
+							<EmptyState
+								title={m.list.empty.title}
+								description={m.list.empty.description}
+								action={
+									<Button variant="primary" onClick={() => handleCreateEntry()}>
+										{m.list.create}
+									</Button>
+								}
+							/>
+						</div>
+					}
+				>
+					<CanvasContextItems {...canvasActions} />
+				</ContextMenu>
 			) : isNoMatch && state.view === "sheet" ? (
-				<div className="flex flex-1 items-center justify-center py-20">
-					<EmptyState
-						title={m.list.noMatch.title}
-						description={m.list.noMatch.description}
-						action={
-							<Button variant="secondary" onClick={state.clearAllFilters}>
-								{m.list.noMatch.clear}
-							</Button>
-						}
-					/>
-				</div>
+				<ContextMenu
+					trigger={
+						<div data-slot="list-empty-canvas" className="flex min-h-60 flex-1 items-center justify-center py-20">
+							<EmptyState
+								title={m.list.noMatch.title}
+								description={m.list.noMatch.description}
+								action={
+									<Button variant="secondary" onClick={state.clearAllFilters}>
+										{m.list.noMatch.clear}
+									</Button>
+								}
+							/>
+						</div>
+					}
+				>
+					<CanvasContextItems {...canvasActions} />
+				</ContextMenu>
 			) : (
 				<ListDndProvider
 					onDropEntriesOnFolder={(entryIds, targetFolderId) => {
@@ -262,13 +315,14 @@ export function ListPage({
 							entries={data.entries}
 							columns={data.columns}
 							selectedLocale={data.locale}
-							selectedIds={state.selectedIds}
+							selectedIds={effectiveSelectedIds}
 							mediaLookup={data.mediaLookup}
 							canvasActions={canvasActions}
 							folderActions={folderActions}
 							entryActions={entryActions}
 							onToggleSelect={state.toggleSelect}
 							onSelectFolder={state.selectFolder}
+							transitioning={data.isTransitioning}
 						/>
 					) : (
 						<ListTable
@@ -283,7 +337,7 @@ export function ListPage({
 							entries={data.entries}
 							selectedLocale={data.locale}
 							isMultilingual={data.isMultilingual}
-							selectedIds={state.selectedIds}
+							selectedIds={effectiveSelectedIds}
 							checkState={checkState}
 							sort={state.sort}
 							order={state.order}
@@ -302,6 +356,7 @@ export function ListPage({
 							}
 							onToggleSelect={state.toggleSelect}
 							onSort={state.toggleSort}
+							onSortSelect={state.setColumnSort}
 							onStatusFilterChange={state.setStatusFilter}
 							onFieldFilterChange={state.setFieldFilter}
 							onToggleColumn={(key) => state.toggleColumn(data.columns, key)}
@@ -310,6 +365,7 @@ export function ListPage({
 							onResetColumnWidths={() => state.resetColumnWidths(data.columns)}
 							onResetColumns={state.resetColumns}
 							onSelectFolder={state.selectFolder}
+							transitioning={data.isTransitioning}
 							emptyState={
 								isNoMatch ? (
 									<EmptyState

@@ -441,6 +441,10 @@ export const SearchAndColumnFilters: Story = {
 		expect(canvas.getByText("필터 3개")).toBeVisible();
 		// ADM-LST-5.2
 		expect(canvas.getByRole("button", { name: "모두 지우기" })).toBeVisible();
+		// ADM-LST-5.2
+		expect(canvas.getByRole("link", { name: "API 핵심 안내" })).toBeVisible();
+		// ADM-LST-5.2
+		expect(canvas.queryByRole("link", { name: "일상 메모" })).toBeNull();
 
 		await userEvent.click(canvas.getByRole("button", { name: "상태 필터 지우기" }));
 		// ADM-LST-5.3
@@ -484,14 +488,16 @@ export const PaginationSortAndSheetView: Story = {
 		// ADM-LST-6.2
 		expect(canvas.getByRole("link", { name: "글 30" })).toBeVisible();
 
-		await userEvent.click(canvas.getByRole("button", { name: "제목" }));
-		await waitFor(() => {
-			const entryLinks = Array.from(canvasElement.querySelectorAll('tbody a[href^="#/c/posts/"]')).map(
-				(el) => el.textContent,
-			);
-			// ADM-LST-6.3
-			expect(entryLinks[0]).toBe("글 01");
-		});
+		for (const expectedFirst of ["글 01", "글 30", "글 01"]) {
+			await userEvent.click(canvas.getByRole("button", { name: "제목" }));
+			await waitFor(() => {
+				const entryLinks = Array.from(canvasElement.querySelectorAll('tbody a[href^="#/c/posts/"]')).map(
+					(el) => el.textContent,
+				);
+				// ADM-LST-6.3
+				expect(entryLinks[0]).toBe(expectedFirst);
+			});
+		}
 
 		await userEvent.click(canvas.getByRole("button", { name: "한 쪽에 보일 수" }));
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "50개씩" }));
@@ -1055,7 +1061,7 @@ export const PublishRejectionHandling: Story = {
 		await userEvent.click(within(badRow).getByRole("button", { name: /더보기/ }));
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "발행" }));
 		// ADM-LST-17.1
-		expect(await canvas.findByText(/실패/)).toBeVisible();
+		expect(await canvas.findByText("보낸 값이 맞지 않습니다.")).toBeVisible();
 		// ADM-LST-17.1
 		expect(within(badRow).getByText("초안")).toBeVisible();
 

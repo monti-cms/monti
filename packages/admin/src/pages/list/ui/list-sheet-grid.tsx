@@ -31,6 +31,7 @@ export interface ListSheetGridProps {
 	entryActions: EntryMenuActions;
 	onToggleSelect: (id: string, checked: boolean) => void;
 	onSelectFolder: (folderId: string | null) => void;
+	transitioning?: boolean;
 }
 
 function ParentFolderTile({
@@ -77,7 +78,7 @@ function FolderSheetTile({
 	folder: Folder;
 	actions: FolderMenuActions;
 }) {
-	const { setNodeRef, listeners, isOver, suppressClick } = useFolderDragAndDrop(folder);
+	const { setNodeRef, listeners, isOver, isDragging, suppressClick } = useFolderDragAndDrop(folder);
 	return (
 		<ContextMenu
 			trigger={
@@ -85,7 +86,8 @@ function FolderSheetTile({
 					ref={setNodeRef}
 					data-slot="sheet-folder-tile"
 					data-drop-target={isOver || undefined}
-					className="group/tile relative flex h-11 min-w-44 max-w-60 items-center justify-between gap-2 rounded-xl border border-border bg-surface-2 ps-3.5 pe-2 shadow-1 transition-all hover:border-control-ring hover:bg-hover/60 data-[drop-target]:border-focus data-[popup-open]:border-control-ring data-[drop-target]:bg-selected data-[popup-open]:bg-selected"
+					data-dragging={isDragging || undefined}
+					className="group/tile relative flex h-11 min-w-44 max-w-60 items-center justify-between gap-2 rounded-xl border border-border bg-surface-2 ps-3.5 pe-2 shadow-1 transition-[border-color,background-color,box-shadow,opacity] duration-150 hover:border-control-ring hover:bg-hover/60 data-[drop-target]:border-focus data-[popup-open]:border-control-ring data-[drop-target]:bg-selected data-[popup-open]:bg-selected data-[dragging]:opacity-40"
 					{...listeners}
 				>
 					<span className="flex min-w-0 items-center gap-2.5">
@@ -143,7 +145,7 @@ function EntrySheetTile({
 	onToggleSelect: (id: string, checked: boolean) => void;
 }) {
 	const m = useMessages();
-	const { rawTitle, displayTitle, status, isFallback, sourceLocale, listeners, setNodeRef, suppressClick } =
+	const { rawTitle, displayTitle, status, isFallback, sourceLocale, listeners, setNodeRef, isDragging, suppressClick } =
 		useEntryItemDrag({ entry, selectedLocale, selected, selectedIds, untitled: m.list.untitled });
 	const coverId = extractCoverMediaId(entry, columns);
 	const coverUrl = coverId ? mediaLookup.get(coverId) : undefined;
@@ -156,21 +158,24 @@ function EntrySheetTile({
 					ref={setNodeRef}
 					data-slot="sheet-entry-tile"
 					data-state={selected ? "selected" : undefined}
-					className="group/tile relative flex flex-col gap-2.5"
+					data-dragging={isDragging || undefined}
+					className="group/tile relative flex flex-col gap-2.5 data-[dragging]:opacity-40"
 					{...listeners}
 				>
-					<div className="relative aspect-4/5 w-full overflow-hidden rounded-xl border border-border bg-surface-2 shadow-1 transition-all duration-150 group-hover/tile:-translate-y-0.5 group-hover/tile:border-control-ring group-hover/tile:shadow-2 group-data-[popup-open]/tile:border-ink group-data-[state=selected]/tile:border-ink group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-ink/15 group-data-[state=selected]/tile:ring-2 group-data-[state=selected]/tile:ring-ink/15">
+					<div className="relative aspect-4/5 w-full overflow-hidden rounded-xl border border-border bg-surface-2 shadow-1 transition-[transform,border-color,box-shadow] duration-150 group-hover/tile:-translate-y-0.5 group-hover/tile:border-control-ring group-hover/tile:shadow-2 group-data-[popup-open]/tile:border-ink group-data-[state=selected]/tile:border-ink group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-ink/15 group-data-[state=selected]/tile:ring-2 group-data-[state=selected]/tile:ring-ink/15 motion-reduce:transition-none motion-reduce:group-hover/tile:translate-y-0">
 						{coverUrl ? (
 							<img src={coverUrl} alt="" draggable={false} className="h-full w-full object-cover" />
 						) : (
 							<div className="flex h-full flex-col gap-2.5 p-4 pt-5 text-start">
-								<p className="m-0 line-clamp-2 font-semibold text-ink text-type-body leading-snug">{displayTitle}</p>
+								<p className="m-0 line-clamp-2 break-keep font-semibold text-ink text-type-body leading-snug">
+									{displayTitle}
+								</p>
 								<span aria-hidden="true" className="h-px w-7 shrink-0 bg-divider" />
 								<div className="flex flex-1 flex-col gap-1.5 overflow-hidden">
 									{previewLines.map((line, index) => (
 										<p
 											key={`${entry.id}-p-${index}`}
-											className="m-0 line-clamp-3 text-muted text-type-caption leading-relaxed"
+											className="m-0 line-clamp-3 break-keep text-muted text-type-caption leading-relaxed"
 										>
 											{line}
 										</p>
@@ -212,7 +217,7 @@ function EntrySheetTile({
 
 					{/* 호버 transform 스태킹 컨텍스트 바깥(z-10)에 두어 a::after 링크가 체크박스·… 클릭을 가로채지 않게 한다. */}
 					<div
-						className={`pointer-events-none absolute inset-x-2.5 top-2.5 z-10 flex items-center justify-between transition-all duration-150 group-hover/tile:-translate-y-0.5 ${
+						className={`pointer-events-none absolute inset-x-2.5 top-2.5 z-10 flex items-center justify-between transition-[transform,opacity] duration-150 group-hover/tile:-translate-y-0.5 motion-reduce:transition-none motion-reduce:group-hover/tile:translate-y-0 ${
 							anySelected
 								? "opacity-100"
 								: "opacity-0 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 group-data-[popup-open]/tile:opacity-100 group-data-[state=selected]/tile:opacity-100"
@@ -259,6 +264,7 @@ export function ListSheetGrid({
 	entryActions,
 	onToggleSelect,
 	onSelectFolder,
+	transitioning = false,
 }: ListSheetGridProps) {
 	const anySelected = selectedIds.size > 0;
 	const hasFolderShelf = inSubfolder || folders.length > 0;
@@ -266,7 +272,16 @@ export function ListSheetGrid({
 	return (
 		<ContextMenu
 			trigger={
-				<div data-slot="list-sheet-grid" className="flex min-h-60 flex-1 flex-col gap-6 pt-1">
+				<div
+					data-slot="list-sheet-grid"
+					aria-busy={transitioning || undefined}
+					inert={transitioning || undefined}
+					className={
+						transitioning
+							? "pointer-events-none flex min-h-60 flex-1 flex-col gap-6 pt-1 opacity-60 transition-opacity duration-150"
+							: "flex min-h-60 flex-1 flex-col gap-6 pt-1"
+					}
+				>
 					{hasFolderShelf ? (
 						<div data-slot="sheet-folder-shelf" className="flex flex-wrap items-center gap-2.5">
 							{inSubfolder ? (

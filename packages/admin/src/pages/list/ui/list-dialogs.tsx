@@ -1,6 +1,6 @@
-import { Button, ConfirmDialog, Dialog, Field, Icon, Input } from "@monti-cms/ui";
+import { Button, ConfirmDialog, Dialog, Field, Icon, Input, PopoverItem } from "@monti-cms/ui";
 import { Folder as FolderIcon, FolderRoot } from "lucide-react";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, type KeyboardEvent, useEffect, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { FOLDER_TREE_OFFSET, flattenFolderTree } from "../model/rows.ts";
@@ -42,6 +42,12 @@ export function FolderDialog({ state, pending, serverError, onClose, onSubmit }:
 		onSubmit(trimmed);
 	};
 
+	const handleFormKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
+		if (event.key === "Enter" && (event.nativeEvent.isComposing || event.keyCode === 229)) {
+			event.preventDefault();
+		}
+	};
+
 	const isRename = state?.mode === "rename";
 	const error = clientError ?? serverError;
 
@@ -63,7 +69,7 @@ export function FolderDialog({ state, pending, serverError, onClose, onSubmit }:
 				</>
 			}
 		>
-			<form id="list-folder-form" onSubmit={handleSubmit}>
+			<form id="list-folder-form" onSubmit={handleSubmit} onKeyDown={handleFormKeyDown}>
 				<Field label={m.list.folderName} error={error ?? undefined}>
 					<Input
 						size="lg"
@@ -118,21 +124,36 @@ export function MoveFolderDialog({
 				</Button>
 			}
 		>
-			<div className="flex flex-col gap-1">
-				<Button variant="quiet" disabled={pending || currentFolderId === null} onClick={() => onSelect(null)}>
-					<Icon icon={FolderRoot} size="sm" />
-					{m.list.folderRoot}
-				</Button>
-				{orderedFolders.map(({ folder, depth }) => {
+			<div className="flex flex-col gap-0.5">
+				<PopoverItem disabled={pending || currentFolderId === null} onClick={() => onSelect(null)}>
+					<span className="shrink-0 text-muted">
+						<Icon icon={FolderRoot} size="sm" />
+					</span>
+					<span className="min-w-0 flex-1 truncate">{m.list.folderRoot}</span>
+				</PopoverItem>
+				{orderedFolders.map(({ folder, depth, parentName }) => {
 					const offset = FOLDER_TREE_OFFSET[Math.min(depth, FOLDER_TREE_OFFSET.length - 1)] ?? "";
 					const isDisabled = pending || currentFolderId === folder.id || Boolean(disabledFolderIds?.has(folder.id));
 					return (
-						<div key={folder.id} className={depth > 0 ? `${offset} border-divider border-s ps-2` : undefined}>
-							<Button variant="quiet" disabled={isDisabled} onClick={() => onSelect(folder.id)}>
-								<Icon icon={FolderIcon} size="sm" />
-								{folder.name}
-							</Button>
-						</div>
+						<PopoverItem key={folder.id} disabled={isDisabled} onClick={() => onSelect(folder.id)}>
+							<span
+								className={`flex min-w-0 flex-1 items-center gap-2 ${
+									depth > 0 ? `${offset} border-divider border-s ps-2.5` : ""
+								}`}
+							>
+								<span className="shrink-0 text-muted">
+									<Icon icon={FolderIcon} size="sm" />
+								</span>
+								<span className="min-w-0 truncate" title={folder.name}>
+									{folder.name}
+								</span>
+								{depth >= FOLDER_TREE_OFFSET.length && parentName ? (
+									<span className="max-w-24 shrink-0 truncate text-muted text-type-caption" title={parentName}>
+										{parentName}
+									</span>
+								) : null}
+							</span>
+						</PopoverItem>
 					);
 				})}
 			</div>
@@ -143,7 +164,6 @@ export function MoveFolderDialog({
 export interface TrashConfirmState {
 	kind: "entry" | "entries" | "folder";
 	ids: string[];
-	title?: string;
 }
 
 export interface TrashConfirmDialogProps {

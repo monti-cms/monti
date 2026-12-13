@@ -134,7 +134,13 @@ export function ListBulkBar({
 	const m = useMessages();
 	const orderedFolders = flattenFolderTree(folders);
 	return (
-		<BulkActionBar count={count} clearLabel={m.list.bulk.clear} onClear={onClear}>
+		<BulkActionBar
+			count={count}
+			label={m.list.bulk.toolbarLabel}
+			selectedLabel={m.list.bulk.selectedCount(count)}
+			clearLabel={m.list.bulk.clear}
+			onClear={onClear}
+		>
 			<Menu
 				trigger={
 					<Button variant="quiet" size="sm" disabled={pending}>

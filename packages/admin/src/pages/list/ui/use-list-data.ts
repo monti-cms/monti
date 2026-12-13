@@ -1,5 +1,6 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
+import type { EntryListInput } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
@@ -166,8 +167,14 @@ export function useListData(input: UseListDataInput) {
 		...entryQueries.list(client, listQueryInput),
 		enabled: schemaQuery.isSuccess,
 		placeholderData: (prev, prevQuery) => {
-			const prevInput = prevQuery?.queryKey[2] as { collection?: string } | undefined;
-			return prevInput?.collection === input.collection ? prev : undefined;
+			const prevInput = prevQuery?.queryKey[2] as EntryListInput | undefined;
+			if (!prevInput) return undefined;
+			const sameScope =
+				prevInput.collection === listQueryInput.collection &&
+				prevInput.folder_id === listQueryInput.folder_id &&
+				prevInput.locale === listQueryInput.locale &&
+				prevInput.search === listQueryInput.search;
+			return sameScope ? prev : undefined;
 		},
 	});
 	const entries = entriesQuery.data?.items ?? [];
@@ -175,11 +182,16 @@ export function useListData(input: UseListDataInput) {
 	const pagination = clampPagination(total, input.page, input.pageSize);
 
 	const allFolders = foldersQuery.data ?? [];
+	const folderMissing =
+		foldersQuery.isSuccess && currentFolderId !== null && !allFolders.some((item) => item.id === currentFolderId);
 	const breadcrumbs = useMemo(() => folderPath(allFolders, input.folder), [allFolders, input.folder]);
 	const childFolders = useMemo(
 		() => (!filtering && pagination.page === 1 ? allFolders.filter((item) => item.parent_id === currentFolderId) : []),
 		[allFolders, currentFolderId, filtering, pagination.page],
 	);
+
+	const isError = schemaQuery.isError || foldersQuery.isError || entriesQuery.isError;
+	const isLoading = !isError && (schemaQuery.isPending || entriesQuery.isPending);
 
 	return {
 		locales,
@@ -194,6 +206,7 @@ export function useListData(input: UseListDataInput) {
 		mediaLookup,
 		filterOptions,
 		currentFolderId,
+		folderMissing,
 		filtering,
 		activeFilterCount,
 		entries,
@@ -204,8 +217,14 @@ export function useListData(input: UseListDataInput) {
 		childFolders,
 		templates: templatesQuery.data ?? [],
 		schemaReady: schemaQuery.isSuccess,
-		isLoading: schemaQuery.isPending || entriesQuery.isPending,
-		isError: entriesQuery.isError,
-		refetchEntries: () => entriesQuery.refetch(),
+		entriesReady: entriesQuery.isSuccess && !entriesQuery.isPlaceholderData,
+		isTransitioning: entriesQuery.isPlaceholderData,
+		isLoading,
+		isError,
+		refetchEntries: () => {
+			if (schemaQuery.isError) void schemaQuery.refetch();
+			if (foldersQuery.isError) void foldersQuery.refetch();
+			if (entriesQuery.isError || (!schemaQuery.isError && !foldersQuery.isError)) void entriesQuery.refetch();
+		},
 	};
 }

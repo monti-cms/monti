@@ -88,10 +88,24 @@ export interface Messages {
 		toTrash: string;
 		noFolder: string;
 		moved: string;
+		folderMoved: string;
 		published: string;
 		unpublished: string;
 		trashed: (count: number) => string;
-		bulk: { move: string; publish: string; unpublish: string; toTrash: string; clear: string };
+		bulk: {
+			toolbarLabel: string;
+			selectedCount: (count: number) => string;
+			move: string;
+			publish: string;
+			unpublish: string;
+			toTrash: string;
+			clear: string;
+		};
+		sortAsc: string;
+		sortDesc: string;
+		sortClear: string;
+		breadcrumbMore: string;
+		searchScopeAll: string;
 		empty: { title: string; description: string };
 		noMatch: { title: string; description: string; clear: string };
 		/** 바닥의 범위(`1–25 / 26편`). */
@@ -559,17 +573,25 @@ export const ko: Messages = {
 		open: "열기",
 		toTrash: "휴지통으로",
 		noFolder: "폴더 밖으로",
-		moved: "폴더를 옮겼어요",
+		moved: "글을 옮겼어요",
+		folderMoved: "폴더를 옮겼어요",
 		published: "발행했어요",
 		unpublished: "발행을 취소했어요",
 		trashed: (count) => `${count}편을 휴지통으로 옮겼어요`,
 		bulk: {
+			toolbarLabel: "일괄 작업",
+			selectedCount: (count) => `${count}개 선택`,
 			move: "폴더로 옮기기",
 			publish: "발행",
 			unpublish: "발행 취소",
 			toTrash: "휴지통으로",
 			clear: "고르기 풀기",
 		},
+		sortAsc: "오름차순 정렬",
+		sortDesc: "내림차순 정렬",
+		sortClear: "정렬 해제",
+		breadcrumbMore: "상위 폴더 보기",
+		searchScopeAll: "전체에서 검색",
 		empty: { title: "아직 글이 없습니다", description: "첫 글을 쓰면 여기에 모입니다." },
 		noMatch: { title: "맞는 글이 없습니다", description: "찾는 말이나 상태를 바꿔 보세요.", clear: "필터 지우기" },
 		range: (from, to, total) => `${from}–${to} / ${total.toLocaleString("ko")}편`,
@@ -588,7 +610,7 @@ export const ko: Messages = {
 		searchClose: "검색 닫기",
 		loadErrorTitle: "목록을 불러오지 못했어요",
 		retry: "다시 시도",
-		loading: "불러오는 중",
+		loading: "불러오는 중…",
 		booleanYes: "예",
 		booleanNo: "아니오",
 		bulkSummary: (ok, fail) => `${ok}건 완료, ${fail}건 실패`,

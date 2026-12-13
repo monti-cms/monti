@@ -29,11 +29,13 @@ export const folders: Handlers<"folders"> = {
 		const nextName = input.name ?? folder.name;
 		const nextParent = input.parent_id === undefined ? folder.parent_id : input.parent_id;
 		if (nextParent !== null) {
+			const visited = new Set<string>([folder.id]);
 			let cursor: string | null = nextParent;
 			while (cursor !== null) {
-				if (cursor === folder.id) {
+				if (visited.has(cursor)) {
 					throw new AdminClientError("BAD_REQUEST", "폴더를 자기 자신이나 하위 폴더로 옮길 수 없다");
 				}
+				visited.add(cursor);
 				cursor = state.folders.find((item) => item.id === cursor)?.parent_id ?? null;
 			}
 		}

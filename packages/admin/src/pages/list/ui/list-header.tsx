@@ -84,6 +84,10 @@ export function ListHeader({
 	};
 
 	const handleSearchKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
+		if (event.key === "Enter" && (event.nativeEvent.isComposing || event.keyCode === 229)) {
+			event.preventDefault();
+			return;
+		}
 		if (event.key !== "Escape") return;
 		event.stopPropagation();
 		setDraftQuery("");
@@ -91,26 +95,38 @@ export function ListHeader({
 		setSearchOpen(false);
 	};
 
+	const isSearchingInFolder = searchQuery.trim().length > 0 && currentFolderId !== null;
 	const currentFolder = folders.find((item) => item.id === currentFolderId);
 	const orderedFolders = flattenFolderTree(folders);
 	const lastCrumb = breadcrumbs.at(-1);
-	const hiddenAncestors = breadcrumbs.length >= 2 ? breadcrumbs.slice(0, -1) : [];
-	const displayCrumbName =
-		lastCrumb && lastCrumb.name.length > 24 ? `${lastCrumb.name.slice(0, 24).trimEnd()}…` : lastCrumb?.name;
+	const singleParentCrumb = breadcrumbs.length === 2 ? breadcrumbs[0] : undefined;
+	const hiddenAncestors = breadcrumbs.length >= 3 ? breadcrumbs.slice(0, -1) : [];
+	const trimCrumb = (name: string) => (name.length > 24 ? `${name.slice(0, 24).trimEnd()}…` : name);
+	const displayCrumbName = lastCrumb ? trimCrumb(lastCrumb.name) : undefined;
 
 	const titleNode = !schemaReady ? (
 		""
-	) : !lastCrumb ? (
+	) : !lastCrumb || isSearchingInFolder ? (
 		collectionLabel
 	) : (
 		<span className="inline-flex h-8 min-w-0 max-w-full items-center gap-0.5">
 			<span className="shrink-0">
 				<HeaderCrumbButton onClick={() => onSelectFolder(null)}>{collectionLabel}</HeaderCrumbButton>
 			</span>
+			{singleParentCrumb ? (
+				<span className="inline-flex min-w-0 shrink items-center gap-0.5 text-muted">
+					<Icon icon={ChevronRight} size="sm" />
+					<HeaderCrumbButton onClick={() => onSelectFolder(singleParentCrumb.id)}>
+						<span className="max-w-44 truncate" title={singleParentCrumb.name}>
+							{trimCrumb(singleParentCrumb.name)}
+						</span>
+					</HeaderCrumbButton>
+				</span>
+			) : null}
 			{hiddenAncestors.length > 0 ? (
 				<span className="inline-flex shrink-0 items-center gap-0.5 text-muted">
 					<Icon icon={ChevronRight} size="sm" />
-					<Menu align="start" trigger={<HeaderCrumbButton aria-label={m.list.folderJumpLabel}>…</HeaderCrumbButton>}>
+					<Menu align="start" trigger={<HeaderCrumbButton aria-label={m.list.breadcrumbMore}>…</HeaderCrumbButton>}>
 						{hiddenAncestors.map((crumb) => (
 							<MenuItem key={crumb.id} onClick={() => onSelectFolder(crumb.id)}>
 								<span className="text-muted">
@@ -131,11 +147,17 @@ export function ListHeader({
 		</span>
 	);
 
+	const metaNode = isLoading
+		? undefined
+		: isSearchingInFolder
+			? `${m.list.count(total)} · ${m.list.searchScopeAll}`
+			: m.list.count(total);
+
 	return (
 		<PageHeader
 			beforeTitle={sidebarToggle}
 			title={titleNode}
-			meta={isLoading ? undefined : m.list.count(total)}
+			meta={metaNode}
 			actions={
 				<div className="flex items-center gap-1.5">
 					{folders.length > 0 ? (
@@ -144,10 +166,13 @@ export function ListHeader({
 							trigger={
 								<Button variant="secondary" aria-label={m.list.folderJumpLabel}>
 									<span className="text-muted">
-										<Icon icon={currentFolder ? FolderIcon : FolderRoot} size="sm" />
+										<Icon icon={currentFolder && !isSearchingInFolder ? FolderIcon : FolderRoot} size="sm" />
 									</span>
-									<span className="max-w-32 truncate" title={currentFolder?.name}>
-										{currentFolder ? currentFolder.name : m.list.folderRoot}
+									<span
+										className="max-w-32 truncate"
+										title={isSearchingInFolder ? m.list.searchScopeAll : currentFolder?.name}
+									>
+										{isSearchingInFolder ? m.list.folderRoot : currentFolder ? currentFolder.name : m.list.folderRoot}
 									</span>
 									<Icon icon={ChevronDown} size="sm" />
 								</Button>

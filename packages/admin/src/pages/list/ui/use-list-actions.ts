@@ -5,12 +5,11 @@ import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
-import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { entryHasPublished } from "../model/rows.ts";
 import type { FolderDialogState, TrashConfirmState } from "./list-dialogs.tsx";
 
 export interface ToastNotice {
-	id: number;
 	message: string;
 	undoIds?: string[];
 }
@@ -20,6 +19,7 @@ export interface UseListActionsInput {
 	folderId: string | null;
 	selectedLocale: string;
 	onClearSelection: () => void;
+	onDeselectId: (id: string) => void;
 }
 
 async function runPerEntry(ids: readonly string[], action: (id: string) => Promise<unknown>) {
@@ -39,12 +39,17 @@ async function runPerEntry(ids: readonly string[], action: (id: string) => Promi
 }
 
 /** 목록 화면의 쓰기 작업(폴더 · 단건 · 일괄 · 확인 대화상자 · 토스트 · 되돌리기)과 중복 클릭 차단을 관리한다. */
-export function useListActions({ collection, folderId, selectedLocale, onClearSelection }: UseListActionsInput) {
+export function useListActions({
+	collection,
+	folderId,
+	selectedLocale,
+	onClearSelection,
+	onDeselectId,
+}: UseListActionsInput) {
 	const client = useAdminClient();
 	const queryClient = useQueryClient();
 	const m = useMessages();
 	const busyRef = useRef(false);
-	const toastSeq = useRef(0);
 
 	const [pending, setPending] = useState(false);
 	const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
@@ -56,8 +61,7 @@ export function useListActions({ collection, folderId, selectedLocale, onClearSe
 	const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	const showToast = useCallback((message: string, undoIds?: string[]) => {
-		toastSeq.current += 1;
-		setToast({ id: toastSeq.current, message, undoIds });
+		setToast({ message, undoIds });
 		if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
 		toastTimerRef.current = setTimeout(() => setToast(null), undoIds && undoIds.length > 0 ? 6000 : 3500);
 	}, []);
@@ -98,11 +102,11 @@ export function useListActions({ collection, folderId, selectedLocale, onClearSe
 					await invalidateEntries();
 					showToast(successMessage);
 				} catch (error) {
-					showToast(error instanceof Error ? error.message : m.list.loadErrorTitle);
+					showToast(errorMessage(m, error));
 				}
 			});
 		},
-		[invalidateEntries, m.list.loadErrorTitle, runLocked, showToast],
+		[invalidateEntries, m, runLocked, showToast],
 	);
 
 	const submitFolder = useCallback(
@@ -127,7 +131,7 @@ export function useListActions({ collection, folderId, selectedLocale, onClearSe
 						setFolderError(m.list.folderConflictError);
 						return;
 					}
-					setFolderError(error instanceof Error ? error.message : m.list.folderConflictError);
+					setFolderError(errorMessage(m, error));
 				}
 			});
 		},
@@ -158,7 +162,7 @@ export function useListActions({ collection, folderId, selectedLocale, onClearSe
 					await Promise.all([invalidateFolders(), invalidateEntries()]);
 					showToast(m.list.folderTrashed, target.ids);
 				} catch (error) {
-					showToast(error instanceof Error ? error.message : m.list.loadErrorTitle);
+					showToast(errorMessage(m, error));
 				}
 			});
 			return;
@@ -170,9 +174,9 @@ export function useListActions({ collection, folderId, selectedLocale, onClearSe
 		const ids = toast?.undoIds;
 		if (!ids || ids.length === 0) return;
 		await runLocked(async () => {
-			for (const id of ids) await client.trash.restore({ id });
+			const { ok, fail } = await runPerEntry(ids, (id) => client.trash.restore({ id }));
 			await Promise.all([invalidateEntries(), invalidateFolders()]);
-			showToast(m.list.restored);
+			showToast(fail > 0 ? m.list.bulkSummary(ok, fail) : m.list.restored);
 		});
 	}, [client, invalidateEntries, invalidateFolders, m, runLocked, showToast, toast]);
 
@@ -197,13 +201,13 @@ export function useListActions({ collection, folderId, selectedLocale, onClearSe
 					await client.folders.update({ id: targetId, parent_id: targetParentId });
 					await invalidateFolders();
 					setMoveFolder(null);
-					showToast(m.list.moved);
+					showToast(m.list.folderMoved);
 				} catch (error) {
 					if (error instanceof AdminClientError && error.code === "CONFLICT") {
 						showToast(m.list.folderConflictError);
 						return;
 					}
-					showToast(error instanceof Error ? error.message : m.list.loadErrorTitle);
+					showToast(errorMessage(m, error));
 				}
 			});
 		},
@@ -249,8 +253,10 @@ export function useListActions({ collection, folderId, selectedLocale, onClearSe
 				return;
 			}
 			if (!moveEntry) return;
+			const movedId = moveEntry.id;
 			await runSingle(async () => {
-				await client.entries.update({ id: moveEntry.id, folder_id: targetFolderId });
+				await client.entries.update({ id: movedId, folder_id: targetFolderId });
+				onDeselectId(movedId);
 				setMoveEntry(null);
 			}, m.list.moved);
 		},
@@ -276,7 +282,7 @@ export function useListActions({ collection, folderId, selectedLocale, onClearSe
 			if (hasPublished) setTrashConfirm({ kind: "entries", ids });
 			else void executeTrashEntries(ids);
 		},
-		requestTrashFolder: (folder: Folder) => setTrashConfirm({ kind: "folder", ids: [folder.id], title: folder.name }),
+		requestTrashFolder: (folder: Folder) => setTrashConfirm({ kind: "folder", ids: [folder.id] }),
 		closeTrashConfirm: () => setTrashConfirm(null),
 		confirmTrash,
 		undoTrash,

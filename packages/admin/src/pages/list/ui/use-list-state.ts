@@ -100,6 +100,20 @@ export function useListState({
 	}, [selectedIds.size]);
 
 	const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
+	const setPage = useCallback(
+		(nextPage: number) => {
+			setSelectedIds(new Set());
+			updateSearch({ folder: activeFolder, q: activeQ, page: nextPage });
+		},
+		[activeFolder, activeQ, updateSearch],
+	);
+	const selectFolder = useCallback(
+		(folderId: string | null) => {
+			setSelectedIds(new Set());
+			updateSearch({ folder: folderId ?? undefined, q: activeQ, page: 1 });
+		},
+		[activeQ, updateSearch],
+	);
 	const savedCols = allColumnPrefs[collection];
 
 	return {
@@ -116,20 +130,14 @@ export function useListState({
 		view: listView.view ?? "list",
 		savedCols,
 		clearSelection,
-		setPage: (nextPage: number) => {
-			setSelectedIds(new Set());
-			updateSearch({ folder: activeFolder, q: activeQ, page: nextPage });
-		},
+		setPage,
 		setPageSize: (nextSize: 25 | 50 | 100) => {
 			setListView({ ...listView, pageSize: nextSize });
 			setSelectedIds(new Set());
 			updateSearch({ folder: activeFolder, q: activeQ, page: 1 });
 		},
 		setView: (nextView: "list" | "sheet") => setListView({ ...listView, view: nextView }),
-		selectFolder: (folderId: string | null) => {
-			setSelectedIds(new Set());
-			updateSearch({ folder: folderId ?? undefined, q: activeQ, page: 1 });
-		},
+		selectFolder,
 		selectLocale: (nextLocale: string) => {
 			setSelectedLocale(nextLocale);
 			setSelectedIds(new Set());
@@ -173,6 +181,17 @@ export function useListState({
 			} else {
 				setSort(key);
 				setOrder("asc");
+			}
+			setSelectedIds(new Set());
+			if (activePage !== 1) updateSearch({ folder: activeFolder, q: activeQ, page: 1 });
+		},
+		setColumnSort: (key: string, nextOrder: "asc" | "desc" | null) => {
+			if (nextOrder === null) {
+				setSort("updated_at");
+				setOrder("desc");
+			} else {
+				setSort(key);
+				setOrder(nextOrder);
 			}
 			setSelectedIds(new Set());
 			if (activePage !== 1) updateSearch({ folder: activeFolder, q: activeQ, page: 1 });

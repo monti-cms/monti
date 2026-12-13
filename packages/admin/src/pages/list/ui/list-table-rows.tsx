@@ -99,7 +99,7 @@ export function FolderTableRow({
 	titleColIndex: number;
 	actions: FolderMenuActions;
 }) {
-	const { setNodeRef, listeners, isOver, suppressClick } = useFolderDragAndDrop(folder);
+	const { setNodeRef, listeners, isOver, isDragging, suppressClick } = useFolderDragAndDrop(folder);
 
 	return (
 		<ContextMenu
@@ -108,6 +108,7 @@ export function FolderTableRow({
 					ref={setNodeRef}
 					interactive
 					dropTarget={isOver}
+					dragging={isDragging}
 					onClick={() => {
 						if (!suppressClick()) actions.onOpenFolder(folder.id);
 					}}
@@ -174,7 +175,7 @@ export function EntryTableRow({
 	onToggleSelect: (id: string, checked: boolean) => void;
 }) {
 	const m = useMessages();
-	const { rawTitle, displayTitle, status, isFallback, sourceLocale, listeners, setNodeRef, suppressClick } =
+	const { rawTitle, displayTitle, status, isFallback, sourceLocale, listeners, setNodeRef, isDragging, suppressClick } =
 		useEntryItemDrag({ entry, selectedLocale, selected, selectedIds, untitled: m.list.untitled });
 
 	return (
@@ -184,6 +185,7 @@ export function EntryTableRow({
 					ref={setNodeRef}
 					interactive
 					selected={selected}
+					dragging={isDragging}
 					onClick={() => {
 						if (!suppressClick()) actions.onOpenEntry(entry);
 					}}
@@ -216,6 +218,7 @@ export function EntryTableRow({
 										<a
 											href={`#/c/${encodeURIComponent(collection)}/${encodeURIComponent(entry.id)}`}
 											draggable={false}
+											title={displayTitle}
 											onClick={(event) => {
 												event.preventDefault();
 												event.stopPropagation();

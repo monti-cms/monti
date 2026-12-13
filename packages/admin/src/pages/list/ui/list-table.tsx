@@ -47,6 +47,7 @@ export interface ListTableProps {
 	onToggleSelectAll: (checked: boolean) => void;
 	onToggleSelect: (id: string, checked: boolean) => void;
 	onSort: (key: string) => void;
+	onSortSelect: (key: string, order: "asc" | "desc" | null) => void;
 	onStatusFilterChange: (next?: RowStatus) => void;
 	onFieldFilterChange: (key: string, values: string[]) => void;
 	onToggleColumn: (key: string) => void;
@@ -55,18 +56,21 @@ export interface ListTableProps {
 	onResetColumnWidths: () => void;
 	onResetColumns: () => void;
 	onSelectFolder: (folderId: string | null) => void;
+	/** 조회 전환 중(`isPlaceholderData`)이면 본문 행 조작을 막고 흐리게 표시한다. */
+	transitioning?: boolean;
 	/** 필터 결과가 비었을 때 표 머리(`<thead>`)는 유지한 채 아래쪽에 표시할 빈 상태 안내. */
 	emptyState?: ReactNode;
 }
 
 const MIN_COL_PX = 80;
+const MIN_SAVED_COL_PX = 20;
 const MAX_COL_PX = 4000;
 
 function sanitizeColumnSizing(saved?: Readonly<Record<string, number>>): ColumnSizingState {
 	const result: ColumnSizingState = {};
 	if (!saved) return result;
 	for (const [key, val] of Object.entries(saved)) {
-		if (typeof val === "number" && Number.isFinite(val) && val >= MIN_COL_PX && val <= MAX_COL_PX) {
+		if (typeof val === "number" && Number.isFinite(val) && val >= MIN_SAVED_COL_PX && val <= MAX_COL_PX) {
 			result[key] = Math.round(val * 10) / 10;
 		}
 	}
@@ -100,6 +104,7 @@ export function ListTable({
 	onToggleSelectAll,
 	onToggleSelect,
 	onSort,
+	onSortSelect,
 	onStatusFilterChange,
 	onFieldFilterChange,
 	onToggleColumn,
@@ -108,6 +113,7 @@ export function ListTable({
 	onResetColumnWidths,
 	onResetColumns,
 	onSelectFolder,
+	transitioning = false,
 	emptyState,
 }: ListTableProps) {
 	const m = useMessages();
@@ -120,7 +126,7 @@ export function ListTable({
 			visibleColumns.map((col, idx) => ({
 				id: col.key,
 				size: defaultColumnSize(col),
-				minSize: MIN_COL_PX,
+				minSize: MIN_SAVED_COL_PX,
 				maxSize: MAX_COL_PX,
 				enableSorting: col.sortable,
 				enableResizing: idx < visibleColumns.length - 1,
@@ -170,13 +176,14 @@ export function ListTable({
 		<ContextMenu
 			trigger={
 				<div ref={tableWrapRef} data-slot="list-table-canvas" className="flex min-h-60 flex-1 flex-col">
-					<Table layout="fixed" fixedColumnsWidth={88}>
+					<Table layout="fixed">
 						<TableHeader>
 							<TableRow>
 								<TableHead compact>
 									<Checkbox
 										checked={checkState === "all"}
 										indeterminate={checkState === "some"}
+										disabled={transitioning}
 										aria-label={m.list.selectAll}
 										onCheckedChange={(checked) => onToggleSelectAll(Boolean(checked))}
 									/>
@@ -225,6 +232,9 @@ export function ListTable({
 													statusValue={statusFilter}
 													fieldValues={fieldFilters[col.key] ?? []}
 													options={filterOptions[col.key] ?? []}
+													isSorted={isSorted}
+													sortOrder={order}
+													onSortSelect={onSortSelect}
 													onStatusChange={onStatusFilterChange}
 													onFieldChange={onFieldFilterChange}
 												/>
@@ -250,7 +260,7 @@ export function ListTable({
 								</TableHead>
 							</TableRow>
 						</TableHeader>
-						<TableBody>
+						<TableBody aria-busy={transitioning || undefined} inert={transitioning || undefined}>
 							{inSubfolder ? (
 								<ParentFolderTableRow
 									collection={collection}

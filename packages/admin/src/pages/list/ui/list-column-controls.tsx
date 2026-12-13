@@ -17,6 +17,9 @@ export interface ColumnFilterPopoverProps {
 	statusValue?: RowStatus;
 	fieldValues: readonly string[];
 	options: readonly FilterOption[];
+	isSorted?: boolean;
+	sortOrder?: "asc" | "desc";
+	onSortSelect?: (key: string, order: "asc" | "desc" | null) => void;
 	onStatusChange: (next?: RowStatus) => void;
 	onFieldChange: (key: string, values: string[]) => void;
 }
@@ -116,6 +119,9 @@ export function ColumnFilterPopover({
 	statusValue,
 	fieldValues,
 	options,
+	isSorted = false,
+	sortOrder = "desc",
+	onSortSelect,
 	onStatusChange,
 	onFieldChange,
 }: ColumnFilterPopoverProps) {
@@ -124,6 +130,7 @@ export function ColumnFilterPopover({
 
 	const isStatus = column.kind === "status";
 	const activeCount = isStatus ? (statusValue ? 1 : 0) : fieldValues.length;
+	const showSort = column.sortable && onSortSelect !== undefined;
 
 	const toggleOption = (val: string) => {
 		if (column.many) {
@@ -135,6 +142,11 @@ export function ColumnFilterPopover({
 		}
 	};
 
+	const pickSort = (dir: "asc" | "desc") => {
+		onSortSelect?.(column.key, isSorted && sortOrder === dir ? null : dir);
+		setOpen(false);
+	};
+
 	return (
 		<div className="inline-flex max-w-full items-center">
 			<Popover
@@ -143,7 +155,8 @@ export function ColumnFilterPopover({
 				align="start"
 				trigger={
 					<Button variant="quiet" size="xs">
-						<span className={activeCount > 0 ? "text-ink" : undefined}>{column.label}</span>
+						<span className={activeCount > 0 || isSorted ? "text-ink" : undefined}>{column.label}</span>
+						{isSorted ? <Icon icon={sortOrder === "asc" ? ArrowUp : ArrowDown} size="sm" /> : null}
 						{activeCount > 0 ? (
 							<span className="rounded-full bg-chip px-1.5 font-medium text-ink text-type-caption tabular-nums">
 								{activeCount}
@@ -153,6 +166,24 @@ export function ColumnFilterPopover({
 					</Button>
 				}
 			>
+				{showSort ? (
+					<div className="flex flex-col gap-0.5 border-divider border-b pb-1.5">
+						<PopoverItem selected={isSorted && sortOrder === "asc"} onClick={() => pickSort("asc")}>
+							<Icon icon={ArrowUp} size="sm" />
+							<span className="flex-1 text-start">{m.list.sortAsc}</span>
+							<span className="inline-flex w-4 shrink-0 justify-end">
+								{isSorted && sortOrder === "asc" ? <Icon icon={Check} size="sm" /> : null}
+							</span>
+						</PopoverItem>
+						<PopoverItem selected={isSorted && sortOrder === "desc"} onClick={() => pickSort("desc")}>
+							<Icon icon={ArrowDown} size="sm" />
+							<span className="flex-1 text-start">{m.list.sortDesc}</span>
+							<span className="inline-flex w-4 shrink-0 justify-end">
+								{isSorted && sortOrder === "desc" ? <Icon icon={Check} size="sm" /> : null}
+							</span>
+						</PopoverItem>
+					</div>
+				) : null}
 				{isStatus ? (
 					<StatusFilterContent
 						isMultilingual={isMultilingual}

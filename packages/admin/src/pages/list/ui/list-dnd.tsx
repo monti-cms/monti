@@ -169,11 +169,11 @@ export function useEntryItemDrag({
 	const { status, isFallback, sourceLocale } = resolveRowStatus(entry, selectedLocale);
 	const suppressClick = useSuppressClickAfterDrag();
 	const ids = selected && selectedIds.size > 0 ? [...selectedIds] : [entry.id];
-	const { listeners, setNodeRef } = useDraggable({
+	const { listeners, setNodeRef, isDragging } = useDraggable({
 		id: `entry:${entry.id}`,
 		data: { kind: "entry", ids, label: displayTitle } satisfies EntryDragData,
 	});
-	return { rawTitle, displayTitle, status, isFallback, sourceLocale, listeners, setNodeRef, suppressClick };
+	return { rawTitle, displayTitle, status, isFallback, sourceLocale, listeners, setNodeRef, isDragging, suppressClick };
 }
 
 /** 폴더 행·상위 폴더 행·시트 폴더 타일을 `@dnd-kit/core` 드롭 대상으로 등록한다. */
@@ -206,5 +206,5 @@ export function useFolderDragAndDrop(folder: Folder) {
 		},
 		[setDragRef, setDropRef],
 	);
-	return { setNodeRef, listeners, isOver: isOver && !isDragging, suppressClick };
+	return { setNodeRef, listeners, isOver: isOver && !isDragging, isDragging, suppressClick };
 }
