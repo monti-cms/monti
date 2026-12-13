@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import { ScrollArea } from "../components/ui/scroll-area.tsx";
 import { cn, focusRing } from "../lib/utils.ts";
 
 export interface WorkspaceShellProps {
@@ -74,29 +75,31 @@ export function PageShell({
 				<main
 					data-slot="page-shell-main"
 					data-monti-level="1"
-					className="relative flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto rounded-xl border border-border bg-surface-1 px-8 *:first:pt-6"
+					className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-surface-1"
 				>
-					{header}
-					{tabs}
-					<div
-						data-slot="page-shell-body"
-						className={cn(
-							"flex min-w-0 flex-1 flex-col",
-							width === "content" && "max-w-160 gap-8 pt-4",
-							floatingBar ? "pb-14" : "pb-6",
-						)}
-					>
-						{children}
-					</div>
-					{footer}
-					{floatingBar ? (
+					<ScrollArea layout="page">
+						{header}
+						{tabs}
 						<div
-							data-slot="page-shell-floating"
-							className="pointer-events-none sticky bottom-6 -mt-14 flex justify-center *:pointer-events-auto"
+							data-slot="page-shell-body"
+							className={cn(
+								"flex min-w-0 flex-1 flex-col",
+								width === "content" && "max-w-160 gap-8 pt-4",
+								floatingBar ? "pb-14" : "pb-6",
+							)}
 						>
-							{floatingBar}
+							{children}
 						</div>
-					) : null}
+						{footer}
+						{floatingBar ? (
+							<div
+								data-slot="page-shell-floating"
+								className="pointer-events-none sticky bottom-6 -mt-14 flex justify-center *:pointer-events-auto"
+							>
+								{floatingBar}
+							</div>
+						) : null}
+					</ScrollArea>
 				</main>
 				{sidePanel}
 			</div>

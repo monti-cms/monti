@@ -342,8 +342,8 @@
 	--monti-focus: var(--monti-color-neutral-950);
 	--monti-primary-soft: var(--monti-color-neutral-150);
 	--monti-primary-soft-ink: var(--monti-color-neutral-950);
-	--monti-scrollbar: oklch(0.21 var(--monti-neutral-chroma) var(--monti-neutral-hue) / 0.14);
-	--monti-scrollbar-hover: oklch(0.21 var(--monti-neutral-chroma) var(--monti-neutral-hue) / 0.28);
+	--monti-scrollbar: oklch(0.21 var(--monti-neutral-chroma) var(--monti-neutral-hue) / 0.22);
+	--monti-scrollbar-hover: oklch(0.21 var(--monti-neutral-chroma) var(--monti-neutral-hue) / 0.42);
 }
 
 /* 밝게 깊이 단계별 건조한 그래픽 중립 톤(L0 #f4f5f7 → L1 #ffffff → L2 #ffffff + shadow-2) */
@@ -418,8 +418,8 @@
 	--monti-focus: var(--monti-color-neutral-125);
 	--monti-primary-soft: var(--monti-color-neutral-800);
 	--monti-primary-soft-ink: var(--monti-color-neutral-125);
-	--monti-scrollbar: oklch(0.95 var(--monti-neutral-chroma) var(--monti-neutral-hue) / 0.14);
-	--monti-scrollbar-hover: oklch(0.95 var(--monti-neutral-chroma) var(--monti-neutral-hue) / 0.28);
+	--monti-scrollbar: oklch(0.95 var(--monti-neutral-chroma) var(--monti-neutral-hue) / 0.22);
+	--monti-scrollbar-hover: oklch(0.95 var(--monti-neutral-chroma) var(--monti-neutral-hue) / 0.42);
 }
 
 /* 어둡게 깊이 단계별 뚜렷한 명도 계단(L0 #0c0d10 → L1 #15171c → L2 #22252e) */
@@ -465,25 +465,28 @@
 	--monti-error: #fca5a5;
 }
 
-/* 시스템 전역 슬림 스크롤바: 투명 트랙 위에 떠 있는 4px 둥근 썸(밝게/어둡게 토큰 연동) */
+/* 시스템 전역 스크롤바: WebKit/Chromium은 라운딩을 피하는 6px 둥근 플로팅 썸, Firefox는 thin 폴백 */
 @layer base {
-	* {
-		scrollbar-width: thin;
-		scrollbar-color: var(--monti-scrollbar) transparent;
+	@supports not selector(::-webkit-scrollbar) {
+		* {
+			scrollbar-width: thin;
+			scrollbar-color: var(--monti-scrollbar) transparent;
+		}
 	}
 
 	*::-webkit-scrollbar {
-		width: 8px;
-		height: 8px;
+		width: 12px;
+		height: 12px;
 	}
 
 	*::-webkit-scrollbar-track {
 		background: transparent;
+		margin-block: 10px;
 	}
 
 	*::-webkit-scrollbar-thumb {
 		background-color: var(--monti-scrollbar);
-		border: 2px solid transparent;
+		border: 3px solid transparent;
 		background-clip: content-box;
 		border-radius: 9999px;
 	}

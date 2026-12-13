@@ -59,7 +59,7 @@ export function TableBody(props: Locked<"tbody">) {
 	return (
 		<tbody
 			data-slot="table-body"
-			className="[&>tr:not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):hover>td]:bg-hover [&>tr:nth-child(even):not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):not(:hover)>td]:bg-ink/[0.032] dark:[&>tr:nth-child(even):not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):not(:hover)>td]:bg-ink/[0.018] [&>tr[data-drop-target]>td]:bg-selected [&>tr[data-popup-open]>td]:bg-selected [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:bg-selected"
+			className="[&>tr:not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):hover>td]:bg-hover [&>tr:nth-child(even):not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):not(:hover):not(:has(+tr[data-state=selected]))>td]:bg-ink/[0.032] dark:[&>tr:nth-child(even):not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):not(:hover):not(:has(+tr[data-state=selected]))>td]:bg-ink/[0.018] [&>tr[data-drop-target]>td]:bg-selected [&>tr[data-popup-open]>td]:bg-selected [&>tr[data-state=selected]+tr:nth-child(even):not([data-state=selected]):not(:hover)>td]:bg-transparent [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:bg-selected"
 			{...props}
 		/>
 	);
@@ -119,6 +119,10 @@ export interface TableHeadProps extends Omit<Locked<"th">, "align" | "width">, C
 	interactive?: boolean;
 	/** `layout="fixed"` 표에서 고정 칸을 뺀 나머지 폭 가운데 이 열이 차지할 비율(0–100). */
 	widthPercent?: number;
+	/** TanStack Table `header.getResizeHandler()`처럼 외부 리사이즈 엔진을 바로 연결할 때. */
+	resizeHandler?: (event: unknown) => void;
+	/** 외부 리사이즈 엔진에서 지금 끌고 있는지. */
+	resizing?: boolean;
 	/** 오른쪽 경계선 끌기를 시작할 때 호출된다(시작 비율 스냅샷용). */
 	onResizeStart?: () => void;
 	/** 오른쪽 경계선을 끌어 인접 열과 폭을 나눠 가질 때 호출된다(`deltaPx`, `startWidth`, `nextStartWidth`). */
@@ -141,6 +145,8 @@ export function TableHead({
 	grow,
 	interactive,
 	widthPercent,
+	resizeHandler,
+	resizing: externalResizing,
 	onResizeStart,
 	onResize,
 	onResetWidth,
@@ -153,7 +159,8 @@ export function TableHead({
 	...props
 }: TableHeadProps) {
 	const headRef = useRef<HTMLTableCellElement>(null);
-	const [resizing, setResizing] = useState(false);
+	const [internalResizing, setInternalResizing] = useState(false);
+	const resizing = externalResizing ?? internalResizing;
 
 	const measurePair = () => {
 		const startWidth = headRef.current?.getBoundingClientRect().width ?? 120;
@@ -168,7 +175,7 @@ export function TableHead({
 		const startX = event.clientX;
 		const { startWidth, nextStartWidth } = measurePair();
 		onResizeStart?.();
-		setResizing(true);
+		setInternalResizing(true);
 		const prevCursor = document.body.style.cursor;
 		const prevUserSelect = document.body.style.userSelect;
 		document.body.style.cursor = "col-resize";
@@ -177,7 +184,7 @@ export function TableHead({
 			onResize(moveEvent.clientX - startX, startWidth, nextStartWidth);
 		};
 		const onUp = () => {
-			setResizing(false);
+			setInternalResizing(false);
 			document.body.style.cursor = prevCursor;
 			document.body.style.userSelect = prevUserSelect;
 			window.removeEventListener("pointermove", onMove);
@@ -233,14 +240,16 @@ export function TableHead({
 			{...props}
 		>
 			{compact || interactive ? children : <span className="block truncate">{children}</span>}
-			{onResize ? (
+			{onResize || resizeHandler ? (
 				<button
 					type="button"
 					data-slot="table-resize-handle"
 					data-resizing={resizing || undefined}
 					aria-label={resizeLabel}
 					draggable={false}
-					onPointerDown={startResize}
+					onPointerDown={resizeHandler ? undefined : startResize}
+					onMouseDown={resizeHandler ? (event) => resizeHandler(event) : undefined}
+					onTouchStart={resizeHandler ? (event) => resizeHandler(event) : undefined}
 					onKeyDown={resizeByKey}
 					onDoubleClick={(event) => {
 						event.stopPropagation();

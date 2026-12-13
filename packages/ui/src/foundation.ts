@@ -17,6 +17,7 @@ export { Kbd } from "./components/ui/kbd.tsx";
 export { Popover, PopoverItem, type PopoverItemProps, type PopoverProps } from "./components/ui/popover.tsx";
 export { ProgressBar, type ProgressBarProps } from "./components/ui/progress.tsx";
 export { Radio, RadioGroup, type RadioProps } from "./components/ui/radio-group.tsx";
+export { ScrollArea, type ScrollAreaProps } from "./components/ui/scroll-area.tsx";
 export { Select, type SelectOption, type SelectProps } from "./components/ui/select.tsx";
 export { Switch, type SwitchProps } from "./components/ui/switch.tsx";
 export {
