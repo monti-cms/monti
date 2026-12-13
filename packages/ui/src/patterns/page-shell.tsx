@@ -81,8 +81,8 @@ export function PageShell({
 					<div
 						data-slot="page-shell-body"
 						className={cn(
-							"min-w-0",
-							width === "content" && "flex max-w-160 flex-col gap-8 pt-4",
+							"flex min-w-0 flex-1 flex-col",
+							width === "content" && "max-w-160 gap-8 pt-4",
 							floatingBar ? "pb-14" : "pb-6",
 						)}
 					>
@@ -125,7 +125,7 @@ export interface PageHeaderProps {
 export function PageHeader({ beforeTitle, title, meta, leading, actions, trailing }: PageHeaderProps) {
 	return (
 		<header data-slot="page-header" className="flex flex-wrap items-center justify-between gap-4">
-			<div data-slot="page-header-start" className="flex min-w-0 flex-1 items-center gap-3">
+			<div data-slot="page-header-start" className="flex min-w-48 flex-1 items-center gap-3">
 				{beforeTitle}
 				<h1 data-slot="page-header-title" className="m-0 flex min-w-0 items-baseline gap-2 text-type-title">
 					<span className={typeof title === "string" ? "truncate" : "min-w-0 overflow-hidden"}>{title}</span>
