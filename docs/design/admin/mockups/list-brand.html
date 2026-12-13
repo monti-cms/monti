@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<title>Monti 글 목록 — 브랜드 시안</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css" />
+<style>
+  :root {
+    --page: #f6f2f1;
+    --card: #ffffff;
+    --border: #ece3e2;
+    --divider: #f3eeed;
+    --ink: #2d1b19;
+    --label: #695d5c;
+    --muted: #8b8281;
+    --field: #f4f0ee;
+    --field-hover: #ede8e7;
+    --hover: #faf7f6;
+    --brand: #f04545;
+    --brand-deep: #e42226;
+    --brand-soft: #fff1f1;
+    --tip: #22232b;
+    --green: #15803d;
+    --amber: #c2410c;
+  }
+  .wrap { width: 100%; overflow: hidden; border-radius: 12px; }
+  .frame {
+    width: 1440px; height: 900px; transform-origin: 0 0;
+    display: flex; background: var(--page); color: var(--ink);
+    font-family: "Pretendard Variable", Pretendard, -apple-system, system-ui, sans-serif;
+    font-size: 14px; letter-spacing: -0.01em;
+  }
+  /* 사이드바 */
+  .side { width: 248px; padding: 26px 14px 16px; display: flex; flex-direction: column; gap: 28px; }
+  .lockup { display: flex; align-items: center; gap: 10px; padding: 0 8px; }
+  .lockup .name { font-weight: 700; font-size: 17px; }
+  .lockup .site { color: var(--muted); font-size: 13px; font-weight: 500; margin-left: auto; }
+  .nav { display: flex; flex-direction: column; gap: 2px; }
+  .nav a { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: 12px; color: var(--label); font-weight: 500; text-decoration: none; }
+  .nav a svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.75; }
+  .nav a.on { background: var(--card); color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px rgba(80,30,30,.05), 0 0 0 1px var(--border); }
+  .nav a.on svg { stroke: var(--brand); }
+  .nav a .n { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .side .foot { margin-top: auto; display: flex; flex-direction: column; gap: 2px; }
+  .theme { display: flex; gap: 2px; background: var(--field); border-radius: 10px; padding: 3px; margin: 6px 4px 0; }
+  .theme span { flex: 1; height: 26px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); }
+  .theme span.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(80,30,30,.08); }
+  .theme svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.75; }
+
+  /* 본문 카드 */
+  .main { flex: 1; padding: 52px 12px 12px 0; display: flex; min-width: 0; }
+  .card {
+    position: relative; flex: 1; background: var(--card); border: 1px solid var(--border); border-radius: 24px;
+    box-shadow: 0 2px 6px rgba(80,30,30,.04), 0 18px 40px -12px rgba(80,30,30,.10);
+    padding: 28px 32px 20px; display: flex; flex-direction: column; min-width: 0;
+  }
+  .head { display: flex; align-items: center; gap: 12px; }
+  .title { font-size: 26px; font-weight: 700; letter-spacing: -0.03em; }
+  .count { color: var(--muted); font-size: 15px; font-weight: 500; margin-top: 4px; }
+  .tools { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .search { width: 260px; height: 40px; border-radius: 12px; background: var(--field); display: flex; align-items: center; gap: 8px; padding: 0 14px; color: var(--muted); }
+  .search svg, .sel svg, .cta svg, .seg svg, .icon svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.9; }
+  .sel { height: 40px; border-radius: 12px; background: var(--field); display: flex; align-items: center; gap: 6px; padding: 0 12px 0 14px; font-weight: 600; color: var(--ink); }
+  .sel .chev { color: var(--muted); }
+  .seg { height: 40px; border-radius: 12px; background: var(--field); display: flex; padding: 3px; gap: 2px; }
+  .seg span { width: 36px; border-radius: 9px; display: grid; place-items: center; color: var(--muted); }
+  .seg span.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 2px rgba(80,30,30,.08); }
+  .cta { height: 40px; border-radius: 12px; background: var(--brand-deep); color: #fff; font-weight: 700; display: flex; align-items: center; gap: 6px; padding: 0 16px 0 13px; box-shadow: 0 6px 14px -6px rgba(228,34,38,.55); }
+  .cta svg { stroke-width: 2.4; }
+  .launch { margin-left: 6px; padding-left: 14px; border-left: 1px solid var(--border); display: flex; align-items: center; position: relative; }
+  .badge { position: absolute; top: -6px; right: -7px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--ink); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; border: 2px solid #fff; }
+
+  /* 표 */
+  table { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 22px; }
+  th { text-align: left; font-size: 12.5px; font-weight: 600; color: var(--muted); height: 38px; padding: 0 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th .s { display: inline-flex; align-items: center; gap: 4px; }
+  th svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; }
+  td { height: 46px; padding: 0 12px; border-bottom: 1px solid var(--divider); white-space: nowrap; }
+  tr.hov td { background: var(--hover); }
+  tr.picked td { background: var(--brand-soft); border-bottom-color: #fbe1e0; }
+  td:first-child, th:first-child { width: 28px; padding-left: 10px; padding-right: 4px; }
+  tr td:first-child { border-radius: 12px 0 0 12px; }
+  tr td:last-child { border-radius: 0 12px 12px 0; }
+  .cb { width: 18px; height: 18px; border-radius: 6px; border: 1.5px solid #cdc4c3; background: #fff; display: grid; place-items: center; }
+  .cb.on { background: var(--brand-deep); border-color: var(--brand-deep); }
+  .cb svg { width: 12px; height: 12px; stroke: #fff; fill: none; stroke-width: 3; }
+  .t { font-weight: 600; color: var(--ink); }
+  .folder { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; }
+  .folder i { width: 26px; height: 22px; border-radius: 7px; background: var(--field); display: grid; place-items: center; color: var(--label); }
+  .folder i svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 1.9; }
+  .folder small { color: var(--muted); font-weight: 500; font-size: 12.5px; }
+  .st { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; height: 24px; padding: 0 10px 0 8px; border-radius: 8px; }
+  .st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .st.pub { color: var(--green); background: #ecfdf3; }
+  .st.chg { color: var(--amber); background: #fff4ea; }
+  .st.drf { color: var(--label); background: var(--field); }
+  .st.drf::before { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
+  .tags { color: var(--label); }
+  .date { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+  .more { color: var(--muted); text-align: right; letter-spacing: 1px; width: 24px; }
+  .foot2 { display: flex; align-items: center; gap: 14px; margin-top: auto; padding-top: 14px; color: var(--label); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .foot2 .sz { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; color: var(--ink); background: var(--field); height: 30px; padding: 0 10px; border-radius: 9px; }
+  .foot2 .sz svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+  /* 일괄 막대 */
+  .bulk { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; background: var(--ink); color: #fff; border-radius: 16px; padding: 6px 6px 6px 16px; box-shadow: 0 12px 32px -8px rgba(45,27,25,.45); font-weight: 600; }
+  .bulk .x { color: #c9bebd; margin: 0 10px 0 6px; }
+  .bulk span.b { height: 34px; padding: 0 12px; border-radius: 10px; display: inline-flex; align-items: center; }
+  .bulk span.b.p { background: var(--brand-deep); }
+  .bulk span.b.d { color: #ffb4b2; }
+  .bulk .sep { width: 1px; height: 18px; background: #5a4644; margin: 0 4px; }
+  .main { position: relative; }
+  .card { z-index: 1; }
+  .peek { position: absolute; right: 60px; top: 10px; z-index: 0; cursor: pointer; }
+  .peek .badge { top: 2px; right: -8px; }
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+<div class="frame" id="frame">
+  <aside class="side">
+    <div class="lockup">
+      <svg width="40" height="28" viewBox="0 0 720 497" aria-hidden="true">
+        <path d="M144.7 51.7C144.2 58.3 143.0 66.4 141.5 71.4C139.9 76.4 137.8 78.8 135.3 81.7C132.9 84.7 130.0 87.0 126.7 89.2C123.4 91.4 119.8 93.2 115.3 94.8C110.8 96.4 107.3 97.7 99.7 98.6C92.2 99.5 80.1 100.0 70.1 100.0C60.0 100.0 47.4 99.6 39.4 98.8C31.5 97.9 27.3 96.7 22.6 94.9C17.8 93.2 14.1 90.9 11.0 88.3C7.9 85.7 5.7 82.7 4.0 79.2C2.2 75.8 1.2 72.9 0.6 67.7C-0.1 62.5 -0.1 54.5 0.2 48.0C0.4 41.4 1.1 33.5 2.2 28.5C3.3 23.4 4.7 20.7 6.7 17.5C8.8 14.3 11.3 11.6 14.5 9.3C17.8 6.9 21.6 5.0 26.3 3.5C31.0 2.1 35.0 1.0 42.8 0.5C50.5 -0.1 62.8 -0.1 72.7 0.2C82.7 0.5 94.8 1.2 102.5 2.2C110.3 3.1 114.2 4.3 119.0 5.9C123.7 7.5 127.7 9.4 131.1 11.7C134.6 14.1 137.5 16.7 139.6 20.0C141.8 23.3 143.4 26.1 144.3 31.4C145.1 36.7 145.2 45.0 144.7 51.7Z" transform="scale(4.9655 4.97)" fill="#f53836"/>
+        <g transform="translate(-188.6 -135.3)">
+          <path d="m430.5 267.8c-81.92 0-117.8 45.95-117.8 99.46 0 31.36 4.736 64 13.18 84.1 10.88 25.22 34.94 34.56 64.9 34.56 15.62 0 34.3-2.176 51.46-5.248 51.330-9.6 69.12-33.92 69.12-73.6 0-26.11-1.792-55.42-6.784-78.85-8.704-41.34-31.74-60.42-74.11-60.42z" fill="#FBFBFB"/>
+          <path d="m687 284.9c-65.41 0-96 31.87-103.4 93.7-2.176 17.92-3.2 35.97-3.2 50.43 0 39.81 12.29 58.62 43.01 66.18 15.62 3.584 33.28 4.608 50.18 4.608 23.81 0 44.93-2.432 60.42-7.552 27.14-9.216 38.66-27.01 44.42-53.89 4.352-21.76 6.016-47.49 6.016-68.35 0-57.86-27.26-85.12-97.41-85.12z" fill="#FBFBFB"/>
+          <path d="m376.6 370.2c-27.14 0-46.85 20.86-46.85 48.26 0 34.82 20.61 57.6 46.59 57.6 27.65 0 48.13-22.02 48.13-52.61 0-30.21-21.76-53.25-47.87-53.25z" fill="#212223"/>
+          <path d="m639.7 379.5c-28.420 0-47.62 22.66-47.62 55.55 0 35.97 19.33 55.3 45.95 55.3 26.88 0 50.43-25.22 50.43-58.88 0-30.72-21.76-51.97-48.77-51.97z" fill="#212223"/>
+        </g>
+      </svg>
+      <span class="name">Monti 블로그</span>
+    </div>
+    <nav class="nav">
+      <a class="on"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>글<span class="n">16</span></a>
+      <a><svg viewBox="0 0 24 24"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r=".5"/></svg>태그</a>
+      <a><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>미디어</a>
+      <a><svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></svg>도구</a>
+    </nav>
+    <div class="foot">
+      <div class="nav">
+        <a><svg viewBox="0 0 24 24"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>휴지통</a>
+        <a><svg viewBox="0 0 24 24"><path d="M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3"/></svg>설정</a>
+      </div>
+      <div class="theme">
+        <span><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+        <span class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></svg></span>
+        <span><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <div class="peek" title="Monti에게 묻기">
+      <svg width="96" height="58" viewBox="65.5 208.5 890 537.5" aria-hidden="true">
+        <path d="m723.2 208.8c-65.28 0-120.7 36.86-150.8 75.65-1.408 1.664-2.688 1.408-4.224 0-34.94-49.15-86.53-75.65-149.6-75.65-76.29 0-143.9 45.57-177.5 139.5-34.180 95.23-72.06 174.8-127.4 240-8.704 10.37-16.26 20.1-22.02 28.8-16.64 23.68-25.98 50.3-25.98 70.91 0 21.25 13.82 33.150 32.77 33.15 20.35 0 50.3-14.08 77.82-29.31 22.78-13.82 45.18-32.9 69.25-55.04 42.62-39.42 86.66-67.07 122.5-67.07 33.66 0 53.38 20.48 53.38 53.5 0 24.58-6.528 59.78-6.528 77.7 0 30.46 16.51 40.96 47.1 43.14 17.66 1.28 34.18 1.792 49.79 1.792 63.36 0 85.5-10.11 94.46-46.34 5.632-23.3 8.576-49.54 15.74-71.55 9.472-29.57 30.21-44.03 52.99-44.03 34.05 0 46.72 31.74 49.54 85.76 1.92 38.27 0.384 60.93 31.74 70.27 15.62 4.352 44.42 5.632 69.38 5.632 25.09 0 52.35-2.048 72.190-5.632 37.5-6.784 49.66-24.19 54.02-58.5 2.816-22.78 3.584-45.82 3.584-61.06 0-272.4-101.1-411.6-232.2-411.6z" fill="#f53836"/>
+        <path d="m430.5 267.8c-81.92 0-117.8 45.95-117.8 99.46 0 31.36 4.736 64 13.18 84.1 10.88 25.22 34.94 34.56 64.9 34.56 15.62 0 34.3-2.176 51.46-5.248 51.33-9.6 69.12-33.92 69.12-73.6 0-26.11-1.792-55.42-6.784-78.85-8.704-41.34-31.74-60.42-74.11-60.42z" fill="#FBFBFB"/>
+        <path d="m687 284.9c-65.41 0-96 31.87-103.4 93.7-2.176 17.92-3.2 35.97-3.2 50.43 0 39.81 12.29 58.62 43.01 66.18 15.62 3.584 33.28 4.608 50.18 4.608 23.81 0 44.93-2.432 60.42-7.552 27.14-9.216 38.66-27.01 44.42-53.89 4.352-21.76 6.016-47.49 6.016-68.35 0-57.86-27.26-85.12-97.41-85.12z" fill="#FBFBFB"/>
+        <path d="m376.6 370.2c-27.14 0-46.85 20.86-46.85 48.26 0 34.82 20.61 57.6 46.59 57.6 27.65 0 48.13-22.02 48.13-52.61 0-30.21-21.76-53.25-47.87-53.25z" fill="#212223"/>
+        <path d="m639.7 379.5c-28.42 0-47.62 22.66-47.62 55.55 0 35.97 19.33 55.3 45.95 55.3 26.88 0 50.43-25.22 50.43-58.88 0-30.72-21.76-51.97-48.77-51.97z" fill="#212223"/>
+        <path d="m103.2 616.2c-4.352 0-8.448 0.512-11.52 1.28-16.64 23.3-25.98 49.92-25.98 70.53 0 21.25 13.82 33.15 32.77 33.15 20.35 0 50.3-14.08 77.82-29.31 0.384-2.432 0.384-4.736 0.384-7.168 0-37.12-42.62-68.48-73.47-68.48z" fill="#22232b"/>
+      </svg>
+      <span class="badge">3</span>
+    </div>
+    <section class="card">
+      <div class="head">
+        <span class="title">글</span><span class="count">16편</span>
+        <div class="tools">
+          <div class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>제목으로 찾기</div>
+          <div class="sel"><svg viewBox="0 0 24 24" style="color:var(--muted)"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>최상위<svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+          <div class="sel">한국어<svg class="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+          <div class="seg">
+            <span class="on"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span>
+            <span><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span>
+          </div>
+          <div class="cta"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>새 글</div>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th><div class="cb"></div></th>
+            <th><span class="s">상태<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></th>
+            <th style="width:46%">제목</th>
+            <th><span class="s">태그<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></th>
+            <th style="text-align:right"><span class="s" style="color:var(--ink)">수정일<svg viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg></span></th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+
+      <div class="foot2">
+        <span>1–16 / 16편</span>
+        <span class="sz">25개씩<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+      </div>
+
+      <div class="bulk">
+        2개 선택 <span class="x">✕</span>
+        <span class="b">옮기기</span><span class="b">발행 취소</span>
+        <span class="sep"></span>
+        <span class="b d">휴지통으로</span>
+        <span class="b p">발행</span>
+      </div>
+    </section>
+  </div>
+</div>
+</div>
+<script>
+  const folderIcon = '<svg viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>';
+  const check = '<svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>';
+  const st = { p: '<span class="st pub">발행됨</span>', c: '<span class="st chg">바뀜</span>', d: '<span class="st drf">초안</span>' };
+  const rows = [
+    ["f", "안내", "3편"], ["f", "소식", "5편"],
+    ["c", "API 키 넣기", "리뷰, 번역", "12. 07"],
+    ["p", "휴지통에서 되살리기", "기술, 사진", "12. 07", "picked"],
+    ["d", "본문 블록 둘러보기", "디자인, 메모", "12. 06"],
+    ["p", "코드 블록 쓰기", "번역, 안내", "12. 06", "picked"],
+    ["c", "표 넣기", "사진, 소식", "12. 06"],
+    ["p", "각주 달기", "메모, 리뷰", "12. 05", "hov"],
+    ["d", "그림과 캡션", "안내, 기술", "12. 05"],
+    ["p", "인용과 구분선", "소식, 디자인", "12. 04"],
+    ["c", "초안과 발행본", "리뷰, 번역", "12. 04"],
+    ["p", "바뀐 글 다시 발행하기", "기술, 사진", "12. 04"],
+    ["d", "언어별 주소", "디자인, 메모", "12. 03"],
+    ["p", "여러 글 옮기기", "번역, 안내", "12. 03"],
+  ];
+  document.getElementById("rows").innerHTML = rows.map((r) => {
+    if (r[0] === "f") return `<tr><td></td><td></td><td colspan="3"><span class="folder"><i>${folderIcon}</i>${r[1]} <small>${r[2]}</small></span></td><td class="more">···</td></tr>`;
+    const on = r[4] === "picked";
+    return `<tr class="${r[4] || ""}"><td><div class="cb ${on ? "on" : ""}">${on ? check : ""}</div></td><td>${st[r[0]]}</td><td class="t">${r[1]}</td><td class="tags">${r[2]}</td><td class="date">${r[3]}</td><td class="more">···</td></tr>`;
+  }).join("");
+  const wrap = document.getElementById("wrap"), frame = document.getElementById("frame");
+  const fit = () => { const s = wrap.clientWidth / 1440; frame.style.transform = `scale(${s})`; wrap.style.height = 900 * s + "px"; };
+  fit(); addEventListener("resize", fit);
+</script>
+</body>
+</html>
