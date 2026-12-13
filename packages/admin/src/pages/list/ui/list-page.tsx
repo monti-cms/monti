@@ -2,6 +2,7 @@ import { Banner, Button, EmptyState, PageShell, Toast } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { DataTableActiveFilters } from "../../../shared/ui/data-table.tsx";
 import { normalizeSearch } from "../model/query.ts";
 import {
 	hasPublishedSelection,
@@ -10,6 +11,7 @@ import {
 	resolveRowStatus,
 	unpublishableIds,
 } from "../model/rows.ts";
+import { buildActiveFilterChips } from "./list-column-controls.tsx";
 import { FolderDialog, MoveFolderDialog, TrashConfirmDialog } from "./list-dialogs.tsx";
 import { ListBulkBar, ListFooterBar } from "./list-footer-bar.tsx";
 import { ListHeader } from "./list-header.tsx";
@@ -91,6 +93,16 @@ export function ListPage({
 	const isEmptyCollection =
 		!data.isLoading && !data.isError && !data.filtering && data.entries.length === 0 && data.childFolders.length === 0;
 	const isNoMatch = !data.isLoading && !data.isError && data.filtering && data.entries.length === 0;
+	const activeFilterChips = buildActiveFilterChips({
+		columns: data.orderedColumns,
+		statusFilter: state.statusFilter,
+		fieldFilters: state.fieldFilters,
+		filterOptions: data.filterOptions,
+		statusLabels: m.list.statusLabels,
+		filterRemoveLabel: m.list.filterRemove,
+		onClearStatus: () => state.setStatusFilter(undefined),
+		onClearField: (key) => state.setFieldFilter(key, []),
+	});
 
 	const canvasActions = {
 		templates: data.templates,
@@ -171,6 +183,13 @@ export function ListPage({
 				) : undefined
 			}
 		>
+			{!data.isLoading && !data.isError ? (
+				<DataTableActiveFilters
+					chips={activeFilterChips}
+					clearAllLabel={m.list.filterClear}
+					onClearAll={state.clearAllFilters}
+				/>
+			) : null}
 			{data.isLoading ? (
 				<output data-slot="list-loading" className="flex items-center justify-center py-20 text-label text-type-menu">
 					{m.list.loading}

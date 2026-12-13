@@ -61,9 +61,11 @@ export function ListFooterBar({
 					{activeFilterCount > 0 || hasSearch ? (
 						<div className="flex items-center gap-2">
 							{activeFilterCount > 0 ? <span>{m.list.filtersCount(activeFilterCount)}</span> : null}
-							<Button variant="quiet" size="sm" onClick={onClearAllFilters}>
-								{m.list.filterClear}
-							</Button>
+							{activeFilterCount === 0 && hasSearch ? (
+								<Button variant="quiet" size="sm" onClick={onClearAllFilters}>
+									{m.list.filterClear}
+								</Button>
+							) : null}
 						</div>
 					) : null}
 					{totalPages > 1 ? (

@@ -1,7 +1,8 @@
 import { Button, Checkbox, Icon, Popover, PopoverItem, StatusDot } from "@monti-cms/ui";
-import { ArrowDown, ArrowUp, Check, ChevronDown, SlidersHorizontal, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, SlidersHorizontal } from "lucide-react";
 import { useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import type { ActiveFilterChip } from "../../../shared/ui/data-table.tsx";
 import type { ColumnDef } from "../model/columns.ts";
 import type { RowStatus } from "../model/rows.ts";
 
@@ -55,7 +56,55 @@ function StatusFilterContent({
 	);
 }
 
-/** 열 헤더 필터 팝오버(`상태` · `relation` · `select` · `boolean`). 활성 시 칩과 `×` 해제 버튼을 표시한다. */
+/** 활성 열 필터들로부터 표 위 칩 바에 표시할 칩 목록(선택된 모든 값 포함)을 조립한다. */
+export function buildActiveFilterChips({
+	columns,
+	statusFilter,
+	fieldFilters,
+	filterOptions,
+	statusLabels,
+	filterRemoveLabel,
+	onClearStatus,
+	onClearField,
+}: {
+	columns: readonly ColumnDef[];
+	statusFilter?: RowStatus;
+	fieldFilters: Record<string, readonly string[]>;
+	filterOptions: Record<string, readonly FilterOption[]>;
+	statusLabels: Record<RowStatus, string>;
+	filterRemoveLabel: (label: string) => string;
+	onClearStatus: () => void;
+	onClearField: (key: string) => void;
+}): ActiveFilterChip[] {
+	const chips: ActiveFilterChip[] = [];
+	for (const col of columns) {
+		if (!col.filterable) continue;
+		if (col.kind === "status" && statusFilter) {
+			chips.push({
+				id: col.key,
+				label: col.label,
+				value: statusLabels[statusFilter],
+				removeLabel: filterRemoveLabel(col.label),
+				onRemove: onClearStatus,
+			});
+			continue;
+		}
+		const values = fieldFilters[col.key];
+		if (!values || values.length === 0) continue;
+		const options = filterOptions[col.key] ?? [];
+		const labels = values.map((val) => options.find((opt) => opt.value === val)?.label ?? val);
+		chips.push({
+			id: col.key,
+			label: col.label,
+			value: labels.join(", "),
+			removeLabel: filterRemoveLabel(col.label),
+			onRemove: () => onClearField(col.key),
+		});
+	}
+	return chips;
+}
+
+/** 열 헤더 필터 팝오버(`상태` · `relation` · `select` · `boolean`). 표 머리는 깔끔하게 유지하고 선택 값은 표 위 필터 바에 표시한다. */
 export function ColumnFilterPopover({
 	column,
 	isMultilingual,
@@ -69,21 +118,7 @@ export function ColumnFilterPopover({
 	const [open, setOpen] = useState(false);
 
 	const isStatus = column.kind === "status";
-	const activeLabel = isStatus
-		? statusValue
-			? m.list.statusLabels[statusValue]
-			: undefined
-		: fieldValues.length > 0
-			? fieldValues
-					.map((val) => options.find((opt) => opt.value === val)?.label ?? val)
-					.slice(0, 2)
-					.join(", ")
-			: undefined;
-
-	const clear = () => {
-		if (isStatus) onStatusChange(undefined);
-		else onFieldChange(column.key, []);
-	};
+	const activeCount = isStatus ? (statusValue ? 1 : 0) : fieldValues.length;
 
 	const toggleOption = (val: string) => {
 		if (column.many) {
@@ -96,29 +131,20 @@ export function ColumnFilterPopover({
 	};
 
 	return (
-		<div className="inline-flex max-w-full items-center gap-0.5">
+		<div className="inline-flex max-w-full items-center">
 			<Popover
 				open={open}
 				onOpenChange={setOpen}
 				align="start"
 				trigger={
-					<Button variant={activeLabel ? "secondary" : "quiet"} size="xs">
-						{activeLabel ? (
-							isStatus ? (
-								<span>{activeLabel}</span>
-							) : (
-								<>
-									<span className="text-muted">{column.label}</span>
-									<span>·</span>
-									<span>{activeLabel}</span>
-								</>
-							)
-						) : (
-							<>
-								<span>{column.label}</span>
-								<Icon icon={ChevronDown} size="sm" />
-							</>
-						)}
+					<Button variant="quiet" size="xs">
+						<span className={activeCount > 0 ? "text-ink" : undefined}>{column.label}</span>
+						{activeCount > 0 ? (
+							<span className="rounded-full bg-chip px-1.5 font-medium text-ink text-type-caption tabular-nums">
+								{activeCount}
+							</span>
+						) : null}
+						<Icon icon={ChevronDown} size="sm" />
 					</Button>
 				}
 			>
@@ -159,11 +185,6 @@ export function ColumnFilterPopover({
 					</div>
 				)}
 			</Popover>
-			{activeLabel ? (
-				<Button variant="quiet" size="xs" iconOnly aria-label={m.list.filterRemove(column.label)} onClick={clear}>
-					<Icon icon={X} size="sm" />
-				</Button>
-			) : null}
 		</div>
 	);
 }

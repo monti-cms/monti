@@ -1,9 +1,11 @@
 import { Button, Checkbox, ContextMenu, Icon, Table, TableBody, TableHead, TableHeader, TableRow } from "@monti-cms/ui";
+import type { ColumnSizingState } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import type { Entry, Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { type ColumnDef, resizeColumnPair, resolveColumnWidths } from "../model/columns.ts";
+import { type AdminColumnDef, headersToWidthPercents, useAdminDataTable } from "../../../shared/ui/data-table.tsx";
+import { type ColumnDef, defaultColumnSize } from "../model/columns.ts";
 import type { HeaderCheckState, RowStatus } from "../model/rows.ts";
 import { ColumnFilterPopover, ColumnsSettingsPopover, type FilterOption } from "./list-column-controls.tsx";
 import {
@@ -51,7 +53,21 @@ export interface ListTableProps {
 	onDropEntriesOnFolder: (entryIds: string[], folderId: string | null) => void;
 }
 
-/** Finder식 무테두리 목록 표: 폴더 행(제목 열 시작선 정렬) · 글 행 · 열 헤더 필터/정렬 · 열 설정 · 우클릭 메뉴. */
+const MIN_COL_PX = 80;
+const MAX_COL_PX = 1200;
+
+function sanitizeColumnSizing(saved?: Readonly<Record<string, number>>): ColumnSizingState {
+	const result: ColumnSizingState = {};
+	if (!saved) return result;
+	for (const [key, val] of Object.entries(saved)) {
+		if (typeof val === "number" && Number.isFinite(val) && val >= MIN_COL_PX && val <= MAX_COL_PX) {
+			result[key] = Math.round(val);
+		}
+	}
+	return result;
+}
+
+/** `@tanstack/react-table` 기반 목록 표: 열 리사이즈 · 정렬 · 필터 · 폴더/상위 폴더 행 · 우클릭 메뉴를 통합한다. */
 export function ListTable({
 	collection,
 	orderedColumns,
@@ -90,8 +106,40 @@ export function ListTable({
 }: ListTableProps) {
 	const m = useMessages();
 	const [draggingIds, setDraggingIds] = useState<string[]>([]);
-	const widths = useMemo(() => resolveColumnWidths(visibleColumns, columnWidths), [visibleColumns, columnWidths]);
-	const resizeSnapshotRef = useRef<Record<string, number>>(widths);
+	const columnSizing = useMemo(() => sanitizeColumnSizing(columnWidths), [columnWidths]);
+	const columnByKey = useMemo(() => new Map(visibleColumns.map((col) => [col.key, col])), [visibleColumns]);
+	const tanstackColumns = useMemo<AdminColumnDef<Entry>[]>(
+		() =>
+			visibleColumns.map((col, idx) => ({
+				id: col.key,
+				size: defaultColumnSize(col),
+				minSize: MIN_COL_PX,
+				maxSize: MAX_COL_PX,
+				enableSorting: col.sortable,
+				enableResizing: idx < visibleColumns.length - 1,
+			})),
+		[visibleColumns],
+	);
+	const sorting = useMemo(() => [{ id: sort, desc: order === "desc" }], [order, sort]);
+
+	const table = useAdminDataTable({
+		data: entries as Entry[],
+		columns: tanstackColumns,
+		getRowId: (entry) => entry.id,
+		sorting,
+		columnSizing,
+		onColumnSizingChange: (updater) => {
+			const next = typeof updater === "function" ? updater(columnSizing) : updater;
+			const rounded: Record<string, number> = {};
+			for (const [key, val] of Object.entries(next)) {
+				rounded[key] = Math.max(MIN_COL_PX, Math.min(MAX_COL_PX, Math.round(val)));
+			}
+			onResizeColumns(rounded);
+		},
+	});
+
+	const headers = table.getHeaderGroups()[0]?.headers ?? [];
+	const widthPercents = headersToWidthPercents(headers);
 	const titleColIndex = Math.max(
 		0,
 		visibleColumns.findIndex((col) => col.kind === "title"),
@@ -112,41 +160,22 @@ export function ListTable({
 										onCheckedChange={(checked) => onToggleSelectAll(Boolean(checked))}
 									/>
 								</TableHead>
-								{visibleColumns.map((col, colIndex) => {
+								{headers.map((header) => {
+									const col = columnByKey.get(header.column.id);
+									if (!col) return null;
 									const isSorted = sort === col.key;
 									const isEnd = col.kind === "updated";
-									const canResize = colIndex < visibleColumns.length - 1;
+									const canResize = header.column.getCanResize();
 									return (
 										<TableHead
-											key={col.key}
+											key={header.id}
 											grow={col.kind === "title"}
 											align={isEnd ? "end" : "start"}
 											interactive={col.filterable || col.sortable}
-											widthPercent={widths[col.key]}
+											widthPercent={widthPercents[header.column.id]}
 											resizeLabel={m.list.resizeColumn(col.label)}
-											onResizeStart={
-												canResize
-													? () => {
-															resizeSnapshotRef.current = widths;
-														}
-													: undefined
-											}
-											onResize={
-												canResize
-													? (deltaPx, startWidth, nextStartWidth) => {
-															onResizeColumns(
-																resizeColumnPair(
-																	visibleColumns,
-																	resizeSnapshotRef.current,
-																	colIndex,
-																	deltaPx,
-																	startWidth,
-																	nextStartWidth,
-																),
-															);
-														}
-													: undefined
-											}
+											resizeHandler={canResize ? header.getResizeHandler() : undefined}
+											resizing={header.column.getIsResizing()}
 											onResetWidth={canResize ? onResetColumnWidths : undefined}
 											aria-sort={
 												col.sortable ? (isSorted ? (order === "asc" ? "ascending" : "descending") : "none") : undefined
@@ -214,22 +243,25 @@ export function ListTable({
 									}}
 								/>
 							))}
-							{entries.map((entry) => (
-								<EntryTableRow
-									key={entry.id}
-									collection={collection}
-									entry={entry}
-									visibleColumns={visibleColumns}
-									selectedLocale={selectedLocale}
-									selected={selectedIds.has(entry.id)}
-									selectedIds={selectedIds}
-									relationLookup={relationLookup}
-									actions={entryActions}
-									onToggleSelect={onToggleSelect}
-									onDragStartEntries={setDraggingIds}
-									onDragEndEntries={() => setDraggingIds([])}
-								/>
-							))}
+							{table.getRowModel().rows.map((row) => {
+								const entry = row.original;
+								return (
+									<EntryTableRow
+										key={row.id}
+										collection={collection}
+										entry={entry}
+										visibleColumns={visibleColumns}
+										selectedLocale={selectedLocale}
+										selected={selectedIds.has(entry.id)}
+										selectedIds={selectedIds}
+										relationLookup={relationLookup}
+										actions={entryActions}
+										onToggleSelect={onToggleSelect}
+										onDragStartEntries={setDraggingIds}
+										onDragEndEntries={() => setDraggingIds([])}
+									/>
+								);
+							})}
 						</TableBody>
 					</Table>
 				</div>

@@ -373,7 +373,7 @@ export const FolderNavigationAndJump: Story = {
 		// ADM-LST-4.3
 		expect(canvas.getByRole("link", { name: "안내" })).toBeVisible();
 		// ADM-LST-4.3
-		expect(canvas.getByRole("button", { name: "폴더 바로 이동" })).toHaveTextContent("폴더");
+		expect(canvas.getByRole("button", { name: "폴더 바로 이동" })).toHaveTextContent("최상위");
 	},
 };
 
@@ -427,12 +427,16 @@ export const SearchAndColumnFilters: Story = {
 		await userEvent.click(await within(document.body).findByRole("button", { name: "초안" }));
 		await userEvent.click(canvas.getByRole("button", { name: "태그" }));
 		await userEvent.click(await within(document.body).findByRole("button", { name: "개발" }));
+		await userEvent.click(await within(document.body).findByRole("button", { name: "디자인" }));
+		await userEvent.click(await within(document.body).findByRole("button", { name: "메모" }));
 		await userEvent.keyboard("{Escape}");
 		await userEvent.click(canvas.getByRole("button", { name: "시리즈" }));
 		await userEvent.click(await within(document.body).findByRole("button", { name: "입문" }));
 
 		// ADM-LST-5.2
 		expect(await canvas.findByRole("button", { name: "상태 필터 지우기" })).toBeVisible();
+		// ADM-LST-5.2
+		expect(canvas.getByText("개발, 디자인, 메모")).toBeVisible();
 		// ADM-LST-5.2
 		expect(canvas.getByText("필터 3개")).toBeVisible();
 		// ADM-LST-5.2

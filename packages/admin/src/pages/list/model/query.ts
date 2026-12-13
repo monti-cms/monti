@@ -81,7 +81,6 @@ function buildWhere(
 /** 목록 화면 상태에서 core `entries.list` 입력 파라미터를 조립한다. */
 export function buildListQuery(state: ListQueryState): EntryListInput {
 	const search = normalizeSearch(state.search);
-	const filtering = search !== undefined || countActiveFilters(state) > 0;
 	const where = buildWhere(state.fieldFilters, state.columns);
 	const input: EntryListInput = {
 		collection: state.collection,
@@ -93,7 +92,7 @@ export function buildListQuery(state: ListQueryState): EntryListInput {
 		offset: (Math.max(1, state.page) - 1) * state.pageSize,
 	};
 	if (state.isMultilingual) input.fallback = true;
-	if (!filtering) input.folder_id = state.folderId;
+	if (search === undefined) input.folder_id = state.folderId;
 	if (search !== undefined) input.search = search;
 	if (state.status !== undefined) input.publication = [state.status];
 	if (where !== undefined) input.where = where;

@@ -197,6 +197,9 @@ describe("pages/list 순수 계산 규칙", () => {
 		const inFolder = buildListQuery({ ...base, folderId: "f-guide" });
 		// ADM-LST-25.3
 		expect(inFolder.folder_id).toBe("f-guide");
+		const inFolderFiltered = buildListQuery({ ...base, folderId: "f-guide", status: "published" });
+		// ADM-LST-25.3
+		expect(inFolderFiltered.folder_id).toBe("f-guide");
 		const searched = buildListQuery({ ...base, folderId: "f-guide", search: "  API  " });
 		// ADM-LST-25.3
 		expect("folder_id" in searched).toBe(false);

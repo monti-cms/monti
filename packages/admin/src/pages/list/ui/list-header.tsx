@@ -145,7 +145,7 @@ export function ListHeader({
 										<Icon icon={currentFolder ? FolderIcon : FolderRoot} size="sm" />
 									</span>
 									<span className="max-w-32 truncate" title={currentFolder?.name}>
-										{currentFolder ? currentFolder.name : m.list.folderButton}
+										{currentFolder ? currentFolder.name : m.list.folderRoot}
 									</span>
 									<Icon icon={ChevronDown} size="sm" />
 								</Button>

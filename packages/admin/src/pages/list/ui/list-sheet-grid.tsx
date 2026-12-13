@@ -1,4 +1,4 @@
-import { Button, Checkbox, ContextMenu, Icon, Menu, StatusDot } from "@monti-cms/ui";
+import { Button, Checkbox, ContextMenu, Icon, Menu } from "@monti-cms/ui";
 import { MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import type { Entry, Folder } from "../../../data/types.ts";
@@ -52,7 +52,7 @@ function entryChipLabels(
 	return chips;
 }
 
-/** Finder · Apple Notes식 시트 그리드: 1쪽 폴더 실루엣 타일 + 4:3 종이 시트 타일(안쪽 상태·발췌·태그, 바깥 제목·수정일). */
+/** Finder · Apple Notes식 시트 그리드: 1쪽 폴더 실루엣 타일 + 4:3 종이 시트 타일(안쪽 발췌·태그, 바깥 제목 중앙정렬). */
 export function ListSheetGrid({
 	collection,
 	folders,
@@ -127,7 +127,7 @@ export function ListSheetGrid({
 												</Menu>
 											</div>
 										</div>
-										<div className="flex min-w-0 items-center justify-between gap-2 px-0.5">
+										<div className="flex min-w-0 justify-center px-1 text-center">
 											<a
 												href={`#/c/${encodeURIComponent(collection)}?folder=${encodeURIComponent(folder.id)}`}
 												onClick={(event) => {
@@ -173,29 +173,26 @@ export function ListSheetGrid({
 										}}
 										className="group/tile relative flex flex-col gap-2"
 									>
-										<div className="relative flex aspect-4/3 w-full flex-col gap-2 overflow-hidden rounded-xl border border-border bg-surface-1 p-3.5 transition-all group-hover/tile:border-control-ring group-data-[popup-open]/tile:border-ink group-data-[state=selected]/tile:border-ink group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-ink/15 group-data-[state=selected]/tile:ring-2 group-data-[state=selected]/tile:ring-ink/15">
-											<div className="relative z-10 flex items-center justify-between gap-1.5">
-												<StatusDot status={status} label={m.list.statusLabels[status]} />
-												<div className="flex items-center gap-1 pe-2">
-													<Menu
-														align="end"
-														trigger={
-															<Button variant="quiet" size="sm" iconOnly aria-label={`${displayTitle} ${m.list.more}`}>
-																<Icon icon={MoreHorizontal} size="sm" />
-															</Button>
-														}
-													>
-														<EntryMenuItems entry={entry} status={status} kind="menu" actions={entryActions} />
-													</Menu>
-													<Checkbox
-														checked={selected}
-														aria-label={m.list.select(displayTitle)}
-														onCheckedChange={(checked) => onToggleSelect(entry.id, Boolean(checked))}
-													/>
-												</div>
+										<div className="relative flex aspect-4/3 w-full flex-col gap-2 overflow-hidden rounded-xl border border-border bg-surface-1 p-3 transition-all group-hover/tile:border-control-ring group-data-[popup-open]/tile:border-ink group-data-[state=selected]/tile:border-ink group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-ink/15 group-data-[state=selected]/tile:ring-2 group-data-[state=selected]/tile:ring-ink/15">
+											<div className="relative z-10 flex items-center justify-between gap-1 ps-0.5">
+												<Checkbox
+													checked={selected}
+													aria-label={m.list.select(displayTitle)}
+													onCheckedChange={(checked) => onToggleSelect(entry.id, Boolean(checked))}
+												/>
+												<Menu
+													align="end"
+													trigger={
+														<Button variant="quiet" size="sm" iconOnly aria-label={`${displayTitle} ${m.list.more}`}>
+															<Icon icon={MoreHorizontal} size="sm" />
+														</Button>
+													}
+												>
+													<EntryMenuItems entry={entry} status={status} kind="menu" actions={entryActions} />
+												</Menu>
 											</div>
 											{excerpt ? (
-												<p className="m-0 line-clamp-3 flex-1 text-label text-type-caption leading-relaxed">
+												<p className="m-0 line-clamp-4 flex-1 text-label text-type-caption leading-relaxed">
 													{excerpt}
 												</p>
 											) : (
@@ -214,34 +211,29 @@ export function ListSheetGrid({
 												</div>
 											) : null}
 										</div>
-										<div className="flex min-w-0 items-baseline justify-between gap-2 px-0.5">
-											<span className="flex min-w-0 items-center gap-1.5">
-												<a
-													href={`#/c/${encodeURIComponent(collection)}/${encodeURIComponent(entry.id)}`}
-													onClick={(event) => {
-														event.preventDefault();
-														entryActions.onOpenEntry(entry);
-													}}
-													title={displayTitle}
-													className={
-														rawTitle.length === 0
-															? "truncate rounded-sm font-normal text-muted text-type-menu no-underline outline-none after:absolute after:inset-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
-															: isFallback
-																? "truncate rounded-sm font-normal text-label text-type-menu no-underline outline-none after:absolute after:inset-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
-																: "truncate rounded-sm font-medium text-ink text-type-menu no-underline outline-none after:absolute after:inset-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
-													}
-												>
-													{displayTitle}
-												</a>
-												{isFallback ? (
-													<span className="shrink-0 rounded-xs bg-chip px-1.5 py-0.5 font-mono text-muted text-type-caption">
-														{sourceLocale.toUpperCase()}
-													</span>
-												) : null}
-											</span>
-											<span className="shrink-0 text-muted text-type-caption tabular-nums">
-												{m.format.date(entry.updated_at)}
-											</span>
+										<div className="flex min-w-0 items-center justify-center gap-1.5 px-1 text-center">
+											<a
+												href={`#/c/${encodeURIComponent(collection)}/${encodeURIComponent(entry.id)}`}
+												onClick={(event) => {
+													event.preventDefault();
+													entryActions.onOpenEntry(entry);
+												}}
+												title={displayTitle}
+												className={
+													rawTitle.length === 0
+														? "truncate rounded-sm font-normal text-muted text-type-menu no-underline outline-none after:absolute after:inset-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+														: isFallback
+															? "truncate rounded-sm font-normal text-label text-type-menu no-underline outline-none after:absolute after:inset-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+															: "truncate rounded-sm font-medium text-ink text-type-menu no-underline outline-none after:absolute after:inset-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+												}
+											>
+												{displayTitle}
+											</a>
+											{isFallback ? (
+												<span className="shrink-0 rounded-xs bg-chip px-1.5 py-0.5 font-mono text-muted text-type-caption">
+													{sourceLocale.toUpperCase()}
+												</span>
+											) : null}
 										</div>
 									</article>
 								}
