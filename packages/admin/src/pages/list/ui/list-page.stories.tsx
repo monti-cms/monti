@@ -701,11 +701,11 @@ export const RowOpenAndPublicationActions: Story = {
 };
 
 export const DuplicateMoveAndDragDrop: Story = {
-	name: "ADM-LST-10 더보기 메뉴와 드래그 앤 드롭으로 글 복제 및 폴더 이동을 실행한다",
+	name: "ADM-LST-10 더보기 메뉴와 드래그 앤 드롭으로 글 복제 및 글·폴더 이동을 실행한다",
 	render: () => {
 		localStorage.clear();
 		const client = createStoryClient(() => ({
-			folders: [makeFolder("f-guide", "안내")],
+			folders: [makeFolder("f-guide", "안내"), makeFolder("f-news", "소식"), makeFolder("f-memo", "메모")],
 			entries: [
 				...makeTagAndSeries(),
 				makeEntry("p-a", "글 A", { hoursAgo: 1 }),
@@ -716,6 +716,25 @@ export const DuplicateMoveAndDragDrop: Story = {
 		return <ListStoryHarness client={client} />;
 	},
 	play: async ({ canvas }) => {
+		const dragRowToFolder = (source: HTMLElement, target: HTMLElement) => {
+			const fromRect = source.getBoundingClientRect();
+			const toRect = target.getBoundingClientRect();
+			const startX = fromRect.left + fromRect.width / 2;
+			const startY = fromRect.top + fromRect.height / 2;
+			const endX = toRect.left + toRect.width / 2;
+			const endY = toRect.top + toRect.height / 2;
+			fireEvent.pointerDown(source, { bubbles: true, isPrimary: true, button: 0, clientX: startX, clientY: startY });
+			fireEvent.pointerMove(document, {
+				bubbles: true,
+				isPrimary: true,
+				button: 0,
+				clientX: startX,
+				clientY: startY - 10,
+			});
+			fireEvent.pointerMove(document, { bubbles: true, isPrimary: true, button: 0, clientX: endX, clientY: endY });
+			fireEvent.pointerUp(document, { bubbles: true, isPrimary: true, button: 0, clientX: endX, clientY: endY });
+		};
+
 		const rowA = (await canvas.findByRole("link", { name: "글 A" })).closest("tr") as HTMLElement;
 		await userEvent.click(within(rowA).getByRole("button", { name: /더보기/ }));
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "복제" }));
@@ -732,29 +751,40 @@ export const DuplicateMoveAndDragDrop: Story = {
 		await waitFor(() => {
 			// ADM-LST-10.2
 			expect(canvas.queryByRole("link", { name: "글 B" })).toBeNull();
+			// ADM-LST-10.2
+			expect(within(document.body).queryByRole("dialog")).toBeNull();
+		});
+
+		const newsRow = canvas.getByRole("link", { name: "소식" }).closest("tr") as HTMLElement;
+		await userEvent.click(within(newsRow).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "폴더로 옮기기" }));
+		await waitForMenuClosed();
+		const moveDialog = await within(document.body).findByRole("dialog");
+		await waitFor(() => {
+			// ADM-LST-10.4
+			expect(within(moveDialog).getByRole("button", { name: "소식" })).toBeDisabled();
+		});
+		await userEvent.click(within(moveDialog).getByRole("button", { name: "안내" }));
+		await waitFor(() => {
+			// ADM-LST-10.4
+			expect(canvas.queryByRole("link", { name: "소식" })).toBeNull();
+			// ADM-LST-10.4
+			expect(within(document.body).queryByRole("dialog")).toBeNull();
 		});
 
 		const rowC = canvas.getByRole("link", { name: "글 C" }).closest("tr") as HTMLElement;
-		const folderRow = canvas.getByRole("link", { name: "안내" }).closest("tr") as HTMLElement;
-		const fromRect = rowC.getBoundingClientRect();
-		const toRect = folderRow.getBoundingClientRect();
-		const startX = fromRect.left + fromRect.width / 2;
-		const startY = fromRect.top + fromRect.height / 2;
-		const endX = toRect.left + toRect.width / 2;
-		const endY = toRect.top + toRect.height / 2;
-		fireEvent.pointerDown(rowC, { bubbles: true, isPrimary: true, button: 0, clientX: startX, clientY: startY });
-		fireEvent.pointerMove(document, {
-			bubbles: true,
-			isPrimary: true,
-			button: 0,
-			clientX: startX,
-			clientY: startY - 10,
-		});
-		fireEvent.pointerMove(document, { bubbles: true, isPrimary: true, button: 0, clientX: endX, clientY: endY });
-		fireEvent.pointerUp(document, { bubbles: true, isPrimary: true, button: 0, clientX: endX, clientY: endY });
+		const guideRow = canvas.getByRole("link", { name: "안내" }).closest("tr") as HTMLElement;
+		dragRowToFolder(rowC, guideRow);
 		await waitFor(() => {
 			// ADM-LST-10.3
 			expect(canvas.queryByRole("link", { name: "글 C" })).toBeNull();
+		});
+
+		const memoRow = canvas.getByRole("link", { name: "메모" }).closest("tr") as HTMLElement;
+		dragRowToFolder(memoRow, canvas.getByRole("link", { name: "안내" }).closest("tr") as HTMLElement);
+		await waitFor(() => {
+			// ADM-LST-10.4
+			expect(canvas.queryByRole("link", { name: "메모" })).toBeNull();
 		});
 	},
 };

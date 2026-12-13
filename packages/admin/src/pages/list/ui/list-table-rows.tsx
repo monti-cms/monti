@@ -4,7 +4,7 @@ import type { Entry, Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { ColumnDef } from "../model/columns.ts";
 import { summarizeValues } from "../model/rows.ts";
-import { folderHref, useEntryItemDrag, useFolderDroppable } from "./list-dnd.tsx";
+import { folderHref, useEntryItemDrag, useFolderDragAndDrop, useFolderDroppable } from "./list-dnd.tsx";
 import {
 	type EntryMenuActions,
 	EntryMenuItems,
@@ -99,12 +99,20 @@ export function FolderTableRow({
 	titleColIndex: number;
 	actions: FolderMenuActions;
 }) {
-	const { setNodeRef, isOver } = useFolderDroppable(folder.id, folder.id);
+	const { setNodeRef, listeners, isOver, suppressClick } = useFolderDragAndDrop(folder);
 
 	return (
 		<ContextMenu
 			trigger={
-				<TableRow ref={setNodeRef} interactive dropTarget={isOver} onClick={() => actions.onOpenFolder(folder.id)}>
+				<TableRow
+					ref={setNodeRef}
+					interactive
+					dropTarget={isOver}
+					onClick={() => {
+						if (!suppressClick()) actions.onOpenFolder(folder.id);
+					}}
+					{...listeners}
+				>
 					<TableCell compact />
 					{visibleColumns.map((col, idx) => (
 						<TableCell key={col.key} grow={col.kind === "title"}>
@@ -115,7 +123,7 @@ export function FolderTableRow({
 									onClick={(event) => {
 										event.preventDefault();
 										event.stopPropagation();
-										actions.onOpenFolder(folder.id);
+										if (!suppressClick()) actions.onOpenFolder(folder.id);
 									}}
 									className="inline-flex min-h-6 min-w-6 max-w-full items-center gap-2 rounded-sm font-medium text-ink no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
 								>
@@ -127,7 +135,12 @@ export function FolderTableRow({
 							) : null}
 						</TableCell>
 					))}
-					<TableCell compact align="end" onClick={(event) => event.stopPropagation()}>
+					<TableCell
+						compact
+						align="end"
+						onClick={(event) => event.stopPropagation()}
+						onPointerDown={(event) => event.stopPropagation()}
+					>
 						<FolderMoreMenu folder={folder} actions={actions} />
 					</TableCell>
 				</TableRow>

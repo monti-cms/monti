@@ -4,7 +4,7 @@ import type { Entry, Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { ColumnDef } from "../model/columns.ts";
 import { extractCoverMediaId, extractPreviewLines } from "../model/rows.ts";
-import { folderHref, useEntryItemDrag, useFolderDroppable } from "./list-dnd.tsx";
+import { folderHref, useEntryItemDrag, useFolderDragAndDrop, useFolderDroppable } from "./list-dnd.tsx";
 import {
 	CanvasContextItems,
 	type CanvasMenuActions,
@@ -77,7 +77,7 @@ function FolderSheetTile({
 	folder: Folder;
 	actions: FolderMenuActions;
 }) {
-	const { setNodeRef, isOver } = useFolderDroppable(folder.id, folder.id);
+	const { setNodeRef, listeners, isOver, suppressClick } = useFolderDragAndDrop(folder);
 	return (
 		<ContextMenu
 			trigger={
@@ -86,6 +86,7 @@ function FolderSheetTile({
 					data-slot="sheet-folder-tile"
 					data-drop-target={isOver || undefined}
 					className="group/tile relative flex h-11 min-w-44 max-w-60 items-center justify-between gap-2 rounded-xl border border-border bg-surface-2 ps-3.5 pe-2 shadow-1 transition-all hover:border-control-ring hover:bg-hover/60 data-[drop-target]:border-focus data-[popup-open]:border-control-ring data-[drop-target]:bg-selected data-[popup-open]:bg-selected"
+					{...listeners}
 				>
 					<span className="flex min-w-0 items-center gap-2.5">
 						<span className="shrink-0 text-muted">
@@ -96,7 +97,7 @@ function FolderSheetTile({
 							draggable={false}
 							onClick={(event) => {
 								event.preventDefault();
-								actions.onOpenFolder(folder.id);
+								if (!suppressClick()) actions.onOpenFolder(folder.id);
 							}}
 							title={folder.name}
 							className="truncate rounded-sm font-medium text-ink text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
@@ -104,7 +105,10 @@ function FolderSheetTile({
 							{folder.name}
 						</a>
 					</span>
-					<span className="relative z-10 opacity-0 transition-opacity duration-150 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 group-data-[popup-open]/tile:opacity-100">
+					<span
+						onPointerDown={(event) => event.stopPropagation()}
+						className="relative z-10 opacity-0 transition-opacity duration-150 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 group-data-[popup-open]/tile:opacity-100"
+					>
 						<FolderMoreMenu folder={folder} actions={actions} />
 					</span>
 				</article>

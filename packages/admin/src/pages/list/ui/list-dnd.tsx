@@ -12,9 +12,9 @@ import {
 	useSensors,
 } from "@dnd-kit/core";
 import { Icon } from "@monti-cms/ui";
-import { FileText } from "lucide-react";
-import { createContext, type ReactNode, useContext, useRef, useState } from "react";
-import type { Entry } from "../../../data/types.ts";
+import { FileText, Folder as FolderIcon } from "lucide-react";
+import { createContext, type ReactNode, useCallback, useContext, useRef, useState } from "react";
+import type { Entry, Folder } from "../../../data/types.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
 import { resolveRowStatus } from "../model/rows.ts";
 
@@ -31,13 +31,22 @@ interface EntryDragData {
 	label: string;
 }
 
+interface FolderDragData {
+	kind: "folder-item";
+	folderId: string;
+	label: string;
+}
+
+type ActiveDragData = EntryDragData | FolderDragData;
+
 interface FolderDropData {
 	kind: "folder";
 	folderId: string | null;
 }
 
 interface ActiveDragState {
-	ids: string[];
+	kind: "entry" | "folder";
+	count: number;
 	label: string;
 }
 
@@ -59,9 +68,11 @@ const snapOverlayToCursor: Modifier = ({ activatorEvent, draggingNodeRect, trans
 export function ListDndProvider({
 	children,
 	onDropEntriesOnFolder,
+	onDropFolderOnFolder,
 }: {
 	children: ReactNode;
 	onDropEntriesOnFolder: (entryIds: string[], folderId: string | null) => void;
+	onDropFolderOnFolder?: (folderId: string, targetParentId: string | null) => void;
 }) {
 	const [activeDrag, setActiveDrag] = useState<ActiveDragState | null>(null);
 	const lastDragEndRef = useRef(0);
@@ -72,19 +83,24 @@ export function ListDndProvider({
 	);
 
 	const handleDragStart = (event: DragStartEvent) => {
-		const data = event.active.data.current as EntryDragData | undefined;
+		const data = event.active.data.current as ActiveDragData | undefined;
 		if (data?.kind === "entry") {
-			setActiveDrag({ ids: data.ids, label: data.label });
+			setActiveDrag({ kind: "entry", count: data.ids.length, label: data.label });
+		} else if (data?.kind === "folder-item") {
+			setActiveDrag({ kind: "folder", count: 1, label: data.label });
 		}
 	};
 
 	const handleDragEnd = (event: DragEndEvent) => {
 		lastDragEndRef.current = Date.now();
-		const activeData = event.active.data.current as EntryDragData | undefined;
+		const activeData = event.active.data.current as ActiveDragData | undefined;
 		const overData = event.over?.data.current as FolderDropData | undefined;
 		setActiveDrag(null);
-		if (activeData?.kind === "entry" && overData?.kind === "folder" && activeData.ids.length > 0) {
+		if (overData?.kind !== "folder") return;
+		if (activeData?.kind === "entry" && activeData.ids.length > 0) {
 			onDropEntriesOnFolder(activeData.ids, overData.folderId);
+		} else if (activeData?.kind === "folder-item" && activeData.folderId !== overData.folderId) {
+			onDropFolderOnFolder?.(activeData.folderId, overData.folderId);
 		}
 	};
 
@@ -111,12 +127,12 @@ export function ListDndProvider({
 							className="pointer-events-none inline-flex max-w-64 items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 font-medium text-ink text-type-menu shadow-2"
 						>
 							<span className="shrink-0 text-muted">
-								<Icon icon={FileText} size="sm" />
+								<Icon icon={activeDrag.kind === "folder" ? FolderIcon : FileText} size="sm" />
 							</span>
 							<span className="truncate">{activeDrag.label}</span>
-							{activeDrag.ids.length > 1 ? (
+							{activeDrag.count > 1 ? (
 								<span className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 font-medium text-on-primary text-type-caption tabular-nums">
-									{activeDrag.ids.length}
+									{activeDrag.count}
 								</span>
 							) : null}
 						</div>
@@ -164,4 +180,31 @@ export function useEntryItemDrag({
 export function useFolderDroppable(dropKey: string, folderId: string | null) {
 	const data: FolderDropData = { kind: "folder", folderId };
 	return useDroppable({ id: `folder:${dropKey}`, data });
+}
+
+/** 폴더 행·시트 폴더 타일을 드래그(다른 폴더로 이동)와 드롭(글·폴더 받기) 양쪽에 등록한다. */
+export function useFolderDragAndDrop(folder: Folder) {
+	const suppressClick = useSuppressClickAfterDrag();
+	const dragData: FolderDragData = { kind: "folder-item", folderId: folder.id, label: folder.name };
+	const dropData: FolderDropData = { kind: "folder", folderId: folder.id };
+	const {
+		listeners,
+		setNodeRef: setDragRef,
+		isDragging,
+	} = useDraggable({
+		id: `folder-drag:${folder.id}`,
+		data: dragData,
+	});
+	const { setNodeRef: setDropRef, isOver } = useDroppable({
+		id: `folder:${folder.id}`,
+		data: dropData,
+	});
+	const setNodeRef = useCallback(
+		(node: HTMLElement | null) => {
+			setDragRef(node);
+			setDropRef(node);
+		},
+		[setDragRef, setDropRef],
+	);
+	return { setNodeRef, listeners, isOver: isOver && !isDragging, suppressClick };
 }

@@ -50,6 +50,7 @@ export function useListActions({ collection, folderId, selectedLocale, onClearSe
 	const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
 	const [folderError, setFolderError] = useState<string | null>(null);
 	const [moveEntry, setMoveEntry] = useState<Entry | null>(null);
+	const [moveFolder, setMoveFolder] = useState<Folder | null>(null);
 	const [trashConfirm, setTrashConfirm] = useState<TrashConfirmState | null>(null);
 	const [toast, setToast] = useState<ToastNotice | null>(null);
 	const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -188,11 +189,33 @@ export function useListActions({ collection, folderId, selectedLocale, onClearSe
 		[invalidateEntries, m, onClearSelection, runLocked, showToast],
 	);
 
+	const moveFolderToParent = useCallback(
+		async (targetId: string, targetParentId: string | null) => {
+			if (targetId === targetParentId) return;
+			await runLocked(async () => {
+				try {
+					await client.folders.update({ id: targetId, parent_id: targetParentId });
+					await invalidateFolders();
+					setMoveFolder(null);
+					showToast(m.list.moved);
+				} catch (error) {
+					if (error instanceof AdminClientError && error.code === "CONFLICT") {
+						showToast(m.list.folderConflictError);
+						return;
+					}
+					showToast(error instanceof Error ? error.message : m.list.loadErrorTitle);
+				}
+			});
+		},
+		[client, invalidateFolders, m, runLocked, showToast],
+	);
+
 	return {
 		pending,
 		folderDialog,
 		folderError,
 		moveEntry,
+		moveFolder,
 		trashConfirm,
 		toast,
 		openCreateFolder: () => {
@@ -208,15 +231,30 @@ export function useListActions({ collection, folderId, selectedLocale, onClearSe
 			setFolderDialog(null);
 		},
 		submitFolder,
-		openMoveEntry: (entry: Entry) => setMoveEntry(entry),
-		closeMoveEntry: () => setMoveEntry(null),
+		openMoveEntry: (entry: Entry) => {
+			setMoveFolder(null);
+			setMoveEntry(entry);
+		},
+		openMoveFolder: (folder: Folder) => {
+			setMoveEntry(null);
+			setMoveFolder(folder);
+		},
+		closeMoveDialog: () => {
+			setMoveEntry(null);
+			setMoveFolder(null);
+		},
 		moveSingleToFolder: async (targetFolderId: string | null) => {
+			if (moveFolder) {
+				await moveFolderToParent(moveFolder.id, targetFolderId);
+				return;
+			}
 			if (!moveEntry) return;
 			await runSingle(async () => {
 				await client.entries.update({ id: moveEntry.id, folder_id: targetFolderId });
 				setMoveEntry(null);
 			}, m.list.moved);
 		},
+		moveFolderToParent,
 		publishOne: (entry: Entry) =>
 			runSingle(
 				() => client.entries.publish({ id: entry.id, locale: selectedLocale }).then(() => {}),

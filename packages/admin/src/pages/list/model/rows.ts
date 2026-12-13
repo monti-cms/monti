@@ -127,6 +127,22 @@ export interface FolderTreeRow {
 	parentName?: string;
 }
 
+/** 폴더 자기 자신과 모든 하위 폴더 id 집합(순환 이동 방지용). */
+export function descendantFolderIds(folders: readonly Folder[], rootId: string): Set<string> {
+	const blocked = new Set<string>([rootId]);
+	let grew = true;
+	while (grew) {
+		grew = false;
+		for (const folder of folders) {
+			if (folder.parent_id !== null && blocked.has(folder.parent_id) && !blocked.has(folder.id)) {
+				blocked.add(folder.id);
+				grew = true;
+			}
+		}
+	}
+	return blocked;
+}
+
 /** 평면 폴더 목록을 부모-자식 깊이 순으로 펼쳐 트리 드롭다운에 쓸 행 목록을 만든다. */
 export function flattenFolderTree(folders: readonly Folder[]): FolderTreeRow[] {
 	const byId = new Map(folders.map((item) => [item.id, item]));

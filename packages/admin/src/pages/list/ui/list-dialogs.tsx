@@ -86,16 +86,19 @@ export interface MoveFolderDialogProps {
 	open: boolean;
 	folders: readonly Folder[];
 	currentFolderId: string | null;
+	/** 선택할 수 없는 폴더 id 집합(폴더 이동 시 자기 자신 및 하위 폴더). */
+	disabledFolderIds?: ReadonlySet<string>;
 	pending: boolean;
 	onClose: () => void;
 	onSelect: (folderId: string | null) => void;
 }
 
-/** 단건 글의 폴더 이동 대상 선택 대화상자. */
+/** 단건 글 · 폴더의 이동 대상 선택 대화상자. */
 export function MoveFolderDialog({
 	open,
 	folders,
 	currentFolderId,
+	disabledFolderIds,
 	pending,
 	onClose,
 	onSelect,
@@ -122,13 +125,10 @@ export function MoveFolderDialog({
 				</Button>
 				{orderedFolders.map(({ folder, depth }) => {
 					const offset = FOLDER_TREE_OFFSET[Math.min(depth, FOLDER_TREE_OFFSET.length - 1)] ?? "";
+					const isDisabled = pending || currentFolderId === folder.id || Boolean(disabledFolderIds?.has(folder.id));
 					return (
 						<div key={folder.id} className={depth > 0 ? `${offset} border-divider border-s ps-2` : undefined}>
-							<Button
-								variant="quiet"
-								disabled={pending || currentFolderId === folder.id}
-								onClick={() => onSelect(folder.id)}
-							>
+							<Button variant="quiet" disabled={isDisabled} onClick={() => onSelect(folder.id)}>
 								<Icon icon={FolderIcon} size="sm" />
 								{folder.name}
 							</Button>

@@ -29,6 +29,7 @@ export interface EntryMenuActions {
 export interface FolderMenuActions {
 	onOpenFolder: (folderId: string) => void;
 	onRenameFolder: (folder: Folder) => void;
+	onMoveFolder: (folder: Folder) => void;
 	onTrashFolder: (folder: Folder) => void;
 }
 
@@ -84,6 +85,10 @@ export function FolderMenuItems({
 			<Item onClick={() => actions.onRenameFolder(folder)}>
 				<Icon icon={Pencil} size="sm" />
 				{m.list.renameFolder}
+			</Item>
+			<Item onClick={() => actions.onMoveFolder(folder)}>
+				<Icon icon={FolderInput} size="sm" />
+				{m.list.bulk.move}
 			</Item>
 			<Separator />
 			<Item danger onClick={() => actions.onTrashFolder(folder)}>

@@ -28,6 +28,15 @@ export const folders: Handlers<"folders"> = {
 		const folder = found(state.folders, input.id, "폴더");
 		const nextName = input.name ?? folder.name;
 		const nextParent = input.parent_id === undefined ? folder.parent_id : input.parent_id;
+		if (nextParent !== null) {
+			let cursor: string | null = nextParent;
+			while (cursor !== null) {
+				if (cursor === folder.id) {
+					throw new AdminClientError("BAD_REQUEST", "폴더를 자기 자신이나 하위 폴더로 옮길 수 없다");
+				}
+				cursor = state.folders.find((item) => item.id === cursor)?.parent_id ?? null;
+			}
+		}
 		const duplicate = state.folders.some(
 			(item) =>
 				item.id !== folder.id && item.scope === folder.scope && item.parent_id === nextParent && item.name === nextName,
