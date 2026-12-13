@@ -6,6 +6,7 @@ import { DemoConversation } from "../stories/demo.tsx";
 import { ChatAttachment, ChatItem, ChatMarker, ChatMessage, ChatThread } from "./chat-thread.tsx";
 
 const meta = {
+	title: "Patterns/ChatThread",
 	tags: ["autodocs"],
 	component: ChatMessage,
 	subcomponents: { ChatThread, ChatItem, ChatMarker, ChatAttachment },

@@ -1,7 +1,7 @@
 import { Plus } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { Chip, Icon } from "../foundation.ts";
-import { focusRing } from "../lib/utils.ts";
+import { fieldGroupFocus, focusRing } from "../lib/utils.ts";
 
 // 화면 몇 곳에서 쓰는 작은 컨트롤: 앞글이 붙은 입력칸(주소), 칩이 모이는 칸(태그), 켜고 끄는 머리 줄 버튼(글 설정).
 
@@ -16,7 +16,7 @@ export function PrefixInput({ prefix, ...props }: PrefixInputProps) {
 	return (
 		<div
 			data-slot="prefix-input"
-			className="flex h-9 w-full min-w-0 items-center gap-1.5 rounded-lg bg-field px-3 text-type-body transition-colors hover:not-has-focus-visible:bg-field-hover has-focus-visible:outline-2 has-focus-visible:outline-focus has-focus-visible:outline-solid has-focus-visible:outline-offset-2"
+			className={`flex h-9 w-full min-w-0 items-center gap-1.5 rounded-lg border border-transparent bg-field px-3 text-type-body transition-colors hover:not-has-focus-visible:bg-field-hover ${fieldGroupFocus}`}
 		>
 			<span aria-hidden="true" className="flex-none text-muted">
 				{prefix}

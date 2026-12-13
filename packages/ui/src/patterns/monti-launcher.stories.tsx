@@ -4,13 +4,14 @@ import { MontiLauncher } from "./monti-launcher.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
 const meta = {
+	title: "Patterns/MontiLauncher",
 	tags: ["autodocs"],
 	component: MontiLauncher,
 	args: { state: "idle", active: false, size: "md", onClick: fn() },
 	argTypes: {
 		state: {
 			control: "select",
-			options: ["idle", "thinking", "writing", "waiting", "blocked", "suggestion", "accept", "published"],
+			options: ["idle", "working", "result", "done", "problem"],
 		},
 		badgeCount: { control: { type: "number", min: 0 } },
 		size: { control: "inline-radio", options: ["sm", "md", "lg"] },
@@ -49,6 +50,6 @@ export const WithTooltip: Story = {
 	),
 };
 
-export const Waiting: Story = { name: "승인 기다림", args: { state: "waiting", badgeCount: 2 } };
-export const Open: Story = { name: "패널 열림", args: { active: true, state: "thinking" } };
+export const Result: Story = { name: "결과 도착", args: { state: "result", badgeCount: 2 } };
+export const Working: Story = { name: "작업 중", args: { active: true, state: "working" } };
 export const Labelled: Story = { name: "글자와 단축키", args: { label: "Monti", shortcut: ["⌘", "J"] } };

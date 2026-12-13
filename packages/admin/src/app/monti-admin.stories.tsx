@@ -21,7 +21,7 @@ export const AppShell: Story = {
 	name: "앱 껍데기 · 사이드바 토글",
 	args: { hash: "#/c/posts" },
 	play: async ({ canvas, canvasElement, userEvent }) => {
-		await waitFor(() => expect(canvas.getByText("글 목록")).toBeVisible());
+		await waitFor(() => expect(canvas.getByRole("heading", { name: /^글/ })).toBeVisible());
 		const collapse = canvas.getByRole("button", { name: "사이드바 접기" });
 		await userEvent.click(collapse);
 		await waitFor(() => expect(canvasElement.querySelector('[data-slot="sidebar"]')).toBeNull());

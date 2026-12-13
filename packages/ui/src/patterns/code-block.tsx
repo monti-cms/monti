@@ -32,7 +32,7 @@ export function CodeBlock({ variant = "default", size = "default", children }: C
 			data-slot="code-block"
 			data-variant={variant}
 			data-size={size}
-			className={`group/code-block relative flex w-full min-w-0 flex-col overflow-hidden rounded-lg border text-type-control has-[>[data-slot=code-block-content]:focus-visible]:outline-2 has-[>[data-slot=code-block-content]:focus-visible]:outline-focus has-[>[data-slot=code-block-content]:focus-visible]:outline-solid has-[>[data-slot=code-block-content]:focus-visible]:outline-offset-2 data-[size=sm]:text-type-caption ${BLOCK[variant]}`}
+			className={`group/code-block relative flex w-full min-w-0 flex-col overflow-hidden rounded-lg border text-type-control has-[>[data-slot=code-block-content]:focus-visible]:border-focus has-[>[data-slot=code-block-content]:focus-visible]:ring-3 has-[>[data-slot=code-block-content]:focus-visible]:ring-focus/16 data-[size=sm]:text-type-caption dark:has-[>[data-slot=code-block-content]:focus-visible]:ring-focus/24 ${BLOCK[variant]}`}
 		>
 			{typeof children === "string" ? (
 				<>

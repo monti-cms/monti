@@ -8,12 +8,15 @@ import { createFixtureStore, type Handlers, type Step } from "./memory/store.ts"
 // 서버 없이 화면을 돌리는 메모리 어댑터: 고른 시나리오의 픽스처를 한 벌 복사해 쥐고, `AdminClient`의 작업을 그 위에서 푼다.
 // 시나리오의 원본(`fixturesOf`)은 고치지 않는다. 응답 지연(`delayMs`)과 일부러 낼 오류(`failOn`)를 고를 수 있다.
 
+/** 작업 실패 설정: 고정 오류 코드·객체이거나, 입력을 보고 호출마다 실패 여부를 결정하는 함수. */
+type FailRule = AdminErrorCode | AdminClientError | ((input: unknown) => AdminErrorCode | AdminClientError | undefined);
+
 export interface MemoryClientOptions {
 	scenario?: Scenario;
-	/** 모든 작업의 응답을 이만큼(ms) 늦춘다. 0이면 바로 답한다. */
-	delayMs?: number;
-	/** 이 작업들은 상태를 바꾸지 않고 이 오류로 실패한다. 코드만 주면 그 코드의 `AdminClientError`다. */
-	failOn?: Partial<Record<AdminOperationKey, AdminErrorCode | AdminClientError>>;
+	/** 모든 작업 또는 작업별 응답 지연(ms). 0이면 바로 답한다. */
+	delayMs?: number | Partial<Record<AdminOperationKey, number>>;
+	/** 이 작업들은 상태를 바꾸지 않고 지정한 오류로 실패한다. */
+	failOn?: Partial<Record<AdminOperationKey, FailRule>>;
 }
 
 /** 메모리 클라이언트: `AdminClient` 구현과 메모리 저장소 스냅샷 조회/구독 도우미. */
@@ -27,6 +30,16 @@ type AnyHandler = (state: Fixtures, ...args: unknown[]) => Step<unknown>;
 
 /** 네트워크 지연 흉내. */
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+function delayOf(delayMs: MemoryClientOptions["delayMs"], key: AdminOperationKey): number {
+	if (typeof delayMs === "number") return delayMs;
+	return delayMs?.[key] ?? 0;
+}
+
+function resolveFailure(rule: FailRule | undefined, args: unknown[]): AdminErrorCode | AdminClientError | undefined {
+	if (typeof rule === "function") return rule(args[0]);
+	return rule;
+}
 
 export function createMemoryClient(options: MemoryClientOptions = {}): MemoryClient {
 	const store = createFixtureStore(structuredClone(fixturesOf(options.scenario ?? "default")));
@@ -43,8 +56,9 @@ export function createMemoryClient(options: MemoryClientOptions = {}): MemoryCli
 		session: sessionHandlers(),
 	};
 	const run = async (key: AdminOperationKey, handler: AnyHandler, args: unknown[]) => {
-		if ((options.delayMs ?? 0) > 0) await wait(options.delayMs ?? 0);
-		const failure = options.failOn?.[key];
+		const ms = delayOf(options.delayMs, key);
+		if (ms > 0) await wait(ms);
+		const failure = resolveFailure(options.failOn?.[key], args);
 		if (failure instanceof AdminClientError) throw failure;
 		if (failure !== undefined) throw new AdminClientError(failure, `${key} 작업을 일부러 실패시켰다`);
 		const step = handler(store.getSnapshot(), ...args);

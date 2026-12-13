@@ -37,10 +37,11 @@ export function elapsed(ms: number, language: string): string {
 	return new Intl.RelativeTimeFormat(language, { numeric: "always" }).format(-Math.floor(ms / step.ms), step.unit);
 }
 
-/** 언어 코드를 그 언어로 적은 이름으로(`ko` → `한국어`). 브라우저가 모르는 코드면 `display`. */
+/** 언어 코드를 그 언어로 적은 이름으로(`ko` → `한국어`, 첫 글자 대문자). 브라우저가 모르는 코드면 `display`. */
 export function localeName(code: string, display: string): string {
 	try {
-		return new Intl.DisplayNames([code], { type: "language" }).of(code) ?? code;
+		const raw = new Intl.DisplayNames([code], { type: "language" }).of(code) ?? code;
+		return raw.length > 0 ? raw.charAt(0).toLocaleUpperCase(code) + raw.slice(1) : raw;
 	} catch {
 		return display;
 	}

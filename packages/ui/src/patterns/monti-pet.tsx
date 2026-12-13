@@ -4,7 +4,7 @@ import { focusRing } from "../lib/utils.ts";
 
 export interface MontiPetProps
 	extends Omit<ComponentProps<"button">, "className" | "style" | "children" | "type" | "onClick"> {
-	/** 몸 전체의 움직임: 쉬는 중 `idle`, 답을 만드는 중 `thinking`, 승인을 기다리는 중 `waiting` 등. */
+	/** 몸 전체의 움직임: 대기 `idle`, 작업 중 `working`, 결과 도착 `result`, 완료 `done`, 문제 `problem`. */
 	state?: MontiMotionState;
 	/** 화면 읽기 프로그램에 읽힐 이름. */
 	ariaLabel?: string;
@@ -33,7 +33,7 @@ export function MontiPet({ state = "idle", ariaLabel = "Monti AI 열기", badgeC
 			{count === undefined ? null : (
 				<span
 					data-slot="monti-pet-badge"
-					className="absolute end-0 top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 font-sans font-semibold text-on-primary text-type-caption tabular-nums leading-none ring-2 ring-surface-0"
+					className="absolute end-0 top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-eye px-1.5 font-sans font-semibold text-on-brand text-type-caption tabular-nums leading-none ring-2 ring-surface-1"
 				>
 					{count > 99 ? "99+" : count}
 				</span>

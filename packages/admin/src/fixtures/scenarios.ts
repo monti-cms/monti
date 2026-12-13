@@ -102,17 +102,9 @@ function schemaOf(locales: string[]): Schema {
 					summary: { type: "text", label: "요약" },
 					cover: { type: "media", label: "대표 이미지" },
 					tags: { type: "relation", to: "tags", many: true, label: "태그" },
-					author: { type: "relation", to: "people", label: "글쓴이" },
 				},
 			},
 			tags: { label: "태그", fields: { name: { type: "text", label: "이름", required: true } } },
-			people: {
-				label: "사람",
-				fields: {
-					name: { type: "text", label: "이름", required: true },
-					role: { type: "select", label: "역할", options: ["editor", "writer"] },
-				},
-			},
 		},
 	};
 }
@@ -190,18 +182,17 @@ const POST_TITLES = [
 		"번역 언어 더하기",
 		"발행과 되돌리기",
 	],
-	...["태그로 묶기", "글쓴이 소개", "검색이 찾는 곳", "사이트 이름 바꾸기", "API 키 넣기", "휴지통에서 되살리기"],
+	...["태그로 묶기", "블로그 소개", "검색이 찾는 곳", "사이트 이름 바꾸기", "API 키 넣기", "휴지통에서 되살리기"],
 	...["본문 블록 둘러보기", "코드 블록 쓰기", "표 넣기", "각주 달기", "그림과 캡션", "인용과 구분선"],
 	...["초안과 발행본", "바뀐 글 다시 발행하기", "언어별 주소", "여러 글 옮기기", "템플릿으로 시작하기", "빠른 길잡이"],
 	...["자주 묻는 것", "다음 판에서 바뀌는 것"],
 ];
 const TAGS = ["안내", "소식", "리뷰", "기술", "디자인", "번역", "사진", "메모"];
-const PEOPLE = ["김하늘", "이도윤", "박서연", "최민준", "정유나", "Alex Kim"];
 const STATES = ["draft", "published", "changed", "published"] as const;
 
-/** 태그 8개와 사람 6개(n 2001부터). */
-function tagsAndPeople(second: string): Entry[] {
-	const tags = TAGS.map((name, index) =>
+/** 태그 8개(n 2001부터). */
+function tagEntries(second: string): Entry[] {
+	return TAGS.map((name, index) =>
 		entry({
 			n: 2001 + index,
 			collection: "tags",
@@ -211,21 +202,9 @@ function tagsAndPeople(second: string): Entry[] {
 			fields: { name },
 		}),
 	);
-	const people = PEOPLE.map((name, index) =>
-		entry({
-			n: 2101 + index,
-			collection: "people",
-			age: 300 + index * 11,
-			slug: `person-${index + 1}`,
-			locales: { ko: index === 5 ? "draft" : "published" },
-			fields: { name, role: index < 2 ? "editor" : "writer" },
-		}),
-	);
-	return [...tags, ...people];
 }
 
 const tagId = (index: number) => idOf(1, 2001 + (index % TAGS.length));
-const personId = (index: number) => idOf(1, 2101 + (index % PEOPLE.length));
 
 function defaultFixtures(): Fixtures {
 	const folders = [
@@ -268,9 +247,13 @@ function defaultFixtures(): Fixtures {
 			fields: {
 				title,
 				summary: index === 0 ? "" : index % 2 === 0 ? `${title}에 대한 짧은 요약` : "",
-				cover: index < 4 ? files[index].id : null,
+				cover:
+					index < 4
+						? files[index].id
+						: index === 10 || index === 12 || index === 15 || index === 18
+							? files[(index - 10) % 4].id
+							: null,
 				tags: [tagId(index), tagId(index + 3)],
-				author: personId(index),
 			},
 		});
 	});
@@ -294,7 +277,7 @@ function defaultFixtures(): Fixtures {
 		siteRules: RULES,
 		admin: { id: idOf(9, 1), email: "admin@example.dev" },
 		schema: schemaOf(DEFAULT_LOCALES),
-		entries: [...posts, ...tagsAndPeople("en")],
+		entries: [...posts, ...tagEntries("en")],
 		folders,
 		media: files,
 		trash: [
@@ -366,7 +349,6 @@ function extremeFixtures(): Fixtures {
 			fields: {
 				title: index === 0 ? longTitle : index === 1 ? "" : `${POST_TITLES[index % POST_TITLES.length]} ${index + 1}`,
 				tags: [tagId(index)],
-				author: personId(index),
 			},
 		}),
 	);
@@ -376,7 +358,7 @@ function extremeFixtures(): Fixtures {
 		siteRules: { voice: "아주 긴 규칙입니다. ".repeat(30), localeInUrl: "always" },
 		admin: { id: idOf(9, 1), email: "a-very-long-administrator-address@example-company-domain.dev" },
 		schema: schemaOf(EXTREME_LOCALES),
-		entries: [...posts, ...tagsAndPeople("en")],
+		entries: [...posts, ...tagEntries("en")],
 		folders,
 		media: [
 			media(1, longName, "image/png", 48_200_000, 3),

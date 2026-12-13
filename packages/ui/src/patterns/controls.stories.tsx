@@ -5,6 +5,7 @@ import { Field, Icon, Menu, MenuItem } from "../foundation.ts";
 import { PrefixInput, TagField, TagFieldAdd, ToggleButton } from "./controls.tsx";
 
 const meta = {
+	title: "Patterns/Controls",
 	component: PrefixInput,
 	args: { prefix: "/posts/", defaultValue: "why-i-rebuilt", "aria-label": "주소" },
 } satisfies Meta<typeof PrefixInput>;

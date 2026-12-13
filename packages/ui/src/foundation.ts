@@ -3,13 +3,21 @@
 export { Button, type ButtonProps, type ButtonVariant, type ControlSize } from "./components/ui/button.tsx";
 export { Card, type CardProps, type DepthLevel } from "./components/ui/card.tsx";
 export { Checkbox, type CheckboxProps } from "./components/ui/checkbox.tsx";
+export {
+	ContextMenu,
+	ContextMenuItem,
+	type ContextMenuItemProps,
+	type ContextMenuProps,
+	ContextMenuSeparator,
+} from "./components/ui/context-menu.tsx";
 export { Menu, MenuItem, type MenuItemProps, type MenuProps, MenuSeparator } from "./components/ui/dropdown-menu.tsx";
 export { Field, type FieldProps } from "./components/ui/field.tsx";
 export { type FieldSize, Input, type InputProps } from "./components/ui/input.tsx";
 export { Kbd } from "./components/ui/kbd.tsx";
-export { Popover, type PopoverProps } from "./components/ui/popover.tsx";
+export { Popover, PopoverItem, type PopoverItemProps, type PopoverProps } from "./components/ui/popover.tsx";
 export { ProgressBar, type ProgressBarProps } from "./components/ui/progress.tsx";
 export { Radio, RadioGroup, type RadioProps } from "./components/ui/radio-group.tsx";
+export { ScrollArea, type ScrollAreaProps } from "./components/ui/scroll-area.tsx";
 export { Select, type SelectOption, type SelectProps } from "./components/ui/select.tsx";
 export { Switch, type SwitchProps } from "./components/ui/switch.tsx";
 export {
@@ -28,7 +36,7 @@ export {
 } from "./components/ui/table.tsx";
 export { Tab, TabList, TabPanel, type TabProps, Tabs } from "./components/ui/tabs.tsx";
 export { Textarea, type TextareaProps } from "./components/ui/textarea.tsx";
-export { AiMark, AiText } from "./primitives/ai.tsx";
+export { AiText } from "./primitives/ai.tsx";
 export { type BrandSize, MontiEyes, type MontiEyesProps, MontiLogo, type MontiLogoProps } from "./primitives/brand.tsx";
 export { Chip, type ChipProps } from "./primitives/chip.tsx";
 export { Icon, type IconSize } from "./primitives/icon.tsx";
@@ -46,4 +54,4 @@ export {
 	type SegmentedOption,
 } from "./primitives/segmented-control.tsx";
 export { SplitButton, type SplitButtonProps } from "./primitives/split-button.tsx";
-export { type PublishStatus, StatusDot, type StatusDotProps } from "./primitives/status-dot.tsx";
+export { type PublishStatus, StatusDot, type StatusDotProps, type StatusDotValue } from "./primitives/status-dot.tsx";

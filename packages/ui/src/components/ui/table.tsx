@@ -1,12 +1,4 @@
-import {
-	type ComponentProps,
-	type CSSProperties,
-	type DragEvent,
-	type KeyboardEvent,
-	type PointerEvent,
-	useRef,
-	useState,
-} from "react";
+import { type ComponentProps, type DragEvent, type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
 
 // shadcn/ui(base-nova) table. 짜임(감싸는 칸 · thead · tbody · tfoot · tr · th · td · caption)은 그대로 두고 색과 칸 크기만 Monti로 옮긴다.
@@ -18,14 +10,10 @@ type Locked<T extends keyof React.JSX.IntrinsicElements> = Omit<ComponentProps<T
 export interface TableProps extends Locked<"table"> {
 	/** 열 너비 계산 방식. `"fixed"`는 표 전체 폭 100% 안에서 비율(`widthPercent`)대로 열을 나눈다. */
 	layout?: "auto" | "fixed";
-	/** 고정 폭(`compact`) 열들이 차지하는 합계 너비(px). 나머지 폭을 `widthPercent` 열들이 100%로 나눠 갖는다. */
-	fixedColumnsWidth?: number;
 }
 
 /** 표. */
-export function Table({ layout = "auto", fixedColumnsWidth, ...props }: TableProps) {
-	const style =
-		fixedColumnsWidth === undefined ? undefined : ({ "--table-fixed-px": `${fixedColumnsWidth}px` } as CSSProperties);
+export function Table({ layout = "auto", ...props }: TableProps) {
 	return (
 		<div
 			data-slot="table-container"
@@ -34,8 +22,10 @@ export function Table({ layout = "auto", fixedColumnsWidth, ...props }: TablePro
 			<table
 				data-slot="table"
 				data-layout={layout}
-				style={style}
-				className={cn("w-full caption-bottom font-sans text-ink text-type-body", layout === "fixed" && "table-fixed")}
+				className={cn(
+					"w-full caption-bottom border-separate border-spacing-0 font-sans text-ink text-type-menu",
+					layout === "fixed" && "table-fixed",
+				)}
 				{...props}
 			/>
 		</div>
@@ -46,14 +36,20 @@ export function TableHeader(props: Locked<"thead">) {
 	return (
 		<thead
 			data-slot="table-header"
-			className="sticky top-0 z-10 bg-surface-0 [&_tr]:border-border [&_tr]:border-b"
+			className="sticky top-0 z-10 bg-surface-1 [&_th]:border-divider [&_th]:border-b [&_th]:bg-surface-1"
 			{...props}
 		/>
 	);
 }
 
 export function TableBody(props: Locked<"tbody">) {
-	return <tbody data-slot="table-body" className="[&_tr:last-child]:border-0" {...props} />;
+	return (
+		<tbody
+			data-slot="table-body"
+			className="transition-opacity duration-150 aria-busy:opacity-60 [&>tr:not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):hover>td]:bg-hover [&>tr:nth-child(even):not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):not(:hover)>td]:bg-ink/[0.032] dark:[&>tr:nth-child(even):not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):not(:hover)>td]:bg-ink/[0.018] [&>tr[data-drop-target]>td]:bg-selected [&>tr[data-popup-open]>td]:bg-selected [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:bg-selected"
+			{...props}
+		/>
+	);
 }
 
 export function TableFooter(props: Locked<"tfoot">) {
@@ -69,15 +65,26 @@ export function TableFooter(props: Locked<"tfoot">) {
 export interface TableRowProps extends Locked<"tr"> {
 	/** 고른 줄. `data-state="selected"`를 달고 selected 채움을 깐다. */
 	selected?: boolean;
+	/** 드래그한 항목을 내려놓을 수 있는 대상 줄 강조. */
+	dropTarget?: boolean;
+	/** 현재 드래그 중인 원본 줄을 흐리게 표시한다. */
+	dragging?: boolean;
+	/** 줄 전체를 눌러 열 수 있을 때 포인터 커서를 켠다. */
+	interactive?: boolean;
 }
 
-/** 표의 한 줄. 본문(tbody) 줄만 가리키면 hover 채움이 깔리고, 머리·바닥 줄은 그대로다. */
-export function TableRow({ selected, ...props }: TableRowProps) {
+/** 표의 한 줄. Finder 목록처럼 가로선 없이 둥근 알약 채움(번갈아 옅은 줄 · hover · selected)으로 구분한다. */
+export function TableRow({ selected, dropTarget, dragging, interactive, ...props }: TableRowProps) {
 	return (
 		<tr
 			data-slot="table-row"
 			data-state={selected ? "selected" : undefined}
-			className="border-divider border-b transition-colors in-data-[slot=table-body]:hover:bg-hover data-[state=selected]:bg-selected"
+			data-drop-target={dropTarget || undefined}
+			data-dragging={dragging || undefined}
+			className={cn(
+				"group/row data-[dragging]:opacity-40 [&[data-drop-target]>td]:bg-selected",
+				interactive && "cursor-pointer",
+			)}
 			{...props}
 		/>
 	);
@@ -94,7 +101,7 @@ interface CellLayout {
 
 const cell = ({ align, compact, grow }: CellLayout) =>
 	cn(
-		"whitespace-nowrap px-1.5 align-middle first:ps-3 last:pe-3",
+		"whitespace-nowrap px-2 align-middle first:ps-3 last:pe-3",
 		align === "end" ? "text-end" : "text-start",
 		compact && "w-px in-data-[layout=fixed]:w-11",
 		grow && "in-data-[layout=auto]:w-full in-data-[layout=auto]:max-w-0",
@@ -103,8 +110,14 @@ const cell = ({ align, compact, grow }: CellLayout) =>
 const RESIZE_STEP = 16;
 
 export interface TableHeadProps extends Omit<Locked<"th">, "align" | "width">, CellLayout {
+	/** 필터·정렬 버튼이 들어가는 머리 칸. 음수 마진 없이 본문 셀과 글자 시작선을 맞추고 hover/focus 잘림을 막는다. */
+	interactive?: boolean;
 	/** `layout="fixed"` 표에서 고정 칸을 뺀 나머지 폭 가운데 이 열이 차지할 비율(0–100). */
 	widthPercent?: number;
+	/** TanStack Table `header.getResizeHandler()`처럼 외부 리사이즈 엔진을 바로 연결할 때. */
+	resizeHandler?: (event: unknown) => void;
+	/** 외부 리사이즈 엔진에서 지금 끌고 있는지. */
+	resizing?: boolean;
 	/** 오른쪽 경계선 끌기를 시작할 때 호출된다(시작 비율 스냅샷용). */
 	onResizeStart?: () => void;
 	/** 오른쪽 경계선을 끌어 인접 열과 폭을 나눠 가질 때 호출된다(`deltaPx`, `startWidth`, `nextStartWidth`). */
@@ -125,7 +138,10 @@ export function TableHead({
 	align,
 	compact,
 	grow,
+	interactive,
 	widthPercent,
+	resizeHandler,
+	resizing: externalResizing,
 	onResizeStart,
 	onResize,
 	onResetWidth,
@@ -138,7 +154,8 @@ export function TableHead({
 	...props
 }: TableHeadProps) {
 	const headRef = useRef<HTMLTableCellElement>(null);
-	const [resizing, setResizing] = useState(false);
+	const [internalResizing, setInternalResizing] = useState(false);
+	const resizing = externalResizing ?? internalResizing;
 
 	const measurePair = () => {
 		const startWidth = headRef.current?.getBoundingClientRect().width ?? 120;
@@ -153,12 +170,18 @@ export function TableHead({
 		const startX = event.clientX;
 		const { startWidth, nextStartWidth } = measurePair();
 		onResizeStart?.();
-		setResizing(true);
+		setInternalResizing(true);
+		const prevCursor = document.body.style.cursor;
+		const prevUserSelect = document.body.style.userSelect;
+		document.body.style.cursor = "col-resize";
+		document.body.style.userSelect = "none";
 		const onMove = (moveEvent: globalThis.PointerEvent) => {
 			onResize(moveEvent.clientX - startX, startWidth, nextStartWidth);
 		};
 		const onUp = () => {
-			setResizing(false);
+			setInternalResizing(false);
+			document.body.style.cursor = prevCursor;
+			document.body.style.userSelect = prevUserSelect;
 			window.removeEventListener("pointermove", onMove);
 			window.removeEventListener("pointerup", onUp);
 			window.removeEventListener("pointercancel", onUp);
@@ -189,10 +212,7 @@ export function TableHead({
 		onDragStart?.(event);
 	};
 
-	const widthStyle =
-		widthPercent === undefined
-			? undefined
-			: { width: `calc((100% - var(--table-fixed-px, 0px)) * ${widthPercent / 100})` };
+	const widthStyle = widthPercent === undefined ? undefined : { width: `${widthPercent}%` };
 
 	return (
 		<th
@@ -205,6 +225,7 @@ export function TableHead({
 			onDragStart={handleDragStart}
 			className={cn(
 				cell({ align, compact, grow }),
+				interactive && "px-0 first:ps-1 last:pe-1",
 				"relative h-10 font-medium text-label text-type-label",
 				reorderable && "cursor-grab select-none active:cursor-grabbing",
 				dragging && "opacity-50",
@@ -213,15 +234,17 @@ export function TableHead({
 			)}
 			{...props}
 		>
-			{compact ? children : <span className="block truncate">{children}</span>}
-			{onResize ? (
+			{compact || interactive ? children : <span className="block truncate">{children}</span>}
+			{onResize || resizeHandler ? (
 				<button
 					type="button"
 					data-slot="table-resize-handle"
 					data-resizing={resizing || undefined}
 					aria-label={resizeLabel}
 					draggable={false}
-					onPointerDown={startResize}
+					onPointerDown={resizeHandler ? undefined : startResize}
+					onMouseDown={resizeHandler ? (event) => resizeHandler(event) : undefined}
+					onTouchStart={resizeHandler ? (event) => resizeHandler(event) : undefined}
 					onKeyDown={resizeByKey}
 					onDoubleClick={(event) => {
 						event.stopPropagation();
@@ -231,7 +254,7 @@ export function TableHead({
 					onDragStart={(event) => event.preventDefault()}
 					className={cn(
 						focusRing,
-						"group/resize absolute inset-y-0 end-0 z-10 flex w-2.5 cursor-col-resize touch-none select-none items-center justify-center bg-transparent p-0",
+						"group/resize absolute inset-y-0 end-0 z-10 flex w-6 cursor-col-resize touch-none select-none items-center justify-end bg-transparent p-0 pe-1",
 					)}
 				>
 					<span
@@ -252,7 +275,7 @@ export function TableCell({ align, compact, grow, ...props }: TableCellProps) {
 			data-slot="table-cell"
 			className={cn(
 				cell({ align, compact, grow }),
-				"h-10",
+				"h-10 first:rounded-s-lg last:rounded-e-lg",
 				!compact && "in-data-[layout=fixed]:truncate",
 				grow && "truncate",
 			)}

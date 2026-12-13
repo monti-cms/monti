@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Card } from "./card.tsx";
 
 const meta = {
+	title: "Components/Card",
 	component: Card,
 	args: { level: 1, children: "카드 내용" },
 } satisfies Meta<typeof Card>;

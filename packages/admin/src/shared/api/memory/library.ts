@@ -10,22 +10,41 @@ import { found, type Handlers, paged, replaced } from "./store.ts";
 export const folders: Handlers<"folders"> = {
 	list: (state, input) => ({ out: state.folders.filter((folder) => folder.scope === input.scope) }),
 	create: (state, input) => {
+		const parentId = input.parent_id ?? null;
+		const duplicate = state.folders.some(
+			(item) => item.scope === input.scope && item.parent_id === parentId && item.name === input.name,
+		);
+		if (duplicate) throw new AdminClientError("CONFLICT", `같은 이름의 폴더가 이미 있다: ${input.name}`);
 		const folder: Folder = {
 			id: crypto.randomUUID(),
 			scope: input.scope,
 			name: input.name,
-			parent_id: input.parent_id ?? null,
+			parent_id: parentId,
 			created_at: new Date(),
 		};
 		return { out: folder, next: { ...state, folders: [...state.folders, folder] } };
 	},
 	update: (state, input) => {
 		const folder = found(state.folders, input.id, "폴더");
-		const next = {
-			...folder,
-			name: input.name ?? folder.name,
-			parent_id: input.parent_id === undefined ? folder.parent_id : input.parent_id,
-		};
+		const nextName = input.name ?? folder.name;
+		const nextParent = input.parent_id === undefined ? folder.parent_id : input.parent_id;
+		if (nextParent !== null) {
+			const visited = new Set<string>([folder.id]);
+			let cursor: string | null = nextParent;
+			while (cursor !== null) {
+				if (visited.has(cursor)) {
+					throw new AdminClientError("BAD_REQUEST", "폴더를 자기 자신이나 하위 폴더로 옮길 수 없다");
+				}
+				visited.add(cursor);
+				cursor = state.folders.find((item) => item.id === cursor)?.parent_id ?? null;
+			}
+		}
+		const duplicate = state.folders.some(
+			(item) =>
+				item.id !== folder.id && item.scope === folder.scope && item.parent_id === nextParent && item.name === nextName,
+		);
+		if (duplicate) throw new AdminClientError("CONFLICT", `같은 이름의 폴더가 이미 있다: ${nextName}`);
+		const next = { ...folder, name: nextName, parent_id: nextParent };
 		return { out: next, next: { ...state, folders: replaced(state.folders, input.id, () => next) } };
 	},
 };

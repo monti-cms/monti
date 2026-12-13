@@ -3,6 +3,7 @@ import { expect, fn, screen } from "storybook/test";
 import { Select } from "./select.tsx";
 
 const meta = {
+	title: "Components/Select",
 	component: Select,
 	args: {
 		"aria-label": "주소에 언어 표시",

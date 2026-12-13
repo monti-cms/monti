@@ -6,6 +6,7 @@ import { ChatInput } from "./chat-input.tsx";
 import { ChatAttachment } from "./chat-thread.tsx";
 
 const meta = {
+	title: "Patterns/ChatInput",
 	tags: ["autodocs"],
 	component: ChatInput,
 	args: {

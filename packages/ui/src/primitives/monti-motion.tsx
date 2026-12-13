@@ -3,85 +3,64 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState, useSyncExt
 import { cn } from "../lib/utils.ts";
 import { type BrandSize, MontiEyes, MontiLogo } from "./brand.tsx";
 
-// Monti 마스코트 움직임(Lottie 22벌: 로고 전체 11 · 눈만 11). 상태마다 JSON을 그때그때 불러와 처음 묶음에는 하나도 싣지 않는다.
+// Monti 마스코트 움직임(Lottie 10벌: 로고 전체 5 · 베개 눈 5). 상태마다 JSON을 그때그때 불러와 처음 묶음에는 하나도 싣지 않는다.
 // 서버 그림 · 불러오는 동안 · 움직임 줄이기(prefers-reduced-motion: reduce)에서는 같은 자리에 멈춘 로고나 눈이 선다.
 
-export type MontiMotionState =
-	| "idle"
-	| "thinking"
-	| "writing"
-	| "waiting"
-	| "blocked"
-	| "intro"
-	| "ack"
-	| "suggestion"
-	| "accept"
-	| "discard"
-	| "published";
+export type MontiMotionState = "idle" | "working" | "result" | "done" | "problem";
 
 type Variant = "logo" | "eyes";
 type Loader = () => Promise<{ default: unknown }>;
 
-/** 되풀이하는 상태. 나머지는 한 번 놀고 마지막 장면에 멈춘다. */
+/** 되풀이하는 상태(`idle` · `working` · `problem`). `result`와 `done`은 한 번 재생 후 `onComplete`를 부른다. */
 const LOOPING: Record<MontiMotionState, boolean> = {
 	idle: true,
-	thinking: true,
-	writing: true,
-	waiting: true,
-	blocked: true,
-	intro: false,
-	ack: false,
-	suggestion: false,
-	accept: false,
-	discard: false,
-	published: false,
+	working: true,
+	result: false,
+	done: false,
+	problem: true,
 };
 
 // 번들러가 파일마다 따로 조각을 만들도록 경로를 글자 그대로 쓴다.
 const FILES: Record<Variant, Record<MontiMotionState, Loader>> = {
 	logo: {
 		idle: () => import("../assets/lottie/monti-idle.json"),
-		thinking: () => import("../assets/lottie/monti-thinking.json"),
-		writing: () => import("../assets/lottie/monti-writing.json"),
-		waiting: () => import("../assets/lottie/monti-waiting.json"),
-		blocked: () => import("../assets/lottie/monti-blocked.json"),
-		intro: () => import("../assets/lottie/monti-intro.json"),
-		ack: () => import("../assets/lottie/monti-ack.json"),
-		suggestion: () => import("../assets/lottie/monti-suggestion.json"),
-		accept: () => import("../assets/lottie/monti-accept.json"),
-		discard: () => import("../assets/lottie/monti-discard.json"),
-		published: () => import("../assets/lottie/monti-published.json"),
+		working: () => import("../assets/lottie/monti-working.json"),
+		result: () => import("../assets/lottie/monti-result.json"),
+		done: () => import("../assets/lottie/monti-done.json"),
+		problem: () => import("../assets/lottie/monti-problem.json"),
 	},
 	eyes: {
-		idle: () => import("../assets/lottie/monti-eyes-idle.json"),
-		thinking: () => import("../assets/lottie/monti-eyes-thinking.json"),
-		writing: () => import("../assets/lottie/monti-eyes-writing.json"),
-		waiting: () => import("../assets/lottie/monti-eyes-waiting.json"),
-		blocked: () => import("../assets/lottie/monti-eyes-blocked.json"),
-		intro: () => import("../assets/lottie/monti-eyes-intro.json"),
-		ack: () => import("../assets/lottie/monti-eyes-ack.json"),
-		suggestion: () => import("../assets/lottie/monti-eyes-suggestion.json"),
-		accept: () => import("../assets/lottie/monti-eyes-accept.json"),
-		discard: () => import("../assets/lottie/monti-eyes-discard.json"),
-		published: () => import("../assets/lottie/monti-eyes-published.json"),
+		idle: () => import("../assets/lottie/monti-pillow-eyes-idle.json"),
+		working: () => import("../assets/lottie/monti-pillow-eyes-working.json"),
+		result: () => import("../assets/lottie/monti-pillow-eyes-result.json"),
+		done: () => import("../assets/lottie/monti-pillow-eyes-done.json"),
+		problem: () => import("../assets/lottie/monti-pillow-eyes-problem.json"),
 	},
 };
 
-/** Lottie 원본의 Monti 몸·눈꺼풀 색(`#F53836`)을 `--monti-primary`로 바꿔 사이트 커스텀 색을 그대로 따르게 한다. */
-const LOTTIE_PRIMARY = "[&_path[fill='rgb(245,56,54)']]:fill-primary";
+/** Lottie SVG 렌더러가 255를 곱해 내림(`rgb(245,55,54)` · `rgb(33,35,42)`)하는 경우까지 포함해 몸·눈꺼풀(`#F53836`)과 연필 끝/손(`#22232B`)을 브랜드 토큰으로 치환한다. */
+const LOTTIE_PRIMARY =
+	"[&_path[fill='rgb(245,56,54)']]:fill-brand-eye [&_path[fill='rgb(245,55,54)']]:fill-brand-eye [&_path[fill='rgb(34,35,43)']]:fill-brand-tip [&_path[fill='rgb(33,35,42)']]:fill-brand-tip";
 
 function bindPrimaryFill(host: HTMLElement) {
-	for (const path of host.querySelectorAll('path[fill="rgb(245,56,54)"], path[fill="#f53836"], path[fill="#F53836"]')) {
-		path.setAttribute("fill", "var(--monti-primary)");
+	for (const path of host.querySelectorAll(
+		'path[fill="rgb(245,56,54)"], path[fill="rgb(245,55,54)"], path[fill="#f53836"], path[fill="#F53836"]',
+	)) {
+		path.setAttribute("fill", "var(--monti-brand-eye)");
+	}
+	for (const path of host.querySelectorAll(
+		'path[fill="rgb(34,35,43)"], path[fill="rgb(33,35,42)"], path[fill="#22232b"], path[fill="#22232B"]',
+	)) {
+		path.setAttribute("fill", "var(--monti-brand-tip)");
 	}
 }
 /**
- * 움직임이 서는 정사각 틀. 로고 Lottie는 1024 정사각에 로고(너비 890)를 담으므로, 틀을 멈춘 로고 너비의 1024/890배로 잡아
- * 멈춘 로고와 움직이는 로고가 같은 크기로 겹친다. 눈 Lottie는 바탕이 비어 있어 틀이 primary 원을 깐다(MontiEyes와 같은 크기).
+ * 움직임이 서는 틀. 로고 Lottie는 1024 정사각에 로고(너비 890)를 담으므로, 틀을 멈춘 로고 너비의 1024/890배로 잡아
+ * 멈춘 로고와 움직이는 로고가 같은 크기로 겹친다. 베개 눈 Lottie는 빨간 베개 바탕까지 720×497(1.45:1) 안에 들어 있다.
  */
 const BOX: Record<Variant, Record<BrandSize, string>> = {
 	logo: { sm: "size-9.5", md: "size-13.25", lg: "size-23" },
-	eyes: { sm: "size-5", md: "size-7", lg: "size-12" },
+	eyes: { sm: "h-5 aspect-[720/497]", md: "h-7 aspect-[720/497]", lg: "h-12 aspect-[720/497]" },
 };
 
 const REDUCE = "(prefers-reduced-motion: reduce)";
@@ -142,7 +121,9 @@ function useLottie(
 					bindPrimaryFill(host);
 					setDrawn(() => load);
 				});
-				animation.addEventListener("complete", () => complete.current?.());
+				animation.addEventListener("complete", () => {
+					complete.current?.();
+				});
 			})
 			// 불러오지 못하면 멈춘 그림이 그대로 선다.
 			.catch(() => {});
@@ -156,28 +137,16 @@ function useLottie(
 	return reduced === false && drawn === load;
 }
 
-/**
- * 멈춘 눈. 눈 Lottie는 눈 경로를 원래 크기 그대로 720 정사각에 담고 MontiEyes는 600 정사각에 담으므로,
- * 600/720(83.333%)로 줄여야 움직이는 눈과 같은 크기로 겹친다. 줄어 생긴 테두리는 바깥 틀의 brand-eye 바탕이 메운다.
- */
-function StillEyes({ size }: { size: BrandSize }) {
-	return (
-		<span className="flex scale-[83.333%]">
-			<MontiEyes size={size} />
-		</span>
-	);
-}
-
 export interface MontiMotionProps {
-	/** `logo`는 마스코트 전체, `eyes`는 다홍 원 위의 두 눈. */
+	/** `logo`는 마스코트 전체, `eyes`는 다홍 베개(1.45:1) 위의 두 눈. */
 	variant?: "logo" | "eyes";
 	state: MontiMotionState;
 	size?: BrandSize;
-	/** 되풀이 여부. 없으면 상태가 정한다(idle · thinking · writing · waiting · blocked만 되풀이). */
+	/** 되풀이 여부. 없으면 상태가 정한다(`idle` · `working` · `problem`만 되풀이). */
 	loop?: boolean;
 	/** 보조 기술에 읽힐 이름. 없으면 장식으로 보고 숨긴다. */
 	label?: string;
-	/** 한 번 노는 상태가 끝났을 때. 움직임을 줄였으면 곧바로 부른다. */
+	/** 한 번 재생하는 상태(`result` · `done`)가 끝났을 때. 움직임을 줄였으면 곧바로 부른다. */
 	onComplete?: () => void;
 }
 
@@ -201,40 +170,36 @@ export function MontiMotion({
 			aria-label={label}
 			aria-hidden={label ? undefined : true}
 			className={cn(
-				"relative inline-flex flex-none items-center justify-center",
+				"relative inline-flex flex-none items-center justify-center [&>[data-monti-brand=eyes]]:size-full",
 				BOX[variant][size],
-				variant === "eyes" && "overflow-hidden rounded-full bg-primary",
 			)}
 		>
-			{drawn ? null : variant === "eyes" ? <StillEyes size={size} /> : <MontiLogo size={size} />}
+			{drawn ? null : variant === "eyes" ? <MontiEyes size={size} /> : <MontiLogo size={size} />}
 			<span ref={container} className={`absolute inset-0 ${LOTTIE_PRIMARY}`} />
 		</span>
 	);
 }
 
 export interface ThinkingIndicatorProps {
-	/** 알약 옆 글자(`생각하는 중`). 없으면 화면 읽기 프로그램에만 `생각하는 중`이 읽힌다. */
+	/** 베개 눈 옆 글자(`생각하는 중`). 없으면 화면 읽기 프로그램에만 `생각하는 중`이 읽힌다. */
 	label?: ReactNode;
 }
 
-/** AI가 답을 만드는 동안의 알약: 26×19 다홍 알약 가운데에 28×28 눈이 두리번거린다. */
+/** AI가 답을 만드는 동안의 베개 눈: 28×19 다홍 베개 위에서 작업 중 눈이 움직인다. */
 export function ThinkingIndicator({ label }: ThinkingIndicatorProps) {
 	const container = useRef<HTMLSpanElement>(null);
-	const drawn = useLottie(container, FILES.eyes.thinking, true, undefined);
+	const drawn = useLottie(container, FILES.eyes.working, true, undefined);
 	return (
 		<output
 			data-slot="thinking-indicator"
 			className="inline-flex items-center gap-1.5 font-sans text-label text-type-caption"
 		>
-			{/* 눈 Lottie의 눈꺼풀도 `--monti-primary`로 묶여 있어 사이트가 색을 바꿔도 깜빡임 경계가 생기지 않는다. */}
 			<span
 				aria-hidden="true"
-				className="relative inline-flex h-4.75 w-6.5 flex-none overflow-hidden rounded-full bg-primary"
+				className="relative inline-flex h-[19px] w-7 flex-none items-center justify-center [&>[data-monti-brand=eyes]]:size-full"
 			>
-				<span className="absolute top-1/2 left-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2">
-					{drawn ? null : <StillEyes size="md" />}
-					<span ref={container} className={`absolute inset-0 ${LOTTIE_PRIMARY}`} />
-				</span>
+				{drawn ? null : <MontiEyes size="sm" />}
+				<span ref={container} className={`absolute inset-0 ${LOTTIE_PRIMARY}`} />
 			</span>
 			{label ?? <span className="sr-only">생각하는 중</span>}
 		</output>

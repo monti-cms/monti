@@ -104,19 +104,35 @@ describe("checkAdminFence", () => {
 		});
 	});
 
-	test("AC에 없는 스토리를 임의로 추가하면 거절한다", () => {
+	test("AC 번호가 없는 회귀 스토리와 회귀 유닛 테스트는 expect가 있으면 허용하고, 빈 스토리는 거절한다", () => {
+		passes({
+			"docs/acceptance/admin/pages/list.md": LIST_AC,
+			"packages/admin/src/pages/list/model/query.test.ts": `${LIST_UNIT}
+it("회귀: 음수 쪽 번호도 1쪽으로 보정한다", () => {
+	expect(1).toBe(1);
+});
+`,
+			"packages/admin/src/pages/list/ui/list.stories.tsx": `${LIST_STORY}
+export const RegressionStory: Story = {
+	name: "회귀: 빈 화면에서도 우클릭 메뉴가 열린다",
+	play: async ({ canvas }) => {
+		await expect(canvas.getByText("불러오지 못했어요")).toBeVisible();
+	},
+};
+`,
+		});
 		fails(
 			{
 				"docs/acceptance/admin/pages/list.md": LIST_AC,
 				"packages/admin/src/pages/list/model/query.test.ts": LIST_UNIT,
 				"packages/admin/src/pages/list/ui/list.stories.tsx": `${LIST_STORY}
-export const ExtraStory: Story = {
-	name: "임의로 추가한 스토리",
+export const EmptyExtraStory: Story = {
+	name: "빈 회귀 스토리",
 	play: async () => {},
 };
 `,
 			},
-			/story name "임의로 추가한 스토리" must start with an AC number/,
+			/빈 회귀 스토리 has no expect/,
 		);
 	});
 

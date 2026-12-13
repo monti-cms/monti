@@ -3,6 +3,7 @@ import { Field } from "./field.tsx";
 import { Input } from "./input.tsx";
 
 const meta = {
+	title: "Components/Field",
 	component: Field,
 	args: { label: "사이트 이름", help: "검색 결과와 탭에 보이는 이름", children: <Input defaultValue="Monti 블로그" /> },
 	decorators: [(Story) => <div className="max-w-65">{Story()}</div>],

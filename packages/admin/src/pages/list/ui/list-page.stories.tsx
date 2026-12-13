@@ -1,0 +1,1471 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
+import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
+import type { Entry, Folder, PublicationState, Schema, Template } from "../../../data/types.ts";
+import { shortDoc } from "../../../fixtures/docs.ts";
+import type { Fixtures } from "../../../fixtures/scenarios.ts";
+import { createMemoryClient, type MemoryClient, type MemoryClientOptions } from "../../../shared/api/memory-client.ts";
+import { AdminClientProvider } from "../../../shared/api/provider.tsx";
+import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
+import { type CreateEntryRequest, ListPage, type OpenEntryRequest } from "./list-page.tsx";
+
+const BASE_TIME = Date.UTC(2026, 11, 10, 9, 0);
+
+async function waitForMenuClosed() {
+	await waitFor(() => {
+		if (within(document.body).queryByRole("menu")) throw new Error("menu closing");
+	});
+}
+
+function dragRowToFolder(source: HTMLElement, target: HTMLElement) {
+	const fromRect = source.getBoundingClientRect();
+	const toRect = target.getBoundingClientRect();
+	const startX = fromRect.left + fromRect.width / 2;
+	const startY = fromRect.top + fromRect.height / 2;
+	const endX = toRect.left + toRect.width / 2;
+	const endY = toRect.top + toRect.height / 2;
+	fireEvent.pointerDown(source, { bubbles: true, isPrimary: true, button: 0, clientX: startX, clientY: startY });
+	fireEvent.pointerMove(document, {
+		bubbles: true,
+		isPrimary: true,
+		button: 0,
+		clientX: startX,
+		clientY: startY - 10,
+	});
+	fireEvent.pointerMove(document, { bubbles: true, isPrimary: true, button: 0, clientX: endX, clientY: endY });
+	fireEvent.pointerUp(document, { bubbles: true, isPrimary: true, button: 0, clientX: endX, clientY: endY });
+}
+
+function makeBlogSchema(locales: string[]): Schema {
+	return {
+		locales,
+		collections: {
+			posts: {
+				label: "글",
+				body: true,
+				fields: {
+					title: { type: "text", label: "제목", required: true },
+					summary: { type: "text", label: "요약" },
+					cover: { type: "media", label: "대표 이미지" },
+					tags: { type: "relation", to: "tags", many: true, label: "태그" },
+					series: { type: "relation", to: "series", label: "시리즈" },
+				},
+			},
+			tags: {
+				label: "태그",
+				fields: { name: { type: "text", label: "이름", required: true } },
+			},
+			series: {
+				label: "시리즈",
+				fields: { name: { type: "text", label: "이름", required: true } },
+			},
+		},
+	};
+}
+
+function makeFolder(id: string, name: string, parentId: string | null = null): Folder {
+	return {
+		id,
+		scope: "posts",
+		name,
+		parent_id: parentId,
+		created_at: new Date(BASE_TIME),
+	};
+}
+
+function makeEntry(
+	id: string,
+	title: string,
+	options: {
+		collection?: string;
+		folderId?: string | null;
+		locales?: Record<string, PublicationState>;
+		sourceLocale?: string;
+		tags?: string[];
+		series?: string;
+		hoursAgo?: number;
+		slug?: string;
+	} = {},
+): Entry {
+	const collection = options.collection ?? "posts";
+	const sourceLocale = options.sourceLocale ?? "ko";
+	const locales = options.locales ?? { ko: "published" };
+	const at = new Date(BASE_TIME - (options.hoursAgo ?? 1) * 3_600_000);
+	const fields: Record<string, unknown> =
+		collection === "posts"
+			? {
+					title,
+					summary: title ? `${title} 요약 문장입니다.` : "",
+					tags: options.tags ?? [],
+					series: options.series ?? "",
+				}
+			: { name: title };
+	return {
+		id,
+		collection,
+		locale: sourceLocale,
+		source_locale: sourceLocale,
+		folder_id: options.folderId ?? null,
+		slug: options.slug ?? id,
+		published_at: Object.values(locales).some((st) => st !== "draft") ? at : null,
+		created_at: at,
+		updated_at: at,
+		locales,
+		fields,
+	};
+}
+
+function makeTagAndSeries(): Entry[] {
+	return [
+		makeEntry("tag-design", "디자인", { collection: "tags", locales: { ko: "published" }, hoursAgo: 1 }),
+		makeEntry("tag-dev", "개발", { collection: "tags", locales: { ko: "published" }, hoursAgo: 2 }),
+		makeEntry("tag-note", "메모", { collection: "tags", locales: { ko: "draft" }, hoursAgo: 3 }),
+		makeEntry("ser-start", "입문", { collection: "series", locales: { ko: "published" }, hoursAgo: 1 }),
+		makeEntry("ser-deep", "심화", { collection: "series", locales: { ko: "published" }, hoursAgo: 2 }),
+	];
+}
+
+function createStoryClient(
+	setup: (base: Fixtures) => Partial<Fixtures>,
+	options: MemoryClientOptions = {},
+): MemoryClient {
+	const client = createMemoryClient({ scenario: "empty", ...options });
+	client.updateSnapshot((prev) => ({
+		...prev,
+		schema: makeBlogSchema(["ko", "en", "ja", "de"]),
+		entries: [],
+		folders: [],
+		templates: [],
+		...setup(prev),
+	}));
+	return client;
+}
+
+interface StoryHarnessProps {
+	client?: MemoryClient;
+	collection?: string;
+	initialFolder?: string;
+	initialPage?: number;
+	allowSwitchCollection?: boolean;
+	onOpenEntry?: (req: OpenEntryRequest) => void;
+	onCreateEntry?: (req: CreateEntryRequest) => void;
+}
+
+function ListStoryHarness({
+	client,
+	collection = "posts",
+	initialFolder,
+	initialPage,
+	allowSwitchCollection = false,
+	onOpenEntry,
+	onCreateEntry,
+}: StoryHarnessProps) {
+	const [activeCollection, setActiveCollection] = useState(collection);
+	const [fallbackClient] = useState(() => client ?? createStoryClient(() => ({})));
+	const [queryClient] = useState(
+		() =>
+			new QueryClient({
+				defaultOptions: { queries: { retry: false, staleTime: 0 } },
+			}),
+	);
+
+	return (
+		<QueryClientProvider client={queryClient}>
+			<I18nProvider language="ko">
+				<AdminClientProvider client={client ?? fallbackClient}>
+					<div className="flex h-screen flex-col">
+						{allowSwitchCollection ? (
+							<div className="flex items-center gap-2 border-divider border-b bg-surface-1 px-4 py-2">
+								<button
+									type="button"
+									onClick={() => setActiveCollection("posts")}
+									className="rounded-md px-2 py-1 text-ink text-type-caption hover:bg-hover"
+								>
+									컬렉션:글
+								</button>
+								<button
+									type="button"
+									onClick={() => setActiveCollection("tags")}
+									className="rounded-md px-2 py-1 text-ink text-type-caption hover:bg-hover"
+								>
+									컬렉션:태그
+								</button>
+							</div>
+						) : null}
+						<div className="min-h-0 flex-1">
+							<ListPage
+								collection={activeCollection}
+								folder={initialFolder}
+								page={initialPage}
+								onOpenEntry={onOpenEntry}
+								onCreateEntry={onCreateEntry}
+							/>
+						</div>
+					</div>
+				</AdminClientProvider>
+			</I18nProvider>
+		</QueryClientProvider>
+	);
+}
+
+const meta = {
+	title: "Pages/List",
+	component: ListStoryHarness,
+	parameters: { layout: "fullscreen" },
+} satisfies Meta<typeof ListStoryHarness>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const MultilingualDefault: Story = {
+	name: "ADM-LST-1 다국어 사이트 기본 목록에서 스키마 열과 폴더 행, 언어 선택기, 바닥글 범위를 표시한다",
+	render: () => {
+		localStorage.clear();
+		const entries: Entry[] = [
+			...makeTagAndSeries(),
+			...Array.from({ length: 9 }, (_, i) =>
+				makeEntry(`p-${i + 1}`, `블로그 글 ${i + 1}`, {
+					locales: { ko: i % 2 === 0 ? "published" : "draft", en: "draft" },
+					tags: ["tag-design"],
+					series: "ser-start",
+					hoursAgo: i + 1,
+				}),
+			),
+			makeEntry("p-10", "", { locales: { ko: "draft" }, hoursAgo: 10 }),
+		];
+		const client = createStoryClient(() => ({
+			folders: [makeFolder("f-guide", "안내"), makeFolder("f-news", "소식")],
+			entries,
+		}));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		const heading = await canvas.findByRole("heading", { name: /^글/ });
+		// ADM-LST-1.1
+		expect(heading).toBeVisible();
+		// ADM-LST-1.1
+		expect(canvas.getByText("10편")).toBeVisible();
+		// ADM-LST-1.1
+		expect(canvas.getByRole("button", { name: "콘텐츠 언어" })).toHaveTextContent("한국어");
+
+		const guideRow = canvas.getByRole("link", { name: "안내" }).closest("tr");
+		const newsRow = canvas.getByRole("link", { name: "소식" }).closest("tr");
+		// ADM-LST-1.2
+		expect(guideRow).not.toBeNull();
+		// ADM-LST-1.2
+		expect(newsRow).not.toBeNull();
+		// ADM-LST-1.2
+		expect(within(guideRow as HTMLElement).queryByRole("checkbox")).toBeNull();
+
+		const headers = canvas.getAllByRole("columnheader").map((el) => el.textContent?.trim() ?? "");
+		// ADM-LST-1.3
+		expect(headers.filter(Boolean)).toEqual(["상태", "제목", "태그", "시리즈", "수정일"]);
+		// ADM-LST-1.3
+		expect(headers.some((h) => h.includes("언어"))).toBe(false);
+		// ADM-LST-1.3
+		expect(canvas.getByRole("link", { name: "제목 없음" })).toBeVisible();
+
+		// ADM-LST-1.4
+		expect(canvas.getByText("1–10 / 10편")).toBeVisible();
+	},
+};
+
+export const SingleLocaleTags: Story = {
+	name: "ADM-LST-2 단일 언어 사이트의 짧은 컬렉션에서는 스키마에 맞는 열을 세우고 언어 선택기와 미번역 필터를 숨긴다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			schema: makeBlogSchema(["ko"]),
+			entries: Array.from({ length: 8 }, (_, i) =>
+				makeEntry(`tag-${i + 1}`, `태그 ${i + 1}`, {
+					collection: "tags",
+					locales: { ko: "published" },
+					hoursAgo: i + 1,
+				}),
+			),
+		}));
+		return <ListStoryHarness client={client} collection="tags" />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "태그 1" });
+		const headers = canvas.getAllByRole("columnheader").map((el) => el.textContent?.trim() ?? "");
+		// ADM-LST-2.1
+		expect(headers.filter(Boolean)).toEqual(["상태", "이름", "주소", "수정일"]);
+
+		// ADM-LST-2.2
+		expect(canvas.queryByRole("button", { name: "콘텐츠 언어" })).toBeNull();
+		await userEvent.click(canvas.getByRole("button", { name: "상태" }));
+		await waitFor(() => {
+			// ADM-LST-2.2
+			expect(within(document.body).getByRole("button", { name: "초안" })).toBeVisible();
+		});
+		// ADM-LST-2.2
+		expect(within(document.body).queryByRole("button", { name: "미번역" })).toBeNull();
+		await userEvent.keyboard("{Escape}");
+	},
+};
+
+export const LocaleSwitchAndUntranslated: Story = {
+	name: "ADM-LST-3 언어를 바꾸면 해당 언어 기준 목록으로 전환하고 번역이 없는 글은 미번역으로 구분한다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			schema: makeBlogSchema(["ko", "en"]),
+			entries: [
+				...makeTagAndSeries(),
+				makeEntry("p-pub", "영문 발행 글", { locales: { ko: "published", en: "published" }, hoursAgo: 1 }),
+				makeEntry("p-draft", "영문 초안 글", { locales: { ko: "published", en: "draft" }, hoursAgo: 2 }),
+				makeEntry("p-untr", "한국어 전용 글", { locales: { ko: "published" }, hoursAgo: 3 }),
+			],
+		}));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "한국어 전용 글" });
+		await userEvent.click(canvas.getByRole("button", { name: "콘텐츠 언어" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: /EN/ }));
+
+		const untrRow = (await canvas.findByRole("link", { name: "한국어 전용 글" })).closest("tr") as HTMLElement;
+		await waitFor(() => {
+			// ADM-LST-3.1
+			expect(within(untrRow).getByText("미번역")).toBeVisible();
+		});
+		// ADM-LST-3.1
+		expect(within(untrRow).getByText("KO")).toBeVisible();
+		const pubRow = canvas.getByRole("link", { name: "영문 발행 글" }).closest("tr") as HTMLElement;
+		const draftRow = canvas.getByRole("link", { name: "영문 초안 글" }).closest("tr") as HTMLElement;
+		// ADM-LST-3.1
+		expect(within(pubRow).getByText("발행됨")).toBeVisible();
+		// ADM-LST-3.1
+		expect(within(draftRow).getByText("초안")).toBeVisible();
+
+		await userEvent.click(within(untrRow).getByRole("button", { name: /더보기/ }));
+		await within(document.body).findByRole("menuitem", { name: "복제" });
+		// ADM-LST-3.2
+		expect(within(document.body).queryByRole("menuitem", { name: "발행" })).toBeNull();
+		// ADM-LST-3.2
+		expect(within(document.body).queryByRole("menuitem", { name: "발행 취소" })).toBeNull();
+		await userEvent.keyboard("{Escape}");
+
+		await userEvent.click(canvas.getByRole("button", { name: "상태" }));
+		await userEvent.click(await within(document.body).findByRole("button", { name: "미번역" }));
+		await waitFor(() => {
+			// ADM-LST-3.3
+			expect(canvas.queryByRole("link", { name: "영문 발행 글" })).toBeNull();
+		});
+		// ADM-LST-3.3
+		expect(canvas.getByRole("link", { name: "한국어 전용 글" })).toBeVisible();
+	},
+};
+
+export const FolderNavigationAndJump: Story = {
+	name: "ADM-LST-4 폴더 행과 헤더 브레드크럼·폴더 선택기로 폴더 안팎을 오간다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			folders: [
+				makeFolder("f-guide", "안내", null),
+				makeFolder("f-news", "소식", null),
+				makeFolder("f-domestic", "국내", "f-guide"),
+			],
+			entries: [
+				...makeTagAndSeries(),
+				makeEntry("p-root", "루트 글", { folderId: null, hoursAgo: 1 }),
+				makeEntry("p-guide", "안내 글", { folderId: "f-guide", hoursAgo: 2 }),
+				makeEntry("p-news", "소식 글", { folderId: "f-news", hoursAgo: 3 }),
+			],
+		}));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await userEvent.click(await canvas.findByRole("link", { name: "안내" }));
+		// ADM-LST-4.1
+		expect(await canvas.findByRole("link", { name: "국내" })).toBeVisible();
+		// ADM-LST-4.1
+		expect(canvas.getByRole("link", { name: "안내 글" })).toBeVisible();
+		// ADM-LST-4.1
+		expect(canvas.queryByRole("link", { name: "루트 글" })).toBeNull();
+		// ADM-LST-4.1
+		expect(canvas.getByRole("button", { name: "폴더 바로 이동" })).toHaveTextContent("안내");
+
+		await userEvent.click(canvas.getByRole("button", { name: "폴더 바로 이동" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "소식" }));
+		// ADM-LST-4.2
+		expect(await canvas.findByRole("link", { name: "소식 글" })).toBeVisible();
+		// ADM-LST-4.2
+		expect(canvas.getByRole("button", { name: "폴더 바로 이동" })).toHaveTextContent("소식");
+
+		await userEvent.click(canvas.getByRole("button", { name: "글" }));
+		// ADM-LST-4.3
+		expect(await canvas.findByRole("link", { name: "루트 글" })).toBeVisible();
+		// ADM-LST-4.3
+		expect(canvas.getByRole("link", { name: "안내" })).toBeVisible();
+		// ADM-LST-4.3
+		expect(canvas.getByRole("button", { name: "폴더 바로 이동" })).toHaveTextContent("최상위");
+	},
+};
+
+export const SearchAndColumnFilters: Story = {
+	name: "ADM-LST-5 검색어와 열 헤더 필터로 컬렉션 전체에서 글을 거르고 개별 해제와 모두 지우기로 되돌린다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			folders: [makeFolder("f-guide", "안내")],
+			entries: [
+				...makeTagAndSeries(),
+				makeEntry("p-match", "API 핵심 안내", {
+					folderId: "f-guide",
+					locales: { ko: "draft" },
+					tags: ["tag-dev"],
+					series: "ser-start",
+					hoursAgo: 1,
+				}),
+				makeEntry("p-pub-api", "API 발행 안내", {
+					folderId: null,
+					locales: { ko: "published" },
+					tags: ["tag-dev"],
+					series: "ser-start",
+					hoursAgo: 2,
+				}),
+				makeEntry("p-other", "일상 메모", {
+					folderId: null,
+					locales: { ko: "draft" },
+					tags: ["tag-note"],
+					series: "ser-deep",
+					hoursAgo: 3,
+				}),
+			],
+		}));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "안내" });
+		await userEvent.click(canvas.getByRole("button", { name: "제목 · 주소로 찾기" }));
+		const input = await canvas.findByPlaceholderText("검색");
+		await userEvent.type(input, "API{Enter}");
+
+		await waitFor(() => {
+			// ADM-LST-5.1
+			expect(canvas.queryByRole("link", { name: "안내" })).toBeNull();
+		});
+		// ADM-LST-5.1
+		expect(canvas.getByRole("link", { name: "API 핵심 안내" })).toBeVisible();
+
+		await userEvent.click(canvas.getByRole("button", { name: "상태" }));
+		await userEvent.click(await within(document.body).findByRole("button", { name: "초안" }));
+		await userEvent.click(canvas.getByRole("button", { name: "태그" }));
+		await userEvent.click(await within(document.body).findByRole("checkbox", { name: "개발" }));
+		await userEvent.click(await within(document.body).findByRole("checkbox", { name: "디자인" }));
+		await userEvent.click(await within(document.body).findByRole("checkbox", { name: "메모" }));
+		await userEvent.keyboard("{Escape}");
+		await userEvent.click(canvas.getByRole("button", { name: "시리즈" }));
+		await userEvent.click(await within(document.body).findByRole("button", { name: "입문" }));
+
+		// ADM-LST-5.2
+		expect(await canvas.findByRole("button", { name: "상태 필터 지우기" })).toBeVisible();
+		// ADM-LST-5.2
+		expect(canvas.getByText("개발, 디자인, 메모")).toBeVisible();
+		// ADM-LST-5.2
+		expect(canvas.getByText("필터 3개")).toBeVisible();
+		// ADM-LST-5.2
+		expect(canvas.getByRole("button", { name: "모두 지우기" })).toBeVisible();
+		// ADM-LST-5.2
+		expect(canvas.getByRole("link", { name: "API 핵심 안내" })).toBeVisible();
+		// ADM-LST-5.2
+		expect(canvas.queryByRole("link", { name: "일상 메모" })).toBeNull();
+
+		await userEvent.click(canvas.getByRole("button", { name: "상태 필터 지우기" }));
+		// ADM-LST-5.3
+		expect(await canvas.findByText("필터 2개")).toBeVisible();
+		// ADM-LST-5.3
+		expect(canvas.queryByRole("button", { name: "상태 필터 지우기" })).toBeNull();
+
+		await userEvent.click(canvas.getByRole("button", { name: "모두 지우기" }));
+		// ADM-LST-5.4
+		expect(await canvas.findByRole("link", { name: "안내" })).toBeVisible();
+		// ADM-LST-5.4
+		expect(canvas.getByRole("link", { name: "일상 메모" })).toBeVisible();
+	},
+};
+
+export const PaginationSortAndSheetView: Story = {
+	name: "ADM-LST-6 페이지 이동·페이지 크기 변경·정렬과 목록/시트 보기 전환으로 목록을 탐색한다",
+	render: () => {
+		localStorage.clear();
+		const titles = Array.from({ length: 30 }, (_, i) => `글 ${String(i + 1).padStart(2, "0")}`);
+		const client = createStoryClient(() => ({
+			folders: [makeFolder("f-guide", "안내"), makeFolder("f-news", "소식")],
+			entries: [
+				...makeTagAndSeries(),
+				...titles.map((title, i) => makeEntry(`p-${i + 1}`, title, { tags: ["tag-design"], hoursAgo: i + 1 })),
+			],
+		}));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByText("1–25 / 30편");
+		await userEvent.click(canvas.getByRole("button", { name: "다음 쪽" }));
+		// ADM-LST-6.1
+		expect(await canvas.findByText("26–30 / 30편")).toBeVisible();
+		// ADM-LST-6.1
+		expect(canvas.queryByRole("link", { name: "안내" })).toBeNull();
+
+		await userEvent.click(canvas.getByRole("button", { name: "수정일" }));
+		// ADM-LST-6.2
+		expect(await canvas.findByText("1–25 / 30편")).toBeVisible();
+		// ADM-LST-6.2
+		expect(canvas.getByRole("link", { name: "글 30" })).toBeVisible();
+
+		for (const expectedFirst of ["글 01", "글 30", "글 01"]) {
+			await userEvent.click(canvas.getByRole("button", { name: "제목" }));
+			await waitFor(() => {
+				const entryLinks = Array.from(canvasElement.querySelectorAll('tbody a[href^="#/c/posts/"]')).map(
+					(el) => el.textContent,
+				);
+				// ADM-LST-6.3
+				expect(entryLinks[0]).toBe(expectedFirst);
+			});
+		}
+
+		await userEvent.click(canvas.getByRole("button", { name: "한 쪽에 보일 수" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "50개씩" }));
+		// ADM-LST-6.4
+		expect(await canvas.findByText("1–30 / 30편")).toBeVisible();
+		// ADM-LST-6.4
+		expect(JSON.parse(localStorage.getItem("monti.admin.listView") ?? "{}").pageSize).toBe(50);
+
+		await userEvent.click(canvas.getByRole("radio", { name: "시트 보기" }));
+		await waitFor(() => {
+			// ADM-LST-6.5
+			expect(canvasElement.querySelectorAll('[data-slot="sheet-folder-tile"]').length).toBe(2);
+		});
+		// ADM-LST-6.5
+		expect(canvasElement.querySelectorAll('[data-slot="sheet-entry-tile"]').length).toBe(30);
+		// ADM-LST-6.5
+		expect(JSON.parse(localStorage.getItem("monti.admin.listView") ?? "{}").view).toBe("sheet");
+	},
+};
+
+export const ColumnSettingsPersistence: Story = {
+	name: "ADM-LST-7 열 설정 팝오버로 열의 표시·숨김·순서·초기화를 바꾸고 브라우저에 기억한다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			entries: [
+				...makeTagAndSeries(),
+				makeEntry("p-1", "열 설정 테스트 글", { tags: ["tag-design"], series: "ser-start" }),
+			],
+		}));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "열 설정 테스트 글" });
+		await userEvent.click(canvas.getByRole("button", { name: "열 설정" }));
+		const titleToggle = await within(document.body).findByRole("checkbox", { name: "제목" });
+		// ADM-LST-7.1
+		expect(titleToggle).toHaveAttribute("aria-disabled", "true");
+
+		await userEvent.click(within(document.body).getByRole("checkbox", { name: "태그" }));
+		await userEvent.click(within(document.body).getByRole("button", { name: "시리즈 열 앞으로" }));
+		await waitFor(() => {
+			const headers = canvas.getAllByRole("columnheader").map((el) => el.textContent?.trim() ?? "");
+			// ADM-LST-7.2
+			expect(headers.filter(Boolean)).toEqual(["상태", "제목", "시리즈", "수정일"]);
+		});
+		// ADM-LST-7.2
+		expect(JSON.parse(localStorage.getItem("monti.admin.listColumns") ?? "{}").posts.hidden).toContain("tags");
+
+		await userEvent.click(within(document.body).getByRole("button", { name: "초기화" }));
+		await waitFor(() => {
+			const headers = canvas.getAllByRole("columnheader").map((el) => el.textContent?.trim() ?? "");
+			// ADM-LST-7.3
+			expect(headers.filter(Boolean)).toEqual(["상태", "제목", "태그", "시리즈", "수정일"]);
+		});
+		await userEvent.keyboard("{Escape}");
+	},
+};
+
+export const CreateEntryAndFolderLifecycle: Story = {
+	name: "ADM-LST-8 헤더 + 버튼과 우클릭 ContextMenu로 새 글·템플릿 시작과 폴더 생성·이름 변경·휴지통 이동을 실행한다",
+	args: {
+		client: createStoryClient(() => ({})),
+		onCreateEntry: fn(),
+	},
+	render: (args) => {
+		localStorage.clear();
+		const templates: Template[] = [
+			{
+				id: "tpl-notice",
+				collection: "posts",
+				name: "공지 틀",
+				content: shortDoc("공지"),
+				created_at: new Date(BASE_TIME),
+				updated_at: new Date(BASE_TIME),
+			},
+		];
+		const client = createStoryClient(() => ({
+			folders: [makeFolder("f-guide", "안내")],
+			entries: [...makeTagAndSeries(), makeEntry("p-1", "기존 글")],
+			templates,
+		}));
+		return <ListStoryHarness client={client} onCreateEntry={args.onCreateEntry} />;
+	},
+	play: async ({ args, canvas, canvasElement }) => {
+		await canvas.findByRole("link", { name: "기존 글" });
+		await userEvent.click(canvas.getByRole("button", { name: "새 글" }));
+		// ADM-LST-8.1
+		expect(args.onCreateEntry).toHaveBeenLastCalledWith({
+			collection: "posts",
+			locale: "ko",
+			folderId: null,
+			templateId: undefined,
+		});
+
+		const canvasEl = canvasElement.querySelector('[data-slot="list-table-canvas"]') as HTMLElement;
+		fireEvent.contextMenu(canvasEl);
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "공지 틀로 시작하기" }));
+		// ADM-LST-8.1
+		expect(args.onCreateEntry).toHaveBeenLastCalledWith({
+			collection: "posts",
+			locale: "ko",
+			folderId: null,
+			templateId: "tpl-notice",
+		});
+
+		fireEvent.contextMenu(canvasEl);
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "새 폴더" }));
+		const nameInput = await within(document.body).findByLabelText("폴더 이름");
+		await userEvent.type(nameInput, "  임시 폴더  ");
+		await userEvent.click(within(document.body).getByRole("button", { name: "만들기" }));
+		// ADM-LST-8.2
+		expect(await canvas.findByRole("link", { name: "임시 폴더" })).toBeVisible();
+
+		const tempRow = canvas.getByRole("link", { name: "임시 폴더" }).closest("tr") as HTMLElement;
+		fireEvent.contextMenu(tempRow);
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "이름 바꾸기" }));
+		const renameInput = await within(document.body).findByLabelText("폴더 이름");
+		await userEvent.clear(renameInput);
+		await userEvent.type(renameInput, "보관함");
+		await userEvent.click(within(document.body).getByRole("button", { name: "저장" }));
+		// ADM-LST-8.3
+		expect(await canvas.findByRole("link", { name: "보관함" })).toBeVisible();
+
+		const archiveRow = canvas.getByRole("link", { name: "보관함" }).closest("tr") as HTMLElement;
+		fireEvent.contextMenu(archiveRow);
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "휴지통으로" }));
+		await userEvent.click(await within(document.body).findByRole("button", { name: "휴지통으로" }));
+		await waitFor(() => {
+			// ADM-LST-8.4
+			expect(canvas.queryByRole("link", { name: "보관함" })).toBeNull();
+		});
+	},
+};
+
+export const RowOpenAndPublicationActions: Story = {
+	name: "ADM-LST-9 행 클릭으로 일반·미번역 글을 열고 우클릭·더보기 메뉴로 상태별 발행과 발행 취소를 실행한다",
+	args: {
+		client: createStoryClient(() => ({})),
+		onOpenEntry: fn(),
+	},
+	render: (args) => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			schema: makeBlogSchema(["ko", "en"]),
+			entries: [
+				...makeTagAndSeries(),
+				makeEntry("p-draft", "초안 글", { locales: { ko: "draft", en: "draft" }, hoursAgo: 1 }),
+				makeEntry("p-pub", "발행 글", { locales: { ko: "published", en: "published" }, hoursAgo: 2 }),
+				makeEntry("p-chg", "바뀜 글", { locales: { ko: "changed", en: "changed" }, hoursAgo: 3 }),
+				makeEntry("p-untr", "미번역 글", { locales: { ko: "published" }, hoursAgo: 4 }),
+			],
+		}));
+		return <ListStoryHarness client={client} onOpenEntry={args.onOpenEntry} />;
+	},
+	play: async ({ args, canvas }) => {
+		await canvas.findByRole("link", { name: "초안 글" });
+		await userEvent.click(canvas.getByRole("button", { name: "콘텐츠 언어" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: /EN/ }));
+		await waitFor(() => {
+			const untrRow = canvas.getByRole("link", { name: "미번역 글" }).closest("tr") as HTMLElement;
+			// ADM-LST-9.1
+			expect(within(untrRow).getByText("미번역")).toBeVisible();
+		});
+
+		await userEvent.click(canvas.getByRole("link", { name: "초안 글" }));
+		// ADM-LST-9.1
+		expect(args.onOpenEntry).toHaveBeenLastCalledWith({ id: "p-draft", locale: "en", untranslated: false });
+		await userEvent.click(canvas.getByRole("link", { name: "미번역 글" }));
+		// ADM-LST-9.1
+		expect(args.onOpenEntry).toHaveBeenLastCalledWith({ id: "p-untr", locale: "en", untranslated: true });
+
+		const draftRow = canvas.getByRole("link", { name: "초안 글" }).closest("tr") as HTMLElement;
+		fireEvent.contextMenu(draftRow);
+		await within(document.body).findByRole("menuitem", { name: "발행" });
+		// ADM-LST-9.2
+		expect(within(document.body).queryByRole("menuitem", { name: "발행 취소" })).toBeNull();
+		await userEvent.click(within(document.body).getByRole("menuitem", { name: "발행" }));
+		await waitFor(() => {
+			// ADM-LST-9.3
+			expect(within(draftRow).getByText("발행됨")).toBeVisible();
+		});
+		await waitForMenuClosed();
+
+		const pubRow = canvas.getByRole("link", { name: "발행 글" }).closest("tr") as HTMLElement;
+		await userEvent.click(within(pubRow).getByRole("button", { name: /더보기/ }));
+		await within(document.body).findByRole("menuitem", { name: "발행 취소" });
+		// ADM-LST-9.2
+		expect(within(document.body).queryByRole("menuitem", { name: "발행" })).toBeNull();
+		await userEvent.click(within(document.body).getByRole("menuitem", { name: "발행 취소" }));
+		await waitFor(() => {
+			// ADM-LST-9.3
+			expect(within(pubRow).getByText("초안")).toBeVisible();
+		});
+		await waitForMenuClosed();
+
+		const chgRow = canvas.getByRole("link", { name: "바뀜 글" }).closest("tr") as HTMLElement;
+		await userEvent.click(within(chgRow).getByRole("button", { name: /더보기/ }));
+		await waitFor(() => {
+			// ADM-LST-9.2
+			expect(within(document.body).getByRole("menuitem", { name: "발행" })).toBeVisible();
+			// ADM-LST-9.2
+			expect(within(document.body).getByRole("menuitem", { name: "발행 취소" })).toBeVisible();
+		});
+		await userEvent.keyboard("{Escape}");
+	},
+};
+
+export const DuplicateMoveAndDragDrop: Story = {
+	name: "ADM-LST-10 더보기 메뉴와 드래그 앤 드롭으로 글 복제 및 글·폴더 이동을 실행한다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			folders: [makeFolder("f-guide", "안내"), makeFolder("f-news", "소식"), makeFolder("f-memo", "메모")],
+			entries: [
+				...makeTagAndSeries(),
+				makeEntry("p-a", "글 A", { hoursAgo: 1 }),
+				makeEntry("p-b", "글 B", { hoursAgo: 2 }),
+				makeEntry("p-c", "글 C", { hoursAgo: 3 }),
+			],
+		}));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		const rowA = (await canvas.findByRole("link", { name: "글 A" })).closest("tr") as HTMLElement;
+		await userEvent.click(within(rowA).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "복제" }));
+		await waitFor(() => {
+			// ADM-LST-10.1
+			expect(canvas.getAllByRole("link", { name: "글 A" }).length).toBe(2);
+		});
+		await waitForMenuClosed();
+
+		const rowB = canvas.getByRole("link", { name: "글 B" }).closest("tr") as HTMLElement;
+		await userEvent.click(within(rowB).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "폴더로 옮기기" }));
+		await userEvent.click(await within(document.body).findByRole("button", { name: "안내" }));
+		await waitFor(() => {
+			// ADM-LST-10.2
+			expect(canvas.queryByRole("link", { name: "글 B" })).toBeNull();
+			// ADM-LST-10.2
+			expect(within(document.body).queryByRole("dialog")).toBeNull();
+		});
+
+		const newsRow = canvas.getByRole("link", { name: "소식" }).closest("tr") as HTMLElement;
+		await userEvent.click(within(newsRow).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "폴더로 옮기기" }));
+		await waitForMenuClosed();
+		const moveDialog = await within(document.body).findByRole("dialog");
+		await waitFor(() => {
+			// ADM-LST-10.4
+			expect(within(moveDialog).getByRole("button", { name: "소식" })).toBeDisabled();
+		});
+		await userEvent.click(within(moveDialog).getByRole("button", { name: "안내" }));
+		await waitFor(() => {
+			// ADM-LST-10.4
+			expect(canvas.queryByRole("link", { name: "소식" })).toBeNull();
+			// ADM-LST-10.4
+			expect(within(document.body).queryByRole("dialog")).toBeNull();
+		});
+
+		const rowC = canvas.getByRole("link", { name: "글 C" }).closest("tr") as HTMLElement;
+		const guideRow = canvas.getByRole("link", { name: "안내" }).closest("tr") as HTMLElement;
+		dragRowToFolder(rowC, guideRow);
+		await waitFor(() => {
+			// ADM-LST-10.3
+			expect(canvas.queryByRole("link", { name: "글 C" })).toBeNull();
+		});
+
+		const memoRow = canvas.getByRole("link", { name: "메모" }).closest("tr") as HTMLElement;
+		dragRowToFolder(memoRow, canvas.getByRole("link", { name: "안내" }).closest("tr") as HTMLElement);
+		await waitFor(() => {
+			// ADM-LST-10.4
+			expect(canvas.queryByRole("link", { name: "메모" })).toBeNull();
+		});
+	},
+};
+
+export const TrashUndoAndPublishedConfirm: Story = {
+	name: "ADM-LST-11 글 휴지통 이동 시 발행본 유무에 따라 즉시 이동·되돌리기와 확인 다이얼로그를 구분한다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			schema: makeBlogSchema(["ko", "en"]),
+			entries: [
+				...makeTagAndSeries(),
+				makeEntry("p-draft", "순수 초안", { locales: { ko: "draft", en: "draft" }, hoursAgo: 1 }),
+				makeEntry("p-other-pub", "타언어 발행 글", { locales: { ko: "published", en: "draft" }, hoursAgo: 2 }),
+			],
+		}));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "순수 초안" });
+		await userEvent.click(canvas.getByRole("button", { name: "콘텐츠 언어" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: /EN/ }));
+
+		const draftRow = (await canvas.findByRole("link", { name: "순수 초안" })).closest("tr") as HTMLElement;
+		await userEvent.click(within(draftRow).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "휴지통으로" }));
+		await waitFor(() => {
+			// ADM-LST-11.1
+			expect(canvas.queryByRole("link", { name: "순수 초안" })).toBeNull();
+		});
+		const undoBtn = await canvas.findByRole("button", { name: "되돌리기" });
+		// ADM-LST-11.1
+		expect(undoBtn).toBeVisible();
+
+		await userEvent.click(undoBtn);
+		// ADM-LST-11.2
+		expect(await canvas.findByRole("link", { name: "순수 초안" })).toBeVisible();
+
+		const pubRow = canvas.getByRole("link", { name: "타언어 발행 글" }).closest("tr") as HTMLElement;
+		await userEvent.click(within(pubRow).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "휴지통으로" }));
+		await waitFor(() => {
+			// ADM-LST-11.3
+			expect(within(document.body).getByText("발행된 글을 휴지통으로 옮길까요?")).toBeVisible();
+		});
+		await userEvent.click(within(document.body).getByRole("button", { name: "휴지통으로" }));
+		await waitFor(() => {
+			// ADM-LST-11.3
+			expect(canvas.queryByRole("link", { name: "타언어 발행 글" })).toBeNull();
+		});
+	},
+};
+
+export const BulkActionsAndSelectAll: Story = {
+	name: "ADM-LST-12 여러 글을 골라 일괄 폴더 이동·발행·발행 취소·휴지통 이동과 선택 해제를 수행한다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			folders: [makeFolder("f-guide", "안내")],
+			entries: [
+				...makeTagAndSeries(),
+				makeEntry("p-d1", "초안 1", { locales: { ko: "draft" }, hoursAgo: 1 }),
+				makeEntry("p-d2", "초안 2", { locales: { ko: "draft" }, hoursAgo: 2 }),
+				makeEntry("p-d3", "초안 3", { locales: { ko: "draft" }, hoursAgo: 3 }),
+				makeEntry("p-p1", "발행 1", { locales: { ko: "published" }, hoursAgo: 4 }),
+				makeEntry("p-p2", "발행 2", { locales: { ko: "published" }, hoursAgo: 5 }),
+			],
+		}));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "초안 1" });
+		await userEvent.click(canvas.getByRole("checkbox", { name: "초안 1 고르기" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "초안 2 고르기" }));
+		// ADM-LST-12.1
+		expect(canvas.getByRole("checkbox", { name: "이 쪽 모두 고르기" })).toHaveAttribute("aria-checked", "mixed");
+		// ADM-LST-12.1
+		expect(canvas.getByText("2개 선택")).toBeVisible();
+		// ADM-LST-12.1
+		expect(canvas.getByRole("button", { name: "발행 취소" })).toBeDisabled();
+
+		await userEvent.click(canvas.getByRole("button", { name: "발행" }));
+		await waitFor(() => {
+			// ADM-LST-12.2
+			expect(canvas.queryByText("2개 선택")).toBeNull();
+		});
+		const row1 = canvas.getByRole("link", { name: "초안 1" }).closest("tr") as HTMLElement;
+		// ADM-LST-12.2
+		expect(within(row1).getByText("발행됨")).toBeVisible();
+
+		await userEvent.click(canvas.getByRole("checkbox", { name: "초안 1 고르기" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "초안 2 고르기" }));
+		await userEvent.click(canvas.getByRole("button", { name: "발행 취소" }));
+		await waitFor(() => {
+			// ADM-LST-12.2
+			expect(within(row1).getByText("초안")).toBeVisible();
+		});
+
+		await userEvent.click(canvas.getByRole("checkbox", { name: "초안 1 고르기" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "초안 2 고르기" }));
+		await userEvent.click(canvas.getByRole("button", { name: "폴더로 옮기기" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "안내" }));
+		await waitFor(() => {
+			// ADM-LST-12.3
+			expect(canvas.queryByRole("link", { name: "초안 1" })).toBeNull();
+		});
+		// ADM-LST-12.3
+		expect(canvas.queryByText("2개 선택")).toBeNull();
+
+		await userEvent.click(canvas.getByRole("checkbox", { name: "초안 3 고르기" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "발행 1 고르기" }));
+		await userEvent.click(canvas.getByRole("button", { name: "휴지통으로" }));
+		await waitFor(() => {
+			// ADM-LST-12.4
+			expect(within(document.body).getByText("발행된 글을 휴지통으로 옮길까요?")).toBeVisible();
+		});
+		await userEvent.click(within(document.body).getAllByRole("button", { name: "휴지통으로" }).at(-1) as HTMLElement);
+		await waitFor(() => {
+			// ADM-LST-12.4
+			expect(canvas.queryByRole("link", { name: "발행 1" })).toBeNull();
+		});
+
+		await userEvent.click(canvas.getByRole("checkbox", { name: "이 쪽 모두 고르기" }));
+		// ADM-LST-12.5
+		expect(canvas.getByText("1개 선택")).toBeVisible();
+		await userEvent.click(canvas.getByRole("button", { name: "고르기 풀기" }));
+		// ADM-LST-12.5
+		expect(canvas.queryByText("1개 선택")).toBeNull();
+	},
+};
+
+export const LoadingStateTransition: Story = {
+	name: "ADM-LST-13 조회 응답 지연 중 로딩 상태를 보여 주고 응답 도착 후 목록으로 전환한다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(
+			() => ({
+				entries: [...makeTagAndSeries(), makeEntry("p-1", "지연 로드 글")],
+			}),
+			{ delayMs: { "entries.list": 180 } },
+		);
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await waitFor(() => {
+			// ADM-LST-13.1
+			expect(canvasElement.querySelector('[data-slot="list-loading"]')).not.toBeNull();
+		});
+		// ADM-LST-13.2
+		expect(await canvas.findByRole("link", { name: "지연 로드 글" })).toBeVisible();
+		// ADM-LST-13.2
+		expect(canvas.getByText("1–1 / 1편")).toBeVisible();
+	},
+};
+
+export const LoadErrorAndRetry: Story = {
+	name: "ADM-LST-14 목록 조회가 실패하면 오류를 안내하고 다시 시도로 복구한다",
+	render: () => {
+		localStorage.clear();
+		let failedOnce = false;
+		const client = createStoryClient(
+			() => ({
+				entries: [...makeTagAndSeries(), makeEntry("p-1", "복구된 글")],
+			}),
+			{
+				failOn: {
+					"entries.list": (input) => {
+						const req = input as { collection?: string } | undefined;
+						if (req?.collection === "posts" && !failedOnce) {
+							failedOnce = true;
+							return "INTERNAL_ERROR";
+						}
+						return undefined;
+					},
+				},
+			},
+		);
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		// ADM-LST-14.1
+		expect(await canvas.findByText("목록을 불러오지 못했어요")).toBeVisible();
+		const retryBtn = canvas.getByRole("button", { name: "다시 시도" });
+		// ADM-LST-14.1
+		expect(retryBtn).toBeVisible();
+		await userEvent.click(retryBtn);
+		// ADM-LST-14.2
+		expect(await canvas.findByRole("link", { name: "복구된 글" })).toBeVisible();
+	},
+};
+
+export const EmptyCollectionState: Story = {
+	name: "ADM-LST-15 비어 있는 컬렉션에서는 빈 상태 안내와 새 글 작성 행동을 보여 준다",
+	args: {
+		client: createStoryClient(() => ({})),
+		onCreateEntry: fn(),
+	},
+	render: (args) => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({ entries: makeTagAndSeries() }));
+		return <ListStoryHarness client={client} onCreateEntry={args.onCreateEntry} />;
+	},
+	play: async ({ args, canvas }) => {
+		// ADM-LST-15.1
+		expect(await canvas.findByText("아직 글이 없습니다")).toBeVisible();
+		const createButtons = canvas.getAllByRole("button", { name: "새 글" });
+		const emptyAction = createButtons.at(-1) as HTMLElement;
+		// ADM-LST-15.1
+		expect(emptyAction).toBeVisible();
+		await userEvent.click(emptyAction);
+		// ADM-LST-15.2
+		expect(args.onCreateEntry).toHaveBeenCalledWith({
+			collection: "posts",
+			locale: "ko",
+			folderId: null,
+			templateId: undefined,
+		});
+	},
+};
+
+export const NoSearchMatchState: Story = {
+	name: "ADM-LST-16 검색·필터 결과가 없으면 결과 없음 안내를 보여 주고 필터 지우기로 복구한다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			entries: [...makeTagAndSeries(), makeEntry("p-1", "원래 있는 글")],
+		}));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "원래 있는 글" });
+		await userEvent.click(canvas.getByRole("button", { name: "제목 · 주소로 찾기" }));
+		await userEvent.type(await canvas.findByPlaceholderText("검색"), "존재하지않는단어{Enter}");
+		// ADM-LST-16.1
+		expect(await canvas.findByText("맞는 글이 없습니다")).toBeVisible();
+		const clearBtn = canvas.getByRole("button", { name: "필터 지우기" });
+		// ADM-LST-16.1
+		expect(clearBtn).toBeVisible();
+		await userEvent.click(clearBtn);
+		// ADM-LST-16.2
+		expect(await canvas.findByRole("link", { name: "원래 있는 글" })).toBeVisible();
+	},
+};
+
+export const PublishRejectionHandling: Story = {
+	name: "ADM-LST-17 서버가 단건·일괄 발행을 거절하면 오류와 성공·실패 건수를 안내하고 상태를 보존한다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(
+			() => ({
+				entries: [
+					...makeTagAndSeries(),
+					makeEntry("p-ok", "정상 초안 글", { locales: { ko: "draft" }, hoursAgo: 1 }),
+					makeEntry("p-bad", "필수값 누락 글", { locales: { ko: "draft" }, hoursAgo: 2 }),
+				],
+			}),
+			{
+				failOn: {
+					"entries.publish": (input) =>
+						(input as { id?: string } | undefined)?.id === "p-bad" ? "BAD_REQUEST" : undefined,
+				},
+			},
+		);
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		const badRow = (await canvas.findByRole("link", { name: "필수값 누락 글" })).closest("tr") as HTMLElement;
+		await userEvent.click(within(badRow).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "발행" }));
+		// ADM-LST-17.1
+		expect(await canvas.findByText("보낸 값이 맞지 않습니다.")).toBeVisible();
+		// ADM-LST-17.1
+		expect(within(badRow).getByText("초안")).toBeVisible();
+
+		await userEvent.click(canvas.getByRole("checkbox", { name: "정상 초안 글 고르기" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "필수값 누락 글 고르기" }));
+		await userEvent.click(canvas.getByRole("button", { name: "발행" }));
+		// ADM-LST-17.2
+		expect(await canvas.findByText("1건 완료, 1건 실패")).toBeVisible();
+		const okRow = canvas.getByRole("link", { name: "정상 초안 글" }).closest("tr") as HTMLElement;
+		// ADM-LST-17.2
+		expect(within(okRow).getByText("발행됨")).toBeVisible();
+		// ADM-LST-17.2
+		expect(within(badRow).getByText("초안")).toBeVisible();
+	},
+};
+
+export const FolderValidationAndConflict: Story = {
+	name: "ADM-LST-18 폴더 생성·이름 변경에서 공백 입력을 거절하고 이름 중복 충돌 시 다이얼로그를 유지한다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			folders: [makeFolder("f-guide", "안내")],
+			entries: [...makeTagAndSeries(), makeEntry("p-1", "글 1")],
+		}));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByRole("link", { name: "안내" });
+		const canvasEl = canvasElement.querySelector('[data-slot="list-table-canvas"]') as HTMLElement;
+		fireEvent.contextMenu(canvasEl);
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "새 폴더" }));
+		const nameInput = await within(document.body).findByLabelText("폴더 이름");
+		await userEvent.type(nameInput, "   ");
+		await userEvent.click(within(document.body).getByRole("button", { name: "만들기" }));
+		// ADM-LST-18.1
+		expect(await within(document.body).findByText("폴더 이름을 입력해 주세요.")).toBeVisible();
+
+		await userEvent.clear(nameInput);
+		await userEvent.type(nameInput, "안내");
+		await userEvent.click(within(document.body).getByRole("button", { name: "만들기" }));
+		// ADM-LST-18.2
+		expect(await within(document.body).findByText("같은 이름의 폴더가 이미 있습니다.")).toBeVisible();
+		// ADM-LST-18.2
+		expect(within(document.body).getByRole("dialog")).toBeVisible();
+		await userEvent.click(within(document.body).getByRole("button", { name: "취소" }));
+
+		const guideRow = canvas.getByRole("link", { name: "안내" }).closest("tr") as HTMLElement;
+		await userEvent.click(within(guideRow).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "이름 바꾸기" }));
+		const renameInput = await within(document.body).findByLabelText("폴더 이름");
+		await userEvent.clear(renameInput);
+		await userEvent.type(renameInput, "   ");
+		await userEvent.click(within(document.body).getByRole("button", { name: "저장" }));
+		// ADM-LST-18.3
+		expect(await within(document.body).findByText("폴더 이름을 입력해 주세요.")).toBeVisible();
+		await userEvent.click(within(document.body).getByRole("button", { name: "취소" }));
+	},
+};
+
+export const DoubleSubmitGuard: Story = {
+	name: "ADM-LST-19 쓰기 요청 진행 중 중복 클릭을 차단한다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(
+			() => ({
+				entries: [...makeTagAndSeries(), makeEntry("p-1", "글 1")],
+			}),
+			{ delayMs: { "folders.create": 180 } },
+		);
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByRole("link", { name: "글 1" });
+		const canvasEl = canvasElement.querySelector('[data-slot="list-table-canvas"]') as HTMLElement;
+		fireEvent.contextMenu(canvasEl);
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "새 폴더" }));
+		await userEvent.type(await within(document.body).findByLabelText("폴더 이름"), "단건 폴더");
+		const submitBtn = within(document.body).getByRole("button", { name: "만들기" });
+		await userEvent.click(submitBtn);
+		// ADM-LST-19.1
+		expect(submitBtn).toBeDisabled();
+		fireEvent.click(submitBtn);
+		await waitFor(() => {
+			// ADM-LST-19.1
+			expect(canvas.getAllByRole("link", { name: "단건 폴더" }).length).toBe(1);
+		});
+	},
+};
+
+export const ResetOnScopeAndCollectionChange: Story = {
+	name: "ADM-LST-20 조회 조건이나 컬렉션이 바뀌면 선택과 페이지를 초기화한다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			schema: makeBlogSchema(["ko", "en"]),
+			folders: [makeFolder("f-guide", "안내")],
+			entries: [
+				...makeTagAndSeries(),
+				...Array.from({ length: 30 }, (_, i) =>
+					makeEntry(`p-${i + 1}`, `글 ${i + 1}`, {
+						locales: { ko: "published", en: "published" },
+						hoursAgo: i + 1,
+					}),
+				),
+				makeEntry("p-guide", "안내 안 글", { folderId: "f-guide", locales: { ko: "published", en: "published" } }),
+			],
+		}));
+		return <ListStoryHarness client={client} allowSwitchCollection />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "글 1" });
+		await userEvent.click(canvas.getByRole("checkbox", { name: "글 1 고르기" }));
+		await userEvent.click(canvas.getByRole("link", { name: "안내" }));
+		await canvas.findByRole("link", { name: "안내 안 글" });
+		// ADM-LST-20.1
+		expect(canvas.queryByText("1개 선택")).toBeNull();
+
+		await userEvent.click(canvas.getByRole("button", { name: "글" }));
+		await canvas.findByText("1–25 / 30편");
+		await userEvent.click(canvas.getByRole("button", { name: "다음 쪽" }));
+		await canvas.findByText("26–30 / 30편");
+		await userEvent.click(canvas.getByRole("checkbox", { name: "글 26 고르기" }));
+		await userEvent.click(canvas.getByRole("button", { name: "콘텐츠 언어" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: /EN/ }));
+		// ADM-LST-20.1
+		expect(canvas.queryByText("1개 선택")).toBeNull();
+		// ADM-LST-20.2
+		expect(await canvas.findByText("1–25 / 30편")).toBeVisible();
+
+		await userEvent.click(canvas.getByRole("checkbox", { name: "글 1 고르기" }));
+		await userEvent.click(canvas.getByRole("button", { name: "제목 · 주소로 찾기" }));
+		await userEvent.type(await canvas.findByPlaceholderText("검색"), "글 2{Enter}");
+		await waitFor(() => {
+			// ADM-LST-20.1
+			expect(canvas.queryByText("1개 선택")).toBeNull();
+		});
+		// ADM-LST-20.2
+		expect(canvas.getByText(/1–/)).toBeVisible();
+
+		await userEvent.click(canvas.getByRole("button", { name: "컬렉션:태그" }));
+		// ADM-LST-20.3
+		expect(await canvas.findByRole("link", { name: "디자인" })).toBeVisible();
+		// ADM-LST-20.3
+		expect(canvas.queryByText("1개 선택")).toBeNull();
+	},
+};
+
+export const EscapeClosesOverlaysAndSelection: Story = {
+	name: "ADM-LST-21 팝오버·확인 다이얼로그·선택 상태를 Escape 키로 닫고 해제한다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			entries: [...makeTagAndSeries(), makeEntry("p-pub", "발행된 글", { locales: { ko: "published" } })],
+		}));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "발행된 글" });
+		await userEvent.click(canvas.getByRole("button", { name: "상태" }));
+		await within(document.body).findByRole("button", { name: "초안" });
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => {
+			// ADM-LST-21.1
+			expect(within(document.body).queryByRole("button", { name: "초안" })).toBeNull();
+		});
+
+		const pubRow = canvas.getByRole("link", { name: "발행된 글" }).closest("tr") as HTMLElement;
+		await userEvent.click(within(pubRow).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "휴지통으로" }));
+		await within(document.body).findByText("발행된 글을 휴지통으로 옮길까요?");
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => {
+			// ADM-LST-21.2
+			expect(within(document.body).queryByText("발행된 글을 휴지통으로 옮길까요?")).toBeNull();
+		});
+		// ADM-LST-21.2
+		expect(canvas.getByRole("link", { name: "발행된 글" })).toBeVisible();
+
+		await userEvent.click(canvas.getByRole("checkbox", { name: "발행된 글 고르기" }));
+		await canvas.findByText("1개 선택");
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => {
+			// ADM-LST-21.3
+			expect(canvas.queryByText("1개 선택")).toBeNull();
+		});
+	},
+};
+
+let singleMoveClient: MemoryClient | null = null;
+
+export const RegressionSingleMovePrunesSelection: Story = {
+	name: "회귀: 단건 이동 후 남은 선택 항목을 드래그해도 이미 옮긴 글은 따라가지 않는다",
+	render: () => {
+		localStorage.clear();
+		singleMoveClient = createStoryClient(() => ({
+			folders: [makeFolder("f-guide", "안내"), makeFolder("f-news", "소식")],
+			entries: [
+				...makeTagAndSeries(),
+				makeEntry("p-a", "글 A", { hoursAgo: 1 }),
+				makeEntry("p-b", "글 B", { hoursAgo: 2 }),
+			],
+		}));
+		return <ListStoryHarness client={singleMoveClient} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "글 A" });
+		await userEvent.click(canvas.getByRole("checkbox", { name: "글 A 고르기" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "글 B 고르기" }));
+		expect(canvas.getByText("2개 선택")).toBeVisible();
+
+		const rowA = canvas.getByRole("link", { name: "글 A" }).closest("tr") as HTMLElement;
+		await userEvent.click(within(rowA).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "폴더로 옮기기" }));
+		await waitForMenuClosed();
+		const moveDialog = await within(document.body).findByRole("dialog");
+		await userEvent.click(within(moveDialog).getByRole("button", { name: "안내" }));
+		await waitFor(() => {
+			expect(canvas.queryByRole("link", { name: "글 A" })).toBeNull();
+			expect(within(document.body).queryByRole("dialog")).toBeNull();
+			expect(canvas.getByText("1개 선택")).toBeVisible();
+		});
+
+		dragRowToFolder(
+			canvas.getByRole("link", { name: "글 B" }).closest("tr") as HTMLElement,
+			canvas.getByRole("link", { name: "소식" }).closest("tr") as HTMLElement,
+		);
+		await waitFor(() => {
+			expect(canvas.queryByRole("link", { name: "글 B" })).toBeNull();
+		});
+
+		const inGuide = await singleMoveClient?.entries.list({ collection: "posts", folder_id: "f-guide", draft: true });
+		const inNews = await singleMoveClient?.entries.list({ collection: "posts", folder_id: "f-news", draft: true });
+		expect(inGuide?.items.map((entry) => entry.id)).toEqual(["p-a"]);
+		expect(inNews?.items.map((entry) => entry.id)).toEqual(["p-b"]);
+	},
+};
+
+export const RegressionDelayedFolderTransitionBlocksStale: Story = {
+	name: "회귀: 지연된 폴더 전환 중 이전 루트 목록이 노출·선택되지 않는다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(
+			() => ({
+				folders: [makeFolder("f-guide", "안내")],
+				entries: [
+					...makeTagAndSeries(),
+					makeEntry("p-root", "루트 전용 글", { hoursAgo: 1 }),
+					makeEntry("p-sub", "안내 전용 글", { folderId: "f-guide", hoursAgo: 2 }),
+				],
+			}),
+			{ delayMs: { "entries.list": 150 } },
+		);
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "루트 전용 글" });
+		await userEvent.click(canvas.getByRole("link", { name: "안내" }));
+		expect(await canvas.findByText("불러오는 중…")).toBeVisible();
+		expect(canvas.queryByRole("link", { name: "루트 전용 글" })).toBeNull();
+		expect(await canvas.findByRole("link", { name: "안내 전용 글" })).toBeVisible();
+	},
+};
+
+export const RegressionOutOfRangePageClampsQuery: Story = {
+	name: "회귀: 범위를 벗어난 페이지 번호로 진입하면 실제 조회와 바닥글이 마지막 유효 쪽으로 보정된다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			entries: [
+				...makeTagAndSeries(),
+				...Array.from({ length: 30 }, (_, i) => makeEntry(`p-${i + 1}`, `클램프 글 ${i + 1}`, { hoursAgo: i + 1 })),
+			],
+		}));
+		return <ListStoryHarness client={client} initialPage={99} />;
+	},
+	play: async ({ canvas }) => {
+		expect(await canvas.findByText("26–30 / 30편")).toBeVisible();
+		expect(await canvas.findByRole("link", { name: "클램프 글 26" })).toBeVisible();
+	},
+};
+
+export const RegressionSortableFilterableColumnSorts: Story = {
+	name: "회귀: 정렬과 필터를 모두 지원하는 단건 select 열에서 팝오버로 정렬할 수 있다",
+	render: () => {
+		localStorage.clear();
+		const schema = makeBlogSchema(["ko"]);
+		schema.collections.posts.fields.category = {
+			type: "select",
+			label: "분류",
+			options: ["가이드", "소식"],
+		};
+		const client = createStoryClient(() => ({
+			schema,
+			entries: [
+				...makeTagAndSeries(),
+				{
+					...makeEntry("p-s1", "소식 글", { hoursAgo: 1 }),
+					fields: { title: "소식 글", summary: "", tags: [], series: "", category: "소식" },
+				},
+				{
+					...makeEntry("p-s2", "가이드 글", { hoursAgo: 2 }),
+					fields: { title: "가이드 글", summary: "", tags: [], series: "", category: "가이드" },
+				},
+			],
+		}));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByRole("link", { name: "소식 글" });
+		await userEvent.click(canvas.getByRole("button", { name: "분류" }));
+		await userEvent.click(await within(document.body).findByRole("button", { name: "오름차순 정렬" }));
+		await waitFor(() => {
+			const links = Array.from(canvasElement.querySelectorAll('tbody a[href^="#/c/posts/"]')).map(
+				(el) => el.textContent,
+			);
+			expect(links).toEqual(["가이드 글", "소식 글"]);
+		});
+	},
+};
+
+export const RegressionSchemaFailureShowsError: Story = {
+	name: "회귀: schema 조회 실패 시 무한 로딩에 빠지지 않고 오류 배너와 다시 시도를 표시한다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({}), { failOn: { "schema.get": "BAD_REQUEST" } });
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		expect(await canvas.findByText("목록을 불러오지 못했어요")).toBeVisible();
+		expect(canvas.getByRole("button", { name: "다시 시도" })).toBeVisible();
+	},
+};
+
+export const RegressionUndoPartialFailureReportsSummary: Story = {
+	name: "회귀: 휴지통 되돌리기 중 일부가 실패해도 성공 항목을 복원하고 결과 요약을 안내한다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(
+			() => ({
+				entries: [
+					...makeTagAndSeries(),
+					makeEntry("p-u1", "복원 성공 글", { locales: { ko: "draft" }, hoursAgo: 1 }),
+					makeEntry("p-u2", "복원 실패 글", { locales: { ko: "draft" }, hoursAgo: 2 }),
+				],
+			}),
+			{
+				failOn: {
+					"trash.restore": (input) => ((input as { id?: string } | undefined)?.id === "p-u2" ? "NOT_FOUND" : undefined),
+				},
+			},
+		);
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "복원 성공 글" });
+		await userEvent.click(canvas.getByRole("checkbox", { name: "복원 성공 글 고르기" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "복원 실패 글 고르기" }));
+		await userEvent.click(canvas.getByRole("button", { name: "휴지통으로" }));
+		const undoBtn = await canvas.findByRole("button", { name: "되돌리기" });
+		await userEvent.click(undoBtn);
+		expect(await canvas.findByText("1건 완료, 1건 실패")).toBeVisible();
+		expect(await canvas.findByRole("link", { name: "복원 성공 글" })).toBeVisible();
+	},
+};
+
+export const RegressionEmptyStateAllowsContextMenu: Story = {
+	name: "회귀: 빈 컬렉션에서도 우클릭 생성 메뉴로 첫 폴더를 만들 수 있다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({ entries: makeTagAndSeries(), folders: [] }));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByText("아직 글이 없습니다");
+		const emptyCanvas = canvasElement.querySelector('[data-slot="list-empty-canvas"]') as HTMLElement;
+		fireEvent.contextMenu(emptyCanvas);
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "새 폴더" }));
+		await userEvent.type(await within(document.body).findByLabelText("폴더 이름"), "첫 폴더");
+		await userEvent.click(within(document.body).getByRole("button", { name: "만들기" }));
+		expect(await canvas.findByRole("link", { name: "첫 폴더" })).toBeVisible();
+	},
+};
+
+export const RegressionDeletedFolderFallsBackToRoot: Story = {
+	name: "회귀: 사라진 폴더 ID로 진입하면 루트로 자동 복귀한다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			folders: [makeFolder("f-guide", "안내")],
+			entries: [...makeTagAndSeries(), makeEntry("p-root", "루트 복귀 글", { hoursAgo: 1 })],
+		}));
+		return <ListStoryHarness client={client} initialFolder="deleted-folder-id" />;
+	},
+	play: async ({ canvas }) => {
+		expect(await canvas.findByRole("link", { name: "루트 복귀 글" })).toBeVisible();
+	},
+};

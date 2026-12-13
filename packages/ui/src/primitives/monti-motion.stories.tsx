@@ -4,10 +4,11 @@ import { fn } from "storybook/test";
 import { Button } from "../components/ui/button.tsx";
 import { MontiMotion, type MontiMotionState, ThinkingIndicator } from "./monti-motion.tsx";
 
-const LOOPS: MontiMotionState[] = ["idle", "thinking", "writing", "waiting", "blocked"];
-const ONCE: MontiMotionState[] = ["intro", "ack", "suggestion", "accept", "discard", "published"];
+const LOOPS: MontiMotionState[] = ["idle", "working", "problem"];
+const ONCE: MontiMotionState[] = ["result", "done"];
 
 const meta = {
+	title: "Primitives/MontiMotion",
 	component: MontiMotion,
 	subcomponents: { ThinkingIndicator },
 	args: { state: "idle", variant: "logo", size: "lg", label: "Monti", onComplete: fn() },

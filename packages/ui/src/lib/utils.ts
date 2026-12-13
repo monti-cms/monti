@@ -18,9 +18,17 @@ export const cn = createCn({
 });
 
 /**
- * 키보드 초점 고리. 그림자(`shadow-1`/`shadow-2`)와 겹치지 않도록 box-shadow가 아닌 outline으로 그린다.
+ * 키보드 초점 고리. 또렷한 1px 잉크 외곽선(`outline-focus`)과 3px 은은한 헤일로(`ring-4`)로 버튼·컨트롤·입력칸이 같은 결을 쓴다.
  * Base UI는 꺼진 탭·라디오·체크박스에 native disabled 대신 `data-disabled`를 달아 초점이 닿을 수 있으므로, 꺼진 컨트롤에는 그리지 않는다.
- * 고리를 끄는 쪽도 같은 변형 사슬(`focus-visible:not-data-disabled:outline-none`)을 써야 `cn`이 이것을 갈아 끼운다.
+ * 고리를 끄는 쪽도 같은 변형 사슬(`focus-visible:not-data-disabled:outline-none focus-visible:not-data-disabled:ring-0`)을 써야 `cn`이 이것을 갈아 끼운다.
  */
 export const focusRing =
-	"focus-visible:not-data-disabled:outline-2 focus-visible:not-data-disabled:outline-solid focus-visible:outline-offset-2 focus-visible:outline-focus";
+	"focus-visible:not-data-disabled:outline-1 focus-visible:not-data-disabled:outline-solid focus-visible:outline-offset-0 focus-visible:outline-focus focus-visible:not-data-disabled:ring-4 focus-visible:not-data-disabled:ring-focus/16 dark:focus-visible:not-data-disabled:ring-focus/24";
+
+/** 입력칸·선택칸(`border border-transparent bg-field`)용 초점. 1px `border-focus` + 3px 헤일로로 `focusRing`과 같은 무게를 맞춘다. */
+export const fieldFocus =
+	"focus-visible:border-focus focus-visible:bg-surface-1 focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24";
+
+/** 입력칸 묶음(`InputGroup`·`PrefixInput` 등)용 초점. 안의 칸이 초점을 받으면 바깥 상자가 `fieldFocus`와 같은 고리를 그린다. */
+export const fieldGroupFocus =
+	"has-focus-visible:border-focus has-focus-visible:bg-surface-1 has-focus-visible:ring-3 has-focus-visible:ring-focus/16 dark:has-focus-visible:ring-focus/24";

@@ -12,9 +12,9 @@ export type ControlSize = "xs" | "sm" | "md" | "lg";
 /** 버튼 모양. 입력칸 안 버튼처럼 ui 안의 다른 부품도 같은 모양을 쓴다. */
 export const buttonVariants = cva(
 	[
-		"group/button inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 border border-transparent font-semibold whitespace-nowrap transition-all outline-none select-none",
+		"group/button inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 border border-transparent font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-150 ease-out outline-none select-none motion-reduce:transition-none",
 		focusRing,
-		"active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:not-aria-busy:opacity-40 aria-busy:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+		"active:not-aria-[haspopup]:scale-[0.98] motion-reduce:active:scale-100 disabled:pointer-events-none disabled:not-aria-busy:opacity-40 aria-busy:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 	],
 	{
 		variants: {
@@ -22,13 +22,13 @@ export const buttonVariants = cva(
 				primary: "bg-primary text-on-primary hover:bg-primary-hover aria-expanded:bg-primary-hover",
 				secondary: "bg-button text-ink hover:bg-button-hover aria-expanded:bg-button-hover",
 				quiet: "bg-transparent text-ink hover:bg-hover aria-expanded:bg-hover",
-				danger: "bg-error/14 text-error hover:bg-error/20 dark:bg-error/18 dark:hover:bg-error/26",
+				danger: "bg-danger text-on-brand hover:bg-danger-hover aria-expanded:bg-danger-hover",
 			},
 			size: {
-				xs: "h-6 rounded-sm px-2 text-type-label",
-				sm: "h-7 rounded-control-sm px-2.5 text-type-chip",
-				md: "h-8 rounded-md px-3 text-type-control",
-				lg: "h-9 rounded-lg px-3.5 text-type-body",
+				xs: "h-6 rounded-full px-2 text-type-label",
+				sm: "h-7 rounded-full px-3 text-type-chip",
+				md: "h-8 rounded-full px-3.5 text-type-control",
+				lg: "h-9 rounded-full px-4 text-type-body",
 			},
 			iconOnly: {
 				true: "px-0",

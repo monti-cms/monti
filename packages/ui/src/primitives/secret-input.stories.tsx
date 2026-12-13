@@ -3,6 +3,7 @@ import { expect } from "storybook/test";
 import { SecretInput } from "./secret-input.tsx";
 
 const meta = {
+	title: "Primitives/SecretInput",
 	component: SecretInput,
 	args: { "aria-label": "API 키", defaultValue: "sk-monti-1234", size: "md" },
 	decorators: [(Story) => <div className="max-w-65">{Story()}</div>],

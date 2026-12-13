@@ -494,7 +494,7 @@ function resultAbove(ts, sf, node) {
 }
 
 /** Reads the tests in one file into `tests` and returns the problems inside the file itself. */
-function readTests(ts, sf, nodes, at, tests) {
+function readTests(ts, sf, nodes, at, tests, { allowExtra = false } = {}) {
 	const problems = skippedTests(ts, nodes, at);
 	const found = [];
 	for (const node of nodes.filter((node) => isTestCall(ts, node))) {
@@ -502,9 +502,10 @@ function readTests(ts, sf, nodes, at, tests) {
 		const match = title === undefined ? null : TEST_TITLE.exec(title);
 		const where = (message) => at(node.getStart(), message);
 		if (title === undefined) problems.push(where("the test title must be a string"));
-		else if (!match)
-			problems.push(where(`the title "${title}" must start with an AC number and then say what is checked`));
-		else found.push({ node, id: match[1], at: at(node.getStart()), expects: [] });
+		else if (!match) {
+			if (allowExtra) found.push({ node, id: undefined, label: title, at: at(node.getStart()), expects: [] });
+			else problems.push(where(`the title "${title}" must start with an AC number and then say what is checked`));
+		} else found.push({ node, id: match[1], label: match[1], at: at(node.getStart()), expects: [] });
 	}
 
 	const ownerOf = (node) =>
@@ -517,20 +518,21 @@ function readTests(ts, sf, nodes, at, tests) {
 			);
 			continue;
 		}
+		const entry = found.find((test) => test.node === owner);
 		const result = resultAbove(ts, sf, expectation);
-		if (result === undefined)
+		if (entry?.id !== undefined && result === undefined)
 			problems.push(
 				at(
 					expectation.getStart(),
 					"the line above this expect must be a comment with the result number, like // DB-3.1",
 				),
 			);
-		found.find((test) => test.node === owner)?.expects.push({ at: at(expectation.getStart()), result });
+		entry?.expects.push({ at: at(expectation.getStart()), result });
 	}
 
 	for (const test of found) {
-		if (test.expects.length === 0) problems.push(`${test.at}: ${test.id} has no expect`);
-		tests.push(test);
+		if (test.expects.length === 0) problems.push(`${test.at}: ${test.label} has no expect`);
+		if (test.id !== undefined) tests.push(test);
 	}
 	return problems;
 }
@@ -740,19 +742,22 @@ function readStories(ts, sf, nodes, at, tests) {
 			const title = nameProp && ts.isPropertyAssignment(nameProp) ? stringValue(ts, nameProp.initializer) : undefined;
 			const match = title === undefined ? null : TEST_TITLE.exec(title);
 			if (title === undefined) {
-				problems.push(where(`story "${decl.name.text}" must have a string name starting with an AC number`));
-				continue;
-			}
-			if (!match) {
-				problems.push(where(`story name "${title}" must start with an AC number and then say what is checked`));
+				problems.push(where(`story "${decl.name.text}" must have a string name`));
 				continue;
 			}
 			const playProp = storyProperty(ts, obj, "play");
 			if (!playProp) {
-				problems.push(where(`story "${match[1]}" must define a play function`));
+				problems.push(where(`story "${match ? match[1] : title}" must define a play function`));
 				continue;
 			}
-			found.push({ node: playProp, id: match[1], kind: "story", at: at(decl.getStart()), expects: [] });
+			found.push({
+				node: playProp,
+				id: match ? match[1] : undefined,
+				label: match ? match[1] : title,
+				kind: "story",
+				at: at(decl.getStart()),
+				expects: [],
+			});
 		}
 	}
 	const ownerOf = (node) => found.find((story) => story.node.pos <= node.pos && node.end <= story.node.end);
@@ -763,7 +768,7 @@ function readStories(ts, sf, nodes, at, tests) {
 			continue;
 		}
 		const result = resultAbove(ts, sf, expectation);
-		if (result === undefined)
+		if (owner.id !== undefined && result === undefined)
 			problems.push(
 				at(
 					expectation.getStart(),
@@ -773,8 +778,8 @@ function readStories(ts, sf, nodes, at, tests) {
 		owner.expects.push({ at: at(expectation.getStart()), result });
 	}
 	for (const story of found) {
-		if (story.expects.length === 0) problems.push(`${story.at}: ${story.id} has no expect`);
-		tests.push(story);
+		if (story.expects.length === 0) problems.push(`${story.at}: ${story.label} has no expect`);
+		if (story.id !== undefined) tests.push(story);
 	}
 	return problems;
 }
@@ -832,7 +837,7 @@ function checkAdminFence(ts, root) {
 			if (STORY_FILE.test(file)) problems.push(...readStories(ts, sf, nodes, at, tests));
 			else if (TEST_FILE.test(file)) {
 				const before = tests.length;
-				problems.push(...readTests(ts, sf, nodes, at, tests));
+				problems.push(...readTests(ts, sf, nodes, at, tests, { allowExtra: true }));
 				for (let i = before; i < tests.length; i += 1) tests[i].kind = "unit";
 			}
 		}

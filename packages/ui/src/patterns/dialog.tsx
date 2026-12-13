@@ -7,16 +7,16 @@ import { Button } from "../foundation.ts";
 
 /** 뒤 화면을 바탕 면 색으로 덮는 막. shadcn의 검은 반투명 막 대신 Monti 바탕 면을 쓴다. */
 const OVERLAY =
-	"fixed inset-0 isolate z-50 bg-surface-0/60 duration-100 data-closed:animate-out data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0";
+	"fixed inset-0 isolate z-50 bg-ink/20 backdrop-blur-[2px] duration-100 data-closed:animate-out data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0 motion-reduce:animate-none";
 
 /** 가운데 뜨는 면. */
 const CONTENT =
-	"fixed top-1/2 left-1/2 z-50 flex w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4.5 rounded-3xl sm:max-w-90 border border-border bg-surface-2 p-5 font-sans text-ink shadow-2 outline-none duration-100 data-closed:animate-out data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95";
+	"fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-hidden rounded-2xl sm:max-w-105 border border-border bg-surface-2 p-6 font-sans text-ink shadow-2 outline-none duration-100 data-closed:animate-out data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 motion-reduce:animate-none";
 
 const HEADER = "flex flex-col gap-1.5";
 const TITLE = "text-type-heading";
 const DESCRIPTION = "text-label text-type-menu";
-const FOOTER = "flex justify-end gap-2";
+const FOOTER = "flex justify-end gap-2 pt-1";
 
 export interface DialogProps {
 	open?: boolean;
@@ -51,7 +51,11 @@ export function Dialog({ open, defaultOpen, onOpenChange, title, description, ac
 							</DialogPrimitive.Description>
 						) : null}
 					</div>
-					{children}
+					{children ? (
+						<div data-slot="dialog-body" className="min-h-0 flex-1 overflow-y-auto p-1">
+							{children}
+						</div>
+					) : null}
 					{actions ? (
 						<div data-slot="dialog-footer" className={FOOTER}>
 							{actions}

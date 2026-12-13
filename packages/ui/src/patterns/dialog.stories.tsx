@@ -4,6 +4,7 @@ import { Button, Input } from "../foundation.ts";
 import { Dialog } from "./dialog.tsx";
 
 const meta = {
+	title: "Patterns/Dialog",
 	component: Dialog,
 	// 열린 대화상자가 문서 쪽 전체를 덮지 않게 이야기마다 제 틀에 그린다.
 	parameters: { docs: { story: { inline: false, iframeHeight: 360 } } },

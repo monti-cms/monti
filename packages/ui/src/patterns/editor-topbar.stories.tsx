@@ -6,6 +6,7 @@ import { EditorTopbar } from "./editor-topbar.tsx";
 import { LocaleBadge } from "./locale-badge.tsx";
 
 const meta = {
+	title: "Patterns/EditorTopbar",
 	component: EditorTopbar,
 	parameters: { layout: "fullscreen" },
 	args: {

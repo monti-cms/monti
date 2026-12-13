@@ -3,6 +3,7 @@ import { expect, fn } from "storybook/test";
 import { SegmentedControl } from "./segmented-control.tsx";
 
 const meta = {
+	title: "Primitives/SegmentedControl",
 	component: SegmentedControl,
 	args: {
 		"aria-label": "테마",

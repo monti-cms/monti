@@ -3,6 +3,7 @@ import { expect } from "storybook/test";
 import { Input } from "./input.tsx";
 
 const meta = {
+	title: "Components/Input",
 	component: Input,
 	args: { "aria-label": "사이트 이름", placeholder: "글 찾기", size: "md" },
 	decorators: [(Story) => <div className="max-w-65">{Story()}</div>],

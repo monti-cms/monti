@@ -44,10 +44,23 @@ export { ConfirmDialog, type ConfirmDialogProps, Dialog, type DialogProps } from
 export { EditorTopbar, type EditorTopbarProps } from "./patterns/editor-topbar.tsx";
 export { EmptyState, type EmptyStateProps } from "./patterns/empty-state.tsx";
 export { FloatingPanel, type FloatingPanelProps } from "./patterns/floating-panel.tsx";
-export { InlineDiff, type InlineDiffProps, type InlineDiffStatus } from "./patterns/inline-diff.tsx";
 export { LocaleBadge, type LocaleBadgeProps } from "./patterns/locale-badge.tsx";
 export { MontiLauncher, type MontiLauncherProps } from "./patterns/monti-launcher.tsx";
 export { MontiPet, type MontiPetProps } from "./patterns/monti-pet.tsx";
+export {
+	HeaderCrumbButton,
+	type HeaderCrumbButtonProps,
+	PageFooter,
+	type PageFooterProps,
+	PageHeader,
+	type PageHeaderProps,
+	PageSection,
+	type PageSectionProps,
+	PageShell,
+	type PageShellProps,
+	WorkspaceShell,
+	type WorkspaceShellProps,
+} from "./patterns/page-shell.tsx";
 export { SearchInput, type SearchInputProps } from "./patterns/search-input.tsx";
 export {
 	Sidebar,

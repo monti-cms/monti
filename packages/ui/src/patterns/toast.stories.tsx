@@ -5,6 +5,7 @@ import { Icon } from "../foundation.ts";
 import { Toast } from "./toast.tsx";
 
 const meta = {
+	title: "Patterns/Toast",
 	component: Toast,
 	args: { children: "저장했어요" },
 } satisfies Meta<typeof Toast>;

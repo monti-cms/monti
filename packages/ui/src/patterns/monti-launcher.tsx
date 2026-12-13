@@ -4,7 +4,7 @@ import { focusRing } from "../lib/utils.ts";
 
 export interface MontiLauncherProps
 	extends Omit<ComponentProps<"button">, "className" | "style" | "children" | "type" | "onClick"> {
-	/** 눈의 움직임: 쉬는 중 `idle`, 답을 만드는 중 `thinking`, 승인을 기다리는 중 `waiting` 등. */
+	/** 눈의 움직임: 대기 `idle`, 작업 중 `working`, 결과 도착 `result`, 완료 `done`, 문제 `problem`. */
 	state?: MontiMotionState;
 	/** 눈 옆 글자(`Monti`). 글자도 단축키도 없으면 다홍 알약 위에 눈만 서고, 이름은 `ariaLabel`로 읽힌다. */
 	label?: string;
@@ -21,22 +21,13 @@ export interface MontiLauncherProps
 	onClick?: () => void;
 }
 
-/** 눈만 있는 알약의 크기: 곁의 버튼과 같은 높이에 가로로 조금 긴 알약. */
-const PILL = { sm: "h-7 w-10", md: "h-8 w-11.5", lg: "h-9 w-13" } as const;
+/** 베개 눈 단독 버튼 크기(원본 720:497 = 1.45:1 비율 그대로). */
+const PILL = { sm: "h-6 aspect-[720/497]", md: "h-7 aspect-[720/497]", lg: "h-[31px] aspect-[720/497]" } as const;
 /** 글자가 붙은 모양의 크기. */
 const LABELLED = { sm: "h-7 ps-1 pe-2.5", md: "h-8 ps-1.5 pe-3", lg: "h-9 ps-1.5 pe-3.5" } as const;
-/**
- * 눈만 있는 알약 안의 눈 크기: 눈 Lottie(720 정사각)에서 실제 눈은 높이의 절반쯤을 차지하므로,
- * `ThinkingIndicator`(19px 알약에 28px 눈)와 같은 비율로 알약 높이의 ~1.35배로 채운다.
- */
-const PILL_EYES = {
-	sm: { size: "md" as const, scale: "scale-[1.32]" },
-	md: { size: "lg" as const, scale: "scale-[0.88]" },
-	lg: { size: "lg" as const, scale: "scale-100" },
-} as const;
 
 /**
- * Monti AI 패널을 여닫는 버튼. 기본은 테두리 없는 다홍 알약 가운데에 Monti 눈만 선다(글자 · 단축키 없음).
+ * Monti AI 패널을 여닫는 버튼. 기본은 베개 바탕까지 포함된 Monti 눈만 선다(글자 · 단축키 없음).
  * 곁의 버튼과 같은 높이로 서고, 오른쪽 위에 기다리는 승인 수가 붙는다. 글자(`label`)나 단축키(`shortcut`)를 주면 눈 옆에 그것들이 선다.
  * Tooltip이 감쌀 수 있게 남은 속성과 ref를 버튼에 그대로 넘긴다.
  */
@@ -56,8 +47,7 @@ export function MontiLauncher({
 	const labelled = Boolean(label) || keys !== undefined;
 	const shape = labelled
 		? `gap-2 text-ink hover:bg-hover data-active:bg-selected ${LABELLED[size]}`
-		: `justify-center bg-primary hover:bg-primary-hover active:scale-[0.97] ${PILL[size]}`;
-	const pillEyes = PILL_EYES[size];
+		: `justify-center bg-transparent hover:[--monti-brand-eye:var(--monti-brand-eye-hover)] active:scale-[0.97] ${PILL[size]}`;
 	return (
 		<button
 			{...rest}
@@ -73,10 +63,11 @@ export function MontiLauncher({
 			{labelled ? (
 				<MontiMotion variant="eyes" state={state} size="sm" />
 			) : (
-				<span aria-hidden="true" className="flex size-full items-center justify-center overflow-hidden rounded-full">
-					<span className={`flex flex-none items-center justify-center ${pillEyes.scale}`}>
-						<MontiMotion variant="eyes" state={state} size={pillEyes.size} />
-					</span>
+				<span
+					aria-hidden="true"
+					className="flex size-full items-center justify-center [&>[data-slot=monti-motion]]:size-full"
+				>
+					<MontiMotion variant="eyes" state={state} size="md" />
 				</span>
 			)}
 			{label ? <span className="whitespace-nowrap">{label}</span> : null}
@@ -90,7 +81,7 @@ export function MontiLauncher({
 			{count === undefined ? null : (
 				<span
 					data-slot="monti-launcher-badge"
-					className="absolute -end-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-semibold text-on-primary text-type-caption tabular-nums leading-none ring-2 ring-surface-0"
+					className="absolute -end-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-ink px-1 font-semibold text-surface-1 text-type-caption tabular-nums leading-none ring-2 ring-surface-1"
 				>
 					{count > 99 ? "99+" : count}
 					{label ? <span className="sr-only">건 승인 대기</span> : null}
