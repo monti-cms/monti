@@ -91,38 +91,40 @@ export function PageShell({
 						data-monti-level="1"
 						className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-4xl border border-border bg-surface-1 shadow-card"
 					>
-						<ScrollArea layout="page">
-							{header}
-							{tabs}
-							<div
-								data-slot="page-shell-body"
-								className={cn(
-									"flex min-w-0 flex-1 flex-col",
-									width === "content" && "max-w-160 gap-8 pt-4",
-									!footer && "pb-6",
-								)}
-							>
-								{children}
-							</div>
-							{footer}
-						</ScrollArea>
-						{floatingBar ? (
-							<div
-								data-slot="page-shell-floating"
-								className="motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 bottom-6 z-30 flex justify-center duration-150 ease-out *:pointer-events-auto motion-safe:animate-in"
-							>
-								{floatingBar}
-							</div>
-						) : null}
-						{toast ? (
-							<div
-								data-slot="page-shell-toast"
-								className={cn(
-									"motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 z-40 flex justify-center transition-[bottom] duration-150 ease-out *:pointer-events-auto motion-safe:animate-in motion-reduce:transition-none",
-									floatingBar ? "bottom-20" : "bottom-6",
-								)}
-							>
-								{toast}
+						<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+							<ScrollArea layout="page">
+								{header}
+								{tabs}
+								<div
+									data-slot="page-shell-body"
+									className={cn("flex min-w-0 flex-1 flex-col pb-6", width === "content" && "max-w-160 gap-8 pt-4")}
+								>
+									{children}
+								</div>
+							</ScrollArea>
+							{floatingBar ? (
+								<div
+									data-slot="page-shell-floating"
+									className="motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 bottom-4 z-30 flex justify-center duration-150 ease-out *:pointer-events-auto motion-safe:animate-in"
+								>
+									{floatingBar}
+								</div>
+							) : null}
+							{toast ? (
+								<div
+									data-slot="page-shell-toast"
+									className={cn(
+										"motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 z-40 flex justify-center transition-[bottom] duration-150 ease-out *:pointer-events-auto motion-safe:animate-in motion-reduce:transition-none",
+										floatingBar ? "bottom-18" : "bottom-4",
+									)}
+								>
+									{toast}
+								</div>
+							) : null}
+						</div>
+						{footer ? (
+							<div data-slot="page-shell-footer" className="flex-none border-divider border-t bg-surface-1 px-8">
+								{footer}
 							</div>
 						) : null}
 					</main>
@@ -159,9 +161,9 @@ export function HeaderCrumbButton({
 			data-slot="header-crumb-button"
 			data-variant={variant}
 			className={cn(
-				"inline-flex h-8 cursor-pointer items-center rounded-lg text-type-title outline-none transition-colors",
+				"inline-flex h-8 min-w-0 max-w-full cursor-pointer items-center rounded-lg text-type-title outline-none transition-colors",
 				variant === "title"
-					? "gap-1.5 px-0 font-bold text-ink hover:text-label"
+					? "gap-1 px-0 font-bold text-ink hover:text-label"
 					: cn("font-semibold text-muted hover:text-ink", flushStart ? "ps-0 pe-1.5" : "px-1.5 hover:bg-hover"),
 				focusRing,
 			)}
@@ -195,8 +197,13 @@ export function PageHeader({ beforeTitle, title, meta, leading, actions, trailin
 		<header data-slot="page-header" className="flex flex-wrap items-center justify-between gap-4">
 			<div data-slot="page-header-start" className="flex min-w-44 flex-1 items-center gap-3">
 				{beforeTitle}
-				<h1 data-slot="page-header-title" className="m-0 flex min-w-0 items-baseline gap-2.5 text-type-title">
-					<span className={typeof title === "string" ? "truncate" : "flex min-w-0 items-center"}>{title}</span>
+				<h1
+					data-slot="page-header-title"
+					className="m-0 flex min-w-0 max-w-full items-baseline gap-2.5 text-type-title"
+				>
+					<span className={typeof title === "string" ? "truncate" : "flex min-w-0 max-w-full items-center"}>
+						{title}
+					</span>
 					{meta === undefined ? null : (
 						<span
 							data-slot="page-header-meta"
@@ -235,7 +242,7 @@ export function PageFooter({ start, end }: PageFooterProps) {
 	return (
 		<footer
 			data-slot="page-footer"
-			className="flex flex-wrap items-center justify-between gap-4 pt-3 pb-5 text-label text-type-label"
+			className="flex flex-wrap items-center justify-between gap-4 py-2.5 text-label text-type-label"
 		>
 			<div data-slot="page-footer-start" className="flex flex-wrap items-center gap-3 tabular-nums">
 				{start}

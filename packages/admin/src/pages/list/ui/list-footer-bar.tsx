@@ -80,7 +80,7 @@ export function ListFooterBar({
 							>
 								<Icon icon={ChevronLeft} size="sm" />
 							</Button>
-							<span>
+							<span className="min-w-14 text-center tabular-nums">
 								{page} / {totalPages}
 							</span>
 							<Button

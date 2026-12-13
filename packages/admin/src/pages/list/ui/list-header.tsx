@@ -184,7 +184,7 @@ export function ListHeader({
 			<span aria-hidden="true" className="shrink-0 text-muted">
 				<Icon icon={ChevronRight} size="sm" />
 			</span>
-			<span className="flex min-w-0 items-center ps-1">
+			<span className="flex min-w-0 max-w-full items-center ps-1">
 				{renderFolderJumpMenu(
 					<HeaderCrumbButton variant="title" title={lastCrumb.name}>
 						<span className="min-w-0 max-w-md truncate">{displayCrumbName}</span>
