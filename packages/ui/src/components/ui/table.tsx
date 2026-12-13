@@ -240,6 +240,7 @@ export function TableHead({
 					data-slot="table-resize-handle"
 					data-resizing={resizing || undefined}
 					aria-label={resizeLabel}
+					aria-roledescription="열 너비 조절 손잡이"
 					draggable={false}
 					onPointerDown={resizeHandler ? undefined : startResize}
 					onMouseDown={resizeHandler ? (event) => resizeHandler(event) : undefined}

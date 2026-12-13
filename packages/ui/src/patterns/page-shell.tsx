@@ -26,7 +26,7 @@ export function WorkspaceShell({ children, aiPanel }: WorkspaceShellProps) {
 			{aiPanel ? (
 				<div
 					data-slot="workspace-ai"
-					className="pointer-events-none absolute end-5 bottom-5 z-40 h-[min(640px,calc(100%-5.5rem))] max-w-[calc(100%-2.5rem)] *:pointer-events-auto"
+					className="pointer-events-none absolute end-5 bottom-11 z-40 h-[min(640px,calc(100%-5.5rem))] max-w-[calc(100%-2.5rem)] *:pointer-events-auto"
 				>
 					{aiPanel}
 				</div>
@@ -40,8 +40,8 @@ export interface PageShellProps {
 	sidebar?: ReactNode;
 	/** 본문 폭. 목록·미디어·휴지통은 `"full"`, 설정·도구는 `"content"`(좌측 정렬 최대 640px). */
 	width?: "full" | "content";
-	/** 메인 24px 카드 우상단 뒤에서 빼꼼 고개를 내미는 Monti AI 런처(`MontiLauncher placement="peek"`). */
-	peekingLauncher?: ReactNode;
+	/** 메인 카드 아래 L0 유틸 바(Monti AI 런처 · 상태 등). 카드 안쪽과 겹치지 않는다. */
+	bottomBar?: ReactNode;
 	/** 맨 위 PageHeader. */
 	header?: ReactNode;
 	/** 머리 바로 아래 탭 줄(설정 · 도구 등). */
@@ -61,12 +61,12 @@ export interface PageShellProps {
 /**
  * 목록 · 미디어 · 휴지통 · 도구 · 설정 화면의 공통 뼈대.
  * 따뜻한 `surface-0` 바탕 위에 `rounded-4xl`(24px) L1 흰 카드가 `shadow-card`와 함께 뜨고,
- * 카드 위 `34px` 띠 우상단에서 Monti 마스코트가 빼꼼 고개를 내민다.
+ * 아래 L0 유틸 바(`bottomBar`)에 Monti AI 런처와 보조 상태를 둔다.
  */
 export function PageShell({
 	sidebar,
 	width = "full",
-	peekingLauncher,
+	bottomBar,
 	header,
 	tabs,
 	children,
@@ -80,72 +80,89 @@ export function PageShell({
 			{sidebar}
 			<div
 				className={cn(
-					"relative flex min-h-0 min-w-0 flex-1 gap-3 pe-3 pb-3",
-					peekingLauncher ? "pt-8.5" : "pt-3",
+					"flex min-h-0 min-w-0 flex-1 flex-col pe-3 pt-3",
+					bottomBar ? "pb-0" : "pb-3",
 					sidebar ? "ps-0" : "ps-3",
 				)}
 			>
-				{peekingLauncher ? (
-					<div data-slot="page-shell-peek" className="absolute end-15 top-0.5 z-0">
-						{peekingLauncher}
+				<div className="flex min-h-0 min-w-0 flex-1 gap-3">
+					<main
+						data-slot="page-shell-main"
+						data-monti-level="1"
+						className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-4xl border border-border bg-surface-1 shadow-card"
+					>
+						<ScrollArea layout="page">
+							{header}
+							{tabs}
+							<div
+								data-slot="page-shell-body"
+								className={cn(
+									"flex min-w-0 flex-1 flex-col",
+									width === "content" && "max-w-160 gap-8 pt-4",
+									!footer && (floatingBar ? "pb-20" : "pb-6"),
+								)}
+							>
+								{children}
+							</div>
+							{footer ? <div className={floatingBar ? "pb-16" : undefined}>{footer}</div> : null}
+						</ScrollArea>
+						{floatingBar ? (
+							<div
+								data-slot="page-shell-floating"
+								className="motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 bottom-6 z-30 flex justify-center duration-150 ease-out *:pointer-events-auto motion-safe:animate-in"
+							>
+								{floatingBar}
+							</div>
+						) : null}
+						{toast ? (
+							<div
+								data-slot="page-shell-toast"
+								className={cn(
+									"motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 z-40 flex justify-center transition-[bottom] duration-150 ease-out *:pointer-events-auto motion-safe:animate-in motion-reduce:transition-none",
+									floatingBar ? "bottom-20" : "bottom-6",
+								)}
+							>
+								{toast}
+							</div>
+						) : null}
+					</main>
+					{sidePanel}
+				</div>
+				{bottomBar ? (
+					<div data-slot="page-shell-bottom-bar" className="flex h-9 flex-none items-center justify-end gap-2 px-1">
+						{bottomBar}
 					</div>
 				) : null}
-				<main
-					data-slot="page-shell-main"
-					data-monti-level="1"
-					className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-4xl border border-border bg-surface-1 shadow-card"
-				>
-					<ScrollArea layout="page">
-						{header}
-						{tabs}
-						<div
-							data-slot="page-shell-body"
-							className={cn(
-								"flex min-w-0 flex-1 flex-col",
-								width === "content" && "max-w-160 gap-8 pt-4",
-								!footer && (floatingBar ? "pb-20" : "pb-6"),
-							)}
-						>
-							{children}
-						</div>
-						{footer ? <div className={floatingBar ? "pb-16" : undefined}>{footer}</div> : null}
-					</ScrollArea>
-					{floatingBar ? (
-						<div
-							data-slot="page-shell-floating"
-							className="motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 bottom-6 z-30 flex justify-center duration-150 ease-out *:pointer-events-auto motion-safe:animate-in"
-						>
-							{floatingBar}
-						</div>
-					) : null}
-					{toast ? (
-						<div
-							data-slot="page-shell-toast"
-							className={cn(
-								"motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 z-40 flex justify-center transition-[bottom] duration-150 ease-out *:pointer-events-auto motion-safe:animate-in motion-reduce:transition-none",
-								floatingBar ? "bottom-20" : "bottom-6",
-							)}
-						>
-							{toast}
-						</div>
-					) : null}
-				</main>
-				{sidePanel}
 			</div>
 		</div>
 	);
 }
 
-export interface HeaderCrumbButtonProps extends Omit<ComponentProps<"button">, "className" | "style"> {}
+export interface HeaderCrumbButtonProps extends Omit<ComponentProps<"button">, "className" | "style"> {
+	/** `"crumb"`은 상위 경로(흐린 색), `"title"`은 현재 제목·폴더 드롭다운 트리거(배경·좌측 패딩 없이 진한 색). */
+	variant?: "crumb" | "title";
+	/** 브레드크럼 맨 앞 항목의 좌측 패딩을 제거해 본문 시작선과 맞춘다. */
+	flushStart?: boolean;
+}
 
-/** `PageHeader` 안의 브레드크럼 상위 항목 버튼: 제목과 같은 24px 크기(`text-type-title`)로 균형을 맞춘다. */
-export function HeaderCrumbButton({ type = "button", children, ...props }: HeaderCrumbButtonProps) {
+/** `PageHeader` 안의 브레드크럼 상위 항목·현재 제목 드롭다운 버튼: 제목과 같은 24px 크기(`text-type-title`)로 균형을 맞춘다. */
+export function HeaderCrumbButton({
+	type = "button",
+	variant = "crumb",
+	flushStart = false,
+	children,
+	...props
+}: HeaderCrumbButtonProps) {
 	return (
 		<button
 			type={type}
 			data-slot="header-crumb-button"
+			data-variant={variant}
 			className={cn(
-				"inline-flex h-8 cursor-pointer items-center rounded-lg px-1.5 font-semibold text-muted text-type-title outline-none transition-colors hover:bg-hover hover:text-ink",
+				"inline-flex h-8 cursor-pointer items-center rounded-lg text-type-title outline-none transition-colors",
+				variant === "title"
+					? "gap-1.5 px-0 font-bold text-ink hover:text-label"
+					: cn("font-semibold text-muted hover:text-ink", flushStart ? "ps-0 pe-1.5" : "px-1.5 hover:bg-hover"),
 				focusRing,
 			)}
 			{...props}

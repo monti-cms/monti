@@ -53,3 +53,4 @@ export const WithTooltip: Story = {
 export const Result: Story = { name: "결과 도착", args: { state: "result", badgeCount: 2 } };
 export const Working: Story = { name: "작업 중", args: { active: true, state: "working" } };
 export const Labelled: Story = { name: "글자와 단축키", args: { label: "Monti", shortcut: ["⌘", "J"] } };
+export const Dock: Story = { name: "하단 유틸 바", args: { placement: "dock", badgeCount: 3 } };
