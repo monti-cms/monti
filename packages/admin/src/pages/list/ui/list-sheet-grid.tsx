@@ -99,7 +99,7 @@ function FolderSheetTile({
 								actions.onOpenFolder(folder.id);
 							}}
 							title={folder.name}
-							className="truncate rounded-sm font-medium text-ink text-type-menu no-underline outline-none after:absolute after:inset-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+							className="truncate rounded-sm font-medium text-ink text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
 						>
 							{folder.name}
 						</a>
@@ -152,7 +152,7 @@ function EntrySheetTile({
 					ref={setNodeRef}
 					data-slot="sheet-entry-tile"
 					data-state={selected ? "selected" : undefined}
-					className="group/tile relative flex cursor-pointer flex-col gap-2.5"
+					className="group/tile relative flex flex-col gap-2.5"
 					{...listeners}
 				>
 					<div className="relative aspect-4/5 w-full overflow-hidden rounded-xl border border-border/80 bg-surface-2 shadow-1 transition-all duration-150 group-hover/tile:-translate-y-0.5 group-hover/tile:border-control-ring group-hover/tile:shadow-2 group-data-[popup-open]/tile:border-ink group-data-[state=selected]/tile:border-ink group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-ink/15 group-data-[state=selected]/tile:ring-2 group-data-[state=selected]/tile:ring-ink/15">
@@ -178,31 +178,6 @@ function EntrySheetTile({
 								/>
 							</div>
 						)}
-
-						<div
-							className={`absolute inset-x-2.5 top-2.5 z-10 flex items-center justify-between transition-opacity duration-150 ${
-								anySelected
-									? "opacity-100"
-									: "opacity-0 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 group-data-[popup-open]/tile:opacity-100 group-data-[state=selected]/tile:opacity-100"
-							}`}
-						>
-							<span
-								onPointerDown={(event) => event.stopPropagation()}
-								className="inline-flex items-center justify-center rounded-md bg-surface-2/90 p-1 shadow-1 backdrop-blur-xs"
-							>
-								<Checkbox
-									checked={selected}
-									aria-label={m.list.select(displayTitle)}
-									onCheckedChange={(checked) => onToggleSelect(entry.id, Boolean(checked))}
-								/>
-							</span>
-							<span
-								onPointerDown={(event) => event.stopPropagation()}
-								className="inline-flex items-center justify-center rounded-full bg-surface-2/90 shadow-1 backdrop-blur-xs"
-							>
-								<EntryMoreMenu displayTitle={displayTitle} entry={entry} status={status} actions={actions} />
-							</span>
-						</div>
 					</div>
 
 					<div className="flex min-w-0 items-center justify-center gap-1.5 px-1 text-center">
@@ -216,10 +191,10 @@ function EntrySheetTile({
 							title={displayTitle}
 							className={
 								rawTitle.length === 0
-									? "truncate rounded-sm font-normal text-muted text-type-menu no-underline outline-none after:absolute after:inset-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+									? "truncate rounded-sm font-normal text-muted text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
 									: isFallback
-										? "truncate rounded-sm font-normal text-label text-type-menu no-underline outline-none after:absolute after:inset-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
-										: "truncate rounded-sm font-medium text-ink text-type-menu no-underline outline-none after:absolute after:inset-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+										? "truncate rounded-sm font-normal text-label text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+										: "truncate rounded-sm font-medium text-ink text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
 							}
 						>
 							{displayTitle}
@@ -229,6 +204,32 @@ function EntrySheetTile({
 								{sourceLocale.toUpperCase()}
 							</span>
 						) : null}
+					</div>
+
+					{/* 호버 transform 스태킹 컨텍스트 바깥(z-10)에 두어 a::after 링크가 체크박스·… 클릭을 가로채지 않게 한다. */}
+					<div
+						className={`pointer-events-none absolute inset-x-2.5 top-2.5 z-10 flex items-center justify-between transition-all duration-150 group-hover/tile:-translate-y-0.5 ${
+							anySelected
+								? "opacity-100"
+								: "opacity-0 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 group-data-[popup-open]/tile:opacity-100 group-data-[state=selected]/tile:opacity-100"
+						}`}
+					>
+						<span
+							onPointerDown={(event) => event.stopPropagation()}
+							className="pointer-events-auto inline-flex items-center justify-center rounded-md bg-surface-2/90 p-1 shadow-1 backdrop-blur-xs"
+						>
+							<Checkbox
+								checked={selected}
+								aria-label={m.list.select(displayTitle)}
+								onCheckedChange={(checked) => onToggleSelect(entry.id, Boolean(checked))}
+							/>
+						</span>
+						<span
+							onPointerDown={(event) => event.stopPropagation()}
+							className="pointer-events-auto inline-flex items-center justify-center rounded-full bg-surface-2/90 shadow-1 backdrop-blur-xs"
+						>
+							<EntryMoreMenu displayTitle={displayTitle} entry={entry} status={status} actions={actions} />
+						</span>
 					</div>
 				</article>
 			}

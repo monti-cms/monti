@@ -426,9 +426,9 @@ export const SearchAndColumnFilters: Story = {
 		await userEvent.click(canvas.getByRole("button", { name: "상태" }));
 		await userEvent.click(await within(document.body).findByRole("button", { name: "초안" }));
 		await userEvent.click(canvas.getByRole("button", { name: "태그" }));
-		await userEvent.click(await within(document.body).findByRole("button", { name: "개발" }));
-		await userEvent.click(await within(document.body).findByRole("button", { name: "디자인" }));
-		await userEvent.click(await within(document.body).findByRole("button", { name: "메모" }));
+		await userEvent.click(await within(document.body).findByRole("checkbox", { name: "개발" }));
+		await userEvent.click(await within(document.body).findByRole("checkbox", { name: "디자인" }));
+		await userEvent.click(await within(document.body).findByRole("checkbox", { name: "메모" }));
 		await userEvent.keyboard("{Escape}");
 		await userEvent.click(canvas.getByRole("button", { name: "시리즈" }));
 		await userEvent.click(await within(document.body).findByRole("button", { name: "입문" }));

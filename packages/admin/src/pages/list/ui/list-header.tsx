@@ -101,12 +101,12 @@ export function ListHeader({
 	) : !lastCrumb ? (
 		collectionLabel
 	) : (
-		<span className="inline-flex h-8 min-w-0 max-w-full items-center gap-1">
+		<span className="inline-flex h-8 min-w-0 max-w-full items-center gap-0.5">
 			<span className="-ms-1.5 shrink-0">
 				<HeaderCrumbButton onClick={() => onSelectFolder(null)}>{collectionLabel}</HeaderCrumbButton>
 			</span>
 			{hiddenAncestors.length > 0 ? (
-				<span className="inline-flex shrink-0 items-center gap-1 text-muted">
+				<span className="inline-flex shrink-0 items-center gap-0.5 text-muted">
 					<Icon icon={ChevronRight} size="sm" />
 					<Menu align="start" trigger={<HeaderCrumbButton aria-label={m.list.folderJumpLabel}>…</HeaderCrumbButton>}>
 						{hiddenAncestors.map((crumb) => (
@@ -123,7 +123,7 @@ export function ListHeader({
 			<span aria-hidden="true" className="shrink-0 text-muted">
 				<Icon icon={ChevronRight} size="sm" />
 			</span>
-			<span className="min-w-0 truncate" title={lastCrumb.name}>
+			<span className="min-w-0 truncate ps-1.5" title={lastCrumb.name}>
 				{lastCrumb.name}
 			</span>
 		</span>
@@ -214,7 +214,7 @@ export function ListHeader({
 						</Menu>
 					) : null}
 					<SegmentedControl
-						size="sm"
+						size="md"
 						iconOnly
 						aria-label={m.list.viewMode}
 						value={view}
@@ -232,7 +232,7 @@ export function ListHeader({
 					{searchOpen ? (
 						<form onSubmit={handleSubmit} onKeyDown={handleSearchKeyDown} className="w-52">
 							<SearchInput
-								size="sm"
+								size="md"
 								shape="pill"
 								autoFocus
 								maxLength={200}

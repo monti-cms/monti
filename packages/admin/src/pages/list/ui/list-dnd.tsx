@@ -3,6 +3,7 @@ import {
 	type DragEndEvent,
 	DragOverlay,
 	type DragStartEvent,
+	type Modifier,
 	PointerSensor,
 	pointerWithin,
 	useDraggable,
@@ -39,6 +40,20 @@ interface ActiveDragState {
 	ids: string[];
 	label: string;
 }
+
+const snapOverlayToCursor: Modifier = ({ activatorEvent, draggingNodeRect, transform }) => {
+	if (!draggingNodeRect || !activatorEvent || !("clientX" in activatorEvent) || !("clientY" in activatorEvent)) {
+		return transform;
+	}
+	const clientX = Number(activatorEvent.clientX);
+	const clientY = Number(activatorEvent.clientY);
+	if (!Number.isFinite(clientX) || !Number.isFinite(clientY)) return transform;
+	return {
+		...transform,
+		x: transform.x + (clientX - draggingNodeRect.left) + 12,
+		y: transform.y + (clientY - draggingNodeRect.top) - 18,
+	};
+};
 
 /** 목록 표·시트 그리드 공용 `@dnd-kit/core` 컨텍스트와 플로팅 드래그 미리보기. */
 export function ListDndProvider({
@@ -88,7 +103,7 @@ export function ListDndProvider({
 				onDragEnd={handleDragEnd}
 			>
 				{children}
-				<DragOverlay dropAnimation={null}>
+				<DragOverlay dropAnimation={null} modifiers={[snapOverlayToCursor]}>
 					{activeDrag ? (
 						<div
 							data-slot="list-drag-overlay"

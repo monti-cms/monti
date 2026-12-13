@@ -166,6 +166,13 @@ export function ColumnFilterPopover({
 					<div className="flex flex-col gap-0.5">
 						{options.map((opt) => {
 							const selected = fieldValues.includes(opt.value);
+							if (column.many) {
+								return (
+									<div key={opt.value} className="flex h-8 items-center rounded-control-sm px-2 hover:bg-hover">
+										<Checkbox label={opt.label} checked={selected} onCheckedChange={() => toggleOption(opt.value)} />
+									</div>
+								);
+							}
 							return (
 								<PopoverItem key={opt.value} selected={selected} onClick={() => toggleOption(opt.value)}>
 									<span className="flex-1 truncate text-start">{opt.label}</span>
