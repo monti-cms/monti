@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"/><title>Monti 번역 · 나란히 보기 — 브랜드 시안</title>
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"/><title>Monti 번역 · 블록별 표 — 브랜드 시안</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css"/>
 <style>
 :root{--page:#f6f2f1;--card:#fff;--border:#ece3e2;--divider:#f3eeed;--ink:#2d1b19;--label:#695d5c;--muted:#8b8281;--field:#f4f0ee;--field2:#ede8e7;--hover:#faf7f6;--brand:#f53836;--deep:#e42226;--soft:#fff1f1;--softline:#fbe1e0;--ai:#c8231f;}
@@ -212,6 +212,31 @@ code{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px;backgroun
 .vt{height:32px;border-radius:10px;background:var(--field);display:inline-flex;padding:3px;gap:2px}
 .vt span{padding:0 10px;border-radius:7px;display:flex;align-items:center;font-size:12.5px;color:var(--label);font-weight:500}
 .vt span.on{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(80,30,30,.08)}
+
+.tw{flex:1;overflow:hidden;padding:20px 28px 0;display:flex;flex-direction:column;gap:16px}
+.tbl{border:1px solid var(--border);border-radius:16px;overflow:hidden}
+.tg{display:grid;grid-template-columns:64px 1fr 1fr 176px}
+.tg>div{padding:12px 16px;border-top:1px solid var(--divider);font-size:14px;line-height:1.6;min-width:0}
+.tg>div+div{border-left:1px solid var(--divider)}
+.tg.hd>div{border-top:0;background:var(--hover);font-size:12.5px;font-weight:700;color:var(--label);padding:0 16px;height:40px;display:flex;align-items:center;gap:6px}
+.tg .ty{display:flex;justify-content:center;padding:15px 0 0;color:var(--muted);font-size:11.5px;font-weight:600}
+.tg .ty .i{width:15px;height:15px}
+.tg .src{background:#fcfaf9;color:var(--label)}
+.tg .src b,.tg .tgt b{color:var(--ink)}
+.tg .tgt.fo{box-shadow:inset 0 0 0 1.5px var(--deep);background:#fff;border-radius:2px}
+.tg .tgt.empty{color:var(--muted)}
+.tg.ch>div{background:#fff8f1}
+.tg.ch>div.ty{box-shadow:inset 3px 0 0 #f97316}
+.tg .stc{display:flex;align-items:flex-start;flex-direction:column;gap:6px}
+.sx{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;height:24px;padding:0 9px 0 7px;border-radius:8px}
+.sx::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.sx.ok{color:#15803d;background:#ecfdf3}.sx.wn{color:#c2410c;background:#fff4ea}.sx.no{color:var(--label);background:var(--field)}
+.sx.same{color:var(--muted);background:transparent;padding-left:0}.sx.same::before{display:none}
+.lk{font-size:12.5px;font-weight:600;color:var(--deep);white-space:nowrap}
+.lk.g{color:var(--label)}
+.mono2{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12.5px;background:var(--field);border-radius:8px;padding:6px 10px;display:block;color:var(--ink)}
+.srcmk{background:linear-gradient(transparent 60%,#ffe3cc 60%)}
+.ttools{display:flex;align-items:center;gap:8px}
 </style>
 <div style="flex:1;display:flex;padding:34px 12px 12px;position:relative">
   <div class="peek" style="right:36px;top:2px"><svg width="92" height="56" ><use href="#logo"/></svg></div>
@@ -221,20 +246,20 @@ code{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px;backgroun
       <span class="crumb">보기 모음 /</span><span class="t">Examples · the code's head and languages</span><span class="pill warn2">원문 바뀜 1곳</span>
       <div class="tools"><span class="saved"><svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>저장됨</span><span class="btn icon"><svg class="i" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg></span><span class="btn icon"><svg class="i" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg></span><span class="split"><span>변경 발행</span><span><svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></span></div>
     </div>
-    <div class="al">
-      <div class="alh">
-        <div><svg class="i" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>원문 · 한국어 · 읽기만 가능</div>
-        <div style="padding-left:40px">
-          <span class="ltabs"><span>한국어</span><span class="on">English<i class="od"></i></span><span>日本語</span></span>
-          <span class="btn sm ghost"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>언어</span>
-          <span style="margin-left:auto;display:flex;gap:8px;align-items:center">
-            <span class="vt"><span class="on">나란히</span><span>번역만</span></span>
-            <span class="btn sm" style="gap:7px"><svg width="22" height="15"><use href="#eyes"/></svg>바뀐 곳 번역</span>
-          </span>
-        </div>
+    <div class="tw">
+      <div class="ttools">
+        <span class="ltabs"><span>한국어</span><span class="on">English<i class="od"></i></span><span>日本語</span></span>
+        <span class="btn sm ghost"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>언어</span>
+        <span class="btn sm" style="margin-left:16px;font-weight:500">상태: 모두<svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span>
+        <span style="margin-left:auto;display:flex;gap:8px;align-items:center">
+          <span class="vt"><span class="on">표</span><span>번역만</span></span>
+          <span class="btn sm" style="gap:7px"><svg width="22" height="15"><use href="#eyes"/></svg>바뀐 곳 번역</span>
+        </span>
       </div>
-      <div class="arow "><div><h1>보기 모음 · 코드의 머리와 언어</h1></div><div><h1>Examples · the code's head and languages</h1></div></div><div class="arow "><div><h2>머리 줄</h2></div><div><h2>The head line</h2></div></div><div class="arow hv"><div><h2>파일 이름이 있는 코드</h2></div><div><h2>Code with a file name</h2></div></div><div class="arow ch"><div><p><span class="srcmark">머리 줄에 언어와 파일 이름을 보여 줍니다.</span></p></div><div><p>The head line shows the language and file name.</p><div class="chgnote" style="margin:10px 0 2px">원문이 바뀌었어요<span class="btn sm" style="height:28px;margin-left:auto">그대로 두기</span><span class="btn sm cta" style="height:28px">다시 번역</span></div></div></div><div class="arow "><div><div class="cblk"><div class="hd">TypeScript <code>src/name.ts</code></div><div class="bd"><span class="n">1</span><span class="kw">export const</span> <span class="id">name</span> = <span class="s">"monti"</span>;</div></div></div><div><div class="cblk"><div class="hd">TypeScript <code>src/name.ts</code></div><div class="bd"><span class="n">1</span><span class="kw">export const</span> <span class="id">name</span> = <span class="s">"monti"</span>;</div></div></div></div><div class="arow "><div><h2>파일 이름이 없는 코드</h2></div><div><h2>Code without a file name</h2></div></div><div class="arow "><div><p>머리 줄에 언어만.</p></div><div><p>Only the language in the head line.</p></div></div>
-      <div class="arow" style="flex:1"><div></div><div></div></div>
+      <div class="tbl">
+        <div class="tg hd"><div></div><div><svg class="i" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>원문 · 한국어</div><div>English</div><div>상태</div></div>
+        <div class="tg "><div class="ty">제목</div><div class="src"><b>보기 모음 · 코드의 머리와 언어</b></div><div class="tgt "><b>Examples · the code's head and languages</b></div><div class="stc"><span class="sx ok">번역됨</span></div></div><div class="tg "><div class="ty">소제목</div><div class="src"><b>머리 줄</b></div><div class="tgt "><b>The head line</b></div><div class="stc"><span class="sx ok">번역됨</span></div></div><div class="tg "><div class="ty">소제목</div><div class="src"><b>파일 이름이 있는 코드</b></div><div class="tgt "><b>Code with a file name</b></div><div class="stc"><span class="sx ok">번역됨</span></div></div><div class="tg ch"><div class="ty">문단</div><div class="src"><span class="srcmk">머리 줄에 언어와 파일 이름을 보여 줍니다.</span></div><div class="tgt ">The head line shows the language and file name.</div><div class="stc"><span class="sx wn">원문 바뀜</span><span style="display:flex;gap:10px"><span class="lk">다시 번역</span><span class="lk g">그대로 두기</span></span></div></div><div class="tg "><div class="ty">코드</div><div class="src"><code class="mono2">export const name = "monti";</code></div><div class="tgt "><code class="mono2">export const name = "monti";</code></div><div class="stc"><span class="sx same">원문과 같음</span></div></div><div class="tg "><div class="ty">소제목</div><div class="src"><b>파일 이름이 없는 코드</b></div><div class="tgt fo"><b>Code without a file name|</b></div><div class="stc"><span class="sx ok">번역됨</span></div></div><div class="tg "><div class="ty">문단</div><div class="src">머리 줄에 언어만.</div><div class="tgt empty">번역 쓰기</div><div class="stc"><span class="sx no">비어 있음</span><span class="lk">번역하기</span></div></div>
+      </div>
     </div>
   </section>
 </div></div></div><script>const w=document.getElementById('wrap'),f=document.getElementById('frame');const fit=()=>{const s=w.clientWidth/1440;f.style.transform=`scale(${s})`;w.style.height=900*s+'px'};fit();addEventListener('resize',fit);</script></body></html>

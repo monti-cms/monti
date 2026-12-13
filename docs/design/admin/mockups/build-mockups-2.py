@@ -481,5 +481,86 @@ aligned = f"""<style>{TR_CSS}{AL_CSS}</style>
     </div>
   </section>
 </div>"""
-(OUT / "translation-aligned-brand.html").write_text(page("Monti 번역 · 나란히 보기 — 브랜드 시안", aligned))
-print("ok aligned")
+
+# ====================================================================
+# 6. 번역 · 블록별 표
+# ====================================================================
+I.update({
+    "h": '<path d="M4 12h8M4 18V6M12 18V6M17 10l3-2v10"/>',
+    "para": '<path d="M13 4v16M17 4v16M19 4H9.5a4.5 4.5 0 0 0 0 9H13"/>',
+    "code": '<path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/>',
+})
+TB_CSS = """
+.tw{flex:1;overflow:hidden;padding:20px 28px 0;display:flex;flex-direction:column;gap:16px}
+.tbl{border:1px solid var(--border);border-radius:16px;overflow:hidden}
+.tg{display:grid;grid-template-columns:64px 1fr 1fr 176px}
+.tg>div{padding:12px 16px;border-top:1px solid var(--divider);font-size:14px;line-height:1.6;min-width:0}
+.tg>div+div{border-left:1px solid var(--divider)}
+.tg.hd>div{border-top:0;background:var(--hover);font-size:12.5px;font-weight:700;color:var(--label);padding:0 16px;height:40px;display:flex;align-items:center;gap:6px}
+.tg .ty{display:flex;justify-content:center;padding:15px 0 0;color:var(--muted);font-size:11.5px;font-weight:600}
+.tg .ty .i{width:15px;height:15px}
+.tg .src{background:#fcfaf9;color:var(--label)}
+.tg .src b,.tg .tgt b{color:var(--ink)}
+.tg .tgt.fo{box-shadow:inset 0 0 0 1.5px var(--deep);background:#fff;border-radius:2px}
+.tg .tgt.empty{color:var(--muted)}
+.tg.ch>div{background:#fff8f1}
+.tg.ch>div.ty{box-shadow:inset 3px 0 0 #f97316}
+.tg .stc{display:flex;align-items:flex-start;flex-direction:column;gap:6px}
+.sx{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;height:24px;padding:0 9px 0 7px;border-radius:8px}
+.sx::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.sx.ok{color:#15803d;background:#ecfdf3}.sx.wn{color:#c2410c;background:#fff4ea}.sx.no{color:var(--label);background:var(--field)}
+.sx.same{color:var(--muted);background:transparent;padding-left:0}.sx.same::before{display:none}
+.lk{font-size:12.5px;font-weight:600;color:var(--deep);white-space:nowrap}
+.lk.g{color:var(--label)}
+.mono2{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12.5px;background:var(--field);border-radius:8px;padding:6px 10px;display:block;color:var(--ink)}
+.srcmk{background:linear-gradient(transparent 60%,#ffe3cc 60%)}
+.ttools{display:flex;align-items:center;gap:8px}
+"""
+
+
+LABELS = {"h1": "제목", "h2": "소제목", "para": "문단", "code": "코드"}
+
+
+def trow(t, src, tgt, status, cls="", tcls=""):
+    return f'<div class="tg {cls}"><div class="ty">{LABELS[t]}</div><div class="src">{src}</div><div class="tgt {tcls}">{tgt}</div><div class="stc">{status}</div></div>'
+
+
+trows = (
+    trow("h1", "<b>보기 모음 · 코드의 머리와 언어</b>", "<b>Examples · the code's head and languages</b>", '<span class="sx ok">번역됨</span>')
+    + trow("h2", "<b>머리 줄</b>", "<b>The head line</b>", '<span class="sx ok">번역됨</span>')
+    + trow("h2", "<b>파일 이름이 있는 코드</b>", "<b>Code with a file name</b>", '<span class="sx ok">번역됨</span>')
+    + trow("para", '<span class="srcmk">머리 줄에 언어와 파일 이름을 보여 줍니다.</span>', "The head line shows the language and file name.",
+           '<span class="sx wn">원문 바뀜</span><span style="display:flex;gap:10px"><span class="lk">다시 번역</span><span class="lk g">그대로 두기</span></span>', "ch")
+    + trow("code", '<code class="mono2">export const name = "monti";</code>', '<code class="mono2">export const name = "monti";</code>', '<span class="sx same">원문과 같음</span>')
+    + trow("h2", "<b>파일 이름이 없는 코드</b>", "<b>Code without a file name|</b>", '<span class="sx ok">번역됨</span>', tcls="fo")
+    + trow("para", "머리 줄에 언어만.", "번역 쓰기", '<span class="sx no">비어 있음</span><span class="lk">번역하기</span>', tcls="empty")
+)
+
+table = f"""<style>{TR_CSS}{AL_CSS}{TB_CSS}</style>
+<div style="flex:1;display:flex;padding:34px 12px 12px;position:relative">
+  {peek(36)}
+  <section class="card" style="flex:1;overflow:hidden">
+    <div class="topbar">
+      <span class="btn icon">{ic("back")}</span>
+      <span class="crumb">보기 모음 /</span><span class="t">Examples · the code's head and languages</span><span class="pill warn2">원문 바뀜 1곳</span>
+      <div class="tools"><span class="saved">{ic("check")}저장됨</span><span class="btn icon">{ic("eye")}</span><span class="btn icon">{ic("panel")}</span><span class="split"><span>변경 발행</span><span>{ic("down")}</span></span></div>
+    </div>
+    <div class="tw">
+      <div class="ttools">
+        <span class="ltabs"><span>한국어</span><span class="on">English<i class="od"></i></span><span>日本語</span></span>
+        <span class="btn sm ghost">{ic("plus")}언어</span>
+        <span class="btn sm" style="margin-left:16px;font-weight:500">상태: 모두{ic("down")}</span>
+        <span style="margin-left:auto;display:flex;gap:8px;align-items:center">
+          <span class="vt"><span class="on">표</span><span>번역만</span></span>
+          <span class="btn sm" style="gap:7px">{eyes(22, 15)}바뀐 곳 번역</span>
+        </span>
+      </div>
+      <div class="tbl">
+        <div class="tg hd"><div></div><div>{ic("eye")}원문 · 한국어</div><div>English</div><div>상태</div></div>
+        {trows}
+      </div>
+    </div>
+  </section>
+</div>"""
+(OUT / "translation-table-brand.html").write_text(page("Monti 번역 · 블록별 표 — 브랜드 시안", table))
+print("ok table")
