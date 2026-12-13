@@ -13,6 +13,7 @@ import {
 } from "../model/rows.ts";
 import { buildActiveFilterChips } from "./list-column-controls.tsx";
 import { FolderDialog, MoveFolderDialog, TrashConfirmDialog } from "./list-dialogs.tsx";
+import { ListDndProvider } from "./list-dnd.tsx";
 import { ListBulkBar, ListFooterBar } from "./list-footer-bar.tsx";
 import { ListHeader } from "./list-header.tsx";
 import { ListSheetGrid } from "./list-sheet-grid.tsx";
@@ -230,69 +231,75 @@ export function ListPage({
 					/>
 				</div>
 			) : state.view === "sheet" ? (
-				<ListSheetGrid
-					collection={collection}
-					inSubfolder={data.currentFolderId !== null && !data.filtering}
-					parentFolderId={data.breadcrumbs.length >= 2 ? (data.breadcrumbs.at(-2)?.id ?? null) : null}
-					folders={data.childFolders}
-					entries={data.entries}
-					columns={data.columns}
-					selectedLocale={data.locale}
-					selectedIds={state.selectedIds}
-					mediaLookup={data.mediaLookup}
-					canvasActions={canvasActions}
-					folderActions={folderActions}
-					entryActions={entryActions}
-					onToggleSelect={state.toggleSelect}
-					onSelectFolder={state.selectFolder}
+				<ListDndProvider
 					onDropEntriesOnFolder={(entryIds, targetFolderId) => {
 						void actions.moveEntriesToFolder(entryIds, targetFolderId);
 					}}
-				/>
+				>
+					<ListSheetGrid
+						collection={collection}
+						inSubfolder={data.currentFolderId !== null && !data.filtering}
+						parentFolderId={data.breadcrumbs.length >= 2 ? (data.breadcrumbs.at(-2)?.id ?? null) : null}
+						folders={data.childFolders}
+						entries={data.entries}
+						columns={data.columns}
+						selectedLocale={data.locale}
+						selectedIds={state.selectedIds}
+						mediaLookup={data.mediaLookup}
+						canvasActions={canvasActions}
+						folderActions={folderActions}
+						entryActions={entryActions}
+						onToggleSelect={state.toggleSelect}
+						onSelectFolder={state.selectFolder}
+					/>
+				</ListDndProvider>
 			) : (
-				<ListTable
-					collection={collection}
-					orderedColumns={data.orderedColumns}
-					visibleColumns={data.visibleColumns}
-					hiddenColumns={data.hiddenColumns}
-					columnWidths={state.savedCols?.widths}
-					inSubfolder={data.currentFolderId !== null && !data.filtering}
-					parentFolderId={data.breadcrumbs.length >= 2 ? (data.breadcrumbs.at(-2)?.id ?? null) : null}
-					folders={data.childFolders}
-					entries={data.entries}
-					selectedLocale={data.locale}
-					isMultilingual={data.isMultilingual}
-					selectedIds={state.selectedIds}
-					checkState={checkState}
-					sort={state.sort}
-					order={state.order}
-					statusFilter={state.statusFilter}
-					fieldFilters={state.fieldFilters}
-					filterOptions={data.filterOptions}
-					relationLookup={data.relationLookup}
-					canvasActions={canvasActions}
-					folderActions={folderActions}
-					entryActions={entryActions}
-					onToggleSelectAll={(checked) =>
-						state.toggleSelectAll(
-							data.entries.map((entry) => entry.id),
-							checked,
-						)
-					}
-					onToggleSelect={state.toggleSelect}
-					onSort={state.toggleSort}
-					onStatusFilterChange={state.setStatusFilter}
-					onFieldFilterChange={state.setFieldFilter}
-					onToggleColumn={(key) => state.toggleColumn(data.columns, key)}
-					onMoveColumn={(key, direction) => state.moveColumn(data.columns, key, direction)}
-					onResizeColumns={(widths) => state.setColumnWidths(data.columns, widths)}
-					onResetColumnWidths={() => state.resetColumnWidths(data.columns)}
-					onResetColumns={state.resetColumns}
-					onSelectFolder={state.selectFolder}
+				<ListDndProvider
 					onDropEntriesOnFolder={(entryIds, targetFolderId) => {
 						void actions.moveEntriesToFolder(entryIds, targetFolderId);
 					}}
-				/>
+				>
+					<ListTable
+						collection={collection}
+						orderedColumns={data.orderedColumns}
+						visibleColumns={data.visibleColumns}
+						hiddenColumns={data.hiddenColumns}
+						columnWidths={state.savedCols?.widths}
+						inSubfolder={data.currentFolderId !== null && !data.filtering}
+						parentFolderId={data.breadcrumbs.length >= 2 ? (data.breadcrumbs.at(-2)?.id ?? null) : null}
+						folders={data.childFolders}
+						entries={data.entries}
+						selectedLocale={data.locale}
+						isMultilingual={data.isMultilingual}
+						selectedIds={state.selectedIds}
+						checkState={checkState}
+						sort={state.sort}
+						order={state.order}
+						statusFilter={state.statusFilter}
+						fieldFilters={state.fieldFilters}
+						filterOptions={data.filterOptions}
+						relationLookup={data.relationLookup}
+						canvasActions={canvasActions}
+						folderActions={folderActions}
+						entryActions={entryActions}
+						onToggleSelectAll={(checked) =>
+							state.toggleSelectAll(
+								data.entries.map((entry) => entry.id),
+								checked,
+							)
+						}
+						onToggleSelect={state.toggleSelect}
+						onSort={state.toggleSort}
+						onStatusFilterChange={state.setStatusFilter}
+						onFieldFilterChange={state.setFieldFilter}
+						onToggleColumn={(key) => state.toggleColumn(data.columns, key)}
+						onMoveColumn={(key, direction) => state.moveColumn(data.columns, key, direction)}
+						onResizeColumns={(widths) => state.setColumnWidths(data.columns, widths)}
+						onResetColumnWidths={() => state.resetColumnWidths(data.columns)}
+						onResetColumns={state.resetColumns}
+						onSelectFolder={state.selectFolder}
+					/>
+				</ListDndProvider>
 			)}
 
 			<FolderDialog

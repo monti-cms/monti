@@ -1,34 +1,18 @@
-import { Button, Checkbox, ContextMenu, Icon, Menu, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
-import { Folder as FolderIcon, FolderUp, MoreHorizontal } from "lucide-react";
-import { type DragEvent, useState } from "react";
+import { Checkbox, ContextMenu, Icon, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
+import { Folder as FolderIcon, FolderUp } from "lucide-react";
 import type { Entry, Folder } from "../../../data/types.ts";
-import { titleOf } from "../../../entities/entry/model/entry.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { ColumnDef } from "../model/columns.ts";
-import { resolveRowStatus, summarizeValues } from "../model/rows.ts";
-import { type EntryMenuActions, EntryMenuItems, type FolderMenuActions, FolderMenuItems } from "./list-menus.tsx";
-
-const ENTRY_DRAG_MIME = "application/x-monti-entry-ids";
-
-export function readDraggedEntryIds(event: DragEvent, fallbackIds: readonly string[]): string[] {
-	const raw = event.dataTransfer?.getData(ENTRY_DRAG_MIME);
-	if (raw) {
-		try {
-			const parsed: unknown = JSON.parse(raw);
-			if (Array.isArray(parsed)) return parsed.map(String).filter((id) => id.length > 0);
-		} catch {
-			// Fallback below
-		}
-	}
-	return [...fallbackIds];
-}
-
-export function writeDraggedEntryIds(event: DragEvent, ids: readonly string[]) {
-	if (!event.dataTransfer) return;
-	event.dataTransfer.effectAllowed = "move";
-	event.dataTransfer.setData(ENTRY_DRAG_MIME, JSON.stringify(ids));
-	event.dataTransfer.setData("text/plain", ids.join(","));
-}
+import { summarizeValues } from "../model/rows.ts";
+import { folderHref, useEntryItemDrag, useFolderDroppable } from "./list-dnd.tsx";
+import {
+	type EntryMenuActions,
+	EntryMenuItems,
+	EntryMoreMenu,
+	type FolderMenuActions,
+	FolderMenuItems,
+	FolderMoreMenu,
+} from "./list-menus.tsx";
 
 function formatFieldValue(
 	entry: Entry,
@@ -56,63 +40,36 @@ function formatFieldValue(
 	return String(raw);
 }
 
-function useFolderDropHandlers(
-	draggingIds: readonly string[],
-	targetFolderId: string | null,
-	onDropEntries: (entryIds: string[], folderId: string | null) => void,
-) {
-	const [dragOver, setDragOver] = useState(false);
-	return {
-		dragOver,
-		onDragOver: (event: DragEvent) => {
-			event.preventDefault();
-			if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-			setDragOver(true);
-		},
-		onDragLeave: () => setDragOver(false),
-		onDrop: (event: DragEvent) => {
-			event.preventDefault();
-			setDragOver(false);
-			const ids = readDraggedEntryIds(event, draggingIds);
-			if (ids.length > 0) onDropEntries(ids, targetFolderId);
-		},
-	};
-}
-
-/** 하위 폴더 진입 시 표 최상단에 서는 상위 폴더 이동 행(드래그한 글을 놓아 상위 폴더로 옮길 수 있다). */
+/** 하위 폴더 진입 시 표 최상단에 서는 상위 폴더 이동 행(행 전체 클릭 이동 + `@dnd-kit/core` 드롭 대상). */
 export function ParentFolderTableRow({
 	collection,
 	parentFolderId,
 	visibleColumns,
 	titleColIndex,
-	draggingIds,
 	onOpenFolder,
-	onDropEntries,
 }: {
 	collection: string;
 	parentFolderId: string | null;
 	visibleColumns: readonly ColumnDef[];
 	titleColIndex: number;
-	draggingIds: readonly string[];
 	onOpenFolder: (folderId: string | null) => void;
-	onDropEntries: (entryIds: string[], folderId: string | null) => void;
 }) {
 	const m = useMessages();
-	const { dragOver, ...dropProps } = useFolderDropHandlers(draggingIds, parentFolderId, onDropEntries);
-	const href = parentFolderId
-		? `#/c/${encodeURIComponent(collection)}?folder=${encodeURIComponent(parentFolderId)}`
-		: `#/c/${encodeURIComponent(collection)}`;
+	const { setNodeRef, isOver } = useFolderDroppable("__parent__", parentFolderId);
+	const href = folderHref(collection, parentFolderId);
 
 	return (
-		<TableRow dropTarget={dragOver} {...dropProps}>
+		<TableRow ref={setNodeRef} interactive dropTarget={isOver} onClick={() => onOpenFolder(parentFolderId)}>
 			<TableCell compact />
 			{visibleColumns.map((col, idx) => (
 				<TableCell key={col.key} grow={col.kind === "title"}>
 					{idx === titleColIndex ? (
 						<a
 							href={href}
+							draggable={false}
 							onClick={(event) => {
 								event.preventDefault();
+								event.stopPropagation();
 								onOpenFolder(parentFolderId);
 							}}
 							className="inline-flex min-h-6 min-w-6 max-w-full items-center gap-2 rounded-sm font-medium text-muted no-underline outline-none hover:text-ink focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
@@ -128,41 +85,36 @@ export function ParentFolderTableRow({
 	);
 }
 
-/** 표 상단의 직속 하위 폴더 한 줄(체크박스 없이 제목 열 시작선에 정렬, 드래그한 글 드롭 대상). */
+/** 표 상단의 직속 하위 폴더 한 줄(행 전체 클릭 진입 · 체크박스 없이 제목 열 시작선 정렬 · `@dnd-kit/core` 드롭 대상). */
 export function FolderTableRow({
 	collection,
 	folder,
 	visibleColumns,
 	titleColIndex,
 	actions,
-	draggingIds,
-	onDropEntries,
 }: {
 	collection: string;
 	folder: Folder;
 	visibleColumns: readonly ColumnDef[];
 	titleColIndex: number;
 	actions: FolderMenuActions;
-	draggingIds: readonly string[];
-	onDropEntries: (entryIds: string[], folderId: string) => void;
 }) {
-	const m = useMessages();
-	const { dragOver, ...dropProps } = useFolderDropHandlers(draggingIds, folder.id, (ids, targetId) => {
-		if (targetId) onDropEntries(ids, targetId);
-	});
+	const { setNodeRef, isOver } = useFolderDroppable(folder.id, folder.id);
 
 	return (
 		<ContextMenu
 			trigger={
-				<TableRow dropTarget={dragOver} {...dropProps}>
+				<TableRow ref={setNodeRef} interactive dropTarget={isOver} onClick={() => actions.onOpenFolder(folder.id)}>
 					<TableCell compact />
 					{visibleColumns.map((col, idx) => (
 						<TableCell key={col.key} grow={col.kind === "title"}>
 							{idx === titleColIndex ? (
 								<a
-									href={`#/c/${encodeURIComponent(collection)}?folder=${encodeURIComponent(folder.id)}`}
+									href={folderHref(collection, folder.id)}
+									draggable={false}
 									onClick={(event) => {
 										event.preventDefault();
+										event.stopPropagation();
 										actions.onOpenFolder(folder.id);
 									}}
 									className="inline-flex min-h-6 min-w-6 max-w-full items-center gap-2 rounded-sm font-medium text-ink no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
@@ -175,17 +127,8 @@ export function FolderTableRow({
 							) : null}
 						</TableCell>
 					))}
-					<TableCell compact align="end">
-						<Menu
-							align="end"
-							trigger={
-								<Button variant="quiet" size="sm" iconOnly aria-label={`${folder.name} ${m.list.more}`}>
-									<Icon icon={MoreHorizontal} size="sm" />
-								</Button>
-							}
-						>
-							<FolderMenuItems folder={folder} kind="menu" actions={actions} />
-						</Menu>
+					<TableCell compact align="end" onClick={(event) => event.stopPropagation()}>
+						<FolderMoreMenu folder={folder} actions={actions} />
 					</TableCell>
 				</TableRow>
 			}
@@ -195,7 +138,7 @@ export function FolderTableRow({
 	);
 }
 
-/** 표의 글 한 줄(체크박스 · 스키마 기반 열 · 미번역 라벨 · 우클릭/`…` 메뉴 · 폴더 드래그 이동). */
+/** 표의 글 한 줄(행 전체 클릭 열기 · 체크박스 · 스키마 기반 열 · 미번역 라벨 · 우클릭/`…` 메뉴 · `@dnd-kit/core` 드래그 이동). */
 export function EntryTableRow({
 	collection,
 	entry,
@@ -206,8 +149,6 @@ export function EntryTableRow({
 	relationLookup,
 	actions,
 	onToggleSelect,
-	onDragStartEntries,
-	onDragEndEntries,
 }: {
 	collection: string;
 	entry: Entry;
@@ -218,28 +159,28 @@ export function EntryTableRow({
 	relationLookup: Record<string, ReadonlyMap<string, string>>;
 	actions: EntryMenuActions;
 	onToggleSelect: (id: string, checked: boolean) => void;
-	onDragStartEntries: (ids: string[]) => void;
-	onDragEndEntries: () => void;
 }) {
 	const m = useMessages();
-	const rawTitle = titleOf(entry).trim();
-	const displayTitle = rawTitle.length > 0 ? rawTitle : m.list.untitled;
-	const { status, isFallback, sourceLocale } = resolveRowStatus(entry, selectedLocale);
+	const { rawTitle, displayTitle, status, isFallback, sourceLocale, listeners, setNodeRef, suppressClick } =
+		useEntryItemDrag({ entry, selectedLocale, selected, selectedIds, untitled: m.list.untitled });
 
 	return (
 		<ContextMenu
 			trigger={
 				<TableRow
+					ref={setNodeRef}
+					interactive
 					selected={selected}
-					draggable
-					onDragStart={(event) => {
-						const ids = selected && selectedIds.size > 0 ? [...selectedIds] : [entry.id];
-						writeDraggedEntryIds(event, ids);
-						onDragStartEntries(ids);
+					onClick={() => {
+						if (!suppressClick()) actions.onOpenEntry(entry);
 					}}
-					onDragEnd={onDragEndEntries}
+					{...listeners}
 				>
-					<TableCell compact>
+					<TableCell
+						compact
+						onClick={(event) => event.stopPropagation()}
+						onPointerDown={(event) => event.stopPropagation()}
+					>
 						<Checkbox
 							checked={selected}
 							aria-label={m.list.select(displayTitle)}
@@ -261,8 +202,10 @@ export function EntryTableRow({
 									<span className="flex min-w-0 items-center gap-2">
 										<a
 											href={`#/c/${encodeURIComponent(collection)}/${encodeURIComponent(entry.id)}`}
+											draggable={false}
 											onClick={(event) => {
 												event.preventDefault();
+												event.stopPropagation();
 												actions.onOpenEntry(entry);
 											}}
 											className={
@@ -314,17 +257,13 @@ export function EntryTableRow({
 							</TableCell>
 						);
 					})}
-					<TableCell compact align="end">
-						<Menu
-							align="end"
-							trigger={
-								<Button variant="quiet" size="sm" iconOnly aria-label={`${displayTitle} ${m.list.more}`}>
-									<Icon icon={MoreHorizontal} size="sm" />
-								</Button>
-							}
-						>
-							<EntryMenuItems entry={entry} status={status} kind="menu" actions={actions} />
-						</Menu>
+					<TableCell
+						compact
+						align="end"
+						onClick={(event) => event.stopPropagation()}
+						onPointerDown={(event) => event.stopPropagation()}
+					>
+						<EntryMoreMenu displayTitle={displayTitle} entry={entry} status={status} actions={actions} />
 					</TableCell>
 				</TableRow>
 			}

@@ -36,14 +36,12 @@ function StatusFilterContent({
 		: ["draft", "changed", "published"];
 	return (
 		<div className="flex flex-col gap-0.5">
-			<PopoverItem selected={value === undefined} onClick={() => onChange(undefined)}>
-				<span className="flex-1 text-start">{m.list.filterAll}</span>
-				<span className="inline-flex w-4 shrink-0 justify-end">
-					{value === undefined ? <Icon icon={Check} size="sm" /> : null}
-				</span>
-			</PopoverItem>
 			{states.map((state) => (
-				<PopoverItem key={state} selected={value === state} onClick={() => onChange(state)}>
+				<PopoverItem
+					key={state}
+					selected={value === state}
+					onClick={() => onChange(value === state ? undefined : state)}
+				>
 					<span className="flex flex-1 items-center">
 						<StatusDot status={state} label={m.list.statusLabels[state]} />
 					</span>
@@ -52,6 +50,13 @@ function StatusFilterContent({
 					</span>
 				</PopoverItem>
 			))}
+			{value !== undefined ? (
+				<div className="mt-1 flex justify-end border-divider border-t pt-1.5">
+					<Button variant="quiet" size="xs" onClick={() => onChange(undefined)}>
+						{m.list.resetColumns}
+					</Button>
+				</div>
+			) : null}
 		</div>
 	);
 }
@@ -159,18 +164,6 @@ export function ColumnFilterPopover({
 					/>
 				) : (
 					<div className="flex flex-col gap-0.5">
-						<PopoverItem
-							selected={fieldValues.length === 0}
-							onClick={() => {
-								onFieldChange(column.key, []);
-								setOpen(false);
-							}}
-						>
-							<span className="flex-1 text-start">{m.list.filterAll}</span>
-							<span className="inline-flex w-4 shrink-0 justify-end">
-								{fieldValues.length === 0 ? <Icon icon={Check} size="sm" /> : null}
-							</span>
-						</PopoverItem>
 						{options.map((opt) => {
 							const selected = fieldValues.includes(opt.value);
 							return (
@@ -182,6 +175,20 @@ export function ColumnFilterPopover({
 								</PopoverItem>
 							);
 						})}
+						{fieldValues.length > 0 ? (
+							<div className="mt-1 flex justify-end border-divider border-t pt-1.5">
+								<Button
+									variant="quiet"
+									size="xs"
+									onClick={() => {
+										onFieldChange(column.key, []);
+										setOpen(false);
+									}}
+								>
+									{m.list.resetColumns}
+								</Button>
+							</div>
+						) : null}
 					</div>
 				)}
 			</Popover>

@@ -1,7 +1,7 @@
 import { Button, Checkbox, ContextMenu, Icon, Table, TableBody, TableHead, TableHeader, TableRow } from "@monti-cms/ui";
 import type { ColumnSizingState } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { Entry, Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type AdminColumnDef, headersToWidthPercents, useAdminDataTable } from "../../../shared/ui/data-table.tsx";
@@ -50,7 +50,6 @@ export interface ListTableProps {
 	onResetColumnWidths: () => void;
 	onResetColumns: () => void;
 	onSelectFolder: (folderId: string | null) => void;
-	onDropEntriesOnFolder: (entryIds: string[], folderId: string | null) => void;
 }
 
 const MIN_COL_PX = 80;
@@ -102,10 +101,8 @@ export function ListTable({
 	onResetColumnWidths,
 	onResetColumns,
 	onSelectFolder,
-	onDropEntriesOnFolder,
 }: ListTableProps) {
 	const m = useMessages();
-	const [draggingIds, setDraggingIds] = useState<string[]>([]);
 	const columnSizing = useMemo(() => sanitizeColumnSizing(columnWidths), [columnWidths]);
 	const columnByKey = useMemo(() => new Map(visibleColumns.map((col) => [col.key, col])), [visibleColumns]);
 	const tanstackColumns = useMemo<AdminColumnDef<Entry>[]>(
@@ -220,12 +217,7 @@ export function ListTable({
 									parentFolderId={parentFolderId}
 									visibleColumns={visibleColumns}
 									titleColIndex={titleColIndex}
-									draggingIds={draggingIds}
 									onOpenFolder={onSelectFolder}
-									onDropEntries={(entryIds, targetId) => {
-										setDraggingIds([]);
-										onDropEntriesOnFolder(entryIds, targetId);
-									}}
 								/>
 							) : null}
 							{folders.map((folder) => (
@@ -236,11 +228,6 @@ export function ListTable({
 									visibleColumns={visibleColumns}
 									titleColIndex={titleColIndex}
 									actions={folderActions}
-									draggingIds={draggingIds}
-									onDropEntries={(entryIds, folderId) => {
-										setDraggingIds([]);
-										onDropEntriesOnFolder(entryIds, folderId);
-									}}
 								/>
 							))}
 							{table.getRowModel().rows.map((row) => {
@@ -257,8 +244,6 @@ export function ListTable({
 										relationLookup={relationLookup}
 										actions={entryActions}
 										onToggleSelect={onToggleSelect}
-										onDragStartEntries={setDraggingIds}
-										onDragEndEntries={() => setDraggingIds([])}
 									/>
 								);
 							})}

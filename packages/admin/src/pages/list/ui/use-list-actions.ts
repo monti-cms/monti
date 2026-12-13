@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Entry, Folder } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
@@ -52,11 +52,21 @@ export function useListActions({ collection, folderId, selectedLocale, onClearSe
 	const [moveEntry, setMoveEntry] = useState<Entry | null>(null);
 	const [trashConfirm, setTrashConfirm] = useState<TrashConfirmState | null>(null);
 	const [toast, setToast] = useState<ToastNotice | null>(null);
+	const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	const showToast = useCallback((message: string, undoIds?: string[]) => {
 		toastSeq.current += 1;
 		setToast({ id: toastSeq.current, message, undoIds });
+		if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+		toastTimerRef.current = setTimeout(() => setToast(null), undoIds && undoIds.length > 0 ? 6000 : 3500);
 	}, []);
+
+	useEffect(
+		() => () => {
+			if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+		},
+		[],
+	);
 
 	const invalidateEntries = useCallback(
 		() => queryClient.invalidateQueries({ queryKey: entryQueries.all }),

@@ -26,6 +26,7 @@
 		"build-storybook": "storybook build"
 	},
 	"dependencies": {
+		"@dnd-kit/core": "^6.3.1",
 		"@monti-cms/core": "workspace:*",
 		"@monti-cms/render": "workspace:*",
 		"@monti-cms/ui": "workspace:*",

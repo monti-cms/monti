@@ -736,10 +736,22 @@ export const DuplicateMoveAndDragDrop: Story = {
 
 		const rowC = canvas.getByRole("link", { name: "글 C" }).closest("tr") as HTMLElement;
 		const folderRow = canvas.getByRole("link", { name: "안내" }).closest("tr") as HTMLElement;
-		const dataTransfer = new DataTransfer();
-		fireEvent.dragStart(rowC, { dataTransfer });
-		fireEvent.dragOver(folderRow, { dataTransfer });
-		fireEvent.drop(folderRow, { dataTransfer });
+		const fromRect = rowC.getBoundingClientRect();
+		const toRect = folderRow.getBoundingClientRect();
+		const startX = fromRect.left + fromRect.width / 2;
+		const startY = fromRect.top + fromRect.height / 2;
+		const endX = toRect.left + toRect.width / 2;
+		const endY = toRect.top + toRect.height / 2;
+		fireEvent.pointerDown(rowC, { bubbles: true, isPrimary: true, button: 0, clientX: startX, clientY: startY });
+		fireEvent.pointerMove(document, {
+			bubbles: true,
+			isPrimary: true,
+			button: 0,
+			clientX: startX,
+			clientY: startY - 10,
+		});
+		fireEvent.pointerMove(document, { bubbles: true, isPrimary: true, button: 0, clientX: endX, clientY: endY });
+		fireEvent.pointerUp(document, { bubbles: true, isPrimary: true, button: 0, clientX: endX, clientY: endY });
 		await waitFor(() => {
 			// ADM-LST-10.3
 			expect(canvas.queryByRole("link", { name: "글 C" })).toBeNull();

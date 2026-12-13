@@ -1,4 +1,4 @@
-import { ContextMenuItem, ContextMenuSeparator, Icon, MenuItem, MenuSeparator } from "@monti-cms/ui";
+import { Button, ContextMenuItem, ContextMenuSeparator, Icon, Menu, MenuItem, MenuSeparator } from "@monti-cms/ui";
 import {
 	ArrowUpRight,
 	Copy,
@@ -6,6 +6,7 @@ import {
 	FolderInput,
 	FolderOpen,
 	FolderPlus,
+	MoreHorizontal,
 	Pencil,
 	Plus,
 	RotateCcw,
@@ -142,5 +143,49 @@ export function EntryMenuItems({
 				{m.list.toTrash}
 			</Item>
 		</>
+	);
+}
+
+/** 폴더 행·타일 우측의 `…` 더보기 드롭다운 메뉴. */
+export function FolderMoreMenu({ folder, actions }: { folder: Folder; actions: FolderMenuActions }) {
+	const m = useMessages();
+	return (
+		<Menu
+			align="end"
+			trigger={
+				<Button variant="quiet" size="sm" iconOnly aria-label={`${folder.name} ${m.list.more}`}>
+					<Icon icon={MoreHorizontal} size="sm" />
+				</Button>
+			}
+		>
+			<FolderMenuItems folder={folder} kind="menu" actions={actions} />
+		</Menu>
+	);
+}
+
+/** 글 행·타일 우측의 `…` 더보기 드롭다운 메뉴. */
+export function EntryMoreMenu({
+	displayTitle,
+	entry,
+	status,
+	actions,
+}: {
+	displayTitle: string;
+	entry: Entry;
+	status: RowStatus;
+	actions: EntryMenuActions;
+}) {
+	const m = useMessages();
+	return (
+		<Menu
+			align="end"
+			trigger={
+				<Button variant="quiet" size="sm" iconOnly aria-label={`${displayTitle} ${m.list.more}`}>
+					<Icon icon={MoreHorizontal} size="sm" />
+				</Button>
+			}
+		>
+			<EntryMenuItems entry={entry} status={status} kind="menu" actions={actions} />
+		</Menu>
 	);
 }
