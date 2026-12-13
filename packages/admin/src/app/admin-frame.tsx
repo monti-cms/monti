@@ -79,6 +79,7 @@ function AdminSidebar({ onToggle }: { onToggle: () => void }) {
 						</ul>
 						<SegmentedControl
 							size="sm"
+							iconOnly
 							aria-label={m.theme.label}
 							value={screenMode}
 							onValueChange={(value) => setScreenMode(value as typeof screenMode)}

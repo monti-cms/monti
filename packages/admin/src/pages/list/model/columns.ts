@@ -199,3 +199,54 @@ export function moveColumn(
 	next.splice(targetIndex, 0, moved);
 	return { order: next, hidden: [...merged.hidden], widths: { ...prefs.widths } };
 }
+
+const MIN_COL_PERCENT = 8;
+
+function defaultWeight(col: ColumnDef): number {
+	if (col.kind === "title") return 46;
+	if (col.kind === "status" || col.kind === "updated") return 14;
+	return 18;
+}
+
+/** 보이는 열들의 폭 비율(합계 100%)을 계산한다. 저장된 폭이 없거나 깨졌으면 기본 비율로 정규화한다. */
+export function resolveColumnWidths(
+	visible: readonly ColumnDef[],
+	saved?: Readonly<Record<string, number>>,
+): Record<string, number> {
+	if (visible.length === 0) return {};
+	const raw = visible.map((col) => {
+		const stored = saved?.[col.key];
+		return typeof stored === "number" && Number.isFinite(stored) && stored >= MIN_COL_PERCENT
+			? stored
+			: defaultWeight(col);
+	});
+	const sum = raw.reduce((acc, val) => acc + val, 0) || 100;
+	const result: Record<string, number> = {};
+	visible.forEach((col, idx) => {
+		result[col.key] = Math.round(((raw[idx] ?? 10) / sum) * 1000) / 10;
+	});
+	return result;
+}
+
+/** 인접한 두 열(`index`, `index + 1`)의 폭을 전체 100% 안에서 서로 나눠 조절한다. */
+export function resizeColumnPair(
+	visible: readonly ColumnDef[],
+	snapshotWidths: Readonly<Record<string, number>>,
+	index: number,
+	deltaPx: number,
+	startWidthPx: number,
+	nextStartWidthPx: number,
+): Record<string, number> {
+	const left = visible[index];
+	const right = visible[index + 1];
+	const pairPx = startWidthPx + nextStartWidthPx;
+	if (!left || !right || pairPx <= 0) return { ...snapshotWidths };
+	const leftPct = snapshotWidths[left.key] ?? MIN_COL_PERCENT;
+	const rightPct = snapshotWidths[right.key] ?? MIN_COL_PERCENT;
+	const pairPct = leftPct + rightPct;
+	const minPct = Math.min(MIN_COL_PERCENT, pairPct / 2);
+	const rawLeft = leftPct + (deltaPx / pairPx) * pairPct;
+	const nextLeft = Math.round(Math.max(minPct, Math.min(pairPct - minPct, rawLeft)) * 10) / 10;
+	const nextRight = Math.round((pairPct - nextLeft) * 10) / 10;
+	return { ...snapshotWidths, [left.key]: nextLeft, [right.key]: nextRight };
+}

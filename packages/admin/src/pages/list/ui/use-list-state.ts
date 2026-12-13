@@ -187,6 +187,15 @@ export function useListState({
 			const next = moveColumn(columns, base, key, direction);
 			if (next !== base) setAllColumnPrefs({ ...allColumnPrefs, [collection]: next });
 		},
+		setColumnWidths: (columns: readonly ColumnDef[], widths: Record<string, number>) => {
+			const base = savedCols ?? initialColumnPrefs(columns);
+			setAllColumnPrefs({ ...allColumnPrefs, [collection]: { ...base, widths } });
+		},
+		resetColumnWidths: (columns: readonly ColumnDef[]) => {
+			if (!savedCols) return;
+			const base = savedCols ?? initialColumnPrefs(columns);
+			setAllColumnPrefs({ ...allColumnPrefs, [collection]: { ...base, widths: {} } });
+		},
 		resetColumns: () => {
 			const next = { ...allColumnPrefs };
 			delete next[collection];

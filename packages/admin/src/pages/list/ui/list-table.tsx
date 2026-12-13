@@ -1,9 +1,9 @@
 import { Button, Checkbox, ContextMenu, Icon, Table, TableBody, TableHead, TableHeader, TableRow } from "@monti-cms/ui";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { Entry, Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import type { ColumnDef } from "../model/columns.ts";
+import { type ColumnDef, resizeColumnPair, resolveColumnWidths } from "../model/columns.ts";
 import type { HeaderCheckState, RowStatus } from "../model/rows.ts";
 import { ColumnFilterPopover, ColumnsSettingsPopover, type FilterOption } from "./list-column-controls.tsx";
 import {
@@ -19,6 +19,7 @@ export interface ListTableProps {
 	orderedColumns: readonly ColumnDef[];
 	visibleColumns: readonly ColumnDef[];
 	hiddenColumns: ReadonlySet<string>;
+	columnWidths?: Readonly<Record<string, number>>;
 	folders: readonly Folder[];
 	entries: readonly Entry[];
 	selectedLocale: string;
@@ -41,6 +42,8 @@ export interface ListTableProps {
 	onFieldFilterChange: (key: string, values: string[]) => void;
 	onToggleColumn: (key: string) => void;
 	onMoveColumn: (key: string, direction: -1 | 1) => void;
+	onResizeColumns: (widths: Record<string, number>) => void;
+	onResetColumnWidths: () => void;
 	onResetColumns: () => void;
 	onDropEntriesOnFolder: (entryIds: string[], folderId: string) => void;
 }
@@ -51,6 +54,7 @@ export function ListTable({
 	orderedColumns,
 	visibleColumns,
 	hiddenColumns,
+	columnWidths,
 	folders,
 	entries,
 	selectedLocale,
@@ -73,11 +77,15 @@ export function ListTable({
 	onFieldFilterChange,
 	onToggleColumn,
 	onMoveColumn,
+	onResizeColumns,
+	onResetColumnWidths,
 	onResetColumns,
 	onDropEntriesOnFolder,
 }: ListTableProps) {
 	const m = useMessages();
 	const [draggingIds, setDraggingIds] = useState<string[]>([]);
+	const widths = useMemo(() => resolveColumnWidths(visibleColumns, columnWidths), [visibleColumns, columnWidths]);
+	const resizeSnapshotRef = useRef<Record<string, number>>(widths);
 	const titleColIndex = Math.max(
 		0,
 		visibleColumns.findIndex((col) => col.kind === "title"),
@@ -87,7 +95,7 @@ export function ListTable({
 		<ContextMenu
 			trigger={
 				<div data-slot="list-table-canvas" className="min-h-60 flex-1">
-					<Table>
+					<Table layout="fixed" fixedColumnsWidth={88}>
 						<TableHeader>
 							<TableRow>
 								<TableHead compact>
@@ -98,13 +106,41 @@ export function ListTable({
 										onCheckedChange={(checked) => onToggleSelectAll(Boolean(checked))}
 									/>
 								</TableHead>
-								{visibleColumns.map((col) => {
+								{visibleColumns.map((col, colIndex) => {
 									const isSorted = sort === col.key;
+									const isEnd = col.kind === "updated";
+									const canResize = colIndex < visibleColumns.length - 1;
 									return (
 										<TableHead
 											key={col.key}
 											grow={col.kind === "title"}
-											align={col.kind === "updated" ? "end" : "start"}
+											align={isEnd ? "end" : "start"}
+											widthPercent={widths[col.key]}
+											resizeLabel={m.list.resizeColumn(col.label)}
+											onResizeStart={
+												canResize
+													? () => {
+															resizeSnapshotRef.current = widths;
+														}
+													: undefined
+											}
+											onResize={
+												canResize
+													? (deltaPx, startWidth, nextStartWidth) => {
+															onResizeColumns(
+																resizeColumnPair(
+																	visibleColumns,
+																	resizeSnapshotRef.current,
+																	colIndex,
+																	deltaPx,
+																	startWidth,
+																	nextStartWidth,
+																),
+															);
+														}
+													: undefined
+											}
+											onResetWidth={canResize ? onResetColumnWidths : undefined}
 											aria-sort={
 												col.sortable ? (isSorted ? (order === "asc" ? "ascending" : "descending") : "none") : undefined
 											}
@@ -120,10 +156,12 @@ export function ListTable({
 													onFieldChange={onFieldFilterChange}
 												/>
 											) : col.sortable ? (
-												<Button variant="quiet" size="xs" onClick={() => onSort(col.key)}>
-													<span>{col.label}</span>
-													{isSorted ? <Icon icon={order === "asc" ? ArrowUp : ArrowDown} size="sm" /> : null}
-												</Button>
+												<span className={isEnd ? "-me-2 inline-flex" : "-ms-2 inline-flex"}>
+													<Button variant="quiet" size="xs" onClick={() => onSort(col.key)}>
+														<span>{col.label}</span>
+														{isSorted ? <Icon icon={order === "asc" ? ArrowUp : ArrowDown} size="sm" /> : null}
+													</Button>
+												</span>
 											) : (
 												<span>{col.label}</span>
 											)}

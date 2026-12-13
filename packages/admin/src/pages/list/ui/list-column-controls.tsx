@@ -1,4 +1,4 @@
-import { Button, Checkbox, Icon, Popover, StatusDot } from "@monti-cms/ui";
+import { Button, Checkbox, Icon, Popover, PopoverItem, StatusDot } from "@monti-cms/ui";
 import { ArrowDown, ArrowUp, Check, ChevronDown, SlidersHorizontal, X } from "lucide-react";
 import { useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -34,18 +34,22 @@ function StatusFilterContent({
 		? ["draft", "changed", "published", "untranslated"]
 		: ["draft", "changed", "published"];
 	return (
-		<div className="flex flex-col gap-1">
-			<Button variant={value === undefined ? "secondary" : "quiet"} size="sm" onClick={() => onChange(undefined)}>
+		<div className="flex flex-col gap-0.5">
+			<PopoverItem selected={value === undefined} onClick={() => onChange(undefined)}>
 				<span className="flex-1 text-start">{m.list.filterAll}</span>
-				{value === undefined ? <Icon icon={Check} size="sm" /> : null}
-			</Button>
+				<span className="inline-flex w-4 shrink-0 justify-end">
+					{value === undefined ? <Icon icon={Check} size="sm" /> : null}
+				</span>
+			</PopoverItem>
 			{states.map((state) => (
-				<Button key={state} variant={value === state ? "secondary" : "quiet"} size="sm" onClick={() => onChange(state)}>
+				<PopoverItem key={state} selected={value === state} onClick={() => onChange(state)}>
 					<span className="flex flex-1 items-center">
 						<StatusDot status={state} label={m.list.statusLabels[state]} />
 					</span>
-					{value === state ? <Icon icon={Check} size="sm" /> : null}
-				</Button>
+					<span className="inline-flex w-4 shrink-0 justify-end">
+						{value === state ? <Icon icon={Check} size="sm" /> : null}
+					</span>
+				</PopoverItem>
 			))}
 		</div>
 	);
@@ -92,7 +96,11 @@ export function ColumnFilterPopover({
 	};
 
 	return (
-		<div className={isStatus ? "inline-flex min-w-24 items-center gap-0.5" : "inline-flex items-center gap-0.5"}>
+		<div
+			className={
+				isStatus ? "-ms-2 inline-flex min-w-24 items-center gap-0.5" : "-ms-2 inline-flex items-center gap-0.5"
+			}
+		>
 			<Popover
 				open={open}
 				onOpenChange={setOpen}
@@ -128,30 +136,28 @@ export function ColumnFilterPopover({
 						}}
 					/>
 				) : (
-					<div className="flex flex-col gap-1">
-						<Button
-							variant={fieldValues.length === 0 ? "secondary" : "quiet"}
-							size="sm"
+					<div className="flex flex-col gap-0.5">
+						<PopoverItem
+							selected={fieldValues.length === 0}
 							onClick={() => {
 								onFieldChange(column.key, []);
 								setOpen(false);
 							}}
 						>
 							<span className="flex-1 text-start">{m.list.filterAll}</span>
-							{fieldValues.length === 0 ? <Icon icon={Check} size="sm" /> : null}
-						</Button>
+							<span className="inline-flex w-4 shrink-0 justify-end">
+								{fieldValues.length === 0 ? <Icon icon={Check} size="sm" /> : null}
+							</span>
+						</PopoverItem>
 						{options.map((opt) => {
 							const selected = fieldValues.includes(opt.value);
 							return (
-								<Button
-									key={opt.value}
-									variant={selected ? "secondary" : "quiet"}
-									size="sm"
-									onClick={() => toggleOption(opt.value)}
-								>
+								<PopoverItem key={opt.value} selected={selected} onClick={() => toggleOption(opt.value)}>
 									<span className="flex-1 truncate text-start">{opt.label}</span>
-									{selected ? <Icon icon={Check} size="sm" /> : null}
-								</Button>
+									<span className="inline-flex w-4 shrink-0 justify-end">
+										{selected ? <Icon icon={Check} size="sm" /> : null}
+									</span>
+								</PopoverItem>
 							);
 						})}
 					</div>
@@ -187,9 +193,12 @@ export function ColumnsSettingsPopover({ ordered, hidden, onToggle, onMove, onRe
 				</Button>
 			}
 		>
-			<div className="flex flex-col gap-1.5">
+			<div className="flex flex-col gap-0.5">
 				{ordered.map((col, index) => (
-					<div key={col.key} className="flex items-center justify-between gap-2">
+					<div
+						key={col.key}
+						className="flex h-8 items-center justify-between gap-3 rounded-control-sm px-1.5 hover:bg-hover"
+					>
 						<Checkbox
 							label={col.label}
 							checked={!hidden.has(col.key)}

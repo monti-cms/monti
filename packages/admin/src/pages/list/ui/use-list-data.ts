@@ -151,6 +151,10 @@ export function useListData(input: UseListDataInput) {
 	const entriesQuery = useQuery({
 		...entryQueries.list(client, listQueryInput),
 		enabled: schemaQuery.isSuccess,
+		placeholderData: (prev, prevQuery) => {
+			const prevInput = prevQuery?.queryKey[2] as { collection?: string } | undefined;
+			return prevInput?.collection === input.collection ? prev : undefined;
+		},
 	});
 	const entries = entriesQuery.data?.items ?? [];
 	const total = entriesQuery.data?.total ?? 0;

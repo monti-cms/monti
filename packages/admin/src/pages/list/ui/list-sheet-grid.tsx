@@ -176,12 +176,7 @@ export function ListSheetGrid({
 										<div className="relative flex aspect-4/3 w-full flex-col gap-2 overflow-hidden rounded-xl border border-border bg-surface-1 p-3.5 transition-all group-hover/tile:border-control-ring group-data-[state=selected]/tile:border-ink group-data-[state=selected]/tile:ring-2 group-data-[state=selected]/tile:ring-ink/15">
 											<div className="relative z-10 flex items-center justify-between gap-1.5">
 												<StatusDot status={status} label={m.list.statusLabels[status]} />
-												<div className="flex items-center gap-1">
-													<Checkbox
-														checked={selected}
-														aria-label={m.list.select(displayTitle)}
-														onCheckedChange={(checked) => onToggleSelect(entry.id, Boolean(checked))}
-													/>
+												<div className="flex items-center gap-1 pe-2">
 													<Menu
 														align="end"
 														trigger={
@@ -192,6 +187,11 @@ export function ListSheetGrid({
 													>
 														<EntryMenuItems entry={entry} status={status} kind="menu" actions={entryActions} />
 													</Menu>
+													<Checkbox
+														checked={selected}
+														aria-label={m.list.select(displayTitle)}
+														onCheckedChange={(checked) => onToggleSelect(entry.id, Boolean(checked))}
+													/>
 												</div>
 											</div>
 											{excerpt ? (

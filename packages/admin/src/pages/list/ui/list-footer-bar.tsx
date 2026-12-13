@@ -41,7 +41,7 @@ export function ListFooterBar({
 					<span>{m.list.range(from, to, total)}</span>
 					<Menu
 						trigger={
-							<Button variant="secondary" size="sm" aria-label={m.list.pageSize}>
+							<Button variant="quiet" size="sm" aria-label={m.list.pageSize}>
 								<span>{m.list.perPage(pageSize)}</span>
 								<Icon icon={ChevronDown} size="sm" />
 							</Button>
