@@ -45,8 +45,8 @@ def sidebar(active):
 # ====================================================================
 KIT_CSS = """
 .kit{flex:1;padding:28px 30px;display:flex;flex-direction:column;gap:22px;background:var(--k-card);color:var(--k-ink)}
-.lt{--k-page:#f6f2f1;--k-card:#fff;--k-float:#fff;--k-border:#ece3e2;--k-divider:#f3eeed;--k-ink:#2d1b19;--k-label:#695d5c;--k-muted:#8b8281;--k-field:#f4f0ee;--k-field2:#ede8e7;--k-hover:#faf7f6;--k-deep:#e42226;--k-soft:#fff1f1;--k-softline:#fbe1e0;--k-err:#8f1b39;--k-errsoft:#fbecef;--k-ai:#c8231f;--k-ring:#cdc4c3;--k-ok:#15803d;--k-oksoft:#ecfdf3;--k-warn:#c2410c;--k-warnsoft:#fff4ea;--k-shadow:0 4px 10px rgba(80,30,30,.06),0 24px 48px -12px rgba(80,30,30,.22);--k-tip:#2d1b19;--k-tipink:#fff}
-.dk{--k-page:#191515;--k-card:#221e1d;--k-float:#2d2727;--k-border:#3a3433;--k-divider:#332e2d;--k-ink:#ebe7e6;--k-label:#bcb5b5;--k-muted:#958c8b;--k-field:#35302f;--k-field2:#413c3b;--k-hover:#282322;--k-deep:#ef3b3b;--k-soft:#3a1819;--k-softline:#552324;--k-err:#f39fa5;--k-errsoft:#3b1d22;--k-ai:#fc7266;--k-ring:#6e6665;--k-ok:#4ade80;--k-oksoft:#153324;--k-warn:#fb923c;--k-warnsoft:#3a2314;--k-shadow:0 4px 12px rgba(0,0,0,.32),0 20px 44px rgba(0,0,0,.46);--k-tip:#ebe7e6;--k-tipink:#191515}
+.lt{--k-page:#f6f2f1;--k-card:#fff;--k-float:#fff;--k-border:#ece3e2;--k-divider:#f3eeed;--k-ink:#2d1b19;--k-label:#695d5c;--k-muted:#8b8281;--k-field:#f4f0ee;--k-field2:#ede8e7;--k-hover:#faf7f6;--k-deep:#e42226;--k-soft:#fff1f1;--k-softline:#fbe1e0;--k-err:#b42318;--k-errsoft:#fdecea;--k-ai:#c8231f;--k-ring:#cdc4c3;--k-ok:#15803d;--k-oksoft:#ecfdf3;--k-warn:#c2410c;--k-warnsoft:#fff4ea;--k-shadow:0 4px 10px rgba(80,30,30,.06),0 24px 48px -12px rgba(80,30,30,.22);--k-tip:#2d1b19;--k-tipink:#fff}
+.dk{--k-page:#191515;--k-card:#221e1d;--k-float:#2d2727;--k-border:#3a3433;--k-divider:#332e2d;--k-ink:#ebe7e6;--k-label:#bcb5b5;--k-muted:#958c8b;--k-field:#35302f;--k-field2:#413c3b;--k-hover:#282322;--k-deep:#ef3b3b;--k-soft:#3a1819;--k-softline:#552324;--k-err:#f4978c;--k-errsoft:#3d1d19;--k-ai:#fc7266;--k-ring:#6e6665;--k-ok:#4ade80;--k-oksoft:#153324;--k-warn:#fb923c;--k-warnsoft:#3a2314;--k-shadow:0 4px 12px rgba(0,0,0,.32),0 20px 44px rgba(0,0,0,.46);--k-tip:#fbf8f7;--k-tipink:#191515}
 .kh{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700;letter-spacing:-.02em}
 .kh small{font-size:13px;color:var(--k-muted);font-weight:500}
 .ks{display:flex;flex-direction:column;gap:10px}
@@ -141,7 +141,7 @@ def kit(theme, title):
     <div class="ks"><h5>메뉴</h5><div class="menu">
       <div>{ic("eye")}미리보기</div><div class="hl">{ic("folder")}옮기기</div><div>{ic("doc")}복제<kbd>⌘D</kbd></div><hr/><div class="dg">{ic("trash")}휴지통으로</div>
     </div></div>
-    <div class="ks"><h5>확인 창</h5><div class="dlg"><b>글 3편을 휴지통으로 옮길까요?</b><p>휴지통에서 다시 되살릴 수 있어요.</p><div class="ft"><span class="kb sm">취소</span><span class="kb d sm">휴지통으로</span></div></div></div>
+    <div class="ks"><h5>확인 창</h5><div class="dlg"><b>2개를 완전히 지울까요?</b><p>되살릴 수 없어요.</p><div class="ft"><span class="kb q sm">취소</span><span class="kb d sm">완전히 지우기</span></div></div></div>
   </div>
   <div class="ks"><h5>알림 · 오류</h5>
     <div class="kr"><span class="toast2">3편을 휴지통으로 옮겼어요<span>되돌리기</span></span></div>
@@ -177,7 +177,7 @@ PANEL_CSS = """
 .vf.mt{color:var(--muted)}
 .vf.warn{color:#c2410c;background:#fff4ea}
 .vf.fo{background:#fff;box-shadow:0 0 0 1.5px var(--deep),0 0 0 4px rgba(228,34,38,.12);align-items:flex-start;padding:9px 12px;line-height:1.5}
-.vf.er{box-shadow:inset 0 0 0 1.5px #8f1b39}
+.vf.er{box-shadow:inset 0 0 0 1.5px #b42318}
 .vf .i{width:15px;height:15px;color:var(--muted);flex:none}
 .vf .end{margin-left:auto}
 .sub2{font-size:12px;color:var(--muted);margin-top:4px;padding-left:2px}
@@ -247,7 +247,7 @@ p4 = panel("④ 관계 · 형식 · 검색", "펼침 · 입력 오류",
     + sec("형식", prow("형식", f'<div class="vf">글<span class="end">{ic("down")}</span></div>') + '<div class="pr"><span class="k">맨 위 고정</span><div class="v" style="display:flex;justify-content:flex-end;padding-top:9px"><span class="switch"></span></div></div>')
     + sec("검색·공유", '<div class="serp"><b>보기 모음 · 글자와 목록</b><span>monti.site › articles › examples-text</span><p>제목, 서식, 링크, 목록, 인용.</p></div>'
         + prow("검색 제목", '<div class="vf mt">글 제목을 써요<span class="end" style="font-size:12px">0/60</span></div>')
-        + prow("대표 주소", f'<div class="vf er">monti.site/old-text</div><div class="kerr" style="color:#8f1b39;font-size:12px;margin-top:5px;display:flex;gap:5px;align-items:center">{ic("alert")}https://로 시작해야 해요</div>'), dot=True))
+        + prow("대표 주소", f'<div class="vf er">monti.site/old-text</div><div class="kerr" style="color:#b42318;font-size:12px;margin-top:5px;display:flex;gap:5px;align-items:center">{ic("alert")}https://로 시작해야 해요</div>'), dot=True))
 
 panels = f'<style>{PANEL_CSS}</style><div style="flex:1;display:flex;gap:16px;padding:26px 26px 22px">{p1}{p2}{p3}{p4}</div>'
 (OUT / "panel-states-brand.html").write_text(page("Monti 글 설정 패널 상태 — 브랜드 시안", panels, 1000))

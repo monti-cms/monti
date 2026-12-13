@@ -103,8 +103,8 @@ td.m{color:var(--muted);text-align:right;letter-spacing:1px;width:24px}
 .toast span.u{height:36px;border-radius:11px;padding:0 12px;display:flex;align-items:center;gap:6px;font-weight:700;background:color-mix(in srgb,var(--tipink) 12%,transparent)}
 .toast span.u .i{width:15px;height:15px}
 /* 밝게 · 어둡게 */
-.frame{--ring:#cdc4c3;--ok:#15803d;--oksoft:#ecfdf3;--warn:#c2410c;--warnsoft:#fff4ea;--err:#8f1b39;--errsoft:#fbecef;--tip:#2d1b19;--tipink:#fff}
-.frame.dark{--page:#191515;--card:#221e1d;--border:#3a3433;--divider:#2e2928;--ink:#ebe7e6;--label:#bcb5b5;--muted:#958c8b;--field:#35302f;--field2:#413c3b;--hover:#2a2524;--deep:#e42226;--soft:#3a1819;--softline:#4a2021;--ring:#6e6665;--ok:#4ade80;--oksoft:#153324;--warn:#fb923c;--warnsoft:#3a2314;--err:#f39fa5;--errsoft:#3b1d22;--tip:#ebe7e6;--tipink:#191515}
+.frame{--ring:#cdc4c3;--ok:#15803d;--oksoft:#ecfdf3;--warn:#c2410c;--warnsoft:#fff4ea;--err:#b42318;--errsoft:#fdecea;--tip:#2d1b19;--tipink:#fff}
+.frame.dark{--page:#191515;--card:#221e1d;--border:#3a3433;--divider:#2e2928;--ink:#ebe7e6;--label:#bcb5b5;--muted:#958c8b;--field:#35302f;--field2:#413c3b;--hover:#2a2524;--deep:#e42226;--soft:#3a1819;--softline:#4a2021;--ring:#6e6665;--ok:#4ade80;--oksoft:#153324;--warn:#fb923c;--warnsoft:#3a2314;--err:#f4978c;--errsoft:#3d1d19;--tip:#fbf8f7;--tipink:#191515}
 .dark .card{box-shadow:0 2px 6px rgba(0,0,0,.25),0 18px 40px -12px rgba(0,0,0,.5)}
 .dark .nav a.on{box-shadow:0 0 0 1px var(--border)}
 .dark .theme span.on,.dark .seg span.on{background:var(--field2);box-shadow:none}
@@ -207,7 +207,7 @@ trash = f"""{sidebar("휴지통", {"글": "16", "태그": "8", "사람": "2", "�
 </section></div>
 <div class="scrim"></div>
 <div class="dlg"><b>2개를 완전히 지울까요?</b><p>되살릴 수 없어요.</p>
-  <div class="ft"><span class="btn">취소</span><span class="btn danger">완전히 지우기</span></div></div>"""
+  <div class="ft"><span class="btn ghost">취소</span><span class="btn danger">완전히 지우기</span></div></div>"""
 
 # ---------- 3. 어두운 목록 + 휴지통으로 옮긴 뒤 알림 ----------
 dark_rows = [

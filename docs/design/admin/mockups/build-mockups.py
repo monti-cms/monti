@@ -251,7 +251,7 @@ chat = f"""
     <div class="ch"><span class="tt">'API 키 넣기' 요약 다듬기</span><span class="btn icon ghost">{ic("pen")}</span><span class="btn icon ghost">{ic("max")}</span><span class="btn icon ghost">{ic("x")}</span></div>
     <div class="body">
       <div class="ub">요약을 두 문장으로 줄이고, 태그에 '보안'을 더해 줘.</div>
-      <div class="ab"><span class="av">{eyes(28, 20)}</span><div class="c">
+      <div class="ab"><div class="c">
         <div class="trace"><div>{ic("book")}글 'API 키 넣기' 읽음 <small>1.2초</small></div><div>{ic("search")}'보안' 태그 찾음 <small>2건</small>{ic("right")}</div></div>
         <div>요약은 본문에 제안해 두었어요. 태그는 아래에서 승인해 주세요.</div>
         <div class="approve"><div class="ah">승인이 필요해요</div>
