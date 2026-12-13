@@ -66,6 +66,7 @@ export function FolderDialog({ state, pending, serverError, onClose, onSubmit }:
 			<form id="list-folder-form" onSubmit={handleSubmit}>
 				<Field label={m.list.folderName} error={error ?? undefined}>
 					<Input
+						size="lg"
 						value={name}
 						onChange={(event) => {
 							setName(event.target.value);

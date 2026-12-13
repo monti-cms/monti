@@ -95,6 +95,8 @@ export function ListHeader({
 	const orderedFolders = flattenFolderTree(folders);
 	const lastCrumb = breadcrumbs.at(-1);
 	const hiddenAncestors = breadcrumbs.length >= 2 ? breadcrumbs.slice(0, -1) : [];
+	const displayCrumbName =
+		lastCrumb && lastCrumb.name.length > 24 ? `${lastCrumb.name.slice(0, 24).trimEnd()}…` : lastCrumb?.name;
 
 	const titleNode = !schemaReady ? (
 		""
@@ -124,7 +126,7 @@ export function ListHeader({
 				<Icon icon={ChevronRight} size="sm" />
 			</span>
 			<span className="min-w-0 max-w-md truncate ps-1.5" title={lastCrumb.name}>
-				{lastCrumb.name}
+				{displayCrumbName}
 			</span>
 		</span>
 	);
