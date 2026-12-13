@@ -129,9 +129,11 @@ export function MediaGrid({
 										>
 											<div
 												className={
-													active || selected
+													selected
 														? "relative flex h-32 w-full items-center justify-center overflow-hidden rounded-xl border border-primary bg-fill ring-2 ring-primary/20 transition-[transform,border-color,box-shadow] duration-150 group-hover/tile:-translate-y-0.5 motion-reduce:transition-none motion-reduce:group-hover/tile:translate-y-0"
-														: "relative flex h-32 w-full items-center justify-center overflow-hidden rounded-xl border border-border bg-fill transition-[transform,border-color,box-shadow] duration-150 group-hover/tile:-translate-y-0.5 group-hover/tile:border-control-ring group-hover/tile:shadow-1 motion-reduce:transition-none motion-reduce:group-hover/tile:translate-y-0"
+														: active
+															? "relative flex h-32 w-full items-center justify-center overflow-hidden rounded-xl border border-ink bg-fill ring-2 ring-ink/15 transition-[transform,border-color,box-shadow] duration-150 group-hover/tile:-translate-y-0.5 motion-reduce:transition-none motion-reduce:group-hover/tile:translate-y-0"
+															: "relative flex h-32 w-full items-center justify-center overflow-hidden rounded-xl border border-border bg-fill transition-[transform,border-color,box-shadow] duration-150 group-hover/tile:-translate-y-0.5 group-hover/tile:border-control-ring group-hover/tile:shadow-1 motion-reduce:transition-none motion-reduce:group-hover/tile:translate-y-0"
 												}
 											>
 												{isImage ? (

@@ -17,6 +17,14 @@ const BASE_TIME = Date.UTC(2026, 11, 10, 9, 0);
 const TINY_PNG_DATA_URL =
 	"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='90'%3E%3Crect width='160' height='90' fill='%23d8cbb5'/%3E%3C/svg%3E";
 
+/** 실제 1×1 PNG 바이트: 브라우저 `Image` 디코딩으로 자연 해상도(`width: 1, height: 1`)가 검증된다. */
+function makeRealPngFile(name: string): File {
+	const raw = atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+	const bytes = new Uint8Array(raw.length);
+	for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+	return new File([bytes], name, { type: "image/png" });
+}
+
 function makeMediaFolder(id: string, name: string, parentId: string | null = null): Folder {
 	return {
 		id,
@@ -531,12 +539,14 @@ export const PaginationAndViewPrefs: Story = {
 };
 
 const uploadStartSpy = fn();
+const uploadTransferSpy = fn();
 const uploadCreateSpy = fn();
 export const UploadButtonAndDrop: Story = {
 	name: "ADM-MED-10 올리기 버튼과 파일 드롭으로 현재 폴더에 새 파일을 업로드한다",
 	render: () => {
 		resetMediaPrefs();
 		uploadStartSpy.mockReset();
+		uploadTransferSpy.mockReset();
 		uploadCreateSpy.mockReset();
 		const client = createStoryClient(() => ({
 			folders: [makeMediaFolder("f-cover", "표지")],
@@ -552,21 +562,32 @@ export const UploadButtonAndDrop: Story = {
 			uploadCreateSpy(input);
 			return origCreate(input);
 		};
-		return <MediaStoryHarness client={client} initialFolder="f-cover" />;
+		const transport: UploadTransport = async (ticket, file) => {
+			uploadTransferSpy(ticket.key, file.name);
+		};
+		return <MediaStoryHarness client={client} initialFolder="f-cover" uploadTransport={transport} />;
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await canvas.findByRole("link", { name: "old.png" });
 		const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"][aria-label="올리기"]');
 		if (!fileInput) throw new Error("upload input missing");
-		const pngFile = new File(["png-bytes"], "hero.png", { type: "image/png" });
-		await userEvent.upload(fileInput, pngFile);
+		await userEvent.upload(fileInput, makeRealPngFile("hero.png"));
 		await waitFor(() => {
 			// ADM-MED-10.1
 			expect(uploadStartSpy).toHaveBeenCalledWith(expect.objectContaining({ mime_type: "image/png" }));
 			// ADM-MED-10.1
+			expect(uploadTransferSpy).toHaveBeenCalledWith(expect.any(String), "hero.png");
+			const transferredKey = uploadTransferSpy.mock.calls[0]?.[0];
+			// ADM-MED-10.1
 			expect(uploadCreateSpy).toHaveBeenCalledWith(
-				expect.objectContaining({ folder_id: "f-cover", filename: "hero.png" }),
+				expect.objectContaining({
+					key: transferredKey,
+					folder_id: "f-cover",
+					filename: "hero.png",
+					width: 1,
+					height: 1,
+				}),
 			);
 		});
 		await canvas.findByRole("link", { name: "hero.png" });
@@ -714,31 +735,37 @@ export const MoveFileFromDetailPanel: Story = {
 	},
 };
 
+const replaceTransferSpy = fn();
 const replaceUpdateSpy = fn();
 export const ReplaceFileFromPanelMenu: Story = {
 	name: "ADM-MED-14 상세 패널의 더보기 메뉴에서 파일을 새 파일로 교체한다",
 	render: () => {
 		resetMediaPrefs();
+		replaceTransferSpy.mockReset();
 		replaceUpdateSpy.mockReset();
 		const client = createStoryClient(() => ({
 			media: [makeMedia("m-hero", "hero.png")],
 		}));
-		const origUpdate = client.media.update;
-		client.media.update = async (input) => {
-			replaceUpdateSpy(input);
-			return origUpdate(input);
+		spyMediaUpdate(client, replaceUpdateSpy);
+		const transport: UploadTransport = async (ticket, file) => {
+			replaceTransferSpy(ticket.key, file.name);
 		};
-		return <MediaStoryHarness client={client} initialFile="m-hero" />;
+		return <MediaStoryHarness client={client} initialFile="m-hero" uploadTransport={transport} />;
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await canvas.findByRole("heading", { name: "hero.png" });
 		const replaceInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"][aria-label="파일 교체"]');
 		if (!replaceInput) throw new Error("replace input missing");
-		await userEvent.upload(replaceInput, new File(["v2"], "hero-v2.png", { type: "image/png" }));
+		await userEvent.upload(replaceInput, makeRealPngFile("hero-v2.png"));
 		await waitFor(() => {
 			// ADM-MED-14.1
-			expect(replaceUpdateSpy).toHaveBeenCalledWith(expect.objectContaining({ id: "m-hero", filename: "hero-v2.png" }));
+			expect(replaceTransferSpy).toHaveBeenCalledWith(expect.any(String), "hero-v2.png");
+			const transferredKey = replaceTransferSpy.mock.calls[0]?.[0];
+			// ADM-MED-14.1
+			expect(replaceUpdateSpy).toHaveBeenCalledWith(
+				expect.objectContaining({ id: "m-hero", key: transferredKey, filename: "hero-v2.png", width: 1, height: 1 }),
+			);
 		});
 		await waitFor(() => {
 			// ADM-MED-14.2
@@ -1178,6 +1205,28 @@ export const EscapeOrderSelectionThenPanel: Story = {
 		await waitFor(() => {
 			// ADM-MED-28.2
 			expect(canvasElement.querySelector('[data-slot="floating-panel"]')).toBeNull();
+		});
+	},
+};
+
+const escapeCancelRenameSpy = fn();
+export const RegressionEscapeCancelsRename: Story = {
+	name: "회귀: 상세 패널 파일명 입력에서 Escape를 누르면 저장하지 않고 원래 이름으로 되돌린다",
+	render: () => {
+		resetMediaPrefs();
+		escapeCancelRenameSpy.mockReset();
+		const client = createStoryClient(() => ({ media: [makeMedia("m-hero", "hero.png")] }));
+		spyMediaUpdate(client, escapeCancelRenameSpy);
+		return <MediaStoryHarness client={client} initialFile="m-hero" />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const input = await canvas.findByRole("textbox", { name: "이름" });
+		await userEvent.type(input, "-edited{Escape}");
+		await waitFor(() => {
+			expect(input).toHaveValue("hero");
+			expect(escapeCancelRenameSpy).not.toHaveBeenCalled();
+			expect(canvas.getByRole("link", { name: "hero.png" })).toBeInTheDocument();
 		});
 	},
 };

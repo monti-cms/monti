@@ -61,6 +61,7 @@ export function MediaDetailPanel({
 
 	const { stem: initialStem, ext } = useMemo(() => splitFilename(detail.filename), [detail.filename]);
 	const [draftStem, setDraftStem] = useState(initialStem);
+	const skipBlurRef = useRef(false);
 
 	useEffect(() => {
 		setDraftStem(initialStem);
@@ -77,14 +78,25 @@ export function MediaDetailPanel({
 		}
 	};
 
+	const handleNameBlur = () => {
+		if (skipBlurRef.current) {
+			skipBlurRef.current = false;
+			return;
+		}
+		commitRename();
+	};
+
 	const handleNameKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+		if (event.nativeEvent.isComposing || event.keyCode === 229) return;
 		if (event.key === "Enter") {
-			if (event.nativeEvent.isComposing || event.keyCode === 229) return;
 			event.preventDefault();
+			skipBlurRef.current = true;
 			commitRename();
 			event.currentTarget.blur();
 		} else if (event.key === "Escape") {
+			event.preventDefault();
 			event.stopPropagation();
+			skipBlurRef.current = true;
 			setDraftStem(initialStem);
 			event.currentTarget.blur();
 		}
@@ -171,7 +183,7 @@ export function MediaDetailPanel({
 								value={draftStem}
 								disabled={pending}
 								onChange={(event) => setDraftStem(event.target.value)}
-								onBlur={commitRename}
+								onBlur={handleNameBlur}
 								onKeyDown={handleNameKeyDown}
 							/>
 							{ext ? (

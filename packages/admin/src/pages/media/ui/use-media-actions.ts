@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Folder, MediaDetail } from "../../../data/types.ts";
+import type { Folder } from "../../../data/types.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
 import type { FolderDialogState } from "../../../entities/folder/ui/folder-dialogs.tsx";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
@@ -8,18 +8,7 @@ import { replaceMediaFile, type UploadTransport, uploadMediaFile } from "../../.
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { dedupeMediaUses } from "../model/media-model.ts";
-
-export interface MediaToastState {
-	message: string;
-	undoIds?: readonly string[];
-}
-
-export interface MediaTrashConfirmState {
-	kind: "folder" | "file" | "files";
-	ids: string[];
-	useCount?: number;
-}
+import { type MediaToastState, useMediaTrash } from "./use-media-trash.ts";
 
 export interface UseMediaActionsInput {
 	currentFolderId: string | null;
@@ -30,7 +19,7 @@ export interface UseMediaActionsInput {
 	onExitTrashedFolder: (folderId: string) => void;
 }
 
-/** 미디어 화면의 모든 쓰기 작업(폴더·업로드·수정·교체·휴지통·되돌리기)과 중복 클릭 차단. */
+/** 미디어 화면의 쓰기 작업(폴더·업로드·수정·교체·휴지통·되돌리기)과 중복 클릭 차단. */
 export function useMediaActions({
 	currentFolderId,
 	activeFileId,
@@ -51,7 +40,6 @@ export function useMediaActions({
 	const [moveTarget, setMoveTarget] = useState<{ kind: "folder" | "file"; id: string; folderId: string | null } | null>(
 		null,
 	);
-	const [trashConfirm, setTrashConfirm] = useState<MediaTrashConfirmState | null>(null);
 	const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	const showToast = useCallback((next: MediaToastState) => {
@@ -84,6 +72,17 @@ export function useMediaActions({
 			setPending(false);
 		}
 	}, []);
+
+	const trash = useMediaTrash({
+		activeFileId,
+		toast,
+		runGuarded,
+		invalidateAll,
+		showToast,
+		onClearSelection,
+		onCloseDetail,
+		onExitTrashedFolder,
+	});
 
 	const handleFolderSubmit = useCallback(
 		async (name: string) => {
@@ -221,114 +220,13 @@ export function useMediaActions({
 		[client, invalidateAll, m, onClearSelection, runGuarded, showToast],
 	);
 
-	const executeTrashIds = useCallback(
-		async (ids: readonly string[], kind: "folder" | "file" | "files") => {
-			const movedIds: string[] = [];
-			for (const id of ids) {
-				try {
-					await client.trash.move({ id });
-					movedIds.push(id);
-				} catch {
-					// 단건 실패는 남은 항목 진행 후 요약으로 반영
-				}
-			}
-			if (movedIds.length > 0) {
-				if (kind === "folder") onExitTrashedFolder(movedIds[0]);
-				if (activeFileId && movedIds.includes(activeFileId)) onCloseDetail();
-				if (kind === "files") onClearSelection();
-				await invalidateAll();
-				const message =
-					kind === "folder"
-						? m.list.folderTrashed
-						: movedIds.length === 1
-							? m.media.removed
-							: m.media.filesTrashed(movedIds.length);
-				showToast({ message, undoIds: movedIds });
-			} else {
-				showToast({ message: m.errors.unknown });
-			}
-		},
-		[activeFileId, client, invalidateAll, m, onClearSelection, onCloseDetail, onExitTrashedFolder, showToast],
-	);
-
-	const requestTrashFile = useCallback(
-		async (id: string, knownDetail?: MediaDetail) => {
-			await runGuarded(async () => {
-				try {
-					const detail = knownDetail ?? (await client.media.get({ id }));
-					const uniqueCount = dedupeMediaUses(detail.uses).length;
-					if (uniqueCount > 0) {
-						setTrashConfirm({ kind: "file", ids: [id], useCount: uniqueCount });
-						return;
-					}
-					await executeTrashIds([id], "file");
-				} catch {
-					showToast({ message: m.errors.unknown });
-				}
-			});
-		},
-		[client, executeTrashIds, m, runGuarded, showToast],
-	);
-
-	const requestBulkTrash = useCallback(
-		async (ids: readonly string[]) => {
-			if (ids.length === 0) return;
-			await runGuarded(async () => {
-				let totalUses = 0;
-				for (const id of ids) {
-					try {
-						const detail = await client.media.get({ id });
-						totalUses += dedupeMediaUses(detail.uses).length;
-					} catch {
-						// 조회 실패 시 미사용으로 간주하지 않고 진행
-					}
-				}
-				if (totalUses > 0) {
-					setTrashConfirm({ kind: "files", ids: [...ids], useCount: totalUses });
-					return;
-				}
-				await executeTrashIds(ids, "files");
-			});
-		},
-		[client, executeTrashIds, runGuarded],
-	);
-
-	const requestTrashFolder = useCallback((folder: Folder) => {
-		setTrashConfirm({ kind: "folder", ids: [folder.id] });
-	}, []);
-
-	const confirmTrash = useCallback(async () => {
-		if (!trashConfirm) return;
-		const current = trashConfirm;
-		setTrashConfirm(null);
-		await runGuarded(async () => {
-			await executeTrashIds(current.ids, current.kind);
-		});
-	}, [executeTrashIds, runGuarded, trashConfirm]);
-
-	const handleUndoTrash = useCallback(async () => {
-		const ids = toast?.undoIds;
-		if (!ids || ids.length === 0) return;
-		await runGuarded(async () => {
-			for (const id of ids) {
-				try {
-					await client.trash.restore({ id });
-				} catch {
-					// 부분 실패 무시
-				}
-			}
-			await invalidateAll();
-			showToast({ message: m.list.restored });
-		});
-	}, [client, invalidateAll, m, runGuarded, showToast, toast]);
-
 	return {
 		pending,
 		toast,
 		folderDialog,
 		folderError,
 		moveTarget,
-		trashConfirm,
+		...trash,
 		openCreateFolder: () => {
 			setFolderError(null);
 			setFolderDialog({ mode: "create" });
@@ -344,7 +242,6 @@ export function useMediaActions({
 		openMoveFolder: (folder: Folder) => setMoveTarget({ kind: "folder", id: folder.id, folderId: folder.parent_id }),
 		openMoveFile: (id: string, folderId: string | null) => setMoveTarget({ kind: "file", id, folderId }),
 		closeMoveDialog: () => setMoveTarget(null),
-		closeTrashConfirm: () => setTrashConfirm(null),
 		handleFolderSubmit,
 		handleMoveSelect,
 		handleUploadFiles,
@@ -352,10 +249,5 @@ export function useMediaActions({
 		handleMoveFile,
 		handleReplaceFile,
 		handleBulkMove,
-		requestTrashFile,
-		requestBulkTrash,
-		requestTrashFolder,
-		confirmTrash,
-		handleUndoTrash,
 	};
 }

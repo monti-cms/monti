@@ -32,7 +32,7 @@ export function MediaFooterBar({
 		<PageFooter
 			start={
 				<>
-					<span>{m.media.range(from, to, total)}</span>
+					<span className="min-w-28 tabular-nums">{m.media.range(from, to, total)}</span>
 					<Menu
 						trigger={
 							<Button variant="secondary" size="xs" aria-label={m.media.pageSize}>

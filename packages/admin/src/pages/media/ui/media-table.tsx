@@ -116,9 +116,18 @@ export function MediaTable({
 														<Icon icon={FallbackIcon} size="sm" />
 													)}
 												</span>
-												<span className="min-w-0 truncate font-semibold text-ink" title={item.filename}>
+												<a
+													href={`#/media?file=${encodeURIComponent(item.id)}`}
+													onClick={(event) => {
+														event.preventDefault();
+														event.stopPropagation();
+														onOpenFile(item.id);
+													}}
+													title={item.filename}
+													className="inline-flex min-h-6 min-w-0 items-center truncate rounded-sm font-semibold text-ink no-underline outline-none hover:underline focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+												>
 													{item.filename}
-												</span>
+												</a>
 											</span>
 										</TableCell>
 										<TableCell>
