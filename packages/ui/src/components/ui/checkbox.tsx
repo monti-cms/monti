@@ -9,11 +9,13 @@ import { ChoiceLabel } from "./choice-label.tsx";
 export interface CheckboxProps
 	extends Omit<ComponentProps<typeof CheckboxPrimitive.Root>, "className" | "style" | "children"> {
 	label?: ReactNode;
+	/** 팝오버·메뉴 행 안에서 라벨 클릭 영역을 행 전체로 넓힌다. */
+	fullWidth?: boolean;
 	/** AI가 바꾼 값이면 먹색 대신 다홍으로 찬다. */
 	ai?: boolean;
 }
 
-export function Checkbox({ label, ai, id, ...props }: CheckboxProps) {
+export function Checkbox({ label, fullWidth = false, ai, id, ...props }: CheckboxProps) {
 	const fallbackId = useId();
 	const controlId = id ?? fallbackId;
 	const box = (
@@ -41,7 +43,7 @@ export function Checkbox({ label, ai, id, ...props }: CheckboxProps) {
 		</CheckboxPrimitive.Root>
 	);
 	return label ? (
-		<ChoiceLabel htmlFor={controlId} disabled={props.disabled}>
+		<ChoiceLabel htmlFor={controlId} disabled={props.disabled} fullWidth={fullWidth}>
 			{box}
 			{label}
 		</ChoiceLabel>

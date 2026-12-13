@@ -23,10 +23,15 @@ export function ScrollArea({ children, horizontal = false, layout = "default" }:
 		>
 			<ScrollAreaPrimitive.Viewport
 				data-slot="scroll-area-viewport"
-				className="min-h-0 flex-1 overscroll-contain outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+				className={cn(
+					"min-h-0 flex-1 overscroll-contain outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+					!horizontal && "overflow-x-hidden",
+				)}
 			>
 				<ScrollAreaPrimitive.Content
 					data-slot="scroll-area-content"
+					// Base UI 기본 인라인 `min-width: fit-content`가 긴 제목·경로의 말줄임을 깨고 가로 스크롤을 만들지 않게 막는다.
+					style={horizontal ? undefined : { minWidth: 0, width: "100%" }}
 					className={cn("flex min-h-full min-w-0 flex-col", layout === "page" && "relative gap-4 px-8 *:first:pt-6")}
 				>
 					{children}
