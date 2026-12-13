@@ -101,7 +101,9 @@ export function ListPage({
 	const hasUndo = Boolean(actions.toast?.undoIds && actions.toast.undoIds.length > 0);
 	useEffect(() => {
 		if (!hasUndo) return;
-		if (document.activeElement === document.body) undoBtnRef.current?.focus();
+		const raf = requestAnimationFrame(() => {
+			if (document.activeElement === document.body) undoBtnRef.current?.focus();
+		});
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.key.toLowerCase() !== "z") return;
 			const target = event.target as HTMLElement | null;
@@ -110,7 +112,10 @@ export function ListPage({
 			void actions.undoTrash();
 		};
 		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
+		return () => {
+			cancelAnimationFrame(raf);
+			window.removeEventListener("keydown", onKeyDown);
+		};
 	}, [actions.undoTrash, hasUndo]);
 
 	const handleOpenEntry = (entry: Entry) => {
@@ -134,7 +139,13 @@ export function ListPage({
 	const checkState = headerCheckState(data.entries, effectiveSelectedIds);
 	const bulkAllIds = [...effectiveSelectedIds];
 	const isEmptyCollection =
-		!data.isLoading && !data.isError && !data.filtering && data.entries.length === 0 && data.childFolders.length === 0;
+		!data.isLoading &&
+		!data.isError &&
+		!data.isTransitioning &&
+		!data.filtering &&
+		data.total === 0 &&
+		data.entries.length === 0 &&
+		data.childFolders.length === 0;
 	const isNoMatch = !data.isLoading && !data.isError && data.filtering && data.entries.length === 0;
 	const activeFilterChips = buildActiveFilterChips({
 		columns: data.orderedColumns,

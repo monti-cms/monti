@@ -98,7 +98,6 @@ export const en: Messages = {
 		},
 		sortAsc: "Sort ascending",
 		sortDesc: "Sort descending",
-		sortClear: "Clear sort",
 		breadcrumbMore: "Parent folders",
 		searchScopeAll: "Searching all",
 		empty: { title: "No entries yet", description: "Your first entry will show up here." },

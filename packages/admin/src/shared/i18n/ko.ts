@@ -103,7 +103,6 @@ export interface Messages {
 		};
 		sortAsc: string;
 		sortDesc: string;
-		sortClear: string;
 		breadcrumbMore: string;
 		searchScopeAll: string;
 		empty: { title: string; description: string };
@@ -589,7 +588,6 @@ export const ko: Messages = {
 		},
 		sortAsc: "오름차순 정렬",
 		sortDesc: "내림차순 정렬",
-		sortClear: "정렬 해제",
 		breadcrumbMore: "상위 폴더 보기",
 		searchScopeAll: "전체에서 검색",
 		empty: { title: "아직 글이 없습니다", description: "첫 글을 쓰면 여기에 모입니다." },
