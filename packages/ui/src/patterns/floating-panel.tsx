@@ -2,7 +2,7 @@ import { X } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { Button, Icon } from "../foundation.ts";
 
-const WIDTH = { sm: "w-72", md: "w-84", lg: "w-96" } as const;
+const WIDTH = { sm: "w-72", md: "w-85", lg: "w-105" } as const;
 
 export interface FloatingPanelProps {
 	title?: ReactNode;
@@ -13,7 +13,7 @@ export interface FloatingPanelProps {
 	closeLabel?: string;
 	/** 맨 아래 칸(보내기 입력칸 · 적용 버튼). 구분선 아래에 붙는다. */
 	footer?: ReactNode;
-	/** 너비. sm 288px · md 336px(글 설정 · Monti AI · 파일 상세) · lg 384px. */
+	/** 너비. sm 288px · md 340px(글 설정 · 파일 상세) · lg 420px(Monti AI 대화 창). */
 	width?: keyof typeof WIDTH;
 	/**
 	 * 본문 스크롤. `auto`는 본문이 안쪽 여백을 두고 제 안에서 스크롤한다. `none`은 여백도 스크롤도 두지 않아
@@ -29,8 +29,7 @@ export interface FloatingPanelProps {
 }
 
 /**
- * 편집 화면 옆에 떠 있는 둥근 패널(깊이 단계 1): 속성 패널과 AI 대화 패널이 쓴다.
- * 머리 줄(제목 · 버튼 · 닫기), 제 안에서 스크롤하는 본문, 바닥 칸이 구분선으로 나뉘고, 높이는 놓인 칸을 다 채운다.
+ * 편집·미디어 화면 옆에 서는 둥근 패널(r24): 속성 패널과 AI 대화 패널이 쓴다.
  */
 export function FloatingPanel({
 	title,
@@ -47,8 +46,8 @@ export function FloatingPanel({
 	const hasHeader = title !== undefined || headerActions !== undefined || onClose !== undefined;
 	const frame =
 		surface === "floating"
-			? "rounded-2xl border border-border bg-surface-2 shadow-2"
-			: "rounded-xl border border-border bg-surface-1";
+			? "rounded-4xl border border-border bg-surface-2 shadow-2"
+			: "rounded-4xl border border-border bg-surface-1 shadow-card";
 	return (
 		<section
 			data-slot="floating-panel"
@@ -58,17 +57,20 @@ export function FloatingPanel({
 			className={`flex h-full flex-none flex-col overflow-hidden font-sans text-ink ${frame} ${WIDTH[width]}`}
 		>
 			{hasHeader ? (
-				<div data-slot="floating-panel-header" className="flex h-12 flex-none items-center gap-1 ps-4 pe-2">
+				<div
+					data-slot="floating-panel-header"
+					className="flex h-16 flex-none items-center gap-1 border-divider border-b ps-5 pe-3"
+				>
 					{title === undefined ? (
 						<span className="flex-1" />
 					) : (
-						<h2 id={titleId} className="m-0 min-w-0 flex-1 truncate font-semibold text-type-body">
+						<h2 id={titleId} className="m-0 min-w-0 flex-1 truncate text-type-heading">
 							{title}
 						</h2>
 					)}
 					{headerActions}
 					{onClose ? (
-						<Button variant="quiet" size="sm" iconOnly aria-label={closeLabel} onClick={onClose}>
+						<Button variant="quiet" size="md" iconOnly aria-label={closeLabel} onClick={onClose}>
 							<Icon icon={X} />
 						</Button>
 					) : null}
@@ -81,8 +83,8 @@ export function FloatingPanel({
 					scroll === "none"
 						? "flex min-h-0 flex-1 flex-col overflow-hidden"
 						: hasHeader
-							? "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-4"
-							: "min-h-0 flex-1 overflow-y-auto overscroll-contain p-4"
+							? "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5"
+							: "min-h-0 flex-1 overflow-y-auto overscroll-contain p-5"
 				}
 			>
 				{children}

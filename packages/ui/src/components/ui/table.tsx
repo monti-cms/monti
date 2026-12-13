@@ -1,8 +1,7 @@
 import { type ComponentProps, type DragEvent, type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
 
-// shadcn/ui(base-nova) table. 짜임(감싸는 칸 · thead · tbody · tfoot · tr · th · td · caption)은 그대로 두고 색과 칸 크기만 Monti로 옮긴다.
-// 줄 가리킴(hover)과 고른 줄(selected) 채움은 TableRow에 박혀 있어 쓰는 쪽이 빠뜨릴 수 없다.
+// shadcn/ui(base-nova) table. 브랜드 시안(list-brand.html)의 얇은 행 구분선 · 호버 채움 · 블러시 선택 행.
 // `layout="fixed"`와 `TableHead`의 `widthPercent` · `onResize` · `reorderable`로 전체 폭 100%를 유지한 채 인접 열 폭과 열 순서를 조절한다.
 
 type Locked<T extends keyof React.JSX.IntrinsicElements> = Omit<ComponentProps<T>, "className" | "style">;
@@ -36,7 +35,7 @@ export function TableHeader(props: Locked<"thead">) {
 	return (
 		<thead
 			data-slot="table-header"
-			className="sticky top-0 z-10 bg-surface-1 [&_th]:border-divider [&_th]:border-b [&_th]:bg-surface-1"
+			className="sticky top-0 z-10 bg-surface-1 [&_th]:border-border [&_th]:border-b [&_th]:bg-surface-1"
 			{...props}
 		/>
 	);
@@ -46,7 +45,7 @@ export function TableBody(props: Locked<"tbody">) {
 	return (
 		<tbody
 			data-slot="table-body"
-			className="transition-opacity duration-150 aria-busy:opacity-60 [&>tr:not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):hover>td]:bg-hover [&>tr:nth-child(even):not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):not(:hover)>td]:bg-ink/[0.032] dark:[&>tr:nth-child(even):not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):not(:hover)>td]:bg-ink/[0.018] [&>tr[data-drop-target]>td]:bg-selected [&>tr[data-popup-open]>td]:bg-selected [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:bg-selected"
+			className="transition-opacity duration-150 aria-busy:opacity-60 [&>tr:not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):hover>td]:bg-hover [&>tr[data-drop-target]>td]:border-primary-soft-line [&>tr[data-drop-target]>td]:bg-primary-soft [&>tr[data-popup-open]>td]:bg-hover [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:border-primary-soft-line [&>tr[data-state=selected]>td]:bg-primary-soft"
 			{...props}
 		/>
 	);
@@ -63,7 +62,7 @@ export function TableFooter(props: Locked<"tfoot">) {
 }
 
 export interface TableRowProps extends Locked<"tr"> {
-	/** 고른 줄. `data-state="selected"`를 달고 selected 채움을 깐다. */
+	/** 고른 줄. `data-state="selected"`를 달고 primary-soft 채움을 깐다. */
 	selected?: boolean;
 	/** 드래그한 항목을 내려놓을 수 있는 대상 줄 강조. */
 	dropTarget?: boolean;
@@ -73,7 +72,7 @@ export interface TableRowProps extends Locked<"tr"> {
 	interactive?: boolean;
 }
 
-/** 표의 한 줄. Finder 목록처럼 가로선 없이 둥근 알약 채움(번갈아 옅은 줄 · hover · selected)으로 구분한다. */
+/** 표의 한 줄. 얇은 구분선과 호버 · 선택(블러시) 채움으로 구분한다. */
 export function TableRow({ selected, dropTarget, dragging, interactive, ...props }: TableRowProps) {
 	return (
 		<tr
@@ -82,7 +81,7 @@ export function TableRow({ selected, dropTarget, dragging, interactive, ...props
 			data-drop-target={dropTarget || undefined}
 			data-dragging={dragging || undefined}
 			className={cn(
-				"group/row data-[dragging]:opacity-40 [&[data-drop-target]>td]:bg-selected",
+				"group/row data-[dragging]:opacity-40 [&[data-drop-target]>td]:bg-primary-soft",
 				interactive && "cursor-pointer",
 			)}
 			{...props}
@@ -101,9 +100,9 @@ interface CellLayout {
 
 const cell = ({ align, compact, grow }: CellLayout) =>
 	cn(
-		"whitespace-nowrap px-2 align-middle first:ps-3 last:pe-3",
+		"whitespace-nowrap px-3 align-middle first:ps-2.5 last:pe-2.5",
 		align === "end" ? "text-end" : "text-start",
-		compact && "w-px in-data-[layout=fixed]:w-11",
+		compact && "w-px in-data-[layout=fixed]:w-11 first:in-data-[layout=fixed]:w-9 first:pe-1",
 		grow && "in-data-[layout=auto]:w-full in-data-[layout=auto]:max-w-0",
 	);
 
@@ -225,8 +224,8 @@ export function TableHead({
 			onDragStart={handleDragStart}
 			className={cn(
 				cell({ align, compact, grow }),
-				interactive && "px-0 first:ps-1 last:pe-1",
-				"relative h-10 font-medium text-label text-type-label",
+				interactive && "px-1 first:ps-1 last:pe-1",
+				"relative h-10 font-semibold text-muted text-type-caption",
 				reorderable && "cursor-grab select-none active:cursor-grabbing",
 				dragging && "opacity-50",
 				"data-[drop=start]:before:pointer-events-none data-[drop=start]:before:absolute data-[drop=start]:before:inset-y-1.5 data-[drop=start]:before:start-0 data-[drop=start]:before:w-0.5 data-[drop=start]:before:rounded-full data-[drop=start]:before:bg-primary",
@@ -259,7 +258,7 @@ export function TableHead({
 				>
 					<span
 						aria-hidden="true"
-						className="h-4 w-0.5 rounded-full bg-transparent transition-colors group-hover/resize:bg-control-ring group-focus-visible/resize:bg-ink group-data-[resizing]/resize:h-6 group-data-[resizing]/resize:bg-ink"
+						className="h-4 w-0.5 rounded-full bg-transparent transition-colors group-hover/resize:bg-control-ring group-focus-visible/resize:bg-primary group-data-[resizing]/resize:h-6 group-data-[resizing]/resize:bg-primary"
 					/>
 				</button>
 			) : null}
@@ -275,7 +274,7 @@ export function TableCell({ align, compact, grow, ...props }: TableCellProps) {
 			data-slot="table-cell"
 			className={cn(
 				cell({ align, compact, grow }),
-				"h-10 first:rounded-s-lg last:rounded-e-lg",
+				"h-11 border-divider border-b transition-colors first:rounded-s-xl last:rounded-e-xl",
 				!compact && "in-data-[layout=fixed]:truncate",
 				grow && "truncate",
 			)}

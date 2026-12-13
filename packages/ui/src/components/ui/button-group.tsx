@@ -2,8 +2,7 @@ import type { ComponentProps } from "react";
 import { cn } from "../../lib/utils.ts";
 import { Separator } from "./separator.tsx";
 
-// shadcn/ui(base-nova) button-group의 가로 묶음. 모서리는 `:last-child`가 아니라 "뒤에 [data-slot] 형제가 없는 칸"으로 고른다.
-// 메뉴가 열리며 Base UI가 초점 보호 요소를 끼워 넣어도 모서리와 구분선이 흔들리지 않는다.
+// shadcn/ui(base-nova) button-group의 가로 묶음. 맞닿는 안쪽 모서리만 펴고 바깥 모서리는 각 버튼 크기를 따른다.
 
 export function ButtonGroup({ className, ...props }: ComponentProps<"div">) {
 	return (
@@ -11,7 +10,7 @@ export function ButtonGroup({ className, ...props }: ComponentProps<"div">) {
 			data-slot="button-group"
 			data-orientation="horizontal"
 			className={cn(
-				"flex w-fit items-stretch *:focus-visible:relative *:focus-visible:z-10 *:data-slot:rounded-r-none [&>[data-slot]:not(:has(~[data-slot]))]:rounded-r-full! [&>[data-slot]~[data-slot]]:rounded-l-none [&>[data-slot]~[data-slot]]:border-l-0",
+				"flex w-fit items-stretch *:focus-visible:relative *:focus-visible:z-10 [&>[data-slot]:has(~[data-slot])]:rounded-r-none [&>[data-slot]~[data-slot]]:rounded-l-none [&>[data-slot]~[data-slot]]:border-l-0",
 				className,
 			)}
 			{...props}

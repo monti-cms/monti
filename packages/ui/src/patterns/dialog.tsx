@@ -3,19 +3,17 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import type { ReactNode } from "react";
 import { Button } from "../foundation.ts";
 
-// shadcn/ui(base-nova) dialog · alert-dialog를 한 부품씩으로 묶었다. 떠 있는 면이라 깊이 단계 2다.
+// shadcn/ui(base-nova) dialog · alert-dialog를 한 부품씩으로 묶었다. 브랜드 시안(states-brand.html) r24 · 따뜻한 그림자.
 
-/** 뒤 화면을 바탕 면 색으로 덮는 막. shadcn의 검은 반투명 막 대신 Monti 바탕 면을 쓴다. */
 const OVERLAY =
-	"fixed inset-0 isolate z-50 bg-ink/20 backdrop-blur-[2px] duration-100 data-closed:animate-out data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0 motion-reduce:animate-none";
+	"fixed inset-0 isolate z-50 bg-overlay duration-100 data-closed:animate-out data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0 motion-reduce:animate-none";
 
-/** 가운데 뜨는 면. */
 const CONTENT =
-	"fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-hidden rounded-2xl sm:max-w-105 border border-border bg-surface-2 p-6 font-sans text-ink shadow-2 outline-none duration-100 data-closed:animate-out data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 motion-reduce:animate-none";
+	"fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 overflow-hidden rounded-4xl sm:max-w-100 border border-border bg-surface-2 p-6 font-sans text-ink shadow-2 outline-none duration-100 data-closed:animate-out data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 motion-reduce:animate-none";
 
-const HEADER = "flex flex-col gap-1.5";
-const TITLE = "text-type-heading";
-const DESCRIPTION = "text-label text-type-menu";
+const HEADER = "flex flex-col gap-2";
+const TITLE = "text-type-heading-lg";
+const DESCRIPTION = "text-label text-type-body";
 const FOOTER = "flex justify-end gap-2 pt-1";
 
 export interface DialogProps {

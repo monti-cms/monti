@@ -14,9 +14,9 @@ export function InputGroup({ className, size = "md", ...props }: ComponentProps<
 			data-slot="input-group"
 			data-size={size}
 			className={cn(
-				"group/input-group relative flex h-8 w-full min-w-0 items-center rounded-md border border-transparent bg-field outline-none transition-colors hover:not-has-focus-visible:bg-field-hover data-[size=lg]:h-9 data-[size=sm]:h-7 data-[size=lg]:rounded-lg data-[size=sm]:rounded-control-sm",
+				"group/input-group relative flex h-8 w-full min-w-0 items-center rounded-lg border border-transparent bg-fill outline-none transition-colors hover:not-has-focus-visible:bg-fill-hover data-[size=lg]:h-10 data-[size=sm]:h-7 data-[size=lg]:rounded-xl data-[size=sm]:rounded-md",
 				fieldGroupFocus,
-				"has-disabled:pointer-events-none has-[[data-slot][aria-invalid=true]]:bg-error/10 has-disabled:opacity-40 dark:has-[[data-slot][aria-invalid=true]]:bg-error/15 has-[>[data-align=inline-end]]:[&>input]:pr-1.5",
+				"has-disabled:pointer-events-none has-[[data-slot][aria-invalid=true]]:bg-danger-soft has-disabled:opacity-40 has-[[data-slot][aria-invalid=true]]:ring-[length:var(--monti-stroke-control)] has-[[data-slot][aria-invalid=true]]:ring-danger has-[[data-slot][aria-invalid=true]]:ring-inset has-[>[data-align=inline-end]]:[&>input]:pr-1.5",
 				className,
 			)}
 			{...props}
@@ -54,7 +54,7 @@ export function InputGroupButton({
 			type={type}
 			className={cn(
 				buttonVariants({ variant: "quiet", size: "xs", iconOnly: true }),
-				"focus-visible:bg-hover focus-visible:text-ink focus-visible:not-data-disabled:outline-none focus-visible:not-data-disabled:ring-0 active:bg-selected disabled:not-aria-busy:opacity-100 aria-pressed:text-ink",
+				"focus-visible:bg-hover focus-visible:text-ink focus-visible:not-data-disabled:outline-none focus-visible:not-data-disabled:ring-0 active:bg-primary-soft disabled:not-aria-busy:opacity-100 aria-pressed:text-ink",
 				className,
 			)}
 			{...props}
@@ -71,7 +71,7 @@ export function InputGroupInput({
 			data-slot="input-group-control"
 			className={cn(
 				inputVariants({ size }),
-				"h-full flex-1 rounded-none border-0 bg-transparent hover:not-focus-visible:bg-transparent focus-visible:border-transparent focus-visible:bg-transparent focus-visible:ring-0 disabled:opacity-100 aria-invalid:border-0",
+				"h-full flex-1 rounded-none border-0 bg-transparent hover:not-focus-visible:bg-transparent focus-visible:border-transparent focus-visible:bg-transparent focus-visible:ring-0 disabled:opacity-100 aria-invalid:border-0 aria-invalid:bg-transparent aria-invalid:ring-0",
 			)}
 			{...props}
 		/>

@@ -276,7 +276,7 @@ function PostRow({ row, picked, onPick }: { row: Row; picked: boolean; onPick: (
 								{row.title}
 							</strong>
 							{row.fallbackLocale ? (
-								<span className="shrink-0 rounded-xs bg-chip px-1.5 py-0.5 font-mono text-muted text-type-caption">
+								<span className="shrink-0 rounded-xs bg-fill px-1.5 py-0.5 font-mono text-muted text-type-caption">
 									{row.fallbackLocale}
 								</span>
 							) : null}
@@ -388,7 +388,7 @@ function FolderSheetTile({ name, count, onOpen }: { name: string; count: number;
 						width="72"
 						height="39"
 						rx="7"
-						className="fill-button transition-colors group-hover/tile:fill-button-hover"
+						className="fill-fill transition-colors group-hover/tile:fill-fill-hover"
 					/>
 				</svg>
 			</div>
@@ -419,7 +419,7 @@ function PostSheetTile({ row, picked, onPick }: { row: Row; picked: boolean; onP
 						<p className="m-0 line-clamp-3 text-[11px] text-label leading-relaxed">{excerpt}</p>
 						<div className="mt-auto flex flex-wrap items-center gap-1">
 							{tags.map((tag) => (
-								<span key={tag} className="rounded-full bg-chip px-2 py-0.5 text-[10.5px] text-label leading-tight">
+								<span key={tag} className="rounded-md bg-fill px-2 py-0.5 text-[10.5px] text-label leading-tight">
 									{tag}
 								</span>
 							))}
@@ -437,7 +437,7 @@ function PostSheetTile({ row, picked, onPick }: { row: Row; picked: boolean; onP
 								{row.title}
 							</strong>
 							{row.fallbackLocale ? (
-								<span className="shrink-0 rounded-xs bg-chip px-1 py-0.5 font-mono text-muted text-type-caption">
+								<span className="shrink-0 rounded-xs bg-fill px-1 py-0.5 font-mono text-muted text-type-caption">
 									{row.fallbackLocale}
 								</span>
 							) : null}
@@ -459,8 +459,8 @@ function PostSheetTile({ row, picked, onPick }: { row: Row; picked: boolean; onP
 
 const LOCALE_LABELS: Record<string, string> = { ko: "한국어", en: "English", ja: "日本語" };
 
-/** Monti 헤더 툴바 알약: Button(secondary)과 같은 평면 톤(bg-button · 그림자·테두리 없음). */
-const PILL_SURFACE = "rounded-full bg-button transition-colors";
+/** Monti 헤더 툴바 표면: Button(secondary)과 같은 평면 톤(bg-fill). */
+const PILL_SURFACE = "rounded-xl bg-fill transition-colors";
 
 const DEMO_FOLDERS = [
 	{ id: "news", name: "소식", parent: null, count: 4 },
@@ -668,7 +668,7 @@ function ListScreen() {
 												setQuery("");
 												setSearchOpen(false);
 											}}
-											className="inline-flex size-6 flex-none cursor-pointer items-center justify-center rounded-full text-label hover:bg-button-hover hover:text-ink"
+											className="inline-flex size-6 flex-none cursor-pointer items-center justify-center rounded-sm text-label hover:bg-fill-hover hover:text-ink"
 										>
 											<Icon icon={X} size="sm" />
 										</button>
@@ -963,7 +963,7 @@ function EditorCanvas() {
 				</p>
 				<h2 className="m-0 text-type-heading">사이트에 넣기</h2>
 				<p className="m-0">
-					환경 변수 이름은 <code className="rounded-xs bg-chip px-1 font-mono text-type-control">MONTI_API_KEY</code>
+					환경 변수 이름은 <code className="rounded-xs bg-fill px-1 font-mono text-type-control">MONTI_API_KEY</code>
 					이다. 배포한 뒤에는 사이트를 다시 시작해야 새 키를 읽는다.
 				</p>
 			</article>
@@ -990,7 +990,7 @@ function PanelToggle({
 				aria-label={label}
 				aria-pressed={pressed}
 				onClick={onClick}
-				className={`inline-flex size-7.5 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-button text-label outline-none transition-colors hover:bg-button-hover hover:text-ink aria-pressed:bg-selected aria-pressed:text-ink [&_svg]:size-3.5 ${focusRing}`}
+				className={`inline-flex size-7.5 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-fill text-label outline-none transition-colors hover:bg-fill-hover hover:text-ink aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-ink [&_svg]:size-3.5 ${focusRing}`}
 			>
 				{children}
 			</button>

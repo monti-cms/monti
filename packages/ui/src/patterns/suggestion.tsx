@@ -47,7 +47,7 @@ export function SuggestedText({ number, before, text, active = false, onOpen, re
 			{insertOnly ? marker : null}
 			{before === undefined ? null : <del className="text-muted line-through">{before}</del>}
 			{text === undefined ? null : (
-				<ins className="in-data-active:bg-brand-soft text-ink no-underline">
+				<ins className="in-data-active:bg-primary-soft text-ink no-underline">
 					<button
 						type="button"
 						onClick={onOpen}
@@ -75,7 +75,7 @@ export function SuggestionDiff({ before, after, afterLabel = "바뀐 뒤" }: Sug
 	return (
 		<dl
 			data-slot="suggestion-diff"
-			className="m-0 grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-2 rounded-xl bg-field px-4 py-3 text-type-body"
+			className="m-0 grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-2 rounded-xl bg-fill px-4 py-3 text-type-body"
 		>
 			{before === undefined ? null : (
 				<>
@@ -103,7 +103,7 @@ export function SuggestionMessage({ from, time, children }: SuggestionMessagePro
 			{from === "monti" ? (
 				<MontiEyes size="sm" />
 			) : (
-				<span className="flex size-6 items-center justify-center rounded-full bg-button text-label">
+				<span className="flex size-6 items-center justify-center rounded-full bg-fill text-label">
 					<Icon icon={User} size="sm" />
 				</span>
 			)}
@@ -183,7 +183,7 @@ export function SuggestionCard({
 						className="data-open:fade-in-0 data-closed:fade-out-0 flex max-h-(--available-height) w-104 flex-col overflow-hidden rounded-2xl border border-border bg-surface-2 font-sans text-ink shadow-2 outline-hidden duration-100 data-closed:animate-out data-open:animate-in"
 					>
 						<header className="flex flex-none items-center gap-2 border-divider border-b p-2.5">
-							<div className="flex items-center rounded-lg bg-field">
+							<div className="flex items-center rounded-lg bg-fill">
 								<Button variant="quiet" size="sm" iconOnly aria-label="이전 제안" onClick={onPrevious}>
 									<Icon icon={ChevronUp} />
 								</Button>
@@ -216,7 +216,7 @@ export function SuggestionCard({
 							}}
 						>
 							<div
-								className={`flex h-9 items-center rounded-xl border border-transparent bg-field ps-3.5 pe-1 transition-colors hover:not-has-focus-visible:bg-field-hover ${fieldGroupFocus}`}
+								className={`flex h-9 items-center rounded-xl border border-transparent bg-fill ps-3.5 pe-1 transition-colors hover:not-has-focus-visible:bg-fill-hover ${fieldGroupFocus}`}
 							>
 								<input
 									value={draft}
@@ -270,7 +270,7 @@ export function ChatProposal({ number, label, description, settled = false, onOp
 		>
 			<span
 				aria-hidden="true"
-				className="inline-flex size-5 flex-none items-center justify-center rounded-full bg-brand-soft font-semibold text-ai-text text-type-caption tabular-nums group-data-settled/proposal:opacity-45"
+				className="inline-flex size-5 flex-none items-center justify-center rounded-full bg-primary-soft font-semibold text-primary-soft-ink text-type-caption tabular-nums group-data-settled/proposal:opacity-45"
 			>
 				{number}
 			</span>
@@ -297,7 +297,7 @@ export interface FieldSuggestionProps {
 /** 입력칸 자리에 선 AI 제안 상자(글 설정의 요약 등). 받으면 값이 칸에 들어가고 상자는 칸으로 돌아간다. */
 export function FieldSuggestion({ children, onReject, onAccept }: FieldSuggestionProps) {
 	return (
-		<div data-slot="field-suggestion" className="flex flex-col gap-1.5 rounded-2xl bg-field px-4 pt-2 pb-3.5">
+		<div data-slot="field-suggestion" className="flex flex-col gap-1.5 rounded-2xl bg-fill px-4 pt-2 pb-3.5">
 			<div className="flex items-center gap-1.5">
 				<span className="font-semibold text-ai-text text-type-menu">제안</span>
 				<div className="ms-auto flex items-center">

@@ -1,9 +1,9 @@
 // Monti 공식 마스코트(연필 끝 M). 경로는 공식 SVG 그대로이고, 몸·눈 바탕은 `--monti-primary`를 따라 사이트 커스텀 색과 함께 바뀐다.
 
-export type BrandSize = "sm" | "md" | "lg";
+export type BrandSize = "sm" | "md" | "lg" | "xl" | "2xl";
 
-/** 높이(px). 너비는 원본 비율(890:537.5)을 따른다. */
-const HEIGHTS = { sm: 20, md: 28, lg: 48 } as const;
+/** 높이(px). 너비는 원본 비율(890:537.5)을 따른다. xl(56px)은 카드 위 peek 런처, 2xl(145px)은 빈 화면 마스코트. */
+const HEIGHTS = { sm: 20, md: 28, lg: 48, xl: 56, "2xl": 145 } as const;
 const LOGO_RATIO = 890 / 537.5;
 const EYES_RATIO = 720 / 497;
 const PILLOW_PATH =

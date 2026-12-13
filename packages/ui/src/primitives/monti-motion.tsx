@@ -59,8 +59,14 @@ function bindPrimaryFill(host: HTMLElement) {
  * 멈춘 로고와 움직이는 로고가 같은 크기로 겹친다. 베개 눈 Lottie는 빨간 베개 바탕까지 720×497(1.45:1) 안에 들어 있다.
  */
 const BOX: Record<Variant, Record<BrandSize, string>> = {
-	logo: { sm: "size-9.5", md: "size-13.25", lg: "size-23" },
-	eyes: { sm: "h-5 aspect-[720/497]", md: "h-7 aspect-[720/497]", lg: "h-12 aspect-[720/497]" },
+	logo: { sm: "size-9.5", md: "size-13.25", lg: "size-23", xl: "size-27", "2xl": "size-68" },
+	eyes: {
+		sm: "h-5 aspect-[720/497]",
+		md: "h-7 aspect-[720/497]",
+		lg: "h-12 aspect-[720/497]",
+		xl: "h-14 aspect-[720/497]",
+		"2xl": "h-36 aspect-[720/497]",
+	},
 };
 
 const REDUCE = "(prefers-reduced-motion: reduce)";

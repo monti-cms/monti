@@ -14,9 +14,9 @@ export function Textarea({ ai, ...props }: TextareaProps) {
 			data-slot="textarea"
 			data-ai={ai || undefined}
 			className={cn(
-				"field-sizing-content flex min-h-21 w-full rounded-lg border border-transparent bg-field px-3 py-2 text-ink text-type-body outline-none transition-colors placeholder:font-normal placeholder:text-muted hover:not-focus-visible:bg-field-hover",
+				"field-sizing-content flex min-h-21 w-full rounded-xl border border-transparent bg-fill px-3.5 py-2.5 text-ink text-type-body outline-none transition-colors placeholder:font-normal placeholder:text-muted hover:not-focus-visible:bg-fill-hover",
 				fieldFocus,
-				"disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:bg-error/10 data-ai:text-ai-text dark:aria-invalid:bg-error/15",
+				"disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:bg-danger-soft aria-invalid:ring-[length:var(--monti-stroke-control)] aria-invalid:ring-danger aria-invalid:ring-inset data-ai:text-ai-text",
 			)}
 			{...props}
 		/>

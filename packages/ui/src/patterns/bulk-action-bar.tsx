@@ -17,8 +17,8 @@ export interface BulkActionBarProps {
 }
 
 /**
- * 목록에서 고른 항목들에 한꺼번에 할 일을 모은 떠 있는 막대(깊이 단계 2). 놓을 자리는 쓰는 쪽이 정한다.
- * 왼쪽에 고른 수와 선택 해제(×), 구분선 뒤 오른쪽에 할 일 버튼들이 선다.
+ * 목록에서 고른 항목들에 한꺼번에 할 일을 모은 뒤집힌 떠 있는 막대(r16 · shadow-float).
+ * 밝게는 짙은 바탕에 흰 글자, 어둡게는 맑은 흰 바탕에 짙은 글자로 서고, 안쪽 버튼 색은 `data-monti-inverse`가 자동으로 맞춘다.
  */
 export function BulkActionBar({
 	count,
@@ -34,10 +34,10 @@ export function BulkActionBar({
 			data-slot="bulk-action-bar"
 			role="toolbar"
 			aria-label={label}
-			data-monti-level="2"
-			className="inline-flex h-10 items-center gap-1 rounded-full border border-border bg-surface-2 px-1.5 font-sans text-ink shadow-2"
+			data-monti-inverse=""
+			className="inline-flex h-11 items-center gap-1 rounded-2xl ps-4 pe-1.5 font-sans font-semibold text-type-control shadow-float"
 		>
-			<span className="inline-flex h-7 items-center gap-1 rounded-full bg-button ps-2.5 pe-0.5 font-medium text-type-label tabular-nums">
+			<span className="inline-flex items-center gap-1 pe-1 tabular-nums">
 				{selectedLabel ?? `${count}개 선택`}
 				<Button variant="quiet" size="xs" iconOnly aria-label={clearLabel} onClick={onClear}>
 					<Icon icon={X} size="sm" />

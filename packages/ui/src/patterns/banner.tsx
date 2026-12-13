@@ -2,7 +2,7 @@ import { CircleAlert, Info } from "lucide-react";
 import type { ReactNode } from "react";
 import { Icon } from "../foundation.ts";
 
-// shadcn/ui(base-nova) alert. 테두리 대신 채운 면(field)이고, 오류는 테두리 없이 옅은 오류 색 면에 오류 색 글자다.
+// 브랜드 시안(components-brand.html) 알림 띠: 높이 48px, r16, 오류는 소프트 벽돌 바탕 + 벽돌 글자.
 
 export interface BannerProps {
 	tone?: "info" | "error";
@@ -16,7 +16,7 @@ export function Banner({ tone = "info", children }: BannerProps) {
 			data-slot="alert"
 			data-tone={tone}
 			role={tone === "error" ? "alert" : "status"}
-			className="flex min-h-9 w-full items-center gap-2 rounded-lg border border-transparent bg-field px-3 py-2 font-sans text-ink text-type-menu data-[tone=error]:bg-error/10 data-[tone=error]:text-error dark:data-[tone=error]:bg-error/15 [&>svg]:text-label data-[tone=error]:[&>svg]:text-current"
+			className="flex min-h-12 w-full items-center gap-2.5 rounded-2xl border border-transparent bg-fill py-2 ps-3.5 pe-2.5 font-sans font-semibold text-ink text-type-control data-[tone=error]:bg-danger-soft data-[tone=error]:text-danger [&>svg]:text-label data-[tone=error]:[&>svg]:text-current"
 		>
 			<Icon icon={tone === "error" ? CircleAlert : Info} />
 			<div data-slot="alert-description" className="min-w-0 flex-1">
