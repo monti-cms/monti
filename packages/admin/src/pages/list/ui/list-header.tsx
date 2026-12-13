@@ -152,8 +152,8 @@ export function ListHeader({
 			title={titleNode}
 			meta={metaNode}
 			actions={
-				<div className="flex flex-wrap items-center gap-2">
-					<form onSubmit={handleSubmit} onKeyDown={handleSearchKeyDown} className="w-65">
+				<div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+					<form onSubmit={handleSubmit} onKeyDown={handleSearchKeyDown} className="w-65 min-w-44 max-w-full shrink">
 						<SearchInput
 							size="lg"
 							maxLength={200}

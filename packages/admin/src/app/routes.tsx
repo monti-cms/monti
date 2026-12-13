@@ -36,7 +36,10 @@ function PagePlaceholder({ title }: { title: string }) {
 	const { pathname } = useLocation();
 	const frame = useFrameControls();
 	return (
-		<PageShell header={<PageHeader beforeTitle={frame.sidebarToggle} title={title} trailing={frame.aiLauncher} />}>
+		<PageShell
+			peekingLauncher={frame.aiLauncher}
+			header={<PageHeader beforeTitle={frame.sidebarToggle} title={title} />}
+		>
 			<div className="flex flex-1 items-center justify-center py-20">
 				<EmptyState title="준비 중" description={`${pathname} 화면은 AC 합의 후 차례로 구현합니다.`} />
 			</div>

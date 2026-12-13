@@ -196,7 +196,7 @@ export function PageHeader({ beforeTitle, title, meta, leading, actions, trailin
 				) : null}
 			</div>
 			{actions || trailing ? (
-				<div data-slot="page-header-actions" className="flex shrink-0 flex-wrap items-center gap-2">
+				<div data-slot="page-header-actions" className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
 					{actions}
 					{actions && trailing ? <span aria-hidden="true" className="mx-1 h-5 w-px flex-none bg-border" /> : null}
 					{trailing}
