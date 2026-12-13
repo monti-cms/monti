@@ -96,11 +96,7 @@ export function ColumnFilterPopover({
 	};
 
 	return (
-		<div
-			className={
-				isStatus ? "-ms-2 inline-flex min-w-24 items-center gap-0.5" : "-ms-2 inline-flex items-center gap-0.5"
-			}
-		>
+		<div className="inline-flex max-w-full items-center gap-0.5">
 			<Popover
 				open={open}
 				onOpenChange={setOpen}
@@ -188,7 +184,7 @@ export function ColumnsSettingsPopover({ ordered, hidden, onToggle, onMove, onRe
 			align="end"
 			title={m.list.columnsTitle}
 			trigger={
-				<Button variant="quiet" size="xs" iconOnly title={m.list.columnsButton} aria-label={m.list.columnsButton}>
+				<Button variant="quiet" size="sm" iconOnly title={m.list.columnsButton} aria-label={m.list.columnsButton}>
 					<Icon icon={SlidersHorizontal} size="sm" />
 				</Button>
 			}

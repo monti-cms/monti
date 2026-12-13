@@ -1,8 +1,9 @@
 import { Button, ConfirmDialog, Dialog, Field, Icon, Input } from "@monti-cms/ui";
-import { Folder as FolderIcon } from "lucide-react";
+import { Folder as FolderIcon, FolderRoot } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { FOLDER_TREE_OFFSET, flattenFolderTree } from "../model/rows.ts";
 
 export interface FolderDialogState {
 	mode: "create" | "rename";
@@ -99,6 +100,7 @@ export function MoveFolderDialog({
 	onSelect,
 }: MoveFolderDialogProps) {
 	const m = useMessages();
+	const orderedFolders = flattenFolderTree(folders);
 	return (
 		<Dialog
 			open={open}
@@ -114,19 +116,24 @@ export function MoveFolderDialog({
 		>
 			<div className="flex flex-col gap-1">
 				<Button variant="quiet" disabled={pending || currentFolderId === null} onClick={() => onSelect(null)}>
-					{m.list.noFolder}
+					<Icon icon={FolderRoot} size="sm" />
+					{m.list.folderRoot}
 				</Button>
-				{folders.map((folder) => (
-					<Button
-						key={folder.id}
-						variant="quiet"
-						disabled={pending || currentFolderId === folder.id}
-						onClick={() => onSelect(folder.id)}
-					>
-						<Icon icon={FolderIcon} size="sm" />
-						{folder.name}
-					</Button>
-				))}
+				{orderedFolders.map(({ folder, depth }) => {
+					const offset = FOLDER_TREE_OFFSET[Math.min(depth, FOLDER_TREE_OFFSET.length - 1)] ?? "";
+					return (
+						<div key={folder.id} className={depth > 0 ? `${offset} border-divider border-s ps-2` : undefined}>
+							<Button
+								variant="quiet"
+								disabled={pending || currentFolderId === folder.id}
+								onClick={() => onSelect(folder.id)}
+							>
+								<Icon icon={FolderIcon} size="sm" />
+								{folder.name}
+							</Button>
+						</div>
+					);
+				})}
 			</div>
 		</Dialog>
 	);

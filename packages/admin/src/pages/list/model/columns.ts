@@ -203,9 +203,9 @@ export function moveColumn(
 const MIN_COL_PERCENT = 8;
 
 function defaultWeight(col: ColumnDef): number {
-	if (col.kind === "title") return 46;
-	if (col.kind === "status" || col.kind === "updated") return 14;
-	return 18;
+	if (col.kind === "title") return 54;
+	if (col.kind === "status" || col.kind === "updated") return 12;
+	return 20;
 }
 
 /** 보이는 열들의 폭 비율(합계 100%)을 계산한다. 저장된 폭이 없거나 깨졌으면 기본 비율로 정규화한다. */

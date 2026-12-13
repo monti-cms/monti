@@ -101,7 +101,7 @@ export function ListSheetGrid({
 										}}
 										className="group/tile relative flex flex-col gap-2"
 									>
-										<div className="relative flex aspect-4/3 w-full items-center justify-center rounded-xl border border-transparent bg-hover/60 p-4 transition-colors group-hover/tile:bg-hover group-data-[drop-target]/tile:border-focus group-data-[drop-target]/tile:bg-selected">
+										<div className="relative flex aspect-4/3 w-full items-center justify-center rounded-xl border border-transparent bg-hover/60 p-4 transition-colors group-hover/tile:bg-hover group-data-[drop-target]/tile:border-focus group-data-[popup-open]/tile:border-control-ring group-data-[drop-target]/tile:bg-selected group-data-[popup-open]/tile:bg-selected">
 											<svg viewBox="0 0 120 92" className="h-18 w-24 text-control-ring" aria-hidden="true">
 												<path
 													d="M8 18C8 13.6 11.6 10 16 10H44L54 20H104C108.4 20 112 23.6 112 28V74C112 78.4 108.4 82 104 82H16C11.6 82 8 78.4 8 74V18Z"
@@ -118,7 +118,7 @@ export function ListSheetGrid({
 												<Menu
 													align="end"
 													trigger={
-														<Button variant="quiet" size="xs" iconOnly aria-label={`${folder.name} ${m.list.more}`}>
+														<Button variant="quiet" size="sm" iconOnly aria-label={`${folder.name} ${m.list.more}`}>
 															<Icon icon={MoreHorizontal} size="sm" />
 														</Button>
 													}
@@ -173,14 +173,14 @@ export function ListSheetGrid({
 										}}
 										className="group/tile relative flex flex-col gap-2"
 									>
-										<div className="relative flex aspect-4/3 w-full flex-col gap-2 overflow-hidden rounded-xl border border-border bg-surface-1 p-3.5 transition-all group-hover/tile:border-control-ring group-data-[state=selected]/tile:border-ink group-data-[state=selected]/tile:ring-2 group-data-[state=selected]/tile:ring-ink/15">
+										<div className="relative flex aspect-4/3 w-full flex-col gap-2 overflow-hidden rounded-xl border border-border bg-surface-1 p-3.5 transition-all group-hover/tile:border-control-ring group-data-[popup-open]/tile:border-ink group-data-[state=selected]/tile:border-ink group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-ink/15 group-data-[state=selected]/tile:ring-2 group-data-[state=selected]/tile:ring-ink/15">
 											<div className="relative z-10 flex items-center justify-between gap-1.5">
 												<StatusDot status={status} label={m.list.statusLabels[status]} />
 												<div className="flex items-center gap-1 pe-2">
 													<Menu
 														align="end"
 														trigger={
-															<Button variant="quiet" size="xs" iconOnly aria-label={`${displayTitle} ${m.list.more}`}>
+															<Button variant="quiet" size="sm" iconOnly aria-label={`${displayTitle} ${m.list.more}`}>
 																<Icon icon={MoreHorizontal} size="sm" />
 															</Button>
 														}

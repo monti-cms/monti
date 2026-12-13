@@ -17,7 +17,7 @@ const collectionColumns = z.object({
 	/** 숨긴 열(열 키). */
 	hidden: z.array(z.string().min(1)).max(50),
 	/** 사용자가 조절한 열 폭 비중(전체 폭 100% 안에서 상대 비율). */
-	widths: z.record(z.string().min(1), z.number().int().min(10).max(10000)),
+	widths: z.record(z.string().min(1), z.number().finite().min(5).max(10000)),
 });
 
 const PREFS = {

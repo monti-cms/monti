@@ -12,7 +12,7 @@ import {
 	type EntryMenuActions,
 	type FolderMenuActions,
 } from "./list-menus.tsx";
-import { EntryTableRow, FolderTableRow } from "./list-table-rows.tsx";
+import { EntryTableRow, FolderTableRow, ParentFolderTableRow } from "./list-table-rows.tsx";
 
 export interface ListTableProps {
 	collection: string;
@@ -20,6 +20,8 @@ export interface ListTableProps {
 	visibleColumns: readonly ColumnDef[];
 	hiddenColumns: ReadonlySet<string>;
 	columnWidths?: Readonly<Record<string, number>>;
+	inSubfolder?: boolean;
+	parentFolderId?: string | null;
 	folders: readonly Folder[];
 	entries: readonly Entry[];
 	selectedLocale: string;
@@ -45,7 +47,8 @@ export interface ListTableProps {
 	onResizeColumns: (widths: Record<string, number>) => void;
 	onResetColumnWidths: () => void;
 	onResetColumns: () => void;
-	onDropEntriesOnFolder: (entryIds: string[], folderId: string) => void;
+	onSelectFolder: (folderId: string | null) => void;
+	onDropEntriesOnFolder: (entryIds: string[], folderId: string | null) => void;
 }
 
 /** Finder식 무테두리 목록 표: 폴더 행(제목 열 시작선 정렬) · 글 행 · 열 헤더 필터/정렬 · 열 설정 · 우클릭 메뉴. */
@@ -55,6 +58,8 @@ export function ListTable({
 	visibleColumns,
 	hiddenColumns,
 	columnWidths,
+	inSubfolder = false,
+	parentFolderId = null,
 	folders,
 	entries,
 	selectedLocale,
@@ -80,6 +85,7 @@ export function ListTable({
 	onResizeColumns,
 	onResetColumnWidths,
 	onResetColumns,
+	onSelectFolder,
 	onDropEntriesOnFolder,
 }: ListTableProps) {
 	const m = useMessages();
@@ -115,6 +121,7 @@ export function ListTable({
 											key={col.key}
 											grow={col.kind === "title"}
 											align={isEnd ? "end" : "start"}
+											interactive={col.filterable || col.sortable}
 											widthPercent={widths[col.key]}
 											resizeLabel={m.list.resizeColumn(col.label)}
 											onResizeStart={
@@ -156,12 +163,10 @@ export function ListTable({
 													onFieldChange={onFieldFilterChange}
 												/>
 											) : col.sortable ? (
-												<span className={isEnd ? "-me-2 inline-flex" : "-ms-2 inline-flex"}>
-													<Button variant="quiet" size="xs" onClick={() => onSort(col.key)}>
-														<span>{col.label}</span>
-														{isSorted ? <Icon icon={order === "asc" ? ArrowUp : ArrowDown} size="sm" /> : null}
-													</Button>
-												</span>
+												<Button variant="quiet" size="xs" onClick={() => onSort(col.key)}>
+													<span>{col.label}</span>
+													{isSorted ? <Icon icon={order === "asc" ? ArrowUp : ArrowDown} size="sm" /> : null}
+												</Button>
 											) : (
 												<span>{col.label}</span>
 											)}
@@ -180,6 +185,20 @@ export function ListTable({
 							</TableRow>
 						</TableHeader>
 						<TableBody>
+							{inSubfolder ? (
+								<ParentFolderTableRow
+									collection={collection}
+									parentFolderId={parentFolderId}
+									visibleColumns={visibleColumns}
+									titleColIndex={titleColIndex}
+									draggingIds={draggingIds}
+									onOpenFolder={onSelectFolder}
+									onDropEntries={(entryIds, targetId) => {
+										setDraggingIds([]);
+										onDropEntriesOnFolder(entryIds, targetId);
+									}}
+								/>
+							) : null}
 							{folders.map((folder) => (
 								<FolderTableRow
 									key={folder.id}

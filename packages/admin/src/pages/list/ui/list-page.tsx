@@ -234,6 +234,8 @@ export function ListPage({
 					visibleColumns={data.visibleColumns}
 					hiddenColumns={data.hiddenColumns}
 					columnWidths={state.savedCols?.widths}
+					inSubfolder={data.currentFolderId !== null && !data.filtering}
+					parentFolderId={data.breadcrumbs.length >= 2 ? (data.breadcrumbs.at(-2)?.id ?? null) : null}
 					folders={data.childFolders}
 					entries={data.entries}
 					selectedLocale={data.locale}
@@ -264,6 +266,7 @@ export function ListPage({
 					onResizeColumns={(widths) => state.setColumnWidths(data.columns, widths)}
 					onResetColumnWidths={() => state.resetColumnWidths(data.columns)}
 					onResetColumns={state.resetColumns}
+					onSelectFolder={state.selectFolder}
 					onDropEntriesOnFolder={(entryIds, targetFolderId) => {
 						void actions.moveEntriesToFolder(entryIds, targetFolderId);
 					}}

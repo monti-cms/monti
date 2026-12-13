@@ -1,5 +1,5 @@
 import { Button, Checkbox, ContextMenu, Icon, Menu, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
-import { Folder as FolderIcon, MoreHorizontal } from "lucide-react";
+import { Folder as FolderIcon, FolderUp, MoreHorizontal } from "lucide-react";
 import { type DragEvent, useState } from "react";
 import type { Entry, Folder } from "../../../data/types.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
@@ -56,6 +56,78 @@ function formatFieldValue(
 	return String(raw);
 }
 
+function useFolderDropHandlers(
+	draggingIds: readonly string[],
+	targetFolderId: string | null,
+	onDropEntries: (entryIds: string[], folderId: string | null) => void,
+) {
+	const [dragOver, setDragOver] = useState(false);
+	return {
+		dragOver,
+		onDragOver: (event: DragEvent) => {
+			event.preventDefault();
+			if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+			setDragOver(true);
+		},
+		onDragLeave: () => setDragOver(false),
+		onDrop: (event: DragEvent) => {
+			event.preventDefault();
+			setDragOver(false);
+			const ids = readDraggedEntryIds(event, draggingIds);
+			if (ids.length > 0) onDropEntries(ids, targetFolderId);
+		},
+	};
+}
+
+/** 하위 폴더 진입 시 표 최상단에 서는 상위 폴더 이동 행(드래그한 글을 놓아 상위 폴더로 옮길 수 있다). */
+export function ParentFolderTableRow({
+	collection,
+	parentFolderId,
+	visibleColumns,
+	titleColIndex,
+	draggingIds,
+	onOpenFolder,
+	onDropEntries,
+}: {
+	collection: string;
+	parentFolderId: string | null;
+	visibleColumns: readonly ColumnDef[];
+	titleColIndex: number;
+	draggingIds: readonly string[];
+	onOpenFolder: (folderId: string | null) => void;
+	onDropEntries: (entryIds: string[], folderId: string | null) => void;
+}) {
+	const m = useMessages();
+	const { dragOver, ...dropProps } = useFolderDropHandlers(draggingIds, parentFolderId, onDropEntries);
+	const href = parentFolderId
+		? `#/c/${encodeURIComponent(collection)}?folder=${encodeURIComponent(parentFolderId)}`
+		: `#/c/${encodeURIComponent(collection)}`;
+
+	return (
+		<TableRow dropTarget={dragOver} {...dropProps}>
+			<TableCell compact />
+			{visibleColumns.map((col, idx) => (
+				<TableCell key={col.key} grow={col.kind === "title"}>
+					{idx === titleColIndex ? (
+						<a
+							href={href}
+							onClick={(event) => {
+								event.preventDefault();
+								onOpenFolder(parentFolderId);
+							}}
+							className="inline-flex min-h-6 min-w-6 max-w-full items-center gap-2 rounded-sm font-medium text-muted no-underline outline-none hover:text-ink focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+						>
+							<Icon icon={FolderUp} size="sm" />
+							<span className="truncate">{m.list.parentFolder}</span>
+						</a>
+					) : null}
+				</TableCell>
+			))}
+			<TableCell compact align="end" />
+		</TableRow>
+	);
+}
+
 /** 표 상단의 직속 하위 폴더 한 줄(체크박스 없이 제목 열 시작선에 정렬, 드래그한 글 드롭 대상). */
 export function FolderTableRow({
 	collection,
@@ -75,26 +147,14 @@ export function FolderTableRow({
 	onDropEntries: (entryIds: string[], folderId: string) => void;
 }) {
 	const m = useMessages();
-	const [dragOver, setDragOver] = useState(false);
+	const { dragOver, ...dropProps } = useFolderDropHandlers(draggingIds, folder.id, (ids, targetId) => {
+		if (targetId) onDropEntries(ids, targetId);
+	});
 
 	return (
 		<ContextMenu
 			trigger={
-				<TableRow
-					dropTarget={dragOver}
-					onDragOver={(event) => {
-						event.preventDefault();
-						if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-						setDragOver(true);
-					}}
-					onDragLeave={() => setDragOver(false)}
-					onDrop={(event) => {
-						event.preventDefault();
-						setDragOver(false);
-						const ids = readDraggedEntryIds(event, draggingIds);
-						if (ids.length > 0) onDropEntries(ids, folder.id);
-					}}
-				>
+				<TableRow dropTarget={dragOver} {...dropProps}>
 					<TableCell compact />
 					{visibleColumns.map((col, idx) => (
 						<TableCell key={col.key} grow={col.kind === "title"}>
@@ -119,7 +179,7 @@ export function FolderTableRow({
 						<Menu
 							align="end"
 							trigger={
-								<Button variant="quiet" size="xs" iconOnly aria-label={`${folder.name} ${m.list.more}`}>
+								<Button variant="quiet" size="sm" iconOnly aria-label={`${folder.name} ${m.list.more}`}>
 									<Icon icon={MoreHorizontal} size="sm" />
 								</Button>
 							}
@@ -258,7 +318,7 @@ export function EntryTableRow({
 						<Menu
 							align="end"
 							trigger={
-								<Button variant="quiet" size="xs" iconOnly aria-label={`${displayTitle} ${m.list.more}`}>
+								<Button variant="quiet" size="sm" iconOnly aria-label={`${displayTitle} ${m.list.more}`}>
 									<Icon icon={MoreHorizontal} size="sm" />
 								</Button>
 							}

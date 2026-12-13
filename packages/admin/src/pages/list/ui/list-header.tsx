@@ -14,8 +14,8 @@ import {
 	Check,
 	ChevronDown,
 	ChevronRight,
-	FileText,
 	Folder as FolderIcon,
+	FolderRoot,
 	LayoutGrid,
 	List as ListIcon,
 	Plus,
@@ -25,6 +25,7 @@ import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useState
 import type { Folder } from "../../../data/types.ts";
 import { localeName } from "../../../shared/i18n/format.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { FOLDER_TREE_OFFSET, flattenFolderTree } from "../model/rows.ts";
 
 export interface ListHeaderProps {
 	collectionLabel: string;
@@ -45,34 +46,6 @@ export interface ListHeaderProps {
 	onSelectView: (view: "list" | "sheet") => void;
 	onCreateEntry: () => void;
 	onSearchSubmit: (value: string) => void;
-}
-
-const TREE_OFFSET = ["", "ms-2", "ms-5", "ms-8"] as const;
-
-interface FolderTreeRow {
-	folder: Folder;
-	depth: number;
-	parentName?: string;
-}
-
-function flattenFolderTree(folders: readonly Folder[]): FolderTreeRow[] {
-	const byId = new Map(folders.map((item) => [item.id, item]));
-	const result: FolderTreeRow[] = [];
-	const visited = new Set<string>();
-	const visit = (parentId: string | null, depth: number) => {
-		for (const folder of folders) {
-			if (folder.parent_id !== parentId || visited.has(folder.id)) continue;
-			visited.add(folder.id);
-			const parentName = folder.parent_id ? byId.get(folder.parent_id)?.name : undefined;
-			result.push({ folder, depth, parentName });
-			visit(folder.id, depth + 1);
-		}
-	};
-	visit(null, 0);
-	for (const folder of folders) {
-		if (!visited.has(folder.id)) result.push({ folder, depth: 0 });
-	}
-	return result;
 }
 
 /** 컬렉션 목록 상단 헤더: 좌측 제목/폴더 브레드크럼 + 개수, 우측 평면 알약 툴바(폴더 · 언어 · 보기 · `+` · 펼침 검색 · AI). */
@@ -169,7 +142,7 @@ export function ListHeader({
 							trigger={
 								<Button variant="secondary" aria-label={m.list.folderJumpLabel}>
 									<span className="text-muted">
-										<Icon icon={FolderIcon} size="sm" />
+										<Icon icon={currentFolder ? FolderIcon : FolderRoot} size="sm" />
 									</span>
 									<span className="max-w-32 truncate" title={currentFolder?.name}>
 										{currentFolder ? currentFolder.name : m.list.folderButton}
@@ -180,7 +153,7 @@ export function ListHeader({
 						>
 							<MenuItem onClick={() => onSelectFolder(null)}>
 								<span className="text-muted">
-									<Icon icon={FileText} size="sm" />
+									<Icon icon={FolderRoot} size="sm" />
 								</span>
 								<span className="flex-1">{m.list.folderRoot}</span>
 								<span className="inline-flex w-4 shrink-0 justify-end">
@@ -189,7 +162,7 @@ export function ListHeader({
 							</MenuItem>
 							<MenuSeparator />
 							{orderedFolders.map(({ folder, depth, parentName }) => {
-								const offset = TREE_OFFSET[Math.min(depth, TREE_OFFSET.length - 1)] ?? "";
+								const offset = FOLDER_TREE_OFFSET[Math.min(depth, FOLDER_TREE_OFFSET.length - 1)] ?? "";
 								return (
 									<MenuItem key={folder.id} onClick={() => onSelectFolder(folder.id)}>
 										<span
@@ -203,7 +176,7 @@ export function ListHeader({
 											<span className="max-w-52 truncate" title={folder.name}>
 												{folder.name}
 											</span>
-											{depth >= TREE_OFFSET.length && parentName ? (
+											{depth >= FOLDER_TREE_OFFSET.length && parentName ? (
 												<span className="max-w-24 shrink-0 truncate text-muted text-type-caption" title={parentName}>
 													{parentName}
 												</span>
@@ -229,8 +202,10 @@ export function ListHeader({
 						>
 							{locales.map((code) => (
 								<MenuItem key={code} onClick={() => onSelectLocale(code)}>
-									<span className="flex-1 pe-3">{localeName(code, code)}</span>
-									<span className="font-mono text-muted text-type-caption">{code.toUpperCase()}</span>
+									<span className="flex flex-1 items-baseline gap-1.5 pe-4">
+										<span>{localeName(code, code)}</span>
+										<span className="font-mono text-muted text-type-caption">{code.toUpperCase()}</span>
+									</span>
 									<span className="inline-flex w-4 shrink-0 justify-end">
 										{code === selectedLocale ? <Icon icon={Check} size="sm" /> : null}
 									</span>
