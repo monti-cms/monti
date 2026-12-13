@@ -233,7 +233,7 @@ export function TableHead({
 			className={cn(
 				cell({ align, compact, grow }),
 				interactive && "px-0 first:ps-1 last:pe-1",
-				"relative h-9 font-medium text-label text-type-label",
+				"relative h-10 font-medium text-label text-type-label",
 				reorderable && "cursor-grab select-none active:cursor-grabbing",
 				dragging && "opacity-50",
 				"data-[drop=start]:before:pointer-events-none data-[drop=start]:before:absolute data-[drop=start]:before:inset-y-1.5 data-[drop=start]:before:start-0 data-[drop=start]:before:w-0.5 data-[drop=start]:before:rounded-full data-[drop=start]:before:bg-primary",
@@ -282,7 +282,7 @@ export function TableCell({ align, compact, grow, ...props }: TableCellProps) {
 			data-slot="table-cell"
 			className={cn(
 				cell({ align, compact, grow }),
-				"h-9 first:rounded-s-lg last:rounded-e-lg",
+				"h-10 first:rounded-s-lg last:rounded-e-lg",
 				!compact && "in-data-[layout=fixed]:truncate",
 				grow && "truncate",
 			)}
