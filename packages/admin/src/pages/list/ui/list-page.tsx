@@ -185,6 +185,18 @@ export function ListPage({
 					/>
 				) : undefined
 			}
+			toast={
+				actions.toast ? (
+					<Toast>
+						<span>{actions.toast.message}</span>
+						{actions.toast.undoIds && actions.toast.undoIds.length > 0 ? (
+							<Button variant="quiet" size="xs" disabled={actions.pending} onClick={actions.undoTrash}>
+								{m.list.undo}
+							</Button>
+						) : null}
+					</Toast>
+				) : undefined
+			}
 		>
 			{!data.isLoading && !data.isError ? (
 				<DataTableActiveFilters
@@ -337,19 +349,6 @@ export function ListPage({
 				onClose={actions.closeTrashConfirm}
 				onConfirm={actions.confirmTrash}
 			/>
-
-			{actions.toast ? (
-				<div className="fixed end-6 bottom-6 z-40">
-					<Toast>
-						<span>{actions.toast.message}</span>
-						{actions.toast.undoIds && actions.toast.undoIds.length > 0 ? (
-							<Button variant="quiet" size="xs" disabled={actions.pending} onClick={actions.undoTrash}>
-								{m.list.undo}
-							</Button>
-						) : null}
-					</Toast>
-				</div>
-			) : null}
 		</PageShell>
 	);
 }
