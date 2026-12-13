@@ -67,6 +67,13 @@ const MIN_COL_PX = 80;
 const MIN_SAVED_COL_PX = 20;
 const MAX_COL_PX = 4000;
 
+function minWidthForColumn(col?: ColumnDef): number {
+	if (col?.kind === "status") return 100;
+	if (col?.kind === "updated") return 92;
+	if (col?.kind === "title") return 120;
+	return MIN_COL_PX;
+}
+
 function sanitizeColumnSizing(saved?: Readonly<Record<string, number>>): ColumnSizingState {
 	const result: ColumnSizingState = {};
 	if (!saved) return result;
@@ -152,21 +159,12 @@ export function ListTable({
 
 	const availablePx = useTableAvailableWidth(tableWrapRef);
 	const headers = table.getHeaderGroups()[0]?.headers ?? [];
-	const hasSavedWidths = Object.keys(columnSizing).length > 0;
 	const widthPercents = computeColumnWidthPercents(
-		headers.map((header) => {
-			const col = columnByKey.get(header.column.id);
-			const minPx = hasSavedWidths
-				? undefined
-				: col?.kind === "status"
-					? 96
-					: col?.kind === "updated"
-						? 92
-						: col?.kind === "title"
-							? 120
-							: MIN_COL_PX;
-			return { id: header.column.id, size: header.getSize(), minPx };
-		}),
+		headers.map((header) => ({
+			id: header.column.id,
+			size: header.getSize(),
+			minPx: minWidthForColumn(columnByKey.get(header.column.id)),
+		})),
 		availablePx,
 	);
 	const titleColIndex = Math.max(
@@ -233,7 +231,14 @@ export function ListTable({
 													? (deltaPx) => {
 															const base = resizeBaseRef.current ?? snapshotRenderedWidths();
 															onResizeColumns(
-																computeAdjacentColumnWidths(base, header.column.id, rightId, deltaPx, MIN_COL_PX),
+																computeAdjacentColumnWidths(
+																	base,
+																	header.column.id,
+																	rightId,
+																	deltaPx,
+																	minWidthForColumn(col),
+																	minWidthForColumn(columnByKey.get(rightId)),
+																),
 															);
 														}
 													: undefined

@@ -19,6 +19,15 @@ describe("computeAdjacentColumnWidths", () => {
 		const shrunkNarrowEdge = computeAdjacentColumnWidths(narrow, "status", "title", -20, 80);
 		expect(shrunkNarrowEdge).toEqual({ status: 60, title: 270, tags: 100, updated_at: 60 });
 	});
+
+	it("회귀: 열별 최소 폭(상태 100px · 제목 120px)을 넘겨 줄이려 해도 하한에서 멈춘다", () => {
+		const base = { status: 120, title: 500, tags: 200, updated_at: 120 };
+		const shrunkStatus = computeAdjacentColumnWidths(base, "status", "title", -200, 100, 120);
+		expect(shrunkStatus).toEqual({ status: 100, title: 520, tags: 200, updated_at: 120 });
+
+		const shrunkTitle = computeAdjacentColumnWidths(base, "status", "title", 500, 100, 120);
+		expect(shrunkTitle).toEqual({ status: 500, title: 120, tags: 200, updated_at: 120 });
+	});
 });
 
 describe("computeColumnWidthPercents", () => {

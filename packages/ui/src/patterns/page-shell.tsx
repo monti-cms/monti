@@ -99,12 +99,12 @@ export function PageShell({
 								className={cn(
 									"flex min-w-0 flex-1 flex-col",
 									width === "content" && "max-w-160 gap-8 pt-4",
-									!footer && (floatingBar ? "pb-20" : "pb-6"),
+									!footer && "pb-6",
 								)}
 							>
 								{children}
 							</div>
-							{footer ? <div className={floatingBar ? "pb-16" : undefined}>{footer}</div> : null}
+							{footer}
 						</ScrollArea>
 						{floatingBar ? (
 							<div

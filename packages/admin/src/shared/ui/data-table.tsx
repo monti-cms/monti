@@ -101,14 +101,15 @@ export function computeAdjacentColumnWidths(
 	leftId: string,
 	rightId: string,
 	deltaPx: number,
-	minPx: number,
+	leftMinPx: number,
+	rightMinPx = leftMinPx,
 ): Record<string, number> {
-	const curLeft = base[leftId] ?? minPx;
-	const curRight = base[rightId] ?? minPx;
+	const curLeft = base[leftId] ?? leftMinPx;
+	const curRight = base[rightId] ?? rightMinPx;
 	const pairSum = curLeft + curRight;
-	// 좁은 화면에서 이미 minPx보다 작게 그려진 열은 현재 너비를 하한으로 유지해 첫 드래그 점프를 막는다.
-	const leftFloor = Math.min(minPx, curLeft);
-	const rightFloor = Math.min(minPx, curRight);
+	// 좁은 화면에서 이미 최소 폭보다 작게 그려진 열은 현재 너비를 하한으로 유지해 첫 드래그 점프를 막는다.
+	const leftFloor = Math.min(leftMinPx, curLeft);
+	const rightFloor = Math.min(rightMinPx, curRight);
 	const maxLeft = Math.max(leftFloor, pairSum - rightFloor);
 	const newLeft = Math.max(leftFloor, Math.min(maxLeft, curLeft + deltaPx));
 	const newRight = pairSum - newLeft;
