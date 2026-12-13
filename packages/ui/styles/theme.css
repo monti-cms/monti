@@ -124,16 +124,16 @@
 	--monti-neutral-chroma: 0.004;
 
 	--monti-color-neutral-0: #ffffff;
-	--monti-color-neutral-25: #ffffff;
-	--monti-color-neutral-40: oklch(0.97 var(--monti-neutral-chroma) var(--monti-neutral-hue));
-	--monti-color-neutral-50: oklch(0.956 var(--monti-neutral-chroma) var(--monti-neutral-hue));
-	--monti-color-neutral-75: oklch(0.945 var(--monti-neutral-chroma) var(--monti-neutral-hue));
-	--monti-color-neutral-100: oklch(0.928 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-25: oklch(0.978 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-40: oklch(0.964 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-50: oklch(0.948 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-75: oklch(0.936 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-100: oklch(0.922 var(--monti-neutral-chroma) var(--monti-neutral-hue));
 	--monti-color-neutral-125: oklch(0.97 var(--monti-neutral-chroma) var(--monti-neutral-hue));
-	--monti-color-neutral-150: oklch(0.908 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-150: oklch(0.902 var(--monti-neutral-chroma) var(--monti-neutral-hue));
 	--monti-color-neutral-175: oklch(0.875 var(--monti-neutral-chroma) var(--monti-neutral-hue));
-	--monti-color-neutral-200: oklch(0.94 var(--monti-neutral-chroma) var(--monti-neutral-hue));
-	--monti-color-neutral-250: oklch(0.904 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-200: oklch(0.928 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-250: oklch(0.896 var(--monti-neutral-chroma) var(--monti-neutral-hue));
 	--monti-color-neutral-300: oklch(0.765 var(--monti-neutral-chroma) var(--monti-neutral-hue));
 	--monti-color-neutral-350: oklch(0.805 var(--monti-neutral-chroma) var(--monti-neutral-hue));
 	--monti-color-neutral-450: oklch(0.655 var(--monti-neutral-chroma) var(--monti-neutral-hue));
@@ -347,10 +347,10 @@
 	--monti-scrollbar-hover: oklch(0.21 var(--monti-neutral-chroma) var(--monti-neutral-hue) / 0.42);
 }
 
-/* 밝게 깊이 단계별 건조한 그래픽 중립 톤(L0 #f4f5f7 → L1 #ffffff → L2 #ffffff + shadow-2) */
+/* 밝게 깊이 단계별 3단 중립 명도 계단(L0 0.948 → L1 0.978 → L2 1.000 #ffffff) */
 :where(:root) [data-monti-level="1"] {
 	--monti-hover: var(--monti-color-neutral-50);
-	--monti-selected: oklch(0.922 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-selected: oklch(0.916 var(--monti-neutral-chroma) var(--monti-neutral-hue));
 	--monti-field: var(--monti-color-neutral-75);
 	--monti-field-hover: var(--monti-color-neutral-100);
 	--monti-button: var(--monti-color-neutral-75);
