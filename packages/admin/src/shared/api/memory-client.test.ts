@@ -150,11 +150,14 @@ describe("글", () => {
 		expect(untranslated.total).toBeGreaterThan(0);
 		expect(untranslated.items.every((entry) => !Object.hasOwn(entry.locales, "en"))).toBe(true);
 
-		const sample = posts().find((entry) => Array.isArray(entry.fields.tags) && entry.fields.tags.length > 0) ?? aPost();
+		const sample =
+			posts().find(
+				(entry) => entry.slug !== null && Array.isArray(entry.fields.tags) && entry.fields.tags.length > 0,
+			) ?? aPost();
 		const tagId = (sample.fields.tags as string[])[0] ?? "";
 		const byTag = await client.entries.list({
 			collection: "posts",
-			where: { tags: { in: [tagId] }, author: { eq: String(sample.fields.author) } },
+			where: { tags: { in: [tagId] }, slug: { eq: String(sample.slug) } },
 			limit: 200,
 		});
 		expect(byTag.items.some((entry) => entry.id === sample.id)).toBe(true);

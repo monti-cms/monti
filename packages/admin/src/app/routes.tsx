@@ -1,6 +1,6 @@
 import { EmptyState, PageHeader, PageShell } from "@monti-cms/ui";
 import {
-	createHashHistory,
+	createBrowserHistory,
 	createRootRoute,
 	createRoute,
 	createRouter,
@@ -8,6 +8,7 @@ import {
 	redirect,
 	useLocation,
 } from "@tanstack/react-router";
+import { ListPage } from "../pages/list/index.ts";
 import { AdminFrame, useFrameControls } from "./admin-frame.tsx";
 import { entrySearch, listSearch, mediaSearch, SETTINGS_TABS, TOOLS_TABS, tabOf } from "./search.ts";
 
@@ -63,11 +64,39 @@ const home = createRoute({
 	},
 });
 
-const collection = createRoute({
+function CollectionListRoute() {
+	const { collection } = collectionRoute.useParams();
+	const search = collectionRoute.useSearch();
+	const navigate = collectionRoute.useNavigate();
+	const frame = useFrameControls();
+	return (
+		<ListPage
+			collection={collection}
+			folder={search.folder}
+			q={search.q}
+			page={search.page}
+			sidebarToggle={frame.sidebarToggle}
+			aiLauncher={frame.aiLauncher}
+			onSearchChange={(next) => navigate({ search: next })}
+			onOpenEntry={({ id, locale }) =>
+				navigate({ to: "/c/$collection/$id", params: { collection, id }, search: { locale } })
+			}
+			onCreateEntry={({ locale, folderId, templateId }) =>
+				navigate({
+					to: "/c/$collection/$id",
+					params: { collection, id: "new" },
+					search: { locale, folder: folderId ?? undefined, template: templateId },
+				})
+			}
+		/>
+	);
+}
+
+const collectionRoute = createRoute({
 	getParentRoute: () => frame,
 	path: "c/$collection",
 	validateSearch: listSearch,
-	component: () => <PagePlaceholder title="글 목록" />,
+	component: CollectionListRoute,
 });
 
 const entry = createRoute({
@@ -118,12 +147,35 @@ const signIn = createRoute({
 const routeTree = root.addChildren([
 	signIn,
 	entry,
-	frame.addChildren([home, collection, media, trash, settings, tools]),
+	frame.addChildren([home, collectionRoute, media, trash, settings, tools]),
 ]);
+
+/**
+ * 호스트 페이지 쿼리(`?scenario=extreme`)와 해시 내부 쿼리(`#/c/posts?page=2`)가 충돌하지 않는 해시 히스토리.
+ * 기본 `createHashHistory`는 해시 뒤에 호스트 `location.search`를 이어 붙여 `?page=2?scenario=extreme`로 깨뜨린다.
+ */
+function createAdminHashHistory() {
+	return createBrowserHistory({
+		parseLocation: () => {
+			const raw = window.location.hash.startsWith("#") ? window.location.hash.slice(1) : "/";
+			const href = raw.startsWith("/") ? raw : `/${raw}`;
+			const queryIndex = href.indexOf("?");
+			const pathname = queryIndex === -1 ? href : href.slice(0, queryIndex) || "/";
+			const search = queryIndex === -1 ? "" : href.slice(queryIndex);
+			const state = (window.history.state ?? { __TSR_index: 0, key: "init", __TSR_key: "init" }) as {
+				__TSR_index: number;
+				key?: string;
+				__TSR_key?: string;
+			};
+			return { href, pathname, search, hash: "", state };
+		},
+		createHref: (href) => `${window.location.pathname}${window.location.search}#${href}`,
+	});
+}
 
 /** 해시 주소(`#/c/posts`)로 움직이는 라우터: 관리자가 놓인 페이지의 경로는 그대로다. */
 export function createAdminRouter() {
-	return createRouter({ routeTree, history: createHashHistory() });
+	return createRouter({ routeTree, history: createAdminHashHistory() });
 }
 
 declare module "@tanstack/react-router" {

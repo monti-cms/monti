@@ -1,0 +1,196 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { usePref } from "../../../shared/settings/prefs.ts";
+import { type ColumnDef, type ColumnPrefs, moveColumn, toggleColumn } from "../model/columns.ts";
+import { normalizeSearch } from "../model/query.ts";
+import type { RowStatus } from "../model/rows.ts";
+
+function initialColumnPrefs(columns: readonly ColumnDef[]): ColumnPrefs {
+	return {
+		order: columns.map((col) => col.key),
+		hidden: columns.filter((col) => !col.defaultVisible).map((col) => col.key),
+		widths: {},
+	};
+}
+
+export interface ListSearchPatch {
+	folder?: string;
+	q?: string;
+	page?: number;
+}
+
+const OPEN_OVERLAY_SELECTOR =
+	'[data-slot="dialog-content"],[data-slot="alert-dialog-content"],[data-slot="popover-content"],[data-slot="dropdown-menu-content"],[data-slot="context-menu-content"]';
+
+/** 목록 화면의 URL/내부 조회 상태, 필터·정렬·선택, 개인 보기 설정, Escape 해제, 컬렉션 전환 초기화를 관리한다. */
+export function useListState({
+	collection,
+	folder,
+	q,
+	page,
+	onSearchChange,
+}: {
+	collection: string;
+	folder?: string;
+	q?: string;
+	page?: number;
+	onSearchChange?: (next: ListSearchPatch) => void;
+}) {
+	const [listView, setListView] = usePref("listView");
+	const [allColumnPrefs, setAllColumnPrefs] = usePref("listColumns");
+
+	const [internalFolder, setInternalFolder] = useState<string | undefined>(folder);
+	const [internalQ, setInternalQ] = useState<string | undefined>(q);
+	const [internalPage, setInternalPage] = useState<number>(page ?? 1);
+
+	const controlled = onSearchChange !== undefined;
+	const activeFolder = controlled ? folder : internalFolder;
+	const activeQ = controlled ? q : internalQ;
+	const activePage = controlled ? (page ?? 1) : internalPage;
+
+	const [selectedLocale, setSelectedLocale] = useState<string | undefined>(undefined);
+	const [statusFilter, setStatusFilter] = useState<RowStatus | undefined>(undefined);
+	const [fieldFilters, setFieldFilters] = useState<Record<string, readonly string[]>>({});
+	const [sort, setSort] = useState("updated_at");
+	const [order, setOrder] = useState<"asc" | "desc">("desc");
+	const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+
+	const updateSearch = useCallback(
+		(patch: ListSearchPatch) => {
+			if (controlled) onSearchChange?.(patch);
+			else {
+				setInternalFolder(patch.folder);
+				setInternalQ(patch.q);
+				setInternalPage(patch.page ?? 1);
+			}
+		},
+		[controlled, onSearchChange],
+	);
+
+	// 컬렉션 전환 시 폴더·검색·필터·정렬·선택·페이지를 모두 초기화한다(`ADM-LST-20.3`).
+	const prevCollection = useRef(collection);
+	useEffect(() => {
+		if (prevCollection.current === collection) return;
+		prevCollection.current = collection;
+		setStatusFilter(undefined);
+		setFieldFilters({});
+		setSort("updated_at");
+		setOrder("desc");
+		setSelectedIds(new Set());
+		updateSearch({});
+	}, [collection, updateSearch]);
+
+	// 폴더·언어·검색·페이지 변경 시 체크박스 선택을 초기화한다(`ADM-LST-20.1`).
+	const scopeKey = `${collection}|${activeFolder ?? ""}|${selectedLocale ?? ""}|${activeQ ?? ""}|${activePage}`;
+	const prevScopeKey = useRef(scopeKey);
+	useEffect(() => {
+		if (prevScopeKey.current === scopeKey) return;
+		prevScopeKey.current = scopeKey;
+		setSelectedIds(new Set());
+	}, [scopeKey]);
+
+	// 열린 팝오버·대화상자가 없을 때 Escape 키로 선택을 해제한다(`ADM-LST-21.3`).
+	useEffect(() => {
+		if (selectedIds.size === 0) return;
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== "Escape" || document.querySelector(OPEN_OVERLAY_SELECTOR)) return;
+			setSelectedIds(new Set());
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [selectedIds.size]);
+
+	const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
+	const savedCols = allColumnPrefs[collection];
+
+	return {
+		activeFolder,
+		activeQ,
+		activePage,
+		selectedLocale,
+		statusFilter,
+		fieldFilters,
+		sort,
+		order,
+		selectedIds,
+		pageSize: listView.pageSize,
+		view: listView.view ?? "list",
+		savedCols,
+		clearSelection,
+		setPage: (nextPage: number) => {
+			setSelectedIds(new Set());
+			updateSearch({ folder: activeFolder, q: activeQ, page: nextPage });
+		},
+		setPageSize: (nextSize: 25 | 50 | 100) => {
+			setListView({ ...listView, pageSize: nextSize });
+			setSelectedIds(new Set());
+			updateSearch({ folder: activeFolder, q: activeQ, page: 1 });
+		},
+		setView: (nextView: "list" | "sheet") => setListView({ ...listView, view: nextView }),
+		selectFolder: (folderId: string | null) => {
+			setSelectedIds(new Set());
+			updateSearch({ folder: folderId ?? undefined, q: activeQ, page: 1 });
+		},
+		selectLocale: (nextLocale: string) => {
+			setSelectedLocale(nextLocale);
+			setSelectedIds(new Set());
+			if (activePage !== 1) updateSearch({ folder: activeFolder, q: activeQ, page: 1 });
+		},
+		submitSearch: (raw: string) => {
+			setSelectedIds(new Set());
+			updateSearch({ folder: activeFolder, q: normalizeSearch(raw), page: 1 });
+		},
+		setStatusFilter: (next?: RowStatus) => {
+			setStatusFilter(next);
+			setSelectedIds(new Set());
+			if (activePage !== 1) updateSearch({ folder: activeFolder, q: activeQ, page: 1 });
+		},
+		setFieldFilter: (key: string, values: string[]) => {
+			setFieldFilters((prev) => {
+				const next = { ...prev };
+				if (values.length === 0) delete next[key];
+				else next[key] = values;
+				return next;
+			});
+			setSelectedIds(new Set());
+			if (activePage !== 1) updateSearch({ folder: activeFolder, q: activeQ, page: 1 });
+		},
+		clearAllFilters: () => {
+			setStatusFilter(undefined);
+			setFieldFilters({});
+			setSelectedIds(new Set());
+			updateSearch({ folder: activeFolder, q: undefined, page: 1 });
+		},
+		toggleSort: (key: string) => {
+			if (sort === key) setOrder((prev) => (prev === "asc" ? "desc" : "asc"));
+			else {
+				setSort(key);
+				setOrder("asc");
+			}
+			setSelectedIds(new Set());
+			if (activePage !== 1) updateSearch({ folder: activeFolder, q: activeQ, page: 1 });
+		},
+		toggleSelectAll: (ids: readonly string[], checked: boolean) => setSelectedIds(checked ? new Set(ids) : new Set()),
+		toggleSelect: (id: string, checked: boolean) =>
+			setSelectedIds((prev) => {
+				const next = new Set(prev);
+				if (checked) next.add(id);
+				else next.delete(id);
+				return next;
+			}),
+		toggleColumn: (columns: readonly ColumnDef[], key: string) => {
+			const base = savedCols ?? initialColumnPrefs(columns);
+			const next = toggleColumn(columns, base, key);
+			if (next !== base) setAllColumnPrefs({ ...allColumnPrefs, [collection]: next });
+		},
+		moveColumn: (columns: readonly ColumnDef[], key: string, direction: -1 | 1) => {
+			const base = savedCols ?? initialColumnPrefs(columns);
+			const next = moveColumn(columns, base, key, direction);
+			if (next !== base) setAllColumnPrefs({ ...allColumnPrefs, [collection]: next });
+		},
+		resetColumns: () => {
+			const next = { ...allColumnPrefs };
+			delete next[collection];
+			setAllColumnPrefs(next);
+		},
+	};
+}

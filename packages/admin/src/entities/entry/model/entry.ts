@@ -32,7 +32,7 @@ export function validateEntryForPublish(source: { entries: readonly Entry[] }, e
 	return null;
 }
 
-/** 다른 글을 가리키는 칸(태그 · 글쓴이)의 값을 그 글들의 제목으로. 찾지 못한 id는 버린다. */
+/** 다른 글을 가리키는 칸(태그 · 시리즈 등)의 값을 그 글들의 제목으로. 찾지 못한 id는 버린다. */
 export function relationNames(source: { entries: readonly Entry[] }, value: unknown): string[] {
 	const ids = Array.isArray(value) ? value : value === null || value === undefined ? [] : [value];
 	return ids.flatMap((id) => {

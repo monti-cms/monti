@@ -25,11 +25,12 @@ const PREFS = {
 	language: { schema: z.enum(["ko", "en"]), fallback: "ko" },
 	/** 화면 모드(사이드바 바닥). */
 	screenMode: { schema: z.enum(["system", "light", "dark"]), fallback: "system" },
-	/** 목록 보기: 한 쪽의 행 수, 미디어를 격자나 목록으로. */
+	/** 목록 보기: 한 쪽의 행 수, 목록/시트 보기, 미디어를 격자나 목록으로. */
 	listView: {
 		schema: z.object({
 			pageSize: z.union([z.literal(25), z.literal(50), z.literal(100)]),
 			mediaLayout: z.enum(["grid", "list"]),
+			view: z.enum(["list", "sheet"]).optional(),
 		}),
 		fallback: { pageSize: 25, mediaLayout: "grid" },
 	},

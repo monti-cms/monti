@@ -30,7 +30,7 @@ describe("데모 도우미", () => {
 	});
 
 	it("컬렉션마다 센다", () => {
-		expect(countByCollection(entries)).toEqual({ posts: 26, tags: 8, people: 6 });
+		expect(countByCollection(entries)).toEqual({ posts: 26, tags: 8 });
 		expect(countByCollection(fixturesOf("empty").entries)).toEqual({});
 	});
 

@@ -53,13 +53,25 @@ export interface Messages {
 		folderNamePlaceholder: string;
 		folderCreate: string;
 		folderCreated: string;
+		renameFolder: string;
+		renameFolderTitle: string;
+		folderSave: string;
+		folderRenamed: string;
+		folderEmptyError: string;
+		folderConflictError: string;
+		trashFolderTitle: string;
+		trashFolderNote: string;
+		folderTrashed: string;
+		restored: string;
 		filterAll: string;
 		filterClear: string;
 		filtersCount: (count: number) => string;
-		statusLabels: { draft: string; changed: string; published: string };
+		filterRemove: (label: string) => string;
+		statusLabels: { draft: string; changed: string; published: string; untranslated: string };
 		columns: { status: string; title: string; slug: string; locales: string; updated: string };
 		/** 열 고르기 팝오버의 이름. */
 		columnsTitle: string;
+		columnsButton: string;
 		/** 열 너비·차례·숨김을 처음 값으로 되돌리는 버튼. */
 		resetColumns: string;
 		/** 열 너비 조절 손잡이의 접근성 이름. */
@@ -88,6 +100,21 @@ export interface Messages {
 		perPage: (size: number) => string;
 		previous: string;
 		next: string;
+		viewMode: string;
+		viewList: string;
+		viewSheet: string;
+		folderJumpLabel: string;
+		folderButton: string;
+		folderRoot: string;
+		localeLabel: string;
+		searchPlaceholder: string;
+		searchClose: string;
+		loadErrorTitle: string;
+		retry: string;
+		loading: string;
+		booleanYes: string;
+		booleanNo: string;
+		bulkSummary: (ok: number, fail: number) => string;
 	};
 	editor: {
 		back: string;
@@ -488,7 +515,7 @@ export const ko: Messages = {
 		parentFolder: "상위 폴더로",
 		duplicate: "복제",
 		duplicated: "글을 복제했어요",
-		undo: "실행 취소",
+		undo: "되돌리기",
 		trashPublishedTitle: "발행된 글을 휴지통으로 옮길까요?",
 		trashPublishedNote: "공개된 글이 사이트에서 내려가고 휴지통으로 옮겨집니다.",
 		askAi: "AI에게 요청",
@@ -502,13 +529,25 @@ export const ko: Messages = {
 		folderNamePlaceholder: "예: 공지",
 		folderCreate: "만들기",
 		folderCreated: "폴더를 만들었어요",
+		renameFolder: "이름 바꾸기",
+		renameFolderTitle: "폴더 이름 바꾸기",
+		folderSave: "저장",
+		folderRenamed: "폴더 이름을 바꿨어요",
+		folderEmptyError: "폴더 이름을 입력해 주세요.",
+		folderConflictError: "같은 이름의 폴더가 이미 있습니다.",
+		trashFolderTitle: "폴더를 휴지통으로 옮길까요?",
+		trashFolderNote: "폴더와 안의 항목이 휴지통으로 옮겨집니다.",
+		folderTrashed: "폴더를 휴지통으로 옮겼어요",
+		restored: "되돌렸어요",
 		filterAll: "모두",
 		filterClear: "모두 지우기",
 		filtersCount: (count) => `필터 ${count}개`,
-		statusLabels: { draft: "초안", changed: "바뀜", published: "발행됨" },
-		columns: { status: "상태", title: "제목", slug: "주소", locales: "언어", updated: "수정한 날" },
+		filterRemove: (label) => `${label} 필터 지우기`,
+		statusLabels: { draft: "초안", changed: "바뀜", published: "발행됨", untranslated: "미번역" },
+		columns: { status: "상태", title: "제목", slug: "주소", locales: "언어", updated: "수정일" },
 		columnsTitle: "열 보기 · 순서",
-		resetColumns: "기본값으로",
+		columnsButton: "열 설정",
+		resetColumns: "초기화",
 		resizeColumn: (label) => `${label} 열 너비 조절`,
 		moveColumnUp: (label) => `${label} 열 앞으로`,
 		moveColumnDown: (label) => `${label} 열 뒤로`,
@@ -524,7 +563,13 @@ export const ko: Messages = {
 		published: "발행했어요",
 		unpublished: "발행을 취소했어요",
 		trashed: (count) => `${count}편을 휴지통으로 옮겼어요`,
-		bulk: { move: "폴더로 옮기기", publish: "발행", unpublish: "발행 취소", toTrash: "휴지통으로", clear: "선택 해제" },
+		bulk: {
+			move: "폴더로 옮기기",
+			publish: "발행",
+			unpublish: "발행 취소",
+			toTrash: "휴지통으로",
+			clear: "고르기 풀기",
+		},
 		empty: { title: "아직 글이 없습니다", description: "첫 글을 쓰면 여기에 모입니다." },
 		noMatch: { title: "맞는 글이 없습니다", description: "찾는 말이나 상태를 바꿔 보세요.", clear: "필터 지우기" },
 		range: (from, to, total) => `${from}–${to} / ${total.toLocaleString("ko")}편`,
@@ -532,6 +577,21 @@ export const ko: Messages = {
 		perPage: (size) => `${size}개씩`,
 		previous: "이전 쪽",
 		next: "다음 쪽",
+		viewMode: "보기 방식",
+		viewList: "목록 보기",
+		viewSheet: "시트 보기",
+		folderJumpLabel: "폴더 바로 이동",
+		folderButton: "폴더",
+		folderRoot: "최상위",
+		localeLabel: "콘텐츠 언어",
+		searchPlaceholder: "검색",
+		searchClose: "검색 닫기",
+		loadErrorTitle: "목록을 불러오지 못했어요",
+		retry: "다시 시도",
+		loading: "불러오는 중",
+		booleanYes: "예",
+		booleanNo: "아니오",
+		bulkSummary: (ok, fail) => `${ok}건 완료, ${fail}건 실패`,
 	},
 	editor: {
 		back: "글 목록",

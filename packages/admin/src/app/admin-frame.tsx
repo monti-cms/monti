@@ -10,8 +10,8 @@ import {
 	WorkspaceShell,
 } from "@monti-cms/ui";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
-import { FileText, Image, PanelLeft, SlidersHorizontal, Tag, Trash2, User, Wrench } from "lucide-react";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { FileText, Image, Monitor, Moon, PanelLeft, SlidersHorizontal, Sun, Tag, Trash2, Wrench } from "lucide-react";
 import { createContext, type ReactNode, useContext, useEffect } from "react";
 import { useAiDock } from "../entities/ai/api/ai-dock.tsx";
 import { configQueries, schemaQueries } from "../entities/schema/api/queries.ts";
@@ -22,7 +22,7 @@ import { usePref } from "../shared/settings/prefs.ts";
 // 앱 최상위 틀(`WorkspaceShell` + `Sidebar`). 각 화면의 `PageHeader`에 꽂을 사이드바 열기 버튼과
 // 오른쪽 끝 `MontiLauncher`를 컨텍스트로 제공하고, `routes.tsx`가 페이지 props로 전달해 FSD 경계를 지킨다.
 
-const COLLECTION_ICONS = { tags: Tag, people: User } as const;
+const COLLECTION_ICONS = { tags: Tag } as const;
 
 export interface FrameControls {
 	/** 사이드바가 접혔을 때 `PageHeader.beforeTitle`에 놓을 열기 버튼. */
@@ -39,14 +39,11 @@ export function useFrameControls(): FrameControls {
 	return value;
 }
 
-function useActive(): { key: string; folder?: string } {
+function useActive(): string {
 	const { pathname } = useLocation();
-	const search = useSearch({ strict: false }) as { folder?: unknown };
-	const folder = typeof search.folder === "string" ? search.folder : undefined;
 	const [first, second] = pathname.split("/").filter(Boolean);
-	if (first === "c" && second !== undefined) return { key: decodeURIComponent(second), folder };
-	if (first === "media") return { key: "media", folder };
-	return { key: first ?? "" };
+	if (first === "c" && second !== undefined) return decodeURIComponent(second);
+	return first ?? "";
 }
 
 function AdminSidebar({ onToggle }: { onToggle: () => void }) {
@@ -64,54 +61,57 @@ function AdminSidebar({ onToggle }: { onToggle: () => void }) {
 			siteName={config.data?.name ?? "Monti"}
 			onToggle={onToggle}
 			footer={
-				<SegmentedControl
-					aria-label={m.theme.label}
-					value={screenMode}
-					onValueChange={(value) => setScreenMode(value as typeof screenMode)}
-					options={[
-						{ value: "system", label: m.theme.system },
-						{ value: "light", label: m.theme.light },
-						{ value: "dark", label: m.theme.dark },
-					]}
-				/>
+				<div className="flex flex-col gap-0.5">
+					<ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+						<SidebarItem icon={Trash2} active={active === "trash"} onClick={() => navigate({ to: "/trash" })}>
+							{m.nav.trash}
+						</SidebarItem>
+					</ul>
+					<div className="flex items-center gap-1.5">
+						<ul className="m-0 min-w-0 flex-1 list-none p-0">
+							<SidebarItem
+								icon={SlidersHorizontal}
+								active={active === "settings"}
+								onClick={() => navigate({ to: "/settings/$tab", params: { tab: "site" } })}
+							>
+								{m.nav.settings}
+							</SidebarItem>
+						</ul>
+						<SegmentedControl
+							size="sm"
+							aria-label={m.theme.label}
+							value={screenMode}
+							onValueChange={(value) => setScreenMode(value as typeof screenMode)}
+							options={[
+								{ value: "system", label: <Icon icon={Monitor} size="sm" />, ariaLabel: m.theme.system },
+								{ value: "light", label: <Icon icon={Sun} size="sm" />, ariaLabel: m.theme.light },
+								{ value: "dark", label: <Icon icon={Moon} size="sm" />, ariaLabel: m.theme.dark },
+							]}
+						/>
+					</div>
+				</div>
 			}
 		>
-			<SidebarGroup label={m.nav.content}>
+			<SidebarGroup>
 				{collections.map(([name, collection]) => (
 					<SidebarItem
 						key={name}
 						icon={COLLECTION_ICONS[name as keyof typeof COLLECTION_ICONS] ?? FileText}
-						active={active.key === name && active.folder === undefined}
+						active={active === name}
 						onClick={() => navigate({ to: "/c/$collection", params: { collection: name }, search: {} })}
 					>
 						{collection.label ?? name}
 					</SidebarItem>
 				))}
-				<SidebarItem
-					icon={Image}
-					active={active.key === "media" && active.folder === undefined}
-					onClick={() => navigate({ to: "/media", search: {} })}
-				>
+				<SidebarItem icon={Image} active={active === "media"} onClick={() => navigate({ to: "/media", search: {} })}>
 					{m.nav.media}
-				</SidebarItem>
-			</SidebarGroup>
-			<SidebarGroup label={m.nav.manage}>
-				<SidebarItem icon={Trash2} active={active.key === "trash"} onClick={() => navigate({ to: "/trash" })}>
-					{m.nav.trash}
 				</SidebarItem>
 				<SidebarItem
 					icon={Wrench}
-					active={active.key === "tools"}
+					active={active === "tools"}
 					onClick={() => navigate({ to: "/tools/$tab", params: { tab: "keys" } })}
 				>
 					{m.nav.tools}
-				</SidebarItem>
-				<SidebarItem
-					icon={SlidersHorizontal}
-					active={active.key === "settings"}
-					onClick={() => navigate({ to: "/settings/$tab", params: { tab: "site" } })}
-				>
-					{m.nav.settings}
 				</SidebarItem>
 			</SidebarGroup>
 		</Sidebar>
