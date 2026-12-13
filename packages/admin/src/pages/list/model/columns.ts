@@ -33,6 +33,11 @@ export interface ColumnLabels {
 	updated: string;
 }
 
+/** 열 타입에 따른 정렬 방향: 수치(`number`)와 날짜(`date` · `updated`)는 우측, 문자는 좌측. */
+export function columnAlign(col: ColumnDef): "start" | "end" {
+	return col.kind === "updated" || col.fieldType === "number" || col.fieldType === "date" ? "end" : "start";
+}
+
 /** 빈 열 설정 기본값. */
 export const EMPTY_COLUMN_PREFS: ColumnPrefs = { order: [], hidden: [], widths: {} };
 

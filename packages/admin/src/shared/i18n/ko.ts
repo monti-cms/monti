@@ -305,6 +305,9 @@ export interface Messages {
 		kindFilter: string;
 		kindAll: string;
 		kindImage: string;
+		kindVideo: string;
+		kindAudio: string;
+		kindFile: string;
 		kindMedia: string;
 		kindDocument: string;
 		dropHint: string;
@@ -314,14 +317,36 @@ export interface Messages {
 		usageAll: string;
 		usageUsed: string;
 		usageUnused: string;
+		sortLabel: string;
 		sortNewest: string;
 		sortName: string;
+		sortSize: string;
+		sortNewestOption: string;
+		sortOldestOption: string;
+		sortNameOption: string;
+		sortNameDescOption: string;
+		sortSizeOption: string;
+		sortSizeAscOption: string;
+		replace: string;
+		replaced: string;
+		renamed: string;
+		fileSection: string;
+		infoSection: string;
+		templateLabel: string;
+		range: (from: number, to: number, total: number) => string;
+		pageSize: string;
+		perPage: (size: number) => string;
+		uploadError: (filename: string) => string;
+		uploadPartialError: (succeeded: number, failedNames: readonly string[]) => string;
+		loadErrorTitle: string;
+		bulkSelectedCount: (count: number) => string;
+		filesTrashed: (count: number) => string;
 		newFolder: string;
 		selectAll: string;
 		select: (name: string) => string;
 		moved: string;
 		empty: { title: string; description: string };
-		noMatch: { title: string; description: string };
+		noMatch: { title: string; description: string; clear: string };
 	};
 	settings: {
 		tabs: { site: string; languages: string; collections: string; admin: string };
@@ -785,25 +810,53 @@ export const ko: Messages = {
 		viewGrid: "격자로 보기",
 		viewList: "목록으로 보기",
 		kindFilter: "종류",
-		kindAll: "모든 종류",
+		kindAll: "모두",
 		kindImage: "이미지",
+		kindVideo: "동영상",
+		kindAudio: "오디오",
+		kindFile: "파일",
 		kindMedia: "영상 · 소리",
 		kindDocument: "문서 · 기타",
-		dropHint: "파일을 여기에 놓아 올리기",
+		dropHint: "끌어다 놓아도 올라가요",
 		deleteUsedTitle: "글에서 쓰는 파일을 휴지통으로 옮길까요?",
-		deleteUsedNote: (count) => `글 ${count}곳에서 이 파일을 쓰고 있습니다. 옮기면 본문에서 보이지 않습니다.`,
+		deleteUsedNote: (count) => `${count}곳에서 이 파일을 쓰고 있습니다. 옮기면 본문에서 보이지 않습니다.`,
 		usageFilter: "쓰임",
 		usageAll: "모든 쓰임",
 		usageUsed: "쓰는 중",
 		usageUnused: "안 씀",
+		sortLabel: "정렬 기준",
 		sortNewest: "올린 날",
 		sortName: "이름",
+		sortSize: "크기",
+		sortNewestOption: "올린 날 · 최근부터",
+		sortOldestOption: "올린 날 · 오래된 순",
+		sortNameOption: "이름 · 가나다순",
+		sortNameDescOption: "이름 · 역순",
+		sortSizeOption: "크기 · 큰 순",
+		sortSizeAscOption: "크기 · 작은 순",
+		replace: "파일 교체",
+		replaced: "파일을 교체했어요",
+		renamed: "파일 이름을 바꿨어요",
+		fileSection: "파일",
+		infoSection: "정보",
+		templateLabel: "템플릿",
+		range: (from, to, total) => `${from}–${to} / ${total.toLocaleString("ko")}개`,
+		pageSize: "페이지당 파일 수",
+		perPage: (size) => `${size}개씩`,
+		uploadError: (filename) => `${filename} 올리기에 실패했습니다`,
+		uploadPartialError: (succeeded, failedNames) =>
+			succeeded > 0
+				? `${succeeded}개를 올렸고 ${failedNames.join(", ")} 올리기에 실패했습니다`
+				: `${failedNames.join(", ")} 올리기에 실패했습니다`,
+		loadErrorTitle: "미디어를 불러오지 못했습니다",
+		bulkSelectedCount: (count) => `${count}개 선택`,
+		filesTrashed: (count) => `${count}개를 휴지통으로 옮겼어요`,
 		newFolder: "새 폴더",
 		selectAll: "모두 고르기",
 		select: (name) => `${name} 고르기`,
 		moved: "폴더를 옮겼어요",
 		empty: { title: "아직 파일이 없습니다", description: "올린 파일이 여기에 모입니다." },
-		noMatch: { title: "맞는 파일이 없습니다", description: "다른 이름으로 찾아보세요." },
+		noMatch: { title: "맞는 파일이 없습니다", description: "다른 이름이나 종류로 찾아보세요.", clear: "필터 지우기" },
 	},
 	settings: {
 		tabs: { site: "사이트", languages: "언어", collections: "컬렉션", admin: "관리자" },

@@ -4,18 +4,18 @@ import {
 	Copy,
 	FilePlus2,
 	FolderInput,
-	FolderOpen,
 	FolderPlus,
 	MoreHorizontal,
-	Pencil,
 	Plus,
 	RotateCcw,
 	Trash2,
 	Upload,
 } from "lucide-react";
-import type { Entry, Folder, Template } from "../../../data/types.ts";
+import type { Entry, Template } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { RowStatus } from "../model/rows.ts";
+
+export { type FolderMenuActions, FolderMenuItems, FolderMoreMenu } from "../../../entities/folder/ui/folder-menus.tsx";
 
 export interface EntryMenuActions {
 	onOpenEntry: (entry: Entry) => void;
@@ -24,13 +24,6 @@ export interface EntryMenuActions {
 	onDuplicateEntry: (entry: Entry) => void;
 	onMoveEntry: (entry: Entry) => void;
 	onTrashEntry: (entry: Entry) => void;
-}
-
-export interface FolderMenuActions {
-	onOpenFolder: (folderId: string) => void;
-	onRenameFolder: (folder: Folder) => void;
-	onMoveFolder: (folder: Folder) => void;
-	onTrashFolder: (folder: Folder) => void;
 }
 
 export interface CanvasMenuActions {
@@ -59,42 +52,6 @@ export function CanvasContextItems({ templates, onCreateEntry, onNewFolder }: Ca
 				<Icon icon={FolderPlus} size="sm" />
 				{m.list.newFolder}
 			</ContextMenuItem>
-		</>
-	);
-}
-
-/** 폴더 행/타일의 `Menu` 또는 `ContextMenu` 항목. */
-export function FolderMenuItems({
-	folder,
-	kind,
-	actions,
-}: {
-	folder: Folder;
-	kind: "menu" | "context";
-	actions: FolderMenuActions;
-}) {
-	const m = useMessages();
-	const Item = kind === "context" ? ContextMenuItem : MenuItem;
-	const Separator = kind === "context" ? ContextMenuSeparator : MenuSeparator;
-	return (
-		<>
-			<Item onClick={() => actions.onOpenFolder(folder.id)}>
-				<Icon icon={FolderOpen} size="sm" />
-				{m.list.open}
-			</Item>
-			<Item onClick={() => actions.onRenameFolder(folder)}>
-				<Icon icon={Pencil} size="sm" />
-				{m.list.renameFolder}
-			</Item>
-			<Item onClick={() => actions.onMoveFolder(folder)}>
-				<Icon icon={FolderInput} size="sm" />
-				{m.list.bulk.move}
-			</Item>
-			<Separator />
-			<Item danger onClick={() => actions.onTrashFolder(folder)}>
-				<Icon icon={Trash2} size="sm" />
-				{m.list.toTrash}
-			</Item>
 		</>
 	);
 }
@@ -151,41 +108,26 @@ export function EntryMenuItems({
 	);
 }
 
-/** 폴더 행·타일 우측의 `…` 더보기 드롭다운 메뉴. */
-export function FolderMoreMenu({ folder, actions }: { folder: Folder; actions: FolderMenuActions }) {
-	const m = useMessages();
-	return (
-		<Menu
-			align="end"
-			trigger={
-				<Button variant="quiet" size="sm" iconOnly aria-label={`${folder.name} ${m.list.more}`}>
-					<Icon icon={MoreHorizontal} size="sm" />
-				</Button>
-			}
-		>
-			<FolderMenuItems folder={folder} kind="menu" actions={actions} />
-		</Menu>
-	);
-}
-
 /** 글 행·타일 우측의 `…` 더보기 드롭다운 메뉴. */
 export function EntryMoreMenu({
 	displayTitle,
 	entry,
 	status,
 	actions,
+	size = "sm",
 }: {
 	displayTitle: string;
 	entry: Entry;
 	status: RowStatus;
 	actions: EntryMenuActions;
+	size?: "xs" | "sm";
 }) {
 	const m = useMessages();
 	return (
 		<Menu
 			align="end"
 			trigger={
-				<Button variant="quiet" size="sm" iconOnly aria-label={`${displayTitle} ${m.list.more}`}>
+				<Button variant="quiet" size={size} iconOnly aria-label={`${displayTitle} ${m.list.more}`}>
 					<Icon icon={MoreHorizontal} size="sm" />
 				</Button>
 			}

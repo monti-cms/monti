@@ -85,7 +85,7 @@ export function PageShell({
 					sidebar ? "ps-0" : "ps-2",
 				)}
 			>
-				<div className="flex min-h-0 min-w-0 flex-1 gap-2.5">
+				<div className="relative flex min-h-0 min-w-0 flex-1 gap-2">
 					<main
 						data-slot="page-shell-main"
 						data-monti-level="1"
@@ -132,7 +132,14 @@ export function PageShell({
 							</div>
 						) : null}
 					</main>
-					{sidePanel}
+					{sidePanel ? (
+						<div
+							data-slot="page-shell-side-panel"
+							className="flex flex-none max-lg:absolute max-lg:inset-y-0 max-lg:end-0 max-lg:z-30 max-lg:max-w-[calc(100%-1rem)]"
+						>
+							{sidePanel}
+						</div>
+					) : null}
 				</div>
 				{bottomBar ? (
 					<div data-slot="page-shell-bottom-bar" className="flex h-8 flex-none items-center justify-end gap-2 px-1">

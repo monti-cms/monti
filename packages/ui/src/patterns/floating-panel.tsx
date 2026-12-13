@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { type ReactNode, useId } from "react";
+import { ScrollArea } from "../components/ui/scroll-area.tsx";
 import { Button, Icon } from "../foundation.ts";
 
 const WIDTH = { sm: "w-72", md: "w-85", lg: "w-105" } as const;
@@ -46,8 +47,8 @@ export function FloatingPanel({
 	const hasHeader = title !== undefined || headerActions !== undefined || onClose !== undefined;
 	const frame =
 		surface === "floating"
-			? "rounded-4xl border border-border bg-surface-2 shadow-2"
-			: "rounded-4xl border border-border bg-surface-1 shadow-card";
+			? "rounded-2xl border border-border bg-surface-2 shadow-2"
+			: "rounded-2xl border border-border bg-surface-1 shadow-card";
 	return (
 		<section
 			data-slot="floating-panel"
@@ -59,7 +60,7 @@ export function FloatingPanel({
 			{hasHeader ? (
 				<div
 					data-slot="floating-panel-header"
-					className="flex h-16 flex-none items-center gap-1 border-divider border-b ps-5 pe-3"
+					className="flex h-13 flex-none items-center gap-1 border-divider border-b ps-5 pe-3"
 				>
 					{title === undefined ? (
 						<span className="flex-1" />
@@ -70,25 +71,27 @@ export function FloatingPanel({
 					)}
 					{headerActions}
 					{onClose ? (
-						<Button variant="quiet" size="md" iconOnly aria-label={closeLabel} onClick={onClose}>
-							<Icon icon={X} />
+						<Button variant="quiet" size="sm" iconOnly aria-label={closeLabel} onClick={onClose}>
+							<Icon icon={X} size="sm" />
 						</Button>
 					) : null}
 				</div>
 			) : null}
-			<div
-				data-slot="floating-panel-body"
-				data-scroll={scroll}
-				className={
-					scroll === "none"
-						? "flex min-h-0 flex-1 flex-col overflow-hidden"
-						: hasHeader
-							? "min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5"
-							: "min-h-0 flex-1 overflow-y-auto overscroll-contain p-5"
-				}
-			>
-				{children}
-			</div>
+			{scroll === "none" ? (
+				<div
+					data-slot="floating-panel-body"
+					data-scroll="none"
+					className="flex min-h-0 flex-1 flex-col overflow-hidden"
+				>
+					{children}
+				</div>
+			) : (
+				<ScrollArea>
+					<div data-slot="floating-panel-body" data-scroll="auto" className="px-5 py-4">
+						{children}
+					</div>
+				</ScrollArea>
+			)}
 			{footer ? (
 				<div
 					data-slot="floating-panel-footer"

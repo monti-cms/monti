@@ -11,7 +11,7 @@ import {
 	tableFeatures,
 	useTable,
 } from "@tanstack/react-table";
-import { type RefObject, useEffect, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 
 const adminTableFeatures = tableFeatures({
 	columnSizingFeature,
@@ -44,7 +44,7 @@ export function DataTableActiveFilters({ chips, clearAllLabel, onClearAll }: Dat
 			{chips.map((chip) => (
 				<Chip key={chip.id} onRemove={chip.onRemove} removeLabel={chip.removeLabel}>
 					<span className="text-muted">{chip.label}</span>
-					<span className="text-muted">·</span>
+					<span className="px-1 text-muted">·</span>
 					<span>{chip.value}</span>
 				</Chip>
 			))}
@@ -188,7 +188,7 @@ export function computeColumnWidthPercents(
 }
 
 /** 고정 표 래퍼 너비에서 고정 소형 열 폭(`fixedColsPx`)을 뺀 가용 폭을 추적한다. */
-export function useTableAvailableWidth(ref: RefObject<HTMLElement | null>, fixedColsPx = 80): number | undefined {
+function useTableAvailableWidth(ref: RefObject<HTMLElement | null>, fixedColsPx = 80): number | undefined {
 	const [availablePx, setAvailablePx] = useState<number | undefined>(undefined);
 	useEffect(() => {
 		const el = ref.current;
@@ -211,7 +211,7 @@ export const MIN_SAVED_COL_PX = 20;
 export const MAX_COL_PX = 4000;
 
 /** 저장된 열 너비 맵에서 유효한 범위(`MIN_SAVED_COL_PX..MAX_COL_PX`)의 숫자만 추린다. */
-export function sanitizeColumnSizing(saved?: Readonly<Record<string, number>>): ColumnSizingState {
+function sanitizeColumnSizing(saved?: Readonly<Record<string, number>>): ColumnSizingState {
 	const result: ColumnSizingState = {};
 	if (!saved) return result;
 	for (const [key, val] of Object.entries(saved)) {
@@ -223,7 +223,7 @@ export function sanitizeColumnSizing(saved?: Readonly<Record<string, number>>): 
 }
 
 /** 표 머리(`thead th[data-slot='table-head']`)에서 앞·뒤 소형 열을 제외한 가변 열의 현재 렌더 픽셀 폭을 측정한다. */
-export function snapshotRenderedColumnWidths(
+function snapshotRenderedColumnWidths(
 	container: HTMLElement | null,
 	visibleIds: readonly string[],
 	columnSizing: Readonly<Record<string, number>>,
@@ -239,4 +239,81 @@ export function snapshotRenderedColumnWidths(
 			measured && measured > 0 ? Math.round(measured * 10) / 10 : (columnSizing[id] ?? defaultSizes[id] ?? MIN_COL_PX);
 	}
 	return snapshot;
+}
+
+export interface ResizableColumnSpec {
+	id: string;
+	defaultSize: number;
+	minPx?: number;
+}
+
+/** 표 공통 열 너비 분배 · 인접 열 드래그 리사이즈 · 더블클릭 초기화 훅(글 목록 · 미디어 · 휴지통 공용). */
+export function useResizableColumns({
+	columns,
+	savedWidths,
+	onResize,
+	onReset,
+	fixedColsPx = 80,
+}: {
+	columns: readonly ResizableColumnSpec[];
+	savedWidths?: Readonly<Record<string, number>>;
+	onResize: (widths: Record<string, number>) => void;
+	onReset: () => void;
+	fixedColsPx?: number;
+}) {
+	const tableWrapRef = useRef<HTMLDivElement>(null);
+	const resizeBaseRef = useRef<Record<string, number> | null>(null);
+	const columnSizing = useMemo(() => sanitizeColumnSizing(savedWidths), [savedWidths]);
+	const availablePx = useTableAvailableWidth(tableWrapRef, fixedColsPx);
+	const visibleIds = useMemo(() => columns.map((col) => col.id), [columns]);
+	const defaultSizes = useMemo(() => Object.fromEntries(columns.map((col) => [col.id, col.defaultSize])), [columns]);
+	const widthPercents = computeColumnWidthPercents(
+		columns.map((col) => ({
+			id: col.id,
+			size: columnSizing[col.id] ?? col.defaultSize,
+			minPx: col.minPx ?? MIN_COL_PX,
+		})),
+		availablePx,
+	);
+
+	const getHeadProps = (index: number, resizeLabel: string) => {
+		const col = columns[index];
+		const right = columns[index + 1];
+		const canResize = Boolean(col && right);
+		return {
+			widthPercent: col ? widthPercents[col.id] : undefined,
+			resizeLabel: canResize ? resizeLabel : undefined,
+			onResizeStart: canResize
+				? () => {
+						resizeBaseRef.current = snapshotRenderedColumnWidths(
+							tableWrapRef.current,
+							visibleIds,
+							columnSizing,
+							defaultSizes,
+						);
+					}
+				: undefined,
+			onResize:
+				canResize && col && right
+					? (deltaPx: number) => {
+							const base =
+								resizeBaseRef.current ??
+								snapshotRenderedColumnWidths(tableWrapRef.current, visibleIds, columnSizing, defaultSizes);
+							onResize(
+								computeAdjacentColumnWidths(
+									base,
+									col.id,
+									right.id,
+									deltaPx,
+									col.minPx ?? MIN_COL_PX,
+									right.minPx ?? MIN_COL_PX,
+								),
+							);
+						}
+					: undefined,
+			onResetWidth: canResize ? onReset : undefined,
+		};
+	};
+
+	return { tableWrapRef, columnSizing, getHeadProps };
 }

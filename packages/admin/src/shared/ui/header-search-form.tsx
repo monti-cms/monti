@@ -1,0 +1,52 @@
+import { SearchInput } from "@monti-cms/ui";
+import { type FormEvent, type KeyboardEvent, useEffect, useState } from "react";
+
+export interface HeaderSearchFormProps {
+	value: string;
+	placeholder: string;
+	ariaLabel: string;
+	clearLabel?: string;
+	onSubmit: (value: string) => void;
+}
+
+/** 목록·미디어 상단 헤더 공통 검색 입력 폼(한글 IME 가드 · Escape 초기화 · 빈 값 즉시 반영). */
+export function HeaderSearchForm({ value, placeholder, ariaLabel, clearLabel, onSubmit }: HeaderSearchFormProps) {
+	const [draft, setDraft] = useState(value);
+
+	useEffect(() => {
+		setDraft(value);
+	}, [value]);
+
+	const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+		event.preventDefault();
+		onSubmit(draft);
+	};
+
+	const handleKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
+		if (event.key === "Enter" && (event.nativeEvent.isComposing || event.keyCode === 229)) {
+			event.preventDefault();
+			return;
+		}
+		if (event.key !== "Escape") return;
+		event.stopPropagation();
+		setDraft("");
+		if (value.length > 0) onSubmit("");
+	};
+
+	return (
+		<form onSubmit={handleSubmit} onKeyDown={handleKeyDown} className="w-56 min-w-40 max-w-full shrink">
+			<SearchInput
+				size="md"
+				maxLength={200}
+				value={draft}
+				onValueChange={(next) => {
+					setDraft(next);
+					if (next.length === 0 && value.length > 0) onSubmit("");
+				}}
+				placeholder={placeholder}
+				aria-label={ariaLabel}
+				clearLabel={clearLabel}
+			/>
+		</form>
+	);
+}

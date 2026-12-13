@@ -88,12 +88,19 @@ export function mediaHandlers(uploads: Uploads): Handlers<"media"> {
 		},
 		list: (state, input) => {
 			const search = input?.search?.toLowerCase();
-			const items = state.media.filter(
+			const filtered = state.media.filter(
 				(file) =>
 					(input?.folder_id === undefined || file.folder_id === input.folder_id) &&
 					(input?.kind === undefined || kindOf(file.mime_type) === input.kind) &&
 					(search === undefined || file.filename.toLowerCase().includes(search)),
 			);
+			const sort = input?.sort ?? "created_at";
+			const dir = input?.order === "asc" ? 1 : -1;
+			const items = [...filtered].sort((a, b) => {
+				if (sort === "filename") return a.filename.localeCompare(b.filename, "ko") * dir;
+				if (sort === "size") return (a.size - b.size) * dir;
+				return (a.created_at.getTime() - b.created_at.getTime()) * dir;
+			});
 			return { out: paged(items, input) };
 		},
 		get: (state, input) => ({ out: found(state.media, input.id, "파일") }),
@@ -104,11 +111,16 @@ export function mediaHandlers(uploads: Uploads): Handlers<"media"> {
 				return { out: moved, next: { ...state, media: state.media.map((file) => byId.get(file.id) ?? file) } };
 			}
 			const file = found(state.media, input.id, "파일");
+			const upload = input.key !== undefined ? uploads.get(input.key) : undefined;
+			if (input.key !== undefined && upload !== undefined) uploads.delete(input.key);
 			const next = {
 				...file,
 				folder_id: input.folder_id === undefined ? file.folder_id : input.folder_id,
 				key: input.key ?? file.key,
 				filename: input.filename ?? file.filename,
+				mime_type: upload?.mime ?? file.mime_type,
+				size: upload?.size ?? file.size,
+				url: upload ? `memory://media/${input.key}` : file.url,
 				width: input.width === undefined ? file.width : input.width,
 				height: input.height === undefined ? file.height : input.height,
 				updated_at: new Date(),

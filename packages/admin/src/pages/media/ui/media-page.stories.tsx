@@ -1,0 +1,1232 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
+import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
+import type { Entry, Folder, MediaDetail, MediaListInput } from "../../../data/types.ts";
+import type { UploadTransport } from "../../../entities/media/api/upload.ts";
+import { shortDoc } from "../../../fixtures/docs.ts";
+import type { Fixtures } from "../../../fixtures/scenarios.ts";
+import { AdminClientError } from "../../../shared/api/client.ts";
+import { createMemoryClient, type MemoryClient, type MemoryClientOptions } from "../../../shared/api/memory-client.ts";
+import { AdminClientProvider } from "../../../shared/api/provider.tsx";
+import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
+import type { OpenEntryTarget } from "./media-detail-panel.tsx";
+import { MediaPage, type MediaSearchState } from "./media-page.tsx";
+
+const BASE_TIME = Date.UTC(2026, 11, 10, 9, 0);
+const TINY_PNG_DATA_URL =
+	"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='90'%3E%3Crect width='160' height='90' fill='%23d8cbb5'/%3E%3C/svg%3E";
+
+/** 실제 1×1 PNG 바이트: 브라우저 `Image` 디코딩으로 자연 해상도(`width: 1, height: 1`)가 검증된다. */
+function makeRealPngFile(name: string): File {
+	const raw = atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+	const bytes = new Uint8Array(raw.length);
+	for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+	return new File([bytes], name, { type: "image/png" });
+}
+
+function makeMediaFolder(id: string, name: string, parentId: string | null = null): Folder {
+	return {
+		id,
+		scope: "media",
+		name,
+		parent_id: parentId,
+		created_at: new Date(BASE_TIME),
+	};
+}
+
+function makeMedia(
+	id: string,
+	filename: string,
+	options: {
+		folderId?: string | null;
+		mime?: string;
+		size?: number;
+		width?: number | null;
+		height?: number | null;
+		hoursAgo?: number;
+		uses?: MediaDetail["uses"];
+	} = {},
+): MediaDetail {
+	const mime = options.mime ?? "image/png";
+	const isImage = mime.startsWith("image/");
+	const created = new Date(BASE_TIME - (options.hoursAgo ?? 1) * 3_600_000);
+	return {
+		id,
+		folder_id: options.folderId ?? null,
+		key: id,
+		filename,
+		mime_type: mime,
+		size: options.size ?? 27_648,
+		width: options.width !== undefined ? options.width : isImage ? 1600 : null,
+		height: options.height !== undefined ? options.height : isImage ? 900 : null,
+		created_at: created,
+		updated_at: created,
+		url: TINY_PNG_DATA_URL,
+		uses: options.uses ?? [],
+	};
+}
+
+function makePostEntry(id: string, title: string): Entry {
+	return {
+		id,
+		collection: "posts",
+		locale: "ko",
+		source_locale: "ko",
+		folder_id: null,
+		slug: `post-${id}`,
+		published_at: new Date(BASE_TIME),
+		created_at: new Date(BASE_TIME),
+		updated_at: new Date(BASE_TIME),
+		locales: { ko: "published" },
+		fields: { title },
+		body: shortDoc(title),
+	};
+}
+
+function createStoryClient(patch: (base: Fixtures) => Partial<Fixtures>, options?: MemoryClientOptions): MemoryClient {
+	const client = createMemoryClient({ scenario: "empty", ...options });
+	client.updateSnapshot((prev) => ({ ...prev, ...patch(prev) }));
+	return client;
+}
+
+async function waitForMenuClosed() {
+	await waitFor(() => {
+		if (within(document.body).queryByRole("menu")) throw new Error("menu closing");
+	});
+}
+
+async function openNewFolderDialog(canvasElement: HTMLElement) {
+	const area = canvasElement.querySelector<HTMLElement>('[data-slot="media-grid-canvas"]');
+	if (!area) throw new Error("grid canvas missing");
+	fireEvent.contextMenu(area);
+	await userEvent.click(await within(document.body).findByRole("menuitem", { name: "새 폴더" }));
+	return within(document.body).findByLabelText("폴더 이름");
+}
+
+function spyMediaUpdate(client: MemoryClient, spy: ReturnType<typeof fn>) {
+	const orig = client.media.update;
+	client.media.update = async (input) => {
+		spy(input);
+		return orig(input);
+	};
+}
+
+function spyFolderCreate(client: MemoryClient, spy: ReturnType<typeof fn>, delayMs = 0) {
+	const orig = client.folders.create;
+	client.folders.create = async (input) => {
+		spy(input);
+		if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+		return orig(input);
+	};
+}
+
+function spyFolderUpdate(client: MemoryClient, spy: ReturnType<typeof fn>) {
+	const orig = client.folders.update;
+	client.folders.update = async (input) => {
+		spy(input);
+		return orig(input);
+	};
+}
+
+interface MediaStoryHarnessProps {
+	client?: MemoryClient;
+	initialFolder?: string;
+	initialFile?: string;
+	uploadTransport?: UploadTransport;
+	onSearchChangeSpy?: (next: MediaSearchState) => void;
+	onOpenEntry?: (target: OpenEntryTarget) => void;
+}
+
+function MediaStoryHarness({
+	client,
+	initialFolder,
+	initialFile,
+	uploadTransport,
+	onSearchChangeSpy,
+	onOpenEntry,
+}: MediaStoryHarnessProps) {
+	const [search, setSearch] = useState<MediaSearchState>({ folder: initialFolder, file: initialFile });
+	const [resolvedClient] = useState(() => client ?? createStoryClient(() => ({})));
+	const [qc] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } }));
+
+	return (
+		<I18nProvider language="ko">
+			<QueryClientProvider client={qc}>
+				<AdminClientProvider client={client ?? resolvedClient}>
+					<div className="flex h-screen flex-col">
+						<MediaPage
+							folder={search.folder}
+							file={search.file}
+							uploadTransport={uploadTransport}
+							onSearchChange={(next) => {
+								setSearch(next);
+								onSearchChangeSpy?.(next);
+							}}
+							onOpenEntry={onOpenEntry}
+						/>
+					</div>
+				</AdminClientProvider>
+			</QueryClientProvider>
+		</I18nProvider>
+	);
+}
+
+const meta = {
+	title: "Pages/Media",
+	component: MediaStoryHarness,
+	parameters: { layout: "fullscreen" },
+} satisfies Meta<typeof MediaStoryHarness>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+function resetMediaPrefs() {
+	localStorage.removeItem("monti.admin.mediaView");
+}
+
+export const DefaultGrid: Story = {
+	name: "ADM-MED-1 기본 미디어 화면에서 직속 폴더와 파일 그리드, 바닥글 범위를 보여 준다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({
+			folders: [makeMediaFolder("f-cover", "표지"), makeMediaFolder("f-docs", "문서")],
+			media: [
+				makeMedia("m-1", "hero.png", { mime: "image/png", size: 27_648, width: 1600, height: 900 }),
+				makeMedia("m-2", "banner.png"),
+				makeMedia("m-3", "thumb.png"),
+				makeMedia("m-4", "photo.png"),
+				makeMedia("m-5", "icon.png"),
+				makeMedia("m-6", "report.csv", { mime: "text/csv", size: 8, width: null, height: null }),
+			],
+		}));
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await waitFor(() => {
+			// ADM-MED-1.1
+			expect(canvas.getByRole("heading", { name: /미디어/ })).toBeInTheDocument();
+			// ADM-MED-1.1
+			expect(canvas.getByRole("searchbox")).toBeInTheDocument();
+			// ADM-MED-1.1
+			expect(canvas.getByRole("button", { name: "올리기" })).toBeInTheDocument();
+		});
+		// ADM-MED-1.2
+		expect(canvas.getByRole("link", { name: "표지" })).toBeInTheDocument();
+		// ADM-MED-1.2
+		expect(canvas.getByRole("link", { name: "문서" })).toBeInTheDocument();
+		// ADM-MED-1.3
+		expect(canvas.getByRole("link", { name: "hero.png" })).toBeInTheDocument();
+		// ADM-MED-1.3
+		expect(canvas.getAllByText("1600×900 · 27 KB").length).toBeGreaterThan(0);
+		// ADM-MED-1.3
+		expect(canvas.getByText("CSV · 8 B")).toBeInTheDocument();
+		// ADM-MED-1.4
+		expect(canvas.getByText("1–6 / 6개")).toBeInTheDocument();
+	},
+};
+
+export const FolderNavigation: Story = {
+	name: "ADM-MED-2 폴더를 클릭해 안으로 들어가고 브레드크럼과 폴더 선택기로 오간다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({
+			folders: [makeMediaFolder("f-cover", "표지"), makeMediaFolder("f-docs", "문서")],
+			media: [
+				makeMedia("m-root", "root.png", { folderId: null }),
+				makeMedia("m-cover", "cover-1.png", { folderId: "f-cover" }),
+				makeMedia("m-doc", "manual.pdf", { folderId: "f-docs", mime: "application/pdf", width: null, height: null }),
+			],
+		}));
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(await canvas.findByRole("link", { name: "표지" }));
+		await waitFor(() => {
+			// ADM-MED-2.1
+			expect(canvas.getByRole("button", { name: "미디어" })).toBeInTheDocument();
+			// ADM-MED-2.1
+			expect(canvas.getByRole("link", { name: "cover-1.png" })).toBeInTheDocument();
+			// ADM-MED-2.1
+			expect(canvas.queryByRole("link", { name: "root.png" })).not.toBeInTheDocument();
+		});
+		await userEvent.click(canvas.getByRole("button", { name: "표지" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "문서" }));
+		await waitForMenuClosed();
+		await waitFor(() => {
+			// ADM-MED-2.2
+			expect(canvas.getByRole("button", { name: "문서" })).toBeInTheDocument();
+			// ADM-MED-2.2
+			expect(canvas.getByRole("link", { name: "manual.pdf" })).toBeInTheDocument();
+		});
+		await userEvent.click(canvas.getByRole("button", { name: "미디어" }));
+		await waitFor(() => {
+			// ADM-MED-2.3
+			expect(canvas.getByRole("link", { name: "표지" })).toBeInTheDocument();
+			// ADM-MED-2.3
+			expect(canvas.getByRole("link", { name: "root.png" })).toBeInTheDocument();
+		});
+	},
+};
+
+const createFolderSpy = fn();
+export const CreateFolderContextMenu: Story = {
+	name: "ADM-MED-3 빈 영역 우클릭 메뉴에서 새 미디어 폴더를 만든다",
+	render: () => {
+		resetMediaPrefs();
+		createFolderSpy.mockReset();
+		const client = createStoryClient(() => ({ media: [makeMedia("m-1", "hero.png")] }));
+		spyFolderCreate(client, createFolderSpy);
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("link", { name: "hero.png" });
+		const input = await openNewFolderDialog(canvasElement);
+		await userEvent.type(input, "배너");
+		await userEvent.click(within(document.body).getByRole("button", { name: "만들기" }));
+		await waitFor(() => {
+			// ADM-MED-3.1
+			expect(createFolderSpy).toHaveBeenCalledWith({ scope: "media", name: "배너", parent_id: null });
+		});
+		await waitFor(() => {
+			// ADM-MED-3.2
+			expect(canvas.getByRole("link", { name: "배너" })).toBeInTheDocument();
+		});
+	},
+};
+
+const renameFolderSpy = fn();
+const trashFolderSpy = fn();
+export const RenameAndTrashFolder: Story = {
+	name: "ADM-MED-4 폴더 메뉴에서 폴더 이름을 바꾸고 휴지통으로 옮긴다",
+	render: () => {
+		resetMediaPrefs();
+		renameFolderSpy.mockReset();
+		trashFolderSpy.mockReset();
+		const client = createStoryClient(() => ({
+			folders: [makeMediaFolder("f-cover", "표지")],
+			media: [makeMedia("m-1", "hero.png")],
+		}));
+		spyFolderUpdate(client, renameFolderSpy);
+		const origTrash = client.trash.move;
+		client.trash.move = async (input) => {
+			trashFolderSpy(input);
+			return origTrash(input);
+		};
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("link", { name: "표지" });
+		await userEvent.click(canvas.getByRole("button", { name: "표지 더보기" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "이름 바꾸기" }));
+		const input = await within(document.body).findByLabelText("폴더 이름");
+		await userEvent.clear(input);
+		await userEvent.type(input, "대표 이미지");
+		await userEvent.click(within(document.body).getByRole("button", { name: "저장" }));
+		await waitFor(() => {
+			// ADM-MED-4.1
+			expect(renameFolderSpy).toHaveBeenCalledWith({ id: "f-cover", name: "대표 이미지" });
+			// ADM-MED-4.1
+			expect(canvas.getByRole("link", { name: "대표 이미지" })).toBeInTheDocument();
+		});
+		await userEvent.click(canvas.getByRole("button", { name: "대표 이미지 더보기" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "휴지통으로" }));
+		const dialog = await within(document.body).findByRole("alertdialog");
+		await userEvent.click(within(dialog).getByRole("button", { name: "휴지통으로" }));
+		await waitFor(() => {
+			// ADM-MED-4.2
+			expect(trashFolderSpy).toHaveBeenCalledWith({ id: "f-cover" });
+			// ADM-MED-4.2
+			expect(canvas.queryByRole("link", { name: "대표 이미지" })).not.toBeInTheDocument();
+		});
+	},
+};
+
+const moveFolderSpy = fn();
+export const MoveFolderBlocksCycle: Story = {
+	name: "ADM-MED-5 폴더를 다른 폴더 안으로 옮길 때 자기 자신과 하위 폴더는 고를 수 없다",
+	render: () => {
+		resetMediaPrefs();
+		moveFolderSpy.mockReset();
+		const client = createStoryClient(() => ({
+			folders: [
+				makeMediaFolder("f-cover", "표지"),
+				makeMediaFolder("f-wide", "가로형", "f-cover"),
+				makeMediaFolder("f-docs", "문서"),
+			],
+			media: [makeMedia("m-1", "hero.png")],
+		}));
+		spyFolderUpdate(client, moveFolderSpy);
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("link", { name: "표지" });
+		await userEvent.click(canvas.getByRole("button", { name: "표지 더보기" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "폴더로 옮기기" }));
+		const dialog = await within(document.body).findByRole("dialog");
+		// ADM-MED-5.1
+		expect(within(dialog).getByRole("button", { name: "표지" })).toBeDisabled();
+		// ADM-MED-5.1
+		expect(within(dialog).getByRole("button", { name: "가로형" })).toBeDisabled();
+		await userEvent.click(within(dialog).getByRole("button", { name: "문서" }));
+		await waitFor(() => {
+			// ADM-MED-5.2
+			expect(moveFolderSpy).toHaveBeenCalledWith({ id: "f-cover", parent_id: "f-docs" });
+		});
+	},
+};
+
+const kindListSpy = fn();
+export const FilterByKind: Story = {
+	name: "ADM-MED-6 종류 필터로 현재 폴더에서 특정 형식의 파일만 걸러 보고 폴더 선반을 숨긴다",
+	render: () => {
+		resetMediaPrefs();
+		kindListSpy.mockReset();
+		const client = createStoryClient(() => ({
+			folders: [makeMediaFolder("f-cover", "표지")],
+			media: [
+				makeMedia("m-png", "hero.png", { mime: "image/png" }),
+				makeMedia("m-csv", "data.csv", { mime: "text/csv", width: null, height: null }),
+			],
+		}));
+		const origList = client.media.list;
+		client.media.list = async (input) => {
+			kindListSpy(input);
+			return origList(input);
+		};
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("link", { name: "data.csv" });
+		await userEvent.click(canvas.getByRole("button", { name: "종류" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "이미지" }));
+		await waitForMenuClosed();
+		await waitFor(() => {
+			// ADM-MED-6.1
+			expect(kindListSpy).toHaveBeenCalledWith(expect.objectContaining({ folder_id: null, kind: "image" }));
+			// ADM-MED-6.1
+			expect(canvas.getByRole("link", { name: "hero.png" })).toBeInTheDocument();
+			// ADM-MED-6.1
+			expect(canvas.queryByRole("link", { name: "data.csv" })).not.toBeInTheDocument();
+		});
+		// ADM-MED-6.2
+		expect(canvas.queryByRole("link", { name: "표지" })).not.toBeInTheDocument();
+	},
+};
+
+const searchListSpy = fn();
+export const SearchAcrossFolders: Story = {
+	name: "ADM-MED-7 검색어로 하위 폴더까지 전체 미디어에서 파일을 찾는다",
+	render: () => {
+		resetMediaPrefs();
+		searchListSpy.mockReset();
+		const client = createStoryClient(() => ({
+			folders: [makeMediaFolder("f-docs", "문서")],
+			media: [
+				makeMedia("m-root", "root.png", { folderId: null }),
+				makeMedia("m-guide", "guide.pdf", { folderId: "f-docs", mime: "application/pdf", width: null, height: null }),
+			],
+		}));
+		const origList = client.media.list;
+		client.media.list = async (input) => {
+			searchListSpy(input);
+			return origList(input);
+		};
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("link", { name: "root.png" });
+		const searchbox = canvas.getByRole("searchbox");
+		await userEvent.type(searchbox, "guide{Enter}");
+		await waitFor(() => {
+			const calls = searchListSpy.mock.calls.map(([arg]) => arg as MediaListInput);
+			const matched = calls.find((arg) => arg.search === "guide");
+			// ADM-MED-7.1
+			expect(matched).toBeDefined();
+			// ADM-MED-7.1
+			expect("folder_id" in (matched ?? {})).toBe(false);
+		});
+		await waitFor(() => {
+			// ADM-MED-7.2
+			expect(canvas.getByRole("link", { name: "guide.pdf" })).toBeInTheDocument();
+			// ADM-MED-7.2
+			expect(canvas.queryByRole("link", { name: "문서" })).not.toBeInTheDocument();
+		});
+	},
+};
+
+const sortListSpy = fn();
+export const SortFiles: Story = {
+	name: "ADM-MED-8 정렬 기준을 바꾸면 선택한 기준으로 파일 목록을 다시 불러온다",
+	render: () => {
+		resetMediaPrefs();
+		sortListSpy.mockReset();
+		const client = createStoryClient(() => ({
+			media: [
+				makeMedia("m-small", "small.png", { size: 1000, hoursAgo: 1 }),
+				makeMedia("m-big", "big.png", { size: 500_000, hoursAgo: 10 }),
+				makeMedia("m-mid", "mid.png", { size: 50_000, hoursAgo: 5 }),
+			],
+		}));
+		const origList = client.media.list;
+		client.media.list = async (input) => {
+			sortListSpy(input);
+			return origList(input);
+		};
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("link", { name: "big.png" });
+		await userEvent.click(canvas.getByRole("button", { name: "정렬 기준" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "크기 · 큰 순" }));
+		await waitForMenuClosed();
+		await waitFor(() => {
+			// ADM-MED-8.1
+			expect(sortListSpy).toHaveBeenCalledWith(expect.objectContaining({ sort: "size", order: "desc" }));
+		});
+		// ADM-MED-8.2
+		expect(canvas.getByRole("button", { name: "정렬 기준" })).toHaveTextContent("크기 · 큰 순");
+	},
+};
+
+export const PaginationAndViewPrefs: Story = {
+	name: "ADM-MED-9 페이지 이동·페이지 크기 변경과 그리드/목록 보기 전환을 브라우저에 기억한다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({
+			folders: [makeMediaFolder("f-cover", "표지")],
+			media: Array.from({ length: 30 }, (_, index) =>
+				makeMedia(`m-${index + 1}`, `file-${String(index + 1).padStart(2, "0")}.png`, { hoursAgo: index + 1 }),
+			),
+		}));
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("1–24 / 30개");
+		await userEvent.click(canvas.getByRole("button", { name: "다음 쪽" }));
+		await waitFor(() => {
+			// ADM-MED-9.1
+			expect(canvas.getByText("25–30 / 30개")).toBeInTheDocument();
+			// ADM-MED-9.1
+			expect(canvas.queryByRole("link", { name: "표지" })).not.toBeInTheDocument();
+		});
+		await userEvent.click(canvas.getByRole("button", { name: "페이지당 파일 수" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "48개씩" }));
+		await waitForMenuClosed();
+		await waitFor(() => {
+			// ADM-MED-9.2
+			expect(canvas.getByText("1–30 / 30개")).toBeInTheDocument();
+			// ADM-MED-9.2
+			expect(JSON.parse(localStorage.getItem("monti.admin.mediaView") ?? "{}")).toMatchObject({ pageSize: 48 });
+		});
+		await userEvent.click(canvas.getByRole("radio", { name: "목록으로 보기" }));
+		await waitFor(() => {
+			// ADM-MED-9.3
+			expect(canvas.getByRole("table")).toBeInTheDocument();
+			// ADM-MED-9.3
+			expect(JSON.parse(localStorage.getItem("monti.admin.mediaView") ?? "{}")).toMatchObject({ view: "list" });
+		});
+	},
+};
+
+const uploadStartSpy = fn();
+const uploadTransferSpy = fn();
+const uploadCreateSpy = fn();
+export const UploadButtonAndDrop: Story = {
+	name: "ADM-MED-10 올리기 버튼과 파일 드롭으로 현재 폴더에 새 파일을 업로드한다",
+	render: () => {
+		resetMediaPrefs();
+		uploadStartSpy.mockReset();
+		uploadTransferSpy.mockReset();
+		uploadCreateSpy.mockReset();
+		const client = createStoryClient(() => ({
+			folders: [makeMediaFolder("f-cover", "표지")],
+			media: [makeMedia("m-existing", "old.png", { folderId: "f-cover" })],
+		}));
+		const origStart = client.media.startUpload;
+		client.media.startUpload = async (input) => {
+			uploadStartSpy(input);
+			return origStart(input);
+		};
+		const origCreate = client.media.create;
+		client.media.create = async (input) => {
+			uploadCreateSpy(input);
+			return origCreate(input);
+		};
+		const transport: UploadTransport = async (ticket, file) => {
+			uploadTransferSpy(ticket.key, file.name);
+		};
+		return <MediaStoryHarness client={client} initialFolder="f-cover" uploadTransport={transport} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("link", { name: "old.png" });
+		const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"][aria-label="올리기"]');
+		if (!fileInput) throw new Error("upload input missing");
+		await userEvent.upload(fileInput, makeRealPngFile("hero.png"));
+		await waitFor(() => {
+			// ADM-MED-10.1
+			expect(uploadStartSpy).toHaveBeenCalledWith(expect.objectContaining({ mime_type: "image/png" }));
+			// ADM-MED-10.1
+			expect(uploadTransferSpy).toHaveBeenCalledWith(expect.any(String), "hero.png");
+			const transferredKey = uploadTransferSpy.mock.calls[0]?.[0];
+			// ADM-MED-10.1
+			expect(uploadCreateSpy).toHaveBeenCalledWith(
+				expect.objectContaining({
+					key: transferredKey,
+					folder_id: "f-cover",
+					filename: "hero.png",
+					width: 1,
+					height: 1,
+				}),
+			);
+		});
+		await canvas.findByRole("link", { name: "hero.png" });
+		await waitFor(() => {
+			if (canvas.getByRole("button", { name: "올리기" }).hasAttribute("disabled")) throw new Error("still uploading");
+		});
+		const dropZone = canvasElement.querySelector<HTMLElement>('[data-slot="media-drop-zone"]');
+		if (!dropZone) throw new Error("drop zone missing");
+		const pdfFile = new File(["pdf-bytes"], "spec.pdf", { type: "application/pdf" });
+		const dt = new DataTransfer();
+		dt.items.add(pdfFile);
+		const dropEvent = new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt });
+		fireEvent(dropZone, dropEvent);
+		await waitFor(() => {
+			// ADM-MED-10.2
+			expect(canvas.getByRole("link", { name: "hero.png" })).toBeInTheDocument();
+			// ADM-MED-10.2
+			expect(canvas.getByRole("link", { name: "spec.pdf" })).toBeInTheDocument();
+		});
+	},
+};
+
+const openEntrySpy = fn();
+export const DetailPanelAndUses: Story = {
+	name: "ADM-MED-11 파일을 클릭하면 오른쪽 상세 패널에 미리보기·정보·쓰는 곳을 보여 주고 쓰는 글로 이동한다",
+	render: () => {
+		resetMediaPrefs();
+		openEntrySpy.mockReset();
+		const client = createStoryClient(() => ({
+			entries: [makePostEntry("e-1", "블로그 소개")],
+			media: [
+				makeMedia("m-hero", "hero.png", {
+					mime: "image/png",
+					size: 27_648,
+					width: 1600,
+					height: 900,
+					uses: [
+						{ source_kind: "entry", source_id: "e-1", field_path: "cover" },
+						{ source_kind: "entry", source_id: "e-1", field_path: "body[0]" },
+						{ source_kind: "template", source_id: "tpl-1", field_path: "body[0]" },
+					],
+				}),
+			],
+		}));
+		return <MediaStoryHarness client={client} onOpenEntry={openEntrySpy} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(await canvas.findByRole("link", { name: "hero.png" }));
+		const panel = await waitFor(() => {
+			const el = canvasElement.querySelector<HTMLElement>('[data-slot="floating-panel"]');
+			if (!el) throw new Error("panel not open");
+			return el;
+		});
+		const inPanel = within(panel);
+		// ADM-MED-11.1
+		expect(inPanel.getByRole("img", { name: "hero.png" })).toBeInTheDocument();
+		// ADM-MED-11.2
+		expect(inPanel.getByText("PNG 이미지")).toBeInTheDocument();
+		// ADM-MED-11.2
+		expect(inPanel.getByText(/1600×900/)).toBeInTheDocument();
+		await waitFor(() => {
+			// ADM-MED-11.3
+			expect(inPanel.getByText("2")).toBeInTheDocument();
+			// ADM-MED-11.3
+			expect(inPanel.getByRole("link", { name: "블로그 소개" })).toBeInTheDocument();
+			// ADM-MED-11.3
+			expect(inPanel.getByText("템플릿")).toBeInTheDocument();
+		});
+		await userEvent.click(inPanel.getByRole("link", { name: "블로그 소개" }));
+		await userEvent.click(inPanel.getByRole("button", { name: "파일 상세 닫기" }));
+		await waitFor(() => {
+			// ADM-MED-11.4
+			expect(openEntrySpy).toHaveBeenCalledWith({ collection: "posts", id: "e-1", locale: "ko" });
+			// ADM-MED-11.4
+			expect(canvasElement.querySelector('[data-slot="floating-panel"]')).toBeNull();
+		});
+	},
+};
+
+const renameFileSpy = fn();
+export const InlineRenamePreservesExt: Story = {
+	name: "ADM-MED-12 상세 패널에서 확장자를 유지한 채 파일 이름을 바꾼다",
+	render: () => {
+		resetMediaPrefs();
+		renameFileSpy.mockReset();
+		const client = createStoryClient(() => ({
+			media: [makeMedia("m-hero", "hero.png")],
+		}));
+		spyMediaUpdate(client, renameFileSpy);
+		return <MediaStoryHarness client={client} initialFile="m-hero" />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const input = await canvas.findByRole("textbox", { name: "이름" });
+		await userEvent.clear(input);
+		await userEvent.type(input, "cover{Enter}");
+		await waitFor(() => {
+			// ADM-MED-12.1
+			expect(canvasElement.querySelector('[data-slot="media-filename-ext"]')).toHaveTextContent(".png");
+			// ADM-MED-12.1
+			expect(renameFileSpy).toHaveBeenCalledWith({ id: "m-hero", filename: "cover.png" });
+		});
+		await waitFor(() => {
+			// ADM-MED-12.2
+			expect(canvas.getByRole("heading", { name: "cover.png" })).toBeInTheDocument();
+			// ADM-MED-12.2
+			expect(canvas.getByRole("link", { name: "cover.png" })).toBeInTheDocument();
+		});
+	},
+};
+
+const moveFileSpy = fn();
+export const MoveFileFromDetailPanel: Story = {
+	name: "ADM-MED-13 상세 패널에서 파일을 다른 폴더로 옮긴다",
+	render: () => {
+		resetMediaPrefs();
+		moveFileSpy.mockReset();
+		const client = createStoryClient(() => ({
+			folders: [makeMediaFolder("f-cover", "표지")],
+			media: [makeMedia("m-hero", "hero.png", { folderId: null })],
+		}));
+		const origUpdate = client.media.update;
+		client.media.update = async (input) => {
+			moveFileSpy(input);
+			return origUpdate(input);
+		};
+		return <MediaStoryHarness client={client} initialFile="m-hero" />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(await canvas.findByRole("button", { name: "폴더" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "표지" }));
+		await waitForMenuClosed();
+		await waitFor(() => {
+			// ADM-MED-13.1
+			expect(moveFileSpy).toHaveBeenCalledWith({ id: "m-hero", folder_id: "f-cover" });
+		});
+		await waitFor(() => {
+			// ADM-MED-13.2
+			expect(canvas.queryByRole("link", { name: "hero.png" })).not.toBeInTheDocument();
+			// ADM-MED-13.2
+			expect(canvas.getByRole("button", { name: "폴더" })).toHaveTextContent("표지");
+		});
+	},
+};
+
+const replaceTransferSpy = fn();
+const replaceUpdateSpy = fn();
+export const ReplaceFileFromPanelMenu: Story = {
+	name: "ADM-MED-14 상세 패널의 더보기 메뉴에서 파일을 새 파일로 교체한다",
+	render: () => {
+		resetMediaPrefs();
+		replaceTransferSpy.mockReset();
+		replaceUpdateSpy.mockReset();
+		const client = createStoryClient(() => ({
+			media: [makeMedia("m-hero", "hero.png")],
+		}));
+		spyMediaUpdate(client, replaceUpdateSpy);
+		const transport: UploadTransport = async (ticket, file) => {
+			replaceTransferSpy(ticket.key, file.name);
+		};
+		return <MediaStoryHarness client={client} initialFile="m-hero" uploadTransport={transport} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("heading", { name: "hero.png" });
+		const replaceInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"][aria-label="파일 교체"]');
+		if (!replaceInput) throw new Error("replace input missing");
+		await userEvent.upload(replaceInput, makeRealPngFile("hero-v2.png"));
+		await waitFor(() => {
+			// ADM-MED-14.1
+			expect(replaceTransferSpy).toHaveBeenCalledWith(expect.any(String), "hero-v2.png");
+			const transferredKey = replaceTransferSpy.mock.calls[0]?.[0];
+			// ADM-MED-14.1
+			expect(replaceUpdateSpy).toHaveBeenCalledWith(
+				expect.objectContaining({ id: "m-hero", key: transferredKey, filename: "hero-v2.png", width: 1, height: 1 }),
+			);
+		});
+		await waitFor(() => {
+			// ADM-MED-14.2
+			expect(canvas.getByRole("status")).toHaveTextContent("파일을 교체했어요");
+			// ADM-MED-14.2
+			expect(canvas.getByRole("heading", { name: "hero-v2.png" })).toBeInTheDocument();
+		});
+	},
+};
+
+const bulkMoveSpy = fn();
+const bulkTrashSpy = fn();
+export const BulkMoveAndTrash: Story = {
+	name: "ADM-MED-15 여러 파일을 골라 하단 일괄 작업 바로 폴더 이동과 휴지통 이동을 실행한다",
+	render: () => {
+		resetMediaPrefs();
+		bulkMoveSpy.mockReset();
+		bulkTrashSpy.mockReset();
+		const client = createStoryClient(() => ({
+			folders: [makeMediaFolder("f-cover", "표지")],
+			media: [makeMedia("m-1", "a.png"), makeMedia("m-2", "b.png")],
+		}));
+		const origUpdate = client.media.update;
+		client.media.update = async (input) => {
+			bulkMoveSpy(input);
+			return origUpdate(input);
+		};
+		const origTrash = client.trash.move;
+		client.trash.move = async (input) => {
+			bulkTrashSpy(input);
+			return origTrash(input);
+		};
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(await canvas.findByRole("checkbox", { name: "a.png 고르기" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "b.png 고르기" }));
+		// ADM-MED-15.1
+		expect(canvas.getByText("2개 선택")).toBeInTheDocument();
+		const toolbar = canvas.getByRole("toolbar", { name: "일괄 작업" });
+		await userEvent.click(within(toolbar).getByRole("button", { name: "폴더로 옮기기" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "표지" }));
+		await waitForMenuClosed();
+		await waitFor(() => {
+			// ADM-MED-15.2
+			expect(bulkMoveSpy).toHaveBeenCalledWith({ ids: ["m-1", "m-2"], folder_id: "f-cover" });
+			// ADM-MED-15.2
+			expect(canvas.queryByRole("toolbar", { name: "일괄 작업" })).not.toBeInTheDocument();
+		});
+		await userEvent.click(canvas.getByRole("link", { name: "표지" }));
+		await userEvent.click(await canvas.findByRole("checkbox", { name: "a.png 고르기" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "b.png 고르기" }));
+		const toolbar2 = canvas.getByRole("toolbar", { name: "일괄 작업" });
+		await userEvent.click(within(toolbar2).getByRole("button", { name: "휴지통으로" }));
+		await waitFor(() => {
+			// ADM-MED-15.3
+			expect(bulkTrashSpy).toHaveBeenCalledWith({ id: "m-1" });
+			// ADM-MED-15.3
+			expect(bulkTrashSpy).toHaveBeenCalledWith({ id: "m-2" });
+			// ADM-MED-15.3
+			expect(canvas.queryByRole("link", { name: "a.png" })).not.toBeInTheDocument();
+		});
+	},
+};
+
+const trashFileSpy = fn();
+const restoreFileSpy = fn();
+export const TrashUnusedVsUsed: Story = {
+	name: "ADM-MED-16 파일 휴지통 이동 시 쓰는 곳 유무에 따라 즉시 이동·되돌리기와 확인 대화창을 구분한다",
+	render: () => {
+		resetMediaPrefs();
+		trashFileSpy.mockReset();
+		restoreFileSpy.mockReset();
+		const client = createStoryClient(() => ({
+			entries: [makePostEntry("e-1", "사용 중인 글")],
+			media: [
+				makeMedia("m-unused", "미사용 파일.png", { uses: [] }),
+				makeMedia("m-used", "사용 중 파일.png", {
+					uses: [{ source_kind: "entry", source_id: "e-1", field_path: "cover" }],
+				}),
+			],
+		}));
+		const origTrash = client.trash.move;
+		client.trash.move = async (input) => {
+			trashFileSpy(input);
+			return origTrash(input);
+		};
+		const origRestore = client.trash.restore;
+		client.trash.restore = async (input) => {
+			restoreFileSpy(input);
+			return origRestore(input);
+		};
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("link", { name: "미사용 파일.png" });
+		await userEvent.click(canvas.getByRole("button", { name: "미사용 파일.png 더보기" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "휴지통으로" }));
+		await waitFor(() => {
+			// ADM-MED-16.1
+			expect(trashFileSpy).toHaveBeenCalledWith({ id: "m-unused" });
+			// ADM-MED-16.1
+			expect(canvas.queryByRole("link", { name: "미사용 파일.png" })).not.toBeInTheDocument();
+		});
+		await userEvent.click(await canvas.findByRole("button", { name: "되돌리기" }));
+		await waitFor(() => {
+			// ADM-MED-16.2
+			expect(restoreFileSpy).toHaveBeenCalledWith({ id: "m-unused" });
+			// ADM-MED-16.2
+			expect(canvas.getByRole("link", { name: "미사용 파일.png" })).toBeInTheDocument();
+		});
+		await userEvent.click(canvas.getByRole("link", { name: "사용 중 파일.png" }));
+		const panel = await waitFor(() => {
+			const el = canvasElement.querySelector<HTMLElement>('[data-slot="floating-panel"]');
+			if (!el) throw new Error("panel missing");
+			return el;
+		});
+		await userEvent.click(within(panel).getByRole("button", { name: "더보기" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "휴지통으로" }));
+		const dialog = await within(document.body).findByRole("alertdialog");
+		await userEvent.click(within(dialog).getByRole("button", { name: "휴지통으로" }));
+		await waitFor(() => {
+			// ADM-MED-16.3
+			expect(trashFileSpy).toHaveBeenCalledWith({ id: "m-used" });
+			// ADM-MED-16.3
+			expect(canvas.queryByRole("link", { name: "사용 중 파일.png" })).not.toBeInTheDocument();
+			// ADM-MED-16.3
+			expect(canvasElement.querySelector('[data-slot="floating-panel"]')).toBeNull();
+		});
+	},
+};
+
+export const EmptyLibrary: Story = {
+	name: "ADM-MED-17 파일과 폴더가 모두 없으면 빈 화면 안내와 올리기 버튼을 보여 준다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({ folders: [], media: [] }));
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await waitFor(() => {
+			// ADM-MED-17.1
+			expect(canvas.getByText("아직 파일이 없습니다")).toBeInTheDocument();
+			// ADM-MED-17.1
+			expect(canvas.getAllByRole("button", { name: "올리기" }).length).toBeGreaterThanOrEqual(2);
+		});
+	},
+};
+
+export const NoSearchMatchAndReset: Story = {
+	name: "ADM-MED-18 검색이나 필터 결과가 없으면 결과 없음 안내를 보여 주고 필터 지우기로 복구한다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({
+			media: [makeMedia("m-1", "hero.png"), makeMedia("m-2", "banner.png")],
+		}));
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("link", { name: "hero.png" });
+		await userEvent.type(canvas.getByRole("searchbox"), "없는파일명{Enter}");
+		await waitFor(() => {
+			// ADM-MED-18.1
+			expect(canvas.getByText("맞는 파일이 없습니다")).toBeInTheDocument();
+			// ADM-MED-18.1
+			expect(canvas.getByRole("button", { name: "필터 지우기" })).toBeInTheDocument();
+		});
+		await userEvent.click(canvas.getByRole("button", { name: "필터 지우기" }));
+		await waitFor(() => {
+			// ADM-MED-18.2
+			expect(canvas.getByRole("link", { name: "hero.png" })).toBeInTheDocument();
+		});
+	},
+};
+
+export const LoadingState: Story = {
+	name: "ADM-MED-19 목록을 불러오는 동안 로딩 표시를 보여 준다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({ media: [makeMedia("m-1", "hero.png")] }), { delayMs: 400 });
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		// ADM-MED-19.1
+		expect(canvas.getByText("불러오는 중…")).toBeInTheDocument();
+		// ADM-MED-19.1
+		expect(canvas.queryByText("아직 파일이 없습니다")).not.toBeInTheDocument();
+	},
+};
+
+export const LoadErrorAndRetry: Story = {
+	name: "ADM-MED-20 목록 조회가 실패하면 오류 안내를 보여 주고 다시 시도로 복구한다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({ media: [makeMedia("m-1", "hero.png")] }));
+		let failedOnce = false;
+		const origList = client.media.list;
+		client.media.list = async (input) => {
+			if (!failedOnce) {
+				failedOnce = true;
+				throw new AdminClientError("INTERNAL_ERROR", "목록 조회 실패");
+			}
+			return origList(input);
+		};
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await waitFor(() => {
+			// ADM-MED-20.1
+			expect(canvas.getByText("미디어를 불러오지 못했습니다")).toBeInTheDocument();
+			// ADM-MED-20.1
+			expect(canvas.getByRole("button", { name: "다시 시도" })).toBeInTheDocument();
+		});
+		await userEvent.click(canvas.getByRole("button", { name: "다시 시도" }));
+		await waitFor(() => {
+			// ADM-MED-20.2
+			expect(canvas.getByRole("link", { name: "hero.png" })).toBeInTheDocument();
+		});
+	},
+};
+
+const missingFolderSpy = fn();
+export const MissingFolderFallback: Story = {
+	name: "ADM-MED-21 존재하지 않는 폴더 주소로 열면 최상위로 돌아간다",
+	render: () => {
+		resetMediaPrefs();
+		missingFolderSpy.mockReset();
+		const client = createStoryClient(() => ({
+			folders: [makeMediaFolder("f-cover", "표지")],
+			media: [makeMedia("m-1", "hero.png")],
+		}));
+		return <MediaStoryHarness client={client} initialFolder="gone-folder" onSearchChangeSpy={missingFolderSpy} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await waitFor(() => {
+			// ADM-MED-21.1
+			expect(missingFolderSpy).toHaveBeenCalledWith({ folder: undefined, file: undefined });
+			// ADM-MED-21.1
+			expect(canvas.getByRole("link", { name: "hero.png" })).toBeInTheDocument();
+		});
+	},
+};
+
+const missingFileSpy = fn();
+export const MissingFileFallback: Story = {
+	name: "ADM-MED-22 존재하지 않는 파일 주소로 열면 상세 패널이 깨지지 않고 닫힌다",
+	render: () => {
+		resetMediaPrefs();
+		missingFileSpy.mockReset();
+		const client = createStoryClient(() => ({ media: [makeMedia("m-1", "hero.png")] }));
+		return <MediaStoryHarness client={client} initialFile="gone-file" onSearchChangeSpy={missingFileSpy} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await waitFor(() => {
+			// ADM-MED-22.1
+			expect(missingFileSpy).toHaveBeenCalledWith({ folder: undefined, file: undefined });
+			// ADM-MED-22.1
+			expect(canvasElement.querySelector('[data-slot="floating-panel"]')).toBeNull();
+			// ADM-MED-22.1
+			expect(canvas.getByRole("link", { name: "hero.png" })).toBeInTheDocument();
+		});
+	},
+};
+
+export const PartialUploadFailure: Story = {
+	name: "ADM-MED-23 다건 업로드 중 전송이나 등록이 일부 실패해도 실패 파일명을 알리고 성공한 파일은 남긴다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({ media: [makeMedia("m-old", "old.png")] }));
+		const partialTransport: UploadTransport = async (_ticket, file) => {
+			if (file.name === "bad.png") throw new Error("transfer failed");
+		};
+		return <MediaStoryHarness client={client} uploadTransport={partialTransport} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("link", { name: "old.png" });
+		const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"][aria-label="올리기"]');
+		if (!fileInput) throw new Error("upload input missing");
+		await userEvent.upload(fileInput, [
+			new File(["ok"], "ok.png", { type: "image/png" }),
+			new File(["bad"], "bad.png", { type: "image/png" }),
+		]);
+		await waitFor(() => {
+			// ADM-MED-23.1
+			expect(canvas.getByRole("status")).toHaveTextContent("bad.png");
+		});
+		await waitFor(() => {
+			// ADM-MED-23.2
+			expect(canvas.getByRole("link", { name: "ok.png" })).toBeInTheDocument();
+		});
+	},
+};
+
+const blankRenameSpy = fn();
+export const BlankFilenameReverts: Story = {
+	name: "ADM-MED-24 상세 패널에서 공백 파일명은 서버에 보내지 않고 원래 이름으로 되돌린다",
+	render: () => {
+		resetMediaPrefs();
+		blankRenameSpy.mockReset();
+		const client = createStoryClient(() => ({ media: [makeMedia("m-hero", "hero.png")] }));
+		spyMediaUpdate(client, blankRenameSpy);
+		return <MediaStoryHarness client={client} initialFile="m-hero" />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const input = await canvas.findByRole("textbox", { name: "이름" });
+		await userEvent.clear(input);
+		await userEvent.type(input, "   {Enter}");
+		await waitFor(() => {
+			// ADM-MED-24.1
+			expect(blankRenameSpy).not.toHaveBeenCalled();
+			// ADM-MED-24.1
+			expect(input).toHaveValue("hero");
+		});
+	},
+};
+
+const invalidFolderCreateSpy = fn();
+export const FolderValidationAndConflict: Story = {
+	name: "ADM-MED-25 공백 폴더명은 거절하고 중복 폴더명 충돌 시 오류를 알리며 입력을 유지한다",
+	render: () => {
+		resetMediaPrefs();
+		invalidFolderCreateSpy.mockReset();
+		const client = createStoryClient(() => ({
+			folders: [makeMediaFolder("f-cover", "표지")],
+			media: [makeMedia("m-1", "hero.png")],
+		}));
+		spyFolderCreate(client, invalidFolderCreateSpy);
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("link", { name: "hero.png" });
+		const input = await openNewFolderDialog(canvasElement);
+		await userEvent.type(input, "   ");
+		await userEvent.click(within(document.body).getByRole("button", { name: "만들기" }));
+		// ADM-MED-25.1
+		expect(invalidFolderCreateSpy).not.toHaveBeenCalled();
+		// ADM-MED-25.1
+		expect(within(document.body).getByText("폴더 이름을 입력해 주세요.")).toBeInTheDocument();
+		await userEvent.clear(input);
+		await userEvent.type(input, "표지");
+		await userEvent.click(within(document.body).getByRole("button", { name: "만들기" }));
+		await waitFor(() => {
+			// ADM-MED-25.2
+			expect(within(document.body).getByText("같은 이름의 폴더가 이미 있습니다.")).toBeInTheDocument();
+			// ADM-MED-25.2
+			expect(input).toHaveValue("표지");
+		});
+	},
+};
+
+const slowCreateSpy = fn();
+export const PreventDuplicateWriteClicks: Story = {
+	name: "ADM-MED-26 쓰기 요청 진행 중에는 중복 클릭을 차단한다",
+	render: () => {
+		resetMediaPrefs();
+		slowCreateSpy.mockReset();
+		const client = createStoryClient(() => ({ media: [makeMedia("m-1", "hero.png")] }));
+		spyFolderCreate(client, slowCreateSpy, 180);
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("link", { name: "hero.png" });
+		const input = await openNewFolderDialog(canvasElement);
+		await userEvent.type(input, "새앨범");
+		const submit = within(document.body).getByRole("button", { name: "만들기" });
+		fireEvent.click(submit);
+		fireEvent.click(submit);
+		await waitFor(() => {
+			// ADM-MED-26.1
+			expect(canvas.getByRole("link", { name: "새앨범" })).toBeInTheDocument();
+			// ADM-MED-26.1
+			expect(slowCreateSpy).toHaveBeenCalledTimes(1);
+		});
+	},
+};
+
+export const FolderChangeClearsSelection: Story = {
+	name: "ADM-MED-27 다른 폴더로 이동하면 이전 폴더의 다중 선택이 초기화된다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({
+			folders: [makeMediaFolder("f-cover", "표지")],
+			media: [
+				makeMedia("m-root", "root.png", { folderId: null }),
+				makeMedia("m-cover", "cover.png", { folderId: "f-cover" }),
+			],
+		}));
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(await canvas.findByRole("checkbox", { name: "root.png 고르기" }));
+		await canvas.findByRole("toolbar", { name: "일괄 작업" });
+		await userEvent.click(canvas.getByRole("link", { name: "표지" }));
+		await waitFor(() => {
+			// ADM-MED-27.1
+			expect(canvas.getByRole("link", { name: "cover.png" })).toBeInTheDocument();
+			// ADM-MED-27.1
+			expect(canvas.queryByRole("toolbar", { name: "일괄 작업" })).not.toBeInTheDocument();
+		});
+	},
+};
+
+export const EscapeOrderSelectionThenPanel: Story = {
+	name: "ADM-MED-28 Escape를 누르면 다중 선택 해제 뒤 상세 패널을 순서대로 닫는다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({
+			media: [makeMedia("m-hero", "hero.png")],
+		}));
+		return <MediaStoryHarness client={client} initialFile="m-hero" />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(await canvas.findByRole("checkbox", { name: "hero.png 고르기" }));
+		await canvas.findByRole("toolbar", { name: "일괄 작업" });
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => {
+			// ADM-MED-28.1
+			expect(canvas.queryByRole("toolbar", { name: "일괄 작업" })).not.toBeInTheDocument();
+			// ADM-MED-28.1
+			expect(canvasElement.querySelector('[data-slot="floating-panel"]')).not.toBeNull();
+		});
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => {
+			// ADM-MED-28.2
+			expect(canvasElement.querySelector('[data-slot="floating-panel"]')).toBeNull();
+		});
+	},
+};
+
+const escapeCancelRenameSpy = fn();
+export const RegressionEscapeCancelsRename: Story = {
+	name: "회귀: 상세 패널 파일명 입력에서 Escape를 누르면 저장하지 않고 원래 이름으로 되돌린다",
+	render: () => {
+		resetMediaPrefs();
+		escapeCancelRenameSpy.mockReset();
+		const client = createStoryClient(() => ({ media: [makeMedia("m-hero", "hero.png")] }));
+		spyMediaUpdate(client, escapeCancelRenameSpy);
+		return <MediaStoryHarness client={client} initialFile="m-hero" />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const input = await canvas.findByRole("textbox", { name: "이름" });
+		await userEvent.type(input, "-edited{Escape}");
+		await waitFor(() => {
+			expect(input).toHaveValue("hero");
+			expect(escapeCancelRenameSpy).not.toHaveBeenCalled();
+			expect(canvas.getByRole("link", { name: "hero.png" })).toBeInTheDocument();
+		});
+	},
+};

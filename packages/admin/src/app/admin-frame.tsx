@@ -62,7 +62,10 @@ function AdminSidebar({ onToggle }: { onToggle: () => void }) {
 			brand={<MontiEyes size="sm" />}
 			siteName={
 				config.isLoading ? (
-					<span aria-hidden="true" className="inline-block h-4 w-24 rounded-md bg-fill align-middle" />
+					<span
+						aria-hidden="true"
+						className="inline-block h-4 w-24 animate-delayed-reveal rounded-md bg-fill align-middle"
+					/>
 				) : (
 					(config.data?.name ?? "Monti")
 				)
@@ -103,10 +106,10 @@ function AdminSidebar({ onToggle }: { onToggle: () => void }) {
 			<SidebarGroup>
 				{schema.isLoading && collections.length === 0 ? (
 					<>
-						<li aria-hidden="true" className="flex h-8 items-center px-2.5">
+						<li aria-hidden="true" className="flex h-8 animate-delayed-reveal items-center px-2.5">
 							<span className="h-3.5 w-16 rounded-md bg-fill" />
 						</li>
-						<li aria-hidden="true" className="flex h-8 items-center px-2.5">
+						<li aria-hidden="true" className="flex h-8 animate-delayed-reveal items-center px-2.5">
 							<span className="h-3.5 w-12 rounded-md bg-fill" />
 						</li>
 					</>

@@ -20,12 +20,11 @@ export interface SplitButtonProps {
 
 /**
  * 기본 실행과 다른 방법 메뉴를 한 덩어리로 묶은 주요 버튼(`발행하기 | ∨`).
- * 브랜드 시안(editor-brand.html)대로 주홍 그림자는 묶음 전체에 한 번만 드리우고 꺼지면 사라진다.
  */
 export function SplitButton({ children, onClick, menu, menuLabel, size = "lg", disabled }: SplitButtonProps) {
 	const radius = size === "sm" ? "rounded-md" : size === "md" ? "rounded-lg" : "rounded-xl";
 	return (
-		<ButtonGroup className={disabled ? radius : `${radius} shadow-cta [&_[data-slot=button]]:shadow-none`}>
+		<ButtonGroup className={radius}>
 			<Button variant="primary" size={size} onClick={onClick} disabled={disabled}>
 				{children}
 			</Button>

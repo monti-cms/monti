@@ -19,7 +19,7 @@ export function Chip({ children, ai, onRemove, removeLabel = "지우기" }: Chip
 		<span
 			data-slot="chip"
 			data-ai={ai || undefined}
-			className="inline-flex min-h-7 max-w-full items-center gap-1 rounded-md border border-border bg-surface-1 ps-2.5 pe-1.5 text-ink text-type-label data-ai:text-ai-text"
+			className="inline-flex min-h-7 max-w-full items-center gap-1 rounded-md border border-border bg-surface-subtle ps-2.5 pe-1.5 text-ink text-type-label data-ai:text-ai-text"
 		>
 			<span className="min-w-0 break-words">{children}</span>
 			{onRemove ? (

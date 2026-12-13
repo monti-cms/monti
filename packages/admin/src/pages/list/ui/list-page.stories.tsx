@@ -1324,7 +1324,7 @@ export const RegressionDelayedFolderTransitionBlocksStale: Story = {
 	play: async ({ canvas }) => {
 		await canvas.findByRole("link", { name: "루트 전용 글" });
 		await userEvent.click(canvas.getByRole("link", { name: "안내" }));
-		expect(await canvas.findByText("불러오는 중…")).toBeVisible();
+		expect(await canvas.findByText("불러오는 중…")).toBeInTheDocument();
 		expect(canvas.queryByRole("link", { name: "루트 전용 글" })).toBeNull();
 		expect(await canvas.findByRole("link", { name: "안내 전용 글" })).toBeVisible();
 	},

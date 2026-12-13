@@ -260,6 +260,7 @@ function defaultFixtures(): Fixtures {
 	for (const [index, file] of files.slice(0, 4).entries()) {
 		file.uses.push({ source_kind: "entry", source_id: posts[index].id, field_path: "cover" });
 	}
+	files[10].uses.push({ source_kind: "entry", source_id: posts[0].id, field_path: "body[0]" });
 	const publishedSnapshots: Record<string, PublishedSnapshot> = {};
 	for (const post of posts) {
 		if (post.published_at === null) continue;
@@ -353,6 +354,28 @@ function extremeFixtures(): Fixtures {
 		}),
 	);
 	const longName = `${"아주-긴-파일-이름-".repeat(12)}final-final-v2.png`;
+	const extremeMedia = [
+		media(1, longName, "image/png", 48_200_000, 3),
+		media(2, "raw-footage-4k.mov", "video/quicktime", 4_812_000_000, 5),
+		...Array.from({ length: 60 }, (_, index) =>
+			media(index + 3, `photo-${index + 1}.jpg`, "image/jpeg", 300_000 + index * 997, 10 + index),
+		),
+	];
+	// 첫 파일에 긴 제목 글 포함 18건 사용처(글 16 + 템플릿 2), 둘째 파일에 3건을 연결해 extreme 패널 스크롤·말줄임을 검증한다.
+	for (let i = 0; i < 16; i++) {
+		extremeMedia[0].uses.push({
+			source_kind: "entry",
+			source_id: posts[i].id,
+			field_path: i === 0 ? "cover" : "body[0]",
+		});
+	}
+	extremeMedia[0].uses.push(
+		{ source_kind: "template", source_id: idOf(5, 1), field_path: "content" },
+		{ source_kind: "template", source_id: idOf(5, 2), field_path: "content" },
+	);
+	for (let i = 0; i < 3; i++) {
+		extremeMedia[1].uses.push({ source_kind: "entry", source_id: posts[i].id, field_path: "body[1]" });
+	}
 	return {
 		siteName: "아주 긴 이름의 사이트라서 사이드바 머리에서 잘리는 Monti 블로그",
 		siteRules: { voice: "아주 긴 규칙입니다. ".repeat(30), localeInUrl: "always" },
@@ -360,13 +383,7 @@ function extremeFixtures(): Fixtures {
 		schema: schemaOf(EXTREME_LOCALES),
 		entries: [...posts, ...tagEntries("en")],
 		folders,
-		media: [
-			media(1, longName, "image/png", 48_200_000, 3),
-			media(2, "raw-footage-4k.mov", "video/quicktime", 4_812_000_000, 5),
-			...Array.from({ length: 60 }, (_, index) =>
-				media(index + 3, `photo-${index + 1}.jpg`, "image/jpeg", 300_000 + index * 997, 10 + index),
-			),
-		],
+		media: extremeMedia,
 		trash: Array.from({ length: 500 }, (_, index) => ({
 			kind: (["entry", "folder", "media"] as const)[index % 3],
 			id: idOf(7, index + 1),
