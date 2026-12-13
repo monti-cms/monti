@@ -11,12 +11,12 @@ const OVERLAY =
 
 /** 가운데 뜨는 면. */
 const CONTENT =
-	"fixed top-1/2 left-1/2 z-50 flex w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4.5 rounded-3xl sm:max-w-90 border border-border bg-surface-2 p-5 font-sans text-ink shadow-2 outline-none duration-100 data-closed:animate-out data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95";
+	"fixed top-1/2 left-1/2 z-50 flex w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 rounded-2xl sm:max-w-105 border border-border bg-surface-2 p-6 font-sans text-ink shadow-2 outline-none duration-100 data-closed:animate-out data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95";
 
 const HEADER = "flex flex-col gap-1.5";
 const TITLE = "text-type-heading";
 const DESCRIPTION = "text-label text-type-menu";
-const FOOTER = "flex justify-end gap-2";
+const FOOTER = "flex justify-end gap-2 pt-1";
 
 export interface DialogProps {
 	open?: boolean;
