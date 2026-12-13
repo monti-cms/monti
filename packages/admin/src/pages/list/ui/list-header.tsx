@@ -8,7 +8,6 @@ import {
 	PageHeader,
 	SearchInput,
 	SegmentedControl,
-	Tooltip,
 } from "@monti-cms/ui";
 import {
 	Check,
@@ -19,7 +18,6 @@ import {
 	LayoutGrid,
 	List as ListIcon,
 	Plus,
-	Search,
 } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
@@ -40,7 +38,6 @@ export interface ListHeaderProps {
 	view: "list" | "sheet";
 	searchQuery: string;
 	sidebarToggle?: ReactNode;
-	aiLauncher?: ReactNode;
 	onSelectFolder: (folderId: string | null) => void;
 	onSelectLocale: (locale: string) => void;
 	onSelectView: (view: "list" | "sheet") => void;
@@ -48,7 +45,7 @@ export interface ListHeaderProps {
 	onSearchSubmit: (value: string) => void;
 }
 
-/** 컬렉션 목록 상단 헤더: 좌측 제목/폴더 브레드크럼 + 개수, 우측 평면 알약 툴바(폴더 · 언어 · 보기 · `+` · 펼침 검색 · AI). */
+/** 컬렉션 목록 상단 헤더: 좌측 제목/폴더 브레드크럼 + 개수, 우측 40px 스쿼클 툴바(상시 검색 · 폴더 · 언어 · 보기 · 주홍 `+ 새 글`). */
 export function ListHeader({
 	collectionLabel,
 	schemaReady = true,
@@ -62,7 +59,6 @@ export function ListHeader({
 	view,
 	searchQuery,
 	sidebarToggle,
-	aiLauncher,
 	onSelectFolder,
 	onSelectLocale,
 	onSelectView,
@@ -70,12 +66,10 @@ export function ListHeader({
 	onSearchSubmit,
 }: ListHeaderProps) {
 	const m = useMessages();
-	const [searchOpen, setSearchOpen] = useState(searchQuery.length > 0);
 	const [draftQuery, setDraftQuery] = useState(searchQuery);
 
 	useEffect(() => {
 		setDraftQuery(searchQuery);
-		if (searchQuery.length > 0) setSearchOpen(true);
 	}, [searchQuery]);
 
 	const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -92,7 +86,6 @@ export function ListHeader({
 		event.stopPropagation();
 		setDraftQuery("");
 		if (searchQuery.length > 0) onSearchSubmit("");
-		setSearchOpen(false);
 	};
 
 	const isSearchingInFolder = searchQuery.trim().length > 0 && currentFolderId !== null;
@@ -159,14 +152,28 @@ export function ListHeader({
 			title={titleNode}
 			meta={metaNode}
 			actions={
-				<div className="flex items-center gap-1.5">
+				<div className="flex flex-wrap items-center gap-2">
+					<form onSubmit={handleSubmit} onKeyDown={handleSearchKeyDown} className="w-65">
+						<SearchInput
+							size="lg"
+							maxLength={200}
+							value={draftQuery}
+							onValueChange={(next) => {
+								setDraftQuery(next);
+								if (next === "" && searchQuery !== "") onSearchSubmit("");
+							}}
+							placeholder={m.list.searchPlaceholder}
+							aria-label={m.list.search}
+							clearLabel={m.list.searchClose}
+						/>
+					</form>
 					{folders.length > 0 ? (
 						<Menu
 							align="end"
 							trigger={
-								<Button variant="secondary" aria-label={m.list.folderJumpLabel}>
+								<Button variant="secondary" size="lg" aria-label={m.list.folderJumpLabel}>
 									<span className="text-muted">
-										<Icon icon={currentFolder && !isSearchingInFolder ? FolderIcon : FolderRoot} size="sm" />
+										<Icon icon={currentFolder && !isSearchingInFolder ? FolderIcon : FolderRoot} />
 									</span>
 									<span
 										className="max-w-32 truncate"
@@ -174,7 +181,9 @@ export function ListHeader({
 									>
 										{isSearchingInFolder ? m.list.folderRoot : currentFolder ? currentFolder.name : m.list.folderRoot}
 									</span>
-									<Icon icon={ChevronDown} size="sm" />
+									<span className="text-muted">
+										<Icon icon={ChevronDown} size="sm" />
+									</span>
 								</Button>
 							}
 						>
@@ -221,9 +230,11 @@ export function ListHeader({
 						<Menu
 							align="end"
 							trigger={
-								<Button variant="secondary" aria-label={m.list.localeLabel}>
+								<Button variant="secondary" size="lg" aria-label={m.list.localeLabel}>
 									<span>{localeName(selectedLocale, selectedLocale)}</span>
-									<Icon icon={ChevronDown} size="sm" />
+									<span className="text-muted">
+										<Icon icon={ChevronDown} size="sm" />
+									</span>
 								</Button>
 							}
 						>
@@ -241,51 +252,22 @@ export function ListHeader({
 						</Menu>
 					) : null}
 					<SegmentedControl
-						size="md"
+						size="lg"
 						iconOnly
 						aria-label={m.list.viewMode}
 						value={view}
 						onValueChange={(next) => onSelectView(next as "list" | "sheet")}
 						options={[
-							{ value: "list", label: <Icon icon={ListIcon} size="sm" />, ariaLabel: m.list.viewList },
-							{ value: "sheet", label: <Icon icon={LayoutGrid} size="sm" />, ariaLabel: m.list.viewSheet },
+							{ value: "list", label: <Icon icon={ListIcon} />, ariaLabel: m.list.viewList },
+							{ value: "sheet", label: <Icon icon={LayoutGrid} />, ariaLabel: m.list.viewSheet },
 						]}
 					/>
-					<Tooltip label={m.list.create}>
-						<Button variant="secondary" iconOnly aria-label={m.list.create} onClick={onCreateEntry}>
-							<Icon icon={Plus} size="sm" />
-						</Button>
-					</Tooltip>
-					{searchOpen ? (
-						<form onSubmit={handleSubmit} onKeyDown={handleSearchKeyDown} className="w-52">
-							<SearchInput
-								size="md"
-								shape="pill"
-								autoFocus
-								maxLength={200}
-								value={draftQuery}
-								onBlur={() => {
-									if (draftQuery.trim().length === 0 && searchQuery.length === 0) setSearchOpen(false);
-								}}
-								onValueChange={(next) => {
-									setDraftQuery(next);
-									if (next === "" && searchQuery !== "") onSearchSubmit("");
-								}}
-								placeholder={m.list.searchPlaceholder}
-								aria-label={m.list.search}
-								clearLabel={m.list.searchClose}
-							/>
-						</form>
-					) : (
-						<Tooltip label={m.list.search}>
-							<Button variant="secondary" iconOnly aria-label={m.list.search} onClick={() => setSearchOpen(true)}>
-								<Icon icon={Search} size="sm" />
-							</Button>
-						</Tooltip>
-					)}
+					<Button variant="primary" size="lg" onClick={onCreateEntry}>
+						<Icon icon={Plus} />
+						{m.list.create}
+					</Button>
 				</div>
 			}
-			trailing={aiLauncher}
 		/>
 	);
 }

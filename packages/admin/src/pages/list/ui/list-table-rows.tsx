@@ -126,9 +126,11 @@ export function FolderTableRow({
 										event.stopPropagation();
 										if (!suppressClick()) actions.onOpenFolder(folder.id);
 									}}
-									className="inline-flex min-h-6 min-w-6 max-w-full items-center gap-2 rounded-sm font-medium text-ink no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+									className="inline-flex min-h-6 min-w-6 max-w-full items-center gap-2.5 rounded-sm font-semibold text-ink no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
 								>
-									<Icon icon={FolderIcon} size="sm" />
+									<span className="inline-flex h-5.5 w-6.5 shrink-0 items-center justify-center rounded-sm bg-fill text-label">
+										<Icon icon={FolderIcon} size="sm" />
+									</span>
 									<span className="truncate" title={folder.name}>
 										{folder.name}
 									</span>
@@ -229,7 +231,7 @@ export function EntryTableRow({
 													? "inline-flex min-h-6 min-w-6 max-w-full items-center rounded-sm font-normal text-muted no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
 													: isFallback
 														? "inline-flex min-h-6 min-w-6 max-w-full items-center rounded-sm font-normal text-label no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
-														: "inline-flex min-h-6 min-w-6 max-w-full items-center rounded-sm font-medium text-ink no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+														: "inline-flex min-h-6 min-w-6 max-w-full items-center rounded-sm font-semibold text-ink no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
 											}
 										>
 											<span className="truncate" title={displayTitle}>
@@ -237,7 +239,7 @@ export function EntryTableRow({
 											</span>
 										</a>
 										{isFallback ? (
-											<span className="shrink-0 rounded-xs bg-chip px-1.5 py-0.5 font-mono text-muted text-type-caption">
+											<span className="shrink-0 rounded-xs bg-fill px-1.5 py-0.5 font-mono text-muted text-type-caption">
 												{sourceLocale.toUpperCase()}
 											</span>
 										) : null}

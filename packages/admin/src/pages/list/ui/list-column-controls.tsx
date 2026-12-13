@@ -158,7 +158,7 @@ export function ColumnFilterPopover({
 						<span className={activeCount > 0 || isSorted ? "text-ink" : undefined}>{column.label}</span>
 						{isSorted ? <Icon icon={sortOrder === "asc" ? ArrowUp : ArrowDown} size="sm" /> : null}
 						{activeCount > 0 ? (
-							<span className="rounded-full bg-chip px-1.5 font-medium text-ink text-type-caption tabular-nums">
+							<span className="rounded-full bg-fill px-1.5 font-semibold text-ink text-type-caption tabular-nums">
 								{activeCount}
 							</span>
 						) : null}
@@ -199,7 +199,7 @@ export function ColumnFilterPopover({
 							const selected = fieldValues.includes(opt.value);
 							if (column.many) {
 								return (
-									<div key={opt.value} className="flex h-8 items-center rounded-control-sm hover:bg-hover">
+									<div key={opt.value} className="flex h-8.5 items-center rounded-lg hover:bg-hover">
 										<Checkbox
 											fullWidth
 											label={opt.label}
@@ -262,10 +262,7 @@ export function ColumnsSettingsPopover({ ordered, hidden, onToggle, onMove, onRe
 		>
 			<div className="flex flex-col gap-0.5">
 				{ordered.map((col, index) => (
-					<div
-						key={col.key}
-						className="flex h-8 items-center justify-between gap-1 rounded-control-sm pe-1 hover:bg-hover"
-					>
+					<div key={col.key} className="flex h-8.5 items-center justify-between gap-1 rounded-lg pe-1 hover:bg-hover">
 						<Checkbox
 							fullWidth
 							label={col.label}

@@ -42,7 +42,7 @@ export function ListFooterBar({
 					<span>{m.list.range(from, to, total)}</span>
 					<Menu
 						trigger={
-							<Button variant="quiet" size="sm" aria-label={m.list.pageSize}>
+							<Button variant="secondary" size="sm" aria-label={m.list.pageSize}>
 								<span>{m.list.perPage(pageSize)}</span>
 								<Icon icon={ChevronDown} size="sm" />
 							</Button>
@@ -143,7 +143,7 @@ export function ListBulkBar({
 		>
 			<Menu
 				trigger={
-					<Button variant="quiet" size="sm" disabled={pending}>
+					<Button variant="quiet" size="md" disabled={pending}>
 						<span>{m.list.bulk.move}</span>
 						<Icon icon={ChevronDown} size="sm" />
 					</Button>
@@ -176,7 +176,7 @@ export function ListBulkBar({
 			</Menu>
 			<Button
 				variant="quiet"
-				size="sm"
+				size="md"
 				disabled={pending || publishIds.length === 0}
 				onClick={() => onBulkPublish(publishIds)}
 			>
@@ -184,13 +184,14 @@ export function ListBulkBar({
 			</Button>
 			<Button
 				variant="quiet"
-				size="sm"
+				size="md"
 				disabled={pending || unpublishIds.length === 0}
 				onClick={() => onBulkUnpublish(unpublishIds)}
 			>
 				{m.list.bulk.unpublish}
 			</Button>
-			<Button variant="danger" size="sm" disabled={pending} onClick={() => onBulkTrash(allIds, hasPublished)}>
+			<span aria-hidden="true" className="mx-1 h-4.5 w-px bg-border" />
+			<Button variant="danger" size="md" disabled={pending} onClick={() => onBulkTrash(allIds, hasPublished)}>
 				<Icon icon={Trash2} size="sm" />
 				{m.list.bulk.toTrash}
 			</Button>
