@@ -2,10 +2,13 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
 	ArrowDown,
 	BookOpen,
+	Check,
 	ChevronDown,
+	ChevronRight,
 	Ellipsis,
 	Eye,
 	FilePenLine,
+	FileText,
 	Folder,
 	Languages,
 	LayoutGrid,
@@ -18,7 +21,7 @@ import {
 	SquarePen,
 	X,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import {
 	Button,
 	Checkbox,
@@ -30,6 +33,7 @@ import {
 	Input,
 	Menu,
 	MenuItem,
+	MenuSeparator,
 	MontiMotion,
 	Select,
 	SplitButton,
@@ -54,9 +58,9 @@ import { BulkActionBar } from "./bulk-action-bar.tsx";
 import { ChatInput } from "./chat-input.tsx";
 import { EditorTopbar } from "./editor-topbar.tsx";
 import { FloatingPanel } from "./floating-panel.tsx";
-import { InlineDiff } from "./inline-diff.tsx";
 import { MontiLauncher } from "./monti-launcher.tsx";
 import { PageFooter, PageHeader, PageSection, PageShell, WorkspaceShell } from "./page-shell.tsx";
+import { SuggestedText, SuggestionCard, SuggestionDiff, SuggestionMessage } from "./suggestion.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
 // 시안(목록 · 설정 · 편집)을 부품만으로 다시 세운 화면 미리보기. 다홍과 중립색의 실제 균형을 밝은/어두운 테마에서 본다.
@@ -268,7 +272,7 @@ function PostRow({ row, picked, onPick }: { row: Row; picked: boolean; onPick: (
 					</TableCell>
 					<TableCell grow>
 						<span className="flex min-w-0 items-center gap-2">
-							<strong className={muted ? "truncate font-medium text-label" : "truncate font-semibold"}>
+							<strong className={muted ? "truncate font-normal text-label" : "truncate font-medium text-ink"}>
 								{row.title}
 							</strong>
 							{row.fallbackLocale ? (
@@ -276,12 +280,13 @@ function PostRow({ row, picked, onPick }: { row: Row; picked: boolean; onPick: (
 									{row.fallbackLocale}
 								</span>
 							) : null}
-							<span className={`font-mono text-muted text-type-caption ${ON_ROW}`}>{row.slug}</span>
 						</span>
 					</TableCell>
-					<TableCell>{row.tags}</TableCell>
 					<TableCell>
-						<span className="tabular-nums">{row.date}</span>
+						<span className="text-label">{row.tags}</span>
+					</TableCell>
+					<TableCell>
+						<span className="text-muted tabular-nums">{row.date}</span>
 					</TableCell>
 					<TableCell compact>
 						<span className={ON_ROW}>
@@ -312,7 +317,7 @@ function Workspace({ ai, children }: { ai: { open: boolean; close: () => void };
 function DemoAiPanel({ onClose }: { onClose: () => void }) {
 	return (
 		<AiChatPanel
-			title="«API 키 넣기» 요약 다듬기"
+			title="'API 키 넣기' 요약 다듬기"
 			onClose={onClose}
 			onExpand={() => {}}
 			thinking
@@ -364,10 +369,11 @@ function useAi(start: boolean) {
 }
 
 /** 안 A (Finder / Apple Notes 문서 시트형) 폴더 실루엣 타일. */
-function FolderSheetTile({ name, count }: { name: string; count: number }) {
+function FolderSheetTile({ name, count, onOpen }: { name: string; count: number; onOpen: () => void }) {
 	return (
 		<button
 			type="button"
+			onClick={onOpen}
 			className={`group/tile flex cursor-pointer flex-col items-start gap-2 rounded-xl p-1 text-start outline-none transition-colors ${focusRing}`}
 		>
 			<div className="flex aspect-4/3 w-full items-center justify-center rounded-xl bg-hover/60 transition-colors group-hover/tile:bg-hover">
@@ -456,13 +462,85 @@ const LOCALE_LABELS: Record<string, string> = { ko: "한국어", en: "English", 
 /** Monti 헤더 툴바 알약: Button(secondary)과 같은 평면 톤(bg-button · 그림자·테두리 없음). */
 const PILL_SURFACE = "rounded-full bg-button transition-colors";
 
+const DEMO_FOLDERS = [
+	{ id: "news", name: "소식", parent: null, count: 4 },
+	{ id: "guide", name: "안내", parent: null, count: 6 },
+	{ id: "domestic", name: "국내", parent: "guide", count: 2 },
+] as const;
+
+type DemoFolderId = (typeof DEMO_FOLDERS)[number]["id"];
+
+function folderCrumbs(id: DemoFolderId | null) {
+	const list: (typeof DEMO_FOLDERS)[number][] = [];
+	let cur = DEMO_FOLDERS.find((item) => item.id === id);
+	while (cur) {
+		list.unshift(cur);
+		cur = DEMO_FOLDERS.find((item) => item.id === cur?.parent);
+	}
+	return list;
+}
+
+/** 헤더 브레드크럼: 루트는 깔끔한 `글`, 폴더 안에서는 `글 › 안내` (상위 클릭으로 복귀). */
+function FolderBreadcrumbTitle({
+	activeFolder,
+	onSelectFolder,
+}: {
+	activeFolder: DemoFolderId | null;
+	onSelectFolder: (next: DemoFolderId | null) => void;
+}) {
+	const crumbs = folderCrumbs(activeFolder);
+	const current = crumbs[crumbs.length - 1];
+	if (!current) return "글";
+	const ancestors = crumbs.slice(0, -1);
+
+	return (
+		<span className="inline-flex min-w-0 items-center gap-1">
+			<button
+				type="button"
+				onClick={() => onSelectFolder(null)}
+				className={`-ms-1 inline-flex cursor-pointer items-center rounded-md px-1 font-medium text-muted outline-none transition-colors hover:bg-hover hover:text-ink ${focusRing}`}
+			>
+				글
+			</button>
+			{ancestors.map((crumb) => (
+				<span key={crumb.id} className="inline-flex items-center gap-1">
+					<span aria-hidden="true" className="text-muted/60">
+						<Icon icon={ChevronRight} size="sm" />
+					</span>
+					<button
+						type="button"
+						onClick={() => onSelectFolder(crumb.id)}
+						className={`inline-flex cursor-pointer items-center rounded-md px-1 font-medium text-muted outline-none transition-colors hover:bg-hover hover:text-ink ${focusRing}`}
+					>
+						{crumb.name}
+					</button>
+				</span>
+			))}
+			<span aria-hidden="true" className="text-muted/60">
+				<Icon icon={ChevronRight} size="sm" />
+			</span>
+			<span className="truncate text-ink">{current.name}</span>
+		</span>
+	);
+}
+
 function ListScreen() {
 	const ai = useAi(false);
 	const [picked, setPicked] = useState<ReadonlySet<string>>(new Set(PICKED));
 	const [locale, setLocale] = useState("ko");
 	const [view, setView] = useState<"list" | "sheet">("list");
+	const [activeFolder, setActiveFolder] = useState<DemoFolderId | null>(null);
 	const [searchOpen, setSearchOpen] = useState(false);
 	const [query, setQuery] = useState("");
+	const visibleFolders = DEMO_FOLDERS.filter((folder) => folder.parent === activeFolder);
+	const visibleRows =
+		activeFolder === null
+			? ROWS
+			: activeFolder === "news"
+				? ROWS.slice(0, 4)
+				: activeFolder === "guide"
+					? ROWS.slice(4, 10)
+					: ROWS.slice(10, 12);
 	const pick = (slug: string, on: boolean) =>
 		setPicked((prev) => {
 			const next = new Set(prev);
@@ -470,17 +548,48 @@ function ListScreen() {
 			else next.delete(slug);
 			return next;
 		});
-	const all = picked.size === ROWS.length;
+	const selectFolder = (next: DemoFolderId | null) => {
+		setActiveFolder(next);
+		setPicked(new Set());
+	};
+	const all = visibleRows.length > 0 && visibleRows.every((row) => picked.has(row.slug));
 	return (
 		<Workspace ai={ai}>
 			<PageShell
 				sidebar={<DemoSidebar active="posts" />}
 				header={
 					<PageHeader
-						title="글"
-						meta="16편"
+						title={<FolderBreadcrumbTitle activeFolder={activeFolder} onSelectFolder={selectFolder} />}
+						meta={`${visibleRows.length}편`}
 						actions={
 							<div className="flex items-center gap-2">
+								<Menu
+									trigger={
+										<Button variant="secondary" aria-label="폴더 바로 이동">
+											<span className="text-muted">
+												<Icon icon={Folder} size="sm" />
+											</span>
+											{DEMO_FOLDERS.find((folder) => folder.id === activeFolder)?.name ?? "폴더"}
+											<Icon icon={ChevronDown} size="sm" />
+										</Button>
+									}
+								>
+									<MenuItem onClick={() => selectFolder(null)}>
+										<Icon icon={FileText} size="sm" />
+										<span className="flex-1">최상위</span>
+										{activeFolder === null ? <Icon icon={Check} size="sm" /> : null}
+									</MenuItem>
+									<MenuSeparator />
+									{DEMO_FOLDERS.map((folder) => (
+										<MenuItem key={folder.id} onClick={() => selectFolder(folder.id)}>
+											<span className={`flex flex-1 items-center gap-2 ${folder.parent ? "ps-5" : ""}`}>
+												<Icon icon={Folder} size="sm" />
+												<span>{folder.name}</span>
+											</span>
+											{activeFolder === folder.id ? <Icon icon={Check} size="sm" /> : null}
+										</MenuItem>
+									))}
+								</Menu>
 								<Menu
 									trigger={
 										<Button variant="secondary" aria-label="콘텐츠 언어">
@@ -497,7 +606,7 @@ function ListScreen() {
 								</Menu>
 								<fieldset
 									aria-label="보기 방식"
-									className={`m-0 inline-flex h-8 items-center gap-0.5 border-0 p-0.5 ${PILL_SURFACE}`}
+									className={`m-0 inline-flex h-7.5 items-center gap-0.5 border-0 p-0.5 ${PILL_SURFACE}`}
 								>
 									<Tooltip label="목록 보기">
 										<button
@@ -505,7 +614,7 @@ function ListScreen() {
 											aria-label="목록 보기"
 											aria-pressed={view === "list"}
 											onClick={() => setView("list")}
-											className={`inline-flex h-full w-8 cursor-pointer items-center justify-center rounded-full text-label transition-colors hover:text-ink aria-pressed:bg-segment-active aria-pressed:text-ink ${focusRing}`}
+											className={`inline-flex h-full w-7.5 cursor-pointer items-center justify-center rounded-full text-label transition-colors hover:text-ink aria-pressed:bg-segment-active aria-pressed:text-ink ${focusRing}`}
 										>
 											<Icon icon={List} size="sm" />
 										</button>
@@ -516,7 +625,7 @@ function ListScreen() {
 											aria-label="시트 보기"
 											aria-pressed={view === "sheet"}
 											onClick={() => setView("sheet")}
-											className={`inline-flex h-full w-8 cursor-pointer items-center justify-center rounded-full text-label transition-colors hover:text-ink aria-pressed:bg-segment-active aria-pressed:text-ink ${focusRing}`}
+											className={`inline-flex h-full w-7.5 cursor-pointer items-center justify-center rounded-full text-label transition-colors hover:text-ink aria-pressed:bg-segment-active aria-pressed:text-ink ${focusRing}`}
 										>
 											<Icon icon={LayoutGrid} size="sm" />
 										</button>
@@ -524,12 +633,12 @@ function ListScreen() {
 								</fieldset>
 								<Tooltip label="새 글">
 									<Button variant="secondary" iconOnly aria-label="새 글">
-										<Icon icon={Plus} />
+										<Icon icon={Plus} size="sm" />
 									</Button>
 								</Tooltip>
 								{searchOpen || query ? (
 									<div
-										className={`flex h-8 w-52 items-center gap-1.5 ps-3 pe-1.5 text-label focus-within:outline-2 focus-within:outline-focus focus-within:outline-solid focus-within:outline-offset-2 ${PILL_SURFACE}`}
+										className={`flex h-7.5 w-52 items-center gap-1.5 border border-transparent ps-3 pe-1.5 text-label focus-within:border-focus focus-within:bg-surface-1 focus-within:ring-3 focus-within:ring-focus/16 dark:focus-within:ring-focus/24 ${PILL_SURFACE}`}
 									>
 										<Icon icon={Search} size="sm" />
 										<input
@@ -580,7 +689,9 @@ function ListScreen() {
 					<PageFooter
 						start={
 							<>
-								<span>1–16 / 16편</span>
+								<span>
+									1–{visibleRows.length} / {visibleRows.length}편
+								</span>
 								<Button variant="quiet" size="sm">
 									25개씩 <Icon icon={ChevronDown} size="sm" />
 								</Button>
@@ -596,9 +707,15 @@ function ListScreen() {
 			>
 				{view === "sheet" ? (
 					<div className="grid grid-cols-2 gap-x-4 gap-y-6 pt-1 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-						<FolderSheetTile name="소식" count={4} />
-						<FolderSheetTile name="안내" count={4} />
-						{ROWS.map((row) => (
+						{visibleFolders.map((folder) => (
+							<FolderSheetTile
+								key={folder.id}
+								name={folder.name}
+								count={folder.count}
+								onOpen={() => selectFolder(folder.id)}
+							/>
+						))}
+						{visibleRows.map((row) => (
 							<PostSheetTile
 								key={row.slug}
 								row={row}
@@ -616,7 +733,7 @@ function ListScreen() {
 										aria-label="모두 고르기"
 										checked={all}
 										indeterminate={picked.size > 0 && !all}
-										onCheckedChange={(on) => setPicked(new Set(on ? ROWS.map((row) => row.slug) : []))}
+										onCheckedChange={(on) => setPicked(new Set(on ? visibleRows.map((row) => row.slug) : []))}
 									/>
 								</TableHead>
 								<TableHead>
@@ -646,26 +763,32 @@ function ListScreen() {
 							</TableRow>
 						</TableHeader>
 						<TableBody>
-							{["소식", "안내"].map((name) => (
-								<TableRow key={name}>
+							{visibleFolders.map((folder) => (
+								<TableRow key={folder.id}>
 									<TableCell compact />
 									<TableCell />
 									<TableCell colSpan={3}>
-										<strong className="flex items-center gap-2 font-semibold">
-											<Icon icon={Folder} />
-											{name}
-										</strong>
+										<button
+											type="button"
+											onClick={() => selectFolder(folder.id)}
+											className={`flex cursor-pointer items-center gap-2 rounded-sm border-0 bg-transparent p-0 font-medium text-ink outline-none ${focusRing}`}
+										>
+											<span className="text-label">
+												<Icon icon={Folder} />
+											</span>
+											{folder.name}
+										</button>
 									</TableCell>
 									<TableCell compact>
 										<span className={ON_ROW}>
-											<Button variant="quiet" size="sm" iconOnly aria-label={`${name} 폴더 더보기`}>
+											<Button variant="quiet" size="sm" iconOnly aria-label={`${folder.name} 폴더 더보기`}>
 												<Icon icon={Ellipsis} />
 											</Button>
 										</span>
 									</TableCell>
 								</TableRow>
 							))}
-							{ROWS.map((row) => (
+							{visibleRows.map((row) => (
 								<PostRow key={row.slug} row={row} picked={picked.has(row.slug)} onPick={(on) => pick(row.slug, on)} />
 							))}
 						</TableBody>
@@ -778,26 +901,58 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
 	);
 }
 
-/** 가운데 본문 칸: 제목, 문단들, 그리고 지금 열린 글을 고치려는 AI 제안이 본문 곁에 선다. */
+/** 가운데 본문 칸: 제목, 문단들, 그리고 본문 속 AI 제안(`SuggestedText` · `SuggestionCard`). */
 function EditorCanvas() {
-	const [diff, setDiff] = useState<"pending" | "applied" | "rejected">("pending");
+	const leadRef = useRef<HTMLParagraphElement>(null);
+	const [cardOpen, setCardOpen] = useState(false);
+	const [resolved, setResolved] = useState<"pending" | "accepted" | "rejected">("pending");
 	return (
 		<main className="min-w-0 flex-1 overflow-y-auto">
 			<article className="mx-auto flex max-w-170 flex-col gap-5 px-8 py-8 text-type-body leading-relaxed">
 				<h1 className="m-0 font-bold text-type-title">API 키 넣기</h1>
-				<p className="m-0 text-label">
-					관리 화면에서 API 키를 넣는 길을 차근차근 안내한다. 키는 처음 만들 때 한 번만 보인다. 잃어버리면 새로 만든다.
+				<p ref={leadRef} className="m-0 text-label">
+					{resolved === "pending" ? (
+						<SuggestedText
+							number={1}
+							before="관리 화면에서 API 키를 넣는 길을 차근차근 안내한다. 키는 처음 만들 때 한 번만 보인다. 잃어버리면 새로 만든다."
+							text="관리 화면에서 API 키를 넣는 길을 안내한다. 키는 처음 만들 때 한 번만 보인다."
+							active={cardOpen}
+							onOpen={() => setCardOpen(true)}
+						/>
+					) : resolved === "accepted" ? (
+						"관리 화면에서 API 키를 넣는 길을 안내한다. 키는 처음 만들 때 한 번만 보인다."
+					) : (
+						"관리 화면에서 API 키를 넣는 길을 차근차근 안내한다. 키는 처음 만들 때 한 번만 보인다. 잃어버리면 새로 만든다."
+					)}
 				</p>
-				<InlineDiff
-					label="요약"
-					before={
-						"관리 화면에서 API 키를 넣는 길을 차근차근 안내한다.\n키는 처음 만들 때 한 번만 보인다.\n잃어버리면 새로 만든다."
-					}
-					after={"관리 화면에서 API 키를 넣는 길을 안내한다.\n키는 처음 만들 때 한 번만 보인다."}
-					status={diff}
-					onApply={() => setDiff("applied")}
-					onReject={() => setDiff("rejected")}
-				/>
+				<SuggestionCard
+					open={cardOpen && resolved === "pending"}
+					onOpenChange={setCardOpen}
+					anchor={leadRef}
+					index={1}
+					total={1}
+					onPrevious={() => {}}
+					onNext={() => {}}
+					number={1}
+					label="요약 다듬기"
+					onReject={() => {
+						setResolved("rejected");
+						setCardOpen(false);
+					}}
+					onAccept={() => {
+						setResolved("accepted");
+						setCardOpen(false);
+					}}
+					onFollowUp={() => {}}
+				>
+					<SuggestionMessage from="monti" time="방금">
+						<SuggestionDiff
+							before="관리 화면에서 API 키를 넣는 길을 차근차근 안내한다. 키는 처음 만들 때 한 번만 보인다. 잃어버리면 새로 만든다."
+							after="관리 화면에서 API 키를 넣는 길을 안내한다. 키는 처음 만들 때 한 번만 보인다."
+						/>
+						<p className="m-0">두 문장으로 줄여 핵심만 남겼어요.</p>
+					</SuggestionMessage>
+				</SuggestionCard>
 				<h2 className="m-0 text-type-heading">키 만들기</h2>
 				<p className="m-0">
 					설정의 관리자 탭에서 새 키를 만든다. 키 이름은 쓰는 곳을 알아볼 수 있게 짓는다. 만든 키는 이 화면을 닫으면
@@ -835,7 +990,7 @@ function PanelToggle({
 				aria-label={label}
 				aria-pressed={pressed}
 				onClick={onClick}
-				className={`inline-flex size-8 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-button text-label outline-none transition-colors hover:bg-button-hover hover:text-ink aria-pressed:bg-selected aria-pressed:text-ink [&_svg]:size-4 ${focusRing}`}
+				className={`inline-flex size-7.5 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-button text-label outline-none transition-colors hover:bg-button-hover hover:text-ink aria-pressed:bg-selected aria-pressed:text-ink [&_svg]:size-3.5 ${focusRing}`}
 			>
 				{children}
 			</button>
@@ -885,7 +1040,7 @@ function EditorScreen() {
 								</>
 							}
 						/>
-						<div className="flex min-h-0 flex-1 overflow-hidden border-divider border-t">
+						<div className="flex min-h-0 flex-1 overflow-hidden">
 							<EditorCanvas />
 						</div>
 					</div>
@@ -897,38 +1052,23 @@ function EditorScreen() {
 }
 
 const AGENT_STARTERS = [
-	{
-		icon: FilePenLine,
-		title: "새 글 초안 잡기",
-		description: "주제만 던져 주면 개요와 첫 문단을 함께 써 드려요",
-	},
-	{
-		icon: BookOpen,
-		title: "쓰다 만 글 이어 쓰기",
-		description: "초안 목록에서 멈춘 글을 찾아 자연스럽게 다듬어요",
-	},
-	{
-		icon: Languages,
-		title: "미번역 글 정리하기",
-		description: "아직 영문·일문 판이 없는 글을 한꺼번에 옮겨요",
-	},
+	{ icon: FilePenLine, label: "새 글 초안 잡기" },
+	{ icon: BookOpen, label: "쓰다 만 초안 이어 쓰기" },
+	{ icon: Languages, label: "미번역 글 한꺼번에 옮기기" },
 ] as const;
 
 function AgentScreen() {
 	return (
 		<WorkspaceShell>
-			<PageShell sidebar={<DemoSidebar active="agent" />} header={<PageHeader title="새 대화" />}>
-				<div className="mx-auto flex min-h-[calc(100dvh-11rem)] w-full max-w-170 flex-col items-center justify-center gap-6 py-8">
+			<PageShell sidebar={<DemoSidebar active="agent" />} header={<PageHeader title="에이전트" />}>
+				<div className="mx-auto flex min-h-[calc(100dvh-11rem)] w-full max-w-155 flex-col items-center justify-center gap-5 py-8">
 					<div className="flex flex-col items-center gap-2 text-center">
 						<MontiMotion variant="logo" state="idle" size="lg" />
-						<h2 className="m-0 mt-2 text-type-heading">무엇을 함께 작업할까요?</h2>
-						<p className="m-0 text-label text-type-body">
-							글 초안 작성부터 교정 · 번역 · 일괄 정리까지 Monti에게 맡겨 보세요.
-						</p>
+						<h2 className="m-0 mt-1 text-type-heading">무엇을 함께 작업할까요?</h2>
 					</div>
 					<div className="w-full">
 						<ChatInput
-							placeholder="어떤 글을 써 볼까요, 아니면 Monti에게 부탁할까요?"
+							placeholder="Monti에게 부탁하기"
 							onSubmit={() => {}}
 							toolbar={
 								<Button variant="quiet" size="sm" iconOnly aria-label="파일 붙이기">
@@ -937,19 +1077,12 @@ function AgentScreen() {
 							}
 						/>
 					</div>
-					<div className="grid w-full grid-cols-3 gap-3">
+					<div className="flex flex-wrap items-center justify-center gap-2">
 						{AGENT_STARTERS.map((starter) => (
-							<button
-								key={starter.title}
-								type="button"
-								className={`flex cursor-pointer flex-col items-start gap-2 rounded-xl border border-border bg-surface-2 p-4 text-start transition-colors hover:bg-hover ${focusRing}`}
-							>
-								<span className="text-label">
-									<Icon icon={starter.icon} />
-								</span>
-								<strong className="font-semibold text-ink text-type-control">{starter.title}</strong>
-								<span className="text-muted text-type-caption leading-relaxed">{starter.description}</span>
-							</button>
+							<Button key={starter.label} variant="secondary" size="sm">
+								<Icon icon={starter.icon} size="sm" />
+								{starter.label}
+							</Button>
 						))}
 					</div>
 				</div>

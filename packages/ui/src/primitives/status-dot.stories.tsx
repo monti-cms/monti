@@ -19,6 +19,7 @@ export const Statuses: Story = {
 			<StatusDot status="draft" />
 			<StatusDot status="changed" />
 			<StatusDot status="published" />
+			<StatusDot status="untranslated" />
 		</div>
 	),
 };

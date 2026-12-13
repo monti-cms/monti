@@ -1,7 +1,7 @@
 import { Input as InputPrimitive } from "@base-ui/react/input";
 import { cva } from "class-variance-authority";
 import type { ComponentProps } from "react";
-import { cn, focusRing } from "../../lib/utils.ts";
+import { cn, fieldFocus } from "../../lib/utils.ts";
 
 // shadcn/ui(base-nova) input. 테두리 대신 채운 면(field)이고, 높이·모서리는 Button과 같은 단계를 쓴다.
 
@@ -11,7 +11,7 @@ export type FieldSize = "sm" | "md" | "lg";
 export const inputVariants = cva(
 	[
 		"w-full min-w-0 border border-transparent bg-field py-1 text-type-menu text-ink transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:font-medium file:text-ink placeholder:font-normal placeholder:text-muted hover:not-focus-visible:bg-field-hover",
-		focusRing,
+		fieldFocus,
 		"disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:bg-error/10 dark:aria-invalid:bg-error/15 data-ai:text-ai-text",
 	],
 	{

@@ -12,7 +12,51 @@ export interface StatusDotProps {
 	label?: ReactNode;
 }
 
-/** 글의 발행 상태를 점과 같은 의미 색 단어로 알린다. 초안은 중립 원, 미번역은 점선 원, 바뀜은 주황 원, 발행됨은 초록 원. */
+function StatusGlyph({ status }: { status: StatusDotValue }) {
+	if (status === "untranslated") {
+		return (
+			<svg
+				data-slot="status-dot"
+				data-status={status}
+				viewBox="0 0 12 12"
+				className="size-3 shrink-0"
+				aria-hidden="true"
+			>
+				<rect x="2.25" y="5.25" width="7.5" height="1.5" rx="0.75" fill="currentColor" opacity="0.75" />
+			</svg>
+		);
+	}
+	if (status === "draft") {
+		return (
+			<svg
+				data-slot="status-dot"
+				data-status={status}
+				viewBox="0 0 12 12"
+				className="size-3 shrink-0"
+				aria-hidden="true"
+			>
+				<circle
+					cx="6"
+					cy="6"
+					r="4.25"
+					fill="none"
+					stroke="currentColor"
+					strokeOpacity="0.8"
+					strokeWidth="1.4"
+					strokeDasharray="2.2 2.2"
+				/>
+			</svg>
+		);
+	}
+	const fillClass = status === "changed" ? "fill-status-dot-changed" : "fill-status-published";
+	return (
+		<svg data-slot="status-dot" data-status={status} viewBox="0 0 12 12" className="size-3 shrink-0" aria-hidden="true">
+			<circle cx="6" cy="6" r="4" className={fillClass} />
+		</svg>
+	);
+}
+
+/** 글의 발행 상태를 도형과 의미 색으로 알린다. 미번역(가로선) · 초안(점선 빈 원) · 바뀜(주황 원) · 발행됨(에메랄드 원). */
 export function StatusDot({ status, label = EXTENDED_LABELS[status] }: StatusDotProps) {
 	return (
 		<span
@@ -20,12 +64,7 @@ export function StatusDot({ status, label = EXTENDED_LABELS[status] }: StatusDot
 			data-status={status}
 			className="inline-flex items-center gap-1.5 font-medium text-type-chip data-[status=changed]:text-status-changed data-[status=draft]:text-label data-[status=published]:text-status-published data-[status=untranslated]:text-muted"
 		>
-			<span
-				data-slot="status-dot"
-				data-status={status}
-				aria-hidden="true"
-				className="size-1.5 shrink-0 rounded-full data-[status=untranslated]:border data-[status=untranslated]:border-status-dot data-[status=untranslated]:border-dashed data-[status=changed]:bg-status-changed data-[status=draft]:bg-status-dot data-[status=published]:bg-status-published data-[status=untranslated]:bg-transparent"
-			/>
+			<StatusGlyph status={status} />
 			{label}
 		</span>
 	);

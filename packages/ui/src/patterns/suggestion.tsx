@@ -1,8 +1,8 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { ArrowRight, ArrowUp, ChevronDown, ChevronUp, User } from "lucide-react";
 import { type ReactNode, type RefObject, useState } from "react";
-import { AiMark, Button, Icon, MontiEyes } from "../foundation.ts";
-import { focusRing } from "../lib/utils.ts";
+import { Button, Icon, MontiEyes } from "../foundation.ts";
+import { fieldGroupFocus, focusRing } from "../lib/utils.ts";
 
 // AI 제안의 부품들. 본문 속 표시(SuggestedText), 표시를 누르면 뜨는 제안 카드(SuggestionCard),
 // 대화 속 제안 줄(ChatProposal), 입력칸 위의 제안 상자(FieldSuggestion).
@@ -215,7 +215,9 @@ export function SuggestionCard({
 								send();
 							}}
 						>
-							<div className="flex h-9 items-center rounded-xl bg-field ps-3.5 pe-1 transition-colors hover:bg-field-hover has-focus-visible:outline-2 has-focus-visible:outline-focus has-focus-visible:outline-solid has-focus-visible:outline-offset-2">
+							<div
+								className={`flex h-9 items-center rounded-xl border border-transparent bg-field ps-3.5 pe-1 transition-colors hover:not-has-focus-visible:bg-field-hover ${fieldGroupFocus}`}
+							>
 								<input
 									value={draft}
 									onChange={(event) => setDraft(event.target.value)}
@@ -266,13 +268,14 @@ export function ChatProposal({ number, label, description, settled = false, onOp
 			onClick={onOpen}
 			className={`group/proposal flex w-full cursor-pointer items-center gap-3 rounded-xl border border-border bg-surface-0 px-4 py-2.5 text-start transition-colors hover:bg-hover data-settled:bg-surface-1 data-settled:text-muted ${focusRing}`}
 		>
-			<span className="flex-none group-data-settled/proposal:opacity-45">
-				<AiMark />
+			<span
+				aria-hidden="true"
+				className="inline-flex size-5 flex-none items-center justify-center rounded-full bg-brand-soft font-semibold text-ai-text text-type-caption tabular-nums group-data-settled/proposal:opacity-45"
+			>
+				{number}
 			</span>
 			<span className="flex min-w-0 flex-1 flex-col">
-				<span className="truncate font-semibold text-type-body">
-					제안 {number} · {label}
-				</span>
+				<span className="truncate font-medium text-type-menu">{label}</span>
 				<span className="truncate text-label text-type-caption group-data-settled/proposal:text-muted">
 					{description}
 				</span>
@@ -296,7 +299,6 @@ export function FieldSuggestion({ children, onReject, onAccept }: FieldSuggestio
 	return (
 		<div data-slot="field-suggestion" className="flex flex-col gap-1.5 rounded-2xl bg-field px-4 pt-2 pb-3.5">
 			<div className="flex items-center gap-1.5">
-				<AiMark />
 				<span className="font-semibold text-ai-text text-type-menu">제안</span>
 				<div className="ms-auto flex items-center">
 					<Button variant="quiet" size="xs" onClick={onReject}>

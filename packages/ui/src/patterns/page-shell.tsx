@@ -125,10 +125,10 @@ export interface PageHeaderProps {
 export function PageHeader({ beforeTitle, title, meta, leading, actions, trailing }: PageHeaderProps) {
 	return (
 		<header data-slot="page-header" className="flex flex-wrap items-center justify-between gap-4">
-			<div data-slot="page-header-start" className="flex min-w-0 flex-wrap items-center gap-3">
+			<div data-slot="page-header-start" className="flex min-w-0 flex-1 items-center gap-3">
 				{beforeTitle}
 				<h1 data-slot="page-header-title" className="m-0 flex min-w-0 items-baseline gap-2 text-type-title">
-					<span className="truncate">{title}</span>
+					<span className={typeof title === "string" ? "truncate" : "min-w-0 overflow-hidden"}>{title}</span>
 					{meta === undefined ? null : (
 						<span data-slot="page-header-meta" className="shrink-0 font-normal text-muted text-type-body tabular-nums">
 							{meta}

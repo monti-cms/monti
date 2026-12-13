@@ -12,9 +12,9 @@ export type ControlSize = "xs" | "sm" | "md" | "lg";
 /** 버튼 모양. 입력칸 안 버튼처럼 ui 안의 다른 부품도 같은 모양을 쓴다. */
 export const buttonVariants = cva(
 	[
-		"group/button inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 border border-transparent font-semibold whitespace-nowrap transition-all outline-none select-none",
+		"group/button inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 border border-transparent font-medium whitespace-nowrap transition-all outline-none select-none",
 		focusRing,
-		"active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:not-aria-busy:opacity-40 aria-busy:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+		"active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:not-aria-busy:opacity-40 aria-busy:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
 	],
 	{
 		variants: {
@@ -25,10 +25,10 @@ export const buttonVariants = cva(
 				danger: "bg-danger text-on-brand hover:bg-danger-hover aria-expanded:bg-danger-hover",
 			},
 			size: {
-				xs: "h-6 rounded-full px-2.5 text-type-label",
-				sm: "h-7 rounded-full px-3 text-type-chip",
-				md: "h-8 rounded-full px-3.5 text-type-control",
-				lg: "h-9 rounded-full px-4 text-type-body",
+				xs: "relative h-5.5 rounded-full px-2 text-type-caption after:absolute after:-inset-0.5",
+				sm: "h-6.5 rounded-full px-2.5 text-type-label",
+				md: "h-7.5 rounded-full px-3 text-type-menu",
+				lg: "h-8.5 rounded-full px-3.5 text-type-control",
 			},
 			iconOnly: {
 				true: "px-0",
@@ -36,10 +36,10 @@ export const buttonVariants = cva(
 			},
 		},
 		compoundVariants: [
-			{ iconOnly: true, size: "xs", className: "w-6" },
-			{ iconOnly: true, size: "sm", className: "w-7" },
-			{ iconOnly: true, size: "md", className: "w-8" },
-			{ iconOnly: true, size: "lg", className: "w-9" },
+			{ iconOnly: true, size: "xs", className: "w-5.5" },
+			{ iconOnly: true, size: "sm", className: "w-6.5" },
+			{ iconOnly: true, size: "md", className: "w-7.5" },
+			{ iconOnly: true, size: "lg", className: "w-8.5" },
 		],
 		defaultVariants: { variant: "secondary", size: "md", iconOnly: false },
 	},

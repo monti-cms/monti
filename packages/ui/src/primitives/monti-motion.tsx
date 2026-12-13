@@ -79,12 +79,12 @@ function bindPrimaryFill(host: HTMLElement) {
 	}
 }
 /**
- * 움직임이 서는 정사각 틀. 로고 Lottie는 1024 정사각에 로고(너비 890)를 담으므로, 틀을 멈춘 로고 너비의 1024/890배로 잡아
- * 멈춘 로고와 움직이는 로고가 같은 크기로 겹친다. 눈 Lottie는 바탕이 비어 있어 틀이 primary 원을 깐다(MontiEyes와 같은 크기).
+ * 움직임이 서는 틀. 로고 Lottie는 1024 정사각에 로고(너비 890)를 담으므로, 틀을 멈춘 로고 너비의 1024/890배로 잡아
+ * 멈춘 로고와 움직이는 로고가 같은 크기로 겹친다. 베개 눈 Lottie는 빨간 베개 바탕까지 720×497(1.45:1) 안에 들어 있다.
  */
 const BOX: Record<Variant, Record<BrandSize, string>> = {
 	logo: { sm: "size-9.5", md: "size-13.25", lg: "size-23" },
-	eyes: { sm: "size-5", md: "size-7", lg: "size-12" },
+	eyes: { sm: "h-5 aspect-[720/497]", md: "h-7 aspect-[720/497]", lg: "h-12 aspect-[720/497]" },
 };
 
 const REDUCE = "(prefers-reduced-motion: reduce)";
@@ -159,20 +159,8 @@ function useLottie(
 	return reduced === false && drawn === load;
 }
 
-/**
- * 멈춘 눈. 눈 Lottie는 눈 경로를 원래 크기 그대로 720 정사각에 담고 MontiEyes는 600 정사각에 담으므로,
- * 600/720(83.333%)로 줄여야 움직이는 눈과 같은 크기로 겹친다. 줄어 생긴 테두리는 바깥 틀의 brand-eye 바탕이 메운다.
- */
-function StillEyes({ size }: { size: BrandSize }) {
-	return (
-		<span className="flex scale-[83.333%]">
-			<MontiEyes size={size} />
-		</span>
-	);
-}
-
 export interface MontiMotionProps {
-	/** `logo`는 마스코트 전체, `eyes`는 다홍 원 위의 두 눈. */
+	/** `logo`는 마스코트 전체, `eyes`는 다홍 베개(1.45:1) 위의 두 눈. */
 	variant?: "logo" | "eyes";
 	state: MontiMotionState;
 	size?: BrandSize;
@@ -204,23 +192,22 @@ export function MontiMotion({
 			aria-label={label}
 			aria-hidden={label ? undefined : true}
 			className={cn(
-				"relative inline-flex flex-none items-center justify-center",
+				"relative inline-flex flex-none items-center justify-center [&>[data-monti-brand=eyes]]:size-full",
 				BOX[variant][size],
-				variant === "eyes" && "overflow-hidden rounded-full bg-brand-eye",
 			)}
 		>
-			{drawn ? null : variant === "eyes" ? <StillEyes size={size} /> : <MontiLogo size={size} />}
+			{drawn ? null : variant === "eyes" ? <MontiEyes size={size} /> : <MontiLogo size={size} />}
 			<span ref={container} className={`absolute inset-0 ${LOTTIE_PRIMARY}`} />
 		</span>
 	);
 }
 
 export interface ThinkingIndicatorProps {
-	/** 알약 옆 글자(`생각하는 중`). 없으면 화면 읽기 프로그램에만 `생각하는 중`이 읽힌다. */
+	/** 베개 눈 옆 글자(`생각하는 중`). 없으면 화면 읽기 프로그램에만 `생각하는 중`이 읽힌다. */
 	label?: ReactNode;
 }
 
-/** AI가 답을 만드는 동안의 알약: 26×19 다홍 알약 가운데에 28×28 눈이 두리번거린다. */
+/** AI가 답을 만드는 동안의 베개 눈: 28×19 다홍 베개 위에서 눈이 두리번거린다. */
 export function ThinkingIndicator({ label }: ThinkingIndicatorProps) {
 	const container = useRef<HTMLSpanElement>(null);
 	const drawn = useLottie(container, FILES.eyes.thinking, true, undefined);
@@ -229,15 +216,12 @@ export function ThinkingIndicator({ label }: ThinkingIndicatorProps) {
 			data-slot="thinking-indicator"
 			className="inline-flex items-center gap-1.5 font-sans text-label text-type-caption"
 		>
-			{/* 눈 Lottie의 눈꺼풀도 `--monti-primary`로 묶여 있어 사이트가 색을 바꿔도 깜빡임 경계가 생기지 않는다. */}
 			<span
 				aria-hidden="true"
-				className="relative inline-flex h-4.75 w-6.5 flex-none overflow-hidden rounded-full bg-brand-eye"
+				className="relative inline-flex h-[19px] w-7 flex-none items-center justify-center [&>[data-monti-brand=eyes]]:size-full"
 			>
-				<span className="absolute top-1/2 left-1/2 flex size-7 -translate-x-1/2 -translate-y-1/2">
-					{drawn ? null : <StillEyes size="md" />}
-					<span ref={container} className={`absolute inset-0 ${LOTTIE_PRIMARY}`} />
-				</span>
+				{drawn ? null : <MontiEyes size="sm" />}
+				<span ref={container} className={`absolute inset-0 ${LOTTIE_PRIMARY}`} />
 			</span>
 			{label ?? <span className="sr-only">생각하는 중</span>}
 		</output>

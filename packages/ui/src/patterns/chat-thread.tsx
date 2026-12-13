@@ -34,7 +34,7 @@ export function ChatThread({
 				<MessageScroller.Viewport
 					data-slot="message-scroller-viewport"
 					aria-label={label}
-					className="size-full min-h-0 min-w-0 overflow-y-auto overscroll-contain outline-none contain-content [scrollbar-gutter:stable] [scrollbar-width:thin] data-pending-scroll:invisible"
+					className="size-full min-h-0 min-w-0 overflow-y-auto overscroll-contain outline-none contain-content [scrollbar-width:thin] data-pending-scroll:invisible"
 				>
 					<MessageScroller.Content
 						data-slot="message-scroller-content"
@@ -83,7 +83,7 @@ export function ChatItem({ messageId, scrollAnchor = false, children }: ChatItem
 
 export interface ChatMessageProps {
 	/**
-	 * 누구의 글인지(AI SDK 메시지의 `role`을 그대로 넘긴다). `user`는 오른쪽 다홍 말풍선, `assistant`는 왼쪽에 바탕 없이 선다.
+	 * 누구의 글인지(AI SDK 메시지의 `role`을 그대로 넘긴다). `user`는 오른쪽 검정(primary) 말풍선, `assistant`는 왼쪽에 바탕 없이 선다.
 	 * ARIA의 `role`과 헷갈리지 않게 AI Elements처럼 `from`이라 부른다.
 	 */
 	from: "user" | "assistant";
@@ -97,7 +97,7 @@ export interface ChatMessageProps {
 }
 
 /**
- * 대화 글 한 편. 사람의 글은 Monti의 다홍(primary) 말풍선으로 오른쪽에, AI의 답은 패널 면 위에 바탕 없이 왼쪽에 선다.
+ * 대화 글 한 편. 사람의 글은 검정(primary) 말풍선으로 오른쪽에, AI의 답은 패널 면 위에 바탕 없이 왼쪽에 선다.
  * 답 안에는 글과 함께 Trace(한 일) · CodeBlock(코드) · ToolApprovalCard(승인 요청)를 둘 수 있다.
  */
 export function ChatMessage({ from, avatar, header, footer, children }: ChatMessageProps) {
@@ -135,7 +135,7 @@ export function ChatMessage({ from, avatar, header, footer, children }: ChatMess
 				>
 					<div
 						data-slot="bubble-content"
-						className="wrap-break-word flex w-fit min-w-0 max-w-full flex-col gap-3 leading-relaxed group-data-[variant=ghost]/bubble:w-full group-data-[variant=default]/bubble:self-end group-data-[variant=default]/bubble:overflow-hidden group-data-[variant=default]/bubble:rounded-2xl group-data-[variant=default]/bubble:rounded-br-sm group-data-[variant=default]/bubble:bg-primary group-data-[variant=default]/bubble:px-3 group-data-[variant=default]/bubble:py-2 group-data-[variant=default]/bubble:text-on-primary"
+						className="wrap-break-word flex w-fit min-w-0 max-w-full flex-col gap-3 leading-relaxed group-data-[variant=ghost]/bubble:w-full group-data-[variant=default]/bubble:self-end group-data-[variant=default]/bubble:overflow-hidden group-data-[variant=default]/bubble:rounded-2xl group-data-[variant=default]/bubble:bg-primary group-data-[variant=default]/bubble:px-3.5 group-data-[variant=default]/bubble:py-2 group-data-[variant=default]/bubble:text-on-primary"
 					>
 						{children}
 					</div>

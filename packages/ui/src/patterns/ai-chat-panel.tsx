@@ -1,6 +1,6 @@
 import { Maximize2 } from "lucide-react";
 import type { ReactNode } from "react";
-import { AiMark, Button, Icon, MontiMotion, ThinkingIndicator } from "../foundation.ts";
+import { Button, Icon, MontiMotion, ThinkingIndicator } from "../foundation.ts";
 import { focusRing } from "../lib/utils.ts";
 import { ChatItem, ChatThread } from "./chat-thread.tsx";
 import { FloatingPanel } from "./floating-panel.tsx";
@@ -88,16 +88,15 @@ export function AiChatPanel({
 						<ul
 							data-slot="ai-chat-suggestions"
 							aria-label="이렇게 물어보세요"
-							className="m-0 flex list-none flex-col gap-2 px-4 pb-3"
+							className="m-0 flex list-none flex-wrap justify-center gap-2 px-4 pb-3"
 						>
 							{suggestions.map((suggestion) => (
 								<li key={suggestion.label}>
 									<button
 										type="button"
 										onClick={suggestion.onSelect}
-										className={`flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-xl border border-border bg-surface-0 px-4 text-start font-semibold text-ink text-type-control hover:bg-hover ${focusRing}`}
+										className={`inline-flex h-7.5 cursor-pointer items-center rounded-full bg-button px-3 font-medium text-ink text-type-menu transition-colors hover:bg-button-hover ${focusRing}`}
 									>
-										<AiMark />
 										<span className="truncate">{suggestion.label}</span>
 									</button>
 								</li>

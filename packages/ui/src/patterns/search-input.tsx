@@ -17,6 +17,7 @@ export interface SearchInputProps {
 	filters?: ReactNode;
 	"aria-label"?: string;
 	clearLabel?: string;
+	maxLength?: number;
 }
 
 /** 앞에 돋보기, 값이 있으면 지우기 `×`, 끝에 고르기 칸이 서는 검색칸. 칸 전체가 하나의 채운 면이다. */
@@ -27,13 +28,14 @@ export function SearchInput({
 	size = "md",
 	filters,
 	clearLabel = "지우기",
+	maxLength,
 	...rest
 }: SearchInputProps) {
 	return (
 		<div
 			data-slot="input-group"
 			data-size={size}
-			className="flex h-8 w-full min-w-0 items-center gap-1.5 rounded-md border border-transparent bg-field ps-2.5 pe-1.5 text-label transition-colors hover:not-has-focus-visible:bg-field-hover has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:outline-2 has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:outline-focus has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:outline-solid has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:outline-offset-2 data-[size=lg]:h-9 data-[size=sm]:h-7 data-[size=lg]:rounded-lg data-[size=sm]:rounded-control-sm"
+			className="flex h-8 w-full min-w-0 items-center gap-1.5 rounded-md border border-transparent bg-field ps-2.5 pe-1.5 text-label transition-colors hover:not-has-focus-visible:bg-field-hover has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:border-focus has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:bg-surface-1 has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:ring-3 has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:ring-focus/16 data-[size=lg]:h-9 data-[size=sm]:h-7 data-[size=lg]:rounded-lg data-[size=sm]:rounded-control-sm dark:has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:ring-focus/24"
 		>
 			<Icon icon={Search} />
 			<InputPrimitive
@@ -41,6 +43,7 @@ export function SearchInput({
 				type="search"
 				value={value}
 				placeholder={placeholder}
+				maxLength={maxLength}
 				aria-label={rest["aria-label"] ?? placeholder}
 				onValueChange={(next) => onValueChange(next)}
 				className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 font-sans text-ink text-type-menu outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:appearance-none"

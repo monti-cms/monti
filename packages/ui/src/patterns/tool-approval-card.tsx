@@ -49,7 +49,7 @@ export function ToolApprovalCard({
 			data-slot="item"
 			data-status={status}
 			aria-labelledby={titleId}
-			className="group/item flex w-full flex-col gap-3 rounded-xl border border-border bg-surface-1 px-3 py-2.5 text-ink text-type-control"
+			className="group/item flex w-full flex-col gap-3 rounded-xl border border-border bg-surface-1 px-3.5 py-3 text-ink text-type-control"
 		>
 			{items.length === 1 ? (
 				<Single item={items[0] as ToolApprovalItem} titleId={titleId} />
@@ -82,7 +82,7 @@ function Media() {
 	return (
 		<div
 			data-slot="item-media"
-			className="flex size-7 shrink-0 items-center justify-center self-start rounded-md bg-brand-soft text-ai-text"
+			className="flex size-7 shrink-0 items-center justify-center self-start rounded-full bg-segment-active text-label"
 		>
 			<Icon icon={ShieldQuestion} size="sm" />
 		</div>
@@ -93,8 +93,8 @@ function Single({ item, titleId }: { item: ToolApprovalItem; titleId: string }) 
 	return (
 		<div className="flex min-w-0 items-start gap-2.5">
 			<Media />
-			<div data-slot="item-content" className="flex min-w-0 flex-1 flex-col gap-1">
-				<h3 id={titleId} data-slot="item-title" className="m-0 font-semibold text-type-control leading-snug">
+			<div data-slot="item-content" className="flex min-w-0 flex-1 flex-col gap-0.5">
+				<h3 id={titleId} data-slot="item-title" className="m-0 font-medium text-type-control leading-snug">
 					{item.title}
 				</h3>
 				{item.summary ? (

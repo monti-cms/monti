@@ -59,7 +59,7 @@ export function TableBody(props: Locked<"tbody">) {
 	return (
 		<tbody
 			data-slot="table-body"
-			className="[&>tr:not([data-state=selected]):hover>td]:bg-hover [&>tr:nth-child(even):not([data-state=selected]):not(:hover)>td]:bg-hover/55 [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:bg-selected"
+			className="[&>tr:not([data-state=selected]):hover>td]:bg-hover [&>tr:nth-child(even):not([data-state=selected]):not(:hover)>td]:bg-ink/[0.032] dark:[&>tr:nth-child(even):not([data-state=selected]):not(:hover)>td]:bg-ink/[0.018] [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:bg-selected"
 			{...props}
 		/>
 	);
@@ -78,11 +78,21 @@ export function TableFooter(props: Locked<"tfoot">) {
 export interface TableRowProps extends Locked<"tr"> {
 	/** 고른 줄. `data-state="selected"`를 달고 selected 채움을 깐다. */
 	selected?: boolean;
+	/** 드래그한 항목을 내려놓을 수 있는 대상 줄 강조. */
+	dropTarget?: boolean;
 }
 
 /** 표의 한 줄. Finder 목록처럼 가로선 없이 둥근 알약 채움(번갈아 옅은 줄 · hover · selected)으로 구분한다. */
-export function TableRow({ selected, ...props }: TableRowProps) {
-	return <tr data-slot="table-row" data-state={selected ? "selected" : undefined} className="group/row" {...props} />;
+export function TableRow({ selected, dropTarget, ...props }: TableRowProps) {
+	return (
+		<tr
+			data-slot="table-row"
+			data-state={selected ? "selected" : undefined}
+			data-drop-target={dropTarget || undefined}
+			className="group/row [&[data-drop-target]>td]:bg-selected"
+			{...props}
+		/>
+	);
 }
 
 interface CellLayout {
@@ -96,7 +106,7 @@ interface CellLayout {
 
 const cell = ({ align, compact, grow }: CellLayout) =>
 	cn(
-		"whitespace-nowrap px-1.5 align-middle first:ps-3 last:pe-3",
+		"whitespace-nowrap px-2 align-middle first:ps-3 last:pe-3",
 		align === "end" ? "text-end" : "text-start",
 		compact && "w-px in-data-[layout=fixed]:w-11",
 		grow && "in-data-[layout=auto]:w-full in-data-[layout=auto]:max-w-0",

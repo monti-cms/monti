@@ -47,18 +47,21 @@ export function Sidebar({ siteName, onToggle, toggleLabel = "사이드바 접기
 }
 
 export interface SidebarGroupProps {
-	label: ReactNode;
+	/** 묶음 머리말. 없으면 라벨 없이 항목만 쌓는다. */
+	label?: ReactNode;
 	/** SidebarItem들. */
 	children: ReactNode;
 }
 
-/** 이름 붙은 항목 묶음(`콘텐츠`, `관리`). 사이드바의 마지막 묶음은 바닥 쪽으로 붙는다. */
+/** 항목 묶음. 라벨이 있으면 위에 붙이고 위에서부터 차례로 쌓인다. */
 export function SidebarGroup({ label, children }: SidebarGroupProps) {
 	return (
-		<div data-slot="sidebar-group" className="flex flex-col last:not-first:mt-auto">
-			<div data-slot="sidebar-group-label" className="px-2 pb-1.5 text-label text-type-label">
-				{label}
-			</div>
+		<div data-slot="sidebar-group" className="flex flex-col">
+			{label ? (
+				<div data-slot="sidebar-group-label" className="px-2 pb-1.5 text-label text-type-label">
+					{label}
+				</div>
+			) : null}
 			<ul data-slot="sidebar-menu" className="m-0 flex list-none flex-col gap-0.5 p-0">
 				{children}
 			</ul>

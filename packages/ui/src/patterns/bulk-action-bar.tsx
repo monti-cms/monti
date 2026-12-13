@@ -23,13 +23,14 @@ export function BulkActionBar({ count, children, onClear, clearLabel = "선택 �
 			role="toolbar"
 			aria-label="일괄 작업"
 			data-monti-level="2"
-			className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-2 px-2 py-1.5 font-sans text-ink shadow-2"
+			className="inline-flex items-center gap-1 rounded-full border border-border bg-surface-2 p-1 font-sans text-ink shadow-2"
 		>
-			<span className="ps-2.5 font-semibold text-type-control tabular-nums">{count}개 선택</span>
-			<Button variant="quiet" size="sm" iconOnly aria-label={clearLabel} onClick={onClear}>
-				<Icon icon={X} size="sm" />
-			</Button>
-			<span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
+			<span className="inline-flex h-6.5 items-center gap-1 rounded-full bg-button ps-2.5 pe-0.5 font-medium text-type-label tabular-nums">
+				{count}개 선택
+				<Button variant="quiet" size="xs" iconOnly aria-label={clearLabel} onClick={onClear}>
+					<Icon icon={X} size="sm" />
+				</Button>
+			</span>
 			{children}
 		</div>
 	);

@@ -35,7 +35,7 @@ export {
 } from "./components/ui/table.tsx";
 export { Tab, TabList, TabPanel, type TabProps, Tabs } from "./components/ui/tabs.tsx";
 export { Textarea, type TextareaProps } from "./components/ui/textarea.tsx";
-export { AiMark, AiText } from "./primitives/ai.tsx";
+export { AiText } from "./primitives/ai.tsx";
 export { type BrandSize, MontiEyes, type MontiEyesProps, MontiLogo, type MontiLogoProps } from "./primitives/brand.tsx";
 export { Chip, type ChipProps } from "./primitives/chip.tsx";
 export { Icon, type IconSize } from "./primitives/icon.tsx";

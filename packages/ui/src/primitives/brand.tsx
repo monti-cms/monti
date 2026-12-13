@@ -5,6 +5,9 @@ export type BrandSize = "sm" | "md" | "lg";
 /** 높이(px). 너비는 원본 비율(890:537.5)을 따른다. */
 const HEIGHTS = { sm: 20, md: 28, lg: 48 } as const;
 const LOGO_RATIO = 890 / 537.5;
+const EYES_RATIO = 720 / 497;
+const PILLOW_PATH =
+	"M144.7 51.7C144.2 58.3 143.0 66.4 141.5 71.4C139.9 76.4 137.8 78.8 135.3 81.7C132.9 84.7 130.0 87.0 126.7 89.2C123.4 91.4 119.8 93.2 115.3 94.8C110.8 96.4 107.3 97.7 99.7 98.6C92.2 99.5 80.1 100.0 70.1 100.0C60.0 100.0 47.4 99.6 39.4 98.8C31.5 97.9 27.3 96.7 22.6 94.9C17.8 93.2 14.1 90.9 11.0 88.3C7.9 85.7 5.7 82.7 4.0 79.2C2.2 75.8 1.2 72.9 0.6 67.7C-0.1 62.5 -0.1 54.5 0.2 48.0C0.4 41.4 1.1 33.5 2.2 28.5C3.3 23.4 4.7 20.7 6.7 17.5C8.8 14.3 11.3 11.6 14.5 9.3C17.8 6.9 21.6 5.0 26.3 3.5C31.0 2.1 35.0 1.0 42.8 0.5C50.5 -0.1 62.8 -0.1 72.7 0.2C82.7 0.5 94.8 1.2 102.5 2.2C110.3 3.1 114.2 4.3 119.0 5.9C123.7 7.5 127.7 9.4 131.1 11.7C134.6 14.1 137.5 16.7 139.6 20.0C141.8 23.3 143.4 26.1 144.3 31.4C145.1 36.7 145.2 45.0 144.7 51.7Z";
 
 const EYES = (
 	<>
@@ -65,22 +68,22 @@ export interface MontiEyesProps {
 	label?: string;
 }
 
-/** primary 원 위의 Monti 두 눈. `생각하는 중`과 런처에 쓴다. 눈은 로고의 경로를 그대로 쓰고, 원은 `--monti-primary`를 따른다. */
+/** 다홍 베개(1.45:1) 위의 Monti 두 눈. `생각하는 중`과 런처에 쓴다. 베개와 눈 경로는 Lottie 원본과 정확히 겹친다. */
 export function MontiEyes({ size = "md", label }: MontiEyesProps) {
-	const side = HEIGHTS[size];
+	const height = HEIGHTS[size];
 	return (
 		<svg
 			xmlns="http://www.w3.org/2000/svg"
-			viewBox="251.5 84 600 600"
-			width={side}
-			height={side}
+			viewBox="0 0 720 497"
+			width={Math.round(height * EYES_RATIO * 10) / 10}
+			height={height}
 			role={label ? "img" : undefined}
 			aria-hidden={label ? undefined : true}
 			data-monti-brand="eyes"
 		>
 			{label ? <title>{label}</title> : null}
-			<circle cx="551.5" cy="384" r="300" fill="var(--monti-brand-eye)" />
-			{EYES}
+			<path d={PILLOW_PATH} transform="scale(4.9655 4.97)" fill="var(--monti-brand-eye)" />
+			<g transform="translate(-188.6 -135.3)">{EYES}</g>
 		</svg>
 	);
 }

@@ -44,7 +44,6 @@ export { ConfirmDialog, type ConfirmDialogProps, Dialog, type DialogProps } from
 export { EditorTopbar, type EditorTopbarProps } from "./patterns/editor-topbar.tsx";
 export { EmptyState, type EmptyStateProps } from "./patterns/empty-state.tsx";
 export { FloatingPanel, type FloatingPanelProps } from "./patterns/floating-panel.tsx";
-export { InlineDiff, type InlineDiffProps, type InlineDiffStatus } from "./patterns/inline-diff.tsx";
 export { LocaleBadge, type LocaleBadgeProps } from "./patterns/locale-badge.tsx";
 export { MontiLauncher, type MontiLauncherProps } from "./patterns/monti-launcher.tsx";
 export { MontiPet, type MontiPetProps } from "./patterns/monti-pet.tsx";

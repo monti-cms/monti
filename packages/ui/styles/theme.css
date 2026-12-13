@@ -118,41 +118,44 @@
 	}
 }
 
-/* 원본 팔레트 · 치수 · 글꼴 · 그림자 — Monti 캐릭터(#f53836 · 순백 #ffffff · 흑연 #14161a)에 맞춘 건조하고 선명한 그래픽 톤 */
+/* 원본 팔레트 · 치수 · 글꼴 · 그림자 — 중립 스케일은 OKLCH 2개 기준 변수(hue · chroma)로 전 단계 지각 채도를 통일한다 */
 :where(:root) {
+	--monti-neutral-hue: 255;
+	--monti-neutral-chroma: 0.004;
+
 	--monti-color-neutral-0: #ffffff;
 	--monti-color-neutral-25: #ffffff;
-	--monti-color-neutral-40: #f3f5f8;
-	--monti-color-neutral-50: #eef0f4;
-	--monti-color-neutral-75: #ebedf2;
-	--monti-color-neutral-100: #e3e7f0;
-	--monti-color-neutral-125: #f5f6f8;
-	--monti-color-neutral-150: #dce0ea;
-	--monti-color-neutral-175: #cfd5e3;
-	--monti-color-neutral-200: #e8ebf0;
-	--monti-color-neutral-250: #d8dde6;
-	--monti-color-neutral-300: #adb4c4;
-	--monti-color-neutral-350: #b8bfce;
-	--monti-color-neutral-450: #8a91a2;
-	--monti-color-neutral-500: #686f7e;
-	--monti-color-neutral-550: #82899b;
-	--monti-color-neutral-600: #525866;
-	--monti-color-neutral-650: #4c5261;
-	--monti-color-neutral-675: #4f5669;
-	--monti-color-neutral-700: #494f60;
-	--monti-color-neutral-725: #3e4352;
-	--monti-color-neutral-750: #383d4a;
-	--monti-color-neutral-775: #2c3242;
-	--monti-color-neutral-800: #2c303a;
-	--monti-color-neutral-825: #20232c;
-	--monti-color-neutral-840: #323642;
-	--monti-color-neutral-860: #1c1f27;
-	--monti-color-neutral-890: #252934;
-	--monti-color-neutral-900: #22252e;
-	--monti-color-neutral-920: #282c38;
-	--monti-color-neutral-940: #15171c;
-	--monti-color-neutral-950: #14161a;
-	--monti-color-neutral-975: #0c0d10;
+	--monti-color-neutral-40: oklch(0.97 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-50: oklch(0.956 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-75: oklch(0.945 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-100: oklch(0.928 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-125: oklch(0.97 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-150: oklch(0.908 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-175: oklch(0.875 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-200: oklch(0.94 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-250: oklch(0.904 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-300: oklch(0.765 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-350: oklch(0.805 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-450: oklch(0.655 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-500: oklch(0.545 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-550: oklch(0.63 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-600: oklch(0.46 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-650: oklch(0.445 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-675: oklch(0.455 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-700: oklch(0.425 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-725: oklch(0.385 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-750: oklch(0.355 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-775: oklch(0.318 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-800: oklch(0.305 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-825: oklch(0.255 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-840: oklch(0.33 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-860: oklch(0.235 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-890: oklch(0.275 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-900: oklch(0.262 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-920: oklch(0.29 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-940: oklch(0.2 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-950: oklch(0.198 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-975: oklch(0.155 var(--monti-neutral-chroma) var(--monti-neutral-hue));
 	--monti-color-vermilion-50: #fff1f1;
 	--monti-color-vermilion-200: #fda4a3;
 	--monti-color-vermilion-300: #fb7d7b;
@@ -166,12 +169,14 @@
 	--monti-color-crimson-300: #e69399;
 	--monti-color-crimson-800: #8f1b39;
 	--monti-color-green-100: #dcfce7;
-	--monti-color-green-300: #34d399;
-	--monti-color-green-700: #0e823f;
+	--monti-color-green-300: #4ade80;
+	--monti-color-green-500: #22c55e;
+	--monti-color-green-700: #15803d;
 	--monti-color-green-900: #153324;
 	--monti-color-amber-100: #ffedd5;
 	--monti-color-amber-300: #fb923c;
-	--monti-color-amber-700: #d44d0a;
+	--monti-color-amber-500: #f97316;
+	--monti-color-amber-700: #c2410c;
 	--monti-color-amber-900: #3a2314;
 	--monti-radius-5: 5px;
 	--monti-radius-7: 7px;
@@ -312,8 +317,8 @@
 	--monti-thumb: var(--monti-color-neutral-0);
 	--monti-tooltip-bg: var(--monti-color-neutral-950);
 	--monti-tooltip-ink: var(--monti-color-neutral-0);
-	--monti-status-dot: var(--monti-color-neutral-450);
-	--monti-status-dot-changed: var(--monti-color-amber-700);
+	--monti-status-dot: var(--monti-color-neutral-500);
+	--monti-status-dot-changed: var(--monti-color-amber-500);
 	--monti-status-published: var(--monti-color-green-700);
 	--monti-status-published-bg: var(--monti-color-green-100);
 	--monti-status-changed: var(--monti-color-amber-700);
@@ -341,8 +346,8 @@
 
 /* 밝게 깊이 단계별 건조한 그래픽 중립 톤(L0 #f4f5f7 → L1 #ffffff → L2 #ffffff + shadow-2) */
 :where(:root) [data-monti-level="1"] {
-	--monti-hover: var(--monti-color-neutral-40);
-	--monti-selected: var(--monti-color-neutral-100);
+	--monti-hover: var(--monti-color-neutral-50);
+	--monti-selected: oklch(0.922 var(--monti-neutral-chroma) var(--monti-neutral-hue));
 	--monti-field: var(--monti-color-neutral-75);
 	--monti-field-hover: var(--monti-color-neutral-100);
 	--monti-button: var(--monti-color-neutral-75);

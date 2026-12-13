@@ -58,10 +58,7 @@ export function FloatingPanel({
 			className={`flex h-full flex-none flex-col overflow-hidden font-sans text-ink ${frame} ${WIDTH[width]}`}
 		>
 			{hasHeader ? (
-				<div
-					data-slot="floating-panel-header"
-					className="flex h-12 flex-none items-center gap-1 border-divider border-b ps-4 pe-2"
-				>
+				<div data-slot="floating-panel-header" className="flex h-12 flex-none items-center gap-1 ps-4 pe-2">
 					{title === undefined ? (
 						<span className="flex-1" />
 					) : (
@@ -83,13 +80,18 @@ export function FloatingPanel({
 				className={
 					scroll === "none"
 						? "flex min-h-0 flex-1 flex-col overflow-hidden"
-						: "min-h-0 flex-1 overflow-y-auto overscroll-contain p-4"
+						: hasHeader
+							? "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-2 pb-4"
+							: "min-h-0 flex-1 overflow-y-auto overscroll-contain p-4"
 				}
 			>
 				{children}
 			</div>
 			{footer ? (
-				<div data-slot="floating-panel-footer" className="flex-none border-divider border-t p-3">
+				<div
+					data-slot="floating-panel-footer"
+					className={surface === "floating" ? "flex-none px-3 pt-1 pb-3" : "flex-none border-divider border-t p-3"}
+				>
 					{footer}
 				</div>
 			) : null}

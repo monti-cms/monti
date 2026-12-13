@@ -24,7 +24,7 @@ export function EditorTopbar({ onBack, backLabel = "글 목록", title, meta, ac
 			className="flex h-13 flex-none items-center gap-2.5 bg-surface-1 px-4 font-sans text-ink"
 		>
 			{onBack ? (
-				<Button variant="secondary" size="md" iconOnly aria-label={backLabel} onClick={onBack}>
+				<Button variant="quiet" size="md" iconOnly aria-label={backLabel} onClick={onBack}>
 					<Icon icon={ChevronLeft} />
 				</Button>
 			) : null}
