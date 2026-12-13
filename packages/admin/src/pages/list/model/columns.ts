@@ -1,7 +1,7 @@
 import type { Collection, Field } from "../../../data/types.ts";
 
 /** 목록 표의 열 종류. */
-type ColumnKind = "status" | "title" | "slug" | "updated" | "field";
+type ColumnKind = "status" | "title" | "slug" | "created" | "updated" | "field";
 
 /** 스키마에서 뽑은 목록 열 한 칸의 정의. */
 export interface ColumnDef {
@@ -30,12 +30,15 @@ export interface ColumnLabels {
 	status: string;
 	title: string;
 	slug: string;
+	created: string;
 	updated: string;
 }
 
-/** 열 타입에 따른 정렬 방향: 수치(`number`)와 날짜(`date` · `updated`)는 우측, 문자는 좌측. */
+/** 열 타입에 따른 정렬 방향: 수치(`number`)와 날짜(`date` · `created` · `updated`)는 우측, 문자는 좌측. */
 export function columnAlign(col: ColumnDef): "start" | "end" {
-	return col.kind === "updated" || col.fieldType === "number" || col.fieldType === "date" ? "end" : "start";
+	return col.kind === "created" || col.kind === "updated" || col.fieldType === "number" || col.fieldType === "date"
+		? "end"
+		: "start";
 }
 
 /** 빈 열 설정 기본값. */
@@ -86,6 +89,40 @@ function fieldToColumn(key: string, field: Field): ColumnDef | null {
 	return { key, label, kind: "field", fieldType: field.type, sortable: true, filterable: false, defaultVisible };
 }
 
+function trailingSystemColumns(
+	labels: ColumnLabels,
+	slugDefaultVisible: boolean,
+	optionalExtras: ColumnDef[],
+): ColumnDef[] {
+	return [
+		{
+			key: "slug",
+			label: labels.slug,
+			kind: "slug",
+			sortable: true,
+			filterable: false,
+			defaultVisible: slugDefaultVisible,
+		},
+		...optionalExtras,
+		{
+			key: "created_at",
+			label: labels.created,
+			kind: "created",
+			sortable: true,
+			filterable: false,
+			defaultVisible: true,
+		},
+		{
+			key: "updated_at",
+			label: labels.updated,
+			kind: "updated",
+			sortable: true,
+			filterable: false,
+			defaultVisible: false,
+		},
+	];
+}
+
 /**
  * 컬렉션 스키마로부터 목록의 전체 열 정의와 기본 표시 여부를 계산한다.
  * 별도 `locales` 열은 만들지 않고, `conditional`은 제외하며, `body`와 추가 기본 열이 없는 컬렉션은 `slug`를 기본 열에 포함한다.
@@ -100,40 +137,24 @@ export function deriveColumns(collection: Collection, labels: ColumnLabels): Col
 		const col = fieldToColumn(key, field);
 		if (col !== null) extraCols.push(col);
 	}
-	const hasDefaultExtra = extraCols.some((col) => col.defaultVisible);
-	const slugDefaultVisible = !collection.body && !hasDefaultExtra;
 	const visibleExtras = extraCols.filter((col) => col.defaultVisible);
 	const optionalExtras = extraCols.filter((col) => !col.defaultVisible);
+	const slugDefaultVisible = !collection.body && visibleExtras.length === 0;
+	const titleCol: ColumnDef = {
+		key: titleKey,
+		label: titleField?.label ?? labels.title,
+		kind: "title",
+		fieldType: titleField?.type ?? "text",
+		sortable: true,
+		filterable: false,
+		required: true,
+		defaultVisible: true,
+	};
 	return [
 		{ key: "status", label: labels.status, kind: "status", sortable: false, filterable: true, defaultVisible: true },
-		{
-			key: titleKey,
-			label: titleField?.label ?? labels.title,
-			kind: "title",
-			fieldType: titleField?.type ?? "text",
-			sortable: true,
-			filterable: false,
-			required: true,
-			defaultVisible: true,
-		},
+		titleCol,
 		...visibleExtras,
-		{
-			key: "slug",
-			label: labels.slug,
-			kind: "slug",
-			sortable: true,
-			filterable: false,
-			defaultVisible: slugDefaultVisible,
-		},
-		...optionalExtras,
-		{
-			key: "updated_at",
-			label: labels.updated,
-			kind: "updated",
-			sortable: true,
-			filterable: false,
-			defaultVisible: true,
-		},
+		...trailingSystemColumns(labels, slugDefaultVisible, optionalExtras),
 	];
 }
 
@@ -208,6 +229,6 @@ export function moveColumn(
 /** TanStack Table 열 기본 픽셀 크기(전체 100% 비율 계산의 기준 가중치). */
 export function defaultColumnSize(col: ColumnDef): number {
 	if (col.kind === "title") return 540;
-	if (col.kind === "status" || col.kind === "updated") return 120;
+	if (col.kind === "status" || col.kind === "created" || col.kind === "updated") return 120;
 	return 200;
 }

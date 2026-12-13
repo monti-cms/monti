@@ -50,7 +50,7 @@ export function useListState({
 	const [selectedLocale, setSelectedLocale] = useState<string | undefined>(undefined);
 	const [statusFilter, setStatusFilter] = useState<RowStatus | undefined>(undefined);
 	const [fieldFilters, setFieldFilters] = useState<Record<string, readonly string[]>>({});
-	const [sort, setSort] = useState("updated_at");
+	const [sort, setSort] = useState("created_at");
 	const [order, setOrder] = useState<"asc" | "desc">("desc");
 	const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 
@@ -73,7 +73,7 @@ export function useListState({
 		prevCollection.current = collection;
 		setStatusFilter(undefined);
 		setFieldFilters({});
-		setSort("updated_at");
+		setSort("created_at");
 		setOrder("desc");
 		setSelectedIds(new Set());
 		updateSearch({});
@@ -170,12 +170,12 @@ export function useListState({
 		},
 		toggleSort: (key: string) => {
 			if (sort === key) {
-				if (key === "updated_at") {
+				if (key === "created_at") {
 					setOrder((prev) => (prev === "asc" ? "desc" : "asc"));
 				} else if (order === "asc") {
 					setOrder("desc");
 				} else {
-					setSort("updated_at");
+					setSort("created_at");
 					setOrder("desc");
 				}
 			} else {
@@ -187,7 +187,7 @@ export function useListState({
 		},
 		setColumnSort: (key: string, nextOrder: "asc" | "desc" | null) => {
 			if (nextOrder === null) {
-				setSort("updated_at");
+				setSort("created_at");
 				setOrder("desc");
 			} else {
 				setSort(key);

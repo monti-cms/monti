@@ -52,6 +52,7 @@ export function useListData(input: UseListDataInput) {
 						status: m.list.columns.status,
 						title: m.list.columns.title,
 						slug: m.list.columns.slug,
+						created: m.list.columns.created,
 						updated: m.list.columns.updated,
 					})
 				: [],

@@ -65,7 +65,7 @@ export interface ListTableProps {
 
 function minWidthForColumn(col?: ColumnDef): number {
 	if (col?.kind === "status") return 100;
-	if (col?.kind === "updated") return 92;
+	if (col?.kind === "created" || col?.kind === "updated") return 92;
 	if (col?.kind === "title") return 120;
 	return MIN_COL_PX;
 }
