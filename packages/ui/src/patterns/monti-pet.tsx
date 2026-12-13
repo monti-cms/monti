@@ -4,7 +4,7 @@ import { focusRing } from "../lib/utils.ts";
 
 export interface MontiPetProps
 	extends Omit<ComponentProps<"button">, "className" | "style" | "children" | "type" | "onClick"> {
-	/** 몸 전체의 움직임: 쉬는 중 `idle`, 답을 만드는 중 `thinking`, 승인을 기다리는 중 `waiting` 등. */
+	/** 몸 전체의 움직임: 대기 `idle`, 작업 중 `working`, 결과 도착 `result`, 완료 `done`, 문제 `problem`. */
 	state?: MontiMotionState;
 	/** 화면 읽기 프로그램에 읽힐 이름. */
 	ariaLabel?: string;

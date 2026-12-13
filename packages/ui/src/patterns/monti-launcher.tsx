@@ -4,7 +4,7 @@ import { focusRing } from "../lib/utils.ts";
 
 export interface MontiLauncherProps
 	extends Omit<ComponentProps<"button">, "className" | "style" | "children" | "type" | "onClick"> {
-	/** 눈의 움직임: 쉬는 중 `idle`, 답을 만드는 중 `thinking`, 승인을 기다리는 중 `waiting` 등. */
+	/** 눈의 움직임: 대기 `idle`, 작업 중 `working`, 결과 도착 `result`, 완료 `done`, 문제 `problem`. */
 	state?: MontiMotionState;
 	/** 눈 옆 글자(`Monti`). 글자도 단축키도 없으면 다홍 알약 위에 눈만 서고, 이름은 `ariaLabel`로 읽힌다. */
 	label?: string;

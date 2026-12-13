@@ -3,67 +3,38 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState, useSyncExt
 import { cn } from "../lib/utils.ts";
 import { type BrandSize, MontiEyes, MontiLogo } from "./brand.tsx";
 
-// Monti 마스코트 움직임(Lottie 22벌: 로고 전체 11 · 눈만 11). 상태마다 JSON을 그때그때 불러와 처음 묶음에는 하나도 싣지 않는다.
+// Monti 마스코트 움직임(Lottie 10벌: 로고 전체 5 · 베개 눈 5). 상태마다 JSON을 그때그때 불러와 처음 묶음에는 하나도 싣지 않는다.
 // 서버 그림 · 불러오는 동안 · 움직임 줄이기(prefers-reduced-motion: reduce)에서는 같은 자리에 멈춘 로고나 눈이 선다.
 
-export type MontiMotionState =
-	| "idle"
-	| "thinking"
-	| "writing"
-	| "waiting"
-	| "blocked"
-	| "intro"
-	| "ack"
-	| "suggestion"
-	| "accept"
-	| "discard"
-	| "published";
+export type MontiMotionState = "idle" | "working" | "result" | "done" | "problem";
 
 type Variant = "logo" | "eyes";
 type Loader = () => Promise<{ default: unknown }>;
 
-/** 되풀이하는 상태. 나머지는 한 번 놀고 마지막 장면에 멈춘다. */
+/** 되풀이하는 상태(`idle` · `working` · `problem`). `result`와 `done`은 한 번 재생 후 `onComplete`를 부른다. */
 const LOOPING: Record<MontiMotionState, boolean> = {
 	idle: true,
-	thinking: true,
-	writing: true,
-	waiting: true,
-	blocked: true,
-	intro: false,
-	ack: false,
-	suggestion: false,
-	accept: false,
-	discard: false,
-	published: false,
+	working: true,
+	result: false,
+	done: false,
+	problem: true,
 };
 
 // 번들러가 파일마다 따로 조각을 만들도록 경로를 글자 그대로 쓴다.
 const FILES: Record<Variant, Record<MontiMotionState, Loader>> = {
 	logo: {
 		idle: () => import("../assets/lottie/monti-idle.json"),
-		thinking: () => import("../assets/lottie/monti-thinking.json"),
-		writing: () => import("../assets/lottie/monti-writing.json"),
-		waiting: () => import("../assets/lottie/monti-waiting.json"),
-		blocked: () => import("../assets/lottie/monti-blocked.json"),
-		intro: () => import("../assets/lottie/monti-intro.json"),
-		ack: () => import("../assets/lottie/monti-ack.json"),
-		suggestion: () => import("../assets/lottie/monti-suggestion.json"),
-		accept: () => import("../assets/lottie/monti-accept.json"),
-		discard: () => import("../assets/lottie/monti-discard.json"),
-		published: () => import("../assets/lottie/monti-published.json"),
+		working: () => import("../assets/lottie/monti-working.json"),
+		result: () => import("../assets/lottie/monti-result.json"),
+		done: () => import("../assets/lottie/monti-done.json"),
+		problem: () => import("../assets/lottie/monti-problem.json"),
 	},
 	eyes: {
-		idle: () => import("../assets/lottie/monti-eyes-idle.json"),
-		thinking: () => import("../assets/lottie/monti-eyes-thinking.json"),
-		writing: () => import("../assets/lottie/monti-eyes-writing.json"),
-		waiting: () => import("../assets/lottie/monti-eyes-waiting.json"),
-		blocked: () => import("../assets/lottie/monti-eyes-blocked.json"),
-		intro: () => import("../assets/lottie/monti-eyes-intro.json"),
-		ack: () => import("../assets/lottie/monti-eyes-ack.json"),
-		suggestion: () => import("../assets/lottie/monti-eyes-suggestion.json"),
-		accept: () => import("../assets/lottie/monti-eyes-accept.json"),
-		discard: () => import("../assets/lottie/monti-eyes-discard.json"),
-		published: () => import("../assets/lottie/monti-eyes-published.json"),
+		idle: () => import("../assets/lottie/monti-pillow-eyes-idle.json"),
+		working: () => import("../assets/lottie/monti-pillow-eyes-working.json"),
+		result: () => import("../assets/lottie/monti-pillow-eyes-result.json"),
+		done: () => import("../assets/lottie/monti-pillow-eyes-done.json"),
+		problem: () => import("../assets/lottie/monti-pillow-eyes-problem.json"),
 	},
 };
 
@@ -111,7 +82,6 @@ function useLottie(
 	container: RefObject<HTMLSpanElement | null>,
 	load: Loader,
 	loop: boolean,
-	occasional: boolean,
 	onComplete: (() => void) | undefined,
 ): boolean {
 	const reduced = useReducedMotion();
@@ -131,38 +101,22 @@ function useLottie(
 		if (!host) return;
 		let cancelled = false;
 		let animation: AnimationItem | undefined;
-		let timer: ReturnType<typeof setTimeout> | undefined;
-		const scheduleNext = () => {
-			const delay = 7500 + Math.floor(Math.random() * 4500);
-			timer = setTimeout(() => {
-				if (!cancelled) animation?.goToAndPlay(0, true);
-			}, delay);
-		};
 		Promise.all([import("lottie-web/build/player/lottie_light"), load()])
 			.then(([player, data]) => {
 				if (cancelled) return;
 				animation = player.default.loadAnimation({
 					container: host,
 					renderer: "svg",
-					loop: occasional ? false : loop,
-					autoplay: !occasional,
+					loop,
+					autoplay: true,
 					// lottie-web이 받은 데이터를 고쳐 쓰므로, 모듈에 하나뿐인 원본 대신 사본을 준다.
 					animationData: structuredClone(data.default),
 				});
 				animation.addEventListener("DOMLoaded", () => {
 					bindPrimaryFill(host);
-					if (occasional) {
-						animation?.goToAndStop(0, true);
-						scheduleNext();
-					}
 					setDrawn(() => load);
 				});
 				animation.addEventListener("complete", () => {
-					if (occasional) {
-						animation?.goToAndStop(0, true);
-						scheduleNext();
-						return;
-					}
 					complete.current?.();
 				});
 			})
@@ -170,11 +124,10 @@ function useLottie(
 			.catch(() => {});
 		return () => {
 			cancelled = true;
-			if (timer !== undefined) clearTimeout(timer);
 			animation?.destroy();
 			setDrawn(null);
 		};
-	}, [container, load, loop, occasional, reduced]);
+	}, [container, load, loop, reduced]);
 
 	return reduced === false && drawn === load;
 }
@@ -184,11 +137,11 @@ export interface MontiMotionProps {
 	variant?: "logo" | "eyes";
 	state: MontiMotionState;
 	size?: BrandSize;
-	/** 되풀이 여부. 없으면 상태가 정한다(idle · thinking · writing · waiting · blocked만 되풀이). */
+	/** 되풀이 여부. 없으면 상태가 정한다(`idle` · `working` · `problem`만 되풀이). */
 	loop?: boolean;
 	/** 보조 기술에 읽힐 이름. 없으면 장식으로 보고 숨긴다. */
 	label?: string;
-	/** 한 번 노는 상태가 끝났을 때. 움직임을 줄였으면 곧바로 부른다. */
+	/** 한 번 재생하는 상태(`result` · `done`)가 끝났을 때. 움직임을 줄였으면 곧바로 부른다. */
 	onComplete?: () => void;
 }
 
@@ -202,7 +155,7 @@ export function MontiMotion({
 	onComplete,
 }: MontiMotionProps) {
 	const container = useRef<HTMLSpanElement>(null);
-	const drawn = useLottie(container, FILES[variant][state], loop, state === "idle" && loop, onComplete);
+	const drawn = useLottie(container, FILES[variant][state], loop, onComplete);
 	return (
 		<span
 			data-slot="monti-motion"
@@ -227,10 +180,10 @@ export interface ThinkingIndicatorProps {
 	label?: ReactNode;
 }
 
-/** AI가 답을 만드는 동안의 베개 눈: 28×19 다홍 베개 위에서 눈이 두리번거린다. */
+/** AI가 답을 만드는 동안의 베개 눈: 28×19 다홍 베개 위에서 작업 중 눈이 움직인다. */
 export function ThinkingIndicator({ label }: ThinkingIndicatorProps) {
 	const container = useRef<HTMLSpanElement>(null);
-	const drawn = useLottie(container, FILES.eyes.thinking, true, false, undefined);
+	const drawn = useLottie(container, FILES.eyes.working, true, undefined);
 	return (
 		<output
 			data-slot="thinking-indicator"

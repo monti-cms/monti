@@ -11,7 +11,7 @@ const meta = {
 	argTypes: {
 		state: {
 			control: "select",
-			options: ["idle", "thinking", "writing", "waiting", "blocked", "suggestion", "accept", "published"],
+			options: ["idle", "working", "result", "done", "problem"],
 		},
 		badgeCount: { control: { type: "number", min: 0 } },
 	},
@@ -28,8 +28,8 @@ export const Default: Story = {
 	},
 };
 
-export const Waiting: Story = { name: "승인 기다림", args: { state: "waiting", badgeCount: 2 } };
-export const Thinking: Story = { name: "생각하는 중", args: { state: "thinking" } };
+export const Result: Story = { name: "결과 도착", args: { state: "result", badgeCount: 2 } };
+export const Working: Story = { name: "작업 중", args: { state: "working" } };
 
 export const WithTooltip: Story = {
 	name: "말풍선과 함께",

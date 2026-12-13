@@ -349,7 +349,7 @@ function Launcher({ ai, badgeCount }: { ai: { open: boolean; toggle: () => void 
 		<Tooltip label="Monti AI · ⌘J">
 			<MontiLauncher
 				size="md"
-				state={ai.open ? "thinking" : "idle"}
+				state={ai.open ? "working" : "idle"}
 				badgeCount={badgeCount}
 				active={ai.open}
 				onClick={ai.toggle}
