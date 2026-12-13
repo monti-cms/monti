@@ -40,6 +40,31 @@ describe("데모 도우미", () => {
 		];
 		expect(filterEntries(sample, { q: "안녕하세요", schema })).toHaveLength(1);
 		expect(filterEntries(sample, { q: "tag-secret-id", schema })).toHaveLength(0);
+		const conditionalSchema = {
+			...schema,
+			collections: {
+				...schema.collections,
+				posts: {
+					...schema.collections.posts,
+					fields: {
+						...schema.collections.posts.fields,
+						source: {
+							type: "conditional" as const,
+							options: {
+								link: { fields: { caption: { type: "text" as const } } },
+							},
+						},
+					},
+				},
+			},
+		};
+		const withConditional = [
+			{
+				...sample[0],
+				fields: { ...sample[0].fields, source: { option: "link", fields: { caption: "조건부텍스트" } } },
+			},
+		];
+		expect(filterEntries(withConditional, { q: "조건부텍스트", schema: conditionalSchema })).toHaveLength(1);
 	});
 
 	it("한 쪽을 자르고 전체 수와 쪽 수를 센다", () => {

@@ -23,8 +23,10 @@ function collectTextFieldsBySchema(fields: Record<string, unknown>, defs: Record
 			if (typeof value === "string" && value.length > 0) out.push(value);
 		} else if (def.type === "conditional" && value && typeof value === "object") {
 			const record = value as Record<string, unknown>;
-			const option = typeof record.kind === "string" ? def.options[record.kind] : undefined;
-			if (option) collectTextFieldsBySchema(record, option.fields, out);
+			const option = typeof record.option === "string" ? def.options[record.option] : undefined;
+			if (option && record.fields && typeof record.fields === "object") {
+				collectTextFieldsBySchema(record.fields as Record<string, unknown>, option.fields, out);
+			}
 		}
 	}
 }
