@@ -93,51 +93,36 @@ export function useAdminDataTable<TData extends RowData>({
 }
 
 /**
- * 열 리사이즈 시 드래그한 열과 바로 오른쪽 인접 열의 너비 합을 일정하게 유지한다.
- * 전체 합이 변하지 않으므로 왼쪽·나머지 열의 경계는 한 픽셀도 움직이지 않는다.
+ * 열 경계 드래그 시 시작 시점의 실제 화면 픽셀 너비 스냅샷(`base`)에서
+ * `leftId`와 바로 오른쪽 인접 열 `rightId`의 합을 유지한 채 1:1 픽셀로 너비를 나눈다.
  */
-export function resizeAdjacentColumnSizing(
-	prev: Readonly<Record<string, number>>,
-	next: Readonly<Record<string, number>>,
-	columnIds: readonly string[],
-	defaults: Readonly<Record<string, number>>,
+export function computeAdjacentColumnWidths(
+	base: Readonly<Record<string, number>>,
+	leftId: string,
+	rightId: string,
+	deltaPx: number,
 	minPx: number,
-	maxPx: number,
 ): Record<string, number> {
-	if (Object.keys(next).length === 0) return {};
-	const base: Record<string, number> = { ...prev };
-	for (const id of columnIds) {
-		base[id] = Math.round(prev[id] ?? defaults[id] ?? minPx);
-	}
-	const changedId = columnIds.find((id) => next[id] !== undefined && Math.round(next[id]) !== base[id]);
-	if (!changedId) return base;
-
-	const idx = columnIds.indexOf(changedId);
-	const rightId = columnIds[idx + 1];
-	const desired = Math.round(next[changedId] ?? base[changedId] ?? minPx);
-	if (!rightId) {
-		base[changedId] = Math.max(minPx, Math.min(maxPx, desired));
-		return base;
-	}
-	const curLeft = base[changedId] ?? minPx;
+	const curLeft = base[leftId] ?? minPx;
 	const curRight = base[rightId] ?? minPx;
 	const pairSum = curLeft + curRight;
-	const lower = Math.max(minPx, pairSum - maxPx);
-	const upper = Math.min(maxPx, pairSum - minPx);
-	const newLeft = Math.max(lower, Math.min(upper, desired));
-	base[changedId] = newLeft;
-	base[rightId] = pairSum - newLeft;
-	return base;
+	const newLeft = Math.max(minPx, Math.min(pairSum - minPx, curLeft + deltaPx));
+	const newRight = pairSum - newLeft;
+	return {
+		...base,
+		[leftId]: Math.round(newLeft * 10) / 10,
+		[rightId]: Math.round(newRight * 10) / 10,
+	};
 }
 
-/** TanStack Table의 열 픽셀 크기를 100% 고정 표 비율(`widthPercent`) 맵으로 정규화한다. */
+/** TanStack Table의 열 픽셀 크기를 100% 고정 표 비율(`widthPercent`, 소수 둘째 자리) 맵으로 정규화한다. */
 export function headersToWidthPercents<TData extends RowData>(
 	headers: readonly Header<AdminTableFeatures, TData, unknown>[],
 ): Record<string, number> {
 	const total = headers.reduce((sum, header) => sum + header.getSize(), 0) || 1;
 	const percents: Record<string, number> = {};
 	for (const header of headers) {
-		percents[header.column.id] = Math.round((header.getSize() / total) * 1000) / 10;
+		percents[header.column.id] = Math.round((header.getSize() / total) * 10000) / 100;
 	}
 	return percents;
 }

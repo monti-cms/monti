@@ -218,7 +218,7 @@ export function ListPage({
 						}
 					/>
 				</div>
-			) : isNoMatch ? (
+			) : isNoMatch && state.view === "sheet" ? (
 				<div className="flex flex-1 items-center justify-center py-20">
 					<EmptyState
 						title={m.list.noMatch.title}
@@ -298,6 +298,19 @@ export function ListPage({
 						onResetColumnWidths={() => state.resetColumnWidths(data.columns)}
 						onResetColumns={state.resetColumns}
 						onSelectFolder={state.selectFolder}
+						emptyState={
+							isNoMatch ? (
+								<EmptyState
+									title={m.list.noMatch.title}
+									description={m.list.noMatch.description}
+									action={
+										<Button variant="secondary" onClick={state.clearAllFilters}>
+											{m.list.noMatch.clear}
+										</Button>
+									}
+								/>
+							) : undefined
+						}
 					/>
 				</ListDndProvider>
 			)}

@@ -50,7 +50,7 @@ function ParentFolderTile({
 			ref={setNodeRef}
 			data-slot="sheet-parent-tile"
 			data-drop-target={isOver || undefined}
-			className="relative flex h-11 items-center gap-2.5 rounded-xl border border-divider border-dashed bg-surface-1 px-3.5 text-muted transition-colors hover:border-control-ring hover:bg-hover/60 hover:text-ink data-[drop-target]:border-focus data-[drop-target]:border-solid data-[drop-target]:bg-selected"
+			className="relative flex h-11 items-center gap-2.5 rounded-xl border border-border border-dashed bg-transparent px-3.5 text-muted transition-colors hover:border-control-ring hover:bg-hover/60 hover:text-ink data-[drop-target]:border-focus data-[drop-target]:border-solid data-[drop-target]:bg-selected"
 		>
 			<Icon icon={FolderUp} size="sm" />
 			<a
@@ -85,7 +85,7 @@ function FolderSheetTile({
 					ref={setNodeRef}
 					data-slot="sheet-folder-tile"
 					data-drop-target={isOver || undefined}
-					className="group/tile relative flex h-11 min-w-44 max-w-60 items-center justify-between gap-2 rounded-xl border border-border/80 bg-surface-1 ps-3.5 pe-2 transition-all hover:border-control-ring hover:bg-hover/50 data-[drop-target]:border-focus data-[popup-open]:border-control-ring data-[drop-target]:bg-selected data-[popup-open]:bg-selected"
+					className="group/tile relative flex h-11 min-w-44 max-w-60 items-center justify-between gap-2 rounded-xl border border-border bg-surface-2 ps-3.5 pe-2 shadow-1 transition-all hover:border-control-ring hover:bg-hover/60 data-[drop-target]:border-focus data-[popup-open]:border-control-ring data-[drop-target]:bg-selected data-[popup-open]:bg-selected"
 				>
 					<span className="flex min-w-0 items-center gap-2.5">
 						<span className="shrink-0 text-muted">
@@ -155,12 +155,12 @@ function EntrySheetTile({
 					className="group/tile relative flex flex-col gap-2.5"
 					{...listeners}
 				>
-					<div className="relative aspect-4/5 w-full overflow-hidden rounded-xl border border-border/80 bg-surface-2 shadow-1 transition-all duration-150 group-hover/tile:-translate-y-0.5 group-hover/tile:border-control-ring group-hover/tile:shadow-2 group-data-[popup-open]/tile:border-ink group-data-[state=selected]/tile:border-ink group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-ink/15 group-data-[state=selected]/tile:ring-2 group-data-[state=selected]/tile:ring-ink/15">
+					<div className="relative aspect-4/5 w-full overflow-hidden rounded-xl border border-border bg-surface-2 shadow-1 transition-all duration-150 group-hover/tile:-translate-y-0.5 group-hover/tile:border-control-ring group-hover/tile:shadow-2 group-data-[popup-open]/tile:border-ink group-data-[state=selected]/tile:border-ink group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-ink/15 group-data-[state=selected]/tile:ring-2 group-data-[state=selected]/tile:ring-ink/15">
 						{coverUrl ? (
 							<img src={coverUrl} alt="" draggable={false} className="h-full w-full object-cover" />
 						) : (
 							<div className="flex h-full flex-col gap-2.5 p-4 pt-5 text-start">
-								<p className="m-0 line-clamp-2 font-semibold text-ink text-type-label leading-snug">{displayTitle}</p>
+								<p className="m-0 line-clamp-2 font-semibold text-ink text-type-body leading-snug">{displayTitle}</p>
 								<span aria-hidden="true" className="h-px w-7 shrink-0 bg-divider" />
 								<div className="flex flex-1 flex-col gap-1.5 overflow-hidden">
 									{previewLines.map((line, index) => (
@@ -278,7 +278,7 @@ export function ListSheetGrid({
 						</div>
 					) : null}
 
-					<div className="grid grid-cols-2 content-start gap-x-6 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+					<div className="grid grid-cols-[repeat(auto-fill,minmax(188px,1fr))] content-start gap-x-6 gap-y-8">
 						{entries.map((entry) => (
 							<EntrySheetTile
 								key={entry.id}

@@ -123,7 +123,7 @@ export function ListHeader({
 			<span aria-hidden="true" className="shrink-0 text-muted">
 				<Icon icon={ChevronRight} size="sm" />
 			</span>
-			<span className="min-w-0 truncate ps-1.5" title={lastCrumb.name}>
+			<span className="min-w-0 max-w-md truncate ps-1.5" title={lastCrumb.name}>
 				{lastCrumb.name}
 			</span>
 		</span>

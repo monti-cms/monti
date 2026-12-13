@@ -1,13 +1,13 @@
 import { Button, Checkbox, ContextMenu, Icon, Table, TableBody, TableHead, TableHeader, TableRow } from "@monti-cms/ui";
 import type { ColumnSizingState } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { useMemo } from "react";
+import { type ReactNode, useMemo, useRef } from "react";
 import type { Entry, Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import {
 	type AdminColumnDef,
+	computeAdjacentColumnWidths,
 	headersToWidthPercents,
-	resizeAdjacentColumnSizing,
 	useAdminDataTable,
 } from "../../../shared/ui/data-table.tsx";
 import { type ColumnDef, defaultColumnSize } from "../model/columns.ts";
@@ -55,17 +55,19 @@ export interface ListTableProps {
 	onResetColumnWidths: () => void;
 	onResetColumns: () => void;
 	onSelectFolder: (folderId: string | null) => void;
+	/** 필터 결과가 비었을 때 표 머리(`<thead>`)는 유지한 채 아래쪽에 표시할 빈 상태 안내. */
+	emptyState?: ReactNode;
 }
 
 const MIN_COL_PX = 80;
-const MAX_COL_PX = 1200;
+const MAX_COL_PX = 4000;
 
 function sanitizeColumnSizing(saved?: Readonly<Record<string, number>>): ColumnSizingState {
 	const result: ColumnSizingState = {};
 	if (!saved) return result;
 	for (const [key, val] of Object.entries(saved)) {
 		if (typeof val === "number" && Number.isFinite(val) && val >= MIN_COL_PX && val <= MAX_COL_PX) {
-			result[key] = Math.round(val);
+			result[key] = Math.round(val * 10) / 10;
 		}
 	}
 	return result;
@@ -106,8 +108,11 @@ export function ListTable({
 	onResetColumnWidths,
 	onResetColumns,
 	onSelectFolder,
+	emptyState,
 }: ListTableProps) {
 	const m = useMessages();
+	const tableWrapRef = useRef<HTMLDivElement>(null);
+	const resizeBaseRef = useRef<Record<string, number> | null>(null);
 	const columnSizing = useMemo(() => sanitizeColumnSizing(columnWidths), [columnWidths]);
 	const columnByKey = useMemo(() => new Map(visibleColumns.map((col) => [col.key, col])), [visibleColumns]);
 	const tanstackColumns = useMemo<AdminColumnDef<Entry>[]>(
@@ -136,10 +141,6 @@ export function ListTable({
 		getRowId: (entry) => entry.id,
 		sorting,
 		columnSizing,
-		onColumnSizingChange: (updater) => {
-			const next = typeof updater === "function" ? updater(columnSizing) : updater;
-			onResizeColumns(resizeAdjacentColumnSizing(columnSizing, next, visibleIds, defaultSizes, MIN_COL_PX, MAX_COL_PX));
-		},
 	});
 
 	const headers = table.getHeaderGroups()[0]?.headers ?? [];
@@ -149,10 +150,26 @@ export function ListTable({
 		visibleColumns.findIndex((col) => col.kind === "title"),
 	);
 
+	const snapshotRenderedWidths = (): Record<string, number> => {
+		const domHeads = tableWrapRef.current?.querySelectorAll("thead th[data-slot='table-head']") ?? [];
+		// 첫 열(체크박스)과 마지막 열(열 설정)을 제외한 가변 열의 실제 화면 픽셀 너비를 측정한다.
+		const snapshot: Record<string, number> = { ...columnSizing };
+		for (let i = 0; i < visibleIds.length; i++) {
+			const id = visibleIds[i];
+			if (!id) continue;
+			const measured = domHeads[i + 1]?.getBoundingClientRect().width;
+			snapshot[id] =
+				measured && measured > 0
+					? Math.round(measured * 10) / 10
+					: (columnSizing[id] ?? defaultSizes[id] ?? MIN_COL_PX);
+		}
+		return snapshot;
+	};
+
 	return (
 		<ContextMenu
 			trigger={
-				<div data-slot="list-table-canvas" className="min-h-60 flex-1">
+				<div ref={tableWrapRef} data-slot="list-table-canvas" className="flex min-h-60 flex-1 flex-col">
 					<Table layout="fixed" fixedColumnsWidth={88}>
 						<TableHeader>
 							<TableRow>
@@ -164,12 +181,13 @@ export function ListTable({
 										onCheckedChange={(checked) => onToggleSelectAll(Boolean(checked))}
 									/>
 								</TableHead>
-								{headers.map((header) => {
+								{headers.map((header, index) => {
 									const col = columnByKey.get(header.column.id);
 									if (!col) return null;
 									const isSorted = sort === col.key;
 									const isEnd = col.kind === "updated";
-									const canResize = header.column.getCanResize();
+									const rightId = visibleIds[index + 1];
+									const canResize = header.column.getCanResize() && rightId !== undefined;
 									return (
 										<TableHead
 											key={header.id}
@@ -178,8 +196,23 @@ export function ListTable({
 											interactive={col.filterable || col.sortable}
 											widthPercent={widthPercents[header.column.id]}
 											resizeLabel={m.list.resizeColumn(col.label)}
-											resizeHandler={canResize ? header.getResizeHandler() : undefined}
-											resizing={header.column.getIsResizing()}
+											onResizeStart={
+												canResize
+													? () => {
+															resizeBaseRef.current = snapshotRenderedWidths();
+														}
+													: undefined
+											}
+											onResize={
+												canResize
+													? (deltaPx) => {
+															const base = resizeBaseRef.current ?? snapshotRenderedWidths();
+															onResizeColumns(
+																computeAdjacentColumnWidths(base, header.column.id, rightId, deltaPx, MIN_COL_PX),
+															);
+														}
+													: undefined
+											}
 											onResetWidth={canResize ? onResetColumnWidths : undefined}
 											aria-sort={
 												col.sortable ? (isSorted ? (order === "asc" ? "ascending" : "descending") : "none") : undefined
@@ -256,6 +289,7 @@ export function ListTable({
 							})}
 						</TableBody>
 					</Table>
+					{emptyState ? <div className="flex flex-1 items-center justify-center py-16">{emptyState}</div> : null}
 				</div>
 			}
 		>

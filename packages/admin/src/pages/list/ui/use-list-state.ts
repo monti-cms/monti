@@ -161,8 +161,16 @@ export function useListState({
 			updateSearch({ folder: activeFolder, q: undefined, page: 1 });
 		},
 		toggleSort: (key: string) => {
-			if (sort === key) setOrder((prev) => (prev === "asc" ? "desc" : "asc"));
-			else {
+			if (sort === key) {
+				if (key === "updated_at") {
+					setOrder((prev) => (prev === "asc" ? "desc" : "asc"));
+				} else if (order === "asc") {
+					setOrder("desc");
+				} else {
+					setSort("updated_at");
+					setOrder("desc");
+				}
+			} else {
 				setSort(key);
 				setOrder("asc");
 			}
