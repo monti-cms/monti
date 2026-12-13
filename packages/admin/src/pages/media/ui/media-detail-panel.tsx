@@ -37,24 +37,17 @@ function previewIconOf(mimeType: string) {
 	return FileIcon;
 }
 
-/** 오른쪽 340px 미디어 상세 패널: 미리보기 · 확장자 분리 이름 인라인 수정 · 폴더 이동 · 정보 · 쓰는 곳. */
-export function MediaDetailPanel({
+function MediaNameField({
 	detail,
-	usesLoading = false,
-	folders,
 	pending,
-	onClose,
 	onRename,
-	onMoveFolder,
-	onReplaceFile,
-	onTrash,
-	onOpenEntry,
-}: MediaDetailPanelProps) {
+}: {
+	detail: MediaDetail;
+	pending: boolean;
+	onRename: (id: string, filename: string) => void;
+}) {
 	const m = useMessages();
-	const replaceInputRef = useRef<HTMLInputElement>(null);
-
-	const filename = detail?.filename ?? "";
-	const { stem: initialStem, ext } = useMemo(() => splitFilename(filename), [filename]);
+	const { stem: initialStem, ext } = useMemo(() => splitFilename(detail.filename), [detail.filename]);
 	const [draftStem, setDraftStem] = useState(initialStem);
 	const skipBlurRef = useRef(false);
 
@@ -63,7 +56,6 @@ export function MediaDetailPanel({
 	}, [initialStem]);
 
 	const commitRename = () => {
-		if (!detail) return;
 		const joined = joinFilename(draftStem, ext);
 		if (joined === null) {
 			setDraftStem(initialStem);
@@ -97,6 +89,47 @@ export function MediaDetailPanel({
 			event.currentTarget.blur();
 		}
 	};
+
+	return (
+		<Field label={m.media.name}>
+			<div className="flex items-center gap-1.5">
+				<Input
+					size="md"
+					aria-label={m.media.name}
+					value={draftStem}
+					disabled={pending}
+					onChange={(event) => setDraftStem(event.target.value)}
+					onBlur={handleNameBlur}
+					onKeyDown={handleNameKeyDown}
+				/>
+				{ext ? (
+					<span
+						data-slot="media-filename-ext"
+						className="inline-flex h-8 shrink-0 items-center rounded-lg bg-fill px-2.5 font-mono text-muted text-type-caption"
+					>
+						{ext}
+					</span>
+				) : null}
+			</div>
+		</Field>
+	);
+}
+
+/** 오른쪽 340px 미디어 상세 패널: 미리보기 · 확장자 분리 이름 인라인 수정 · 폴더 이동 · 정보 · 쓰는 곳. */
+export function MediaDetailPanel({
+	detail,
+	usesLoading = false,
+	folders,
+	pending,
+	onClose,
+	onRename,
+	onMoveFolder,
+	onReplaceFile,
+	onTrash,
+	onOpenEntry,
+}: MediaDetailPanelProps) {
+	const m = useMessages();
+	const replaceInputRef = useRef<HTMLInputElement>(null);
 
 	if (!detail) {
 		return (
@@ -171,27 +204,7 @@ export function MediaDetailPanel({
 				</div>
 
 				<section className="flex flex-col gap-3 border-divider border-b pb-5">
-					<Field label={m.media.name}>
-						<div className="flex items-center gap-1.5">
-							<Input
-								size="md"
-								aria-label={m.media.name}
-								value={draftStem}
-								disabled={pending}
-								onChange={(event) => setDraftStem(event.target.value)}
-								onBlur={handleNameBlur}
-								onKeyDown={handleNameKeyDown}
-							/>
-							{ext ? (
-								<span
-									data-slot="media-filename-ext"
-									className="inline-flex h-8 shrink-0 items-center rounded-lg bg-fill px-2.5 font-mono text-muted text-type-caption"
-								>
-									{ext}
-								</span>
-							) : null}
-						</div>
-					</Field>
+					<MediaNameField key={detail.id} detail={detail} pending={pending} onRename={onRename} />
 
 					<Field label={m.media.folder}>
 						<Menu

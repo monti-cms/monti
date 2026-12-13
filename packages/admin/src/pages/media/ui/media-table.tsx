@@ -140,6 +140,8 @@ export function MediaTable({
 					/>
 					<div
 						ref={tableWrapRef}
+						aria-busy={transitioning || undefined}
+						inert={transitioning || undefined}
 						className={transitioning ? "pointer-events-none opacity-60 transition-opacity" : undefined}
 					>
 						<Table layout="fixed">

@@ -35,6 +35,7 @@ export function MediaHeader({
 	searchQuery,
 	kind,
 	sort,
+	order,
 	view,
 	pending,
 	sidebarToggle,
@@ -49,10 +50,10 @@ export function MediaHeader({
 	const fileInputRef = useRef<HTMLInputElement>(null);
 
 	const isSearchingInFolder = searchQuery.trim().length > 0 && currentFolderId !== null;
-	const sortOptionLabel = (value: MediaSort) => {
-		if (value === "filename") return m.media.sortNameOption;
-		if (value === "size") return m.media.sortSizeOption;
-		return m.media.sortNewestOption;
+	const sortOptionLabel = (value: MediaSort, dir: MediaOrder) => {
+		if (value === "filename") return dir === "desc" ? m.media.sortNameDescOption : m.media.sortNameOption;
+		if (value === "size") return dir === "asc" ? m.media.sortSizeAscOption : m.media.sortSizeOption;
+		return dir === "asc" ? m.media.sortOldestOption : m.media.sortNewestOption;
 	};
 
 	return (
@@ -103,7 +104,7 @@ export function MediaHeader({
 								align="end"
 								trigger={
 									<Button variant="secondary" size="md" aria-label={m.media.sortLabel}>
-										<span>{sortOptionLabel(sort)}</span>
+										<span>{sortOptionLabel(sort, order)}</span>
 										<span className="text-muted">
 											<Icon icon={ChevronDown} size="sm" />
 										</span>
@@ -113,19 +114,19 @@ export function MediaHeader({
 								<MenuItem onClick={() => onSelectSort("created_at", "desc")}>
 									<span className="flex-1">{m.media.sortNewestOption}</span>
 									<span className="inline-flex w-4 shrink-0 justify-end">
-										{sort === "created_at" ? <Icon icon={Check} size="sm" /> : null}
+										{sort === "created_at" && order === "desc" ? <Icon icon={Check} size="sm" /> : null}
 									</span>
 								</MenuItem>
 								<MenuItem onClick={() => onSelectSort("filename", "asc")}>
 									<span className="flex-1">{m.media.sortNameOption}</span>
 									<span className="inline-flex w-4 shrink-0 justify-end">
-										{sort === "filename" ? <Icon icon={Check} size="sm" /> : null}
+										{sort === "filename" && order === "asc" ? <Icon icon={Check} size="sm" /> : null}
 									</span>
 								</MenuItem>
 								<MenuItem onClick={() => onSelectSort("size", "desc")}>
 									<span className="flex-1">{m.media.sortSizeOption}</span>
 									<span className="inline-flex w-4 shrink-0 justify-end">
-										{sort === "size" ? <Icon icon={Check} size="sm" /> : null}
+										{sort === "size" && order === "desc" ? <Icon icon={Check} size="sm" /> : null}
 									</span>
 								</MenuItem>
 							</Menu>

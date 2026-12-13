@@ -106,7 +106,18 @@ export function MediaPage({
 		[actions.moveTarget, data.folders],
 	);
 
+	const effectiveSelectedIds = useMemo(() => {
+		if (selectedIds.size === 0 || data.isTransitioning) return new Set<string>();
+		const visible = new Set(data.items.map((item) => item.id));
+		const next = new Set<string>();
+		for (const id of selectedIds) {
+			if (visible.has(id)) next.add(id);
+		}
+		return next;
+	}, [data.isTransitioning, data.items, selectedIds]);
+
 	const handleToggleSelect = (id: string, checked: boolean) => {
+		if (data.isTransitioning) return;
 		setSelectedIds((prev) => {
 			const next = new Set(prev);
 			if (checked) next.add(id);
@@ -129,12 +140,6 @@ export function MediaPage({
 		onTrashFile: (item: (typeof data.items)[number]) => actions.requestTrashFile(item.id),
 	};
 
-	const clearFilters = () => {
-		data.setSearchQuery("");
-		data.setKind("all");
-		data.setPage(1);
-	};
-
 	// 패널 마운트는 URL 선택(`file`)에 묶어 파일 전환 시 언마운트·깜빡임을 없앤다.
 	const sidePanel =
 		file && !data.detailQuery.isError ? (
@@ -147,92 +152,82 @@ export function MediaPage({
 				onRename={actions.handleRenameFile}
 				onMoveFolder={actions.handleMoveFile}
 				onReplaceFile={actions.handleReplaceFile}
-				onTrash={(detail) => actions.requestTrashFile(detail.id, data.activeDetailLoaded ? detail : undefined)}
+				onTrash={(detail) => actions.requestTrashFile(detail.id)}
 				onOpenEntry={onOpenEntry}
 			/>
 		) : undefined;
 
 	return (
 		<>
-			<PageShell
-				width="full"
-				bottomBar={aiLauncher}
-				sidePanel={sidePanel}
-				header={
-					<MediaHeader
-						folders={data.folders}
-						currentFolderId={data.currentFolderId}
-						breadcrumbs={data.breadcrumbs}
-						searchQuery={data.searchQuery}
-						kind={data.kind}
-						sort={data.sort}
-						order={data.order}
-						view={data.viewPrefs.view}
-						pending={actions.pending}
-						sidebarToggle={sidebarToggle}
-						onSelectFolder={handleSelectFolder}
-						onSearchSubmit={(next) => {
-							data.setSearchQuery(next);
-							data.setPage(1);
-						}}
-						onSelectKind={(next) => {
-							data.setKind(next);
-							data.setPage(1);
-						}}
-						onSelectSort={(nextSort, nextOrder) => {
-							data.setSort(nextSort);
-							data.setOrder(nextOrder);
-							data.setPage(1);
-						}}
-						onSelectView={(nextView: MediaViewMode) => data.setViewPrefs({ ...data.viewPrefs, view: nextView })}
-						onUploadFiles={actions.handleUploadFiles}
-					/>
-				}
-				footer={
-					!data.isInitialLoading && !data.mediaQuery.isError && data.total > 0 ? (
-						<MediaFooterBar
-							from={data.paging.from}
-							to={data.paging.to}
-							total={data.total}
-							page={data.paging.page}
-							totalPages={data.paging.totalPages}
-							pageSize={data.viewPrefs.pageSize}
-							onPageChange={data.setPage}
-							onPageSizeChange={(nextSize: MediaPageSize) => {
-								data.setViewPrefs({ ...data.viewPrefs, pageSize: nextSize });
-								data.setPage(1);
-							}}
-						/>
-					) : undefined
-				}
-				floatingBar={
-					selectedIds.size > 0 ? (
-						<MediaBulkBar
-							count={selectedIds.size}
-							pending={actions.pending}
+			<MediaDropZone onUploadFiles={actions.handleUploadFiles}>
+				<PageShell
+					width="full"
+					bottomBar={aiLauncher}
+					sidePanel={sidePanel}
+					header={
+						<MediaHeader
 							folders={data.folders}
-							selectedIds={[...selectedIds]}
-							onClear={clearSelection}
-							onBulkMove={actions.handleBulkMove}
-							onBulkTrash={actions.requestBulkTrash}
+							currentFolderId={data.currentFolderId}
+							breadcrumbs={data.breadcrumbs}
+							searchQuery={data.searchQuery}
+							kind={data.kind}
+							sort={data.sort}
+							order={data.order}
+							view={data.viewPrefs.view}
+							pending={actions.pending}
+							sidebarToggle={sidebarToggle}
+							onSelectFolder={handleSelectFolder}
+							onSearchSubmit={data.submitSearch}
+							onSelectKind={data.selectKind}
+							onSelectSort={data.selectSort}
+							onSelectView={(nextView: MediaViewMode) => data.setViewPrefs({ ...data.viewPrefs, view: nextView })}
+							onUploadFiles={actions.handleUploadFiles}
 						/>
-					) : undefined
-				}
-				toast={
-					actions.toast ? (
-						<Toast>
-							<span>{actions.toast.message}</span>
-							{actions.toast.undoIds && actions.toast.undoIds.length > 0 ? (
-								<Button variant="quiet" size="sm" onClick={actions.handleUndoTrash}>
-									<Icon icon={RotateCcw} size="sm" />
-									{m.list.undo}
-								</Button>
-							) : null}
-						</Toast>
-					) : undefined
-				}
-			>
-				<MediaDropZone onUploadFiles={actions.handleUploadFiles}>
+					}
+					footer={
+						!data.isInitialLoading && !data.mediaQuery.isError && data.total > 0 ? (
+							<MediaFooterBar
+								from={data.paging.from}
+								to={data.paging.to}
+								total={data.total}
+								page={data.paging.page}
+								totalPages={data.paging.totalPages}
+								pageSize={data.viewPrefs.pageSize}
+								onPageChange={data.setPage}
+								onPageSizeChange={(nextSize: MediaPageSize) => {
+									data.setViewPrefs({ ...data.viewPrefs, pageSize: nextSize });
+									data.setPage(1);
+								}}
+							/>
+						) : undefined
+					}
+					floatingBar={
+						effectiveSelectedIds.size > 0 ? (
+							<MediaBulkBar
+								count={effectiveSelectedIds.size}
+								pending={actions.pending}
+								folders={data.folders}
+								selectedIds={[...effectiveSelectedIds]}
+								onClear={clearSelection}
+								onBulkMove={actions.handleBulkMove}
+								onBulkTrash={actions.requestBulkTrash}
+							/>
+						) : undefined
+					}
+					toast={
+						actions.toast ? (
+							<Toast>
+								<span>{actions.toast.message}</span>
+								{actions.toast.undoIds && actions.toast.undoIds.length > 0 ? (
+									<Button variant="quiet" size="sm" onClick={actions.handleUndoTrash}>
+										<Icon icon={RotateCcw} size="sm" />
+										{m.list.undo}
+									</Button>
+								) : null}
+							</Toast>
+						) : undefined
+					}
+				>
 					{data.isInitialLoading ? (
 						<MediaLoadingState />
 					) : data.mediaQuery.isError ? (
@@ -240,7 +235,7 @@ export function MediaPage({
 					) : data.isCompletelyEmpty ? (
 						<MediaEmptyState onUploadFiles={actions.handleUploadFiles} onCreateFolder={actions.openCreateFolder} />
 					) : data.isNoMatch && data.viewPrefs.view === "grid" ? (
-						<MediaNoMatchState onClear={clearFilters} />
+						<MediaNoMatchState onClear={data.clearFilters} />
 					) : data.viewPrefs.view === "list" ? (
 						<MediaTable
 							inSubfolder={data.showFolderShelf && Boolean(folder)}
@@ -248,31 +243,25 @@ export function MediaPage({
 							folders={data.visibleFolders}
 							items={data.items}
 							activeFileId={file}
-							selectedIds={selectedIds}
+							selectedIds={effectiveSelectedIds}
 							kind={data.kind}
 							sort={data.sort}
 							order={data.order}
 							columnWidths={data.viewPrefs.columnWidths}
 							transitioning={data.isTransitioning}
-							emptyState={data.isNoMatch ? <MediaNoMatchState onClear={clearFilters} /> : undefined}
+							emptyState={data.isNoMatch ? <MediaNoMatchState onClear={data.clearFilters} /> : undefined}
 							folderActions={folderActions}
 							fileActions={fileActions}
 							onCreateFolder={actions.openCreateFolder}
-							onSelectKind={(next) => {
-								data.setKind(next);
-								data.setPage(1);
-							}}
-							onSelectSort={(nextSort, nextOrder) => {
-								data.setSort(nextSort);
-								data.setOrder(nextOrder);
-								data.setPage(1);
-							}}
+							onSelectKind={data.selectKind}
+							onSelectSort={data.selectSort}
 							onResizeColumns={(widths) => data.setViewPrefs({ ...data.viewPrefs, columnWidths: widths })}
 							onResetColumnWidths={() => data.setViewPrefs({ ...data.viewPrefs, columnWidths: undefined })}
 							onToggleSelect={handleToggleSelect}
-							onToggleSelectAll={(checked) =>
-								setSelectedIds(checked ? new Set(data.items.map((item) => item.id)) : new Set())
-							}
+							onToggleSelectAll={(checked) => {
+								if (data.isTransitioning) return;
+								setSelectedIds(checked ? new Set(data.items.map((item) => item.id)) : new Set());
+							}}
 						/>
 					) : (
 						<MediaGrid
@@ -281,7 +270,7 @@ export function MediaPage({
 							folders={data.visibleFolders}
 							items={data.items}
 							activeFileId={file}
-							selectedIds={selectedIds}
+							selectedIds={effectiveSelectedIds}
 							transitioning={data.isTransitioning}
 							folderActions={folderActions}
 							fileActions={fileActions}
@@ -289,8 +278,8 @@ export function MediaPage({
 							onToggleSelect={handleToggleSelect}
 						/>
 					)}
-				</MediaDropZone>
-			</PageShell>
+				</PageShell>
+			</MediaDropZone>
 
 			<MediaDialogs
 				folders={data.folders}

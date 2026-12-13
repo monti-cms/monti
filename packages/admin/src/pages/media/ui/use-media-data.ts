@@ -1,6 +1,6 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { MediaDetail } from "../../../data/types.ts";
+import type { MediaDetail, MediaListInput } from "../../../data/types.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
 import { folderPath } from "../../../entities/folder/model/tree.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
@@ -55,7 +55,12 @@ export function useMediaData({ folder, file, onSearchChange, onResetSelection }:
 	);
 	const mediaQuery = useQuery({
 		...mediaQueries.list(client, listInput),
-		placeholderData: keepPreviousData,
+		placeholderData: (prev, prevQuery) => {
+			const prevInput = prevQuery?.queryKey[2] as MediaListInput | undefined;
+			if (!prevInput) return undefined;
+			const sameScope = prevInput.folder_id === listInput.folder_id && prevInput.search === listInput.search;
+			return sameScope ? prev : undefined;
+		},
 	});
 	const detailQuery = useQuery({
 		...mediaQueries.detail(client, file ?? ""),
@@ -128,17 +133,36 @@ export function useMediaData({ folder, file, onSearchChange, onResetSelection }:
 		!folder;
 	const isNoMatch = !isInitialLoading && !mediaQuery.isError && hasFilters && items.length === 0;
 
+	const selectKind = (next: MediaKind | "all") => {
+		setKind(next);
+		setPage(1);
+	};
+	const selectSort = (nextSort: MediaSort, nextOrder: MediaOrder) => {
+		setSort(nextSort);
+		setOrder(nextOrder);
+		setPage(1);
+	};
+	const submitSearch = (next: string) => {
+		setSearchQuery(next);
+		setPage(1);
+	};
+	const clearFilters = () => {
+		setSearchQuery("");
+		setKind("all");
+		setPage(1);
+	};
+
 	return {
 		viewPrefs,
 		setViewPrefs,
 		searchQuery,
-		setSearchQuery,
+		submitSearch,
 		kind,
-		setKind,
+		selectKind,
 		sort,
-		setSort,
 		order,
-		setOrder,
+		selectSort,
+		clearFilters,
 		page,
 		setPage,
 		currentFolderId,

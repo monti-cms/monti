@@ -322,8 +322,11 @@ export interface Messages {
 		sortName: string;
 		sortSize: string;
 		sortNewestOption: string;
+		sortOldestOption: string;
 		sortNameOption: string;
+		sortNameDescOption: string;
 		sortSizeOption: string;
+		sortSizeAscOption: string;
 		replace: string;
 		replaced: string;
 		renamed: string;
@@ -826,8 +829,11 @@ export const ko: Messages = {
 		sortName: "이름",
 		sortSize: "크기",
 		sortNewestOption: "올린 날 · 최근부터",
+		sortOldestOption: "올린 날 · 오래된 순",
 		sortNameOption: "이름 · 가나다순",
+		sortNameDescOption: "이름 · 역순",
 		sortSizeOption: "크기 · 큰 순",
+		sortSizeAscOption: "크기 · 작은 순",
 		replace: "파일 교체",
 		replaced: "파일을 교체했어요",
 		renamed: "파일 이름을 바꿨어요",

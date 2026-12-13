@@ -12,7 +12,7 @@ const CONTENT =
 	"fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-hidden rounded-2xl sm:max-w-96 border border-border bg-surface-2 p-5 font-sans text-ink shadow-2 outline-none duration-100 ease-out data-closed:animate-out data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 motion-reduce:animate-none";
 
 const HEADER = "flex flex-col gap-1.5";
-const TITLE = "text-type-heading-md";
+const TITLE = "text-type-heading";
 const DESCRIPTION = "text-label text-type-menu";
 const FOOTER = "flex justify-end gap-2 pt-1";
 

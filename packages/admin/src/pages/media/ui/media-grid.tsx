@@ -50,6 +50,8 @@ export function MediaGrid({
 			trigger={
 				<div
 					data-slot="media-grid-canvas"
+					aria-busy={transitioning || undefined}
+					inert={transitioning || undefined}
 					className={`flex min-h-60 flex-1 flex-col gap-5 pt-3 ${transitioning ? "pointer-events-none opacity-60 transition-opacity" : ""}`}
 				>
 					<FolderShelf

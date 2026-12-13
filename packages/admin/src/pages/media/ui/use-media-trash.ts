@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import type { Folder, MediaDetail } from "../../../data/types.ts";
+import type { Folder } from "../../../data/types.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { dedupeMediaUses } from "../model/media-model.ts";
@@ -82,10 +82,10 @@ export function useMediaTrash({
 	);
 
 	const requestTrashFile = useCallback(
-		async (id: string, knownDetail?: MediaDetail) => {
+		async (id: string) => {
 			await runGuarded(async () => {
 				try {
-					const detail = knownDetail ?? (await client.media.get({ id }));
+					const detail = await client.media.get({ id });
 					const uniqueCount = dedupeMediaUses(detail.uses).length;
 					if (uniqueCount > 0) {
 						setTrashConfirm({ kind: "file", ids: [id], useCount: uniqueCount });

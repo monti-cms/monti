@@ -174,13 +174,13 @@ export function MediaDropZone({
 			onDragOver={handleDragOver}
 			onDragLeave={handleDragLeave}
 			onDrop={handleDrop}
-			className="relative flex min-h-full flex-1 flex-col"
+			className="relative flex h-full min-h-0 w-full flex-1 flex-col"
 		>
 			{children}
 			{dragOver ? (
 				<div
 					data-slot="media-drop-overlay"
-					className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-focus border-dashed bg-primary-soft/90 text-ink backdrop-blur-xs"
+					className="pointer-events-none absolute inset-2 z-50 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-focus border-dashed bg-primary-soft/90 text-ink backdrop-blur-xs"
 				>
 					<Icon icon={Upload} size="lg" />
 					<span className="font-semibold text-type-menu">{m.media.dropHint}</span>

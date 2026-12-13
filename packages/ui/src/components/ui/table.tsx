@@ -233,7 +233,13 @@ export function TableHead({
 			)}
 			{...props}
 		>
-			{compact || interactive ? children : <span className="block truncate">{children}</span>}
+			{compact ? (
+				children
+			) : interactive ? (
+				<span className="relative z-20 inline-flex max-w-full items-center">{children}</span>
+			) : (
+				<span className="block truncate">{children}</span>
+			)}
 			{onResize || resizeHandler ? (
 				<button
 					type="button"
@@ -254,7 +260,7 @@ export function TableHead({
 					onDragStart={(event) => event.preventDefault()}
 					className={cn(
 						focusRing,
-						"group/resize absolute inset-y-0 end-0 z-10 flex w-6 cursor-col-resize touch-none select-none items-center justify-end bg-transparent p-0 pe-1",
+						"group/resize absolute inset-y-0 end-0 z-10 flex w-6 translate-x-1/2 cursor-col-resize touch-none select-none items-center justify-center bg-transparent p-0 rtl:-translate-x-1/2",
 					)}
 				>
 					<span
