@@ -169,13 +169,13 @@ code{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px;backgroun
 .stop b{width:10px;height:10px;border-radius:2px;background:#fff}
 """
 
-FIT = """<script>const w=document.getElementById('wrap'),f=document.getElementById('frame');const fit=()=>{const s=w.clientWidth/1440;f.style.transform=`scale(${s})`;w.style.height=900*s+'px'};fit();addEventListener('resize',fit);</script>"""
+FIT = """<script>const w=document.getElementById('wrap'),f=document.getElementById('frame');const fit=()=>{const s=w.clientWidth/1440;f.style.transform=`scale(${s})`;w.style.height=__H__*s+'px'};fit();addEventListener('resize',fit);</script>"""
 
 
-def page(title, inner):
+def page(title, inner, h=900):
     return f"""<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"/><title>{title}</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css"/>
-<style>{CSS}</style></head><body>{SYMBOLS}<div class="wrap" id="wrap"><div class="frame" id="frame">{inner}</div></div>{FIT}</body></html>"""
+<style>{CSS}</style></head><body>{SYMBOLS}<div class="wrap" id="wrap"><div class="frame" id="frame" style="height:{h}px">{inner}</div></div>{FIT.replace("__H__", str(h))}</body></html>"""
 
 
 # 마스코트 런처: 카드 윗변 뒤에서 눈만 내민다(카드 위 여백 30px).
@@ -298,3 +298,159 @@ agent = f"""{side}
 (OUT / "chat-brand.html").write_text(page("Monti AI 대화 — 브랜드 시안", chat))
 (OUT / "agent-brand.html").write_text(page("Monti 에이전트 — 브랜드 시안", agent))
 print("ok")
+
+# ---------- 4. 설정 · 컬렉션 필드 ----------
+I.update({
+    "user": '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    "layers": '<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/>',
+    "lock": '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    "more": '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+    "t_text": '<path d="M4 7V4h16v3M9 20h6M12 4v16"/>',
+    "t_long": '<path d="M15 12H3M17 18H3M21 6H3"/>',
+    "t_one": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/>',
+    "t_many": '<path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/>',
+    "t_url": '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+    "t_bool": '<rect x="2" y="6" width="20" height="12" rx="6"/><circle cx="16" cy="12" r="2.5"/>',
+})
+GRIP = '<svg class="grip" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="9" cy="12" r="1.4"/><circle cx="15" cy="12" r="1.4"/><circle cx="9" cy="18" r="1.4"/><circle cx="15" cy="18" r="1.4"/></svg>'
+TYPES = {"text": ("t_text", "한 줄 글"), "long": ("t_long", "긴 글"), "one": ("t_one", "하나 고르기"), "many": ("t_many", "여럿 고르기"), "url": ("t_url", "주소"), "bool": ("t_bool", "켜고 끄기")}
+
+CSS += """
+.srail{width:168px;flex:none;display:flex;flex-direction:column;gap:2px}
+.srail a{display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:12px;color:var(--label);font-weight:500}
+.srail a .i{width:17px;height:17px;stroke-width:1.75}
+.srail a.on{background:var(--field);color:var(--ink);font-weight:700}
+.srail a .n{margin-left:auto;color:var(--muted);font-size:12px;font-weight:500}
+.srail a.add{color:var(--muted);margin-top:8px}
+.segs{height:40px;border-radius:12px;background:var(--field);display:inline-flex;padding:3px;gap:2px}
+.segs span{padding:0 14px;border-radius:9px;display:flex;align-items:center;color:var(--label);font-weight:500;gap:5px}
+.segs span.on{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(80,30,30,.08)}
+.segs span small{color:var(--muted);font-weight:500;font-size:12px}
+.fl{flex:1;min-width:0;display:flex;flex-direction:column}
+.gh{display:flex;align-items:center;gap:8px;height:36px;padding:0 8px;margin-top:10px;font-size:13px;font-weight:700;color:var(--label)}
+.gh small{color:var(--muted);font-weight:500}
+.gh .ln{flex:1;height:1px;background:var(--divider)}
+.gh.closed{color:var(--muted);font-weight:600;margin-top:0;height:40px;border-top:1px solid var(--divider)}
+.gh.closed .i{width:14px;height:14px}
+.fr{position:relative;display:flex;align-items:center;gap:10px;height:44px;padding:0 10px 0 6px;border-radius:12px;white-space:nowrap}
+.fr .grip{width:14px;height:14px;fill:#cdc4c3;flex:none;opacity:0}
+.fr.hov{background:var(--hover)}.fr.hov .grip{opacity:1}
+.fr.sel{background:var(--soft);box-shadow:inset 0 0 0 1px var(--softline)}.fr.sel .grip{opacity:1}
+.tile{width:28px;height:28px;border-radius:8px;background:var(--field);display:grid;place-items:center;color:var(--label);flex:none}
+.tile .i{width:15px;height:15px}
+.fr.sel .tile{background:#fff;color:var(--deep)}
+.fr .nm{font-weight:600}
+.fr .key{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12.5px;color:var(--muted)}
+.fr .opts{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.fr .ty{margin-left:auto;color:var(--label);font-size:13px;flex:none}
+.req{font-size:11.5px;font-weight:700;color:var(--deep);background:var(--soft);height:20px;padding:0 6px;border-radius:6px;display:inline-flex;align-items:center;flex:none}
+.reqslot{width:40px;display:flex;justify-content:flex-end;flex:none}
+.branch{margin:2px 0 6px 20px;padding-left:18px;border-left:2px solid var(--border);display:flex;flex-direction:column}
+.bl{display:flex;align-items:center;gap:6px;height:30px;font-size:12.5px;color:var(--label);font-weight:500}
+.bl b{color:var(--ink);background:var(--field);border-radius:6px;padding:1px 7px;font-weight:600}
+.bl.closed{color:var(--muted)}
+.bl .i{width:13px;height:13px}
+.addf{display:flex;align-items:center;gap:6px;height:34px;padding-left:12px;color:var(--muted);font-size:13px;font-weight:500}
+.addf .i{width:14px;height:14px}
+.note{color:var(--muted);font-size:12.5px;padding:4px 0 6px 20px}
+.dsec{padding:18px 22px;border-bottom:1px solid var(--divider);display:flex;flex-direction:column;gap:14px}
+.dsec h4{margin:0;font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px}
+.dsec h4 small{color:var(--muted);font-weight:500}
+.opt{display:flex;align-items:center;gap:8px;height:38px;border-radius:10px;padding:0 6px 0 4px}
+.opt .grip{width:14px;height:14px;fill:#cdc4c3}
+.opt .v{flex:1;height:34px;border-radius:9px;background:var(--field);display:flex;align-items:center;padding:0 12px}
+.opt .v.edit{background:#fff;box-shadow:0 0 0 1.5px var(--deep),0 0 0 4px rgba(228,34,38,.12)}
+.opt .i{color:var(--muted)}
+.cond{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px;color:var(--label)}
+.cond .field{height:36px;border-radius:10px;font-weight:600;padding:0 10px 0 12px;gap:6px}
+.cond .field .i{width:14px;height:14px;color:var(--muted)}
+"""
+
+
+def frow(t, name, key, opts="", req=False, cls=""):
+    icon, tname = TYPES[t]
+    o = f'<span class="opts">{opts}</span>' if opts else ""
+    r = '<span class="req">필수</span>' if req else ""
+    return f'<div class="fr {cls}">{GRIP}<span class="tile">{ic(icon)}</span><span class="nm">{name}</span><span class="key">{key}</span>{o}<span class="ty">{tname}</span><span class="reqslot">{r}</span></div>'
+
+
+sside = f"""<aside class="side">
+  <div class="lockup">{eyes(40, 28)}Monti 쇼케이스</div>
+  <nav class="nav">
+    <a>{ic("doc")}글<span class="n">26</span></a><a>{ic("tag")}태그<span class="n">8</span></a><a>{ic("user")}사람<span class="n">2</span></a><a>{ic("layers")}연재<span class="n">2</span></a><a>{ic("image")}미디어</a>
+  </nav>
+  <div class="foot"><div class="nav"><a>{ic("trash")}휴지통<span class="n">2</span></a><a>{ic("wrench")}도구</a><a class="on">{ic("sliders")}설정</a></div>
+  <div class="theme"><span>{ic("monitor")}</span><span class="on">{ic("sun")}</span><span>{ic("moon")}</span></div></div>
+</aside>"""
+
+fields = f"""
+<div class="gh">기본 <small>4</small><span class="ln"></span></div>
+{frow("text", "제목", "title", req=True)}
+{frow("long", "요약", "summary", cls="hov")}
+{frow("one", "주제", "topic", "안내 · 소식 · 생각 · 리뷰")}
+{frow("many", "계절", "seasons", "봄 · 여름 · 가을 · 겨울")}
+<div class="gh">형식 <small>6</small><span class="ln"></span></div>
+{frow("one", "형식", "format", "글 · 영상 · 링크", req=True)}
+<div class="branch">
+  <div class="bl"><b>영상</b>일 때</div>
+  {frow("url", "영상 주소", "videoUrl", req=True)}
+  {frow("one", "영상 출처", "videoSource", "YouTube · Vimeo · 직접 올림", cls="sel")}
+  <div class="addf">{ic("plus")}영상일 때 필드</div>
+  <div class="bl closed">{ic("right")}<b>링크</b>일 때 <small>2</small></div>
+</div>
+<div class="note">글일 때는 더 받는 필드가 없어요</div>
+{frow("bool", "맨 위 고정", "pinned")}
+<div class="gh closed" style="margin-top:12px">{ic("right")}미디어 <small>2</small></div>
+<div class="gh closed">{ic("right")}관계 <small>2</small></div>
+<div class="gh closed">{ic("right")}SEO <small>6</small><span style="margin-left:auto;display:flex;align-items:center;gap:4px;font-weight:500;font-size:12px">{ic("lock")}기본 제공</span></div>
+<div style="display:flex;gap:18px;margin-top:8px"><div class="addf">{ic("plus")}필드 추가</div><div class="addf">{ic("plus")}묶음 추가</div></div>
+"""
+
+settings = f"""{sside}
+<div style="flex:1;display:flex;gap:12px;padding:34px 12px 12px 0;position:relative;min-width:0">
+  {peek(12 + 340 + 12 + 24)}
+  <section class="card" style="flex:1;padding:24px 28px 20px">
+    <div style="display:flex;align-items:center;gap:20px">
+      <span style="font-size:26px;font-weight:700;letter-spacing:-.03em">설정</span>
+      <span class="segs"><span>사이트</span><span>언어</span><span class="on">컬렉션</span><span>관리자</span></span>
+      <span class="saved" style="margin-left:auto">{ic("check")}모두 저장됨</span>
+    </div>
+    <div style="display:flex;gap:24px;margin-top:26px;min-height:0">
+      <nav class="srail">
+        <a class="on">{ic("doc")}글<span class="n">22</span></a><a>{ic("tag")}태그<span class="n">3</span></a><a>{ic("user")}사람<span class="n">4</span></a><a>{ic("layers")}연재<span class="n">3</span></a>
+        <a class="add">{ic("plus")}새 컬렉션</a>
+      </nav>
+      <div class="fl">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:2px">
+          <span style="font-size:18px;font-weight:700">글</span><span class="key mono" style="color:var(--muted)">article</span>
+          <span class="segs" style="margin-left:auto;height:34px"><span>기본</span><span class="on">필드 <small>22</small></span></span>
+        </div>
+        {fields}
+      </div>
+    </div>
+  </section>
+  <aside class="card panel">
+    <div class="ph">영상 출처<span class="btn icon ghost" style="margin-left:auto">{ic("more")}</span><span class="btn icon ghost" style="margin-left:0">{ic("x")}</span></div>
+    <div class="dsec">
+      <div><div class="lbl">라벨</div><div class="field">영상 출처</div></div>
+      <div><div class="lbl">종류</div><div class="field"><span class="tile" style="width:22px;height:22px;background:#fff">{ic("t_one")}</span>하나 고르기<span style="margin-left:auto;color:var(--muted)">{ic("down")}</span></div></div>
+      <div style="display:flex;align-items:center;justify-content:space-between"><span class="lbl" style="margin:0">필수</span><span class="switch"></span></div>
+    </div>
+    <div class="dsec" style="gap:6px">
+      <h4>선택지 <small>3</small></h4>
+      <div class="opt">{GRIP}<span class="v">YouTube</span>{ic("more")}</div>
+      <div class="opt">{GRIP}<span class="v edit">Vimeo|</span>{ic("more")}</div>
+      <div class="opt">{GRIP}<span class="v">직접 올림</span>{ic("more")}</div>
+      <div class="addf" style="padding-left:26px">{ic("plus")}선택지 추가</div>
+    </div>
+    <div class="dsec">
+      <h4>보일 때</h4>
+      <div class="cond"><span class="field">형식{ic("down")}</span>이(가)<span class="field">영상{ic("down")}</span>일 때</div>
+      <div class="addf" style="padding-left:0;height:24px">{ic("plus")}조건 추가</div>
+    </div>
+    <div class="dsec" style="border:0;flex-direction:row;align-items:center;gap:6px;color:var(--label);font-weight:600">{ic("right")}고급<span style="margin-left:auto;color:var(--muted);font-size:12.5px;font-weight:500">식별자 · 언어 · AI 안내</span></div>
+  </aside>
+</div>"""
+
+(OUT / "settings-fields-brand.html").write_text(page("Monti 설정 · 컬렉션 필드 — 브랜드 시안", settings, 960))
+print("ok settings")
