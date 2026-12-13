@@ -24,6 +24,7 @@ Use the installed upstream skills for general patterns (`base-ui`, `shadcn`, `we
 - **Interaction, grid & motion parity:**
   - Right-click (`ContextMenu`) and `…` (`Menu`) for the same entity MUST render one shared menu-items component across grid/sheet and table views. Active context-menu trigger highlight is uniform across screens: tiles/cards use `data-[popup-open]` (or `group-data-[popup-open]/tile`) with `border-primary ring-2 ring-primary/20`, and table rows use `data-[popup-open]:bg-hover`.
   - Grid/sheet views share the same capped column rhythm (`minmax(160px, 184px)`, `gap-x-4`) for BOTH the top folder shelf AND the card grid below so vertical axes align pixel-for-pixel and tiles never bloat when a side panel opens. Card hover uses crisp border/shadow emphasis only — no vertical `-translate-y` lift bounce.
+  - View-mode `SegmentedControl` keeps one fixed icon order app-wide (**list left, grid/sheet right**); screens only vary the default selected value (`list` for entries, `grid` for media).
   - Reuse shared domain/chrome components (`PaginationFooter`, `HeaderSearchForm`, `FolderHeaderTitle`, `FolderMenuItems`, `ParentFolderRow`/`SharedFolderTableRow`, `FolderShelf`, `FolderDialog`, `MoveFolderDialog`) instead of duplicating per-page variants.
 - Never rebuild intentionally excluded features (`docs/refactor/admin.md`): Activity Log / 30-day time machine, separate AI Proposals inbox, editable Settings schema, Media `alt` / AI image descriptions, server-generated API keys, or left sidebar in the Entry Editor.
 

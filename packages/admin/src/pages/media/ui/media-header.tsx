@@ -138,8 +138,8 @@ export function MediaHeader({
 						value={view}
 						onValueChange={(next) => onSelectView(next as MediaViewMode)}
 						options={[
-							{ value: "grid", label: <Icon icon={LayoutGrid} size="sm" />, ariaLabel: m.media.viewGrid },
 							{ value: "list", label: <Icon icon={ListIcon} size="sm" />, ariaLabel: m.media.viewList },
+							{ value: "grid", label: <Icon icon={LayoutGrid} size="sm" />, ariaLabel: m.media.viewGrid },
 						]}
 					/>
 					<input
