@@ -187,7 +187,7 @@
 	--monti-radius-16: 16px;
 	--monti-radius-20: 20px;
 	--monti-radius-full: 9999px;
-	--monti-shadow-light-1: 0 1px 2px rgba(15, 23, 42, 0.05);
+	--monti-shadow-light-1: 0 1px 3px rgba(15, 23, 42, 0.07), 0 1px 2px -1px rgba(15, 23, 42, 0.05);
 	--monti-shadow-light-2:
 		0 2px 4px rgba(15, 23, 42, 0.04), 0 8px 20px -4px rgba(15, 23, 42, 0.08), 0 16px 36px -8px rgba(15, 23, 42, 0.08);
 	--monti-shadow-dark-1: none;
@@ -377,8 +377,8 @@
 	--monti-surface-0: var(--monti-color-neutral-975);
 	--monti-surface-1: var(--monti-color-neutral-940);
 	--monti-surface-2: var(--monti-color-neutral-900);
-	--monti-border: var(--monti-color-neutral-840);
-	--monti-divider: var(--monti-color-neutral-890);
+	--monti-border: var(--monti-color-neutral-750);
+	--monti-divider: var(--monti-color-neutral-800);
 	--monti-ink: var(--monti-color-neutral-125);
 	--monti-label: var(--monti-color-neutral-300);
 	--monti-muted: var(--monti-color-neutral-550);
