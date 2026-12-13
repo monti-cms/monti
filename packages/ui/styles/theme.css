@@ -476,3 +476,20 @@
 		background: transparent;
 	}
 }
+
+/* 빠른 응답(<150ms)에서 1프레임 스켈레톤·로딩 깜빡임을 막는 지연 표시 유틸리티(레이아웃 자리는 유지) */
+@keyframes monti-delayed-reveal {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@utility animate-delayed-reveal {
+	animation: monti-delayed-reveal 150ms ease-out 150ms both;
+	@media (prefers-reduced-motion: reduce) {
+		animation: monti-delayed-reveal 1ms step-end 150ms both;
+	}
+}

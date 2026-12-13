@@ -80,10 +80,10 @@ export function MediaGrid({
 											<div
 												className={
 													selected
-														? "relative flex h-32 w-full items-center justify-center overflow-hidden rounded-xl border border-primary bg-fill ring-2 ring-primary/20 transition-[transform,border-color,box-shadow] duration-150 group-hover/tile:-translate-y-0.5 motion-reduce:transition-none motion-reduce:group-hover/tile:translate-y-0"
+														? "relative flex h-32 w-full items-center justify-center overflow-hidden rounded-xl border border-primary bg-fill ring-2 ring-primary/20 transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none"
 														: active
-															? "relative flex h-32 w-full items-center justify-center overflow-hidden rounded-xl border border-ink bg-fill ring-2 ring-ink/15 transition-[transform,border-color,box-shadow] duration-150 group-hover/tile:-translate-y-0.5 group-data-[popup-open]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20 motion-reduce:transition-none motion-reduce:group-hover/tile:translate-y-0"
-															: "relative flex h-32 w-full items-center justify-center overflow-hidden rounded-xl border border-border bg-fill transition-[transform,border-color,box-shadow] duration-150 group-hover/tile:-translate-y-0.5 group-hover/tile:border-control-ring group-hover/tile:shadow-1 group-data-[popup-open]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20 motion-reduce:transition-none motion-reduce:group-hover/tile:translate-y-0"
+															? "relative flex h-32 w-full items-center justify-center overflow-hidden rounded-xl border border-ink bg-fill ring-2 ring-ink/15 transition-[border-color,box-shadow] duration-150 group-data-[popup-open]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20 motion-reduce:transition-none"
+															: "relative flex h-32 w-full items-center justify-center overflow-hidden rounded-xl border border-border bg-fill transition-[border-color,box-shadow] duration-150 group-hover/tile:border-control-ring group-hover/tile:shadow-1 group-data-[popup-open]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20 motion-reduce:transition-none"
 												}
 											>
 												{isImage ? (
@@ -112,7 +112,7 @@ export function MediaGrid({
 											</div>
 
 											<div
-												className={`pointer-events-none absolute inset-x-2 top-2 z-10 flex items-center justify-between transition-[transform,opacity] duration-150 group-hover/tile:-translate-y-0.5 motion-reduce:transition-none motion-reduce:group-hover/tile:translate-y-0 ${
+												className={`pointer-events-none absolute inset-x-2 top-2 z-10 flex items-center justify-between transition-opacity duration-150 motion-reduce:transition-none ${
 													anySelected || selected
 														? "opacity-100"
 														: "opacity-0 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 group-data-[popup-open]/tile:opacity-100"

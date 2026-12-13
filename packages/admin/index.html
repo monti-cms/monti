@@ -7,10 +7,28 @@
 		<link rel="icon" href="data:," />
 		<title>Monti admin</title>
 		<style>
+			html,
 			body {
 				margin: 0;
+				background: #f6f2f1;
+			}
+			html.dark,
+			html.dark body {
+				background: #191515;
+				color-scheme: dark;
 			}
 		</style>
+		<script>
+			(() => {
+				try {
+					const raw = localStorage.getItem("monti.admin.screenMode");
+					const mode = raw ? JSON.parse(raw) : "system";
+					const dark =
+						mode === "dark" || (mode !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+					if (dark) document.documentElement.classList.add("dark");
+				} catch {}
+			})();
+		</script>
 	</head>
 	<body>
 		<div id="root"></div>

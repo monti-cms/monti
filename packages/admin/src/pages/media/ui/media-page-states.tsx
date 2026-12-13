@@ -22,7 +22,7 @@ export function MediaLoadingState() {
 		<output
 			data-slot="media-loading"
 			aria-live="polite"
-			className="flex flex-1 flex-col gap-4 py-8 text-muted text-type-menu"
+			className="flex flex-1 animate-delayed-reveal flex-col gap-4 py-8 text-muted text-type-menu"
 		>
 			<span>{m.list.loading}</span>
 			<div className="grid grid-cols-[repeat(auto-fill,minmax(160px,184px))] gap-4">

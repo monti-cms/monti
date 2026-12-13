@@ -262,7 +262,10 @@ export function ListPage({
 				/>
 			) : null}
 			{data.isLoading ? (
-				<output data-slot="list-loading" className="flex items-center justify-center py-20 text-label text-type-menu">
+				<output
+					data-slot="list-loading"
+					className="flex animate-delayed-reveal items-center justify-center py-20 text-label text-type-menu"
+				>
 					{m.list.loading}
 				</output>
 			) : data.isError ? (

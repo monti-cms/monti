@@ -18,11 +18,14 @@ export function FolderShelf({ inSubfolder, parentFolderId, folders, folderHref, 
 	if (!inSubfolder && folders.length === 0) return null;
 
 	return (
-		<div data-slot="media-folder-shelf" className="flex flex-wrap items-center gap-2.5">
+		<div
+			data-slot="media-folder-shelf"
+			className="grid grid-cols-[repeat(auto-fill,minmax(160px,184px))] content-start gap-x-4 gap-y-2.5"
+		>
 			{inSubfolder ? (
 				<article
 					data-slot="media-parent-tile"
-					className="relative flex h-11 min-w-44 max-w-60 items-center gap-2.5 rounded-xl border border-border border-dashed bg-transparent px-3.5 text-muted transition-colors hover:border-control-ring hover:bg-hover hover:text-ink"
+					className="relative flex h-11 w-full min-w-0 items-center gap-2.5 rounded-xl border border-border border-dashed bg-transparent px-3.5 text-muted transition-colors hover:border-control-ring hover:bg-hover hover:text-ink"
 				>
 					<Icon icon={FolderUp} size="sm" />
 					<a
@@ -45,7 +48,7 @@ export function FolderShelf({ inSubfolder, parentFolderId, folders, folderHref, 
 					trigger={
 						<article
 							data-slot="media-folder-tile"
-							className="group/tile relative flex h-11 min-w-44 max-w-60 items-center justify-between gap-2 rounded-xl border border-border bg-fill ps-3.5 pe-2 transition-[border-color,background-color,box-shadow] duration-150 hover:bg-fill-hover data-[popup-open]:border-primary data-[popup-open]:bg-primary-soft data-[popup-open]:ring-2 data-[popup-open]:ring-primary/20"
+							className="group/tile relative flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-border bg-fill ps-3.5 pe-2 transition-[border-color,background-color,box-shadow] duration-150 hover:bg-fill-hover data-[popup-open]:border-primary data-[popup-open]:bg-primary-soft data-[popup-open]:ring-2 data-[popup-open]:ring-primary/20"
 						>
 							<span className="flex min-w-0 items-center gap-2.5">
 								<span className="shrink-0 text-muted">

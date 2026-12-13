@@ -51,7 +51,7 @@ function ParentFolderTile({
 			ref={setNodeRef}
 			data-slot="sheet-parent-tile"
 			data-drop-target={isOver || undefined}
-			className="relative flex h-11 min-w-44 max-w-60 items-center gap-2.5 rounded-xl border border-border border-dashed bg-transparent px-3.5 text-muted transition-colors hover:border-control-ring hover:bg-hover hover:text-ink data-[drop-target]:border-focus data-[drop-target]:border-solid data-[drop-target]:bg-primary-soft"
+			className="relative flex h-11 w-full min-w-0 items-center gap-2.5 rounded-xl border border-border border-dashed bg-transparent px-3.5 text-muted transition-colors hover:border-control-ring hover:bg-hover hover:text-ink data-[drop-target]:border-focus data-[drop-target]:border-solid data-[drop-target]:bg-primary-soft"
 		>
 			<Icon icon={FolderUp} size="sm" />
 			<a
@@ -87,7 +87,7 @@ function FolderSheetTile({
 					data-slot="sheet-folder-tile"
 					data-drop-target={isOver || undefined}
 					data-dragging={isDragging || undefined}
-					className="group/tile relative flex h-11 min-w-44 max-w-60 items-center justify-between gap-2 rounded-xl border border-border bg-fill ps-3.5 pe-2 transition-[border-color,background-color,box-shadow,opacity] duration-150 hover:bg-fill-hover data-[drop-target]:border-focus data-[popup-open]:border-primary data-[drop-target]:bg-primary-soft data-[popup-open]:bg-primary-soft data-[dragging]:opacity-40 data-[popup-open]:ring-2 data-[popup-open]:ring-primary/20"
+					className="group/tile relative flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-border bg-fill ps-3.5 pe-2 transition-[border-color,background-color,box-shadow,opacity] duration-150 hover:bg-fill-hover data-[drop-target]:border-focus data-[popup-open]:border-primary data-[drop-target]:bg-primary-soft data-[popup-open]:bg-primary-soft data-[dragging]:opacity-40 data-[popup-open]:ring-2 data-[popup-open]:ring-primary/20"
 					{...listeners}
 				>
 					<span className="flex min-w-0 items-center gap-2.5">
@@ -159,23 +159,23 @@ function EntrySheetTile({
 					data-slot="sheet-entry-tile"
 					data-state={selected ? "selected" : undefined}
 					data-dragging={isDragging || undefined}
-					className="group/tile relative flex flex-col gap-2.5 data-[dragging]:opacity-40"
+					className="group/tile relative flex min-w-0 flex-col gap-2 data-[dragging]:opacity-40"
 					{...listeners}
 				>
-					<div className="relative aspect-4/5 w-full overflow-hidden rounded-xl border border-border bg-surface-1 shadow-1 transition-[transform,border-color,box-shadow] duration-150 group-hover/tile:-translate-y-0.5 group-hover/tile:border-control-ring group-hover/tile:shadow-2 group-data-[popup-open]/tile:border-primary group-data-[state=selected]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20 group-data-[state=selected]/tile:ring-2 group-data-[state=selected]/tile:ring-primary/20 motion-reduce:transition-none motion-reduce:group-hover/tile:translate-y-0">
+					<div className="relative h-40 w-full overflow-hidden rounded-xl border border-border bg-surface-1 transition-[border-color,box-shadow] duration-150 group-hover/tile:border-control-ring group-hover/tile:shadow-1 group-data-[popup-open]/tile:border-primary group-data-[state=selected]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20 group-data-[state=selected]/tile:ring-2 group-data-[state=selected]/tile:ring-primary/20 motion-reduce:transition-none">
 						{coverUrl ? (
 							<img src={coverUrl} alt="" draggable={false} className="h-full w-full object-cover" />
 						) : (
-							<div className="flex h-full flex-col gap-2.5 p-4 pt-5 text-start">
-								<p className="m-0 line-clamp-2 break-keep font-semibold text-ink text-type-body leading-snug">
+							<div className="flex h-full flex-col gap-2 p-3.5 text-start">
+								<p className="m-0 line-clamp-2 break-keep font-semibold text-ink text-type-menu leading-snug">
 									{displayTitle}
 								</p>
-								<span aria-hidden="true" className="h-px w-7 shrink-0 bg-divider" />
-								<div className="flex flex-1 flex-col gap-1.5 overflow-hidden">
+								<span aria-hidden="true" className="h-px w-6 shrink-0 bg-divider" />
+								<div className="flex flex-1 flex-col gap-1 overflow-hidden">
 									{previewLines.map((line, index) => (
 										<p
 											key={`${entry.id}-p-${index}`}
-											className="m-0 line-clamp-3 break-keep text-muted text-type-caption leading-relaxed"
+											className="m-0 line-clamp-2 break-keep text-muted text-type-caption leading-relaxed"
 										>
 											{line}
 										</p>
@@ -183,13 +183,13 @@ function EntrySheetTile({
 								</div>
 								<span
 									aria-hidden="true"
-									className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-linear-to-t from-surface-2 to-transparent"
+									className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-surface-1 to-transparent"
 								/>
 							</div>
 						)}
 					</div>
 
-					<div className="flex min-w-0 items-center justify-center gap-1.5 px-1 text-center">
+					<div className="flex min-w-0 items-center gap-1.5">
 						<a
 							href={`#/c/${encodeURIComponent(collection)}/${encodeURIComponent(entry.id)}`}
 							draggable={false}
@@ -215,9 +215,9 @@ function EntrySheetTile({
 						) : null}
 					</div>
 
-					{/* 호버 transform 스태킹 컨텍스트 바깥(z-10)에 두어 a::after 링크가 체크박스·… 클릭을 가로채지 않게 한다. */}
+					{/* 링크 a::after 바깥(z-10)에 두어 체크박스·… 클릭을 가로채지 않게 한다. */}
 					<div
-						className={`pointer-events-none absolute inset-x-2.5 top-2.5 z-10 flex items-center justify-between transition-[transform,opacity] duration-150 group-hover/tile:-translate-y-0.5 motion-reduce:transition-none motion-reduce:group-hover/tile:translate-y-0 ${
+						className={`pointer-events-none absolute inset-x-2 top-2 z-10 flex items-center justify-between transition-opacity duration-150 motion-reduce:transition-none ${
 							anySelected
 								? "opacity-100"
 								: "opacity-0 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 group-data-[popup-open]/tile:opacity-100 group-data-[state=selected]/tile:opacity-100"
@@ -278,12 +278,15 @@ export function ListSheetGrid({
 					inert={transitioning || undefined}
 					className={
 						transitioning
-							? "pointer-events-none flex min-h-60 flex-1 flex-col gap-6 pt-1 opacity-60 transition-opacity duration-150"
-							: "flex min-h-60 flex-1 flex-col gap-6 pt-1"
+							? "pointer-events-none flex min-h-60 flex-1 flex-col gap-5 pt-1 opacity-60 transition-opacity duration-150"
+							: "flex min-h-60 flex-1 flex-col gap-5 pt-1"
 					}
 				>
 					{hasFolderShelf ? (
-						<div data-slot="sheet-folder-shelf" className="flex flex-wrap items-center gap-2.5">
+						<div
+							data-slot="sheet-folder-shelf"
+							className="grid grid-cols-[repeat(auto-fill,minmax(160px,184px))] content-start gap-x-4 gap-y-2.5"
+						>
 							{inSubfolder ? (
 								<ParentFolderTile
 									collection={collection}
@@ -297,7 +300,7 @@ export function ListSheetGrid({
 						</div>
 					) : null}
 
-					<div className="grid grid-cols-[repeat(auto-fill,minmax(188px,1fr))] content-start gap-x-6 gap-y-8">
+					<div className="grid grid-cols-[repeat(auto-fill,minmax(160px,184px))] content-start gap-x-4 gap-y-5">
 						{entries.map((entry) => (
 							<EntrySheetTile
 								key={entry.id}
