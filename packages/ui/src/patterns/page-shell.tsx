@@ -123,7 +123,7 @@ export function PageShell({
 							) : null}
 						</div>
 						{footer ? (
-							<div data-slot="page-shell-footer" className="flex-none border-divider border-t bg-surface-1 px-8">
+							<div data-slot="page-shell-footer" className="flex-none border-divider border-t bg-surface-1 ps-8 pe-6">
 								{footer}
 							</div>
 						) : null}
