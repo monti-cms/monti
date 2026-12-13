@@ -40,7 +40,7 @@ export function ScrollArea({ children, horizontal = false, layout = "default" }:
 			<ScrollAreaPrimitive.Scrollbar
 				data-slot="scroll-area-scrollbar"
 				orientation="vertical"
-				className="z-20 flex w-3.5 touch-none select-none justify-center py-4 pe-1 opacity-0 transition-opacity duration-300 ease-out data-hovering:opacity-100 data-scrolling:opacity-100 data-hovering:duration-150 data-scrolling:duration-150"
+				className="z-20 flex w-3.5 touch-none select-none justify-center py-4 pe-1 opacity-0 transition-opacity duration-300 ease-out hover:opacity-100 hover:duration-150 active:opacity-100 data-scrolling:opacity-100 data-scrolling:duration-150"
 			>
 				<ScrollAreaPrimitive.Thumb
 					data-slot="scroll-area-thumb"
@@ -51,7 +51,7 @@ export function ScrollArea({ children, horizontal = false, layout = "default" }:
 				<ScrollAreaPrimitive.Scrollbar
 					data-slot="scroll-area-scrollbar"
 					orientation="horizontal"
-					className="z-20 flex h-3.5 touch-none select-none items-center px-4 pb-1 opacity-0 transition-opacity duration-300 ease-out data-hovering:opacity-100 data-scrolling:opacity-100 data-hovering:duration-150 data-scrolling:duration-150"
+					className="z-20 flex h-3.5 touch-none select-none items-center px-4 pb-1 opacity-0 transition-opacity duration-300 ease-out hover:opacity-100 hover:duration-150 active:opacity-100 data-scrolling:opacity-100 data-scrolling:duration-150"
 				>
 					<ScrollAreaPrimitive.Thumb
 						data-slot="scroll-area-thumb"
