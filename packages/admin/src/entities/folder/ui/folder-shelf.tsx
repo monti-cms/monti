@@ -20,7 +20,7 @@ export function FolderShelf({ inSubfolder, parentFolderId, folders, folderHref, 
 	return (
 		<div
 			data-slot="media-folder-shelf"
-			className="grid grid-cols-[repeat(auto-fill,minmax(160px,184px))] content-start gap-x-4 gap-y-2.5"
+			className="grid grid-cols-[repeat(auto-fill,minmax(184px,1fr))] content-start gap-x-4 gap-y-2.5"
 		>
 			{inSubfolder ? (
 				<article

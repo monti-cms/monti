@@ -25,9 +25,9 @@ export function MediaLoadingState() {
 			className="flex flex-1 animate-delayed-reveal flex-col gap-4 py-8 text-muted text-type-menu"
 		>
 			<span>{m.list.loading}</span>
-			<div className="grid grid-cols-[repeat(auto-fill,minmax(160px,184px))] gap-4">
+			<div className="grid grid-cols-[repeat(auto-fill,minmax(184px,1fr))] gap-4">
 				{["s1", "s2", "s3", "s4"].map((key) => (
-					<div key={key} className="h-32 animate-pulse rounded-xl bg-fill" />
+					<div key={key} className="h-36 animate-pulse rounded-xl bg-fill" />
 				))}
 			</div>
 		</output>

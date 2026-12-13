@@ -49,7 +49,7 @@ export function MediaGrid({
 			trigger={
 				<div
 					data-slot="media-grid-canvas"
-					className={`flex min-h-60 flex-1 flex-col gap-5 pt-1 ${transitioning ? "pointer-events-none opacity-60 transition-opacity" : ""}`}
+					className={`flex min-h-60 flex-1 flex-col gap-5 pt-3 ${transitioning ? "pointer-events-none opacity-60 transition-opacity" : ""}`}
 				>
 					<FolderShelf
 						inSubfolder={inSubfolder}
@@ -59,7 +59,7 @@ export function MediaGrid({
 						actions={folderActions}
 					/>
 
-					<div className="grid grid-cols-[repeat(auto-fill,minmax(160px,184px))] content-start gap-x-4 gap-y-5">
+					<div className="grid grid-cols-[repeat(auto-fill,minmax(184px,1fr))] content-start gap-x-4 gap-y-5">
 						{items.map((item) => {
 							const selected = selectedIds.has(item.id);
 							const active = activeFileId === item.id;
@@ -80,10 +80,10 @@ export function MediaGrid({
 											<div
 												className={
 													selected
-														? "relative flex h-32 w-full items-center justify-center overflow-hidden rounded-xl border border-primary bg-fill ring-2 ring-primary/20 transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none"
+														? "relative flex h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-primary bg-fill ring-2 ring-primary/20 transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none"
 														: active
-															? "relative flex h-32 w-full items-center justify-center overflow-hidden rounded-xl border border-ink bg-fill ring-2 ring-ink/15 transition-[border-color,box-shadow] duration-150 group-data-[popup-open]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20 motion-reduce:transition-none"
-															: "relative flex h-32 w-full items-center justify-center overflow-hidden rounded-xl border border-border bg-fill transition-[border-color,box-shadow] duration-150 group-hover/tile:border-control-ring group-hover/tile:shadow-1 group-data-[popup-open]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20 motion-reduce:transition-none"
+															? "relative flex h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-ink bg-fill ring-2 ring-ink/15 transition-[border-color,box-shadow] duration-150 group-data-[popup-open]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20 motion-reduce:transition-none"
+															: "relative flex h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-border bg-fill transition-[border-color,box-shadow] duration-150 group-hover/tile:border-control-ring group-hover/tile:shadow-1 group-data-[popup-open]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20 motion-reduce:transition-none"
 												}
 											>
 												{isImage ? (

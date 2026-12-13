@@ -1,21 +1,17 @@
 import { Button, Checkbox, ContextMenu, Icon, Table, TableBody, TableHead, TableHeader, TableRow } from "@monti-cms/ui";
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { type ReactNode, useMemo, useRef } from "react";
+import { type ReactNode, useMemo } from "react";
 import type { Entry, Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import {
 	type AdminColumnDef,
-	computeAdjacentColumnWidths,
-	computeColumnWidthPercents,
 	MAX_COL_PX,
 	MIN_COL_PX,
 	MIN_SAVED_COL_PX,
-	sanitizeColumnSizing,
-	snapshotRenderedColumnWidths,
 	useAdminDataTable,
-	useTableAvailableWidth,
+	useResizableColumns,
 } from "../../../shared/ui/data-table.tsx";
-import { type ColumnDef, defaultColumnSize } from "../model/columns.ts";
+import { type ColumnDef, columnAlign, defaultColumnSize } from "../model/columns.ts";
 import type { HeaderCheckState, RowStatus } from "../model/rows.ts";
 import { ColumnFilterPopover, ColumnsSettingsPopover, type FilterOption } from "./list-column-controls.tsx";
 import {
@@ -114,10 +110,22 @@ export function ListTable({
 	emptyState,
 }: ListTableProps) {
 	const m = useMessages();
-	const tableWrapRef = useRef<HTMLDivElement>(null);
-	const resizeBaseRef = useRef<Record<string, number> | null>(null);
-	const columnSizing = useMemo(() => sanitizeColumnSizing(columnWidths), [columnWidths]);
 	const columnByKey = useMemo(() => new Map(visibleColumns.map((col) => [col.key, col])), [visibleColumns]);
+	const resizableColumns = useMemo(
+		() =>
+			visibleColumns.map((col) => ({
+				id: col.key,
+				defaultSize: defaultColumnSize(col),
+				minPx: minWidthForColumn(col),
+			})),
+		[visibleColumns],
+	);
+	const { tableWrapRef, columnSizing, getHeadProps } = useResizableColumns({
+		columns: resizableColumns,
+		savedWidths: columnWidths,
+		onResize: onResizeColumns,
+		onReset: onResetColumnWidths,
+	});
 	const tanstackColumns = useMemo<AdminColumnDef<Entry>[]>(
 		() =>
 			visibleColumns.map((col, idx) => ({
@@ -132,12 +140,6 @@ export function ListTable({
 	);
 	const sorting = useMemo(() => [{ id: sort, desc: order === "desc" }], [order, sort]);
 
-	const visibleIds = useMemo(() => visibleColumns.map((col) => col.key), [visibleColumns]);
-	const defaultSizes = useMemo(
-		() => Object.fromEntries(visibleColumns.map((col) => [col.key, defaultColumnSize(col)])),
-		[visibleColumns],
-	);
-
 	const table = useAdminDataTable({
 		data: entries as Entry[],
 		columns: tanstackColumns,
@@ -146,23 +148,11 @@ export function ListTable({
 		columnSizing,
 	});
 
-	const availablePx = useTableAvailableWidth(tableWrapRef);
 	const headers = table.getHeaderGroups()[0]?.headers ?? [];
-	const widthPercents = computeColumnWidthPercents(
-		headers.map((header) => ({
-			id: header.column.id,
-			size: header.getSize(),
-			minPx: minWidthForColumn(columnByKey.get(header.column.id)),
-		})),
-		availablePx,
-	);
 	const titleColIndex = Math.max(
 		0,
 		visibleColumns.findIndex((col) => col.kind === "title"),
 	);
-
-	const snapshotWidths = () =>
-		snapshotRenderedColumnWidths(tableWrapRef.current, visibleIds, columnSizing, defaultSizes);
 
 	return (
 		<ContextMenu
@@ -184,42 +174,14 @@ export function ListTable({
 									const col = columnByKey.get(header.column.id);
 									if (!col) return null;
 									const isSorted = sort === col.key;
-									const isEnd = col.kind === "updated";
-									const rightId = visibleIds[index + 1];
-									const canResize = header.column.getCanResize() && rightId !== undefined;
+									const align = columnAlign(col);
 									return (
 										<TableHead
 											key={header.id}
 											grow={col.kind === "title"}
-											align={isEnd ? "end" : "start"}
+											align={align}
 											interactive={col.filterable || col.sortable}
-											widthPercent={widthPercents[header.column.id]}
-											resizeLabel={m.list.resizeColumn(col.label)}
-											onResizeStart={
-												canResize
-													? () => {
-															resizeBaseRef.current = snapshotWidths();
-														}
-													: undefined
-											}
-											onResize={
-												canResize
-													? (deltaPx) => {
-															const base = resizeBaseRef.current ?? snapshotWidths();
-															onResizeColumns(
-																computeAdjacentColumnWidths(
-																	base,
-																	header.column.id,
-																	rightId,
-																	deltaPx,
-																	minWidthForColumn(col),
-																	minWidthForColumn(columnByKey.get(rightId)),
-																),
-															);
-														}
-													: undefined
-											}
-											onResetWidth={canResize ? onResetColumnWidths : undefined}
+											{...getHeadProps(index, m.list.resizeColumn(col.label))}
 											aria-sort={
 												col.sortable ? (isSorted ? (order === "asc" ? "ascending" : "descending") : "none") : undefined
 											}

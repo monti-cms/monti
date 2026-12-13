@@ -1,11 +1,8 @@
 import {
-	Button,
 	Checkbox,
 	ContextMenu,
 	ContextMenuItem,
 	Icon,
-	Popover,
-	PopoverItem,
 	Table,
 	TableBody,
 	TableCell,
@@ -13,8 +10,8 @@ import {
 	TableHeader,
 	TableRow,
 } from "@monti-cms/ui";
-import { Check, ChevronDown, File as FileIcon, Film, FolderPlus, Music } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { File as FileIcon, Film, FolderPlus, Music } from "lucide-react";
+import type { ReactNode } from "react";
 import type { Folder, MediaItem } from "../../../data/types.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import {
@@ -23,13 +20,13 @@ import {
 	SharedFolderTableRow,
 } from "../../../entities/folder/ui/folder-table-rows.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { type ActiveFilterChip, DataTableActiveFilters } from "../../../shared/ui/data-table.tsx";
+import { type ActiveFilterChip, DataTableActiveFilters, useResizableColumns } from "../../../shared/ui/data-table.tsx";
 import { formatBytes, type MediaKind, type MediaOrder, type MediaSort, mediaKindLabel } from "../model/media-model.ts";
 import {
-	MEDIA_KIND_OPTIONS,
 	type MediaFileMenuActions,
 	MediaFileMenuItems,
 	MediaFileMoreMenu,
+	MediaKindColumnFilter,
 	MediaSortColumnButton,
 	mediaFolderHref,
 	mediaKindOptionLabel,
@@ -42,6 +39,13 @@ const MEDIA_TABLE_COLUMNS: readonly FolderTableColumnSlot[] = [
 	{ key: "created_at" },
 ];
 
+const MEDIA_RESIZABLE_COLUMNS = [
+	{ id: "filename", defaultSize: 420, minPx: 140 },
+	{ id: "kind", defaultSize: 120, minPx: 96 },
+	{ id: "size", defaultSize: 110, minPx: 84 },
+	{ id: "created_at", defaultSize: 110, minPx: 92 },
+] as const;
+
 export interface MediaTableProps {
 	inSubfolder: boolean;
 	parentFolderId: string | null;
@@ -52,6 +56,7 @@ export interface MediaTableProps {
 	kind: MediaKind | "all";
 	sort: MediaSort;
 	order: MediaOrder;
+	columnWidths?: Readonly<Record<string, number>>;
 	transitioning?: boolean;
 	emptyState?: ReactNode;
 	folderActions: FolderMenuActions & { onOpenParent: (folderId: string | null) => void };
@@ -59,6 +64,8 @@ export interface MediaTableProps {
 	onCreateFolder: () => void;
 	onSelectKind: (kind: MediaKind | "all") => void;
 	onSelectSort: (sort: MediaSort, order: MediaOrder) => void;
+	onResizeColumns: (widths: Record<string, number>) => void;
+	onResetColumnWidths: () => void;
 	onToggleSelect: (id: string, checked: boolean) => void;
 	onToggleSelectAll: (checked: boolean) => void;
 }
@@ -80,6 +87,7 @@ export function MediaTable({
 	kind,
 	sort,
 	order,
+	columnWidths,
 	transitioning = false,
 	emptyState,
 	folderActions,
@@ -87,11 +95,18 @@ export function MediaTable({
 	onCreateFolder,
 	onSelectKind,
 	onSelectSort,
+	onResizeColumns,
+	onResetColumnWidths,
 	onToggleSelect,
 	onToggleSelectAll,
 }: MediaTableProps) {
 	const m = useMessages();
-	const [kindOpen, setKindOpen] = useState(false);
+	const { tableWrapRef, getHeadProps } = useResizableColumns({
+		columns: MEDIA_RESIZABLE_COLUMNS,
+		savedWidths: columnWidths,
+		onResize: onResizeColumns,
+		onReset: onResetColumnWidths,
+	});
 
 	const selectedCount = items.filter((item) => selectedIds.has(item.id)).length;
 	const allChecked = items.length > 0 && selectedCount === items.length;
@@ -123,8 +138,11 @@ export function MediaTable({
 						clearAllLabel={m.list.filterClear}
 						onClearAll={() => onSelectKind("all")}
 					/>
-					<div className={transitioning ? "pointer-events-none opacity-60 transition-opacity" : undefined}>
-						<Table>
+					<div
+						ref={tableWrapRef}
+						className={transitioning ? "pointer-events-none opacity-60 transition-opacity" : undefined}
+					>
+						<Table layout="fixed">
 							<TableHeader>
 								<TableRow>
 									<TableHead compact>
@@ -135,7 +153,12 @@ export function MediaTable({
 											onCheckedChange={(checked) => onToggleSelectAll(Boolean(checked))}
 										/>
 									</TableHead>
-									<TableHead grow>
+									<TableHead
+										grow
+										interactive
+										{...getHeadProps(0, m.list.resizeColumn(m.media.name))}
+										aria-sort={sort === "filename" ? (order === "asc" ? "ascending" : "descending") : "none"}
+									>
 										<MediaSortColumnButton
 											label={m.media.name}
 											active={sort === "filename"}
@@ -143,40 +166,15 @@ export function MediaTable({
 											onClick={() => toggleSort("filename", "asc")}
 										/>
 									</TableHead>
-									<TableHead>
-										<Popover
-											open={kindOpen}
-											onOpenChange={setKindOpen}
-											align="start"
-											trigger={
-												<Button variant="quiet" size="xs" aria-label={m.media.kindFilter}>
-													<span className={kind !== "all" ? "font-semibold text-primary" : undefined}>
-														{m.media.type}
-													</span>
-													<Icon icon={ChevronDown} size="sm" />
-												</Button>
-											}
-										>
-											<div className="flex min-w-36 flex-col gap-0.5">
-												{MEDIA_KIND_OPTIONS.map((option) => (
-													<PopoverItem
-														key={option}
-														selected={kind === option}
-														onClick={() => {
-															onSelectKind(option);
-															setKindOpen(false);
-														}}
-													>
-														<span className="flex-1">{mediaKindOptionLabel(m, option)}</span>
-														<span className="inline-flex w-4 shrink-0 justify-end">
-															{kind === option ? <Icon icon={Check} size="sm" /> : null}
-														</span>
-													</PopoverItem>
-												))}
-											</div>
-										</Popover>
+									<TableHead interactive {...getHeadProps(1, m.list.resizeColumn(m.media.type))}>
+										<MediaKindColumnFilter kind={kind} onSelectKind={onSelectKind} />
 									</TableHead>
-									<TableHead align="end">
+									<TableHead
+										align="end"
+										interactive
+										{...getHeadProps(2, m.list.resizeColumn(m.media.size))}
+										aria-sort={sort === "size" ? (order === "asc" ? "ascending" : "descending") : "none"}
+									>
 										<MediaSortColumnButton
 											label={m.media.size}
 											active={sort === "size"}
@@ -184,7 +182,12 @@ export function MediaTable({
 											onClick={() => toggleSort("size", "desc")}
 										/>
 									</TableHead>
-									<TableHead align="end">
+									<TableHead
+										align="end"
+										interactive
+										{...getHeadProps(3, m.list.resizeColumn(m.media.created))}
+										aria-sort={sort === "created_at" ? (order === "asc" ? "ascending" : "descending") : "none"}
+									>
 										<MediaSortColumnButton
 											label={m.media.created}
 											active={sort === "created_at"}

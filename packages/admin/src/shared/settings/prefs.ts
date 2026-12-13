@@ -34,11 +34,12 @@ const PREFS = {
 		}),
 		fallback: { pageSize: 25, mediaLayout: "grid" },
 	},
-	/** 미디어 보기: 그리드/목록 보기와 한 쪽의 파일 수. */
+	/** 미디어 보기: 그리드/목록 보기, 한 쪽의 파일 수, 목록 표 열 너비. */
 	mediaView: {
 		schema: z.object({
 			view: z.enum(["grid", "list"]),
 			pageSize: z.union([z.literal(24), z.literal(48), z.literal(96)]),
+			columnWidths: z.record(z.string().min(1), z.number().finite().min(5).max(10000)).optional(),
 		}),
 		fallback: { view: "grid", pageSize: 24 },
 	},

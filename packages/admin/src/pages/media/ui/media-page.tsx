@@ -252,6 +252,7 @@ export function MediaPage({
 							kind={data.kind}
 							sort={data.sort}
 							order={data.order}
+							columnWidths={data.viewPrefs.columnWidths}
 							transitioning={data.isTransitioning}
 							emptyState={data.isNoMatch ? <MediaNoMatchState onClear={clearFilters} /> : undefined}
 							folderActions={folderActions}
@@ -266,6 +267,8 @@ export function MediaPage({
 								data.setOrder(nextOrder);
 								data.setPage(1);
 							}}
+							onResizeColumns={(widths) => data.setViewPrefs({ ...data.viewPrefs, columnWidths: widths })}
+							onResetColumnWidths={() => data.setViewPrefs({ ...data.viewPrefs, columnWidths: undefined })}
 							onToggleSelect={handleToggleSelect}
 							onToggleSelectAll={(checked) =>
 								setSelectedIds(checked ? new Set(data.items.map((item) => item.id)) : new Set())

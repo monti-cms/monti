@@ -114,18 +114,20 @@ export function EntryMoreMenu({
 	entry,
 	status,
 	actions,
+	size = "sm",
 }: {
 	displayTitle: string;
 	entry: Entry;
 	status: RowStatus;
 	actions: EntryMenuActions;
+	size?: "xs" | "sm";
 }) {
 	const m = useMessages();
 	return (
 		<Menu
 			align="end"
 			trigger={
-				<Button variant="quiet" size="sm" iconOnly aria-label={`${displayTitle} ${m.list.more}`}>
+				<Button variant="quiet" size={size} iconOnly aria-label={`${displayTitle} ${m.list.more}`}>
 					<Icon icon={MoreHorizontal} size="sm" />
 				</Button>
 			}

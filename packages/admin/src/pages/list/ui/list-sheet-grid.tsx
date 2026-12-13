@@ -1,10 +1,10 @@
 import { Checkbox, ContextMenu, Icon } from "@monti-cms/ui";
-import { Folder as FolderIcon, FolderUp } from "lucide-react";
+import { FileText } from "lucide-react";
 import type { Entry, Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { ColumnDef } from "../model/columns.ts";
 import { extractCoverMediaId, extractPreviewLines } from "../model/rows.ts";
-import { folderHref, useEntryItemDrag, useFolderDragAndDrop, useFolderDroppable } from "./list-dnd.tsx";
+import { useEntryItemDrag } from "./list-dnd.tsx";
 import {
 	CanvasContextItems,
 	type CanvasMenuActions,
@@ -12,9 +12,8 @@ import {
 	EntryMenuItems,
 	EntryMoreMenu,
 	type FolderMenuActions,
-	FolderMenuItems,
-	FolderMoreMenu,
 } from "./list-menus.tsx";
+import { ListSheetFolderShelf } from "./list-sheet-folders.tsx";
 
 export interface ListSheetGridProps {
 	collection: string;
@@ -34,91 +33,17 @@ export interface ListSheetGridProps {
 	transitioning?: boolean;
 }
 
-function ParentFolderTile({
-	collection,
-	parentFolderId,
-	onSelectFolder,
-}: {
-	collection: string;
-	parentFolderId: string | null;
-	onSelectFolder: (folderId: string | null) => void;
-}) {
-	const m = useMessages();
-	const { setNodeRef, isOver } = useFolderDroppable("__parent__", parentFolderId);
-	const href = folderHref(collection, parentFolderId);
-	return (
-		<article
-			ref={setNodeRef}
-			data-slot="sheet-parent-tile"
-			data-drop-target={isOver || undefined}
-			className="relative flex h-11 w-full min-w-0 items-center gap-2.5 rounded-xl border border-border border-dashed bg-transparent px-3.5 text-muted transition-colors hover:border-control-ring hover:bg-hover hover:text-ink data-[drop-target]:border-focus data-[drop-target]:border-solid data-[drop-target]:bg-primary-soft"
-		>
-			<Icon icon={FolderUp} size="sm" />
-			<a
-				href={href}
-				draggable={false}
-				onClick={(event) => {
-					event.preventDefault();
-					onSelectFolder(parentFolderId);
-				}}
-				className="rounded-sm font-medium text-current text-type-menu no-underline outline-none after:absolute after:inset-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
-			>
-				{m.list.parentFolder}
-			</a>
-		</article>
-	);
-}
-
-function FolderSheetTile({
-	collection,
-	folder,
-	actions,
-}: {
-	collection: string;
-	folder: Folder;
-	actions: FolderMenuActions;
-}) {
-	const { setNodeRef, listeners, isOver, isDragging, suppressClick } = useFolderDragAndDrop(folder);
-	return (
-		<ContextMenu
-			trigger={
-				<article
-					ref={setNodeRef}
-					data-slot="sheet-folder-tile"
-					data-drop-target={isOver || undefined}
-					data-dragging={isDragging || undefined}
-					className="group/tile relative flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-border bg-fill ps-3.5 pe-2 transition-[border-color,background-color,box-shadow,opacity] duration-150 hover:bg-fill-hover data-[drop-target]:border-focus data-[popup-open]:border-primary data-[drop-target]:bg-primary-soft data-[popup-open]:bg-primary-soft data-[dragging]:opacity-40 data-[popup-open]:ring-2 data-[popup-open]:ring-primary/20"
-					{...listeners}
-				>
-					<span className="flex min-w-0 items-center gap-2.5">
-						<span className="shrink-0 text-muted">
-							<Icon icon={FolderIcon} size="sm" />
-						</span>
-						<a
-							href={folderHref(collection, folder.id)}
-							draggable={false}
-							onClick={(event) => {
-								event.preventDefault();
-								if (!suppressClick()) actions.onOpenFolder(folder.id);
-							}}
-							title={folder.name}
-							className="truncate rounded-sm font-medium text-ink text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
-						>
-							{folder.name}
-						</a>
-					</span>
-					<span
-						onPointerDown={(event) => event.stopPropagation()}
-						className="relative z-10 opacity-0 transition-opacity duration-150 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 group-data-[popup-open]/tile:opacity-100"
-					>
-						<FolderMoreMenu folder={folder} actions={actions} />
-					</span>
-				</article>
-			}
-		>
-			<FolderMenuItems folder={folder} kind="context" actions={actions} />
-		</ContextMenu>
-	);
+function SheetStatusDot({ status }: { status: "draft" | "changed" | "published" | "untranslated" }) {
+	if (status === "published") {
+		return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-status-published" />;
+	}
+	if (status === "changed") {
+		return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-status-dot-changed" />;
+	}
+	if (status === "draft") {
+		return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full border border-muted" />;
+	}
+	return <span aria-hidden="true" className="h-0.5 w-1.5 shrink-0 rounded-full bg-muted" />;
 }
 
 function EntrySheetTile({
@@ -162,57 +87,67 @@ function EntrySheetTile({
 					className="group/tile relative flex min-w-0 flex-col gap-2 data-[dragging]:opacity-40"
 					{...listeners}
 				>
-					<div className="relative h-40 w-full overflow-hidden rounded-xl border border-border bg-surface-1 transition-[border-color,box-shadow] duration-150 group-hover/tile:border-control-ring group-hover/tile:shadow-1 group-data-[popup-open]/tile:border-primary group-data-[state=selected]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20 group-data-[state=selected]/tile:ring-2 group-data-[state=selected]/tile:ring-primary/20 motion-reduce:transition-none">
+					<div
+						className={
+							coverUrl
+								? "relative flex h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-border bg-fill transition-[border-color,box-shadow] duration-150 group-hover/tile:border-control-ring group-hover/tile:shadow-1 group-data-[popup-open]/tile:border-primary group-data-[state=selected]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20 group-data-[state=selected]/tile:ring-2 group-data-[state=selected]/tile:ring-primary/20 motion-reduce:transition-none"
+								: "relative flex h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-border bg-surface-subtle transition-[border-color,box-shadow] duration-150 group-hover/tile:border-control-ring group-hover/tile:shadow-1 group-data-[popup-open]/tile:border-primary group-data-[state=selected]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20 group-data-[state=selected]/tile:ring-2 group-data-[state=selected]/tile:ring-primary/20 motion-reduce:transition-none"
+						}
+					>
 						{coverUrl ? (
 							<img src={coverUrl} alt="" draggable={false} className="h-full w-full object-cover" />
-						) : (
-							<div className="flex h-full flex-col gap-2 p-3.5 text-start">
-								<p className="m-0 line-clamp-2 break-keep font-semibold text-ink text-type-menu leading-snug">
-									{displayTitle}
-								</p>
-								<span aria-hidden="true" className="h-px w-6 shrink-0 bg-divider" />
-								<div className="flex flex-1 flex-col gap-1 overflow-hidden">
-									{previewLines.map((line, index) => (
-										<p
-											key={`${entry.id}-p-${index}`}
-											className="m-0 line-clamp-2 break-keep text-muted text-type-caption leading-relaxed"
-										>
-											{line}
-										</p>
-									))}
-								</div>
+						) : previewLines.length > 0 ? (
+							<div className="flex h-full w-full flex-col gap-1.5 overflow-hidden p-3.5 text-start">
+								{previewLines.map((line, index) => (
+									<p
+										key={`${entry.id}-p-${index}`}
+										className="m-0 line-clamp-2 break-keep text-label text-type-caption leading-relaxed"
+									>
+										{line}
+									</p>
+								))}
 								<span
 									aria-hidden="true"
-									className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-surface-1 to-transparent"
+									className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-surface-subtle to-transparent"
 								/>
 							</div>
+						) : (
+							<span className="text-muted">
+								<Icon icon={FileText} size="lg" />
+							</span>
 						)}
 					</div>
 
-					<div className="flex min-w-0 items-center gap-1.5">
-						<a
-							href={`#/c/${encodeURIComponent(collection)}/${encodeURIComponent(entry.id)}`}
-							draggable={false}
-							onClick={(event) => {
-								event.preventDefault();
-								if (!suppressClick()) actions.onOpenEntry(entry);
-							}}
-							title={displayTitle}
-							className={
-								rawTitle.length === 0
-									? "truncate rounded-sm font-normal text-muted text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
-									: isFallback
-										? "truncate rounded-sm font-normal text-label text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
-										: "truncate rounded-sm font-medium text-ink text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
-							}
-						>
-							{displayTitle}
-						</a>
-						{isFallback ? (
-							<span className="shrink-0 rounded-xs bg-fill px-1.5 py-0.5 font-mono text-muted text-type-caption">
-								{sourceLocale.toUpperCase()}
-							</span>
-						) : null}
+					<div className="flex min-w-0 flex-col gap-0.5">
+						<div className="flex min-w-0 items-center gap-1.5">
+							<a
+								href={`#/c/${encodeURIComponent(collection)}/${encodeURIComponent(entry.id)}`}
+								draggable={false}
+								onClick={(event) => {
+									event.preventDefault();
+									if (!suppressClick()) actions.onOpenEntry(entry);
+								}}
+								title={displayTitle}
+								className={
+									rawTitle.length === 0
+										? "truncate rounded-sm font-normal text-muted text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+										: isFallback
+											? "truncate rounded-sm font-normal text-label text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+											: "truncate rounded-sm font-semibold text-ink text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+								}
+							>
+								{displayTitle}
+							</a>
+							{isFallback ? (
+								<span className="shrink-0 rounded-xs bg-fill px-1.5 py-0.5 font-mono text-muted text-type-caption">
+									{sourceLocale.toUpperCase()}
+								</span>
+							) : null}
+						</div>
+						<span className="flex items-center gap-1.5 text-muted text-type-caption">
+							<SheetStatusDot status={status} />
+							<span className="truncate">{m.list.statusLabels[status]}</span>
+						</span>
 					</div>
 
 					{/* 링크 a::after 바깥(z-10)에 두어 체크박스·… 클릭을 가로채지 않게 한다. */}
@@ -237,7 +172,7 @@ function EntrySheetTile({
 							onPointerDown={(event) => event.stopPropagation()}
 							className="pointer-events-auto inline-flex items-center justify-center rounded-md bg-surface-1/90 shadow-1 backdrop-blur-xs"
 						>
-							<EntryMoreMenu displayTitle={displayTitle} entry={entry} status={status} actions={actions} />
+							<EntryMoreMenu displayTitle={displayTitle} entry={entry} status={status} actions={actions} size="xs" />
 						</span>
 					</div>
 				</article>
@@ -267,7 +202,6 @@ export function ListSheetGrid({
 	transitioning = false,
 }: ListSheetGridProps) {
 	const anySelected = selectedIds.size > 0;
-	const hasFolderShelf = inSubfolder || folders.length > 0;
 
 	return (
 		<ContextMenu
@@ -278,29 +212,20 @@ export function ListSheetGrid({
 					inert={transitioning || undefined}
 					className={
 						transitioning
-							? "pointer-events-none flex min-h-60 flex-1 flex-col gap-5 pt-1 opacity-60 transition-opacity duration-150"
-							: "flex min-h-60 flex-1 flex-col gap-5 pt-1"
+							? "pointer-events-none flex min-h-60 flex-1 flex-col gap-5 pt-3 opacity-60 transition-opacity duration-150"
+							: "flex min-h-60 flex-1 flex-col gap-5 pt-3"
 					}
 				>
-					{hasFolderShelf ? (
-						<div
-							data-slot="sheet-folder-shelf"
-							className="grid grid-cols-[repeat(auto-fill,minmax(160px,184px))] content-start gap-x-4 gap-y-2.5"
-						>
-							{inSubfolder ? (
-								<ParentFolderTile
-									collection={collection}
-									parentFolderId={parentFolderId}
-									onSelectFolder={onSelectFolder}
-								/>
-							) : null}
-							{folders.map((folder) => (
-								<FolderSheetTile key={folder.id} collection={collection} folder={folder} actions={folderActions} />
-							))}
-						</div>
-					) : null}
+					<ListSheetFolderShelf
+						collection={collection}
+						inSubfolder={inSubfolder}
+						parentFolderId={parentFolderId}
+						folders={folders}
+						folderActions={folderActions}
+						onSelectFolder={onSelectFolder}
+					/>
 
-					<div className="grid grid-cols-[repeat(auto-fill,minmax(160px,184px))] content-start gap-x-4 gap-y-5">
+					<div className="grid grid-cols-[repeat(auto-fill,minmax(184px,1fr))] content-start gap-x-4 gap-y-5">
 						{entries.map((entry) => (
 							<EntrySheetTile
 								key={entry.id}

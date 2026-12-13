@@ -2,7 +2,7 @@ import { Checkbox, ContextMenu, StatusDot, TableCell, TableRow } from "@monti-cm
 import type { Entry, Folder } from "../../../data/types.ts";
 import { ParentFolderRow, SharedFolderTableRow } from "../../../entities/folder/ui/folder-table-rows.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import type { ColumnDef } from "../model/columns.ts";
+import { type ColumnDef, columnAlign } from "../model/columns.ts";
 import { summarizeValues } from "../model/rows.ts";
 import { folderHref, useEntryItemDrag, useFolderDragAndDrop, useFolderDroppable } from "./list-dnd.tsx";
 import { type EntryMenuActions, EntryMenuItems, EntryMoreMenu, type FolderMenuActions } from "./list-menus.tsx";
@@ -207,9 +207,12 @@ export function EntryTableRow({
 							m.list.booleanNo,
 							m.format.date,
 						);
+						const align = columnAlign(col);
 						return (
-							<TableCell key={col.key}>
-								<span className="truncate text-label">{text}</span>
+							<TableCell key={col.key} align={align}>
+								<span className={align === "end" ? "truncate text-label tabular-nums" : "truncate text-label"}>
+									{text}
+								</span>
 							</TableCell>
 						);
 					})}

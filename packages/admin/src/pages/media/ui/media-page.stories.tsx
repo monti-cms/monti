@@ -653,11 +653,11 @@ export const DetailPanelAndUses: Story = {
 			// ADM-MED-11.3
 			expect(inPanel.getByText("2")).toBeInTheDocument();
 			// ADM-MED-11.3
-			expect(inPanel.getByRole("button", { name: "블로그 소개" })).toBeInTheDocument();
+			expect(inPanel.getByRole("link", { name: "블로그 소개" })).toBeInTheDocument();
 			// ADM-MED-11.3
 			expect(inPanel.getByText("템플릿")).toBeInTheDocument();
 		});
-		await userEvent.click(inPanel.getByRole("button", { name: "블로그 소개" }));
+		await userEvent.click(inPanel.getByRole("link", { name: "블로그 소개" }));
 		await userEvent.click(inPanel.getByRole("button", { name: "파일 상세 닫기" }));
 		await waitFor(() => {
 			// ADM-MED-11.4

@@ -1,4 +1,4 @@
-import { Button, Icon } from "@monti-cms/ui";
+import { Icon } from "@monti-cms/ui";
 import { useQueries } from "@tanstack/react-query";
 import { FileText } from "lucide-react";
 import { useMemo } from "react";
@@ -39,7 +39,7 @@ export function MediaDetailUsesSection({
 	});
 
 	return (
-		<section className="flex flex-col gap-2.5">
+		<section className="flex min-w-0 flex-col gap-2.5">
 			<div className="flex items-center gap-1.5">
 				<h3 className="m-0 font-bold text-ink text-type-label">{m.media.uses}</h3>
 				{!loading ? <span className="text-muted text-type-label tabular-nums">{uniqueUses.length}</span> : null}
@@ -49,7 +49,7 @@ export function MediaDetailUsesSection({
 			) : uniqueUses.length === 0 ? (
 				<p className="m-0 text-muted text-type-menu">{m.media.noUses}</p>
 			) : (
-				<ul className="m-0 flex list-none flex-col gap-1 p-0">
+				<ul className="m-0 flex min-w-0 list-none flex-col p-0">
 					{entryUses.map((use, index) => {
 						const query = entryQueriesResult[index];
 						const entry = query?.data;
@@ -60,40 +60,64 @@ export function MediaDetailUsesSection({
 								</li>
 							);
 						}
-						const title =
+						const rawTitle =
 							(typeof entry?.fields.title === "string" && entry.fields.title.trim()) ||
 							(typeof entry?.fields.name === "string" && entry.fields.name.trim()) ||
 							entry?.slug ||
-							use.source_id;
+							"";
+						const title = rawTitle || m.list.untitled;
+						const canOpen = Boolean(entry && onOpenEntry);
+						const href = entry
+							? `#/c/${encodeURIComponent(entry.collection)}/${encodeURIComponent(entry.id)}`
+							: undefined;
 						return (
-							<li key={`entry:${use.source_id}`}>
-								<Button
-									variant="quiet"
-									size="sm"
-									disabled={!entry || !onOpenEntry}
-									onClick={() => {
-										if (entry && onOpenEntry) {
-											onOpenEntry({
+							<li key={`entry:${use.source_id}`} className="min-w-0">
+								{canOpen && entry ? (
+									<a
+										href={href}
+										title={title}
+										onClick={(event) => {
+											event.preventDefault();
+											onOpenEntry?.({
 												collection: entry.collection,
 												id: entry.id,
 												locale: entry.source_locale,
 											});
-										}
-									}}
-								>
-									<Icon icon={FileText} size="sm" />
-									<span className="truncate">{title}</span>
-								</Button>
+										}}
+										className={`flex h-7 w-full min-w-0 items-center gap-2 rounded-md px-2 text-type-label no-underline outline-none hover:bg-fill focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24 ${
+											rawTitle ? "font-medium text-ink" : "font-normal text-muted"
+										}`}
+									>
+										<span className="shrink-0 text-muted">
+											<Icon icon={FileText} size="sm" />
+										</span>
+										<span className="min-w-0 flex-1 truncate">{title}</span>
+									</a>
+								) : (
+									<span
+										title={title}
+										className={`flex h-7 w-full min-w-0 items-center gap-2 px-2 text-type-label ${
+											rawTitle ? "text-label" : "text-muted"
+										}`}
+									>
+										<span className="shrink-0 text-muted">
+											<Icon icon={FileText} size="sm" />
+										</span>
+										<span className="min-w-0 flex-1 truncate">{title}</span>
+									</span>
+								)}
 							</li>
 						);
 					})}
 					{templateUses.map((use) => (
 						<li
 							key={`template:${use.source_id}`}
-							className="flex h-7 items-center gap-2 px-2 text-label text-type-label"
+							className="flex h-7 min-w-0 items-center gap-2 px-2 text-label text-type-label"
 						>
-							<Icon icon={FileText} size="sm" />
-							<span className="truncate">{m.media.templateLabel}</span>
+							<span className="shrink-0 text-muted">
+								<Icon icon={FileText} size="sm" />
+							</span>
+							<span className="min-w-0 flex-1 truncate">{m.media.templateLabel}</span>
 						</li>
 					))}
 				</ul>

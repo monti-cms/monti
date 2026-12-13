@@ -72,7 +72,6 @@
 	--shadow-1: var(--monti-shadow-1);
 	--shadow-2: var(--monti-shadow-2);
 	--shadow-card: var(--monti-shadow-card);
-	--shadow-cta: var(--monti-shadow-cta);
 	--shadow-float: var(--monti-shadow-float);
 
 	/* 글꼴 · Monti 글자 단계 (색상 토큰 --color-label과 겹치지 않게 type-* 접두사를 쓴다) */
@@ -174,9 +173,9 @@
 	--monti-gray-50: #f6f2f1;
 	--monti-gray-75: #f3eeed;
 	--monti-gray-100: #ede8e7;
-	--monti-gray-150: #ece3e2;
+	--monti-gray-150: #e9e4e3;
 	--monti-gray-200: #e6e0df;
-	--monti-gray-300: #cdc4c3;
+	--monti-gray-300: #c9c5c4;
 	--monti-gray-400: #bcb5b5;
 	--monti-gray-500: #958c8b;
 	--monti-gray-550: #8b8281;
@@ -190,12 +189,11 @@
 	--monti-gray-900: #221e1d;
 	--monti-gray-925: #1e1a19;
 	--monti-gray-950: #191515;
-	/* 분홍 기운 회색: 선택한 줄과 글자 잉크 */
+	/* 분홍 기운 회색: 선택한 줄 */
 	--monti-rose-50: #fff1f1;
 	--monti-rose-100: #fbe1e0;
 	--monti-rose-800: #433736;
 	--monti-rose-850: #342a29;
-	--monti-rose-950: #2d1b19;
 	/* 주홍: 브랜드와 주 동작 (다크에서는 채도를 낮춘 톤다운 버밀리온으로 번짐을 줄인다) */
 	--monti-red-300: #ff8a7f;
 	--monti-red-400: #f53836;
@@ -212,12 +210,12 @@
 	--monti-brick-900: #4a221d;
 	--monti-brick-950: #3d1d19;
 	/* 초록: 발행됨 */
-	--monti-green-50: #ecfdf3;
+	--monti-green-100: #dcf3e2;
 	--monti-green-400: #4ade80;
 	--monti-green-700: #15803d;
 	--monti-green-950: #153324;
 	/* 주황: 바뀜 */
-	--monti-orange-50: #fff4ea;
+	--monti-orange-100: #ffe8d5;
 	--monti-orange-400: #fb923c;
 	--monti-orange-500: #f97316;
 	--monti-orange-700: #c2410c;
@@ -295,7 +293,7 @@
 	--monti-surface-subtle: var(--monti-gray-25);
 	--monti-border: var(--monti-gray-150);
 	--monti-divider: var(--monti-gray-75);
-	--monti-ink: var(--monti-rose-950);
+	--monti-ink: var(--monti-gray-900);
 	--monti-label: var(--monti-gray-600);
 	--monti-muted: var(--monti-gray-550);
 	--monti-hover: var(--monti-gray-100);
@@ -316,9 +314,9 @@
 	--monti-danger-soft: var(--monti-brick-50);
 	--monti-danger-hover: var(--monti-brick-100);
 	--monti-status-published: var(--monti-green-700);
-	--monti-status-published-bg: var(--monti-green-50);
+	--monti-status-published-bg: var(--monti-green-100);
 	--monti-status-changed: var(--monti-orange-700);
-	--monti-status-changed-bg: var(--monti-orange-50);
+	--monti-status-changed-bg: var(--monti-orange-100);
 	--monti-status-dot-changed: var(--monti-orange-500);
 	--monti-brand-eye: var(--monti-red-400);
 	--monti-brand-eye-hover: var(--monti-red-500);
@@ -326,7 +324,6 @@
 	--monti-shadow-1: 0 1px 2px rgba(80, 30, 30, 0.06);
 	--monti-shadow-2: 0 4px 10px rgba(80, 30, 30, 0.06), 0 24px 48px -12px rgba(80, 30, 30, 0.22);
 	--monti-shadow-card: 0 2px 6px rgba(80, 30, 30, 0.04), 0 18px 40px -12px rgba(80, 30, 30, 0.1);
-	--monti-shadow-cta: 0 6px 14px -6px rgba(228, 34, 38, 0.55);
 	--monti-shadow-float: 0 12px 32px -8px rgba(30, 25, 24, 0.4);
 	--monti-overlay: rgba(45, 27, 25, 0.3);
 	--monti-mascot-ground: radial-gradient(closest-side, rgba(80, 30, 30, 0.12), transparent);
@@ -383,7 +380,6 @@
 	--monti-shadow-1: none;
 	--monti-shadow-2: 0 4px 12px rgba(0, 0, 0, 0.32), 0 20px 44px rgba(0, 0, 0, 0.46);
 	--monti-shadow-card: 0 2px 6px rgba(0, 0, 0, 0.25), 0 18px 40px -12px rgba(0, 0, 0, 0.5);
-	--monti-shadow-cta: none;
 	--monti-shadow-float: 0 12px 32px -8px rgba(0, 0, 0, 0.6);
 	--monti-overlay: rgba(0, 0, 0, 0.5);
 	--monti-mascot-ground: radial-gradient(closest-side, rgba(0, 0, 0, 0.4), transparent);
@@ -422,7 +418,6 @@
 	--monti-danger-soft: transparent;
 	--monti-danger-hover: rgba(255, 255, 255, 0.1);
 	--monti-border: var(--monti-gray-700);
-	--monti-shadow-cta: none;
 
 	background-color: var(--monti-gray-850);
 	color: var(--monti-ink);
