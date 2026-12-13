@@ -1,0 +1,298 @@
+<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"/><title>Monti 공통 상태 — 브랜드 시안</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css"/>
+<style>body{margin:0}
+:root{--page:#f6f2f1;--card:#fff;--border:#ece3e2;--divider:#f3eeed;--ink:#2d1b19;--label:#695d5c;--muted:#8b8281;--field:#f4f0ee;--field2:#ede8e7;--hover:#faf7f6;--brand:#f53836;--deep:#e42226;--soft:#fff1f1;--softline:#fbe1e0;--ai:#c8231f;}
+.wrap{width:100%;overflow:hidden;border-radius:12px}
+.frame{position:relative;width:1440px;height:900px;transform-origin:0 0;display:flex;background:var(--page);color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,system-ui,sans-serif;font-size:14px;letter-spacing:-.01em}
+.i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.9;flex:none}
+.spark{width:13px;height:13px;fill:var(--ai);flex:none}
+.aimark{width:19px;height:13px;flex:none}
+.lacts{margin-left:auto;display:flex;gap:12px}
+.lacts span{color:var(--label);cursor:pointer}
+.lacts span.apply{color:var(--deep)}
+.dot{position:absolute;top:6px;right:4px;width:10px;height:10px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px var(--page)}
+.say{position:absolute;right:calc(100% - 6px);top:7px;height:24px;padding:0 9px;border-radius:9px 9px 3px 9px;background:#fff;border:1px solid var(--border);box-shadow:0 2px 6px rgba(80,30,30,.06);font-size:12px;font-weight:600;color:var(--label);white-space:nowrap;display:flex;align-items:center;gap:4px}
+.say b{color:var(--deep)}
+.card{position:relative;z-index:1;background:var(--card);border:1px solid var(--border);border-radius:24px;box-shadow:0 2px 6px rgba(80,30,30,.04),0 18px 40px -12px rgba(80,30,30,.10);display:flex;flex-direction:column;min-width:0}
+.btn{height:40px;min-width:40px;border-radius:12px;background:var(--field);display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;font-weight:600;color:var(--ink)}
+.btn.icon{padding:0;color:var(--label)}
+.btn.on{background:var(--soft);color:var(--deep);box-shadow:inset 0 0 0 1px var(--softline)}
+.btn.cta{background:var(--deep);color:#fff;font-weight:700;box-shadow:0 6px 14px -6px rgba(228,34,38,.55)}
+.btn.sm{height:32px;min-width:32px;border-radius:10px;font-size:13px;padding:0 10px}
+.btn.ghost{background:transparent;color:var(--label)}
+.split{display:inline-flex;border-radius:12px;overflow:hidden;box-shadow:0 6px 14px -6px rgba(228,34,38,.55)}
+.split span{height:40px;background:var(--deep);color:#fff;font-weight:700;display:inline-flex;align-items:center;padding:0 16px}
+.split span+span{padding:0 10px;border-left:1px solid rgba(255,255,255,.28)}
+.pill{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;height:24px;padding:0 10px 0 8px;border-radius:8px}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.chg{color:#c2410c;background:#fff4ea}
+.badge{position:absolute;min-width:18px;height:18px;border-radius:9px;background:var(--ink);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;border:2px solid #fff}
+.peek{position:absolute;z-index:0;cursor:pointer}
+.field{height:40px;border-radius:12px;background:var(--field);display:flex;align-items:center;gap:8px;padding:0 14px;color:var(--ink)}
+.lbl{font-size:13px;font-weight:600;color:var(--ink);margin-bottom:8px;display:flex;align-items:center;gap:6px}
+/* 사이드바 */
+.side{width:248px;padding:26px 14px 16px;display:flex;flex-direction:column;gap:28px;flex:none}
+.lockup{display:flex;align-items:center;gap:10px;padding:0 8px;font-weight:700;font-size:17px}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:12px;color:var(--label);font-weight:500}
+.nav a .i{width:18px;height:18px;stroke-width:1.75}
+.nav a.on{background:var(--card);color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(80,30,30,.05),0 0 0 1px var(--border)}
+.nav a.on .i{stroke:var(--brand)}
+.nav a .n{margin-left:auto;color:var(--muted);font-size:12px;font-weight:500}
+.side .foot{margin-top:auto;display:flex;flex-direction:column;gap:2px}
+.theme{display:flex;gap:2px;background:var(--field);border-radius:10px;padding:3px;margin:6px 4px 0}
+.theme span{flex:1;height:26px;border-radius:8px;display:grid;place-items:center;color:var(--muted)}
+.theme span.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(80,30,30,.08)}
+.theme .i{width:15px;height:15px}
+/* 에디터 */
+.topbar{height:72px;flex:none;display:flex;align-items:center;gap:10px;padding:0 20px;border-bottom:1px solid var(--divider)}
+.topbar .t{font-size:16px;font-weight:700}
+.topbar .crumb{color:var(--muted);font-weight:500}
+.topbar .tools{margin-left:auto;display:flex;align-items:center;gap:8px}
+.saved{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:13px;margin-right:4px}
+.saved .i{width:14px;height:14px}
+.article{width:680px;margin:0 auto;padding:52px 0 0;line-height:1.75;font-size:15.5px;color:#3d2c2a}
+.article h1{font-size:30px;line-height:1.3;letter-spacing:-.03em;margin:0 0 22px;color:var(--ink)}
+.article h2{font-size:18px;margin:30px 0 8px;color:var(--ink)}
+.article p{margin:0 0 14px}
+.sug{background:linear-gradient(transparent 62%,#ffdcda 62%);border-radius:2px;color:var(--ai)}
+.num{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--deep);color:#fff;font-size:11px;font-weight:700;margin-left:4px;vertical-align:2px;line-height:1}
+code{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px;background:var(--field);padding:2px 6px;border-radius:6px}
+.scard{position:absolute;z-index:3;width:440px;background:#fff;border:1px solid var(--border);border-radius:20px;box-shadow:0 4px 10px rgba(80,30,30,.06),0 24px 48px -12px rgba(80,30,30,.22);padding:14px 16px 16px;font-size:14px;line-height:1.6}
+.scard .h{display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:10px}
+.scard .h .nav2{margin-left:auto;color:var(--muted);font-weight:500;font-size:13px;display:flex;align-items:center;gap:6px}
+.diff{background:var(--hover);border-radius:12px;padding:10px 12px;margin-bottom:10px;font-size:13.5px}
+.diff del{color:var(--muted);text-decoration-color:#d9a5a3}
+.diff ins{text-decoration:none;background:#ffe4e2;color:var(--ink);border-radius:3px;padding:0 1px}
+.scard .row{display:flex;gap:8px;align-items:center;margin-top:12px}
+.scard .row .field{flex:1;height:36px;font-size:13px;color:var(--muted);border-radius:10px}
+/* 패널 */
+.panel{width:340px;flex:none;padding:0}
+.panel .ph{height:72px;display:flex;align-items:center;padding:0 16px 0 22px;font-weight:700;font-size:16px;border-bottom:1px solid var(--divider)}
+.panel .ph .btn{margin-left:auto}
+.panel .pb{padding:20px 22px;display:flex;flex-direction:column;gap:20px}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px}
+.chip{height:28px;border-radius:8px;background:#fff;box-shadow:inset 0 0 0 1px var(--border);display:inline-flex;align-items:center;gap:4px;padding:0 6px 0 10px;font-size:13px;font-weight:500}
+.chip .i{width:12px;height:12px;color:var(--muted)}
+.switch{width:36px;height:20px;border-radius:10px;background:var(--field2);position:relative}
+.switch::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+/* 대화 */
+.chat{position:absolute;z-index:5;right:20px;bottom:20px;width:420px;height:640px;background:#fff;border:1px solid var(--border);border-radius:24px;box-shadow:0 4px 12px rgba(80,30,30,.07),0 32px 64px -16px rgba(80,30,30,.28);display:flex;flex-direction:column;overflow:hidden}
+.chat .ch{height:60px;flex:none;display:flex;align-items:center;gap:4px;padding:0 10px 0 18px;border-bottom:1px solid var(--divider)}
+.chat .ch .tt{font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat .body{flex:1;padding:18px 18px 8px;display:flex;flex-direction:column;gap:18px;overflow:hidden;line-height:1.6}
+.ub{align-self:flex-end;max-width:80%;background:var(--soft);box-shadow:inset 0 0 0 1px var(--softline);border-radius:18px 18px 6px 18px;padding:10px 14px}
+.ab{display:flex;gap:10px}
+.ab .av{flex:none;margin-top:1px}
+.ab .c{flex:1;display:flex;flex-direction:column;gap:10px;min-width:0}
+.trace{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--label)}
+.trace div{display:flex;align-items:center;gap:8px}
+.trace .i{width:14px;height:14px;color:var(--muted)}
+.trace small{color:var(--muted);font-size:12px}
+.approve{border:1px solid var(--border);border-radius:16px;overflow:hidden}
+.approve .ah{background:var(--hover);padding:8px 14px;font-size:12px;font-weight:600;color:var(--label);display:flex;align-items:center;gap:6px}
+.approve .ah::before{content:"";width:6px;height:6px;border-radius:50%;background:#f97316}
+.approve .ai{padding:12px 14px 6px}
+.approve .ai b{display:block;font-weight:600}
+.approve .ai span{color:var(--muted);font-size:12px}
+.approve .aa{display:flex;justify-content:flex-end;gap:6px;padding:6px 10px 10px}
+.thinking{display:flex;align-items:center;gap:10px;color:var(--label);font-size:13px;font-weight:500}
+.thinking i{display:inline-flex;gap:3px}
+.thinking i b{width:4px;height:4px;border-radius:50%;background:var(--muted);opacity:.5}
+.thinking i b:first-child{opacity:1}
+.cin{margin:8px 12px 12px;border-radius:18px;background:var(--field);padding:12px 12px 10px 16px;display:flex;flex-direction:column;gap:10px}
+.cin .ph2{color:var(--muted)}
+.cin .tb{display:flex;align-items:center;justify-content:space-between}
+.stop{width:32px;height:32px;border-radius:10px;background:var(--ink);display:grid;place-items:center}
+.stop b{width:10px;height:10px;border-radius:2px;background:#fff}
+
+.srail{width:168px;flex:none;display:flex;flex-direction:column;gap:2px}
+.srail a{display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border-radius:12px;color:var(--label);font-weight:500}
+.srail a .i{width:17px;height:17px;stroke-width:1.75}
+.srail a.on{background:var(--field);color:var(--ink);font-weight:700}
+.srail a .n{margin-left:auto;color:var(--muted);font-size:12px;font-weight:500}
+.srail a.add{color:var(--muted);margin-top:8px}
+.segs{height:40px;border-radius:12px;background:var(--field);display:inline-flex;padding:3px;gap:2px}
+.segs span{padding:0 14px;border-radius:9px;display:flex;align-items:center;color:var(--label);font-weight:500;gap:5px}
+.segs span.on{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(80,30,30,.08)}
+.segs span small{color:var(--muted);font-weight:500;font-size:12px}
+.fl{flex:1;min-width:0;display:flex;flex-direction:column}
+.gh{display:flex;align-items:center;gap:8px;height:36px;padding:0 8px;margin-top:10px;font-size:13px;font-weight:700;color:var(--label)}
+.gh small{color:var(--muted);font-weight:500}
+.gh .ln{flex:1;height:1px;background:var(--divider)}
+.gh.closed{color:var(--muted);font-weight:600;margin-top:0;height:40px;border-top:1px solid var(--divider)}
+.gh.closed .i{width:14px;height:14px}
+.fr{position:relative;display:flex;align-items:center;gap:10px;height:44px;padding:0 10px 0 6px;border-radius:12px;white-space:nowrap}
+.fr .grip{width:14px;height:14px;fill:#cdc4c3;flex:none;opacity:0}
+.fr.hov{background:var(--hover)}.fr.hov .grip{opacity:1}
+.fr.sel{background:var(--soft);box-shadow:inset 0 0 0 1px var(--softline)}.fr.sel .grip{opacity:1}
+.tile{width:28px;height:28px;border-radius:8px;background:var(--field);display:grid;place-items:center;color:var(--label);flex:none}
+.tile .i{width:15px;height:15px}
+.fr.sel .tile{background:#fff;color:var(--deep)}
+.fr .nm{font-weight:600}
+.fr .key{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12.5px;color:var(--muted)}
+.fr .opts{color:var(--muted);font-size:13px;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.fr .ty{margin-left:auto;color:var(--label);font-size:13px;flex:none}
+.req{font-size:11.5px;font-weight:700;color:var(--deep);background:var(--soft);height:20px;padding:0 6px;border-radius:6px;display:inline-flex;align-items:center;flex:none}
+.reqslot{width:40px;display:flex;justify-content:flex-end;flex:none}
+.branch{margin:2px 0 6px 20px;padding-left:18px;border-left:2px solid var(--border);display:flex;flex-direction:column}
+.bl{display:flex;align-items:center;gap:6px;height:30px;font-size:12.5px;color:var(--label);font-weight:500}
+.bl b{color:var(--ink);background:var(--field);border-radius:6px;padding:1px 7px;font-weight:600}
+.bl.closed{color:var(--muted)}
+.bl .i{width:13px;height:13px}
+.addf{display:flex;align-items:center;gap:6px;height:34px;padding-left:12px;color:var(--muted);font-size:13px;font-weight:500}
+.addf .i{width:14px;height:14px}
+.note{color:var(--muted);font-size:12.5px;padding:4px 0 6px 20px}
+.dsec{padding:18px 22px;border-bottom:1px solid var(--divider);display:flex;flex-direction:column;gap:14px}
+.dsec h4{margin:0;font-size:13px;font-weight:700;display:flex;align-items:center;gap:6px}
+.dsec h4 small{color:var(--muted);font-weight:500}
+.opt{display:flex;align-items:center;gap:8px;height:38px;border-radius:10px;padding:0 6px 0 4px}
+.opt .grip{width:14px;height:14px;fill:#cdc4c3}
+.opt .v{flex:1;height:34px;border-radius:9px;background:var(--field);display:flex;align-items:center;padding:0 12px}
+.opt .v.edit{background:#fff;box-shadow:0 0 0 1.5px var(--deep),0 0 0 4px rgba(228,34,38,.12)}
+.opt .i{color:var(--muted)}
+.cond{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px;color:var(--label)}
+.cond .field{height:36px;border-radius:10px;font-weight:600;padding:0 10px 0 12px;gap:6px}
+.cond .field .i{width:14px;height:14px;color:var(--muted)}
+
+.cap{font:600 15px/1.4 "Pretendard Variable",Pretendard,system-ui,sans-serif;color:var(--muted-foreground,#695d5c);margin:34px 4px 12px}
+.cap:first-child{margin-top:0}
+.cap b{color:var(--foreground,#2d1b19);margin-right:8px}
+.frame{flex:none}
+.main{position:relative;flex:1;padding:34px 12px 12px 0;display:flex;min-width:0}
+.main>.card{flex:1;padding:28px 32px 20px}
+.peek{right:60px;top:2px}
+.head{display:flex;align-items:center;gap:12px}
+.title{font-size:26px;font-weight:700;letter-spacing:-.03em}
+.count{color:var(--muted);font-size:15px;font-weight:500;margin-top:4px}
+.head .tools{margin-left:auto;display:flex;align-items:center;gap:8px}
+.search{width:260px;color:var(--muted)}
+.sel{height:40px;border-radius:12px;background:var(--field);display:flex;align-items:center;gap:6px;padding:0 12px 0 14px;font-weight:600}
+.sel .chev{color:var(--muted)}
+.seg{height:40px;border-radius:12px;background:var(--field);display:flex;padding:3px;gap:2px}
+.seg span{width:36px;border-radius:9px;display:grid;place-items:center;color:var(--muted)}
+.seg span.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(80,30,30,.08)}
+.btn.cta .i{stroke-width:2.4}
+table{width:100%;border-collapse:separate;border-spacing:0;margin-top:22px}
+th{text-align:left;font-size:12.5px;font-weight:600;color:var(--muted);height:38px;padding:0 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+th .s{display:inline-flex;align-items:center;gap:4px}
+th .i{width:13px;height:13px;stroke-width:2}
+td{height:46px;padding:0 12px;border-bottom:1px solid var(--divider);white-space:nowrap}
+tr.hov td{background:var(--hover)}
+tr.picked td{background:var(--soft);border-bottom-color:var(--softline)}
+td:first-child,th:first-child{width:28px;padding-left:10px;padding-right:4px}
+tr td:first-child{border-radius:12px 0 0 12px}
+tr td:last-child{border-radius:0 12px 12px 0}
+.cb{width:18px;height:18px;border-radius:6px;box-shadow:inset 0 0 0 1.5px var(--ring);background:var(--card);display:grid;place-items:center}
+.cb.on{background:var(--deep);box-shadow:none}
+.cb .i{width:12px;height:12px;stroke:#fff;stroke-width:3}
+td.t{font-weight:600}
+.fold{display:inline-flex;align-items:center;gap:10px;font-weight:600}
+.fold i{width:26px;height:22px;border-radius:7px;background:var(--field);display:grid;place-items:center;color:var(--label)}
+.fold i .i{width:14px;height:14px}
+.fold small{color:var(--muted);font-weight:500;font-size:12.5px}
+.st{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:600;height:24px;padding:0 10px 0 8px;border-radius:8px}
+.st::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.st.pub{color:var(--ok);background:var(--oksoft)}
+.st.chg{color:var(--warn);background:var(--warnsoft)}
+.st.drf{color:var(--label);background:var(--field)}
+.st.drf::before{background:transparent;box-shadow:inset 0 0 0 1.5px currentColor}
+td.l{color:var(--label)}
+td.d{color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+td.m{color:var(--muted);text-align:right;letter-spacing:1px;width:24px}
+.foot2{display:flex;align-items:center;gap:14px;margin-top:auto;padding-top:14px;color:var(--label);font-size:13px;font-variant-numeric:tabular-nums}
+.foot2 .sz{display:inline-flex;align-items:center;gap:4px;font-weight:600;color:var(--ink);background:var(--field);height:30px;padding:0 10px;border-radius:9px}
+.foot2 .sz .i{width:14px;height:14px}
+.bulk{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;background:var(--tip);color:var(--tipink);border-radius:16px;padding:6px 6px 6px 16px;box-shadow:0 12px 32px -8px rgba(45,27,25,.45);font-weight:600}
+.bulk .x{opacity:.6;margin:0 10px 0 6px}
+.bulk span.b{height:34px;padding:0 12px;border-radius:10px;display:inline-flex;align-items:center}
+.bulk span.b.p{background:var(--deep);color:#fff}
+.bulk span.b.d{color:#ffb4b2}
+.bulk .sep{width:1px;height:18px;background:#5a4644;margin:0 4px}
+/* 1. 비어 있을 때 */
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding-bottom:40px}
+.empty .mascot{position:relative;margin-bottom:10px}
+.empty .mascot::after{content:"";position:absolute;left:12%;right:12%;bottom:-10px;height:14px;border-radius:50%;background:radial-gradient(closest-side,rgba(80,30,30,.12),transparent)}
+.empty b{font-size:18px;font-weight:700;letter-spacing:-.02em}
+/* 2. 확인 창 */
+.scrim{position:absolute;inset:0;z-index:5;background:rgba(45,27,25,.30)}
+.dlg{position:absolute;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);width:400px;background:var(--card);border:1px solid var(--border);border-radius:24px;box-shadow:0 4px 10px rgba(80,30,30,.08),0 32px 64px -16px rgba(45,27,25,.40);padding:24px 24px 20px}
+.dlg b{display:block;font-size:18px;font-weight:700;letter-spacing:-.02em;margin-bottom:8px}
+.dlg p{margin:0 0 24px;color:var(--label);font-size:14px;line-height:1.55}
+.dlg .ft{display:flex;justify-content:flex-end;gap:8px}
+.btn.danger{background:var(--errsoft);color:var(--err);font-weight:700}
+/* 3. 알림 */
+.toast{position:absolute;z-index:4;left:50%;bottom:22px;transform:translateX(-50%);height:48px;border-radius:16px;background:var(--tip);color:var(--tipink);display:flex;align-items:center;gap:16px;padding:0 6px 0 18px;font-weight:500;box-shadow:0 12px 32px -8px rgba(0,0,0,.55)}
+.toast .ck{width:20px;height:20px;border-radius:50%;background:var(--ok);display:grid;place-items:center;margin-right:-6px}
+.toast .ck .i{width:12px;height:12px;stroke:#fff;stroke-width:3}
+.toast span.u{height:36px;border-radius:11px;padding:0 12px;display:flex;align-items:center;gap:6px;font-weight:700;background:color-mix(in srgb,var(--tipink) 12%,transparent)}
+.toast span.u .i{width:15px;height:15px}
+/* 밝게 · 어둡게 */
+.frame{--ring:#cdc4c3;--ok:#15803d;--oksoft:#ecfdf3;--warn:#c2410c;--warnsoft:#fff4ea;--err:#8f1b39;--errsoft:#fbecef;--tip:#2d1b19;--tipink:#fff}
+.frame.dark{--page:#191515;--card:#221e1d;--border:#3a3433;--divider:#2e2928;--ink:#ebe7e6;--label:#bcb5b5;--muted:#958c8b;--field:#35302f;--field2:#413c3b;--hover:#2a2524;--deep:#e42226;--soft:#3a1819;--softline:#4a2021;--ring:#6e6665;--ok:#4ade80;--oksoft:#153324;--warn:#fb923c;--warnsoft:#3a2314;--err:#f39fa5;--errsoft:#3b1d22;--tip:#ebe7e6;--tipink:#191515}
+.dark .card{box-shadow:0 2px 6px rgba(0,0,0,.25),0 18px 40px -12px rgba(0,0,0,.5)}
+.dark .nav a.on{box-shadow:0 0 0 1px var(--border)}
+.dark .theme span.on,.dark .seg span.on{background:var(--field2);box-shadow:none}
+.dark .dot{box-shadow:0 0 0 2px var(--page);background:var(--ink)}
+.dark .btn.cta{box-shadow:none}
+</style></head><body><svg width="0" height="0" style="position:absolute">
+<symbol id="logo" viewBox="65.5 208.5 890 537.5"><path d="m723.2 208.8c-65.28 0-120.7 36.86-150.8 75.65-1.408 1.664-2.688 1.408-4.224 0-34.94-49.15-86.53-75.65-149.6-75.65-76.29 0-143.9 45.57-177.5 139.5-34.18 95.23-72.06 174.8-127.4 240-8.704 10.37-16.26 20.1-22.02 28.8-16.64 23.68-25.98 50.3-25.98 70.91 0 21.25 13.82 33.15 32.77 33.15 20.35 0 50.3-14.08 77.82-29.31 22.78-13.82 45.18-32.9 69.25-55.04 42.62-39.42 86.66-67.07 122.5-67.07 33.66 0 53.38 20.48 53.38 53.5 0 24.58-6.528 59.78-6.528 77.7 0 30.46 16.51 40.96 47.1 43.14 17.66 1.28 34.18 1.792 49.79 1.792 63.36 0 85.5-10.11 94.46-46.34 5.632-23.3 8.576-49.54 15.74-71.55 9.472-29.57 30.21-44.03 52.99-44.03 34.05 0 46.72 31.74 49.54 85.76 1.92 38.27 0.384 60.93 31.74 70.27 15.62 4.352 44.42 5.632 69.38 5.632 25.09 0 52.35-2.048 72.19-5.632 37.5-6.784 49.66-24.19 54.02-58.5 2.816-22.78 3.584-45.82 3.584-61.06 0-272.4-101.1-411.6-232.2-411.6z" fill="#f53836"/><path d="m430.5 267.8c-81.92 0-117.8 45.95-117.8 99.46 0 31.36 4.736 64 13.18 84.1 10.88 25.22 34.94 34.56 64.9 34.56 15.62 0 34.3-2.176 51.46-5.248 51.33-9.6 69.12-33.92 69.12-73.6 0-26.11-1.792-55.42-6.784-78.85-8.704-41.34-31.74-60.42-74.11-60.42z" fill="#FBFBFB"/>
+<path d="m687 284.9c-65.41 0-96 31.87-103.4 93.7-2.176 17.92-3.2 35.97-3.2 50.43 0 39.81 12.29 58.62 43.01 66.18 15.62 3.584 33.28 4.608 50.18 4.608 23.81 0 44.93-2.432 60.42-7.552 27.14-9.216 38.66-27.01 44.42-53.89 4.352-21.760 6.016-47.49 6.016-68.35 0-57.86-27.26-85.12-97.41-85.12z" fill="#FBFBFB"/>
+<path d="m376.6 370.2c-27.14 0-46.85 20.86-46.85 48.26 0 34.82 20.61 57.6 46.59 57.6 27.65 0 48.13-22.02 48.13-52.61 0-30.21-21.76-53.25-47.87-53.25z" fill="#212223"/>
+<path d="m639.7 379.5c-28.42 0-47.62 22.66-47.62 55.55 0 35.97 19.33 55.3 45.95 55.3 26.88 0 50.43-25.22 50.43-58.88 0-30.72-21.76-51.97-48.77-51.970z" fill="#212223"/><path d="m103.2 616.2c-4.352 0-8.448 0.512-11.52 1.28-16.640 23.3-25.98 49.92-25.98 70.53 0 21.25 13.82 33.15 32.77 33.15 20.35 0 50.3-14.08 77.82-29.31 0.384-2.432 0.384-4.736 0.384-7.168 0-37.12-42.62-68.48-73.47-68.48z" fill="#22232b"/></symbol>
+<symbol id="eyes" viewBox="0 0 720 497"><path d="M144.7 51.7C144.2 58.3 143.0 66.4 141.5 71.4C139.9 76.4 137.8 78.8 135.3 81.7C132.9 84.7 130.0 87.0 126.7 89.2C123.4 91.4 119.8 93.2 115.3 94.8C110.8 96.4 107.3 97.7 99.7 98.6C92.2 99.5 80.1 100.0 70.1 100.0C60.0 100.0 47.4 99.6 39.4 98.8C31.5 97.9 27.3 96.7 22.6 94.9C17.8 93.2 14.1 90.9 11.0 88.3C7.9 85.7 5.7 82.7 4.0 79.2C2.2 75.8 1.2 72.9 0.6 67.7C-0.1 62.5 -0.1 54.5 0.2 48.0C0.4 41.4 1.1 33.5 2.2 28.5C3.3 23.4 4.7 20.7 6.7 17.5C8.8 14.3 11.3 11.6 14.5 9.3C17.8 6.9 21.6 5.0 26.3 3.5C31.0 2.1 35.0 1.0 42.8 0.5C50.5 -0.1 62.8 -0.1 72.7 0.2C82.7 0.5 94.8 1.2 102.5 2.2C110.3 3.1 114.2 4.3 119.0 5.9C123.7 7.5 127.7 9.4 131.1 11.7C134.6 14.1 137.5 16.7 139.6 20.0C141.8 23.3 143.4 26.1 144.3 31.4C145.1 36.7 145.2 45.0 144.7 51.7Z" transform="scale(4.9655 4.97)" fill="#f53836"/><g transform="translate(-188.6 -135.3)"><path d="m430.5 267.8c-81.92 0-117.8 45.95-117.8 99.46 0 31.36 4.736 64 13.18 84.1 10.88 25.22 34.94 34.56 64.9 34.56 15.62 0 34.3-2.176 51.46-5.248 51.33-9.6 69.12-33.92 69.12-73.6 0-26.11-1.792-55.42-6.784-78.85-8.704-41.34-31.74-60.42-74.11-60.42z" fill="#FBFBFB"/>
+<path d="m687 284.9c-65.41 0-96 31.87-103.4 93.7-2.176 17.92-3.2 35.97-3.2 50.43 0 39.81 12.29 58.62 43.01 66.18 15.62 3.584 33.28 4.608 50.18 4.608 23.81 0 44.93-2.432 60.42-7.552 27.14-9.216 38.66-27.01 44.42-53.89 4.352-21.760 6.016-47.49 6.016-68.35 0-57.86-27.26-85.12-97.41-85.12z" fill="#FBFBFB"/>
+<path d="m376.6 370.2c-27.14 0-46.85 20.86-46.85 48.26 0 34.82 20.61 57.6 46.59 57.6 27.65 0 48.13-22.02 48.13-52.61 0-30.21-21.76-53.25-47.87-53.25z" fill="#212223"/>
+<path d="m639.7 379.5c-28.42 0-47.62 22.66-47.62 55.55 0 35.97 19.33 55.3 45.95 55.3 26.88 0 50.43-25.22 50.43-58.88 0-30.72-21.76-51.97-48.77-51.970z" fill="#212223"/></g></symbol>
+</svg><h3 class="cap"><b>1</b>글이 하나도 없을 때</h3><div class="wrap"><div class="frame "><aside class="side">
+  <div class="lockup"><svg width="40" height="28"><use href="#eyes"/></svg>Monti 블로그</div>
+  <nav class="nav"><a class="on"><svg class="i" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>글<span class="n"></span></a><a class=""><svg class="i" viewBox="0 0 24 24"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r=".5"/></svg>태그<span class="n"></span></a><a class=""><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>사람<span class="n"></span></a><a class=""><svg class="i" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg>연재<span class="n"></span></a><a class=""><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>미디어<span class="n"></span></a></nav>
+  <div class="foot"><div class="nav"><a class=""><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>휴지통<span class="n"></span></a><a class=""><svg class="i" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></svg>도구<span class="n"></span></a><a class=""><svg class="i" viewBox="0 0 24 24"><path d="M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3"/></svg>설정<span class="n"></span></a></div>
+  <div class="theme"><span class=""><svg class="i" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><span class="on"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></svg></span><span class=""><svg class="i" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span></div></div>
+</aside>
+<div class="main"><div class="peek"><svg width="92" height="56" ><use href="#logo"/></svg></div>
+<section class="card">
+  <div class="head"><span class="title">글</span><span class="count">0편</span>
+    <div class="tools"><span class="btn cta"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>새 글</span></div></div>
+  <div class="empty">
+    <div class="mascot"><svg width="240" height="145" ><use href="#logo"/></svg></div>
+    <b>아직 글이 없어요</b>
+  </div>
+</section></div></div></div><h3 class="cap"><b>2</b>휴지통 · 완전히 지우기 전 확인</h3><div class="wrap"><div class="frame "><aside class="side">
+  <div class="lockup"><svg width="40" height="28"><use href="#eyes"/></svg>Monti 블로그</div>
+  <nav class="nav"><a class=""><svg class="i" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>글<span class="n">16</span></a><a class=""><svg class="i" viewBox="0 0 24 24"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r=".5"/></svg>태그<span class="n">8</span></a><a class=""><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>사람<span class="n">2</span></a><a class=""><svg class="i" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg>연재<span class="n">2</span></a><a class=""><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>미디어<span class="n"></span></a></nav>
+  <div class="foot"><div class="nav"><a class="on"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>휴지통<span class="n">5</span></a><a class=""><svg class="i" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></svg>도구<span class="n"></span></a><a class=""><svg class="i" viewBox="0 0 24 24"><path d="M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3"/></svg>설정<span class="n"></span></a></div>
+  <div class="theme"><span class=""><svg class="i" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><span class="on"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></svg></span><span class=""><svg class="i" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span></div></div>
+</aside>
+<div class="main"><div class="peek"><svg width="92" height="56" ><use href="#logo"/></svg></div>
+<section class="card">
+  <div class="head"><span class="title">휴지통</span><span class="count">5개</span>
+    <div class="tools"><div class="field search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>이름으로 찾기</div></div></div>
+  <table><thead><tr><th><div class="cb "></div></th><th style="width:44%">이름</th><th>종류</th><th>있던 곳</th>
+  <th style="text-align:right"><span class="s" style="color:var(--ink)">버린 날<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg></span></th><th></th></tr></thead>
+  <tbody><tr class="picked"><td><div class="cb on"><svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></div></td><td class="t">지난 공지 모음</td><td class="l">글</td><td class="l">안내</td><td class="d">12. 12</td><td class="m">···</td></tr><tr class="picked"><td><div class="cb on"><svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></div></td><td class="t">임시 메모</td><td class="l">글</td><td class="l">최상위</td><td class="d">12. 11</td><td class="m">···</td></tr><tr class=""><td><div class="cb "></div></td><td class="t">cover-old.png</td><td class="l">미디어</td><td class="l">미디어</td><td class="d">12. 10</td><td class="m">···</td></tr><tr class=""><td><div class="cb "></div></td><td class="t">테스트 글</td><td class="l">글</td><td class="l">소식</td><td class="d">12. 09</td><td class="m">···</td></tr><tr class=""><td><div class="cb "></div></td><td class="t">draft-banner.jpg</td><td class="l">미디어</td><td class="l">미디어</td><td class="d">12. 08</td><td class="m">···</td></tr></tbody></table>
+  <div class="foot2"><span>1–5 / 5개</span></div>
+  <div class="bulk">2개 선택 <span class="x">✕</span><span class="b">되살리기</span><span class="sep"></span><span class="b d">완전히 지우기</span></div>
+</section></div>
+<div class="scrim"></div>
+<div class="dlg"><b>2개를 완전히 지울까요?</b><p>되살릴 수 없어요.</p>
+  <div class="ft"><span class="btn">취소</span><span class="btn danger">완전히 지우기</span></div></div></div></div><h3 class="cap"><b>3</b>어두운 화면 · 2편을 휴지통으로 옮긴 직후</h3><div class="wrap"><div class="frame dark"><aside class="side">
+  <div class="lockup"><svg width="40" height="28"><use href="#eyes"/></svg>Monti 블로그</div>
+  <nav class="nav"><a class="on"><svg class="i" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>글<span class="n">14</span></a><a class=""><svg class="i" viewBox="0 0 24 24"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r=".5"/></svg>태그<span class="n">8</span></a><a class=""><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>사람<span class="n">2</span></a><a class=""><svg class="i" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg>연재<span class="n">2</span></a><a class=""><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></svg>미디어<span class="n"></span></a></nav>
+  <div class="foot"><div class="nav"><a class=""><svg class="i" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>휴지통<span class="n">2</span></a><a class=""><svg class="i" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/></svg>도구<span class="n"></span></a><a class=""><svg class="i" viewBox="0 0 24 24"><path d="M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3"/></svg>설정<span class="n"></span></a></div>
+  <div class="theme"><span class=""><svg class="i" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><span class=""><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/></svg></span><span class="on"><svg class="i" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></span></div></div>
+</aside>
+<div class="main"><div class="peek"><svg width="92" height="56" ><use href="#logo"/></svg></div>
+<section class="card">
+  <div class="head"><span class="title">글</span><span class="count">14편</span><div class="tools">
+  <div class="field search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>제목으로 찾기</div>
+  <div class="sel"><svg class="i" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>최상위<svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+  <div class="sel">한국어<svg class="i chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></div>
+  <div class="seg"><span class="on"><svg class="i" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg></span><span><svg class="i" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span></div>
+  <span class="btn cta"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>새 글</span>
+</div></div>
+  <table><thead><tr><th><div class="cb "></div></th><th><span class="s">상태<svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></th><th style="width:46%">제목</th>
+<th><span class="s">태그<svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></th><th style="text-align:right"><span class="s" style="color:var(--ink)">수정일<svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></svg></span></th><th></th></tr></thead><tbody><tr><td></td><td></td><td colspan="3"><span class="fold"><i><svg class="i" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg></i>안내 <small>3편</small></span></td><td class="m">···</td></tr><tr><td></td><td></td><td colspan="3"><span class="fold"><i><svg class="i" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg></i>소식 <small>5편</small></span></td><td class="m">···</td></tr><tr class=""><td><div class="cb "></div></td><td><span class="st chg">바뀜</span></td><td class="t">API 키 넣기</td><td class="l">리뷰, 번역</td><td class="d">12. 07</td><td class="m">···</td></tr><tr class=""><td><div class="cb "></div></td><td><span class="st drf">초안</span></td><td class="t">본문 블록 둘러보기</td><td class="l">디자인, 메모</td><td class="d">12. 06</td><td class="m">···</td></tr><tr class=""><td><div class="cb "></div></td><td><span class="st chg">바뀜</span></td><td class="t">표 넣기</td><td class="l">사진, 소식</td><td class="d">12. 06</td><td class="m">···</td></tr><tr class="hov"><td><div class="cb "></div></td><td><span class="st pub">발행됨</span></td><td class="t">각주 달기</td><td class="l">메모, 리뷰</td><td class="d">12. 05</td><td class="m">···</td></tr><tr class=""><td><div class="cb "></div></td><td><span class="st drf">초안</span></td><td class="t">그림과 캡션</td><td class="l">안내, 기술</td><td class="d">12. 05</td><td class="m">···</td></tr><tr class=""><td><div class="cb "></div></td><td><span class="st pub">발행됨</span></td><td class="t">인용과 구분선</td><td class="l">소식, 디자인</td><td class="d">12. 04</td><td class="m">···</td></tr><tr class=""><td><div class="cb "></div></td><td><span class="st chg">바뀜</span></td><td class="t">초안과 발행본</td><td class="l">리뷰, 번역</td><td class="d">12. 04</td><td class="m">···</td></tr><tr class=""><td><div class="cb "></div></td><td><span class="st pub">발행됨</span></td><td class="t">바뀐 글 다시 발행하기</td><td class="l">기술, 사진</td><td class="d">12. 04</td><td class="m">···</td></tr><tr class=""><td><div class="cb "></div></td><td><span class="st drf">초안</span></td><td class="t">언어별 주소</td><td class="l">디자인, 메모</td><td class="d">12. 03</td><td class="m">···</td></tr><tr class=""><td><div class="cb "></div></td><td><span class="st pub">발행됨</span></td><td class="t">여러 글 옮기기</td><td class="l">번역, 안내</td><td class="d">12. 03</td><td class="m">···</td></tr></tbody></table>
+  <div class="foot2"><span>1–14 / 14편</span><span class="sz">25개씩<svg class="i" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></div>
+  <div class="toast"><span class="ck"><svg class="i" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></span>2편을 휴지통으로 옮겼어요<span class="u"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>되돌리기</span></div>
+</section></div></div></div><script>const fit=()=>document.querySelectorAll('.wrap').forEach(w=>{const f=w.firstElementChild,s=w.clientWidth/1440;f.style.transform=`scale(${s})`;w.style.height=900*s+'px'});fit();addEventListener('resize',fit);</script></body></html>
