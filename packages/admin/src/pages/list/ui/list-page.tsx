@@ -1,4 +1,4 @@
-import { Banner, Button, ContextMenu, EmptyState, MontiLogo, PageShell, Toast } from "@monti-cms/ui";
+import { Banner, Button, ContextMenu, EmptyState, MontiActor, PageShell, Toast } from "@monti-cms/ui";
 import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -283,7 +283,8 @@ export function ListPage({
 					trigger={
 						<div data-slot="list-empty-canvas" className="flex min-h-60 flex-1 items-center justify-center py-20">
 							<EmptyState
-								illustration={<MontiLogo size="2xl" />}
+								illustration={<MontiActor pose="melted" size="2xl" />}
+								ground={false}
 								title={m.list.empty.title}
 								description={m.list.empty.description}
 								action={
@@ -302,6 +303,8 @@ export function ListPage({
 					trigger={
 						<div data-slot="list-empty-canvas" className="flex min-h-60 flex-1 items-center justify-center py-20">
 							<EmptyState
+								illustration={<MontiActor pose="melted" size="lg" />}
+								ground={false}
 								title={m.list.noMatch.title}
 								description={m.list.noMatch.description}
 								action={
@@ -387,6 +390,8 @@ export function ListPage({
 							emptyState={
 								isNoMatch ? (
 									<EmptyState
+										illustration={<MontiActor pose="melted" size="lg" />}
+										ground={false}
 										title={m.list.noMatch.title}
 										description={m.list.noMatch.description}
 										action={
