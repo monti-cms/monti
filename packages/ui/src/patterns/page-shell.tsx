@@ -88,26 +88,26 @@ export function PageShell({
 							className={cn(
 								"flex min-w-0 flex-1 flex-col",
 								width === "content" && "max-w-160 gap-8 pt-4",
-								floatingBar ? "pb-14" : "pb-6",
+								!footer && (floatingBar ? "pb-20" : "pb-6"),
 							)}
 						>
 							{children}
 						</div>
-						{footer}
-						{floatingBar ? (
-							<div
-								data-slot="page-shell-floating"
-								className="pointer-events-none sticky bottom-6 -mt-14 flex justify-center *:pointer-events-auto"
-							>
-								{floatingBar}
-							</div>
-						) : null}
+						{footer ? <div className={floatingBar ? "pb-16" : undefined}>{footer}</div> : null}
 					</ScrollArea>
+					{floatingBar ? (
+						<div
+							data-slot="page-shell-floating"
+							className="motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 bottom-6 z-30 flex justify-center duration-150 ease-out *:pointer-events-auto motion-safe:animate-in"
+						>
+							{floatingBar}
+						</div>
+					) : null}
 					{toast ? (
 						<div
 							data-slot="page-shell-toast"
 							className={cn(
-								"pointer-events-none absolute inset-x-4 z-40 flex justify-center *:pointer-events-auto",
+								"motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 z-40 flex justify-center transition-[bottom] duration-150 ease-out *:pointer-events-auto motion-safe:animate-in motion-reduce:transition-none",
 								floatingBar ? "bottom-20" : "bottom-6",
 							)}
 						>

@@ -171,12 +171,12 @@
 	--monti-color-green-100: #dcfce7;
 	--monti-color-green-300: #4ade80;
 	--monti-color-green-500: #22c55e;
-	--monti-color-green-700: #15803d;
+	--monti-color-green-700: #116932;
 	--monti-color-green-900: #153324;
 	--monti-color-amber-100: #ffedd5;
 	--monti-color-amber-300: #fb923c;
 	--monti-color-amber-500: #f97316;
-	--monti-color-amber-700: #c2410c;
+	--monti-color-amber-700: #a6360a;
 	--monti-color-amber-900: #3a2314;
 	--monti-radius-5: 5px;
 	--monti-radius-7: 7px;
@@ -314,7 +314,7 @@
 	--monti-error: #dc2626;
 	--monti-danger: #dc2626;
 	--monti-danger-hover: #b91c1c;
-	--monti-control-ring: var(--monti-color-neutral-350);
+	--monti-control-ring: var(--monti-color-neutral-450);
 	--monti-thumb: var(--monti-color-neutral-0);
 	--monti-tooltip-bg: var(--monti-color-neutral-950);
 	--monti-tooltip-ink: var(--monti-color-neutral-0);
@@ -390,7 +390,7 @@
 	--monti-error: #f87171;
 	--monti-danger: #dc2626;
 	--monti-danger-hover: #ef4444;
-	--monti-control-ring: var(--monti-color-neutral-600);
+	--monti-control-ring: var(--monti-color-neutral-550);
 	--monti-thumb: var(--monti-color-neutral-125);
 	--monti-tooltip-bg: var(--monti-color-neutral-125);
 	--monti-tooltip-ink: var(--monti-color-neutral-975);

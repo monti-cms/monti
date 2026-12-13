@@ -1,12 +1,4 @@
-import {
-	type ComponentProps,
-	type CSSProperties,
-	type DragEvent,
-	type KeyboardEvent,
-	type PointerEvent,
-	useRef,
-	useState,
-} from "react";
+import { type ComponentProps, type DragEvent, type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
 
 // shadcn/ui(base-nova) table. 짜임(감싸는 칸 · thead · tbody · tfoot · tr · th · td · caption)은 그대로 두고 색과 칸 크기만 Monti로 옮긴다.
@@ -18,14 +10,10 @@ type Locked<T extends keyof React.JSX.IntrinsicElements> = Omit<ComponentProps<T
 export interface TableProps extends Locked<"table"> {
 	/** 열 너비 계산 방식. `"fixed"`는 표 전체 폭 100% 안에서 비율(`widthPercent`)대로 열을 나눈다. */
 	layout?: "auto" | "fixed";
-	/** 고정 폭(`compact`) 열들이 차지하는 합계 너비(px). 나머지 폭을 `widthPercent` 열들이 100%로 나눠 갖는다. */
-	fixedColumnsWidth?: number;
 }
 
 /** 표. */
-export function Table({ layout = "auto", fixedColumnsWidth, ...props }: TableProps) {
-	const style =
-		fixedColumnsWidth === undefined ? undefined : ({ "--table-fixed-px": `${fixedColumnsWidth}px` } as CSSProperties);
+export function Table({ layout = "auto", ...props }: TableProps) {
 	return (
 		<div
 			data-slot="table-container"
@@ -34,7 +22,6 @@ export function Table({ layout = "auto", fixedColumnsWidth, ...props }: TablePro
 			<table
 				data-slot="table"
 				data-layout={layout}
-				style={style}
 				className={cn(
 					"w-full caption-bottom border-separate border-spacing-0 font-sans text-ink text-type-menu",
 					layout === "fixed" && "table-fixed",
@@ -59,7 +46,7 @@ export function TableBody(props: Locked<"tbody">) {
 	return (
 		<tbody
 			data-slot="table-body"
-			className="[&>tr:not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):hover>td]:bg-hover [&>tr:nth-child(even):not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):not(:hover)>td]:bg-ink/[0.032] dark:[&>tr:nth-child(even):not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):not(:hover)>td]:bg-ink/[0.018] [&>tr[data-drop-target]>td]:bg-selected [&>tr[data-popup-open]>td]:bg-selected [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:bg-selected"
+			className="transition-opacity duration-150 aria-busy:opacity-60 [&>tr:not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):hover>td]:bg-hover [&>tr:nth-child(even):not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):not(:hover)>td]:bg-ink/[0.032] dark:[&>tr:nth-child(even):not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):not(:hover)>td]:bg-ink/[0.018] [&>tr[data-drop-target]>td]:bg-selected [&>tr[data-popup-open]>td]:bg-selected [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:bg-selected"
 			{...props}
 		/>
 	);
@@ -80,18 +67,24 @@ export interface TableRowProps extends Locked<"tr"> {
 	selected?: boolean;
 	/** 드래그한 항목을 내려놓을 수 있는 대상 줄 강조. */
 	dropTarget?: boolean;
+	/** 현재 드래그 중인 원본 줄을 흐리게 표시한다. */
+	dragging?: boolean;
 	/** 줄 전체를 눌러 열 수 있을 때 포인터 커서를 켠다. */
 	interactive?: boolean;
 }
 
 /** 표의 한 줄. Finder 목록처럼 가로선 없이 둥근 알약 채움(번갈아 옅은 줄 · hover · selected)으로 구분한다. */
-export function TableRow({ selected, dropTarget, interactive, ...props }: TableRowProps) {
+export function TableRow({ selected, dropTarget, dragging, interactive, ...props }: TableRowProps) {
 	return (
 		<tr
 			data-slot="table-row"
 			data-state={selected ? "selected" : undefined}
 			data-drop-target={dropTarget || undefined}
-			className={cn("group/row [&[data-drop-target]>td]:bg-selected", interactive && "cursor-pointer")}
+			data-dragging={dragging || undefined}
+			className={cn(
+				"group/row data-[dragging]:opacity-40 [&[data-drop-target]>td]:bg-selected",
+				interactive && "cursor-pointer",
+			)}
 			{...props}
 		/>
 	);

@@ -49,7 +49,7 @@ export function Popover({ trigger, title, children, align = "start", onOpenChang
 					<PopoverPrimitive.Popup
 						data-slot="popover-content"
 						data-monti-level="2"
-						className="data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 z-50 flex min-w-60 origin-(--transform-origin) flex-col gap-2 rounded-xl border border-border bg-surface-2 p-3 font-sans text-ink text-type-body shadow-2 outline-hidden duration-100 data-closed:animate-out data-open:animate-in"
+						className="data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 z-50 flex max-h-[min(24rem,var(--available-height))] min-w-60 origin-(--transform-origin) flex-col gap-2 overflow-y-auto rounded-xl border border-border bg-surface-2 p-3 font-sans text-ink text-type-body shadow-2 outline-hidden duration-100 data-closed:animate-out data-open:animate-in motion-reduce:animate-none"
 					>
 						{title ? (
 							<PopoverPrimitive.Title data-slot="popover-title" className="font-semibold text-type-body">

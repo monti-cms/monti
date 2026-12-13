@@ -38,14 +38,19 @@ const FILES: Record<Variant, Record<MontiMotionState, Loader>> = {
 	},
 };
 
-/** Lottie 원본의 Monti 몸·눈꺼풀(`#F53836`)은 `--monti-brand-eye`, 연필 끝/손(`#22232B`)은 `--monti-brand-tip`(다크 흰색)으로 바꾼다. */
-const LOTTIE_PRIMARY = "[&_path[fill='rgb(245,56,54)']]:fill-brand-eye [&_path[fill='rgb(34,35,43)']]:fill-brand-tip";
+/** Lottie SVG 렌더러가 255를 곱해 내림(`rgb(245,55,54)` · `rgb(33,35,42)`)하는 경우까지 포함해 몸·눈꺼풀(`#F53836`)과 연필 끝/손(`#22232B`)을 브랜드 토큰으로 치환한다. */
+const LOTTIE_PRIMARY =
+	"[&_path[fill='rgb(245,56,54)']]:fill-brand-eye [&_path[fill='rgb(245,55,54)']]:fill-brand-eye [&_path[fill='rgb(34,35,43)']]:fill-brand-tip [&_path[fill='rgb(33,35,42)']]:fill-brand-tip";
 
 function bindPrimaryFill(host: HTMLElement) {
-	for (const path of host.querySelectorAll('path[fill="rgb(245,56,54)"], path[fill="#f53836"], path[fill="#F53836"]')) {
+	for (const path of host.querySelectorAll(
+		'path[fill="rgb(245,56,54)"], path[fill="rgb(245,55,54)"], path[fill="#f53836"], path[fill="#F53836"]',
+	)) {
 		path.setAttribute("fill", "var(--monti-brand-eye)");
 	}
-	for (const path of host.querySelectorAll('path[fill="rgb(34,35,43)"], path[fill="#22232b"], path[fill="#22232B"]')) {
+	for (const path of host.querySelectorAll(
+		'path[fill="rgb(34,35,43)"], path[fill="rgb(33,35,42)"], path[fill="#22232b"], path[fill="#22232B"]',
+	)) {
 		path.setAttribute("fill", "var(--monti-brand-tip)");
 	}
 }
