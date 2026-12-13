@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { cn } from "../lib/utils.ts";
+import type { ComponentProps, ReactNode } from "react";
+import { cn, focusRing } from "../lib/utils.ts";
 
 export interface WorkspaceShellProps {
 	/** 왼쪽 주 작업 영역(사이드바+본문 또는 편집기). */
@@ -101,6 +101,25 @@ export function PageShell({
 				{sidePanel}
 			</div>
 		</div>
+	);
+}
+
+export interface HeaderCrumbButtonProps extends Omit<ComponentProps<"button">, "className" | "style"> {}
+
+/** `PageHeader` 안의 브레드크럼 상위 항목 버튼: 제목과 같은 24px 크기(`text-type-title`)로 균형을 맞춘다. */
+export function HeaderCrumbButton({ type = "button", children, ...props }: HeaderCrumbButtonProps) {
+	return (
+		<button
+			type={type}
+			data-slot="header-crumb-button"
+			className={cn(
+				"inline-flex h-8 cursor-pointer items-center rounded-md px-1.5 font-medium text-muted text-type-title outline-none transition-colors hover:bg-hover hover:text-ink",
+				focusRing,
+			)}
+			{...props}
+		>
+			{children}
+		</button>
 	);
 }
 

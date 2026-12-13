@@ -243,7 +243,7 @@ export function TableHead({
 					onDragStart={(event) => event.preventDefault()}
 					className={cn(
 						focusRing,
-						"group/resize absolute inset-y-0 end-0 z-10 flex w-2.5 cursor-col-resize touch-none select-none items-center justify-center bg-transparent p-0",
+						"group/resize absolute inset-y-0 end-0 z-10 flex w-6 cursor-col-resize touch-none select-none items-center justify-end bg-transparent p-0 pe-1",
 					)}
 				>
 					<span
@@ -264,7 +264,7 @@ export function TableCell({ align, compact, grow, ...props }: TableCellProps) {
 			data-slot="table-cell"
 			className={cn(
 				cell({ align, compact, grow }),
-				"h-9 transition-colors first:rounded-s-lg last:rounded-e-lg",
+				"h-9 first:rounded-s-lg last:rounded-e-lg",
 				!compact && "in-data-[layout=fixed]:truncate",
 				grow && "truncate",
 			)}

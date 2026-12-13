@@ -48,6 +48,8 @@ export { LocaleBadge, type LocaleBadgeProps } from "./patterns/locale-badge.tsx"
 export { MontiLauncher, type MontiLauncherProps } from "./patterns/monti-launcher.tsx";
 export { MontiPet, type MontiPetProps } from "./patterns/monti-pet.tsx";
 export {
+	HeaderCrumbButton,
+	type HeaderCrumbButtonProps,
 	PageFooter,
 	type PageFooterProps,
 	PageHeader,

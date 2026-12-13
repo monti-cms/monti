@@ -1,7 +1,31 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
-import type { ReactElement, ReactNode } from "react";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
+import { cn, focusRing } from "../../lib/utils.ts";
 
 // shadcn/ui(base-nova) popover(PopoverTrigger · PopoverContent · PopoverTitle)를 한 부품으로 묶었다.
+
+export interface PopoverItemProps extends Omit<ComponentProps<"button">, "className" | "style"> {
+	/** 현재 선택된 항목 강조. */
+	selected?: boolean;
+}
+
+/** 둥근 사각 팝오버 안에서 쓰는 메뉴형 선택 항목(`rounded-control-sm`, MenuItem과 동일한 비율). */
+export function PopoverItem({ selected, type = "button", children, ...props }: PopoverItemProps) {
+	return (
+		<button
+			type={type}
+			data-slot="popover-item"
+			data-selected={selected || undefined}
+			className={cn(
+				"flex h-8 w-full cursor-pointer select-none items-center gap-2 rounded-control-sm px-2 text-start font-sans text-ink text-type-menu outline-none transition-colors hover:bg-button disabled:pointer-events-none disabled:opacity-40 data-[selected]:bg-button data-[selected]:font-medium",
+				focusRing,
+			)}
+			{...props}
+		>
+			{children}
+		</button>
+	);
+}
 
 export interface PopoverProps {
 	/** 팝오버를 여는 버튼. Button 같은 요소 하나를 준다. */

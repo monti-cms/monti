@@ -111,6 +111,7 @@ function useLottie(
 	container: RefObject<HTMLSpanElement | null>,
 	load: Loader,
 	loop: boolean,
+	occasional: boolean,
 	onComplete: (() => void) | undefined,
 ): boolean {
 	const reduced = useReducedMotion();
@@ -130,31 +131,50 @@ function useLottie(
 		if (!host) return;
 		let cancelled = false;
 		let animation: AnimationItem | undefined;
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const scheduleNext = () => {
+			const delay = 7500 + Math.floor(Math.random() * 4500);
+			timer = setTimeout(() => {
+				if (!cancelled) animation?.goToAndPlay(0, true);
+			}, delay);
+		};
 		Promise.all([import("lottie-web/build/player/lottie_light"), load()])
 			.then(([player, data]) => {
 				if (cancelled) return;
 				animation = player.default.loadAnimation({
 					container: host,
 					renderer: "svg",
-					loop,
-					autoplay: true,
+					loop: occasional ? false : loop,
+					autoplay: !occasional,
 					// lottie-web이 받은 데이터를 고쳐 쓰므로, 모듈에 하나뿐인 원본 대신 사본을 준다.
 					animationData: structuredClone(data.default),
 				});
 				animation.addEventListener("DOMLoaded", () => {
 					bindPrimaryFill(host);
+					if (occasional) {
+						animation?.goToAndStop(0, true);
+						scheduleNext();
+					}
 					setDrawn(() => load);
 				});
-				animation.addEventListener("complete", () => complete.current?.());
+				animation.addEventListener("complete", () => {
+					if (occasional) {
+						animation?.goToAndStop(0, true);
+						scheduleNext();
+						return;
+					}
+					complete.current?.();
+				});
 			})
 			// 불러오지 못하면 멈춘 그림이 그대로 선다.
 			.catch(() => {});
 		return () => {
 			cancelled = true;
+			if (timer !== undefined) clearTimeout(timer);
 			animation?.destroy();
 			setDrawn(null);
 		};
-	}, [container, load, loop, reduced]);
+	}, [container, load, loop, occasional, reduced]);
 
 	return reduced === false && drawn === load;
 }
@@ -182,7 +202,7 @@ export function MontiMotion({
 	onComplete,
 }: MontiMotionProps) {
 	const container = useRef<HTMLSpanElement>(null);
-	const drawn = useLottie(container, FILES[variant][state], loop, onComplete);
+	const drawn = useLottie(container, FILES[variant][state], loop, state === "idle" && loop, onComplete);
 	return (
 		<span
 			data-slot="monti-motion"
@@ -210,7 +230,7 @@ export interface ThinkingIndicatorProps {
 /** AI가 답을 만드는 동안의 베개 눈: 28×19 다홍 베개 위에서 눈이 두리번거린다. */
 export function ThinkingIndicator({ label }: ThinkingIndicatorProps) {
 	const container = useRef<HTMLSpanElement>(null);
-	const drawn = useLottie(container, FILES.eyes.thinking, true, undefined);
+	const drawn = useLottie(container, FILES.eyes.thinking, true, false, undefined);
 	return (
 		<output
 			data-slot="thinking-indicator"
