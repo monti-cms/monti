@@ -1,6 +1,6 @@
-import type { Entry, PublicationState } from "../data/types.ts";
+import type { Block, Entry, PublicationState } from "../data/types.ts";
 
-// 데모용 간단한 도우미: 몇 가지로 거르고, 제목으로 찾고, 한 페이지를 자르고, 센다. 서버 질의를 흉내 내지 않는다.
+// 데모용 질의 도우미: core `entries.list`와 같이 슬러그 · 텍스트 필드 · 본문 블록 전체에서 검색한다.
 
 export interface EntryFilter {
 	collection?: string;
@@ -10,11 +10,57 @@ export interface EntryFilter {
 	locale?: string;
 	/** 폴더 id. `null`은 폴더 밖(맨 위). */
 	folder?: string | null;
-	/** 제목(`fields.title`, 없으면 `fields.name`)이나 슬러그에 들어 있는 말(대소문자 무시). */
+	/** 슬러그 · 텍스트 필드 · 본문에서 찾는 말(대소문자 무시). */
 	q?: string;
 }
 
-const titleOf = (entry: Entry) => String(entry.fields.title ?? entry.fields.name ?? "");
+function collectFieldTexts(fields: Record<string, unknown>, out: string[]) {
+	for (const value of Object.values(fields)) {
+		if (typeof value === "string") {
+			if (value.length > 0) out.push(value);
+		} else if (Array.isArray(value)) {
+			for (const item of value) {
+				if (typeof item === "string" && item.length > 0) out.push(item);
+			}
+		} else if (value && typeof value === "object") {
+			collectFieldTexts(value as Record<string, unknown>, out);
+		}
+	}
+}
+
+function collectBlockTexts(blocks: readonly Block[] | undefined, out: string[]) {
+	if (!blocks) return;
+	for (const block of blocks) {
+		if ("content" in block && Array.isArray(block.content)) {
+			for (const node of block.content) {
+				if ("text" in node && typeof node.text === "string" && node.text.length > 0) out.push(node.text);
+			}
+		}
+		if ("caption" in block && typeof block.caption === "string" && block.caption.length > 0) out.push(block.caption);
+		if ("code" in block && typeof block.code === "string" && block.code.length > 0) out.push(block.code);
+		if ("items" in block && Array.isArray(block.items)) {
+			for (const item of block.items) {
+				if (Array.isArray(item)) {
+					for (const node of item) {
+						if (node && typeof node === "object" && "text" in node && typeof node.text === "string")
+							out.push(node.text);
+					}
+				}
+			}
+		}
+		if ("children" in block && Array.isArray(block.children)) {
+			collectBlockTexts(block.children as readonly Block[], out);
+		}
+	}
+}
+
+function searchableText(entry: Entry): string {
+	const parts: string[] = [];
+	if (entry.slug) parts.push(entry.slug);
+	collectFieldTexts(entry.fields, parts);
+	collectBlockTexts(entry.body?.blocks, parts);
+	return parts.join(" ").toLowerCase();
+}
 
 /** 조건에 모두 맞는 글. 순서는 그대로(데모 데이터는 최근에 고친 순이다). */
 export function filterEntries(entries: readonly Entry[], filter: EntryFilter): Entry[] {
@@ -25,7 +71,7 @@ export function filterEntries(entries: readonly Entry[], filter: EntryFilter): E
 			(filter.status === undefined || entry.locales[entry.source_locale] === filter.status) &&
 			(filter.locale === undefined || Object.hasOwn(entry.locales, filter.locale)) &&
 			(filter.folder === undefined || entry.folder_id === filter.folder) &&
-			(q === undefined || q === "" || `${titleOf(entry)} ${entry.slug ?? ""}`.toLowerCase().includes(q)),
+			(q === undefined || q === "" || searchableText(entry).includes(q)),
 	);
 }
 

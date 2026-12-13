@@ -21,14 +21,14 @@ import { useMessages } from "../shared/i18n/i18n.tsx";
 import { usePref } from "../shared/settings/prefs.ts";
 
 // 앱 최상위 틀(`WorkspaceShell` + `Sidebar`). 각 화면의 `PageHeader`에 꽂을 사이드바 열기 버튼과
-// 메인 24px 카드 우상단에서 고개를 내미는 `MontiLauncher`를 컨텍스트로 제공한다.
+// 메인 카드 아래 L0 유틸 바에 서는 `MontiLauncher`를 컨텍스트로 제공한다.
 
 const COLLECTION_ICONS = { tags: Tag } as const;
 
 export interface FrameControls {
 	/** 사이드바가 접혔을 때 `PageHeader.beforeTitle`에 놓을 열기 버튼. */
 	sidebarToggle?: ReactNode;
-	/** `PageShell.peekingLauncher`에 놓을 `MontiLauncher` 버튼. */
+	/** `PageShell.bottomBar`에 놓을 `MontiLauncher` 버튼. */
 	aiLauncher: ReactNode;
 }
 
@@ -60,7 +60,13 @@ function AdminSidebar({ onToggle }: { onToggle: () => void }) {
 	return (
 		<Sidebar
 			brand={<MontiEyes size="md" />}
-			siteName={config.data?.name ?? "Monti"}
+			siteName={
+				config.isLoading ? (
+					<span aria-hidden="true" className="inline-block h-4 w-24 rounded-md bg-fill align-middle" />
+				) : (
+					(config.data?.name ?? "Monti")
+				)
+			}
 			onToggle={onToggle}
 			footer={
 				<div className="flex flex-col gap-1.5">
@@ -95,16 +101,27 @@ function AdminSidebar({ onToggle }: { onToggle: () => void }) {
 			}
 		>
 			<SidebarGroup>
-				{collections.map(([name, collection]) => (
-					<SidebarItem
-						key={name}
-						icon={COLLECTION_ICONS[name as keyof typeof COLLECTION_ICONS] ?? FileText}
-						active={active === name}
-						onClick={() => navigate({ to: "/c/$collection", params: { collection: name }, search: {} })}
-					>
-						{collection.label ?? name}
-					</SidebarItem>
-				))}
+				{schema.isLoading && collections.length === 0 ? (
+					<>
+						<li aria-hidden="true" className="flex h-10 items-center px-3">
+							<span className="h-3.5 w-16 rounded-md bg-fill" />
+						</li>
+						<li aria-hidden="true" className="flex h-10 items-center px-3">
+							<span className="h-3.5 w-12 rounded-md bg-fill" />
+						</li>
+					</>
+				) : (
+					collections.map(([name, collection]) => (
+						<SidebarItem
+							key={name}
+							icon={COLLECTION_ICONS[name as keyof typeof COLLECTION_ICONS] ?? FileText}
+							active={active === name}
+							onClick={() => navigate({ to: "/c/$collection", params: { collection: name }, search: {} })}
+						>
+							{collection.label ?? name}
+						</SidebarItem>
+					))
+				)}
 				<SidebarItem icon={Image} active={active === "media"} onClick={() => navigate({ to: "/media", search: {} })}>
 					{m.nav.media}
 				</SidebarItem>
@@ -144,7 +161,7 @@ export function AdminFrame({ children }: { children: ReactNode }) {
 		</Tooltip>
 	) : undefined;
 
-	const aiLauncher = <MontiLauncher placement="peek" active={ai.open} badgeCount={ai.pending} onClick={ai.toggle} />;
+	const aiLauncher = <MontiLauncher placement="dock" active={ai.open} badgeCount={ai.pending} onClick={ai.toggle} />;
 
 	return (
 		<FrameControlsContext.Provider value={{ sidebarToggle, aiLauncher }}>

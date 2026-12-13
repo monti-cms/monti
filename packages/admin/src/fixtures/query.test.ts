@@ -15,10 +15,23 @@ describe("데모 도우미", () => {
 		expect(filterEntries(posts, { folder: null }).every((e) => e.folder_id === null)).toBe(true);
 	});
 
-	it("제목이나 슬러그를 대소문자 없이 찾고, 빈 말은 거르지 않는다", () => {
-		expect(filterEntries(entries, { q: "휴지통" }).map((e) => e.fields.title)).toEqual(["휴지통에서 되살리기"]);
+	it("제목·슬러그·본문·텍스트 필드를 대소문자 없이 찾고, 빈 말은 거르지 않는다", () => {
+		expect(filterEntries(entries, { q: "휴지통" }).map((e) => e.fields.title)).toContain("휴지통에서 되살리기");
 		expect(filterEntries(entries, { q: "POST-12" })).toHaveLength(1);
 		expect(filterEntries(entries, { q: "  " })).toHaveLength(entries.length);
+		const bodyMatched = filterEntries(
+			[
+				{
+					...entries[0],
+					fields: { title: "다른 제목", summary: "핵심요약문장" },
+					body: {
+						blocks: [{ id: "b1", type: "paragraph", content: [{ type: "text", text: "본문고유단어" }] }],
+					},
+				},
+			],
+			{ q: "본문고유단어" },
+		);
+		expect(bodyMatched).toHaveLength(1);
 	});
 
 	it("한 쪽을 자르고 전체 수와 쪽 수를 센다", () => {

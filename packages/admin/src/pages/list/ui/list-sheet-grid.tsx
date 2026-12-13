@@ -51,7 +51,7 @@ function ParentFolderTile({
 			ref={setNodeRef}
 			data-slot="sheet-parent-tile"
 			data-drop-target={isOver || undefined}
-			className="relative flex h-11 items-center gap-2.5 rounded-xl border border-border border-dashed bg-transparent px-3.5 text-muted transition-colors hover:border-control-ring hover:bg-hover hover:text-ink data-[drop-target]:border-focus data-[drop-target]:border-solid data-[drop-target]:bg-primary-soft"
+			className="relative flex h-11 min-w-44 max-w-60 items-center gap-2.5 rounded-xl border border-border border-dashed bg-transparent px-3.5 text-muted transition-colors hover:border-control-ring hover:bg-hover hover:text-ink data-[drop-target]:border-focus data-[drop-target]:border-solid data-[drop-target]:bg-primary-soft"
 		>
 			<Icon icon={FolderUp} size="sm" />
 			<a

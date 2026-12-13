@@ -116,7 +116,6 @@ export interface Messages {
 		viewMode: string;
 		viewList: string;
 		viewSheet: string;
-		folderJumpLabel: string;
 		folderButton: string;
 		folderRoot: string;
 		localeLabel: string;
@@ -519,7 +518,7 @@ export const ko: Messages = {
 	},
 	list: {
 		count: (count) => `${count.toLocaleString("ko")}편`,
-		search: "제목 · 주소로 찾기",
+		search: "검색",
 		create: "새 글",
 		createMenu: "더 많은 만들기 방법",
 		fromTemplate: (name) => `${name}로 시작하기`,
@@ -600,11 +599,10 @@ export const ko: Messages = {
 		viewMode: "보기 방식",
 		viewList: "목록 보기",
 		viewSheet: "시트 보기",
-		folderJumpLabel: "폴더 바로 이동",
 		folderButton: "폴더",
 		folderRoot: "최상위",
 		localeLabel: "콘텐츠 언어",
-		searchPlaceholder: "제목으로 찾기",
+		searchPlaceholder: "검색",
 		searchClose: "검색 닫기",
 		loadErrorTitle: "목록을 불러오지 못했어요",
 		retry: "다시 시도",

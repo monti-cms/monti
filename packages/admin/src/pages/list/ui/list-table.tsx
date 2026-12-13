@@ -7,8 +7,9 @@ import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import {
 	type AdminColumnDef,
 	computeAdjacentColumnWidths,
-	headersToWidthPercents,
+	computeColumnWidthPercents,
 	useAdminDataTable,
+	useTableAvailableWidth,
 } from "../../../shared/ui/data-table.tsx";
 import { type ColumnDef, defaultColumnSize } from "../model/columns.ts";
 import type { HeaderCheckState, RowStatus } from "../model/rows.ts";
@@ -149,8 +150,25 @@ export function ListTable({
 		columnSizing,
 	});
 
+	const availablePx = useTableAvailableWidth(tableWrapRef);
 	const headers = table.getHeaderGroups()[0]?.headers ?? [];
-	const widthPercents = headersToWidthPercents(headers);
+	const hasSavedWidths = Object.keys(columnSizing).length > 0;
+	const widthPercents = computeColumnWidthPercents(
+		headers.map((header) => {
+			const col = columnByKey.get(header.column.id);
+			const minPx = hasSavedWidths
+				? undefined
+				: col?.kind === "status"
+					? 96
+					: col?.kind === "updated"
+						? 92
+						: col?.kind === "title"
+							? 120
+							: MIN_COL_PX;
+			return { id: header.column.id, size: header.getSize(), minPx };
+		}),
+		availablePx,
+	);
 	const titleColIndex = Math.max(
 		0,
 		visibleColumns.findIndex((col) => col.kind === "title"),

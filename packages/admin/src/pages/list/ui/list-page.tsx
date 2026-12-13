@@ -180,13 +180,11 @@ export function ListPage({
 
 	return (
 		<PageShell
-			peekingLauncher={aiLauncher}
+			bottomBar={aiLauncher}
 			header={
 				<ListHeader
 					collectionLabel={data.collectionLabel}
 					schemaReady={data.schemaReady}
-					isLoading={data.isLoading || data.isTransitioning}
-					total={data.total}
 					folders={data.allFolders}
 					currentFolderId={data.currentFolderId}
 					breadcrumbs={data.breadcrumbs}
@@ -283,7 +281,7 @@ export function ListPage({
 					trigger={
 						<div data-slot="list-empty-canvas" className="flex min-h-60 flex-1 items-center justify-center py-20">
 							<EmptyState
-								illustration={<MontiActor pose="melted" size="2xl" />}
+								illustration={<MontiActor pose="melted" size="xl" />}
 								ground={false}
 								title={m.list.empty.title}
 								description={m.list.empty.description}
@@ -303,7 +301,7 @@ export function ListPage({
 					trigger={
 						<div data-slot="list-empty-canvas" className="flex min-h-60 flex-1 items-center justify-center py-20">
 							<EmptyState
-								illustration={<MontiActor pose="melted" size="lg" />}
+								illustration={<MontiActor pose="melted" size="xl" />}
 								ground={false}
 								title={m.list.noMatch.title}
 								description={m.list.noMatch.description}
@@ -390,7 +388,7 @@ export function ListPage({
 							emptyState={
 								isNoMatch ? (
 									<EmptyState
-										illustration={<MontiActor pose="melted" size="lg" />}
+										illustration={<MontiActor pose="melted" size="xl" />}
 										ground={false}
 										title={m.list.noMatch.title}
 										description={m.list.noMatch.description}
