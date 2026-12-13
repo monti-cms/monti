@@ -168,8 +168,13 @@ export function ColumnFilterPopover({
 							const selected = fieldValues.includes(opt.value);
 							if (column.many) {
 								return (
-									<div key={opt.value} className="flex h-8 items-center rounded-control-sm px-2 hover:bg-hover">
-										<Checkbox label={opt.label} checked={selected} onCheckedChange={() => toggleOption(opt.value)} />
+									<div key={opt.value} className="flex h-8 items-center rounded-control-sm hover:bg-hover">
+										<Checkbox
+											fullWidth
+											label={opt.label}
+											checked={selected}
+											onCheckedChange={() => toggleOption(opt.value)}
+										/>
 									</div>
 								);
 							}
@@ -228,9 +233,10 @@ export function ColumnsSettingsPopover({ ordered, hidden, onToggle, onMove, onRe
 				{ordered.map((col, index) => (
 					<div
 						key={col.key}
-						className="flex h-8 items-center justify-between gap-3 rounded-control-sm px-1.5 hover:bg-hover"
+						className="flex h-8 items-center justify-between gap-1 rounded-control-sm pe-1 hover:bg-hover"
 					>
 						<Checkbox
+							fullWidth
 							label={col.label}
 							checked={!hidden.has(col.key)}
 							disabled={Boolean(col.required)}

@@ -40,7 +40,7 @@ export interface DataTableActiveFiltersProps {
 export function DataTableActiveFilters({ chips, clearAllLabel, onClearAll }: DataTableActiveFiltersProps) {
 	if (chips.length === 0) return null;
 	return (
-		<div data-slot="data-table-active-filters" className="flex flex-wrap items-center gap-1.5 pb-2">
+		<div data-slot="data-table-active-filters" className="flex flex-wrap items-center gap-2 pb-2.5">
 			{chips.map((chip) => (
 				<Chip key={chip.id} onRemove={chip.onRemove} removeLabel={chip.removeLabel}>
 					<span className="text-muted">{chip.label}</span>
@@ -48,7 +48,7 @@ export function DataTableActiveFilters({ chips, clearAllLabel, onClearAll }: Dat
 					<span>{chip.value}</span>
 				</Chip>
 			))}
-			<Button variant="quiet" size="xs" onClick={onClearAll}>
+			<Button variant="quiet" size="sm" onClick={onClearAll}>
 				{clearAllLabel}
 			</Button>
 		</div>
@@ -90,6 +90,44 @@ export function useAdminDataTable<TData extends RowData>({
 		},
 		onColumnSizingChange,
 	});
+}
+
+/**
+ * 열 리사이즈 시 드래그한 열과 바로 오른쪽 인접 열의 너비 합을 일정하게 유지한다.
+ * 전체 합이 변하지 않으므로 왼쪽·나머지 열의 경계는 한 픽셀도 움직이지 않는다.
+ */
+export function resizeAdjacentColumnSizing(
+	prev: Readonly<Record<string, number>>,
+	next: Readonly<Record<string, number>>,
+	columnIds: readonly string[],
+	defaults: Readonly<Record<string, number>>,
+	minPx: number,
+	maxPx: number,
+): Record<string, number> {
+	if (Object.keys(next).length === 0) return {};
+	const base: Record<string, number> = { ...prev };
+	for (const id of columnIds) {
+		base[id] = Math.round(prev[id] ?? defaults[id] ?? minPx);
+	}
+	const changedId = columnIds.find((id) => next[id] !== undefined && Math.round(next[id]) !== base[id]);
+	if (!changedId) return base;
+
+	const idx = columnIds.indexOf(changedId);
+	const rightId = columnIds[idx + 1];
+	const desired = Math.round(next[changedId] ?? base[changedId] ?? minPx);
+	if (!rightId) {
+		base[changedId] = Math.max(minPx, Math.min(maxPx, desired));
+		return base;
+	}
+	const curLeft = base[changedId] ?? minPx;
+	const curRight = base[rightId] ?? minPx;
+	const pairSum = curLeft + curRight;
+	const lower = Math.max(minPx, pairSum - maxPx);
+	const upper = Math.min(maxPx, pairSum - minPx);
+	const newLeft = Math.max(lower, Math.min(upper, desired));
+	base[changedId] = newLeft;
+	base[rightId] = pairSum - newLeft;
+	return base;
 }
 
 /** TanStack Table의 열 픽셀 크기를 100% 고정 표 비율(`widthPercent`) 맵으로 정규화한다. */

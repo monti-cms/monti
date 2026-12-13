@@ -102,7 +102,7 @@ export function ListHeader({
 		collectionLabel
 	) : (
 		<span className="inline-flex h-8 min-w-0 max-w-full items-center gap-0.5">
-			<span className="-ms-1.5 shrink-0">
+			<span className="shrink-0">
 				<HeaderCrumbButton onClick={() => onSelectFolder(null)}>{collectionLabel}</HeaderCrumbButton>
 			</span>
 			{hiddenAncestors.length > 0 ? (

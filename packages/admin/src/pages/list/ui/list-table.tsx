@@ -4,7 +4,12 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import { useMemo } from "react";
 import type { Entry, Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { type AdminColumnDef, headersToWidthPercents, useAdminDataTable } from "../../../shared/ui/data-table.tsx";
+import {
+	type AdminColumnDef,
+	headersToWidthPercents,
+	resizeAdjacentColumnSizing,
+	useAdminDataTable,
+} from "../../../shared/ui/data-table.tsx";
 import { type ColumnDef, defaultColumnSize } from "../model/columns.ts";
 import type { HeaderCheckState, RowStatus } from "../model/rows.ts";
 import { ColumnFilterPopover, ColumnsSettingsPopover, type FilterOption } from "./list-column-controls.tsx";
@@ -119,6 +124,12 @@ export function ListTable({
 	);
 	const sorting = useMemo(() => [{ id: sort, desc: order === "desc" }], [order, sort]);
 
+	const visibleIds = useMemo(() => visibleColumns.map((col) => col.key), [visibleColumns]);
+	const defaultSizes = useMemo(
+		() => Object.fromEntries(visibleColumns.map((col) => [col.key, defaultColumnSize(col)])),
+		[visibleColumns],
+	);
+
 	const table = useAdminDataTable({
 		data: entries as Entry[],
 		columns: tanstackColumns,
@@ -127,11 +138,7 @@ export function ListTable({
 		columnSizing,
 		onColumnSizingChange: (updater) => {
 			const next = typeof updater === "function" ? updater(columnSizing) : updater;
-			const rounded: Record<string, number> = {};
-			for (const [key, val] of Object.entries(next)) {
-				rounded[key] = Math.max(MIN_COL_PX, Math.min(MAX_COL_PX, Math.round(val)));
-			}
-			onResizeColumns(rounded);
+			onResizeColumns(resizeAdjacentColumnSizing(columnSizing, next, visibleIds, defaultSizes, MIN_COL_PX, MAX_COL_PX));
 		},
 	});
 
