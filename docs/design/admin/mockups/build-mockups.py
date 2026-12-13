@@ -46,6 +46,7 @@ I = {
     "moon": '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
     "history": '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/>',
 }
+AIMARK = '<svg class="aimark" viewBox="0 0 720 497"><use href="#eyes"/></svg>'
 SPARKLE = '<svg class="spark" viewBox="0 0 24 24"><path d="M9.9 15.5A2 2 0 0 0 8.5 14l-6.1-1.6a.5.5 0 0 1 0-1L8.5 9.9A2 2 0 0 0 9.9 8.5l1.6-6.1a.5.5 0 0 1 1 0L14 8.5a2 2 0 0 0 1.5 1.4l6.1 1.6a.5.5 0 0 1 0 1L15.5 14a2 2 0 0 0-1.4 1.5l-1.6 6.1a.5.5 0 0 1-1 0z"/></svg>'
 
 
@@ -67,6 +68,12 @@ CSS = """
 .frame{position:relative;width:1440px;height:900px;transform-origin:0 0;display:flex;background:var(--page);color:var(--ink);font-family:"Pretendard Variable",Pretendard,-apple-system,system-ui,sans-serif;font-size:14px;letter-spacing:-.01em}
 .i{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.9;flex:none}
 .spark{width:13px;height:13px;fill:var(--ai);flex:none}
+.aimark{width:19px;height:13px;flex:none}
+.lacts{margin-left:auto;display:flex;gap:12px}
+.lacts span{color:var(--label);cursor:pointer}
+.lacts span.apply{color:var(--deep)}
+.say{position:absolute;right:calc(100% - 6px);top:7px;height:24px;padding:0 9px;border-radius:9px 9px 3px 9px;background:#fff;border:1px solid var(--border);box-shadow:0 2px 6px rgba(80,30,30,.06);font-size:12px;font-weight:600;color:var(--label);white-space:nowrap;display:flex;align-items:center;gap:4px}
+.say b{color:var(--deep)}
 .card{position:relative;z-index:1;background:var(--card);border:1px solid var(--border);border-radius:24px;box-shadow:0 2px 6px rgba(80,30,30,.04),0 18px 40px -12px rgba(80,30,30,.10);display:flex;flex-direction:column;min-width:0}
 .btn{height:40px;min-width:40px;border-radius:12px;background:var(--field);display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 12px;font-weight:600;color:var(--ink)}
 .btn.icon{padding:0;color:var(--label)}
@@ -172,7 +179,7 @@ def page(title, inner):
 
 # 마스코트 런처: 카드 윗변 뒤에서 눈만 내민다(카드 위 여백 30px).
 def peek(right, badge=None):
-    b = f'<span class="badge" style="top:-4px;right:-8px">{badge}</span>' if badge else ""
+    b = f'<span class="say">제안 <b>{badge}</b></span>' if badge else ""
     return f'<div class="peek" style="right:{right}px;top:2px">{logo(92, 56)}{b}</div>'
 
 
@@ -221,7 +228,7 @@ editor = f"""
       <div><div class="lbl">폴더</div><div class="field">{ic("folder")}안내<span style="margin-left:auto;color:var(--muted)">{ic("down")}</span></div></div>
       <div><div class="lbl">글쓴이</div><div class="field">정유나</div></div>
       <div><div class="lbl">태그</div><div class="field" style="height:auto;min-height:40px;padding:6px;flex-wrap:wrap;gap:6px"><span class="chip">리뷰{ic("x")}</span><span class="chip">번역{ic("x")}</span><span style="color:var(--muted);padding-left:4px">태그 더하기</span></div></div>
-      <div><div class="lbl">SEO 제목 {SPARKLE}</div><div class="field" style="color:var(--ai)">Monti에서 API 키 넣는 법</div></div>
+      <div><div class="lbl">SEO 제목 {AIMARK}<span class="lacts"><span>되돌리기</span><span class="apply">적용하기</span></span></div><div class="field" style="color:var(--ai)">Monti에서 API 키 넣는 법</div></div>
       <div style="display:flex;align-items:center;justify-content:space-between"><span class="lbl" style="margin:0">목록에 숨기기</span><span class="switch"></span></div>
     </div>
   </aside>
