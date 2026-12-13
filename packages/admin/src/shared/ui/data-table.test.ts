@@ -54,4 +54,17 @@ describe("computeColumnWidthPercents", () => {
 		expect(percents.tags).toBeCloseTo(20.41, 1);
 		expect(percents.updated_at).toBeCloseTo(12.24, 1);
 	});
+
+	it("회귀: 가용 폭이 최소 폭 합계보다 작아져도 하한 비율대로 점진 축소해 급격한 폭 감소를 막는다", () => {
+		const fiveCols = [
+			{ id: "status", size: 120, minPx: 100 },
+			{ id: "title", size: 540, minPx: 120 },
+			{ id: "tags", size: 200, minPx: 80 },
+			{ id: "slug", size: 200, minPx: 80 },
+			{ id: "updated_at", size: 120, minPx: 92 },
+		];
+		const percents = computeColumnWidthPercents(fiveCols, 471);
+		expect(((percents.status ?? 0) / 100) * 471).toBeCloseTo(99.8, 0);
+		expect(((percents.updated_at ?? 0) / 100) * 471).toBeCloseTo(91.8, 0);
+	});
 });

@@ -1,4 +1,5 @@
 import { type RefObject, useEffect } from "react";
+import { MELT_GAZE, type MontiActorHandle, type MontiActorPose, type MontiRigRefs } from "./monti-actor-types.ts";
 import {
 	aimEye,
 	bodyBreathTransform,
@@ -16,48 +17,10 @@ import {
 	stepSpring,
 } from "./monti-rig-math.ts";
 
-export type MontiActorPose = "standing" | "melted" | "melt";
-export type MontiActorReaction = "fail" | "melt" | "ok";
-
-export interface MontiActorHandle {
-	cover(on: boolean): void;
-	peek(on: boolean): void;
-	lookAt(x: number, y: number, boost?: number): void;
-	lookRest(): void;
-	react(kind: MontiActorReaction): void;
-	recover(): void;
-	reset(): void;
-}
-
-export interface MontiRigRefs {
-	svg: RefObject<SVGSVGElement | null>;
-	rig: RefObject<SVGGElement | null>;
-	goo: RefObject<SVGGElement | null>;
-	gooBlur: RefObject<SVGFEGaussianBlurElement | null>;
-	puddle: RefObject<SVGPathElement | null>;
-	body: RefObject<SVGPathElement | null>;
-	tip: RefObject<SVGPathElement | null>;
-	eyesG: RefObject<SVGGElement | null>;
-	eyeL: RefObject<SVGGElement | null>;
-	eyeR: RefObject<SVGGElement | null>;
-	sqL: RefObject<SVGGElement | null>;
-	sqR: RefObject<SVGGElement | null>;
-	lidL: RefObject<SVGPathElement | null>;
-	lidR: RefObject<SVGPathElement | null>;
-	pupilL: RefObject<SVGPathElement | null>;
-	pupilR: RefObject<SVGPathElement | null>;
-	smileL: RefObject<SVGPathElement | null>;
-	smileR: RefObject<SVGPathElement | null>;
-}
-
 type Vec2 = { x: number; y: number };
 type Pair<T> = [T, T];
 
 const PEEK_LID = 0.55;
-export const MELT_GAZE: readonly [Vec2, Vec2] = [
-	{ x: -4, y: 22 },
-	{ x: -4, y: 22 },
-];
 
 /** Monti SVG 리그의 프레임 루프·깜빡임·외부 명령 핸들을 구동한다. */
 export function useMontiActor(
@@ -226,6 +189,8 @@ export function useMontiActor(
 			lookRest,
 			react(kind) {
 				clearBucket(reactionTimers);
+				smileSpring.g = 0;
+				wince = 0;
 				if (kind === "melt") {
 					startMeltedStay(false);
 					return snapIfReduced();
@@ -245,6 +210,7 @@ export function useMontiActor(
 						reduced ? 0 : 2300,
 					);
 				} else {
+					lookRest();
 					smileSpring.g = 1;
 					schedule(
 						reactionTimers,

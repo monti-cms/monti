@@ -148,7 +148,11 @@ export function computeColumnWidthPercents(
 	const totalFloor = floors.reduce((sum, floor) => sum + floor, 0);
 	const widths = items.map((item) => (item.size / totalSize) * availablePx);
 
-	if (totalFloor > 0 && totalFloor <= availablePx) {
+	if (totalFloor > availablePx) {
+		for (let i = 0; i < items.length; i++) {
+			widths[i] = ((floors[i] ?? 0) / totalFloor) * availablePx;
+		}
+	} else if (totalFloor > 0) {
 		const locked = new Array<boolean>(items.length).fill(false);
 		for (let pass = 0; pass < items.length; pass++) {
 			let changed = false;
@@ -200,4 +204,39 @@ export function useTableAvailableWidth(ref: RefObject<HTMLElement | null>, fixed
 		return () => observer.disconnect();
 	}, [ref, fixedColsPx]);
 	return availablePx;
+}
+
+export const MIN_COL_PX = 80;
+export const MIN_SAVED_COL_PX = 20;
+export const MAX_COL_PX = 4000;
+
+/** 저장된 열 너비 맵에서 유효한 범위(`MIN_SAVED_COL_PX..MAX_COL_PX`)의 숫자만 추린다. */
+export function sanitizeColumnSizing(saved?: Readonly<Record<string, number>>): ColumnSizingState {
+	const result: ColumnSizingState = {};
+	if (!saved) return result;
+	for (const [key, val] of Object.entries(saved)) {
+		if (typeof val === "number" && Number.isFinite(val) && val >= MIN_SAVED_COL_PX && val <= MAX_COL_PX) {
+			result[key] = Math.round(val * 10) / 10;
+		}
+	}
+	return result;
+}
+
+/** 표 머리(`thead th[data-slot='table-head']`)에서 앞·뒤 소형 열을 제외한 가변 열의 현재 렌더 픽셀 폭을 측정한다. */
+export function snapshotRenderedColumnWidths(
+	container: HTMLElement | null,
+	visibleIds: readonly string[],
+	columnSizing: Readonly<Record<string, number>>,
+	defaultSizes: Readonly<Record<string, number>>,
+): Record<string, number> {
+	const domHeads = container?.querySelectorAll("thead th[data-slot='table-head']") ?? [];
+	const snapshot: Record<string, number> = { ...columnSizing };
+	for (let i = 0; i < visibleIds.length; i++) {
+		const id = visibleIds[i];
+		if (!id) continue;
+		const measured = domHeads[i + 1]?.getBoundingClientRect().width;
+		snapshot[id] =
+			measured && measured > 0 ? Math.round(measured * 10) / 10 : (columnSizing[id] ?? defaultSizes[id] ?? MIN_COL_PX);
+	}
+	return snapshot;
 }

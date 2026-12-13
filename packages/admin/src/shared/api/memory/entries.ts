@@ -132,6 +132,7 @@ export const entries: Handlers<"entries"> = {
 			locale: input?.fallback ? undefined : input?.locale,
 			folder: input?.folder_id,
 			q: input?.search,
+			schema: state.schema,
 		});
 		const where = input?.where ? Object.entries(input.where) : [];
 		const filtered = base

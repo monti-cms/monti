@@ -97,7 +97,11 @@ export function PageShell({
 								{tabs}
 								<div
 									data-slot="page-shell-body"
-									className={cn("flex min-w-0 flex-1 flex-col pb-6", width === "content" && "max-w-160 gap-8 pt-4")}
+									className={cn(
+										"flex min-w-0 flex-1 flex-col",
+										floatingBar ? "pb-20" : "pb-6",
+										width === "content" && "max-w-160 gap-8 pt-4",
+									)}
 								>
 									{children}
 								</div>

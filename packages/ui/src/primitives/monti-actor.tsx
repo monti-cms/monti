@@ -1,6 +1,7 @@
 import { type Ref, useId, useImperativeHandle, useMemo, useRef } from "react";
 import { useReducedMotion } from "../lib/use-reduced-motion.ts";
 import type { BrandSize } from "./brand.tsx";
+import { MELT_GAZE, type MontiActorHandle, type MontiActorPose, type MontiRigRefs } from "./monti-actor-types.ts";
 import {
 	computeSinkFrame,
 	f1,
@@ -11,15 +12,9 @@ import {
 	type SinkFrame,
 	sqTransform,
 } from "./monti-rig-math.ts";
-import {
-	MELT_GAZE,
-	type MontiActorHandle,
-	type MontiActorPose,
-	type MontiRigRefs,
-	useMontiActor,
-} from "./use-monti-actor.ts";
+import { useMontiActor } from "./use-monti-actor.ts";
 
-export type { MontiActorHandle, MontiActorPose, MontiActorReaction } from "./use-monti-actor.ts";
+export type { MontiActorHandle, MontiActorPose, MontiActorReaction } from "./monti-actor-types.ts";
 
 export interface MontiActorProps {
 	/** 기본 자세. `standing`은 로그인 등 상호작용용, `melted`는 빈 화면용 녹은 루프, `melt`는 녹아내린 뒤 유지. */

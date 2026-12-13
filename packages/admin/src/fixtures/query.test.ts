@@ -16,22 +16,30 @@ describe("데모 도우미", () => {
 	});
 
 	it("제목·슬러그·본문·텍스트 필드를 대소문자 없이 찾고, 빈 말은 거르지 않는다", () => {
-		expect(filterEntries(entries, { q: "휴지통" }).map((e) => e.fields.title)).toContain("휴지통에서 되살리기");
-		expect(filterEntries(entries, { q: "POST-12" })).toHaveLength(1);
-		expect(filterEntries(entries, { q: "  " })).toHaveLength(entries.length);
-		const bodyMatched = filterEntries(
-			[
-				{
-					...entries[0],
-					fields: { title: "다른 제목", summary: "핵심요약문장" },
-					body: {
-						blocks: [{ id: "b1", type: "paragraph", content: [{ type: "text", text: "본문고유단어" }] }],
-					},
+		const { schema } = fixturesOf("default");
+		expect(filterEntries(entries, { q: "휴지통", schema }).map((e) => e.fields.title)).toContain("휴지통에서 되살리기");
+		expect(filterEntries(entries, { q: "POST-12", schema })).toHaveLength(1);
+		expect(filterEntries(entries, { q: "  ", schema })).toHaveLength(entries.length);
+		const sample = [
+			{
+				...entries[0],
+				fields: { title: "다른 제목", summary: "핵심요약문장", tags: ["tag-secret-id"] },
+				body: {
+					blocks: [
+						{
+							id: "b1",
+							type: "paragraph" as const,
+							content: [
+								{ type: "text" as const, text: "안녕" },
+								{ type: "text" as const, text: "하세요", marks: [{ type: "bold" as const }] },
+							],
+						},
+					],
 				},
-			],
-			{ q: "본문고유단어" },
-		);
-		expect(bodyMatched).toHaveLength(1);
+			},
+		];
+		expect(filterEntries(sample, { q: "안녕하세요", schema })).toHaveLength(1);
+		expect(filterEntries(sample, { q: "tag-secret-id", schema })).toHaveLength(0);
 	});
 
 	it("한 쪽을 자르고 전체 수와 쪽 수를 센다", () => {
