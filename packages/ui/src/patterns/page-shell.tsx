@@ -50,6 +50,8 @@ export interface PageShellProps {
 	footer?: ReactNode;
 	/** 본문 하단 중앙에 떠 있는 일괄 작업 막대(BulkActionBar). 있을 때 하단 여백을 자동으로 확보한다. */
 	floatingBar?: ReactNode;
+	/** 본문 하단 중앙에 잠깐 뜨는 완료·오류 알림(Toast). `floatingBar`와 겹치지 않게 위로 비켜 선다. */
+	toast?: ReactNode;
 	/** 오른쪽 보조 상세 패널(FloatingPanel — 미디어 · 태그 상세 등). */
 	sidePanel?: ReactNode;
 }
@@ -66,6 +68,7 @@ export function PageShell({
 	children,
 	footer,
 	floatingBar,
+	toast,
 	sidePanel,
 }: PageShellProps) {
 	return (
@@ -100,6 +103,17 @@ export function PageShell({
 							</div>
 						) : null}
 					</ScrollArea>
+					{toast ? (
+						<div
+							data-slot="page-shell-toast"
+							className={cn(
+								"pointer-events-none absolute inset-x-4 z-40 flex justify-center *:pointer-events-auto",
+								floatingBar ? "bottom-20" : "bottom-6",
+							)}
+						>
+							{toast}
+						</div>
+					) : null}
 				</main>
 				{sidePanel}
 			</div>
