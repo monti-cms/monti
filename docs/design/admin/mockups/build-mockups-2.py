@@ -410,3 +410,76 @@ trans = f"""<style>{TR_CSS}</style>
 </div>"""
 (OUT / "translation-brand.html").write_text(page("Monti 번역 — 브랜드 시안", trans))
 print("ok 2")
+
+# ====================================================================
+# 5. 번역 · 문단 맞춰 나란히 보기
+# ====================================================================
+AL_CSS = """
+.al{flex:1;overflow:hidden;display:flex;flex-direction:column}
+.alh{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--divider);flex:none}
+.alh>div{height:56px;display:flex;align-items:center;gap:8px;padding:0 24px 0 40px;font-size:13px;color:var(--label)}
+.alh>div:first-child{background:var(--hover);border-right:1px solid var(--divider)}
+.alh .i{width:15px;height:15px}
+.arow{display:grid;grid-template-columns:1fr 1fr;position:relative}
+.arow>div{padding:12px 40px;line-height:1.7;font-size:15px}
+.arow>div:first-child{background:var(--hover);border-right:1px solid var(--divider);color:var(--label)}
+.arow+.arow>div{border-top:1px dashed #efe7e5}
+.arow h1,.arow h2{margin:0;color:var(--ink)}
+.arow h1{font-size:24px;line-height:1.35;letter-spacing:-.03em}
+.arow h2{font-size:16.5px}
+.arow>div:first-child h1,.arow>div:first-child h2{color:#5a4b49}
+.arow.hv>div:last-child{background:#fdfbfa}
+.arow.ch::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:2px;background:#f97316}
+.arow.ch>div:first-child{background:#fff8f1}
+.arow .cblk{margin:2px 0}
+.arow p{margin:0}
+.rnum{position:absolute;left:12px;top:14px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.vt{height:32px;border-radius:10px;background:var(--field);display:inline-flex;padding:3px;gap:2px}
+.vt span{padding:0 10px;border-radius:7px;display:flex;align-items:center;font-size:12.5px;color:var(--label);font-weight:500}
+.vt span.on{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(80,30,30,.08)}
+"""
+
+
+def arow(src, tgt, cls=""):
+    return f'<div class="arow {cls}"><div>{src}</div><div>{tgt}</div></div>'
+
+
+rows = (
+    arow("<h1>보기 모음 · 코드의 머리와 언어</h1>", "<h1>Examples · the code's head and languages</h1>")
+    + arow("<h2>머리 줄</h2>", "<h2>The head line</h2>")
+    + arow("<h2>파일 이름이 있는 코드</h2>", "<h2>Code with a file name</h2>", "hv")
+    + arow('<p><span class="srcmark">머리 줄에 언어와 파일 이름을 보여 줍니다.</span></p>',
+           '<p>The head line shows the language and file name.</p><div class="chgnote" style="margin:10px 0 2px">원문이 바뀌었어요<span class="btn sm" style="height:28px;margin-left:auto">그대로 두기</span><span class="btn sm cta" style="height:28px">다시 번역</span></div>', "ch")
+    + arow(code, code)
+    + arow("<h2>파일 이름이 없는 코드</h2>", "<h2>Code without a file name</h2>")
+    + arow("<p>머리 줄에 언어만.</p>", "<p>Only the language in the head line.</p>")
+)
+
+aligned = f"""<style>{TR_CSS}{AL_CSS}</style>
+<div style="flex:1;display:flex;padding:34px 12px 12px;position:relative">
+  {peek(36)}
+  <section class="card" style="flex:1;overflow:hidden">
+    <div class="topbar">
+      <span class="btn icon">{ic("back")}</span>
+      <span class="crumb">보기 모음 /</span><span class="t">Examples · the code's head and languages</span><span class="pill warn2">원문 바뀜 1곳</span>
+      <div class="tools"><span class="saved">{ic("check")}저장됨</span><span class="btn icon">{ic("eye")}</span><span class="btn icon">{ic("panel")}</span><span class="split"><span>변경 발행</span><span>{ic("down")}</span></span></div>
+    </div>
+    <div class="al">
+      <div class="alh">
+        <div>{ic("eye")}원문 · 한국어 · 읽기만 가능</div>
+        <div style="padding-left:40px">
+          <span class="ltabs"><span>한국어</span><span class="on">English<i class="od"></i></span><span>日本語</span></span>
+          <span class="btn sm ghost">{ic("plus")}언어</span>
+          <span style="margin-left:auto;display:flex;gap:8px;align-items:center">
+            <span class="vt"><span class="on">나란히</span><span>번역만</span></span>
+            <span class="btn sm" style="gap:7px">{eyes(22, 15)}바뀐 곳 번역</span>
+          </span>
+        </div>
+      </div>
+      {rows}
+      <div class="arow" style="flex:1"><div></div><div></div></div>
+    </div>
+  </section>
+</div>"""
+(OUT / "translation-aligned-brand.html").write_text(page("Monti 번역 · 나란히 보기 — 브랜드 시안", aligned))
+print("ok aligned")
