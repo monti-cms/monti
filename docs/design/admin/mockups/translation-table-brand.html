@@ -221,11 +221,14 @@ code{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px;backgroun
 .fchip{height:28px;border-radius:8px;display:inline-flex;align-items:center;gap:6px;padding:0 10px;font-size:12.5px;font-weight:600}
 .fchip.wn{color:#c2410c;background:#fff4ea}.fchip.no{color:var(--label);background:var(--field)}
 .fchip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
-.bcol{display:grid;grid-template-columns:1fr 1fr;gap:28px;padding:14px 52px 6px;font-size:12px;font-weight:600;color:var(--muted)}
+.bcol{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin:0 36px;padding:14px 16px 10px;border-bottom:1px solid var(--border);font-size:12px;font-weight:600;color:var(--muted)}
 .bcol span{display:flex;align-items:center;gap:6px}.bcol .i{width:13px;height:13px}
-.blist{padding:0 36px;display:flex;flex-direction:column;gap:2px}
+.blist{padding:4px 36px 0;display:flex;flex-direction:column;gap:1px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:28px;padding:10px 16px;border-radius:14px;position:relative;line-height:1.7;font-size:15px}
 .pair>div{min-width:0}
+.pair::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--divider)}
+.pair.hv::after,.pair.ch::after{display:none}
+.pair{padding:12px 16px}
 .pair>div:first-child{color:var(--label)}
 .pair h1,.pair h2,.pair p{margin:0}
 .pair h1{font-size:22px;line-height:1.4;letter-spacing:-.03em;color:var(--ink)}
@@ -235,7 +238,6 @@ code{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px;backgroun
 .pair .ok .i{width:15px;height:15px;stroke-width:2.4}
 .pair.hv{background:var(--hover)}
 .pair.ch{background:#fff8f1}
-.pair.ch::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:#f97316}
 .pair .note{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12.5px;color:#c2410c}
 .pair .note .btn{height:28px}
 .pair .edit{background:#fff;border-radius:10px;padding:4px 10px;margin:-4px -10px;box-shadow:0 0 0 1.5px var(--deep),0 0 0 4px rgba(228,34,38,.12)}
