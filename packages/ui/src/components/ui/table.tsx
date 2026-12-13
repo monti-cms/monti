@@ -80,16 +80,18 @@ export interface TableRowProps extends Locked<"tr"> {
 	selected?: boolean;
 	/** 드래그한 항목을 내려놓을 수 있는 대상 줄 강조. */
 	dropTarget?: boolean;
+	/** 줄 전체를 눌러 열 수 있을 때 포인터 커서를 켠다. */
+	interactive?: boolean;
 }
 
 /** 표의 한 줄. Finder 목록처럼 가로선 없이 둥근 알약 채움(번갈아 옅은 줄 · hover · selected)으로 구분한다. */
-export function TableRow({ selected, dropTarget, ...props }: TableRowProps) {
+export function TableRow({ selected, dropTarget, interactive, ...props }: TableRowProps) {
 	return (
 		<tr
 			data-slot="table-row"
 			data-state={selected ? "selected" : undefined}
 			data-drop-target={dropTarget || undefined}
-			className="group/row [&[data-drop-target]>td]:bg-selected"
+			className={cn("group/row [&[data-drop-target]>td]:bg-selected", interactive && "cursor-pointer")}
 			{...props}
 		/>
 	);
