@@ -45,8 +45,8 @@ def sidebar(active):
 # ====================================================================
 KIT_CSS = """
 .kit{flex:1;padding:28px 30px;display:flex;flex-direction:column;gap:22px;background:var(--k-card);color:var(--k-ink)}
-.lt{--k-page:#f6f2f1;--k-card:#fff;--k-float:#fff;--k-border:#ece3e2;--k-divider:#f3eeed;--k-ink:#2d1b19;--k-label:#695d5c;--k-muted:#8b8281;--k-field:#f4f0ee;--k-field2:#ede8e7;--k-hover:#faf7f6;--k-deep:#e42226;--k-soft:#fff1f1;--k-softline:#fbe1e0;--k-err:#b42318;--k-errsoft:#fdecea;--k-ai:#c8231f;--k-ring:#cdc4c3;--k-ok:#15803d;--k-oksoft:#ecfdf3;--k-warn:#c2410c;--k-warnsoft:#fff4ea;--k-shadow:0 4px 10px rgba(80,30,30,.06),0 24px 48px -12px rgba(80,30,30,.22);--k-tip:#2d1b19;--k-tipink:#fff}
-.dk{--k-page:#191515;--k-card:#221e1d;--k-float:#2d2727;--k-border:#3a3433;--k-divider:#332e2d;--k-ink:#ebe7e6;--k-label:#bcb5b5;--k-muted:#958c8b;--k-field:#35302f;--k-field2:#413c3b;--k-hover:#282322;--k-deep:#ef3b3b;--k-soft:#3a1819;--k-softline:#552324;--k-err:#f4978c;--k-errsoft:#3d1d19;--k-ai:#fc7266;--k-ring:#6e6665;--k-ok:#4ade80;--k-oksoft:#153324;--k-warn:#fb923c;--k-warnsoft:#3a2314;--k-shadow:0 4px 12px rgba(0,0,0,.32),0 20px 44px rgba(0,0,0,.46);--k-tip:#fbf8f7;--k-tipink:#191515}
+.lt{--k-page:#f6f2f1;--k-card:#fff;--k-float:#fff;--k-border:#ece3e2;--k-divider:#f3eeed;--k-ink:#2d1b19;--k-label:#695d5c;--k-muted:#8b8281;--k-field:#f4f0ee;--k-field2:#ede8e7;--k-hover:#faf7f6;--k-deep:#e42226;--k-acc:#e42226;--k-soft:#fff1f1;--k-softline:#fbe1e0;--k-err:#b42318;--k-errsoft:#fdecea;--k-ai:#c8231f;--k-ring:#cdc4c3;--k-ok:#15803d;--k-oksoft:#ecfdf3;--k-warn:#c2410c;--k-warnsoft:#fff4ea;--k-shadow:0 4px 10px rgba(80,30,30,.06),0 24px 48px -12px rgba(80,30,30,.22);--k-tip:#2d1b19;--k-tipink:#fff}
+.dk{--k-page:#191515;--k-card:#221e1d;--k-float:#2d2727;--k-border:#3a3433;--k-divider:#332e2d;--k-ink:#ebe7e6;--k-label:#bcb5b5;--k-muted:#958c8b;--k-field:#35302f;--k-field2:#413c3b;--k-hover:#282322;--k-deep:#e42226;--k-acc:#ff8a7f;--k-soft:#3a1819;--k-softline:#552324;--k-err:#f4978c;--k-errsoft:#3d1d19;--k-ai:#fc7266;--k-ring:#6e6665;--k-ok:#4ade80;--k-oksoft:#153324;--k-warn:#fb923c;--k-warnsoft:#3a2314;--k-shadow:0 4px 12px rgba(0,0,0,.32),0 20px 44px rgba(0,0,0,.46);--k-tip:#fbf8f7;--k-tipink:#191515}
 .kh{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700;letter-spacing:-.02em}
 .kh small{font-size:13px;color:var(--k-muted);font-weight:500}
 .ks{display:flex;flex-direction:column;gap:10px}
@@ -67,7 +67,7 @@ KIT_CSS = """
 .kf.ai{color:var(--k-ai)}
 .kf .i{width:16px;height:16px;color:var(--k-muted)}
 .kl{font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;margin-bottom:7px}
-.kl .acts{margin-left:auto;display:flex;gap:12px}.kl .acts span{color:var(--k-label)}.kl .acts span.a{color:var(--k-deep)}
+.kl .acts{margin-left:auto;display:flex;gap:12px}.kl .acts span{color:var(--k-label)}.kl .acts span.a{color:var(--k-acc)}
 .kerr{font-size:12px;color:var(--k-err);margin-top:6px;display:flex;align-items:center;gap:5px}
 .kerr .i{width:13px;height:13px}
 .kg{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
@@ -89,7 +89,7 @@ KIT_CSS = """
 .st2.drf::before{background:transparent;box-shadow:inset 0 0 0 1.5px currentColor}
 .chip2{height:28px;border-radius:8px;background:var(--k-card);box-shadow:inset 0 0 0 1px var(--k-border);display:inline-flex;align-items:center;gap:4px;padding:0 6px 0 10px;font-size:13px;font-weight:500}
 .chip2 .i{width:12px;height:12px;color:var(--k-muted)}
-.req2{font-size:11.5px;font-weight:700;color:var(--k-deep);background:var(--k-soft);height:20px;padding:0 6px;border-radius:6px;display:inline-flex;align-items:center}
+.req2{font-size:11.5px;font-weight:700;color:var(--k-acc);background:var(--k-soft);height:20px;padding:0 6px;border-radius:6px;display:inline-flex;align-items:center}
 .menu{width:220px;background:var(--k-float);border:1px solid var(--k-border);border-radius:16px;box-shadow:var(--k-shadow);padding:6px}
 .menu div{height:34px;border-radius:9px;display:flex;align-items:center;gap:9px;padding:0 10px;font-size:13.5px}
 .menu div .i{width:15px;height:15px;color:var(--k-label)}
