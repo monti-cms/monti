@@ -1,4 +1,4 @@
-import type { Doc, Entry, Folder, PublicationState } from "../../../data/types.ts";
+import type { Doc, Entry, PublicationState } from "../../../data/types.ts";
 import type { ColumnDef } from "./columns.ts";
 
 /** 목록 행의 표시 상태(원본 발행 상태 + 미번역). */
@@ -118,48 +118,4 @@ export function unpublishableIds(
 	return selectedIdsByStatuses(entries, selectedIds, selectedLocale, UNPUBLISHABLE_STATES);
 }
 
-/** 폴더 트리 드롭다운 깊이별 들여쓰기 클래스(4단계부터 고정). */
-export const FOLDER_TREE_OFFSET = ["", "ms-2", "ms-5", "ms-8"] as const;
-
-export interface FolderTreeRow {
-	folder: Folder;
-	depth: number;
-	parentName?: string;
-}
-
-/** 폴더 자기 자신과 모든 하위 폴더 id 집합(순환 이동 방지용). */
-export function descendantFolderIds(folders: readonly Folder[], rootId: string): Set<string> {
-	const blocked = new Set<string>([rootId]);
-	let grew = true;
-	while (grew) {
-		grew = false;
-		for (const folder of folders) {
-			if (folder.parent_id !== null && blocked.has(folder.parent_id) && !blocked.has(folder.id)) {
-				blocked.add(folder.id);
-				grew = true;
-			}
-		}
-	}
-	return blocked;
-}
-
-/** 평면 폴더 목록을 부모-자식 깊이 순으로 펼쳐 트리 드롭다운에 쓸 행 목록을 만든다. */
-export function flattenFolderTree(folders: readonly Folder[]): FolderTreeRow[] {
-	const byId = new Map(folders.map((item) => [item.id, item]));
-	const result: FolderTreeRow[] = [];
-	const visited = new Set<string>();
-	const visit = (parentId: string | null, depth: number) => {
-		for (const folder of folders) {
-			if (folder.parent_id !== parentId || visited.has(folder.id)) continue;
-			visited.add(folder.id);
-			const parentName = folder.parent_id ? byId.get(folder.parent_id)?.name : undefined;
-			result.push({ folder, depth, parentName });
-			visit(folder.id, depth + 1);
-		}
-	};
-	visit(null, 0);
-	for (const folder of folders) {
-		if (!visited.has(folder.id)) result.push({ folder, depth: 0 });
-	}
-	return result;
-}
+export { descendantFolderIds } from "../../../entities/folder/model/tree.ts";

@@ -1,8 +1,8 @@
-import { BulkActionBar, Button, Icon, Menu, MenuItem, MenuSeparator, PageFooter } from "@monti-cms/ui";
-import { ChevronDown, ChevronLeft, ChevronRight, Folder as FolderIcon, FolderRoot, Trash2 } from "lucide-react";
+import { BulkActionBar, Button, Icon, Menu, MenuItem, PageFooter } from "@monti-cms/ui";
+import { ChevronDown, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
 import type { Folder } from "../../../data/types.ts";
+import { BulkMoveFolderMenu } from "../../../entities/folder/ui/folder-dialogs.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { FOLDER_TREE_OFFSET, flattenFolderTree } from "../model/rows.ts";
 
 const PAGE_SIZES = [25, 50, 100] as const;
 
@@ -132,7 +132,6 @@ export function ListBulkBar({
 	onBulkTrash,
 }: ListBulkBarProps) {
 	const m = useMessages();
-	const orderedFolders = flattenFolderTree(folders);
 	return (
 		<BulkActionBar
 			count={count}
@@ -141,39 +140,7 @@ export function ListBulkBar({
 			clearLabel={m.list.bulk.clear}
 			onClear={onClear}
 		>
-			<Menu
-				trigger={
-					<Button variant="quiet" size="md" disabled={pending}>
-						<span>{m.list.bulk.move}</span>
-						<Icon icon={ChevronDown} size="sm" />
-					</Button>
-				}
-			>
-				<MenuItem onClick={() => onBulkMove(allIds, null)}>
-					<span className="text-muted">
-						<Icon icon={FolderRoot} size="sm" />
-					</span>
-					<span>{m.list.folderRoot}</span>
-				</MenuItem>
-				{orderedFolders.length > 0 ? <MenuSeparator /> : null}
-				{orderedFolders.map(({ folder, depth }) => {
-					const offset = FOLDER_TREE_OFFSET[Math.min(depth, FOLDER_TREE_OFFSET.length - 1)] ?? "";
-					return (
-						<MenuItem key={folder.id} onClick={() => onBulkMove(allIds, folder.id)}>
-							<span
-								className={`flex min-w-0 flex-1 items-center gap-2 ${
-									depth > 0 ? `${offset} border-divider border-s ps-2.5` : ""
-								}`}
-							>
-								<span className="shrink-0 text-muted">
-									<Icon icon={FolderIcon} size="sm" />
-								</span>
-								<span className="max-w-52 truncate">{folder.name}</span>
-							</span>
-						</MenuItem>
-					);
-				})}
-			</Menu>
+			<BulkMoveFolderMenu folders={folders} pending={pending} onSelect={(folderId) => onBulkMove(allIds, folderId)} />
 			<Button
 				variant="quiet"
 				size="md"

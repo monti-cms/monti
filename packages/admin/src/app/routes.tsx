@@ -8,6 +8,7 @@ import {
 	redirect,
 } from "@tanstack/react-router";
 import { ListPage } from "../pages/list/index.ts";
+import { MediaPage } from "../pages/media/index.ts";
 import { AdminFrame, useFrameControls } from "./admin-frame.tsx";
 import { entrySearch, listSearch, mediaSearch, SETTINGS_TABS, TOOLS_TABS, tabOf } from "./search.ts";
 
@@ -113,11 +114,29 @@ const entry = createRoute({
 	component: () => <StandalonePlaceholder title="글 편집기" />,
 });
 
+function MediaLibraryRoute() {
+	const search = media.useSearch();
+	const navigate = media.useNavigate();
+	const frame = useFrameControls();
+	return (
+		<MediaPage
+			folder={search.folder}
+			file={search.file}
+			sidebarToggle={frame.sidebarToggle}
+			aiLauncher={frame.aiLauncher}
+			onSearchChange={(next) => navigate({ search: next })}
+			onOpenEntry={({ collection, id, locale }) =>
+				navigate({ to: "/c/$collection/$id", params: { collection, id }, search: { locale } })
+			}
+		/>
+	);
+}
+
 const media = createRoute({
 	getParentRoute: () => frame,
 	path: "media",
 	validateSearch: mediaSearch,
-	component: () => <PagePlaceholder title="미디어" />,
+	component: MediaLibraryRoute,
 });
 
 const trash = createRoute({
