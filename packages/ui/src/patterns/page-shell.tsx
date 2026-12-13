@@ -74,7 +74,7 @@ export function PageShell({
 				<main
 					data-slot="page-shell-main"
 					data-monti-level="1"
-					className="relative flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto rounded-xl border border-border bg-surface-1 px-8 pt-6"
+					className="relative flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto rounded-xl border border-border bg-surface-1 px-8 *:first:pt-6"
 				>
 					{header}
 					{tabs}

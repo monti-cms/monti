@@ -49,7 +49,7 @@ export function TableHeader(props: Locked<"thead">) {
 	return (
 		<thead
 			data-slot="table-header"
-			className="sticky top-0 z-10 bg-surface-1 [&_th]:border-divider [&_th]:border-b"
+			className="sticky top-0 z-10 bg-surface-1 [&_th]:border-divider [&_th]:border-b [&_th]:bg-surface-1"
 			{...props}
 		/>
 	);
