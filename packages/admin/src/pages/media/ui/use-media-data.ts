@@ -84,14 +84,22 @@ export function useMediaData({ folder, file, onSearchChange, onResetSelection }:
 		}
 	}, [detailQuery.error, detailQuery.isError, file, folder, onSearchChange]);
 
-	// 폴더 전환 시 선택 및 페이지 초기화(ADM-MED-27)
+	// 폴더 전환 시 페이지 초기화(ADM-MED-27)
 	const prevFolderRef = useRef(folder);
 	useEffect(() => {
 		if (prevFolderRef.current === folder) return;
 		prevFolderRef.current = folder;
-		onResetSelection();
 		setPage(1);
-	}, [folder, onResetSelection]);
+	}, [folder]);
+
+	// 폴더·페이지·검색·필터·페이지 크기가 바뀌면 이전 선택을 초기화해 숨겨진 선택이 남지 않게 한다.
+	const selectionScopeKey = `${folder ?? ""}\0${page}\0${searchQuery}\0${kind}\0${viewPrefs.pageSize}`;
+	const prevSelectionScopeRef = useRef(selectionScopeKey);
+	useEffect(() => {
+		if (prevSelectionScopeRef.current === selectionScopeKey) return;
+		prevSelectionScopeRef.current = selectionScopeKey;
+		onResetSelection();
+	}, [onResetSelection, selectionScopeKey]);
 
 	const items = mediaQuery.data?.items ?? [];
 	const total = mediaQuery.data?.total ?? 0;

@@ -11,9 +11,14 @@ import {
 } from "./media-model.ts";
 
 describe("pages/media 순수 계산 규칙", () => {
-	it("ADM-MED-29 파일 크기를 바이트·KB·MB 문자열로 읽기 쉽게 바꾼다", () => {
+	it("ADM-MED-29 파일 크기를 B·KB·MB·GB 문자열로 읽기 쉽게 바꾼다", () => {
 		// ADM-MED-29.1
-		expect([formatBytes(8), formatBytes(27_648), formatBytes(2_202_009)]).toEqual(["8바이트", "27KB", "2.1MB"]);
+		expect([formatBytes(8), formatBytes(27_648), formatBytes(2_202_009), formatBytes(4_812_000_000)]).toEqual([
+			"8 B",
+			"27 KB",
+			"2.1 MB",
+			"4.5 GB",
+		]);
 	});
 
 	it("ADM-MED-30 MIME 형식과 해상도로 파일 종류 라벨과 타일 메타 문자열을 만든다", () => {
@@ -23,7 +28,7 @@ describe("pages/media 순수 계산 규칙", () => {
 		expect([
 			mediaMetaText({ mime_type: "image/png", width: 1600, height: 900, size: 27_648 }),
 			mediaMetaText({ mime_type: "text/csv", width: null, height: null, size: 8 }),
-		]).toEqual(["1600×900 · 27KB", "CSV · 8바이트"]);
+		]).toEqual(["1600×900 · 27 KB", "CSV · 8 B"]);
 	});
 
 	it("ADM-MED-31 파일 이름과 확장자를 분리하고 다시 합친다", () => {

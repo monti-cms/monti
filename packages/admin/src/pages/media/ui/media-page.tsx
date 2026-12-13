@@ -85,27 +85,6 @@ export function MediaPage({
 		},
 	});
 
-	// Escape: 다중 선택 해제 → 상세 패널 닫기 순서(ADM-MED-28)
-	useEffect(() => {
-		const onKeyDown = (event: globalThis.KeyboardEvent) => {
-			if (event.key !== "Escape") return;
-			if (actions.folderDialog || actions.moveTarget || actions.trashConfirm) return;
-			if (selectedIds.size > 0) {
-				setSelectedIds(new Set());
-				return;
-			}
-			if (file) handleCloseDetail();
-		};
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [actions.folderDialog, actions.moveTarget, actions.trashConfirm, file, handleCloseDetail, selectedIds.size]);
-
-	const disabledMoveFolderIds = useMemo(
-		() =>
-			actions.moveTarget?.kind === "folder" ? descendantFolderIds(data.folders, actions.moveTarget.id) : undefined,
-		[actions.moveTarget, data.folders],
-	);
-
 	const effectiveSelectedIds = useMemo(() => {
 		if (selectedIds.size === 0 || data.isTransitioning) return new Set<string>();
 		const visible = new Set(data.items.map((item) => item.id));
@@ -115,6 +94,34 @@ export function MediaPage({
 		}
 		return next;
 	}, [data.isTransitioning, data.items, selectedIds]);
+
+	// Escape: 다중 선택 해제 → 상세 패널 닫기 순서(ADM-MED-28)
+	useEffect(() => {
+		const onKeyDown = (event: globalThis.KeyboardEvent) => {
+			if (event.key !== "Escape") return;
+			if (actions.folderDialog || actions.moveTarget || actions.trashConfirm) return;
+			if (effectiveSelectedIds.size > 0) {
+				setSelectedIds(new Set());
+				return;
+			}
+			if (file) handleCloseDetail();
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [
+		actions.folderDialog,
+		actions.moveTarget,
+		actions.trashConfirm,
+		effectiveSelectedIds.size,
+		file,
+		handleCloseDetail,
+	]);
+
+	const disabledMoveFolderIds = useMemo(
+		() =>
+			actions.moveTarget?.kind === "folder" ? descendantFolderIds(data.folders, actions.moveTarget.id) : undefined,
+		[actions.moveTarget, data.folders],
+	);
 
 	const handleToggleSelect = (id: string, checked: boolean) => {
 		if (data.isTransitioning) return;

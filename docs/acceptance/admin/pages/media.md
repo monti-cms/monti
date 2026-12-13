@@ -355,12 +355,12 @@
 ### 핵심 요구사항
 
 <details>
-<summary><strong><code>ADM-MED-29</code></strong> <code>[unit]</code> 파일 크기를 바이트·KB·MB 문자열로 읽기 쉽게 바꾼다</summary>
+<summary><strong><code>ADM-MED-29</code></strong> <code>[unit]</code> 파일 크기를 B·KB·MB·GB 문자열로 읽기 쉽게 바꾼다</summary>
 
-- **전제**: `8`, `27_648`, `2_202_009` 바이트 값이 있다
+- **전제**: `8`, `27_648`, `2_202_009`, `4_812_000_000` 바이트 값이 있다
 - **행동**: `formatBytes`를 호출한다
 - **결과**:
-  - `ADM-MED-29.1` 1KB 미만은 `8바이트`, 1MB 미만은 `27KB`, 1MB 이상은 `2.1MB`로 돌려준다
+  - `ADM-MED-29.1` 1KB 미만은 `8 B`, 1MB 미만은 `27 KB`, 1GB 미만은 `2.1 MB`, 1GB 이상은 `4.5 GB`로 돌려준다
 
 </details>
 
@@ -371,7 +371,7 @@
 - **행동**: `mediaKindLabel`과 `mediaMetaText`를 호출한다
 - **결과**:
   - `ADM-MED-30.1` `mediaKindLabel`은 `image/png` → `PNG 이미지`, `text/csv` → `CSV 파일`을 돌려준다
-  - `ADM-MED-30.2` `mediaMetaText`는 이미지엔 `1600×900 · 27KB`, 일반 파일엔 `CSV · 8바이트`를 돌려준다
+  - `ADM-MED-30.2` `mediaMetaText`는 이미지엔 `1600×900 · 27 KB`, 일반 파일엔 `CSV · 8 B`를 돌려준다
 
 </details>
 

@@ -44,7 +44,7 @@ export function DataTableActiveFilters({ chips, clearAllLabel, onClearAll }: Dat
 			{chips.map((chip) => (
 				<Chip key={chip.id} onRemove={chip.onRemove} removeLabel={chip.removeLabel}>
 					<span className="text-muted">{chip.label}</span>
-					<span className="text-muted">·</span>
+					<span className="px-1 text-muted">·</span>
 					<span>{chip.value}</span>
 				</Chip>
 			))}

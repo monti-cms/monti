@@ -31,14 +31,16 @@ const MIME_SUBTYPE_LABELS: Record<string, string> = {
 
 const KB = 1024;
 const MB = 1024 * 1024;
+const GB = 1024 * 1024 * 1024;
 const MAX_SEARCH_LENGTH = 200;
 
-/** 바이트 수를 읽기 쉬운 한국어 크기 문자열(`8바이트` · `27KB` · `2.1MB`)로 바꾼다. */
+/** 바이트 수를 읽기 쉬운 크기 문자열(`8 B` · `27 KB` · `2.1 MB` · `4.5 GB`)로 바꾼다. */
 export function formatBytes(bytes: number): string {
 	const safe = Number.isFinite(bytes) && bytes > 0 ? bytes : 0;
-	if (safe < KB) return `${Math.round(safe)}바이트`;
-	if (safe < MB) return `${Math.round(safe / KB)}KB`;
-	return `${(safe / MB).toFixed(1)}MB`;
+	if (safe < KB) return `${Math.round(safe)} B`;
+	if (safe < MB) return `${Math.round(safe / KB)} KB`;
+	if (safe < GB) return `${(safe / MB).toFixed(1)} MB`;
+	return `${(safe / GB).toFixed(1)} GB`;
 }
 
 function subtypeCodeOf(mimeType: string): string {
@@ -57,7 +59,7 @@ export function mediaKindLabel(mimeType: string): string {
 	return code === "FILE" ? "일반 파일" : `${code} 파일`;
 }
 
-/** 타일 아래 한 줄 메타 문자열(이미지는 `1600×900 · 27KB`, 일반 파일은 `CSV · 8바이트`)을 만든다. */
+/** 타일 아래 한 줄 메타 문자열(이미지는 `1600×900 · 27 KB`, 일반 파일은 `CSV · 8 B`)을 만든다. */
 export function mediaMetaText(file: {
 	mime_type: string;
 	width: number | null;

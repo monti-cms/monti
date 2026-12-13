@@ -219,9 +219,9 @@ export const DefaultGrid: Story = {
 		// ADM-MED-1.3
 		expect(canvas.getByRole("link", { name: "hero.png" })).toBeInTheDocument();
 		// ADM-MED-1.3
-		expect(canvas.getAllByText("1600×900 · 27KB").length).toBeGreaterThan(0);
+		expect(canvas.getAllByText("1600×900 · 27 KB").length).toBeGreaterThan(0);
 		// ADM-MED-1.3
-		expect(canvas.getByText("CSV · 8바이트")).toBeInTheDocument();
+		expect(canvas.getByText("CSV · 8 B")).toBeInTheDocument();
 		// ADM-MED-1.4
 		expect(canvas.getByText("1–6 / 6개")).toBeInTheDocument();
 	},
