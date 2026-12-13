@@ -19,7 +19,7 @@ import {
 	List as ListIcon,
 	Plus,
 } from "lucide-react";
-import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useState } from "react";
+import { type FormEvent, type KeyboardEvent, type ReactElement, type ReactNode, useEffect, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { localeName } from "../../../shared/i18n/format.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -28,8 +28,6 @@ import { FOLDER_TREE_OFFSET, flattenFolderTree } from "../model/rows.ts";
 export interface ListHeaderProps {
 	collectionLabel: string;
 	schemaReady?: boolean;
-	isLoading?: boolean;
-	total: number;
 	folders: readonly Folder[];
 	currentFolderId: string | null;
 	breadcrumbs: readonly Folder[];
@@ -45,12 +43,10 @@ export interface ListHeaderProps {
 	onSearchSubmit: (value: string) => void;
 }
 
-/** 컬렉션 목록 상단 헤더: 좌측 제목/폴더 브레드크럼 + 개수, 우측 40px 스쿼클 툴바(상시 검색 · 폴더 · 언어 · 보기 · 주홍 `+ 새 글`). */
+/** 컬렉션 목록 상단 헤더: 좌측 제목·폴더 인라인 드롭다운(`글 ▾` / `글 › 안내 ▾`), 우측 40px 툴바(상시 검색 · 언어 · 보기 · `+ 새 글`). */
 export function ListHeader({
 	collectionLabel,
 	schemaReady = true,
-	isLoading = false,
-	total,
 	folders,
 	currentFolderId,
 	breadcrumbs,
@@ -89,7 +85,6 @@ export function ListHeader({
 	};
 
 	const isSearchingInFolder = searchQuery.trim().length > 0 && currentFolderId !== null;
-	const currentFolder = folders.find((item) => item.id === currentFolderId);
 	const orderedFolders = flattenFolderTree(folders);
 	const lastCrumb = breadcrumbs.at(-1);
 	const singleParentCrumb = breadcrumbs.length === 2 ? breadcrumbs[0] : undefined;
@@ -97,14 +92,69 @@ export function ListHeader({
 	const trimCrumb = (name: string) => (name.length > 24 ? `${name.slice(0, 24).trimEnd()}…` : name);
 	const displayCrumbName = lastCrumb ? trimCrumb(lastCrumb.name) : undefined;
 
+	const renderFolderJumpMenu = (trigger: ReactElement) => (
+		<Menu align="start" trigger={trigger}>
+			<MenuItem onClick={() => onSelectFolder(null)}>
+				<span className="text-muted">
+					<Icon icon={FolderRoot} size="sm" />
+				</span>
+				<span className="flex-1">{m.list.folderRoot}</span>
+				<span className="inline-flex w-4 shrink-0 justify-end">
+					{currentFolderId === null ? <Icon icon={Check} size="sm" /> : null}
+				</span>
+			</MenuItem>
+			<MenuSeparator />
+			{orderedFolders.map(({ folder, depth, parentName }) => {
+				const offset = FOLDER_TREE_OFFSET[Math.min(depth, FOLDER_TREE_OFFSET.length - 1)] ?? "";
+				return (
+					<MenuItem key={folder.id} onClick={() => onSelectFolder(folder.id)}>
+						<span
+							className={`flex min-w-0 flex-1 items-center gap-2 ${
+								depth > 0 ? `${offset} border-divider border-s ps-2.5` : ""
+							}`}
+						>
+							<span className="shrink-0 text-muted">
+								<Icon icon={FolderIcon} size="sm" />
+							</span>
+							<span className="max-w-52 truncate" title={folder.name}>
+								{folder.name}
+							</span>
+							{depth >= FOLDER_TREE_OFFSET.length && parentName ? (
+								<span className="max-w-24 shrink-0 truncate text-muted text-type-caption" title={parentName}>
+									{parentName}
+								</span>
+							) : null}
+						</span>
+						<span className="inline-flex w-4 shrink-0 justify-end">
+							{folder.id === currentFolderId ? <Icon icon={Check} size="sm" /> : null}
+						</span>
+					</MenuItem>
+				);
+			})}
+		</Menu>
+	);
+
 	const titleNode = !schemaReady ? (
-		""
+		<span aria-hidden="true" className="inline-block h-7 w-20" />
 	) : !lastCrumb || isSearchingInFolder ? (
-		collectionLabel
+		folders.length > 0 ? (
+			renderFolderJumpMenu(
+				<HeaderCrumbButton variant="title">
+					<span className="truncate">{collectionLabel}</span>
+					<span aria-hidden="true" className="shrink-0 text-muted">
+						<Icon icon={ChevronDown} size="sm" />
+					</span>
+				</HeaderCrumbButton>,
+			)
+		) : (
+			collectionLabel
+		)
 	) : (
-		<span className="inline-flex h-8 min-w-0 max-w-full items-center gap-0.5">
+		<span className="inline-flex h-7 min-w-0 max-w-full items-center gap-0.5">
 			<span className="shrink-0">
-				<HeaderCrumbButton onClick={() => onSelectFolder(null)}>{collectionLabel}</HeaderCrumbButton>
+				<HeaderCrumbButton flushStart onClick={() => onSelectFolder(null)}>
+					{collectionLabel}
+				</HeaderCrumbButton>
 			</span>
 			{singleParentCrumb ? (
 				<span className="inline-flex min-w-0 shrink items-center gap-0.5 text-muted">
@@ -134,17 +184,20 @@ export function ListHeader({
 			<span aria-hidden="true" className="shrink-0 text-muted">
 				<Icon icon={ChevronRight} size="sm" />
 			</span>
-			<span className="min-w-0 max-w-md truncate ps-1.5" title={lastCrumb.name}>
-				{displayCrumbName}
+			<span className="flex min-w-0 max-w-full items-center ps-1">
+				{renderFolderJumpMenu(
+					<HeaderCrumbButton variant="title" title={lastCrumb.name}>
+						<span className="min-w-0 max-w-md truncate">{displayCrumbName}</span>
+						<span aria-hidden="true" className="shrink-0 text-muted">
+							<Icon icon={ChevronDown} size="sm" />
+						</span>
+					</HeaderCrumbButton>,
+				)}
 			</span>
 		</span>
 	);
 
-	const metaNode = isLoading
-		? undefined
-		: isSearchingInFolder
-			? `${m.list.count(total)} · ${m.list.searchScopeAll}`
-			: m.list.count(total);
+	const metaNode = schemaReady && isSearchingInFolder ? m.list.searchScopeAll : undefined;
 
 	return (
 		<PageHeader
@@ -152,121 +205,66 @@ export function ListHeader({
 			title={titleNode}
 			meta={metaNode}
 			actions={
-				<div className="flex flex-wrap items-center gap-2">
-					<form onSubmit={handleSubmit} onKeyDown={handleSearchKeyDown} className="w-65">
-						<SearchInput
-							size="lg"
-							maxLength={200}
-							value={draftQuery}
-							onValueChange={(next) => {
-								setDraftQuery(next);
-								if (next === "" && searchQuery !== "") onSearchSubmit("");
-							}}
-							placeholder={m.list.searchPlaceholder}
-							aria-label={m.list.search}
-							clearLabel={m.list.searchClose}
-						/>
-					</form>
-					{folders.length > 0 ? (
-						<Menu
-							align="end"
-							trigger={
-								<Button variant="secondary" size="lg" aria-label={m.list.folderJumpLabel}>
-									<span className="text-muted">
-										<Icon icon={currentFolder && !isSearchingInFolder ? FolderIcon : FolderRoot} />
-									</span>
-									<span
-										className="max-w-32 truncate"
-										title={isSearchingInFolder ? m.list.searchScopeAll : currentFolder?.name}
-									>
-										{isSearchingInFolder ? m.list.folderRoot : currentFolder ? currentFolder.name : m.list.folderRoot}
-									</span>
-									<span className="text-muted">
-										<Icon icon={ChevronDown} size="sm" />
-									</span>
-								</Button>
-							}
-						>
-							<MenuItem onClick={() => onSelectFolder(null)}>
-								<span className="text-muted">
-									<Icon icon={FolderRoot} size="sm" />
-								</span>
-								<span className="flex-1">{m.list.folderRoot}</span>
-								<span className="inline-flex w-4 shrink-0 justify-end">
-									{currentFolderId === null ? <Icon icon={Check} size="sm" /> : null}
-								</span>
-							</MenuItem>
-							<MenuSeparator />
-							{orderedFolders.map(({ folder, depth, parentName }) => {
-								const offset = FOLDER_TREE_OFFSET[Math.min(depth, FOLDER_TREE_OFFSET.length - 1)] ?? "";
-								return (
-									<MenuItem key={folder.id} onClick={() => onSelectFolder(folder.id)}>
-										<span
-											className={`flex min-w-0 flex-1 items-center gap-2 ${
-												depth > 0 ? `${offset} border-divider border-s ps-2.5` : ""
-											}`}
-										>
-											<span className="shrink-0 text-muted">
-												<Icon icon={FolderIcon} size="sm" />
-											</span>
-											<span className="max-w-52 truncate" title={folder.name}>
-												{folder.name}
-											</span>
-											{depth >= FOLDER_TREE_OFFSET.length && parentName ? (
-												<span className="max-w-24 shrink-0 truncate text-muted text-type-caption" title={parentName}>
-													{parentName}
-												</span>
-											) : null}
+				schemaReady ? (
+					<div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+						<form onSubmit={handleSubmit} onKeyDown={handleSearchKeyDown} className="w-56 min-w-40 max-w-full shrink">
+							<SearchInput
+								size="md"
+								maxLength={200}
+								value={draftQuery}
+								onValueChange={(next) => {
+									setDraftQuery(next);
+									if (next === "" && searchQuery !== "") onSearchSubmit("");
+								}}
+								placeholder={m.list.searchPlaceholder}
+								aria-label={m.list.search}
+								clearLabel={m.list.searchClose}
+							/>
+						</form>
+						{locales.length > 1 ? (
+							<Menu
+								align="end"
+								trigger={
+									<Button variant="secondary" size="md" aria-label={m.list.localeLabel}>
+										<span>{localeName(selectedLocale, selectedLocale)}</span>
+										<span className="text-muted">
+											<Icon icon={ChevronDown} size="sm" />
+										</span>
+									</Button>
+								}
+							>
+								{locales.map((code) => (
+									<MenuItem key={code} onClick={() => onSelectLocale(code)}>
+										<span className="flex flex-1 items-baseline gap-1.5 pe-4">
+											<span>{localeName(code, code)}</span>
+											<span className="font-mono text-muted text-type-caption">{code.toUpperCase()}</span>
 										</span>
 										<span className="inline-flex w-4 shrink-0 justify-end">
-											{folder.id === currentFolderId ? <Icon icon={Check} size="sm" /> : null}
+											{code === selectedLocale ? <Icon icon={Check} size="sm" /> : null}
 										</span>
 									</MenuItem>
-								);
-							})}
-						</Menu>
-					) : null}
-					{locales.length > 1 ? (
-						<Menu
-							align="end"
-							trigger={
-								<Button variant="secondary" size="lg" aria-label={m.list.localeLabel}>
-									<span>{localeName(selectedLocale, selectedLocale)}</span>
-									<span className="text-muted">
-										<Icon icon={ChevronDown} size="sm" />
-									</span>
-								</Button>
-							}
-						>
-							{locales.map((code) => (
-								<MenuItem key={code} onClick={() => onSelectLocale(code)}>
-									<span className="flex flex-1 items-baseline gap-1.5 pe-4">
-										<span>{localeName(code, code)}</span>
-										<span className="font-mono text-muted text-type-caption">{code.toUpperCase()}</span>
-									</span>
-									<span className="inline-flex w-4 shrink-0 justify-end">
-										{code === selectedLocale ? <Icon icon={Check} size="sm" /> : null}
-									</span>
-								</MenuItem>
-							))}
-						</Menu>
-					) : null}
-					<SegmentedControl
-						size="lg"
-						iconOnly
-						aria-label={m.list.viewMode}
-						value={view}
-						onValueChange={(next) => onSelectView(next as "list" | "sheet")}
-						options={[
-							{ value: "list", label: <Icon icon={ListIcon} />, ariaLabel: m.list.viewList },
-							{ value: "sheet", label: <Icon icon={LayoutGrid} />, ariaLabel: m.list.viewSheet },
-						]}
-					/>
-					<Button variant="primary" size="lg" onClick={onCreateEntry}>
-						<Icon icon={Plus} />
-						{m.list.create}
-					</Button>
-				</div>
+								))}
+							</Menu>
+						) : null}
+						<SegmentedControl
+							size="sm"
+							iconOnly
+							aria-label={m.list.viewMode}
+							value={view}
+							onValueChange={(next) => onSelectView(next as "list" | "sheet")}
+							options={[
+								{ value: "list", label: <Icon icon={ListIcon} size="sm" />, ariaLabel: m.list.viewList },
+								{ value: "sheet", label: <Icon icon={LayoutGrid} size="sm" />, ariaLabel: m.list.viewSheet },
+							]}
+						/>
+						<Button variant="primary" size="md" onClick={onCreateEntry}>
+							<Icon icon={Plus} size="sm" />
+							{m.list.create}
+						</Button>
+					</div>
+				) : (
+					<div aria-hidden="true" className="h-8" />
+				)
 			}
 		/>
 	);

@@ -225,7 +225,7 @@ export function TableHead({
 			className={cn(
 				cell({ align, compact, grow }),
 				interactive && "px-1 first:ps-1 last:pe-1",
-				"relative h-10 font-semibold text-muted text-type-caption",
+				"relative h-9 font-semibold text-muted text-type-caption",
 				reorderable && "cursor-grab select-none active:cursor-grabbing",
 				dragging && "opacity-50",
 				"data-[drop=start]:before:pointer-events-none data-[drop=start]:before:absolute data-[drop=start]:before:inset-y-1.5 data-[drop=start]:before:start-0 data-[drop=start]:before:w-0.5 data-[drop=start]:before:rounded-full data-[drop=start]:before:bg-primary",
@@ -240,6 +240,7 @@ export function TableHead({
 					data-slot="table-resize-handle"
 					data-resizing={resizing || undefined}
 					aria-label={resizeLabel}
+					aria-roledescription="열 너비 조절 손잡이"
 					draggable={false}
 					onPointerDown={resizeHandler ? undefined : startResize}
 					onMouseDown={resizeHandler ? (event) => resizeHandler(event) : undefined}
@@ -274,7 +275,7 @@ export function TableCell({ align, compact, grow, ...props }: TableCellProps) {
 			data-slot="table-cell"
 			className={cn(
 				cell({ align, compact, grow }),
-				"h-11 border-divider border-b transition-colors first:rounded-s-xl last:rounded-e-xl",
+				"h-10 border-divider border-b transition-colors first:rounded-s-lg last:rounded-e-lg",
 				!compact && "in-data-[layout=fixed]:truncate",
 				grow && "truncate",
 			)}

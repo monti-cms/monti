@@ -1,4 +1,5 @@
 import { type RefObject, useEffect } from "react";
+import { MELT_GAZE, type MontiActorHandle, type MontiActorPose, type MontiRigRefs } from "./monti-actor-types.ts";
 import {
 	aimEye,
 	bodyBreathTransform,
@@ -8,67 +9,24 @@ import {
 	EYES_SPEC,
 	f1,
 	lidAt,
+	lidTransform,
 	REST_BODY_PATH,
 	REST_TIP_PATH,
 	sinkState,
+	sqTransform,
 	stepSpring,
 } from "./monti-rig-math.ts";
-
-export type MontiActorPose = "standing" | "melted" | "melt";
-export type MontiActorReaction = "fail" | "melt" | "ok";
-
-export interface MontiActorHandle {
-	cover(on: boolean): void;
-	peek(on: boolean): void;
-	lookAt(x: number, y: number, boost?: number): void;
-	lookRest(): void;
-	react(kind: MontiActorReaction): void;
-	recover(): void;
-	reset(): void;
-}
-
-export interface MontiRigRefs {
-	rig: RefObject<SVGGElement | null>;
-	goo: RefObject<SVGGElement | null>;
-	gooBlur: RefObject<SVGFEGaussianBlurElement | null>;
-	puddle: RefObject<SVGPathElement | null>;
-	body: RefObject<SVGPathElement | null>;
-	tip: RefObject<SVGPathElement | null>;
-	eyesG: RefObject<SVGGElement | null>;
-	eyeL: RefObject<SVGGElement | null>;
-	eyeR: RefObject<SVGGElement | null>;
-	sqL: RefObject<SVGGElement | null>;
-	sqR: RefObject<SVGGElement | null>;
-	lidL: RefObject<SVGPathElement | null>;
-	lidR: RefObject<SVGPathElement | null>;
-	pupilL: RefObject<SVGPathElement | null>;
-	pupilR: RefObject<SVGPathElement | null>;
-	smileL: RefObject<SVGPathElement | null>;
-	smileR: RefObject<SVGPathElement | null>;
-}
 
 type Vec2 = { x: number; y: number };
 type Pair<T> = [T, T];
 
 const PEEK_LID = 0.55;
-export const MELT_GAZE: readonly [Vec2, Vec2] = [
-	{ x: -4, y: 22 },
-	{ x: -4, y: 22 },
-];
-
-export function sqTransform(i: 0 | 1, c: number): string {
-	const [x, y] = EYES_SPEC[i].sq;
-	return `translate(${x} ${y}) scale(${f1(1 + 0.05 * c)} ${(1 - 0.5 * c).toFixed(3)}) translate(${-x} ${-y})`;
-}
-
-export function lidTransform(i: 0 | 1, c: number): string {
-	return `translate(0 ${f1(-(1 - c) * EYES_SPEC[i].lidTravel - c * 44)})`;
-}
 
 /** Monti SVG 리그의 프레임 루프·깜빡임·외부 명령 핸들을 구동한다. */
 export function useMontiActor(
 	refs: MontiRigRefs,
 	ctrlRef: RefObject<MontiActorHandle | null>,
+	pendingCallsRef: RefObject<Array<(handle: MontiActorHandle) => void>>,
 	pose: MontiActorPose,
 	reduced: boolean | null,
 	uid: string,
@@ -76,17 +34,18 @@ export function useMontiActor(
 	useEffect(() => {
 		if (reduced === null) return;
 		const gooFilterId = `url(#${uid}-goo)`;
-		const timers = new Set<number>();
-		const schedule = (fn: () => void, ms: number) => {
+		const reactionTimers = new Set<number>();
+		const blinkTimers = new Set<number>();
+		const schedule = (bucket: Set<number>, fn: () => void, ms: number) => {
 			const id = window.setTimeout(() => {
-				timers.delete(id);
+				bucket.delete(id);
 				fn();
 			}, ms);
-			timers.add(id);
+			bucket.add(id);
 		};
-		const clearTimers = () => {
-			for (const id of timers) window.clearTimeout(id);
-			timers.clear();
+		const clearBucket = (bucket: Set<number>) => {
+			for (const id of bucket) window.clearTimeout(id);
+			bucket.clear();
 		};
 
 		const lidSprings = [createSpring(0, 420, 1), createSpring(0, 420, 1)] as const;
@@ -229,6 +188,9 @@ export function useMontiActor(
 			},
 			lookRest,
 			react(kind) {
+				clearBucket(reactionTimers);
+				smileSpring.g = 0;
+				wince = 0;
 				if (kind === "melt") {
 					startMeltedStay(false);
 					return snapIfReduced();
@@ -240,6 +202,7 @@ export function useMontiActor(
 					wince = 0.5;
 					gGoal = [{ ...MELT_GAZE[0] }, { ...MELT_GAZE[1] }];
 					schedule(
+						reactionTimers,
 						() => {
 							wince = 0;
 							lookRest();
@@ -247,8 +210,10 @@ export function useMontiActor(
 						reduced ? 0 : 2300,
 					);
 				} else {
+					lookRest();
 					smileSpring.g = 1;
 					schedule(
+						reactionTimers,
 						() => {
 							smileSpring.g = 0;
 							snapIfReduced();
@@ -260,6 +225,8 @@ export function useMontiActor(
 			},
 			recover() {
 				if (meltMode !== "stay" || meltT === null) return;
+				clearBucket(reactionTimers);
+				if (pose === "melted") refs.svg.current?.setAttribute("viewBox", "-165 225 1380 620");
 				meltMode = "full";
 				if (reduced) {
 					clearMelt();
@@ -267,13 +234,18 @@ export function useMontiActor(
 					return lookRest();
 				}
 				meltT = performance.now() - 1950;
-				schedule(() => {
-					wince = 0;
-					lookRest();
-				}, 900);
+				schedule(
+					reactionTimers,
+					() => {
+						wince = 0;
+						lookRest();
+					},
+					900,
+				);
 			},
 			reset() {
-				clearTimers();
+				clearBucket(reactionTimers);
+				if (pose === "melted") refs.svg.current?.setAttribute("viewBox", "-165 225 1380 620");
 				meltMode = "full";
 				clearMelt();
 				wince = 0;
@@ -290,10 +262,16 @@ export function useMontiActor(
 		else if (pose === "melt") startMeltedStay(false);
 		else clearMelt();
 
+		if (pendingCallsRef.current.length > 0 && ctrlRef.current) {
+			const queued = pendingCallsRef.current.splice(0);
+			for (const call of queued) call(ctrlRef.current);
+		}
+
 		renderOnce(performance.now(), 0.016);
 		if (reduced) {
 			return () => {
-				clearTimers();
+				clearBucket(reactionTimers);
+				clearBucket(blinkTimers);
 				ctrlRef.current = null;
 			};
 		}
@@ -316,20 +294,25 @@ export function useMontiActor(
 				blinkAmp = r < 0.15 ? 0.55 : 1;
 				blinkT = now;
 				if (r > 0.92) {
-					schedule(() => {
-						blinkT = performance.now();
-						blinkAmp = 1;
-					}, 420);
+					schedule(
+						blinkTimers,
+						() => {
+							blinkT = performance.now();
+							blinkAmp = 1;
+						},
+						420,
+					);
 				}
 			}
-			schedule(runBlink, 4500 + Math.random() * 4500);
+			schedule(blinkTimers, runBlink, 4500 + Math.random() * 4500);
 		};
-		schedule(runBlink, 4500 + Math.random() * 4500);
+		schedule(blinkTimers, runBlink, 4500 + Math.random() * 4500);
 
 		return () => {
 			window.cancelAnimationFrame(rafId);
-			clearTimers();
+			clearBucket(reactionTimers);
+			clearBucket(blinkTimers);
 			ctrlRef.current = null;
 		};
-	}, [ctrlRef, pose, reduced, refs, uid]);
+	}, [ctrlRef, pendingCallsRef, pose, reduced, refs, uid]);
 }

@@ -1,6 +1,6 @@
-import type { Entry, PublicationState } from "../data/types.ts";
+import type { Block, Collection, Entry, Field, PublicationState, Schema } from "../data/types.ts";
 
-// 데모용 간단한 도우미: 몇 가지로 거르고, 제목으로 찾고, 한 페이지를 자르고, 센다. 서버 질의를 흉내 내지 않는다.
+// 데모용 질의 도우미: core `entries.list`와 같이 슬러그 · 스키마 `text` 필드 · 본문 블록(`type: "text"` 무공백 결합)에서 검색한다.
 
 export interface EntryFilter {
 	collection?: string;
@@ -10,11 +10,61 @@ export interface EntryFilter {
 	locale?: string;
 	/** 폴더 id. `null`은 폴더 밖(맨 위). */
 	folder?: string | null;
-	/** 제목(`fields.title`, 없으면 `fields.name`)이나 슬러그에 들어 있는 말(대소문자 무시). */
+	/** 슬러그 · `text` 필드 · 본문에서 찾는 말(대소문자 무시). */
 	q?: string;
+	/** 주어지면 컬렉션의 `text` 필드만 검색해 관계 ID·미디어 ID가 섞이지 않게 한다. */
+	schema?: Schema;
 }
 
-const titleOf = (entry: Entry) => String(entry.fields.title ?? entry.fields.name ?? "");
+function collectTextFieldsBySchema(fields: Record<string, unknown>, defs: Record<string, Field>, out: string[]) {
+	for (const [key, def] of Object.entries(defs)) {
+		const value = fields[key];
+		if (def.type === "text") {
+			if (typeof value === "string" && value.length > 0) out.push(value);
+		} else if (def.type === "conditional" && value && typeof value === "object") {
+			const record = value as Record<string, unknown>;
+			const option = typeof record.option === "string" ? def.options[record.option] : undefined;
+			if (option && record.fields && typeof record.fields === "object") {
+				collectTextFieldsBySchema(record.fields as Record<string, unknown>, option.fields, out);
+			}
+		}
+	}
+}
+
+function collectFallbackScalarStrings(fields: Record<string, unknown>, out: string[]) {
+	for (const value of Object.values(fields)) {
+		if (typeof value === "string" && value.length > 0) out.push(value);
+	}
+}
+
+function blockMatchesQuery(blocks: readonly Block[] | undefined, q: string): boolean {
+	if (!blocks) return false;
+	for (const block of blocks) {
+		if ("content" in block && Array.isArray(block.content)) {
+			// core `bodyMatches`와 같이 인라인 `type: "text"` 조각을 공백 없이 이어 서식으로 나뉜 단어도 찾는다.
+			const text = block.content
+				.filter((node) => node.type === "text" && typeof node.text === "string")
+				.map((node) => (node.type === "text" ? node.text : ""))
+				.join("")
+				.toLowerCase();
+			if (text.includes(q)) return true;
+		}
+		if ("children" in block && Array.isArray(block.children)) {
+			if (blockMatchesQuery(block.children as readonly Block[], q)) return true;
+		}
+	}
+	return false;
+}
+
+function entryMatchesQuery(entry: Entry, q: string, collection?: Collection): boolean {
+	if (entry.slug?.toLowerCase().includes(q)) return true;
+	const parts: string[] = [];
+	if (collection) collectTextFieldsBySchema(entry.fields, collection.fields, parts);
+	else collectFallbackScalarStrings(entry.fields, parts);
+	if (parts.some((text) => text.toLowerCase().includes(q))) return true;
+	if (collection && !collection.body) return false;
+	return blockMatchesQuery(entry.body?.blocks, q);
+}
 
 /** 조건에 모두 맞는 글. 순서는 그대로(데모 데이터는 최근에 고친 순이다). */
 export function filterEntries(entries: readonly Entry[], filter: EntryFilter): Entry[] {
@@ -25,7 +75,7 @@ export function filterEntries(entries: readonly Entry[], filter: EntryFilter): E
 			(filter.status === undefined || entry.locales[entry.source_locale] === filter.status) &&
 			(filter.locale === undefined || Object.hasOwn(entry.locales, filter.locale)) &&
 			(filter.folder === undefined || entry.folder_id === filter.folder) &&
-			(q === undefined || q === "" || `${titleOf(entry)} ${entry.slug ?? ""}`.toLowerCase().includes(q)),
+			(q === undefined || q === "" || entryMatchesQuery(entry, q, filter.schema?.collections[entry.collection])),
 	);
 }
 

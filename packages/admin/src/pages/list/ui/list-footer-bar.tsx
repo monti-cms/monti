@@ -42,7 +42,7 @@ export function ListFooterBar({
 					<span>{m.list.range(from, to, total)}</span>
 					<Menu
 						trigger={
-							<Button variant="secondary" size="sm" aria-label={m.list.pageSize}>
+							<Button variant="secondary" size="xs" aria-label={m.list.pageSize}>
 								<span>{m.list.perPage(pageSize)}</span>
 								<Icon icon={ChevronDown} size="sm" />
 							</Button>
@@ -62,7 +62,7 @@ export function ListFooterBar({
 						<div className="flex items-center gap-2">
 							{activeFilterCount > 0 ? <span>{m.list.filtersCount(activeFilterCount)}</span> : null}
 							{activeFilterCount === 0 && hasSearch ? (
-								<Button variant="quiet" size="sm" onClick={onClearAllFilters}>
+								<Button variant="quiet" size="xs" onClick={onClearAllFilters}>
 									{m.list.filterClear}
 								</Button>
 							) : null}
@@ -72,7 +72,7 @@ export function ListFooterBar({
 						<div className="flex items-center gap-1 tabular-nums">
 							<Button
 								variant="quiet"
-								size="sm"
+								size="xs"
 								iconOnly
 								disabled={page <= 1}
 								aria-label={m.list.previous}
@@ -80,12 +80,12 @@ export function ListFooterBar({
 							>
 								<Icon icon={ChevronLeft} size="sm" />
 							</Button>
-							<span>
+							<span className="min-w-14 text-center tabular-nums">
 								{page} / {totalPages}
 							</span>
 							<Button
 								variant="quiet"
-								size="sm"
+								size="xs"
 								iconOnly
 								disabled={page >= totalPages}
 								aria-label={m.list.next}

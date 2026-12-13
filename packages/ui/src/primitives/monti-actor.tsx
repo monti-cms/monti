@@ -1,18 +1,20 @@
 import { type Ref, useId, useImperativeHandle, useMemo, useRef } from "react";
 import { useReducedMotion } from "../lib/use-reduced-motion.ts";
 import type { BrandSize } from "./brand.tsx";
-import { computeSinkFrame, f1, holdState, REST_BODY_PATH, REST_TIP_PATH, type SinkFrame } from "./monti-rig-math.ts";
+import { MELT_GAZE, type MontiActorHandle, type MontiActorPose, type MontiRigRefs } from "./monti-actor-types.ts";
 import {
+	computeSinkFrame,
+	f1,
+	holdState,
 	lidTransform,
-	MELT_GAZE,
-	type MontiActorHandle,
-	type MontiActorPose,
-	type MontiRigRefs,
+	REST_BODY_PATH,
+	REST_TIP_PATH,
+	type SinkFrame,
 	sqTransform,
-	useMontiActor,
-} from "./use-monti-actor.ts";
+} from "./monti-rig-math.ts";
+import { useMontiActor } from "./use-monti-actor.ts";
 
-export type { MontiActorHandle, MontiActorPose, MontiActorReaction } from "./use-monti-actor.ts";
+export type { MontiActorHandle, MontiActorPose, MontiActorReaction } from "./monti-actor-types.ts";
 
 export interface MontiActorProps {
 	/** 기본 자세. `standing`은 로그인 등 상호작용용, `melted`는 빈 화면용 녹은 루프, `melt`는 녹아내린 뒤 유지. */
@@ -52,6 +54,7 @@ export function MontiActor({ pose = "standing", size = "lg", label, ref }: Monti
 	const uid = useId().replaceAll(":", "");
 	const reduced = useReducedMotion();
 
+	const svg = useRef<SVGSVGElement>(null);
 	const rig = useRef<SVGGElement>(null);
 	const goo = useRef<SVGGElement>(null);
 	const gooBlur = useRef<SVGFEGaussianBlurElement>(null);
@@ -72,6 +75,7 @@ export function MontiActor({ pose = "standing", size = "lg", label, ref }: Monti
 
 	const refs: MontiRigRefs = useMemo(
 		() => ({
+			svg,
 			rig,
 			goo,
 			gooBlur,
@@ -93,26 +97,29 @@ export function MontiActor({ pose = "standing", size = "lg", label, ref }: Monti
 		[],
 	);
 	const ctrlRef = useRef<MontiActorHandle | null>(null);
+	const pendingCallsRef = useRef<Array<(handle: MontiActorHandle) => void>>([]);
 	const initialSink: SinkFrame | null = useMemo(
 		() => (pose === "melted" ? computeSinkFrame(holdState(0), 0) : null),
 		[pose],
 	);
 
-	useImperativeHandle(
-		ref,
-		() => ({
-			cover: (on) => ctrlRef.current?.cover(on),
-			peek: (on) => ctrlRef.current?.peek(on),
-			lookAt: (x, y, boost) => ctrlRef.current?.lookAt(x, y, boost),
-			lookRest: () => ctrlRef.current?.lookRest(),
-			react: (kind) => ctrlRef.current?.react(kind),
-			recover: () => ctrlRef.current?.recover(),
-			reset: () => ctrlRef.current?.reset(),
-		}),
-		[],
-	);
+	useImperativeHandle(ref, () => {
+		const dispatch = (fn: (handle: MontiActorHandle) => void) => {
+			if (ctrlRef.current) fn(ctrlRef.current);
+			else pendingCallsRef.current.push(fn);
+		};
+		return {
+			cover: (on) => dispatch((h) => h.cover(on)),
+			peek: (on) => dispatch((h) => h.peek(on)),
+			lookAt: (x, y, boost) => dispatch((h) => h.lookAt(x, y, boost)),
+			lookRest: () => dispatch((h) => h.lookRest()),
+			react: (kind) => dispatch((h) => h.react(kind)),
+			recover: () => dispatch((h) => h.recover()),
+			reset: () => dispatch((h) => h.reset()),
+		};
+	}, []);
 
-	useMontiActor(refs, ctrlRef, pose, reduced, uid);
+	useMontiActor(refs, ctrlRef, pendingCallsRef, pose, reduced, uid);
 
 	const vb = VIEWBOX[pose];
 	const width = WIDTHS[pose === "standing" ? "standing" : "melted"][size];
@@ -122,6 +129,7 @@ export function MontiActor({ pose = "standing", size = "lg", label, ref }: Monti
 
 	return (
 		<svg
+			ref={svg}
 			xmlns="http://www.w3.org/2000/svg"
 			viewBox={vb.box}
 			width={width}

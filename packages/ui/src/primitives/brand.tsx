@@ -74,7 +74,7 @@ export function MontiEyes({ size = "md", label }: MontiEyesProps) {
 	return (
 		<svg
 			xmlns="http://www.w3.org/2000/svg"
-			viewBox="0 0 720 497"
+			viewBox="-6 -4 732 505"
 			width={Math.round(height * EYES_RATIO * 10) / 10}
 			height={height}
 			role={label ? "img" : undefined}

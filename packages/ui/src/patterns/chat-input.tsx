@@ -157,7 +157,7 @@ export function ChatInput({
 								data-slot="input-group-button"
 								aria-label={stopLabel}
 								onClick={onStop}
-								className={`${GROUP_BUTTON} bg-ink text-on-primary hover:opacity-85 focus-visible:opacity-85`}
+								className={`${GROUP_BUTTON} bg-ink text-surface-1 hover:opacity-85 focus-visible:opacity-85`}
 							>
 								<Square className="size-2.5 fill-current" aria-hidden="true" />
 							</button>

@@ -24,7 +24,7 @@ export function Checkbox({ label, fullWidth = false, ai, id, ...props }: Checkbo
 			data-slot="checkbox"
 			data-ai={ai || undefined}
 			className={cn(
-				"peer relative flex size-4.5 shrink-0 cursor-pointer items-center justify-center rounded-sm border-[length:var(--monti-stroke-control)] border-control-ring bg-surface-1 text-on-primary outline-none transition-colors after:absolute after:-inset-1.5",
+				"peer relative flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm border-[length:var(--monti-stroke-control)] border-control-ring bg-surface-1 text-on-primary outline-none transition-colors after:absolute after:-inset-1.5",
 				focusRing,
 				"aria-invalid:border-danger data-disabled:cursor-not-allowed data-checked:border-primary data-indeterminate:border-primary data-checked:bg-primary data-indeterminate:bg-primary",
 				// 라벨이 있으면 라벨 묶음이 통째로 흐려지므로 상자는 따로 흐리지 않는다.

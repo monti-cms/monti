@@ -1,5 +1,4 @@
 import { Button, Checkbox, ContextMenu, Icon, Table, TableBody, TableHead, TableHeader, TableRow } from "@monti-cms/ui";
-import type { ColumnSizingState } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { type ReactNode, useMemo, useRef } from "react";
 import type { Entry, Folder } from "../../../data/types.ts";
@@ -7,8 +6,14 @@ import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import {
 	type AdminColumnDef,
 	computeAdjacentColumnWidths,
-	headersToWidthPercents,
+	computeColumnWidthPercents,
+	MAX_COL_PX,
+	MIN_COL_PX,
+	MIN_SAVED_COL_PX,
+	sanitizeColumnSizing,
+	snapshotRenderedColumnWidths,
 	useAdminDataTable,
+	useTableAvailableWidth,
 } from "../../../shared/ui/data-table.tsx";
 import { type ColumnDef, defaultColumnSize } from "../model/columns.ts";
 import type { HeaderCheckState, RowStatus } from "../model/rows.ts";
@@ -62,19 +67,11 @@ export interface ListTableProps {
 	emptyState?: ReactNode;
 }
 
-const MIN_COL_PX = 80;
-const MIN_SAVED_COL_PX = 20;
-const MAX_COL_PX = 4000;
-
-function sanitizeColumnSizing(saved?: Readonly<Record<string, number>>): ColumnSizingState {
-	const result: ColumnSizingState = {};
-	if (!saved) return result;
-	for (const [key, val] of Object.entries(saved)) {
-		if (typeof val === "number" && Number.isFinite(val) && val >= MIN_SAVED_COL_PX && val <= MAX_COL_PX) {
-			result[key] = Math.round(val * 10) / 10;
-		}
-	}
-	return result;
+function minWidthForColumn(col?: ColumnDef): number {
+	if (col?.kind === "status") return 100;
+	if (col?.kind === "updated") return 92;
+	if (col?.kind === "title") return 120;
+	return MIN_COL_PX;
 }
 
 /** `@tanstack/react-table` 기반 목록 표: 열 리사이즈 · 정렬 · 필터 · 폴더/상위 폴더 행 · 우클릭 메뉴를 통합한다. */
@@ -149,28 +146,23 @@ export function ListTable({
 		columnSizing,
 	});
 
+	const availablePx = useTableAvailableWidth(tableWrapRef);
 	const headers = table.getHeaderGroups()[0]?.headers ?? [];
-	const widthPercents = headersToWidthPercents(headers);
+	const widthPercents = computeColumnWidthPercents(
+		headers.map((header) => ({
+			id: header.column.id,
+			size: header.getSize(),
+			minPx: minWidthForColumn(columnByKey.get(header.column.id)),
+		})),
+		availablePx,
+	);
 	const titleColIndex = Math.max(
 		0,
 		visibleColumns.findIndex((col) => col.kind === "title"),
 	);
 
-	const snapshotRenderedWidths = (): Record<string, number> => {
-		const domHeads = tableWrapRef.current?.querySelectorAll("thead th[data-slot='table-head']") ?? [];
-		// 첫 열(체크박스)과 마지막 열(열 설정)을 제외한 가변 열의 실제 화면 픽셀 너비를 측정한다.
-		const snapshot: Record<string, number> = { ...columnSizing };
-		for (let i = 0; i < visibleIds.length; i++) {
-			const id = visibleIds[i];
-			if (!id) continue;
-			const measured = domHeads[i + 1]?.getBoundingClientRect().width;
-			snapshot[id] =
-				measured && measured > 0
-					? Math.round(measured * 10) / 10
-					: (columnSizing[id] ?? defaultSizes[id] ?? MIN_COL_PX);
-		}
-		return snapshot;
-	};
+	const snapshotWidths = () =>
+		snapshotRenderedColumnWidths(tableWrapRef.current, visibleIds, columnSizing, defaultSizes);
 
 	return (
 		<ContextMenu
@@ -206,16 +198,23 @@ export function ListTable({
 											onResizeStart={
 												canResize
 													? () => {
-															resizeBaseRef.current = snapshotRenderedWidths();
+															resizeBaseRef.current = snapshotWidths();
 														}
 													: undefined
 											}
 											onResize={
 												canResize
 													? (deltaPx) => {
-															const base = resizeBaseRef.current ?? snapshotRenderedWidths();
+															const base = resizeBaseRef.current ?? snapshotWidths();
 															onResizeColumns(
-																computeAdjacentColumnWidths(base, header.column.id, rightId, deltaPx, MIN_COL_PX),
+																computeAdjacentColumnWidths(
+																	base,
+																	header.column.id,
+																	rightId,
+																	deltaPx,
+																	minWidthForColumn(col),
+																	minWidthForColumn(columnByKey.get(rightId)),
+																),
 															);
 														}
 													: undefined

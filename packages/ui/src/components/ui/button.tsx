@@ -1,7 +1,7 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva } from "class-variance-authority";
 import { LoaderCircle } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import { Children, type ComponentProps, isValidElement, type ReactNode } from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
 
 // shadcn/ui(base-nova) button. 브랜드 시안(components-brand.html)의 스쿼클 모서리 · 주홍 CTA · 소프트 벽돌 위험 버튼.
@@ -28,7 +28,7 @@ export const buttonVariants = cva(
 			size: {
 				xs: "h-6 rounded-sm px-2 text-type-caption",
 				sm: "h-7 rounded-md px-2.5 text-type-label",
-				md: "h-8 rounded-lg px-3 text-type-label",
+				md: "h-8 rounded-lg px-3 text-type-control",
 				lg: "h-10 rounded-xl px-4 text-type-control",
 			},
 			iconOnly: {
@@ -58,6 +58,33 @@ export interface ButtonProps
 	children?: ReactNode;
 }
 
+const OPTICAL_START: Record<ControlSize, string> = {
+	xs: "ps-1.5",
+	sm: "ps-2",
+	md: "ps-2.5",
+	lg: "ps-3",
+};
+
+const OPTICAL_END: Record<ControlSize, string> = {
+	xs: "pe-1.5",
+	sm: "pe-2",
+	md: "pe-2.5",
+	lg: "pe-3",
+};
+
+function isIconNode(node: ReactNode): boolean {
+	if (!isValidElement(node)) return false;
+	if (node.type === "svg") return true;
+	const props = node.props as { children?: ReactNode; icon?: unknown; "data-slot"?: string };
+	if (props["data-slot"] === "icon" || props["data-slot"] === "spinner") return true;
+	if (typeof node.type !== "string" && props.icon !== undefined && props.children === undefined) return true;
+	if (node.type === "span" && props.children !== undefined) {
+		const inner = Children.toArray(props.children);
+		return inner.length === 1 && isIconNode(inner[0]);
+	}
+	return false;
+}
+
 export function Button({
 	variant = "secondary",
 	size = "md",
@@ -68,6 +95,10 @@ export function Button({
 	disabled,
 	...props
 }: ButtonProps) {
+	const items = iconOnly ? [] : Children.toArray(children);
+	const hasLeadingIcon = !iconOnly && (loading || (items.length > 0 && isIconNode(items[0])));
+	const hasTrailingIcon = !iconOnly && items.length > 0 && isIconNode(items.at(-1));
+
 	return (
 		<ButtonPrimitive
 			data-slot="button"
@@ -77,7 +108,11 @@ export function Button({
 			aria-busy={loading || undefined}
 			type={type}
 			disabled={disabled || loading}
-			className={cn(buttonVariants({ variant, size, iconOnly }))}
+			className={cn(
+				buttonVariants({ variant, size, iconOnly }),
+				hasLeadingIcon && OPTICAL_START[size],
+				hasTrailingIcon && OPTICAL_END[size],
+			)}
 			{...props}
 		>
 			{loading ? (

@@ -1,4 +1,4 @@
-import { EmptyState, PageHeader, PageShell } from "@monti-cms/ui";
+import { EmptyState, MontiActor, PageHeader, PageShell } from "@monti-cms/ui";
 import {
 	createBrowserHistory,
 	createRootRoute,
@@ -6,7 +6,6 @@ import {
 	createRouter,
 	Outlet,
 	redirect,
-	useLocation,
 } from "@tanstack/react-router";
 import { ListPage } from "../pages/list/index.ts";
 import { AdminFrame, useFrameControls } from "./admin-frame.tsx";
@@ -33,22 +32,30 @@ function FrameLayout() {
 }
 
 function PagePlaceholder({ title }: { title: string }) {
-	const { pathname } = useLocation();
 	const frame = useFrameControls();
 	return (
-		<PageShell header={<PageHeader beforeTitle={frame.sidebarToggle} title={title} trailing={frame.aiLauncher} />}>
+		<PageShell bottomBar={frame.aiLauncher} header={<PageHeader beforeTitle={frame.sidebarToggle} title={title} />}>
 			<div className="flex flex-1 items-center justify-center py-20">
-				<EmptyState title="준비 중" description={`${pathname} 화면은 AC 합의 후 차례로 구현합니다.`} />
+				<EmptyState
+					illustration={<MontiActor pose="melted" size="xl" />}
+					ground={false}
+					title="준비 중"
+					description="곧 만나볼 수 있어요."
+				/>
 			</div>
 		</PageShell>
 	);
 }
 
 function StandalonePlaceholder({ title }: { title: string }) {
-	const { pathname } = useLocation();
 	return (
 		<div className="flex flex-1 items-center justify-center py-20">
-			<EmptyState title={title} description={`${pathname} 화면은 AC 합의 후 차례로 구현합니다.`} />
+			<EmptyState
+				illustration={<MontiActor pose="melted" size="xl" />}
+				ground={false}
+				title={title}
+				description="곧 만나볼 수 있어요."
+			/>
 		</div>
 	);
 }

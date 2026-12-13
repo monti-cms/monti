@@ -4,7 +4,6 @@ import {
 	type ColumnSizingState,
 	columnResizingFeature,
 	columnSizingFeature,
-	type Header,
 	type OnChangeFn,
 	type RowData,
 	rowSortingFeature,
@@ -12,6 +11,7 @@ import {
 	tableFeatures,
 	useTable,
 } from "@tanstack/react-table";
+import { type RefObject, useEffect, useState } from "react";
 
 const adminTableFeatures = tableFeatures({
 	columnSizingFeature,
@@ -101,14 +101,15 @@ export function computeAdjacentColumnWidths(
 	leftId: string,
 	rightId: string,
 	deltaPx: number,
-	minPx: number,
+	leftMinPx: number,
+	rightMinPx = leftMinPx,
 ): Record<string, number> {
-	const curLeft = base[leftId] ?? minPx;
-	const curRight = base[rightId] ?? minPx;
+	const curLeft = base[leftId] ?? leftMinPx;
+	const curRight = base[rightId] ?? rightMinPx;
 	const pairSum = curLeft + curRight;
-	// 좁은 화면에서 이미 minPx보다 작게 그려진 열은 현재 너비를 하한으로 유지해 첫 드래그 점프를 막는다.
-	const leftFloor = Math.min(minPx, curLeft);
-	const rightFloor = Math.min(minPx, curRight);
+	// 좁은 화면에서 이미 최소 폭보다 작게 그려진 열은 현재 너비를 하한으로 유지해 첫 드래그 점프를 막는다.
+	const leftFloor = Math.min(leftMinPx, curLeft);
+	const rightFloor = Math.min(rightMinPx, curRight);
 	const maxLeft = Math.max(leftFloor, pairSum - rightFloor);
 	const newLeft = Math.max(leftFloor, Math.min(maxLeft, curLeft + deltaPx));
 	const newRight = pairSum - newLeft;
@@ -119,14 +120,123 @@ export function computeAdjacentColumnWidths(
 	};
 }
 
-/** TanStack Table의 열 픽셀 크기를 100% 고정 표 비율(`widthPercent`, 소수 둘째 자리) 맵으로 정규화한다. */
-export function headersToWidthPercents<TData extends RowData>(
-	headers: readonly Header<AdminTableFeatures, TData, unknown>[],
+export interface ColumnWidthSpec {
+	id: string;
+	size: number;
+	/** 자동 분배 시 보장할 최소 화면 픽셀 너비(좁은 창에서 상태·날짜가 잘리지 않게). */
+	minPx?: number;
+}
+
+/**
+ * 열 가중치(`size`)와 최소 화면 너비(`minPx`)를 실제 가용 표 폭(`availablePx`)에 맞춰 100% 비율 맵으로 계산한다.
+ * 좁은 창에서 `minPx` 미만으로 줄어드는 열을 먼저 바닥값으로 고정하고, 남는 폭을 나머지 열에 비율대로 나눈다.
+ */
+export function computeColumnWidthPercents(
+	items: readonly ColumnWidthSpec[],
+	availablePx?: number,
 ): Record<string, number> {
-	const total = headers.reduce((sum, header) => sum + header.getSize(), 0) || 1;
+	const totalSize = items.reduce((sum, item) => sum + item.size, 0) || 1;
+	if (availablePx === undefined || availablePx <= 0) {
+		const fallback: Record<string, number> = {};
+		for (const item of items) {
+			fallback[item.id] = Math.round((item.size / totalSize) * 10000) / 100;
+		}
+		return fallback;
+	}
+
+	const floors = items.map((item) => Math.max(0, item.minPx ?? 0));
+	const totalFloor = floors.reduce((sum, floor) => sum + floor, 0);
+	const widths = items.map((item) => (item.size / totalSize) * availablePx);
+
+	if (totalFloor > availablePx) {
+		for (let i = 0; i < items.length; i++) {
+			widths[i] = ((floors[i] ?? 0) / totalFloor) * availablePx;
+		}
+	} else if (totalFloor > 0) {
+		const locked = new Array<boolean>(items.length).fill(false);
+		for (let pass = 0; pass < items.length; pass++) {
+			let changed = false;
+			for (let i = 0; i < items.length; i++) {
+				if (!locked[i] && (widths[i] ?? 0) < (floors[i] ?? 0)) {
+					widths[i] = floors[i] ?? 0;
+					locked[i] = true;
+					changed = true;
+				}
+			}
+			if (!changed) break;
+			let lockedSum = 0;
+			let freeSize = 0;
+			for (let i = 0; i < items.length; i++) {
+				if (locked[i]) lockedSum += widths[i] ?? 0;
+				else freeSize += items[i]?.size ?? 0;
+			}
+			const remaining = Math.max(0, availablePx - lockedSum);
+			if (freeSize <= 0) break;
+			for (let i = 0; i < items.length; i++) {
+				if (!locked[i]) widths[i] = ((items[i]?.size ?? 0) / freeSize) * remaining;
+			}
+		}
+	}
+
 	const percents: Record<string, number> = {};
-	for (const header of headers) {
-		percents[header.column.id] = Math.round((header.getSize() / total) * 10000) / 100;
+	for (let i = 0; i < items.length; i++) {
+		const item = items[i];
+		if (!item) continue;
+		percents[item.id] = Math.round(((widths[i] ?? 0) / availablePx) * 10000) / 100;
 	}
 	return percents;
+}
+
+/** 고정 표 래퍼 너비에서 고정 소형 열 폭(`fixedColsPx`)을 뺀 가용 폭을 추적한다. */
+export function useTableAvailableWidth(ref: RefObject<HTMLElement | null>, fixedColsPx = 80): number | undefined {
+	const [availablePx, setAvailablePx] = useState<number | undefined>(undefined);
+	useEffect(() => {
+		const el = ref.current;
+		if (!el) return;
+		const measure = () => {
+			const next = Math.max(0, Math.round(el.getBoundingClientRect().width - fixedColsPx));
+			setAvailablePx((prev) => (prev === next ? prev : next));
+		};
+		measure();
+		if (typeof ResizeObserver === "undefined") return;
+		const observer = new ResizeObserver(measure);
+		observer.observe(el);
+		return () => observer.disconnect();
+	}, [ref, fixedColsPx]);
+	return availablePx;
+}
+
+export const MIN_COL_PX = 80;
+export const MIN_SAVED_COL_PX = 20;
+export const MAX_COL_PX = 4000;
+
+/** 저장된 열 너비 맵에서 유효한 범위(`MIN_SAVED_COL_PX..MAX_COL_PX`)의 숫자만 추린다. */
+export function sanitizeColumnSizing(saved?: Readonly<Record<string, number>>): ColumnSizingState {
+	const result: ColumnSizingState = {};
+	if (!saved) return result;
+	for (const [key, val] of Object.entries(saved)) {
+		if (typeof val === "number" && Number.isFinite(val) && val >= MIN_SAVED_COL_PX && val <= MAX_COL_PX) {
+			result[key] = Math.round(val * 10) / 10;
+		}
+	}
+	return result;
+}
+
+/** 표 머리(`thead th[data-slot='table-head']`)에서 앞·뒤 소형 열을 제외한 가변 열의 현재 렌더 픽셀 폭을 측정한다. */
+export function snapshotRenderedColumnWidths(
+	container: HTMLElement | null,
+	visibleIds: readonly string[],
+	columnSizing: Readonly<Record<string, number>>,
+	defaultSizes: Readonly<Record<string, number>>,
+): Record<string, number> {
+	const domHeads = container?.querySelectorAll("thead th[data-slot='table-head']") ?? [];
+	const snapshot: Record<string, number> = { ...columnSizing };
+	for (let i = 0; i < visibleIds.length; i++) {
+		const id = visibleIds[i];
+		if (!id) continue;
+		const measured = domHeads[i + 1]?.getBoundingClientRect().width;
+		snapshot[id] =
+			measured && measured > 0 ? Math.round(measured * 10) / 10 : (columnSizing[id] ?? defaultSizes[id] ?? MIN_COL_PX);
+	}
+	return snapshot;
 }

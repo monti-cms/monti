@@ -24,6 +24,7 @@
 	--color-surface-0: var(--monti-surface-0);
 	--color-surface-1: var(--monti-surface-1);
 	--color-surface-2: var(--monti-surface-2);
+	--color-surface-subtle: var(--monti-surface-subtle);
 	--color-border: var(--monti-border);
 	--color-divider: var(--monti-divider);
 	--color-ink: var(--monti-ink);
@@ -187,6 +188,7 @@
 	--monti-gray-825: #2d2727;
 	--monti-gray-850: #282322;
 	--monti-gray-900: #221e1d;
+	--monti-gray-925: #1e1a19;
 	--monti-gray-950: #191515;
 	/* 분홍 기운 회색: 선택한 줄과 글자 잉크 */
 	--monti-rose-50: #fff1f1;
@@ -238,32 +240,32 @@
 	--monti-font-sans: var(--monti-font-family-sans);
 	--monti-font-mono: var(--monti-font-family-mono);
 	/* 화면 글자 단계: 이름은 쓰임새, 값은 위 원본 단계 */
-	--monti-text-title-size: var(--monti-font-size-24);
-	--monti-text-title-line: var(--monti-font-line-32);
+	--monti-text-title-size: var(--monti-font-size-20);
+	--monti-text-title-line: var(--monti-font-line-28);
 	--monti-text-title-weight: var(--monti-font-weight-700);
 	--monti-text-title-tracking: var(--monti-tracking-tight);
-	--monti-text-heading-lg-size: var(--monti-font-size-18);
+	--monti-text-heading-lg-size: var(--monti-font-size-16);
 	--monti-text-heading-lg-line: var(--monti-font-line-24);
 	--monti-text-heading-lg-weight: var(--monti-font-weight-700);
 	--monti-text-heading-lg-tracking: var(--monti-tracking-snug);
-	--monti-text-heading-size: var(--monti-font-size-16);
-	--monti-text-heading-line: var(--monti-font-line-24);
+	--monti-text-heading-size: var(--monti-font-size-14);
+	--monti-text-heading-line: var(--monti-font-line-20);
 	--monti-text-heading-tracking: var(--monti-tracking-snug);
 	--monti-text-heading-weight: var(--monti-font-weight-700);
 	--monti-text-body-size: var(--monti-font-size-14);
 	--monti-text-body-line: var(--monti-font-line-22);
 	--monti-text-body-tracking: var(--monti-tracking-snug);
 	--monti-text-body-weight: var(--monti-font-weight-400);
-	--monti-text-control-size: var(--monti-font-size-14);
+	--monti-text-control-size: var(--monti-font-size-13);
 	--monti-text-control-line: var(--monti-font-line-20);
 	--monti-text-control-tracking: var(--monti-tracking-snug);
 	--monti-text-control-weight: var(--monti-font-weight-500);
-	--monti-text-menu-size: var(--monti-font-size-14);
+	--monti-text-menu-size: var(--monti-font-size-13);
 	--monti-text-menu-line: var(--monti-font-line-20);
 	--monti-text-menu-tracking: var(--monti-tracking-snug);
 	--monti-text-menu-weight: var(--monti-font-weight-400);
-	--monti-text-label-size: var(--monti-font-size-13);
-	--monti-text-label-line: var(--monti-font-line-20);
+	--monti-text-label-size: var(--monti-font-size-12);
+	--monti-text-label-line: var(--monti-font-line-16);
 	--monti-text-label-tracking: var(--monti-tracking-snug);
 	--monti-text-label-weight: var(--monti-font-weight-500);
 	--monti-text-caption-size: var(--monti-font-size-12);
@@ -290,6 +292,7 @@
 	--monti-surface-0: var(--monti-gray-50);
 	--monti-surface-1: var(--monti-gray-0);
 	--monti-surface-2: var(--monti-gray-0);
+	--monti-surface-subtle: var(--monti-gray-25);
 	--monti-border: var(--monti-gray-150);
 	--monti-divider: var(--monti-gray-75);
 	--monti-ink: var(--monti-rose-950);
@@ -339,11 +342,17 @@
 	--monti-fill-hover: var(--monti-gray-100);
 }
 
+/* 밝게: 카드 안 보조면(surface-subtle = gray-25) 위 버튼 hover가 배경과 겹치지 않게 한 단계 진하게 올린다 */
+:where(:root) [data-monti-surface="subtle"] {
+	--monti-hover: var(--monti-gray-75);
+}
+
 :where(.dark, [data-theme="dark"]) {
 	color-scheme: dark;
 	--monti-surface-0: var(--monti-gray-950);
 	--monti-surface-1: var(--monti-gray-900);
 	--monti-surface-2: var(--monti-gray-825);
+	--monti-surface-subtle: var(--monti-gray-925);
 	--monti-border: var(--monti-gray-775);
 	--monti-divider: var(--monti-gray-825);
 	--monti-ink: var(--monti-gray-100);
@@ -387,6 +396,10 @@
 	--monti-hover: var(--monti-gray-850);
 	--monti-fill: var(--monti-gray-800);
 	--monti-fill-hover: var(--monti-gray-750);
+}
+
+:where(.dark, [data-theme="dark"]) [data-monti-surface="subtle"] {
+	--monti-hover: var(--monti-gray-850);
 }
 
 :where(.dark, [data-theme="dark"]) [data-monti-level="2"] {

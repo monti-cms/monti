@@ -49,7 +49,7 @@ export function SearchInput({
 				size === "lg" && "h-10 rounded-xl ps-3.5 pe-2",
 			)}
 		>
-			<Icon icon={Search} size={size === "sm" ? "sm" : "md"} />
+			<Icon icon={Search} size={size === "lg" ? "md" : "sm"} />
 			<InputPrimitive
 				data-slot="input-group-control"
 				type="search"
