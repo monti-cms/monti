@@ -20,6 +20,9 @@ const CLASS_HELPER_CALLS = new Set(["cn", "clsx", "twMerge", "cva"]);
 const BLOCKED_ARBITRARY_PREFIX =
 	/^-?(?:bg|text|border(?:-[trblxyse])?|ring(?:-offset)?|outline|fill|stroke|from|via|to|decoration|accent|caret|divide|placeholder|rounded(?:-[trblse]{1,2})?|shadow|z|leading|tracking|font|p[trblxyse]?|m[trblxyse]?|gap(?:-[xy])?|space-[xy])-\[(.+)\]$/;
 
+// 음수 마진(`-ms-2`, `-mx-1.5`, `-mt-1` 등)은 `overflow-hidden` 경계에서 잘림을 일으키므로 차단한다.
+const NEGATIVE_MARGIN = /^-m[trblxyse]?-(?!0(?:\.0+)?$)/;
+
 const RAW_COLOR_VALUE =
 	/(?:^|[^a-zA-Z0-9_-])(?:#[0-9a-fA-F]{3,8}\b|(?:rgba?|hsla?|oklch|oklab|hwb|lab|lch|color-mix)\s*\()/i;
 const MONTI_VAR_ONLY = /^(?:[a-z-]+:)?var\(\s*--monti-[a-z0-9-]+\s*\)$/;
@@ -125,11 +128,18 @@ function isMontiVar(value) {
 	return MONTI_VAR_ONLY.test(value.trim());
 }
 
-/** className 문자열에서 디자인 토큰을 우회하는 Tailwind 임의 값을 찾는다. */
+/** className 문자열에서 디자인 토큰을 우회하는 Tailwind 임의 값과 음수 마진을 찾는다. */
 function checkClassString(text, relative, line, problems) {
 	for (const rawToken of text.split(/\s+/)) {
-		if (!rawToken || !rawToken.includes("[")) continue;
+		if (!rawToken) continue;
 		const base = stripVariants(rawToken);
+		if (NEGATIVE_MARGIN.test(base)) {
+			problems.push(
+				`${relative}:${line}: 음수 마진 \`${rawToken}\`을 금지합니다. \`overflow-hidden\` 경계에서 잘림을 유발하므로 부모 패딩·갭으로 정렬하세요.`,
+			);
+			continue;
+		}
+		if (!rawToken.includes("[")) continue;
 		// arbitrary property `[color:#fff]`
 		if (base.startsWith("[") && base.endsWith("]")) {
 			const inner = base.slice(1, -1);

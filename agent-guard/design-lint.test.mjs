@@ -124,6 +124,26 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 		assert.equal(problems.length, 2, problems.join("\n"));
 	});
 
+	it("음수 마진 유틸리티(-ms-*, -mx-*, -mt-* 등)를 차단한다", () => {
+		const root = createFixture({
+			"packages/admin/src/pages/list/neg-margin.tsx": `
+				export function NegMargin() {
+					return (
+						<div className="-ms-1.5 hover:-mt-1 -mx-2 ms-2 mt-4 -m-0">
+							<span className="-me-2" />
+						</div>
+					);
+				}
+			`,
+		});
+		const problems = checkDesignLint(root);
+		assert.equal(problems.length, 4, problems.join("\n"));
+		assert.ok(problems.some((p) => p.includes("-ms-1.5")));
+		assert.ok(problems.some((p) => p.includes("hover:-mt-1")));
+		assert.ok(problems.some((p) => p.includes("-mx-2")));
+		assert.ok(problems.some((p) => p.includes("-me-2")));
+	});
+
 	it("테스트 · 스토리 · 픽스처 파일은 검사에서 제외한다", () => {
 		const root = createFixture({
 			"packages/admin/src/pages/list/list.stories.tsx": `export const S = () => <button className="bg-[#fff]" style={{ padding: 12 }} />;`,
