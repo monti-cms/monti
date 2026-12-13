@@ -18,6 +18,25 @@ async function waitForMenuClosed() {
 	});
 }
 
+function dragRowToFolder(source: HTMLElement, target: HTMLElement) {
+	const fromRect = source.getBoundingClientRect();
+	const toRect = target.getBoundingClientRect();
+	const startX = fromRect.left + fromRect.width / 2;
+	const startY = fromRect.top + fromRect.height / 2;
+	const endX = toRect.left + toRect.width / 2;
+	const endY = toRect.top + toRect.height / 2;
+	fireEvent.pointerDown(source, { bubbles: true, isPrimary: true, button: 0, clientX: startX, clientY: startY });
+	fireEvent.pointerMove(document, {
+		bubbles: true,
+		isPrimary: true,
+		button: 0,
+		clientX: startX,
+		clientY: startY - 10,
+	});
+	fireEvent.pointerMove(document, { bubbles: true, isPrimary: true, button: 0, clientX: endX, clientY: endY });
+	fireEvent.pointerUp(document, { bubbles: true, isPrimary: true, button: 0, clientX: endX, clientY: endY });
+}
+
 function makeBlogSchema(locales: string[]): Schema {
 	return {
 		locales,
@@ -126,6 +145,8 @@ function createStoryClient(
 interface StoryHarnessProps {
 	client?: MemoryClient;
 	collection?: string;
+	initialFolder?: string;
+	initialPage?: number;
 	allowSwitchCollection?: boolean;
 	onOpenEntry?: (req: OpenEntryRequest) => void;
 	onCreateEntry?: (req: CreateEntryRequest) => void;
@@ -134,6 +155,8 @@ interface StoryHarnessProps {
 function ListStoryHarness({
 	client,
 	collection = "posts",
+	initialFolder,
+	initialPage,
 	allowSwitchCollection = false,
 	onOpenEntry,
 	onCreateEntry,
@@ -171,7 +194,13 @@ function ListStoryHarness({
 							</div>
 						) : null}
 						<div className="min-h-0 flex-1">
-							<ListPage collection={activeCollection} onOpenEntry={onOpenEntry} onCreateEntry={onCreateEntry} />
+							<ListPage
+								collection={activeCollection}
+								folder={initialFolder}
+								page={initialPage}
+								onOpenEntry={onOpenEntry}
+								onCreateEntry={onCreateEntry}
+							/>
 						</div>
 					</div>
 				</AdminClientProvider>
@@ -722,25 +751,6 @@ export const DuplicateMoveAndDragDrop: Story = {
 		return <ListStoryHarness client={client} />;
 	},
 	play: async ({ canvas }) => {
-		const dragRowToFolder = (source: HTMLElement, target: HTMLElement) => {
-			const fromRect = source.getBoundingClientRect();
-			const toRect = target.getBoundingClientRect();
-			const startX = fromRect.left + fromRect.width / 2;
-			const startY = fromRect.top + fromRect.height / 2;
-			const endX = toRect.left + toRect.width / 2;
-			const endY = toRect.top + toRect.height / 2;
-			fireEvent.pointerDown(source, { bubbles: true, isPrimary: true, button: 0, clientX: startX, clientY: startY });
-			fireEvent.pointerMove(document, {
-				bubbles: true,
-				isPrimary: true,
-				button: 0,
-				clientX: startX,
-				clientY: startY - 10,
-			});
-			fireEvent.pointerMove(document, { bubbles: true, isPrimary: true, button: 0, clientX: endX, clientY: endY });
-			fireEvent.pointerUp(document, { bubbles: true, isPrimary: true, button: 0, clientX: endX, clientY: endY });
-		};
-
 		const rowA = (await canvas.findByRole("link", { name: "글 A" })).closest("tr") as HTMLElement;
 		await userEvent.click(within(rowA).getByRole("button", { name: /더보기/ }));
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "복제" }));
@@ -1247,5 +1257,215 @@ export const EscapeClosesOverlaysAndSelection: Story = {
 			// ADM-LST-21.3
 			expect(canvas.queryByText("1개 선택")).toBeNull();
 		});
+	},
+};
+
+let singleMoveClient: MemoryClient | null = null;
+
+export const RegressionSingleMovePrunesSelection: Story = {
+	name: "회귀: 단건 이동 후 남은 선택 항목을 드래그해도 이미 옮긴 글은 따라가지 않는다",
+	render: () => {
+		localStorage.clear();
+		singleMoveClient = createStoryClient(() => ({
+			folders: [makeFolder("f-guide", "안내"), makeFolder("f-news", "소식")],
+			entries: [
+				...makeTagAndSeries(),
+				makeEntry("p-a", "글 A", { hoursAgo: 1 }),
+				makeEntry("p-b", "글 B", { hoursAgo: 2 }),
+			],
+		}));
+		return <ListStoryHarness client={singleMoveClient} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "글 A" });
+		await userEvent.click(canvas.getByRole("checkbox", { name: "글 A 고르기" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "글 B 고르기" }));
+		expect(canvas.getByText("2개 선택")).toBeVisible();
+
+		const rowA = canvas.getByRole("link", { name: "글 A" }).closest("tr") as HTMLElement;
+		await userEvent.click(within(rowA).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "폴더로 옮기기" }));
+		await waitForMenuClosed();
+		const moveDialog = await within(document.body).findByRole("dialog");
+		await userEvent.click(within(moveDialog).getByRole("button", { name: "안내" }));
+		await waitFor(() => {
+			expect(canvas.queryByRole("link", { name: "글 A" })).toBeNull();
+			expect(within(document.body).queryByRole("dialog")).toBeNull();
+			expect(canvas.getByText("1개 선택")).toBeVisible();
+		});
+
+		dragRowToFolder(
+			canvas.getByRole("link", { name: "글 B" }).closest("tr") as HTMLElement,
+			canvas.getByRole("link", { name: "소식" }).closest("tr") as HTMLElement,
+		);
+		await waitFor(() => {
+			expect(canvas.queryByRole("link", { name: "글 B" })).toBeNull();
+		});
+
+		const inGuide = await singleMoveClient?.entries.list({ collection: "posts", folder_id: "f-guide", draft: true });
+		const inNews = await singleMoveClient?.entries.list({ collection: "posts", folder_id: "f-news", draft: true });
+		expect(inGuide?.items.map((entry) => entry.id)).toEqual(["p-a"]);
+		expect(inNews?.items.map((entry) => entry.id)).toEqual(["p-b"]);
+	},
+};
+
+export const RegressionDelayedFolderTransitionBlocksStale: Story = {
+	name: "회귀: 지연된 폴더 전환 중 이전 루트 목록이 노출·선택되지 않는다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(
+			() => ({
+				folders: [makeFolder("f-guide", "안내")],
+				entries: [
+					...makeTagAndSeries(),
+					makeEntry("p-root", "루트 전용 글", { hoursAgo: 1 }),
+					makeEntry("p-sub", "안내 전용 글", { folderId: "f-guide", hoursAgo: 2 }),
+				],
+			}),
+			{ delayMs: { "entries.list": 150 } },
+		);
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "루트 전용 글" });
+		await userEvent.click(canvas.getByRole("link", { name: "안내" }));
+		expect(await canvas.findByText("불러오는 중…")).toBeVisible();
+		expect(canvas.queryByRole("link", { name: "루트 전용 글" })).toBeNull();
+		expect(await canvas.findByRole("link", { name: "안내 전용 글" })).toBeVisible();
+	},
+};
+
+export const RegressionOutOfRangePageClampsQuery: Story = {
+	name: "회귀: 범위를 벗어난 페이지 번호로 진입하면 실제 조회와 바닥글이 마지막 유효 쪽으로 보정된다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			entries: [
+				...makeTagAndSeries(),
+				...Array.from({ length: 30 }, (_, i) => makeEntry(`p-${i + 1}`, `클램프 글 ${i + 1}`, { hoursAgo: i + 1 })),
+			],
+		}));
+		return <ListStoryHarness client={client} initialPage={99} />;
+	},
+	play: async ({ canvas }) => {
+		expect(await canvas.findByText("26–30 / 30편")).toBeVisible();
+		expect(await canvas.findByRole("link", { name: "클램프 글 26" })).toBeVisible();
+	},
+};
+
+export const RegressionSortableFilterableColumnSorts: Story = {
+	name: "회귀: 정렬과 필터를 모두 지원하는 단건 select 열에서 팝오버로 정렬할 수 있다",
+	render: () => {
+		localStorage.clear();
+		const schema = makeBlogSchema(["ko"]);
+		schema.collections.posts.fields.category = {
+			type: "select",
+			label: "분류",
+			options: ["가이드", "소식"],
+		};
+		const client = createStoryClient(() => ({
+			schema,
+			entries: [
+				...makeTagAndSeries(),
+				{
+					...makeEntry("p-s1", "소식 글", { hoursAgo: 1 }),
+					fields: { title: "소식 글", summary: "", tags: [], series: "", category: "소식" },
+				},
+				{
+					...makeEntry("p-s2", "가이드 글", { hoursAgo: 2 }),
+					fields: { title: "가이드 글", summary: "", tags: [], series: "", category: "가이드" },
+				},
+			],
+		}));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByRole("link", { name: "소식 글" });
+		await userEvent.click(canvas.getByRole("button", { name: "분류" }));
+		await userEvent.click(await within(document.body).findByRole("button", { name: "오름차순 정렬" }));
+		await waitFor(() => {
+			const links = Array.from(canvasElement.querySelectorAll('tbody a[href^="#/c/posts/"]')).map(
+				(el) => el.textContent,
+			);
+			expect(links).toEqual(["가이드 글", "소식 글"]);
+		});
+	},
+};
+
+export const RegressionSchemaFailureShowsError: Story = {
+	name: "회귀: schema 조회 실패 시 무한 로딩에 빠지지 않고 오류 배너와 다시 시도를 표시한다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({}), { failOn: { "schema.get": "BAD_REQUEST" } });
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		expect(await canvas.findByText("목록을 불러오지 못했어요")).toBeVisible();
+		expect(canvas.getByRole("button", { name: "다시 시도" })).toBeVisible();
+	},
+};
+
+export const RegressionUndoPartialFailureReportsSummary: Story = {
+	name: "회귀: 휴지통 되돌리기 중 일부가 실패해도 성공 항목을 복원하고 결과 요약을 안내한다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(
+			() => ({
+				entries: [
+					...makeTagAndSeries(),
+					makeEntry("p-u1", "복원 성공 글", { locales: { ko: "draft" }, hoursAgo: 1 }),
+					makeEntry("p-u2", "복원 실패 글", { locales: { ko: "draft" }, hoursAgo: 2 }),
+				],
+			}),
+			{
+				failOn: {
+					"trash.restore": (input) => ((input as { id?: string } | undefined)?.id === "p-u2" ? "NOT_FOUND" : undefined),
+				},
+			},
+		);
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "복원 성공 글" });
+		await userEvent.click(canvas.getByRole("checkbox", { name: "복원 성공 글 고르기" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "복원 실패 글 고르기" }));
+		await userEvent.click(canvas.getByRole("button", { name: "휴지통으로" }));
+		const undoBtn = await canvas.findByRole("button", { name: "되돌리기" });
+		await userEvent.click(undoBtn);
+		expect(await canvas.findByText("1건 완료, 1건 실패")).toBeVisible();
+		expect(await canvas.findByRole("link", { name: "복원 성공 글" })).toBeVisible();
+	},
+};
+
+export const RegressionEmptyStateAllowsContextMenu: Story = {
+	name: "회귀: 빈 컬렉션에서도 우클릭 생성 메뉴로 첫 폴더를 만들 수 있다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({ entries: makeTagAndSeries(), folders: [] }));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByText("아직 글이 없습니다");
+		const emptyCanvas = canvasElement.querySelector('[data-slot="list-empty-canvas"]') as HTMLElement;
+		fireEvent.contextMenu(emptyCanvas);
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "새 폴더" }));
+		await userEvent.type(await within(document.body).findByLabelText("폴더 이름"), "첫 폴더");
+		await userEvent.click(within(document.body).getByRole("button", { name: "만들기" }));
+		expect(await canvas.findByRole("link", { name: "첫 폴더" })).toBeVisible();
+	},
+};
+
+export const RegressionDeletedFolderFallsBackToRoot: Story = {
+	name: "회귀: 사라진 폴더 ID로 진입하면 루트로 자동 복귀한다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			folders: [makeFolder("f-guide", "안내")],
+			entries: [...makeTagAndSeries(), makeEntry("p-root", "루트 복귀 글", { hoursAgo: 1 })],
+		}));
+		return <ListStoryHarness client={client} initialFolder="deleted-folder-id" />;
+	},
+	play: async ({ canvas }) => {
+		expect(await canvas.findByRole("link", { name: "루트 복귀 글" })).toBeVisible();
 	},
 };
