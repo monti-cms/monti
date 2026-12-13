@@ -4,7 +4,6 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { descendantFolderIds } from "../../../entities/folder/model/tree.ts";
 import type { UploadTransport } from "../../../entities/media/api/upload.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import type { MediaPageSize, MediaViewMode } from "../model/media-model.ts";
 import { MediaDetailPanel, type OpenEntryTarget } from "./media-detail-panel.tsx";
 import { MediaBulkBar, MediaFooterBar } from "./media-footer-bar.tsx";
 import { MediaGrid } from "./media-grid.tsx";
@@ -19,7 +18,7 @@ import {
 } from "./media-page-states.tsx";
 import { MediaTable } from "./media-table.tsx";
 import { useMediaActions } from "./use-media-actions.ts";
-import { type MediaSearchState, useMediaData } from "./use-media-data.ts";
+import { type MediaSearchChangeOptions, type MediaSearchState, useMediaData } from "./use-media-data.ts";
 
 export type { MediaSearchState };
 
@@ -29,7 +28,7 @@ export interface MediaPageProps {
 	sidebarToggle?: ReactNode;
 	aiLauncher?: ReactNode;
 	uploadTransport?: UploadTransport;
-	onSearchChange: (next: MediaSearchState) => void;
+	onSearchChange: (next: MediaSearchState, options?: MediaSearchChangeOptions) => void;
 	onOpenEntry?: (target: OpenEntryTarget) => void;
 }
 
@@ -67,6 +66,10 @@ export function MediaPage({
 		onSearchChange({ folder: folderRef.current, file: undefined });
 	}, [onSearchChange]);
 
+	const handleCloseDetailAfterTrash = useCallback(() => {
+		onSearchChange({ folder: folderRef.current, file: undefined }, { replace: true });
+	}, [onSearchChange]);
+
 	const handleOpenFile = useCallback(
 		(id: string) => {
 			onSearchChange({ folder: folderRef.current, file: id });
@@ -79,9 +82,12 @@ export function MediaPage({
 		activeFileId: file,
 		uploadTransport,
 		onClearSelection: clearSelection,
-		onCloseDetail: handleCloseDetail,
+		onSetSelectedIds: (ids) => setSelectedIds(new Set(ids)),
+		onCloseDetailAfterTrash: handleCloseDetailAfterTrash,
 		onExitTrashedFolder: (trashedId) => {
-			if (folderRef.current === trashedId) onSearchChange({ folder: undefined, file: fileRef.current });
+			if (folderRef.current === trashedId) {
+				onSearchChange({ folder: undefined, file: fileRef.current }, { replace: true });
+			}
 		},
 	});
 
@@ -98,7 +104,7 @@ export function MediaPage({
 	// Escape: 다중 선택 해제 → 상세 패널 닫기 순서(ADM-MED-28)
 	useEffect(() => {
 		const onKeyDown = (event: globalThis.KeyboardEvent) => {
-			if (event.key !== "Escape") return;
+			if (event.isComposing || event.keyCode === 229 || event.key !== "Escape") return;
 			if (actions.folderDialog || actions.moveTarget || actions.trashConfirm) return;
 			if (effectiveSelectedIds.size > 0) {
 				setSelectedIds(new Set());
@@ -149,10 +155,12 @@ export function MediaPage({
 
 	// 패널 마운트는 URL 선택(`file`)에 묶어 파일 전환 시 언마운트·깜빡임을 없앤다.
 	const sidePanel =
-		file && !data.detailQuery.isError ? (
+		file && !data.isDetailNotFound ? (
 			<MediaDetailPanel
 				detail={data.activeDetail}
 				usesLoading={!data.activeDetailLoaded}
+				detailError={data.detailQuery.isError && !data.isDetailNotFound}
+				onRetryDetail={() => void data.detailQuery.refetch()}
 				folders={data.folders}
 				pending={actions.pending}
 				onClose={handleCloseDetail}
@@ -166,7 +174,7 @@ export function MediaPage({
 
 	return (
 		<>
-			<MediaDropZone onUploadFiles={actions.handleUploadFiles}>
+			<MediaDropZone disabled={actions.pending} onUploadFiles={actions.handleUploadFiles}>
 				<PageShell
 					width="full"
 					bottomBar={aiLauncher}
@@ -187,12 +195,12 @@ export function MediaPage({
 							onSearchSubmit={data.submitSearch}
 							onSelectKind={data.selectKind}
 							onSelectSort={data.selectSort}
-							onSelectView={(nextView: MediaViewMode) => data.setViewPrefs({ ...data.viewPrefs, view: nextView })}
+							onSelectView={data.selectView}
 							onUploadFiles={actions.handleUploadFiles}
 						/>
 					}
 					footer={
-						!data.isInitialLoading && !data.mediaQuery.isError && data.total > 0 ? (
+						!data.isInitialLoading && !data.isError && data.total > 0 ? (
 							<MediaFooterBar
 								from={data.paging.from}
 								to={data.paging.to}
@@ -201,10 +209,7 @@ export function MediaPage({
 								totalPages={data.paging.totalPages}
 								pageSize={data.viewPrefs.pageSize}
 								onPageChange={data.setPage}
-								onPageSizeChange={(nextSize: MediaPageSize) => {
-									data.setViewPrefs({ ...data.viewPrefs, pageSize: nextSize });
-									data.setPage(1);
-								}}
+								onPageSizeChange={data.selectPageSize}
 							/>
 						) : undefined
 					}
@@ -237,14 +242,15 @@ export function MediaPage({
 				>
 					{data.isInitialLoading ? (
 						<MediaLoadingState />
-					) : data.mediaQuery.isError ? (
-						<MediaErrorState onRetry={() => data.mediaQuery.refetch()} />
+					) : data.isError ? (
+						<MediaErrorState onRetry={data.refetchAll} />
 					) : data.isCompletelyEmpty ? (
 						<MediaEmptyState onUploadFiles={actions.handleUploadFiles} onCreateFolder={actions.openCreateFolder} />
 					) : data.isNoMatch && data.viewPrefs.view === "grid" ? (
 						<MediaNoMatchState onClear={data.clearFilters} />
 					) : data.viewPrefs.view === "list" ? (
 						<MediaTable
+							currentFolderId={data.currentFolderId}
 							inSubfolder={data.showFolderShelf && Boolean(folder)}
 							parentFolderId={data.parentFolderId}
 							folders={data.visibleFolders}
@@ -255,6 +261,7 @@ export function MediaPage({
 							sort={data.sort}
 							order={data.order}
 							columnWidths={data.viewPrefs.columnWidths}
+							pending={actions.pending}
 							transitioning={data.isTransitioning}
 							emptyState={data.isNoMatch ? <MediaNoMatchState onClear={data.clearFilters} /> : undefined}
 							folderActions={folderActions}
@@ -262,8 +269,8 @@ export function MediaPage({
 							onCreateFolder={actions.openCreateFolder}
 							onSelectKind={data.selectKind}
 							onSelectSort={data.selectSort}
-							onResizeColumns={(widths) => data.setViewPrefs({ ...data.viewPrefs, columnWidths: widths })}
-							onResetColumnWidths={() => data.setViewPrefs({ ...data.viewPrefs, columnWidths: undefined })}
+							onResizeColumns={data.resizeColumns}
+							onResetColumnWidths={data.resetColumnWidths}
 							onToggleSelect={handleToggleSelect}
 							onToggleSelectAll={(checked) => {
 								if (data.isTransitioning) return;
@@ -272,12 +279,14 @@ export function MediaPage({
 						/>
 					) : (
 						<MediaGrid
+							currentFolderId={data.currentFolderId}
 							inSubfolder={data.showFolderShelf && Boolean(folder)}
 							parentFolderId={data.parentFolderId}
 							folders={data.visibleFolders}
 							items={data.items}
 							activeFileId={file}
 							selectedIds={effectiveSelectedIds}
+							pending={actions.pending}
 							transitioning={data.isTransitioning}
 							folderActions={folderActions}
 							fileActions={fileActions}

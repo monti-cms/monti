@@ -28,6 +28,7 @@ import {
 	MediaFileMoreMenu,
 	MediaKindColumnFilter,
 	MediaSortColumnButton,
+	mediaFileHref,
 	mediaFolderHref,
 	mediaKindOptionLabel,
 } from "./media-menus.tsx";
@@ -47,6 +48,7 @@ const MEDIA_RESIZABLE_COLUMNS = [
 ] as const;
 
 export interface MediaTableProps {
+	currentFolderId: string | null;
 	inSubfolder: boolean;
 	parentFolderId: string | null;
 	folders: readonly Folder[];
@@ -57,6 +59,7 @@ export interface MediaTableProps {
 	sort: MediaSort;
 	order: MediaOrder;
 	columnWidths?: Readonly<Record<string, number>>;
+	pending?: boolean;
 	transitioning?: boolean;
 	emptyState?: ReactNode;
 	folderActions: FolderMenuActions & { onOpenParent: (folderId: string | null) => void };
@@ -78,6 +81,7 @@ function rowIconOf(mimeType: string) {
 
 /** 미디어 목록(표) 보기: 표 상단 폴더 행 + 열 헤더 종류 필터·정렬 + 파일 행 우클릭/더보기 메뉴 통일. */
 export function MediaTable({
+	currentFolderId,
 	inSubfolder,
 	parentFolderId,
 	folders,
@@ -88,6 +92,7 @@ export function MediaTable({
 	sort,
 	order,
 	columnWidths,
+	pending = false,
 	transitioning = false,
 	emptyState,
 	folderActions,
@@ -138,12 +143,7 @@ export function MediaTable({
 						clearAllLabel={m.list.filterClear}
 						onClearAll={() => onSelectKind("all")}
 					/>
-					<div
-						ref={tableWrapRef}
-						aria-busy={transitioning || undefined}
-						inert={transitioning || undefined}
-						className={transitioning ? "pointer-events-none opacity-60 transition-opacity" : undefined}
-					>
+					<div ref={tableWrapRef}>
 						<Table layout="fixed">
 							<TableHeader>
 								<TableRow>
@@ -200,7 +200,7 @@ export function MediaTable({
 									<TableHead compact />
 								</TableRow>
 							</TableHeader>
-							<TableBody>
+							<TableBody aria-busy={transitioning || undefined} inert={transitioning || undefined}>
 								{inSubfolder ? (
 									<ParentFolderRow
 										href={mediaFolderHref(parentFolderId)}
@@ -245,16 +245,25 @@ export function MediaTable({
 														<span className="flex min-w-0 items-center gap-2.5">
 															<span className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md bg-fill text-muted">
 																{isImage ? (
-																	<img src={item.url} alt="" className="h-full w-full object-cover" />
+																	<img src={item.url} alt="" loading="lazy" className="h-full w-full object-cover" />
 																) : (
 																	<Icon icon={FallbackIcon} size="sm" />
 																)}
 															</span>
 															<a
-																href={`#/media?file=${encodeURIComponent(item.id)}`}
+																href={mediaFileHref(currentFolderId, item.id)}
 																onClick={(event) => {
-																	event.preventDefault();
 																	event.stopPropagation();
+																	if (
+																		event.metaKey ||
+																		event.ctrlKey ||
+																		event.shiftKey ||
+																		event.altKey ||
+																		event.button !== 0
+																	) {
+																		return;
+																	}
+																	event.preventDefault();
 																	fileActions.onOpenFile(item.id);
 																}}
 																title={item.filename}
@@ -274,12 +283,12 @@ export function MediaTable({
 														<span className="text-muted tabular-nums">{m.format.date(item.created_at)}</span>
 													</TableCell>
 													<TableCell compact align="end" onClick={(event) => event.stopPropagation()}>
-														<MediaFileMoreMenu item={item} actions={fileActions} />
+														<MediaFileMoreMenu item={item} actions={fileActions} disabled={pending} />
 													</TableCell>
 												</TableRow>
 											}
 										>
-											<MediaFileMenuItems item={item} kind="context" actions={fileActions} />
+											<MediaFileMenuItems item={item} kind="context" disabled={pending} actions={fileActions} />
 										</ContextMenu>
 									);
 								})}

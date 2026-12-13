@@ -21,10 +21,12 @@ export type { OpenEntryTarget };
 export interface MediaDetailPanelProps {
 	detail?: MediaDetail;
 	usesLoading?: boolean;
+	detailError?: boolean;
+	onRetryDetail?: () => void;
 	folders: readonly Folder[];
 	pending: boolean;
 	onClose: () => void;
-	onRename: (id: string, filename: string) => void;
+	onRename: (id: string, filename: string) => Promise<boolean>;
 	onMoveFolder: (id: string, folderId: string | null) => void;
 	onReplaceFile: (id: string, file: File) => void;
 	onTrash: (detail: MediaDetail) => void;
@@ -44,7 +46,7 @@ function MediaNameField({
 }: {
 	detail: MediaDetail;
 	pending: boolean;
-	onRename: (id: string, filename: string) => void;
+	onRename: (id: string, filename: string) => Promise<boolean>;
 }) {
 	const m = useMessages();
 	const { stem: initialStem, ext } = useMemo(() => splitFilename(detail.filename), [detail.filename]);
@@ -62,7 +64,9 @@ function MediaNameField({
 			return;
 		}
 		if (joined !== detail.filename) {
-			onRename(detail.id, joined);
+			void onRename(detail.id, joined).then((ok) => {
+				if (!ok) setDraftStem(initialStem);
+			});
 		}
 	};
 
@@ -119,6 +123,8 @@ function MediaNameField({
 export function MediaDetailPanel({
 	detail,
 	usesLoading = false,
+	detailError = false,
+	onRetryDetail,
 	folders,
 	pending,
 	onClose,
@@ -130,6 +136,28 @@ export function MediaDetailPanel({
 }: MediaDetailPanelProps) {
 	const m = useMessages();
 	const replaceInputRef = useRef<HTMLInputElement>(null);
+
+	if (detailError) {
+		return (
+			<FloatingPanel
+				width="md"
+				title={detail?.filename ?? m.pages.media}
+				closeLabel={m.media.closeDetail}
+				onClose={onClose}
+			>
+				<div className="flex flex-col gap-3">
+					<p className="m-0 text-label text-type-menu">{m.media.loadErrorTitle}</p>
+					{onRetryDetail ? (
+						<div>
+							<Button variant="secondary" size="sm" onClick={onRetryDetail}>
+								{m.list.retry}
+							</Button>
+						</div>
+					) : null}
+				</div>
+			</FloatingPanel>
+		);
+	}
 
 	if (!detail) {
 		return (
@@ -162,6 +190,8 @@ export function MediaDetailPanel({
 					<input
 						ref={replaceInputRef}
 						type="file"
+						tabIndex={-1}
+						aria-hidden="true"
 						aria-label={m.media.replace}
 						className="sr-only"
 						onChange={(event) => {

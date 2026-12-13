@@ -124,7 +124,7 @@ function MediaLibraryRoute() {
 			file={search.file}
 			sidebarToggle={frame.sidebarToggle}
 			aiLauncher={frame.aiLauncher}
-			onSearchChange={(next) => navigate({ search: next })}
+			onSearchChange={(next, options) => navigate({ search: next, replace: options?.replace })}
 			onOpenEntry={({ collection, id, locale }) =>
 				navigate({ to: "/c/$collection/$id", params: { collection, id }, search: { locale } })
 			}

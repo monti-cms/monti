@@ -6,15 +6,23 @@ import { FolderShelf } from "../../../entities/folder/ui/folder-shelf.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { TileCard, TileGrid } from "../../../shared/ui/tile-grid.tsx";
 import { mediaMetaText } from "../model/media-model.ts";
-import { type MediaFileMenuActions, MediaFileMenuItems, MediaFileMoreMenu, mediaFolderHref } from "./media-menus.tsx";
+import {
+	type MediaFileMenuActions,
+	MediaFileMenuItems,
+	MediaFileMoreMenu,
+	mediaFileHref,
+	mediaFolderHref,
+} from "./media-menus.tsx";
 
 export interface MediaGridProps {
+	currentFolderId: string | null;
 	inSubfolder: boolean;
 	parentFolderId: string | null;
 	folders: readonly Folder[];
 	items: readonly MediaItem[];
 	activeFileId?: string;
 	selectedIds: ReadonlySet<string>;
+	pending?: boolean;
 	transitioning?: boolean;
 	folderActions: FolderMenuActions & { onOpenParent: (folderId: string | null) => void };
 	fileActions: MediaFileMenuActions;
@@ -30,12 +38,14 @@ function fileIconOf(mimeType: string) {
 
 /** 미디어 그리드 보기: 공용 상단 폴더 선반 + 공용 `TileGrid`/`TileCard` 파일 격자. */
 export function MediaGrid({
+	currentFolderId,
 	inSubfolder,
 	parentFolderId,
 	folders,
 	items,
 	activeFileId,
 	selectedIds,
+	pending = false,
 	transitioning = false,
 	folderActions,
 	fileActions,
@@ -73,7 +83,13 @@ export function MediaGrid({
 									surface="fill"
 									preview={
 										isImage ? (
-											<img src={item.url} alt="" draggable={false} className="h-full w-full object-cover" />
+											<img
+												src={item.url}
+												alt=""
+												loading="lazy"
+												draggable={false}
+												className="h-full w-full object-cover"
+											/>
 										) : (
 											<span className="text-muted">
 												<Icon icon={FallbackIcon} size="lg" />
@@ -81,7 +97,7 @@ export function MediaGrid({
 										)
 									}
 									title={item.filename}
-									href={`#/media?file=${encodeURIComponent(item.id)}`}
+									href={mediaFileHref(currentFolderId, item.id)}
 									onOpen={() => fileActions.onOpenFile(item.id)}
 									meta={
 										<span className="truncate text-muted text-type-caption tabular-nums">{mediaMetaText(item)}</span>
@@ -91,8 +107,10 @@ export function MediaGrid({
 									anySelected={anySelected}
 									checkboxLabel={m.media.select(item.filename)}
 									onToggleSelect={(checked) => onToggleSelect(item.id, checked)}
-									moreMenu={<MediaFileMoreMenu item={item} actions={fileActions} size="xs" />}
-									contextMenu={<MediaFileMenuItems item={item} kind="context" actions={fileActions} />}
+									moreMenu={<MediaFileMoreMenu item={item} actions={fileActions} disabled={pending} size="xs" />}
+									contextMenu={
+										<MediaFileMenuItems item={item} kind="context" disabled={pending} actions={fileActions} />
+									}
 								/>
 							);
 						})}

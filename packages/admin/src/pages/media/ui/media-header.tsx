@@ -147,6 +147,8 @@ export function MediaHeader({
 						ref={fileInputRef}
 						type="file"
 						multiple
+						tabIndex={-1}
+						aria-hidden="true"
 						aria-label={m.media.upload}
 						className="sr-only"
 						onChange={(event) => {

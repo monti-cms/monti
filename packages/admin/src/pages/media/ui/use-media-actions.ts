@@ -15,7 +15,8 @@ export interface UseMediaActionsInput {
 	activeFileId?: string;
 	uploadTransport?: UploadTransport;
 	onClearSelection: () => void;
-	onCloseDetail: () => void;
+	onSetSelectedIds: (ids: readonly string[]) => void;
+	onCloseDetailAfterTrash: () => void;
 	onExitTrashedFolder: (folderId: string) => void;
 }
 
@@ -25,7 +26,8 @@ export function useMediaActions({
 	activeFileId,
 	uploadTransport,
 	onClearSelection,
-	onCloseDetail,
+	onSetSelectedIds,
+	onCloseDetailAfterTrash,
 	onExitTrashedFolder,
 }: UseMediaActionsInput) {
 	const client = useAdminClient();
@@ -79,8 +81,8 @@ export function useMediaActions({
 		runGuarded,
 		invalidateAll,
 		showToast,
-		onClearSelection,
-		onCloseDetail,
+		onSetSelectedIds,
+		onCloseDetailAfterTrash,
 		onExitTrashedFolder,
 	});
 
@@ -159,16 +161,19 @@ export function useMediaActions({
 	);
 
 	const handleRenameFile = useCallback(
-		async (id: string, filename: string) => {
+		async (id: string, filename: string): Promise<boolean> => {
+			let ok = false;
 			await runGuarded(async () => {
 				try {
 					await client.media.update({ id, filename });
 					await invalidateAll();
 					showToast({ message: m.media.renamed });
+					ok = true;
 				} catch {
 					showToast({ message: m.errors.unknown });
 				}
 			});
+			return ok;
 		},
 		[client, invalidateAll, m, runGuarded, showToast],
 	);

@@ -89,6 +89,7 @@ export function TileCard({
 								draggable={false}
 								title={title}
 								onClick={(event) => {
+									if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
 									event.preventDefault();
 									onOpen();
 								}}

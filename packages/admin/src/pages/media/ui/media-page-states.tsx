@@ -9,7 +9,7 @@ import {
 	MontiActor,
 } from "@monti-cms/ui";
 import { FolderPlus, Upload } from "lucide-react";
-import { type DragEvent, type ReactNode, useRef, useState } from "react";
+import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { FolderDialog, type FolderDialogState, MoveFolderDialog } from "../../../entities/folder/ui/folder-dialogs.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -121,15 +121,32 @@ export function MediaNoMatchState({ onClear }: { onClear: () => void }) {
 
 /** 파일 드래그 진입 시에만 캔버스 전체에 점선 드롭 오버레이를 띄우는 업로드 영역. */
 export function MediaDropZone({
+	disabled = false,
 	onUploadFiles,
 	children,
 }: {
+	disabled?: boolean;
 	onUploadFiles: (files: readonly File[]) => void;
 	children: ReactNode;
 }) {
 	const m = useMessages();
 	const dragDepthRef = useRef(0);
 	const [dragOver, setDragOver] = useState(false);
+
+	// 미디어 화면 바깥(사이드바·배경)에 파일을 놓아도 브라우저가 파일을 직접 열지 못하게 막는다.
+	useEffect(() => {
+		const prevent = (event: globalThis.DragEvent) => {
+			if (event.dataTransfer?.types && Array.from(event.dataTransfer.types).includes("Files")) {
+				event.preventDefault();
+			}
+		};
+		window.addEventListener("dragover", prevent);
+		window.addEventListener("drop", prevent);
+		return () => {
+			window.removeEventListener("dragover", prevent);
+			window.removeEventListener("drop", prevent);
+		};
+	}, []);
 
 	const hasFiles = (event: DragEvent<HTMLDivElement>) => {
 		const types = event.dataTransfer?.types;
@@ -139,6 +156,7 @@ export function MediaDropZone({
 	const handleDragEnter = (event: DragEvent<HTMLDivElement>) => {
 		if (!hasFiles(event)) return;
 		event.preventDefault();
+		if (disabled) return;
 		dragDepthRef.current += 1;
 		setDragOver(true);
 	};
@@ -146,7 +164,7 @@ export function MediaDropZone({
 	const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
 		if (!hasFiles(event)) return;
 		event.preventDefault();
-		if (!dragOver) setDragOver(true);
+		if (!disabled && !dragOver) setDragOver(true);
 	};
 
 	const handleDragLeave = (event: DragEvent<HTMLDivElement>) => {
@@ -159,6 +177,7 @@ export function MediaDropZone({
 		event.preventDefault();
 		dragDepthRef.current = 0;
 		setDragOver(false);
+		if (disabled) return;
 		const dropped = event.dataTransfer?.files;
 		if (dropped && dropped.length > 0) {
 			onUploadFiles(Array.from(dropped));
@@ -242,7 +261,7 @@ export function MediaDialogs({
 			<ConfirmDialog
 				open={trashConfirm !== null}
 				onOpenChange={(open) => {
-					if (!open) onCloseTrashConfirm();
+					if (!open && !pending) onCloseTrashConfirm();
 				}}
 				title={trashConfirm?.kind === "folder" ? m.list.trashFolderTitle : m.media.deleteUsedTitle}
 				description={

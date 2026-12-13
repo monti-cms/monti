@@ -39,6 +39,13 @@ export function mediaFolderHref(folderId: string | null): string {
 	return folderId ? `#/media?folder=${encodeURIComponent(folderId)}` : "#/media";
 }
 
+export function mediaFileHref(folderId: string | null, fileId: string): string {
+	const params = new URLSearchParams();
+	if (folderId) params.set("folder", folderId);
+	params.set("file", fileId);
+	return `#/media?${params.toString()}`;
+}
+
 export function MediaSortColumnButton({
 	label,
 	active,
@@ -111,10 +118,12 @@ export interface MediaFileMenuActions {
 export function MediaFileMenuItems({
 	item,
 	kind,
+	disabled = false,
 	actions,
 }: {
 	item: MediaItem;
 	kind: "menu" | "context";
+	disabled?: boolean;
 	actions: MediaFileMenuActions;
 }) {
 	const m = useMessages();
@@ -126,12 +135,12 @@ export function MediaFileMenuItems({
 				<Icon icon={ArrowUpRight} size="sm" />
 				<span>{m.list.open}</span>
 			</Item>
-			<Item onClick={() => actions.onMoveFile(item)}>
+			<Item disabled={disabled} onClick={() => actions.onMoveFile(item)}>
 				<Icon icon={FolderInput} size="sm" />
 				<span>{m.list.bulk.move}</span>
 			</Item>
 			<Separator />
-			<Item danger onClick={() => actions.onTrashFile(item)}>
+			<Item danger disabled={disabled} onClick={() => actions.onTrashFile(item)}>
 				<Icon icon={Trash2} size="sm" />
 				<span>{m.media.remove}</span>
 			</Item>
@@ -143,10 +152,12 @@ export function MediaFileMenuItems({
 export function MediaFileMoreMenu({
 	item,
 	actions,
+	disabled = false,
 	size = "sm",
 }: {
 	item: MediaItem;
 	actions: MediaFileMenuActions;
+	disabled?: boolean;
 	size?: "xs" | "sm";
 }) {
 	const m = useMessages();
@@ -159,7 +170,7 @@ export function MediaFileMoreMenu({
 				</Button>
 			}
 		>
-			<MediaFileMenuItems item={item} kind="menu" actions={actions} />
+			<MediaFileMenuItems item={item} kind="menu" disabled={disabled} actions={actions} />
 		</Menu>
 	);
 }

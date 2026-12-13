@@ -12,17 +12,23 @@ import {
 	clampMediaPage,
 	type MediaKind,
 	type MediaOrder,
+	type MediaPageSize,
 	type MediaSort,
+	type MediaViewMode,
 } from "../model/media-model.ts";
 export interface MediaSearchState {
 	folder?: string;
 	file?: string;
 }
 
+export interface MediaSearchChangeOptions {
+	replace?: boolean;
+}
+
 export interface UseMediaDataInput {
 	folder?: string;
 	file?: string;
-	onSearchChange: (next: MediaSearchState) => void;
+	onSearchChange: (next: MediaSearchState, options?: MediaSearchChangeOptions) => void;
 	onResetSelection: () => void;
 }
 
@@ -68,21 +74,22 @@ export function useMediaData({ folder, file, onSearchChange, onResetSelection }:
 		retry: false,
 	});
 
-	// 존재하지 않는 폴더 주소 진입 시 루트로 복구(ADM-MED-21)
+	// 존재하지 않는 폴더 주소 진입 시 루트로 복구(ADM-MED-21, 뒤로가기 루프 방지를 위해 replace 사용)
 	useEffect(() => {
 		if (!folder || !foldersQuery.isSuccess) return;
 		if (!folders.some((item) => item.id === folder)) {
-			onSearchChange({ folder: undefined, file });
+			onSearchChange({ folder: undefined, file }, { replace: true });
 		}
 	}, [file, folder, folders, foldersQuery.isSuccess, onSearchChange]);
 
-	// 존재하지 않는 파일 주소 진입 시 상세 패널 닫기(ADM-MED-22)
+	const isDetailNotFound =
+		detailQuery.isError && detailQuery.error instanceof AdminClientError && detailQuery.error.code === "NOT_FOUND";
+
+	// 존재하지 않는 파일 주소 진입 시 상세 패널 닫기(ADM-MED-22, 뒤로가기 루프 방지를 위해 replace 사용)
 	useEffect(() => {
-		if (!file || !detailQuery.isError) return;
-		if (detailQuery.error instanceof AdminClientError && detailQuery.error.code === "NOT_FOUND") {
-			onSearchChange({ folder, file: undefined });
-		}
-	}, [detailQuery.error, detailQuery.isError, file, folder, onSearchChange]);
+		if (!file || !isDetailNotFound) return;
+		onSearchChange({ folder, file: undefined }, { replace: true });
+	}, [file, folder, isDetailNotFound, onSearchChange]);
 
 	// 폴더 전환 시 페이지 초기화(ADM-MED-27)
 	const prevFolderRef = useRef(folder);
@@ -131,15 +138,23 @@ export function useMediaData({ folder, file, onSearchChange, onResetSelection }:
 	const hasFilters = searchQuery.trim().length > 0 || kind !== "all";
 	const showFolderShelf = paging.page === 1 && !hasFilters;
 	const visibleFolders = showFolderShelf ? directFolders : [];
-	const isInitialLoading = mediaQuery.isPending && !mediaQuery.data;
+	const isError = mediaQuery.isError || foldersQuery.isError;
+	const isInitialLoading =
+		!isError && ((mediaQuery.isPending && !mediaQuery.data) || (foldersQuery.isPending && !foldersQuery.data));
 	const isCompletelyEmpty =
 		!isInitialLoading &&
-		!mediaQuery.isError &&
+		!isError &&
+		foldersQuery.isSuccess &&
+		mediaQuery.isSuccess &&
 		!hasFilters &&
 		items.length === 0 &&
 		visibleFolders.length === 0 &&
 		!folder;
-	const isNoMatch = !isInitialLoading && !mediaQuery.isError && hasFilters && items.length === 0;
+	const isNoMatch = !isInitialLoading && !isError && hasFilters && items.length === 0;
+	const refetchAll = () => {
+		if (mediaQuery.isError || !foldersQuery.isError) void mediaQuery.refetch();
+		if (foldersQuery.isError) void foldersQuery.refetch();
+	};
 
 	const selectKind = (next: MediaKind | "all") => {
 		setKind(next);
@@ -159,10 +174,20 @@ export function useMediaData({ folder, file, onSearchChange, onResetSelection }:
 		setKind("all");
 		setPage(1);
 	};
+	const selectView = (view: MediaViewMode) => setViewPrefs({ ...viewPrefs, view });
+	const selectPageSize = (pageSize: MediaPageSize) => {
+		setViewPrefs({ ...viewPrefs, pageSize });
+		setPage(1);
+	};
+	const resizeColumns = (columnWidths: Record<string, number>) => setViewPrefs({ ...viewPrefs, columnWidths });
+	const resetColumnWidths = () => setViewPrefs({ ...viewPrefs, columnWidths: undefined });
 
 	return {
 		viewPrefs,
-		setViewPrefs,
+		selectView,
+		selectPageSize,
+		resizeColumns,
+		resetColumnWidths,
 		searchQuery,
 		submitSearch,
 		kind,
@@ -188,6 +213,9 @@ export function useMediaData({ folder, file, onSearchChange, onResetSelection }:
 		hasFilters,
 		showFolderShelf,
 		visibleFolders,
+		isDetailNotFound,
+		isError,
+		refetchAll,
 		isInitialLoading,
 		isCompletelyEmpty,
 		isNoMatch,
