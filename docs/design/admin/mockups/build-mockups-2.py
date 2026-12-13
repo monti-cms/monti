@@ -562,5 +562,84 @@ table = f"""<style>{TR_CSS}{AL_CSS}{TB_CSS}</style>
     </div>
   </section>
 </div>"""
-(OUT / "translation-table-brand.html").write_text(page("Monti 번역 · 블록별 표 — 브랜드 시안", table))
-print("ok table")
+
+# ====================================================================
+# 7. 번역 · 블록별 짝 (표 느낌을 덜어 낸 2안, translation-table-brand.html을 대신한다)
+# ====================================================================
+BK_CSS = """
+.bw{flex:1;overflow:hidden;display:flex;flex-direction:column}
+.btool{display:flex;align-items:center;gap:10px;padding:16px 28px;border-bottom:1px solid var(--divider)}
+.prog{display:flex;align-items:center;gap:10px;margin-left:14px;font-size:13px;color:var(--label)}
+.prog .bar{width:120px;height:6px;border-radius:3px;background:var(--field);overflow:hidden}
+.prog .bar i{display:block;height:100%;width:71%;background:#22a35a;border-radius:3px}
+.fchip{height:28px;border-radius:8px;display:inline-flex;align-items:center;gap:6px;padding:0 10px;font-size:12.5px;font-weight:600}
+.fchip.wn{color:#c2410c;background:#fff4ea}.fchip.no{color:var(--label);background:var(--field)}
+.fchip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.bcol{display:grid;grid-template-columns:1fr 1fr;gap:28px;padding:14px 52px 6px;font-size:12px;font-weight:600;color:var(--muted)}
+.bcol span{display:flex;align-items:center;gap:6px}.bcol .i{width:13px;height:13px}
+.blist{padding:0 36px;display:flex;flex-direction:column;gap:2px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:28px;padding:10px 16px;border-radius:14px;position:relative;line-height:1.7;font-size:15px}
+.pair>div{min-width:0}
+.pair>div:first-child{color:var(--label)}
+.pair h1,.pair h2,.pair p{margin:0}
+.pair h1{font-size:22px;line-height:1.4;letter-spacing:-.03em;color:var(--ink)}
+.pair h2{font-size:16.5px;color:var(--ink)}
+.pair>div:first-child h1,.pair>div:first-child h2{color:#5a4b49}
+.pair .ok{position:absolute;right:14px;top:14px;width:16px;height:16px;color:#22a35a}
+.pair .ok .i{width:15px;height:15px;stroke-width:2.4}
+.pair.hv{background:var(--hover)}
+.pair.ch{background:#fff8f1}
+.pair.ch::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:2px;background:#f97316}
+.pair .note{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12.5px;color:#c2410c}
+.pair .note .btn{height:28px}
+.pair .edit{background:#fff;border-radius:10px;padding:4px 10px;margin:-4px -10px;box-shadow:0 0 0 1.5px var(--deep),0 0 0 4px rgba(228,34,38,.12)}
+.pair .emp{border:1.5px dashed #e3d8d6;border-radius:10px;padding:8px 10px;margin:-8px -10px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.pair .emp .btn{margin-left:auto;height:30px;gap:6px}
+.pair .same{font-size:12.5px;color:var(--muted);display:flex;align-items:center;height:100%}
+.bc{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px;background:var(--field);border-radius:10px;padding:10px 14px;color:var(--ink)}
+"""
+OK = f'<span class="ok">{ic("check")}</span>'
+
+
+def pair(src, tgt, cls="", done=True):
+    return f'<div class="pair {cls}"><div>{src}</div><div>{tgt}</div>{OK if done else ""}</div>'
+
+
+pairs = (
+    pair("<h1>보기 모음 · 코드의 머리와 언어</h1>", "<h1>Examples · the code's head and languages</h1>")
+    + pair("<h2>머리 줄</h2>", "<h2>The head line</h2>")
+    + pair("<h2>파일 이름이 있는 코드</h2>", "<h2>Code with a file name</h2>", "hv")
+    + pair('<p><span class="srcmark">머리 줄에 언어와 파일 이름을 보여 줍니다.</span></p>',
+           '<p>The head line shows the language and file name.</p><div class="note">원문이 바뀌었어요<span class="btn sm" style="margin-left:auto">그대로 두기</span><span class="btn sm cta">다시 번역</span></div>', "ch", done=False)
+    + pair('<div class="bc">export const name = "monti";</div>', '<div class="same">코드는 원문 그대로 써요</div>', done=False)
+    + pair("<h2>파일 이름이 없는 코드</h2>", '<h2 class="edit">Code without a file name|</h2>', done=False)
+    + pair("<p>머리 줄에 언어만.</p>", f'<div class="emp">번역 쓰기<span class="btn sm">{eyes(20, 14)}Monti에게 맡기기</span></div>', done=False)
+)
+
+blocks = f"""<style>{TR_CSS}{AL_CSS}{BK_CSS}</style>
+<div style="flex:1;display:flex;padding:34px 12px 12px;position:relative">
+  {peek(36)}
+  <section class="card" style="flex:1;overflow:hidden">
+    <div class="topbar">
+      <span class="btn icon">{ic("back")}</span>
+      <span class="crumb">보기 모음 /</span><span class="t">Examples · the code's head and languages</span>
+      <div class="tools"><span class="saved">{ic("check")}저장됨</span><span class="btn icon">{ic("eye")}</span><span class="btn icon">{ic("panel")}</span><span class="split"><span>변경 발행</span><span>{ic("down")}</span></span></div>
+    </div>
+    <div class="bw">
+      <div class="btool">
+        <span class="ltabs"><span>한국어</span><span class="on">English<i class="od"></i></span><span>日本語</span></span>
+        <span class="btn sm ghost">{ic("plus")}언어</span>
+        <span class="prog"><span class="bar"><i></i></span>7개 중 5개 번역됨</span>
+        <span class="fchip wn">원문 바뀜 1</span><span class="fchip no">비어 있음 1</span>
+        <span style="margin-left:auto;display:flex;gap:8px;align-items:center">
+          <span class="vt"><span class="on">블록별</span><span>문서</span></span>
+          <span class="btn sm" style="gap:7px">{eyes(22, 15)}바뀐 곳 번역</span>
+        </span>
+      </div>
+      <div class="bcol"><span>{ic("eye")}원문 · 한국어</span><span>English</span></div>
+      <div class="blist">{pairs}</div>
+    </div>
+  </section>
+</div>"""
+(OUT / "translation-table-brand.html").write_text(page("Monti 번역 · 블록별 — 브랜드 시안", blocks))
+print("ok blocks")
