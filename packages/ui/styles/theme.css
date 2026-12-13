@@ -137,6 +137,7 @@
 	--monti-color-neutral-300: oklch(0.765 var(--monti-neutral-chroma) var(--monti-neutral-hue));
 	--monti-color-neutral-350: oklch(0.805 var(--monti-neutral-chroma) var(--monti-neutral-hue));
 	--monti-color-neutral-450: oklch(0.655 var(--monti-neutral-chroma) var(--monti-neutral-hue));
+	--monti-color-neutral-475: oklch(0.6 var(--monti-neutral-chroma) var(--monti-neutral-hue));
 	--monti-color-neutral-500: oklch(0.545 var(--monti-neutral-chroma) var(--monti-neutral-hue));
 	--monti-color-neutral-550: oklch(0.63 var(--monti-neutral-chroma) var(--monti-neutral-hue));
 	--monti-color-neutral-600: oklch(0.46 var(--monti-neutral-chroma) var(--monti-neutral-hue));
@@ -314,7 +315,7 @@
 	--monti-error: #dc2626;
 	--monti-danger: #dc2626;
 	--monti-danger-hover: #b91c1c;
-	--monti-control-ring: var(--monti-color-neutral-450);
+	--monti-control-ring: var(--monti-color-neutral-475);
 	--monti-thumb: var(--monti-color-neutral-0);
 	--monti-tooltip-bg: var(--monti-color-neutral-950);
 	--monti-tooltip-ink: var(--monti-color-neutral-0);

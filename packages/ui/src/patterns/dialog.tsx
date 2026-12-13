@@ -52,7 +52,7 @@ export function Dialog({ open, defaultOpen, onOpenChange, title, description, ac
 						) : null}
 					</div>
 					{children ? (
-						<div data-slot="dialog-body" className="min-h-0 flex-1 overflow-y-auto">
+						<div data-slot="dialog-body" className="min-h-0 flex-1 overflow-y-auto p-1">
 							{children}
 						</div>
 					) : null}
