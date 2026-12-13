@@ -1,5 +1,6 @@
 import type { AnimationItem } from "lottie-web";
-import { type ReactNode, type RefObject, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import { useReducedMotion } from "../lib/use-reduced-motion.ts";
 import { cn } from "../lib/utils.ts";
 import { type BrandSize, MontiEyes, MontiLogo } from "./brand.tsx";
 
@@ -59,25 +60,15 @@ function bindPrimaryFill(host: HTMLElement) {
  * 멈춘 로고와 움직이는 로고가 같은 크기로 겹친다. 베개 눈 Lottie는 빨간 베개 바탕까지 720×497(1.45:1) 안에 들어 있다.
  */
 const BOX: Record<Variant, Record<BrandSize, string>> = {
-	logo: { sm: "size-9.5", md: "size-13.25", lg: "size-23" },
-	eyes: { sm: "h-5 aspect-[720/497]", md: "h-7 aspect-[720/497]", lg: "h-12 aspect-[720/497]" },
+	logo: { sm: "size-9.5", md: "size-13.25", lg: "size-23", xl: "size-27", "2xl": "size-68" },
+	eyes: {
+		sm: "h-5 aspect-[720/497]",
+		md: "h-7 aspect-[720/497]",
+		lg: "h-12 aspect-[720/497]",
+		xl: "h-14 aspect-[720/497]",
+		"2xl": "h-36 aspect-[720/497]",
+	},
 };
-
-const REDUCE = "(prefers-reduced-motion: reduce)";
-const subscribe = (change: () => void) => {
-	const query = window.matchMedia(REDUCE);
-	query.addEventListener("change", change);
-	return () => query.removeEventListener("change", change);
-};
-
-/** 움직임을 줄였는지. 서버와 하이드레이션 첫 그림에서는 아직 모르므로 null이다(멈춘 그림을 그리고 아무것도 알리지 않는다). */
-function useReducedMotion(): boolean | null {
-	return useSyncExternalStore<boolean | null>(
-		subscribe,
-		() => window.matchMedia(REDUCE).matches,
-		() => null,
-	);
-}
 
 /**
  * `container`에 Lottie를 붙여 놀린다. 첫 장면이 그려지면 true를 돌려준다.

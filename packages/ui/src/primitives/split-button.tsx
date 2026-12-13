@@ -13,18 +13,19 @@ export interface SplitButtonProps {
 	menu: ReactNode;
 	/** 오른쪽 쐐기 버튼의 이름(예: "더 많은 만들기 방법"). */
 	menuLabel: string;
-	/** 버튼 높이 단계. 기본은 md(32px)다. */
+	/** 버튼 높이 단계. 기본은 lg(40px)다. */
 	size?: Exclude<ControlSize, "xs">;
 	disabled?: boolean;
 }
 
 /**
- * 기본 실행과 다른 방법 메뉴를 한 덩어리로 묶은 주요 버튼(`+ 새 글 | ∨`).
- * shadcn의 ButtonGroup이 맞닿는 모서리를 펴고, 사이의 선은 구분선 요소라 메뉴가 열려도 사라지지 않는다.
+ * 기본 실행과 다른 방법 메뉴를 한 덩어리로 묶은 주요 버튼(`발행하기 | ∨`).
+ * 브랜드 시안(editor-brand.html)대로 주홍 그림자는 묶음 전체에 한 번만 드리우고 꺼지면 사라진다.
  */
-export function SplitButton({ children, onClick, menu, menuLabel, size = "md", disabled }: SplitButtonProps) {
+export function SplitButton({ children, onClick, menu, menuLabel, size = "lg", disabled }: SplitButtonProps) {
+	const radius = size === "sm" ? "rounded-md" : size === "md" ? "rounded-lg" : "rounded-xl";
 	return (
-		<ButtonGroup>
+		<ButtonGroup className={disabled ? radius : `${radius} shadow-cta [&_[data-slot=button]]:shadow-none`}>
 			<Button variant="primary" size={size} onClick={onClick} disabled={disabled}>
 				{children}
 			</Button>

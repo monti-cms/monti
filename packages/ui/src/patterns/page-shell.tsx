@@ -10,7 +10,7 @@ export interface WorkspaceShellProps {
 }
 
 /**
- * 어드민 최상위 틀: 바깥 쿨 뉴트럴 바탕 위에 [주 작업 영역]이 서고,
+ * 어드민 최상위 틀: 따뜻한 로즈-페이퍼 / 웜 다크 바탕 위에 [주 작업 영역]이 서고,
  * 열려 있을 때 오른쪽 아래에 Monti AI 플로팅 채팅 창이 뜬다.
  */
 export function WorkspaceShell({ children, aiPanel }: WorkspaceShellProps) {
@@ -26,7 +26,7 @@ export function WorkspaceShell({ children, aiPanel }: WorkspaceShellProps) {
 			{aiPanel ? (
 				<div
 					data-slot="workspace-ai"
-					className="pointer-events-none absolute end-5 bottom-5 z-40 h-[min(560px,calc(100%-5.5rem))] max-w-[calc(100%-2.5rem)] *:pointer-events-auto"
+					className="pointer-events-none absolute end-5 bottom-5 z-40 h-[min(640px,calc(100%-5.5rem))] max-w-[calc(100%-2.5rem)] *:pointer-events-auto"
 				>
 					{aiPanel}
 				</div>
@@ -40,6 +40,8 @@ export interface PageShellProps {
 	sidebar?: ReactNode;
 	/** 본문 폭. 목록·미디어·휴지통은 `"full"`, 설정·도구는 `"content"`(좌측 정렬 최대 640px). */
 	width?: "full" | "content";
+	/** 메인 24px 카드 우상단 뒤에서 빼꼼 고개를 내미는 Monti AI 런처(`MontiLauncher placement="peek"`). */
+	peekingLauncher?: ReactNode;
 	/** 맨 위 PageHeader. */
 	header?: ReactNode;
 	/** 머리 바로 아래 탭 줄(설정 · 도구 등). */
@@ -58,11 +60,13 @@ export interface PageShellProps {
 
 /**
  * 목록 · 미디어 · 휴지통 · 도구 · 설정 화면의 공통 뼈대.
- * 사이드바 · 보조 패널은 `p-3` 떨어져 떠 있는 L1 둥근 카드로 서고, 가운데 본문은 `surface-0` 위에서 스크롤한다.
+ * 따뜻한 `surface-0` 바탕 위에 `rounded-4xl`(24px) L1 흰 카드가 `shadow-card`와 함께 뜨고,
+ * 카드 위 `34px` 띠 우상단에서 Monti 마스코트가 빼꼼 고개를 내민다.
  */
 export function PageShell({
 	sidebar,
 	width = "full",
+	peekingLauncher,
 	header,
 	tabs,
 	children,
@@ -74,11 +78,22 @@ export function PageShell({
 	return (
 		<div data-slot="page-shell" data-width={width} className="flex h-full min-h-0 flex-1">
 			{sidebar}
-			<div className={cn("flex min-h-0 min-w-0 flex-1 gap-2 py-2 pe-2", sidebar ? "ps-0" : "ps-2")}>
+			<div
+				className={cn(
+					"relative flex min-h-0 min-w-0 flex-1 gap-3 pe-3 pb-3",
+					peekingLauncher ? "pt-8.5" : "pt-3",
+					sidebar ? "ps-0" : "ps-3",
+				)}
+			>
+				{peekingLauncher ? (
+					<div data-slot="page-shell-peek" className="absolute end-15 top-0.5 z-0">
+						{peekingLauncher}
+					</div>
+				) : null}
 				<main
 					data-slot="page-shell-main"
 					data-monti-level="1"
-					className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-surface-1"
+					className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-4xl border border-border bg-surface-1 shadow-card"
 				>
 					<ScrollArea layout="page">
 						{header}
@@ -130,7 +145,7 @@ export function HeaderCrumbButton({ type = "button", children, ...props }: Heade
 			type={type}
 			data-slot="header-crumb-button"
 			className={cn(
-				"inline-flex h-8 cursor-pointer items-center rounded-md px-1.5 font-medium text-muted text-type-title outline-none transition-colors hover:bg-hover hover:text-ink",
+				"inline-flex h-8 cursor-pointer items-center rounded-lg px-1.5 font-semibold text-muted text-type-title outline-none transition-colors hover:bg-hover hover:text-ink",
 				focusRing,
 			)}
 			{...props}
@@ -149,9 +164,9 @@ export interface PageHeaderProps {
 	meta?: ReactNode;
 	/** 제목·개수 옆 보조 제어(다국어 사이트의 언어 선택기 등). */
 	leading?: ReactNode;
-	/** 오른쪽 도구(검색칸, `+ 새글` 버튼 등). */
+	/** 오른쪽 도구(검색칸, `+ 새 글` 버튼 등). */
 	actions?: ReactNode;
-	/** 오른쪽 끝 세로 구분선 뒤에 서는 전역 도구(MontiLauncher 등). */
+	/** 오른쪽 끝 세로 구분선 뒤에 서는 전역 도구(인라인 MontiLauncher 등). */
 	trailing?: ReactNode;
 }
 
@@ -161,12 +176,15 @@ export interface PageHeaderProps {
 export function PageHeader({ beforeTitle, title, meta, leading, actions, trailing }: PageHeaderProps) {
 	return (
 		<header data-slot="page-header" className="flex flex-wrap items-center justify-between gap-4">
-			<div data-slot="page-header-start" className="flex min-w-48 flex-1 items-center gap-3">
+			<div data-slot="page-header-start" className="flex min-w-44 flex-1 items-center gap-3">
 				{beforeTitle}
-				<h1 data-slot="page-header-title" className="m-0 flex min-w-0 items-baseline gap-2 text-type-title">
+				<h1 data-slot="page-header-title" className="m-0 flex min-w-0 items-baseline gap-2.5 text-type-title">
 					<span className={typeof title === "string" ? "truncate" : "flex min-w-0 items-center"}>{title}</span>
 					{meta === undefined ? null : (
-						<span data-slot="page-header-meta" className="shrink-0 font-normal text-muted text-type-body tabular-nums">
+						<span
+							data-slot="page-header-meta"
+							className="shrink-0 font-medium text-muted text-type-heading tabular-nums"
+						>
 							{meta}
 						</span>
 					)}
@@ -178,11 +196,9 @@ export function PageHeader({ beforeTitle, title, meta, leading, actions, trailin
 				) : null}
 			</div>
 			{actions || trailing ? (
-				<div data-slot="page-header-actions" className="flex shrink-0 flex-wrap items-center gap-3">
+				<div data-slot="page-header-actions" className="flex shrink-0 flex-wrap items-center gap-2">
 					{actions}
-					{actions && trailing ? (
-						<span aria-hidden="true" className="h-4.5 w-px flex-none bg-border dark:bg-control-ring/70" />
-					) : null}
+					{actions && trailing ? <span aria-hidden="true" className="mx-1 h-5 w-px flex-none bg-border" /> : null}
 					{trailing}
 				</div>
 			) : null}
@@ -202,7 +218,7 @@ export function PageFooter({ start, end }: PageFooterProps) {
 	return (
 		<footer
 			data-slot="page-footer"
-			className="flex flex-wrap items-center justify-between gap-4 pb-6 text-label text-type-label"
+			className="flex flex-wrap items-center justify-between gap-4 pt-3 pb-5 text-label text-type-label"
 		>
 			<div data-slot="page-footer-start" className="flex flex-wrap items-center gap-3 tabular-nums">
 				{start}

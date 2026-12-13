@@ -23,7 +23,7 @@ export function DropdownMenuContent({
 				<MenuPrimitive.Popup
 					data-slot="dropdown-menu-content"
 					data-monti-level="2"
-					className="data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 z-50 max-h-(--available-height) min-w-45 origin-(--transform-origin) overflow-y-auto overflow-x-hidden rounded-xl border border-border bg-surface-2 p-1.5 font-sans text-ink text-type-menu shadow-2 outline-none duration-100 data-closed:animate-out data-open:animate-in data-closed:overflow-hidden motion-reduce:animate-none"
+					className="data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 z-50 max-h-(--available-height) min-w-48 origin-(--transform-origin) overflow-y-auto overflow-x-hidden rounded-2xl border border-border bg-surface-2 p-1.5 font-sans text-ink text-type-menu shadow-2 outline-none duration-100 data-closed:animate-out data-open:animate-in data-closed:overflow-hidden motion-reduce:animate-none"
 				>
 					{children}
 				</MenuPrimitive.Popup>
@@ -44,12 +44,12 @@ export function MenuItem({ danger, trail, children, ...props }: MenuItemProps) {
 		<MenuPrimitive.Item
 			data-slot="dropdown-menu-item"
 			data-variant={danger ? "destructive" : "default"}
-			className="group/dropdown-menu-item relative flex h-8 cursor-pointer select-none items-center gap-2 rounded-control-sm px-2 outline-hidden data-disabled:pointer-events-none data-highlighted:bg-button data-[variant=destructive]:text-error data-disabled:opacity-40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0"
+			className="group/dropdown-menu-item relative flex h-8.5 cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 outline-hidden data-disabled:pointer-events-none data-highlighted:bg-fill data-[variant=destructive]:text-danger data-disabled:opacity-40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-label data-[variant=destructive]:[&_svg]:text-danger"
 			{...props}
 		>
 			{children}
 			{trail ? (
-				<span data-slot="dropdown-menu-shortcut" className="ml-auto inline-flex text-label text-type-caption">
+				<span data-slot="dropdown-menu-shortcut" className="ml-auto inline-flex text-muted text-type-caption">
 					{trail}
 				</span>
 			) : null}
@@ -58,7 +58,7 @@ export function MenuItem({ danger, trail, children, ...props }: MenuItemProps) {
 }
 
 export function MenuSeparator() {
-	return <MenuPrimitive.Separator data-slot="dropdown-menu-separator" className="-mx-1.5 my-1 h-px bg-divider" />;
+	return <MenuPrimitive.Separator data-slot="dropdown-menu-separator" className="mx-1 my-1 h-px bg-divider" />;
 }
 
 export interface MenuProps {

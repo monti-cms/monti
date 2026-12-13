@@ -16,23 +16,26 @@ export interface SegmentedControlProps {
 	value?: string;
 	defaultValue?: string;
 	onValueChange?: (value: string) => void;
-	/** 높이 단계. 아이콘 전용 컴팩트 바는 `"sm"`(28px), 글자 바는 `"md"`(32px). */
-	size?: "sm" | "md";
-	/** 아이콘 전용 보기 전환. 각 항목을 정원형(`size-6` / `size-6.5`)으로 맞춘다. */
+	/** 높이 단계. 사이드바 테마 전환은 `"sm"`(32px), 기본 `"md"`(36px), 목록 머리 툴바는 `"lg"`(40px). */
+	size?: "sm" | "md" | "lg";
+	/** 아이콘 전용 보기 전환. */
 	iconOnly?: boolean;
+	/** 부모 가로 폭을 꽉 채워 균등 분배(사이드바 하단 테마 전환 등). */
+	fullWidth?: boolean;
 	disabled?: boolean;
 	"aria-label": string;
 }
 
 /**
- * 서로 배타적인 보기 전환(`시스템 | 밝게 | 어둡게`). Base UI RadioGroup이라 화살표 키로 옮겨 다닌다.
- * 툴바·액션 계열은 전부 알약(`rounded-full`) 규칙을 따른다.
+ * 서로 배타적인 보기 전환(`시스템 | 밝게 | 어둡게`, `목록 | 시트`). Base UI RadioGroup이라 화살표 키로 옮겨 다닌다.
+ * 브랜드 시안의 스쿼클 트랙 + 흰 활성 카드 규칙을 따른다.
  */
 export function SegmentedControl({
 	options,
 	onValueChange,
 	size = "md",
 	iconOnly = false,
+	fullWidth = false,
 	...props
 }: SegmentedControlProps) {
 	return (
@@ -40,8 +43,11 @@ export function SegmentedControl({
 			data-slot="segmented-control"
 			data-size={size}
 			className={cn(
-				"inline-grid h-8 auto-cols-fr grid-flow-col items-center rounded-full bg-field p-0.75 data-[size=sm]:h-7.5 data-[size=sm]:p-0.5",
-				iconOnly && "gap-0.5",
+				"auto-cols-fr grid-flow-col items-center gap-0.5 bg-fill p-0.75",
+				fullWidth ? "grid w-full" : "inline-grid",
+				size === "sm" && "h-8 rounded-lg",
+				size === "md" && "h-9 rounded-xl",
+				size === "lg" && "h-10 rounded-xl",
 			)}
 			{...props}
 			onValueChange={(next) => {
@@ -56,10 +62,11 @@ export function SegmentedControl({
 					title={option.ariaLabel}
 					data-slot="segmented-control-item"
 					className={cn(
-						"inline-flex cursor-pointer items-center justify-center rounded-full font-medium text-label text-type-control outline-none hover:text-ink",
-						iconOnly ? "size-6.5 px-0" : "h-full in-data-[size=sm]:px-2 px-3",
+						"inline-flex h-full cursor-pointer items-center justify-center font-medium text-muted text-type-label outline-none transition-colors hover:text-ink",
+						size === "sm" ? "rounded-sm" : "rounded-md",
+						iconOnly ? (fullWidth ? "px-0" : size === "lg" ? "w-9 px-0" : "w-7.5 px-0") : "px-3",
 						focusRing,
-						"data-disabled:pointer-events-none data-checked:bg-segment-active data-checked:font-semibold data-checked:text-ink data-disabled:opacity-40",
+						"data-disabled:pointer-events-none data-checked:bg-segment-active data-checked:font-bold data-checked:text-ink data-disabled:opacity-40 data-checked:shadow-1",
 					)}
 				>
 					{option.label}

@@ -441,8 +441,7 @@ export const SearchAndColumnFilters: Story = {
 	},
 	play: async ({ canvas }) => {
 		await canvas.findByRole("link", { name: "안내" });
-		await userEvent.click(canvas.getByRole("button", { name: "제목 · 주소로 찾기" }));
-		const input = await canvas.findByPlaceholderText("검색");
+		const input = await canvas.findByPlaceholderText("제목으로 찾기");
 		await userEvent.type(input, "API{Enter}");
 
 		await waitFor(() => {
@@ -1032,8 +1031,7 @@ export const NoSearchMatchState: Story = {
 	},
 	play: async ({ canvas }) => {
 		await canvas.findByRole("link", { name: "원래 있는 글" });
-		await userEvent.click(canvas.getByRole("button", { name: "제목 · 주소로 찾기" }));
-		await userEvent.type(await canvas.findByPlaceholderText("검색"), "존재하지않는단어{Enter}");
+		await userEvent.type(await canvas.findByPlaceholderText("제목으로 찾기"), "존재하지않는단어{Enter}");
 		// ADM-LST-16.1
 		expect(await canvas.findByText("맞는 글이 없습니다")).toBeVisible();
 		const clearBtn = canvas.getByRole("button", { name: "필터 지우기" });
@@ -1202,8 +1200,7 @@ export const ResetOnScopeAndCollectionChange: Story = {
 		expect(await canvas.findByText("1–25 / 30편")).toBeVisible();
 
 		await userEvent.click(canvas.getByRole("checkbox", { name: "글 1 고르기" }));
-		await userEvent.click(canvas.getByRole("button", { name: "제목 · 주소로 찾기" }));
-		await userEvent.type(await canvas.findByPlaceholderText("검색"), "글 2{Enter}");
+		await userEvent.type(await canvas.findByPlaceholderText("제목으로 찾기"), "글 2{Enter}");
 		await waitFor(() => {
 			// ADM-LST-20.1
 			expect(canvas.queryByText("1개 선택")).toBeNull();

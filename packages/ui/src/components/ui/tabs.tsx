@@ -2,8 +2,7 @@ import { Tabs as TabsPrimitive } from "@base-ui/react/tabs";
 import type { ComponentProps, ReactNode } from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
 
-// shadcn/ui(base-nova) tabs(Tabs · TabsList · TabsTrigger · TabsContent). Monti 탭은 감싸는 알약 면 없이,
-// 고른 탭만 채운 면(button)에 굵은 글자로 선다.
+// shadcn/ui(base-nova) tabs(Tabs · TabsList · TabsTrigger · TabsContent).
 
 export function Tabs(props: Omit<ComponentProps<typeof TabsPrimitive.Root>, "className" | "style">) {
 	return <TabsPrimitive.Root data-slot="tabs" className="group/tabs flex flex-col gap-4" {...props} />;
@@ -13,7 +12,7 @@ export function TabList(props: Omit<ComponentProps<typeof TabsPrimitive.List>, "
 	return (
 		<TabsPrimitive.List
 			data-slot="tabs-list"
-			className="group/tabs-list flex flex-wrap items-center gap-0.5"
+			className="group/tabs-list flex flex-wrap items-center gap-1"
 			{...props}
 		/>
 	);
@@ -30,15 +29,15 @@ export function Tab({ children, count, ...props }: TabProps) {
 		<TabsPrimitive.Tab
 			data-slot="tabs-trigger"
 			className={cn(
-				"relative inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-transparent px-3.5 font-medium text-label text-type-control outline-none transition-all hover:bg-hover",
+				"relative inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-transparent px-3 font-medium text-label text-type-control outline-none transition-colors hover:bg-hover hover:text-ink",
 				focusRing,
-				"disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:opacity-40 data-active:bg-button data-active:font-semibold data-active:text-ink [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+				"disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:opacity-40 data-active:bg-fill data-active:font-semibold data-active:text-ink [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
 			)}
 			{...props}
 		>
 			{children}
 			{count === undefined ? null : (
-				<span data-slot="tab-count" className="font-medium text-muted text-type-label">
+				<span data-slot="tab-count" className="font-medium text-muted text-type-caption tabular-nums">
 					{count}
 				</span>
 			)}

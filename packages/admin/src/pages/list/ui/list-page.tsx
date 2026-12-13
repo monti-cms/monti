@@ -1,4 +1,4 @@
-import { Banner, Button, ContextMenu, EmptyState, PageShell, Toast } from "@monti-cms/ui";
+import { Banner, Button, ContextMenu, EmptyState, MontiActor, PageShell, Toast } from "@monti-cms/ui";
 import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -180,6 +180,7 @@ export function ListPage({
 
 	return (
 		<PageShell
+			peekingLauncher={aiLauncher}
 			header={
 				<ListHeader
 					collectionLabel={data.collectionLabel}
@@ -194,7 +195,6 @@ export function ListPage({
 					view={state.view}
 					searchQuery={state.activeQ ?? ""}
 					sidebarToggle={sidebarToggle}
-					aiLauncher={aiLauncher}
 					onSelectFolder={state.selectFolder}
 					onSelectLocale={state.selectLocale}
 					onSelectView={state.setView}
@@ -242,7 +242,13 @@ export function ListPage({
 					<Toast>
 						<span>{actions.toast.message}</span>
 						{actions.toast.undoIds && actions.toast.undoIds.length > 0 ? (
-							<Button ref={undoBtnRef} variant="quiet" size="xs" disabled={actions.pending} onClick={actions.undoTrash}>
+							<Button
+								ref={undoBtnRef}
+								variant="secondary"
+								size="sm"
+								disabled={actions.pending}
+								onClick={actions.undoTrash}
+							>
 								{m.list.undo}
 							</Button>
 						) : null}
@@ -277,10 +283,12 @@ export function ListPage({
 					trigger={
 						<div data-slot="list-empty-canvas" className="flex min-h-60 flex-1 items-center justify-center py-20">
 							<EmptyState
+								illustration={<MontiActor pose="melted" size="2xl" />}
+								ground={false}
 								title={m.list.empty.title}
 								description={m.list.empty.description}
 								action={
-									<Button variant="primary" onClick={() => handleCreateEntry()}>
+									<Button variant="primary" size="lg" onClick={() => handleCreateEntry()}>
 										{m.list.create}
 									</Button>
 								}
@@ -295,6 +303,8 @@ export function ListPage({
 					trigger={
 						<div data-slot="list-empty-canvas" className="flex min-h-60 flex-1 items-center justify-center py-20">
 							<EmptyState
+								illustration={<MontiActor pose="melted" size="lg" />}
+								ground={false}
 								title={m.list.noMatch.title}
 								description={m.list.noMatch.description}
 								action={
@@ -380,6 +390,8 @@ export function ListPage({
 							emptyState={
 								isNoMatch ? (
 									<EmptyState
+										illustration={<MontiActor pose="melted" size="lg" />}
+										ground={false}
 										title={m.list.noMatch.title}
 										description={m.list.noMatch.description}
 										action={

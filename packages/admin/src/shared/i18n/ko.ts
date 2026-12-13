@@ -604,7 +604,7 @@ export const ko: Messages = {
 		folderButton: "폴더",
 		folderRoot: "최상위",
 		localeLabel: "콘텐츠 언어",
-		searchPlaceholder: "검색",
+		searchPlaceholder: "제목으로 찾기",
 		searchClose: "검색 닫기",
 		loadErrorTitle: "목록을 불러오지 못했어요",
 		retry: "다시 시도",

@@ -10,7 +10,7 @@ const cardVariants = cva("border border-border p-4 text-ink", {
 	variants: {
 		level: {
 			0: "rounded-2xl bg-surface-0",
-			1: "rounded-3xl bg-surface-1 shadow-1",
+			1: "rounded-4xl bg-surface-1 shadow-card",
 			2: "rounded-2xl bg-surface-2 shadow-2",
 		},
 	},

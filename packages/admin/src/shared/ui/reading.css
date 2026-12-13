@@ -1,13 +1,14 @@
 /*
  * 읽기 전용 본문의 타이포(render는 스타일을 주지 않는다). 색 · 모서리 · 글꼴 · 글자 단계는 Monti 토큰(`--monti-*`)이고,
- * 사이는 rem이다. 본문은 16px · 1.75 줄 간격, 제목은 `title` · `heading` 단계, 코드는 mono와 `control` 단계.
+ * 사이는 rem이다. 본문과 제목은 읽기 단계(`prose` · `prose-h2` · `prose-h3`), 코드는 mono와 `control` 단계.
  */
 .ma-reading {
 	color: var(--monti-ink);
 	font-family: var(--monti-font-sans);
-	font-size: var(--monti-font-size-16);
-	line-height: 1.75;
-	font-weight: var(--monti-text-body-weight);
+	font-size: var(--monti-text-prose-size);
+	line-height: var(--monti-text-prose-line);
+	font-weight: var(--monti-text-prose-weight);
+	letter-spacing: var(--monti-text-prose-tracking);
 	overflow-wrap: anywhere;
 }
 .ma-reading > * + * {
@@ -18,21 +19,22 @@
 }
 .ma-reading h2 {
 	margin: 2rem 0 0.75rem;
-	font-size: var(--monti-text-title-size);
-	line-height: var(--monti-text-title-line);
-	font-weight: var(--monti-text-title-weight);
+	font-size: var(--monti-text-prose-h2-size);
+	line-height: var(--monti-text-prose-h2-line);
+	font-weight: var(--monti-text-prose-h2-weight);
+	letter-spacing: var(--monti-text-prose-h2-tracking);
 }
 .ma-reading h3 {
 	margin: 1.5rem 0 0.5rem;
-	font-size: var(--monti-text-heading-size);
-	line-height: var(--monti-text-heading-line);
-	font-weight: var(--monti-text-heading-weight);
+	font-size: var(--monti-text-prose-h3-size);
+	line-height: var(--monti-text-prose-h3-line);
+	font-weight: var(--monti-text-prose-h3-weight);
 }
 .ma-reading :is(h4, h5, h6) {
 	margin: 1.25rem 0 0.5rem;
-	font-size: var(--monti-text-body-size);
-	line-height: var(--monti-text-body-line);
-	font-weight: var(--monti-text-heading-weight);
+	font-size: var(--monti-text-prose-size);
+	line-height: var(--monti-text-prose-line);
+	font-weight: var(--monti-text-prose-h3-weight);
 }
 .ma-reading a {
 	color: inherit;
@@ -69,13 +71,13 @@
 .ma-reading :not(pre) > code {
 	padding: 0 0.25rem;
 	border-radius: var(--monti-radius-xs);
-	background: var(--monti-field);
+	background: var(--monti-fill);
 }
 .ma-reading pre {
 	overflow-x: auto;
 	padding: 0.75rem 1rem;
-	border-radius: var(--monti-radius-md);
-	background: var(--monti-field);
+	border-radius: var(--monti-radius-lg);
+	background: var(--monti-fill);
 }
 .ma-reading hr {
 	border: 0;
@@ -89,7 +91,7 @@
 	display: block;
 	max-width: 100%;
 	height: auto;
-	border-radius: var(--monti-radius-md);
+	border-radius: var(--monti-radius-lg);
 }
 .ma-reading figure > p {
 	margin-top: 0.5rem;

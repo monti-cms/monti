@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Button } from "../foundation.ts";
+import { Button, MontiActor } from "../foundation.ts";
 import { EmptyState } from "./empty-state.tsx";
 
 const meta = {
@@ -16,6 +16,14 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = { name: "기본" };
+
+export const MeltedMascot: Story = {
+	name: "녹아 있는 마스코트",
+	args: {
+		illustration: <MontiActor pose="melted" size="2xl" />,
+		ground: false,
+	},
+};
 
 export const TitleOnly: Story = {
 	name: "제목만",

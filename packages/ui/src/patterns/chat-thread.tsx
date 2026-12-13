@@ -221,11 +221,11 @@ export function ChatAttachment({
 			data-slot="attachment"
 			data-state={state}
 			aria-busy={busy || undefined}
-			className="group/attachment relative flex w-fit min-w-40 max-w-full shrink-0 items-center gap-2 rounded-xl border border-border bg-surface-1 p-1.5 pe-2 text-ink text-type-control transition-colors data-[state=error]:border-error/30 data-[state=idle]:border-dashed"
+			className="group/attachment relative flex w-fit min-w-40 max-w-full shrink-0 items-center gap-2 rounded-xl border border-border bg-surface-1 p-1.5 pe-2 text-ink text-type-control transition-colors data-[state=error]:border-danger/30 data-[state=idle]:border-dashed"
 		>
 			<div
 				data-slot="attachment-media"
-				className="relative flex aspect-square w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-chip text-ink group-data-[state=error]/attachment:bg-error/10 group-data-[state=error]/attachment:text-error [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none"
+				className="relative flex aspect-square w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-fill text-ink group-data-[state=error]/attachment:bg-danger-soft group-data-[state=error]/attachment:text-danger [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none"
 			>
 				{icon ?? <Icon icon={FileText} />}
 			</div>
@@ -239,7 +239,7 @@ export function ChatAttachment({
 				{description ? (
 					<span
 						data-slot="attachment-description"
-						className="mt-0.5 block min-w-0 max-w-full truncate text-label text-type-caption group-data-[state=error]/attachment:text-error"
+						className="mt-0.5 block min-w-0 max-w-full truncate text-label text-type-caption group-data-[state=error]/attachment:text-danger"
 					>
 						{description}
 					</span>

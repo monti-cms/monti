@@ -114,7 +114,7 @@ export const en: Messages = {
 		folderButton: "Folder",
 		folderRoot: "Top level",
 		localeLabel: "Content language",
-		searchPlaceholder: "Search",
+		searchPlaceholder: "Search by title",
 		searchClose: "Close search",
 		loadErrorTitle: "Failed to load entries",
 		retry: "Retry",

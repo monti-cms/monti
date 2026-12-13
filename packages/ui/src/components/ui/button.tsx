@@ -4,7 +4,7 @@ import { LoaderCircle } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
 
-// shadcn/ui(base-nova) button. 색·높이·모서리·종류만 Monti로 바꿨다.
+// shadcn/ui(base-nova) button. 브랜드 시안(components-brand.html)의 스쿼클 모서리 · 주홍 CTA · 소프트 벽돌 위험 버튼.
 
 export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
 export type ControlSize = "xs" | "sm" | "md" | "lg";
@@ -12,23 +12,24 @@ export type ControlSize = "xs" | "sm" | "md" | "lg";
 /** 버튼 모양. 입력칸 안 버튼처럼 ui 안의 다른 부품도 같은 모양을 쓴다. */
 export const buttonVariants = cva(
 	[
-		"group/button inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 border border-transparent font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-150 ease-out outline-none select-none motion-reduce:transition-none",
+		"group/button inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 border border-transparent font-semibold whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-150 ease-out outline-none select-none motion-reduce:transition-none",
 		focusRing,
 		"active:not-aria-[haspopup]:scale-[0.98] motion-reduce:active:scale-100 disabled:pointer-events-none disabled:not-aria-busy:opacity-40 aria-busy:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 	],
 	{
 		variants: {
 			variant: {
-				primary: "bg-primary text-on-primary hover:bg-primary-hover aria-expanded:bg-primary-hover",
-				secondary: "bg-button text-ink hover:bg-button-hover aria-expanded:bg-button-hover",
-				quiet: "bg-transparent text-ink hover:bg-hover aria-expanded:bg-hover",
-				danger: "bg-danger text-on-brand hover:bg-danger-hover aria-expanded:bg-danger-hover",
+				primary:
+					"bg-primary font-bold text-on-primary shadow-cta hover:bg-primary-hover aria-expanded:bg-primary-hover disabled:shadow-none",
+				secondary: "bg-fill text-ink hover:bg-fill-hover aria-expanded:bg-fill-hover",
+				quiet: "bg-transparent text-label hover:bg-hover hover:text-ink aria-expanded:bg-hover aria-expanded:text-ink",
+				danger: "bg-danger-soft text-danger hover:bg-danger-hover aria-expanded:bg-danger-hover",
 			},
 			size: {
-				xs: "h-6 rounded-full px-2 text-type-label",
-				sm: "h-7 rounded-full px-3 text-type-chip",
-				md: "h-8 rounded-full px-3.5 text-type-control",
-				lg: "h-9 rounded-full px-4 text-type-body",
+				xs: "h-6 rounded-sm px-2 text-type-caption",
+				sm: "h-7 rounded-md px-2.5 text-type-label",
+				md: "h-8 rounded-lg px-3 text-type-label",
+				lg: "h-10 rounded-xl px-4 text-type-control",
 			},
 			iconOnly: {
 				true: "px-0",
@@ -39,7 +40,8 @@ export const buttonVariants = cva(
 			{ iconOnly: true, size: "xs", className: "w-6" },
 			{ iconOnly: true, size: "sm", className: "w-7" },
 			{ iconOnly: true, size: "md", className: "w-8" },
-			{ iconOnly: true, size: "lg", className: "w-9" },
+			{ iconOnly: true, size: "lg", className: "w-10" },
+			{ iconOnly: true, variant: "secondary", className: "text-label hover:text-ink" },
 		],
 		defaultVariants: { variant: "secondary", size: "md", iconOnly: false },
 	},

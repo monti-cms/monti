@@ -96,7 +96,7 @@ export function ChatInput({
 			<div
 				data-slot="input-group"
 				data-disabled={disabled || undefined}
-				className={`group/input-group relative flex w-full min-w-0 flex-col rounded-2xl border border-transparent bg-field transition-colors hover:not-has-focus-visible:bg-field-hover data-disabled:opacity-40 ${GROUP_RING}`}
+				className={`group/input-group relative flex w-full min-w-0 flex-col rounded-2xl border border-transparent bg-fill transition-colors hover:not-has-focus-visible:bg-fill-hover data-disabled:opacity-40 ${GROUP_RING}`}
 			>
 				{attachments ? (
 					<div
@@ -147,7 +147,7 @@ export function ChatInput({
 									type="submit"
 									data-slot="input-group-button"
 									aria-label={submitLabel}
-									className={`${GROUP_BUTTON} bg-brand-eye text-on-brand hover:bg-brand-eye-hover focus-visible:bg-brand-eye-hover`}
+									className={`${GROUP_BUTTON} bg-primary text-on-primary hover:bg-primary-hover focus-visible:bg-primary-hover`}
 								>
 									<Icon icon={ArrowUp} size="sm" />
 								</button>
@@ -168,7 +168,7 @@ export function ChatInput({
 							data-slot="input-group-button"
 							aria-label={submitLabel}
 							disabled={empty || disabled}
-							className={`${GROUP_BUTTON} bg-brand-eye text-on-brand hover:bg-brand-eye-hover focus-visible:bg-brand-eye-hover`}
+							className={`${GROUP_BUTTON} bg-primary text-on-primary hover:bg-primary-hover focus-visible:bg-primary-hover`}
 						>
 							<Icon icon={ArrowUp} size="sm" />
 						</button>

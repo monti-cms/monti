@@ -55,7 +55,9 @@ export const Chat: Story = {
 		),
 		children: (
 			<div className="flex flex-col gap-3 text-type-body">
-				<p className="m-0 self-end rounded-xl bg-chip px-3 py-2">요약을 두 문장으로 줄여 줘.</p>
+				<p className="m-0 self-end rounded-xl bg-primary-soft px-3 py-2 ring-1 ring-primary-soft-line ring-inset">
+					요약을 두 문장으로 줄여 줘.
+				</p>
 				<ThinkingIndicator label="생각하는 중" />
 			</div>
 		),

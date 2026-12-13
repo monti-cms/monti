@@ -51,7 +51,7 @@ function ParentFolderTile({
 			ref={setNodeRef}
 			data-slot="sheet-parent-tile"
 			data-drop-target={isOver || undefined}
-			className="relative flex h-11 items-center gap-2.5 rounded-xl border border-border border-dashed bg-transparent px-3.5 text-muted transition-colors hover:border-control-ring hover:bg-hover/60 hover:text-ink data-[drop-target]:border-focus data-[drop-target]:border-solid data-[drop-target]:bg-selected"
+			className="relative flex h-11 items-center gap-2.5 rounded-xl border border-border border-dashed bg-transparent px-3.5 text-muted transition-colors hover:border-control-ring hover:bg-hover hover:text-ink data-[drop-target]:border-focus data-[drop-target]:border-solid data-[drop-target]:bg-primary-soft"
 		>
 			<Icon icon={FolderUp} size="sm" />
 			<a
@@ -87,7 +87,7 @@ function FolderSheetTile({
 					data-slot="sheet-folder-tile"
 					data-drop-target={isOver || undefined}
 					data-dragging={isDragging || undefined}
-					className="group/tile relative flex h-11 min-w-44 max-w-60 items-center justify-between gap-2 rounded-xl border border-border bg-surface-2 ps-3.5 pe-2 shadow-1 transition-[border-color,background-color,box-shadow,opacity] duration-150 hover:border-control-ring hover:bg-hover/60 data-[drop-target]:border-focus data-[popup-open]:border-control-ring data-[drop-target]:bg-selected data-[popup-open]:bg-selected data-[dragging]:opacity-40"
+					className="group/tile relative flex h-11 min-w-44 max-w-60 items-center justify-between gap-2 rounded-xl border border-border bg-fill ps-3.5 pe-2 transition-[border-color,background-color,box-shadow,opacity] duration-150 hover:bg-fill-hover data-[drop-target]:border-focus data-[popup-open]:border-primary-soft-line data-[drop-target]:bg-primary-soft data-[popup-open]:bg-primary-soft data-[dragging]:opacity-40"
 					{...listeners}
 				>
 					<span className="flex min-w-0 items-center gap-2.5">
@@ -162,7 +162,7 @@ function EntrySheetTile({
 					className="group/tile relative flex flex-col gap-2.5 data-[dragging]:opacity-40"
 					{...listeners}
 				>
-					<div className="relative aspect-4/5 w-full overflow-hidden rounded-xl border border-border bg-surface-2 shadow-1 transition-[transform,border-color,box-shadow] duration-150 group-hover/tile:-translate-y-0.5 group-hover/tile:border-control-ring group-hover/tile:shadow-2 group-data-[popup-open]/tile:border-ink group-data-[state=selected]/tile:border-ink group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-ink/15 group-data-[state=selected]/tile:ring-2 group-data-[state=selected]/tile:ring-ink/15 motion-reduce:transition-none motion-reduce:group-hover/tile:translate-y-0">
+					<div className="relative aspect-4/5 w-full overflow-hidden rounded-xl border border-border bg-surface-1 shadow-1 transition-[transform,border-color,box-shadow] duration-150 group-hover/tile:-translate-y-0.5 group-hover/tile:border-control-ring group-hover/tile:shadow-2 group-data-[popup-open]/tile:border-primary group-data-[state=selected]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20 group-data-[state=selected]/tile:ring-2 group-data-[state=selected]/tile:ring-primary/20 motion-reduce:transition-none motion-reduce:group-hover/tile:translate-y-0">
 						{coverUrl ? (
 							<img src={coverUrl} alt="" draggable={false} className="h-full w-full object-cover" />
 						) : (
@@ -209,7 +209,7 @@ function EntrySheetTile({
 							{displayTitle}
 						</a>
 						{isFallback ? (
-							<span className="shrink-0 rounded-xs bg-chip px-1.5 py-0.5 font-mono text-muted text-type-caption">
+							<span className="shrink-0 rounded-xs bg-fill px-1.5 py-0.5 font-mono text-muted text-type-caption">
 								{sourceLocale.toUpperCase()}
 							</span>
 						) : null}
@@ -225,7 +225,7 @@ function EntrySheetTile({
 					>
 						<span
 							onPointerDown={(event) => event.stopPropagation()}
-							className="pointer-events-auto inline-flex items-center justify-center rounded-md bg-surface-2/90 p-1 shadow-1 backdrop-blur-xs"
+							className="pointer-events-auto inline-flex items-center justify-center rounded-md bg-surface-1/90 p-1 shadow-1 backdrop-blur-xs"
 						>
 							<Checkbox
 								checked={selected}
@@ -235,7 +235,7 @@ function EntrySheetTile({
 						</span>
 						<span
 							onPointerDown={(event) => event.stopPropagation()}
-							className="pointer-events-auto inline-flex items-center justify-center rounded-full bg-surface-2/90 shadow-1 backdrop-blur-xs"
+							className="pointer-events-auto inline-flex items-center justify-center rounded-md bg-surface-1/90 shadow-1 backdrop-blur-xs"
 						>
 							<EntryMoreMenu displayTitle={displayTitle} entry={entry} status={status} actions={actions} />
 						</span>

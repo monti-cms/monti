@@ -41,6 +41,13 @@ export { type BrandSize, MontiEyes, type MontiEyesProps, MontiLogo, type MontiLo
 export { Chip, type ChipProps } from "./primitives/chip.tsx";
 export { Icon, type IconSize } from "./primitives/icon.tsx";
 export {
+	MontiActor,
+	type MontiActorHandle,
+	type MontiActorPose,
+	type MontiActorProps,
+	type MontiActorReaction,
+} from "./primitives/monti-actor.tsx";
+export {
 	MontiMotion,
 	type MontiMotionProps,
 	type MontiMotionState,

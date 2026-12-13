@@ -10,7 +10,7 @@ type CodeBlockSize = "default" | "sm";
 
 const BLOCK: Record<CodeBlockVariant, string> = {
 	default: "border-border bg-surface-2 text-ink",
-	destructive: "border-error/30 bg-error/10 text-error",
+	destructive: "border-danger/30 bg-danger-soft text-danger",
 };
 
 export interface CodeBlockProps {
@@ -53,7 +53,7 @@ export function CodeBlockHeader({ children }: { children: ReactNode }) {
 	return (
 		<div
 			data-slot="code-block-header"
-			className="flex min-w-0 shrink-0 items-center gap-2 px-3 pt-3 text-label group-data-[size=sm]/code-block:px-2.5 group-data-[size=sm]/code-block:pt-2.5 group-data-[variant=destructive]/code-block:text-error"
+			className="flex min-w-0 shrink-0 items-center gap-2 px-3 pt-3 text-label group-data-[size=sm]/code-block:px-2.5 group-data-[size=sm]/code-block:pt-2.5 group-data-[variant=destructive]/code-block:text-danger"
 		>
 			{children}
 		</div>
@@ -65,7 +65,7 @@ export function CodeBlockTitle({ children }: { children: ReactNode }) {
 	return (
 		<div
 			data-slot="code-block-title"
-			className="min-w-0 truncate font-medium font-sans text-ink text-type-control group-data-[size=sm]/code-block:text-type-caption group-data-[variant=destructive]/code-block:text-error [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:pointer-events-none [&_svg]:inline-block [&_svg]:align-middle *:[svg]:me-1.5"
+			className="min-w-0 truncate font-medium font-sans text-ink text-type-control group-data-[size=sm]/code-block:text-type-caption group-data-[variant=destructive]/code-block:text-danger [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:pointer-events-none [&_svg]:inline-block [&_svg]:align-middle *:[svg]:me-1.5"
 		>
 			{children}
 		</div>
@@ -192,7 +192,7 @@ export type CodeBlockLineVariant = "default" | "added" | "removed" | "highlighte
 const LINE: Record<CodeBlockLineVariant, string> = {
 	default: "",
 	added: "bg-status-published-bg text-status-published after:text-status-published after:content-['+']",
-	removed: "bg-error/10 text-error after:text-error after:content-['−']",
+	removed: "bg-danger-soft text-danger after:text-danger after:content-['−']",
 	highlighted: "bg-primary-soft text-primary-soft-ink",
 };
 

@@ -16,13 +16,13 @@ export function ProgressBar({ value, label, ...props }: ProgressBarProps) {
 	return (
 		<ProgressPrimitive.Root value={value} data-slot="progress" className="flex w-full flex-col gap-1.5" {...props}>
 			{label ? (
-				<ProgressPrimitive.Label data-slot="progress-label" className="text-label text-type-label">
+				<ProgressPrimitive.Label data-slot="progress-label" className="font-semibold text-ink text-type-label">
 					{label}
 				</ProgressPrimitive.Label>
 			) : null}
 			<ProgressPrimitive.Track
 				data-slot="progress-track"
-				className="relative flex h-1 w-full items-center overflow-x-hidden rounded-xs bg-chip"
+				className="relative flex h-1.5 w-full items-center overflow-x-hidden rounded-full bg-fill"
 			>
 				<ProgressPrimitive.Indicator data-slot="progress-indicator" className="h-full bg-primary transition-all" />
 			</ProgressPrimitive.Track>

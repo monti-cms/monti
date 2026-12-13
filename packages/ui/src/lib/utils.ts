@@ -1,31 +1,31 @@
 import { createCn } from "cn/config";
 
 /** Monti 글자 단계(`text-type-*`). 색 토큰 `text-ink`와 같은 `text-` 접두사라 크기 묶음으로 따로 알려 준다. */
-const TYPE_STYLES = ["title", "heading", "body", "control", "menu", "chip", "label", "caption"] as const;
+const TYPE_STYLES = ["title", "heading-lg", "heading", "body", "control", "menu", "label", "caption"] as const;
 
 /**
- * 클래스를 잇고 충돌을 푼다(shadcn의 `cn`). Monti 이름(`text-type-control`, `shadow-1`, `rounded-control-sm`)을
+ * 클래스를 잇고 충돌을 푼다(shadcn의 `cn`). Monti 이름(`text-type-control`, `shadow-card`, `rounded-4xl`)을
  * 크기·그림자·모서리 묶음으로 알려 줘야 `text-ink`와 함께 써도 한쪽이 지워지지 않는다. ui 안에서만 쓴다.
  */
 export const cn = createCn({
 	extend: {
 		theme: {
 			text: TYPE_STYLES.map((style) => `type-${style}`),
-			shadow: ["1", "2"],
-			radius: ["control-sm"],
+			shadow: ["1", "2", "card", "cta", "float"],
+			radius: ["4xl"],
 		},
 	},
 });
 
 /**
- * 키보드 초점 고리. 또렷한 1px 잉크 외곽선(`outline-focus`)과 3px 은은한 헤일로(`ring-4`)로 버튼·컨트롤·입력칸이 같은 결을 쓴다.
+ * 키보드 초점 고리. 또렷한 1px 초점 외곽선(`outline-focus`)과 3px 은은한 헤일로(`ring-4`)로 버튼·컨트롤·입력칸이 같은 결을 쓴다.
  * Base UI는 꺼진 탭·라디오·체크박스에 native disabled 대신 `data-disabled`를 달아 초점이 닿을 수 있으므로, 꺼진 컨트롤에는 그리지 않는다.
  * 고리를 끄는 쪽도 같은 변형 사슬(`focus-visible:not-data-disabled:outline-none focus-visible:not-data-disabled:ring-0`)을 써야 `cn`이 이것을 갈아 끼운다.
  */
 export const focusRing =
 	"focus-visible:not-data-disabled:outline-1 focus-visible:not-data-disabled:outline-solid focus-visible:outline-offset-0 focus-visible:outline-focus focus-visible:not-data-disabled:ring-4 focus-visible:not-data-disabled:ring-focus/16 dark:focus-visible:not-data-disabled:ring-focus/24";
 
-/** 입력칸·선택칸(`border border-transparent bg-field`)용 초점. 1px `border-focus` + 3px 헤일로로 `focusRing`과 같은 무게를 맞춘다. */
+/** 입력칸·선택칸(`border border-transparent bg-fill`)용 초점. 1px `border-focus` + 3px 헤일로로 `focusRing`과 같은 무게를 맞춘다. */
 export const fieldFocus =
 	"focus-visible:border-focus focus-visible:bg-surface-1 focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24";
 

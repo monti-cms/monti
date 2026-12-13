@@ -11,12 +11,12 @@ export interface PrefixInputProps
 	prefix: string;
 }
 
-/** 앞에 고정 글이 붙은 입력칸(36px, 채운 면). 고정 글은 고칠 수 없고 값만 고친다. */
+/** 앞에 고정 글이 붙은 입력칸(40px, 채운 면). 고정 글은 고칠 수 없고 값만 고친다. */
 export function PrefixInput({ prefix, ...props }: PrefixInputProps) {
 	return (
 		<div
 			data-slot="prefix-input"
-			className={`flex h-9 w-full min-w-0 items-center gap-1.5 rounded-lg border border-transparent bg-field px-3 text-type-body transition-colors hover:not-has-focus-visible:bg-field-hover ${fieldGroupFocus}`}
+			className={`flex h-10 w-full min-w-0 items-center gap-1.5 rounded-xl border border-transparent bg-fill px-3.5 text-type-body transition-colors hover:not-has-focus-visible:bg-fill-hover ${fieldGroupFocus}`}
 		>
 			<span aria-hidden="true" className="flex-none text-muted">
 				{prefix}
@@ -29,7 +29,7 @@ export function PrefixInput({ prefix, ...props }: PrefixInputProps) {
 export interface TagFieldItem {
 	id: string;
 	label: string;
-	/** AI가 넣은 칩이면 말랑별과 AI 색으로 선다. */
+	/** AI가 넣은 칩이면 AI 색으로 선다. */
 	ai?: boolean;
 }
 
@@ -44,7 +44,7 @@ export interface TagFieldProps {
 /** 칩이 모이는 칸(태그): 채운 면 위에 칩들과 끝의 `추가`가 줄을 바꿔 가며 선다. */
 export function TagField({ items, onRemove, removeLabel, add }: TagFieldProps) {
 	return (
-		<div data-slot="tag-field" className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg bg-field p-1.5">
+		<div data-slot="tag-field" className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-xl bg-fill p-1.5">
 			{items.map((item) => (
 				<Chip key={item.id} ai={item.ai} onRemove={() => onRemove(item.id)} removeLabel={removeLabel(item.label)}>
 					{item.label}
@@ -61,7 +61,7 @@ export function TagFieldAdd({ children, ...props }: Omit<ComponentProps<"button"
 		<button
 			type="button"
 			{...props}
-			className={`inline-flex h-6 cursor-pointer items-center gap-1 rounded-sm px-1.5 text-muted text-type-chip hover:bg-hover hover:text-ink ${focusRing}`}
+			className={`inline-flex h-6 cursor-pointer items-center gap-1 rounded-sm px-1.5 text-muted text-type-label hover:bg-hover hover:text-ink ${focusRing}`}
 		>
 			<Icon icon={Plus} size="sm" />
 			{children}
@@ -71,30 +71,30 @@ export function TagFieldAdd({ children, ...props }: Omit<ComponentProps<"button"
 
 export interface ToggleButtonProps extends Omit<ComponentProps<"button">, "className" | "style" | "type"> {
 	pressed: boolean;
-	/** 버튼 크기. 기본 `"lg"`(머리 줄), `"sm"`(서식 막대 등). */
+	/** 버튼 크기. 기본 `"lg"`(40px 머리 줄), `"sm"`(28px 서식 막대 등). */
 	size?: "sm" | "lg";
 	/** 아이콘만 넣을 때 정사각형으로 맞춘다. */
 	iconOnly?: boolean;
 }
 
 /**
- * 켜고 끄는 버튼(`글 설정` · 서식 막대). 켜진 모양은 중립 채움(selected)이다: 다홍은 주요 실행에만 쓴다.
+ * 켜고 끄는 버튼(`글 설정` · 서식 막대). 브랜드 시안(editor-brand.html)대로 켜지면 옅은 주홍 바탕과 주홍 아이콘으로 선다.
  */
 export function ToggleButton({ pressed, size = "lg", iconOnly = false, children, ...props }: ToggleButtonProps) {
 	const sizing =
 		size === "sm"
 			? iconOnly
-				? "size-7 justify-center rounded-sm [&_svg]:size-3.5"
-				: "h-7 gap-1 rounded-sm px-2 text-type-label [&_svg]:size-3.5"
+				? "size-7 justify-center rounded-md [&_svg]:size-3.5"
+				: "h-7 gap-1 rounded-md px-2 text-type-label [&_svg]:size-3.5"
 			: iconOnly
-				? "size-9 justify-center rounded-lg [&_svg]:size-4"
-				: "h-9 gap-1.5 rounded-lg px-3.5 text-type-body [&_svg]:size-4";
+				? "size-10 justify-center rounded-xl [&_svg]:size-4"
+				: "h-10 gap-1.5 rounded-xl px-3.5 text-type-control [&_svg]:size-4";
 	return (
 		<button
 			type="button"
 			aria-pressed={pressed}
 			{...props}
-			className={`inline-flex flex-none cursor-pointer items-center border-0 bg-transparent font-sans font-semibold text-ink outline-none transition-colors hover:bg-hover aria-pressed:bg-selected ${sizing} ${focusRing}`}
+			className={`inline-flex flex-none cursor-pointer items-center border-0 bg-fill font-sans font-semibold text-label outline-none transition-colors hover:bg-fill-hover hover:text-ink aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-ink aria-pressed:ring-1 aria-pressed:ring-primary-soft-line aria-pressed:ring-inset ${sizing} ${focusRing}`}
 		>
 			{children}
 		</button>

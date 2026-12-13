@@ -32,7 +32,7 @@ export function TraceLine({ status, children }: TraceLineProps) {
 		<span
 			data-slot="trace-line"
 			data-status={status}
-			className="flex w-fit min-w-0 max-w-full in-[a,button]:cursor-pointer items-center gap-2 in-[a:hover,button:hover]:text-ink text-label text-type-control transition-colors data-[status=error]:in-[a:hover,button:hover]:text-error data-[status=error]:text-error data-[status=pending]:text-muted motion-safe:data-[status=running]:*:data-[slot=trace-title]:animate-pulse"
+			className="flex w-fit min-w-0 max-w-full in-[a,button]:cursor-pointer items-center gap-2 in-[a:hover,button:hover]:text-ink text-label text-type-control transition-colors data-[status=error]:in-[a:hover,button:hover]:text-danger data-[status=error]:text-danger data-[status=pending]:text-muted motion-safe:data-[status=running]:*:data-[slot=trace-title]:animate-pulse"
 		>
 			{children}
 		</span>
@@ -99,7 +99,7 @@ export function TraceCollapsibleTrigger({ children }: { children: ReactNode }) {
 	return (
 		<Collapsible.Trigger
 			data-slot="trace-collapsible-trigger"
-			className={`group/trace-collapsible-trigger flex w-fit min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-sm text-left text-label outline-none transition-colors hover:text-ink has-data-[status=error]:text-error ${focusRing}`}
+			className={`group/trace-collapsible-trigger flex w-fit min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-sm text-left text-label outline-none transition-colors hover:text-ink has-data-[status=error]:text-danger ${focusRing}`}
 		>
 			{children}
 			<span
