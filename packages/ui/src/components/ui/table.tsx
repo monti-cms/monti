@@ -59,7 +59,7 @@ export function TableBody(props: Locked<"tbody">) {
 	return (
 		<tbody
 			data-slot="table-body"
-			className="[&>tr:not([data-state=selected]):hover>td]:bg-hover [&>tr:nth-child(even):not([data-state=selected]):not(:hover)>td]:bg-ink/[0.032] dark:[&>tr:nth-child(even):not([data-state=selected]):not(:hover)>td]:bg-ink/[0.018] [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:bg-selected"
+			className="[&>tr:not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):hover>td]:bg-hover [&>tr:nth-child(even):not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):not(:hover)>td]:bg-ink/[0.032] dark:[&>tr:nth-child(even):not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):not(:hover)>td]:bg-ink/[0.018] [&>tr[data-drop-target]>td]:bg-selected [&>tr[data-popup-open]>td]:bg-selected [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:bg-selected"
 			{...props}
 		/>
 	);
@@ -115,6 +115,8 @@ const cell = ({ align, compact, grow }: CellLayout) =>
 const RESIZE_STEP = 16;
 
 export interface TableHeadProps extends Omit<Locked<"th">, "align" | "width">, CellLayout {
+	/** 필터·정렬 버튼이 들어가는 머리 칸. 음수 마진 없이 본문 셀과 글자 시작선을 맞추고 hover/focus 잘림을 막는다. */
+	interactive?: boolean;
 	/** `layout="fixed"` 표에서 고정 칸을 뺀 나머지 폭 가운데 이 열이 차지할 비율(0–100). */
 	widthPercent?: number;
 	/** 오른쪽 경계선 끌기를 시작할 때 호출된다(시작 비율 스냅샷용). */
@@ -137,6 +139,7 @@ export function TableHead({
 	align,
 	compact,
 	grow,
+	interactive,
 	widthPercent,
 	onResizeStart,
 	onResize,
@@ -166,11 +169,17 @@ export function TableHead({
 		const { startWidth, nextStartWidth } = measurePair();
 		onResizeStart?.();
 		setResizing(true);
+		const prevCursor = document.body.style.cursor;
+		const prevUserSelect = document.body.style.userSelect;
+		document.body.style.cursor = "col-resize";
+		document.body.style.userSelect = "none";
 		const onMove = (moveEvent: globalThis.PointerEvent) => {
 			onResize(moveEvent.clientX - startX, startWidth, nextStartWidth);
 		};
 		const onUp = () => {
 			setResizing(false);
+			document.body.style.cursor = prevCursor;
+			document.body.style.userSelect = prevUserSelect;
 			window.removeEventListener("pointermove", onMove);
 			window.removeEventListener("pointerup", onUp);
 			window.removeEventListener("pointercancel", onUp);
@@ -201,10 +210,7 @@ export function TableHead({
 		onDragStart?.(event);
 	};
 
-	const widthStyle =
-		widthPercent === undefined
-			? undefined
-			: { width: `calc((100% - var(--table-fixed-px, 0px)) * ${widthPercent / 100})` };
+	const widthStyle = widthPercent === undefined ? undefined : { width: `${widthPercent}%` };
 
 	return (
 		<th
@@ -217,6 +223,7 @@ export function TableHead({
 			onDragStart={handleDragStart}
 			className={cn(
 				cell({ align, compact, grow }),
+				interactive && "px-0 first:ps-1 last:pe-1",
 				"relative h-9 font-medium text-label text-type-label",
 				reorderable && "cursor-grab select-none active:cursor-grabbing",
 				dragging && "opacity-50",
@@ -225,7 +232,7 @@ export function TableHead({
 			)}
 			{...props}
 		>
-			{compact ? children : <span className="block truncate">{children}</span>}
+			{compact || interactive ? children : <span className="block truncate">{children}</span>}
 			{onResize ? (
 				<button
 					type="button"

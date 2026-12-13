@@ -147,7 +147,7 @@ export function PageHeader({ beforeTitle, title, meta, leading, actions, trailin
 			<div data-slot="page-header-start" className="flex min-w-48 flex-1 items-center gap-3">
 				{beforeTitle}
 				<h1 data-slot="page-header-title" className="m-0 flex min-w-0 items-baseline gap-2 text-type-title">
-					<span className={typeof title === "string" ? "truncate" : "min-w-0 overflow-hidden"}>{title}</span>
+					<span className={typeof title === "string" ? "truncate" : "flex min-w-0 items-center"}>{title}</span>
 					{meta === undefined ? null : (
 						<span data-slot="page-header-meta" className="shrink-0 font-normal text-muted text-type-body tabular-nums">
 							{meta}
