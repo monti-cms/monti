@@ -1,18 +1,11 @@
-import { Checkbox, ContextMenu, Icon, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
-import { Folder as FolderIcon, FolderUp } from "lucide-react";
+import { Checkbox, ContextMenu, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
 import type { Entry, Folder } from "../../../data/types.ts";
+import { ParentFolderRow, SharedFolderTableRow } from "../../../entities/folder/ui/folder-table-rows.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { ColumnDef } from "../model/columns.ts";
 import { summarizeValues } from "../model/rows.ts";
 import { folderHref, useEntryItemDrag, useFolderDragAndDrop, useFolderDroppable } from "./list-dnd.tsx";
-import {
-	type EntryMenuActions,
-	EntryMenuItems,
-	EntryMoreMenu,
-	type FolderMenuActions,
-	FolderMenuItems,
-	FolderMoreMenu,
-} from "./list-menus.tsx";
+import { type EntryMenuActions, EntryMenuItems, EntryMoreMenu, type FolderMenuActions } from "./list-menus.tsx";
 
 function formatFieldValue(
 	entry: Entry,
@@ -40,7 +33,7 @@ function formatFieldValue(
 	return String(raw);
 }
 
-/** 하위 폴더 진입 시 표 최상단에 서는 상위 폴더 이동 행(행 전체 클릭 이동 + `@dnd-kit/core` 드롭 대상). */
+/** 하위 폴더 진입 시 표 최상단에 서는 상위 폴더 이동 행(공용 `ParentFolderRow` + `@dnd-kit/core` 드롭 대상). */
 export function ParentFolderTableRow({
 	collection,
 	parentFolderId,
@@ -54,38 +47,21 @@ export function ParentFolderTableRow({
 	titleColIndex: number;
 	onOpenFolder: (folderId: string | null) => void;
 }) {
-	const m = useMessages();
 	const { setNodeRef, isOver } = useFolderDroppable("__parent__", parentFolderId);
-	const href = folderHref(collection, parentFolderId);
-
 	return (
-		<TableRow ref={setNodeRef} interactive dropTarget={isOver} onClick={() => onOpenFolder(parentFolderId)}>
-			<TableCell compact />
-			{visibleColumns.map((col, idx) => (
-				<TableCell key={col.key} grow={col.kind === "title"}>
-					{idx === titleColIndex ? (
-						<a
-							href={href}
-							draggable={false}
-							onClick={(event) => {
-								event.preventDefault();
-								event.stopPropagation();
-								onOpenFolder(parentFolderId);
-							}}
-							className="inline-flex min-h-6 min-w-6 max-w-full items-center gap-2 rounded-sm font-medium text-muted no-underline outline-none hover:text-ink focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
-						>
-							<Icon icon={FolderUp} size="sm" />
-							<span className="truncate">{m.list.parentFolder}</span>
-						</a>
-					) : null}
-				</TableCell>
-			))}
-			<TableCell compact align="end" />
-		</TableRow>
+		<ParentFolderRow
+			href={folderHref(collection, parentFolderId)}
+			parentFolderId={parentFolderId}
+			columns={visibleColumns.map((col) => ({ key: col.key, grow: col.kind === "title" }))}
+			nameColIndex={titleColIndex}
+			onOpenFolder={onOpenFolder}
+			rowRef={setNodeRef}
+			dropTarget={isOver}
+		/>
 	);
 }
 
-/** 표 상단의 직속 하위 폴더 한 줄(행 전체 클릭 진입 · 체크박스 없이 제목 열 시작선 정렬 · `@dnd-kit/core` 드롭 대상). */
+/** 표 상단의 직속 하위 폴더 한 줄(공용 `SharedFolderTableRow` + `@dnd-kit/core` 드래그·드롭). */
 export function FolderTableRow({
 	collection,
 	folder,
@@ -100,57 +76,19 @@ export function FolderTableRow({
 	actions: FolderMenuActions;
 }) {
 	const { setNodeRef, listeners, isOver, isDragging, suppressClick } = useFolderDragAndDrop(folder);
-
 	return (
-		<ContextMenu
-			trigger={
-				<TableRow
-					ref={setNodeRef}
-					interactive
-					dropTarget={isOver}
-					dragging={isDragging}
-					onClick={() => {
-						if (!suppressClick()) actions.onOpenFolder(folder.id);
-					}}
-					{...listeners}
-				>
-					<TableCell compact />
-					{visibleColumns.map((col, idx) => (
-						<TableCell key={col.key} grow={col.kind === "title"}>
-							{idx === titleColIndex ? (
-								<a
-									href={folderHref(collection, folder.id)}
-									draggable={false}
-									onClick={(event) => {
-										event.preventDefault();
-										event.stopPropagation();
-										if (!suppressClick()) actions.onOpenFolder(folder.id);
-									}}
-									className="inline-flex min-h-6 min-w-6 max-w-full items-center gap-2.5 rounded-sm font-semibold text-ink no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
-								>
-									<span className="inline-flex h-5.5 w-6.5 shrink-0 items-center justify-center rounded-sm bg-fill text-label">
-										<Icon icon={FolderIcon} size="sm" />
-									</span>
-									<span className="truncate" title={folder.name}>
-										{folder.name}
-									</span>
-								</a>
-							) : null}
-						</TableCell>
-					))}
-					<TableCell
-						compact
-						align="end"
-						onClick={(event) => event.stopPropagation()}
-						onPointerDown={(event) => event.stopPropagation()}
-					>
-						<FolderMoreMenu folder={folder} actions={actions} />
-					</TableCell>
-				</TableRow>
-			}
-		>
-			<FolderMenuItems folder={folder} kind="context" actions={actions} />
-		</ContextMenu>
+		<SharedFolderTableRow
+			folder={folder}
+			href={folderHref(collection, folder.id)}
+			columns={visibleColumns.map((col) => ({ key: col.key, grow: col.kind === "title" }))}
+			nameColIndex={titleColIndex}
+			actions={actions}
+			rowRef={setNodeRef}
+			dropTarget={isOver}
+			dragging={isDragging}
+			suppressClick={suppressClick}
+			rowListeners={listeners}
+		/>
 	);
 }
 

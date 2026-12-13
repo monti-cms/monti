@@ -11,6 +11,7 @@ import { MediaGrid } from "./media-grid.tsx";
 import { MediaHeader } from "./media-header.tsx";
 import {
 	MediaDialogs,
+	MediaDropZone,
 	MediaEmptyState,
 	MediaErrorState,
 	MediaLoadingState,
@@ -115,23 +116,38 @@ export function MediaPage({
 	};
 
 	const folderActions = {
-		onOpenFolder: handleSelectFolder,
+		onOpenFolder: (folderId: string) => handleSelectFolder(folderId),
+		onOpenParent: handleSelectFolder,
 		onRenameFolder: actions.openRenameFolder,
 		onMoveFolder: actions.openMoveFolder,
 		onTrashFolder: actions.requestTrashFolder,
 	};
 
+	const fileActions = {
+		onOpenFile: handleOpenFile,
+		onMoveFile: (item: (typeof data.items)[number]) => actions.openMoveFile(item.id, item.folder_id),
+		onTrashFile: (item: (typeof data.items)[number]) => actions.requestTrashFile(item.id),
+	};
+
+	const clearFilters = () => {
+		data.setSearchQuery("");
+		data.setKind("all");
+		data.setPage(1);
+	};
+
+	// 패널 마운트는 URL 선택(`file`)에 묶어 파일 전환 시 언마운트·깜빡임을 없앤다.
 	const sidePanel =
-		file && data.detailQuery.data ? (
+		file && !data.detailQuery.isError ? (
 			<MediaDetailPanel
-				detail={data.detailQuery.data}
+				detail={data.activeDetail}
+				usesLoading={!data.activeDetailLoaded}
 				folders={data.folders}
 				pending={actions.pending}
 				onClose={handleCloseDetail}
 				onRename={actions.handleRenameFile}
 				onMoveFolder={actions.handleMoveFile}
 				onReplaceFile={actions.handleReplaceFile}
-				onTrash={(detail) => actions.requestTrashFile(detail.id, detail)}
+				onTrash={(detail) => actions.requestTrashFile(detail.id, data.activeDetailLoaded ? detail : undefined)}
 				onOpenEntry={onOpenEntry}
 			/>
 		) : undefined;
@@ -216,56 +232,61 @@ export function MediaPage({
 					) : undefined
 				}
 			>
-				{data.isInitialLoading ? (
-					<MediaLoadingState />
-				) : data.mediaQuery.isError ? (
-					<MediaErrorState onRetry={() => data.mediaQuery.refetch()} />
-				) : data.isCompletelyEmpty ? (
-					<MediaEmptyState onUploadFiles={actions.handleUploadFiles} onCreateFolder={actions.openCreateFolder} />
-				) : data.isNoMatch ? (
-					<MediaNoMatchState
-						onClear={() => {
-							data.setSearchQuery("");
-							data.setKind("all");
-							data.setPage(1);
-						}}
-					/>
-				) : data.viewPrefs.view === "list" ? (
-					<MediaTable
-						inSubfolder={data.showFolderShelf && Boolean(folder)}
-						parentFolderId={data.parentFolderId}
-						folders={data.visibleFolders}
-						items={data.items}
-						activeFileId={file}
-						selectedIds={selectedIds}
-						folderActions={folderActions}
-						onCreateFolder={actions.openCreateFolder}
-						onOpenFile={handleOpenFile}
-						onToggleSelect={handleToggleSelect}
-						onToggleSelectAll={(checked) =>
-							setSelectedIds(checked ? new Set(data.items.map((item) => item.id)) : new Set())
-						}
-						onMoveFile={(item) => actions.openMoveFile(item.id, item.folder_id)}
-						onTrashFile={(item) => actions.requestTrashFile(item.id)}
-					/>
-				) : (
-					<MediaGrid
-						inSubfolder={data.showFolderShelf && Boolean(folder)}
-						parentFolderId={data.parentFolderId}
-						folders={data.visibleFolders}
-						items={data.items}
-						activeFileId={file}
-						selectedIds={selectedIds}
-						showDropTile={!data.hasFilters}
-						folderActions={folderActions}
-						onCreateFolder={actions.openCreateFolder}
-						onOpenFile={handleOpenFile}
-						onToggleSelect={handleToggleSelect}
-						onMoveFile={(item) => actions.openMoveFile(item.id, item.folder_id)}
-						onTrashFile={(item) => actions.requestTrashFile(item.id)}
-						onUploadFiles={actions.handleUploadFiles}
-					/>
-				)}
+				<MediaDropZone onUploadFiles={actions.handleUploadFiles}>
+					{data.isInitialLoading ? (
+						<MediaLoadingState />
+					) : data.mediaQuery.isError ? (
+						<MediaErrorState onRetry={() => data.mediaQuery.refetch()} />
+					) : data.isCompletelyEmpty ? (
+						<MediaEmptyState onUploadFiles={actions.handleUploadFiles} onCreateFolder={actions.openCreateFolder} />
+					) : data.isNoMatch && data.viewPrefs.view === "grid" ? (
+						<MediaNoMatchState onClear={clearFilters} />
+					) : data.viewPrefs.view === "list" ? (
+						<MediaTable
+							inSubfolder={data.showFolderShelf && Boolean(folder)}
+							parentFolderId={data.parentFolderId}
+							folders={data.visibleFolders}
+							items={data.items}
+							activeFileId={file}
+							selectedIds={selectedIds}
+							kind={data.kind}
+							sort={data.sort}
+							order={data.order}
+							transitioning={data.isTransitioning}
+							emptyState={data.isNoMatch ? <MediaNoMatchState onClear={clearFilters} /> : undefined}
+							folderActions={folderActions}
+							fileActions={fileActions}
+							onCreateFolder={actions.openCreateFolder}
+							onSelectKind={(next) => {
+								data.setKind(next);
+								data.setPage(1);
+							}}
+							onSelectSort={(nextSort, nextOrder) => {
+								data.setSort(nextSort);
+								data.setOrder(nextOrder);
+								data.setPage(1);
+							}}
+							onToggleSelect={handleToggleSelect}
+							onToggleSelectAll={(checked) =>
+								setSelectedIds(checked ? new Set(data.items.map((item) => item.id)) : new Set())
+							}
+						/>
+					) : (
+						<MediaGrid
+							inSubfolder={data.showFolderShelf && Boolean(folder)}
+							parentFolderId={data.parentFolderId}
+							folders={data.visibleFolders}
+							items={data.items}
+							activeFileId={file}
+							selectedIds={selectedIds}
+							transitioning={data.isTransitioning}
+							folderActions={folderActions}
+							fileActions={fileActions}
+							onCreateFolder={actions.openCreateFolder}
+							onToggleSelect={handleToggleSelect}
+						/>
+					)}
+				</MediaDropZone>
 			</PageShell>
 
 			<MediaDialogs

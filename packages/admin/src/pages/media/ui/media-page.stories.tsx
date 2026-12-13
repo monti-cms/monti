@@ -594,13 +594,13 @@ export const UploadButtonAndDrop: Story = {
 		await waitFor(() => {
 			if (canvas.getByRole("button", { name: "올리기" }).hasAttribute("disabled")) throw new Error("still uploading");
 		});
-		const dropTile = canvasElement.querySelector<HTMLElement>('[data-slot="media-drop-tile"]');
-		if (!dropTile) throw new Error("drop tile missing");
+		const dropZone = canvasElement.querySelector<HTMLElement>('[data-slot="media-drop-zone"]');
+		if (!dropZone) throw new Error("drop zone missing");
 		const pdfFile = new File(["pdf-bytes"], "spec.pdf", { type: "application/pdf" });
 		const dt = new DataTransfer();
 		dt.items.add(pdfFile);
 		const dropEvent = new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt });
-		fireEvent(dropTile, dropEvent);
+		fireEvent(dropZone, dropEvent);
 		await waitFor(() => {
 			// ADM-MED-10.2
 			expect(canvas.getByRole("link", { name: "hero.png" })).toBeInTheDocument();

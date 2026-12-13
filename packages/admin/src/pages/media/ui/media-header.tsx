@@ -6,6 +6,7 @@ import { FolderHeaderTitle } from "../../../entities/folder/ui/folder-header-tit
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { HeaderSearchForm } from "../../../shared/ui/header-search-form.tsx";
 import type { MediaKind, MediaOrder, MediaSort, MediaViewMode } from "../model/media-model.ts";
+import { MEDIA_KIND_OPTIONS, mediaKindOptionLabel } from "./media-menus.tsx";
 
 export interface MediaHeaderProps {
 	folders: readonly Folder[];
@@ -26,9 +27,7 @@ export interface MediaHeaderProps {
 	onUploadFiles: (files: readonly File[]) => void;
 }
 
-const KIND_OPTIONS: readonly (MediaKind | "all")[] = ["all", "image", "video", "audio", "file"];
-
-/** 미디어 상단 헤더(`미디어 ▾` 제목 드롭다운 · 검색 · `올리기`)와 아래 필터·정렬·보기 줄. */
+/** 미디어 상단 단일 헤더: `미디어 ▾` 제목 드롭다운 + 검색 · (그리드: 종류/정렬) · 보기 전환 · `올리기`. */
 export function MediaHeader({
 	folders,
 	currentFolderId,
@@ -50,13 +49,6 @@ export function MediaHeader({
 	const fileInputRef = useRef<HTMLInputElement>(null);
 
 	const isSearchingInFolder = searchQuery.trim().length > 0 && currentFolderId !== null;
-	const kindLabel = (value: MediaKind | "all") => {
-		if (value === "image") return m.media.kindImage;
-		if (value === "video") return m.media.kindVideo;
-		if (value === "audio") return m.media.kindAudio;
-		if (value === "file") return m.media.kindFile;
-		return m.media.kindAll;
-	};
 	const sortOptionLabel = (value: MediaSort) => {
 		if (value === "filename") return m.media.sortNameOption;
 		if (value === "size") return m.media.sortSizeOption;
@@ -64,106 +56,81 @@ export function MediaHeader({
 	};
 
 	return (
-		<div className="flex flex-col gap-3">
-			<PageHeader
-				beforeTitle={sidebarToggle}
-				title={
-					<FolderHeaderTitle
-						rootLabel={m.pages.media}
-						folders={folders}
-						currentFolderId={currentFolderId}
-						breadcrumbs={breadcrumbs}
-						isSearchingInFolder={isSearchingInFolder}
-						onSelectFolder={onSelectFolder}
+		<PageHeader
+			beforeTitle={sidebarToggle}
+			title={
+				<FolderHeaderTitle
+					rootLabel={m.pages.media}
+					folders={folders}
+					currentFolderId={currentFolderId}
+					breadcrumbs={breadcrumbs}
+					isSearchingInFolder={isSearchingInFolder}
+					onSelectFolder={onSelectFolder}
+				/>
+			}
+			meta={isSearchingInFolder ? m.list.searchScopeAll : undefined}
+			actions={
+				<div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+					<HeaderSearchForm
+						value={searchQuery}
+						placeholder={m.list.searchPlaceholder}
+						ariaLabel={m.media.search}
+						onSubmit={onSearchSubmit}
 					/>
-				}
-				meta={isSearchingInFolder ? m.list.searchScopeAll : undefined}
-				actions={
-					<div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
-						<HeaderSearchForm
-							value={searchQuery}
-							placeholder={m.list.searchPlaceholder}
-							ariaLabel={m.media.search}
-							onSubmit={onSearchSubmit}
-						/>
-						<input
-							ref={fileInputRef}
-							type="file"
-							multiple
-							aria-label={m.media.upload}
-							className="sr-only"
-							onChange={(event) => {
-								const list = event.target.files;
-								if (list && list.length > 0) onUploadFiles(Array.from(list));
-								event.target.value = "";
-							}}
-						/>
-						<Button variant="primary" size="md" disabled={pending} onClick={() => fileInputRef.current?.click()}>
-							<Icon icon={Upload} size="sm" />
-							{m.media.upload}
-						</Button>
-					</div>
-				}
-			/>
-
-			<div data-slot="media-filter-bar" className="flex flex-wrap items-center justify-between gap-2">
-				<div className="flex items-center gap-2">
-					<Menu
-						align="start"
-						trigger={
-							<Button variant="secondary" size="md" aria-label={m.media.kindFilter}>
-								<span>
-									{m.media.kindFilter}: {kindLabel(kind)}
-								</span>
-								<span className="text-muted">
-									<Icon icon={ChevronDown} size="sm" />
-								</span>
-							</Button>
-						}
-					>
-						{KIND_OPTIONS.map((option) => (
-							<MenuItem key={option} onClick={() => onSelectKind(option)}>
-								<span className="flex-1">{kindLabel(option)}</span>
-								<span className="inline-flex w-4 shrink-0 justify-end">
-									{option === kind ? <Icon icon={Check} size="sm" /> : null}
-								</span>
-							</MenuItem>
-						))}
-					</Menu>
-				</div>
-
-				<div className="flex items-center gap-2">
-					<Menu
-						align="end"
-						trigger={
-							<Button variant="quiet" size="md" aria-label={m.media.sortLabel}>
-								<span>{sortOptionLabel(sort)}</span>
-								<span className="text-muted">
-									<Icon icon={ChevronDown} size="sm" />
-								</span>
-							</Button>
-						}
-					>
-						<MenuItem onClick={() => onSelectSort("created_at", "desc")}>
-							<span className="flex-1">{m.media.sortNewestOption}</span>
-							<span className="inline-flex w-4 shrink-0 justify-end">
-								{sort === "created_at" ? <Icon icon={Check} size="sm" /> : null}
-							</span>
-						</MenuItem>
-						<MenuItem onClick={() => onSelectSort("filename", "asc")}>
-							<span className="flex-1">{m.media.sortNameOption}</span>
-							<span className="inline-flex w-4 shrink-0 justify-end">
-								{sort === "filename" ? <Icon icon={Check} size="sm" /> : null}
-							</span>
-						</MenuItem>
-						<MenuItem onClick={() => onSelectSort("size", "desc")}>
-							<span className="flex-1">{m.media.sortSizeOption}</span>
-							<span className="inline-flex w-4 shrink-0 justify-end">
-								{sort === "size" ? <Icon icon={Check} size="sm" /> : null}
-							</span>
-						</MenuItem>
-					</Menu>
-
+					{view === "grid" ? (
+						<>
+							<Menu
+								align="end"
+								trigger={
+									<Button variant="secondary" size="md" aria-label={m.media.kindFilter}>
+										<span>{kind === "all" ? m.media.kindFilter : mediaKindOptionLabel(m, kind)}</span>
+										<span className="text-muted">
+											<Icon icon={ChevronDown} size="sm" />
+										</span>
+									</Button>
+								}
+							>
+								{MEDIA_KIND_OPTIONS.map((option) => (
+									<MenuItem key={option} onClick={() => onSelectKind(option)}>
+										<span className="flex-1">{mediaKindOptionLabel(m, option)}</span>
+										<span className="inline-flex w-4 shrink-0 justify-end">
+											{option === kind ? <Icon icon={Check} size="sm" /> : null}
+										</span>
+									</MenuItem>
+								))}
+							</Menu>
+							<Menu
+								align="end"
+								trigger={
+									<Button variant="secondary" size="md" aria-label={m.media.sortLabel}>
+										<span>{sortOptionLabel(sort)}</span>
+										<span className="text-muted">
+											<Icon icon={ChevronDown} size="sm" />
+										</span>
+									</Button>
+								}
+							>
+								<MenuItem onClick={() => onSelectSort("created_at", "desc")}>
+									<span className="flex-1">{m.media.sortNewestOption}</span>
+									<span className="inline-flex w-4 shrink-0 justify-end">
+										{sort === "created_at" ? <Icon icon={Check} size="sm" /> : null}
+									</span>
+								</MenuItem>
+								<MenuItem onClick={() => onSelectSort("filename", "asc")}>
+									<span className="flex-1">{m.media.sortNameOption}</span>
+									<span className="inline-flex w-4 shrink-0 justify-end">
+										{sort === "filename" ? <Icon icon={Check} size="sm" /> : null}
+									</span>
+								</MenuItem>
+								<MenuItem onClick={() => onSelectSort("size", "desc")}>
+									<span className="flex-1">{m.media.sortSizeOption}</span>
+									<span className="inline-flex w-4 shrink-0 justify-end">
+										{sort === "size" ? <Icon icon={Check} size="sm" /> : null}
+									</span>
+								</MenuItem>
+							</Menu>
+						</>
+					) : null}
 					<SegmentedControl
 						size="sm"
 						iconOnly
@@ -175,8 +142,24 @@ export function MediaHeader({
 							{ value: "list", label: <Icon icon={ListIcon} size="sm" />, ariaLabel: m.media.viewList },
 						]}
 					/>
+					<input
+						ref={fileInputRef}
+						type="file"
+						multiple
+						aria-label={m.media.upload}
+						className="sr-only"
+						onChange={(event) => {
+							const list = event.target.files;
+							if (list && list.length > 0) onUploadFiles(Array.from(list));
+							event.target.value = "";
+						}}
+					/>
+					<Button variant="primary" size="md" disabled={pending} onClick={() => fileInputRef.current?.click()}>
+						<Icon icon={Upload} size="sm" />
+						{m.media.upload}
+					</Button>
 				</div>
-			</div>
-		</div>
+			}
+		/>
 	);
 }

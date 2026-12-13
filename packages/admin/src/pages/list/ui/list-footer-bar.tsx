@@ -1,8 +1,9 @@
-import { BulkActionBar, Button, Icon, Menu, MenuItem, PageFooter } from "@monti-cms/ui";
-import { ChevronDown, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import { BulkActionBar, Button, Icon } from "@monti-cms/ui";
+import { Trash2 } from "lucide-react";
 import type { Folder } from "../../../data/types.ts";
 import { BulkMoveFolderMenu } from "../../../entities/folder/ui/folder-dialogs.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { PaginationFooter } from "../../../shared/ui/pagination-footer.tsx";
 
 const PAGE_SIZES = [25, 50, 100] as const;
 
@@ -20,7 +21,7 @@ export interface ListFooterBarProps {
 	onClearAllFilters: () => void;
 }
 
-/** 목록 바닥글: 범위 요약 · 페이지 크기 선택 · 활성 필터 수 및 모두 지우기 · 페이지 이동. */
+/** 목록 바닥글: 공용 `PaginationFooter` + 활성 필터 수 및 모두 지우기. */
 export function ListFooterBar({
 	from,
 	to,
@@ -35,68 +36,32 @@ export function ListFooterBar({
 	onClearAllFilters,
 }: ListFooterBarProps) {
 	const m = useMessages();
+	const endPrefix =
+		activeFilterCount > 0 || hasSearch ? (
+			<div className="flex items-center gap-2">
+				{activeFilterCount > 0 ? <span>{m.list.filtersCount(activeFilterCount)}</span> : null}
+				{activeFilterCount === 0 && hasSearch ? (
+					<Button variant="quiet" size="xs" onClick={onClearAllFilters}>
+						{m.list.filterClear}
+					</Button>
+				) : null}
+			</div>
+		) : undefined;
+
 	return (
-		<PageFooter
-			start={
-				<>
-					<span>{m.list.range(from, to, total)}</span>
-					<Menu
-						trigger={
-							<Button variant="secondary" size="xs" aria-label={m.list.pageSize}>
-								<span>{m.list.perPage(pageSize)}</span>
-								<Icon icon={ChevronDown} size="sm" />
-							</Button>
-						}
-					>
-						{PAGE_SIZES.map((size) => (
-							<MenuItem key={size} onClick={() => onPageSizeChange(size)}>
-								{m.list.perPage(size)}
-							</MenuItem>
-						))}
-					</Menu>
-				</>
-			}
-			end={
-				<>
-					{activeFilterCount > 0 || hasSearch ? (
-						<div className="flex items-center gap-2">
-							{activeFilterCount > 0 ? <span>{m.list.filtersCount(activeFilterCount)}</span> : null}
-							{activeFilterCount === 0 && hasSearch ? (
-								<Button variant="quiet" size="xs" onClick={onClearAllFilters}>
-									{m.list.filterClear}
-								</Button>
-							) : null}
-						</div>
-					) : null}
-					{totalPages > 1 ? (
-						<div className="flex items-center gap-1 tabular-nums">
-							<Button
-								variant="quiet"
-								size="xs"
-								iconOnly
-								disabled={page <= 1}
-								aria-label={m.list.previous}
-								onClick={() => onPageChange(page - 1)}
-							>
-								<Icon icon={ChevronLeft} size="sm" />
-							</Button>
-							<span className="min-w-14 text-center tabular-nums">
-								{page} / {totalPages}
-							</span>
-							<Button
-								variant="quiet"
-								size="xs"
-								iconOnly
-								disabled={page >= totalPages}
-								aria-label={m.list.next}
-								onClick={() => onPageChange(page + 1)}
-							>
-								<Icon icon={ChevronRight} size="sm" />
-							</Button>
-						</div>
-					) : null}
-				</>
-			}
+		<PaginationFooter
+			rangeLabel={m.list.range(from, to, total)}
+			pageSize={pageSize}
+			pageSizes={PAGE_SIZES}
+			pageSizeAriaLabel={m.list.pageSize}
+			formatPerPage={m.list.perPage}
+			page={page}
+			totalPages={totalPages}
+			previousLabel={m.list.previous}
+			nextLabel={m.list.next}
+			endPrefix={endPrefix}
+			onPageChange={onPageChange}
+			onPageSizeChange={onPageSizeChange}
 		/>
 	);
 }

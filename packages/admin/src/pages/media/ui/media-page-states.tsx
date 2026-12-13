@@ -9,7 +9,7 @@ import {
 	MontiActor,
 } from "@monti-cms/ui";
 import { FolderPlus, Upload } from "lucide-react";
-import { useRef } from "react";
+import { type DragEvent, type ReactNode, useRef, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { FolderDialog, type FolderDialogState, MoveFolderDialog } from "../../../entities/folder/ui/folder-dialogs.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -25,7 +25,7 @@ export function MediaLoadingState() {
 			className="flex flex-1 flex-col gap-4 py-8 text-muted text-type-menu"
 		>
 			<span>{m.list.loading}</span>
-			<div className="grid grid-cols-[repeat(auto-fill,minmax(176px,1fr))] gap-4">
+			<div className="grid grid-cols-[repeat(auto-fill,minmax(160px,184px))] gap-4">
 				{["s1", "s2", "s3", "s4"].map((key) => (
 					<div key={key} className="h-32 animate-pulse rounded-xl bg-fill" />
 				))}
@@ -116,6 +116,77 @@ export function MediaNoMatchState({ onClear }: { onClear: () => void }) {
 				}
 			/>
 		</div>
+	);
+}
+
+/** 파일 드래그 진입 시에만 캔버스 전체에 점선 드롭 오버레이를 띄우는 업로드 영역. */
+export function MediaDropZone({
+	onUploadFiles,
+	children,
+}: {
+	onUploadFiles: (files: readonly File[]) => void;
+	children: ReactNode;
+}) {
+	const m = useMessages();
+	const dragDepthRef = useRef(0);
+	const [dragOver, setDragOver] = useState(false);
+
+	const hasFiles = (event: DragEvent<HTMLDivElement>) => {
+		const types = event.dataTransfer?.types;
+		return Boolean(types && Array.from(types).includes("Files"));
+	};
+
+	const handleDragEnter = (event: DragEvent<HTMLDivElement>) => {
+		if (!hasFiles(event)) return;
+		event.preventDefault();
+		dragDepthRef.current += 1;
+		setDragOver(true);
+	};
+
+	const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+		if (!hasFiles(event)) return;
+		event.preventDefault();
+		if (!dragOver) setDragOver(true);
+	};
+
+	const handleDragLeave = (event: DragEvent<HTMLDivElement>) => {
+		if (!hasFiles(event)) return;
+		dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+		if (dragDepthRef.current === 0) setDragOver(false);
+	};
+
+	const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+		event.preventDefault();
+		dragDepthRef.current = 0;
+		setDragOver(false);
+		const dropped = event.dataTransfer?.files;
+		if (dropped && dropped.length > 0) {
+			onUploadFiles(Array.from(dropped));
+		}
+	};
+
+	return (
+		<section
+			aria-label={m.media.dropHint}
+			data-slot="media-drop-zone"
+			data-drag-over={dragOver || undefined}
+			onDragEnter={handleDragEnter}
+			onDragOver={handleDragOver}
+			onDragLeave={handleDragLeave}
+			onDrop={handleDrop}
+			className="relative flex min-h-full flex-1 flex-col"
+		>
+			{children}
+			{dragOver ? (
+				<div
+					data-slot="media-drop-overlay"
+					className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-focus border-dashed bg-primary-soft/90 text-ink backdrop-blur-xs"
+				>
+					<Icon icon={Upload} size="lg" />
+					<span className="font-semibold text-type-menu">{m.media.dropHint}</span>
+				</div>
+			) : null}
+		</section>
 	);
 }
 

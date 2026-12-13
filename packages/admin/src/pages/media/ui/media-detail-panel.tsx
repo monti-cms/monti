@@ -1,9 +1,7 @@
 import { Button, Field, FloatingPanel, Icon, Input, Menu, MenuItem, MenuSeparator } from "@monti-cms/ui";
-import { useQueries } from "@tanstack/react-query";
 import {
 	ChevronDown,
 	File as FileIcon,
-	FileText,
 	Film,
 	Folder as FolderIcon,
 	MoreHorizontal,
@@ -13,20 +11,16 @@ import {
 } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { Folder, MediaDetail } from "../../../data/types.ts";
-import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { FolderTreeMenuItems } from "../../../entities/folder/ui/folder-dialogs.tsx";
-import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { dedupeMediaUses, formatBytes, joinFilename, mediaKindLabel, splitFilename } from "../model/media-model.ts";
+import { formatBytes, joinFilename, mediaKindLabel, splitFilename } from "../model/media-model.ts";
+import { MediaDetailUsesSection, type OpenEntryTarget } from "./media-detail-uses.tsx";
 
-export interface OpenEntryTarget {
-	collection: string;
-	id: string;
-	locale: string;
-}
+export type { OpenEntryTarget };
 
 export interface MediaDetailPanelProps {
-	detail: MediaDetail;
+	detail?: MediaDetail;
+	usesLoading?: boolean;
 	folders: readonly Folder[];
 	pending: boolean;
 	onClose: () => void;
@@ -46,6 +40,7 @@ function previewIconOf(mimeType: string) {
 /** 오른쪽 340px 미디어 상세 패널: 미리보기 · 확장자 분리 이름 인라인 수정 · 폴더 이동 · 정보 · 쓰는 곳. */
 export function MediaDetailPanel({
 	detail,
+	usesLoading = false,
 	folders,
 	pending,
 	onClose,
@@ -56,10 +51,10 @@ export function MediaDetailPanel({
 	onOpenEntry,
 }: MediaDetailPanelProps) {
 	const m = useMessages();
-	const client = useAdminClient();
 	const replaceInputRef = useRef<HTMLInputElement>(null);
 
-	const { stem: initialStem, ext } = useMemo(() => splitFilename(detail.filename), [detail.filename]);
+	const filename = detail?.filename ?? "";
+	const { stem: initialStem, ext } = useMemo(() => splitFilename(filename), [filename]);
 	const [draftStem, setDraftStem] = useState(initialStem);
 	const skipBlurRef = useRef(false);
 
@@ -68,6 +63,7 @@ export function MediaDetailPanel({
 	}, [initialStem]);
 
 	const commitRename = () => {
+		if (!detail) return;
 		const joined = joinFilename(draftStem, ext);
 		if (joined === null) {
 			setDraftStem(initialStem);
@@ -102,16 +98,17 @@ export function MediaDetailPanel({
 		}
 	};
 
-	const uniqueUses = useMemo(() => dedupeMediaUses(detail.uses), [detail.uses]);
-	const entryUses = useMemo(() => uniqueUses.filter((use) => use.source_kind === "entry"), [uniqueUses]);
-	const templateUses = useMemo(() => uniqueUses.filter((use) => use.source_kind === "template"), [uniqueUses]);
-
-	const entryQueriesResult = useQueries({
-		queries: entryUses.map((use) => ({
-			...entryQueries.detail(client, use.source_id),
-			retry: false,
-		})),
-	});
+	if (!detail) {
+		return (
+			<FloatingPanel width="md" title={m.list.loading} closeLabel={m.media.closeDetail} onClose={onClose}>
+				<div className="flex flex-col gap-4">
+					<div className="h-44 w-full animate-pulse rounded-xl bg-fill" />
+					<div className="h-8 w-full animate-pulse rounded-lg bg-fill" />
+					<div className="h-8 w-2/3 animate-pulse rounded-lg bg-fill" />
+				</div>
+			</FloatingPanel>
+		);
+	}
 
 	const currentFolder = folders.find((folder) => folder.id === detail.folder_id);
 	const isImage = detail.mime_type.startsWith("image/");
@@ -174,7 +171,6 @@ export function MediaDetailPanel({
 				</div>
 
 				<section className="flex flex-col gap-3 border-divider border-b pb-5">
-					<h3 className="m-0 font-bold text-ink text-type-label">{m.media.fileSection}</h3>
 					<Field label={m.media.name}>
 						<div className="flex items-center gap-1.5">
 							<Input
@@ -243,56 +239,7 @@ export function MediaDetailPanel({
 					</dl>
 				</section>
 
-				<section className="flex flex-col gap-2.5">
-					<div className="flex items-center gap-1.5">
-						<h3 className="m-0 font-bold text-ink text-type-label">{m.media.uses}</h3>
-						<span className="text-muted text-type-label tabular-nums">{uniqueUses.length}</span>
-					</div>
-					{uniqueUses.length === 0 ? (
-						<p className="m-0 text-muted text-type-menu">{m.media.noUses}</p>
-					) : (
-						<ul className="m-0 flex list-none flex-col gap-1 p-0">
-							{entryUses.map((use, index) => {
-								const entry = entryQueriesResult[index]?.data;
-								const title =
-									(typeof entry?.fields.title === "string" && entry.fields.title.trim()) ||
-									(typeof entry?.fields.name === "string" && entry.fields.name.trim()) ||
-									entry?.slug ||
-									use.source_id;
-								return (
-									<li key={`entry:${use.source_id}`}>
-										<Button
-											variant="quiet"
-											size="sm"
-											disabled={!entry || !onOpenEntry}
-											onClick={() => {
-												if (entry && onOpenEntry) {
-													onOpenEntry({
-														collection: entry.collection,
-														id: entry.id,
-														locale: entry.source_locale,
-													});
-												}
-											}}
-										>
-											<Icon icon={FileText} size="sm" />
-											<span className="truncate">{title}</span>
-										</Button>
-									</li>
-								);
-							})}
-							{templateUses.map((use) => (
-								<li
-									key={`template:${use.source_id}`}
-									className="flex h-7 items-center gap-2 px-2 text-label text-type-label"
-								>
-									<Icon icon={FileText} size="sm" />
-									<span className="truncate">{m.media.templateLabel}</span>
-								</li>
-							))}
-						</ul>
-					)}
-				</section>
+				<MediaDetailUsesSection uses={detail.uses} loading={usesLoading} onOpenEntry={onOpenEntry} />
 			</div>
 		</FloatingPanel>
 	);

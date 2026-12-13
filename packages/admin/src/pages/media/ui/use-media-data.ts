@@ -1,5 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { MediaDetail } from "../../../data/types.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
 import { folderPath } from "../../../entities/folder/model/tree.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
@@ -52,7 +53,10 @@ export function useMediaData({ folder, file, onSearchChange, onResetSelection }:
 			}),
 		[currentFolderId, kind, order, page, searchQuery, sort, viewPrefs.pageSize],
 	);
-	const mediaQuery = useQuery(mediaQueries.list(client, listInput));
+	const mediaQuery = useQuery({
+		...mediaQueries.list(client, listInput),
+		placeholderData: keepPreviousData,
+	});
 	const detailQuery = useQuery({
 		...mediaQueries.detail(client, file ?? ""),
 		enabled: Boolean(file),
@@ -87,6 +91,16 @@ export function useMediaData({ folder, file, onSearchChange, onResetSelection }:
 	const items = mediaQuery.data?.items ?? [];
 	const total = mediaQuery.data?.total ?? 0;
 	const paging = clampMediaPage(total, page, viewPrefs.pageSize);
+	const isTransitioning = mediaQuery.isPlaceholderData;
+
+	// 현재 열린 파일의 상세 데이터: `media.get` 도착 전에도 목록 캐시의 기본 정보로 즉시 표시해 패널 언마운트·깜빡임을 없앤다.
+	const activeDetailLoaded = Boolean(file && detailQuery.data && detailQuery.data.id === file);
+	const activeDetail = useMemo<MediaDetail | undefined>(() => {
+		if (!file) return undefined;
+		if (detailQuery.data && detailQuery.data.id === file) return detailQuery.data;
+		const cached = items.find((item) => item.id === file);
+		return cached ? { ...cached, uses: [] } : undefined;
+	}, [detailQuery.data, file, items]);
 
 	// 마지막 페이지의 파일을 모두 옮기거나 지웠을 때 실제 페이지 상태도 유효 쪽으로 보정한다.
 	useEffect(() => {
@@ -134,6 +148,9 @@ export function useMediaData({ folder, file, onSearchChange, onResetSelection }:
 		items,
 		total,
 		paging,
+		isTransitioning,
+		activeDetail,
+		activeDetailLoaded,
 		breadcrumbs,
 		parentFolderId,
 		hasFilters,

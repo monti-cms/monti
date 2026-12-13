@@ -87,7 +87,7 @@ function FolderSheetTile({
 					data-slot="sheet-folder-tile"
 					data-drop-target={isOver || undefined}
 					data-dragging={isDragging || undefined}
-					className="group/tile relative flex h-11 min-w-44 max-w-60 items-center justify-between gap-2 rounded-xl border border-border bg-fill ps-3.5 pe-2 transition-[border-color,background-color,box-shadow,opacity] duration-150 hover:bg-fill-hover data-[drop-target]:border-focus data-[popup-open]:border-primary-soft-line data-[drop-target]:bg-primary-soft data-[popup-open]:bg-primary-soft data-[dragging]:opacity-40"
+					className="group/tile relative flex h-11 min-w-44 max-w-60 items-center justify-between gap-2 rounded-xl border border-border bg-fill ps-3.5 pe-2 transition-[border-color,background-color,box-shadow,opacity] duration-150 hover:bg-fill-hover data-[drop-target]:border-focus data-[popup-open]:border-primary data-[drop-target]:bg-primary-soft data-[popup-open]:bg-primary-soft data-[dragging]:opacity-40 data-[popup-open]:ring-2 data-[popup-open]:ring-primary/20"
 					{...listeners}
 				>
 					<span className="flex min-w-0 items-center gap-2.5">

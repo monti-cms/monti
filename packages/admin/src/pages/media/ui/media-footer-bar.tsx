@@ -1,8 +1,9 @@
-import { BulkActionBar, Button, Icon, Menu, MenuItem, PageFooter } from "@monti-cms/ui";
-import { ChevronDown, ChevronLeft, ChevronRight, Trash2 } from "lucide-react";
+import { BulkActionBar, Button, Icon } from "@monti-cms/ui";
+import { Trash2 } from "lucide-react";
 import type { Folder } from "../../../data/types.ts";
 import { BulkMoveFolderMenu } from "../../../entities/folder/ui/folder-dialogs.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { PaginationFooter } from "../../../shared/ui/pagination-footer.tsx";
 import { MEDIA_PAGE_SIZES, type MediaPageSize } from "../model/media-model.ts";
 
 export interface MediaFooterBarProps {
@@ -16,7 +17,7 @@ export interface MediaFooterBarProps {
 	onPageSizeChange: (nextSize: MediaPageSize) => void;
 }
 
-/** 미디어 바닥글: 현재 범위 · 페이지 크기 선택 · 페이지 이동. */
+/** 미디어 바닥글: 공용 `PaginationFooter`에 미디어 범위·페이지 크기를 연결한다. */
 export function MediaFooterBar({
 	from,
 	to,
@@ -29,55 +30,18 @@ export function MediaFooterBar({
 }: MediaFooterBarProps) {
 	const m = useMessages();
 	return (
-		<PageFooter
-			start={
-				<>
-					<span className="min-w-28 tabular-nums">{m.media.range(from, to, total)}</span>
-					<Menu
-						trigger={
-							<Button variant="secondary" size="xs" aria-label={m.media.pageSize}>
-								<span>{m.media.perPage(pageSize)}</span>
-								<Icon icon={ChevronDown} size="sm" />
-							</Button>
-						}
-					>
-						{MEDIA_PAGE_SIZES.map((size) => (
-							<MenuItem key={size} onClick={() => onPageSizeChange(size)}>
-								{m.media.perPage(size)}
-							</MenuItem>
-						))}
-					</Menu>
-				</>
-			}
-			end={
-				totalPages > 1 ? (
-					<div className="flex items-center gap-1 tabular-nums">
-						<Button
-							variant="quiet"
-							size="xs"
-							iconOnly
-							disabled={page <= 1}
-							aria-label={m.list.previous}
-							onClick={() => onPageChange(page - 1)}
-						>
-							<Icon icon={ChevronLeft} size="sm" />
-						</Button>
-						<span className="min-w-14 text-center tabular-nums">
-							{page} / {totalPages}
-						</span>
-						<Button
-							variant="quiet"
-							size="xs"
-							iconOnly
-							disabled={page >= totalPages}
-							aria-label={m.list.next}
-							onClick={() => onPageChange(page + 1)}
-						>
-							<Icon icon={ChevronRight} size="sm" />
-						</Button>
-					</div>
-				) : undefined
-			}
+		<PaginationFooter
+			rangeLabel={m.media.range(from, to, total)}
+			pageSize={pageSize}
+			pageSizes={MEDIA_PAGE_SIZES}
+			pageSizeAriaLabel={m.media.pageSize}
+			formatPerPage={m.media.perPage}
+			page={page}
+			totalPages={totalPages}
+			previousLabel={m.list.previous}
+			nextLabel={m.list.next}
+			onPageChange={onPageChange}
+			onPageSizeChange={onPageSizeChange}
 		/>
 	);
 }

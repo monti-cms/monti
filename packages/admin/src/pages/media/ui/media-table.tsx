@@ -4,9 +4,8 @@ import {
 	ContextMenu,
 	ContextMenuItem,
 	Icon,
-	Menu,
-	MenuItem,
-	MenuSeparator,
+	Popover,
+	PopoverItem,
 	Table,
 	TableBody,
 	TableCell,
@@ -14,11 +13,34 @@ import {
 	TableHeader,
 	TableRow,
 } from "@monti-cms/ui";
-import { File as FileIcon, Film, FolderInput, FolderPlus, MoreHorizontal, Music, Trash2 } from "lucide-react";
+import { Check, ChevronDown, File as FileIcon, Film, FolderPlus, Music } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import type { Folder, MediaItem } from "../../../data/types.ts";
+import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
+import {
+	type FolderTableColumnSlot,
+	ParentFolderRow,
+	SharedFolderTableRow,
+} from "../../../entities/folder/ui/folder-table-rows.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { formatBytes, mediaKindLabel } from "../model/media-model.ts";
-import { type MediaFolderActions, MediaFolderShelf } from "./media-folder-shelf.tsx";
+import { type ActiveFilterChip, DataTableActiveFilters } from "../../../shared/ui/data-table.tsx";
+import { formatBytes, type MediaKind, type MediaOrder, type MediaSort, mediaKindLabel } from "../model/media-model.ts";
+import {
+	MEDIA_KIND_OPTIONS,
+	type MediaFileMenuActions,
+	MediaFileMenuItems,
+	MediaFileMoreMenu,
+	MediaSortColumnButton,
+	mediaFolderHref,
+	mediaKindOptionLabel,
+} from "./media-menus.tsx";
+
+const MEDIA_TABLE_COLUMNS: readonly FolderTableColumnSlot[] = [
+	{ key: "filename", grow: true },
+	{ key: "kind" },
+	{ key: "size" },
+	{ key: "created_at" },
+];
 
 export interface MediaTableProps {
 	inSubfolder: boolean;
@@ -27,13 +49,18 @@ export interface MediaTableProps {
 	items: readonly MediaItem[];
 	activeFileId?: string;
 	selectedIds: ReadonlySet<string>;
-	folderActions: MediaFolderActions;
+	kind: MediaKind | "all";
+	sort: MediaSort;
+	order: MediaOrder;
+	transitioning?: boolean;
+	emptyState?: ReactNode;
+	folderActions: FolderMenuActions & { onOpenParent: (folderId: string | null) => void };
+	fileActions: MediaFileMenuActions;
 	onCreateFolder: () => void;
-	onOpenFile: (id: string) => void;
+	onSelectKind: (kind: MediaKind | "all") => void;
+	onSelectSort: (sort: MediaSort, order: MediaOrder) => void;
 	onToggleSelect: (id: string, checked: boolean) => void;
 	onToggleSelectAll: (checked: boolean) => void;
-	onMoveFile: (item: MediaItem) => void;
-	onTrashFile: (item: MediaItem) => void;
 }
 
 function rowIconOf(mimeType: string) {
@@ -42,7 +69,7 @@ function rowIconOf(mimeType: string) {
 	return FileIcon;
 }
 
-/** 미디어 목록(표) 보기: 1쪽 폴더 선반 + 파일 표(체크박스 · 이름 · 종류 · 크기 · 올린 날 · 더보기). */
+/** 미디어 목록(표) 보기: 표 상단 폴더 행 + 열 헤더 종류 필터·정렬 + 파일 행 우클릭/더보기 메뉴 통일. */
 export function MediaTable({
 	inSubfolder,
 	parentFolderId,
@@ -50,120 +77,211 @@ export function MediaTable({
 	items,
 	activeFileId,
 	selectedIds,
+	kind,
+	sort,
+	order,
+	transitioning = false,
+	emptyState,
 	folderActions,
+	fileActions,
 	onCreateFolder,
-	onOpenFile,
+	onSelectKind,
+	onSelectSort,
 	onToggleSelect,
 	onToggleSelectAll,
-	onMoveFile,
-	onTrashFile,
 }: MediaTableProps) {
 	const m = useMessages();
+	const [kindOpen, setKindOpen] = useState(false);
+
 	const selectedCount = items.filter((item) => selectedIds.has(item.id)).length;
 	const allChecked = items.length > 0 && selectedCount === items.length;
 	const someChecked = selectedCount > 0 && selectedCount < items.length;
 
+	const toggleSort = (target: MediaSort, defaultOrder: MediaOrder) => {
+		onSelectSort(target, sort === target ? (order === "asc" ? "desc" : "asc") : defaultOrder);
+	};
+
+	const activeChips: ActiveFilterChip[] =
+		kind !== "all"
+			? [
+					{
+						id: "kind",
+						label: m.media.kindFilter,
+						value: mediaKindOptionLabel(m, kind),
+						removeLabel: m.list.filterRemove(m.media.kindFilter),
+						onRemove: () => onSelectKind("all"),
+					},
+				]
+			: [];
+
 	return (
 		<ContextMenu
 			trigger={
-				<div data-slot="media-list-canvas" className="flex min-h-60 flex-1 flex-col gap-4 pt-1">
-					<MediaFolderShelf
-						inSubfolder={inSubfolder}
-						parentFolderId={parentFolderId}
-						folders={folders}
-						actions={folderActions}
+				<div data-slot="media-list-canvas" className="flex min-h-60 flex-1 flex-col pt-1">
+					<DataTableActiveFilters
+						chips={activeChips}
+						clearAllLabel={m.list.filterClear}
+						onClearAll={() => onSelectKind("all")}
 					/>
-
-					<Table>
-						<TableHeader>
-							<TableRow>
-								<TableHead compact>
-									<Checkbox
-										checked={allChecked}
-										indeterminate={someChecked}
-										aria-label={m.media.selectAll}
-										onCheckedChange={(checked) => onToggleSelectAll(Boolean(checked))}
+					<div className={transitioning ? "pointer-events-none opacity-60 transition-opacity" : undefined}>
+						<Table>
+							<TableHeader>
+								<TableRow>
+									<TableHead compact>
+										<Checkbox
+											checked={allChecked}
+											indeterminate={someChecked}
+											aria-label={m.media.selectAll}
+											onCheckedChange={(checked) => onToggleSelectAll(Boolean(checked))}
+										/>
+									</TableHead>
+									<TableHead grow>
+										<MediaSortColumnButton
+											label={m.media.name}
+											active={sort === "filename"}
+											order={order}
+											onClick={() => toggleSort("filename", "asc")}
+										/>
+									</TableHead>
+									<TableHead>
+										<Popover
+											open={kindOpen}
+											onOpenChange={setKindOpen}
+											align="start"
+											trigger={
+												<Button variant="quiet" size="xs" aria-label={m.media.kindFilter}>
+													<span className={kind !== "all" ? "font-semibold text-primary" : undefined}>
+														{m.media.type}
+													</span>
+													<Icon icon={ChevronDown} size="sm" />
+												</Button>
+											}
+										>
+											<div className="flex min-w-36 flex-col gap-0.5">
+												{MEDIA_KIND_OPTIONS.map((option) => (
+													<PopoverItem
+														key={option}
+														selected={kind === option}
+														onClick={() => {
+															onSelectKind(option);
+															setKindOpen(false);
+														}}
+													>
+														<span className="flex-1">{mediaKindOptionLabel(m, option)}</span>
+														<span className="inline-flex w-4 shrink-0 justify-end">
+															{kind === option ? <Icon icon={Check} size="sm" /> : null}
+														</span>
+													</PopoverItem>
+												))}
+											</div>
+										</Popover>
+									</TableHead>
+									<TableHead align="end">
+										<MediaSortColumnButton
+											label={m.media.size}
+											active={sort === "size"}
+											order={order}
+											onClick={() => toggleSort("size", "desc")}
+										/>
+									</TableHead>
+									<TableHead align="end">
+										<MediaSortColumnButton
+											label={m.media.created}
+											active={sort === "created_at"}
+											order={order}
+											onClick={() => toggleSort("created_at", "desc")}
+										/>
+									</TableHead>
+									<TableHead compact />
+								</TableRow>
+							</TableHeader>
+							<TableBody>
+								{inSubfolder ? (
+									<ParentFolderRow
+										href={mediaFolderHref(parentFolderId)}
+										parentFolderId={parentFolderId}
+										columns={MEDIA_TABLE_COLUMNS}
+										nameColIndex={0}
+										onOpenFolder={folderActions.onOpenParent}
 									/>
-								</TableHead>
-								<TableHead grow>{m.media.name}</TableHead>
-								<TableHead>{m.media.type}</TableHead>
-								<TableHead align="end">{m.media.size}</TableHead>
-								<TableHead align="end">{m.media.created}</TableHead>
-								<TableHead compact />
-							</TableRow>
-						</TableHeader>
-						<TableBody>
-							{items.map((item) => {
-								const selected = selectedIds.has(item.id);
-								const active = activeFileId === item.id;
-								const isImage = item.mime_type.startsWith("image/");
-								const FallbackIcon = rowIconOf(item.mime_type);
-								return (
-									<TableRow key={item.id} selected={selected || active} interactive onClick={() => onOpenFile(item.id)}>
-										<TableCell compact onClick={(event) => event.stopPropagation()}>
-											<Checkbox
-												checked={selected}
-												aria-label={m.media.select(item.filename)}
-												onCheckedChange={(checked) => onToggleSelect(item.id, Boolean(checked))}
-											/>
-										</TableCell>
-										<TableCell grow>
-											<span className="flex min-w-0 items-center gap-2.5">
-												<span className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md bg-fill text-muted">
-													{isImage ? (
-														<img src={item.url} alt="" className="h-full w-full object-cover" />
-													) : (
-														<Icon icon={FallbackIcon} size="sm" />
-													)}
-												</span>
-												<a
-													href={`#/media?file=${encodeURIComponent(item.id)}`}
-													onClick={(event) => {
-														event.preventDefault();
-														event.stopPropagation();
-														onOpenFile(item.id);
-													}}
-													title={item.filename}
-													className="inline-flex min-h-6 min-w-0 items-center truncate rounded-sm font-semibold text-ink no-underline outline-none hover:underline focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+								) : null}
+								{folders.map((folder) => (
+									<SharedFolderTableRow
+										key={folder.id}
+										folder={folder}
+										href={mediaFolderHref(folder.id)}
+										columns={MEDIA_TABLE_COLUMNS}
+										nameColIndex={0}
+										actions={folderActions}
+									/>
+								))}
+								{items.map((item) => {
+									const selected = selectedIds.has(item.id);
+									const active = activeFileId === item.id;
+									const isImage = item.mime_type.startsWith("image/");
+									const FallbackIcon = rowIconOf(item.mime_type);
+									return (
+										<ContextMenu
+											key={item.id}
+											trigger={
+												<TableRow
+													selected={selected || active}
+													interactive
+													onClick={() => fileActions.onOpenFile(item.id)}
 												>
-													{item.filename}
-												</a>
-											</span>
-										</TableCell>
-										<TableCell>
-											<span className="text-label">{mediaKindLabel(item.mime_type)}</span>
-										</TableCell>
-										<TableCell align="end">
-											<span className="text-muted tabular-nums">{formatBytes(item.size)}</span>
-										</TableCell>
-										<TableCell align="end">
-											<span className="text-muted tabular-nums">{m.format.date(item.created_at)}</span>
-										</TableCell>
-										<TableCell compact onClick={(event) => event.stopPropagation()}>
-											<Menu
-												align="end"
-												trigger={
-													<Button variant="quiet" size="xs" iconOnly aria-label={`${item.filename} ${m.list.more}`}>
-														<Icon icon={MoreHorizontal} size="sm" />
-													</Button>
-												}
-											>
-												<MenuItem onClick={() => onMoveFile(item)}>
-													<Icon icon={FolderInput} size="sm" />
-													<span>{m.list.bulk.move}</span>
-												</MenuItem>
-												<MenuSeparator />
-												<MenuItem danger onClick={() => onTrashFile(item)}>
-													<Icon icon={Trash2} size="sm" />
-													<span>{m.media.remove}</span>
-												</MenuItem>
-											</Menu>
-										</TableCell>
-									</TableRow>
-								);
-							})}
-						</TableBody>
-					</Table>
+													<TableCell compact onClick={(event) => event.stopPropagation()}>
+														<Checkbox
+															checked={selected}
+															aria-label={m.media.select(item.filename)}
+															onCheckedChange={(checked) => onToggleSelect(item.id, Boolean(checked))}
+														/>
+													</TableCell>
+													<TableCell grow>
+														<span className="flex min-w-0 items-center gap-2.5">
+															<span className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md bg-fill text-muted">
+																{isImage ? (
+																	<img src={item.url} alt="" className="h-full w-full object-cover" />
+																) : (
+																	<Icon icon={FallbackIcon} size="sm" />
+																)}
+															</span>
+															<a
+																href={`#/media?file=${encodeURIComponent(item.id)}`}
+																onClick={(event) => {
+																	event.preventDefault();
+																	event.stopPropagation();
+																	fileActions.onOpenFile(item.id);
+																}}
+																title={item.filename}
+																className="inline-flex min-h-6 min-w-0 items-center truncate rounded-sm font-semibold text-ink no-underline outline-none hover:underline focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+															>
+																{item.filename}
+															</a>
+														</span>
+													</TableCell>
+													<TableCell>
+														<span className="text-label">{mediaKindLabel(item.mime_type)}</span>
+													</TableCell>
+													<TableCell align="end">
+														<span className="text-muted tabular-nums">{formatBytes(item.size)}</span>
+													</TableCell>
+													<TableCell align="end">
+														<span className="text-muted tabular-nums">{m.format.date(item.created_at)}</span>
+													</TableCell>
+													<TableCell compact align="end" onClick={(event) => event.stopPropagation()}>
+														<MediaFileMoreMenu item={item} actions={fileActions} />
+													</TableCell>
+												</TableRow>
+											}
+										>
+											<MediaFileMenuItems item={item} kind="context" actions={fileActions} />
+										</ContextMenu>
+									);
+								})}
+							</TableBody>
+						</Table>
+					</div>
+					{emptyState}
 				</div>
 			}
 		>
