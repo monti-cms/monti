@@ -1,7 +1,7 @@
 import { type ComponentProps, type DragEvent, type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
 
-// shadcn/ui(base-nova) table. 얇은 행 구분선 · 줄무늬 · 호버 채움 · 고른 줄 채움(row-* 토큰).
+// shadcn/ui(base-nova) table. 줄 구분선 없이 줄무늬 · 호버 채움 · 고른 줄 채움(row-* 토큰)으로 줄을 나눈다.
 // `layout="fixed"`와 `TableHead`의 `widthPercent` · `onResize` · `reorderable`로 전체 폭 100%를 유지한 채 인접 열 폭과 열 순서를 조절한다.
 
 type Locked<T extends keyof React.JSX.IntrinsicElements> = Omit<ComponentProps<T>, "className" | "style">;
@@ -45,7 +45,7 @@ export function TableBody(props: Locked<"tbody">) {
 	return (
 		<tbody
 			data-slot="table-body"
-			className="transition-opacity duration-150 aria-busy:opacity-60 [&>tr:not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):hover>td]:bg-row-hover [&>tr:nth-child(even):not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):not(:hover)>td]:bg-row-stripe [&>tr[data-drop-target]>td]:border-row-selected [&>tr[data-drop-target]>td]:bg-row-selected [&>tr[data-popup-open]>td]:bg-row-hover [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:border-row-selected [&>tr[data-state=selected]>td]:bg-row-selected"
+			className="transition-opacity duration-150 aria-busy:opacity-60 [&>tr:not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):hover>td]:bg-row-hover [&>tr:nth-child(even):not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):not(:hover)>td]:bg-row-stripe [&>tr[data-drop-target]>td]:bg-row-selected [&>tr[data-popup-open]>td]:bg-row-hover [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:bg-row-selected"
 			{...props}
 		/>
 	);
@@ -72,7 +72,7 @@ export interface TableRowProps extends Locked<"tr"> {
 	interactive?: boolean;
 }
 
-/** 표의 한 줄. 얇은 구분선과 줄무늬 · 호버 · 고른 줄 채움으로 구분한다. */
+/** 표의 한 줄. 구분선 없이 줄무늬 · 호버 · 고른 줄 채움으로 구분한다. */
 export function TableRow({ selected, dropTarget, dragging, interactive, ...props }: TableRowProps) {
 	return (
 		<tr
@@ -281,7 +281,7 @@ export function TableCell({ align, compact, grow, ...props }: TableCellProps) {
 			data-slot="table-cell"
 			className={cn(
 				cell({ align, compact, grow }),
-				"h-10 border-line-soft border-b transition-colors first:rounded-s-control last:rounded-e-control",
+				"h-10 transition-colors first:rounded-s-control last:rounded-e-control",
 				!compact && "in-data-[layout=fixed]:truncate",
 				grow && "truncate",
 			)}

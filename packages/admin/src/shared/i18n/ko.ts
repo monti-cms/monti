@@ -1046,7 +1046,7 @@ export const ko: Messages = {
 		newChat: "새 대화",
 		close: "닫기",
 		input: "메시지",
-		placeholder: "monti에게 부탁하기",
+		placeholder: "부탁하기",
 		send: "보내기",
 		stop: "멈추기",
 		thinking: "생각하는 중",

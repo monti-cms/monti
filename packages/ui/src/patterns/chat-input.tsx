@@ -12,7 +12,7 @@ const GROUP_RING =
 
 /** 칸 안의 둥근 버튼. 고리 대신 바탕으로 초점을 알린다. */
 const GROUP_BUTTON =
-	"inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none transition-colors disabled:pointer-events-none disabled:opacity-40";
+	"inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none transition-colors disabled:pointer-events-none disabled:opacity-40";
 
 export interface ChatInputProps {
 	/** 바깥에서 글을 쥘 때. 없으면 칸이 스스로 쥐고, 보낸 뒤 비운다. */
@@ -32,8 +32,10 @@ export interface ChatInputProps {
 	label?: string;
 	/** 글 칸 위에 서는 붙인 파일들(`ChatAttachment`). */
 	attachments?: ReactNode;
-	/** 아래 줄 왼쪽 칸: 모델 고르기 · 글 붙이기 같은 버튼. */
+	/** 아래 줄 왼쪽 칸: 글 붙이기 같은 버튼. */
 	toolbar?: ReactNode;
+	/** 보내기 버튼 바로 왼쪽: 모델 고르기 칩. */
+	model?: ReactNode;
 	/** 지금 보고 있는 것(열린 글의 제목이나 맥락 칩). 글 칸 위에 서서 무엇을 두고 묻는지 알린다. */
 	context?: ReactNode;
 	disabled?: boolean;
@@ -53,10 +55,11 @@ export function ChatInput({
 	streaming = false,
 	allowQueue = false,
 	onStop,
-	placeholder = "monti에게 부탁하기",
+	placeholder = "부탁하기",
 	label = "메시지",
 	attachments,
 	toolbar,
+	model,
 	context,
 	disabled = false,
 	submitLabel = "보내기",
@@ -141,6 +144,7 @@ export function ChatInput({
 					<div data-slot="chat-input-toolbar" className="flex min-w-0 flex-1 items-center gap-1">
 						{toolbar}
 					</div>
+					{model}
 					{streaming ? (
 						<div className="flex items-center gap-1.5">
 							{allowQueue && !empty && !disabled ? (
@@ -150,7 +154,7 @@ export function ChatInput({
 									aria-label={submitLabel}
 									className={`${GROUP_BUTTON} bg-primary text-on-primary hover:bg-primary-hover focus-visible:bg-primary-hover`}
 								>
-									<Icon icon={ArrowUp} size="sm" />
+									<Icon icon={ArrowUp} />
 								</button>
 							) : null}
 							<button
@@ -160,7 +164,7 @@ export function ChatInput({
 								onClick={onStop}
 								className={`${GROUP_BUTTON} bg-ink text-block hover:opacity-85 focus-visible:opacity-85`}
 							>
-								<Square className="size-2.5 fill-current" aria-hidden="true" />
+								<Square className="size-6 fill-current" aria-hidden="true" />
 							</button>
 						</div>
 					) : (
@@ -171,7 +175,7 @@ export function ChatInput({
 							disabled={empty || disabled}
 							className={`${GROUP_BUTTON} bg-primary text-on-primary hover:bg-primary-hover focus-visible:bg-primary-hover`}
 						>
-							<Icon icon={ArrowUp} size="sm" />
+							<Icon icon={ArrowUp} />
 						</button>
 					)}
 				</div>

@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { History, Image } from "lucide-react";
 import { fn } from "storybook/test";
-import { MontiEyes } from "../foundation.ts";
 import { DemoConversation } from "../stories/demo.tsx";
 import { ChatAttachment, ChatItem, ChatMarker, ChatMessage, ChatThread } from "./chat-thread.tsx";
 
@@ -13,14 +12,9 @@ const meta = {
 	args: {
 		from: "user",
 		children: "요약을 두 문장으로 줄여 줘.",
-		header: undefined,
-		footer: undefined,
 	},
 	argTypes: {
 		from: { control: "inline-radio", options: ["user", "assistant"] },
-		header: { control: "text" },
-		footer: { control: "text" },
-		avatar: { control: false },
 	},
 	decorators: [
 		(Story) => (
@@ -34,13 +28,12 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const User: Story = { name: "사람의 글", args: { footer: "오후 3:41" } };
+export const User: Story = { name: "사람의 글" };
 
 export const Assistant: Story = {
 	name: "AI의 답",
 	args: {
 		from: "assistant",
-		avatar: <MontiEyes size="sm" />,
 		children: "요약을 «관리 화면에서 API 키를 넣는 길을 안내한다. 키는 한 번만 보인다.»로 줄였어요.",
 	},
 };

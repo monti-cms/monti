@@ -521,7 +521,7 @@ export const en: Messages = {
 		newChat: "New chat",
 		close: "Close",
 		input: "Message",
-		placeholder: "Ask monti",
+		placeholder: "Ask",
 		send: "Send",
 		stop: "Stop",
 		thinking: "Thinking",

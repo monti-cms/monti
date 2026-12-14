@@ -18,7 +18,6 @@ import {
 	Plus,
 	Search,
 	SlidersHorizontal,
-	SquarePen,
 	X,
 } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
@@ -322,11 +321,8 @@ function DemoAiPanel({ onClose }: { onClose: () => void }) {
 			onClose={onClose}
 			onExpand={() => {}}
 			thinking
-			headerActions={
-				<Button variant="quiet" size="sm" iconOnly aria-label="새 대화">
-					<Icon icon={SquarePen} />
-				</Button>
-			}
+			onHistory={() => {}}
+			onNewChat={() => {}}
 			footer={
 				<ChatInput
 					onSubmit={() => {}}
@@ -334,6 +330,12 @@ function DemoAiPanel({ onClose }: { onClose: () => void }) {
 					toolbar={
 						<Button variant="quiet" size="sm" iconOnly aria-label="파일 붙이기">
 							<Icon icon={Paperclip} />
+						</Button>
+					}
+					model={
+						<Button variant="quiet" size="sm">
+							Sonnet 5.5
+							<Icon icon={ChevronDown} size="sm" />
 						</Button>
 					}
 				/>
@@ -1062,7 +1064,6 @@ function AgentScreen() {
 					</div>
 					<div className="w-full">
 						<ChatInput
-							placeholder="Monti에게 부탁하기"
 							onSubmit={() => {}}
 							toolbar={
 								<Button variant="quiet" size="sm" iconOnly aria-label="파일 붙이기">

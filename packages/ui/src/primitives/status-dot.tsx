@@ -52,13 +52,13 @@ function StatusGlyph({ status }: { status: StatusDotValue }) {
 	);
 }
 
-/** 글의 발행 상태를 점과 글자 색으로 알린다. 발행됨(초록) · 바뀜(주황) · 초안(빈 원) · 미번역(가로선). */
+/** 글의 발행 상태를 점 모양과 색으로 알린다(글자는 회색). 발행됨(초록 점) · 바뀜(주황 점) · 초안(빈 원) · 미번역(가로선). */
 export function StatusDot({ status, label = EXTENDED_LABELS[status] }: StatusDotProps) {
 	return (
 		<span
 			data-slot="status"
 			data-status={status}
-			className="inline-flex h-5 items-center gap-1.5 rounded-mark ps-2 pe-2.5 font-semibold text-type-label data-[status=changed]:text-status-changed data-[status=draft]:text-ink-soft data-[status=published]:text-status-published data-[status=untranslated]:text-ink-soft"
+			className="inline-flex h-5 items-center gap-1.5 rounded-mark ps-2 pe-2.5 text-ink-soft text-type-label data-[status=changed]:[&>svg]:text-status-changed data-[status=published]:[&>svg]:text-status-published"
 		>
 			<StatusGlyph status={status} />
 			{label}

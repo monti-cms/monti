@@ -83,73 +83,42 @@ export function ChatItem({ messageId, scrollAnchor = false, children }: ChatItem
 
 export interface ChatMessageProps {
 	/**
-	 * 누구의 글인지(AI SDK 메시지의 `role`을 그대로 넘긴다). `user`는 오른쪽 뒤집힌 판(inverse) 말풍선, `assistant`는 왼쪽에 바탕 없이 선다.
+	 * 누구의 글인지(AI SDK 메시지의 `role`을 그대로 넘긴다). `user`는 오른쪽 뒤집힌 판(inverse) 말풍선, `assistant`는 왼쪽 흰 말풍선.
 	 * ARIA의 `role`과 헷갈리지 않게 AI Elements처럼 `from`이라 부른다.
 	 */
 	from: "user" | "assistant";
-	/** 글 앞 얼굴(`<MontiEyes size="sm" />`). */
-	avatar?: ReactNode;
-	/** 글 위 작은 줄(보낸 이 · 모델 이름). */
-	header?: ReactNode;
-	/** 글 아래 작은 줄(시각 · 복사 같은 버튼). */
-	footer?: ReactNode;
+	/** 말풍선 아래 칸: AI가 한 일(Trace) · 코드(CodeBlock) · 승인 요청(ToolApprovalCard). */
+	after?: ReactNode;
 	children: ReactNode;
 }
 
 /**
- * 대화 글 한 편. 사람의 글은 뒤집힌 판(inverse) 말풍선으로 오른쪽에, AI의 답은 패널 면 위에 바탕 없이 왼쪽에 선다.
- * 답 안에는 글과 함께 Trace(한 일) · CodeBlock(코드) · ToolApprovalCard(승인 요청)를 둘 수 있다.
+ * 대화 글 한 편. 얼굴 · 이름 없이 말풍선만 선다. 사람의 글은 뒤집힌 판(inverse) 말풍선으로 오른쪽에,
+ * AI의 답은 흰 말풍선으로 왼쪽에 서고, 그 아래에 한 일 · 승인 요청이 이어진다.
  */
-export function ChatMessage({ from, avatar, header, footer, children }: ChatMessageProps) {
+export function ChatMessage({ from, after, children }: ChatMessageProps) {
 	const align = from === "user" ? "end" : "start";
-	const variant = from === "user" ? "default" : "ghost";
 	return (
 		<div
 			data-slot="message"
 			data-align={align}
 			data-from={from}
-			className="group/message relative flex w-full min-w-0 gap-2 text-ink text-type-body data-[align=end]:flex-row-reverse"
+			className="group/message flex w-full min-w-0 flex-col gap-2.5 text-ink text-type-body data-[align=end]:items-end"
 		>
-			{avatar ? (
-				<div data-slot="message-avatar" className="flex w-fit shrink-0 items-start justify-center self-start pt-0.5">
-					{avatar}
+			<div
+				data-slot="bubble"
+				data-align={align}
+				data-monti-inverse={from === "user" ? "" : undefined}
+				data-monti-surface={from === "user" ? undefined : "block"}
+				className="wrap-break-word flex w-fit min-w-0 max-w-[80%] flex-col gap-3 overflow-hidden rounded-block bg-block px-3.5 py-2 leading-relaxed"
+			>
+				{children}
+			</div>
+			{after ? (
+				<div data-slot="message-after" className="flex w-full min-w-0 flex-col gap-2.5">
+					{after}
 				</div>
 			) : null}
-			<div
-				data-slot="message-content"
-				className="wrap-break-word flex w-full min-w-0 flex-col gap-2.5 group-data-[align=end]/message:*:data-slot:self-end"
-			>
-				{header ? (
-					<div
-						data-slot="message-header"
-						className="flex min-w-0 max-w-full items-center font-medium text-ink-soft text-type-caption"
-					>
-						{header}
-					</div>
-				) : null}
-				<div
-					data-slot="bubble"
-					data-variant={variant}
-					data-align={align}
-					className="group/bubble relative flex w-fit min-w-0 max-w-[80%] flex-col gap-1 data-[variant=ghost]:w-full data-[variant=ghost]:max-w-full data-[align=end]:self-end"
-				>
-					<div
-						data-slot="bubble-content"
-						data-monti-inverse={variant === "default" ? "" : undefined}
-						className="wrap-break-word flex w-fit min-w-0 max-w-full flex-col gap-3 leading-relaxed group-data-[variant=ghost]/bubble:w-full group-data-[variant=default]/bubble:self-end group-data-[variant=default]/bubble:overflow-hidden group-data-[variant=default]/bubble:rounded-block group-data-[variant=default]/bubble:px-3.5 group-data-[variant=default]/bubble:py-2"
-					>
-						{children}
-					</div>
-				</div>
-				{footer ? (
-					<div
-						data-slot="message-footer"
-						className="flex min-w-0 max-w-full items-center gap-1 text-ink-soft text-type-caption group-data-[align=end]/message:justify-end"
-					>
-						{footer}
-					</div>
-				) : null}
-			</div>
 		</div>
 	);
 }

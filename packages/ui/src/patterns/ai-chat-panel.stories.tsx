@@ -1,7 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { SquarePen } from "lucide-react";
 import { expect, fn } from "storybook/test";
-import { Button, Icon } from "../foundation.ts";
 import { DemoConversation } from "../stories/demo.tsx";
 import { AiChatPanel } from "./ai-chat-panel.tsx";
 import { ChatInput } from "./chat-input.tsx";
@@ -16,18 +14,14 @@ const meta = {
 		onClose: fn(),
 		empty: false,
 		thinking: false,
-		thinkingLabel: "생각하는 중",
+		onHistory: fn(),
+		onNewChat: fn(),
+		onExpand: fn(),
 		emptyTitle: "무엇을 도와드릴까요?",
 		emptyDescription: "지금 열린 글을 읽고 고치거나, 새 글의 초안을 써요.",
-		headerActions: (
-			<Button variant="quiet" size="sm" iconOnly aria-label="새 대화">
-				<Icon icon={SquarePen} />
-			</Button>
-		),
 		footer: <ChatInput onSubmit={fn()} />,
 	},
 	argTypes: {
-		headerActions: { control: false },
 		footer: { control: false },
 		children: { control: false },
 		suggestions: { control: false },
@@ -67,5 +61,7 @@ export const Conversation: Story = {
 		const heading = canvas.getByRole("heading", { level: 2 });
 		await expect(heading).toHaveTextContent("요약 두 문장으로 줄이기");
 		await expect(heading.querySelector("svg, img")).toBeNull();
+		const names = canvas.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+		await expect(names.slice(0, 4)).toEqual(["지난 대화", "새 대화", "크게 보기", "닫기"]);
 	},
 };

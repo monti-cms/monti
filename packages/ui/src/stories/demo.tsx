@@ -106,46 +106,52 @@ export function DemoConversation() {
 				<ChatMessage from="user">요약을 두 문장으로 줄이고, 태그에 '보안'을 더해 줘.</ChatMessage>
 			</ChatItem>
 			<ChatItem messageId="m2">
-				<ChatMessage from="assistant">
-					<Trace>
-						<TraceLine>
-							<TraceIcon>
-								<BookOpen />
-							</TraceIcon>
-							<TraceTitle>글 'API 키 넣기' 읽음</TraceTitle>
-							<TraceDescription>1.2초</TraceDescription>
-						</TraceLine>
-						<TraceCollapsible>
-							<TraceCollapsibleTrigger>
+				<ChatMessage
+					from="assistant"
+					after={
+						<>
+							<Trace>
 								<TraceLine>
 									<TraceIcon>
-										<Search />
+										<BookOpen />
 									</TraceIcon>
-									<TraceTitle>'보안' 태그 찾음</TraceTitle>
-									<TraceDescription>2건</TraceDescription>
+									<TraceTitle>글 'API 키 넣기' 읽음</TraceTitle>
+									<TraceDescription>1.2초</TraceDescription>
 								</TraceLine>
-							</TraceCollapsibleTrigger>
-							<TraceCollapsibleContent>
-								<CodeBlock size="sm">
-									<CodeBlockContent wrap maxHeight="sm">
-										{'tags_search({ query: "보안" })\n→ 보안 (12편), 보안 점검 (3편)'}
-									</CodeBlockContent>
-								</CodeBlock>
-							</TraceCollapsibleContent>
-						</TraceCollapsible>
-					</Trace>
-					<p className="m-0">요약은 편집기 여백에 제안해 두었어요. 태그는 아래에서 승인해 주세요.</p>
-					<ToolApprovalCard
-						items={[
-							{
-								id: "t1",
-								title: "'API 키 넣기'에 태그 '보안' 더하기",
-								summary: "entries_update · 태그",
-							},
-						]}
-						onApprove={() => {}}
-						onReject={() => {}}
-					/>
+								<TraceCollapsible>
+									<TraceCollapsibleTrigger>
+										<TraceLine>
+											<TraceIcon>
+												<Search />
+											</TraceIcon>
+											<TraceTitle>'보안' 태그 찾음</TraceTitle>
+											<TraceDescription>2건</TraceDescription>
+										</TraceLine>
+									</TraceCollapsibleTrigger>
+									<TraceCollapsibleContent>
+										<CodeBlock size="sm">
+											<CodeBlockContent wrap maxHeight="sm">
+												{'tags_search({ query: "보안" })\n→ 보안 (12편), 보안 점검 (3편)'}
+											</CodeBlockContent>
+										</CodeBlock>
+									</TraceCollapsibleContent>
+								</TraceCollapsible>
+							</Trace>
+							<ToolApprovalCard
+								items={[
+									{
+										id: "t1",
+										title: "'API 키 넣기'에 태그 '보안' 더하기",
+										summary: "entries_update · 태그",
+									},
+								]}
+								onApprove={() => {}}
+								onReject={() => {}}
+							/>
+						</>
+					}
+				>
+					요약은 편집기 여백에 제안해 두었어요. 태그는 아래에서 승인해 주세요.
 				</ChatMessage>
 			</ChatItem>
 		</>
