@@ -214,7 +214,11 @@ function checkOverflowAndSpacing(
 			parsePx(style.marginBottom),
 			parsePx(style.marginLeft),
 		].filter((v) => v >= minChecked);
-		const badSpacing = spacings.find((v) => Math.abs(v - Math.round(v / effectiveBase) * effectiveBase) > 0.25);
+		// 부품 안 1px 테두리: 칸은 테두리 + 여백이 눈에 보이는 간격이다(태그 칸 1 + 5 = 6). 그래서 부품 안에서는 여백에
+		// 자기 테두리(없으면 가장 가까운 부품 상자의 테두리)를 더한 값이 그리드에 맞아도 통과시킨다. 테두리 없는 부품에는 적용되지 않는다.
+		const border = insideUiSlot ? slotBorderWidth(el, style) : 0;
+		const onGrid = (v: number) => Math.abs(v - Math.round(v / effectiveBase) * effectiveBase) <= 0.25;
+		const badSpacing = spacings.find((v) => !onGrid(v) && !(border > 0 && onGrid(v + border)));
 		if (badSpacing !== undefined) {
 			issues.push({
 				type: "off-grid-spacing",
@@ -223,6 +227,14 @@ function checkOverflowAndSpacing(
 			});
 		}
 	}
+}
+
+/** 요소 자신의 테두리 두께, 없으면 가장 가까운 `[data-slot]` 상자의 테두리 두께(왼쪽 기준)를 돌려준다. */
+function slotBorderWidth(el: HTMLElement, style: CSSStyleDeclaration): number {
+	const own = parsePx(style.borderLeftWidth);
+	if (own > 0) return own;
+	const slot = el.parentElement?.closest<HTMLElement>("[data-slot]");
+	return slot ? parsePx(getComputedStyle(slot).borderLeftWidth) : 0;
 }
 
 /** 요소 자체 크기, `::after`/`::before` 확장 히트 영역, `[data-slot="touch-target"]` 중 가장 큰 클릭 영역을 구한다. */

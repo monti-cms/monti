@@ -166,7 +166,7 @@ export function MultiSelect({
 							handleCreate();
 						}
 					}}
-					className="min-w-12 flex-1 border-0 bg-transparent py-0 ps-1.75 pe-1 font-sans text-ink text-type-menu outline-none placeholder:text-ink-soft disabled:cursor-not-allowed aria-invalid:text-danger"
+					className="-my-0.5 h-6 min-w-12 flex-1 border-0 bg-transparent py-0 ps-1.75 pe-1 font-sans text-ink text-type-menu outline-none placeholder:text-ink-soft disabled:cursor-not-allowed aria-invalid:text-danger"
 				/>
 				<ComboboxPrimitive.Trigger
 					data-slot="combobox-trigger"
