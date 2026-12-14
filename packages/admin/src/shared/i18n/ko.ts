@@ -491,47 +491,6 @@ export interface Messages {
 		emptied: string;
 		blank: { title: string; description: string };
 	};
-	ai: {
-		open: string;
-		/** 알약에 얹는 말풍선(`Monti AI · ⌘J`). */
-		tooltip: string;
-		newChat: string;
-		close: string;
-		input: string;
-		placeholder: string;
-		send: string;
-		stop: string;
-		thinking: string;
-		emptyTitle: string;
-		emptyDescription: string;
-		/** 편집 화면에서 연 빈 대화의 말. */
-		entryEmptyDescription: string;
-		suggestions: readonly string[];
-		entrySuggestions: readonly string[];
-		attach: string;
-		attachImage: string;
-		attachFile: string;
-		attachEntry: string;
-		detach: string;
-		history: string;
-		historyEmpty: string;
-		copy: string;
-		copied: string;
-		regenerate: string;
-		modelSearch: string;
-		recentModels: string;
-		thinkingLevel: string;
-		thinkingLevels: { low: string; medium: string; high: string };
-		manageKeys: string;
-		noKeysTitle: string;
-		noKeysDescription: string;
-		queuedPrefix: string;
-		approvedPartial: (approved: number, total: number) => string;
-		/** 대화 속 제안 줄의 아래 줄. */
-		proposalPending: string;
-		proposalAccepted: string;
-		proposalRejected: string;
-	};
 	/** core의 실패 코드(`MontiError.code`)를 화면의 말로. 코드가 없는 실패(연결 끊김)는 `unknown`. */
 	errors: Record<ErrorCode | "unknown", string>;
 }
@@ -1040,44 +999,6 @@ export const ko: Messages = {
 		removed: (count) => `${count}개를 영구 삭제했어요`,
 		emptied: "휴지통을 비웠어요",
 		blank: { title: "휴지통이 비었어요", description: "지운 글과 파일이 여기에 모여요." },
-	},
-	ai: {
-		open: "Monti AI 열기",
-		tooltip: "Monti AI · ⌘J",
-		newChat: "새 대화",
-		close: "닫기",
-		input: "메시지",
-		placeholder: "부탁하기",
-		send: "보내기",
-		stop: "멈추기",
-		thinking: "생각하는 중",
-		emptyTitle: "안녕하세요, monti예요",
-		emptyDescription: "무엇을 도와드릴까요?",
-		entryEmptyDescription: "이 글에서 무엇을 도와드릴까요?",
-		suggestions: ["초안 글 모아 보기", "태그 정리하기", "요약 없는 글 찾기"],
-		entrySuggestions: ["더 짧고 담백하게 다듬기", "제목 후보 지어 보기", "요약 써 보기", "English로 옮기기"],
-		attach: "붙이기",
-		attachImage: "사진",
-		attachFile: "파일",
-		attachEntry: "이 글 맥락 붙이기",
-		detach: "빼기",
-		history: "이전 대화",
-		historyEmpty: "저장된 이전 대화가 없어요",
-		copy: "복사",
-		copied: "복사했어요",
-		regenerate: "다시 만들기",
-		modelSearch: "모델 찾기",
-		recentModels: "최근",
-		thinkingLevel: "생각",
-		thinkingLevels: { low: "짧게", medium: "보통", high: "깊게" },
-		manageKeys: "API 키 관리",
-		noKeysTitle: "연결된 AI 키가 없어요",
-		noKeysDescription: "도구 → API 키에서 AI 서비스 키를 넣으면 monti를 바로 쓸 수 있어요.",
-		queuedPrefix: "끝나면 보냄",
-		approvedPartial: (approved, total) => `${total}건 중 ${approved}건 승인됨`,
-		proposalPending: "본문에 표시했어요",
-		proposalAccepted: "받았어요",
-		proposalRejected: "버렸어요",
 	},
 	errors: {
 		BAD_REQUEST: "보낸 값이 맞지 않아요.",

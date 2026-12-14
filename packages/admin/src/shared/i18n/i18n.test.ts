@@ -22,7 +22,6 @@ describe("말 한 벌", () => {
 					: [key],
 			);
 		expect(keys(en)).toEqual(keys(ko));
-		expect(en.ai.suggestions).toHaveLength(ko.ai.suggestions.length);
 		expect(ko.list.perPage(25)).toBe("25개씩");
 		expect(localeName("ko", "ko")).toBe("한국어");
 	});
