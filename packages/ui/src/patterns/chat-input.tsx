@@ -108,7 +108,7 @@ export function ChatInput({
 				{attachments ? (
 					<div
 						data-slot="chat-input-attachments"
-						className="flex min-w-0 gap-2 overflow-x-auto px-4 pt-3 [scrollbar-width:none] *:flex-none"
+						className="flex min-w-0 gap-2 overflow-x-auto px-2.5 pt-2.5 [scrollbar-width:none] *:flex-none"
 					>
 						{attachments}
 					</div>
@@ -116,7 +116,7 @@ export function ChatInput({
 				{context ? (
 					<div
 						data-slot="chat-input-context"
-						className="flex min-w-0 flex-wrap items-center gap-1.5 px-4 pt-3 text-ink-soft text-type-caption *:max-w-36 **:data-[slot=chip-label]:truncate"
+						className="flex min-w-0 flex-wrap items-center gap-1.5 px-2.5 pt-2.5 text-ink-soft text-type-caption *:max-w-36 **:data-[slot=chip-label]:truncate"
 					>
 						{context}
 					</div>
