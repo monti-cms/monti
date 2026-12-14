@@ -1,5 +1,5 @@
 import { ScrollArea, Textarea } from "@monti-cms/ui";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { folderPath } from "../../../entities/folder/model/tree.ts";
@@ -8,9 +8,7 @@ import { BodyEditor, type BodyEditorHandle } from "./body-editor.tsx";
 import { EditorDialogs, EditorFallbackState, PublishedEntryView } from "./editor-states.tsx";
 import { EditorHeaderBar } from "./editor-topbar-controls.tsx";
 import { EntryMetadataForm, SettingsPanel } from "./settings-panel.tsx";
-import { useEditorActions } from "./use-editor-actions.ts";
-import { useEditorData } from "./use-editor-data.ts";
-import { useEditorSave } from "./use-editor-save.ts";
+import { useEditorController } from "./use-editor-controller.ts";
 
 export interface EditorPageProps {
 	collection: string;
@@ -20,6 +18,8 @@ export interface EditorPageProps {
 	folder?: string;
 	/** 자동 저장 디바운스 대기 시간(ms). 기본 1200ms. */
 	autosaveDelayMs?: number;
+	sidebarToggle?: ReactNode;
+	aiLauncher?: ReactNode;
 	onBack: () => void;
 	onOpenEntry: (next: { id: string; locale?: string; replace?: boolean }) => void;
 	/** 호스트 블로그의 실제 미리보기 연결. 있을 때만 상단 미리보기 버튼이 보인다. */
@@ -34,86 +34,42 @@ export function EditorPage({
 	template,
 	folder,
 	autosaveDelayMs = 1200,
+	sidebarToggle,
+	aiLauncher,
 	onBack,
 	onOpenEntry,
 	onPreview,
 }: EditorPageProps) {
 	const m = useMessages();
-	const [versionState, setVersionState] = useState<{ key: string; mode: "draft" | "published" }>({
-		key: "",
-		mode: "draft",
-	});
 	const [settingsOpen, setSettingsOpen] = useState(false);
-	const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
-	const [actionPending, setActionPending] = useState(false);
 	const bodyEditorRef = useRef<BodyEditorHandle | null>(null);
 	const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
 
-	const entryKey = `${collectionKey}:${id}:${locale ?? ""}:${template ?? ""}:${folder ?? ""}`;
-	const versionKey = `${collectionKey}:${id}`;
-	const version: "draft" | "published" = versionState.key === versionKey ? versionState.mode : "draft";
-	const setVersion = (mode: "draft" | "published") => setVersionState({ key: versionKey, mode });
-
-	const data = useEditorData({
+	const ctrl = useEditorController({
 		collectionKey,
-		entryId: id,
+		id,
 		locale,
-		templateId: template,
-		folderId: folder,
-		version,
-	});
-
-	const isPublishedView = version === "published";
-
-	const save = useEditorSave({
-		collectionKey,
-		collection: data.collection,
-		hasBody: data.hasBody,
-		loadedEntry: data.loadedEntry,
-		entryKey,
-		readOnly: isPublishedView,
-		pauseAutosave: actionPending,
+		template,
+		folder,
 		autosaveDelayMs,
-		onCreated: (newId, newLocale) => onOpenEntry({ id: newId, locale: newLocale, replace: true }),
-		onOpenSettings: () => setSettingsOpen(true),
-	});
-
-	const actions = useEditorActions({
-		collection: data.collection,
-		hasBody: data.hasBody,
-		savedEntry: save.savedEntry,
-		draft: save.draft,
-		dirty: save.dirty,
-		actionPending,
-		setActionPending,
-		saveNow: save.saveNow,
-		waitForIdleSave: save.waitForIdleSave,
-		applySavedEntry: save.applySavedEntry,
-		setMissingKeys: save.setMissingKeys,
-		pushToast: save.pushToast,
-		onOpenSettings: () => setSettingsOpen(true),
-		onSwitchToDraft: () => setVersion("draft"),
-		onOpenEntry: (nextId, nextLocale) => onOpenEntry({ id: nextId, locale: nextLocale }),
 		onBack,
+		onOpenEntry,
+		onOpenSettings: () => setSettingsOpen(true),
 		onPreview,
 	});
+	const { data, save, actions, version, setVersion, isPublishedView, readyForCurrent } = ctrl;
 
-	const readyForCurrent =
-		data.collection !== undefined &&
-		save.draft !== null &&
-		save.savedEntry !== null &&
-		(save.initializedKey === entryKey ||
-			(id === NEW_ENTRY &&
-				save.savedEntry.id !== NEW_ENTRY &&
-				Boolean(save.initializedKey?.startsWith(`${collectionKey}:`))));
-
-	if (!readyForCurrent) {
-		if (data.isNotFound) return <EditorFallbackState kind="notFound" onBack={onBack} onRetry={data.retryLoad} />;
-		if (data.isError) return <EditorFallbackState kind="error" onBack={onBack} onRetry={data.retryLoad} />;
-		return <EditorFallbackState kind="loading" onBack={onBack} onRetry={data.retryLoad} />;
-	}
-	if (!data.collection || !save.draft || !save.savedEntry) {
-		return <EditorFallbackState kind="loading" onBack={onBack} onRetry={data.retryLoad} />;
+	if (!readyForCurrent || !data.collection || !save.draft || !save.savedEntry) {
+		const kind = data.isNotFound ? "notFound" : data.isError ? "error" : "loading";
+		return (
+			<EditorFallbackState
+				kind={kind}
+				sidebarToggle={sidebarToggle}
+				aiLauncher={aiLauncher}
+				onBack={onBack}
+				onRetry={data.retryLoad}
+			/>
+		);
 	}
 
 	const currentTitle = String(save.draft.fields[data.titleKey] ?? "");
@@ -128,7 +84,6 @@ export function EditorPage({
 		width: item.width,
 		height: item.height,
 	}));
-
 	const panelSource = isPublishedView && data.publishedEntry ? data.publishedEntry : save.draft;
 
 	function closeSettingsAndRestoreFocus() {
@@ -137,155 +92,133 @@ export function EditorPage({
 	}
 
 	return (
-		<div className="relative flex h-full gap-2 overflow-hidden bg-surface-0 p-2">
-			<section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface-1 shadow-card">
-				<EditorHeaderBar
-					folderLabel={folderLabel}
-					folderTitle={folderFullPath}
-					title={currentTitle}
-					status={actions.status}
-					hasPublished={actions.hasPublished}
-					isPersisted={isPersisted}
-					hasBody={data.hasBody}
-					version={version}
-					saveStatus={save.saveStatus}
-					settingsOpen={settingsOpen}
-					actionPending={actions.actionPending}
-					hasPreview={Boolean(onPreview)}
-					settingsButtonRef={settingsButtonRef}
-					onBack={() => (save.dirty ? setLeaveConfirmOpen(true) : onBack())}
-					onVersionChange={setVersion}
-					onPreview={() => void actions.preview()}
-					onToggleSettings={() => setSettingsOpen((prev) => !prev)}
-					onPublish={() => void actions.publish()}
-					onUnpublish={() => void actions.unpublish()}
-					onRequestRevert={() => actions.setRevertConfirmOpen(true)}
-					onDuplicate={() => void actions.duplicate()}
-					onRequestTrash={actions.requestTrash}
-				/>
-				<ScrollArea>
-					{isPublishedView ? (
-						<PublishedEntryView
-							collectionKey={collectionKey}
+		<div className={`flex h-full min-h-0 flex-1 flex-col bg-surface-0 px-2 pt-2 ${aiLauncher ? "pb-0" : "pb-2"}`}>
+			<div className="relative flex min-h-0 min-w-0 flex-1 gap-2">
+				<section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface-1 shadow-card">
+					<EditorHeaderBar
+						sidebarToggle={sidebarToggle}
+						folderLabel={folderLabel}
+						folderTitle={folderFullPath}
+						title={currentTitle}
+						status={actions.status}
+						hasPublished={actions.hasPublished}
+						isPersisted={isPersisted}
+						hasBody={data.hasBody}
+						version={version}
+						saveStatus={save.saveStatus}
+						settingsOpen={settingsOpen}
+						actionPending={actions.actionPending}
+						hasPreview={Boolean(onPreview)}
+						settingsButtonRef={settingsButtonRef}
+						onBack={ctrl.requestBack}
+						onVersionChange={setVersion}
+						onPreview={() => void actions.preview()}
+						onToggleSettings={() => setSettingsOpen((prev) => !prev)}
+						onPublish={() => void actions.publish()}
+						onUnpublish={() => void actions.unpublish()}
+						onRequestRevert={() => actions.setRevertConfirmOpen(true)}
+						onDuplicate={() => void actions.duplicate()}
+						onRequestTrash={actions.requestTrash}
+					/>
+					<ScrollArea>
+						{isPublishedView ? (
+							<PublishedEntryView
+								collection={data.collection}
+								hasBody={data.hasBody}
+								titleKey={data.titleKey}
+								publishedEntry={data.publishedEntry}
+								isLoading={data.isPublishedLoading}
+								isError={data.isPublishedError}
+								relationsByCollection={data.relationsByCollection}
+								mediaById={data.mediaById}
+								renderMedia={renderMedia}
+								onRetry={data.retryPublished}
+							/>
+						) : data.hasBody ? (
+							<div className="flex justify-center px-8 py-12">
+								<div className="flex w-full max-w-2xl flex-col gap-5">
+									<Textarea
+										variant="title"
+										rows={1}
+										autoFocus={id === NEW_ENTRY}
+										value={currentTitle}
+										placeholder={m.editor.titlePlaceholder}
+										aria-label={m.editor.title}
+										onKeyDown={(event) => {
+											if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+											if (event.key === "Enter") {
+												event.preventDefault();
+												bodyEditorRef.current?.focusStart();
+											}
+										}}
+										onChange={(event) => {
+											const cleaned = event.target.value.replace(/\r?\n/g, " ");
+											save.updateDraft((prev) => ({
+												...prev,
+												fields: { ...prev.fields, [data.titleKey]: cleaned },
+											}));
+										}}
+									/>
+									<BodyEditor
+										doc={save.draft.body ?? { blocks: [] }}
+										docVersion={save.docVersion}
+										handleRef={bodyEditorRef}
+										onChange={save.setBody}
+									/>
+								</div>
+							</div>
+						) : (
+							<div className="flex justify-center px-8 py-10">
+								<div className="flex w-full max-w-xl flex-col gap-4">
+									<EntryMetadataForm
+										collection={data.collection}
+										slug={save.draft.slug}
+										fields={save.draft.fields}
+										missingKeys={save.missingKeys}
+										slugError={save.slugError}
+										relationsByCollection={data.relationsByCollection}
+										mediaById={data.mediaById}
+										onSlugChange={(next) => save.updateDraft((prev) => ({ ...prev, slug: next }))}
+										onFieldChange={(key, value) =>
+											save.updateDraft((prev) => ({ ...prev, fields: { ...prev.fields, [key]: value } }))
+										}
+									/>
+								</div>
+							</div>
+						)}
+					</ScrollArea>
+				</section>
+
+				{data.hasBody && settingsOpen && !(isPublishedView && data.isPublishedError) ? (
+					<div className="flex flex-none max-lg:absolute max-lg:inset-y-0 max-lg:end-0 max-lg:z-30 max-lg:max-w-[calc(100%-1rem)]">
+						<SettingsPanel
 							collection={data.collection}
-							hasBody={data.hasBody}
-							titleKey={data.titleKey}
-							publishedEntry={data.publishedEntry}
-							isLoading={data.isPublishedLoading}
-							isError={data.isPublishedError}
-							folders={data.folders}
+							slug={panelSource.slug}
+							fields={panelSource.fields}
+							omitFieldKey={data.titleKey}
+							missingKeys={isPublishedView ? [] : save.missingKeys}
+							slugError={isPublishedView ? null : save.slugError}
 							relationsByCollection={data.relationsByCollection}
 							mediaById={data.mediaById}
-							renderMedia={renderMedia}
-							onRetry={data.retryPublished}
+							disabled={isPublishedView}
+							loading={isPublishedView && !data.publishedEntry}
+							onSlugChange={(next) => save.updateDraft((prev) => ({ ...prev, slug: next }))}
+							onFieldChange={(key, value) =>
+								save.updateDraft((prev) => ({ ...prev, fields: { ...prev.fields, [key]: value } }))
+							}
+							onClose={closeSettingsAndRestoreFocus}
 						/>
-					) : data.hasBody ? (
-						<div className="flex justify-center px-8 py-12">
-							<div className="flex w-full max-w-2xl flex-col gap-5">
-								<Textarea
-									variant="title"
-									rows={1}
-									autoFocus={id === NEW_ENTRY}
-									value={currentTitle}
-									placeholder={m.editor.titlePlaceholder}
-									aria-label={m.editor.title}
-									onKeyDown={(event) => {
-										if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-										if (event.key === "Enter") {
-											event.preventDefault();
-											bodyEditorRef.current?.focusStart();
-										}
-									}}
-									onChange={(event) => {
-										const cleaned = event.target.value.replace(/\r?\n/g, " ");
-										save.updateDraft((prev) => ({
-											...prev,
-											fields: { ...prev.fields, [data.titleKey]: cleaned },
-										}));
-									}}
-								/>
-								<BodyEditor
-									doc={save.draft.body ?? { blocks: [] }}
-									docVersion={save.docVersion}
-									handleRef={bodyEditorRef}
-									onChange={save.setBody}
-								/>
-							</div>
-						</div>
-					) : (
-						<div className="flex justify-center px-8 py-10">
-							<div className="flex w-full max-w-xl flex-col gap-4">
-								<EntryMetadataForm
-									collectionKey={collectionKey}
-									collection={data.collection}
-									slug={save.draft.slug}
-									folderId={save.draft.folder_id}
-									fields={save.draft.fields}
-									missingKeys={save.missingKeys}
-									slugError={save.slugError}
-									folders={data.folders}
-									relationsByCollection={data.relationsByCollection}
-									mediaById={data.mediaById}
-									onSlugChange={(next) => save.updateDraft((prev) => ({ ...prev, slug: next }))}
-									onFolderChange={(next) => save.updateDraft((prev) => ({ ...prev, folder_id: next }))}
-									onFieldChange={(key, value) =>
-										save.updateDraft((prev) => ({ ...prev, fields: { ...prev.fields, [key]: value } }))
-									}
-								/>
-							</div>
-						</div>
-					)}
-				</ScrollArea>
-			</section>
+					</div>
+				) : null}
+			</div>
 
-			{data.hasBody && settingsOpen && !(isPublishedView && data.isPublishedError) ? (
-				<SettingsPanel
-					collectionKey={collectionKey}
-					collection={data.collection}
-					slug={panelSource.slug}
-					folderId={panelSource.folder_id}
-					fields={panelSource.fields}
-					omitFieldKey={data.titleKey}
-					missingKeys={isPublishedView ? [] : save.missingKeys}
-					slugError={isPublishedView ? null : save.slugError}
-					folders={data.folders}
-					relationsByCollection={data.relationsByCollection}
-					mediaById={data.mediaById}
-					disabled={isPublishedView}
-					loading={isPublishedView && !data.publishedEntry}
-					onSlugChange={(next) => save.updateDraft((prev) => ({ ...prev, slug: next }))}
-					onFolderChange={(next) => save.updateDraft((prev) => ({ ...prev, folder_id: next }))}
-					onFieldChange={(key, value) =>
-						save.updateDraft((prev) => ({ ...prev, fields: { ...prev.fields, [key]: value } }))
-					}
-					onClose={closeSettingsAndRestoreFocus}
-				/>
+			{aiLauncher ? (
+				<div data-slot="editor-bottom-bar" className="flex h-8 flex-none items-center justify-end gap-2 px-1">
+					{aiLauncher}
+				</div>
 			) : null}
 
-			<EditorDialogs
-				collection={data.collection}
-				conflict={save.conflict}
-				isSaving={save.isSaving}
-				actionPending={actions.actionPending}
-				leaveOpen={leaveConfirmOpen}
-				revertOpen={actions.revertConfirmOpen}
-				trashOpen={actions.trashConfirmOpen}
-				toast={save.toast}
-				onConflictOpenChange={(open) => {
-					if (!open) save.setConflict(null);
-				}}
-				onLoadLatest={save.loadLatest}
-				onKeepMine={() => void save.keepMine()}
-				onLeaveOpenChange={setLeaveConfirmOpen}
-				onConfirmLeave={() => {
-					setLeaveConfirmOpen(false);
-					onBack();
-				}}
-				onRevertOpenChange={actions.setRevertConfirmOpen}
-				onConfirmRevert={() => void actions.confirmRevert()}
-				onTrashOpenChange={actions.setTrashConfirmOpen}
-				onConfirmTrash={() => void actions.executeTrash()}
-			/>
+			<EditorDialogs {...ctrl.dialogProps} />
 		</div>
 	);
 }

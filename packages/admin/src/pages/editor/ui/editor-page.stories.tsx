@@ -10,6 +10,7 @@ import { createMemoryClient, type MemoryClientOptions } from "../../../shared/ap
 import { AdminClientProvider } from "../../../shared/api/provider.tsx";
 import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
 import { EditorPage, type EditorPageProps } from "./editor-page.tsx";
+import { EntrySideEditor, type EntrySideEditorProps } from "./entry-side-editor.tsx";
 
 const BASE_TIME = Date.UTC(2026, 11, 10, 9, 0);
 const COVER_ID = "00000003-0000-4000-8000-000000000001";
@@ -287,6 +288,28 @@ async function pressSave() {
 	window.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true, cancelable: true }));
 }
 
+function SideEditorHarness({
+	client,
+	...props
+}: Omit<EntrySideEditorProps, "onClose" | "onOpenEntry"> & {
+	client: AdminClient;
+	onClose?: EntrySideEditorProps["onClose"];
+	onOpenEntry?: EntrySideEditorProps["onOpenEntry"];
+}) {
+	const [queryClient] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+	return (
+		<I18nProvider language="ko">
+			<QueryClientProvider client={queryClient}>
+				<AdminClientProvider client={client}>
+					<div className="flex h-screen justify-end bg-surface-0 p-2">
+						<EntrySideEditor {...props} onClose={props.onClose ?? fn()} onOpenEntry={props.onOpenEntry ?? fn()} />
+					</div>
+				</AdminClientProvider>
+			</QueryClientProvider>
+		</I18nProvider>
+	);
+}
+
 const meta: Meta<typeof EditorHarness> = {
 	title: "Pages/Editor",
 	component: EditorHarness,
@@ -539,7 +562,7 @@ export const SelectionFormattingBoldAndLink: Story = {
 };
 
 export const EditAllSchemaFieldTypes: Story = {
-	name: "ADM-EDT-7 글 설정 패널에서 슬러그, 폴더, 스키마 필드를 수정해 저장한다",
+	name: "ADM-EDT-7 글 설정 패널에서 슬러그와 스키마 필드를 수정해 저장한다",
 	render: () => {
 		const { client, updates } = spyUpdates((f) => {
 			f.schema = makeBaseSchema({
@@ -569,9 +592,6 @@ export const EditAllSchemaFieldTypes: Story = {
 		await userEvent.clear(slugInput);
 		await userEvent.type(slugInput, "updated-slug");
 
-		await userEvent.click(canvas.getByRole("combobox", { name: "폴더" }));
-		await userEvent.click(await body.findByRole("option", { name: "소식" }));
-
 		await userEvent.type(canvas.getByRole("textbox", { name: "요약" }), "새 요약");
 		await userEvent.type(canvas.getByRole("spinbutton", { name: "조회수" }), "42");
 		await userEvent.click(canvas.getByRole("switch", { name: "상단 고정" }));
@@ -592,7 +612,7 @@ export const EditAllSchemaFieldTypes: Story = {
 		await pressSave();
 		await waitFor(() => {
 			// ADM-EDT-7.1
-			expect(updates[0]).toMatchObject({ slug: "updated-slug", folder_id: FOLDER_NEWS_ID });
+			expect(updates[0]).toMatchObject({ slug: "updated-slug" });
 		});
 		const fields = updates[0]?.fields as Record<string, unknown>;
 		// ADM-EDT-7.2
@@ -635,11 +655,11 @@ export const MediaFieldPreviewAndRemove: Story = {
 };
 
 export const BodylessCollectionEditor: Story = {
-	name: "ADM-EDT-9 본문이 없는 컬렉션은 본문 편집기 없이 필드 폼으로 편집한다",
+	name: "ADM-EDT-9 본문이 없는 컬렉션은 목록 오른쪽 상세 패널의 필드 폼으로 편집한다",
 	render: () => {
 		const { client, updates } = spyUpdates();
 		(globalThis as Record<string, unknown>).__edt9 = updates;
-		return <EditorHarness client={client} collection="tags" id={TAG_ID} autosaveDelayMs={60_000} />;
+		return <SideEditorHarness client={client} collection="tags" id={TAG_ID} autosaveDelayMs={60_000} />;
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
@@ -1006,6 +1026,9 @@ export const TrashBehaviorByPublishHistory: Story = {
 			expect(bag.trashIds.includes(DRAFT_ID) && bag.backCalls.includes("draft")).toBe(true);
 		});
 
+		await waitFor(() => {
+			if (body.queryByRole("menuitem", { name: "휴지통으로" })) throw new Error("closing");
+		});
 		const pubPane = within(root.getByTestId("pub-pane"));
 		await userEvent.click(await pubPane.findByRole("button", { name: "발행 및 글 작업" }));
 		await userEvent.click(await body.findByRole("menuitem", { name: "휴지통으로" }));
@@ -1115,7 +1138,7 @@ export const PublishBlocksWhenRequiredMissing: Story = {
 			// ADM-EDT-20.2
 			expect(
 				Boolean(canvas.getByText(/발행하려면 먼저 채워야 할 항목/)) &&
-					Boolean(canvas.getByRole("complementary", { name: "글 설정" })),
+					Boolean(canvas.getByRole("region", { name: "글 설정" })),
 			).toBe(true);
 		});
 	},

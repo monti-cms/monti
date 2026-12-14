@@ -4,12 +4,15 @@ import { z } from "zod";
 
 const optional = <T extends z.ZodType>(schema: T) => schema.optional().catch(undefined);
 
-/** `#/c/:collection?folder&q&page` */
+/** `#/c/:collection?folder&q&page&entry&locale` */
 export const listSearch = z.object({
-	/** 폴더 id. 없으면 폴더 밖(맨 위). */
+	/** 폴더 id. 없으면 최상위. */
 	folder: optional(z.string().min(1)),
 	q: optional(z.string().min(1).max(200)),
 	page: optional(z.coerce.number().int().min(1)),
+	/** `body: false` 컬렉션의 오른쪽 상세 패널에서 연 항목 id(`"new"` 포함). */
+	entry: optional(z.string().min(1)),
+	locale: optional(z.string().min(1)),
 });
 
 /** `#/c/:collection/:id?locale&template&folder`. `template`·`folder`는 새 글(`new`)이 시작할 값이다. */

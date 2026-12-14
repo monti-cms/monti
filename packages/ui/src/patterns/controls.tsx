@@ -95,7 +95,7 @@ export interface ToggleButtonProps extends Omit<ComponentProps<"button">, "class
 }
 
 /**
- * 켜고 끄는 버튼(`글 설정` · 서식 막대). 브랜드 시안(editor-brand.html)대로 켜지면 옅은 주홍 바탕과 주홍 아이콘으로 선다.
+ * 켜고 끄는 버튼(`글 설정` · 서식 막대). 꺼져 있을 때는 투명 바탕(hover에만 배경), 켜지면 옅은 주홍 바탕과 주홍 아이콘으로 선다.
  */
 export function ToggleButton({ pressed, size = "lg", iconOnly = false, children, ...props }: ToggleButtonProps) {
 	const sizing =
@@ -115,7 +115,7 @@ export function ToggleButton({ pressed, size = "lg", iconOnly = false, children,
 			type="button"
 			aria-pressed={pressed}
 			{...props}
-			className={`inline-flex flex-none cursor-pointer items-center border-0 bg-fill font-sans font-semibold text-label outline-none transition-colors hover:bg-fill-hover hover:text-ink aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-ink aria-pressed:ring-1 aria-pressed:ring-primary-soft-line aria-pressed:ring-inset aria-pressed:hover:opacity-85 ${sizing} ${focusRing}`}
+			className={`inline-flex flex-none cursor-pointer items-center border-0 bg-transparent font-sans font-semibold text-label outline-none transition-colors hover:bg-hover hover:text-ink aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-ink aria-pressed:ring-1 aria-pressed:ring-primary-soft-line aria-pressed:ring-inset aria-pressed:hover:opacity-85 ${sizing} ${focusRing}`}
 		>
 			{children}
 		</button>

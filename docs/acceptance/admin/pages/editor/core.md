@@ -4,8 +4,8 @@
 
 | 영역 | 하는 일 | 주요 경계 · 거절 |
 |---|---|---|
-| 진입 · 레이아웃 · 새 글 | 좌측 사이드바 없이 상단바(`EditorTopbar`), 중앙 제목·본문(TipTap), 우측 토글 `글 설정` 패널로 글을 연다. `id: "new"`는 `?template`·`?folder`·`?locale`을 이어받아 첫 저장으로 생성하고, `body: false` 컬렉션은 필드 폼으로 편집한다 | 로딩 표시, 없는 글(`NOT_FOUND`) 안내, 조회 실패 재시도, 새 글 생성 중 중복 요청 차단 |
-| 본문 · 스키마 필드 편집 | `/` 슬래시 메뉴로 문단·제목(H1~H3)·목록·인용·코드 블록·구분선을 넣고, 선택 서식 막대로 굵게·기울임·밑줄·취소선·인라인 코드·링크를 적용한다. `글 설정` 패널에서 슬러그·폴더와 스키마 필드(`text`·`number`·`boolean`·`date`·`select`·`relation`·`conditional`·`media` 미리보기/제거)를 편집한다 | 위험한 링크 URL(`javascript:`, `//host`, `/\host`, 제어 문자) 거절, 왕복 변환 시 기존 블록 `id` 및 미편집 블록(`checklist`·`image`·`table`·`file`·`footnote`·커스텀)·인라인(`hardBreak`·`footnoteRef`)·마크(`sup`·`sub`) 보존, 중복 블록 `id` 정규화 |
+| 진입 · 레이아웃 · 새 글 | `AdminFrame` 안에서 사이드바 토글(글 편집 진입 시 기본 접힘)과 하단 몬티 바텀바를 유지하며 상단바(`EditorTopbar`), 중앙 제목·본문(TipTap), 우측 토글 `글 설정` 패널로 글을 연다. `id: "new"`는 `?template`·`?folder`·`?locale`을 이어받아 첫 저장으로 생성하고, `body: false` 컬렉션은 목록 화면 오른쪽 상세 패널의 필드 폼으로 편집한다 | 로딩 표시, 없는 글(`NOT_FOUND`) 안내, 조회 실패 재시도, 새 글 생성 중 중복 요청 차단 |
+| 본문 · 스키마 필드 편집 | `/` 슬래시 메뉴로 문단·제목(H1~H3)·목록·인용·코드 블록·구분선을 넣고, 선택 서식 막대로 굵게·기울임·밑줄·취소선·인라인 코드·링크를 적용한다. `글 설정` 패널에서 슬러그와 스키마 필드(`text`·`number`·`boolean`·`date`·`select`·`relation`·`conditional`·`media` 미리보기/제거)를 편집한다 | 위험한 링크 URL(`javascript:`, `//host`, `/\host`, 제어 문자) 거절, 왕복 변환 시 기존 블록 `id` 및 미편집 블록(`checklist`·`image`·`table`·`file`·`footnote`·커스텀)·인라인(`hardBreak`·`footnoteRef`)·마크(`sup`·`sub`) 보존, 중복 블록 `id` 정규화 |
 | 저장 · 발행 · 충돌 | 입력 멈춤 후 자동 저장과 `Cmd/Ctrl+S` 즉시 저장(`expected_updated_at` 포함), 블로그 미리보기 연결(`onPreview`), 발행본 읽기 전용 전환·발행본으로 되돌리기, `발행하기`(새 글 포함)·`발행 취소`·`복제`·`휴지통으로`를 제공한다 | 저장 직렬화(자동 저장·단축키 경합 차단), 슬러그·필수 필드 누락 및 서버 발행 거절(`BAD_REQUEST`·`CONFLICT`) 안내, `CONFLICT` 시 동시 수정 비교 vs 슬러그 중복 구분, 편집 중 글 삭제(`NOT_FOUND`)·저장 실패 시 미저장 보존, 미저장 이탈 확인, 발행 중 중복 클릭 차단 |
 
 > **공통 계약**:
@@ -32,13 +32,13 @@
 
 ## 화면 구성
 
-시각 배치는 [`editor-brand.html`](../../../../design/admin/mockups/editor-brand.html)을 따르며 AI 요소(제안 카드·런처) 없이 순수 편집기만 배치한다.
+시각 배치는 [`editor-brand.html`](../../../../design/admin/mockups/editor-brand.html)을 따르며 AI 제안 카드·하이라이트 없이 순수 편집기를 `AdminFrame`(사이드바 기본 접힘 + 토글 · 하단 몬티 바텀바) 안에 배치한다.
 
-- **상단바 (`EditorTopbar`)**: 왼쪽 `< 글 목록` 버튼 · 폴더 경로와 제목 · 상태 배지(`초안`/`발행됨`/`바뀜`) · 판 고르기(`초안 ∨`, 발행 이력이 있을 때 `초안`/`발행본` 전환), 오른쪽 저장 상태(`저장됨`/`저장 안 됨`/`저장 중`) · 미리보기 버튼(`onPreview`가 있을 때만 표시) · 글 설정 패널 토글 · `발행하기`(`변경 발행`) `SplitButton`(+ 메뉴: `발행 취소`, `발행본으로 되돌리기`, `복제`, `휴지통으로`).
+- **상단바 (`EditorTopbar`)**: 왼쪽 사이드바 토글(접힘 시) · `< 글 목록` 버튼 · 폴더 경로와 제목 · 상태/판 통합 표시(발행 이력이 없으면 `초안` 상태 점, 발행 이력이 있으면 상태 점과 판 고르기를 합친 단일 드롭다운으로 `초안`/`발행본` 전환), 오른쪽 저장 상태(`저장됨`/`저장 안 됨`/`저장 중`) · 미리보기 버튼(`onPreview`가 있을 때만 표시) · 글 설정 패널 토글 · `발행하기`(`변경 발행`) `SplitButton`(+ 메뉴: `발행 취소`, `발행본으로 되돌리기`, `복제`, `휴지통으로`).
 - **본문 영역**:
-  - `body: true` 컬렉션: 중앙에 제목 입력과 TipTap 리치 텍스트 편집기(`발행본` 판에서는 읽기 전용 본문).
-  - `body: false` 컬렉션: 중앙 폼에 슬러그·폴더·스키마 필드를 직접 표시.
-- **오른쪽 `글 설정` 패널 (`body: true` 컬렉션, 토글)**: 상단 `글 설정` 제목 + 닫기(`×`), 아래로 `주소`(슬러그 `PrefixInput`) · `폴더` 선택 · 컬렉션 스키마의 나머지 필드(제목 필드 제외).
+  - `body: true` 컬렉션: 중앙에 제목 입력과 TipTap 리치 텍스트 편집기(`발행본` 판에서는 별도 상단 배너 없이 읽기 전용 본문).
+  - `body: false` 컬렉션: 목록 화면 오른쪽 상세 패널(`FloatingPanel`)에서 슬러그와 스키마 필드를 직접 편집.
+- **오른쪽 `글 설정` 패널 (`body: true` 컬렉션, 토글)**: 상단 `글 설정` 제목 + 닫기(`×`), 아래로 `주소`(prefix 없는 슬러그 입력칸) · 컬렉션 스키마의 나머지 필드(제목 필드 제외, 폴더 이동은 목록 화면에서만 수행).
 
 ---
 
@@ -54,7 +54,7 @@
 - **결과**:
   - `ADM-EDT-1.1` 상단바에 목록 돌아가기 버튼, 폴더 경로 `안내`, 글 제목, `바뀜` 상태 배지, `저장됨` 표시, 발행 분할 버튼이 표시된다
   - `ADM-EDT-1.2` 본문 영역에 `fields.title` 값과 기존 문단 내용이 표시된다
-  - `ADM-EDT-1.3` `글 설정` 패널에 현재 슬러그, 폴더 `안내`, 요약, 태그 값이 표시된다
+  - `ADM-EDT-1.3` `글 설정` 패널에 현재 슬러그, 요약, 태그 값이 표시된다
 
 </details>
 
@@ -115,12 +115,12 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-EDT-7</code></strong> <code>[story]</code> 글 설정 패널에서 슬러그, 폴더, 스키마 필드를 수정해 저장한다</summary>
+<summary><strong><code>ADM-EDT-7</code></strong> <code>[story]</code> 글 설정 패널에서 슬러그와 스키마 필드를 수정해 저장한다</summary>
 
 - **전제**: `text`, `number`, `boolean`, `date`, `select`, `relation`, `conditional` 필드가 정의된 컬렉션의 글이 열려 있다
-- **행동**: `글 설정` 패널에서 슬러그, 폴더, `text`·`number`·`boolean`·`date`·`select`·`relation` 값과 조건부 분기·하위 필드를 수정하고 저장한다
+- **행동**: `글 설정` 패널에서 슬러그와 `text`·`number`·`boolean`·`date`·`select`·`relation` 값, 조건부 분기·하위 필드를 수정하고 저장한다
 - **결과**:
-  - `ADM-EDT-7.1` `entries.update`에 변경된 `slug`와 `folder_id`가 전달된다
+  - `ADM-EDT-7.1` `entries.update`에 변경된 `slug`가 전달된다
   - `ADM-EDT-7.2` `entries.update`의 `fields`에 변경된 `text`·`number`·`boolean`·`select`·`relation` 값과 오프셋이 포함된 ISO `date` 문자열, `{ option, fields }` 형태의 조건부 필드 값이 전달된다
 
 </details>
@@ -137,12 +137,12 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-EDT-9</code></strong> <code>[story]</code> 본문이 없는 컬렉션은 본문 편집기 없이 필드 폼으로 편집한다</summary>
+<summary><strong><code>ADM-EDT-9</code></strong> <code>[story]</code> 본문이 없는 컬렉션은 목록 오른쪽 상세 패널의 필드 폼으로 편집한다</summary>
 
 - **전제**: `body: false`인 `tags` 컬렉션의 글 하나가 있다
-- **행동**: 해당 `tags` 글을 편집 화면으로 열어 `이름`을 `업데이트`로 고치고 저장한다
+- **행동**: 해당 `tags` 글을 오른쪽 상세 패널(`EntrySideEditor`)로 열어 `이름`을 `업데이트`로 고치고 저장한다
 - **결과**:
-  - `ADM-EDT-9.1` 본문 리치 텍스트 편집기가 표시되지 않고 중앙 폼에 슬러그와 `이름` 입력칸이 표시된다
+  - `ADM-EDT-9.1` 본문 리치 텍스트 편집기가 표시되지 않고 상세 패널 폼에 슬러그와 `이름` 입력칸이 표시된다
   - `ADM-EDT-9.2` 저장 시 `entries.update`가 `body` 없이 `fields.name: "업데이트"`로 호출된다
 
 </details>

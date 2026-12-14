@@ -44,6 +44,7 @@ export interface ListPageProps {
 	page?: number;
 	sidebarToggle?: ReactNode;
 	aiLauncher?: ReactNode;
+	sidePanel?: ReactNode;
 	onSearchChange?: (next: ListSearchPatch) => void;
 	onOpenEntry?: (req: OpenEntryRequest) => void;
 	onCreateEntry?: (req: CreateEntryRequest) => void;
@@ -57,6 +58,7 @@ export function ListPage({
 	page,
 	sidebarToggle,
 	aiLauncher,
+	sidePanel,
 	onSearchChange,
 	onOpenEntry,
 	onCreateEntry,
@@ -253,6 +255,7 @@ export function ListPage({
 					</Toast>
 				) : undefined
 			}
+			sidePanel={sidePanel}
 		>
 			{!data.isLoading && !data.isError ? (
 				<DataTableActiveFilters

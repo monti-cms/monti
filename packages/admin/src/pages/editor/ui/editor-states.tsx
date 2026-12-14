@@ -1,5 +1,6 @@
-import { Banner, Button, ConfirmDialog, EditorTopbar, EmptyState, MontiActor, Toast } from "@monti-cms/ui";
-import type { Collection, Entry, Folder, MediaItem } from "../../../data/types.ts";
+import { Button, ConfirmDialog, EditorTopbar, EmptyState, MontiActor, Toast } from "@monti-cms/ui";
+import type { ReactNode } from "react";
+import type { Collection, Entry, MediaItem } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { ReadingDoc } from "../../../shared/ui/reading-doc.tsx";
 import { ConflictDialog } from "./conflict-dialog.tsx";
@@ -8,14 +9,12 @@ import { EntryMetadataForm } from "./settings-panel.tsx";
 import type { EditorToast } from "./use-editor-save.ts";
 
 export interface PublishedEntryViewProps {
-	collectionKey: string;
 	collection: Collection;
 	hasBody: boolean;
 	titleKey: string;
 	publishedEntry: Entry | undefined;
 	isLoading: boolean;
 	isError: boolean;
-	folders: readonly Folder[];
 	relationsByCollection: Record<string, readonly Entry[]>;
 	mediaById: ReadonlyMap<string, MediaItem>;
 	renderMedia: { id: string; url: string; width: number | null; height: number | null }[];
@@ -24,14 +23,12 @@ export interface PublishedEntryViewProps {
 
 /** 발행본 읽기 전용 화면(로딩·오류·본문 읽기·`body: false` 읽기 전용 폼). */
 export function PublishedEntryView({
-	collectionKey,
 	collection,
 	hasBody,
 	titleKey,
 	publishedEntry,
 	isLoading,
 	isError,
-	folders,
 	relationsByCollection,
 	mediaById,
 	renderMedia,
@@ -39,9 +36,8 @@ export function PublishedEntryView({
 }: PublishedEntryViewProps) {
 	const m = useMessages();
 	return (
-		<div className="flex justify-center px-8 py-8">
+		<div className="flex justify-center px-8 py-12">
 			<div className="flex w-full max-w-2xl flex-col gap-5">
-				<Banner>{m.editor.publishedReadonlyNote}</Banner>
 				{isError ? (
 					<div className="flex flex-col items-center gap-3 py-12">
 						<p className="m-0 text-muted text-type-body">{m.editor.loadErrorTitle}</p>
@@ -60,18 +56,14 @@ export function PublishedEntryView({
 					</>
 				) : (
 					<EntryMetadataForm
-						collectionKey={collectionKey}
 						collection={collection}
 						slug={publishedEntry.slug}
-						folderId={publishedEntry.folder_id}
 						fields={publishedEntry.fields}
 						missingKeys={[]}
-						folders={folders}
 						relationsByCollection={relationsByCollection}
 						mediaById={mediaById}
 						disabled
 						onSlugChange={() => undefined}
-						onFolderChange={() => undefined}
 						onFieldChange={() => undefined}
 					/>
 				)}
@@ -83,18 +75,22 @@ export function PublishedEntryView({
 /** 로딩 · 없는 글 · 조회 실패 화면. */
 export function EditorFallbackState({
 	kind,
+	sidebarToggle,
+	aiLauncher,
 	onBack,
 	onRetry,
 }: {
 	kind: "loading" | "notFound" | "error";
+	sidebarToggle?: ReactNode;
+	aiLauncher?: ReactNode;
 	onBack: () => void;
 	onRetry: () => void;
 }) {
 	const m = useMessages();
 	return (
-		<div className="flex h-full flex-col bg-surface-0 p-2">
-			<div className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface-1 shadow-card">
-				<EditorTopbar onBack={onBack} backLabel={m.editor.back} />
+		<div className={`flex h-full min-h-0 flex-1 flex-col bg-surface-0 px-2 pt-2 ${aiLauncher ? "pb-0" : "pb-2"}`}>
+			<div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface-1 shadow-card">
+				<EditorTopbar beforeBack={sidebarToggle} onBack={onBack} backLabel={m.editor.back} />
 				{kind === "loading" ? (
 					<output className="flex flex-1 items-center justify-center text-muted text-type-body">
 						{m.list.loading}
@@ -121,6 +117,11 @@ export function EditorFallbackState({
 					</div>
 				)}
 			</div>
+			{aiLauncher ? (
+				<div data-slot="editor-bottom-bar" className="flex h-8 flex-none items-center justify-end gap-2 px-1">
+					{aiLauncher}
+				</div>
+			) : null}
 		</div>
 	);
 }

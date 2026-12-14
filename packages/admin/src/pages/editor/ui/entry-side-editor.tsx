@@ -1,0 +1,144 @@
+import { Button, FloatingPanel, Icon } from "@monti-cms/ui";
+import { Check } from "lucide-react";
+import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
+import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { EditorDialogs } from "./editor-states.tsx";
+import { PublishSplitControl, VersionStatusControl } from "./editor-topbar-controls.tsx";
+import { EntryMetadataForm } from "./settings-panel.tsx";
+import { useEditorController } from "./use-editor-controller.ts";
+
+export interface EntrySideEditorProps {
+	collection: string;
+	id: string;
+	locale?: string;
+	folder?: string;
+	autosaveDelayMs?: number;
+	onClose: () => void;
+	onOpenEntry: (next: { id: string; locale?: string; replace?: boolean }) => void;
+}
+
+/** `body: false` 컬렉션(`tags` 등)을 목록 화면 오른쪽 상세 패널(`FloatingPanel`)에서 바로 편집한다. */
+export function EntrySideEditor({
+	collection: collectionKey,
+	id,
+	locale,
+	folder,
+	autosaveDelayMs = 1200,
+	onClose,
+	onOpenEntry,
+}: EntrySideEditorProps) {
+	const m = useMessages();
+	const ctrl = useEditorController({
+		collectionKey,
+		id,
+		locale,
+		folder,
+		autosaveDelayMs,
+		onBack: onClose,
+		onOpenEntry,
+		onOpenSettings: () => undefined,
+	});
+	const { data, save, actions, version, setVersion, isPublishedView, readyForCurrent } = ctrl;
+
+	if (!readyForCurrent || !data.collection || !save.draft || !save.savedEntry) {
+		return (
+			<FloatingPanel
+				width="md"
+				title={data.collection?.label ?? m.list.loading}
+				closeLabel={m.editor.panel.close}
+				onClose={onClose}
+			>
+				{data.isNotFound ? (
+					<p className="m-0 py-8 text-center text-muted text-type-body">{m.editor.notFoundTitle}</p>
+				) : data.isError ? (
+					<div className="flex flex-col items-center gap-3 py-8">
+						<p className="m-0 text-muted text-type-body">{m.editor.loadErrorTitle}</p>
+						<Button variant="secondary" size="sm" onClick={data.retryLoad}>
+							{m.list.retry}
+						</Button>
+					</div>
+				) : (
+					<output className="block py-8 text-center text-muted text-type-body">{m.list.loading}</output>
+				)}
+			</FloatingPanel>
+		);
+	}
+
+	const currentTitle = String(save.draft.fields[data.titleKey] ?? "") || m.list.untitled;
+	const isPersisted = save.savedEntry.id !== NEW_ENTRY;
+	const saveLabel =
+		save.saveStatus === "saving"
+			? m.editor.saving
+			: save.saveStatus === "unsaved"
+				? m.editor.unsavedShort
+				: isPersisted
+					? m.editor.savedShort
+					: null;
+	const formSource = isPublishedView && data.publishedEntry ? data.publishedEntry : save.draft;
+
+	return (
+		<>
+			<FloatingPanel
+				width="md"
+				title={currentTitle}
+				closeLabel={m.editor.panel.close}
+				onClose={ctrl.requestBack}
+				headerActions={
+					<VersionStatusControl
+						status={actions.status}
+						hasPublished={actions.hasPublished}
+						version={version}
+						onVersionChange={setVersion}
+					/>
+				}
+				footer={
+					<div className="flex items-center justify-between gap-2">
+						<output className="inline-flex items-center gap-1 text-muted text-type-label">
+							{save.saveStatus === "saved" && isPersisted ? <Icon icon={Check} size="sm" /> : null}
+							{saveLabel}
+						</output>
+						<PublishSplitControl
+							status={actions.status}
+							hasPublished={actions.hasPublished}
+							isPersisted={isPersisted}
+							actionPending={actions.actionPending}
+							onPublish={() => void actions.publish()}
+							onUnpublish={() => void actions.unpublish()}
+							onRequestRevert={() => actions.setRevertConfirmOpen(true)}
+							onDuplicate={() => void actions.duplicate()}
+							onRequestTrash={actions.requestTrash}
+						/>
+					</div>
+				}
+			>
+				{isPublishedView && data.isPublishedError ? (
+					<div className="flex flex-col items-center gap-3 py-8">
+						<p className="m-0 text-muted text-type-body">{m.editor.loadErrorTitle}</p>
+						<Button variant="secondary" size="sm" onClick={data.retryPublished}>
+							{m.list.retry}
+						</Button>
+					</div>
+				) : isPublishedView && !data.publishedEntry ? (
+					<output className="block py-8 text-center text-muted text-type-body">{m.list.loading}</output>
+				) : (
+					<EntryMetadataForm
+						collection={data.collection}
+						slug={formSource.slug}
+						fields={formSource.fields}
+						missingKeys={isPublishedView ? [] : save.missingKeys}
+						slugError={isPublishedView ? null : save.slugError}
+						relationsByCollection={data.relationsByCollection}
+						mediaById={data.mediaById}
+						disabled={isPublishedView}
+						onSlugChange={(next) => save.updateDraft((prev) => ({ ...prev, slug: next }))}
+						onFieldChange={(key, value) =>
+							save.updateDraft((prev) => ({ ...prev, fields: { ...prev.fields, [key]: value } }))
+						}
+					/>
+				)}
+			</FloatingPanel>
+
+			<EditorDialogs {...ctrl.dialogProps} />
+		</>
+	);
+}

@@ -1,4 +1,5 @@
 import { EmptyState, MontiActor, PageHeader, PageShell } from "@monti-cms/ui";
+import { useQuery } from "@tanstack/react-query";
 import {
 	createBrowserHistory,
 	createRootRoute,
@@ -7,9 +8,12 @@ import {
 	Outlet,
 	redirect,
 } from "@tanstack/react-router";
-import { EditorPage } from "../pages/editor/index.ts";
+import { useEffect } from "react";
+import { schemaQueries } from "../entities/schema/api/queries.ts";
+import { EditorPage, EntrySideEditor } from "../pages/editor/index.ts";
 import { ListPage } from "../pages/list/index.ts";
 import { MediaPage } from "../pages/media/index.ts";
+import { useAdminClient } from "../shared/api/provider.tsx";
 import { AdminFrame, useFrameControls } from "./admin-frame.tsx";
 import { entrySearch, listSearch, mediaSearch, SETTINGS_TABS, TOOLS_TABS, tabOf } from "./search.ts";
 
@@ -78,6 +82,10 @@ function CollectionListRoute() {
 	const search = collectionRoute.useSearch();
 	const navigate = collectionRoute.useNavigate();
 	const frame = useFrameControls();
+	const client = useAdminClient();
+	const schema = useQuery(schemaQueries.get(client));
+	const isFieldOnly = schema.data?.collections[collection]?.body === false;
+
 	return (
 		<ListPage
 			collection={collection}
@@ -86,16 +94,43 @@ function CollectionListRoute() {
 			page={search.page}
 			sidebarToggle={frame.sidebarToggle}
 			aiLauncher={frame.aiLauncher}
-			onSearchChange={(next) => navigate({ search: next })}
+			sidePanel={
+				isFieldOnly && search.entry ? (
+					<EntrySideEditor
+						collection={collection}
+						id={search.entry}
+						locale={search.locale}
+						folder={search.folder}
+						onClose={() => navigate({ search: { folder: search.folder, q: search.q, page: search.page } })}
+						onOpenEntry={({ id: nextId, locale: nextLocale, replace }) =>
+							navigate({
+								search: { folder: search.folder, q: search.q, page: search.page, entry: nextId, locale: nextLocale },
+								replace,
+							})
+						}
+					/>
+				) : undefined
+			}
+			onSearchChange={(next) =>
+				navigate({
+					search: { ...next, entry: search.entry, locale: search.locale },
+				})
+			}
 			onOpenEntry={({ id, locale }) =>
-				navigate({ to: "/c/$collection/$id", params: { collection, id }, search: { locale } })
+				isFieldOnly
+					? navigate({ search: { folder: search.folder, q: search.q, page: search.page, entry: id, locale } })
+					: navigate({ to: "/c/$collection/$id", params: { collection, id }, search: { locale } })
 			}
 			onCreateEntry={({ locale, folderId, templateId }) =>
-				navigate({
-					to: "/c/$collection/$id",
-					params: { collection, id: "new" },
-					search: { locale, folder: folderId ?? undefined, template: templateId },
-				})
+				isFieldOnly
+					? navigate({
+							search: { folder: folderId ?? search.folder, q: search.q, page: search.page, entry: "new", locale },
+						})
+					: navigate({
+							to: "/c/$collection/$id",
+							params: { collection, id: "new" },
+							search: { locale, folder: folderId ?? undefined, template: templateId },
+						})
 			}
 		/>
 	);
@@ -112,6 +147,23 @@ function EntryEditorRoute() {
 	const { collection, id } = entry.useParams();
 	const search = entry.useSearch();
 	const navigate = entry.useNavigate();
+	const frame = useFrameControls();
+	const client = useAdminClient();
+	const schema = useQuery(schemaQueries.get(client));
+	const isFieldOnly = schema.data?.collections[collection]?.body === false;
+
+	useEffect(() => {
+		if (!isFieldOnly) return;
+		void navigate({
+			to: "/c/$collection",
+			params: { collection },
+			search: { entry: id, locale: search.locale, folder: search.folder },
+			replace: true,
+		});
+	}, [collection, id, isFieldOnly, navigate, search.folder, search.locale]);
+
+	if (isFieldOnly) return null;
+
 	return (
 		<EditorPage
 			collection={collection}
@@ -119,6 +171,8 @@ function EntryEditorRoute() {
 			locale={search.locale}
 			template={search.template}
 			folder={search.folder}
+			sidebarToggle={frame.sidebarToggle}
+			aiLauncher={frame.aiLauncher}
 			onBack={() => navigate({ to: "/c/$collection", params: { collection } })}
 			onOpenEntry={({ id: nextId, locale: nextLocale, replace }) =>
 				navigate({
@@ -133,7 +187,7 @@ function EntryEditorRoute() {
 }
 
 const entry = createRoute({
-	getParentRoute: () => root,
+	getParentRoute: () => frame,
 	path: "c/$collection/$id",
 	validateSearch: entrySearch,
 	component: EntryEditorRoute,
@@ -197,8 +251,7 @@ const signIn = createRoute({
 
 const routeTree = root.addChildren([
 	signIn,
-	entry,
-	frame.addChildren([home, collectionRoute, media, trash, settings, tools]),
+	frame.addChildren([home, collectionRoute, entry, media, trash, settings, tools]),
 ]);
 
 /**

@@ -10,28 +10,51 @@ import {
 	ToggleButton,
 } from "@monti-cms/ui";
 import { Check, ChevronDown, Eye, PanelRight } from "lucide-react";
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { PublicationState } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 
-export interface EditorHeaderBarProps {
-	folderLabel: string | null;
-	folderTitle?: string | null;
-	title: string;
+export interface VersionStatusControlProps {
+	status: PublicationState;
+	hasPublished: boolean;
+	version: "draft" | "published";
+	onVersionChange: (next: "draft" | "published") => void;
+}
+
+/** 발행 이력이 없으면 상태 점만, 발행 이력이 있으면 상태와 판 전환을 하나의 드롭다운으로 합쳐 표시한다. */
+export function VersionStatusControl({ status, hasPublished, version, onVersionChange }: VersionStatusControlProps) {
+	const m = useMessages();
+	const isPublishedView = version === "published";
+	if (!hasPublished) return <StatusDot status={status} label={m.list.statusLabels[status]} />;
+	return (
+		<Menu
+			trigger={
+				<Button variant="quiet" size="sm" aria-label={m.editor.versionLabel}>
+					<StatusDot
+						status={isPublishedView ? "published" : status}
+						label={isPublishedView ? m.editor.version.published : m.list.statusLabels[status]}
+					/>
+					<Icon icon={ChevronDown} size="sm" />
+				</Button>
+			}
+		>
+			<MenuItem onClick={() => onVersionChange("draft")}>
+				<span className="flex-1">{m.editor.version.draft}</span>
+				{!isPublishedView ? <Icon icon={Check} size="sm" /> : null}
+			</MenuItem>
+			<MenuItem onClick={() => onVersionChange("published")}>
+				<span className="flex-1">{m.editor.version.published}</span>
+				{isPublishedView ? <Icon icon={Check} size="sm" /> : null}
+			</MenuItem>
+		</Menu>
+	);
+}
+
+export interface PublishSplitControlProps {
 	status: PublicationState;
 	hasPublished: boolean;
 	isPersisted: boolean;
-	hasBody: boolean;
-	version: "draft" | "published";
-	saveStatus: "saving" | "unsaved" | "saved";
-	settingsOpen: boolean;
 	actionPending: boolean;
-	hasPreview: boolean;
-	settingsButtonRef: RefObject<HTMLButtonElement | null>;
-	onBack: () => void;
-	onVersionChange: (next: "draft" | "published") => void;
-	onPreview: () => void;
-	onToggleSettings: () => void;
 	onPublish: () => void;
 	onUnpublish: () => void;
 	onRequestRevert: () => void;
@@ -39,8 +62,64 @@ export interface EditorHeaderBarProps {
 	onRequestTrash: () => void;
 }
 
-/** 편집기 상단바: 뒤로가기 · 폴더 경로와 제목 · 상태/판 선택 · 저장 상태 · 설정 · 발행 분할 버튼. */
+/** 발행 · 변경 발행 분할 버튼과 보조 메뉴(`발행 취소` · `발행본으로 되돌리기` · `복제` · `휴지통으로`). */
+export function PublishSplitControl({
+	status,
+	hasPublished,
+	isPersisted,
+	actionPending,
+	onPublish,
+	onUnpublish,
+	onRequestRevert,
+	onDuplicate,
+	onRequestTrash,
+}: PublishSplitControlProps) {
+	const m = useMessages();
+	return (
+		<SplitButton
+			size="md"
+			disabled={actionPending}
+			menuLabel={m.editor.publishMenu}
+			onClick={onPublish}
+			menu={
+				<>
+					{hasPublished ? <MenuItem onClick={onUnpublish}>{m.editor.more.unpublish}</MenuItem> : null}
+					{status === "changed" ? <MenuItem onClick={onRequestRevert}>{m.editor.revertPublished}</MenuItem> : null}
+					{hasPublished ? <MenuSeparator /> : null}
+					<MenuItem onClick={onDuplicate}>{m.editor.more.duplicate}</MenuItem>
+					{isPersisted ? (
+						<MenuItem danger onClick={onRequestTrash}>
+							{m.editor.more.toTrash}
+						</MenuItem>
+					) : null}
+				</>
+			}
+		>
+			{status === "changed" ? m.editor.publishChanged : m.editor.publish}
+		</SplitButton>
+	);
+}
+
+export interface EditorHeaderBarProps extends PublishSplitControlProps {
+	sidebarToggle?: ReactNode;
+	folderLabel: string | null;
+	folderTitle?: string | null;
+	title: string;
+	hasBody: boolean;
+	version: "draft" | "published";
+	saveStatus: "saving" | "unsaved" | "saved";
+	settingsOpen: boolean;
+	hasPreview: boolean;
+	settingsButtonRef: RefObject<HTMLButtonElement | null>;
+	onBack: () => void;
+	onVersionChange: (next: "draft" | "published") => void;
+	onPreview: () => void;
+	onToggleSettings: () => void;
+}
+
+/** 편집기 상단바: 사이드바 토글 · 뒤로가기 · 폴더 경로와 제목 · 상태/판 통합 · 저장 상태 · 설정 · 발행 분할 버튼. */
 export function EditorHeaderBar({
+	sidebarToggle,
 	folderLabel,
 	folderTitle,
 	title,
@@ -65,7 +144,6 @@ export function EditorHeaderBar({
 	onRequestTrash,
 }: EditorHeaderBarProps) {
 	const m = useMessages();
-	const isPublishedView = version === "published";
 	const saveLabel =
 		saveStatus === "saving"
 			? m.editor.saving
@@ -90,28 +168,12 @@ export function EditorHeaderBar({
 	);
 
 	const metaNode = (
-		<div className="flex items-center gap-2">
-			<StatusDot status={status} label={m.list.statusLabels[status]} />
-			{hasPublished ? (
-				<Menu
-					trigger={
-						<Button variant="quiet" size="md" aria-label={m.editor.versionLabel}>
-							{isPublishedView ? m.editor.version.published : m.editor.version.draft}
-							<Icon icon={ChevronDown} size="sm" />
-						</Button>
-					}
-				>
-					<MenuItem onClick={() => onVersionChange("draft")}>
-						<span className="flex-1">{m.editor.version.draft}</span>
-						{!isPublishedView ? <Icon icon={Check} size="sm" /> : null}
-					</MenuItem>
-					<MenuItem onClick={() => onVersionChange("published")}>
-						<span className="flex-1">{m.editor.version.published}</span>
-						{isPublishedView ? <Icon icon={Check} size="sm" /> : null}
-					</MenuItem>
-				</Menu>
-			) : null}
-		</div>
+		<VersionStatusControl
+			status={status}
+			hasPublished={hasPublished}
+			version={version}
+			onVersionChange={onVersionChange}
+		/>
 	);
 
 	const actionsNode = (
@@ -146,33 +208,30 @@ export function EditorHeaderBar({
 					<Icon icon={PanelRight} />
 				</ToggleButton>
 			) : null}
-			<SplitButton
-				size="md"
-				disabled={actionPending}
-				menuLabel={m.editor.publishMenu}
-				onClick={onPublish}
-				menu={
-					<>
-						{hasPublished ? <MenuItem onClick={onUnpublish}>{m.editor.more.unpublish}</MenuItem> : null}
-						{status === "changed" ? <MenuItem onClick={onRequestRevert}>{m.editor.revertPublished}</MenuItem> : null}
-						{hasPublished ? <MenuSeparator /> : null}
-						<MenuItem onClick={onDuplicate}>{m.editor.more.duplicate}</MenuItem>
-						{isPersisted ? (
-							<MenuItem danger onClick={onRequestTrash}>
-								{m.editor.more.toTrash}
-							</MenuItem>
-						) : null}
-					</>
-				}
-			>
-				{status === "changed" ? m.editor.publishChanged : m.editor.publish}
-			</SplitButton>
+			<PublishSplitControl
+				status={status}
+				hasPublished={hasPublished}
+				isPersisted={isPersisted}
+				actionPending={actionPending}
+				onPublish={onPublish}
+				onUnpublish={onUnpublish}
+				onRequestRevert={onRequestRevert}
+				onDuplicate={onDuplicate}
+				onRequestTrash={onRequestTrash}
+			/>
 		</>
 	);
 
 	return (
 		<div className="border-divider border-b">
-			<EditorTopbar onBack={onBack} backLabel={m.editor.back} title={titleNode} meta={metaNode} actions={actionsNode} />
+			<EditorTopbar
+				beforeBack={sidebarToggle}
+				onBack={onBack}
+				backLabel={m.editor.back}
+				title={titleNode}
+				meta={metaNode}
+				actions={actionsNode}
+			/>
 		</div>
 	);
 }
