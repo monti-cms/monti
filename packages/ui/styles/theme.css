@@ -60,6 +60,7 @@
 	--color-danger: var(--monti-danger);
 	--color-danger-soft: var(--monti-danger-soft);
 	--color-danger-line: var(--monti-danger-line);
+	--color-on-danger-soft: var(--monti-on-danger-soft);
 	--color-status-dot-changed: var(--monti-status-dot-changed);
 	--color-status-published: var(--monti-status-published);
 	--color-status-changed: var(--monti-status-changed);
@@ -345,6 +346,8 @@
 	--monti-danger-soft: var(--monti-brick-96);
 	/* 오류 칸의 테두리: 흰 판에서 4칸 */
 	--monti-danger-line: var(--monti-brick-84);
+	/* 옅은 빨간 면 위의 글자. 어두운 화면은 짙은 빨간 면 위라 한 단계 밝혀 바깥의 빨간 글자와 같게 보이게 한다. */
+	--monti-on-danger-soft: var(--monti-brick-50);
 	--monti-status-published: var(--monti-green-53);
 	--monti-status-changed: var(--monti-orange-55);
 	--monti-status-dot-changed: var(--monti-orange-70);
@@ -405,6 +408,7 @@
 	--monti-danger: var(--monti-brick-77);
 	--monti-danger-soft: var(--monti-brick-27);
 	--monti-danger-line: var(--monti-brick-44);
+	--monti-on-danger-soft: var(--monti-brick-84);
 	--monti-status-published: var(--monti-green-80);
 	--monti-status-changed: var(--monti-orange-76);
 	--monti-status-dot-changed: var(--monti-orange-76);

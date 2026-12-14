@@ -244,7 +244,7 @@ export function ChatAttachment({
 		>
 			<div
 				data-slot="attachment-media"
-				className="relative flex aspect-square w-8 shrink-0 items-center justify-center overflow-hidden rounded-control bg-fill text-ink group-data-[state=error]/attachment:bg-danger-soft group-data-[state=error]/attachment:text-danger [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none"
+				className="relative flex aspect-square w-8 shrink-0 items-center justify-center overflow-hidden rounded-control bg-fill text-ink group-data-[state=error]/attachment:bg-danger-soft group-data-[state=error]/attachment:text-on-danger-soft [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none"
 			>
 				{icon ?? <Icon icon={FileText} />}
 			</div>

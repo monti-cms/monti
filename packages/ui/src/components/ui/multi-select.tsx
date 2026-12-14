@@ -116,7 +116,6 @@ export function MultiSelect({
 				data-slot="combobox-chips"
 				data-size={size}
 				data-disabled={disabled || undefined}
-				data-invalid={invalid || undefined}
 				onClick={(event) => {
 					if (disabled) return;
 					if ((event.target as HTMLElement).closest("button")) return;

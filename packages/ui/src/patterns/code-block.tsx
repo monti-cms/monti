@@ -29,7 +29,7 @@ export function CodeBlock({ size = "default", tone = "default", children }: Code
 			data-slot="code-block"
 			data-size={size}
 			data-tone={tone}
-			className={`group/code-block data-[tone=error]:tone-danger relative flex w-full min-w-0 flex-col overflow-hidden rounded-around-2 border border-transparent bg-fill text-ink text-type-control has-[>[data-slot=code-block-content]:focus-visible]:border-focus has-[>[data-slot=code-block-content]:focus-visible]:ring-3 has-[>[data-slot=code-block-content]:focus-visible]:ring-focus/16 data-[tone=error]:not-has-[>[data-slot=code-block-content]:focus-visible]:border-danger-line data-[size=sm]:text-type-caption data-[tone=error]:text-danger dark:has-[>[data-slot=code-block-content]:focus-visible]:ring-focus/24`}
+			className={`group/code-block data-[tone=error]:tone-danger relative flex w-full min-w-0 flex-col overflow-hidden rounded-around-2 border border-transparent bg-fill text-ink text-type-control has-[>[data-slot=code-block-content]:focus-visible]:border-focus has-[>[data-slot=code-block-content]:focus-visible]:ring-3 has-[>[data-slot=code-block-content]:focus-visible]:ring-focus/16 data-[tone=error]:not-has-[>[data-slot=code-block-content]:focus-visible]:border-danger-line data-[size=sm]:text-type-caption data-[tone=error]:text-on-danger-soft dark:has-[>[data-slot=code-block-content]:focus-visible]:ring-focus/24`}
 		>
 			{typeof children === "string" ? (
 				<>
@@ -50,7 +50,7 @@ export function CodeBlockHeader({ children }: { children: ReactNode }) {
 	return (
 		<div
 			data-slot="code-block-header"
-			className="flex min-w-0 shrink-0 items-center gap-2 px-3 pt-3 text-ink-soft group-data-[size=sm]/code-block:px-2.5 group-data-[size=sm]/code-block:pt-2.5 group-data-[tone=error]/code-block:text-danger"
+			className="flex min-w-0 shrink-0 items-center gap-2 px-3 pt-3 text-ink-soft group-data-[size=sm]/code-block:px-2.5 group-data-[size=sm]/code-block:pt-2.5 group-data-[tone=error]/code-block:text-on-danger-soft"
 		>
 			{children}
 		</div>
@@ -62,7 +62,7 @@ export function CodeBlockTitle({ children }: { children: ReactNode }) {
 	return (
 		<div
 			data-slot="code-block-title"
-			className="min-w-0 truncate font-medium font-sans text-ink text-type-control group-data-[size=sm]/code-block:text-type-caption group-data-[tone=error]/code-block:text-danger [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:pointer-events-none [&_svg]:inline-block [&_svg]:align-middle *:[svg]:me-1.5"
+			className="min-w-0 truncate font-medium font-sans text-ink text-type-control group-data-[size=sm]/code-block:text-type-caption group-data-[tone=error]/code-block:text-on-danger-soft [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:pointer-events-none [&_svg]:inline-block [&_svg]:align-middle *:[svg]:me-1.5"
 		>
 			{children}
 		</div>
@@ -189,7 +189,7 @@ export type CodeBlockLineVariant = "default" | "added" | "removed" | "highlighte
 const LINE: Record<CodeBlockLineVariant, string> = {
 	default: "",
 	added: "text-status-published after:text-status-published after:content-['+']",
-	removed: "bg-danger-soft text-danger after:text-danger after:content-['−']",
+	removed: "bg-danger-soft text-on-danger-soft after:text-on-danger-soft after:content-['−']",
 	highlighted: "bg-selected text-ink",
 };
 
