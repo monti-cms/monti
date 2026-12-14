@@ -2,6 +2,7 @@ import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import type { ReactNode } from "react";
 import { Button } from "../foundation.ts";
+import { useSheetOverlay } from "../lib/sheet-overlay.tsx";
 
 // shadcn/ui(base-nova) dialog · alert-dialog를 한 부품씩으로 묶었다. 떠 있는 판(popover) · block 모서리 · shadow-float.
 
@@ -29,6 +30,7 @@ export interface DialogProps {
 
 /** 가운데 뜨는 대화상자. Escape나 바깥 클릭으로 닫힌다. */
 export function Dialog({ open, defaultOpen, onOpenChange, title, description, actions, children }: DialogProps) {
+	const sheet = useSheetOverlay();
 	return (
 		<DialogPrimitive.Root
 			data-slot="dialog"
@@ -36,7 +38,7 @@ export function Dialog({ open, defaultOpen, onOpenChange, title, description, ac
 			defaultOpen={defaultOpen}
 			onOpenChange={(next) => onOpenChange?.(next)}
 		>
-			<DialogPrimitive.Portal data-slot="dialog-portal">
+			<DialogPrimitive.Portal data-slot="dialog-portal" container={sheet?.container}>
 				<DialogPrimitive.Backdrop data-slot="dialog-overlay" className={OVERLAY} />
 				<DialogPrimitive.Popup data-slot="dialog-content" data-monti-surface="popover" className={CONTENT}>
 					<div data-slot="dialog-header" className={HEADER}>
@@ -84,9 +86,10 @@ export function ConfirmDialog({
 	danger,
 	onConfirm,
 }: ConfirmDialogProps) {
+	const sheet = useSheetOverlay();
 	return (
 		<AlertDialogPrimitive.Root data-slot="alert-dialog" open={open} onOpenChange={(next) => onOpenChange?.(next)}>
-			<AlertDialogPrimitive.Portal data-slot="alert-dialog-portal">
+			<AlertDialogPrimitive.Portal data-slot="alert-dialog-portal" container={sheet?.container}>
 				<AlertDialogPrimitive.Backdrop data-slot="alert-dialog-overlay" className={OVERLAY} />
 				<AlertDialogPrimitive.Popup data-slot="alert-dialog-content" data-monti-surface="popover" className={CONTENT}>
 					<div data-slot="alert-dialog-header" className={HEADER}>

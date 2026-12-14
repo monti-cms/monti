@@ -11,7 +11,7 @@ const preview: Preview = {
 		options: {
 			storySort: {
 				method: "alphabetical",
-				order: ["Overview", ["ComponentSheet", "Screens"], "Components", "Primitives", "Patterns", "*"],
+				order: ["Overview", ["ComponentSheet", "PatternSheet", "Screens"], "Components", "Primitives", "Patterns", "*"],
 			},
 		},
 	},

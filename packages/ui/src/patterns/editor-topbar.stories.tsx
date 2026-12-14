@@ -18,8 +18,8 @@ const meta = {
 					<Icon icon={Eye} />
 					미리보기
 				</Button>
-				<Button variant="primary" size="sm">
-					발행
+				<Button variant="brand" size="sm">
+					발행하기
 				</Button>
 				<Button variant="quiet" size="sm" iconOnly aria-label="속성 패널 열기">
 					<Icon icon={PanelRight} />

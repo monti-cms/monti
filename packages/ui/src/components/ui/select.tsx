@@ -1,6 +1,7 @@
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { useSheetOverlay } from "../../lib/sheet-overlay.tsx";
 import { cn, fieldFocus } from "../../lib/utils.ts";
 import type { FieldSize } from "./input.tsx";
 
@@ -30,8 +31,9 @@ function SelectTrigger({ size, children, ...props }: SelectPrimitive.Trigger.Pro
 }
 
 function SelectContent({ children }: { children: ReactNode }) {
+	const sheet = useSheetOverlay();
 	return (
-		<SelectPrimitive.Portal>
+		<SelectPrimitive.Portal container={sheet?.container}>
 			<SelectPrimitive.Positioner sideOffset={6} alignItemWithTrigger={false} className="isolate z-50">
 				<SelectPrimitive.Popup
 					data-slot="select-content"
@@ -102,8 +104,11 @@ export interface SelectProps {
 
 /** 목록에서 하나를 고른다. 접힌 쪽 끝에 Lucide 쐐기 아이콘이 선다. */
 export function Select({ options, placeholder, size = "md", ai, invalid, onValueChange, ...rest }: SelectProps) {
+	const sheet = useSheetOverlay();
 	return (
 		<SelectPrimitive.Root
+			open={sheet?.open}
+			modal={sheet ? false : undefined}
 			items={options as SelectOption[]}
 			onValueChange={(next) => {
 				if (typeof next === "string") onValueChange?.(next);

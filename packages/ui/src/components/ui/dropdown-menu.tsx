@@ -1,11 +1,13 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { ChevronRight } from "lucide-react";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
+import { useSheetOverlay } from "../../lib/sheet-overlay.tsx";
 
 // shadcn/ui(base-nova) dropdown-menu(DropdownMenu · Trigger · Content · Item · Separator · Shortcut · Sub)와 그 위의 Monti Menu.
 
 export function DropdownMenu(props: MenuPrimitive.Root.Props) {
-	return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
+	const sheet = useSheetOverlay();
+	return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} {...(sheet ? { open: true, modal: false } : null)} />;
 }
 
 export function DropdownMenuTrigger(props: MenuPrimitive.Trigger.Props) {
@@ -20,8 +22,9 @@ export function DropdownMenuContent({
 	alignOffset,
 	children,
 }: Pick<MenuPrimitive.Positioner.Props, "side" | "align" | "sideOffset" | "alignOffset"> & { children: ReactNode }) {
+	const sheet = useSheetOverlay();
 	return (
-		<MenuPrimitive.Portal>
+		<MenuPrimitive.Portal container={sheet?.container}>
 			<MenuPrimitive.Positioner
 				className="isolate z-50 outline-none"
 				side={side}

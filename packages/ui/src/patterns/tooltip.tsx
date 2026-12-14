@@ -1,5 +1,6 @@
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import type { ReactElement, ReactNode } from "react";
+import { useSheetOverlay } from "../lib/sheet-overlay.tsx";
 
 // shadcn/ui(base-nova) tooltip(TooltipTrigger · TooltipContent)을 한 부품으로 묶었다.
 
@@ -16,10 +17,11 @@ export interface TooltipProps {
 
 /** 아이콘만 있는 버튼 같은 것에 이름을 보여 주는 짧은 말풍선. 가리키거나 키보드 초점이 닿으면 열린다. */
 export function Tooltip({ children, label, side = "top" }: TooltipProps) {
+	const sheet = useSheetOverlay();
 	return (
-		<TooltipPrimitive.Root data-slot="tooltip">
+		<TooltipPrimitive.Root data-slot="tooltip" open={sheet?.open}>
 			<TooltipPrimitive.Trigger data-slot="tooltip-trigger" render={children} />
-			<TooltipPrimitive.Portal>
+			<TooltipPrimitive.Portal container={sheet?.container}>
 				<TooltipPrimitive.Positioner side={side} sideOffset={6} className="isolate z-50">
 					<TooltipPrimitive.Popup
 						data-slot="tooltip-content"

@@ -43,7 +43,6 @@ const meta = {
 		onStop: fn(),
 		streaming: false,
 		disabled: false,
-		placeholder: "Monti에게 묻기",
 	},
 	argTypes: { attachments: { control: false }, toolbar: { control: false }, context: { control: false } },
 	decorators: [

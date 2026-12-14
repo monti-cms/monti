@@ -2,6 +2,7 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, type RefObject, useState } from "react";
 import { Button, Icon, MontiEyes } from "../foundation.ts";
+import { useSheetOverlay } from "../lib/sheet-overlay.tsx";
 import { fieldGroupFocus, focusRing } from "../lib/utils.ts";
 
 // 본문 속 AI 제안의 부품들. 본문 속 표시(SuggestedText)와 표시를 누르면 뜨는 제안 창(SuggestionCard).
@@ -103,6 +104,7 @@ export function SuggestionCard({
 	onFollowUp,
 	children,
 }: SuggestionCardProps) {
+	const sheet = useSheetOverlay();
 	const [draft, setDraft] = useState("");
 	const send = () => {
 		if (draft.trim() === "" || busy) return;
@@ -110,8 +112,8 @@ export function SuggestionCard({
 		setDraft("");
 	};
 	return (
-		<PopoverPrimitive.Root open={open} onOpenChange={(next) => onOpenChange(next)}>
-			<PopoverPrimitive.Portal>
+		<PopoverPrimitive.Root open={sheet?.open ?? open} onOpenChange={(next) => onOpenChange(next)}>
+			<PopoverPrimitive.Portal container={sheet?.container}>
 				<PopoverPrimitive.Positioner
 					anchor={anchor}
 					side="bottom"

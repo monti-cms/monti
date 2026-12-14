@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Ellipsis } from "lucide-react";
 import { expect, fn } from "storybook/test";
-import { Button, Field, Icon, Input, Textarea, ThinkingIndicator } from "../foundation.ts";
+import { Field, Input, Textarea } from "../foundation.ts";
 import { FloatingPanel } from "./floating-panel.tsx";
 
 const meta = {
@@ -40,28 +39,6 @@ export const Default: Story = {
 		await expect(canvas.getByRole("region", { name: "속성" })).toBeVisible();
 		await userEvent.click(canvas.getByRole("button", { name: "닫기" }));
 		await expect(args.onClose).toHaveBeenCalledOnce();
-	},
-};
-
-export const Chat: Story = {
-	name: "AI 대화 패널",
-	args: {
-		title: "Monti",
-		width: "lg",
-		headerActions: (
-			<Button variant="quiet" size="sm" iconOnly aria-label="더보기">
-				<Icon icon={Ellipsis} />
-			</Button>
-		),
-		children: (
-			<div className="flex flex-col gap-3 text-type-body">
-				<p data-monti-inverse="" className="m-0 self-end rounded-block px-3 py-2">
-					요약을 두 문장으로 줄여 줘.
-				</p>
-				<ThinkingIndicator label="생각하는 중" />
-			</div>
-		),
-		footer: <Textarea rows={2} placeholder="Monti에게 묻기" />,
 	},
 };
 

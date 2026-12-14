@@ -1,5 +1,6 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
+import { useSheetOverlay } from "../../lib/sheet-overlay.tsx";
 import { cn, focusRing } from "../../lib/utils.ts";
 
 // shadcn/ui(base-nova) popover(PopoverTrigger · PopoverContent · PopoverTitle)를 한 부품으로 묶었다.
@@ -41,10 +42,16 @@ export interface PopoverProps {
 
 /** 입력칸 한두 개로 끝나는 짧은 인라인 편집(링크 넣기 등). 떠 있는 판(popover)이다. Escape나 바깥 클릭으로 닫힌다. */
 export function Popover({ trigger, title, children, align = "start", onOpenChange, ...props }: PopoverProps) {
+	const sheet = useSheetOverlay();
 	return (
-		<PopoverPrimitive.Root data-slot="popover" {...props} onOpenChange={(open) => onOpenChange?.(open)}>
+		<PopoverPrimitive.Root
+			data-slot="popover"
+			{...props}
+			{...(sheet ? { open: true, modal: false } : null)}
+			onOpenChange={(open) => onOpenChange?.(open)}
+		>
 			<PopoverPrimitive.Trigger data-slot="popover-trigger" render={trigger} />
-			<PopoverPrimitive.Portal>
+			<PopoverPrimitive.Portal container={sheet?.container}>
 				<PopoverPrimitive.Positioner align={align} sideOffset={6} className="isolate z-50">
 					<PopoverPrimitive.Popup
 						data-slot="popover-content"
