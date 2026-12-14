@@ -8,6 +8,7 @@ import { focusRing } from "../lib/utils.ts";
 // 요청 하나에 상자 하나다. 여러 요청을 한 목록으로 묶지 않는다. 상시 제안함이나 일괄 검토 화면도 두지 않는다.
 // 머리 줄(눈 · 하는 일 · 대상), 바뀌는 내용, 버튼 줄을 가는 줄로 나눈다(VS Code · Zed의 확인 상자 모양).
 // 답한 뒤에는 한 줄로 접히고, 그 줄을 누르면 답한 내용을 다시 펼쳐 볼 수 있다.
+// Monti의 눈은 답하기 전 상자에만 선다: 눈이 보이면 아직 내가 정할 것이 있다는 뜻이다.
 // 머리 줄 끝의 `보기`는 대상으로 간다: 본문 고침이면 본문의 그 자리, 다른 글이면 그 글. 답하기 전후 같은 자리에 선다.
 
 export type ToolApprovalStatus = "pending" | "approved" | "rejected";
@@ -55,7 +56,7 @@ export function ToolApprovalCard({
 	openLabel = "보기",
 }: ToolApprovalCardProps) {
 	const titleId = useId();
-	const head = <Head titleId={titleId} title={title} target={target} />;
+	const head = <Head titleId={titleId} title={title} target={target} eyes={status === "pending"} />;
 	const open = onOpen ? (
 		<Button variant="quiet" size="xs" onClick={onOpen}>
 			{openLabel}
@@ -130,10 +131,20 @@ export function ToolApprovalCard({
 /** 흰 판 하나. 안의 줄이 판 끝까지 닿도록 여백은 칸마다 따로 준다. 초점 고리가 잘리지 않게 넘침을 자르지 않는다. */
 const CARD = "flex flex-col rounded-around-1.5 bg-block text-ink";
 
-function Head({ titleId, title, target }: { titleId: string; title: ReactNode; target?: ReactNode }) {
+function Head({
+	titleId,
+	title,
+	target,
+	eyes,
+}: {
+	titleId: string;
+	title: ReactNode;
+	target?: ReactNode;
+	eyes: boolean;
+}) {
 	return (
 		<>
-			<MontiEyes size="sm" />
+			{eyes ? <MontiEyes size="sm" /> : null}
 			<span id={titleId} className="min-w-0 flex-1 truncate text-type-label">
 				<span className="font-medium">{title}</span>
 				{target ? <span className="ms-2 font-semibold">{target}</span> : null}

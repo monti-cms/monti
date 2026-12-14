@@ -70,13 +70,14 @@ export const Trash: Story = {
 	},
 };
 
-/** 답한 뒤: 한 줄로 접히고, 누르면 받은 내용을 다시 펼친다. `보기`는 접힌 줄에도 남는다. */
+/** 답한 뒤: 눈 없이 한 줄로 접히고, 누르면 받은 내용을 다시 펼친다. `보기`는 접힌 줄에도 남는다. */
 export const Approved: Story = {
 	name: "받은 뒤",
 	args: { status: "approved" },
-	play: async ({ canvas, userEvent }) => {
+	play: async ({ canvas, canvasElement, userEvent }) => {
 		const row = canvas.getByRole("button", { name: /요약 다듬기/ });
 		await expect(row).toHaveAttribute("aria-expanded", "false");
+		await expect(canvasElement.querySelector('[data-monti-brand="eyes"]')).toBeNull();
 		await expect(canvas.queryByRole("button", { name: "받기" })).toBeNull();
 		await expect(canvas.getByRole("button", { name: "보기" })).toBeVisible();
 		await userEvent.click(row);
