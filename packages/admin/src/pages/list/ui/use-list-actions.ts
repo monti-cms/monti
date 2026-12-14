@@ -7,7 +7,7 @@ import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { entryHasPublished } from "../model/rows.ts";
-import type { FolderDialogState, TrashConfirmState } from "./list-dialogs.tsx";
+import type { FolderDialogState, TrashConfirmState, UnpublishConfirmState } from "./list-dialogs.tsx";
 
 export interface ToastNotice {
 	message: string;
@@ -57,6 +57,7 @@ export function useListActions({
 	const [moveEntry, setMoveEntry] = useState<Entry | null>(null);
 	const [moveFolder, setMoveFolder] = useState<Folder | null>(null);
 	const [trashConfirm, setTrashConfirm] = useState<TrashConfirmState | null>(null);
+	const [unpublishConfirm, setUnpublishConfirm] = useState<UnpublishConfirmState | null>(null);
 	const [toast, setToast] = useState<ToastNotice | null>(null);
 	const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -214,6 +215,20 @@ export function useListActions({
 		[client, invalidateFolders, m, runLocked, showToast],
 	);
 
+	const confirmUnpublish = useCallback(async () => {
+		const target = unpublishConfirm;
+		if (!target || target.ids.length === 0 || busyRef.current) return;
+		setUnpublishConfirm(null);
+		if (!target.bulk) {
+			await runSingle(
+				() => client.entries.unpublish({ id: target.ids[0] ?? "", locale: selectedLocale }).then(() => {}),
+				m.list.unpublished,
+			);
+			return;
+		}
+		await runBulk(target.ids, (id) => client.entries.unpublish({ id, locale: selectedLocale }), m.list.unpublished);
+	}, [client, m.list.unpublished, runBulk, runSingle, selectedLocale, unpublishConfirm]);
+
 	return {
 		pending,
 		folderDialog,
@@ -221,6 +236,7 @@ export function useListActions({
 		moveEntry,
 		moveFolder,
 		trashConfirm,
+		unpublishConfirm,
 		toast,
 		openCreateFolder: () => {
 			setFolderError(null);
@@ -266,11 +282,9 @@ export function useListActions({
 				() => client.entries.publish({ id: entry.id, locale: selectedLocale }).then(() => {}),
 				m.list.published,
 			),
-		unpublishOne: (entry: Entry) =>
-			runSingle(
-				() => client.entries.unpublish({ id: entry.id, locale: selectedLocale }).then(() => {}),
-				m.list.unpublished,
-			),
+		unpublishOne: (entry: Entry) => {
+			if (!busyRef.current) setUnpublishConfirm({ ids: [entry.id], bulk: false });
+		},
 		duplicateOne: (entry: Entry) =>
 			runSingle(() => client.entries.duplicate({ id: entry.id }).then(() => {}), m.list.duplicated),
 		requestTrashEntry: (entry: Entry) => {
@@ -285,11 +299,14 @@ export function useListActions({
 		requestTrashFolder: (folder: Folder) => setTrashConfirm({ kind: "folder", ids: [folder.id] }),
 		closeTrashConfirm: () => setTrashConfirm(null),
 		confirmTrash,
+		closeUnpublishConfirm: () => setUnpublishConfirm(null),
+		confirmUnpublish,
 		undoTrash,
 		bulkPublish: (ids: string[]) =>
 			runBulk(ids, (id) => client.entries.publish({ id, locale: selectedLocale }), m.list.published),
-		bulkUnpublish: (ids: string[]) =>
-			runBulk(ids, (id) => client.entries.unpublish({ id, locale: selectedLocale }), m.list.unpublished),
+		bulkUnpublish: (ids: string[]) => {
+			if (!busyRef.current && ids.length > 0) setUnpublishConfirm({ ids, bulk: true });
+		},
 		bulkMove: (ids: string[], targetFolderId: string | null) =>
 			ids.length === 0
 				? Promise.resolve()

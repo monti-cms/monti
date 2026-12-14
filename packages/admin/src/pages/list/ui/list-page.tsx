@@ -13,7 +13,7 @@ import {
 	unpublishableIds,
 } from "../model/rows.ts";
 import { buildActiveFilterChips } from "./list-column-controls.tsx";
-import { FolderDialog, MoveFolderDialog, TrashConfirmDialog } from "./list-dialogs.tsx";
+import { FolderDialog, MoveFolderDialog, TrashConfirmDialog, UnpublishConfirmDialog } from "./list-dialogs.tsx";
 import { ListDndProvider } from "./list-dnd.tsx";
 import { ListBulkBar, ListFooterBar } from "./list-footer-bar.tsx";
 import { ListHeader } from "./list-header.tsx";
@@ -434,6 +434,12 @@ export function ListPage({
 				state={actions.trashConfirm}
 				onClose={actions.closeTrashConfirm}
 				onConfirm={actions.confirmTrash}
+			/>
+			<UnpublishConfirmDialog
+				state={actions.unpublishConfirm}
+				pending={actions.pending}
+				onClose={actions.closeUnpublishConfirm}
+				onConfirm={actions.confirmUnpublish}
 			/>
 		</PageShell>
 	);

@@ -178,21 +178,6 @@ export function useMediaActions({
 		[client, invalidateAll, m, runGuarded, showToast],
 	);
 
-	const handleMoveFile = useCallback(
-		async (id: string, folderId: string | null) => {
-			await runGuarded(async () => {
-				try {
-					await client.media.update({ id, folder_id: folderId });
-					await invalidateAll();
-					showToast({ message: m.media.moved });
-				} catch {
-					showToast({ message: m.errors.unknown });
-				}
-			});
-		},
-		[client, invalidateAll, m, runGuarded, showToast],
-	);
-
 	const handleReplaceFile = useCallback(
 		async (id: string, file: File) => {
 			await runGuarded(async () => {
@@ -251,7 +236,6 @@ export function useMediaActions({
 		handleMoveSelect,
 		handleUploadFiles,
 		handleRenameFile,
-		handleMoveFile,
 		handleReplaceFile,
 		handleBulkMove,
 	};

@@ -1,17 +1,7 @@
 import { Button, Field, FloatingPanel, Icon, Input, Menu, MenuItem, MenuSeparator } from "@monti-cms/ui";
-import {
-	ChevronDown,
-	File as FileIcon,
-	Film,
-	Folder as FolderIcon,
-	MoreHorizontal,
-	Music,
-	RefreshCw,
-	Trash2,
-} from "lucide-react";
+import { File as FileIcon, Film, MoreHorizontal, Music, RefreshCw, Trash2 } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
-import type { Folder, MediaDetail } from "../../../data/types.ts";
-import { FolderTreeMenuItems } from "../../../entities/folder/ui/folder-dialogs.tsx";
+import type { MediaDetail } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { formatBytes, joinFilename, mediaKindLabel, splitFilename } from "../model/media-model.ts";
 import { MediaDetailUsesSection, type OpenEntryTarget } from "./media-detail-uses.tsx";
@@ -23,11 +13,9 @@ export interface MediaDetailPanelProps {
 	usesLoading?: boolean;
 	detailError?: boolean;
 	onRetryDetail?: () => void;
-	folders: readonly Folder[];
 	pending: boolean;
 	onClose: () => void;
 	onRename: (id: string, filename: string) => Promise<boolean>;
-	onMoveFolder: (id: string, folderId: string | null) => void;
 	onReplaceFile: (id: string, file: File) => void;
 	onTrash: (detail: MediaDetail) => void;
 	onOpenEntry?: (target: OpenEntryTarget) => void;
@@ -125,11 +113,9 @@ export function MediaDetailPanel({
 	usesLoading = false,
 	detailError = false,
 	onRetryDetail,
-	folders,
 	pending,
 	onClose,
 	onRename,
-	onMoveFolder,
 	onReplaceFile,
 	onTrash,
 	onOpenEntry,
@@ -171,7 +157,6 @@ export function MediaDetailPanel({
 		);
 	}
 
-	const currentFolder = folders.find((folder) => folder.id === detail.folder_id);
 	const isImage = detail.mime_type.startsWith("image/");
 	const NonImageIcon = previewIconOf(detail.mime_type);
 	const sizeDisplay =
@@ -235,33 +220,6 @@ export function MediaDetailPanel({
 
 				<section className="flex flex-col gap-3 border-divider border-b pb-5">
 					<MediaNameField key={detail.id} detail={detail} pending={pending} onRename={onRename} />
-
-					<Field label={m.media.folder}>
-						<Menu
-							align="start"
-							trigger={
-								<Button variant="secondary" size="md" disabled={pending} aria-label={m.media.folder}>
-									<span className="shrink-0 text-muted">
-										<Icon icon={FolderIcon} size="sm" />
-									</span>
-									<span className="min-w-0 flex-1 truncate text-start">
-										{currentFolder ? currentFolder.name : m.list.folderRoot}
-									</span>
-									<span className="shrink-0 text-muted">
-										<Icon icon={ChevronDown} size="sm" />
-									</span>
-								</Button>
-							}
-						>
-							<FolderTreeMenuItems
-								folders={folders}
-								selectedFolderId={detail.folder_id}
-								onSelect={(nextFolderId) => {
-									if (nextFolderId !== detail.folder_id) onMoveFolder(detail.id, nextFolderId);
-								}}
-							/>
-						</Menu>
-					</Field>
 				</section>
 
 				<section className="flex flex-col gap-2 border-divider border-b pb-5">

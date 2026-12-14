@@ -702,7 +702,7 @@ export const InlineRenamePreservesExt: Story = {
 
 const moveFileSpy = fn();
 export const MoveFileFromDetailPanel: Story = {
-	name: "ADM-MED-13 상세 패널에서 파일을 다른 폴더로 옮긴다",
+	name: "ADM-MED-13 파일 메뉴에서 파일을 다른 폴더로 옮긴다",
 	render: () => {
 		resetMediaPrefs();
 		moveFileSpy.mockReset();
@@ -719,9 +719,12 @@ export const MoveFileFromDetailPanel: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await userEvent.click(await canvas.findByRole("button", { name: "폴더" }));
-		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "표지" }));
-		await waitForMenuClosed();
+		await canvas.findByRole("heading", { name: "hero.png" });
+		// ADM-MED-13.1
+		expect(canvas.queryByRole("button", { name: "폴더" })).not.toBeInTheDocument();
+		await userEvent.click(canvas.getByRole("button", { name: "hero.png 더보기" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "폴더로 옮기기" }));
+		await userEvent.click(await within(document.body).findByRole("button", { name: "표지" }));
 		await waitFor(() => {
 			// ADM-MED-13.1
 			expect(moveFileSpy).toHaveBeenCalledWith({ id: "m-hero", folder_id: "f-cover" });
@@ -729,8 +732,6 @@ export const MoveFileFromDetailPanel: Story = {
 		await waitFor(() => {
 			// ADM-MED-13.2
 			expect(canvas.queryByRole("link", { name: "hero.png" })).not.toBeInTheDocument();
-			// ADM-MED-13.2
-			expect(canvas.getByRole("button", { name: "폴더" })).toHaveTextContent("표지");
 		});
 	},
 };

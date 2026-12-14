@@ -161,11 +161,9 @@ export function MediaPage({
 				usesLoading={!data.activeDetailLoaded}
 				detailError={data.detailQuery.isError && !data.isDetailNotFound}
 				onRetryDetail={() => void data.detailQuery.refetch()}
-				folders={data.folders}
 				pending={actions.pending}
 				onClose={handleCloseDetail}
 				onRename={actions.handleRenameFile}
-				onMoveFolder={actions.handleMoveFile}
 				onReplaceFile={actions.handleReplaceFile}
 				onTrash={(detail) => actions.requestTrashFile(detail.id)}
 				onOpenEntry={onOpenEntry}
