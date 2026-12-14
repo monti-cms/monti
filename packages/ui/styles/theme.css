@@ -139,10 +139,11 @@
 /* 원본 치수 · 글꼴 */
 :where(:root) {
 	/*
-	 * 모서리. 곡선(superellipse)은 같은 반지름의 둥근 모서리보다 작아 보여 control · block에 1.4배를 곱한다.
-	 * 곡선을 못 그리는 브라우저는 아래 @supports가 배율을 1로 되돌려 같은 식으로 계산한다. mark는 곱하지 않는다.
+	 * 모서리. control · block에 배율을 곱한다. 1.8은 시안(1.4)보다 한 단계 둥글게 한 값이다(소유자가 비교 그림에서 고름).
+	 * 곡선(superellipse)은 같은 반지름의 둥근 모서리보다 작아 보여서, 곡선을 못 그리는 브라우저는 아래 @supports가
+	 * 배율을 같은 비율(1.4 : 1)로 줄인 1.3을 쓴다. mark는 곱하지 않는다.
 	 */
-	--monti-corner-scale: 1.4;
+	--monti-corner-scale: 1.8;
 	--monti-corner-mark: 5px;
 	--monti-corner-control: calc(8px * var(--monti-corner-scale));
 	--monti-corner-block: calc(14px * var(--monti-corner-scale));
@@ -180,7 +181,7 @@
 /* biome-ignore lint/correctness/noUnknownFunction: superellipse()는 corner-shape의 값이다. */
 @supports not (corner-shape: superellipse(1.6)) {
 	:where(:root) {
-		--monti-corner-scale: 1;
+		--monti-corner-scale: 1.3;
 	}
 }
 

@@ -175,7 +175,6 @@ export const en: Messages = {
 		title: "Title",
 		titlePlaceholder: "Untitled",
 		body: "Body",
-		untranslated: "Not translated",
 		translate: {
 			title: "Not translated yet",
 			description: "Ask monti for a draft or start translating from the source.",

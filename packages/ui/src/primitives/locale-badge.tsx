@@ -9,7 +9,7 @@ export function LocaleBadge({ code }: LocaleBadgeProps) {
 	return (
 		<span
 			data-slot="locale-badge"
-			className="shrink-0 rounded-mark bg-fill px-1.5 py-0.5 font-mono text-ink-soft text-type-caption"
+			className="shrink-0 rounded-control bg-fill px-1.5 py-0.5 font-mono text-ink-soft text-type-caption"
 		>
 			{code.toUpperCase()}
 		</span>

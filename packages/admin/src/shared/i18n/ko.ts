@@ -177,7 +177,6 @@ export interface Messages {
 		title: string;
 		titlePlaceholder: string;
 		body: string;
-		untranslated: string;
 		translate: {
 			title: string;
 			description: string;
@@ -704,7 +703,6 @@ export const ko: Messages = {
 		title: "제목",
 		titlePlaceholder: "제목 없음",
 		body: "본문",
-		untranslated: "번역 전",
 		translate: {
 			title: "아직 번역하지 않았어요",
 			description: "monti에게 초안을 맡기거나 원문을 보며 직접 번역을 시작할 수 있습니다.",
