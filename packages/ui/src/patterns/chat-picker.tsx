@@ -42,24 +42,16 @@ export function ChatPicker({
 	kindLabels = { entry: "글", media: "미디어" },
 }: ChatPickerProps) {
 	const [open, setOpen] = useState(false);
-	// 찾던 글자는 판이 닫히면 비운다: 고른 뒤나 닫은 뒤 다시 열 때 목록이 지난 찾기로 걸러져 있지 않게.
-	const [query, setQuery] = useState("");
 	const sheet = useSheetOverlay();
 	return (
 		<ComboboxPrimitive.Root
 			open={sheet?.open ?? open}
-			onOpenChange={(next) => {
-				setOpen(next);
-				if (!next) setQuery("");
-			}}
+			onOpenChange={setOpen}
 			items={items}
 			value={null}
-			inputValue={query}
-			onInputValueChange={setQuery}
 			itemToStringLabel={(item: ChatPickerItem) => item.title}
 			onValueChange={(item: ChatPickerItem | null) => {
 				if (item) onPick(item);
-				setQuery("");
 			}}
 		>
 			<ComboboxPrimitive.Trigger data-slot="chat-picker-trigger" render={trigger} />
@@ -104,7 +96,6 @@ export function ChatPicker({
 									className={`${ROW} focus-visible:bg-fill`}
 									onClick={() => {
 										setOpen(false);
-										setQuery("");
 										onUpload();
 									}}
 								>
