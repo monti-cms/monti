@@ -16,6 +16,7 @@ import { useMessages } from "../../../shared/i18n/i18n.tsx";
 
 export interface EditorHeaderBarProps {
 	folderLabel: string | null;
+	folderTitle?: string | null;
 	title: string;
 	status: PublicationState;
 	hasPublished: boolean;
@@ -41,6 +42,7 @@ export interface EditorHeaderBarProps {
 /** 편집기 상단바: 뒤로가기 · 폴더 경로와 제목 · 상태/판 선택 · 저장 상태 · 설정 · 발행 분할 버튼. */
 export function EditorHeaderBar({
 	folderLabel,
+	folderTitle,
 	title,
 	status,
 	hasPublished,
@@ -71,14 +73,19 @@ export function EditorHeaderBar({
 				? m.editor.unsavedShort
 				: isPersisted
 					? m.editor.savedShort
-					: m.list.statusLabels.draft;
+					: null;
 
 	const titleNode = (
 		<span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
 			{folderLabel ? (
-				<span className="min-w-0 max-w-36 shrink truncate font-medium text-muted">{folderLabel} /</span>
+				<span
+					title={folderTitle ?? folderLabel}
+					className="min-w-0 max-w-36 shrink-[4] truncate font-medium text-muted"
+				>
+					{folderLabel} /
+				</span>
 			) : null}
-			<span className="min-w-16 shrink truncate">{title || m.list.untitled}</span>
+			<span className="min-w-0 shrink truncate">{title || m.list.untitled}</span>
 		</span>
 	);
 
@@ -109,10 +116,12 @@ export function EditorHeaderBar({
 
 	const actionsNode = (
 		<>
-			<output className="inline-flex items-center gap-1 text-muted text-type-label">
-				{saveStatus === "saved" && isPersisted ? <Icon icon={Check} size="sm" /> : null}
-				{saveLabel}
-			</output>
+			{saveLabel ? (
+				<output className="inline-flex items-center gap-1 text-muted text-type-label">
+					{saveStatus === "saved" && isPersisted ? <Icon icon={Check} size="sm" /> : null}
+					{saveLabel}
+				</output>
+			) : null}
 			{hasPreview ? (
 				<Button
 					variant="quiet"

@@ -91,10 +91,19 @@ function montiMarkToTiptap(mark: MontiMark): TiptapMark {
 	return { type: "montiRawMark", attrs: { raw: structuredClone(mark) } };
 }
 
-/** TipTap 마크를 Monti 마크로 바꾼다. 링크는 안전한 주소만 통과시킨다. */
+/** 원형 보존 마크가 유효하고 위험한 링크를 품지 않았는지 검증한다. */
+export function isSafeRawMark(raw: unknown): raw is MontiMark {
+	if (!raw || typeof raw !== "object") return false;
+	const rec = raw as Record<string, unknown>;
+	if (typeof rec.type !== "string" || rec.type === "") return false;
+	if (rec.type === "link") return typeof rec.href === "string" && isSafeHref(rec.href);
+	return true;
+}
+
+/** TipTap 마크를 Monti 마크로 바꾼다. 링크(원형 보존 포함)는 안전한 주소만 통과시킨다. */
 function tiptapMarkToMonti(mark: TiptapMark): MontiMark | null {
-	if (mark.type === "montiRawMark" && mark.attrs?.raw && typeof mark.attrs.raw === "object") {
-		return structuredClone(mark.attrs.raw as MontiMark);
+	if (mark.type === "montiRawMark") {
+		return isSafeRawMark(mark.attrs?.raw) ? structuredClone(mark.attrs.raw) : null;
 	}
 	if (SIMPLE_MARKS.has(mark.type)) return { type: mark.type };
 	if (mark.type === "link") {
@@ -186,7 +195,9 @@ function blockToTiptap(block: Block): TiptapNode {
 /** 보존용 raw 블록 트리 안의 모든 id를 중복 없이 정규화한다. */
 function normalizeRawBlock(block: Block, reserved: Set<string>, emitted: Set<string>): Block {
 	const id = allocateId(reserved, emitted, block.id);
-	const children = block.children?.map((child) => normalizeRawBlock(child, reserved, emitted));
+	const children = Array.isArray(block.children)
+		? block.children.map((child) => normalizeRawBlock(child, reserved, emitted))
+		: undefined;
 	return children ? { ...structuredClone(block), id, children } : { ...structuredClone(block), id };
 }
 
@@ -200,6 +211,26 @@ function codeNodeToBlock(node: TiptapNode, id: string): Block {
 	return attrs === undefined ? { id, type: "codeBlock", content } : { id, type: "codeBlock", attrs, content };
 }
 
+/** 문단·제목·코드·구분선 TipTap 노드를 Monti 블록으로 바꾼다. */
+function leafNodeToBlock(node: TiptapNode, id: string, extra: unknown): Block | null {
+	if (node.type === "paragraph") {
+		const attrs = mergeExtraAttrs({}, extra);
+		return attrs
+			? { id, type: "paragraph", attrs, content: tiptapToInlines(node.content) }
+			: { id, type: "paragraph", content: tiptapToInlines(node.content) };
+	}
+	if (node.type === "heading") {
+		const level = Math.min(6, Math.max(1, Number(node.attrs?.level ?? 2)));
+		return { id, type: "heading", attrs: mergeExtraAttrs({ level }, extra), content: tiptapToInlines(node.content) };
+	}
+	if (node.type === "codeBlock") return codeNodeToBlock(node, id);
+	if (node.type === "horizontalRule") {
+		const attrs = mergeExtraAttrs({}, extra);
+		return attrs ? { id, type: "divider", attrs } : { id, type: "divider" };
+	}
+	return null;
+}
+
 /** TipTap 노드 하나를 Monti `Block`으로 바꾼다. */
 function tiptapNodeToBlock(node: TiptapNode, reserved: Set<string>, emitted: Set<string>): Block | null {
 	if (node.type === "montiRawBlock" && node.attrs?.raw && typeof node.attrs.raw === "object") {
@@ -207,33 +238,11 @@ function tiptapNodeToBlock(node: TiptapNode, reserved: Set<string>, emitted: Set
 	}
 	const id = allocateId(reserved, emitted, node.attrs?.blockId);
 	const extra = node.attrs?.extraAttrs;
-	switch (node.type) {
-		case "paragraph": {
-			const attrs = mergeExtraAttrs({}, extra);
-			return attrs
-				? { id, type: "paragraph", attrs, content: tiptapToInlines(node.content) }
-				: { id, type: "paragraph", content: tiptapToInlines(node.content) };
-		}
-		case "heading": {
-			const level = Math.min(6, Math.max(1, Number(node.attrs?.level ?? 2)));
-			const attrs = mergeExtraAttrs({ level }, extra);
-			return { id, type: "heading", attrs, content: tiptapToInlines(node.content) };
-		}
-		case "codeBlock":
-			return codeNodeToBlock(node, id);
-		case "horizontalRule": {
-			const attrs = mergeExtraAttrs({}, extra);
-			return attrs ? { id, type: "divider", attrs } : { id, type: "divider" };
-		}
-		case "blockquote":
-			return containerNodeToBlock("quote", id, extra, node.content, reserved, emitted);
-		case "bulletList":
-		case "orderedList":
-		case "listItem":
-			return containerNodeToBlock(node.type, id, extra, node.content, reserved, emitted);
-		default:
-			return null;
+	if (node.type === "blockquote") return containerNodeToBlock("quote", id, extra, node.content, reserved, emitted);
+	if (node.type === "bulletList" || node.type === "orderedList" || node.type === "listItem") {
+		return containerNodeToBlock(node.type, id, extra, node.content, reserved, emitted);
 	}
+	return leafNodeToBlock(node, id, extra);
 }
 
 /** 컨테이너 TipTap 노드를 Monti 블록으로 바꾼다. */

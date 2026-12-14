@@ -81,41 +81,45 @@ describe("pages/editor 순수 모델", () => {
 			"cb-1",
 			"hr-1",
 		]);
-		// ADM-EDT-31.2
-		expect(added?.id && !existingIds.has(added.id)).toBe(true);
-	});
-
-	it("회귀: b-1 형식 id가 있는 문서 맨 위에 새 블록을 넣어도 기존 블록 id가 바뀌지 않고, 추가 attrs·h4·커스텀 마크·위험 링크 필터가 동작한다", () => {
-		const source: Doc = {
+		const withCustom: Doc = {
 			blocks: [
 				{
 					id: "b-1",
 					type: "heading",
 					attrs: { level: 4, align: "center" },
 					content: [
-						{ type: "text", text: "맞춤", marks: [{ type: "highlight", color: "yellow" }] },
-						{ type: "text", text: "링크", marks: [{ type: "link", href: "https://example.dev", target: "_blank" }] },
+						{
+							type: "text",
+							text: "맞춤+링크",
+							marks: [
+								{ type: "highlight", color: "yellow" },
+								{ type: "link", href: "https://example.dev", target: "_blank" },
+							],
+						},
+						{ type: "text", text: "코드굵게", marks: [{ type: "code" }, { type: "bold" }] },
 					],
 				},
 				{ id: "b-2", type: "paragraph", attrs: { note: true }, content: [{ type: "text", text: "둘째" }] },
 			],
 		};
-		const tiptap = docToTiptap(source);
 		const prepended: TiptapDoc = {
 			type: "doc",
 			content: [
-				{
-					type: "paragraph",
-					content: [{ type: "text", text: "맨 위 새 문단", marks: [{ type: "link", attrs: { href: "//evil.dev" } }] }],
-				},
-				...tiptap.content,
+				{ type: "paragraph", content: [{ type: "text", text: "맨 위 새 문단" }] },
+				...docToTiptap(withCustom).content,
 			],
 		};
-		const roundTripped = tiptapToDoc(prepended);
-		expect(roundTripped.blocks[0]?.id).not.toBe("b-1");
-		expect(roundTripped.blocks[0]?.id).not.toBe("b-2");
-		expect(roundTripped.blocks[0]?.content).toEqual([{ type: "text", text: "맨 위 새 문단" }]);
-		expect(roundTripped.blocks.slice(1)).toEqual(source.blocks);
+		const prependedDoc = tiptapToDoc(prepended);
+		// ADM-EDT-31.2
+		expect({
+			addedFresh: Boolean(added?.id && !existingIds.has(added.id)),
+			prependedFresh: prependedDoc.blocks[0]?.id !== "b-1" && prependedDoc.blocks[0]?.id !== "b-2",
+			preserved: prependedDoc.blocks.slice(1),
+		}).toEqual({
+			addedFresh: true,
+			prependedFresh: true,
+			preserved: withCustom.blocks,
+		});
 	});
 
 	it("ADM-EDT-32 직접 편집하지 않는 블록, 인라인, 마크도 왕복 변환에서 손실 없이 보존한다", () => {
@@ -287,8 +291,29 @@ describe("pages/editor 순수 모델", () => {
 		expect(safe.map(isSafeHref)).toEqual([true, true, true, true, true]);
 
 		const unsafe = ["javascript:alert(1)", "data:text/html,x", "//evil.dev", "/\\evil.dev", "/a\tb", ""];
+		const sanitized = tiptapToDoc({
+			type: "doc",
+			content: [
+				{
+					type: "paragraph",
+					content: [
+						{
+							type: "text",
+							text: "위험",
+							marks: [
+								{ type: "link", attrs: { href: "//evil.dev" } },
+								{ type: "montiRawMark", attrs: { raw: { type: "link", href: "javascript:alert(1)" } } },
+							],
+						},
+					],
+				},
+			],
+		});
 		// ADM-EDT-36.2
-		expect(unsafe.map(isSafeHref)).toEqual([false, false, false, false, false, false]);
+		expect({ flags: unsafe.map(isSafeHref), content: sanitized.blocks[0]?.content }).toEqual({
+			flags: [false, false, false, false, false, false],
+			content: [{ type: "text", text: "위험" }],
+		});
 	});
 
 	it("ADM-EDT-37 조건부 필드 분기를 바꾸거나 비우면 이전 분기 하위 값이 남지 않는다", () => {

@@ -87,7 +87,13 @@ export function MediaFieldPreview({
 			: [];
 
 	if (ids.length === 0) {
-		return <p className="m-0 rounded-lg bg-fill px-3 py-2 text-muted text-type-label">{m.editor.panel.noMedia}</p>;
+		return (
+			<p
+				className={`m-0 rounded-lg bg-fill px-3 py-2 text-muted text-type-label ${disabled ? "cursor-not-allowed opacity-40" : ""}`}
+			>
+				{m.editor.panel.noMedia}
+			</p>
+		);
 	}
 
 	return (

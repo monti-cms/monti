@@ -110,7 +110,27 @@ function seedFixtures(mutate?: (fixtures: Fixtures) => void, clientOptions?: Mem
 					updated_at: t,
 					locales: { ko: "changed" },
 					fields: { title: "고친 제목", summary: "짧은 요약", cover: COVER_ID, tags: [TAG_ID] },
-					body: makeDoc("여기는 편집할 본문 문단입니다."),
+					body: {
+						blocks: [
+							{ id: "b-1", type: "paragraph", content: [{ type: "text", text: "여기는 편집할 본문 문단입니다." }] },
+							{
+								id: "b-2",
+								type: "paragraph",
+								content: [
+									{
+										type: "text",
+										text: "복합마크",
+										marks: [
+											{ type: "highlight", color: "yellow" },
+											{ type: "link", href: "https://example.dev", target: "_blank" },
+										],
+									},
+									{ type: "text", text: " " },
+									{ type: "text", text: "코드굵게", marks: [{ type: "code" }, { type: "bold" }] },
+								],
+							},
+						],
+					},
 				},
 				{
 					id: DRAFT_ID,
@@ -297,7 +317,9 @@ export const OpenExistingEntry: Story = {
 		// ADM-EDT-1.2
 		expect(
 			(canvas.getByRole("textbox", { name: "제목" }) as HTMLTextAreaElement).value === "고친 제목" &&
-				Boolean(canvas.getByText("여기는 편집할 본문 문단입니다.")),
+				Boolean(canvas.getByText("여기는 편집할 본문 문단입니다.")) &&
+				Boolean(canvas.getByText("복합마크")) &&
+				Boolean(canvas.getByText("코드굵게")),
 		).toBe(true);
 
 		await userEvent.click(canvas.getByRole("button", { name: "글 설정" }));
@@ -315,31 +337,51 @@ export const OpenExistingEntry: Story = {
 export const CreateNewFromTemplateAndFolder: Story = {
 	name: "ADM-EDT-2 새 글 화면에서 템플릿과 폴더를 이어받아 첫 저장으로 글을 만든다",
 	render: () => {
-		const base = seedFixtures();
-		const createCalls: unknown[] = [];
-		const openCalls: unknown[] = [];
-		const client: AdminClient = {
-			...base,
-			entries: {
-				...base.entries,
-				create: async (input) => {
-					createCalls.push(input);
-					return base.entries.create(input);
-				},
-			},
-		};
-		(globalThis as Record<string, unknown>).__edt2 = { createCalls, openCalls };
-		return (
-			<EditorHarness
-				client={client}
-				collection="posts"
-				id="new"
-				template={TEMPLATE_ID}
-				folder={FOLDER_GUIDE_ID}
-				autosaveDelayMs={60_000}
-				onOpenEntry={(next) => openCalls.push(next)}
-			/>
-		);
+		function StatefulNewEntry() {
+			const [{ client, createCalls, openCalls }] = useState(() => {
+				const base = seedFixtures();
+				const cCalls: unknown[] = [];
+				const oCalls: { id: string; locale?: string; replace?: boolean }[] = [];
+				const wrapped: AdminClient = {
+					...base,
+					entries: {
+						...base.entries,
+						create: async (input) => {
+							cCalls.push(input);
+							return base.entries.create(input);
+						},
+						get: async (input) => {
+							await new Promise((r) => setTimeout(r, 80));
+							return base.entries.get(input);
+						},
+					},
+				};
+				(globalThis as Record<string, unknown>).__edt2 = { createCalls: cCalls, openCalls: oCalls };
+				return { client: wrapped, createCalls: cCalls, openCalls: oCalls };
+			});
+			const [route, setRoute] = useState<{ id: string; locale?: string; template?: string; folder?: string }>({
+				id: "new",
+				template: TEMPLATE_ID,
+				folder: FOLDER_GUIDE_ID,
+			});
+			void createCalls;
+			return (
+				<EditorHarness
+					client={client}
+					collection="posts"
+					id={route.id}
+					locale={route.locale}
+					template={route.template}
+					folder={route.folder}
+					autosaveDelayMs={60_000}
+					onOpenEntry={(next) => {
+						openCalls.push(next);
+						setRoute({ id: next.id, locale: next.locale });
+					}}
+				/>
+			);
+		}
+		return <StatefulNewEntry />;
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
@@ -365,7 +407,11 @@ export const CreateNewFromTemplateAndFolder: Story = {
 		});
 		await waitFor(() => {
 			// ADM-EDT-2.3
-			expect(bag.openCalls[0]?.replace === true && Boolean(canvas.getByText("저장됨"))).toBe(true);
+			expect(
+				bag.openCalls[0]?.replace === true &&
+					Boolean(canvas.getByText("저장됨")) &&
+					canvas.getByRole("textbox", { name: "제목" }) === titleInput,
+			).toBe(true);
 		});
 	},
 };

@@ -129,5 +129,6 @@
 	background: var(--monti-fill);
 	color: var(--monti-label);
 	font-size: var(--monti-text-caption-size);
+	line-height: 1;
 	vertical-align: super;
 }

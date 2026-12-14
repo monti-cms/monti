@@ -46,7 +46,7 @@ function detectSlash(
 	if (!textBefore.startsWith("/") || /\s/.test(textBefore)) return null;
 	const coords = editor.view.coordsAtPos(selection.from);
 	const rect = container?.getBoundingClientRect();
-	const menuHeight = 264;
+	const menuHeight = 304;
 	const spaceBelow = window.innerHeight - coords.bottom;
 	const flipUp = spaceBelow < menuHeight + 16 && coords.top > menuHeight;
 	const top = rect ? Math.max(0, flipUp ? coords.top - rect.top - menuHeight - 6 : coords.bottom - rect.top + 6) : 0;
@@ -71,8 +71,11 @@ function detectSelectionToolbar(
 	const end = editor.view.coordsAtPos(selection.to);
 	const rect = container?.getBoundingClientRect();
 	if (!rect) return { top: 0, left: 0 };
+	const scrollViewport = container?.closest("[data-slot=scroll-area-viewport]");
+	const visibleTop = scrollViewport ? scrollViewport.getBoundingClientRect().top : Math.max(0, rect.top);
 	const aboveTop = start.top - rect.top - 48;
-	const top = aboveTop < 0 ? end.bottom - rect.top + 8 : aboveTop;
+	const flipBelow = start.top - visibleTop < 56 || aboveTop < 0;
+	const top = flipBelow ? end.bottom - rect.top + 8 : aboveTop;
 	const left = Math.max(0, Math.min(start.left - rect.left, Math.max(0, rect.width - 280)));
 	return { top, left };
 }
@@ -207,8 +210,11 @@ export function BodyEditor({ doc, docVersion, readOnly = false, handleRef, onCha
 	useEffect(() => {
 		if (!editor || docVersion === 0) return;
 		syncingRef.current = true;
-		editor.commands.setContent(docToTiptap(docRef.current), { emitUpdate: false });
-		syncingRef.current = false;
+		try {
+			editor.commands.setContent(docToTiptap(docRef.current), { emitUpdate: false });
+		} finally {
+			syncingRef.current = false;
+		}
 	}, [editor, docVersion]);
 
 	useEffect(() => {

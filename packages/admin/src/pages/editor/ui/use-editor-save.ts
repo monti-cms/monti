@@ -20,6 +20,7 @@ export interface UseEditorSaveInput {
 	loadedEntry: Entry | undefined;
 	entryKey: string;
 	readOnly: boolean;
+	pauseAutosave?: boolean;
 	autosaveDelayMs: number;
 	onCreated: (id: string, locale: string) => void;
 	onOpenSettings: () => void;
@@ -33,6 +34,7 @@ export function useEditorSave({
 	loadedEntry,
 	entryKey,
 	readOnly,
+	pauseAutosave = false,
 	autosaveDelayMs,
 	onCreated,
 	onOpenSettings,
@@ -41,6 +43,7 @@ export function useEditorSave({
 	const queryClient = useQueryClient();
 	const m = useMessages();
 
+	const [initializedKey, setInitializedKey] = useState<string | null>(null);
 	const [savedEntry, setSavedEntry] = useState<Entry | null>(null);
 	const [baseDraft, setBaseDraft] = useState<EditorDraft | null>(null);
 	const [draft, setDraft] = useState<EditorDraft | null>(null);
@@ -79,9 +82,19 @@ export function useEditorSave({
 	}, [toast]);
 
 	useEffect(() => {
+		return () => {
+			epochRef.current += 1;
+		};
+	}, []);
+
+	useEffect(() => {
 		if (!loadedEntry || initKeyRef.current === entryKey) return;
 		initKeyRef.current = entryKey;
 		epochRef.current += 1;
+		inFlightRef.current = null;
+		followUpRef.current = false;
+		setIsSaving(false);
+		setInitializedKey(entryKey);
 		const snap = draftFromEntry(loadedEntry, hasBody);
 		setSavedEntry(loadedEntry);
 		setBaseDraft(snap);
@@ -135,11 +148,13 @@ export function useEditorSave({
 			if (epochRef.current !== epoch) return null;
 
 			if (outcome.kind === "created") {
+				const createdKey = `${collectionKey}:${outcome.entry.id}:${outcome.entry.locale}::`;
 				queryClient.setQueryData(
 					entryQueries.detail(client, outcome.entry.id, outcome.entry.locale).queryKey,
 					outcome.entry,
 				);
-				initKeyRef.current = `${collectionKey}:${outcome.entry.id}:${outcome.entry.locale}::`;
+				initKeyRef.current = createdKey;
+				setInitializedKey(createdKey);
 				applySavedEntry(outcome.entry, false);
 				onCreated(outcome.entry.id, outcome.entry.locale);
 				return outcome.entry;
@@ -183,21 +198,25 @@ export function useEditorSave({
 				followUpRef.current = true;
 				return inFlightRef.current;
 			}
+			const runEpoch = epochRef.current;
 			const execute = async (): Promise<Entry | null> => {
 				setIsSaving(true);
 				try {
 					let last = await runSingleSave(overrideExpected);
-					while (followUpRef.current && last !== null) {
+					while (followUpRef.current && epochRef.current === runEpoch) {
 						followUpRef.current = false;
 						const curBase = baseDraftRef.current;
 						const curDraft = draftRef.current;
+						if (last === null && editTickRef.current <= lastAttemptedTickRef.current) break;
 						if (curBase && curDraft && isDraftDirty(curBase, curDraft)) last = await runSingleSave();
 					}
 					return last;
 				} finally {
-					followUpRef.current = false;
-					inFlightRef.current = null;
-					setIsSaving(false);
+					if (epochRef.current === runEpoch) {
+						followUpRef.current = false;
+						inFlightRef.current = null;
+						setIsSaving(false);
+					}
 				}
 			};
 			const promise = execute();
@@ -209,14 +228,14 @@ export function useEditorSave({
 
 	// 디바운스 자동 저장: 새 편집(editTick > lastAttempted)이 있을 때만 예약해 실패 후 무한 재시도를 막는다.
 	useEffect(() => {
-		if (editTick <= lastAttemptedTickRef.current || !dirty || readOnly || conflict !== null) return;
+		if (editTick <= lastAttemptedTickRef.current || !dirty || readOnly || pauseAutosave || conflict !== null) return;
 		const timer = setTimeout(() => void saveNow(), autosaveDelayMs);
 		autosaveTimerRef.current = timer;
 		return () => {
 			clearTimeout(timer);
 			if (autosaveTimerRef.current === timer) autosaveTimerRef.current = null;
 		};
-	}, [editTick, dirty, readOnly, conflict, autosaveDelayMs, saveNow]);
+	}, [editTick, dirty, readOnly, pauseAutosave, conflict, autosaveDelayMs, saveNow]);
 
 	// Cmd/Ctrl+S 즉시 저장 (한글 입력 상태에서도 event.code로 감지)
 	useEffect(() => {
@@ -250,6 +269,7 @@ export function useEditorSave({
 	}, []);
 
 	return {
+		initializedKey,
 		savedEntry,
 		draft,
 		docVersion,

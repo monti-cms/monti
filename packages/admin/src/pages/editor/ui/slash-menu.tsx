@@ -121,7 +121,7 @@ export function SlashMenu({ items, selectedIndex, top, left, menuRef, onSelect }
 			aria-label={m.editor.slash.label}
 			data-monti-level="2"
 			style={{ top, left }}
-			className="absolute z-30 flex max-h-64 w-52 flex-col gap-0.5 overflow-y-auto rounded-2xl border border-border bg-surface-2 p-1.5 shadow-2"
+			className="absolute z-30 flex max-h-80 w-52 flex-col gap-0.5 overflow-y-auto rounded-2xl border border-border bg-surface-2 p-1.5 shadow-2"
 			onMouseDown={(event) => event.preventDefault()}
 		>
 			{items.length === 0 ? (

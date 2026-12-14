@@ -27,6 +27,8 @@ export interface UseEditorActionsInput {
 	savedEntry: Entry | null;
 	draft: EditorDraft | null;
 	dirty: boolean;
+	actionPending: boolean;
+	setActionPending: (next: boolean) => void;
 	saveNow: () => Promise<Entry | null>;
 	waitForIdleSave: () => Promise<void>;
 	applySavedEntry: (next: Entry, replaceDraft: boolean) => void;
@@ -46,6 +48,8 @@ export function useEditorActions({
 	savedEntry,
 	draft,
 	dirty,
+	actionPending,
+	setActionPending,
 	saveNow,
 	waitForIdleSave,
 	applySavedEntry,
@@ -61,7 +65,6 @@ export function useEditorActions({
 	const queryClient = useQueryClient();
 	const m = useMessages();
 
-	const [actionPending, setActionPending] = useState(false);
 	const [revertConfirmOpen, setRevertConfirmOpen] = useState(false);
 	const [trashConfirmOpen, setTrashConfirmOpen] = useState(false);
 
@@ -108,6 +111,7 @@ export function useEditorActions({
 		onOpenSettings,
 		pushToast,
 		savedEntry,
+		setActionPending,
 		setMissingKeys,
 	]);
 
@@ -125,7 +129,17 @@ export function useEditorActions({
 		} finally {
 			setActionPending(false);
 		}
-	}, [actionPending, applySavedEntry, client, m, onSwitchToDraft, pushToast, savedEntry, waitForIdleSave]);
+	}, [
+		actionPending,
+		applySavedEntry,
+		client,
+		m,
+		onSwitchToDraft,
+		pushToast,
+		savedEntry,
+		setActionPending,
+		waitForIdleSave,
+	]);
 
 	const confirmRevert = useCallback(async () => {
 		if (actionPending || !savedEntry || savedEntry.id === NEW_ENTRY) return;
@@ -153,7 +167,18 @@ export function useEditorActions({
 		} finally {
 			setActionPending(false);
 		}
-	}, [actionPending, applySavedEntry, client, hasBody, m, onSwitchToDraft, pushToast, savedEntry, waitForIdleSave]);
+	}, [
+		actionPending,
+		applySavedEntry,
+		client,
+		hasBody,
+		m,
+		onSwitchToDraft,
+		pushToast,
+		savedEntry,
+		setActionPending,
+		waitForIdleSave,
+	]);
 
 	const duplicate = useCallback(async () => {
 		if (actionPending || !savedEntry) return;
@@ -170,7 +195,7 @@ export function useEditorActions({
 		} finally {
 			setActionPending(false);
 		}
-	}, [actionPending, client, ensureSaved, m, onOpenEntry, pushToast, queryClient, savedEntry]);
+	}, [actionPending, client, ensureSaved, m, onOpenEntry, pushToast, queryClient, savedEntry, setActionPending]);
 
 	const executeTrash = useCallback(async () => {
 		if (actionPending || !savedEntry || savedEntry.id === NEW_ENTRY) return;
@@ -186,7 +211,7 @@ export function useEditorActions({
 		} finally {
 			setActionPending(false);
 		}
-	}, [actionPending, client, m, onBack, pushToast, queryClient, savedEntry, waitForIdleSave]);
+	}, [actionPending, client, m, onBack, pushToast, queryClient, savedEntry, setActionPending, waitForIdleSave]);
 
 	const requestTrash = useCallback(() => {
 		if (actionPending || !savedEntry || savedEntry.id === NEW_ENTRY) return;
@@ -203,7 +228,7 @@ export function useEditorActions({
 		} finally {
 			setActionPending(false);
 		}
-	}, [actionPending, ensureSaved, onPreview, savedEntry]);
+	}, [actionPending, ensureSaved, onPreview, savedEntry, setActionPending]);
 
 	return {
 		status,

@@ -3,6 +3,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Extension, Mark, mergeAttributes, Node } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import type { Block } from "../../../data/types.ts";
+import { isSafeRawMark } from "../model/doc-adapter.ts";
 import { isSafeHref } from "../model/editor-model.ts";
 
 const ID_BLOCKS = new Set([
@@ -35,11 +36,13 @@ const BlockIdExtension = Extension.create({
 				attributes: {
 					blockId: {
 						default: null,
+						keepOnSplit: false,
 						parseHTML: (element) => element.getAttribute("data-block-id"),
 						renderHTML: (attributes) => (attributes.blockId ? { "data-block-id": String(attributes.blockId) } : {}),
 					},
 					extraAttrs: {
 						default: null,
+						keepOnSplit: false,
 						parseHTML: (element) => parseJsonAttr(element.getAttribute("data-extra-attrs")),
 						renderHTML: (attributes) =>
 							attributes.extraAttrs ? { "data-extra-attrs": JSON.stringify(attributes.extraAttrs) } : {},
@@ -52,7 +55,7 @@ const BlockIdExtension = Extension.create({
 		return [
 			new Plugin({
 				key: new PluginKey("montiUniqueBlockId"),
-				appendTransaction(transactions, _oldState, newState) {
+				appendTransaction(transactions, oldState, newState) {
 					if (!transactions.some((tr) => tr.docChanged)) return null;
 					const reserved = new Set<string>();
 					newState.doc.descendants((node) => {
@@ -60,10 +63,27 @@ const BlockIdExtension = Extension.create({
 						if (typeof id === "string" && id !== "") reserved.add(id);
 					});
 					const seen = new Set<string>();
+					const preservedPositions = new Set<number>();
+					oldState.doc.descendants((oldNode, oldPos) => {
+						if (!ID_BLOCKS.has(oldNode.type.name)) return;
+						const oldId = oldNode.attrs.blockId;
+						if (typeof oldId !== "string" || oldId === "" || seen.has(oldId)) return;
+						let mapped = oldPos;
+						for (const tr of transactions) {
+							const res = tr.mapping.mapResult(mapped);
+							if (res.deleted) return;
+							mapped = res.pos;
+						}
+						const cur = newState.doc.nodeAt(mapped);
+						if (cur && cur.type.name === oldNode.type.name && cur.attrs.blockId === oldId) {
+							seen.add(oldId);
+							preservedPositions.add(mapped);
+						}
+					});
 					let tr = newState.tr;
 					let modified = false;
 					newState.doc.descendants((node, pos) => {
-						if (!ID_BLOCKS.has(node.type.name)) return;
+						if (!ID_BLOCKS.has(node.type.name) || preservedPositions.has(pos)) return;
 						const id = node.attrs.blockId;
 						if (typeof id === "string" && id !== "" && !seen.has(id)) {
 							seen.add(id);
@@ -167,20 +187,65 @@ const MontiSub = Mark.create({
 	},
 });
 
-/** 사이트 맞춤 마크나 추가 속성을 가진 링크를 손실 없이 원형 보존한다. */
+/** 인라인 코드(`code`) 마크. 굵게·링크·맞춤 마크와 공존할 수 있게 `excludes`를 비워 둔다. */
+const MontiCode = Mark.create({
+	name: "code",
+	excludes: "",
+	code: true,
+	parseHTML() {
+		return [{ tag: "code" }];
+	},
+	renderHTML({ HTMLAttributes }) {
+		return ["code", mergeAttributes(HTMLAttributes), 0];
+	},
+	addCommands() {
+		return {
+			setCode:
+				() =>
+				({ commands }) =>
+					commands.setMark(this.name),
+			toggleCode:
+				() =>
+				({ commands }) =>
+					commands.toggleMark(this.name),
+			unsetCode:
+				() =>
+				({ commands }) =>
+					commands.unsetMark(this.name),
+		};
+	},
+	addKeyboardShortcuts() {
+		return { "Mod-e": () => this.editor.commands.toggleCode() };
+	},
+});
+
+/** 사이트 맞춤 마크나 추가 속성을 가진 링크를 손실 없이 원형 보존한다. 여러 raw 마크가 함께 붙을 수 있게 `excludes: ""`를 둔다. */
 const MontiRawMark = Mark.create({
 	name: "montiRawMark",
+	excludes: "",
 	addAttributes() {
 		return {
 			raw: {
 				default: null,
-				parseHTML: (element) => parseJsonAttr(element.getAttribute("data-monti-raw-mark")),
+				parseHTML: (element) => {
+					const parsed = parseJsonAttr(element.getAttribute("data-monti-raw-mark"));
+					return isSafeRawMark(parsed) ? parsed : null;
+				},
 				renderHTML: (attributes) => (attributes.raw ? { "data-monti-raw-mark": JSON.stringify(attributes.raw) } : {}),
 			},
 		};
 	},
 	parseHTML() {
-		return [{ tag: "span[data-monti-raw-mark]" }];
+		return [
+			{
+				tag: "span[data-monti-raw-mark]",
+				getAttrs: (element) => {
+					if (!(element instanceof HTMLElement)) return false;
+					const parsed = parseJsonAttr(element.getAttribute("data-monti-raw-mark"));
+					return isSafeRawMark(parsed) ? { raw: parsed } : false;
+				},
+			},
+		];
 	},
 	renderHTML({ HTMLAttributes }) {
 		return ["span", HTMLAttributes, 0];
@@ -192,6 +257,7 @@ export function createEditorExtensions(placeholder: string) {
 	return [
 		StarterKit.configure({
 			trailingNode: false,
+			code: false,
 			heading: { levels: [1, 2, 3, 4, 5, 6] },
 			link: {
 				openOnClick: false,
@@ -199,6 +265,7 @@ export function createEditorExtensions(placeholder: string) {
 				isAllowedUri: (url) => isSafeHref(url),
 			},
 		}),
+		MontiCode,
 		BlockIdExtension,
 		MontiRawBlock,
 		MontiFootnoteRef,

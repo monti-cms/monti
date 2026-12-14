@@ -18,6 +18,7 @@ export interface SettingsPanelProps {
 	relationsByCollection: Record<string, readonly Entry[]>;
 	mediaById: ReadonlyMap<string, MediaItem>;
 	disabled?: boolean;
+	loading?: boolean;
 	onSlugChange: (next: string | null) => void;
 	onFolderChange: (next: string | null) => void;
 	onFieldChange: (key: string, value: unknown) => void;
@@ -50,6 +51,7 @@ export function EntryMetadataForm({
 		...flattenFolderTree(folders).map(({ folder, depth }) => ({
 			value: folder.id,
 			label: depth === 0 ? folder.name : `${"— ".repeat(depth)}${folder.name}`,
+			displayLabel: folder.name,
 		})),
 	];
 	const resolvedSlugError = slugError ?? (missingKeys.includes("slug") ? m.editor.panel.slug : undefined);
@@ -97,7 +99,7 @@ export function EntryMetadataForm({
 }
 
 /** `body: true` 글 편집 화면의 오른쪽 `글 설정` 카드 패널. */
-export function SettingsPanel({ onClose, ...formProps }: SettingsPanelProps) {
+export function SettingsPanel({ onClose, loading = false, ...formProps }: SettingsPanelProps) {
 	const m = useMessages();
 	return (
 		<aside
@@ -114,7 +116,11 @@ export function SettingsPanel({ onClose, ...formProps }: SettingsPanelProps) {
 			</div>
 			<ScrollArea>
 				<div className="min-w-0 p-5">
-					<EntryMetadataForm {...formProps} />
+					{loading ? (
+						<output className="block py-8 text-center text-muted text-type-body">{m.list.loading}</output>
+					) : (
+						<EntryMetadataForm {...formProps} />
+					)}
 				</div>
 			</ScrollArea>
 		</aside>

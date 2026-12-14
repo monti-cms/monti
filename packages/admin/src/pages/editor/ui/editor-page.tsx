@@ -1,12 +1,11 @@
-import { Banner, Button, ScrollArea, Textarea } from "@monti-cms/ui";
+import { ScrollArea, Textarea } from "@monti-cms/ui";
 import { useRef, useState } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { folderPath } from "../../../entities/folder/model/tree.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { ReadingDoc } from "../../../shared/ui/reading-doc.tsx";
 import { BodyEditor, type BodyEditorHandle } from "./body-editor.tsx";
-import { EditorDialogs, EditorFallbackState } from "./editor-states.tsx";
+import { EditorDialogs, EditorFallbackState, PublishedEntryView } from "./editor-states.tsx";
 import { EditorHeaderBar } from "./editor-topbar-controls.tsx";
 import { EntryMetadataForm, SettingsPanel } from "./settings-panel.tsx";
 import { useEditorActions } from "./use-editor-actions.ts";
@@ -46,6 +45,7 @@ export function EditorPage({
 	});
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+	const [actionPending, setActionPending] = useState(false);
 	const bodyEditorRef = useRef<BodyEditorHandle | null>(null);
 	const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -72,6 +72,7 @@ export function EditorPage({
 		loadedEntry: data.loadedEntry,
 		entryKey,
 		readOnly: isPublishedView,
+		pauseAutosave: actionPending,
 		autosaveDelayMs,
 		onCreated: (newId, newLocale) => onOpenEntry({ id: newId, locale: newLocale, replace: true }),
 		onOpenSettings: () => setSettingsOpen(true),
@@ -83,6 +84,8 @@ export function EditorPage({
 		savedEntry: save.savedEntry,
 		draft: save.draft,
 		dirty: save.dirty,
+		actionPending,
+		setActionPending,
 		saveNow: save.saveNow,
 		waitForIdleSave: save.waitForIdleSave,
 		applySavedEntry: save.applySavedEntry,
@@ -95,18 +98,29 @@ export function EditorPage({
 		onPreview,
 	});
 
-	if (data.isNotFound) return <EditorFallbackState kind="notFound" onBack={onBack} onRetry={data.retryLoad} />;
-	if (data.isError) return <EditorFallbackState kind="error" onBack={onBack} onRetry={data.retryLoad} />;
-	if (data.isLoading || !data.collection || !save.draft || !save.savedEntry) {
+	const readyForCurrent =
+		data.collection !== undefined &&
+		save.draft !== null &&
+		save.savedEntry !== null &&
+		(save.initializedKey === entryKey ||
+			(id === NEW_ENTRY &&
+				save.savedEntry.id !== NEW_ENTRY &&
+				Boolean(save.initializedKey?.startsWith(`${collectionKey}:`))));
+
+	if (!readyForCurrent) {
+		if (data.isNotFound) return <EditorFallbackState kind="notFound" onBack={onBack} onRetry={data.retryLoad} />;
+		if (data.isError) return <EditorFallbackState kind="error" onBack={onBack} onRetry={data.retryLoad} />;
+		return <EditorFallbackState kind="loading" onBack={onBack} onRetry={data.retryLoad} />;
+	}
+	if (!data.collection || !save.draft || !save.savedEntry) {
 		return <EditorFallbackState kind="loading" onBack={onBack} onRetry={data.retryLoad} />;
 	}
 
 	const currentTitle = String(save.draft.fields[data.titleKey] ?? "");
-	const folderLabel = save.draft.folder_id
-		? folderPath(data.folders, save.draft.folder_id)
-				.map((item) => item.name)
-				.join(" / ")
-		: null;
+	const folderChain = save.draft.folder_id ? folderPath(data.folders, save.draft.folder_id) : [];
+	const folderFullPath = folderChain.length > 0 ? folderChain.map((item) => item.name).join(" / ") : null;
+	const folderLabel =
+		folderChain.length > 1 ? `… / ${folderChain[folderChain.length - 1]?.name ?? ""}` : folderFullPath;
 	const isPersisted = save.savedEntry.id !== NEW_ENTRY;
 	const renderMedia = [...data.mediaById.values()].map((item) => ({
 		id: item.id,
@@ -127,6 +141,7 @@ export function EditorPage({
 			<section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface-1 shadow-card">
 				<EditorHeaderBar
 					folderLabel={folderLabel}
+					folderTitle={folderFullPath}
 					title={currentTitle}
 					status={actions.status}
 					hasPublished={actions.hasPublished}
@@ -150,46 +165,20 @@ export function EditorPage({
 				/>
 				<ScrollArea>
 					{isPublishedView ? (
-						<div className="flex justify-center px-8 py-8">
-							<div className="flex w-full max-w-2xl flex-col gap-5">
-								<Banner>{m.editor.publishedReadonlyNote}</Banner>
-								{data.isPublishedError ? (
-									<div className="flex flex-col items-center gap-3 py-12">
-										<p className="m-0 text-muted text-type-body">{m.editor.loadErrorTitle}</p>
-										<Button variant="primary" size="md" onClick={data.retryPublished}>
-											{m.list.retry}
-										</Button>
-									</div>
-								) : data.isPublishedLoading || !data.publishedEntry ? (
-									<output className="py-12 text-center text-muted text-type-body">{m.list.loading}</output>
-								) : data.hasBody ? (
-									<>
-										<h1 className="m-0 break-keep text-ink text-type-prose-h1">
-											{String(data.publishedEntry.fields[data.titleKey] ?? "") || m.list.untitled}
-										</h1>
-										{data.publishedEntry.body ? (
-											<ReadingDoc doc={data.publishedEntry.body} media={renderMedia} />
-										) : null}
-									</>
-								) : (
-									<EntryMetadataForm
-										collectionKey={collectionKey}
-										collection={data.collection}
-										slug={data.publishedEntry.slug}
-										folderId={data.publishedEntry.folder_id}
-										fields={data.publishedEntry.fields}
-										missingKeys={[]}
-										folders={data.folders}
-										relationsByCollection={data.relationsByCollection}
-										mediaById={data.mediaById}
-										disabled
-										onSlugChange={() => undefined}
-										onFolderChange={() => undefined}
-										onFieldChange={() => undefined}
-									/>
-								)}
-							</div>
-						</div>
+						<PublishedEntryView
+							collectionKey={collectionKey}
+							collection={data.collection}
+							hasBody={data.hasBody}
+							titleKey={data.titleKey}
+							publishedEntry={data.publishedEntry}
+							isLoading={data.isPublishedLoading}
+							isError={data.isPublishedError}
+							folders={data.folders}
+							relationsByCollection={data.relationsByCollection}
+							mediaById={data.mediaById}
+							renderMedia={renderMedia}
+							onRetry={data.retryPublished}
+						/>
 					) : data.hasBody ? (
 						<div className="flex justify-center px-8 py-12">
 							<div className="flex w-full max-w-2xl flex-col gap-5">
@@ -263,6 +252,7 @@ export function EditorPage({
 					relationsByCollection={data.relationsByCollection}
 					mediaById={data.mediaById}
 					disabled={isPublishedView}
+					loading={isPublishedView && !data.publishedEntry}
 					onSlugChange={(next) => save.updateDraft((prev) => ({ ...prev, slug: next }))}
 					onFolderChange={(next) => save.updateDraft((prev) => ({ ...prev, folder_id: next }))}
 					onFieldChange={(key, value) =>
