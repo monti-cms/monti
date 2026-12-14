@@ -21,7 +21,7 @@ export function Switch({ label, ai, id, ...props }: SwitchProps) {
 			data-slot="switch"
 			data-ai={ai || undefined}
 			className={cn(
-				"peer group/switch relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent p-px outline-none transition-colors after:absolute after:-inset-x-3 after:-inset-y-2",
+				"peer group/switch relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent p-px outline-none transition-colors after:absolute after:inset-x-0 after:-inset-y-2",
 				focusRing,
 				"aria-invalid:border-danger data-disabled:cursor-not-allowed data-checked:bg-primary data-unchecked:bg-fill-hover",
 				!label && "data-disabled:opacity-40",

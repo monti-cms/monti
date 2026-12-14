@@ -1,0 +1,205 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
+import type { Collection, Entry } from "../../../data/types.ts";
+import { entryQueries } from "../../../entities/entry/api/queries.ts";
+import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
+import { useAdminClient } from "../../../shared/api/provider.tsx";
+import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
+import { type EditorDraft, validateForPublish } from "../model/editor-model.ts";
+
+export interface UseEditorActionsInput {
+	collection: Collection | undefined;
+	hasBody: boolean;
+	savedEntry: Entry | null;
+	draft: EditorDraft | null;
+	dirty: boolean;
+	saveNow: () => Promise<Entry | null>;
+	applySavedEntry: (next: Entry, replaceDraft: boolean) => void;
+	setMissingKeys: (keys: string[]) => void;
+	pushToast: (message: string, tone?: "neutral" | "danger") => void;
+	onOpenSettings: () => void;
+	onSwitchToDraft: () => void;
+	onOpenEntry: (id: string, locale?: string) => void;
+	onBack: () => void;
+	onPreview?: (entry: Entry) => void;
+}
+
+/** 발행 · 발행 취소 · 발행본 되돌리기 · 복제 · 휴지통 · 블로그 미리보기 작업을 담당한다. */
+export function useEditorActions({
+	collection,
+	hasBody,
+	savedEntry,
+	draft,
+	dirty,
+	saveNow,
+	applySavedEntry,
+	setMissingKeys,
+	pushToast,
+	onOpenSettings,
+	onSwitchToDraft,
+	onOpenEntry,
+	onBack,
+	onPreview,
+}: UseEditorActionsInput) {
+	const client = useAdminClient();
+	const queryClient = useQueryClient();
+	const m = useMessages();
+
+	const [actionPending, setActionPending] = useState(false);
+	const [revertConfirmOpen, setRevertConfirmOpen] = useState(false);
+	const [trashConfirmOpen, setTrashConfirmOpen] = useState(false);
+
+	const status = savedEntry ? (savedEntry.locales[savedEntry.locale] ?? "draft") : "draft";
+	const hasPublished = status === "published" || status === "changed";
+
+	const ensureSaved = useCallback(async (): Promise<Entry | null> => {
+		if (!savedEntry) return null;
+		if (dirty || savedEntry.id === NEW_ENTRY) return saveNow();
+		return savedEntry;
+	}, [dirty, saveNow, savedEntry]);
+
+	const publish = useCallback(async () => {
+		if (actionPending || !collection || !draft || !savedEntry) return;
+		const missing = validateForPublish(collection, draft);
+		if (missing.length > 0) {
+			setMissingKeys(missing);
+			onOpenSettings();
+			const labels = missing.map((key) =>
+				key === "slug" ? m.editor.panel.slug : (collection.fields[key]?.label ?? key),
+			);
+			pushToast(m.editor.validationMissing(labels.join(", ")), "danger");
+			return;
+		}
+		setActionPending(true);
+		try {
+			const ready = await ensureSaved();
+			if (!ready) return;
+			const published = await client.entries.publish({ id: ready.id, locale: ready.locale });
+			applySavedEntry(published, false);
+			pushToast(m.editor.published);
+		} catch (error) {
+			pushToast(errorMessage(m, error), "danger");
+		} finally {
+			setActionPending(false);
+		}
+	}, [
+		actionPending,
+		applySavedEntry,
+		client,
+		collection,
+		draft,
+		ensureSaved,
+		m,
+		onOpenSettings,
+		pushToast,
+		savedEntry,
+		setMissingKeys,
+	]);
+
+	const unpublish = useCallback(async () => {
+		if (actionPending || !savedEntry || savedEntry.id === NEW_ENTRY) return;
+		setActionPending(true);
+		try {
+			const next = await client.entries.unpublish({ id: savedEntry.id, locale: savedEntry.locale });
+			applySavedEntry(next, false);
+			onSwitchToDraft();
+			pushToast(m.list.unpublished);
+		} catch (error) {
+			pushToast(errorMessage(m, error), "danger");
+		} finally {
+			setActionPending(false);
+		}
+	}, [actionPending, applySavedEntry, client, m, onSwitchToDraft, pushToast, savedEntry]);
+
+	const confirmRevert = useCallback(async () => {
+		if (actionPending || !savedEntry || savedEntry.id === NEW_ENTRY) return;
+		setActionPending(true);
+		try {
+			const published = await client.entries.get({ id: savedEntry.id, locale: savedEntry.locale, draft: false });
+			const updated = await client.entries.update({
+				id: savedEntry.id,
+				locale: savedEntry.locale,
+				slug: published.slug,
+				fields: published.fields,
+				...(hasBody ? { body: published.body } : {}),
+				expected_updated_at: savedEntry.updated_at.toISOString(),
+			});
+			if (!Array.isArray(updated)) {
+				applySavedEntry(updated, true);
+				onSwitchToDraft();
+				setRevertConfirmOpen(false);
+				pushToast(m.editor.revertedPublished);
+			}
+		} catch (error) {
+			pushToast(errorMessage(m, error), "danger");
+		} finally {
+			setActionPending(false);
+		}
+	}, [actionPending, applySavedEntry, client, hasBody, m, onSwitchToDraft, pushToast, savedEntry]);
+
+	const duplicate = useCallback(async () => {
+		if (actionPending || !savedEntry) return;
+		setActionPending(true);
+		try {
+			const ready = await ensureSaved();
+			if (!ready) return;
+			const copy = await client.entries.duplicate({ id: ready.id });
+			void queryClient.invalidateQueries({ queryKey: entryQueries.all });
+			pushToast(m.editor.more.duplicated);
+			onOpenEntry(copy.id, copy.locale);
+		} catch (error) {
+			pushToast(errorMessage(m, error), "danger");
+		} finally {
+			setActionPending(false);
+		}
+	}, [actionPending, client, ensureSaved, m, onOpenEntry, pushToast, queryClient, savedEntry]);
+
+	const executeTrash = useCallback(async () => {
+		if (actionPending || !savedEntry || savedEntry.id === NEW_ENTRY) return;
+		setActionPending(true);
+		try {
+			await client.trash.move({ id: savedEntry.id });
+			void queryClient.invalidateQueries({ queryKey: entryQueries.all });
+			setTrashConfirmOpen(false);
+			onBack();
+		} catch (error) {
+			pushToast(errorMessage(m, error), "danger");
+		} finally {
+			setActionPending(false);
+		}
+	}, [actionPending, client, m, onBack, pushToast, queryClient, savedEntry]);
+
+	const requestTrash = useCallback(() => {
+		if (actionPending || !savedEntry || savedEntry.id === NEW_ENTRY) return;
+		if (hasPublished) setTrashConfirmOpen(true);
+		else void executeTrash();
+	}, [actionPending, executeTrash, hasPublished, savedEntry]);
+
+	const preview = useCallback(async () => {
+		if (!onPreview || actionPending || !savedEntry) return;
+		setActionPending(true);
+		try {
+			const ready = await ensureSaved();
+			if (ready) onPreview(ready);
+		} finally {
+			setActionPending(false);
+		}
+	}, [actionPending, ensureSaved, onPreview, savedEntry]);
+
+	return {
+		status,
+		hasPublished,
+		actionPending,
+		revertConfirmOpen,
+		setRevertConfirmOpen,
+		trashConfirmOpen,
+		setTrashConfirmOpen,
+		publish,
+		unpublish,
+		confirmRevert,
+		duplicate,
+		requestTrash,
+		executeTrash,
+		preview,
+	};
+}

@@ -39,9 +39,12 @@ export function EditorTopbar({ onBack, backLabel = "글 목록", title, meta, ac
 				</div>
 			) : null}
 			{actions ? (
-				<div data-slot="editor-topbar-actions" className="ms-auto flex flex-none items-center gap-2">
-					{actions}
-				</div>
+				<>
+					<div className="min-w-0 flex-1" />
+					<div data-slot="editor-topbar-actions" className="flex flex-none items-center gap-2">
+						{actions}
+					</div>
+				</>
 			) : null}
 		</header>
 	);

@@ -1,0 +1,150 @@
+import { Button, Icon, Input, ToggleButton } from "@monti-cms/ui";
+import type { Editor } from "@tiptap/react";
+import { Bold, Code, Italic, Link2, Strikethrough, Underline, Unlink } from "lucide-react";
+import { type FormEvent, useState } from "react";
+import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { isSafeHref } from "../model/editor-model.ts";
+
+export interface FormattingToolbarProps {
+	editor: Editor;
+	top: number;
+	left: number;
+}
+
+/** 본문에서 글자를 선택했을 때 뜨는 인라인 서식 막대. */
+export function FormattingToolbar({ editor, top, left }: FormattingToolbarProps) {
+	const m = useMessages();
+	const currentHref = String(editor.getAttributes("link").href ?? "");
+	const [linkOpen, setLinkOpen] = useState(false);
+	const [href, setHref] = useState(currentHref);
+	const [linkError, setLinkError] = useState<string | null>(null);
+
+	function openLinkForm() {
+		setHref(String(editor.getAttributes("link").href ?? ""));
+		setLinkError(null);
+		setLinkOpen((prev) => !prev);
+	}
+
+	function applyLink(event: FormEvent) {
+		event.preventDefault();
+		const trimmed = href.trim();
+		if (!isSafeHref(trimmed)) {
+			setLinkError(m.editor.validationLinkInvalid);
+			return;
+		}
+		editor.chain().focus().extendMarkRange("link").setLink({ href: trimmed }).run();
+		setLinkError(null);
+		setLinkOpen(false);
+	}
+
+	function removeLink() {
+		editor.chain().focus().extendMarkRange("link").unsetLink().run();
+		setHref("");
+		setLinkError(null);
+		setLinkOpen(false);
+	}
+
+	return (
+		<div
+			role="toolbar"
+			aria-label={m.editor.toolbar.label}
+			data-monti-level="2"
+			style={{ top, left }}
+			className="absolute z-30 flex flex-col gap-1.5 rounded-xl border border-border bg-surface-2 p-1.5 shadow-2"
+			onMouseDown={(event) => {
+				if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+			}}
+		>
+			<div className="flex items-center gap-1">
+				<ToggleButton
+					size="sm"
+					iconOnly
+					pressed={editor.isActive("bold")}
+					aria-label={m.editor.toolbar.bold}
+					onClick={() => editor.chain().focus().toggleBold().run()}
+				>
+					<Icon icon={Bold} size="sm" />
+				</ToggleButton>
+				<ToggleButton
+					size="sm"
+					iconOnly
+					pressed={editor.isActive("italic")}
+					aria-label={m.editor.toolbar.italic}
+					onClick={() => editor.chain().focus().toggleItalic().run()}
+				>
+					<Icon icon={Italic} size="sm" />
+				</ToggleButton>
+				<ToggleButton
+					size="sm"
+					iconOnly
+					pressed={editor.isActive("underline")}
+					aria-label={m.editor.toolbar.underline}
+					onClick={() => editor.chain().focus().toggleUnderline().run()}
+				>
+					<Icon icon={Underline} size="sm" />
+				</ToggleButton>
+				<ToggleButton
+					size="sm"
+					iconOnly
+					pressed={editor.isActive("strike")}
+					aria-label={m.editor.toolbar.strike}
+					onClick={() => editor.chain().focus().toggleStrike().run()}
+				>
+					<Icon icon={Strikethrough} size="sm" />
+				</ToggleButton>
+				<ToggleButton
+					size="sm"
+					iconOnly
+					pressed={editor.isActive("code")}
+					aria-label={m.editor.toolbar.code}
+					onClick={() => editor.chain().focus().toggleCode().run()}
+				>
+					<Icon icon={Code} size="sm" />
+				</ToggleButton>
+				<ToggleButton
+					size="sm"
+					iconOnly
+					pressed={editor.isActive("link") || linkOpen}
+					aria-label={m.editor.toolbar.link}
+					onClick={openLinkForm}
+				>
+					<Icon icon={Link2} size="sm" />
+				</ToggleButton>
+				{editor.isActive("link") ? (
+					<Button variant="quiet" size="sm" iconOnly aria-label={m.editor.toolbar.linkRemove} onClick={removeLink}>
+						<Icon icon={Unlink} size="sm" />
+					</Button>
+				) : null}
+			</div>
+
+			{linkOpen ? (
+				<form onSubmit={applyLink} className="flex flex-col gap-1 border-divider border-t pt-1.5">
+					<div className="flex items-center gap-1.5">
+						<div className="w-52">
+							<Input
+								size="sm"
+								value={href}
+								onChange={(event) => {
+									setHref(event.target.value);
+									if (linkError) setLinkError(null);
+								}}
+								placeholder={m.editor.toolbar.linkPlaceholder}
+								aria-label={m.editor.toolbar.link}
+								aria-invalid={linkError !== null || undefined}
+								autoFocus
+							/>
+						</div>
+						<Button type="submit" variant="primary" size="sm">
+							{m.editor.toolbar.linkApply}
+						</Button>
+					</div>
+					{linkError ? (
+						<p role="alert" className="m-0 text-danger text-type-caption">
+							{linkError}
+						</p>
+					) : null}
+				</form>
+			) : null}
+		</div>
+	);
+}

@@ -1,0 +1,127 @@
+/* TipTap 본문 편집기 스타일. 색 · 모서리 · 글꼴 · 글자 단계는 Monti 토큰(--monti-*)만 사용한다. */
+.ma-editor-canvas .ProseMirror {
+	min-height: 24rem;
+	outline: none;
+	color: var(--monti-ink);
+	font-family: var(--monti-font-sans);
+	font-size: var(--monti-text-prose-size);
+	line-height: var(--monti-text-prose-line);
+	font-weight: var(--monti-text-prose-weight);
+	letter-spacing: var(--monti-text-prose-tracking);
+	overflow-wrap: anywhere;
+}
+
+.ma-editor-canvas .ProseMirror > * + * {
+	margin-top: 0.75rem;
+}
+
+.ma-editor-canvas .ProseMirror p {
+	margin: 0;
+}
+
+.ma-editor-canvas .ProseMirror h1 {
+	margin: 1.75rem 0 0.5rem;
+	font-size: var(--monti-text-prose-h1-size);
+	line-height: var(--monti-text-prose-h1-line);
+	font-weight: var(--monti-text-prose-h1-weight);
+	letter-spacing: var(--monti-text-prose-h1-tracking);
+}
+
+.ma-editor-canvas .ProseMirror h2 {
+	margin: 1.5rem 0 0.5rem;
+	font-size: var(--monti-text-prose-h2-size);
+	line-height: var(--monti-text-prose-h2-line);
+	font-weight: var(--monti-text-prose-h2-weight);
+	letter-spacing: var(--monti-text-prose-h2-tracking);
+}
+
+.ma-editor-canvas .ProseMirror h3 {
+	margin: 1.25rem 0 0.375rem;
+	font-size: var(--monti-text-prose-h3-size);
+	line-height: var(--monti-text-prose-h3-line);
+	font-weight: var(--monti-text-prose-h3-weight);
+}
+
+.ma-editor-canvas .ProseMirror a {
+	color: var(--monti-primary);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+.ma-editor-canvas .ProseMirror :is(ul, ol) {
+	padding-inline-start: 1.5rem;
+	margin: 0;
+}
+
+.ma-editor-canvas .ProseMirror ul {
+	list-style: disc;
+}
+
+.ma-editor-canvas .ProseMirror ol {
+	list-style: decimal;
+}
+
+.ma-editor-canvas .ProseMirror li + li {
+	margin-top: 0.25rem;
+}
+
+.ma-editor-canvas .ProseMirror blockquote {
+	margin: 0;
+	padding-inline-start: 1rem;
+	border-inline-start: 2px solid var(--monti-border);
+	color: var(--monti-label);
+}
+
+.ma-editor-canvas .ProseMirror :not(pre) > code {
+	font-family: var(--monti-font-mono);
+	font-size: var(--monti-text-control-size);
+	padding: 0.125rem 0.375rem;
+	border-radius: var(--monti-radius-xs);
+	background: var(--monti-fill);
+}
+
+.ma-editor-canvas .ProseMirror pre {
+	margin: 0;
+	overflow-x: auto;
+	padding: 0.75rem 1rem;
+	border-radius: var(--monti-radius-lg);
+	background: var(--monti-fill);
+	font-family: var(--monti-font-mono);
+	font-size: var(--monti-text-control-size);
+	line-height: var(--monti-text-control-line);
+}
+
+.ma-editor-canvas .ProseMirror hr {
+	border: 0;
+	border-top: 1px solid var(--monti-divider);
+	margin-block: 1.5rem;
+}
+
+.ma-editor-canvas .ProseMirror p.is-editor-empty:first-child::before {
+	content: attr(data-placeholder);
+	float: left;
+	height: 0;
+	pointer-events: none;
+	color: var(--monti-muted);
+}
+
+.ma-editor-canvas .ProseMirror [data-monti-raw-block] {
+	border: 1px solid var(--monti-border);
+	border-radius: var(--monti-radius-lg);
+	background: var(--monti-surface-subtle);
+	padding: 0.75rem 1rem;
+	font-size: var(--monti-text-label-size);
+	line-height: var(--monti-text-label-line);
+	color: var(--monti-label);
+	user-select: none;
+}
+
+.ma-editor-canvas .ProseMirror [data-monti-footnote-ref] {
+	display: inline-block;
+	padding-inline: 0.25rem;
+	border-radius: var(--monti-radius-xs);
+	background: var(--monti-fill);
+	color: var(--monti-label);
+	font-size: var(--monti-text-caption-size);
+	vertical-align: super;
+}

@@ -108,6 +108,24 @@ function projected(entry: Entry, input: EntryListInput | undefined): Entry {
 	return { ...entry, locale: hasLocale ? input.locale : entry.source_locale };
 }
 
+/** `draft: false` 요청일 때 발행본 스냅샷으로 투영한다. 발행본이 없으면 `NOT_FOUND`. */
+function publishedView(state: Fixtures, entry: Entry, locale?: string): Entry {
+	const target = locale ?? entry.source_locale;
+	if (!Object.hasOwn(entry.locales, target) || entry.locales[target] === "draft") {
+		throw new AdminClientError("NOT_FOUND", `발행본이 없다: ${entry.id}`);
+	}
+	const snap = state.publishedSnapshots[entry.id];
+	if (snap === undefined) return { ...entry, locale: target };
+	return {
+		...entry,
+		locale: target,
+		slug: snap.slug,
+		fields: structuredClone(snap.fields),
+		body: snap.body ? structuredClone(snap.body) : undefined,
+		published_at: snap.published_at,
+	};
+}
+
 /** `entry`의 특정 언어 발행 상태를 바꾼다. 없는 언어면 `NOT_FOUND`. */
 function setPublication(
 	state: Fixtures,
@@ -116,13 +134,25 @@ function setPublication(
 	nextStatus: "published" | "draft",
 	publishedAt: Date | null,
 ) {
-	return touched(state, id, (entry) => {
+	const step = touched(state, id, (entry) => {
 		const target = locale ?? entry.source_locale;
 		if (!Object.hasOwn(entry.locales, target)) {
 			throw new AdminClientError("NOT_FOUND", `글에 없는 언어다: ${target}`);
 		}
 		return { ...entry, published_at: publishedAt, locales: { ...entry.locales, [target]: nextStatus } };
 	});
+	const nextSnapshots = { ...step.next.publishedSnapshots };
+	if (nextStatus === "published" && publishedAt !== null) {
+		nextSnapshots[id] = {
+			slug: step.out.slug,
+			fields: structuredClone(step.out.fields),
+			body: step.out.body ? structuredClone(step.out.body) : null,
+			published_at: publishedAt,
+		};
+	} else {
+		delete nextSnapshots[id];
+	}
+	return { out: step.out, next: { ...step.next, publishedSnapshots: nextSnapshots } };
 }
 
 export const entries: Handlers<"entries"> = {
@@ -146,14 +176,23 @@ export const entries: Handlers<"entries"> = {
 		return { out: paged(sorted, input) };
 	},
 	get: (state, input) => {
-		if ("id" in input) return { out: found(state.entries, input.id, "글") };
+		if ("id" in input) {
+			const entry = found(state.entries, input.id, "글");
+			if (input.draft === false) return { out: publishedView(state, entry, input.locale) };
+			return { out: entry };
+		}
 		const entry = state.entries.find(
 			(item) => item.collection === input.collection && item.slug === input.slug && input.locale in item.locales,
 		);
 		if (entry === undefined) throw new AdminClientError("NOT_FOUND", `글이 없다: ${input.slug}`);
+		if (input.draft === false) return { out: publishedView(state, entry, input.locale) };
 		return { out: entry };
 	},
 	create: (state, input) => {
+		if (input.slug) {
+			const dup = state.entries.some((item) => item.collection === input.collection && item.slug === input.slug);
+			if (dup) throw new AdminClientError("CONFLICT", `이미 쓰고 있는 슬러그다: ${input.slug}`);
+		}
 		const now = new Date();
 		const entry: Entry = {
 			id: crypto.randomUUID(),
@@ -181,14 +220,50 @@ export const entries: Handlers<"entries"> = {
 			const out = input.ids.map((id) => ({ id, folder_id: input.folder_id }));
 			return { out, next: { ...state, entries: moved } };
 		}
-		return touched(state, input.id, (entry) => ({
+		const prev = found(state.entries, input.id, "글");
+		if (input.expected_updated_at !== undefined) {
+			const expectedMs = new Date(input.expected_updated_at).getTime();
+			if (expectedMs !== prev.updated_at.getTime()) {
+				throw new AdminClientError("CONFLICT", "다른 수정과 충돌했습니다");
+			}
+		}
+		const nextSlug = input.slug === undefined ? prev.slug : input.slug;
+		if (nextSlug) {
+			const dup = state.entries.some(
+				(item) => item.collection === prev.collection && item.id !== prev.id && item.slug === nextSlug,
+			);
+			if (dup) throw new AdminClientError("CONFLICT", `이미 쓰고 있는 슬러그다: ${nextSlug}`);
+		}
+		const contentEdited = input.slug !== undefined || input.fields !== undefined || input.body !== undefined;
+		const target = input.locale ?? prev.source_locale;
+		const wasPublished = prev.locales[target] === "published";
+		const nextLocales =
+			contentEdited && wasPublished ? { ...prev.locales, [target]: "changed" as const } : prev.locales;
+		const nextUpdatedAt = contentEdited
+			? new Date(Math.max(Date.now(), prev.updated_at.getTime() + 1))
+			: prev.updated_at;
+		const nextSnapshots =
+			contentEdited && wasPublished && state.publishedSnapshots[prev.id] === undefined
+				? {
+						...state.publishedSnapshots,
+						[prev.id]: {
+							slug: prev.slug,
+							fields: structuredClone(prev.fields),
+							body: prev.body ? structuredClone(prev.body) : null,
+							published_at: prev.published_at ?? prev.updated_at,
+						},
+					}
+				: state.publishedSnapshots;
+		const step = touched(state, input.id, (entry) => ({
 			...entry,
-			slug: input.slug === undefined ? entry.slug : input.slug,
+			slug: nextSlug,
 			folder_id: input.folder_id === undefined ? entry.folder_id : input.folder_id,
 			fields: input.fields ?? entry.fields,
 			body: input.body === undefined ? entry.body : (input.body as Doc),
-			updated_at: new Date(),
+			locales: nextLocales,
+			updated_at: nextUpdatedAt,
 		}));
+		return { out: step.out, next: { ...step.next, publishedSnapshots: nextSnapshots } };
 	},
 	publish: (state, input) =>
 		setPublication(

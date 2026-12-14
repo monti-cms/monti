@@ -7,6 +7,7 @@ import {
 	Outlet,
 	redirect,
 } from "@tanstack/react-router";
+import { EditorPage } from "../pages/editor/index.ts";
 import { ListPage } from "../pages/list/index.ts";
 import { MediaPage } from "../pages/media/index.ts";
 import { AdminFrame, useFrameControls } from "./admin-frame.tsx";
@@ -107,11 +108,35 @@ const collectionRoute = createRoute({
 	component: CollectionListRoute,
 });
 
+function EntryEditorRoute() {
+	const { collection, id } = entry.useParams();
+	const search = entry.useSearch();
+	const navigate = entry.useNavigate();
+	return (
+		<EditorPage
+			collection={collection}
+			id={id}
+			locale={search.locale}
+			template={search.template}
+			folder={search.folder}
+			onBack={() => navigate({ to: "/c/$collection", params: { collection } })}
+			onOpenEntry={({ id: nextId, locale: nextLocale, replace }) =>
+				navigate({
+					to: "/c/$collection/$id",
+					params: { collection, id: nextId },
+					search: { locale: nextLocale },
+					replace,
+				})
+			}
+		/>
+	);
+}
+
 const entry = createRoute({
 	getParentRoute: () => root,
 	path: "c/$collection/$id",
 	validateSearch: entrySearch,
-	component: () => <StandalonePlaceholder title="글 편집기" />,
+	component: EntryEditorRoute,
 });
 
 function MediaLibraryRoute() {

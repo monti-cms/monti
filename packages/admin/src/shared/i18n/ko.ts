@@ -135,8 +135,11 @@ export interface Messages {
 		/** 제안 카드의 말 시각(`방금`, `1분 전`). */
 		ago: (ms: number) => string;
 		save: string;
+		saving: string;
 		saved: string;
+		savedShort: string;
 		unsaved: string;
+		unsavedShort: string;
 		leaveTitle: string;
 		leaveNote: string;
 		leaveConfirm: string;
@@ -146,6 +149,17 @@ export interface Messages {
 		revertedPublished: string;
 		validationTitleRequired: string;
 		validationSlugDuplicate: string;
+		validationMissing: (fields: string) => string;
+		validationLinkInvalid: string;
+		notFoundTitle: string;
+		notFoundDescription: string;
+		loadErrorTitle: string;
+		bodyPlaceholder: string;
+		codeLanguage: string;
+		publishChanged: string;
+		publishMenu: string;
+		versionLabel: string;
+		publishedReadonlyNote: string;
 		conflict: {
 			title: string;
 			mine: string;
@@ -278,6 +292,9 @@ export interface Messages {
 			removeTag: (name: string) => string;
 			addTag: string;
 			close: string;
+			selectPlaceholder: string;
+			addOption: string;
+			noMedia: string;
 		};
 	};
 	media: {
@@ -641,23 +658,37 @@ export const ko: Messages = {
 		savedAgo: (ms) => (ms < MINUTE ? "방금 저장함" : `${agoKo(ms)}에 저장함`),
 		ago: agoKo,
 		save: "저장",
+		saving: "저장 중",
 		saved: "저장했어요",
+		savedShort: "저장됨",
 		unsaved: "저장 전 변경 있음",
+		unsavedShort: "저장 안 됨",
 		leaveTitle: "저장하지 않고 나갈까요?",
 		leaveNote: "방금 고친 내용이 사라집니다.",
 		leaveConfirm: "나가기",
-		revertPublished: "이 발행본으로 초안 되돌리기",
+		revertPublished: "발행본으로 되돌리기",
 		revertPublishedTitle: "초안을 발행본으로 되돌릴까요?",
 		revertPublishedNote: "발행 후 고친 초안 내용이 발행본으로 바뀝니다.",
 		revertedPublished: "발행본으로 초안을 되돌렸어요",
 		validationTitleRequired: "제목(이름)을 먼저 입력해 주세요.",
 		validationSlugDuplicate: "같은 주소(slug)를 쓰는 글이 이미 있습니다.",
+		validationMissing: (fields) => `발행하려면 먼저 채워야 할 항목이 있습니다: ${fields}`,
+		validationLinkInvalid: "허용되지 않는 링크 주소입니다.",
+		notFoundTitle: "글을 찾을 수 없습니다",
+		notFoundDescription: "삭제되었거나 주소가 바뀌었을 수 있습니다.",
+		loadErrorTitle: "글을 불러오지 못했어요",
+		bodyPlaceholder: "내용을 쓰거나 / 를 입력해 블록을 넣으세요…",
+		codeLanguage: "언어",
+		publishChanged: "변경 발행",
+		publishMenu: "발행 및 글 작업",
+		versionLabel: "판 고르기",
+		publishedReadonlyNote: "발행본 · 읽기 전용",
 		conflict: {
-			title: "서버 최신본과 비교",
-			mine: "내 입력",
-			latest: "서버 최신본",
-			keepMine: "내 입력으로 저장",
-			loadLatest: "서버 최신본 불러오기",
+			title: "동시 수정 충돌 비교",
+			mine: "내 수정본",
+			latest: "최신본",
+			keepMine: "내 수정본 유지",
+			loadLatest: "최신본 불러오기",
 			resolved: "충돌을 정리했어요",
 		},
 		preview: "미리보기",
@@ -786,6 +817,9 @@ export const ko: Messages = {
 			removeTag: (name) => `${name} 빼기`,
 			addTag: "추가",
 			close: "글 설정 닫기",
+			selectPlaceholder: "선택",
+			addOption: "추가",
+			noMedia: "선택된 미디어가 없습니다",
 		},
 	},
 	media: {
