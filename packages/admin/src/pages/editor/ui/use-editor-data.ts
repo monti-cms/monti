@@ -1,0 +1,143 @@
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+import type { Collection, Entry, Field, MediaItem } from "../../../data/types.ts";
+import { entryQueries } from "../../../entities/entry/api/queries.ts";
+import { blankEntry, NEW_ENTRY, titleFieldKey } from "../../../entities/entry/model/entry.ts";
+import { folderQueries } from "../../../entities/folder/api/queries.ts";
+import { mediaQueries } from "../../../entities/media/api/queries.ts";
+import { schemaQueries } from "../../../entities/schema/api/queries.ts";
+import { AdminClientError } from "../../../shared/api/client.ts";
+import { useAdminClient } from "../../../shared/api/provider.tsx";
+
+/** 스키마(조건부 하위 포함)에서 참조하는 관계 대상 컬렉션 목록을 중복 없이 모은다. */
+function collectRelationTargets(fields: Record<string, Field> | undefined): string[] {
+	if (!fields) return [];
+	const targets = new Set<string>();
+	const visit = (map: Record<string, Field>) => {
+		for (const field of Object.values(map)) {
+			if (field.type === "relation") targets.add(field.to);
+			else if (field.type === "conditional") {
+				for (const branch of Object.values(field.options)) visit(branch.fields);
+			}
+		}
+	};
+	visit(fields);
+	return [...targets];
+}
+
+export interface UseEditorDataInput {
+	collectionKey: string;
+	entryId: string;
+	locale?: string;
+	templateId?: string;
+	folderId?: string;
+	version: "draft" | "published";
+}
+
+/** 편집기에 필요한 스키마·폴더·글·발행본·템플릿·관계 대상·미디어를 불러온다. */
+export function useEditorData({ collectionKey, entryId, locale, templateId, folderId, version }: UseEditorDataInput) {
+	const client = useAdminClient();
+	const isNew = entryId === NEW_ENTRY;
+
+	const schemaQuery = useQuery(schemaQueries.get(client));
+	const foldersQuery = useQuery(folderQueries.list(client, collectionKey));
+	const mediaQuery = useQuery(mediaQueries.list(client, { limit: 200, offset: 0 }));
+
+	const detailQuery = useQuery({
+		...entryQueries.detail(client, entryId, locale),
+		enabled: !isNew,
+		retry: false,
+		refetchOnMount: "always",
+	});
+
+	const templateQuery = useQuery({
+		...entryQueries.template(client, templateId ?? ""),
+		enabled: isNew && Boolean(templateId),
+		retry: false,
+	});
+
+	const publishedQuery = useQuery({
+		...entryQueries.published(client, entryId, locale),
+		enabled: !isNew && version === "published",
+		retry: false,
+	});
+
+	const schema = schemaQuery.data;
+	const collection: Collection | undefined = schema?.collections[collectionKey];
+	const hasBody = Boolean(collection?.body);
+	const titleKey = schema ? titleFieldKey({ schema }, collectionKey) : "title";
+
+	const relationTargets = useMemo(() => collectRelationTargets(collection?.fields), [collection?.fields]);
+	const relationQueries = useQueries({
+		queries: relationTargets.map((target) => ({
+			...entryQueries.list(client, { collection: target, limit: 200, offset: 0 }),
+			enabled: Boolean(schema),
+		})),
+	});
+
+	const relationsByCollection = useMemo(() => {
+		const map: Record<string, readonly Entry[]> = {};
+		relationTargets.forEach((target, idx) => {
+			map[target] = relationQueries[idx]?.data?.items ?? [];
+		});
+		return map;
+	}, [relationTargets, relationQueries]);
+
+	const mediaById = useMemo(() => {
+		const map = new Map<string, MediaItem>();
+		for (const item of mediaQuery.data?.items ?? []) map.set(item.id, item);
+		return map;
+	}, [mediaQuery.data?.items]);
+
+	const initialNewEntry = useMemo(() => {
+		if (!isNew || !schema) return undefined;
+		const templates = templateQuery.data ? [templateQuery.data] : [];
+		const base = blankEntry({ schema, templates }, collectionKey, templateId, folderId);
+		const chosenLocale = locale && schema.locales.includes(locale) ? locale : (schema.locales[0] ?? "ko");
+		return {
+			...base,
+			locale: chosenLocale,
+			source_locale: chosenLocale,
+			locales: { [chosenLocale]: "draft" as const },
+			...(hasBody ? {} : { body: undefined }),
+		};
+	}, [isNew, schema, templateQuery.data, collectionKey, templateId, folderId, locale, hasBody]);
+
+	const loadedEntry = isNew ? initialNewEntry : detailQuery.isFetchedAfterMount ? detailQuery.data : undefined;
+
+	const isNotFound =
+		(!isNew && detailQuery.error instanceof AdminClientError && detailQuery.error.code === "NOT_FOUND") ||
+		(schemaQuery.isSuccess && collection === undefined);
+
+	const isError = !isNotFound && (schemaQuery.isError || (!isNew && detailQuery.isError));
+
+	const isLoading =
+		schemaQuery.isPending ||
+		(isNew && Boolean(templateId) && templateQuery.isPending) ||
+		(!isNew && (detailQuery.isPending || (!detailQuery.isFetchedAfterMount && detailQuery.isFetching)));
+
+	function retryLoad() {
+		if (schemaQuery.isError) void schemaQuery.refetch();
+		if (!isNew && detailQuery.isError) void detailQuery.refetch();
+	}
+
+	return {
+		isNew,
+		isLoading,
+		isNotFound,
+		isError,
+		retryLoad,
+		schema,
+		collection,
+		hasBody,
+		titleKey,
+		folders: foldersQuery.data ?? [],
+		mediaById,
+		relationsByCollection,
+		loadedEntry,
+		publishedEntry: publishedQuery.data,
+		isPublishedLoading: publishedQuery.isPending && version === "published",
+		isPublishedError: publishedQuery.isError && version === "published",
+		retryPublished: () => void publishedQuery.refetch(),
+	};
+}

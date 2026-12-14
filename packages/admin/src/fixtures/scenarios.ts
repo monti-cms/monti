@@ -268,8 +268,13 @@ function defaultFixtures(): Fixtures {
 		const baseTitle = String(post.fields.title ?? "");
 		publishedSnapshots[post.id] = {
 			slug: post.slug,
-			fields: { ...post.fields, title: srcState === "changed" ? `${baseTitle} (발행본)` : baseTitle },
-			body: post.body ? structuredClone(post.body) : null,
+			fields: structuredClone(post.fields),
+			body:
+				srcState === "changed"
+					? shortDoc(`${baseTitle} — 이전에 발행한 본문 내용입니다.`)
+					: post.body
+						? structuredClone(post.body)
+						: null,
 			published_at: post.published_at,
 		};
 	}

@@ -17,7 +17,7 @@ function SelectTrigger({ size, children, ...props }: SelectPrimitive.Trigger.Pro
 			className={cn(
 				"flex w-full cursor-pointer select-none items-center justify-between gap-1.5 whitespace-nowrap rounded-lg border border-transparent bg-fill pr-2.5 pl-3 text-left text-ink text-type-menu outline-none transition-colors hover:not-focus-visible:bg-fill-hover",
 				fieldFocus,
-				"disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:bg-danger-soft aria-invalid:ring-[length:var(--monti-stroke-control)] aria-invalid:ring-danger aria-invalid:ring-inset data-[size=lg]:h-10 data-[size=md]:h-8 data-[size=sm]:h-7 data-[size=lg]:rounded-xl data-[size=sm]:rounded-md data-[size=lg]:pr-3 data-[size=lg]:pl-3.5 data-[size=sm]:text-type-label data-ai:text-ai-text *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+				"disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:bg-danger-soft aria-invalid:ring-[length:var(--monti-stroke-control)] aria-invalid:ring-danger aria-invalid:ring-inset data-[size=lg]:h-10 data-[size=md]:h-8 data-[size=sm]:h-7 data-[size=lg]:rounded-xl data-[size=sm]:rounded-md data-[size=lg]:pr-3 data-[size=lg]:pl-3.5 data-[size=sm]:text-type-label data-ai:text-ai-text *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1 *:data-[slot=select-value]:truncate [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
 			)}
 			{...props}
 		>
@@ -67,9 +67,7 @@ function SelectItem({ children, ...props }: SelectPrimitive.Item.Props) {
 			className="relative flex h-8.5 w-full cursor-pointer select-none items-center gap-2 rounded-lg pr-8 pl-2.5 outline-hidden data-disabled:pointer-events-none data-highlighted:bg-fill data-disabled:opacity-40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0"
 			{...props}
 		>
-			<SelectPrimitive.ItemText className="flex flex-1 shrink-0 gap-2 whitespace-nowrap">
-				{children}
-			</SelectPrimitive.ItemText>
+			<SelectPrimitive.ItemText className="min-w-0 flex-1 truncate">{children}</SelectPrimitive.ItemText>
 			<SelectPrimitive.ItemIndicator
 				render={
 					<span className="pointer-events-none absolute right-2.5 flex size-4 items-center justify-center text-label" />
@@ -84,6 +82,8 @@ function SelectItem({ children, ...props }: SelectPrimitive.Item.Props) {
 export interface SelectOption {
 	value: string;
 	label: string;
+	/** 접힌 버튼에 따로 표시할 짧은 이름(예: 트리 들여쓰기를 뺀 폴더 이름). 생략하면 `label`을 쓴다. */
+	displayLabel?: string;
 }
 
 export interface SelectProps {
@@ -118,14 +118,12 @@ export function Select({ options, placeholder, size = "md", ai, invalid, onValue
 				aria-invalid={invalid || undefined}
 				aria-label={rest["aria-label"]}
 			>
-				<SelectPrimitive.Value data-slot="select-value" className="flex flex-1 text-left">
-					{(selected: string | null) =>
-						selected ? (
-							(options.find((option) => option.value === selected)?.label ?? selected)
-						) : (
-							<span className="text-muted">{placeholder}</span>
-						)
-					}
+				<SelectPrimitive.Value data-slot="select-value" className="block min-w-0 flex-1 truncate text-left">
+					{(selected: string | null) => {
+						if (!selected) return <span className="text-muted">{placeholder}</span>;
+						const found = options.find((option) => option.value === selected);
+						return found?.displayLabel ?? found?.label ?? selected;
+					}}
 				</SelectPrimitive.Value>
 			</SelectTrigger>
 			<SelectContent>

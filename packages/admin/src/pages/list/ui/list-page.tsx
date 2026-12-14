@@ -13,7 +13,7 @@ import {
 	unpublishableIds,
 } from "../model/rows.ts";
 import { buildActiveFilterChips } from "./list-column-controls.tsx";
-import { FolderDialog, MoveFolderDialog, TrashConfirmDialog } from "./list-dialogs.tsx";
+import { FolderDialog, MoveFolderDialog, TrashConfirmDialog, UnpublishConfirmDialog } from "./list-dialogs.tsx";
 import { ListDndProvider } from "./list-dnd.tsx";
 import { ListBulkBar, ListFooterBar } from "./list-footer-bar.tsx";
 import { ListHeader } from "./list-header.tsx";
@@ -42,8 +42,10 @@ export interface ListPageProps {
 	folder?: string;
 	q?: string;
 	page?: number;
+	locale?: string;
 	sidebarToggle?: ReactNode;
 	aiLauncher?: ReactNode;
+	sidePanel?: ReactNode;
 	onSearchChange?: (next: ListSearchPatch) => void;
 	onOpenEntry?: (req: OpenEntryRequest) => void;
 	onCreateEntry?: (req: CreateEntryRequest) => void;
@@ -55,14 +57,16 @@ export function ListPage({
 	folder,
 	q,
 	page,
+	locale,
 	sidebarToggle,
 	aiLauncher,
+	sidePanel,
 	onSearchChange,
 	onOpenEntry,
 	onCreateEntry,
 }: ListPageProps) {
 	const m = useMessages();
-	const state = useListState({ collection, folder, q, page, onSearchChange });
+	const state = useListState({ collection, folder, q, page, locale, onSearchChange });
 	const data = useListData({
 		collection,
 		folder: state.activeFolder,
@@ -159,6 +163,7 @@ export function ListPage({
 	});
 
 	const canvasActions = {
+		collectionLabel: data.collectionLabel,
 		templates: data.templates,
 		onCreateEntry: handleCreateEntry,
 		onNewFolder: actions.openCreateFolder,
@@ -253,6 +258,7 @@ export function ListPage({
 					</Toast>
 				) : undefined
 			}
+			sidePanel={sidePanel}
 		>
 			{!data.isLoading && !data.isError ? (
 				<DataTableActiveFilters
@@ -290,7 +296,7 @@ export function ListPage({
 								description={m.list.empty.description}
 								action={
 									<Button variant="primary" size="lg" onClick={() => handleCreateEntry()}>
-										{m.list.create}
+										{m.list.createItem(data.collectionLabel)}
 									</Button>
 								}
 							/>
@@ -428,6 +434,12 @@ export function ListPage({
 				state={actions.trashConfirm}
 				onClose={actions.closeTrashConfirm}
 				onConfirm={actions.confirmTrash}
+			/>
+			<UnpublishConfirmDialog
+				state={actions.unpublishConfirm}
+				pending={actions.pending}
+				onClose={actions.closeUnpublishConfirm}
+				onConfirm={actions.confirmUnpublish}
 			/>
 		</PageShell>
 	);

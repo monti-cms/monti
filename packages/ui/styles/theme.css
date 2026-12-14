@@ -109,6 +109,10 @@
 	--text-type-caption--line-height: var(--monti-text-caption-line);
 	--text-type-caption--font-weight: var(--monti-text-caption-weight);
 	--text-type-caption--letter-spacing: var(--monti-text-caption-tracking);
+	--text-type-prose-h1: var(--monti-text-prose-h1-size);
+	--text-type-prose-h1--line-height: var(--monti-text-prose-h1-line);
+	--text-type-prose-h1--font-weight: var(--monti-text-prose-h1-weight);
+	--text-type-prose-h1--letter-spacing: var(--monti-text-prose-h1-tracking);
 }
 
 @layer base {

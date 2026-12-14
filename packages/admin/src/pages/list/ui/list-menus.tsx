@@ -27,19 +27,20 @@ export interface EntryMenuActions {
 }
 
 export interface CanvasMenuActions {
+	collectionLabel?: string;
 	templates: readonly Template[];
 	onCreateEntry: (templateId?: string) => void;
 	onNewFolder: () => void;
 }
 
 /** 목록 빈 영역 우클릭 `ContextMenu` 항목(새 글 · 템플릿 · 새 폴더). */
-export function CanvasContextItems({ templates, onCreateEntry, onNewFolder }: CanvasMenuActions) {
+export function CanvasContextItems({ collectionLabel, templates, onCreateEntry, onNewFolder }: CanvasMenuActions) {
 	const m = useMessages();
 	return (
 		<>
 			<ContextMenuItem onClick={() => onCreateEntry()}>
 				<Icon icon={Plus} size="sm" />
-				{m.list.create}
+				{collectionLabel ? m.list.createItem(collectionLabel) : m.list.create}
 			</ContextMenuItem>
 			{templates.map((tpl) => (
 				<ContextMenuItem key={tpl.id} onClick={() => onCreateEntry(tpl.id)}>

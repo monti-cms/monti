@@ -14,6 +14,7 @@ export { Menu, MenuItem, type MenuItemProps, type MenuProps, MenuSeparator } fro
 export { Field, type FieldProps } from "./components/ui/field.tsx";
 export { type FieldSize, Input, type InputProps } from "./components/ui/input.tsx";
 export { Kbd } from "./components/ui/kbd.tsx";
+export { MultiSelect, type MultiSelectProps } from "./components/ui/multi-select.tsx";
 export { Popover, PopoverItem, type PopoverItemProps, type PopoverProps } from "./components/ui/popover.tsx";
 export { ProgressBar, type ProgressBarProps } from "./components/ui/progress.tsx";
 export { Radio, RadioGroup, type RadioProps } from "./components/ui/radio-group.tsx";

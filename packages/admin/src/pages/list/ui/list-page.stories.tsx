@@ -716,6 +716,11 @@ export const RowOpenAndPublicationActions: Story = {
 		await userEvent.click(within(document.body).getByRole("menuitem", { name: "발행 취소" }));
 		await waitFor(() => {
 			// ADM-LST-9.3
+			expect(within(document.body).getByText("발행을 취소할까요?")).toBeVisible();
+		});
+		await userEvent.click(within(document.body).getByRole("button", { name: "발행 취소" }));
+		await waitFor(() => {
+			// ADM-LST-9.3
 			expect(within(pubRow).getByText("초안")).toBeVisible();
 		});
 		await waitForMenuClosed();
@@ -891,6 +896,11 @@ export const BulkActionsAndSelectAll: Story = {
 		await userEvent.click(canvas.getByRole("checkbox", { name: "초안 1 고르기" }));
 		await userEvent.click(canvas.getByRole("checkbox", { name: "초안 2 고르기" }));
 		await userEvent.click(canvas.getByRole("button", { name: "발행 취소" }));
+		await waitFor(() => {
+			// ADM-LST-12.2
+			expect(within(document.body).getByText("발행을 취소할까요?")).toBeVisible();
+		});
+		await userEvent.click(within(document.body).getAllByRole("button", { name: "발행 취소" }).at(-1) as HTMLElement);
 		await waitFor(() => {
 			// ADM-LST-12.2
 			expect(within(row1).getByText("초안")).toBeVisible();
