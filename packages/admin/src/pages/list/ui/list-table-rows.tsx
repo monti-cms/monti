@@ -192,10 +192,11 @@ export function EntryTableRow({
 								</TableCell>
 							);
 						}
-						if (col.kind === "updated") {
+						if (col.kind === "created" || col.kind === "updated") {
+							const stamp = col.kind === "created" ? entry.created_at : entry.updated_at;
 							return (
 								<TableCell key={col.key} align="end">
-									<span className="text-muted tabular-nums">{m.format.date(entry.updated_at)}</span>
+									<span className="text-muted tabular-nums">{m.format.date(stamp)}</span>
 								</TableCell>
 							);
 						}

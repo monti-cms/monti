@@ -18,7 +18,7 @@ import {
 	unpublishableIds,
 } from "./rows.ts";
 
-const LABELS = { status: "상태", title: "제목", slug: "주소", updated: "수정일" };
+const LABELS = { status: "상태", title: "제목", slug: "주소", created: "생성일", updated: "수정일" };
 
 const POSTS_SCHEMA: Collection = {
 	label: "글",
@@ -83,7 +83,7 @@ describe("pages/list 순수 계산 규칙", () => {
 		const customAll = deriveColumns(CUSTOM_SCHEMA, LABELS);
 
 		// ADM-LST-22.1
-		expect(postsDefault.map((col) => col.key)).toEqual(["status", "title", "tags", "series", "updated_at"]);
+		expect(postsDefault.map((col) => col.key)).toEqual(["status", "title", "tags", "series", "created_at"]);
 		// ADM-LST-22.1
 		expect(postsAll.find((col) => col.key === "locales")).toBeUndefined();
 		// ADM-LST-22.1
@@ -91,7 +91,9 @@ describe("pages/list 순수 계산 규칙", () => {
 		// ADM-LST-22.1
 		expect(postsAll.find((col) => col.key === "title")).toMatchObject({ required: true, sortable: true });
 		// ADM-LST-22.1
-		expect(postsAll.find((col) => col.key === "updated_at")).toMatchObject({ sortable: true });
+		expect(postsAll.find((col) => col.key === "created_at")).toMatchObject({ sortable: true, defaultVisible: true });
+		// ADM-LST-22.1
+		expect(postsAll.find((col) => col.key === "updated_at")).toMatchObject({ sortable: true, defaultVisible: false });
 
 		// ADM-LST-22.2
 		expect(postsDefault.find((col) => col.key === "cover")).toBeUndefined();
@@ -101,7 +103,7 @@ describe("pages/list 순수 계산 규칙", () => {
 		expect(postsDefault.find((col) => col.key === "series")).toMatchObject({ filterable: true, sortable: false });
 
 		// ADM-LST-22.3
-		expect(tagsDefault.map((col) => col.key)).toEqual(["status", "name", "slug", "updated_at"]);
+		expect(tagsDefault.map((col) => col.key)).toEqual(["status", "name", "slug", "created_at"]);
 		// ADM-LST-22.3
 		expect(tagsDefault.find((col) => col.key === "slug")).toMatchObject({ sortable: true });
 
@@ -124,27 +126,27 @@ describe("pages/list 순수 계산 규칙", () => {
 	it("ADM-LST-23 저장된 열 설정을 스키마 변경과 합쳐 보이는 열 순서와 숨김을 계산한다", () => {
 		const columns = defaultColumns(deriveColumns(POSTS_SCHEMA, LABELS));
 		const saved = {
-			order: ["obsolete", "status", "title", "tags", "updated_at"],
+			order: ["obsolete", "status", "title", "tags", "created_at"],
 			hidden: ["title", "tags"],
 			widths: {},
 		};
 		const merged = mergeColumnPrefs(columns, saved);
 
 		// ADM-LST-23.1
-		expect(merged.ordered.map((col) => col.key)).toEqual(["status", "title", "tags", "updated_at", "series"]);
+		expect(merged.ordered.map((col) => col.key)).toEqual(["status", "title", "tags", "created_at", "series"]);
 
 		// ADM-LST-23.2
-		expect(merged.visible.map((col) => col.key)).toEqual(["status", "title", "updated_at", "series"]);
+		expect(merged.visible.map((col) => col.key)).toEqual(["status", "title", "created_at", "series"]);
 		// ADM-LST-23.2
 		expect(toggleColumn(columns, saved, "title")).toBe(saved);
 
 		const moved = moveColumn(columns, EMPTY_COLUMN_PREFS, "series", -1);
 		// ADM-LST-23.3
-		expect(moved.order).toEqual(["status", "title", "series", "tags", "updated_at"]);
+		expect(moved.order).toEqual(["status", "title", "series", "tags", "created_at"]);
 		// ADM-LST-23.3
 		expect(moveColumn(columns, EMPTY_COLUMN_PREFS, "status", -1)).toBe(EMPTY_COLUMN_PREFS);
 		// ADM-LST-23.3
-		expect(moveColumn(columns, EMPTY_COLUMN_PREFS, "updated_at", 1)).toBe(EMPTY_COLUMN_PREFS);
+		expect(moveColumn(columns, EMPTY_COLUMN_PREFS, "created_at", 1)).toBe(EMPTY_COLUMN_PREFS);
 	});
 
 	it("ADM-LST-24 선택 언어 기준으로 행 상태·다건 값 표시를 계산한다", () => {
@@ -176,7 +178,7 @@ describe("pages/list 순수 계산 규칙", () => {
 			folderId: null,
 			fieldFilters: {},
 			columns,
-			sort: "updated_at",
+			sort: "created_at",
 			order: "desc" as const,
 			page: 2,
 			pageSize: 25,

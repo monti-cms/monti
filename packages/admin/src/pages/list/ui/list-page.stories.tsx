@@ -258,7 +258,7 @@ export const MultilingualDefault: Story = {
 
 		const headers = canvas.getAllByRole("columnheader").map((el) => el.textContent?.trim() ?? "");
 		// ADM-LST-1.3
-		expect(headers.filter(Boolean)).toEqual(["상태", "제목", "태그", "시리즈", "수정일"]);
+		expect(headers.filter(Boolean)).toEqual(["상태", "제목", "태그", "시리즈", "생성일"]);
 		// ADM-LST-1.3
 		expect(headers.some((h) => h.includes("언어"))).toBe(false);
 		// ADM-LST-1.3
@@ -289,7 +289,7 @@ export const SingleLocaleTags: Story = {
 		await canvas.findByRole("link", { name: "태그 1" });
 		const headers = canvas.getAllByRole("columnheader").map((el) => el.textContent?.trim() ?? "");
 		// ADM-LST-2.1
-		expect(headers.filter(Boolean)).toEqual(["상태", "이름", "주소", "수정일"]);
+		expect(headers.filter(Boolean)).toEqual(["상태", "이름", "주소", "생성일"]);
 
 		// ADM-LST-2.2
 		expect(canvas.queryByRole("button", { name: "콘텐츠 언어" })).toBeNull();
@@ -508,7 +508,7 @@ export const PaginationSortAndSheetView: Story = {
 		// ADM-LST-6.1
 		expect(canvas.queryByRole("link", { name: "안내" })).toBeNull();
 
-		await userEvent.click(canvas.getByRole("button", { name: "수정일" }));
+		await userEvent.click(canvas.getByRole("button", { name: "생성일" }));
 		// ADM-LST-6.2
 		expect(await canvas.findByText("1–25 / 30편")).toBeVisible();
 		// ADM-LST-6.2
@@ -568,7 +568,7 @@ export const ColumnSettingsPersistence: Story = {
 		await waitFor(() => {
 			const headers = canvas.getAllByRole("columnheader").map((el) => el.textContent?.trim() ?? "");
 			// ADM-LST-7.2
-			expect(headers.filter(Boolean)).toEqual(["상태", "제목", "시리즈", "수정일"]);
+			expect(headers.filter(Boolean)).toEqual(["상태", "제목", "시리즈", "생성일"]);
 		});
 		// ADM-LST-7.2
 		expect(JSON.parse(localStorage.getItem("monti.admin.listColumns") ?? "{}").posts.hidden).toContain("tags");
@@ -577,7 +577,7 @@ export const ColumnSettingsPersistence: Story = {
 		await waitFor(() => {
 			const headers = canvas.getAllByRole("columnheader").map((el) => el.textContent?.trim() ?? "");
 			// ADM-LST-7.3
-			expect(headers.filter(Boolean)).toEqual(["상태", "제목", "태그", "시리즈", "수정일"]);
+			expect(headers.filter(Boolean)).toEqual(["상태", "제목", "태그", "시리즈", "생성일"]);
 		});
 		await userEvent.keyboard("{Escape}");
 	},

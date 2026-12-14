@@ -68,7 +68,7 @@ export interface Messages {
 		filtersCount: (count: number) => string;
 		filterRemove: (label: string) => string;
 		statusLabels: { draft: string; changed: string; published: string; untranslated: string };
-		columns: { status: string; title: string; slug: string; locales: string; updated: string };
+		columns: { status: string; title: string; slug: string; locales: string; created: string; updated: string };
 		/** 열 고르기 팝오버의 이름. */
 		columnsTitle: string;
 		columnsButton: string;
@@ -581,7 +581,7 @@ export const ko: Messages = {
 		filtersCount: (count) => `필터 ${count}개`,
 		filterRemove: (label) => `${label} 필터 지우기`,
 		statusLabels: { draft: "초안", changed: "바뀜", published: "발행됨", untranslated: "미번역" },
-		columns: { status: "상태", title: "제목", slug: "주소", locales: "언어", updated: "수정일" },
+		columns: { status: "상태", title: "제목", slug: "주소", locales: "언어", created: "생성일", updated: "수정일" },
 		columnsTitle: "열 보기 · 순서",
 		columnsButton: "열 설정",
 		resetColumns: "초기화",
