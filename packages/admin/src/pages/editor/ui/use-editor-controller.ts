@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Entry, EntryList } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { NEW_ENTRY, titleFieldKey } from "../../../entities/entry/model/entry.ts";
@@ -21,6 +21,8 @@ export interface UseEditorControllerInput {
 	onOpenEntry: (next: { id: string; locale?: string; replace?: boolean }) => void;
 	onOpenSettings: () => void;
 	onPreview?: (entry: Entry) => void;
+	onDirtyChange?: (dirty: boolean) => void;
+	onAllowNavigation?: () => void;
 }
 
 /** `EditorPage`와 `EntrySideEditor`가 공유하는 편집기 상태·데이터·저장·발행·대화창 묶음. */
@@ -35,6 +37,8 @@ export function useEditorController({
 	onOpenEntry,
 	onOpenSettings,
 	onPreview,
+	onDirtyChange,
+	onAllowNavigation,
 }: UseEditorControllerInput) {
 	const client = useAdminClient();
 	const queryClient = useQueryClient();
@@ -45,8 +49,13 @@ export function useEditorController({
 	});
 	const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
 	const [actionPending, setActionPending] = useState(false);
+	const [creatingCount, setCreatingCount] = useState(0);
+	const inFlightCreateRef = useRef<Set<string>>(new Set());
 
-	const entryKey = `${collectionKey}:${id}:${locale ?? ""}:${template ?? ""}:${folder ?? ""}`;
+	const entryKey =
+		id === NEW_ENTRY
+			? `${collectionKey}:${id}:${locale ?? ""}:${template ?? ""}:${folder ?? ""}`
+			: `${collectionKey}:${id}:${locale ?? ""}`;
 	const versionKey = `${collectionKey}:${id}`;
 	const version: "draft" | "published" = versionState.key === versionKey ? versionState.mode : "draft";
 	const setVersion = (mode: "draft" | "published") => setVersionState({ key: versionKey, mode });
@@ -70,9 +79,18 @@ export function useEditorController({
 		readOnly: isPublishedView,
 		pauseAutosave: actionPending,
 		autosaveDelayMs,
-		onCreated: (newId, newLocale) => onOpenEntry({ id: newId, locale: newLocale, replace: true }),
+		onCreated: (newId, newLocale) => {
+			onAllowNavigation?.();
+			onOpenEntry({ id: newId, locale: newLocale, replace: true });
+		},
 		onOpenSettings,
 	});
+
+	useEffect(() => {
+		onDirtyChange?.(save.dirty);
+	}, [onDirtyChange, save.dirty]);
+
+	useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
 	const actions = useEditorActions({
 		collection: data.collection,
@@ -89,8 +107,14 @@ export function useEditorController({
 		pushToast: save.pushToast,
 		onOpenSettings,
 		onSwitchToDraft: () => setVersion("draft"),
-		onOpenEntry: (nextId, nextLocale) => onOpenEntry({ id: nextId, locale: nextLocale }),
-		onBack,
+		onOpenEntry: (nextId, nextLocale) => {
+			onAllowNavigation?.();
+			onOpenEntry({ id: nextId, locale: nextLocale });
+		},
+		onBack: () => {
+			onAllowNavigation?.();
+			onBack();
+		},
 		onPreview,
 	});
 
@@ -126,6 +150,7 @@ export function useEditorController({
 		onLeaveOpenChange: setLeaveConfirmOpen,
 		onConfirmLeave: () => {
 			setLeaveConfirmOpen(false);
+			onAllowNavigation?.();
 			onBack();
 		},
 		onUnpublishOpenChange: actions.setUnpublishConfirmOpen,
@@ -147,6 +172,12 @@ export function useEditorController({
 	const createRelation = useCallback(
 		async (targetCollection: string, name: string): Promise<string | null> => {
 			if (!data.schema) return null;
+			const trimmed = name.trim();
+			if (!trimmed) return null;
+			const dedupKey = `${targetCollection}:${trimmed.toLowerCase()}`;
+			if (inFlightCreateRef.current.has(dedupKey)) return null;
+			inFlightCreateRef.current.add(dedupKey);
+			setCreatingCount((n) => n + 1);
 			const targetLocale = save.savedEntry?.locale ?? data.schema.locales[0] ?? "ko";
 			const targetTitleKey = titleFieldKey({ schema: data.schema }, targetCollection);
 			try {
@@ -155,7 +186,7 @@ export function useEditorController({
 					locale: targetLocale,
 					slug: null,
 					folder_id: null,
-					fields: { [targetTitleKey]: name },
+					fields: { [targetTitleKey]: trimmed },
 				});
 				queryClient.setQueryData<EntryList>(
 					entryQueries.list(client, { collection: targetCollection, limit: 200, offset: 0 }).queryKey,
@@ -166,6 +197,9 @@ export function useEditorController({
 			} catch (error) {
 				save.pushToast(errorMessage(m, error), "danger");
 				return null;
+			} finally {
+				inFlightCreateRef.current.delete(dedupKey);
+				setCreatingCount((n) => Math.max(0, n - 1));
 			}
 		},
 		[client, data.schema, m, queryClient, save],
@@ -176,6 +210,7 @@ export function useEditorController({
 		slugError: isPublishedView ? null : save.slugError,
 		relationsByCollection: data.relationsByCollection,
 		creatableCollections,
+		creatingRelation: creatingCount > 0,
 		onCreateRelation: isPublishedView ? undefined : createRelation,
 		mediaById: data.mediaById,
 		disabled: isPublishedView,

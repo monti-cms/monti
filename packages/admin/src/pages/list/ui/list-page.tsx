@@ -163,6 +163,7 @@ export function ListPage({
 	});
 
 	const canvasActions = {
+		collectionLabel: data.collectionLabel,
 		templates: data.templates,
 		onCreateEntry: handleCreateEntry,
 		onNewFolder: actions.openCreateFolder,

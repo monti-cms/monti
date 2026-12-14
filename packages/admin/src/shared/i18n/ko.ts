@@ -163,8 +163,6 @@ export interface Messages {
 		backToDraft: string;
 		revertToThis: string;
 		publishedAtMeta: (date: string) => string;
-		versionLabel: string;
-		publishedReadonlyNote: string;
 		conflict: {
 			title: string;
 			mine: string;
@@ -291,16 +289,16 @@ export interface Messages {
 		version: { draft: string; editing: string; published: string; publishedAt: (date: string) => string };
 		panel: {
 			slug: string;
+			slugPlaceholder: string;
 			change: string;
 			remove: string;
-			folder: string;
-			noFolder: string;
 			none: string;
 			removeTag: (name: string) => string;
 			addTag: string;
 			close: string;
 			selectPlaceholder: string;
-			addOption: string;
+			emptyOptions: string;
+			openOptions: (label: string) => string;
 			createOption: (name: string) => string;
 			noMedia: string;
 		};
@@ -694,8 +692,6 @@ export const ko: Messages = {
 		backToDraft: "초안으로 돌아가기",
 		revertToThis: "이 버전으로 되돌리기",
 		publishedAtMeta: (date) => `${date} 발행`,
-		versionLabel: "판 고르기",
-		publishedReadonlyNote: "발행본 · 읽기 전용",
 		conflict: {
 			title: "동시 수정 충돌 비교",
 			mine: "내 수정본",
@@ -814,7 +810,7 @@ export const ko: Messages = {
 			label: "더보기",
 			unpublish: "발행 취소",
 			unpublishTitle: "발행을 취소할까요?",
-			unpublishNote: "블로그에 공개 중인 글이 내려가고 초안으로 돌아갑니다. 언제든 다시 발행할 수 있어요.",
+			unpublishNote: "공개 중인 글이 방문자 화면에서 내려가고 초안으로 돌아갑니다.",
 			duplicate: "글 복제",
 			duplicated: "글을 복제했어요",
 			toTrash: "휴지통으로",
@@ -824,16 +820,16 @@ export const ko: Messages = {
 		version: { draft: "초안", editing: "고치는 중", published: "발행본", publishedAt: (date) => `${date} 발행` },
 		panel: {
 			slug: "주소",
+			slugPlaceholder: "url-slug",
 			change: "바꾸기",
 			remove: "빼기",
-			folder: "폴더",
-			noFolder: "폴더 밖",
 			none: "없음",
 			removeTag: (name) => `${name} 빼기`,
 			addTag: "추가",
 			close: "글 설정 닫기",
 			selectPlaceholder: "선택",
-			addOption: "추가",
+			emptyOptions: "맞는 항목이 없습니다",
+			openOptions: (label) => `${label} 목록 열기`,
 			createOption: (name) => `"${name}" 새로 만들기`,
 			noMedia: "선택된 미디어가 없습니다",
 		},

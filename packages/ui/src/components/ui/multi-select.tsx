@@ -7,6 +7,8 @@ import type { SelectOption } from "./select.tsx";
 
 // shadcn/ui(base-nova) combobox(Combobox · Chips · Chip · Input · Popup · List · Item)와 Monti 체크박스 다중 선택.
 
+const CREATE_SENTINEL = "\0__monti_create__";
+
 const popupAnimation =
 	"duration-100 ease-out data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 motion-reduce:animate-none";
 
@@ -18,6 +20,7 @@ export interface MultiSelectProps {
 	searchPlaceholder?: string;
 	emptyLabel?: ReactNode;
 	removeLabel?: (label: string) => string;
+	openLabel?: string;
 	/** 목록에 없는 새 값을 바로 만들 때. 입력한 이름이 기존 항목에 없으면 목록 하단에 새 값 추가 항목이 뜬다. */
 	onCreateOption?: (label: string) => void | Promise<void>;
 	createLabel?: (label: string) => string;
@@ -41,6 +44,7 @@ export function MultiSelect({
 	searchPlaceholder,
 	emptyLabel,
 	removeLabel,
+	openLabel,
 	onCreateOption,
 	createLabel,
 	creating = false,
@@ -67,6 +71,10 @@ export function MultiSelect({
 		void onCreateOption(nextName);
 	}
 
+	const itemValues = canCreate
+		? [...visibleOptions.map((opt) => opt.value), CREATE_SENTINEL]
+		: visibleOptions.map((opt) => opt.value);
+
 	const sizing =
 		size === "lg"
 			? "min-h-10 rounded-xl py-1.5 ps-2.5 pe-2 text-type-body"
@@ -80,15 +88,19 @@ export function MultiSelect({
 	return (
 		<ComboboxPrimitive.Root
 			multiple
-			items={visibleOptions.map((opt) => opt.value)}
+			items={itemValues}
 			filter={null}
 			value={value}
 			inputValue={query}
 			disabled={disabled}
-			itemToStringLabel={(id) => labelById.get(id) ?? id}
+			itemToStringLabel={(id) => (id === CREATE_SENTINEL ? rawTrimmed : (labelById.get(id) ?? id))}
 			onInputValueChange={(next) => setQuery(next)}
 			onValueChange={(next) => {
 				if (disabled) return;
+				if (next.includes(CREATE_SENTINEL)) {
+					handleCreate();
+					return;
+				}
 				onValueChange([...next]);
 			}}
 			onOpenChange={(nextOpen) => {
@@ -124,7 +136,7 @@ export function MultiSelect({
 							{disabled ? null : (
 								<ComboboxPrimitive.ChipRemove
 									data-slot="combobox-chip-remove"
-									aria-label={removeLabel ? removeLabel(label) : `${label} 지우기`}
+									aria-label={removeLabel ? removeLabel(label) : label}
 									className={cn(
 										"inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-xs text-muted hover:bg-fill hover:text-ink",
 										focusRing,
@@ -153,7 +165,7 @@ export function MultiSelect({
 				/>
 				<ComboboxPrimitive.Trigger
 					data-slot="combobox-trigger"
-					aria-label={ariaLabel ? `${ariaLabel} 목록 열기` : undefined}
+					aria-label={openLabel ?? ariaLabel}
 					disabled={disabled}
 					className="ml-auto inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted outline-none hover:text-ink disabled:cursor-not-allowed"
 				>
@@ -201,20 +213,22 @@ export function MultiSelect({
 									</ComboboxPrimitive.Item>
 								))
 							)}
+							{canCreate ? (
+								<div className={cn(visibleOptions.length > 0 && "mt-1 border-divider border-t pt-1")}>
+									<ComboboxPrimitive.Item
+										value={CREATE_SENTINEL}
+										disabled={creating}
+										data-slot="combobox-create-item"
+										className="flex h-8.5 w-full shrink-0 cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 text-left font-medium text-primary text-type-menu outline-hidden transition-colors data-disabled:pointer-events-none data-highlighted:bg-fill data-disabled:opacity-40"
+									>
+										<PlusIcon className="size-3.5 shrink-0" strokeWidth={2} />
+										<span className="min-w-0 flex-1 truncate">
+											{createLabel ? createLabel(rawTrimmed) : rawTrimmed}
+										</span>
+									</ComboboxPrimitive.Item>
+								</div>
+							) : null}
 						</ComboboxPrimitive.List>
-						{canCreate ? (
-							<div className={cn(visibleOptions.length > 0 && "mt-1 border-divider border-t pt-1")}>
-								<button
-									type="button"
-									disabled={creating}
-									onClick={handleCreate}
-									className="flex h-8.5 w-full shrink-0 cursor-pointer items-center gap-2 rounded-lg px-2.5 text-left font-medium text-primary text-type-menu outline-none transition-colors hover:bg-fill focus-visible:bg-fill disabled:pointer-events-none disabled:opacity-40"
-								>
-									<PlusIcon className="size-3.5 shrink-0" strokeWidth={2} />
-									<span className="min-w-0 flex-1 truncate">{createLabel ? createLabel(rawTrimmed) : rawTrimmed}</span>
-								</button>
-							</div>
-						) : null}
 					</ComboboxPrimitive.Popup>
 				</ComboboxPrimitive.Positioner>
 			</ComboboxPrimitive.Portal>

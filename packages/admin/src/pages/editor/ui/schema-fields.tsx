@@ -1,4 +1,5 @@
 import { Field, Input, MultiSelect, Select, Switch } from "@monti-cms/ui";
+import { useRef } from "react";
 import type { Entry, Field as FieldSchema, MediaItem } from "../../../data/types.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -15,6 +16,7 @@ export interface SchemaFieldsProps {
 	disabled?: boolean;
 	relationsByCollection: Record<string, readonly Entry[]>;
 	creatableCollections?: ReadonlySet<string>;
+	creatingRelation?: boolean;
 	onCreateRelation?: (collection: string, name: string) => Promise<string | null>;
 	mediaById: ReadonlyMap<string, MediaItem>;
 	onChange: (key: string, value: unknown) => void;
@@ -30,6 +32,7 @@ function ChoiceField({
 	choices,
 	disabled,
 	noneLabel,
+	creating = false,
 	onCreateOption,
 	onChange,
 }: {
@@ -40,12 +43,15 @@ function ChoiceField({
 	choices: { value: string; label: string }[];
 	disabled: boolean;
 	noneLabel: string;
+	creating?: boolean;
 	onCreateOption?: (name: string) => Promise<string | null>;
 	onChange: (next: unknown) => void;
 }) {
 	const m = useMessages();
+	const arr = Array.isArray(value) ? value.map(String) : [];
+	const latestArrRef = useRef(arr);
+	latestArrRef.current = arr;
 	if (many) {
-		const arr = Array.isArray(value) ? value.map(String) : [];
 		return (
 			<Field label={label} error={error}>
 				<MultiSelect
@@ -55,14 +61,18 @@ function ChoiceField({
 					value={arr}
 					placeholder={noneLabel}
 					searchPlaceholder={m.list.searchPlaceholder}
-					emptyLabel={m.editor.slash.empty}
+					emptyLabel={m.editor.panel.emptyOptions}
+					openLabel={m.editor.panel.openOptions(label)}
 					removeLabel={m.editor.panel.removeTag}
 					createLabel={m.editor.panel.createOption}
+					creating={creating}
 					onCreateOption={
 						onCreateOption
 							? async (name) => {
 									const createdId = await onCreateOption(name);
-									if (createdId && !arr.includes(createdId)) onChange([...arr, createdId]);
+									if (!createdId) return;
+									const current = latestArrRef.current;
+									if (!current.includes(createdId)) onChange([...current, createdId]);
 								}
 							: undefined
 					}
@@ -98,6 +108,7 @@ export function SchemaFields({
 	disabled = false,
 	relationsByCollection,
 	creatableCollections,
+	creatingRelation = false,
 	onCreateRelation,
 	mediaById,
 	onChange,
@@ -195,6 +206,7 @@ export function SchemaFields({
 							choices={choices}
 							disabled={disabled}
 							noneLabel={m.editor.panel.none}
+							creating={creatingRelation}
 							onCreateOption={canCreate && onCreateRelation ? (name) => onCreateRelation(field.to, name) : undefined}
 							onChange={(next) => onChange(key, next)}
 						/>

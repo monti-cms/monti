@@ -148,7 +148,7 @@ export function useEditorSave({
 			if (epochRef.current !== epoch) return null;
 
 			if (outcome.kind === "created") {
-				const createdKey = `${collectionKey}:${outcome.entry.id}:${outcome.entry.locale}::`;
+				const createdKey = `${collectionKey}:${outcome.entry.id}:${outcome.entry.locale}`;
 				queryClient.setQueryData(
 					entryQueries.detail(client, outcome.entry.id, outcome.entry.locale).queryKey,
 					outcome.entry,

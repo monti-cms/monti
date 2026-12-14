@@ -602,8 +602,12 @@ export const EditAllSchemaFieldTypes: Story = {
 		await userEvent.click(canvas.getByRole("combobox", { name: "분류" }));
 		await userEvent.click(await body.findByRole("option", { name: "가이드" }));
 
-		await userEvent.click(canvas.getByRole("combobox", { name: "태그" }));
+		const tagCombo = canvas.getByRole("combobox", { name: "태그" });
+		await userEvent.click(tagCombo);
 		await userEvent.click(await body.findByRole("option", { name: "리뷰" }));
+		await userEvent.type(tagCombo, "새태그");
+		await userEvent.click(await body.findByRole("option", { name: '"새태그" 새로 만들기' }));
+		await canvas.findByText("새태그");
 		await userEvent.keyboard("{Escape}");
 
 		await userEvent.click(canvas.getByRole("combobox", { name: "출처" }));
@@ -616,6 +620,7 @@ export const EditAllSchemaFieldTypes: Story = {
 			expect(updates[0]).toMatchObject({ slug: "updated-slug" });
 		});
 		const fields = updates[0]?.fields as Record<string, unknown>;
+		const savedTags = Array.isArray(fields.tags) ? (fields.tags as string[]) : [];
 		// ADM-EDT-7.2
 		expect(
 			fields.summary === "새 요약" &&
@@ -624,9 +629,10 @@ export const EditAllSchemaFieldTypes: Story = {
 				typeof fields.eventAt === "string" &&
 				/[+-]\d{2}:\d{2}$/.test(fields.eventAt) &&
 				fields.category === "가이드" &&
-				JSON.stringify(fields.tags) === JSON.stringify([TAG_ID]) &&
 				JSON.stringify(fields.source) === JSON.stringify({ option: "external", fields: { url: "https://monti.dev" } }),
 		).toBe(true);
+		// ADM-EDT-7.3
+		expect(savedTags.length === 2 && savedTags[0] === TAG_ID && savedTags[1] !== TAG_ID).toBe(true);
 	},
 };
 

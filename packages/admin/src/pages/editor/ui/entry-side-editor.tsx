@@ -15,6 +15,8 @@ export interface EntrySideEditorProps {
 	autosaveDelayMs?: number;
 	onClose: () => void;
 	onOpenEntry: (next: { id: string; locale?: string; replace?: boolean }) => void;
+	onDirtyChange?: (dirty: boolean) => void;
+	onAllowNavigation?: () => void;
 }
 
 /** `body: false` 컬렉션(`tags` 등)을 목록 화면 오른쪽 상세 패널(`FloatingPanel`)에서 바로 편집한다. */
@@ -26,6 +28,8 @@ export function EntrySideEditor({
 	autosaveDelayMs = 1200,
 	onClose,
 	onOpenEntry,
+	onDirtyChange,
+	onAllowNavigation,
 }: EntrySideEditorProps) {
 	const m = useMessages();
 	const ctrl = useEditorController({
@@ -37,6 +41,8 @@ export function EntrySideEditor({
 		onBack: onClose,
 		onOpenEntry,
 		onOpenSettings: () => undefined,
+		onDirtyChange,
+		onAllowNavigation,
 	});
 	const { data, save, actions, setVersion, isPublishedView, readyForCurrent } = ctrl;
 
@@ -45,7 +51,7 @@ export function EntrySideEditor({
 			<FloatingPanel
 				width="md"
 				title={data.collection?.label ?? m.list.loading}
-				closeLabel={m.editor.panel.close}
+				closeLabel={m.media.closeDetail}
 				onClose={onClose}
 			>
 				{data.isNotFound ? (
@@ -82,7 +88,7 @@ export function EntrySideEditor({
 			<FloatingPanel
 				width="md"
 				title={currentTitle}
-				closeLabel={m.editor.panel.close}
+				closeLabel={m.media.closeDetail}
 				onClose={ctrl.requestBack}
 				headerActions={
 					isPublishedView ? (
@@ -96,12 +102,12 @@ export function EntrySideEditor({
 				footer={
 					isPublishedView ? (
 						<div className="flex items-center justify-between gap-2">
-							<Button variant="quiet" size="sm" onClick={() => setVersion("draft")}>
+							<Button variant="quiet" size="md" onClick={() => setVersion("draft")}>
 								{m.editor.backToDraft}
 							</Button>
 							<Button
 								variant="secondary"
-								size="sm"
+								size="md"
 								disabled={actions.actionPending}
 								onClick={() => actions.setRevertConfirmOpen(true)}
 							>

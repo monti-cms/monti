@@ -12,6 +12,7 @@ export interface SettingsPanelProps {
 	slugError?: string | null;
 	relationsByCollection: Record<string, readonly Entry[]>;
 	creatableCollections?: ReadonlySet<string>;
+	creatingRelation?: boolean;
 	onCreateRelation?: (collection: string, name: string) => Promise<string | null>;
 	mediaById: ReadonlyMap<string, MediaItem>;
 	disabled?: boolean;
@@ -31,6 +32,7 @@ export function EntryMetadataForm({
 	slugError,
 	relationsByCollection,
 	creatableCollections,
+	creatingRelation = false,
 	onCreateRelation,
 	mediaById,
 	disabled = false,
@@ -46,7 +48,7 @@ export function EntryMetadataForm({
 				<Input
 					size="md"
 					value={slug ?? ""}
-					placeholder="slug"
+					placeholder={m.editor.panel.slugPlaceholder}
 					disabled={disabled}
 					aria-label={m.editor.panel.slug}
 					aria-invalid={Boolean(resolvedSlugError) || undefined}
@@ -64,6 +66,7 @@ export function EntryMetadataForm({
 				disabled={disabled}
 				relationsByCollection={relationsByCollection}
 				creatableCollections={creatableCollections}
+				creatingRelation={creatingRelation}
 				onCreateRelation={onCreateRelation}
 				mediaById={mediaById}
 				onChange={onFieldChange}

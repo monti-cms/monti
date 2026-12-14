@@ -1,13 +1,5 @@
-import { EmptyState, MontiActor, PageHeader, PageShell } from "@monti-cms/ui";
 import { useQuery } from "@tanstack/react-query";
-import {
-	createBrowserHistory,
-	createRootRoute,
-	createRoute,
-	createRouter,
-	Outlet,
-	redirect,
-} from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, Outlet, redirect } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { schemaQueries } from "../entities/schema/api/queries.ts";
 import { EditorPage, EntrySideEditor } from "../pages/editor/index.ts";
@@ -16,6 +8,12 @@ import { MediaPage } from "../pages/media/index.ts";
 import { useAdminClient } from "../shared/api/provider.tsx";
 import { AdminFrame, useFrameControls } from "./admin-frame.tsx";
 import { entrySearch, listSearch, mediaSearch, SETTINGS_TABS, TOOLS_TABS, tabOf } from "./search.ts";
+import {
+	createAdminHashHistory,
+	PagePlaceholder,
+	StandalonePlaceholder,
+	useUnsavedRouteGuard,
+} from "./unsaved-route-guard.tsx";
 
 // 해시 주소의 화면들. 각 화면은 `docs/acceptance/admin/` 승인 후 `src/pages/<name>/`에서 새로 구현해 연결한다.
 
@@ -34,35 +32,6 @@ function FrameLayout() {
 		<AdminFrame>
 			<Outlet />
 		</AdminFrame>
-	);
-}
-
-function PagePlaceholder({ title }: { title: string }) {
-	const frame = useFrameControls();
-	return (
-		<PageShell bottomBar={frame.aiLauncher} header={<PageHeader beforeTitle={frame.sidebarToggle} title={title} />}>
-			<div className="flex flex-1 items-center justify-center py-20">
-				<EmptyState
-					illustration={<MontiActor pose="melted" size="xl" />}
-					ground={false}
-					title="준비 중"
-					description="곧 만나볼 수 있어요."
-				/>
-			</div>
-		</PageShell>
-	);
-}
-
-function StandalonePlaceholder({ title }: { title: string }) {
-	return (
-		<div className="flex flex-1 items-center justify-center py-20">
-			<EmptyState
-				illustration={<MontiActor pose="melted" size="xl" />}
-				ground={false}
-				title={title}
-				description="곧 만나볼 수 있어요."
-			/>
-		</div>
 	);
 }
 
@@ -94,63 +63,74 @@ function CollectionListRoute() {
 	const schema = useQuery(schemaQueries.get(client));
 	const collectionSchema = schema.data?.collections[collection];
 	const isFieldOnly = collectionSchema !== undefined && !collectionSchema.body;
+	const navGuard = useUnsavedRouteGuard(
+		(current, next) =>
+			next.pathname !== current.pathname ||
+			next.search.entry !== current.search.entry ||
+			next.search.locale !== current.search.locale,
+	);
 
 	return (
-		<ListPage
-			collection={collection}
-			folder={search.folder}
-			q={search.q}
-			page={search.page}
-			locale={search.locale}
-			sidebarToggle={frame.sidebarToggle}
-			aiLauncher={frame.aiLauncher}
-			sidePanel={
-				isFieldOnly && search.entry ? (
-					<EntrySideEditor
-						collection={collection}
-						id={search.entry}
-						locale={search.locale}
-						folder={search.folder}
-						onClose={() =>
-							navigate({ search: { folder: search.folder, q: search.q, page: search.page, locale: search.locale } })
-						}
-						onOpenEntry={({ id: nextId, locale: nextLocale, replace }) =>
-							navigate({
-								search: {
-									folder: search.folder,
-									q: search.q,
-									page: search.page,
-									entry: nextId,
-									locale: nextLocale ?? search.locale,
-								},
-								replace,
+		<>
+			<ListPage
+				collection={collection}
+				folder={search.folder}
+				q={search.q}
+				page={search.page}
+				locale={search.locale}
+				sidebarToggle={frame.sidebarToggle}
+				aiLauncher={frame.aiLauncher}
+				sidePanel={
+					isFieldOnly && search.entry ? (
+						<EntrySideEditor
+							collection={collection}
+							id={search.entry}
+							locale={search.locale}
+							folder={search.folder}
+							onDirtyChange={navGuard.onDirtyChange}
+							onAllowNavigation={navGuard.onAllowNavigation}
+							onClose={() =>
+								navigate({ search: { folder: search.folder, q: search.q, page: search.page, locale: search.locale } })
+							}
+							onOpenEntry={({ id: nextId, locale: nextLocale, replace }) =>
+								navigate({
+									search: {
+										folder: search.folder,
+										q: search.q,
+										page: search.page,
+										entry: nextId,
+										locale: nextLocale ?? search.locale,
+									},
+									replace,
+								})
+							}
+						/>
+					) : undefined
+				}
+				onSearchChange={(next) =>
+					navigate({
+						search: { ...next, entry: search.entry },
+					})
+				}
+				onOpenEntry={({ id, locale }) =>
+					isFieldOnly
+						? navigate({ search: { folder: search.folder, q: search.q, page: search.page, entry: id, locale } })
+						: navigate({ to: "/c/$collection/$id", params: { collection, id }, search: { locale } })
+				}
+				onCreateEntry={({ locale, folderId, templateId }) =>
+					isFieldOnly
+						? navigate({
+								search: { folder: folderId ?? search.folder, q: search.q, page: search.page, entry: "new", locale },
 							})
-						}
-					/>
-				) : undefined
-			}
-			onSearchChange={(next) =>
-				navigate({
-					search: { ...next, entry: search.entry },
-				})
-			}
-			onOpenEntry={({ id, locale }) =>
-				isFieldOnly
-					? navigate({ search: { folder: search.folder, q: search.q, page: search.page, entry: id, locale } })
-					: navigate({ to: "/c/$collection/$id", params: { collection, id }, search: { locale } })
-			}
-			onCreateEntry={({ locale, folderId, templateId }) =>
-				isFieldOnly
-					? navigate({
-							search: { folder: folderId ?? search.folder, q: search.q, page: search.page, entry: "new", locale },
-						})
-					: navigate({
-							to: "/c/$collection/$id",
-							params: { collection, id: "new" },
-							search: { locale, folder: folderId ?? undefined, template: templateId },
-						})
-			}
-		/>
+						: navigate({
+								to: "/c/$collection/$id",
+								params: { collection, id: "new" },
+								search: { locale, folder: folderId ?? undefined, template: templateId },
+							})
+				}
+			/>
+			{navGuard.dialog}
+		</>
 	);
 }
 
@@ -170,38 +150,45 @@ function EntryEditorRoute() {
 	const schema = useQuery(schemaQueries.get(client));
 	const collectionSchema = schema.data?.collections[collection];
 	const isFieldOnly = collectionSchema !== undefined && !collectionSchema.body;
+	const navGuard = useUnsavedRouteGuard();
 
 	useEffect(() => {
 		if (!isFieldOnly) return;
+		navGuard.onAllowNavigation();
 		void navigate({
 			to: "/c/$collection",
 			params: { collection },
 			search: { entry: id, locale: search.locale, folder: search.folder },
 			replace: true,
 		});
-	}, [collection, id, isFieldOnly, navigate, search.folder, search.locale]);
+	}, [collection, id, isFieldOnly, navGuard, navigate, search.folder, search.locale]);
 
-	if (isFieldOnly) return null;
+	if (schema.isPending || isFieldOnly) return null;
 
 	return (
-		<EditorPage
-			collection={collection}
-			id={id}
-			locale={search.locale}
-			template={search.template}
-			folder={search.folder}
-			sidebarToggle={frame.sidebarToggle}
-			aiLauncher={frame.aiLauncher}
-			onBack={() => navigate({ to: "/c/$collection", params: { collection }, search: { locale: search.locale } })}
-			onOpenEntry={({ id: nextId, locale: nextLocale, replace }) =>
-				navigate({
-					to: "/c/$collection/$id",
-					params: { collection, id: nextId },
-					search: { locale: nextLocale },
-					replace,
-				})
-			}
-		/>
+		<>
+			<EditorPage
+				collection={collection}
+				id={id}
+				locale={search.locale}
+				template={search.template}
+				folder={search.folder}
+				sidebarToggle={frame.sidebarToggle}
+				aiLauncher={frame.aiLauncher}
+				onDirtyChange={navGuard.onDirtyChange}
+				onAllowNavigation={navGuard.onAllowNavigation}
+				onBack={() => navigate({ to: "/c/$collection", params: { collection }, search: { locale: search.locale } })}
+				onOpenEntry={({ id: nextId, locale: nextLocale, replace }) =>
+					navigate({
+						to: "/c/$collection/$id",
+						params: { collection, id: nextId },
+						search: { locale: nextLocale },
+						replace,
+					})
+				}
+			/>
+			{navGuard.dialog}
+		</>
 	);
 }
 
@@ -299,29 +286,6 @@ const routeTree = root.addChildren([
 		tools,
 	]),
 ]);
-
-/**
- * 호스트 페이지 쿼리(`?scenario=extreme`)와 해시 내부 쿼리(`#/c/posts?page=2`)가 충돌하지 않는 해시 히스토리.
- * 기본 `createHashHistory`는 해시 뒤에 호스트 `location.search`를 이어 붙여 `?page=2?scenario=extreme`로 깨뜨린다.
- */
-function createAdminHashHistory() {
-	return createBrowserHistory({
-		parseLocation: () => {
-			const raw = window.location.hash.startsWith("#") ? window.location.hash.slice(1) : "/";
-			const href = raw.startsWith("/") ? raw : `/${raw}`;
-			const queryIndex = href.indexOf("?");
-			const pathname = queryIndex === -1 ? href : href.slice(0, queryIndex) || "/";
-			const search = queryIndex === -1 ? "" : href.slice(queryIndex);
-			const state = (window.history.state ?? { __TSR_index: 0, key: "init", __TSR_key: "init" }) as {
-				__TSR_index: number;
-				key?: string;
-				__TSR_key?: string;
-			};
-			return { href, pathname, search, hash: "", state };
-		},
-		createHref: (href) => `${window.location.pathname}${window.location.search}#${href}`,
-	});
-}
 
 /** 해시 주소(`#/c/posts`)로 움직이는 라우터: 관리자가 놓인 페이지의 경로는 그대로다. */
 export function createAdminRouter() {

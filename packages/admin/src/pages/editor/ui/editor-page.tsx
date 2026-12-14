@@ -24,6 +24,8 @@ export interface EditorPageProps {
 	onOpenEntry: (next: { id: string; locale?: string; replace?: boolean }) => void;
 	/** 호스트 블로그의 실제 미리보기 연결. 있을 때만 상단 미리보기 버튼이 보인다. */
 	onPreview?: (entry: Entry) => void;
+	onDirtyChange?: (dirty: boolean) => void;
+	onAllowNavigation?: () => void;
 }
 
 /** 글 편집 화면(슬라이스 1: 기본 편집 · 스키마 필드 · 저장 · 발행 · 충돌). */
@@ -39,6 +41,8 @@ export function EditorPage({
 	onBack,
 	onOpenEntry,
 	onPreview,
+	onDirtyChange,
+	onAllowNavigation,
 }: EditorPageProps) {
 	const m = useMessages();
 	const [settingsOpen, setSettingsOpen] = useState(false);
@@ -56,6 +60,8 @@ export function EditorPage({
 		onOpenEntry,
 		onOpenSettings: () => setSettingsOpen(true),
 		onPreview,
+		onDirtyChange,
+		onAllowNavigation,
 	});
 	const { data, save, actions, version, setVersion, isPublishedView, readyForCurrent } = ctrl;
 

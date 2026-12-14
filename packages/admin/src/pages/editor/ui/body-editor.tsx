@@ -76,7 +76,7 @@ function detectSelectionToolbar(
 	const aboveTop = start.top - rect.top - 48;
 	const flipBelow = start.top - visibleTop < 56 || aboveTop < 0;
 	const top = flipBelow ? end.bottom - rect.top + 8 : aboveTop;
-	const left = Math.max(0, Math.min(start.left - rect.left, Math.max(0, rect.width - 280)));
+	const left = Math.max(0, Math.min(start.left - rect.left, Math.max(0, rect.width - 360)));
 	return { top, left };
 }
 
