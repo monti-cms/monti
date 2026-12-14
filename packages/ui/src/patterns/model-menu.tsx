@@ -130,7 +130,7 @@ export function ModelMenu({
 }
 
 /**
- * 생각 깊이: 단계마다 점이 찍힌 둥근 홈. 고른 단계까지 홈이 짙은 회색(line-strong)으로 차고, 고른 점은 그 위에 크게 판 색(block)으로 뚫린다.
+ * 생각 깊이: 단계마다 점이 찍힌 둥근 홈. 고른 단계까지 홈이 먹색(ink: 주 버튼 · 내 말풍선과 같은 색)으로 차고, 고른 점은 그 위에 크게 판 색(block)으로 뚫린다.
  * 홈은 떠 있는 판 위에서도 보이도록 채운 면의 가리킨 색(fill-hover)을 쓴다.
  * 홈 어디든 누르거나 끌거나 화살표 키로 옮긴다(키는 메뉴로 넘기지 않는다). 위 줄은 왼쪽에 모델 이름, 오른쪽에 고른 단계.
  */
@@ -162,7 +162,7 @@ function ThinkingDepth({
 						{/* 고른 점까지 찬 홈. 점의 중심은 양 끝에서 8px 안쪽이라, 찬 홈은 고른 점 너머 8px까지 덮는다. */}
 						<span
 							aria-hidden="true"
-							className="absolute inset-y-0 start-0 rounded-full bg-line-strong transition-[width]"
+							className="absolute inset-y-0 start-0 rounded-full bg-ink transition-[width]"
 							style={{ width: `calc((100% - 16px) * ${value / last} + 16px)` }}
 						/>
 						<span aria-hidden="true" className="absolute inset-x-1.5 inset-y-0 flex items-center justify-between">
