@@ -120,7 +120,7 @@ export function ModelMenu({
 					{thinking ? (
 						<>
 							<MenuSeparator />
-							<ThinkingDepth {...thinking} label={thinkingLabel} />
+							<ThinkingDepth {...thinking} label={thinkingLabel} model={current.label} />
 						</>
 					) : null}
 				</div>
@@ -130,15 +130,22 @@ export function ModelMenu({
 }
 
 /**
- * 생각 깊이: 단계마다 점이 찍힌 둥근 홈 위를 손잡이가 미끄러진다. 끌거나 점을 누르거나 화살표 키로 옮긴다(키는 메뉴로 넘기지 않는다).
- * 손잡이는 홈 안에서만 움직이고(`edge`), 점은 손잡이의 중심이 서는 자리에 찍힌다.
+ * 생각 깊이: 단계마다 점이 찍힌 둥근 홈. 고른 단계까지 홈이 한 단계 짙게 차고, 고른 점은 크고 짙다.
+ * 홈 어디든 누르거나 끌거나 화살표 키로 옮긴다(키는 메뉴로 넘기지 않는다). 위 줄은 왼쪽에 모델 이름, 오른쪽에 고른 단계.
  */
-function ThinkingDepth({ value, levels, onValueChange, label }: ModelMenuThinking & { label: string }) {
+function ThinkingDepth({
+	value,
+	levels,
+	onValueChange,
+	label,
+	model,
+}: ModelMenuThinking & { label: string; model: string }) {
+	const last = Math.max(levels.length - 1, 1);
 	return (
 		<div data-slot="model-menu-thinking" className="flex flex-col gap-2 px-2.5 pt-1.5 pb-2">
-			<div className="flex items-center justify-between text-type-menu">
-				<span>{label}</span>
-				<span className="text-ink-soft text-type-caption">{levels[value]}</span>
+			<div className="flex items-center justify-between gap-2 text-type-menu">
+				<span className="min-w-0 truncate text-ink-soft">{model}</span>
+				<span className="shrink-0">{levels[value]}</span>
 			</div>
 			<SliderPrimitive.Root
 				value={value}
@@ -149,8 +156,14 @@ function ThinkingDepth({ value, levels, onValueChange, label }: ModelMenuThinkin
 				onKeyDown={keepKeys}
 				onValueChange={(next) => onValueChange(Array.isArray(next) ? (next[0] ?? 0) : next)}
 			>
-				<SliderPrimitive.Control className="flex h-5 w-full cursor-pointer touch-none items-center">
-					<SliderPrimitive.Track className="relative h-5 w-full rounded-full bg-fill">
+				<SliderPrimitive.Control className="group/depth flex h-5 w-full cursor-pointer touch-none items-center">
+					<SliderPrimitive.Track className="relative h-5 w-full rounded-full bg-fill transition-colors group-hover/depth:bg-fill-hover">
+						{/* 고른 점까지 찬 홈. 점의 중심은 양 끝에서 8px 안쪽이라, 찬 홈은 고른 점 너머 8px까지 덮는다. */}
+						<span
+							aria-hidden="true"
+							className="absolute inset-y-0 start-0 rounded-full bg-fill-hover transition-[width] group-hover/depth:bg-fill"
+							style={{ width: `calc((100% - 16px) * ${value / last} + 16px)` }}
+						/>
 						<span aria-hidden="true" className="absolute inset-x-1.5 inset-y-0 flex items-center justify-between">
 							{levels.map((level) => (
 								<span key={level} className="size-1 rounded-full bg-ink-soft" />
@@ -159,8 +172,10 @@ function ThinkingDepth({ value, levels, onValueChange, label }: ModelMenuThinkin
 						<SliderPrimitive.Thumb
 							aria-label={label}
 							getAriaValueText={(_formatted, next) => levels[next] ?? ""}
-							className="size-4 rounded-full bg-block shadow-float outline-none transition-[left] focus-visible:outline-1 focus-visible:outline-focus focus-visible:outline-offset-2"
-						/>
+							className="flex size-4 items-center justify-center rounded-full outline-none focus-visible:outline-1 focus-visible:outline-focus"
+						>
+							<span aria-hidden="true" className="size-2 rounded-full bg-ink" />
+						</SliderPrimitive.Thumb>
 					</SliderPrimitive.Track>
 				</SliderPrimitive.Control>
 			</SliderPrimitive.Root>

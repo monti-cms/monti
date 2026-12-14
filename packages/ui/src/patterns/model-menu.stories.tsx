@@ -92,6 +92,6 @@ export const Thinking: Story = {
 		slider.focus();
 		await userEvent.keyboard("{ArrowRight}");
 		await expect(slider).toHaveAttribute("aria-valuetext", "깊게");
-		await expect(screen.getByRole("menu")).toHaveTextContent("생각 깊이깊게");
+		await expect(screen.getByRole("menu")).toHaveTextContent("Sonnet 5.5깊게");
 	},
 };
