@@ -93,15 +93,27 @@ export type SheetMode =
 type StoryModule = { default: Meta; __namedExportsOrder?: string[] } & Record<string, unknown>;
 type SheetStory = { key: string; label: string; Story: ComponentType };
 
-/** 파일 안 스토리를 내보낸 순서대로, 스토리의 한국어 이름(`name`)을 붙여 꺼낸다. */
+type StoryExport = { name?: string; args?: object; render?: unknown; play?: unknown };
+
+/**
+ * 파일 안 스토리를 내보낸 순서대로, 스토리의 한국어 이름(`name`)을 붙여 꺼낸다.
+ * 앞 스토리와 같은 args에 play만 더한 스토리(누르고 고르는 동작 시험)는 시트에서 play를 돌리지 않아 앞 스토리와 똑같이 그려지므로 뺀다.
+ */
 function storiesOf(module: StoryModule): SheetStory[] {
 	const composed = composeStories(module as never) as Record<string, ComponentType>;
 	const order = module.__namedExportsOrder ?? Object.keys(composed);
+	const seenArgs = new Set<object | undefined>();
 	return order
 		.filter((key) => key in composed)
+		.filter((key) => {
+			const story = module[key] as StoryExport;
+			const sameLook = Boolean(story.play) && !story.render && seenArgs.has(story.args);
+			seenArgs.add(story.args);
+			return !sameLook;
+		})
 		.map((key) => ({
 			key,
-			label: (module[key] as { name?: string }).name ?? key,
+			label: (module[key] as StoryExport).name ?? key,
 			Story: composed[key] as ComponentType,
 		}));
 }
