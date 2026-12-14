@@ -199,7 +199,7 @@
 	--monti-sand-92: oklch(0.92 0.008 85);
 	--monti-sand-88: oklch(0.88 0.008 85);
 	/* stone(색상 85, 채도 0.014): 밝은 화면에서 바탕보다 진한 따뜻한 회색 */
-	--monti-stone-82: oklch(0.82 0.014 85);
+	--monti-stone-88: oklch(0.88 0.014 85);
 	--monti-stone-50: oklch(0.5 0.014 85);
 	--monti-stone-40: oklch(0.4 0.014 85);
 	/* navy(색상 286, 채도 0.03): 어두운 화면의 바탕, 두 화면의 본 글자 */
@@ -337,7 +337,7 @@
 	--monti-ai-text: var(--monti-red-54);
 	--monti-thumb: var(--monti-sand-100);
 	/* 톤 칸: 바탕보다 한 단계 짙은 칸(생각 깊이의 찬 홈 등). 밝은 화면은 따뜻한 회색으로만 맞춘다. */
-	--monti-tonal: var(--monti-stone-82);
+	--monti-tonal: var(--monti-stone-88);
 	--monti-on-tonal: var(--monti-stone-40);
 	--monti-on-tonal-soft: var(--monti-stone-50);
 	/* 위험 · 발행 상태 */
