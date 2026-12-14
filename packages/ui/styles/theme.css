@@ -224,13 +224,13 @@
 	--monti-red-59: oklch(0.589 0.224 27);
 	--monti-red-57: oklch(0.565 0.177 26);
 	--monti-red-54: oklch(0.542 0.206 27);
-	/* 벽돌색: 위험. 어두운 화면의 면과 선(29 · 44)은 남색 바탕에 어울리게 색을 분홍 쪽으로 옮기고 채도를 낮춘다. */
+	/* 벽돌색: 위험. 어두운 화면의 면과 선(32 · 44)은 남색 바탕에 어울리게 채도를 낮추고 색을 조금 분홍 쪽으로 옮긴다. */
 	--monti-brick-96: #fdecea;
 	--monti-brick-84: #ffb4b2;
 	--monti-brick-77: #f4978c;
 	--monti-brick-50: #b42318;
-	--monti-brick-44: oklch(0.44 0.06 0);
-	--monti-brick-29: oklch(0.29 0.03 0);
+	--monti-brick-44: oklch(0.44 0.065 8);
+	--monti-brick-32: oklch(0.32 0.036 8);
 	/* 초록: 발행됨 */
 	--monti-green-80: #4ade80;
 	--monti-green-53: #15803d;
@@ -403,7 +403,7 @@
 	--monti-brand-hover: var(--monti-red-61);
 	--monti-ai-text: var(--monti-red-76);
 	--monti-danger: var(--monti-brick-77);
-	--monti-danger-soft: var(--monti-brick-29);
+	--monti-danger-soft: var(--monti-brick-32);
 	--monti-danger-line: var(--monti-brick-44);
 	--monti-status-published: var(--monti-green-80);
 	--monti-status-changed: var(--monti-orange-76);
@@ -464,12 +464,13 @@
 }
 
 /*
- * 오류 상태: 칸 색(fill)과 초점 색을 위험 색으로 바꾼다. 오류는 어디서나 옅은 빨간 면 + 빨간 테두리 한 가지로 보인다
+ * 오류 상태: 칸 색(fill) · 글자 색 · 초점 색을 위험 색으로 바꾼다. 오류는 어디서나 옅은 빨간 면 + 빨간 테두리 한 가지로 보인다
  * (입력칸 · 고르기 칸 · 태그 칸 · 알림 줄 · 첨부 · 오류 출력). 테두리는 부품이 `border-danger-line`으로 함께 단다.
  */
 @utility tone-danger {
 	--monti-fill: var(--monti-danger-soft);
 	--monti-fill-hover: var(--monti-danger-soft);
+	--monti-ink: var(--monti-danger);
 	--monti-focus: var(--monti-danger);
 }
 
