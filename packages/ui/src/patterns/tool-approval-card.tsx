@@ -64,7 +64,7 @@ export function ToolApprovalCard({
 		</Button>
 	) : null;
 	const body = children ? (
-		<div data-slot="tool-approval-content" className="flex flex-col gap-1 border-line-soft border-t px-4 py-2.5">
+		<div data-slot="tool-approval-content" className="flex flex-col gap-1 border-line-soft border-t px-3 py-2.5">
 			{children}
 		</div>
 	) : null;
@@ -77,12 +77,12 @@ export function ToolApprovalCard({
 				data-monti-surface="block"
 				className={CARD}
 			>
-				<div className={`flex h-10 items-center gap-2 ps-4 ${open ? END_WITH_OPEN : "pe-4"}`}>
+				<div className={`flex h-11 items-center gap-2 ps-3 ${open ? END_WITH_OPEN : "pe-3"}`}>
 					{head}
 					{open}
 				</div>
 				{body}
-				<Footer aside={aside}>
+				<Footer aside={aside} danger={danger}>
 					<Button variant="quiet" size="sm" onClick={onReject}>
 						{rejectLabel}
 					</Button>
@@ -102,9 +102,9 @@ export function ToolApprovalCard({
 			data-monti-surface="block"
 			className={CARD}
 		>
-			<div className={`flex h-10 items-center gap-1 ps-1.5 ${open ? END_WITH_OPEN : "pe-1.5"}`}>
+			<div className={`flex h-11 items-center gap-1 ps-1 ${open ? END_WITH_OPEN : "pe-1"}`}>
 				<Collapsible.Trigger
-					className={`group/trigger flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-control ps-2.5 pe-1.5 text-start hover:bg-hover ${focusRing}`}
+					className={`group/trigger flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-control ps-2 pe-1 text-start hover:bg-hover ${focusRing}`}
 				>
 					{head}
 					<span className="flex flex-none items-center gap-1 text-ink-soft text-type-caption">
@@ -129,15 +129,16 @@ export function ToolApprovalCard({
 }
 
 /**
- * 상자 안 글과 그림은 왼쪽 · 오른쪽 모두 16px 줄에 선다: 머리 줄의 눈과 제목, 바뀌는 내용, 덧말, 버튼 글자, `보기` 화살표.
- * 버튼 상자는 판 끝에서 6px 안에 서서 판 모서리(버튼 모서리 + 6px)와 한 중심을 갖고, 버튼 안 여백 10px으로 글자가 16px에 온다.
- * `보기` 화살표는 버튼 끝 여백(6px)과 그림 안의 빈 곳(약 5px)이 있어 판 여백 5px로 16px에 맞춘다.
- * 답한 뒤 줄은 누르는 칸을 판 끝에서 6px에 두고 칸 안 10px으로 글자를 16px에 둔다.
+ * 상자 안 글과 그림은 판 끝에서 12px 줄에 선다(떠 있는 판의 p-3과 같은 값): 머리 줄의 눈은 위 · 왼쪽 모두 12px,
+ * 제목 · 바뀌는 내용 · 덧말은 왼쪽 12px, `보기` 화살표 · 접기 화살표 · 버튼 줄 끝은 오른쪽 12px. 답한 뒤에도 같다.
+ * 눈에 보이는 끝으로 잰다: 채운 승인 버튼은 상자 끝, 글자만 있는 버튼(위험한 일)은 글자 끝, 화살표는 그림 끝.
+ * `보기` 화살표는 버튼 끝 여백(6px)과 그림 안의 빈 곳(약 5px)이 있어 판 여백 1px로 12px에 맞춘다.
+ * 답한 뒤 줄은 누르는 칸을 판 끝에서 4px에 두고 칸 안 8px으로 글자를 12px에 둔다. 접기 화살표도 그림 안 빈 곳 4px로 12px에 온다.
  */
-const END_WITH_OPEN = "pe-1.25";
+const END_WITH_OPEN = "pe-0.25";
 
-/** 흰 판 하나. 안의 줄이 판 끝까지 닿도록 여백은 칸마다 따로 준다. 초점 고리가 잘리지 않게 넘침을 자르지 않는다. */
-const CARD = "flex flex-col rounded-around-1.5 bg-block text-ink";
+/** 흰 판 하나(모서리 = 버튼 모서리 + 12px). 안의 줄이 판 끝까지 닿도록 여백은 칸마다 따로 준다. 초점 고리가 잘리지 않게 넘침을 자르지 않는다. */
+const CARD = "flex flex-col rounded-around-3 bg-block text-ink";
 
 function Head({
 	titleId,
@@ -161,12 +162,15 @@ function Head({
 	);
 }
 
-/** 버튼 줄: 왼쪽에 덧말, 오른쪽 끝에 버튼. */
-function Footer({ aside, children }: { aside?: ReactNode; children?: ReactNode }) {
+/**
+ * 버튼 줄: 왼쪽에 덧말, 오른쪽 끝에 버튼. 채운 승인 버튼은 상자가 판 끝에서 12px(아래도 12px)에 서고,
+ * 위험한 일의 버튼은 채운 면이 없어 글자가 12px에 오도록 버튼 안 여백(10px)만큼 바깥 여백을 줄인다.
+ */
+function Footer({ aside, danger, children }: { aside?: ReactNode; danger?: boolean; children?: ReactNode }) {
 	return (
 		<div
 			data-slot="tool-approval-actions"
-			className="flex h-11 items-center gap-1 border-line-soft border-t ps-4 pe-1.5"
+			className={`flex h-13 items-center gap-1 border-line-soft border-t ps-3 ${danger ? "pe-0.5" : "pe-3"}`}
 		>
 			<div className="flex min-w-0 flex-1 items-center truncate text-ink-soft text-type-caption">{aside}</div>
 			{children}
