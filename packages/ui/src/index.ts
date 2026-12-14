@@ -47,6 +47,13 @@ export { ConfirmDialog, type ConfirmDialogProps, Dialog, type DialogProps } from
 export { EditorTopbar, type EditorTopbarProps } from "./patterns/editor-topbar.tsx";
 export { EmptyState, type EmptyStateProps } from "./patterns/empty-state.tsx";
 export { FloatingPanel, type FloatingPanelProps } from "./patterns/floating-panel.tsx";
+export {
+	ModelMenu,
+	type ModelMenuModel,
+	type ModelMenuProps,
+	type ModelMenuProvider,
+	type ModelMenuThinking,
+} from "./patterns/model-menu.tsx";
 export { MontiLauncher, type MontiLauncherProps } from "./patterns/monti-launcher.tsx";
 export {
 	HeaderCrumbButton,

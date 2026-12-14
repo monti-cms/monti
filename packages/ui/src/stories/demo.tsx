@@ -6,15 +6,19 @@ import {
 	FileText,
 	Image,
 	MessageSquare,
+	Plus,
 	Search,
 	SlidersHorizontal,
 	Tag,
 	Trash2,
 	Wrench,
 } from "lucide-react";
-import { Button, Icon, MontiEyes } from "../foundation.ts";
+import { Button, Chip, Icon, MontiEyes } from "../foundation.ts";
+import { ChatInput } from "../patterns/chat-input.tsx";
+import { ChatPicker } from "../patterns/chat-picker.tsx";
 import { ChatItem, ChatMessage } from "../patterns/chat-thread.tsx";
 import { CodeBlock, CodeBlockContent } from "../patterns/code-block.tsx";
+import { ModelMenu } from "../patterns/model-menu.tsx";
 import { Sidebar, SidebarGroup, SidebarItem } from "../patterns/sidebar.tsx";
 import { ToolApprovalCard, ToolApprovalDiff } from "../patterns/tool-approval-card.tsx";
 import {
@@ -150,5 +154,61 @@ export function DemoConversation() {
 				</ChatMessage>
 			</ChatItem>
 		</>
+	);
+}
+
+const DEMO_PROVIDERS = [
+	{
+		name: "Anthropic",
+		models: [
+			{ id: "opus-5.5", label: "Opus 5.5" },
+			{ id: "sonnet-5.5", label: "Sonnet 5.5" },
+			{ id: "haiku-5.5", label: "Haiku 5.5" },
+		],
+	},
+	{ name: "OpenAI", models: [{ id: "gpt-6", label: "GPT-6" }] },
+];
+
+const DEMO_PICKS = [
+	{ id: "e1", title: "블로그를 다시 만든 이유", kind: "entry" as const },
+	{ id: "e2", title: "각주 달기", kind: "entry" as const },
+	{ id: "m1", title: "cover.png", kind: "media" as const },
+];
+
+/** 시안 보내기 칸: `+`로 붙일 것 고르기, 모델 고르기, 열린 글이 있으면 그 글 칩. */
+export function DemoChatInput({ entry, streaming = false }: { entry?: string; streaming?: boolean }) {
+	return (
+		<ChatInput
+			onSubmit={() => {}}
+			streaming={streaming}
+			context={
+				entry ? (
+					<Chip icon={FileText} onRemove={() => {}} removeLabel={`${entry} 빼기`}>
+						{entry}
+					</Chip>
+				) : undefined
+			}
+			toolbar={
+				<ChatPicker
+					items={DEMO_PICKS}
+					onPick={() => {}}
+					onUpload={() => {}}
+					trigger={
+						<Button variant="quiet" size="sm" iconOnly aria-label="붙이기">
+							<Icon icon={Plus} />
+						</Button>
+					}
+				/>
+			}
+			model={
+				<ModelMenu
+					value="sonnet-5.5"
+					onValueChange={() => {}}
+					defaultModel={{ id: "sonnet-5.5", label: "Sonnet 5.5" }}
+					providers={DEMO_PROVIDERS}
+					thinking={{ value: 2, levels: ["가장 짧게", "짧게", "보통", "깊게", "가장 깊게"], onValueChange: () => {} }}
+				/>
+			}
+		/>
 	);
 }

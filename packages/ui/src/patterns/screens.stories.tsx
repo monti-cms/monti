@@ -14,7 +14,6 @@ import {
 	LayoutGrid,
 	List,
 	PanelRight,
-	Paperclip,
 	Plus,
 	Search,
 	SlidersHorizontal,
@@ -51,10 +50,9 @@ import {
 	Textarea,
 } from "../foundation.ts";
 import { focusRing } from "../lib/utils.ts";
-import { DemoBulkActions, DemoConversation, DemoSidebar } from "../stories/demo.tsx";
+import { DemoBulkActions, DemoChatInput, DemoConversation, DemoSidebar } from "../stories/demo.tsx";
 import { AiChatPanel } from "./ai-chat-panel.tsx";
 import { BulkActionBar } from "./bulk-action-bar.tsx";
-import { ChatInput } from "./chat-input.tsx";
 import { EditorTopbar } from "./editor-topbar.tsx";
 import { FloatingPanel } from "./floating-panel.tsx";
 import { MontiLauncher } from "./monti-launcher.tsx";
@@ -323,23 +321,7 @@ function DemoAiPanel({ onClose }: { onClose: () => void }) {
 			thinking
 			onHistory={() => {}}
 			onNewChat={() => {}}
-			footer={
-				<ChatInput
-					onSubmit={() => {}}
-					streaming
-					toolbar={
-						<Button variant="quiet" size="sm" iconOnly aria-label="파일 붙이기">
-							<Icon icon={Paperclip} />
-						</Button>
-					}
-					model={
-						<Button variant="quiet" size="sm">
-							Sonnet 5.5
-							<Icon icon={ChevronDown} size="sm" />
-						</Button>
-					}
-				/>
-			}
+			footer={<DemoChatInput entry="API 키 넣기" streaming />}
 		>
 			<DemoConversation />
 		</AiChatPanel>
@@ -1056,14 +1038,7 @@ function AgentScreen() {
 						<h2 className="m-0 mt-1 text-type-heading">무엇을 함께 작업할까요?</h2>
 					</div>
 					<div className="w-full">
-						<ChatInput
-							onSubmit={() => {}}
-							toolbar={
-								<Button variant="quiet" size="sm" iconOnly aria-label="파일 붙이기">
-									<Icon icon={Paperclip} />
-								</Button>
-							}
-						/>
+						<DemoChatInput />
 					</div>
 					<div className="flex flex-wrap items-center justify-center gap-2">
 						{AGENT_STARTERS.map((starter) => (
