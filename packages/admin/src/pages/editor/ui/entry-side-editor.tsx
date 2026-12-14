@@ -83,14 +83,7 @@ export function EntrySideEditor({
 				title={currentTitle}
 				closeLabel={m.editor.panel.close}
 				onClose={ctrl.requestBack}
-				headerActions={
-					<VersionStatusControl
-						status={actions.status}
-						hasPublished={actions.hasPublished}
-						version={version}
-						onVersionChange={setVersion}
-					/>
-				}
+				headerActions={<VersionStatusControl status={actions.status} version={version} onVersionChange={setVersion} />}
 				footer={
 					<div className="flex items-center justify-between gap-2">
 						<output className="inline-flex items-center gap-1 text-muted text-type-label">

@@ -84,7 +84,8 @@ function CollectionListRoute() {
 	const frame = useFrameControls();
 	const client = useAdminClient();
 	const schema = useQuery(schemaQueries.get(client));
-	const isFieldOnly = schema.data?.collections[collection]?.body === false;
+	const collectionSchema = schema.data?.collections[collection];
+	const isFieldOnly = collectionSchema !== undefined && !collectionSchema.body;
 
 	return (
 		<ListPage
@@ -92,6 +93,7 @@ function CollectionListRoute() {
 			folder={search.folder}
 			q={search.q}
 			page={search.page}
+			locale={search.locale}
 			sidebarToggle={frame.sidebarToggle}
 			aiLauncher={frame.aiLauncher}
 			sidePanel={
@@ -101,10 +103,18 @@ function CollectionListRoute() {
 						id={search.entry}
 						locale={search.locale}
 						folder={search.folder}
-						onClose={() => navigate({ search: { folder: search.folder, q: search.q, page: search.page } })}
+						onClose={() =>
+							navigate({ search: { folder: search.folder, q: search.q, page: search.page, locale: search.locale } })
+						}
 						onOpenEntry={({ id: nextId, locale: nextLocale, replace }) =>
 							navigate({
-								search: { folder: search.folder, q: search.q, page: search.page, entry: nextId, locale: nextLocale },
+								search: {
+									folder: search.folder,
+									q: search.q,
+									page: search.page,
+									entry: nextId,
+									locale: nextLocale ?? search.locale,
+								},
 								replace,
 							})
 						}
@@ -113,7 +123,7 @@ function CollectionListRoute() {
 			}
 			onSearchChange={(next) =>
 				navigate({
-					search: { ...next, entry: search.entry, locale: search.locale },
+					search: { ...next, entry: search.entry },
 				})
 			}
 			onOpenEntry={({ id, locale }) =>
@@ -150,7 +160,8 @@ function EntryEditorRoute() {
 	const frame = useFrameControls();
 	const client = useAdminClient();
 	const schema = useQuery(schemaQueries.get(client));
-	const isFieldOnly = schema.data?.collections[collection]?.body === false;
+	const collectionSchema = schema.data?.collections[collection];
+	const isFieldOnly = collectionSchema !== undefined && !collectionSchema.body;
 
 	useEffect(() => {
 		if (!isFieldOnly) return;
@@ -173,7 +184,7 @@ function EntryEditorRoute() {
 			folder={search.folder}
 			sidebarToggle={frame.sidebarToggle}
 			aiLauncher={frame.aiLauncher}
-			onBack={() => navigate({ to: "/c/$collection", params: { collection } })}
+			onBack={() => navigate({ to: "/c/$collection", params: { collection }, search: { locale: search.locale } })}
 			onOpenEntry={({ id: nextId, locale: nextLocale, replace }) =>
 				navigate({
 					to: "/c/$collection/$id",

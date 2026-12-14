@@ -31,6 +31,7 @@ export const en: Messages = {
 		count: (count) => `${count.toLocaleString("en")} ${count === 1 ? "entry" : "entries"}`,
 		search: "Search",
 		create: "New entry",
+		createItem: (label) => `New ${label}`,
 		createMenu: "More ways to create",
 		fromTemplate: (name) => `Start from ${name}`,
 		noTemplates: "No templates",

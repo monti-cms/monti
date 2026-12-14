@@ -16,24 +16,33 @@ import { useMessages } from "../../../shared/i18n/i18n.tsx";
 
 export interface VersionStatusControlProps {
 	status: PublicationState;
-	hasPublished: boolean;
 	version: "draft" | "published";
 	onVersionChange: (next: "draft" | "published") => void;
 }
 
-/** 발행 이력이 없으면 상태 점만, 발행 이력이 있으면 상태와 판 전환을 하나의 드롭다운으로 합쳐 표시한다. */
-export function VersionStatusControl({ status, hasPublished, version, onVersionChange }: VersionStatusControlProps) {
+/**
+ * 상태·판 표시.
+ * `초안`과 `발행됨`(초안=발행본)은 상태 점만 표시하고, 초안과 발행본이 다른 `바뀜` 상태에서만
+ * 현재 보고 있는 판(`바뀜 · 초안` / `발행본`)을 전환하는 단일 드롭다운을 제공한다.
+ */
+export function VersionStatusControl({ status, version, onVersionChange }: VersionStatusControlProps) {
 	const m = useMessages();
 	const isPublishedView = version === "published";
-	if (!hasPublished) return <StatusDot status={status} label={m.list.statusLabels[status]} />;
+	if (status !== "changed" && !isPublishedView) {
+		return <StatusDot status={status} label={m.list.statusLabels[status]} />;
+	}
 	return (
 		<Menu
 			trigger={
 				<Button variant="quiet" size="sm" aria-label={m.editor.versionLabel}>
-					<StatusDot
-						status={isPublishedView ? "published" : status}
-						label={isPublishedView ? m.editor.version.published : m.list.statusLabels[status]}
-					/>
+					{isPublishedView ? (
+						<StatusDot status="published" label={m.editor.version.published} />
+					) : (
+						<>
+							<StatusDot status="changed" label={m.list.statusLabels.changed} />
+							<span className="font-normal text-muted">· {m.editor.version.draft}</span>
+						</>
+					)}
 					<Icon icon={ChevronDown} size="sm" />
 				</Button>
 			}
@@ -167,14 +176,7 @@ export function EditorHeaderBar({
 		</span>
 	);
 
-	const metaNode = (
-		<VersionStatusControl
-			status={status}
-			hasPublished={hasPublished}
-			version={version}
-			onVersionChange={onVersionChange}
-		/>
-	);
+	const metaNode = <VersionStatusControl status={status} version={version} onVersionChange={onVersionChange} />;
 
 	const actionsNode = (
 		<>

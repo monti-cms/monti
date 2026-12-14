@@ -42,6 +42,7 @@ export interface ListPageProps {
 	folder?: string;
 	q?: string;
 	page?: number;
+	locale?: string;
 	sidebarToggle?: ReactNode;
 	aiLauncher?: ReactNode;
 	sidePanel?: ReactNode;
@@ -56,6 +57,7 @@ export function ListPage({
 	folder,
 	q,
 	page,
+	locale,
 	sidebarToggle,
 	aiLauncher,
 	sidePanel,
@@ -64,7 +66,7 @@ export function ListPage({
 	onCreateEntry,
 }: ListPageProps) {
 	const m = useMessages();
-	const state = useListState({ collection, folder, q, page, onSearchChange });
+	const state = useListState({ collection, folder, q, page, locale, onSearchChange });
 	const data = useListData({
 		collection,
 		folder: state.activeFolder,
@@ -293,7 +295,7 @@ export function ListPage({
 								description={m.list.empty.description}
 								action={
 									<Button variant="primary" size="lg" onClick={() => handleCreateEntry()}>
-										{m.list.create}
+										{m.list.createItem(data.collectionLabel)}
 									</Button>
 								}
 							/>

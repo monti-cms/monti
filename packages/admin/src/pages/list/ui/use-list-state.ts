@@ -16,6 +16,7 @@ export interface ListSearchPatch {
 	folder?: string;
 	q?: string;
 	page?: number;
+	locale?: string;
 }
 
 const OPEN_OVERLAY_SELECTOR =
@@ -27,12 +28,14 @@ export function useListState({
 	folder,
 	q,
 	page,
+	locale,
 	onSearchChange,
 }: {
 	collection: string;
 	folder?: string;
 	q?: string;
 	page?: number;
+	locale?: string;
 	onSearchChange?: (next: ListSearchPatch) => void;
 }) {
 	const [listView, setListView] = usePref("listView");
@@ -41,13 +44,14 @@ export function useListState({
 	const [internalFolder, setInternalFolder] = useState<string | undefined>(folder);
 	const [internalQ, setInternalQ] = useState<string | undefined>(q);
 	const [internalPage, setInternalPage] = useState<number>(page ?? 1);
+	const [internalLocale, setInternalLocale] = useState<string | undefined>(locale);
 
 	const controlled = onSearchChange !== undefined;
 	const activeFolder = controlled ? folder : internalFolder;
 	const activeQ = controlled ? q : internalQ;
 	const activePage = controlled ? (page ?? 1) : internalPage;
+	const selectedLocale = controlled ? locale : internalLocale;
 
-	const [selectedLocale, setSelectedLocale] = useState<string | undefined>(undefined);
 	const [statusFilter, setStatusFilter] = useState<RowStatus | undefined>(undefined);
 	const [fieldFilters, setFieldFilters] = useState<Record<string, readonly string[]>>({});
 	const [sort, setSort] = useState("created_at");
@@ -61,6 +65,7 @@ export function useListState({
 				setInternalFolder(patch.folder);
 				setInternalQ(patch.q);
 				setInternalPage(patch.page ?? 1);
+				setInternalLocale(patch.locale);
 			}
 		},
 		[controlled, onSearchChange],
@@ -103,16 +108,16 @@ export function useListState({
 	const setPage = useCallback(
 		(nextPage: number) => {
 			setSelectedIds(new Set());
-			updateSearch({ folder: activeFolder, q: activeQ, page: nextPage });
+			updateSearch({ folder: activeFolder, q: activeQ, page: nextPage, locale: selectedLocale });
 		},
-		[activeFolder, activeQ, updateSearch],
+		[activeFolder, activeQ, selectedLocale, updateSearch],
 	);
 	const selectFolder = useCallback(
 		(folderId: string | null) => {
 			setSelectedIds(new Set());
-			updateSearch({ folder: folderId ?? undefined, q: activeQ, page: 1 });
+			updateSearch({ folder: folderId ?? undefined, q: activeQ, page: 1, locale: selectedLocale });
 		},
-		[activeQ, updateSearch],
+		[activeQ, selectedLocale, updateSearch],
 	);
 	const savedCols = allColumnPrefs[collection];
 
@@ -134,23 +139,22 @@ export function useListState({
 		setPageSize: (nextSize: 25 | 50 | 100) => {
 			setListView({ ...listView, pageSize: nextSize });
 			setSelectedIds(new Set());
-			updateSearch({ folder: activeFolder, q: activeQ, page: 1 });
+			updateSearch({ folder: activeFolder, q: activeQ, page: 1, locale: selectedLocale });
 		},
 		setView: (nextView: "list" | "sheet") => setListView({ ...listView, view: nextView }),
 		selectFolder,
 		selectLocale: (nextLocale: string) => {
-			setSelectedLocale(nextLocale);
 			setSelectedIds(new Set());
-			if (activePage !== 1) updateSearch({ folder: activeFolder, q: activeQ, page: 1 });
+			updateSearch({ folder: activeFolder, q: activeQ, page: 1, locale: nextLocale });
 		},
 		submitSearch: (raw: string) => {
 			setSelectedIds(new Set());
-			updateSearch({ folder: activeFolder, q: normalizeSearch(raw), page: 1 });
+			updateSearch({ folder: activeFolder, q: normalizeSearch(raw), page: 1, locale: selectedLocale });
 		},
 		setStatusFilter: (next?: RowStatus) => {
 			setStatusFilter(next);
 			setSelectedIds(new Set());
-			if (activePage !== 1) updateSearch({ folder: activeFolder, q: activeQ, page: 1 });
+			if (activePage !== 1) updateSearch({ folder: activeFolder, q: activeQ, page: 1, locale: selectedLocale });
 		},
 		setFieldFilter: (key: string, values: string[]) => {
 			setFieldFilters((prev) => {
@@ -160,13 +164,13 @@ export function useListState({
 				return next;
 			});
 			setSelectedIds(new Set());
-			if (activePage !== 1) updateSearch({ folder: activeFolder, q: activeQ, page: 1 });
+			if (activePage !== 1) updateSearch({ folder: activeFolder, q: activeQ, page: 1, locale: selectedLocale });
 		},
 		clearAllFilters: () => {
 			setStatusFilter(undefined);
 			setFieldFilters({});
 			setSelectedIds(new Set());
-			updateSearch({ folder: activeFolder, q: undefined, page: 1 });
+			updateSearch({ folder: activeFolder, q: undefined, page: 1, locale: selectedLocale });
 		},
 		toggleSort: (key: string) => {
 			if (sort === key) {
@@ -183,7 +187,7 @@ export function useListState({
 				setOrder("asc");
 			}
 			setSelectedIds(new Set());
-			if (activePage !== 1) updateSearch({ folder: activeFolder, q: activeQ, page: 1 });
+			if (activePage !== 1) updateSearch({ folder: activeFolder, q: activeQ, page: 1, locale: selectedLocale });
 		},
 		setColumnSort: (key: string, nextOrder: "asc" | "desc" | null) => {
 			if (nextOrder === null) {
@@ -194,7 +198,7 @@ export function useListState({
 				setOrder(nextOrder);
 			}
 			setSelectedIds(new Set());
-			if (activePage !== 1) updateSearch({ folder: activeFolder, q: activeQ, page: 1 });
+			if (activePage !== 1) updateSearch({ folder: activeFolder, q: activeQ, page: 1, locale: selectedLocale });
 		},
 		toggleSelectAll: (ids: readonly string[], checked: boolean) => setSelectedIds(checked ? new Set(ids) : new Set()),
 		toggleSelect: (id: string, checked: boolean) =>

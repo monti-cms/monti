@@ -113,7 +113,7 @@ export function ListHeader({
 						/>
 						<Button variant="primary" size="md" onClick={onCreateEntry}>
 							<Icon icon={Plus} size="sm" />
-							{m.list.create}
+							{m.list.createItem(collectionLabel)}
 						</Button>
 					</div>
 				) : (

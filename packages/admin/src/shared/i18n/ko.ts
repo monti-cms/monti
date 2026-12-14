@@ -31,6 +31,7 @@ export interface Messages {
 		count: (count: number) => string;
 		search: string;
 		create: string;
+		createItem: (label: string) => string;
 		createMenu: string;
 		/** 템플릿 메뉴 항목(`공지 틀로 시작하기`). */
 		fromTemplate: (name: string) => string;
@@ -562,6 +563,7 @@ export const ko: Messages = {
 		count: (count) => `${count.toLocaleString("ko")}편`,
 		search: "검색",
 		create: "새 글",
+		createItem: (label) => `새 ${label}`,
 		createMenu: "더 많은 만들기 방법",
 		fromTemplate: (name) => `${name}로 시작하기`,
 		noTemplates: "템플릿이 없습니다",
