@@ -1,4 +1,4 @@
-import { ConfirmDialog, EmptyState, MontiActor, PageHeader, PageShell } from "@monti-cms/ui";
+import { ConfirmDialog, EmptyState, MontiActor, PageHeader, PageShell, StatusBar } from "@monti-cms/ui";
 import { createBrowserHistory, useBlocker } from "@tanstack/react-router";
 import { useCallback, useRef } from "react";
 import { useMessages } from "../shared/i18n/i18n.tsx";
@@ -69,7 +69,7 @@ export function useUnsavedRouteGuard(
 export function PagePlaceholder({ title }: { title: string }) {
 	const frame = useFrameControls();
 	return (
-		<PageShell bottomBar={frame.aiLauncher} header={<PageHeader beforeTitle={frame.sidebarToggle} title={title} />}>
+		<PageShell statusBar={<StatusBar assistant={frame.aiLauncher} />} header={<PageHeader title={title} />}>
 			<div className="flex flex-1 items-center justify-center py-20">
 				<EmptyState
 					illustration={<MontiActor pose="melted" size="xl" />}

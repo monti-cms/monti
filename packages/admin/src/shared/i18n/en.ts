@@ -6,17 +6,16 @@ const agoEn = (ms: number): string => (ms < MINUTE ? "just now" : elapsed(ms, "e
 
 export const en: Messages = {
 	nav: {
-		menu: "Admin menu",
-		content: "Content",
-		manage: "Manage",
 		media: "Media",
+		agent: "Agent",
 		trash: "Trash",
 		tools: "Tools",
 		settings: "Settings",
 		openSidebar: "Open sidebar · ⌘B",
+		closeSidebar: "Collapse sidebar · ⌘B",
 	},
 	theme: { label: "Screen mode", system: "System", light: "Light", dark: "Dark" },
-	pages: { media: "Media", trash: "Trash", settings: "Settings", keys: "API keys", entry: "Entry" },
+	pages: { media: "Media" },
 	format: { date: (date) => shortDate(date, "en"), size: (bytes) => fileSize(bytes, "en") },
 	cancel: "Cancel",
 	signIn: {
@@ -65,7 +64,6 @@ export const en: Messages = {
 		restored: "Restored",
 		filterAll: "All",
 		filterClear: "Clear all",
-		filtersCount: (count) => `${count} ${count === 1 ? "filter" : "filters"}`,
 		filterRemove: (label) => `Clear ${label} filter`,
 		statusLabels: { draft: "Draft", changed: "Changed", published: "Published", untranslated: "Untranslated" },
 		columns: {
@@ -110,7 +108,6 @@ export const en: Messages = {
 		searchScopeAll: "Searching all",
 		empty: { title: "No entries yet", description: "Your first entry will show up here." },
 		noMatch: { title: "No matching entries", description: "Try other words or another state.", clear: "Clear filters" },
-		range: (from, to, total) => `${from}–${to} of ${total.toLocaleString("en")}`,
 		pageSize: "Rows per page",
 		perPage: (size) => `${size} per page`,
 		previous: "Previous page",
@@ -359,7 +356,6 @@ export const en: Messages = {
 		fileSection: "File",
 		infoSection: "Details",
 		templateLabel: "Template",
-		range: (from, to, total) => `${from}–${to} of ${total.toLocaleString("en")}`,
 		pageSize: "Files per page",
 		perPage: (size) => `${size} per page`,
 		uploadError: (filename) => `Failed to upload ${filename}`,

@@ -44,18 +44,10 @@ export function clampPagination(
 	return { page: clamped, totalPages, from, to };
 }
 
-/** 활성 열 헤더 필터 개수(검색어 제외). */
-export function countActiveFilters(state: Pick<ListQueryState, "status" | "fieldFilters">): number {
-	let count = state.status ? 1 : 0;
-	for (const values of Object.values(state.fieldFilters)) {
-		if (values.length > 0) count += 1;
-	}
-	return count;
-}
-
 /** 검색어 또는 열 헤더 필터가 하나라도 활성화되었는지. */
 export function hasActiveFilters(state: Pick<ListQueryState, "search" | "status" | "fieldFilters">): boolean {
-	return normalizeSearch(state.search) !== undefined || countActiveFilters(state) > 0;
+	if (normalizeSearch(state.search) !== undefined || state.status) return true;
+	return Object.values(state.fieldFilters).some((values) => values.length > 0);
 }
 
 function buildWhere(

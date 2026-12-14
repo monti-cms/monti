@@ -1,0 +1,108 @@
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import type { ReactNode } from "react";
+import { Button, Icon, Menu, MenuItem } from "../foundation.ts";
+
+// Linear의 아래 도구 줄처럼 흰 판 밖 회색 틀 위에 서는 40px 줄. 왼쪽은 지금 화면의 쪽 정보,
+// 오른쪽은 플러그인 상태와 맨 끝 Monti 버튼. 항목은 32px.
+
+export interface StatusBarProps {
+	/** 왼쪽 묶음: 지금 화면의 쪽 정보(`Pager`). */
+	start?: ReactNode;
+	/** 오른쪽 묶음: 플러그인이 내는 상태(`배포 완료 · 3분 전`). */
+	plugins?: ReactNode;
+	/** 오른쪽 끝: `MontiLauncher`. */
+	assistant?: ReactNode;
+}
+
+/** 흰 판 아래 틀 위 상태 줄. 왼쪽 쪽 정보, 오른쪽 플러그인 상태 · 세로 구분선 · Monti 버튼. */
+export function StatusBar({ start, plugins, assistant }: StatusBarProps) {
+	return (
+		<div
+			data-slot="status-bar"
+			className="flex h-10 flex-none items-center justify-between gap-4 text-ink-soft text-type-label"
+		>
+			<div data-slot="status-bar-start" className="flex min-w-0 items-center gap-1 tabular-nums">
+				{start}
+			</div>
+			<div data-slot="status-bar-end" className="flex min-w-0 items-center gap-3">
+				{plugins}
+				{plugins && assistant ? <span aria-hidden="true" className="h-4 w-px flex-none bg-line" /> : null}
+				{assistant}
+			</div>
+		</div>
+	);
+}
+
+export interface PagerProps<TSize extends number> {
+	page: number;
+	totalPages: number;
+	previousLabel: string;
+	nextLabel: string;
+	onPageChange: (nextPage: number) => void;
+	/** 한 쪽에 보일 수. */
+	pageSize: TSize;
+	pageSizes: readonly TSize[];
+	/** 쪽당 개수 메뉴 버튼의 이름. */
+	pageSizeLabel: string;
+	/** 쪽당 개수를 글로(`25개씩`). */
+	formatPageSize: (size: TSize) => string;
+	onPageSizeChange: (nextSize: TSize) => void;
+}
+
+/** 상태 줄 왼쪽의 쪽 이동(`‹ 1 / 6 ›`)과 쪽당 개수 메뉴. 한 쪽뿐이면 쪽 이동은 숨고 개수 메뉴만 남는다. */
+export function Pager<TSize extends number>({
+	page,
+	totalPages,
+	previousLabel,
+	nextLabel,
+	onPageChange,
+	pageSize,
+	pageSizes,
+	pageSizeLabel,
+	formatPageSize,
+	onPageSizeChange,
+}: PagerProps<TSize>) {
+	return (
+		<div data-slot="pager" className="flex items-center gap-1 tabular-nums">
+			{totalPages > 1 ? (
+				<>
+					<Button
+						variant="quiet"
+						iconOnly
+						disabled={page <= 1}
+						aria-label={previousLabel}
+						onClick={() => onPageChange(page - 1)}
+					>
+						<Icon icon={ChevronLeft} size="sm" />
+					</Button>
+					<span className="min-w-12 text-center">
+						{page} / {totalPages}
+					</span>
+					<Button
+						variant="quiet"
+						iconOnly
+						disabled={page >= totalPages}
+						aria-label={nextLabel}
+						onClick={() => onPageChange(page + 1)}
+					>
+						<Icon icon={ChevronRight} size="sm" />
+					</Button>
+				</>
+			) : null}
+			<Menu
+				trigger={
+					<Button variant="quiet" aria-label={pageSizeLabel}>
+						<span>{formatPageSize(pageSize)}</span>
+						<Icon icon={ChevronDown} size="sm" />
+					</Button>
+				}
+			>
+				{pageSizes.map((size) => (
+					<MenuItem key={size} onClick={() => onPageSizeChange(size)}>
+						{formatPageSize(size)}
+					</MenuItem>
+				))}
+			</Menu>
+		</div>
+	);
+}

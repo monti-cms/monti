@@ -10,15 +10,17 @@ export interface TooltipProps {
 	/** 말풍선이 가리킬 요소. Button 같은 요소 하나를 준다. */
 	children: ReactElement;
 	label: ReactNode;
+	/** 말풍선이 서는 쪽. 기본은 위(`top`), 접힌 사이드바처럼 화면 가장자리에 붙은 요소는 오른쪽(`right`). */
+	side?: "top" | "right";
 }
 
 /** 아이콘만 있는 버튼 같은 것에 이름을 보여 주는 짧은 말풍선. 가리키거나 키보드 초점이 닿으면 열린다. */
-export function Tooltip({ children, label }: TooltipProps) {
+export function Tooltip({ children, label, side = "top" }: TooltipProps) {
 	return (
 		<TooltipPrimitive.Root data-slot="tooltip">
 			<TooltipPrimitive.Trigger data-slot="tooltip-trigger" render={children} />
 			<TooltipPrimitive.Portal>
-				<TooltipPrimitive.Positioner sideOffset={6} className="isolate z-50">
+				<TooltipPrimitive.Positioner side={side} sideOffset={6} className="isolate z-50">
 					<TooltipPrimitive.Popup
 						data-slot="tooltip-content"
 						data-monti-inverse=""

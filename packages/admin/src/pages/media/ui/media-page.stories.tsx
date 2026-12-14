@@ -223,7 +223,7 @@ export const DefaultGrid: Story = {
 		// ADM-MED-1.3
 		expect(canvas.getByText("CSV · 8 B")).toBeInTheDocument();
 		// ADM-MED-1.4
-		expect(canvas.getByText("1–6 / 6개")).toBeInTheDocument();
+		expect(canvas.getByText("24개씩")).toBeInTheDocument();
 	},
 };
 
@@ -511,11 +511,11 @@ export const PaginationAndViewPrefs: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await canvas.findByText("1–24 / 30개");
+		await canvas.findByText("1 / 2");
 		await userEvent.click(canvas.getByRole("button", { name: "다음 쪽" }));
 		await waitFor(() => {
 			// ADM-MED-9.1
-			expect(canvas.getByText("25–30 / 30개")).toBeInTheDocument();
+			expect(canvas.getByText("2 / 2")).toBeInTheDocument();
 			// ADM-MED-9.1
 			expect(canvas.queryByRole("link", { name: "표지" })).not.toBeInTheDocument();
 		});
@@ -524,7 +524,7 @@ export const PaginationAndViewPrefs: Story = {
 		await waitForMenuClosed();
 		await waitFor(() => {
 			// ADM-MED-9.2
-			expect(canvas.getByText("1–30 / 30개")).toBeInTheDocument();
+			expect(canvas.queryByRole("button", { name: "다음 쪽" })).toBeNull();
 			// ADM-MED-9.2
 			expect(JSON.parse(localStorage.getItem("monti.admin.mediaView") ?? "{}")).toMatchObject({ pageSize: 48 });
 		});

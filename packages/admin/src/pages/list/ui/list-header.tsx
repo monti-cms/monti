@@ -1,6 +1,5 @@
 import { Button, Icon, Menu, MenuItem, PageHeader, SegmentedControl } from "@monti-cms/ui";
 import { Check, ChevronDown, LayoutGrid, List as ListIcon, Plus } from "lucide-react";
-import type { ReactNode } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { FolderHeaderTitle } from "../../../entities/folder/ui/folder-header-title.tsx";
 import { localeName } from "../../../shared/i18n/format.ts";
@@ -17,7 +16,6 @@ export interface ListHeaderProps {
 	selectedLocale: string;
 	view: "list" | "sheet";
 	searchQuery: string;
-	sidebarToggle?: ReactNode;
 	onSelectFolder: (folderId: string | null) => void;
 	onSelectLocale: (locale: string) => void;
 	onSelectView: (view: "list" | "sheet") => void;
@@ -36,7 +34,6 @@ export function ListHeader({
 	selectedLocale,
 	view,
 	searchQuery,
-	sidebarToggle,
 	onSelectFolder,
 	onSelectLocale,
 	onSelectView,
@@ -62,7 +59,6 @@ export function ListHeader({
 
 	return (
 		<PageHeader
-			beforeTitle={sidebarToggle}
 			title={titleNode}
 			meta={metaNode}
 			actions={

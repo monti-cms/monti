@@ -4,17 +4,16 @@ import { elapsed, fileSize, MINUTE, shortDate } from "./format.ts";
 /** 관리자 화면의 말 한 벌. 한국어가 기준이고 영어(`en.ts`)는 같은 모양이다. */
 export interface Messages {
 	nav: {
-		menu: string;
-		content: string;
-		manage: string;
 		media: string;
+		agent: string;
 		trash: string;
 		tools: string;
 		settings: string;
 		openSidebar: string;
+		closeSidebar: string;
 	};
 	theme: { label: string; system: string; light: string; dark: string };
-	pages: { media: string; trash: string; settings: string; keys: string; entry: string };
+	pages: { media: string };
 	/** 값을 이 언어의 말로. */
 	format: { date: (date: Date) => string; size: (bytes: number) => string };
 	cancel: string;
@@ -66,7 +65,6 @@ export interface Messages {
 		restored: string;
 		filterAll: string;
 		filterClear: string;
-		filtersCount: (count: number) => string;
 		filterRemove: (label: string) => string;
 		statusLabels: { draft: string; changed: string; published: string; untranslated: string };
 		columns: { status: string; title: string; slug: string; locales: string; created: string; updated: string };
@@ -109,7 +107,6 @@ export interface Messages {
 		empty: { title: string; description: string };
 		noMatch: { title: string; description: string; clear: string };
 		/** 바닥의 범위(`1–25 / 26편`). */
-		range: (from: number, to: number, total: number) => string;
 		pageSize: string;
 		perPage: (size: number) => string;
 		previous: string;
@@ -357,7 +354,6 @@ export interface Messages {
 		fileSection: string;
 		infoSection: string;
 		templateLabel: string;
-		range: (from: number, to: number, total: number) => string;
 		pageSize: string;
 		perPage: (size: number) => string;
 		uploadError: (filename: string) => string;
@@ -544,17 +540,16 @@ const agoKo = (ms: number): string => (ms < MINUTE ? "방금" : elapsed(ms, "ko"
 
 export const ko: Messages = {
 	nav: {
-		menu: "관리자 메뉴",
-		content: "콘텐츠",
-		manage: "관리",
 		media: "미디어",
+		agent: "에이전트",
 		trash: "휴지통",
 		tools: "도구",
 		settings: "설정",
 		openSidebar: "사이드바 열기 · ⌘B",
+		closeSidebar: "사이드바 접기 · ⌘B",
 	},
 	theme: { label: "화면 모드", system: "시스템", light: "밝게", dark: "어둡게" },
-	pages: { media: "미디어", trash: "휴지통", settings: "설정", keys: "API 키", entry: "글" },
+	pages: { media: "미디어" },
 	format: { date: (date) => shortDate(date, "ko"), size: (bytes) => fileSize(bytes, "ko") },
 	cancel: "취소",
 	signIn: {
@@ -603,7 +598,6 @@ export const ko: Messages = {
 		restored: "되돌렸어요",
 		filterAll: "모두",
 		filterClear: "모두 지우기",
-		filtersCount: (count) => `필터 ${count}개`,
 		filterRemove: (label) => `${label} 필터 지우기`,
 		statusLabels: { draft: "초안", changed: "바뀜", published: "발행됨", untranslated: "미번역" },
 		columns: { status: "상태", title: "제목", slug: "주소", locales: "언어", created: "생성일", updated: "수정일" },
@@ -641,7 +635,6 @@ export const ko: Messages = {
 		searchScopeAll: "전체에서 검색",
 		empty: { title: "아직 글이 없습니다", description: "첫 글을 쓰면 여기에 모입니다." },
 		noMatch: { title: "맞는 글이 없습니다", description: "찾는 말이나 상태를 바꿔 보세요.", clear: "필터 지우기" },
-		range: (from, to, total) => `${from}–${to} / ${total.toLocaleString("ko")}편`,
 		pageSize: "한 쪽에 보일 수",
 		perPage: (size) => `${size}개씩`,
 		previous: "이전 쪽",
@@ -888,7 +881,6 @@ export const ko: Messages = {
 		fileSection: "파일",
 		infoSection: "정보",
 		templateLabel: "템플릿",
-		range: (from, to, total) => `${from}–${to} / ${total.toLocaleString("ko")}개`,
 		pageSize: "페이지당 파일 수",
 		perPage: (size) => `${size}개씩`,
 		uploadError: (filename) => `${filename} 올리기에 실패했습니다`,

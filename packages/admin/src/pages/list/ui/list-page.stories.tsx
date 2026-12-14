@@ -265,7 +265,9 @@ export const MultilingualDefault: Story = {
 		expect(canvas.getByRole("link", { name: "제목 없음" })).toBeVisible();
 
 		// ADM-LST-1.4
-		expect(canvas.getByText("1–10 / 10편")).toBeVisible();
+		expect(canvas.getByText("25개씩")).toBeVisible();
+		// ADM-LST-1.4
+		expect(canvas.queryByRole("button", { name: "다음 쪽" })).toBeNull();
 	},
 };
 
@@ -464,8 +466,6 @@ export const SearchAndColumnFilters: Story = {
 		// ADM-LST-5.2
 		expect(canvas.getByText("개발, 디자인, 메모")).toBeVisible();
 		// ADM-LST-5.2
-		expect(canvas.getByText("필터 3개")).toBeVisible();
-		// ADM-LST-5.2
 		expect(canvas.getByRole("button", { name: "모두 지우기" })).toBeVisible();
 		// ADM-LST-5.2
 		expect(canvas.getByRole("link", { name: "API 핵심 안내" })).toBeVisible();
@@ -474,9 +474,9 @@ export const SearchAndColumnFilters: Story = {
 
 		await userEvent.click(canvas.getByRole("button", { name: "상태 필터 지우기" }));
 		// ADM-LST-5.3
-		expect(await canvas.findByText("필터 2개")).toBeVisible();
+		await waitFor(() => expect(canvas.queryByRole("button", { name: "상태 필터 지우기" })).toBeNull());
 		// ADM-LST-5.3
-		expect(canvas.queryByRole("button", { name: "상태 필터 지우기" })).toBeNull();
+		expect(canvas.getByText("개발, 디자인, 메모")).toBeVisible();
 
 		await userEvent.click(canvas.getByRole("button", { name: "모두 지우기" }));
 		// ADM-LST-5.4
@@ -501,16 +501,16 @@ export const PaginationSortAndSheetView: Story = {
 		return <ListStoryHarness client={client} />;
 	},
 	play: async ({ canvas, canvasElement }) => {
-		await canvas.findByText("1–25 / 30편");
+		await canvas.findByText("1 / 2");
 		await userEvent.click(canvas.getByRole("button", { name: "다음 쪽" }));
 		// ADM-LST-6.1
-		expect(await canvas.findByText("26–30 / 30편")).toBeVisible();
+		expect(await canvas.findByText("2 / 2")).toBeVisible();
 		// ADM-LST-6.1
 		expect(canvas.queryByRole("link", { name: "안내" })).toBeNull();
 
 		await userEvent.click(canvas.getByRole("button", { name: "생성일" }));
 		// ADM-LST-6.2
-		expect(await canvas.findByText("1–25 / 30편")).toBeVisible();
+		expect(await canvas.findByText("1 / 2")).toBeVisible();
 		// ADM-LST-6.2
 		expect(canvas.getByRole("link", { name: "글 30" })).toBeVisible();
 
@@ -528,7 +528,9 @@ export const PaginationSortAndSheetView: Story = {
 		await userEvent.click(canvas.getByRole("button", { name: "한 쪽에 보일 수" }));
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "50개씩" }));
 		// ADM-LST-6.4
-		expect(await canvas.findByText("1–30 / 30편")).toBeVisible();
+		expect(await canvas.findByRole("link", { name: "글 30" })).toBeVisible();
+		// ADM-LST-6.4
+		await waitFor(() => expect(canvas.queryByRole("button", { name: "다음 쪽" })).toBeNull());
 		// ADM-LST-6.4
 		expect(JSON.parse(localStorage.getItem("monti.admin.listView") ?? "{}").pageSize).toBe(50);
 
@@ -959,7 +961,7 @@ export const LoadingStateTransition: Story = {
 		// ADM-LST-13.2
 		expect(await canvas.findByRole("link", { name: "지연 로드 글" })).toBeVisible();
 		// ADM-LST-13.2
-		expect(canvas.getByText("1–1 / 1편")).toBeVisible();
+		expect(canvas.getByText("25개씩")).toBeVisible();
 	},
 };
 
@@ -1196,16 +1198,16 @@ export const ResetOnScopeAndCollectionChange: Story = {
 		expect(canvas.queryByText("1개 선택")).toBeNull();
 
 		await userEvent.click(canvas.getByRole("button", { name: "글" }));
-		await canvas.findByText("1–25 / 30편");
+		await canvas.findByText("1 / 2");
 		await userEvent.click(canvas.getByRole("button", { name: "다음 쪽" }));
-		await canvas.findByText("26–30 / 30편");
+		await canvas.findByText("2 / 2");
 		await userEvent.click(canvas.getByRole("checkbox", { name: "글 26 고르기" }));
 		await userEvent.click(canvas.getByRole("button", { name: "콘텐츠 언어" }));
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: /EN/ }));
 		// ADM-LST-20.1
 		expect(canvas.queryByText("1개 선택")).toBeNull();
 		// ADM-LST-20.2
-		expect(await canvas.findByText("1–25 / 30편")).toBeVisible();
+		expect(await canvas.findByText("1 / 2")).toBeVisible();
 
 		await userEvent.click(canvas.getByRole("checkbox", { name: "글 1 고르기" }));
 		await userEvent.type(await canvas.findByPlaceholderText("검색"), "글 2{Enter}");
@@ -1214,7 +1216,7 @@ export const ResetOnScopeAndCollectionChange: Story = {
 			expect(canvas.queryByText("1개 선택")).toBeNull();
 		});
 		// ADM-LST-20.2
-		expect(canvas.getByText(/1–/)).toBeVisible();
+		expect(await canvas.findByRole("link", { name: "글 2" })).toBeVisible();
 
 		await userEvent.click(canvas.getByRole("button", { name: "컬렉션:태그" }));
 		// ADM-LST-20.3
@@ -1341,7 +1343,7 @@ export const RegressionDelayedFolderTransitionBlocksStale: Story = {
 };
 
 export const RegressionOutOfRangePageClampsQuery: Story = {
-	name: "회귀: 범위를 벗어난 페이지 번호로 진입하면 실제 조회와 바닥글이 마지막 유효 쪽으로 보정된다",
+	name: "회귀: 범위를 벗어난 페이지 번호로 진입하면 실제 조회와 쪽 이동이 마지막 유효 쪽으로 보정된다",
 	render: () => {
 		localStorage.clear();
 		const client = createStoryClient(() => ({
@@ -1353,7 +1355,7 @@ export const RegressionOutOfRangePageClampsQuery: Story = {
 		return <ListStoryHarness client={client} initialPage={99} />;
 	},
 	play: async ({ canvas }) => {
-		expect(await canvas.findByText("26–30 / 30편")).toBeVisible();
+		expect(await canvas.findByText("2 / 2")).toBeVisible();
 		expect(await canvas.findByRole("link", { name: "클램프 글 26" })).toBeVisible();
 	},
 };

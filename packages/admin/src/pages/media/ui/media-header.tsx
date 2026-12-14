@@ -1,6 +1,6 @@
 import { Button, Icon, Menu, MenuItem, PageHeader, SegmentedControl } from "@monti-cms/ui";
 import { Check, ChevronDown, LayoutGrid, List as ListIcon, Upload } from "lucide-react";
-import { type ReactNode, useRef } from "react";
+import { useRef } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { FolderHeaderTitle } from "../../../entities/folder/ui/folder-header-title.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -18,7 +18,6 @@ export interface MediaHeaderProps {
 	order: MediaOrder;
 	view: MediaViewMode;
 	pending: boolean;
-	sidebarToggle?: ReactNode;
 	onSelectFolder: (folderId: string | null) => void;
 	onSearchSubmit: (value: string) => void;
 	onSelectKind: (kind: MediaKind | "all") => void;
@@ -38,7 +37,6 @@ export function MediaHeader({
 	order,
 	view,
 	pending,
-	sidebarToggle,
 	onSelectFolder,
 	onSearchSubmit,
 	onSelectKind,
@@ -58,7 +56,6 @@ export function MediaHeader({
 
 	return (
 		<PageHeader
-			beforeTitle={sidebarToggle}
 			title={
 				<FolderHeaderTitle
 					rootLabel={m.pages.media}

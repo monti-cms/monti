@@ -9,7 +9,7 @@ import {
 	ToggleButton,
 } from "@monti-cms/ui";
 import { Check, Eye, PanelRight } from "lucide-react";
-import type { ReactNode, RefObject } from "react";
+import type { RefObject } from "react";
 import type { PublicationState } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 
@@ -69,7 +69,6 @@ export function PublishSplitControl({
 }
 
 export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "onViewPublished"> {
-	sidebarToggle?: ReactNode;
 	folderLabel: string | null;
 	folderTitle?: string | null;
 	title: string;
@@ -93,7 +92,6 @@ export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "on
  * - 발행본 보기: 전용 읽기 헤더로 전환해 `< 초안으로` · 제목 · 발행 시각 · 글 설정 · `이 버전으로 되돌리기` · `초안으로 돌아가기`만 표시한다.
  */
 export function EditorHeaderBar({
-	sidebarToggle,
 	folderLabel,
 	folderTitle,
 	title,
@@ -126,7 +124,6 @@ export function EditorHeaderBar({
 		return (
 			<div className="border-line-soft border-b">
 				<EditorTopbar
-					beforeBack={sidebarToggle}
 					onBack={() => onVersionChange("draft")}
 					backLabel={m.editor.backToDraft}
 					title={<span className="truncate">{title || m.list.untitled}</span>}
@@ -238,7 +235,6 @@ export function EditorHeaderBar({
 	return (
 		<div className="border-line-soft border-b">
 			<EditorTopbar
-				beforeBack={sidebarToggle}
 				onBack={onBack}
 				backLabel={m.editor.back}
 				title={titleNode}

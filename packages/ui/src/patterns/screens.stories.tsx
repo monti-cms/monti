@@ -59,7 +59,8 @@ import { ChatInput } from "./chat-input.tsx";
 import { EditorTopbar } from "./editor-topbar.tsx";
 import { FloatingPanel } from "./floating-panel.tsx";
 import { MontiLauncher } from "./monti-launcher.tsx";
-import { PageFooter, PageHeader, PageSection, PageShell, WorkspaceShell } from "./page-shell.tsx";
+import { PageHeader, PageSection, PageShell, WorkspaceShell } from "./page-shell.tsx";
+import { Pager, StatusBar } from "./status-bar.tsx";
 import { SuggestedText, SuggestionCard, SuggestionDiff, SuggestionMessage } from "./suggestion.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
@@ -343,24 +344,11 @@ function DemoAiPanel({ onClose }: { onClose: () => void }) {
 	);
 }
 
-/** Monti AI를 여닫는 눈 알약. 곁의 주요 버튼(32px)과 짝을 맞춘다. */
+/** 상태 줄 오른쪽 끝의 Monti 버튼. */
 function Launcher({ ai, badgeCount }: { ai: { open: boolean; toggle: () => void }; badgeCount?: number }) {
 	return (
-		<Tooltip label="Monti AI · ⌘J">
-			<MontiLauncher
-				size="md"
-				state={ai.open ? "working" : "idle"}
-				badgeCount={badgeCount}
-				active={ai.open}
-				onClick={ai.toggle}
-			/>
-		</Tooltip>
+		<MontiLauncher state={ai.open ? "working" : "idle"} badgeCount={badgeCount} active={ai.open} onClick={ai.toggle} />
 	);
-}
-
-/** 머리 줄 끝, 주요 버튼과 Monti 알약 사이의 세로 선. */
-function Divider() {
-	return <span aria-hidden="true" className="h-4.5 w-px flex-none bg-line" />;
 }
 
 function useAi(start: boolean) {
@@ -685,21 +673,26 @@ function ListScreen() {
 								)}
 							</div>
 						}
-						trailing={<Launcher ai={ai} badgeCount={1} />}
 					/>
 				}
-				footer={
-					<PageFooter
+				statusBar={
+					<StatusBar
 						start={
-							<>
-								<span>
-									1–{visibleRows.length} / {visibleRows.length}편
-								</span>
-								<Button variant="quiet" size="sm">
-									25개씩 <Icon icon={ChevronDown} size="sm" />
-								</Button>
-							</>
+							<Pager
+								page={1}
+								totalPages={6}
+								previousLabel="이전 쪽"
+								nextLabel="다음 쪽"
+								onPageChange={() => {}}
+								pageSize={25}
+								pageSizes={[25, 50, 100]}
+								pageSizeLabel="한 쪽에 보일 수"
+								formatPageSize={(size) => `${size}개씩`}
+								onPageSizeChange={() => {}}
+							/>
 						}
+						plugins={<span>배포 완료 · 3분 전</span>}
+						assistant={<Launcher ai={ai} badgeCount={1} />}
 					/>
 				}
 				floatingBar={
@@ -819,9 +812,9 @@ function SettingsScreen() {
 								<Button variant="primary">저장하고 적용</Button>
 							</div>
 						}
-						trailing={<Launcher ai={ai} />}
 					/>
 				}
+				statusBar={<StatusBar assistant={<Launcher ai={ai} />} />}
 				tabs={
 					<Tabs defaultValue="site">
 						<TabList>
@@ -1005,7 +998,7 @@ function EditorScreen() {
 	const [settings, setSettings] = useState(true);
 	return (
 		<Workspace ai={ai}>
-			<div className="flex min-h-0 flex-1 flex-col gap-2 p-2">
+			<div className="flex min-h-0 flex-1 flex-col px-2 pt-2">
 				<div className="flex min-h-0 flex-1 gap-2">
 					<div
 						data-monti-surface="block"
@@ -1037,8 +1030,6 @@ function EditorScreen() {
 									>
 										발행하기
 									</SplitButton>
-									<Divider />
-									<Launcher ai={ai} badgeCount={1} />
 								</>
 							}
 						/>
@@ -1048,6 +1039,7 @@ function EditorScreen() {
 					</div>
 					{settings ? <SettingsPanel onClose={() => setSettings(false)} /> : null}
 				</div>
+				<StatusBar assistant={<Launcher ai={ai} badgeCount={1} />} />
 			</div>
 		</Workspace>
 	);

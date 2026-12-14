@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ChevronDown, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { expect, fn } from "storybook/test";
 import {
 	Button,
@@ -23,8 +23,9 @@ import {
 import { BulkActionBar } from "./bulk-action-bar.tsx";
 import { FloatingPanel } from "./floating-panel.tsx";
 import { MontiLauncher } from "./monti-launcher.tsx";
-import { PageFooter, PageHeader, PageSection, PageShell } from "./page-shell.tsx";
+import { PageHeader, PageSection, PageShell } from "./page-shell.tsx";
 import { SearchInput } from "./search-input.tsx";
+import { Pager, StatusBar } from "./status-bar.tsx";
 
 const meta = {
 	title: "Patterns/PageShell",
@@ -104,27 +105,35 @@ export const FullWidthList: Story = {
 						</SplitButton>
 					</>
 				}
-				trailing={<MontiLauncher size="md" badgeCount={1} onClick={fn()} />}
 			/>
 		),
 		children: sampleTable,
-		footer: (
-			<PageFooter
+		statusBar: (
+			<StatusBar
 				start={
-					<>
-						<span>1–16 / 16편</span>
-						<Button variant="quiet" size="sm">
-							25개씩 <Icon icon={ChevronDown} size="sm" />
-						</Button>
-					</>
+					<Pager
+						page={1}
+						totalPages={6}
+						previousLabel="이전 쪽"
+						nextLabel="다음 쪽"
+						onPageChange={fn()}
+						pageSize={25}
+						pageSizes={[25, 50, 100]}
+						pageSizeLabel="한 쪽에 보일 수"
+						formatPageSize={(size) => `${size}개씩`}
+						onPageSizeChange={fn()}
+					/>
 				}
+				plugins={<span>배포 완료 · 3분 전</span>}
+				assistant={<MontiLauncher badgeCount={1} onClick={fn()} />}
 			/>
 		),
 	},
 	play: async ({ canvas }) => {
 		await expect(canvas.getByRole("heading", { name: /글/ })).toBeVisible();
 		await expect(canvas.getByText("16편")).toBeVisible();
-		await expect(canvas.getByText("1–16 / 16편")).toBeVisible();
+		await expect(canvas.getByText("1 / 6")).toBeVisible();
+		await expect(canvas.getByRole("button", { name: "이전 쪽" })).toBeDisabled();
 	},
 };
 
@@ -161,13 +170,8 @@ export const ContentWidthSettings: Story = {
 	name: "설정 좌측 내용폭",
 	args: {
 		width: "content",
-		header: (
-			<PageHeader
-				title="설정"
-				actions={<Button variant="primary">저장하고 적용</Button>}
-				trailing={<MontiLauncher size="lg" onClick={fn()} />}
-			/>
-		),
+		header: <PageHeader title="설정" actions={<Button variant="primary">저장하고 적용</Button>} />,
+		statusBar: <StatusBar assistant={<MontiLauncher onClick={fn()} />} />,
 		tabs: (
 			<Tabs defaultValue="site">
 				<TabList>

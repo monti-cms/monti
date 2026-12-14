@@ -1,11 +1,11 @@
-import { Button, Icon, PageShell, Toast } from "@monti-cms/ui";
+import { Button, Icon, PageShell, StatusBar, Toast } from "@monti-cms/ui";
 import { RotateCcw } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { descendantFolderIds } from "../../../entities/folder/model/tree.ts";
 import type { UploadTransport } from "../../../entities/media/api/upload.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { MediaBulkBar, MediaPager } from "./media-bars.tsx";
 import { MediaDetailPanel, type OpenEntryTarget } from "./media-detail-panel.tsx";
-import { MediaBulkBar, MediaFooterBar } from "./media-footer-bar.tsx";
 import { MediaGrid } from "./media-grid.tsx";
 import { MediaHeader } from "./media-header.tsx";
 import {
@@ -25,7 +25,6 @@ export type { MediaSearchState };
 export interface MediaPageProps {
 	folder?: string;
 	file?: string;
-	sidebarToggle?: ReactNode;
 	aiLauncher?: ReactNode;
 	uploadTransport?: UploadTransport;
 	onSearchChange: (next: MediaSearchState, options?: MediaSearchChangeOptions) => void;
@@ -33,15 +32,7 @@ export interface MediaPageProps {
 }
 
 /** 미디어 라이브러리 화면(`#/media?folder&file`). */
-export function MediaPage({
-	folder,
-	file,
-	sidebarToggle,
-	aiLauncher,
-	uploadTransport,
-	onSearchChange,
-	onOpenEntry,
-}: MediaPageProps) {
+export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchChange, onOpenEntry }: MediaPageProps) {
 	const m = useMessages();
 	const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 	const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
@@ -175,7 +166,6 @@ export function MediaPage({
 			<MediaDropZone disabled={actions.pending} onUploadFiles={actions.handleUploadFiles}>
 				<PageShell
 					width="full"
-					bottomBar={aiLauncher}
 					sidePanel={sidePanel}
 					header={
 						<MediaHeader
@@ -188,7 +178,6 @@ export function MediaPage({
 							order={data.order}
 							view={data.viewPrefs.view}
 							pending={actions.pending}
-							sidebarToggle={sidebarToggle}
 							onSelectFolder={handleSelectFolder}
 							onSearchSubmit={data.submitSearch}
 							onSelectKind={data.selectKind}
@@ -197,19 +186,21 @@ export function MediaPage({
 							onUploadFiles={actions.handleUploadFiles}
 						/>
 					}
-					footer={
-						!data.isInitialLoading && !data.isError && data.total > 0 ? (
-							<MediaFooterBar
-								from={data.paging.from}
-								to={data.paging.to}
-								total={data.total}
-								page={data.paging.page}
-								totalPages={data.paging.totalPages}
-								pageSize={data.viewPrefs.pageSize}
-								onPageChange={data.setPage}
-								onPageSizeChange={data.selectPageSize}
-							/>
-						) : undefined
+					statusBar={
+						<StatusBar
+							start={
+								!data.isInitialLoading && !data.isError && data.total > 0 ? (
+									<MediaPager
+										page={data.paging.page}
+										totalPages={data.paging.totalPages}
+										pageSize={data.viewPrefs.pageSize}
+										onPageChange={data.setPage}
+										onPageSizeChange={data.selectPageSize}
+									/>
+								) : undefined
+							}
+							assistant={aiLauncher}
+						/>
 					}
 					floatingBar={
 						effectiveSelectedIds.size > 0 ? (

@@ -1,15 +1,11 @@
-import { BulkActionBar, Button, Icon } from "@monti-cms/ui";
+import { BulkActionBar, Button, Icon, Pager } from "@monti-cms/ui";
 import { Trash2 } from "lucide-react";
 import type { Folder } from "../../../data/types.ts";
 import { BulkMoveFolderMenu } from "../../../entities/folder/ui/folder-dialogs.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { PaginationFooter } from "../../../shared/ui/pagination-footer.tsx";
 import { MEDIA_PAGE_SIZES, type MediaPageSize } from "../model/media-model.ts";
 
-export interface MediaFooterBarProps {
-	from: number;
-	to: number;
-	total: number;
+export interface MediaPagerProps {
 	page: number;
 	totalPages: number;
 	pageSize: MediaPageSize;
@@ -17,30 +13,20 @@ export interface MediaFooterBarProps {
 	onPageSizeChange: (nextSize: MediaPageSize) => void;
 }
 
-/** 미디어 바닥글: 공용 `PaginationFooter`에 미디어 범위·페이지 크기를 연결한다. */
-export function MediaFooterBar({
-	from,
-	to,
-	total,
-	page,
-	totalPages,
-	pageSize,
-	onPageChange,
-	onPageSizeChange,
-}: MediaFooterBarProps) {
+/** 상태 줄 왼쪽의 미디어 쪽 이동과 쪽당 파일 수. */
+export function MediaPager({ page, totalPages, pageSize, onPageChange, onPageSizeChange }: MediaPagerProps) {
 	const m = useMessages();
 	return (
-		<PaginationFooter
-			rangeLabel={m.media.range(from, to, total)}
-			pageSize={pageSize}
-			pageSizes={MEDIA_PAGE_SIZES}
-			pageSizeAriaLabel={m.media.pageSize}
-			formatPerPage={m.media.perPage}
+		<Pager
 			page={page}
 			totalPages={totalPages}
 			previousLabel={m.list.previous}
 			nextLabel={m.list.next}
 			onPageChange={onPageChange}
+			pageSize={pageSize}
+			pageSizes={MEDIA_PAGE_SIZES}
+			pageSizeLabel={m.media.pageSize}
+			formatPageSize={m.media.perPage}
 			onPageSizeChange={onPageSizeChange}
 		/>
 	);

@@ -6,16 +6,13 @@ import {
 	FileText,
 	Image,
 	MessageSquare,
-	Monitor,
-	Moon,
 	Search,
 	SlidersHorizontal,
-	Sun,
 	Tag,
 	Trash2,
+	Wrench,
 } from "lucide-react";
-import { Button, Icon, SegmentedControl } from "../foundation.ts";
-import { focusRing } from "../lib/utils.ts";
+import { Button, Icon, MontiEyes } from "../foundation.ts";
 import { ChatItem, ChatMessage } from "../patterns/chat-thread.tsx";
 import { CodeBlock, CodeBlockContent } from "../patterns/code-block.tsx";
 import { Sidebar, SidebarGroup, SidebarItem } from "../patterns/sidebar.tsx";
@@ -31,55 +28,37 @@ import {
 	TraceTitle,
 } from "../patterns/trace.tsx";
 
-const themes = [
-	{ value: "system", label: <Icon icon={Monitor} size="sm" />, ariaLabel: "시스템" },
-	{ value: "light", label: <Icon icon={Sun} size="sm" />, ariaLabel: "밝게" },
-	{ value: "dark", label: <Icon icon={Moon} size="sm" />, ariaLabel: "어둡게" },
-];
-
 type Active = "agent" | "posts" | "settings";
 
-/** 시안 사이드바의 바닥 유틸리티: 휴지통 + 왼쪽 설정(`SidebarItem`과 같은 세로선·클릭 영역) · 오른쪽 3-아이콘 테마 전환. */
+/** 시안 사이드바의 바닥 칸: 휴지통 · 설정. */
 export function DemoSidebarFooter({ active = false }: { active?: boolean } = {}) {
 	return (
-		<div className="flex flex-col gap-0.5">
-			<ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-				<SidebarItem icon={Trash2} count={3}>
-					휴지통
-				</SidebarItem>
-			</ul>
-			<div className="flex items-center gap-1.5">
-				<button
-					type="button"
-					data-active={active || undefined}
-					aria-current={active ? "page" : undefined}
-					className={`flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-control px-2.5 text-start font-sans text-ink-soft text-type-menu outline-none transition-colors not-data-active:hover:bg-hover not-data-active:hover:text-ink data-active:bg-selected data-active:font-semibold data-active:text-ink ${focusRing}`}
-				>
-					<Icon icon={SlidersHorizontal} />
-					<span className="truncate">설정</span>
-				</button>
-				<SegmentedControl aria-label="테마" options={themes} defaultValue="system" />
-			</div>
-		</div>
+		<SidebarGroup>
+			<SidebarItem icon={Trash2}>휴지통</SidebarItem>
+			<SidebarItem icon={SlidersHorizontal} active={active}>
+				설정
+			</SidebarItem>
+		</SidebarGroup>
 	);
 }
 
-/** 시안 사이드바의 상단 작업 묶음(글 · 태그 · 미디어 · 에이전트). */
+/** 시안 사이드바의 상단 작업 묶음(글 · 태그 · 미디어 · 에이전트 · 도구). */
 export function DemoSidebarGroups({ active }: { active: Active }) {
 	return (
 		<SidebarGroup>
-			<SidebarItem icon={FileText} count={26} active={active === "posts"}>
+			<SidebarItem icon={FileText} count={148} active={active === "posts"}>
 				글
 			</SidebarItem>
-			<SidebarItem icon={Tag} count={8}>
+			<SidebarItem icon={Tag} count={12}>
 				태그
 			</SidebarItem>
-			<SidebarItem icon={Image} count={11}>
+			<SidebarItem icon={Image} count={48}>
 				미디어
 			</SidebarItem>
 			<SidebarItem icon={MessageSquare} active={active === "agent"}>
 				에이전트
 			</SidebarItem>
+			<SidebarItem icon={Wrench}>도구</SidebarItem>
 		</SidebarGroup>
 	);
 }
@@ -87,7 +66,12 @@ export function DemoSidebarGroups({ active }: { active: Active }) {
 /** 시안의 사이드바 전체. */
 export function DemoSidebar({ active }: { active: Active }) {
 	return (
-		<Sidebar siteName="Monti 블로그" onToggle={() => {}} footer={<DemoSidebarFooter active={active === "settings"} />}>
+		<Sidebar
+			brand={<MontiEyes size="sm" />}
+			siteName="Monti 블로그"
+			onToggle={() => {}}
+			footer={<DemoSidebarFooter active={active === "settings"} />}
+		>
 			<DemoSidebarGroups active={active} />
 		</Sidebar>
 	);

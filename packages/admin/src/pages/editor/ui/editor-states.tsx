@@ -1,4 +1,4 @@
-import { Button, ConfirmDialog, EditorTopbar, EmptyState, MontiActor, Toast } from "@monti-cms/ui";
+import { Button, ConfirmDialog, EditorTopbar, EmptyState, MontiActor, StatusBar, Toast } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { Collection, Entry, MediaItem } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -75,13 +75,11 @@ export function PublishedEntryView({
 /** 로딩 · 없는 글 · 조회 실패 화면. */
 export function EditorFallbackState({
 	kind,
-	sidebarToggle,
 	aiLauncher,
 	onBack,
 	onRetry,
 }: {
 	kind: "loading" | "notFound" | "error";
-	sidebarToggle?: ReactNode;
 	aiLauncher?: ReactNode;
 	onBack: () => void;
 	onRetry: () => void;
@@ -90,7 +88,7 @@ export function EditorFallbackState({
 	return (
 		<div className={`flex h-full min-h-0 flex-1 flex-col bg-frame px-2 pt-2 ${aiLauncher ? "pb-0" : "pb-2"}`}>
 			<div data-monti-surface="block" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-block bg-block">
-				<EditorTopbar beforeBack={sidebarToggle} onBack={onBack} backLabel={m.editor.back} />
+				<EditorTopbar onBack={onBack} backLabel={m.editor.back} />
 				{kind === "loading" ? (
 					<output className="flex flex-1 items-center justify-center text-ink-soft text-type-body">
 						{m.list.loading}
@@ -117,11 +115,7 @@ export function EditorFallbackState({
 					</div>
 				)}
 			</div>
-			{aiLauncher ? (
-				<div data-slot="editor-bottom-bar" className="flex h-8 flex-none items-center justify-end gap-2 px-1">
-					{aiLauncher}
-				</div>
-			) : null}
+			{aiLauncher ? <StatusBar assistant={aiLauncher} /> : null}
 		</div>
 	);
 }

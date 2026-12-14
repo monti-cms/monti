@@ -50,8 +50,6 @@ export { MontiPet, type MontiPetProps } from "./patterns/monti-pet.tsx";
 export {
 	HeaderCrumbButton,
 	type HeaderCrumbButtonProps,
-	PageFooter,
-	type PageFooterProps,
 	PageHeader,
 	type PageHeaderProps,
 	PageSection,
@@ -70,6 +68,7 @@ export {
 	type SidebarItemProps,
 	type SidebarProps,
 } from "./patterns/sidebar.tsx";
+export { Pager, type PagerProps, StatusBar, type StatusBarProps } from "./patterns/status-bar.tsx";
 export {
 	ChatProposal,
 	type ChatProposalProps,

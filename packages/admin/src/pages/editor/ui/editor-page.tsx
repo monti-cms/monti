@@ -1,4 +1,4 @@
-import { ScrollArea, Textarea } from "@monti-cms/ui";
+import { ScrollArea, StatusBar, Textarea } from "@monti-cms/ui";
 import { type ReactNode, useRef, useState } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
@@ -18,7 +18,6 @@ export interface EditorPageProps {
 	folder?: string;
 	/** 자동 저장 디바운스 대기 시간(ms). 기본 1200ms. */
 	autosaveDelayMs?: number;
-	sidebarToggle?: ReactNode;
 	aiLauncher?: ReactNode;
 	onBack: () => void;
 	onOpenEntry: (next: { id: string; locale?: string; replace?: boolean }) => void;
@@ -36,7 +35,6 @@ export function EditorPage({
 	template,
 	folder,
 	autosaveDelayMs = 1200,
-	sidebarToggle,
 	aiLauncher,
 	onBack,
 	onOpenEntry,
@@ -67,15 +65,7 @@ export function EditorPage({
 
 	if (!readyForCurrent || !data.collection || !save.draft || !save.savedEntry) {
 		const kind = data.isNotFound ? "notFound" : data.isError ? "error" : "loading";
-		return (
-			<EditorFallbackState
-				kind={kind}
-				sidebarToggle={sidebarToggle}
-				aiLauncher={aiLauncher}
-				onBack={onBack}
-				onRetry={data.retryLoad}
-			/>
-		);
+		return <EditorFallbackState kind={kind} aiLauncher={aiLauncher} onBack={onBack} onRetry={data.retryLoad} />;
 	}
 
 	const currentTitle = String(save.draft.fields[data.titleKey] ?? "");
@@ -105,7 +95,6 @@ export function EditorPage({
 					className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-block bg-block"
 				>
 					<EditorHeaderBar
-						sidebarToggle={sidebarToggle}
 						folderLabel={folderLabel}
 						folderTitle={folderFullPath}
 						title={currentTitle}
@@ -208,11 +197,7 @@ export function EditorPage({
 				) : null}
 			</div>
 
-			{aiLauncher ? (
-				<div data-slot="editor-bottom-bar" className="flex h-8 flex-none items-center justify-end gap-2 px-1">
-					{aiLauncher}
-				</div>
-			) : null}
+			{aiLauncher ? <StatusBar assistant={aiLauncher} /> : null}
 
 			<EditorDialogs {...ctrl.dialogProps} />
 		</div>

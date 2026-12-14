@@ -10,7 +10,7 @@ import { schemaQueries, templateQueries } from "../../../entities/schema/api/que
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type ColumnPrefs, deriveColumns, mergeColumnPrefs } from "../model/columns.ts";
-import { buildListQuery, clampPagination, countActiveFilters, hasActiveFilters } from "../model/query.ts";
+import { buildListQuery, clampPagination, hasActiveFilters } from "../model/query.ts";
 import type { RowStatus } from "../model/rows.ts";
 import type { FilterOption } from "./list-column-controls.tsx";
 
@@ -130,7 +130,6 @@ export function useListData(input: UseListDataInput) {
 		status: input.statusFilter,
 		fieldFilters: input.fieldFilters,
 	});
-	const activeFilterCount = countActiveFilters({ status: input.statusFilter, fieldFilters: input.fieldFilters });
 
 	const listQueryInput = useMemo(
 		() =>
@@ -209,7 +208,6 @@ export function useListData(input: UseListDataInput) {
 		currentFolderId,
 		folderMissing,
 		filtering,
-		activeFilterCount,
 		entries,
 		total,
 		pagination,

@@ -22,10 +22,11 @@ export const AppShell: Story = {
 	args: { hash: "#/c/posts" },
 	play: async ({ canvas, canvasElement, userEvent }) => {
 		await waitFor(() => expect(canvas.getByRole("heading", { name: /^글/ })).toBeVisible());
-		const collapse = canvas.getByRole("button", { name: "사이드바 접기" });
-		await userEvent.click(collapse);
-		await waitFor(() => expect(canvasElement.querySelector('[data-slot="sidebar"]')).toBeNull());
+		await userEvent.click(canvas.getByRole("button", { name: "사이드바 접기 · ⌘B" }));
+		await waitFor(() => expect(canvasElement.querySelector('[data-slot="sidebar"][data-collapsed]')).not.toBeNull());
+		await userEvent.click(canvas.getByRole("button", { name: "미디어" }));
+		await waitFor(() => expect(canvas.getByRole("heading", { name: /^미디어/ })).toBeVisible());
 		await userEvent.click(canvas.getByRole("button", { name: "사이드바 열기 · ⌘B" }));
-		await waitFor(() => expect(canvasElement.querySelector('[data-slot="sidebar"]')).not.toBeNull());
+		await waitFor(() => expect(canvasElement.querySelector('[data-slot="sidebar"][data-collapsed]')).toBeNull());
 	},
 };
