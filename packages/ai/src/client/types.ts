@@ -1,5 +1,5 @@
 import type { HttpChatTransportInitOptions, UIMessage } from "ai";
-import type { AiModelInfo, AiSettings, CompleteInput, UpdateAiSettingsInput } from "../run/types";
+import type { AiModelInfo, AiSettings, UpdateAiSettingsInput } from "../run/types";
 
 export type AiFetch = (input: Parameters<typeof fetch>[0], init?: RequestInit) => Promise<Response>;
 
@@ -56,5 +56,4 @@ export interface AiClient {
 		get(input: { id: string }, options?: AiCallOptions): Promise<AiClientConversationDetail>;
 		delete(input: { id: string }, options?: AiCallOptions): Promise<void>;
 	};
-	complete(input: Omit<CompleteInput, "signal">, options?: AiCallOptions): Promise<{ value: unknown }>;
 }

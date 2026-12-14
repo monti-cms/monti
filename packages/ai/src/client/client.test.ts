@@ -280,26 +280,6 @@ it("AI-CLI-8 conversations.get과 conversations.delete는 id를 경로에 인코
 	});
 });
 
-it("AI-CLI-9 complete는 POST /api/ai/complete로 JSON 본문을 보낸다", async () => {
-	const { calls, fetch } = makeRecorder(() => jsonReply({ value: "추천 제목" }));
-	const client = createAiClient({ fetch });
-
-	const result = await client.complete({ prompt: "제목 추천", schema: { type: "string" } });
-
-	// AI-CLI-9.1
-	expect({ method: calls[0]?.method, url: calls[0]?.url }).toEqual({ method: "POST", url: "/api/ai/complete" });
-	// AI-CLI-9.2
-	expect({
-		contentType: calls[0]?.headers.get("content-type"),
-		body: JSON.parse(String(calls[0]?.body)),
-	}).toEqual({
-		contentType: "application/json",
-		body: { prompt: "제목 추천", schema: { type: "string" } },
-	});
-	// AI-CLI-9.3
-	expect(result).toEqual({ value: "추천 제목" });
-});
-
 it("AI-CLI-10 저장형 chatTransportOptions에 빈 conversationId나 보낼 수 없는 마지막 메시지가 오면 요청 전에 막는다", async () => {
 	const client = createAiClient();
 	const emptyIdError = await catchError(async () => client.chatTransportOptions({ conversationId: "" }));
@@ -360,15 +340,15 @@ it("AI-CLI-12 models.list의 keyId가 비어 있으면 요청을 보내기 전�
 it("AI-CLI-13 본문을 JSON으로 만들 수 없으면 요청을 보내기 전에 막는다", async () => {
 	const { calls, fetch } = makeRecorder(() => jsonReply({ value: "" }));
 	const client = createAiClient({ fetch });
-	const circular: Record<string, unknown> = { prompt: "hi" };
+	const circular: Record<string, unknown> = { title: "hi" };
 	circular.self = circular;
 	const undefinedJson = {
-		prompt: "hi",
+		title: "hi",
 		toJSON: () => undefined,
 	};
 
-	const err1 = await catchError(() => client.complete(circular as unknown as { prompt: string }));
-	const err2 = await catchError(() => client.complete(undefinedJson));
+	const err1 = await catchError(() => client.conversations.create(circular as unknown as { title: string }));
+	const err2 = await catchError(() => client.conversations.create(undefinedJson));
 
 	// AI-CLI-13.1
 	expect(
@@ -425,7 +405,7 @@ it("AI-CLI-16 기본 헤더 위에 호출별 헤더를 대소문자 없이 덮�
 		headers: async () => ({ "X-App": "monti", "X-Req": "default", "Content-Type": "text/plain" }),
 	});
 
-	await client.complete({ prompt: "hi" }, { headers: { "x-req": "override" } });
+	await client.conversations.create({ title: "hi" }, { headers: { "x-req": "override" } });
 
 	// AI-CLI-16.1
 	expect(calls[0]?.headers.get("x-app")).toBe("monti");
@@ -584,7 +564,7 @@ it("AI-CLI-22 프록시 HTML 오류처럼 비표준 실패 응답이 와도 원�
 			() => new Response(item.body, { status: item.status, headers: { "content-type": "text/html" } }),
 		);
 		const client = createAiClient({ fetch, headers: { Authorization: "Bearer secret-hdr" } });
-		const error = await catchError(() => client.complete({ prompt: "secret-prompt-body" }));
+		const error = await catchError(() => client.conversations.create({ title: "secret-prompt-body" }));
 		results.push({ error, calls: calls.length });
 	}
 

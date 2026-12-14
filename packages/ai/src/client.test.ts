@@ -3,7 +3,7 @@ import { DefaultChatTransport, type UIMessage } from "ai";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { z } from "zod";
 import { type AiTest, readAll, startAiTest, toolParts } from "./__test__/ai";
-import { inOrder, modelListBody, openaiReply, openaiText, openaiToolCalls, streamReply } from "./__test__/fake-llm";
+import { inOrder, modelListBody, openaiText, openaiToolCalls, streamReply } from "./__test__/fake-llm";
 import { AiClientError, type AiFetch, createAiClient } from "./client";
 import { createAiHttpHandler } from "./http";
 import { ai } from "./run/plugin";
@@ -48,14 +48,9 @@ function memoryFetch(handler: (request: Request) => Promise<Response>, cookie?: 
 	};
 }
 
-it("AI-CLI-24 실제 서버 핸들러와 붙였을 때 설정·모델 목록·대화 CRUD·단발 생성이 끝까지 동작한다", async () => {
+it("AI-CLI-24 실제 서버 핸들러와 붙였을 때 설정·모델 목록·대화 CRUD가 끝까지 동작한다", async () => {
 	const keyId = await t.createKey("openai");
-	t.fake.reply((request) => {
-		if (request.url.pathname.endsWith("/models")) {
-			return { status: 200, body: modelListBody("api.openai.com", [{ id: "gpt-4o" }, { id: "gpt-4.1" }]) };
-		}
-		return openaiReply("생성된 제목");
-	});
+	t.fake.reply(() => ({ status: 200, body: modelListBody("api.openai.com", [{ id: "gpt-4o" }, { id: "gpt-4.1" }]) }));
 	const handler = createAiHttpHandler({ ai: t.ai, monti: t.monti });
 	const client = createAiClient({ fetch: memoryFetch(handler, `monti_session=${token}`) });
 
@@ -65,7 +60,6 @@ it("AI-CLI-24 실제 서버 핸들러와 붙였을 때 설정·모델 목록·�
 	const created = await client.conversations.create({ title: "종단간 대화" });
 	const listed = await client.conversations.list();
 	const detail = await client.conversations.get({ id: created.id });
-	const completed = await client.complete({ prompt: "제목 추천" });
 	const deleted = await client.conversations.delete({ id: created.id });
 
 	let afterDelete: unknown;
@@ -106,8 +100,6 @@ it("AI-CLI-24 실제 서버 핸들러와 붙였을 때 설정·모델 목록·�
 			messages: [],
 		},
 	});
-	// AI-CLI-24.4
-	expect(completed).toEqual({ value: "생성된 제목" });
 	// AI-CLI-24.5
 	expect({
 		deleted,

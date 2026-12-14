@@ -7,7 +7,6 @@ export type {
 	AiPluginOptions,
 	AiRunInput,
 	AiSettings,
-	CompleteInput,
 	ConversationDetail,
 	ConversationSummary,
 	CoreOperationPath,

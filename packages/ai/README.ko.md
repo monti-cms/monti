@@ -2,7 +2,7 @@
 
 [English](README.md) | 한국어
 
-Monti의 서버 측 AI 어시스턴트 패키지입니다. 사이트의 `Operation` 트리를 Vercel AI SDK v7 도구로 자동 변환하고, 쓰기·외부 효과 작업은 승인을 거쳐 실행하며, 표준 `UIMessageChunk` 채팅 스트림과 단발 값 생성을 제공합니다.
+Monti의 서버 측 AI 어시스턴트 패키지입니다. 사이트의 `Operation` 트리를 Vercel AI SDK v7 도구로 자동 변환하고, 쓰기·외부 효과 작업은 승인을 거쳐 실행하며, 표준 `UIMessageChunk` 채팅 스트림을 제공합니다.
 
 ## 설정
 
@@ -55,7 +55,6 @@ await assistant.settings.update({ keyId: key.id, model: models[0].id });
 | `models.list({ keyId, signal? })` | 저장된 키의 공급자 API에서 모델 목록을 직접 조회 |
 | `conversations.{list, create, get, delete}` | 저장형 대화 목록·생성·`UIMessage[]` 상세 조회·삭제 |
 | `run(input)` | 저장형 채팅(`{ conversationId, message }`), 도구 승인 재개(`{ conversationId, approvals }`), 무상태 임시 채팅(`{ messages }`, DB 저장·서버 CMS 도구 없음)을 `@ai-sdk/react` `useChat` 호환 `ReadableStream<UIMessageChunk>`로 실행. 호출 시 선택 `{ keyId, model }`을 함께 넘겨 해당 턴만 다른 모델로 실행 가능 |
-| `complete({ prompt, schema?, signal? })` | 기본 `{ keyId, model }`로 서버 CMS 도구·DB 저장 없이 텍스트 또는 JSON Schema 검증 구조화 값을 1회 생성 |
 
 ## 도구 노출과 승인
 
@@ -89,7 +88,6 @@ export const aiHandler = createAiHttpHandler({
 | `GET` | `/conversations/:id` | `ai.conversations.get({ id })` | `200` JSON |
 | `DELETE` | `/conversations/:id` | `ai.conversations.delete({ id })` | `204` 빈 응답 |
 | `POST` | `/run` | `ai.run({ ...body, signal })` | `200` SSE (`createUIMessageStreamResponse`) |
-| `POST` | `/complete` | `ai.complete({ ...body, signal })` | `200` JSON |
 
 ## 브라우저 클라이언트 (`@monti-cms/ai/client`)
 
@@ -101,10 +99,9 @@ import { DefaultChatTransport } from "ai";
 
 const aiClient = createAiClient({ baseUrl: "/api/ai" });
 
-// 설정, 모델 목록, 대화 CRUD, 단발 생성
+// 설정, 모델 목록, 대화 CRUD
 const settings = await aiClient.settings.get();
 const conversation = await aiClient.conversations.create({ title: "초안" });
-const { value } = await aiClient.complete({ prompt: "제목 추천" });
 
 // DefaultChatTransport로 저장형 채팅 및 도구 승인 재개 연결
 const storedTransport = new DefaultChatTransport(

@@ -1,12 +1,11 @@
 # `run/` · `index.ts` 인수 조건
 
-[`docs/refactor/ai.md`](../../refactor/ai.md) 2절(공개 API·조립), 4.2절(스트리밍 실행·도구 승인·단발 생성), 5절(`db/conversations.ts`, `run/`, `index.ts`)의 인수 조건이다.
+[`docs/refactor/ai.md`](../../refactor/ai.md) 2절(공개 API·조립), 4.2절(스트리밍 실행·도구 승인), 6절(`db/conversations.ts`, `run/`, `index.ts`)의 인수 조건이다.
 
 | 대상 | 하는 일 | 주요 거절 |
 |---|---|---|
 | `ai` · `startAi` | `ai(options?)` 플러그인(`migrations`, `keyServices`, `exclude`)을 등록하고 `startAi({ db, monti })`로 시작 시 등록 여부와 `exclude`를 검증한다 | `ai()` 미등록·`exclude` 오타 `BAD_REQUEST` |
 | `conversations.*` | 대화를 생성·목록 조회(최근 갱신순)·상세 조회(`UIMessage[]`)·삭제한다 | 없는·잘못된 ID `NOT_FOUND`, 실행 중 삭제 `CONFLICT` |
-| `complete` | 기본 키·모델로 서버 CMS 도구·DB 저장 없이 텍스트 또는 `schema` 검증 구조화 값을 1회 생성한다 | 기본 키·모델 미설정 `BAD_REQUEST`, 스키마 불일치 실패, `signal` 취소 중단 |
 | `run` | 저장형 대화(`conversationId`, `read` 즉시 실행, `write`·`effect` 승인 일시정지/선저장 재개, 미응답 자동 거절, 선택 `keyId`·`model`)와 임시 대화(`messages`, 무저장·서버 CMS 도구 없음)를 표준 `UIMessageChunk` 스트림으로 실행한다 | 없는 대화·없는 `keyId` `NOT_FOUND`, 키·모델 미설정·단독 지정·비-AI 키·없는/중복/누락/빈 `approvals` `BAD_REQUEST`, 이미 응답된 `approvalId`·동시 실행·실행 중 삭제 `CONFLICT`, 스트림·로그 비-`MontiError` 오류 마스킹 |
 
 ---
@@ -21,7 +20,7 @@
 - **전제**: `plugins: [ai()]`로 `startMonti`를 만들고 코어와 `ai` 마이그레이션을 적용했으며, 로컬 `node:http` 대역 서버가 내장 4종 확인 경로에 `200`으로 응답한다
 - **행동**: `await startAi({ db, monti })`를 실행하고, 이어서 4종 서비스에 대해 `monti.keys.check({ service, secret })`를 실행한다
 - **결과**:
-  - `AI-INI-1.1` `settings`, `models`, `conversations`, `run`, `complete`를 가진 `MontiAi` 인스턴스를 돌려준다
+  - `AI-INI-1.1` `settings`, `models`, `conversations`, `run`을 가진 `MontiAi` 인스턴스를 돌려준다
   - `AI-INI-1.2` `monti.keys.check`가 내장 AI 공급자 4종(`openai`, `anthropic`, `google`, `openrouter`) 모두 `{ ok: true }`를 돌려준다
 
 </details>
@@ -111,68 +110,7 @@
 
 ---
 
-## 3. 단발 생성 (`complete`)
-
-### 핵심 요구사항
-
-<details>
-<summary><strong><code>AI-CMP-1</code></strong> 기본 키와 모델로 서버 CMS 도구와 대화 저장 없이 텍스트를 1회 생성한다</summary>
-
-- **전제**: 기본 `keyId`와 `model`이 설정되어 있고, 로컬 `node:http` 대역 서버가 텍스트 생성 응답을 돌려준다
-- **행동**: `ai.complete({ prompt: "제목을 한 줄로 써줘" })`를 실행한다
-- **결과**:
-  - `AI-CMP-1.1` 대역 서버가 생성한 텍스트를 `{ value }`로 돌려준다
-  - `AI-CMP-1.2` 대역 서버로 전송된 요청에 도구가 포함되어 있지 않다
-  - `AI-CMP-1.3` `ai.conversations`와 `ai.messages`가 비어 있다
-
-</details>
-
-<details>
-<summary><strong><code>AI-CMP-2</code></strong> <code>schema</code>를 넘기면 스키마에 맞는 구조화 값을 검증해 돌려준다</summary>
-
-- **전제**: 기본 `keyId`와 `model`이 설정되어 있고, 로컬 `node:http` 대역 서버가 `{ value }` 래핑 객체 JSON 응답을 돌려준다
-- **행동**: 열거 문자열 스키마(`{ type: "string", enum: ["draft", "published"] }`)와 객체 스키마로 각각 `ai.complete({ prompt, schema })`를 실행한다
-- **결과**:
-  - `AI-CMP-2.1` 대역 서버로 전달된 출력 스키마가 최상위 `type: "object"`, `properties.value`, `required: ["value"]`, `additionalProperties: false`로 감싸져 있고 서버 CMS 도구는 포함되어 있지 않다
-  - `AI-CMP-2.2` 두 호출 모두 래핑이 풀린 검증 결과 `{ value }`를 돌려준다
-
-</details>
-
-### 경계 · 방어 검증
-
-<details>
-<summary><strong><code>AI-CMP-3</code></strong> 기본 키나 모델이 설정되지 않았으면 단발 생성을 거절한다</summary>
-
-- **전제**: `ai.settings`의 `key_id` 또는 `model`이 `null`이다
-- **행동**: `ai.complete({ prompt: "요약" })`을 실행한다
-- **결과**:
-  - `AI-CMP-3.1` `BAD_REQUEST` 오류를 던진다
-
-</details>
-
-<details>
-<summary><strong><code>AI-CMP-4</code></strong> 모델 응답이 <code>schema</code>에 맞지 않으면 단발 생성이 실패한다</summary>
-
-- **전제**: 기본 `keyId`와 `model`이 설정되어 있고, 로컬 `node:http` 대역 서버가 `schema` 제약을 위반하는 값을 돌려준다
-- **행동**: `{ type: "string", enum: ["draft", "published"] }` 스키마로 `ai.complete({ prompt, schema })`를 실행한다
-- **결과**:
-  - `AI-CMP-4.1` 오류를 던지고 검증되지 않은 값을 돌려주지 않는다
-
-</details>
-
-<details>
-<summary><strong><code>AI-CMP-5</code></strong> <code>signal</code>이 취소되면 단발 생성 요청을 중단한다</summary>
-
-- **전제**: 기본 `keyId`와 `model`이 설정되어 있고, 이미 취소된 `AbortSignal`이 준비되어 있다
-- **행동**: 취소된 `signal`로 `ai.complete({ prompt: "요약", signal })`을 실행한다
-- **결과**:
-  - `AI-CMP-5.1` 취소 오류를 던지고 대역 서버로 요청이 완료되지 않는다
-
-</details>
-
----
-
-## 4. 대화 실행과 도구 승인 (`run`)
+## 3. 대화 실행과 도구 승인 (`run`)
 
 ### 핵심 요구사항
 

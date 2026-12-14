@@ -4,9 +4,9 @@
 
 | 기능 | 하는 일 | 주요 거절 |
 |---|---|---|
-| 경로 매칭·옵션 (`input.ts`, `protocol.ts`) | `basePath`(기본 `"/api/ai"`, 루트 `""`·`"/"`, 끝 슬래시 제거), 퍼센트 디코딩, 9개 고정 라우트와 HTTP 메서드 대소문자 무관(`"patch"` 포함) 매칭을 처리한다 | 잘못된 `cookie.name`·`basePath`(`?`·`#`) 생성 거절, 없는 경로·접두 경계 위반 `404`, 메서드 불일치 `405` + `Allow`, 잘못된 퍼센트 인코딩 `400` |
+| 경로 매칭·옵션 (`input.ts`, `protocol.ts`) | `basePath`(기본 `"/api/ai"`, 루트 `""`·`"/"`, 끝 슬래시 제거), 퍼센트 디코딩, 8개 고정 라우트와 HTTP 메서드 대소문자 무관(`"patch"` 포함) 매칭을 처리한다 | 잘못된 `cookie.name`·`basePath`(`?`·`#`) 생성 거절, 없는 경로·접두 경계 위반 `404`, 메서드 불일치 `405` + `Allow`, 잘못된 퍼센트 인코딩 `400` |
 | 세션 인증 (`handler.ts`) | 모든 AI 요청에서 `Cookie` 헤더의 세션 쿠키를 `monti.session.get`으로 검증한다 | 쿠키 없음·만료·위조 토큰 시 `ai.*` 호출 없이 `401 UNAUTHORIZED` |
-| 입력 검증·실행·SSE (`handler.ts`, `input.ts`) | `settings`, `models?keyId=...`, `conversations`, `run`(저장형·승인 재개·임시 대화 AI SDK SSE 스트림), `complete`를 실행하고 `request.signal`을 전달하며 모든 응답에 `Cache-Control: no-store`를 붙인다 | 비-JSON `Content-Type`·깨진/비객체 JSON·엄격 스키마 위반(모르는 키·분기 혼합)·허용되지 않은 쿼리 `400`, 1 MiB 초과 본문 `413 PAYLOAD_TOO_LARGE`, 동시 실행 등 스트림 전 `MontiError` → `400`~`409` JSON, 내부 예외 → 상세 숨김 `500` |
+| 입력 검증·실행·SSE (`handler.ts`, `input.ts`) | `settings`, `models?keyId=...`, `conversations`, `run`(저장형·승인 재개·임시 대화 AI SDK SSE 스트림)을 실행하고 `request.signal`을 전달하며 모든 응답에 `Cache-Control: no-store`를 붙인다 | 비-JSON `Content-Type`·깨진/비객체 JSON·엄격 스키마 위반(모르는 키·분기 혼합)·허용되지 않은 쿼리 `400`, 1 MiB 초과 본문 `413 PAYLOAD_TOO_LARGE`, 동시 실행 등 스트림 전 `MontiError` → `400`~`409` JSON, 내부 예외 → 상세 숨김 `500` |
 
 > **공통 계약**: `http/`는 `@monti-cms/ai` 본체의 `db/`·`providers/`·`tools/`를 직접 import하지 않으며 `.dependency-cruiser.cjs`로 자동 검증한다. 모든 응답(성공 JSON·`204`·SSE·오류)은 `Cache-Control: no-store` 헤더를 포함한다.
 
@@ -77,7 +77,7 @@
 
 ---
 
-## 2. AI 라우트 실행 (`settings` · `models` · `conversations` · `run` · `complete`)
+## 2. AI 라우트 실행 (`settings` · `models` · `conversations` · `run`)
 
 ### 핵심 요구사항
 
@@ -198,25 +198,13 @@
 </details>
 
 <details>
-<summary><strong><code>AI-HTTP-16</code></strong> <code>POST /api/ai/complete</code>로 단발 생성을 요청하면 생성된 값을 JSON으로 돌려준다</summary>
+<summary><strong><code>AI-HTTP-17</code></strong> 요청의 취소 신호가 <code>models.list</code>·<code>run</code> 호출에 그대로 전달된다</summary>
 
-- **전제**: 기본 AI 키·모델이 설정되어 있고, 로컬 `node:http` LLM 대역 서버가 단발 응답을 돌려주며, 유효한 세션 쿠키가 있다
-- **행동**: 세션 쿠키를 실어 `POST /api/ai/complete`에 `{ prompt: "제목 추천" }` JSON 본문을 보낸다
-- **결과**:
-  - `AI-HTTP-16.1` 상태 코드가 `200`이다
-  - `AI-HTTP-16.2` 응답 본문이 `{ value: ... }` 형태이고 대역 서버의 생성 텍스트와 일치한다
-
-</details>
-
-<details>
-<summary><strong><code>AI-HTTP-17</code></strong> 요청의 취소 신호가 <code>models.list</code>·<code>run</code>·<code>complete</code> 호출에 그대로 전달된다</summary>
-
-- **전제**: 전달받은 `signal`을 기록하는 대역 `ai` 객체로 만든 핸들러와 유효한 세션 쿠키, `AbortController` 셋이 있다
-- **행동**: 각 `AbortController.signal`을 붙인 `Request`로 `GET /api/ai/models?keyId=k1`, `POST /api/ai/run`, `POST /api/ai/complete`를 각각 호출한다
+- **전제**: 전달받은 `signal`을 기록하는 대역 `ai` 객체로 만든 핸들러와 유효한 세션 쿠키, `AbortController` 둘이 있다
+- **행동**: 각 `AbortController.signal`을 붙인 `Request`로 `GET /api/ai/models?keyId=k1`, `POST /api/ai/run`을 각각 호출한다
 - **결과**:
   - `AI-HTTP-17.1` `ai.models.list`에 전달된 `signal`이 해당 `Request.signal`과 같다
   - `AI-HTTP-17.2` `ai.run`에 전달된 `signal`이 해당 `Request.signal`과 같다
-  - `AI-HTTP-17.3` `ai.complete`에 전달된 `signal`이 해당 `Request.signal`과 같다
 
 </details>
 
@@ -280,7 +268,7 @@
 <summary><strong><code>AI-HTTP-23</code></strong> JSON 형식이 아니거나 모르는 키·분기 혼합이 들어 있는 요청 본문은 실행 전에 거절한다</summary>
 
 - **전제**: 핸들러와 유효한 세션 쿠키가 있다
-- **행동**: `text/plain` 본문, 깨진 JSON `"{broken"`, 배열 JSON `"[]"`, `signal` 같은 모르는 키를 넣은 `POST /api/ai/complete` (`{ prompt: "hi", signal: "spoofed" }`), 분기가 섞인 `POST /api/ai/run` (`{ conversationId: "c", message: "a", approvals: [] }`와 `{ conversationId: "c", messages: [] }`)을 각각 보낸다
+- **행동**: `text/plain` 본문, 깨진 JSON `"{broken"`, 배열 JSON `"[]"`, `signal` 같은 모르는 키를 넣은 `POST /api/ai/run` (`{ conversationId: "c", message: "hi", signal: "spoofed" }`), 분기가 섞인 `POST /api/ai/run` (`{ conversationId: "c", message: "a", approvals: [] }`와 `{ conversationId: "c", messages: [] }`)을 각각 보낸다
 - **결과**:
   - `AI-HTTP-23.1` 여섯 요청 모두 상태 코드가 `400`이고 `error.code`가 `"BAD_REQUEST"`이다
 
@@ -290,7 +278,7 @@
 <summary><strong><code>AI-HTTP-24</code></strong> 요청 본문이 1 MiB를 넘으면 스트림을 즉시 중단하고 크기 초과 오류로 거절한다</summary>
 
 - **전제**: 핸들러와 유효한 세션 쿠키가 있다
-- **행동**: `Content-Length` 헤더 없이 1 MiB(`1_048_576`바이트)를 넘는 JSON 본문 스트림을 `POST /api/ai/complete`로 보낸다
+- **행동**: `Content-Length` 헤더 없이 1 MiB(`1_048_576`바이트)를 넘는 JSON 본문 스트림을 `POST /api/ai/run`으로 보낸다
 - **결과**:
   - `AI-HTTP-24.1` 상태 코드가 `413`이고 `error.code`가 `"PAYLOAD_TOO_LARGE"`이다
   - `AI-HTTP-24.2` `cache-control`이 `"no-store"`이다

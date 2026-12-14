@@ -334,8 +334,3 @@ export function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => voi
 	});
 	return { promise, resolve };
 }
-
-/** OpenAI Responses 형식으로 `text`를 한 번에 답하는 `generateText` 응답. */
-export function openaiReply(text: string): FakeReply {
-	return { status: 200, body: generationBody("/responses", text) };
-}

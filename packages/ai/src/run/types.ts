@@ -59,13 +59,6 @@ export type AiRunInput =
 	  }
 	| { messages: readonly UIMessage[]; keyId?: string; model?: string; signal?: AbortSignal };
 
-export interface CompleteInput {
-	prompt: string;
-	/** 지정하면 해당 JSON Schema에 맞는 값(선택지·숫자·문자열·객체 등)을 구조화 출력으로 생성·검증한다. */
-	schema?: Record<string, unknown>;
-	signal?: AbortSignal;
-}
-
 export interface MontiAi {
 	settings: {
 		get(): Promise<AiSettings>;
@@ -81,7 +74,6 @@ export interface MontiAi {
 		delete(input: { id: string }): Promise<void>;
 	};
 	run(input: AiRunInput): Promise<ReadableStream<UIMessageChunk>>;
-	complete(input: CompleteInput): Promise<{ value: unknown }>;
 }
 
 /** `run/`의 함수들이 함께 쓰는 것: `ai` 테이블까지 아는 DB, 엔진, 시작할 때 만든 도구. */

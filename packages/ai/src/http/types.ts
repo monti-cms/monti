@@ -27,8 +27,7 @@ export type RouteName =
 	| "conversations.create"
 	| "conversations.get"
 	| "conversations.delete"
-	| "run"
-	| "complete";
+	| "run";
 
 export type RouteResult =
 	| { kind: "match"; name: RouteName; id?: string }

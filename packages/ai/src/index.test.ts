@@ -30,7 +30,7 @@ it("AI-INI-1 ai() 플러그인을 등록한 엔진에서 startAi로 AI 엔진을
 	}
 
 	// AI-INI-1.1
-	expect(Object.keys(started).sort()).toEqual(["complete", "conversations", "models", "run", "settings"]);
+	expect(Object.keys(started).sort()).toEqual(["conversations", "models", "run", "settings"]);
 	// AI-INI-1.2
 	expect(checks).toEqual([{ ok: true }, { ok: true }, { ok: true }, { ok: true }]);
 });

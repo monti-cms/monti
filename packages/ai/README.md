@@ -2,7 +2,7 @@
 
 English | [한국어](README.ko.md)
 
-Monti's server-side AI assistant package: turns your site's `Operation` tree into Vercel AI SDK v7 tools with approval gates for mutations, streams `UIMessageChunk` chats, and generates single-shot values.
+Monti's server-side AI assistant package: turns your site's `Operation` tree into Vercel AI SDK v7 tools with approval gates for mutations, and streams `UIMessageChunk` chats.
 
 ## Setup
 
@@ -55,7 +55,6 @@ await assistant.settings.update({ keyId: key.id, model: models[0].id });
 | `models.list({ keyId, signal? })` | Fetches models directly from the stored key's provider API |
 | `conversations.{list, create, get, delete}` | Manages stored conversations and their persisted `UIMessage[]` history |
 | `run(input)` | Streams `ReadableStream<UIMessageChunk>` (`@ai-sdk/react` `useChat` compatible) for stored chats (`{ conversationId, message }`), tool approval resumes (`{ conversationId, approvals }`), or stateless bubble chats (`{ messages }`, no DB writes and no server CMS tools). Pass optional `{ keyId, model }` to override the default model for a single run |
-| `complete({ prompt, schema?, signal? })` | Stateless one-shot text or JSON-Schema-validated structured value generation using the default `{ keyId, model }` |
 
 ## Tool Exposure & Approval
 
@@ -89,7 +88,6 @@ export const aiHandler = createAiHttpHandler({
 | `GET` | `/conversations/:id` | `ai.conversations.get({ id })` | `200` JSON |
 | `DELETE` | `/conversations/:id` | `ai.conversations.delete({ id })` | `204` empty |
 | `POST` | `/run` | `ai.run({ ...body, signal })` | `200` SSE (`createUIMessageStreamResponse`) |
-| `POST` | `/complete` | `ai.complete({ ...body, signal })` | `200` JSON |
 
 ## Browser Client (`@monti-cms/ai/client`)
 
@@ -101,10 +99,9 @@ import { DefaultChatTransport } from "ai";
 
 const aiClient = createAiClient({ baseUrl: "/api/ai" });
 
-// Settings, models, conversations, one-shot completion
+// Settings, models, conversations
 const settings = await aiClient.settings.get();
 const conversation = await aiClient.conversations.create({ title: "Draft" });
-const { value } = await aiClient.complete({ prompt: "Suggest a title" });
 
 // Stored chat (and tool approval resumes) via DefaultChatTransport
 const storedTransport = new DefaultChatTransport(

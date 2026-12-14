@@ -3,15 +3,7 @@ import type { UIMessageChunk } from "ai";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { type AiTest, countRows, startAiTest, toolParts } from "../__test__/ai";
-import {
-	deferred,
-	inOrder,
-	modelListBody,
-	openaiReply,
-	openaiText,
-	openaiToolCalls,
-	streamReply,
-} from "../__test__/fake-llm";
+import { deferred, inOrder, modelListBody, openaiText, openaiToolCalls, streamReply } from "../__test__/fake-llm";
 import { createAiHttpHandler } from "../http";
 import { ai } from "../run/plugin";
 import type { MontiAi } from "../run/types";
@@ -393,21 +385,8 @@ it("AI-HTTP-15 POST /api/ai/run으로 임시 대화 메시지를 보내면 저�
 	expect(await t.ai.conversations.list()).toEqual([]);
 });
 
-it("AI-HTTP-16 POST /api/ai/complete로 단발 생성을 요청하면 생성된 값을 JSON으로 돌려준다", async () => {
-	await t.useDefault();
-	t.fake.reply(inOrder([openaiReply("추천 제목입니다")]));
-	const handler = createAiHttpHandler({ ai: t.ai, monti: t.monti });
-
-	const response = await handler(jsonReq("POST", "/api/ai/complete", { prompt: "제목 추천" }));
-
-	// AI-HTTP-16.1
-	expect(response.status).toBe(200);
-	// AI-HTTP-16.2
-	expect(await response.json()).toEqual({ value: "추천 제목입니다" });
-});
-
-it("AI-HTTP-17 요청의 취소 신호가 models.list·run·complete 호출에 그대로 전달된다", async () => {
-	const seen: { models?: AbortSignal; run?: AbortSignal; complete?: AbortSignal } = {};
+it("AI-HTTP-17 요청의 취소 신호가 models.list·run 호출에 그대로 전달된다", async () => {
+	const seen: { models?: AbortSignal; run?: AbortSignal } = {};
 	const stubAi: MontiAi = {
 		...t.ai,
 		models: {
@@ -420,31 +399,22 @@ it("AI-HTTP-17 요청의 취소 신호가 models.list·run·complete 호출에 �
 			seen.run = input.signal;
 			return new ReadableStream<UIMessageChunk>({ start: (controller) => controller.close() });
 		},
-		complete: async (input) => {
-			seen.complete = input.signal;
-			return { value: "ok" };
-		},
 	};
 	const handler = createAiHttpHandler({ ai: stubAi, monti: t.monti });
 
 	const c1 = new AbortController();
 	const c2 = new AbortController();
-	const c3 = new AbortController();
 	const r1 = req("GET", "/api/ai/models?keyId=k1", { cookie: `monti_session=${token}`, signal: c1.signal });
 	const r2 = jsonReq("POST", "/api/ai/run", { messages: [] }, { signal: c2.signal });
-	const r3 = jsonReq("POST", "/api/ai/complete", { prompt: "hi" }, { signal: c3.signal });
 
 	await handler(r1);
 	const runRes = await handler(r2);
 	await runRes.text();
-	await handler(r3);
 
 	// AI-HTTP-17.1
 	expect(seen.models).toBe(r1.signal);
 	// AI-HTTP-17.2
 	expect(seen.run).toBe(r2.signal);
-	// AI-HTTP-17.3
-	expect(seen.complete).toBe(r3.signal);
 });
 
 it("AI-HTTP-18 없는 경로나 접두 경계 밖 요청은 찾을 수 없다고 답한다", async () => {
@@ -547,36 +517,32 @@ it("AI-HTTP-23 JSON 형식이 아니거나 모르는 키·분기 혼합이 들�
 			engineCalls += 1;
 			return t.ai.run(input);
 		},
-		complete: async (input) => {
-			engineCalls += 1;
-			return t.ai.complete(input);
-		},
 	};
 	const handler = createAiHttpHandler({ ai: watchedAi, monti: t.monti });
 	const bom = new Uint8Array([0xef, 0xbb, 0xbf]);
 	const responses = await Promise.all([
 		handler(
-			req("POST", "/api/ai/complete", {
+			req("POST", "/api/ai/run", {
 				cookie: `monti_session=${token}`,
 				headers: { "content-type": "text/plain" },
-				body: '{"prompt":"hi"}',
+				body: '{"messages":[]}',
 			}),
 		),
 		handler(
-			req("POST", "/api/ai/complete", {
+			req("POST", "/api/ai/run", {
 				cookie: `monti_session=${token}`,
 				headers: { "content-type": "application/json" },
 				body: "{broken",
 			}),
 		),
 		handler(
-			req("POST", "/api/ai/complete", {
+			req("POST", "/api/ai/run", {
 				cookie: `monti_session=${token}`,
 				headers: { "content-type": "application/json" },
 				body: "[]",
 			}),
 		),
-		handler(jsonReq("POST", "/api/ai/complete", { prompt: "hi", signal: "spoofed" })),
+		handler(jsonReq("POST", "/api/ai/run", { conversationId: "c", message: "hi", signal: "spoofed" })),
 		handler(jsonReq("POST", "/api/ai/run", { conversationId: "c", message: "a", approvals: [] })),
 		handler(jsonReq("POST", "/api/ai/run", { conversationId: "c", messages: [] })),
 		handler(
@@ -612,7 +578,7 @@ it("AI-HTTP-24 요청 본문이 1 MiB를 넘으면 스트림을 즉시 중단하
 			cancelled = true;
 		},
 	});
-	const request = new Request(`${BASE}/api/ai/complete`, {
+	const request = new Request(`${BASE}/api/ai/run`, {
 		method: "POST",
 		headers: { "content-type": "application/json", cookie: `monti_session=${token}` },
 		body: stream,
