@@ -74,10 +74,6 @@ export {
 	type SuggestedTextProps,
 	SuggestionCard,
 	type SuggestionCardProps,
-	SuggestionDiff,
-	type SuggestionDiffProps,
-	SuggestionMessage,
-	type SuggestionMessageProps,
 } from "./patterns/suggestion.tsx";
 export { Toast, type ToastProps } from "./patterns/toast.tsx";
 export {

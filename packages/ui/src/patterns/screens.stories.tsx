@@ -60,7 +60,7 @@ import { FloatingPanel } from "./floating-panel.tsx";
 import { MontiLauncher } from "./monti-launcher.tsx";
 import { PageHeader, PageSection, PageShell, WorkspaceShell } from "./page-shell.tsx";
 import { Pager, StatusBar } from "./status-bar.tsx";
-import { SuggestedText, SuggestionCard, SuggestionDiff, SuggestionMessage } from "./suggestion.tsx";
+import { SuggestedText, SuggestionCard } from "./suggestion.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
 // 시안(목록 · 설정 · 편집)을 부품만으로 다시 세운 화면 미리보기. 다홍과 중립색의 실제 균형을 밝은/어두운 테마에서 본다.
@@ -930,7 +930,6 @@ function EditorCanvas() {
 					total={1}
 					onPrevious={() => {}}
 					onNext={() => {}}
-					number={1}
 					label="요약 다듬기"
 					onReject={() => {
 						setResolved("rejected");
@@ -942,13 +941,7 @@ function EditorCanvas() {
 					}}
 					onFollowUp={() => {}}
 				>
-					<SuggestionMessage from="monti" time="방금">
-						<SuggestionDiff
-							before="관리 화면에서 API 키를 넣는 길을 차근차근 안내한다. 키는 처음 만들 때 한 번만 보인다. 잃어버리면 새로 만든다."
-							after="관리 화면에서 API 키를 넣는 길을 안내한다. 키는 처음 만들 때 한 번만 보인다."
-						/>
-						<p className="m-0">두 문장으로 줄여 핵심만 남겼어요.</p>
-					</SuggestionMessage>
+					<p className="m-0">두 문장으로 줄여 핵심만 남겼어요.</p>
 				</SuggestionCard>
 				<h2 className="m-0 text-type-heading">키 만들기</h2>
 				<p className="m-0">

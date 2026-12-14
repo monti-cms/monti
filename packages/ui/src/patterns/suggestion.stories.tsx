@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useRef, useState } from "react";
-import { fn } from "storybook/test";
-import { SuggestedText, SuggestionCard, SuggestionDiff, SuggestionMessage } from "./suggestion.tsx";
+import { expect, fn, screen, userEvent } from "storybook/test";
+import { SuggestedText, SuggestionCard } from "./suggestion.tsx";
 
 const meta = {
 	title: "Patterns/Suggestion",
@@ -31,11 +31,14 @@ export const InText: Story = {
 	),
 };
 
+const onFollowUp = fn();
+const onAccept = fn();
+
 function CardDemo() {
 	const anchor = useRef<HTMLParagraphElement>(null);
 	const [open, setOpen] = useState(true);
 	return (
-		<div className="h-120">
+		<div className="h-60">
 			<p ref={anchor} className="m-0 max-w-160 text-ink">
 				세 번째로 블로그를 갈아엎었다. 이번이 마지막이다.
 			</p>
@@ -44,26 +47,30 @@ function CardDemo() {
 				onOpenChange={setOpen}
 				anchor={anchor}
 				index={1}
-				total={3}
+				total={2}
 				onPrevious={fn()}
 				onNext={fn()}
-				number={1}
 				label="더 짧게"
 				onReject={fn()}
-				onAccept={fn()}
-				onFollowUp={fn()}
+				onAccept={onAccept}
+				onFollowUp={onFollowUp}
 			>
-				<SuggestionMessage from="monti" time="방금">
-					<SuggestionDiff before="이번에는 정말로 마지막이라고 몇 번이나 다짐했지만," after="이번이 마지막이다." />
-					<p className="m-0">같은 말을 되풀이해요. 횟수는 앞 문장에 이미 있어서 줄였어요.</p>
-				</SuggestionMessage>
-				<SuggestionMessage from="me" time="1분 전">
-					더 부드럽게, 말투는 그대로 두고
-				</SuggestionMessage>
+				<p className="m-0">같은 말을 되풀이해요. 횟수는 앞 문장에 이미 있어서 줄였어요.</p>
 			</SuggestionCard>
 		</div>
 	);
 }
 
-/** 제안 표시를 누르면 문단 아래에 뜨는 카드: 차례 넘기기, 버리기 · 받기, 이어서 요청. */
-export const Card: Story = { name: "제안 카드", render: () => <CardDemo /> };
+/** 제안 표시를 누르면 문단 아래에 뜨는 창: 눈 · 하는 일 · 차례, 고친 까닭, 이어서 부탁하기 · 버리기 · 받기. */
+export const Card: Story = {
+	name: "제안 창",
+	render: () => <CardDemo />,
+	play: async () => {
+		const box = await screen.findByRole("textbox", { name: "이어서 부탁하기" });
+		await userEvent.type(box, "말투는 그대로{Enter}");
+		await expect(onFollowUp).toHaveBeenCalledWith("말투는 그대로");
+		await expect(box).toHaveValue("");
+		await userEvent.click(screen.getByRole("button", { name: "받기" }));
+		await expect(onAccept).toHaveBeenCalledOnce();
+	},
+};
