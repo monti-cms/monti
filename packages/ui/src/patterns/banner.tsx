@@ -16,7 +16,7 @@ export function Banner({ tone = "info", children }: BannerProps) {
 			data-slot="alert"
 			data-tone={tone}
 			role={tone === "error" ? "alert" : "status"}
-			className="flex min-h-12 w-full items-center gap-2.5 rounded-around-2 border border-transparent bg-fill py-2 ps-3.5 pe-2.5 font-sans font-semibold text-ink text-type-control data-[tone=error]:border-danger-line data-[tone=error]:bg-danger-soft data-[tone=error]:text-on-danger-soft [&>svg]:text-ink-soft data-[tone=error]:[&>svg]:text-current"
+			className="flex min-h-12 w-full items-center gap-2.5 rounded-around-2 border border-transparent bg-fill py-2 ps-3.5 pe-2.5 font-sans font-semibold text-ink text-type-control data-[tone=error]:border-danger-line data-[tone=error]:bg-danger-soft data-[tone=error]:text-danger [&>svg]:text-ink-soft data-[tone=error]:[&>svg]:text-current"
 		>
 			<Icon icon={tone === "error" ? CircleAlert : Info} />
 			<div data-slot="alert-description" className="min-w-0 flex-1">
