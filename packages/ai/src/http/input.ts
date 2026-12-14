@@ -1,7 +1,7 @@
 import { MontiError } from "@monti-cms/core";
 import type { UIMessage } from "ai";
 import { z } from "zod";
-import type { AiRunInput, CompleteInput, UpdateAiSettingsInput } from "../run/types";
+import type { AiRunInput, UpdateAiSettingsInput } from "../run/types";
 import { readBody } from "./protocol";
 import type { HttpMethod, RouteName, RouteResult } from "./types";
 
@@ -15,7 +15,6 @@ const COLLECTION_ROUTES: Record<string, MethodMap> = {
 	models: { GET: "models.list" },
 	conversations: { GET: "conversations.list", POST: "conversations.create" },
 	run: { POST: "run" },
-	complete: { POST: "complete" },
 };
 
 const CONVERSATION_ITEM_ROUTES: MethodMap = {
@@ -69,16 +68,11 @@ const runSchema = z.union([
 	}),
 ]);
 
-const completeSchema = z.strictObject({
-	prompt: z.string(),
-	schema: z.record(z.string(), z.unknown()).optional(),
-});
-
 function badRequest(message: string, details?: unknown): MontiError {
 	return new MontiError("BAD_REQUEST", message, details);
 }
 
-/** 9개 고정 AI 라우트와 메서드를 매칭한다. 잘못된 퍼센트 인코딩은 `400`이다. */
+/** 8개 고정 AI 라우트와 메서드를 매칭한다. 잘못된 퍼센트 인코딩은 `400`이다. */
 export function matchRoute(basePath: string, method: string, pathname: string): RouteResult {
 	const segments = segmentsOf(pathname, basePath);
 	if (segments.length === 0 || segments.length > 2) return NOT_FOUND;
@@ -147,11 +141,6 @@ export async function parseEmptyBody(request: Request): Promise<void> {
 /** `POST /run` 본문을 3개 엄격 분기 중 하나로 검증한다. */
 export async function parseRunBody(request: Request): Promise<AiRunInput> {
 	return parseBody(request, runSchema, false);
-}
-
-/** `POST /complete` 본문을 검증한다. */
-export async function parseCompleteBody(request: Request): Promise<Omit<CompleteInput, "signal">> {
-	return parseBody(request, completeSchema, false);
 }
 
 async function parseBody<T>(request: Request, schema: z.ZodType<T>, allowEmpty: boolean): Promise<T> {

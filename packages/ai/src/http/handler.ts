@@ -1,7 +1,6 @@
 import { MontiError } from "@monti-cms/core";
 import {
 	matchRoute,
-	parseCompleteBody,
 	parseCreateConversation,
 	parseEmptyBody,
 	parseKeyIdQuery,
@@ -81,9 +80,6 @@ async function dispatch(
 	if (name === "settings.update")
 		return jsonResponse(200, await ai.settings.update(await parseUpdateSettings(request)));
 	if (name === "run") return sseResponse(await ai.run({ ...(await parseRunBody(request)), signal: request.signal }));
-	if (name === "complete") {
-		return jsonResponse(200, await ai.complete({ ...(await parseCompleteBody(request)), signal: request.signal }));
-	}
 	return dispatchConversation(ai, name, id ?? "", request);
 }
 
