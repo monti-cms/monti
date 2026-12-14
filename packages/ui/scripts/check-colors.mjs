@@ -77,8 +77,11 @@ function contrast(x, y) {
 
 function resolveContext(all, selectors) {
 	const env = {};
+	const missing = [];
 	for (const selector of selectors) {
-		for (const block of all) if (block.selector === selector) Object.assign(env, block.decls);
+		const found = all.filter((block) => block.selector === selector);
+		if (found.length === 0) missing.push(selector);
+		for (const block of found) Object.assign(env, block.decls);
 	}
 	const get = (name, depth = 0) => {
 		const value = env[`--monti-${name}`];
@@ -86,6 +89,7 @@ function resolveContext(all, selectors) {
 		if (ref && depth < 10) return get(ref[1], depth + 1);
 		return value ? oklch(value) : null;
 	};
+	get.missing = missing;
 	return get;
 }
 
@@ -94,6 +98,11 @@ export function checkColors(css) {
 	const errors = [];
 	for (const [name, ctx] of Object.entries(CONTEXTS)) {
 		const get = resolveContext(all, ctx.selectors);
+		// 고른 선택자가 theme.css에 없으면 바깥 값으로 몰래 검사하게 되므로 실패로 알린다(선택자를 고쳐 쓰거나 나눴을 때).
+		if (get.missing.length > 0) {
+			errors.push(`${name}: theme.css에서 선택자를 찾지 못했다 — ${get.missing.join(", ")}`);
+			continue;
+		}
 		const step = STEP[ctx.mode];
 		const block = get("block");
 		for (const role of LADDER) {

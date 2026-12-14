@@ -259,7 +259,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 편집 · 미디어 화면 옆에 서는 둥근 패널이다. 스토리: `floating-panel.stories.tsx`.
 
 - `surface="inset"`(기본)은 흰 판, `rounded-block`, 그림자 없음이고 글 설정과 파일 상세에 쓴다. `surface="floating"`은 틀 바탕, `shadow-float`, 모서리 `rounded-around-5.5/6.5`이고 Monti 창에 쓴다.
-- `width`는 `sm` 288px(글 설정 · 파일 상세)과 `md` 340px(Monti 창)이다.
+- `width`는 `sm` 288px과 `md` 340px(글 설정 · 파일 상세 · Monti 창)이다.
 - 머리 줄은 높이 52px에 `line` 밑줄이 있고, 안쪽 여백은 앞 20 · 뒤 12px다. 제목은 `heading`이고, 그 뒤에 `headerActions`와 닫기 버튼(28px 투명 아이콘 버튼)이 선다.
 - 본문은 `scroll="auto"`면 좌우 20 · 위아래 16px 안쪽 여백을 두고 제 안에서 스크롤한다. `scroll="none"`이면 여백 없이, 대화 칸처럼 스스로 스크롤하는 내용이 본문을 채운다.
 - `footer`는 `inset`에서 `line-soft` 윗선과 12px 안쪽 여백을 두고, `floating`에서는 선 없이 좌우 · 아래 12px를 둔다.

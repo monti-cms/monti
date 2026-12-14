@@ -8,7 +8,7 @@ import { Icon } from "./icon.tsx";
 
 export interface ChipProps {
 	children: ReactNode;
-	/** 글 앞 아이콘(16px). 무엇을 가리키는 칩인지(글 · 미디어 · 고른 문단) 알린다. */
+	/** 글 앞 아이콘(14px). 무엇을 가리키는 칩인지(글 · 미디어 · 고른 문단) 알린다. */
 	icon?: LucideIcon;
 	/** AI가 채운 값이면 글자가 AI 색이 된다. */
 	ai?: boolean;

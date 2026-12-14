@@ -103,7 +103,7 @@ Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)�
 
 ### 뒤집힌 판 (`data-monti-inverse`)
 
-내 말풍선 · 일괄 작업 막대 · 툴팁은 반대 테마의 글자와 선을 쓰는 뒤집힌 판이다. 바탕은 `--monti-inverse`이고, 안의 `ink` · `ink-soft` · `line` · `hover` · `fill` · `fill-hover` · `danger`가 판에 맞게 바뀌므로 안의 버튼에 따로 색을 주지 않는다. 밝게는 `navy-26` 바탕에 `navy-94` 글자와 흰색 반투명 면(`hover` 0.1, `fill` 0.12, `fill-hover` 0.18), 어둡게는 `navy-94` 바탕에 `navy-26` 글자와 남색 반투명 면이다. 뒤집힌 판 안의 `danger-soft`는 투명이다.
+내 말풍선 · 일괄 작업 막대 · 툴팁은 반대 테마의 글자와 선을 쓰는 뒤집힌 판이다. 바탕은 `--monti-inverse`이고, 안의 `ink` · `ink-soft` · `line` · `hover` · `fill` · `fill-hover` · `danger` · `focus`(초점 고리는 판의 글자색)가 판에 맞게 바뀌므로 안의 버튼에 따로 색을 주지 않는다. 밝게는 `navy-26` 바탕에 `navy-94` 글자와 흰색 반투명 면(`hover` 0.1, `fill` 0.12, `fill-hover` 0.18), 어둡게는 `navy-94` 바탕에 `navy-26` 글자와 남색 반투명 면이다. 뒤집힌 판 안의 `danger-soft`는 투명이다.
 
 ### 오류 톤 (`tone-danger`)
 

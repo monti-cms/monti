@@ -398,7 +398,6 @@
 	--monti-primary: var(--monti-navy-94);
 	--monti-primary-hover: var(--monti-navy-99);
 	--monti-on-primary: var(--monti-navy-26);
-	--monti-focus: var(--monti-navy-94);
 	--monti-brand: var(--monti-red-57);
 	--monti-brand-hover: var(--monti-red-61);
 	--monti-ai-text: var(--monti-red-76);
@@ -448,6 +447,8 @@
 	--monti-fill-hover: rgba(255, 255, 255, 0.18);
 	--monti-danger: var(--monti-brick-84);
 	--monti-danger-soft: transparent;
+	/* 초점 고리는 이 판의 글자색으로 다시 정한다. 그러지 않으면 바깥 판의 먹색이 그대로 와서 판과 같은 색이 된다. */
+	--monti-focus: var(--monti-ink);
 
 	background-color: var(--monti-inverse);
 	color: var(--monti-ink);

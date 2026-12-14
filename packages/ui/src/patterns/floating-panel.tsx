@@ -14,7 +14,7 @@ export interface FloatingPanelProps {
 	closeLabel?: string;
 	/** 맨 아래 칸(보내기 입력칸 · 적용 버튼). 구분선 아래에 붙는다. */
 	footer?: ReactNode;
-	/** 너비. sm 288px(글 설정 · 파일 상세) · md 340px(Monti 창). */
+	/** 너비. sm 288px · md 340px(글 설정 · 파일 상세 · Monti 창). */
 	width?: keyof typeof WIDTH;
 	/**
 	 * 본문 스크롤. `auto`는 본문이 안쪽 여백을 두고 제 안에서 스크롤한다. `none`은 여백도 스크롤도 두지 않아

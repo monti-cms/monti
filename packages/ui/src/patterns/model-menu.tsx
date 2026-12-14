@@ -157,7 +157,7 @@ function ThinkingDepth({
 				onKeyDown={keepKeys}
 				onValueChange={(next) => onValueChange(Array.isArray(next) ? (next[0] ?? 0) : next)}
 			>
-				<SliderPrimitive.Control className="flex h-5 w-full cursor-pointer touch-none items-center">
+				<SliderPrimitive.Control className="relative flex h-5 w-full cursor-pointer touch-none items-center after:absolute after:inset-x-0 after:-inset-y-0.5">
 					<SliderPrimitive.Track className="relative h-5 w-full rounded-full bg-fill-hover">
 						{/* 고른 점까지 찬 홈. 점의 중심은 양 끝에서 8px 안쪽이라, 찬 홈은 고른 점 너머 8px까지 덮는다. */}
 						<span

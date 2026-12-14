@@ -96,9 +96,7 @@ export function MediaDetailUsesSection({
 								) : (
 									<span
 										title={title}
-										className={`flex h-7 w-full min-w-0 items-center gap-2 px-2 text-type-label ${
-											rawTitle ? "text-ink-soft" : "text-ink-soft"
-										}`}
+										className="flex h-7 w-full min-w-0 items-center gap-2 px-2 text-ink-soft text-type-label"
 									>
 										<span className="shrink-0 text-ink-soft">
 											<Icon icon={FileText} size="sm" />
