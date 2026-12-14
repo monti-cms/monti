@@ -464,13 +464,13 @@
 }
 
 /*
- * 오류 상태: 칸 색(fill) · 글자 색 · 초점 색을 위험 색으로 바꾼다. 오류는 어디서나 옅은 빨간 면 + 빨간 테두리 한 가지로 보인다
- * (입력칸 · 고르기 칸 · 태그 칸 · 알림 줄 · 첨부 · 오류 출력). 테두리는 부품이 `border-danger-line`으로 함께 단다.
+ * 오류 상태: 칸 색(fill)과 초점 색을 위험 색으로 바꾼다. 오류는 어디서나 옅은 빨간 면 + 빨간 테두리 한 가지로 보인다
+ * (입력칸 · 고르기 칸 · 태그 칸 · 알림 줄 · 첨부 · 오류 출력). 테두리(`border-danger-line`)와 칸에 바로 쓴 글자의 빨강(`text-danger`)은 부품이 단다.
+ * 칸 위에 따로 놓인 것(태그 칸의 태그, 버튼)은 제 면을 가진 물건이라 색을 바꾸지 않는다.
  */
 @utility tone-danger {
 	--monti-fill: var(--monti-danger-soft);
 	--monti-fill-hover: var(--monti-danger-soft);
-	--monti-ink: var(--monti-danger);
 	--monti-focus: var(--monti-danger);
 }
 

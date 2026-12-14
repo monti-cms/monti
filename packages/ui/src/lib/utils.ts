@@ -32,10 +32,11 @@ export const focusRing =
 export const fieldFocus =
 	"focus-visible:border-focus focus-visible:bg-block focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24";
 
-/** 입력칸 · 선택칸의 오류. 옅은 빨간 면과 빨간 테두리가 서고, 초점을 받으면 같은 초점 모양이 빨간 색으로 선다. */
-export const fieldInvalid = "aria-invalid:tone-danger aria-invalid:not-focus-visible:border-danger-line";
+/** 입력칸 · 선택칸의 오류. 옅은 빨간 면 · 빨간 테두리 · 빨간 값 글자가 서고, 초점을 받으면 같은 초점 모양이 빨간 색으로 선다. */
+export const fieldInvalid =
+	"aria-invalid:tone-danger aria-invalid:text-danger aria-invalid:not-focus-visible:border-danger-line";
 
-/** 입력칸 묶음(`InputGroup` · 태그 칸)의 오류. 안의 칸이 오류이면 바깥 상자가 `fieldInvalid`와 같은 모양이 된다. */
+/** 입력칸 묶음(`InputGroup` · 태그 칸)의 오류. 안의 칸이 오류이면 바깥 상자가 `fieldInvalid`와 같은 면과 테두리가 된다. 값 글자의 빨강은 안의 칸이 단다. */
 export const fieldGroupInvalid =
 	"has-aria-invalid:tone-danger has-aria-invalid:not-has-focus-visible:border-danger-line";
 
