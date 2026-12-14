@@ -122,40 +122,38 @@ export function EditorHeaderBar({
 
 	if (isPublishedView) {
 		return (
-			<div className="border-line-soft border-b">
-				<EditorTopbar
-					onBack={() => onVersionChange("draft")}
-					backLabel={m.editor.backToDraft}
-					title={<span className="truncate">{title || m.list.untitled}</span>}
-					meta={
-						<span className="text-ink-soft text-type-label tabular-nums">
-							{publishedAt ? m.editor.publishedAtMeta(m.format.date(publishedAt)) : m.editor.version.published}
-						</span>
-					}
-					actions={
-						<>
-							{hasBody ? (
-								<ToggleButton
-									ref={settingsButtonRef}
-									size="md"
-									iconOnly
-									pressed={settingsOpen}
-									aria-label={m.editor.settings}
-									onClick={onToggleSettings}
-								>
-									<Icon icon={PanelRight} />
-								</ToggleButton>
-							) : null}
-							<Button variant="secondary" size="md" disabled={actionPending} onClick={onRequestRevert}>
-								{m.editor.revertToThis}
-							</Button>
-							<Button variant="quiet" size="md" onClick={() => onVersionChange("draft")}>
-								{m.editor.backToDraft}
-							</Button>
-						</>
-					}
-				/>
-			</div>
+			<EditorTopbar
+				onBack={() => onVersionChange("draft")}
+				backLabel={m.editor.backToDraft}
+				title={<span className="truncate">{title || m.list.untitled}</span>}
+				meta={
+					<span className="text-ink-soft text-type-label tabular-nums">
+						{publishedAt ? m.editor.publishedAtMeta(m.format.date(publishedAt)) : m.editor.version.published}
+					</span>
+				}
+				actions={
+					<>
+						{hasBody ? (
+							<ToggleButton
+								ref={settingsButtonRef}
+								size="md"
+								iconOnly
+								pressed={settingsOpen}
+								aria-label={m.editor.settings}
+								onClick={onToggleSettings}
+							>
+								<Icon icon={PanelRight} />
+							</ToggleButton>
+						) : null}
+						<Button variant="secondary" size="md" disabled={actionPending} onClick={onRequestRevert}>
+							{m.editor.revertToThis}
+						</Button>
+						<Button variant="quiet" size="md" onClick={() => onVersionChange("draft")}>
+							{m.editor.backToDraft}
+						</Button>
+					</>
+				}
+			/>
 		);
 	}
 
@@ -233,14 +231,12 @@ export function EditorHeaderBar({
 	);
 
 	return (
-		<div className="border-line-soft border-b">
-			<EditorTopbar
-				onBack={onBack}
-				backLabel={m.editor.back}
-				title={titleNode}
-				meta={<StatusDot status={status} label={m.list.statusLabels[status]} />}
-				actions={actionsNode}
-			/>
-		</div>
+		<EditorTopbar
+			onBack={onBack}
+			backLabel={m.editor.back}
+			title={titleNode}
+			meta={<StatusDot status={status} label={m.list.statusLabels[status]} />}
+			actions={actionsNode}
+		/>
 	);
 }
