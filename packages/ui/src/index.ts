@@ -70,10 +70,6 @@ export {
 } from "./patterns/sidebar.tsx";
 export { Pager, type PagerProps, StatusBar, type StatusBarProps } from "./patterns/status-bar.tsx";
 export {
-	ChatProposal,
-	type ChatProposalProps,
-	FieldSuggestion,
-	type FieldSuggestionProps,
 	SuggestedText,
 	type SuggestedTextProps,
 	SuggestionCard,
@@ -87,7 +83,8 @@ export { Toast, type ToastProps } from "./patterns/toast.tsx";
 export {
 	ToolApprovalCard,
 	type ToolApprovalCardProps,
-	type ToolApprovalItem,
+	ToolApprovalDiff,
+	type ToolApprovalDiffProps,
 	type ToolApprovalStatus,
 } from "./patterns/tool-approval-card.tsx";
 export { Tooltip, type TooltipProps, TooltipProvider } from "./patterns/tooltip.tsx";

@@ -83,18 +83,19 @@ export function ChatItem({ messageId, scrollAnchor = false, children }: ChatItem
 
 export interface ChatMessageProps {
 	/**
-	 * 누구의 글인지(AI SDK 메시지의 `role`을 그대로 넘긴다). `user`는 오른쪽 뒤집힌 판(inverse) 말풍선, `assistant`는 왼쪽 흰 말풍선.
+	 * 누구의 글인지(AI SDK 메시지의 `role`을 그대로 넘긴다). `user`는 오른쪽 뒤집힌 판(inverse) 말풍선, `assistant`는 판 없는 글.
 	 * ARIA의 `role`과 헷갈리지 않게 AI Elements처럼 `from`이라 부른다.
 	 */
 	from: "user" | "assistant";
-	/** 말풍선 아래 칸: AI가 한 일(Trace) · 코드(CodeBlock) · 승인 요청(ToolApprovalCard). */
+	/** 글 아래 칸: AI가 한 일(Trace) · 코드(CodeBlock) · 승인 요청(ToolApprovalCard). */
 	after?: ReactNode;
 	children: ReactNode;
 }
 
 /**
- * 대화 글 한 편. 얼굴 · 이름 없이 말풍선만 선다. 사람의 글은 뒤집힌 판(inverse) 말풍선으로 오른쪽에,
- * AI의 답은 흰 말풍선으로 왼쪽에 서고, 그 아래에 한 일 · 승인 요청이 이어진다.
+ * 대화 글 한 편. 얼굴 · 이름 없이 선다. 사람의 글은 뒤집힌 판(inverse) 말풍선으로 오른쪽에,
+ * AI의 답은 판 없이 창 바탕에 글로만 서고, 그 아래에 한 일 · 승인 요청이 이어진다.
+ * 대화 속 흰 판은 승인 요청만 쓴다: 흰 판이 보이면 내가 정할 것이 있다는 뜻이다.
  */
 export function ChatMessage({ from, after, children }: ChatMessageProps) {
 	const align = from === "user" ? "end" : "start";
@@ -109,8 +110,7 @@ export function ChatMessage({ from, after, children }: ChatMessageProps) {
 				data-slot="bubble"
 				data-align={align}
 				data-monti-inverse={from === "user" ? "" : undefined}
-				data-monti-surface={from === "user" ? undefined : "block"}
-				className="wrap-break-word flex w-fit min-w-0 max-w-[80%] flex-col gap-3 overflow-hidden rounded-block bg-block px-3.5 py-2 leading-relaxed"
+				className={`wrap-break-word flex min-w-0 flex-col gap-3 leading-relaxed ${BUBBLE[from]}`}
 			>
 				{children}
 			</div>
@@ -122,6 +122,12 @@ export function ChatMessage({ from, after, children }: ChatMessageProps) {
 		</div>
 	);
 }
+
+/** 사람의 글만 말풍선이다. AI의 답은 판 없이 4px만 들여 쓴다. */
+const BUBBLE = {
+	user: "w-fit max-w-[80%] overflow-hidden rounded-block bg-block px-3.5 py-2",
+	assistant: "w-full px-1",
+} as const;
 
 const MARKER = {
 	default: "",

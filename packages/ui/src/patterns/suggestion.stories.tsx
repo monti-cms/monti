@@ -1,14 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useRef, useState } from "react";
 import { fn } from "storybook/test";
-import {
-	ChatProposal,
-	FieldSuggestion,
-	SuggestedText,
-	SuggestionCard,
-	SuggestionDiff,
-	SuggestionMessage,
-} from "./suggestion.tsx";
+import { SuggestedText, SuggestionCard, SuggestionDiff, SuggestionMessage } from "./suggestion.tsx";
 
 const meta = {
 	title: "Patterns/Suggestion",
@@ -74,17 +67,3 @@ function CardDemo() {
 
 /** 제안 표시를 누르면 문단 아래에 뜨는 카드: 차례 넘기기, 버리기 · 받기, 이어서 요청. */
 export const Card: Story = { name: "제안 카드", render: () => <CardDemo /> };
-
-/** 대화에 붙는 제안 줄과, 입력칸 자리에 선 제안 상자. */
-export const InChatAndField: Story = {
-	name: "대화 속 제안 · 칸 제안",
-	render: () => (
-		<div className="flex w-84 flex-col gap-4">
-			<ChatProposal number={1} label="더 짧게" description="본문에 표시했어요" onOpen={fn()} />
-			<ChatProposal number={2} label="고쳐 쓰기" description="받았어요" settled onOpen={fn()} />
-			<FieldSuggestion onReject={fn()} onAccept={fn()}>
-				세 번째로 블로그를 다시 만들며, 쓰기·옮기기·발행을 한곳에 모은 작은 CMS 이야기.
-			</FieldSuggestion>
-		</div>
-	),
-};

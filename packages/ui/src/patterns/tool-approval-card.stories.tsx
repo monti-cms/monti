@@ -1,39 +1,43 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { ArrowRight } from "lucide-react";
 import { expect, fn } from "storybook/test";
-import { CodeBlock, CodeBlockContent, CodeBlockLine } from "./code-block.tsx";
-import { ToolApprovalCard } from "./tool-approval-card.tsx";
+import { Button, Icon } from "../foundation.ts";
+import { ToolApprovalCard, ToolApprovalDiff } from "./tool-approval-card.tsx";
 
 const meta = {
 	title: "Patterns/ToolApprovalCard",
 	tags: ["autodocs"],
 	component: ToolApprovalCard,
 	args: {
+		title: "요약 다듬기",
+		approveLabel: "받기",
+		rejectLabel: "버리기",
+		approvedLabel: "받음",
+		rejectedLabel: "버림",
 		status: "pending",
 		onApprove: fn(),
 		onReject: fn(),
-		items: [
-			{
-				id: "t1",
-				title: "«API 키 넣기» 요약 바꾸기",
-				summary: "entries_update · 요약",
-				detail: (
-					<CodeBlock size="sm">
-						<CodeBlockContent wrap>
-							<CodeBlockLine variant="removed">관리 화면에서 API 키를 넣는 길을 차근차근 안내한다.</CodeBlockLine>
-							<CodeBlockLine variant="added">관리 화면에서 API 키를 넣는 길을 안내한다.</CodeBlockLine>
-						</CodeBlockContent>
-					</CodeBlock>
-				),
-			},
-		],
+		aside: (
+			<Button variant="quiet" size="xs">
+				본문에서 보기
+				<Icon icon={ArrowRight} size="sm" />
+			</Button>
+		),
+		children: (
+			<ToolApprovalDiff
+				before="API 키는 설정 화면에서 만들어요. 만든 키는 한 번만 보여요. 키를 잃어버리면 새로 만들어야 해요."
+				after="API 키는 설정 화면에서 만들고, 한 번만 보여요. 잃어버리면 새로 만들어요."
+			/>
+		),
 	},
 	argTypes: {
 		status: { control: "inline-radio", options: ["pending", "approved", "rejected"] },
-		items: { control: false },
+		children: { control: false },
+		aside: { control: false },
 	},
 	decorators: [
 		(Story) => (
-			<div className="w-88">
+			<div className="w-80">
 				<Story />
 			</div>
 		),
@@ -43,29 +47,55 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const Single: Story = {
-	name: "1건",
+/** 본문 고치기: 고친 글이 위에 크게, 고치기 전 글이 아래에 지운 줄로 선다. */
+export const Edit: Story = {
+	name: "본문 고치기",
 	play: async ({ args, canvas, userEvent }) => {
-		await userEvent.click(canvas.getByRole("button", { name: "승인" }));
-		await expect(args.onApprove).toHaveBeenCalledWith(["t1"]);
+		await userEvent.click(canvas.getByRole("button", { name: "받기" }));
+		await expect(args.onApprove).toHaveBeenCalledOnce();
 	},
 };
 
-export const Many: Story = {
-	name: "여러 건",
+/** 지우기: 내용 칸 없이 대상 이름과 덧말만, 승인 버튼은 빨간 글자. */
+export const Trash: Story = {
+	name: "휴지통으로",
 	args: {
-		items: [
-			{ id: "t1", title: "«API 키 넣기» 요약 바꾸기", summary: "entries_update · 요약" },
-			{ id: "t2", title: "«표 넣기»에 태그 «보안» 더하기", summary: "entries_update · 태그" },
-			{ id: "t3", title: "«각주 달기» 발행", summary: "entries_publish" },
-		],
+		title: "휴지통으로 보낼까요?",
+		target: "임시 메모",
+		aside: "문서 · 3주 전 수정",
+		approveLabel: "휴지통으로",
+		rejectLabel: "거절",
+		danger: true,
+		children: undefined,
 	},
 	play: async ({ args, canvas, userEvent }) => {
-		await userEvent.click(canvas.getByRole("checkbox", { name: "«각주 달기» 발행 고르기" }));
-		await userEvent.click(canvas.getByRole("button", { name: "선택 승인 (2)" }));
-		await expect(args.onApprove).toHaveBeenCalledWith(["t1", "t2"]);
+		await userEvent.click(canvas.getByRole("button", { name: "거절" }));
+		await expect(args.onReject).toHaveBeenCalledOnce();
 	},
 };
 
-export const Approved: Story = { name: "승인함", args: { status: "approved" } };
-export const Rejected: Story = { name: "거절함", args: { status: "rejected" } };
+/** 답한 뒤: 한 줄로 접히고, 누르면 받은 내용을 다시 펼친다. */
+export const Approved: Story = {
+	name: "받은 뒤",
+	args: { status: "approved" },
+	play: async ({ canvas, userEvent }) => {
+		const row = canvas.getByRole("button", { name: /요약 다듬기/ });
+		await expect(row).toHaveAttribute("aria-expanded", "false");
+		await expect(canvas.queryByRole("button", { name: "받기" })).toBeNull();
+		await userEvent.click(row);
+		await expect(row).toHaveAttribute("aria-expanded", "true");
+		await expect(canvas.getByText(/한 번만 보여요\. 잃어버리면/)).toBeVisible();
+	},
+};
+
+export const Rejected: Story = {
+	name: "거절한 뒤",
+	args: {
+		title: "휴지통으로 보낼까요?",
+		target: "임시 메모",
+		aside: "문서 · 3주 전 수정",
+		status: "rejected",
+		rejectedLabel: "거절함",
+		children: undefined,
+	},
+};

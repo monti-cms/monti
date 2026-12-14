@@ -16,7 +16,7 @@ import { Button, Icon, MontiEyes } from "../foundation.ts";
 import { ChatItem, ChatMessage } from "../patterns/chat-thread.tsx";
 import { CodeBlock, CodeBlockContent } from "../patterns/code-block.tsx";
 import { Sidebar, SidebarGroup, SidebarItem } from "../patterns/sidebar.tsx";
-import { ToolApprovalCard } from "../patterns/tool-approval-card.tsx";
+import { ToolApprovalCard, ToolApprovalDiff } from "../patterns/tool-approval-card.tsx";
 import {
 	Trace,
 	TraceCollapsible,
@@ -137,21 +137,13 @@ export function DemoConversation() {
 									</TraceCollapsibleContent>
 								</TraceCollapsible>
 							</Trace>
-							<ToolApprovalCard
-								items={[
-									{
-										id: "t1",
-										title: "'API 키 넣기'에 태그 '보안' 더하기",
-										summary: "entries_update · 태그",
-									},
-								]}
-								onApprove={() => {}}
-								onReject={() => {}}
-							/>
+							<ToolApprovalCard title="태그를 더할까요?" target="API 키 넣기" onApprove={() => {}} onReject={() => {}}>
+								<ToolApprovalDiff before="리뷰, 번역" after="리뷰, 번역, 보안" />
+							</ToolApprovalCard>
 						</>
 					}
 				>
-					요약은 편집기 여백에 제안해 두었어요. 태그는 아래에서 승인해 주세요.
+					요약은 본문에 표시해 두었어요. 태그는 승인해 주세요.
 				</ChatMessage>
 			</ChatItem>
 		</>

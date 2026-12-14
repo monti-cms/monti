@@ -1,11 +1,11 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
-import { ArrowRight, ArrowUp, ChevronDown, ChevronUp, User } from "lucide-react";
+import { ArrowUp, ChevronDown, ChevronUp, User } from "lucide-react";
 import { type ReactNode, type RefObject, useState } from "react";
 import { Button, Icon, MontiEyes } from "../foundation.ts";
 import { fieldGroupFocus, focusRing } from "../lib/utils.ts";
 
-// AI 제안의 부품들. 본문 속 표시(SuggestedText), 표시를 누르면 뜨는 제안 카드(SuggestionCard),
-// 대화 속 제안 줄(ChatProposal), 입력칸 위의 제안 상자(FieldSuggestion).
+// 본문 속 AI 제안의 부품들. 본문 속 표시(SuggestedText)와 표시를 누르면 뜨는 제안 카드(SuggestionCard).
+// 대화 속에서 받거나 버리는 상자는 ToolApprovalCard가 맡는다.
 
 export interface SuggestedTextProps {
 	/** 제안 번호. 본문과 대화 · 카드가 같은 번호로 서로를 가리킨다. */
@@ -245,71 +245,5 @@ export function SuggestionCard({
 				</PopoverPrimitive.Positioner>
 			</PopoverPrimitive.Portal>
 		</PopoverPrimitive.Root>
-	);
-}
-
-export interface ChatProposalProps {
-	number: number;
-	label: ReactNode;
-	/** 아래 줄: `본문에 표시했어요` · `받았어요` · `버렸어요`. */
-	description: ReactNode;
-	/** 받았거나 버린 제안은 흐리게 선다. */
-	settled?: boolean;
-	onOpen: () => void;
-}
-
-/** 대화 속 제안 한 줄. 누르면 본문의 그 자리로 가서 제안 카드를 연다. */
-export function ChatProposal({ number, label, description, settled = false, onOpen }: ChatProposalProps) {
-	return (
-		<button
-			type="button"
-			data-slot="chat-proposal"
-			data-settled={settled || undefined}
-			onClick={onOpen}
-			className={`group/proposal flex w-full cursor-pointer items-center gap-3 rounded-around-2.5/5 bg-block p-2.5 text-start transition-colors hover:bg-hover data-settled:bg-transparent data-settled:text-ink-soft ${focusRing}`}
-		>
-			<span
-				aria-hidden="true"
-				className="inline-flex size-5 flex-none items-center justify-center rounded-full bg-selected font-semibold text-ink text-type-caption tabular-nums group-data-settled/proposal:opacity-45"
-			>
-				{number}
-			</span>
-			<span className="flex min-w-0 flex-1 flex-col">
-				<span className="truncate font-medium text-type-menu">{label}</span>
-				<span className="truncate text-ink-soft text-type-caption group-data-settled/proposal:text-ink-soft">
-					{description}
-				</span>
-			</span>
-			<span className="flex-none text-ink-soft group-data-settled/proposal:opacity-45">
-				<Icon icon={ArrowRight} />
-			</span>
-		</button>
-	);
-}
-
-export interface FieldSuggestionProps {
-	/** 제안한 값. */
-	children: ReactNode;
-	onReject: () => void;
-	onAccept: () => void;
-}
-
-/** 입력칸 자리에 선 AI 제안 상자(글 설정의 요약 등). 받으면 값이 칸에 들어가고 상자는 칸으로 돌아간다. */
-export function FieldSuggestion({ children, onReject, onAccept }: FieldSuggestionProps) {
-	return (
-		<div data-slot="field-suggestion" className="flex flex-col gap-1.5 rounded-block bg-fill px-4 pt-2 pb-3.5">
-			<div className="flex items-center gap-1.5">
-				<span className="font-semibold text-ai-text text-type-menu">제안</span>
-				<div className="ms-auto flex items-center">
-					<Button variant="quiet" size="xs" onClick={onReject}>
-						버리기
-					</Button>
-					<Button variant="quiet" size="xs" onClick={onAccept}>
-						받기
-					</Button>
-				</div>
-			</div>
-			<p className="m-0 text-type-body">{children}</p>
-		</div>
 	);
 }
