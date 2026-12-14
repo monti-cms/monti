@@ -64,7 +64,7 @@ export function ToolApprovalCard({
 		</Button>
 	) : null;
 	const body = children ? (
-		<div data-slot="tool-approval-content" className="flex flex-col gap-1 border-line-soft border-t px-3 py-2.5">
+		<div data-slot="tool-approval-content" className="flex flex-col gap-1 border-line-soft border-t px-4 py-2.5">
 			{children}
 		</div>
 	) : null;
@@ -77,7 +77,7 @@ export function ToolApprovalCard({
 				data-monti-surface="block"
 				className={CARD}
 			>
-				<div className={`flex h-10 items-center gap-2 ps-3 ${open ? END_WITH_OPEN : "pe-3"}`}>
+				<div className={`flex h-10 items-center gap-2 ps-4 ${open ? END_WITH_OPEN : "pe-4"}`}>
 					{head}
 					{open}
 				</div>
@@ -102,9 +102,9 @@ export function ToolApprovalCard({
 			data-monti-surface="block"
 			className={CARD}
 		>
-			<div className={`flex h-10 items-center gap-1 ps-1 ${open ? END_WITH_OPEN : "pe-1"}`}>
+			<div className={`flex h-10 items-center gap-1 ps-1.5 ${open ? END_WITH_OPEN : "pe-1.5"}`}>
 				<Collapsible.Trigger
-					className={`group/trigger flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-control ps-2 pe-1 text-start hover:bg-hover ${focusRing}`}
+					className={`group/trigger flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-control ps-2.5 pe-1.5 text-start hover:bg-hover ${focusRing}`}
 				>
 					{head}
 					<span className="flex flex-none items-center gap-1 text-ink-soft text-type-caption">
@@ -129,10 +129,12 @@ export function ToolApprovalCard({
 }
 
 /**
- * 머리 줄 끝의 `보기` 화살표가 왼쪽 글과 같은 12px 안쪽에 보이게 하는 오른쪽 여백.
- * 버튼 끝 여백(6px)과 화살표 그림 안의 빈 곳(약 5px)이 이미 있어 판 여백은 1px만 둔다(재어 보면 왼쪽 12 · 오른쪽 12). 접는 표시(⌄)로 끝나면 pe-1 + 버튼 안 4px + 그림 안 4px.
+ * 상자 안 글과 그림은 왼쪽 · 오른쪽 모두 16px 줄에 선다: 머리 줄의 눈과 제목, 바뀌는 내용, 덧말, 버튼 글자, `보기` 화살표.
+ * 버튼 상자는 판 끝에서 6px 안에 서서 판 모서리(버튼 모서리 + 6px)와 한 중심을 갖고, 버튼 안 여백 10px으로 글자가 16px에 온다.
+ * `보기` 화살표는 버튼 끝 여백(6px)과 그림 안의 빈 곳(약 5px)이 있어 판 여백 5px로 16px에 맞춘다.
+ * 답한 뒤 줄은 누르는 칸을 판 끝에서 6px에 두고 칸 안 10px으로 글자를 16px에 둔다.
  */
-const END_WITH_OPEN = "pe-0.25";
+const END_WITH_OPEN = "pe-1.25";
 
 /** 흰 판 하나. 안의 줄이 판 끝까지 닿도록 여백은 칸마다 따로 준다. 초점 고리가 잘리지 않게 넘침을 자르지 않는다. */
 const CARD = "flex flex-col rounded-around-1.5 bg-block text-ink";
@@ -164,7 +166,7 @@ function Footer({ aside, children }: { aside?: ReactNode; children?: ReactNode }
 	return (
 		<div
 			data-slot="tool-approval-actions"
-			className="flex h-11 items-center gap-1 border-line-soft border-t ps-3 pe-1.5"
+			className="flex h-11 items-center gap-1 border-line-soft border-t ps-4 pe-1.5"
 		>
 			<div className="flex min-w-0 flex-1 items-center truncate text-ink-soft text-type-caption">{aside}</div>
 			{children}
