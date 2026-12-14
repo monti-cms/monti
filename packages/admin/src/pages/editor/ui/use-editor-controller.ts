@@ -1,6 +1,10 @@
-import { useState } from "react";
-import type { Entry } from "../../../data/types.ts";
-import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useMemo, useState } from "react";
+import type { Entry, EntryList } from "../../../data/types.ts";
+import { entryQueries } from "../../../entities/entry/api/queries.ts";
+import { NEW_ENTRY, titleFieldKey } from "../../../entities/entry/model/entry.ts";
+import { useAdminClient } from "../../../shared/api/provider.tsx";
+import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { EditorDialogsProps } from "./editor-states.tsx";
 import { useEditorActions } from "./use-editor-actions.ts";
 import { useEditorData } from "./use-editor-data.ts";
@@ -32,6 +36,9 @@ export function useEditorController({
 	onOpenSettings,
 	onPreview,
 }: UseEditorControllerInput) {
+	const client = useAdminClient();
+	const queryClient = useQueryClient();
+	const m = useMessages();
 	const [versionState, setVersionState] = useState<{ key: string; mode: "draft" | "published" }>({
 		key: "",
 		mode: "draft",
@@ -129,6 +136,54 @@ export function useEditorController({
 		onConfirmTrash: () => void actions.executeTrash(),
 	};
 
+	const creatableCollections = useMemo(() => {
+		const set = new Set<string>();
+		for (const [key, col] of Object.entries(data.schema?.collections ?? {})) {
+			if (!col.body) set.add(key);
+		}
+		return set;
+	}, [data.schema]);
+
+	const createRelation = useCallback(
+		async (targetCollection: string, name: string): Promise<string | null> => {
+			if (!data.schema) return null;
+			const targetLocale = save.savedEntry?.locale ?? data.schema.locales[0] ?? "ko";
+			const targetTitleKey = titleFieldKey({ schema: data.schema }, targetCollection);
+			try {
+				const created = await client.entries.create({
+					collection: targetCollection,
+					locale: targetLocale,
+					slug: null,
+					folder_id: null,
+					fields: { [targetTitleKey]: name },
+				});
+				queryClient.setQueryData<EntryList>(
+					entryQueries.list(client, { collection: targetCollection, limit: 200, offset: 0 }).queryKey,
+					(prev) => (prev ? { ...prev, items: [created, ...prev.items], total: prev.total + 1 } : prev),
+				);
+				void queryClient.invalidateQueries({ queryKey: entryQueries.all });
+				return created.id;
+			} catch (error) {
+				save.pushToast(errorMessage(m, error), "danger");
+				return null;
+			}
+		},
+		[client, data.schema, m, queryClient, save],
+	);
+
+	const formProps = {
+		missingKeys: isPublishedView ? [] : save.missingKeys,
+		slugError: isPublishedView ? null : save.slugError,
+		relationsByCollection: data.relationsByCollection,
+		creatableCollections,
+		onCreateRelation: isPublishedView ? undefined : createRelation,
+		mediaById: data.mediaById,
+		disabled: isPublishedView,
+		onSlugChange: (next: string | null) => save.updateDraft((prev) => ({ ...prev, slug: next })),
+		onFieldChange: (key: string, value: unknown) =>
+			save.updateDraft((prev) => ({ ...prev, fields: { ...prev.fields, [key]: value } })),
+	};
+
 	return {
 		version,
 		setVersion,
@@ -138,6 +193,7 @@ export function useEditorController({
 		actions,
 		readyForCurrent,
 		requestBack,
+		formProps,
 		dialogProps,
 	};
 }

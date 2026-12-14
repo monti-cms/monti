@@ -1,4 +1,4 @@
-import { Button, Icon, Menu, MenuItem, TagField, TagFieldAdd } from "@monti-cms/ui";
+import { Button, Icon } from "@monti-cms/ui";
 import { File as FileIcon, X } from "lucide-react";
 import type { MediaItem } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -24,44 +24,6 @@ export function datetimeLocalToIso(raw: string): string | undefined {
 	const hh = pad(Math.floor(abs / 60));
 	const mm = pad(abs % 60);
 	return `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}T${pad(parsed.getHours())}:${pad(parsed.getMinutes())}:00${sign}${hh}:${mm}`;
-}
-
-export function MultiChipField({
-	items,
-	choices,
-	disabled,
-	onChange,
-}: {
-	items: { id: string; label: string }[];
-	choices: { value: string; label: string }[];
-	disabled?: boolean;
-	onChange: (next: string[]) => void;
-}) {
-	const m = useMessages();
-	const selected = new Set(items.map((item) => item.id));
-	const remaining = choices.filter((choice) => !selected.has(choice.value));
-	return (
-		<TagField
-			items={items}
-			disabled={disabled}
-			onRemove={(id) => {
-				if (disabled) return;
-				onChange(items.filter((item) => item.id !== id).map((item) => item.id));
-			}}
-			removeLabel={m.editor.panel.removeTag}
-			add={
-				disabled || remaining.length === 0 ? null : (
-					<Menu trigger={<TagFieldAdd>{m.editor.panel.addOption}</TagFieldAdd>}>
-						{remaining.map((choice) => (
-							<MenuItem key={choice.value} onClick={() => onChange([...items.map((item) => item.id), choice.value])}>
-								{choice.label}
-							</MenuItem>
-						))}
-					</Menu>
-				)
-			}
-		/>
-	);
 }
 
 export function MediaFieldPreview({

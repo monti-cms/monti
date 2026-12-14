@@ -77,6 +77,14 @@ const home = createRoute({
 	},
 });
 
+const collectionsIndex = createRoute({
+	getParentRoute: () => frame,
+	path: "c",
+	beforeLoad: () => {
+		throw redirect({ to: "/c/$collection", params: { collection: "posts" } });
+	},
+});
+
 function CollectionListRoute() {
 	const { collection } = collectionRoute.useParams();
 	const search = collectionRoute.useSearch();
@@ -235,6 +243,14 @@ const trash = createRoute({
 	component: () => <PagePlaceholder title="휴지통" />,
 });
 
+const settingsIndex = createRoute({
+	getParentRoute: () => frame,
+	path: "settings",
+	beforeLoad: () => {
+		throw redirect({ to: "/settings/$tab", params: { tab: "site" } });
+	},
+});
+
 const settings = createRoute({
 	getParentRoute: () => frame,
 	path: "settings/$tab",
@@ -243,6 +259,14 @@ const settings = createRoute({
 			throw redirect({ to: "/settings/$tab", params: { tab: "site" } });
 	},
 	component: () => <PagePlaceholder title="설정" />,
+});
+
+const toolsIndex = createRoute({
+	getParentRoute: () => frame,
+	path: "tools",
+	beforeLoad: () => {
+		throw redirect({ to: "/tools/$tab", params: { tab: "keys" } });
+	},
 });
 
 const tools = createRoute({
@@ -262,7 +286,18 @@ const signIn = createRoute({
 
 const routeTree = root.addChildren([
 	signIn,
-	frame.addChildren([home, collectionRoute, entry, media, trash, settings, tools]),
+	frame.addChildren([
+		home,
+		collectionsIndex,
+		collectionRoute,
+		entry,
+		media,
+		trash,
+		settingsIndex,
+		settings,
+		toolsIndex,
+		tools,
+	]),
 ]);
 
 /**

@@ -127,6 +127,7 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 		isNotFound,
 		isError,
 		retryLoad,
+		schema,
 		collection,
 		hasBody,
 		titleKey,

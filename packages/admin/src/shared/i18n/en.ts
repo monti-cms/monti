@@ -304,6 +304,7 @@ export const en: Messages = {
 			close: "Close entry settings",
 			selectPlaceholder: "Select",
 			addOption: "Add",
+			createOption: (name) => `Create "${name}"`,
 			noMedia: "No media selected",
 		},
 	},

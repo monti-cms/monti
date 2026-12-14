@@ -602,8 +602,9 @@ export const EditAllSchemaFieldTypes: Story = {
 		await userEvent.click(canvas.getByRole("combobox", { name: "분류" }));
 		await userEvent.click(await body.findByRole("option", { name: "가이드" }));
 
-		await userEvent.click(canvas.getByRole("button", { name: "추가" }));
-		await userEvent.click(await body.findByRole("menuitem", { name: "리뷰" }));
+		await userEvent.click(canvas.getByRole("combobox", { name: "태그" }));
+		await userEvent.click(await body.findByRole("option", { name: "리뷰" }));
+		await userEvent.keyboard("{Escape}");
 
 		await userEvent.click(canvas.getByRole("combobox", { name: "출처" }));
 		await userEvent.click(await body.findByRole("option", { name: "external" }));

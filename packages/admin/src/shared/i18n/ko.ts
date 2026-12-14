@@ -301,6 +301,7 @@ export interface Messages {
 			close: string;
 			selectPlaceholder: string;
 			addOption: string;
+			createOption: (name: string) => string;
 			noMedia: string;
 		};
 	};
@@ -833,6 +834,7 @@ export const ko: Messages = {
 			close: "글 설정 닫기",
 			selectPlaceholder: "선택",
 			addOption: "추가",
+			createOption: (name) => `"${name}" 새로 만들기`,
 			noMedia: "선택된 미디어가 없습니다",
 		},
 	},

@@ -154,15 +154,7 @@ export function EntrySideEditor({
 						collection={data.collection}
 						slug={formSource.slug}
 						fields={formSource.fields}
-						missingKeys={isPublishedView ? [] : save.missingKeys}
-						slugError={isPublishedView ? null : save.slugError}
-						relationsByCollection={data.relationsByCollection}
-						mediaById={data.mediaById}
-						disabled={isPublishedView}
-						onSlugChange={(next) => save.updateDraft((prev) => ({ ...prev, slug: next }))}
-						onFieldChange={(key, value) =>
-							save.updateDraft((prev) => ({ ...prev, fields: { ...prev.fields, [key]: value } }))
-						}
+						{...ctrl.formProps}
 					/>
 				)}
 			</FloatingPanel>

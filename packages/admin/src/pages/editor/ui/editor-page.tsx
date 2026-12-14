@@ -176,14 +176,7 @@ export function EditorPage({
 										collection={data.collection}
 										slug={save.draft.slug}
 										fields={save.draft.fields}
-										missingKeys={save.missingKeys}
-										slugError={save.slugError}
-										relationsByCollection={data.relationsByCollection}
-										mediaById={data.mediaById}
-										onSlugChange={(next) => save.updateDraft((prev) => ({ ...prev, slug: next }))}
-										onFieldChange={(key, value) =>
-											save.updateDraft((prev) => ({ ...prev, fields: { ...prev.fields, [key]: value } }))
-										}
+										{...ctrl.formProps}
 									/>
 								</div>
 							</div>
@@ -198,17 +191,9 @@ export function EditorPage({
 							slug={panelSource.slug}
 							fields={panelSource.fields}
 							omitFieldKey={data.titleKey}
-							missingKeys={isPublishedView ? [] : save.missingKeys}
-							slugError={isPublishedView ? null : save.slugError}
-							relationsByCollection={data.relationsByCollection}
-							mediaById={data.mediaById}
-							disabled={isPublishedView}
 							loading={isPublishedView && !data.publishedEntry}
-							onSlugChange={(next) => save.updateDraft((prev) => ({ ...prev, slug: next }))}
-							onFieldChange={(key, value) =>
-								save.updateDraft((prev) => ({ ...prev, fields: { ...prev.fields, [key]: value } }))
-							}
 							onClose={closeSettingsAndRestoreFocus}
+							{...ctrl.formProps}
 						/>
 					</div>
 				) : null}

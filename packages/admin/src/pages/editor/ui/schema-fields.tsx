@@ -1,9 +1,9 @@
-import { Field, Input, Select, Switch } from "@monti-cms/ui";
+import { Field, Input, MultiSelect, Select, Switch } from "@monti-cms/ui";
 import type { Entry, Field as FieldSchema, MediaItem } from "../../../data/types.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type ConditionalFieldValue, changeConditionalOption } from "../model/editor-model.ts";
-import { datetimeLocalToIso, isoToDatetimeLocal, MediaFieldPreview, MultiChipField } from "./schema-field-controls.tsx";
+import { datetimeLocalToIso, isoToDatetimeLocal, MediaFieldPreview } from "./schema-field-controls.tsx";
 
 export interface SchemaFieldsProps {
 	fields: Record<string, FieldSchema>;
@@ -14,6 +14,8 @@ export interface SchemaFieldsProps {
 	prefixPath?: string;
 	disabled?: boolean;
 	relationsByCollection: Record<string, readonly Entry[]>;
+	creatableCollections?: ReadonlySet<string>;
+	onCreateRelation?: (collection: string, name: string) => Promise<string | null>;
 	mediaById: ReadonlyMap<string, MediaItem>;
 	onChange: (key: string, value: unknown) => void;
 }
@@ -28,6 +30,7 @@ function ChoiceField({
 	choices,
 	disabled,
 	noneLabel,
+	onCreateOption,
 	onChange,
 }: {
 	label: string;
@@ -37,18 +40,35 @@ function ChoiceField({
 	choices: { value: string; label: string }[];
 	disabled: boolean;
 	noneLabel: string;
+	onCreateOption?: (name: string) => Promise<string | null>;
 	onChange: (next: unknown) => void;
 }) {
+	const m = useMessages();
 	if (many) {
 		const arr = Array.isArray(value) ? value.map(String) : [];
-		const items = arr.map((id) => ({ id, label: choices.find((c) => c.value === id)?.label ?? id }));
 		return (
 			<Field label={label} error={error}>
-				<MultiChipField
-					items={items}
-					choices={choices}
+				<MultiSelect
+					size="md"
+					aria-label={label}
+					options={choices}
+					value={arr}
+					placeholder={noneLabel}
+					searchPlaceholder={m.list.searchPlaceholder}
+					emptyLabel={m.editor.slash.empty}
+					removeLabel={m.editor.panel.removeTag}
+					createLabel={m.editor.panel.createOption}
+					onCreateOption={
+						onCreateOption
+							? async (name) => {
+									const createdId = await onCreateOption(name);
+									if (createdId && !arr.includes(createdId)) onChange([...arr, createdId]);
+								}
+							: undefined
+					}
 					disabled={disabled}
-					onChange={(next) => onChange(next.length > 0 ? next : undefined)}
+					invalid={Boolean(error)}
+					onValueChange={(next) => onChange(next.length > 0 ? next : undefined)}
 				/>
 			</Field>
 		);
@@ -77,6 +97,8 @@ export function SchemaFields({
 	prefixPath = "",
 	disabled = false,
 	relationsByCollection,
+	creatableCollections,
+	onCreateRelation,
 	mediaById,
 	onChange,
 }: SchemaFieldsProps) {
@@ -161,6 +183,8 @@ export function SchemaFields({
 									value: entry.id,
 									label: titleOf(entry) || m.list.untitled,
 								}));
+					const canCreate =
+						field.type === "relation" && Boolean(onCreateRelation) && Boolean(creatableCollections?.has(field.to));
 					return (
 						<ChoiceField
 							key={key}
@@ -171,6 +195,7 @@ export function SchemaFields({
 							choices={choices}
 							disabled={disabled}
 							noneLabel={m.editor.panel.none}
+							onCreateOption={canCreate && onCreateRelation ? (name) => onCreateRelation(field.to, name) : undefined}
 							onChange={(next) => onChange(key, next)}
 						/>
 					);
@@ -219,6 +244,8 @@ export function SchemaFields({
 										prefixPath={path}
 										disabled={disabled}
 										relationsByCollection={relationsByCollection}
+										creatableCollections={creatableCollections}
+										onCreateRelation={onCreateRelation}
 										mediaById={mediaById}
 										onChange={(subKey, subValue) =>
 											onChange(key, {

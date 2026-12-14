@@ -11,6 +11,8 @@ export interface SettingsPanelProps {
 	missingKeys: readonly string[];
 	slugError?: string | null;
 	relationsByCollection: Record<string, readonly Entry[]>;
+	creatableCollections?: ReadonlySet<string>;
+	onCreateRelation?: (collection: string, name: string) => Promise<string | null>;
 	mediaById: ReadonlyMap<string, MediaItem>;
 	disabled?: boolean;
 	loading?: boolean;
@@ -28,6 +30,8 @@ export function EntryMetadataForm({
 	missingKeys,
 	slugError,
 	relationsByCollection,
+	creatableCollections,
+	onCreateRelation,
 	mediaById,
 	disabled = false,
 	onSlugChange,
@@ -59,6 +63,8 @@ export function EntryMetadataForm({
 				missingKeys={missingKeys}
 				disabled={disabled}
 				relationsByCollection={relationsByCollection}
+				creatableCollections={creatableCollections}
+				onCreateRelation={onCreateRelation}
 				mediaById={mediaById}
 				onChange={onFieldChange}
 			/>
