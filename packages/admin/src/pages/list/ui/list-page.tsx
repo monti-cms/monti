@@ -298,7 +298,6 @@ export function ListPage({
 						<div data-slot="list-empty-canvas" className="flex min-h-60 flex-1 items-center justify-center py-20">
 							<EmptyState
 								illustration={<MontiMotion state="empty" size="xl" />}
-								ground={false}
 								title={m.list.empty.title}
 								description={m.list.empty.description}
 								action={

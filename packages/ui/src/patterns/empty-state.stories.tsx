@@ -8,7 +8,6 @@ const meta = {
 	component: EmptyState,
 	args: {
 		illustration: <MontiMotion state="empty" size="xl" />,
-		ground: false,
 		title: "글이 없어요",
 		description: "새 글을 쓰면 여기에 모여요.",
 		action: (
@@ -32,7 +31,6 @@ export const ProblemMascot: Story = {
 	name: "오류 화면",
 	args: {
 		illustration: <MontiMotion state="problem" size="xl" />,
-		ground: true,
 		title: "불러오지 못했어요",
 		description: undefined,
 		action: undefined,

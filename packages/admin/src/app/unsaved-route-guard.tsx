@@ -73,7 +73,6 @@ export function PagePlaceholder({ title }: { title: string }) {
 			<div className="flex flex-1 items-center justify-center py-20">
 				<EmptyState
 					illustration={<MontiMotion state="puddle" size="xl" />}
-					ground={false}
 					title="준비 중"
 					description="곧 만나볼 수 있어요."
 				/>
@@ -87,7 +86,6 @@ export function StandalonePlaceholder({ title }: { title: string }) {
 		<div className="flex flex-1 items-center justify-center py-20">
 			<EmptyState
 				illustration={<MontiMotion state="puddle" size="xl" />}
-				ground={false}
 				title={title}
 				description="곧 만나볼 수 있어요."
 			/>

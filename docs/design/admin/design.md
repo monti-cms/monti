@@ -88,7 +88,7 @@ Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)�
 | `status-dot-changed` | `orange-70` | `orange-76` | 목록 시트 보기의 바뀜 작은 점 |
 | `overlay` | `rgba(34,35,43,.3)` | `rgba(0,0,0,.5)` | 대화상자 뒤 막 |
 
-`--monti-inverse`(밝게 `navy-26`, 어둡게 `navy-94`)는 뒤집힌 판의 바탕이고, `--monti-mascot-ground`(마스코트 바닥 그림자), `--monti-scrollbar` · `--monti-scrollbar-hover`(스크롤 막대)는 유틸리티 없이 변수로만 쓴다.
+`--monti-inverse`(밝게 `navy-26`, 어둡게 `navy-94`)는 뒤집힌 판의 바탕이고, `--monti-scrollbar` · `--monti-scrollbar-hover`(스크롤 막대)는 유틸리티 없이 변수로만 쓴다.
 
 ### 놓인 바탕 (`data-monti-surface`)
 
