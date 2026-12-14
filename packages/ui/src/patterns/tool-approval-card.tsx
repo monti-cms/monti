@@ -130,12 +130,12 @@ export function ToolApprovalCard({
 
 /**
  * 상자 안 글과 그림은 판 끝에서 12px 줄에 선다(떠 있는 판의 p-3과 같은 값): 머리 줄의 눈은 위 · 왼쪽 모두 12px,
- * 제목 · 바뀌는 내용 · 덧말은 왼쪽 12px, `보기` 화살표 · 접기 화살표 · 버튼 줄 끝은 오른쪽 12px. 답한 뒤에도 같다.
+ * 제목 · 바뀌는 내용 · 덧말은 왼쪽 12px, 접기 화살표 · 버튼 줄 끝은 오른쪽 12px(`보기` 화살표만 아래처럼 조금 더). 답한 뒤에도 같다.
  * 눈에 보이는 끝으로 잰다: 채운 승인 버튼은 상자 끝, 글자만 있는 버튼(위험한 일)은 글자 끝, 화살표는 그림 끝.
- * `보기` 화살표는 버튼 끝 여백(6px)과 그림 안의 빈 곳(약 5px)이 있어 판 여백 1px로 12px에 맞춘다.
+ * `보기` 화살표는 끝이 가는 점이라 같은 12px이면 더 붙어 보인다: 판 여백 4px + 버튼 끝 여백 6px + 그림 안 빈 곳(약 5px)으로 약 15px에 둔다.
  * 답한 뒤 줄은 누르는 칸을 판 끝에서 4px에 두고 칸 안 8px으로 글자를 12px에 둔다. 접기 화살표도 그림 안 빈 곳 4px로 12px에 온다.
  */
-const END_WITH_OPEN = "pe-0.25";
+const END_WITH_OPEN = "pe-1";
 
 /** 흰 판 하나(모서리 = 버튼 모서리 + 12px). 안의 줄이 판 끝까지 닿도록 여백은 칸마다 따로 준다. 초점 고리가 잘리지 않게 넘침을 자르지 않는다. */
 const CARD = "flex flex-col rounded-around-3 bg-block text-ink";
@@ -164,13 +164,13 @@ function Head({
 
 /**
  * 버튼 줄: 왼쪽에 덧말, 오른쪽 끝에 버튼. 채운 승인 버튼은 상자가 판 끝에서 12px(아래도 12px)에 서고,
- * 위험한 일의 버튼은 채운 면이 없어 글자가 12px에 오도록 버튼 안 여백(10px)만큼 바깥 여백을 줄인다.
+ * 위험한 일의 버튼은 채운 면이 없어 글자가 끝이다: 상자를 판 끝에서 6px에 두어 초점 고리가 판 안에 남고, 글자는 위 `보기` 화살표와 같은 약 16px에 온다.
  */
 function Footer({ aside, danger, children }: { aside?: ReactNode; danger?: boolean; children?: ReactNode }) {
 	return (
 		<div
 			data-slot="tool-approval-actions"
-			className={`flex h-13 items-center gap-1 border-line-soft border-t ps-3 ${danger ? "pe-0.5" : "pe-3"}`}
+			className={`flex h-13 items-center gap-1 border-line-soft border-t ps-3 ${danger ? "pe-1.5" : "pe-3"}`}
 		>
 			<div className="flex min-w-0 flex-1 items-center truncate text-ink-soft text-type-caption">{aside}</div>
 			{children}
