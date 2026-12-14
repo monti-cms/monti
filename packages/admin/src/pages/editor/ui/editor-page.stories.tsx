@@ -1399,7 +1399,7 @@ export const RejectUnsafeLinkHref: Story = {
 		await waitFor(() => {
 			// ADM-EDT-27.1
 			expect(
-				Boolean(canvas.getByText("쓸 수 없는 링크 주소예요.")) &&
+				Boolean(canvas.getByText("쓸 수 없는 주소예요.")) &&
 					canvasElement.querySelector('.ProseMirror a[href^="javascript"]') === null,
 			).toBe(true);
 		});

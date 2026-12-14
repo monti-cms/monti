@@ -676,7 +676,7 @@ export const ko: Messages = {
 		validationTitleRequired: "제목(이름)을 먼저 입력해 주세요.",
 		validationSlugDuplicate: "같은 주소(slug)를 쓰는 글이 이미 있어요.",
 		validationMissing: (fields) => `발행하려면 먼저 채워야 할 항목이 있어요: ${fields}`,
-		validationLinkInvalid: "쓸 수 없는 링크 주소예요.",
+		validationLinkInvalid: "쓸 수 없는 주소예요.",
 		notFoundTitle: "글을 찾을 수 없어요",
 		notFoundDescription: "삭제되었거나 주소가 바뀌었을 수 있어요.",
 		loadErrorTitle: "글을 불러오지 못했어요",
@@ -884,11 +884,11 @@ export const ko: Messages = {
 		templateLabel: "템플릿",
 		pageSize: "페이지당 파일 수",
 		perPage: (size) => `${size}개씩`,
-		uploadError: (filename) => `${filename} 올리지 못했어요`,
+		uploadError: (filename) => `${filename} 파일을 올리지 못했어요`,
 		uploadPartialError: (succeeded, failedNames) =>
 			succeeded > 0
-				? `${succeeded}개를 올렸고 ${failedNames.join(", ")} 올리지 못했어요`
-				: `${failedNames.join(", ")} 올리지 못했어요`,
+				? `${succeeded}개를 올렸고 ${failedNames.join(", ")} 파일을 올리지 못했어요`
+				: `${failedNames.join(", ")} 파일을 올리지 못했어요`,
 		loadErrorTitle: "미디어를 불러오지 못했어요",
 		bulkSelectedCount: (count) => `${count}개 선택`,
 		filesTrashed: (count) => `${count}개를 휴지통으로 옮겼어요`,
