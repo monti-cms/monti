@@ -12,7 +12,7 @@ const GROUP_RING =
 
 /** 칸 안의 둥근 버튼. 고리 대신 바탕으로 초점을 알린다. */
 const GROUP_BUTTON =
-	"inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none transition-colors disabled:pointer-events-none disabled:opacity-40";
+	"inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-control outline-none transition-colors disabled:pointer-events-none disabled:opacity-40";
 
 export interface ChatInputProps {
 	/** 바깥에서 글을 쥘 때. 없으면 칸이 스스로 쥐고, 보낸 뒤 비운다. */
@@ -103,7 +103,7 @@ export function ChatInput({
 				data-slot="input-group"
 				data-disabled={disabled || undefined}
 				data-monti-surface="block"
-				className={`group/input-group relative flex w-full min-w-0 flex-col rounded-around-2.5/6.5 border border-transparent bg-block transition-colors hover:not-has-focus-visible:bg-fill-hover data-disabled:opacity-40 ${GROUP_RING}`}
+				className={`group/input-group relative flex w-full min-w-0 flex-col rounded-around-2.5 border border-transparent bg-block transition-colors hover:not-has-focus-visible:bg-fill-hover data-disabled:opacity-40 ${GROUP_RING}`}
 			>
 				{attachments ? (
 					<div
