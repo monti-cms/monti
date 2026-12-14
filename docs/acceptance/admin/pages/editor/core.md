@@ -1,0 +1,478 @@
+# `pages/editor/` 슬라이스 1 (기본 편집 · 필드 · 저장 · 발행 · 충돌) 인수 조건
+
+[`docs/refactor/admin.md`](../../../../refactor/admin.md) 1·2·5절, [`docs/acceptance/core/entries.md`](../../../core/entries.md), [`docs/acceptance/core/rich-text.md`](../../../core/rich-text.md), [`docs/acceptance/admin/README.md`](../../README.md) 및 브랜드 시안([`editor-brand.html`](../../../../design/admin/mockups/editor-brand.html))을 바탕으로 정한 순수 에디터 1차 슬라이스의 인수 조건이다.
+
+| 영역 | 하는 일 | 주요 경계 · 거절 |
+|---|---|---|
+| 진입 · 레이아웃 · 새 글 | 좌측 사이드바 없이 상단바(`EditorTopbar`), 중앙 제목·본문(TipTap), 우측 토글 `글 설정` 패널로 글을 연다. `id: "new"`는 `?template`·`?folder`·`?locale`을 이어받아 첫 저장으로 생성하고, `body: false` 컬렉션은 필드 폼으로 편집한다 | 로딩 표시, 없는 글(`NOT_FOUND`) 안내, 조회 실패 재시도, 새 글 생성 중 중복 요청 차단 |
+| 본문 · 스키마 필드 편집 | `/` 슬래시 메뉴로 문단·제목(H1~H3)·목록·인용·코드 블록·구분선을 넣고, 선택 서식 막대로 굵게·기울임·밑줄·취소선·인라인 코드·링크를 적용한다. `글 설정` 패널에서 슬러그·폴더와 스키마 필드(`text`·`number`·`boolean`·`date`·`select`·`relation`·`conditional`·`media` 미리보기/제거)를 편집한다 | 위험한 링크 URL(`javascript:`, `//host`, `/\host`, 제어 문자) 거절, 왕복 변환 시 기존 블록 `id` 및 미편집 블록(`checklist`·`image`·`table`·`file`·`footnote`·커스텀)·인라인(`hardBreak`·`footnoteRef`)·마크(`sup`·`sub`) 보존, 중복 블록 `id` 정규화 |
+| 저장 · 발행 · 충돌 | 입력 멈춤 후 자동 저장과 `Cmd/Ctrl+S` 즉시 저장(`expected_updated_at` 포함), 블로그 미리보기 연결(`onPreview`), 발행본 읽기 전용 전환·발행본으로 되돌리기, `발행하기`(새 글 포함)·`발행 취소`·`복제`·`휴지통으로`를 제공한다 | 저장 직렬화(자동 저장·단축키 경합 차단), 슬러그·필수 필드 누락 및 서버 발행 거절(`BAD_REQUEST`·`CONFLICT`) 안내, `CONFLICT` 시 동시 수정 비교 vs 슬러그 중복 구분, 편집 중 글 삭제(`NOT_FOUND`)·저장 실패 시 미저장 보존, 미저장 이탈 확인, 발행 중 중복 클릭 차단 |
+
+> **공통 계약**:
+> - **순수 에디터 범위 (AI · 미디어 피커 · 다국어 제외)**: AI 도크·제안 카드·인라인 diff·AI 단축키는 이 슬라이스에 포함하지 않는다. 미디어 피커 모달과 이미지·표·각주 편집은 슬라이스 2(`blocks.md`), 다국어 번역·원문 비교는 슬라이스 3(`translation.md`)에서 다룬다.
+> - **core `entries` 계약 일치**:
+>   - **제목 필드**: 컬렉션의 제목은 `titleFieldKey`(스키마에 `title`이 있으면 `fields.title`, 없으면 `fields.name`)에 저장한다.
+>   - **기존 글 열기**: `entries.get({ id, locale, draft: true })`로 작업본을 조회한다. `발행본` 판으로 전환할 때만 `entries.get({ id, locale, draft: false })`를 읽기 전용으로 조회한다.
+>   - **새 글(`id === "new"`)**: 초기 언어는 `?locale`(없으면 `schema.locales[0]`)이며 원문 언어가 된다. `?template`이 있으면 `templates.get` 본문으로 시작하고 `?folder`를 초기 폴더로 둔다. 첫 저장(자동 저장·`Cmd/Ctrl+S`·발행·복제 직전 저장)에서 `entries.create({ collection, locale, slug, folder_id, fields, body })`를 호출해 실제 `id`를 발급받고 주소(`#/c/:collection/:id`, `replace: true`)를 교체한다.
+>   - **저장 직렬화**: 저장은 한 번에 하나씩만 실행한다. 저장 중 새 변경이 들어오면 진행 중인 저장이 끝난 뒤 최신 `updated_at`을 `expected_updated_at`으로 담아 한 번만 이어서 저장한다(`body: false` 컬렉션은 `body` 생략).
+>   - **블로그 미리보기 (`onPreview`)**: 미리보기는 관리자 내부 가짜 뷰가 아니라 실제 블로그(`draftMode` 등 호스트 사이트) 렌더링으로 연다. `onPreview`가 연결된 경우에만 상단바에 미리보기 버튼을 표시하며, 누르면 미저장 변경을 먼저 저장한 뒤 저장된 글로 `onPreview(entry)`를 호출한다.
+  - **발행 · 발행 취소 · 되돌리기 · 복제 · 휴지통**:
+>     - `발행하기`는 미저장 변경(또는 새 글)을 먼저 저장한 뒤 `entries.publish({ id, locale })`를 호출한다. 화면의 필수값·슬러그 누락 확인은 `글 설정` 패널을 열어 안내하는 입력 보조이며, 서버 거절(`BAD_REQUEST`·`CONFLICT`)도 그대로 받아 사유를 알리고 초안 상태를 유지한다.
+>     - `발행 취소`는 `entries.unpublish({ id, locale })`를 호출한다.
+>     - `발행본으로 되돌리기`는 확인 후 발행본(`entries.get({ id, locale, draft: false })`)의 `slug`·`fields`·`body`로 `entries.update`를 호출해 작업본을 덮어쓴다.
+>     - `복제`는 미저장 변경이 있으면 먼저 저장한 뒤 `entries.duplicate({ id })`를 호출하고 복제된 글로 이동한다.
+>     - `휴지통으로`는 목록 화면(`ADM-LST-11`)과 같은 기준으로 발행 이력이 없는 초안이면 확인 없이 즉시 `trash.move({ id })`를 호출하고, 발행 이력이 있으면 확인 대화창 승인 후 `trash.move({ id })`를 호출해 목록으로 돌아간다.
+> - **본문 엔진(TipTap) ↔ Monti `Doc` 양방향 어댑터**: `pages/editor/model/`의 순수 변환 함수가 Monti `Doc`(`{ blocks: Block[] }`)과 TipTap JSON을 왕복 변환한다. 기존 블록의 `id`와 슬라이스 1에서 직접 편집하지 않는 블록(`checklist`·`image`·`table`·`file`·`footnote`·커스텀 블록), 인라인(`hardBreak`·`footnoteRef`), 마크(`sup`·`sub`)를 손실 없이 보존한다.
+> - **`CONFLICT` 구분 (동시 수정 vs 슬러그 중복)**: `entries.update`가 `CONFLICT`로 실패하면 최신 작업본(`entries.get({ id, locale, draft: true })`)을 다시 조회해 `updated_at`을 보낸 `expected_updated_at`과 비교한다.
+>   - `updated_at`이 달라졌으면 **동시 수정 충돌**로 보고 `내 수정본`과 `최신본`을 나란히 비교하는 대화창을 연다(`내 수정본 유지`는 최신 `updated_at`으로 재저장, `최신본 불러오기`는 미저장 변경을 버리고 교체).
+>   - `updated_at`이 같으면 **슬러그 중복 충돌**로 보고 비교 대화창 대신 슬러그 중복 안내를 표시하며 `글 설정` 패널을 연다.
+> - **시각 · 촉감 검증**: 여백·크기·색·모션 감각은 이 문서에 적지 않고 [`docs/refactor/admin.md`](../../../../refactor/admin.md) 6절의 브라우저 3단계 검수와 오너 `agentation` 리뷰에서 확인한다.
+
+---
+
+## 화면 구성
+
+시각 배치는 [`editor-brand.html`](../../../../design/admin/mockups/editor-brand.html)을 따르며 AI 요소(제안 카드·런처) 없이 순수 편집기만 배치한다.
+
+- **상단바 (`EditorTopbar`)**: 왼쪽 `< 글 목록` 버튼 · 폴더 경로와 제목 · 상태 배지(`초안`/`발행됨`/`바뀜`) · 판 고르기(`초안 ∨`, 발행 이력이 있을 때 `초안`/`발행본` 전환), 오른쪽 저장 상태(`저장됨`/`저장 안 됨`/`저장 중`) · 미리보기 버튼(`onPreview`가 있을 때만 표시) · 글 설정 패널 토글 · `발행하기`(`변경 발행`) `SplitButton`(+ 메뉴: `발행 취소`, `발행본으로 되돌리기`, `복제`, `휴지통으로`).
+- **본문 영역**:
+  - `body: true` 컬렉션: 중앙에 제목 입력과 TipTap 리치 텍스트 편집기(`발행본` 판에서는 읽기 전용 본문).
+  - `body: false` 컬렉션: 중앙 폼에 슬러그·폴더·스키마 필드를 직접 표시.
+- **오른쪽 `글 설정` 패널 (`body: true` 컬렉션, 토글)**: 상단 `글 설정` 제목 + 닫기(`×`), 아래로 `주소`(슬러그 `PrefixInput`) · `폴더` 선택 · 컬렉션 스키마의 나머지 필드(제목 필드 제외).
+
+---
+
+## 1. 화면 흐름 (`[story]`)
+
+### 핵심 요구사항
+
+<details>
+<summary><strong><code>ADM-EDT-1</code></strong> <code>[story]</code> 기존 글을 열면 상단바, 본문, 글 설정 패널이 현재 글 값으로 표시된다</summary>
+
+- **전제**: 폴더 `안내` 안에 속한 `바뀜` 상태의 `posts` 글이 `fields.title`, 본문, 슬러그, 요약, 태그와 함께 있다
+- **행동**: 해당 글을 편집 화면으로 열고 `글 설정` 패널 토글을 클릭한다
+- **결과**:
+  - `ADM-EDT-1.1` 상단바에 목록 돌아가기 버튼, 폴더 경로 `안내`, 글 제목, `바뀜` 상태 배지, `저장됨` 표시, 발행 분할 버튼이 표시된다
+  - `ADM-EDT-1.2` 본문 영역에 `fields.title` 값과 기존 문단 내용이 표시된다
+  - `ADM-EDT-1.3` `글 설정` 패널에 현재 슬러그, 폴더 `안내`, 요약, 태그 값이 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-2</code></strong> <code>[story]</code> 새 글 화면에서 템플릿과 폴더를 이어받아 첫 저장으로 글을 만든다</summary>
+
+- **전제**: `posts` 컬렉션에 폴더 `안내`와 템플릿 `공지 틀`이 있고 기본 언어는 `ko`다
+- **행동**: `id: "new"`, `template: <공지 틀 id>`, `folder: <안내 id>`로 편집 화면을 열어 제목 `새 공지`를 입력하고 `Cmd/Ctrl+S`로 저장한다
+- **결과**:
+  - `ADM-EDT-2.1` 화면이 열릴 때 템플릿 `공지 틀`의 본문이 채워져 있다
+  - `ADM-EDT-2.2` `entries.create`가 `collection: "posts"`, `locale: "ko"`, `folder_id: <안내 id>`, `fields.title: "새 공지"`와 본문으로 호출된다
+  - `ADM-EDT-2.3` 생성 후 발급된 글 `id`로 주소 교체 콜백이 `replace: true`로 호출되고 상태가 `저장됨`으로 바뀐다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-3</code></strong> <code>[story]</code> 내용을 고치면 잠시 뒤 자동으로 저장된다</summary>
+
+- **전제**: 저장된 `posts` 글이 편집 화면에 열려 있다
+- **행동**: 제목을 `자동 저장 제목`으로 고치고 자동 저장 디바운스 시간이 지나기를 기다린다
+- **결과**:
+  - `ADM-EDT-3.1` 입력 직후 상태가 `저장 안 됨`으로 바뀐다
+  - `ADM-EDT-3.2` 디바운스 후 `entries.update`가 `fields.title: "자동 저장 제목"`과 직전 `expected_updated_at`으로 자동 호출되고 상태가 `저장됨`으로 바뀐다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-4</code></strong> <code>[story]</code> 단축키로 변경된 내용을 기다리지 않고 즉시 저장한다</summary>
+
+- **전제**: 저장된 `posts` 글이 편집 화면에 열려 있다
+- **행동**: 본문 문단을 고친 직후 `Cmd/Ctrl+S`를 누른다
+- **결과**:
+  - `ADM-EDT-4.1` 디바운스를 기다리지 않고 `entries.update`가 수정된 `body`와 `expected_updated_at`으로 즉시 호출된다
+  - `ADM-EDT-4.2` 저장 완료 후 상태가 `저장됨`으로 바뀐다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-5</code></strong> <code>[story]</code> 슬래시 메뉴로 본문 블록 종류를 바꾼다</summary>
+
+- **전제**: `posts` 글이 편집 화면에 열려 있다
+- **행동**: 빈 문단에 `/`를 입력해 슬래시 메뉴를 열고 `제목 2`를 선택한 뒤 `둘째 장`을 입력하고 저장한다
+- **결과**:
+  - `ADM-EDT-5.1` `/` 입력 시 블록 선택 메뉴가 열린다
+  - `ADM-EDT-5.2` 저장 시 호출된 `entries.update`의 `body.blocks`에 `type: "heading"`, `attrs.level: 2`, 텍스트 `둘째 장` 블록이 포함된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-6</code></strong> <code>[story]</code> 글자를 선택해 서식 막대로 굵게와 링크를 적용한다</summary>
+
+- **전제**: 본문에 일반 문단이 있는 `posts` 글이 편집 화면에 열려 있다
+- **행동**: 문단 안 단어 하나를 선택해 서식 막대에서 `굵게`를 누르고 이어서 링크 입력에 `https://example.dev`를 적용한 뒤 저장한다
+- **결과**:
+  - `ADM-EDT-6.1` 글자 선택 시 인라인 서식 막대가 표시된다
+  - `ADM-EDT-6.2` 저장 시 호출된 `entries.update`의 `body` 텍스트 노드에 `bold` 마크와 `{ type: "link", href: "https://example.dev" }` 마크가 포함된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-7</code></strong> <code>[story]</code> 글 설정 패널에서 슬러그, 폴더, 스키마 필드를 수정해 저장한다</summary>
+
+- **전제**: `text`, `number`, `boolean`, `date`, `select`, `relation`, `conditional` 필드가 정의된 컬렉션의 글이 열려 있다
+- **행동**: `글 설정` 패널에서 슬러그, 폴더, `text`·`number`·`boolean`·`date`·`select`·`relation` 값과 조건부 분기·하위 필드를 수정하고 저장한다
+- **결과**:
+  - `ADM-EDT-7.1` `entries.update`에 변경된 `slug`와 `folder_id`가 전달된다
+  - `ADM-EDT-7.2` `entries.update`의 `fields`에 변경된 `text`·`number`·`boolean`·`select`·`relation` 값과 오프셋이 포함된 ISO `date` 문자열, `{ option, fields }` 형태의 조건부 필드 값이 전달된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-8</code></strong> <code>[story]</code> 글 설정 패널에서 연결된 미디어 필드를 미리 보고 제거한다</summary>
+
+- **전제**: `media` 타입 `cover` 필드에 이미지 파일이 연결된 `posts` 글이 열려 있다
+- **행동**: `글 설정` 패널을 열어 연결된 대표 이미지를 확인하고 제거 버튼을 누른 뒤 저장한다
+- **결과**:
+  - `ADM-EDT-8.1` `글 설정` 패널에 연결된 이미지 파일의 미리보기와 파일명이 표시된다
+  - `ADM-EDT-8.2` 제거 후 저장 시 `entries.update`의 `fields`에서 `cover`가 비워져 전달된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-9</code></strong> <code>[story]</code> 본문이 없는 컬렉션은 본문 편집기 없이 필드 폼으로 편집한다</summary>
+
+- **전제**: `body: false`인 `tags` 컬렉션의 글 하나가 있다
+- **행동**: 해당 `tags` 글을 편집 화면으로 열어 `이름`을 `업데이트`로 고치고 저장한다
+- **결과**:
+  - `ADM-EDT-9.1` 본문 리치 텍스트 편집기가 표시되지 않고 중앙 폼에 슬러그와 `이름` 입력칸이 표시된다
+  - `ADM-EDT-9.2` 저장 시 `entries.update`가 `body` 없이 `fields.name: "업데이트"`로 호출된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-10</code></strong> <code>[story]</code> 미리보기가 연결된 경우 변경을 저장한 뒤 실제 블로그 미리보기를 연다</summary>
+
+- **전제**: `onPreview` 콜백이 연결된 편집 화면에 저장된 `posts` 글이 열려 있다
+- **행동**: 제목을 고친 뒤 상단바의 미리보기 버튼을 누른다
+- **결과**:
+  - `ADM-EDT-10.1` 미저장 변경이 먼저 `entries.update`로 저장된다
+  - `ADM-EDT-10.2` 저장이 끝난 글 객체로 `onPreview` 콜백이 호출된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-11</code></strong> <code>[story]</code> 발행 이력이 있는 글에서 발행본을 읽기 전용으로 확인한다</summary>
+
+- **전제**: 발행본(`옛 제목`)과 다른 초안(`고친 제목`)을 가진 `바뀜` 상태의 `posts` 글이 열려 있다
+- **행동**: 상단바 판 고르기에서 `발행본`을 선택한다
+- **결과**:
+  - `ADM-EDT-11.1` `entries.get({ id, locale, draft: false })`가 호출된다
+  - `ADM-EDT-11.2` 발행본의 `옛 제목`과 본문이 읽기 전용으로 표시되고 편집 입력이 비활성화된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-12</code></strong> <code>[story]</code> 바뀐 초안을 발행본 내용으로 되돌린다</summary>
+
+- **전제**: 발행본(`옛 제목`)과 다른 초안(`고친 제목`)을 가진 `바뀜` 상태의 `posts` 글이 열려 있다
+- **행동**: 발행 분할 메뉴의 `발행본으로 되돌리기`를 눌러 확인 대화창을 승인한다
+- **결과**:
+  - `ADM-EDT-12.1` 발행본의 슬러그·필드·본문으로 `entries.update`가 호출된다
+  - `ADM-EDT-12.2` 초안 편집 화면의 제목이 `옛 제목`으로 바뀌고 상태가 `저장됨`이 된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-13</code></strong> <code>[story]</code> 미저장 변경이 있는 초안을 발행하면 저장 후 발행한다</summary>
+
+- **전제**: 슬러그와 필수 필드가 채워진 `초안` 상태의 `posts` 글이 열려 있다
+- **행동**: 제목을 고친 뒤 저장을 기다리지 않고 `발행하기`를 누른다
+- **결과**:
+  - `ADM-EDT-13.1` `entries.update`로 변경분이 먼저 저장된 뒤 `entries.publish({ id, locale })`가 순서대로 호출된다
+  - `ADM-EDT-13.2` 발행 완료 후 상태 배지가 `발행됨`으로 바뀐다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-14</code></strong> <code>[story]</code> 저장하지 않은 새 글에서 바로 발행하면 생성 후 발행한다</summary>
+
+- **전제**: `id: "new"`로 `posts` 새 글 화면이 열려 있다
+- **행동**: 제목과 슬러그를 입력한 뒤 저장을 기다리지 않고 `발행하기`를 누른다
+- **결과**:
+  - `ADM-EDT-14.1` `entries.create`가 먼저 호출되고 반환된 `id`로 `entries.publish({ id, locale })`가 이어서 호출된다
+  - `ADM-EDT-14.2` 주소가 새 글 `id`로 교체(`replace: true`)되고 상태 배지가 `발행됨`으로 바뀐다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-15</code></strong> <code>[story]</code> 발행된 글의 발행을 취소한다</summary>
+
+- **전제**: `발행됨` 상태의 `posts` 글이 열려 있다
+- **행동**: 발행 분할 메뉴에서 `발행 취소`를 선택한다
+- **결과**:
+  - `ADM-EDT-15.1` `entries.unpublish({ id, locale })`가 호출된다
+  - `ADM-EDT-15.2` 상태 배지가 `초안`으로 바뀐다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-16</code></strong> <code>[story]</code> 미저장 변경이 있는 글을 복제하면 저장 후 복제본으로 이동한다</summary>
+
+- **전제**: 저장된 `posts` 글이 편집 화면에 열려 있다
+- **행동**: 제목을 고친 뒤 발행 분할 메뉴에서 `복제`를 선택한다
+- **결과**:
+  - `ADM-EDT-16.1` 미저장 변경을 먼저 `entries.update`로 저장한 뒤 `entries.duplicate({ id })`가 호출된다
+  - `ADM-EDT-16.2` 복제된 새 글 id로 이동 콜백이 호출된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-17</code></strong> <code>[story]</code> 발행 이력 여부에 따라 휴지통 이동을 즉시 실행하거나 확인 후 실행한다</summary>
+
+- **전제**: 발행 이력이 없는 `초안` 글과 발행 이력이 있는 `발행됨` 글이 각각 주어진다
+- **행동**: 각 글의 발행 분할 메뉴에서 `휴지통으로`를 선택하고, 확인 대화창이 뜨면 승인한다
+- **결과**:
+  - `ADM-EDT-17.1` `초안` 글은 확인 대화창 없이 즉시 `trash.move({ id })`가 호출되고 목록 돌아가기 콜백이 실행된다
+  - `ADM-EDT-17.2` `발행됨` 글은 확인 대화창이 열리고 승인 후 `trash.move({ id })`와 목록 돌아가기 콜백이 실행된다
+
+</details>
+
+### 경계 · 방어 검증
+
+<details>
+<summary><strong><code>ADM-EDT-18</code></strong> <code>[story]</code> 글을 불러오는 동안 로딩을 표시하고 없는 글이면 안내한다</summary>
+
+- **전제**: 글 조회가 지연되는 경우와 `NOT_FOUND`를 반환하는 경우가 주어진다
+- **행동**: 지연 상태와 `NOT_FOUND` 상태를 각각 연다
+- **결과**:
+  - `ADM-EDT-18.1` 조회 지연 중에는 로딩 표시가 나타나고 본문 입력이 노출되지 않는다
+  - `ADM-EDT-18.2` `NOT_FOUND`이면 없는 글 안내와 목록 돌아가기 버튼이 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-19</code></strong> <code>[story]</code> 글 조회에 실패하면 오류 안내를 띄우고 다시 시도로 복구한다</summary>
+
+- **전제**: 첫 `entries.get`이 `INTERNAL_ERROR`로 실패하고 다음 호출은 성공하도록 설정되어 있다
+- **행동**: 편집 화면을 열어 오류 화면에서 `다시 시도` 버튼을 누른다
+- **결과**:
+  - `ADM-EDT-19.1` 조회 실패 시 오류 안내와 `다시 시도` 버튼이 표시된다
+  - `ADM-EDT-19.2` `다시 시도`를 누르면 다시 조회해 편집기가 정상 열린다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-20</code></strong> <code>[story]</code> 슬러그나 필수 필드가 비어 있으면 발행을 막고 글 설정 패널을 연다</summary>
+
+- **전제**: 슬러그가 비어 있고 `글 설정` 패널이 닫힌 `초안` 상태의 `posts` 글이 열려 있다
+- **행동**: `발행하기` 버튼을 누른다
+- **결과**:
+  - `ADM-EDT-20.1` `entries.publish`가 호출되지 않는다
+  - `ADM-EDT-20.2` 누락 원인 안내가 표시되고 `글 설정` 패널이 자동으로 열린다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-21</code></strong> <code>[story]</code> 서버가 발행을 거절하면 사유를 알리고 초안 상태를 유지한다</summary>
+
+- **전제**: 슬러그와 필수 필드가 채워진 `초안` 글에서 `entries.publish`가 `BAD_REQUEST`(휴지통 참조 등)로 실패하도록 설정되어 있다
+- **행동**: `발행하기` 버튼을 누른다
+- **결과**:
+  - `ADM-EDT-21.1` 발행 거절 오류 안내가 표시된다
+  - `ADM-EDT-21.2` 상태 배지가 `초안`으로 유지된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-22</code></strong> <code>[story]</code> 저장 중 동시 수정 충돌이 나면 나란히 비교해 최신본을 불러온다</summary>
+
+- **전제**: `entries.update`가 `CONFLICT`를 반환하고 다시 조회한 최신 작업본의 `updated_at`이 보낸 `expected_updated_at`과 다르다
+- **행동**: 내용을 고쳐 `Cmd/Ctrl+S`로 저장해 충돌 대화창을 연 뒤 `최신본 불러오기`를 누른다
+- **결과**:
+  - `ADM-EDT-22.1` 충돌 대화창에 `내 수정본`과 `최신본`의 변경 내용이 나란히 표시된다
+  - `ADM-EDT-22.2` `최신본 불러오기`를 누르면 대화창이 닫히고 에디터가 최신본 내용과 `저장됨` 상태로 교체된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-23</code></strong> <code>[story]</code> 저장 중 동시 수정 충돌에서 내 수정본 유지를 고르면 최신 기준으로 다시 저장한다</summary>
+
+- **전제**: 첫 `entries.update`가 `CONFLICT`를 반환하고 최신 작업본의 `updated_at`이 다르며, 최신 `updated_at`을 담아 재요청하면 성공한다
+- **행동**: 내용을 고쳐 `Cmd/Ctrl+S`로 저장해 충돌 대화창을 연 뒤 `내 수정본 유지`를 누른다
+- **결과**:
+  - `ADM-EDT-23.1` 재시도된 `entries.update`에 최신 작업본의 `updated_at`이 `expected_updated_at`으로 전달된다
+  - `ADM-EDT-23.2` 대화창이 닫히고 내 수정 내용이 유지된 채 `저장됨` 상태가 된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-24</code></strong> <code>[story]</code> 저장 중 슬러그가 다른 글과 겹치면 비교창 없이 슬러그 중복을 알린다</summary>
+
+- **전제**: `entries.update`가 `CONFLICT`를 반환하고 다시 조회한 작업본의 `updated_at`이 보낸 `expected_updated_at`과 같다
+- **행동**: `글 설정`에서 슬러그를 바꾸고 `Cmd/Ctrl+S`로 저장한다
+- **결과**:
+  - `ADM-EDT-24.1` 동시 수정 비교 대화창이 열리지 않는다
+  - `ADM-EDT-24.2` 슬러그 중복 오류 안내가 표시되고 `저장 안 됨` 상태가 유지된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-25</code></strong> <code>[story]</code> 저장에 실패하거나 편집 중 글이 사라지면 안내하고 입력 내용을 보존한다</summary>
+
+- **전제**: `entries.update`가 `INTERNAL_ERROR` 또는 `NOT_FOUND`로 실패하도록 설정된 `posts` 글이 열려 있다
+- **행동**: 제목을 고쳐 `Cmd/Ctrl+S`로 저장을 시도한다
+- **결과**:
+  - `ADM-EDT-25.1` 오류 안내 토스트가 표시된다
+  - `ADM-EDT-25.2` 입력한 제목이 사라지지 않고 `저장 안 됨` 상태가 유지된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-26</code></strong> <code>[story]</code> 저장하지 않은 변경이 있을 때 나가려 하면 확인 대화창으로 막는다</summary>
+
+- **전제**: 저장되지 않은 변경이 있는 `posts` 글이 편집 화면에 열려 있다
+- **행동**: 상단바 뒤로가기 버튼을 눌러 확인 대화창에서 `취소`를 누른 뒤, 다시 뒤로가기 후 `나가기`를 누른다
+- **결과**:
+  - `ADM-EDT-26.1` 첫 뒤로가기 시 이탈 확인 대화창이 열리고 `취소`를 누르면 목록 이동 콜백이 호출되지 않는다
+  - `ADM-EDT-26.2` 다시 뒤로가기 후 `나가기`를 누르면 목록 이동 콜백이 호출된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-27</code></strong> <code>[story]</code> 서식 막대에 위험한 링크 주소를 입력하면 거절한다</summary>
+
+- **전제**: 본문에 일반 문단이 있는 `posts` 글이 편집 화면에 열려 있다
+- **행동**: 단어를 선택해 서식 막대 링크 입력에 `javascript:alert(1)`을 넣고 적용을 누른 뒤, `/docs/start`로 고쳐 다시 적용한다
+- **결과**:
+  - `ADM-EDT-27.1` `javascript:alert(1)` 입력 시 허용되지 않는 링크 주소 안내가 표시되고 링크 마크가 적용되지 않는다
+  - `ADM-EDT-27.2` `/docs/start`로 고쳐 적용하면 링크 마크가 정상 적용된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-28</code></strong> <code>[story]</code> 새 글 생성이 진행 중일 때 다시 저장해도 중복 생성하지 않는다</summary>
+
+- **전제**: `entries.create` 응답이 지연되도록 설정된 `id: "new"` 새 글 화면이 열려 있다
+- **행동**: 제목을 입력하고 `Cmd/Ctrl+S`를 연속으로 두 번 누른다
+- **결과**:
+  - `ADM-EDT-28.1` `entries.create`가 1회만 호출된다
+  - `ADM-EDT-28.2` 생성 완료 후 상태가 `저장됨`으로 바뀐다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-29</code></strong> <code>[story]</code> 저장이 진행되는 동안 다시 저장해도 직전 응답 기준으로 차례대로 저장한다</summary>
+
+- **전제**: 첫 `entries.update` 응답이 지연되도록 설정된 `posts` 글이 열려 있다
+- **행동**: 제목을 고쳐 `Cmd/Ctrl+S`를 누른 직후 응답 전에 제목을 한 번 더 고쳐 `Cmd/Ctrl+S`를 누른다
+- **결과**:
+  - `ADM-EDT-29.1` 첫 `entries.update`가 끝나기 전에는 두 번째 `entries.update`가 호출되지 않는다
+  - `ADM-EDT-29.2` 두 번째 `entries.update`는 첫 응답이 돌려준 새 `updated_at`을 `expected_updated_at`으로 담아 호출된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-30</code></strong> <code>[story]</code> 발행이 진행 중일 때 발행 버튼과 분할 메뉴를 비활성화한다</summary>
+
+- **전제**: `entries.publish` 응답이 지연되도록 설정된 `초안` 글이 열려 있다
+- **행동**: `발행하기` 버튼을 누르고 응답이 오기 전 버튼 상태를 확인한다
+- **결과**:
+  - `ADM-EDT-30.1` `발행하기` 버튼과 분할 메뉴 열기 버튼이 비활성화된다
+  - `ADM-EDT-30.2` 응답이 끝나면 버튼이 다시 활성화되고 상태 배지가 `발행됨`으로 바뀐다
+
+</details>
+
+---
+
+## 2. 순수 계산 규칙 (`[unit]`)
+
+### 핵심 요구사항
+
+<details>
+<summary><strong><code>ADM-EDT-31</code></strong> <code>[unit]</code> Monti <code>Doc</code>과 TipTap JSON을 왕복 변환해도 지원 블록, 마크, 기존 블록 id가 유지된다</summary>
+
+- **전제**: `paragraph`, `heading`, `bulletList`, `orderedList`, `quote`, `codeBlock`, `divider`와 `bold`·`italic`·`underline`·`strike`·`code`·`link` 마크가 담긴 Monti `Doc`이 있다
+- **행동**: `docToTiptap`으로 변환한 뒤 새 문단 하나를 추가해 `tiptapToDoc`으로 되돌린다
+- **결과**:
+  - `ADM-EDT-31.1` 기존 블록의 `id`, `type`, `attrs`, 인라인 `marks`가 변환 전과 동일하게 유지된다
+  - `ADM-EDT-31.2` 새로 추가된 문단 블록에는 비어 있지 않고 기존 `id`와 겹치지 않는 새 문자열 `id`가 부여된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-32</code></strong> <code>[unit]</code> 직접 편집하지 않는 블록, 인라인, 마크도 왕복 변환에서 손실 없이 보존한다</summary>
+
+- **전제**: `checklist`, `image`, `table`, `file`, `footnote`, 커스텀 블록(`callout`)과 문단 안의 `hardBreak`·`footnoteRef`, `sup`·`sub` 마크가 담긴 Monti `Doc`이 있다
+- **행동**: `docToTiptap`과 `tiptapToDoc`을 차례로 실행한다
+- **결과**:
+  - `ADM-EDT-32.1` `checklist`, `image`, `table`, `file`, `footnote`, 커스텀 블록의 `id`·`type`·`attrs`·`content`·`children`이 원형 그대로 보존된다
+  - `ADM-EDT-32.2` 문단 안 `hardBreak`·`footnoteRef`의 순서·`id`와 텍스트의 `sup`·`sub` 마크가 그대로 보존된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-33</code></strong> <code>[unit]</code> 발행 전 검증이 슬러그, 필수 필드, 조건부 필수 하위 필드의 누락을 찾아낸다</summary>
+
+- **전제**: 필수 `text`·`number`·`boolean` 필드와 필수 하위 필드를 가진 `conditional` 필드가 있는 컬렉션 스키마가 있다
+- **행동**: 누락된 상태와 `0`·`false`를 포함한 채워진 상태로 발행 전 검증 함수를 실행한다
+- **결과**:
+  - `ADM-EDT-33.1` 슬러그가 비어 있으면 `"slug"` 누락을 포함한다
+  - `ADM-EDT-33.2` 비어 있는 최상위 필수 필드와 선택된 조건부 분기의 비어 있는 필수 하위 필드 경로를 모두 돌려준다
+  - `ADM-EDT-33.3` 숫자 `0`과 불리언 `false`를 채운 완전한 글에서는 빈 목록을 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-34</code></strong> <code>[unit]</code> 충돌 비교 모델이 내 수정본과 최신본의 달라진 슬러그, 필드, 본문 차이를 계산한다</summary>
+
+- **전제**: 같은 슬러그와 일부 다른 필드·본문 문단을 가진 `mine`과 `latest` 스냅샷이 있다
+- **행동**: 충돌 비교 함수를 실행한다
+- **결과**:
+  - `ADM-EDT-34.1` 값이 같은 슬러그·필드는 제외하고 값이 달라진 필드만 변경 목록에 포함한다
+  - `ADM-EDT-34.2` 본문이 달라졌을 때 `mine`과 `latest`의 텍스트 줄 목록을 함께 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-35</code></strong> <code>[unit]</code> 미저장 변경 판정이 기준 스냅샷과 현재 편집 상태의 차이를 정확히 판별한다</summary>
+
+- **전제**: 기준 스냅샷과 동일한 편집 상태, 필드가 바뀐 상태, 바꿨다가 원래대로 되돌린 상태가 있다
+- **행동**: 각 상태에 미저장 변경 판정 함수를 실행한다
+- **결과**:
+  - `ADM-EDT-35.1` 기준과 동일하거나 원래 값으로 되돌린 상태에서는 `false`를 돌려준다
+  - `ADM-EDT-35.2` 슬러그, 폴더, 필드, 본문 중 하나라도 다르면 `true`를 돌려준다
+
+</details>
+
+### 경계 · 방어 검증
+
+<details>
+<summary><strong><code>ADM-EDT-36</code></strong> <code>[unit]</code> 링크 주소 검증이 안전한 스킴만 허용하고 위험한 주소와 제어 문자를 거절한다</summary>
+
+- **전제**: 안전한 주소(`https:`, `http:`, `mailto:`, `/` 상대 경로, `#` 조각)와 위험한 주소(`javascript:`, `data:`, `//host`, `/\host`, 제어 문자 포함, 빈 문자열) 목록이 있다
+- **행동**: 각 주소에 링크 주소 검증 함수를 실행한다
+- **결과**:
+  - `ADM-EDT-36.1` `https://example.dev`, `http://example.dev`, `mailto:a@b.dev`, `/docs/start`, `#top`은 `true`를 돌려준다
+  - `ADM-EDT-36.2` `javascript:alert(1)`, `data:text/html,x`, `//evil.dev`, `/\evil.dev`, `/a\tb`, `""`은 모두 `false`를 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-37</code></strong> <code>[unit]</code> 조건부 필드 분기를 바꾸거나 비우면 이전 분기 하위 값이 남지 않는다</summary>
+
+- **전제**: 분기 `external`에 하위 필드 값이 들어 있는 조건부 필드 값이 있다
+- **행동**: 분기를 `internal`로 바꾸고, 이어서 분기를 비운다
+- **결과**:
+  - `ADM-EDT-37.1` 분기를 `internal`로 바꾸면 `{ option: "internal", fields: {} }`가 되어 이전 `external` 하위 값이 사라진다
+  - `ADM-EDT-37.2` 분기를 비우면 필드 값이 `undefined`가 된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-38</code></strong> <code>[unit]</code> 빈 문서나 중복 블록 id가 들어와도 유효한 Monti <code>Doc</code>으로 정규화한다</summary>
+
+- **전제**: 블록 배열이 비어 있는 문서와 같은 `id`를 가진 블록 둘이 들어 있는 TipTap JSON이 있다
+- **행동**: `tiptapToDoc`으로 변환한다
+- **결과**:
+  - `ADM-EDT-38.1` 빈 입력은 비어 있지 않은 `id`를 가진 `paragraph` 블록 1개로 정규화된다
+  - `ADM-EDT-38.2` 중복된 `id`가 있으면 앞 블록의 `id`는 유지하고 뒤 블록에는 겹치지 않는 새 `id`를 부여한다
+
+</details>
