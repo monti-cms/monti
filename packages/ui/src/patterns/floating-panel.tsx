@@ -58,7 +58,7 @@ export function FloatingPanel({
 			{hasHeader ? (
 				<div
 					data-slot="floating-panel-header"
-					className="flex h-13 flex-none items-center gap-1 border-line-soft border-b ps-5 pe-3"
+					className="flex h-13 flex-none items-center gap-1 border-line border-b ps-5 pe-3"
 				>
 					{title === undefined ? (
 						<span className="flex-1" />

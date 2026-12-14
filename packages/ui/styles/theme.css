@@ -353,6 +353,7 @@
 	--monti-inverse: var(--monti-navy-50);
 	--monti-ink: var(--monti-navy-50);
 	--monti-ink-soft: var(--monti-navy-300);
+	--monti-focus: var(--monti-ink);
 	--monti-line: var(--monti-navy-775);
 	--monti-line-soft: var(--monti-navy-800);
 	--monti-line-strong: var(--monti-navy-400);

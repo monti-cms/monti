@@ -13,7 +13,7 @@ export interface TileCardProps {
 	surface?: "fill" | "block";
 	preview: ReactNode;
 	title: string;
-	titleTone?: "ink" | "label" | "muted";
+	titleTone?: "ink" | "soft";
 	titleBadge?: ReactNode;
 	href: string;
 	onOpen: () => void;
@@ -35,8 +35,7 @@ const FRAME_BASE =
 
 const TITLE_TONE = {
 	ink: "font-semibold text-ink",
-	label: "font-normal text-ink-soft",
-	muted: "font-normal text-ink-soft",
+	soft: "font-normal text-ink-soft",
 } as const;
 
 /** 미디어 파일·글 시트 공용 그리드 카드: 144px 프레임 · 선택/활성/우클릭 테두리 · 상단 24×24 체크박스/더보기 · 하단 2줄 캡션. */

@@ -178,6 +178,18 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 		);
 	});
 
+	it("지운 색 이름은 ring-offset · fill 클래스와 CSS 변수 선언 · 참조에서도 차단한다", () => {
+		const root = createFixture({
+			"packages/ui/src/primitives/eye.tsx": `export const E = () => <svg className="fill-brand-eye focus:ring-offset-muted" />;`,
+			"packages/ui/styles/theme.css": `:root { --radius-md: 8px; } .x { fill: var(--monti-brand-eye); }`,
+		});
+		const names = checkDesignLint(root)
+			.filter((p) => p.includes("지운 토큰"))
+			.map((p) => p.match(/지운 토큰 `([^`]+)`/)?.[1])
+			.sort();
+		assert.deepEqual(names, ["--monti-brand-eye", "--radius-md", "fill-brand-eye", "ring-offset-muted"].sort());
+	});
+
 	it("테스트 · 스토리 · 픽스처 파일은 검사에서 제외한다", () => {
 		const root = createFixture({
 			"packages/admin/src/pages/list/list.stories.tsx": `export const S = () => <button className="bg-[#fff]" style={{ padding: 12 }} />;`,

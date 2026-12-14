@@ -22,7 +22,7 @@ const CLASS_HELPER_CALLS = new Set(["cn", "clsx", "twMerge", "cva"]);
 const REMOVED_TOKEN_DIRS = ["packages/admin/src", "packages/ui/src", "packages/ui/styles", "packages/ui/.storybook"];
 const REMOVED_TOKEN_FILE = /\.(?:ts|tsx|css|mdx)$/;
 const COLOR_PREFIX =
-	"(?:text|bg|border(?:-[trblxyse])?|ring|inset-ring|fill|stroke|decoration|outline|divide|caret|from|via|to|accent|placeholder)";
+	"(?:text|bg|border(?:-[trblxyse])?|ring(?:-offset)?|inset-ring|fill|stroke|decoration|outline|divide|caret|from|via|to|accent|placeholder)";
 
 // [찾을 이름, 대신 쓸 것]. 앞뒤가 다른 이름의 일부(`text-type-label`, `rounded-control`)면 걸리지 않는다.
 const REMOVED_TOKENS = [
@@ -30,6 +30,7 @@ const REMOVED_TOKENS = [
 		/(?<![\w-])rounded(?:-[trblse]{1,2})?-(?:xs|sm|md|lg|xl|2xl|3xl|4xl)(?![\w-])/g,
 		"`rounded-mark` · `rounded-control` · `rounded-block` · `rounded-around-*` · `rounded-inside-*`",
 	],
+	[/--radius-(?:xs|sm|md|lg|xl|2xl|3xl|4xl)(?![\w-])/g, "`--radius-mark` · `--radius-control` · `--radius-block`"],
 	[/--monti-radius-[\w-]+/g, "`--monti-corner-mark` · `--monti-corner-control` · `--monti-corner-block`"],
 	[/--monti-(?:gray|rose)-[\w-]+/g, "`--monti-sand-*` · `--monti-navy-*`을 가리키는 쓰임새 토큰"],
 	[
@@ -41,11 +42,14 @@ const REMOVED_TOKENS = [
 	[/(?<![\w-])[\w-]*surface-(?:0|1|2|subtle)(?![\w-])/g, "`frame` · `block` · `popover`"],
 	[/data-monti-level/g, '`data-monti-surface="frame|block|popover"`'],
 	[
-		new RegExp(`(?<![\\w-])${COLOR_PREFIX}-(?:label|muted|border|divider|control-ring|segment-active)(?![\\w-])`, "g"),
+		new RegExp(
+			`(?<![\\w-])${COLOR_PREFIX}-(?:label|muted|border|divider|control-ring|segment-active|brand-eye)(?![\\w-])`,
+			"g",
+		),
 		"`ink-soft` · `line` · `line-soft` · `line-strong` · `selected`",
 	],
 	[
-		/--monti-(?:label|muted|border|divider|control-ring|segment-active)(?![\w-])/g,
+		/--monti-(?:label|muted|border|divider|control-ring|segment-active|brand-eye)(?![\w-])/g,
 		"`--monti-ink-soft` · `--monti-line` · `--monti-line-soft` · `--monti-line-strong` · `--monti-selected`",
 	],
 ];

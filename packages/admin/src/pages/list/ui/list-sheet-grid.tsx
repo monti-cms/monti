@@ -109,7 +109,7 @@ function EntrySheetTile({
 				)
 			}
 			title={displayTitle}
-			titleTone={rawTitle.length === 0 ? "muted" : isFallback ? "label" : "ink"}
+			titleTone={rawTitle.length === 0 || isFallback ? "soft" : "ink"}
 			titleBadge={
 				isFallback ? (
 					<span className="shrink-0 rounded-mark bg-fill px-1.5 py-0.5 font-mono text-ink-soft text-type-caption">

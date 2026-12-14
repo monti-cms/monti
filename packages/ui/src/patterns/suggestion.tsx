@@ -182,8 +182,8 @@ export function SuggestionCard({
 						initialFocus={false}
 						className="data-open:fade-in-0 data-closed:fade-out-0 flex max-h-(--available-height) w-104 flex-col overflow-hidden rounded-around-2.5 bg-frame font-sans text-ink shadow-float outline-hidden duration-100 data-closed:animate-out data-open:animate-in"
 					>
-						<header className="flex flex-none items-center gap-2 border-line-soft border-b p-2.5">
-							<div className="flex items-center rounded-control bg-fill">
+						<header className="flex flex-none items-center gap-2 border-line border-b p-2.5">
+							<div className="flex items-center">
 								<Button variant="quiet" size="sm" iconOnly aria-label="이전 제안" onClick={onPrevious}>
 									<Icon icon={ChevronUp} />
 								</Button>
@@ -266,7 +266,7 @@ export function ChatProposal({ number, label, description, settled = false, onOp
 			data-slot="chat-proposal"
 			data-settled={settled || undefined}
 			onClick={onOpen}
-			className={`group/proposal flex w-full cursor-pointer items-center gap-3 rounded-around-2.5/5 bg-block px-4 py-2.5 text-start transition-colors hover:bg-hover data-settled:bg-transparent data-settled:text-ink-soft ${focusRing}`}
+			className={`group/proposal flex w-full cursor-pointer items-center gap-3 rounded-around-2.5/5 bg-block p-2.5 text-start transition-colors hover:bg-hover data-settled:bg-transparent data-settled:text-ink-soft ${focusRing}`}
 		>
 			<span
 				aria-hidden="true"
@@ -297,7 +297,7 @@ export interface FieldSuggestionProps {
 /** 입력칸 자리에 선 AI 제안 상자(글 설정의 요약 등). 받으면 값이 칸에 들어가고 상자는 칸으로 돌아간다. */
 export function FieldSuggestion({ children, onReject, onAccept }: FieldSuggestionProps) {
 	return (
-		<div data-slot="field-suggestion" className="flex flex-col gap-1.5 rounded-around-2 bg-fill px-4 pt-2 pb-3.5">
+		<div data-slot="field-suggestion" className="flex flex-col gap-1.5 rounded-block bg-fill px-4 pt-2 pb-3.5">
 			<div className="flex items-center gap-1.5">
 				<span className="font-semibold text-ai-text text-type-menu">제안</span>
 				<div className="ms-auto flex items-center">
