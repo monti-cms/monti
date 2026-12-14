@@ -319,7 +319,7 @@ export const OpenExistingEntry: Story = {
 			(canvas.getByRole("textbox", { name: "제목" }) as HTMLTextAreaElement).value === "고친 제목" &&
 				Boolean(canvas.getByText("여기는 편집할 본문 문단입니다.")) &&
 				Boolean(canvas.getByText("복합마크")) &&
-				Boolean(canvas.getByText("코드굵게")),
+				Boolean(canvasElement.querySelector("code strong, strong code")),
 		).toBe(true);
 
 		await userEvent.click(canvas.getByRole("button", { name: "글 설정" }));
@@ -338,7 +338,7 @@ export const CreateNewFromTemplateAndFolder: Story = {
 	name: "ADM-EDT-2 새 글 화면에서 템플릿과 폴더를 이어받아 첫 저장으로 글을 만든다",
 	render: () => {
 		function StatefulNewEntry() {
-			const [{ client, createCalls, openCalls }] = useState(() => {
+			const [{ client, openCalls }] = useState(() => {
 				const base = seedFixtures();
 				const cCalls: unknown[] = [];
 				const oCalls: { id: string; locale?: string; replace?: boolean }[] = [];
@@ -357,14 +357,13 @@ export const CreateNewFromTemplateAndFolder: Story = {
 					},
 				};
 				(globalThis as Record<string, unknown>).__edt2 = { createCalls: cCalls, openCalls: oCalls };
-				return { client: wrapped, createCalls: cCalls, openCalls: oCalls };
+				return { client: wrapped, openCalls: oCalls };
 			});
 			const [route, setRoute] = useState<{ id: string; locale?: string; template?: string; folder?: string }>({
 				id: "new",
 				template: TEMPLATE_ID,
 				folder: FOLDER_GUIDE_ID,
 			});
-			void createCalls;
 			return (
 				<EditorHarness
 					client={client}

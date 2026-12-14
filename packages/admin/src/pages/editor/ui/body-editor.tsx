@@ -46,7 +46,7 @@ function detectSlash(
 	if (!textBefore.startsWith("/") || /\s/.test(textBefore)) return null;
 	const coords = editor.view.coordsAtPos(selection.from);
 	const rect = container?.getBoundingClientRect();
-	const menuHeight = 304;
+	const menuHeight = 320;
 	const spaceBelow = window.innerHeight - coords.bottom;
 	const flipUp = spaceBelow < menuHeight + 16 && coords.top > menuHeight;
 	const top = rect ? Math.max(0, flipUp ? coords.top - rect.top - menuHeight - 6 : coords.bottom - rect.top + 6) : 0;

@@ -238,7 +238,7 @@ export function EditorPage({
 				</ScrollArea>
 			</section>
 
-			{data.hasBody && settingsOpen ? (
+			{data.hasBody && settingsOpen && !(isPublishedView && data.isPublishedError) ? (
 				<SettingsPanel
 					collectionKey={collectionKey}
 					collection={data.collection}

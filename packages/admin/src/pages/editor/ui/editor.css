@@ -81,6 +81,7 @@
 .ma-editor-canvas .ProseMirror :not(pre) > code {
 	font-family: var(--monti-font-mono);
 	font-size: var(--monti-text-control-size);
+	line-height: var(--monti-text-control-line);
 	padding: 0 0.25rem;
 	border-radius: var(--monti-radius-xs);
 	background: var(--monti-fill);
