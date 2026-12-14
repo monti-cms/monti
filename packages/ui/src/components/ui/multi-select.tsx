@@ -76,11 +76,9 @@ export function MultiSelect({
 		: visibleOptions.map((opt) => opt.value);
 
 	const sizing =
-		size === "lg"
-			? "min-h-10 rounded-control py-1.5 ps-2.5 pe-2 text-type-body"
-			: size === "sm"
-				? "min-h-7 rounded-control py-0.5 ps-1.5 pe-1 text-type-label"
-				: "min-h-8 rounded-control py-1 ps-2 pe-1.5 text-type-menu";
+		size === "sm"
+			? "min-h-7 rounded-control py-0.5 ps-1.5 pe-1 text-type-label"
+			: "min-h-8 rounded-control py-1 ps-2 pe-1.5 text-type-menu";
 
 	const inputPlaceholder =
 		value.length === 0 ? (typeof placeholder === "string" ? placeholder : searchPlaceholder) : undefined;
@@ -119,7 +117,7 @@ export function MultiSelect({
 					inputRef.current?.focus();
 				}}
 				className={cn(
-					"flex w-full cursor-text flex-wrap items-center gap-1 border border-transparent bg-fill text-left text-ink transition-colors hover:not-data-disabled:not-has-focus-visible:bg-fill-hover data-disabled:cursor-not-allowed data-invalid:bg-danger-soft data-disabled:opacity-40 data-invalid:ring-[length:var(--monti-stroke-control)] data-invalid:ring-danger data-invalid:ring-inset",
+					"flex w-full cursor-text flex-wrap items-center gap-1 border border-transparent bg-fill text-left text-ink transition-colors hover:not-data-disabled:not-has-focus-visible:bg-fill-hover data-disabled:cursor-not-allowed data-disabled:opacity-40 data-invalid:ring-[length:var(--monti-stroke-control)] data-invalid:ring-danger data-invalid:ring-inset",
 					sizing,
 					fieldGroupFocus,
 				)}

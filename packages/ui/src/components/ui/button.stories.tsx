@@ -48,9 +48,6 @@ export const Sizes: Story = {
 	name: "크기",
 	render: (args) => (
 		<div className="flex flex-wrap items-center gap-2.5">
-			<Button {...args} variant="primary" size="lg">
-				저장하고 적용
-			</Button>
 			<Button {...args} variant="primary" size="md">
 				발행하기
 			</Button>

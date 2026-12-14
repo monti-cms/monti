@@ -4,10 +4,11 @@ import { LoaderCircle } from "lucide-react";
 import { Children, type ComponentProps, isValidElement, type ReactNode } from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
 
-// shadcn/ui(base-nova) button. 곡선 모서리(control) · 남색 주요 버튼 · 빨간 브랜드 버튼(새 글 · 발행하기만) · 소프트 벽돌 위험 버튼.
+// shadcn/ui(base-nova) button. 곡선 모서리(control) · 남색 주요 버튼 · 빨간 브랜드 버튼(새 글 · 발행하기만) · 빨간 글자만 쓰는 위험 버튼.
+// 높이는 셋: md 32(기본) · sm 28(카드 · 막대 안) · xs 24(표 줄 안 아이콘).
 
 export type ButtonVariant = "primary" | "brand" | "secondary" | "quiet" | "danger";
-export type ControlSize = "xs" | "sm" | "md" | "lg";
+export type ControlSize = "xs" | "sm" | "md";
 
 /** 버튼 모양. 입력칸 안 버튼처럼 ui 안의 다른 부품도 같은 모양을 쓴다. */
 export const buttonVariants = cva(
@@ -24,13 +25,12 @@ export const buttonVariants = cva(
 				secondary: "bg-fill text-ink hover:bg-fill-hover aria-expanded:bg-fill-hover",
 				quiet:
 					"bg-transparent text-ink-soft hover:bg-hover hover:text-ink aria-expanded:bg-hover aria-expanded:text-ink",
-				danger: "bg-danger-soft text-danger hover:bg-danger-hover aria-expanded:bg-danger-hover",
+				danger: "bg-transparent text-danger hover:bg-hover aria-expanded:bg-hover",
 			},
 			size: {
 				xs: "h-6 rounded-control px-2 text-type-caption",
 				sm: "h-7 rounded-control px-2.5 text-type-label",
 				md: "h-8 rounded-control px-3 text-type-control",
-				lg: "h-10 rounded-control px-4 text-type-control",
 			},
 			iconOnly: {
 				true: "px-0",
@@ -41,7 +41,6 @@ export const buttonVariants = cva(
 			{ iconOnly: true, size: "xs", className: "w-6" },
 			{ iconOnly: true, size: "sm", className: "w-7" },
 			{ iconOnly: true, size: "md", className: "w-8" },
-			{ iconOnly: true, size: "lg", className: "w-10" },
 			{ iconOnly: true, variant: "secondary", className: "text-ink-soft hover:text-ink" },
 		],
 		defaultVariants: { variant: "secondary", size: "md", iconOnly: false },
@@ -63,14 +62,12 @@ const OPTICAL_START: Record<ControlSize, string> = {
 	xs: "ps-1.5",
 	sm: "ps-2",
 	md: "ps-2.5",
-	lg: "ps-3",
 };
 
 const OPTICAL_END: Record<ControlSize, string> = {
 	xs: "pe-1.5",
 	sm: "pe-2",
 	md: "pe-2.5",
-	lg: "pe-3",
 };
 
 function isIconNode(node: ReactNode): boolean {

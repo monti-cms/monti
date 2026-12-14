@@ -30,7 +30,7 @@ const meta = {
 			</div>
 		),
 	],
-	args: { value: "", onValueChange: () => {}, placeholder: "글 찾기", size: "lg" },
+	args: { value: "", onValueChange: () => {}, placeholder: "글 찾기" },
 } satisfies Meta<typeof SearchInput>;
 export default meta;
 

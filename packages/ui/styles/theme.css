@@ -54,7 +54,6 @@
 	--color-thumb: var(--monti-thumb);
 	/* 색상: 위험 · 발행 상태 */
 	--color-danger: var(--monti-danger);
-	--color-danger-hover: var(--monti-danger-hover);
 	--color-danger-soft: var(--monti-danger-soft);
 	--color-status-dot-changed: var(--monti-status-dot-changed);
 	--color-status-published: var(--monti-status-published);
@@ -316,7 +315,6 @@
 	/* 위험 · 발행 상태 */
 	--monti-danger: var(--monti-brick-600);
 	--monti-danger-soft: var(--monti-brick-50);
-	--monti-danger-hover: var(--monti-brick-100);
 	--monti-status-published: var(--monti-green-700);
 	--monti-status-changed: var(--monti-orange-700);
 	--monti-status-dot-changed: var(--monti-orange-500);
@@ -373,7 +371,6 @@
 	--monti-ai-text: var(--monti-red-300);
 	--monti-danger: var(--monti-brick-300);
 	--monti-danger-soft: var(--monti-brick-950);
-	--monti-danger-hover: var(--monti-brick-900);
 	--monti-status-published: var(--monti-green-400);
 	--monti-status-changed: var(--monti-orange-400);
 	--monti-status-dot-changed: var(--monti-orange-400);
@@ -417,7 +414,6 @@
 	--monti-fill-hover: rgba(255, 255, 255, 0.18);
 	--monti-danger: var(--monti-brick-200);
 	--monti-danger-soft: transparent;
-	--monti-danger-hover: rgba(255, 255, 255, 0.1);
 
 	background-color: var(--monti-inverse);
 	color: var(--monti-ink);
@@ -431,7 +427,6 @@
 	--monti-fill: rgba(34, 35, 43, 0.08);
 	--monti-fill-hover: rgba(34, 35, 43, 0.12);
 	--monti-danger: var(--monti-brick-600);
-	--monti-danger-hover: rgba(180, 35, 24, 0.08);
 }
 
 /* 동그라미는 곡선 없이 참 원이다. */

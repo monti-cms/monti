@@ -101,7 +101,6 @@ export function ListHeader({
 							</Menu>
 						) : null}
 						<SegmentedControl
-							size="sm"
 							iconOnly
 							aria-label={m.list.viewMode}
 							value={view}

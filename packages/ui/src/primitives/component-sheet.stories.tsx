@@ -5,7 +5,6 @@ import { expect, waitFor } from "storybook/test";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "../components/ui/dropdown-menu.tsx";
 import {
 	Button,
-	Card,
 	Checkbox,
 	Chip,
 	Field,
@@ -14,7 +13,6 @@ import {
 	Kbd,
 	MenuItem,
 	Popover,
-	ProgressBar,
 	Radio,
 	RadioGroup,
 	SecretInput,
@@ -22,6 +20,7 @@ import {
 	Select,
 	SplitButton,
 	StatusDot,
+	Submenu,
 	Switch,
 	Tab,
 	TabList,
@@ -58,17 +57,22 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Surfaces() {
 	const surfaces = [
-		{ surface: "frame", title: "frame 틀", caption: "앱 바탕 · Monti 창" },
-		{ surface: "block", title: "block 흰 판", caption: "목록 · 편집이 놓이는 판" },
-		{ surface: "popover", title: "popover 떠 있는 판", caption: "메뉴 · 선택 목록 · 알림" },
+		{ surface: "frame", look: "bg-frame", title: "frame 틀", caption: "앱 바탕 · Monti 창" },
+		{ surface: "block", look: "bg-block", title: "block 흰 판", caption: "목록 · 편집이 놓이는 판" },
+		{
+			surface: "popover",
+			look: "bg-popover shadow-float",
+			title: "popover 떠 있는 판",
+			caption: "메뉴 · 선택 목록 · 알림",
+		},
 	] as const;
 	return (
 		<div className={grid3}>
-			{surfaces.map(({ surface, title, caption }) => (
-				<Card key={surface} surface={surface}>
+			{surfaces.map(({ surface, look, title, caption }) => (
+				<div key={surface} data-monti-surface={surface} className={`rounded-block p-4 text-ink ${look}`}>
 					<strong>{title}</strong>
 					<div className="text-ink-soft text-type-caption">{caption}</div>
-				</Card>
+				</div>
 			))}
 		</div>
 	);
@@ -77,9 +81,7 @@ function Surfaces() {
 function Buttons() {
 	return (
 		<div className={row}>
-			<Button variant="primary" size="lg">
-				저장하고 적용
-			</Button>
+			<Button variant="primary">저장하고 적용</Button>
 			<Button variant="brand">발행하기</Button>
 			<Button variant="primary">승인</Button>
 			<Button variant="primary" size="sm">
@@ -113,27 +115,27 @@ function Inputs() {
 		<div className={grid3}>
 			<div className="max-w-65">
 				<Field label="사이트 이름">
-					<Input size="lg" defaultValue="example.dev" />
+					<Input defaultValue="example.dev" />
 				</Field>
 			</div>
 			<div className="max-w-65">
 				<Field label="사이트 이름">
-					<Input size="lg" ai defaultValue="Monti 블로그" />
+					<Input ai defaultValue="Monti 블로그" />
 				</Field>
 			</div>
 			<div className="max-w-65">
 				<Field label="주소" error="주소는 영문 소문자와 숫자, 하이픈만 쓸 수 있어요">
-					<Input size="lg" defaultValue="post-" />
+					<Input defaultValue="post-" />
 				</Field>
 			</div>
 			<div className="max-w-65">
 				<Field label="검색">
-					<Input size="lg" placeholder="글 찾기" />
+					<Input placeholder="글 찾기" />
 				</Field>
 			</div>
 			<div className="max-w-65">
 				<Field label="비밀 값">
-					<SecretInput size="lg" defaultValue="sk-monti-1234" />
+					<SecretInput defaultValue="sk-monti-1234" />
 				</Field>
 			</div>
 			<div className="max-w-65">
@@ -144,7 +146,6 @@ function Inputs() {
 			<div className="max-w-65">
 				<Field label="주소에 언어 표시">
 					<Select
-						size="lg"
 						defaultValue="translated"
 						options={[
 							{ value: "translated", label: "번역만" },
@@ -168,14 +169,16 @@ function Choices() {
 			<Checkbox label="선택 안 함" />
 			<Checkbox label="선택함" defaultChecked />
 			<Checkbox label="일부" indeterminate checked />
+			<Checkbox label="AI가 켬" ai defaultChecked />
 			<RadioGroup defaultValue="always">
 				<div className="flex flex-wrap items-center gap-2.5">
 					<Radio value="translated" label="번역만" />
-					<Radio value="always" label="항상" />
+					<Radio value="always" label="항상 · AI가 고름" ai />
 				</div>
 			</RadioGroup>
 			<Switch label="꺼짐" />
 			<Switch label="켜짐" defaultChecked />
+			<Switch label="AI가 켬" ai defaultChecked />
 			<SegmentedControl
 				aria-label="테마"
 				defaultValue="system"
@@ -242,6 +245,10 @@ function Floating() {
 					<MenuItem trail={<Icon icon={Check} size="sm" />}>가나다순</MenuItem>
 					<MenuItem>가나다 역순</MenuItem>
 					<MenuItem>태그 찾기</MenuItem>
+					<Submenu label="모델">
+						<MenuItem>Sonnet 5.5</MenuItem>
+						<MenuItem>Opus 5.5</MenuItem>
+					</Submenu>
 				</DropdownMenuContent>
 			</DropdownMenu>
 			<div className="ml-50">
@@ -255,8 +262,7 @@ function Floating() {
 
 function Progress() {
 	return (
-		<div className="flex w-60 flex-col gap-3">
-			<ProgressBar label="진행" value={62} />
+		<div className={row}>
 			<Button loading>불러오는 중</Button>
 		</div>
 	);

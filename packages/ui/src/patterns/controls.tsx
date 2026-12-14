@@ -9,18 +9,14 @@ export interface PrefixInputProps
 	extends Omit<ComponentProps<"input">, "className" | "style" | "size" | "prefix" | "children"> {
 	/** 값 앞에 흐리게 붙는 고정 글(`/posts/`). */
 	prefix: string;
-	/** 입력칸 높이 단계. 기본 `"lg"`(40px), 조밀한 패널에는 `"md"`(32px). */
-	size?: "md" | "lg";
 }
 
-/** 앞에 고정 글이 붙은 입력칸(채운 면). 고정 글은 고칠 수 없고 값만 고친다. */
-export function PrefixInput({ prefix, size = "lg", ...props }: PrefixInputProps) {
-	const sizing =
-		size === "md" ? "h-8 rounded-control px-3 text-type-menu" : "h-10 rounded-control px-3.5 text-type-body";
+/** 앞에 고정 글이 붙은 입력칸(채운 면). 높이는 Input과 같은 32px다. 고정 글은 고칠 수 없고 값만 고친다. */
+export function PrefixInput({ prefix, ...props }: PrefixInputProps) {
 	return (
 		<div
 			data-slot="prefix-input"
-			className={`flex w-full min-w-0 items-center gap-1.5 border border-transparent bg-fill transition-colors hover:not-has-focus-visible:not-has-[input:disabled]:bg-fill-hover has-[input:disabled]:cursor-not-allowed has-[input:disabled]:opacity-40 ${sizing} ${fieldGroupFocus}`}
+			className={`flex h-8 w-full min-w-0 items-center gap-1.5 rounded-control border border-transparent bg-fill px-3 text-type-menu transition-colors hover:not-has-focus-visible:not-has-[input:disabled]:bg-fill-hover has-[input:disabled]:cursor-not-allowed has-[input:disabled]:opacity-40 ${fieldGroupFocus}`}
 		>
 			<span aria-hidden="true" className="flex-none text-ink-soft">
 				{prefix}
@@ -89,8 +85,8 @@ export function TagFieldAdd({ children, ...props }: Omit<ComponentProps<"button"
 
 export interface ToggleButtonProps extends Omit<ComponentProps<"button">, "className" | "style" | "type"> {
 	pressed: boolean;
-	/** 버튼 크기. 기본 `"lg"`(40px), `"md"`(32px), `"sm"`(28px 서식 막대 등). */
-	size?: "sm" | "md" | "lg";
+	/** 버튼 크기. 기본 `"md"`(32px), `"sm"`(28px 서식 막대 등). */
+	size?: "sm" | "md";
 	/** 아이콘만 넣을 때 정사각형으로 맞춘다. */
 	iconOnly?: boolean;
 }
@@ -98,19 +94,15 @@ export interface ToggleButtonProps extends Omit<ComponentProps<"button">, "class
 /**
  * 켜고 끄는 버튼(`글 설정` · 서식 막대). 꺼져 있을 때는 투명 바탕(hover에만 배경), 켜지면 selected 바탕과 ink 아이콘으로 선다.
  */
-export function ToggleButton({ pressed, size = "lg", iconOnly = false, children, ...props }: ToggleButtonProps) {
+export function ToggleButton({ pressed, size = "md", iconOnly = false, children, ...props }: ToggleButtonProps) {
 	const sizing =
 		size === "sm"
 			? iconOnly
 				? "size-7 justify-center rounded-control [&_svg]:size-3.5"
 				: "h-7 gap-1 rounded-control px-2 text-type-label [&_svg]:size-3.5"
-			: size === "md"
-				? iconOnly
-					? "size-8 justify-center rounded-control [&_svg]:size-4"
-					: "h-8 gap-1.5 rounded-control px-3 text-type-control [&_svg]:size-4"
-				: iconOnly
-					? "size-10 justify-center rounded-control [&_svg]:size-4"
-					: "h-10 gap-1.5 rounded-control px-3.5 text-type-control [&_svg]:size-4";
+			: iconOnly
+				? "size-8 justify-center rounded-control [&_svg]:size-4"
+				: "h-8 gap-1.5 rounded-control px-3 text-type-control [&_svg]:size-4";
 	return (
 		<button
 			type="button"

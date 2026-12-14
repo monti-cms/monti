@@ -295,7 +295,7 @@ export function ListPage({
 								title={m.list.empty.title}
 								description={m.list.empty.description}
 								action={
-									<Button variant="brand" size="lg" onClick={() => handleCreateEntry()}>
+									<Button variant="brand" onClick={() => handleCreateEntry()}>
 										{m.list.createItem(data.collectionLabel)}
 									</Button>
 								}

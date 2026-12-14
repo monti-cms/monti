@@ -43,13 +43,13 @@ const REMOVED_TOKENS = [
 	[/data-monti-level/g, '`data-monti-surface="frame|block|popover"`'],
 	[
 		new RegExp(
-			`(?<![\\w-])${COLOR_PREFIX}-(?:label|muted|border|divider|control-ring|segment-active|brand-eye)(?![\\w-])`,
+			`(?<![\\w-])${COLOR_PREFIX}-(?:label|muted|border|divider|control-ring|segment-active|brand-eye|danger-hover)(?![\\w-])`,
 			"g",
 		),
 		"`ink-soft` · `line` · `line-soft` · `line-strong` · `selected`",
 	],
 	[
-		/--monti-(?:label|muted|border|divider|control-ring|segment-active|brand-eye)(?![\w-])/g,
+		/--monti-(?:label|muted|border|divider|control-ring|segment-active|brand-eye|danger-hover)(?![\w-])/g,
 		"`--monti-ink-soft` · `--monti-line` · `--monti-line-soft` · `--monti-line-strong` · `--monti-selected`",
 	],
 ];

@@ -87,7 +87,6 @@ function AdminSidebar({ onToggle }: { onToggle: () => void }) {
 					</ul>
 					<div className="px-1">
 						<SegmentedControl
-							size="sm"
 							iconOnly
 							fullWidth
 							aria-label={m.theme.label}

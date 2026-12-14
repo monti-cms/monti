@@ -1,7 +1,8 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
+import { ChevronRight } from "lucide-react";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
 
-// shadcn/ui(base-nova) dropdown-menu(DropdownMenu · Trigger · Content · Item · Separator · Shortcut)와 그 위의 Monti Menu.
+// shadcn/ui(base-nova) dropdown-menu(DropdownMenu · Trigger · Content · Item · Separator · Shortcut · Sub)와 그 위의 Monti Menu.
 
 export function DropdownMenu(props: MenuPrimitive.Root.Props) {
 	return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
@@ -13,13 +14,21 @@ export function DropdownMenuTrigger(props: MenuPrimitive.Trigger.Props) {
 
 /** 메뉴의 떠 있는 판(popover). 안쪽 칸 색이 popover 바탕을 따르고, 모서리는 안쪽 줄 + 여백 1.5다. */
 export function DropdownMenuContent({
+	side,
 	align = "start",
 	sideOffset = 6,
+	alignOffset,
 	children,
-}: Pick<MenuPrimitive.Positioner.Props, "align" | "sideOffset"> & { children: ReactNode }) {
+}: Pick<MenuPrimitive.Positioner.Props, "side" | "align" | "sideOffset" | "alignOffset"> & { children: ReactNode }) {
 	return (
 		<MenuPrimitive.Portal>
-			<MenuPrimitive.Positioner className="isolate z-50 outline-none" align={align} sideOffset={sideOffset}>
+			<MenuPrimitive.Positioner
+				className="isolate z-50 outline-none"
+				side={side}
+				align={align}
+				sideOffset={sideOffset}
+				alignOffset={alignOffset}
+			>
 				<MenuPrimitive.Popup
 					data-slot="dropdown-menu-content"
 					data-monti-surface="popover"
@@ -39,12 +48,16 @@ export interface MenuItemProps extends Omit<ComponentProps<typeof MenuPrimitive.
 	trail?: ReactNode;
 }
 
+/** 메뉴 한 줄의 모양. 하위 메뉴를 여는 줄도 같은 모양이다. */
+const ITEM =
+	"group/dropdown-menu-item relative flex h-8.5 cursor-pointer select-none items-center gap-2 rounded-control px-2.5 outline-hidden data-disabled:pointer-events-none data-highlighted:bg-fill data-[variant=destructive]:text-danger data-disabled:opacity-40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-ink-soft data-[variant=destructive]:[&_svg]:text-danger";
+
 export function MenuItem({ danger, trail, children, ...props }: MenuItemProps) {
 	return (
 		<MenuPrimitive.Item
 			data-slot="dropdown-menu-item"
 			data-variant={danger ? "destructive" : "default"}
-			className="group/dropdown-menu-item relative flex h-8.5 cursor-pointer select-none items-center gap-2 rounded-control px-2.5 outline-hidden data-disabled:pointer-events-none data-highlighted:bg-fill data-[variant=destructive]:text-danger data-disabled:opacity-40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-ink-soft data-[variant=destructive]:[&_svg]:text-danger"
+			className={ITEM}
 			{...props}
 		>
 			{children}
@@ -59,6 +72,29 @@ export function MenuItem({ danger, trail, children, ...props }: MenuItemProps) {
 
 export function MenuSeparator() {
 	return <MenuPrimitive.Separator data-slot="dropdown-menu-separator" className="mx-1 my-1 h-px bg-line-soft" />;
+}
+
+export interface SubmenuProps {
+	/** 하위 메뉴를 여는 줄의 이름. 끝에 `›`가 붙는다. */
+	label: ReactNode;
+	/** 하위 메뉴의 항목(MenuItem). */
+	children: ReactNode;
+}
+
+/** 옆으로 열리는 하위 메뉴. 줄에 올리거나 →로 열고, 화면 끝에 닿으면 반대쪽으로 열린다. */
+export function Submenu({ label, children }: SubmenuProps) {
+	return (
+		<MenuPrimitive.SubmenuRoot>
+			<MenuPrimitive.SubmenuTrigger data-slot="dropdown-menu-sub-trigger" className={`${ITEM} data-popup-open:bg-fill`}>
+				{label}
+				<ChevronRight className="ml-auto" strokeWidth={1.75} aria-hidden="true" />
+			</MenuPrimitive.SubmenuTrigger>
+			{/* 판의 여백(p-1.5)만큼 끌어올려 하위 메뉴의 첫 줄이 여는 줄과 나란히 선다. */}
+			<DropdownMenuContent sideOffset={4} alignOffset={-6}>
+				{children}
+			</DropdownMenuContent>
+		</MenuPrimitive.SubmenuRoot>
+	);
 }
 
 export interface MenuProps {

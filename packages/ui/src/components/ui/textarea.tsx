@@ -23,9 +23,9 @@ export function Textarea({ variant = "filled", ai, ...props }: TextareaProps) {
 							"focus-visible:outline-none data-ai:text-ai-text",
 						)
 					: cn(
-							"field-sizing-content flex min-h-21 w-full rounded-control border border-transparent bg-fill px-3.5 py-2.5 text-ink text-type-body outline-none transition-colors placeholder:font-normal placeholder:text-ink-soft hover:not-focus-visible:bg-fill-hover",
+							"field-sizing-content flex min-h-21 w-full resize-none rounded-control border border-transparent bg-fill px-3.5 py-2.5 text-ink text-type-body outline-none transition-colors placeholder:font-normal placeholder:text-ink-soft hover:not-focus-visible:bg-fill-hover",
 							fieldFocus,
-							"disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:bg-danger-soft aria-invalid:ring-[length:var(--monti-stroke-control)] aria-invalid:ring-danger aria-invalid:ring-inset data-ai:text-ai-text",
+							"disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:ring-[length:var(--monti-stroke-control)] aria-invalid:ring-danger aria-invalid:ring-inset data-ai:text-ai-text",
 						)
 			}
 			{...props}

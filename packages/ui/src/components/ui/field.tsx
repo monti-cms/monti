@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 export interface FieldProps {
 	label?: ReactNode;
 	help?: ReactNode;
-	/** 오류 문구. 있으면 칸 테두리가 오류 색이 된다. */
+	/** 오류 문구. 칸 아래 빨간 글자로 서고, 칸 둘레에 빨간 선이 선다(바탕은 그대로). */
 	error?: ReactNode;
 	children: ReactNode;
 }

@@ -164,11 +164,7 @@ export const ContentWidthSettings: Story = {
 		header: (
 			<PageHeader
 				title="설정"
-				actions={
-					<Button variant="primary" size="lg">
-						저장하고 적용
-					</Button>
-				}
+				actions={<Button variant="primary">저장하고 적용</Button>}
 				trailing={<MontiLauncher size="lg" onClick={fn()} />}
 			/>
 		),
@@ -183,7 +179,7 @@ export const ContentWidthSettings: Story = {
 		children: (
 			<PageSection title="이름">
 				<Field label="사이트 이름">
-					<Input size="lg" defaultValue="example.dev" />
+					<Input defaultValue="example.dev" />
 				</Field>
 			</PageSection>
 		),

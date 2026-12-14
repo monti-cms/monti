@@ -852,7 +852,6 @@ function SettingsScreen() {
 				<PageSection title="공개 주소">
 					<Field label="주소에 언어 표시">
 						<Select
-							size="lg"
 							aria-label="주소에 언어 표시"
 							defaultValue="translated"
 							options={[

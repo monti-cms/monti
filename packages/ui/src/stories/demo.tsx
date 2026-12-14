@@ -58,7 +58,7 @@ export function DemoSidebarFooter({ active = false }: { active?: boolean } = {})
 					<Icon icon={SlidersHorizontal} />
 					<span className="truncate">설정</span>
 				</button>
-				<SegmentedControl size="sm" aria-label="테마" options={themes} defaultValue="system" />
+				<SegmentedControl aria-label="테마" options={themes} defaultValue="system" />
 			</div>
 		</div>
 	);

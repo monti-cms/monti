@@ -10,7 +10,7 @@ export interface SearchInputProps {
 	value: string;
 	onValueChange: (value: string) => void;
 	placeholder?: string;
-	/** 칸 높이. 목록 머리는 lg(40px)다. */
+	/** 칸 높이. 기본 md(32px)다. */
 	size?: FieldSize;
 	/** 모서리 모양(`data-shape`로만 남고 그리는 모양은 바꾸지 않는다. 모두 control 모서리다). */
 	shape?: "rounded" | "pill";
@@ -46,10 +46,9 @@ export function SearchInput({
 				"flex w-full min-w-0 items-center gap-2 border border-transparent bg-fill text-ink-soft transition-colors hover:not-has-focus-visible:bg-fill-hover has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:border-focus has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:bg-block has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:ring-3 has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:ring-focus/16 dark:has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:ring-focus/24",
 				size === "sm" && "h-7 rounded-control ps-2.5 pe-1.5",
 				size === "md" && "h-8 rounded-control ps-3 pe-1.5",
-				size === "lg" && "h-10 rounded-control ps-3.5 pe-2",
 			)}
 		>
-			<Icon icon={Search} size={size === "lg" ? "md" : "sm"} />
+			<Icon icon={Search} size="sm" />
 			<InputPrimitive
 				data-slot="input-group-control"
 				type="search"

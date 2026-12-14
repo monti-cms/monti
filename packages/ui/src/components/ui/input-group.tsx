@@ -14,9 +14,9 @@ export function InputGroup({ className, size = "md", ...props }: ComponentProps<
 			data-slot="input-group"
 			data-size={size}
 			className={cn(
-				"group/input-group relative flex h-8 w-full min-w-0 items-center rounded-control border border-transparent bg-fill outline-none transition-colors hover:not-has-focus-visible:bg-fill-hover data-[size=lg]:h-10 data-[size=sm]:h-7",
+				"group/input-group relative flex h-8 w-full min-w-0 items-center rounded-control border border-transparent bg-fill outline-none transition-colors hover:not-has-focus-visible:bg-fill-hover data-[size=sm]:h-7",
 				fieldGroupFocus,
-				"has-disabled:pointer-events-none has-[[data-slot][aria-invalid=true]]:bg-danger-soft has-disabled:opacity-40 has-[[data-slot][aria-invalid=true]]:ring-[length:var(--monti-stroke-control)] has-[[data-slot][aria-invalid=true]]:ring-danger has-[[data-slot][aria-invalid=true]]:ring-inset has-[>[data-align=inline-end]]:[&>input]:pr-1.5",
+				"has-disabled:pointer-events-none has-disabled:opacity-40 has-[[data-slot][aria-invalid=true]]:ring-[length:var(--monti-stroke-control)] has-[[data-slot][aria-invalid=true]]:ring-danger has-[[data-slot][aria-invalid=true]]:ring-inset has-[>[data-align=inline-end]]:[&>input]:pr-1.5",
 				className,
 			)}
 			{...props}
@@ -71,7 +71,7 @@ export function InputGroupInput({
 			data-slot="input-group-control"
 			className={cn(
 				inputVariants({ size }),
-				"h-full flex-1 rounded-none border-0 bg-transparent hover:not-focus-visible:bg-transparent focus-visible:border-transparent focus-visible:bg-transparent focus-visible:ring-0 disabled:opacity-100 aria-invalid:border-0 aria-invalid:bg-transparent aria-invalid:ring-0",
+				"h-full flex-1 rounded-none border-0 bg-transparent hover:not-focus-visible:bg-transparent focus-visible:border-transparent focus-visible:bg-transparent focus-visible:ring-0 disabled:opacity-100 aria-invalid:ring-0",
 			)}
 			{...props}
 		/>
