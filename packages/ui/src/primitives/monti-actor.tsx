@@ -135,6 +135,7 @@ export function MontiActor({ pose = "standing", size = "lg", label, ref }: Monti
 			width={width}
 			height={height}
 			role={label ? "img" : undefined}
+			aria-label={label}
 			aria-hidden={label ? undefined : true}
 			data-monti-brand="actor"
 			data-pose={pose}
