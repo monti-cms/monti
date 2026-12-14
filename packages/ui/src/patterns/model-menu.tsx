@@ -40,9 +40,14 @@ export interface ModelMenuProps {
 	emptyLabel?: string;
 }
 
-/** 찾기 칸의 키는 메뉴로 넘기지 않는다: 메뉴는 글자를 치면 그 글자로 시작하는 줄로 건너뛴다. 닫기(Escape)만 넘긴다. */
+/** 생각 깊이 막대의 키는 메뉴로 넘기지 않는다(화살표는 막대를 움직인다). 닫기(Escape)만 넘긴다. */
 function keepKeys(event: KeyboardEvent) {
 	if (event.key !== "Escape") event.stopPropagation();
+}
+
+/** 찾기 칸에서 친 글자는 메뉴로 넘기지 않는다: 메뉴는 글자를 치면 그 글자로 시작하는 줄로 건너뛴다. 닫기와 위아래 화살표(찾은 줄로 내려가기)만 넘긴다. */
+function keepTyping(event: KeyboardEvent) {
+	if (event.key !== "Escape" && event.key !== "ArrowDown" && event.key !== "ArrowUp") event.stopPropagation();
 }
 
 export function ModelMenu({
@@ -83,7 +88,7 @@ export function ModelMenu({
 							placeholder={searchPlaceholder}
 							value={query}
 							onChange={(event) => setQuery(event.target.value)}
-							onKeyDown={keepKeys}
+							onKeyDown={keepTyping}
 							className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-soft"
 						/>
 					</div>

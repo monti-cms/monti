@@ -224,6 +224,8 @@ export const DefaultGrid: Story = {
 		expect(canvas.getByText("CSV · 8 B")).toBeInTheDocument();
 		// ADM-MED-1.4
 		expect(canvas.getByText("24개씩")).toBeInTheDocument();
+		// ADM-MED-1.4
+		expect(canvas.queryByRole("button", { name: "다음 쪽" })).toBeNull();
 	},
 };
 
@@ -523,6 +525,10 @@ export const PaginationAndViewPrefs: Story = {
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "48개씩" }));
 		await waitForMenuClosed();
 		await waitFor(() => {
+			// ADM-MED-9.2
+			expect(canvas.getByRole("link", { name: "file-01.png" })).toBeInTheDocument();
+			// ADM-MED-9.2
+			expect(canvas.getByRole("link", { name: "file-30.png" })).toBeInTheDocument();
 			// ADM-MED-9.2
 			expect(canvas.queryByRole("button", { name: "다음 쪽" })).toBeNull();
 			// ADM-MED-9.2

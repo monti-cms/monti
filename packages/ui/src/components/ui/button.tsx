@@ -25,7 +25,7 @@ export const buttonVariants = cva(
 				secondary: "bg-fill text-ink hover:bg-fill-hover aria-expanded:bg-fill-hover",
 				quiet:
 					"bg-transparent text-ink-soft hover:bg-hover hover:text-ink aria-expanded:bg-hover aria-expanded:text-ink",
-				danger: "bg-transparent text-danger hover:bg-hover aria-expanded:bg-hover",
+				danger: "bg-transparent text-danger hover:bg-danger-soft aria-expanded:bg-danger-soft",
 			},
 			size: {
 				xs: "h-6 rounded-control px-2 text-type-caption",

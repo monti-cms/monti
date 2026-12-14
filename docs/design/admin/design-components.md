@@ -16,7 +16,7 @@ shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품이다.
 
 누르면 일을 하는 버튼이다. 스토리: `button.stories.tsx`.
 
-- `variant`는 다섯 가지다. `primary`는 먹색 채움에 굵은 글자, `brand`는 빨강 채움에 굵은 글자이고 `새 글` · `발행하기`에만 쓴다. `secondary`(기본)는 `fill` 채움, `quiet`는 투명 바탕에 흐린 글자이고 마우스를 올리면 `hover` 바탕에 본 글자가 된다. `danger`는 투명 바탕에 빨간 글자만 쓰고, 마우스를 올리면 `hover` 바탕이 깔린다.
+- `variant`는 다섯 가지다. `primary`는 먹색 채움에 굵은 글자, `brand`는 빨강 채움에 굵은 글자이고 `새 글` · `발행하기`에만 쓴다. `secondary`(기본)는 `fill` 채움, `quiet`는 투명 바탕에 흐린 글자이고 마우스를 올리면 `hover` 바탕에 본 글자가 된다. `danger`는 투명 바탕에 빨간 글자만 쓰고, 마우스를 올리면 옅은 빨강(`danger-soft`) 바탕이 깔린다.
 - `size`는 `xs` 24px(`caption`), `sm` 28px(`label`), `md` 32px(`control`, 기본)이다. 모서리는 모두 `control`이다.
 - `iconOnly`는 높이와 같은 정사각형 버튼이고, 이름은 `aria-label`로 준다. `secondary` 아이콘 버튼은 흐린 아이콘으로 선다.
 - `loading`이면 앞에 14px 회전 표시가 서고 `aria-busy`로 눌리지 않는다. 흐리게 하지는 않는다.
@@ -258,7 +258,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 편집 · 미디어 화면 옆에 서는 둥근 패널이다. 스토리: `floating-panel.stories.tsx`.
 
-- `surface="inset"`(기본)은 흰 판, `rounded-block`, 그림자 없음이고 글 설정과 파일 상세에 쓴다. `surface="floating"`은 틀 바탕, `shadow-float`, 모서리 `rounded-around-5.5/6.5`이고 Monti 창에 쓴다.
+- `surface="inset"`(기본)은 흰 판, `rounded-block`, 그림자 없음이고 글 설정과 파일 상세에 쓴다. `surface="floating"`은 틀 바탕, `shadow-float`, 모서리 `rounded-around-5.5`(안쪽 보내기 칸 `rounded-around-2.5` + 여백 12px)이고 Monti 창에 쓴다.
 - `width`는 `sm` 288px과 `md` 340px(글 설정 · 파일 상세 · Monti 창)이다.
 - 머리 줄은 높이 52px에 `line` 밑줄이 있고, 안쪽 여백은 앞 20 · 뒤 12px다. 제목은 `heading`이고, 그 뒤에 `headerActions`와 닫기 버튼(28px 투명 아이콘 버튼)이 선다.
 - 본문은 `scroll="auto"`면 좌우 20 · 위아래 16px 안쪽 여백을 두고 제 안에서 스크롤한다. `scroll="none"`이면 여백 없이, 대화 칸처럼 스스로 스크롤하는 내용이 본문을 채운다.

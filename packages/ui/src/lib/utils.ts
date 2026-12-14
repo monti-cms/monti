@@ -1,7 +1,17 @@
 import { createCn, validators } from "cn/config";
 
 /** Monti 글자 단계(`text-type-*`). 색 토큰 `text-ink`와 같은 `text-` 접두사라 크기 묶음으로 따로 알려 준다. */
-const TYPE_STYLES = ["title", "heading-lg", "heading", "body", "control", "menu", "label", "caption"] as const;
+const TYPE_STYLES = [
+	"title",
+	"heading-lg",
+	"heading",
+	"body",
+	"control",
+	"menu",
+	"label",
+	"caption",
+	"prose-h1",
+] as const;
 
 /**
  * 클래스를 잇고 충돌을 푼다(shadcn의 `cn`). Monti 이름(`text-type-control`, `shadow-float`, `rounded-control`,

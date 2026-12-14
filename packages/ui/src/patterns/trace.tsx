@@ -40,7 +40,7 @@ export function Trace({ summary, defaultOpen, open, onOpenChange, children }: Tr
 			className="flex w-full min-w-0 flex-col"
 		>
 			<Collapsible.Trigger
-				className={`group/trace-summary flex w-fit cursor-pointer items-center gap-1 rounded-mark text-ink-soft text-type-caption tabular-nums transition-colors hover:text-ink ${focusRing}`}
+				className={`group/trace-summary relative flex w-fit cursor-pointer items-center gap-1 rounded-mark text-ink-soft text-type-caption tabular-nums transition-colors after:absolute after:inset-x-0 after:-inset-y-1 hover:text-ink ${focusRing}`}
 			>
 				{summary}
 				<span aria-hidden="true" className={`${ICON} transition-transform group-aria-expanded/trace-summary:rotate-90`}>
@@ -149,7 +149,7 @@ export function TraceCollapsibleTrigger({ children }: { children: ReactNode }) {
 	return (
 		<Collapsible.Trigger
 			data-slot="trace-collapsible-trigger"
-			className={`group/trace-collapsible-trigger flex w-fit min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-mark text-left text-ink-soft outline-none transition-colors hover:text-ink has-data-[status=error]:text-danger ${focusRing}`}
+			className={`group/trace-collapsible-trigger relative flex w-fit min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-mark text-left text-ink-soft outline-none transition-colors after:absolute after:inset-x-0 after:-inset-y-1 hover:text-ink has-data-[status=error]:text-danger ${focusRing}`}
 		>
 			{children}
 			<span

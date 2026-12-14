@@ -46,7 +46,7 @@ export function FloatingPanel({
 	const titleId = useId();
 	const hasHeader = title !== undefined || headerActions !== undefined || onClose !== undefined;
 	// floating(Monti 창)은 틀 바탕이고, 안쪽 보내기 칸(ChatInput, 바닥 여백 p-3)을 감싸 모서리를 그 칸 + 여백으로 계산한다.
-	const frame = surface === "floating" ? "rounded-around-5.5/6.5 bg-frame shadow-float" : "rounded-block bg-block";
+	const frame = surface === "floating" ? "rounded-around-5.5 bg-frame shadow-float" : "rounded-block bg-block";
 	return (
 		<section
 			data-slot="floating-panel"

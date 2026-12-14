@@ -103,7 +103,7 @@ Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)�
 
 ### 뒤집힌 판 (`data-monti-inverse`)
 
-내 말풍선 · 일괄 작업 막대 · 툴팁은 반대 테마의 글자와 선을 쓰는 뒤집힌 판이다. 바탕은 `--monti-inverse`이고, 안의 `ink` · `ink-soft` · `line` · `hover` · `fill` · `fill-hover` · `danger` · `focus`(초점 고리는 판의 글자색)가 판에 맞게 바뀌므로 안의 버튼에 따로 색을 주지 않는다. 밝게는 `navy-26` 바탕에 `navy-94` 글자와 흰색 반투명 면(`hover` 0.1, `fill` 0.12, `fill-hover` 0.18), 어둡게는 `navy-94` 바탕에 `navy-26` 글자와 남색 반투명 면이다. 뒤집힌 판 안의 `danger-soft`는 투명이다.
+내 말풍선 · 일괄 작업 막대 · 툴팁은 반대 테마의 글자와 선을 쓰는 뒤집힌 판이다. 바탕은 `--monti-inverse`이고, 안의 `ink` · `ink-soft` · `line` · `hover` · `fill` · `fill-hover` · `danger` · `focus`(초점 고리는 판의 글자색)가 판에 맞게 바뀌므로 안의 버튼에 따로 색을 주지 않는다. 밝게는 `navy-26` 바탕에 `navy-94` 글자와 흰색 반투명 면(`hover` 0.1, `fill` 0.12, `fill-hover` 0.18), 어둡게는 `navy-94` 바탕에 `navy-26` 글자와 남색 반투명 면이다. 뒤집힌 판 안의 `danger-soft`는 따로 두지 않고 그 판의 `hover`를 쓴다.
 
 ### 오류 톤 (`tone-danger`)
 
@@ -158,7 +158,7 @@ Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)�
 
 - `rounded-around-N`: 안쪽이 `control`이고 여백이 간격 단계 N일 때의 바깥 모서리(`control + N × 4px`). 예: 메뉴 판은 안쪽 줄 + `p-1.5`라 `rounded-around-1.5`.
 - `rounded-around-N/이름`: 안쪽이 그 이름의 모서리일 때. 예: 흰 판을 `p-2`로 감싸면 `rounded-around-2/block`.
-- `rounded-around-N/수`: 안쪽이 지름 `수`(간격 단계)의 동그라미일 때. 예: Monti 창은 `rounded-around-5.5/6.5`.
+- `rounded-around-N/수`: 안쪽이 지름 `수`(간격 단계)의 동그라미일 때. 예: 지름 6.5 동그라미 버튼과 `p-1.5`면 `rounded-around-1.5/6.5`.
 - `rounded-inside-N`: 거꾸로, 바깥이 `control`로 남아야 하는 부품의 안쪽 모서리(`max(0, control − N × 4px)`). 예: 세그먼트 컨트롤의 고른 항목은 `rounded-inside-0.75`.
 
 ---

@@ -103,14 +103,16 @@ export function checkColors(css) {
 			errors.push(`${name}: theme.css에서 선택자를 찾지 못했다 — ${get.missing.join(", ")}`);
 			continue;
 		}
+		// 아래 비교가 기대는 값이 하나라도 풀리지 않으면 이 맥락은 더 보지 않는다(잘못된 값으로 죽지 않게).
+		const unresolved = [...LADDER, "ink-soft", "line-strong"].filter((role) => !get(role));
+		if (unresolved.length > 0) {
+			errors.push(`${name}: OKLCH로 풀 수 없는 값이 있다 — ${unresolved.join(", ")}`);
+			continue;
+		}
 		const step = STEP[ctx.mode];
 		const block = get("block");
 		for (const role of LADDER) {
 			const color = get(role);
-			if (!color) {
-				errors.push(`${name}: ${role} 값을 OKLCH로 풀 수 없다`);
-				continue;
-			}
 			const steps = (Math.abs(color.L - block.L) * 100) / step;
 			if (Math.abs(steps - Math.round(steps)) > 0.01) {
 				errors.push(`${name}: ${role}(${color.L})가 흰 판에서 ${steps.toFixed(2)}칸이다 — 칸에 놓이지 않았다`);

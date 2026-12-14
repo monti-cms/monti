@@ -446,7 +446,8 @@
 	--monti-fill: rgba(255, 255, 255, 0.12);
 	--monti-fill-hover: rgba(255, 255, 255, 0.18);
 	--monti-danger: var(--monti-brick-84);
-	--monti-danger-soft: transparent;
+	/* 옅은 빨강은 이 판에서 따로 두지 않고 올림 색을 쓴다(빨간 글자 버튼에 마우스를 올린 면). */
+	--monti-danger-soft: var(--monti-hover);
 	/* 초점 고리는 이 판의 글자색으로 다시 정한다. 그러지 않으면 바깥 판의 먹색이 그대로 와서 판과 같은 색이 된다. */
 	--monti-focus: var(--monti-ink);
 

@@ -1,5 +1,5 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ArrowUp, ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, type RefObject, useState } from "react";
 import { Button, Icon, MontiEyes } from "../foundation.ts";
 import { useSheetOverlay } from "../lib/sheet-overlay.tsx";
@@ -156,7 +156,7 @@ export function SuggestionCard({
 							}}
 						>
 							<div
-								className={`flex h-8 min-w-0 flex-1 items-center rounded-control border border-transparent bg-block px-3 transition-colors ${fieldGroupFocus}`}
+								className={`flex h-8 min-w-0 flex-1 items-center rounded-control border border-transparent bg-block ps-3 pe-0.75 transition-colors ${fieldGroupFocus}`}
 							>
 								<input
 									value={draft}
@@ -172,6 +172,16 @@ export function SuggestionCard({
 									disabled={busy}
 									className="h-full min-w-0 flex-1 bg-transparent text-ink text-type-menu outline-none placeholder:text-ink-soft disabled:cursor-not-allowed"
 								/>
+								<Button
+									type="submit"
+									variant="quiet"
+									size="xs"
+									iconOnly
+									aria-label="보내기"
+									disabled={busy || draft.trim() === ""}
+								>
+									<Icon icon={ArrowUp} size="sm" />
+								</Button>
 							</div>
 							<Button variant="quiet" onClick={onReject}>
 								버리기

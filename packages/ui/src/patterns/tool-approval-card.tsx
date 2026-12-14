@@ -172,7 +172,7 @@ function Footer({ aside, danger, children }: { aside?: ReactNode; danger?: boole
 			data-slot="tool-approval-actions"
 			className={`flex h-13 items-center gap-1 border-line-soft border-t ps-3 ${danger ? "pe-1.5" : "pe-3"}`}
 		>
-			<div className="flex min-w-0 flex-1 items-center truncate text-ink-soft text-type-caption">{aside}</div>
+			<div className="min-w-0 flex-1 truncate text-ink-soft text-type-caption">{aside}</div>
 			{children}
 		</div>
 	);
