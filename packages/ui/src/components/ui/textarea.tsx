@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { cn, fieldFocus } from "../../lib/utils.ts";
+import { cn, fieldFocus, fieldInvalid } from "../../lib/utils.ts";
 
 // shadcn/ui(base-nova) textarea. 내용만큼 자라고(field-sizing), 채운 면은 Input과 같다.
 
@@ -25,7 +25,8 @@ export function Textarea({ variant = "filled", ai, ...props }: TextareaProps) {
 					: cn(
 							"field-sizing-content flex min-h-21 w-full resize-none rounded-control border border-transparent bg-fill px-3.5 py-2.5 text-ink text-type-body outline-none transition-colors placeholder:font-normal placeholder:text-ink-soft hover:not-focus-visible:bg-fill-hover",
 							fieldFocus,
-							"disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:ring-[length:var(--monti-stroke-control)] aria-invalid:ring-danger aria-invalid:ring-inset data-ai:text-ai-text",
+							fieldInvalid,
+							"disabled:cursor-not-allowed disabled:opacity-40 data-ai:text-ai-text",
 						)
 			}
 			{...props}

@@ -172,7 +172,7 @@ export const FailedDetail: Story = {
 					</TraceLine>
 				</TraceCollapsibleTrigger>
 				<TraceCollapsibleContent>
-					<CodeBlock size="sm">
+					<CodeBlock size="sm" tone="error">
 						<CodeBlockContent wrap maxHeight="sm">
 							{"entries_update post-11\n→ CONFLICT: 다른 곳에서 먼저 고친 글이에요 (version 7 ≠ 6)"}
 						</CodeBlockContent>

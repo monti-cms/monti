@@ -10,6 +10,8 @@ type CodeBlockSize = "default" | "sm";
 export interface CodeBlockProps {
 	/** `sm`은 도구 줄(Trace) 안의 출력처럼 좁은 자리. */
 	size?: CodeBlockSize;
+	/** `error`는 실패한 일의 원문 출력. 다른 오류와 같은 옅은 빨간 면 + 빨간 테두리 + 빨간 글자로 선다. */
+	tone?: "default" | "error";
 	/**
 	 * 글자 하나만 주면 그 글자를 고정폭으로 보이고, 가리킬 때 복사 버튼을 띄운다(`<CodeBlock>{code}</CodeBlock>`).
 	 * 머리 줄이나 줄마다의 표시가 필요하면 `CodeBlockHeader` · `CodeBlockContent` · `CodeBlockLine`을 직접 짠다.
@@ -19,14 +21,15 @@ export interface CodeBlockProps {
 
 /**
  * 코드 덩어리. 테두리 없는 회색 면(fill)이고(모서리 = 복사 버튼 + 여백 2), 안의 내용 칸이 초점을 받으면 덩어리 전체에 고리가 선다.
- * 오류 출력도 같은 회색 면에 담는다: 실패는 그 위의 줄(빨간 TraceLine)이 알리고, 덩어리는 원문을 보여 줄 뿐이다.
+ * 오류 출력은 `tone="error"`로 다른 오류와 같은 모양에 담는다: 같은 상태는 어디서나 같게 보인다.
  */
-export function CodeBlock({ size = "default", children }: CodeBlockProps) {
+export function CodeBlock({ size = "default", tone = "default", children }: CodeBlockProps) {
 	return (
 		<div
 			data-slot="code-block"
 			data-size={size}
-			className={`group/code-block relative flex w-full min-w-0 flex-col overflow-hidden rounded-around-2 border border-transparent bg-fill text-ink text-type-control has-[>[data-slot=code-block-content]:focus-visible]:border-focus has-[>[data-slot=code-block-content]:focus-visible]:ring-3 has-[>[data-slot=code-block-content]:focus-visible]:ring-focus/16 data-[size=sm]:text-type-caption dark:has-[>[data-slot=code-block-content]:focus-visible]:ring-focus/24`}
+			data-tone={tone}
+			className={`group/code-block data-[tone=error]:tone-danger relative flex w-full min-w-0 flex-col overflow-hidden rounded-around-2 border border-transparent bg-fill text-ink text-type-control has-[>[data-slot=code-block-content]:focus-visible]:border-focus has-[>[data-slot=code-block-content]:focus-visible]:ring-3 has-[>[data-slot=code-block-content]:focus-visible]:ring-focus/16 data-[tone=error]:not-has-[>[data-slot=code-block-content]:focus-visible]:border-danger-line data-[size=sm]:text-type-caption data-[tone=error]:text-danger dark:has-[>[data-slot=code-block-content]:focus-visible]:ring-focus/24`}
 		>
 			{typeof children === "string" ? (
 				<>
@@ -47,7 +50,7 @@ export function CodeBlockHeader({ children }: { children: ReactNode }) {
 	return (
 		<div
 			data-slot="code-block-header"
-			className="flex min-w-0 shrink-0 items-center gap-2 px-3 pt-3 text-ink-soft group-data-[size=sm]/code-block:px-2.5 group-data-[size=sm]/code-block:pt-2.5"
+			className="flex min-w-0 shrink-0 items-center gap-2 px-3 pt-3 text-ink-soft group-data-[size=sm]/code-block:px-2.5 group-data-[size=sm]/code-block:pt-2.5 group-data-[tone=error]/code-block:text-danger"
 		>
 			{children}
 		</div>
@@ -59,7 +62,7 @@ export function CodeBlockTitle({ children }: { children: ReactNode }) {
 	return (
 		<div
 			data-slot="code-block-title"
-			className="min-w-0 truncate font-medium font-sans text-ink text-type-control group-data-[size=sm]/code-block:text-type-caption [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:pointer-events-none [&_svg]:inline-block [&_svg]:align-middle *:[svg]:me-1.5"
+			className="min-w-0 truncate font-medium font-sans text-ink text-type-control group-data-[size=sm]/code-block:text-type-caption group-data-[tone=error]/code-block:text-danger [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:pointer-events-none [&_svg]:inline-block [&_svg]:align-middle *:[svg]:me-1.5"
 		>
 			{children}
 		</div>

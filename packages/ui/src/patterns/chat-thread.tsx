@@ -240,7 +240,7 @@ export function ChatAttachment({
 			data-slot="attachment"
 			data-state={state}
 			aria-busy={busy || undefined}
-			className="group/attachment relative flex w-fit min-w-40 max-w-full shrink-0 items-center gap-2 rounded-around-1.5 border border-line bg-block p-1.5 pe-2 text-ink text-type-control transition-colors data-[state=error]:border-danger/30 data-[state=idle]:border-dashed"
+			className="group/attachment relative flex w-fit min-w-40 max-w-full shrink-0 items-center gap-2 rounded-around-1.5 border border-line bg-block p-1.5 pe-2 text-ink text-type-control transition-colors data-[state=error]:border-danger-line data-[state=idle]:border-dashed"
 		>
 			<div
 				data-slot="attachment-media"

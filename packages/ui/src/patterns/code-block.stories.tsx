@@ -31,6 +31,7 @@ const meta = {
 	args: { size: "default", children: SOURCE },
 	argTypes: {
 		size: { control: "inline-radio", options: ["default", "sm"] },
+		tone: { control: "inline-radio", options: ["default", "error"] },
 	},
 } satisfies Meta<typeof CodeBlock>;
 export default meta;
@@ -79,6 +80,18 @@ export const ToolOutput: Story = {
 		<CodeBlock size={args.size}>
 			<CodeBlockContent wrap maxHeight="sm">
 				{Array.from({ length: 30 }, (_, index) => `${index + 1}. post-${index + 11} 읽음`).join("\n")}
+			</CodeBlockContent>
+		</CodeBlock>
+	),
+};
+
+export const ErrorOutput: Story = {
+	name: "오류 출력",
+	args: { size: "sm", tone: "error" },
+	render: (args) => (
+		<CodeBlock size={args.size} tone={args.tone}>
+			<CodeBlockContent wrap maxHeight="sm">
+				{"entries_update post-11\n→ CONFLICT: 다른 곳에서 먼저 고친 글이에요 (version 7 ≠ 6)"}
 			</CodeBlockContent>
 		</CodeBlock>
 	),

@@ -1,7 +1,7 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { Input as InputPrimitive } from "@base-ui/react/input";
 import type { ComponentProps } from "react";
-import { cn, fieldGroupFocus } from "../../lib/utils.ts";
+import { cn, fieldGroupFocus, fieldGroupInvalid } from "../../lib/utils.ts";
 import { buttonVariants } from "./button.tsx";
 import { type FieldSize, inputVariants } from "./input.tsx";
 
@@ -16,7 +16,8 @@ export function InputGroup({ className, size = "md", ...props }: ComponentProps<
 			className={cn(
 				"group/input-group relative flex h-8 w-full min-w-0 items-center rounded-control border border-transparent bg-fill outline-none transition-colors hover:not-has-focus-visible:bg-fill-hover data-[size=sm]:h-7",
 				fieldGroupFocus,
-				"has-disabled:pointer-events-none has-disabled:opacity-40 has-[[data-slot][aria-invalid=true]]:ring-[length:var(--monti-stroke-control)] has-[[data-slot][aria-invalid=true]]:ring-danger has-[[data-slot][aria-invalid=true]]:ring-inset has-[>[data-align=inline-end]]:[&>input]:pr-1.5",
+				fieldGroupInvalid,
+				"has-disabled:pointer-events-none has-disabled:opacity-40 has-[>[data-align=inline-end]]:[&>input]:pr-1.5",
 				className,
 			)}
 			{...props}
@@ -71,7 +72,7 @@ export function InputGroupInput({
 			data-slot="input-group-control"
 			className={cn(
 				inputVariants({ size }),
-				"h-full flex-1 rounded-none border-0 bg-transparent hover:not-focus-visible:bg-transparent focus-visible:border-transparent focus-visible:bg-transparent focus-visible:ring-0 disabled:opacity-100 aria-invalid:ring-0",
+				"h-full flex-1 rounded-none border-0 bg-transparent hover:not-focus-visible:bg-transparent focus-visible:border-transparent focus-visible:bg-transparent focus-visible:ring-0 disabled:opacity-100",
 			)}
 			{...props}
 		/>

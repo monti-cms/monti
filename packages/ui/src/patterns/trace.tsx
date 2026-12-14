@@ -163,7 +163,7 @@ export function TraceCollapsibleTrigger({ children }: { children: ReactNode }) {
 	);
 }
 
-/** 펼친 내용. 상자 · 세로줄 없이 줄의 말과 같은 자리에서 시작한다. 긴 출력은 `<CodeBlock size="sm">`의 `maxHeight="sm"`으로 담는다. */
+/** 펼친 내용. 상자 · 세로줄 없이 줄의 말과 같은 자리에서 시작한다. 긴 출력은 `<CodeBlock size="sm">`의 `maxHeight="sm"`으로 담고, 실패한 일의 출력은 `tone="error"`로 담는다. */
 export function TraceCollapsibleContent({ children }: { children: ReactNode }) {
 	return (
 		<Collapsible.Panel

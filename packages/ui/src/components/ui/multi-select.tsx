@@ -2,7 +2,7 @@ import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { CheckIcon, ChevronDownIcon, PlusIcon, XIcon } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { useSheetOverlay } from "../../lib/sheet-overlay.tsx";
-import { cn, fieldGroupFocus, focusRing } from "../../lib/utils.ts";
+import { cn, fieldGroupFocus, fieldGroupInvalid, focusRing } from "../../lib/utils.ts";
 import type { FieldSize } from "./input.tsx";
 import type { SelectOption } from "./select.tsx";
 
@@ -123,9 +123,10 @@ export function MultiSelect({
 					inputRef.current?.focus();
 				}}
 				className={cn(
-					"flex w-full cursor-text flex-wrap items-center border border-transparent bg-fill text-left text-ink transition-colors hover:not-data-disabled:not-has-focus-visible:bg-fill-hover data-disabled:cursor-not-allowed data-disabled:opacity-40 data-invalid:ring-[length:var(--monti-stroke-control)] data-invalid:ring-danger data-invalid:ring-inset",
+					"flex w-full cursor-text flex-wrap items-center border border-transparent bg-fill text-left text-ink transition-colors hover:not-data-disabled:not-has-focus-visible:bg-fill-hover data-disabled:cursor-not-allowed data-disabled:opacity-40",
 					sizing,
 					fieldGroupFocus,
+					fieldGroupInvalid,
 				)}
 			>
 				{value.map((id) => {
