@@ -33,6 +33,7 @@ export const en: Messages = {
 		createItem: (label) => `New ${label}`,
 		createMenu: "More ways to create",
 		fromTemplate: (name) => `Start from ${name}`,
+		startFromTemplate: "Start from a template",
 		noTemplates: "No templates",
 		newFolder: "New folder",
 		parentFolder: "Parent folder",

@@ -1,13 +1,4 @@
-import {
-	Banner,
-	Button,
-	ConfirmDialog,
-	ContextMenu,
-	ContextMenuItem,
-	EmptyState,
-	Icon,
-	MontiActor,
-} from "@monti-cms/ui";
+import { Banner, Button, ConfirmDialog, ContextMenu, ContextMenuItem, EmptyState, Icon } from "@monti-cms/ui";
 import { FolderPlus, Upload } from "lucide-react";
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
@@ -77,8 +68,6 @@ export function MediaEmptyState({
 						}}
 					/>
 					<EmptyState
-						illustration={<MontiActor pose="melted" size="xl" />}
-						ground={false}
 						title={m.media.empty.title}
 						description={m.media.empty.description}
 						action={
@@ -105,8 +94,6 @@ export function MediaNoMatchState({ onClear }: { onClear: () => void }) {
 	return (
 		<div className="flex flex-1 items-center justify-center py-12">
 			<EmptyState
-				illustration={<MontiActor pose="melted" size="xl" />}
-				ground={false}
 				title={m.media.noMatch.title}
 				description={m.media.noMatch.description}
 				action={

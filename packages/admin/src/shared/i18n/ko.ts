@@ -34,6 +34,8 @@ export interface Messages {
 		createMenu: string;
 		/** 템플릿 메뉴 항목(`공지 틀로 시작하기`). */
 		fromTemplate: (name: string) => string;
+		/** 빈 목록의 보조 버튼: 누르면 템플릿 메뉴가 열린다. */
+		startFromTemplate: string;
 		noTemplates: string;
 		newFolder: string;
 		parentFolder: string;
@@ -567,6 +569,7 @@ export const ko: Messages = {
 		createItem: (label) => `새 ${label}`,
 		createMenu: "더 많은 만들기 방법",
 		fromTemplate: (name) => `${name}로 시작하기`,
+		startFromTemplate: "템플릿으로 시작하기",
 		noTemplates: "템플릿이 없습니다",
 		newFolder: "새 폴더",
 		parentFolder: "상위 폴더로",
