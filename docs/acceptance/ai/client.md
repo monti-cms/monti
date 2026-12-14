@@ -4,9 +4,9 @@
 
 | 기능 | 하는 일 | 주요 거절 |
 |---|---|---|
-| 경로·요청·트랜스포트 (`client.ts`) | `runUrl`과 `chatTransportOptions`(AI SDK v7 `DefaultChatTransport` 호환, 저장형 메시지·도구 승인·임시 대화 본문 변환 + 클라이언트 옵션 반영), `settings`·`models.list`·`conversations`·`complete` REST 요청을 조립한다 | `?`·`#` 포함 `baseUrl` 생성 거절, 빈 `conversationId`·잘못된 마지막 메시지, 빈 `keyId`, 빈·`.`·`..` 대화 `id`, 직렬화 불가 본문(순환 참조·`undefined` 결과) 시 요청 전 `BAD_REQUEST` |
+| 경로·요청·트랜스포트 (`client.ts`) | `runUrl`과 `chatTransportOptions`(AI SDK v7 `DefaultChatTransport` 호환, 저장형 메시지·도구 승인·임시 대화 본문 변환 + 클라이언트 옵션 반영), `settings`·`models.list`·`conversations` REST 요청을 조립한다 | `?`·`#` 포함 `baseUrl` 생성 거절, 빈 `conversationId`·잘못된 마지막 메시지, 빈 `keyId`, 빈·`.`·`..` 대화 `id`, 직렬화 불가 본문(순환 참조·`undefined` 결과) 시 요청 전 `BAD_REQUEST` |
 | 옵션·응답·오류 (`client.ts`, `error.ts`) | `baseUrl` 정리, `credentials`(기본 `"same-origin"`), 정적·동적 헤더 대소문자 무관 병합(`content-type` 유지), 동시 요청 격리, `200`·`201` JSON 파싱, `204` 빈 응답, 표준·비표준 오류의 `AiClientError` 변환을 수행한다 | 취소(본문 스트림 포함)·네트워크 오류 원문 전파(재시도 없음), 비표준·HTML 실패 응답의 상태별 코드 변환(원문·비밀값 비노출), 깨진 `200` JSON 시 `INVALID_RESPONSE` |
-| 서버 핸들러 종단간 연결 (`integration`) | 실제 `createAiHttpHandler`와 메모리 `fetch`로 연결해 설정·모델 목록·대화 CRUD·단발 생성, `DefaultChatTransport` 기반 저장형 채팅·도구 승인·임시 채팅 SSE, 오류 전달을 검증한다 | 미인증 `401`, 없는 대화 `404` 등이 같은 상태와 코드의 `AiClientError`로 전달 |
+| 서버 핸들러 종단간 연결 (`integration`) | 실제 `createAiHttpHandler`와 메모리 `fetch`로 연결해 설정·모델 목록·대화 CRUD, `DefaultChatTransport` 기반 저장형 채팅·도구 승인·임시 채팅 SSE, 오류 전달을 검증한다 | 미인증 `401`, 없는 대화 `404` 등이 같은 상태와 코드의 `AiClientError`로 전달 |
 
 > **공통 계약**: `client/`와 `src/client.ts`가 내부 서버 폴더(`db/`·`providers/`·`tools/`·`run/`·`http/`) 및 모든 외부 런타임 패키지를 import하지 않는 규칙은 `.dependency-cruiser.cjs`로 자동 검증한다. 실패 시 클라이언트는 요청을 자동으로 다시 보내지 않는다.
 
@@ -105,18 +105,6 @@
 
 </details>
 
-<details>
-<summary><strong><code>AI-CLI-9</code></strong> <code>complete</code>는 <code>POST /api/ai/complete</code>로 JSON 본문을 보낸다</summary>
-
-- **전제**: 요청을 기록하고 `{ value: "추천 제목" }` JSON을 돌려주는 커스텀 `fetch`로 `createAiClient()`를 만들었다
-- **행동**: `complete({ prompt: "제목 추천", schema: { type: "string" } })`를 호출한다
-- **결과**:
-  - `AI-CLI-9.1` 요청 메서드가 `"POST"`이고 URL이 `"/api/ai/complete"`이다
-  - `AI-CLI-9.2` `content-type`이 `"application/json"`이고 본문이 `{ prompt: "제목 추천", schema: { type: "string" } }`이다
-  - `AI-CLI-9.3` 반환값이 `{ value: "추천 제목" }`이다
-
-</details>
-
 ### 경계 · 방어 검증
 
 <details>
@@ -155,7 +143,7 @@
 <summary><strong><code>AI-CLI-13</code></strong> 본문을 JSON으로 만들 수 없으면 요청을 보내기 전에 막는다</summary>
 
 - **전제**: 호출 횟수를 세는 커스텀 `fetch`로 `createAiClient()`를 만들었다
-- **행동**: 순환 참조 객체와 `toJSON()`이 `undefined`를 돌려주는 객체를 `complete`에 각각 넘긴다
+- **행동**: 순환 참조 객체와 `toJSON()`이 `undefined`를 돌려주는 객체를 `conversations.create`에 각각 넘긴다
 - **결과**:
   - `AI-CLI-13.1` 둘 다 `status`가 `400`이고 `code`가 `"BAD_REQUEST"`인 `AiClientError`로 거절된다
   - `AI-CLI-13.2` 커스텀 `fetch`가 한 번도 호출되지 않는다
@@ -194,7 +182,7 @@
 <summary><strong><code>AI-CLI-16</code></strong> 기본 헤더 위에 호출별 헤더를 대소문자 없이 덮어쓰고 JSON 본문 요청에서는 <code>Content-Type</code>을 유지한다</summary>
 
 - **전제**: 비동기 함수 `headers: async () => ({ "X-App": "monti", "X-Req": "default", "Content-Type": "text/plain" })`를 가진 클라이언트가 있다
-- **행동**: `{ headers: { "x-req": "override" } }`를 넘겨 `complete({ prompt: "hi" }, { headers: { "x-req": "override" } })`를 호출한다
+- **행동**: `{ headers: { "x-req": "override" } }`를 넘겨 `conversations.create({ title: "hi" }, { headers: { "x-req": "override" } })`을 호출한다
 - **결과**:
   - `AI-CLI-16.1` 요청 헤더 `"x-app"`이 `"monti"`이다
   - `AI-CLI-16.2` 요청 헤더 `"x-req"`이 `"override"`로 덮어써진다
@@ -264,7 +252,7 @@
 <summary><strong><code>AI-CLI-22</code></strong> 프록시 HTML 오류처럼 비표준 실패 응답이 와도 원문이나 요청 비밀값이 새지 않게 막아 오류를 던진다</summary>
 
 - **전제**: `400`~`502` 비표준 실패 응답(HTML `502`, 빈 `404`, 깨진 모양 JSON `{ "error": "raw" }` `409` 등)을 돌려주는 커스텀 `fetch`와 민감한 요청 헤더(`Authorization: Bearer secret-hdr`)를 가진 클라이언트가 있다
-- **행동**: 민감한 프롬프트(`"secret-prompt-body"`)를 담아 `complete`를 각 응답에 대해 호출한다
+- **행동**: 민감한 제목(`"secret-prompt-body"`)을 담아 `conversations.create`를 각 응답에 대해 호출한다
 - **결과**:
   - `AI-CLI-22.1` 각 상태가 대응하는 기본 코드(`400`→`BAD_REQUEST`, `401`→`UNAUTHORIZED`, `403`→`FORBIDDEN`, `404`→`NOT_FOUND`, `405`→`METHOD_NOT_ALLOWED`, `409`→`CONFLICT`, `413`→`PAYLOAD_TOO_LARGE`, `502`→`INTERNAL_ERROR`)와 `status`의 `AiClientError`로 거절된다
   - `AI-CLI-22.2` 오류의 `message`와 `details`에 HTML 원문, `"secret-prompt-body"`, `"secret-hdr"`가 포함되지 않는다
@@ -290,15 +278,14 @@
 ### 핵심 요구사항
 
 <details>
-<summary><strong><code>AI-CLI-24</code></strong> 실제 서버 핸들러와 붙였을 때 설정·모델 목록·대화 CRUD·단발 생성이 끝까지 동작한다</summary>
+<summary><strong><code>AI-CLI-24</code></strong> 실제 서버 핸들러와 붙였을 때 설정·모델 목록·대화 CRUD가 끝까지 동작한다</summary>
 
 - **전제**: 실제 PostgreSQL + `startMonti` + `startAi` + 로컬 `node:http` LLM 대역 서버로 `createAiHttpHandler({ ai, monti })`를 만들고, 유효한 세션 쿠키를 실어 핸들러를 호출하는 메모리 `fetch`로 `createAiClient`를 연결했다
-- **행동**: `settings.update` → `settings.get` → `models.list` → `conversations.create` → `conversations.list` → `conversations.get` → `complete` → `conversations.delete`를 순서대로 호출한다
+- **행동**: `settings.update` → `settings.get` → `models.list` → `conversations.create` → `conversations.list` → `conversations.get` → `conversations.delete`를 순서대로 호출한다
 - **결과**:
   - `AI-CLI-24.1` `settings.update`와 `settings.get`이 저장된 `{ keyId, model }`을 돌려준다
   - `AI-CLI-24.2` `models.list`가 대역 서버 모델 배열을 돌려준다
   - `AI-CLI-24.3` `conversations.create`·`list`·`get`이 생성한 대화를 문자열 날짜(`createdAt`, `updatedAt`)와 함께 돌려준다
-  - `AI-CLI-24.4` `complete`가 대역 서버 생성 텍스트를 `{ value }`로 돌려준다
   - `AI-CLI-24.5` `conversations.delete`가 `undefined`를 돌려주고 이후 `conversations.get`은 `status: 404`, `code: "NOT_FOUND"` `AiClientError`로 거절된다
 
 </details>
