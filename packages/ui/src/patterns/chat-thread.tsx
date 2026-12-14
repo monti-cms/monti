@@ -87,17 +87,19 @@ export interface ChatMessageProps {
 	 * ARIA의 `role`과 헷갈리지 않게 AI Elements처럼 `from`이라 부른다.
 	 */
 	from: "user" | "assistant";
-	/** 글 아래 칸: AI가 한 일(Trace) · 코드(CodeBlock) · 승인 요청(ToolApprovalCard). */
+	/** 글 위 칸: AI가 한 일(Trace). 일하는 동안은 펼쳐 두고, 답이 오면 `한 일 N가지` 한 줄로 접혀 답 위에 남는다. */
+	before?: ReactNode;
+	/** 글 아래 칸: 코드(CodeBlock) · 승인 요청(ToolApprovalCard). */
 	after?: ReactNode;
 	children: ReactNode;
 }
 
 /**
  * 대화 글 한 편. 얼굴 · 이름 없이 선다. 사람의 글은 뒤집힌 판(inverse) 말풍선으로 오른쪽에,
- * AI의 답은 판 없이 창 바탕에 글로만 서고, 그 아래에 한 일 · 승인 요청이 이어진다.
+ * AI의 답은 판 없이 창 바탕에 글로만 서고, 위에 한 일이, 아래에 코드 · 승인 요청이 선다.
  * 대화 속 흰 판은 승인 요청만 쓴다: 흰 판이 보이면 내가 정할 것이 있다는 뜻이다.
  */
-export function ChatMessage({ from, after, children }: ChatMessageProps) {
+export function ChatMessage({ from, before, after, children }: ChatMessageProps) {
 	const align = from === "user" ? "end" : "start";
 	return (
 		<div
@@ -106,6 +108,11 @@ export function ChatMessage({ from, after, children }: ChatMessageProps) {
 			data-from={from}
 			className="group/message flex w-full min-w-0 flex-col gap-2.5 text-ink text-type-body data-[align=end]:items-end"
 		>
+			{before ? (
+				<div data-slot="message-before" className="flex w-full min-w-0 flex-col">
+					{before}
+				</div>
+			) : null}
 			<div
 				data-slot="bubble"
 				data-align={align}

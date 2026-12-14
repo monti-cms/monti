@@ -176,14 +176,17 @@ export interface ThinkingIndicatorProps {
 	label?: ReactNode;
 }
 
-/** AI가 답을 만드는 동안의 베개 눈: 28×19 다홍 베개 위에서 작업 중 눈이 움직인다. */
+/**
+ * AI가 일하는 동안의 칩: 회색 면 위에 28×19 다홍 베개 눈이 움직이고 옆에 지금 하는 일을 쓴다.
+ * 한 대화에 하나만 선다: 아직 한 일이 없으면 `생각하는 중`으로, 일을 시작하면 그 일의 줄(TraceLine `running`)로 같은 자리에서 바뀐다.
+ */
 export function ThinkingIndicator({ label }: ThinkingIndicatorProps) {
 	const container = useRef<HTMLSpanElement>(null);
 	const drawn = useLottie(container, FILES.eyes.working, true, undefined);
 	return (
 		<output
 			data-slot="thinking-indicator"
-			className="inline-flex items-center gap-1.5 font-sans text-ink-soft text-type-caption"
+			className={`inline-flex w-fit min-w-0 max-w-full items-center gap-2 rounded-control bg-fill py-1 ps-1.5 font-sans text-ink text-type-caption ${label ? "pe-3" : "pe-1.5"}`}
 		>
 			<span
 				aria-hidden="true"

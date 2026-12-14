@@ -88,7 +88,6 @@ export {
 	TraceCollapsibleContent,
 	type TraceCollapsibleProps,
 	TraceCollapsibleTrigger,
-	TraceDescription,
 	TraceIcon,
 	TraceLine,
 	type TraceLineProps,

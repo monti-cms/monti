@@ -28,9 +28,8 @@ const meta = {
 		CodeBlockContent,
 		CodeBlockLine,
 	},
-	args: { variant: "default", size: "default", children: SOURCE },
+	args: { size: "default", children: SOURCE },
 	argTypes: {
-		variant: { control: "inline-radio", options: ["default", "destructive"] },
 		size: { control: "inline-radio", options: ["default", "sm"] },
 	},
 } satisfies Meta<typeof CodeBlock>;
@@ -43,7 +42,7 @@ export const Default: Story = { name: "글자 하나" };
 export const WithHeader: Story = {
 	name: "머리 줄과 줄 번호",
 	render: (args) => (
-		<CodeBlock variant={args.variant} size={args.size}>
+		<CodeBlock size={args.size}>
 			<CodeBlockHeader>
 				<CodeBlockTitle>
 					<FileCode />
@@ -61,7 +60,7 @@ export const WithHeader: Story = {
 export const Diff: Story = {
 	name: "차이",
 	render: (args) => (
-		<CodeBlock variant={args.variant} size={args.size}>
+		<CodeBlock size={args.size}>
 			<CodeBlockContent lineNumbers startLine={3}>
 				<CodeBlockLine>export default defineConfig({"{"}</CodeBlockLine>
 				<CodeBlockLine variant="removed">{'	locales: ["ko"],'}</CodeBlockLine>
@@ -73,26 +72,11 @@ export const Diff: Story = {
 	),
 };
 
-export const ErrorOutput: Story = {
-	name: "오류 출력",
-	args: { variant: "destructive" },
-	render: (args) => (
-		<CodeBlock variant={args.variant} size={args.size}>
-			<CodeBlockHeader>
-				<CodeBlockTitle>출력</CodeBlockTitle>
-			</CodeBlockHeader>
-			<CodeBlockContent wrap>
-				{"CONFLICT: 글 «API 키 넣기»를 그사이 다른 곳에서 고쳤습니다 (expected_updated_at 2026-12-12T03:41:09Z)."}
-			</CodeBlockContent>
-		</CodeBlock>
-	),
-};
-
 export const ToolOutput: Story = {
 	name: "도구 출력(좁은 칸)",
 	args: { size: "sm" },
 	render: (args) => (
-		<CodeBlock variant={args.variant} size={args.size}>
+		<CodeBlock size={args.size}>
 			<CodeBlockContent wrap maxHeight="sm">
 				{Array.from({ length: 30 }, (_, index) => `${index + 1}. post-${index + 11} 읽음`).join("\n")}
 			</CodeBlockContent>

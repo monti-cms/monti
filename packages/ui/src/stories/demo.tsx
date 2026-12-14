@@ -22,7 +22,6 @@ import {
 	TraceCollapsible,
 	TraceCollapsibleContent,
 	TraceCollapsibleTrigger,
-	TraceDescription,
 	TraceIcon,
 	TraceLine,
 	TraceTitle,
@@ -108,45 +107,43 @@ export function DemoConversation() {
 			<ChatItem messageId="m2">
 				<ChatMessage
 					from="assistant"
+					before={
+						<Trace summary="한 일 2가지 · 2초">
+							<TraceLine>
+								<TraceIcon>
+									<BookOpen />
+								</TraceIcon>
+								<TraceTitle>글 'API 키 넣기'를 읽었어요</TraceTitle>
+							</TraceLine>
+							<TraceCollapsible>
+								<TraceCollapsibleTrigger>
+									<TraceLine>
+										<TraceIcon>
+											<Search />
+										</TraceIcon>
+										<TraceTitle>'보안' 태그 2개를 찾았어요</TraceTitle>
+									</TraceLine>
+								</TraceCollapsibleTrigger>
+								<TraceCollapsibleContent>
+									<CodeBlock size="sm">
+										<CodeBlockContent wrap maxHeight="sm">
+											{'tags_search({ query: "보안" })\n→ 보안 (12편), 보안 점검 (3편)'}
+										</CodeBlockContent>
+									</CodeBlock>
+								</TraceCollapsibleContent>
+							</TraceCollapsible>
+						</Trace>
+					}
 					after={
-						<>
-							<Trace>
-								<TraceLine>
-									<TraceIcon>
-										<BookOpen />
-									</TraceIcon>
-									<TraceTitle>글 'API 키 넣기' 읽음</TraceTitle>
-									<TraceDescription>1.2초</TraceDescription>
-								</TraceLine>
-								<TraceCollapsible>
-									<TraceCollapsibleTrigger>
-										<TraceLine>
-											<TraceIcon>
-												<Search />
-											</TraceIcon>
-											<TraceTitle>'보안' 태그 찾음</TraceTitle>
-											<TraceDescription>2건</TraceDescription>
-										</TraceLine>
-									</TraceCollapsibleTrigger>
-									<TraceCollapsibleContent>
-										<CodeBlock size="sm">
-											<CodeBlockContent wrap maxHeight="sm">
-												{'tags_search({ query: "보안" })\n→ 보안 (12편), 보안 점검 (3편)'}
-											</CodeBlockContent>
-										</CodeBlock>
-									</TraceCollapsibleContent>
-								</TraceCollapsible>
-							</Trace>
-							<ToolApprovalCard
-								title="태그를 더할까요?"
-								target="API 키 넣기"
-								onOpen={() => {}}
-								onApprove={() => {}}
-								onReject={() => {}}
-							>
-								<ToolApprovalDiff before="리뷰, 번역" after="리뷰, 번역, 보안" />
-							</ToolApprovalCard>
-						</>
+						<ToolApprovalCard
+							title="태그를 더할까요?"
+							target="API 키 넣기"
+							onOpen={() => {}}
+							onApprove={() => {}}
+							onReject={() => {}}
+						>
+							<ToolApprovalDiff before="리뷰, 번역" after="리뷰, 번역, 보안" />
+						</ToolApprovalCard>
 					}
 				>
 					요약은 본문에 표시해 두었어요. 태그는 승인해 주세요.
