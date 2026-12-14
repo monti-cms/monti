@@ -390,7 +390,7 @@ export const DebouncedAutosave: Story = {
 			expect(
 				updates.length === 1 &&
 					(updates[0]?.fields as Record<string, unknown>)?.title === "자동 저장 제목" &&
-					typeof updates[0]?.expected_updated_at === "string" &&
+					updates[0]?.expected_updated_at === new Date(BASE_TIME).toISOString() &&
 					Boolean(canvas.getByText("저장됨")),
 			).toBe(true);
 		});
@@ -1221,16 +1221,14 @@ export const DuplicateSlugConflictSkipsDiffDialog: Story = {
 		await userEvent.type(slugInput, "api-key");
 		await pressSave();
 		await waitFor(() => {
-			// ADM-EDT-24.1
-			expect(body.queryByText("동시 수정 충돌 비교")).toBeNull();
-		});
-		await waitFor(() => {
 			// ADM-EDT-24.2
 			expect(
 				canvas.getAllByText("같은 주소(slug)를 쓰는 글이 이미 있습니다.").length >= 1 &&
 					Boolean(canvas.getByText("저장 안 됨")),
 			).toBe(true);
 		});
+		// ADM-EDT-24.1
+		expect(body.queryByText("동시 수정 충돌 비교")).toBeNull();
 	},
 };
 

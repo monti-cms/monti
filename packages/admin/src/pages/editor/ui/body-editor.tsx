@@ -1,7 +1,7 @@
 import "./editor.css";
 import { Input } from "@monti-cms/ui";
 import { EditorContent, useEditor } from "@tiptap/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { Doc } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { docToTiptap, type TiptapDoc, tiptapToDoc } from "../model/doc-adapter.ts";
@@ -9,11 +9,16 @@ import { FormattingToolbar } from "./formatting-toolbar.tsx";
 import { buildSlashItems, type SlashItem, SlashMenu } from "./slash-menu.tsx";
 import { createEditorExtensions } from "./tiptap-extensions.ts";
 
+export interface BodyEditorHandle {
+	focusStart: () => void;
+}
+
 export interface BodyEditorProps {
 	doc: Doc;
 	/** 외부에서 문서를 교체할 때(불러오기·충돌·되돌리기)만 증가하는 버전. */
 	docVersion: number;
 	readOnly?: boolean;
+	handleRef?: RefObject<BodyEditorHandle | null>;
 	onChange: (next: Doc) => void;
 }
 
@@ -28,7 +33,7 @@ interface SlashState {
 	pos: FloatingPos;
 }
 
-/** 현재 커서 위치에서 슬래시 메뉴(`/...`) 조건을 찾는다. */
+/** 현재 커서 위치에서 슬래시 메뉴(`/...`) 조건과 좌표를 찾는다. 화면 하단이 좁으면 위로 뒤집는다. */
 function detectSlash(
 	editor: NonNullable<ReturnType<typeof useEditor>>,
 	container: HTMLElement | null,
@@ -41,7 +46,10 @@ function detectSlash(
 	if (!textBefore.startsWith("/") || /\s/.test(textBefore)) return null;
 	const coords = editor.view.coordsAtPos(selection.from);
 	const rect = container?.getBoundingClientRect();
-	const top = rect ? Math.max(0, coords.bottom - rect.top + 6) : 0;
+	const menuHeight = 264;
+	const spaceBelow = window.innerHeight - coords.bottom;
+	const flipUp = spaceBelow < menuHeight + 16 && coords.top > menuHeight;
+	const top = rect ? Math.max(0, flipUp ? coords.top - rect.top - menuHeight - 6 : coords.bottom - rect.top + 6) : 0;
 	const left = rect ? Math.max(0, Math.min(coords.left - rect.left, Math.max(0, rect.width - 216))) : 0;
 	return {
 		query: textBefore.slice(1).toLowerCase(),
@@ -50,7 +58,7 @@ function detectSlash(
 	};
 }
 
-/** 선택 영역 위 인라인 서식 막대 좌표를 구한다. */
+/** 선택 영역 위(위 공간이 좁으면 아래) 인라인 서식 막대 좌표를 구한다. */
 function detectSelectionToolbar(
 	editor: NonNullable<ReturnType<typeof useEditor>>,
 	container: HTMLElement | null,
@@ -60,22 +68,27 @@ function detectSelectionToolbar(
 	const selectedText = editor.state.doc.textBetween(selection.from, selection.to, " ");
 	if (selectedText.trim() === "") return null;
 	const start = editor.view.coordsAtPos(selection.from);
+	const end = editor.view.coordsAtPos(selection.to);
 	const rect = container?.getBoundingClientRect();
 	if (!rect) return { top: 0, left: 0 };
-	const top = Math.max(0, start.top - rect.top - 48);
+	const aboveTop = start.top - rect.top - 48;
+	const top = aboveTop < 0 ? end.bottom - rect.top + 8 : aboveTop;
 	const left = Math.max(0, Math.min(start.left - rect.left, Math.max(0, rect.width - 280)));
 	return { top, left };
 }
 
 /** TipTap 기반 본문 리치 텍스트 편집기(슬라이스 1). */
-export function BodyEditor({ doc, docVersion, readOnly = false, onChange }: BodyEditorProps) {
+export function BodyEditor({ doc, docVersion, readOnly = false, handleRef, onChange }: BodyEditorProps) {
 	const m = useMessages();
 	const containerRef = useRef<HTMLDivElement>(null);
+	const toolbarRef = useRef<HTMLDivElement>(null);
+	const slashMenuRef = useRef<HTMLDivElement>(null);
 	const onChangeRef = useRef(onChange);
 	onChangeRef.current = onChange;
 	const docRef = useRef(doc);
 	docRef.current = doc;
 	const syncingRef = useRef(false);
+	const readyRef = useRef(false);
 
 	const [toolbarPos, setToolbarPos] = useState<FloatingPos | null>(null);
 	const [slash, setSlash] = useState<SlashState | null>(null);
@@ -104,6 +117,7 @@ export function BodyEditor({ doc, docVersion, readOnly = false, onChange }: Body
 		extensions,
 		content: docToTiptap(doc),
 		editable: !readOnly,
+		enableContentCheck: true,
 		editorProps: {
 			attributes: {
 				role: "textbox",
@@ -141,8 +155,11 @@ export function BodyEditor({ doc, docVersion, readOnly = false, onChange }: Body
 				return false;
 			},
 		},
-		onUpdate: ({ editor: instance }) => {
-			if (syncingRef.current) return;
+		onCreate: () => {
+			readyRef.current = true;
+		},
+		onUpdate: ({ editor: instance, transaction }) => {
+			if (!readyRef.current || syncingRef.current || !transaction.docChanged) return;
 			const nextDoc = tiptapToDoc(instance.getJSON() as TiptapDoc);
 			onChangeRef.current(nextDoc);
 		},
@@ -161,9 +178,34 @@ export function BodyEditor({ doc, docVersion, readOnly = false, onChange }: Body
 		},
 	});
 
+	useImperativeHandle(
+		handleRef,
+		() => ({
+			focusStart: () => {
+				editor?.commands.focus("start");
+			},
+		}),
+		[editor],
+	);
+
+	// 캔버스 바깥 클릭 시 서식 막대와 슬래시 메뉴를 닫는다.
 	useEffect(() => {
-		if (!editor) return;
-		if (docVersion === 0) return;
+		if (!toolbarPos && !slash) return;
+		const onPointerDown = (event: PointerEvent) => {
+			const target = event.target as globalThis.Node | null;
+			if (!target) return;
+			if (toolbarRef.current?.contains(target)) return;
+			if (slashMenuRef.current?.contains(target)) return;
+			if (editor?.view.dom.contains(target)) return;
+			setToolbarPos(null);
+			setSlash(null);
+		};
+		document.addEventListener("pointerdown", onPointerDown, true);
+		return () => document.removeEventListener("pointerdown", onPointerDown, true);
+	}, [toolbarPos, slash, editor]);
+
+	useEffect(() => {
+		if (!editor || docVersion === 0) return;
 		syncingRef.current = true;
 		editor.commands.setContent(docToTiptap(docRef.current), { emitUpdate: false });
 		syncingRef.current = false;
@@ -188,7 +230,13 @@ export function BodyEditor({ doc, docVersion, readOnly = false, onChange }: Body
 	return (
 		<div ref={containerRef} className="ma-editor-canvas relative">
 			{editor && toolbarPos && !readOnly ? (
-				<FormattingToolbar editor={editor} top={toolbarPos.top} left={toolbarPos.left} />
+				<FormattingToolbar
+					editor={editor}
+					top={toolbarPos.top}
+					left={toolbarPos.left}
+					toolbarRef={toolbarRef}
+					onClose={() => setToolbarPos(null)}
+				/>
 			) : null}
 			{slash && !readOnly ? (
 				<SlashMenu
@@ -196,6 +244,7 @@ export function BodyEditor({ doc, docVersion, readOnly = false, onChange }: Body
 					selectedIndex={slashIndex}
 					top={slash.pos.top}
 					left={slash.pos.left}
+					menuRef={slashMenuRef}
 					onSelect={handleSelectSlash}
 				/>
 			) : null}

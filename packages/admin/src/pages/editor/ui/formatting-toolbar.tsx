@@ -1,7 +1,7 @@
 import { Button, Icon, Input, ToggleButton } from "@monti-cms/ui";
 import type { Editor } from "@tiptap/react";
 import { Bold, Code, Italic, Link2, Strikethrough, Underline, Unlink } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type RefObject, useEffect, useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { isSafeHref } from "../model/editor-model.ts";
 
@@ -9,15 +9,35 @@ export interface FormattingToolbarProps {
 	editor: Editor;
 	top: number;
 	left: number;
+	toolbarRef: RefObject<HTMLDivElement | null>;
+	onClose: () => void;
 }
 
 /** 본문에서 글자를 선택했을 때 뜨는 인라인 서식 막대. */
-export function FormattingToolbar({ editor, top, left }: FormattingToolbarProps) {
+export function FormattingToolbar({ editor, top, left, toolbarRef, onClose }: FormattingToolbarProps) {
 	const m = useMessages();
 	const currentHref = String(editor.getAttributes("link").href ?? "");
 	const [linkOpen, setLinkOpen] = useState(false);
 	const [href, setHref] = useState(currentHref);
 	const [linkError, setLinkError] = useState<string | null>(null);
+
+	useEffect(() => {
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.isComposing || event.keyCode === 229) return;
+			if (event.key !== "Escape") return;
+			event.preventDefault();
+			if (linkOpen) {
+				setLinkOpen(false);
+				setLinkError(null);
+				editor.commands.focus();
+			} else {
+				onClose();
+				editor.commands.focus();
+			}
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [editor, linkOpen, onClose]);
 
 	function openLinkForm() {
 		setHref(String(editor.getAttributes("link").href ?? ""));
@@ -46,6 +66,7 @@ export function FormattingToolbar({ editor, top, left }: FormattingToolbarProps)
 
 	return (
 		<div
+			ref={toolbarRef}
 			role="toolbar"
 			aria-label={m.editor.toolbar.label}
 			data-monti-level="2"

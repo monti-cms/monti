@@ -85,6 +85,39 @@ describe("pages/editor 순수 모델", () => {
 		expect(added?.id && !existingIds.has(added.id)).toBe(true);
 	});
 
+	it("회귀: b-1 형식 id가 있는 문서 맨 위에 새 블록을 넣어도 기존 블록 id가 바뀌지 않고, 추가 attrs·h4·커스텀 마크·위험 링크 필터가 동작한다", () => {
+		const source: Doc = {
+			blocks: [
+				{
+					id: "b-1",
+					type: "heading",
+					attrs: { level: 4, align: "center" },
+					content: [
+						{ type: "text", text: "맞춤", marks: [{ type: "highlight", color: "yellow" }] },
+						{ type: "text", text: "링크", marks: [{ type: "link", href: "https://example.dev", target: "_blank" }] },
+					],
+				},
+				{ id: "b-2", type: "paragraph", attrs: { note: true }, content: [{ type: "text", text: "둘째" }] },
+			],
+		};
+		const tiptap = docToTiptap(source);
+		const prepended: TiptapDoc = {
+			type: "doc",
+			content: [
+				{
+					type: "paragraph",
+					content: [{ type: "text", text: "맨 위 새 문단", marks: [{ type: "link", attrs: { href: "//evil.dev" } }] }],
+				},
+				...tiptap.content,
+			],
+		};
+		const roundTripped = tiptapToDoc(prepended);
+		expect(roundTripped.blocks[0]?.id).not.toBe("b-1");
+		expect(roundTripped.blocks[0]?.id).not.toBe("b-2");
+		expect(roundTripped.blocks[0]?.content).toEqual([{ type: "text", text: "맨 위 새 문단" }]);
+		expect(roundTripped.blocks.slice(1)).toEqual(source.blocks);
+	});
+
 	it("ADM-EDT-32 직접 편집하지 않는 블록, 인라인, 마크도 왕복 변환에서 손실 없이 보존한다", () => {
 		const source: Doc = {
 			blocks: [

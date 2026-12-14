@@ -1,10 +1,11 @@
 import Placeholder from "@tiptap/extension-placeholder";
+import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Extension, Mark, mergeAttributes, Node } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import type { Block } from "../../../data/types.ts";
 import { isSafeHref } from "../model/editor-model.ts";
 
-const ID_BLOCKS = [
+const ID_BLOCKS = new Set([
 	"paragraph",
 	"heading",
 	"bulletList",
@@ -13,23 +14,71 @@ const ID_BLOCKS = [
 	"blockquote",
 	"codeBlock",
 	"horizontalRule",
-];
+]);
 
-/** Monti `Block.id`를 TipTap 블록 노드 속성으로 보존한다. */
+function parseJsonAttr(raw: string | null): unknown {
+	if (!raw) return null;
+	try {
+		return JSON.parse(raw);
+	} catch {
+		return null;
+	}
+}
+
+/** Monti `Block.id`와 추가 `attrs`를 보존하고, 새로 생기거나 붙여넣어 중복된 블록에 고유 id를 부여한다. */
 const BlockIdExtension = Extension.create({
 	name: "montiBlockId",
 	addGlobalAttributes() {
 		return [
 			{
-				types: ID_BLOCKS,
+				types: [...ID_BLOCKS],
 				attributes: {
 					blockId: {
 						default: null,
 						parseHTML: (element) => element.getAttribute("data-block-id"),
 						renderHTML: (attributes) => (attributes.blockId ? { "data-block-id": String(attributes.blockId) } : {}),
 					},
+					extraAttrs: {
+						default: null,
+						parseHTML: (element) => parseJsonAttr(element.getAttribute("data-extra-attrs")),
+						renderHTML: (attributes) =>
+							attributes.extraAttrs ? { "data-extra-attrs": JSON.stringify(attributes.extraAttrs) } : {},
+					},
 				},
 			},
+		];
+	},
+	addProseMirrorPlugins() {
+		return [
+			new Plugin({
+				key: new PluginKey("montiUniqueBlockId"),
+				appendTransaction(transactions, _oldState, newState) {
+					if (!transactions.some((tr) => tr.docChanged)) return null;
+					const reserved = new Set<string>();
+					newState.doc.descendants((node) => {
+						const id = node.attrs.blockId;
+						if (typeof id === "string" && id !== "") reserved.add(id);
+					});
+					const seen = new Set<string>();
+					let tr = newState.tr;
+					let modified = false;
+					newState.doc.descendants((node, pos) => {
+						if (!ID_BLOCKS.has(node.type.name)) return;
+						const id = node.attrs.blockId;
+						if (typeof id === "string" && id !== "" && !seen.has(id)) {
+							seen.add(id);
+							return;
+						}
+						let nextId = crypto.randomUUID().slice(0, 8);
+						while (reserved.has(nextId) || seen.has(nextId)) nextId = crypto.randomUUID().slice(0, 8);
+						seen.add(nextId);
+						reserved.add(nextId);
+						tr = tr.setNodeMarkup(pos, undefined, { ...node.attrs, blockId: nextId });
+						modified = true;
+					});
+					return modified ? tr.setMeta("addToHistory", false) : null;
+				},
+			}),
 		];
 	},
 });
@@ -43,8 +92,16 @@ const MontiRawBlock = Node.create({
 	draggable: false,
 	addAttributes() {
 		return {
-			blockId: { default: null },
-			raw: { default: null },
+			blockId: {
+				default: null,
+				parseHTML: (element) => element.getAttribute("data-block-id"),
+				renderHTML: (attributes) => (attributes.blockId ? { "data-block-id": String(attributes.blockId) } : {}),
+			},
+			raw: {
+				default: null,
+				parseHTML: (element) => parseJsonAttr(element.getAttribute("data-monti-raw")),
+				renderHTML: (attributes) => (attributes.raw ? { "data-monti-raw": JSON.stringify(attributes.raw) } : {}),
+			},
 		};
 	},
 	parseHTML() {
@@ -53,35 +110,38 @@ const MontiRawBlock = Node.create({
 	renderHTML({ HTMLAttributes, node }) {
 		const raw = node.attrs.raw as Block | null;
 		const type = raw?.type ?? "block";
-		const label =
+		const detail =
 			type === "image"
-				? `[이미지] ${String(raw?.attrs?.alt ?? raw?.attrs?.caption ?? raw?.attrs?.mediaId ?? "")}`
-				: type === "table"
-					? "[표 블록]"
-					: type === "footnote"
-						? `[각주 ${raw?.id ?? ""}]`
-						: type === "checklist"
-							? "[체크리스트 블록]"
-							: `[${type} 블록]`;
+				? String(raw?.attrs?.alt ?? raw?.attrs?.caption ?? raw?.attrs?.mediaId ?? "")
+				: type === "footnote"
+					? String(raw?.id ?? "")
+					: "";
+		const label = detail ? `[${type}] ${detail}` : `[${type}]`;
 		return ["div", mergeAttributes(HTMLAttributes, { "data-monti-raw-block": type, contenteditable: "false" }), label];
 	},
 });
 
-/** 문단 안의 `footnoteRef` 인라인 노드를 손실 없이 보존한다. */
+/** 문단 안의 `footnoteRef` 인라인 노드를 복사·붙여넣기까지 손실 없이 보존한다. */
 const MontiFootnoteRef = Node.create({
 	name: "montiFootnoteRef",
 	group: "inline",
 	inline: true,
 	atom: true,
 	addAttributes() {
-		return { id: { default: "" } };
+		return {
+			id: {
+				default: "",
+				parseHTML: (element) => element.getAttribute("data-monti-footnote-ref") ?? "",
+				renderHTML: (attributes) => ({ "data-monti-footnote-ref": String(attributes.id ?? "") }),
+			},
+		};
 	},
 	parseHTML() {
 		return [{ tag: "span[data-monti-footnote-ref]" }];
 	},
-	renderHTML({ node }) {
+	renderHTML({ HTMLAttributes, node }) {
 		const id = String(node.attrs.id ?? "");
-		return ["span", { "data-monti-footnote-ref": id, contenteditable: "false" }, `[${id}]`];
+		return ["span", mergeAttributes(HTMLAttributes, { contenteditable: "false" }), `[${id}]`];
 	},
 });
 
@@ -107,15 +167,36 @@ const MontiSub = Mark.create({
 	},
 });
 
+/** 사이트 맞춤 마크나 추가 속성을 가진 링크를 손실 없이 원형 보존한다. */
+const MontiRawMark = Mark.create({
+	name: "montiRawMark",
+	addAttributes() {
+		return {
+			raw: {
+				default: null,
+				parseHTML: (element) => parseJsonAttr(element.getAttribute("data-monti-raw-mark")),
+				renderHTML: (attributes) => (attributes.raw ? { "data-monti-raw-mark": JSON.stringify(attributes.raw) } : {}),
+			},
+		};
+	},
+	parseHTML() {
+		return [{ tag: "span[data-monti-raw-mark]" }];
+	},
+	renderHTML({ HTMLAttributes }) {
+		return ["span", HTMLAttributes, 0];
+	},
+});
+
 /** 슬라이스 1 TipTap 확장 구성을 만든다. */
 export function createEditorExtensions(placeholder: string) {
 	return [
 		StarterKit.configure({
-			heading: { levels: [1, 2, 3] },
+			trailingNode: false,
+			heading: { levels: [1, 2, 3, 4, 5, 6] },
 			link: {
 				openOnClick: false,
 				autolink: false,
-				validate: (url) => isSafeHref(url),
+				isAllowedUri: (url) => isSafeHref(url),
 			},
 		}),
 		BlockIdExtension,
@@ -123,6 +204,7 @@ export function createEditorExtensions(placeholder: string) {
 		MontiFootnoteRef,
 		MontiSup,
 		MontiSub,
+		MontiRawMark,
 		Placeholder.configure({ placeholder }),
 	];
 }

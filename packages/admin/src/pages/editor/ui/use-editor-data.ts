@@ -32,20 +32,10 @@ export interface UseEditorDataInput {
 	templateId?: string;
 	folderId?: string;
 	version: "draft" | "published";
-	/** `new`에서 방금 생성해 주소가 막 바뀐 직후의 글 id(불필요한 재로딩 방지). */
-	justCreatedId: string | null;
 }
 
 /** 편집기에 필요한 스키마·폴더·글·발행본·템플릿·관계 대상·미디어를 불러온다. */
-export function useEditorData({
-	collectionKey,
-	entryId,
-	locale,
-	templateId,
-	folderId,
-	version,
-	justCreatedId,
-}: UseEditorDataInput) {
+export function useEditorData({ collectionKey, entryId, locale, templateId, folderId, version }: UseEditorDataInput) {
 	const client = useAdminClient();
 	const isNew = entryId === NEW_ENTRY;
 
@@ -55,8 +45,9 @@ export function useEditorData({
 
 	const detailQuery = useQuery({
 		...entryQueries.detail(client, entryId, locale),
-		enabled: !isNew && entryId !== justCreatedId,
+		enabled: !isNew,
 		retry: false,
+		refetchOnMount: "always",
 	});
 
 	const templateQuery = useQuery({
@@ -112,8 +103,7 @@ export function useEditorData({
 		};
 	}, [isNew, schema, templateQuery.data, collectionKey, templateId, folderId, locale, hasBody]);
 
-	const loadedEntry = isNew ? initialNewEntry : detailQuery.data;
-	const activeLocale = loadedEntry?.locale ?? locale ?? schema?.locales[0] ?? "ko";
+	const loadedEntry = isNew ? initialNewEntry : detailQuery.isFetchedAfterMount ? detailQuery.data : undefined;
 
 	const isNotFound =
 		(!isNew && detailQuery.error instanceof AdminClientError && detailQuery.error.code === "NOT_FOUND") ||
@@ -124,7 +114,7 @@ export function useEditorData({
 	const isLoading =
 		schemaQuery.isPending ||
 		(isNew && Boolean(templateId) && templateQuery.isPending) ||
-		(!isNew && entryId !== justCreatedId && detailQuery.isPending);
+		(!isNew && (detailQuery.isPending || (!detailQuery.isFetchedAfterMount && detailQuery.isFetching)));
 
 	function retryLoad() {
 		if (schemaQuery.isError) void schemaQuery.refetch();
@@ -137,16 +127,16 @@ export function useEditorData({
 		isNotFound,
 		isError,
 		retryLoad,
-		schema,
 		collection,
 		hasBody,
 		titleKey,
-		activeLocale,
 		folders: foldersQuery.data ?? [],
 		mediaById,
 		relationsByCollection,
 		loadedEntry,
 		publishedEntry: publishedQuery.data,
 		isPublishedLoading: publishedQuery.isPending && version === "published",
+		isPublishedError: publishedQuery.isError && version === "published",
+		retryPublished: () => void publishedQuery.refetch(),
 	};
 }

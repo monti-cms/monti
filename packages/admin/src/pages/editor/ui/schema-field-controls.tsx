@@ -43,6 +43,7 @@ export function MultiChipField({
 	return (
 		<TagField
 			items={items}
+			disabled={disabled}
 			onRemove={(id) => {
 				if (disabled) return;
 				onChange(items.filter((item) => item.id !== id).map((item) => item.id));
@@ -95,7 +96,7 @@ export function MediaFieldPreview({
 				const item = mediaById.get(id);
 				const isImage = item?.mime_type.startsWith("image/") ?? false;
 				return (
-					<div key={id} className="flex items-center gap-2.5 rounded-lg border border-border bg-surface-subtle p-2">
+					<div key={id} className="flex items-center gap-2.5 rounded-lg bg-fill p-2">
 						<div className="flex size-10 flex-none items-center justify-center overflow-hidden rounded-md bg-fill">
 							{item && isImage ? (
 								<img src={item.url} alt={item.filename} className="size-full object-cover" />

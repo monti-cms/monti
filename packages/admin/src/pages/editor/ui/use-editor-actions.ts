@@ -5,7 +5,21 @@ import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
-import { type EditorDraft, validateForPublish } from "../model/editor-model.ts";
+import { type ConditionalFieldValue, type EditorDraft, validateForPublish } from "../model/editor-model.ts";
+
+/** 누락된 필드 경로(`slug`, `title`, `source.url`)를 사람이 읽을 라벨로 바꾼다. */
+function labelForMissing(collection: Collection, draft: EditorDraft, path: string, slugLabel: string): string {
+	if (path === "slug") return slugLabel;
+	const [head, sub] = path.split(".");
+	const top = head ? collection.fields[head] : undefined;
+	if (!sub) return top?.label ?? path;
+	if (top?.type === "conditional") {
+		const chosen = draft.fields[head] as ConditionalFieldValue | undefined;
+		const subField = chosen ? top.options[chosen.option]?.fields[sub] : undefined;
+		return subField?.label ?? sub;
+	}
+	return path;
+}
 
 export interface UseEditorActionsInput {
 	collection: Collection | undefined;
@@ -14,6 +28,7 @@ export interface UseEditorActionsInput {
 	draft: EditorDraft | null;
 	dirty: boolean;
 	saveNow: () => Promise<Entry | null>;
+	waitForIdleSave: () => Promise<void>;
 	applySavedEntry: (next: Entry, replaceDraft: boolean) => void;
 	setMissingKeys: (keys: string[]) => void;
 	pushToast: (message: string, tone?: "neutral" | "danger") => void;
@@ -32,6 +47,7 @@ export function useEditorActions({
 	draft,
 	dirty,
 	saveNow,
+	waitForIdleSave,
 	applySavedEntry,
 	setMissingKeys,
 	pushToast,
@@ -53,10 +69,11 @@ export function useEditorActions({
 	const hasPublished = status === "published" || status === "changed";
 
 	const ensureSaved = useCallback(async (): Promise<Entry | null> => {
+		await waitForIdleSave();
 		if (!savedEntry) return null;
 		if (dirty || savedEntry.id === NEW_ENTRY) return saveNow();
 		return savedEntry;
-	}, [dirty, saveNow, savedEntry]);
+	}, [dirty, saveNow, savedEntry, waitForIdleSave]);
 
 	const publish = useCallback(async () => {
 		if (actionPending || !collection || !draft || !savedEntry) return;
@@ -64,9 +81,7 @@ export function useEditorActions({
 		if (missing.length > 0) {
 			setMissingKeys(missing);
 			onOpenSettings();
-			const labels = missing.map((key) =>
-				key === "slug" ? m.editor.panel.slug : (collection.fields[key]?.label ?? key),
-			);
+			const labels = missing.map((key) => labelForMissing(collection, draft, key, m.editor.panel.slug));
 			pushToast(m.editor.validationMissing(labels.join(", ")), "danger");
 			return;
 		}
@@ -100,6 +115,7 @@ export function useEditorActions({
 		if (actionPending || !savedEntry || savedEntry.id === NEW_ENTRY) return;
 		setActionPending(true);
 		try {
+			await waitForIdleSave();
 			const next = await client.entries.unpublish({ id: savedEntry.id, locale: savedEntry.locale });
 			applySavedEntry(next, false);
 			onSwitchToDraft();
@@ -109,12 +125,14 @@ export function useEditorActions({
 		} finally {
 			setActionPending(false);
 		}
-	}, [actionPending, applySavedEntry, client, m, onSwitchToDraft, pushToast, savedEntry]);
+	}, [actionPending, applySavedEntry, client, m, onSwitchToDraft, pushToast, savedEntry, waitForIdleSave]);
 
 	const confirmRevert = useCallback(async () => {
 		if (actionPending || !savedEntry || savedEntry.id === NEW_ENTRY) return;
 		setActionPending(true);
 		try {
+			await waitForIdleSave();
+			const latestDraft = await client.entries.get({ id: savedEntry.id, locale: savedEntry.locale, draft: true });
 			const published = await client.entries.get({ id: savedEntry.id, locale: savedEntry.locale, draft: false });
 			const updated = await client.entries.update({
 				id: savedEntry.id,
@@ -122,7 +140,7 @@ export function useEditorActions({
 				slug: published.slug,
 				fields: published.fields,
 				...(hasBody ? { body: published.body } : {}),
-				expected_updated_at: savedEntry.updated_at.toISOString(),
+				expected_updated_at: latestDraft.updated_at.toISOString(),
 			});
 			if (!Array.isArray(updated)) {
 				applySavedEntry(updated, true);
@@ -135,7 +153,7 @@ export function useEditorActions({
 		} finally {
 			setActionPending(false);
 		}
-	}, [actionPending, applySavedEntry, client, hasBody, m, onSwitchToDraft, pushToast, savedEntry]);
+	}, [actionPending, applySavedEntry, client, hasBody, m, onSwitchToDraft, pushToast, savedEntry, waitForIdleSave]);
 
 	const duplicate = useCallback(async () => {
 		if (actionPending || !savedEntry) return;
@@ -158,6 +176,7 @@ export function useEditorActions({
 		if (actionPending || !savedEntry || savedEntry.id === NEW_ENTRY) return;
 		setActionPending(true);
 		try {
+			await waitForIdleSave();
 			await client.trash.move({ id: savedEntry.id });
 			void queryClient.invalidateQueries({ queryKey: entryQueries.all });
 			setTrashConfirmOpen(false);
@@ -167,7 +186,7 @@ export function useEditorActions({
 		} finally {
 			setActionPending(false);
 		}
-	}, [actionPending, client, m, onBack, pushToast, queryClient, savedEntry]);
+	}, [actionPending, client, m, onBack, pushToast, queryClient, savedEntry, waitForIdleSave]);
 
 	const requestTrash = useCallback(() => {
 		if (actionPending || !savedEntry || savedEntry.id === NEW_ENTRY) return;

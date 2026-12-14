@@ -19,7 +19,7 @@ export function Textarea({ variant = "filled", ai, ...props }: TextareaProps) {
 			className={
 				variant === "title"
 					? cn(
-							"field-sizing-content block w-full resize-none border-0 bg-transparent p-0 font-sans text-ink text-type-prose-h1 outline-none placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-60",
+							"field-sizing-content block w-full resize-none break-keep border-0 bg-transparent p-0 font-sans text-ink text-type-prose-h1 outline-none placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-40",
 							"focus-visible:outline-none data-ai:text-ai-text",
 						)
 					: cn(

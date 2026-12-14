@@ -1,7 +1,7 @@
 import { Button, Field, Icon, PrefixInput, ScrollArea, Select } from "@monti-cms/ui";
 import { X } from "lucide-react";
 import type { Collection, Entry, Folder, MediaItem } from "../../../data/types.ts";
-import { folderPath } from "../../../entities/folder/model/tree.ts";
+import { flattenFolderTree } from "../../../entities/folder/model/tree.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { SchemaFields } from "./schema-fields.tsx";
 
@@ -47,11 +47,9 @@ export function EntryMetadataForm({
 	const m = useMessages();
 	const folderOptions = [
 		{ value: ROOT_FOLDER, label: m.editor.panel.noFolder },
-		...folders.map((folder) => ({
+		...flattenFolderTree(folders).map(({ folder, depth }) => ({
 			value: folder.id,
-			label: folderPath(folders, folder.id)
-				.map((item) => item.name)
-				.join(" / "),
+			label: depth === 0 ? folder.name : `${"— ".repeat(depth)}${folder.name}`,
 		})),
 	];
 	const resolvedSlugError = slugError ?? (missingKeys.includes("slug") ? m.editor.panel.slug : undefined);
@@ -104,7 +102,7 @@ export function SettingsPanel({ onClose, ...formProps }: SettingsPanelProps) {
 	return (
 		<aside
 			aria-label={m.editor.settings}
-			className="flex h-full w-85 flex-none flex-col overflow-hidden rounded-3xl border border-border bg-surface-1 shadow-card"
+			className="flex h-full w-85 flex-none flex-col overflow-hidden rounded-2xl border border-border bg-surface-1 shadow-card"
 		>
 			<div className="flex h-13 flex-none items-center justify-between border-divider border-b ps-5 pe-3">
 				<h2 className="m-0 font-semibold text-ink text-type-heading">{m.editor.settings}</h2>

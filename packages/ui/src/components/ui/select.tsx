@@ -67,9 +67,7 @@ function SelectItem({ children, ...props }: SelectPrimitive.Item.Props) {
 			className="relative flex h-8.5 w-full cursor-pointer select-none items-center gap-2 rounded-lg pr-8 pl-2.5 outline-hidden data-disabled:pointer-events-none data-highlighted:bg-fill data-disabled:opacity-40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0"
 			{...props}
 		>
-			<SelectPrimitive.ItemText className="flex flex-1 shrink-0 gap-2 whitespace-nowrap">
-				{children}
-			</SelectPrimitive.ItemText>
+			<SelectPrimitive.ItemText className="min-w-0 flex-1 truncate">{children}</SelectPrimitive.ItemText>
 			<SelectPrimitive.ItemIndicator
 				render={
 					<span className="pointer-events-none absolute right-2.5 flex size-4 items-center justify-center text-label" />
@@ -118,7 +116,7 @@ export function Select({ options, placeholder, size = "md", ai, invalid, onValue
 				aria-invalid={invalid || undefined}
 				aria-label={rest["aria-label"]}
 			>
-				<SelectPrimitive.Value data-slot="select-value" className="flex flex-1 text-left">
+				<SelectPrimitive.Value data-slot="select-value" className="min-w-0 flex-1 truncate text-left">
 					{(selected: string | null) =>
 						selected ? (
 							(options.find((option) => option.value === selected)?.label ?? selected)

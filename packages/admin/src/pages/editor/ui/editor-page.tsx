@@ -1,26 +1,13 @@
-import {
-	Banner,
-	Button,
-	EditorTopbar,
-	Icon,
-	Menu,
-	MenuItem,
-	MenuSeparator,
-	ScrollArea,
-	SplitButton,
-	StatusDot,
-	Textarea,
-	ToggleButton,
-} from "@monti-cms/ui";
-import { Check, ChevronDown, Eye, PanelRight } from "lucide-react";
-import { useState } from "react";
+import { Banner, Button, ScrollArea, Textarea } from "@monti-cms/ui";
+import { useRef, useState } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { folderPath } from "../../../entities/folder/model/tree.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { ReadingDoc } from "../../../shared/ui/reading-doc.tsx";
-import { BodyEditor } from "./body-editor.tsx";
+import { BodyEditor, type BodyEditorHandle } from "./body-editor.tsx";
 import { EditorDialogs, EditorFallbackState } from "./editor-states.tsx";
+import { EditorHeaderBar } from "./editor-topbar-controls.tsx";
 import { EntryMetadataForm, SettingsPanel } from "./settings-panel.tsx";
 import { useEditorActions } from "./use-editor-actions.ts";
 import { useEditorData } from "./use-editor-data.ts";
@@ -53,10 +40,19 @@ export function EditorPage({
 	onPreview,
 }: EditorPageProps) {
 	const m = useMessages();
-	const [version, setVersion] = useState<"draft" | "published">("draft");
+	const [versionState, setVersionState] = useState<{ key: string; mode: "draft" | "published" }>({
+		key: "",
+		mode: "draft",
+	});
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
-	const [justCreatedId, setJustCreatedId] = useState<string | null>(null);
+	const bodyEditorRef = useRef<BodyEditorHandle | null>(null);
+	const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
+
+	const entryKey = `${collectionKey}:${id}:${locale ?? ""}:${template ?? ""}:${folder ?? ""}`;
+	const versionKey = `${collectionKey}:${id}`;
+	const version: "draft" | "published" = versionState.key === versionKey ? versionState.mode : "draft";
+	const setVersion = (mode: "draft" | "published") => setVersionState({ key: versionKey, mode });
 
 	const data = useEditorData({
 		collectionKey,
@@ -65,11 +61,9 @@ export function EditorPage({
 		templateId: template,
 		folderId: folder,
 		version,
-		justCreatedId,
 	});
 
 	const isPublishedView = version === "published";
-	const entryKey = `${collectionKey}:${id}:${locale ?? ""}:${template ?? ""}:${folder ?? ""}`;
 
 	const save = useEditorSave({
 		collectionKey,
@@ -79,10 +73,7 @@ export function EditorPage({
 		entryKey,
 		readOnly: isPublishedView,
 		autosaveDelayMs,
-		onCreated: (newId, newLocale) => {
-			setJustCreatedId(newId);
-			onOpenEntry({ id: newId, locale: newLocale, replace: true });
-		},
+		onCreated: (newId, newLocale) => onOpenEntry({ id: newId, locale: newLocale, replace: true }),
 		onOpenSettings: () => setSettingsOpen(true),
 	});
 
@@ -93,6 +84,7 @@ export function EditorPage({
 		draft: save.draft,
 		dirty: save.dirty,
 		saveNow: save.saveNow,
+		waitForIdleSave: save.waitForIdleSave,
 		applySavedEntry: save.applySavedEntry,
 		setMissingKeys: save.setMissingKeys,
 		pushToast: save.pushToast,
@@ -103,15 +95,10 @@ export function EditorPage({
 		onPreview,
 	});
 
-	function handleBack() {
-		if (save.dirty) setLeaveConfirmOpen(true);
-		else onBack();
-	}
-
-	if (data.isLoading) return <EditorFallbackState kind="loading" onBack={onBack} onRetry={data.retryLoad} />;
 	if (data.isNotFound) return <EditorFallbackState kind="notFound" onBack={onBack} onRetry={data.retryLoad} />;
-	if (data.isError || !data.collection || !save.draft || !save.savedEntry) {
-		return <EditorFallbackState kind="error" onBack={onBack} onRetry={data.retryLoad} />;
+	if (data.isError) return <EditorFallbackState kind="error" onBack={onBack} onRetry={data.retryLoad} />;
+	if (data.isLoading || !data.collection || !save.draft || !save.savedEntry) {
+		return <EditorFallbackState kind="loading" onBack={onBack} onRetry={data.retryLoad} />;
 	}
 
 	const currentTitle = String(save.draft.fields[data.titleKey] ?? "");
@@ -120,12 +107,6 @@ export function EditorPage({
 				.map((item) => item.name)
 				.join(" / ")
 		: null;
-	const saveLabel =
-		save.saveStatus === "saving"
-			? m.editor.saving
-			: save.saveStatus === "unsaved"
-				? m.editor.unsavedShort
-				: m.editor.savedShort;
 	const isPersisted = save.savedEntry.id !== NEW_ENTRY;
 	const renderMedia = [...data.mediaById.values()].map((item) => ({
 		id: item.id,
@@ -134,111 +115,56 @@ export function EditorPage({
 		height: item.height,
 	}));
 
-	const titleNode = (
-		<span className="inline-flex min-w-0 items-center gap-1.5">
-			{folderLabel ? <span className="flex-none font-medium text-muted">{folderLabel} /</span> : null}
-			<span className="truncate">{currentTitle || m.list.untitled}</span>
-		</span>
-	);
+	const panelSource = isPublishedView && data.publishedEntry ? data.publishedEntry : save.draft;
 
-	const metaNode = (
-		<div className="flex items-center gap-2">
-			<StatusDot status={actions.status} label={m.list.statusLabels[actions.status]} />
-			{actions.hasPublished ? (
-				<Menu
-					trigger={
-						<Button variant="quiet" size="sm" aria-label={m.editor.versionLabel}>
-							{isPublishedView ? m.editor.version.published : m.editor.version.draft}
-							<Icon icon={ChevronDown} size="sm" />
-						</Button>
-					}
-				>
-					<MenuItem onClick={() => setVersion("draft")}>{m.editor.version.draft}</MenuItem>
-					<MenuItem onClick={() => setVersion("published")}>{m.editor.version.published}</MenuItem>
-				</Menu>
-			) : null}
-		</div>
-	);
-
-	const actionsNode = (
-		<>
-			<output className="inline-flex items-center gap-1 text-muted text-type-label">
-				{save.saveStatus === "saved" ? <Icon icon={Check} size="sm" /> : null}
-				{saveLabel}
-			</output>
-			{onPreview ? (
-				<Button
-					variant="quiet"
-					size="md"
-					iconOnly
-					disabled={actions.actionPending}
-					aria-label={m.editor.preview}
-					onClick={() => void actions.preview()}
-				>
-					<Icon icon={Eye} />
-				</Button>
-			) : null}
-			{data.hasBody ? (
-				<ToggleButton
-					size="md"
-					iconOnly
-					pressed={settingsOpen}
-					aria-label={m.editor.settings}
-					onClick={() => setSettingsOpen((prev) => !prev)}
-				>
-					<Icon icon={PanelRight} />
-				</ToggleButton>
-			) : null}
-			<SplitButton
-				size="md"
-				disabled={actions.actionPending}
-				menuLabel={m.editor.publishMenu}
-				onClick={() => void actions.publish()}
-				menu={
-					<>
-						{actions.hasPublished ? (
-							<MenuItem onClick={() => void actions.unpublish()}>{m.editor.more.unpublish}</MenuItem>
-						) : null}
-						{actions.status === "changed" ? (
-							<MenuItem onClick={() => actions.setRevertConfirmOpen(true)}>{m.editor.revertPublished}</MenuItem>
-						) : null}
-						{actions.hasPublished ? <MenuSeparator /> : null}
-						<MenuItem onClick={() => void actions.duplicate()}>{m.editor.more.duplicate}</MenuItem>
-						{isPersisted ? (
-							<MenuItem danger onClick={actions.requestTrash}>
-								{m.editor.more.toTrash}
-							</MenuItem>
-						) : null}
-					</>
-				}
-			>
-				{actions.status === "changed" ? m.editor.publishChanged : m.editor.publish}
-			</SplitButton>
-		</>
-	);
+	function closeSettingsAndRestoreFocus() {
+		setSettingsOpen(false);
+		requestAnimationFrame(() => settingsButtonRef.current?.focus());
+	}
 
 	return (
 		<div className="relative flex h-full gap-2 overflow-hidden bg-surface-0 p-2">
-			<section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-3xl border border-border bg-surface-1 shadow-card">
-				<div className="border-divider border-b">
-					<EditorTopbar
-						onBack={handleBack}
-						backLabel={m.editor.back}
-						title={titleNode}
-						meta={metaNode}
-						actions={actionsNode}
-					/>
-				</div>
+			<section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface-1 shadow-card">
+				<EditorHeaderBar
+					folderLabel={folderLabel}
+					title={currentTitle}
+					status={actions.status}
+					hasPublished={actions.hasPublished}
+					isPersisted={isPersisted}
+					hasBody={data.hasBody}
+					version={version}
+					saveStatus={save.saveStatus}
+					settingsOpen={settingsOpen}
+					actionPending={actions.actionPending}
+					hasPreview={Boolean(onPreview)}
+					settingsButtonRef={settingsButtonRef}
+					onBack={() => (save.dirty ? setLeaveConfirmOpen(true) : onBack())}
+					onVersionChange={setVersion}
+					onPreview={() => void actions.preview()}
+					onToggleSettings={() => setSettingsOpen((prev) => !prev)}
+					onPublish={() => void actions.publish()}
+					onUnpublish={() => void actions.unpublish()}
+					onRequestRevert={() => actions.setRevertConfirmOpen(true)}
+					onDuplicate={() => void actions.duplicate()}
+					onRequestTrash={actions.requestTrash}
+				/>
 				<ScrollArea>
 					{isPublishedView ? (
 						<div className="flex justify-center px-8 py-8">
 							<div className="flex w-full max-w-2xl flex-col gap-5">
 								<Banner>{m.editor.publishedReadonlyNote}</Banner>
-								{data.isPublishedLoading || !data.publishedEntry ? (
-									<div className="py-12 text-center text-muted text-type-body">{m.list.loading}</div>
+								{data.isPublishedError ? (
+									<div className="flex flex-col items-center gap-3 py-12">
+										<p className="m-0 text-muted text-type-body">{m.editor.loadErrorTitle}</p>
+										<Button variant="primary" size="md" onClick={data.retryPublished}>
+											{m.list.retry}
+										</Button>
+									</div>
+								) : data.isPublishedLoading || !data.publishedEntry ? (
+									<output className="py-12 text-center text-muted text-type-body">{m.list.loading}</output>
 								) : data.hasBody ? (
 									<>
-										<h1 className="m-0 text-ink text-type-prose-h1">
+										<h1 className="m-0 break-keep text-ink text-type-prose-h1">
 											{String(data.publishedEntry.fields[data.titleKey] ?? "") || m.list.untitled}
 										</h1>
 										{data.publishedEntry.body ? (
@@ -270,19 +196,29 @@ export function EditorPage({
 								<Textarea
 									variant="title"
 									rows={1}
+									autoFocus={id === NEW_ENTRY}
 									value={currentTitle}
 									placeholder={m.editor.titlePlaceholder}
 									aria-label={m.editor.title}
-									onChange={(event) =>
+									onKeyDown={(event) => {
+										if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+										if (event.key === "Enter") {
+											event.preventDefault();
+											bodyEditorRef.current?.focusStart();
+										}
+									}}
+									onChange={(event) => {
+										const cleaned = event.target.value.replace(/\r?\n/g, " ");
 										save.updateDraft((prev) => ({
 											...prev,
-											fields: { ...prev.fields, [data.titleKey]: event.target.value },
-										}))
-									}
+											fields: { ...prev.fields, [data.titleKey]: cleaned },
+										}));
+									}}
 								/>
 								<BodyEditor
 									doc={save.draft.body ?? { blocks: [] }}
 									docVersion={save.docVersion}
+									handleRef={bodyEditorRef}
 									onChange={save.setBody}
 								/>
 							</div>
@@ -317,12 +253,12 @@ export function EditorPage({
 				<SettingsPanel
 					collectionKey={collectionKey}
 					collection={data.collection}
-					slug={save.draft.slug}
-					folderId={save.draft.folder_id}
-					fields={save.draft.fields}
+					slug={panelSource.slug}
+					folderId={panelSource.folder_id}
+					fields={panelSource.fields}
 					omitFieldKey={data.titleKey}
-					missingKeys={save.missingKeys}
-					slugError={save.slugError}
+					missingKeys={isPublishedView ? [] : save.missingKeys}
+					slugError={isPublishedView ? null : save.slugError}
 					folders={data.folders}
 					relationsByCollection={data.relationsByCollection}
 					mediaById={data.mediaById}
@@ -332,7 +268,7 @@ export function EditorPage({
 					onFieldChange={(key, value) =>
 						save.updateDraft((prev) => ({ ...prev, fields: { ...prev.fields, [key]: value } }))
 					}
-					onClose={() => setSettingsOpen(false)}
+					onClose={closeSettingsAndRestoreFocus}
 				/>
 			) : null}
 

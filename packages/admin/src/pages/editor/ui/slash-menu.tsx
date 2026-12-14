@@ -12,6 +12,7 @@ import {
 	Pilcrow,
 	Quote,
 } from "lucide-react";
+import type { RefObject } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 
 export interface SlashItem {
@@ -106,19 +107,21 @@ export interface SlashMenuProps {
 	selectedIndex: number;
 	top: number;
 	left: number;
+	menuRef: RefObject<HTMLDivElement | null>;
 	onSelect: (item: SlashItem) => void;
 }
 
 /** 빈 문단에 `/`를 입력했을 때 뜨는 블록 선택 메뉴. */
-export function SlashMenu({ items, selectedIndex, top, left, onSelect }: SlashMenuProps) {
+export function SlashMenu({ items, selectedIndex, top, left, menuRef, onSelect }: SlashMenuProps) {
 	const m = useMessages();
 	return (
 		<div
+			ref={menuRef}
 			role="menu"
 			aria-label={m.editor.slash.label}
 			data-monti-level="2"
 			style={{ top, left }}
-			className="absolute z-30 flex w-52 flex-col gap-0.5 rounded-2xl border border-border bg-surface-2 p-1.5 shadow-2"
+			className="absolute z-30 flex max-h-64 w-52 flex-col gap-0.5 overflow-y-auto rounded-2xl border border-border bg-surface-2 p-1.5 shadow-2"
 			onMouseDown={(event) => event.preventDefault()}
 		>
 			{items.length === 0 ? (

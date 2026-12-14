@@ -2,7 +2,8 @@ import { Button, ConfirmDialog, EditorTopbar, EmptyState, MontiActor, Toast } fr
 import type { Collection } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { ConflictDialog } from "./conflict-dialog.tsx";
-import type { ConflictState, EditorToast } from "./use-editor-save.ts";
+import type { ConflictState } from "./editor-save-request.ts";
+import type { EditorToast } from "./use-editor-save.ts";
 
 /** 로딩 · 없는 글 · 조회 실패 화면. */
 export function EditorFallbackState({
@@ -17,12 +18,8 @@ export function EditorFallbackState({
 	const m = useMessages();
 	return (
 		<div className="flex h-full flex-col bg-surface-0 p-2">
-			<div className="flex flex-1 flex-col overflow-hidden rounded-3xl border border-border bg-surface-1 shadow-card">
-				<EditorTopbar
-					onBack={onBack}
-					backLabel={m.editor.back}
-					title={kind === "loading" ? m.list.loading : undefined}
-				/>
+			<div className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface-1 shadow-card">
+				<EditorTopbar onBack={onBack} backLabel={m.editor.back} />
 				{kind === "loading" ? (
 					<output className="flex flex-1 items-center justify-center text-muted text-type-body">
 						{m.list.loading}

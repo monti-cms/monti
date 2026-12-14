@@ -19,7 +19,7 @@ export function PrefixInput({ prefix, size = "lg", ...props }: PrefixInputProps)
 	return (
 		<div
 			data-slot="prefix-input"
-			className={`flex w-full min-w-0 items-center gap-1.5 border border-transparent bg-fill transition-colors hover:not-has-focus-visible:bg-fill-hover ${sizing} ${fieldGroupFocus}`}
+			className={`flex w-full min-w-0 items-center gap-1.5 border border-transparent bg-fill transition-colors hover:not-has-focus-visible:bg-fill-hover has-[input:disabled]:pointer-events-none has-[input:disabled]:opacity-40 ${sizing} ${fieldGroupFocus}`}
 		>
 			<span aria-hidden="true" className="flex-none text-muted">
 				{prefix}
@@ -42,18 +42,29 @@ export interface TagFieldProps {
 	removeLabel: (label: string) => string;
 	/** 끝의 `추가` 자리: 더할 것을 고르는 메뉴(Menu)를 준다. */
 	add: ReactNode;
+	/** 읽기 전용일 때 칩 제거 버튼(`×`)을 숨기고 흐리게 표시한다. */
+	disabled?: boolean;
 }
 
 /** 칩이 모이는 칸(태그): 채운 면 위에 칩들과 끝의 `추가`가 줄을 바꿔 가며 선다. */
-export function TagField({ items, onRemove, removeLabel, add }: TagFieldProps) {
+export function TagField({ items, onRemove, removeLabel, add, disabled }: TagFieldProps) {
 	return (
-		<div data-slot="tag-field" className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-xl bg-fill p-1.5">
+		<div
+			data-slot="tag-field"
+			data-disabled={disabled || undefined}
+			className="flex min-h-10 flex-wrap items-center gap-1.5 rounded-xl bg-fill p-1.5 data-disabled:opacity-40"
+		>
 			{items.map((item) => (
-				<Chip key={item.id} ai={item.ai} onRemove={() => onRemove(item.id)} removeLabel={removeLabel(item.label)}>
+				<Chip
+					key={item.id}
+					ai={item.ai}
+					onRemove={disabled ? undefined : () => onRemove(item.id)}
+					removeLabel={disabled ? undefined : removeLabel(item.label)}
+				>
 					{item.label}
 				</Chip>
 			))}
-			{add}
+			{disabled ? null : add}
 		</div>
 	);
 }
@@ -101,7 +112,7 @@ export function ToggleButton({ pressed, size = "lg", iconOnly = false, children,
 			type="button"
 			aria-pressed={pressed}
 			{...props}
-			className={`inline-flex flex-none cursor-pointer items-center border-0 bg-fill font-sans font-semibold text-label outline-none transition-colors hover:bg-fill-hover hover:text-ink aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-ink aria-pressed:ring-1 aria-pressed:ring-primary-soft-line aria-pressed:ring-inset ${sizing} ${focusRing}`}
+			className={`inline-flex flex-none cursor-pointer items-center border-0 bg-fill font-sans font-semibold text-label outline-none transition-colors hover:bg-fill-hover hover:text-ink aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-ink aria-pressed:ring-1 aria-pressed:ring-primary-soft-line aria-pressed:ring-inset aria-pressed:hover:bg-primary-soft-line ${sizing} ${focusRing}`}
 		>
 			{children}
 		</button>
