@@ -1,7 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ArrowRight } from "lucide-react";
 import { expect, fn } from "storybook/test";
-import { Button, Icon } from "../foundation.ts";
 import { ToolApprovalCard, ToolApprovalDiff } from "./tool-approval-card.tsx";
 
 const meta = {
@@ -17,12 +15,7 @@ const meta = {
 		status: "pending",
 		onApprove: fn(),
 		onReject: fn(),
-		aside: (
-			<Button variant="quiet" size="xs">
-				본문에서 보기
-				<Icon icon={ArrowRight} size="sm" />
-			</Button>
-		),
+		onOpen: fn(),
 		children: (
 			<ToolApprovalDiff
 				before="API 키는 설정 화면에서 만들어요. 만든 키는 한 번만 보여요. 키를 잃어버리면 새로 만들어야 해요."
@@ -34,6 +27,7 @@ const meta = {
 		status: { control: "inline-radio", options: ["pending", "approved", "rejected"] },
 		children: { control: false },
 		aside: { control: false },
+		onOpen: { control: false },
 	},
 	decorators: [
 		(Story) => (
@@ -51,12 +45,14 @@ type Story = StoryObj<typeof meta>;
 export const Edit: Story = {
 	name: "본문 고치기",
 	play: async ({ args, canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "보기" }));
+		await expect(args.onOpen).toHaveBeenCalledOnce();
 		await userEvent.click(canvas.getByRole("button", { name: "받기" }));
 		await expect(args.onApprove).toHaveBeenCalledOnce();
 	},
 };
 
-/** 지우기: 내용 칸 없이 대상 이름과 덧말만, 승인 버튼은 빨간 글자. */
+/** 지우기: 내용 칸 없이 대상 이름과 덧말만, 승인 버튼은 빨간 글자. `보기`는 그 글을 연다. */
 export const Trash: Story = {
 	name: "휴지통으로",
 	args: {
@@ -74,7 +70,7 @@ export const Trash: Story = {
 	},
 };
 
-/** 답한 뒤: 한 줄로 접히고, 누르면 받은 내용을 다시 펼친다. */
+/** 답한 뒤: 한 줄로 접히고, 누르면 받은 내용을 다시 펼친다. `보기`는 접힌 줄에도 남는다. */
 export const Approved: Story = {
 	name: "받은 뒤",
 	args: { status: "approved" },
@@ -82,6 +78,7 @@ export const Approved: Story = {
 		const row = canvas.getByRole("button", { name: /요약 다듬기/ });
 		await expect(row).toHaveAttribute("aria-expanded", "false");
 		await expect(canvas.queryByRole("button", { name: "받기" })).toBeNull();
+		await expect(canvas.getByRole("button", { name: "보기" })).toBeVisible();
 		await userEvent.click(row);
 		await expect(row).toHaveAttribute("aria-expanded", "true");
 		await expect(canvas.getByText(/한 번만 보여요\. 잃어버리면/)).toBeVisible();

@@ -137,7 +137,13 @@ export function DemoConversation() {
 									</TraceCollapsibleContent>
 								</TraceCollapsible>
 							</Trace>
-							<ToolApprovalCard title="태그를 더할까요?" target="API 키 넣기" onApprove={() => {}} onReject={() => {}}>
+							<ToolApprovalCard
+								title="태그를 더할까요?"
+								target="API 키 넣기"
+								onOpen={() => {}}
+								onApprove={() => {}}
+								onReject={() => {}}
+							>
 								<ToolApprovalDiff before="리뷰, 번역" after="리뷰, 번역, 보안" />
 							</ToolApprovalCard>
 						</>

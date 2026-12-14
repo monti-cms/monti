@@ -1,5 +1,5 @@
 import { Collapsible } from "@base-ui/react/collapsible";
-import { Check, ChevronDown, X } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, X } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { Button, Icon, MontiEyes } from "../foundation.ts";
 import { focusRing } from "../lib/utils.ts";
@@ -8,6 +8,7 @@ import { focusRing } from "../lib/utils.ts";
 // 요청 하나에 상자 하나다. 여러 요청을 한 목록으로 묶지 않는다. 상시 제안함이나 일괄 검토 화면도 두지 않는다.
 // 머리 줄(눈 · 하는 일 · 대상), 바뀌는 내용, 버튼 줄을 가는 줄로 나눈다(VS Code · Zed의 확인 상자 모양).
 // 답한 뒤에는 한 줄로 접히고, 그 줄을 누르면 답한 내용을 다시 펼쳐 볼 수 있다.
+// 머리 줄 끝의 `보기`는 대상으로 간다: 본문 고침이면 본문의 그 자리, 다른 글이면 그 글. 답하기 전후 같은 자리에 선다.
 
 export type ToolApprovalStatus = "pending" | "approved" | "rejected";
 
@@ -18,8 +19,11 @@ export interface ToolApprovalCardProps {
 	target?: ReactNode;
 	/** 바뀌는 내용(`ToolApprovalDiff` 등). 없으면 머리 줄과 버튼 줄만 선다. */
 	children?: ReactNode;
-	/** 버튼 줄 왼쪽: 대상의 덧말(`문서 · 3주 전 수정`)이나 `본문에서 보기` 버튼. */
+	/** 버튼 줄 왼쪽의 덧말(`문서 · 3주 전 수정`). */
 	aside?: ReactNode;
+	/** 있으면 머리 줄 끝에 `보기`가 선다. 본문의 그 자리나 대상 글로 간다. */
+	onOpen?: () => void;
+	openLabel?: string;
 	/** 답하기 전에는 `pending`(버튼이 선다), 답한 뒤에는 `approved` · `rejected`(한 줄로 접힌다). */
 	status?: ToolApprovalStatus;
 	approveLabel?: string;
@@ -47,9 +51,17 @@ export function ToolApprovalCard({
 	danger = false,
 	onApprove,
 	onReject,
+	onOpen,
+	openLabel = "보기",
 }: ToolApprovalCardProps) {
 	const titleId = useId();
 	const head = <Head titleId={titleId} title={title} target={target} />;
+	const open = onOpen ? (
+		<Button variant="quiet" size="xs" onClick={onOpen}>
+			{openLabel}
+			<Icon icon={ArrowUpRight} size="sm" />
+		</Button>
+	) : null;
 	const body = children ? (
 		<div data-slot="tool-approval-content" className="flex flex-col gap-1 border-line-soft border-t px-3 py-2.5">
 			{children}
@@ -64,7 +76,10 @@ export function ToolApprovalCard({
 				data-monti-surface="block"
 				className={CARD}
 			>
-				<div className="flex h-10 items-center gap-2 ps-3 pe-3">{head}</div>
+				<div className="flex h-10 items-center gap-2 ps-3 pe-2">
+					{head}
+					{open}
+				</div>
 				{body}
 				<Footer aside={aside}>
 					<Button variant="quiet" size="sm" onClick={onReject}>
@@ -86,21 +101,24 @@ export function ToolApprovalCard({
 			data-monti-surface="block"
 			className={CARD}
 		>
-			<Collapsible.Trigger
-				className={`group/trigger flex h-10 w-full cursor-pointer items-center gap-2 rounded-around-1.5 ps-3 pe-3 text-start hover:bg-hover data-panel-open:rounded-b-none ${focusRing}`}
-			>
-				{head}
-				<span className="flex flex-none items-center gap-1 text-ink-soft text-type-caption">
-					<Icon icon={answer.icon} size="sm" />
-					{answer.text}
-				</span>
-				<span
-					aria-hidden="true"
-					className="flex text-ink-soft transition-transform group-aria-expanded/trigger:rotate-180"
+			<div className="flex h-10 items-center gap-1 ps-1 pe-2">
+				<Collapsible.Trigger
+					className={`group/trigger flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-control ps-2 pe-2 text-start hover:bg-hover ${focusRing}`}
 				>
-					<Icon icon={ChevronDown} size="sm" />
-				</span>
-			</Collapsible.Trigger>
+					{head}
+					<span className="flex flex-none items-center gap-1 text-ink-soft text-type-caption">
+						<Icon icon={answer.icon} size="sm" />
+						{answer.text}
+					</span>
+					<span
+						aria-hidden="true"
+						className="flex text-ink-soft transition-transform group-aria-expanded/trigger:rotate-180"
+					>
+						<Icon icon={ChevronDown} size="sm" />
+					</span>
+				</Collapsible.Trigger>
+				{open}
+			</div>
 			<Collapsible.Panel className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 data-ending-style:h-0 data-starting-style:h-0">
 				{body}
 				{aside ? <Footer aside={aside} /> : null}
@@ -116,9 +134,9 @@ function Head({ titleId, title, target }: { titleId: string; title: ReactNode; t
 	return (
 		<>
 			<MontiEyes size="sm" />
-			<span id={titleId} className="flex min-w-0 flex-1 items-baseline gap-2 text-type-label">
-				<span className="flex-none font-medium">{title}</span>
-				{target ? <span className="min-w-0 truncate font-semibold">{target}</span> : null}
+			<span id={titleId} className="min-w-0 flex-1 truncate text-type-label">
+				<span className="font-medium">{title}</span>
+				{target ? <span className="ms-2 font-semibold">{target}</span> : null}
 			</span>
 		</>
 	);
