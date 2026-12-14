@@ -109,7 +109,7 @@ export function ChatMessage({ from, before, after, children }: ChatMessageProps)
 			className="group/message flex w-full min-w-0 flex-col gap-2.5 text-ink text-type-body data-[align=end]:items-end"
 		>
 			{before ? (
-				<div data-slot="message-before" className="flex w-full min-w-0 flex-col">
+				<div data-slot="message-before" className="flex w-full min-w-0 flex-col px-1">
 					{before}
 				</div>
 			) : null}
@@ -126,6 +126,42 @@ export function ChatMessage({ from, before, after, children }: ChatMessageProps)
 					{after}
 				</div>
 			) : null}
+		</div>
+	);
+}
+
+export interface ChatQueuedProps {
+	/** 보낸 글. */
+	children: ReactNode;
+	/** 있으면 `대기 중` 옆에 보내지 않기 버튼이 선다. */
+	onCancel?: () => void;
+	label?: string;
+	cancelLabel?: string;
+}
+
+/**
+ * AI가 일하는 동안 보낸 글. 사람의 말풍선 그대로 대화 끝에 서고, 아래에 `대기 중`이 붙는다.
+ * AI가 지금 하는 일을 끝내고 읽으면 보통 글(ChatMessage)로 바뀐다.
+ */
+export function ChatQueued({ children, onCancel, label = "대기 중", cancelLabel = "보내지 않기" }: ChatQueuedProps) {
+	return (
+		<div data-slot="message-queued" className="flex w-full min-w-0 flex-col items-end gap-1 text-ink text-type-body">
+			<div
+				data-slot="bubble"
+				data-align="end"
+				data-monti-inverse=""
+				className={`wrap-break-word flex min-w-0 flex-col gap-3 leading-relaxed ${BUBBLE.user}`}
+			>
+				{children}
+			</div>
+			<div className="flex items-center gap-1 text-ink-soft text-type-caption">
+				{label}
+				{onCancel ? (
+					<Button variant="quiet" size="xs" iconOnly aria-label={cancelLabel} onClick={onCancel}>
+						<Icon icon={X} size="sm" />
+					</Button>
+				) : null}
+			</div>
 		</div>
 	);
 }

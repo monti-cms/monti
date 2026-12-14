@@ -125,7 +125,10 @@ export function AiChatPanel({
 					{children}
 					{thinking ? (
 						<ChatItem messageId="monti-thinking">
-							<ThinkingIndicator label={thinkingLabel} />
+							{/* AI 답의 글과 한 일(Trace)처럼 4px 들여 선다: 첫 일을 시작하면 이 칩이 그 자리에서 일의 줄로 바뀐다. */}
+							<div className="px-1">
+								<ThinkingIndicator label={thinkingLabel} />
+							</div>
 						</ChatItem>
 					) : null}
 				</ChatThread>

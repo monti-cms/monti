@@ -3,6 +3,7 @@ export { AiChatPanel, type AiChatPanelProps, type AiChatSuggestion } from "./pat
 export { Banner, type BannerProps } from "./patterns/banner.tsx";
 export { BulkActionBar, type BulkActionBarProps } from "./patterns/bulk-action-bar.tsx";
 export { ChatInput, type ChatInputProps } from "./patterns/chat-input.tsx";
+export { ChatPicker, type ChatPickerItem, type ChatPickerProps } from "./patterns/chat-picker.tsx";
 export {
 	ChatAttachment,
 	type ChatAttachmentProps,
@@ -13,6 +14,8 @@ export {
 	type ChatMarkerProps,
 	ChatMessage,
 	type ChatMessageProps,
+	ChatQueued,
+	type ChatQueuedProps,
 	ChatThread,
 	type ChatThreadProps,
 } from "./patterns/chat-thread.tsx";

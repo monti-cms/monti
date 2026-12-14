@@ -1,14 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { History, Image } from "lucide-react";
-import { fn } from "storybook/test";
+import { expect, fn } from "storybook/test";
 import { DemoConversation } from "../stories/demo.tsx";
-import { ChatAttachment, ChatItem, ChatMarker, ChatMessage, ChatThread } from "./chat-thread.tsx";
+import { ChatAttachment, ChatItem, ChatMarker, ChatMessage, ChatQueued, ChatThread } from "./chat-thread.tsx";
 
 const meta = {
 	title: "Patterns/ChatThread",
 	tags: ["autodocs"],
 	component: ChatMessage,
-	subcomponents: { ChatThread, ChatItem, ChatMarker, ChatAttachment },
+	subcomponents: { ChatThread, ChatItem, ChatMarker, ChatAttachment, ChatQueued },
 	args: {
 		from: "user",
 		children: "요약을 두 문장으로 줄여 줘.",
@@ -86,4 +86,17 @@ export const Attachments: Story = {
 			<ChatAttachment title="outline.txt" description="보내면 올라가요" state="idle" />
 		</div>
 	),
+};
+
+const onCancel = fn();
+
+export const Queued: Story = {
+	name: "일하는 중에 보낸 글",
+	render: () => <ChatQueued onCancel={onCancel}>말투는 그대로 둬.</ChatQueued>,
+	play: async ({ canvas, userEvent }) => {
+		onCancel.mockClear();
+		await expect(canvas.getByText("대기 중")).toBeVisible();
+		await userEvent.click(canvas.getByRole("button", { name: "보내지 않기" }));
+		await expect(onCancel).toHaveBeenCalledOnce();
+	},
 };

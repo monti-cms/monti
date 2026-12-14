@@ -1,4 +1,4 @@
-import { ArrowUp, FileText, Square } from "lucide-react";
+import { ArrowUp, Square } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useState } from "react";
 import { Icon } from "../foundation.ts";
 
@@ -36,7 +36,10 @@ export interface ChatInputProps {
 	toolbar?: ReactNode;
 	/** 보내기 버튼 바로 왼쪽: 모델 고르기 칩. */
 	model?: ReactNode;
-	/** 지금 보고 있는 것(열린 글의 제목이나 맥락 칩). 글 칸 위에 서서 무엇을 두고 묻는지 알린다. */
+	/**
+	 * 붙인 것의 칩(`<Chip icon={FileText} onRemove>`): 열린 글은 저절로 붙고, `+`(ChatPicker)로 더 붙인다.
+	 * 글 칸 위에 가로로 늘어서고 넘치면 다음 줄로 내려간다. 칩 하나는 144px에서 말줄임한다.
+	 */
 	context?: ReactNode;
 	disabled?: boolean;
 	submitLabel?: string;
@@ -113,16 +116,9 @@ export function ChatInput({
 				{context ? (
 					<div
 						data-slot="chat-input-context"
-						className="flex min-w-0 items-center gap-1.5 px-4 pt-3 text-ink-soft text-type-caption"
+						className="flex min-w-0 flex-wrap items-center gap-1.5 px-4 pt-3 text-ink-soft text-type-caption *:max-w-36 **:data-[slot=chip-label]:truncate"
 					>
-						{typeof context === "string" ? (
-							<>
-								<Icon icon={FileText} size="sm" />
-								<span className="truncate">{context}</span>
-							</>
-						) : (
-							context
-						)}
+						{context}
 					</div>
 				) : null}
 				<textarea
