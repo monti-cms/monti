@@ -282,6 +282,9 @@ export const en: Messages = {
 		more: {
 			label: "More actions",
 			unpublish: "Unpublish",
+			unpublishTitle: "Unpublish this entry?",
+			unpublishNote:
+				"This removes the live entry from your site and moves it back to draft. You can publish it again anytime.",
 			duplicate: "Duplicate",
 			duplicated: "Entry duplicated",
 			toTrash: "Move to trash",

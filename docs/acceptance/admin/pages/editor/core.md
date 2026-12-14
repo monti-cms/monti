@@ -205,12 +205,12 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-EDT-15</code></strong> <code>[story]</code> 발행된 글의 발행을 취소한다</summary>
+<summary><strong><code>ADM-EDT-15</code></strong> <code>[story]</code> 발행된 글의 발행을 확인 후 취소한다</summary>
 
 - **전제**: `발행됨` 상태의 `posts` 글이 열려 있다
-- **행동**: 발행 분할 메뉴에서 `발행 취소`를 선택한다
+- **행동**: 발행 분할 메뉴에서 `발행 취소`를 눌러 확인 대화창을 승인한다
 - **결과**:
-  - `ADM-EDT-15.1` `entries.unpublish({ id, locale })`가 호출된다
+  - `ADM-EDT-15.1` 확인 전에는 호출되지 않고, 승인 후 `entries.unpublish({ id, locale })`가 호출된다
   - `ADM-EDT-15.2` 상태 배지가 `초안`으로 바뀐다
 
 </details>

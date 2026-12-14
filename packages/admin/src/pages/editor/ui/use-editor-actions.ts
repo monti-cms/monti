@@ -65,6 +65,7 @@ export function useEditorActions({
 	const queryClient = useQueryClient();
 	const m = useMessages();
 
+	const [unpublishConfirmOpen, setUnpublishConfirmOpen] = useState(false);
 	const [revertConfirmOpen, setRevertConfirmOpen] = useState(false);
 	const [trashConfirmOpen, setTrashConfirmOpen] = useState(false);
 
@@ -123,6 +124,7 @@ export function useEditorActions({
 			const next = await client.entries.unpublish({ id: savedEntry.id, locale: savedEntry.locale });
 			applySavedEntry(next, false);
 			onSwitchToDraft();
+			setUnpublishConfirmOpen(false);
 			pushToast(m.list.unpublished);
 		} catch (error) {
 			pushToast(errorMessage(m, error), "danger");
@@ -234,6 +236,8 @@ export function useEditorActions({
 		status,
 		hasPublished,
 		actionPending,
+		unpublishConfirmOpen,
+		setUnpublishConfirmOpen,
 		revertConfirmOpen,
 		setRevertConfirmOpen,
 		trashConfirmOpen,

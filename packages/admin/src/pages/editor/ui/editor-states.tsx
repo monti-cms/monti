@@ -132,6 +132,7 @@ export interface EditorDialogsProps {
 	isSaving: boolean;
 	actionPending: boolean;
 	leaveOpen: boolean;
+	unpublishOpen: boolean;
 	revertOpen: boolean;
 	trashOpen: boolean;
 	toast: EditorToast | null;
@@ -140,6 +141,8 @@ export interface EditorDialogsProps {
 	onKeepMine: () => void;
 	onLeaveOpenChange: (open: boolean) => void;
 	onConfirmLeave: () => void;
+	onUnpublishOpenChange: (open: boolean) => void;
+	onConfirmUnpublish: () => void;
 	onRevertOpenChange: (open: boolean) => void;
 	onConfirmRevert: () => void;
 	onTrashOpenChange: (open: boolean) => void;
@@ -153,6 +156,7 @@ export function EditorDialogs({
 	isSaving,
 	actionPending,
 	leaveOpen,
+	unpublishOpen,
 	revertOpen,
 	trashOpen,
 	toast,
@@ -161,6 +165,8 @@ export function EditorDialogs({
 	onKeepMine,
 	onLeaveOpenChange,
 	onConfirmLeave,
+	onUnpublishOpenChange,
+	onConfirmUnpublish,
 	onRevertOpenChange,
 	onConfirmRevert,
 	onTrashOpenChange,
@@ -188,6 +194,19 @@ export function EditorDialogs({
 				cancelLabel={m.cancel}
 				danger
 				onConfirm={onConfirmLeave}
+			/>
+
+			<ConfirmDialog
+				open={unpublishOpen}
+				onOpenChange={(open) => {
+					if (!actionPending) onUnpublishOpenChange(open);
+				}}
+				title={m.editor.more.unpublishTitle}
+				description={m.editor.more.unpublishNote}
+				confirmLabel={m.editor.more.unpublish}
+				cancelLabel={m.cancel}
+				danger
+				onConfirm={onConfirmUnpublish}
 			/>
 
 			<ConfirmDialog

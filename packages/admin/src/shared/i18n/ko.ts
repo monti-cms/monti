@@ -279,6 +279,8 @@ export interface Messages {
 		more: {
 			label: string;
 			unpublish: string;
+			unpublishTitle: string;
+			unpublishNote: string;
 			duplicate: string;
 			duplicated: string;
 			toTrash: string;
@@ -810,6 +812,8 @@ export const ko: Messages = {
 		more: {
 			label: "더보기",
 			unpublish: "발행 취소",
+			unpublishTitle: "발행을 취소할까요?",
+			unpublishNote: "블로그에 공개 중인 글이 내려가고 초안으로 돌아갑니다. 언제든 다시 발행할 수 있어요.",
 			duplicate: "글 복제",
 			duplicated: "글을 복제했어요",
 			toTrash: "휴지통으로",

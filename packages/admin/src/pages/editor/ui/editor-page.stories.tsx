@@ -892,7 +892,7 @@ export const PublishUnsavedNewEntry: Story = {
 };
 
 export const UnpublishEntry: Story = {
-	name: "ADM-EDT-15 발행된 글의 발행을 취소한다",
+	name: "ADM-EDT-15 발행된 글의 발행을 확인 후 취소한다",
 	render: () => {
 		const base = seedFixtures();
 		const unpublishCalls: unknown[] = [];
@@ -915,9 +915,15 @@ export const UnpublishEntry: Story = {
 		const unpublishCalls = (globalThis as Record<string, unknown>).__edt15 as Record<string, unknown>[];
 		await userEvent.click(await canvas.findByRole("button", { name: "발행 및 글 작업" }));
 		await userEvent.click(await body.findByRole("menuitem", { name: "발행 취소" }));
+		const confirmBtn = await body.findByRole("button", { name: "발행 취소" });
+		const beforeConfirmCount = unpublishCalls.length;
+		await userEvent.click(confirmBtn);
 		await waitFor(() => {
 			// ADM-EDT-15.1
-			expect(unpublishCalls[0]).toMatchObject({ id: PUBLISHED_ID, locale: "ko" });
+			expect({ beforeConfirmCount, firstCall: unpublishCalls[0] }).toMatchObject({
+				beforeConfirmCount: 0,
+				firstCall: { id: PUBLISHED_ID, locale: "ko" },
+			});
 		});
 		await waitFor(() => {
 			// ADM-EDT-15.2

@@ -117,7 +117,7 @@ export function EditorPage({
 						onPreview={() => void actions.preview()}
 						onToggleSettings={() => setSettingsOpen((prev) => !prev)}
 						onPublish={() => void actions.publish()}
-						onUnpublish={() => void actions.unpublish()}
+						onUnpublish={() => actions.setUnpublishConfirmOpen(true)}
 						onRequestRevert={() => actions.setRevertConfirmOpen(true)}
 						onDuplicate={() => void actions.duplicate()}
 						onRequestTrash={actions.requestTrash}

@@ -107,6 +107,7 @@ export function useEditorController({
 		isSaving: save.isSaving,
 		actionPending: actions.actionPending,
 		leaveOpen: leaveConfirmOpen,
+		unpublishOpen: actions.unpublishConfirmOpen,
 		revertOpen: actions.revertConfirmOpen,
 		trashOpen: actions.trashConfirmOpen,
 		toast: save.toast,
@@ -120,6 +121,8 @@ export function useEditorController({
 			setLeaveConfirmOpen(false);
 			onBack();
 		},
+		onUnpublishOpenChange: actions.setUnpublishConfirmOpen,
+		onConfirmUnpublish: () => void actions.unpublish(),
 		onRevertOpenChange: actions.setRevertConfirmOpen,
 		onConfirmRevert: () => void actions.confirmRevert(),
 		onTrashOpenChange: actions.setTrashConfirmOpen,
