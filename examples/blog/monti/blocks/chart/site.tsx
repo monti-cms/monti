@@ -37,6 +37,14 @@ function Cartesian({ spec }: { spec: CartesianChartSpec }) {
 	const y = (value: number) =>
 		PAD.top + plotH - ((Math.min(Math.max(value, low), high) - low) / (high - low || 1)) * plotH;
 	const band = plotW / Math.max(1, spec.data.length);
+	// 같은 이름의 점이 둘일 수 있어, 점의 key는 이름과 그 이름이 몇 번째로 나왔는지로 정한다.
+	const seen = new Map<string, number>();
+	const points = spec.data.map((row) => {
+		const name = String(row[spec.xKey] ?? "");
+		const nth = seen.get(name) ?? 0;
+		seen.set(name, nth + 1);
+		return { row, name, key: `${nth}:${name}` };
+	});
 	const x = (index: number) => left + band * index + band / 2;
 	const label = (value: number, px: number, py: number) =>
 		spec.options.showValues ? (
@@ -58,26 +66,25 @@ function Cartesian({ spec }: { spec: CartesianChartSpec }) {
 					)}
 				</g>
 			))}
-			{spec.data.map((row, index) => (
+			{points.map((point, index) => (
 				<text
-					// biome-ignore lint/suspicious/noArrayIndexKey: two points may share a name; they are told apart by place
-					key={index}
+					key={point.key}
 					className="monti-block-chart-tick"
 					x={x(index)}
 					y={H - PAD.bottom + 18}
 					textAnchor="middle"
 				>
-					{String(row[spec.xKey] ?? "")}
+					{point.name}
 				</text>
 			))}
 			{spec.type === "bar"
 				? spec.series.map((series, at) => {
 						const width = (band * 0.7) / spec.series.length;
-						return spec.data.map((row, index) => {
+						return points.map(({ row, name, key }, index) => {
 							const value = numberOf(row[series.key]);
 							const px = left + band * index + band * 0.15 + width * at;
 							return (
-								<g key={`${series.key}:${index}`}>
+								<g key={`${series.key}:${key}`}>
 									<rect
 										x={px}
 										y={Math.min(y(value), y(0))}
@@ -86,7 +93,7 @@ function Cartesian({ spec }: { spec: CartesianChartSpec }) {
 										rx={4}
 										fill={chartColor(series.colorToken)}
 									>
-										<title>{`${series.label} · ${String(row[spec.xKey] ?? "")}: ${value.toLocaleString()}`}</title>
+										<title>{`${series.label} · ${name}: ${value.toLocaleString()}`}</title>
 									</rect>
 									{label(value, px + width / 2, Math.min(y(value), y(0)))}
 								</g>
