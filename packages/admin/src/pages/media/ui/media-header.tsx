@@ -85,7 +85,7 @@ export function MediaHeader({
 								trigger={
 									<Button variant="secondary" size="md" aria-label={m.media.kindFilter}>
 										<span>{kind === "all" ? m.media.kindFilter : mediaKindOptionLabel(m, kind)}</span>
-										<span className="text-muted">
+										<span className="text-ink-soft">
 											<Icon icon={ChevronDown} size="sm" />
 										</span>
 									</Button>
@@ -105,7 +105,7 @@ export function MediaHeader({
 								trigger={
 									<Button variant="secondary" size="md" aria-label={m.media.sortLabel}>
 										<span>{sortOptionLabel(sort, order)}</span>
-										<span className="text-muted">
+										<span className="text-ink-soft">
 											<Icon icon={ChevronDown} size="sm" />
 										</span>
 									</Button>

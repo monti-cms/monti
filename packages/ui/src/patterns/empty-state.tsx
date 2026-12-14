@@ -31,7 +31,7 @@ export function EmptyState({ illustration, ground = true, title, description, ac
 					{title}
 				</div>
 				{description ? (
-					<p data-slot="empty-description" className="m-0 text-label text-type-menu">
+					<p data-slot="empty-description" className="m-0 text-ink-soft text-type-menu">
 						{description}
 					</p>
 				) : null}

@@ -81,7 +81,7 @@ export function SettingsPanel({ onClose, loading = false, ...formProps }: Settin
 	return (
 		<FloatingPanel width="md" title={m.editor.settings} closeLabel={m.editor.panel.close} onClose={onClose}>
 			{loading ? (
-				<output className="block py-8 text-center text-muted text-type-body">{m.list.loading}</output>
+				<output className="block py-8 text-center text-ink-soft text-type-body">{m.list.loading}</output>
 			) : (
 				<EntryMetadataForm {...formProps} />
 			)}

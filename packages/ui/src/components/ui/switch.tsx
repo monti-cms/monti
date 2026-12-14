@@ -3,7 +3,7 @@ import { type ComponentProps, type ReactNode, useId } from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
 import { ChoiceLabel } from "./choice-label.tsx";
 
-// shadcn/ui(base-nova) switch. 36×20 원형 트랙, 16px 손잡이, 안쪽 여백 2px. 켜지면 주홍 트랙.
+// shadcn/ui(base-nova) switch. 36×20 원형 트랙, 16px 손잡이, 안쪽 여백 2px. 켜지면 primary(ink) 트랙에 on-primary 손잡이.
 
 export interface SwitchProps
 	extends Omit<ComponentProps<typeof SwitchPrimitive.Root>, "className" | "style" | "children"> {
@@ -30,7 +30,7 @@ export function Switch({ label, ai, id, ...props }: SwitchProps) {
 		>
 			<SwitchPrimitive.Thumb
 				data-slot="switch-thumb"
-				className="pointer-events-none block size-4 rounded-full bg-thumb shadow-1 ring-0 transition-transform data-checked:translate-x-4 data-unchecked:translate-x-0 motion-reduce:transition-none"
+				className="pointer-events-none block size-4 rounded-full bg-thumb ring-0 transition-transform data-checked:translate-x-4 data-unchecked:translate-x-0 group-data-checked/switch:bg-on-primary motion-reduce:transition-none"
 			/>
 		</SwitchPrimitive.Root>
 	);

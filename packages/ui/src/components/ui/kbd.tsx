@@ -7,7 +7,7 @@ export function Kbd({ children }: { children: ReactNode }) {
 	return (
 		<kbd
 			data-slot="kbd"
-			className="pointer-events-none inline-flex h-5 w-fit min-w-5 select-none items-center justify-center gap-1 rounded-xs bg-fill in-data-[monti-inverse]:bg-fill px-1 font-mono in-data-[monti-inverse]:text-ink text-label text-type-caption [&_svg:not([class*='size-'])]:size-3"
+			className="pointer-events-none inline-flex h-5 w-fit min-w-5 select-none items-center justify-center gap-1 rounded-mark bg-fill in-data-[monti-inverse]:bg-fill px-1 font-mono in-data-[monti-inverse]:text-ink text-ink-soft text-type-caption [&_svg:not([class*='size-'])]:size-3"
 		>
 			{children}
 		</kbd>

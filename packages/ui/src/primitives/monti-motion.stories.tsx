@@ -26,7 +26,7 @@ function Grid({ variant, states }: { variant: "logo" | "eyes"; states: MontiMoti
 			{states.map((state) => (
 				<figure key={state} className="m-0 flex flex-col items-center gap-2">
 					<MontiMotion variant={variant} state={state} size="lg" />
-					<figcaption className="text-label text-type-caption">{state}</figcaption>
+					<figcaption className="text-ink-soft text-type-caption">{state}</figcaption>
 				</figure>
 			))}
 		</div>

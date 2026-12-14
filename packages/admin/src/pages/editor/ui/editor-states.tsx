@@ -40,13 +40,13 @@ export function PublishedEntryView({
 			<div className="flex w-full max-w-2xl flex-col gap-5">
 				{isError ? (
 					<div className="flex flex-col items-center gap-3 py-12">
-						<p className="m-0 text-muted text-type-body">{m.editor.loadErrorTitle}</p>
+						<p className="m-0 text-ink-soft text-type-body">{m.editor.loadErrorTitle}</p>
 						<Button variant="primary" size="md" onClick={onRetry}>
 							{m.list.retry}
 						</Button>
 					</div>
 				) : isLoading || !publishedEntry ? (
-					<output className="py-12 text-center text-muted text-type-body">{m.list.loading}</output>
+					<output className="py-12 text-center text-ink-soft text-type-body">{m.list.loading}</output>
 				) : hasBody ? (
 					<>
 						<h1 className="m-0 break-keep text-ink text-type-prose-h1">
@@ -88,11 +88,11 @@ export function EditorFallbackState({
 }) {
 	const m = useMessages();
 	return (
-		<div className={`flex h-full min-h-0 flex-1 flex-col bg-surface-0 px-2 pt-2 ${aiLauncher ? "pb-0" : "pb-2"}`}>
-			<div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface-1 shadow-card">
+		<div className={`flex h-full min-h-0 flex-1 flex-col bg-frame px-2 pt-2 ${aiLauncher ? "pb-0" : "pb-2"}`}>
+			<div data-monti-surface="block" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-block bg-block">
 				<EditorTopbar beforeBack={sidebarToggle} onBack={onBack} backLabel={m.editor.back} />
 				{kind === "loading" ? (
-					<output className="flex flex-1 items-center justify-center text-muted text-type-body">
+					<output className="flex flex-1 items-center justify-center text-ink-soft text-type-body">
 						{m.list.loading}
 					</output>
 				) : (

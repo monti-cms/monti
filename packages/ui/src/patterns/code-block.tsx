@@ -9,7 +9,7 @@ type CodeBlockVariant = "default" | "destructive";
 type CodeBlockSize = "default" | "sm";
 
 const BLOCK: Record<CodeBlockVariant, string> = {
-	default: "border-border bg-surface-2 text-ink",
+	default: "border-line bg-block text-ink",
 	destructive: "border-danger/30 bg-danger-soft text-danger",
 };
 
@@ -25,14 +25,14 @@ export interface CodeBlockProps {
 	children: ReactNode;
 }
 
-/** 코드 덩어리. 채운 면(surface-2) 위 테두리 상자이고, 안의 내용 칸이 초점을 받으면 덩어리 전체에 고리가 선다. */
+/** 코드 덩어리. 흰 판(block) 위 테두리 상자이고(모서리 = 복사 버튼 + 여백 2), 안의 내용 칸이 초점을 받으면 덩어리 전체에 고리가 선다. */
 export function CodeBlock({ variant = "default", size = "default", children }: CodeBlockProps) {
 	return (
 		<div
 			data-slot="code-block"
 			data-variant={variant}
 			data-size={size}
-			className={`group/code-block relative flex w-full min-w-0 flex-col overflow-hidden rounded-lg border text-type-control has-[>[data-slot=code-block-content]:focus-visible]:border-focus has-[>[data-slot=code-block-content]:focus-visible]:ring-3 has-[>[data-slot=code-block-content]:focus-visible]:ring-focus/16 data-[size=sm]:text-type-caption dark:has-[>[data-slot=code-block-content]:focus-visible]:ring-focus/24 ${BLOCK[variant]}`}
+			className={`group/code-block relative flex w-full min-w-0 flex-col overflow-hidden rounded-around-2 border text-type-control has-[>[data-slot=code-block-content]:focus-visible]:border-focus has-[>[data-slot=code-block-content]:focus-visible]:ring-3 has-[>[data-slot=code-block-content]:focus-visible]:ring-focus/16 data-[size=sm]:text-type-caption dark:has-[>[data-slot=code-block-content]:focus-visible]:ring-focus/24 ${BLOCK[variant]}`}
 		>
 			{typeof children === "string" ? (
 				<>
@@ -53,7 +53,7 @@ export function CodeBlockHeader({ children }: { children: ReactNode }) {
 	return (
 		<div
 			data-slot="code-block-header"
-			className="flex min-w-0 shrink-0 items-center gap-2 px-3 pt-3 text-label group-data-[size=sm]/code-block:px-2.5 group-data-[size=sm]/code-block:pt-2.5 group-data-[variant=destructive]/code-block:text-danger"
+			className="flex min-w-0 shrink-0 items-center gap-2 px-3 pt-3 text-ink-soft group-data-[size=sm]/code-block:px-2.5 group-data-[size=sm]/code-block:pt-2.5 group-data-[variant=destructive]/code-block:text-danger"
 		>
 			{children}
 		</div>
@@ -80,7 +80,7 @@ export function CodeBlockActions({ children }: { children: ReactNode }) {
 	return (
 		<div
 			data-slot="code-block-actions"
-			className="-my-1 ms-auto -me-1.5 flex shrink-0 items-center gap-1 [[data-slot=code-block]>&]:absolute [[data-slot=code-block]>&]:end-2 [[data-slot=code-block]>&]:top-2 [[data-slot=code-block]>&]:z-10 [[data-slot=code-block]>&]:m-0 [[data-slot=code-block]>&]:rounded-sm [[data-slot=code-block]>&]:bg-surface-1 [[data-slot=code-block]>&]:opacity-0 [[data-slot=code-block]>&]:pointer-coarse:opacity-100 [[data-slot=code-block]>&]:shadow-1 [[data-slot=code-block]>&]:transition-opacity [[data-slot=code-block]>&]:group-focus-within/code-block:opacity-100 [[data-slot=code-block]>&]:group-hover/code-block:opacity-100"
+			className="-my-1 ms-auto -me-1.5 flex shrink-0 items-center gap-1 [[data-slot=code-block]>&]:absolute [[data-slot=code-block]>&]:end-2 [[data-slot=code-block]>&]:top-2 [[data-slot=code-block]>&]:z-10 [[data-slot=code-block]>&]:m-0 [[data-slot=code-block]>&]:rounded-control [[data-slot=code-block]>&]:bg-block [[data-slot=code-block]>&]:opacity-0 [[data-slot=code-block]>&]:pointer-coarse:opacity-100 [[data-slot=code-block]>&]:transition-opacity [[data-slot=code-block]>&]:group-focus-within/code-block:opacity-100 [[data-slot=code-block]>&]:group-hover/code-block:opacity-100"
 		>
 			{children}
 		</div>
@@ -191,9 +191,9 @@ export type CodeBlockLineVariant = "default" | "added" | "removed" | "highlighte
 
 const LINE: Record<CodeBlockLineVariant, string> = {
 	default: "",
-	added: "bg-status-published-bg text-status-published after:text-status-published after:content-['+']",
+	added: "text-status-published after:text-status-published after:content-['+']",
 	removed: "bg-danger-soft text-danger after:text-danger after:content-['−']",
-	highlighted: "bg-primary-soft text-primary-soft-ink",
+	highlighted: "bg-selected text-ink",
 };
 
 export interface CodeBlockLineProps {
@@ -214,7 +214,7 @@ export function CodeBlockLine({ variant = "default", children }: CodeBlockLinePr
 		<span
 			data-slot="code-block-line"
 			data-variant={variant}
-			className={`relative in-data-numbered:col-span-2 -mx-3 block in-data-numbered:grid min-h-lh in-data-numbered:grid-cols-subgrid in-data-numbered:gap-x-3 px-3 in-data-numbered:[counter-increment:line] before:min-w-6 in-data-numbered:before:select-none before:text-end before:text-muted in-data-numbered:before:content-[counter(line)] after:absolute after:start-1 after:top-0 after:select-none group-data-[size=sm]/code-block:-mx-2.5 group-data-[size=sm]/code-block:px-2.5 ${LINE[variant]}`}
+			className={`relative in-data-numbered:col-span-2 -mx-3 block in-data-numbered:grid min-h-lh in-data-numbered:grid-cols-subgrid in-data-numbered:gap-x-3 px-3 in-data-numbered:[counter-increment:line] before:min-w-6 in-data-numbered:before:select-none before:text-end before:text-ink-soft in-data-numbered:before:content-[counter(line)] after:absolute after:start-1 after:top-0 after:select-none group-data-[size=sm]/code-block:-mx-2.5 group-data-[size=sm]/code-block:px-2.5 ${LINE[variant]}`}
 		>
 			<span data-slot="code-block-line-content" className="min-w-0">
 				{empty ? "\n" : children}

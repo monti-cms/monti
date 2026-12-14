@@ -4,7 +4,7 @@ import { Card } from "./card.tsx";
 const meta = {
 	title: "Components/Card",
 	component: Card,
-	args: { level: 1, children: "카드 내용" },
+	args: { surface: "block", children: "카드 내용" },
 } satisfies Meta<typeof Card>;
 export default meta;
 
@@ -12,21 +12,21 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = { name: "기본" };
 
-export const Levels: Story = {
-	name: "깊이 단계",
+export const Surfaces: Story = {
+	name: "바탕",
 	render: () => (
 		<div className="grid grid-cols-3 gap-6">
-			<Card level={0}>
-				<strong>0 페이지</strong>
-				<div className="text-label text-type-caption">바탕 · 그림자 없음</div>
+			<Card surface="frame">
+				<strong>frame 틀</strong>
+				<div className="text-ink-soft text-type-caption">앱 바탕 · Monti 창</div>
 			</Card>
-			<Card level={1}>
-				<strong>1 카드 · 사이드바</strong>
-				<div className="text-label text-type-caption">아주 옅은 그림자</div>
+			<Card surface="block">
+				<strong>block 흰 판</strong>
+				<div className="text-ink-soft text-type-caption">목록 · 편집이 놓이는 판</div>
 			</Card>
-			<Card level={2}>
-				<strong>2 떠 있는 면</strong>
-				<div className="text-label text-type-caption">메뉴 · 카드 · 막대 · 대화상자</div>
+			<Card surface="popover">
+				<strong>popover 떠 있는 판</strong>
+				<div className="text-ink-soft text-type-caption">메뉴 · 선택 목록 · 알림</div>
 			</Card>
 		</div>
 	),

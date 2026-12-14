@@ -1,18 +1,21 @@
-import { createCn } from "cn/config";
+import { createCn, validators } from "cn/config";
 
 /** Monti 글자 단계(`text-type-*`). 색 토큰 `text-ink`와 같은 `text-` 접두사라 크기 묶음으로 따로 알려 준다. */
 const TYPE_STYLES = ["title", "heading-lg", "heading", "body", "control", "menu", "label", "caption"] as const;
 
 /**
- * 클래스를 잇고 충돌을 푼다(shadcn의 `cn`). Monti 이름(`text-type-control`, `shadow-card`, `rounded-4xl`)을
- * 크기·그림자·모서리 묶음으로 알려 줘야 `text-ink`와 함께 써도 한쪽이 지워지지 않는다. ui 안에서만 쓴다.
+ * 클래스를 잇고 충돌을 푼다(shadcn의 `cn`). Monti 이름(`text-type-control`, `shadow-float`, `rounded-control`,
+ * `rounded-around-2`)을 크기·그림자·모서리 묶음으로 알려 줘야 `text-ink`와 함께 써도 한쪽이 지워지지 않는다. ui 안에서만 쓴다.
  */
 export const cn = createCn({
 	extend: {
 		theme: {
 			text: TYPE_STYLES.map((style) => `type-${style}`),
-			shadow: ["1", "2", "card", "cta", "float"],
-			radius: ["4xl"],
+			shadow: ["float"],
+			radius: ["mark", "control", "block"],
+		},
+		classGroups: {
+			rounded: [{ rounded: [{ around: [validators.isNumber], inside: [validators.isNumber] }] }],
 		},
 	},
 });
@@ -27,8 +30,8 @@ export const focusRing =
 
 /** 입력칸·선택칸(`border border-transparent bg-fill`)용 초점. 1px `border-focus` + 3px 헤일로로 `focusRing`과 같은 무게를 맞춘다. */
 export const fieldFocus =
-	"focus-visible:border-focus focus-visible:bg-surface-1 focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24";
+	"focus-visible:border-focus focus-visible:bg-block focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24";
 
 /** 입력칸 묶음(`InputGroup`·`PrefixInput` 등)용 초점. 안의 칸이 초점을 받으면 바깥 상자가 `fieldFocus`와 같은 고리를 그린다. */
 export const fieldGroupFocus =
-	"has-focus-visible:border-focus has-focus-visible:bg-surface-1 has-focus-visible:ring-3 has-focus-visible:ring-focus/16 dark:has-focus-visible:ring-focus/24";
+	"has-focus-visible:border-focus has-focus-visible:bg-block has-focus-visible:ring-3 has-focus-visible:ring-focus/16 dark:has-focus-visible:ring-focus/24";

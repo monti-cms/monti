@@ -6,7 +6,7 @@ export interface MontiLauncherProps
 	extends Omit<ComponentProps<"button">, "className" | "style" | "children" | "type" | "onClick"> {
 	/** 눈의 움직임: 대기 `idle`, 작업 중 `working`, 결과 도착 `result`, 완료 `done`, 문제 `problem`. */
 	state?: MontiMotionState;
-	/** 배치 방식. `"inline"`은 헤더 안 베개 눈 버튼, `"dock"`은 카드 아래 L0 하단 바에 서는 런처다. */
+	/** 배치 방식. `"inline"`은 헤더 안 베개 눈 버튼, `"dock"`은 흰 판 아래 틀 위 하단 바에 서는 런처다. */
 	placement?: "inline" | "dock";
 	/** 눈 옆 글자(`Monti`). 인라인에서 글자·단축키가 없으면 다홍 알약 위에 눈만 서고, 이름은 `ariaLabel`로 읽힌다. */
 	label?: string;
@@ -30,7 +30,7 @@ const LABELLED = { sm: "h-7 ps-1 pe-2.5", md: "h-8 ps-1.5 pe-3", lg: "h-9 ps-1.5
 
 /**
  * Monti AI 패널을 여닫는 버튼.
- * `placement="dock"`은 카드 아래 L0 유틸 바 우측 끝에 서는 움직이는 베개 눈 런처다.
+ * `placement="dock"`은 흰 판 아래 틀 위 유틸 바 우측 끝에 서는 움직이는 베개 눈 런처다.
  */
 export function MontiLauncher({
 	state = "idle",
@@ -57,7 +57,7 @@ export function MontiLauncher({
 				data-active={active || undefined}
 				aria-pressed={active}
 				onClick={onClick}
-				className={`inline-flex h-7 flex-none cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-2 font-sans font-semibold text-label text-type-label outline-none transition-[background-color,color,transform] duration-150 ease-out hover:bg-hover hover:text-ink active:scale-[0.97] data-active:bg-primary-soft data-active:text-ink motion-reduce:transition-none ${focusRing}`}
+				className={`inline-flex h-7 flex-none cursor-pointer items-center gap-2 rounded-control border-0 bg-transparent px-2 font-sans font-semibold text-ink-soft text-type-label outline-none transition-[background-color,color,transform] duration-150 ease-out hover:bg-hover hover:text-ink active:scale-[0.97] data-active:bg-selected data-active:text-ink motion-reduce:transition-none ${focusRing}`}
 			>
 				<MontiMotion variant="eyes" state={state} size="sm" />
 				<span className="whitespace-nowrap">{dockLabel}</span>
@@ -77,8 +77,8 @@ export function MontiLauncher({
 	const keys = shortcut && shortcut.length > 0 ? shortcut : undefined;
 	const labelled = Boolean(label) || keys !== undefined;
 	const shape = labelled
-		? `gap-2 rounded-lg text-ink hover:bg-hover data-active:bg-primary-soft ${LABELLED[size]}`
-		: `justify-center rounded-full bg-transparent hover:[--monti-brand-eye:var(--monti-brand-eye-hover)] active:scale-[0.97] ${PILL[size]}`;
+		? `gap-2 rounded-control text-ink hover:bg-hover data-active:bg-selected ${LABELLED[size]}`
+		: `justify-center rounded-full bg-transparent hover:[--monti-brand:var(--monti-brand-hover)] active:scale-[0.97] ${PILL[size]}`;
 	return (
 		<button
 			{...rest}
@@ -112,7 +112,7 @@ export function MontiLauncher({
 			{count === undefined ? null : (
 				<span
 					data-slot="monti-launcher-badge"
-					className="absolute -end-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-ink px-1 font-semibold text-surface-1 text-type-caption tabular-nums leading-none ring-2 ring-surface-1"
+					className="absolute -end-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-ink px-1 font-semibold text-block text-type-caption tabular-nums leading-none ring-2 ring-frame"
 				>
 					{count > 99 ? "99+" : count}
 					{label ? <span className="sr-only">건 승인 대기</span> : null}

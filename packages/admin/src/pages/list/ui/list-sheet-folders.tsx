@@ -22,7 +22,7 @@ function ParentFolderTile({
 			ref={setNodeRef}
 			data-slot="sheet-parent-tile"
 			data-drop-target={isOver || undefined}
-			className="relative flex h-11 w-full min-w-0 items-center gap-2.5 rounded-xl border border-border border-dashed bg-transparent px-3.5 text-muted transition-colors hover:border-control-ring hover:bg-hover hover:text-ink data-[drop-target]:border-focus data-[drop-target]:border-solid data-[drop-target]:bg-primary-soft"
+			className="relative flex h-11 w-full min-w-0 items-center gap-2.5 rounded-control border border-line border-dashed bg-transparent px-3.5 text-ink-soft transition-colors hover:border-line-strong hover:bg-hover hover:text-ink data-[drop-target]:border-focus data-[drop-target]:border-solid data-[drop-target]:bg-selected"
 		>
 			<Icon icon={FolderUp} size="sm" />
 			<a
@@ -32,7 +32,7 @@ function ParentFolderTile({
 					event.preventDefault();
 					onSelectFolder(parentFolderId);
 				}}
-				className="rounded-sm font-medium text-current text-type-menu no-underline outline-none after:absolute after:inset-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+				className="rounded-mark font-medium text-current text-type-menu no-underline outline-none after:absolute after:inset-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
 			>
 				{m.list.parentFolder}
 			</a>
@@ -58,11 +58,11 @@ function FolderSheetTile({
 					data-slot="sheet-folder-tile"
 					data-drop-target={isOver || undefined}
 					data-dragging={isDragging || undefined}
-					className="group/tile relative flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-border bg-fill ps-3.5 pe-2 transition-[border-color,background-color,box-shadow,opacity] duration-150 hover:bg-fill-hover data-[drop-target]:border-focus data-[popup-open]:border-primary data-[drop-target]:bg-primary-soft data-[popup-open]:bg-primary-soft data-[dragging]:opacity-40 data-[popup-open]:ring-2 data-[popup-open]:ring-primary/20"
+					className="group/tile relative flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-control border border-line bg-fill ps-3.5 pe-2 transition-[border-color,background-color,box-shadow,opacity] duration-150 hover:bg-fill-hover data-[drop-target]:border-focus data-[popup-open]:border-primary data-[drop-target]:bg-selected data-[popup-open]:bg-selected data-[dragging]:opacity-40 data-[popup-open]:ring-2 data-[popup-open]:ring-primary/20"
 					{...listeners}
 				>
 					<span className="flex min-w-0 items-center gap-2.5">
-						<span className="shrink-0 text-muted">
+						<span className="shrink-0 text-ink-soft">
 							<Icon icon={FolderIcon} size="sm" />
 						</span>
 						<a
@@ -73,7 +73,7 @@ function FolderSheetTile({
 								if (!suppressClick()) actions.onOpenFolder(folder.id);
 							}}
 							title={folder.name}
-							className="truncate rounded-sm font-medium text-ink text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+							className="truncate rounded-mark font-medium text-ink text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
 						>
 							{folder.name}
 						</a>

@@ -53,7 +53,7 @@ export function DemoSidebarFooter({ active = false }: { active?: boolean } = {})
 					type="button"
 					data-active={active || undefined}
 					aria-current={active ? "page" : undefined}
-					className={`flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-start font-sans text-label text-type-menu outline-none transition-colors not-data-active:hover:bg-hover not-data-active:hover:text-ink data-active:bg-primary-soft data-active:font-semibold data-active:text-primary-soft-ink ${focusRing}`}
+					className={`flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-control px-2.5 text-start font-sans text-ink-soft text-type-menu outline-none transition-colors not-data-active:hover:bg-hover not-data-active:hover:text-ink data-active:bg-selected data-active:font-semibold data-active:text-ink ${focusRing}`}
 				>
 					<Icon icon={SlidersHorizontal} />
 					<span className="truncate">설정</span>

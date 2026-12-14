@@ -301,7 +301,7 @@ function SideEditorHarness({
 		<I18nProvider language="ko">
 			<QueryClientProvider client={queryClient}>
 				<AdminClientProvider client={client}>
-					<div className="flex h-screen justify-end bg-surface-0 p-2">
+					<div className="flex h-screen justify-end bg-frame p-2">
 						<EntrySideEditor {...props} onClose={props.onClose ?? fn()} onOpenEntry={props.onOpenEntry ?? fn()} />
 					</div>
 				</AdminClientProvider>

@@ -34,7 +34,7 @@ const meta = {
 	},
 	decorators: [
 		(Story) => (
-			<div className="flex h-160 justify-end bg-surface-0 p-3">
+			<div className="flex h-160 justify-end bg-frame p-3">
 				<Story />
 			</div>
 		),

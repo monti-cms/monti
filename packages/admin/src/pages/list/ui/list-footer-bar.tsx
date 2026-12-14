@@ -122,7 +122,7 @@ export function ListBulkBar({
 			>
 				{m.list.bulk.unpublish}
 			</Button>
-			<span aria-hidden="true" className="mx-1 h-4.5 w-px bg-border" />
+			<span aria-hidden="true" className="mx-1 h-4.5 w-px bg-line" />
 			<Button variant="danger" size="md" disabled={pending} onClick={() => onBulkTrash(allIds, hasPublished)}>
 				<Icon icon={Trash2} size="sm" />
 				{m.list.bulk.toTrash}

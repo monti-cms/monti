@@ -98,9 +98,12 @@ export function EditorPage({
 	}
 
 	return (
-		<div className={`flex h-full min-h-0 flex-1 flex-col bg-surface-0 px-2 pt-2 ${aiLauncher ? "pb-0" : "pb-2"}`}>
+		<div className={`flex h-full min-h-0 flex-1 flex-col bg-frame px-2 pt-2 ${aiLauncher ? "pb-0" : "pb-2"}`}>
 			<div className="relative flex min-h-0 min-w-0 flex-1 gap-2">
-				<section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface-1 shadow-card">
+				<section
+					data-monti-surface="block"
+					className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-block bg-block"
+				>
 					<EditorHeaderBar
 						sidebarToggle={sidebarToggle}
 						folderLabel={folderLabel}

@@ -10,7 +10,7 @@ const meta = {
 	parameters: { layout: "fullscreen" },
 	decorators: [
 		(Story) => (
-			<div className="flex h-190 gap-3 bg-surface-0 p-3">
+			<div className="flex h-190 gap-3 bg-frame p-3">
 				<Story />
 			</div>
 		),

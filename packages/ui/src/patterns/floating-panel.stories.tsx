@@ -10,7 +10,7 @@ const meta = {
 	parameters: { layout: "fullscreen" },
 	decorators: [
 		(Story) => (
-			<div className="flex h-140 justify-end bg-surface-0 p-3">
+			<div className="flex h-140 justify-end bg-frame p-3">
 				<Story />
 			</div>
 		),
@@ -55,7 +55,7 @@ export const Chat: Story = {
 		),
 		children: (
 			<div className="flex flex-col gap-3 text-type-body">
-				<p className="m-0 self-end rounded-xl bg-primary-soft px-3 py-2 ring-1 ring-primary-soft-line ring-inset">
+				<p data-monti-inverse="" className="m-0 self-end rounded-block px-3 py-2">
 					요약을 두 문장으로 줄여 줘.
 				</p>
 				<ThinkingIndicator label="생각하는 중" />

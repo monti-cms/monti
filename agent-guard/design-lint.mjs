@@ -2,6 +2,8 @@
 //
 // Tailwind v4 `theme.css`가 기본 팔레트·모서리·그림자를 꺼도, 임의 값(`[...]`), JSX 인라인 `style`, 생 HTML 컨트롤,
 // CSS 생 색상으로 토큰 체계를 우회할 수 있다. 이 가드는 AST와 CSS 스캔으로 그 우회를 막는다.
+// 지운 토큰 이름(옛 모서리 단계 · 회색 줄 · 그림자 · primary-soft · status-*-bg 등)은 admin과 ui 전체(스토리 · theme.css 포함)의
+// 글자를 그대로 훑어 되살아나지 못하게 한다.
 //
 //   checkDesignLint(root) → 위반 메시지 목록(빈 배열이면 통과).
 
@@ -15,6 +17,38 @@ const TS_FILE = /\.(?:ts|tsx)$/;
 const IGNORED_PATH = /(?:^|\/)fixtures\/|\.(?:test|spec|browser\.test|stories)\.(?:ts|tsx)$/;
 
 const CLASS_HELPER_CALLS = new Set(["cn", "clsx", "twMerge", "cva"]);
+
+// 지운 토큰 이름을 찾는 곳: 클래스 문자열이 상수 · 주석 · CSS 어디에 있든 글자 그대로 훑는다.
+const REMOVED_TOKEN_DIRS = ["packages/admin/src", "packages/ui/src", "packages/ui/styles", "packages/ui/.storybook"];
+const REMOVED_TOKEN_FILE = /\.(?:ts|tsx|css|mdx)$/;
+const COLOR_PREFIX =
+	"(?:text|bg|border(?:-[trblxyse])?|ring|inset-ring|fill|stroke|decoration|outline|divide|caret|from|via|to|accent|placeholder)";
+
+// [찾을 이름, 대신 쓸 것]. 앞뒤가 다른 이름의 일부(`text-type-label`, `rounded-control`)면 걸리지 않는다.
+const REMOVED_TOKENS = [
+	[
+		/(?<![\w-])rounded(?:-[trblse]{1,2})?-(?:xs|sm|md|lg|xl|2xl|3xl|4xl)(?![\w-])/g,
+		"`rounded-mark` · `rounded-control` · `rounded-block` · `rounded-around-*` · `rounded-inside-*`",
+	],
+	[/--monti-radius-[\w-]+/g, "`--monti-corner-mark` · `--monti-corner-control` · `--monti-corner-block`"],
+	[/--monti-(?:gray|rose)-[\w-]+/g, "`--monti-sand-*` · `--monti-navy-*`을 가리키는 쓰임새 토큰"],
+	[
+		/(?<![\w-])shadow-(?:1|2|card|cta)(?![\w-])|--monti-shadow-(?:1|2|card|cta)(?![\w-])/g,
+		"`shadow-float`(떠 있는 면만) 또는 그림자 없음",
+	],
+	[/primary-soft[\w-]*/g, "`selected` · `row-selected`"],
+	[/status-[a-z-]+-bg(?![\w-])/g, "배경 없이 `text-status-*`"],
+	[/(?<![\w-])[\w-]*surface-(?:0|1|2|subtle)(?![\w-])/g, "`frame` · `block` · `popover`"],
+	[/data-monti-level/g, '`data-monti-surface="frame|block|popover"`'],
+	[
+		new RegExp(`(?<![\\w-])${COLOR_PREFIX}-(?:label|muted|border|divider|control-ring|segment-active)(?![\\w-])`, "g"),
+		"`ink-soft` · `line` · `line-soft` · `line-strong` · `selected`",
+	],
+	[
+		/--monti-(?:label|muted|border|divider|control-ring|segment-active)(?![\w-])/g,
+		"`--monti-ink-soft` · `--monti-line` · `--monti-line-soft` · `--monti-line-strong` · `--monti-selected`",
+	],
+];
 
 // 구조 크기(`w-`, `max-w-`, `grid-cols-` 등)는 허용하고, 디자인 토큰 영역의 임의 값만 차단한다.
 const BLOCKED_ARBITRARY_PREFIX =
@@ -307,12 +341,32 @@ function checkCssFile(file, root, problems) {
 	}
 }
 
-/** `packages/admin/src`의 정적 디자인 린트를 실행해 위반 목록을 돌려준다. */
+/** admin · ui 파일에서 지운 토큰 이름을 찾는다. 줄 번호를 지키려고 파일 글자를 줄 단위로 훑는다. */
+function checkRemovedTokens(root, problems) {
+	for (const dir of REMOVED_TOKEN_DIRS) {
+		for (const file of walkFiles(path.join(root, dir), (full) => REMOVED_TOKEN_FILE.test(full))) {
+			const relative = path.relative(root, file).split(path.sep).join("/");
+			const lines = readFileSync(file, "utf8").split("\n");
+			for (let i = 0; i < lines.length; i++) {
+				for (const [pattern, replacement] of REMOVED_TOKENS) {
+					for (const match of lines[i].matchAll(pattern)) {
+						problems.push(
+							`${relative}:${i + 1}: 지운 토큰 \`${match[0]}\`은 되살리지 마세요. ${replacement}을 쓰세요.`,
+						);
+					}
+				}
+			}
+		}
+	}
+}
+
+/** `packages/admin/src`의 정적 디자인 린트와 admin · ui의 지운 토큰 검사를 실행해 위반 목록을 돌려준다. */
 export function checkDesignLint(root) {
 	const adminDir = path.join(root, ADMIN_SRC);
-	if (!existsSync(adminDir)) return [];
-
 	const problems = [];
+	checkRemovedTokens(root, problems);
+	if (!existsSync(adminDir)) return problems;
+
 	const tsFiles = walkFiles(adminDir, (full) => {
 		const rel = path.relative(adminDir, full).split(path.sep).join("/");
 		return TS_FILE.test(rel) && !IGNORED_PATH.test(rel);

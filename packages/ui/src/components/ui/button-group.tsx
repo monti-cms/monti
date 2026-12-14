@@ -24,7 +24,7 @@ export function ButtonGroupSeparator({ className, ...props }: ComponentProps<typ
 		<Separator
 			data-slot="button-group-separator"
 			orientation="vertical"
-			className={cn("relative z-10 my-2 -mr-px bg-on-primary/30", className)}
+			className={cn("relative z-10 my-2 -mr-px bg-on-brand/30", className)}
 			{...props}
 		/>
 	);

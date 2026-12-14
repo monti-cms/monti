@@ -19,7 +19,7 @@ const meta = {
 	argTypes: { attachments: { control: false }, toolbar: { control: false } },
 	decorators: [
 		(Story) => (
-			<div className="w-96 bg-surface-1 p-3">
+			<div className="w-96 bg-frame p-3">
 				<Story />
 			</div>
 		),

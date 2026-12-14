@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Button, Icon } from "../foundation.ts";
 import { focusRing } from "../lib/utils.ts";
 
-// shadcn/ui(base-nova) sidebar의 짜임. 브랜드 시안(list-brand.html)대로 로고 락업 + 활성 흰 카드(주홍 아이콘) + 바닥 테마 스위치.
+// shadcn/ui(base-nova) sidebar의 짜임. 로고 락업 + 고른 항목은 selected 회색 채움 + 바닥 테마 스위치. 틀 위라 그림자 · 테두리가 없다.
 
 export interface SidebarProps {
 	/** 사이트 이름 앞에 서는 브랜드 마크(예: `MontiEyes`). */
@@ -18,13 +18,13 @@ export interface SidebarProps {
 	footer?: ReactNode;
 }
 
-/** 관리 화면 왼쪽의 고정 패널(깊이 단계 0): 머리(로고·사이트 이름·접기), 묶음별 항목, 바닥 칸. */
+/** 관리 화면 왼쪽의 고정 패널(회색 틀 위): 머리(로고·사이트 이름·접기), 묶음별 항목, 바닥 칸. */
 export function Sidebar({ brand, siteName, onToggle, toggleLabel = "사이드바 접기", children, footer }: SidebarProps) {
 	return (
 		<aside
 			data-slot="sidebar"
-			data-monti-level="0"
-			className="flex h-full w-56 flex-none flex-col gap-4 bg-surface-0 px-3 pt-4 pb-3 font-sans text-ink"
+			data-monti-surface="frame"
+			className="flex h-full w-56 flex-none flex-col gap-4 bg-frame px-3 pt-4 pb-3 font-sans text-ink"
 		>
 			<div data-slot="sidebar-header" className="flex items-center gap-2.5 ps-2">
 				{brand ? <span className="flex flex-none items-center">{brand}</span> : null}
@@ -60,7 +60,7 @@ export function SidebarGroup({ label, children }: SidebarGroupProps) {
 	return (
 		<div data-slot="sidebar-group" className="flex flex-col">
 			{label ? (
-				<div data-slot="sidebar-group-label" className="px-3 pb-1.5 text-muted text-type-caption">
+				<div data-slot="sidebar-group-label" className="px-3 pb-1.5 text-ink-soft text-type-caption">
 					{label}
 				</div>
 			) : null}
@@ -85,7 +85,7 @@ export interface SidebarItemProps {
 }
 
 /**
- * 사이드바 항목. 지금 보는 항목은 흰 카드(`bg-surface-1`) 위에 1px 테두리·그림자와 주홍 아이콘으로 선다.
+ * 사이드바 항목. 지금 보는 항목은 `selected` 회색 채움에 ink 아이콘 · 글자로 선다(테두리 · 그림자 없음).
  */
 export function SidebarItem({ children, icon, leading, depth = 0, count, active, onClick }: SidebarItemProps) {
 	return (
@@ -97,7 +97,7 @@ export function SidebarItem({ children, icon, leading, depth = 0, count, active,
 				data-active={active || undefined}
 				aria-current={active ? "page" : undefined}
 				onClick={onClick}
-				className={`flex h-8 w-full cursor-pointer items-center gap-2 rounded-lg border border-transparent bg-transparent px-2.5 text-start font-medium font-sans text-label text-type-menu outline-none transition-colors not-data-active:hover:bg-hover not-data-active:hover:text-ink data-[depth=1]:h-7 data-[depth=2]:h-7 data-active:border-border data-active:bg-surface-1 data-[depth=1]:ps-8 data-[depth=2]:ps-11 data-active:font-semibold data-active:text-ink data-active:shadow-1 data-active:[&_svg]:text-brand-eye ${focusRing}`}
+				className={`flex h-8 w-full cursor-pointer items-center gap-2 rounded-control bg-transparent px-2.5 text-start font-medium font-sans text-ink-soft text-type-menu outline-none transition-colors not-data-active:hover:bg-hover not-data-active:hover:text-ink data-[depth=1]:h-7 data-[depth=2]:h-7 data-active:bg-selected data-[depth=1]:ps-8 data-[depth=2]:ps-11 data-active:font-semibold data-active:text-ink ${focusRing}`}
 			>
 				{leading ? (
 					<span aria-hidden="true" className="flex size-4 flex-none items-center justify-center">
@@ -108,7 +108,7 @@ export function SidebarItem({ children, icon, leading, depth = 0, count, active,
 				) : null}
 				<span className="min-w-0 flex-1 truncate">{children}</span>
 				{count === undefined ? null : (
-					<span data-slot="sidebar-menu-badge" className="font-medium text-muted text-type-caption tabular-nums">
+					<span data-slot="sidebar-menu-badge" className="font-medium text-ink-soft text-type-caption tabular-nums">
 						{count}
 					</span>
 				)}

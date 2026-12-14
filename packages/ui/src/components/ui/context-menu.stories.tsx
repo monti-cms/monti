@@ -7,7 +7,7 @@ const meta = {
 	component: ContextMenu,
 	args: {
 		trigger: (
-			<div className="flex h-36 w-72 items-center justify-center rounded-xl border border-border border-dashed bg-surface-1 text-label text-type-menu">
+			<div className="flex h-36 w-72 items-center justify-center rounded-block border border-line border-dashed bg-block text-ink-soft text-type-menu">
 				여기를 우클릭해 보세요
 			</div>
 		),

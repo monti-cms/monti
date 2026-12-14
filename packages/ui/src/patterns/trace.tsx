@@ -11,7 +11,7 @@ export function Trace({ children }: { children: ReactNode }) {
 	return (
 		<div
 			data-slot="trace"
-			className="flex w-full min-w-0 flex-col gap-2 *:has-[>[data-slot=trace-line]]:flex *:has-[>[data-slot=trace-line]]:w-fit *:has-[>[data-slot=trace-line]]:min-w-0 *:has-[>[data-slot=trace-line]]:max-w-full *:has-[>[data-slot=trace-line]]:rounded-sm *:has-[>[data-slot=trace-line]]:text-left *:has-[>[data-slot=trace-line]]:outline-none *:has-[>[data-slot=trace-line]]:focus-visible:outline-1 *:has-[>[data-slot=trace-line]]:focus-visible:outline-focus *:has-[>[data-slot=trace-line]]:focus-visible:outline-solid *:has-[>[data-slot=trace-line]]:focus-visible:outline-offset-0 *:has-[>[data-slot=trace-line]]:focus-visible:ring-4 *:has-[>[data-slot=trace-line]]:focus-visible:ring-focus/16 dark:*:has-[>[data-slot=trace-line]]:focus-visible:ring-focus/24"
+			className="flex w-full min-w-0 flex-col gap-2 *:has-[>[data-slot=trace-line]]:flex *:has-[>[data-slot=trace-line]]:w-fit *:has-[>[data-slot=trace-line]]:min-w-0 *:has-[>[data-slot=trace-line]]:max-w-full *:has-[>[data-slot=trace-line]]:rounded-mark *:has-[>[data-slot=trace-line]]:text-left *:has-[>[data-slot=trace-line]]:outline-none *:has-[>[data-slot=trace-line]]:focus-visible:outline-1 *:has-[>[data-slot=trace-line]]:focus-visible:outline-focus *:has-[>[data-slot=trace-line]]:focus-visible:outline-solid *:has-[>[data-slot=trace-line]]:focus-visible:outline-offset-0 *:has-[>[data-slot=trace-line]]:focus-visible:ring-4 *:has-[>[data-slot=trace-line]]:focus-visible:ring-focus/16 dark:*:has-[>[data-slot=trace-line]]:focus-visible:ring-focus/24"
 		>
 			{children}
 		</div>
@@ -32,7 +32,7 @@ export function TraceLine({ status, children }: TraceLineProps) {
 		<span
 			data-slot="trace-line"
 			data-status={status}
-			className="flex w-fit min-w-0 max-w-full in-[a,button]:cursor-pointer items-center gap-2 in-[a:hover,button:hover]:text-ink text-label text-type-control transition-colors data-[status=error]:in-[a:hover,button:hover]:text-danger data-[status=error]:text-danger data-[status=pending]:text-muted motion-safe:data-[status=running]:*:data-[slot=trace-title]:animate-pulse"
+			className="flex w-fit min-w-0 max-w-full in-[a,button]:cursor-pointer items-center gap-2 in-[a:hover,button:hover]:text-ink text-ink-soft text-type-control transition-colors data-[status=error]:in-[a:hover,button:hover]:text-danger data-[status=error]:text-danger data-[status=pending]:text-ink-soft motion-safe:data-[status=running]:*:data-[slot=trace-title]:animate-pulse"
 		>
 			{children}
 		</span>
@@ -63,7 +63,7 @@ export function TraceTitle({ children }: { children: ReactNode }) {
 /** 제목 뒤 덧말: 개수 · 걸린 시간 · 바뀐 줄 수. */
 export function TraceDescription({ children }: { children: ReactNode }) {
 	return (
-		<span data-slot="trace-description" className="shrink-0 text-muted tabular-nums">
+		<span data-slot="trace-description" className="shrink-0 text-ink-soft tabular-nums">
 			{children}
 		</span>
 	);
@@ -99,7 +99,7 @@ export function TraceCollapsibleTrigger({ children }: { children: ReactNode }) {
 	return (
 		<Collapsible.Trigger
 			data-slot="trace-collapsible-trigger"
-			className={`group/trace-collapsible-trigger flex w-fit min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-sm text-left text-label outline-none transition-colors hover:text-ink has-data-[status=error]:text-danger ${focusRing}`}
+			className={`group/trace-collapsible-trigger flex w-fit min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-mark text-left text-ink-soft outline-none transition-colors hover:text-ink has-data-[status=error]:text-danger ${focusRing}`}
 		>
 			{children}
 			<span
@@ -122,7 +122,7 @@ export function TraceCollapsibleContent({ children }: { children: ReactNode }) {
 		>
 			<div
 				data-slot="trace-collapsible-content-inner"
-				className="wrap-break-word mt-2 mb-1 ml-[calc(--spacing(2)-1px)] min-w-0 border-divider border-l pr-1 pl-4 text-label text-type-control leading-relaxed"
+				className="wrap-break-word mt-2 mb-1 ml-[calc(--spacing(2)-1px)] min-w-0 border-line-soft border-l pr-1 pl-4 text-ink-soft text-type-control leading-relaxed"
 			>
 				{children}
 			</div>

@@ -49,7 +49,8 @@ export function ToolApprovalCard({
 			data-slot="item"
 			data-status={status}
 			aria-labelledby={titleId}
-			className="group/item flex w-full flex-col gap-3 rounded-xl border border-border bg-surface-1 px-3.5 py-3 text-ink text-type-control"
+			data-monti-surface="block"
+			className="group/item flex w-full flex-col gap-3 rounded-around-3 bg-block px-3.5 py-3 text-ink text-type-control"
 		>
 			{items.length === 1 ? (
 				<Single item={items[0] as ToolApprovalItem} titleId={titleId} />
@@ -82,7 +83,7 @@ function Media() {
 	return (
 		<div
 			data-slot="item-media"
-			className="flex size-7 shrink-0 items-center justify-center self-start rounded-full bg-segment-active text-label"
+			className="flex size-7 shrink-0 items-center justify-center self-start rounded-full bg-selected text-ink-soft"
 		>
 			<Icon icon={ShieldQuestion} size="sm" />
 		</div>
@@ -98,7 +99,7 @@ function Single({ item, titleId }: { item: ToolApprovalItem; titleId: string }) 
 					{item.title}
 				</h3>
 				{item.summary ? (
-					<p data-slot="item-description" className="m-0 text-label text-type-caption">
+					<p data-slot="item-description" className="m-0 text-ink-soft text-type-caption">
 						{item.summary}
 					</p>
 				) : null}
@@ -139,7 +140,7 @@ function Multi({ items, titleId, status, approvedIds, onApprove, onReject }: Mul
 					<Media />
 					<Collapsible.Trigger
 						data-slot="item-title"
-						className={`group/trigger flex min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-sm text-left font-semibold text-type-control outline-none hover:text-ink ${focusRing}`}
+						className={`group/trigger flex min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-mark text-left font-semibold text-type-control outline-none hover:text-ink ${focusRing}`}
 					>
 						<span id={titleId} className="min-w-0 truncate">
 							도구 실행 {items.length}건 승인 대기
@@ -165,7 +166,7 @@ function Multi({ items, titleId, status, approvedIds, onApprove, onReject }: Mul
 								/>
 								<div className="flex min-w-0 flex-col gap-0.5">
 									<span className="text-ink leading-4.5">{item.title}</span>
-									{item.summary ? <span className="text-label text-type-caption">{item.summary}</span> : null}
+									{item.summary ? <span className="text-ink-soft text-type-caption">{item.summary}</span> : null}
 								</div>
 							</li>
 						))}
@@ -196,7 +197,7 @@ function Actions({ status, children }: { status: ToolApprovalStatus; children: R
 		return (
 			<p
 				data-slot="item-actions"
-				className="m-0 flex items-center justify-end gap-1 text-label text-type-caption data-[status=approved]:text-status-published"
+				className="m-0 flex items-center justify-end gap-1 text-ink-soft text-type-caption data-[status=approved]:text-status-published"
 				data-status={status}
 			>
 				<Icon icon={answer.icon} size="sm" />

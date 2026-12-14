@@ -80,7 +80,7 @@ export function MediaBulkBar({
 				pending={pending}
 				onSelect={(folderId) => onBulkMove(selectedIds, folderId)}
 			/>
-			<span aria-hidden="true" className="mx-1 h-4.5 w-px bg-border" />
+			<span aria-hidden="true" className="mx-1 h-4.5 w-px bg-line" />
 			<Button variant="danger" size="md" disabled={pending} onClick={() => onBulkTrash(selectedIds)}>
 				<Icon icon={Trash2} size="sm" />
 				{m.list.bulk.toTrash}

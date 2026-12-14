@@ -256,7 +256,7 @@ export function BodyEditor({ doc, docVersion, readOnly = false, handleRef, onCha
 			) : null}
 			{editor && codeLang !== null && !readOnly ? (
 				<div className="mb-2 flex items-center gap-2">
-					<span className="text-muted text-type-caption">{m.editor.codeLanguage}</span>
+					<span className="text-ink-soft text-type-caption">{m.editor.codeLanguage}</span>
 					<div className="w-36">
 						<Input
 							size="sm"

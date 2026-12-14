@@ -21,7 +21,7 @@ import { useMessages } from "../shared/i18n/i18n.tsx";
 import { usePref } from "../shared/settings/prefs.ts";
 
 // 앱 최상위 틀(`WorkspaceShell` + `Sidebar`). 각 화면의 `PageHeader`에 꽂을 사이드바 열기 버튼과
-// 메인 카드 아래 L0 유틸 바에 서는 `MontiLauncher`를 컨텍스트로 제공한다.
+// 흰 판 아래 틀 위 유틸 바에 서는 `MontiLauncher`를 컨텍스트로 제공한다.
 
 const COLLECTION_ICONS = { tags: Tag } as const;
 
@@ -64,7 +64,7 @@ function AdminSidebar({ onToggle }: { onToggle: () => void }) {
 				config.isLoading ? (
 					<span
 						aria-hidden="true"
-						className="inline-block h-4 w-24 animate-delayed-reveal rounded-md bg-fill align-middle"
+						className="inline-block h-4 w-24 animate-delayed-reveal rounded-mark bg-fill align-middle"
 					/>
 				) : (
 					(config.data?.name ?? "Monti")
@@ -107,10 +107,10 @@ function AdminSidebar({ onToggle }: { onToggle: () => void }) {
 				{schema.isLoading && collections.length === 0 ? (
 					<>
 						<li aria-hidden="true" className="flex h-8 animate-delayed-reveal items-center px-2.5">
-							<span className="h-3.5 w-16 rounded-md bg-fill" />
+							<span className="h-3.5 w-16 rounded-mark bg-fill" />
 						</li>
 						<li aria-hidden="true" className="flex h-8 animate-delayed-reveal items-center px-2.5">
-							<span className="h-3.5 w-12 rounded-md bg-fill" />
+							<span className="h-3.5 w-12 rounded-mark bg-fill" />
 						</li>
 					</>
 				) : (

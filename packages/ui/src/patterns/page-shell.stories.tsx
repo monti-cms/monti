@@ -32,7 +32,7 @@ const meta = {
 	parameters: { layout: "fullscreen" },
 	decorators: [
 		(Story) => (
-			<div className="flex h-dvh bg-surface-0">
+			<div className="flex h-dvh bg-frame">
 				<Story />
 			</div>
 		),

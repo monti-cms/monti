@@ -31,7 +31,7 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 				export function View() {
 					return (
 						<div className={cls} style={{ color: "var(--monti-ink)", width: "100%", margin: 0, "--col-w": "240px" }}>
-							<div className="bg-[var(--monti-surface-1)] p-4 text-ink rounded-md" />
+							<div className="bg-[var(--monti-block)] p-4 text-ink text-type-label rounded-control rounded-around-1.5/6.5" />
 							<input type="file" className="hidden" />
 							<Input />
 							<Button>저장</Button>
@@ -41,7 +41,7 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 			`,
 			"packages/admin/src/shared/ui/custom.css": `
 				/* 주석 속 #ff0000 은 무시한다 */
-				.box { color: var(--monti-ink); background: var(--monti-surface-0); }
+				.box { color: var(--monti-ink); background: var(--monti-frame); border-radius: var(--monti-corner-control); font-size: var(--monti-text-label-size); }
 			`,
 		});
 		assert.deepEqual(checkDesignLint(root), []);
@@ -142,6 +142,40 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 		assert.ok(problems.some((p) => p.includes("hover:-mt-1")));
 		assert.ok(problems.some((p) => p.includes("-mx-2")));
 		assert.ok(problems.some((p) => p.includes("-me-2")));
+	});
+
+	it("지운 토큰 이름은 admin · ui 어디에 있어도(상수 · 스토리 · CSS 포함) 차단한다", () => {
+		const root = createFixture({
+			"packages/admin/src/pages/list/old.tsx": `
+				const BOX = "rounded-xl shadow-card bg-surface-1 text-label border-border hover:rounded-s-lg";
+				export const Old = () => <div data-monti-level="2" className="bg-primary-soft bg-status-published-bg" />;
+			`,
+			"packages/ui/src/patterns/old.stories.tsx": `export const S = () => <div className="rounded-4xl shadow-2 text-muted" />;`,
+			"packages/ui/styles/theme.css": `:root { --monti-gray-50: #fff; --monti-radius-lg: 10px; --monti-divider: red; }`,
+		});
+		const problems = checkDesignLint(root).filter((p) => p.includes("지운 토큰"));
+		const names = problems.map((p) => p.match(/지운 토큰 `([^`]+)`/)?.[1]).sort();
+		assert.deepEqual(
+			names,
+			[
+				"--monti-divider",
+				"--monti-gray-50",
+				"--monti-radius-lg",
+				"primary-soft",
+				"bg-surface-1",
+				"border-border",
+				"data-monti-level",
+				"rounded-4xl",
+				"rounded-s-lg",
+				"rounded-xl",
+				"shadow-2",
+				"shadow-card",
+				"status-published-bg",
+				"text-label",
+				"text-muted",
+			].sort(),
+			problems.join("\n"),
+		);
 	});
 
 	it("테스트 · 스토리 · 픽스처 파일은 검사에서 제외한다", () => {

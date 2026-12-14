@@ -81,7 +81,7 @@ export function ListHeader({
 								trigger={
 									<Button variant="secondary" size="md" aria-label={m.list.localeLabel}>
 										<span>{localeName(selectedLocale, selectedLocale)}</span>
-										<span className="text-muted">
+										<span className="text-ink-soft">
 											<Icon icon={ChevronDown} size="sm" />
 										</span>
 									</Button>
@@ -91,7 +91,7 @@ export function ListHeader({
 									<MenuItem key={code} onClick={() => onSelectLocale(code)}>
 										<span className="flex flex-1 items-baseline gap-1.5 pe-4">
 											<span>{localeName(code, code)}</span>
-											<span className="font-mono text-muted text-type-caption">{code.toUpperCase()}</span>
+											<span className="font-mono text-ink-soft text-type-caption">{code.toUpperCase()}</span>
 										</span>
 										<span className="inline-flex w-4 shrink-0 justify-end">
 											{code === selectedLocale ? <Icon icon={Check} size="sm" /> : null}
@@ -111,7 +111,7 @@ export function ListHeader({
 								{ value: "sheet", label: <Icon icon={LayoutGrid} size="sm" />, ariaLabel: m.list.viewSheet },
 							]}
 						/>
-						<Button variant="primary" size="md" onClick={onCreateEntry}>
+						<Button variant="brand" size="md" onClick={onCreateEntry}>
 							<Icon icon={Plus} size="sm" />
 							{m.list.createItem(collectionLabel)}
 						</Button>

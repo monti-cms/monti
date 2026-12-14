@@ -19,20 +19,19 @@ export interface SplitButtonProps {
 }
 
 /**
- * 기본 실행과 다른 방법 메뉴를 한 덩어리로 묶은 주요 버튼(`발행하기 | ∨`).
+ * 기본 실행과 다른 방법 메뉴를 한 덩어리로 묶은 브랜드 버튼(`발행하기 | ∨`).
  */
 export function SplitButton({ children, onClick, menu, menuLabel, size = "lg", disabled }: SplitButtonProps) {
-	const radius = size === "sm" ? "rounded-md" : size === "md" ? "rounded-lg" : "rounded-xl";
 	return (
-		<ButtonGroup className={radius}>
-			<Button variant="primary" size={size} onClick={onClick} disabled={disabled}>
+		<ButtonGroup className="rounded-control">
+			<Button variant="brand" size={size} onClick={onClick} disabled={disabled}>
 				{children}
 			</Button>
 			<ButtonGroupSeparator />
 			<DropdownMenu>
 				<DropdownMenuTrigger
 					disabled={disabled}
-					render={<Button variant="primary" size={size} iconOnly aria-label={menuLabel} />}
+					render={<Button variant="brand" size={size} iconOnly aria-label={menuLabel} />}
 				>
 					<Icon icon={ChevronDown} />
 				</DropdownMenuTrigger>

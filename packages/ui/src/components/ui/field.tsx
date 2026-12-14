@@ -35,7 +35,7 @@ export function Field({ label, help, error, children }: FieldProps) {
 					{error}
 				</FieldPrimitive.Error>
 			) : help ? (
-				<FieldPrimitive.Description data-slot="field-description" className="text-label text-type-caption">
+				<FieldPrimitive.Description data-slot="field-description" className="text-ink-soft text-type-caption">
 					{help}
 				</FieldPrimitive.Description>
 			) : null}

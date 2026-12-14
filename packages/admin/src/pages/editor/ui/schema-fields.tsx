@@ -249,7 +249,7 @@ export function SchemaFields({
 								/>
 							</Field>
 							{chosen && activeBranch ? (
-								<div className="border-border border-s-2 ps-3.5">
+								<div className="border-line border-s-2 ps-3.5">
 									<SchemaFields
 										fields={activeBranch.fields}
 										values={chosen.fields ?? {}}

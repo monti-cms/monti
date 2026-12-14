@@ -30,7 +30,7 @@ export interface FloatingPanelProps {
 }
 
 /**
- * 편집·미디어 화면 옆에 서는 둥근 패널(r24): 속성 패널과 AI 대화 패널이 쓴다.
+ * 편집·미디어 화면 옆에 서는 둥근 패널: 속성 패널(흰 판)과 Monti 창(틀 바탕 · 떠 있는 그림자)이 쓴다.
  */
 export function FloatingPanel({
 	title,
@@ -45,22 +45,20 @@ export function FloatingPanel({
 }: FloatingPanelProps) {
 	const titleId = useId();
 	const hasHeader = title !== undefined || headerActions !== undefined || onClose !== undefined;
-	const frame =
-		surface === "floating"
-			? "rounded-2xl border border-border bg-surface-2 shadow-2"
-			: "rounded-2xl border border-border bg-surface-1 shadow-card";
+	// floating(Monti 창)은 틀 바탕이고, 안쪽 보내기 칸(ChatInput, 바닥 여백 p-3)을 감싸 모서리를 그 칸 + 여백으로 계산한다.
+	const frame = surface === "floating" ? "rounded-around-5.5/6.5 bg-frame shadow-float" : "rounded-block bg-block";
 	return (
 		<section
 			data-slot="floating-panel"
 			data-surface={surface}
-			data-monti-level={surface === "floating" ? "2" : "1"}
+			data-monti-surface={surface === "floating" ? "frame" : "block"}
 			aria-labelledby={title === undefined ? undefined : titleId}
 			className={`flex h-full flex-none flex-col overflow-hidden font-sans text-ink ${frame} ${WIDTH[width]}`}
 		>
 			{hasHeader ? (
 				<div
 					data-slot="floating-panel-header"
-					className="flex h-13 flex-none items-center gap-1 border-divider border-b ps-5 pe-3"
+					className="flex h-13 flex-none items-center gap-1 border-line-soft border-b ps-5 pe-3"
 				>
 					{title === undefined ? (
 						<span className="flex-1" />
@@ -95,7 +93,7 @@ export function FloatingPanel({
 			{footer ? (
 				<div
 					data-slot="floating-panel-footer"
-					className={surface === "floating" ? "flex-none px-3 pt-1 pb-3" : "flex-none border-divider border-t p-3"}
+					className={surface === "floating" ? "flex-none px-3 pt-1 pb-3" : "flex-none border-line-soft border-t p-3"}
 				>
 					{footer}
 				</div>

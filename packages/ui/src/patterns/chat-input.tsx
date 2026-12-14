@@ -8,7 +8,7 @@ import { Icon } from "../foundation.ts";
 
 /** 바깥 고리가 서는 때: 글 칸이나 보내기 · 멈추기 버튼에 키보드 초점이 있을 때. */
 const GROUP_RING =
-	"has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:border-focus has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:bg-surface-1 has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:ring-3 has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:ring-focus/16 dark:has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:ring-focus/24";
+	"has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:border-focus has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:bg-block has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:ring-3 has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:ring-focus/16 dark:has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:ring-focus/24";
 
 /** 칸 안의 둥근 버튼. 고리 대신 바탕으로 초점을 알린다. */
 const GROUP_BUTTON =
@@ -96,7 +96,8 @@ export function ChatInput({
 			<div
 				data-slot="input-group"
 				data-disabled={disabled || undefined}
-				className={`group/input-group relative flex w-full min-w-0 flex-col rounded-2xl border border-transparent bg-fill transition-colors hover:not-has-focus-visible:bg-fill-hover data-disabled:opacity-40 ${GROUP_RING}`}
+				data-monti-surface="block"
+				className={`group/input-group relative flex w-full min-w-0 flex-col rounded-around-2.5/6.5 border border-transparent bg-block transition-colors hover:not-has-focus-visible:bg-fill-hover data-disabled:opacity-40 ${GROUP_RING}`}
 			>
 				{attachments ? (
 					<div
@@ -109,7 +110,7 @@ export function ChatInput({
 				{context ? (
 					<div
 						data-slot="chat-input-context"
-						className="flex min-w-0 items-center gap-1.5 px-4 pt-3 text-muted text-type-caption"
+						className="flex min-w-0 items-center gap-1.5 px-4 pt-3 text-ink-soft text-type-caption"
 					>
 						{typeof context === "string" ? (
 							<>
@@ -130,7 +131,7 @@ export function ChatInput({
 					rows={1}
 					onChange={(event) => change(event.target.value)}
 					onKeyDown={onKeyDown}
-					className="field-sizing-content max-h-48 min-h-11 w-full min-w-0 resize-none bg-transparent px-3.5 pt-3 pb-1 text-ink text-type-body outline-none placeholder:font-normal placeholder:text-muted disabled:cursor-not-allowed"
+					className="field-sizing-content max-h-48 min-h-11 w-full min-w-0 resize-none bg-transparent px-3.5 pt-3 pb-1 text-ink text-type-body outline-none placeholder:font-normal placeholder:text-ink-soft disabled:cursor-not-allowed"
 				/>
 				<div
 					data-slot="input-group-addon"
@@ -157,7 +158,7 @@ export function ChatInput({
 								data-slot="input-group-button"
 								aria-label={stopLabel}
 								onClick={onStop}
-								className={`${GROUP_BUTTON} bg-ink text-surface-1 hover:opacity-85 focus-visible:opacity-85`}
+								className={`${GROUP_BUTTON} bg-ink text-block hover:opacity-85 focus-visible:opacity-85`}
 							>
 								<Square className="size-2.5 fill-current" aria-hidden="true" />
 							</button>

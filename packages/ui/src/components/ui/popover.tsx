@@ -9,7 +9,7 @@ export interface PopoverItemProps extends Omit<ComponentProps<"button">, "classN
 	selected?: boolean;
 }
 
-/** 둥근 사각 팝오버 안에서 쓰는 메뉴형 선택 항목(`rounded-lg`, MenuItem과 동일한 비율). */
+/** 둥근 사각 팝오버 안에서 쓰는 메뉴형 선택 항목(`rounded-control`, MenuItem과 같은 모서리). */
 export function PopoverItem({ selected, type = "button", children, ...props }: PopoverItemProps) {
 	return (
 		<button
@@ -17,7 +17,7 @@ export function PopoverItem({ selected, type = "button", children, ...props }: P
 			data-slot="popover-item"
 			data-selected={selected || undefined}
 			className={cn(
-				"flex h-8.5 w-full cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 text-start font-sans text-ink text-type-menu outline-none transition-colors hover:bg-fill disabled:pointer-events-none disabled:opacity-40 data-[selected]:bg-fill data-[selected]:font-semibold",
+				"flex h-8.5 w-full cursor-pointer select-none items-center gap-2 rounded-control px-2.5 text-start font-sans text-ink text-type-menu outline-none transition-colors hover:bg-fill disabled:pointer-events-none disabled:opacity-40 data-[selected]:bg-fill data-[selected]:font-semibold",
 				focusRing,
 			)}
 			{...props}
@@ -39,7 +39,7 @@ export interface PopoverProps {
 	onOpenChange?: (open: boolean) => void;
 }
 
-/** 입력칸 한두 개로 끝나는 짧은 인라인 편집(링크 넣기 등). 떠 있는 면이라 깊이 단계 2다. Escape나 바깥 클릭으로 닫힌다. */
+/** 입력칸 한두 개로 끝나는 짧은 인라인 편집(링크 넣기 등). 떠 있는 판(popover)이다. Escape나 바깥 클릭으로 닫힌다. */
 export function Popover({ trigger, title, children, align = "start", onOpenChange, ...props }: PopoverProps) {
 	return (
 		<PopoverPrimitive.Root data-slot="popover" {...props} onOpenChange={(open) => onOpenChange?.(open)}>
@@ -48,8 +48,8 @@ export function Popover({ trigger, title, children, align = "start", onOpenChang
 				<PopoverPrimitive.Positioner align={align} sideOffset={6} className="isolate z-50">
 					<PopoverPrimitive.Popup
 						data-slot="popover-content"
-						data-monti-level="2"
-						className="data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 z-50 flex max-h-[min(24rem,var(--available-height))] min-w-60 origin-(--transform-origin) flex-col gap-2 overflow-y-auto rounded-2xl border border-border bg-surface-2 p-3 font-sans text-ink text-type-body shadow-2 outline-hidden duration-100 ease-out data-closed:animate-out data-open:animate-in motion-reduce:animate-none"
+						data-monti-surface="popover"
+						className="data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 z-50 flex max-h-[min(24rem,var(--available-height))] min-w-60 origin-(--transform-origin) flex-col gap-2 overflow-y-auto rounded-around-3 bg-popover p-3 font-sans text-ink text-type-body shadow-float outline-hidden duration-100 ease-out data-closed:animate-out data-open:animate-in motion-reduce:animate-none"
 					>
 						{title ? (
 							<PopoverPrimitive.Title data-slot="popover-title" className="font-semibold text-type-body">

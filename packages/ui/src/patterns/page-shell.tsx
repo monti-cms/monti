@@ -10,15 +10,15 @@ export interface WorkspaceShellProps {
 }
 
 /**
- * 어드민 최상위 틀: 따뜻한 로즈-페이퍼 / 웜 다크 바탕 위에 [주 작업 영역]이 서고,
+ * 어드민 최상위 틀: 회색 틀(frame) 바탕 위에 [주 작업 영역]이 서고,
  * 열려 있을 때 오른쪽 아래에 Monti AI 플로팅 채팅 창이 뜬다.
  */
 export function WorkspaceShell({ children, aiPanel }: WorkspaceShellProps) {
 	return (
 		<div
 			data-slot="workspace-shell"
-			data-monti-level="0"
-			className="relative flex h-dvh min-h-0 overflow-hidden bg-surface-0 font-sans text-ink"
+			data-monti-surface="frame"
+			className="relative flex h-dvh min-h-0 overflow-hidden bg-frame font-sans text-ink"
 		>
 			<div data-slot="workspace-main" className="flex min-w-0 flex-1 flex-col overflow-hidden">
 				{children}
@@ -40,7 +40,7 @@ export interface PageShellProps {
 	sidebar?: ReactNode;
 	/** 본문 폭. 목록·미디어·휴지통은 `"full"`, 설정·도구는 `"content"`(좌측 정렬 최대 640px). */
 	width?: "full" | "content";
-	/** 메인 카드 아래 L0 유틸 바(Monti AI 런처 · 상태 등). 카드 안쪽과 겹치지 않는다. */
+	/** 흰 판 아래 틀 위 유틸 바(Monti AI 런처 · 상태 등). 카드 안쪽과 겹치지 않는다. */
 	bottomBar?: ReactNode;
 	/** 맨 위 PageHeader. */
 	header?: ReactNode;
@@ -60,8 +60,8 @@ export interface PageShellProps {
 
 /**
  * 목록 · 미디어 · 휴지통 · 도구 · 설정 화면의 공통 뼈대.
- * 따뜻한 `surface-0` 바탕 위에 `rounded-4xl`(24px) L1 흰 카드가 `shadow-card`와 함께 뜨고,
- * 아래 L0 유틸 바(`bottomBar`)에 Monti AI 런처와 보조 상태를 둔다.
+ * 회색 틀(`frame`) 바탕 위에 `rounded-block` 흰 판(`block`)이 그림자 없이 서고,
+ * 아래 틀 위 유틸 바(`bottomBar`)에 Monti AI 런처와 보조 상태를 둔다.
  */
 export function PageShell({
 	sidebar,
@@ -88,8 +88,8 @@ export function PageShell({
 				<div className="relative flex min-h-0 min-w-0 flex-1 gap-2">
 					<main
 						data-slot="page-shell-main"
-						data-monti-level="1"
-						className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface-1 shadow-card"
+						data-monti-surface="block"
+						className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-block bg-block"
 					>
 						<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
 							<ScrollArea layout="page">
@@ -123,11 +123,7 @@ export function PageShell({
 							) : null}
 						</div>
 						{footer ? (
-							<div
-								data-slot="page-shell-footer"
-								data-monti-surface="subtle"
-								className="flex-none border-border border-t bg-surface-subtle ps-6 pe-4"
-							>
+							<div data-slot="page-shell-footer" className="flex-none border-line-soft border-t ps-6 pe-4">
 								{footer}
 							</div>
 						) : null}
@@ -172,10 +168,13 @@ export function HeaderCrumbButton({
 			data-slot="header-crumb-button"
 			data-variant={variant}
 			className={cn(
-				"inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center rounded-lg text-type-title outline-none transition-colors",
+				"inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center rounded-control text-type-title outline-none transition-colors",
 				variant === "title"
-					? "gap-1 px-0 font-bold text-ink hover:text-label"
-					: cn("min-w-6 font-semibold text-muted hover:text-ink", flushStart ? "ps-0 pe-1.5" : "px-1.5 hover:bg-hover"),
+					? "gap-1 px-0 font-bold text-ink hover:text-ink-soft"
+					: cn(
+							"min-w-6 font-semibold text-ink-soft hover:text-ink",
+							flushStart ? "ps-0 pe-1.5" : "px-1.5 hover:bg-hover",
+						),
 				focusRing,
 			)}
 			{...props}
@@ -218,7 +217,7 @@ export function PageHeader({ beforeTitle, title, meta, leading, actions, trailin
 					{meta === undefined ? null : (
 						<span
 							data-slot="page-header-meta"
-							className="shrink-0 font-medium text-muted text-type-heading tabular-nums"
+							className="shrink-0 font-medium text-ink-soft text-type-heading tabular-nums"
 						>
 							{meta}
 						</span>
@@ -233,7 +232,7 @@ export function PageHeader({ beforeTitle, title, meta, leading, actions, trailin
 			{actions || trailing ? (
 				<div data-slot="page-header-actions" className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
 					{actions}
-					{actions && trailing ? <span aria-hidden="true" className="mx-1 h-5 w-px flex-none bg-border" /> : null}
+					{actions && trailing ? <span aria-hidden="true" className="mx-1 h-5 w-px flex-none bg-line" /> : null}
 					{trailing}
 				</div>
 			) : null}
@@ -253,7 +252,7 @@ export function PageFooter({ start, end }: PageFooterProps) {
 	return (
 		<footer
 			data-slot="page-footer"
-			className="flex flex-wrap items-center justify-between gap-4 py-1.5 text-label text-type-label"
+			className="flex flex-wrap items-center justify-between gap-4 py-1.5 text-ink-soft text-type-label"
 		>
 			<div data-slot="page-footer-start" className="flex flex-wrap items-center gap-3 tabular-nums">
 				{start}

@@ -1,7 +1,7 @@
 import { type ComponentProps, type DragEvent, type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
 
-// shadcn/ui(base-nova) table. 브랜드 시안(list-brand.html)의 얇은 행 구분선 · 호버 채움 · 블러시 선택 행.
+// shadcn/ui(base-nova) table. 얇은 행 구분선 · 줄무늬 · 호버 채움 · 고른 줄 채움(row-* 토큰).
 // `layout="fixed"`와 `TableHead`의 `widthPercent` · `onResize` · `reorderable`로 전체 폭 100%를 유지한 채 인접 열 폭과 열 순서를 조절한다.
 
 type Locked<T extends keyof React.JSX.IntrinsicElements> = Omit<ComponentProps<T>, "className" | "style">;
@@ -35,7 +35,7 @@ export function TableHeader(props: Locked<"thead">) {
 	return (
 		<thead
 			data-slot="table-header"
-			className="sticky top-0 z-10 bg-surface-1 [&_th]:border-border [&_th]:border-b [&_th]:bg-surface-1"
+			className="sticky top-0 z-10 bg-block [&_th]:border-line [&_th]:border-b [&_th]:bg-block"
 			{...props}
 		/>
 	);
@@ -45,7 +45,7 @@ export function TableBody(props: Locked<"tbody">) {
 	return (
 		<tbody
 			data-slot="table-body"
-			className="transition-opacity duration-150 aria-busy:opacity-60 [&>tr:not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):hover>td]:bg-hover [&>tr[data-drop-target]>td]:border-primary-soft-line [&>tr[data-drop-target]>td]:bg-primary-soft [&>tr[data-popup-open]>td]:bg-hover [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:border-primary-soft-line [&>tr[data-state=selected]>td]:bg-primary-soft"
+			className="transition-opacity duration-150 aria-busy:opacity-60 [&>tr:not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):hover>td]:bg-row-hover [&>tr:nth-child(even):not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):not(:hover)>td]:bg-row-stripe [&>tr[data-drop-target]>td]:border-row-selected [&>tr[data-drop-target]>td]:bg-row-selected [&>tr[data-popup-open]>td]:bg-row-hover [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:border-row-selected [&>tr[data-state=selected]>td]:bg-row-selected"
 			{...props}
 		/>
 	);
@@ -55,14 +55,14 @@ export function TableFooter(props: Locked<"tfoot">) {
 	return (
 		<tfoot
 			data-slot="table-footer"
-			className="border-border border-t bg-surface-1 font-medium [&>tr]:last:border-b-0"
+			className="border-line border-t bg-block font-medium [&>tr]:last:border-b-0"
 			{...props}
 		/>
 	);
 }
 
 export interface TableRowProps extends Locked<"tr"> {
-	/** 고른 줄. `data-state="selected"`를 달고 primary-soft 채움을 깐다. */
+	/** 고른 줄. `data-state="selected"`를 달고 row-selected 채움을 깐다. */
 	selected?: boolean;
 	/** 드래그한 항목을 내려놓을 수 있는 대상 줄 강조. */
 	dropTarget?: boolean;
@@ -72,7 +72,7 @@ export interface TableRowProps extends Locked<"tr"> {
 	interactive?: boolean;
 }
 
-/** 표의 한 줄. 얇은 구분선과 호버 · 선택(블러시) 채움으로 구분한다. */
+/** 표의 한 줄. 얇은 구분선과 줄무늬 · 호버 · 고른 줄 채움으로 구분한다. */
 export function TableRow({ selected, dropTarget, dragging, interactive, ...props }: TableRowProps) {
 	return (
 		<tr
@@ -81,7 +81,7 @@ export function TableRow({ selected, dropTarget, dragging, interactive, ...props
 			data-drop-target={dropTarget || undefined}
 			data-dragging={dragging || undefined}
 			className={cn(
-				"group/row data-[dragging]:opacity-40 [&[data-drop-target]>td]:bg-primary-soft",
+				"group/row data-[dragging]:opacity-40 [&[data-drop-target]>td]:bg-row-selected",
 				interactive && "cursor-pointer",
 			)}
 			{...props}
@@ -225,7 +225,7 @@ export function TableHead({
 			className={cn(
 				cell({ align, compact, grow }),
 				interactive && "px-1 first:ps-1 last:pe-1",
-				"relative h-9 font-semibold text-muted text-type-caption",
+				"relative h-9 font-semibold text-ink-soft text-type-caption",
 				reorderable && "cursor-grab select-none active:cursor-grabbing",
 				dragging && "opacity-50",
 				"data-[drop=start]:before:pointer-events-none data-[drop=start]:before:absolute data-[drop=start]:before:inset-y-1.5 data-[drop=start]:before:start-0 data-[drop=start]:before:w-0.5 data-[drop=start]:before:rounded-full data-[drop=start]:before:bg-primary",
@@ -265,7 +265,7 @@ export function TableHead({
 				>
 					<span
 						aria-hidden="true"
-						className="h-4 w-0.5 rounded-full bg-transparent transition-colors group-hover/resize:bg-control-ring group-focus-visible/resize:bg-primary group-data-[resizing]/resize:h-6 group-data-[resizing]/resize:bg-primary"
+						className="h-4 w-0.5 rounded-full bg-transparent transition-colors group-hover/resize:bg-line-strong group-focus-visible/resize:bg-primary group-data-[resizing]/resize:h-6 group-data-[resizing]/resize:bg-primary"
 					/>
 				</button>
 			) : null}
@@ -281,7 +281,7 @@ export function TableCell({ align, compact, grow, ...props }: TableCellProps) {
 			data-slot="table-cell"
 			className={cn(
 				cell({ align, compact, grow }),
-				"h-10 border-divider border-b transition-colors first:rounded-s-lg last:rounded-e-lg",
+				"h-10 border-line-soft border-b transition-colors first:rounded-s-control last:rounded-e-control",
 				!compact && "in-data-[layout=fixed]:truncate",
 				grow && "truncate",
 			)}
@@ -291,5 +291,5 @@ export function TableCell({ align, compact, grow, ...props }: TableCellProps) {
 }
 
 export function TableCaption(props: Locked<"caption">) {
-	return <caption data-slot="table-caption" className="mt-4 text-muted text-type-caption" {...props} />;
+	return <caption data-slot="table-caption" className="mt-4 text-ink-soft text-type-caption" {...props} />;
 }

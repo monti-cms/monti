@@ -24,7 +24,7 @@ const meta = {
 	},
 	decorators: [
 		(Story) => (
-			<div className="w-96 bg-surface-1 p-4">
+			<div className="w-96 bg-frame p-4">
 				<Story />
 			</div>
 		),
@@ -49,7 +49,7 @@ export const Thread: Story = {
 	name: "대화 칸",
 	decorators: [
 		(Story) => (
-			<div className="flex h-120 w-96 flex-col overflow-hidden rounded-2xl border border-border bg-surface-1">
+			<div className="flex h-120 w-96 flex-col overflow-hidden rounded-block bg-frame">
 				<Story />
 			</div>
 		),

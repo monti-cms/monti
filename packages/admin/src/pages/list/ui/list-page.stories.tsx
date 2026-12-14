@@ -176,18 +176,18 @@ function ListStoryHarness({
 				<AdminClientProvider client={client ?? fallbackClient}>
 					<div className="flex h-screen flex-col">
 						{allowSwitchCollection ? (
-							<div className="flex items-center gap-2 border-divider border-b bg-surface-1 px-4 py-2">
+							<div className="flex items-center gap-2 border-line-soft border-b bg-block px-4 py-2">
 								<button
 									type="button"
 									onClick={() => setActiveCollection("posts")}
-									className="rounded-md px-2 py-1 text-ink text-type-caption hover:bg-hover"
+									className="rounded-control px-2 py-1 text-ink text-type-caption hover:bg-hover"
 								>
 									컬렉션:글
 								</button>
 								<button
 									type="button"
 									onClick={() => setActiveCollection("tags")}
-									className="rounded-md px-2 py-1 text-ink text-type-caption hover:bg-hover"
+									className="rounded-control px-2 py-1 text-ink text-type-caption hover:bg-hover"
 								>
 									컬렉션:태그
 								</button>

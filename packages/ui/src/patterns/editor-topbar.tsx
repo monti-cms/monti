@@ -23,7 +23,7 @@ export function EditorTopbar({ beforeBack, onBack, backLabel = "글 목록", tit
 	return (
 		<header
 			data-slot="editor-topbar"
-			className="flex h-13 flex-none items-center gap-2.5 bg-surface-1 px-4 font-sans text-ink"
+			className="flex h-13 flex-none items-center gap-2.5 bg-block px-4 font-sans text-ink"
 		>
 			{beforeBack}
 			{onBack ? (

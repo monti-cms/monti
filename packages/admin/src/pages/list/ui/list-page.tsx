@@ -270,7 +270,7 @@ export function ListPage({
 			{data.isLoading ? (
 				<output
 					data-slot="list-loading"
-					className="flex animate-delayed-reveal items-center justify-center py-20 text-label text-type-menu"
+					className="flex animate-delayed-reveal items-center justify-center py-20 text-ink-soft text-type-menu"
 				>
 					{m.list.loading}
 				</output>
@@ -295,7 +295,7 @@ export function ListPage({
 								title={m.list.empty.title}
 								description={m.list.empty.description}
 								action={
-									<Button variant="primary" size="lg" onClick={() => handleCreateEntry()}>
+									<Button variant="brand" size="lg" onClick={() => handleCreateEntry()}>
 										{m.list.createItem(data.collectionLabel)}
 									</Button>
 								}

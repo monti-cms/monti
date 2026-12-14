@@ -1,6 +1,7 @@
 /*
  * Monti 디자인 시스템 테마 단일 원본 (Tailwind v4).
  * 사이트는 :root나 .dark에서 --monti-* 변수를 덮어쓸 수 있다(기본값은 :where()라 명시도 0).
+ * 층: 원본 색 줄(sand · navy) → 쓰임새 이름(frame · ink · line …) → 부품 전용(row-*). 부품은 쓰임새 이름만 쓴다.
  */
 
 @import "tailwindcss";
@@ -18,63 +19,58 @@
 	--shadow-*: initial;
 	--font-serif: initial;
 
-	/* 색상 */
+	/* 색상: 바탕 */
 	--color-transparent: transparent;
 	--color-current: currentcolor;
-	--color-surface-0: var(--monti-surface-0);
-	--color-surface-1: var(--monti-surface-1);
-	--color-surface-2: var(--monti-surface-2);
-	--color-surface-subtle: var(--monti-surface-subtle);
-	--color-border: var(--monti-border);
-	--color-divider: var(--monti-divider);
+	--color-frame: var(--monti-frame);
+	--color-block: var(--monti-block);
+	--color-popover: var(--monti-popover);
+	/* 색상: 글자 (읽는 글자는 ink · ink-soft 둘뿐) */
 	--color-ink: var(--monti-ink);
-	--color-label: var(--monti-label);
-	--color-muted: var(--monti-muted);
+	--color-ink-soft: var(--monti-ink-soft);
+	/* 색상: 선 */
+	--color-line: var(--monti-line);
+	--color-line-soft: var(--monti-line-soft);
+	--color-line-strong: var(--monti-line-strong);
+	/* 색상: 상태 · 칸 (칸 색은 아래 data-monti-surface가 놓인 바탕에 맞춘다) */
+	--color-selected: var(--monti-selected);
+	--color-fill: var(--monti-fill);
 	--color-hover: var(--monti-hover);
+	--color-fill-hover: var(--monti-fill-hover);
+	/* 색상: 표 전용 */
+	--color-row-stripe: var(--monti-row-stripe);
+	--color-row-hover: var(--monti-row-hover);
+	--color-row-selected: var(--monti-row-selected);
+	/* 색상: 강조 */
 	--color-primary: var(--monti-primary);
 	--color-primary-hover: var(--monti-primary-hover);
 	--color-on-primary: var(--monti-on-primary);
+	--color-focus: var(--monti-focus);
+	--color-brand: var(--monti-brand);
+	--color-brand-hover: var(--monti-brand-hover);
+	--color-on-brand: var(--monti-on-brand);
+	--color-brand-tip: var(--monti-brand-tip);
+	--color-ai-text: var(--monti-ai-text);
+	--color-thumb: var(--monti-thumb);
+	/* 색상: 위험 · 발행 상태 */
 	--color-danger: var(--monti-danger);
 	--color-danger-hover: var(--monti-danger-hover);
 	--color-danger-soft: var(--monti-danger-soft);
-	--color-control-ring: var(--monti-control-ring);
-	--color-thumb: var(--monti-thumb);
 	--color-status-dot-changed: var(--monti-status-dot-changed);
 	--color-status-published: var(--monti-status-published);
-	--color-status-published-bg: var(--monti-status-published-bg);
 	--color-status-changed: var(--monti-status-changed);
-	--color-status-changed-bg: var(--monti-status-changed-bg);
-	--color-brand-eye: var(--monti-brand-eye);
-	--color-brand-eye-hover: var(--monti-brand-eye-hover);
-	--color-brand-tip: var(--monti-brand-tip);
-	--color-segment-active: var(--monti-segment-active);
-	--color-ai-text: var(--monti-ai-text);
-	--color-focus: var(--monti-focus);
-	--color-primary-soft: var(--monti-primary-soft);
-	--color-primary-soft-line: var(--monti-primary-soft-line);
-	--color-primary-soft-ink: var(--monti-primary-soft-ink);
-	--color-fill: var(--monti-fill);
-	--color-fill-hover: var(--monti-fill-hover);
 	--color-overlay: var(--monti-overlay);
 
-	/* 모서리 */
-	--radius-xs: var(--monti-radius-xs);
-	--radius-sm: var(--monti-radius-sm);
-	--radius-md: var(--monti-radius-md);
-	--radius-lg: var(--monti-radius-lg);
-	--radius-xl: var(--monti-radius-xl);
-	--radius-2xl: var(--monti-radius-2xl);
-	--radius-3xl: var(--monti-radius-3xl);
-	--radius-4xl: var(--monti-radius-4xl);
-	--radius-full: var(--monti-radius-full);
+	/* 모서리: 손으로 정한 값은 mark · control · block 셋뿐이다. 감싸는 면은 아래 rounded-around-* · rounded-inside-*로 계산한다. */
+	--radius-mark: var(--monti-corner-mark);
+	--radius-control: var(--monti-corner-control);
+	--radius-block: var(--monti-corner-block);
+	--radius-full: 9999px;
 
-	/* 그림자 */
-	--shadow-1: var(--monti-shadow-1);
-	--shadow-2: var(--monti-shadow-2);
-	--shadow-card: var(--monti-shadow-card);
+	/* 그림자: 떠 있는 면 하나뿐이다(메뉴 · 팝오버 · 알림 · Monti 창 · 본문 제안 창). */
 	--shadow-float: var(--monti-shadow-float);
 
-	/* 글꼴 · Monti 글자 단계 (색상 토큰 --color-label과 겹치지 않게 type-* 접두사를 쓴다) */
+	/* 글꼴 · Monti 글자 단계 (text-* 색 유틸리티와 겹치지 않게 type-* 접두사를 쓴다) */
 	--font-sans: var(--monti-font-sans);
 	--font-mono: var(--monti-font-mono);
 	--text-type-title: var(--monti-text-title-size);
@@ -117,11 +113,21 @@
 
 @layer base {
 	* {
-		@apply border-border;
+		@apply border-line;
+	}
+
+	/* 모든 둥근 모서리는 iPhone 곡선이다. button은 `all: unset` 같은 초기화가 지우므로 따로 적는다. */
+	*,
+	::before,
+	::after,
+	button {
+		/* biome-ignore lint/correctness/noUnknownProperty: corner-shape는 Biome가 아직 모르는 새 CSS 속성이다. */
+		/* biome-ignore lint/correctness/noUnknownFunction: superellipse()는 corner-shape의 값이다. */
+		corner-shape: superellipse(1.6);
 	}
 
 	body {
-		@apply bg-surface-0 font-sans text-ink antialiased;
+		@apply bg-frame font-sans text-ink antialiased;
 		/* 시안은 화면 전체 글자 사이를 -0.01em 좁힌다. 글자 단계마다 같은 값을 다시 준다. */
 		letter-spacing: var(--monti-tracking-snug);
 	}
@@ -129,16 +135,14 @@
 
 /* 원본 치수 · 글꼴 */
 :where(:root) {
-	/* 모서리: 안쪽 모서리 + 둘 사이 여백 = 바깥 모서리. 높이 24 · 28 · 32 · 40px 컨트롤은 6 · 8 · 10 · 12px. */
-	--monti-radius-4: 4px;
-	--monti-radius-6: 6px;
-	--monti-radius-8: 8px;
-	--monti-radius-10: 10px;
-	--monti-radius-12: 12px;
-	--monti-radius-16: 16px;
-	--monti-radius-20: 20px;
-	--monti-radius-24: 24px;
-	--monti-radius-full: 9999px;
+	/*
+	 * 모서리. 곡선(superellipse)은 같은 반지름의 둥근 모서리보다 작아 보여 control · block에 1.4배를 곱한다.
+	 * 곡선을 못 그리는 브라우저는 아래 @supports가 배율을 1로 되돌려 같은 식으로 계산한다. mark는 곱하지 않는다.
+	 */
+	--monti-corner-scale: 1.4;
+	--monti-corner-mark: 5px;
+	--monti-corner-control: calc(8px * var(--monti-corner-scale));
+	--monti-corner-block: calc(14px * var(--monti-corner-scale));
 	/* 체크칸 · 라디오의 테두리 굵기 */
 	--monti-stroke-control: 1.5px;
 	--monti-font-family-sans:
@@ -169,42 +173,41 @@
 	--monti-tracking-tight: -0.02em;
 }
 
-/* 원본 팔레트 — 브랜드 시안에서 실제로 쓴 색을 단계로 모았다. 의미 토큰은 이 이름만 가리킨다. */
+/* biome-ignore lint/correctness/noUnknownProperty: corner-shape는 Biome가 아직 모르는 새 CSS 속성이다. */
+/* biome-ignore lint/correctness/noUnknownFunction: superellipse()는 corner-shape의 값이다. */
+@supports not (corner-shape: superellipse(1.6)) {
+	:where(:root) {
+		--monti-corner-scale: 1;
+	}
+}
+
+/* 원본 색 줄. 밝게와 어둡게가 같은 줄을 나눠 쓰고, 쓰임새 이름은 이 이름만 가리킨다. */
 :where(:root) {
-	/* 따뜻한 회색: 숫자가 클수록 어둡다. 밝게와 어둡게가 같은 줄을 나눠 쓴다. */
-	--monti-gray-0: #ffffff;
-	--monti-gray-25: #fbf8f7;
-	--monti-gray-50: #f6f2f1;
-	--monti-gray-75: #f3eeed;
-	--monti-gray-100: #ede8e7;
-	--monti-gray-150: #e9e4e3;
-	--monti-gray-200: #e6e0df;
-	--monti-gray-300: #c9c5c4;
-	--monti-gray-400: #bcb5b5;
-	--monti-gray-500: #958c8b;
-	--monti-gray-550: #8b8281;
-	--monti-gray-600: #695d5c;
-	--monti-gray-700: #4a4341;
-	--monti-gray-750: #413c3b;
-	--monti-gray-775: #3a3433;
-	--monti-gray-800: #35302f;
-	--monti-gray-825: #2d2727;
-	--monti-gray-850: #282322;
-	--monti-gray-900: #221e1d;
-	--monti-gray-925: #1e1a19;
-	--monti-gray-950: #191515;
-	/* 분홍 기운 회색: 선택한 줄 */
-	--monti-rose-50: #fff1f1;
-	--monti-rose-100: #fbe1e0;
-	--monti-rose-800: #433736;
-	--monti-rose-850: #342a29;
-	/* 주홍: 브랜드와 주 동작 (다크에서는 채도를 낮춘 톤다운 버밀리온으로 번짐을 줄인다) */
-	--monti-red-300: #ff8a7f;
-	--monti-red-400: #f53836;
-	--monti-red-450: #d94b48;
-	--monti-red-500: #e42226;
-	--monti-red-550: #c93d3b;
-	--monti-red-600: #cc1d21;
+	/* sand(색상 85): 밝은 화면의 바탕들. 숫자가 클수록 어둡다. */
+	--monti-sand-0: oklch(1 0 0);
+	--monti-sand-50: oklch(0.979 0.003 85);
+	--monti-sand-100: oklch(0.96 0.005 85);
+	--monti-sand-200: oklch(0.932 0.007 85);
+	--monti-sand-300: oklch(0.913 0.007 85);
+	--monti-sand-400: oklch(0.898 0.009 85);
+	/* navy(색상 286): 어두운 화면의 바탕들과 두 화면의 글자. 숫자가 클수록 어둡다. */
+	--monti-navy-50: oklch(0.943 0.008 286);
+	--monti-navy-300: oklch(0.737 0.02 286);
+	--monti-navy-400: oklch(0.645 0.014 286);
+	--monti-navy-600: oklch(0.481 0.014 286);
+	--monti-navy-700: oklch(0.4 0.032 286);
+	--monti-navy-725: oklch(0.376 0.032 286);
+	--monti-navy-750: oklch(0.352 0.028 286);
+	--monti-navy-775: oklch(0.325 0.029 286);
+	--monti-navy-800: oklch(0.289 0.027 286);
+	--monti-navy-850: oklch(0.262 0.022 286);
+	--monti-navy-900: oklch(0.241 0.019 286);
+	/* 빨강: 브랜드(새 글 · 발행하기 · 마스코트)와 AI가 쓴 글자 */
+	--monti-red-300: oklch(0.759 0.144 27);
+	--monti-red-450: oklch(0.609 0.179 25);
+	--monti-red-500: oklch(0.589 0.224 27);
+	--monti-red-550: oklch(0.565 0.177 26);
+	--monti-red-600: oklch(0.542 0.206 27);
 	/* 벽돌색: 위험 */
 	--monti-brick-50: #fdecea;
 	--monti-brick-100: #f9dcd8;
@@ -214,31 +217,17 @@
 	--monti-brick-900: #4a221d;
 	--monti-brick-950: #3d1d19;
 	/* 초록: 발행됨 */
-	--monti-green-100: #dcf3e2;
 	--monti-green-400: #4ade80;
 	--monti-green-700: #15803d;
-	--monti-green-950: #153324;
 	/* 주황: 바뀜 */
-	--monti-orange-100: #ffe8d5;
 	--monti-orange-400: #fb923c;
 	--monti-orange-500: #f97316;
 	--monti-orange-700: #c2410c;
-	--monti-orange-950: #3a2314;
-	/* 남색: 마스코트 연필 끝 */
-	--monti-slate-900: #22232b;
 }
 
-/* 의미 토큰 — 밝게. 색은 위 팔레트만 가리킨다. */
+/* 쓰임새 이름 — 밝게. 색은 위 원본 색 줄만 가리킨다. */
 :where(:root) {
 	color-scheme: light;
-	--monti-radius-xs: var(--monti-radius-4);
-	--monti-radius-sm: var(--monti-radius-6);
-	--monti-radius-md: var(--monti-radius-8);
-	--monti-radius-lg: var(--monti-radius-10);
-	--monti-radius-xl: var(--monti-radius-12);
-	--monti-radius-2xl: var(--monti-radius-16);
-	--monti-radius-3xl: var(--monti-radius-20);
-	--monti-radius-4xl: var(--monti-radius-24);
 	--monti-font-sans: var(--monti-font-family-sans);
 	--monti-font-mono: var(--monti-font-family-mono);
 	/* 화면 글자 단계: 이름은 쓰임새, 값은 위 원본 단계 */
@@ -291,154 +280,181 @@
 	--monti-text-prose-h3-line: var(--monti-font-line-28);
 	--monti-text-prose-h3-weight: var(--monti-font-weight-700);
 
-	--monti-surface-0: var(--monti-gray-50);
-	--monti-surface-1: var(--monti-gray-0);
-	--monti-surface-2: var(--monti-gray-0);
-	--monti-surface-subtle: var(--monti-gray-25);
-	--monti-border: var(--monti-gray-150);
-	--monti-divider: var(--monti-gray-75);
-	--monti-ink: var(--monti-gray-900);
-	--monti-label: var(--monti-gray-600);
-	--monti-muted: var(--monti-gray-550);
-	--monti-hover: var(--monti-gray-100);
-	--monti-fill: var(--monti-gray-100);
-	--monti-fill-hover: var(--monti-gray-200);
-	--monti-segment-active: var(--monti-gray-0);
-	--monti-control-ring: var(--monti-gray-300);
-	--monti-thumb: var(--monti-gray-0);
-	--monti-primary: var(--monti-red-500);
-	--monti-primary-hover: var(--monti-red-600);
-	--monti-on-primary: var(--monti-gray-0);
-	--monti-primary-soft: var(--monti-rose-50);
-	--monti-primary-soft-line: var(--monti-rose-100);
-	--monti-primary-soft-ink: var(--monti-red-500);
-	--monti-focus: var(--monti-red-500);
+	/* 바탕 */
+	--monti-frame: var(--monti-sand-100);
+	--monti-block: var(--monti-sand-0);
+	--monti-popover: var(--monti-sand-0);
+	--monti-inverse: var(--monti-navy-850);
+	/* 글자 */
+	--monti-ink: var(--monti-navy-850);
+	--monti-ink-soft: var(--monti-navy-600);
+	/* 선 (line-strong은 체크칸 테두리 같은 글자 아닌 것에만) */
+	--monti-line: var(--monti-sand-200);
+	--monti-line-soft: var(--monti-sand-200);
+	--monti-line-strong: var(--monti-navy-400);
+	/* 고른 것 (사이드바 메뉴, 눌린 토글) */
+	--monti-selected: var(--monti-sand-300);
+	/* 칸: 틀(frame) 위. 흰 판 · 떠 있는 판 위는 아래 data-monti-surface가 바꾼다. */
+	--monti-fill: var(--monti-sand-200);
+	--monti-hover: var(--monti-sand-200);
+	--monti-fill-hover: var(--monti-sand-400);
+	/* 표 */
+	--monti-row-stripe: var(--monti-sand-50);
+	--monti-row-hover: var(--monti-sand-200);
+	--monti-row-selected: oklch(0.955 0.032 85);
+	/* 강조 */
+	--monti-primary: var(--monti-navy-850);
+	--monti-primary-hover: var(--monti-navy-775);
+	--monti-on-primary: var(--monti-sand-0);
+	--monti-focus: var(--monti-navy-850);
+	--monti-brand: var(--monti-red-500);
+	--monti-brand-hover: var(--monti-red-600);
+	--monti-on-brand: var(--monti-sand-0);
+	--monti-brand-tip: var(--monti-navy-850);
 	--monti-ai-text: var(--monti-red-600);
+	--monti-thumb: var(--monti-sand-0);
+	/* 위험 · 발행 상태 */
 	--monti-danger: var(--monti-brick-600);
 	--monti-danger-soft: var(--monti-brick-50);
 	--monti-danger-hover: var(--monti-brick-100);
 	--monti-status-published: var(--monti-green-700);
-	--monti-status-published-bg: var(--monti-green-100);
 	--monti-status-changed: var(--monti-orange-700);
-	--monti-status-changed-bg: var(--monti-orange-100);
 	--monti-status-dot-changed: var(--monti-orange-500);
-	--monti-brand-eye: var(--monti-red-400);
-	--monti-brand-eye-hover: var(--monti-red-500);
-	--monti-brand-tip: var(--monti-slate-900);
-	--monti-shadow-1: 0 1px 2px rgba(80, 30, 30, 0.06);
-	--monti-shadow-2: 0 4px 10px rgba(80, 30, 30, 0.06), 0 24px 48px -12px rgba(80, 30, 30, 0.22);
-	--monti-shadow-card: 0 2px 6px rgba(80, 30, 30, 0.04), 0 18px 40px -12px rgba(80, 30, 30, 0.1);
-	--monti-shadow-float: 0 12px 32px -8px rgba(30, 25, 24, 0.4);
-	--monti-overlay: rgba(45, 27, 25, 0.3);
-	--monti-mascot-ground: radial-gradient(closest-side, rgba(80, 30, 30, 0.12), transparent);
-	--monti-scrollbar: rgba(45, 27, 25, 0.2);
-	--monti-scrollbar-hover: rgba(45, 27, 25, 0.38);
+	/* 떠 있는 면: 1px 윤곽 + 세 겹 그림자 */
+	--monti-shadow-float:
+		0 0 0 1px rgba(34, 35, 43, 0.08), 0 1px 2px rgba(34, 35, 43, 0.04), 0 8px 16px -4px rgba(34, 35, 43, 0.07),
+		0 24px 48px -12px rgba(34, 35, 43, 0.12);
+	--monti-overlay: rgba(34, 35, 43, 0.3);
+	--monti-mascot-ground: radial-gradient(closest-side, rgba(34, 35, 43, 0.12), transparent);
+	--monti-scrollbar: rgba(34, 35, 43, 0.2);
+	--monti-scrollbar-hover: rgba(34, 35, 43, 0.38);
 }
 
-/* 밝게: 흰 카드(L1)와 떠 있는 판(L2) 안의 입력칸 · 버튼은 한 단계 옅은 회색 */
-:where(:root) [data-monti-level="1"],
-:where(:root) [data-monti-level="2"] {
-	--monti-hover: var(--monti-gray-25);
-	--monti-fill: var(--monti-gray-75);
-	--monti-fill-hover: var(--monti-gray-100);
+/* 밝게: 흰 판(block)과 떠 있는 판(popover) 위의 칸 */
+:where(:root) [data-monti-surface="block"],
+:where(:root) [data-monti-surface="popover"] {
+	--monti-fill: var(--monti-sand-100);
+	--monti-hover: var(--monti-sand-200);
+	--monti-fill-hover: var(--monti-sand-200);
 }
 
-/* 밝게: 카드 안 보조면(surface-subtle = gray-25) 위 버튼 hover가 배경과 겹치지 않게 한 단계 진하게 올린다 */
-:where(:root) [data-monti-surface="subtle"] {
-	--monti-hover: var(--monti-gray-75);
+/* 밝게: 흰 판 안에 다시 놓인 틀(Monti 창 · 본문 제안 창) */
+:where(:root) [data-monti-surface="frame"] {
+	--monti-fill: var(--monti-sand-200);
+	--monti-hover: var(--monti-sand-200);
+	--monti-fill-hover: var(--monti-sand-400);
 }
 
 :where(.dark, [data-theme="dark"]) {
 	color-scheme: dark;
-	--monti-surface-0: var(--monti-gray-950);
-	--monti-surface-1: var(--monti-gray-900);
-	--monti-surface-2: var(--monti-gray-825);
-	--monti-surface-subtle: var(--monti-gray-925);
-	--monti-border: var(--monti-gray-775);
-	--monti-divider: var(--monti-gray-825);
-	--monti-ink: var(--monti-gray-100);
-	--monti-label: var(--monti-gray-400);
-	--monti-muted: var(--monti-gray-500);
-	--monti-hover: var(--monti-gray-900);
-	--monti-fill: var(--monti-gray-825);
-	--monti-fill-hover: var(--monti-gray-800);
-	--monti-segment-active: var(--monti-gray-750);
-	--monti-control-ring: var(--monti-gray-600);
-	--monti-primary: var(--monti-red-550);
-	--monti-primary-hover: var(--monti-red-450);
-	--monti-primary-soft: var(--monti-rose-850);
-	--monti-primary-soft-line: var(--monti-rose-800);
-	--monti-primary-soft-ink: var(--monti-red-300);
-	--monti-focus: var(--monti-red-450);
+	--monti-frame: var(--monti-navy-800);
+	--monti-block: var(--monti-navy-900);
+	--monti-popover: var(--monti-navy-775);
+	--monti-inverse: var(--monti-navy-50);
+	--monti-ink: var(--monti-navy-50);
+	--monti-ink-soft: var(--monti-navy-300);
+	--monti-line: var(--monti-navy-775);
+	--monti-line-soft: var(--monti-navy-800);
+	--monti-line-strong: var(--monti-navy-400);
+	--monti-selected: var(--monti-navy-750);
+	--monti-fill: var(--monti-navy-775);
+	--monti-hover: var(--monti-navy-775);
+	--monti-fill-hover: var(--monti-navy-725);
+	--monti-row-stripe: var(--monti-navy-850);
+	--monti-row-hover: var(--monti-navy-775);
+	--monti-row-selected: oklch(0.37 0.055 286);
+	--monti-primary: var(--monti-navy-50);
+	--monti-primary-hover: var(--monti-sand-0);
+	--monti-on-primary: var(--monti-navy-850);
+	--monti-focus: var(--monti-navy-50);
+	--monti-brand: var(--monti-red-550);
+	--monti-brand-hover: var(--monti-red-450);
 	--monti-ai-text: var(--monti-red-300);
-	--monti-brand-eye: var(--monti-red-450);
-	--monti-brand-eye-hover: var(--monti-red-550);
 	--monti-danger: var(--monti-brick-300);
 	--monti-danger-soft: var(--monti-brick-950);
 	--monti-danger-hover: var(--monti-brick-900);
 	--monti-status-published: var(--monti-green-400);
-	--monti-status-published-bg: var(--monti-green-950);
 	--monti-status-changed: var(--monti-orange-400);
-	--monti-status-changed-bg: var(--monti-orange-950);
 	--monti-status-dot-changed: var(--monti-orange-400);
-	--monti-shadow-1: none;
-	--monti-shadow-2: 0 4px 12px rgba(0, 0, 0, 0.32), 0 20px 44px rgba(0, 0, 0, 0.46);
-	--monti-shadow-card: 0 2px 6px rgba(0, 0, 0, 0.25), 0 18px 40px -12px rgba(0, 0, 0, 0.5);
-	--monti-shadow-float: 0 12px 32px -8px rgba(0, 0, 0, 0.6);
+	--monti-shadow-float:
+		0 0 0 1px rgba(255, 255, 255, 0.09), 0 1px 2px rgba(6, 7, 16, 0.3), 0 8px 16px -4px rgba(6, 7, 16, 0.4),
+		0 24px 48px -12px rgba(6, 7, 16, 0.55);
 	--monti-overlay: rgba(0, 0, 0, 0.5);
 	--monti-mascot-ground: radial-gradient(closest-side, rgba(0, 0, 0, 0.4), transparent);
-	--monti-scrollbar: rgba(235, 231, 230, 0.2);
-	--monti-scrollbar-hover: rgba(235, 231, 230, 0.38);
+	--monti-scrollbar: rgba(236, 235, 241, 0.2);
+	--monti-scrollbar-hover: rgba(236, 235, 241, 0.38);
 }
 
-/* 어둡게: 카드(L1) 안은 한 단계 밝은 칸, 떠 있는 판(L2) 안은 또 한 단계 */
-:where(.dark, [data-theme="dark"]) [data-monti-level="1"] {
-	--monti-hover: var(--monti-gray-850);
-	--monti-fill: var(--monti-gray-800);
-	--monti-fill-hover: var(--monti-gray-750);
+/* 어둡게: 흰 판(block) 위의 칸 */
+:where(.dark, [data-theme="dark"]) [data-monti-surface="block"] {
+	--monti-fill: var(--monti-navy-800);
+	--monti-hover: var(--monti-navy-775);
+	--monti-fill-hover: var(--monti-navy-775);
 }
 
-:where(.dark, [data-theme="dark"]) [data-monti-surface="subtle"] {
-	--monti-hover: var(--monti-gray-850);
+/* 어둡게: 떠 있는 판(popover) 위의 칸 */
+:where(.dark, [data-theme="dark"]) [data-monti-surface="popover"] {
+	--monti-fill: var(--monti-navy-725);
+	--monti-hover: var(--monti-navy-750);
+	--monti-fill-hover: var(--monti-navy-700);
 }
 
-:where(.dark, [data-theme="dark"]) [data-monti-level="2"] {
-	--monti-hover: var(--monti-gray-800);
-	--monti-fill: var(--monti-gray-775);
-	--monti-fill-hover: var(--monti-gray-700);
-	--monti-segment-active: var(--monti-gray-700);
-	--monti-divider: var(--monti-gray-775);
+/* 어둡게: 다시 놓인 틀 위의 칸 */
+:where(.dark, [data-theme="dark"]) [data-monti-surface="frame"] {
+	--monti-fill: var(--monti-navy-775);
+	--monti-hover: var(--monti-navy-775);
+	--monti-fill-hover: var(--monti-navy-725);
 }
 
-/* 뒤집힌 판(일괄 작업 막대 · 알림 · 말풍선): 밝게는 짙은 바탕, 어둡게는 맑은 흰 바탕. 안의 버튼은 이 판의 색을 따른다. */
+/* 뒤집힌 판(내 말풍선 · 일괄 작업 막대 · 툴팁): 반대 테마의 글자와 선을 쓴다. 안의 버튼은 이 판의 색을 따른다. */
 :where([data-monti-inverse]) {
-	--monti-ink: var(--monti-gray-0);
-	--monti-label: var(--monti-gray-200);
-	--monti-muted: var(--monti-gray-300);
+	--monti-ink: var(--monti-navy-50);
+	--monti-ink-soft: var(--monti-navy-300);
+	--monti-line: var(--monti-navy-775);
 	--monti-hover: rgba(255, 255, 255, 0.1);
 	--monti-fill: rgba(255, 255, 255, 0.12);
 	--monti-fill-hover: rgba(255, 255, 255, 0.18);
 	--monti-danger: var(--monti-brick-200);
 	--monti-danger-soft: transparent;
 	--monti-danger-hover: rgba(255, 255, 255, 0.1);
-	--monti-border: var(--monti-gray-700);
 
-	background-color: var(--monti-gray-850);
+	background-color: var(--monti-inverse);
 	color: var(--monti-ink);
 }
 
 :where(.dark, [data-theme="dark"]) :where([data-monti-inverse]) {
-	--monti-ink: var(--monti-gray-950);
-	--monti-label: var(--monti-gray-700);
-	--monti-muted: var(--monti-gray-600);
-	--monti-hover: rgba(45, 27, 25, 0.08);
-	--monti-fill: var(--monti-gray-75);
-	--monti-fill-hover: var(--monti-gray-200);
+	--monti-ink: var(--monti-navy-850);
+	--monti-ink-soft: var(--monti-navy-600);
+	--monti-line: var(--monti-sand-200);
+	--monti-hover: rgba(34, 35, 43, 0.08);
+	--monti-fill: rgba(34, 35, 43, 0.08);
+	--monti-fill-hover: rgba(34, 35, 43, 0.12);
 	--monti-danger: var(--monti-brick-600);
 	--monti-danger-hover: rgba(180, 35, 24, 0.08);
-	--monti-border: var(--monti-gray-200);
+}
 
-	background-color: var(--monti-gray-25);
+/* 동그라미는 곡선 없이 참 원이다. */
+@utility rounded-full {
+	corner-shape: round;
+}
+
+/*
+ * 감싸는 면의 모서리 = 안쪽 모서리 + 둘 사이 여백. 값은 여백(간격 단계), `/이름`은 안쪽 크기(없으면 control),
+ * `/수`는 안쪽이 그 지름(간격 단계)의 동그라미라는 뜻이다. 예: 안쪽 버튼과 p-1.5 → `rounded-around-1.5`,
+ * 지름 6.5 동그라미 버튼과 p-1.5 → `rounded-around-1.5/6.5`, 흰 판과 p-2 → `rounded-around-2/block`.
+ */
+@utility rounded-around-* {
+	border-radius: calc(var(--monti-corner-control) + --value(number) * var(--spacing));
+	border-radius: calc(--modifier(--radius-*) + --value(number) * var(--spacing));
+	border-radius: calc(--modifier(number) * var(--spacing) / 2 + --value(number) * var(--spacing));
+}
+
+/*
+ * 같은 규칙을 거꾸로: 바깥이 control 크기로 남아야 하는 부품(옆 버튼과 맞추는 토글)의 안쪽 모서리 = control − 여백.
+ * 예: 바깥 rounded-control, p-0.75 → 안쪽 `rounded-inside-0.75`.
+ */
+@utility rounded-inside-* {
+	border-radius: max(0px, calc(var(--monti-corner-control) - --value(number) * var(--spacing)));
 }
 
 /* 시스템 전역 스크롤바: WebKit/Chromium은 라운딩을 피하는 6px 둥근 플로팅 썸, Firefox는 thin 폴백 */

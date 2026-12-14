@@ -48,7 +48,7 @@ const WIDTHS: Record<"standing" | "melted", Record<BrandSize, number>> = {
 
 /**
  * 실시간 입력 반응(시선 추적·눈 가리기·엿보기·실패 녹아내림)과 빈 화면용 녹은 루프를 그리는 Monti SVG 리그.
- * 몸·웅덩이·눈꺼풀은 `--monti-brand-eye`, 연필 끝은 `--monti-brand-tip` 토큰을 따른다.
+ * 몸·웅덩이·눈꺼풀은 `--monti-brand`, 연필 끝은 `--monti-brand-tip` 토큰을 따른다.
  */
 export function MontiActor({ pose = "standing", size = "lg", label, ref }: MontiActorProps) {
 	const uid = useId().replaceAll(":", "");
@@ -165,8 +165,8 @@ export function MontiActor({ pose = "standing", size = "lg", label, ref }: Monti
 			</defs>
 			<g ref={rig}>
 				<g ref={goo} filter={initialSink ? `url(#${uid}-goo)` : undefined}>
-					<path ref={puddle} fill="var(--monti-brand-eye)" d={initialSink ? initialSink.puddlePath : ""} />
-					<path ref={body} fill="var(--monti-brand-eye)" d={initialSink ? initialSink.bodyPath : REST_BODY_PATH} />
+					<path ref={puddle} fill="var(--monti-brand)" d={initialSink ? initialSink.puddlePath : ""} />
+					<path ref={body} fill="var(--monti-brand)" d={initialSink ? initialSink.bodyPath : REST_BODY_PATH} />
 				</g>
 				<g ref={eyesG} transform="translate(0 41)">
 					<g ref={eyeL} transform={initialSink ? initialSink.eyeTransforms[0] : undefined}>
@@ -179,7 +179,7 @@ export function MontiActor({ pose = "standing", size = "lg", label, ref }: Monti
 								<path
 									ref={lidL}
 									d="M243 44H581V384C527.0 536 297.0 536 243 384Z"
-									fill="var(--monti-brand-eye)"
+									fill="var(--monti-brand)"
 									transform={lidTransform(0, initC)}
 								/>
 							</g>
@@ -195,7 +195,7 @@ export function MontiActor({ pose = "standing", size = "lg", label, ref }: Monti
 								<path
 									ref={lidR}
 									d="M510 58H854V398C797.0 550 567.0 550 510 398Z"
-									fill="var(--monti-brand-eye)"
+									fill="var(--monti-brand)"
 									transform={lidTransform(1, initC)}
 								/>
 							</g>

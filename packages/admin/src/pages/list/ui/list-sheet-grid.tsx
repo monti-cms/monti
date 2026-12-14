@@ -42,9 +42,9 @@ function SheetStatusDot({ status }: { status: "draft" | "changed" | "published" 
 		return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-status-dot-changed" />;
 	}
 	if (status === "draft") {
-		return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full border border-muted" />;
+		return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full border border-ink-soft" />;
 	}
-	return <span aria-hidden="true" className="h-0.5 w-1.5 shrink-0 rounded-full bg-muted" />;
+	return <span aria-hidden="true" className="h-0.5 w-1.5 shrink-0 rounded-full bg-ink-soft" />;
 }
 
 function EntrySheetTile({
@@ -80,7 +80,7 @@ function EntrySheetTile({
 	return (
 		<TileCard
 			slot="sheet-entry-tile"
-			surface={coverUrl ? "fill" : "subtle"}
+			surface={coverUrl ? "fill" : "block"}
 			tileRef={setNodeRef}
 			tileListeners={listeners}
 			dragging={isDragging}
@@ -92,18 +92,18 @@ function EntrySheetTile({
 						{previewLines.map((line, index) => (
 							<p
 								key={`${entry.id}-p-${index}`}
-								className="m-0 line-clamp-2 break-keep text-label text-type-caption leading-relaxed"
+								className="m-0 line-clamp-2 break-keep text-ink-soft text-type-caption leading-relaxed"
 							>
 								{line}
 							</p>
 						))}
 						<span
 							aria-hidden="true"
-							className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-surface-subtle to-transparent"
+							className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-block to-transparent"
 						/>
 					</div>
 				) : (
-					<span className="text-muted">
+					<span className="text-ink-soft">
 						<Icon icon={FileText} size="lg" />
 					</span>
 				)
@@ -112,7 +112,7 @@ function EntrySheetTile({
 			titleTone={rawTitle.length === 0 ? "muted" : isFallback ? "label" : "ink"}
 			titleBadge={
 				isFallback ? (
-					<span className="shrink-0 rounded-xs bg-fill px-1.5 py-0.5 font-mono text-muted text-type-caption">
+					<span className="shrink-0 rounded-mark bg-fill px-1.5 py-0.5 font-mono text-ink-soft text-type-caption">
 						{sourceLocale.toUpperCase()}
 					</span>
 				) : undefined
@@ -122,7 +122,7 @@ function EntrySheetTile({
 				if (!suppressClick()) actions.onOpenEntry(entry);
 			}}
 			meta={
-				<span className="flex items-center gap-1.5 text-muted text-type-caption">
+				<span className="flex items-center gap-1.5 text-ink-soft text-type-caption">
 					<SheetStatusDot status={status} />
 					<span className="truncate">{m.list.statusLabels[status]}</span>
 				</span>

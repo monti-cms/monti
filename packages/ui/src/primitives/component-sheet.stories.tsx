@@ -56,18 +56,18 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 	);
 }
 
-function Depth() {
-	const levels = [
-		{ level: 0, title: "0 페이지", caption: "바탕 · 그림자 없음" },
-		{ level: 1, title: "1 카드 · 사이드바", caption: "아주 옅은 그림자" },
-		{ level: 2, title: "2 떠 있는 면", caption: "메뉴 · 카드 · 막대 · 대화상자" },
+function Surfaces() {
+	const surfaces = [
+		{ surface: "frame", title: "frame 틀", caption: "앱 바탕 · Monti 창" },
+		{ surface: "block", title: "block 흰 판", caption: "목록 · 편집이 놓이는 판" },
+		{ surface: "popover", title: "popover 떠 있는 판", caption: "메뉴 · 선택 목록 · 알림" },
 	] as const;
 	return (
 		<div className={grid3}>
-			{levels.map(({ level, title, caption }) => (
-				<Card key={level} level={level}>
+			{surfaces.map(({ surface, title, caption }) => (
+				<Card key={surface} surface={surface}>
 					<strong>{title}</strong>
-					<div className="text-label text-type-caption">{caption}</div>
+					<div className="text-ink-soft text-type-caption">{caption}</div>
 				</Card>
 			))}
 		</div>
@@ -80,7 +80,8 @@ function Buttons() {
 			<Button variant="primary" size="lg">
 				저장하고 적용
 			</Button>
-			<Button variant="primary">발행하기</Button>
+			<Button variant="brand">발행하기</Button>
+			<Button variant="primary">승인</Button>
 			<Button variant="primary" size="sm">
 				받기
 			</Button>
@@ -265,9 +266,9 @@ function Sheet() {
 	return (
 		<div className="max-w-300">
 			<h1 className="text-type-title">컴포넌트</h1>
-			<p className="mt-1 mb-6 text-label">깊이 3단계: 0 페이지, 1 카드·사이드바, 2 떠 있는 면. 흐림·반투명 없음.</p>
-			<Section title="깊이">
-				<Depth />
+			<p className="mt-1 mb-6 text-ink-soft">바탕 셋: frame 틀, block 흰 판, popover 떠 있는 판. 흐림·반투명 없음.</p>
+			<Section title="바탕">
+				<Surfaces />
 			</Section>
 			<Section title="버튼">
 				<Buttons />

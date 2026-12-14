@@ -124,14 +124,14 @@ export function EditorHeaderBar({
 
 	if (isPublishedView) {
 		return (
-			<div className="border-divider border-b">
+			<div className="border-line-soft border-b">
 				<EditorTopbar
 					beforeBack={sidebarToggle}
 					onBack={() => onVersionChange("draft")}
 					backLabel={m.editor.backToDraft}
 					title={<span className="truncate">{title || m.list.untitled}</span>}
 					meta={
-						<span className="text-muted text-type-label tabular-nums">
+						<span className="text-ink-soft text-type-label tabular-nums">
 							{publishedAt ? m.editor.publishedAtMeta(m.format.date(publishedAt)) : m.editor.version.published}
 						</span>
 					}
@@ -176,7 +176,7 @@ export function EditorHeaderBar({
 			{folderLabel ? (
 				<span
 					title={folderTitle ?? folderLabel}
-					className="min-w-0 max-w-36 shrink-[4] truncate font-medium text-muted"
+					className="min-w-0 max-w-36 shrink-[4] truncate font-medium text-ink-soft"
 				>
 					{folderLabel} /
 				</span>
@@ -188,7 +188,7 @@ export function EditorHeaderBar({
 	const actionsNode = (
 		<>
 			{saveLabel ? (
-				<output className="inline-flex items-center gap-1 text-muted text-type-label">
+				<output className="inline-flex items-center gap-1 text-ink-soft text-type-label">
 					{saveStatus === "saved" && isPersisted ? <Icon icon={Check} size="sm" /> : null}
 					{saveLabel}
 				</output>
@@ -236,7 +236,7 @@ export function EditorHeaderBar({
 	);
 
 	return (
-		<div className="border-divider border-b">
+		<div className="border-line-soft border-b">
 			<EditorTopbar
 				beforeBack={sidebarToggle}
 				onBack={onBack}

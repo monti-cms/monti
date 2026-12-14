@@ -10,16 +10,16 @@ export type FieldSize = "sm" | "md" | "lg";
 /** 입력칸 모양. 비밀 값 칸처럼 입력칸 묶음 안의 칸도 같은 모양에서 시작한다. */
 export const inputVariants = cva(
 	[
-		"w-full min-w-0 border border-transparent bg-fill py-1 text-type-menu text-ink transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:font-medium file:text-ink placeholder:font-normal placeholder:text-muted hover:not-focus-visible:bg-fill-hover",
+		"w-full min-w-0 border border-transparent bg-fill py-1 text-type-menu text-ink transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:font-medium file:text-ink placeholder:font-normal placeholder:text-ink-soft hover:not-focus-visible:bg-fill-hover",
 		fieldFocus,
 		"disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:bg-danger-soft aria-invalid:ring-[length:var(--monti-stroke-control)] aria-invalid:ring-inset aria-invalid:ring-danger data-ai:text-ai-text",
 	],
 	{
 		variants: {
 			size: {
-				sm: "h-7 rounded-md px-2.5 text-type-label",
-				md: "h-8 rounded-lg px-3",
-				lg: "h-10 rounded-xl px-3.5",
+				sm: "h-7 rounded-control px-2.5 text-type-label",
+				md: "h-8 rounded-control px-3",
+				lg: "h-10 rounded-control px-3.5",
 			},
 		},
 		defaultVariants: { size: "md" },

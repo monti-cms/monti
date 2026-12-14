@@ -25,8 +25,11 @@ export const Variants: Story = {
 	name: "종류",
 	render: (args) => (
 		<div className="flex flex-wrap items-center gap-2.5">
-			<Button {...args} variant="primary">
+			<Button {...args} variant="brand">
 				발행하기
+			</Button>
+			<Button {...args} variant="primary">
+				승인
 			</Button>
 			<Button {...args} variant="secondary">
 				미리보기

@@ -23,13 +23,13 @@ export function LocaleBadge({ locales, max = 3 }: LocaleBadgeProps) {
 					key={code}
 					data-slot="locale-chip"
 					data-status={status}
-					className="inline-flex h-5.5 items-center rounded-xs px-1.5 text-type-caption tabular-nums data-[status=draft]:border data-[status=draft]:border-control-ring data-[status=draft]:border-dashed data-[status=changed]:bg-status-changed-bg data-[status=draft]:bg-transparent data-[status=published]:bg-status-published-bg data-[status=changed]:font-semibold data-[status=draft]:font-medium data-[status=published]:font-semibold data-[status=changed]:text-status-changed data-[status=draft]:text-label data-[status=published]:text-status-published"
+					className="inline-flex h-5.5 items-center rounded-mark px-1.5 text-type-caption tabular-nums data-[status=draft]:border data-[status=draft]:border-line-strong data-[status=draft]:border-dashed data-[status=draft]:bg-transparent data-[status=changed]:font-semibold data-[status=draft]:font-medium data-[status=published]:font-semibold data-[status=changed]:text-status-changed data-[status=draft]:text-ink-soft data-[status=published]:text-status-published"
 				>
 					{code}
 					<span className="sr-only"> {SPOKEN[status]}</span>
 				</span>
 			))}
-			{rest > 0 ? <span className="text-label text-type-caption tabular-nums">+{rest}</span> : null}
+			{rest > 0 ? <span className="text-ink-soft text-type-caption tabular-nums">+{rest}</span> : null}
 		</span>
 	);
 }

@@ -15,15 +15,15 @@ function SelectTrigger({ size, children, ...props }: SelectPrimitive.Trigger.Pro
 			data-slot="select-trigger"
 			data-size={size}
 			className={cn(
-				"flex w-full cursor-pointer select-none items-center justify-between gap-1.5 whitespace-nowrap rounded-lg border border-transparent bg-fill pr-2.5 pl-3 text-left text-ink text-type-menu outline-none transition-colors hover:not-focus-visible:bg-fill-hover",
+				"flex w-full cursor-pointer select-none items-center justify-between gap-1.5 whitespace-nowrap rounded-control border border-transparent bg-fill pr-2.5 pl-3 text-left text-ink text-type-menu outline-none transition-colors hover:not-focus-visible:bg-fill-hover",
 				fieldFocus,
-				"disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:bg-danger-soft aria-invalid:ring-[length:var(--monti-stroke-control)] aria-invalid:ring-danger aria-invalid:ring-inset data-[size=lg]:h-10 data-[size=md]:h-8 data-[size=sm]:h-7 data-[size=lg]:rounded-xl data-[size=sm]:rounded-md data-[size=lg]:pr-3 data-[size=lg]:pl-3.5 data-[size=sm]:text-type-label data-ai:text-ai-text *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1 *:data-[slot=select-value]:truncate [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+				"disabled:cursor-not-allowed disabled:opacity-40 aria-invalid:bg-danger-soft aria-invalid:ring-[length:var(--monti-stroke-control)] aria-invalid:ring-danger aria-invalid:ring-inset data-[size=lg]:h-10 data-[size=md]:h-8 data-[size=sm]:h-7 data-[size=lg]:pr-3 data-[size=lg]:pl-3.5 data-[size=sm]:text-type-label data-ai:text-ai-text *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1 *:data-[slot=select-value]:truncate [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
 			)}
 			{...props}
 		>
 			{children}
 			<SelectPrimitive.Icon
-				render={<ChevronDownIcon className="pointer-events-none size-4 text-muted" strokeWidth={1.75} />}
+				render={<ChevronDownIcon className="pointer-events-none size-4 text-ink-soft" strokeWidth={1.75} />}
 			/>
 		</SelectPrimitive.Trigger>
 	);
@@ -35,22 +35,22 @@ function SelectContent({ children }: { children: ReactNode }) {
 			<SelectPrimitive.Positioner sideOffset={6} alignItemWithTrigger={false} className="isolate z-50">
 				<SelectPrimitive.Popup
 					data-slot="select-content"
-					data-monti-level="2"
+					data-monti-surface="popover"
 					className={cn(
-						"relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-45 origin-(--transform-origin) overflow-y-auto overflow-x-hidden rounded-2xl border border-border bg-surface-2 p-1.5 font-sans text-ink text-type-menu shadow-2 outline-none",
+						"relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-45 origin-(--transform-origin) overflow-y-auto overflow-x-hidden rounded-around-1.5 bg-popover p-1.5 font-sans text-ink text-type-menu shadow-float outline-none",
 						popupAnimation,
 					)}
 				>
 					<SelectPrimitive.ScrollUpArrow
 						data-slot="select-scroll-up-button"
-						className="top-0 z-10 flex w-full cursor-default items-center justify-center bg-surface-2 py-1 [&_svg:not([class*='size-'])]:size-4"
+						className="top-0 z-10 flex w-full cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4"
 					>
 						<ChevronUpIcon strokeWidth={1.75} />
 					</SelectPrimitive.ScrollUpArrow>
 					<SelectPrimitive.List>{children}</SelectPrimitive.List>
 					<SelectPrimitive.ScrollDownArrow
 						data-slot="select-scroll-down-button"
-						className="bottom-0 z-10 flex w-full cursor-default items-center justify-center bg-surface-2 py-1 [&_svg:not([class*='size-'])]:size-4"
+						className="bottom-0 z-10 flex w-full cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4"
 					>
 						<ChevronDownIcon strokeWidth={1.75} />
 					</SelectPrimitive.ScrollDownArrow>
@@ -64,13 +64,13 @@ function SelectItem({ children, ...props }: SelectPrimitive.Item.Props) {
 	return (
 		<SelectPrimitive.Item
 			data-slot="select-item"
-			className="relative flex h-8.5 w-full cursor-pointer select-none items-center gap-2 rounded-lg pr-8 pl-2.5 outline-hidden data-disabled:pointer-events-none data-highlighted:bg-fill data-disabled:opacity-40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0"
+			className="relative flex h-8.5 w-full cursor-pointer select-none items-center gap-2 rounded-control pr-8 pl-2.5 outline-hidden data-disabled:pointer-events-none data-highlighted:bg-fill data-disabled:opacity-40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0"
 			{...props}
 		>
 			<SelectPrimitive.ItemText className="min-w-0 flex-1 truncate">{children}</SelectPrimitive.ItemText>
 			<SelectPrimitive.ItemIndicator
 				render={
-					<span className="pointer-events-none absolute right-2.5 flex size-4 items-center justify-center text-label" />
+					<span className="pointer-events-none absolute right-2.5 flex size-4 items-center justify-center text-ink-soft" />
 				}
 			>
 				<CheckIcon className="pointer-events-none size-3.5" strokeWidth={1.75} />
@@ -120,7 +120,7 @@ export function Select({ options, placeholder, size = "md", ai, invalid, onValue
 			>
 				<SelectPrimitive.Value data-slot="select-value" className="block min-w-0 flex-1 truncate text-left">
 					{(selected: string | null) => {
-						if (!selected) return <span className="text-muted">{placeholder}</span>;
+						if (!selected) return <span className="text-ink-soft">{placeholder}</span>;
 						const found = options.find((option) => option.value === selected);
 						return found?.displayLabel ?? found?.label ?? selected;
 					}}

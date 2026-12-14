@@ -82,7 +82,7 @@ export function AiChatPanel({
 					<div className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center">
 						<MontiMotion variant="logo" state="idle" size="lg" />
 						<h3 className="m-0 mt-4 text-type-heading">{emptyTitle}</h3>
-						{emptyDescription ? <p className="m-0 text-label text-type-body">{emptyDescription}</p> : null}
+						{emptyDescription ? <p className="m-0 text-ink-soft text-type-body">{emptyDescription}</p> : null}
 					</div>
 					{suggestions && suggestions.length > 0 ? (
 						<ul
@@ -95,7 +95,7 @@ export function AiChatPanel({
 									<button
 										type="button"
 										onClick={suggestion.onSelect}
-										className={`inline-flex h-8 cursor-pointer items-center rounded-lg border border-border bg-surface-1 px-3 font-medium text-ink text-type-label transition-colors hover:bg-hover ${focusRing}`}
+										className={`inline-flex h-8 cursor-pointer items-center rounded-control bg-block px-3 font-medium text-ink text-type-label transition-colors hover:bg-hover ${focusRing}`}
 									>
 										<span className="truncate">{suggestion.label}</span>
 									</button>
