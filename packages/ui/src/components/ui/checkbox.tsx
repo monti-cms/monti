@@ -26,7 +26,7 @@ export function Checkbox({ label, fullWidth = false, ai, id, ...props }: Checkbo
 			className={cn(
 				"peer relative flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-mark border-[length:var(--monti-stroke-control)] border-line-strong bg-block text-on-primary outline-none transition-colors after:absolute after:-inset-1.5",
 				focusRing,
-				"aria-invalid:border-danger data-ai:data-checked:border-brand data-ai:data-checked:bg-brand data-ai:data-checked:text-on-brand data-disabled:cursor-not-allowed data-checked:border-primary data-indeterminate:border-primary data-checked:bg-primary data-indeterminate:bg-primary",
+				"aria-invalid:border-danger-line aria-invalid:not-data-checked:bg-danger-soft data-ai:data-checked:border-brand data-ai:data-checked:bg-brand data-ai:data-checked:text-on-brand data-disabled:cursor-not-allowed data-checked:border-primary data-indeterminate:border-primary data-checked:bg-primary data-indeterminate:bg-primary",
 				// 라벨이 있으면 라벨 묶음이 통째로 흐려지므로 상자는 따로 흐리지 않는다.
 				!label && "data-disabled:opacity-40",
 			)}

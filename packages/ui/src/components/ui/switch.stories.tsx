@@ -28,6 +28,7 @@ export const States: Story = {
 			<Switch label="켜짐" defaultChecked />
 			<Switch label="AI가 켬" ai defaultChecked />
 			<Switch label="꺼진 컨트롤" disabled />
+			<Switch label="오류" aria-invalid />
 		</div>
 	),
 };

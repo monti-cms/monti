@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { focusRing } from "../lib/utils.ts";
 import { Icon } from "./icon.tsx";
 
-// 브랜드 시안(components-brand.html) 칩: 높이 28px, r8, 카드 바탕 위 1px 테두리, 끝에 지우기 버튼.
+// 칩: 높이 28px, 컨트롤 모서리, 채운 바탕(fill), 끝에 지우기 버튼.
 
 export interface ChipProps {
 	children: ReactNode;

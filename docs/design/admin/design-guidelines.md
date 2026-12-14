@@ -1,115 +1,100 @@
-# Monti 디자인 가이드라인 — 접근성 · Do's / Don'ts
+# Monti 디자인 가이드라인 — 원칙 · Do/Don't
 
-> 토큰 값은 [design.md](design.md), 개별 컴포넌트 스펙은 [design-components.md](design-components.md)를 본다.
-
----
-
-## Accessibility
-
-### 대비 요구사항 (`check-contrast.ts` 자동 검증 기준)
-
-| 대상 | 최소 대비비 | 검증 범위 |
-|---|---|---|
-| 본문·라벨·AI 글자·오류 글자 (`ink`, `label`, `ai-text`, `error`) | **4.5:1** (WCAG AA) | 라이트 및 다크 L0·L1·L2의 바탕 + `field`·`button`·`chip` 위 전체 조합 |
-| 입력칸 placeholder (`muted` on `field`) | **3.0:1** | 라이트 및 다크 L0·L1·L2 |
-| 주요 버튼 위 글자·아이콘 (`on-primary` on `primary`) | **4.0:1** | 라이트 및 다크 |
-| 다크 채움 컨트롤 vs 표면 (`field`/`button`/`chip` vs `surface-0/1/2`) | **1.35:1** | 다크 L0·L1·L2 (테두리 없는 채운 면 식별 최소선) |
-
-### 클릭 · 터치 영역
-
-- 모든 박스형 컨트롤은 지정된 4단계 높이(`24`, `28`, `32`, `36px`)만 사용한다.
-- 아이콘 단독 버튼(`iconOnly`)은 높이·너비가 같은 정사각형(`24/28/32/36px`)으로 만든다.
-- 텍스트 버튼·탭·칩 닫기 버튼 등 보조 인터랙션 요소도 최소 `24px` 이상의 클릭 영역을 확보한다.
-
-### 키보드 내비게이션
-
-| 키 | 동작 |
-|---|---|
-| `Tab` / `Shift + Tab` | 포커스 가능한 컨트롤 순차 이동 (`:focus-visible` 고리 표시) |
-| `Enter` / `Space` | 버튼 실행, 체크박스·스위치 토글, 메뉴·선택칸 열기 |
-| `ArrowUp` / `ArrowDown` | 메뉴·선택 목록·라디오 그룹 항목 이동, 제안 카드 `1/3` 순회 |
-| `ArrowLeft` / `ArrowRight` | 탭 목록, 세그먼트 컨트롤 항목 이동 |
-| `Escape` | 열린 메뉴·선택 목록·팝오버·대화상자·제안 카드 닫기 |
-| `⌘K` / `Ctrl+K` | 빠른 검색/명령 열기 *(inferred)* |
-
-### 보조 기술 (Screen Reader & Semantic HTML)
-
-- 모든 인터랙티브 프리미티브는 `@base-ui/react`를 직접 래핑해 ARIA 역할·상태(`aria-checked`, `aria-expanded`, `aria-selected`, `aria-invalid`, `role="switch"`)를 위임한다.
-- 아이콘만 있는 버튼(`iconOnly`)과 칩 닫기 버튼은 반드시 `aria-label`을 제공한다. 장식용 Lucide 아이콘과 `AiMark`는 `aria-hidden="true"`를 단다.
-- 오류 알림(`Banner tone="error"`, `Field error`)은 `role="alert"`, 일반 상태 안내(`Banner tone="info"`, 토스트)는 `role="status"`로 알린다.
-- **색만으로 상태를 알리지 않는다**:
-  - AI가 바꾼 칩·체크박스·스위치는 반드시 `AiMark`(말랑별)를 동반한다.
-  - 오류 입력칸은 붉은 테두리뿐 아니라 오류 문구(`Field error`)를 함께 표시한다.
-  - 로딩 버튼은 텍스트·스피너와 함께 `aria-busy="true"` 및 `disabled`를 건다.
+> 토큰 값은 [design.md](design.md), 부품은 [design-components.md](design-components.md)를 본다.
 
 ---
 
-## Gestures & Pointer
+## 원칙
 
-| 입력 | 용도 |
-|---|---|
-| Click / Tap | 버튼 실행, 메뉴·팝오버 열기, 목록 행 열기, 본문 제안 번호 클릭으로 제안 카드 열기 |
-| Hover | 모든 클릭 요소의 배경/색상 변화, 목록 행 슬러그·더보기(`…`) 노출 |
-| Keyboard Focus | `:focus-visible` 고리로 포커스 위치 표시 (마우스 클릭 시 불필요한 고리 억제) |
-| Scroll | 사이드바·채팅 스레드·제안 카드 스레드·글 설정 패널 내부 독립 스크롤 |
-| Drag | 에디터 블록 순서 변경, 파일/이미지 업로드 드롭 *(inferred)* |
+1. **틀 위의 판.** 따뜻한 회색 틀(`frame`) 위에 둥근 흰 판(`block`)을 그림자 없이 올린다. 그림자는 떠 있는 것(메뉴 · 팝오버 · 대화상자 · 알림 · 일괄 작업 막대 · Monti 창 · 본문 제안 창)만 `shadow-float` 하나로 쓴다.
+2. **먹색이 주인이고, 빨강은 한 점이다.** 주 버튼 · 켜진 컨트롤 · 초점 고리는 먹색(`primary` · `focus`, 어두운 화면에서는 흰색)이다. 빨강(`brand`)은 `새 글` · `발행하기` 버튼, 마스코트와 Monti 버튼의 개수 배지, AI가 고른 선택(체크칸 · 동그라미 · 스위치)에만 쓴다.
+3. **같은 상태는 어디서나 같은 모양이다.** 오류는 한 가지 모양, AI가 바꾼 값도 한 가지 모양이다. 부품마다 따로 꾸미지 않는다.
+4. **색은 규칙에서 나온다.** 원본 색 줄의 번호가 밝기이고, 바탕과 상태는 흰 판에서 밝기가 몇 단계 떨어졌는지로 정한다(한 단계는 밝게 4, 어둡게 5). 새 토큰을 만들지 않고 가장 가까운 기존 토큰을 쓴다.
+5. **데스크톱 우선.** 폰 폭 배치는 만들지 않는다.
 
 ---
 
-## Content Design
+## 색
 
-- **한국어 기본 문체**: 짧고 자연스러운 한국어를 쓴다. 불필요한 외래어·개발자 용어를 피한다.
-  - 예: `버리기` / `받기` (Reject / Accept 대신), `글 설정` (Metadata 대신), `주소` (Slug 대신), `고르기 풀기` (Clear selection 대신), `저장하고 적용`, `이 본으로 되돌리기`.
-- **레이블 길이**: 버튼은 1~3어절(예: `발행하기`, `새 글`, `휴지통으로`), 탭은 1어절(`사이트`, `언어`, `컬렉션`, `관리자`). 마침표를 찍지 않는다.
-- **오류·도움말 문구**: 한 문장으로 이유와 허용 규칙을 바로 말한다(예: `주소는 영문 소문자와 숫자, 하이픈만 쓸 수 있어요`, `저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.`).
-- **빈 상태 문구**: 제목(`글이 없어요`) + 짧은 안내(`새 글을 쓰면 여기에 모여요.`) + 바로 행동할 CTA(`새 글`).
+- **Do** 주 동작은 `primary`(먹색) 버튼으로 둔다. `brand` 버튼은 `새 글`과 `발행하기`뿐이다.
+- **Do** 위험한 동작은 `danger` 버튼(투명 바탕에 빨간 글자만)으로 둔다. 확인 창의 확인 버튼도 같다.
+- **Do** 바탕을 그리는 부품에는 `data-monti-surface`(`block` · `popover` · `frame`)를 단다. 그래야 안의 채운 면과 마우스 올림이 놓인 바탕에서 알맞은 단계만큼 떨어진다.
+- **Do** 뒤집힌 판(내 말풍선 · 일괄 작업 막대 · 툴팁)은 `data-monti-inverse`로 만들고, 안의 버튼에는 따로 색을 주지 않는다.
+- **Do** 새 색이 꼭 필요하면 밝기 규칙으로 만들고 `pnpm --filter @monti-cms/ui lint:colors`로 확인한다. 이 검사는 바탕 · 상태가 밝기 단계에 놓이는지, 마우스 올림이 바탕과 밝기 3 이상 다른지, 흐린 글자 대비 4.5와 진한 선 대비 3을 본다. 색 있는 줄과 부품이 알맞은 이름을 골랐는지는 보지 못하므로 그건 사람이 본다.
+- **Don't** 글자 단계 · 굵기 · 색 섞기 · 컨트롤 높이 · 투명도를 새로 만들지 않는다. 가장 가까운 기존 토큰을 쓴다.
+- **Don't** 원본 색 줄(`--monti-sand-*`, `--monti-navy-*`)이나 생 색 값을 부품에 바로 쓰지 않는다. 쓰임새 이름만 쓴다.
+- **Don't** 위험 버튼을 빨갛게 채우거나, 빨강을 강조 색으로 다른 곳에 쓰지 않는다.
+- **Don't** 흰 판에 카드 그림자를 주거나, 판 안에 그림자 있는 판을 다시 겹치지 않는다. 판 안의 구역은 여백, `line-soft` 선, 채운 면으로 나눈다.
 
 ---
 
-## Do's and Don'ts
+## 모양과 간격
 
-### Color
-- **Do** 한 화면에서 가장 중요한 단일 행동에만 `primary`(#E42226) 채움 버튼을 쓴다.
-- **Do** 다크 모드에서 카드(L1)나 떠 있는 면(L2)을 만들 때 반드시 `data-monti-level`을 선언해 내부 입력칸·버튼 명도가 자동 승격되게 한다.
-- **Don't** CSS에 hex 색상을 직접 하드코딩하지 않는다. 항상 `--monti-*` 시맨틱 토큰을 쓴다.
-- **Don't** `danger` 버튼에 `primary` 채움을 쓰지 않는다. `danger`는 `error` 테두리 + 투명 바탕 + 옅은 `error` hover 틴트로 구분한다.
-- **Don't** 배경 흐림(`backdrop-filter: blur`)이나 반투명 유리 효과를 쓰지 않는다.
+- **Do** 모서리는 `corner-shape: superellipse` 곡선이고, `control` · `block`은 `--monti-corner-scale`을 곱한다. 손으로 정하는 반지름은 `mark` · `control` · `block`과 참 원(`rounded-full`)뿐이다.
+- **Do** 다른 부품을 감싸는 면은 바깥 = 안쪽 + 여백으로 `rounded-around-N`을 쓴다(메뉴 판 `rounded-around-1.5`, 승인 상자 `rounded-around-3`). 바깥이 `control`로 남아야 하면 안쪽에 `rounded-inside-N`을 쓴다.
+- **Do** 화면 배치는 4px 격자, ui 부품 안은 2px 격자와 4px 미만의 작은 동심원 여백을 쓴다. 테두리가 있는 부품 안에서는 1px 테두리 + 여백이 격자에 맞으면 된다(태그 입력칸 1 + 5 = 6px).
+- **Do** 컨트롤은 24 · 28 · 32px 세 높이만 쓴다. 기본은 32px이다.
+- **Do** 누르는 것은 24px 이상으로 둔다. 그림을 키우지 말고 `after:absolute`로 누르는 자리만 넓힌다.
+- **Don't** 반지름을 px로 따로 정하거나, 감싸는 면에 안쪽과 같은 반지름을 주지 않는다.
+- **Don't** 한 화면에 글자 크기를 6가지 넘게 쓰지 않는다.
 
-### Shape
-- **Do** 버튼·입력칸·메뉴·카드는 높이에 맞는 둥근 사각형 토큰과 동심원 중첩 규칙(`안쪽 반지름 = 바깥 - 여백`)을 지킨다.
-- **Do** `Radio`는 원형(`50%`), `Switch`는 둥근 트랙(`9999px`)과 원형 썸을 사용해 `Checkbox`(둥근 사각형)와 즉시 구분되게 한다.
-- **Don't** 일반 버튼이나 입력칸을 알약(pill) 모양으로 만들지 않는다.
+Storybook 스토리 검사(`packages/admin/.storybook/layout-lint.ts`)가 넘침, 세로 잘림, padding · margin의 격자, 24px 클릭 영역, 여러 줄 글의 줄 높이(1.2배 이상), 글꼴 2가지 · 글자 크기 6가지를 검사한다. `gap`과 모서리 계산은 검사하지 못한다.
 
-### Elevation
-- **Do** 깊이 3단계(0 페이지, 1 카드·사이드바, 2 떠 있는 면)만 사용한다.
-- **Don't** L1 패널 안에 또 다른 그림자 달린 L1 카드를 겹치지 않는다. 내부 구획은 채움(`field`)이나 구분선(`divider`)으로 나눈다.
+---
 
-### Interaction
-- **Do** 모든 클릭 가능한 요소(특히 `danger` 버튼, 아이콘 버튼, 목록 행, 칩 닫기)에 명확한 `:hover` 피드백을 둔다.
-- **Do** `iconOnly` 버튼은 크기·패딩만 조정하고, 색과 hover는 해당 `variant`(`primary`/`secondary`/`quiet`/`danger`) 규칙을 그대로 따르게 한다.
-- **Do** Base UI의 `Select.Icon`, `Checkbox.Indicator` 등 아이콘 래퍼는 반드시 `display: inline-flex; align-items: center; justify-content: center`로 수직·수평 정중앙을 맞춘다.
-- **Don't** 클릭할 수 없는 텍스트나 장식 요소에 `cursor: pointer`를 주지 않는다.
+## 오류
 
-### Layout
-- **Do** 목록 하단에 일괄 작업 막대(`BulkActionBar`)가 뜰 때 마지막 행이 가리지 않도록 충분한 하단 스크롤 여백을 둔다.
-- **Do** 에디터 본문 영역은 글쓰기 가독성을 최우선으로 충분한 좌우 여백과 줄간격을 유지한다.
-- **Don't** 좁은 패널 안에 입력칸 라벨과 값을 한 줄로 억지로 구겨 넣지 않는다.
+- **Do** 오류는 어디서나 옅은 빨간 면(`danger-soft`) + 빨간 테두리(`danger-line`)다. 입력칸 · 선택칸 · 태그 입력칸은 `fieldInvalid` · `fieldGroupInvalid`(`tone-danger`)로 만들고, 입력칸 안의 값 글자는 빨갛다.
+- **Do** 오류 상태의 입력칸에 초점이 오면 평소의 초점 모양이 빨간 색으로 선다.
+- **Do** 입력칸 위에 따로 놓인 것(태그, 버튼)은 제 색을 지킨다. 알림 띠(`Banner tone="error"`)와 실패한 출력(`CodeBlock tone="error"`)도 같은 오류 모양이다. 알림 띠는 제 옅은 빨간 면을 그대로 둔다.
+- **Do** 오류 상태의 입력칸 아래에는 오류 문구를 함께 둔다(`Field`의 `error`). 색만으로 알리지 않는다.
+- **Don't** 오류에 안쪽 고리(inset ring)나 다른 빨강 모양을 새로 만들지 않는다.
 
-### Typography
-- **Do** 긴 사이트 이름이나 제목도 입력칸 안에서 임의로 말줄임(`ellipsis`)하지 않고 자연스럽게 이어지거나 스크롤되게 둔다.
-- **Do** 코드·슬러그·단축키는 `font-mono`, 숫자 카운트·날짜는 정렬이 흔들리지 않게 `tabular-nums`를 적용한다.
-- **Don't** 한국어 본문·라벨 크기를 `12px` 미만으로 줄이지 않는다.
+---
 
-### Motion
-- **Do** `prefers-reduced-motion: reduce`에서 전환 애니메이션을 끄거나(스위치) 속도를 늦춘다(스피너).
-- **Don't** 페이지 전환이나 모달에 과한 바운스·스프링 애니메이션을 넣지 않는다.
+## AI 표시
 
-### Components & Implementation
-- **Do** `@base-ui/react` 프리미티브를 래핑하고 `packages/ui` 안에서 `src/components/ui`(원자 부품) → `src/primitives`(Monti 기초) → `src/patterns`(조합 부품)로 계층 분리한다.
-- **Do** Tailwind v4 유틸리티는 반드시 `monti:` 접두사와 `theme.css`에 노출된 Monti 토큰만 쓴다(`monti:bg-surface-1`, `monti:rounded-card`, `monti:gap-8`).
-- **Do** 외부 테마 커스텀은 `:root` / `[data-theme="dark"]`의 `--monti-*` CSS 변수 덮어쓰기로만 허용한다.
-- **Do** 새 컴포넌트를 만들거나 수정할 때마다 Storybook 스토리를 함께 작성하고, `storybook-addon-pseudo-states`로 `hover`·`focus` 상태를 육안 검수한다.
-- **Don't** 어떤 공개 컴포넌트에도 `className`이나 `style` prop을 노출하지 않는다(외부에서 컴포넌트 스타일을 임의 수정하는 경로 원천 차단).
-- **Don't** Tailwind 임의값(`monti:bg-[#fff]`, `monti:p-[13px]`)이나 기본 팔레트(`bg-red-500`)를 쓰지 않는다.
-- **Don't** shadcn/ui나 외부 스타일 프레임워크를 섞어 `--monti-*` 토큰 체계를 우회하지 않는다.
-- **Don't** 아이콘은 `lucide-react` 외의 다른 아이콘 패키지나 임의 SVG를 섞지 않는다(Monti 마스코트·말랑별 제외).
+- **Do** AI가 채우거나 바꾼 값은 `ai-text` 글자로 보인다(`ai` prop, `AiText`). 사람이 고치면 표시를 뗀다.
+- **Do** 본문의 AI 제안은 본문 안에서 번호를 눌러 여는 제안 창(`SuggestionCard`)으로 받고 버린다.
+- **Don't** 입력칸에 색 있는 밑줄 테두리나 배경 상자를 덧붙여 AI 표시를 하지 않는다.
+
+---
+
+## Monti 화면
+
+- **Do** Monti 자신의 화면(Monti 창 · 승인 상자 · 제안 창) 안에서는 Monti를 이름 대신 그림(눈, 마스코트)으로 보인다. 그 안에 `monti`라는 글자를 쓰지 않는다. 상태 줄의 여는 버튼만 `Monti`라고 쓴다.
+- **Do** Monti의 답은 말풍선 없이 글로만 선다. 말풍선은 내 글뿐이고 먹색(뒤집힌 판)이다.
+- **Do** 승인은 요청 하나에 승인 상자 하나다. 여러 요청을 한 목록으로 묶지 않는다.
+- **Do** Monti 카드(승인 상자, 제안 창)의 보이는 끝은 카드 끝에서 12px이다. 눈 · 글 · 채운 버튼은 12px, 끝이 가는 화살표는 약 15px에 둔다. 글자만 있는 위험 버튼은 상자를 끝에서 6px에 두어 초점 고리가 카드 안에 남게 한다.
+- **Do** AI가 일하는 동안은 `ThinkingIndicator` 하나만 두고, 일을 시작하면 같은 자리에서 그 일의 줄(`TraceLine running`)로 바꾼다.
+
+---
+
+## 글
+
+- **Do** 모든 글은 `~요` 말투로 짧게 쓴다(`저장했어요`, `찾는 것이 없어요`). AI가 한 일의 줄도 같은 말투다.
+- **Do** 오류 문구는 까닭 하나를 짧게 말한다.
+- **Don't** 고치는 방법을 알려 주는 보조 문구나 설명 줄을 붙이지 않는다. 헷갈리는 곳은 글을 늘리지 말고 화면을 고친다.
+
+---
+
+## 접근성
+
+- **Do** 초점은 키보드로 왔을 때만(`:focus-visible`) 그린다. 버튼 · 컨트롤은 `focusRing`, 입력칸은 `fieldFocus`, 입력칸 묶음은 바깥 상자 하나만 고리를 그린다(`fieldGroupFocus`).
+- **Do** 아이콘만 있는 버튼에는 `aria-label`을 주고, 이름이 보이지 않으면 `Tooltip`으로 보인다. 장식 아이콘과 마스코트는 숨긴다(`Icon`은 늘 `aria-hidden`).
+- **Do** 오류 알림은 `role="alert"`, 일반 안내와 완료 알림은 `role="status"` · `aria-live="polite"`로 알린다.
+- **Do** 상태는 색과 함께 모양이나 글로도 알린다(`StatusDot`의 점 모양과 글자, 오류 문구).
+- **Do** 숫자와 날짜는 `tabular-nums`, 코드 · 주소 · 키캡은 고정폭 글꼴로 쓴다.
+- **Do** `prefers-reduced-motion: reduce`를 따른다. 마스코트는 멈춘 그림으로, 전환은 끄거나 짧게 바꾼다.
+- **Do** 한글처럼 조합 중인 글자의 Enter로는 보내지 않는다.
+
+---
+
+## 구현
+
+- **Do** 화면을 짜기 전에 `packages/ui/src/index.ts`와 [design-components.md](design-components.md)에서 있는 부품을 먼저 찾는다. 목록 · 미디어 · 휴지통 · 도구 · 설정 화면은 `PageShell` · `PageHeader` · `StatusBar` · `PageSection` 골격을 쓴다.
+- **Do** 부품을 만들거나 고치면 그 부품의 스토리도 함께 고친다. 화면 스토리만 보지 말고 부품 스토리에서 상태를 확인한다.
+- **Do** 화면 모드 전환(시스템 · 밝게 · 어둡게)은 설정 화면에 둔다. 설정 화면이 생기기 전까지는 사이드바 맨 아래에 둔다.
+- **Don't** 공개 부품에 `className`이나 `style` prop을 열지 않는다. 모양은 `variant` · `size`로 고른다.
+- **Don't** `packages/admin/src`에서 Tailwind 임의 값(`bg-[#fff]`, `p-[13px]`), JSX `style` 생값, 생 HTML 폼 컨트롤(`<button>` · `<input>` · `<select>` · `<textarea>`, `type="file"`은 빼고)을 쓰지 않는다. `agent-guard/design-lint.mjs`가 막고, 지운 옛 토큰 이름이 되살아나는 것도 막는다.
+- **Don't** 아이콘은 `lucide-react` 밖에서 가져오지 않는다. 직접 그린 SVG는 마스코트와 상태 점 같은 ui 안의 몇 가지뿐이다.

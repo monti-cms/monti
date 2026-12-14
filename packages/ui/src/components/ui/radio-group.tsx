@@ -29,7 +29,7 @@ export function Radio({ label, ai, id, ...props }: RadioProps) {
 				className={cn(
 					"group/radio-group-item peer relative flex aspect-square size-4.5 shrink-0 cursor-pointer items-center justify-center rounded-full border-[length:var(--monti-stroke-control)] border-line-strong bg-block outline-none transition-colors after:absolute after:-inset-x-3 after:-inset-y-2",
 					focusRing,
-					"aria-invalid:border-danger data-ai:data-checked:border-brand data-disabled:cursor-not-allowed data-checked:border-primary",
+					"aria-invalid:border-danger-line aria-invalid:not-data-checked:bg-danger-soft data-ai:data-checked:border-brand data-disabled:cursor-not-allowed data-checked:border-primary",
 				)}
 				{...props}
 			>

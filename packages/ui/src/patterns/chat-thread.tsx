@@ -240,11 +240,11 @@ export function ChatAttachment({
 			data-slot="attachment"
 			data-state={state}
 			aria-busy={busy || undefined}
-			className="group/attachment relative flex w-fit min-w-40 max-w-full shrink-0 items-center gap-2 rounded-around-1.5 border border-line bg-block p-1.5 pe-2 text-ink text-type-control transition-colors data-[state=error]:border-danger-line data-[state=idle]:border-dashed"
+			className="group/attachment relative flex w-fit min-w-40 max-w-full shrink-0 items-center gap-2 rounded-around-1.5 border border-line bg-block p-1.5 pe-2 text-ink text-type-control transition-colors data-[state=error]:border-danger-line data-[state=idle]:border-dashed data-[state=error]:bg-danger-soft"
 		>
 			<div
 				data-slot="attachment-media"
-				className="relative flex aspect-square w-8 shrink-0 items-center justify-center overflow-hidden rounded-control bg-fill text-ink group-data-[state=error]/attachment:bg-danger-soft group-data-[state=error]/attachment:text-danger [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none"
+				className="relative flex aspect-square w-8 shrink-0 items-center justify-center overflow-hidden rounded-control bg-fill text-ink group-data-[state=error]/attachment:bg-block group-data-[state=error]/attachment:text-danger [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none"
 			>
 				{icon ?? <Icon icon={FileText} />}
 			</div>

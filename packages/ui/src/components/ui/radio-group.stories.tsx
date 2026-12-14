@@ -34,3 +34,16 @@ export const AiChosen: Story = {
 	name: "AI가 고름",
 	args: { defaultValue: "ai" },
 };
+
+export const Invalid: Story = {
+	name: "오류",
+	args: {
+		defaultValue: undefined,
+		children: (
+			<>
+				<Radio value="translated" label="번역만" aria-invalid />
+				<Radio value="always" label="항상" aria-invalid />
+			</>
+		),
+	},
+};

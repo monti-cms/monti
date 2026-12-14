@@ -23,7 +23,7 @@ export function Switch({ label, ai, id, ...props }: SwitchProps) {
 			className={cn(
 				"peer group/switch relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent p-px outline-none transition-colors after:absolute after:inset-x-0 after:-inset-y-2",
 				focusRing,
-				"aria-invalid:border-danger data-ai:data-checked:bg-brand data-disabled:cursor-not-allowed data-checked:bg-primary data-unchecked:bg-fill-hover",
+				"aria-invalid:border-danger-line data-ai:data-checked:bg-brand data-disabled:cursor-not-allowed data-checked:bg-primary data-unchecked:bg-fill-hover aria-invalid:data-unchecked:bg-danger-soft",
 				!label && "data-disabled:opacity-40",
 			)}
 			{...props}

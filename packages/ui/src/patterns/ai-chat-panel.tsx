@@ -55,7 +55,7 @@ export function AiChatPanel({
 	onExpand,
 	expandLabel = "크게 보기",
 	empty = false,
-	emptyTitle = "안녕하세요, monti예요",
+	emptyTitle = "안녕하세요",
 	emptyDescription = "무엇을 도와드릴까요?",
 	suggestions,
 	thinking = false,
