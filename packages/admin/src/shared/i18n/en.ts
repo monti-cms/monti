@@ -302,7 +302,6 @@ export const en: Messages = {
 			selectPlaceholder: "Select",
 			emptyOptions: "No matching options",
 			openOptions: (label) => `${label} options`,
-			createOption: (name) => `Create "${name}"`,
 			noMedia: "No media selected",
 		},
 	},

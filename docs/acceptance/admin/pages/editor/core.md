@@ -120,11 +120,10 @@
 <summary><strong><code>ADM-EDT-7</code></strong> <code>[story]</code> 글 설정 패널에서 슬러그와 스키마 필드를 수정해 저장한다</summary>
 
 - **전제**: `text`, `number`, `boolean`, `date`, `select`, `relation`, `conditional` 필드가 정의된 컬렉션의 글이 열려 있다
-- **행동**: `글 설정` 패널에서 슬러그와 `text`·`number`·`boolean`·`date`·`select`·`relation` 값(기존 항목 선택 및 본문 없는 대상 컬렉션의 인라인 새 값 생성 포함), 조건부 분기·하위 필드를 수정하고 저장한다
+- **행동**: `글 설정` 패널에서 슬러그와 `text`·`number`·`boolean`·`date`·`select`·`relation` 값, 조건부 분기·하위 필드를 수정하고 저장한다
 - **결과**:
   - `ADM-EDT-7.1` `entries.update`에 변경된 `slug`가 전달된다
   - `ADM-EDT-7.2` `entries.update`의 `fields`에 변경된 `text`·`number`·`boolean`·`select`·`relation` 값과 오프셋이 포함된 ISO `date` 문자열, `{ option, fields }` 형태의 조건부 필드 값이 전달된다
-  - `ADM-EDT-7.3` 다중 `relation` 드롭다운에서 목록에 없는 이름을 입력해 새로 만들기를 고르면 대상 컬렉션에 `entries.create`가 호출되고 반환된 `id`가 즉시 `fields` 선택 목록에 합쳐져 저장된다
 
 </details>
 

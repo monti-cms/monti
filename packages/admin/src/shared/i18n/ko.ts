@@ -300,7 +300,6 @@ export interface Messages {
 			selectPlaceholder: string;
 			emptyOptions: string;
 			openOptions: (label: string) => string;
-			createOption: (name: string) => string;
 			noMedia: string;
 		};
 	};
@@ -832,7 +831,6 @@ export const ko: Messages = {
 			selectPlaceholder: "선택",
 			emptyOptions: "맞는 항목이 없습니다",
 			openOptions: (label) => `${label} 목록 열기`,
-			createOption: (name) => `"${name}" 새로 만들기`,
 			noMedia: "선택된 미디어가 없습니다",
 		},
 	},

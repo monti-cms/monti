@@ -1,10 +1,6 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Entry, EntryList } from "../../../data/types.ts";
-import { entryQueries } from "../../../entities/entry/api/queries.ts";
-import { NEW_ENTRY, titleFieldKey } from "../../../entities/entry/model/entry.ts";
-import { useAdminClient } from "../../../shared/api/provider.tsx";
-import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
+import { useEffect, useState } from "react";
+import type { Entry } from "../../../data/types.ts";
+import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import type { EditorDialogsProps } from "./editor-states.tsx";
 import { useEditorActions } from "./use-editor-actions.ts";
 import { useEditorData } from "./use-editor-data.ts";
@@ -40,17 +36,12 @@ export function useEditorController({
 	onDirtyChange,
 	onAllowNavigation,
 }: UseEditorControllerInput) {
-	const client = useAdminClient();
-	const queryClient = useQueryClient();
-	const m = useMessages();
 	const [versionState, setVersionState] = useState<{ key: string; mode: "draft" | "published" }>({
 		key: "",
 		mode: "draft",
 	});
 	const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
 	const [actionPending, setActionPending] = useState(false);
-	const [creatingCount, setCreatingCount] = useState(0);
-	const inFlightCreateRef = useRef<Set<string>>(new Set());
 
 	const entryKey =
 		id === NEW_ENTRY
@@ -161,57 +152,10 @@ export function useEditorController({
 		onConfirmTrash: () => void actions.executeTrash(),
 	};
 
-	const creatableCollections = useMemo(() => {
-		const set = new Set<string>();
-		for (const [key, col] of Object.entries(data.schema?.collections ?? {})) {
-			if (!col.body) set.add(key);
-		}
-		return set;
-	}, [data.schema]);
-
-	const createRelation = useCallback(
-		async (targetCollection: string, name: string): Promise<string | null> => {
-			if (!data.schema) return null;
-			const trimmed = name.trim();
-			if (!trimmed) return null;
-			const dedupKey = `${targetCollection}:${trimmed.toLowerCase()}`;
-			if (inFlightCreateRef.current.has(dedupKey)) return null;
-			inFlightCreateRef.current.add(dedupKey);
-			setCreatingCount((n) => n + 1);
-			const targetLocale = save.savedEntry?.locale ?? data.schema.locales[0] ?? "ko";
-			const targetTitleKey = titleFieldKey({ schema: data.schema }, targetCollection);
-			try {
-				const created = await client.entries.create({
-					collection: targetCollection,
-					locale: targetLocale,
-					slug: null,
-					folder_id: null,
-					fields: { [targetTitleKey]: trimmed },
-				});
-				queryClient.setQueryData<EntryList>(
-					entryQueries.list(client, { collection: targetCollection, limit: 200, offset: 0 }).queryKey,
-					(prev) => (prev ? { ...prev, items: [created, ...prev.items], total: prev.total + 1 } : prev),
-				);
-				void queryClient.invalidateQueries({ queryKey: entryQueries.all });
-				return created.id;
-			} catch (error) {
-				save.pushToast(errorMessage(m, error), "danger");
-				return null;
-			} finally {
-				inFlightCreateRef.current.delete(dedupKey);
-				setCreatingCount((n) => Math.max(0, n - 1));
-			}
-		},
-		[client, data.schema, m, queryClient, save],
-	);
-
 	const formProps = {
 		missingKeys: isPublishedView ? [] : save.missingKeys,
 		slugError: isPublishedView ? null : save.slugError,
 		relationsByCollection: data.relationsByCollection,
-		creatableCollections,
-		creatingRelation: creatingCount > 0,
-		onCreateRelation: isPublishedView ? undefined : createRelation,
 		mediaById: data.mediaById,
 		disabled: isPublishedView,
 		onSlugChange: (next: string | null) => save.updateDraft((prev) => ({ ...prev, slug: next })),

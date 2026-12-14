@@ -579,25 +579,13 @@ export const EditAllSchemaFieldTypes: Story = {
 				},
 			});
 		});
-		const created: { input: Record<string, unknown>; id: string }[] = [];
-		const origCreate = client.entries.create.bind(client.entries);
-		client.entries.create = async (input) => {
-			const result = await origCreate(input);
-			created.push({ input: input as unknown as Record<string, unknown>, id: result.id });
-			return result;
-		};
 		(globalThis as Record<string, unknown>).__edt7 = updates;
-		(globalThis as Record<string, unknown>).__edt7Created = created;
 		return <EditorHarness client={client} collection="posts" id={DRAFT_ID} autosaveDelayMs={60_000} />;
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const body = within(document.body);
 		const updates = (globalThis as Record<string, unknown>).__edt7 as Record<string, unknown>[];
-		const created = (globalThis as Record<string, unknown>).__edt7Created as {
-			input: Record<string, unknown>;
-			id: string;
-		}[];
 		await userEvent.click(await canvas.findByRole("button", { name: "글 설정" }));
 
 		const slugInput = canvas.getByRole("textbox", { name: "주소" });
@@ -617,9 +605,6 @@ export const EditAllSchemaFieldTypes: Story = {
 		const tagCombo = canvas.getByRole("combobox", { name: "태그" });
 		await userEvent.click(tagCombo);
 		await userEvent.click(await body.findByRole("option", { name: "리뷰" }));
-		await userEvent.type(tagCombo, "새태그");
-		await userEvent.click(await body.findByRole("option", { name: '"새태그" 새로 만들기' }));
-		await canvas.findByText("새태그");
 		await userEvent.keyboard("{Escape}");
 
 		await userEvent.click(canvas.getByRole("combobox", { name: "출처" }));
@@ -641,15 +626,9 @@ export const EditAllSchemaFieldTypes: Story = {
 				typeof fields.eventAt === "string" &&
 				/[+-]\d{2}:\d{2}$/.test(fields.eventAt) &&
 				fields.category === "가이드" &&
-				JSON.stringify(fields.source) === JSON.stringify({ option: "external", fields: { url: "https://monti.dev" } }),
-		).toBe(true);
-		// ADM-EDT-7.3
-		expect(
-			created[0]?.input.collection === "tags" &&
-				(created[0]?.input.fields as Record<string, unknown> | undefined)?.name === "새태그" &&
-				savedTags.length === 2 &&
+				savedTags.length === 1 &&
 				savedTags[0] === TAG_ID &&
-				savedTags[1] === created[0]?.id,
+				JSON.stringify(fields.source) === JSON.stringify({ option: "external", fields: { url: "https://monti.dev" } }),
 		).toBe(true);
 	},
 };
