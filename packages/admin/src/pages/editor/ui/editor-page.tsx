@@ -112,6 +112,7 @@ export function EditorPage({
 						hasPreview={Boolean(onPreview)}
 						settingsButtonRef={settingsButtonRef}
 						onBack={ctrl.requestBack}
+						onSave={() => void save.saveNow()}
 						onVersionChange={setVersion}
 						onPreview={() => void actions.preview()}
 						onToggleSettings={() => setSettingsOpen((prev) => !prev)}

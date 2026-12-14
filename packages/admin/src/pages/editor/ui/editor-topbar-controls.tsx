@@ -81,6 +81,7 @@ export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "on
 	hasPreview: boolean;
 	settingsButtonRef: RefObject<HTMLButtonElement | null>;
 	onBack: () => void;
+	onSave: () => void;
 	onVersionChange: (next: "draft" | "published") => void;
 	onPreview: () => void;
 	onToggleSettings: () => void;
@@ -108,6 +109,7 @@ export function EditorHeaderBar({
 	hasPreview,
 	settingsButtonRef,
 	onBack,
+	onSave,
 	onVersionChange,
 	onPreview,
 	onToggleSettings,
@@ -215,6 +217,9 @@ export function EditorHeaderBar({
 					<Icon icon={PanelRight} />
 				</ToggleButton>
 			) : null}
+			<Button variant="secondary" size="md" disabled={saveStatus !== "unsaved" || actionPending} onClick={onSave}>
+				{m.editor.save}
+			</Button>
 			<PublishSplitControl
 				status={status}
 				hasPublished={hasPublished}

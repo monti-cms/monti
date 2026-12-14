@@ -114,18 +114,28 @@ export function EntrySideEditor({
 								{save.saveStatus === "saved" && isPersisted ? <Icon icon={Check} size="sm" /> : null}
 								{saveLabel}
 							</output>
-							<PublishSplitControl
-								status={actions.status}
-								hasPublished={actions.hasPublished}
-								isPersisted={isPersisted}
-								actionPending={actions.actionPending}
-								onViewPublished={() => setVersion("published")}
-								onPublish={() => void actions.publish()}
-								onUnpublish={() => void actions.unpublish()}
-								onRequestRevert={() => actions.setRevertConfirmOpen(true)}
-								onDuplicate={() => void actions.duplicate()}
-								onRequestTrash={actions.requestTrash}
-							/>
+							<div className="flex items-center gap-1.5">
+								<Button
+									variant="secondary"
+									size="md"
+									disabled={save.saveStatus !== "unsaved" || actions.actionPending}
+									onClick={() => void save.saveNow()}
+								>
+									{m.editor.save}
+								</Button>
+								<PublishSplitControl
+									status={actions.status}
+									hasPublished={actions.hasPublished}
+									isPersisted={isPersisted}
+									actionPending={actions.actionPending}
+									onViewPublished={() => setVersion("published")}
+									onPublish={() => void actions.publish()}
+									onUnpublish={() => void actions.unpublish()}
+									onRequestRevert={() => actions.setRevertConfirmOpen(true)}
+									onDuplicate={() => void actions.duplicate()}
+									onRequestTrash={actions.requestTrash}
+								/>
+							</div>
 						</div>
 					)
 				}
