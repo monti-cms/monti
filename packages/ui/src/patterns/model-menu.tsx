@@ -1,5 +1,4 @@
-import { Radio as RadioPrimitive } from "@base-ui/react/radio";
-import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
+import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "../components/ui/dropdown-menu.tsx";
@@ -130,7 +129,10 @@ export function ModelMenu({
 	);
 }
 
-/** 생각 깊이 막대: 단계 수만큼의 칸이 고른 단계까지 짙게 찬다. 화살표 키로 옮긴다(메뉴로 넘기지 않는다). */
+/**
+ * 생각 깊이: 단계마다 점이 찍힌 둥근 홈 위를 손잡이가 미끄러진다. 끌거나 점을 누르거나 화살표 키로 옮긴다(키는 메뉴로 넘기지 않는다).
+ * 손잡이는 홈 안에서만 움직이고(`edge`), 점은 손잡이의 중심이 서는 자리에 찍힌다.
+ */
 function ThinkingDepth({ value, levels, onValueChange, label }: ModelMenuThinking & { label: string }) {
 	return (
 		<div data-slot="model-menu-thinking" className="flex flex-col gap-2 px-2.5 pt-1.5 pb-2">
@@ -138,23 +140,30 @@ function ThinkingDepth({ value, levels, onValueChange, label }: ModelMenuThinkin
 				<span>{label}</span>
 				<span className="text-ink-soft text-type-caption">{levels[value]}</span>
 			</div>
-			<RadioGroupPrimitive
-				aria-label={label}
-				value={String(value)}
-				onValueChange={(next) => onValueChange(Number(next))}
+			<SliderPrimitive.Root
+				value={value}
+				min={0}
+				max={levels.length - 1}
+				step={1}
+				thumbAlignment="edge"
 				onKeyDown={keepKeys}
-				className="flex gap-1"
+				onValueChange={(next) => onValueChange(Array.isArray(next) ? (next[0] ?? 0) : next)}
 			>
-				{levels.map((level, index) => (
-					<RadioPrimitive.Root
-						key={level}
-						value={String(index)}
-						aria-label={level}
-						data-on={index <= value || undefined}
-						className="relative h-1.5 flex-1 cursor-pointer rounded-full bg-fill outline-none transition-colors after:absolute after:inset-x-0 after:-inset-y-2 hover:bg-fill-hover focus-visible:outline-1 focus-visible:outline-focus focus-visible:outline-offset-2 data-on:bg-ink"
-					/>
-				))}
-			</RadioGroupPrimitive>
+				<SliderPrimitive.Control className="flex h-5 w-full cursor-pointer touch-none items-center">
+					<SliderPrimitive.Track className="relative h-5 w-full rounded-full bg-fill">
+						<span aria-hidden="true" className="absolute inset-x-1.5 inset-y-0 flex items-center justify-between">
+							{levels.map((level) => (
+								<span key={level} className="size-1 rounded-full bg-ink-soft" />
+							))}
+						</span>
+						<SliderPrimitive.Thumb
+							aria-label={label}
+							getAriaValueText={(_formatted, next) => levels[next] ?? ""}
+							className="size-4 rounded-full bg-block shadow-float outline-none transition-[left] focus-visible:outline-1 focus-visible:outline-focus focus-visible:outline-offset-2"
+						/>
+					</SliderPrimitive.Track>
+				</SliderPrimitive.Control>
+			</SliderPrimitive.Root>
 		</div>
 	);
 }

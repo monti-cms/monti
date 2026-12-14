@@ -87,8 +87,11 @@ export const Thinking: Story = {
 	args: Default.args,
 	play: async ({ canvas, userEvent }) => {
 		await userEvent.click(canvas.getByRole("button", { name: /Sonnet 5.5/ }));
-		await userEvent.click(await screen.findByRole("radio", { name: "깊게" }));
-		await expect(screen.getByRole("radio", { name: "깊게" })).toBeChecked();
+		const slider = await screen.findByRole("slider", { name: "생각 깊이" });
+		await expect(slider).toHaveAttribute("aria-valuetext", "보통");
+		slider.focus();
+		await userEvent.keyboard("{ArrowRight}");
+		await expect(slider).toHaveAttribute("aria-valuetext", "깊게");
 		await expect(screen.getByRole("menu")).toHaveTextContent("생각 깊이깊게");
 	},
 };
