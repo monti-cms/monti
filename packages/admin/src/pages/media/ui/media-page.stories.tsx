@@ -912,7 +912,7 @@ export const EmptyLibrary: Story = {
 		const canvas = within(canvasElement);
 		await waitFor(() => {
 			// ADM-MED-17.1
-			expect(canvas.getByText("아직 파일이 없습니다")).toBeInTheDocument();
+			expect(canvas.getByText("아직 파일이 없어요")).toBeInTheDocument();
 			// ADM-MED-17.1
 			expect(canvas.getAllByRole("button", { name: "올리기" }).length).toBeGreaterThanOrEqual(2);
 		});
@@ -934,7 +934,7 @@ export const NoSearchMatchAndReset: Story = {
 		await userEvent.type(canvas.getByRole("searchbox"), "없는파일명{Enter}");
 		await waitFor(() => {
 			// ADM-MED-18.1
-			expect(canvas.getByText("맞는 파일이 없습니다")).toBeInTheDocument();
+			expect(canvas.getByText("맞는 파일이 없어요")).toBeInTheDocument();
 			// ADM-MED-18.1
 			expect(canvas.getByRole("button", { name: "필터 지우기" })).toBeInTheDocument();
 		});
@@ -958,7 +958,7 @@ export const LoadingState: Story = {
 		// ADM-MED-19.1
 		expect(canvas.getByText("불러오는 중…")).toBeInTheDocument();
 		// ADM-MED-19.1
-		expect(canvas.queryByText("아직 파일이 없습니다")).not.toBeInTheDocument();
+		expect(canvas.queryByText("아직 파일이 없어요")).not.toBeInTheDocument();
 	},
 };
 
@@ -982,7 +982,7 @@ export const LoadErrorAndRetry: Story = {
 		const canvas = within(canvasElement);
 		await waitFor(() => {
 			// ADM-MED-20.1
-			expect(canvas.getByText("미디어를 불러오지 못했습니다")).toBeInTheDocument();
+			expect(canvas.getByText("미디어를 불러오지 못했어요")).toBeInTheDocument();
 			// ADM-MED-20.1
 			expect(canvas.getByRole("button", { name: "다시 시도" })).toBeInTheDocument();
 		});
@@ -1121,7 +1121,7 @@ export const FolderValidationAndConflict: Story = {
 		await userEvent.click(within(document.body).getByRole("button", { name: "만들기" }));
 		await waitFor(() => {
 			// ADM-MED-25.2
-			expect(within(document.body).getByText("같은 이름의 폴더가 이미 있습니다.")).toBeInTheDocument();
+			expect(within(document.body).getByText("같은 이름의 폴더가 이미 있어요.")).toBeInTheDocument();
 			// ADM-MED-25.2
 			expect(input).toHaveValue("표지");
 		});

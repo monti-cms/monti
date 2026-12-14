@@ -224,7 +224,7 @@ export const entries: Handlers<"entries"> = {
 		if (input.expected_updated_at !== undefined) {
 			const expectedMs = new Date(input.expected_updated_at).getTime();
 			if (expectedMs !== prev.updated_at.getTime()) {
-				throw new AdminClientError("CONFLICT", "다른 수정과 충돌했습니다");
+				throw new AdminClientError("CONFLICT", "다른 수정과 충돌했어요");
 			}
 		}
 		const nextSlug = input.slug === undefined ? prev.slug : input.slug;

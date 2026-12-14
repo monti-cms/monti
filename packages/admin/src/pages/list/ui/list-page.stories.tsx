@@ -1014,7 +1014,7 @@ export const EmptyCollectionState: Story = {
 	},
 	play: async ({ args, canvas }) => {
 		// ADM-LST-15.1
-		expect(await canvas.findByText("아직 글이 없습니다")).toBeVisible();
+		expect(await canvas.findByText("아직 글이 없어요")).toBeVisible();
 		const createButtons = canvas.getAllByRole("button", { name: "새 글" });
 		const emptyAction = createButtons.at(-1) as HTMLElement;
 		// ADM-LST-15.1
@@ -1043,7 +1043,7 @@ export const NoSearchMatchState: Story = {
 		await canvas.findByRole("link", { name: "원래 있는 글" });
 		await userEvent.type(await canvas.findByPlaceholderText("검색"), "존재하지않는단어{Enter}");
 		// ADM-LST-16.1
-		expect(await canvas.findByText("맞는 글이 없습니다")).toBeVisible();
+		expect(await canvas.findByText("맞는 글이 없어요")).toBeVisible();
 		const clearBtn = canvas.getByRole("button", { name: "필터 지우기" });
 		// ADM-LST-16.1
 		expect(clearBtn).toBeVisible();
@@ -1079,7 +1079,7 @@ export const PublishRejectionHandling: Story = {
 		await userEvent.click(within(badRow).getByRole("button", { name: /더보기/ }));
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "발행" }));
 		// ADM-LST-17.1
-		expect(await canvas.findByText("보낸 값이 맞지 않습니다.")).toBeVisible();
+		expect(await canvas.findByText("보낸 값이 맞지 않아요.")).toBeVisible();
 		// ADM-LST-17.1
 		expect(within(badRow).getByText("초안")).toBeVisible();
 
@@ -1121,7 +1121,7 @@ export const FolderValidationAndConflict: Story = {
 		await userEvent.type(nameInput, "안내");
 		await userEvent.click(within(document.body).getByRole("button", { name: "만들기" }));
 		// ADM-LST-18.2
-		expect(await within(document.body).findByText("같은 이름의 폴더가 이미 있습니다.")).toBeVisible();
+		expect(await within(document.body).findByText("같은 이름의 폴더가 이미 있어요.")).toBeVisible();
 		// ADM-LST-18.2
 		expect(within(document.body).getByRole("dialog")).toBeVisible();
 		await userEvent.click(within(document.body).getByRole("button", { name: "취소" }));
@@ -1452,7 +1452,7 @@ export const RegressionEmptyStateAllowsContextMenu: Story = {
 		return <ListStoryHarness client={client} />;
 	},
 	play: async ({ canvas, canvasElement }) => {
-		await canvas.findByText("아직 글이 없습니다");
+		await canvas.findByText("아직 글이 없어요");
 		const emptyCanvas = canvasElement.querySelector('[data-slot="list-empty-canvas"]') as HTMLElement;
 		fireEvent.contextMenu(emptyCanvas);
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "새 폴더" }));
