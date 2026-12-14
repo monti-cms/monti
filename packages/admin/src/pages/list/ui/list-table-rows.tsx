@@ -1,4 +1,4 @@
-import { Checkbox, ContextMenu, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
+import { Checkbox, ContextMenu, LocaleBadge, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
 import type { Entry, Folder } from "../../../data/types.ts";
 import { ParentFolderRow, SharedFolderTableRow } from "../../../entities/folder/ui/folder-table-rows.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -174,11 +174,7 @@ export function EntryTableRow({
 												{displayTitle}
 											</span>
 										</a>
-										{isFallback ? (
-											<span className="shrink-0 rounded-mark bg-fill px-1.5 py-0.5 font-mono text-ink-soft text-type-caption">
-												{sourceLocale.toUpperCase()}
-											</span>
-										) : null}
+										{isFallback ? <LocaleBadge code={sourceLocale} /> : null}
 									</span>
 								</TableCell>
 							);

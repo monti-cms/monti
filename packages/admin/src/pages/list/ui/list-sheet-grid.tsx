@@ -1,4 +1,4 @@
-import { ContextMenu, Icon } from "@monti-cms/ui";
+import { ContextMenu, Icon, LocaleBadge } from "@monti-cms/ui";
 import { FileText } from "lucide-react";
 import type { Entry, Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -110,13 +110,7 @@ function EntrySheetTile({
 			}
 			title={displayTitle}
 			titleTone={rawTitle.length === 0 || isFallback ? "soft" : "ink"}
-			titleBadge={
-				isFallback ? (
-					<span className="shrink-0 rounded-mark bg-fill px-1.5 py-0.5 font-mono text-ink-soft text-type-caption">
-						{sourceLocale.toUpperCase()}
-					</span>
-				) : undefined
-			}
+			titleBadge={isFallback ? <LocaleBadge code={sourceLocale} /> : undefined}
 			href={`#/c/${encodeURIComponent(collection)}/${encodeURIComponent(entry.id)}`}
 			onOpen={() => {
 				if (!suppressClick()) actions.onOpenEntry(entry);

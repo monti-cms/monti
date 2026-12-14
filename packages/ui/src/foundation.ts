@@ -47,6 +47,7 @@ export { AiText } from "./primitives/ai.tsx";
 export { type BrandSize, MontiEyes, type MontiEyesProps, MontiLogo, type MontiLogoProps } from "./primitives/brand.tsx";
 export { Chip, type ChipProps } from "./primitives/chip.tsx";
 export { Icon, type IconSize } from "./primitives/icon.tsx";
+export { LocaleBadge, type LocaleBadgeProps } from "./primitives/locale-badge.tsx";
 export {
 	MontiActor,
 	type MontiActorHandle,
