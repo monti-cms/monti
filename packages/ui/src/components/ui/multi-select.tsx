@@ -75,10 +75,13 @@ export function MultiSelect({
 		? [...visibleOptions.map((opt) => opt.value), CREATE_SENTINEL]
 		: visibleOptions.map((opt) => opt.value);
 
+	// 칩(24px)과 칸 가장자리의 여백을 위·아래·왼쪽 같게 두고(1px 투명 테두리 + 안쪽 여백), 칩 모서리 = 칸 모서리 − 그 여백으로 깎아
+	// 두 곡선이 한 중심을 갖게 한다. 칩이 한 줄이면 칸 높이는 다른 칸과 같은 32 · 28px다.
 	const sizing =
 		size === "sm"
-			? "min-h-7 rounded-control py-0.5 ps-1.5 pe-1 text-type-label"
-			: "min-h-8 rounded-control py-1 ps-2 pe-1.5 text-type-menu";
+			? "min-h-7 rounded-control py-0.25 ps-0.25 pe-1 text-type-label"
+			: "min-h-8 rounded-control py-0.75 ps-0.75 pe-1.5 text-type-menu";
+	const chipCorner = size === "sm" ? "rounded-inside-0.5" : "rounded-inside-1";
 
 	const inputPlaceholder =
 		value.length === 0 ? (typeof placeholder === "string" ? placeholder : searchPlaceholder) : undefined;
@@ -129,7 +132,7 @@ export function MultiSelect({
 						<ComboboxPrimitive.Chip
 							key={id}
 							data-slot="combobox-chip"
-							className="inline-flex min-h-6 max-w-full items-center gap-1 rounded-control bg-block ps-2 pe-1 text-ink text-type-label"
+							className={`inline-flex min-h-6 max-w-full items-center gap-1 bg-block ps-2 pe-1 text-ink text-type-label ${chipCorner}`}
 						>
 							<span className="min-w-0 truncate">{label}</span>
 							{disabled ? null : (
@@ -160,7 +163,7 @@ export function MultiSelect({
 							handleCreate();
 						}
 					}}
-					className="min-w-12 flex-1 border-0 bg-transparent px-1 py-0.5 font-sans text-ink text-type-menu outline-none placeholder:text-ink-soft disabled:cursor-not-allowed"
+					className="min-w-12 flex-1 border-0 bg-transparent py-0.5 ps-2.25 pe-1 font-sans text-ink text-type-menu outline-none placeholder:text-ink-soft disabled:cursor-not-allowed"
 				/>
 				<ComboboxPrimitive.Trigger
 					data-slot="combobox-trigger"

@@ -160,9 +160,9 @@ export function ChatInput({
 								onClick={onStop}
 								className={`${GROUP_BUTTON} bg-ink text-block hover:opacity-85 focus-visible:opacity-85`}
 							>
-								{/* 시안의 정지 표시: 24px 칸 가운데 10px 네모. lucide Square는 같은 칸에 18px를 그려 너무 크다. */}
+								{/* 정지 표시: 24px 칸 가운데 12px 네모(시안 10px에서 소유자가 조금 키움). lucide Square는 같은 칸에 18px를 그려 너무 크다. */}
 								<svg viewBox="0 0 24 24" className="size-6" aria-hidden="true">
-									<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" />
+									<rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" />
 								</svg>
 							</button>
 						</div>
