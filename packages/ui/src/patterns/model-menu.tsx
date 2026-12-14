@@ -130,7 +130,8 @@ export function ModelMenu({
 }
 
 /**
- * 생각 깊이: 단계마다 점이 찍힌 둥근 홈. 고른 단계까지 홈이 한 단계 짙게 차고, 고른 점은 크고 짙다.
+ * 생각 깊이: 단계마다 점이 찍힌 둥근 홈. 고른 단계까지 홈이 짙은 회색(line-strong)으로 차고, 고른 점은 그 위에 크게 판 색(block)으로 뚫린다.
+ * 홈은 떠 있는 판 위에서도 보이도록 채운 면의 가리킨 색(fill-hover)을 쓴다.
  * 홈 어디든 누르거나 끌거나 화살표 키로 옮긴다(키는 메뉴로 넘기지 않는다). 위 줄은 왼쪽에 모델 이름, 오른쪽에 고른 단계.
  */
 function ThinkingDepth({
@@ -156,12 +157,12 @@ function ThinkingDepth({
 				onKeyDown={keepKeys}
 				onValueChange={(next) => onValueChange(Array.isArray(next) ? (next[0] ?? 0) : next)}
 			>
-				<SliderPrimitive.Control className="group/depth flex h-5 w-full cursor-pointer touch-none items-center">
-					<SliderPrimitive.Track className="relative h-5 w-full rounded-full bg-fill transition-colors group-hover/depth:bg-fill-hover">
+				<SliderPrimitive.Control className="flex h-5 w-full cursor-pointer touch-none items-center">
+					<SliderPrimitive.Track className="relative h-5 w-full rounded-full bg-fill-hover">
 						{/* 고른 점까지 찬 홈. 점의 중심은 양 끝에서 8px 안쪽이라, 찬 홈은 고른 점 너머 8px까지 덮는다. */}
 						<span
 							aria-hidden="true"
-							className="absolute inset-y-0 start-0 rounded-full bg-fill-hover transition-[width] group-hover/depth:bg-fill"
+							className="absolute inset-y-0 start-0 rounded-full bg-line-strong transition-[width]"
 							style={{ width: `calc((100% - 16px) * ${value / last} + 16px)` }}
 						/>
 						<span aria-hidden="true" className="absolute inset-x-1.5 inset-y-0 flex items-center justify-between">
@@ -174,7 +175,7 @@ function ThinkingDepth({
 							getAriaValueText={(_formatted, next) => levels[next] ?? ""}
 							className="flex size-4 items-center justify-center rounded-full outline-none focus-visible:outline-1 focus-visible:outline-focus"
 						>
-							<span aria-hidden="true" className="size-2 rounded-full bg-ink" />
+							<span aria-hidden="true" className="size-2 rounded-full bg-block" />
 						</SliderPrimitive.Thumb>
 					</SliderPrimitive.Track>
 				</SliderPrimitive.Control>
