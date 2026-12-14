@@ -34,12 +34,6 @@ export {
 	CodeBlockTitle,
 } from "./patterns/code-block.tsx";
 export {
-	PrefixInput,
-	type PrefixInputProps,
-	TagField,
-	TagFieldAdd,
-	type TagFieldItem,
-	type TagFieldProps,
 	ToggleButton,
 	type ToggleButtonProps,
 } from "./patterns/controls.tsx";

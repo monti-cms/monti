@@ -125,10 +125,11 @@ export function MultiSelect({
 				{value.map((id) => {
 					const label = labelById.get(id) ?? id;
 					return (
+						// 칩은 채운 칸(fill) 위에 서므로 한 단계 아래 면(block)으로 칠한다. 칸이 hover로 짙어져도 칩이 묻히지 않는다.
 						<ComboboxPrimitive.Chip
 							key={id}
 							data-slot="combobox-chip"
-							className="inline-flex min-h-6 max-w-full items-center gap-1 rounded-control bg-fill ps-2 pe-1 text-ink text-type-label"
+							className="inline-flex min-h-6 max-w-full items-center gap-1 rounded-control bg-block ps-2 pe-1 text-ink text-type-label"
 						>
 							<span className="min-w-0 truncate">{label}</span>
 							{disabled ? null : (
@@ -136,7 +137,7 @@ export function MultiSelect({
 									data-slot="combobox-chip-remove"
 									aria-label={removeLabel ? removeLabel(label) : label}
 									className={cn(
-										"inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-mark text-ink-soft hover:bg-fill-hover hover:text-ink",
+										"inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-mark text-ink-soft hover:bg-fill hover:text-ink",
 										focusRing,
 									)}
 								>

@@ -32,6 +32,6 @@ export const focusRing =
 export const fieldFocus =
 	"focus-visible:border-focus focus-visible:bg-block focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24";
 
-/** 입력칸 묶음(`InputGroup`·`PrefixInput` 등)용 초점. 안의 칸이 초점을 받으면 바깥 상자가 `fieldFocus`와 같은 고리를 그린다. */
+/** 입력칸 묶음(`InputGroup` 등)용 초점. 안의 칸이 초점을 받으면 바깥 상자가 `fieldFocus`와 같은 고리를 그린다. */
 export const fieldGroupFocus =
 	"has-focus-visible:border-focus has-focus-visible:bg-block has-focus-visible:ring-3 has-focus-visible:ring-focus/16 dark:has-focus-visible:ring-focus/24";

@@ -1,4 +1,4 @@
-import { ArrowUp, Square } from "lucide-react";
+import { ArrowUp } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useState } from "react";
 import { Icon } from "../foundation.ts";
 
@@ -160,7 +160,10 @@ export function ChatInput({
 								onClick={onStop}
 								className={`${GROUP_BUTTON} bg-ink text-block hover:opacity-85 focus-visible:opacity-85`}
 							>
-								<Square className="size-6 fill-current" aria-hidden="true" />
+								{/* 시안의 정지 표시: 24px 칸 가운데 10px 네모. lucide Square는 같은 칸에 18px를 그려 너무 크다. */}
+								<svg viewBox="0 0 24 24" className="size-6" aria-hidden="true">
+									<rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" />
+								</svg>
 							</button>
 						</div>
 					) : (

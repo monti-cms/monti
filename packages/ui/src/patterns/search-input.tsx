@@ -1,6 +1,5 @@
 import { Input as InputPrimitive } from "@base-ui/react/input";
 import { Search, X } from "lucide-react";
-import type { ReactNode } from "react";
 import { type FieldSize, Icon } from "../foundation.ts";
 import { cn } from "../lib/utils.ts";
 
@@ -14,8 +13,6 @@ export interface SearchInputProps {
 	size?: FieldSize;
 	/** 모서리 모양(`data-shape`로만 남고 그리는 모양은 바꾸지 않는다. 모두 control 모서리다). */
 	shape?: "rounded" | "pill";
-	/** 칸 안 오른쪽에 서는 범위·폴더 고르기(`전체 ∨`, `모든 폴더 ∨`). */
-	filters?: ReactNode;
 	"aria-label"?: string;
 	clearLabel?: string;
 	maxLength?: number;
@@ -30,7 +27,6 @@ export function SearchInput({
 	placeholder = "찾기",
 	size = "md",
 	shape = "rounded",
-	filters,
 	clearLabel = "지우기",
 	maxLength,
 	autoFocus,
@@ -72,11 +68,6 @@ export function SearchInput({
 				>
 					<Icon icon={X} size="sm" />
 				</button>
-			) : null}
-			{filters ? (
-				<span data-slot="input-group-addon" className="inline-flex flex-none items-center gap-1">
-					{filters}
-				</span>
 			) : null}
 		</div>
 	);
