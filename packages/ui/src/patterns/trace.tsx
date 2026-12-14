@@ -54,7 +54,10 @@ export function Trace({ summary, defaultOpen, open, onOpenChange, children }: Tr
 	);
 }
 
-/** 줄들의 세로 쌓임. 줄을 감싼 단추 · 링크도 줄과 같은 폭으로 서고, 초점 고리를 그린다. */
+/**
+ * 줄들의 세로 쌓임. 줄을 감싼 단추 · 링크도 줄과 같은 폭으로 서고, 초점 고리를 그린다.
+ * 지금 하는 줄(칩)의 말은 `trace-line`이 아닌 `trace-line-running`이라, 칩이 이 꾸밈(작은 모서리)을 받지 않는다.
+ */
 const LINES = `flex w-full min-w-0 flex-col items-start gap-1.5 *:has-[>[data-slot=trace-line]]:flex *:has-[>[data-slot=trace-line]]:min-w-0 *:has-[>[data-slot=trace-line]]:max-w-full *:has-[>[data-slot=trace-line]]:rounded-mark *:has-[>[data-slot=trace-line]]:text-left *:has-[>[data-slot=trace-line]]:outline-none *:has-[>[data-slot=trace-line]]:focus-visible:outline-1 *:has-[>[data-slot=trace-line]]:focus-visible:outline-focus *:has-[>[data-slot=trace-line]]:focus-visible:outline-solid *:has-[>[data-slot=trace-line]]:focus-visible:ring-4 *:has-[>[data-slot=trace-line]]:focus-visible:ring-focus/16 dark:*:has-[>[data-slot=trace-line]]:focus-visible:ring-focus/24`;
 
 export type TraceStatus = "running" | "error";
@@ -75,8 +78,7 @@ export function TraceLine({ status, children }: TraceLineProps) {
 			<ThinkingIndicator
 				label={
 					<span
-						data-slot="trace-line"
-						data-status="running"
+						data-slot="trace-line-running"
 						className="flex min-w-0 items-center gap-2 *:data-[slot=trace-icon]:hidden"
 					>
 						{children}
