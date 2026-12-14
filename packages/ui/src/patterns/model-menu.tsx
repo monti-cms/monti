@@ -3,7 +3,6 @@ import { Check, ChevronDown, Search } from "lucide-react";
 import { type KeyboardEvent, useState } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "../components/ui/dropdown-menu.tsx";
 import { Button, Icon, MenuItem, MenuSeparator, Submenu } from "../foundation.ts";
-import { cn } from "../lib/utils.ts";
 
 // Monti 보내기 칸의 모델 고르기. 보내기 버튼 바로 왼쪽의 칩(`Sonnet 5.5 ⌄`)을 누르면 위로 열리고 칩 오른쪽 끝에 맞춘다.
 // 맨 위 찾기 칸, 기본값 줄, 회사마다 하위 메뉴 한 줄, 맨 아래 생각 깊이 막대. 찾기 칸에 글자를 치면 회사 구분 없이 맞는 모델만 늘어선다.
@@ -163,13 +162,13 @@ function ThinkingDepth({
 						{/* 고른 점까지 찬 홈. 점의 중심은 양 끝에서 8px 안쪽이라, 찬 홈은 고른 점 너머 8px까지 덮는다. */}
 						<span
 							aria-hidden="true"
-							className="absolute inset-y-0 start-0 rounded-full bg-ink-soft transition-[width]"
+							className="absolute inset-y-0 start-0 rounded-full bg-tonal transition-[width]"
 							style={{ width: `calc((100% - 16px) * ${value / last} + 16px)` }}
 						/>
 						<span aria-hidden="true" className="absolute inset-x-1.5 inset-y-0 flex items-center justify-between">
-							{/* 찬 홈 위의 점은 바탕색으로 뚫어, 지나온 단계도 보이게 한다. */}
-							{levels.map((level, index) => (
-								<span key={level} className={cn("size-1 rounded-full", index < value ? "bg-block" : "bg-ink-soft")} />
+							{/* 단계 점은 찬 홈 위나 빈 홈 위나 같은 색이다. */}
+							{levels.map((level) => (
+								<span key={level} className="size-1 rounded-full bg-on-tonal-soft" />
 							))}
 						</span>
 						<SliderPrimitive.Thumb
@@ -177,7 +176,7 @@ function ThinkingDepth({
 							getAriaValueText={(_formatted, next) => levels[next] ?? ""}
 							className="flex size-4 items-center justify-center rounded-full outline-none focus-visible:outline-1 focus-visible:outline-focus"
 						>
-							<span aria-hidden="true" className="size-2 rounded-full bg-block" />
+							<span aria-hidden="true" className="size-2 rounded-full bg-on-tonal" />
 						</SliderPrimitive.Thumb>
 					</SliderPrimitive.Track>
 				</SliderPrimitive.Control>
