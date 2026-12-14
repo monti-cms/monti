@@ -1,6 +1,7 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { CheckIcon, ChevronDownIcon, PlusIcon, XIcon } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
+import { useSheetOverlay } from "../../lib/sheet-overlay.tsx";
 import { cn, fieldGroupFocus, focusRing } from "../../lib/utils.ts";
 import type { FieldSize } from "./input.tsx";
 import type { SelectOption } from "./select.tsx";
@@ -75,19 +76,21 @@ export function MultiSelect({
 		? [...visibleOptions.map((opt) => opt.value), CREATE_SENTINEL]
 		: visibleOptions.map((opt) => opt.value);
 
-	// 칩(24px)과 칸 가장자리의 여백을 위·아래·왼쪽 같게 두고(1px 투명 테두리 + 안쪽 여백), 칩 모서리 = 칸 모서리 − 그 여백으로 깎아
-	// 두 곡선이 한 중심을 갖게 한다. 칩이 한 줄이면 칸 높이는 다른 칸과 같은 32 · 28px다.
+	// 칩(20px)과 칸 가장자리의 여백을 네 쪽 같게 두고(1px 투명 테두리 + 안쪽 여백: 보통 6 · 작은 4px), 칩 모서리 = 칸 모서리 − 그 여백으로 깎아
+	// 두 곡선이 한 중심을 갖게 한다. 칩끼리 사이도 같은 여백이다. 칩이 한 줄이면 칸 높이는 다른 칸과 같은 32 · 28px다.
 	const sizing =
 		size === "sm"
-			? "min-h-7 rounded-control py-0.25 ps-0.25 pe-1 text-type-label"
-			: "min-h-8 rounded-control py-0.75 ps-0.75 pe-1.5 text-type-menu";
-	const chipCorner = size === "sm" ? "rounded-inside-0.5" : "rounded-inside-1";
+			? "min-h-7 rounded-control gap-1 p-0.75 text-type-label"
+			: "min-h-8 rounded-control gap-1.5 p-1.25 text-type-menu";
+	const chipCorner = size === "sm" ? "rounded-inside-1" : "rounded-inside-1.5";
 
 	const inputPlaceholder =
 		value.length === 0 ? (typeof placeholder === "string" ? placeholder : searchPlaceholder) : undefined;
 
+	const sheet = useSheetOverlay();
 	return (
 		<ComboboxPrimitive.Root
+			open={sheet?.open}
 			multiple
 			items={itemValues}
 			filter={null}
@@ -120,7 +123,7 @@ export function MultiSelect({
 					inputRef.current?.focus();
 				}}
 				className={cn(
-					"flex w-full cursor-text flex-wrap items-center gap-1 border border-transparent bg-fill text-left text-ink transition-colors hover:not-data-disabled:not-has-focus-visible:bg-fill-hover data-disabled:cursor-not-allowed data-disabled:opacity-40 data-invalid:ring-[length:var(--monti-stroke-control)] data-invalid:ring-danger data-invalid:ring-inset",
+					"flex w-full cursor-text flex-wrap items-center border border-transparent bg-fill text-left text-ink transition-colors hover:not-data-disabled:not-has-focus-visible:bg-fill-hover data-disabled:cursor-not-allowed data-disabled:opacity-40 data-invalid:ring-[length:var(--monti-stroke-control)] data-invalid:ring-danger data-invalid:ring-inset",
 					sizing,
 					fieldGroupFocus,
 				)}
@@ -132,7 +135,7 @@ export function MultiSelect({
 						<ComboboxPrimitive.Chip
 							key={id}
 							data-slot="combobox-chip"
-							className={`inline-flex min-h-6 max-w-full items-center gap-1 bg-block ps-2 pe-1 text-ink text-type-label ${chipCorner}`}
+							className={`inline-flex min-h-5 max-w-full items-center gap-1 bg-block ps-2 pe-0.5 text-ink text-type-label ${chipCorner}`}
 						>
 							<span className="min-w-0 truncate">{label}</span>
 							{disabled ? null : (
@@ -163,19 +166,19 @@ export function MultiSelect({
 							handleCreate();
 						}
 					}}
-					className="min-w-12 flex-1 border-0 bg-transparent py-0.5 ps-2.25 pe-1 font-sans text-ink text-type-menu outline-none placeholder:text-ink-soft disabled:cursor-not-allowed"
+					className="min-w-12 flex-1 border-0 bg-transparent py-0 ps-1.75 pe-1 font-sans text-ink text-type-menu outline-none placeholder:text-ink-soft disabled:cursor-not-allowed"
 				/>
 				<ComboboxPrimitive.Trigger
 					data-slot="combobox-trigger"
 					aria-label={openLabel ?? ariaLabel}
 					disabled={disabled}
-					className="ml-auto inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-control text-ink-soft outline-none hover:text-ink disabled:cursor-not-allowed"
+					className="relative ml-auto inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-inside-1.5 text-ink-soft outline-none after:absolute after:-inset-0.5 hover:text-ink disabled:cursor-not-allowed"
 				>
 					<ChevronDownIcon className="size-4" strokeWidth={1.75} />
 				</ComboboxPrimitive.Trigger>
 			</ComboboxPrimitive.Chips>
 
-			<ComboboxPrimitive.Portal>
+			<ComboboxPrimitive.Portal container={sheet?.container}>
 				<ComboboxPrimitive.Positioner anchor={anchorRef} align="start" sideOffset={6} className="isolate z-50">
 					<ComboboxPrimitive.Popup
 						data-slot="combobox-content"
