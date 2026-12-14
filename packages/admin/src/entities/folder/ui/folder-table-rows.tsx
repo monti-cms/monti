@@ -112,7 +112,7 @@ export function SharedFolderTableRow({
 									}}
 									className="inline-flex min-h-6 min-w-6 max-w-full items-center gap-2.5 rounded-mark font-semibold text-ink no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
 								>
-									<span className="inline-flex h-5.5 w-6.5 shrink-0 items-center justify-center rounded-mark bg-fill text-ink-soft">
+									<span className="inline-flex shrink-0 text-ink-soft">
 										<Icon icon={FolderIcon} size="sm" />
 									</span>
 									<span className="truncate" title={folder.name}>
