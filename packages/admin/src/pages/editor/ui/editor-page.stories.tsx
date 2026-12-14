@@ -579,13 +579,25 @@ export const EditAllSchemaFieldTypes: Story = {
 				},
 			});
 		});
+		const created: { input: Record<string, unknown>; id: string }[] = [];
+		const origCreate = client.entries.create.bind(client.entries);
+		client.entries.create = async (input) => {
+			const result = await origCreate(input);
+			created.push({ input: input as unknown as Record<string, unknown>, id: result.id });
+			return result;
+		};
 		(globalThis as Record<string, unknown>).__edt7 = updates;
+		(globalThis as Record<string, unknown>).__edt7Created = created;
 		return <EditorHarness client={client} collection="posts" id={DRAFT_ID} autosaveDelayMs={60_000} />;
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const body = within(document.body);
 		const updates = (globalThis as Record<string, unknown>).__edt7 as Record<string, unknown>[];
+		const created = (globalThis as Record<string, unknown>).__edt7Created as {
+			input: Record<string, unknown>;
+			id: string;
+		}[];
 		await userEvent.click(await canvas.findByRole("button", { name: "글 설정" }));
 
 		const slugInput = canvas.getByRole("textbox", { name: "주소" });
@@ -632,7 +644,13 @@ export const EditAllSchemaFieldTypes: Story = {
 				JSON.stringify(fields.source) === JSON.stringify({ option: "external", fields: { url: "https://monti.dev" } }),
 		).toBe(true);
 		// ADM-EDT-7.3
-		expect(savedTags.length === 2 && savedTags[0] === TAG_ID && savedTags[1] !== TAG_ID).toBe(true);
+		expect(
+			created[0]?.input.collection === "tags" &&
+				(created[0]?.input.fields as Record<string, unknown> | undefined)?.name === "새태그" &&
+				savedTags.length === 2 &&
+				savedTags[0] === TAG_ID &&
+				savedTags[1] === created[0]?.id,
+		).toBe(true);
 	},
 };
 

@@ -67,7 +67,8 @@ function CollectionListRoute() {
 		(current, next) =>
 			next.pathname !== current.pathname ||
 			next.search.entry !== current.search.entry ||
-			next.search.locale !== current.search.locale,
+			next.search.locale !== current.search.locale ||
+			(current.search.entry === "new" && next.search.folder !== current.search.folder),
 	);
 
 	return (
@@ -151,17 +152,18 @@ function EntryEditorRoute() {
 	const collectionSchema = schema.data?.collections[collection];
 	const isFieldOnly = collectionSchema !== undefined && !collectionSchema.body;
 	const navGuard = useUnsavedRouteGuard();
+	const { onAllowNavigation } = navGuard;
 
 	useEffect(() => {
 		if (!isFieldOnly) return;
-		navGuard.onAllowNavigation();
+		onAllowNavigation();
 		void navigate({
 			to: "/c/$collection",
 			params: { collection },
 			search: { entry: id, locale: search.locale, folder: search.folder },
 			replace: true,
 		});
-	}, [collection, id, isFieldOnly, navGuard, navigate, search.folder, search.locale]);
+	}, [collection, id, isFieldOnly, navigate, onAllowNavigation, search.folder, search.locale]);
 
 	if (schema.isPending || isFieldOnly) return null;
 

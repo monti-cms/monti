@@ -51,7 +51,7 @@ export function EntrySideEditor({
 			<FloatingPanel
 				width="md"
 				title={data.collection?.label ?? m.list.loading}
-				closeLabel={m.media.closeDetail}
+				closeLabel={m.editor.panel.closeDetail}
 				onClose={onClose}
 			>
 				{data.isNotFound ? (
@@ -88,7 +88,7 @@ export function EntrySideEditor({
 			<FloatingPanel
 				width="md"
 				title={currentTitle}
-				closeLabel={m.media.closeDetail}
+				closeLabel={m.editor.panel.closeDetail}
 				onClose={ctrl.requestBack}
 				headerActions={
 					isPublishedView ? (

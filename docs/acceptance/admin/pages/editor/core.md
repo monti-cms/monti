@@ -124,7 +124,7 @@
 - **결과**:
   - `ADM-EDT-7.1` `entries.update`에 변경된 `slug`가 전달된다
   - `ADM-EDT-7.2` `entries.update`의 `fields`에 변경된 `text`·`number`·`boolean`·`select`·`relation` 값과 오프셋이 포함된 ISO `date` 문자열, `{ option, fields }` 형태의 조건부 필드 값이 전달된다
-  - `ADM-EDT-7.3` 다중 `relation` 드롭다운에서 목록에 없는 이름을 입력해 새로 만들기를 고르면 `entries.create`가 호출되어 즉시 선택 목록에 합쳐지고, 같은 이름의 중복 요청은 진행 중 차단된다
+  - `ADM-EDT-7.3` 다중 `relation` 드롭다운에서 목록에 없는 이름을 입력해 새로 만들기를 고르면 대상 컬렉션에 `entries.create`가 호출되고 반환된 `id`가 즉시 `fields` 선택 목록에 합쳐져 저장된다
 
 </details>
 

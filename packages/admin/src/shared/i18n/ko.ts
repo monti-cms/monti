@@ -296,6 +296,7 @@ export interface Messages {
 			removeTag: (name: string) => string;
 			addTag: string;
 			close: string;
+			closeDetail: string;
 			selectPlaceholder: string;
 			emptyOptions: string;
 			openOptions: (label: string) => string;
@@ -827,6 +828,7 @@ export const ko: Messages = {
 			removeTag: (name) => `${name} 빼기`,
 			addTag: "추가",
 			close: "글 설정 닫기",
+			closeDetail: "상세 닫기",
 			selectPlaceholder: "선택",
 			emptyOptions: "맞는 항목이 없습니다",
 			openOptions: (label) => `${label} 목록 열기`,

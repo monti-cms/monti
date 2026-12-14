@@ -298,6 +298,7 @@ export const en: Messages = {
 			removeTag: (name) => `Remove ${name}`,
 			addTag: "Add",
 			close: "Close entry settings",
+			closeDetail: "Close details",
 			selectPlaceholder: "Select",
 			emptyOptions: "No matching options",
 			openOptions: (label) => `${label} options`,

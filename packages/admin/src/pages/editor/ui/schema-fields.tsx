@@ -70,9 +70,10 @@ function ChoiceField({
 						onCreateOption
 							? async (name) => {
 									const createdId = await onCreateOption(name);
-									if (!createdId) return;
+									if (!createdId) return false;
 									const current = latestArrRef.current;
 									if (!current.includes(createdId)) onChange([...current, createdId]);
+									return true;
 								}
 							: undefined
 					}

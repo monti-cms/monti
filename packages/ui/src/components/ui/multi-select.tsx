@@ -21,8 +21,8 @@ export interface MultiSelectProps {
 	emptyLabel?: ReactNode;
 	removeLabel?: (label: string) => string;
 	openLabel?: string;
-	/** 목록에 없는 새 값을 바로 만들 때. 입력한 이름이 기존 항목에 없으면 목록 하단에 새 값 추가 항목이 뜬다. */
-	onCreateOption?: (label: string) => void | Promise<void>;
+	/** 목록에 없는 새 값을 바로 만들 때. false를 반환하면 입력한 검색어를 유지한다. */
+	onCreateOption?: (label: string) => undefined | boolean | Promise<undefined | boolean>;
 	createLabel?: (label: string) => string;
 	creating?: boolean;
 	size?: FieldSize;
@@ -64,11 +64,11 @@ export function MultiSelect({
 	const canCreate =
 		Boolean(onCreateOption) && rawTrimmed !== "" && !options.some((opt) => opt.label.trim().toLowerCase() === trimmed);
 
-	function handleCreate() {
+	async function handleCreate() {
 		if (!onCreateOption || !canCreate || creating) return;
 		const nextName = rawTrimmed;
-		setQuery("");
-		void onCreateOption(nextName);
+		const result = await onCreateOption(nextName);
+		if (result !== false) setQuery("");
 	}
 
 	const itemValues = canCreate
