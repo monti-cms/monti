@@ -1,4 +1,4 @@
-import { ConfirmDialog, EmptyState, MontiActor, PageHeader, PageShell, StatusBar } from "@monti-cms/ui";
+import { ConfirmDialog, EmptyState, MontiMotion, PageHeader, PageShell, StatusBar } from "@monti-cms/ui";
 import { createBrowserHistory, useBlocker } from "@tanstack/react-router";
 import { useCallback, useRef } from "react";
 import { useMessages } from "../shared/i18n/i18n.tsx";
@@ -72,7 +72,7 @@ export function PagePlaceholder({ title }: { title: string }) {
 		<PageShell statusBar={<StatusBar assistant={frame.aiLauncher} />} header={<PageHeader title={title} />}>
 			<div className="flex flex-1 items-center justify-center py-20">
 				<EmptyState
-					illustration={<MontiActor pose="melted" size="xl" />}
+					illustration={<MontiMotion state="puddle" size="xl" />}
 					ground={false}
 					title="준비 중"
 					description="곧 만나볼 수 있어요."
@@ -86,7 +86,7 @@ export function StandalonePlaceholder({ title }: { title: string }) {
 	return (
 		<div className="flex flex-1 items-center justify-center py-20">
 			<EmptyState
-				illustration={<MontiActor pose="melted" size="xl" />}
+				illustration={<MontiMotion state="puddle" size="xl" />}
 				ground={false}
 				title={title}
 				description="곧 만나볼 수 있어요."

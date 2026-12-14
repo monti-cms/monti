@@ -147,9 +147,11 @@ AI가 바꾼 글을 `ai-text` 색으로 감싸는 래퍼다. 사람이 고치면
 
 ### MontiLogo · MontiEyes
 
-`MontiLogo`는 마스코트(연필 끝 M)이고, `MontiEyes`는 베개(1.45:1) 위의 두 눈이다. 몸과 베개는 `brand`, 연필 끝은 `brand-tip`을 따라 사이트 색과 함께 바뀐다. 스토리: `brand.stories.tsx`.
+`MontiLogo`는 마스코트 전신의 멈춘 그림이고, `MontiEyes`는 빨간 배지 위의 두 눈이다. 몸과 배지는 `brand`, 손끝과 쓱쓱이 그은 선은 `brand-tip`을 따라 사이트 색과 함께 바뀐다. 손끝은 두 테마 모두 검은색이다. 스토리: `brand.stories.tsx`.
 
-- `size`는 높이로 `sm` 20 · `md` 28 · `lg` 48 · `xl` 56 · `2xl` 145px이고, 너비는 원본 비율을 따른다.
+- 그림은 Monti 모션 묶음의 멈춘 그림(still SVG)에서 `scripts/import-monti-motion.mjs`가 만든 `monti-stills.ts`를 쓴다. 새 묶음이 오면 이 스크립트로 다시 가져온다.
+- `state`로 자세를 고른다. 전신은 `idle` · `working` · `result` · `done` · `problem` · `empty` · `search` · `dizzy` · `puddle`, 눈 배지는 앞의 다섯이다.
+- `size`는 높이로 `sm` 20 · `md` 28 · `lg` 48 · `xl` 56 · `2xl` 145px이다. 전신은 평소 자세의 몸 높이를 맞추고, 녹은 웅덩이처럼 옆으로 퍼진 자세는 틀 밖으로 번져 그린다. 발 아래 선은 모든 자세에서 같은 높이다.
 - `label`을 주면 그림으로 읽히고, 없으면 장식으로 숨는다.
 
 ### Chip
@@ -168,18 +170,12 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 번역이 없는 글의 제목 옆에서 원문 언어를 알리는 코드(`KO`)다. 대문자 고정폭 `caption`의 흐린 글자이고, `fill` 바탕에 `control` 모서리다. 스토리: `locale-badge.stories.tsx`.
 
-### MontiActor
-
-입력에 반응하는 Monti SVG 그림이다. 스토리: `monti-actor.stories.tsx`.
-
-- `pose`는 `standing`(로그인처럼 상호작용하는 곳), `melted`(빈 화면용 녹은 반복), `melt`(녹아내린 뒤 유지)다. `size`는 MontiLogo와 같은 이름을 쓴다.
-- `ref` 핸들로 `cover` · `peek` · `lookAt` · `lookRest` · `react`(`fail` · `melt` · `ok`) · `recover` · `reset`을 부른다. 움직임 줄이기 설정을 따른다.
-
 ### MontiMotion · ThinkingIndicator
 
 상태에 따라 움직이는 Monti(Lottie)다. 스토리: `monti-motion.stories.tsx`.
 
-- `MontiMotion`의 `variant`는 `logo`(마스코트 전체)와 `eyes`(베개 눈)다. `state`가 `idle` · `working` · `problem`이면 되풀이하고, `result` · `done`이면 한 번 재생한 뒤 `onComplete`를 부른다. 불러오는 동안과 움직임 줄이기 설정에서는 같은 자리에 멈춘 MontiLogo · MontiEyes가 선다.
+- `MontiMotion`의 `variant`는 `logo`(마스코트 전신)와 `eyes`(눈 배지)다. `state`는 MontiLogo · MontiEyes와 같은 이름이다. `result` · `done`은 한 번 재생한 뒤 `onComplete`를 부르고, 나머지는 되풀이한다. 불러오는 동안과 움직임 줄이기 설정에서는 같은 자리에 그 상태의 멈춘 그림이 선다.
+- 쓰는 곳: 상태 줄 버튼은 눈 배지, Monti 창의 빈 대화는 전신 `idle`, 빈 화면은 빈 목록 `empty` · 검색 결과 없음 `search` · 없는 글 `dizzy` · 불러오기 오류 `problem` · 준비 중 `puddle`이다.
 - `ThinkingIndicator`는 AI가 일하는 동안의 칩이다. `fill` 바탕, `control` 모서리에 28×19 움직이는 눈과 `caption` 글이 선다. 글이 없으면 화면 읽기 프로그램에만 `생각하는 중`이 읽힌다. 한 대화에 하나만 서고, 첫 일을 시작하면 같은 자리에서 그 일의 줄(TraceLine `running`)로 바뀐다.
 
 ### SecretInput
@@ -319,7 +315,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 목록이 비었을 때 무엇이 모이는지와 처음 할 일을 알린다. 스토리: `empty-state.stories.tsx`.
 
 - 가운데 세로 묶음(최대 폭 384px, 사이 14px)에 `illustration`, 제목(`heading-lg`), 설명(흐린 `menu`), `action`(사이 8px)이 선다.
-- Monti 그림은 Monti가 할 일이 있는 곳(첫 글을 기다리는 빈 목록의 선 Monti)과 잘못된 곳(오류의 녹은 Monti)에만 둔다. 찾는 결과가 없거나 그저 비어 있는 곳은 그림 없이 글과 버튼만 둔다. 그림 아래 바닥 그림자는 `ground={false}`로 끈다(이미 바닥에 퍼진 녹은 Monti).
+- Monti 그림은 상태에 맞는 자세(`MontiMotion` `xl`)로 둔다. 빈 목록 `empty`, 검색 결과 없음 `search`, 없는 글 `dizzy`, 불러오기 오류 `problem`, 준비 중 `puddle`이다. 빈 미디어처럼 그저 비어 있는 곳은 그림 없이 글과 버튼만 둔다. 그림 아래 바닥 그림자는 바닥에 퍼진 자세(`empty` · `puddle`)에서 `ground={false}`로 끈다.
 
 ### Monti
 

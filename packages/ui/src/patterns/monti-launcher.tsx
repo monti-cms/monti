@@ -1,11 +1,11 @@
 import type { ComponentProps } from "react";
-import { MontiMotion, type MontiMotionState } from "../foundation.ts";
+import { type MontiEyesState, MontiMotion } from "../foundation.ts";
 import { focusRing } from "../lib/utils.ts";
 
 export interface MontiLauncherProps
 	extends Omit<ComponentProps<"button">, "className" | "style" | "children" | "type" | "onClick"> {
 	/** 눈의 움직임: 대기 `idle`, 작업 중 `working`, 결과 도착 `result`, 완료 `done`, 문제 `problem`. */
-	state?: MontiMotionState;
+	state?: MontiEyesState;
 	/** 눈 옆 글자. */
 	label?: string;
 	/** 승인을 기다리는 요청 수. 1 이상이면 숫자 배지가 붙는다. */

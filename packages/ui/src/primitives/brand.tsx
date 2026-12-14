@@ -1,89 +1,97 @@
-// Monti 공식 마스코트(연필 끝 M). 경로는 공식 SVG 그대로이고, 몸·눈 바탕은 `--monti-brand`를 따라 사이트 커스텀 색과 함께 바뀐다.
+import { EYES_STILLS, EYES_VIEWBOX, FULL_FRAMES, FULL_STILLS, type MontiStillPart } from "./monti-stills.ts";
+
+// Monti 공식 마스코트. 경로는 Monti 모션 묶음의 멈춘 그림 그대로이고, 몸·배지 바탕은 `--monti-brand`,
+// 손끝과 손끝이 그은 선은 `--monti-brand-tip`을 따라 사이트 커스텀 색과 함께 바뀐다.
 
 export type BrandSize = "sm" | "md" | "lg" | "xl" | "2xl";
+export type MontiFullState = keyof typeof FULL_STILLS;
+export type MontiEyesState = keyof typeof EYES_STILLS;
 
-/** 높이(px). 너비는 원본 비율(890:537.5)을 따른다. xl(56px)은 카드 위 peek 런처, 2xl(145px)은 빈 화면 마스코트. */
-const HEIGHTS = { sm: 20, md: 28, lg: 48, xl: 56, "2xl": 145 } as const;
-const LOGO_RATIO = 890 / 537.5;
-const EYES_RATIO = 720 / 497;
-const PILLOW_PATH =
-	"M144.7 51.7C144.2 58.3 143.0 66.4 141.5 71.4C139.9 76.4 137.8 78.8 135.3 81.7C132.9 84.7 130.0 87.0 126.7 89.2C123.4 91.4 119.8 93.2 115.3 94.8C110.8 96.4 107.3 97.7 99.7 98.6C92.2 99.5 80.1 100.0 70.1 100.0C60.0 100.0 47.4 99.6 39.4 98.8C31.5 97.9 27.3 96.7 22.6 94.9C17.8 93.2 14.1 90.9 11.0 88.3C7.9 85.7 5.7 82.7 4.0 79.2C2.2 75.8 1.2 72.9 0.6 67.7C-0.1 62.5 -0.1 54.5 0.2 48.0C0.4 41.4 1.1 33.5 2.2 28.5C3.3 23.4 4.7 20.7 6.7 17.5C8.8 14.3 11.3 11.6 14.5 9.3C17.8 6.9 21.6 5.0 26.3 3.5C31.0 2.1 35.0 1.0 42.8 0.5C50.5 -0.1 62.8 -0.1 72.7 0.2C82.7 0.5 94.8 1.2 102.5 2.2C110.3 3.1 114.2 4.3 119.0 5.9C123.7 7.5 127.7 9.4 131.1 11.7C134.6 14.1 137.5 16.7 139.6 20.0C141.8 23.3 143.4 26.1 144.3 31.4C145.1 36.7 145.2 45.0 144.7 51.7Z";
+/** 높이(px). 전신은 평소(idle) 자세의 몸 높이, 눈 배지는 배지 높이다. xl(56px)은 빈 화면, 2xl(145px)은 큰 빈 화면. */
+const BRAND_HEIGHTS = { sm: 20, md: 28, lg: 48, xl: 56, "2xl": 145 } as const;
 
-const EYES = (
-	<>
-		<path
-			d="m430.5 267.8c-81.92 0-117.8 45.95-117.8 99.46 0 31.36 4.736 64 13.18 84.1 10.88 25.22 34.94 34.56 64.9 34.56 15.62 0 34.3-2.176 51.46-5.248 51.33-9.6 69.12-33.92 69.12-73.6 0-26.11-1.792-55.42-6.784-78.85-8.704-41.34-31.74-60.42-74.11-60.42z"
-			fill="#FBFBFB"
-		/>
-		<path
-			d="m687 284.9c-65.41 0-96 31.87-103.4 93.7-2.176 17.92-3.2 35.97-3.2 50.43 0 39.81 12.29 58.62 43.01 66.18 15.62 3.584 33.28 4.608 50.18 4.608 23.81 0 44.93-2.432 60.42-7.552 27.14-9.216 38.66-27.01 44.42-53.89 4.352-21.76 6.016-47.49 6.016-68.35 0-57.86-27.26-85.12-97.41-85.12z"
-			fill="#FBFBFB"
-		/>
-		<path
-			d="m376.6 370.2c-27.14 0-46.85 20.86-46.85 48.26 0 34.82 20.61 57.6 46.59 57.6 27.65 0 48.13-22.02 48.13-52.61 0-30.21-21.76-53.25-47.87-53.25z"
-			fill="#212223"
-		/>
-		<path
-			d="m639.7 379.5c-28.42 0-47.62 22.66-47.62 55.55 0 35.97 19.33 55.3 45.95 55.3 26.88 0 50.43-25.22 50.43-58.88 0-30.72-21.76-51.97-48.77-51.97z"
-			fill="#212223"
-		/>
-	</>
-);
+/** 평소 자세의 몸 높이(그림판 단위). 전신은 이 높이가 크기 높이와 같아지는 배율로 그린다. */
+const BODY_HEIGHT = 540;
+
+/**
+ * 전신이 잡는 자리(px). 상태마다 움직임 전체가 지나가는 범위(`FULL_FRAMES`)만큼이라 녹은 웅덩이는 넓고 낮다.
+ * 모든 상태의 틀 아래 끝이 발 아래 선에 맞춰져 있어, 어느 자세든 아래 글과의 사이가 같다(쓱쓱만 그은 선만큼 더 내려간다).
+ */
+export function fullBox(state: MontiFullState, size: BrandSize) {
+	const [, , w, h] = FULL_FRAMES[state];
+	const scale = BRAND_HEIGHTS[size] / BODY_HEIGHT;
+	return { width: Math.round(w * scale * 10) / 10, height: Math.round(h * scale * 10) / 10 };
+}
+
+const FILL: Record<MontiStillPart[0], string> = {
+	body: "var(--monti-brand)",
+	tip: "var(--monti-brand-tip)",
+	line: "none",
+	white: "#FFFEFA",
+	pupil: "#212223",
+};
+
+function Parts({ parts }: { parts: readonly MontiStillPart[] }) {
+	return parts.map(([role, d]) =>
+		role === "line" ? (
+			<path key={d} d={d} fill="none" stroke="var(--monti-brand-tip)" strokeWidth={14} strokeLinecap="round" />
+		) : (
+			<path key={d} d={d} fill={FILL[role]} />
+		),
+	);
+}
 
 export interface MontiLogoProps {
 	size?: BrandSize;
+	/** 자세. 기본은 평소(idle). */
+	state?: MontiFullState;
 	/** 보조 기술에 읽힐 이름. 없으면 장식으로 보고 숨긴다. */
 	label?: string;
 }
 
-/** Monti 마스코트 로고. 사이드바 머리·채팅 빈 상태에 선다. */
-export function MontiLogo({ size = "md", label }: MontiLogoProps) {
-	const height = HEIGHTS[size];
+/** Monti 전신. 크기는 평소 자세의 몸 높이이고, 자리는 그 상태의 움직임 범위만큼이다. */
+export function MontiLogo({ size = "md", state = "idle", label }: MontiLogoProps) {
+	const { width, height } = fullBox(state, size);
 	return (
 		<svg
 			xmlns="http://www.w3.org/2000/svg"
-			viewBox="65.5 208.5 890 537.5"
-			width={Math.round(height * LOGO_RATIO * 10) / 10}
+			viewBox={FULL_FRAMES[state].join(" ")}
+			width={width}
 			height={height}
 			role={label ? "img" : undefined}
 			aria-hidden={label ? undefined : true}
 			data-monti-brand="logo"
 		>
 			{label ? <title>{label}</title> : null}
-			<path
-				d="m723.2 208.8c-65.28 0-120.7 36.86-150.8 75.65-1.408 1.664-2.688 1.408-4.224 0-34.94-49.15-86.53-75.65-149.6-75.65-76.29 0-143.9 45.57-177.5 139.5-34.18 95.23-72.06 174.8-127.4 240-8.704 10.37-16.26 20.1-22.02 28.8-16.64 23.68-25.98 50.3-25.98 70.91 0 21.25 13.82 33.15 32.77 33.15 20.35 0 50.3-14.08 77.82-29.31 22.78-13.82 45.18-32.9 69.25-55.04 42.62-39.42 86.66-67.07 122.5-67.07 33.66 0 53.38 20.48 53.38 53.5 0 24.58-6.528 59.78-6.528 77.7 0 30.46 16.51 40.96 47.1 43.14 17.66 1.28 34.18 1.792 49.79 1.792 63.36 0 85.5-10.11 94.46-46.34 5.632-23.3 8.576-49.54 15.74-71.55 9.472-29.57 30.21-44.03 52.99-44.03 34.05 0 46.72 31.74 49.54 85.76 1.92 38.27 0.384 60.93 31.74 70.27 15.62 4.352 44.42 5.632 69.38 5.632 25.09 0 52.35-2.048 72.19-5.632 37.5-6.784 49.66-24.19 54.02-58.5 2.816-22.78 3.584-45.82 3.584-61.06 0-272.4-101.1-411.6-232.2-411.6z"
-				fill="var(--monti-brand)"
-			/>
-			{EYES}
-			<path
-				d="m103.2 616.2c-4.352 0-8.448 0.512-11.52 1.28-16.64 23.3-25.98 49.92-25.98 70.53 0 21.25 13.82 33.15 32.77 33.15 20.35 0 50.3-14.08 77.82-29.31 0.384-2.432 0.384-4.736 0.384-7.168 0-37.12-42.62-68.48-73.47-68.48z"
-				fill="var(--monti-brand-tip)"
-			/>
+			<Parts parts={FULL_STILLS[state]} />
 		</svg>
 	);
 }
 
 export interface MontiEyesProps {
 	size?: BrandSize;
+	/** 표정. 기본은 평소(idle). */
+	state?: MontiEyesState;
 	label?: string;
 }
 
-/** 다홍 베개(1.45:1) 위의 Monti 두 눈. `생각하는 중`과 런처에 쓴다. 베개와 눈 경로는 Lottie 원본과 정확히 겹친다. */
-export function MontiEyes({ size = "md", label }: MontiEyesProps) {
-	const height = HEIGHTS[size];
+const [, , EYES_W, EYES_H] = EYES_VIEWBOX.split(" ").map(Number) as [number, number, number, number];
+
+/** 빨간 배지 위의 Monti 두 눈. 런처 · 사이드바 · `생각하는 중`에 쓴다. 그림판은 Lottie 눈 배지와 정확히 겹친다. */
+export function MontiEyes({ size = "md", state = "idle", label }: MontiEyesProps) {
+	const height = BRAND_HEIGHTS[size];
 	return (
 		<svg
 			xmlns="http://www.w3.org/2000/svg"
-			viewBox="-6 -4 732 505"
-			width={Math.round(height * EYES_RATIO * 10) / 10}
+			viewBox={EYES_VIEWBOX}
+			width={Math.round(((height * EYES_W) / EYES_H) * 10) / 10}
 			height={height}
 			role={label ? "img" : undefined}
 			aria-hidden={label ? undefined : true}
 			data-monti-brand="eyes"
 		>
 			{label ? <title>{label}</title> : null}
-			<path d={PILLOW_PATH} transform="scale(4.9655 4.97)" fill="var(--monti-brand)" />
-			<g transform="translate(-188.6 -135.3)">{EYES}</g>
+			<Parts parts={EYES_STILLS[state]} />
 		</svg>
 	);
 }

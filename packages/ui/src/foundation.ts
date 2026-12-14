@@ -44,17 +44,18 @@ export {
 export { Tab, TabList, TabPanel, type TabProps, Tabs } from "./components/ui/tabs.tsx";
 export { Textarea, type TextareaProps } from "./components/ui/textarea.tsx";
 export { AiText } from "./primitives/ai.tsx";
-export { type BrandSize, MontiEyes, type MontiEyesProps, MontiLogo, type MontiLogoProps } from "./primitives/brand.tsx";
+export {
+	type BrandSize,
+	MontiEyes,
+	type MontiEyesProps,
+	type MontiEyesState,
+	type MontiFullState,
+	MontiLogo,
+	type MontiLogoProps,
+} from "./primitives/brand.tsx";
 export { Chip, type ChipProps } from "./primitives/chip.tsx";
 export { Icon, type IconSize } from "./primitives/icon.tsx";
 export { LocaleBadge, type LocaleBadgeProps } from "./primitives/locale-badge.tsx";
-export {
-	MontiActor,
-	type MontiActorHandle,
-	type MontiActorPose,
-	type MontiActorProps,
-	type MontiActorReaction,
-} from "./primitives/monti-actor.tsx";
 export {
 	MontiMotion,
 	type MontiMotionProps,

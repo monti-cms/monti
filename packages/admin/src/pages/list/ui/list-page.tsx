@@ -6,7 +6,7 @@ import {
 	Icon,
 	Menu,
 	MenuItem,
-	MontiActor,
+	MontiMotion,
 	PageShell,
 	StatusBar,
 	Toast,
@@ -297,7 +297,8 @@ export function ListPage({
 					trigger={
 						<div data-slot="list-empty-canvas" className="flex min-h-60 flex-1 items-center justify-center py-20">
 							<EmptyState
-								illustration={<MontiActor pose="standing" size="xl" />}
+								illustration={<MontiMotion state="empty" size="xl" />}
+								ground={false}
 								title={m.list.empty.title}
 								description={m.list.empty.description}
 								action={
@@ -419,8 +420,7 @@ export function ListPage({
 							emptyState={
 								isNoMatch ? (
 									<EmptyState
-										illustration={<MontiActor pose="melted" size="xl" />}
-										ground={false}
+										illustration={<MontiMotion state="search" size="xl" />}
 										title={m.list.noMatch.title}
 										description={m.list.noMatch.description}
 										action={

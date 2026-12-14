@@ -1,4 +1,4 @@
-import { Button, ConfirmDialog, EditorTopbar, EmptyState, MontiActor, StatusBar, Toast } from "@monti-cms/ui";
+import { Button, ConfirmDialog, EditorTopbar, EmptyState, MontiMotion, StatusBar, Toast } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { Collection, Entry, MediaItem } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -96,8 +96,7 @@ export function EditorFallbackState({
 				) : (
 					<div className="flex flex-1 items-center justify-center p-8">
 						<EmptyState
-							illustration={<MontiActor pose="melted" size="xl" />}
-							ground={false}
+							illustration={<MontiMotion state={kind === "notFound" ? "dizzy" : "problem"} size="xl" />}
 							title={kind === "notFound" ? m.editor.notFoundTitle : m.editor.loadErrorTitle}
 							description={kind === "notFound" ? m.editor.notFoundDescription : undefined}
 							action={

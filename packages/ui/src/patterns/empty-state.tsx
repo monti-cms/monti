@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 export interface EmptyStateProps {
 	/** 제목 위에 놓이는 일러스트(예: 큰 Monti 마스코트). */
 	illustration?: ReactNode;
-	/** 일러스트 아래 바닥 그림자 표시 여부. 이미 바닥에 퍼진 녹은 Monti에는 끈다. */
+	/** 일러스트 아래 바닥 그림자 표시 여부. 바닥에 퍼진 Monti(빈 목록 `empty` · 녹은 웅덩이 `puddle`)에는 끈다. */
 	ground?: boolean;
 	title: ReactNode;
 	description?: ReactNode;
@@ -13,8 +13,8 @@ export interface EmptyStateProps {
 
 /**
  * 목록이 비었을 때 무엇이 여기에 모이는지와 처음 할 일을 캔버스 위에 담백하게 알린다.
- * Monti 그림은 Monti가 할 일이 있는 곳(첫 글을 기다리는 빈 목록: 선 Monti)과 잘못된 곳(오류: 녹은 Monti)에만 둔다.
- * 찾는 결과가 없거나 빈 미디어처럼 그저 비어 있는 곳은 그림 없이 글과 버튼만 둔다.
+ * Monti 그림은 상태에 맞는 자세로 둔다: 빈 목록 `empty`, 검색 결과 없음 `search`, 없는 글 `dizzy`, 불러오기 오류 `problem`, 준비 중 `puddle`.
+ * 빈 미디어처럼 그저 비어 있는 곳은 그림 없이 글과 버튼만 둔다.
  */
 export function EmptyState({ illustration, ground = true, title, description, action }: EmptyStateProps) {
 	return (

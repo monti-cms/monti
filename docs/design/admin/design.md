@@ -190,4 +190,4 @@ Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)�
 
 - `lucide-react`만 쓰고 `<Icon icon={...} />`로 그린다. 선 굵기는 `1.75` 하나다.
 - 크기: `sm 14px` · `md 16px`(기본) · `lg 20px`. 버튼 안 아이콘은 따로 정하지 않으면 16px이다.
-- 직접 그린 SVG는 마스코트(`MontiLogo` · `MontiEyes` · `MontiActor` · `MontiMotion`)와 상태 점(`StatusDot`), 멈추기 버튼의 네모뿐이다.
+- 직접 그린 SVG는 마스코트(`MontiLogo` · `MontiEyes` · `MontiMotion`)와 상태 점(`StatusDot`), 멈추기 버튼의 네모뿐이다.
