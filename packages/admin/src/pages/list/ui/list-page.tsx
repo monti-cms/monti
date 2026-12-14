@@ -1,11 +1,10 @@
-import { Banner, Button, ContextMenu, EmptyState, MontiActor, PageShell, Toast } from "@monti-cms/ui";
-import { type ReactNode, useEffect, useMemo, useRef } from "react";
+import { PageShell } from "@monti-cms/ui";
+import { type ReactNode, useEffect, useMemo } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { DataTableActiveFilters } from "../../../shared/ui/data-table.tsx";
 import { normalizeSearch } from "../model/query.ts";
 import {
-	descendantFolderIds,
 	hasPublishedSelection,
 	headerCheckState,
 	publishableIds,
@@ -13,13 +12,14 @@ import {
 	unpublishableIds,
 } from "../model/rows.ts";
 import { buildActiveFilterChips } from "./list-column-controls.tsx";
-import { FolderDialog, MoveFolderDialog, TrashConfirmDialog, UnpublishConfirmDialog } from "./list-dialogs.tsx";
 import { ListDndProvider } from "./list-dnd.tsx";
 import { ListBulkBar, ListFooterBar } from "./list-footer-bar.tsx";
 import { ListHeader } from "./list-header.tsx";
-import { CanvasContextItems } from "./list-menus.tsx";
+import { ListPageDialogs } from "./list-page-dialogs.tsx";
 import { ListSheetGrid } from "./list-sheet-grid.tsx";
+import { ListEmptyCanvas, ListEmptyCollection, ListLoadError, ListLoading, ListNoMatch } from "./list-states.tsx";
 import { ListTable } from "./list-table.tsx";
+import { ListToast } from "./list-toast.tsx";
 import { useListActions } from "./use-list-actions.ts";
 import { useListData } from "./use-list-data.ts";
 import { type ListSearchPatch, useListState } from "./use-list-state.ts";
@@ -87,7 +87,6 @@ export function ListPage({
 		onClearSelection: state.clearSelection,
 		onDeselectId: (id) => state.toggleSelect(id, false),
 	});
-	const undoBtnRef = useRef<HTMLButtonElement>(null);
 
 	// 실제 total 기준으로 현재 페이지가 범위를 벗어나면 URL·조회 상태를 유효한 마지막 쪽으로 보정한다.
 	useEffect(() => {
@@ -100,27 +99,6 @@ export function ListPage({
 		if (!data.folderMissing) return;
 		state.selectFolder(null);
 	}, [data.folderMissing, state.selectFolder]);
-
-	// 되돌리기 가능한 휴지통 토스트가 떠 있을 때 ⌘Z/Ctrl+Z로 즉시 복원하고, 행 소실로 body에 떨어진 포커스를 되돌리기 버튼으로 옮긴다.
-	const hasUndo = Boolean(actions.toast?.undoIds && actions.toast.undoIds.length > 0);
-	useEffect(() => {
-		if (!hasUndo) return;
-		const raf = requestAnimationFrame(() => {
-			if (document.activeElement === document.body) undoBtnRef.current?.focus();
-		});
-		const onKeyDown = (event: KeyboardEvent) => {
-			if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.key.toLowerCase() !== "z") return;
-			const target = event.target as HTMLElement | null;
-			if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
-			event.preventDefault();
-			void actions.undoTrash();
-		};
-		window.addEventListener("keydown", onKeyDown);
-		return () => {
-			cancelAnimationFrame(raf);
-			window.removeEventListener("keydown", onKeyDown);
-		};
-	}, [actions.undoTrash, hasUndo]);
 
 	const handleOpenEntry = (entry: Entry) => {
 		const { isFallback } = resolveRowStatus(entry, data.locale);
@@ -242,20 +220,7 @@ export function ListPage({
 			}
 			toast={
 				actions.toast ? (
-					<Toast>
-						<span>{actions.toast.message}</span>
-						{actions.toast.undoIds && actions.toast.undoIds.length > 0 ? (
-							<Button
-								ref={undoBtnRef}
-								variant="secondary"
-								size="sm"
-								disabled={actions.pending}
-								onClick={actions.undoTrash}
-							>
-								{m.list.undo}
-							</Button>
-						) : null}
-					</Toast>
+					<ListToast toast={actions.toast} pending={actions.pending} onUndo={actions.undoTrash} />
 				) : undefined
 			}
 			sidePanel={sidePanel}
@@ -268,63 +233,17 @@ export function ListPage({
 				/>
 			) : null}
 			{data.isLoading ? (
-				<output
-					data-slot="list-loading"
-					className="flex animate-delayed-reveal items-center justify-center py-20 text-label text-type-menu"
-				>
-					{m.list.loading}
-				</output>
+				<ListLoading />
 			) : data.isError ? (
-				<div className="py-6">
-					<Banner tone="error">
-						<div className="flex items-center justify-between gap-3">
-							<span>{m.list.loadErrorTitle}</span>
-							<Button variant="secondary" size="sm" onClick={() => data.refetchEntries()}>
-								{m.list.retry}
-							</Button>
-						</div>
-					</Banner>
-				</div>
+				<ListLoadError onRetry={() => data.refetchEntries()} />
 			) : isEmptyCollection ? (
-				<ContextMenu
-					trigger={
-						<div data-slot="list-empty-canvas" className="flex min-h-60 flex-1 items-center justify-center py-20">
-							<EmptyState
-								illustration={<MontiActor pose="melted" size="xl" />}
-								ground={false}
-								title={m.list.empty.title}
-								description={m.list.empty.description}
-								action={
-									<Button variant="primary" size="lg" onClick={() => handleCreateEntry()}>
-										{m.list.createItem(data.collectionLabel)}
-									</Button>
-								}
-							/>
-						</div>
-					}
-				>
-					<CanvasContextItems {...canvasActions} />
-				</ContextMenu>
+				<ListEmptyCanvas canvasActions={canvasActions}>
+					<ListEmptyCollection collectionLabel={data.collectionLabel} onCreate={() => handleCreateEntry()} />
+				</ListEmptyCanvas>
 			) : isNoMatch && state.view === "sheet" ? (
-				<ContextMenu
-					trigger={
-						<div data-slot="list-empty-canvas" className="flex min-h-60 flex-1 items-center justify-center py-20">
-							<EmptyState
-								illustration={<MontiActor pose="melted" size="xl" />}
-								ground={false}
-								title={m.list.noMatch.title}
-								description={m.list.noMatch.description}
-								action={
-									<Button variant="secondary" onClick={state.clearAllFilters}>
-										{m.list.noMatch.clear}
-									</Button>
-								}
-							/>
-						</div>
-					}
-				>
-					<CanvasContextItems {...canvasActions} />
-				</ContextMenu>
+				<ListEmptyCanvas canvasActions={canvasActions}>
+					<ListNoMatch onClear={state.clearAllFilters} />
+				</ListEmptyCanvas>
 			) : (
 				<ListDndProvider
 					onDropEntriesOnFolder={(entryIds, targetFolderId) => {
@@ -394,53 +313,13 @@ export function ListPage({
 							onResetColumns={state.resetColumns}
 							onSelectFolder={state.selectFolder}
 							transitioning={data.isTransitioning}
-							emptyState={
-								isNoMatch ? (
-									<EmptyState
-										illustration={<MontiActor pose="melted" size="xl" />}
-										ground={false}
-										title={m.list.noMatch.title}
-										description={m.list.noMatch.description}
-										action={
-											<Button variant="secondary" onClick={state.clearAllFilters}>
-												{m.list.noMatch.clear}
-											</Button>
-										}
-									/>
-								) : undefined
-							}
+							emptyState={isNoMatch ? <ListNoMatch onClear={state.clearAllFilters} /> : undefined}
 						/>
 					)}
 				</ListDndProvider>
 			)}
 
-			<FolderDialog
-				state={actions.folderDialog}
-				pending={actions.pending}
-				serverError={actions.folderError}
-				onClose={actions.closeFolderDialog}
-				onSubmit={actions.submitFolder}
-			/>
-			<MoveFolderDialog
-				open={actions.moveEntry !== null || actions.moveFolder !== null}
-				folders={data.allFolders}
-				currentFolderId={actions.moveFolder ? actions.moveFolder.parent_id : (actions.moveEntry?.folder_id ?? null)}
-				disabledFolderIds={actions.moveFolder ? descendantFolderIds(data.allFolders, actions.moveFolder.id) : undefined}
-				pending={actions.pending}
-				onClose={actions.closeMoveDialog}
-				onSelect={actions.moveSingleToFolder}
-			/>
-			<TrashConfirmDialog
-				state={actions.trashConfirm}
-				onClose={actions.closeTrashConfirm}
-				onConfirm={actions.confirmTrash}
-			/>
-			<UnpublishConfirmDialog
-				state={actions.unpublishConfirm}
-				pending={actions.pending}
-				onClose={actions.closeUnpublishConfirm}
-				onConfirm={actions.confirmUnpublish}
-			/>
+			<ListPageDialogs actions={actions} folders={data.allFolders} />
 		</PageShell>
 	);
 }

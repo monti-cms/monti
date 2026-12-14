@@ -1,0 +1,48 @@
+import { Button, Toast } from "@monti-cms/ui";
+import { useEffect, useRef } from "react";
+import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import type { ToastNotice } from "./use-list-runner.ts";
+
+export interface ListToastProps {
+	toast: ToastNotice;
+	pending: boolean;
+	onUndo: () => Promise<void>;
+}
+
+/** 목록 쓰기 작업의 결과 토스트. 휴지통으로 보낸 결과에는 되돌리기 버튼이 붙는다. */
+export function ListToast({ toast, pending, onUndo }: ListToastProps) {
+	const m = useMessages();
+	const undoBtnRef = useRef<HTMLButtonElement>(null);
+
+	// 되돌리기 가능한 휴지통 토스트가 떠 있을 때 ⌘Z/Ctrl+Z로 즉시 복원하고, 행 소실로 body에 떨어진 포커스를 되돌리기 버튼으로 옮긴다.
+	const hasUndo = Boolean(toast.undoIds && toast.undoIds.length > 0);
+	useEffect(() => {
+		if (!hasUndo) return;
+		const raf = requestAnimationFrame(() => {
+			if (document.activeElement === document.body) undoBtnRef.current?.focus();
+		});
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.key.toLowerCase() !== "z") return;
+			const target = event.target as HTMLElement | null;
+			if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
+			event.preventDefault();
+			void onUndo();
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => {
+			cancelAnimationFrame(raf);
+			window.removeEventListener("keydown", onKeyDown);
+		};
+	}, [onUndo, hasUndo]);
+
+	return (
+		<Toast>
+			<span>{toast.message}</span>
+			{hasUndo ? (
+				<Button ref={undoBtnRef} variant="secondary" size="sm" disabled={pending} onClick={onUndo}>
+					{m.list.undo}
+				</Button>
+			) : null}
+		</Toast>
+	);
+}
