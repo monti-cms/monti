@@ -100,6 +100,7 @@ export function EditorPage({
 						folderLabel={folderLabel}
 						folderTitle={folderFullPath}
 						title={currentTitle}
+						publishedAt={data.publishedEntry?.published_at ?? save.savedEntry.published_at}
 						status={actions.status}
 						hasPublished={actions.hasPublished}
 						isPersisted={isPersisted}

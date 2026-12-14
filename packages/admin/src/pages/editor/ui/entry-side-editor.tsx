@@ -1,9 +1,9 @@
-import { Button, FloatingPanel, Icon } from "@monti-cms/ui";
+import { Button, FloatingPanel, Icon, StatusDot } from "@monti-cms/ui";
 import { Check } from "lucide-react";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { EditorDialogs } from "./editor-states.tsx";
-import { PublishSplitControl, VersionStatusControl } from "./editor-topbar-controls.tsx";
+import { PublishSplitControl } from "./editor-topbar-controls.tsx";
 import { EntryMetadataForm } from "./settings-panel.tsx";
 import { useEditorController } from "./use-editor-controller.ts";
 
@@ -38,7 +38,7 @@ export function EntrySideEditor({
 		onOpenEntry,
 		onOpenSettings: () => undefined,
 	});
-	const { data, save, actions, version, setVersion, isPublishedView, readyForCurrent } = ctrl;
+	const { data, save, actions, setVersion, isPublishedView, readyForCurrent } = ctrl;
 
 	if (!readyForCurrent || !data.collection || !save.draft || !save.savedEntry) {
 		return (
@@ -75,6 +75,7 @@ export function EntrySideEditor({
 					? m.editor.savedShort
 					: null;
 	const formSource = isPublishedView && data.publishedEntry ? data.publishedEntry : save.draft;
+	const publishedAt = data.publishedEntry?.published_at ?? save.savedEntry.published_at;
 
 	return (
 		<>
@@ -83,25 +84,50 @@ export function EntrySideEditor({
 				title={currentTitle}
 				closeLabel={m.editor.panel.close}
 				onClose={ctrl.requestBack}
-				headerActions={<VersionStatusControl status={actions.status} version={version} onVersionChange={setVersion} />}
+				headerActions={
+					isPublishedView ? (
+						<span className="pe-1 text-muted text-type-caption tabular-nums">
+							{publishedAt ? m.editor.publishedAtMeta(m.format.date(publishedAt)) : m.editor.version.published}
+						</span>
+					) : (
+						<StatusDot status={actions.status} label={m.list.statusLabels[actions.status]} />
+					)
+				}
 				footer={
-					<div className="flex items-center justify-between gap-2">
-						<output className="inline-flex items-center gap-1 text-muted text-type-label">
-							{save.saveStatus === "saved" && isPersisted ? <Icon icon={Check} size="sm" /> : null}
-							{saveLabel}
-						</output>
-						<PublishSplitControl
-							status={actions.status}
-							hasPublished={actions.hasPublished}
-							isPersisted={isPersisted}
-							actionPending={actions.actionPending}
-							onPublish={() => void actions.publish()}
-							onUnpublish={() => void actions.unpublish()}
-							onRequestRevert={() => actions.setRevertConfirmOpen(true)}
-							onDuplicate={() => void actions.duplicate()}
-							onRequestTrash={actions.requestTrash}
-						/>
-					</div>
+					isPublishedView ? (
+						<div className="flex items-center justify-between gap-2">
+							<Button variant="quiet" size="sm" onClick={() => setVersion("draft")}>
+								{m.editor.backToDraft}
+							</Button>
+							<Button
+								variant="secondary"
+								size="sm"
+								disabled={actions.actionPending}
+								onClick={() => actions.setRevertConfirmOpen(true)}
+							>
+								{m.editor.revertToThis}
+							</Button>
+						</div>
+					) : (
+						<div className="flex items-center justify-between gap-2">
+							<output className="inline-flex items-center gap-1 text-muted text-type-label">
+								{save.saveStatus === "saved" && isPersisted ? <Icon icon={Check} size="sm" /> : null}
+								{saveLabel}
+							</output>
+							<PublishSplitControl
+								status={actions.status}
+								hasPublished={actions.hasPublished}
+								isPersisted={isPersisted}
+								actionPending={actions.actionPending}
+								onViewPublished={() => setVersion("published")}
+								onPublish={() => void actions.publish()}
+								onUnpublish={() => void actions.unpublish()}
+								onRequestRevert={() => actions.setRevertConfirmOpen(true)}
+								onDuplicate={() => void actions.duplicate()}
+								onRequestTrash={actions.requestTrash}
+							/>
+						</div>
+					)
 				}
 			>
 				{isPublishedView && data.isPublishedError ? (

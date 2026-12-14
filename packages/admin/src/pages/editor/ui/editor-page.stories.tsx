@@ -753,8 +753,8 @@ export const ViewPublishedCopyReadOnly: Story = {
 		const canvas = within(canvasElement);
 		const body = within(document.body);
 		const getCalls = (globalThis as Record<string, unknown>).__edt11 as Record<string, unknown>[];
-		await userEvent.click(await canvas.findByRole("button", { name: "판 고르기" }));
-		await userEvent.click(await body.findByRole("menuitem", { name: "발행본" }));
+		await userEvent.click(await canvas.findByRole("button", { name: "발행 및 글 작업" }));
+		await userEvent.click(await body.findByRole("menuitem", { name: "발행본 보기" }));
 		await waitFor(() => {
 			// ADM-EDT-11.1
 			expect(getCalls.some((c) => c.id === ENTRY_ID && c.draft === false)).toBe(true);
@@ -764,6 +764,8 @@ export const ViewPublishedCopyReadOnly: Story = {
 			expect(
 				Boolean(canvas.getByText("옛 제목")) &&
 					Boolean(canvas.getByText("옛 발행본 본문입니다.")) &&
+					Boolean(canvas.getByRole("button", { name: "이 버전으로 되돌리기" })) &&
+					canvas.getAllByRole("button", { name: "초안으로 돌아가기" }).length >= 1 &&
 					canvas.queryByRole("textbox", { name: "본문" }) === null,
 			).toBe(true);
 		});

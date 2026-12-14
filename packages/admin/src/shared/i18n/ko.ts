@@ -159,6 +159,10 @@ export interface Messages {
 		codeLanguage: string;
 		publishChanged: string;
 		publishMenu: string;
+		viewPublished: string;
+		backToDraft: string;
+		revertToThis: string;
+		publishedAtMeta: (date: string) => string;
 		versionLabel: string;
 		publishedReadonlyNote: string;
 		conflict: {
@@ -683,6 +687,10 @@ export const ko: Messages = {
 		codeLanguage: "언어",
 		publishChanged: "변경 발행",
 		publishMenu: "발행 및 글 작업",
+		viewPublished: "발행본 보기",
+		backToDraft: "초안으로 돌아가기",
+		revertToThis: "이 버전으로 되돌리기",
+		publishedAtMeta: (date) => `${date} 발행`,
 		versionLabel: "판 고르기",
 		publishedReadonlyNote: "발행본 · 읽기 전용",
 		conflict: {

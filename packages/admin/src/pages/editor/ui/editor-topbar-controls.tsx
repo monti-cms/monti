@@ -2,68 +2,23 @@ import {
 	Button,
 	EditorTopbar,
 	Icon,
-	Menu,
 	MenuItem,
 	MenuSeparator,
 	SplitButton,
 	StatusDot,
 	ToggleButton,
 } from "@monti-cms/ui";
-import { Check, ChevronDown, Eye, PanelRight } from "lucide-react";
+import { Check, Eye, PanelRight } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import type { PublicationState } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-
-export interface VersionStatusControlProps {
-	status: PublicationState;
-	version: "draft" | "published";
-	onVersionChange: (next: "draft" | "published") => void;
-}
-
-/**
- * 상태·판 표시.
- * `초안`과 `발행됨`(초안=발행본)은 상태 점만 표시하고, 초안과 발행본이 다른 `바뀜` 상태에서만
- * 현재 보고 있는 판(`바뀜 · 초안` / `발행본`)을 전환하는 단일 드롭다운을 제공한다.
- */
-export function VersionStatusControl({ status, version, onVersionChange }: VersionStatusControlProps) {
-	const m = useMessages();
-	const isPublishedView = version === "published";
-	if (status !== "changed" && !isPublishedView) {
-		return <StatusDot status={status} label={m.list.statusLabels[status]} />;
-	}
-	return (
-		<Menu
-			trigger={
-				<Button variant="quiet" size="sm" aria-label={m.editor.versionLabel}>
-					{isPublishedView ? (
-						<StatusDot status="published" label={m.editor.version.published} />
-					) : (
-						<>
-							<StatusDot status="changed" label={m.list.statusLabels.changed} />
-							<span className="font-normal text-muted">· {m.editor.version.draft}</span>
-						</>
-					)}
-					<Icon icon={ChevronDown} size="sm" />
-				</Button>
-			}
-		>
-			<MenuItem onClick={() => onVersionChange("draft")}>
-				<span className="flex-1">{m.editor.version.draft}</span>
-				{!isPublishedView ? <Icon icon={Check} size="sm" /> : null}
-			</MenuItem>
-			<MenuItem onClick={() => onVersionChange("published")}>
-				<span className="flex-1">{m.editor.version.published}</span>
-				{isPublishedView ? <Icon icon={Check} size="sm" /> : null}
-			</MenuItem>
-		</Menu>
-	);
-}
 
 export interface PublishSplitControlProps {
 	status: PublicationState;
 	hasPublished: boolean;
 	isPersisted: boolean;
 	actionPending: boolean;
+	onViewPublished?: () => void;
 	onPublish: () => void;
 	onUnpublish: () => void;
 	onRequestRevert: () => void;
@@ -71,12 +26,13 @@ export interface PublishSplitControlProps {
 	onRequestTrash: () => void;
 }
 
-/** 발행 · 변경 발행 분할 버튼과 보조 메뉴(`발행 취소` · `발행본으로 되돌리기` · `복제` · `휴지통으로`). */
+/** 발행 · 변경 발행 분할 버튼과 보조 메뉴(`발행본 보기` · `발행본으로 되돌리기` · `발행 취소` · `복제` · `휴지통으로`). */
 export function PublishSplitControl({
 	status,
 	hasPublished,
 	isPersisted,
 	actionPending,
+	onViewPublished,
 	onPublish,
 	onUnpublish,
 	onRequestRevert,
@@ -92,8 +48,11 @@ export function PublishSplitControl({
 			onClick={onPublish}
 			menu={
 				<>
-					{hasPublished ? <MenuItem onClick={onUnpublish}>{m.editor.more.unpublish}</MenuItem> : null}
+					{status === "changed" && onViewPublished ? (
+						<MenuItem onClick={onViewPublished}>{m.editor.viewPublished}</MenuItem>
+					) : null}
 					{status === "changed" ? <MenuItem onClick={onRequestRevert}>{m.editor.revertPublished}</MenuItem> : null}
+					{hasPublished ? <MenuItem onClick={onUnpublish}>{m.editor.more.unpublish}</MenuItem> : null}
 					{hasPublished ? <MenuSeparator /> : null}
 					<MenuItem onClick={onDuplicate}>{m.editor.more.duplicate}</MenuItem>
 					{isPersisted ? (
@@ -109,11 +68,12 @@ export function PublishSplitControl({
 	);
 }
 
-export interface EditorHeaderBarProps extends PublishSplitControlProps {
+export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "onViewPublished"> {
 	sidebarToggle?: ReactNode;
 	folderLabel: string | null;
 	folderTitle?: string | null;
 	title: string;
+	publishedAt: Date | null;
 	hasBody: boolean;
 	version: "draft" | "published";
 	saveStatus: "saving" | "unsaved" | "saved";
@@ -126,12 +86,17 @@ export interface EditorHeaderBarProps extends PublishSplitControlProps {
 	onToggleSettings: () => void;
 }
 
-/** 편집기 상단바: 사이드바 토글 · 뒤로가기 · 폴더 경로와 제목 · 상태/판 통합 · 저장 상태 · 설정 · 발행 분할 버튼. */
+/**
+ * 편집기 상단바.
+ * - 초안 편집: 왼쪽에 사이드바 토글 · `< 글 목록` · 폴더/제목 · 상태 알약(`초안`/`발행됨`/`바뀜`) 1개, 오른쪽에 저장 상태 · 미리보기 · 글 설정 · 발행 분할 버튼.
+ * - 발행본 보기: 전용 읽기 헤더로 전환해 `< 초안으로` · 제목 · 발행 시각 · 글 설정 · `이 버전으로 되돌리기` · `초안으로 돌아가기`만 표시한다.
+ */
 export function EditorHeaderBar({
 	sidebarToggle,
 	folderLabel,
 	folderTitle,
 	title,
+	publishedAt,
 	status,
 	hasPublished,
 	isPersisted,
@@ -153,6 +118,48 @@ export function EditorHeaderBar({
 	onRequestTrash,
 }: EditorHeaderBarProps) {
 	const m = useMessages();
+	const isPublishedView = version === "published";
+
+	if (isPublishedView) {
+		return (
+			<div className="border-divider border-b">
+				<EditorTopbar
+					beforeBack={sidebarToggle}
+					onBack={() => onVersionChange("draft")}
+					backLabel={m.editor.backToDraft}
+					title={<span className="truncate">{title || m.list.untitled}</span>}
+					meta={
+						<span className="text-muted text-type-label tabular-nums">
+							{publishedAt ? m.editor.publishedAtMeta(m.format.date(publishedAt)) : m.editor.version.published}
+						</span>
+					}
+					actions={
+						<>
+							{hasBody ? (
+								<ToggleButton
+									ref={settingsButtonRef}
+									size="md"
+									iconOnly
+									pressed={settingsOpen}
+									aria-label={m.editor.settings}
+									onClick={onToggleSettings}
+								>
+									<Icon icon={PanelRight} />
+								</ToggleButton>
+							) : null}
+							<Button variant="secondary" size="md" disabled={actionPending} onClick={onRequestRevert}>
+								{m.editor.revertToThis}
+							</Button>
+							<Button variant="quiet" size="md" onClick={() => onVersionChange("draft")}>
+								{m.editor.backToDraft}
+							</Button>
+						</>
+					}
+				/>
+			</div>
+		);
+	}
+
 	const saveLabel =
 		saveStatus === "saving"
 			? m.editor.saving
@@ -175,8 +182,6 @@ export function EditorHeaderBar({
 			<span className="min-w-0 shrink truncate">{title || m.list.untitled}</span>
 		</span>
 	);
-
-	const metaNode = <VersionStatusControl status={status} version={version} onVersionChange={onVersionChange} />;
 
 	const actionsNode = (
 		<>
@@ -215,6 +220,7 @@ export function EditorHeaderBar({
 				hasPublished={hasPublished}
 				isPersisted={isPersisted}
 				actionPending={actionPending}
+				onViewPublished={() => onVersionChange("published")}
 				onPublish={onPublish}
 				onUnpublish={onUnpublish}
 				onRequestRevert={onRequestRevert}
@@ -231,7 +237,7 @@ export function EditorHeaderBar({
 				onBack={onBack}
 				backLabel={m.editor.back}
 				title={titleNode}
-				meta={metaNode}
+				meta={<StatusDot status={status} label={m.list.statusLabels[status]} />}
 				actions={actionsNode}
 			/>
 		</div>

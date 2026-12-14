@@ -158,6 +158,10 @@ export const en: Messages = {
 		codeLanguage: "Language",
 		publishChanged: "Publish changes",
 		publishMenu: "Publish and entry actions",
+		viewPublished: "View published",
+		backToDraft: "Back to draft",
+		revertToThis: "Revert to this version",
+		publishedAtMeta: (date) => `Published ${date}`,
 		versionLabel: "Version",
 		publishedReadonlyNote: "Published copy · Read-only",
 		conflict: {
