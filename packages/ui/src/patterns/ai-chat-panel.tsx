@@ -99,26 +99,26 @@ export function AiChatPanel({
 						<MontiMotion variant="logo" state="idle" size="lg" />
 						<h3 className="m-0 mt-4 text-type-heading">{emptyTitle}</h3>
 						{emptyDescription ? <p className="m-0 text-ink-soft text-type-body">{emptyDescription}</p> : null}
+						{suggestions && suggestions.length > 0 ? (
+							<ul
+								data-slot="ai-chat-suggestions"
+								aria-label="이렇게 물어보세요"
+								className="m-0 mt-6 flex list-none flex-wrap justify-center gap-2 p-0"
+							>
+								{suggestions.map((suggestion) => (
+									<li key={suggestion.label}>
+										<button
+											type="button"
+											onClick={suggestion.onSelect}
+											className={`inline-flex h-8 cursor-pointer items-center rounded-control bg-block px-3 font-medium text-ink text-type-label transition-colors hover:bg-hover ${focusRing}`}
+										>
+											<span className="truncate">{suggestion.label}</span>
+										</button>
+									</li>
+								))}
+							</ul>
+						) : null}
 					</div>
-					{suggestions && suggestions.length > 0 ? (
-						<ul
-							data-slot="ai-chat-suggestions"
-							aria-label="이렇게 물어보세요"
-							className="m-0 flex list-none flex-wrap justify-center gap-2 px-4 pb-3"
-						>
-							{suggestions.map((suggestion) => (
-								<li key={suggestion.label}>
-									<button
-										type="button"
-										onClick={suggestion.onSelect}
-										className={`inline-flex h-8 cursor-pointer items-center rounded-control bg-block px-3 font-medium text-ink text-type-label transition-colors hover:bg-hover ${focusRing}`}
-									>
-										<span className="truncate">{suggestion.label}</span>
-									</button>
-								</li>
-							))}
-						</ul>
-					) : null}
 				</div>
 			) : (
 				<ChatThread>
