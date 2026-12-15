@@ -3,7 +3,7 @@ import { ArrowUp, ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, type RefObject, useState } from "react";
 import { Button, DiffRemoved, Icon, MontiEyes } from "../foundation.ts";
 import { useSheetOverlay } from "../lib/sheet-overlay.tsx";
-import { fieldGroupFocus, focusRing } from "../lib/utils.ts";
+import { fieldGroupFocus, firstClick, focusRing } from "../lib/utils.ts";
 
 // 본문 속 AI 제안의 부품들. 본문 속 표시(SuggestedText)와 표시를 누르면 뜨는 제안 창(SuggestionCard).
 // 대화 속에서 수락하거나 거절하는 카드는 ProposalCard가 맡는다.
@@ -15,7 +15,7 @@ export interface SuggestedTextProps {
 	before?: ReactNode;
 	/** 넣거나 고칠 글. 있으면 ai-text 글자에 ai-soft 면을 깔고 선다. 둘 다 없으면 번호만 넣을 자리에 선다(문장 넣기). */
 	text?: ReactNode;
-	/** 카드가 이 제안을 보고 있으면 넣을 글에 옅은 바탕이 깔린다. */
+	/** 카드가 이 제안을 보고 있으면 넣을 글의 면이 한 단계 짙어진다(ai-fill). */
 	active?: boolean;
 	onOpen: () => void;
 	/** 번호 단추. 카드가 이 단추 곁에 뜬다. */
@@ -49,7 +49,7 @@ export function SuggestedText({ number, before, text, active = false, onOpen, re
 			{before === undefined ? null : <DiffRemoved>{before}</DiffRemoved>}
 			{before === undefined || text === undefined ? null : " "}
 			{text === undefined ? null : (
-				<ins className="rounded-mark bg-ai-soft in-data-active:bg-selected box-decoration-clone text-ai-text no-underline">
+				<ins className="rounded-mark bg-ai-soft in-data-active:bg-ai-fill box-decoration-clone text-ai-text no-underline">
 					<button
 						type="button"
 						onClick={onOpen}
@@ -183,10 +183,10 @@ export function SuggestionCard({
 									<Icon icon={ArrowUp} size="sm" />
 								</Button>
 							</div>
-							<Button variant="quiet" onClick={onReject}>
+							<Button variant="quiet" onClick={firstClick(onReject)}>
 								거절
 							</Button>
-							<Button variant="primary" disabled={busy} onClick={onAccept}>
+							<Button variant="primary" disabled={busy} onClick={firstClick(onAccept)}>
 								수락
 							</Button>
 						</form>

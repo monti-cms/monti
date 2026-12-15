@@ -278,6 +278,9 @@ export const Toggle: Story = {
 		await expect(canvas.getByRole("button", { name: "댓글 받기 수락" })).toBeVisible();
 		await expect(canvas.getByRole("radio", { name: "전체 공개" })).toBeChecked();
 		await expect(canvas.getByRole("radio", { name: "회원 공개" })).not.toBeChecked();
+		// 고리의 설명은 고르자고 한 쪽에만 읽힌다.
+		await expect(canvas.getByRole("radio", { name: "전체 공개" })).toHaveAccessibleDescription("Monti가 제안한 값");
+		await expect(canvas.getByRole("radio", { name: "회원 공개" })).not.toHaveAccessibleDescription();
 	},
 };
 
@@ -306,9 +309,68 @@ export const Edge: Story = {
 				<Input value="example.dev" onChange={ignore} diff={<DiffAdded>example.dev</DiffAdded>} />
 			</Field>
 			<Field label="주소" proposal={proposal} error="이미 쓰는 주소예요">
-				<Input value="api-key" onChange={ignore} diff={<DiffAdded>api-key</DiffAdded>} />
+				<Input
+					value="api-key"
+					onChange={ignore}
+					diff={
+						<>
+							<DiffRemoved>old-key</DiffRemoved> <DiffAdded>api-key</DiffAdded>
+						</>
+					}
+				/>
 			</Field>
 			<Switch label="검색 결과와 브라우저 탭, 공유 카드에 이 글을 보이지 않기" proposal={proposal} checked />
 		</Panel>
 	),
+	play: async ({ canvas }) => {
+		const input = canvas.getByRole("textbox", { name: "주소" });
+		// 오류여도 비교 뒤의 값은 보이지 않고, 올림 색이 나오는 글자색은 그대로 남는다.
+		await expect(getComputedStyle(input).webkitTextFillColor).toBe("rgba(0, 0, 0, 0)");
+		await expect(getComputedStyle(input).color).not.toBe("rgba(0, 0, 0, 0)");
+	},
+};
+
+const LONG = "관리 화면에서 API 키를 만들고 사이트의 환경 변수에 넣어 두는 길을 처음부터 끝까지 안내";
+
+/** 지금 값이 길 때: 칸이 줄을 늘려 제안한 값까지 다 보인다. */
+export const Long: Story = {
+	name: "긴 값",
+	render: () => (
+		<Panel>
+			<Field label="SEO 제목" proposal={proposal}>
+				<Input
+					value="API 키 넣기"
+					onChange={ignore}
+					diff={
+						<>
+							<DiffRemoved>{LONG}</DiffRemoved> <DiffAdded>API 키 넣기</DiffAdded>
+						</>
+					}
+				/>
+			</Field>
+			<Field label="카테고리" proposal={proposal}>
+				<Select
+					aria-label="카테고리"
+					value="guide"
+					options={[{ value: "guide", label: "안내" }]}
+					diff={
+						<>
+							<DiffRemoved>{LONG}</DiffRemoved> <DiffAdded>안내</DiffAdded>
+						</>
+					}
+				/>
+			</Field>
+		</Panel>
+	),
+	play: async ({ canvas }) => {
+		for (const [field, added] of [
+			[canvas.getByRole("textbox", { name: "SEO 제목" }), canvas.getByText("API 키 넣기")],
+			[canvas.getByRole("combobox", { name: "카테고리" }), canvas.getByText("안내")],
+		] as const) {
+			const box = field.getBoundingClientRect();
+			const text = added.getBoundingClientRect();
+			await expect(text.right).toBeLessThan(box.right);
+			await expect(text.bottom).toBeLessThan(box.bottom);
+		}
+	},
 };

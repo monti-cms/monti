@@ -1,9 +1,9 @@
 import { ArrowUpRight, Check, ChevronDown, X } from "lucide-react";
 import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button, Checkbox, Icon, MontiEyes } from "../foundation.ts";
-import { focusRing } from "../lib/utils.ts";
+import { firstClick, focusRing } from "../lib/utils.ts";
 
-// 글 하나를 고치자는 Monti의 제안. 채팅에는 글마다 카드 하나(ProposalCard)가, 글 설정 맨 위에는 한 줄(ProposalBar)이 선다.
+// 글 하나를 고치자는 Monti의 제안. 채팅에 글마다 카드 하나(ProposalCard)가 선다.
 // 여기서는 보여 주고 누른 것만 알린다. 비교, 저장, 채팅과 글 설정을 맞추는 일은 쓰는 쪽이 한다.
 // 지우기 · 발행 · 만들기처럼 한 번에 실행할 일의 승인은 ToolApprovalCard가 맡는다.
 
@@ -67,10 +67,11 @@ export function ProposalCard({
 		setUnchecked(new Set(pending.filter((item) => unchecked.has(item.id)).map((item) => item.id)));
 	const checked = pending.filter((item) => !unchecked.has(item.id)).map((item) => item.id);
 	const all = checked.length > 1 && checked.length === pending.length;
-	const answer = (send: (ids: string[]) => void) => () => {
-		send(checked);
-		setUnchecked(new Set());
-	};
+	const answer = (send: (ids: string[]) => void) =>
+		firstClick(() => {
+			send(checked);
+			setUnchecked(new Set());
+		});
 	const toggle = (id: string, on: boolean) => {
 		const next = new Set(unchecked);
 		if (on) next.delete(id);
@@ -238,37 +239,4 @@ function useCut(ref: RefObject<HTMLElement | null>, full: boolean) {
 		return () => observer.disconnect();
 	}, [ref, full]);
 	return cut;
-}
-
-export interface ProposalBarProps {
-	/** 남은 제안 수. */
-	count: number;
-	onRejectAll: () => void;
-	onAcceptAll: () => void;
-	countLabel?: (count: number) => string;
-	rejectLabel?: ProposalActionLabel;
-	acceptLabel?: ProposalActionLabel;
-}
-
-/** 글 설정 맨 위의 한 줄: 눈 · `제안 3개` · `모두 거절` · `모두 수락`. 바탕은 아래 입력칸과 같은 칸 색이다. */
-export function ProposalBar({
-	count,
-	onRejectAll,
-	onAcceptAll,
-	countLabel = (n) => `제안 ${n}개`,
-	rejectLabel = rejectText,
-	acceptLabel = acceptText,
-}: ProposalBarProps) {
-	return (
-		<div data-slot="proposal-bar" className="flex h-11 flex-none items-center gap-1 rounded-around-2 bg-fill ps-3 pe-2">
-			<MontiEyes size="sm" />
-			<span className="ms-1 min-w-0 flex-1 truncate font-semibold text-type-label">{countLabel(count)}</span>
-			<Button variant="quiet" size="sm" onClick={onRejectAll}>
-				{rejectLabel(count, count > 1)}
-			</Button>
-			<Button variant="primary" size="sm" onClick={onAcceptAll}>
-				{acceptLabel(count, count > 1)}
-			</Button>
-		</div>
-	);
 }

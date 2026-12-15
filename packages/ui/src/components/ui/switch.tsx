@@ -17,11 +17,14 @@ export interface SwitchProps
 export function Switch({ label, proposal, id, ...props }: SwitchProps) {
 	const fallbackId = useId();
 	const controlId = id ?? fallbackId;
+	const labelId = `${controlId}-label`;
 	const markId = proposal ? `${controlId}-ai` : undefined;
 	const control = (
 		<SwitchPrimitive.Root
 			id={controlId}
 			data-slot="switch"
+			// 이름을 바로 잇는다. 없으면 Field 안에서 Field의 라벨로 읽힌다.
+			aria-labelledby={label ? labelId : undefined}
 			className={cn(
 				"peer group/switch relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border border-transparent p-px outline-none transition-colors after:absolute after:inset-x-0 after:-inset-y-2",
 				focusRing,
@@ -41,7 +44,7 @@ export function Switch({ label, proposal, id, ...props }: SwitchProps) {
 	return (
 		<ProposedChoice markId={markId} name={label} proposal={proposal}>
 			{label ? (
-				<ChoiceLabel htmlFor={controlId} disabled={props.disabled}>
+				<ChoiceLabel id={labelId} htmlFor={controlId} disabled={props.disabled}>
 					{control}
 					{label}
 				</ChoiceLabel>

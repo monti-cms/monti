@@ -61,7 +61,6 @@ import { EditorTopbar } from "./editor-topbar.tsx";
 import { FloatingPanel } from "./floating-panel.tsx";
 import { MontiLauncher } from "./monti-launcher.tsx";
 import { PageHeader, PageSection, PageShell, WorkspaceShell } from "./page-shell.tsx";
-import { ProposalBar } from "./proposal-card.tsx";
 import { Pager, StatusBar } from "./status-bar.tsx";
 import { SuggestedText, SuggestionCard } from "./suggestion.tsx";
 import { Tooltip } from "./tooltip.tsx";
@@ -856,12 +855,11 @@ function SettingsScreen() {
 
 const DEMO_PROPOSAL: Proposal = { onReject: () => {}, onAccept: () => {} };
 
-/** 편집 화면 오른쪽의 글 설정 패널(따로 여닫는다). 맨 위에 남은 제안 수가, 제안이 걸린 칸에 비교와 `거절 | 수락`이 선다. */
+/** 편집 화면 오른쪽의 글 설정 패널(따로 여닫는다). 제안이 걸린 칸에 비교와 `거절 | 수락`이 선다. */
 function SettingsPanel({ onClose }: { onClose: () => void }) {
 	return (
 		<FloatingPanel title="글 설정" onClose={onClose}>
 			<div className="flex flex-col gap-4">
-				<ProposalBar count={2} onRejectAll={() => {}} onAcceptAll={() => {}} />
 				<Field label="주소">
 					<Input defaultValue="api-key" />
 				</Field>

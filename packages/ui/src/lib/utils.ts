@@ -54,3 +54,8 @@ export const fieldGroupInvalid =
 /** 입력칸 묶음(`InputGroup` 등)용 초점. 안의 칸이 초점을 받으면 바깥 상자가 `fieldFocus`와 같은 고리를 그린다. */
 export const fieldGroupFocus =
 	"has-focus-visible:border-focus has-focus-visible:ring-3 has-focus-visible:ring-focus/16 dark:has-focus-visible:ring-focus/24";
+
+/** 두 번 누르기의 두 번째를 버린다. 답하면 같은 자리에 다음에 답할 것이 서는 버튼에 쓴다. 없으면 보지도 않은 것까지 답하게 된다. */
+export const firstClick = (run: () => void) => (event: { detail: number }) => {
+	if (event.detail <= 1) run();
+};

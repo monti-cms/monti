@@ -63,8 +63,6 @@ export {
 } from "./patterns/page-shell.tsx";
 export {
 	type ProposalActionLabel,
-	ProposalBar,
-	type ProposalBarProps,
 	ProposalCard,
 	type ProposalCardProps,
 	type ProposalItem,

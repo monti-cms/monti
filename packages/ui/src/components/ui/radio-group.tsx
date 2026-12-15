@@ -1,7 +1,8 @@
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
-import { type ComponentProps, type ReactNode, useId } from "react";
+import { type ComponentProps, type ReactNode, use, useId } from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
+import { FieldMarkId } from "./ai-mark.tsx";
 import { ChoiceLabel } from "./choice-label.tsx";
 
 // shadcn/ui(base-nova) radio-group(RadioGroup · RadioGroupItem). 18px 원, 켜지면 primary(ink) 테두리와 가운데 점. 제안이 걸리면 제안한 쪽이 빨갛게, 지금 쪽이 흐리게 선다.
@@ -21,6 +22,7 @@ export function Radio({ label, proposed, id, ...props }: RadioProps) {
 	const fallbackId = useId();
 	const controlId = id ?? fallbackId;
 	const labelId = `${controlId}-label`;
+	const markId = use(FieldMarkId);
 	return (
 		<ChoiceLabel id={labelId} htmlFor={controlId} disabled={props.disabled}>
 			<RadioPrimitive.Root
@@ -35,6 +37,10 @@ export function Radio({ label, proposed, id, ...props }: RadioProps) {
 					proposed === "to" && "tone-ai",
 					proposed === "from" && "opacity-40",
 				)}
+				// Field의 설명은 묶음 안 모든 라디오에 이어진다. 고리의 설명은 고르자고 한 쪽에만 남긴다.
+				render={({ "aria-describedby": described, ...root }) => (
+					<span {...root} aria-describedby={proposed === "to" ? described : without(described, markId)} />
+				)}
 				{...props}
 			>
 				<RadioPrimitive.Indicator
@@ -47,5 +53,14 @@ export function Radio({ label, proposed, id, ...props }: RadioProps) {
 			</RadioPrimitive.Root>
 			{label}
 		</ChoiceLabel>
+	);
+}
+
+function without(ids: string | undefined, id: string | undefined) {
+	return (
+		ids
+			?.split(" ")
+			.filter((each) => each !== id)
+			.join(" ") || undefined
 	);
 }

@@ -20,11 +20,14 @@ export interface CheckboxProps
 export function Checkbox({ label, fullWidth = false, proposal, id, ...props }: CheckboxProps) {
 	const fallbackId = useId();
 	const controlId = id ?? fallbackId;
+	const labelId = `${controlId}-label`;
 	const markId = proposal ? `${controlId}-ai` : undefined;
 	const box = (
 		<CheckboxPrimitive.Root
 			id={controlId}
 			data-slot="checkbox"
+			// 이름을 바로 잇는다. 없으면 Field 안에서 Field의 라벨로 읽힌다.
+			aria-labelledby={label ? labelId : undefined}
 			className={cn(
 				"peer relative flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-mark border-[length:var(--monti-stroke-control)] border-line-strong bg-block text-on-primary outline-none transition-colors after:absolute after:-inset-1.5",
 				focusRing,
@@ -48,7 +51,7 @@ export function Checkbox({ label, fullWidth = false, proposal, id, ...props }: C
 	return (
 		<ProposedChoice markId={markId} name={label} proposal={proposal}>
 			{label ? (
-				<ChoiceLabel htmlFor={controlId} disabled={props.disabled} fullWidth={fullWidth && !proposal}>
+				<ChoiceLabel id={labelId} htmlFor={controlId} disabled={props.disabled} fullWidth={fullWidth && !proposal}>
 					{box}
 					{label}
 				</ChoiceLabel>

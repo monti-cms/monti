@@ -10,6 +10,8 @@ export interface Proposal {
 	onAccept: () => void;
 	rejectLabel?: string;
 	acceptLabel?: string;
+	/** 고리를 화면 읽기 프로그램이 읽는 글. 기본은 `Monti가 제안한 값`. */
+	markLabel?: string;
 }
 
 /** 더하자고 한 값: 옅은 빨간 면 위 빨간 글자. */
@@ -34,7 +36,13 @@ export function DiffRemoved({ children }: { children: ReactNode }) {
 }
 
 /**
- * 글을 쓰는 칸 위에 비교를 겹친다. 비교는 칸에 커서가 없는 동안만 보이고, 칸의 값 글자는 그동안 숨는다(칸이 `peer not-focus:text-transparent`를 단다).
+ * 비교를 겹친 칸에 단다. 커서가 없는 동안 값과 안내 글(placeholder)을 숨긴다.
+ * 글자색(`color`)이 아니라 채움 색만 비운다. 글자색을 비우면 오류의 빨간 글자색에 지고, 글자색에서 나오는 `state-layer`도 함께 사라진다.
+ */
+export const behindDiff = "peer not-focus:[-webkit-text-fill-color:transparent]";
+
+/**
+ * 글을 쓰는 칸 위에 비교를 겹친다. 비교는 칸에 커서가 없는 동안만 보이고, 칸의 값 글자는 그동안 숨는다(칸이 `behindDiff`를 단다).
  * 제안이 없어도 같은 틀을 남긴다. 그래야 글을 쓰는 중에 제안이 오거나 사라져도 칸이 새로 만들어지지 않아 커서를 잃지 않는다.
  */
 export function DiffFrame({
@@ -49,9 +57,9 @@ export function DiffFrame({
 	children: ReactNode;
 }) {
 	return (
-		<div data-slot="diff-frame" className={diff === undefined ? "contents" : `w-full min-w-0 ${className}`}>
+		<div data-slot="diff-frame" className={diff == null ? "contents" : `w-full min-w-0 ${className}`}>
 			{children}
-			{diff === undefined ? null : (
+			{diff == null ? null : (
 				<div
 					data-slot="diff"
 					className={`pointer-events-none peer-focus:invisible peer-disabled:opacity-40 ${diffClassName}`}
@@ -65,7 +73,7 @@ export function DiffFrame({
 
 const ACTION = `state-layer relative cursor-pointer rounded-mark px-1 font-medium outline-none after:absolute after:-inset-y-1 after:inset-x-0 ${focusRing}`;
 
-/** 이름 줄 오른쪽 끝의 `거절 | 수락`. 글자 끝이 칸 끝과 맞도록 누르는 면만 4px 밖으로 나간다. `name`이 있으면 무엇에 대한 답인지 함께 읽힌다. */
+/** 이름 줄 오른쪽 끝의 `거절 | 수락`. 글자 끝이 칸 끝과 맞도록 누르는 면만 좌우 4px, 위아래 2px 밖으로 나간다. 그래서 제안이 오가도 이름 줄의 높이가 같다. `name`이 있으면 무엇에 대한 답인지 함께 읽힌다. */
 export function ProposalActions({
 	name,
 	onReject,
@@ -75,7 +83,7 @@ export function ProposalActions({
 }: Proposal & { name?: ReactNode }) {
 	const named = (label: string) => (typeof name === "string" ? `${name} ${label}` : undefined);
 	return (
-		<span data-slot="proposal-actions" className="-mx-1 flex h-5 flex-none items-center gap-1 text-type-label">
+		<span data-slot="proposal-actions" className="-mx-1 -my-0.5 flex h-5 flex-none items-center gap-1 text-type-label">
 			<button
 				type="button"
 				aria-label={named(rejectLabel)}
@@ -109,7 +117,7 @@ export function ProposedChoice({
 			{children}
 			{proposal ? (
 				<>
-					<AiMark id={markId} />
+					<AiMark id={markId} label={proposal.markLabel} />
 					<span className="flex-1" />
 					<ProposalActions name={name} {...proposal} />
 				</>

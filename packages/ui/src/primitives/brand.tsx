@@ -91,6 +91,7 @@ export function MontiEyes({ size = "md", state = "idle", label }: MontiEyesProps
 			aria-label={label}
 			aria-hidden={label ? undefined : true}
 			data-monti-brand="eyes"
+			className="flex-none"
 		>
 			{label ? <title>{label}</title> : null}
 			<Parts parts={EYES_STILLS[state]} />

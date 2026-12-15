@@ -1,7 +1,7 @@
 import { Field as FieldPrimitive } from "@base-ui/react/field";
 import type { ComponentProps, ReactNode } from "react";
 import { cn, fieldFocus, fieldInvalid } from "../../lib/utils.ts";
-import { DiffFrame } from "./proposal.tsx";
+import { behindDiff, DiffFrame } from "./proposal.tsx";
 
 // shadcn/ui(base-nova) textarea. 내용만큼 자라고(field-sizing), 채운 면은 Input과 같다.
 // Base UI Field 부품으로 그려, Field 안에 두면 라벨 · 도움말 · 오류가 이 칸에 이어진다.
@@ -41,8 +41,7 @@ export function Textarea({ variant = "filled", diff, ...props }: TextareaProps) 
 								fieldInvalid,
 								"disabled:cursor-not-allowed disabled:opacity-40",
 							),
-					diff !== undefined &&
-						"peer col-start-1 row-start-1 not-focus:text-transparent not-focus:placeholder:text-transparent",
+					diff != null && [behindDiff, "col-start-1 row-start-1"],
 				)}
 				render={<textarea />}
 				// Base UI는 Control의 속성을 input 기준으로만 적어 두었고, 실제로는 render로 준 textarea에 그대로 넘긴다.

@@ -1,6 +1,6 @@
 import { Field as FieldPrimitive } from "@base-ui/react/field";
-import type { ReactNode } from "react";
-import { AiMark } from "./ai-mark.tsx";
+import { type ReactNode, useId } from "react";
+import { AiMark, FieldMarkId } from "./ai-mark.tsx";
 import { type Proposal, ProposalActions } from "./proposal.tsx";
 
 // shadcn/ui(base-nova) field의 세로 배치(Field · FieldLabel · FieldDescription · FieldError).
@@ -18,6 +18,7 @@ export interface FieldProps {
 
 /** 라벨, 칸, 도움말 문구를 묶는다. 칸은 안에 Input, Textarea, Select를 넣는다. */
 export function Field({ label, help, error, proposal, children }: FieldProps) {
+	const markId = useId();
 	return (
 		<FieldPrimitive.Root
 			data-slot="field"
@@ -38,8 +39,8 @@ export function Field({ label, help, error, proposal, children }: FieldProps) {
 					{proposal ? (
 						<>
 							{/* 라벨 밖에 두고 설명(aria-describedby)으로 이어, 칸의 이름은 라벨 그대로 남는다. */}
-							<FieldPrimitive.Description data-slot="field-ai" render={<span />} className="flex flex-none">
-								<AiMark />
+							<FieldPrimitive.Description id={markId} data-slot="field-ai" render={<span />} className="flex flex-none">
+								<AiMark label={proposal.markLabel} />
 							</FieldPrimitive.Description>
 							<span className="flex-1" />
 							<ProposalActions name={label} {...proposal} />
@@ -47,7 +48,7 @@ export function Field({ label, help, error, proposal, children }: FieldProps) {
 					) : null}
 				</div>
 			) : null}
-			{children}
+			<FieldMarkId.Provider value={markId}>{children}</FieldMarkId.Provider>
 			{error ? (
 				<FieldPrimitive.Error data-slot="field-error" match className="text-danger text-type-caption">
 					{error}

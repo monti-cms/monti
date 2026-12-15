@@ -211,13 +211,11 @@
 	--monti-stone-50: oklch(0.5 0.014 85);
 	--monti-stone-40: oklch(0.4 0.014 85);
 	/* navy(색상 286, 채도 0.03): 어두운 화면의 바탕, 두 화면의 본 글자 */
-	--monti-navy-99: oklch(0.99 0.0014 286);
 	--monti-navy-94: oklch(0.94 0.0084 286);
 	--monti-navy-50: oklch(0.5 0.03 286);
 	--monti-navy-44: oklch(0.44 0.03 286);
 	--monti-navy-39: oklch(0.39 0.03 286);
 	--monti-navy-34: oklch(0.34 0.03 286);
-	--monti-navy-30: oklch(0.3 0.027 286);
 	--monti-navy-29: oklch(0.29 0.0261 286);
 	--monti-navy-26: oklch(0.26 0.0234 286);
 	--monti-navy-24: oklch(0.24 0.0216 286);
@@ -230,7 +228,6 @@
 	--monti-red-96: oklch(0.96 0.02 27);
 	--monti-red-92: oklch(0.92 0.04 27);
 	--monti-red-76: oklch(0.759 0.144 27);
-	--monti-red-61: oklch(0.609 0.179 25);
 	--monti-red-59: oklch(0.589 0.224 27);
 	--monti-red-57: oklch(0.565 0.177 26);
 	--monti-red-53: oklch(0.53 0.206 27);

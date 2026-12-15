@@ -78,7 +78,8 @@ export const Card: Story = {
 		await userEvent.type(box, "말투는 그대로{Enter}");
 		await expect(onFollowUp).toHaveBeenCalledWith("말투는 그대로");
 		await expect(box).toHaveValue("");
-		await userEvent.click(screen.getByRole("button", { name: "수락" }));
+		// 두 번 눌러도 다음 제안까지 수락하지 않는다.
+		await userEvent.dblClick(screen.getByRole("button", { name: "수락" }));
 		await expect(onAccept).toHaveBeenCalledOnce();
 	},
 };

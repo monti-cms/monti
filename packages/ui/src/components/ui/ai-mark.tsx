@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { createContext, useLayoutEffect, useRef } from "react";
 import loop from "../../assets/monti-loop.json";
 import { inkAlong } from "../../lib/ink.ts";
 
@@ -16,13 +16,15 @@ const hand = (t: number) => t * 0.75 + t * t * (3 - 2 * t) * 0.25;
 export interface AiMarkProps {
 	/** 컨트롤의 `aria-describedby`가 가리킬 이름. 고리의 글은 컨트롤 이름이 아니라 설명으로 읽힌다. */
 	id?: string;
+	/** 화면 읽기 프로그램이 읽는 글. */
+	label?: string;
 }
 
 /**
  * AI가 제안한 값의 표시. 17×10px 빨간 한 고리이고, 화면 읽기 프로그램에는 `Monti가 제안한 값`으로 읽힌다.
  * 나타날 때 한 번 그어진다. 움직임 줄이기 설정에서는 다 그은 고리가 바로 선다.
  */
-export function AiMark({ id }: AiMarkProps) {
+export function AiMark({ id, label = "Monti가 제안한 값" }: AiMarkProps) {
 	const path = useRef<SVGPathElement>(null);
 	useLayoutEffect(() => {
 		const element = path.current;
@@ -47,10 +49,13 @@ export function AiMark({ id }: AiMarkProps) {
 			>
 				<path ref={path} d={loop.d} />
 			</svg>
-			<span className="sr-only">Monti가 제안한 값</span>
+			<span className="sr-only">{label}</span>
 		</span>
 	);
 }
+
+/** 칸(Field)의 이름 옆에 선 고리의 `id`. 라디오처럼 한 칸에 컨트롤이 여럿이면, 제안과 상관없는 것은 자기 설명에서 이것을 뺀다. */
+export const FieldMarkId = createContext<string | undefined>(undefined);
 
 /** 컨트롤의 설명 목록 뒤에 고리를 더한다. */
 export function describedBy(own: string | undefined, markId: string | undefined) {

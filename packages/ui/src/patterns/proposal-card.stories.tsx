@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn } from "storybook/test";
 import { DiffAdded, DiffRemoved } from "../foundation.ts";
-import { ProposalBar, ProposalCard, type ProposalItem } from "./proposal-card.tsx";
+import { ProposalCard, type ProposalItem } from "./proposal-card.tsx";
 
 const SETTINGS: ProposalItem[] = [
 	{
@@ -162,23 +162,19 @@ export const Partly: Story = {
 	},
 };
 
+/** 두 번 누르기: 첫 번째만 듣는다. 빼 둔 제안이 다시 체크되자마자 함께 답해지지 않는다. */
+export const DoubleClick: Story = {
+	...Partly,
+	name: "두 번 누르기",
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("checkbox", { name: "태그" }));
+		await userEvent.dblClick(canvas.getByRole("button", { name: "2개 수락" }));
+		await expect(canvas.getByRole("checkbox", { name: "태그" })).toBeChecked();
+	},
+};
+
 /** 다 답함: 눈과 버튼이 사라지고 줄마다 결과와 남은 값이 선다. */
 export const Done: Story = {
 	name: "다 답함",
 	args: { items: settle(settle(SETTINGS, ["summary", "hidden"], "accepted"), ["tags"], "rejected") },
-};
-
-/** 글 설정 맨 위의 한 줄. 하나만 남으면 버튼도 `1개 수락`이 된다. */
-export const Bar: Story = {
-	name: "글 설정의 줄",
-	render: () => (
-		<div data-monti-surface="block" className="flex flex-col gap-3 rounded-block bg-block p-5">
-			<ProposalBar count={3} onRejectAll={fn()} onAcceptAll={fn()} />
-			<ProposalBar count={1} onRejectAll={fn()} onAcceptAll={fn()} />
-		</div>
-	),
-	play: async ({ canvas }) => {
-		await expect(canvas.getByRole("button", { name: "모두 수락" })).toBeVisible();
-		await expect(canvas.getByRole("button", { name: "1개 수락" })).toBeVisible();
-	},
 };
