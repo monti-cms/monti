@@ -53,3 +53,10 @@ export const fieldGroupInvalid =
 /** 입력칸 묶음(`InputGroup` 등)용 초점. 안의 칸이 초점을 받으면 바깥 상자가 `fieldFocus`와 같은 고리를 그린다. */
 export const fieldGroupFocus =
 	"has-focus-visible:border-focus has-focus-visible:bg-block has-focus-visible:ring-3 has-focus-visible:ring-focus/16 dark:has-focus-visible:ring-focus/24";
+
+/**
+ * 입력칸 묶음의 마우스 올림. 안에 놓인 것(버튼 · 칩 · 붙인 파일)을 가리킬 때는 그것만 반응하고 묶음은 가만히 있다.
+ * CSS의 `:hover`는 안쪽을 가리켜도 바깥에 함께 켜지므로, 묶음마다 `hover:`를 따로 쓰지 않고 이것을 쓴다.
+ */
+export const fieldGroupHover =
+	"hover:not-has-focus-visible:not-has-[:is(button,[data-slot=chip],[data-slot=combobox-chip],[data-slot=attachment]):hover]:bg-fill-hover";

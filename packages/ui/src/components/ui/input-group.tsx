@@ -1,7 +1,7 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { Input as InputPrimitive } from "@base-ui/react/input";
 import type { ComponentProps } from "react";
-import { cn, fieldGroupFocus, fieldGroupInvalid } from "../../lib/utils.ts";
+import { cn, fieldGroupFocus, fieldGroupHover, fieldGroupInvalid } from "../../lib/utils.ts";
 import { buttonVariants } from "./button.tsx";
 import { type FieldSize, inputVariants } from "./input.tsx";
 
@@ -14,7 +14,8 @@ export function InputGroup({ className, size = "md", ...props }: ComponentProps<
 			data-slot="input-group"
 			data-size={size}
 			className={cn(
-				"group/input-group relative flex h-8 w-full min-w-0 items-center rounded-control border border-transparent bg-fill outline-none transition-colors hover:not-has-focus-visible:bg-fill-hover data-[size=sm]:h-7",
+				"group/input-group relative flex h-8 w-full min-w-0 items-center rounded-control border border-transparent bg-fill outline-none transition-colors data-[size=sm]:h-7",
+				fieldGroupHover,
 				fieldGroupFocus,
 				fieldGroupInvalid,
 				"has-disabled:pointer-events-none has-disabled:opacity-40 has-[>[data-align=inline-end]]:[&>input]:pr-1.5",
@@ -55,7 +56,7 @@ export function InputGroupButton({
 			type={type}
 			className={cn(
 				buttonVariants({ variant: "quiet", size: "xs", iconOnly: true }),
-				"focus-visible:bg-hover focus-visible:text-ink focus-visible:not-data-disabled:outline-none focus-visible:not-data-disabled:ring-0 active:bg-selected disabled:not-aria-busy:opacity-100 aria-pressed:text-ink",
+				"hover:bg-fill-hover focus-visible:bg-fill-hover focus-visible:text-ink focus-visible:not-data-disabled:outline-none focus-visible:not-data-disabled:ring-0 active:bg-selected disabled:not-aria-busy:opacity-100 aria-pressed:text-ink",
 				className,
 			)}
 			{...props}

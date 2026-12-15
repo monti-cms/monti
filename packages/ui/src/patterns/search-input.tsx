@@ -1,7 +1,7 @@
 import { Input as InputPrimitive } from "@base-ui/react/input";
 import { Search, X } from "lucide-react";
 import { type FieldSize, Icon } from "../foundation.ts";
-import { cn } from "../lib/utils.ts";
+import { cn, fieldGroupHover } from "../lib/utils.ts";
 
 // 검색칸: 채운 면(fill), 모든 크기에서 control 모서리.
 
@@ -39,7 +39,8 @@ export function SearchInput({
 			data-size={size}
 			data-shape={shape}
 			className={cn(
-				"flex w-full min-w-0 items-center gap-2 border border-transparent bg-fill text-ink-soft transition-colors hover:not-has-focus-visible:bg-fill-hover has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:border-focus has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:bg-block has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:ring-3 has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:ring-focus/16 dark:has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:ring-focus/24",
+				"flex w-full min-w-0 items-center gap-2 border border-transparent bg-fill text-ink-soft transition-colors has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:border-focus has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:bg-block has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:ring-3 has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:ring-focus/16 dark:has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:ring-focus/24",
+				fieldGroupHover,
 				size === "sm" && "h-7 rounded-control ps-2.5 pe-1.5",
 				size === "md" && "h-8 rounded-control ps-3 pe-1.5",
 			)}

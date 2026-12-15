@@ -1,6 +1,7 @@
 import { ArrowUp } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useState } from "react";
 import { Icon } from "../foundation.ts";
+import { fieldGroupHover } from "../lib/utils.ts";
 
 // shadcn/ui(base-nova) input-group으로 지은 보내기 칸(AI Elements의 Prompt Input). 바깥 묶음 하나가 채운 면과 초점 고리를 맡고,
 // 안의 글 칸과 보내기 버튼은 고리를 따로 그리지 않아 고리가 겹치지 않는다(InputGroup과 같은 방식).
@@ -103,7 +104,7 @@ export function ChatInput({
 				data-slot="input-group"
 				data-disabled={disabled || undefined}
 				data-monti-surface="block"
-				className={`group/input-group relative flex w-full min-w-0 flex-col rounded-around-2.5 border border-transparent bg-block transition-colors hover:not-has-focus-visible:bg-fill-hover data-disabled:opacity-40 ${GROUP_RING}`}
+				className={`group/input-group relative flex w-full min-w-0 flex-col rounded-around-2.5 border border-transparent bg-block transition-colors data-disabled:opacity-40 ${fieldGroupHover} ${GROUP_RING}`}
 			>
 				{attachments ? (
 					<div
