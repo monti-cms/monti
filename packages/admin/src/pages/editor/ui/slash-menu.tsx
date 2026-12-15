@@ -1,40 +1,51 @@
 import { Button, Icon } from "@monti-cms/ui";
+import type { Transaction } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import {
+	Asterisk,
 	Code2,
 	Heading1,
 	Heading2,
 	Heading3,
+	Image,
 	List,
 	ListOrdered,
+	ListTodo,
 	type LucideIcon,
 	Minus,
+	Paperclip,
 	Pilcrow,
 	Quote,
+	Table,
 } from "lucide-react";
 import type { RefObject } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import type { Messages } from "../../../shared/i18n/ko.ts";
+import type { BodyHost } from "./engine/body-host.tsx";
+import { insertFootnote } from "./engine/footnote-tree.ts";
+import { insertMedia } from "./engine/media-nodes.ts";
+import { insertTable } from "./engine/table-commands.ts";
 
 export interface SlashItem {
 	id: string;
 	label: string;
 	keywords: string;
 	icon: LucideIcon;
-	run: (editor: Editor, range: { from: number; to: number }) => void;
+	/** 문단 안에 넣는 항목. 글자에 바로 붙여 `/`를 쳐도 고를 수 있다. */
+	inline?: boolean;
+	run: (editor: Editor, range: { from: number; to: number }, host: BodyHost) => void;
 }
 
-/** 슬라이스 1에서 지원하는 `/` 슬래시 메뉴 항목 목록. */
-export function buildSlashItems(labels: {
-	paragraph: string;
-	h1: string;
-	h2: string;
-	h3: string;
-	bulletList: string;
-	orderedList: string;
-	quote: string;
-	codeBlock: string;
-	divider: string;
-}): SlashItem[] {
+/** 트랜잭션을 고치는 함수를 TipTap 명령으로 쓴다. */
+const applyTo =
+	(edit: (tr: Transaction) => void) =>
+	({ tr }: { tr: Transaction }) => {
+		edit(tr);
+		return true;
+	};
+
+/** `/` 슬래시 메뉴 항목 목록. */
+export function buildSlashItems(labels: Messages["editor"]["slash"]["items"]): SlashItem[] {
 	return [
 		{
 			id: "paragraph",
@@ -98,6 +109,48 @@ export function buildSlashItems(labels: {
 			keywords: "hr divider 구분선",
 			icon: Minus,
 			run: (editor, range) => editor.chain().focus().deleteRange(range).setHorizontalRule().run(),
+		},
+		{
+			id: "image",
+			label: labels.image,
+			keywords: "image picture photo 이미지 사진 그림",
+			icon: Image,
+			run: (editor, range, host) => {
+				editor.chain().focus().deleteRange(range).run();
+				host.pickMedia("image", (item) => insertMedia(editor, "image", item));
+			},
+		},
+		{
+			id: "file",
+			label: labels.file,
+			keywords: "file attachment 파일 첨부",
+			icon: Paperclip,
+			run: (editor, range, host) => {
+				editor.chain().focus().deleteRange(range).run();
+				host.pickMedia("file", (item) => insertMedia(editor, "file", item));
+			},
+		},
+		{
+			id: "checklist",
+			label: labels.checklist,
+			keywords: "todo task checklist 할 일 목록 체크리스트",
+			icon: ListTodo,
+			run: (editor, range) => editor.chain().focus().deleteRange(range).toggleList("taskList", "taskItem").run(),
+		},
+		{
+			id: "table",
+			label: labels.table,
+			keywords: "table grid 표",
+			icon: Table,
+			run: (editor, range) => editor.chain().focus().deleteRange(range).command(applyTo(insertTable)).run(),
+		},
+		{
+			id: "footnote",
+			label: labels.footnote,
+			keywords: "footnote note 각주",
+			icon: Asterisk,
+			inline: true,
+			run: (editor, range) => editor.chain().focus().deleteRange(range).command(applyTo(insertFootnote)).run(),
 		},
 	];
 }

@@ -1,0 +1,200 @@
+import { Banner, Button, Dialog, EmptyState, HeaderCrumbButton, Icon, RadioGroup } from "@monti-cms/ui";
+import { ChevronRight, Upload } from "lucide-react";
+import { Fragment, useRef } from "react";
+import type { Folder, MediaItem } from "../../../data/types.ts";
+import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { HeaderSearchForm } from "../../../shared/ui/header-search-form.tsx";
+import { PickTile, TileGrid } from "../../../shared/ui/tile-grid.tsx";
+import { FolderShelf } from "../../folder/ui/folder-shelf.tsx";
+import { mediaFolderHref, mediaMetaText } from "../model/media-file.ts";
+import { MediaKindMenu } from "./media-kind-menu.tsx";
+import { MediaLoadError } from "./media-load-error.tsx";
+import { MediaPager } from "./media-pager.tsx";
+import { MediaThumb } from "./media-thumb.tsx";
+import { type MediaPickerMode, useMediaPicker } from "./use-media-picker.ts";
+
+type Picker = ReturnType<typeof useMediaPicker>;
+
+interface MediaPickerDialogProps extends MediaPickerMode {
+	onClose: () => void;
+	/** `선택`을 눌렀을 때. 하나만 고르는 자리면 배열에 하나가 담긴다. */
+	onPick: (items: readonly MediaItem[]) => void;
+}
+
+/** 제목 자리의 폴더 경로. 맨 위에서는 창 제목만 있다. */
+function PickerTitle({
+	title,
+	breadcrumbs,
+	onOpenFolder,
+}: {
+	title: string;
+	breadcrumbs: readonly Folder[];
+	onOpenFolder: (folderId: string | null) => void;
+}) {
+	const current = breadcrumbs.at(-1);
+	if (!current) return title;
+	const above = [{ id: null, name: title }, ...breadcrumbs.slice(0, -1)];
+	return (
+		<span className="flex min-w-0 max-w-full items-center gap-0.5">
+			{above.map((crumb, index) => (
+				<Fragment key={crumb.id ?? "root"}>
+					<HeaderCrumbButton flushStart={index === 0} onClick={() => onOpenFolder(crumb.id)}>
+						<span className="truncate">{crumb.name}</span>
+					</HeaderCrumbButton>
+					<span aria-hidden="true" className="flex shrink-0 text-ink-soft">
+						<Icon icon={ChevronRight} size="sm" />
+					</span>
+				</Fragment>
+			))}
+			<span className="min-w-0 truncate ps-1">{current.name}</span>
+		</span>
+	);
+}
+
+function PickerUpload({ picker, imageOnly, many }: { picker: Picker } & MediaPickerMode) {
+	const m = useMessages();
+	const input = useRef<HTMLInputElement>(null);
+	return (
+		<>
+			<input
+				ref={input}
+				type="file"
+				multiple={many}
+				accept={imageOnly ? "image/*" : undefined}
+				tabIndex={-1}
+				aria-hidden="true"
+				aria-label={m.media.upload}
+				className="sr-only"
+				onChange={(event) => {
+					void picker.upload([...(event.target.files ?? [])]);
+					event.target.value = "";
+				}}
+			/>
+			<Button variant="secondary" size="md" disabled={picker.uploading} onClick={() => input.current?.click()}>
+				<Icon icon={Upload} size="sm" />
+				{m.media.upload}
+			</Button>
+		</>
+	);
+}
+
+function PickerTiles({ picker, many = false }: { picker: Picker; many?: boolean }) {
+	const pickedIds = new Set(picker.picked.map((item) => item.id));
+	const tiles = (
+		<TileGrid>
+			{picker.items.map((item) => (
+				<PickTile
+					key={item.id}
+					slot="media-pick-tile"
+					preview={<MediaThumb item={item} preview={picker.previews.get(item.id)} />}
+					title={item.filename}
+					meta={<span className="truncate text-ink-soft text-type-caption tabular-nums">{mediaMetaText(item)}</span>}
+					checked={pickedIds.has(item.id)}
+					pick={many ? { many, onChange: (checked) => picker.pick(item, checked) } : { many, value: item.id }}
+				/>
+			))}
+		</TileGrid>
+	);
+	if (many) return tiles;
+	return (
+		<RadioGroup
+			value={picker.picked[0]?.id ?? null}
+			onValueChange={(id) => {
+				const item = picker.items.find((each) => each.id === id);
+				if (item) picker.pick(item);
+			}}
+		>
+			{tiles}
+		</RadioGroup>
+	);
+}
+
+function PickerBody({ picker, many }: { picker: Picker; many?: boolean }) {
+	const m = useMessages();
+	if (picker.isError) return <MediaLoadError onRetry={picker.retry} />;
+	if (picker.isLoading) return <output className="text-ink-soft text-type-menu">{m.list.loading}</output>;
+	const filtered = picker.search !== "" || picker.kind !== "all";
+	return (
+		<div className="flex min-h-full flex-col gap-4">
+			{picker.uploadError ? <Banner tone="error">{picker.uploadError}</Banner> : null}
+			<FolderShelf
+				inSubfolder={picker.showParent}
+				parentFolderId={picker.parentFolderId}
+				folders={picker.folders}
+				folderHref={mediaFolderHref}
+				actions={{ onOpenFolder: picker.openFolder, onOpenParent: picker.openFolder }}
+			/>
+			{picker.items.length > 0 ? (
+				<PickerTiles picker={picker} many={many} />
+			) : (
+				<div className="flex flex-1 items-center justify-center py-8">
+					<EmptyState title={filtered ? m.media.noMatch.title : m.media.empty.title} />
+				</div>
+			)}
+		</div>
+	);
+}
+
+/** 미디어를 골라 넣는 창. 열 때마다 맨 위 폴더 · 빈 선택에서 시작하고, 닫으면 아무것도 바꾸지 않는다. */
+export function MediaPickerDialog({ imageOnly = false, many = false, onClose, onPick }: MediaPickerDialogProps) {
+	const m = useMessages();
+	const picker = useMediaPicker({ imageOnly, many });
+	return (
+		<Dialog
+			open
+			size="lg"
+			onOpenChange={(open) => {
+				if (!open) onClose();
+			}}
+			title={
+				<PickerTitle
+					title={imageOnly ? m.media.picker.imageTitle : m.media.picker.title}
+					breadcrumbs={picker.breadcrumbs}
+					onOpenFolder={picker.openFolder}
+				/>
+			}
+			closeLabel={m.media.picker.close}
+			headerActions={
+				<>
+					<HeaderSearchForm
+						value={picker.search}
+						placeholder={m.list.searchPlaceholder}
+						ariaLabel={m.media.search}
+						onSubmit={(value) => picker.submitSearch(value.trim())}
+					/>
+					{imageOnly ? null : <MediaKindMenu kind={picker.kind} onSelectKind={picker.selectKind} />}
+					<PickerUpload picker={picker} imageOnly={imageOnly} many={many} />
+				</>
+			}
+			actions={
+				<>
+					<div className="me-auto">
+						<MediaPager
+							page={picker.paging.page}
+							totalPages={picker.paging.totalPages}
+							pageSize={picker.pageSize}
+							onPageChange={picker.setPage}
+							onPageSizeChange={picker.selectPageSize}
+						/>
+					</div>
+					<Button variant="quiet" onClick={onClose}>
+						{m.cancel}
+					</Button>
+					<Button
+						variant="primary"
+						disabled={picker.uploading || picker.picked.length === 0}
+						onClick={() => {
+							picker.remember(picker.picked);
+							onPick(picker.picked);
+							onClose();
+						}}
+					>
+						{m.media.picker.choose}
+					</Button>
+				</>
+			}
+		>
+			<PickerBody picker={picker} many={many} />
+		</Dialog>
+	);
+}

@@ -7,11 +7,13 @@ import {
 	SplitButton,
 	StatusDot,
 	ToggleButton,
+	Tooltip,
 } from "@monti-cms/ui";
-import { Check, Eye, PanelRight } from "lucide-react";
+import { Check, Eye, PanelRight, Redo2, Undo2 } from "lucide-react";
 import type { RefObject } from "react";
 import type { PublicationState } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import type { BodyHistory } from "./body-editor.tsx";
 
 export interface PublishSplitControlProps {
 	status: PublicationState;
@@ -68,6 +70,39 @@ export function PublishSplitControl({
 	);
 }
 
+/** 본문의 `되돌리기` · `다시 실행`. */
+function HistoryButtons({ history, onUndo, onRedo }: { history: BodyHistory; onUndo: () => void; onRedo: () => void }) {
+	const m = useMessages();
+	return (
+		<>
+			<Tooltip label={m.editor.undo}>
+				<Button
+					variant="quiet"
+					size="md"
+					iconOnly
+					disabled={!history.canUndo}
+					aria-label={m.editor.undo}
+					onClick={onUndo}
+				>
+					<Icon icon={Undo2} />
+				</Button>
+			</Tooltip>
+			<Tooltip label={m.editor.redo}>
+				<Button
+					variant="quiet"
+					size="md"
+					iconOnly
+					disabled={!history.canRedo}
+					aria-label={m.editor.redo}
+					onClick={onRedo}
+				>
+					<Icon icon={Redo2} />
+				</Button>
+			</Tooltip>
+		</>
+	);
+}
+
 export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "onViewPublished"> {
 	folderLabel: string | null;
 	folderTitle?: string | null;
@@ -76,11 +111,16 @@ export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "on
 	hasBody: boolean;
 	version: "draft" | "published";
 	saveStatus: "saving" | "unsaved" | "saved";
+	/** 저장하지 않은 변경이 있는지. 저장하는 동안 더 고치면 이어서 저장할 수 있게 `저장`은 이것만 본다. */
+	dirty: boolean;
+	history: BodyHistory;
 	settingsOpen: boolean;
 	hasPreview: boolean;
 	settingsButtonRef: RefObject<HTMLButtonElement | null>;
 	onBack: () => void;
 	onSave: () => void;
+	onUndo: () => void;
+	onRedo: () => void;
 	onVersionChange: (next: "draft" | "published") => void;
 	onPreview: () => void;
 	onToggleSettings: () => void;
@@ -88,7 +128,7 @@ export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "on
 
 /**
  * 편집기 상단바.
- * - 초안 편집: 왼쪽에 사이드바 토글 · `< 글 목록` · 폴더/제목 · 상태 알약(`초안`/`발행됨`/`바뀜`) 1개, 오른쪽에 저장 상태 · 미리보기 · 글 설정 · 발행 분할 버튼.
+ * - 초안 편집: 왼쪽에 사이드바 토글 · `< 글 목록` · 폴더/제목 · 상태 알약(`초안`/`발행됨`/`바뀜`) 1개, 오른쪽에 되돌리기 · 다시 실행 · 저장 상태 · 미리보기 · 글 설정 · 발행 분할 버튼.
  * - 발행본 보기: 전용 읽기 헤더로 전환해 `< 초안으로` · 제목 · 발행 시각 · 글 설정 · `이 버전으로 되돌리기` · `초안으로 돌아가기`만 표시한다.
  */
 export function EditorHeaderBar({
@@ -102,12 +142,16 @@ export function EditorHeaderBar({
 	hasBody,
 	version,
 	saveStatus,
+	dirty,
+	history,
 	settingsOpen,
 	actionPending,
 	hasPreview,
 	settingsButtonRef,
 	onBack,
 	onSave,
+	onUndo,
+	onRedo,
 	onVersionChange,
 	onPreview,
 	onToggleSettings,
@@ -182,6 +226,7 @@ export function EditorHeaderBar({
 
 	const actionsNode = (
 		<>
+			{hasBody ? <HistoryButtons history={history} onUndo={onUndo} onRedo={onRedo} /> : null}
 			{saveLabel ? (
 				<output className="inline-flex items-center gap-1 text-ink-soft text-type-label">
 					{saveStatus === "saved" && isPersisted ? <Icon icon={Check} size="sm" /> : null}
@@ -212,7 +257,7 @@ export function EditorHeaderBar({
 					<Icon icon={PanelRight} />
 				</ToggleButton>
 			) : null}
-			<Button variant="secondary" size="md" disabled={saveStatus !== "unsaved" || actionPending} onClick={onSave}>
+			<Button variant="secondary" size="md" disabled={!dirty || actionPending} onClick={onSave}>
 				{m.editor.save}
 			</Button>
 			<PublishSplitControl

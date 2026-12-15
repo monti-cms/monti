@@ -177,6 +177,57 @@ export interface Messages {
 		title: string;
 		titlePlaceholder: string;
 		body: string;
+		undo: string;
+		redo: string;
+		/** 본문 이미지 블록의 막대와 설정. */
+		image: {
+			label: string;
+			alignLeft: string;
+			alignCenter: string;
+			alignRight: string;
+			replace: string;
+			settings: string;
+			alt: string;
+			decorative: string;
+			remove: string;
+			caption: string;
+			captionPlaceholder: string;
+			resizeLeft: string;
+			resizeRight: string;
+			missing: string;
+		};
+		/** 본문 파일 블록의 막대와 설정. */
+		file: { label: string; replace: string; settings: string; name: string; remove: string; missing: string };
+		/** 본문에 바로 올리는 파일. */
+		upload: { progress: string; progressMeta: (percent: number) => string; failed: string };
+		/** 본문 표의 손잡이와 메뉴. */
+		table: {
+			columnMenu: (column: number) => string;
+			rowMenu: (row: number) => string;
+			columnLeft: string;
+			columnRight: string;
+			removeColumn: string;
+			rowAbove: string;
+			rowBelow: string;
+			removeRow: string;
+			addColumn: string;
+			addRow: string;
+			columnWidth: (column: number) => string;
+			blockMenu: string;
+			addBelow: string;
+			headerRow: string;
+			remove: string;
+		};
+		/** 할 일 항목의 체크박스 이름. */
+		checkItem: (text: string) => string;
+		footnote: {
+			label: string;
+			unused: string;
+			remove: (number: number) => string;
+			removeUnused: string;
+			toBody: (number: number) => string;
+			toNote: (number: number) => string;
+		};
 		translate: {
 			title: string;
 			description: string;
@@ -236,6 +287,9 @@ export interface Messages {
 			underline: string;
 			strike: string;
 			code: string;
+			sup: string;
+			sub: string;
+			footnote: string;
 			link: string;
 			linkPlaceholder: string;
 			linkApply: string;
@@ -258,6 +312,10 @@ export interface Messages {
 				codeBlock: string;
 				divider: string;
 				image: string;
+				file: string;
+				checklist: string;
+				table: string;
+				footnote: string;
 			};
 		};
 		/** 바닥 상태바와 일괄 제안 막대. */
@@ -300,6 +358,7 @@ export interface Messages {
 			openOptions: (label: string) => string;
 			createOption: (name: string) => string;
 			noMedia: string;
+			pickMedia: string;
 		};
 	};
 	media: {
@@ -368,6 +427,9 @@ export interface Messages {
 		moved: string;
 		empty: { title: string; description: string };
 		noMatch: { title: string; description: string; clear: string };
+		missing: string;
+		/** 미디어를 고르는 창. */
+		picker: { title: string; imageTitle: string; choose: string; imageOnly: string; close: string };
 	};
 	settings: {
 		tabs: { site: string; languages: string; collections: string; admin: string };
@@ -662,6 +724,63 @@ export const ko: Messages = {
 		title: "제목",
 		titlePlaceholder: "제목 없음",
 		body: "본문",
+		undo: "되돌리기",
+		redo: "다시 실행",
+		image: {
+			label: "이미지",
+			alignLeft: "왼쪽 정렬",
+			alignCenter: "가운데 정렬",
+			alignRight: "오른쪽 정렬",
+			replace: "이미지 바꾸기",
+			settings: "이미지 설정",
+			alt: "대체 텍스트",
+			decorative: "장식 이미지",
+			remove: "이미지 지우기",
+			caption: "이미지 설명",
+			captionPlaceholder: "설명 쓰기",
+			resizeLeft: "왼쪽에서 크기 조절",
+			resizeRight: "오른쪽에서 크기 조절",
+			missing: "이미지를 찾을 수 없어요",
+		},
+		file: {
+			label: "파일",
+			replace: "파일 바꾸기",
+			settings: "파일 설정",
+			name: "표시 이름",
+			remove: "파일 지우기",
+			missing: "파일을 찾을 수 없어요",
+		},
+		upload: {
+			progress: "올리는 중",
+			progressMeta: (percent) => `올리는 중 ${percent}%`,
+			failed: "올리지 못했어요",
+		},
+		table: {
+			columnMenu: (column) => `${column}열 메뉴`,
+			rowMenu: (row) => `${row}행 메뉴`,
+			columnLeft: "왼쪽에 열 추가",
+			columnRight: "오른쪽에 열 추가",
+			removeColumn: "열 지우기",
+			rowAbove: "위에 행 추가",
+			rowBelow: "아래에 행 추가",
+			removeRow: "행 지우기",
+			addColumn: "열 추가",
+			addRow: "행 추가",
+			columnWidth: (column) => `${column}열 너비`,
+			blockMenu: "표 메뉴",
+			addBelow: "아래에 블록 추가",
+			headerRow: "머리글 행",
+			remove: "표 지우기",
+		},
+		checkItem: (text) => `${text || "빈 항목"} 완료`,
+		footnote: {
+			label: "각주",
+			unused: "본문에 없음",
+			remove: (number) => `각주 ${number} 지우기`,
+			removeUnused: "본문에 없는 각주 지우기",
+			toBody: (number) => `각주 ${number}의 본문 자리로`,
+			toNote: (number) => `각주 ${number}`,
+		},
 		translate: {
 			title: "아직 번역하지 않았어요",
 			description: "monti에게 초안을 맡기거나 원문을 보며 직접 번역을 시작할 수 있어요.",
@@ -727,6 +846,9 @@ export const ko: Messages = {
 			underline: "밑줄",
 			strike: "취소선",
 			code: "코드",
+			sup: "위첨자",
+			sub: "아래첨자",
+			footnote: "각주",
 			link: "링크",
 			linkPlaceholder: "https://…",
 			linkApply: "넣기",
@@ -747,7 +869,11 @@ export const ko: Messages = {
 				quote: "인용",
 				codeBlock: "코드 블록",
 				divider: "구분선",
-				image: "그림",
+				image: "이미지",
+				file: "파일",
+				checklist: "할 일 목록",
+				table: "표",
+				footnote: "각주",
 			},
 		},
 		status: {
@@ -787,6 +913,7 @@ export const ko: Messages = {
 			openOptions: (label) => `${label} 목록 열기`,
 			createOption: (name) => `"${name}" 새로 만들기`,
 			noMedia: "선택된 미디어가 없어요",
+			pickMedia: "미디어 선택",
 		},
 	},
 	media: {
@@ -857,6 +984,14 @@ export const ko: Messages = {
 		moved: "폴더를 옮겼어요",
 		empty: { title: "아직 파일이 없어요", description: "올린 파일이 여기에 모여요." },
 		noMatch: { title: "맞는 파일이 없어요", description: "다른 이름이나 종류로 찾아보세요.", clear: "필터 지우기" },
+		missing: "미디어를 찾을 수 없어요",
+		picker: {
+			title: "미디어 고르기",
+			imageTitle: "이미지 고르기",
+			choose: "선택",
+			imageOnly: "이미지 파일만 올릴 수 있어요",
+			close: "닫기",
+		},
 	},
 	settings: {
 		tabs: { site: "사이트", languages: "언어", collections: "컬렉션", admin: "관리자" },

@@ -1,0 +1,225 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import type { Block } from "../../../data/types.ts";
+import { DRAFT_ID, mediaFile } from "./story-fixtures.ts";
+import {
+	bodyScene,
+	caretIn,
+	EditorHarness,
+	EMPTY_PARAGRAPH,
+	editorScene,
+	findBody,
+	isSaved,
+	pick,
+	press,
+	putCaret,
+	saveBody,
+	slash,
+} from "./story-harness.tsx";
+
+// 본문 이미지 · 파일(docs/acceptance/admin/pages/editor/blocks.md).
+
+const meta: Meta<typeof EditorHarness> = {
+	title: "Pages/Editor/Media",
+	component: EditorHarness,
+	parameters: { layout: "fullscreen" },
+};
+export default meta;
+type Story = StoryObj<typeof EditorHarness>;
+
+const SHOTS = [mediaFile("shot-1", "shot-1.png", "image/png"), mediaFile("shot-2", "shot-2.png", "image/png")];
+const PDFS = [mediaFile("guide", "guide.pdf", "application/pdf"), mediaFile("manual", "manual.pdf", "application/pdf")];
+
+const image = (attrs: Record<string, unknown>): Block => ({ id: "i-1", type: "image", attrs });
+const file = (attrs: Record<string, unknown>): Block => ({ id: "f-1", type: "file", attrs });
+const blockOf = (blocks: readonly Block[], type: string) => blocks.find((block) => block.type === type);
+
+/** 본문에 놓인 이미지 · 파일 블록. */
+const placed = (body: HTMLElement, type: "image" | "file") =>
+	waitFor(() => {
+		const block = body.querySelector<HTMLElement>(`[data-monti-${type}] [data-slot="block-box"]`);
+		if (!block) throw new Error(`${type} 블록이 없다`);
+		return block;
+	});
+
+const inserting = bodyScene([EMPTY_PARAGRAPH], SHOTS);
+
+export const InsertImage: Story = {
+	name: "ADM-BLK-5 슬래시 메뉴로 이미지를 넣고 정렬, 설정 팝오버, 캡션, 이미지 바꾸기를 적용한다",
+	render: inserting.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await userEvent.click(body);
+		await slash("이미지");
+		await pick("shot-1.png");
+		const block = await placed(body, "image");
+		await waitFor(() => {
+			// ADM-BLK-5.1
+			expect([
+				inserting.calls<{ kind?: string }>("media.list").some((input) => input.kind === "image"),
+				caretIn("p")?.previousElementSibling?.contains(block),
+			]).toEqual([true, true]);
+		});
+		await userEvent.click(block);
+		await press("오른쪽 정렬");
+		await press("이미지 설정");
+		await userEvent.type(await screen.findByRole("textbox", { name: "대체 텍스트" }), "표지 사진");
+		const decorative = screen.getByRole("switch", { name: "장식 이미지" });
+		await userEvent.click(decorative);
+		const hidden = screen.queryByRole("textbox", { name: "대체 텍스트" });
+		await userEvent.click(decorative);
+		// ADM-BLK-5.2
+		expect([hidden, (await screen.findByRole<HTMLInputElement>("textbox", { name: "대체 텍스트" })).value]).toEqual([
+			null,
+			"표지 사진",
+		]);
+		await userEvent.keyboard("{Escape}");
+		await press("이미지 바꾸기");
+		await pick("shot-2.png");
+		await userEvent.type(within(body).getByRole("textbox", { name: "이미지 설명" }), "첫 화면");
+		// ADM-BLK-5.3
+		expect(blockOf(await saveBody(canvasElement, inserting), "image")?.attrs).toEqual({
+			mediaId: "shot-2",
+			alt: "표지 사진",
+			caption: "첫 화면",
+			align: "right",
+		});
+	},
+};
+
+const resizing = bodyScene([image({ mediaId: "shot-1", alt: "강가" }), EMPTY_PARAGRAPH], SHOTS);
+
+export const ResizeImage: Story = {
+	name: "ADM-BLK-6 선택한 이미지의 모서리 크기 조절로 이미지 너비를 바꿔 저장한다",
+	render: resizing.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const picture = await within(body).findByAltText("강가");
+		const before = picture.getBoundingClientRect().width;
+		await userEvent.click(picture);
+		const corner = await screen.findByRole("slider", { name: "오른쪽에서 크기 조절" });
+		corner.focus();
+		await userEvent.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}{ArrowLeft}");
+		await waitFor(() => {
+			// ADM-BLK-6.1
+			expect(picture.getBoundingClientRect().width).toBeLessThan(before);
+		});
+		const shown = Math.round((picture.getBoundingClientRect().width / before) * 100);
+		// ADM-BLK-6.2
+		expect(blockOf(await saveBody(canvasElement, resizing), "image")?.attrs?.widthPercent).toBe(shown);
+	},
+};
+
+const filing = bodyScene([EMPTY_PARAGRAPH], PDFS);
+
+export const InsertFile: Story = {
+	name: "ADM-BLK-7 슬래시 메뉴로 파일 블록을 넣고 파일 설정에서 표시 이름을 고치거나 파일을 바꾼다",
+	render: filing.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await userEvent.click(body);
+		await slash("파일");
+		await pick("guide.pdf");
+		const block = await placed(body, "file");
+		// ADM-BLK-7.1
+		expect([block.textContent?.includes("guide.pdf"), block.textContent?.includes("2.3 MB")]).toEqual([true, true]);
+		await userEvent.click(block);
+		await press("파일 설정");
+		await userEvent.type(await screen.findByRole("textbox", { name: "표시 이름" }), "안내서 내려받기");
+		await userEvent.keyboard("{Escape}");
+		await press("파일 바꾸기");
+		await pick("manual.pdf");
+		// ADM-BLK-7.2
+		expect(blockOf(await saveBody(canvasElement, filing), "file")?.attrs).toEqual({
+			mediaId: "manual",
+			label: "안내서 내려받기",
+		});
+	},
+};
+
+const full = bodyScene(
+	[
+		{ id: "p-1", type: "paragraph", content: [{ type: "text", text: "남는 문단" }] },
+		image({ mediaId: "shot-1", alt: "강가" }),
+		file({ mediaId: "guide" }),
+		{ id: "t-1", type: "table", attrs: { rows: [[[{ type: "text", text: "칸" }]]] } },
+	],
+	[...SHOTS, ...PDFS],
+);
+
+export const RemoveBlocks: Story = {
+	name: "ADM-BLK-13 본문의 이미지·파일·표 블록을 지우기 액션으로 제거해 저장한다",
+	render: full.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await userEvent.click(await within(body).findByAltText("강가"));
+		await press("이미지 지우기");
+		await userEvent.click(await placed(body, "file"));
+		await press("파일 지우기");
+		await putCaret(body.querySelector("td"));
+		await press("표 메뉴");
+		await userEvent.click(await screen.findByRole("menuitem", { name: "표 지우기" }));
+		await waitFor(() => {
+			// ADM-BLK-13.1
+			expect(body.querySelector("[data-monti-image], [data-monti-file], table")).toBeNull();
+		});
+		const types = (await saveBody(canvasElement, full)).map((block) => block.type);
+		// ADM-BLK-13.2
+		expect(types.filter((type) => ["image", "file", "table"].includes(type))).toEqual([]);
+	},
+};
+
+const cancelled = bodyScene([EMPTY_PARAGRAPH], SHOTS);
+
+export const CancelPicker: Story = {
+	name: "ADM-BLK-17 본문 이미지 피커를 취소로 닫으면 빈 이미지 블록과 미저장 상태를 남기지 않는다",
+	render: cancelled.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await userEvent.click(body);
+		await slash("이미지");
+		await press("취소");
+		await waitFor(() => {
+			if (screen.queryByRole("dialog")) throw new Error("피커가 아직 열려 있다");
+		});
+		// ADM-BLK-17.1
+		expect([body.querySelector("[data-monti-image]"), body.textContent]).toEqual([null, ""]);
+		await waitFor(() => {
+			// ADM-BLK-17.2
+			expect(isSaved(canvasElement)).toBe(true);
+		});
+	},
+};
+
+const GONE = "0000000d-0000-4000-8000-00000000dead";
+
+const recovering = editorScene(
+	(fixtures) => {
+		const draft = fixtures.entries.find((entry) => entry.id === DRAFT_ID);
+		if (draft) {
+			draft.body = { blocks: [image({ mediaId: GONE }), file({ mediaId: GONE }), EMPTY_PARAGRAPH] };
+			draft.fields = { ...draft.fields, cover: GONE };
+		}
+		fixtures.media = [mediaFile("recovery", "recovery.png", "image/png")];
+	},
+	{ id: DRAFT_ID },
+);
+
+export const RecoverMissing: Story = {
+	name: "ADM-BLK-24 휴지통에 있거나 사라진 미디어를 가리키는 블록과 필드를 열면 깨지지 않고 교체할 수 있다",
+	render: recovering.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await press("글 설정");
+		const missing = await within(body).findByText("이미지를 찾을 수 없어요");
+		await within(body).findByText("파일을 찾을 수 없어요");
+		await within(canvasElement).findByText("미디어를 찾을 수 없어요");
+		// ADM-BLK-24.1
+		expect([body.querySelector("img"), canvasElement.textContent?.includes(GONE)]).toEqual([null, false]);
+		await userEvent.click(missing);
+		await press("이미지 바꾸기");
+		await pick("recovery.png");
+		// ADM-BLK-24.2
+		expect(blockOf(await saveBody(canvasElement, recovering), "image")?.attrs?.mediaId).toBe("recovery");
+	},
+};

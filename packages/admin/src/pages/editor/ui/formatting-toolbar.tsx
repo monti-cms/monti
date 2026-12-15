@@ -1,9 +1,24 @@
 import { Button, Icon, Input, ToggleButton } from "@monti-cms/ui";
-import type { Editor } from "@tiptap/react";
-import { Bold, Code, CornerDownLeft, Italic, Link2, Strikethrough, Underline, Unlink, X } from "lucide-react";
+import { type Editor, useEditorState } from "@tiptap/react";
+import {
+	Asterisk,
+	Bold,
+	Code,
+	CornerDownLeft,
+	Italic,
+	Link2,
+	type LucideIcon,
+	Strikethrough,
+	Subscript,
+	Superscript,
+	Underline,
+	Unlink,
+	X,
+} from "lucide-react";
 import { type FormEvent, type RefObject, useEffect, useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { isSafeHref } from "../model/editor-model.ts";
+import { canInsertFootnote, insertFootnote } from "./engine/footnote-tree.ts";
 
 export interface FormattingToolbarProps {
 	editor: Editor;
@@ -13,9 +28,30 @@ export interface FormattingToolbarProps {
 	onClose: () => void;
 }
 
+type ToolbarMark = "bold" | "italic" | "underline" | "strike" | "code" | "sup" | "sub";
+
+/** 켜고 끄는 서식. 위첨자와 아래첨자는 함께 쓰지 않으므로 하나를 켜면 다른 하나(`instead`)를 끈다. */
+const MARKS: readonly { mark: ToolbarMark; icon: LucideIcon; instead?: ToolbarMark }[] = [
+	{ mark: "bold", icon: Bold },
+	{ mark: "italic", icon: Italic },
+	{ mark: "underline", icon: Underline },
+	{ mark: "strike", icon: Strikethrough },
+	{ mark: "code", icon: Code },
+	{ mark: "sup", icon: Superscript, instead: "sub" },
+	{ mark: "sub", icon: Subscript, instead: "sup" },
+];
+
 /** 본문에서 글자를 선택했을 때 뜨는 인라인 서식 막대. */
 export function FormattingToolbar({ editor, top, left, toolbarRef, onClose }: FormattingToolbarProps) {
 	const m = useMessages();
+	const active = useEditorState({
+		editor,
+		selector: ({ editor: now }) => ({
+			marks: MARKS.map(({ mark }) => mark).filter((mark) => now.isActive(mark)),
+			link: now.isActive("link"),
+			canFootnote: canInsertFootnote(now.state),
+		}),
+	});
 	const currentHref = String(editor.getAttributes("link").href ?? "");
 	const [linkOpen, setLinkOpen] = useState(false);
 	const [href, setHref] = useState(currentHref);
@@ -38,6 +74,17 @@ export function FormattingToolbar({ editor, top, left, toolbarRef, onClose }: Fo
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, [editor, linkOpen, onClose]);
+
+	function addFootnote() {
+		editor
+			.chain()
+			.command(({ tr }) => {
+				insertFootnote(tr);
+				return true;
+			})
+			.focus()
+			.run();
+	}
 
 	function openLinkForm() {
 		setHref(String(editor.getAttributes("link").href ?? ""));
@@ -99,7 +146,7 @@ export function FormattingToolbar({ editor, top, left, toolbarRef, onClose }: Fo
 						<Button type="submit" variant="primary" size="sm" iconOnly aria-label={m.editor.toolbar.linkApply}>
 							<Icon icon={CornerDownLeft} size="sm" />
 						</Button>
-						{editor.isActive("link") ? (
+						{active.link ? (
 							<Button variant="quiet" size="sm" iconOnly aria-label={m.editor.toolbar.linkRemove} onClick={removeLink}>
 								<Icon icon={Unlink} size="sm" />
 							</Button>
@@ -126,61 +173,36 @@ export function FormattingToolbar({ editor, top, left, toolbarRef, onClose }: Fo
 				</form>
 			) : (
 				<div className="flex items-center gap-0.5">
+					{MARKS.map(({ mark, icon, instead }) => (
+						<ToggleButton
+							key={mark}
+							size="sm"
+							iconOnly
+							pressed={active.marks.includes(mark)}
+							aria-label={m.editor.toolbar[mark]}
+							onClick={() => {
+								const chain = editor.chain().focus();
+								(instead ? chain.unsetMark(instead) : chain).toggleMark(mark).run();
+							}}
+						>
+							<Icon icon={icon} size="sm" />
+						</ToggleButton>
+					))}
+					{active.canFootnote ? (
+						<Button variant="quiet" size="sm" iconOnly aria-label={m.editor.toolbar.footnote} onClick={addFootnote}>
+							<Icon icon={Asterisk} size="sm" />
+						</Button>
+					) : null}
 					<ToggleButton
 						size="sm"
 						iconOnly
-						pressed={editor.isActive("bold")}
-						aria-label={m.editor.toolbar.bold}
-						onClick={() => editor.chain().focus().toggleBold().run()}
-					>
-						<Icon icon={Bold} size="sm" />
-					</ToggleButton>
-					<ToggleButton
-						size="sm"
-						iconOnly
-						pressed={editor.isActive("italic")}
-						aria-label={m.editor.toolbar.italic}
-						onClick={() => editor.chain().focus().toggleItalic().run()}
-					>
-						<Icon icon={Italic} size="sm" />
-					</ToggleButton>
-					<ToggleButton
-						size="sm"
-						iconOnly
-						pressed={editor.isActive("underline")}
-						aria-label={m.editor.toolbar.underline}
-						onClick={() => editor.chain().focus().toggleUnderline().run()}
-					>
-						<Icon icon={Underline} size="sm" />
-					</ToggleButton>
-					<ToggleButton
-						size="sm"
-						iconOnly
-						pressed={editor.isActive("strike")}
-						aria-label={m.editor.toolbar.strike}
-						onClick={() => editor.chain().focus().toggleStrike().run()}
-					>
-						<Icon icon={Strikethrough} size="sm" />
-					</ToggleButton>
-					<ToggleButton
-						size="sm"
-						iconOnly
-						pressed={editor.isActive("code")}
-						aria-label={m.editor.toolbar.code}
-						onClick={() => editor.chain().focus().toggleCode().run()}
-					>
-						<Icon icon={Code} size="sm" />
-					</ToggleButton>
-					<ToggleButton
-						size="sm"
-						iconOnly
-						pressed={editor.isActive("link")}
+						pressed={active.link}
 						aria-label={m.editor.toolbar.link}
 						onClick={openLinkForm}
 					>
 						<Icon icon={Link2} size="sm" />
 					</ToggleButton>
-					{editor.isActive("link") ? (
+					{active.link ? (
 						<Button variant="quiet" size="sm" iconOnly aria-label={m.editor.toolbar.linkRemove} onClick={removeLink}>
 							<Icon icon={Unlink} size="sm" />
 						</Button>

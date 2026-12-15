@@ -1,5 +1,5 @@
-import { Checkbox, ContextMenu } from "@monti-cms/ui";
-import type { HTMLAttributes, ReactNode, Ref } from "react";
+import { Checkbox, ContextMenu, Radio } from "@monti-cms/ui";
+import { type HTMLAttributes, type ReactNode, type Ref, useId } from "react";
 
 /** 미디어·글 시트 공용 카드 격자 컨테이너(`minmax(184px, 1fr)` · `gap-x-4 gap-y-5`). */
 export function TileGrid({ children }: { children: ReactNode }) {
@@ -131,5 +131,50 @@ export function TileCard({
 		>
 			{contextMenu}
 		</ContextMenu>
+	);
+}
+
+export interface PickTileProps {
+	slot: string;
+	preview: ReactNode;
+	title: string;
+	meta: ReactNode;
+	/** 여러 개를 고르는 자리면 체크박스, 하나만 고르는 자리면 라디오(감싼 `RadioGroup`의 값 `value`)다. */
+	pick: { many: true; onChange: (checked: boolean) => void } | { many: false; value: string };
+	checked: boolean;
+}
+
+/** 고르기만 하는 카드(미디어 피커). 카드 어디를 눌러도 골라지고, 고른 표시는 `TileCard`와 같은 자리 · 같은 테두리다. */
+export function PickTile({ slot, preview, title, meta, pick, checked }: PickTileProps) {
+	const id = useId();
+	return (
+		<article data-slot={slot} className="group/tile relative flex min-w-0 flex-col gap-2">
+			<div
+				className={`${FRAME_BASE} bg-fill ${checked ? "border-primary ring-2 ring-primary/20" : "border-line group-hover/tile:border-line-strong"}`}
+			>
+				{preview}
+			</div>
+			<div className="flex min-w-0 flex-col gap-0.5">
+				<label
+					htmlFor={id}
+					title={title}
+					className="cursor-pointer truncate font-semibold text-ink text-type-menu after:absolute after:inset-0"
+				>
+					{title}
+				</label>
+				{meta}
+			</div>
+			<span
+				className={`absolute start-2 top-2 z-10 inline-flex size-6 items-center justify-center rounded-control bg-block/95 ring-1 ring-line backdrop-blur-xs transition-opacity duration-150 motion-reduce:transition-none ${
+					checked ? "opacity-100" : "opacity-0 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100"
+				}`}
+			>
+				{pick.many ? (
+					<Checkbox id={id} aria-label={title} checked={checked} onCheckedChange={(next) => pick.onChange(next)} />
+				) : (
+					<Radio id={id} aria-label={title} value={pick.value} />
+				)}
+			</span>
+		</article>
 	);
 }

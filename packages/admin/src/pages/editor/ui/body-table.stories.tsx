@@ -1,0 +1,162 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, screen, userEvent, waitFor } from "storybook/test";
+import type { Block } from "../../../data/types.ts";
+import {
+	bodyScene,
+	caretIn,
+	EditorHarness,
+	EMPTY_PARAGRAPH,
+	findBody,
+	press,
+	putCaret,
+	saveBody,
+	slash,
+} from "./story-harness.tsx";
+
+// 본문 표(docs/acceptance/admin/pages/editor/blocks.md).
+
+const meta: Meta<typeof EditorHarness> = {
+	title: "Pages/Editor/Table",
+	component: EditorHarness,
+	parameters: { layout: "fullscreen" },
+};
+export default meta;
+type Story = StoryObj<typeof EditorHarness>;
+
+/** 글이 든 칸들로 만든 표. */
+function tableOf(rows: string[][], attrs: Record<string, unknown> = {}): Block {
+	const cells = rows.map((row) => row.map((text) => [{ type: "text" as const, text }]));
+	return { id: "t-1", type: "table", attrs: { ...attrs, rows: cells } };
+}
+
+const rowsOf = (blocks: readonly Block[]) =>
+	blocks.find((block) => block.type === "table")?.attrs?.rows as { type: string; text?: string }[][][] | undefined;
+
+/** 저장된 표의 칸을 글로 편다. 줄바꿈은 `⏎`다. */
+const textOf = (blocks: readonly Block[]) =>
+	rowsOf(blocks)?.map((row) => row.map((cell) => cell.map((inline) => inline.text ?? "⏎").join("")));
+
+const chooseItem = async (name: string) => userEvent.click(await screen.findByRole("menuitem", { name }));
+
+const inserting = bodyScene([EMPTY_PARAGRAPH]);
+
+export const InsertAndGrow: Story = {
+	name: "ADM-BLK-10 슬래시 메뉴로 표를 넣고 추가 띠로 행과 열을 늘려 저장한다",
+	render: inserting.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await userEvent.click(body);
+		await slash("표");
+		const tools = ["1열 메뉴", "1행 메뉴", "행 추가", "열 추가"];
+		for (const name of tools) await screen.findByRole("button", { name });
+		// ADM-BLK-10.1
+		expect(caretIn("td")).toBe(body.querySelector("td"));
+		await userEvent.keyboard("항목");
+		await press("행 추가");
+		await press("열 추가");
+		const blocks = await saveBody(canvasElement, inserting);
+		const table = blocks.find((block) => block.type === "table");
+		// ADM-BLK-10.2
+		expect([table?.attrs?.header, textOf(blocks)]).toEqual([
+			true,
+			[
+				["항목", "", ""],
+				["", "", ""],
+				["", "", ""],
+			],
+		]);
+	},
+};
+
+const threeByThree = bodyScene([
+	tableOf([
+		["r1c1", "r1c2", "r1c3"],
+		["r2c1", "r2c2", "r2c3"],
+		["r3c1", "r3c2", "r3c3"],
+	]),
+	EMPTY_PARAGRAPH,
+]);
+
+export const RemoveRowAndColumn: Story = {
+	name: "ADM-BLK-11 표의 행·열 그립 메뉴로 지정한 행과 열을 지우고 셀 안 줄바꿈을 입력한다",
+	render: threeByThree.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await putCaret(body.querySelector("tr:nth-child(2) > td:nth-child(2)"));
+		await userEvent.keyboard("{Enter}아래");
+		const broken = await saveBody(canvasElement, threeByThree);
+		// ADM-BLK-11.2
+		expect(rowsOf(broken)?.[1]?.[1]).toEqual([
+			{ type: "text", text: "r2c2" },
+			{ type: "hardBreak" },
+			{ type: "text", text: "아래" },
+		]);
+		await press("2행 메뉴");
+		await chooseItem("행 지우기");
+		await press("2열 메뉴");
+		await chooseItem("열 지우기");
+		// ADM-BLK-11.1
+		expect(textOf(await saveBody(canvasElement, threeByThree))).toEqual([
+			["r1c1", "r1c3"],
+			["r3c1", "r3c3"],
+		]);
+	},
+};
+
+const withHeader = bodyScene([
+	tableOf(
+		[
+			["구간", "거리"],
+			["둑길", "2km"],
+		],
+		{ header: true },
+	),
+	EMPTY_PARAGRAPH,
+]);
+
+export const HeaderAndWidths: Story = {
+	name: "ADM-BLK-12 표 블록 핸들 메뉴로 머리글 행을 전환하고 열 경계 조절로 열 폭 비율을 저장한다",
+	render: withHeader.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await putCaret(body.querySelector("td"));
+		await press("표 메뉴");
+		await userEvent.click(await screen.findByRole("menuitemcheckbox", { name: "머리글 행" }));
+		const border = await screen.findByRole("slider", { name: "1열 너비" });
+		border.focus();
+		await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+		const attrs = (await saveBody(canvasElement, withHeader)).find((block) => block.type === "table")?.attrs;
+		// ADM-BLK-12.1
+		expect(Object.keys(attrs ?? {}).toSorted()).toEqual(["colWidths", "rows"]);
+		const [first = 0, second = 0] = (attrs?.colWidths ?? []) as number[];
+		// ADM-BLK-12.2
+		expect([first > second, second > 0, Math.round((first + second) * 10) / 10]).toEqual([true, true, 100]);
+	},
+};
+
+const oneCell = bodyScene([tableOf([["하나"]]), EMPTY_PARAGRAPH]);
+
+export const LastRowAndColumn: Story = {
+	name: "ADM-BLK-23 행이나 열이 하나만 남은 표에서는 지우기 메뉴 항목을 표시하지 않는다",
+	render: oneCell.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await putCaret(body.querySelector("td"));
+		const itemsOf = async (grip: string) => {
+			await press(grip);
+			const items = (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
+			await userEvent.keyboard("{Escape}");
+			await waitFor(() => {
+				if (screen.queryByRole("menuitem")) throw new Error("메뉴가 아직 열려 있다");
+			});
+			return items;
+		};
+		const row = await itemsOf("1행 메뉴");
+		const column = await itemsOf("1열 메뉴");
+		// ADM-BLK-23.1
+		expect([row, column]).toEqual([
+			["위에 행 추가", "아래에 행 추가"],
+			["왼쪽에 열 추가", "오른쪽에 열 추가"],
+		]);
+	},
+};

@@ -26,7 +26,7 @@ export interface UseEditorSaveInput {
 	onOpenSettings: () => void;
 }
 
-/** 초안 상태, 직렬화된 저장 큐(자동 저장 + 단축키), `CONFLICT` 구분 및 해결을 관리한다. */
+/** 초안 상태, 직렬화된 저장 큐(자동 저장 + `저장` 버튼), `CONFLICT` 구분 및 해결을 관리한다. */
 export function useEditorSave({
 	collectionKey,
 	collection,
@@ -236,18 +236,6 @@ export function useEditorSave({
 			if (autosaveTimerRef.current === timer) autosaveTimerRef.current = null;
 		};
 	}, [editTick, dirty, readOnly, pauseAutosave, conflict, autosaveDelayMs, saveNow]);
-
-	// Cmd/Ctrl+S 즉시 저장 (한글 입력 상태에서도 event.code로 감지)
-	useEffect(() => {
-		const onKeyDown = (event: KeyboardEvent) => {
-			if ((event.metaKey || event.ctrlKey) && (event.code === "KeyS" || event.key.toLowerCase() === "s")) {
-				event.preventDefault();
-				if (!readOnly && conflict === null) void saveNow();
-			}
-		};
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [readOnly, conflict, saveNow]);
 
 	useEffect(() => {
 		if (!dirty) return;

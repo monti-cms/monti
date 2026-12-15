@@ -3,10 +3,11 @@ import { Check, ChevronDown, LayoutGrid, List as ListIcon, Upload } from "lucide
 import { useRef } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { FolderHeaderTitle } from "../../../entities/folder/ui/folder-header-title.tsx";
+import type { MediaKind, MediaOrder, MediaSort } from "../../../entities/media/model/media-file.ts";
+import { MediaKindMenu } from "../../../entities/media/ui/media-kind-menu.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { HeaderSearchForm } from "../../../shared/ui/header-search-form.tsx";
-import type { MediaKind, MediaOrder, MediaSort, MediaViewMode } from "../model/media-model.ts";
-import { MEDIA_KIND_OPTIONS, mediaKindOptionLabel } from "./media-menus.tsx";
+import type { MediaViewMode } from "../model/media-model.ts";
 
 export interface MediaHeaderProps {
 	folders: readonly Folder[];
@@ -83,24 +84,7 @@ export function MediaHeader({
 					/>
 					{view === "grid" ? (
 						<>
-							<Menu
-								align="end"
-								trigger={
-									<Button variant="secondary" size="md" aria-label={m.media.kindFilter}>
-										<span>{kind === "all" ? m.media.kindFilter : mediaKindOptionLabel(m, kind)}</span>
-										<Icon icon={ChevronDown} size="sm" soft />
-									</Button>
-								}
-							>
-								{MEDIA_KIND_OPTIONS.map((option) => (
-									<MenuItem key={option} onClick={() => onSelectKind(option)}>
-										<span className="flex-1">{mediaKindOptionLabel(m, option)}</span>
-										<span className="inline-flex w-4 shrink-0 justify-end">
-											{option === kind ? <Icon icon={Check} size="sm" /> : null}
-										</span>
-									</MenuItem>
-								))}
-							</Menu>
+							<MediaKindMenu kind={kind} onSelectKind={onSelectKind} />
 							<Menu
 								align="end"
 								trigger={

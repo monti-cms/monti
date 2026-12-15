@@ -1,8 +1,8 @@
 import { Button, ConfirmDialog, EditorTopbar, EmptyState, MontiMotion, StatusBar, Toast } from "@monti-cms/ui";
 import type { ReactNode } from "react";
-import type { Collection, Entry, MediaItem } from "../../../data/types.ts";
+import type { Collection, Entry } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { ReadingDoc } from "../../../shared/ui/reading-doc.tsx";
+import { BodyEditor } from "./body-editor.tsx";
 import { ConflictDialog } from "./conflict-dialog.tsx";
 import type { ConflictState } from "./editor-save-request.ts";
 import { EntryMetadataForm } from "./settings-panel.tsx";
@@ -16,8 +16,6 @@ export interface PublishedEntryViewProps {
 	isLoading: boolean;
 	isError: boolean;
 	relationsByCollection: Record<string, readonly Entry[]>;
-	mediaById: ReadonlyMap<string, MediaItem>;
-	renderMedia: { id: string; url: string; width: number | null; height: number | null }[];
 	onRetry: () => void;
 }
 
@@ -30,8 +28,6 @@ export function PublishedEntryView({
 	isLoading,
 	isError,
 	relationsByCollection,
-	mediaById,
-	renderMedia,
 	onRetry,
 }: PublishedEntryViewProps) {
 	const m = useMessages();
@@ -52,7 +48,7 @@ export function PublishedEntryView({
 						<h1 className="m-0 break-keep text-ink text-type-prose-h1">
 							{String(publishedEntry.fields[titleKey] ?? "") || m.list.untitled}
 						</h1>
-						{publishedEntry.body ? <ReadingDoc doc={publishedEntry.body} media={renderMedia} /> : null}
+						{publishedEntry.body ? <BodyEditor doc={publishedEntry.body} readOnly /> : null}
 					</>
 				) : (
 					<EntryMetadataForm
@@ -61,7 +57,6 @@ export function PublishedEntryView({
 						fields={publishedEntry.fields}
 						missingKeys={[]}
 						relationsByCollection={relationsByCollection}
-						mediaById={mediaById}
 						disabled
 						onSlugChange={() => undefined}
 						onFieldChange={() => undefined}

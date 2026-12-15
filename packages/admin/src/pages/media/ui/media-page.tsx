@@ -3,8 +3,10 @@ import { RotateCcw } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { descendantFolderIds } from "../../../entities/folder/model/tree.ts";
 import type { UploadTransport } from "../../../entities/media/api/upload.ts";
+import { MediaLoadError } from "../../../entities/media/ui/media-load-error.tsx";
+import { MediaPager } from "../../../entities/media/ui/media-pager.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { MediaBulkBar, MediaPager } from "./media-bars.tsx";
+import { MediaBulkBar } from "./media-bars.tsx";
 import { MediaDetailPanel, type OpenEntryTarget } from "./media-detail-panel.tsx";
 import { MediaGrid } from "./media-grid.tsx";
 import { MediaHeader } from "./media-header.tsx";
@@ -12,7 +14,6 @@ import {
 	MediaDialogs,
 	MediaDropZone,
 	MediaEmptyState,
-	MediaErrorState,
 	MediaLoadingState,
 	MediaNoMatchState,
 } from "./media-page-states.tsx";
@@ -233,7 +234,7 @@ export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchC
 					{data.isInitialLoading ? (
 						<MediaLoadingState />
 					) : data.isError ? (
-						<MediaErrorState onRetry={data.refetchAll} />
+						<MediaLoadError onRetry={data.refetchAll} />
 					) : data.isCompletelyEmpty ? (
 						<MediaEmptyState onUploadFiles={actions.handleUploadFiles} onCreateFolder={actions.openCreateFolder} />
 					) : data.isNoMatch && data.viewPrefs.view === "grid" ? (

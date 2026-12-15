@@ -36,11 +36,14 @@ export interface ConditionalFieldValue {
 /** core `SAFE_HREF`와 동일한 허용 스킴: `http:`·`https:`·`mailto:`, `/` 단일 상대 경로, `#` 조각. */
 const SAFE_HREF = /^(?:https?:|mailto:|#|\/(?![/\\]))/i;
 
-/** 링크 주소가 안전한지 검사한다. 빈 값·위험 스킴·제어 문자는 거절한다. */
+/** 주소를 다듬지 않고 적힌 그대로 검사한다. 빈 값·위험 스킴·앞쪽 공백·제어 문자는 거절한다. */
+export function isSafeUrl(url: string): boolean {
+	return SAFE_HREF.test(url) && [...url].every((char) => char > "\u001f" && char !== "\u007f");
+}
+
+/** 입력한 링크 주소가 안전한지 앞뒤 공백을 빼고 검사한다. */
 export function isSafeHref(raw: string): boolean {
-	const href = raw.trim();
-	if (href === "" || !SAFE_HREF.test(href)) return false;
-	return [...href].every((char) => char > "\u001f" && char !== "\u007f");
+	return isSafeUrl(raw.trim());
 }
 
 /** 발행 검증에서 비어 있는 값인지 판정한다. 숫자 `0`과 불리언 `false`는 채워진 값이다. */

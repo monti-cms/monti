@@ -1,0 +1,84 @@
+import {
+	BlockBarPlace,
+	BlockBox,
+	Field,
+	FileBlockCard,
+	FloatingBar,
+	FloatingBarButton,
+	FloatingBarSeparator,
+	Icon,
+	Input,
+	Popover,
+} from "@monti-cms/ui";
+import { NodeViewWrapper, type ReactNodeViewProps } from "@tiptap/react";
+import { ArrowLeftRight, Settings, Trash2 } from "lucide-react";
+import { mediaMetaText } from "../../../../entities/media/model/media-file.ts";
+import { useMessages } from "../../../../shared/i18n/i18n.tsx";
+import { useMediaBlock } from "./media-block.ts";
+
+/** 고른 파일의 막대. */
+function FileBar({
+	label,
+	onLabel,
+	onReplace,
+	onRemove,
+}: {
+	label: string;
+	onLabel: (label: string) => void;
+	onReplace: () => void;
+	onRemove: () => void;
+}) {
+	const m = useMessages().editor.file;
+	return (
+		<FloatingBar label={m.label}>
+			<FloatingBarButton label={m.replace} onClick={onReplace}>
+				<Icon icon={ArrowLeftRight} />
+			</FloatingBarButton>
+			<FloatingBarButton
+				label={m.settings}
+				trigger={(button) => (
+					<Popover trigger={button} title={m.settings}>
+						<Field label={m.name}>
+							<Input value={label} onChange={(event) => onLabel(event.target.value)} />
+						</Field>
+					</Popover>
+				)}
+			>
+				<Icon icon={Settings} />
+			</FloatingBarButton>
+			<FloatingBarSeparator />
+			<FloatingBarButton label={m.remove} tone="danger" onClick={onRemove}>
+				<Icon icon={Trash2} />
+			</FloatingBarButton>
+		</FloatingBar>
+	);
+}
+
+/** 본문 파일 한 줄. 이름은 적어 둔 표시 이름 → 파일 이름 → 안전한 주소 순이다. */
+export function FileView({ editor, node, getPos, selected }: ReactNodeViewProps) {
+	const m = useMessages();
+	const block = useMediaBlock("file", { editor, node, getPos });
+	const label = typeof node.attrs.label === "string" ? node.attrs.label : "";
+	const meta = block.item ? mediaMetaText(block.item) : null;
+	return (
+		<NodeViewWrapper data-monti-file="">
+			<BlockBox corner="control" pointable selected={selected} onPointerDown={block.select}>
+				<FileBlockCard
+					name={label.trim() || block.item?.filename || block.url || m.editor.file.label}
+					meta={block.problem ?? (block.loading ? m.list.loading : meta)}
+					tone={block.problem ? "danger" : undefined}
+				/>
+				{selected && !block.readOnly ? (
+					<BlockBarPlace placement="above">
+						<FileBar
+							label={label}
+							onLabel={(next) => block.set({ label: next || null })}
+							onReplace={block.replace}
+							onRemove={block.remove}
+						/>
+					</BlockBarPlace>
+				) : null}
+			</BlockBox>
+		</NodeViewWrapper>
+	);
+}

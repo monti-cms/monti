@@ -16,7 +16,7 @@
 	margin-block: 0 1rem;
 }
 
-.ma-editor-canvas .ProseMirror li > p {
+.ma-editor-canvas .ProseMirror li p {
 	margin-block: 0;
 }
 
@@ -125,13 +125,85 @@
 	user-select: none;
 }
 
+/* 본문 각주 표시. 번호는 편집기가 `data-number`로 붙인다. */
 .ma-editor-canvas .ProseMirror [data-monti-footnote-ref] {
-	display: inline-block;
-	padding-inline: 0.25rem;
+	padding-inline: 0.125rem;
 	border-radius: var(--monti-corner-mark);
-	background: var(--monti-fill);
 	color: var(--monti-ink-soft);
 	font-size: var(--monti-text-caption-size);
 	line-height: 1;
+	text-decoration: none;
 	vertical-align: super;
+	cursor: pointer;
+	outline: none;
+}
+
+.ma-editor-canvas .ProseMirror [data-monti-footnote-ref]::before {
+	content: "[" attr(data-number) "]";
+}
+
+.ma-editor-canvas .ProseMirror [data-monti-footnote-ref]:hover {
+	color: var(--monti-ink);
+}
+
+.ma-editor-canvas .ProseMirror [data-monti-footnote-ref]:is(:focus-visible, .ProseMirror-selectednode) {
+	background: var(--monti-fill);
+	color: var(--monti-ink);
+}
+
+/* 통째로 고르는 블록은 문단과 같은 사이를 두고, 안쪽 간격은 부품이 정한다. */
+.ma-editor-canvas .ProseMirror :is([data-monti-image], [data-monti-file], .ma-upload) {
+	margin: 0 0 1rem;
+}
+
+.ma-editor-canvas .ma-caption textarea {
+	text-align: inherit;
+}
+
+.ma-editor-canvas .ProseMirror [data-type="taskList"],
+.ma-editor-canvas .ProseMirror ul:has(> .node-taskItem) {
+	list-style: none;
+	padding-inline-start: 0;
+}
+
+/* 표: 열 폭은 편집기가 `col`로 준다. 폭이 없으면 똑같이 나눈다. */
+.ma-editor-canvas .ProseMirror table {
+	width: 100%;
+	table-layout: fixed;
+	border-collapse: collapse;
+}
+
+.ma-editor-canvas .ProseMirror td {
+	position: relative;
+	padding: 0.5rem 0.75rem;
+	border: 1px solid var(--monti-line);
+	text-align: start;
+	vertical-align: top;
+}
+
+.ma-editor-canvas .ProseMirror table[data-header] tr:first-child > td {
+	background: var(--monti-fill);
+	font-weight: var(--monti-text-prose-h3-weight);
+}
+
+.ma-editor-canvas .ProseMirror td.selectedCell {
+	background: var(--monti-selected);
+}
+
+/* 각주를 감싼 편집기 칸들은 자리를 차지하지 않는다. 각주 사이 간격은 `FootnoteList`가 정한다. */
+.ma-editor-canvas .ProseMirror .ma-footnotes,
+.ma-editor-canvas .ProseMirror .ma-footnotes > [data-node-view-content-react],
+.ma-editor-canvas .ProseMirror .node-footnote,
+.ma-editor-canvas .ProseMirror .node-footnote > [data-node-view-wrapper] {
+	display: contents;
+}
+
+.ma-editor-canvas .ProseMirror .node-footnoteSection {
+	margin-top: 2rem;
+}
+
+.ma-editor-canvas .ProseMirror [data-slot="footnote-list"] :is(ol, li) {
+	margin: 0;
+	padding: 0;
+	list-style: none;
 }

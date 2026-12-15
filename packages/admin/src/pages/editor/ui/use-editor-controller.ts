@@ -212,7 +212,6 @@ export function useEditorController({
 		creatableCollections,
 		creatingRelation: creatingCount > 0,
 		onCreateRelation: isPublishedView ? undefined : createRelation,
-		mediaById: data.mediaById,
 		disabled: isPublishedView,
 		onSlugChange: (next: string | null) => save.updateDraft((prev) => ({ ...prev, slug: next })),
 		onFieldChange: (key: string, value: unknown) =>

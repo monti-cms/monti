@@ -1,5 +1,5 @@
 import { Field, FloatingPanel, Input } from "@monti-cms/ui";
-import type { Collection, Entry, MediaItem } from "../../../data/types.ts";
+import type { Collection, Entry } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { SchemaFields } from "./schema-fields.tsx";
 
@@ -14,7 +14,6 @@ export interface SettingsPanelProps {
 	creatableCollections?: ReadonlySet<string>;
 	creatingRelation?: boolean;
 	onCreateRelation?: (collection: string, name: string) => Promise<string | null>;
-	mediaById: ReadonlyMap<string, MediaItem>;
 	disabled?: boolean;
 	loading?: boolean;
 	onSlugChange: (next: string | null) => void;
@@ -34,7 +33,6 @@ export function EntryMetadataForm({
 	creatableCollections,
 	creatingRelation = false,
 	onCreateRelation,
-	mediaById,
 	disabled = false,
 	onSlugChange,
 	onFieldChange,
@@ -68,7 +66,6 @@ export function EntryMetadataForm({
 				creatableCollections={creatableCollections}
 				creatingRelation={creatingRelation}
 				onCreateRelation={onCreateRelation}
-				mediaById={mediaById}
 				onChange={onFieldChange}
 			/>
 		</div>

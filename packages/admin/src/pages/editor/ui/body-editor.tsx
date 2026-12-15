@@ -1,281 +1,212 @@
 import "./editor.css";
 import { Input } from "@monti-cms/ui";
-import { EditorContent, useEditor } from "@tiptap/react";
+import { redoDepth, undoDepth } from "@tiptap/pm/history";
+import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import { type RefObject, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Doc } from "../../../data/types.ts";
+import { usePickMedia } from "../../../entities/media/ui/media-workspace.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { docToTiptap, type TiptapDoc, tiptapToDoc } from "../model/doc-adapter.ts";
+import { docToTiptap, tiptapToDoc } from "../model/doc-adapter.ts";
+import type { TiptapDoc } from "../model/tiptap-json.ts";
+import { type BodyHost, BodyHostProvider } from "./engine/body-host.tsx";
+import { createEditorExtensions } from "./engine/extensions.ts";
+import { detectSelectionToolbar, type FloatingPos } from "./engine/floating-position.ts";
+import { pasteRules } from "./engine/paste-rules.ts";
+import { TableTools } from "./engine/table-tools.tsx";
+import { UploadCard } from "./engine/upload-card.tsx";
+import { useBodyUploads } from "./engine/use-body-uploads.ts";
+import { useSlashMenu } from "./engine/use-slash-menu.ts";
 import { FormattingToolbar } from "./formatting-toolbar.tsx";
-import { buildSlashItems, type SlashItem, SlashMenu } from "./slash-menu.tsx";
-import { createEditorExtensions } from "./tiptap-extensions.ts";
+import { buildSlashItems, SlashMenu } from "./slash-menu.tsx";
 
 export interface BodyEditorHandle {
 	focusStart: () => void;
+	undo: () => void;
+	redo: () => void;
+}
+
+/** 본문에서 되돌리거나 다시 실행할 것이 있는지. */
+export interface BodyHistory {
+	canUndo: boolean;
+	canRedo: boolean;
 }
 
 export interface BodyEditorProps {
+	/** 처음 보일 문서. 나중에 통째로 바꾸려면 `key`를 바꿔 새로 만든다. 그래야 되돌리기가 앞 문서로 넘어가지 않는다. */
 	doc: Doc;
-	/** 외부에서 문서를 교체할 때(불러오기·충돌·되돌리기)만 증가하는 버전. */
-	docVersion: number;
 	readOnly?: boolean;
 	handleRef?: RefObject<BodyEditorHandle | null>;
-	onChange: (next: Doc) => void;
+	onChange?: (next: Doc) => void;
+	onHistoryChange?: (next: BodyHistory) => void;
 }
 
-interface FloatingPos {
-	top: number;
-	left: number;
+/** 커서가 있는 코드 블록의 언어 칸. */
+function CodeLanguageField({
+	editor,
+	value,
+	onChange,
+}: {
+	editor: Editor;
+	value: string;
+	onChange: (v: string) => void;
+}) {
+	const m = useMessages();
+	return (
+		<div className="mb-2 flex items-center gap-2">
+			<span className="text-ink-soft text-type-caption">{m.editor.codeLanguage}</span>
+			<div className="w-36">
+				<Input
+					size="sm"
+					value={value}
+					placeholder="ts"
+					aria-label={m.editor.codeLanguage}
+					onChange={(event) => {
+						const next = event.target.value;
+						onChange(next);
+						editor.commands.updateAttributes("codeBlock", { language: next || null });
+					}}
+				/>
+			</div>
+		</div>
+	);
 }
 
-interface SlashState {
-	query: string;
-	range: { from: number; to: number };
-	pos: FloatingPos;
+/** 되돌리기 이력이 생기거나 비는 때만 알린다. */
+function useHistoryReport(editor: Editor | null, onChange: BodyEditorProps["onHistoryChange"]) {
+	useEffect(() => {
+		if (!editor || !onChange) return;
+		let last = "";
+		const report = () => {
+			const next = { canUndo: undoDepth(editor.state) > 0, canRedo: redoDepth(editor.state) > 0 };
+			const key = `${next.canUndo},${next.canRedo}`;
+			if (key === last) return;
+			last = key;
+			onChange(next);
+		};
+		report();
+		editor.on("transaction", report);
+		return () => {
+			editor.off("transaction", report);
+		};
+	}, [editor, onChange]);
 }
 
-/** 현재 커서 위치에서 슬래시 메뉴(`/...`) 조건과 좌표를 찾는다. 화면 하단이 좁으면 위로 뒤집는다. */
-function detectSlash(
-	editor: NonNullable<ReturnType<typeof useEditor>>,
-	container: HTMLElement | null,
-): SlashState | null {
-	const { selection } = editor.state;
-	if (!selection.empty) return null;
-	const { $from } = selection;
-	if ($from.parent.type.name !== "paragraph") return null;
-	const textBefore = $from.parent.textBetween(0, $from.parentOffset, undefined, "\ufffc");
-	if (!textBefore.startsWith("/") || /\s/.test(textBefore)) return null;
-	const coords = editor.view.coordsAtPos(selection.from);
-	const rect = container?.getBoundingClientRect();
-	const menuHeight = 320;
-	const spaceBelow = window.innerHeight - coords.bottom;
-	const flipUp = spaceBelow < menuHeight + 16 && coords.top > menuHeight;
-	const top = rect ? Math.max(0, flipUp ? coords.top - rect.top - menuHeight - 6 : coords.bottom - rect.top + 6) : 0;
-	const left = rect ? Math.max(0, Math.min(coords.left - rect.left, Math.max(0, rect.width - 216))) : 0;
-	return {
-		query: textBefore.slice(1).toLowerCase(),
-		range: { from: selection.from - textBefore.length, to: selection.from },
-		pos: { top, left },
-	};
+/** 바깥을 누르면 떠 있는 것을 닫는다. 본문과 떠 있는 판 안은 바깥이 아니다. */
+function useOutsidePress(open: boolean, inside: readonly RefObject<HTMLElement | null>[], onPress: () => void) {
+	const press = useRef(onPress);
+	press.current = onPress;
+	const places = useRef(inside);
+	places.current = inside;
+	useEffect(() => {
+		if (!open) return;
+		const onPointerDown = ({ target }: PointerEvent) => {
+			const hit = places.current.some((place) => place.current?.contains(target as globalThis.Node | null));
+			if (!hit) press.current();
+		};
+		document.addEventListener("pointerdown", onPointerDown, true);
+		return () => document.removeEventListener("pointerdown", onPointerDown, true);
+	}, [open]);
 }
 
-/** 선택 영역 위(위 공간이 좁으면 아래) 인라인 서식 막대 좌표를 구한다. */
-function detectSelectionToolbar(
-	editor: NonNullable<ReturnType<typeof useEditor>>,
-	container: HTMLElement | null,
-): FloatingPos | null {
-	const { selection } = editor.state;
-	if (selection.empty || editor.isActive("codeBlock") || editor.isActive("montiRawBlock")) return null;
-	const selectedText = editor.state.doc.textBetween(selection.from, selection.to, " ");
-	if (selectedText.trim() === "") return null;
-	const start = editor.view.coordsAtPos(selection.from);
-	const end = editor.view.coordsAtPos(selection.to);
-	const rect = container?.getBoundingClientRect();
-	if (!rect) return { top: 0, left: 0 };
-	const scrollViewport = container?.closest("[data-slot=scroll-area-viewport]");
-	const visibleTop = scrollViewport ? scrollViewport.getBoundingClientRect().top : Math.max(0, rect.top);
-	const aboveTop = start.top - rect.top - 48;
-	const flipBelow = start.top - visibleTop < 56 || aboveTop < 0;
-	const top = flipBelow ? end.bottom - rect.top + 8 : aboveTop;
-	const left = Math.max(0, Math.min(start.left - rect.left, Math.max(0, rect.width - 360)));
-	return { top, left };
-}
-
-/** TipTap 기반 본문 리치 텍스트 편집기(슬라이스 1). */
-export function BodyEditor({ doc, docVersion, readOnly = false, handleRef, onChange }: BodyEditorProps) {
+/** TipTap 기반 본문 리치 텍스트 편집기. 읽기 전용이면 같은 모습에서 고치는 것만 빠진다. */
+export function BodyEditor({ doc, readOnly = false, handleRef, onChange, onHistoryChange }: BodyEditorProps) {
 	const m = useMessages();
 	const containerRef = useRef<HTMLDivElement>(null);
+	const canvasRef = useRef<HTMLDivElement>(null);
 	const toolbarRef = useRef<HTMLDivElement>(null);
 	const slashMenuRef = useRef<HTMLDivElement>(null);
-	const onChangeRef = useRef(onChange);
-	onChangeRef.current = onChange;
-	const docRef = useRef(doc);
-	docRef.current = doc;
-	const syncingRef = useRef(false);
-	const readyRef = useRef(false);
-
 	const [toolbarPos, setToolbarPos] = useState<FloatingPos | null>(null);
-	const [slash, setSlash] = useState<SlashState | null>(null);
-	const [slashIndex, setSlashIndex] = useState(0);
 	const [codeLang, setCodeLang] = useState<string | null>(null);
 
-	const allSlashItems = useMemo(() => buildSlashItems(m.editor.slash.items), [m.editor.slash.items]);
-	const filteredSlash = useMemo(() => {
-		if (!slash) return [];
-		if (slash.query === "") return allSlashItems;
-		return allSlashItems.filter(
-			(item) => item.label.toLowerCase().includes(slash.query) || item.keywords.includes(slash.query),
-		);
-	}, [allSlashItems, slash]);
+	const pick = usePickMedia();
+	const host: BodyHost = {
+		readOnly,
+		pickMedia: (kind, onPick) =>
+			pick({ imageOnly: kind === "image", onPick: ([item]) => (item ? onPick(item) : undefined) }),
+	};
+	const { uploads, start, retry } = useBodyUploads();
+	const slashItems = useMemo(() => buildSlashItems(m.editor.slash.items), [m.editor.slash.items]);
+	const menu = useSlashMenu(slashItems, containerRef, host);
 
-	const slashRef = useRef<{ state: SlashState | null; items: SlashItem[]; index: number }>({
-		state: null,
-		items: [],
-		index: 0,
-	});
-	slashRef.current = { state: slash, items: filteredSlash, index: slashIndex };
+	const extensions = useMemo(() => createEditorExtensions(m), [m]);
+	const pasting = useMemo(() => pasteRules(start), [start]);
+	const content = useRef<TiptapDoc>(null);
+	content.current ??= docToTiptap(doc);
 
-	const extensions = useMemo(() => createEditorExtensions(m.editor.bodyPlaceholder), [m.editor.bodyPlaceholder]);
-
-	const editor = useEditor({
+	const editor: Editor | null = useEditor({
 		extensions,
-		content: docToTiptap(doc),
+		content: content.current,
 		editable: !readOnly,
 		enableContentCheck: true,
 		editorProps: {
-			attributes: {
-				role: "textbox",
-				"aria-multiline": "true",
-				"aria-label": m.editor.body,
-			},
-			handleKeyDown: (_view, event) => {
-				if (event.isComposing || event.keyCode === 229) return false;
-				const current = slashRef.current;
-				if (!current.state) return false;
-				if (event.key === "ArrowDown" && current.items.length > 0) {
-					event.preventDefault();
-					setSlashIndex((prev) => (prev + 1) % current.items.length);
-					return true;
-				}
-				if (event.key === "ArrowUp" && current.items.length > 0) {
-					event.preventDefault();
-					setSlashIndex((prev) => (prev - 1 + current.items.length) % current.items.length);
-					return true;
-				}
-				if (event.key === "Enter" && current.items.length > 0) {
-					const chosen = current.items[current.index] ?? current.items[0];
-					if (chosen && editor) {
-						event.preventDefault();
-						chosen.run(editor, current.state.range);
-						setSlash(null);
-						return true;
-					}
-				}
-				if (event.key === "Escape") {
-					event.preventDefault();
-					setSlash(null);
-					return true;
-				}
-				return false;
-			},
-		},
-		onCreate: () => {
-			readyRef.current = true;
+			...pasting,
+			attributes: readOnly ? {} : { role: "textbox", "aria-multiline": "true", "aria-label": m.editor.body },
+			handleKeyDown: (_view, event) => menu.handleKeyDown(editor, event),
 		},
 		onUpdate: ({ editor: instance, transaction }) => {
-			if (!readyRef.current || syncingRef.current || !transaction.docChanged) return;
-			const nextDoc = tiptapToDoc(instance.getJSON() as TiptapDoc);
-			onChangeRef.current(nextDoc);
+			if (transaction.docChanged) onChange?.(tiptapToDoc(instance.getJSON() as TiptapDoc));
 		},
 		onSelectionUpdate: ({ editor: instance }) => {
-			if (readOnly) {
-				setToolbarPos(null);
-				setSlash(null);
-				setCodeLang(null);
-				return;
-			}
-			const nextSlash = detectSlash(instance, containerRef.current);
-			setSlash(nextSlash);
-			if (nextSlash) setSlashIndex(0);
-			setToolbarPos(nextSlash ? null : detectSelectionToolbar(instance, containerRef.current));
+			if (readOnly) return;
+			const slashOpen = menu.track(instance);
+			setToolbarPos(slashOpen ? null : detectSelectionToolbar(instance, containerRef.current));
 			setCodeLang(instance.isActive("codeBlock") ? String(instance.getAttributes("codeBlock").language ?? "") : null);
 		},
 	});
 
+	useHistoryReport(editor, onHistoryChange);
 	useImperativeHandle(
 		handleRef,
 		() => ({
-			focusStart: () => {
-				editor?.commands.focus("start");
-			},
+			focusStart: () => editor?.commands.focus("start"),
+			undo: () => editor?.chain().focus().undo().run(),
+			redo: () => editor?.chain().focus().redo().run(),
 		}),
 		[editor],
 	);
-
-	// 캔버스 바깥 클릭 시 서식 막대와 슬래시 메뉴를 닫는다.
-	useEffect(() => {
-		if (!toolbarPos && !slash) return;
-		const onPointerDown = (event: PointerEvent) => {
-			const target = event.target as globalThis.Node | null;
-			if (!target) return;
-			if (toolbarRef.current?.contains(target)) return;
-			if (slashMenuRef.current?.contains(target)) return;
-			if (editor?.view.dom.contains(target)) return;
-			setToolbarPos(null);
-			setSlash(null);
-		};
-		document.addEventListener("pointerdown", onPointerDown, true);
-		return () => document.removeEventListener("pointerdown", onPointerDown, true);
-	}, [toolbarPos, slash, editor]);
-
-	useEffect(() => {
-		if (!editor || docVersion === 0) return;
-		syncingRef.current = true;
-		try {
-			editor.commands.setContent(docToTiptap(docRef.current), { emitUpdate: false });
-		} finally {
-			syncingRef.current = false;
-		}
-	}, [editor, docVersion]);
-
-	useEffect(() => {
-		if (!editor) return;
-		editor.setEditable(!readOnly);
-		if (readOnly) {
-			setToolbarPos(null);
-			setSlash(null);
-			setCodeLang(null);
-		}
-	}, [editor, readOnly]);
-
-	function handleSelectSlash(item: SlashItem) {
-		if (!editor || !slash) return;
-		item.run(editor, slash.range);
-		setSlash(null);
-	}
+	useOutsidePress(toolbarPos !== null || menu.slash !== null, [toolbarRef, slashMenuRef, canvasRef], () => {
+		setToolbarPos(null);
+		menu.close();
+	});
 
 	return (
-		<div ref={containerRef} className="ma-editor-canvas relative">
-			{editor && toolbarPos && !readOnly ? (
-				<FormattingToolbar
-					editor={editor}
-					top={toolbarPos.top}
-					left={toolbarPos.left}
-					toolbarRef={toolbarRef}
-					onClose={() => setToolbarPos(null)}
-				/>
-			) : null}
-			{slash && !readOnly ? (
-				<SlashMenu
-					items={filteredSlash}
-					selectedIndex={slashIndex}
-					top={slash.pos.top}
-					left={slash.pos.left}
-					menuRef={slashMenuRef}
-					onSelect={handleSelectSlash}
-				/>
-			) : null}
-			{editor && codeLang !== null && !readOnly ? (
-				<div className="mb-2 flex items-center gap-2">
-					<span className="text-ink-soft text-type-caption">{m.editor.codeLanguage}</span>
-					<div className="w-36">
-						<Input
-							size="sm"
-							value={codeLang}
-							placeholder="ts"
-							aria-label={m.editor.codeLanguage}
-							onChange={(event) => {
-								const next = event.target.value;
-								setCodeLang(next);
-								editor
-									.chain()
-									.updateAttributes("codeBlock", { language: next || null })
-									.run();
-							}}
-						/>
-					</div>
+		<BodyHostProvider value={host}>
+			<div ref={containerRef} className="ma-editor-canvas relative" data-readonly={readOnly || undefined}>
+				{editor && toolbarPos ? (
+					<FormattingToolbar
+						editor={editor}
+						top={toolbarPos.top}
+						left={toolbarPos.left}
+						toolbarRef={toolbarRef}
+						onClose={() => setToolbarPos(null)}
+					/>
+				) : null}
+				{editor && menu.slash ? (
+					<SlashMenu
+						items={menu.items}
+						selectedIndex={menu.index}
+						top={menu.slash.pos.top}
+						left={menu.slash.pos.left}
+						menuRef={slashMenuRef}
+						onSelect={(item) => menu.choose(editor, item)}
+					/>
+				) : null}
+				{editor && codeLang !== null ? (
+					<CodeLanguageField editor={editor} value={codeLang} onChange={setCodeLang} />
+				) : null}
+				<div ref={canvasRef}>
+					<EditorContent editor={editor} />
 				</div>
-			) : null}
-			<EditorContent editor={editor} />
-		</div>
+				{editor && !readOnly ? <TableTools editor={editor} /> : null}
+				{uploads.map((upload) =>
+					createPortal(
+						<UploadCard upload={upload} onRetry={() => editor && retry(editor.view, upload)} />,
+						upload.dom,
+						upload.id,
+					),
+				)}
+			</div>
+		</BodyHostProvider>
 	);
 }

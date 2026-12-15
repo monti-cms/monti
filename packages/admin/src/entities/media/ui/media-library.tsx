@@ -1,0 +1,111 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import type { MediaItem } from "../../../data/types.ts";
+import { AdminClientError } from "../../../shared/api/client.ts";
+import { useAdminClient } from "../../../shared/api/provider.tsx";
+import { mediaQueries } from "../api/queries.ts";
+import { type UploadProgress, type UploadTransport, uploadMediaFile } from "../api/upload.ts";
+
+/** 화면 하나가 함께 보는 미디어: 목록 앞쪽 200건에, 이 화면에서 고르거나 올린 파일을 더한 것. */
+interface MediaLibrary {
+	items: ReadonlyMap<string, MediaItem>;
+	/** 방금 올린 이미지의 미리보기(`blob:`). 올린 주소가 열리기를 기다리지 않고 바로 보인다. */
+	previews: ReadonlyMap<string, string>;
+	/** 목록을 다 읽어, 없는 id를 `media.get`으로 확인해도 되는지. */
+	settled: boolean;
+	remember: (items: readonly MediaItem[]) => void;
+	/** 파일을 올리고 등록해 바로 쓸 수 있게 기억한다. */
+	upload: (file: File, options: { folderId: string | null; onProgress?: UploadProgress }) => Promise<MediaItem>;
+}
+
+const MediaLibraryContext = createContext<MediaLibrary | null>(null);
+
+export function useMediaLibrary(): MediaLibrary {
+	const library = useContext(MediaLibraryContext);
+	if (library === null) throw new Error("MediaLibraryProvider 안에서만 쓸 수 있다");
+	return library;
+}
+
+/** 올린 이미지의 `blob:` 미리보기를 쥐고 있다가 화면을 떠날 때 놓아준다. */
+function useUploadPreviews() {
+	const [previews, setPreviews] = useState<ReadonlyMap<string, string>>(new Map());
+	const urls = useRef<string[]>([]);
+	useEffect(
+		() => () => {
+			for (const url of urls.current) URL.revokeObjectURL(url);
+		},
+		[],
+	);
+	const addPreview = useCallback((id: string, file: File) => {
+		if (!file.type.startsWith("image/")) return;
+		const url = URL.createObjectURL(file);
+		urls.current.push(url);
+		setPreviews((was) => new Map(was).set(id, url));
+	}, []);
+	return { previews, addPreview };
+}
+
+/** 글 편집 화면에 미디어 조회와 업로드를 준다. 미디어 필드 · 본문 블록 · 피커가 함께 쓴다. */
+export function MediaLibraryProvider({
+	uploadTransport,
+	children,
+}: {
+	uploadTransport?: UploadTransport;
+	children: ReactNode;
+}) {
+	const client = useAdminClient();
+	const queryClient = useQueryClient();
+	const list = useQuery(mediaQueries.list(client, { limit: 200, offset: 0 }));
+	const [known, setKnown] = useState<ReadonlyMap<string, MediaItem>>(new Map());
+	const { previews, addPreview } = useUploadPreviews();
+
+	const remember = useCallback((items: readonly MediaItem[]) => {
+		setKnown((was) => new Map([...was, ...items.map((item) => [item.id, item] as const)]));
+	}, []);
+	const upload = useCallback<MediaLibrary["upload"]>(
+		async (file, { folderId, onProgress }) => {
+			const item = await uploadMediaFile(client, file, { folderId, onProgress, transport: uploadTransport });
+			addPreview(item.id, file);
+			remember([item]);
+			void queryClient.invalidateQueries({ queryKey: mediaQueries.all });
+			return item;
+		},
+		[addPreview, client, queryClient, remember, uploadTransport],
+	);
+	const items = useMemo(
+		() => new Map([...(list.data?.items ?? []).map((item) => [item.id, item] as const), ...known]),
+		[known, list.data?.items],
+	);
+	const settled = !list.isPending;
+	const library = useMemo(
+		() => ({ items, previews, settled, remember, upload }),
+		[items, previews, remember, settled, upload],
+	);
+	return <MediaLibraryContext value={library}>{children}</MediaLibraryContext>;
+}
+
+/** 글이 가리키는 미디어 하나의 지금 모습. */
+export interface MediaRef {
+	status: "none" | "loading" | "found" | "missing" | "error";
+	item?: MediaItem;
+	preview?: string;
+}
+
+/** `id`의 미디어를 찾는다. 목록에 없으면 `media.get`으로 확인하고, `NOT_FOUND`일 때만 `missing`이다. */
+export function useMediaRef(id: unknown): MediaRef {
+	const client = useAdminClient();
+	const { items, previews, settled } = useMediaLibrary();
+	const mediaId = typeof id === "string" && id !== "" ? id : null;
+	const listed = mediaId === null ? undefined : items.get(mediaId);
+	const detail = useQuery({
+		...mediaQueries.detail(client, mediaId ?? ""),
+		enabled: mediaId !== null && settled && listed === undefined,
+		retry: false,
+	});
+	if (mediaId === null) return { status: "none" };
+	const item = listed ?? detail.data;
+	if (item) return { status: "found", item, preview: previews.get(mediaId) };
+	if (!detail.error) return { status: "loading" };
+	const gone = detail.error instanceof AdminClientError && detail.error.code === "NOT_FOUND";
+	return { status: gone ? "missing" : "error" };
+}

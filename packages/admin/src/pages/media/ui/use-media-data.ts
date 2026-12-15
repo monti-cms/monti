@@ -4,9 +4,6 @@ import type { MediaDetail, MediaListInput } from "../../../data/types.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
 import { folderPath } from "../../../entities/folder/model/tree.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
-import { AdminClientError } from "../../../shared/api/client.ts";
-import { useAdminClient } from "../../../shared/api/provider.tsx";
-import { usePref } from "../../../shared/settings/prefs.ts";
 import {
 	buildMediaListInput,
 	clampMediaPage,
@@ -14,8 +11,12 @@ import {
 	type MediaOrder,
 	type MediaPageSize,
 	type MediaSort,
-	type MediaViewMode,
-} from "../model/media-model.ts";
+} from "../../../entities/media/model/media-file.ts";
+import { AdminClientError } from "../../../shared/api/client.ts";
+import { useAdminClient } from "../../../shared/api/provider.tsx";
+import { usePref } from "../../../shared/settings/prefs.ts";
+import type { MediaViewMode } from "../model/media-model.ts";
+
 export interface MediaSearchState {
 	folder?: string;
 	file?: string;

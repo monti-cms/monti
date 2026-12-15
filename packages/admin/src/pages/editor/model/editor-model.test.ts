@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Collection, Doc } from "../../../data/types.ts";
-import { docToTiptap, type TiptapDoc, tiptapToDoc } from "./doc-adapter.ts";
+import { docToTiptap, tiptapToDoc } from "./doc-adapter.ts";
 import {
 	changeConditionalOption,
 	diffConflict,
@@ -9,6 +9,7 @@ import {
 	isSafeHref,
 	validateForPublish,
 } from "./editor-model.ts";
+import type { TiptapDoc } from "./tiptap-json.ts";
 
 describe("pages/editor 순수 모델", () => {
 	it("ADM-EDT-31 Monti Doc과 TipTap JSON을 왕복 변환해도 지원 블록, 마크, 기존 블록 id가 유지된다", () => {
@@ -41,6 +42,7 @@ describe("pages/editor 순수 모델", () => {
 				{
 					id: "ol-1",
 					type: "orderedList",
+					attrs: { start: 3 },
 					children: [
 						{
 							id: "oli-1",

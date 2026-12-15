@@ -19,9 +19,17 @@ import {
 	ParentFolderRow,
 	SharedFolderTableRow,
 } from "../../../entities/folder/ui/folder-table-rows.tsx";
+import {
+	formatBytes,
+	type MediaKind,
+	type MediaOrder,
+	type MediaSort,
+	mediaFolderHref,
+	mediaKindLabel,
+} from "../../../entities/media/model/media-file.ts";
+import { mediaKindOptionLabel } from "../../../entities/media/model/media-kind.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type ActiveFilterChip, DataTableActiveFilters, useResizableColumns } from "../../../shared/ui/data-table.tsx";
-import { formatBytes, type MediaKind, type MediaOrder, type MediaSort, mediaKindLabel } from "../model/media-model.ts";
 import {
 	type MediaFileMenuActions,
 	MediaFileMenuItems,
@@ -29,8 +37,6 @@ import {
 	MediaKindColumnFilter,
 	MediaSortColumnButton,
 	mediaFileHref,
-	mediaFolderHref,
-	mediaKindOptionLabel,
 } from "./media-menus.tsx";
 
 const MEDIA_TABLE_COLUMNS: readonly FolderTableColumnSlot[] = [

@@ -1,36 +1,8 @@
-import { BulkActionBar, Button, Icon, Pager } from "@monti-cms/ui";
+import { BulkActionBar, Button, Icon } from "@monti-cms/ui";
 import { Trash2 } from "lucide-react";
 import type { Folder } from "../../../data/types.ts";
 import { BulkMoveFolderMenu } from "../../../entities/folder/ui/folder-dialogs.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { MEDIA_PAGE_SIZES, type MediaPageSize } from "../model/media-model.ts";
-
-export interface MediaPagerProps {
-	page: number;
-	totalPages: number;
-	pageSize: MediaPageSize;
-	onPageChange: (nextPage: number) => void;
-	onPageSizeChange: (nextSize: MediaPageSize) => void;
-}
-
-/** 상태 줄 왼쪽의 미디어 쪽 이동과 쪽당 파일 수. */
-export function MediaPager({ page, totalPages, pageSize, onPageChange, onPageSizeChange }: MediaPagerProps) {
-	const m = useMessages();
-	return (
-		<Pager
-			page={page}
-			totalPages={totalPages}
-			previousLabel={m.list.previous}
-			nextLabel={m.list.next}
-			onPageChange={onPageChange}
-			pageSize={pageSize}
-			pageSizes={MEDIA_PAGE_SIZES}
-			pageSizeLabel={m.media.pageSize}
-			formatPageSize={m.media.perPage}
-			onPageSizeChange={onPageSizeChange}
-		/>
-	);
-}
 
 export interface MediaBulkBarProps {
 	count: number;
