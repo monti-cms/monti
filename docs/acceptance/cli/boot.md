@@ -6,7 +6,7 @@
 |---|---|---|
 | `loadEnv` | 작업 디렉터리의 `.env.local`·`.env`를 Node 24 내장 `util.parseEnv`로 읽어 `기존 env > .env.local > .env` 우선순위로 합친 환경 변수를 돌려준다(파일이 없으면 기존 환경 유지) | 없음 |
 | `loadProjectFiles` | `jiti`로 `monti.config.ts`와 `monti.schema.ts`의 `default` export와 해석된 절대 경로를 불러온다 | 설정·스키마 파일 없음, `default` export 없음 시 실행 오류(`exitCode: 1`) |
-| `withDb` · `withMonti` | `DATABASE_URL`(필수)로 `pg` + `Kysely` 연결을 열고, `withMonti`는 `MONTI_SECRET`(선택)을 넘겨 `startMonti`로 엔진을 조립한 뒤 정상·실패와 무관하게 연결을 닫는다 | `DATABASE_URL` 없음 시 실행 오류(`exitCode: 1`) |
+| `withDb` · `withMonti` | `DATABASE_URL`(필수)로 `pg` + `Kysely` 연결을 열고, `withMonti`는 `MONTI_SECRET`(선택)을 넘겨 `startMonti`로 엔진을 조립한 뒤 진행 중인 `onEvent` 구독자 완료(`flushEvents`)를 기다린 다음 정상·실패와 무관하게 연결을 닫는다 | `DATABASE_URL` 없음 시 실행 오류(`exitCode: 1`) |
 
 ---
 
@@ -107,6 +107,16 @@
 - **행동**: `withMonti({ project, env }, async ({ monti }) => ...)` 안에서 `keys.create`를 실행한다
 - **결과**:
   - `CLI-BOOT-8.1` `keys.create`가 성공해 `api_keys` 테이블에 행이 생긴다
+
+</details>
+
+<details>
+<summary><strong><code>CLI-BOOT-11</code></strong> 콜백이 끝난 뒤에도 진행 중인 이벤트 구독자의 DB 작업이 끝날 때까지 연결을 유지한다</summary>
+
+- **전제**: 코어 마이그레이션이 적용된 실제 PostgreSQL의 `DATABASE_URL`과, 첫 쓰기 이벤트를 받으면 잠시 대기한 뒤 `ctx.monti`로 두 번째 폴더를 생성하는 비동기 `onEvent` 플러그인이 등록된 프로젝트(`project`)가 있다
+- **행동**: `withMonti({ project, env }, async ({ monti }) => ...)` 콜백 안에서 첫 번째 폴더를 생성하고 곧바로 반환한다
+- **결과**:
+  - `CLI-BOOT-11.1` `withMonti`가 끝난 뒤 DB의 `folders` 테이블에 첫 번째 폴더와 이벤트 구독자가 만든 두 번째 폴더가 모두 저장되어 있다
 
 </details>
 

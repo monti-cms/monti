@@ -47,7 +47,7 @@ monti <command> [options]
   - `MONTI_SECRET` (선택): `startMonti({ ..., secret })`에 전달하는 암호화 비밀값.
 - **설정·스키마 파일 로딩**: `bin` 진입점에서 `jiti` 인스턴스 하나로 CLI와 사용자 설정 파일(`monti.config.ts`, `monti.schema.ts`의 `default` export)을 함께 로드해 모듈 이중 로딩을 방지한다. `startMonti`에는 해석된 절대 경로를 `configFile`·`schemaFile`로 전달한다.
 - **`config.dev` 일관성**: CLI는 `config.dev` 값을 임의로 덮어쓰지 않는다. 개발 DB(자동 동기화)와 운영 DB(마이그레이션 파일)의 혼용을 막기 위해 `monti migrate up`은 `config.dev === true`이면 실행을 거절한다.
-- **자원 정리**: 명령 성공·실패와 무관하게 `finally`에서 DB 풀을 반드시 닫는다.
+- **자원 정리**: 명령 성공·실패와 무관하게 `finally`에서 진행 중인 `onEvent` 구독자 완료(`monti.flushEvents()`)를 기다린 뒤 DB 풀을 반드시 닫는다.
 
 ## 4. 범용 Operation 실행기 (`monti <resource> <action>`)
 

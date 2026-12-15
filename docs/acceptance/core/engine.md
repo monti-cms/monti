@@ -3,9 +3,9 @@
 | 기능 | 하는 일 | 주요 거절 |
 |---|---|---|
 | 직접 호출 | 읽기는 트랜잭션 없이, 쓰기는 트랜잭션·커밋·`onEvent` 통지 순으로, 외부 효과(`effect`)는 트랜잭션 없이 실행 뒤 `onEvent` 통지 순으로 실행한다 | 입력 스키마 불일치 `BAD_REQUEST` |
-| `onEvent` | 커밋된 쓰기·성공한 외부 효과 이벤트를 구독자마다 독립된 값으로 비동기 격리 통지한다(해제 가능, `sensitive: true` 작업은 미통지) | 구독자 오류가 커밋을 막지 않음, 이벤트로 보낼 입력·결과를 복사할 수 없으면 저장하지 않고 오류 |
+| `onEvent` · `flushEvents` | 커밋된 쓰기·성공한 외부 효과 이벤트를 구독자마다 독립된 값으로 비동기 격리 통지하고(해제 가능, `sensitive: true` 작업은 미통지), `flushEvents`로 진행 중인 구독자 완료를 기다린다 | 구독자 오류가 커밋·`flushEvents`를 막지 않음, 이벤트로 보낼 입력·결과를 복사할 수 없으면 저장하지 않고 오류 |
 | `transaction` · `dryRun` | 여러 호출을 한 트랜잭션으로 묶거나(`transaction`, 읽기·쓰기만 노출), 쓰기만 시험 실행 후 롤백(`dryRun`)한다. 콜백은 두 번째 인자로 그 트랜잭션의 DB(`trx`)를 받는다 | DB 고유 제약 위반(`23505`) `CONFLICT`, 콜백이 잡아도 DB 오류면 실패(`trx`로 직접 실행한 쿼리의 오류 포함), 콜백이 기다리지 않은 쓰기가 있으면 실패하고 아무것도 저장하지 않음 |
-| `plugins` · `spec` | 플러그인 작업·이벤트를 연결하고 `ctx.core`로 코어 기본 작업을 단방향 호출하게 하며, 모든 Operation의 이름·종류·민감 여부·JSON Schema를 반환한다 | 중복 경로·`monti` 최상위 메서드 이름(`spec`, `transaction`, `dryRun`, `onEvent`, `withStoredKey`) 충돌 시 `CONFLICT`, `ctx.core`에서 플러그인 작업·허용되지 않은 종류 제외, 내부 DB 오류·미대기 호출(직접·트랜잭션 내) 시 전체 롤백, 큐에 넣은 이벤트 사본 격리 |
+| `plugins` · `spec` | 플러그인 작업·이벤트를 연결하고 `ctx.core`로 코어 기본 작업을 단방향 호출하게 하며, 모든 Operation의 이름·종류·민감 여부·JSON Schema를 반환한다 | 중복 경로·`monti` 최상위 메서드 이름(`spec`, `transaction`, `dryRun`, `onEvent`, `flushEvents`, `withStoredKey`) 충돌 시 `CONFLICT`, `ctx.core`에서 플러그인 작업·허용되지 않은 종류 제외, 내부 DB 오류·미대기 호출(직접·트랜잭션 내) 시 전체 롤백, 큐에 넣은 이벤트 사본 격리 |
 
 ---
 
@@ -121,6 +121,18 @@
 - **결과**:
   - `ENG-EVT-6.1` 세 호출 모두 정상 실행되어 결과를 반환한다
   - `ENG-EVT-6.2` `onEvent` 구독자가 한 번도 호출되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ENG-EVT-7</code></strong> 진행 중인 이벤트 구독자와 그 안에서 이어진 이벤트 작업이 모두 끝날 때까지 기다릴 수 있다</summary>
+
+- **전제**: 첫 번째 쓰기 이벤트에서 잠시 대기한 뒤 두 번째 쓰기를 실행하는 비동기 구독자, 두 번째 쓰기 이벤트에서 잠시 대기한 뒤 완료 표시를 남기는 비동기 구독자, 실패하는 Promise를 돌려주는 비동기 구독자가 등록되어 있다
+- **행동**: 첫 번째 쓰기 Operation을 호출한 뒤 `monti.flushEvents()`를 실행한다
+- **결과**:
+  - `ENG-EVT-7.1` 쓰기 호출 자체는 비동기 구독자가 끝나기 전에 먼저 반환한다
+  - `ENG-EVT-7.2` `monti.flushEvents()`는 실패하는 구독자가 있어도 오류를 던지지 않고 정상 완료된다
+  - `ENG-EVT-7.3` `monti.flushEvents()`가 끝난 시점에 첫 번째 구독자의 후속 쓰기와 두 번째 구독자의 완료 표시가 모두 반영되어 있다
 
 </details>
 
@@ -394,7 +406,7 @@
 <details>
 <summary><strong><code>ENG-PLG-3</code></strong> 서버가 이미 쓰는 이름은 플러그인 리소스 이름으로 쓸 수 없다</summary>
 
-- **전제**: 리소스 이름이 `spec`, `transaction`, `dryRun`, `onEvent`, `withStoredKey` 중 하나인 Operation을 가진 플러그인이 주어진다
+- **전제**: 리소스 이름이 `spec`, `transaction`, `dryRun`, `onEvent`, `flushEvents`, `withStoredKey` 중 하나인 Operation을 가진 플러그인이 주어진다
 - **행동**: 해당 플러그인으로 `createMonti`와 `specOf`를 각각 호출한다
 - **결과**:
   - `ENG-PLG-3.1` 두 호출 모두 `CONFLICT` 오류를 던진다

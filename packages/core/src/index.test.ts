@@ -625,7 +625,7 @@ function conflictCode(fn: () => unknown): string | null {
 
 it("ENG-PLG-3 서버가 이미 쓰는 이름은 플러그인 리소스 이름으로 쓸 수 없다", () => {
 	const tag = defineWrite({ input: z.object({ name: z.string() }), run: tagRun });
-	const names = ["spec", "transaction", "dryRun", "onEvent", "withStoredKey"];
+	const names = ["spec", "transaction", "dryRun", "onEvent", "flushEvents", "withStoredKey"];
 	const codes = names.map((resource) => {
 		const plugin = { name: "named-plugin", operations: { [resource]: { tag } } };
 		return {

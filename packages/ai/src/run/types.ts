@@ -11,7 +11,7 @@ export type { AiModelInfo, ConversationDetail, ConversationSummary };
 export type StartedMonti = ReturnType<typeof startMonti>;
 
 /** 코어 엔진의 리소스 이름. */
-export type CoreResourceName = Exclude<keyof Monti, "spec" | "transaction" | "dryRun" | "onEvent">;
+export type CoreResourceName = Exclude<keyof Monti, "spec" | "transaction" | "dryRun" | "onEvent" | "flushEvents">;
 
 /** 코어 작업 경로 `<resource>.<action>`. */
 export type CoreOperationPath = {
