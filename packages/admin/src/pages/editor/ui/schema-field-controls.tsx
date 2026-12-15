@@ -1,5 +1,4 @@
-import { Button, Icon } from "@monti-cms/ui";
-import { File as FileIcon, X } from "lucide-react";
+import { FileRow } from "@monti-cms/ui";
 import type { MediaItem } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 
@@ -63,35 +62,22 @@ export function MediaFieldPreview({
 			{ids.map((id) => {
 				const item = mediaById.get(id);
 				const isImage = item?.mime_type.startsWith("image/") ?? false;
+				const name = item?.filename ?? id;
 				return (
-					<div key={id} className="flex items-center gap-2.5 rounded-around-2 bg-fill p-2">
-						<div className="flex size-10 flex-none items-center justify-center overflow-hidden rounded-control bg-fill">
-							{item && isImage ? (
-								<img src={item.url} alt={item.filename} className="size-full object-cover" />
-							) : (
-								<Icon icon={FileIcon} size="sm" />
-							)}
-						</div>
-						<span className="min-w-0 flex-1 truncate text-ink text-type-menu">{item?.filename ?? id}</span>
-						{disabled ? null : (
-							<Button
-								variant="quiet"
-								size="sm"
-								iconOnly
-								aria-label={`${item?.filename ?? id} ${m.editor.panel.remove}`}
-								onClick={() => {
-									if (many) {
+					<FileRow
+						key={id}
+						name={name}
+						image={item && isImage ? item.url : undefined}
+						removeLabel={`${name} ${m.editor.panel.remove}`}
+						onRemove={
+							disabled
+								? undefined
+								: () => {
 										const rest = ids.filter((entry) => entry !== id);
-										onChange(rest.length > 0 ? rest : undefined);
-									} else {
-										onChange(undefined);
+										onChange(many && rest.length > 0 ? rest : undefined);
 									}
-								}}
-							>
-								<Icon icon={X} size="sm" />
-							</Button>
-						)}
-					</div>
+						}
+					/>
 				);
 			})}
 		</div>
