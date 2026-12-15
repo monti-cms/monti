@@ -377,7 +377,7 @@ AI에게 보내는 칸과, 그 `+`로 여는 붙일 것 고르기다. 스토리:
 
 본문 속 AI 제안과, 그것을 누르면 뜨는 제안 창이다. 스토리: `suggestion.stories.tsx`.
 
-- `SuggestedText`에서 지울 글은 흐린 취소선, 넣을 글은 본 글자에 `ai-text` 밑줄(4px 띄움)로 서고, 끝에 `ai-text` 위첨자 번호(`label` 단계, 이름 `제안 N 보기`)가 붙는다. 넣을 글이 없으면 번호만 넣을 자리에 선다. 창이 이 제안을 보고 있으면(`active`) 넣을 글에 `selected` 바탕이 깔린다.
+- `SuggestedText`에서 지울 글은 흐린 취소선, 넣을 글은 밑줄 없는 `ai-text` 글자로 서고, 끝에 `ai-text` 위첨자 번호(`label` 단계, 이름 `제안 N 보기`)가 붙는다. 넣을 글이 없으면 번호만 넣을 자리에 선다. 창이 이 제안을 보고 있으면(`active`) 넣을 글에 `selected` 바탕이 깔린다.
 - `SuggestionCard`는 번호 아래 10px에 뜨는 창이다. 틀 바탕(`data-monti-surface="frame"`), 모서리 `rounded-around-3`, `shadow-float`, 폭 416px, 좌우 안쪽 여백 12px다.
 - 머리 줄(28px)에는 눈, 하는 일(흐린 `label`), `‹ 1 / N ›`(28px 투명 아이콘 버튼)이 선다. 가운데에는 고친 까닭(`body`)이 서고, 바닥 줄에는 이어서 부탁하기 칸(32px, 흰 판 바탕), `버리기`(투명), `받기`(`primary`)가 선다. `busy`면 받기와 입력이 꺼진다.
 - Monti 카드의 12px 끝 규칙을 따르고, 끝이 가는 `›`만 약 15px에 둔다. Escape나 바깥 클릭으로 닫힌다.

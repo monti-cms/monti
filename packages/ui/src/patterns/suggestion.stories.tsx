@@ -12,7 +12,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** 본문 문단 속 제안 표시: 바꾸기(지운 글 + 넣을 글), 고쳐 쓰기(밑줄), 넣기(번호만). */
+/** 본문 문단 속 제안 표시: 바꾸기(지운 글 + 넣을 글), 고쳐 쓰기(빨간 글자), 넣기(번호만). */
 export const InText: Story = {
 	name: "본문 속 제안 표시",
 	render: (args) => (

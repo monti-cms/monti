@@ -637,7 +637,7 @@ export const ko: Messages = {
 		validationMissing: (fields) => `발행하려면 먼저 채워야 할 항목이 있어요: ${fields}`,
 		validationLinkInvalid: "쓸 수 없는 주소예요.",
 		notFoundTitle: "글을 찾을 수 없어요",
-		notFoundDescription: "삭제되었거나 주소가 바뀌었을 수 있어요.",
+		notFoundDescription: "휴지통으로 옮겼거나 지운 글이에요.",
 		loadErrorTitle: "글을 불러오지 못했어요",
 		bodyPlaceholder: "내용을 쓰거나 / 를 입력해 블록을 넣으세요…",
 		codeLanguage: "언어",

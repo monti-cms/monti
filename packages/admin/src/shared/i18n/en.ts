@@ -150,7 +150,7 @@ export const en: Messages = {
 		validationMissing: (fields) => `Fill required fields before publishing: ${fields}`,
 		validationLinkInvalid: "Link URL is not allowed.",
 		notFoundTitle: "Entry not found",
-		notFoundDescription: "It may have been deleted or moved.",
+		notFoundDescription: "It was moved to the trash or deleted.",
 		loadErrorTitle: "Couldn't load entry",
 		bodyPlaceholder: "Write something, or type / to insert a block…",
 		codeLanguage: "Language",
