@@ -212,9 +212,8 @@ it("CLI-BOOT-11 콜백이 끝난 뒤에도 진행 중인 이벤트 구독자의 
 		await monti.folders.create({ scope: "media", name: "첫 폴더" });
 	});
 
+	const names = (await db.selectFrom("folders").select("name").execute()).map((row) => row.name).sort();
+
 	// CLI-BOOT-11.1
-	expect(await db.selectFrom("folders").select("name").orderBy("name").execute()).toEqual([
-		{ name: "첫 폴더" },
-		{ name: "후속 폴더" },
-	]);
+	expect(names).toEqual(["첫 폴더", "후속 폴더"]);
 });
