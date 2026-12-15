@@ -107,8 +107,10 @@ function useLottie(
 	useEffect(() => {
 		if (reduced === null) return;
 		if (reduced) {
-			if (!loop) complete.current?.();
-			return;
+			// 움직이지 않으니 바로 끝난 것으로 알린다. 다음 차례로 미뤄, 효과가 다시 돌 때(개발 모드의 두 번 실행) 두 번 부르지 않는다.
+			if (loop) return;
+			const timer = setTimeout(() => complete.current?.(), 0);
+			return () => clearTimeout(timer);
 		}
 		const host = container.current;
 		if (!host) return;
@@ -133,8 +135,10 @@ function useLottie(
 					complete.current?.();
 				});
 			})
-			// 불러오지 못하면 멈춘 그림이 그대로 선다.
-			.catch(() => {});
+			// 불러오지 못하면 멈춘 그림이 그대로 서고, 한 번만 노는 상태는 끝난 것으로 알린다(기다리는 쪽이 멈추지 않게).
+			.catch(() => {
+				if (!cancelled && !loop) complete.current?.();
+			});
 		return () => {
 			cancelled = true;
 			animation?.destroy();
@@ -224,7 +228,7 @@ export function ThinkingIndicator({ label }: ThinkingIndicatorProps) {
 				aria-hidden="true"
 				className="relative inline-flex h-[19px] w-7 flex-none items-center justify-center [&>[data-monti-brand=eyes]]:size-full"
 			>
-				{drawn ? null : <MontiEyes size="sm" />}
+				{drawn ? null : <MontiEyes size="sm" state="working" />}
 				<span ref={container} className={`absolute inset-0 ${LOTTIE_PRIMARY}`} />
 			</span>
 			{label ?? <span className="sr-only">생각하는 중</span>}

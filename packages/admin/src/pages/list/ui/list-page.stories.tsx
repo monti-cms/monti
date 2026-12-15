@@ -525,7 +525,7 @@ export const PaginationSortAndSheetView: Story = {
 			});
 		}
 
-		await userEvent.click(canvas.getByRole("button", { name: "한 쪽에 보일 수" }));
+		await userEvent.click(canvas.getByRole("button", { name: /^한 쪽에 보일 수/ }));
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "50개씩" }));
 		// ADM-LST-6.4
 		expect(await canvas.findByRole("link", { name: "글 30" })).toBeVisible();

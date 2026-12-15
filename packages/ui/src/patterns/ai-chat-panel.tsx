@@ -103,14 +103,14 @@ export function AiChatPanel({
 							<ul
 								data-slot="ai-chat-suggestions"
 								aria-label="이렇게 물어보세요"
-								className="m-0 mt-6 flex list-none flex-wrap justify-center gap-2 p-0"
+								className="m-0 mt-6 flex w-full min-w-0 list-none flex-wrap justify-center gap-2 p-0"
 							>
 								{suggestions.map((suggestion) => (
-									<li key={suggestion.label}>
+									<li key={suggestion.label} className="min-w-0 max-w-full">
 										<button
 											type="button"
 											onClick={suggestion.onSelect}
-											className={`inline-flex h-8 cursor-pointer items-center rounded-control bg-block px-3 font-medium text-ink text-type-label transition-colors hover:bg-hover ${focusRing}`}
+											className={`inline-flex h-8 max-w-full cursor-pointer items-center rounded-control bg-block px-3 font-medium text-ink text-type-label transition-colors hover:bg-hover ${focusRing}`}
 										>
 											<span className="truncate">{suggestion.label}</span>
 										</button>

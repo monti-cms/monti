@@ -99,14 +99,14 @@ export function ModelMenu({
 						) : (
 							found.map((model) => (
 								<MenuItem key={model.id} onClick={() => onValueChange(model.id)} trail={model.provider}>
-									{model.label}
+									<span className="min-w-0 truncate">{model.label}</span>
 								</MenuItem>
 							))
 						)
 					) : (
 						<>
 							<MenuItem onClick={() => onValueChange(defaultModel.id)}>
-								{defaultLabel}
+								<span className="shrink-0">{defaultLabel}</span>
 								<span className="min-w-0 truncate text-ink-soft">{defaultModel.label}</span>
 								{check(defaultModel.id)}
 							</MenuItem>
@@ -114,7 +114,7 @@ export function ModelMenu({
 								<Submenu key={provider.name} label={provider.name}>
 									{provider.models.map((model) => (
 										<MenuItem key={model.id} onClick={() => onValueChange(model.id)}>
-											{model.label}
+											<span className="min-w-0 truncate">{model.label}</span>
 											{check(model.id)}
 										</MenuItem>
 									))}

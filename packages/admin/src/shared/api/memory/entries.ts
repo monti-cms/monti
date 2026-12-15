@@ -166,6 +166,8 @@ export const entries: Handlers<"entries"> = {
 		});
 		const where = input?.where ? Object.entries(input.where) : [];
 		const filtered = base
+			// core처럼 `draft: true`가 아니면 발행본이 있는 글만 센다.
+			.filter((entry) => input?.draft === true || ["published", "changed"].includes(rowStatus(entry, input)))
 			.filter((entry) => input?.publication === undefined || input.publication.includes(rowStatus(entry, input)))
 			.filter((entry) => where.every(([key, cond]) => matchesWhere(entry, key, cond)))
 			.map((entry) => projected(entry, input));

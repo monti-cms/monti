@@ -56,11 +56,11 @@ function useActive(): string {
 	return first ?? "";
 }
 
-/** 메뉴 옆 개수: 컬렉션마다 모든 폴더의 글 수, 미디어 파일 수. 목록 조회의 `total`만 읽는다. */
+/** 메뉴 옆 개수: 컬렉션마다 모든 폴더의 글 수(초안 포함, 목록과 같게), 미디어 파일 수. 목록 조회의 `total`만 읽는다. */
 function useMenuCounts(collections: readonly string[]) {
 	const client = useAdminClient();
 	const entries = useQueries({
-		queries: collections.map((collection) => entryQueries.list(client, { collection, limit: 1 })),
+		queries: collections.map((collection) => entryQueries.list(client, { collection, draft: true, limit: 1 })),
 	});
 	const media = useQuery(mediaQueries.list(client, { limit: 1 }));
 	return {

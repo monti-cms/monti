@@ -521,7 +521,7 @@ export const PaginationAndViewPrefs: Story = {
 			// ADM-MED-9.1
 			expect(canvas.queryByRole("link", { name: "표지" })).not.toBeInTheDocument();
 		});
-		await userEvent.click(canvas.getByRole("button", { name: "페이지당 파일 수" }));
+		await userEvent.click(canvas.getByRole("button", { name: /^페이지당 파일 수/ }));
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "48개씩" }));
 		await waitForMenuClosed();
 		await waitFor(() => {

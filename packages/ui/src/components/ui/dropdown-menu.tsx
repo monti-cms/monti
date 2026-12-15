@@ -65,7 +65,10 @@ export function MenuItem({ danger, trail, children, ...props }: MenuItemProps) {
 		>
 			{children}
 			{trail ? (
-				<span data-slot="dropdown-menu-shortcut" className="ml-auto inline-flex text-ink-soft text-type-caption">
+				<span
+					data-slot="dropdown-menu-shortcut"
+					className="ml-auto inline-flex shrink-0 text-ink-soft text-type-caption"
+				>
 					{trail}
 				</span>
 			) : null}

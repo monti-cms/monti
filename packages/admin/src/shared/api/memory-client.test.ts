@@ -101,8 +101,8 @@ describe("응답 지연과 일부러 낸 오류", () => {
 				},
 			},
 		});
-		expect(await codeOf(client.entries.list({ collection: "posts" }))).toBe("INTERNAL_ERROR");
-		expect((await client.entries.list({ collection: "posts" })).total).toBe(posts().length);
+		expect(await codeOf(client.entries.list({ collection: "posts", draft: true }))).toBe("INTERNAL_ERROR");
+		expect((await client.entries.list({ collection: "posts", draft: true })).total).toBe(posts().length);
 	});
 
 	it("없는 id는 NOT_FOUND로 실패한다", async () => {
@@ -119,29 +119,45 @@ describe("글", () => {
 		const client = createMemoryClient();
 		const created = await client.entries.create({ collection: "posts", locale: "ko", fields: { title: "새 글" } });
 		expect(created).toMatchObject({ source_locale: "ko", locales: { ko: "draft" }, folder_id: null, slug: null });
-		expect((await client.entries.list({ collection: "posts" })).items[0]?.id).toBe(created.id);
+		expect((await client.entries.list({ collection: "posts", draft: true })).items[0]?.id).toBe(created.id);
 		expect(await client.entries.get({ id: created.id })).toEqual(created);
 	});
 
 	it("목록은 조건으로 거르고 페이지로 자르며 전체 수를 함께 준다", async () => {
 		const client = createMemoryClient();
-		const page = await client.entries.list({ collection: "posts", limit: 2, offset: 1 });
+		const page = await client.entries.list({ collection: "posts", draft: true, limit: 2, offset: 1 });
 		expect(page.total).toBe(posts().length);
 		expect(page.items.map((entry) => entry.id)).toEqual(
 			posts()
 				.slice(1, 3)
 				.map((entry) => entry.id),
 		);
-		const published = await client.entries.list({ collection: "posts", publication: ["published"] });
+		const published = await client.entries.list({ collection: "posts", draft: true, publication: ["published"] });
 		expect(published.items.every((entry) => entry.locales[entry.source_locale] === "published")).toBe(true);
+	});
+
+	it("`draft: true`가 없으면 core처럼 발행본이 있는 글만 센다", async () => {
+		const client = createMemoryClient();
+		const withPublished = posts().filter((entry) =>
+			["published", "changed"].includes(entry.locales[entry.source_locale] ?? "draft"),
+		);
+		expect(withPublished.length).toBeLessThan(posts().length);
+		expect((await client.entries.list({ collection: "posts" })).total).toBe(withPublished.length);
 	});
 
 	it("fallback 목록 조회는 미번역 글을 원문으로 포함하고 untranslated · where · sort를 지원한다", async () => {
 		const client = createMemoryClient();
-		const allEn = await client.entries.list({ collection: "posts", locale: "en", fallback: true, limit: 200 });
+		const allEn = await client.entries.list({
+			collection: "posts",
+			draft: true,
+			locale: "en",
+			fallback: true,
+			limit: 200,
+		});
 		expect(allEn.total).toBe(posts().length);
 		const untranslated = await client.entries.list({
 			collection: "posts",
+			draft: true,
 			locale: "en",
 			fallback: true,
 			publication: ["untranslated"],
@@ -157,12 +173,19 @@ describe("글", () => {
 		const tagId = (sample.fields.tags as string[])[0] ?? "";
 		const byTag = await client.entries.list({
 			collection: "posts",
+			draft: true,
 			where: { tags: { in: [tagId] }, slug: { eq: String(sample.slug) } },
 			limit: 200,
 		});
 		expect(byTag.items.some((entry) => entry.id === sample.id)).toBe(true);
 
-		const asc = await client.entries.list({ collection: "posts", sort: "updated_at", order: "asc", limit: 5 });
+		const asc = await client.entries.list({
+			collection: "posts",
+			draft: true,
+			sort: "updated_at",
+			order: "asc",
+			limit: 5,
+		});
 		expect(asc.items[0] && asc.items[1] && asc.items[0].updated_at <= asc.items[1].updated_at).toBe(true);
 	});
 

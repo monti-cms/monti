@@ -91,7 +91,7 @@ export function Pager<TSize extends number>({
 			) : null}
 			<Menu
 				trigger={
-					<Button variant="quiet" aria-label={pageSizeLabel}>
+					<Button variant="quiet" aria-label={`${pageSizeLabel} ${formatPageSize(pageSize)}`}>
 						<span>{formatPageSize(pageSize)}</span>
 						<Icon icon={ChevronDown} size="sm" />
 					</Button>
