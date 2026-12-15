@@ -18,10 +18,11 @@
 <details>
 <summary><strong><code>REV-OPT-1</code></strong> 최대 보관 개수가 1 이상의 올바른 정수가 아니면 플러그인을 만들 수 없다</summary>
 
-- **전제**: `maxPerLocale`에 허용 범위(`1..2_147_483_647`) 밖의 값이나 정수가 아닌 값(`0`, `-1`, `1.5`, `Number.NaN`, `2_147_483_648`)이 주어진다
+- **전제**: `maxPerLocale`에 허용 범위(`1..2_147_483_647`) 경계값(`1`, `2_147_483_647`)과 범위 밖·비정수 값(`0`, `-1`, `1.5`, `Number.NaN`, `2_147_483_648`)이 주어진다
 - **행동**: 각 값으로 `revisions({ maxPerLocale })`를 호출한다
 - **결과**:
-  - `REV-OPT-1.1` 모든 호출이 `code`가 `"BAD_REQUEST"`인 `MontiError`를 던진다
+  - `REV-OPT-1.1` 범위 밖·비정수 값 호출은 모두 `code`가 `"BAD_REQUEST"`인 `MontiError`를 던진다
+  - `REV-OPT-1.2` 허용 경계값(`1`, `2_147_483_647`) 호출은 오류 없이 플러그인을 반환한다
 
 </details>
 

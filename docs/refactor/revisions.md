@@ -170,7 +170,7 @@ erDiagram
    - `trash.move`는 `<collection>_data` 행을 지우지 않으므로 발행 직후 휴지통으로 옮겨진 글의 정당한 발행 이력은 그대로 기록된다.
 3. 행이 살아 있으면 같은 트랜잭션 안에서 `COALESCE(MAX(version), 0) + 1`로 다음 버전을 정하고 `revisions.revisions`에 스냅샷을 삽입한다(`body`는 `entry.body === undefined ? null : entry.body`).
 4. `options.maxPerLocale`가 설정되어 있으면 같은 `(entry_id, locale)`에서 `version DESC` 기준 최신 `maxPerLocale`개만 남기고 나머지 오래된 이력을 같은 트랜잭션 안에서 삭제한다.
-   - 버전 번호는 항상 `COALESCE(MAX(version), 0) + 1`로 부여하므로 오래된 버전이 정리되어도 버전 번호는 계속 증가한다.
+   - 버전 번호는 항상 `COALESCE(MAX(version), 0) + 1`로 부여하므로 `maxPerLocale`로 오래된 버전이 정리되어도 버전 번호는 계속 증가한다. 별도 시퀀스 카운터를 두지 않으므로 최신 버전을 `revisions.delete`로 직접 삭제한 뒤 재발행하면 삭제했던 번호가 다시 부여될 수 있다.
 
 ### 4.3 `entries.removeLocale` — 언어 이력 삭제
 
