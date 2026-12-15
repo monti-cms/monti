@@ -8,6 +8,12 @@ import { AiMark } from "./ai-mark.tsx";
 export interface Proposal {
 	onReject: () => void;
 	onAccept: () => void;
+	/** 있으면 고리가 버튼이 되어, 이 제안을 두고 대화하는 창(SuggestionCard)을 연다. */
+	onOpen?: () => void;
+	/** 그 창이 지금 이 제안을 보고 있는지. */
+	open?: boolean;
+	/** 고리 버튼의 이름. 칸 이름 뒤에 붙는다(`요약 제안 보기`). */
+	openLabel?: string;
 	rejectLabel?: string;
 	acceptLabel?: string;
 	/** 고리를 화면 읽기 프로그램이 읽는 글. 기본은 `Monti가 제안한 값`. */
@@ -71,6 +77,33 @@ export function DiffFrame({
 	);
 }
 
+/** 이름 옆의 고리. `onOpen`이 있으면 누를 수 있다. 누르는 면은 24px이고 고리는 제자리에 선다. */
+export function ProposalMark({
+	name,
+	proposal: { onOpen, open = false, openLabel = "제안 보기" },
+	children,
+}: {
+	name: ReactNode;
+	proposal: Proposal;
+	/** 고리(AiMark). */
+	children: ReactNode;
+}) {
+	if (!onOpen) return children;
+	return (
+		<button
+			type="button"
+			data-slot="proposal-mark"
+			aria-label={typeof name === "string" ? `${name} ${openLabel}` : openLabel}
+			aria-expanded={open}
+			aria-haspopup="dialog"
+			onClick={onOpen}
+			className={`state-layer relative -m-1 inline-flex flex-none cursor-pointer rounded-mark p-1 outline-none after:absolute after:inset-x-0 after:-inset-y-1 ${focusRing}`}
+		>
+			{children}
+		</button>
+	);
+}
+
 const ACTION = `state-layer relative cursor-pointer rounded-mark px-1 font-medium outline-none after:absolute after:-inset-y-1 after:inset-x-0 ${focusRing}`;
 
 /** 이름 줄 오른쪽 끝의 `거절 | 수락`. 글자 끝이 칸 끝과 맞도록 누르는 면만 좌우 4px, 위아래 2px 밖으로 나간다. 그래서 제안이 오가도 이름 줄의 높이가 같다. `name`이 있으면 무엇에 대한 답인지 함께 읽힌다. */
@@ -117,7 +150,9 @@ export function ProposedChoice({
 			{children}
 			{proposal ? (
 				<>
-					<AiMark id={markId} label={proposal.markLabel} />
+					<ProposalMark name={name} proposal={proposal}>
+						<AiMark id={markId} label={proposal.markLabel} />
+					</ProposalMark>
 					<span className="flex-1" />
 					<ProposalActions name={name} {...proposal} />
 				</>

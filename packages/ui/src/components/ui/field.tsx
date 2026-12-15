@@ -1,7 +1,7 @@
 import { Field as FieldPrimitive } from "@base-ui/react/field";
 import { type ReactNode, useId } from "react";
 import { AiMark, FieldMarkId } from "./ai-mark.tsx";
-import { type Proposal, ProposalActions } from "./proposal.tsx";
+import { type Proposal, ProposalActions, ProposalMark } from "./proposal.tsx";
 
 // shadcn/ui(base-nova) field의 세로 배치(Field · FieldLabel · FieldDescription · FieldError).
 // Base UI Field 부품으로 그려 라벨과 칸이 저절로 이어지고 오류가 칸의 aria-invalid로 옮겨 간다.
@@ -39,9 +39,16 @@ export function Field({ label, help, error, proposal, children }: FieldProps) {
 					{proposal ? (
 						<>
 							{/* 라벨 밖에 두고 설명(aria-describedby)으로 이어, 칸의 이름은 라벨 그대로 남는다. */}
-							<FieldPrimitive.Description id={markId} data-slot="field-ai" render={<span />} className="flex flex-none">
-								<AiMark label={proposal.markLabel} />
-							</FieldPrimitive.Description>
+							<ProposalMark name={label} proposal={proposal}>
+								<FieldPrimitive.Description
+									id={markId}
+									data-slot="field-ai"
+									render={<span />}
+									className="flex flex-none"
+								>
+									<AiMark label={proposal.markLabel} />
+								</FieldPrimitive.Description>
+							</ProposalMark>
 							<span className="flex-1" />
 							<ProposalActions name={label} {...proposal} />
 						</>

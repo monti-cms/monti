@@ -60,7 +60,7 @@ Monti의 제안이 걸린 칸의 표시다. Monti가 손끝으로 그은 한 고
 이름, 입력칸, 도움말을 세로로 묶는다(사이 6px). 스토리: `field.stories.tsx`.
 
 - 이름은 `label` 단계 600, 도움말은 흐린 `caption`이다. `error`를 주면 도움말 대신 빨간 `caption` 오류 문구가 서고, 안의 입력칸이 `aria-invalid`가 되어 오류 모양(옅은 빨간 면 + `danger-line` 테두리 + 빨간 값 글자)으로 바뀐다.
-- `proposal`을 주면 이름 오른쪽 6px에 한 고리(AiMark), 줄 끝에 `거절 | 수락`이 선다. 고리는 칸의 이름이 아니라 설명으로 읽힌다.
+- `proposal`을 주면 이름 오른쪽 6px에 한 고리(AiMark), 줄 끝에 `거절 | 수락`이 선다. 고리는 칸의 이름이 아니라 설명으로 읽힌다. `proposal.onOpen`을 주면 고리가 제안 창을 여는 24px 버튼(`요약 제안 보기`)이 된다.
 - 안에는 Input, Textarea, Select, MultiSelect, SecretInput을 넣는다.
 - 칸 끝에 서는 아이콘(Select · 태그 칸의 `∨`, 날짜 칸의 달력, 비밀 값 칸의 눈, 검색 칸의 `×`)은 모두 흐린 `ink-soft`이고, 아이콘의 가운데가 칸 끝에서 16px(`sm`은 14px)에 선다.
 
@@ -416,12 +416,14 @@ AI에게 보내는 칸과, 그 `+`로 여는 붙일 것 고르기다. 스토리:
 
 #### SuggestedText · SuggestionCard
 
-본문 속 AI 제안과, 그것을 누르면 뜨는 제안 창이다. 스토리: `suggestion.stories.tsx`.
+본문 속 AI 제안과, 제안 하나를 두고 Monti와 대화하는 제안 창이다. 스토리: `suggestion.stories.tsx`.
 
-- `SuggestedText`에서 지울 글은 흐린 글자에 빨간 취소선, 넣을 글은 밑줄 없는 `ai-text` 글자에 아주 옅은 빨강(`ai-soft`) 면을 깔고 서고, 끝에 `ai-text` 위첨자 번호(`label` 단계, 이름 `제안 N 보기`)가 붙는다. 넣을 글이 없으면 번호만 넣을 자리에 선다. 창이 이 제안을 보고 있으면(`active`) 넣을 글의 면이 한 단계 짙은 `ai-fill`이 된다.
-- `SuggestionCard`는 번호 아래 10px에 뜨는 창이다. 틀 바탕(`data-monti-surface="frame"`), 모서리 `rounded-around-3`, `shadow-float`, 폭 416px, 좌우 안쪽 여백 12px다.
-- 머리 줄(28px)에는 눈, 하는 일(흐린 `label`), `‹ 1 / N ›`(28px 투명 아이콘 버튼)이 선다. 가운데에는 고친 까닭(`body`)이 서고, 바닥 줄에는 이어서 부탁하기 칸(32px, 흰 판 바탕), `거절`(투명), `수락`(`primary`)이 선다. `busy`면 수락과 입력이 꺼진다.
-- 눈 · 글 · 입력칸 · 버튼은 판 끝에서 12px이고, 모서리의 `›` 버튼은 위 · 오른쪽 모두 8px다. Escape나 바깥 클릭으로 닫힌다.
+- `SuggestedText`에서 지울 글은 흐린 글자에 빨간 취소선, 넣을 글은 밑줄 없는 `ai-text` 글자에 아주 옅은 빨강(`ai-soft`) 면을 깔고 서고, 끝에 `ai-text` 위첨자 번호(`label` 단계, 이름 `제안 N 보기`)가 붙는다. 넣을 글이 없으면 번호만 넣을 자리에 선다. 취소선부터 번호까지 어디를 눌러도 창이 열리고, 키보드 초점은 번호에만 선다. 창이 이 제안을 보고 있으면(`active`) 넣을 글의 면이 한 단계 짙은 `ai-fill`이 된다.
+- `SuggestionCard`는 본문에서는 문단 아래 10px(`side="bottom"`), 글 설정에서는 아래 칸을 가리지 않게 패널 왼쪽(`side="left"`)에 뜬다. 글 설정에서는 이름 옆의 고리(`proposal.onOpen`)가 여는 버튼이다. 칸의 `거절 | 수락`은 창이 열려도 그대로 선다.
+- 틀 바탕(`data-monti-surface="frame"`), 모서리 `rounded-around-3`, `shadow-float`, 폭 384px, 안쪽 여백 12px다.
+- 머리 줄(28px)에는 눈, `‹ 1 / N ›`, 오른쪽에 `거절`(투명)과 `수락`(`primary`)이 선다. 차례는 본문과 글 설정의 제안을 한 줄로 센 것이고, 하나뿐이면 서지 않는다. 바닥에는 이어서 부탁하기 칸(32px, 흰 판 바탕)이 선다.
+- 처음에는 이 두 줄뿐이다. 제안의 제목이나 이유, 바뀐 글은 적지 않는다. Monti는 제안마다 이유를 주지 않고, 바뀐 글은 바로 곁에 보인다. 부탁하면 두 줄 사이에 대화(`ChatItem` · `ChatMessage`)가 쌓이고, 320px를 넘으면 대화만 스크롤된다. `busy`면 대화 끝에 `생각하는 중`이 서고 수락과 입력이 꺼진다.
+- Escape나 바깥 클릭으로 닫힌다.
 
 #### Trace · TraceLine · TraceIcon · TraceTitle · TraceCollapsible · TraceCollapsibleTrigger · TraceCollapsibleContent
 
