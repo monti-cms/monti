@@ -171,6 +171,7 @@ export function ListPage({
 					selectedLocale={data.locale}
 					view={state.view}
 					searchQuery={state.activeQ ?? ""}
+					count={data.entriesReady || data.isTransitioning ? data.total : undefined}
 					onSelectFolder={state.selectFolder}
 					onSelectLocale={state.selectLocale}
 					onSelectView={state.setView}

@@ -173,6 +173,7 @@ export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchC
 							currentFolderId={data.currentFolderId}
 							breadcrumbs={data.breadcrumbs}
 							searchQuery={data.searchQuery}
+							count={data.isInitialLoading || data.isError ? undefined : data.total}
 							kind={data.kind}
 							sort={data.sort}
 							order={data.order}

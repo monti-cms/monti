@@ -16,6 +16,8 @@ export interface ListHeaderProps {
 	selectedLocale: string;
 	view: "list" | "sheet";
 	searchQuery: string;
+	/** 지금 검색 · 필터에 맞는 글 수(폴더 행 제외). 읽는 중이면 없다. */
+	count?: number;
 	onSelectFolder: (folderId: string | null) => void;
 	onSelectLocale: (locale: string) => void;
 	onSelectView: (view: "list" | "sheet") => void;
@@ -23,7 +25,7 @@ export interface ListHeaderProps {
 	onSearchSubmit: (value: string) => void;
 }
 
-/** 컬렉션 목록 상단 헤더: 좌측 제목·폴더 인라인 드롭다운(`글 ▾` / `글 › 안내 ▾`), 우측 40px 툴바(상시 검색 · 언어 · 보기 · `+ 새 글`). */
+/** 컬렉션 목록 상단 헤더: 좌측 제목·폴더 인라인 드롭다운(`글 ▾` / `글 › 안내 ▾`)과 글 수(`16편`), 우측 40px 툴바(상시 검색 · 언어 · 보기 · `+ 새 글`). */
 export function ListHeader({
 	collectionLabel,
 	schemaReady = true,
@@ -34,6 +36,7 @@ export function ListHeader({
 	selectedLocale,
 	view,
 	searchQuery,
+	count,
 	onSelectFolder,
 	onSelectLocale,
 	onSelectView,
@@ -55,7 +58,12 @@ export function ListHeader({
 		/>
 	);
 
-	const metaNode = schemaReady && isSearchingInFolder ? m.list.searchScopeAll : undefined;
+	const metaParts = [
+		count === undefined ? null : m.list.count(count),
+		isSearchingInFolder ? m.list.searchScopeAll : null,
+	];
+	const meta = metaParts.filter((part) => part !== null).join(" · ");
+	const metaNode = schemaReady && meta !== "" ? meta : undefined;
 
 	return (
 		<PageHeader

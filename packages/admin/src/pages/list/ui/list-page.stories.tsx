@@ -219,7 +219,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const MultilingualDefault: Story = {
-	name: "ADM-LST-1 다국어 사이트 기본 목록에서 스키마 열과 폴더 행, 언어 선택기, 바닥글 범위를 표시한다",
+	name: "ADM-LST-1 다국어 사이트 기본 목록에서 스키마 열과 폴더 행, 언어 선택기, 쪽당 글 수를 표시한다",
 	render: () => {
 		localStorage.clear();
 		const entries: Entry[] = [
@@ -244,6 +244,8 @@ export const MultilingualDefault: Story = {
 		const heading = await canvas.findByRole("heading", { name: /^글/ });
 		// ADM-LST-1.1
 		expect(heading).toBeVisible();
+		// ADM-LST-1.1
+		await waitFor(() => expect(heading).toHaveTextContent("10편"));
 		// ADM-LST-1.1
 		expect(canvas.getByRole("button", { name: "콘텐츠 언어" })).toHaveTextContent("한국어");
 
@@ -447,6 +449,8 @@ export const SearchAndColumnFilters: Story = {
 		await waitFor(() => {
 			// ADM-LST-5.1
 			expect(canvas.queryByRole("link", { name: "안내" })).toBeNull();
+			// ADM-LST-5.1
+			expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent("2편");
 		});
 		// ADM-LST-5.1
 		expect(canvas.getByRole("link", { name: "API 핵심 안내" })).toBeVisible();

@@ -186,7 +186,7 @@ function resetMediaPrefs() {
 }
 
 export const DefaultGrid: Story = {
-	name: "ADM-MED-1 기본 미디어 화면에서 직속 폴더와 파일 그리드, 바닥글 범위를 보여 준다",
+	name: "ADM-MED-1 기본 미디어 화면에서 직속 폴더와 파일 그리드, 쪽당 파일 수를 보여 준다",
 	render: () => {
 		resetMediaPrefs();
 		const client = createStoryClient(() => ({
@@ -206,7 +206,7 @@ export const DefaultGrid: Story = {
 		const canvas = within(canvasElement);
 		await waitFor(() => {
 			// ADM-MED-1.1
-			expect(canvas.getByRole("heading", { name: /미디어/ })).toBeInTheDocument();
+			expect(canvas.getByRole("heading", { name: /미디어/ })).toHaveTextContent("6개");
 			// ADM-MED-1.1
 			expect(canvas.getByRole("searchbox")).toBeInTheDocument();
 			// ADM-MED-1.1
@@ -458,6 +458,8 @@ export const SearchAcrossFolders: Story = {
 		await waitFor(() => {
 			// ADM-MED-7.2
 			expect(canvas.getByRole("link", { name: "guide.pdf" })).toBeInTheDocument();
+			// ADM-MED-7.2
+			expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent("1개");
 			// ADM-MED-7.2
 			expect(canvas.queryByRole("link", { name: "문서" })).not.toBeInTheDocument();
 		});

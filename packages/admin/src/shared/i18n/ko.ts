@@ -108,7 +108,7 @@ export interface Messages {
 		searchScopeAll: string;
 		empty: { title: string; description: string };
 		noMatch: { title: string; description: string; clear: string };
-		/** 바닥의 범위(`1–25 / 26편`). */
+		/** 쪽당 글 수 고르기 단추의 이름. */
 		pageSize: string;
 		perPage: (size: number) => string;
 		previous: string;
