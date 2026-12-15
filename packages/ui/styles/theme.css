@@ -533,13 +533,14 @@
  * - 안에 놓인 것을 가리키면 그것만 반응한다. 버튼은 저절로 되고, 버튼이 아닌 칩 · 붙인 파일은 아래 목록에 적는다.
  * - 글을 쓰는 칸은 올림만 있고 누름은 없다. 글을 쓰는 동안에는 막이 없다.
  * - 키보드 초점은 초점 고리가 맡는다. 고리가 없는 입력칸 안 버튼만 막으로 알린다.
- * - `transition-*`을 따로 쓰는 부품은 목록에 `--state-layer`를 넣는다. 안 쓰면 아래 기본 전이가 선다.
+ * - `transition-*`을 따로 쓰는 부품은 목록에 `--state-layer`를 넣는다. 빠뜨리면 막이 서서히가 아니라 바로 바뀐다. 안 쓰면 아래 기본 전이가 선다.
  * 조건을 `:where()`로 감싸 우선순위를 같게 한다. 그래야 뒤에 적은 누름이 올림을 이긴다.
  */
+/* 막의 세기. 막의 색은 글자색에서 나와 브라우저가 중간값을 만들지 못하므로, 서서히 바뀌는 것은 색이 아니라 이 퍼센트다. */
 @property --state-layer {
-	syntax: "<color>";
+	syntax: "<percentage>";
 	inherits: false;
-	initial-value: transparent;
+	initial-value: 0%;
 }
 
 @property --state-layer-color {
@@ -556,7 +557,9 @@
 }
 
 @utility state-layer {
-	background-image: linear-gradient(var(--state-layer) 0 0);
+	background-image: linear-gradient(
+		color-mix(in oklab, var(--state-layer-color, var(--monti-layer)) var(--state-layer), transparent) 0 0
+	);
 
 	&:where(
 			:is(
@@ -570,19 +573,11 @@
 				:has(:read-write:focus)
 			)
 		) {
-		--state-layer: color-mix(
-			in oklab,
-			var(--state-layer-color, var(--monti-layer)) var(--monti-layer-hover),
-			transparent
-		);
+		--state-layer: var(--monti-layer-hover);
 	}
 
 	&:where(:active:not(:has(.state-layer:active), :read-write, :has(:read-write))) {
-		--state-layer: color-mix(
-			in oklab,
-			var(--state-layer-color, var(--monti-layer)) var(--monti-layer-press),
-			transparent
-		);
+		--state-layer: var(--monti-layer-press);
 	}
 }
 

@@ -354,7 +354,7 @@ Monti 창이다. `FloatingPanel`(`floating`, `md`) 위에 머리 줄, 대화 칸
 
 AI에게 보내는 칸과, 그 `+`로 여는 붙일 것 고르기다. 스토리: `chat-input.stories.tsx`.
 
-- `ChatInput`은 흰 판 바탕 묶음이고 모서리는 `rounded-around-2.5`, 가리키면 반응 막이 덮인다. 안의 버튼 · 칩 · 붙인 파일을 가리킬 때는 그것만 반응하고 바깥 칸은 그대로다. 바깥 초점 고리는 글 칸이나 보내기 버튼에 초점이 있을 때만 서고, 도구 버튼은 제 고리를 그린다.
+- `ChatInput`은 흰 판 바탕 묶음이고 모서리는 `rounded-around-2.5`다. 칸은 가리켜도 바뀌지 않고, 안의 버튼만 반응한다. 바깥 초점 고리는 글 칸이나 보내기 버튼에 초점이 있을 때만 서고, 도구 버튼은 제 고리를 그린다.
 - 글 칸은 `body` 단계로 최소 44px에서 192px까지 자란다. Enter로 보내고 Shift+Enter로 줄을 바꾼다. 한글처럼 조합 중인 글자의 Enter는 보내지 않는다. 자리 글은 `부탁하기`다.
 - 아래 줄에는 왼쪽에 `toolbar`, 그 오른쪽에 `model`(ModelMenu), 끝에 32px `primary` 보내기 버튼(`ArrowUp`, 빈 글이면 꺼짐)이 선다. `streaming`이면 보내기 자리에 먹색 멈추기 버튼(24px 그림 가운데 12px 네모)이 서고, `allowQueue`면 그 앞에 보내기 버튼이 남아 대기열로 보낸다.
 - 글 칸 위에 `attachments`(ChatAttachment 가로 줄)와 `context`(붙인 것의 Chip, 하나는 144px에서 말줄임)가 선다.

@@ -103,7 +103,7 @@ export function ChatInput({
 				data-slot="input-group"
 				data-disabled={disabled || undefined}
 				data-monti-surface="block"
-				className={`group/input-group state-layer relative flex w-full min-w-0 flex-col rounded-around-2.5 border border-transparent bg-block data-disabled:opacity-40 ${GROUP_RING}`}
+				className={`group/input-group relative flex w-full min-w-0 flex-col rounded-around-2.5 border border-transparent bg-block transition-colors data-disabled:opacity-40 ${GROUP_RING}`}
 			>
 				{attachments ? (
 					<div
