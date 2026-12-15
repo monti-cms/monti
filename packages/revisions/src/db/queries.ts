@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { Database } from "@monti-cms/core";
-import { sql, type Transaction } from "kysely";
-import type { PublishedSnapshot, RevisionsDatabase } from "../types";
+import type { Database, ListResult } from "@monti-cms/core";
+import { type Kysely, sql, type Transaction } from "kysely";
+import type { PublishedSnapshot, Revision, RevisionSummary, RevisionsDatabase } from "../types";
 
 /** PostgreSQL `undefined_table`(`42P01`) 오류인지 판별한다. */
 export function isUndefinedTableError(error: unknown): boolean {
@@ -110,4 +110,76 @@ export async function deleteOrphanRevisions(trx: Transaction<Database>, collecti
 		where r.collection = ${collection}
 			and not exists (select 1 from ${sql.table(collection)} e where e.id = r.entry_id)
 	`.execute(trx);
+}
+
+/** 요약 목록(`revisions.list`)에 노출할 열 목록(`fields`·`body` 제외). */
+const SUMMARY_COLUMNS = [
+	"id",
+	"entry_id",
+	"collection",
+	"locale",
+	"version",
+	"slug",
+	"published_at",
+	"created_at",
+] as const;
+
+type DbConn = Kysely<Database> | Transaction<Database>;
+
+/** 이미 트랜잭션 안이면 그대로 쓰고, 직접 읽기면 읽기 전용 `REPEATABLE READ` 스냅샷에서 실행한다. */
+function inReadSnapshot<T>(db: DbConn, run: (conn: DbConn) => Promise<T>): Promise<T> {
+	if (db.isTransaction) return run(db);
+	return db.transaction().setIsolationLevel("repeatable read").setAccessMode("read only").execute(run);
+}
+
+/** `entry_id`와 선택 `locale`로 필터링한 기본 조회 쿼리. */
+function filteredRevisions(conn: DbConn, entryId: string, locale: string | undefined) {
+	const query = conn
+		.$extendTables<RevisionsDatabase>()
+		.selectFrom("revisions.revisions")
+		.where("entry_id", "=", entryId);
+	return locale === undefined ? query : query.where("locale", "=", locale);
+}
+
+/** 일관된 스냅샷 안에서 발행 이력 요약 목록과 전체 개수를 조회한다. */
+export function listRevisions(
+	db: DbConn,
+	query: { entry_id: string; locale?: string; order: "asc" | "desc"; limit: number; offset: number },
+): Promise<ListResult<RevisionSummary>> {
+	return inReadSnapshot(db, async (conn) => {
+		const countRow = await filteredRevisions(conn, query.entry_id, query.locale)
+			.select((eb) => eb.fn.countAll<number>().as("total"))
+			.executeTakeFirstOrThrow();
+		const base = filteredRevisions(conn, query.entry_id, query.locale).select(SUMMARY_COLUMNS);
+		const ordered =
+			query.locale === undefined
+				? base.orderBy("created_at", query.order).orderBy("version", query.order).orderBy("id", query.order)
+				: base.orderBy("version", query.order);
+		const items = await ordered.limit(query.limit).offset(query.offset).execute();
+		return { items, total: Number(countRow.total) };
+	});
+}
+
+/** 이력 ID로 단건 스냅샷을 조회한다. `body`가 `null`이면 반환 객체에서 키를 생략한다. */
+export async function findRevisionById(db: DbConn, id: string): Promise<Revision | undefined> {
+	const row = await db
+		.$extendTables<RevisionsDatabase>()
+		.selectFrom("revisions.revisions")
+		.selectAll()
+		.where("id", "=", id)
+		.executeTakeFirst();
+	if (row === undefined) return undefined;
+	const { body, ...rest } = row;
+	return body === null ? rest : { ...rest, body };
+}
+
+/** 이력 ID 한 건을 삭제하고 실제 삭제 여부를 반환한다. */
+export async function deleteRevisionById(trx: Transaction<Database>, id: string): Promise<boolean> {
+	const deleted = await trx
+		.$extendTables<RevisionsDatabase>()
+		.deleteFrom("revisions.revisions")
+		.where("id", "=", id)
+		.returning("id")
+		.executeTakeFirst();
+	return deleted !== undefined;
 }

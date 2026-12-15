@@ -1,4 +1,4 @@
-import type { Doc, MontiEvent } from "@monti-cms/core";
+import type { Doc, ListResult, Monti, MontiEvent } from "@monti-cms/core";
 import type { ColumnType, JSONColumnType } from "kysely";
 
 /** `@monti-cms/revisions` 플러그인 옵션. */
@@ -47,3 +47,51 @@ export interface RemovedLocaleRef {
 	id: string;
 	locale: string;
 }
+
+/** 발행 이력 요약(`revisions.list` 항목). */
+export interface RevisionSummary {
+	id: string;
+	entry_id: string;
+	collection: string;
+	locale: string;
+	version: number;
+	slug: string;
+	/** 발행본의 `published_at` 시각. */
+	published_at: Date;
+	/** 이력이 기록된 시각(밀리초 정밀도). */
+	created_at: Date;
+}
+
+/** 발행 이력 단건 상세(`revisions.get` 반환값). */
+export interface Revision extends RevisionSummary {
+	fields: Record<string, unknown>;
+	/** 발행 당시 본문 스냅샷. 본문이 꺼진 컬렉션(`body`가 `null`)이면 키를 생략한다. */
+	body?: Doc;
+}
+
+/** `revisions.list` 입력. */
+export interface RevisionsListInput {
+	entry_id: string;
+	locale?: string;
+	order?: "asc" | "desc";
+	limit?: number;
+	offset?: number;
+}
+
+/** `revisions.get` · `revisions.delete` 입력. */
+export interface RevisionIdInput {
+	id: string;
+}
+
+/** `revisions()` 플러그인이 등록된 `monti`에서 `revisions` 작업을 호출하는 클라이언트. */
+export interface RevisionsClient {
+	list(input: RevisionsListInput): Promise<ListResult<RevisionSummary>>;
+	get(input: RevisionIdInput): Promise<Revision>;
+	delete(input: RevisionIdInput): Promise<void>;
+}
+
+/** `monti.transaction` 콜백이 받는 클라이언트 타입. */
+export type TransactionClient = Parameters<Parameters<Monti["transaction"]>[0]>[0];
+
+/** `monti.dryRun` 콜백이 받는 쓰기 전용 클라이언트 타입. */
+export type DryRunClient = Parameters<Parameters<Monti["dryRun"]>[0]>[0];

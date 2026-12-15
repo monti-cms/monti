@@ -96,6 +96,7 @@ function allRevisions(db: Kysely<Database> = testDb.db) {
 
 it("REV-OPT-1 최대 보관 개수가 1 이상의 올바른 정수가 아니면 플러그인을 만들 수 없다", () => {
 	const invalid = [0, -1, 1.5, Number.NaN, 2_147_483_648];
+	const valid = [1, 2_147_483_647];
 
 	const codes = invalid.map((maxPerLocale) => {
 		try {
@@ -105,9 +106,12 @@ it("REV-OPT-1 최대 보관 개수가 1 이상의 올바른 정수가 아니면 
 			return error instanceof MontiError ? error.code : "OTHER";
 		}
 	});
+	const created = valid.map((maxPerLocale) => revisions({ maxPerLocale }).name);
 
 	// REV-OPT-1.1
 	expect(codes).toEqual(invalid.map(() => "BAD_REQUEST"));
+	// REV-OPT-1.2
+	expect(created).toEqual(["@monti-cms/revisions", "@monti-cms/revisions"]);
 });
 
 it("REV-PUB-1 글을 발행하면 발행 시점의 스냅샷이 1번 버전부터 차례로 기록된다", async () => {
