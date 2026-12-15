@@ -39,9 +39,9 @@ export const cn = createCn({
 export const focusRing =
 	"focus-visible:not-data-disabled:outline-1 focus-visible:not-data-disabled:outline-solid focus-visible:outline-offset-0 focus-visible:outline-focus focus-visible:not-data-disabled:ring-3 focus-visible:not-data-disabled:ring-focus/16 dark:focus-visible:not-data-disabled:ring-focus/24";
 
-/** 입력칸·선택칸(`border border-transparent bg-fill`)용 초점. 1px `border-focus` + 3px 헤일로로 `focusRing`과 같은 무게를 맞춘다. */
+/** 입력칸·선택칸(`border border-transparent bg-fill`)용 초점. 1px `border-focus` + 3px 헤일로로 `focusRing`과 같은 무게를 맞춘다. 면은 쉴 때 색 그대로라 안에 놓인 흰 태그가 묻히지 않는다. */
 export const fieldFocus =
-	"focus-visible:border-focus focus-visible:bg-block focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24";
+	"focus-visible:border-focus focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24";
 
 /** 입력칸 · 선택칸의 오류. 옅은 빨간 면 · 빨간 테두리 · 빨간 값 글자가 서고, 초점을 받으면 같은 초점 모양이 빨간 색으로 선다. */
 export const fieldInvalid =
@@ -53,4 +53,4 @@ export const fieldGroupInvalid =
 
 /** 입력칸 묶음(`InputGroup` 등)용 초점. 안의 칸이 초점을 받으면 바깥 상자가 `fieldFocus`와 같은 고리를 그린다. */
 export const fieldGroupFocus =
-	"has-focus-visible:border-focus has-focus-visible:bg-block has-focus-visible:ring-3 has-focus-visible:ring-focus/16 dark:has-focus-visible:ring-focus/24";
+	"has-focus-visible:border-focus has-focus-visible:ring-3 has-focus-visible:ring-focus/16 dark:has-focus-visible:ring-focus/24";

@@ -92,7 +92,7 @@ export function TileCard({
 									event.preventDefault();
 									onOpen();
 								}}
-								className={`truncate rounded-mark text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24 ${TITLE_TONE[titleTone]}`}
+								className={`truncate rounded-mark text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24 ${TITLE_TONE[titleTone]}`}
 							>
 								{title}
 							</a>

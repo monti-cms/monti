@@ -85,6 +85,7 @@ Storybook 스토리 검사(`packages/admin/.storybook/layout-lint.ts`)가 넘침
 
 ## 접근성
 
+- **Don't** 초점이나 누름을 면 색이나 크기로 알리지 않는다. 초점은 테두리와 고리, 누름은 반응 막이 맡는다. 버튼을 누를 때 줄이면 안의 아이콘이 덜컹거린다.
 - **Do** 초점은 키보드로 왔을 때만(`:focus-visible`) 그린다. 버튼 · 컨트롤은 `focusRing`, 입력칸은 `fieldFocus`, 입력칸 묶음은 바깥 상자 하나만 고리를 그린다(`fieldGroupFocus`).
 - **Do** 아이콘만 있는 버튼에는 `aria-label`을 주고, 이름이 보이지 않으면 `Tooltip`으로 보인다. 장식 아이콘과 마스코트는 숨긴다(`Icon`은 늘 `aria-hidden`).
 - **Do** 오류 알림은 `role="alert"`, 일반 안내와 완료 알림은 `role="status"` · `aria-live="polite"`로 알린다.

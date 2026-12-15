@@ -35,7 +35,7 @@ export function FolderShelf({ inSubfolder, parentFolderId, folders, folderHref, 
 							event.preventDefault();
 							actions.onOpenParent(parentFolderId);
 						}}
-						className="rounded-mark font-medium text-current text-type-menu no-underline outline-none after:absolute after:inset-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+						className="rounded-mark font-medium text-current text-type-menu no-underline outline-none after:absolute after:inset-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
 					>
 						{m.list.parentFolder}
 					</a>
@@ -62,7 +62,7 @@ export function FolderShelf({ inSubfolder, parentFolderId, folders, folderHref, 
 										actions.onOpenFolder(folder.id);
 									}}
 									title={folder.name}
-									className="truncate rounded-mark font-medium text-ink text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+									className="truncate rounded-mark font-medium text-ink text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
 								>
 									{folder.name}
 								</a>

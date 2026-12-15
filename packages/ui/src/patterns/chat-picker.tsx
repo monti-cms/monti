@@ -3,6 +3,7 @@ import { FileText, Image, Search, Upload } from "lucide-react";
 import { type ReactElement, useState } from "react";
 import { Icon } from "../foundation.ts";
 import { useSheetOverlay } from "../lib/sheet-overlay.tsx";
+import { focusRing } from "../lib/utils.ts";
 
 // 보내기 칸의 `+`로 여는 붙일 것 고르기. 글과 미디어를 한 목록에서 찾고, 맨 아래에서 파일을 올린다.
 // 찾기 칸이 떠 있는 판 안에 있는 Combobox(Base UI)다: 메뉴(Menu)는 글자를 치면 항목으로 건너뛰어 찾기 칸과 맞지 않는다.
@@ -93,7 +94,7 @@ export function ChatPicker({
 								<button
 									type="button"
 									data-slot="chat-picker-upload"
-									className={`${ROW} focus-visible:bg-fill`}
+									className={`${ROW} ${focusRing}`}
 									onClick={() => {
 										setOpen(false);
 										onUpload();

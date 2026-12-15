@@ -72,7 +72,7 @@ export function InputGroupInput({
 			data-slot="input-group-control"
 			className={cn(
 				inputVariants({ size }).replace("state-layer", ""),
-				"h-full flex-1 rounded-none border-0 bg-transparent focus-visible:border-transparent focus-visible:bg-transparent focus-visible:ring-0 disabled:opacity-100",
+				"h-full flex-1 rounded-none border-0 bg-transparent focus-visible:border-transparent focus-visible:ring-0 disabled:opacity-100",
 			)}
 			{...props}
 		/>

@@ -122,7 +122,7 @@ export function MultiSelect({
 					inputRef.current?.focus();
 				}}
 				className={cn(
-					"flex w-full cursor-text flex-wrap items-center border border-transparent bg-fill text-left text-ink transition-colors data-disabled:cursor-not-allowed data-disabled:opacity-40",
+					"flex w-full cursor-text flex-wrap items-center border border-transparent bg-fill text-left text-ink data-disabled:cursor-not-allowed data-disabled:opacity-40",
 					sizing,
 					disabled ? null : "state-layer",
 					fieldGroupFocus,

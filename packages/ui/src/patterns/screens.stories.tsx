@@ -611,7 +611,7 @@ function ListScreen() {
 								</Tooltip>
 								{searchOpen || query ? (
 									<div
-										className={`flex h-7.5 w-52 items-center gap-1.5 border border-transparent ps-3 pe-1.5 text-ink-soft focus-within:border-focus focus-within:bg-block focus-within:ring-3 focus-within:ring-focus/16 dark:focus-within:ring-focus/24 ${PILL_SURFACE}`}
+										className={`flex h-7.5 w-52 items-center gap-1.5 border border-transparent ps-3 pe-1.5 text-ink-soft focus-within:border-focus focus-within:ring-3 focus-within:ring-focus/16 dark:focus-within:ring-focus/24 ${PILL_SURFACE}`}
 									>
 										<Icon icon={Search} size="sm" />
 										<input

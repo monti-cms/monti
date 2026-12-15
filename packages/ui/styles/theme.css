@@ -530,7 +530,7 @@
 /*
  * 반응 막: 누르거나 고르는 것에 `state-layer` 하나만 달면 마우스 올림 · 누름 · 열린 메뉴 · 키보드로 고른 항목을 모두 그린다.
  * 막은 바탕색 위에 덮여서 어떤 바탕에서도 보이고 원래 바탕이 남는다. 색은 글자색에서 나오므로 쓰는 쪽에서 고르지 않는다.
- * - 안에 놓인 것을 가리키면 그것만 반응한다. 버튼은 저절로 되고, 버튼이 아닌 칩 · 붙인 파일은 아래 목록에 적는다.
+ * - 안에 놓인 것을 가리키면 그것만 반응한다. 버튼은 저절로 되고, 버튼이 아닌 입력칸 안 태그는 아래 목록에 적는다.
  * - 글을 쓰는 칸은 올림만 있고 누름은 없다. 글을 쓰는 동안에는 막이 없다.
  * - 키보드 초점은 초점 고리가 맡는다. 고리가 없는 입력칸 안 버튼만 막으로 알린다.
  * - `transition-*`을 따로 쓰는 부품은 목록에 `--state-layer`를 넣는다. 빠뜨리면 막이 서서히가 아니라 바로 바뀐다. 안 쓰면 아래 기본 전이가 선다.
@@ -567,11 +567,7 @@
 				[data-highlighted],
 				[aria-haspopup][aria-expanded="true"],
 				[data-slot="input-group-button"]:focus-visible
-			):not(
-				:has(:is(.state-layer, [data-slot="chip"], [data-slot="combobox-chip"], [data-slot="attachment"]):hover),
-				:read-write:focus,
-				:has(:read-write:focus)
-			)
+			):not(:has(:is(.state-layer, [data-slot="combobox-chip"]):hover), :read-write:focus, :has(:read-write:focus))
 		) {
 		--state-layer: var(--monti-layer-hover);
 	}

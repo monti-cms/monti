@@ -166,8 +166,8 @@ export function EntryTableRow({
 											}}
 											className={
 												isUntitled || isFallback
-													? "inline-flex min-h-6 min-w-6 max-w-full items-center rounded-mark font-normal text-ink-soft no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
-													: "inline-flex min-h-6 min-w-6 max-w-full items-center rounded-mark font-semibold text-ink no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+													? "inline-flex min-h-6 min-w-6 max-w-full items-center rounded-mark font-normal text-ink-soft no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+													: "inline-flex min-h-6 min-w-6 max-w-full items-center rounded-mark font-semibold text-ink no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
 											}
 										>
 											<span className="truncate" title={displayTitle}>

@@ -4,7 +4,7 @@
 
 모든 공개 부품은 `className`과 `style`을 받지 않는다. 모양은 `variant` · `size` 같은 prop으로만 고른다.
 
-이 문서의 px 값은 Tailwind 간격 단계(1 = 4px)를 옮긴 것이다. "안쪽 여백"은 padding, "사이"는 gap이다. 모서리 이름(`control`, `rounded-around-N`)은 [design.md의 모서리](design.md#모서리)를 따른다. 꺼진 부품은 어디서나 40% 흐려진다. 키보드 초점은 버튼과 컨트롤이 `focusRing`(1px `focus` 외곽선 + 3px 옅은 헤일로)으로, 입력칸이 `fieldFocus`(1px `focus` 테두리 + 흰 판 바탕 + 같은 헤일로)로 그린다.
+이 문서의 px 값은 Tailwind 간격 단계(1 = 4px)를 옮긴 것이다. "안쪽 여백"은 padding, "사이"는 gap이다. 모서리 이름(`control`, `rounded-around-N`)은 [design.md의 모서리](design.md#모서리)를 따른다. 꺼진 부품은 어디서나 40% 흐려진다. 키보드 초점은 버튼과 컨트롤이 `focusRing`(1px `focus` 외곽선 + 3px 옅은 헤일로)으로, 입력칸이 `fieldFocus`(1px `focus` 테두리 + 같은 헤일로, 면은 쉴 때 색 그대로)로 그린다.
 
 ---
 
@@ -21,7 +21,7 @@ shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품이다.
 - `size`는 `xs` 24px(`caption`), `sm` 28px(`label`), `md` 32px(`control`, 기본)이다. 모서리는 모두 `control`이다.
 - `iconOnly`는 높이와 같은 정사각형 버튼이고, 이름은 `aria-label`로 준다. `secondary` 아이콘 버튼은 흐린 아이콘으로 선다.
 - `loading`이면 앞에 14px 회전 표시가 서고 `aria-busy`로 눌리지 않는다. 흐리게 하지는 않는다.
-- 좌우 안쪽 여백은 글자 쪽이 xs 8 · sm 10 · md 12px이고 아이콘 쪽은 2px 좁다(`px-label-N`). 누르는 동안 98%로 줄어든다(메뉴를 여는 버튼은 빼고).
+- 좌우 안쪽 여백은 글자 쪽이 xs 8 · sm 10 · md 12px이고 아이콘 쪽은 2px 좁다(`px-label-N`).
 
 ### Checkbox
 
@@ -82,7 +82,7 @@ AI가 제안한 값의 표시다. Monti가 손끝으로 그은 한 고리를 24�
 
 - 고른 값은 입력칸 안에 태그로 쌓인다. 같은 입력칸에서 바로 쳐서 목록을 거르고, `onCreateOption`이 있으면 목록에 없는 값을 새로 만든다. 펼친 목록의 항목은 16px 체크 상자가 달린 34px 줄이다.
 - 태그가 한 줄이면 입력칸 높이는 다른 입력칸과 같은 32 · 28px다. 입력칸 가장자리와 태그 사이, 태그끼리 사이는 1px 테두리 + 안쪽 여백으로 같게 맞춘다(md 1 + 5 = 6px, sm 1 + 3 = 4px).
-- 태그는 흰 판 색(`block`)이고, 모서리는 `rounded-inside-1.5`(sm은 `rounded-inside-1`)라 입력칸 모서리와 중심이 같다.
+- 태그는 흰 판 색(`block`)이고, 모서리는 `rounded-inside-1.5`(sm은 `rounded-inside-1`)라 입력칸 모서리와 중심이 같다. 칸은 글을 쓰는 동안에도 제 면을 지키므로 태그가 묻히지 않는다.
 - 오류는 `fieldGroupInvalid`로 입력칸 전체가 오류 모양이 되고 치는 글자가 빨개진다. 태그는 제 색을 지킨다. 꺼지면 태그의 지우기 버튼이 사라진다.
 
 ### Popover · PopoverItem

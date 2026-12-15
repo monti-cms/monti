@@ -39,7 +39,7 @@ export function SearchInput({
 			data-size={size}
 			data-shape={shape}
 			className={cn(
-				"flex w-full min-w-0 items-center gap-2 border border-transparent bg-fill text-ink-soft transition-colors has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:border-focus has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:bg-block has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:ring-3 has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:ring-focus/16 dark:has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:ring-focus/24",
+				"flex w-full min-w-0 items-center gap-2 border border-transparent bg-fill text-ink-soft has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:border-focus has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:ring-3 has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:ring-focus/16 dark:has-[[data-slot=input-group-button]:focus-visible,[data-slot=input-group-control]:focus-visible]:ring-focus/24",
 				"state-layer",
 				size === "sm" && "h-7 rounded-control ps-2.5 pe-1.5 has-[button]:pe-0.25",
 				size === "md" && "h-8 rounded-control ps-3 pe-1.5 has-[button]:pe-0.75",

@@ -8,7 +8,7 @@ import { Icon } from "../foundation.ts";
 
 /** 바깥 고리가 서는 때: 글 칸이나 보내기 · 멈추기 버튼에 키보드 초점이 있을 때. */
 const GROUP_RING =
-	"has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:border-focus has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:bg-block has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:ring-3 has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:ring-focus/16 dark:has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:ring-focus/24";
+	"has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:border-focus has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:ring-3 has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:ring-focus/16 dark:has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:ring-focus/24";
 
 /** 칸 안의 둥근 버튼. 고리 대신 바탕으로 초점을 알린다. */
 const GROUP_BUTTON =
