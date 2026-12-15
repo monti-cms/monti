@@ -50,6 +50,7 @@ export type {
 	MediaTable,
 	MediaUsesTable,
 	Migration,
+	MigrationDb,
 	SessionTable,
 	TemplatesTable,
 } from "./db/types";

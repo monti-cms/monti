@@ -35,13 +35,13 @@ export interface BlockDefinition {
 	/** The child block types allowed; any registered type when left out. */
 	children?: readonly string[];
 	/** The schema of the block's `attrs`. */
-	attrs?: z.ZodTypeAny;
+	attrs?: z.ZodType;
 }
 
 export interface MarkDefinition {
 	type: string;
 	/** The schema of the mark's attributes: the mark without its `type`. */
-	attrs?: z.ZodTypeAny;
+	attrs?: z.ZodType;
 }
 
 /** One problem in a body: `path` points at the value, e.g. `blocks[1].children[0].id`. */

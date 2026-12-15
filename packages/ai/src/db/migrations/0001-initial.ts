@@ -1,10 +1,10 @@
-import type { Migration } from "@monti-cms/core";
-import { type Kysely, sql } from "kysely";
+import type { Migration, MigrationDb } from "@monti-cms/core";
+import { sql } from "kysely";
 
 // ai.md 3절 그대로다. `search_path`는 건드리지 않고 모든 이름을 `ai` 스키마로 한정한다.
 
 /** 기본 키·모델 1쌍. 가리키던 API 키가 지워지면 `key_id`가 비워진다. */
-async function createSettings(db: Kysely<unknown>): Promise<void> {
+async function createSettings(db: MigrationDb): Promise<void> {
 	await db.schema
 		.withSchema("ai")
 		.createTable("settings")
@@ -17,7 +17,7 @@ async function createSettings(db: Kysely<unknown>): Promise<void> {
 	await sql`insert into ai.settings default values`.execute(db);
 }
 
-async function createConversations(db: Kysely<unknown>): Promise<void> {
+async function createConversations(db: MigrationDb): Promise<void> {
 	await db.schema
 		.withSchema("ai")
 		.createTable("conversations")
@@ -29,7 +29,7 @@ async function createConversations(db: Kysely<unknown>): Promise<void> {
 }
 
 /** 대화를 지우면 그 메시지도 함께 지워진다. 같은 대화 안에서 `position`은 겹칠 수 없다. */
-async function createMessages(db: Kysely<unknown>): Promise<void> {
+async function createMessages(db: MigrationDb): Promise<void> {
 	await db.schema
 		.withSchema("ai")
 		.createTable("messages")
@@ -46,7 +46,7 @@ async function createMessages(db: Kysely<unknown>): Promise<void> {
 }
 
 /** `ai` 스키마와 고정 테이블 3개를 참조되는 테이블부터 만든다. */
-async function createAiTables(db: Kysely<unknown>): Promise<void> {
+async function createAiTables(db: MigrationDb): Promise<void> {
 	await db.schema.createSchema("ai").execute();
 	await createSettings(db);
 	await createConversations(db);

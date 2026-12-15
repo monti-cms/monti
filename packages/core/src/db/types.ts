@@ -1,4 +1,11 @@
-import type { ColumnType, JSONColumnType, Kysely } from "kysely";
+import type {
+	ColumnType,
+	DatabaseIntrospector,
+	JSONColumnType,
+	Kysely,
+	QueryExecutorProvider,
+	SchemaModule,
+} from "kysely";
 import type { Doc } from "../rich-text/types";
 
 /** `timestamptz` 열: `Date`로 읽고 `Date`나 ISO 문자열로 쓴다. */
@@ -103,10 +110,20 @@ export interface Database {
 }
 
 /**
+ * 마이그레이션 단계가 받는 DB 연결. 트랜잭션 안에서 실행되며, 특정 시점의 테이블 타입에 묶이지 않고
+ * 스키마 변경(`schema`), 조회(`introspection`), raw SQL 실행(`sql`·`executeQuery`)만 허용한다.
+ */
+export interface MigrationDb extends QueryExecutorProvider {
+	readonly schema: SchemaModule;
+	readonly introspection: DatabaseIntrospector;
+	executeQuery: Kysely<unknown>["executeQuery"];
+}
+
+/**
  * DB 변경 한 단계. core와 플러그인은 각자 배열로 나열하고, 배열 순서대로 한 번씩 실행된다.
- * `db`는 타입이 없다: 한 단계는 지금이 아니라 그 단계를 쓴 시점의 테이블을 다룬다.
+ * `db`는 특정 시점의 테이블 타입에 묶이지 않는다: 한 단계는 지금이 아니라 그 단계를 쓴 시점의 테이블을 다룬다.
  */
 export interface Migration {
 	name: string;
-	up: (db: Kysely<any>) => Promise<void>;
+	up: (db: MigrationDb) => Promise<void>;
 }

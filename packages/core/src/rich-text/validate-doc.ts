@@ -48,7 +48,7 @@ const BUILT_IN_MARKS: readonly MarkDefinition[] = [
 const MAX_DEPTH = 32;
 
 /** 모든 블록이 가질 수 있는 예약 속성. 블록 정의와 상관없이 검사한다. */
-const RESERVED_ATTRS: Record<string, z.ZodTypeAny> = { mediaId: z.uuid(), mediaIds: z.array(z.uuid()) };
+const RESERVED_ATTRS: Record<string, z.ZodType> = { mediaId: z.uuid(), mediaIds: z.array(z.uuid()) };
 
 /** 블록이 각 키를 가지려면 필요한 `holds`. */
 const HELD_BY: Record<"content" | "children", BlockHolds> = { content: "text", children: "blocks" };
@@ -131,7 +131,7 @@ function blockDefinition(check: Check, type: unknown, path: string): BlockDefini
 	return definition;
 }
 
-function checkAttrs(check: Check, attrs: unknown, schema: z.ZodTypeAny | undefined, path: string): void {
+function checkAttrs(check: Check, attrs: unknown, schema: z.ZodType | undefined, path: string): void {
 	if (attrs !== undefined && !isRecord(attrs)) {
 		report(check, path, "attrs는 객체여야 합니다.");
 		return;
@@ -209,7 +209,7 @@ function checkMark(check: Check, mark: unknown, path: string): void {
 	else if (definition.attrs) checkSchema(check, definition.attrs, attrs, path);
 }
 
-function checkSchema(check: Check, schema: z.ZodTypeAny, value: unknown, path: string): void {
+function checkSchema(check: Check, schema: z.ZodType, value: unknown, path: string): void {
 	const result = schema.safeParse(value);
 	if (!result.success) report(check, path, result.error.issues.map((issue) => issue.message).join("; "));
 }

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { type Kysely, sql } from "kysely";
+import { sql } from "kysely";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import {
 	columnsOf,
@@ -11,7 +11,7 @@ import {
 import { codeOf, overlap } from "../__test__/race";
 import { migrate } from "./migrate";
 import { initial } from "./migrations/0001-initial";
-import type { Migration } from "./types";
+import type { Migration, MigrationDb } from "./types";
 
 let testDb: TestDatabase;
 
@@ -33,7 +33,7 @@ function logged(name: string, log: string[]): Migration {
 
 /** 받은 DB에 `table`을 만들고 `log`에 자기 이름을 적는 마이그레이션. */
 function creating(name: string, table: string, log: string[]): Migration {
-	async function up(db: Kysely<unknown>): Promise<void> {
+	async function up(db: MigrationDb): Promise<void> {
 		log.push(name);
 		await db.schema.createTable(table).addColumn("id", "integer").execute();
 	}
@@ -42,7 +42,7 @@ function creating(name: string, table: string, log: string[]): Migration {
 
 /** `second_table`을 만든 뒤 오류로 실패하는 마이그레이션. */
 function failingAfterCreate(name: string): Migration {
-	async function up(db: Kysely<unknown>): Promise<void> {
+	async function up(db: MigrationDb): Promise<void> {
 		await db.schema.createTable("second_table").addColumn("id", "integer").execute();
 		throw new Error("두 번째 마이그레이션이 실패한다");
 	}
@@ -162,7 +162,7 @@ it("DB-SCH-1 첫 마이그레이션이 8개 고정 도메인 테이블을 만든
 
 /** 실행될 때마다 `counts`에 자기 이름의 횟수를 하나 올리고 `table`을 만드는 마이그레이션. */
 function counting(name: string, table: string, counts: Map<string, number>): Migration {
-	async function up(db: Kysely<unknown>): Promise<void> {
+	async function up(db: MigrationDb): Promise<void> {
 		counts.set(name, (counts.get(name) ?? 0) + 1);
 		await db.schema.createTable(table).addColumn("id", "integer").execute();
 	}
@@ -177,7 +177,7 @@ it("DB-MIG-5 같은 DB에 마이그레이션을 동시에 두 번 실행해도 �
 	const runs = await overlap(
 		testDb.db,
 		(hold) => {
-			async function up(db: Kysely<unknown>): Promise<void> {
+			async function up(db: MigrationDb): Promise<void> {
 				await hold();
 				await first.up(db);
 			}
