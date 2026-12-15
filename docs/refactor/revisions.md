@@ -180,8 +180,7 @@ erDiagram
 
 - **`trash.move`는 이력을 유지한다**: 휴지통에 버린 글은 `trash.restore`로 복원할 수 있으므로 이력을 지우지 않는다.
 - **`schema.update`에서 `locales` 제거 시 이력을 유지한다**: 코어가 `<collection>_data`의 기존 언어 행을 삭제하지 않으므로 이력도 지우지 않는다.
-- **`trash.delete`에서 `media`만 삭제한 경우**: 글·폴더 삭제가 없으므로 정리를 건너뛴다.
-- 그 외 `trash.delete`(직접 `entry` 삭제 또는 `folder` 삭제)와 `schema.update`는 **단일 멱등 정리 루틴**을 실행한다:
+- `trash.delete`와 `schema.update`는 **단일 멱등 정리 루틴**을 실행한다:
   1. `monti.schema.get()`으로 현재 활성 컬렉션 집합(`activeCollections`)을 읽고, `revisions.revisions`에 남아 있는 고유 `collection` 목록을 조회한다.
   2. 각 `collection`마다 짧은 독립 트랜잭션으로 정리한다:
      - `!activeCollections.has(collection)`이면 `DELETE FROM revisions.revisions WHERE collection = $1`로 삭제된 컬렉션의 이력을 전부 제거한다.

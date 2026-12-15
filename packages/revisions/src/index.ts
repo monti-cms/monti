@@ -1,2 +1,3 @@
-// `@monti-cms/revisions` 공개 출구 (1단계 AC 승인 후 구현 예정).
-export {};
+// 공개 출구: `@monti-cms/revisions` 발행 이력 플러그인.
+export { revisions } from "./plugin";
+export type { RevisionsPluginOptions } from "./types";
