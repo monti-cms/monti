@@ -227,6 +227,17 @@
 
 </details>
 
+<details>
+<summary><strong><code>RND-BLK-12</code></strong> 표 블록에 유효한 열 폭 비율이 있으면 <code>colgroup</code>으로 너비를 지정하고 비정상 값은 무시한다</summary>
+
+- **전제**: `attrs.colWidths`가 `[30, 70]`인 2열 표와 `colWidths`가 비정상(`[-10, 110]`, `[50]`, `[NaN, 50]`)인 세 표가 담긴 문서가 있다
+- **행동**: `<MontiDoc doc={doc} />`를 렌더링한다
+- **결과**:
+  - `RND-BLK-12.1` 첫 번째 표는 `<table>` 안에 `<colgroup><col style="width:30%"/><col style="width:70%"/></colgroup>`을 출력한다
+  - `RND-BLK-12.2` 비정상 `colWidths`를 가진 세 표는 `<colgroup>` 없이 `<table>`만 안전하게 출력한다
+
+</details>
+
 ---
 
 ## 3. 이미지 · 파일 미디어 연결
@@ -330,6 +341,18 @@
 - **행동**: `<MontiDoc doc={doc} media={inheritedMedia} />`를 렌더링한다
 - **결과**:
   - `RND-MED-9.1` 상속된 미디어를 무시해 `src` 속성 없는 `<img>`가 출력되고 상속된 URL이 포함되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>RND-MED-10</code></strong> 이미지 블록의 장식 여부, 정렬, 너비 비율을 시맨틱 속성과 스타일로 반영한다</summary>
+
+- **전제**: `decorative: true`와 `alt: "무시할 설명"`이 함께 들어 있는 이미지, `align: "right"`와 `widthPercent: 60`이 들어 있는 이미지, 그리고 비정상 값(`align: "diagonal"`, `widthPercent: 150`)이 들어 있는 이미지 문서가 있다
+- **행동**: `<MontiDoc doc={doc} media={mediaList} />`를 렌더링한다
+- **결과**:
+  - `RND-MED-10.1` `decorative: true` 이미지는 `<img alt="" />`로 출력된다
+  - `RND-MED-10.2` 유효한 `align`과 `widthPercent`는 `<figure data-align="right" style="width:60%">`로 출력된다
+  - `RND-MED-10.3` 허용되지 않은 `align`과 `1..100` 범위를 벗어난 `widthPercent`는 속성과 스타일을 생략하고 안전하게 출력된다
 
 </details>
 
