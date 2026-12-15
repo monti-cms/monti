@@ -166,7 +166,7 @@ erDiagram
 
 1. `monti.transaction(async (_tx, trx) => ...)` 안에서 `(entry_id, locale)` 트랜잭션 자문 잠금(`pg_advisory_xact_lock(hashtextextended('monti:revisions:' || entry_id || ':' || locale, 0))`)을 잡는다.
 2. `${sql.table(`${collection}_data`)}`에서 `entry_id = $1 AND locale = $2 AND status = 'draft'` 행에 `FOR KEY SHARE`를 걸어 조회한다.
-   - 행이 없거나(이미 `entries.removeLocale`·`trash.delete`로 영구 삭제됨) 테이블이 사라져 PostgreSQL `42P01`(`undefined_table`)이 나면(트랜잭션 밖에서 잡아 무시) 이력을 삽입하지 않고 건너뛴다. 이로써 프로세스 간 발행↔삭제 경합으로 인한 고아 이력을 방지한다.
+   - 행이 없거나(이미 `entries.removeLocale`·`trash.delete`로 영구 삭제됨) **컬렉션 테이블**(`${collection}_data`) 자체가 사라져 PostgreSQL `42P01`(`undefined_table`)이 나면(트랜잭션 밖에서 컬렉션 테이블 조회 단계의 `42P01`만 잡아 무시) 이력을 삽입하지 않고 건너뛴다. 이로써 프로세스 간 발행↔삭제 경합으로 인한 고아 이력을 방지한다. 반대로 `revisions.revisions` 테이블 자체가 없는 경우의 `42P01`은 무시하지 않고 `onError`로 전달한다.
    - `trash.move`는 `<collection>_data` 행을 지우지 않으므로 발행 직후 휴지통으로 옮겨진 글의 정당한 발행 이력은 그대로 기록된다.
 3. 행이 살아 있으면 같은 트랜잭션 안에서 `COALESCE(MAX(version), 0) + 1`로 다음 버전을 정하고 `revisions.revisions`에 스냅샷을 삽입한다(`body`는 `entry.body === undefined ? null : entry.body`).
 4. `options.maxPerLocale`가 설정되어 있으면 같은 `(entry_id, locale)`에서 `version DESC` 기준 최신 `maxPerLocale`개만 남기고 나머지 오래된 이력을 같은 트랜잭션 안에서 삭제한다.
@@ -191,7 +191,7 @@ erDiagram
        WHERE r.collection = $1
          AND NOT EXISTS (SELECT 1 FROM <collection> e WHERE e.id = r.entry_id)
        ```
-     - 실행 도중 컬렉션 테이블이 동시 삭제되어 PostgreSQL `42P01`(`undefined_table`)이 발생하면 `monti.transaction` 바깥에서 잡아 무시하고 다음 컬렉션으로 넘어간다.
+     - 실행 도중 **컬렉션 테이블**(`<collection>`)이 동시 삭제되어 PostgreSQL `42P01`(`undefined_table`)이 발생하면 `monti.transaction` 바깥에서 잡아 무시하고 다음 컬렉션으로 넘어간다(`revisions.revisions` 테이블 누락 오류는 무시하지 않고 `onError`로 전달한다).
 
 ## 5. Operation 4종
 
