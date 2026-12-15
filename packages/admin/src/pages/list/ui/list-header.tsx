@@ -85,9 +85,7 @@ export function ListHeader({
 								trigger={
 									<Button variant="secondary" size="md" aria-label={m.list.localeLabel}>
 										<span>{localeName(selectedLocale, selectedLocale)}</span>
-										<span className="text-ink-soft">
-											<Icon icon={ChevronDown} size="sm" />
-										</span>
+										<Icon icon={ChevronDown} size="sm" soft />
 									</Button>
 								}
 							>

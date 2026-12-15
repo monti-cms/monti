@@ -222,7 +222,7 @@ export function ThinkingIndicator({ label }: ThinkingIndicatorProps) {
 	return (
 		<output
 			data-slot="thinking-indicator"
-			className={`inline-flex w-fit min-w-0 max-w-full items-center gap-2 rounded-control bg-fill py-1 ps-1.5 font-sans text-ink text-type-caption ${label ? "pe-3" : "pe-1.5"}`}
+			className={`inline-flex w-fit min-w-0 max-w-full items-center gap-2 rounded-control bg-fill py-1 ps-2 font-sans text-ink text-type-caption ${label ? "pe-2.5" : "pe-2"}`}
 		>
 			<span
 				aria-hidden="true"

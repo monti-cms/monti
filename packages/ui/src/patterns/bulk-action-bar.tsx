@@ -17,7 +17,7 @@ export interface BulkActionBarProps {
 }
 
 /**
- * 목록에서 고른 항목들에 한꺼번에 할 일을 모은 뒤집힌 떠 있는 막대(shadow-float). 모서리는 안쪽 버튼 + 여백 1.5.
+ * 목록에서 고른 항목들에 한꺼번에 할 일을 모은 뒤집힌 떠 있는 막대(shadow-float). 모서리는 안쪽 버튼 + 여백 2.
  * 반대 테마의 한 조각(`data-monti-inverse`)이라 바탕 · 글자 · 안쪽 버튼 색이 모두 반대 테마의 값으로 선다.
  */
 export function BulkActionBar({
@@ -35,7 +35,7 @@ export function BulkActionBar({
 			role="toolbar"
 			aria-label={label}
 			data-monti-inverse=""
-			className="inline-flex h-11 items-center gap-1 rounded-around-1.5 ps-4 pe-1.5 font-sans font-semibold text-type-control shadow-float"
+			className="inline-flex h-11 items-center gap-1 rounded-around-2 ps-4 pe-2 font-sans font-semibold text-type-control shadow-float"
 		>
 			<span className="inline-flex items-center gap-1 pe-1 tabular-nums">
 				{selectedLabel ?? `${count}개 선택`}

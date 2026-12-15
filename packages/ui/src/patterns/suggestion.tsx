@@ -128,9 +128,8 @@ export function SuggestionCard({
 						initialFocus={false}
 						className="data-open:fade-in-0 data-closed:fade-out-0 flex max-h-(--available-height) w-104 flex-col gap-2 rounded-around-3 bg-frame px-3 pt-2 pb-3 font-sans text-ink shadow-float outline-hidden duration-100 data-closed:animate-out data-open:animate-in"
 					>
-						{/* 눈에 보이는 끝은 승인 상자(ToolApprovalCard)처럼 모두 판 끝에서 12px: 눈은 위 · 왼쪽 12px(머리 줄 28px 안에 20px 눈이라 판 위 여백 8px),
-						    글 · 입력칸 · 버튼은 12px, 끝이 가는 › 화살표만 약 15px(머리 줄을 오른쪽으로 9px 내어 버튼 여백 6px + 그림 안 빈 곳 6px). */}
-						<header className="-me-2.25 flex h-7 flex-none items-center gap-2">
+						{/* 눈 · 글 · 입력칸 · 버튼은 판 끝에서 12px이고, 모서리의 › 버튼은 상자가 위 · 오른쪽 모두 8px에 선다(12 − 4px). */}
+						<header className="-me-1 flex h-7 flex-none items-center gap-2">
 							<MontiEyes size="sm" />
 							<PopoverPrimitive.Title className="m-0 min-w-0 flex-1 truncate font-normal text-ink-soft text-type-label">
 								{label}

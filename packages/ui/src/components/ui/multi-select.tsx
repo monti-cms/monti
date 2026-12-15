@@ -136,7 +136,7 @@ export function MultiSelect({
 						<ComboboxPrimitive.Chip
 							key={id}
 							data-slot="combobox-chip"
-							className={`inline-flex min-h-5 max-w-full items-center gap-1 bg-block ps-2 pe-0.5 text-ink text-type-label ${chipCorner}`}
+							className={`inline-flex min-h-5 max-w-full items-center bg-block px-label-2 text-ink text-type-label ${chipCorner}`}
 						>
 							<span className="min-w-0 truncate">{label}</span>
 							{disabled ? null : (
@@ -144,7 +144,7 @@ export function MultiSelect({
 									data-slot="combobox-chip-remove"
 									aria-label={removeLabel ? removeLabel(label) : label}
 									className={cn(
-										"inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-mark text-ink-soft hover:bg-fill hover:text-ink",
+										"-ms-1 -me-1.5 inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-mark text-ink-soft hover:bg-fill hover:text-ink",
 										focusRing,
 									)}
 								>

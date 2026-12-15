@@ -26,6 +26,7 @@ export const cn = createCn({
 		},
 		classGroups: {
 			rounded: [{ rounded: [{ around: [validators.isNumber], inside: [validators.isNumber] }] }],
+			px: [{ px: [{ label: [validators.isNumber] }] }],
 		},
 	},
 });

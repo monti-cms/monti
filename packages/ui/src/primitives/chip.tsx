@@ -20,13 +20,9 @@ export function Chip({ children, icon, onRemove, removeLabel = "지우기" }: Ch
 	return (
 		<span
 			data-slot="chip"
-			className="inline-flex min-h-7 max-w-full items-center gap-1 rounded-control bg-fill ps-2.5 pe-1.5 text-ink text-type-label"
+			className="inline-flex min-h-7 max-w-full items-center rounded-control bg-fill px-label-2.5 text-ink text-type-label"
 		>
-			{icon ? (
-				<span aria-hidden="true" className="me-0.5 flex shrink-0">
-					<Icon icon={icon} size="sm" />
-				</span>
-			) : null}
+			{icon ? <Icon icon={icon} size="sm" /> : null}
 			<span data-slot="chip-label" className="min-w-0 break-words">
 				{children}
 			</span>
@@ -36,7 +32,7 @@ export function Chip({ children, icon, onRemove, removeLabel = "지우기" }: Ch
 					data-slot="chip-remove"
 					aria-label={removeLabel}
 					onClick={onRemove}
-					className={`relative inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-mark text-ink-soft after:absolute after:-inset-1.5 hover:bg-fill-hover hover:text-ink ${focusRing}`}
+					className={`relative -mx-1 inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-mark text-ink-soft after:absolute after:-inset-1.5 hover:bg-fill-hover hover:text-ink ${focusRing}`}
 				>
 					<Icon icon={X} size="sm" />
 				</button>

@@ -20,7 +20,7 @@ shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품이다.
 - `size`는 `xs` 24px(`caption`), `sm` 28px(`label`), `md` 32px(`control`, 기본)이다. 모서리는 모두 `control`이다.
 - `iconOnly`는 높이와 같은 정사각형 버튼이고, 이름은 `aria-label`로 준다. `secondary` 아이콘 버튼은 흐린 아이콘으로 선다.
 - `loading`이면 앞에 14px 회전 표시가 서고 `aria-busy`로 눌리지 않는다. 흐리게 하지는 않는다.
-- 아이콘이 글자 앞이나 뒤에 있으면 그쪽 안쪽 여백을 줄여(xs 6 · sm 8 · md 10px) 보이는 균형을 맞춘다. 누르는 동안 98%로 줄어든다(메뉴를 여는 버튼은 빼고).
+- 좌우 안쪽 여백은 글자 쪽이 xs 8 · sm 10 · md 12px이고 아이콘 쪽은 2px 좁다(`px-label-N`). 누르는 동안 98%로 줄어든다(메뉴를 여는 버튼은 빼고).
 
 ### Checkbox
 
@@ -162,13 +162,13 @@ AI가 제안한 값의 표시다. Monti가 손끝으로 그은 한 고리를 24�
 
 값 하나를 담은 칩이다(보내기 칸에 붙인 것 등). 스토리: `chip.stories.tsx`.
 
-- 최소 높이 28px, `control` 모서리, `fill` 바탕이고 안쪽 여백은 앞 10 · 뒤 6px, 글자는 `label` 단계다. 테두리는 없다.
+- 최소 높이 28px, `control` 모서리, `fill` 바탕이고 안쪽 여백은 글자 쪽 10 · 아이콘 쪽 8 · 지우기 버튼 쪽 6px, 글자는 `label` 단계다. 테두리는 없다.
 - `icon`은 앞에 14px로 서서 무엇을 가리키는 칩인지 알린다. `onRemove`를 주면 끝에 16px 지우기 버튼(`rounded-mark`, 누르는 영역 6px 더 넓게)이 선다.
 - 글은 기본으로 줄을 바꿔 감싸고, 폭을 제한한 자리에서는 이름을 말줄임한다.
 
 ### Icon
 
-Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20px)로 그린다. 늘 장식(`aria-hidden`)이다. 스토리: `icon.stories.tsx`.
+Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20px)로 그린다. 늘 장식(`aria-hidden`)이다. `soft`면 옆 글자보다 흐린 `ink-soft`로 그린다. 스토리: `icon.stories.tsx`.
 
 ### LocaleBadge
 
@@ -180,7 +180,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 - `MontiMotion`의 `variant`는 `logo`(마스코트 전신)와 `eyes`(눈 배지)다. `state`는 MontiLogo · MontiEyes와 같은 이름이다. `result` · `done`은 한 번 재생한 뒤 `onComplete`를 부르고, 나머지는 되풀이한다. 불러오는 동안과 움직임 줄이기 설정에서는 같은 자리에 그 상태의 멈춘 그림이 선다.
 - 쓰는 곳: 상태 줄 버튼은 눈 배지, Monti 창의 빈 대화는 전신 `idle`, 빈 화면은 빈 목록 `empty` · 검색 결과 없음 `search` · 없는 글 `dizzy` · 불러오기 오류 `problem` · 준비 중 `puddle`이다.
-- `ThinkingIndicator`는 AI가 일하는 동안의 칩이다. `fill` 바탕, `control` 모서리에 28×19 움직이는 눈과 `caption` 글이 선다. 글이 없으면 화면 읽기 프로그램에만 `생각하는 중`이 읽힌다. 한 대화에 하나만 서고, 첫 일을 시작하면 같은 자리에서 그 일의 줄(TraceLine `running`)로 바뀐다.
+- `ThinkingIndicator`는 AI가 일하는 동안의 칩이다. `fill` 바탕, `control` 모서리, 안쪽 여백 앞 8 · 뒤 10px에 28×19 움직이는 눈과 `caption` 글이 선다. 글이 없으면 화면 읽기 프로그램에만 `생각하는 중`이 읽힌다. 한 대화에 하나만 서고, 첫 일을 시작하면 같은 자리에서 그 일의 줄(TraceLine `running`)로 바뀐다.
 
 ### SecretInput
 
@@ -252,7 +252,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 #### EditorTopbar
 
-편집 화면 맨 위 줄이다. 높이 52px, 흰 판 바탕, 선 없음, 좌우 안쪽 여백 16px다. 왼쪽에 돌아가기 버튼(`ChevronLeft` 32px 투명 아이콘 버튼, 이름 `글 목록`), 제목(`body` 600, 말줄임), `meta`(상태와 판)가 서고 오른쪽 끝에 `actions`가 8px 사이로 선다. 스토리: `editor-topbar.stories.tsx`.
+편집 화면 맨 위 줄이다. 높이 52px, 흰 판 바탕, 선 없음, 좌우 안쪽 여백은 32px 버튼의 위아래와 같은 10px다. 왼쪽에 돌아가기 버튼(`ChevronLeft` 32px 투명 아이콘 버튼, 이름 `글 목록`), 제목(`body` 600, 말줄임), `meta`(상태와 판)가 서고 오른쪽 끝에 `actions`가 8px 사이로 선다. 스토리: `editor-topbar.stories.tsx`.
 
 #### FloatingPanel
 
@@ -296,19 +296,19 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 한 줄짜리 알림 띠다. 스토리: `banner.stories.tsx`.
 
-- 최소 높이 48px, 모서리 `rounded-around-2`, 안쪽 여백 앞 14 · 뒤 10px이고, 글자는 `control` 단계 600, 앞에 16px 아이콘이 선다.
+- 최소 높이 48px, 모서리 `rounded-around-2`, 안쪽 여백은 아이콘 쪽 14 · 글자 쪽 16px(버튼이 있으면 뒤 10px), 사이 8px이고, 글자는 `control` 단계 600, 앞에 16px 아이콘이 선다.
 - `tone="info"`는 `fill` 바탕에 흐린 `Info` 아이콘이고 `role="status"`로 알린다. `tone="error"`는 `danger-soft` 바탕 + `danger-line` 테두리에 빨간 글자와 `CircleAlert` 아이콘이고 `role="alert"`로 알린다.
 
 #### BulkActionBar
 
 목록에서 고른 항목에 한꺼번에 할 일을 모은 막대다. 스토리: `bulk-action-bar.stories.tsx`.
 
-- 뒤집힌 판(`data-monti-inverse`)이고 높이 44px, 모서리 `rounded-around-1.5`, 안쪽 여백 앞 16 · 뒤 6px, 사이 4px, `control` 단계 600, `shadow-float`이다. 안의 버튼 색은 뒤집힌 판이 맞춘다.
+- 뒤집힌 판(`data-monti-inverse`)이고 높이 44px, 모서리 `rounded-around-2`, 안쪽 여백 앞 16 · 뒤 8px, 사이 4px, `control` 단계 600, `shadow-float`이다. 안의 버튼 색은 뒤집힌 판이 맞춘다.
 - 앞에 `N개 선택`과 선택 해제 `×`(24px)가 서고, 뒤에 할 일 버튼이 선다. 지우는 일은 맨 끝에 둔다. `count`가 0이면 숨는다. `role="toolbar"`다.
 
 #### Toast
 
-잠깐 떴다 사라지는 완료 알림(`저장했어요`)이다. 떠 있는 판이고 최소 높이 40px, 모서리 `rounded-around-2`, 좌우 안쪽 여백 16px(버튼이 있으면 뒤 8px), 사이 12px, `menu` 단계 500, `shadow-float`이며 `aria-live="polite"`로 알린다. 자리는 PageShell의 `toast`가 잡는다. 스토리: `toast.stories.tsx`.
+잠깐 떴다 사라지는 완료 알림(`저장했어요`)이다. 떠 있는 판이고 최소 높이 40px, 모서리 `rounded-around-1.5`, 좌우 안쪽 여백 16px(아이콘 쪽 14, 버튼이 있으면 뒤 6px), 아이콘과 글자 사이 8px, `menu` 단계 500, `shadow-float`이며 `aria-live="polite"`로 알린다. 자리는 PageShell의 `toast`가 잡는다. 스토리: `toast.stories.tsx`.
 
 #### Tooltip · TooltipProvider
 
@@ -327,7 +327,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 상태 줄 오른쪽 끝에서 Monti 창을 여닫는 버튼이다. 스토리: `monti-launcher.stories.tsx`.
 
-- 높이 32px, `control` 모서리, 좌우 안쪽 여백 8px, `label` 단계 600이다. 움직이는 눈(`state`), `Monti` 글자, 승인 대기 숫자 배지(`badgeCount`)가 나란히 선다. 배지는 16px `brand` 원에 `on-brand` `caption` 숫자이고, 99를 넘으면 `99+`다.
+- 높이 32px, `control` 모서리, 안쪽 여백 앞 8 · 뒤 10px, `label` 단계 600이다. 움직이는 눈(`state`), `Monti` 글자, 승인 대기 숫자 배지(`badgeCount`)가 나란히 선다. 배지는 16px `brand` 원에 `on-brand` `caption` 숫자이고, 99를 넘으면 `99+`다.
 - 가리키면 `hover` 바탕이 깔린다. 창이 열려 있으면(`active`) `selected` 바탕에 `aria-pressed`로 알린다.
 
 #### AiChatPanel
@@ -373,7 +373,7 @@ AI에게 보내는 칸과, 그 `+`로 여는 붙일 것 고르기다. 스토리:
 - 흰 판(`block`)이고 모서리는 `rounded-around-3`, 그림자는 없다.
 - 머리 줄(44px)에는 눈(답하기 전에만), 하는 일(`label` 500), 대상(600)이 서고, `onOpen`이 있으면 끝에 `보기 ↗`(24px 투명 버튼)가 서서 본문의 그 자리나 대상 글로 간다.
 - 바뀌는 내용은 `line-soft` 윗선 아래에 좌우 12 · 위아래 10px 안쪽 여백으로 선다. 버튼 줄(52px, `line-soft` 윗선)은 왼쪽에 흐린 `caption` 보조 문구, 오른쪽에 `거절`(투명)과 `승인`(`primary`, 28px)을 둔다. `danger`면 승인이 빨간 글자 버튼이 된다.
-- 보이는 끝은 상자 끝에서 12px다. 눈은 위 · 왼쪽 12px, 글과 채운 버튼도 12px에 선다. 끝이 가는 `보기` 화살표는 약 15px에 둔다. 글자만 있는 위험 버튼은 버튼 상자를 끝에서 6px에 두어 초점 고리가 상자 안에 남는다.
+- 눈과 글은 상자 끝에서 12px다. 모서리의 버튼은 버튼 상자로 재서 두 변까지 같다: `보기`는 위 · 오른쪽 10px, 버튼 줄 끝은 아래 · 오른쪽 12px, 답한 뒤 누르는 줄은 위 · 왼쪽 6px다.
 - 답한 뒤(`approved` · `rejected`)에는 한 줄로 접힌다(체크 또는 ×, `승인함` · `거절함`, 접기 화살표). 그 줄을 누르면 답한 내용을 다시 펼친다.
 - `ToolApprovalDiff`는 고친 뒤 글을 `body` 본 글자로 먼저 세우고, 고치기 전 글을 흐린 `label` 취소선으로 아래에 세운다.
 
@@ -384,7 +384,7 @@ AI에게 보내는 칸과, 그 `+`로 여는 붙일 것 고르기다. 스토리:
 - `SuggestedText`에서 지울 글은 흐린 취소선, 넣을 글은 밑줄 없는 `ai-text` 글자에 아주 옅은 빨강(`ai-soft`) 면을 깔고 서고, 끝에 `ai-text` 위첨자 번호(`label` 단계, 이름 `제안 N 보기`)가 붙는다. 넣을 글이 없으면 번호만 넣을 자리에 선다. 창이 이 제안을 보고 있으면(`active`) 넣을 글에 `selected` 바탕이 깔린다.
 - `SuggestionCard`는 번호 아래 10px에 뜨는 창이다. 틀 바탕(`data-monti-surface="frame"`), 모서리 `rounded-around-3`, `shadow-float`, 폭 416px, 좌우 안쪽 여백 12px다.
 - 머리 줄(28px)에는 눈, 하는 일(흐린 `label`), `‹ 1 / N ›`(28px 투명 아이콘 버튼)이 선다. 가운데에는 고친 까닭(`body`)이 서고, 바닥 줄에는 이어서 부탁하기 칸(32px, 흰 판 바탕), `버리기`(투명), `받기`(`primary`)가 선다. `busy`면 받기와 입력이 꺼진다.
-- Monti 카드의 12px 끝 규칙을 따르고, 끝이 가는 `›`만 약 15px에 둔다. Escape나 바깥 클릭으로 닫힌다.
+- 눈 · 글 · 입력칸 · 버튼은 판 끝에서 12px이고, 모서리의 `›` 버튼은 위 · 오른쪽 모두 8px다. Escape나 바깥 클릭으로 닫힌다.
 
 #### Trace · TraceLine · TraceIcon · TraceTitle · TraceCollapsible · TraceCollapsibleTrigger · TraceCollapsibleContent
 

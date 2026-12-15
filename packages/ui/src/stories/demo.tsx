@@ -194,7 +194,7 @@ export function DemoChatInput({ entry, streaming = false }: { entry?: string; st
 					onPick={() => {}}
 					onUpload={() => {}}
 					trigger={
-						<Button variant="quiet" size="sm" iconOnly aria-label="붙이기">
+						<Button variant="quiet" iconOnly aria-label="붙이기">
 							<Icon icon={Plus} />
 						</Button>
 					}

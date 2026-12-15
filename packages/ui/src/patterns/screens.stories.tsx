@@ -541,9 +541,7 @@ function ListScreen() {
 								<Menu
 									trigger={
 										<Button variant="secondary" aria-label="폴더 바로 이동">
-											<span className="text-ink-soft">
-												<Icon icon={Folder} size="sm" />
-											</span>
+											<Icon icon={Folder} size="sm" soft />
 											{DEMO_FOLDERS.find((folder) => folder.id === activeFolder)?.name ?? "폴더"}
 											<Icon icon={ChevronDown} size="sm" />
 										</Button>

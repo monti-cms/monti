@@ -32,7 +32,7 @@ export function InputGroupAddon({ className, ...props }: ComponentProps<"div">) 
 			data-slot="input-group-addon"
 			data-align="inline-end"
 			className={cn(
-				"order-last flex h-auto cursor-text select-none items-center justify-center gap-2 py-1.5 pr-2 text-ink-soft text-type-control has-[>button]:mr-[-0.3rem] [&>svg:not([class*='size-'])]:size-4",
+				"order-last flex h-auto cursor-text select-none items-center justify-center gap-2 py-1.5 pr-2 text-ink-soft text-type-control has-[>button]:pr-0.75 group-data-[size=sm]/input-group:has-[>button]:pr-0.25 [&>svg:not([class*='size-'])]:size-4",
 				className,
 			)}
 			onPointerDown={(event) => {

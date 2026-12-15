@@ -530,6 +530,20 @@
 	border-radius: max(0px, calc(var(--monti-corner-control) - --value(number) * var(--spacing)));
 }
 
+/*
+ * 글자와 아이콘이 한 줄에 서는 부품(버튼 · 칩 · 알림)의 좌우 여백. 값은 글자 쪽 여백(간격 단계)이다.
+ * 바로 아래 아이콘이 좌우로 2px씩 덜 차지해서, 아이콘이 앞 · 뒤 어디에 서도 그쪽 여백은 2px 좁고 글자와는 6px 떨어진다.
+ * 사이를 넓힐 때는 `/수`(간격 단계, 기본 2)를 쓴다. 예: `px-label-3`, 아이콘과 8px 떨어지는 알림은 `px-label-4/2.5`.
+ */
+@utility px-label-* {
+	padding-inline: calc(--value(number) * var(--spacing));
+	gap: calc(2 * var(--spacing));
+	gap: calc(--modifier(number) * var(--spacing));
+	& > svg {
+		margin-inline: calc(-0.5 * var(--spacing));
+	}
+}
+
 /* 시스템 전역 스크롤바: WebKit/Chromium은 라운딩을 피하는 6px 둥근 플로팅 썸, Firefox는 thin 폴백 */
 @layer base {
 	@supports not selector(::-webkit-scrollbar) {

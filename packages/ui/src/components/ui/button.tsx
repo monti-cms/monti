@@ -1,7 +1,7 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva } from "class-variance-authority";
 import { LoaderCircle } from "lucide-react";
-import { Children, type ComponentProps, isValidElement, type ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
 
 // shadcn/ui(base-nova) button. 곡선 모서리(control) · 남색 주요 버튼 · 빨간 브랜드 버튼(새 글 · 발행하기만) · 빨간 글자만 쓰는 위험 버튼.
@@ -13,7 +13,7 @@ export type ControlSize = "xs" | "sm" | "md";
 /** 버튼 모양. 입력칸 안 버튼처럼 ui 안의 다른 부품도 같은 모양을 쓴다. */
 export const buttonVariants = cva(
 	[
-		"group/button inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 border border-transparent font-semibold whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-150 ease-out outline-none select-none motion-reduce:transition-none",
+		"group/button inline-flex shrink-0 cursor-pointer items-center justify-center border border-transparent font-semibold whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-150 ease-out outline-none select-none motion-reduce:transition-none",
 		focusRing,
 		"active:not-aria-[haspopup]:scale-[0.98] motion-reduce:active:scale-100 disabled:pointer-events-none disabled:not-aria-busy:opacity-40 aria-busy:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 	],
@@ -28,9 +28,9 @@ export const buttonVariants = cva(
 				danger: "bg-transparent text-danger hover:bg-danger-soft aria-expanded:bg-danger-soft",
 			},
 			size: {
-				xs: "h-6 rounded-control px-2 text-type-caption",
-				sm: "h-7 rounded-control px-2.5 text-type-label",
-				md: "h-8 rounded-control px-3 text-type-control",
+				xs: "h-6 rounded-control px-label-2 text-type-caption",
+				sm: "h-7 rounded-control px-label-2.5 text-type-label",
+				md: "h-8 rounded-control px-label-3 text-type-control",
 			},
 			iconOnly: {
 				true: "px-0",
@@ -58,31 +58,6 @@ export interface ButtonProps
 	children?: ReactNode;
 }
 
-const OPTICAL_START: Record<ControlSize, string> = {
-	xs: "ps-1.5",
-	sm: "ps-2",
-	md: "ps-2.5",
-};
-
-const OPTICAL_END: Record<ControlSize, string> = {
-	xs: "pe-1.5",
-	sm: "pe-2",
-	md: "pe-2.5",
-};
-
-function isIconNode(node: ReactNode): boolean {
-	if (!isValidElement(node)) return false;
-	if (node.type === "svg") return true;
-	const props = node.props as { children?: ReactNode; icon?: unknown; "data-slot"?: string };
-	if (props["data-slot"] === "icon" || props["data-slot"] === "spinner") return true;
-	if (typeof node.type !== "string" && props.icon !== undefined && props.children === undefined) return true;
-	if (node.type === "span" && props.children !== undefined) {
-		const inner = Children.toArray(props.children);
-		return inner.length === 1 && isIconNode(inner[0]);
-	}
-	return false;
-}
-
 export function Button({
 	variant = "secondary",
 	size = "md",
@@ -93,10 +68,6 @@ export function Button({
 	disabled,
 	...props
 }: ButtonProps) {
-	const items = iconOnly ? [] : Children.toArray(children);
-	const hasLeadingIcon = !iconOnly && (loading || (items.length > 0 && isIconNode(items[0])));
-	const hasTrailingIcon = !iconOnly && items.length > 0 && isIconNode(items.at(-1));
-
 	return (
 		<ButtonPrimitive
 			data-slot="button"
@@ -106,11 +77,7 @@ export function Button({
 			aria-busy={loading || undefined}
 			type={type}
 			disabled={disabled || loading}
-			className={cn(
-				buttonVariants({ variant, size, iconOnly }),
-				hasLeadingIcon && OPTICAL_START[size],
-				hasTrailingIcon && OPTICAL_END[size],
-			)}
+			className={cn(buttonVariants({ variant, size, iconOnly }))}
 			{...props}
 		>
 			{loading ? (

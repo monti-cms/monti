@@ -82,7 +82,7 @@ export function ToolApprovalCard({
 					{open}
 				</div>
 				{body}
-				<Footer aside={aside} danger={danger}>
+				<Footer aside={aside}>
 					<Button variant="quiet" size="sm" onClick={onReject}>
 						{rejectLabel}
 					</Button>
@@ -102,9 +102,9 @@ export function ToolApprovalCard({
 			data-monti-surface="block"
 			className={CARD}
 		>
-			<div className={`flex h-11 items-center gap-1 ps-1 ${open ? END_WITH_OPEN : "pe-1"}`}>
+			<div className={`flex h-11 items-center gap-1 ps-1.5 ${open ? END_WITH_OPEN : "pe-1.5"}`}>
 				<Collapsible.Trigger
-					className={`group/trigger flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-control ps-2 pe-1 text-start hover:bg-hover ${focusRing}`}
+					className={`group/trigger flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-control px-1.5 text-start hover:bg-hover ${focusRing}`}
 				>
 					{head}
 					<span className="flex flex-none items-center gap-1 text-ink-soft text-type-caption">
@@ -129,13 +129,11 @@ export function ToolApprovalCard({
 }
 
 /**
- * 상자 안 글과 그림은 판 끝에서 12px 줄에 선다(떠 있는 판의 p-3과 같은 값): 머리 줄의 눈은 위 · 왼쪽 모두 12px,
- * 제목 · 바뀌는 내용 · 덧말은 왼쪽 12px, 접기 화살표 · 버튼 줄 끝은 오른쪽 12px(`보기` 화살표만 아래처럼 조금 더). 답한 뒤에도 같다.
- * 눈에 보이는 끝으로 잰다: 채운 승인 버튼은 상자 끝, 글자만 있는 버튼(위험한 일)은 글자 끝, 화살표는 그림 끝.
- * `보기` 화살표는 끝이 가는 점이라 같은 12px이면 더 붙어 보인다: 판 여백 4px + 버튼 끝 여백 6px + 그림 안 빈 곳(약 5px)으로 약 15px에 둔다.
- * 답한 뒤 줄은 누르는 칸을 판 끝에서 4px에 두고 칸 안 8px으로 글자를 12px에 둔다. 접기 화살표도 그림 안 빈 곳 4px로 12px에 온다.
+ * 상자 안 글과 그림은 판 끝에서 12px 줄에 선다(떠 있는 판의 p-3과 같은 값): 머리 줄의 눈 · 제목 · 바뀌는 내용 · 덧말.
+ * 모서리에 놓인 버튼은 버튼 상자로 잰다. 마우스를 올려 바탕이 드러났을 때 두 변까지의 거리가 같다:
+ * `보기`는 위 · 오른쪽 10px, 버튼 줄 끝은 아래 · 오른쪽 12px, 답한 뒤 누르는 줄은 위 · 왼쪽 6px(칸 안 6px으로 글자는 12px).
  */
-const END_WITH_OPEN = "pe-1";
+const END_WITH_OPEN = "pe-2.5";
 
 /** 흰 판 하나(모서리 = 버튼 모서리 + 12px). 안의 줄이 판 끝까지 닿도록 여백은 칸마다 따로 준다. 초점 고리가 잘리지 않게 넘침을 자르지 않는다. */
 const CARD = "flex flex-col rounded-around-3 bg-block text-ink";
@@ -162,16 +160,10 @@ function Head({
 	);
 }
 
-/**
- * 버튼 줄: 왼쪽에 덧말, 오른쪽 끝에 버튼. 채운 승인 버튼은 상자가 판 끝에서 12px(아래도 12px)에 서고,
- * 위험한 일의 버튼은 채운 면이 없어 글자가 끝이다: 상자를 판 끝에서 6px에 두어 초점 고리가 판 안에 남고, 글자는 위 `보기` 화살표와 같은 약 16px에 온다.
- */
-function Footer({ aside, danger, children }: { aside?: ReactNode; danger?: boolean; children?: ReactNode }) {
+/** 버튼 줄: 왼쪽에 덧말, 오른쪽 끝에 버튼. 끝 버튼의 상자는 채웠든 글자만 있든 판 끝에서 오른쪽 · 아래 모두 12px이다. */
+function Footer({ aside, children }: { aside?: ReactNode; children?: ReactNode }) {
 	return (
-		<div
-			data-slot="tool-approval-actions"
-			className={`flex h-13 items-center gap-1 border-line-soft border-t ps-3 ${danger ? "pe-1.5" : "pe-3"}`}
-		>
+		<div data-slot="tool-approval-actions" className="flex h-13 items-center gap-1 border-line-soft border-t px-3">
 			<div className="min-w-0 flex-1 truncate text-ink-soft text-type-caption">{aside}</div>
 			{children}
 		</div>
