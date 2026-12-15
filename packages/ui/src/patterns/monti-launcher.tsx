@@ -8,14 +8,14 @@ export interface MontiLauncherProps
 	state?: MontiEyesState;
 	/** 눈 옆 글자. */
 	label?: string;
-	/** 승인을 기다리는 요청 수. 1 이상이면 숫자 배지가 붙는다. */
+	/** 답을 기다리는 수: 남은 제안과 승인 요청을 더한 값. 1 이상이면 숫자 배지가 붙는다. */
 	badgeCount?: number;
 	/** 창이 열려 있으면 사이드바의 고른 항목과 같은 회색으로 서고 `aria-pressed`로 알린다. */
 	active?: boolean;
 	onClick?: () => void;
 }
 
-/** Monti 창을 여닫는 버튼. 상태 줄 오른쪽 끝에 움직이는 눈 · `Monti` · 승인 대기 배지가 나란히 선다. */
+/** Monti 창을 여닫는 버튼. 상태 줄 오른쪽 끝에 움직이는 눈 · `Monti` · 확인 대기 배지가 나란히 선다. */
 export function MontiLauncher({
 	state = "idle",
 	label = "Monti",
@@ -43,7 +43,7 @@ export function MontiLauncher({
 					className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 font-semibold text-on-brand text-type-caption tabular-nums leading-none"
 				>
 					{count > 99 ? "99+" : count}
-					<span className="sr-only">건 승인 대기</span>
+					<span className="sr-only">건 확인 대기</span>
 				</span>
 			)}
 		</button>

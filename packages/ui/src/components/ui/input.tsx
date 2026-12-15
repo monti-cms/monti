@@ -1,7 +1,8 @@
 import { Input as InputPrimitive } from "@base-ui/react/input";
 import { cva } from "class-variance-authority";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { cn, fieldFocus, fieldInvalid } from "../../lib/utils.ts";
+import { DiffFrame } from "./proposal.tsx";
 
 // shadcn/ui(base-nova) input. 테두리 대신 채운 면(fill)이고, 높이·모서리는 Button과 같은 단계를 쓴다.
 
@@ -29,8 +30,30 @@ export const inputVariants = cva(
 export interface InputProps extends Omit<ComponentProps<typeof InputPrimitive>, "className" | "style" | "size"> {
 	/** 컨트롤 높이 단계. Button과 같은 md(32px)가 기본이다. */
 	size?: FieldSize;
+	/**
+	 * Monti의 제안: 지금 값과 다른 곳(`DiffRemoved` · `DiffAdded`). 칸의 값은 제안한 값으로 준다.
+	 * 칸에 커서가 없는 동안 값 대신 이것이 보이고, 커서를 놓으면 제안한 값을 바로 고칠 수 있다.
+	 */
+	diff?: ReactNode;
 }
 
-export function Input({ size = "md", ...props }: InputProps) {
-	return <InputPrimitive data-slot="input" data-size={size} className={cn(inputVariants({ size }))} {...props} />;
+export function Input({ size = "md", diff, ...props }: InputProps) {
+	const proposed = diff !== undefined;
+	return (
+		<DiffFrame
+			className="relative"
+			diffClassName={cn(
+				"absolute inset-0 flex items-center text-ink",
+				size === "sm" ? "px-2.5 text-type-label" : "px-3 text-type-menu",
+			)}
+			diff={proposed ? <span className="min-w-0 truncate">{diff}</span> : undefined}
+		>
+			<InputPrimitive
+				data-slot="input"
+				data-size={size}
+				className={cn(inputVariants({ size }), proposed && "peer not-focus:text-transparent")}
+				{...props}
+			/>
+		</DiffFrame>
+	);
 }

@@ -98,11 +98,13 @@ export interface SelectProps {
 	size?: FieldSize;
 	disabled?: boolean;
 	invalid?: boolean;
+	/** Monti의 제안: 지금 값과 제안한 값(`DiffRemoved` · `DiffAdded`). 접힌 칸에 고른 이름 대신 보인다. 값은 제안한 값으로 준다. */
+	diff?: ReactNode;
 	"aria-label"?: string;
 }
 
 /** 목록에서 하나를 고른다. 접힌 쪽 끝에 Lucide 쐐기 아이콘이 선다. */
-export function Select({ options, placeholder, size = "md", invalid, onValueChange, ...rest }: SelectProps) {
+export function Select({ options, placeholder, size = "md", invalid, diff, onValueChange, ...rest }: SelectProps) {
 	const sheet = useSheetOverlay();
 	return (
 		<SelectPrimitive.Root
@@ -119,6 +121,7 @@ export function Select({ options, placeholder, size = "md", invalid, onValueChan
 			<SelectTrigger size={size} aria-invalid={invalid || undefined} aria-label={rest["aria-label"]}>
 				<SelectPrimitive.Value data-slot="select-value" className="block min-w-0 flex-1 truncate text-left">
 					{(selected: string | null) => {
+						if (diff !== undefined) return diff;
 						if (!selected) return <span className="text-ink-soft">{placeholder}</span>;
 						const found = options.find((option) => option.value === selected);
 						return found?.displayLabel ?? found?.label ?? selected;

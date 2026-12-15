@@ -69,7 +69,7 @@ function CardDemo() {
 	);
 }
 
-/** 제안 표시를 누르면 문단 아래에 뜨는 창: 눈 · 하는 일 · 차례, 고친 까닭, 이어서 부탁하기 · 버리기 · 받기. */
+/** 제안 표시를 누르면 문단 아래에 뜨는 창: 눈 · 하는 일 · 차례, 고친 까닭, 이어서 부탁하기 · 거절 · 수락. */
 export const Card: Story = {
 	name: "제안 창",
 	render: () => <CardDemo />,
@@ -78,7 +78,7 @@ export const Card: Story = {
 		await userEvent.type(box, "말투는 그대로{Enter}");
 		await expect(onFollowUp).toHaveBeenCalledWith("말투는 그대로");
 		await expect(box).toHaveValue("");
-		await userEvent.click(screen.getByRole("button", { name: "받기" }));
+		await userEvent.click(screen.getByRole("button", { name: "수락" }));
 		await expect(onAccept).toHaveBeenCalledOnce();
 	},
 };

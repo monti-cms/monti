@@ -2,24 +2,25 @@ import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
 import { CheckIcon, MinusIcon } from "lucide-react";
 import { type ComponentProps, type ReactNode, useId } from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
-import { AiMarked, describedBy } from "./ai-mark.tsx";
+import { describedBy } from "./ai-mark.tsx";
 import { ChoiceLabel } from "./choice-label.tsx";
+import { type Proposal, ProposedChoice } from "./proposal.tsx";
 
-// shadcn/ui(base-nova) checkbox. 16px 정사각(rounded-mark), 1.5px line-strong 테두리. 켜지면 primary(ink)로 찬다. AI가 제안한 값이면 이름 옆에 한 고리(AiMark)가 선다.
+// shadcn/ui(base-nova) checkbox. 16px 정사각(rounded-mark), 1.5px line-strong 테두리. 켜지면 primary(ink)로 찬다. 제안이 걸리면 제안한 상태가 빨갛게 선다.
 
 export interface CheckboxProps
 	extends Omit<ComponentProps<typeof CheckboxPrimitive.Root>, "className" | "style" | "children"> {
 	label?: ReactNode;
 	/** 팝오버·메뉴 행 안에서 라벨 클릭 영역을 행 전체로 넓힌다. */
 	fullWidth?: boolean;
-	/** AI가 제안한 값이면 이름 옆에 한 고리가 선다. */
-	ai?: boolean;
+	/** Monti의 제안이 걸려 있으면 상자가 빨갛게 서고, 이름 옆에 한 고리, 줄 끝에 `거절 | 수락`이 선다. 켜짐은 제안한 상태로 준다. */
+	proposal?: Proposal;
 }
 
-export function Checkbox({ label, fullWidth = false, ai, id, ...props }: CheckboxProps) {
+export function Checkbox({ label, fullWidth = false, proposal, id, ...props }: CheckboxProps) {
 	const fallbackId = useId();
 	const controlId = id ?? fallbackId;
-	const markId = ai ? `${controlId}-ai` : undefined;
+	const markId = proposal ? `${controlId}-ai` : undefined;
 	const box = (
 		<CheckboxPrimitive.Root
 			id={controlId}
@@ -30,6 +31,7 @@ export function Checkbox({ label, fullWidth = false, ai, id, ...props }: Checkbo
 				"aria-invalid:tone-danger aria-invalid:border-danger-line aria-invalid:not-data-checked:not-data-indeterminate:bg-danger-soft data-disabled:cursor-not-allowed data-checked:border-primary data-indeterminate:border-primary data-checked:bg-primary data-indeterminate:bg-primary",
 				// 라벨이 있으면 라벨 묶음이 통째로 흐려지므로 상자는 따로 흐리지 않는다.
 				!label && "data-disabled:opacity-40",
+				proposal && "tone-ai",
 			)}
 			{...props}
 			aria-describedby={describedBy(props["aria-describedby"], markId)}
@@ -44,7 +46,7 @@ export function Checkbox({ label, fullWidth = false, ai, id, ...props }: Checkbo
 		</CheckboxPrimitive.Root>
 	);
 	return (
-		<AiMarked markId={markId} fullWidth={fullWidth}>
+		<ProposedChoice markId={markId} name={label} proposal={proposal}>
 			{label ? (
 				<ChoiceLabel htmlFor={controlId} disabled={props.disabled} fullWidth={fullWidth}>
 					{box}
@@ -53,6 +55,6 @@ export function Checkbox({ label, fullWidth = false, ai, id, ...props }: Checkbo
 			) : (
 				box
 			)}
-		</AiMarked>
+		</ProposedChoice>
 	);
 }

@@ -1,22 +1,23 @@
 import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
 import { type ComponentProps, type ReactNode, useId } from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
-import { AiMarked, describedBy } from "./ai-mark.tsx";
+import { describedBy } from "./ai-mark.tsx";
 import { ChoiceLabel } from "./choice-label.tsx";
+import { type Proposal, ProposedChoice } from "./proposal.tsx";
 
-// shadcn/ui(base-nova) switch. 36×20 원형 트랙, 16px 손잡이, 안쪽 여백 2px. 켜지면 primary(ink) 트랙에 on-primary 손잡이. AI가 제안한 값이면 이름 옆에 한 고리(AiMark)가 선다.
+// shadcn/ui(base-nova) switch. 36×20 원형 트랙, 16px 손잡이, 안쪽 여백 2px. 켜지면 primary(ink) 트랙에 on-primary 손잡이. 제안이 걸리면 제안한 상태가 빨갛게 선다.
 
 export interface SwitchProps
 	extends Omit<ComponentProps<typeof SwitchPrimitive.Root>, "className" | "style" | "children"> {
 	label?: ReactNode;
-	/** AI가 제안한 값이면 이름 옆에 한 고리가 선다. */
-	ai?: boolean;
+	/** Monti의 제안이 걸려 있으면 트랙이 빨갛게 서고, 이름 옆에 한 고리, 줄 끝에 `거절 | 수락`이 선다. 켜짐은 제안한 상태로 준다. */
+	proposal?: Proposal;
 }
 
-export function Switch({ label, ai, id, ...props }: SwitchProps) {
+export function Switch({ label, proposal, id, ...props }: SwitchProps) {
 	const fallbackId = useId();
 	const controlId = id ?? fallbackId;
-	const markId = ai ? `${controlId}-ai` : undefined;
+	const markId = proposal ? `${controlId}-ai` : undefined;
 	const control = (
 		<SwitchPrimitive.Root
 			id={controlId}
@@ -26,6 +27,7 @@ export function Switch({ label, ai, id, ...props }: SwitchProps) {
 				focusRing,
 				"aria-invalid:tone-danger aria-invalid:border-danger-line data-disabled:cursor-not-allowed data-checked:bg-primary data-unchecked:bg-fill-hover aria-invalid:data-unchecked:bg-danger-soft",
 				!label && "data-disabled:opacity-40",
+				proposal && "tone-ai",
 			)}
 			{...props}
 			aria-describedby={describedBy(props["aria-describedby"], markId)}
@@ -37,7 +39,7 @@ export function Switch({ label, ai, id, ...props }: SwitchProps) {
 		</SwitchPrimitive.Root>
 	);
 	return (
-		<AiMarked markId={markId}>
+		<ProposedChoice markId={markId} name={label} proposal={proposal}>
 			{label ? (
 				<ChoiceLabel htmlFor={controlId} disabled={props.disabled}>
 					{control}
@@ -46,6 +48,6 @@ export function Switch({ label, ai, id, ...props }: SwitchProps) {
 			) : (
 				control
 			)}
-		</AiMarked>
+		</ProposedChoice>
 	);
 }

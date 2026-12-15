@@ -1,5 +1,5 @@
 // styles/theme.css의 바탕 · 글자 색이 테마 머리의 규칙을 지키는지 검사한다.
-// 검사하는 것: 바탕과 상태가 '흰 판 + n칸'에 놓이는지, 흐린 글자와 진한 선의 대비,
+// 검사하는 것: 바탕과 상태가 '흰 판 + n칸'에 놓이는지, 흐린 글자 · 진한 선 · AI가 제안한 글자의 대비,
 // state-layer를 덮었을 때 바탕이 3 이상 바뀌고 글자가 4.5 이상으로 읽히며 누름이 올림보다 2 이상 진한지.
 // 뒤집힌 판(data-monti-inverse)은 반대 테마의 쓰임새 색을 그대로 쓰므로, 그 판만의 색을 따로 정하면 실패로 알린다.
 // 원본 색 줄은 번호가 밝기(반올림)와 맞는지, 쓰임새 색은 원본 색 줄만 가리키는지(반투명과 state-layer의 세기는 VEILS만) 본다.
@@ -221,7 +221,9 @@ export function checkColors(css) {
 			continue;
 		}
 		// 아래 비교가 기대는 값이 하나라도 풀리지 않으면 이 맥락은 더 보지 않는다(잘못된 값으로 죽지 않게).
-		const unresolved = [...LADDER, "ink-soft", "line-strong"].filter((role) => !get(role));
+		const unresolved = [...LADDER, "ink-soft", "line-strong", "ai-text", "ai-fill", "ai-soft"].filter(
+			(role) => !get(role),
+		);
 		if (unresolved.length > 0) {
 			errors.push(`${name}: OKLCH로 풀 수 없는 값이 있다 — ${unresolved.join(", ")}`);
 			continue;
@@ -239,6 +241,11 @@ export function checkColors(css) {
 		for (const under of [ctx.surface, "fill"]) {
 			const ratio = contrast(get("ink-soft"), get(under));
 			if (ratio < 4.5) errors.push(`${name}: 흐린 글자가 ${under} 위에서 대비 ${ratio.toFixed(2)}다(4.5 이상)`);
+		}
+		// 제안한 글은 제안의 면 위에서 읽혀야 한다.
+		for (const under of ["ai-fill", "ai-soft"]) {
+			const ratio = contrast(get("ai-text"), get(under));
+			if (ratio < 4.5) errors.push(`${name}: 제안한 글자가 ${under} 위에서 대비 ${ratio.toFixed(2)}다(4.5 이상)`);
 		}
 		const lineRatio = contrast(get("line-strong"), block);
 		if (lineRatio < 3) errors.push(`${name}: 진한 선이 흰 판 위에서 대비 ${lineRatio.toFixed(2)}다(3 이상)`);

@@ -25,6 +25,7 @@ export { type FieldSize, Input, type InputProps } from "./components/ui/input.ts
 export { Kbd } from "./components/ui/kbd.tsx";
 export { MultiSelect, type MultiSelectProps } from "./components/ui/multi-select.tsx";
 export { Popover, PopoverItem, type PopoverItemProps, type PopoverProps } from "./components/ui/popover.tsx";
+export { DiffAdded, DiffRemoved, type Proposal } from "./components/ui/proposal.tsx";
 export { Radio, RadioGroup, type RadioProps } from "./components/ui/radio-group.tsx";
 export { ScrollArea, type ScrollAreaProps } from "./components/ui/scroll-area.tsx";
 export { Select, type SelectOption, type SelectProps } from "./components/ui/select.tsx";
@@ -55,6 +56,7 @@ export {
 	type MontiLogoProps,
 } from "./primitives/brand.tsx";
 export { Chip, type ChipProps } from "./primitives/chip.tsx";
+export { FileRow, type FileRowProps } from "./primitives/file-row.tsx";
 export { Icon, type IconSize } from "./primitives/icon.tsx";
 export { LocaleBadge, type LocaleBadgeProps } from "./primitives/locale-badge.tsx";
 export {

@@ -35,10 +35,10 @@ export const Default: Story = {
 };
 
 export const Result: Story = {
-	name: "승인 대기",
+	name: "확인 대기",
 	args: { state: "result", badgeCount: 2 },
 	play: async ({ canvas }) => {
-		await expect(canvas.getByRole("button", { name: /^Monti 2 ?건 승인 대기$/ })).toBeVisible();
+		await expect(canvas.getByRole("button", { name: /^Monti 2 ?건 확인 대기$/ })).toBeVisible();
 	},
 };
 

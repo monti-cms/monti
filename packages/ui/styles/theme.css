@@ -71,6 +71,7 @@
 	/* AI 본문 제안 */
 	--color-ai-text: var(--monti-ai-text);
 	--color-ai-soft: var(--monti-ai-soft);
+	--color-ai-fill: var(--monti-ai-fill);
 
 	/* 모서리: 손으로 정한 값은 mark · control · block 셋뿐이다. 감싸는 면은 아래 rounded-around-* · rounded-inside-*로 계산한다. */
 	--radius-mark: var(--monti-corner-mark);
@@ -227,11 +228,13 @@
 	/* 색 있는 줄은 하나하나 맞춘 값이라 번호만 밝기를 따른다(반올림). */
 	/* 빨강: 브랜드(새 글 · 발행하기 · 마스코트)와 AI가 쓴 글자 · 그 면 */
 	--monti-red-96: oklch(0.96 0.02 27);
+	--monti-red-92: oklch(0.92 0.04 27);
 	--monti-red-76: oklch(0.759 0.144 27);
 	--monti-red-61: oklch(0.609 0.179 25);
 	--monti-red-59: oklch(0.589 0.224 27);
 	--monti-red-57: oklch(0.565 0.177 26);
-	--monti-red-54: oklch(0.542 0.206 27);
+	--monti-red-53: oklch(0.53 0.206 27);
+	--monti-red-37: oklch(0.37 0.07 27);
 	--monti-red-32: oklch(0.32 0.05 27);
 	/* 벽돌색: 위험. 어두운 화면의 면과 선(32 · 44)은 남색 바탕에 어울리게 채도를 낮추고 색을 조금 분홍 쪽으로 옮긴다. */
 	--monti-brick-96: #fdecea;
@@ -337,7 +340,7 @@
 	/* 글자 */
 	--monti-ink: var(--monti-navy-26);
 	--monti-ink-soft: var(--monti-slate-48);
-	/* 선 (line-strong은 체크칸 테두리 같은 글자 아닌 것에만) */
+	/* 선 (line-strong은 체크칸 테두리 같은 글자 아닌 것과, 지우자고 해 취소선을 그은 글에만) */
 	--monti-line: var(--monti-sand-92);
 	--monti-line-soft: var(--monti-sand-96);
 	--monti-line-strong: var(--monti-slate-65);
@@ -466,10 +469,12 @@
 	--monti-row-selected: var(--monti-cream-96);
 	/* 스위치 */
 	--monti-thumb: var(--monti-sand-100);
-	/* AI 본문 제안 */
-	--monti-ai-text: var(--monti-red-54);
+	/* AI 제안 */
+	--monti-ai-text: var(--monti-red-53);
 	/* AI가 본문에 넣자고 한 글의 아주 옅은 면. 면 밝기는 danger-soft와 같다. */
 	--monti-ai-soft: var(--monti-red-96);
+	/* 칸 안과 제안 카드에서 더하자고 한 값의 면. 회색 칸 위에서도 보이도록 본문의 면보다 한 칸 짙다. */
+	--monti-ai-fill: var(--monti-red-92);
 	/* 스크롤 막대 (아래 화면이 비쳐 보여야 하므로 반투명 값 예외) */
 	--monti-scrollbar: rgba(34, 35, 43, 0.2);
 	--monti-scrollbar-hover: rgba(34, 35, 43, 0.38);
@@ -484,9 +489,10 @@
 	--monti-row-selected: var(--monti-indigo-37);
 	/* 스위치 */
 	--monti-thumb: var(--monti-sand-100);
-	/* AI 본문 제안 */
+	/* AI 제안 */
 	--monti-ai-text: var(--monti-red-76);
 	--monti-ai-soft: var(--monti-red-32);
+	--monti-ai-fill: var(--monti-red-37);
 	/* 스크롤 막대 */
 	--monti-scrollbar: rgba(236, 235, 241, 0.2);
 	--monti-scrollbar-hover: rgba(236, 235, 241, 0.38);
@@ -501,6 +507,18 @@
 	--monti-fill: var(--monti-danger-soft);
 	--monti-fill-hover: var(--monti-danger-soft);
 	--monti-focus: var(--monti-danger);
+}
+
+/*
+ * AI가 제안한 값으로 선 컨트롤(스위치 · 체크박스 · 라디오): 켜진 색과 테두리를 브랜드 빨강으로 바꾼다. 꺼진 스위치는 옅은 빨간 트랙에 빨간 손잡이다.
+ * 받을지 정하기 전에만 달고, 정하면 뗀다.
+ */
+@utility tone-ai {
+	--monti-primary: var(--monti-brand);
+	--monti-on-primary: var(--monti-on-brand);
+	--monti-line-strong: var(--monti-brand);
+	--monti-fill-hover: var(--monti-ai-fill);
+	--monti-thumb: var(--monti-brand);
 }
 
 /* 동그라미는 곡선 없이 참 원이다. */

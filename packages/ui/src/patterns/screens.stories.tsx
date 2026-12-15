@@ -26,6 +26,8 @@ import {
 	ContextMenu,
 	ContextMenuItem,
 	ContextMenuSeparator,
+	DiffAdded,
+	DiffRemoved,
 	Field,
 	Icon,
 	Input,
@@ -33,6 +35,8 @@ import {
 	MenuItem,
 	MenuSeparator,
 	MontiMotion,
+	MultiSelect,
+	type Proposal,
 	Select,
 	SplitButton,
 	StatusDot,
@@ -50,13 +54,14 @@ import {
 	Textarea,
 } from "../foundation.ts";
 import { focusRing } from "../lib/utils.ts";
-import { DemoBulkActions, DemoChatInput, DemoConversation, DemoSidebar } from "../stories/demo.tsx";
+import { DEMO_SUMMARY, DemoBulkActions, DemoChatInput, DemoConversation, DemoSidebar } from "../stories/demo.tsx";
 import { AiChatPanel } from "./ai-chat-panel.tsx";
 import { BulkActionBar } from "./bulk-action-bar.tsx";
 import { EditorTopbar } from "./editor-topbar.tsx";
 import { FloatingPanel } from "./floating-panel.tsx";
 import { MontiLauncher } from "./monti-launcher.tsx";
 import { PageHeader, PageSection, PageShell, WorkspaceShell } from "./page-shell.tsx";
+import { ProposalBar } from "./proposal-card.tsx";
 import { Pager, StatusBar } from "./status-bar.tsx";
 import { SuggestedText, SuggestionCard } from "./suggestion.tsx";
 import { Tooltip } from "./tooltip.tsx";
@@ -810,8 +815,16 @@ function SettingsScreen() {
 				}
 			>
 				<PageSection title="이름">
-					<Field label="사이트 이름" ai>
-						<Input defaultValue="example.dev" />
+					<Field label="사이트 이름" proposal={DEMO_PROPOSAL}>
+						<Input
+							value="example.dev"
+							onChange={() => {}}
+							diff={
+								<>
+									<DiffRemoved>내 블로그</DiffRemoved> <DiffAdded>example.dev</DiffAdded>
+								</>
+							}
+						/>
 					</Field>
 				</PageSection>
 				<PageSection title="글 쓰는 방식">
@@ -841,18 +854,31 @@ function SettingsScreen() {
 	);
 }
 
-/** 편집 화면 오른쪽의 글 설정 패널(따로 여닫는다). AI가 제안한 칸은 라벨 옆에 한 고리가 선다. */
+const DEMO_PROPOSAL: Proposal = { onReject: () => {}, onAccept: () => {} };
+
+/** 편집 화면 오른쪽의 글 설정 패널(따로 여닫는다). 맨 위에 남은 제안 수가, 제안이 걸린 칸에 비교와 `거절 | 수락`이 선다. */
 function SettingsPanel({ onClose }: { onClose: () => void }) {
 	return (
-		<FloatingPanel title="글 설정" width="sm" onClose={onClose}>
+		<FloatingPanel title="글 설정" onClose={onClose}>
 			<div className="flex flex-col gap-4">
+				<ProposalBar count={2} onRejectAll={() => {}} onAcceptAll={() => {}} />
 				<Field label="주소">
 					<Input defaultValue="api-key" />
 				</Field>
-				<Field label="요약" ai>
-					<Textarea
-						rows={3}
-						defaultValue="관리 화면에서 API 키를 넣는 길을 안내한다. 키는 처음 만들 때 한 번만 보인다."
+				<Field label="요약" proposal={DEMO_PROPOSAL}>
+					<Textarea rows={3} value={DEMO_SUMMARY.value} onChange={() => {}} diff={DEMO_SUMMARY.diff} />
+				</Field>
+				<Field label="태그" proposal={DEMO_PROPOSAL}>
+					<MultiSelect
+						aria-label="태그"
+						options={[
+							{ value: "review", label: "리뷰" },
+							{ value: "translate", label: "번역" },
+							{ value: "security", label: "보안" },
+						]}
+						value={["review", "translate", "security"]}
+						added={["security"]}
+						onValueChange={() => {}}
 					/>
 				</Field>
 				<Field label="폴더">
@@ -868,7 +894,7 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
 				<Field label="글쓴이">
 					<Input defaultValue="정유나" />
 				</Field>
-				<Field label="SEO 제목" ai>
+				<Field label="SEO 제목">
 					<Input defaultValue="Monti에서 API 키 넣는 법" />
 				</Field>
 				<Switch label="목록에 숨기기" />
@@ -886,20 +912,19 @@ function EditorCanvas() {
 		<main className="min-w-0 flex-1 overflow-y-auto">
 			<article className="mx-auto flex max-w-170 flex-col gap-5 px-8 py-8 text-type-body leading-relaxed">
 				<h1 className="m-0 font-bold text-type-title">API 키 넣기</h1>
-				<p ref={leadRef} className="m-0 text-ink-soft">
+				<p className="m-0 text-ink-soft">API 키를 만들고 사이트에 넣는 길을 차례로 적는다.</p>
+				<h2 className="m-0 text-type-heading">키 만들기</h2>
+				<p ref={leadRef} className="m-0">
+					설정의 관리자 탭에서{" "}
 					{resolved === "pending" ? (
-						<SuggestedText
-							number={1}
-							before="관리 화면에서 API 키를 넣는 길을 차근차근 안내한다. 키는 처음 만들 때 한 번만 보인다. 잃어버리면 새로 만든다."
-							text="관리 화면에서 API 키를 넣는 길을 안내한다. 키는 처음 만들 때 한 번만 보인다."
-							active={cardOpen}
-							onOpen={() => setCardOpen(true)}
-						/>
+						<SuggestedText number={1} before="키를" text="새 키를" active={cardOpen} onOpen={() => setCardOpen(true)} />
 					) : resolved === "accepted" ? (
-						"관리 화면에서 API 키를 넣는 길을 안내한다. 키는 처음 만들 때 한 번만 보인다."
+						"새 키를"
 					) : (
-						"관리 화면에서 API 키를 넣는 길을 차근차근 안내한다. 키는 처음 만들 때 한 번만 보인다. 잃어버리면 새로 만든다."
-					)}
+						"키를"
+					)}{" "}
+					만든다. 키 이름은 쓰는 곳을 알아볼 수 있게 짓는다. 만든 키는 이 화면을 닫으면 다시 볼 수 없으니, 바로 사이트의
+					환경 변수에 넣어 둔다.
 				</p>
 				<SuggestionCard
 					open={cardOpen && resolved === "pending"}
@@ -909,7 +934,7 @@ function EditorCanvas() {
 					total={1}
 					onPrevious={() => {}}
 					onNext={() => {}}
-					label="요약 다듬기"
+					label="낱말 바로잡기"
 					onReject={() => {
 						setResolved("rejected");
 						setCardOpen(false);
@@ -920,13 +945,8 @@ function EditorCanvas() {
 					}}
 					onFollowUp={() => {}}
 				>
-					<p className="m-0">두 문장으로 줄여 핵심만 남겼어요.</p>
+					<p className="m-0">이미 있는 키가 아니라 새로 만드는 키라서 분명히 적었어요.</p>
 				</SuggestionCard>
-				<h2 className="m-0 text-type-heading">키 만들기</h2>
-				<p className="m-0">
-					설정의 관리자 탭에서 새 키를 만든다. 키 이름은 쓰는 곳을 알아볼 수 있게 짓는다. 만든 키는 이 화면을 닫으면
-					다시 볼 수 없으니, 바로 사이트의 환경 변수에 넣어 둔다.
-				</p>
 				<p className="m-0">
 					키는 쓰기 권한까지 가진다. 저장소에 올리지 않고, 새어 나갔다고 생각되면 곧바로 지우고 새로 만든다.
 				</p>
@@ -1013,7 +1033,7 @@ function EditorScreen() {
 					</div>
 					{settings ? <SettingsPanel onClose={() => setSettings(false)} /> : null}
 				</div>
-				<StatusBar assistant={<Launcher ai={ai} badgeCount={1} />} />
+				<StatusBar assistant={<Launcher ai={ai} badgeCount={3} />} />
 			</div>
 		</Workspace>
 	);

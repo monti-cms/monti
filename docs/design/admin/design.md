@@ -2,7 +2,7 @@
 
 > UI 작업 전 이 문서를 먼저 읽는다. 부품은 [design-components.md](design-components.md), 원칙과 Do/Don't는 [design-guidelines.md](design-guidelines.md)를 본다.
 
-Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)을 그림자 없이 올리는 데스크톱 우선 디자인이다. 주 버튼은 먹색(ink)이고, 빨강(brand)은 `새 글` · `발행하기`, 마스코트, AI가 제안한 값의 한 고리에만 쓴다. 토큰의 단일 원본은 [theme.css](../../../packages/ui/styles/theme.css)다. 이 문서는 그 파일을 사람이 읽기 쉽게 옮긴 것이므로, 값이 다르면 `theme.css`가 맞다.
+Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)을 그림자 없이 올리는 데스크톱 우선 디자인이다. 주 버튼은 먹색(ink)이고, 빨강(brand)은 `새 글` · `발행하기`, 마스코트, Monti의 제안에만 쓴다. 토큰의 단일 원본은 [theme.css](../../../packages/ui/styles/theme.css)다. 이 문서는 그 파일을 사람이 읽기 쉽게 옮긴 것이므로, 값이 다르면 `theme.css`가 맞다.
 
 ---
 
@@ -10,7 +10,7 @@ Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)�
 
 1. **Base(원본 팔레트 · 치수 · 글꼴)**: 뜻이 없는 값의 줄(`--monti-sand-96`, `--monti-navy-26`, `--monti-font-size-14`). `theme.css` 안에서만 참조하며, 외부 코드에서 직접 쓰는 것은 `agent-guard/design-lint.mjs`가 차단한다.
 2. **Semantic(범용 쓰임새 이름)**: `--monti-frame`, `--monti-ink`, `--monti-line`처럼 쓰임으로 부르는 이름. 원본 색 줄만 가리키고, 밝게 · 어둡게 · 놓인 바탕(`data-monti-surface`)마다 다른 값을 고른다. 뒤집힌 판(`data-monti-inverse`)은 반대 테마의 값을 그대로 쓴다.
-3. **Component(부품 전용 예외 이름)**: Semantic으로 표현할 수 없는 소수의 예외만 `theme.css`의 3층 구역에 모아 둔다(`row-stripe` · `row-hover` · `row-selected`, `thumb`, `ai-text` · `ai-soft`, `scrollbar` · `scrollbar-hover`).
+3. **Component(부품 전용 예외 이름)**: Semantic으로 표현할 수 없는 소수의 예외만 `theme.css`의 3층 구역에 모아 둔다(`row-stripe` · `row-hover` · `row-selected`, `thumb`, `ai-text` · `ai-soft` · `ai-fill`, `scrollbar` · `scrollbar-hover`).
 
 부품은 Semantic 이름과 Component 예외 이름만 쓴다. `@theme inline`이 이 이름들을 Tailwind 유틸리티로 연다(`bg-frame`, `text-ink`, `rounded-control`, `shadow-float`, `text-type-body`). Tailwind 기본 색 · 모서리 · 그림자는 꺼 두었고, 간격 · 글자 굵기는 Tailwind 기본 단계를 쓴다.
 
@@ -45,7 +45,7 @@ Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)�
 | `stone` | 85 · 0.014 | `84` · `50` · `40` |
 | `navy` | 286 · 0.03 | `99` · `94` · `50` · `44` · `39` · `34` · `30` · `29` · `26` · `24` |
 | `slate` | 286 · 0.017 | `77` · `65` · `48` |
-| `red` (브랜드 · AI 글자/면) | 하나씩 맞춤 | `96` · `76` · `61` · `59` · `57` · `54` · `32` |
+| `red` (브랜드 · AI 글자/면) | 하나씩 맞춤 | `96` · `92` · `76` · `61` · `59` · `57` · `53` · `37` · `32` |
 | `brick` (위험) | 하나씩 맞춤 | `96` · `84` · `77` · `50` · `44` · `32` |
 | `cream` (표 고른 줄 · 밝게) | 하나씩 맞춤 | `96` |
 | `indigo` (표 고른 줄 · 어둡게) | 하나씩 맞춤 | `37` |
@@ -73,7 +73,7 @@ Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)�
 | `primary` | `navy-26` | `navy-94` | 주 버튼, 켜진 체크칸 · 스위치 · 라디오 |
 | `on-primary` | `sand-100` | `navy-26` | 주 버튼 위 글자 |
 | `focus` | `navy-26` | `navy-94` | 키보드 초점 고리(ink와 같은 색) |
-| `brand` | `red-59` | `red-57` | `새 글` · `발행하기` 버튼, 마스코트 몸, Monti 버튼 개수 배지, AI가 제안한 값의 한 고리 |
+| `brand` | `red-59` | `red-57` | `새 글` · `발행하기` 버튼, 마스코트 몸, Monti 버튼 개수 배지, Monti의 제안(한 고리, 제안한 상태로 선 컨트롤) |
 | `on-brand` | `sand-100` | `sand-100` | 브랜드 버튼 위 글자 |
 | `brand-tip` | `navy-26` | `navy-26` | 마스코트 연필 끝 |
 | `tonal` / `on-tonal` / `on-tonal-soft` | `stone-84` / `stone-40` / `stone-50` | `navy-50` / `navy-94` / `slate-77` | 바탕보다 한 단계 짙은 면(생각 깊이 막대의 찬 홈)과 그 위의 점 |
@@ -95,8 +95,9 @@ Semantic으로 표현할 수 없는 소수의 예외만 둔다. 새 항목을 �
 | `row-hover` | `sand-92` | `navy-34` | 표 줄 마우스 올림 |
 | `row-selected` | `cream-96` | `indigo-37` | 표 고른 줄, 끌어 놓을 줄 |
 | `thumb` | `sand-100` | `sand-100` | 스위치 손잡이(thumb) |
-| `ai-text` | `red-54` | `red-76` | 본문에 넣자고 한 AI 글과 제안 번호 |
+| `ai-text` | `red-53` | `red-76` | 더하자고 한 글, 지우자고 한 글의 취소선, 제안 번호 |
 | `ai-soft` | `red-96` | `red-32` | 본문에 넣자고 한 AI 글의 면 |
+| `ai-fill` | `red-92` | `red-37` | 칸과 제안 카드에서 더하자고 한 값의 면 |
 | `--monti-scrollbar` / `--monti-scrollbar-hover` | `rgba(34,35,43,.2)` / `.38` | `rgba(236,235,241,.2)` / `.38` | 스크롤 막대(유틸리티 없이 변수로만 사용) |
 
 ### `state-layer`

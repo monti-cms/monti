@@ -1,12 +1,12 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { ArrowUp, ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, type RefObject, useState } from "react";
-import { Button, Icon, MontiEyes } from "../foundation.ts";
+import { Button, DiffRemoved, Icon, MontiEyes } from "../foundation.ts";
 import { useSheetOverlay } from "../lib/sheet-overlay.tsx";
 import { fieldGroupFocus, focusRing } from "../lib/utils.ts";
 
 // 본문 속 AI 제안의 부품들. 본문 속 표시(SuggestedText)와 표시를 누르면 뜨는 제안 창(SuggestionCard).
-// 대화 속에서 받거나 버리는 상자는 ToolApprovalCard가 맡는다.
+// 대화 속에서 수락하거나 거절하는 카드는 ProposalCard가 맡는다.
 
 export interface SuggestedTextProps {
 	/** 제안 번호. 본문과 대화 · 카드가 같은 번호로 서로를 가리킨다. */
@@ -23,7 +23,7 @@ export interface SuggestedTextProps {
 }
 
 /**
- * 본문 속 AI 제안 표시. 지울 글은 흐린 취소선, 넣을 글은 밑줄 없는 ai-text 글자에 옅은 ai-soft 면, 끝에 ai-text 번호가 붙는다.
+ * 본문 속 AI 제안 표시. 지울 글은 흐린 글자에 빨간 취소선, 넣을 글은 밑줄 없는 ai-text 글자에 옅은 ai-soft 면, 끝에 ai-text 번호가 붙는다.
  * 넣을 글이 없으면(문장 넣기) 번호가 넣을 자리 앞에 선다. 번호를 누르면(또는 넣을 글을 누르면) 제안 카드가 열린다.
  */
 export function SuggestedText({ number, before, text, active = false, onOpen, ref }: SuggestedTextProps) {
@@ -46,7 +46,8 @@ export function SuggestedText({ number, before, text, active = false, onOpen, re
 	return (
 		<span data-slot="suggested-text" data-active={active || undefined}>
 			{insertOnly ? marker : null}
-			{before === undefined ? null : <del className="text-ink-soft line-through">{before}</del>}
+			{before === undefined ? null : <DiffRemoved>{before}</DiffRemoved>}
+			{before === undefined || text === undefined ? null : " "}
 			{text === undefined ? null : (
 				<ins className="rounded-mark bg-ai-soft in-data-active:bg-selected box-decoration-clone text-ai-text no-underline">
 					<button
@@ -77,7 +78,7 @@ export interface SuggestionCardProps {
 	label: ReactNode;
 	onReject: () => void;
 	onAccept: () => void;
-	/** Monti가 다시 생각하는 중이면 받기가 흐려지고 이어서 부탁할 수 없다. */
+	/** Monti가 다시 생각하는 중이면 수락이 흐려지고 이어서 부탁할 수 없다. */
 	busy?: boolean;
 	onFollowUp: (text: string) => void;
 	/** 왜 이렇게 고쳤는지 한두 줄. 바뀐 글은 본문에 이미 보여서 카드에는 다시 적지 않는다. */
@@ -86,7 +87,7 @@ export interface SuggestionCardProps {
 
 /**
  * 본문 속 제안 표시를 누르면 곁에 뜨는 제안 창. Monti 창과 같은 틀 바탕에 shadow-float을 쓴다.
- * 머리 줄은 눈 · 하는 일 · ‹ 1 / N ›, 가운데는 고친 까닭, 바닥 줄은 이어서 부탁하기 칸과 버리기 · 받기(오른쪽 아래).
+ * 머리 줄은 눈 · 하는 일 · ‹ 1 / N ›, 가운데는 고친 까닭, 바닥 줄은 이어서 부탁하기 칸과 거절 · 수락(오른쪽 아래).
  * Escape나 바깥 클릭으로 닫힌다.
  */
 export function SuggestionCard({
@@ -183,10 +184,10 @@ export function SuggestionCard({
 								</Button>
 							</div>
 							<Button variant="quiet" onClick={onReject}>
-								버리기
+								거절
 							</Button>
 							<Button variant="primary" disabled={busy} onClick={onAccept}>
-								받기
+								수락
 							</Button>
 						</form>
 					</PopoverPrimitive.Popup>

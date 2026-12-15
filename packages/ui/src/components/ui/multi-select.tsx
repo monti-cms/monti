@@ -4,6 +4,7 @@ import { type ReactNode, useRef, useState } from "react";
 import { useSheetOverlay } from "../../lib/sheet-overlay.tsx";
 import { cn, fieldGroupFocus, fieldGroupInvalid, focusRing } from "../../lib/utils.ts";
 import type { FieldSize } from "./input.tsx";
+import { DiffRemoved } from "./proposal.tsx";
 import type { SelectOption } from "./select.tsx";
 
 // shadcn/ui(base-nova) combobox(Combobox · Chips · Chip · Input · Popup · List · Item)와 Monti 체크박스 다중 선택.
@@ -29,6 +30,10 @@ export interface MultiSelectProps {
 	size?: FieldSize;
 	disabled?: boolean;
 	invalid?: boolean;
+	/** Monti가 더하자고 한 값. `value` 안에 함께 준다. 빨간 칩에 `+`가 붙고 지우기 버튼은 없다. */
+	added?: readonly string[];
+	/** Monti가 빼자고 한 값. `value`에는 없고, 남는 값 뒤에 취소선을 그은 흐린 칩으로 선다. */
+	removed?: readonly string[];
 	"aria-label"?: string;
 }
 
@@ -52,6 +57,8 @@ export function MultiSelect({
 	size = "md",
 	disabled = false,
 	invalid = false,
+	added = [],
+	removed = [],
 	"aria-label": ariaLabel,
 }: MultiSelectProps) {
 	const anchorRef = useRef<HTMLDivElement | null>(null);
@@ -86,6 +93,16 @@ export function MultiSelect({
 
 	const inputPlaceholder =
 		value.length === 0 ? (typeof placeholder === "string" ? placeholder : searchPlaceholder) : undefined;
+
+	// 칩의 차례는 `value`의 차례를 따른다(칩 지우기가 차례로 값을 찾는다). 빼자고 한 칩은 더하자고 한 첫 칩 앞에 끼운다.
+	const firstAdded = value.findIndex((id) => added.includes(id));
+	const removedAt = firstAdded === -1 ? value.length : firstAdded;
+	const chipBox = `inline-flex min-h-5 max-w-full items-center px-label-2 text-type-label ${chipCorner}`;
+	const removedChips = removed.map((id) => (
+		<span key={`removed-${id}`} data-slot="combobox-chip-removed" className={`${chipBox} bg-block/50`}>
+			<DiffRemoved>{labelById.get(id) ?? id}</DiffRemoved>
+		</span>
+	));
 
 	const sheet = useSheetOverlay();
 	return (
@@ -129,17 +146,21 @@ export function MultiSelect({
 					fieldGroupInvalid,
 				)}
 			>
-				{value.map((id) => {
+				{value.flatMap((id, index) => {
 					const label = labelById.get(id) ?? id;
-					return (
+					const isAdded = added.includes(id);
+					return [
+						...(index === removedAt ? removedChips : []),
 						// 칩은 채운 칸(fill) 위에 서므로 한 단계 아래 면(block)으로 칠한다. 칸이 hover로 짙어져도 칩이 묻히지 않는다.
 						<ComboboxPrimitive.Chip
 							key={id}
 							data-slot="combobox-chip"
-							className={`inline-flex min-h-5 max-w-full items-center bg-block px-label-2 text-ink text-type-label ${chipCorner}`}
+							data-added={isAdded || undefined}
+							className={`${chipBox} ${isAdded ? "bg-ai-fill text-ai-text" : "bg-block text-ink"}`}
 						>
+							{isAdded ? <PlusIcon aria-hidden="true" className="size-3 shrink-0" strokeWidth={2} /> : null}
 							<span className="min-w-0 truncate">{label}</span>
-							{disabled ? null : (
+							{disabled || isAdded ? null : (
 								<ComboboxPrimitive.ChipRemove
 									data-slot="combobox-chip-remove"
 									aria-label={removeLabel ? removeLabel(label) : label}
@@ -151,9 +172,10 @@ export function MultiSelect({
 									<XIcon className="size-3" strokeWidth={2} />
 								</ComboboxPrimitive.ChipRemove>
 							)}
-						</ComboboxPrimitive.Chip>
-					);
+						</ComboboxPrimitive.Chip>,
+					];
 				})}
+				{removedAt === value.length ? removedChips : null}
 				<ComboboxPrimitive.Input
 					ref={inputRef}
 					data-slot="combobox-chip-input"

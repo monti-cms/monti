@@ -29,7 +29,7 @@ shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품이다.
 
 - 상자는 16px 정사각형이고 `rounded-mark` 모서리, 1.5px `line-strong` 테두리, 흰 판 바탕이다. 켜지거나 일부만 켜지면 `primary`로 차고 12px 체크 또는 빼기 표시가 선다.
 - `label`을 주면 이름과 한 덩어리가 되어 이름을 눌러도 켜진다(사이 8px). `fullWidth`는 팝오버나 메뉴 줄 전체를 누르는 영역으로 넓힌다.
-- `ai`면 이름 옆에 한 고리(AiMark)가 서고 상자는 그대로다. 오류(`aria-invalid`)면 다른 칸과 같은 오류 모양이다. 꺼진 상자는 `danger-soft`로 차고 테두리가 `danger-line`이 된다. 누르는 영역은 상자 둘레로 6px 더 넓다.
+- `proposal`을 주면 제안한 상태가 빨갛게 서고 이름 옆에 한 고리, 줄 끝에 `거절 | 수락`이 선다(아래 제안). 오류(`aria-invalid`)면 다른 칸과 같은 오류 모양이다. 꺼진 상자는 `danger-soft`로 차고 테두리가 `danger-line`이 된다. 누르는 영역은 상자 둘레로 6px 더 넓다.
 
 ### ContextMenu · ContextMenuItem · ContextMenuSeparator
 
@@ -48,9 +48,9 @@ shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품이다.
 
 ### AiMark
 
-AI가 제안한 값의 표시다. Monti가 손끝으로 그은 한 고리를 24×14px `brand` 색으로 그린다. 스토리: `ai-mark.stories.tsx`.
+Monti의 제안이 걸린 칸의 표시다. Monti가 손끝으로 그은 한 고리를 17×10px `brand` 색으로 그린다. 스토리: `ai-mark.stories.tsx`.
 
-- 직접 놓지 않고 `Field` · `Checkbox` · `Radio` · `Switch`의 `ai`로 세운다. 이름 오른쪽 6px, 세로 가운데에 선다.
+- 직접 놓지 않고 `Field` · `Checkbox` · `Switch`의 `proposal`로 세운다. 이름 오른쪽 6px, 세로 가운데에 선다.
 - 화면 읽기 프로그램에는 컨트롤의 설명으로 `Monti가 제안한 값`이 읽힌다.
 - 경로는 묶음의 `Monti-Ink`에서 `scripts/import-monti-motion.mjs`가 가져온다.
 
@@ -59,8 +59,21 @@ AI가 제안한 값의 표시다. Monti가 손끝으로 그은 한 고리를 24�
 이름, 입력칸, 도움말을 세로로 묶는다(사이 6px). 스토리: `field.stories.tsx`.
 
 - 이름은 `label` 단계 600, 도움말은 흐린 `caption`이다. `error`를 주면 도움말 대신 빨간 `caption` 오류 문구가 서고, 안의 입력칸이 `aria-invalid`가 되어 오류 모양(옅은 빨간 면 + `danger-line` 테두리 + 빨간 값 글자)으로 바뀐다.
-- `ai`면 이름 오른쪽 6px에 한 고리(AiMark)가 선다. 칸과 값 글자는 그대로이고, 고리는 칸의 이름이 아니라 설명으로 읽힌다.
+- `proposal`을 주면 이름 오른쪽 6px에 한 고리(AiMark), 줄 끝에 `거절 | 수락`이 선다. 고리는 칸의 이름이 아니라 설명으로 읽힌다.
 - 안에는 Input, Textarea, Select, MultiSelect, SecretInput을 넣는다.
+
+### 제안 (`proposal` · `diff` · DiffAdded · DiffRemoved)
+
+Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고, 이름 줄에서 바로 답하게 한다. 스토리: `proposal.stories.tsx`.
+
+- 더하는 글(`DiffAdded`)은 `ai-fill` 면에 `ai-text` 글자, 지우는 글(`DiffRemoved`)은 `line-strong` 글자에 `ai-text` 취소선이다. 본문 · 칸 · 채팅 카드가 같은 모양을 쓴다(본문의 더하는 글만 면이 더 옅은 `ai-soft`다).
+- `거절 | 수락`은 `label` 단계 500이고 글자 끝이 칸 끝과 맞는다. 누르는 면만 4px 밖으로 나간다.
+- `Input` · `Textarea` · `Select`는 `diff`로 비교를 받고, 값은 제안한 값으로 받는다. Input과 Textarea의 비교는 커서가 없는 동안만 보인다. 칸을 누르면 제안한 글에 커서가 서서 바로 고칠 수 있다.
+- `MultiSelect`는 `added`(빨간 태그에 `+`)와 `removed`(흐린 태그에 취소선)를 받는다. 둘 다 지우기 버튼이 없다.
+- `Switch` · `Checkbox`는 켜짐을 제안한 상태로 받아 빨갛게 선다(`tone-ai`). 꺼진 스위치는 `ai-fill` 트랙에 `brand` 손잡이다.
+- `Radio`는 고르자고 한 쪽에 `proposed="to"`(빨강), 지금 고른 쪽에 `proposed="from"`(점이 남고 40%로 흐림)을 준다.
+- 파일은 `FileRow`의 `change`로 보인다.
+- 비교를 만들고 저장하는 일은 쓰는 쪽이 한다. 답하거나 직접 고치면 쓰는 쪽이 `proposal`과 `diff`를 뗀다. 떼어도 칸은 새로 만들어지지 않아 쓰던 커서가 남는다.
 
 ### Input
 
@@ -96,7 +109,7 @@ AI가 제안한 값의 표시다. Monti가 손끝으로 그은 한 고리를 24�
 
 여럿 가운데 하나를 고른다. 스토리: `radio-group.stories.tsx`.
 
-- 18px 참 원에 1.5px `line-strong` 테두리다. 켜지면 테두리가 `primary`가 되고 가운데 8px `primary` 점이 선다. `ai`면 이름 옆에 한 고리(AiMark)가 서고 동그라미는 그대로다.
+- 18px 참 원에 1.5px `line-strong` 테두리다. 켜지면 테두리가 `primary`가 되고 가운데 8px `primary` 점이 선다. 제안은 `proposed`로 보인다.
 - 늘 이름과 함께 선다. `RadioGroup`은 항목을 세로로 10px 사이에 쌓는다. 오류는 다른 칸과 같은 오류 모양이다(고르지 않은 동그라미는 `danger-soft` 면 + `danger-line` 테두리).
 
 ### ScrollArea
@@ -118,7 +131,7 @@ AI가 제안한 값의 표시다. Monti가 손끝으로 그은 한 고리를 24�
 
 바로 켜고 끄는 설정이다. 스토리: `switch.stories.tsx`.
 
-- 트랙은 36×20 참 원 모양이고 손잡이(thumb)는 16px다. 꺼지면 `fill-hover` 트랙에 `thumb` 손잡이, 켜지면 `primary` 트랙에 `on-primary` 손잡이가 선다. `ai`면 이름 옆에 한 고리(AiMark)가 서고 트랙은 그대로다.
+- 트랙은 36×20 참 원 모양이고 손잡이(thumb)는 16px다. 꺼지면 `fill-hover` 트랙에 `thumb` 손잡이, 켜지면 `primary` 트랙에 `on-primary` 손잡이가 선다. `proposal`을 주면 제안한 상태가 빨갛게 선다.
 - 오류는 다른 칸과 같은 오류 모양이다(꺼진 막대는 `danger-soft` 면 + `danger-line` 테두리). 누르는 영역은 위아래로 8px 더 넓다. 움직임 줄이기 설정에서는 손잡이가 미끄러지지 않는다.
 
 ### Table · TableHeader · TableBody · TableFooter · TableRow · TableHead · TableCell · TableCaption
@@ -166,6 +179,14 @@ AI가 제안한 값의 표시다. Monti가 손끝으로 그은 한 고리를 24�
 - 최소 높이 28px, `control` 모서리, `fill` 바탕이고 안쪽 여백은 글자 쪽 10 · 아이콘 쪽 8 · 지우기 버튼 쪽 6px, 글자는 `label` 단계다. 테두리는 없다.
 - `icon`은 앞에 14px로 서서 무엇을 가리키는 칩인지 알린다. `onRemove`를 주면 끝에 16px 지우기 버튼(`rounded-mark`, 누르는 영역 6px 더 넓게)이 선다.
 - 글은 기본으로 줄을 바꿔 감싸고, 폭을 제한한 자리에서는 이름을 말줄임한다.
+
+### FileRow
+
+칸에 넣은 파일 한 줄이다. 스토리: `file-row.stories.tsx`.
+
+- `fill` 바탕에 모서리 `rounded-around-2`, 안쪽 여백 8px다. 앞에 40px 상자(이미지면 그림, 아니면 14px 파일 아이콘), 이름(`menu`, 말줄임), `onRemove`가 있으면 28px 지우기 버튼이 선다.
+- 아이콘 상자 바탕은 줄 글자색의 10%라 어느 줄 위에서도 보인다.
+- `change="added"`면 `ai-fill` 바탕에 빨간 이름과 그 앞의 `+`, `removed`면 반쯤 옅은 바탕에 취소선을 그은 이름이고 그림은 40%로 흐려진다.
 
 ### Icon
 
@@ -331,7 +352,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 상태 줄 오른쪽 끝에서 Monti 창을 여닫는 버튼이다. 스토리: `monti-launcher.stories.tsx`.
 
-- 높이 32px, `control` 모서리, 안쪽 여백 앞 8 · 뒤 10px, `label` 단계 600이다. 움직이는 눈(`state`), `Monti` 글자, 승인 대기 숫자 배지(`badgeCount`)가 나란히 선다. 배지는 16px `brand` 원에 `on-brand` `caption` 숫자이고, 99를 넘으면 `99+`다.
+- 높이 32px, `control` 모서리, 안쪽 여백 앞 8 · 뒤 10px, `label` 단계 600이다. 움직이는 눈(`state`), `Monti` 글자, 답을 기다리는 수의 배지(`badgeCount`: 남은 제안 + 승인 요청)가 나란히 선다. 배지는 16px `brand` 원에 `on-brand` `caption` 숫자이고, 99를 넘으면 `99+`다.
 - 가리키면 `state-layer`가 덮인다. 창이 열려 있으면(`active`) `selected` 바탕에 `aria-pressed`로 알린다.
 
 #### AiChatPanel
@@ -370,24 +391,35 @@ AI에게 보내는 칸과, 그 `+`로 여는 붙일 것 고르기다. 스토리:
 - 판(폭 240px)에는 맨 위 찾기 칸, 기본값 줄, 회사마다 하위 메뉴 한 줄이 서고, 지금 모델 끝에 체크가 선다. 찾기 칸에 치면 회사 구분 없이 맞는 모델만 늘어서고 회사 이름이 끝에 흐리게 선다. 찾기 칸의 키는 메뉴로 넘기지 않는다(Escape만 넘긴다).
 - `thinking`을 주면 맨 아래에 생각 깊이 슬라이더가 선다. 20px 둥근 홈(`fill-hover`) 위에 고른 단계까지 찬 홈(`tonal`), 단계 점(`on-tonal-soft`), 고른 점(`on-tonal`)이 선다. 누르거나 끌거나 화살표 키로 옮긴다.
 
-#### ToolApprovalCard · ToolApprovalDiff
+#### ProposalCard · ProposalBar
 
-대화 속 승인 상자다. AI의 요청 하나에 상자 하나이고, 여러 요청을 한 목록으로 묶지 않는다. 스토리: `tool-approval-card.stories.tsx`.
+글을 고치자는 제안에 답하는 자리다. 채팅에는 글마다 카드 하나, 글 설정 맨 위에는 한 줄이 선다. 스토리: `proposal-card.stories.tsx`.
+
+- 카드는 흰 판(`block`), 모서리 `rounded-around-3`, 글은 카드 끝에서 16px다. 머리 줄에는 눈(답할 것이 남은 동안만), 글 이름(`menu` 600), `onOpen`이 있으면 작은 `↗`가 서고 이름을 누르면 그 글로 간다.
+- 줄에는 바뀌는 곳의 이름(80px, 흐린 `label`), 비교(`body`), 체크박스가 선다. 본문 줄은 `line-soft` 선 아래에 모이고, 이름 대신 본문과 같은 빨간 번호가 서서 글이 더 넓게 보인다.
+- 글은 한 줄로 줄이고, 잘린 줄에만 펼치기 화살표가 선다. 바뀐 곳이 뒤쪽에 있으면 `short`로 그 둘레만 보인다.
+- 버튼은 체크한 것에만 듣는다. 둘 이상을 모두 고르면 `모두 거절` · `모두 수락`, 그 밖에는 `1개 수락`처럼 센다. 하나도 고르지 않으면 꺼진다. 답하고 나면 남은 것이 다시 모두 체크된다.
+- 답한 줄에는 체크박스 대신 ✓ 또는 ×와 남은 값이 선다. 다 답하면 눈과 버튼이 사라진다.
+- 제안이 처음부터 하나면 체크박스 없이 글을 다 펼쳐 둔다.
+- `ProposalBar`는 높이 44px, 입력칸과 같은 `fill` 바탕이다. 눈, `제안 N개`, `모두 거절` · `모두 수락`이 서고 하나만 남으면 `1개 거절` · `1개 수락`이 된다.
+
+#### ToolApprovalCard
+
+만들기 · 발행 · 지우기처럼 한 번에 실행할 일의 대화 속 승인 상자다. 글의 내용을 고치는 일은 ProposalCard가 맡는다. AI의 요청 하나에 상자 하나이고, 여러 요청을 한 목록으로 묶지 않는다. 스토리: `tool-approval-card.stories.tsx`.
 
 - 흰 판(`block`)이고 모서리는 `rounded-around-3`, 그림자는 없다.
-- 머리 줄(44px)에는 눈(답하기 전에만), 하는 일(`label` 500), 대상(600)이 서고, `onOpen`이 있으면 끝에 `보기 ↗`(24px 투명 버튼)가 서서 본문의 그 자리나 대상 글로 간다.
-- 바뀌는 내용은 `line-soft` 윗선 아래에 좌우 12 · 위아래 10px 안쪽 여백으로 선다. 버튼 줄(52px, `line-soft` 윗선)은 왼쪽에 흐린 `caption` 보조 문구, 오른쪽에 `거절`(투명)과 `승인`(`primary`, 28px)을 둔다. `danger`면 승인이 빨간 글자 버튼이 된다.
+- 머리 줄(44px)에는 눈(답하기 전에만), 하는 일(`label` 500), 대상(600)이 서고, `onOpen`이 있으면 끝에 `보기 ↗`(24px 투명 버튼)가 서서 대상 글로 간다.
+- 실행할 내용은 `line-soft` 윗선 아래에 좌우 12 · 위아래 10px 안쪽 여백으로 선다. 버튼 줄(52px, `line-soft` 윗선)은 왼쪽에 흐린 `caption` 보조 문구, 오른쪽에 `거절`(투명)과 `승인`(`primary`, 28px)을 둔다. `danger`면 승인이 빨간 글자 버튼이 된다.
 - 답하기 전에는 눈과 글이 상자 끝에서 12px, 눈이 없는 답한 뒤에는 글이 모두 16px에 선다. 모서리의 버튼은 버튼 상자로 재서 두 변까지 같다: `보기`는 위 · 오른쪽 10px, 버튼 줄 끝은 아래 · 오른쪽 12px, 답한 뒤 누르는 줄은 위 · 왼쪽 6px다.
 - 답한 뒤(`approved` · `rejected`)에는 한 줄로 접힌다(체크 또는 ×, `승인함` · `거절함`, 접기 화살표). 그 줄을 누르면 답한 내용을 다시 펼친다.
-- `ToolApprovalDiff`는 고친 뒤 글을 `body` 본 글자로 먼저 세우고, 고치기 전 글을 흐린 `label` 취소선으로 아래에 세운다.
 
 #### SuggestedText · SuggestionCard
 
 본문 속 AI 제안과, 그것을 누르면 뜨는 제안 창이다. 스토리: `suggestion.stories.tsx`.
 
-- `SuggestedText`에서 지울 글은 흐린 취소선, 넣을 글은 밑줄 없는 `ai-text` 글자에 아주 옅은 빨강(`ai-soft`) 면을 깔고 서고, 끝에 `ai-text` 위첨자 번호(`label` 단계, 이름 `제안 N 보기`)가 붙는다. 넣을 글이 없으면 번호만 넣을 자리에 선다. 창이 이 제안을 보고 있으면(`active`) 넣을 글에 `selected` 바탕이 깔린다.
+- `SuggestedText`에서 지울 글은 흐린 글자에 빨간 취소선, 넣을 글은 밑줄 없는 `ai-text` 글자에 아주 옅은 빨강(`ai-soft`) 면을 깔고 서고, 끝에 `ai-text` 위첨자 번호(`label` 단계, 이름 `제안 N 보기`)가 붙는다. 넣을 글이 없으면 번호만 넣을 자리에 선다. 창이 이 제안을 보고 있으면(`active`) 넣을 글에 `selected` 바탕이 깔린다.
 - `SuggestionCard`는 번호 아래 10px에 뜨는 창이다. 틀 바탕(`data-monti-surface="frame"`), 모서리 `rounded-around-3`, `shadow-float`, 폭 416px, 좌우 안쪽 여백 12px다.
-- 머리 줄(28px)에는 눈, 하는 일(흐린 `label`), `‹ 1 / N ›`(28px 투명 아이콘 버튼)이 선다. 가운데에는 고친 까닭(`body`)이 서고, 바닥 줄에는 이어서 부탁하기 칸(32px, 흰 판 바탕), `버리기`(투명), `받기`(`primary`)가 선다. `busy`면 받기와 입력이 꺼진다.
+- 머리 줄(28px)에는 눈, 하는 일(흐린 `label`), `‹ 1 / N ›`(28px 투명 아이콘 버튼)이 선다. 가운데에는 고친 까닭(`body`)이 서고, 바닥 줄에는 이어서 부탁하기 칸(32px, 흰 판 바탕), `거절`(투명), `수락`(`primary`)이 선다. `busy`면 수락과 입력이 꺼진다.
 - 눈 · 글 · 입력칸 · 버튼은 판 끝에서 12px이고, 모서리의 `›` 버튼은 위 · 오른쪽 모두 8px다. Escape나 바깥 클릭으로 닫힌다.
 
 #### Trace · TraceLine · TraceIcon · TraceTitle · TraceCollapsible · TraceCollapsibleTrigger · TraceCollapsibleContent

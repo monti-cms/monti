@@ -25,29 +25,6 @@ export const ErrorState: Story = {
 	},
 };
 
-export const AiProposed: Story = {
-	name: "AI가 제안함",
-	args: { ai: true },
-	play: async ({ canvas }) => {
-		// 고리는 칸의 이름을 바꾸지 않고 설명으로만 읽힌다.
-		const input = canvas.getByRole("textbox", { name: "사이트 이름" });
-		await expect(input).toHaveAccessibleDescription("Monti가 제안한 값 검색 결과와 탭에 보이는 이름");
-	},
-};
-
-export const AiProposedError: Story = {
-	name: "AI가 제안한 값이 오류",
-	args: {
-		...ErrorState.args,
-		ai: true,
-	},
-};
-
-export const AiProposedLongLabel: Story = {
-	name: "AI가 제안함 · 긴 라벨",
-	args: { ai: true, label: "검색 결과와 브라우저 탭, 공유 카드에 함께 보이는 사이트의 이름" },
-};
-
 export const MultiLine: Story = {
 	name: "여러 줄 칸",
 	args: {

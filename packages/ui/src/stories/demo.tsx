@@ -13,14 +13,14 @@ import {
 	Trash2,
 	Wrench,
 } from "lucide-react";
-import { Button, Chip, Icon, MontiEyes } from "../foundation.ts";
+import { Button, Chip, DiffAdded, DiffRemoved, Icon, MontiEyes } from "../foundation.ts";
 import { ChatInput } from "../patterns/chat-input.tsx";
 import { ChatPicker } from "../patterns/chat-picker.tsx";
 import { ChatItem, ChatMessage } from "../patterns/chat-thread.tsx";
 import { CodeBlock, CodeBlockContent } from "../patterns/code-block.tsx";
 import { ModelMenu } from "../patterns/model-menu.tsx";
+import { ProposalCard } from "../patterns/proposal-card.tsx";
 import { Sidebar, SidebarGroup, SidebarItem } from "../patterns/sidebar.tsx";
-import { ToolApprovalCard, ToolApprovalDiff } from "../patterns/tool-approval-card.tsx";
 import {
 	Trace,
 	TraceCollapsible,
@@ -101,7 +101,23 @@ export function DemoBulkActions() {
 	);
 }
 
-/** 시안 대화: 사람의 질문, AI가 한 일(글 읽기 · 도구 실행), 승인을 기다리는 요청. 대화 패널 스토리와 편집 화면 미리보기가 함께 쓴다. */
+/** 시안 요약 제안. 채팅 카드와 글 설정의 칸이 같은 비교를 보여 준다. */
+export const DEMO_SUMMARY = {
+	value: "관리 화면에서 API 키를 넣는 길을 안내한다. 키는 처음 만들 때 한 번만 보인다.",
+	short: (
+		<>
+			…넣는 길을 <DiffRemoved>차근차근</DiffRemoved> 안내한다.
+		</>
+	),
+	diff: (
+		<>
+			관리 화면에서 API 키를 넣는 길을 <DiffRemoved>차근차근</DiffRemoved> 안내한다. 키는 처음 만들 때 한 번만 보인다.{" "}
+			<DiffRemoved>잃어버리면 새로 만든다.</DiffRemoved>
+		</>
+	),
+};
+
+/** 시안 대화: 사람의 질문, AI가 한 일(글 읽기 · 도구 실행), 답을 기다리는 제안. 대화 패널 스토리와 편집 화면 미리보기가 함께 쓴다. */
 export function DemoConversation() {
 	return (
 		<>
@@ -139,18 +155,37 @@ export function DemoConversation() {
 						</Trace>
 					}
 					after={
-						<ToolApprovalCard
-							title="태그를 더할까요?"
-							target="API 키 넣기"
+						<ProposalCard
+							title="API 키 넣기"
 							onOpen={() => {}}
-							onApprove={() => {}}
+							onAccept={() => {}}
 							onReject={() => {}}
-						>
-							<ToolApprovalDiff before="리뷰, 번역" after="리뷰, 번역, 보안" />
-						</ToolApprovalCard>
+							items={[
+								{ id: "summary", label: "요약", value: DEMO_SUMMARY.diff, short: DEMO_SUMMARY.short },
+								{
+									id: "tags",
+									label: "태그",
+									value: (
+										<>
+											리뷰, 번역, <DiffAdded>보안</DiffAdded>
+										</>
+									),
+								},
+								{
+									id: "body-1",
+									label: "본문 1",
+									number: 1,
+									value: (
+										<>
+											…관리자 탭에서 <DiffRemoved>키를</DiffRemoved> <DiffAdded>새 키를</DiffAdded> 만든다.
+										</>
+									),
+								},
+							]}
+						/>
 					}
 				>
-					요약은 본문에 표시해 두었어요. 태그는 승인해 주세요.
+					요약을 줄이고 태그를 더했어요. 본문의 낱말도 하나 바로잡았어요.
 				</ChatMessage>
 			</ChatItem>
 		</>

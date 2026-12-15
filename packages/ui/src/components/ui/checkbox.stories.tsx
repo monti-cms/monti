@@ -27,8 +27,6 @@ export const States: Story = {
 			<Checkbox label="선택 안 함" />
 			<Checkbox label="선택함" defaultChecked />
 			<Checkbox label="일부" indeterminate checked />
-			<Checkbox label="AI가 켜자고 함" ai defaultChecked />
-			<Checkbox label="AI가 끄자고 함" ai />
 			<Checkbox label="꺼진 칸" disabled />
 			<Checkbox label="오류" aria-invalid />
 		</div>
