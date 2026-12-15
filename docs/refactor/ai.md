@@ -9,7 +9,7 @@
 **`ai`가 하는 일**
 - **코어 플러그인 등록 (`ai`)**: `monti.config.ts`에 `plugins: [ai()]`(필요 시 `ai({ exclude })`) 한 줄로 PostgreSQL `ai` 스키마 테이블 3개(`settings`, `conversations`, `messages`) 마이그레이션, 내장 공급자 4종(`openai`, `anthropic`, `google`, `openrouter`)의 `keyServices` 연결 확인, 사이트별 도구 제외 목록을 등록한다.
 - **설정과 모델 조회 (`settings`, `models`)**: 코어 `api_keys`(`monti.withStoredKey`)에 저장된 키 중 사이트 기본 키·모델 1쌍을 관리하고, 키별 모델 목록은 DB 캐시 없이 필요할 때 공급자 API에서 직접 조회한다.
-- **CMS `Operation` → AI SDK 도구 자동 변환**: `monti.spec()`에서 `sensitive: true`와 `exclude`만 제외하고 나머지 모든 코어·플러그인 작업을 특정 이름 하드코딩 없이 AI SDK 도구로 변환한다.
+- **CMS `Operation` → AI SDK 도구 자동 변환**: `monti.spec()`에서 `sensitive: true`와 `exclude`만 제외하고 나머지 모든 코어·플러그인 작업을 AI SDK 도구로 변환한다(단, 기존 글 내용 수정과 폴더 이동을 나누기 위해 `entries.update`의 기본 분리는 7절의 합의를 따른다).
 - **표준 스트림과 도구 승인 (`run`)**: AI SDK v7 표준 `streamText` + `toolApproval` + `toUIMessageStream`(`@ai-sdk/react`의 `useChat` 호환)을 그대로 사용한다.
   - `read`는 즉시 실행하고, `write`·`effect`는 호출 시 일시정지해 `tool-approval-request`를 내보내며 승인·거절(`approvals`) 후 대화를 이어서 실행한다.
   - 저장형 대화(`conversationId`)는 AI SDK 공식 영속화 가이드대로 `UIMessage`를 `ai.messages`에 저장하고 모델 호출 시 `convertToModelMessages`로 변환한다.
@@ -340,7 +340,18 @@ packages/ai/src/
 4. **4단계 (`run/` · `index.ts`)**: `docs/acceptance/ai/run.md` 승인 → `ai`·`startAi` 시작 시 검사, `conversations.*`, `run`(`UIMessage` 저장·복원, `toolApproval` 일시정지/선저장 재개, 미응답 자동 거절, 버블 임시 채팅, 동시 실행·삭제 충돌), `README.md`·`README.ko.md` 및 Stryker 마무리.
 5. **5단계 (`http/` · `client/` + 종단간 테스트)**: `docs/acceptance/ai/http.md`·`docs/acceptance/ai/client.md` 검증 → `@monti-cms/ai/http`·`@monti-cms/ai/client` subpath 구현, 실제 PostgreSQL + `startMonti` + `startAi` + 로컬 LLM 대역 서버 종단간 테스트, `README.md`·`README.ko.md` 갱신 및 Stryker 마무리.
 
-## 7. 정하지 않은 것 (추후 필요 시)
+## 7. 글 수정 제안 분리 및 `context` 전달 합의 (2026-12-15, 구현 예정)
+
+본문 제안 UI 디자인이 마무리되는 대로 세부 스키마와 인수 조건을 확정한 뒤 아래 합의를 `@monti-cms/ai`에 반영한다(`@monti-cms/core` 변경 없음, 별도 `proposals` DB 테이블 없음).
+
+- **`entries.update` 기본 분리 (`startAi` 기본 내장)**: 개발자나 최종 사용자가 `exclude`를 따로 적지 않아도 기본 동작하도록 `startAi`가 `entries.update`를 두 도구로 나눠 노출한다(`ai({ exclude: ["entries.update"] })`가 지정되면 둘 다 제외한다).
+  - **글 수정 제안 도구** (예: `entries_propose`, `toolApproval: "not-applicable"`): 기존 글의 내용 수정(글 설정 필드·슬러그·본문)을 바꿀 항목만 부분 입력받아 코어 기준으로 유효성만 확인하고 DB를 변경하지 않은 채 즉시 완료한다. 승인 대기에 걸리지 않으므로 사용자가 일부 칸만 다시 요청해도 다른 칸·문단의 제안이 자동 거절되지 않는다.
+  - **폴더 이동 도구** (예: `entries_move`, `toolApproval: "user-approval"`): `{ ids, folder_id }`를 받아 기존 승인 흐름을 거쳐 코어 `monti.entries.update`를 실행한다.
+- **`run` / `POST /run`의 선택적 `context` 입력**: 클라이언트가 현재 남아 있는 수정 제안, 수락·거절 결과, 사용자의 직접 수정 상태를 `ai.messages`의 `user` 발화 본문에 섞지 않고 모델 호출 시에만 주입할 수 있도록 선택적 `context` 입력을 연다.
+- **기존 승인 규칙 유지**: 새 글 생성·발행·삭제·폴더 이동 등 글 내용 수정 외의 모든 `write`·`effect` 작업은 기존 `toolApproval` 일시정지 및 새 메시지 수신 시 미응답 자동 거절 규칙을 그대로 유지한다.
+- **후속 확정 항목**: 본문(`body`) 수정 제안의 구체적인 패치 스키마와 `context`의 정확한 타입·크기 상한은 어드민 본문 제안 UI 디자인 확정 후 `docs/acceptance/ai/`에 반영한다.
+
+## 8. 정하지 않은 것 (추후 필요 시)
 
 - 관리자 화면 전용 클라이언트 도구(`screen.*`, `list.*`) 연동.
 - 로컬 개발용 ACP 에이전트 어댑터(`@monti-cms/ai-acp` 등)의 `UIMessageChunk` SSE 연동.
