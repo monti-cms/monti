@@ -64,7 +64,7 @@ const VEILS = new Set([
 	"--monti-layer",
 	"--monti-layer-hover",
 	"--monti-layer-hover-field",
-	"--monti-layer-press",
+	"--monti-layer-press-step",
 ]);
 
 const toLinear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -165,7 +165,8 @@ function cover(under, layer, alpha) {
 
 function checkLayer(name, ctx, get, errors) {
 	for (const [textRole, underRole, fixed, hoverRole = "layer-hover"] of LAYERED) {
-		const [hover, press] = [hoverRole, "layer-press"].map((role) => Number.parseFloat(get.raw(role)) / 100);
+		const [hover, step] = [hoverRole, "layer-press-step"].map((role) => Number.parseFloat(get.raw(role)) / 100);
+		const press = hover + step;
 		const [text, under] = [get(textRole), get(underRole ?? ctx.surface)];
 		const layer = text && (fixed ?? layerColor(get.raw("layer"), text, get));
 		const what = `${name}: ${underRole ?? ctx.surface} 위 ${textRole} 글자의 state-layer${hoverRole === "layer-hover" ? "" : "(입력칸)"}`;
