@@ -1,5 +1,5 @@
-import { type ColumnDefinitionBuilder, type Kysely, sql } from "kysely";
-import type { Migration } from "../types";
+import { type ColumnDefinitionBuilder, sql } from "kysely";
+import type { Migration, MigrationDb } from "../types";
 
 // 각 테이블은 core.md 6절 그림 그대로다: 열, 기본 키, 외래 키. `media_uses.source_id`는 외래 키 없는 논리 참조다.
 
@@ -11,7 +11,7 @@ function stampedNow(column: ColumnDefinitionBuilder): ColumnDefinitionBuilder {
 	return column.notNull().defaultTo(sql`date_trunc('milliseconds', now())`);
 }
 
-async function createFolders(db: Kysely<unknown>): Promise<void> {
+async function createFolders(db: MigrationDb): Promise<void> {
 	await db.schema
 		.createTable("folders")
 		.addColumn("id", "uuid", (column) => column.primaryKey())
@@ -25,7 +25,7 @@ async function createFolders(db: Kysely<unknown>): Promise<void> {
 }
 
 /** 활성 폴더끼리는 같은 `scope`의 같은 위치(루트 또는 같은 부모 아래)에서 이름이 겹칠 수 없다. 휴지통 폴더는 빠진다. */
-async function createFolderNameIndexes(db: Kysely<unknown>): Promise<void> {
+async function createFolderNameIndexes(db: MigrationDb): Promise<void> {
 	await db.schema
 		.createIndex("folders_active_root_name")
 		.unique()
@@ -44,7 +44,7 @@ async function createFolderNameIndexes(db: Kysely<unknown>): Promise<void> {
 		.execute();
 }
 
-async function createTemplates(db: Kysely<unknown>): Promise<void> {
+async function createTemplates(db: MigrationDb): Promise<void> {
 	await db.schema
 		.createTable("templates")
 		.addColumn("id", "uuid", (column) => column.primaryKey())
@@ -57,7 +57,7 @@ async function createTemplates(db: Kysely<unknown>): Promise<void> {
 		.execute();
 }
 
-async function createMedia(db: Kysely<unknown>): Promise<void> {
+async function createMedia(db: MigrationDb): Promise<void> {
 	await db.schema
 		.createTable("media")
 		.addColumn("id", "uuid", (column) => column.primaryKey())
@@ -75,7 +75,7 @@ async function createMedia(db: Kysely<unknown>): Promise<void> {
 }
 
 /** 미디어를 영구 삭제하면 그 사용처 행도 함께 지워진다. 같은 사용처의 같은 위치에는 같은 미디어가 한 번만 기록된다. */
-async function createMediaUses(db: Kysely<unknown>): Promise<void> {
+async function createMediaUses(db: MigrationDb): Promise<void> {
 	await db.schema
 		.createTable("media_uses")
 		.addColumn("media_id", "uuid", (column) => column.notNull().references("media.id").onDelete("cascade"))
@@ -87,7 +87,7 @@ async function createMediaUses(db: Kysely<unknown>): Promise<void> {
 }
 
 /** 업로드 티켓(`"upload"`)과 더는 쓰지 않는 파일(`"cleanup"`)을 `kind`로 가른다. 적지 않으면 더는 쓰지 않는 파일이다. */
-async function createLooseFiles(db: Kysely<unknown>): Promise<void> {
+async function createLooseFiles(db: MigrationDb): Promise<void> {
 	await db.schema
 		.createTable("loose_files")
 		.addColumn("key", "text", (column) => column.primaryKey())
@@ -96,7 +96,7 @@ async function createLooseFiles(db: Kysely<unknown>): Promise<void> {
 		.execute();
 }
 
-async function createAdminAndSession(db: Kysely<unknown>): Promise<void> {
+async function createAdminAndSession(db: MigrationDb): Promise<void> {
 	await db.schema
 		.createTable("admin")
 		.addColumn("id", "uuid", (column) => column.primaryKey())
@@ -113,7 +113,7 @@ async function createAdminAndSession(db: Kysely<unknown>): Promise<void> {
 		.execute();
 }
 
-async function createApiKeys(db: Kysely<unknown>): Promise<void> {
+async function createApiKeys(db: MigrationDb): Promise<void> {
 	await db.schema
 		.createTable("api_keys")
 		.addColumn("id", "text", (column) => column.primaryKey())
@@ -127,7 +127,7 @@ async function createApiKeys(db: Kysely<unknown>): Promise<void> {
 }
 
 /** 고정 도메인 테이블 8개를 참조되는 테이블부터 만든다. */
-async function createDomainTables(db: Kysely<unknown>): Promise<void> {
+async function createDomainTables(db: MigrationDb): Promise<void> {
 	await createFolders(db);
 	await createTemplates(db);
 	await createMedia(db);

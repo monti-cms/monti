@@ -1,7 +1,15 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { type Database, type MontiConfig, migrate, migrateMonti, type Plugin, type Schema } from "@monti-cms/core";
+import {
+	type Database,
+	type MigrationDb,
+	type MontiConfig,
+	migrate,
+	migrateMonti,
+	type Plugin,
+	type Schema,
+} from "@monti-cms/core";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import pg from "pg";
 import { afterEach, beforeEach, expect, it } from "vitest";
@@ -38,7 +46,7 @@ const schema: Schema = {
 };
 
 /** 코어 `folders`를 참조하는 `plugin_tags` 테이블을 만든다. */
-async function createPluginTags(db: Kysely<unknown>): Promise<void> {
+async function createPluginTags(db: MigrationDb): Promise<void> {
 	await sql`create table plugin_tags (id uuid primary key, folder_id uuid references folders (id))`.execute(db);
 }
 
