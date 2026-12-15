@@ -68,6 +68,7 @@ const SETTLED: Record<string, [string, string]> = {
 	],
 	tags: ["안내, API", "안내, 메모"],
 	hidden: ["켬", "끔"],
+	"body-2": ["주소가 길고 읽기 어려웠고", "주소가 읽기 어려웠고"],
 };
 
 function settle(items: readonly ProposalItem[], ids: string[], status: "accepted" | "rejected"): ProposalItem[] {
@@ -128,9 +129,10 @@ export const Single: Story = {
 	},
 };
 
-/** 나눠서 답하기: 체크한 것만 수락하면 답한 줄에는 결과가, 남은 줄에는 다시 체크가 선다. 다 답하면 눈과 버튼이 사라진다. */
+/** 요약은 이미 수락했고 셋이 남음. 체크한 것만 수락하면 답한 줄에는 결과가, 남은 줄에는 다시 체크가 선다. 다 답하면 눈과 버튼이 사라진다. */
 export const Partly: Story = {
-	name: "나눠서 답하기",
+	name: "일부만 답함",
+	args: { items: settle([...SETTINGS, BODY[1]], ["summary"], "accepted") },
 	render: (args) => {
 		const [items, setItems] = useState<readonly ProposalItem[]>(args.items);
 		return (
@@ -143,18 +145,25 @@ export const Partly: Story = {
 		);
 	},
 	play: async ({ canvas, canvasElement, userEvent }) => {
-		for (const name of ["요약", "태그", "목록에 숨기기"]) await userEvent.click(canvas.getByRole("checkbox", { name }));
+		for (const name of ["태그", "목록에 숨기기", "본문 2"])
+			await userEvent.click(canvas.getByRole("checkbox", { name }));
 		await expect(canvas.getByRole("button", { name: "0개 수락" })).toBeDisabled();
-		await userEvent.click(canvas.getByRole("checkbox", { name: "요약" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "본문 2" }));
 		await userEvent.click(canvas.getByRole("checkbox", { name: "목록에 숨기기" }));
 		await userEvent.click(canvas.getByRole("button", { name: "2개 수락" }));
 		await expect(canvas.getByRole("checkbox", { name: "태그" })).toBeChecked();
 		await userEvent.click(canvas.getByRole("button", { name: "1개 거절" }));
 		await expect(canvas.getByText("안내, 메모")).toBeVisible();
-		await expect(canvas.getAllByText("수락함")).toHaveLength(2);
+		await expect(canvas.getAllByText("수락함")).toHaveLength(3);
 		await expect(canvas.queryByRole("button", { name: /수락$/ })).toBeNull();
 		await expect(canvasElement.querySelector('[data-monti-brand="eyes"]')).toBeNull();
 	},
+};
+
+/** 다 답함: 눈과 버튼이 사라지고 줄마다 결과와 남은 값이 선다. */
+export const Done: Story = {
+	name: "다 답함",
+	args: { items: settle(settle(SETTINGS, ["summary", "hidden"], "accepted"), ["tags"], "rejected") },
 };
 
 /** 글 설정 맨 위의 한 줄. 하나만 남으면 버튼도 `1개 수락`이 된다. */

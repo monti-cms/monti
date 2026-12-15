@@ -10,7 +10,7 @@ const meta = {
 	args: { name: "목차.pdf", onRemove: fn(), removeLabel: "목차.pdf 빼기" },
 	decorators: [
 		(Story) => (
-			<div data-monti-surface="block" className="w-85 bg-block p-5">
+			<div data-monti-surface="block" className="w-85 rounded-block bg-block p-5">
 				<Story />
 			</div>
 		),
