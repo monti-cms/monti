@@ -11,8 +11,8 @@ import {
 	type UIMessageChunk,
 } from "ai";
 import { conversationKey, deleteConversation, getConversation, saveMessages } from "../db/conversations";
+import { getSettings } from "../db/settings";
 import { storedModel } from "../providers/models";
-import { defaultModel } from "./complete";
 import type { AiEngine, AiRunInput, ToolApprovalDecision } from "./types";
 
 type Part = UIMessage["parts"][number];
@@ -67,6 +67,13 @@ function ignoreError(): void {}
 /** 스트림의 오류 글: `MontiError`의 메시지만 보이고, 그 밖의 내부·공급자 오류는 일반 문구로 가린다. */
 function safeStreamError(error: unknown): string {
 	return error instanceof MontiError ? error.message : "AI 응답을 만드는 중 오류가 났습니다";
+}
+
+/** 사이트 기본 키·모델로 부르는 언어 모델. 기본 키나 모델이 비어 있으면 `BAD_REQUEST`다. */
+async function defaultModel(engine: AiEngine): Promise<LanguageModel> {
+	const { keyId, model } = await getSettings(engine.db);
+	if (keyId === null || model === null) throw new MontiError("BAD_REQUEST", "기본 AI 키와 모델이 설정되지 않았습니다");
+	return storedModel({ db: engine.db, monti: engine.monti, keyId, model });
 }
 
 /** 이번 실행의 모델: `keyId`·`model`을 함께 넘겼으면 그 키·모델, 둘 다 생략했으면 사이트 기본값. 하나만 넘기면 `BAD_REQUEST`다. */

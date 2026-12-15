@@ -2,6 +2,7 @@ import { ContextMenu, Icon, LocaleBadge } from "@monti-cms/ui";
 import { FileText } from "lucide-react";
 import type { Entry, Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { withOccurrenceKeys } from "../../../shared/lib/occurrence-keys.ts";
 import { TileCard, TileGrid } from "../../../shared/ui/tile-grid.tsx";
 import type { ColumnDef } from "../model/columns.ts";
 import { extractCoverMediaId, extractPreviewLines } from "../model/rows.ts";
@@ -89,11 +90,8 @@ function EntrySheetTile({
 					<img src={coverUrl} alt="" draggable={false} className="h-full w-full object-cover" />
 				) : previewLines.length > 0 ? (
 					<div className="flex h-full w-full flex-col gap-1.5 overflow-hidden p-3.5 text-start">
-						{previewLines.map((line, index) => (
-							<p
-								key={`${entry.id}-p-${index}`}
-								className="m-0 line-clamp-2 break-keep text-ink-soft text-type-caption leading-relaxed"
-							>
+						{withOccurrenceKeys(previewLines).map(({ key, line }) => (
+							<p key={key} className="m-0 line-clamp-2 break-keep text-ink-soft text-type-caption leading-relaxed">
 								{line}
 							</p>
 						))}

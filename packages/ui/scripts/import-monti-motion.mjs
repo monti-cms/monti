@@ -1,6 +1,6 @@
 // Monti 모션 묶음(ZIP을 푼 폴더)에서 앱이 실제로 불러오는 파일만 가져온다.
 // - Lottie JSON을 src/assets/lottie로 복사한다(쓱쓱 전신은 검은 손끝판 Monti-Working/monti-working-black).
-// - 상태마다 멈춘 그림(still SVG)의 경로를 src/primitives/monti-stills.ts로 옮긴다. 색은 역할 이름으로 바꿔 토큰에 묶는다.
+// - 상태마다 멈춘 그림(still SVG)의 경로를 src/assets/monti-stills.json으로 옮긴다. 색은 역할 이름으로 바꿔 토큰에 묶는다.
 // - 전신은 상태마다 움직임 전체가 지나가는 범위를 브라우저(Playwright · lottie-web)로 재어 그 상태의 틀로 적는다.
 // 쓰기: node packages/ui/scripts/import-monti-motion.mjs <풀어 둔 묶음 폴더>
 // 묶음 폴더에는 Monti-Motion과 Monti-Working이 나란히 있어야 한다. 끝난 뒤 biome으로 포맷한다.
@@ -110,36 +110,11 @@ const one = (map) => {
 };
 const FULL_VIEWBOX_OF_PACK = one(full);
 const frames = await measureFrames();
-const table = (map) =>
-	`{\n${Object.entries(map)
-		.map(
-			([state, still]) =>
-				`\t${state}: [\n${still.parts.map(([role, d]) => `\t\t["${role}", "${d}"],`).join("\n")}\n\t],`,
-		)
-		.join("\n")}\n}`;
+const partsOf = (map) => Object.fromEntries(Object.entries(map).map(([state, still]) => [state, still.parts]));
 
+// 데이터는 그림 파일 곁(src/assets)의 JSON으로 둔다. 타입은 src/primitives/monti-stills.ts가 붙인다.
 writeFileSync(
-	join(UI, "src/primitives/monti-stills.ts"),
-	`// 이 파일은 scripts/import-monti-motion.mjs가 Monti 모션 묶음의 멈춘 그림(still SVG)에서 만든다. 손으로 고치지 않는다.
-// 각 조각은 [역할, 경로]다. body는 몸, tip은 손끝, line은 손끝이 그은 선(굵기 14), white는 눈 흰자, pupil은 눈동자다.
-
-export type MontiStillPart = readonly ["body" | "tip" | "line" | "white" | "pupil", string];
-
-/** 전신 그림판. Lottie의 1024 정사각 캔버스와 같은 자리다. */
-export const FULL_VIEWBOX = "${FULL_VIEWBOX_OF_PACK}";
-/** 눈 배지 그림판. Lottie의 720×497 캔버스와 같은 자리다. */
-export const EYES_VIEWBOX = "${one(eyes)}";
-
-/** 상태마다 움직임 전체가 지나가는 범위 [x, y, 너비, 높이](전신 그림판 단위). 전신은 이 틀만큼 자리를 잡는다. */
-export const FULL_FRAMES = {
-${Object.entries(frames)
-	.map(([state, box]) => `\t${state}: [${box.join(", ")}],`)
-	.join("\n")}
-} satisfies Record<string, readonly [number, number, number, number]>;
-
-export const FULL_STILLS = ${table(full)} satisfies Record<string, readonly MontiStillPart[]>;
-
-export const EYES_STILLS = ${table(eyes)} satisfies Record<string, readonly MontiStillPart[]>;
-`,
+	join(UI, "src/assets/monti-stills.json"),
+	`${JSON.stringify({ fullViewBox: FULL_VIEWBOX_OF_PACK, eyesViewBox: one(eyes), frames, full: partsOf(full), eyes: partsOf(eyes) }, null, "\t")}\n`,
 );
 console.log(`전신 ${FULL.length} · 눈 배지 ${EYES.length}을 가져왔습니다.`);

@@ -38,6 +38,14 @@ export const Assistant: Story = {
 	},
 };
 
+/** 대화 칸 위쪽에 쌓여 있는 지난 문답. */
+const OLD_MESSAGES = [
+	{ id: "old-1", from: "user", text: "1번째 질문이에요." },
+	{ id: "old-2", from: "assistant", text: "알겠어요. 글을 읽고 정리해 둘게요." },
+	{ id: "old-3", from: "user", text: "2번째 질문이에요." },
+	{ id: "old-4", from: "assistant", text: "알겠어요. 글을 읽고 정리해 둘게요." },
+] as const;
+
 export const Thread: Story = {
 	name: "대화 칸",
 	decorators: [
@@ -52,11 +60,9 @@ export const Thread: Story = {
 			<ChatItem messageId="day">
 				<ChatMarker variant="separator">오늘</ChatMarker>
 			</ChatItem>
-			{Array.from({ length: 4 }, (_, index) => (
-				<ChatItem key={`old-${index + 1}`} messageId={`old-${index + 1}`} scrollAnchor={index % 2 === 0}>
-					<ChatMessage from={index % 2 === 0 ? "user" : "assistant"}>
-						{index % 2 === 0 ? `${index / 2 + 1}번째 질문이에요.` : "알겠어요. 글을 읽고 정리해 둘게요."}
-					</ChatMessage>
+			{OLD_MESSAGES.map((message) => (
+				<ChatItem key={message.id} messageId={message.id} scrollAnchor={message.from === "user"}>
+					<ChatMessage from={message.from}>{message.text}</ChatMessage>
 				</ChatItem>
 			))}
 			<DemoConversation />

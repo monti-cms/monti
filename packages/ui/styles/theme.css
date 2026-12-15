@@ -125,8 +125,6 @@
 	::before,
 	::after,
 	button {
-		/* biome-ignore lint/correctness/noUnknownProperty: corner-shape는 Biome가 아직 모르는 새 CSS 속성이다. */
-		/* biome-ignore lint/correctness/noUnknownFunction: superellipse()는 corner-shape의 값이다. */
 		corner-shape: superellipse(1.6);
 	}
 
@@ -178,8 +176,6 @@
 	--monti-tracking-tight: -0.02em;
 }
 
-/* biome-ignore lint/correctness/noUnknownProperty: corner-shape는 Biome가 아직 모르는 새 CSS 속성이다. */
-/* biome-ignore lint/correctness/noUnknownFunction: superellipse()는 corner-shape의 값이다. */
 @supports not (corner-shape: superellipse(1.6)) {
 	:where(:root) {
 		--monti-corner-scale: 1.3;

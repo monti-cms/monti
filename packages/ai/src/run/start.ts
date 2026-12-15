@@ -4,10 +4,9 @@ import { getSettings, updateSettings } from "../db/settings";
 import type { AiDatabase } from "../db/types";
 import { listModels } from "../providers/models";
 import { buildTools } from "../tools/build";
-import { complete } from "./complete";
 import { deleteIdleConversation, run } from "./loop";
 import { aiOptionsOf } from "./plugin";
-import type { AiEngine, AiRunInput, CompleteInput, MontiAi, StartAiOptions, UpdateAiSettingsInput } from "./types";
+import type { AiEngine, AiRunInput, MontiAi, StartAiOptions, UpdateAiSettingsInput } from "./types";
 
 /**
  * AI 엔진을 시작한다. `monti`의 설정에 `ai()` 플러그인이 없거나, 그 `exclude`에 명세에 없는 작업이 있거나, 도구 이름이 겹치면
@@ -27,15 +26,11 @@ function aiOf(engine: AiEngine): MontiAi {
 	function runWith(input: AiRunInput) {
 		return run(engine, input);
 	}
-	function completeWith(input: CompleteInput) {
-		return complete(engine, input);
-	}
 	return {
 		settings: settingsOf(engine),
 		models: modelsOf(engine),
 		conversations: conversationsOf(engine),
 		run: runWith,
-		complete: completeWith,
 	};
 }
 

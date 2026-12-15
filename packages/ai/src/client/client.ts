@@ -1,5 +1,5 @@
 import type { HttpChatTransportInitOptions, UIMessage } from "ai";
-import type { AiModelInfo, AiSettings, CompleteInput, ToolApprovalDecision, UpdateAiSettingsInput } from "../run/types";
+import type { AiModelInfo, AiSettings, ToolApprovalDecision, UpdateAiSettingsInput } from "../run/types";
 import { AiClientError, badRequest, errorFromResponse } from "./error";
 import type {
 	AiCallOptions,
@@ -43,22 +43,12 @@ export function createAiClient(options: AiClientOptions = {}): AiClient {
 	function chatTransportOptions(transport?: AiChatTransportOptions): HttpChatTransportInitOptions<UIMessage> {
 		return buildTransportOptions(config, transport);
 	}
-	function complete(input: Omit<CompleteInput, "signal">, call?: AiCallOptions): Promise<{ value: unknown }> {
-		return send<{ value: unknown }>(config, {
-			method: "POST",
-			path: "/complete",
-			hasBody: true,
-			body: input,
-			options: call,
-		});
-	}
 	return {
 		runUrl: config.runUrl,
 		chatTransportOptions,
 		settings: settingsOf(config),
 		models: modelsOf(config),
 		conversations: conversationsOf(config),
-		complete,
 	};
 }
 
