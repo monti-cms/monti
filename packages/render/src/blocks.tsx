@@ -1,5 +1,5 @@
 import type { Block } from "@monti-cms/core";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import {
 	BUILT_IN_BLOCK_TYPES,
 	BUILT_IN_MARK_TYPES,
@@ -9,7 +9,16 @@ import {
 } from "./footnotes";
 import { normalizeLevel, plainTextOf } from "./heading";
 import { type InlineRenderContext, renderInlines } from "./inlines";
-import { componentOf, integerAtLeast, isRecord, isSafeUrl, MAX_DEPTH, nonEmptyString, safeLanguage } from "./safe-url";
+import {
+	componentOf,
+	integerAtLeast,
+	isFiniteNumber,
+	isRecord,
+	isSafeUrl,
+	MAX_DEPTH,
+	nonEmptyString,
+	safeLanguage,
+} from "./safe-url";
 import type { BlockRenderProps, RenderComponents, RenderMedia } from "./types";
 
 export interface BlockRenderContext {
@@ -60,15 +69,27 @@ function renderCodeBlock(block: Block, text: string, key: string): ReactNode {
 	);
 }
 
+function imageAlt(attrs: Record<string, unknown>): string {
+	if (attrs.decorative === true) return "";
+	return typeof attrs.alt === "string" ? attrs.alt : "";
+}
+
+function imageAlign(value: unknown): "left" | "center" | "right" | undefined {
+	return value === "left" || value === "center" || value === "right" ? value : undefined;
+}
+
+function percentWidthStyle(value: unknown): CSSProperties | undefined {
+	return isFiniteNumber(value) && value >= 1 && value <= 100 ? { width: `${value}%` } : undefined;
+}
+
 function renderImage(attrs: Record<string, unknown>, media: RenderMedia | undefined, key: string): ReactNode {
 	const src = media?.url ?? (isSafeUrl(attrs.src) ? attrs.src : undefined);
-	const alt = typeof attrs.alt === "string" ? attrs.alt : "";
 	const caption = nonEmptyString(attrs.caption);
 	const width = src ? integerAtLeast(media?.width, 1) : undefined;
 	const height = src ? integerAtLeast(media?.height, 1) : undefined;
 	return (
-		<figure key={key}>
-			<img src={src} alt={alt} width={width} height={height} />
+		<figure key={key} data-align={imageAlign(attrs.align)} style={percentWidthStyle(attrs.widthPercent)}>
+			<img src={src} alt={imageAlt(attrs)} width={width} height={height} />
 			{caption ? <figcaption>{caption}</figcaption> : null}
 		</figure>
 	);
@@ -98,6 +119,17 @@ function renderTableRow(row: unknown[], isHeader: boolean, key: string, ctx: Blo
 	return <tr key={key}>{cells}</tr>;
 }
 
+function renderColgroup(colWidths: unknown, columnCount: number, key: string): ReactNode {
+	if (!Array.isArray(colWidths) || colWidths.length !== columnCount) return null;
+	const cols: ReactNode[] = [];
+	for (let col = 0; col < columnCount; col++) {
+		const width: unknown = colWidths[col];
+		if (!isFiniteNumber(width) || width <= 0) return null;
+		cols.push(<col key={`${key}-w${col}`} style={{ width: `${width}%` }} />);
+	}
+	return <colgroup>{cols}</colgroup>;
+}
+
 function renderTableSections(attrs: Record<string, unknown>, key: string, ctx: BlockRenderContext): ReactNode {
 	if (!Array.isArray(attrs.rows)) return null;
 	const rows = attrs.rows.filter(Array.isArray);
@@ -111,6 +143,7 @@ function renderTableSections(attrs: Record<string, unknown>, key: string, ctx: B
 	}
 	return (
 		<>
+			{renderColgroup(attrs.colWidths, rows[0].length, key)}
 			{head}
 			{body.length > 0 ? <tbody>{body}</tbody> : null}
 		</>
