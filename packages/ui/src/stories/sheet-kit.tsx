@@ -1,5 +1,5 @@
-// 부품 모음 시트(기초 부품 · 패턴) 두 장이 같이 쓰는 틀. 부품 코드는 이 파일을 가져오지 않는다.
-// 시트는 바뀐 곳을 한 장으로 견주려고 만든다: 각 부품의 스토리를 그대로 불러와 늘어놓고, 떠 있는 판은 열린 채로 둔다.
+// 모음 시트(Overview의 Foundations · Components · Editor · AI)가 같이 쓰는 틀. 부품 코드는 이 파일을 가져오지 않는다.
+// 시트는 바뀐 곳을 갈래마다 한 장으로 견주려고 만든다: 각 부품의 스토리를 그대로 불러와 늘어놓고, 떠 있는 판은 열린 채로 둔다.
 // 스토리를 불러오므로 예시 데이터는 스토리 한 곳에만 있다. play는 돌리지 않는다(한 장에서 수십 개가 초점을 다툰다).
 
 import { composeStories, type Meta } from "@storybook/react-vite";
@@ -89,7 +89,7 @@ export type SheetMode =
 	| { kind: "both"; height: string; open: string[] }
 	| { kind: "page"; height: string };
 
-type StoryModule = { default: Meta; __namedExportsOrder?: string[] } & Record<string, unknown>;
+export type StoryModule = { default: Meta; __namedExportsOrder?: string[] } & Record<string, unknown>;
 type SheetStory = { key: string; label: string; Story: ComponentType };
 
 type StoryExport = { name?: string; args?: object; render?: unknown; play?: unknown };
@@ -117,26 +117,40 @@ function storiesOf(module: StoryModule): SheetStory[] {
 		}));
 }
 
-/** import.meta.glob이 돌려준 스토리 파일들을 제목 순으로 한 장에 늘어놓는다. `modes`에 없는 파일은 plain. */
+/** 제목에서 갈래 다음 마디가 `order`의 몇 번째인지. 적히지 않은 마디는 맨 뒤다. */
+function rankOf(title: string, prefix: string, order: readonly string[]): number {
+	const rank = order.indexOf(title.slice(prefix.length).split("/")[0] ?? "");
+	return rank === -1 ? order.length : rank;
+}
+
+/**
+ * 제목이 `prefix`로 시작하는 스토리 파일만 한 장에 늘어놓는다. 차례는 `order`(사이드바 차례), 같은 자리 안에서는 제목 순.
+ * `modes`에 없는 파일은 plain.
+ */
 export function StorySheet({
 	modules,
 	modes,
+	prefix,
+	order,
 }: {
 	modules: Record<string, StoryModule>;
 	modes: Record<string, SheetMode>;
+	prefix: string;
+	order: readonly string[];
 }) {
 	const files = Object.entries(modules)
 		.map(([path, module]) => ({
 			name: path.split("/").at(-1)?.replace(".stories.tsx", "") ?? path,
-			title: module.default.title ?? path,
-			stories: storiesOf(module),
+			title: module.default.title ?? "",
+			module,
 		}))
-		.sort((a, b) => a.title.localeCompare(b.title));
+		.filter(({ title }) => title.startsWith(prefix))
+		.sort((a, b) => rankOf(a.title, prefix, order) - rankOf(b.title, prefix, order) || a.title.localeCompare(b.title));
 	return (
 		<>
 			{files.map((file) => (
 				<Section key={file.name} title={file.title}>
-					<StoryFile stories={file.stories} mode={modes[file.name] ?? { kind: "plain" }} />
+					<StoryFile stories={storiesOf(file.module)} mode={modes[file.name] ?? { kind: "plain" }} />
 				</Section>
 			))}
 		</>

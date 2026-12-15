@@ -13,7 +13,7 @@ import {
 } from "./trace.tsx";
 
 const meta = {
-	title: "Patterns/Trace",
+	title: "AI/Trace",
 	tags: ["autodocs"],
 	component: TraceLine,
 	subcomponents: {

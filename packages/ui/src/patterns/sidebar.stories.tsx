@@ -5,7 +5,7 @@ import { DemoSidebarFooter, DemoSidebarGroups } from "../stories/demo.tsx";
 import { Sidebar, SidebarGroup, SidebarItem } from "./sidebar.tsx";
 
 const meta = {
-	title: "Patterns/Sidebar",
+	title: "Components/Layout/Sidebar",
 	component: Sidebar,
 	subcomponents: { SidebarGroup, SidebarItem },
 	parameters: { layout: "fullscreen" },

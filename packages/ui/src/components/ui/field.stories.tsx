@@ -5,7 +5,7 @@ import { Input } from "./input.tsx";
 import { Textarea } from "./textarea.tsx";
 
 const meta = {
-	title: "Components/Field",
+	title: "Components/Forms/Field",
 	component: Field,
 	args: { label: "사이트 이름", help: "검색 결과와 탭에 보이는 이름", children: <Input defaultValue="Monti 블로그" /> },
 	decorators: [(Story) => <div className="max-w-65">{Story()}</div>],

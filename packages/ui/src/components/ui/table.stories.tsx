@@ -11,7 +11,7 @@ const POSTS = [
 ];
 
 const meta = {
-	title: "Components/Table",
+	title: "Components/Display/Table",
 	component: Table,
 	subcomponents: { TableHeader, TableBody, TableFooter, TableRow, TableHead, TableCell, TableCaption },
 } satisfies Meta<typeof Table>;

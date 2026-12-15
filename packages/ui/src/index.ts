@@ -1,6 +1,24 @@
 export * from "./foundation.ts";
 export { AiChatPanel, type AiChatPanelProps, type AiChatSuggestion } from "./patterns/ai-chat-panel.tsx";
+export { type Anchor, Anchored, type AnchoredPlace, type AnchoredProps, type Spot } from "./patterns/anchored.tsx";
 export { Banner, type BannerProps } from "./patterns/banner.tsx";
+export {
+	BlockBarPlace,
+	type BlockBarPlaceProps,
+	BlockBox,
+	type BlockBoxProps,
+	type BlockCorner,
+	type BlockWidth,
+	ResizeCorner,
+	type ResizeCornerProps,
+} from "./patterns/block-box.tsx";
+export {
+	BlockHandle,
+	type BlockHandleProps,
+	DropLine,
+	HeldBlock,
+	type HeldBlockProps,
+} from "./patterns/block-handle.tsx";
 export { BulkActionBar, type BulkActionBarProps } from "./patterns/bulk-action-bar.tsx";
 export { ChatInput, type ChatInputProps } from "./patterns/chat-input.tsx";
 export { ChatPicker, type ChatPickerItem, type ChatPickerProps } from "./patterns/chat-picker.tsx";
@@ -34,13 +52,42 @@ export {
 	CodeBlockTitle,
 } from "./patterns/code-block.tsx";
 export {
+	CommandList,
+	CommandListEmpty,
+	CommandListGroup,
+	type CommandListGroupProps,
+	CommandListItem,
+	type CommandListItemProps,
+	type CommandListProps,
+} from "./patterns/command-list.tsx";
+export {
 	ToggleButton,
 	type ToggleButtonProps,
 } from "./patterns/controls.tsx";
 export { ConfirmDialog, type ConfirmDialogProps, Dialog, type DialogProps } from "./patterns/dialog.tsx";
+export {
+	FileBlockCard,
+	type FileBlockCardProps,
+	LinkCard,
+	type LinkCardLabels,
+	type LinkCardProps,
+} from "./patterns/editor-blocks.tsx";
 export { EditorTopbar, type EditorTopbarProps } from "./patterns/editor-topbar.tsx";
 export { EmptyState, type EmptyStateProps } from "./patterns/empty-state.tsx";
+export {
+	FloatingBar,
+	FloatingBarButton,
+	type FloatingBarButtonProps,
+	type FloatingBarProps,
+	FloatingBarSeparator,
+} from "./patterns/floating-bar.tsx";
 export { FloatingPanel, type FloatingPanelProps } from "./patterns/floating-panel.tsx";
+export {
+	FootnoteItem,
+	type FootnoteItemProps,
+	FootnoteList,
+	type FootnoteListProps,
+} from "./patterns/footnote-list.tsx";
 export {
 	ModelMenu,
 	type ModelMenuModel,
@@ -83,6 +130,14 @@ export {
 	SuggestionCard,
 	type SuggestionCardProps,
 } from "./patterns/suggestion.tsx";
+export {
+	TableAddStrip,
+	type TableAddStripProps,
+	TableColumnResize,
+	type TableColumnResizeProps,
+	TableGrip,
+	type TableGripProps,
+} from "./patterns/table-grips.tsx";
 export { Toast, type ToastProps } from "./patterns/toast.tsx";
 export {
 	ToolApprovalCard,
@@ -102,3 +157,4 @@ export {
 	type TraceStatus,
 	TraceTitle,
 } from "./patterns/trace.tsx";
+export { UploadingImage, type UploadingImageProps } from "./patterns/uploading-image.tsx";

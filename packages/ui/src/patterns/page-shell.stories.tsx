@@ -28,7 +28,7 @@ import { SearchInput } from "./search-input.tsx";
 import { Pager, StatusBar } from "./status-bar.tsx";
 
 const meta = {
-	title: "Patterns/PageShell",
+	title: "Components/Layout/PageShell",
 	component: PageShell,
 	parameters: { layout: "fullscreen" },
 	decorators: [

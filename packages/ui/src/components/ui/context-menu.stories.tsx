@@ -3,7 +3,7 @@ import { expect, fireEvent, screen, waitFor } from "storybook/test";
 import { ContextMenu, ContextMenuItem, ContextMenuSeparator } from "./context-menu.tsx";
 
 const meta = {
-	title: "Components/ContextMenu",
+	title: "Components/Overlays/ContextMenu",
 	component: ContextMenu,
 	args: {
 		trigger: (

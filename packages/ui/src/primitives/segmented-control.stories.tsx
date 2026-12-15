@@ -5,7 +5,7 @@ import { Icon } from "./icon.tsx";
 import { SegmentedControl } from "./segmented-control.tsx";
 
 const meta = {
-	title: "Primitives/SegmentedControl",
+	title: "Components/Actions/SegmentedControl",
 	component: SegmentedControl,
 	args: {
 		"aria-label": "테마",

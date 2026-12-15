@@ -5,7 +5,7 @@ import { FileRow } from "./file-row.tsx";
 const IMAGE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="#e9c46a"/><path d="M0 58Q22 42 42 56T80 50V80H0Z" fill="#2a7f72"/></svg>')}`;
 
 const meta = {
-	title: "Primitives/FileRow",
+	title: "Components/Display/FileRow",
 	component: FileRow,
 	args: { name: "목차.pdf", onRemove: fn(), removeLabel: "목차.pdf 빼기" },
 	decorators: [

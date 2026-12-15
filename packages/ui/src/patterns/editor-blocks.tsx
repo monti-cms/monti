@@ -1,0 +1,139 @@
+import { Check, Copy, ExternalLink, FileText, FileX, Pencil, Unlink } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
+import { Icon } from "../foundation.ts";
+import { cn, focusRing } from "../lib/utils.ts";
+import { EDITOR_TRANSITION } from "./editor-button.tsx";
+import { BAR_BUTTON, FloatingBar, FloatingBarButton } from "./floating-bar.tsx";
+import { Tooltip } from "./tooltip.tsx";
+
+export interface FileBlockCardProps {
+	/** 파일 이름. 길면 끝을 줄이고, 가리키면 다 보인다. */
+	name: string;
+	/** 종류와 크기(`PDF · 2.3 MB`)나 쓸 수 없는 까닭. 줄이지 않는다. */
+	meta: ReactNode;
+	/** 파일 종류 아이콘(`<Icon icon={ImageOff} />`). 감싸지 않고 바로 준다. 없으면 문서 아이콘. */
+	icon?: ReactNode;
+	/** 파일을 찾을 수 없거나 올리지 못했으면 `danger`. */
+	tone?: "danger";
+	/** 끝에 서는 작은 버튼 하나(올리지 못한 파일의 `다시 시도`). `Button size="sm"`. */
+	action?: ReactNode;
+}
+
+/** 본문 속 파일 한 줄. 고르기와 막대는 `BlockBox corner="control"`이 맡는다. */
+export function FileBlockCard({ name, meta, icon, tone, action }: FileBlockCardProps) {
+	const danger = tone === "danger";
+	return (
+		<div
+			data-slot="file-block-card"
+			data-tone={tone}
+			// 오류 면은 틀(frame)과 같은 밝기라, 그 위의 버튼도 틀 위의 버튼처럼 선다.
+			data-monti-surface={danger ? "frame" : "block"}
+			className={cn(
+				"flex h-12 w-full min-w-0 items-center rounded-control border px-label-4/2.5 font-sans text-ink has-[button]:pe-2.5 [&>svg]:shrink-0",
+				danger ? "border-danger-line bg-danger-soft [&>svg]:text-danger" : "border-line bg-block [&>svg]:text-ink-soft",
+			)}
+		>
+			{icon ?? <Icon icon={danger ? FileX : FileText} />}
+			<span title={name} className="min-w-0 flex-1 truncate text-type-body">
+				{name}
+			</span>
+			<span
+				data-slot="file-block-meta"
+				className={cn(
+					"shrink-0 whitespace-nowrap text-type-caption tabular-nums",
+					danger ? "text-danger" : "text-ink-soft",
+				)}
+			>
+				{meta}
+			</span>
+			{action}
+		</div>
+	);
+}
+
+export interface LinkCardLabels {
+	card: string;
+	open: string;
+	copy: string;
+	copied: string;
+	edit: string;
+	unlink: string;
+}
+
+const LINK_LABELS: LinkCardLabels = {
+	card: "링크",
+	open: "열기",
+	copy: "복사",
+	copied: "복사했어요",
+	edit: "수정",
+	unlink: "링크 빼기",
+};
+
+export interface LinkCardProps {
+	/** 링크 주소. 안전한 주소인지는 쓰는 쪽이 먼저 검사한다. */
+	href: string;
+	onEdit?: () => void;
+	onUnlink?: () => void;
+	/** 읽기 전용이면 수정 · 빼기만 감추고 열기 · 복사는 그대로 둔다. */
+	readOnly?: boolean;
+	labels?: Partial<LinkCardLabels>;
+}
+
+/** 커서가 링크 위에 있을 때 뜨는 작은 카드. `Anchored place="below-start"`에 담는다. */
+export function LinkCard({ href, onEdit, onUnlink, readOnly = false, labels }: LinkCardProps) {
+	const text = { ...LINK_LABELS, ...labels };
+	const [copied, setCopied] = useState(false);
+	useEffect(() => {
+		if (!copied) return;
+		const timeout = setTimeout(() => setCopied(false), 2000);
+		return () => clearTimeout(timeout);
+	}, [copied]);
+	return (
+		<FloatingBar label={text.card}>
+			<span data-slot="link-card-href" title={href} className="max-w-64 truncate ps-2.5 pe-1.5 text-type-label">
+				{href}
+			</span>
+			<Tooltip label={text.open}>
+				<a
+					href={href}
+					target="_blank"
+					rel="noopener noreferrer"
+					aria-label={text.open}
+					onMouseDown={(event) => event.preventDefault()}
+					className={cn(
+						"inline-flex flex-none items-center justify-center outline-none",
+						EDITOR_TRANSITION,
+						focusRing,
+						BAR_BUTTON,
+					)}
+				>
+					<Icon icon={ExternalLink} />
+				</a>
+			</Tooltip>
+			<FloatingBarButton
+				label={copied ? text.copied : text.copy}
+				onClick={() => {
+					navigator.clipboard
+						.writeText(href)
+						.then(() => setCopied(true))
+						.catch(() => {});
+				}}
+			>
+				<Icon icon={copied ? Check : Copy} />
+			</FloatingBarButton>
+			{readOnly ? null : (
+				<>
+					<FloatingBarButton label={text.edit} onClick={onEdit}>
+						<Icon icon={Pencil} />
+					</FloatingBarButton>
+					<FloatingBarButton label={text.unlink} onClick={onUnlink}>
+						<Icon icon={Unlink} />
+					</FloatingBarButton>
+				</>
+			)}
+			<span aria-live="polite" className="sr-only">
+				{copied ? text.copied : ""}
+			</span>
+		</FloatingBar>
+	);
+}

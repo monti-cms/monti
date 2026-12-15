@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Textarea } from "./textarea.tsx";
 
 const meta = {
-	title: "Components/Textarea",
+	title: "Components/Forms/Textarea",
 	component: Textarea,
 	args: {
 		"aria-label": "말투와 규칙",

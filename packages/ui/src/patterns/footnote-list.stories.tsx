@@ -1,0 +1,84 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
+import { expect, within } from "storybook/test";
+import { EDITABLE, hitSize, Paper, PROSE } from "../stories/editor-demo.tsx";
+import { FootnoteItem, FootnoteList } from "./footnote-list.tsx";
+
+const meta = {
+	title: "Editor/FootnoteList",
+	parameters: { layout: "padded" },
+} satisfies Meta;
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+const FOOTNOTES = [
+	{ id: "bakery", text: "일요일에는 아홉 시에 연다." },
+	{
+		id: "embankment",
+		text: "둑길은 1968년에 쌓았고, 2011년에 북쪽 끝 2km를 새로 포장했다. 비가 많이 온 다음 날에는 강 쪽 길이 잠기는 곳이 있어 시장 쪽으로 돌아가야 한다.",
+	},
+	{ id: "stop", text: "버스는 한 시간에 두 대 온다." },
+];
+
+function FootnoteDemo({ readOnly }: { readOnly?: boolean }) {
+	const [notes, setNotes] = useState(FOOTNOTES);
+	return (
+		<Paper label={readOnly ? "읽기 전용" : "편집"}>
+			<p className={`${PROSE} pb-8`}>
+				아침 일곱 시, 역 앞 빵집
+				{notes.map((note, index) => (
+					<sup key={note.id} className="px-0.5 text-ink-soft text-type-caption">
+						{index + 1}
+					</sup>
+				))}
+				에 불이 켜진다.
+			</p>
+			{notes.length > 0 ? (
+				<FootnoteList label={readOnly ? "읽기 전용 각주" : "각주"}>
+					{notes.map((note, index) => (
+						<FootnoteItem
+							key={note.id}
+							number={index + 1}
+							readOnly={readOnly}
+							onRemove={() => setNotes((was) => was.filter(({ id }) => id !== note.id))}
+						>
+							<div {...(readOnly ? null : { ...EDITABLE, "aria-label": `각주 ${index + 1}` })} className="outline-none">
+								{note.text}
+							</div>
+						</FootnoteItem>
+					))}
+				</FootnoteList>
+			) : null}
+		</Paper>
+	);
+}
+
+export const Footnotes: Story = {
+	name: "각주",
+	render: () => (
+		<div className="flex flex-col gap-4">
+			<FootnoteDemo />
+			<FootnoteDemo readOnly />
+		</div>
+	),
+	play: async ({ canvas, userEvent }) => {
+		const notes = within(canvas.getByRole("region", { name: "각주" }));
+		const remove = notes.getByRole("button", { name: "각주 2 지우기" });
+		await expect(hitSize(remove)).toBeGreaterThanOrEqual(24);
+
+		// 글이 여러 줄이어도 지우기 버튼은 첫 줄의 가운데에 선다.
+		const text = notes.getByRole("textbox", { name: "각주 2" }).getBoundingClientRect();
+		await expect(text.height).toBeGreaterThan(22);
+		const button = remove.getBoundingClientRect();
+		await expect(Math.abs(button.top + button.height / 2 - (text.top + 11))).toBeLessThanOrEqual(1);
+
+		await userEvent.click(remove);
+		await expect(notes.getAllByRole("listitem")).toHaveLength(2);
+		await expect(notes.getByRole("textbox", { name: "각주 2" })).toHaveTextContent("버스는 한 시간에 두 대 온다.");
+
+		const readOnly = within(canvas.getByRole("region", { name: "읽기 전용 각주" }));
+		await expect(readOnly.getAllByRole("listitem")).toHaveLength(3);
+		await expect(readOnly.queryByRole("button")).toBeNull();
+	},
+};

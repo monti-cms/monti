@@ -4,7 +4,7 @@ import { ScrollArea } from "./scroll-area.tsx";
 const ROWS = Array.from({ length: 12 }, (_, index) => `스크롤 줄 ${index + 1}`);
 
 const meta = {
-	title: "Components/ScrollArea",
+	title: "Components/Display/ScrollArea",
 	component: ScrollArea,
 	decorators: [
 		(Story) => (

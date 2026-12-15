@@ -1,11 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Eye, PanelRight } from "lucide-react";
+import { Eye, PanelRight, Redo2, Undo2 } from "lucide-react";
+import { useState } from "react";
 import { expect, fn } from "storybook/test";
 import { Button, Icon, StatusDot } from "../foundation.ts";
 import { EditorTopbar } from "./editor-topbar.tsx";
+import { Tooltip } from "./tooltip.tsx";
 
 const meta = {
-	title: "Patterns/EditorTopbar",
+	title: "Editor/EditorTopbar",
 	component: EditorTopbar,
 	parameters: { layout: "fullscreen" },
 	args: {
@@ -43,4 +45,59 @@ export const Default: Story = {
 export const TitleOnly: Story = {
 	name: "제목만",
 	args: { onBack: undefined, meta: undefined, actions: undefined },
+};
+
+/** 초안 편집: 되돌리기 · 다시 실행은 저장 시각 바로 뒤, 할 일 버튼들보다 앞에 붙어 선다. 할 것이 없으면 흐려진다. */
+function DraftTopbar() {
+	const [step, setStep] = useState(1);
+	const moves = [
+		{ label: "되돌리기", icon: Undo2, to: step - 1, disabled: step === 0 },
+		{ label: "다시 실행", icon: Redo2, to: step + 1, disabled: step === 1 },
+	];
+	return (
+		<EditorTopbar
+			onBack={() => {}}
+			title="API 키 넣기"
+			meta={<StatusDot status="draft" />}
+			actions={
+				<>
+					<span className="me-1 text-ink-soft text-type-caption">저장됨</span>
+					<div className="flex items-center">
+						{moves.map(({ label, icon, to, disabled }) => (
+							<Tooltip key={label} label={label}>
+								<Button variant="quiet" iconOnly aria-label={label} disabled={disabled} onClick={() => setStep(to)}>
+									<Icon icon={icon} />
+								</Button>
+							</Tooltip>
+						))}
+					</div>
+					<Tooltip label="미리보기">
+						<Button variant="quiet" iconOnly aria-label="미리보기">
+							<Icon icon={Eye} />
+						</Button>
+					</Tooltip>
+					<Tooltip label="글 설정">
+						<Button variant="quiet" iconOnly aria-label="글 설정">
+							<Icon icon={PanelRight} />
+						</Button>
+					</Tooltip>
+					<Button variant="brand">발행하기</Button>
+				</>
+			}
+		/>
+	);
+}
+
+export const DraftUndoRedo: Story = {
+	name: "초안 · 되돌리기와 다시 실행",
+	render: () => <DraftTopbar />,
+	play: async ({ canvas, userEvent }) => {
+		const undo = canvas.getByRole("button", { name: "되돌리기" });
+		const redo = canvas.getByRole("button", { name: "다시 실행" });
+		await expect(undo).toBeEnabled();
+		await expect(redo).toBeDisabled();
+		await userEvent.click(undo);
+		await expect(undo).toBeDisabled();
+		await expect(redo).toBeEnabled();
+	},
 };

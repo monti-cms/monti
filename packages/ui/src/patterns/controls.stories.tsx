@@ -5,7 +5,7 @@ import { Icon } from "../foundation.ts";
 import { ToggleButton } from "./controls.tsx";
 
 const meta = {
-	title: "Patterns/Controls",
+	title: "Components/Actions/ToggleButton",
 	component: ToggleButton,
 	args: { pressed: true },
 } satisfies Meta<typeof ToggleButton>;

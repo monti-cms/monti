@@ -17,7 +17,7 @@ export default defineConfig({
 });`;
 
 const meta = {
-	title: "Patterns/CodeBlock",
+	title: "Components/Display/CodeBlock",
 	tags: ["autodocs"],
 	component: CodeBlock,
 	subcomponents: {

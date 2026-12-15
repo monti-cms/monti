@@ -3,7 +3,7 @@ import { expect, fn, screen, userEvent } from "storybook/test";
 import { ConfirmDialog } from "./dialog.tsx";
 
 const meta = {
-	title: "Patterns/ConfirmDialog",
+	title: "Components/Overlays/ConfirmDialog",
 	component: ConfirmDialog,
 	// 열린 확인 창이 문서 쪽 전체를 덮지 않게 이야기마다 제 틀에 그린다.
 	parameters: { docs: { story: { inline: false, iframeHeight: 320 } } },

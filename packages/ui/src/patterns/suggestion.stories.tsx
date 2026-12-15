@@ -7,7 +7,7 @@ import { ChatItem, ChatMessage } from "./chat-thread.tsx";
 import { SuggestedText, SuggestionCard } from "./suggestion.tsx";
 
 const meta = {
-	title: "Patterns/Suggestion",
+	title: "AI/Suggestion",
 	component: SuggestedText,
 	args: { number: 1, onOpen: fn() },
 	// 본문은 늘 흰 판 위에 선다. 넣을 글의 옅은 빨간 면을 실제로 서는 바탕에서 본다.

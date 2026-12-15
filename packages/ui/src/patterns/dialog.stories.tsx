@@ -1,10 +1,16 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { ChevronRight, Folder, FolderUp, Upload } from "lucide-react";
+import { useState } from "react";
 import { expect, screen, waitFor } from "storybook/test";
-import { Button, Input } from "../foundation.ts";
+import { Button, Icon, Input } from "../foundation.ts";
+import { focusRing } from "../lib/utils.ts";
 import { Dialog } from "./dialog.tsx";
+import { EmptyState } from "./empty-state.tsx";
+import { HeaderCrumbButton } from "./page-shell.tsx";
+import { SearchInput } from "./search-input.tsx";
 
 const meta = {
-	title: "Patterns/Dialog",
+	title: "Components/Overlays/Dialog",
 	component: Dialog,
 	// 열린 대화상자가 문서 쪽 전체를 덮지 않게 이야기마다 제 틀에 그린다.
 	parameters: { docs: { story: { inline: false, iframeHeight: 360 } } },
@@ -34,4 +40,152 @@ export const Default: Story = {
 export const WithContent: Story = {
 	name: "입력칸과 함께",
 	args: { description: undefined, children: <Input aria-label="폴더 이름" defaultValue="안내" /> },
+};
+
+const FOLDERS = [
+	{ id: "cover", name: "표지" },
+	{ id: "people", name: "인물" },
+	{ id: "guide", name: "안내" },
+] as const;
+
+const FILES = [
+	...Array.from({ length: 16 }, (_, index) => ({ name: `둑길 ${index + 1}.jpg`, folder: null as string | null })),
+	{ name: "표지 1.jpg", folder: "cover" },
+	{ name: "표지 2.jpg", folder: "cover" },
+	{ name: "인물 1.jpg", folder: "people" },
+	{ name: "안내 지도.png", folder: "guide" },
+];
+
+function MediaPickerDialogDemo() {
+	const [folder, setFolder] = useState<string | null>(null);
+	const [query, setQuery] = useState("");
+	const [picked, setPicked] = useState("둑길 1.jpg");
+	const needle = query.trim();
+	const currentFolder = FOLDERS.find((item) => item.id === folder);
+	const visibleFolders = folder === null && needle === "" ? FOLDERS : [];
+	const visibleFiles = FILES.filter((file) => {
+		if (needle !== "") return file.name.includes(needle);
+		return file.folder === folder;
+	});
+	const title = currentFolder ? (
+		<span className="inline-flex min-w-0 max-w-full items-center gap-0.5">
+			<span className="shrink-0">
+				<HeaderCrumbButton flushStart onClick={() => setFolder(null)}>
+					이미지 고르기
+				</HeaderCrumbButton>
+			</span>
+			<span aria-hidden="true" className="shrink-0 text-ink-soft">
+				<Icon icon={ChevronRight} size="sm" />
+			</span>
+			<span className="min-w-0 truncate ps-1">{currentFolder.name}</span>
+		</span>
+	) : (
+		"이미지 고르기"
+	);
+	return (
+		<Dialog
+			defaultOpen
+			size="lg"
+			title={title}
+			headerActions={
+				<>
+					<div className="w-56">
+						<SearchInput
+							size="sm"
+							aria-label="이미지 검색"
+							placeholder="파일 이름 검색"
+							value={query}
+							onValueChange={setQuery}
+						/>
+					</div>
+					<Button variant="secondary" size="sm">
+						<Icon icon={Upload} size="sm" />
+						올리기
+					</Button>
+				</>
+			}
+			actions={
+				<>
+					<Button variant="quiet">취소</Button>
+					<Button variant="primary">넣기</Button>
+				</>
+			}
+		>
+			<div className="flex min-h-full flex-col gap-4">
+				{folder !== null || visibleFolders.length > 0 ? (
+					<div className="grid grid-cols-[repeat(auto-fill,minmax(184px,1fr))] content-start gap-x-4 gap-y-2.5">
+						{folder !== null ? (
+							<button
+								type="button"
+								onClick={() => setFolder(null)}
+								className={`state-layer flex h-11 w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-control border border-line border-dashed bg-transparent px-3.5 text-ink-soft text-type-menu outline-none hover:border-line-strong hover:text-ink ${focusRing}`}
+							>
+								<Icon icon={FolderUp} size="sm" />
+								<span className="truncate font-medium">상위 폴더</span>
+							</button>
+						) : null}
+						{visibleFolders.map((item) => (
+							<button
+								key={item.id}
+								type="button"
+								onClick={() => setFolder(item.id)}
+								className={`state-layer flex h-11 w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-control border border-line bg-fill px-3.5 text-ink text-type-menu outline-none ${focusRing}`}
+							>
+								<Icon icon={Folder} size="sm" soft />
+								<span className="truncate font-medium">{item.name}</span>
+							</button>
+						))}
+					</div>
+				) : null}
+				{visibleFiles.length === 0 ? (
+					<div className="flex flex-1 items-center justify-center">
+						<EmptyState title="파일이 없어요" />
+					</div>
+				) : (
+					// 실제 미디어 고르기는 관리 화면의 TileGrid를 쓴다. 여기서는 같은 격자 · 테두리로 자리만 보인다.
+					<fieldset
+						aria-label="이미지"
+						className="grid grid-cols-[repeat(auto-fill,minmax(184px,1fr))] content-start gap-x-4 gap-y-5"
+					>
+						{visibleFiles.map((file) => (
+							<label key={file.name} className="group/tile relative flex min-w-0 cursor-pointer flex-col gap-2">
+								<input
+									type="radio"
+									name="image"
+									checked={picked === file.name}
+									onChange={() => setPicked(file.name)}
+									className="peer sr-only"
+								/>
+								<span className="block h-36 rounded-block border border-line bg-fill transition-[border-color,box-shadow] duration-150 group-hover/tile:border-line-strong peer-checked:border-primary peer-checked:ring-2 peer-checked:ring-primary/20 peer-focus-visible:outline-2 peer-focus-visible:outline-focus motion-reduce:transition-none" />
+								<span className="truncate font-semibold text-ink text-type-menu">{file.name}</span>
+							</label>
+						))}
+					</fieldset>
+				)}
+			</div>
+		</Dialog>
+	);
+}
+
+export const SizeLg: Story = {
+	name: "넓게 · 스크롤되는 내용",
+	parameters: { docs: { story: { inline: false, iframeHeight: 640 } } },
+	render: () => <MediaPickerDialogDemo />,
+	play: async ({ userEvent }) => {
+		const dialog = await screen.findByRole("dialog", { name: "이미지 고르기" });
+		await waitFor(() => expect(dialog).toBeVisible());
+		await expect(dialog).toHaveAttribute("data-size", "lg");
+		await expect(screen.getByRole("button", { name: "닫기" })).toBeVisible();
+		await expect(screen.getByRole("searchbox", { name: "이미지 검색" })).toBeVisible();
+		await expect(screen.getByRole("button", { name: "표지" })).toBeVisible();
+		const footer = dialog.querySelector('[data-slot="dialog-footer"]') as HTMLElement;
+		await expect(dialog.offsetHeight).toBe(Math.min(592, window.innerHeight - 32));
+		const body = dialog.querySelector('[data-slot="dialog-body"]') as HTMLElement;
+		await expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
+		await expect(getComputedStyle(footer).borderTopWidth).toBe("1px");
+		await userEvent.click(screen.getByRole("radio", { name: "둑길 2.jpg" }));
+		await expect(screen.getByRole("radio", { name: "둑길 2.jpg" })).toBeChecked();
+		// 내용이 길어도 버튼 줄은 판 안에 남는다.
+		await expect(footer.getBoundingClientRect().bottom).toBeLessThanOrEqual(dialog.getBoundingClientRect().bottom);
+	},
 };

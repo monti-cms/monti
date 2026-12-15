@@ -3,7 +3,7 @@ import { expect, fn } from "storybook/test";
 import { MontiLauncher } from "./monti-launcher.tsx";
 
 const meta = {
-	title: "Patterns/MontiLauncher",
+	title: "AI/MontiLauncher",
 	tags: ["autodocs"],
 	component: MontiLauncher,
 	decorators: [

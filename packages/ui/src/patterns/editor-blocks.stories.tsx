@@ -1,0 +1,100 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, screen, waitFor, within } from "storybook/test";
+import { hitSize } from "../stories/editor-demo.tsx";
+import { MediaDemo, MediaStates, ReadOnlyImage } from "../stories/media-demo.tsx";
+
+const meta = {
+	title: "Editor/MediaBlocks",
+	parameters: { layout: "padded" },
+} satisfies Meta;
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const MediaAndFileBlocks: Story = {
+	name: "이미지 · 파일 블록",
+	render: () => (
+		<div className="flex flex-col gap-4">
+			<MediaDemo />
+			<MediaStates />
+			<ReadOnlyImage />
+		</div>
+	),
+	play: async ({ canvas, userEvent }) => {
+		const image = canvas.getByTestId("image");
+		const bar = canvas.getByRole("toolbar", { name: "이미지" });
+		// 이미지 바꾸기 버튼은 아이콘만 두고 가리킬 때 말풍선으로 이름을 알린다.
+		const change = canvas.getByRole("button", { name: "이미지 바꾸기" });
+		await expect(change.textContent?.trim()).toBe("");
+		// 올림과 누름은 서서히 바뀐다.
+		await expect(getComputedStyle(change).transitionProperty).toContain("--state-layer");
+		// 막대는 이미지 안에 겹쳐 앞 문단과의 사이를 벌리지 않는다.
+		await expect(bar.getBoundingClientRect().top).toBeGreaterThan(image.getBoundingClientRect().top);
+		await expect(bar.getBoundingClientRect().right).toBeLessThan(image.getBoundingClientRect().right);
+
+		// 크기는 글쇠로도 바뀌고, 정렬한 쪽은 움직이지 않으므로 그쪽 손잡이가 없다.
+		const before = image.getBoundingClientRect().width;
+		canvas.getByRole("slider", { name: "오른쪽에서 크기 조절" }).focus();
+		await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
+		await waitFor(() => expect(Math.round(before - image.getBoundingClientRect().width)).toBe(32));
+		await userEvent.click(canvas.getByRole("button", { name: "왼쪽 정렬" }));
+		await expect(canvas.queryByRole("slider", { name: "왼쪽에서 크기 조절" })).toBeNull();
+		for (const corner of image.querySelectorAll<HTMLElement>('[data-slot="resize-corner"]')) {
+			await expect(hitSize(corner)).toBeGreaterThanOrEqual(24);
+		}
+		// 막대보다 좁은 이미지에서는 막대가 이미지 위로 나간다.
+		canvas.getByRole("slider", { name: "오른쪽에서 크기 조절" }).focus();
+		await userEvent.keyboard("{Home}");
+		await waitFor(() =>
+			expect(canvas.getByRole("toolbar", { name: "이미지" }).getBoundingClientRect().bottom).toBeLessThanOrEqual(
+				image.getBoundingClientRect().top,
+			),
+		);
+		await userEvent.keyboard("{End}");
+		await userEvent.click(canvas.getByRole("button", { name: "가운데 정렬" }));
+
+		// 장식 이미지에는 대체 텍스트 칸이 없다.
+		await userEvent.click(within(canvas.getByRole("toolbar", { name: "이미지" })).getByLabelText("이미지 설정"));
+		await waitFor(() => expect(screen.getByRole("textbox", { name: "대체 텍스트" })).toBeVisible());
+		await expect(screen.getByText("7 / 80")).toBeVisible();
+		await userEvent.click(screen.getByRole("switch", { name: "장식 이미지" }));
+		await expect(screen.queryByRole("textbox", { name: "대체 텍스트" })).toBeNull();
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("switch", { name: "장식 이미지" })).toBeNull());
+
+		// 읽기 전용에서도 대체 텍스트는 읽을 수 있다.
+		const readOnly = canvas.getByRole("toolbar", { name: "읽기 전용 이미지" });
+		await userEvent.click(within(readOnly).getByRole("button", { name: "이미지 설정" }));
+		await waitFor(() => expect(screen.getByRole("textbox", { name: "대체 텍스트" })).toHaveAttribute("readonly"));
+		await expect(screen.getByRole("switch", { name: "장식 이미지" })).toHaveAttribute("aria-readonly", "true");
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("textbox", { name: "대체 텍스트" })).toBeNull());
+
+		await expect(canvas.getByRole("progressbar", { name: "올리는 중" })).toHaveAttribute("aria-valuenow", "62");
+		await userEvent.click(canvas.getByRole("button", { name: "다시 시도" }));
+		await expect(canvas.queryByText("올리지 못했어요")).toBeNull();
+
+		const file = canvas.getByTestId("file");
+		await userEvent.hover(file);
+		await userEvent.click(canvas.getByText("둑길 지도.pdf"));
+		await expect(file).toHaveAttribute("data-selected");
+		// 가리키고 있어도 고른 선은 2px 그대로다.
+		const line = file.querySelector(':scope > [data-slot="block-box-line"]') as HTMLElement;
+		await expect(getComputedStyle(line).boxShadow).toContain("0px 0px 0px 2px");
+		await expect(canvas.queryByRole("toolbar", { name: "이미지" })).toBeNull();
+		await expect(canvas.getByRole("toolbar", { name: "파일" })).toBeVisible();
+		await userEvent.click(canvas.getByRole("button", { name: "파일 설정" }));
+		await waitFor(() => expect(screen.getByRole("textbox", { name: "표시 이름" })).toHaveValue("둑길 지도.pdf"));
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("textbox", { name: "표시 이름" })).toBeNull());
+
+		// 이름이 길어도 크기는 잘리지 않는다.
+		const size = canvas.getByText("DOCX · 128.4 MB");
+		await expect(size.scrollWidth).toBeLessThanOrEqual(size.clientWidth);
+		await expect(size.getBoundingClientRect().right).toBeLessThan(
+			canvas.getByTestId("long-file").getBoundingClientRect().right,
+		);
+		await userEvent.click(canvas.getByRole("img", { name: "해 뜨는 강가" }));
+		await expect(canvas.getByRole("toolbar", { name: "이미지" })).toBeVisible();
+	},
+};

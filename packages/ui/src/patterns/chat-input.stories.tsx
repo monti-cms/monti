@@ -35,7 +35,7 @@ const OPEN_ENTRY = (
 );
 
 const meta = {
-	title: "Patterns/ChatInput",
+	title: "AI/ChatInput",
 	tags: ["autodocs"],
 	component: ChatInput,
 	args: {

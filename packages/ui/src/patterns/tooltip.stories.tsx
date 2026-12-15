@@ -5,7 +5,7 @@ import { Button, Icon } from "../foundation.ts";
 import { Tooltip, TooltipProvider } from "./tooltip.tsx";
 
 const meta = {
-	title: "Patterns/Tooltip",
+	title: "Components/Overlays/Tooltip",
 	component: Tooltip,
 	decorators: [
 		(Story) => (

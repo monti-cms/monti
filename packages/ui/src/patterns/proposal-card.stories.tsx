@@ -78,7 +78,7 @@ function settle(items: readonly ProposalItem[], ids: string[], status: "accepted
 }
 
 const meta = {
-	title: "Patterns/ProposalCard",
+	title: "AI/ProposalCard",
 	tags: ["autodocs"],
 	component: ProposalCard,
 	args: { title: "API 키 넣기", items: SETTINGS, onOpen: fn(), onAccept: fn(), onReject: fn() },

@@ -3,7 +3,7 @@ import { expect, fn } from "storybook/test";
 import { ToolApprovalCard } from "./tool-approval-card.tsx";
 
 const meta = {
-	title: "Patterns/ToolApprovalCard",
+	title: "AI/ToolApprovalCard",
 	tags: ["autodocs"],
 	component: ToolApprovalCard,
 	args: {

@@ -4,7 +4,7 @@ import { Field, Input, Textarea } from "../foundation.ts";
 import { FloatingPanel } from "./floating-panel.tsx";
 
 const meta = {
-	title: "Patterns/FloatingPanel",
+	title: "Components/Layout/FloatingPanel",
 	component: FloatingPanel,
 	parameters: { layout: "fullscreen" },
 	decorators: [

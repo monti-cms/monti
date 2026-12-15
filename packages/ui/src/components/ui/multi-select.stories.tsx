@@ -5,7 +5,7 @@ import { Field } from "./field.tsx";
 import { MultiSelect } from "./multi-select.tsx";
 
 const meta = {
-	title: "Components/MultiSelect",
+	title: "Components/Forms/MultiSelect",
 	component: MultiSelect,
 	args: {
 		options: [

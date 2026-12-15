@@ -5,7 +5,7 @@ import { Input } from "./input.tsx";
 import { Popover } from "./popover.tsx";
 
 const meta = {
-	title: "Components/Popover",
+	title: "Components/Overlays/Popover",
 	component: Popover,
 	args: {
 		title: "링크",

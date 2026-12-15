@@ -4,7 +4,7 @@ import { expect, fn } from "storybook/test";
 import { Chip } from "./chip.tsx";
 
 const meta = {
-	title: "Primitives/Chip",
+	title: "Components/Display/Chip",
 	component: Chip,
 	args: { children: "블로그" },
 } satisfies Meta<typeof Chip>;

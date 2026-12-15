@@ -3,7 +3,7 @@ import { expect } from "storybook/test";
 import { Switch } from "./switch.tsx";
 
 const meta = {
-	title: "Components/Switch",
+	title: "Components/Forms/Switch",
 	component: Switch,
 	args: { label: "댓글 받기" },
 } satisfies Meta<typeof Switch>;
