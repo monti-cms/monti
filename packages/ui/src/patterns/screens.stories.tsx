@@ -348,7 +348,7 @@ function FolderSheetTile({ name, count, onOpen }: { name: string; count: number;
 			onClick={onOpen}
 			className={`group/tile flex cursor-pointer flex-col items-start gap-2 rounded-around-1/block p-1 text-start outline-none transition-colors ${focusRing}`}
 		>
-			<div className="flex aspect-4/3 w-full items-center justify-center rounded-block bg-hover/60 transition-colors group-hover/tile:bg-hover">
+			<div className="flex aspect-4/3 w-full items-center justify-center rounded-block bg-fill/60 transition-colors group-hover/tile:bg-fill">
 				<svg aria-hidden="true" viewBox="0 0 88 68" className="h-16 w-20">
 					<path
 						d="M8 14C8 10.686 10.686 8 14 8H33.5C35.8 8 37.9 9.2 39.1 11.2L41.8 15.6C42.5 16.8 43.8 17.5 45.2 17.5H74C77.314 17.5 80 20.186 80 23.5V54C80 57.314 77.314 60 74 60H14C10.686 60 8 57.314 8 54V14Z"
@@ -360,7 +360,7 @@ function FolderSheetTile({ name, count, onOpen }: { name: string; count: number;
 						width="72"
 						height="39"
 						rx="7"
-						className="fill-fill transition-colors group-hover/tile:fill-fill-hover"
+						className="fill-fill transition-colors group-hover/tile:fill-line"
 					/>
 				</svg>
 			</div>
@@ -473,7 +473,7 @@ function FolderBreadcrumbTitle({
 			<button
 				type="button"
 				onClick={() => onSelectFolder(null)}
-				className={`-ms-1 inline-flex cursor-pointer items-center rounded-control px-1 font-medium text-ink-soft outline-none transition-colors hover:bg-hover hover:text-ink ${focusRing}`}
+				className={`state-layer -ms-1 inline-flex cursor-pointer items-center rounded-control px-1 font-medium text-ink-soft outline-none hover:text-ink ${focusRing}`}
 			>
 				글
 			</button>
@@ -485,7 +485,7 @@ function FolderBreadcrumbTitle({
 					<button
 						type="button"
 						onClick={() => onSelectFolder(crumb.id)}
-						className={`inline-flex cursor-pointer items-center rounded-control px-1 font-medium text-ink-soft outline-none transition-colors hover:bg-hover hover:text-ink ${focusRing}`}
+						className={`state-layer inline-flex cursor-pointer items-center rounded-control px-1 font-medium text-ink-soft outline-none hover:text-ink ${focusRing}`}
 					>
 						{crumb.name}
 					</button>
@@ -641,7 +641,7 @@ function ListScreen() {
 												setQuery("");
 												setSearchOpen(false);
 											}}
-											className="inline-flex size-6 flex-none cursor-pointer items-center justify-center rounded-control text-ink-soft hover:bg-fill-hover hover:text-ink"
+											className="state-layer inline-flex size-6 flex-none cursor-pointer items-center justify-center rounded-control text-ink-soft hover:text-ink"
 										>
 											<Icon icon={X} size="sm" />
 										</button>
@@ -959,7 +959,7 @@ function PanelToggle({
 				aria-label={label}
 				aria-pressed={pressed}
 				onClick={onClick}
-				className={`inline-flex size-7.5 flex-none cursor-pointer items-center justify-center rounded-control border-0 bg-fill text-ink-soft outline-none transition-colors hover:bg-fill-hover hover:text-ink aria-pressed:bg-selected aria-pressed:text-ink [&_svg]:size-3.5 ${focusRing}`}
+				className={`state-layer inline-flex size-7.5 flex-none cursor-pointer items-center justify-center rounded-control border-0 bg-fill text-ink-soft outline-none hover:text-ink aria-pressed:bg-selected aria-pressed:text-ink [&_svg]:size-3.5 ${focusRing}`}
 			>
 				{children}
 			</button>

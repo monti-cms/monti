@@ -40,15 +40,12 @@
 	/* 색상: 상태 · 칸 (칸 색은 아래 data-monti-surface가 놓인 바탕에 맞춘다) */
 	--color-selected: var(--monti-selected);
 	--color-fill: var(--monti-fill);
-	--color-hover: var(--monti-hover);
 	--color-fill-hover: var(--monti-fill-hover);
 	/* 색상: 강조 */
 	--color-primary: var(--monti-primary);
-	--color-primary-hover: var(--monti-primary-hover);
 	--color-on-primary: var(--monti-on-primary);
 	--color-focus: var(--monti-focus);
 	--color-brand: var(--monti-brand);
-	--color-brand-hover: var(--monti-brand-hover);
 	--color-on-brand: var(--monti-on-brand);
 	--color-brand-tip: var(--monti-brand-tip);
 	/* 색상: 톤 칸(Material 3의 secondary container)과 그 위의 글자 · 점 */
@@ -253,6 +250,8 @@
 	--monti-orange-76: #fb923c;
 	--monti-orange-70: #f97316;
 	--monti-orange-55: #c2410c;
+	/* 황토: 밝은 화면의 반응 막(state-layer)에 섞어 남색 글자색의 찬 기를 지운다. 이 색을 바로 칠하는 곳은 없다. */
+	--monti-ochre-54: oklch(0.54 0.12 85);
 }
 
 /* ============================================================================
@@ -260,8 +259,9 @@
  * ============================================================================
  * 바탕 규칙: 흰 판(block)이 0칸이고, 나머지 바탕과 상태는 '흰 판 + n칸'에 놓인다. 한 칸은 밝게 4, 어둡게 5(밝기 x 100)다.
  * 밝게는 어두워지는 쪽, 어둡게는 밝아지는 쪽으로 센다. 떠 있는 판은 밝게 0칸(그림자로 뜬다), 어둡게 2칸이다.
- *   틀(frame) 1칸 · 놓인 판 위의 칸(fill)과 마우스 올림(hover) 그 판 + 1칸 · 칸에 마우스 올림(fill-hover) 그 판 + 2칸
+ *   틀(frame) 1칸 · 놓인 판 위의 칸(fill) 그 판 + 1칸 · 칸보다 한 단계 짙은 면(fill-hover, 스위치 · 조절 홈) 그 판 + 2칸
  *   고른 것(selected) 틀 + 1칸 · 선(line) 2칸 · 흐린 선(line-soft) 1칸 · 표 마우스 올림(row-hover) 2칸 · 표 줄무늬 밝기 2
+ * 마우스 올림 · 누름은 색이 아니라 바탕 위에 덮는 반투명 막이다(아래 `state-layer`). 표 줄만 제 색(row-hover)을 쓴다.
  * 글자 규칙: 흐린 글자(ink-soft)는 가만히 있는 모든 칸 위에서 대비 4.5 이상, 진한 선(line-strong)은 흰 판 위에서 3 이상.
  * 이 규칙은 scripts/check-colors.mjs가 검사한다.
  */
@@ -345,15 +345,16 @@
 	--monti-selected: var(--monti-sand-92);
 	/* 칸: 틀(frame) 위. 흰 판 · 떠 있는 판 위는 아래 data-monti-surface가 바꾼다. */
 	--monti-fill: var(--monti-sand-92);
-	--monti-hover: var(--monti-sand-92);
 	--monti-fill-hover: var(--monti-sand-88);
+	/* 반응 막(state-layer)의 색과 세기. 글자색에서 저절로 나오고, 밝은 화면은 따뜻하게 황토를 반 섞는다. */
+	--monti-layer: color-mix(in oklab, currentcolor, var(--monti-ochre-54));
+	--monti-layer-hover: 10%;
+	--monti-layer-press: 16%;
 	/* 강조 */
 	--monti-primary: var(--monti-navy-26);
-	--monti-primary-hover: var(--monti-navy-30);
 	--monti-on-primary: var(--monti-sand-100);
 	--monti-focus: var(--monti-navy-26);
 	--monti-brand: var(--monti-red-59);
-	--monti-brand-hover: var(--monti-red-54);
 	--monti-on-brand: var(--monti-sand-100);
 	--monti-brand-tip: var(--monti-navy-26);
 	/* 톤 칸: 바탕보다 한 단계 짙은 칸(생각 깊이의 찬 홈 등). 밝은 화면은 따뜻한 회색으로만 맞춘다. */
@@ -374,14 +375,12 @@
 :where(:root) [data-monti-surface="block"],
 :where(:root) [data-monti-surface="popover"] {
 	--monti-fill: var(--monti-sand-96);
-	--monti-hover: var(--monti-sand-96);
 	--monti-fill-hover: var(--monti-sand-92);
 }
 
 /* 밝게: 흰 판 안에 다시 놓인 틀(Monti 창 · 본문 제안 창) */
 :where(:root) [data-monti-surface="frame"] {
 	--monti-fill: var(--monti-sand-92);
-	--monti-hover: var(--monti-sand-92);
 	--monti-fill-hover: var(--monti-sand-88);
 }
 
@@ -400,16 +399,17 @@
 	--monti-line-strong: var(--monti-slate-65);
 	--monti-selected: var(--monti-navy-34);
 	--monti-fill: var(--monti-navy-34);
-	--monti-hover: var(--monti-navy-34);
 	--monti-fill-hover: var(--monti-navy-39);
+	/* 바탕이 이미 남색이라 글자색 그대로 쓰고, 같은 비율이 더 세게 보여 조금 낮춘다. */
+	--monti-layer: currentcolor;
+	--monti-layer-hover: 8%;
+	--monti-layer-press: 14%;
 	--monti-tonal: var(--monti-navy-50);
 	--monti-on-tonal: var(--monti-navy-94);
 	--monti-on-tonal-soft: var(--monti-slate-77);
 	--monti-primary: var(--monti-navy-94);
-	--monti-primary-hover: var(--monti-navy-99);
 	--monti-on-primary: var(--monti-navy-26);
 	--monti-brand: var(--monti-red-57);
-	--monti-brand-hover: var(--monti-red-61);
 	--monti-danger: var(--monti-brick-77);
 	--monti-danger-soft: var(--monti-brick-32);
 	--monti-danger-line: var(--monti-brick-44);
@@ -428,21 +428,18 @@
 /* 어둡게: 흰 판(block) 위의 칸 */
 :where(.dark, [data-theme="dark"]) [data-monti-surface="block"] {
 	--monti-fill: var(--monti-navy-29);
-	--monti-hover: var(--monti-navy-29);
 	--monti-fill-hover: var(--monti-navy-34);
 }
 
 /* 어둡게: 떠 있는 판(popover) 위의 칸 */
 :where(.dark, [data-theme="dark"]) [data-monti-surface="popover"] {
 	--monti-fill: var(--monti-navy-39);
-	--monti-hover: var(--monti-navy-39);
 	--monti-fill-hover: var(--monti-navy-44);
 }
 
 /* 어둡게: 다시 놓인 틀 위의 칸 */
 :where(.dark, [data-theme="dark"]) [data-monti-surface="frame"] {
 	--monti-fill: var(--monti-navy-34);
-	--monti-hover: var(--monti-navy-34);
 	--monti-fill-hover: var(--monti-navy-39);
 }
 
@@ -528,6 +525,70 @@
  */
 @utility rounded-inside-* {
 	border-radius: max(0px, calc(var(--monti-corner-control) - --value(number) * var(--spacing)));
+}
+
+/*
+ * 반응 막: 누르거나 고르는 것에 `state-layer` 하나만 달면 마우스 올림 · 누름 · 열린 메뉴 · 키보드로 고른 항목을 모두 그린다.
+ * 막은 바탕색 위에 덮여서 어떤 바탕에서도 보이고 원래 바탕이 남는다. 색은 글자색에서 나오므로 쓰는 쪽에서 고르지 않는다.
+ * - 안에 놓인 것을 가리키면 그것만 반응한다. 버튼은 저절로 되고, 버튼이 아닌 칩 · 붙인 파일은 아래 목록에 적는다.
+ * - 글을 쓰는 칸은 올림만 있고 누름은 없다. 글을 쓰는 동안에는 막이 없다.
+ * - 키보드 초점은 초점 고리가 맡는다. 고리가 없는 입력칸 안 버튼만 막으로 알린다.
+ * - `transition-*`을 따로 쓰는 부품은 목록에 `--state-layer`를 넣는다. 안 쓰면 아래 기본 전이가 선다.
+ * 조건을 `:where()`로 감싸 우선순위를 같게 한다. 그래야 뒤에 적은 누름이 올림을 이긴다.
+ */
+@property --state-layer {
+	syntax: "<color>";
+	inherits: false;
+	initial-value: transparent;
+}
+
+@property --state-layer-color {
+	syntax: "*";
+	inherits: false;
+}
+
+@layer base {
+	.state-layer {
+		transition-duration: 150ms;
+		transition-property: color, background-color, border-color, box-shadow, --state-layer;
+		transition-timing-function: ease-out;
+	}
+}
+
+@utility state-layer {
+	background-image: linear-gradient(var(--state-layer) 0 0);
+
+	&:where(
+			:is(
+				:hover,
+				[data-highlighted],
+				[aria-haspopup][aria-expanded="true"],
+				[data-slot="input-group-button"]:focus-visible
+			):not(
+				:has(:is(.state-layer, [data-slot="chip"], [data-slot="combobox-chip"], [data-slot="attachment"]):hover),
+				:read-write:focus,
+				:has(:read-write:focus)
+			)
+		) {
+		--state-layer: color-mix(
+			in oklab,
+			var(--state-layer-color, var(--monti-layer)) var(--monti-layer-hover),
+			transparent
+		);
+	}
+
+	&:where(:active:not(:has(.state-layer:active), :read-write, :has(:read-write))) {
+		--state-layer: color-mix(
+			in oklab,
+			var(--state-layer-color, var(--monti-layer)) var(--monti-layer-press),
+			transparent
+		);
+	}
+}
+
+/* 빨간 채움 버튼(브랜드)용. 흰 글자와 빨강은 밝기 차이가 작아 글자색 막이 안 보이고 글자도 흐려지므로, 검은 막으로 어둡게 한다. */
+@utility state-layer-dark {
+	--state-layer-color: black;
 }
 
 /*

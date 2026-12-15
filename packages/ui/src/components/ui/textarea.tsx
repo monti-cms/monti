@@ -22,7 +22,7 @@ export function Textarea({ variant = "filled", ...props }: TextareaProps) {
 							"focus-visible:outline-none",
 						)
 					: cn(
-							"field-sizing-content flex min-h-21 w-full resize-none rounded-control border border-transparent bg-fill px-3.5 py-2.5 text-ink text-type-body outline-none transition-colors placeholder:font-normal placeholder:text-ink-soft hover:not-focus-visible:bg-fill-hover",
+							"field-sizing-content state-layer flex min-h-21 w-full resize-none rounded-control border border-transparent bg-fill px-3.5 py-2.5 text-ink text-type-body outline-none placeholder:font-normal placeholder:text-ink-soft",
 							fieldFocus,
 							fieldInvalid,
 							"disabled:cursor-not-allowed disabled:opacity-40",

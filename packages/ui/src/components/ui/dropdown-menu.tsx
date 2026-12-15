@@ -53,7 +53,7 @@ export interface MenuItemProps extends Omit<ComponentProps<typeof MenuPrimitive.
 
 /** 메뉴 한 줄의 모양. 하위 메뉴를 여는 줄도 같은 모양이다. */
 const ITEM =
-	"group/dropdown-menu-item relative flex h-8.5 cursor-pointer select-none items-center gap-2 rounded-control px-2.5 outline-hidden data-disabled:pointer-events-none data-highlighted:bg-fill data-[variant=destructive]:text-danger data-disabled:opacity-40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-ink-soft data-[variant=destructive]:[&_svg]:text-danger";
+	"group/dropdown-menu-item relative flex h-8.5 cursor-pointer select-none items-center gap-2 rounded-control px-2.5 outline-hidden data-disabled:pointer-events-none state-layer data-[variant=destructive]:text-danger data-disabled:opacity-40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-ink-soft data-[variant=destructive]:[&_svg]:text-danger";
 
 export function MenuItem({ danger, trail, children, ...props }: MenuItemProps) {
 	return (
@@ -91,7 +91,7 @@ export interface SubmenuProps {
 export function Submenu({ label, children }: SubmenuProps) {
 	return (
 		<MenuPrimitive.SubmenuRoot>
-			<MenuPrimitive.SubmenuTrigger data-slot="dropdown-menu-sub-trigger" className={`${ITEM} data-popup-open:bg-fill`}>
+			<MenuPrimitive.SubmenuTrigger data-slot="dropdown-menu-sub-trigger" className={`${ITEM}`}>
 				{label}
 				<ChevronRight className="ml-auto" strokeWidth={1.75} aria-hidden="true" />
 			</MenuPrimitive.SubmenuTrigger>

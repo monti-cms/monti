@@ -27,7 +27,7 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 		const root = createFixture({
 			"packages/admin/src/pages/list/view.tsx": `
 				import { Button, Input } from "@monti-cms/ui";
-				const cls = cn("grid-cols-[240px_1fr] max-w-[680px] min-w-[200px]", "data-[state=open]:bg-hover [&>svg]:size-4");
+				const cls = cn("grid-cols-[240px_1fr] max-w-[680px] min-w-[200px]", "data-[state=open]:bg-selected [&>svg]:size-4");
 				export function View() {
 					return (
 						<div className={cls} style={{ color: "var(--monti-ink)", width: "100%", margin: 0, "--col-w": "240px" }}>
@@ -180,7 +180,7 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 
 	it("지운 색 이름은 ring-offset · fill 클래스와 CSS 변수 선언 · 참조에서도 차단한다", () => {
 		const root = createFixture({
-			"packages/ui/src/primitives/eye.tsx": `export const E = () => <svg className="fill-brand-eye focus:ring-offset-muted hover:bg-danger-hover" />;`,
+			"packages/ui/src/primitives/eye.tsx": `export const E = () => <svg className="fill-brand-eye focus:ring-offset-muted hover:bg-danger-hover hover:bg-hover aria-expanded:bg-primary-hover bg-fill-hover bg-row-hover" />;`,
 			"packages/ui/styles/theme.css": `:root { --radius-md: 8px; } .x { fill: var(--monti-brand-eye); }`,
 		});
 		const names = checkDesignLint(root)
@@ -189,7 +189,15 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 			.sort();
 		assert.deepEqual(
 			names,
-			["--monti-brand-eye", "--radius-md", "bg-danger-hover", "fill-brand-eye", "ring-offset-muted"].sort(),
+			[
+				"--monti-brand-eye",
+				"--radius-md",
+				"bg-danger-hover",
+				"bg-hover",
+				"bg-primary-hover",
+				"fill-brand-eye",
+				"ring-offset-muted",
+			].sort(),
 		);
 	});
 

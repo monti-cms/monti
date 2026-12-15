@@ -115,7 +115,7 @@ export function SidebarItem({ children, icon, count, active, onClick }: SidebarI
 			data-active={active || undefined}
 			aria-current={active ? "page" : undefined}
 			onClick={onClick}
-			className={`flex h-8 w-full cursor-pointer items-center gap-2 rounded-control bg-transparent px-2.5 text-start font-medium font-sans text-ink-soft text-type-menu outline-none transition-colors not-data-active:hover:bg-hover not-data-active:hover:text-ink data-active:bg-selected data-active:font-semibold data-active:text-ink ${collapsed ? "justify-center" : ""} ${focusRing}`}
+			className={`state-layer flex h-8 w-full cursor-pointer items-center gap-2 rounded-control bg-transparent px-2.5 text-start font-medium font-sans text-ink-soft text-type-menu outline-none not-data-active:hover:text-ink data-active:bg-selected data-active:font-semibold data-active:text-ink ${collapsed ? "justify-center" : ""} ${focusRing}`}
 		>
 			<Icon icon={icon} size="sm" />
 			<span className={collapsed ? "sr-only" : "min-w-0 flex-1 truncate"}>{children}</span>

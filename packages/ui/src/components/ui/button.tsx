@@ -13,19 +13,18 @@ export type ControlSize = "xs" | "sm" | "md";
 /** 버튼 모양. 입력칸 안 버튼처럼 ui 안의 다른 부품도 같은 모양을 쓴다. */
 export const buttonVariants = cva(
 	[
-		"group/button inline-flex shrink-0 cursor-pointer items-center justify-center border border-transparent font-semibold whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform,opacity] duration-150 ease-out outline-none select-none motion-reduce:transition-none",
+		"group/button state-layer inline-flex shrink-0 cursor-pointer items-center justify-center border border-transparent font-semibold whitespace-nowrap transition-[--state-layer,color,background-color,border-color,box-shadow,transform,opacity] duration-150 ease-out outline-none select-none motion-reduce:transition-none",
 		focusRing,
 		"active:not-aria-[haspopup]:scale-[0.98] motion-reduce:active:scale-100 disabled:pointer-events-none disabled:not-aria-busy:opacity-40 aria-busy:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
 	],
 	{
 		variants: {
 			variant: {
-				primary: "bg-primary font-bold text-on-primary hover:bg-primary-hover aria-expanded:bg-primary-hover",
-				brand: "bg-brand font-bold text-on-brand hover:bg-brand-hover aria-expanded:bg-brand-hover",
-				secondary: "bg-fill text-ink hover:bg-fill-hover aria-expanded:bg-fill-hover",
-				quiet:
-					"bg-transparent text-ink-soft hover:bg-hover hover:text-ink aria-expanded:bg-hover aria-expanded:text-ink",
-				danger: "bg-transparent text-danger hover:bg-danger-soft aria-expanded:bg-danger-soft",
+				primary: "bg-primary font-bold text-on-primary",
+				brand: "bg-brand font-bold text-on-brand state-layer-dark",
+				secondary: "bg-fill text-ink",
+				quiet: "bg-transparent text-ink-soft hover:text-ink aria-expanded:text-ink",
+				danger: "bg-transparent text-danger",
 			},
 			size: {
 				xs: "h-6 rounded-control px-label-2 text-type-caption",

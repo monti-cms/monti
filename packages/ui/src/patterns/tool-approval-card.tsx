@@ -107,7 +107,7 @@ export function ToolApprovalCard({
 		>
 			<div className={`flex h-11 items-center gap-1 ps-1.5 ${open ? END_WITH_OPEN : "pe-1.5"}`}>
 				<Collapsible.Trigger
-					className={`group/trigger flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-control px-2.5 text-start hover:bg-hover ${focusRing}`}
+					className={`group/trigger state-layer flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-control px-2.5 text-start ${focusRing}`}
 				>
 					{head}
 					<span className="flex flex-none items-center gap-1 text-ink-soft text-type-caption">

@@ -16,7 +16,8 @@ shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품이다.
 
 누르면 일을 하는 버튼이다. 스토리: `button.stories.tsx`.
 
-- `variant`는 다섯 가지다. `primary`는 먹색 채움에 굵은 글자, `brand`는 빨강 채움에 굵은 글자이고 `새 글` · `발행하기`에만 쓴다. `secondary`(기본)는 `fill` 채움, `quiet`는 투명 바탕에 흐린 글자이고 마우스를 올리면 `hover` 바탕에 본 글자가 된다. `danger`는 투명 바탕에 빨간 글자만 쓰고, 마우스를 올리면 옅은 빨강(`danger-soft`) 바탕이 깔린다.
+- `variant`는 다섯 가지다. `primary`는 먹색 채움에 굵은 글자, `brand`는 빨강 채움에 굵은 글자이고 `새 글` · `발행하기`에만 쓴다. `secondary`(기본)는 `fill` 채움, `quiet`는 투명 바탕에 흐린 글자이고 마우스를 올리면 본 글자가 된다. `danger`는 투명 바탕에 빨간 글자만 쓴다.
+- 마우스 올림 · 누름 · 열린 메뉴는 다섯 가지 모두 반응 막(`state-layer`)으로 그린다. `brand`만 `state-layer-dark`를 더해 어두워진다.
 - `size`는 `xs` 24px(`caption`), `sm` 28px(`label`), `md` 32px(`control`, 기본)이다. 모서리는 모두 `control`이다.
 - `iconOnly`는 높이와 같은 정사각형 버튼이고, 이름은 `aria-label`로 준다. `secondary` 아이콘 버튼은 흐린 아이콘으로 선다.
 - `loading`이면 앞에 14px 회전 표시가 서고 `aria-busy`로 눌리지 않는다. 흐리게 하지는 않는다.
@@ -67,7 +68,7 @@ AI가 제안한 값의 표시다. Monti가 손끝으로 그은 한 고리를 24�
 
 - 테두리 대신 `fill`로 채운 면이고, 초점 테두리가 들어갈 1px 투명 테두리를 둔다. 모서리는 `control`이다.
 - `size`는 `sm` 28px(`label`, 좌우 안쪽 여백 10px)와 `md` 32px(`menu`, 좌우 12px, 기본)다.
-- 마우스를 올리면 `fill-hover`, 초점은 `fieldFocus`, 오류는 `fieldInvalid`로 그린다.
+- 마우스를 올리면 반응 막(`state-layer`), 초점은 `fieldFocus`, 오류는 `fieldInvalid`로 그린다.
 
 ### Kbd
 
@@ -133,7 +134,7 @@ AI가 제안한 값의 표시다. Monti가 손끝으로 그은 한 고리를 24�
 
 설정 하위 화면 같은 탭이다. 스토리: `tabs.stories.tsx`.
 
-- 탭은 높이 32px, `control` 모서리, 좌우 안쪽 여백 12px, `control` 단계 500 흐린 글자다. 가리키면 `hover` 바탕, 고르면 `fill` 바탕에 600 본 글자가 된다. 밑줄은 없다.
+- 탭은 높이 32px, `control` 모서리, 좌우 안쪽 여백 12px, `control` 단계 500 흐린 글자다. 가리키면 반응 막, 고르면 `fill` 바탕에 600 본 글자가 된다. 밑줄은 없다.
 - `count`를 주면 이름 옆에 흐린 `caption` 숫자가 선다. `TabList`는 탭을 4px 사이로 줄 바꿈하며 놓고, `Tabs`는 목록과 패널 사이를 16px 둔다.
 
 ### Textarea
@@ -229,7 +230,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 화면 맨 위 한 줄이다. 구분선 없이 여백과 글자 위계로 본문과 나눈다. 스토리: `page-shell.stories.tsx`(HeaderCrumbButton은 따로 스토리가 없다).
 
 - `title`은 `title` 단계로 서고, `meta`는 제목 옆 흐린 `heading` 500 숫자다. `leading`은 언어 선택 같은 보조 제어, `actions`는 오른쪽 도구와 주 버튼이다. 좁아지면 줄을 바꾼다.
-- `HeaderCrumbButton`은 머리 안 브레드크럼 버튼이고 높이 28px, `title` 단계다. `variant="crumb"`은 상위 경로(흐린 600 글자, 가리키면 `hover` 바탕), `variant="title"`은 지금 제목이나 폴더 드롭다운(굵은 본 글자, 바탕 없음)이다. `flushStart`는 맨 앞 안쪽 여백을 없애 본문 시작선과 맞춘다.
+- `HeaderCrumbButton`은 머리 안 브레드크럼 버튼이고 높이 28px, `title` 단계다. `variant="crumb"`은 상위 경로(흐린 600 글자, 가리키면 반응 막), `variant="title"`은 지금 제목이나 폴더 드롭다운(굵은 본 글자, 바탕 없음)이다. `flushStart`는 맨 앞 안쪽 여백을 없애 본문 시작선과 맞춘다.
 
 #### PageSection
 
@@ -272,7 +273,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 #### ToggleButton
 
-켜고 끄는 머리 줄 버튼(`글 설정`, 서식 막대)이다. 꺼지면 투명 바탕에 흐린 글자이고 가리키면 `hover` 바탕이 깔린다. 켜지면 `selected` 바탕에 본 글자로 서고 `aria-pressed`로 알린다. `size`는 `sm` 28 · `md` 32px이고, `iconOnly`면 정사각형이다. 스토리: `controls.stories.tsx`.
+켜고 끄는 머리 줄 버튼(`글 설정`, 서식 막대)이다. 꺼지면 투명 바탕에 흐린 글자이고 가리키면 반응 막이 덮인다. 켜지면 `selected` 바탕에 본 글자로 서고 `aria-pressed`로 알린다. `size`는 `sm` 28 · `md` 32px이고, `iconOnly`면 정사각형이다. 스토리: `controls.stories.tsx`.
 
 #### CodeBlock · CodeBlockHeader · CodeBlockTitle · CodeBlockActions · CodeBlockCopyButton · CodeBlockContent · CodeBlockLine
 
@@ -328,7 +329,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 상태 줄 오른쪽 끝에서 Monti 창을 여닫는 버튼이다. 스토리: `monti-launcher.stories.tsx`.
 
 - 높이 32px, `control` 모서리, 안쪽 여백 앞 8 · 뒤 10px, `label` 단계 600이다. 움직이는 눈(`state`), `Monti` 글자, 승인 대기 숫자 배지(`badgeCount`)가 나란히 선다. 배지는 16px `brand` 원에 `on-brand` `caption` 숫자이고, 99를 넘으면 `99+`다.
-- 가리키면 `hover` 바탕이 깔린다. 창이 열려 있으면(`active`) `selected` 바탕에 `aria-pressed`로 알린다.
+- 가리키면 반응 막이 덮인다. 창이 열려 있으면(`active`) `selected` 바탕에 `aria-pressed`로 알린다.
 
 #### AiChatPanel
 
@@ -353,7 +354,7 @@ Monti 창이다. `FloatingPanel`(`floating`, `md`) 위에 머리 줄, 대화 칸
 
 AI에게 보내는 칸과, 그 `+`로 여는 붙일 것 고르기다. 스토리: `chat-input.stories.tsx`.
 
-- `ChatInput`은 흰 판 바탕 묶음이고 모서리는 `rounded-around-2.5`, 가리키면 `fill-hover`가 된다. 안의 버튼 · 칩 · 붙인 파일을 가리킬 때는 그것만 반응하고 바깥 칸은 그대로다. 바깥 초점 고리는 글 칸이나 보내기 버튼에 초점이 있을 때만 서고, 도구 버튼은 제 고리를 그린다.
+- `ChatInput`은 흰 판 바탕 묶음이고 모서리는 `rounded-around-2.5`, 가리키면 반응 막이 덮인다. 안의 버튼 · 칩 · 붙인 파일을 가리킬 때는 그것만 반응하고 바깥 칸은 그대로다. 바깥 초점 고리는 글 칸이나 보내기 버튼에 초점이 있을 때만 서고, 도구 버튼은 제 고리를 그린다.
 - 글 칸은 `body` 단계로 최소 44px에서 192px까지 자란다. Enter로 보내고 Shift+Enter로 줄을 바꾼다. 한글처럼 조합 중인 글자의 Enter는 보내지 않는다. 자리 글은 `부탁하기`다.
 - 아래 줄에는 왼쪽에 `toolbar`, 그 오른쪽에 `model`(ModelMenu), 끝에 32px `primary` 보내기 버튼(`ArrowUp`, 빈 글이면 꺼짐)이 선다. `streaming`이면 보내기 자리에 먹색 멈추기 버튼(24px 그림 가운데 12px 네모)이 서고, `allowQueue`면 그 앞에 보내기 버튼이 남아 대기열로 보낸다.
 - 글 칸 위에 `attachments`(ChatAttachment 가로 줄)와 `context`(붙인 것의 Chip, 하나는 144px에서 말줄임)가 선다.

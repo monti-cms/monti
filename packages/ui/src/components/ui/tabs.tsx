@@ -29,7 +29,7 @@ export function Tab({ children, count, ...props }: TabProps) {
 		<TabsPrimitive.Tab
 			data-slot="tabs-trigger"
 			className={cn(
-				"relative inline-flex h-8 cursor-pointer items-center justify-center whitespace-nowrap rounded-control border border-transparent px-label-3 font-medium text-ink-soft text-type-control outline-none transition-colors hover:bg-hover hover:text-ink",
+				"state-layer relative inline-flex h-8 cursor-pointer items-center justify-center whitespace-nowrap rounded-control border border-transparent px-label-3 font-medium text-ink-soft text-type-control outline-none hover:text-ink",
 				focusRing,
 				"disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:opacity-40 data-active:bg-fill data-active:font-semibold data-active:text-ink [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
 			)}

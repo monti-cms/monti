@@ -28,7 +28,7 @@ export interface ChatPickerProps {
 }
 
 const ROW =
-	"flex h-8.5 w-full shrink-0 cursor-pointer select-none items-center gap-2.5 rounded-control px-2.5 text-left text-ink outline-hidden transition-colors data-highlighted:bg-fill hover:bg-fill [&_svg]:shrink-0";
+	"flex h-8.5 w-full shrink-0 cursor-pointer select-none items-center gap-2.5 rounded-control px-2.5 text-left text-ink outline-hidden state-layer [&_svg]:shrink-0";
 
 /** 붙일 글 · 미디어를 찾아 고르는 판. 보내기 칸 위로 열린다. */
 export function ChatPicker({

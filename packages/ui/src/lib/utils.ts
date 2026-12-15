@@ -47,17 +47,10 @@ export const fieldFocus =
 export const fieldInvalid =
 	"aria-invalid:tone-danger aria-invalid:text-danger aria-invalid:not-focus-visible:border-danger-line";
 
-/** 입력칸 묶음(`InputGroup` · 태그 칸)의 오류. 안의 칸이 오류이면 바깥 상자가 `fieldInvalid`와 같은 면과 테두리가 된다. 값 글자의 빨강은 안의 칸이 단다. */
+/** 입력칸 묶음(`InputGroup` · 태그 칸)의 오류. 안의 칸이 오류이면 바깥 상자가 `fieldInvalid`와 같은 면 · 테두리 · 글자색이 된다(글자색에서 반응 막의 색이 나온다). */
 export const fieldGroupInvalid =
-	"has-aria-invalid:tone-danger has-aria-invalid:not-has-focus-visible:border-danger-line";
+	"has-aria-invalid:tone-danger has-aria-invalid:text-danger has-aria-invalid:not-has-focus-visible:border-danger-line";
 
 /** 입력칸 묶음(`InputGroup` 등)용 초점. 안의 칸이 초점을 받으면 바깥 상자가 `fieldFocus`와 같은 고리를 그린다. */
 export const fieldGroupFocus =
 	"has-focus-visible:border-focus has-focus-visible:bg-block has-focus-visible:ring-3 has-focus-visible:ring-focus/16 dark:has-focus-visible:ring-focus/24";
-
-/**
- * 입력칸 묶음의 마우스 올림. 안에 놓인 것(버튼 · 칩 · 붙인 파일)을 가리킬 때는 그것만 반응하고 묶음은 가만히 있다.
- * CSS의 `:hover`는 안쪽을 가리켜도 바깥에 함께 켜지므로, 묶음마다 `hover:`를 따로 쓰지 않고 이것을 쓴다.
- */
-export const fieldGroupHover =
-	"hover:not-has-focus-visible:not-has-[:is(button,[data-slot=chip],[data-slot=combobox-chip],[data-slot=attachment]):hover]:bg-fill-hover";

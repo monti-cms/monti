@@ -18,7 +18,7 @@ export function PopoverItem({ selected, type = "button", children, ...props }: P
 			data-slot="popover-item"
 			data-selected={selected || undefined}
 			className={cn(
-				"flex h-8.5 w-full cursor-pointer select-none items-center gap-2 rounded-control px-2.5 text-start font-sans text-ink text-type-menu outline-none transition-colors hover:bg-fill disabled:pointer-events-none disabled:opacity-40 data-[selected]:bg-fill data-[selected]:font-semibold",
+				"state-layer flex h-8.5 w-full cursor-pointer select-none items-center gap-2 rounded-control px-2.5 text-start font-sans text-ink text-type-menu outline-none disabled:pointer-events-none disabled:opacity-40 data-[selected]:bg-fill data-[selected]:font-semibold",
 				focusRing,
 			)}
 			{...props}

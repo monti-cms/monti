@@ -159,10 +159,7 @@ export function HeaderCrumbButton({
 				"inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center rounded-control text-type-title outline-none transition-colors",
 				variant === "title"
 					? "gap-1 px-0 font-bold text-ink hover:text-ink-soft"
-					: cn(
-							"min-w-6 font-semibold text-ink-soft hover:text-ink",
-							flushStart ? "ps-0 pe-1.5" : "px-1.5 hover:bg-hover",
-						),
+					: cn("min-w-6 font-semibold text-ink-soft hover:text-ink", flushStart ? "ps-0 pe-1.5" : "state-layer px-1.5"),
 				focusRing,
 			)}
 			{...props}

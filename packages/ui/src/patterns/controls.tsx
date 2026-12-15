@@ -28,7 +28,7 @@ export function ToggleButton({ pressed, size = "md", iconOnly = false, children,
 			type="button"
 			aria-pressed={pressed}
 			{...props}
-			className={`inline-flex flex-none cursor-pointer items-center border-0 bg-transparent font-sans font-semibold text-ink-soft outline-none transition-colors hover:bg-hover hover:text-ink aria-pressed:bg-selected aria-pressed:text-ink aria-pressed:hover:opacity-85 ${sizing} ${focusRing}`}
+			className={`state-layer inline-flex flex-none cursor-pointer items-center border-0 bg-transparent font-sans font-semibold text-ink-soft outline-none hover:text-ink aria-pressed:bg-selected aria-pressed:text-ink ${sizing} ${focusRing}`}
 		>
 			{children}
 		</button>

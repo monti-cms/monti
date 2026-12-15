@@ -110,7 +110,7 @@ export function AiChatPanel({
 										<button
 											type="button"
 											onClick={suggestion.onSelect}
-											className={`inline-flex h-8 max-w-full cursor-pointer items-center rounded-control bg-block px-3 font-medium text-ink text-type-label transition-colors hover:bg-hover ${focusRing}`}
+											className={`state-layer inline-flex h-8 max-w-full cursor-pointer items-center rounded-control bg-block px-3 font-medium text-ink text-type-label ${focusRing}`}
 										>
 											<span className="truncate">{suggestion.label}</span>
 										</button>

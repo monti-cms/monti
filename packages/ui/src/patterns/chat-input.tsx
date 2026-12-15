@@ -1,7 +1,6 @@
 import { ArrowUp } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useState } from "react";
 import { Icon } from "../foundation.ts";
-import { fieldGroupHover } from "../lib/utils.ts";
 
 // shadcn/ui(base-nova) input-group으로 지은 보내기 칸(AI Elements의 Prompt Input). 바깥 묶음 하나가 채운 면과 초점 고리를 맡고,
 // 안의 글 칸과 보내기 버튼은 고리를 따로 그리지 않아 고리가 겹치지 않는다(InputGroup과 같은 방식).
@@ -13,7 +12,7 @@ const GROUP_RING =
 
 /** 칸 안의 둥근 버튼. 고리 대신 바탕으로 초점을 알린다. */
 const GROUP_BUTTON =
-	"inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-control outline-none transition-colors disabled:pointer-events-none disabled:opacity-40";
+	"inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-control state-layer outline-none disabled:pointer-events-none disabled:opacity-40";
 
 export interface ChatInputProps {
 	/** 바깥에서 글을 쥘 때. 없으면 칸이 스스로 쥐고, 보낸 뒤 비운다. */
@@ -104,7 +103,7 @@ export function ChatInput({
 				data-slot="input-group"
 				data-disabled={disabled || undefined}
 				data-monti-surface="block"
-				className={`group/input-group relative flex w-full min-w-0 flex-col rounded-around-2.5 border border-transparent bg-block transition-colors data-disabled:opacity-40 ${fieldGroupHover} ${GROUP_RING}`}
+				className={`group/input-group state-layer relative flex w-full min-w-0 flex-col rounded-around-2.5 border border-transparent bg-block data-disabled:opacity-40 ${GROUP_RING}`}
 			>
 				{attachments ? (
 					<div
@@ -149,7 +148,7 @@ export function ChatInput({
 									type="submit"
 									data-slot="input-group-button"
 									aria-label={submitLabel}
-									className={`${GROUP_BUTTON} bg-primary text-on-primary hover:bg-primary-hover focus-visible:bg-primary-hover`}
+									className={`${GROUP_BUTTON} bg-primary text-on-primary`}
 								>
 									<Icon icon={ArrowUp} />
 								</button>
@@ -159,7 +158,7 @@ export function ChatInput({
 								data-slot="input-group-button"
 								aria-label={stopLabel}
 								onClick={onStop}
-								className={`${GROUP_BUTTON} bg-ink text-block hover:opacity-85 focus-visible:opacity-85`}
+								className={`${GROUP_BUTTON} bg-ink text-block`}
 							>
 								{/* 정지 표시: 24px 칸 가운데 12px 네모(시안 10px에서 소유자가 조금 키움). lucide Square는 같은 칸에 18px를 그려 너무 크다. */}
 								<svg viewBox="0 0 24 24" className="size-6" aria-hidden="true">
@@ -173,7 +172,7 @@ export function ChatInput({
 							data-slot="input-group-button"
 							aria-label={submitLabel}
 							disabled={empty || disabled}
-							className={`${GROUP_BUTTON} bg-primary text-on-primary hover:bg-primary-hover focus-visible:bg-primary-hover`}
+							className={`${GROUP_BUTTON} bg-primary text-on-primary`}
 						>
 							<Icon icon={ArrowUp} />
 						</button>

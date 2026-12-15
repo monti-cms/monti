@@ -180,14 +180,14 @@ function ListStoryHarness({
 								<button
 									type="button"
 									onClick={() => setActiveCollection("posts")}
-									className="rounded-control px-2 py-1 text-ink text-type-caption hover:bg-hover"
+									className="state-layer rounded-control px-2 py-1 text-ink text-type-caption"
 								>
 									컬렉션:글
 								</button>
 								<button
 									type="button"
 									onClick={() => setActiveCollection("tags")}
-									className="rounded-control px-2 py-1 text-ink text-type-caption hover:bg-hover"
+									className="state-layer rounded-control px-2 py-1 text-ink text-type-caption"
 								>
 									컬렉션:태그
 								</button>

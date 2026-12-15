@@ -1,7 +1,7 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { Input as InputPrimitive } from "@base-ui/react/input";
 import type { ComponentProps } from "react";
-import { cn, fieldGroupFocus, fieldGroupHover, fieldGroupInvalid } from "../../lib/utils.ts";
+import { cn, fieldGroupFocus, fieldGroupInvalid } from "../../lib/utils.ts";
 import { buttonVariants } from "./button.tsx";
 import { type FieldSize, inputVariants } from "./input.tsx";
 
@@ -14,8 +14,7 @@ export function InputGroup({ className, size = "md", ...props }: ComponentProps<
 			data-slot="input-group"
 			data-size={size}
 			className={cn(
-				"group/input-group relative flex h-8 w-full min-w-0 items-center rounded-control border border-transparent bg-fill outline-none transition-colors data-[size=sm]:h-7",
-				fieldGroupHover,
+				"group/input-group state-layer relative flex h-8 w-full min-w-0 items-center rounded-control border border-transparent bg-fill outline-none data-[size=sm]:h-7",
 				fieldGroupFocus,
 				fieldGroupInvalid,
 				"has-disabled:pointer-events-none has-disabled:opacity-40 has-[>[data-align=inline-end]]:[&>input]:pr-1.5",
@@ -44,7 +43,7 @@ export function InputGroupAddon({ className, ...props }: ComponentProps<"div">) 
 	);
 }
 
-/** 칸 안의 작은 아이콘 버튼. 초점 고리는 바깥 묶음이 그리고, 버튼은 바탕만 바꿔 알린다. */
+/** 칸 안의 작은 아이콘 버튼. 초점 고리는 바깥 묶음이 그리고, 버튼은 바탕(state-layer)만 바꿔 알린다. */
 export function InputGroupButton({
 	className,
 	type = "button",
@@ -56,7 +55,7 @@ export function InputGroupButton({
 			type={type}
 			className={cn(
 				buttonVariants({ variant: "quiet", size: "xs", iconOnly: true }),
-				"hover:bg-fill-hover focus-visible:bg-fill-hover focus-visible:text-ink focus-visible:not-data-disabled:outline-none focus-visible:not-data-disabled:ring-0 active:bg-selected disabled:not-aria-busy:opacity-100 aria-pressed:text-ink",
+				"focus-visible:text-ink focus-visible:not-data-disabled:outline-none focus-visible:not-data-disabled:ring-0 disabled:not-aria-busy:opacity-100 aria-pressed:text-ink",
 				className,
 			)}
 			{...props}
@@ -72,8 +71,8 @@ export function InputGroupInput({
 		<InputPrimitive
 			data-slot="input-group-control"
 			className={cn(
-				inputVariants({ size }),
-				"h-full flex-1 rounded-none border-0 bg-transparent hover:not-focus-visible:bg-transparent focus-visible:border-transparent focus-visible:bg-transparent focus-visible:ring-0 disabled:opacity-100",
+				inputVariants({ size }).replace("state-layer", ""),
+				"h-full flex-1 rounded-none border-0 bg-transparent focus-visible:border-transparent focus-visible:bg-transparent focus-visible:ring-0 disabled:opacity-100",
 			)}
 			{...props}
 		/>

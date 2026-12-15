@@ -2,7 +2,7 @@ import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { CheckIcon, ChevronDownIcon, PlusIcon, XIcon } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { useSheetOverlay } from "../../lib/sheet-overlay.tsx";
-import { cn, fieldGroupFocus, fieldGroupHover, fieldGroupInvalid, focusRing } from "../../lib/utils.ts";
+import { cn, fieldGroupFocus, fieldGroupInvalid, focusRing } from "../../lib/utils.ts";
 import type { FieldSize } from "./input.tsx";
 import type { SelectOption } from "./select.tsx";
 
@@ -124,7 +124,7 @@ export function MultiSelect({
 				className={cn(
 					"flex w-full cursor-text flex-wrap items-center border border-transparent bg-fill text-left text-ink transition-colors data-disabled:cursor-not-allowed data-disabled:opacity-40",
 					sizing,
-					disabled ? null : fieldGroupHover,
+					disabled ? null : "state-layer",
 					fieldGroupFocus,
 					fieldGroupInvalid,
 				)}
@@ -144,7 +144,7 @@ export function MultiSelect({
 									data-slot="combobox-chip-remove"
 									aria-label={removeLabel ? removeLabel(label) : label}
 									className={cn(
-										"-ms-1 -me-1.5 inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-mark text-ink-soft hover:bg-fill hover:text-ink",
+										"state-layer -ms-1 -me-1.5 inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-mark text-ink-soft hover:text-ink",
 										focusRing,
 									)}
 								>
@@ -202,7 +202,7 @@ export function MultiSelect({
 										key={option.value}
 										value={option.value}
 										data-slot="combobox-item"
-										className="group/combobox-item relative flex h-8.5 w-full shrink-0 cursor-pointer select-none items-center gap-2.5 rounded-control px-2.5 text-left outline-hidden transition-colors data-disabled:pointer-events-none data-highlighted:bg-fill data-disabled:opacity-40"
+										className="group/combobox-item state-layer relative flex h-8.5 w-full shrink-0 cursor-pointer select-none items-center gap-2.5 rounded-control px-2.5 text-left outline-hidden data-disabled:pointer-events-none data-disabled:opacity-40"
 									>
 										<span
 											aria-hidden="true"
@@ -225,7 +225,7 @@ export function MultiSelect({
 										value={CREATE_SENTINEL}
 										disabled={creating}
 										data-slot="combobox-create-item"
-										className="flex h-8.5 w-full shrink-0 cursor-pointer select-none items-center gap-2 rounded-control px-2.5 text-left font-medium text-ink text-type-menu outline-hidden transition-colors data-disabled:pointer-events-none data-highlighted:bg-fill data-disabled:opacity-40"
+										className="state-layer flex h-8.5 w-full shrink-0 cursor-pointer select-none items-center gap-2 rounded-control px-2.5 text-left font-medium text-ink text-type-menu outline-hidden data-disabled:pointer-events-none data-disabled:opacity-40"
 									>
 										<PlusIcon className="size-3.5 shrink-0" strokeWidth={2} />
 										<span className="min-w-0 flex-1 truncate">

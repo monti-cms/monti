@@ -32,7 +32,7 @@ export function Chip({ children, icon, onRemove, removeLabel = "지우기" }: Ch
 					data-slot="chip-remove"
 					aria-label={removeLabel}
 					onClick={onRemove}
-					className={`relative -mx-1 inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-mark text-ink-soft after:absolute after:-inset-1.5 hover:bg-fill-hover hover:text-ink ${focusRing}`}
+					className={`state-layer relative -mx-1 inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-mark text-ink-soft after:absolute after:-inset-1.5 hover:text-ink ${focusRing}`}
 				>
 					<Icon icon={X} size="sm" />
 				</button>

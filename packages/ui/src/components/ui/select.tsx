@@ -16,7 +16,7 @@ function SelectTrigger({ size, children, ...props }: SelectPrimitive.Trigger.Pro
 			data-slot="select-trigger"
 			data-size={size}
 			className={cn(
-				"flex w-full cursor-pointer select-none items-center justify-between whitespace-nowrap rounded-control border border-transparent bg-fill px-label-3 text-left text-ink text-type-menu outline-none transition-colors hover:not-focus-visible:bg-fill-hover",
+				"state-layer flex w-full cursor-pointer select-none items-center justify-between whitespace-nowrap rounded-control border border-transparent bg-fill px-label-3 text-left text-ink text-type-menu outline-none",
 				fieldFocus,
 				fieldInvalid,
 				"disabled:cursor-not-allowed disabled:opacity-40 data-[size=md]:h-8 data-[size=sm]:h-7 data-[size=sm]:px-label-2.5 data-[size=sm]:text-type-label *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1 *:data-[slot=select-value]:truncate [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
@@ -67,7 +67,7 @@ function SelectItem({ children, ...props }: SelectPrimitive.Item.Props) {
 	return (
 		<SelectPrimitive.Item
 			data-slot="select-item"
-			className="relative flex h-8.5 w-full cursor-pointer select-none items-center gap-2 rounded-control pr-8 pl-2.5 outline-hidden data-disabled:pointer-events-none data-highlighted:bg-fill data-disabled:opacity-40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0"
+			className="state-layer relative flex h-8.5 w-full cursor-pointer select-none items-center gap-2 rounded-control pr-8 pl-2.5 outline-hidden data-disabled:pointer-events-none data-disabled:opacity-40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0"
 			{...props}
 		>
 			<SelectPrimitive.ItemText className="min-w-0 flex-1 truncate">{children}</SelectPrimitive.ItemText>

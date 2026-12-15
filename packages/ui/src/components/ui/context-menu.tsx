@@ -17,7 +17,7 @@ export function ContextMenuItem({ danger, trail, children, ...props }: ContextMe
 		<ContextMenuPrimitive.Item
 			data-slot="context-menu-item"
 			data-variant={danger ? "destructive" : "default"}
-			className="group/context-menu-item relative flex h-8.5 cursor-pointer select-none items-center gap-2 rounded-control px-2.5 outline-hidden data-disabled:pointer-events-none data-highlighted:bg-fill data-[variant=destructive]:text-danger data-disabled:opacity-40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-ink-soft data-[variant=destructive]:[&_svg]:text-danger"
+			className="group/context-menu-item state-layer relative flex h-8.5 cursor-pointer select-none items-center gap-2 rounded-control px-2.5 outline-hidden data-disabled:pointer-events-none data-[variant=destructive]:text-danger data-disabled:opacity-40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-ink-soft data-[variant=destructive]:[&_svg]:text-danger"
 			{...props}
 		>
 			{children}
