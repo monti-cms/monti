@@ -43,8 +43,8 @@ export function DataTableActiveFilters({ chips, clearAllLabel, onClearAll }: Dat
 		<div data-slot="data-table-active-filters" className="flex flex-wrap items-center gap-2 pb-2.5">
 			{chips.map((chip) => (
 				<Chip key={chip.id} onRemove={chip.onRemove} removeLabel={chip.removeLabel}>
-					<span className="text-muted">{chip.label}</span>
-					<span className="px-1 text-muted">·</span>
+					<span className="text-ink-soft">{chip.label}</span>
+					<span className="px-1 text-ink-soft">·</span>
 					<span>{chip.value}</span>
 				</Chip>
 			))}

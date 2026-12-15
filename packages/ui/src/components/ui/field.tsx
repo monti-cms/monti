@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 export interface FieldProps {
 	label?: ReactNode;
 	help?: ReactNode;
-	/** 오류 문구. 있으면 칸 테두리가 오류 색이 된다. */
+	/** 오류 문구. 칸 아래 빨간 글자로 서고, 칸은 옅은 빨간 바탕에 빨간 선이 선다(모든 오류가 같은 모양). */
 	error?: ReactNode;
 	children: ReactNode;
 }
@@ -35,7 +35,7 @@ export function Field({ label, help, error, children }: FieldProps) {
 					{error}
 				</FieldPrimitive.Error>
 			) : help ? (
-				<FieldPrimitive.Description data-slot="field-description" className="text-label text-type-caption">
+				<FieldPrimitive.Description data-slot="field-description" className="text-ink-soft text-type-caption">
 					{help}
 				</FieldPrimitive.Description>
 			) : null}

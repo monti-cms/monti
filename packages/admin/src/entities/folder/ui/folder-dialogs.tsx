@@ -110,7 +110,7 @@ export function FolderTreeMenuItems({
 	return (
 		<>
 			<MenuItem onClick={() => onSelect(null)}>
-				<span className="text-muted">
+				<span className="text-ink-soft">
 					<Icon icon={FolderRoot} size="sm" />
 				</span>
 				<span className="flex-1">{m.list.folderRoot}</span>
@@ -131,17 +131,17 @@ export function FolderTreeMenuItems({
 					>
 						<span
 							className={`flex min-w-0 flex-1 items-center gap-2 ${
-								depth > 0 ? `${offset} border-divider border-s ps-2.5` : ""
+								depth > 0 ? `${offset} border-line-soft border-s ps-2.5` : ""
 							}`}
 						>
-							<span className="shrink-0 text-muted">
+							<span className="shrink-0 text-ink-soft">
 								<Icon icon={FolderIcon} size="sm" />
 							</span>
 							<span className="max-w-52 truncate" title={folder.name}>
 								{folder.name}
 							</span>
 							{depth >= FOLDER_TREE_OFFSET.length && parentName ? (
-								<span className="max-w-24 shrink-0 truncate text-muted text-type-caption" title={parentName}>
+								<span className="max-w-24 shrink-0 truncate text-ink-soft text-type-caption" title={parentName}>
 									{parentName}
 								</span>
 							) : null}
@@ -220,7 +220,7 @@ export function MoveFolderDialog({
 		>
 			<div className="flex flex-col gap-0.5">
 				<PopoverItem disabled={pending || currentFolderId === null} onClick={() => onSelect(null)}>
-					<span className="shrink-0 text-muted">
+					<span className="shrink-0 text-ink-soft">
 						<Icon icon={FolderRoot} size="sm" />
 					</span>
 					<span className="min-w-0 flex-1 truncate">{m.list.folderRoot}</span>
@@ -232,17 +232,17 @@ export function MoveFolderDialog({
 						<PopoverItem key={folder.id} disabled={isDisabled} onClick={() => onSelect(folder.id)}>
 							<span
 								className={`flex min-w-0 flex-1 items-center gap-2 ${
-									depth > 0 ? `${offset} border-divider border-s ps-2.5` : ""
+									depth > 0 ? `${offset} border-line-soft border-s ps-2.5` : ""
 								}`}
 							>
-								<span className="shrink-0 text-muted">
+								<span className="shrink-0 text-ink-soft">
 									<Icon icon={FolderIcon} size="sm" />
 								</span>
 								<span className="min-w-0 truncate" title={folder.name}>
 									{folder.name}
 								</span>
 								{depth >= FOLDER_TREE_OFFSET.length && parentName ? (
-									<span className="max-w-24 shrink-0 truncate text-muted text-type-caption" title={parentName}>
+									<span className="max-w-24 shrink-0 truncate text-ink-soft text-type-caption" title={parentName}>
 										{parentName}
 									</span>
 								) : null}

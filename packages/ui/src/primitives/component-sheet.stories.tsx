@@ -1,293 +1,85 @@
+/// <reference types="vite/client" />
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Check, Ellipsis, Plus } from "lucide-react";
-import type { ReactNode } from "react";
-import { expect, waitFor } from "storybook/test";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "../components/ui/dropdown-menu.tsx";
-import {
-	Button,
-	Card,
-	Checkbox,
-	Chip,
-	Field,
-	Icon,
-	Input,
-	Kbd,
-	MenuItem,
-	Popover,
-	ProgressBar,
-	Radio,
-	RadioGroup,
-	SecretInput,
-	SegmentedControl,
-	Select,
-	SplitButton,
-	StatusDot,
-	Switch,
-	Tab,
-	TabList,
-	Tabs,
-	Textarea,
-} from "../index.ts";
+import { grid3, Section, type SheetMode, SheetPage, StorySheet } from "../stories/sheet-kit.tsx";
 
-// 시안 `component-sheet-light@2x.png` · `component-sheet-dark@2x.png`과 1:1로 견주는 한 장.
-// 대화상자·툴팁·토스트·배너·빈 상태는 packages/ui의 부품이라 여기 없다.
+// 기초 부품 시트: components/ui와 primitives의 스토리를 모두 불러와 한 장에 늘어놓는다. 밝게 · 어둡게 두 장으로 견준다.
+// 바뀐 곳을 찾을 때 이 두 장만 전후로 찍어 비교한다. 조합 부품은 Overview/PatternSheet에 있다.
+// 스토리 파일이 새로 생기면 저절로 실린다. 상태를 더하려면 시트가 아니라 그 부품의 스토리에 더한다.
+// ContextMenu는 우클릭한 자리에 열려서 시트에서는 닫힌 채로만 보인다. 열린 판은 DropdownMenu와 같은 판이다.
 const meta: Meta = {
 	title: "Overview/ComponentSheet",
 	// 시트는 두 장(밝게·어둡게)으로 견주는 그림이라 부품 문서 쪽을 만들지 않는다.
 	tags: ["!autodocs"],
-	// 펼쳐 둔 팝오버가 열린 뒤 입력칸으로 초점을 옮겨 화면이 내려가므로, 옮겨 간 초점을 풀고 맨 위로 돌린다.
-	play: async () => {
-		await waitFor(() => expect(document.activeElement?.tagName).toBe("INPUT"));
-		if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
-		window.scrollTo(0, 0);
-	},
+	parameters: { layout: "padded" },
 };
 export default meta;
 
-const grid3 = "grid grid-cols-3 gap-x-10 gap-y-6";
-const row = "mb-4 flex flex-wrap items-center gap-2.5";
+const MODULES = import.meta.glob(
+	["../components/ui/*.stories.tsx", "./*.stories.tsx", "!./component-sheet.stories.tsx"],
+	{
+		eager: true,
+	},
+);
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-	return (
-		<section className="mb-8">
-			<h2 className="mt-6 mb-2 font-semibold text-ink text-type-body">{title}</h2>
-			{children}
-		</section>
-	);
-}
+const SURFACES: SheetMode = { kind: "surfaces" };
 
-function Depth() {
-	const levels = [
-		{ level: 0, title: "0 페이지", caption: "바탕 · 그림자 없음" },
-		{ level: 1, title: "1 카드 · 사이드바", caption: "아주 옅은 그림자" },
-		{ level: 2, title: "2 떠 있는 면", caption: "메뉴 · 카드 · 막대 · 대화상자" },
+/** 칸 색이 바탕을 따라 바뀌는 부품은 세 바탕 위에, 떠 있는 판은 열린 채로. 나머지는 스토리마다 한 칸. */
+const MODES: Record<string, SheetMode> = {
+	button: SURFACES,
+	"split-button": SURFACES,
+	input: SURFACES,
+	"secret-input": SURFACES,
+	textarea: SURFACES,
+	field: SURFACES,
+	chip: SURFACES,
+	"locale-badge": SURFACES,
+	"status-dot": SURFACES,
+	kbd: SURFACES,
+	"segmented-control": SURFACES,
+	checkbox: SURFACES,
+	"radio-group": SURFACES,
+	switch: SURFACES,
+	select: { kind: "both", height: "h-56", open: ["Default"] },
+	table: { kind: "stack" },
+	"multi-select": { kind: "both", height: "h-64", open: ["Default", "Small", "Invalid"] },
+	"dropdown-menu": { kind: "overlay", height: "h-80" },
+	popover: { kind: "overlay", height: "h-56" },
+};
+
+function Surfaces() {
+	const surfaces = [
+		{ surface: "frame", look: "bg-frame", title: "frame 틀", caption: "앱 바탕 · Monti 창" },
+		{ surface: "block", look: "bg-block", title: "block 흰 판", caption: "목록 · 편집이 놓이는 판" },
+		{
+			surface: "popover",
+			look: "bg-popover shadow-float",
+			title: "popover 떠 있는 판",
+			caption: "메뉴 · 선택 목록 · 알림",
+		},
 	] as const;
 	return (
 		<div className={grid3}>
-			{levels.map(({ level, title, caption }) => (
-				<Card key={level} level={level}>
+			{surfaces.map(({ surface, look, title, caption }) => (
+				<div key={surface} data-monti-surface={surface} className={`rounded-block p-4 ${look}`}>
 					<strong>{title}</strong>
-					<div className="text-label text-type-caption">{caption}</div>
-				</Card>
-			))}
-		</div>
-	);
-}
-
-function Buttons() {
-	return (
-		<div className={row}>
-			<Button variant="primary" size="lg">
-				저장하고 적용
-			</Button>
-			<Button variant="primary">발행하기</Button>
-			<Button variant="primary" size="sm">
-				받기
-			</Button>
-			<Button variant="primary" size="xs">
-				추가
-			</Button>
-			<Button>미리보기</Button>
-			<Button variant="quiet">버리기</Button>
-			<Button variant="danger">휴지통으로</Button>
-			<Button variant="primary" disabled>
-				발행하기
-			</Button>
-			<Button disabled>저장</Button>
-			<Button variant="primary" loading>
-				저장 중
-			</Button>
-			<SplitButton menu={<MenuItem>템플릿으로 시작하기</MenuItem>} menuLabel="더 많은 만들기 방법">
-				<Icon icon={Plus} />새 글
-			</SplitButton>
-			<Button variant="quiet" iconOnly aria-label="더보기">
-				<Icon icon={Ellipsis} />
-			</Button>
-		</div>
-	);
-}
-
-function Inputs() {
-	return (
-		<div className={grid3}>
-			<div className="max-w-65">
-				<Field label="사이트 이름">
-					<Input size="lg" defaultValue="example.dev" />
-				</Field>
-			</div>
-			<div className="max-w-65">
-				<Field label="사이트 이름">
-					<Input size="lg" ai defaultValue="Monti 블로그" />
-				</Field>
-			</div>
-			<div className="max-w-65">
-				<Field label="주소" error="주소는 영문 소문자와 숫자, 하이픈만 쓸 수 있어요">
-					<Input size="lg" defaultValue="post-" />
-				</Field>
-			</div>
-			<div className="max-w-65">
-				<Field label="검색">
-					<Input size="lg" placeholder="글 찾기" />
-				</Field>
-			</div>
-			<div className="max-w-65">
-				<Field label="비밀 값">
-					<SecretInput size="lg" defaultValue="sk-monti-1234" />
-				</Field>
-			</div>
-			<div className="max-w-65">
-				<Field label="말투와 규칙">
-					<Textarea defaultValue={"'~다'체로 쓴다. 한 문장은 짧게.\n코드 이름과 제품 이름은 그대로 둔다."} />
-				</Field>
-			</div>
-			<div className="max-w-65">
-				<Field label="주소에 언어 표시">
-					<Select
-						size="lg"
-						defaultValue="translated"
-						options={[
-							{ value: "translated", label: "번역만" },
-							{ value: "always", label: "항상" },
-						]}
-					/>
-				</Field>
-			</div>
-			<div className="max-w-65">
-				<Field label="긴 이름">
-					<Textarea defaultValue="아주 긴 사이트 이름도 줄이지 않고 칸 안에서 이어집니다" />
-				</Field>
-			</div>
-		</div>
-	);
-}
-
-function Choices() {
-	return (
-		<div className={row}>
-			<Checkbox label="선택 안 함" />
-			<Checkbox label="선택함" defaultChecked />
-			<Checkbox label="일부" indeterminate checked />
-			<RadioGroup defaultValue="always">
-				<div className="flex flex-wrap items-center gap-2.5">
-					<Radio value="translated" label="번역만" />
-					<Radio value="always" label="항상" />
+					<div className="text-ink-soft text-type-caption">{caption}</div>
 				</div>
-			</RadioGroup>
-			<Switch label="꺼짐" />
-			<Switch label="켜짐" defaultChecked />
-			<SegmentedControl
-				aria-label="테마"
-				defaultValue="system"
-				options={[
-					{ value: "system", label: "시스템" },
-					{ value: "light", label: "밝게" },
-					{ value: "dark", label: "어둡게" },
-				]}
-			/>
-		</div>
-	);
-}
-
-function TabsAndChips() {
-	return (
-		<>
-			<div className={row}>
-				<Tabs defaultValue="site">
-					<TabList>
-						<Tab value="site">사이트</Tab>
-						<Tab value="locale">언어</Tab>
-						<Tab value="collection">컬렉션</Tab>
-						<Tab value="admin">관리자</Tab>
-					</TabList>
-				</Tabs>
-			</div>
-			<div className={row}>
-				<Tabs defaultValue="ko">
-					<TabList>
-						<Tab value="ko">한국어</Tab>
-						<Tab value="en">English 번역 전</Tab>
-						<Tab value="ja">日本語 번역 전</Tab>
-					</TabList>
-				</Tabs>
-				<Button variant="quiet">
-					<Icon icon={Plus} />
-					언어
-				</Button>
-			</div>
-			<div className={row}>
-				<Chip>CMS</Chip>
-				<Chip>블로그</Chip>
-				<Chip onRemove={() => {}}>상태 초안</Chip>
-				<Chip onRemove={() => {}}>기술</Chip>
-			</div>
-			<div className={row}>
-				<StatusDot status="draft" />
-				<StatusDot status="changed" />
-				<StatusDot status="published" />
-				<Kbd>⌘</Kbd>
-				<Kbd>K</Kbd>
-			</div>
-		</>
-	);
-}
-
-function Floating() {
-	return (
-		<div className="flex min-h-50 items-start gap-8">
-			{/* 시트에서 늘 펼쳐 보이려고 open을 고정한 메뉴를 여기서만 직접 만든다(닫는 처리기가 없어 닫히지 않는다). */}
-			<DropdownMenu open modal={false}>
-				<DropdownMenuTrigger render={<Button>정렬</Button>} />
-				<DropdownMenuContent align="start">
-					<MenuItem trail={<Icon icon={Check} size="sm" />}>가나다순</MenuItem>
-					<MenuItem>가나다 역순</MenuItem>
-					<MenuItem>태그 찾기</MenuItem>
-				</DropdownMenuContent>
-			</DropdownMenu>
-			<div className="ml-50">
-				<Popover open title="링크" trigger={<Button>링크 넣기</Button>}>
-					<Input placeholder="https://" aria-label="주소" />
-				</Popover>
-			</div>
-		</div>
-	);
-}
-
-function Progress() {
-	return (
-		<div className="flex w-60 flex-col gap-3">
-			<ProgressBar label="진행" value={62} />
-			<Button loading>불러오는 중</Button>
+			))}
 		</div>
 	);
 }
 
 function Sheet() {
 	return (
-		<div className="max-w-300">
-			<h1 className="text-type-title">컴포넌트</h1>
-			<p className="mt-1 mb-6 text-label">깊이 3단계: 0 페이지, 1 카드·사이드바, 2 떠 있는 면. 흐림·반투명 없음.</p>
-			<Section title="깊이">
-				<Depth />
+		<SheetPage
+			title="기초 부품"
+			note="components/ui와 primitives의 모든 스토리. 칸 부품은 세 바탕 위에, 떠 있는 판은 열린 채로."
+		>
+			<Section title="바탕">
+				<Surfaces />
 			</Section>
-			<Section title="버튼">
-				<Buttons />
-			</Section>
-			<Section title="입력">
-				<Inputs />
-			</Section>
-			<Section title="선택">
-				<Choices />
-			</Section>
-			<Section title="탭 · 칩">
-				<TabsAndChips />
-			</Section>
-			<Section title="떠 있는 면">
-				<Floating />
-			</Section>
-			<Section title="상태">
-				<Progress />
-			</Section>
-		</div>
+			<StorySheet modules={MODULES as never} modes={MODES} />
+		</SheetPage>
 	);
 }
 

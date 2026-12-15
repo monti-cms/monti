@@ -28,7 +28,6 @@ export const Sizes: Story = {
 		<div className="flex flex-col gap-3">
 			<SecretInput {...args} size="sm" />
 			<SecretInput {...args} size="md" />
-			<SecretInput {...args} size="lg" />
 		</div>
 	),
 };

@@ -1,4 +1,4 @@
-import { ContextMenu, Icon } from "@monti-cms/ui";
+import { ContextMenu, Icon, LocaleBadge } from "@monti-cms/ui";
 import { FileText } from "lucide-react";
 import type { Entry, Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -43,9 +43,9 @@ function SheetStatusDot({ status }: { status: "draft" | "changed" | "published" 
 		return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-status-dot-changed" />;
 	}
 	if (status === "draft") {
-		return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full border border-muted" />;
+		return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full border border-ink-soft" />;
 	}
-	return <span aria-hidden="true" className="h-0.5 w-1.5 shrink-0 rounded-full bg-muted" />;
+	return <span aria-hidden="true" className="h-0.5 w-1.5 shrink-0 rounded-full bg-ink-soft" />;
 }
 
 function EntrySheetTile({
@@ -81,7 +81,7 @@ function EntrySheetTile({
 	return (
 		<TileCard
 			slot="sheet-entry-tile"
-			surface={coverUrl ? "fill" : "subtle"}
+			surface={coverUrl ? "fill" : "block"}
 			tileRef={setNodeRef}
 			tileListeners={listeners}
 			dragging={isDragging}
@@ -91,36 +91,30 @@ function EntrySheetTile({
 				) : previewLines.length > 0 ? (
 					<div className="flex h-full w-full flex-col gap-1.5 overflow-hidden p-3.5 text-start">
 						{withOccurrenceKeys(previewLines).map(({ key, line }) => (
-							<p key={key} className="m-0 line-clamp-2 break-keep text-label text-type-caption leading-relaxed">
+							<p key={key} className="m-0 line-clamp-2 break-keep text-ink-soft text-type-caption leading-relaxed">
 								{line}
 							</p>
 						))}
 						<span
 							aria-hidden="true"
-							className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-surface-subtle to-transparent"
+							className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-block to-transparent"
 						/>
 					</div>
 				) : (
-					<span className="text-muted">
+					<span className="text-ink-soft">
 						<Icon icon={FileText} size="lg" />
 					</span>
 				)
 			}
 			title={displayTitle}
-			titleTone={rawTitle.length === 0 ? "muted" : isFallback ? "label" : "ink"}
-			titleBadge={
-				isFallback ? (
-					<span className="shrink-0 rounded-xs bg-fill px-1.5 py-0.5 font-mono text-muted text-type-caption">
-						{sourceLocale.toUpperCase()}
-					</span>
-				) : undefined
-			}
+			titleTone={rawTitle.length === 0 || isFallback ? "soft" : "ink"}
+			titleBadge={isFallback ? <LocaleBadge code={sourceLocale} /> : undefined}
 			href={`#/c/${encodeURIComponent(collection)}/${encodeURIComponent(entry.id)}`}
 			onOpen={() => {
 				if (!suppressClick()) actions.onOpenEntry(entry);
 			}}
 			meta={
-				<span className="flex items-center gap-1.5 text-muted text-type-caption">
+				<span className="flex items-center gap-1.5 text-ink-soft text-type-caption">
 					<SheetStatusDot status={status} />
 					<span className="truncate">{m.list.statusLabels[status]}</span>
 				</span>

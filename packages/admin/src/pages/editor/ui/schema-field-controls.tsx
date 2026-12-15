@@ -51,7 +51,7 @@ export function MediaFieldPreview({
 	if (ids.length === 0) {
 		return (
 			<p
-				className={`m-0 rounded-lg bg-fill px-3 py-2 text-muted text-type-label ${disabled ? "cursor-not-allowed opacity-40" : ""}`}
+				className={`m-0 rounded-control bg-fill px-3 py-2 text-ink-soft text-type-label ${disabled ? "cursor-not-allowed opacity-40" : ""}`}
 			>
 				{m.editor.panel.noMedia}
 			</p>
@@ -64,8 +64,8 @@ export function MediaFieldPreview({
 				const item = mediaById.get(id);
 				const isImage = item?.mime_type.startsWith("image/") ?? false;
 				return (
-					<div key={id} className="flex items-center gap-2.5 rounded-lg bg-fill p-2">
-						<div className="flex size-10 flex-none items-center justify-center overflow-hidden rounded-md bg-fill">
+					<div key={id} className="flex items-center gap-2.5 rounded-around-2 bg-fill p-2">
+						<div className="flex size-10 flex-none items-center justify-center overflow-hidden rounded-control bg-fill">
 							{item && isImage ? (
 								<img src={item.url} alt={item.filename} className="size-full object-cover" />
 							) : (

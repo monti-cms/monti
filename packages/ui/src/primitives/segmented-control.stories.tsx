@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { LayoutGrid, List } from "lucide-react";
 import { expect, fn } from "storybook/test";
+import { Icon } from "./icon.tsx";
 import { SegmentedControl } from "./segmented-control.tsx";
 
 const meta = {
@@ -29,3 +31,16 @@ export const Default: Story = {
 };
 
 export const Disabled: Story = { name: "꺼짐", args: { disabled: true } };
+
+export const IconOnly: Story = {
+	name: "아이콘만",
+	args: {
+		"aria-label": "보기",
+		defaultValue: "list",
+		iconOnly: true,
+		options: [
+			{ value: "list", label: <Icon icon={List} />, ariaLabel: "목록" },
+			{ value: "grid", label: <Icon icon={LayoutGrid} />, ariaLabel: "격자" },
+		],
+	},
+};

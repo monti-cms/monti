@@ -1,4 +1,5 @@
-import { Banner, Button, ContextMenu, EmptyState, MontiActor } from "@monti-cms/ui";
+import { Banner, Button, ContextMenu, EmptyState, Icon, Menu, MenuItem, MontiMotion } from "@monti-cms/ui";
+import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { CanvasContextItems, type CanvasMenuActions } from "./list-menus.tsx";
@@ -9,7 +10,7 @@ export function ListLoading() {
 	return (
 		<output
 			data-slot="list-loading"
-			className="flex animate-delayed-reveal items-center justify-center py-20 text-label text-type-menu"
+			className="flex animate-delayed-reveal items-center justify-center py-20 text-ink-soft text-type-menu"
 		>
 			{m.list.loading}
 		</output>
@@ -55,18 +56,43 @@ export function ListEmptyCanvas({
 }
 
 /** 컬렉션에 항목이 하나도 없을 때. */
-export function ListEmptyCollection({ collectionLabel, onCreate }: { collectionLabel: string; onCreate: () => void }) {
+export function ListEmptyCollection({
+	collectionLabel,
+	templates,
+	onCreate,
+}: {
+	collectionLabel: string;
+	templates: readonly { id: string; name: string }[];
+	onCreate: (templateId?: string) => void;
+}) {
 	const m = useMessages();
 	return (
 		<EmptyState
-			illustration={<MontiActor pose="melted" size="xl" />}
-			ground={false}
+			illustration={<MontiMotion state="empty" size="xl" />}
 			title={m.list.empty.title}
 			description={m.list.empty.description}
 			action={
-				<Button variant="primary" size="lg" onClick={onCreate}>
-					{m.list.createItem(collectionLabel)}
-				</Button>
+				<>
+					<Button variant="brand" onClick={() => onCreate()}>
+						{m.list.createItem(collectionLabel)}
+					</Button>
+					{templates.length > 0 ? (
+						<Menu
+							trigger={
+								<Button variant="secondary">
+									{m.list.startFromTemplate}
+									<Icon icon={ChevronDown} size="sm" />
+								</Button>
+							}
+						>
+							{templates.map((tpl) => (
+								<MenuItem key={tpl.id} onClick={() => onCreate(tpl.id)}>
+									{tpl.name}
+								</MenuItem>
+							))}
+						</Menu>
+					) : null}
+				</>
 			}
 		/>
 	);
@@ -77,8 +103,7 @@ export function ListNoMatch({ onClear }: { onClear: () => void }) {
 	const m = useMessages();
 	return (
 		<EmptyState
-			illustration={<MontiActor pose="melted" size="xl" />}
-			ground={false}
+			illustration={<MontiMotion state="search" size="xl" />}
 			title={m.list.noMatch.title}
 			description={m.list.noMatch.description}
 			action={

@@ -3,7 +3,6 @@ import { Eye, PanelRight } from "lucide-react";
 import { expect, fn } from "storybook/test";
 import { Button, Icon, StatusDot } from "../foundation.ts";
 import { EditorTopbar } from "./editor-topbar.tsx";
-import { LocaleBadge } from "./locale-badge.tsx";
 
 const meta = {
 	title: "Patterns/EditorTopbar",
@@ -12,25 +11,15 @@ const meta = {
 	args: {
 		onBack: fn(),
 		title: "API 키 넣기",
-		meta: (
-			<>
-				<StatusDot status="changed" />
-				<LocaleBadge
-					locales={[
-						{ code: "KO", status: "changed" },
-						{ code: "EN", status: "published" },
-					]}
-				/>
-			</>
-		),
+		meta: <StatusDot status="changed" />,
 		actions: (
 			<>
 				<Button variant="quiet" size="sm">
 					<Icon icon={Eye} />
 					미리보기
 				</Button>
-				<Button variant="primary" size="sm">
-					발행
+				<Button variant="brand" size="sm">
+					발행하기
 				</Button>
 				<Button variant="quiet" size="sm" iconOnly aria-label="속성 패널 열기">
 					<Icon icon={PanelRight} />

@@ -9,7 +9,7 @@ export function Separator({ className, orientation = "horizontal", ...props }: S
 			data-slot="separator"
 			orientation={orientation}
 			className={cn(
-				"shrink-0 bg-divider data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:w-px data-[orientation=vertical]:self-stretch",
+				"shrink-0 bg-line-soft data-[orientation=horizontal]:h-px data-[orientation=horizontal]:w-full data-[orientation=vertical]:w-px data-[orientation=vertical]:self-stretch",
 				className,
 			)}
 			{...props}

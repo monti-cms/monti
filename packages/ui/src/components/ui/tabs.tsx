@@ -29,7 +29,7 @@ export function Tab({ children, count, ...props }: TabProps) {
 		<TabsPrimitive.Tab
 			data-slot="tabs-trigger"
 			className={cn(
-				"relative inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-transparent px-3 font-medium text-label text-type-control outline-none transition-colors hover:bg-hover hover:text-ink",
+				"relative inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-control border border-transparent px-3 font-medium text-ink-soft text-type-control outline-none transition-colors hover:bg-hover hover:text-ink",
 				focusRing,
 				"disabled:pointer-events-none disabled:opacity-40 aria-disabled:pointer-events-none aria-disabled:opacity-40 data-active:bg-fill data-active:font-semibold data-active:text-ink [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
 			)}
@@ -37,7 +37,7 @@ export function Tab({ children, count, ...props }: TabProps) {
 		>
 			{children}
 			{count === undefined ? null : (
-				<span data-slot="tab-count" className="font-medium text-muted text-type-caption tabular-nums">
+				<span data-slot="tab-count" className="font-medium text-ink-soft text-type-caption tabular-nums">
 					{count}
 				</span>
 			)}

@@ -91,7 +91,7 @@ export function MediaGrid({
 												className="h-full w-full object-cover"
 											/>
 										) : (
-											<span className="text-muted">
+											<span className="text-ink-soft">
 												<Icon icon={FallbackIcon} size="lg" />
 											</span>
 										)
@@ -100,7 +100,7 @@ export function MediaGrid({
 									href={mediaFileHref(currentFolderId, item.id)}
 									onOpen={() => fileActions.onOpenFile(item.id)}
 									meta={
-										<span className="truncate text-muted text-type-caption tabular-nums">{mediaMetaText(item)}</span>
+										<span className="truncate text-ink-soft text-type-caption tabular-nums">{mediaMetaText(item)}</span>
 									}
 									selected={selectedIds.has(item.id)}
 									active={activeFileId === item.id}

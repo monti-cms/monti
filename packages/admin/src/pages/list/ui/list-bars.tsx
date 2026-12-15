@@ -1,66 +1,33 @@
-import { BulkActionBar, Button, Icon } from "@monti-cms/ui";
+import { BulkActionBar, Button, Icon, Pager } from "@monti-cms/ui";
 import { Trash2 } from "lucide-react";
 import type { Folder } from "../../../data/types.ts";
 import { BulkMoveFolderMenu } from "../../../entities/folder/ui/folder-dialogs.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { PaginationFooter } from "../../../shared/ui/pagination-footer.tsx";
 
 const PAGE_SIZES = [25, 50, 100] as const;
 
-export interface ListFooterBarProps {
-	from: number;
-	to: number;
-	total: number;
+export interface ListPagerProps {
 	page: number;
 	totalPages: number;
 	pageSize: 25 | 50 | 100;
-	activeFilterCount: number;
-	hasSearch: boolean;
 	onPageChange: (nextPage: number) => void;
 	onPageSizeChange: (nextSize: 25 | 50 | 100) => void;
-	onClearAllFilters: () => void;
 }
 
-/** 목록 바닥글: 공용 `PaginationFooter` + 활성 필터 수 및 모두 지우기. */
-export function ListFooterBar({
-	from,
-	to,
-	total,
-	page,
-	totalPages,
-	pageSize,
-	activeFilterCount,
-	hasSearch,
-	onPageChange,
-	onPageSizeChange,
-	onClearAllFilters,
-}: ListFooterBarProps) {
+/** 상태 줄 왼쪽의 목록 쪽 이동과 쪽당 글 수. */
+export function ListPager({ page, totalPages, pageSize, onPageChange, onPageSizeChange }: ListPagerProps) {
 	const m = useMessages();
-	const endPrefix =
-		activeFilterCount > 0 || hasSearch ? (
-			<div className="flex items-center gap-2">
-				{activeFilterCount > 0 ? <span>{m.list.filtersCount(activeFilterCount)}</span> : null}
-				{activeFilterCount === 0 && hasSearch ? (
-					<Button variant="quiet" size="xs" onClick={onClearAllFilters}>
-						{m.list.filterClear}
-					</Button>
-				) : null}
-			</div>
-		) : undefined;
-
 	return (
-		<PaginationFooter
-			rangeLabel={m.list.range(from, to, total)}
-			pageSize={pageSize}
-			pageSizes={PAGE_SIZES}
-			pageSizeAriaLabel={m.list.pageSize}
-			formatPerPage={m.list.perPage}
+		<Pager
 			page={page}
 			totalPages={totalPages}
 			previousLabel={m.list.previous}
 			nextLabel={m.list.next}
-			endPrefix={endPrefix}
 			onPageChange={onPageChange}
+			pageSize={pageSize}
+			pageSizes={PAGE_SIZES}
+			pageSizeLabel={m.list.pageSize}
+			formatPageSize={m.list.perPage}
 			onPageSizeChange={onPageSizeChange}
 		/>
 	);
@@ -122,7 +89,7 @@ export function ListBulkBar({
 			>
 				{m.list.bulk.unpublish}
 			</Button>
-			<span aria-hidden="true" className="mx-1 h-4.5 w-px bg-border" />
+			<span aria-hidden="true" className="mx-1 h-4.5 w-px bg-line" />
 			<Button variant="danger" size="md" disabled={pending} onClick={() => onBulkTrash(allIds, hasPublished)}>
 				<Icon icon={Trash2} size="sm" />
 				{m.list.bulk.toTrash}

@@ -10,10 +10,10 @@ export function TileGrid({ children }: { children: ReactNode }) {
 
 export interface TileCardProps {
 	slot: string;
-	surface?: "fill" | "subtle";
+	surface?: "fill" | "block";
 	preview: ReactNode;
 	title: string;
-	titleTone?: "ink" | "label" | "muted";
+	titleTone?: "ink" | "soft";
 	titleBadge?: ReactNode;
 	href: string;
 	onOpen: () => void;
@@ -31,12 +31,11 @@ export interface TileCardProps {
 }
 
 const FRAME_BASE =
-	"relative flex h-36 w-full items-center justify-center overflow-hidden rounded-xl border transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none";
+	"relative flex h-36 w-full items-center justify-center overflow-hidden rounded-block border transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none";
 
 const TITLE_TONE = {
 	ink: "font-semibold text-ink",
-	label: "font-normal text-label",
-	muted: "font-normal text-muted",
+	soft: "font-normal text-ink-soft",
 } as const;
 
 /** 미디어 파일·글 시트 공용 그리드 카드: 144px 프레임 · 선택/활성/우클릭 테두리 · 상단 24×24 체크박스/더보기 · 하단 2줄 캡션. */
@@ -61,12 +60,12 @@ export function TileCard({
 	tileListeners,
 	dragging = false,
 }: TileCardProps) {
-	const bgClass = surface === "subtle" ? "bg-surface-subtle" : "bg-fill";
+	const bgClass = surface === "block" ? "bg-block" : "bg-fill";
 	const frameStateClass = selected
 		? "border-primary ring-2 ring-primary/20"
 		: active
 			? "border-ink ring-2 ring-ink/15 group-data-[popup-open]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20"
-			: "border-border group-hover/tile:border-control-ring group-hover/tile:shadow-1 group-data-[popup-open]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20";
+			: "border-line group-hover/tile:border-line-strong group-data-[popup-open]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20";
 
 	return (
 		<ContextMenu
@@ -93,7 +92,7 @@ export function TileCard({
 									event.preventDefault();
 									onOpen();
 								}}
-								className={`truncate rounded-sm text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24 ${TITLE_TONE[titleTone]}`}
+								className={`truncate rounded-mark text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24 ${TITLE_TONE[titleTone]}`}
 							>
 								{title}
 							</a>
@@ -112,7 +111,7 @@ export function TileCard({
 					>
 						<span
 							onPointerDown={(event) => event.stopPropagation()}
-							className="pointer-events-auto inline-flex size-6 items-center justify-center rounded-md bg-surface-1/95 shadow-1 ring-1 ring-border backdrop-blur-xs"
+							className="pointer-events-auto inline-flex size-6 items-center justify-center rounded-control bg-block/95 ring-1 ring-line backdrop-blur-xs"
 						>
 							<Checkbox
 								checked={selected}
@@ -122,7 +121,7 @@ export function TileCard({
 						</span>
 						<span
 							onPointerDown={(event) => event.stopPropagation()}
-							className="pointer-events-auto inline-flex size-6 items-center justify-center rounded-md bg-surface-1/95 shadow-1 ring-1 ring-border backdrop-blur-xs"
+							className="pointer-events-auto inline-flex size-6 items-center justify-center rounded-control bg-block/95 ring-1 ring-line backdrop-blur-xs"
 						>
 							{moreMenu}
 						</span>

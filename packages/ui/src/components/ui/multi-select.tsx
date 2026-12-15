@@ -1,7 +1,8 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { CheckIcon, ChevronDownIcon, PlusIcon, XIcon } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
-import { cn, fieldGroupFocus, focusRing } from "../../lib/utils.ts";
+import { useSheetOverlay } from "../../lib/sheet-overlay.tsx";
+import { cn, fieldGroupFocus, fieldGroupInvalid, focusRing } from "../../lib/utils.ts";
 import type { FieldSize } from "./input.tsx";
 import type { SelectOption } from "./select.tsx";
 
@@ -75,18 +76,21 @@ export function MultiSelect({
 		? [...visibleOptions.map((opt) => opt.value), CREATE_SENTINEL]
 		: visibleOptions.map((opt) => opt.value);
 
+	// 칩(20px)과 칸 가장자리의 여백을 네 쪽 같게 두고(1px 투명 테두리 + 안쪽 여백: 보통 6 · 작은 4px), 칩 모서리 = 칸 모서리 − 그 여백으로 깎아
+	// 두 곡선이 한 중심을 갖게 한다. 칩끼리 사이도 같은 여백이다. 칩이 한 줄이면 칸 높이는 다른 칸과 같은 32 · 28px다.
 	const sizing =
-		size === "lg"
-			? "min-h-10 rounded-xl py-1.5 ps-2.5 pe-2 text-type-body"
-			: size === "sm"
-				? "min-h-7 rounded-md py-0.5 ps-1.5 pe-1 text-type-label"
-				: "min-h-8 rounded-lg py-1 ps-2 pe-1.5 text-type-menu";
+		size === "sm"
+			? "min-h-7 rounded-control gap-1 p-0.75 text-type-label"
+			: "min-h-8 rounded-control gap-1.5 p-1.25 text-type-menu";
+	const chipCorner = size === "sm" ? "rounded-inside-1" : "rounded-inside-1.5";
 
 	const inputPlaceholder =
 		value.length === 0 ? (typeof placeholder === "string" ? placeholder : searchPlaceholder) : undefined;
 
+	const sheet = useSheetOverlay();
 	return (
 		<ComboboxPrimitive.Root
+			open={sheet?.open}
 			multiple
 			items={itemValues}
 			filter={null}
@@ -112,25 +116,26 @@ export function MultiSelect({
 				data-slot="combobox-chips"
 				data-size={size}
 				data-disabled={disabled || undefined}
-				data-invalid={invalid || undefined}
 				onClick={(event) => {
 					if (disabled) return;
 					if ((event.target as HTMLElement).closest("button")) return;
 					inputRef.current?.focus();
 				}}
 				className={cn(
-					"flex w-full cursor-text flex-wrap items-center gap-1 border border-transparent bg-fill text-left text-ink transition-colors hover:not-data-disabled:not-has-focus-visible:bg-fill-hover data-disabled:cursor-not-allowed data-invalid:bg-danger-soft data-disabled:opacity-40 data-invalid:ring-[length:var(--monti-stroke-control)] data-invalid:ring-danger data-invalid:ring-inset",
+					"flex w-full cursor-text flex-wrap items-center border border-transparent bg-fill text-left text-ink transition-colors hover:not-data-disabled:not-has-focus-visible:bg-fill-hover data-disabled:cursor-not-allowed data-disabled:opacity-40",
 					sizing,
 					fieldGroupFocus,
+					fieldGroupInvalid,
 				)}
 			>
 				{value.map((id) => {
 					const label = labelById.get(id) ?? id;
 					return (
+						// 칩은 채운 칸(fill) 위에 서므로 한 단계 아래 면(block)으로 칠한다. 칸이 hover로 짙어져도 칩이 묻히지 않는다.
 						<ComboboxPrimitive.Chip
 							key={id}
 							data-slot="combobox-chip"
-							className="inline-flex min-h-6 max-w-full items-center gap-1 rounded-md border border-border bg-surface-subtle ps-2 pe-1 text-ink text-type-label"
+							className={`inline-flex min-h-5 max-w-full items-center gap-1 bg-block ps-2 pe-0.5 text-ink text-type-label ${chipCorner}`}
 						>
 							<span className="min-w-0 truncate">{label}</span>
 							{disabled ? null : (
@@ -138,7 +143,7 @@ export function MultiSelect({
 									data-slot="combobox-chip-remove"
 									aria-label={removeLabel ? removeLabel(label) : label}
 									className={cn(
-										"inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-xs text-muted hover:bg-fill hover:text-ink",
+										"inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-mark text-ink-soft hover:bg-fill hover:text-ink",
 										focusRing,
 									)}
 								>
@@ -161,25 +166,25 @@ export function MultiSelect({
 							handleCreate();
 						}
 					}}
-					className="min-w-12 flex-1 border-0 bg-transparent px-1 py-0.5 font-sans text-ink text-type-menu outline-none placeholder:text-muted disabled:cursor-not-allowed"
+					className="-my-0.5 h-6 min-w-12 flex-1 border-0 bg-transparent py-0 ps-1.75 pe-1 font-sans text-ink text-type-menu outline-none placeholder:text-ink-soft disabled:cursor-not-allowed aria-invalid:text-danger"
 				/>
 				<ComboboxPrimitive.Trigger
 					data-slot="combobox-trigger"
 					aria-label={openLabel ?? ariaLabel}
 					disabled={disabled}
-					className="ml-auto inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted outline-none hover:text-ink disabled:cursor-not-allowed"
+					className="relative ml-auto inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-inside-1.5 text-ink-soft outline-none after:absolute after:-inset-0.5 hover:text-ink disabled:cursor-not-allowed"
 				>
 					<ChevronDownIcon className="size-4" strokeWidth={1.75} />
 				</ComboboxPrimitive.Trigger>
 			</ComboboxPrimitive.Chips>
 
-			<ComboboxPrimitive.Portal>
+			<ComboboxPrimitive.Portal container={sheet?.container}>
 				<ComboboxPrimitive.Positioner anchor={anchorRef} align="start" sideOffset={6} className="isolate z-50">
 					<ComboboxPrimitive.Popup
 						data-slot="combobox-content"
-						data-monti-level="2"
+						data-monti-surface="popover"
 						className={cn(
-							"relative isolate z-50 flex max-h-[min(18rem,var(--available-height))] w-(--anchor-width) min-w-45 origin-(--transform-origin) flex-col overflow-hidden rounded-2xl border border-border bg-surface-2 p-1.5 font-sans text-ink text-type-menu shadow-2 outline-none",
+							"relative isolate z-50 flex max-h-[min(18rem,var(--available-height))] w-(--anchor-width) min-w-45 origin-(--transform-origin) flex-col overflow-hidden rounded-around-1.5 bg-popover p-1.5 font-sans text-ink text-type-menu shadow-float outline-none",
 							popupAnimation,
 						)}
 					>
@@ -189,18 +194,18 @@ export function MultiSelect({
 							className="flex max-h-60 flex-col gap-0.5 overflow-y-auto overflow-x-hidden outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
 						>
 							{visibleOptions.length === 0 && !canCreate ? (
-								<div className="px-2.5 py-2 text-muted text-type-label">{emptyLabel}</div>
+								<div className="px-2.5 py-2 text-ink-soft text-type-label">{emptyLabel}</div>
 							) : (
 								visibleOptions.map((option) => (
 									<ComboboxPrimitive.Item
 										key={option.value}
 										value={option.value}
 										data-slot="combobox-item"
-										className="group/combobox-item relative flex h-8.5 w-full shrink-0 cursor-pointer select-none items-center gap-2.5 rounded-lg px-2.5 text-left outline-hidden transition-colors data-disabled:pointer-events-none data-highlighted:bg-fill data-disabled:opacity-40"
+										className="group/combobox-item relative flex h-8.5 w-full shrink-0 cursor-pointer select-none items-center gap-2.5 rounded-control px-2.5 text-left outline-hidden transition-colors data-disabled:pointer-events-none data-highlighted:bg-fill data-disabled:opacity-40"
 									>
 										<span
 											aria-hidden="true"
-											className="flex size-4 shrink-0 items-center justify-center rounded-sm border-[length:var(--monti-stroke-control)] border-control-ring bg-surface-1 text-on-primary transition-colors group-data-selected/combobox-item:border-primary group-data-selected/combobox-item:bg-primary"
+											className="flex size-4 shrink-0 items-center justify-center rounded-mark border-[length:var(--monti-stroke-control)] border-line-strong bg-block text-on-primary transition-colors group-data-selected/combobox-item:border-primary group-data-selected/combobox-item:bg-primary"
 										>
 											<ComboboxPrimitive.ItemIndicator
 												keepMounted={false}
@@ -214,12 +219,12 @@ export function MultiSelect({
 								))
 							)}
 							{canCreate ? (
-								<div className={cn(visibleOptions.length > 0 && "mt-1 border-divider border-t pt-1")}>
+								<div className={cn(visibleOptions.length > 0 && "mt-1 border-line-soft border-t pt-1")}>
 									<ComboboxPrimitive.Item
 										value={CREATE_SENTINEL}
 										disabled={creating}
 										data-slot="combobox-create-item"
-										className="flex h-8.5 w-full shrink-0 cursor-pointer select-none items-center gap-2 rounded-lg px-2.5 text-left font-medium text-primary text-type-menu outline-hidden transition-colors data-disabled:pointer-events-none data-highlighted:bg-fill data-disabled:opacity-40"
+										className="flex h-8.5 w-full shrink-0 cursor-pointer select-none items-center gap-2 rounded-control px-2.5 text-left font-medium text-ink text-type-menu outline-hidden transition-colors data-disabled:pointer-events-none data-highlighted:bg-fill data-disabled:opacity-40"
 									>
 										<PlusIcon className="size-3.5 shrink-0" strokeWidth={2} />
 										<span className="min-w-0 flex-1 truncate">

@@ -2,17 +2,20 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { fn } from "storybook/test";
 import { Button } from "../components/ui/button.tsx";
+import type { MontiEyesState } from "./brand.tsx";
 import { MontiMotion, type MontiMotionState, ThinkingIndicator } from "./monti-motion.tsx";
 
-const LOOPS: MontiMotionState[] = ["idle", "working", "problem"];
-const ONCE: MontiMotionState[] = ["result", "done"];
+const LOOPS: MontiEyesState[] = ["idle", "working", "problem"];
+const ONCE: MontiEyesState[] = ["result", "done"];
+/** 빈 화면에만 서는 전신 자세. 눈 배지는 없다. */
+const SCREENS: MontiMotionState[] = ["empty", "search", "dizzy", "puddle"];
 
 const meta = {
 	title: "Primitives/MontiMotion",
 	component: MontiMotion,
 	subcomponents: { ThinkingIndicator },
 	args: { state: "idle", variant: "logo", size: "lg", label: "Monti", onComplete: fn() },
-	argTypes: { state: { control: "select", options: [...LOOPS, ...ONCE] } },
+	argTypes: { state: { control: "select", options: [...LOOPS, ...ONCE, ...SCREENS] } },
 } satisfies Meta<typeof MontiMotion>;
 export default meta;
 
@@ -20,13 +23,17 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = { name: "기본" };
 
-function Grid({ variant, states }: { variant: "logo" | "eyes"; states: MontiMotionState[] }) {
+function Grid({ variant, states }: { variant: "logo" | "eyes"; states: MontiEyesState[] }) {
 	return (
-		<div className="flex flex-wrap items-end gap-6">
+		<div className="flex flex-wrap items-end gap-12">
 			{states.map((state) => (
-				<figure key={state} className="m-0 flex flex-col items-center gap-2">
-					<MontiMotion variant={variant} state={state} size="lg" />
-					<figcaption className="text-label text-type-caption">{state}</figcaption>
+				<figure key={state} className="m-0 flex flex-col items-center gap-3">
+					{variant === "eyes" ? (
+						<MontiMotion variant="eyes" state={state} size="lg" />
+					) : (
+						<MontiMotion state={state} size="lg" />
+					)}
+					<figcaption className="text-ink-soft text-type-caption">{state}</figcaption>
 				</figure>
 			))}
 		</div>
@@ -76,6 +83,20 @@ export const Sizes: Story = {
 			<MontiMotion variant="eyes" state="idle" size="sm" />
 			<MontiMotion variant="eyes" state="idle" size="md" />
 			<MontiMotion variant="eyes" state="idle" size="lg" />
+		</div>
+	),
+};
+
+export const Screens: Story = {
+	name: "빈 화면 자세",
+	render: () => (
+		<div className="flex flex-wrap items-end gap-16 p-6">
+			{SCREENS.map((state) => (
+				<figure key={state} className="m-0 flex flex-col items-center gap-3">
+					<MontiMotion state={state} size="xl" />
+					<figcaption className="text-ink-soft text-type-caption">{state}</figcaption>
+				</figure>
+			))}
 		</div>
 	),
 };

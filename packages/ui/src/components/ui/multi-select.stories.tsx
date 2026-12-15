@@ -5,7 +5,7 @@ import { Field } from "./field.tsx";
 import { MultiSelect } from "./multi-select.tsx";
 
 const meta = {
-	title: "Foundation/MultiSelect",
+	title: "Components/MultiSelect",
 	component: MultiSelect,
 	args: {
 		options: [
@@ -24,7 +24,15 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-function MultiSelectDemo({ disabled = false }: { disabled?: boolean }) {
+function MultiSelectDemo({
+	disabled = false,
+	size = "md",
+	invalid = false,
+}: {
+	disabled?: boolean;
+	size?: "md" | "sm";
+	invalid?: boolean;
+}) {
 	const [value, setValue] = useState<string[]>(["review", "translate"]);
 	return (
 		<div className="w-76">
@@ -41,6 +49,8 @@ function MultiSelectDemo({ disabled = false }: { disabled?: boolean }) {
 					placeholder="선택"
 					removeLabel={(label) => `${label} 빼기`}
 					disabled={disabled}
+					size={size}
+					invalid={invalid}
 					aria-label="태그"
 				/>
 			</Field>
@@ -97,4 +107,14 @@ export const Creatable: Story = {
 export const Disabled: Story = {
 	name: "읽기 전용",
 	render: () => <MultiSelectDemo disabled />,
+};
+
+export const Small: Story = {
+	name: "작은 크기",
+	render: () => <MultiSelectDemo size="sm" />,
+};
+
+export const Invalid: Story = {
+	name: "오류",
+	render: () => <MultiSelectDemo invalid />,
 };

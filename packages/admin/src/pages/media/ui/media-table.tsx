@@ -243,7 +243,7 @@ export function MediaTable({
 													</TableCell>
 													<TableCell grow>
 														<span className="flex min-w-0 items-center gap-2.5">
-															<span className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md bg-fill text-muted">
+															<span className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-mark bg-fill text-ink-soft">
 																{isImage ? (
 																	<img src={item.url} alt="" loading="lazy" className="h-full w-full object-cover" />
 																) : (
@@ -267,20 +267,20 @@ export function MediaTable({
 																	fileActions.onOpenFile(item.id);
 																}}
 																title={item.filename}
-																className="inline-flex min-h-6 min-w-0 items-center truncate rounded-sm font-semibold text-ink no-underline outline-none hover:underline focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+																className="inline-flex min-h-6 min-w-0 items-center truncate rounded-mark font-semibold text-ink no-underline outline-none hover:underline focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
 															>
 																{item.filename}
 															</a>
 														</span>
 													</TableCell>
 													<TableCell>
-														<span className="text-label">{mediaKindLabel(item.mime_type)}</span>
+														<span className="text-ink-soft">{mediaKindLabel(item.mime_type)}</span>
 													</TableCell>
 													<TableCell align="end">
-														<span className="text-muted tabular-nums">{formatBytes(item.size)}</span>
+														<span className="text-ink-soft tabular-nums">{formatBytes(item.size)}</span>
 													</TableCell>
 													<TableCell align="end">
-														<span className="text-muted tabular-nums">{m.format.date(item.created_at)}</span>
+														<span className="text-ink-soft tabular-nums">{m.format.date(item.created_at)}</span>
 													</TableCell>
 													<TableCell compact align="end" onClick={(event) => event.stopPropagation()}>
 														<MediaFileMoreMenu item={item} actions={fileActions} disabled={pending} />

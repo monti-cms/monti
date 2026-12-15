@@ -54,7 +54,7 @@ function StatusFilterContent({
 				</PopoverItem>
 			))}
 			{value !== undefined ? (
-				<div className="mt-1 flex justify-end border-divider border-t pt-1.5">
+				<div className="mt-1 flex justify-end border-line-soft border-t pt-1.5">
 					<Button variant="quiet" size="xs" onClick={() => onChange(undefined)}>
 						{m.list.resetColumns}
 					</Button>
@@ -167,7 +167,7 @@ export function ColumnFilterPopover({
 				}
 			>
 				{showSort ? (
-					<div className="flex flex-col gap-0.5 border-divider border-b pb-1.5">
+					<div className="flex flex-col gap-0.5 border-line-soft border-b pb-1.5">
 						<PopoverItem selected={isSorted && sortOrder === "asc"} onClick={() => pickSort("asc")}>
 							<Icon icon={ArrowUp} size="sm" />
 							<span className="flex-1 text-start">{m.list.sortAsc}</span>
@@ -199,7 +199,7 @@ export function ColumnFilterPopover({
 							const selected = fieldValues.includes(opt.value);
 							if (column.many) {
 								return (
-									<div key={opt.value} className="flex h-8.5 items-center rounded-lg hover:bg-hover">
+									<div key={opt.value} className="flex h-8.5 items-center rounded-control hover:bg-hover">
 										<Checkbox
 											fullWidth
 											label={opt.label}
@@ -219,7 +219,7 @@ export function ColumnFilterPopover({
 							);
 						})}
 						{fieldValues.length > 0 ? (
-							<div className="mt-1 flex justify-end border-divider border-t pt-1.5">
+							<div className="mt-1 flex justify-end border-line-soft border-t pt-1.5">
 								<Button
 									variant="quiet"
 									size="xs"
@@ -262,7 +262,10 @@ export function ColumnsSettingsPopover({ ordered, hidden, onToggle, onMove, onRe
 		>
 			<div className="flex flex-col gap-0.5">
 				{ordered.map((col, index) => (
-					<div key={col.key} className="flex h-8.5 items-center justify-between gap-1 rounded-lg pe-1 hover:bg-hover">
+					<div
+						key={col.key}
+						className="flex h-8.5 items-center justify-between gap-1 rounded-control pe-1 hover:bg-hover"
+					>
 						<Checkbox
 							fullWidth
 							label={col.label}
@@ -294,7 +297,7 @@ export function ColumnsSettingsPopover({ ordered, hidden, onToggle, onMove, onRe
 						</div>
 					</div>
 				))}
-				<div className="flex justify-end border-divider border-t pt-2">
+				<div className="flex justify-end border-line-soft border-t pt-2">
 					<Button variant="quiet" size="sm" onClick={onReset}>
 						{m.list.resetColumns}
 					</Button>

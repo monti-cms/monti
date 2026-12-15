@@ -8,11 +8,11 @@ function ReadingImage({ attrs, media }: BlockRenderProps<{ alt?: string; caption
 	return (
 		<figure>
 			{media === undefined ? (
-				<span className="text-muted">{alt}</span>
+				<span className="text-ink-soft">{alt}</span>
 			) : (
 				<img src={media.url} alt={alt} width={media.width ?? undefined} height={media.height ?? undefined} />
 			)}
-			{attrs.caption ? <p className="text-muted text-type-caption">{attrs.caption}</p> : null}
+			{attrs.caption ? <p className="text-ink-soft text-type-caption">{attrs.caption}</p> : null}
 		</figure>
 	);
 }

@@ -15,7 +15,7 @@
 ## 2. AI 도구 승인과 실행 취소
 
 - AI 쓰기 제안과 승인은 [ai.md](ai.md)의 AI SDK v7 표준 `toolApproval` 흐름을 따른다. 별도 상시 제안함(`proposals`)이나 독립 일괄 검토 화면은 두지 않는다.
-- 채팅 안에서는 도구 승인 카드(1건은 즉시 승인·거절, 여러 건은 접이식 요약 목록과 체크박스로 일괄 승인·거절)를 제공한다.
+- 채팅 안에서는 제안 하나에 승인 카드 하나를 두고, 카드에서 바로 승인·거절한다. 여러 제안을 묶은 목록이나 체크박스 일괄 승인은 두지 않는다(소유자, 2026-12-14: 대기 중인 제안은 거의 늘 하나이고, 새 메시지를 보내면 대기 중인 제안은 자동으로 거절된다).
 - 현재 편집기에 열려 있는 글(`id`)을 대상으로 대기 중인 `entries_update` 승인 요청은 편집기 여백에 투영해 본문 옆에서 바로 비교하고 승인·거절할 수 있게 한다(편집자가 그사이 직접 저장한 내용을 덮어쓰지 않도록 최신 `updated_at` 충돌 여부 확인 방식을 어드민·AI 연결 설계에서 맞춘다).
 - 편집기 동시 수정 충돌은 core의 `expected_updated_at` 거절(`CONFLICT`) 시 최신본을 다시 불러와 브라우저에서 나란히 비교(diff)하는 화면으로 처리한다.
 - 에디터 실행 취소, 발행본 기준 초안 되돌리기, `trash.restore`를 이용한 복원은 서로의 목적에 맞게 제공한다. 활동 기록 화면과 core의 30일 활동 스냅샷 타임머신을 되살리지 않는다.
@@ -86,8 +86,8 @@ packages/admin/src/
 
 - **파일 길이 상한**: 프론트엔드는 한 파일 안에 하위 컴포넌트를 여러 개 쌓아 함수 길이 제한을 우회하기 쉽다. Biome `nursery/noExcessiveLinesPerFile`(`maxLines: 300`, `skipBlankLines: true`)를 `ui/src/**`와 `admin`의 전체 계층(`src/shared/**`, `src/entities/**`, `src/pages/**`, `src/app/**`)에 `error`로 적용한다(`*.stories.*`, `*.test.*`, `i18n/**`, `fixtures/**`, JSON 에셋 제외).
 - **`model/` 함수 길이 상한**: 서버와 동일하게 모든 `admin/src/**/model/**`에 Biome `complexity/noExcessiveLinesPerFunction`(`maxLines: 30`, `skipBlankLines: true`)을 적용한다.
-- **정적 디자인 린트 (`agent-guard/design-lint.mjs`)**: `theme.css`가 Tailwind 기본 팔레트·모서리·그림자를 꺼도 생값으로 우회할 수 있으므로, `packages/admin/src/` 전체에서 ① 토큰 영역 Tailwind 임의 값(`bg-[#...]`, `p-[13px]`, `text-[13px]`, `rounded-[...]`, `shadow-[...]`, `z-[...]`), ② JSX `style={{ ... }}`의 `var(--monti-*)` 외 생값, ③ 생 HTML `<button>`·`<input>`(`type="file"` 제외)·`<select>`·`<textarea>`, ④ CSS 생 색상을 AST와 CSS 스캔으로 차단한다.
-- **런타임 레이아웃 린트 (`packages/admin/.storybook/layout-lint.ts`)**: `pnpm test:stories` 실행 시 모든 `admin` 스토리 종료 직후 실제 Chromium DOM에서 가로 넘침(말줄임표·의도적 스크롤·미세 코너 배지 제외), 세로 잘림, 뷰포트 이탈, 4px 그리드 이탈(`@monti-cms/ui` 내부 `[data-slot]`만 2px·동심원 광학 보정 허용), 최소 클릭 영역(`< 24px`, `::after` · `[data-slot="touch-target"]` 투명 히트 영역 포함 측정), 여러 줄 행간 비율, 글꼴 패밀리·크기 난립, `console.error` 발생을 자동 차단한다.
+- **정적 디자인 린트 (`agent-guard/design-lint.mjs`)**: `theme.css`가 Tailwind 기본 팔레트·모서리·그림자를 꺼도 생값으로 우회할 수 있으므로, `packages/admin/src/` 전체에서 ① 토큰 영역 Tailwind 임의 값(`bg-[#...]`, `p-[13px]`, `text-[13px]`, `rounded-[...]`, `shadow-[...]`, `z-[...]`), ② JSX `style={{ ... }}`의 `var(--monti-*)` 외 생값, ③ 생 HTML `<button>`·`<input>`(`type="file"` 제외)·`<select>`·`<textarea>`, ④ CSS 생 색상을 AST와 CSS 스캔으로 차단한다. 또 `packages/admin/src`와 `packages/ui`(`src` · `styles` · `.storybook`, 스토리 포함) 전체의 글자를 그대로 훑어 ⑤ 지운 토큰 이름(옛 모서리 단계 `rounded-xs`…`rounded-4xl`과 `--monti-radius-*`, `--monti-gray-*` · `--monti-rose-*`, 그림자 `shadow-1` · `shadow-2` · `shadow-card`, `primary-soft*`, `status-*-bg`, `surface-0/1/2/subtle`, `data-monti-level`, 색 이름 `label` · `muted` · `border` · `divider` · `control-ring` · `segment-active`)이 되살아나지 못하게 한다. 감싸는 면이 안쪽 크기 + 여백 규칙(`rounded-around-*` · `rounded-inside-*`) 대신 손으로 고른 모서리(`rounded-control` 등)를 쓰는지는 이 린트가 알아내지 못한다.
+- **런타임 레이아웃 린트 (`packages/admin/.storybook/layout-lint.ts`)**: `pnpm test:stories` 실행 시 모든 `admin` 스토리 종료 직후 실제 Chromium DOM에서 가로 넘침(말줄임표·의도적 스크롤·미세 코너 배지 제외), 세로 잘림, 뷰포트 이탈, 4px 그리드 이탈(`@monti-cms/ui` 내부 `[data-slot]`만 2px·동심원 광학 보정 허용, 테두리 있는 부품은 1px 테두리 + 여백으로 셈), 최소 클릭 영역(`< 24px`, `::after` · `[data-slot="touch-target"]` 투명 히트 영역 포함 측정), 여러 줄 행간 비율, 글꼴 패밀리·크기 난립, `console.error` 발생을 자동 차단한다.
 - **계층별 테스트 lint 잠금**: `packages/ui/biome.json`과 `packages/admin/biome.json`의 `style/noRestrictedImports`로 모든 테스트·스토리에서 `react-dom/server`, `react-dom/client`, `happy-dom`, `jsdom`, `@testing-library/react` `import`를 차단한다. 또한 `knip`과 Vitest `unit` 프로젝트는 `.test.ts`만 허용해 뷰 폴더에 `.test.tsx` 단위 테스트를 만드는 것을 거절한다.
 
 ### 5.4 테스트 체계 (가짜 DOM 완전 제거)

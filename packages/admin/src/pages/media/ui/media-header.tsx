@@ -1,6 +1,6 @@
 import { Button, Icon, Menu, MenuItem, PageHeader, SegmentedControl } from "@monti-cms/ui";
 import { Check, ChevronDown, LayoutGrid, List as ListIcon, Upload } from "lucide-react";
-import { type ReactNode, useRef } from "react";
+import { useRef } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { FolderHeaderTitle } from "../../../entities/folder/ui/folder-header-title.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -13,12 +13,13 @@ export interface MediaHeaderProps {
 	currentFolderId: string | null;
 	breadcrumbs: readonly Folder[];
 	searchQuery: string;
+	/** 지금 검색 · 종류 필터에 맞는 파일 수(폴더 제외). 읽는 중이면 없다. */
+	count?: number;
 	kind: MediaKind | "all";
 	sort: MediaSort;
 	order: MediaOrder;
 	view: MediaViewMode;
 	pending: boolean;
-	sidebarToggle?: ReactNode;
 	onSelectFolder: (folderId: string | null) => void;
 	onSearchSubmit: (value: string) => void;
 	onSelectKind: (kind: MediaKind | "all") => void;
@@ -27,18 +28,18 @@ export interface MediaHeaderProps {
 	onUploadFiles: (files: readonly File[]) => void;
 }
 
-/** 미디어 상단 단일 헤더: `미디어 ▾` 제목 드롭다운 + 검색 · (그리드: 종류/정렬) · 보기 전환 · `올리기`. */
+/** 미디어 상단 단일 헤더: `미디어 ▾` 제목 드롭다운과 파일 수(`62개`) + 검색 · (그리드: 종류/정렬) · 보기 전환 · `올리기`. */
 export function MediaHeader({
 	folders,
 	currentFolderId,
 	breadcrumbs,
 	searchQuery,
+	count,
 	kind,
 	sort,
 	order,
 	view,
 	pending,
-	sidebarToggle,
 	onSelectFolder,
 	onSearchSubmit,
 	onSelectKind,
@@ -50,6 +51,9 @@ export function MediaHeader({
 	const fileInputRef = useRef<HTMLInputElement>(null);
 
 	const isSearchingInFolder = searchQuery.trim().length > 0 && currentFolderId !== null;
+	const meta = [count === undefined ? null : m.media.count(count), isSearchingInFolder ? m.list.searchScopeAll : null]
+		.filter((part) => part !== null)
+		.join(" · ");
 	const sortOptionLabel = (value: MediaSort, dir: MediaOrder) => {
 		if (value === "filename") return dir === "desc" ? m.media.sortNameDescOption : m.media.sortNameOption;
 		if (value === "size") return dir === "asc" ? m.media.sortSizeAscOption : m.media.sortSizeOption;
@@ -58,7 +62,6 @@ export function MediaHeader({
 
 	return (
 		<PageHeader
-			beforeTitle={sidebarToggle}
 			title={
 				<FolderHeaderTitle
 					rootLabel={m.pages.media}
@@ -69,7 +72,7 @@ export function MediaHeader({
 					onSelectFolder={onSelectFolder}
 				/>
 			}
-			meta={isSearchingInFolder ? m.list.searchScopeAll : undefined}
+			meta={meta === "" ? undefined : meta}
 			actions={
 				<div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
 					<HeaderSearchForm
@@ -85,7 +88,7 @@ export function MediaHeader({
 								trigger={
 									<Button variant="secondary" size="md" aria-label={m.media.kindFilter}>
 										<span>{kind === "all" ? m.media.kindFilter : mediaKindOptionLabel(m, kind)}</span>
-										<span className="text-muted">
+										<span className="text-ink-soft">
 											<Icon icon={ChevronDown} size="sm" />
 										</span>
 									</Button>
@@ -105,7 +108,7 @@ export function MediaHeader({
 								trigger={
 									<Button variant="secondary" size="md" aria-label={m.media.sortLabel}>
 										<span>{sortOptionLabel(sort, order)}</span>
-										<span className="text-muted">
+										<span className="text-ink-soft">
 											<Icon icon={ChevronDown} size="sm" />
 										</span>
 									</Button>
@@ -133,7 +136,6 @@ export function MediaHeader({
 						</>
 					) : null}
 					<SegmentedControl
-						size="sm"
 						iconOnly
 						aria-label={m.list.viewMode}
 						value={view}

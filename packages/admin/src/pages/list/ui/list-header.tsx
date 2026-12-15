@@ -1,6 +1,5 @@
 import { Button, Icon, Menu, MenuItem, PageHeader, SegmentedControl } from "@monti-cms/ui";
 import { Check, ChevronDown, LayoutGrid, List as ListIcon, Plus } from "lucide-react";
-import type { ReactNode } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { FolderHeaderTitle } from "../../../entities/folder/ui/folder-header-title.tsx";
 import { localeName } from "../../../shared/i18n/format.ts";
@@ -17,7 +16,8 @@ export interface ListHeaderProps {
 	selectedLocale: string;
 	view: "list" | "sheet";
 	searchQuery: string;
-	sidebarToggle?: ReactNode;
+	/** 지금 검색 · 필터에 맞는 글 수(폴더 행 제외). 읽는 중이면 없다. */
+	count?: number;
 	onSelectFolder: (folderId: string | null) => void;
 	onSelectLocale: (locale: string) => void;
 	onSelectView: (view: "list" | "sheet") => void;
@@ -25,7 +25,7 @@ export interface ListHeaderProps {
 	onSearchSubmit: (value: string) => void;
 }
 
-/** 컬렉션 목록 상단 헤더: 좌측 제목·폴더 인라인 드롭다운(`글 ▾` / `글 › 안내 ▾`), 우측 40px 툴바(상시 검색 · 언어 · 보기 · `+ 새 글`). */
+/** 컬렉션 목록 상단 헤더: 좌측 제목·폴더 인라인 드롭다운(`글 ▾` / `글 › 안내 ▾`)과 글 수(`16편`), 우측 40px 툴바(상시 검색 · 언어 · 보기 · `+ 새 글`). */
 export function ListHeader({
 	collectionLabel,
 	schemaReady = true,
@@ -36,7 +36,7 @@ export function ListHeader({
 	selectedLocale,
 	view,
 	searchQuery,
-	sidebarToggle,
+	count,
 	onSelectFolder,
 	onSelectLocale,
 	onSelectView,
@@ -58,11 +58,15 @@ export function ListHeader({
 		/>
 	);
 
-	const metaNode = schemaReady && isSearchingInFolder ? m.list.searchScopeAll : undefined;
+	const metaParts = [
+		count === undefined ? null : m.list.count(count),
+		isSearchingInFolder ? m.list.searchScopeAll : null,
+	];
+	const meta = metaParts.filter((part) => part !== null).join(" · ");
+	const metaNode = schemaReady && meta !== "" ? meta : undefined;
 
 	return (
 		<PageHeader
-			beforeTitle={sidebarToggle}
 			title={titleNode}
 			meta={metaNode}
 			actions={
@@ -81,7 +85,7 @@ export function ListHeader({
 								trigger={
 									<Button variant="secondary" size="md" aria-label={m.list.localeLabel}>
 										<span>{localeName(selectedLocale, selectedLocale)}</span>
-										<span className="text-muted">
+										<span className="text-ink-soft">
 											<Icon icon={ChevronDown} size="sm" />
 										</span>
 									</Button>
@@ -91,7 +95,7 @@ export function ListHeader({
 									<MenuItem key={code} onClick={() => onSelectLocale(code)}>
 										<span className="flex flex-1 items-baseline gap-1.5 pe-4">
 											<span>{localeName(code, code)}</span>
-											<span className="font-mono text-muted text-type-caption">{code.toUpperCase()}</span>
+											<span className="font-mono text-ink-soft text-type-caption">{code.toUpperCase()}</span>
 										</span>
 										<span className="inline-flex w-4 shrink-0 justify-end">
 											{code === selectedLocale ? <Icon icon={Check} size="sm" /> : null}
@@ -101,7 +105,6 @@ export function ListHeader({
 							</Menu>
 						) : null}
 						<SegmentedControl
-							size="sm"
 							iconOnly
 							aria-label={m.list.viewMode}
 							value={view}
@@ -111,7 +114,7 @@ export function ListHeader({
 								{ value: "sheet", label: <Icon icon={LayoutGrid} size="sm" />, ariaLabel: m.list.viewSheet },
 							]}
 						/>
-						<Button variant="primary" size="md" onClick={onCreateEntry}>
+						<Button variant="brand" size="md" onClick={onCreateEntry}>
 							<Icon icon={Plus} size="sm" />
 							{m.list.createItem(collectionLabel)}
 						</Button>

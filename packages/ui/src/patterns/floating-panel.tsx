@@ -3,7 +3,7 @@ import { type ReactNode, useId } from "react";
 import { ScrollArea } from "../components/ui/scroll-area.tsx";
 import { Button, Icon } from "../foundation.ts";
 
-const WIDTH = { sm: "w-72", md: "w-85", lg: "w-105" } as const;
+const WIDTH = { sm: "w-72", md: "w-85" } as const;
 
 export interface FloatingPanelProps {
 	title?: ReactNode;
@@ -14,7 +14,7 @@ export interface FloatingPanelProps {
 	closeLabel?: string;
 	/** 맨 아래 칸(보내기 입력칸 · 적용 버튼). 구분선 아래에 붙는다. */
 	footer?: ReactNode;
-	/** 너비. sm 288px · md 340px(글 설정 · 파일 상세) · lg 420px(Monti AI 대화 창). */
+	/** 너비. sm 288px · md 340px(글 설정 · 파일 상세 · Monti 창). */
 	width?: keyof typeof WIDTH;
 	/**
 	 * 본문 스크롤. `auto`는 본문이 안쪽 여백을 두고 제 안에서 스크롤한다. `none`은 여백도 스크롤도 두지 않아
@@ -30,7 +30,7 @@ export interface FloatingPanelProps {
 }
 
 /**
- * 편집·미디어 화면 옆에 서는 둥근 패널(r24): 속성 패널과 AI 대화 패널이 쓴다.
+ * 편집·미디어 화면 옆에 서는 둥근 패널: 속성 패널(흰 판)과 Monti 창(틀 바탕 · 떠 있는 그림자)이 쓴다.
  */
 export function FloatingPanel({
 	title,
@@ -45,22 +45,20 @@ export function FloatingPanel({
 }: FloatingPanelProps) {
 	const titleId = useId();
 	const hasHeader = title !== undefined || headerActions !== undefined || onClose !== undefined;
-	const frame =
-		surface === "floating"
-			? "rounded-2xl border border-border bg-surface-2 shadow-2"
-			: "rounded-2xl border border-border bg-surface-1 shadow-card";
+	// floating(Monti 창)은 틀 바탕이고, 안쪽 보내기 칸(ChatInput, 바닥 여백 p-3)을 감싸 모서리를 그 칸 + 여백으로 계산한다.
+	const frame = surface === "floating" ? "rounded-around-5.5 bg-frame shadow-float" : "rounded-block bg-block";
 	return (
 		<section
 			data-slot="floating-panel"
 			data-surface={surface}
-			data-monti-level={surface === "floating" ? "2" : "1"}
+			data-monti-surface={surface === "floating" ? "frame" : "block"}
 			aria-labelledby={title === undefined ? undefined : titleId}
 			className={`flex h-full flex-none flex-col overflow-hidden font-sans text-ink ${frame} ${WIDTH[width]}`}
 		>
 			{hasHeader ? (
 				<div
 					data-slot="floating-panel-header"
-					className="flex h-13 flex-none items-center gap-1 border-divider border-b ps-5 pe-3"
+					className="flex h-13 flex-none items-center gap-1 border-line border-b ps-5 pe-3"
 				>
 					{title === undefined ? (
 						<span className="flex-1" />
@@ -95,7 +93,7 @@ export function FloatingPanel({
 			{footer ? (
 				<div
 					data-slot="floating-panel-footer"
-					className={surface === "floating" ? "flex-none px-3 pt-1 pb-3" : "flex-none border-divider border-t p-3"}
+					className={surface === "floating" ? "flex-none px-3 pt-1 pb-3" : "flex-none border-line-soft border-t p-3"}
 				>
 					{footer}
 				</div>

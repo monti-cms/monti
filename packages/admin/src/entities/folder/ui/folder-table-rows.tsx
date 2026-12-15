@@ -45,7 +45,7 @@ export function ParentFolderRow({
 								event.stopPropagation();
 								onOpenFolder(parentFolderId);
 							}}
-							className="inline-flex min-h-6 min-w-6 max-w-full items-center gap-2 rounded-sm font-medium text-muted no-underline outline-none hover:text-ink focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+							className="inline-flex min-h-6 min-w-6 max-w-full items-center gap-2 rounded-mark font-medium text-ink-soft no-underline outline-none hover:text-ink focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
 						>
 							<Icon icon={FolderUp} size="sm" />
 							<span className="truncate">{m.list.parentFolder}</span>
@@ -110,9 +110,9 @@ export function SharedFolderTableRow({
 										event.stopPropagation();
 										if (!shouldSuppress()) actions.onOpenFolder(folder.id);
 									}}
-									className="inline-flex min-h-6 min-w-6 max-w-full items-center gap-2.5 rounded-sm font-semibold text-ink no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+									className="inline-flex min-h-6 min-w-6 max-w-full items-center gap-2.5 rounded-mark font-semibold text-ink no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
 								>
-									<span className="inline-flex h-5.5 w-6.5 shrink-0 items-center justify-center rounded-sm bg-fill text-label">
+									<span className="inline-flex shrink-0 text-ink-soft">
 										<Icon icon={FolderIcon} size="sm" />
 									</span>
 									<span className="truncate" title={folder.name}>

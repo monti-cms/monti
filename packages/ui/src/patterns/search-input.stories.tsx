@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect } from "storybook/test";
-import { Chip } from "../foundation.ts";
 import { SearchInput, type SearchInputProps } from "./search-input.tsx";
 
 /** 값을 들고 있는 검색칸. 이야기의 args는 처음 값만 준다. */
@@ -30,7 +29,7 @@ const meta = {
 			</div>
 		),
 	],
-	args: { value: "", onValueChange: () => {}, placeholder: "글 찾기", size: "lg" },
+	args: { value: "", onValueChange: () => {}, placeholder: "글 찾기" },
 } satisfies Meta<typeof SearchInput>;
 export default meta;
 
@@ -45,18 +44,6 @@ export const WithValue: Story = {
 		await userEvent.click(canvas.getByRole("button", { name: "지우기" }));
 		await expect(canvas.getByRole("searchbox", { name: "글 찾기" })).toHaveValue("");
 		await expect(canvas.queryByRole("button", { name: "지우기" })).toBeNull();
-	},
-};
-
-export const WithFilters: Story = {
-	name: "고르기 칸과 함께",
-	args: {
-		filters: (
-			<>
-				<Chip>전체</Chip>
-				<Chip>모든 폴더</Chip>
-			</>
-		),
 	},
 };
 

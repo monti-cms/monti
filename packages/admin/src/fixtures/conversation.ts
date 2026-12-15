@@ -3,12 +3,10 @@ import type { Scenario } from "./scenarios.ts";
 // Monti AI 대화의 데모 대본: 처음 열었을 때 이미 나눈 말, 본문에 표시한 제안, 새로 물을 때마다 차례로 돌아오는 답.
 // 실제 AI 연결(AI SDK의 toolApproval 흐름)이 오기 전까지 패널과 편집 화면이 쓰는 데이터다.
 
-/** AI가 한 일 한 줄(Trace). */
+/** AI가 한 일 한 줄(Trace). 말은 Monti의 답과 같은 `~요` 말투로, 찾은 수도 말 안에 쓴다. */
 interface ScriptTrace {
 	kind: "read" | "search" | "write";
 	title: string;
-	/** 걸린 시간 · 찾은 수. */
-	description?: string;
 	/** 펼치면 보이는 도구 입력과 출력. */
 	code?: string;
 }
@@ -122,7 +120,7 @@ const OPENING: readonly ScriptTurn[] = [
 		id: "a3",
 		from: "assistant",
 		text: "반복되는 곳 세 군데를 찾아서 본문에 표시했어요.",
-		traces: [{ kind: "read", title: "글 «블로그를 다시 만든 이유» 읽음", description: "1.2초" }],
+		traces: [{ kind: "read", title: "글 «블로그를 다시 만든 이유»를 읽었어요" }],
 		proposals: PROPOSALS.map((proposal) => proposal.id),
 	},
 ];
@@ -133,8 +131,7 @@ const REPLIES: ConversationScript["replies"] = [
 		traces: [
 			{
 				kind: "search",
-				title: "초안 글 찾음",
-				description: "3건",
+				title: "초안 글 3편을 찾았어요",
 				code: "entries_list({ draft: true })\n→ 블로그를 다시 만든 이유 · 각주 달기 · 자주 묻는 것",
 			},
 		],
@@ -146,11 +143,11 @@ const REPLIES: ConversationScript["replies"] = [
 	},
 	{
 		text: "태그 여덟 개 가운데 글이 하나뿐인 태그가 둘 있어요. 합칠지 알려 주세요.",
-		traces: [{ kind: "read", title: "태그 8개 읽음", description: "0.4초" }],
+		traces: [{ kind: "read", title: "태그 8개를 읽었어요" }],
 	},
 	{
 		text: "말씀하신 대로 정리해 볼게요. 바꾸는 일은 실행 전에 꼭 승인을 받을게요.",
-		traces: [{ kind: "write", title: "할 일 정리함", description: "0.2초" }],
+		traces: [{ kind: "write", title: "할 일을 정리했어요" }],
 	},
 ];
 

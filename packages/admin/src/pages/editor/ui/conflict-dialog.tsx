@@ -55,32 +55,34 @@ export function ConflictDialog({
 						<div className="font-semibold text-ink">{m.editor.conflict.latest}</div>
 					</div>
 					{diff.slugChanged ? (
-						<div className="flex flex-col gap-1 border-divider border-t pt-2.5">
-							<span className="font-semibold text-label text-type-caption">{m.editor.panel.slug}</span>
+						<div className="flex flex-col gap-1 border-line-soft border-t pt-2.5">
+							<span className="font-semibold text-ink-soft text-type-caption">{m.editor.panel.slug}</span>
 							<div className="grid grid-cols-2 gap-3 text-type-menu">
-								<div className="rounded-lg bg-fill p-2.5 font-mono text-ink">{formatDiffValue(diff.mineSlug)}</div>
-								<div className="rounded-lg bg-surface-subtle p-2.5 font-mono text-label">
+								<div className="rounded-control bg-fill p-2.5 font-mono text-ink">{formatDiffValue(diff.mineSlug)}</div>
+								<div className="rounded-control p-2.5 font-mono text-ink-soft ring-1 ring-line ring-inset">
 									{formatDiffValue(diff.latestSlug)}
 								</div>
 							</div>
 						</div>
 					) : null}
 					{diff.fields.map((item) => (
-						<div key={item.key} className="flex flex-col gap-1 border-divider border-t pt-2.5">
-							<span className="font-semibold text-label text-type-caption">
+						<div key={item.key} className="flex flex-col gap-1 border-line-soft border-t pt-2.5">
+							<span className="font-semibold text-ink-soft text-type-caption">
 								{collection?.fields[item.key]?.label ?? item.key}
 							</span>
 							<div className="grid grid-cols-2 gap-3 text-type-menu">
-								<div className="rounded-lg bg-fill p-2.5 text-ink">{formatDiffValue(item.mine)}</div>
-								<div className="rounded-lg bg-surface-subtle p-2.5 text-label">{formatDiffValue(item.latest)}</div>
+								<div className="rounded-control bg-fill p-2.5 text-ink">{formatDiffValue(item.mine)}</div>
+								<div className="rounded-control p-2.5 text-ink-soft ring-1 ring-line ring-inset">
+									{formatDiffValue(item.latest)}
+								</div>
 							</div>
 						</div>
 					))}
 					{diff.bodyChanged ? (
-						<div className="flex flex-col gap-1 border-divider border-t pt-2.5">
-							<span className="font-semibold text-label text-type-caption">{m.editor.body}</span>
+						<div className="flex flex-col gap-1 border-line-soft border-t pt-2.5">
+							<span className="font-semibold text-ink-soft text-type-caption">{m.editor.body}</span>
 							<div className="grid grid-cols-2 gap-3 text-type-menu">
-								<div className="flex flex-col gap-1 rounded-lg bg-fill p-2.5 text-ink">
+								<div className="flex flex-col gap-1 rounded-control bg-fill p-2.5 text-ink">
 									{diff.mineBodyLines.length === 0
 										? "—"
 										: withOccurrenceKeys(diff.mineBodyLines).map(({ key, line }) => (
@@ -89,7 +91,7 @@ export function ConflictDialog({
 												</p>
 											))}
 								</div>
-								<div className="flex flex-col gap-1 rounded-lg bg-surface-subtle p-2.5 text-label">
+								<div className="flex flex-col gap-1 rounded-control p-2.5 text-ink-soft ring-1 ring-line ring-inset">
 									{diff.latestBodyLines.length === 0
 										? "—"
 										: withOccurrenceKeys(diff.latestBodyLines).map(({ key, line }) => (

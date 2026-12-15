@@ -1,4 +1,4 @@
-import { ArrowUp, FileText, Square } from "lucide-react";
+import { ArrowUp } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useState } from "react";
 import { Icon } from "../foundation.ts";
 
@@ -8,11 +8,11 @@ import { Icon } from "../foundation.ts";
 
 /** 바깥 고리가 서는 때: 글 칸이나 보내기 · 멈추기 버튼에 키보드 초점이 있을 때. */
 const GROUP_RING =
-	"has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:border-focus has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:bg-surface-1 has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:ring-3 has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:ring-focus/16 dark:has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:ring-focus/24";
+	"has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:border-focus has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:bg-block has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:ring-3 has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:ring-focus/16 dark:has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:ring-focus/24";
 
 /** 칸 안의 둥근 버튼. 고리 대신 바탕으로 초점을 알린다. */
 const GROUP_BUTTON =
-	"inline-flex size-6.5 shrink-0 cursor-pointer items-center justify-center rounded-full outline-none transition-colors disabled:pointer-events-none disabled:opacity-40";
+	"inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-control outline-none transition-colors disabled:pointer-events-none disabled:opacity-40";
 
 export interface ChatInputProps {
 	/** 바깥에서 글을 쥘 때. 없으면 칸이 스스로 쥐고, 보낸 뒤 비운다. */
@@ -32,9 +32,14 @@ export interface ChatInputProps {
 	label?: string;
 	/** 글 칸 위에 서는 붙인 파일들(`ChatAttachment`). */
 	attachments?: ReactNode;
-	/** 아래 줄 왼쪽 칸: 모델 고르기 · 글 붙이기 같은 버튼. */
+	/** 아래 줄 왼쪽 칸: 글 붙이기 같은 버튼. */
 	toolbar?: ReactNode;
-	/** 지금 보고 있는 것(열린 글의 제목이나 맥락 칩). 글 칸 위에 서서 무엇을 두고 묻는지 알린다. */
+	/** 보내기 버튼 바로 왼쪽: 모델 고르기 칩. */
+	model?: ReactNode;
+	/**
+	 * 붙인 것의 칩(`<Chip icon={FileText} onRemove>`): 열린 글은 저절로 붙고, `+`(ChatPicker)로 더 붙인다.
+	 * 글 칸 위에 가로로 늘어서고 넘치면 다음 줄로 내려간다. 칩 하나는 144px에서 말줄임한다.
+	 */
 	context?: ReactNode;
 	disabled?: boolean;
 	submitLabel?: string;
@@ -53,10 +58,11 @@ export function ChatInput({
 	streaming = false,
 	allowQueue = false,
 	onStop,
-	placeholder = "monti에게 부탁하기",
+	placeholder = "부탁하기",
 	label = "메시지",
 	attachments,
 	toolbar,
+	model,
 	context,
 	disabled = false,
 	submitLabel = "보내기",
@@ -96,12 +102,13 @@ export function ChatInput({
 			<div
 				data-slot="input-group"
 				data-disabled={disabled || undefined}
-				className={`group/input-group relative flex w-full min-w-0 flex-col rounded-2xl border border-transparent bg-fill transition-colors hover:not-has-focus-visible:bg-fill-hover data-disabled:opacity-40 ${GROUP_RING}`}
+				data-monti-surface="block"
+				className={`group/input-group relative flex w-full min-w-0 flex-col rounded-around-2.5 border border-transparent bg-block transition-colors hover:not-has-focus-visible:bg-fill-hover data-disabled:opacity-40 ${GROUP_RING}`}
 			>
 				{attachments ? (
 					<div
 						data-slot="chat-input-attachments"
-						className="flex min-w-0 gap-2 overflow-x-auto px-4 pt-3 [scrollbar-width:none] *:flex-none"
+						className="flex min-w-0 gap-2 overflow-x-auto px-2.5 pt-2.5 [scrollbar-width:none] *:flex-none"
 					>
 						{attachments}
 					</div>
@@ -109,16 +116,9 @@ export function ChatInput({
 				{context ? (
 					<div
 						data-slot="chat-input-context"
-						className="flex min-w-0 items-center gap-1.5 px-4 pt-3 text-muted text-type-caption"
+						className="flex min-w-0 flex-wrap items-center gap-1.5 px-2.5 pt-2.5 text-ink-soft text-type-caption *:max-w-36 **:data-[slot=chip-label]:truncate"
 					>
-						{typeof context === "string" ? (
-							<>
-								<Icon icon={FileText} size="sm" />
-								<span className="truncate">{context}</span>
-							</>
-						) : (
-							context
-						)}
+						{context}
 					</div>
 				) : null}
 				<textarea
@@ -130,7 +130,7 @@ export function ChatInput({
 					rows={1}
 					onChange={(event) => change(event.target.value)}
 					onKeyDown={onKeyDown}
-					className="field-sizing-content max-h-48 min-h-11 w-full min-w-0 resize-none bg-transparent px-3.5 pt-3 pb-1 text-ink text-type-body outline-none placeholder:font-normal placeholder:text-muted disabled:cursor-not-allowed"
+					className="field-sizing-content max-h-48 min-h-11 w-full min-w-0 resize-none bg-transparent px-3.5 pt-3 pb-1 text-ink text-type-body outline-none placeholder:font-normal placeholder:text-ink-soft disabled:cursor-not-allowed"
 				/>
 				<div
 					data-slot="input-group-addon"
@@ -140,6 +140,7 @@ export function ChatInput({
 					<div data-slot="chat-input-toolbar" className="flex min-w-0 flex-1 items-center gap-1">
 						{toolbar}
 					</div>
+					{model}
 					{streaming ? (
 						<div className="flex items-center gap-1.5">
 							{allowQueue && !empty && !disabled ? (
@@ -149,7 +150,7 @@ export function ChatInput({
 									aria-label={submitLabel}
 									className={`${GROUP_BUTTON} bg-primary text-on-primary hover:bg-primary-hover focus-visible:bg-primary-hover`}
 								>
-									<Icon icon={ArrowUp} size="sm" />
+									<Icon icon={ArrowUp} />
 								</button>
 							) : null}
 							<button
@@ -157,9 +158,12 @@ export function ChatInput({
 								data-slot="input-group-button"
 								aria-label={stopLabel}
 								onClick={onStop}
-								className={`${GROUP_BUTTON} bg-ink text-surface-1 hover:opacity-85 focus-visible:opacity-85`}
+								className={`${GROUP_BUTTON} bg-ink text-block hover:opacity-85 focus-visible:opacity-85`}
 							>
-								<Square className="size-2.5 fill-current" aria-hidden="true" />
+								{/* 정지 표시: 24px 칸 가운데 12px 네모(시안 10px에서 소유자가 조금 키움). lucide Square는 같은 칸에 18px를 그려 너무 크다. */}
+								<svg viewBox="0 0 24 24" className="size-6" aria-hidden="true">
+									<rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" />
+								</svg>
 							</button>
 						</div>
 					) : (
@@ -170,7 +174,7 @@ export function ChatInput({
 							disabled={empty || disabled}
 							className={`${GROUP_BUTTON} bg-primary text-on-primary hover:bg-primary-hover focus-visible:bg-primary-hover`}
 						>
-							<Icon icon={ArrowUp} size="sm" />
+							<Icon icon={ArrowUp} />
 						</button>
 					)}
 				</div>

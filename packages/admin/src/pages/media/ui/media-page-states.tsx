@@ -1,13 +1,4 @@
-import {
-	Banner,
-	Button,
-	ConfirmDialog,
-	ContextMenu,
-	ContextMenuItem,
-	EmptyState,
-	Icon,
-	MontiActor,
-} from "@monti-cms/ui";
+import { Banner, Button, ConfirmDialog, ContextMenu, ContextMenuItem, EmptyState, Icon } from "@monti-cms/ui";
 import { FolderPlus, Upload } from "lucide-react";
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
@@ -22,12 +13,12 @@ export function MediaLoadingState() {
 		<output
 			data-slot="media-loading"
 			aria-live="polite"
-			className="flex flex-1 animate-delayed-reveal flex-col gap-4 py-8 text-muted text-type-menu"
+			className="flex flex-1 animate-delayed-reveal flex-col gap-4 py-8 text-ink-soft text-type-menu"
 		>
 			<span>{m.list.loading}</span>
 			<div className="grid grid-cols-[repeat(auto-fill,minmax(184px,1fr))] gap-4">
 				{["s1", "s2", "s3", "s4"].map((key) => (
-					<div key={key} className="h-36 animate-pulse rounded-xl bg-fill" />
+					<div key={key} className="h-36 animate-pulse rounded-block bg-fill" />
 				))}
 			</div>
 		</output>
@@ -77,8 +68,6 @@ export function MediaEmptyState({
 						}}
 					/>
 					<EmptyState
-						illustration={<MontiActor pose="melted" size="xl" />}
-						ground={false}
 						title={m.media.empty.title}
 						description={m.media.empty.description}
 						action={
@@ -105,8 +94,6 @@ export function MediaNoMatchState({ onClear }: { onClear: () => void }) {
 	return (
 		<div className="flex flex-1 items-center justify-center py-12">
 			<EmptyState
-				illustration={<MontiActor pose="melted" size="xl" />}
-				ground={false}
 				title={m.media.noMatch.title}
 				description={m.media.noMatch.description}
 				action={
@@ -199,7 +186,7 @@ export function MediaDropZone({
 			{dragOver ? (
 				<div
 					data-slot="media-drop-overlay"
-					className="pointer-events-none absolute inset-2 z-50 flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-focus border-dashed bg-primary-soft/90 text-ink backdrop-blur-xs"
+					className="pointer-events-none absolute inset-2 z-50 flex flex-col items-center justify-center gap-2 rounded-block border-2 border-focus border-dashed bg-selected/90 text-ink backdrop-blur-xs"
 				>
 					<Icon icon={Upload} size="lg" />
 					<span className="font-semibold text-type-menu">{m.media.dropHint}</span>

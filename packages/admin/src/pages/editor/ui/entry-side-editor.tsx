@@ -55,16 +55,16 @@ export function EntrySideEditor({
 				onClose={onClose}
 			>
 				{data.isNotFound ? (
-					<p className="m-0 py-8 text-center text-muted text-type-body">{m.editor.notFoundTitle}</p>
+					<p className="m-0 py-8 text-center text-ink-soft text-type-body">{m.editor.notFoundTitle}</p>
 				) : data.isError ? (
 					<div className="flex flex-col items-center gap-3 py-8">
-						<p className="m-0 text-muted text-type-body">{m.editor.loadErrorTitle}</p>
+						<p className="m-0 text-ink-soft text-type-body">{m.editor.loadErrorTitle}</p>
 						<Button variant="secondary" size="sm" onClick={data.retryLoad}>
 							{m.list.retry}
 						</Button>
 					</div>
 				) : (
-					<output className="block py-8 text-center text-muted text-type-body">{m.list.loading}</output>
+					<output className="block py-8 text-center text-ink-soft text-type-body">{m.list.loading}</output>
 				)}
 			</FloatingPanel>
 		);
@@ -92,7 +92,7 @@ export function EntrySideEditor({
 				onClose={ctrl.requestBack}
 				headerActions={
 					isPublishedView ? (
-						<span className="pe-1 text-muted text-type-caption tabular-nums">
+						<span className="pe-1 text-ink-soft text-type-caption tabular-nums">
 							{publishedAt ? m.editor.publishedAtMeta(m.format.date(publishedAt)) : m.editor.version.published}
 						</span>
 					) : (
@@ -116,7 +116,7 @@ export function EntrySideEditor({
 						</div>
 					) : (
 						<div className="flex items-center justify-between gap-2">
-							<output className="inline-flex items-center gap-1 text-muted text-type-label">
+							<output className="inline-flex items-center gap-1 text-ink-soft text-type-label">
 								{save.saveStatus === "saved" && isPersisted ? <Icon icon={Check} size="sm" /> : null}
 								{saveLabel}
 							</output>
@@ -148,13 +148,13 @@ export function EntrySideEditor({
 			>
 				{isPublishedView && data.isPublishedError ? (
 					<div className="flex flex-col items-center gap-3 py-8">
-						<p className="m-0 text-muted text-type-body">{m.editor.loadErrorTitle}</p>
+						<p className="m-0 text-ink-soft text-type-body">{m.editor.loadErrorTitle}</p>
 						<Button variant="secondary" size="sm" onClick={data.retryPublished}>
 							{m.list.retry}
 						</Button>
 					</div>
 				) : isPublishedView && !data.publishedEntry ? (
-					<output className="block py-8 text-center text-muted text-type-body">{m.list.loading}</output>
+					<output className="block py-8 text-center text-ink-soft text-type-body">{m.list.loading}</output>
 				) : (
 					<EntryMetadataForm
 						collection={data.collection}

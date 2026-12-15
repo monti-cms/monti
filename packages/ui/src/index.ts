@@ -3,6 +3,7 @@ export { AiChatPanel, type AiChatPanelProps, type AiChatSuggestion } from "./pat
 export { Banner, type BannerProps } from "./patterns/banner.tsx";
 export { BulkActionBar, type BulkActionBarProps } from "./patterns/bulk-action-bar.tsx";
 export { ChatInput, type ChatInputProps } from "./patterns/chat-input.tsx";
+export { ChatPicker, type ChatPickerItem, type ChatPickerProps } from "./patterns/chat-picker.tsx";
 export {
 	ChatAttachment,
 	type ChatAttachmentProps,
@@ -13,6 +14,8 @@ export {
 	type ChatMarkerProps,
 	ChatMessage,
 	type ChatMessageProps,
+	ChatQueued,
+	type ChatQueuedProps,
 	ChatThread,
 	type ChatThreadProps,
 } from "./patterns/chat-thread.tsx";
@@ -31,12 +34,6 @@ export {
 	CodeBlockTitle,
 } from "./patterns/code-block.tsx";
 export {
-	PrefixInput,
-	type PrefixInputProps,
-	TagField,
-	TagFieldAdd,
-	type TagFieldItem,
-	type TagFieldProps,
 	ToggleButton,
 	type ToggleButtonProps,
 } from "./patterns/controls.tsx";
@@ -44,14 +41,17 @@ export { ConfirmDialog, type ConfirmDialogProps, Dialog, type DialogProps } from
 export { EditorTopbar, type EditorTopbarProps } from "./patterns/editor-topbar.tsx";
 export { EmptyState, type EmptyStateProps } from "./patterns/empty-state.tsx";
 export { FloatingPanel, type FloatingPanelProps } from "./patterns/floating-panel.tsx";
-export { LocaleBadge, type LocaleBadgeProps } from "./patterns/locale-badge.tsx";
+export {
+	ModelMenu,
+	type ModelMenuModel,
+	type ModelMenuProps,
+	type ModelMenuProvider,
+	type ModelMenuThinking,
+} from "./patterns/model-menu.tsx";
 export { MontiLauncher, type MontiLauncherProps } from "./patterns/monti-launcher.tsx";
-export { MontiPet, type MontiPetProps } from "./patterns/monti-pet.tsx";
 export {
 	HeaderCrumbButton,
 	type HeaderCrumbButtonProps,
-	PageFooter,
-	type PageFooterProps,
 	PageHeader,
 	type PageHeaderProps,
 	PageSection,
@@ -70,25 +70,19 @@ export {
 	type SidebarItemProps,
 	type SidebarProps,
 } from "./patterns/sidebar.tsx";
+export { Pager, type PagerProps, StatusBar, type StatusBarProps } from "./patterns/status-bar.tsx";
 export {
-	ChatProposal,
-	type ChatProposalProps,
-	FieldSuggestion,
-	type FieldSuggestionProps,
 	SuggestedText,
 	type SuggestedTextProps,
 	SuggestionCard,
 	type SuggestionCardProps,
-	SuggestionDiff,
-	type SuggestionDiffProps,
-	SuggestionMessage,
-	type SuggestionMessageProps,
 } from "./patterns/suggestion.tsx";
 export { Toast, type ToastProps } from "./patterns/toast.tsx";
 export {
 	ToolApprovalCard,
 	type ToolApprovalCardProps,
-	type ToolApprovalItem,
+	ToolApprovalDiff,
+	type ToolApprovalDiffProps,
 	type ToolApprovalStatus,
 } from "./patterns/tool-approval-card.tsx";
 export { Tooltip, type TooltipProps, TooltipProvider } from "./patterns/tooltip.tsx";
@@ -98,7 +92,6 @@ export {
 	TraceCollapsibleContent,
 	type TraceCollapsibleProps,
 	TraceCollapsibleTrigger,
-	TraceDescription,
 	TraceIcon,
 	TraceLine,
 	type TraceLineProps,

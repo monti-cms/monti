@@ -29,6 +29,7 @@ export const States: Story = {
 			<Checkbox label="일부" indeterminate checked />
 			<Checkbox label="AI가 켬" ai defaultChecked />
 			<Checkbox label="꺼진 칸" disabled />
+			<Checkbox label="오류" aria-invalid />
 		</div>
 	),
 };

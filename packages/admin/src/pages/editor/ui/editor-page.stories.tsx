@@ -301,7 +301,7 @@ function SideEditorHarness({
 		<I18nProvider language="ko">
 			<QueryClientProvider client={queryClient}>
 				<AdminClientProvider client={client}>
-					<div className="flex h-screen justify-end bg-surface-0 p-2">
+					<div className="flex h-screen justify-end bg-frame p-2">
 						<EntrySideEditor {...props} onClose={props.onClose ?? fn()} onOpenEntry={props.onOpenEntry ?? fn()} />
 					</div>
 				</AdminClientProvider>
@@ -1103,7 +1103,7 @@ export const LoadingAndNotFoundStates: Story = {
 		await waitFor(() => {
 			// ADM-EDT-18.2
 			expect(
-				Boolean(notFoundPane.getByText("글을 찾을 수 없습니다")) &&
+				Boolean(notFoundPane.getByText("글을 찾을 수 없어요")) &&
 					notFoundPane.getAllByRole("button", { name: "글 목록" }).length >= 1,
 			).toBe(true);
 		});
@@ -1190,7 +1190,7 @@ export const ServerPublishRejectionKeepsDraft: Story = {
 		await userEvent.click(await canvas.findByRole("button", { name: "발행하기" }));
 		await waitFor(() => {
 			// ADM-EDT-21.1
-			expect(canvas.getByText("보낸 값이 맞지 않습니다.")).toBeTruthy();
+			expect(canvas.getByText("보낸 값이 맞지 않아요.")).toBeTruthy();
 		});
 		// ADM-EDT-21.2
 		expect(canvas.getByText("초안")).toBeTruthy();
@@ -1324,7 +1324,7 @@ export const DuplicateSlugConflictSkipsDiffDialog: Story = {
 		await waitFor(() => {
 			// ADM-EDT-24.2
 			expect(
-				canvas.getAllByText("같은 주소(slug)를 쓰는 글이 이미 있습니다.").length >= 1 &&
+				canvas.getAllByText("같은 주소(slug)를 쓰는 글이 이미 있어요.").length >= 1 &&
 					Boolean(canvas.getByText("저장 안 됨")),
 			).toBe(true);
 		});
@@ -1399,7 +1399,7 @@ export const RejectUnsafeLinkHref: Story = {
 		await waitFor(() => {
 			// ADM-EDT-27.1
 			expect(
-				Boolean(canvas.getByText("허용되지 않는 링크 주소입니다.")) &&
+				Boolean(canvas.getByText("쓸 수 없는 주소예요.")) &&
 					canvasElement.querySelector('.ProseMirror a[href^="javascript"]') === null,
 			).toBe(true);
 		});

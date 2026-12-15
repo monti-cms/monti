@@ -186,7 +186,7 @@ function resetMediaPrefs() {
 }
 
 export const DefaultGrid: Story = {
-	name: "ADM-MED-1 기본 미디어 화면에서 직속 폴더와 파일 그리드, 바닥글 범위를 보여 준다",
+	name: "ADM-MED-1 기본 미디어 화면에서 직속 폴더와 파일 그리드, 쪽당 파일 수를 보여 준다",
 	render: () => {
 		resetMediaPrefs();
 		const client = createStoryClient(() => ({
@@ -206,7 +206,7 @@ export const DefaultGrid: Story = {
 		const canvas = within(canvasElement);
 		await waitFor(() => {
 			// ADM-MED-1.1
-			expect(canvas.getByRole("heading", { name: /미디어/ })).toBeInTheDocument();
+			expect(canvas.getByRole("heading", { name: /미디어/ })).toHaveTextContent("6개");
 			// ADM-MED-1.1
 			expect(canvas.getByRole("searchbox")).toBeInTheDocument();
 			// ADM-MED-1.1
@@ -223,7 +223,9 @@ export const DefaultGrid: Story = {
 		// ADM-MED-1.3
 		expect(canvas.getByText("CSV · 8 B")).toBeInTheDocument();
 		// ADM-MED-1.4
-		expect(canvas.getByText("1–6 / 6개")).toBeInTheDocument();
+		expect(canvas.getByText("24개씩")).toBeInTheDocument();
+		// ADM-MED-1.4
+		expect(canvas.queryByRole("button", { name: "다음 쪽" })).toBeNull();
 	},
 };
 
@@ -457,6 +459,8 @@ export const SearchAcrossFolders: Story = {
 			// ADM-MED-7.2
 			expect(canvas.getByRole("link", { name: "guide.pdf" })).toBeInTheDocument();
 			// ADM-MED-7.2
+			expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent("1개");
+			// ADM-MED-7.2
 			expect(canvas.queryByRole("link", { name: "문서" })).not.toBeInTheDocument();
 		});
 	},
@@ -511,20 +515,24 @@ export const PaginationAndViewPrefs: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		await canvas.findByText("1–24 / 30개");
+		await canvas.findByText("1 / 2");
 		await userEvent.click(canvas.getByRole("button", { name: "다음 쪽" }));
 		await waitFor(() => {
 			// ADM-MED-9.1
-			expect(canvas.getByText("25–30 / 30개")).toBeInTheDocument();
+			expect(canvas.getByText("2 / 2")).toBeInTheDocument();
 			// ADM-MED-9.1
 			expect(canvas.queryByRole("link", { name: "표지" })).not.toBeInTheDocument();
 		});
-		await userEvent.click(canvas.getByRole("button", { name: "페이지당 파일 수" }));
+		await userEvent.click(canvas.getByRole("button", { name: /^페이지당 파일 수/ }));
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "48개씩" }));
 		await waitForMenuClosed();
 		await waitFor(() => {
 			// ADM-MED-9.2
-			expect(canvas.getByText("1–30 / 30개")).toBeInTheDocument();
+			expect(canvas.getByRole("link", { name: "file-01.png" })).toBeInTheDocument();
+			// ADM-MED-9.2
+			expect(canvas.getByRole("link", { name: "file-30.png" })).toBeInTheDocument();
+			// ADM-MED-9.2
+			expect(canvas.queryByRole("button", { name: "다음 쪽" })).toBeNull();
 			// ADM-MED-9.2
 			expect(JSON.parse(localStorage.getItem("monti.admin.mediaView") ?? "{}")).toMatchObject({ pageSize: 48 });
 		});
@@ -912,7 +920,7 @@ export const EmptyLibrary: Story = {
 		const canvas = within(canvasElement);
 		await waitFor(() => {
 			// ADM-MED-17.1
-			expect(canvas.getByText("아직 파일이 없습니다")).toBeInTheDocument();
+			expect(canvas.getByText("아직 파일이 없어요")).toBeInTheDocument();
 			// ADM-MED-17.1
 			expect(canvas.getAllByRole("button", { name: "올리기" }).length).toBeGreaterThanOrEqual(2);
 		});
@@ -934,7 +942,7 @@ export const NoSearchMatchAndReset: Story = {
 		await userEvent.type(canvas.getByRole("searchbox"), "없는파일명{Enter}");
 		await waitFor(() => {
 			// ADM-MED-18.1
-			expect(canvas.getByText("맞는 파일이 없습니다")).toBeInTheDocument();
+			expect(canvas.getByText("맞는 파일이 없어요")).toBeInTheDocument();
 			// ADM-MED-18.1
 			expect(canvas.getByRole("button", { name: "필터 지우기" })).toBeInTheDocument();
 		});
@@ -958,7 +966,7 @@ export const LoadingState: Story = {
 		// ADM-MED-19.1
 		expect(canvas.getByText("불러오는 중…")).toBeInTheDocument();
 		// ADM-MED-19.1
-		expect(canvas.queryByText("아직 파일이 없습니다")).not.toBeInTheDocument();
+		expect(canvas.queryByText("아직 파일이 없어요")).not.toBeInTheDocument();
 	},
 };
 
@@ -982,7 +990,7 @@ export const LoadErrorAndRetry: Story = {
 		const canvas = within(canvasElement);
 		await waitFor(() => {
 			// ADM-MED-20.1
-			expect(canvas.getByText("미디어를 불러오지 못했습니다")).toBeInTheDocument();
+			expect(canvas.getByText("미디어를 불러오지 못했어요")).toBeInTheDocument();
 			// ADM-MED-20.1
 			expect(canvas.getByRole("button", { name: "다시 시도" })).toBeInTheDocument();
 		});
@@ -1121,7 +1129,7 @@ export const FolderValidationAndConflict: Story = {
 		await userEvent.click(within(document.body).getByRole("button", { name: "만들기" }));
 		await waitFor(() => {
 			// ADM-MED-25.2
-			expect(within(document.body).getByText("같은 이름의 폴더가 이미 있습니다.")).toBeInTheDocument();
+			expect(within(document.body).getByText("같은 이름의 폴더가 이미 있어요.")).toBeInTheDocument();
 			// ADM-MED-25.2
 			expect(input).toHaveValue("표지");
 		});

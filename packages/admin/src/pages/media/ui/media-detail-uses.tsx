@@ -42,12 +42,12 @@ export function MediaDetailUsesSection({
 		<section className="flex min-w-0 flex-col gap-2.5">
 			<div className="flex items-center gap-1.5">
 				<h3 className="m-0 font-bold text-ink text-type-label">{m.media.uses}</h3>
-				{!loading ? <span className="text-muted text-type-label tabular-nums">{uniqueUses.length}</span> : null}
+				{!loading ? <span className="text-ink-soft text-type-label tabular-nums">{uniqueUses.length}</span> : null}
 			</div>
 			{loading ? (
-				<p className="m-0 text-muted text-type-menu">{m.list.loading}</p>
+				<p className="m-0 text-ink-soft text-type-menu">{m.list.loading}</p>
 			) : uniqueUses.length === 0 ? (
-				<p className="m-0 text-muted text-type-menu">{m.media.noUses}</p>
+				<p className="m-0 text-ink-soft text-type-menu">{m.media.noUses}</p>
 			) : (
 				<ul className="m-0 flex min-w-0 list-none flex-col p-0">
 					{entryUses.map((use, index) => {
@@ -56,7 +56,7 @@ export function MediaDetailUsesSection({
 						if (query?.isPending) {
 							return (
 								<li key={`entry:${use.source_id}`} className="flex h-7 items-center px-2">
-									<span className="h-3.5 w-36 animate-pulse rounded-sm bg-fill" />
+									<span className="h-3.5 w-36 animate-pulse rounded-mark bg-fill" />
 								</li>
 							);
 						}
@@ -84,11 +84,11 @@ export function MediaDetailUsesSection({
 												locale: entry.source_locale,
 											});
 										}}
-										className={`flex h-7 w-full min-w-0 items-center gap-2 rounded-md px-2 text-type-label no-underline outline-none hover:bg-fill focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24 ${
-											rawTitle ? "font-medium text-ink" : "font-normal text-muted"
+										className={`flex h-7 w-full min-w-0 items-center gap-2 rounded-control px-2 text-type-label no-underline outline-none hover:bg-fill focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24 ${
+											rawTitle ? "font-medium text-ink" : "font-normal text-ink-soft"
 										}`}
 									>
-										<span className="shrink-0 text-muted">
+										<span className="shrink-0 text-ink-soft">
 											<Icon icon={FileText} size="sm" />
 										</span>
 										<span className="min-w-0 flex-1 truncate">{title}</span>
@@ -96,11 +96,9 @@ export function MediaDetailUsesSection({
 								) : (
 									<span
 										title={title}
-										className={`flex h-7 w-full min-w-0 items-center gap-2 px-2 text-type-label ${
-											rawTitle ? "text-label" : "text-muted"
-										}`}
+										className="flex h-7 w-full min-w-0 items-center gap-2 px-2 text-ink-soft text-type-label"
 									>
-										<span className="shrink-0 text-muted">
+										<span className="shrink-0 text-ink-soft">
 											<Icon icon={FileText} size="sm" />
 										</span>
 										<span className="min-w-0 flex-1 truncate">{title}</span>
@@ -112,9 +110,9 @@ export function MediaDetailUsesSection({
 					{templateUses.map((use) => (
 						<li
 							key={`template:${use.source_id}`}
-							className="flex h-7 min-w-0 items-center gap-2 px-2 text-label text-type-label"
+							className="flex h-7 min-w-0 items-center gap-2 px-2 text-ink-soft text-type-label"
 						>
-							<span className="shrink-0 text-muted">
+							<span className="shrink-0 text-ink-soft">
 								<Icon icon={FileText} size="sm" />
 							</span>
 							<span className="min-w-0 flex-1 truncate">{m.media.templateLabel}</span>

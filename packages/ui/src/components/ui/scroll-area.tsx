@@ -24,7 +24,7 @@ export function ScrollArea({ children, horizontal = false, layout = "default" }:
 			<ScrollAreaPrimitive.Viewport
 				data-slot="scroll-area-viewport"
 				className={cn(
-					"min-h-0 flex-1 overscroll-contain rounded-2xl outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-focus/40 focus-visible:ring-inset [&::-webkit-scrollbar]:hidden",
+					"min-h-0 flex-1 overscroll-contain rounded-block outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-focus/40 focus-visible:ring-inset [&::-webkit-scrollbar]:hidden",
 					!horizontal && "overflow-x-hidden",
 				)}
 			>

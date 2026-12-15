@@ -16,8 +16,6 @@ export interface SegmentedControlProps {
 	value?: string;
 	defaultValue?: string;
 	onValueChange?: (value: string) => void;
-	/** 높이 단계. 사이드바 테마 전환은 `"sm"`(32px), 기본 `"md"`(36px), 목록 머리 툴바는 `"lg"`(40px). */
-	size?: "sm" | "md" | "lg";
 	/** 아이콘 전용 보기 전환. */
 	iconOnly?: boolean;
 	/** 부모 가로 폭을 꽉 채워 균등 분배(사이드바 하단 테마 전환 등). */
@@ -28,12 +26,11 @@ export interface SegmentedControlProps {
 
 /**
  * 서로 배타적인 보기 전환(`시스템 | 밝게 | 어둡게`, `목록 | 시트`). Base UI RadioGroup이라 화살표 키로 옮겨 다닌다.
- * 브랜드 시안의 스쿼클 트랙 + 흰 활성 카드 규칙을 따른다.
+ * 높이는 옆 버튼과 같은 32px다. 바깥 트랙은 control 모서리의 채운 면, 고른 칸은 그 위에 놓인 판(block)이다.
  */
 export function SegmentedControl({
 	options,
 	onValueChange,
-	size = "md",
 	iconOnly = false,
 	fullWidth = false,
 	...props
@@ -41,13 +38,9 @@ export function SegmentedControl({
 	return (
 		<RadioGroupPrimitive
 			data-slot="segmented-control"
-			data-size={size}
 			className={cn(
-				"auto-cols-fr grid-flow-col items-center gap-0.5 bg-fill p-0.75",
+				"h-8 auto-cols-fr grid-flow-col items-center gap-0.5 rounded-control bg-fill p-0.75",
 				fullWidth ? "grid w-full" : "inline-grid",
-				size === "sm" && "h-8 rounded-lg",
-				size === "md" && "h-9 rounded-xl",
-				size === "lg" && "h-10 rounded-xl",
 			)}
 			{...props}
 			onValueChange={(next) => {
@@ -62,11 +55,12 @@ export function SegmentedControl({
 					title={option.ariaLabel}
 					data-slot="segmented-control-item"
 					className={cn(
-						"inline-flex h-full cursor-pointer items-center justify-center font-medium text-muted text-type-label outline-none transition-colors hover:text-ink",
-						size === "sm" ? "rounded-sm" : "rounded-md",
-						iconOnly ? (fullWidth ? "px-0" : size === "lg" ? "w-9 px-0" : "w-7.5 px-0") : "px-3",
+						"inline-flex h-full cursor-pointer items-center justify-center font-medium text-ink-soft text-type-label outline-none transition-colors hover:text-ink",
+						// 바깥이 옆 버튼과 같은 control 모서리라 안쪽은 control − 여백(p-0.75)이다.
+						"rounded-inside-0.75",
+						iconOnly ? (fullWidth ? "px-0" : "w-7.5 px-0") : "px-3",
 						focusRing,
-						"data-disabled:pointer-events-none data-checked:bg-segment-active data-checked:font-bold data-checked:text-ink data-disabled:opacity-40 data-checked:shadow-1",
+						"data-disabled:pointer-events-none data-checked:bg-block data-checked:font-bold data-checked:text-ink data-disabled:opacity-40",
 					)}
 				>
 					{option.label}

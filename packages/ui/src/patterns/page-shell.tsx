@@ -10,15 +10,15 @@ export interface WorkspaceShellProps {
 }
 
 /**
- * 어드민 최상위 틀: 따뜻한 로즈-페이퍼 / 웜 다크 바탕 위에 [주 작업 영역]이 서고,
+ * 어드민 최상위 틀: 회색 틀(frame) 바탕 위에 [주 작업 영역]이 서고,
  * 열려 있을 때 오른쪽 아래에 Monti AI 플로팅 채팅 창이 뜬다.
  */
 export function WorkspaceShell({ children, aiPanel }: WorkspaceShellProps) {
 	return (
 		<div
 			data-slot="workspace-shell"
-			data-monti-level="0"
-			className="relative flex h-dvh min-h-0 overflow-hidden bg-surface-0 font-sans text-ink"
+			data-monti-surface="frame"
+			className="relative flex h-dvh min-h-0 overflow-hidden bg-frame font-sans text-ink"
 		>
 			<div data-slot="workspace-main" className="flex min-w-0 flex-1 flex-col overflow-hidden">
 				{children}
@@ -40,16 +40,14 @@ export interface PageShellProps {
 	sidebar?: ReactNode;
 	/** 본문 폭. 목록·미디어·휴지통은 `"full"`, 설정·도구는 `"content"`(좌측 정렬 최대 640px). */
 	width?: "full" | "content";
-	/** 메인 카드 아래 L0 유틸 바(Monti AI 런처 · 상태 등). 카드 안쪽과 겹치지 않는다. */
-	bottomBar?: ReactNode;
+	/** 흰 판 아래 틀 위 상태 줄(`StatusBar`: 쪽 정보 · 플러그인 상태 · Monti). */
+	statusBar?: ReactNode;
 	/** 맨 위 PageHeader. */
 	header?: ReactNode;
 	/** 머리 바로 아래 탭 줄(설정 · 도구 등). */
 	tabs?: ReactNode;
 	/** 본문 콘텐츠(표, 그리드, 설정 섹션 등). */
 	children: ReactNode;
-	/** 본문 아래 PageFooter. */
-	footer?: ReactNode;
 	/** 본문 하단 중앙에 떠 있는 일괄 작업 막대(BulkActionBar). 있을 때 하단 여백을 자동으로 확보한다. */
 	floatingBar?: ReactNode;
 	/** 본문 하단 중앙에 잠깐 뜨는 완료·오류 알림(Toast). `floatingBar`와 겹치지 않게 위로 비켜 선다. */
@@ -60,17 +58,16 @@ export interface PageShellProps {
 
 /**
  * 목록 · 미디어 · 휴지통 · 도구 · 설정 화면의 공통 뼈대.
- * 따뜻한 `surface-0` 바탕 위에 `rounded-4xl`(24px) L1 흰 카드가 `shadow-card`와 함께 뜨고,
- * 아래 L0 유틸 바(`bottomBar`)에 Monti AI 런처와 보조 상태를 둔다.
+ * 회색 틀(`frame`) 바탕 위에 `rounded-block` 흰 판(`block`)이 그림자 없이 서고,
+ * 아래 틀 위 상태 줄(`statusBar`)에 쪽 정보와 Monti 버튼을 둔다.
  */
 export function PageShell({
 	sidebar,
 	width = "full",
-	bottomBar,
+	statusBar,
 	header,
 	tabs,
 	children,
-	footer,
 	floatingBar,
 	toast,
 	sidePanel,
@@ -81,15 +78,15 @@ export function PageShell({
 			<div
 				className={cn(
 					"flex min-h-0 min-w-0 flex-1 flex-col pe-2 pt-2",
-					bottomBar ? "pb-0" : "pb-2",
+					statusBar ? "pb-0" : "pb-2",
 					sidebar ? "ps-0" : "ps-2",
 				)}
 			>
 				<div className="relative flex min-h-0 min-w-0 flex-1 gap-2">
 					<main
 						data-slot="page-shell-main"
-						data-monti-level="1"
-						className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-surface-1 shadow-card"
+						data-monti-surface="block"
+						className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-block bg-block"
 					>
 						<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
 							<ScrollArea layout="page">
@@ -122,15 +119,6 @@ export function PageShell({
 								</div>
 							) : null}
 						</div>
-						{footer ? (
-							<div
-								data-slot="page-shell-footer"
-								data-monti-surface="subtle"
-								className="flex-none border-border border-t bg-surface-subtle ps-6 pe-4"
-							>
-								{footer}
-							</div>
-						) : null}
 					</main>
 					{sidePanel ? (
 						<div
@@ -141,11 +129,7 @@ export function PageShell({
 						</div>
 					) : null}
 				</div>
-				{bottomBar ? (
-					<div data-slot="page-shell-bottom-bar" className="flex h-8 flex-none items-center justify-end gap-2 px-1">
-						{bottomBar}
-					</div>
-				) : null}
+				{statusBar}
 			</div>
 		</div>
 	);
@@ -172,10 +156,13 @@ export function HeaderCrumbButton({
 			data-slot="header-crumb-button"
 			data-variant={variant}
 			className={cn(
-				"inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center rounded-lg text-type-title outline-none transition-colors",
+				"inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center rounded-control text-type-title outline-none transition-colors",
 				variant === "title"
-					? "gap-1 px-0 font-bold text-ink hover:text-label"
-					: cn("min-w-6 font-semibold text-muted hover:text-ink", flushStart ? "ps-0 pe-1.5" : "px-1.5 hover:bg-hover"),
+					? "gap-1 px-0 font-bold text-ink hover:text-ink-soft"
+					: cn(
+							"min-w-6 font-semibold text-ink-soft hover:text-ink",
+							flushStart ? "ps-0 pe-1.5" : "px-1.5 hover:bg-hover",
+						),
 				focusRing,
 			)}
 			{...props}
@@ -186,8 +173,6 @@ export function HeaderCrumbButton({
 }
 
 export interface PageHeaderProps {
-	/** 사이드바가 접혔을 때 제목 맨 앞에 붙는 열기 버튼 등. */
-	beforeTitle?: ReactNode;
 	/** 화면 제목 또는 폴더 브레드크럼. */
 	title: ReactNode;
 	/** 제목 옆 보조 개수(`16편` 등). `tabular-nums`를 자동 적용한다. */
@@ -196,18 +181,15 @@ export interface PageHeaderProps {
 	leading?: ReactNode;
 	/** 오른쪽 도구(검색칸, `+ 새 글` 버튼 등). */
 	actions?: ReactNode;
-	/** 오른쪽 끝 세로 구분선 뒤에 서는 전역 도구(인라인 MontiLauncher 등). */
-	trailing?: ReactNode;
 }
 
 /**
  * 화면 맨 위 1줄 머리: 구분선 없이 여백과 타이포 위계로 본문과 나눈다.
  */
-export function PageHeader({ beforeTitle, title, meta, leading, actions, trailing }: PageHeaderProps) {
+export function PageHeader({ title, meta, leading, actions }: PageHeaderProps) {
 	return (
 		<header data-slot="page-header" className="flex flex-wrap items-center justify-between gap-4">
 			<div data-slot="page-header-start" className="flex min-w-44 flex-1 items-center gap-3">
-				{beforeTitle}
 				<h1
 					data-slot="page-header-title"
 					className="m-0 flex min-w-0 max-w-full items-baseline gap-2.5 text-type-title"
@@ -218,7 +200,7 @@ export function PageHeader({ beforeTitle, title, meta, leading, actions, trailin
 					{meta === undefined ? null : (
 						<span
 							data-slot="page-header-meta"
-							className="shrink-0 font-medium text-muted text-type-heading tabular-nums"
+							className="shrink-0 font-medium text-ink-soft text-type-heading tabular-nums"
 						>
 							{meta}
 						</span>
@@ -230,40 +212,12 @@ export function PageHeader({ beforeTitle, title, meta, leading, actions, trailin
 					</div>
 				) : null}
 			</div>
-			{actions || trailing ? (
+			{actions ? (
 				<div data-slot="page-header-actions" className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
 					{actions}
-					{actions && trailing ? <span aria-hidden="true" className="mx-1 h-5 w-px flex-none bg-border" /> : null}
-					{trailing}
 				</div>
 			) : null}
 		</header>
-	);
-}
-
-export interface PageFooterProps {
-	/** 왼쪽 묶음(범위 요약 · 페이지 크기 선택기). */
-	start?: ReactNode;
-	/** 오른쪽 묶음(필터 지우기 · 이전/다음 쪽 이동). */
-	end?: ReactNode;
-}
-
-/** 본문 아래 바닥글: 왼쪽에 현재 범위와 페이지 크기, 오른쪽에 필터 초기화와 쪽 이동 도구가 선다. */
-export function PageFooter({ start, end }: PageFooterProps) {
-	return (
-		<footer
-			data-slot="page-footer"
-			className="flex flex-wrap items-center justify-between gap-4 py-1.5 text-label text-type-label"
-		>
-			<div data-slot="page-footer-start" className="flex flex-wrap items-center gap-3 tabular-nums">
-				{start}
-			</div>
-			{end ? (
-				<div data-slot="page-footer-end" className="flex flex-wrap items-center gap-3">
-					{end}
-				</div>
-			) : null}
-		</footer>
 	);
 }
 

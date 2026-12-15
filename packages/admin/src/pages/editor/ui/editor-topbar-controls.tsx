@@ -9,7 +9,7 @@ import {
 	ToggleButton,
 } from "@monti-cms/ui";
 import { Check, Eye, PanelRight } from "lucide-react";
-import type { ReactNode, RefObject } from "react";
+import type { RefObject } from "react";
 import type { PublicationState } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 
@@ -69,7 +69,6 @@ export function PublishSplitControl({
 }
 
 export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "onViewPublished"> {
-	sidebarToggle?: ReactNode;
 	folderLabel: string | null;
 	folderTitle?: string | null;
 	title: string;
@@ -93,7 +92,6 @@ export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "on
  * - 발행본 보기: 전용 읽기 헤더로 전환해 `< 초안으로` · 제목 · 발행 시각 · 글 설정 · `이 버전으로 되돌리기` · `초안으로 돌아가기`만 표시한다.
  */
 export function EditorHeaderBar({
-	sidebarToggle,
 	folderLabel,
 	folderTitle,
 	title,
@@ -124,41 +122,38 @@ export function EditorHeaderBar({
 
 	if (isPublishedView) {
 		return (
-			<div className="border-divider border-b">
-				<EditorTopbar
-					beforeBack={sidebarToggle}
-					onBack={() => onVersionChange("draft")}
-					backLabel={m.editor.backToDraft}
-					title={<span className="truncate">{title || m.list.untitled}</span>}
-					meta={
-						<span className="text-muted text-type-label tabular-nums">
-							{publishedAt ? m.editor.publishedAtMeta(m.format.date(publishedAt)) : m.editor.version.published}
-						</span>
-					}
-					actions={
-						<>
-							{hasBody ? (
-								<ToggleButton
-									ref={settingsButtonRef}
-									size="md"
-									iconOnly
-									pressed={settingsOpen}
-									aria-label={m.editor.settings}
-									onClick={onToggleSettings}
-								>
-									<Icon icon={PanelRight} />
-								</ToggleButton>
-							) : null}
-							<Button variant="secondary" size="md" disabled={actionPending} onClick={onRequestRevert}>
-								{m.editor.revertToThis}
-							</Button>
-							<Button variant="quiet" size="md" onClick={() => onVersionChange("draft")}>
-								{m.editor.backToDraft}
-							</Button>
-						</>
-					}
-				/>
-			</div>
+			<EditorTopbar
+				onBack={() => onVersionChange("draft")}
+				backLabel={m.editor.backToDraft}
+				title={<span className="truncate">{title || m.list.untitled}</span>}
+				meta={
+					<span className="text-ink-soft text-type-label tabular-nums">
+						{publishedAt ? m.editor.publishedAtMeta(m.format.date(publishedAt)) : m.editor.version.published}
+					</span>
+				}
+				actions={
+					<>
+						{hasBody ? (
+							<ToggleButton
+								ref={settingsButtonRef}
+								size="md"
+								iconOnly
+								pressed={settingsOpen}
+								aria-label={m.editor.settings}
+								onClick={onToggleSettings}
+							>
+								<Icon icon={PanelRight} />
+							</ToggleButton>
+						) : null}
+						<Button variant="secondary" size="md" disabled={actionPending} onClick={onRequestRevert}>
+							{m.editor.revertToThis}
+						</Button>
+						<Button variant="quiet" size="md" onClick={() => onVersionChange("draft")}>
+							{m.editor.backToDraft}
+						</Button>
+					</>
+				}
+			/>
 		);
 	}
 
@@ -176,7 +171,7 @@ export function EditorHeaderBar({
 			{folderLabel ? (
 				<span
 					title={folderTitle ?? folderLabel}
-					className="min-w-0 max-w-36 shrink-[4] truncate font-medium text-muted"
+					className="min-w-0 max-w-36 shrink-[4] truncate font-medium text-ink-soft"
 				>
 					{folderLabel} /
 				</span>
@@ -188,7 +183,7 @@ export function EditorHeaderBar({
 	const actionsNode = (
 		<>
 			{saveLabel ? (
-				<output className="inline-flex items-center gap-1 text-muted text-type-label">
+				<output className="inline-flex items-center gap-1 text-ink-soft text-type-label">
 					{saveStatus === "saved" && isPersisted ? <Icon icon={Check} size="sm" /> : null}
 					{saveLabel}
 				</output>
@@ -236,15 +231,12 @@ export function EditorHeaderBar({
 	);
 
 	return (
-		<div className="border-divider border-b">
-			<EditorTopbar
-				beforeBack={sidebarToggle}
-				onBack={onBack}
-				backLabel={m.editor.back}
-				title={titleNode}
-				meta={<StatusDot status={status} label={m.list.statusLabels[status]} />}
-				actions={actionsNode}
-			/>
-		</div>
+		<EditorTopbar
+			onBack={onBack}
+			backLabel={m.editor.back}
+			title={titleNode}
+			meta={<StatusDot status={status} label={m.list.statusLabels[status]} />}
+			actions={actionsNode}
+		/>
 	);
 }

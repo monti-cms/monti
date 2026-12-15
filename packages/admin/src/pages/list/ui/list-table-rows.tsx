@@ -1,4 +1,4 @@
-import { Checkbox, ContextMenu, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
+import { Checkbox, ContextMenu, LocaleBadge, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
 import type { Entry, Folder } from "../../../data/types.ts";
 import { ParentFolderRow, SharedFolderTableRow } from "../../../entities/folder/ui/folder-table-rows.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -165,22 +165,16 @@ export function EntryTableRow({
 												actions.onOpenEntry(entry);
 											}}
 											className={
-												isUntitled
-													? "inline-flex min-h-6 min-w-6 max-w-full items-center rounded-sm font-normal text-muted no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
-													: isFallback
-														? "inline-flex min-h-6 min-w-6 max-w-full items-center rounded-sm font-normal text-label no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
-														: "inline-flex min-h-6 min-w-6 max-w-full items-center rounded-sm font-semibold text-ink no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+												isUntitled || isFallback
+													? "inline-flex min-h-6 min-w-6 max-w-full items-center rounded-mark font-normal text-ink-soft no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+													: "inline-flex min-h-6 min-w-6 max-w-full items-center rounded-mark font-semibold text-ink no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-4 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
 											}
 										>
 											<span className="truncate" title={displayTitle}>
 												{displayTitle}
 											</span>
 										</a>
-										{isFallback ? (
-											<span className="shrink-0 rounded-xs bg-fill px-1.5 py-0.5 font-mono text-muted text-type-caption">
-												{sourceLocale.toUpperCase()}
-											</span>
-										) : null}
+										{isFallback ? <LocaleBadge code={sourceLocale} /> : null}
 									</span>
 								</TableCell>
 							);
@@ -188,7 +182,7 @@ export function EntryTableRow({
 						if (col.kind === "slug") {
 							return (
 								<TableCell key={col.key}>
-									<span className="font-mono text-muted text-type-caption">{entry.slug ?? "—"}</span>
+									<span className="font-mono text-ink-soft text-type-caption">{entry.slug ?? "—"}</span>
 								</TableCell>
 							);
 						}
@@ -196,7 +190,7 @@ export function EntryTableRow({
 							const stamp = col.kind === "created" ? entry.created_at : entry.updated_at;
 							return (
 								<TableCell key={col.key} align="end">
-									<span className="text-muted tabular-nums">{m.format.date(stamp)}</span>
+									<span className="text-ink-soft tabular-nums">{m.format.date(stamp)}</span>
 								</TableCell>
 							);
 						}
@@ -211,7 +205,7 @@ export function EntryTableRow({
 						const align = columnAlign(col);
 						return (
 							<TableCell key={col.key} align={align}>
-								<span className={align === "end" ? "truncate text-label tabular-nums" : "truncate text-label"}>
+								<span className={align === "end" ? "truncate text-ink-soft tabular-nums" : "truncate text-ink-soft"}>
 									{text}
 								</span>
 							</TableCell>

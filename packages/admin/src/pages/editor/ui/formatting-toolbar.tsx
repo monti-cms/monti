@@ -69,9 +69,9 @@ export function FormattingToolbar({ editor, top, left, toolbarRef, onClose }: Fo
 			ref={toolbarRef}
 			role="toolbar"
 			aria-label={m.editor.toolbar.label}
-			data-monti-level="2"
+			data-monti-surface="popover"
 			style={{ top, left }}
-			className="absolute z-30 flex flex-col gap-1 rounded-xl border border-border bg-surface-2 p-1 shadow-2"
+			className="absolute z-30 flex flex-col gap-1 rounded-around-1 bg-popover p-1 shadow-float"
 			onMouseDown={(event) => {
 				if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
 			}}
@@ -79,7 +79,7 @@ export function FormattingToolbar({ editor, top, left, toolbarRef, onClose }: Fo
 			{linkOpen ? (
 				<form onSubmit={applyLink} className="flex flex-col gap-1">
 					<div className="flex items-center gap-1 ps-1.5">
-						<span aria-hidden="true" className="flex flex-none text-muted">
+						<span aria-hidden="true" className="flex flex-none text-ink-soft">
 							<Icon icon={Link2} size="sm" />
 						</span>
 						<div className="w-56">

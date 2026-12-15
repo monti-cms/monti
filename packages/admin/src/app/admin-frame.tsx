@@ -1,5 +1,4 @@
 import {
-	Button,
 	Icon,
 	MontiEyes,
 	MontiLauncher,
@@ -7,28 +6,38 @@ import {
 	Sidebar,
 	SidebarGroup,
 	SidebarItem,
-	Tooltip,
 	WorkspaceShell,
 } from "@monti-cms/ui";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { FileText, Image, Monitor, Moon, PanelLeft, SlidersHorizontal, Sun, Tag, Trash2, Wrench } from "lucide-react";
+import {
+	FileText,
+	Image,
+	MessageSquare,
+	Monitor,
+	Moon,
+	SlidersHorizontal,
+	Sun,
+	Tag,
+	Trash2,
+	Wrench,
+} from "lucide-react";
 import { createContext, type ReactNode, useContext, useEffect } from "react";
 import { useAiDock } from "../entities/ai/api/ai-dock.tsx";
+import { entryQueries } from "../entities/entry/api/queries.ts";
+import { mediaQueries } from "../entities/media/api/queries.ts";
 import { configQueries, schemaQueries } from "../entities/schema/api/queries.ts";
 import { useAdminClient } from "../shared/api/provider.tsx";
 import { useMessages } from "../shared/i18n/i18n.tsx";
 import { usePref } from "../shared/settings/prefs.ts";
 
-// 앱 최상위 틀(`WorkspaceShell` + `Sidebar`). 각 화면의 `PageHeader`에 꽂을 사이드바 열기 버튼과
-// 메인 카드 아래 L0 유틸 바에 서는 `MontiLauncher`를 컨텍스트로 제공한다.
+// 앱 최상위 틀(`WorkspaceShell` + `Sidebar`). 사이드바는 접으면 아이콘 줄로 남는다.
+// 흰 판 아래 틀 위 유틸 바에 서는 `MontiLauncher`를 컨텍스트로 제공한다.
 
 const COLLECTION_ICONS = { tags: Tag } as const;
 
 export interface FrameControls {
-	/** 사이드바가 접혔을 때 `PageHeader.beforeTitle`에 놓을 열기 버튼. */
-	sidebarToggle?: ReactNode;
-	/** `PageShell.bottomBar`에 놓을 `MontiLauncher` 버튼. */
+	/** 상태 줄(`StatusBar.assistant`)에 놓을 `MontiLauncher` 버튼. */
 	aiLauncher: ReactNode;
 }
 
@@ -47,7 +56,20 @@ function useActive(): string {
 	return first ?? "";
 }
 
-function AdminSidebar({ onToggle }: { onToggle: () => void }) {
+/** 메뉴 옆 개수: 컬렉션마다 모든 폴더의 글 수(초안 포함, 목록과 같게), 미디어 파일 수. 목록 조회의 `total`만 읽는다. */
+function useMenuCounts(collections: readonly string[]) {
+	const client = useAdminClient();
+	const entries = useQueries({
+		queries: collections.map((collection) => entryQueries.list(client, { collection, draft: true, limit: 1 })),
+	});
+	const media = useQuery(mediaQueries.list(client, { limit: 1 }));
+	return {
+		collection: (index: number) => entries[index]?.data?.total,
+		media: media.data?.total,
+	};
+}
+
+function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
 	const client = useAdminClient();
 	const config = useQuery(configQueries.get(client));
 	const schema = useQuery(schemaQueries.get(client));
@@ -56,6 +78,7 @@ function AdminSidebar({ onToggle }: { onToggle: () => void }) {
 	const active = useActive();
 	const [screenMode, setScreenMode] = usePref("screenMode");
 	const collections = Object.entries(schema.data?.collections ?? {});
+	const counts = useMenuCounts(collections.map(([name]) => name));
 
 	return (
 		<Sidebar
@@ -64,16 +87,35 @@ function AdminSidebar({ onToggle }: { onToggle: () => void }) {
 				config.isLoading ? (
 					<span
 						aria-hidden="true"
-						className="inline-block h-4 w-24 animate-delayed-reveal rounded-md bg-fill align-middle"
+						className="inline-block h-4 w-24 animate-delayed-reveal rounded-mark bg-fill align-middle"
 					/>
 				) : (
 					(config.data?.name ?? "Monti")
 				)
 			}
+			collapsed={collapsed}
 			onToggle={onToggle}
+			toggleLabel={collapsed ? m.nav.openSidebar : m.nav.closeSidebar}
 			footer={
-				<div className="flex flex-col gap-1.5">
-					<ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+				<>
+					{/* 화면 모드는 설정 화면이 생기면 그리로 옮긴다. */}
+					{collapsed ? null : (
+						<div className="px-1">
+							<SegmentedControl
+								iconOnly
+								fullWidth
+								aria-label={m.theme.label}
+								value={screenMode}
+								onValueChange={(value) => setScreenMode(value as typeof screenMode)}
+								options={[
+									{ value: "system", label: <Icon icon={Monitor} size="sm" />, ariaLabel: m.theme.system },
+									{ value: "light", label: <Icon icon={Sun} size="sm" />, ariaLabel: m.theme.light },
+									{ value: "dark", label: <Icon icon={Moon} size="sm" />, ariaLabel: m.theme.dark },
+								]}
+							/>
+						</div>
+					)}
+					<SidebarGroup>
 						<SidebarItem icon={Trash2} active={active === "trash"} onClick={() => navigate({ to: "/trash" })}>
 							{m.nav.trash}
 						</SidebarItem>
@@ -84,40 +126,26 @@ function AdminSidebar({ onToggle }: { onToggle: () => void }) {
 						>
 							{m.nav.settings}
 						</SidebarItem>
-					</ul>
-					<div className="px-1">
-						<SegmentedControl
-							size="sm"
-							iconOnly
-							fullWidth
-							aria-label={m.theme.label}
-							value={screenMode}
-							onValueChange={(value) => setScreenMode(value as typeof screenMode)}
-							options={[
-								{ value: "system", label: <Icon icon={Monitor} size="sm" />, ariaLabel: m.theme.system },
-								{ value: "light", label: <Icon icon={Sun} size="sm" />, ariaLabel: m.theme.light },
-								{ value: "dark", label: <Icon icon={Moon} size="sm" />, ariaLabel: m.theme.dark },
-							]}
-						/>
-					</div>
-				</div>
+					</SidebarGroup>
+				</>
 			}
 		>
 			<SidebarGroup>
 				{schema.isLoading && collections.length === 0 ? (
 					<>
 						<li aria-hidden="true" className="flex h-8 animate-delayed-reveal items-center px-2.5">
-							<span className="h-3.5 w-16 rounded-md bg-fill" />
+							<span className="h-3.5 w-full max-w-16 rounded-mark bg-fill" />
 						</li>
 						<li aria-hidden="true" className="flex h-8 animate-delayed-reveal items-center px-2.5">
-							<span className="h-3.5 w-12 rounded-md bg-fill" />
+							<span className="h-3.5 w-full max-w-12 rounded-mark bg-fill" />
 						</li>
 					</>
 				) : (
-					collections.map(([name, collection]) => (
+					collections.map(([name, collection], index) => (
 						<SidebarItem
 							key={name}
 							icon={COLLECTION_ICONS[name as keyof typeof COLLECTION_ICONS] ?? FileText}
+							count={counts.collection(index)}
 							active={active === name}
 							onClick={() => navigate({ to: "/c/$collection", params: { collection: name }, search: {} })}
 						>
@@ -125,8 +153,16 @@ function AdminSidebar({ onToggle }: { onToggle: () => void }) {
 						</SidebarItem>
 					))
 				)}
-				<SidebarItem icon={Image} active={active === "media"} onClick={() => navigate({ to: "/media", search: {} })}>
+				<SidebarItem
+					icon={Image}
+					count={counts.media}
+					active={active === "media"}
+					onClick={() => navigate({ to: "/media", search: {} })}
+				>
 					{m.nav.media}
+				</SidebarItem>
+				<SidebarItem icon={MessageSquare} active={active === "agent"} onClick={() => navigate({ to: "/agent" })}>
+					{m.nav.agent}
 				</SidebarItem>
 				<SidebarItem
 					icon={Wrench}
@@ -143,7 +179,6 @@ function AdminSidebar({ onToggle }: { onToggle: () => void }) {
 export function AdminFrame({ children }: { children: ReactNode }) {
 	const [collapsed, setCollapsed] = usePref("sidebarCollapsed");
 	const ai = useAiDock();
-	const m = useMessages();
 
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
@@ -156,21 +191,13 @@ export function AdminFrame({ children }: { children: ReactNode }) {
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, [collapsed, setCollapsed]);
 
-	const sidebarToggle = collapsed ? (
-		<Tooltip label={m.nav.openSidebar}>
-			<Button variant="quiet" size="md" iconOnly aria-label={m.nav.openSidebar} onClick={() => setCollapsed(false)}>
-				<Icon icon={PanelLeft} />
-			</Button>
-		</Tooltip>
-	) : undefined;
-
-	const aiLauncher = <MontiLauncher placement="dock" active={ai.open} badgeCount={ai.pending} onClick={ai.toggle} />;
+	const aiLauncher = <MontiLauncher active={ai.open} badgeCount={ai.pending} onClick={ai.toggle} />;
 
 	return (
-		<FrameControlsContext.Provider value={{ sidebarToggle, aiLauncher }}>
+		<FrameControlsContext.Provider value={{ aiLauncher }}>
 			<WorkspaceShell>
 				<div className="flex h-full min-h-0 flex-1">
-					{collapsed ? null : <AdminSidebar onToggle={() => setCollapsed(true)} />}
+					<AdminSidebar collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} />
 					<div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
 				</div>
 			</WorkspaceShell>

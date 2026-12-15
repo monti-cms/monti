@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { ArrowUpRight, BookOpen, Brain, Globe, PencilLine } from "lucide-react";
+import { ArrowUpRight, BookOpen, Brain, Globe, PencilLine, Search } from "lucide-react";
 import { expect } from "storybook/test";
 import { CodeBlock, CodeBlockContent } from "./code-block.tsx";
 import {
@@ -7,7 +7,6 @@ import {
 	TraceCollapsible,
 	TraceCollapsibleContent,
 	TraceCollapsibleTrigger,
-	TraceDescription,
 	TraceIcon,
 	TraceLine,
 	TraceTitle,
@@ -21,14 +20,13 @@ const meta = {
 		Trace,
 		TraceIcon,
 		TraceTitle,
-		TraceDescription,
 		TraceCollapsible,
 		TraceCollapsibleTrigger,
 		TraceCollapsibleContent,
 	},
 	args: { status: undefined, children: null },
 	argTypes: {
-		status: { control: "select", options: [undefined, "running", "error", "pending"] },
+		status: { control: "select", options: [undefined, "running", "error"] },
 		children: { control: false },
 	},
 	render: (args) => (
@@ -38,9 +36,12 @@ const meta = {
 					<PencilLine />
 				</TraceIcon>
 				<TraceTitle>
-					{args.status === "running" ? "요약 고치는 중" : args.status === "error" ? "요약 고치지 못함" : "요약 고침"}
+					{args.status === "running"
+						? "요약을 고치고 있어요"
+						: args.status === "error"
+							? "요약을 고치지 못했어요"
+							: "요약을 고쳤어요"}
 				</TraceTitle>
-				<TraceDescription>2줄</TraceDescription>
 			</TraceLine>
 		</Trace>
 	),
@@ -53,6 +54,65 @@ export const Default: Story = { name: "끝난 일" };
 export const Running: Story = { name: "하는 중", args: { status: "running" } };
 export const Failed: Story = { name: "실패", args: { status: "error" } };
 
+function DoneLines() {
+	return (
+		<>
+			<TraceLine>
+				<TraceIcon>
+					<BookOpen />
+				</TraceIcon>
+				<TraceTitle>글 'API 키 바꾸기'를 읽었어요</TraceTitle>
+			</TraceLine>
+			<TraceLine>
+				<TraceIcon>
+					<Search />
+				</TraceIcon>
+				<TraceTitle>비슷한 요약 3편을 찾았어요</TraceTitle>
+			</TraceLine>
+		</>
+	);
+}
+
+export const Working: Story = {
+	name: "일하는 동안",
+	render: () => (
+		<Trace>
+			<DoneLines />
+			<TraceLine status="running">
+				<TraceIcon>
+					<PencilLine />
+				</TraceIcon>
+				<TraceTitle>요약을 고치고 있어요</TraceTitle>
+			</TraceLine>
+		</Trace>
+	),
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("status")).toHaveTextContent("요약을 고치고 있어요");
+	},
+};
+
+export const Folded: Story = {
+	name: "답이 온 뒤 접힘",
+	render: () => (
+		<Trace summary="한 일 3가지 · 4초">
+			<DoneLines />
+			<TraceLine>
+				<TraceIcon>
+					<PencilLine />
+				</TraceIcon>
+				<TraceTitle>요약을 고쳤어요</TraceTitle>
+			</TraceLine>
+		</Trace>
+	),
+	play: async ({ canvas, userEvent }) => {
+		const summary = canvas.getByRole("button", { name: /한 일 3가지/ });
+		await expect(summary).toHaveAttribute("aria-expanded", "false");
+		await userEvent.click(summary);
+		await expect(summary).toHaveAttribute("aria-expanded", "true");
+		await expect(canvas.getByText("요약을 고쳤어요")).toBeVisible();
+	},
+};
+
 export const Expandable: Story = {
 	name: "펼치는 줄",
 	render: () => (
@@ -63,8 +123,7 @@ export const Expandable: Story = {
 						<TraceIcon>
 							<Brain />
 						</TraceIcon>
-						<TraceTitle>생각함</TraceTitle>
-						<TraceDescription>4초</TraceDescription>
+						<TraceTitle>어떻게 줄일지 생각했어요</TraceTitle>
 					</TraceLine>
 				</TraceCollapsibleTrigger>
 				<TraceCollapsibleContent>
@@ -77,7 +136,7 @@ export const Expandable: Story = {
 						<TraceIcon>
 							<BookOpen />
 						</TraceIcon>
-						<TraceTitle>글 3편 읽음</TraceTitle>
+						<TraceTitle>글 3편을 읽었어요</TraceTitle>
 					</TraceLine>
 				</TraceCollapsibleTrigger>
 				<TraceCollapsibleContent>
@@ -91,11 +150,37 @@ export const Expandable: Story = {
 		</Trace>
 	),
 	play: async ({ canvas, userEvent }) => {
-		const trigger = canvas.getByRole("button", { name: /생각함/ });
+		const trigger = canvas.getByRole("button", { name: /생각했어요/ });
 		await expect(trigger).toHaveAttribute("aria-expanded", "false");
 		await userEvent.click(trigger);
 		await expect(trigger).toHaveAttribute("aria-expanded", "true");
 	},
+};
+
+export const FailedDetail: Story = {
+	name: "실패를 펼침",
+	render: () => (
+		<Trace>
+			<DoneLines />
+			<TraceCollapsible defaultOpen>
+				<TraceCollapsibleTrigger>
+					<TraceLine status="error">
+						<TraceIcon>
+							<PencilLine />
+						</TraceIcon>
+						<TraceTitle>요약을 고치지 못했어요</TraceTitle>
+					</TraceLine>
+				</TraceCollapsibleTrigger>
+				<TraceCollapsibleContent>
+					<CodeBlock size="sm" tone="error">
+						<CodeBlockContent wrap maxHeight="sm">
+							{"entries_update post-11\n→ CONFLICT: 다른 곳에서 먼저 고친 글이에요 (version 7 ≠ 6)"}
+						</CodeBlockContent>
+					</CodeBlock>
+				</TraceCollapsibleContent>
+			</TraceCollapsible>
+		</Trace>
+	),
 };
 
 export const Sources: Story = {
@@ -108,7 +193,7 @@ export const Sources: Story = {
 						<TraceIcon>
 							<Globe />
 						</TraceIcon>
-						<TraceTitle>출처 2곳 참고</TraceTitle>
+						<TraceTitle>출처 2곳을 참고했어요</TraceTitle>
 					</TraceLine>
 				</TraceCollapsibleTrigger>
 				<TraceCollapsibleContent>
@@ -132,32 +217,6 @@ export const Sources: Story = {
 					</Trace>
 				</TraceCollapsibleContent>
 			</TraceCollapsible>
-		</Trace>
-	),
-};
-
-export const Plan: Story = {
-	name: "계획(아직 시작하지 않은 단계)",
-	render: () => (
-		<Trace>
-			<TraceLine>
-				<TraceIcon>
-					<BookOpen />
-				</TraceIcon>
-				<TraceTitle>글 읽기</TraceTitle>
-			</TraceLine>
-			<TraceLine status="running">
-				<TraceIcon>
-					<PencilLine />
-				</TraceIcon>
-				<TraceTitle>요약 고치는 중</TraceTitle>
-			</TraceLine>
-			<TraceLine status="pending">
-				<TraceIcon>
-					<PencilLine />
-				</TraceIcon>
-				<TraceTitle>태그 더하기</TraceTitle>
-			</TraceLine>
 		</Trace>
 	),
 };

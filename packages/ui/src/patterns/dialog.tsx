@@ -2,18 +2,19 @@ import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import type { ReactNode } from "react";
 import { Button } from "../foundation.ts";
+import { useSheetOverlay } from "../lib/sheet-overlay.tsx";
 
-// shadcn/ui(base-nova) dialog · alert-dialog를 한 부품씩으로 묶었다. 컴팩트 스케일 r16 · 얇은 테두리 · 따뜻한 그림자.
+// shadcn/ui(base-nova) dialog · alert-dialog를 한 부품씩으로 묶었다. 떠 있는 판(popover) · block 모서리 · shadow-float.
 
 const OVERLAY =
 	"fixed inset-0 isolate z-50 bg-overlay duration-100 ease-out data-closed:animate-out data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0 motion-reduce:animate-none";
 
 const CONTENT =
-	"fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-hidden rounded-2xl sm:max-w-96 border border-border bg-surface-2 p-5 font-sans text-ink shadow-2 outline-none duration-100 ease-out data-closed:animate-out data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 motion-reduce:animate-none";
+	"fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-hidden rounded-block sm:max-w-96 bg-popover p-5 font-sans text-ink shadow-float outline-none duration-100 ease-out data-closed:animate-out data-open:animate-in data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 motion-reduce:animate-none";
 
 const HEADER = "flex flex-col gap-1.5";
 const TITLE = "text-type-heading";
-const DESCRIPTION = "text-label text-type-menu";
+const DESCRIPTION = "text-ink-soft text-type-menu";
 const FOOTER = "flex justify-end gap-2 pt-1";
 
 export interface DialogProps {
@@ -29,6 +30,7 @@ export interface DialogProps {
 
 /** 가운데 뜨는 대화상자. Escape나 바깥 클릭으로 닫힌다. */
 export function Dialog({ open, defaultOpen, onOpenChange, title, description, actions, children }: DialogProps) {
+	const sheet = useSheetOverlay();
 	return (
 		<DialogPrimitive.Root
 			data-slot="dialog"
@@ -36,9 +38,9 @@ export function Dialog({ open, defaultOpen, onOpenChange, title, description, ac
 			defaultOpen={defaultOpen}
 			onOpenChange={(next) => onOpenChange?.(next)}
 		>
-			<DialogPrimitive.Portal data-slot="dialog-portal">
+			<DialogPrimitive.Portal data-slot="dialog-portal" container={sheet?.container}>
 				<DialogPrimitive.Backdrop data-slot="dialog-overlay" className={OVERLAY} />
-				<DialogPrimitive.Popup data-slot="dialog-content" data-monti-level="2" className={CONTENT}>
+				<DialogPrimitive.Popup data-slot="dialog-content" data-monti-surface="popover" className={CONTENT}>
 					<div data-slot="dialog-header" className={HEADER}>
 						<DialogPrimitive.Title data-slot="dialog-title" className={TITLE}>
 							{title}
@@ -84,11 +86,12 @@ export function ConfirmDialog({
 	danger,
 	onConfirm,
 }: ConfirmDialogProps) {
+	const sheet = useSheetOverlay();
 	return (
 		<AlertDialogPrimitive.Root data-slot="alert-dialog" open={open} onOpenChange={(next) => onOpenChange?.(next)}>
-			<AlertDialogPrimitive.Portal data-slot="alert-dialog-portal">
+			<AlertDialogPrimitive.Portal data-slot="alert-dialog-portal" container={sheet?.container}>
 				<AlertDialogPrimitive.Backdrop data-slot="alert-dialog-overlay" className={OVERLAY} />
-				<AlertDialogPrimitive.Popup data-slot="alert-dialog-content" data-monti-level="2" className={CONTENT}>
+				<AlertDialogPrimitive.Popup data-slot="alert-dialog-content" data-monti-surface="popover" className={CONTENT}>
 					<div data-slot="alert-dialog-header" className={HEADER}>
 						<AlertDialogPrimitive.Title data-slot="alert-dialog-title" className={TITLE}>
 							{title}

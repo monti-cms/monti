@@ -1,30 +1,24 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { History, Image } from "lucide-react";
-import { fn } from "storybook/test";
-import { MontiEyes } from "../foundation.ts";
+import { expect, fn } from "storybook/test";
 import { DemoConversation } from "../stories/demo.tsx";
-import { ChatAttachment, ChatItem, ChatMarker, ChatMessage, ChatThread } from "./chat-thread.tsx";
+import { ChatAttachment, ChatItem, ChatMarker, ChatMessage, ChatQueued, ChatThread } from "./chat-thread.tsx";
 
 const meta = {
 	title: "Patterns/ChatThread",
 	tags: ["autodocs"],
 	component: ChatMessage,
-	subcomponents: { ChatThread, ChatItem, ChatMarker, ChatAttachment },
+	subcomponents: { ChatThread, ChatItem, ChatMarker, ChatAttachment, ChatQueued },
 	args: {
 		from: "user",
 		children: "요약을 두 문장으로 줄여 줘.",
-		header: undefined,
-		footer: undefined,
 	},
 	argTypes: {
 		from: { control: "inline-radio", options: ["user", "assistant"] },
-		header: { control: "text" },
-		footer: { control: "text" },
-		avatar: { control: false },
 	},
 	decorators: [
 		(Story) => (
-			<div className="w-96 bg-surface-1 p-4">
+			<div className="w-96 bg-frame p-4">
 				<Story />
 			</div>
 		),
@@ -34,13 +28,12 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-export const User: Story = { name: "사람의 글", args: { footer: "오후 3:41" } };
+export const User: Story = { name: "사람의 글" };
 
 export const Assistant: Story = {
 	name: "AI의 답",
 	args: {
 		from: "assistant",
-		avatar: <MontiEyes size="sm" />,
 		children: "요약을 «관리 화면에서 API 키를 넣는 길을 안내한다. 키는 한 번만 보인다.»로 줄였어요.",
 	},
 };
@@ -57,7 +50,7 @@ export const Thread: Story = {
 	name: "대화 칸",
 	decorators: [
 		(Story) => (
-			<div className="flex h-120 w-96 flex-col overflow-hidden rounded-2xl border border-border bg-surface-1">
+			<div className="flex h-120 w-96 flex-col overflow-hidden rounded-block bg-frame">
 				<Story />
 			</div>
 		),
@@ -99,4 +92,17 @@ export const Attachments: Story = {
 			<ChatAttachment title="outline.txt" description="보내면 올라가요" state="idle" />
 		</div>
 	),
+};
+
+const onCancel = fn();
+
+export const Queued: Story = {
+	name: "일하는 중에 보낸 글",
+	render: () => <ChatQueued onCancel={onCancel}>말투는 그대로 둬.</ChatQueued>,
+	play: async ({ canvas, userEvent }) => {
+		onCancel.mockClear();
+		await expect(canvas.getByText("대기 중")).toBeVisible();
+		await userEvent.click(canvas.getByRole("button", { name: "보내지 않기" }));
+		await expect(onCancel).toHaveBeenCalledOnce();
+	},
 };

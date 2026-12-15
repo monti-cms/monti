@@ -19,7 +19,7 @@ import {
 
 function RootLayout() {
 	return (
-		<div className="flex h-screen bg-surface-0 font-sans text-ink">
+		<div className="flex h-screen bg-frame font-sans text-ink">
 			<div className="flex min-w-0 flex-1 flex-col overflow-hidden">
 				<Outlet />
 			</div>
@@ -79,7 +79,6 @@ function CollectionListRoute() {
 				q={search.q}
 				page={search.page}
 				locale={search.locale}
-				sidebarToggle={frame.sidebarToggle}
 				aiLauncher={frame.aiLauncher}
 				sidePanel={
 					isFieldOnly && search.entry ? (
@@ -175,7 +174,6 @@ function EntryEditorRoute() {
 				locale={search.locale}
 				template={search.template}
 				folder={search.folder}
-				sidebarToggle={frame.sidebarToggle}
 				aiLauncher={frame.aiLauncher}
 				onDirtyChange={navGuard.onDirtyChange}
 				onAllowNavigation={navGuard.onAllowNavigation}
@@ -209,7 +207,6 @@ function MediaLibraryRoute() {
 		<MediaPage
 			folder={search.folder}
 			file={search.file}
-			sidebarToggle={frame.sidebarToggle}
 			aiLauncher={frame.aiLauncher}
 			onSearchChange={(next, options) => navigate({ search: next, replace: options?.replace })}
 			onOpenEntry={({ collection, id, locale }) =>
@@ -230,6 +227,12 @@ const trash = createRoute({
 	getParentRoute: () => frame,
 	path: "trash",
 	component: () => <PagePlaceholder title="휴지통" />,
+});
+
+const agent = createRoute({
+	getParentRoute: () => frame,
+	path: "agent",
+	component: () => <PagePlaceholder title="에이전트" />,
 });
 
 const settingsIndex = createRoute({
@@ -281,6 +284,7 @@ const routeTree = root.addChildren([
 		collectionRoute,
 		entry,
 		media,
+		agent,
 		trash,
 		settingsIndex,
 		settings,

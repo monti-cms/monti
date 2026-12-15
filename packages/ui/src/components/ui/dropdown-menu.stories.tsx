@@ -3,7 +3,7 @@ import { Check } from "lucide-react";
 import { expect, screen, waitFor } from "storybook/test";
 import { Icon } from "../../primitives/icon.tsx";
 import { Button } from "./button.tsx";
-import { Menu, MenuItem, MenuSeparator } from "./dropdown-menu.tsx";
+import { Menu, MenuItem, MenuSeparator, Submenu } from "./dropdown-menu.tsx";
 
 const meta = {
 	title: "Components/DropdownMenu",
@@ -30,5 +30,30 @@ export const Default: Story = {
 	play: async ({ canvas, userEvent }) => {
 		await userEvent.click(canvas.getByRole("button", { name: "정렬" }));
 		await waitFor(() => expect(screen.getByRole("menuitem", { name: "가나다 역순" })).toBeVisible());
+	},
+};
+
+export const WithSubmenu: Story = {
+	name: "하위 메뉴",
+	args: {
+		trigger: <Button>모델</Button>,
+		children: (
+			<>
+				<MenuItem trail={<Icon icon={Check} size="sm" />}>기본값</MenuItem>
+				<MenuSeparator />
+				<Submenu label="Anthropic">
+					<MenuItem>Sonnet 5.5</MenuItem>
+					<MenuItem>Opus 5.5</MenuItem>
+				</Submenu>
+				<Submenu label="OpenAI">
+					<MenuItem>GPT-6</MenuItem>
+				</Submenu>
+			</>
+		),
+	},
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "모델" }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "Anthropic" }));
+		await waitFor(() => expect(screen.getByRole("menuitem", { name: "Opus 5.5" })).toBeVisible());
 	},
 };

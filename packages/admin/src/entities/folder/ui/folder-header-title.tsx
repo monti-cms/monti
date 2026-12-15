@@ -43,7 +43,7 @@ export function FolderHeaderTitle({
 		return renderFolderJumpMenu(
 			<HeaderCrumbButton variant="title">
 				<span className="truncate">{rootLabel}</span>
-				<span aria-hidden="true" className="shrink-0 text-muted">
+				<span aria-hidden="true" className="shrink-0 text-ink-soft">
 					<Icon icon={ChevronDown} size="sm" />
 				</span>
 			</HeaderCrumbButton>,
@@ -58,7 +58,7 @@ export function FolderHeaderTitle({
 				</HeaderCrumbButton>
 			</span>
 			{singleParentCrumb ? (
-				<span className="inline-flex min-w-0 shrink items-center gap-0.5 text-muted">
+				<span className="inline-flex min-w-0 shrink items-center gap-0.5 text-ink-soft">
 					<Icon icon={ChevronRight} size="sm" />
 					<HeaderCrumbButton onClick={() => onSelectFolder(singleParentCrumb.id)}>
 						<span className="max-w-44 truncate" title={singleParentCrumb.name}>
@@ -68,12 +68,12 @@ export function FolderHeaderTitle({
 				</span>
 			) : null}
 			{hiddenAncestors.length > 0 ? (
-				<span className="inline-flex shrink-0 items-center gap-0.5 text-muted">
+				<span className="inline-flex shrink-0 items-center gap-0.5 text-ink-soft">
 					<Icon icon={ChevronRight} size="sm" />
 					<Menu align="start" trigger={<HeaderCrumbButton aria-label={m.list.breadcrumbMore}>…</HeaderCrumbButton>}>
 						{hiddenAncestors.map((crumb) => (
 							<MenuItem key={crumb.id} onClick={() => onSelectFolder(crumb.id)}>
-								<span className="text-muted">
+								<span className="text-ink-soft">
 									<Icon icon={FolderIcon} size="sm" />
 								</span>
 								<span className="max-w-52 truncate">{crumb.name}</span>
@@ -82,14 +82,14 @@ export function FolderHeaderTitle({
 					</Menu>
 				</span>
 			) : null}
-			<span aria-hidden="true" className="shrink-0 text-muted">
+			<span aria-hidden="true" className="shrink-0 text-ink-soft">
 				<Icon icon={ChevronRight} size="sm" />
 			</span>
 			<span className="flex min-w-0 max-w-full items-center ps-1">
 				{renderFolderJumpMenu(
 					<HeaderCrumbButton variant="title" title={lastCrumb.name}>
 						<span className="min-w-0 max-w-md truncate">{trimCrumb(lastCrumb.name)}</span>
-						<span aria-hidden="true" className="shrink-0 text-muted">
+						<span aria-hidden="true" className="shrink-0 text-ink-soft">
 							<Icon icon={ChevronDown} size="sm" />
 						</span>
 					</HeaderCrumbButton>,

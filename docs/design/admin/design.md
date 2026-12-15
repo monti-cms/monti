@@ -1,75 +1,114 @@
 # Monti 디자인 시스템 — 토큰 레퍼런스
 
-> UI 작업 전 이 문서를 먼저 읽는다. 부품 스펙은 [design-components.md](design-components.md), 원칙과 Do's/Don'ts는 [design-guidelines.md](design-guidelines.md)를 본다.
+> UI 작업 전 이 문서를 먼저 읽는다. 부품은 [design-components.md](design-components.md), 원칙과 Do/Don't는 [design-guidelines.md](design-guidelines.md)를 본다.
 
-Monti 관리자 UI는 따뜻한 회색 바탕 위에 흰 카드를 올리고, 주 동작 하나에만 주홍을 쓰는 데스크톱 우선 디자인이다. 시안은 `docs/design/admin/mockups/*-brand.html`(브랜드 시안)이고, 토큰의 단일 원본은 [theme.css](../../../packages/ui/styles/theme.css)다. 이 문서는 그 파일을 사람이 읽기 쉽게 옮긴 것이므로, 값이 다르면 `theme.css`가 맞다.
+Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)을 그림자 없이 올리는 데스크톱 우선 디자인이다. 주 버튼은 먹색(ink)이고, 빨강(brand)은 `새 글` · `발행하기`, 마스코트, AI가 고른 선택에만 쓴다. 토큰의 단일 원본은 [theme.css](../../../packages/ui/styles/theme.css)다. 이 문서는 그 파일을 사람이 읽기 쉽게 옮긴 것이므로, 값이 다르면 `theme.css`가 맞다.
 
 ---
 
 ## 토큰 3층
 
-1. **원본 단계**: 뜻이 없는 값의 줄. 색(`--monti-gray-50`), 글자 크기(`--monti-font-size-14`), 줄 높이(`--monti-font-line-20`), 모서리(`--monti-radius-10`). 부품은 이 이름을 직접 쓰지 않는다.
-2. **의미 토큰**: 쓰임새 이름(`--monti-surface-1`, `--monti-primary`, `--monti-text-body-*`, `--monti-radius-lg`). 원본 단계 이름만 가리키고, 밝게·어둡게·층(`data-monti-level`)·뒤집힌 판(`data-monti-inverse`)마다 다른 원본 칸을 고른다.
-3. **Tailwind 유틸리티**: `@theme inline`이 의미 토큰만 유틸리티로 연다(`bg-surface-1`, `text-type-body`, `rounded-lg`, `shadow-card`). Tailwind 기본 색·모서리·그림자는 꺼 두었다.
+1. **원본 색 줄**: 뜻이 없는 값의 줄(`--monti-sand-96`, `--monti-navy-26`). 부품은 이 이름을 직접 쓰지 않는다.
+2. **쓰임새 이름**: `--monti-frame`, `--monti-ink`, `--monti-line`처럼 쓰임으로 부르는 이름. 원본 색 줄만 가리키고, 밝게 · 어둡게 · 놓인 바탕(`data-monti-surface`)마다 다른 값을 고른다. 뒤집힌 판(`data-monti-inverse`)은 반대 테마의 값을 그대로 쓴다.
+3. **부품 전용 이름**: 표에만 쓰는 `row-*`(`row-stripe` · `row-hover` · `row-selected`).
 
-사이트는 `:root`나 `.dark`에서 `--monti-*`를 덮어써 색을 바꿀 수 있다(기본값은 `:where()`라 명시도 0).
+부품은 쓰임새 이름과 부품 전용 이름만 쓴다. `@theme inline`이 이 이름들을 Tailwind 유틸리티로 연다(`bg-frame`, `text-ink`, `rounded-control`, `shadow-float`, `text-type-body`). Tailwind 기본 색 · 모서리 · 그림자는 꺼 두었고, 간격 · 글자 굵기는 Tailwind 기본 단계를 쓴다.
+
+사이트는 `:root`나 `.dark`에서 `--monti-*`를 덮어써 색을 바꿀 수 있다(기본값은 `:where()`라 명시도 0). 어두운 화면은 `.dark` 또는 `[data-theme="dark"]` 아래에서 켜진다.
 
 ---
 
 ## 색
 
-### 원본 단계
+### 밝기 규칙
 
-시안에서 실제로 쓴 색을 모아 단계로 묶었다. 숫자가 클수록 어둡다. 밝게와 어둡게가 같은 줄을 나눠 쓴다.
+원본 색 줄의 번호는 밝기(OKLCH L × 100)다. 어느 줄이든 같은 번호는 같은 밝기다.
 
-- **따뜻한 회색 `gray`**: `0 #ffffff` · `25 #fbf8f7` · `50 #f6f2f1` · `75 #f3eeed` · `100 #ede8e7` · `150 #e9e4e3` · `200 #e6e0df` · `300 #c9c5c4` · `400 #bcb5b5` · `500 #958c8b` · `550 #8b8281` · `600 #695d5c` · `700 #4a4341` · `750 #413c3b` · `775 #3a3433` · `800 #35302f` · `825 #2d2727` · `850 #282322` · `900 #221e1d` · `950 #191515`
-- **분홍 회색 `rose`** (선택한 줄): `50 #fff1f1` · `100 #fbe1e0` · `800 #433736` · `850 #342a29`
-- **주홍 `red`** (브랜드, 주 동작): `300 #ff8a7f` · `400 #f53836` · `450 #d94b48` · `500 #e42226` · `550 #c93d3b` · `600 #cc1d21`
-- **벽돌색 `brick`** (위험): `50 #fdecea` · `100 #f9dcd8` · `200 #ffb4b2` · `300 #f4978c` · `600 #b42318` · `900 #4a221d` · `950 #3d1d19`
-- **초록 `green`** (발행됨): `100 #dcf3e2` · `400 #4ade80` · `700 #15803d` · `950 #153324`
-- **주황 `orange`** (바뀜): `100 #ffe8d5` · `400 #fb923c` · `500 #f97316` · `700 #c2410c` · `950 #3a2314`
-- **남색 `slate`** (마스코트 연필 끝): `900 #22232b`
+- 바탕과 상태는 흰 판(block)에서 밝기 n단계 떨어진 자리에 놓인다. 한 단계는 밝게 4, 어둡게 5(밝기 × 100)이고, 밝게는 어두워지는 쪽, 어둡게는 밝아지는 쪽으로 센다.
+- 틀(frame) 1단계 · 고른 것(selected) 틀 + 1단계 · 선(line) 2단계 · 흐린 선(line-soft) 1단계 · 표 마우스 올림(row-hover) 2단계이고, 표 줄무늬(row-stripe)는 흰 판과 밝기 2만 다르다.
+- 채운 면(fill)과 마우스 올림(hover)은 놓인 바탕 + 1단계, 채운 면에 마우스 올림(fill-hover)은 놓인 바탕 + 2단계다. 떠 있는 판(popover)은 밝게 0단계(그림자로 뜬다), 어둡게 2단계다.
+- 흐린 글자(ink-soft)는 가만히 있는 모든 바탕과 채운 면 위에서 대비 4.5 이상, 진한 선(line-strong)은 흰 판 위에서 대비 3 이상이다.
 
-### 의미 토큰
+이 규칙은 `pnpm --filter @monti-cms/ui lint:colors`(`packages/ui/scripts/check-colors.mjs`)가 검사하고, 루트 `pnpm lint`에 들어 있다. 검사가 보는 것은 바탕 · 상태가 밝기 단계에 놓이는지, 마우스 올림이 바탕과 밝기 3 이상 다른지, 흐린 글자와 진한 선의 대비다. 그리고 원본 색 줄의 번호가 밝기와 맞는지, 쓰임새 색이 원본 색 줄만 가리키는지(그림자 · 가림막 · 스크롤 막대 같은 반투명 막은 예외), 뒤집힌 판이 제 색을 따로 정하지 않는지도 본다. 색 있는 줄(빨강 · 벽돌 · 상태색)과 고른 줄(`row-selected`)이 바탕 단계에 놓이는지, 부품이 알맞은 이름을 고르는지는 검사하지 못한다.
+
+새 색이 필요하면 이 규칙으로 만든다. 그 전에 가장 가까운 기존 토큰으로 되는지 먼저 본다.
+
+### 원본 색 줄
+
+무채 계열 넷은 줄마다 색상과 채도가 고정이고, 흰색 · 검정 쪽 끝에서만 채도를 줄인다. 밝은 화면은 sand(넓은 바탕) + stone(진한 따뜻한 회색), 어두운 화면은 navy(바탕 + 본 글자) + slate(흐린 글자 · 진한 선)를 쓴다.
+
+| 줄 | 색상 · 채도 | 단계 |
+|---|---|---|
+| `sand` | 85 · 0.008 | `100` · `98` · `96` · `92` · `88` |
+| `stone` | 85 · 0.014 | `84` · `50` · `40` |
+| `navy` | 286 · 0.03 | `99` · `94` · `50` · `44` · `39` · `34` · `30` · `29` · `26` · `24` |
+| `slate` | 286 · 0.017 | `77` · `65` · `48` |
+| `red` (브랜드 · AI 글자) | 하나씩 맞춤 | `76` · `61` · `59` · `57` · `54` |
+| `brick` (위험) | 하나씩 맞춤 | `96` · `84` · `77` · `50` · `44` · `32` |
+| `green` (발행됨) | 하나씩 맞춤 | `80` · `53` |
+| `orange` (바뀜) | 하나씩 맞춤 | `76` · `70` · `55` |
+
+색 있는 줄은 하나하나 맞춘 값이라 번호만 밝기를 따른다(반올림). 어두운 화면의 위험 면과 선(`brick-32` · `brick-44`)은 남색 바탕에 어울리게 채도를 낮추고 분홍 쪽으로 조금 옮겼다.
+
+### 쓰임새 이름
 
 | 토큰 | 밝게 | 어둡게 | 쓰임 |
 |---|---|---|---|
-| `surface-0` | `gray-50` | `gray-950` | 앱 바탕(사이드바가 놓이는 면) |
-| `surface-1` | `gray-0` | `gray-900` | 본문 흰 카드 |
-| `surface-2` | `gray-0` | `gray-825` | 떠 있는 판(메뉴·팝오버·대화창) |
-| `border` | `gray-150` | `gray-775` | 카드·판 외곽선, 표 머리 밑줄 |
-| `divider` | `gray-75` | `gray-825` (L2 `gray-775`) | 표 행 사이, 메뉴 구분선 |
-| `ink` | `gray-900` | `gray-100` | 본문·제목 |
-| `label` | `gray-600` | `gray-400` | 보조 글자, 아이콘 기본 색 |
-| `muted` | `gray-550` | `gray-500` | placeholder, 날짜, 개수, 초안 점 |
-| `hover` | `gray-100` (L1·L2 `gray-25`) | `gray-900` (L1 `gray-850`, L2 `gray-800`) | 행·투명 버튼 hover |
-| `fill` | `gray-100` (L1·L2 `gray-75`) | `gray-825` (L1 `gray-800`, L2 `gray-775`) | 입력칸·보조 버튼·칩 바탕 |
-| `fill-hover` | `gray-200` (L1·L2 `gray-100`) | `gray-800` (L1 `gray-750`, L2 `gray-700`) | 위 채움의 hover |
-| `segment-active` | `gray-0` | `gray-750` (L2 `gray-700`) | 세그먼트 컨트롤의 켜진 칸 |
-| `control-ring` | `gray-300` | `gray-600` | 체크칸·라디오 테두리 |
-| `thumb` | `gray-0` | `gray-0` | 스위치 손잡이 |
-| `primary` | `red-500` | `red-550` | 주 동작 버튼, 켜진 체크칸 |
-| `primary-hover` | `red-600` | `red-450` | 주 동작 hover |
-| `on-primary` | `gray-0` | `gray-0` | 주홍 위 글자 |
-| `primary-soft` | `rose-50` | `rose-850` | 선택한 줄, 사용자 말풍선, 드롭 대상 |
-| `primary-soft-line` | `rose-100` | `rose-800` | 이어진 선택 줄 사이 선, 말풍선 테두리 |
-| `primary-soft-ink` | `red-500` | `red-300` | 옅은 주홍 바탕 위 강조 글자 |
-| `focus` | `red-500` | `red-450` | 키보드 초점 고리 |
-| `ai-text` | `red-600` | `red-300` | AI가 채운 값 |
-| `danger` | `brick-600` | `brick-300` | 위험 버튼 글자, 오류 문구 |
-| `danger-soft` | `brick-50` | `brick-950` | 위험 버튼·오류 띠·잘못된 입력칸 바탕 |
-| `danger-hover` | `brick-100` | `brick-900` | 위험 버튼 hover |
-| `status-published` / `-bg` | `green-700` / `green-100` | `green-400` / `green-950` | `발행됨` 배지 |
-| `status-changed` / `-bg` | `orange-700` / `orange-100` | `orange-400` / `orange-950` | `바뀜` 배지 |
-| `status-dot-changed` | `orange-500` | `orange-400` | 바뀜 점 |
-| `brand-eye` / `-hover` | `red-400` / `red-500` | `red-450` / `red-550` | 마스코트 몸 · 사이드바 활성 아이콘 |
-| `brand-tip` | `slate-900` | `slate-900` | 마스코트 연필 끝 |
-| `overlay` | `rgba(45,27,25,.3)` | `rgba(0,0,0,.5)` | 대화창 뒤 막 |
+| `frame` | `sand-96` | `navy-29` | 앱 틀. 사이드바와 상태 줄이 놓인다 |
+| `block` | `sand-100` | `navy-24` | 틀 위의 흰 판(본문, 글 설정 패널, 승인 상자) |
+| `popover` | `sand-100` | `navy-34` | 떠 있는 판(메뉴, 팝오버, 대화상자, 알림) |
+| `ink` | `navy-26` | `navy-94` | 본 글자 |
+| `ink-soft` | `slate-48` | `slate-77` | 흐린 글자, 아이콘 기본 색, placeholder |
+| `line` | `sand-92` | `navy-34` | 선, 표 머리 밑줄, 패널 머리 밑줄 |
+| `line-soft` | `sand-96` | `navy-29` | 메뉴 구분선, 승인 상자 안 줄 |
+| `line-strong` | `slate-65` | `slate-65` | 체크칸 · 라디오 테두리처럼 글자 아닌 것에만 |
+| `selected` | `sand-92` | `navy-34` | 고른 것(사이드바 항목, 눌린 토글, Monti 버튼이 열렸을 때) |
+| `fill` | `sand-92` | `navy-34` | 채운 면(입력칸, 보조 버튼, 칩)의 바탕. 아래 표처럼 놓인 바탕을 따른다 |
+| `hover` | `sand-92` | `navy-34` | 투명 버튼 · 줄의 마우스 올림 |
+| `fill-hover` | `sand-88` | `navy-39` | 채운 면의 마우스 올림 |
+| `row-stripe` | `sand-98` | `navy-26` | 표 짝수 줄 |
+| `row-hover` | `sand-92` | `navy-34` | 표 줄 마우스 올림 |
+| `row-selected` | `cream-96` | `indigo-37` | 표 고른 줄, 끌어 놓을 줄 |
+| `primary` | `navy-26` | `navy-94` | 주 버튼, 켜진 체크칸 · 스위치 · 라디오 |
+| `primary-hover` | `navy-30` | `navy-99` | 주 버튼 마우스 올림 |
+| `on-primary` | `sand-100` | `navy-26` | 주 버튼 위 글자 |
+| `focus` | `navy-26` | `navy-94` | 키보드 초점 고리(ink와 같은 색) |
+| `brand` | `red-59` | `red-57` | `새 글` · `발행하기` 버튼, 마스코트 몸, Monti 버튼 개수 배지, AI가 고른 체크칸 · 동그라미 · 스위치 |
+| `brand-hover` | `red-54` | `red-61` | 브랜드 버튼 마우스 올림 |
+| `on-brand` | `sand-100` | `sand-100` | 브랜드 버튼 위 글자 |
+| `brand-tip` | `navy-26` | `navy-26` | 마스코트 연필 끝 |
+| `ai-text` | `red-54` | `red-76` | AI가 채우거나 바꾼 값 |
+| `ai-soft` | `red-96` | `red-32` | 본문에 넣자고 한 AI 글의 면 |
+| `thumb` | `sand-100` | `sand-100` | 스위치 손잡이(thumb) |
+| `tonal` / `on-tonal` / `on-tonal-soft` | `stone-84` / `stone-40` / `stone-50` | `navy-50` / `navy-94` / `slate-77` | 바탕보다 한 단계 짙은 면(생각 깊이 막대의 찬 홈)과 그 위의 점 |
+| `danger` | `brick-50` | `brick-77` | 위험 버튼 글자, 오류 글자 |
+| `danger-soft` | `brick-96` | `brick-32` | 오류 상태의 면(밝게는 틀과 같은 밝기) |
+| `danger-line` | `brick-84` | `brick-44` | 오류 상태의 테두리(밝게는 흰 판에서 4단계) |
+| `status-published` | `green-53` | `green-80` | 발행됨 점(`StatusDot`), 코드 차이의 더한 줄 |
+| `status-changed` | `orange-55` | `orange-76` | 바뀜 점(`StatusDot`) |
+| `status-dot-changed` | `orange-70` | `orange-76` | 목록 시트 보기의 바뀜 작은 점 |
+| `overlay` | `rgba(34,35,43,.3)` | `rgba(0,0,0,.5)` | 대화상자 뒤 막 |
 
-### 층과 뒤집힌 판
+`--monti-scrollbar` · `--monti-scrollbar-hover`(스크롤 막대)는 유틸리티 없이 변수로만 쓴다.
 
-- **`data-monti-level="1"`**(흰 카드)과 **`"2"`**(떠 있는 판)은 안쪽 `hover`·`fill`·`fill-hover`를 바꾼다. 밝게는 흰 면 위라 한 단계 옅게, 어둡게는 바탕이 밝아지는 만큼 한 단계씩 밝게. 카드나 판을 새로 만들면 이 속성을 꼭 단다.
-- **`data-monti-inverse`**(일괄 작업 막대·알림·말풍선)는 판 자체를 뒤집는다. 밝게는 `gray-850` 바탕에 흰 글자, 어둡게는 `gray-25` 바탕에 짙은 글자. 안의 버튼은 `ink`·`label`·`fill`·`danger`가 판에 맞게 바뀌므로 따로 색을 주지 않는다.
+### 놓인 바탕 (`data-monti-surface`)
+
+채운 면 색(`fill` · `hover` · `fill-hover`)은 놓인 바탕에서 1 · 1 · 2단계여야 하므로, 바탕을 그리는 부품은 `data-monti-surface`를 단다. 값이 없으면 틀 위 값이다.
+
+| 바탕 | 밝게 fill · hover / fill-hover | 어둡게 fill · hover / fill-hover |
+|---|---|---|
+| 틀(기본) | `sand-92` / `sand-88` | `navy-34` / `navy-39` |
+| `block` | `sand-96` / `sand-92` | `navy-29` / `navy-34` |
+| `popover` | `sand-96` / `sand-92` | `navy-39` / `navy-44` |
+| `frame` (흰 판 안에 다시 놓인 틀: Monti 창, 본문 제안 창) | `sand-92` / `sand-88` | `navy-34` / `navy-39` |
+
+### 뒤집힌 판 (`data-monti-inverse`)
+
+내 말풍선 · 일괄 작업 막대 · 툴팁은 반대 테마의 한 조각인 뒤집힌 판이다. 밝게 · 어둡게의 쓰임새 색 묶음이 반대 테마 안의 `data-monti-inverse`에도 그대로 걸리므로, 판 안의 글자 · 선 · 칸 · 마우스 올림 · 빨강 · 초점 고리가 모두 반대 테마의 값이 되고 안의 부품에 따로 색을 주지 않는다. 바탕은 반대 테마의 틀(`frame`)이다(밝게는 `navy-29` 바탕, 어둡게는 `sand-96` 바탕). 그래서 판 안의 칸과 마우스 올림은 반대 테마의 틀 위와 똑같이 선다. 그림자(`shadow-float`)와 가림막(`overlay`)만은 판이 놓인 화면의 것이라 바뀌지 않는다. 뒤집힌 판에만 따로 색을 정하는 것은 `lint:colors`가 막는다.
+
+### 오류 톤 (`tone-danger`)
+
+`tone-danger` 유틸리티는 채운 면 색(`fill` · `fill-hover`)을 `danger-soft`로, 초점 색(`focus`)을 `danger`로 바꾼다. 테두리(`border-danger-line`)와 입력칸에 바로 쓴 글자의 빨강(`text-danger`)은 부품이 단다. 입력칸 위에 따로 놓인 것(태그 칸의 태그, 버튼)은 제 면을 가진 물건이라 색을 바꾸지 않는다. 입력칸에서 쓰는 조합은 `packages/ui/src/lib/utils.ts`의 `fieldInvalid` · `fieldGroupInvalid`다.
 
 ---
 
@@ -77,75 +116,79 @@ Monti 관리자 UI는 따뜻한 회색 바탕 위에 흰 카드를 올리고, �
 
 - **Sans**: `"Monti Pretendard", "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif`
 - **Mono**: `"Monti Plex Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace`
-- 글자 크기는 4px 격자를 벗어나도 되고, **줄 높이는 모두 4px 배수**다. 모든 단계가 자간 `-0.01em`(제목은 `-0.02em`)을 갖는다.
-- 굵기는 단계에 기본값으로 들어 있고, `font-medium`·`font-semibold`·`font-bold`를 덧붙이면 그쪽이 이긴다.
+- 글자 크기는 4px 격자를 벗어나도 되고, 줄 높이는 4px 격자에 맞춘다(본문 22px만 예외).
+- 화면 전체 자간은 `-0.01em`(`--monti-tracking-snug`)이고, `title` · `prose-h1`은 `-0.02em`(`--monti-tracking-tight`)이다.
+- 굵기는 단계에 기본값으로 들어 있고, `font-medium` · `font-semibold` · `font-bold`를 덧붙이면 그쪽이 이긴다. 굵기는 400 · 500 · 600 · 700 넷뿐이다.
 
 ### 화면 단계 (`text-type-*`)
 
 | 단계 | 크기 / 줄 높이 | 굵기 | 쓰임 |
 |---|---|---|---|
-| `title` | 24 / 32 | 700 | 화면 제목(`글`, `설정`) |
-| `heading-lg` | 18 / 24 | 700 | 대화창 제목, 빈 화면 제목, 사이드바 사이트 이름 |
-| `heading` | 16 / 24 | 700 | 패널·구획 제목, 제목 옆 개수(500) |
-| `body` | 14 / 22 | 400 | 여러 줄 설명 문장 |
-| `control` | 14 / 20 | 500 | 버튼, 세그먼트 |
-| `menu` | 14 / 20 | 400 | 표 칸, 메뉴 항목, 입력칸 값 |
-| `label` | 13 / 20 | 500 | 작은 버튼, 칩, 입력칸 제목(600), 툴팁(600) |
-| `caption` | 12 / 16 | 400 | 표 머리(600), 날짜, 도움말·오류 문구 |
+| `title` | 20 / 28 | 700 | 화면 제목, 머리 브레드크럼 |
+| `heading-lg` | 16 / 24 | 700 | 사이드바 사이트 이름, 빈 화면 제목 |
+| `heading` | 14 / 20 | 700 | 패널 · 구역 · 대화상자 제목, 제목 옆 개수(500) |
+| `body` | 14 / 22 | 400 | 여러 줄 문장, 대화 글, 여러 줄 입력칸 |
+| `control` | 13 / 20 | 500 | 버튼(md), 탭, 알림 띠 |
+| `menu` | 13 / 20 | 400 | 표 셀, 메뉴 항목, 입력칸 값 |
+| `label` | 12 / 16 | 500 | 작은 버튼(sm), 칩, 입력칸 이름(600), 툴팁(600) |
+| `caption` | 12 / 16 | 400 | 표 머리(600), 개수, 도움말 · 오류 문구, 버튼(xs) |
 
-### 읽기 화면 단계 (`--monti-text-prose-*`)
+### 읽기 화면 단계
 
-| 단계 | 크기 / 줄 높이 | 굵기 |
-|---|---|---|
-| `prose-h1` | 30 / 40 | 700 |
-| `prose-h2` | 20 / 28 | 700 |
-| `prose-h3` | 18 / 28 | 700 |
-| `prose` | 16 / 28 | 400 |
-
-한 화면의 글자 크기는 6종 이하로 둔다(story 배치 검사가 막는다).
+| 단계 | 크기 / 줄 높이 | 굵기 | 유틸리티 |
+|---|---|---|---|
+| `prose-h1` | 30 / 40 | 700 | `text-type-prose-h1`(본문 제목 입력칸) |
+| `prose-h2` | 20 / 28 | 700 | 변수(`--monti-text-prose-h2-*`)만 |
+| `prose-h3` | 18 / 28 | 700 | 변수만 |
+| `prose` | 16 / 28 | 400 | 변수만 |
 
 ---
 
 ## 모서리
 
-원칙은 **안쪽 모서리 + 둘 사이 여백 = 바깥 모서리**다. 컨트롤 높이 24 · 28 · 32 · 40px에는 6 · 8 · 10 · 12px을 쓴다.
+모든 둥근 모서리는 `corner-shape: superellipse(1.6)` 곡선이다. 손으로 정한 반지름은 셋뿐이고, `control`과 `block`에는 `--monti-corner-scale`을 곱한다. 지금 배율은 `1.8`이고, `corner-shape`를 못 그리는 브라우저는 같은 비율로 줄인 `1.3`을 쓴다(곡선은 같은 반지름의 둥근 모서리보다 작아 보이기 때문이다).
 
-| 토큰 | 값 | 쓰임 |
-|---|---|---|
-| `rounded-xs` | 4px | 키캡, 아주 작은 표시 |
-| `rounded-sm` | 6px | `xs`(24px) 컨트롤, 체크칸, 세그먼트 안 칸(`sm`·`md`) |
-| `rounded-md` | 8px | `sm`(28px) 컨트롤, 상태 배지, 칩, 툴팁 |
-| `rounded-lg` | 10px | `md`(32px) 컨트롤, 메뉴 항목 |
-| `rounded-xl` | 12px | `lg`(40px) 컨트롤, 사이드바 항목, 표 선택 줄 끝 |
-| `rounded-2xl` | 16px | 메뉴·팝오버 판, 일괄 작업 막대, 알림, 알림 띠 |
-| `rounded-3xl` | 20px | 큰 패널 |
-| `rounded-4xl` | 24px | 본문 카드, 대화창 |
-| `rounded-full` | 원 | 라디오, 스위치, 점, 숫자 배지에만 |
+| 토큰 | 값 | 계산한 값(배율 1.8 / 1.3) | 쓰임 |
+|---|---|---|---|
+| `rounded-mark` | `5px` | 5px / 5px | 체크칸, 키캡, 칩 지우기 버튼, 작은 표시 |
+| `rounded-control` | `8px × 배율` | 14.4px / 10.4px | 버튼, 입력칸, 메뉴 항목, 칩, 툴팁, 사이드바 항목 |
+| `rounded-block` | `14px × 배율` | 25.2px / 18.2px | 틀 위의 흰 판, 대화상자, 글 설정 패널, 내 말풍선 |
+| `rounded-full` | `9999px`, 곡선 없이 참 원 | — | 라디오, 스위치, 점, 숫자 배지 |
 
-예: 일괄 작업 막대는 높이 44px에 안쪽 여백 6px, 안의 버튼은 32px·10px이므로 막대는 10 + 6 = 16px.
+다른 부품을 감싸는 면은 반지름을 손으로 정하지 않고 **바깥 = 안쪽 + 여백**으로 계산한다.
+
+- `rounded-around-N`: 안쪽이 `control`이고 여백이 간격 단계 N일 때의 바깥 모서리(`control + N × 4px`). 예: 메뉴 판은 안쪽 줄 + `p-1.5`라 `rounded-around-1.5`.
+- `rounded-around-N/이름`: 안쪽이 그 이름의 모서리일 때. 예: 흰 판을 `p-2`로 감싸면 `rounded-around-2/block`.
+- `rounded-around-N/수`: 안쪽이 지름 `수`(간격 단계)의 동그라미일 때. 예: 지름 6.5 동그라미 버튼과 `p-1.5`면 `rounded-around-1.5/6.5`.
+- `rounded-inside-N`: 거꾸로, 바깥이 `control`로 남아야 하는 부품의 안쪽 모서리(`max(0, control − N × 4px)`). 예: 세그먼트 컨트롤의 고른 항목은 `rounded-inside-0.75`.
 
 ---
 
 ## 높이와 간격
 
-- **컨트롤 높이 4단계**(버튼·입력칸·선택칸 공통): `xs 24` · `sm 28` · `md 32`(기본) · `lg 40`(화면 머리 도구, 주 동작).
-- **간격**: 따로 토큰을 두지 않고 Tailwind 기본 단계(1 = 4px)를 쓴다. **화면 배치는 4px 배수**, **부품 안쪽은 2px 배수와 3px 이하**까지 허용한다. story 배치 검사가 같은 규칙으로 검사한다.
-- **테두리 굵기**: 체크칸·라디오만 `--monti-stroke-control`(1.5px), 나머지는 1px.
+- **컨트롤 높이 3단계**(버튼 · 입력칸 · 선택칸 공통): `xs 24px`(표 줄 안 아이콘, 버튼만) · `sm 28px`(카드 · 막대 안) · `md 32px`(기본). 입력칸 · 선택칸은 `sm` · `md`만 있다.
+- **간격**: 따로 토큰을 두지 않고 Tailwind 기본 단계(1 = 4px)를 쓴다.
+  - 화면 배치는 4px 격자다.
+  - ui 부품 안(`[data-slot]` 안)은 2px 격자이고, 4px 미만의 작은 동심원 여백은 검사하지 않는다.
+  - 테두리가 있는 부품 안에서는 여백에 1px 테두리를 더한 값이 격자에 맞아도 된다. 예: 태그 칸은 테두리 1 + 여백 5 = 6px.
+  - 이 규칙은 Storybook 스토리 검사(`packages/admin/.storybook/layout-lint.ts`)가 padding과 margin으로 검사한다. `gap`은 검사하지 않는다.
+- **클릭 영역**: 누르는 것은 24px 이상이다. 그림을 키우지 말고 `after:absolute`로 누르는 자리만 넓힌다(같은 검사가 본다).
+- **테두리 굵기**: 체크칸 · 라디오만 `--monti-stroke-control`(1.5px), 나머지는 1px.
 
 ---
 
 ## 그림자
 
-| 토큰 | 밝게 | 어둡게 | 쓰임 |
-|---|---|---|---|
-| `shadow-1` | `0 1px 2px rgba(80,30,30,.06)` | 없음 | 사이드바 켜진 항목, 세그먼트 켜진 칸 |
-| `shadow-card` | `0 2px 6px …, 0 18px 40px -12px …` | 검정 계열 | 본문 카드 |
-| `shadow-2` | `0 4px 10px …, 0 24px 48px -12px …` | 검정 계열 | 메뉴·팝오버·대화창 |
-| `shadow-float` | `0 12px 32px -8px rgba(30,25,24,.4)` | `rgba(0,0,0,.6)` | 일괄 작업 막대, 알림 |
+그림자는 떠 있는 면 하나(`shadow-float`)뿐이다. 메뉴 · 팝오버 · 대화상자 · 알림 · 일괄 작업 막대 · Monti 창 · 본문 제안 창이 쓴다. 틀 위의 흰 판은 그림자 없이 선다.
+
+| 토큰 | 밝게 | 어둡게 |
+|---|---|---|
+| `shadow-float` | `0 0 0 1px rgba(34,35,43,.08), 0 1px 2px rgba(34,35,43,.04), 0 8px 16px -4px rgba(34,35,43,.07), 0 24px 48px -12px rgba(34,35,43,.12)` | `0 0 0 1px rgba(255,255,255,.09), 0 1px 2px rgba(6,7,16,.3), 0 8px 16px -4px rgba(6,7,16,.4), 0 24px 48px -12px rgba(6,7,16,.55)` |
 
 ---
 
 ## 아이콘
 
-- `lucide-react`만 쓴다(`<Icon icon={...} />`). 마스코트(`MontiLogo`·`MontiEyes`)와 AI 별(`AiMark`)만 직접 그린 SVG다.
-- 크기: `sm 14px` · `md 16px` · `lg 20px`.
+- `lucide-react`만 쓰고 `<Icon icon={...} />`로 그린다. 선 굵기는 `1.75` 하나다.
+- 크기: `sm 14px` · `md 16px`(기본) · `lg 20px`. 버튼 안 아이콘은 따로 정하지 않으면 16px이다.
+- 직접 그린 SVG는 마스코트(`MontiLogo` · `MontiEyes` · `MontiMotion`)와 상태 점(`StatusDot`), 멈추기 버튼의 네모뿐이다.

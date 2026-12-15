@@ -14,11 +14,9 @@ import {
 	LayoutGrid,
 	List,
 	PanelRight,
-	Paperclip,
 	Plus,
 	Search,
 	SlidersHorizontal,
-	SquarePen,
 	X,
 } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
@@ -52,15 +50,15 @@ import {
 	Textarea,
 } from "../foundation.ts";
 import { focusRing } from "../lib/utils.ts";
-import { DemoBulkActions, DemoConversation, DemoSidebar } from "../stories/demo.tsx";
+import { DemoBulkActions, DemoChatInput, DemoConversation, DemoSidebar } from "../stories/demo.tsx";
 import { AiChatPanel } from "./ai-chat-panel.tsx";
 import { BulkActionBar } from "./bulk-action-bar.tsx";
-import { ChatInput } from "./chat-input.tsx";
 import { EditorTopbar } from "./editor-topbar.tsx";
 import { FloatingPanel } from "./floating-panel.tsx";
 import { MontiLauncher } from "./monti-launcher.tsx";
-import { PageFooter, PageHeader, PageSection, PageShell, WorkspaceShell } from "./page-shell.tsx";
-import { SuggestedText, SuggestionCard, SuggestionDiff, SuggestionMessage } from "./suggestion.tsx";
+import { PageHeader, PageSection, PageShell, WorkspaceShell } from "./page-shell.tsx";
+import { Pager, StatusBar } from "./status-bar.tsx";
+import { SuggestedText, SuggestionCard } from "./suggestion.tsx";
 import { Tooltip } from "./tooltip.tsx";
 
 // 시안(목록 · 설정 · 편집)을 부품만으로 다시 세운 화면 미리보기. 다홍과 중립색의 실제 균형을 밝은/어두운 테마에서 본다.
@@ -272,21 +270,21 @@ function PostRow({ row, picked, onPick }: { row: Row; picked: boolean; onPick: (
 					</TableCell>
 					<TableCell grow>
 						<span className="flex min-w-0 items-center gap-2">
-							<strong className={muted ? "truncate font-normal text-label" : "truncate font-medium text-ink"}>
+							<strong className={muted ? "truncate font-normal text-ink-soft" : "truncate font-medium text-ink"}>
 								{row.title}
 							</strong>
 							{row.fallbackLocale ? (
-								<span className="shrink-0 rounded-xs bg-fill px-1.5 py-0.5 font-mono text-muted text-type-caption">
+								<span className="shrink-0 rounded-mark bg-fill px-1.5 py-0.5 font-mono text-ink-soft text-type-caption">
 									{row.fallbackLocale}
 								</span>
 							) : null}
 						</span>
 					</TableCell>
 					<TableCell>
-						<span className="text-label">{row.tags}</span>
+						<span className="text-ink-soft">{row.tags}</span>
 					</TableCell>
 					<TableCell>
-						<span className="text-muted tabular-nums">{row.date}</span>
+						<span className="text-ink-soft tabular-nums">{row.date}</span>
 					</TableCell>
 					<TableCell compact>
 						<span className={ON_ROW}>
@@ -321,46 +319,20 @@ function DemoAiPanel({ onClose }: { onClose: () => void }) {
 			onClose={onClose}
 			onExpand={() => {}}
 			thinking
-			headerActions={
-				<Button variant="quiet" size="sm" iconOnly aria-label="새 대화">
-					<Icon icon={SquarePen} />
-				</Button>
-			}
-			footer={
-				<ChatInput
-					onSubmit={() => {}}
-					streaming
-					toolbar={
-						<Button variant="quiet" size="sm" iconOnly aria-label="파일 붙이기">
-							<Icon icon={Paperclip} />
-						</Button>
-					}
-				/>
-			}
+			onHistory={() => {}}
+			onNewChat={() => {}}
+			footer={<DemoChatInput entry="API 키 넣기" streaming />}
 		>
 			<DemoConversation />
 		</AiChatPanel>
 	);
 }
 
-/** Monti AI를 여닫는 눈 알약. 곁의 주요 버튼(32px)과 짝을 맞춘다. */
+/** 상태 줄 오른쪽 끝의 Monti 버튼. */
 function Launcher({ ai, badgeCount }: { ai: { open: boolean; toggle: () => void }; badgeCount?: number }) {
 	return (
-		<Tooltip label="Monti AI · ⌘J">
-			<MontiLauncher
-				size="md"
-				state={ai.open ? "working" : "idle"}
-				badgeCount={badgeCount}
-				active={ai.open}
-				onClick={ai.toggle}
-			/>
-		</Tooltip>
+		<MontiLauncher state={ai.open ? "working" : "idle"} badgeCount={badgeCount} active={ai.open} onClick={ai.toggle} />
 	);
-}
-
-/** 머리 줄 끝, 주요 버튼과 Monti 알약 사이의 세로 선. */
-function Divider() {
-	return <span aria-hidden="true" className="h-4.5 w-px flex-none bg-border" />;
 }
 
 function useAi(start: boolean) {
@@ -374,13 +346,13 @@ function FolderSheetTile({ name, count, onOpen }: { name: string; count: number;
 		<button
 			type="button"
 			onClick={onOpen}
-			className={`group/tile flex cursor-pointer flex-col items-start gap-2 rounded-xl p-1 text-start outline-none transition-colors ${focusRing}`}
+			className={`group/tile flex cursor-pointer flex-col items-start gap-2 rounded-around-1/block p-1 text-start outline-none transition-colors ${focusRing}`}
 		>
-			<div className="flex aspect-4/3 w-full items-center justify-center rounded-xl bg-hover/60 transition-colors group-hover/tile:bg-hover">
+			<div className="flex aspect-4/3 w-full items-center justify-center rounded-block bg-hover/60 transition-colors group-hover/tile:bg-hover">
 				<svg aria-hidden="true" viewBox="0 0 88 68" className="h-16 w-20">
 					<path
 						d="M8 14C8 10.686 10.686 8 14 8H33.5C35.8 8 37.9 9.2 39.1 11.2L41.8 15.6C42.5 16.8 43.8 17.5 45.2 17.5H74C77.314 17.5 80 20.186 80 23.5V54C80 57.314 77.314 60 74 60H14C10.686 60 8 57.314 8 54V14Z"
-						className="fill-border"
+						className="fill-line"
 					/>
 					<rect
 						x="8"
@@ -394,7 +366,7 @@ function FolderSheetTile({ name, count, onOpen }: { name: string; count: number;
 			</div>
 			<div className="flex w-full min-w-0 flex-col gap-0.5 px-1">
 				<strong className="truncate font-semibold text-ink text-type-menu">{name}</strong>
-				<span className="text-muted text-type-caption tabular-nums">{count}편</span>
+				<span className="text-ink-soft text-type-caption tabular-nums">{count}편</span>
 			</div>
 		</button>
 	);
@@ -408,18 +380,21 @@ function PostSheetTile({ row, picked, onPick }: { row: Row; picked: boolean; onP
 	return (
 		<ContextMenu
 			trigger={
-				<div data-state={picked ? "selected" : undefined} className="group/tile flex flex-col gap-2 rounded-xl p-1">
-					<div className="relative flex aspect-4/3 w-full flex-col gap-2 overflow-hidden rounded-xl border border-border bg-surface-1 p-3.5 transition-all group-hover/tile:border-control-ring group-data-[state=selected]/tile:border-ink group-data-[state=selected]/tile:ring-2 group-data-[state=selected]/tile:ring-ink/15">
+				<div
+					data-state={picked ? "selected" : undefined}
+					className="group/tile flex flex-col gap-2 rounded-around-1/block p-1"
+				>
+					<div className="relative flex aspect-4/3 w-full flex-col gap-2 overflow-hidden rounded-block border border-line bg-block p-3.5 transition-all group-hover/tile:border-line-strong group-data-[state=selected]/tile:border-ink group-data-[state=selected]/tile:ring-2 group-data-[state=selected]/tile:ring-ink/15">
 						<div className="flex items-center justify-between gap-2">
 							<StatusDot status={row.status} />
 							<span className="invisible group-hover/tile:visible group-data-[state=selected]/tile:visible">
 								<Checkbox aria-label={`${row.title} 고르기`} checked={picked} onCheckedChange={onPick} />
 							</span>
 						</div>
-						<p className="m-0 line-clamp-3 text-[11px] text-label leading-relaxed">{excerpt}</p>
+						<p className="m-0 line-clamp-3 text-[11px] text-ink-soft leading-relaxed">{excerpt}</p>
 						<div className="mt-auto flex flex-wrap items-center gap-1">
 							{tags.map((tag) => (
-								<span key={tag} className="rounded-md bg-fill px-2 py-0.5 text-[10.5px] text-label leading-tight">
+								<span key={tag} className="rounded-mark bg-fill px-2 py-0.5 text-[10.5px] text-ink-soft leading-tight">
 									{tag}
 								</span>
 							))}
@@ -430,19 +405,19 @@ function PostSheetTile({ row, picked, onPick }: { row: Row; picked: boolean; onP
 							<strong
 								className={
 									muted
-										? "truncate font-medium text-label text-type-menu"
+										? "truncate font-medium text-ink-soft text-type-menu"
 										: "truncate font-semibold text-ink text-type-menu"
 								}
 							>
 								{row.title}
 							</strong>
 							{row.fallbackLocale ? (
-								<span className="shrink-0 rounded-xs bg-fill px-1 py-0.5 font-mono text-muted text-type-caption">
+								<span className="shrink-0 rounded-mark bg-fill px-1 py-0.5 font-mono text-ink-soft text-type-caption">
 									{row.fallbackLocale}
 								</span>
 							) : null}
 						</div>
-						<span className="shrink-0 text-muted text-type-caption tabular-nums">{row.date}</span>
+						<span className="shrink-0 text-ink-soft text-type-caption tabular-nums">{row.date}</span>
 					</div>
 				</div>
 			}
@@ -460,7 +435,7 @@ function PostSheetTile({ row, picked, onPick }: { row: Row; picked: boolean; onP
 const LOCALE_LABELS: Record<string, string> = { ko: "한국어", en: "English", ja: "日本語" };
 
 /** Monti 헤더 툴바 표면: Button(secondary)과 같은 평면 톤(bg-fill). */
-const PILL_SURFACE = "rounded-xl bg-fill transition-colors";
+const PILL_SURFACE = "rounded-control bg-fill transition-colors";
 
 const DEMO_FOLDERS = [
 	{ id: "news", name: "소식", parent: null, count: 4 },
@@ -498,25 +473,25 @@ function FolderBreadcrumbTitle({
 			<button
 				type="button"
 				onClick={() => onSelectFolder(null)}
-				className={`-ms-1 inline-flex cursor-pointer items-center rounded-md px-1 font-medium text-muted outline-none transition-colors hover:bg-hover hover:text-ink ${focusRing}`}
+				className={`-ms-1 inline-flex cursor-pointer items-center rounded-control px-1 font-medium text-ink-soft outline-none transition-colors hover:bg-hover hover:text-ink ${focusRing}`}
 			>
 				글
 			</button>
 			{ancestors.map((crumb) => (
 				<span key={crumb.id} className="inline-flex items-center gap-1">
-					<span aria-hidden="true" className="text-muted/60">
+					<span aria-hidden="true" className="text-ink-soft/60">
 						<Icon icon={ChevronRight} size="sm" />
 					</span>
 					<button
 						type="button"
 						onClick={() => onSelectFolder(crumb.id)}
-						className={`inline-flex cursor-pointer items-center rounded-md px-1 font-medium text-muted outline-none transition-colors hover:bg-hover hover:text-ink ${focusRing}`}
+						className={`inline-flex cursor-pointer items-center rounded-control px-1 font-medium text-ink-soft outline-none transition-colors hover:bg-hover hover:text-ink ${focusRing}`}
 					>
 						{crumb.name}
 					</button>
 				</span>
 			))}
-			<span aria-hidden="true" className="text-muted/60">
+			<span aria-hidden="true" className="text-ink-soft/60">
 				<Icon icon={ChevronRight} size="sm" />
 			</span>
 			<span className="truncate text-ink">{current.name}</span>
@@ -566,7 +541,7 @@ function ListScreen() {
 								<Menu
 									trigger={
 										<Button variant="secondary" aria-label="폴더 바로 이동">
-											<span className="text-muted">
+											<span className="text-ink-soft">
 												<Icon icon={Folder} size="sm" />
 											</span>
 											{DEMO_FOLDERS.find((folder) => folder.id === activeFolder)?.name ?? "폴더"}
@@ -614,7 +589,7 @@ function ListScreen() {
 											aria-label="목록 보기"
 											aria-pressed={view === "list"}
 											onClick={() => setView("list")}
-											className={`inline-flex h-full w-7.5 cursor-pointer items-center justify-center rounded-full text-label transition-colors hover:text-ink aria-pressed:bg-segment-active aria-pressed:text-ink ${focusRing}`}
+											className={`inline-flex h-full w-7.5 cursor-pointer items-center justify-center rounded-full text-ink-soft transition-colors hover:text-ink aria-pressed:bg-selected aria-pressed:text-ink ${focusRing}`}
 										>
 											<Icon icon={List} size="sm" />
 										</button>
@@ -625,7 +600,7 @@ function ListScreen() {
 											aria-label="시트 보기"
 											aria-pressed={view === "sheet"}
 											onClick={() => setView("sheet")}
-											className={`inline-flex h-full w-7.5 cursor-pointer items-center justify-center rounded-full text-label transition-colors hover:text-ink aria-pressed:bg-segment-active aria-pressed:text-ink ${focusRing}`}
+											className={`inline-flex h-full w-7.5 cursor-pointer items-center justify-center rounded-full text-ink-soft transition-colors hover:text-ink aria-pressed:bg-selected aria-pressed:text-ink ${focusRing}`}
 										>
 											<Icon icon={LayoutGrid} size="sm" />
 										</button>
@@ -638,7 +613,7 @@ function ListScreen() {
 								</Tooltip>
 								{searchOpen || query ? (
 									<div
-										className={`flex h-7.5 w-52 items-center gap-1.5 border border-transparent ps-3 pe-1.5 text-label focus-within:border-focus focus-within:bg-surface-1 focus-within:ring-3 focus-within:ring-focus/16 dark:focus-within:ring-focus/24 ${PILL_SURFACE}`}
+										className={`flex h-7.5 w-52 items-center gap-1.5 border border-transparent ps-3 pe-1.5 text-ink-soft focus-within:border-focus focus-within:bg-block focus-within:ring-3 focus-within:ring-focus/16 dark:focus-within:ring-focus/24 ${PILL_SURFACE}`}
 									>
 										<Icon icon={Search} size="sm" />
 										<input
@@ -659,7 +634,7 @@ function ListScreen() {
 													setSearchOpen(false);
 												}
 											}}
-											className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 font-sans text-ink text-type-menu outline-none placeholder:text-muted [&::-webkit-search-cancel-button]:appearance-none"
+											className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 font-sans text-ink text-type-menu outline-none placeholder:text-ink-soft [&::-webkit-search-cancel-button]:appearance-none"
 										/>
 										<button
 											type="button"
@@ -668,7 +643,7 @@ function ListScreen() {
 												setQuery("");
 												setSearchOpen(false);
 											}}
-											className="inline-flex size-6 flex-none cursor-pointer items-center justify-center rounded-sm text-label hover:bg-fill-hover hover:text-ink"
+											className="inline-flex size-6 flex-none cursor-pointer items-center justify-center rounded-control text-ink-soft hover:bg-fill-hover hover:text-ink"
 										>
 											<Icon icon={X} size="sm" />
 										</button>
@@ -682,21 +657,26 @@ function ListScreen() {
 								)}
 							</div>
 						}
-						trailing={<Launcher ai={ai} badgeCount={1} />}
 					/>
 				}
-				footer={
-					<PageFooter
+				statusBar={
+					<StatusBar
 						start={
-							<>
-								<span>
-									1–{visibleRows.length} / {visibleRows.length}편
-								</span>
-								<Button variant="quiet" size="sm">
-									25개씩 <Icon icon={ChevronDown} size="sm" />
-								</Button>
-							</>
+							<Pager
+								page={1}
+								totalPages={6}
+								previousLabel="이전 쪽"
+								nextLabel="다음 쪽"
+								onPageChange={() => {}}
+								pageSize={25}
+								pageSizes={[25, 50, 100]}
+								pageSizeLabel="한 쪽에 보일 수"
+								formatPageSize={(size) => `${size}개씩`}
+								onPageSizeChange={() => {}}
+							/>
 						}
+						plugins={<span>배포 완료 · 3분 전</span>}
+						assistant={<Launcher ai={ai} badgeCount={1} />}
 					/>
 				}
 				floatingBar={
@@ -771,9 +751,9 @@ function ListScreen() {
 										<button
 											type="button"
 											onClick={() => selectFolder(folder.id)}
-											className={`flex cursor-pointer items-center gap-2 rounded-sm border-0 bg-transparent p-0 font-medium text-ink outline-none ${focusRing}`}
+											className={`flex cursor-pointer items-center gap-2 rounded-mark border-0 bg-transparent p-0 font-medium text-ink outline-none ${focusRing}`}
 										>
-											<span className="text-label">
+											<span className="text-ink-soft">
 												<Icon icon={Folder} />
 											</span>
 											{folder.name}
@@ -811,14 +791,14 @@ function SettingsScreen() {
 						title="설정"
 						actions={
 							<div className="flex items-center gap-2">
-								<span className="me-1 text-muted text-type-caption">변경 사항 1</span>
+								<span className="me-1 text-ink-soft text-type-caption">변경 사항 1</span>
 								<Button variant="secondary">모두 되돌리기</Button>
 								<Button variant="primary">저장하고 적용</Button>
 							</div>
 						}
-						trailing={<Launcher ai={ai} />}
 					/>
 				}
+				statusBar={<StatusBar assistant={<Launcher ai={ai} />} />}
 				tabs={
 					<Tabs defaultValue="site">
 						<TabList>
@@ -849,7 +829,6 @@ function SettingsScreen() {
 				<PageSection title="공개 주소">
 					<Field label="주소에 언어 표시">
 						<Select
-							size="lg"
 							aria-label="주소에 언어 표시"
 							defaultValue="translated"
 							options={[
@@ -910,7 +889,7 @@ function EditorCanvas() {
 		<main className="min-w-0 flex-1 overflow-y-auto">
 			<article className="mx-auto flex max-w-170 flex-col gap-5 px-8 py-8 text-type-body leading-relaxed">
 				<h1 className="m-0 font-bold text-type-title">API 키 넣기</h1>
-				<p ref={leadRef} className="m-0 text-label">
+				<p ref={leadRef} className="m-0 text-ink-soft">
 					{resolved === "pending" ? (
 						<SuggestedText
 							number={1}
@@ -933,7 +912,6 @@ function EditorCanvas() {
 					total={1}
 					onPrevious={() => {}}
 					onNext={() => {}}
-					number={1}
 					label="요약 다듬기"
 					onReject={() => {
 						setResolved("rejected");
@@ -945,13 +923,7 @@ function EditorCanvas() {
 					}}
 					onFollowUp={() => {}}
 				>
-					<SuggestionMessage from="monti" time="방금">
-						<SuggestionDiff
-							before="관리 화면에서 API 키를 넣는 길을 차근차근 안내한다. 키는 처음 만들 때 한 번만 보인다. 잃어버리면 새로 만든다."
-							after="관리 화면에서 API 키를 넣는 길을 안내한다. 키는 처음 만들 때 한 번만 보인다."
-						/>
-						<p className="m-0">두 문장으로 줄여 핵심만 남겼어요.</p>
-					</SuggestionMessage>
+					<p className="m-0">두 문장으로 줄여 핵심만 남겼어요.</p>
 				</SuggestionCard>
 				<h2 className="m-0 text-type-heading">키 만들기</h2>
 				<p className="m-0">
@@ -963,7 +935,7 @@ function EditorCanvas() {
 				</p>
 				<h2 className="m-0 text-type-heading">사이트에 넣기</h2>
 				<p className="m-0">
-					환경 변수 이름은 <code className="rounded-xs bg-fill px-1 font-mono text-type-control">MONTI_API_KEY</code>
+					환경 변수 이름은 <code className="rounded-mark bg-fill px-1 font-mono text-type-control">MONTI_API_KEY</code>
 					이다. 배포한 뒤에는 사이트를 다시 시작해야 새 키를 읽는다.
 				</p>
 			</article>
@@ -990,7 +962,7 @@ function PanelToggle({
 				aria-label={label}
 				aria-pressed={pressed}
 				onClick={onClick}
-				className={`inline-flex size-7.5 flex-none cursor-pointer items-center justify-center rounded-md border-0 bg-fill text-label outline-none transition-colors hover:bg-fill-hover hover:text-ink aria-pressed:bg-primary-soft aria-pressed:text-primary-soft-ink [&_svg]:size-3.5 ${focusRing}`}
+				className={`inline-flex size-7.5 flex-none cursor-pointer items-center justify-center rounded-control border-0 bg-fill text-ink-soft outline-none transition-colors hover:bg-fill-hover hover:text-ink aria-pressed:bg-selected aria-pressed:text-ink [&_svg]:size-3.5 ${focusRing}`}
 			>
 				{children}
 			</button>
@@ -1003,11 +975,11 @@ function EditorScreen() {
 	const [settings, setSettings] = useState(true);
 	return (
 		<Workspace ai={ai}>
-			<div className="flex min-h-0 flex-1 flex-col gap-2 p-2">
+			<div className="flex min-h-0 flex-1 flex-col px-2 pt-2">
 				<div className="flex min-h-0 flex-1 gap-2">
 					<div
-						data-monti-level="1"
-						className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-surface-1"
+						data-monti-surface="block"
+						className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-block bg-block"
 					>
 						<EditorTopbar
 							onBack={() => {}}
@@ -1015,7 +987,7 @@ function EditorScreen() {
 							meta={<StatusDot status="changed" />}
 							actions={
 								<>
-									<span className="me-1 text-muted text-type-caption">저장됨</span>
+									<span className="me-1 text-ink-soft text-type-caption">저장됨</span>
 									<Tooltip label="미리보기">
 										<Button variant="secondary" iconOnly aria-label="미리보기">
 											<Icon icon={Eye} />
@@ -1035,8 +1007,6 @@ function EditorScreen() {
 									>
 										발행하기
 									</SplitButton>
-									<Divider />
-									<Launcher ai={ai} badgeCount={1} />
 								</>
 							}
 						/>
@@ -1046,6 +1016,7 @@ function EditorScreen() {
 					</div>
 					{settings ? <SettingsPanel onClose={() => setSettings(false)} /> : null}
 				</div>
+				<StatusBar assistant={<Launcher ai={ai} badgeCount={1} />} />
 			</div>
 		</Workspace>
 	);
@@ -1067,15 +1038,7 @@ function AgentScreen() {
 						<h2 className="m-0 mt-1 text-type-heading">무엇을 함께 작업할까요?</h2>
 					</div>
 					<div className="w-full">
-						<ChatInput
-							placeholder="Monti에게 부탁하기"
-							onSubmit={() => {}}
-							toolbar={
-								<Button variant="quiet" size="sm" iconOnly aria-label="파일 붙이기">
-									<Icon icon={Paperclip} />
-								</Button>
-							}
-						/>
+						<DemoChatInput />
 					</div>
 					<div className="flex flex-wrap items-center justify-center gap-2">
 						{AGENT_STARTERS.map((starter) => (

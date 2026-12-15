@@ -1,5 +1,6 @@
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import type { ReactElement, ReactNode } from "react";
+import { useSheetOverlay } from "../lib/sheet-overlay.tsx";
 
 // shadcn/ui(base-nova) tooltip(TooltipTrigger · TooltipContent)을 한 부품으로 묶었다.
 
@@ -10,19 +11,22 @@ export interface TooltipProps {
 	/** 말풍선이 가리킬 요소. Button 같은 요소 하나를 준다. */
 	children: ReactElement;
 	label: ReactNode;
+	/** 말풍선이 서는 쪽. 기본은 위(`top`), 접힌 사이드바처럼 화면 가장자리에 붙은 요소는 오른쪽(`right`). */
+	side?: "top" | "right";
 }
 
 /** 아이콘만 있는 버튼 같은 것에 이름을 보여 주는 짧은 말풍선. 가리키거나 키보드 초점이 닿으면 열린다. */
-export function Tooltip({ children, label }: TooltipProps) {
+export function Tooltip({ children, label, side = "top" }: TooltipProps) {
+	const sheet = useSheetOverlay();
 	return (
-		<TooltipPrimitive.Root data-slot="tooltip">
+		<TooltipPrimitive.Root data-slot="tooltip" open={sheet?.open}>
 			<TooltipPrimitive.Trigger data-slot="tooltip-trigger" render={children} />
-			<TooltipPrimitive.Portal>
-				<TooltipPrimitive.Positioner sideOffset={6} className="isolate z-50">
+			<TooltipPrimitive.Portal container={sheet?.container}>
+				<TooltipPrimitive.Positioner side={side} sideOffset={6} className="isolate z-50">
 					<TooltipPrimitive.Popup
 						data-slot="tooltip-content"
 						data-monti-inverse=""
-						className="data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=delayed-open]:fade-in-0 data-closed:fade-out-0 data-open:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-closed:zoom-out-95 data-open:zoom-in-95 z-50 inline-flex h-7 w-fit max-w-xs origin-(--transform-origin) items-center rounded-md px-2.5 font-sans font-semibold text-type-label data-[state=delayed-open]:animate-in data-closed:animate-out data-open:animate-in motion-reduce:animate-none"
+						className="data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=delayed-open]:fade-in-0 data-closed:fade-out-0 data-open:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-closed:zoom-out-95 data-open:zoom-in-95 z-50 inline-flex h-7 w-fit max-w-xs origin-(--transform-origin) items-center rounded-control px-2.5 font-sans font-semibold text-type-label data-[state=delayed-open]:animate-in data-closed:animate-out data-open:animate-in motion-reduce:animate-none"
 					>
 						{label}
 					</TooltipPrimitive.Popup>

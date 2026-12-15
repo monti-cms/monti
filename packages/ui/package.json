@@ -10,6 +10,7 @@
 		"./theme.css": "./styles/theme.css"
 	},
 	"scripts": {
+		"lint:colors": "node scripts/check-colors.mjs",
 		"lint:deps": "depcruise --config .dependency-cruiser.cjs src",
 		"lint:dup": "jscpd src",
 		"lint:unused": "knip --no-config-hints",

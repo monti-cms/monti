@@ -1,9 +1,8 @@
-import { PageShell } from "@monti-cms/ui";
+import { PageShell, StatusBar } from "@monti-cms/ui";
 import { type ReactNode, useEffect, useMemo } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { DataTableActiveFilters } from "../../../shared/ui/data-table.tsx";
-import { normalizeSearch } from "../model/query.ts";
 import {
 	hasPublishedSelection,
 	headerCheckState,
@@ -11,9 +10,9 @@ import {
 	resolveRowStatus,
 	unpublishableIds,
 } from "../model/rows.ts";
+import { ListBulkBar, ListPager } from "./list-bars.tsx";
 import { buildActiveFilterChips } from "./list-column-controls.tsx";
 import { ListDndProvider } from "./list-dnd.tsx";
-import { ListBulkBar, ListFooterBar } from "./list-footer-bar.tsx";
 import { ListHeader } from "./list-header.tsx";
 import { ListPageDialogs } from "./list-page-dialogs.tsx";
 import { ListSheetGrid } from "./list-sheet-grid.tsx";
@@ -43,7 +42,6 @@ export interface ListPageProps {
 	q?: string;
 	page?: number;
 	locale?: string;
-	sidebarToggle?: ReactNode;
 	aiLauncher?: ReactNode;
 	sidePanel?: ReactNode;
 	onSearchChange?: (next: ListSearchPatch) => void;
@@ -58,7 +56,6 @@ export function ListPage({
 	q,
 	page,
 	locale,
-	sidebarToggle,
 	aiLauncher,
 	sidePanel,
 	onSearchChange,
@@ -163,7 +160,6 @@ export function ListPage({
 
 	return (
 		<PageShell
-			bottomBar={aiLauncher}
 			header={
 				<ListHeader
 					collectionLabel={data.collectionLabel}
@@ -175,7 +171,7 @@ export function ListPage({
 					selectedLocale={data.locale}
 					view={state.view}
 					searchQuery={state.activeQ ?? ""}
-					sidebarToggle={sidebarToggle}
+					count={data.entriesReady || data.isTransitioning ? data.total : undefined}
 					onSelectFolder={state.selectFolder}
 					onSelectLocale={state.selectLocale}
 					onSelectView={state.setView}
@@ -183,22 +179,21 @@ export function ListPage({
 					onSearchSubmit={state.submitSearch}
 				/>
 			}
-			footer={
-				!data.isLoading && !data.isError && data.total > 0 ? (
-					<ListFooterBar
-						from={data.pagination.from}
-						to={data.pagination.to}
-						total={data.total}
-						page={data.pagination.page}
-						totalPages={data.pagination.totalPages}
-						pageSize={state.pageSize}
-						activeFilterCount={data.activeFilterCount}
-						hasSearch={normalizeSearch(state.activeQ) !== undefined}
-						onPageChange={state.setPage}
-						onPageSizeChange={state.setPageSize}
-						onClearAllFilters={state.clearAllFilters}
-					/>
-				) : undefined
+			statusBar={
+				<StatusBar
+					start={
+						!data.isLoading && !data.isError && data.total > 0 ? (
+							<ListPager
+								page={data.pagination.page}
+								totalPages={data.pagination.totalPages}
+								pageSize={state.pageSize}
+								onPageChange={state.setPage}
+								onPageSizeChange={state.setPageSize}
+							/>
+						) : undefined
+					}
+					assistant={aiLauncher}
+				/>
 			}
 			floatingBar={
 				effectiveSelectedIds.size > 0 ? (
@@ -238,7 +233,11 @@ export function ListPage({
 				<ListLoadError onRetry={() => data.refetchEntries()} />
 			) : isEmptyCollection ? (
 				<ListEmptyCanvas canvasActions={canvasActions}>
-					<ListEmptyCollection collectionLabel={data.collectionLabel} onCreate={() => handleCreateEntry()} />
+					<ListEmptyCollection
+						collectionLabel={data.collectionLabel}
+						templates={data.templates}
+						onCreate={handleCreateEntry}
+					/>
 				</ListEmptyCanvas>
 			) : isNoMatch && state.view === "sheet" ? (
 				<ListEmptyCanvas canvasActions={canvasActions}>

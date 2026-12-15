@@ -97,7 +97,7 @@ function MediaNameField({
 				{ext ? (
 					<span
 						data-slot="media-filename-ext"
-						className="inline-flex h-8 shrink-0 items-center rounded-lg bg-fill px-2.5 font-mono text-muted text-type-caption"
+						className="inline-flex h-8 shrink-0 items-center rounded-control bg-fill px-2.5 font-mono text-ink-soft text-type-caption"
 					>
 						{ext}
 					</span>
@@ -132,7 +132,7 @@ export function MediaDetailPanel({
 				onClose={onClose}
 			>
 				<div className="flex flex-col gap-3">
-					<p className="m-0 text-label text-type-menu">{m.media.loadErrorTitle}</p>
+					<p className="m-0 text-ink-soft text-type-menu">{m.media.loadErrorTitle}</p>
 					{onRetryDetail ? (
 						<div>
 							<Button variant="secondary" size="sm" onClick={onRetryDetail}>
@@ -149,9 +149,9 @@ export function MediaDetailPanel({
 		return (
 			<FloatingPanel width="md" title={m.list.loading} closeLabel={m.media.closeDetail} onClose={onClose}>
 				<div className="flex flex-col gap-4">
-					<div className="h-44 w-full animate-pulse rounded-xl bg-fill" />
-					<div className="h-8 w-full animate-pulse rounded-lg bg-fill" />
-					<div className="h-8 w-2/3 animate-pulse rounded-lg bg-fill" />
+					<div className="h-44 w-full animate-pulse rounded-control bg-fill" />
+					<div className="h-8 w-full animate-pulse rounded-control bg-fill" />
+					<div className="h-8 w-2/3 animate-pulse rounded-control bg-fill" />
 				</div>
 			</FloatingPanel>
 		);
@@ -207,34 +207,34 @@ export function MediaDetailPanel({
 			}
 		>
 			<div className="flex flex-col gap-5">
-				<div className="flex h-44 w-full items-center justify-center overflow-hidden rounded-xl bg-fill">
+				<div className="flex h-44 w-full items-center justify-center overflow-hidden rounded-control bg-fill">
 					{isImage ? (
 						<img src={detail.url} alt={detail.filename} className="h-full w-full object-cover" />
 					) : (
-						<div className="flex flex-col items-center gap-2 text-muted">
+						<div className="flex flex-col items-center gap-2 text-ink-soft">
 							<Icon icon={NonImageIcon} size="lg" />
 							<span className="font-mono text-type-caption">{mediaKindLabel(detail.mime_type)}</span>
 						</div>
 					)}
 				</div>
 
-				<section className="flex flex-col gap-3 border-divider border-b pb-5">
+				<section className="flex flex-col gap-3 border-line-soft border-b pb-5">
 					<MediaNameField key={detail.id} detail={detail} pending={pending} onRename={onRename} />
 				</section>
 
-				<section className="flex flex-col gap-2 border-divider border-b pb-5">
+				<section className="flex flex-col gap-2 border-line-soft border-b pb-5">
 					<h3 className="m-0 font-bold text-ink text-type-label">{m.media.infoSection}</h3>
 					<dl className="m-0 flex flex-col gap-2 text-type-menu">
 						<div className="flex items-center gap-3">
-							<dt className="w-16 shrink-0 text-label text-type-label">{m.media.type}</dt>
+							<dt className="w-16 shrink-0 text-ink-soft text-type-label">{m.media.type}</dt>
 							<dd className="m-0 min-w-0 flex-1 truncate text-ink">{mediaKindLabel(detail.mime_type)}</dd>
 						</div>
 						<div className="flex items-center gap-3">
-							<dt className="w-16 shrink-0 text-label text-type-label">{m.media.size}</dt>
+							<dt className="w-16 shrink-0 text-ink-soft text-type-label">{m.media.size}</dt>
 							<dd className="m-0 min-w-0 flex-1 truncate text-ink tabular-nums">{sizeDisplay}</dd>
 						</div>
 						<div className="flex items-center gap-3">
-							<dt className="w-16 shrink-0 text-label text-type-label">{m.media.created}</dt>
+							<dt className="w-16 shrink-0 text-ink-soft text-type-label">{m.media.created}</dt>
 							<dd className="m-0 min-w-0 flex-1 truncate text-ink tabular-nums">{m.format.date(detail.created_at)}</dd>
 						</div>
 					</dl>

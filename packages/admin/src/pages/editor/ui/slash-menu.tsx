@@ -119,16 +119,16 @@ export function SlashMenu({ items, selectedIndex, top, left, menuRef, onSelect }
 			ref={menuRef}
 			role="menu"
 			aria-label={m.editor.slash.label}
-			data-monti-level="2"
+			data-monti-surface="popover"
 			style={{ top, left }}
-			className="absolute z-30 flex max-h-80 w-52 flex-col gap-0.5 overflow-y-auto rounded-2xl border border-border bg-surface-2 p-1.5 shadow-2"
+			className="absolute z-30 flex max-h-80 w-52 flex-col gap-0.5 overflow-y-auto rounded-around-1.5 bg-popover p-1.5 shadow-float"
 			onMouseDown={(event) => event.preventDefault()}
 		>
 			{items.length === 0 ? (
-				<div className="px-2.5 py-2 text-muted text-type-label">{m.editor.slash.empty}</div>
+				<div className="px-2.5 py-2 text-ink-soft text-type-label">{m.editor.slash.empty}</div>
 			) : (
 				items.map((item, index) => (
-					<div key={item.id} className={index === selectedIndex ? "rounded-lg bg-fill" : "rounded-lg"}>
+					<div key={item.id} className={index === selectedIndex ? "rounded-control bg-fill" : "rounded-control"}>
 						<Button role="menuitem" variant="quiet" size="sm" onClick={() => onSelect(item)}>
 							<Icon icon={item.icon} size="sm" />
 							<span className="flex-1 text-left">{item.label}</span>

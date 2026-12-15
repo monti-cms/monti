@@ -4,17 +4,16 @@ import { elapsed, fileSize, MINUTE, shortDate } from "./format.ts";
 /** 관리자 화면의 말 한 벌. 한국어가 기준이고 영어(`en.ts`)는 같은 모양이다. */
 export interface Messages {
 	nav: {
-		menu: string;
-		content: string;
-		manage: string;
 		media: string;
+		agent: string;
 		trash: string;
 		tools: string;
 		settings: string;
 		openSidebar: string;
+		closeSidebar: string;
 	};
 	theme: { label: string; system: string; light: string; dark: string };
-	pages: { media: string; trash: string; settings: string; keys: string; entry: string };
+	pages: { media: string };
 	/** 값을 이 언어의 말로. */
 	format: { date: (date: Date) => string; size: (bytes: number) => string };
 	cancel: string;
@@ -35,6 +34,8 @@ export interface Messages {
 		createMenu: string;
 		/** 템플릿 메뉴 항목(`공지 틀로 시작하기`). */
 		fromTemplate: (name: string) => string;
+		/** 빈 목록의 보조 버튼: 누르면 템플릿 메뉴가 열린다. */
+		startFromTemplate: string;
 		noTemplates: string;
 		newFolder: string;
 		parentFolder: string;
@@ -66,7 +67,6 @@ export interface Messages {
 		restored: string;
 		filterAll: string;
 		filterClear: string;
-		filtersCount: (count: number) => string;
 		filterRemove: (label: string) => string;
 		statusLabels: { draft: string; changed: string; published: string; untranslated: string };
 		columns: { status: string; title: string; slug: string; locales: string; created: string; updated: string };
@@ -108,8 +108,7 @@ export interface Messages {
 		searchScopeAll: string;
 		empty: { title: string; description: string };
 		noMatch: { title: string; description: string; clear: string };
-		/** 바닥의 범위(`1–25 / 26편`). */
-		range: (from: number, to: number, total: number) => string;
+		/** 쪽당 글 수 고르기 단추의 이름. */
 		pageSize: string;
 		perPage: (size: number) => string;
 		previous: string;
@@ -178,7 +177,6 @@ export interface Messages {
 		title: string;
 		titlePlaceholder: string;
 		body: string;
-		untranslated: string;
 		translate: {
 			title: string;
 			description: string;
@@ -357,7 +355,6 @@ export interface Messages {
 		fileSection: string;
 		infoSection: string;
 		templateLabel: string;
-		range: (from: number, to: number, total: number) => string;
 		pageSize: string;
 		perPage: (size: number) => string;
 		uploadError: (filename: string) => string;
@@ -494,47 +491,6 @@ export interface Messages {
 		emptied: string;
 		blank: { title: string; description: string };
 	};
-	ai: {
-		open: string;
-		/** 알약에 얹는 말풍선(`Monti AI · ⌘J`). */
-		tooltip: string;
-		newChat: string;
-		close: string;
-		input: string;
-		placeholder: string;
-		send: string;
-		stop: string;
-		thinking: string;
-		emptyTitle: string;
-		emptyDescription: string;
-		/** 편집 화면에서 연 빈 대화의 말. */
-		entryEmptyDescription: string;
-		suggestions: readonly string[];
-		entrySuggestions: readonly string[];
-		attach: string;
-		attachImage: string;
-		attachFile: string;
-		attachEntry: string;
-		detach: string;
-		history: string;
-		historyEmpty: string;
-		copy: string;
-		copied: string;
-		regenerate: string;
-		modelSearch: string;
-		recentModels: string;
-		thinkingLevel: string;
-		thinkingLevels: { low: string; medium: string; high: string };
-		manageKeys: string;
-		noKeysTitle: string;
-		noKeysDescription: string;
-		queuedPrefix: string;
-		approvedPartial: (approved: number, total: number) => string;
-		/** 대화 속 제안 줄의 아래 줄. */
-		proposalPending: string;
-		proposalAccepted: string;
-		proposalRejected: string;
-	};
 	/** core의 실패 코드(`MontiError.code`)를 화면의 말로. 코드가 없는 실패(연결 끊김)는 `unknown`. */
 	errors: Record<ErrorCode | "unknown", string>;
 }
@@ -544,26 +500,25 @@ const agoKo = (ms: number): string => (ms < MINUTE ? "방금" : elapsed(ms, "ko"
 
 export const ko: Messages = {
 	nav: {
-		menu: "관리자 메뉴",
-		content: "콘텐츠",
-		manage: "관리",
 		media: "미디어",
+		agent: "에이전트",
 		trash: "휴지통",
 		tools: "도구",
 		settings: "설정",
 		openSidebar: "사이드바 열기 · ⌘B",
+		closeSidebar: "사이드바 접기 · ⌘B",
 	},
 	theme: { label: "화면 모드", system: "시스템", light: "밝게", dark: "어둡게" },
-	pages: { media: "미디어", trash: "휴지통", settings: "설정", keys: "API 키", entry: "글" },
+	pages: { media: "미디어" },
 	format: { date: (date) => shortDate(date, "ko"), size: (bytes) => fileSize(bytes, "ko") },
 	cancel: "취소",
 	signIn: {
 		email: "이메일",
 		password: "비밀번호",
 		submit: "로그인",
-		credentials: "이메일 또는 비밀번호가 맞지 않습니다.",
+		credentials: "이메일 또는 비밀번호가 맞지 않아요.",
 		locked: "1분 뒤에 다시 시도해 주세요.",
-		other: "로그인하지 못했습니다. 다시 시도해 주세요.",
+		other: "로그인하지 못했어요. 다시 시도해 주세요.",
 	},
 	list: {
 		count: (count) => `${count.toLocaleString("ko")}편`,
@@ -572,14 +527,15 @@ export const ko: Messages = {
 		createItem: (label) => `새 ${label}`,
 		createMenu: "더 많은 만들기 방법",
 		fromTemplate: (name) => `${name}로 시작하기`,
-		noTemplates: "템플릿이 없습니다",
+		startFromTemplate: "템플릿으로 시작하기",
+		noTemplates: "템플릿이 없어요",
 		newFolder: "새 폴더",
 		parentFolder: "상위 폴더로",
 		duplicate: "복제",
 		duplicated: "글을 복제했어요",
 		undo: "되돌리기",
 		trashPublishedTitle: "발행된 글을 휴지통으로 옮길까요?",
-		trashPublishedNote: "공개된 글이 사이트에서 내려가고 휴지통으로 옮겨집니다.",
+		trashPublishedNote: "공개된 글이 사이트에서 내려가고 휴지통으로 옮겨져요.",
 		askAi: "AI에게 요청",
 		importEntries: "가져오기",
 		importTitle: "글 가져오기",
@@ -596,14 +552,13 @@ export const ko: Messages = {
 		folderSave: "저장",
 		folderRenamed: "폴더 이름을 바꿨어요",
 		folderEmptyError: "폴더 이름을 입력해 주세요.",
-		folderConflictError: "같은 이름의 폴더가 이미 있습니다.",
+		folderConflictError: "같은 이름의 폴더가 이미 있어요.",
 		trashFolderTitle: "폴더를 휴지통으로 옮길까요?",
-		trashFolderNote: "폴더와 안의 항목이 휴지통으로 옮겨집니다.",
+		trashFolderNote: "폴더와 안의 항목이 휴지통으로 옮겨져요.",
 		folderTrashed: "폴더를 휴지통으로 옮겼어요",
 		restored: "되돌렸어요",
 		filterAll: "모두",
 		filterClear: "모두 지우기",
-		filtersCount: (count) => `필터 ${count}개`,
 		filterRemove: (label) => `${label} 필터 지우기`,
 		statusLabels: { draft: "초안", changed: "바뀜", published: "발행됨", untranslated: "미번역" },
 		columns: { status: "상태", title: "제목", slug: "주소", locales: "언어", created: "생성일", updated: "수정일" },
@@ -639,9 +594,8 @@ export const ko: Messages = {
 		sortDesc: "내림차순 정렬",
 		breadcrumbMore: "상위 폴더 보기",
 		searchScopeAll: "전체에서 검색",
-		empty: { title: "아직 글이 없습니다", description: "첫 글을 쓰면 여기에 모입니다." },
-		noMatch: { title: "맞는 글이 없습니다", description: "찾는 말이나 상태를 바꿔 보세요.", clear: "필터 지우기" },
-		range: (from, to, total) => `${from}–${to} / ${total.toLocaleString("ko")}편`,
+		empty: { title: "아직 글이 없어요", description: "첫 글을 쓰면 여기에 모여요." },
+		noMatch: { title: "맞는 글이 없어요", description: "찾는 말이나 상태를 바꿔 보세요.", clear: "필터 지우기" },
 		pageSize: "한 쪽에 보일 수",
 		perPage: (size) => `${size}개씩`,
 		previous: "이전 쪽",
@@ -672,18 +626,18 @@ export const ko: Messages = {
 		unsaved: "저장 전 변경 있음",
 		unsavedShort: "저장 안 됨",
 		leaveTitle: "저장하지 않고 나갈까요?",
-		leaveNote: "방금 고친 내용이 사라집니다.",
+		leaveNote: "방금 고친 내용이 사라져요.",
 		leaveConfirm: "나가기",
 		revertPublished: "발행본으로 되돌리기",
 		revertPublishedTitle: "초안을 발행본으로 되돌릴까요?",
-		revertPublishedNote: "발행 후 고친 초안 내용이 발행본으로 바뀝니다.",
+		revertPublishedNote: "발행 후 고친 초안 내용이 발행본으로 바뀌어요.",
 		revertedPublished: "발행본으로 초안을 되돌렸어요",
 		validationTitleRequired: "제목(이름)을 먼저 입력해 주세요.",
-		validationSlugDuplicate: "같은 주소(slug)를 쓰는 글이 이미 있습니다.",
-		validationMissing: (fields) => `발행하려면 먼저 채워야 할 항목이 있습니다: ${fields}`,
-		validationLinkInvalid: "허용되지 않는 링크 주소입니다.",
-		notFoundTitle: "글을 찾을 수 없습니다",
-		notFoundDescription: "삭제되었거나 주소가 바뀌었을 수 있습니다.",
+		validationSlugDuplicate: "같은 주소(slug)를 쓰는 글이 이미 있어요.",
+		validationMissing: (fields) => `발행하려면 먼저 채워야 할 항목이 있어요: ${fields}`,
+		validationLinkInvalid: "쓸 수 없는 주소예요.",
+		notFoundTitle: "글을 찾을 수 없어요",
+		notFoundDescription: "휴지통으로 옮겼거나 지운 글이에요.",
 		loadErrorTitle: "글을 불러오지 못했어요",
 		bodyPlaceholder: "내용을 쓰거나 / 를 입력해 블록을 넣으세요…",
 		codeLanguage: "언어",
@@ -708,10 +662,9 @@ export const ko: Messages = {
 		title: "제목",
 		titlePlaceholder: "제목 없음",
 		body: "본문",
-		untranslated: "번역 전",
 		translate: {
 			title: "아직 번역하지 않았어요",
-			description: "monti에게 초안을 맡기거나 원문을 보며 직접 번역을 시작할 수 있습니다.",
+			description: "monti에게 초안을 맡기거나 원문을 보며 직접 번역을 시작할 수 있어요.",
 			action: "번역",
 			startManual: "직접 번역 시작하기",
 			prompt: (locale) => `이 글을 ${locale}로 자연스럽게 번역해 줘`,
@@ -724,7 +677,7 @@ export const ko: Messages = {
 			bannerChangedTitle: "원문 변경",
 			bannerChangedMeta: (count) => `${count}곳`,
 			keepAll: "모두 번역 유지",
-			bannerUnpublished: "원문에 발행하지 않은 변경이 있습니다",
+			bannerUnpublished: "원문에 발행하지 않은 변경이 있어요",
 			openSource: "원문 열기",
 			inlineTranslateAll: "번역",
 			outdatedCount: (count) => `원문 바뀜 ${count}곳`,
@@ -757,9 +710,9 @@ export const ko: Messages = {
 			todosTitle: (count) => `할 일 ${count}`,
 			todoUndecided: "정하지 않은 블록",
 			todoChangedGroup: "원문 변경",
-			publishBlocked: (count) => `정하지 않은 블록 ${count}개가 남아 있어 발행할 수 없습니다.`,
+			publishBlocked: (count) => `정하지 않은 블록 ${count}개가 남아 있어 발행할 수 없어요.`,
 			trashTranslation: "이 번역 휴지통으로",
-			trashTranslationNote: "원문은 그대로 남습니다.",
+			trashTranslationNote: "원문은 그대로 남아요.",
 			trashTranslationConfirm: "이 번역을 휴지통으로 옮길까요?",
 			trashedTranslation: "번역을 휴지통으로 옮겼어요",
 			updatePrompt: (locale, text) => `원문이 바뀐 아래 문단을 ${locale}로 다시 맞춰 줘:\n"${text}"`,
@@ -783,7 +736,7 @@ export const ko: Messages = {
 		},
 		slash: {
 			label: "블록 넣기",
-			empty: "맞는 블록이 없습니다",
+			empty: "맞는 블록이 없어요",
 			items: {
 				paragraph: "본문",
 				h1: "제목 1",
@@ -811,12 +764,12 @@ export const ko: Messages = {
 			label: "더보기",
 			unpublish: "발행 취소",
 			unpublishTitle: "발행을 취소할까요?",
-			unpublishNote: "공개 중인 글이 방문자 화면에서 내려가고 초안으로 돌아갑니다.",
+			unpublishNote: "공개 중인 글이 방문자 화면에서 내려가고 초안으로 돌아가요.",
 			duplicate: "글 복제",
 			duplicated: "글을 복제했어요",
 			toTrash: "휴지통으로",
 			trashTitle: "이 글을 휴지통으로 옮길까요?",
-			trashNote: "휴지통에서 언제든 다시 되살릴 수 있습니다.",
+			trashNote: "휴지통에서 언제든 다시 되살릴 수 있어요.",
 		},
 		version: { draft: "초안", editing: "고치는 중", published: "발행본", publishedAt: (date) => `${date} 발행` },
 		panel: {
@@ -830,10 +783,10 @@ export const ko: Messages = {
 			close: "글 설정 닫기",
 			closeDetail: "상세 닫기",
 			selectPlaceholder: "선택",
-			emptyOptions: "맞는 항목이 없습니다",
+			emptyOptions: "맞는 항목이 없어요",
 			openOptions: (label) => `${label} 목록 열기`,
 			createOption: (name) => `"${name}" 새로 만들기`,
-			noMedia: "선택된 미디어가 없습니다",
+			noMedia: "선택된 미디어가 없어요",
 		},
 	},
 	media: {
@@ -847,7 +800,7 @@ export const ko: Messages = {
 		size: "크기",
 		created: "올린 날",
 		uses: "쓰는 곳",
-		noUses: "아직 쓰는 곳이 없습니다",
+		noUses: "아직 쓰는 곳이 없어요",
 		usedBy: (count) => (count === 0 ? "안 씀" : `글 ${count}`),
 		copyUrl: "주소 복사",
 		copied: "주소를 복사했어요",
@@ -867,7 +820,7 @@ export const ko: Messages = {
 		kindDocument: "문서 · 기타",
 		dropHint: "끌어다 놓아도 올라가요",
 		deleteUsedTitle: "글에서 쓰는 파일을 휴지통으로 옮길까요?",
-		deleteUsedNote: (count) => `${count}곳에서 이 파일을 쓰고 있습니다. 옮기면 본문에서 보이지 않습니다.`,
+		deleteUsedNote: (count) => `${count}곳에서 이 파일을 쓰고 있어요. 옮기면 본문에서 보이지 않아요.`,
 		usageFilter: "쓰임",
 		usageAll: "모든 쓰임",
 		usageUsed: "쓰는 중",
@@ -888,23 +841,22 @@ export const ko: Messages = {
 		fileSection: "파일",
 		infoSection: "정보",
 		templateLabel: "템플릿",
-		range: (from, to, total) => `${from}–${to} / ${total.toLocaleString("ko")}개`,
 		pageSize: "페이지당 파일 수",
 		perPage: (size) => `${size}개씩`,
-		uploadError: (filename) => `${filename} 올리기에 실패했습니다`,
+		uploadError: (filename) => `${filename} 파일을 올리지 못했어요`,
 		uploadPartialError: (succeeded, failedNames) =>
 			succeeded > 0
-				? `${succeeded}개를 올렸고 ${failedNames.join(", ")} 올리기에 실패했습니다`
-				: `${failedNames.join(", ")} 올리기에 실패했습니다`,
-		loadErrorTitle: "미디어를 불러오지 못했습니다",
+				? `${succeeded}개를 올렸고 ${failedNames.join(", ")} 파일을 올리지 못했어요`
+				: `${failedNames.join(", ")} 파일을 올리지 못했어요`,
+		loadErrorTitle: "미디어를 불러오지 못했어요",
 		bulkSelectedCount: (count) => `${count}개 선택`,
 		filesTrashed: (count) => `${count}개를 휴지통으로 옮겼어요`,
 		newFolder: "새 폴더",
 		selectAll: "모두 고르기",
 		select: (name) => `${name} 고르기`,
 		moved: "폴더를 옮겼어요",
-		empty: { title: "아직 파일이 없습니다", description: "올린 파일이 여기에 모입니다." },
-		noMatch: { title: "맞는 파일이 없습니다", description: "다른 이름이나 종류로 찾아보세요.", clear: "필터 지우기" },
+		empty: { title: "아직 파일이 없어요", description: "올린 파일이 여기에 모여요." },
+		noMatch: { title: "맞는 파일이 없어요", description: "다른 이름이나 종류로 찾아보세요.", clear: "필터 지우기" },
 	},
 	settings: {
 		tabs: { site: "사이트", languages: "언어", collections: "컬렉션", admin: "관리자" },
@@ -925,7 +877,7 @@ export const ko: Messages = {
 		},
 		review: {
 			title: "구조 변경을 적용할까요?",
-			description: "언어나 공개 주소 규칙을 바꾸면 기존 번역과 링크에 영향을 줍니다.",
+			description: "언어나 공개 주소 규칙을 바꾸면 기존 번역과 링크에 영향을 줘요.",
 			confirm: "변경 적용",
 		},
 		languages: {
@@ -960,7 +912,7 @@ export const ko: Messages = {
 			language: "화면 언어",
 			pet: "Monti 펫",
 			toolsTitle: "편집기 도구",
-			toolsDescription: "글자 서식 막대와 / 블록 메뉴의 순서와 보이기. 이 브라우저에만 적용됩니다.",
+			toolsDescription: "글자 서식 막대와 / 블록 메뉴의 순서와 보이기. 이 브라우저에만 적용돼요.",
 			formatBarTab: "서식 막대",
 			blockMenuTab: "/ 블록 메뉴",
 			resetTools: "기본값으로 되돌리기",
@@ -982,7 +934,7 @@ export const ko: Messages = {
 		updated: "키를 바꿨어요",
 		remove: "지우기",
 		removeTitle: (name) => `«${name}» 키를 지울까요?`,
-		removeNote: "이 키를 쓰던 AI 기능이 멈춥니다.",
+		removeNote: "이 키를 쓰던 AI 기능이 멈춰요.",
 		removed: "키를 지웠어요",
 		added: "키를 넣었어요",
 		form: {
@@ -996,13 +948,13 @@ export const ko: Messages = {
 			submit: "넣기",
 			required: "채워 주세요.",
 		},
-		empty: { title: "아직 API 키가 없습니다", description: "AI 서비스의 키를 넣으면 여기에 모입니다." },
+		empty: { title: "아직 API 키가 없어요", description: "AI 서비스의 키를 넣으면 여기에 모여요." },
 	},
 	tools: {
 		tabs: { keys: "API 키", templates: "템플릿", data: "데이터" },
 		data: {
 			title: "데이터 백업",
-			description: "글, 폴더, 템플릿, 설정을 JSON 백업 파일로 내려받습니다.",
+			description: "글, 폴더, 템플릿, 설정을 JSON 백업 파일로 내려받아요.",
 			includeMedia: "미디어 목록 포함",
 			exportButton: "백업 받기",
 			exported: "백업 파일을 내려받았어요",
@@ -1021,7 +973,7 @@ export const ko: Messages = {
 		remove: "지우기",
 		removeTitle: (name) => `«${name}» 템플릿을 지울까요?`,
 		removed: "템플릿을 지웠어요",
-		empty: { title: "아직 템플릿이 없습니다", description: "새 글을 시작할 본문을 모아 둡니다." },
+		empty: { title: "아직 템플릿이 없어요", description: "새 글을 시작할 본문을 모아 둬요." },
 	},
 	trash: {
 		count: (count) => `${count.toLocaleString("ko")}개`,
@@ -1040,58 +992,20 @@ export const ko: Messages = {
 		restore: "복원",
 		remove: "영구 삭제",
 		removeTitle: (count) => `${count}개를 영구 삭제할까요?`,
-		removeNote: "영구 삭제하면 복원할 수 없습니다.",
+		removeNote: "영구 삭제하면 복원할 수 없어요.",
 		emptyTitle: "휴지통을 비울까요?",
-		emptyNote: (count) => `${count.toLocaleString("ko")}개를 모두 영구 삭제합니다. 복원할 수 없습니다.`,
+		emptyNote: (count) => `${count.toLocaleString("ko")}개를 모두 영구 삭제해요. 복원할 수 없어요.`,
 		restored: (count) => `${count}개를 복원했어요`,
 		removed: (count) => `${count}개를 영구 삭제했어요`,
 		emptied: "휴지통을 비웠어요",
-		blank: { title: "휴지통이 비었습니다", description: "지운 글과 파일이 여기에 모입니다." },
-	},
-	ai: {
-		open: "Monti AI 열기",
-		tooltip: "Monti AI · ⌘J",
-		newChat: "새 대화",
-		close: "닫기",
-		input: "메시지",
-		placeholder: "monti에게 부탁하기",
-		send: "보내기",
-		stop: "멈추기",
-		thinking: "생각하는 중",
-		emptyTitle: "안녕하세요, monti예요",
-		emptyDescription: "무엇을 도와드릴까요?",
-		entryEmptyDescription: "이 글에서 무엇을 도와드릴까요?",
-		suggestions: ["초안 글 모아 보기", "태그 정리하기", "요약 없는 글 찾기"],
-		entrySuggestions: ["더 짧고 담백하게 다듬기", "제목 후보 지어 보기", "요약 써 보기", "English로 옮기기"],
-		attach: "붙이기",
-		attachImage: "사진",
-		attachFile: "파일",
-		attachEntry: "이 글 맥락 붙이기",
-		detach: "빼기",
-		history: "이전 대화",
-		historyEmpty: "저장된 이전 대화가 없습니다",
-		copy: "복사",
-		copied: "복사했어요",
-		regenerate: "다시 만들기",
-		modelSearch: "모델 찾기",
-		recentModels: "최근",
-		thinkingLevel: "생각",
-		thinkingLevels: { low: "짧게", medium: "보통", high: "깊게" },
-		manageKeys: "API 키 관리",
-		noKeysTitle: "연결된 AI 키가 없어요",
-		noKeysDescription: "도구 → API 키에서 AI 서비스 키를 넣으면 monti를 바로 쓸 수 있습니다.",
-		queuedPrefix: "끝나면 보냄",
-		approvedPartial: (approved, total) => `${total}건 중 ${approved}건 승인됨`,
-		proposalPending: "본문에 표시했어요",
-		proposalAccepted: "받았어요",
-		proposalRejected: "버렸어요",
+		blank: { title: "휴지통이 비었어요", description: "지운 글과 파일이 여기에 모여요." },
 	},
 	errors: {
-		BAD_REQUEST: "보낸 값이 맞지 않습니다.",
-		UNAUTHORIZED: "로그인이 필요합니다.",
-		FORBIDDEN: "이 일을 할 권한이 없습니다.",
-		NOT_FOUND: "찾을 수 없습니다.",
-		CONFLICT: "그사이 다른 곳에서 먼저 저장했습니다.",
-		unknown: "서버에 닿지 못했습니다. 다시 시도해 주세요.",
+		BAD_REQUEST: "보낸 값이 맞지 않아요.",
+		UNAUTHORIZED: "로그인이 필요해요.",
+		FORBIDDEN: "이 일을 할 권한이 없어요.",
+		NOT_FOUND: "찾을 수 없어요.",
+		CONFLICT: "그사이 다른 곳에서 먼저 저장했어요.",
+		unknown: "서버에 닿지 못했어요. 다시 시도해 주세요.",
 	},
 };

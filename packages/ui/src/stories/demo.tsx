@@ -6,80 +6,62 @@ import {
 	FileText,
 	Image,
 	MessageSquare,
-	Monitor,
-	Moon,
+	Plus,
 	Search,
 	SlidersHorizontal,
-	Sun,
 	Tag,
 	Trash2,
+	Wrench,
 } from "lucide-react";
-import { Button, Icon, SegmentedControl } from "../foundation.ts";
-import { focusRing } from "../lib/utils.ts";
+import { Button, Chip, Icon, MontiEyes } from "../foundation.ts";
+import { ChatInput } from "../patterns/chat-input.tsx";
+import { ChatPicker } from "../patterns/chat-picker.tsx";
 import { ChatItem, ChatMessage } from "../patterns/chat-thread.tsx";
 import { CodeBlock, CodeBlockContent } from "../patterns/code-block.tsx";
+import { ModelMenu } from "../patterns/model-menu.tsx";
 import { Sidebar, SidebarGroup, SidebarItem } from "../patterns/sidebar.tsx";
-import { ToolApprovalCard } from "../patterns/tool-approval-card.tsx";
+import { ToolApprovalCard, ToolApprovalDiff } from "../patterns/tool-approval-card.tsx";
 import {
 	Trace,
 	TraceCollapsible,
 	TraceCollapsibleContent,
 	TraceCollapsibleTrigger,
-	TraceDescription,
 	TraceIcon,
 	TraceLine,
 	TraceTitle,
 } from "../patterns/trace.tsx";
 
-const themes = [
-	{ value: "system", label: <Icon icon={Monitor} size="sm" />, ariaLabel: "시스템" },
-	{ value: "light", label: <Icon icon={Sun} size="sm" />, ariaLabel: "밝게" },
-	{ value: "dark", label: <Icon icon={Moon} size="sm" />, ariaLabel: "어둡게" },
-];
-
 type Active = "agent" | "posts" | "settings";
 
-/** 시안 사이드바의 바닥 유틸리티: 휴지통 + 왼쪽 설정(`SidebarItem`과 같은 세로선·클릭 영역) · 오른쪽 3-아이콘 테마 전환. */
+/** 시안 사이드바의 바닥 칸: 휴지통 · 설정. */
 export function DemoSidebarFooter({ active = false }: { active?: boolean } = {}) {
 	return (
-		<div className="flex flex-col gap-0.5">
-			<ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-				<SidebarItem icon={Trash2} count={3}>
-					휴지통
-				</SidebarItem>
-			</ul>
-			<div className="flex items-center gap-1.5">
-				<button
-					type="button"
-					data-active={active || undefined}
-					aria-current={active ? "page" : undefined}
-					className={`flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md px-2.5 text-start font-sans text-label text-type-menu outline-none transition-colors not-data-active:hover:bg-hover not-data-active:hover:text-ink data-active:bg-primary-soft data-active:font-semibold data-active:text-primary-soft-ink ${focusRing}`}
-				>
-					<Icon icon={SlidersHorizontal} />
-					<span className="truncate">설정</span>
-				</button>
-				<SegmentedControl size="sm" aria-label="테마" options={themes} defaultValue="system" />
-			</div>
-		</div>
+		<SidebarGroup>
+			<SidebarItem icon={Trash2}>휴지통</SidebarItem>
+			<SidebarItem icon={SlidersHorizontal} active={active}>
+				설정
+			</SidebarItem>
+		</SidebarGroup>
 	);
 }
 
-/** 시안 사이드바의 상단 작업 묶음(글 · 태그 · 미디어 · 에이전트). */
+/** 시안 사이드바의 상단 작업 묶음(글 · 태그 · 미디어 · 에이전트 · 도구). */
 export function DemoSidebarGroups({ active }: { active: Active }) {
 	return (
 		<SidebarGroup>
-			<SidebarItem icon={FileText} count={26} active={active === "posts"}>
+			<SidebarItem icon={FileText} count={148} active={active === "posts"}>
 				글
 			</SidebarItem>
-			<SidebarItem icon={Tag} count={8}>
+			<SidebarItem icon={Tag} count={12}>
 				태그
 			</SidebarItem>
-			<SidebarItem icon={Image} count={11}>
+			<SidebarItem icon={Image} count={48}>
 				미디어
 			</SidebarItem>
 			<SidebarItem icon={MessageSquare} active={active === "agent"}>
 				에이전트
 			</SidebarItem>
+			<SidebarItem icon={Wrench}>도구</SidebarItem>
 		</SidebarGroup>
 	);
 }
@@ -87,7 +69,12 @@ export function DemoSidebarGroups({ active }: { active: Active }) {
 /** 시안의 사이드바 전체. */
 export function DemoSidebar({ active }: { active: Active }) {
 	return (
-		<Sidebar siteName="Monti 블로그" onToggle={() => {}} footer={<DemoSidebarFooter active={active === "settings"} />}>
+		<Sidebar
+			brand={<MontiEyes size="sm" />}
+			siteName="Monti 블로그"
+			onToggle={() => {}}
+			footer={<DemoSidebarFooter active={active === "settings"} />}
+		>
 			<DemoSidebarGroups active={active} />
 		</Sidebar>
 	);
@@ -122,48 +109,106 @@ export function DemoConversation() {
 				<ChatMessage from="user">요약을 두 문장으로 줄이고, 태그에 '보안'을 더해 줘.</ChatMessage>
 			</ChatItem>
 			<ChatItem messageId="m2">
-				<ChatMessage from="assistant">
-					<Trace>
-						<TraceLine>
-							<TraceIcon>
-								<BookOpen />
-							</TraceIcon>
-							<TraceTitle>글 'API 키 넣기' 읽음</TraceTitle>
-							<TraceDescription>1.2초</TraceDescription>
-						</TraceLine>
-						<TraceCollapsible>
-							<TraceCollapsibleTrigger>
-								<TraceLine>
-									<TraceIcon>
-										<Search />
-									</TraceIcon>
-									<TraceTitle>'보안' 태그 찾음</TraceTitle>
-									<TraceDescription>2건</TraceDescription>
-								</TraceLine>
-							</TraceCollapsibleTrigger>
-							<TraceCollapsibleContent>
-								<CodeBlock size="sm">
-									<CodeBlockContent wrap maxHeight="sm">
-										{'tags_search({ query: "보안" })\n→ 보안 (12편), 보안 점검 (3편)'}
-									</CodeBlockContent>
-								</CodeBlock>
-							</TraceCollapsibleContent>
-						</TraceCollapsible>
-					</Trace>
-					<p className="m-0">요약은 편집기 여백에 제안해 두었어요. 태그는 아래에서 승인해 주세요.</p>
-					<ToolApprovalCard
-						items={[
-							{
-								id: "t1",
-								title: "'API 키 넣기'에 태그 '보안' 더하기",
-								summary: "entries_update · 태그",
-							},
-						]}
-						onApprove={() => {}}
-						onReject={() => {}}
-					/>
+				<ChatMessage
+					from="assistant"
+					before={
+						<Trace summary="한 일 2가지 · 2초">
+							<TraceLine>
+								<TraceIcon>
+									<BookOpen />
+								</TraceIcon>
+								<TraceTitle>글 'API 키 넣기'를 읽었어요</TraceTitle>
+							</TraceLine>
+							<TraceCollapsible>
+								<TraceCollapsibleTrigger>
+									<TraceLine>
+										<TraceIcon>
+											<Search />
+										</TraceIcon>
+										<TraceTitle>'보안' 태그 2개를 찾았어요</TraceTitle>
+									</TraceLine>
+								</TraceCollapsibleTrigger>
+								<TraceCollapsibleContent>
+									<CodeBlock size="sm">
+										<CodeBlockContent wrap maxHeight="sm">
+											{'tags_search({ query: "보안" })\n→ 보안 (12편), 보안 점검 (3편)'}
+										</CodeBlockContent>
+									</CodeBlock>
+								</TraceCollapsibleContent>
+							</TraceCollapsible>
+						</Trace>
+					}
+					after={
+						<ToolApprovalCard
+							title="태그를 더할까요?"
+							target="API 키 넣기"
+							onOpen={() => {}}
+							onApprove={() => {}}
+							onReject={() => {}}
+						>
+							<ToolApprovalDiff before="리뷰, 번역" after="리뷰, 번역, 보안" />
+						</ToolApprovalCard>
+					}
+				>
+					요약은 본문에 표시해 두었어요. 태그는 승인해 주세요.
 				</ChatMessage>
 			</ChatItem>
 		</>
+	);
+}
+
+const DEMO_PROVIDERS = [
+	{
+		name: "Anthropic",
+		models: [
+			{ id: "opus-5.5", label: "Opus 5.5" },
+			{ id: "sonnet-5.5", label: "Sonnet 5.5" },
+			{ id: "haiku-5.5", label: "Haiku 5.5" },
+		],
+	},
+	{ name: "OpenAI", models: [{ id: "gpt-6", label: "GPT-6" }] },
+];
+
+const DEMO_PICKS = [
+	{ id: "e1", title: "블로그를 다시 만든 이유", kind: "entry" as const },
+	{ id: "e2", title: "각주 달기", kind: "entry" as const },
+	{ id: "m1", title: "cover.png", kind: "media" as const },
+];
+
+/** 시안 보내기 칸: `+`로 붙일 것 고르기, 모델 고르기, 열린 글이 있으면 그 글 칩. */
+export function DemoChatInput({ entry, streaming = false }: { entry?: string; streaming?: boolean }) {
+	return (
+		<ChatInput
+			onSubmit={() => {}}
+			streaming={streaming}
+			context={
+				entry ? (
+					<Chip icon={FileText} onRemove={() => {}} removeLabel={`${entry} 빼기`}>
+						{entry}
+					</Chip>
+				) : undefined
+			}
+			toolbar={
+				<ChatPicker
+					items={DEMO_PICKS}
+					onPick={() => {}}
+					onUpload={() => {}}
+					trigger={
+						<Button variant="quiet" size="sm" iconOnly aria-label="붙이기">
+							<Icon icon={Plus} />
+						</Button>
+					}
+				/>
+			}
+			model={
+				<ModelMenu
+					value="sonnet-5.5"
+					onValueChange={() => {}}
+					defaultModel={{ id: "sonnet-5.5", label: "Sonnet 5.5" }}
+					providers={DEMO_PROVIDERS}
+					thinking={{ value: 2, levels: ["가장 짧게", "짧게", "보통", "깊게", "가장 깊게"], onValueChange: () => {} }}
+				/>
+			}
+		/>
 	);
 }

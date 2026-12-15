@@ -123,10 +123,10 @@ export function ListDndProvider({
 					{activeDrag ? (
 						<div
 							data-slot="list-drag-overlay"
-							data-monti-level="2"
-							className="pointer-events-none inline-flex max-w-64 items-center gap-2 rounded-lg border border-border bg-surface-2 px-3 py-2 font-medium text-ink text-type-menu shadow-2"
+							data-monti-surface="popover"
+							className="pointer-events-none inline-flex max-w-64 items-center gap-2 rounded-control bg-popover px-3 py-2 font-medium text-ink text-type-menu shadow-float"
 						>
-							<span className="shrink-0 text-muted">
+							<span className="shrink-0 text-ink-soft">
 								<Icon icon={activeDrag.kind === "folder" ? FolderIcon : FileText} size="sm" />
 							</span>
 							<span className="truncate">{activeDrag.label}</span>

@@ -60,8 +60,8 @@
 .ma-reading blockquote {
 	margin-inline: 0;
 	padding-inline-start: 1rem;
-	border-inline-start: 2px solid var(--monti-border);
-	color: var(--monti-label);
+	border-inline-start: 2px solid var(--monti-line);
+	color: var(--monti-ink-soft);
 }
 .ma-reading :is(code, pre) {
 	font-family: var(--monti-font-mono);
@@ -70,18 +70,18 @@
 }
 .ma-reading :not(pre) > code {
 	padding: 0 0.25rem;
-	border-radius: var(--monti-radius-xs);
+	border-radius: var(--monti-corner-mark);
 	background: var(--monti-fill);
 }
 .ma-reading pre {
 	overflow-x: auto;
 	padding: 0.75rem 1rem;
-	border-radius: var(--monti-radius-lg);
+	border-radius: var(--monti-corner-block);
 	background: var(--monti-fill);
 }
 .ma-reading hr {
 	border: 0;
-	border-top: 1px solid var(--monti-divider);
+	border-top: 1px solid var(--monti-line-soft);
 	margin-block: 1.5rem;
 }
 .ma-reading figure {
@@ -91,7 +91,7 @@
 	display: block;
 	max-width: 100%;
 	height: auto;
-	border-radius: var(--monti-radius-lg);
+	border-radius: var(--monti-corner-block);
 }
 .ma-reading figure > p {
 	margin-top: 0.5rem;
@@ -101,14 +101,14 @@
 }
 .ma-reading :is(th, td) {
 	padding: 0.5rem 0.75rem;
-	border-bottom: 1px solid var(--monti-divider);
+	border-bottom: 1px solid var(--monti-line-soft);
 	text-align: start;
 }
 .ma-reading [data-monti-footnotes] {
 	margin-top: 2rem;
 	padding-top: 1rem;
-	border-top: 1px solid var(--monti-divider);
-	color: var(--monti-muted);
+	border-top: 1px solid var(--monti-line-soft);
+	color: var(--monti-ink-soft);
 	font-size: var(--monti-text-caption-size);
 	line-height: var(--monti-text-caption-line);
 }
