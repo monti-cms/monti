@@ -36,7 +36,6 @@ export const States: Story = {
 	name: "상태",
 	render: (args) => (
 		<div className="flex flex-col gap-3">
-			<SecretInput {...args} ai />
 			<SecretInput {...args} aria-invalid />
 			<SecretInput {...args} disabled />
 		</div>

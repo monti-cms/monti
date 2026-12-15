@@ -1,5 +1,7 @@
 // ui의 기초 부품. shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품(components/ui)과
 // 그 위에 지은 Monti 부품(primitives). 겉에서는 className·style을 받지 않는다: 모양은 variant·size로만 고른다.
+
+export { AiMark, type AiMarkProps } from "./components/ui/ai-mark.tsx";
 export { Button, type ButtonProps, type ButtonVariant, type ControlSize } from "./components/ui/button.tsx";
 export { Checkbox, type CheckboxProps } from "./components/ui/checkbox.tsx";
 export {
@@ -23,6 +25,7 @@ export { type FieldSize, Input, type InputProps } from "./components/ui/input.ts
 export { Kbd } from "./components/ui/kbd.tsx";
 export { MultiSelect, type MultiSelectProps } from "./components/ui/multi-select.tsx";
 export { Popover, PopoverItem, type PopoverItemProps, type PopoverProps } from "./components/ui/popover.tsx";
+export { DiffAdded, DiffRemoved, type Proposal } from "./components/ui/proposal.tsx";
 export { Radio, RadioGroup, type RadioProps } from "./components/ui/radio-group.tsx";
 export { ScrollArea, type ScrollAreaProps } from "./components/ui/scroll-area.tsx";
 export { Select, type SelectOption, type SelectProps } from "./components/ui/select.tsx";
@@ -43,7 +46,6 @@ export {
 } from "./components/ui/table.tsx";
 export { Tab, TabList, TabPanel, type TabProps, Tabs } from "./components/ui/tabs.tsx";
 export { Textarea, type TextareaProps } from "./components/ui/textarea.tsx";
-export { AiText } from "./primitives/ai.tsx";
 export {
 	type BrandSize,
 	MontiEyes,
@@ -54,6 +56,7 @@ export {
 	type MontiLogoProps,
 } from "./primitives/brand.tsx";
 export { Chip, type ChipProps } from "./primitives/chip.tsx";
+export { FileRow, type FileRowProps } from "./primitives/file-row.tsx";
 export { Icon, type IconSize } from "./primitives/icon.tsx";
 export { LocaleBadge, type LocaleBadgeProps } from "./primitives/locale-badge.tsx";
 export {

@@ -34,7 +34,6 @@ export const States: Story = {
 	render: (args) => (
 		<div className="flex flex-col gap-3">
 			<Select {...args} defaultValue={null} placeholder="고르기" />
-			<Select {...args} ai />
 			<Select {...args} invalid />
 			<Select {...args} disabled />
 		</div>

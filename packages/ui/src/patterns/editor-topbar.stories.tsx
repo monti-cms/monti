@@ -21,7 +21,7 @@ const meta = {
 				<Button variant="brand" size="sm">
 					발행하기
 				</Button>
-				<Button variant="quiet" size="sm" iconOnly aria-label="속성 패널 열기">
+				<Button variant="quiet" iconOnly aria-label="속성 패널 열기">
 					<Icon icon={PanelRight} />
 				</Button>
 			</>

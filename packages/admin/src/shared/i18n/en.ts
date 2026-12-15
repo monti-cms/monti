@@ -268,7 +268,7 @@ export const en: Messages = {
 			idle: "All clear",
 			pending: (count) => `${count} ${count === 1 ? "suggestion" : "suggestions"} left`,
 			chars: (count) => `${count.toLocaleString("en")} chars`,
-			rejectAll: "Discard all",
+			rejectAll: "Reject all",
 			acceptAll: "Accept all",
 			prevProposal: "Previous suggestion",
 			nextProposal: "Next suggestion",

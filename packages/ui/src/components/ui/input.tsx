@@ -1,7 +1,8 @@
 import { Input as InputPrimitive } from "@base-ui/react/input";
 import { cva } from "class-variance-authority";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { cn, fieldFocus, fieldInvalid } from "../../lib/utils.ts";
+import { behindDiff, DiffFrame } from "./proposal.tsx";
 
 // shadcn/ui(base-nova) input. 테두리 대신 채운 면(fill)이고, 높이·모서리는 Button과 같은 단계를 쓴다.
 
@@ -10,10 +11,10 @@ export type FieldSize = "sm" | "md";
 /** 입력칸 모양. 비밀 값 칸처럼 입력칸 묶음 안의 칸도 같은 모양에서 시작한다. */
 export const inputVariants = cva(
 	[
-		"w-full min-w-0 border border-transparent bg-fill py-1 text-type-menu text-ink transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:font-medium file:text-ink placeholder:font-normal placeholder:text-ink-soft hover:not-focus-visible:bg-fill-hover",
+		"state-layer w-full min-w-0 border border-transparent bg-fill py-1 text-type-menu text-ink outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:font-medium file:text-ink placeholder:font-normal placeholder:text-ink-soft",
 		fieldFocus,
 		fieldInvalid,
-		"disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40 data-ai:text-ai-text",
+		"disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40",
 	],
 	{
 		variants: {
@@ -29,18 +30,34 @@ export const inputVariants = cva(
 export interface InputProps extends Omit<ComponentProps<typeof InputPrimitive>, "className" | "style" | "size"> {
 	/** 컨트롤 높이 단계. Button과 같은 md(32px)가 기본이다. */
 	size?: FieldSize;
-	/** AI가 채운 값이면 값 글자가 AI 색이 된다. */
-	ai?: boolean;
+	/**
+	 * Monti의 제안: 지금 값과 다른 곳(`DiffRemoved` · `DiffAdded`). 칸의 값은 제안한 값으로 준다.
+	 * 칸에 커서가 없는 동안 값 대신 이것이 보이고, 길면 칸이 줄을 늘려 다 보이게 한다.
+	 * 커서를 놓으면 제안한 값을 바로 고칠 수 있다.
+	 */
+	diff?: ReactNode;
 }
 
-export function Input({ size = "md", ai, ...props }: InputProps) {
+export function Input({ size = "md", diff, ...props }: InputProps) {
+	const proposed = diff != null;
 	return (
-		<InputPrimitive
-			data-slot="input"
-			data-size={size}
-			data-ai={ai || undefined}
-			className={cn(inputVariants({ size }))}
-			{...props}
-		/>
+		<DiffFrame
+			className="grid"
+			diffClassName={cn(
+				"wrap-anywhere col-start-1 row-start-1 flex min-w-0 items-center border border-transparent py-1 text-ink",
+				size === "sm" ? "px-2.5 text-type-label" : "px-3 text-type-menu",
+			)}
+			diff={proposed ? <span className="min-w-0">{diff}</span> : undefined}
+		>
+			<InputPrimitive
+				data-slot="input"
+				data-size={size}
+				className={cn(
+					inputVariants({ size }),
+					proposed && [behindDiff, "col-start-1 row-start-1 h-full", size === "sm" ? "min-h-7" : "min-h-8"],
+				)}
+				{...props}
+			/>
+		</DiffFrame>
 	);
 }

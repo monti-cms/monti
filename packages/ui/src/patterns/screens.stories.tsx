@@ -19,13 +19,15 @@ import {
 	SlidersHorizontal,
 	X,
 } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 import {
 	Button,
 	Checkbox,
 	ContextMenu,
 	ContextMenuItem,
 	ContextMenuSeparator,
+	DiffAdded,
+	DiffRemoved,
 	Field,
 	Icon,
 	Input,
@@ -33,6 +35,8 @@ import {
 	MenuItem,
 	MenuSeparator,
 	MontiMotion,
+	MultiSelect,
+	type Proposal,
 	Select,
 	SplitButton,
 	StatusDot,
@@ -50,7 +54,7 @@ import {
 	Textarea,
 } from "../foundation.ts";
 import { focusRing } from "../lib/utils.ts";
-import { DemoBulkActions, DemoChatInput, DemoConversation, DemoSidebar } from "../stories/demo.tsx";
+import { DEMO_SUMMARY, DemoBulkActions, DemoChatInput, DemoConversation, DemoSidebar } from "../stories/demo.tsx";
 import { AiChatPanel } from "./ai-chat-panel.tsx";
 import { BulkActionBar } from "./bulk-action-bar.tsx";
 import { EditorTopbar } from "./editor-topbar.tsx";
@@ -348,7 +352,7 @@ function FolderSheetTile({ name, count, onOpen }: { name: string; count: number;
 			onClick={onOpen}
 			className={`group/tile flex cursor-pointer flex-col items-start gap-2 rounded-around-1/block p-1 text-start outline-none transition-colors ${focusRing}`}
 		>
-			<div className="flex aspect-4/3 w-full items-center justify-center rounded-block bg-hover/60 transition-colors group-hover/tile:bg-hover">
+			<div className="flex aspect-4/3 w-full items-center justify-center rounded-block bg-fill/60 transition-colors group-hover/tile:bg-fill">
 				<svg aria-hidden="true" viewBox="0 0 88 68" className="h-16 w-20">
 					<path
 						d="M8 14C8 10.686 10.686 8 14 8H33.5C35.8 8 37.9 9.2 39.1 11.2L41.8 15.6C42.5 16.8 43.8 17.5 45.2 17.5H74C77.314 17.5 80 20.186 80 23.5V54C80 57.314 77.314 60 74 60H14C10.686 60 8 57.314 8 54V14Z"
@@ -360,7 +364,7 @@ function FolderSheetTile({ name, count, onOpen }: { name: string; count: number;
 						width="72"
 						height="39"
 						rx="7"
-						className="fill-fill transition-colors group-hover/tile:fill-fill-hover"
+						className="fill-fill transition-colors group-hover/tile:fill-line"
 					/>
 				</svg>
 			</div>
@@ -473,7 +477,7 @@ function FolderBreadcrumbTitle({
 			<button
 				type="button"
 				onClick={() => onSelectFolder(null)}
-				className={`-ms-1 inline-flex cursor-pointer items-center rounded-control px-1 font-medium text-ink-soft outline-none transition-colors hover:bg-hover hover:text-ink ${focusRing}`}
+				className={`state-layer -ms-1 inline-flex cursor-pointer items-center rounded-control px-1 font-medium text-ink-soft outline-none hover:text-ink ${focusRing}`}
 			>
 				글
 			</button>
@@ -485,7 +489,7 @@ function FolderBreadcrumbTitle({
 					<button
 						type="button"
 						onClick={() => onSelectFolder(crumb.id)}
-						className={`inline-flex cursor-pointer items-center rounded-control px-1 font-medium text-ink-soft outline-none transition-colors hover:bg-hover hover:text-ink ${focusRing}`}
+						className={`state-layer inline-flex cursor-pointer items-center rounded-control px-1 font-medium text-ink-soft outline-none hover:text-ink ${focusRing}`}
 					>
 						{crumb.name}
 					</button>
@@ -541,9 +545,7 @@ function ListScreen() {
 								<Menu
 									trigger={
 										<Button variant="secondary" aria-label="폴더 바로 이동">
-											<span className="text-ink-soft">
-												<Icon icon={Folder} size="sm" />
-											</span>
+											<Icon icon={Folder} size="sm" soft />
 											{DEMO_FOLDERS.find((folder) => folder.id === activeFolder)?.name ?? "폴더"}
 											<Icon icon={ChevronDown} size="sm" />
 										</Button>
@@ -613,7 +615,7 @@ function ListScreen() {
 								</Tooltip>
 								{searchOpen || query ? (
 									<div
-										className={`flex h-7.5 w-52 items-center gap-1.5 border border-transparent ps-3 pe-1.5 text-ink-soft focus-within:border-focus focus-within:bg-block focus-within:ring-3 focus-within:ring-focus/16 dark:focus-within:ring-focus/24 ${PILL_SURFACE}`}
+										className={`flex h-7.5 w-52 items-center gap-1.5 border border-transparent ps-3 pe-1.5 text-ink-soft focus-within:border-focus focus-within:ring-3 focus-within:ring-focus/16 dark:focus-within:ring-focus/24 ${PILL_SURFACE}`}
 									>
 										<Icon icon={Search} size="sm" />
 										<input
@@ -643,7 +645,7 @@ function ListScreen() {
 												setQuery("");
 												setSearchOpen(false);
 											}}
-											className="inline-flex size-6 flex-none cursor-pointer items-center justify-center rounded-control text-ink-soft hover:bg-fill-hover hover:text-ink"
+											className="state-layer inline-flex size-6 flex-none cursor-pointer items-center justify-center rounded-control text-ink-soft hover:text-ink"
 										>
 											<Icon icon={X} size="sm" />
 										</button>
@@ -812,8 +814,16 @@ function SettingsScreen() {
 				}
 			>
 				<PageSection title="이름">
-					<Field label="사이트 이름">
-						<Input ai defaultValue="example.dev" />
+					<Field label="사이트 이름" proposal={DEMO_PROPOSAL}>
+						<Input
+							value="example.dev"
+							onChange={() => {}}
+							diff={
+								<>
+									<DiffRemoved>내 블로그</DiffRemoved> <DiffAdded>example.dev</DiffAdded>
+								</>
+							}
+						/>
 					</Field>
 				</PageSection>
 				<PageSection title="글 쓰는 방식">
@@ -843,21 +853,82 @@ function SettingsScreen() {
 	);
 }
 
-/** 편집 화면 오른쪽의 글 설정 패널(따로 여닫는다). AI가 채운 칸은 값 글자가 AI 색이다. */
-function SettingsPanel({ onClose }: { onClose: () => void }) {
+const DEMO_PROPOSAL: Proposal = { onReject: () => {}, onAccept: () => {} };
+const SPOTS = ["body", "summary", "tags"] as const;
+type Spot = (typeof SPOTS)[number];
+
+/** 편집 화면의 제안 셋(본문 하나, 글 설정 둘). 본문과 글 설정이 같은 제안 창 하나를 함께 쓴다. 글 설정 칸으로 가면 그 칸이 보이게 `reveal`을 부른다. */
+function useDemoProposals(reveal: () => void) {
+	const anchors: Record<Spot, RefObject<HTMLDivElement | null>> = {
+		body: useRef<HTMLDivElement>(null),
+		summary: useRef<HTMLDivElement>(null),
+		tags: useRef<HTMLDivElement>(null),
+	};
+	const [answers, setAnswers] = useState<Partial<Record<Spot, "accepted" | "rejected">>>({});
+	const [at, setAt] = useState<Spot>("body");
+	const [open, setOpen] = useState(false);
+	const left = SPOTS.filter((spot) => answers[spot] === undefined);
+	const show = (spot: Spot) => {
+		setAt(spot);
+		setOpen(true);
+		if (spot !== "body") reveal();
+	};
+	const step = (by: number) => show(left[(left.indexOf(at) + by + left.length) % left.length] ?? at);
+	const answer = (spot: Spot, value: "accepted" | "rejected") => {
+		setAnswers({ ...answers, [spot]: value });
+		const next = left[left.indexOf(spot) + 1] ?? left.find((each) => each !== spot);
+		if (!open || spot !== at) return;
+		if (next) show(next);
+		else setOpen(false);
+	};
+	const proposal = (spot: Spot): Proposal | undefined =>
+		answers[spot] === undefined
+			? {
+					onReject: () => answer(spot, "rejected"),
+					onAccept: () => answer(spot, "accepted"),
+					onOpen: () => show(spot),
+					open: open && at === spot,
+				}
+			: undefined;
+	return { anchors, answers, at, open, setOpen, left, step, answer, proposal };
+}
+type DemoProposals = ReturnType<typeof useDemoProposals>;
+
+/** 편집 화면 오른쪽의 글 설정 패널(따로 여닫는다). 제안이 걸린 칸에 비교와 `거절 | 수락`이 서고, 고리를 누르면 왼쪽에 제안 창이 뜬다. */
+function SettingsPanel({ proposals, onClose }: { proposals: DemoProposals; onClose: () => void }) {
+	const summary = proposals.proposal("summary");
+	const tags = proposals.proposal("tags");
 	return (
-		<FloatingPanel title="글 설정" width="sm" onClose={onClose}>
+		<FloatingPanel title="글 설정" onClose={onClose}>
 			<div className="flex flex-col gap-4">
 				<Field label="주소">
 					<Input defaultValue="api-key" />
 				</Field>
-				<Field label="요약">
-					<Textarea
-						ai
-						rows={3}
-						defaultValue="관리 화면에서 API 키를 넣는 길을 안내한다. 키는 처음 만들 때 한 번만 보인다."
-					/>
-				</Field>
+				<div ref={proposals.anchors.summary}>
+					<Field label="요약" proposal={summary}>
+						<Textarea
+							rows={3}
+							value={DEMO_SUMMARY.value}
+							onChange={() => {}}
+							diff={summary ? DEMO_SUMMARY.diff : undefined}
+						/>
+					</Field>
+				</div>
+				<div ref={proposals.anchors.tags}>
+					<Field label="태그" proposal={tags}>
+						<MultiSelect
+							aria-label="태그"
+							options={[
+								{ value: "review", label: "리뷰" },
+								{ value: "translate", label: "번역" },
+								{ value: "security", label: "보안" },
+							]}
+							value={["review", "translate", ...(proposals.answers.tags === "rejected" ? [] : ["security"])]}
+							added={tags ? ["security"] : []}
+							onValueChange={() => {}}
+						/>
+					</Field>
+				</div>
 				<Field label="폴더">
 					<Select
 						aria-label="폴더"
@@ -872,7 +943,7 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
 					<Input defaultValue="정유나" />
 				</Field>
 				<Field label="SEO 제목">
-					<Input ai defaultValue="Monti에서 API 키 넣는 법" />
+					<Input defaultValue="Monti에서 API 키 넣는 법" />
 				</Field>
 				<Switch label="목록에 숨기기" />
 			</div>
@@ -880,56 +951,27 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
 	);
 }
 
-/** 가운데 본문 칸: 제목, 문단들, 그리고 본문 속 AI 제안(`SuggestedText` · `SuggestionCard`). */
-function EditorCanvas() {
-	const leadRef = useRef<HTMLParagraphElement>(null);
-	const [cardOpen, setCardOpen] = useState(false);
-	const [resolved, setResolved] = useState<"pending" | "accepted" | "rejected">("pending");
+/** 가운데 본문 칸: 제목, 문단들, 그리고 본문 속 AI 제안(`SuggestedText`). */
+function EditorCanvas({ proposals }: { proposals: DemoProposals }) {
+	const body = proposals.proposal("body");
 	return (
 		<main className="min-w-0 flex-1 overflow-y-auto">
 			<article className="mx-auto flex max-w-170 flex-col gap-5 px-8 py-8 text-type-body leading-relaxed">
 				<h1 className="m-0 font-bold text-type-title">API 키 넣기</h1>
-				<p ref={leadRef} className="m-0 text-ink-soft">
-					{resolved === "pending" ? (
-						<SuggestedText
-							number={1}
-							before="관리 화면에서 API 키를 넣는 길을 차근차근 안내한다. 키는 처음 만들 때 한 번만 보인다. 잃어버리면 새로 만든다."
-							text="관리 화면에서 API 키를 넣는 길을 안내한다. 키는 처음 만들 때 한 번만 보인다."
-							active={cardOpen}
-							onOpen={() => setCardOpen(true)}
-						/>
-					) : resolved === "accepted" ? (
-						"관리 화면에서 API 키를 넣는 길을 안내한다. 키는 처음 만들 때 한 번만 보인다."
-					) : (
-						"관리 화면에서 API 키를 넣는 길을 차근차근 안내한다. 키는 처음 만들 때 한 번만 보인다. 잃어버리면 새로 만든다."
-					)}
-				</p>
-				<SuggestionCard
-					open={cardOpen && resolved === "pending"}
-					onOpenChange={setCardOpen}
-					anchor={leadRef}
-					index={1}
-					total={1}
-					onPrevious={() => {}}
-					onNext={() => {}}
-					label="요약 다듬기"
-					onReject={() => {
-						setResolved("rejected");
-						setCardOpen(false);
-					}}
-					onAccept={() => {
-						setResolved("accepted");
-						setCardOpen(false);
-					}}
-					onFollowUp={() => {}}
-				>
-					<p className="m-0">두 문장으로 줄여 핵심만 남겼어요.</p>
-				</SuggestionCard>
+				<p className="m-0 text-ink-soft">API 키를 만들고 사이트에 넣는 길을 차례로 적는다.</p>
 				<h2 className="m-0 text-type-heading">키 만들기</h2>
-				<p className="m-0">
-					설정의 관리자 탭에서 새 키를 만든다. 키 이름은 쓰는 곳을 알아볼 수 있게 짓는다. 만든 키는 이 화면을 닫으면
-					다시 볼 수 없으니, 바로 사이트의 환경 변수에 넣어 둔다.
-				</p>
+				<div ref={proposals.anchors.body}>
+					설정의 관리자 탭에서{" "}
+					{body?.onOpen ? (
+						<SuggestedText number={1} before="키를" text="새 키를" active={body.open} onOpen={body.onOpen} />
+					) : proposals.answers.body === "accepted" ? (
+						"새 키를"
+					) : (
+						"키를"
+					)}{" "}
+					만든다. 키 이름은 쓰는 곳을 알아볼 수 있게 짓는다. 만든 키는 이 화면을 닫으면 다시 볼 수 없으니, 바로 사이트의
+					환경 변수에 넣어 둔다.
+				</div>
 				<p className="m-0">
 					키는 쓰기 권한까지 가진다. 저장소에 올리지 않고, 새어 나갔다고 생각되면 곧바로 지우고 새로 만든다.
 				</p>
@@ -962,7 +1004,7 @@ function PanelToggle({
 				aria-label={label}
 				aria-pressed={pressed}
 				onClick={onClick}
-				className={`inline-flex size-7.5 flex-none cursor-pointer items-center justify-center rounded-control border-0 bg-fill text-ink-soft outline-none transition-colors hover:bg-fill-hover hover:text-ink aria-pressed:bg-selected aria-pressed:text-ink [&_svg]:size-3.5 ${focusRing}`}
+				className={`state-layer inline-flex size-7.5 flex-none cursor-pointer items-center justify-center rounded-control border-0 bg-fill text-ink-soft outline-none hover:text-ink aria-pressed:bg-selected aria-pressed:text-ink [&_svg]:size-3.5 ${focusRing}`}
 			>
 				{children}
 			</button>
@@ -973,6 +1015,10 @@ function PanelToggle({
 function EditorScreen() {
 	const ai = useAi(true);
 	const [settings, setSettings] = useState(true);
+	const proposals = useDemoProposals(() => {
+		ai.close();
+		setSettings(true);
+	});
 	return (
 		<Workspace ai={ai}>
 			<div className="flex min-h-0 flex-1 flex-col px-2 pt-2">
@@ -1011,12 +1057,25 @@ function EditorScreen() {
 							}
 						/>
 						<div className="flex min-h-0 flex-1 overflow-hidden">
-							<EditorCanvas />
+							<EditorCanvas proposals={proposals} />
 						</div>
 					</div>
-					{settings ? <SettingsPanel onClose={() => setSettings(false)} /> : null}
+					{settings ? <SettingsPanel proposals={proposals} onClose={() => setSettings(false)} /> : null}
 				</div>
-				<StatusBar assistant={<Launcher ai={ai} badgeCount={1} />} />
+				<StatusBar assistant={<Launcher ai={ai} badgeCount={proposals.left.length} />} />
+				<SuggestionCard
+					open={proposals.open && (settings || proposals.at === "body")}
+					onOpenChange={proposals.setOpen}
+					anchor={proposals.anchors[proposals.at]}
+					side={proposals.at === "body" ? "bottom" : "left"}
+					index={proposals.left.indexOf(proposals.at) + 1}
+					total={proposals.left.length}
+					onPrevious={() => proposals.step(-1)}
+					onNext={() => proposals.step(1)}
+					onReject={() => proposals.answer(proposals.at, "rejected")}
+					onAccept={() => proposals.answer(proposals.at, "accepted")}
+					onFollowUp={() => {}}
+				/>
 			</div>
 		</Workspace>
 	);

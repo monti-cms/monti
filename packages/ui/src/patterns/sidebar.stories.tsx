@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen } from "storybook/test";
+import { expect, fn, screen, waitFor } from "storybook/test";
 import { MontiEyes } from "../foundation.ts";
 import { DemoSidebarFooter, DemoSidebarGroups } from "../stories/demo.tsx";
 import { Sidebar, SidebarGroup, SidebarItem } from "./sidebar.tsx";
@@ -53,7 +53,8 @@ export const Collapsed: Story = {
 	play: async ({ args, canvas, userEvent }) => {
 		await expect(canvas.queryByText("Monti 블로그")).toBeNull();
 		await userEvent.hover(canvas.getByRole("button", { name: "태그" }));
-		await expect(await screen.findByText("12")).toBeVisible();
+		// 툴팁은 투명한 데서 서서히 나타나므로 다 보일 때까지 기다린다.
+		await waitFor(() => expect(screen.getByText("12")).toBeVisible());
 		await userEvent.click(canvas.getByRole("button", { name: "사이드바 열기" }));
 		await expect(args.onToggle).toHaveBeenCalledOnce();
 	},

@@ -23,8 +23,6 @@ export const Removable: Story = {
 	},
 };
 
-export const Ai: Story = { name: "AI가 채움", args: { children: "CMS", ai: true } };
-
 export const WithIcon: Story = {
 	name: "아이콘",
 	args: { children: "API 키 바꾸기", icon: FileText, onRemove: fn(), removeLabel: "빼기" },

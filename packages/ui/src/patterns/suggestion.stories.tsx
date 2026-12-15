@@ -1,18 +1,29 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useRef, useState } from "react";
-import { expect, fn, screen, userEvent } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
+import loop from "../assets/monti-loop.json";
+import { DiffRemoved, Field, Textarea } from "../foundation.ts";
+import { ChatItem, ChatMessage } from "./chat-thread.tsx";
 import { SuggestedText, SuggestionCard } from "./suggestion.tsx";
 
 const meta = {
 	title: "Patterns/Suggestion",
 	component: SuggestedText,
 	args: { number: 1, onOpen: fn() },
+	// 본문은 늘 흰 판 위에 선다. 넣을 글의 옅은 빨간 면을 실제로 서는 바탕에서 본다.
+	decorators: [
+		(Story) => (
+			<div data-monti-surface="block" className="rounded-block bg-block p-5">
+				<Story />
+			</div>
+		),
+	],
 } satisfies Meta<typeof SuggestedText>;
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** 본문 문단 속 제안 표시: 바꾸기(지운 글 + 넣을 글), 고쳐 쓰기(빨간 글자), 넣기(번호만). */
+/** 본문 문단 속 제안 표시: 바꾸기(지운 글 + 넣을 글), 고쳐 쓰기(빨간 글자와 옅은 빨간 면), 넣기(번호만). */
 export const InText: Story = {
 	name: "본문 속 제안 표시",
 	render: (args) => (
@@ -34,43 +45,129 @@ export const InText: Story = {
 const onFollowUp = fn();
 const onAccept = fn();
 
-function CardDemo() {
+/** 부탁을 보내면 `생각하는 중`이 서고, 잠시 뒤 답이 오며 본문의 제안이 그 자리에서 바뀐다. */
+function CardDemo({ talk = [] }: { talk?: readonly string[] }) {
 	const anchor = useRef<HTMLParagraphElement>(null);
 	const [open, setOpen] = useState(true);
+	const [asked, setAsked] = useState(talk);
+	const [busy, setBusy] = useState(false);
 	return (
 		<div className="h-60">
-			<p ref={anchor} className="m-0 max-w-160 text-ink">
-				세 번째로 블로그를 갈아엎었다. 이번이 마지막이다.
+			<p ref={anchor} className="m-0 max-w-160 text-ink text-type-body">
+				설정의 관리자 탭에서{" "}
+				<SuggestedText number={1} before="키를" text="새 키를" active={open} onOpen={() => setOpen(true)} /> 만든다.
 			</p>
 			<SuggestionCard
 				open={open}
 				onOpenChange={setOpen}
 				anchor={anchor}
 				index={1}
-				total={2}
+				total={5}
 				onPrevious={fn()}
 				onNext={fn()}
-				label="더 짧게"
 				onReject={fn()}
 				onAccept={onAccept}
-				onFollowUp={onFollowUp}
+				busy={busy}
+				onFollowUp={(text) => {
+					onFollowUp(text);
+					setAsked([...asked, text]);
+					setBusy(true);
+				}}
 			>
-				<p className="m-0">같은 말을 되풀이해요. 횟수는 앞 문장에 이미 있어서 줄였어요.</p>
+				{asked.length > 0
+					? asked.map((text, index) => (
+							<ChatItem key={text} messageId={`ask-${index}`} scrollAnchor>
+								<ChatMessage from="user">{text}</ChatMessage>
+							</ChatItem>
+						))
+					: null}
+				{talk.length > 0 && !busy ? (
+					<ChatItem messageId="answer">
+						<ChatMessage from="assistant">이미 있는 키를 고르는 일로 읽히지 않게 ‘새’를 붙였어요.</ChatMessage>
+					</ChatItem>
+				) : null}
 			</SuggestionCard>
 		</div>
 	);
 }
 
-/** 제안 표시를 누르면 문단 아래에 뜨는 창: 눈 · 하는 일 · 차례, 고친 까닭, 이어서 부탁하기 · 버리기 · 받기. */
+/** 제안을 누르면 문단 아래에 뜨는 창: 눈 · 차례 · 거절 · 수락, 이어서 부탁하기. 보내면 그 사이에 대화가 쌓인다. */
 export const Card: Story = {
 	name: "제안 창",
 	render: () => <CardDemo />,
-	play: async () => {
-		const box = await screen.findByRole("textbox", { name: "이어서 부탁하기" });
-		await userEvent.type(box, "말투는 그대로{Enter}");
-		await expect(onFollowUp).toHaveBeenCalledWith("말투는 그대로");
-		await expect(box).toHaveValue("");
-		await userEvent.click(screen.getByRole("button", { name: "받기" }));
+	play: async ({ canvas }) => {
+		// 두 번 눌러도 다음 제안까지 수락하지 않는다.
+		await userEvent.dblClick(await screen.findByRole("button", { name: "수락" }));
 		await expect(onAccept).toHaveBeenCalledOnce();
+		const box = screen.getByRole("textbox", { name: "이어서 부탁하기" });
+		await userEvent.type(box, "관리자 키라고 분명히 써 줘{Enter}");
+		await expect(onFollowUp).toHaveBeenCalledWith("관리자 키라고 분명히 써 줘");
+		await expect(box).toHaveValue("");
+		await expect(screen.getByText("생각하는 중")).toBeVisible();
+		await expect(screen.getByRole("button", { name: "수락" })).toBeDisabled();
+		// 취소선을 눌러도 다시 열린다.
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		await userEvent.click(canvas.getByText("키를"));
+		await expect(await screen.findByRole("dialog", { name: "제안 1 / 5" })).toBeInTheDocument();
+	},
+};
+
+/** 주고받은 말이 있을 때. 길어지면 대화만 스크롤되고 답하는 단추와 입력칸은 제자리에 남는다. */
+export const Talk: Story = { name: "제안 창 · 대화", render: () => <CardDemo talk={["왜 ‘새’를 붙였어?"]} /> };
+
+function SettingsDemo() {
+	const anchor = useRef<HTMLDivElement>(null);
+	const [open, setOpen] = useState(false);
+	return (
+		<div ref={anchor} className="ms-auto w-75">
+			<Field
+				label="요약"
+				proposal={{ onReject: () => undefined, onAccept: () => undefined, onOpen: () => setOpen(true), open }}
+			>
+				<Textarea
+					rows={3}
+					value="관리 화면에서 API 키를 넣는 길을 안내한다."
+					onChange={() => undefined}
+					diff={
+						<>
+							관리 화면에서 API 키를 넣는 길을 <DiffRemoved>차근차근</DiffRemoved> 안내한다.
+						</>
+					}
+				/>
+			</Field>
+			<SuggestionCard
+				open={open}
+				onOpenChange={setOpen}
+				anchor={anchor}
+				side="left"
+				index={3}
+				total={5}
+				onPrevious={() => undefined}
+				onNext={() => undefined}
+				onReject={() => undefined}
+				onAccept={() => undefined}
+				onFollowUp={() => undefined}
+			/>
+		</div>
+	);
+}
+
+/** 글 설정: 칸 이름 옆의 고리를 누르면 같은 창이 패널 왼쪽에 떠서 아래 칸들을 가리지 않는다. */
+export const Settings: Story = {
+	name: "글 설정의 제안 창",
+	render: () => <SettingsDemo />,
+	play: async ({ canvas }) => {
+		const mark = canvas.getByRole("button", { name: "요약 제안 보기" });
+		const ink = mark.querySelector("path");
+		await waitFor(() => expect(ink).toHaveAttribute("d", loop.d), { timeout: 3000 });
+		// 올리면 고리가 처음부터 다시 그어진다.
+		await userEvent.hover(mark);
+		await expect(ink).not.toHaveAttribute("d", loop.d);
+		await waitFor(() => expect(ink).toHaveAttribute("d", loop.d), { timeout: 3000 });
+		await userEvent.click(mark);
+		await expect(await screen.findByRole("dialog", { name: "제안 3 / 5" })).toBeInTheDocument();
+		await expect(mark).toHaveAttribute("aria-expanded", "true");
+		await expect(canvas.getByRole("textbox", { name: "요약" })).toHaveAccessibleDescription("Monti가 제안한 값");
 	},
 };

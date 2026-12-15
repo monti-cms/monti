@@ -35,7 +35,7 @@ export const Variants: Story = {
 				미리보기
 			</Button>
 			<Button {...args} variant="quiet">
-				버리기
+				거절
 			</Button>
 			<Button {...args} variant="danger">
 				휴지통으로
@@ -52,7 +52,7 @@ export const Sizes: Story = {
 				발행하기
 			</Button>
 			<Button {...args} variant="primary" size="sm">
-				받기
+				수락
 			</Button>
 			<Button {...args} variant="primary" size="xs">
 				추가

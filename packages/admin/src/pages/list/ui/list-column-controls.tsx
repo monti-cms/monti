@@ -199,7 +199,7 @@ export function ColumnFilterPopover({
 							const selected = fieldValues.includes(opt.value);
 							if (column.many) {
 								return (
-									<div key={opt.value} className="flex h-8.5 items-center rounded-control hover:bg-hover">
+									<div key={opt.value} className="state-layer flex h-8.5 items-center rounded-control">
 										<Checkbox
 											fullWidth
 											label={opt.label}
@@ -262,10 +262,7 @@ export function ColumnsSettingsPopover({ ordered, hidden, onToggle, onMove, onRe
 		>
 			<div className="flex flex-col gap-0.5">
 				{ordered.map((col, index) => (
-					<div
-						key={col.key}
-						className="flex h-8.5 items-center justify-between gap-1 rounded-control pe-1 hover:bg-hover"
-					>
+					<div key={col.key} className="state-layer flex h-8.5 items-center justify-between gap-1 rounded-control pe-1">
 						<Checkbox
 							fullWidth
 							label={col.label}

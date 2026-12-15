@@ -61,6 +61,12 @@ export {
 	WorkspaceShell,
 	type WorkspaceShellProps,
 } from "./patterns/page-shell.tsx";
+export {
+	type ProposalActionLabel,
+	ProposalCard,
+	type ProposalCardProps,
+	type ProposalItem,
+} from "./patterns/proposal-card.tsx";
 export { SearchInput, type SearchInputProps } from "./patterns/search-input.tsx";
 export {
 	Sidebar,
@@ -81,8 +87,6 @@ export { Toast, type ToastProps } from "./patterns/toast.tsx";
 export {
 	ToolApprovalCard,
 	type ToolApprovalCardProps,
-	ToolApprovalDiff,
-	type ToolApprovalDiffProps,
 	type ToolApprovalStatus,
 } from "./patterns/tool-approval-card.tsx";
 export { Tooltip, type TooltipProps, TooltipProvider } from "./patterns/tooltip.tsx";

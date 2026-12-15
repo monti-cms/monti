@@ -20,7 +20,6 @@ export const States: Story = {
 	name: "상태",
 	render: (args) => (
 		<div className="flex flex-col gap-3">
-			<Textarea {...args} ai />
 			<Textarea {...args} aria-invalid />
 			<Textarea {...args} disabled />
 		</div>
