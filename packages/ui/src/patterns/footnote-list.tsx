@@ -20,8 +20,12 @@ export function FootnoteList({ label = "각주", children }: FootnoteListProps) 
 }
 
 export interface FootnoteItemProps {
-	/** 본문 표시와 같은 번호. */
-	number: number;
+	/** 본문 표시와 같은 번호. 본문에서 아무도 가리키지 않는 각주는 번호가 없다. */
+	number?: number;
+	/** 번호를 눌러 본문의 표시로 간다. 주면 번호가 버튼이 되고, 읽기 전용에서도 눌린다. */
+	onNumberClick?: () => void;
+	/** 번호 버튼의 이름. */
+	numberLabel?: string;
 	/** 각주 글. 고칠 수 있는 칸은 편집기가 준다. 여러 줄이면 번호와 버튼은 첫 줄에 남는다. */
 	children: ReactNode;
 	/** 읽기 전용이면 지우기 버튼을 두지 않는다. */
@@ -34,6 +38,8 @@ export interface FootnoteItemProps {
 /** 각주 하나: 번호 · 글 · 지우기. */
 export function FootnoteItem({
 	number,
+	onNumberClick,
+	numberLabel = `각주 ${number}의 본문 자리로`,
 	children,
 	readOnly = false,
 	onRemove,
@@ -41,13 +47,27 @@ export function FootnoteItem({
 }: FootnoteItemProps) {
 	return (
 		<li data-slot="footnote-item" className="flex items-start gap-1 text-type-body">
-			<span
-				data-slot="footnote-number"
-				contentEditable={false}
-				className="min-w-6 flex-none select-none text-ink-soft tabular-nums"
-			>
-				{number}.
-			</span>
+			{number !== undefined && onNumberClick ? (
+				// 지우기처럼 24px 버튼을 22px 첫 줄의 가운데에 둔다. 글자는 버튼이 아닐 때와 같은 자리에 선다.
+				<div contentEditable={false} className="-my-px flex min-w-6 flex-none">
+					<EditorButton
+						data-slot="footnote-number"
+						label={numberLabel}
+						look="state-layer h-6 min-w-6 justify-start rounded-mark bg-transparent text-ink-soft tabular-nums hover:text-ink"
+						onClick={onNumberClick}
+					>
+						{number}.
+					</EditorButton>
+				</div>
+			) : (
+				<span
+					data-slot="footnote-number"
+					contentEditable={false}
+					className="min-w-6 flex-none select-none text-ink-soft tabular-nums"
+				>
+					{number === undefined ? null : `${number}.`}
+				</span>
+			)}
 			<div className="wrap-anywhere min-w-0 flex-1">{children}</div>
 			{readOnly || !onRemove ? null : (
 				// 24px 버튼이 22px 첫 줄의 가운데에 오도록 1px 올린다.

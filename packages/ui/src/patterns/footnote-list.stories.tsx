@@ -28,7 +28,12 @@ function FootnoteDemo({ readOnly }: { readOnly?: boolean }) {
 			<p className={`${PROSE} pb-8`}>
 				아침 일곱 시, 역 앞 빵집
 				{notes.map((note, index) => (
-					<sup key={note.id} className="px-0.5 text-ink-soft text-type-caption">
+					<sup
+						key={note.id}
+						data-footnote-ref={readOnly ? undefined : note.id}
+						tabIndex={-1}
+						className="px-0.5 text-ink-soft text-type-caption"
+					>
 						{index + 1}
 					</sup>
 				))}
@@ -41,6 +46,11 @@ function FootnoteDemo({ readOnly }: { readOnly?: boolean }) {
 							key={note.id}
 							number={index + 1}
 							readOnly={readOnly}
+							onNumberClick={
+								readOnly
+									? undefined
+									: () => document.querySelector<HTMLElement>(`[data-footnote-ref="${note.id}"]`)?.focus()
+							}
 							onRemove={() => setNotes((was) => was.filter(({ id }) => id !== note.id))}
 						>
 							<div {...(readOnly ? null : { ...EDITABLE, "aria-label": `각주 ${index + 1}` })} className="outline-none">
@@ -72,6 +82,14 @@ export const Footnotes: Story = {
 		await expect(text.height).toBeGreaterThan(22);
 		const button = remove.getBoundingClientRect();
 		await expect(Math.abs(button.top + button.height / 2 - (text.top + 11))).toBeLessThanOrEqual(1);
+
+		// 번호도 첫 줄의 가운데에 서고, 누르면 본문의 표시로 간다.
+		const number = notes.getByRole("button", { name: "각주 2의 본문 자리로" });
+		await expect(hitSize(number)).toBeGreaterThanOrEqual(24);
+		const place = number.getBoundingClientRect();
+		await expect(Math.abs(place.top + place.height / 2 - (text.top + 11))).toBeLessThanOrEqual(1);
+		await userEvent.click(number);
+		await expect(document.activeElement).toHaveAttribute("data-footnote-ref", "embankment");
 
 		await userEvent.click(remove);
 		await expect(notes.getAllByRole("listitem")).toHaveLength(2);
