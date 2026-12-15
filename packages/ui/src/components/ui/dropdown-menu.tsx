@@ -108,12 +108,14 @@ export interface MenuProps {
 	trigger: ReactElement;
 	children: ReactNode;
 	align?: "start" | "center" | "end";
+	/** 메뉴가 열리거나 닫힐 때. 여는 버튼이 가리킬 때만 보이는 것이면 열린 동안 붙잡아 둔다. */
+	onOpenChange?: (open: boolean) => void;
 }
 
 /** 눌러서 여는 메뉴. 떠 있는 판(popover)이다. */
-export function Menu({ trigger, children, align = "start" }: MenuProps) {
+export function Menu({ trigger, children, align = "start", onOpenChange }: MenuProps) {
 	return (
-		<DropdownMenu>
+		<DropdownMenu onOpenChange={(open) => onOpenChange?.(open)}>
 			<DropdownMenuTrigger render={trigger} />
 			<DropdownMenuContent align={align}>{children}</DropdownMenuContent>
 		</DropdownMenu>
