@@ -40,22 +40,22 @@ export function ScrollArea({ children, horizontal = false, layout = "default" }:
 			<ScrollAreaPrimitive.Scrollbar
 				data-slot="scroll-area-scrollbar"
 				orientation="vertical"
-				className="z-20 flex w-3.5 touch-none select-none justify-center py-4 pe-1 opacity-0 transition-opacity duration-300 ease-out hover:opacity-100 hover:duration-150 active:opacity-100 data-scrolling:opacity-100 data-scrolling:duration-150"
+				className="z-20 flex w-2.5 touch-none select-none justify-center py-4 pe-1 opacity-0 transition-opacity duration-300 ease-out hover:opacity-100 hover:duration-150 active:opacity-100 data-scrolling:opacity-100 data-scrolling:duration-150"
 			>
 				<ScrollAreaPrimitive.Thumb
 					data-slot="scroll-area-thumb"
-					className="w-1.5 rounded-full bg-(--monti-scrollbar) transition-colors hover:bg-(--monti-scrollbar-hover)"
+					className="w-1 rounded-full bg-ink/20 transition-colors hover:bg-ink/38"
 				/>
 			</ScrollAreaPrimitive.Scrollbar>
 			{horizontal ? (
 				<ScrollAreaPrimitive.Scrollbar
 					data-slot="scroll-area-scrollbar"
 					orientation="horizontal"
-					className="z-20 flex h-3.5 touch-none select-none items-center px-4 pb-1 opacity-0 transition-opacity duration-300 ease-out hover:opacity-100 hover:duration-150 active:opacity-100 data-scrolling:opacity-100 data-scrolling:duration-150"
+					className="z-20 flex h-2.5 touch-none select-none items-center px-4 pb-1 opacity-0 transition-opacity duration-300 ease-out hover:opacity-100 hover:duration-150 active:opacity-100 data-scrolling:opacity-100 data-scrolling:duration-150"
 				>
 					<ScrollAreaPrimitive.Thumb
 						data-slot="scroll-area-thumb"
-						className="h-1.5 rounded-full bg-(--monti-scrollbar) transition-colors hover:bg-(--monti-scrollbar-hover)"
+						className="h-1 rounded-full bg-ink/20 transition-colors hover:bg-ink/38"
 					/>
 				</ScrollAreaPrimitive.Scrollbar>
 			) : null}

@@ -59,8 +59,6 @@ const LAYERED = [
 
 // 쓰임새 색 중 원본 색 줄을 가리키지 않는 것. 아래 화면을 비춰 보이게 덮는 색과 세기뿐이다.
 const VEILS = new Set([
-	"--monti-scrollbar",
-	"--monti-scrollbar-hover",
 	"--monti-layer",
 	"--monti-layer-hover",
 	"--monti-layer-hover-field",

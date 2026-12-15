@@ -10,7 +10,7 @@ Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)�
 
 1. **Base(원본 팔레트 · 치수 · 글꼴)**: 뜻이 없는 값의 줄(`--monti-sand-96`, `--monti-navy-26`, `--monti-font-size-14`). `theme.css` 안에서만 참조하며, 외부 코드에서 직접 쓰는 것은 `agent-guard/design-lint.mjs`가 차단한다.
 2. **Semantic(범용 쓰임새 이름)**: `--monti-frame`, `--monti-ink`, `--monti-line`처럼 쓰임으로 부르는 이름. 원본 색 줄만 가리키고, 밝게 · 어둡게 · 놓인 바탕(`data-monti-surface`)마다 다른 값을 고른다. 뒤집힌 판(`data-monti-inverse`)은 반대 테마의 값을 그대로 쓴다.
-3. **Component(부품 전용 예외 이름)**: Semantic으로 표현할 수 없는 소수의 예외만 `theme.css`의 3층 구역에 모아 둔다(`row-stripe` · `row-hover` · `row-selected`, `thumb`, `ai-text` · `ai-soft` · `ai-fill`, `scrollbar` · `scrollbar-hover`).
+3. **Component(부품 전용 예외 이름)**: Semantic으로 표현할 수 없는 소수의 예외만 `theme.css`의 3층 구역에 모아 둔다(`row-stripe` · `row-hover` · `row-selected`, `thumb`, `ai-text` · `ai-soft` · `ai-fill`).
 
 부품은 Semantic 이름과 Component 예외 이름만 쓴다. `@theme inline`이 이 이름들을 Tailwind 유틸리티로 연다(`bg-frame`, `text-ink`, `rounded-control`, `shadow-float`, `text-type-body`). Tailwind 기본 색 · 모서리 · 그림자는 꺼 두었고, 간격 · 글자 굵기는 Tailwind 기본 단계를 쓴다.
 
@@ -98,7 +98,8 @@ Semantic으로 표현할 수 없는 소수의 예외만 둔다. 새 항목을 �
 | `ai-text` | `red-53` | `red-76` | 더하자고 한 글, 지우자고 한 글의 취소선, 제안 번호 |
 | `ai-soft` | `red-96` | `red-32` | 본문에 넣자고 한 AI 글의 면. 제안 창이 보고 있는 글은 `ai-fill` |
 | `ai-fill` | `red-92` | `red-37` | 칸과 제안 카드에서 더하자고 한 값의 면 |
-| `--monti-scrollbar` / `--monti-scrollbar-hover` | `rgba(34,35,43,.2)` / `.38` | `rgba(236,235,241,.2)` / `.38` | 스크롤 막대(유틸리티 없이 변수로만 사용) |
+
+*(스크롤 막대는 별도 색 토큰을 두지 않고 `ink`의 20% / 38% 반투명(`color-mix`)으로 전 테마를 자동 추종한다.)*
 
 ### `state-layer`
 
