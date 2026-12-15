@@ -51,6 +51,7 @@ shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품이다.
 Monti의 제안이 걸린 칸의 표시다. Monti가 손끝으로 그은 한 고리를 17×10px `brand` 색으로 그린다. 스토리: `ai-mark.stories.tsx`.
 
 - 직접 놓지 않고 `Field` · `Checkbox` · `Switch`의 `proposal`로 세운다. 이름 오른쪽 6px, 세로 가운데에 선다.
+- 나타날 때 0.7초에 걸쳐 손으로 긋듯 한 번 그어진다. 칸이 여럿이면 한꺼번에 긋고, 바뀐 값과 `거절 | 수락`은 기다리지 않고 바로 선다. 사라질 때는 바로 사라진다. 움직임 줄이기 설정에서는 다 그은 고리가 바로 선다.
 - 화면 읽기 프로그램에는 컨트롤의 설명으로 `Monti가 제안한 값`이 읽힌다.
 - 경로는 묶음의 `Monti-Ink`에서 `scripts/import-monti-motion.mjs`가 가져온다.
 
