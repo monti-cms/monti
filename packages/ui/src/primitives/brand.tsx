@@ -46,6 +46,7 @@ export function MontiLogo({ size = "md", label }: MontiLogoProps) {
 			width={Math.round(height * LOGO_RATIO * 10) / 10}
 			height={height}
 			role={label ? "img" : undefined}
+			aria-label={label}
 			aria-hidden={label ? undefined : true}
 			data-monti-brand="logo"
 		>
@@ -78,6 +79,7 @@ export function MontiEyes({ size = "md", label }: MontiEyesProps) {
 			width={Math.round(height * EYES_RATIO * 10) / 10}
 			height={height}
 			role={label ? "img" : undefined}
+			aria-label={label}
 			aria-hidden={label ? undefined : true}
 			data-monti-brand="eyes"
 		>

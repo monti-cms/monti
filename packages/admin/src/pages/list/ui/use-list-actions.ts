@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import type { Entry, Folder } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
@@ -8,11 +8,7 @@ import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { entryHasPublished } from "../model/rows.ts";
 import type { FolderDialogState, TrashConfirmState, UnpublishConfirmState } from "./list-dialogs.tsx";
-
-export interface ToastNotice {
-	message: string;
-	undoIds?: string[];
-}
+import { runPerEntry, useListRunner } from "./use-list-runner.ts";
 
 export interface UseListActionsInput {
 	collection: string;
@@ -22,21 +18,7 @@ export interface UseListActionsInput {
 	onDeselectId: (id: string) => void;
 }
 
-async function runPerEntry(ids: readonly string[], action: (id: string) => Promise<unknown>) {
-	let ok = 0;
-	let fail = 0;
-	const succeeded: string[] = [];
-	for (const id of ids) {
-		try {
-			await action(id);
-			ok += 1;
-			succeeded.push(id);
-		} catch {
-			fail += 1;
-		}
-	}
-	return { ok, fail, succeeded };
-}
+export type ListActions = ReturnType<typeof useListActions>;
 
 /** 목록 화면의 쓰기 작업(폴더 · 단건 · 일괄 · 확인 대화상자 · 토스트 · 되돌리기)과 중복 클릭 차단을 관리한다. */
 export function useListActions({
@@ -49,30 +31,14 @@ export function useListActions({
 	const client = useAdminClient();
 	const queryClient = useQueryClient();
 	const m = useMessages();
-	const busyRef = useRef(false);
+	const { busyRef, pending, toast, showToast, runLocked } = useListRunner();
 
-	const [pending, setPending] = useState(false);
 	const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
 	const [folderError, setFolderError] = useState<string | null>(null);
 	const [moveEntry, setMoveEntry] = useState<Entry | null>(null);
 	const [moveFolder, setMoveFolder] = useState<Folder | null>(null);
 	const [trashConfirm, setTrashConfirm] = useState<TrashConfirmState | null>(null);
 	const [unpublishConfirm, setUnpublishConfirm] = useState<UnpublishConfirmState | null>(null);
-	const [toast, setToast] = useState<ToastNotice | null>(null);
-	const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-	const showToast = useCallback((message: string, undoIds?: string[]) => {
-		setToast({ message, undoIds });
-		if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-		toastTimerRef.current = setTimeout(() => setToast(null), undoIds && undoIds.length > 0 ? 6000 : 3500);
-	}, []);
-
-	useEffect(
-		() => () => {
-			if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-		},
-		[],
-	);
 
 	const invalidateEntries = useCallback(
 		() => queryClient.invalidateQueries({ queryKey: entryQueries.all }),
@@ -82,18 +48,6 @@ export function useListActions({
 		() => queryClient.invalidateQueries({ queryKey: folderQueries.all }),
 		[queryClient],
 	);
-
-	const runLocked = useCallback(async (task: () => Promise<void>) => {
-		if (busyRef.current) return;
-		busyRef.current = true;
-		setPending(true);
-		try {
-			await task();
-		} finally {
-			busyRef.current = false;
-			setPending(false);
-		}
-	}, []);
 
 	const runSingle = useCallback(
 		async (task: () => Promise<void>, successMessage: string) => {
@@ -227,7 +181,7 @@ export function useListActions({
 			return;
 		}
 		await runBulk(target.ids, (id) => client.entries.unpublish({ id, locale: selectedLocale }), m.list.unpublished);
-	}, [client, m.list.unpublished, runBulk, runSingle, selectedLocale, unpublishConfirm]);
+	}, [busyRef, client, m.list.unpublished, runBulk, runSingle, selectedLocale, unpublishConfirm]);
 
 	return {
 		pending,

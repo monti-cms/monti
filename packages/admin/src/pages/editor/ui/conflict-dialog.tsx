@@ -1,6 +1,7 @@
 import { Button, Dialog } from "@monti-cms/ui";
 import type { Collection } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { withOccurrenceKeys } from "../../../shared/lib/occurrence-keys.ts";
 import type { ConflictDiff } from "../model/editor-model.ts";
 
 export interface ConflictDialogProps {
@@ -82,8 +83,8 @@ export function ConflictDialog({
 								<div className="flex flex-col gap-1 rounded-lg bg-fill p-2.5 text-ink">
 									{diff.mineBodyLines.length === 0
 										? "—"
-										: diff.mineBodyLines.map((line, i) => (
-												<p key={`m-${i}-${line}`} className="m-0">
+										: withOccurrenceKeys(diff.mineBodyLines).map(({ key, line }) => (
+												<p key={key} className="m-0">
 													{line}
 												</p>
 											))}
@@ -91,8 +92,8 @@ export function ConflictDialog({
 								<div className="flex flex-col gap-1 rounded-lg bg-surface-subtle p-2.5 text-label">
 									{diff.latestBodyLines.length === 0
 										? "—"
-										: diff.latestBodyLines.map((line, i) => (
-												<p key={`l-${i}-${line}`} className="m-0">
+										: withOccurrenceKeys(diff.latestBodyLines).map(({ key, line }) => (
+												<p key={key} className="m-0">
 													{line}
 												</p>
 											))}
