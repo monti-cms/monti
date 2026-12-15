@@ -229,22 +229,23 @@ erDiagram
    - `revisions.revisions`에서 `id`를 조회한다(없으면 `NOT_FOUND`).
    - 현재 스키마(`ctx.schema.collections`)에 `rev.collection`이 없거나, `ctx.core.entries.get({ id: rev.entry_id, locale: rev.locale, draft: true })`가 `NOT_FOUND`이면(삭제됨·휴지통에 있음·언어 삭제됨) `NOT_FOUND`로 거절한다.
 2. **필드·참조 보정**:
-   - 현재 컬렉션의 `fields` 정의와 `rev.fields`를 대조한다.
-   - 스키마에서 사라진 필드·사라진 조건부 분기/하위 필드는 제외하고 `{ kind: "dropped_field", path }`를 추가한다.
+   - 현재 컬렉션의 `fields` 정의와 `rev.fields`를 대조한다. 작업본 `fields`는 보정된 결과로 통째로 교체된다(이력 발행 이후 새로 추가된 필드는 경고 없이 비워진다).
+   - 스키마에서 사라진 필드(`"<field>"`), 사라진 조건부 분기(`"<field>.<option>"`), 사라진 조건부 하위 필드(`"<field>.<option>.<subField>"`)는 제외하고 `{ kind: "dropped_field", path }`를 추가한다.
    - 타입 불일치, `text.max` 초과, `select.options`에 없는 값, `many` 단건↔다건 불일치, 잘못된 날짜/UUID 등 현재 스키마 제약에 맞지 않는 값은 제외하고 `{ kind: "incompatible_field", path, reason }`을 추가한다.
-   - `media` 참조 활성 여부는 `storage` 미설정 사이트에서도 동작하도록 `ctx.core.media.get` 대신 `ctx.db.selectFrom("media").where("id", "in", ids).where("trashed_at", "is", null)`로 확인한다. 비활성/없는 ID는 제외하고 `{ kind: "dropped_reference", path, refId }`를 추가한다(다건 배열은 유효 ID만 남기고, 모두 빠지면 빈 배열 또는 필드 생략 정책에 맞춤).
-   - `relation` 참조 활성 여부는 `ctx.core.entries.get({ id: refId, draft: true })`로 확인해 대상이 활성 글이고 `entry.collection === field.to`인지 검증한다. 없거나 휴지통·컬렉션 불일치이면 제외하고 `{ kind: "dropped_reference", path, refId }`를 추가한다.
+   - `media` 참조 활성 여부는 `storage` 미설정 사이트에서도 동작하도록 `ctx.core.media.get` 대신 `ctx.db.selectFrom("media").where("id", "in", ids).where("trashed_at", "is", null)`로 확인한다. 비활성/없는 ID는 제외하고 `{ kind: "dropped_reference", path, refId }`를 추가한다(단건 필드는 키 생략, 다건 배열은 유효 ID만 남기고 모두 빠지면 키 생략).
+   - `relation` 참조 활성 여부는 `ctx.core.entries.get({ id: refId, draft: true })`로 확인해 대상이 활성 글이고 `entry.collection === field.to`인지 검증한다. 없거나 휴지통·컬렉션 불일치이면 제외하고 `{ kind: "dropped_reference", path, refId }`를 추가한다(모두 빠지면 키 생략).
 3. **본문(`body`) 보정**:
    - 현재 컬렉션에 `body !== true`인데 `rev.body !== null`이면 본문을 보내지 않고 `{ kind: "dropped_body" }`를 추가한다.
    - 현재 컬렉션에 `body === true`이고 `rev.body !== null`이면:
-     - 본문 블록 내 미디어 참조 중 비활성/없는 ID를 확인해 제거(또는 해당 블록 제외)하고 `{ kind: "dropped_reference", path, refId }`를 추가한다.
-     - `validateDoc(body, { blocks: ctx.config.blocks, marks: ctx.config.marks })`로 검사한다. 이슈가 있으면 본문은 **현재 작업본 본문을 유지**하고 `{ kind: "incompatible_body", issues }`를 추가한다.
-   - 현재 컬렉션에 `body === true`이고 `rev.body === null`인데 현재 작업본에 본문(`current.body !== undefined`)이 있으면 본문은 **현재 작업본 본문을 유지**하고 `{ kind: "body_unchanged" }`를 추가한다.
+     - 본문 블록 트리를 순회하며 `attrs.mediaId`가 비활성/없는 미디어이면 블록과 나머지 속성(캡션·`alt` 등)은 유지한 채 `attrs.mediaId`만 제거하고, `attrs.mediaIds`에서는 비활성/없는 ID를 걸러낸 뒤 각각 `{ kind: "dropped_reference", path: "body", refId }`를 추가한다(`@monti-cms/transfer`와 동일).
+     - `validateDoc(body, { blocks: ctx.config.blocks, marks: ctx.config.marks })`로 검사한다. 이슈가 있으면 `entries.update`에서 `body`를 생략해 **현재 작업본 본문을 유지**하고 `{ kind: "incompatible_body", issues }`를 추가한다.
+   - 현재 컬렉션에 `body === true`이고 `rev.body === null`인데 현재 작업본에 본문(`current.body !== undefined`)이 있으면 `body`를 생략해 **현재 작업본 본문을 유지**하고 `{ kind: "body_unchanged" }`를 추가한다(현재 작업본도 본문이 없으면 경고 없음).
+   - 단, 유지하려는 **현재 작업본의 본문 자체**가 현재 블록·마크 규칙에 어긋나거나 영구 삭제된 미디어를 가리키고 있으면 코어의 `entries.update`가 작업본 본문 재검증에서 `BAD_REQUEST`로 거절하고 작업본을 바꾸지 않는다.
 4. **슬러그 충돌 사전 확인**:
    - `entries.update`가 던지는 DB `CONFLICT`를 `catch`하면 트랜잭션이 중단되므로 `catch`하지 않는다([core.md](core.md) 3.4절).
-   - 대신 사전에 `ctx.core.entries.get({ collection: rev.collection, locale: rev.locale, slug: rev.slug, draft: true })`로 조회해 다른 활성 글(`found.id !== rev.entry_id`)이 이미 그 슬러그를 쓰고 있으면 현재 작업본의 `slug`를 유지하고 `{ kind: "slug_conflict", requested: rev.slug, kept: current.slug }`를 추가한다.
+   - 대신 사전에 `ctx.core.entries.get({ collection: rev.collection, locale: rev.locale, slug: rev.slug, draft: true })`로 조회해 다른 활성 글(`found.id !== rev.entry_id`)이 이미 그 슬러그를 쓰고 있으면 `entries.update`에서 `slug`를 생략해 현재 작업본의 `slug`를 유지하고 `{ kind: "slug_conflict", requested: rev.slug, kept: current.slug }`를 추가한다.
 5. **작업본 반영**:
-   - `ctx.core.entries.update`에 `id: rev.entry_id`, `locale: rev.locale`, 결정된 `slug`, 보정된 `fields`, 결정된 `body`(유지 시 생략 또는 현재 값), 그리고 입력의 `expected_updated_at`(주어진 경우)을 전달해 작업본에만 저장한다.
+   - `ctx.core.entries.update`에 `id: rev.entry_id`, `locale: rev.locale`, 결정된 `slug`(유지 시 생략), 보정된 `fields`, 결정된 `body`(유지 시 생략), 그리고 입력의 `expected_updated_at`(주어진 경우)을 전달해 작업본에만 저장한다.
    - `{ entry, revision, warnings }`를 반환한다(`revision`은 복원 기준 이력의 `RevisionSummary`).
 
 ## 6. 폴더 구조와 코드 규칙
