@@ -18,7 +18,7 @@ export interface BulkActionBarProps {
 
 /**
  * 목록에서 고른 항목들에 한꺼번에 할 일을 모은 뒤집힌 떠 있는 막대(shadow-float). 모서리는 안쪽 버튼 + 여백 1.5.
- * 밝게는 짙은 바탕에 흰 글자, 어둡게는 맑은 흰 바탕에 짙은 글자로 서고, 안쪽 버튼 색은 `data-monti-inverse`가 자동으로 맞춘다.
+ * 반대 테마의 한 조각(`data-monti-inverse`)이라 바탕 · 글자 · 안쪽 버튼 색이 모두 반대 테마의 값으로 선다.
  */
 export function BulkActionBar({
 	count,

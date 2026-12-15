@@ -246,7 +246,6 @@
  * 이 규칙은 scripts/check-colors.mjs가 검사한다.
  */
 :where(:root) {
-	color-scheme: light;
 	--monti-font-sans: var(--monti-font-family-sans);
 	--monti-font-mono: var(--monti-font-family-mono);
 	/* 화면 글자 단계: 이름은 쓰임새, 값은 위 원본 단계 */
@@ -298,12 +297,23 @@
 	--monti-text-prose-h3-size: var(--monti-font-size-18);
 	--monti-text-prose-h3-line: var(--monti-font-line-28);
 	--monti-text-prose-h3-weight: var(--monti-font-weight-700);
+	/* 떠 있는 면과 가림막은 판이 놓인 화면의 것이라 뒤집힌 판에서도 바뀌지 않는다. 떠 있는 면: 1px 윤곽 + 세 겹 그림자 */
+	--monti-shadow-float:
+		0 0 0 1px rgba(34, 35, 43, 0.08), 0 1px 2px rgba(34, 35, 43, 0.04), 0 8px 16px -4px rgba(34, 35, 43, 0.07),
+		0 24px 48px -12px rgba(34, 35, 43, 0.12);
+	--monti-overlay: rgba(34, 35, 43, 0.3);
+}
 
+/*
+ * 쓰임새 색 — 밝게. 어두운 화면 안의 뒤집힌 판(data-monti-inverse)도 이 값을 그대로 쓴다.
+ */
+:where(:root),
+:where(.dark, [data-theme="dark"]) [data-monti-inverse] {
+	color-scheme: light;
 	/* 바탕 */
 	--monti-frame: var(--monti-sand-96);
 	--monti-block: var(--monti-sand-100);
 	--monti-popover: var(--monti-sand-100);
-	--monti-inverse: var(--monti-navy-26);
 	/* 글자 */
 	--monti-ink: var(--monti-navy-26);
 	--monti-ink-soft: var(--monti-slate-48);
@@ -344,11 +354,6 @@
 	--monti-status-published: var(--monti-green-53);
 	--monti-status-changed: var(--monti-orange-55);
 	--monti-status-dot-changed: var(--monti-orange-70);
-	/* 떠 있는 면: 1px 윤곽 + 세 겹 그림자 */
-	--monti-shadow-float:
-		0 0 0 1px rgba(34, 35, 43, 0.08), 0 1px 2px rgba(34, 35, 43, 0.04), 0 8px 16px -4px rgba(34, 35, 43, 0.07),
-		0 24px 48px -12px rgba(34, 35, 43, 0.12);
-	--monti-overlay: rgba(34, 35, 43, 0.3);
 	--monti-scrollbar: rgba(34, 35, 43, 0.2);
 	--monti-scrollbar-hover: rgba(34, 35, 43, 0.38);
 }
@@ -368,12 +373,13 @@
 	--monti-fill-hover: var(--monti-sand-88);
 }
 
-:where(.dark, [data-theme="dark"]) {
+/* 쓰임새 색 — 어둡게. 밝은 화면 안의 뒤집힌 판(data-monti-inverse)도 이 값을 그대로 쓴다. */
+:where(.dark, [data-theme="dark"]),
+:where([data-monti-inverse]) {
 	color-scheme: dark;
 	--monti-frame: var(--monti-navy-29);
 	--monti-block: var(--monti-navy-24);
 	--monti-popover: var(--monti-navy-34);
-	--monti-inverse: var(--monti-navy-94);
 	--monti-ink: var(--monti-navy-94);
 	--monti-ink-soft: var(--monti-slate-77);
 	--monti-focus: var(--monti-ink);
@@ -402,12 +408,15 @@
 	--monti-status-published: var(--monti-green-80);
 	--monti-status-changed: var(--monti-orange-76);
 	--monti-status-dot-changed: var(--monti-orange-76);
+	--monti-scrollbar: rgba(236, 235, 241, 0.2);
+	--monti-scrollbar-hover: rgba(236, 235, 241, 0.38);
+}
+
+:where(.dark, [data-theme="dark"]) {
 	--monti-shadow-float:
 		0 0 0 1px rgba(255, 255, 255, 0.09), 0 1px 2px rgba(6, 7, 16, 0.3), 0 8px 16px -4px rgba(6, 7, 16, 0.4),
 		0 24px 48px -12px rgba(6, 7, 16, 0.55);
 	--monti-overlay: rgba(0, 0, 0, 0.5);
-	--monti-scrollbar: rgba(236, 235, 241, 0.2);
-	--monti-scrollbar-hover: rgba(236, 235, 241, 0.38);
 }
 
 /* 어둡게: 흰 판(block) 위의 칸 */
@@ -431,33 +440,13 @@
 	--monti-fill-hover: var(--monti-navy-39);
 }
 
-/* 뒤집힌 판(내 말풍선 · 일괄 작업 막대 · 툴팁): 반대 테마의 글자와 선을 쓴다. 안의 버튼은 이 판의 색을 따른다. */
+/*
+ * 뒤집힌 판(내 말풍선 · 일괄 작업 막대 · 툴팁): 반대 테마의 한 조각이다. 위 두 쓰임새 색 묶음이 반대 테마의 값을 통째로 주므로
+ * 여기서는 색을 하나도 정하지 않는다(scripts/check-colors.mjs가 막는다). 바탕은 반대 테마의 틀(frame)이라 칸 · 마우스 올림이 그 테마의 규칙대로 선다.
+ */
 :where([data-monti-inverse]) {
-	--monti-ink: var(--monti-navy-94);
-	--monti-ink-soft: var(--monti-slate-77);
-	--monti-line: var(--monti-navy-34);
-	--monti-hover: rgba(255, 255, 255, 0.1);
-	--monti-fill: rgba(255, 255, 255, 0.12);
-	--monti-fill-hover: rgba(255, 255, 255, 0.18);
-	--monti-danger: var(--monti-brick-84);
-	/* 옅은 빨강도 반대 테마의 값을 쓴다(빨간 글자 버튼에 마우스를 올린 면). */
-	--monti-danger-soft: var(--monti-brick-32);
-	/* 초점 고리는 이 판의 글자색으로 다시 정한다. 그러지 않으면 바깥 판의 먹색이 그대로 와서 판과 같은 색이 된다. */
-	--monti-focus: var(--monti-ink);
-
-	background-color: var(--monti-inverse);
+	background-color: var(--monti-frame);
 	color: var(--monti-ink);
-}
-
-:where(.dark, [data-theme="dark"]) :where([data-monti-inverse]) {
-	--monti-ink: var(--monti-navy-26);
-	--monti-ink-soft: var(--monti-slate-48);
-	--monti-line: var(--monti-sand-92);
-	--monti-hover: rgba(34, 35, 43, 0.08);
-	--monti-fill: rgba(34, 35, 43, 0.08);
-	--monti-fill-hover: rgba(34, 35, 43, 0.12);
-	--monti-danger: var(--monti-brick-50);
-	--monti-danger-soft: var(--monti-brick-96);
 }
 
 /*

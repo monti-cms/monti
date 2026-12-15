@@ -9,7 +9,7 @@ Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)�
 ## 토큰 3층
 
 1. **원본 색 줄**: 뜻이 없는 값의 줄(`--monti-sand-96`, `--monti-navy-26`). 부품은 이 이름을 직접 쓰지 않는다.
-2. **쓰임새 이름**: `--monti-frame`, `--monti-ink`, `--monti-line`처럼 쓰임으로 부르는 이름. 원본 색 줄만 가리키고, 밝게 · 어둡게 · 놓인 바탕(`data-monti-surface`) · 뒤집힌 판(`data-monti-inverse`)마다 다른 값을 고른다.
+2. **쓰임새 이름**: `--monti-frame`, `--monti-ink`, `--monti-line`처럼 쓰임으로 부르는 이름. 원본 색 줄만 가리키고, 밝게 · 어둡게 · 놓인 바탕(`data-monti-surface`)마다 다른 값을 고른다. 뒤집힌 판(`data-monti-inverse`)은 반대 테마의 값을 그대로 쓴다.
 3. **부품 전용 이름**: 표에만 쓰는 `row-*`(`row-stripe` · `row-hover` · `row-selected`).
 
 부품은 쓰임새 이름과 부품 전용 이름만 쓴다. `@theme inline`이 이 이름들을 Tailwind 유틸리티로 연다(`bg-frame`, `text-ink`, `rounded-control`, `shadow-float`, `text-type-body`). Tailwind 기본 색 · 모서리 · 그림자는 꺼 두었고, 간격 · 글자 굵기는 Tailwind 기본 단계를 쓴다.
@@ -29,7 +29,7 @@ Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)�
 - 채운 면(fill)과 마우스 올림(hover)은 놓인 바탕 + 1단계, 채운 면에 마우스 올림(fill-hover)은 놓인 바탕 + 2단계다. 떠 있는 판(popover)은 밝게 0단계(그림자로 뜬다), 어둡게 2단계다.
 - 흐린 글자(ink-soft)는 가만히 있는 모든 바탕과 채운 면 위에서 대비 4.5 이상, 진한 선(line-strong)은 흰 판 위에서 대비 3 이상이다.
 
-이 규칙은 `pnpm --filter @monti-cms/ui lint:colors`(`packages/ui/scripts/check-colors.mjs`)가 검사하고, 루트 `pnpm lint`에 들어 있다. 검사가 보는 것은 바탕 · 상태가 밝기 단계에 놓이는지, 마우스 올림이 바탕과 밝기 3 이상 다른지, 흐린 글자와 진한 선의 대비다. 색 있는 줄(빨강 · 벽돌 · 상태색), 뒤집힌 판의 반투명 면, 고른 줄(`row-selected`), 부품이 알맞은 이름을 고르는지는 검사하지 못한다.
+이 규칙은 `pnpm --filter @monti-cms/ui lint:colors`(`packages/ui/scripts/check-colors.mjs`)가 검사하고, 루트 `pnpm lint`에 들어 있다. 검사가 보는 것은 바탕 · 상태가 밝기 단계에 놓이는지, 마우스 올림이 바탕과 밝기 3 이상 다른지, 흐린 글자와 진한 선의 대비다. 색 있는 줄(빨강 · 벽돌 · 상태색), 고른 줄(`row-selected`), 부품이 알맞은 이름을 고르는지는 검사하지 못한다. 뒤집힌 판이 제 색을 따로 정하면 실패로 알린다.
 
 새 색이 필요하면 이 규칙으로 만든다. 그 전에 가장 가까운 기존 토큰으로 되는지 먼저 본다.
 
@@ -88,7 +88,7 @@ Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)�
 | `status-dot-changed` | `orange-70` | `orange-76` | 목록 시트 보기의 바뀜 작은 점 |
 | `overlay` | `rgba(34,35,43,.3)` | `rgba(0,0,0,.5)` | 대화상자 뒤 막 |
 
-`--monti-inverse`(밝게 `navy-26`, 어둡게 `navy-94`)는 뒤집힌 판의 바탕이고, `--monti-scrollbar` · `--monti-scrollbar-hover`(스크롤 막대)는 유틸리티 없이 변수로만 쓴다.
+`--monti-scrollbar` · `--monti-scrollbar-hover`(스크롤 막대)는 유틸리티 없이 변수로만 쓴다.
 
 ### 놓인 바탕 (`data-monti-surface`)
 
@@ -103,7 +103,7 @@ Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)�
 
 ### 뒤집힌 판 (`data-monti-inverse`)
 
-내 말풍선 · 일괄 작업 막대 · 툴팁은 반대 테마의 글자와 선을 쓰는 뒤집힌 판이다. 바탕은 `--monti-inverse`이고, 안의 `ink` · `ink-soft` · `line` · `hover` · `fill` · `fill-hover` · `danger` · `danger-soft` · `focus`(초점 고리는 판의 글자색)가 판에 맞게 바뀌므로 안의 버튼에 따로 색을 주지 않는다. 밝게는 `navy-26` 바탕에 `navy-94` 글자와 흰색 반투명 면(`hover` 0.1, `fill` 0.12, `fill-hover` 0.18), 어둡게는 `navy-94` 바탕에 `navy-26` 글자와 남색 반투명 면이다. 뒤집힌 판 안의 `danger-soft`도 반대 테마의 값이다(밝게는 `brick-32`, 어둡게는 `brick-96`). 그래서 빨간 글자 버튼에 마우스를 올리면 판 밖과 같이 옅은 빨강이 깔린다.
+내 말풍선 · 일괄 작업 막대 · 툴팁은 반대 테마의 한 조각인 뒤집힌 판이다. 밝게 · 어둡게의 쓰임새 색 묶음이 반대 테마 안의 `data-monti-inverse`에도 그대로 걸리므로, 판 안의 글자 · 선 · 칸 · 마우스 올림 · 빨강 · 초점 고리가 모두 반대 테마의 값이 되고 안의 부품에 따로 색을 주지 않는다. 바탕은 반대 테마의 틀(`frame`)이다(밝게는 `navy-29` 바탕, 어둡게는 `sand-96` 바탕). 그래서 판 안의 칸과 마우스 올림은 반대 테마의 틀 위와 똑같이 선다. 그림자(`shadow-float`)와 가림막(`overlay`)만은 판이 놓인 화면의 것이라 바뀌지 않는다. 뒤집힌 판에만 따로 색을 정하는 것은 `lint:colors`가 막는다.
 
 ### 오류 톤 (`tone-danger`)
 
