@@ -1,4 +1,5 @@
 import { Image } from "lucide-react";
+import type { ReactNode } from "react";
 import { Icon } from "../foundation.ts";
 
 export interface UploadingImageProps {
@@ -8,13 +9,15 @@ export interface UploadingImageProps {
 	progress: number;
 	/** 하는 일. 올린 만큼이 뒤에 붙는다. */
 	label?: string;
+	/** 오른쪽 위에 서는 작은 버튼 하나(`올리기 취소`). `Button size="sm"`. */
+	action?: ReactNode;
 }
 
 /**
  * 올리는 중인 본문 이미지. 흐린 미리보기 아래에 올린 만큼을 보인다. 미리보기가 원본 비율로 자리를 잡으므로, 다 올라가 진짜 이미지로
  * 바뀔 때 아래 글이 움직이지 않는다. 너비는 이미지와 똑같이 `BlockBox width`로 준다.
  */
-export function UploadingImage({ src, progress, label = "올리는 중" }: UploadingImageProps) {
+export function UploadingImage({ src, progress, label = "올리는 중", action }: UploadingImageProps) {
 	const done = Math.round(Math.min(100, Math.max(0, progress)));
 	return (
 		<div
@@ -29,6 +32,7 @@ export function UploadingImage({ src, progress, label = "올리는 중" }: Uploa
 					<Icon icon={Image} size="lg" soft />
 				</div>
 			)}
+			{action ? <div className="absolute end-2 top-2 rounded-control bg-block">{action}</div> : null}
 			<div className="absolute inset-x-4 bottom-4 flex flex-col items-start gap-2">
 				<span
 					data-monti-inverse=""

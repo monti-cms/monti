@@ -10,6 +10,7 @@ import {
 	type LucideIcon,
 	Settings,
 	Trash2,
+	X,
 } from "lucide-react";
 import { useState } from "react";
 import { Button, Field, Icon, Input, Popover, Switch } from "../foundation.ts";
@@ -244,7 +245,15 @@ export function MediaStates() {
 	return (
 		<Paper label="올리는 중 · 올리지 못함 · 찾을 수 없음">
 			<div className="flex flex-col gap-4">
-				<UploadingImage src={PHOTO} progress={62} />
+				<UploadingImage
+					src={PHOTO}
+					progress={62}
+					action={
+						<Button size="sm" iconOnly aria-label="올리기 취소">
+							<Icon icon={X} size="sm" />
+						</Button>
+					}
+				/>
 				<div className="flex gap-4">
 					<BlockBox width="50%">
 						<UploadingImage progress={18} label="이미지 올리는 중" />

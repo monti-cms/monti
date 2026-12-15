@@ -15,7 +15,7 @@ export interface FileBlockCardProps {
 	icon?: ReactNode;
 	/** 파일을 찾을 수 없거나 올리지 못했으면 `danger`. */
 	tone?: "danger";
-	/** 끝에 서는 작은 버튼 하나(올리지 못한 파일의 `다시 시도`). `Button size="sm"`. */
+	/** 끝에 서는 작은 버튼(올리지 못한 파일의 `다시 시도` · `빼기`, 올리는 중의 `올리기 취소`). `Button size="sm"`. */
 	action?: ReactNode;
 }
 

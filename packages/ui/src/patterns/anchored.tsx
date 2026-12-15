@@ -237,7 +237,7 @@ export function Anchored({ anchor, place, within, children }: AnchoredProps) {
 						column ? { top: WINDOW_PADDING, bottom: WINDOW_PADDING, left: 0, right: 0 } : WINDOW_PADDING
 					}
 					collisionAvoidance={exact ? EXACT : STAYS}
-					className={`isolate z-40 data-anchor-hidden:invisible data-clipped:invisible ${cover ? "pointer-events-none" : ""}`}
+					className={`isolate z-20 data-anchor-hidden:invisible data-clipped:invisible ${cover ? "pointer-events-none" : ""}`}
 					style={clipPath ? { clipPath } : undefined}
 				>
 					<div
