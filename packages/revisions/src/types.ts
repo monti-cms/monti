@@ -1,4 +1,4 @@
-import type { Doc, ListResult, Monti, MontiEvent } from "@monti-cms/core";
+import type { Doc, DocIssue, Entry, ListResult, Monti, MontiEvent } from "@monti-cms/core";
 import type { ColumnType, JSONColumnType } from "kysely";
 
 /** `@monti-cms/revisions` 플러그인 옵션. */
@@ -83,11 +83,35 @@ export interface RevisionIdInput {
 	id: string;
 }
 
+/** `revisions.restore` 입력. */
+export interface RevisionRestoreInput {
+	id: string;
+	expected_updated_at?: string;
+}
+
+/** 복원 중 스키마 변경·비활성 참조·본문·슬러그 보정으로 발생한 경고. */
+export type RestoreWarning =
+	| { kind: "dropped_field"; path: string }
+	| { kind: "incompatible_field"; path: string; reason: string }
+	| { kind: "dropped_reference"; path: string; refId: string }
+	| { kind: "dropped_body" }
+	| { kind: "incompatible_body"; issues: DocIssue[] }
+	| { kind: "body_unchanged" }
+	| { kind: "slug_conflict"; requested: string; kept: string | null };
+
+/** `revisions.restore` 반환값. */
+export interface RestoreResult {
+	entry: Entry;
+	revision: RevisionSummary;
+	warnings: RestoreWarning[];
+}
+
 /** `revisions()` 플러그인이 등록된 `monti`에서 `revisions` 작업을 호출하는 클라이언트. */
 export interface RevisionsClient {
 	list(input: RevisionsListInput): Promise<ListResult<RevisionSummary>>;
 	get(input: RevisionIdInput): Promise<Revision>;
 	delete(input: RevisionIdInput): Promise<void>;
+	restore(input: RevisionRestoreInput): Promise<RestoreResult>;
 }
 
 /** `monti.transaction` 콜백이 받는 클라이언트 타입. */

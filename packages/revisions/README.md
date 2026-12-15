@@ -1,0 +1,68 @@
+# `@monti-cms/revisions`
+
+Publication revision history server plugin for Monti.
+
+Registers the dedicated PostgreSQL `revisions` schema migration (`0001-initial`), automatic `onEvent` snapshot recording & cleanup, and four standard Monti Operations (`revisions.list`, `revisions.get`, `revisions.delete`, `revisions.restore`). Once registered, `@monti-cms/cli`, `@monti-cms/http`, `@monti-cms/ai`, `monti.dryRun`, and `monti.spec()` expose the same operations automatically.
+
+## Usage
+
+### 1. Register the plugin
+
+```ts
+import { migrateMonti, startMonti } from "@monti-cms/core";
+import { revisions } from "@monti-cms/revisions";
+
+const config = {
+	name: "My Blog",
+	plugins: [
+		revisions({
+			maxPerLocale: 50,
+			onError(error, event) {
+				console.error("Failed to record revision", event.operation, error);
+			},
+		}),
+	],
+};
+
+await migrateMonti({ db, schema, config });
+const monti = startMonti({ db, schema, config, schemaFile, configFile });
+```
+
+### 2. List, inspect, delete, and restore revisions
+
+```ts
+import { revisionsOf } from "@monti-cms/revisions";
+
+const rev = revisionsOf(monti);
+
+// Wait for background onEvent recording in short-lived scripts or tests
+await monti.entries.publish({ id: postId, locale: "ko" });
+await monti.flushEvents();
+
+const { items, total } = await rev.list({ entry_id: postId, locale: "ko" });
+const detail = await rev.get({ id: items[0].id });
+
+// Preview restore inside a rolled-back transaction (with schema/reference/slug warnings)
+const preview = await monti.dryRun((tx) => revisionsOf(tx).restore({ id: detail.id }));
+
+// Restore into the current draft only (published copy stays untouched)
+const { entry, revision, warnings } = await rev.restore({
+	id: detail.id,
+	expected_updated_at: currentDraft.updated_at.toISOString(),
+});
+
+// Delete a single revision
+await rev.delete({ id: detail.id });
+```
+
+## Behavior
+
+- **When revisions are recorded**: Every committed `entries.publish` records a sequential per-`(entry_id, locale)` snapshot (`version = 1, 2, ...`). Draft edits (`entries.update`), unpublishing (`entries.unpublish`), reference replacement (`entries.replaceReferences`), and entries published before plugin installation do not create revisions.
+- **Retention (`maxPerLocale`)**: Unlimited by default. When set (`1..2_147_483_647`), older versions beyond the cap are pruned automatically while version numbers continue to increase.
+- **Automatic cleanup**: Removing a locale (`entries.removeLocale`), permanently deleting entries or folders (`trash.delete`), or dropping a collection (`schema.update`) cleans up the corresponding revisions. Moving to trash (`trash.move`) and removing locales from `schema.locales` preserve history.
+- **Safe restore (`revisions.restore`)**: Restores only into the active draft via `ctx.core.entries.update`. Drops fields/branches removed from the schema (`dropped_field`), clears values incompatible with the current schema (`incompatible_field`), drops trashed/deleted/mismatched references (`dropped_reference`, keeping body blocks intact without their dead `attrs.mediaId`), and preserves the current draft body/slug when the revision body is invalid/missing (`incompatible_body`, `body_unchanged`) or the slug is taken (`slug_conflict`).
+
+## API
+
+- `revisions(options?)`: Core server plugin (`name: "@monti-cms/revisions"`).
+- `revisionsOf(monti | tx)`: Type-safe accessor for `list`, `get`, `delete`, and `restore` (`delete` and `restore` only inside `monti.dryRun`).

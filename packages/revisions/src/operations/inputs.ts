@@ -19,3 +19,12 @@ export const listInput = z.object({
 export const idInput = z.object({
 	id: uuidInput,
 });
+
+/** ISO 8601 타임존 포함 시각 입력. */
+const timestampInput = z.iso.datetime({ offset: true });
+
+/** `revisions.restore` 입력 스키마. */
+export const restoreInput = z.object({
+	id: uuidInput,
+	expected_updated_at: timestampInput.optional(),
+});

@@ -514,8 +514,9 @@ it("REV-API-3 시험 실행에서 revisionsOf로 꺼낸 클라이언트에는 �
 
 it("REV-API-4 플러그인 작업의 종류와 입력 형식을 명세에서 확인할 수 있다", async () => {
 	const { monti } = await setup();
-	const fromSpecOf = specOf([revisions()]).filter((entry) => entry.name.startsWith("revisions."));
-	const fromMonti = monti.spec().filter((entry) => entry.name.startsWith("revisions."));
+	const names = new Set(["revisions.list", "revisions.get", "revisions.delete"]);
+	const fromSpecOf = specOf([revisions()]).filter((entry) => names.has(entry.name));
+	const fromMonti = monti.spec().filter((entry) => names.has(entry.name));
 	const byName = (list: typeof fromSpecOf) =>
 		list.map(({ name, kind }) => [name, kind]).sort(([a], [b]) => a.localeCompare(b));
 

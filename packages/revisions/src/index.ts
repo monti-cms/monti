@@ -2,8 +2,11 @@
 export { revisions, revisionsOf } from "./plugin";
 export type {
 	DryRunClient,
+	RestoreResult,
+	RestoreWarning,
 	Revision,
 	RevisionIdInput,
+	RevisionRestoreInput,
 	RevisionSummary,
 	RevisionsClient,
 	RevisionsListInput,

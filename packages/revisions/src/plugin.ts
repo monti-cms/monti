@@ -4,6 +4,7 @@ import { createEventHandler } from "./events/handler";
 import { deleteOperation } from "./operations/delete";
 import { getOperation } from "./operations/get";
 import { listOperation } from "./operations/list";
+import { restoreOperation } from "./operations/restore";
 import type { DryRunClient, RevisionsClient, RevisionsPluginOptions, TransactionClient } from "./types";
 
 /** PostgreSQL `integer`의 최대값. */
@@ -30,6 +31,7 @@ export function revisions(options: RevisionsPluginOptions = {}): Plugin {
 				list: listOperation,
 				get: getOperation,
 				delete: deleteOperation,
+				restore: restoreOperation,
 			},
 		},
 		onEvent,
@@ -40,6 +42,7 @@ interface RawRevisionsResource {
 	list?: RevisionsClient["list"];
 	get?: RevisionsClient["get"];
 	delete?: RevisionsClient["delete"];
+	restore?: RevisionsClient["restore"];
 }
 
 function readRevisionsResource(client: object): RawRevisionsResource {
@@ -53,16 +56,16 @@ function readRevisionsResource(client: object): RawRevisionsResource {
 /** `revisions()` 플러그인이 등록된 `monti`나 `transaction`·`dryRun`의 `tx`에서 `revisions` 작업을 꺼낸다. */
 export function revisionsOf(monti: Monti): RevisionsClient;
 export function revisionsOf(tx: TransactionClient): RevisionsClient;
-export function revisionsOf(tx: DryRunClient): Pick<RevisionsClient, "delete">;
+export function revisionsOf(tx: DryRunClient): Pick<RevisionsClient, "delete" | "restore">;
 export function revisionsOf(
 	client: Monti | TransactionClient | DryRunClient,
-): RevisionsClient | Pick<RevisionsClient, "delete"> {
+): RevisionsClient | Pick<RevisionsClient, "delete" | "restore"> {
 	const resource = readRevisionsResource(client);
-	if (typeof resource.delete !== "function") {
+	if (typeof resource.delete !== "function" || typeof resource.restore !== "function") {
 		throw new MontiError("BAD_REQUEST", "엔진에 revisions() 플러그인의 쓰기 작업이 등록되어 있지 않다");
 	}
 	if (typeof resource.list === "function" && typeof resource.get === "function") {
-		return { list: resource.list, get: resource.get, delete: resource.delete };
+		return { list: resource.list, get: resource.get, delete: resource.delete, restore: resource.restore };
 	}
-	return { delete: resource.delete };
+	return { delete: resource.delete, restore: resource.restore };
 }
