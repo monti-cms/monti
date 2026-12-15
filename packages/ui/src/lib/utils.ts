@@ -47,7 +47,7 @@ export const fieldFocus =
 export const fieldInvalid =
 	"aria-invalid:tone-danger aria-invalid:text-danger aria-invalid:not-focus-visible:border-danger-line";
 
-/** 입력칸 묶음(`InputGroup` · 태그 칸)의 오류. 안의 칸이 오류이면 바깥 상자가 `fieldInvalid`와 같은 면 · 테두리 · 글자색이 된다(글자색에서 반응 막의 색이 나온다). */
+/** 입력칸 묶음(`InputGroup` · 태그 칸)의 오류. 안의 칸이 오류이면 바깥 상자가 `fieldInvalid`와 같은 면 · 테두리 · 글자색이 된다(글자색에서 `state-layer`의 색이 나온다). */
 export const fieldGroupInvalid =
 	"has-aria-invalid:tone-danger has-aria-invalid:text-danger has-aria-invalid:not-has-focus-visible:border-danger-line";
 

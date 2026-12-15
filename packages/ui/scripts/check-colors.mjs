@@ -1,8 +1,8 @@
 // styles/theme.css의 바탕 · 글자 색이 테마 머리의 규칙을 지키는지 검사한다.
 // 검사하는 것: 바탕과 상태가 '흰 판 + n칸'에 놓이는지, 흐린 글자와 진한 선의 대비,
-// 반응 막(state-layer)을 덮었을 때 바탕이 3 이상 바뀌고 글자가 4.5 이상으로 읽히며 누름이 올림보다 2 이상 진한지.
+// state-layer를 덮었을 때 바탕이 3 이상 바뀌고 글자가 4.5 이상으로 읽히며 누름이 올림보다 2 이상 진한지.
 // 뒤집힌 판(data-monti-inverse)은 반대 테마의 쓰임새 색을 그대로 쓰므로, 그 판만의 색을 따로 정하면 실패로 알린다.
-// 원본 색 줄은 번호가 밝기(반올림)와 맞는지, 쓰임새 색은 원본 색 줄만 가리키는지(반투명과 막의 세기는 VEILS만) 본다.
+// 원본 색 줄은 번호가 밝기(반올림)와 맞는지, 쓰임새 색은 원본 색 줄만 가리키는지(반투명과 state-layer의 세기는 VEILS만) 본다.
 // 검사하지 못하는 것: 색 있는 줄(빨강 · 상태색), 부품이 알맞은 쓰임새 이름을 고르는지, 누르는 동안의 글자 대비
 // (어두운 화면의 떠 있는 판 위 빨간 글자만 누르는 동안 4.5에 조금 못 미친다).
 import { readFileSync } from "node:fs";
@@ -44,7 +44,7 @@ const CONTEXTS = {
 // 바탕 칸 위에 놓이는 쓰임새. 표 줄무늬는 칸이 아니라 밝기 2로 정해 제외한다.
 const LADDER = ["frame", "block", "popover", "selected", "line", "line-soft", "row-hover", "fill", "fill-hover"];
 
-// 막을 덮어 볼 짝: [글자색, 바탕(null이면 놓인 판), 막의 색(null이면 글자색에서 나온 막)]. 브랜드는 `state-layer-dark`라 검은 막이다.
+// state-layer를 덮어 볼 짝: [글자색, 바탕(null이면 놓인 판), 덮는 색(null이면 글자색에서 나온 색)]. 브랜드는 `state-layer-dark`라 검정이다.
 const LAYERED = [
 	["ink", null, null],
 	["ink", "fill", null],
@@ -53,7 +53,7 @@ const LAYERED = [
 	["on-brand", "brand", { L: 0, C: 0, h: 0 }],
 ];
 
-// 쓰임새 색 중 원본 색 줄을 가리키지 않는 것. 아래 화면을 비춰 보이게 하는 막의 색과 세기뿐이다.
+// 쓰임새 색 중 원본 색 줄을 가리키지 않는 것. 아래 화면을 비춰 보이게 덮는 색과 세기뿐이다.
 const VEILS = new Set([
 	"--monti-scrollbar",
 	"--monti-scrollbar-hover",
@@ -142,7 +142,7 @@ function luminance(color) {
 
 const polar = ({ L, a, b }) => ({ L, C: Math.hypot(a, b), h: (Math.atan2(b, a) * 180) / Math.PI });
 
-// 글자색(currentcolor)에서 막의 색을 낸다. theme.css의 --monti-layer가 쓰는 두 꼴만 안다.
+// 글자색(currentcolor)에서 덮는 색을 낸다. theme.css의 --monti-layer가 쓰는 두 꼴만 안다.
 function layerColor(value, text, get) {
 	if (value === "currentcolor") return text;
 	const mixed = /^color-mix\(in oklab, currentcolor, var\(--monti-([\w-]+)\)\)$/.exec(value ?? "")?.[1];
@@ -152,7 +152,7 @@ function layerColor(value, text, get) {
 	return polar({ L: (x.L + y.L) / 2, a: (x.a + y.a) / 2, b: (x.b + y.b) / 2 });
 }
 
-// 바탕 위에 막을 덮는다. 브라우저처럼 sRGB에서 섞는다.
+// 바탕 위에 색을 덮는다. 브라우저처럼 sRGB에서 섞는다.
 function cover(under, layer, alpha) {
 	const [u, v] = [linear(under).map(toSrgb), linear(layer).map(toSrgb)];
 	return polar(lab(u.map((c, i) => toLinear(c * (1 - alpha) + v[i] * alpha))));
@@ -163,7 +163,7 @@ function checkLayer(name, ctx, get, errors) {
 	for (const [textRole, underRole, fixed] of LAYERED) {
 		const [text, under] = [get(textRole), get(underRole ?? ctx.surface)];
 		const layer = text && (fixed ?? layerColor(get.raw("layer"), text, get));
-		const what = `${name}: ${underRole ?? ctx.surface} 위 ${textRole} 글자의 반응 막`;
+		const what = `${name}: ${underRole ?? ctx.surface} 위 ${textRole} 글자의 state-layer`;
 		if (!under || !layer || !hover || !press) {
 			errors.push(`${what}을 계산할 수 없다`);
 			continue;

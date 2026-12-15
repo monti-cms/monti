@@ -41,7 +41,7 @@ const REMOVED_TOKENS = [
 	[/primary-soft[\w-]*/g, "`selected` · `row-selected`"],
 	[
 		/(?<![\w-])(?:bg-hover|(?:bg|fill|text|border)-(?:primary|brand)-hover|--monti-(?:hover|primary-hover|brand-hover))(?![\w-])/g,
-		"`state-layer`(마우스 올림 · 누름을 함께 그리는 막)",
+		"`state-layer`(마우스 올림 · 누름을 함께 그리는 클래스)",
 	],
 	[/status-[a-z-]+-bg(?![\w-])/g, "배경 없이 `text-status-*`"],
 	[/(?<![\w-])[\w-]*surface-(?:0|1|2|subtle)(?![\w-])/g, "`frame` · `block` · `popover`"],

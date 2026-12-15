@@ -55,7 +55,7 @@ export function SegmentedControl({
 					title={option.ariaLabel}
 					data-slot="segmented-control-item"
 					className={cn(
-						"inline-flex h-full cursor-pointer items-center justify-center font-medium text-ink-soft text-type-label outline-none transition-colors hover:text-ink",
+						"state-layer inline-flex h-full cursor-pointer items-center justify-center font-medium text-ink-soft text-type-label outline-none hover:text-ink",
 						// 바깥이 옆 버튼과 같은 control 모서리라 안쪽은 control − 여백(p-0.75)이다.
 						"rounded-inside-0.75",
 						iconOnly ? (fullWidth ? "px-0" : "w-7.5 px-0") : "px-3",
