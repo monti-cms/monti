@@ -50,7 +50,7 @@ shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품이다.
 
 Monti의 제안이 걸린 칸의 표시다. Monti가 손끝으로 그은 한 고리를 17×10px `brand` 색으로 그린다. 스토리: `ai-mark.stories.tsx`.
 
-- 직접 놓지 않고 `Field` · `Checkbox` · `Switch`의 `proposal`로 세운다. 이름 오른쪽 6px, 세로 가운데에 선다.
+- 직접 놓지 않고 `Field` · `Checkbox` · `Switch`의 `proposal`로 세운다. 이름 오른쪽 4px, 세로 가운데에 선다.
 - 나타날 때 0.7초에 걸쳐 손으로 긋듯 한 번 그어진다. 칸이 여럿이면 한꺼번에 긋고, 바뀐 값과 `거절 | 수락`은 기다리지 않고 바로 선다. 사라질 때는 바로 사라진다. 움직임 줄이기 설정에서는 다 그은 고리가 바로 선다.
 - 화면 읽기 프로그램에는 컨트롤의 설명으로 `Monti가 제안한 값`이 읽힌다.
 - 경로는 묶음의 `Monti-Ink`에서 `scripts/import-monti-motion.mjs`가 가져온다.
@@ -60,7 +60,7 @@ Monti의 제안이 걸린 칸의 표시다. Monti가 손끝으로 그은 한 고
 이름, 입력칸, 도움말을 세로로 묶는다(사이 6px). 스토리: `field.stories.tsx`.
 
 - 이름은 `label` 단계 600, 도움말은 흐린 `caption`이다. `error`를 주면 도움말 대신 빨간 `caption` 오류 문구가 서고, 안의 입력칸이 `aria-invalid`가 되어 오류 모양(옅은 빨간 면 + `danger-line` 테두리 + 빨간 값 글자)으로 바뀐다.
-- `proposal`을 주면 이름 오른쪽 6px에 한 고리(AiMark), 줄 끝에 `거절 | 수락`이 선다. 고리는 칸의 이름이 아니라 설명으로 읽힌다. `proposal.onOpen`을 주면 고리가 제안 창을 여는 24px 버튼(`요약 제안 보기`)이 된다.
+- `proposal`을 주면 이름 오른쪽 4px에 한 고리(AiMark), 줄 끝에 `거절 | 수락`이 선다. 고리는 칸의 이름이 아니라 설명으로 읽힌다. `proposal.onOpen`을 주면 고리가 제안 창을 여는 24px 버튼(`요약 제안 보기`)이 된다. 올리면 회색 면 없이 고리가 0.45초 동안 처음부터 다시 그어진다.
 - 안에는 Input, Textarea, Select, MultiSelect, SecretInput을 넣는다.
 - 칸 끝에 서는 아이콘(Select · 태그 칸의 `∨`, 날짜 칸의 달력, 비밀 값 칸의 눈, 검색 칸의 `×`)은 모두 흐린 `ink-soft`이고, 아이콘의 가운데가 칸 끝에서 16px(`sm`은 14px)에 선다.
 

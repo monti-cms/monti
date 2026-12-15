@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useRef, useState } from "react";
 import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
+import loop from "../assets/monti-loop.json";
 import { DiffRemoved, Field, Textarea } from "../foundation.ts";
 import { ChatItem, ChatMessage } from "./chat-thread.tsx";
 import { SuggestedText, SuggestionCard } from "./suggestion.tsx";
@@ -158,6 +159,12 @@ export const Settings: Story = {
 	render: () => <SettingsDemo />,
 	play: async ({ canvas }) => {
 		const mark = canvas.getByRole("button", { name: "요약 제안 보기" });
+		const ink = mark.querySelector("path");
+		await waitFor(() => expect(ink).toHaveAttribute("d", loop.d), { timeout: 3000 });
+		// 올리면 고리가 처음부터 다시 그어진다.
+		await userEvent.hover(mark);
+		await expect(ink).not.toHaveAttribute("d", loop.d);
+		await waitFor(() => expect(ink).toHaveAttribute("d", loop.d), { timeout: 3000 });
 		await userEvent.click(mark);
 		await expect(await screen.findByRole("dialog", { name: "제안 3 / 5" })).toBeInTheDocument();
 		await expect(mark).toHaveAttribute("aria-expanded", "true");

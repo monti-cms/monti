@@ -27,7 +27,7 @@ export function Field({ label, help, error, proposal, children }: FieldProps) {
 			className="group/field flex w-full min-w-0 flex-col gap-1.5"
 		>
 			{label || proposal ? (
-				<div className="flex items-center gap-1.5">
+				<div className="flex items-center gap-1">
 					{label ? (
 						<FieldPrimitive.Label
 							data-slot="field-label"

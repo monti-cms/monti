@@ -7,6 +7,9 @@ import { inkAlong } from "../../lib/ink.ts";
 /** 긋는 시간(ms). 제안이 오는 순간 눈은 채팅에 있으므로, 칸으로 눈을 옮겨도 긋는 모습이 남아 있을 만큼 길다. */
 const DRAW_MS = 700;
 
+/** 누를 수 있는 고리에 마우스를 올렸을 때 다시 긋는 시간(ms). 손에 바로 답해야 하므로 처음보다 짧다. */
+const REDRAW_MS = 450;
+
 /** AI 제안 표시의 붓 자국을 긋는 차례대로 돌려준다. */
 export const loopInk = inkAlong(loop.d);
 
@@ -22,21 +25,34 @@ export interface AiMarkProps {
 
 /**
  * AI가 제안한 값의 표시. 17×10px 빨간 한 고리이고, 화면 읽기 프로그램에는 `Monti가 제안한 값`으로 읽힌다.
- * 나타날 때 한 번 그어진다. 움직임 줄이기 설정에서는 다 그은 고리가 바로 선다.
+ * 나타날 때 한 번 그어지고, 버튼 안에 있으면(제안 창을 여는 고리) 마우스를 올릴 때마다 처음부터 다시 그어진다. 움직임 줄이기 설정에서는 다 그은 고리가 바로 선다.
  */
 export function AiMark({ id, label = "Monti가 제안한 값" }: AiMarkProps) {
-	const path = useRef<SVGPathElement>(null);
+	const ink = useRef<SVGPathElement>(null);
 	useLayoutEffect(() => {
-		const element = path.current;
-		if (!element || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-		element.setAttribute("d", "");
-		const start = performance.now();
-		let frame = requestAnimationFrame(function draw(now) {
-			const t = Math.min(1, Math.max(0, (now - start) / DRAW_MS));
-			element.setAttribute("d", loopInk(hand(t)).d);
-			if (t < 1) frame = requestAnimationFrame(draw);
-		});
-		return () => cancelAnimationFrame(frame);
+		const path = ink.current;
+		if (!path || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+		let frame = 0;
+		const write = (duration: number) => {
+			path.setAttribute("d", "");
+			const start = performance.now();
+			frame = requestAnimationFrame(function draw(now) {
+				const t = Math.min(1, Math.max(0, (now - start) / duration));
+				path.setAttribute("d", loopInk(hand(t)).d);
+				frame = t < 1 ? requestAnimationFrame(draw) : 0;
+			});
+		};
+		// 긋는 중에 다시 올려도 처음부터 다시 긋지 않는다.
+		const rewrite = () => {
+			if (!frame) write(REDRAW_MS);
+		};
+		write(DRAW_MS);
+		const button = path.closest("button");
+		button?.addEventListener("pointerenter", rewrite);
+		return () => {
+			cancelAnimationFrame(frame);
+			button?.removeEventListener("pointerenter", rewrite);
+		};
 	}, []);
 	return (
 		<span id={id} data-slot="ai-mark" className="relative inline-flex flex-none text-brand">
@@ -47,7 +63,7 @@ export function AiMark({ id, label = "Monti가 제안한 값" }: AiMarkProps) {
 				className="h-2.5 w-4.25"
 				fill="currentColor"
 			>
-				<path ref={path} d={loop.d} />
+				<path ref={ink} d={loop.d} />
 			</svg>
 			<span className="sr-only">{label}</span>
 		</span>

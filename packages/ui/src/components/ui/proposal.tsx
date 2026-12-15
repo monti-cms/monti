@@ -77,7 +77,8 @@ export function DiffFrame({
 	);
 }
 
-/** 이름 옆의 고리. `onOpen`이 있으면 누를 수 있다. 누르는 면은 24px이고 고리는 제자리에 선다. */
+/** 이름 옆의 고리. `onOpen`이 있으면 누를 수 있다. 누르는 면은 24px이고 고리는 제자리에 선다.
+ * 손으로 그은 표시라 올림에 네모난 면(`state-layer`)을 깔지 않고, 올리면 고리가 처음부터 다시 그어진다(AiMark). */
 export function ProposalMark({
 	name,
 	proposal: { onOpen, open = false, openLabel = "제안 보기" },
@@ -97,7 +98,7 @@ export function ProposalMark({
 			aria-expanded={open}
 			aria-haspopup="dialog"
 			onClick={onOpen}
-			className={`state-layer relative -m-1 inline-flex flex-none cursor-pointer rounded-mark p-1 outline-none after:absolute after:inset-x-0 after:-inset-y-1 ${focusRing}`}
+			className={`relative -mx-0.5 -my-1 inline-flex flex-none cursor-pointer rounded-mark px-0.5 py-1 outline-none after:absolute after:-inset-x-0.5 after:-inset-y-1 ${focusRing}`}
 		>
 			{children}
 		</button>
@@ -146,7 +147,7 @@ export function ProposedChoice({
 	children: ReactNode;
 }) {
 	return (
-		<div data-slot="proposed-choice" className={proposal ? "flex min-h-6 w-full items-center gap-1.5" : "contents"}>
+		<div data-slot="proposed-choice" className={proposal ? "flex min-h-6 w-full items-center gap-1" : "contents"}>
 			{children}
 			{proposal ? (
 				<>
