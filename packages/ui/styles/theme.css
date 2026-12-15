@@ -631,6 +631,41 @@
 	}
 }
 
+/*
+ * 옆으로 스크롤하는 칸의 오른쪽 끝을 흐리게 지워 뒤에 더 있음을 알린다. 넘치지 않거나 끝까지 밀면 흐려지지 않는다.
+ * 칸에 테두리가 있으면 테두리는 흐려지지 않는다(뒤의 두 겹이 테두리 자리만 남긴다).
+ * 스크롤 위치가 애니메이션을 움직인다(`scroll()`). 이것을 모르는 브라우저에서는 흐려지지 않는다.
+ */
+@property --scroll-fade {
+	syntax: "<length>";
+	inherits: false;
+	initial-value: 0px;
+}
+
+@keyframes monti-scroll-fade {
+	from,
+	85% {
+		--scroll-fade: 48px;
+	}
+	to {
+		--scroll-fade: 0px;
+	}
+}
+
+@utility scroll-fade-end {
+	mask:
+		linear-gradient(to right, black calc(100% - var(--scroll-fade)), transparent) padding-box add,
+		linear-gradient(black, black) border-box exclude,
+		linear-gradient(black, black) padding-box;
+	animation: monti-scroll-fade linear both;
+	animation-timeline: scroll(self inline);
+
+	/* 스크롤 막대가 둥근 모서리에 잘리지 않게 양 끝을 비운다. */
+	&::-webkit-scrollbar-track {
+		margin-inline: 8px;
+	}
+}
+
 /* 빠른 응답(<150ms)에서 1프레임 스켈레톤·로딩 깜빡임을 막는 지연 표시 유틸리티(레이아웃 자리는 유지) */
 @keyframes monti-delayed-reveal {
 	from {

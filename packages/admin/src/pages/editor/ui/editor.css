@@ -1,4 +1,5 @@
 /* TipTap 본문 편집기 스타일. 색 · 모서리 · 글꼴 · 글자 단계는 Monti 토큰(--monti-*)만 사용하고 reading.css와 리듬을 맞춘다. */
+@reference "@monti-cms/ui/theme.css";
 .ma-editor-canvas .ProseMirror {
 	min-height: 24rem;
 	outline: none;
@@ -90,8 +91,10 @@
 .ma-editor-canvas .ProseMirror pre {
 	overflow-x: auto;
 	padding: 0.75rem 1rem;
+	border: 1px solid var(--monti-line);
 	border-radius: var(--monti-corner-block);
-	background: var(--monti-fill);
+	background: var(--monti-block);
+	@apply scroll-fade-end;
 	font-family: var(--monti-font-mono);
 	font-size: var(--monti-text-control-size);
 	line-height: var(--monti-text-control-line);

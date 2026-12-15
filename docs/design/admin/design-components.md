@@ -279,7 +279,10 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 코드, 도구 출력, 로그, 차이(diff)를 담는다. 손으로 만든 `<pre>` 대신 이것을 쓴다. 스토리: `code-block.stories.tsx`.
 
-- 테두리 없는 `fill` 면이고 모서리는 `rounded-around-2`, 글자는 `control` 단계(`size="sm"`이면 `caption`)다. 내용 칸이 키보드 초점을 받으면 덩어리 전체에 초점 고리가 선다.
+- `line` 테두리를 두른 `block` 상자이고 모서리는 `rounded-around-2`, 글자는 `control` 단계(`size="sm"`이면 `caption`)다. 내용 칸이 키보드 초점을 받으면 덩어리 전체에 초점 고리가 선다.
+- `CodeBlockHeader`는 `fill` 띠이고 아랫선으로 코드와 나뉜다.
+- 코드는 줄바꿈하지 않는다. 넘치면 옆으로 스크롤하고, 오른쪽에 더 있는 동안 끝 48px이 흐려진다(`scroll-fade-end`). 넘치지 않거나 끝까지 밀면 흐려지지 않는다. 줄 번호와 `+` · `−`는 왼쪽에 붙어 남는다. `wrap`은 도구 출력과 오류에만 쓴다.
+- 글 본문 안의 코드 블록(읽기 · 편집기)도 같은 상자와 같은 흐림이다(`reading.css` · `editor.css`).
 - `tone="error"`는 실패한 일의 출력이다. 다른 오류와 같은 옅은 빨간 면 + `danger-line` 테두리 + 빨간 글자로 선다.
 - 글자 하나만 주면 고정폭으로 보이고, 가리키거나 초점이 들어올 때 오른쪽 위에 복사 버튼이 뜬다(터치 화면은 늘 보인다). 복사하면 2초 동안 체크로 바뀌고 `복사했어요`를 알린다.
 - `CodeBlockContent`는 `wrap`, `lineNumbers`, `startLine`, `maxHeight`(`sm` 256 · `md` 384px)를 받는다. `CodeBlockLine`의 `variant`는 `added`(초록 글자, 앞에 `+`), `removed`(`danger-soft` 바탕에 빨간 글자, 앞에 `−`), `highlighted`(`selected` 바탕)다.
