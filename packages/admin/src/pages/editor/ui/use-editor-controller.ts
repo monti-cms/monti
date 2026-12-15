@@ -189,7 +189,7 @@ export function useEditorController({
 					fields: { [targetTitleKey]: trimmed },
 				});
 				queryClient.setQueryData<EntryList>(
-					entryQueries.list(client, { collection: targetCollection, limit: 200, offset: 0 }).queryKey,
+					entryQueries.list(client, { collection: targetCollection, draft: true, limit: 200, offset: 0 }).queryKey,
 					(prev) => (prev ? { ...prev, items: [created, ...prev.items], total: prev.total + 1 } : prev),
 				);
 				void queryClient.invalidateQueries({ queryKey: entryQueries.all });

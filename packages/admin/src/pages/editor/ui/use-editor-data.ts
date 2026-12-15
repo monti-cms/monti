@@ -70,7 +70,7 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 	const relationTargets = useMemo(() => collectRelationTargets(collection?.fields), [collection?.fields]);
 	const relationQueries = useQueries({
 		queries: relationTargets.map((target) => ({
-			...entryQueries.list(client, { collection: target, limit: 200, offset: 0 }),
+			...entryQueries.list(client, { collection: target, draft: true, limit: 200, offset: 0 }),
 			enabled: Boolean(schema),
 		})),
 	});
