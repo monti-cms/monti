@@ -238,6 +238,17 @@
 
 </details>
 
+<details>
+<summary><strong><code>RND-BLK-13</code></strong> 문단·제목·인용 블록에 유효한 정렬 속성이 있으면 <code>data-align</code>으로 출력하고 비정상 값은 생략한다</summary>
+
+- **전제**: `attrs.align`이 `"center"`인 `paragraph`, `"right"`인 `heading`(level 2), `"left"`인 `quote`, 그리고 허용되지 않은 `"justify"`인 `paragraph`가 담긴 문서가 있다
+- **행동**: `<MontiDoc doc={doc} />`를 렌더링한다
+- **결과**:
+  - `RND-BLK-13.1` 앞 세 블록은 각각 `<p data-align="center">`, `<h2 data-align="right">`, `<blockquote data-align="left">`로 출력된다
+  - `RND-BLK-13.2` `"justify"`가 적힌 문단은 `data-align` 속성 없이 `<p>`로 출력된다
+
+</details>
+
 ---
 
 ## 3. 이미지 · 파일 미디어 연결
