@@ -29,7 +29,7 @@ Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)�
 - 채운 면(fill)과 마우스 올림(hover)은 놓인 바탕 + 1단계, 채운 면에 마우스 올림(fill-hover)은 놓인 바탕 + 2단계다. 떠 있는 판(popover)은 밝게 0단계(그림자로 뜬다), 어둡게 2단계다.
 - 흐린 글자(ink-soft)는 가만히 있는 모든 바탕과 채운 면 위에서 대비 4.5 이상, 진한 선(line-strong)은 흰 판 위에서 대비 3 이상이다.
 
-이 규칙은 `pnpm --filter @monti-cms/ui lint:colors`(`packages/ui/scripts/check-colors.mjs`)가 검사하고, 루트 `pnpm lint`에 들어 있다. 검사가 보는 것은 바탕 · 상태가 밝기 단계에 놓이는지, 마우스 올림이 바탕과 밝기 3 이상 다른지, 흐린 글자와 진한 선의 대비다. 색 있는 줄(빨강 · 벽돌 · 상태색), 고른 줄(`row-selected`), 부품이 알맞은 이름을 고르는지는 검사하지 못한다. 뒤집힌 판이 제 색을 따로 정하면 실패로 알린다.
+이 규칙은 `pnpm --filter @monti-cms/ui lint:colors`(`packages/ui/scripts/check-colors.mjs`)가 검사하고, 루트 `pnpm lint`에 들어 있다. 검사가 보는 것은 바탕 · 상태가 밝기 단계에 놓이는지, 마우스 올림이 바탕과 밝기 3 이상 다른지, 흐린 글자와 진한 선의 대비다. 그리고 원본 색 줄의 번호가 밝기와 맞는지, 쓰임새 색이 원본 색 줄만 가리키는지(그림자 · 가림막 · 스크롤 막대 같은 반투명 막은 예외), 뒤집힌 판이 제 색을 따로 정하지 않는지도 본다. 색 있는 줄(빨강 · 벽돌 · 상태색)과 고른 줄(`row-selected`)이 바탕 단계에 놓이는지, 부품이 알맞은 이름을 고르는지는 검사하지 못한다.
 
 새 색이 필요하면 이 규칙으로 만든다. 그 전에 가장 가까운 기존 토큰으로 되는지 먼저 본다.
 
@@ -68,7 +68,7 @@ Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)�
 | `fill-hover` | `sand-88` | `navy-39` | 채운 면의 마우스 올림 |
 | `row-stripe` | `sand-98` | `navy-26` | 표 짝수 줄 |
 | `row-hover` | `sand-92` | `navy-34` | 표 줄 마우스 올림 |
-| `row-selected` | `oklch(0.955 0.032 85)` | `oklch(0.37 0.055 286)` | 표 고른 줄, 끌어 놓을 줄 |
+| `row-selected` | `cream-96` | `indigo-37` | 표 고른 줄, 끌어 놓을 줄 |
 | `primary` | `navy-26` | `navy-94` | 주 버튼, 켜진 체크칸 · 스위치 · 라디오 |
 | `primary-hover` | `navy-30` | `navy-99` | 주 버튼 마우스 올림 |
 | `on-primary` | `sand-100` | `navy-26` | 주 버튼 위 글자 |

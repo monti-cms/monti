@@ -1,6 +1,7 @@
 // styles/theme.css의 바탕 · 글자 색이 테마 머리의 규칙을 지키는지 검사한다.
 // 검사하는 것: 바탕과 상태가 '흰 판 + n칸'에 놓이는지, 마우스 올림이 3 이상 바뀌는지, 흐린 글자와 진한 선의 대비.
 // 뒤집힌 판(data-monti-inverse)은 반대 테마의 쓰임새 색을 그대로 쓰므로, 그 판만의 색을 따로 정하면 실패로 알린다.
+// 원본 색 줄은 번호가 밝기(반올림)와 맞는지, 쓰임새 색은 원본 색 줄만 가리키는지(가림막 같은 반투명은 VEILS만) 본다.
 // 검사하지 못하는 것: 색 있는 줄(빨강 · 상태색), 부품이 알맞은 쓰임새 이름을 고르는지.
 import { readFileSync } from "node:fs";
 
@@ -50,6 +51,46 @@ const LADDER = [
 	"hover",
 	"fill-hover",
 ];
+
+// 쓰임새 색 중 원본 색 줄을 가리키지 않고 반투명 값을 바로 쓰는 것. 아래 화면을 비춰 보이게 하는 막뿐이다.
+const VEILS = new Set(["--monti-scrollbar", "--monti-scrollbar-hover"]);
+
+// sRGB 16진 색 → OKLCH 밝기
+function hexLightness(hex) {
+	const lin = (i) => {
+		const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+		return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+	};
+	const [r, g, b] = [lin(1), lin(3), lin(5)];
+	const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+	const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+	const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+	return 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+}
+
+function checkRamps(all, errors) {
+	for (const block of all.filter((b) => b.selector === ROOT)) {
+		for (const [name, value] of Object.entries(block.decls)) {
+			const number = /^--monti-[a-z]+-(\d+)$/.exec(name)?.[1];
+			const L = /^#[0-9a-f]{6}$/i.test(value) ? hexLightness(value) : oklch(value)?.L;
+			if (number === undefined || L === undefined) continue;
+			if (Math.round(L * 100 + 1e-9) !== Number(number))
+				errors.push(`원본 색 ${name}의 번호가 밝기 ${(L * 100).toFixed(1)}와 맞지 않는다`);
+		}
+	}
+}
+
+function checkRoles(all, errors) {
+	const roleBlocks = all.filter(
+		(b) => b.selector === LIGHT || b.selector === DARK || b.selector.includes("[data-monti-surface="),
+	);
+	for (const block of roleBlocks) {
+		for (const [name, value] of Object.entries(block.decls)) {
+			if (VEILS.has(name) || /^var\(--monti-[\w-]+\)$/.test(value)) continue;
+			errors.push(`쓰임새 색 ${name}이 원본 색 줄을 가리키지 않고 값(${value})을 바로 쓴다`);
+		}
+	}
+}
 
 function blocks(css) {
 	const clean = css.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -114,6 +155,8 @@ export function checkColors(css) {
 		if (block.selector.includes(INVERSE) && block.selector !== LIGHT && block.selector !== DARK && own.length > 0)
 			errors.push(`뒤집힌 판이 반대 테마의 값 대신 제 색을 정했다 — ${block.selector}: ${own.join(", ")}`);
 	}
+	checkRamps(all, errors);
+	checkRoles(all, errors);
 	for (const [name, ctx] of Object.entries(CONTEXTS)) {
 		const get = resolveContext(all, ctx.selectors);
 		// 고른 선택자가 theme.css에 없으면 바깥 값으로 몰래 검사하게 되므로 실패로 알린다(선택자를 고쳐 쓰거나 나눴을 때).

@@ -230,6 +230,9 @@
 	--monti-brick-50: #b42318;
 	--monti-brick-44: oklch(0.44 0.065 8);
 	--monti-brick-32: oklch(0.32 0.036 8);
+	/* 고른 표 줄: 밝게는 옅은 크림, 어둡게는 남색보다 채도를 올린 쪽빛 */
+	--monti-cream-96: oklch(0.955 0.032 85);
+	--monti-indigo-37: oklch(0.37 0.055 286);
 	/* 초록: 발행됨 */
 	--monti-green-80: #4ade80;
 	--monti-green-53: #15803d;
@@ -333,7 +336,7 @@
 	/* 표 */
 	--monti-row-stripe: var(--monti-sand-98);
 	--monti-row-hover: var(--monti-sand-92);
-	--monti-row-selected: oklch(0.955 0.032 85);
+	--monti-row-selected: var(--monti-cream-96);
 	/* 강조 */
 	--monti-primary: var(--monti-navy-26);
 	--monti-primary-hover: var(--monti-navy-30);
@@ -397,7 +400,7 @@
 	--monti-fill-hover: var(--monti-navy-39);
 	--monti-row-stripe: var(--monti-navy-26);
 	--monti-row-hover: var(--monti-navy-34);
-	--monti-row-selected: oklch(0.37 0.055 286);
+	--monti-row-selected: var(--monti-indigo-37);
 	--monti-tonal: var(--monti-navy-50);
 	--monti-on-tonal: var(--monti-navy-94);
 	--monti-on-tonal-soft: var(--monti-slate-77);
