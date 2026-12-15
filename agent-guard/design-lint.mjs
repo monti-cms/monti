@@ -4,6 +4,7 @@
 // CSS 생 색상으로 토큰 체계를 우회할 수 있다. 이 가드는 AST와 CSS 스캔으로 그 우회를 막는다.
 // 지운 토큰 이름(옛 모서리 단계 · 회색 줄 · 그림자 · primary-soft · status-*-bg 등)은 admin과 ui 전체(스토리 · theme.css 포함)의
 // 글자를 그대로 훑어 되살아나지 못하게 한다.
+// 원본(Base) 토큰(`--monti-sand-96`, `--monti-navy-94`, `--monti-font-size-14` 등)은 `theme.css` 바깥에서 직접 쓰지 못하게 막는다.
 //
 //   checkDesignLint(root) → 위반 메시지 목록(빈 배열이면 통과).
 
@@ -53,6 +54,12 @@ const REMOVED_TOKENS = [
 		"`--monti-ink-soft` · `--monti-line` · `--monti-line-soft` · `--monti-line-strong` · `--monti-selected`",
 	],
 ];
+
+// 원본(Base) 토큰: `theme.css` 안에서만 참조하고 화면·부품 코드에서 직접 쓰지 못하게 차단한다.
+// 지운 토큰(`gray-*`, `rose-*`, `shadow-*`, `surface-*`)은 REMOVED_TOKENS에서 따로 안내하므로 중복 경고를 피한다.
+const BASE_TOKEN =
+	/(?<![\w-])--monti-(?:font-(?:size|line|weight)|(?!(?:gray|rose|shadow|surface)-)[a-z]+)-\d+(?![\w-])/g;
+const BASE_TOKEN_EXEMPT = "packages/ui/styles/theme.css";
 
 // 구조 크기(`w-`, `max-w-`, `grid-cols-` 등)는 허용하고, 디자인 토큰 영역의 임의 값만 차단한다.
 const BLOCKED_ARBITRARY_PREFIX =
@@ -364,11 +371,30 @@ function checkRemovedTokens(root, problems) {
 	}
 }
 
-/** `packages/admin/src`의 정적 디자인 린트와 admin · ui의 지운 토큰 검사를 실행해 위반 목록을 돌려준다. */
+/** `theme.css` 바깥의 admin · ui 파일에서 원본(Base) 토큰 직접 참조를 차단한다. */
+function checkBaseTokens(root, problems) {
+	for (const dir of REMOVED_TOKEN_DIRS) {
+		for (const file of walkFiles(path.join(root, dir), (full) => REMOVED_TOKEN_FILE.test(full))) {
+			const relative = path.relative(root, file).split(path.sep).join("/");
+			if (relative === BASE_TOKEN_EXEMPT) continue;
+			const lines = readFileSync(file, "utf8").split("\n");
+			for (let i = 0; i < lines.length; i++) {
+				for (const match of lines[i].matchAll(BASE_TOKEN)) {
+					problems.push(
+						`${relative}:${i + 1}: 원본(Base) 토큰 \`${match[0]}\`은 \`theme.css\` 밖에서 직접 쓰지 마세요. 쓰임새(Semantic) 또는 부품(Component) 토큰을 사용하세요.`,
+					);
+				}
+			}
+		}
+	}
+}
+
+/** `packages/admin/src`의 정적 디자인 린트와 admin · ui의 지운 토큰 · 원본 토큰 검사를 실행해 위반 목록을 돌려준다. */
 export function checkDesignLint(root) {
 	const adminDir = path.join(root, ADMIN_SRC);
 	const problems = [];
 	checkRemovedTokens(root, problems);
+	checkBaseTokens(root, problems);
 	if (!existsSync(adminDir)) return problems;
 
 	const tsFiles = walkFiles(adminDir, (full) => {

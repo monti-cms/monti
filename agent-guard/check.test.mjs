@@ -194,6 +194,8 @@ describe("protected files", () => {
 		["a shared root lint plugin", () => ["biome-plugins/p.grit", "new\n"]],
 		["a cli lint config", () => ["packages/cli/biome.json", '{"x":1}\n']],
 		["a core integration test", () => ["packages/core/tests/integration.test.ts", "test();\n"]],
+		["the UI theme tokens", () => ["packages/ui/styles/theme.css", ":root { --monti-sand-96: #fff; }\n"]],
+		["the UI color guard", () => ["packages/ui/scripts/check-colors.mjs", "export {};\n"]],
 	];
 
 	for (const [title, change] of cases) {
@@ -656,6 +658,8 @@ describe("--pre-tool", () => {
 			"docs/notes.md",
 			"docs/acceptance/core/a.md",
 			"agent-guard/check.mjs",
+			"packages/ui/styles/theme.css",
+			"packages/ui/scripts/check-colors.mjs",
 			"package.json",
 		];
 		for (const thread of [PM, ""])
@@ -674,6 +678,8 @@ describe("--pre-tool", () => {
 			"packages/core/vitest.config.ts",
 			"docs/acceptance/core/a.md",
 			"agent-guard/check.mjs",
+			"packages/ui/styles/theme.css",
+			"packages/ui/scripts/check-colors.mjs",
 			".secretlintrc.json",
 		]) {
 			const result = edit(f, { tool_name: "Write", tool_input: { file_path: path.join(f.repo, file) } });

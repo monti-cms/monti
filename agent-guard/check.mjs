@@ -34,6 +34,8 @@ const PROTECTED_FILES = new Set([
 	".gemini/settings.json",
 	".secretlintrc.json",
 	"stryker.base.mjs",
+	"packages/ui/styles/theme.css",
+	"packages/ui/scripts/check-colors.mjs",
 ]);
 const PROTECTED_PACKAGE_PATTERNS = [
 	/^packages\/[^/]+\/(?:biome-plugins|tests)\//,

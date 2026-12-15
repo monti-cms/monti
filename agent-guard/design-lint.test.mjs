@@ -193,6 +193,48 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 		);
 	});
 
+	it("원본(Base) 팔레트 · 글자 크기 토큰을 theme.css 밖에서 직접 참조하면 차단하고 theme.css 내부는 허용한다", () => {
+		const root = createFixture({
+			"packages/admin/src/pages/list/base-leak.tsx": `
+				export const Leak = () => (
+					<div className="bg-[var(--monti-navy-94)]" style={{ color: "var(--monti-sand-96)" }}>
+						<span style={{ fontSize: "var(--monti-font-size-14)" }} />
+					</div>
+				);
+			`,
+			"packages/admin/src/pages/list/base-leak.css": `
+				.row { background: var(--monti-cream-96); line-height: var(--monti-font-line-20); }
+			`,
+			"packages/ui/src/primitives/badge.tsx": `export const B = () => <span style={{ color: "var(--monti-indigo-37)" }} />;`,
+			"packages/ui/styles/theme.css": `
+				:where(:root) {
+					--monti-sand-96: oklch(0.96 0.005 85);
+					--monti-frame: var(--monti-sand-96);
+					--monti-font-size-14: 14px;
+					--monti-text-body-size: var(--monti-font-size-14);
+				}
+			`,
+		});
+		const problems = checkDesignLint(root);
+		const names = problems
+			.map((p) => p.match(/원본\(Base\) 토큰 `([^`]+)`/)?.[1])
+			.filter(Boolean)
+			.sort();
+		assert.deepEqual(
+			names,
+			[
+				"--monti-cream-96",
+				"--monti-font-line-20",
+				"--monti-font-size-14",
+				"--monti-indigo-37",
+				"--monti-navy-94",
+				"--monti-sand-96",
+			].sort(),
+			problems.join("\n"),
+		);
+		assert.equal(problems.length, 6, problems.join("\n"));
+	});
+
 	it("테스트 · 스토리 · 픽스처 파일은 검사에서 제외한다", () => {
 		const root = createFixture({
 			"packages/admin/src/pages/list/list.stories.tsx": `export const S = () => <button className="bg-[#fff]" style={{ padding: 12 }} />;`,
