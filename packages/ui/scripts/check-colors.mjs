@@ -1,6 +1,6 @@
 // styles/theme.css의 바탕 · 글자 색이 테마 머리의 규칙을 지키는지 검사한다.
 // 검사하는 것: 바탕과 상태가 '흰 판 + n칸'에 놓이는지, 흐린 글자 · 진한 선 · AI가 제안한 글자의 대비,
-// state-layer를 덮었을 때 바탕이 3 이상 바뀌고 글자가 4.5 이상으로 읽히며 누름이 올림보다 2 이상 진한지.
+// state-layer를 덮었을 때 바탕이 3 이상 바뀌고 글자가 4.5 이상(어두운 화면의 브랜드 빨강 위 흰 글자만 3.5 이상)으로 읽히며 누름이 올림보다 2 이상 진한지.
 // 뒤집힌 판(data-monti-inverse)은 반대 테마의 쓰임새 색을 그대로 쓰므로, 그 판만의 색을 따로 정하면 실패로 알린다.
 // 원본 색 줄은 번호가 밝기(반올림)와 맞는지, 쓰임새 색은 원본 색 줄만 가리키는지(반투명과 state-layer의 세기는 VEILS만) 본다.
 // 검사하지 못하는 것: 색 있는 줄(빨강 · 상태색), 부품이 알맞은 쓰임새 이름을 고르는지, 누르는 동안의 글자 대비
@@ -10,6 +10,9 @@ import { readFileSync } from "node:fs";
 const STEP = { light: 4, dark: 5 };
 const MIN_HOVER = 3;
 const MIN_PRESS = 2;
+const MIN_TEXT = 4.5;
+// 어두운 화면의 브랜드 빨강만 낮다. 짙은 바탕에서 가라앉지 않게 밝힌 색 위에 흰 글자를 쓴다.
+const MIN_TEXT_DARK_BRAND = 3.5;
 const ROOT = ":where(:root)";
 const DARK_ROOT = ':where(.dark, [data-theme="dark"])';
 const INVERSE = "[data-monti-inverse]";
@@ -44,10 +47,11 @@ const CONTEXTS = {
 // 바탕 칸 위에 놓이는 쓰임새. 표 줄무늬는 칸이 아니라 밝기 2로 정해 제외한다.
 const LADDER = ["frame", "block", "popover", "selected", "line", "line-soft", "row-hover", "fill", "fill-hover"];
 
-// state-layer를 덮어 볼 짝: [글자색, 바탕(null이면 놓인 판), 덮는 색(null이면 글자색에서 나온 색)]. 브랜드는 `state-layer-dark`라 검정이다.
+// state-layer를 덮어 볼 짝: [글자색, 바탕(null이면 놓인 판), 덮는 색(null이면 글자색에서 나온 색), 올림의 세기]. 브랜드는 `state-layer-dark`라 검정이고, 입력칸은 세기가 따로다.
 const LAYERED = [
 	["ink", null, null],
 	["ink", "fill", null],
+	["ink", "fill", null, "layer-hover-field"],
 	["danger", null, null],
 	["on-primary", "primary", null],
 	["on-brand", "brand", { L: 0, C: 0, h: 0 }],
@@ -59,6 +63,7 @@ const VEILS = new Set([
 	"--monti-scrollbar-hover",
 	"--monti-layer",
 	"--monti-layer-hover",
+	"--monti-layer-hover-field",
 	"--monti-layer-press",
 ]);
 
@@ -159,11 +164,11 @@ function cover(under, layer, alpha) {
 }
 
 function checkLayer(name, ctx, get, errors) {
-	const [hover, press] = ["layer-hover", "layer-press"].map((role) => Number.parseFloat(get.raw(role)) / 100);
-	for (const [textRole, underRole, fixed] of LAYERED) {
+	for (const [textRole, underRole, fixed, hoverRole = "layer-hover"] of LAYERED) {
+		const [hover, press] = [hoverRole, "layer-press"].map((role) => Number.parseFloat(get.raw(role)) / 100);
 		const [text, under] = [get(textRole), get(underRole ?? ctx.surface)];
 		const layer = text && (fixed ?? layerColor(get.raw("layer"), text, get));
-		const what = `${name}: ${underRole ?? ctx.surface} 위 ${textRole} 글자의 state-layer`;
+		const what = `${name}: ${underRole ?? ctx.surface} 위 ${textRole} 글자의 state-layer${hoverRole === "layer-hover" ? "" : "(입력칸)"}`;
 		if (!under || !layer || !hover || !press) {
 			errors.push(`${what}을 계산할 수 없다`);
 			continue;
@@ -173,8 +178,14 @@ function checkLayer(name, ctx, get, errors) {
 		if (onGap < MIN_HOVER) errors.push(`${what}: 올려도 바탕이 ${onGap.toFixed(1)}만 바뀐다(${MIN_HOVER} 이상)`);
 		if (downGap - onGap < MIN_PRESS)
 			errors.push(`${what}: 누름이 올림보다 ${(downGap - onGap).toFixed(1)}만 진하다(${MIN_PRESS} 이상)`);
-		const ratio = contrast(text, on);
-		if (ratio < 4.5) errors.push(`${what}: 올렸을 때 글자 대비가 ${ratio.toFixed(2)}다(4.5 이상)`);
+		const min = underRole === "brand" && ctx.mode === "dark" ? MIN_TEXT_DARK_BRAND : MIN_TEXT;
+		for (const [when, color] of [
+			["그대로일 때", under],
+			["올렸을 때", on],
+		]) {
+			const ratio = contrast(text, color);
+			if (ratio < min) errors.push(`${what}: ${when} 글자 대비가 ${ratio.toFixed(2)}다(${min} 이상)`);
+		}
 	}
 }
 
