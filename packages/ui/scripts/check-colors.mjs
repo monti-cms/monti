@@ -1,6 +1,6 @@
 // styles/theme.css의 바탕 · 글자 색이 테마 머리의 규칙을 지키는지 검사한다.
 // 검사하는 것: 바탕과 상태가 '흰 판 + n칸'에 놓이는지, 흐린 글자 · 진한 선 · AI가 제안한 글자의 대비,
-// state-layer를 덮었을 때 바탕이 3 이상 바뀌고 글자가 4.5 이상(어두운 화면의 브랜드 빨강 위 흰 글자만 3.5 이상)으로 읽히며 누름이 올림보다 2 이상 진한지.
+// state-layer를 덮었을 때 바탕이 3 이상 바뀌고 글자가 4.5 이상(브랜드 빨강 위 흰 글자만 3 이상)으로 읽히며 누름이 올림보다 2 이상 진한지.
 // 뒤집힌 판(data-monti-inverse)은 반대 테마의 쓰임새 색을 그대로 쓰므로, 그 판만의 색을 따로 정하면 실패로 알린다.
 // 원본 색 줄은 번호가 밝기(반올림)와 맞는지, 쓰임새 색은 원본 색 줄만 가리키는지(반투명과 state-layer의 세기는 VEILS만) 본다.
 // 검사하지 못하는 것: 색 있는 줄(빨강 · 상태색), 부품이 알맞은 쓰임새 이름을 고르는지, 누르는 동안의 글자 대비
@@ -11,8 +11,8 @@ const STEP = { light: 4, dark: 5 };
 const MIN_HOVER = 3;
 const MIN_PRESS = 2;
 const MIN_TEXT = 4.5;
-// 어두운 화면의 브랜드 빨강만 낮다. 짙은 바탕에서 가라앉지 않게 밝힌 색 위에 흰 글자를 쓴다.
-const MIN_TEXT_DARK_BRAND = 3.5;
+// 브랜드 빨강만 낮다. Monti 그림과 같은 색을 지키고 그 위에 짧고 굵은 흰 글자만 쓴다.
+const MIN_TEXT_BRAND = 3;
 const ROOT = ":where(:root)";
 const DARK_ROOT = ':where(.dark, [data-theme="dark"])';
 const INVERSE = "[data-monti-inverse]";
@@ -178,7 +178,7 @@ function checkLayer(name, ctx, get, errors) {
 		if (onGap < MIN_HOVER) errors.push(`${what}: 올려도 바탕이 ${onGap.toFixed(1)}만 바뀐다(${MIN_HOVER} 이상)`);
 		if (downGap - onGap < MIN_PRESS)
 			errors.push(`${what}: 누름이 올림보다 ${(downGap - onGap).toFixed(1)}만 진하다(${MIN_PRESS} 이상)`);
-		const min = underRole === "brand" && ctx.mode === "dark" ? MIN_TEXT_DARK_BRAND : MIN_TEXT;
+		const min = underRole === "brand" ? MIN_TEXT_BRAND : MIN_TEXT;
 		for (const [when, color] of [
 			["그대로일 때", under],
 			["올렸을 때", on],
