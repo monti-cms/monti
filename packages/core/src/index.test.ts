@@ -17,7 +17,7 @@ import {
 import { createMemoryStorage } from "./__test__/memory-storage";
 import { holdingAfter, overlap } from "./__test__/race";
 import { initial } from "./db/migrations/0001-initial";
-import type { Database, Migration } from "./db/types";
+import type { Database, Migration, MigrationDb } from "./db/types";
 import { createMonti } from "./engine/engine";
 import { defineWrite } from "./engine/operation";
 import {
@@ -188,7 +188,7 @@ function start(plugins: Plugin[], startSchema: Schema = schema, config: Partial<
 }
 
 /** 코어 테이블을 가리키는 플러그인 테이블: 코어 마이그레이션 뒤에만 만들 수 있다. */
-async function createPhotos(pluginDb: Kysely<unknown>): Promise<void> {
+async function createPhotos(pluginDb: MigrationDb): Promise<void> {
 	await pluginDb.schema
 		.createTable("albums_photos")
 		.addColumn("id", "uuid", (column) => column.primaryKey())
@@ -201,7 +201,7 @@ async function tagRun(input: { name: string }): Promise<{ tag: string }> {
 }
 
 /** 프로젝트의 마이그레이션 단계가 만드는 테이블. */
-async function createNotes(projectDb: Kysely<unknown>): Promise<void> {
+async function createNotes(projectDb: MigrationDb): Promise<void> {
 	await projectDb.schema
 		.createTable("project_notes")
 		.addColumn("id", "uuid", (column) => column.primaryKey())

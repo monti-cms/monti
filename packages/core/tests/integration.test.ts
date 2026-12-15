@@ -12,6 +12,7 @@ import {
 	defineRead,
 	defineWrite,
 	type Migration,
+	type MigrationDb,
 	type Monti,
 	type MontiConfig,
 	MontiError,
@@ -705,7 +706,7 @@ type AuditTables = {
 };
 
 /** 플러그인의 첫 마이그레이션: 코어 `folders`를 가리키는 감사 기록 테이블. */
-async function createAuditTable(db: Kysely<unknown>): Promise<void> {
+async function createAuditTable(db: MigrationDb): Promise<void> {
 	await db.schema
 		.createTable("plugin_audit")
 		.addColumn("id", "uuid", (column) => column.primaryKey())

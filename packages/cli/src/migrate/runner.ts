@@ -4,6 +4,7 @@ import {
 	coreMigrations,
 	type Database,
 	type Migration,
+	type MigrationDb,
 	type MontiConfig,
 	migrate,
 	migrateMonti,
@@ -92,7 +93,7 @@ async function applyMigrations({ db, project, dir }: RunOptions): Promise<string
 
 /** `step`을 실행하고, 실행이 끝나면 그 이름을 `applied`에 더하는 단계. */
 function recordingTo(applied: string[], step: Migration): Migration {
-	async function up(db: Kysely<unknown>): Promise<void> {
+	async function up(db: MigrationDb): Promise<void> {
 		await step.up(db);
 		applied.push(step.name);
 	}
@@ -185,7 +186,7 @@ async function readPendingSqlSteps(db: Kysely<Database>, dir: string): Promise<M
 
 /** 이름이 `name`이고, `text`의 SQL을 바인딩 없이 그대로(여러 문장이어도 한 번에) 실행하는 단계. */
 function sqlStep(name: string, text: string): Migration {
-	async function up(db: Kysely<unknown>): Promise<void> {
+	async function up(db: MigrationDb): Promise<void> {
 		await sql.raw(text).execute(db);
 	}
 	return { name, up };
