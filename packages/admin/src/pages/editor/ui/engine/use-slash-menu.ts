@@ -1,35 +1,72 @@
+import { closeHistory } from "@tiptap/pm/history";
+import type { Transaction } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
-import { type RefObject, useMemo, useRef, useState } from "react";
-import type { SlashItem } from "../slash-menu.tsx";
-import type { BodyHost } from "./body-host.tsx";
-import { detectSlash, type SlashState } from "./floating-position.ts";
+import { useMemo, useRef, useState } from "react";
+import { filterSlashItems } from "../../model/slash-filter.ts";
+import { type BodyHost, editBody } from "./body-host.tsx";
+import { detectSlash, type SlashCommand } from "./floating-position.ts";
+import type { SlashItem } from "./slash-items.ts";
 
-/** 친 글에 맞는 항목. 글자에 바로 붙은 `/`는 `1/2` 같은 글일 수 있어, 글줄 안에 넣는 항목을 이름으로 칠 때만 맞는다. */
-function matchItems(items: readonly SlashItem[], slash: SlashState | null): SlashItem[] {
-	if (!slash) return [];
-	const { query, place } = slash;
-	if (place === "attached") {
-		return items.filter((item) => item.inline && query !== "" && item.label.toLowerCase().startsWith(query));
-	}
-	return items.filter((item) => item.label.toLowerCase().includes(query) || item.keywords.includes(query));
+/** 맞는 항목이 없을 때 이만큼보다 더 치면 명령이 아니라 글로 본다. */
+const MISSED_MAX = 2;
+
+/** 손잡이의 `+`로 연 줄에서 찾는 글. `/` 없이 쳐도 찾는다. 커서가 그 줄을 떠나면 없다. */
+function detectLine({ state }: Editor, line: number): SlashCommand | null {
+	const { $from, empty } = state.selection;
+	if (!empty || $from.parent.type.name !== "paragraph" || $from.start() !== line) return null;
+	return { from: line, to: $from.end(), query: $from.parent.textContent.replace(/^\//, "") };
 }
 
-/** `/` 슬래시 메뉴의 상태와 글쇠. 문단 맨 앞이 아니면 맞는 항목이 있을 때만 뜬다. */
-export function useSlashMenu(allItems: readonly SlashItem[], container: RefObject<HTMLElement | null>, host: BodyHost) {
-	const [typed, setTyped] = useState<SlashState | null>(null);
-	const [index, setIndex] = useState(0);
-	const items = useMemo(() => matchItems(allItems, typed), [allItems, typed]);
-	const slash = typed && (typed.place === "start" || items.length > 0) ? typed : null;
+const undone = (tr: Transaction) => tr.getMeta("history$") !== undefined;
 
+/** `/` 슬래시 메뉴의 상태와 글쇠. */
+export function useSlashMenu(allItems: readonly SlashItem[], host: BodyHost) {
+	const [command, setCommand] = useState<SlashCommand | null>(null);
+	const [index, setIndex] = useState(0);
+	const items = useMemo(() => (command ? filterSlashItems(allItems, command.query) : []), [allItems, command]);
+	/** `+`로 연 줄의 글이 시작되는 자리. */
+	const line = useRef<number | null>(null);
+	/** 닫은 `/`의 자리. 그 명령을 떠날 때까지 다시 열지 않는다. */
+	const closed = useRef<number | null>(null);
+
+	const show = (next: SlashCommand | null) => {
+		setCommand(next);
+		setIndex(0);
+	};
+	const close = () => {
+		closed.current = command?.from ?? null;
+		line.current = null;
+		setCommand(null);
+	};
 	const choose = (editor: Editor, item: SlashItem) => {
-		if (slash) item.run(editor, slash.range, host);
-		setTyped(null);
+		if (!command) return;
+		const { from, to } = command;
+		line.current = null;
+		setCommand(null);
+		editBody(editor, (tr) => {
+			if (to > from) closeHistory(tr).delete(from, to);
+			item.edit?.(tr);
+		});
+		item.after?.(editor, host);
 	};
 	const move = (step: number) => setIndex((was) => (was + step + items.length) % items.length);
+
+	/** 본문이 바뀔 때마다 부른다. 메뉴는 글을 칠 때만 열리고, 커서를 옮겨서는 열리지 않는다. */
+	const track = (editor: Editor, tr: Transaction) => {
+		if (!tr.docChanged && !tr.selectionSet) return;
+		const lined = line.current === null ? null : detectLine(editor, line.current);
+		if (!lined) line.current = null;
+		const found = lined ?? detectSlash(editor.state);
+		if (found?.from !== closed.current) closed.current = null;
+		const typing = command !== null || lined !== null || (tr.docChanged && !undone(tr));
+		const missed =
+			found && [...found.query].length > MISSED_MAX && filterSlashItems(allItems, found.query).length === 0;
+		show(found && closed.current === null && typing && !missed ? found : null);
+	};
 	const onKeyDown = (editor: Editor | null, event: KeyboardEvent): boolean => {
-		if (!slash || !editor || event.isComposing || event.keyCode === 229) return false;
-		const chosen = items[index] ?? items[0];
-		if (event.key === "Escape") setTyped(null);
+		if (!command || !editor || event.isComposing || event.keyCode === 229) return false;
+		const chosen = items[index];
+		if (event.key === "Escape") close();
 		else if (!chosen) return false;
 		else if (event.key === "ArrowDown") move(1);
 		else if (event.key === "ArrowUp") move(-1);
@@ -38,22 +75,22 @@ export function useSlashMenu(allItems: readonly SlashItem[], container: RefObjec
 		event.preventDefault();
 		return true;
 	};
-	const live = useRef(onKeyDown);
-	live.current = onKeyDown;
+	const live = useRef({ onKeyDown, track });
+	live.current = { onKeyDown, track };
 
 	return {
-		slash,
+		command,
 		items,
 		index,
+		setIndex,
 		choose,
-		close: () => setTyped(null),
-		/** 커서가 움직일 때마다 부른다. 메뉴를 띄울 자리면 참이다. */
-		track: (editor: Editor): boolean => {
-			const next = detectSlash(editor, container.current);
-			setTyped(next);
-			if (next) setIndex(0);
-			return next !== null && (next.place === "start" || matchItems(allItems, next).length > 0);
+		close,
+		/** 커서가 있는 빈 줄에서 `/` 없이 연다. */
+		openLine: (editor: Editor) => {
+			line.current = editor.state.selection.$from.start();
+			show(detectLine(editor, line.current));
 		},
-		handleKeyDown: (editor: Editor | null, event: KeyboardEvent) => live.current(editor, event),
+		track: (editor: Editor, tr: Transaction) => live.current.track(editor, tr),
+		handleKeyDown: (editor: Editor | null, event: KeyboardEvent) => live.current.onKeyDown(editor, event),
 	};
 }

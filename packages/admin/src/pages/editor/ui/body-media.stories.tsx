@@ -158,7 +158,7 @@ export const RemoveBlocks: Story = {
 		await press("파일 지우기");
 		await putCaret(body.querySelector("td"));
 		await press("표 메뉴");
-		await userEvent.click(await screen.findByRole("menuitem", { name: "표 지우기" }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "지우기" }));
 		await waitFor(() => {
 			// ADM-BLK-13.1
 			expect(body.querySelector("[data-monti-image], [data-monti-file], table")).toBeNull();

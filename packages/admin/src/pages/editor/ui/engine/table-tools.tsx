@@ -4,8 +4,9 @@ import { type Editor, useEditorState } from "@tiptap/react";
 import { useState } from "react";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
 import { columnShares, moveBorder, savedShares } from "../../model/table-columns.ts";
+import { editBody } from "./body-host.tsx";
 import { type CellSpot, caretCell, columnCount, editTable, type TableEdit, type TableSpot } from "./table-commands.ts";
-import { ColumnGrip, RowGrip, TableHandle } from "./table-menus.tsx";
+import { ColumnGrip, RowGrip } from "./table-menus.tsx";
 import { paintShares } from "./table-nodes.ts";
 import { useHoveredTable, useWidth } from "./use-table-box.ts";
 
@@ -74,7 +75,7 @@ function ColumnBorders({ editor, table, element }: { editor: Editor; table: Tabl
 	));
 }
 
-/** 본문 표의 도구: 블록 손잡이 · 열과 행 손잡이 · 더하기 띠 · 열 경계. 읽기 전용에서는 두지 않는다. */
+/** 본문 표의 도구: 열과 행 손잡이 · 더하기 띠 · 열 경계. 읽기 전용에서는 두지 않는다. */
 export function TableTools({ editor }: { editor: Editor }) {
 	const m = useMessages();
 	const active = useActiveTable(editor);
@@ -82,15 +83,7 @@ export function TableTools({ editor }: { editor: Editor }) {
 	const { table, element, caret } = active;
 	const columns = columnCount(table.node);
 	const rows = table.node.childCount;
-	const edit = (change: TableEdit) =>
-		editor
-			.chain()
-			.command(({ tr }) => {
-				editTable(tr, table, change);
-				return true;
-			})
-			.focus(undefined, { scrollIntoView: false })
-			.run();
+	const edit = (change: TableEdit) => editBody(editor, (tr) => editTable(tr, table, change), { scroll: false });
 	const edge = (along: "column" | "row") => () => {
 		const { left, right, top, bottom, width, height } = element.getBoundingClientRect();
 		return along === "column"
@@ -99,7 +92,6 @@ export function TableTools({ editor }: { editor: Editor }) {
 	};
 	return (
 		<>
-			<TableHandle editor={editor} table={table} element={element} />
 			{caret ? (
 				<>
 					<ColumnGrip element={element} column={caret.column} only={columns === 1} onEdit={edit} />

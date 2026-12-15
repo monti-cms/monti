@@ -284,7 +284,7 @@ export const UploadGuards: Story = {
 		const body = await within(canvasElement).findByRole("textbox", { name: "본문" });
 		await userEvent.click(body);
 		await userEvent.type(body, "/이미지");
-		await userEvent.click(await screen.findByRole("menuitem", { name: "이미지" }));
+		await userEvent.click(await screen.findByRole("option", { name: "이미지" }));
 		const tickets = busy.calls("media.startUpload").length;
 		await chooseFile("spec.pdf", "application/pdf");
 		const alert = await within(await screen.findByRole("dialog")).findByRole("alert");

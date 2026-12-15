@@ -204,14 +204,14 @@ export async function saveBody(canvasElement: HTMLElement, scene: ReturnType<typ
 export const findBody = (canvasElement: HTMLElement) =>
 	within(canvasElement).findByRole<HTMLElement>("textbox", { name: "본문" });
 
-/** 본문의 `element` 안 글 끝에 커서를 둔다. */
-export async function putCaret(element: Element | null | undefined) {
+/** 본문의 `element` 안 글 끝(`start`면 맨 앞)에 커서를 둔다. */
+export async function putCaret(element: Element | null | undefined, edge: "start" | "end" = "end") {
 	const body = element?.closest<HTMLElement>(".ProseMirror");
 	if (!element || !body) throw new Error("본문에서 커서를 둘 곳을 찾지 못했다");
 	body.focus();
 	const range = document.createRange();
 	range.selectNodeContents(element);
-	range.collapse(false);
+	range.collapse(edge === "start");
 	const selection = window.getSelection();
 	selection?.removeAllRanges();
 	selection?.addRange(range);
@@ -222,8 +222,47 @@ export async function putCaret(element: Element | null | undefined) {
 /** 커서 자리에 `/`와 이름을 쳐서 블록을 넣는다. */
 export async function slash(label: string) {
 	await userEvent.keyboard(`/${label.replaceAll(" ", "").slice(0, 1)}`);
-	await userEvent.click(await screen.findByRole("menuitem", { name: label }));
+	await userEvent.click(await screen.findByRole("option", { name: label }));
 }
+
+/** 본문의 `element`를 가리켜 나온 손잡이(표면 `표 메뉴`)를 눌러 메뉴를 열고, 항목 이름들을 돌려준다. */
+export async function openBlockMenu(element: Element | null | undefined, grip = "옮기기 · 메뉴"): Promise<string[]> {
+	if (!element) throw new Error("본문에서 블록을 찾지 못했다");
+	await userEvent.hover(element);
+	await press(grip);
+	await screen.findByRole("menuitem", { name: "복제" });
+	const items = (await screen.findByRole("menu")).querySelectorAll('[role^="menuitem"]');
+	return [...items].map((item) => item.textContent ?? "");
+}
+
+/** 열린 손잡이 메뉴에서 `name`을 고르고 메뉴가 닫힐 때까지 기다린다. */
+export async function chooseInMenu(name: string) {
+	await userEvent.click(await screen.findByRole("menuitem", { name }));
+	await menuClosed();
+}
+
+/** 메뉴가 다 닫힐 때까지 기다린다. */
+export const menuClosed = () =>
+	waitFor(() => {
+		if (screen.queryByRole("menu")) throw new Error("메뉴가 아직 열려 있다");
+	});
+
+type Inline = NonNullable<Block["content"]>[number];
+
+/** 글 하나. `marks`를 주면 그 서식이 걸린 글이다. */
+export const text = (value: string, marks?: Extract<Inline, { type: "text" }>["marks"]): Inline => ({
+	type: "text",
+	text: value,
+	...(marks ? { marks } : {}),
+});
+
+/** 글줄 블록 하나. */
+export const line = (id: string, value: string, type = "paragraph", attrs?: Block["attrs"]): Block => ({
+	id,
+	type,
+	content: [text(value)],
+	...(attrs ? { attrs } : {}),
+});
 
 /** 커서가 놓인 요소 중 `selector`에 맞는 가장 가까운 것. */
 export function caretIn(selector: string): Element | null {

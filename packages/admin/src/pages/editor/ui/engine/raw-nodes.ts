@@ -1,4 +1,4 @@
-import { Mark, mergeAttributes, Node } from "@tiptap/react";
+import { Mark, markInputRule, mergeAttributes, Node } from "@tiptap/react";
 import type { Block } from "../../../../data/types.ts";
 import { isSafeRawMark } from "../../model/inline-adapter.ts";
 import { parseJsonAttr } from "./block-id.ts";
@@ -93,8 +93,9 @@ export const MontiCode = Mark.create({
 					commands.unsetMark(this.name),
 		};
 	},
-	addKeyboardShortcuts() {
-		return { "Mod-e": () => this.editor.commands.toggleCode() };
+	addInputRules() {
+		// 여는 백틱 앞의 글자는 보기만 하고 먹지 않는다. 묶어서 찾으면 그 글자가 함께 지워진다.
+		return [markInputRule({ find: /(?<!`)`([^`]+)`$/, type: this.type })];
 	},
 });
 

@@ -1,7 +1,10 @@
 import { Fragment, type Node as ProseMirrorNode, Slice } from "@tiptap/pm/model";
+import { TextSelection } from "@tiptap/pm/state";
 import type { EditorProps, EditorView } from "@tiptap/pm/view";
+import { pastedLink } from "../../model/link-input.ts";
 import { safePastedImageUrl } from "../../model/media-refs.ts";
 import { blockSpot, bodyEnd, isInlineOnly } from "./block-edits.ts";
+import { linkText } from "./mark-edits.ts";
 
 const CELL_BLOCKS = "p, div, li, ul, ol, blockquote, pre, h1, h2, h3, h4, h5, h6";
 
@@ -41,6 +44,19 @@ function inlineSlice(slice: Slice, container: ProseMirrorNode): Slice {
 	return new Slice(Fragment.from(inlines), 0, 0);
 }
 
+/** 고른 글자 위에 주소를 붙여넣으면 글자를 갈지 않고 링크를 건다. 링크를 걸 수 없는 자리면 아무것도 하지 않는다. */
+function linkSelection({ state, dispatch }: EditorView, text: string): boolean {
+	const { schema, selection } = state;
+	const href = pastedLink(text);
+	const { link } = schema.marks;
+	if (href === null || !link || selection.empty || !(selection instanceof TextSelection)) return false;
+	if (!selection.$from.parent.type.allowsMarkType(link)) return false;
+	const tr = state.tr;
+	linkText(tr, selection, href);
+	dispatch(tr);
+	return true;
+}
+
 /** 본문에 붙여넣고 끌어 놓을 때의 규칙. 파일은 피커 없이 그 자리에 올린다. 표 칸 · 코드 블록 · 각주에서는 파일을 받지 않는다. */
 export function pasteRules(upload: (view: EditorView, files: readonly File[], pos: number) => void): EditorProps {
 	const place = (view: EditorView, files: readonly File[], at: number) => {
@@ -63,7 +79,8 @@ export function pasteRules(upload: (view: EditorView, files: readonly File[], po
 			const has = (type: string) => Boolean(event.clipboardData?.getData(type).trim());
 			// 문서 편집기나 표에서 복사하면 서식 있는 글과 함께 그 모습을 찍은 그림도 온다. 그때는 글을 붙인다.
 			// 파일을 복사해도 이름이 글로 딸려 올 수 있으므로 글만으로는 가리지 않는다.
-			if (files.length === 0 || (has("text/plain") && has("text/html"))) return false;
+			if (files.length === 0) return linkSelection(view, event.clipboardData?.getData("text/plain") ?? "");
+			if (has("text/plain") && has("text/html")) return false;
 			place(view, files, view.state.selection.to);
 			return true;
 		},

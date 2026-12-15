@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Doc, Entry } from "../../../data/types.ts";
 import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
 import {
@@ -219,9 +219,9 @@ export const SlashMenuHeading: Story = {
 		await userEvent.type(bodyBox, "/");
 		await waitFor(() => {
 			// ADM-EDT-5.1
-			expect(canvas.getByRole("menu", { name: "블록 넣기" })).toBeTruthy();
+			expect(screen.getByRole("listbox", { name: "블록 넣기" })).toBeTruthy();
 		});
-		await userEvent.click(canvas.getByRole("menuitem", { name: "제목 2" }));
+		await userEvent.click(screen.getByRole("option", { name: "제목 2" }));
 		await userEvent.keyboard("둘째 장");
 		await pressSave(canvasElement);
 		await waitFor(() => {
@@ -249,13 +249,13 @@ export const SelectionFormattingBoldAndLink: Story = {
 		selectTextInEditor(canvasElement, "본문");
 		await waitFor(() => {
 			// ADM-EDT-6.1
-			expect(canvas.getByRole("toolbar", { name: "글자 서식" })).toBeTruthy();
+			expect(screen.getByRole("toolbar", { name: "글자 서식" })).toBeTruthy();
 		});
-		await userEvent.click(canvas.getByRole("button", { name: "굵게" }));
-		await userEvent.click(canvas.getByRole("button", { name: "링크" }));
-		const linkInput = canvas.getByRole("textbox", { name: "링크" });
+		await userEvent.click(screen.getByRole("button", { name: "굵게" }));
+		await userEvent.click(screen.getByRole("button", { name: "링크" }));
+		const linkInput = await screen.findByRole("textbox", { name: "링크" });
 		await userEvent.type(linkInput, "https://example.dev");
-		await userEvent.click(canvas.getByRole("button", { name: "넣기" }));
+		await userEvent.click(screen.getByRole("button", { name: "넣기" }));
 		await pressSave(canvasElement);
 		await waitFor(() => {
 			const body = updates[0]?.body as Doc | undefined;
@@ -1101,20 +1101,20 @@ export const RejectUnsafeLinkHref: Story = {
 		const canvas = within(canvasElement);
 		await canvas.findByText("초안 본문입니다.");
 		selectTextInEditor(canvasElement, "본문");
-		await userEvent.click(await canvas.findByRole("button", { name: "링크" }));
-		const linkInput = canvas.getByRole("textbox", { name: "링크" });
+		await userEvent.click(await screen.findByRole("button", { name: "링크" }));
+		const linkInput = await screen.findByRole("textbox", { name: "링크" });
 		await userEvent.type(linkInput, "javascript:alert(1)");
-		await userEvent.click(canvas.getByRole("button", { name: "넣기" }));
+		await userEvent.click(screen.getByRole("button", { name: "넣기" }));
 		await waitFor(() => {
 			// ADM-EDT-27.1
 			expect(
-				Boolean(canvas.getByText("쓸 수 없는 주소예요.")) &&
+				Boolean(screen.getByText("쓸 수 없는 주소예요.")) &&
 					canvasElement.querySelector('.ProseMirror a[href^="javascript"]') === null,
 			).toBe(true);
 		});
 		await userEvent.clear(linkInput);
 		await userEvent.type(linkInput, "/docs/start");
-		await userEvent.click(canvas.getByRole("button", { name: "넣기" }));
+		await userEvent.click(screen.getByRole("button", { name: "넣기" }));
 		await waitFor(() => {
 			// ADM-EDT-27.2
 			expect(canvasElement.querySelector('.ProseMirror a[href="/docs/start"]')).toBeTruthy();

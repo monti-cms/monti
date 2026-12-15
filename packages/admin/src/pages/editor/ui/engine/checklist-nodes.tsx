@@ -6,6 +6,7 @@ import {
 	NodeViewWrapper,
 	type ReactNodeViewProps,
 	ReactNodeViewRenderer,
+	wrappingInputRule,
 } from "@tiptap/react";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
 import { setBlockAttrs, useBodyHost } from "./body-host.tsx";
@@ -20,6 +21,9 @@ export const TaskList = Node.create({
 	},
 	renderHTML({ HTMLAttributes }) {
 		return ["ul", mergeAttributes(HTMLAttributes, { "data-type": "taskList" }), 0];
+	},
+	addInputRules() {
+		return [wrappingInputRule({ find: /^\s*\[ ?\]\s$/, type: this.type })];
 	},
 });
 

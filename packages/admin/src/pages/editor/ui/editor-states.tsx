@@ -32,7 +32,7 @@ export function PublishedEntryView({
 }: PublishedEntryViewProps) {
 	const m = useMessages();
 	return (
-		<div className="flex justify-center px-8 py-12">
+		<div className="flex justify-center px-20 py-12">
 			<div className="flex w-full max-w-2xl flex-col gap-5">
 				{isError ? (
 					<div className="flex flex-col items-center gap-3 py-12">

@@ -1,5 +1,4 @@
 import Placeholder from "@tiptap/extension-placeholder";
-import StarterKit from "@tiptap/starter-kit";
 import type { Messages } from "../../../../shared/i18n/ko.ts";
 import { isSafeHref } from "../../model/editor-model.ts";
 import { BlockIdExtension } from "./block-id.ts";
@@ -8,12 +7,13 @@ import { Footnote, FootnoteSection, MontiFootnoteRef } from "./footnote-nodes.ts
 import { MontiFile, MontiImage } from "./media-nodes.ts";
 import { MontiCode, MontiDocument, MontiRawBlock, MontiRawMark, MontiSub, MontiSup } from "./raw-nodes.ts";
 import { MontiTable, MontiTableCell, MontiTableRow } from "./table-nodes.ts";
+import { TextKit } from "./text-nodes.ts";
 import { UploadPlaces } from "./upload-plugin.ts";
 
 /** 본문 편집기의 TipTap 확장 구성을 만든다. */
 export function createEditorExtensions(m: Messages) {
 	return [
-		StarterKit.configure({
+		TextKit.configure({
 			document: false,
 			trailingNode: false,
 			code: false,
@@ -21,6 +21,8 @@ export function createEditorExtensions(m: Messages) {
 			link: {
 				openOnClick: false,
 				autolink: false,
+				// 고른 글자에 주소를 붙여넣는 일은 `pasteRules`가 맡는다.
+				linkOnPaste: false,
 				isAllowedUri: (url) => isSafeHref(url),
 			},
 		}),

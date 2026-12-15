@@ -88,12 +88,12 @@
 	background: var(--monti-fill);
 }
 
+/* 테두리와 바탕은 감싼 `CodeBlock`이 그린다. */
 .ma-editor-canvas .ProseMirror pre {
 	overflow-x: auto;
+	margin: 0;
 	padding: 0.75rem 1rem;
-	border: 1px solid var(--monti-line);
-	background: var(--monti-block);
-	@apply scroll-fade-end rounded-around-2;
+	@apply scroll-fade-end;
 	font-family: var(--monti-font-mono);
 	font-size: var(--monti-text-control-size);
 	line-height: var(--monti-text-control-line);
@@ -152,7 +152,7 @@
 }
 
 /* 통째로 고르는 블록은 문단과 같은 사이를 두고, 안쪽 간격은 부품이 정한다. */
-.ma-editor-canvas .ProseMirror :is([data-monti-image], [data-monti-file], .ma-upload) {
+.ma-editor-canvas .ProseMirror :is([data-monti-image], [data-monti-file], [data-monti-code], .ma-upload) {
 	margin: 0 0 1rem;
 }
 

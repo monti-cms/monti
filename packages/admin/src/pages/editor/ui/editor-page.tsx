@@ -10,6 +10,7 @@ import { BodyEditor, type BodyEditorHandle, type BodyHistory } from "./body-edit
 import { EditorDialogs, EditorFallbackState, PublishedEntryView } from "./editor-states.tsx";
 import { EditorHeaderBar } from "./editor-topbar-controls.tsx";
 import { EntryMetadataForm, SettingsPanel } from "./settings-panel.tsx";
+import { isOnLastLine } from "./title-caret.ts";
 import { useEditorController } from "./use-editor-controller.ts";
 
 export interface EditorPageProps {
@@ -144,7 +145,7 @@ function EditorScreen({
 								onRetry={data.retryPublished}
 							/>
 						) : data.hasBody ? (
-							<div className="flex justify-center px-8 py-12">
+							<div className="flex justify-center px-20 py-12">
 								<div className="flex w-full max-w-2xl flex-col gap-5">
 									<Textarea
 										variant="title"
@@ -155,7 +156,8 @@ function EditorScreen({
 										aria-label={m.editor.title}
 										onKeyDown={(event) => {
 											if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-											if (event.key === "Enter") {
+											const leaves = event.key === "ArrowDown" && !event.shiftKey && isOnLastLine(event.currentTarget);
+											if (event.key === "Enter" || leaves) {
 												event.preventDefault();
 												bodyEditorRef.current?.focusStart();
 											}

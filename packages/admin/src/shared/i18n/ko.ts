@@ -155,7 +155,19 @@ export interface Messages {
 		notFoundDescription: string;
 		loadErrorTitle: string;
 		bodyPlaceholder: string;
-		codeLanguage: string;
+		code: { language: string; copy: string; copied: string };
+		/** 본문 블록 왼쪽의 손잡이와 그 메뉴. */
+		handle: {
+			add: string;
+			grip: string;
+			turnInto: string;
+			up: string;
+			down: string;
+			duplicate: string;
+			remove: string;
+		};
+		/** 커서가 링크에 있을 때 뜨는 카드. */
+		linkCard: { label: string; open: string; copy: string; copied: string; edit: string; unlink: string };
 		publishChanged: string;
 		publishMenu: string;
 		viewPublished: string;
@@ -214,9 +226,7 @@ export interface Messages {
 			addRow: string;
 			columnWidth: (column: number) => string;
 			blockMenu: string;
-			addBelow: string;
 			headerRow: string;
-			remove: string;
 		};
 		/** 할 일 항목의 체크박스 이름. */
 		checkItem: (text: string) => string;
@@ -294,6 +304,7 @@ export interface Messages {
 			linkPlaceholder: string;
 			linkApply: string;
 			linkRemove: string;
+			clear: string;
 			ai: string;
 			aiPrompt: (text: string) => string;
 		};
@@ -301,6 +312,7 @@ export interface Messages {
 		slash: {
 			label: string;
 			empty: string;
+			groups: { basic: string; media: string; advanced: string };
 			items: {
 				paragraph: string;
 				h1: string;
@@ -702,7 +714,24 @@ export const ko: Messages = {
 		notFoundDescription: "휴지통으로 옮겼거나 지운 글이에요.",
 		loadErrorTitle: "글을 불러오지 못했어요",
 		bodyPlaceholder: "내용을 쓰거나 / 를 입력해 블록을 넣으세요…",
-		codeLanguage: "언어",
+		code: { language: "언어", copy: "복사", copied: "복사했어요" },
+		handle: {
+			add: "아래에 블록 추가",
+			grip: "옮기기 · 메뉴",
+			turnInto: "전환",
+			up: "위로",
+			down: "아래로",
+			duplicate: "복제",
+			remove: "지우기",
+		},
+		linkCard: {
+			label: "링크",
+			open: "새 탭에서 열기",
+			copy: "주소 복사",
+			copied: "주소를 복사했어요",
+			edit: "링크 수정",
+			unlink: "링크 빼기",
+		},
 		publishChanged: "변경 발행",
 		publishMenu: "발행 및 글 작업",
 		viewPublished: "발행본 보기",
@@ -768,9 +797,7 @@ export const ko: Messages = {
 			addRow: "행 추가",
 			columnWidth: (column) => `${column}열 너비`,
 			blockMenu: "표 메뉴",
-			addBelow: "아래에 블록 추가",
 			headerRow: "머리글 행",
-			remove: "표 지우기",
 		},
 		checkItem: (text) => `${text || "빈 항목"} 완료`,
 		footnote: {
@@ -852,19 +879,21 @@ export const ko: Messages = {
 			link: "링크",
 			linkPlaceholder: "https://…",
 			linkApply: "넣기",
-			linkRemove: "풀기",
+			linkRemove: "링크 빼기",
+			clear: "서식 지우기",
 			ai: "AI",
 			aiPrompt: (text) => `다음 문장을 더 자연스럽게 다듬어 줘:\n"${text}"`,
 		},
 		slash: {
 			label: "블록 넣기",
 			empty: "맞는 블록이 없어요",
+			groups: { basic: "기본", media: "미디어", advanced: "고급" },
 			items: {
-				paragraph: "본문",
+				paragraph: "문단",
 				h1: "제목 1",
 				h2: "제목 2",
 				h3: "제목 3",
-				bulletList: "글머리 목록",
+				bulletList: "목록",
 				orderedList: "번호 목록",
 				quote: "인용",
 				codeBlock: "코드 블록",

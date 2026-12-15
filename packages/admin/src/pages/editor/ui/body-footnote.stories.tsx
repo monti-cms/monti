@@ -77,6 +77,7 @@ export const InsertAndJump: Story = {
 	play: async ({ canvasElement }) => {
 		const body = await findBody(canvasElement);
 		await putCaret(body.querySelector("p:nth-of-type(2)"));
+		await userEvent.keyboard(" ");
 		await slash("각주");
 		const focused = [caretIn("li") !== null];
 		await userEvent.keyboard("둘째 출처");
