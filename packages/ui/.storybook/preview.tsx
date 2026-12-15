@@ -20,7 +20,7 @@ const preview: Preview = {
 				method: "alphabetical",
 				order: [
 					"Overview",
-					["ComponentSheet", "PatternSheet", "Screens"],
+					["Foundations", "Components", "Editor", "AI", "Screens"],
 					"Foundations",
 					["Brand", "MontiMotion", "Icon"],
 					"Components",

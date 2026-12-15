@@ -8,6 +8,7 @@ const withFonts = (head: string) => `${head}<style>${fontFaces()}</style>`;
 const config: StorybookConfig = {
 	framework: "@storybook/react-vite",
 	stories: [
+		{ directory: "../src/stories", files: "*.stories.tsx" },
 		{ directory: "../src/components/ui", files: "*.stories.tsx" },
 		{ directory: "../src/primitives", files: "*.stories.tsx" },
 		{ directory: "../src/patterns", files: "*.stories.tsx" },
@@ -17,7 +18,7 @@ const config: StorybookConfig = {
 			method: "alphabetical",
 			order: [
 				"Overview",
-				["ComponentSheet", "PatternSheet", "Screens"],
+				["Foundations", "Components", "Editor", "AI", "Screens"],
 				"Foundations",
 				["Brand", "MontiMotion", "Icon"],
 				"Components",
