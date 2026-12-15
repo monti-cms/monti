@@ -10,16 +10,17 @@ import type { FieldSize } from "./input.tsx";
 const popupAnimation =
 	"duration-100 ease-out data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 motion-reduce:animate-none";
 
+/** `∨`의 가운데는 다른 칸 끝 아이콘(태그 칸의 `∨` · 날짜 칸의 달력 · 비밀 값 칸의 눈)과 같이 칸 끝에서 16px(sm은 14px)에 선다. */
 function SelectTrigger({ size, children, ...props }: SelectPrimitive.Trigger.Props & { size: FieldSize }) {
 	return (
 		<SelectPrimitive.Trigger
 			data-slot="select-trigger"
 			data-size={size}
 			className={cn(
-				"state-layer flex w-full cursor-pointer select-none items-center justify-between whitespace-nowrap rounded-control border border-transparent bg-fill px-label-3 text-left text-ink text-type-menu outline-none",
+				"state-layer flex w-full cursor-pointer select-none items-center justify-between gap-1.5 whitespace-nowrap rounded-control border border-transparent bg-fill ps-3 pe-1.75 text-left text-ink text-type-menu outline-none",
 				fieldFocus,
 				fieldInvalid,
-				"disabled:cursor-not-allowed disabled:opacity-40 data-[size=md]:h-8 data-[size=sm]:h-7 data-[size=sm]:px-label-2.5 data-[size=sm]:text-type-label *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1 *:data-[slot=select-value]:truncate [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+				"disabled:cursor-not-allowed disabled:opacity-40 data-[size=md]:h-8 data-[size=sm]:h-7 data-[size=sm]:ps-2.5 data-[size=sm]:pe-1.25 data-[size=sm]:text-type-label *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1 *:data-[slot=select-value]:truncate [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
 			)}
 			{...props}
 		>

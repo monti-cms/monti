@@ -61,6 +61,7 @@ Monti의 제안이 걸린 칸의 표시다. Monti가 손끝으로 그은 한 고
 - 이름은 `label` 단계 600, 도움말은 흐린 `caption`이다. `error`를 주면 도움말 대신 빨간 `caption` 오류 문구가 서고, 안의 입력칸이 `aria-invalid`가 되어 오류 모양(옅은 빨간 면 + `danger-line` 테두리 + 빨간 값 글자)으로 바뀐다.
 - `proposal`을 주면 이름 오른쪽 6px에 한 고리(AiMark), 줄 끝에 `거절 | 수락`이 선다. 고리는 칸의 이름이 아니라 설명으로 읽힌다.
 - 안에는 Input, Textarea, Select, MultiSelect, SecretInput을 넣는다.
+- 칸 끝에 서는 아이콘(Select · 태그 칸의 `∨`, 날짜 칸의 달력, 비밀 값 칸의 눈, 검색 칸의 `×`)은 모두 흐린 `ink-soft`이고, 아이콘의 가운데가 칸 끝에서 16px(`sm`은 14px)에 선다.
 
 ### 제안 (`proposal` · `diff` · DiffAdded · DiffRemoved)
 
