@@ -21,13 +21,14 @@ export interface ImageBarProps {
 	alt: string;
 	decorative: boolean;
 	readOnly: boolean;
-	onChange: (attrs: { align?: ImageAlign; alt?: string | null; decorative?: true | null }) => void;
+	onChange: (attrs: { align?: ImageAlign; decorative?: true | null }) => void;
+	onAlt: (alt: string) => void;
 	onReplace: () => void;
 	onRemove: () => void;
 }
 
 /** 대체 텍스트와 장식 이미지. 장식 이미지에는 읽어 줄 글이 없으므로 칸도 없다. */
-function ImageSettings({ alt, decorative, readOnly, onChange }: ImageBarProps) {
+function ImageSettings({ alt, decorative, readOnly, onChange, onAlt }: ImageBarProps) {
 	const m = useMessages().editor.image;
 	return (
 		<FloatingBarButton
@@ -40,7 +41,7 @@ function ImageSettings({ alt, decorative, readOnly, onChange }: ImageBarProps) {
 								readOnly={readOnly}
 								maxLength={ALT_MAX}
 								value={alt}
-								onChange={(event) => onChange({ alt: event.target.value || null })}
+								onChange={(event) => onAlt(event.target.value)}
 							/>
 						</Field>
 					)}

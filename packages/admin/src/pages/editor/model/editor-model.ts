@@ -41,9 +41,15 @@ export function isSafeUrl(url: string): boolean {
 	return SAFE_HREF.test(url) && [...url].every((char) => char > "\u001f" && char !== "\u007f");
 }
 
+/** 저장해도 되는 모양으로 앞뒤 공백을 뺀 링크 주소. 글이 아니거나 위험하면 `null`이다. */
+export function safeHref(raw: unknown): string | null {
+	const href = typeof raw === "string" ? raw.trim() : "";
+	return isSafeUrl(href) ? href : null;
+}
+
 /** 입력한 링크 주소가 안전한지 앞뒤 공백을 빼고 검사한다. */
 export function isSafeHref(raw: string): boolean {
-	return isSafeUrl(raw.trim());
+	return safeHref(raw) !== null;
 }
 
 /** 발행 검증에서 비어 있는 값인지 판정한다. 숫자 `0`과 불리언 `false`는 채워진 값이다. */

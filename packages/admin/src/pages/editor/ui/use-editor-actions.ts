@@ -27,6 +27,8 @@ export interface UseEditorActionsInput {
 	savedEntry: Entry | null;
 	draft: EditorDraft | null;
 	dirty: boolean;
+	/** 본문에 올리는 중인 파일이 있는지. 발행하거나 다른 글로 가면 그 파일이 글에서 빠지므로 끝난 뒤에 하게 한다. */
+	hasPendingUploads: boolean;
 	actionPending: boolean;
 	setActionPending: (next: boolean) => void;
 	saveNow: () => Promise<Entry | null>;
@@ -48,6 +50,7 @@ export function useEditorActions({
 	savedEntry,
 	draft,
 	dirty,
+	hasPendingUploads,
 	actionPending,
 	setActionPending,
 	saveNow,
@@ -72,6 +75,12 @@ export function useEditorActions({
 	const status = savedEntry ? (savedEntry.locales[savedEntry.locale] ?? "draft") : "draft";
 	const hasPublished = status === "published" || status === "changed";
 
+	/** 올리는 중인 파일이 있으면 알리고 `true`를 돌려준다. */
+	const holdForUploads = useCallback((): boolean => {
+		if (hasPendingUploads) pushToast(m.editor.upload.wait, "danger");
+		return hasPendingUploads;
+	}, [hasPendingUploads, m, pushToast]);
+
 	const ensureSaved = useCallback(async (): Promise<Entry | null> => {
 		await waitForIdleSave();
 		if (!savedEntry) return null;
@@ -80,7 +89,7 @@ export function useEditorActions({
 	}, [dirty, saveNow, savedEntry, waitForIdleSave]);
 
 	const publish = useCallback(async () => {
-		if (actionPending || !collection || !draft || !savedEntry) return;
+		if (actionPending || !collection || !draft || !savedEntry || holdForUploads()) return;
 		const missing = validateForPublish(collection, draft);
 		if (missing.length > 0) {
 			setMissingKeys(missing);
@@ -108,6 +117,7 @@ export function useEditorActions({
 		collection,
 		draft,
 		ensureSaved,
+		holdForUploads,
 		m,
 		onOpenSettings,
 		pushToast,
@@ -183,7 +193,7 @@ export function useEditorActions({
 	]);
 
 	const duplicate = useCallback(async () => {
-		if (actionPending || !savedEntry) return;
+		if (actionPending || !savedEntry || holdForUploads()) return;
 		setActionPending(true);
 		try {
 			const ready = await ensureSaved();
@@ -197,7 +207,18 @@ export function useEditorActions({
 		} finally {
 			setActionPending(false);
 		}
-	}, [actionPending, client, ensureSaved, m, onOpenEntry, pushToast, queryClient, savedEntry, setActionPending]);
+	}, [
+		actionPending,
+		client,
+		ensureSaved,
+		holdForUploads,
+		m,
+		onOpenEntry,
+		pushToast,
+		queryClient,
+		savedEntry,
+		setActionPending,
+	]);
 
 	const executeTrash = useCallback(async () => {
 		if (actionPending || !savedEntry || savedEntry.id === NEW_ENTRY) return;
@@ -242,6 +263,7 @@ export function useEditorActions({
 		setRevertConfirmOpen,
 		trashConfirmOpen,
 		setTrashConfirmOpen,
+		holdForUploads,
 		publish,
 		unpublish,
 		confirmRevert,

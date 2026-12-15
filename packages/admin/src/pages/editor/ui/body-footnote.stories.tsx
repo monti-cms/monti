@@ -4,6 +4,7 @@ import type { Block } from "../../../data/types.ts";
 import {
 	bodyScene,
 	caretIn,
+	clip,
 	EditorHarness,
 	findBody,
 	press,
@@ -159,5 +160,44 @@ export const NoNestedFootnote: Story = {
 			toolbar.queryByRole("button", { name: "위첨자" }) !== null,
 			toolbar.queryByRole("button", { name: "각주" }),
 		]).toEqual([true, null]);
+	},
+};
+
+const moved = bodyScene([
+	paragraph("p-1", text("첫 문단"), ref("fn-1")),
+	paragraph("p-2", text("둘째 문단"), ref("fn-2")),
+	footnote("fn-1", "첫 출처"),
+	footnote("fn-2", "둘째 출처"),
+]);
+
+export const CutAndPaste: Story = {
+	name: "회귀: 각주가 달린 문단을 잘라 다른 곳에 붙이면 각주도 따라온다",
+	render: moved.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const [first, second] = body.querySelectorAll("p");
+		const clipboard = new DataTransfer();
+		await putCaret(first);
+		window.getSelection()?.setBaseAndExtent(first as Node, 0, first as Node, first?.childNodes.length ?? 0);
+		document.dispatchEvent(new Event("selectionchange"));
+		clip(body, "cut", clipboard);
+		await waitFor(() => {
+			if (notesOf(body).length !== 1) throw new Error("각주가 아직 남아 있다");
+		});
+		await putCaret(second);
+		clip(body, "paste", clipboard);
+		await waitFor(() => {
+			expect(notesOf(body)).toEqual(["1.둘째 출처", "2.첫 출처"]);
+		});
+		await press("되돌리기");
+		await waitFor(() => {
+			expect(notesOf(body)).toEqual(["1.둘째 출처"]);
+		});
+		await press("다시 실행");
+		const blocks = await saveBody(canvasElement, moved);
+		expect(blocks.filter((block) => block.type === "footnote")).toEqual([
+			footnote("fn-1", "첫 출처"),
+			footnote("fn-2", "둘째 출처"),
+		]);
 	},
 };

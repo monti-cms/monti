@@ -2,7 +2,8 @@ import type { Spot } from "@monti-cms/ui";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { type EditorState, NodeSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
-import { isItem, isList } from "./block-transforms.ts";
+import { isItem } from "./block-edits.ts";
+import { isList } from "./block-transforms.ts";
 
 // 손잡이가 붙는 블록: 본문에 바로 놓인 블록, 목록이면 그 안의 항목 하나하나. 각주에는 붙지 않는다.
 

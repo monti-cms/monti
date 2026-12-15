@@ -222,6 +222,10 @@ export const en: Messages = {
 			progress: "Uploading",
 			progressMeta: (percent) => `Uploading ${percent}%`,
 			failed: "Upload failed",
+			cancel: "Cancel upload",
+			dismiss: "Remove failed file",
+			wait: "Wait for uploads to finish first",
+			leaveNote: "Files still uploading won't be added to the post.",
 		},
 		table: {
 			columnMenu: (column) => `Column ${column} menu`,

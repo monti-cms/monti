@@ -6,12 +6,18 @@ import { mediaBlockToTiptap, mediaNodeToBlock } from "./media-adapter.ts";
 import { tableNodeToBlock, tableToTiptap } from "./table-adapter.ts";
 import { extraAttrsOf, mergeExtraAttrs, type TiptapDoc, type TiptapNode } from "./tiptap-json.ts";
 
+/** 코드 블록의 글. 줄바꿈 인라인은 `\n`이고, 글이 아닌 것은 뺀다(`docs/refactor/render.md` 3.1). */
+const codeTextOf = (block: Block): string =>
+	(block.content ?? [])
+		.map((item) => (item.type === "text" ? item.text : item.type === "hardBreak" ? "\n" : ""))
+		.join("");
+
 /** 문단·제목·코드 블록을 TipTap 노드로 바꾼다. */
 function textBlockToTiptap(block: Block): TiptapNode {
 	if (block.type === "codeBlock") {
 		const language = typeof block.attrs?.language === "string" ? block.attrs.language : null;
 		const extraAttrs = extraAttrsOf(block.attrs, ["language"]);
-		const text = (block.content ?? []).map((item) => (item.type === "text" ? item.text : "")).join("");
+		const text = codeTextOf(block);
 		const content = text === "" ? undefined : [{ type: "text", text }];
 		const attrs = { blockId: block.id, language, ...(extraAttrs ? { extraAttrs } : {}) };
 		return content ? { type: "codeBlock", attrs, content } : { type: "codeBlock", attrs };
@@ -39,17 +45,34 @@ function containerToTiptap(type: string, block: Block): TiptapNode {
 	return { type, attrs: { blockId: block.id, ...own, ...(extraAttrs ? { extraAttrs } : {}) }, content: children };
 }
 
-/** 체크리스트를 TipTap `taskList`로 바꾼다. 항목의 완료 여부는 적혀 있지 않으면 `false`다. */
-function checklistToTiptap(block: Block): TiptapNode | null {
+/** 목록 블록이 되는 TipTap 목록과 항목. */
+const LISTS: Record<string, { list: string; item: string }> = {
+	bulletList: { list: "bulletList", item: "listItem" },
+	orderedList: { list: "orderedList", item: "listItem" },
+	checklist: { list: "taskList", item: "taskItem" },
+};
+
+/** 편집기의 목록 항목은 문단으로 시작한다. 다른 블록으로 시작하는 항목은 담을 수 없다. */
+const isEditableItem = (block: Block): boolean =>
+	block.type === "listItem" && (!block.children?.length || block.children[0]?.type === "paragraph");
+
+/** 목록 항목을 바꾼다. 할 일은 완료 여부가 적혀 있지 않으면 `false`다. */
+function itemToTiptap(type: string, block: Block): TiptapNode {
+	if (type !== "taskItem") return containerToTiptap(type, block);
+	const { checked, ...rest } = block.attrs ?? {};
+	const node = containerToTiptap(type, { ...block, attrs: rest });
+	return { ...node, attrs: { ...node.attrs, checked: checked === true } };
+}
+
+/** 목록을 바꾼다. 빈 목록은 빈 항목 하나를 담고, 편집기가 담을 수 없는 항목이 있으면 목록을 통째로 원형 보존한다. */
+function listToTiptap({ list, item }: { list: string; item: string }, block: Block): TiptapNode {
 	const items = block.children ?? [];
-	if (items.length === 0 || items.some((item) => item.type !== "listItem")) return null;
-	const list = containerToTiptap("taskList", { ...block, children: [] });
-	const content = items.map((item) => {
-		const { checked, ...rest } = item.attrs ?? {};
-		const node = containerToTiptap("taskItem", { ...item, attrs: rest });
-		return { ...node, attrs: { ...node.attrs, checked: checked === true } };
-	});
-	return { ...list, content };
+	if (!items.every(isEditableItem)) return rawToTiptap(block);
+	const content =
+		items.length > 0
+			? items.map((each) => itemToTiptap(item, each))
+			: [{ type: item, content: [{ type: "paragraph" }] }];
+	return { ...containerToTiptap(list, { ...block, children: [] }), content };
 }
 
 /** 편집기가 다루지 않는 블록을 원형 그대로 보관하는 노드. */
@@ -57,8 +80,10 @@ function rawToTiptap(block: Block): TiptapNode {
 	return { type: "montiRawBlock", attrs: { blockId: block.id, raw: structuredClone(block) } };
 }
 
-/** Monti 블록 하나를 TipTap 노드로 바꾼다. 미등록 블록과 비정상 표는 `montiRawBlock`에 원형 그대로 보관한다. */
+/** Monti 블록 하나를 TipTap 노드로 바꾼다. 미등록 블록, 비정상 표, 목록 밖의 항목은 `montiRawBlock`에 원형 그대로 보관한다. */
 function blockToTiptap(block: Block): TiptapNode {
+	const list = LISTS[block.type];
+	if (list) return listToTiptap(list, block);
 	switch (block.type) {
 		case "paragraph":
 		case "heading":
@@ -70,12 +95,6 @@ function blockToTiptap(block: Block): TiptapNode {
 		}
 		case "quote":
 			return containerToTiptap("blockquote", block);
-		case "bulletList":
-		case "orderedList":
-		case "listItem":
-			return containerToTiptap(block.type, block);
-		case "checklist":
-			return checklistToTiptap(block) ?? rawToTiptap(block);
 		case "image":
 		case "file":
 			return mediaBlockToTiptap(block.type, block);
@@ -150,7 +169,10 @@ function containerNodeToBlock(type: string, node: TiptapNode, id: string, ids: B
 /** TipTap 노드 하나를 Monti `Block`으로 바꾼다. */
 function tiptapNodeToBlock(node: TiptapNode, ids: BlockIds): Block | null {
 	if (node.type === "montiRawBlock" && node.attrs?.raw && typeof node.attrs.raw === "object") {
-		return normalizeRawBlock(node.attrs.raw as Block, ids);
+		// 복제한 블록은 노드의 `blockId`만 새것이고 원형 안의 id는 옛것이다.
+		const raw = node.attrs.raw as Block;
+		const { blockId } = node.attrs;
+		return normalizeRawBlock(typeof blockId === "string" && blockId !== "" ? { ...raw, id: blockId } : raw, ids);
 	}
 	const id = ids.take(node.attrs?.blockId);
 	const container = CONTAINERS[node.type];

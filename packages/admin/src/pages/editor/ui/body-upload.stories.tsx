@@ -2,7 +2,20 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Block } from "../../../data/types.ts";
 import type { UploadTransport } from "../../../entities/media/api/upload.ts";
-import { bodyScene, EditorHarness, findBody, press, putCaret, saveBody, uploadFile } from "./story-harness.tsx";
+import {
+	bodyScene,
+	chooseInMenu,
+	clip,
+	EditorHarness,
+	findBody,
+	isSaved,
+	menuClosed,
+	openBlockMenu,
+	press,
+	putCaret,
+	saveBody,
+	uploadFile,
+} from "./story-harness.tsx";
 
 // 본문 직접 업로드(docs/acceptance/admin/pages/editor/blocks.md).
 
@@ -37,12 +50,7 @@ function carrying(name: string, type: string): DataTransfer {
 
 /** 본문에 파일을 붙여넣는다. */
 function pasteFile(body: HTMLElement, name: string, type: string) {
-	const event = new ClipboardEvent("paste", {
-		clipboardData: carrying(name, type),
-		bubbles: true,
-		cancelable: true,
-	});
-	body.dispatchEvent(event);
+	clip(body, "paste", carrying(name, type));
 }
 
 /** `target`의 줄 끝에 파일을 끌어 놓는다. */
@@ -161,5 +169,134 @@ export const NoUploadInside: Story = {
 			body.querySelector("[data-monti-image], .ma-upload"),
 			body.textContent?.includes("출처"),
 		]).toEqual([[], null, true]);
+	},
+};
+
+const moving = heldTransport();
+const changing = bodyScene([paragraph("p-1", "첫 문단"), paragraph("p-2", "둘째 문단")], [], {
+	uploadTransport: moving.transport,
+});
+
+export const KeepPlaceWhileEditing: Story = {
+	name: "회귀: 올리는 동안 곁의 블록을 바꾸거나 모두 지워도 올린 파일이 본문에 들어간다",
+	render: changing.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		/** 첫 블록 끝에 파일을 붙여넣고, 40%까지 올라간 사이에 본문을 고친 뒤 다 올린다. */
+		const uploadDuring = async (change: () => Promise<void>) => {
+			await putCaret(body.firstElementChild);
+			pasteFile(body, "spec.pdf", "application/pdf");
+			await within(body).findByText("올리는 중 40%");
+			await change();
+			moving.finish();
+			await waitFor(() => {
+				if (!body.querySelector("[data-monti-file]")) throw new Error("파일이 아직 없다");
+			});
+		};
+		await uploadDuring(async () => {
+			await openBlockMenu(within(body).getByText("둘째 문단"));
+			await userEvent.click(screen.getByRole("menuitem", { name: "전환" }));
+			await userEvent.click(await screen.findByRole("menuitemradio", { name: "제목 2" }));
+			await menuClosed();
+			await openBlockMenu(within(body).getByText("첫 문단"));
+			await chooseInMenu("지우기");
+		});
+		const converted = await saveBody(canvasElement, changing);
+		expect(converted.map((block) => block.type)).toEqual(["file", "paragraph", "heading"]);
+		await uploadDuring(async () => {
+			await userEvent.click(within(body).getByText("둘째 문단"));
+			await userEvent.keyboard("{Control>}a{/Control}{Meta>}a{/Meta}{Backspace}");
+			await waitFor(() => {
+				if (body.querySelector("h2, [data-monti-file]")) throw new Error("아직 다 지워지지 않았다");
+			});
+		});
+		const cleared = await saveBody(canvasElement, changing);
+		expect(cleared.map((block) => block.type)).toEqual(["paragraph", "file", "paragraph"]);
+	},
+};
+
+const joining = heldTransport();
+const joined = bodyScene([paragraph("p-1", "첫 문단"), paragraph("p-2", "둘째 문단")], [], {
+	uploadTransport: joining.transport,
+});
+
+export const JoinAcrossUpload: Story = {
+	name: "회귀: 올리는 동안 앞뒤 문단을 합쳐도 글이 갈라지지 않고 파일은 그 아래에 놓인다",
+	render: joined.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await putCaret(within(body).getByText("첫 문단"));
+		pasteFile(body, "spec.pdf", "application/pdf");
+		await within(body).findByText("올리는 중 40%");
+		await putCaret(within(body).getByText("둘째 문단"), "start");
+		await userEvent.keyboard("{Backspace}");
+		await within(body).findByText("첫 문단둘째 문단");
+		joining.finish();
+		await waitFor(() => {
+			if (!body.querySelector("[data-monti-file]")) throw new Error("파일이 아직 없다");
+		});
+		const blocks = await saveBody(canvasElement, joined);
+		expect(blocks.map((block) => [block.type, block.content?.[0]])).toEqual([
+			["paragraph", { type: "text", text: "첫 문단둘째 문단" }],
+			["file", undefined],
+			["paragraph", undefined],
+		]);
+	},
+};
+
+const hung = heldTransport();
+const stopping = bodyScene([paragraph("p-1", "첫 문단")], [], { uploadTransport: hung.transport });
+
+export const StopUploads: Story = {
+	name: "회귀: 멈춘 올리기를 취소하면 다음 파일이 올라가고, 올리지 못한 파일은 본문에서 뺄 수 있다",
+	render: stopping.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await putCaret(body.querySelector("p"));
+		pasteFile(body, "stuck.png", "image/png");
+		pasteFile(body, "spec.pdf", "application/pdf");
+		await waitFor(() => {
+			if (within(body).queryAllByRole("button", { name: "올리기 취소" }).length !== 2) throw new Error("카드가 없다");
+		});
+		await within(body).findByRole("progressbar", { name: "올리는 중" });
+		await userEvent.click(within(body).getAllByRole("button", { name: "올리기 취소" })[0] as HTMLElement);
+		await within(body).findByText("올리는 중 40%");
+		const stuck = body.querySelector('[role="progressbar"]');
+		hung.finish({ failed: true });
+		await press("올리지 못한 파일 빼기");
+		await waitFor(() => {
+			expect([stuck, body.querySelector(".ma-upload"), document.activeElement]).toEqual([null, null, body]);
+		});
+		expect([stopping.calls("media.create"), isSaved(canvasElement)]).toEqual([[], true]);
+	},
+};
+
+const guarded = heldTransport();
+const leaving = bodyScene([paragraph("p-1", "첫 문단")], [], { uploadTransport: guarded.transport });
+
+export const HoldWhileUploading: Story = {
+	name: "회귀: 올리는 중에는 발행을 막고 나가기 전에 묻는다",
+	render: leaving.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await putCaret(body.querySelector("p"));
+		pasteFile(body, "slow.png", "image/png");
+		await within(body).findByRole("progressbar", { name: "올리는 중" });
+		await press("발행하기");
+		await screen.findByText("파일을 다 올린 뒤에 할 수 있어요");
+		await press("글 목록");
+		const asked = await screen.findByText("올리는 중인 파일이 글에 들어가지 않아요.");
+		expect([asked.isConnected, leaving.calls("entries.publish")]).toEqual([true, []]);
+		await press("취소");
+		guarded.finish();
+		await waitFor(() => {
+			if (!body.querySelector("[data-monti-image] img")) throw new Error("이미지가 아직 올라가지 않았다");
+		});
+		await press("발행하기");
+		await waitFor(() => {
+			expect(leaving.calls("entries.publish").length).toBe(1);
+		});
+		const saved = leaving.calls<{ body?: { blocks: Block[] } }>("entries.update").at(-1);
+		expect(saved?.body?.blocks.map((block) => block.type)).toEqual(["paragraph", "image", "paragraph"]);
 	},
 };

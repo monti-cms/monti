@@ -127,6 +127,70 @@ export const UnlinkFromCard: Story = {
 	},
 };
 
+const titled = (href: string) => ({ ...link(href), title: "안내", target: "_blank" });
+const highlight = { type: "highlight", color: "yellow" };
+const extra = bodyScene([
+	{ ...line("p-1", ""), content: [text("참고", [titled("https://old.example")]), text(" 글")] },
+	{ ...line("p-2", ""), content: [text("출처", [highlight, titled("https://gone.example")])] },
+	{ ...line("p-3", ""), content: [text("자료", [titled("https://bar.example")])] },
+]);
+
+export const LinksWithExtras: Story = {
+	name: "회귀: 추가 속성이 있는 링크도 카드와 서식 막대에서 고치고 뺀다",
+	render: extra.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await putCaret(within(body).getByText("참고"));
+		await press("링크 수정");
+		const input = await screen.findByRole("textbox", { name: "링크" });
+		expect((input as HTMLInputElement).value).toBe("https://old.example");
+		await userEvent.clear(input);
+		await userEvent.type(input, "https://new.example{Enter}");
+		await putCaret(within(body).getByText("출처"));
+		await waitFor(() => expect(screen.getByText("https://gone.example")).toBeTruthy());
+		await press("링크 빼기");
+		selectTextInEditor(canvasElement, "자료");
+		const pressed = (await screen.findByRole("button", { name: "링크" })).ariaPressed;
+		await press("링크 빼기");
+		const blocks = await saveBody(canvasElement, extra);
+		expect([pressed, ...blocks.map((block) => block.content)]).toEqual([
+			"true",
+			[text("참고", [titled("https://new.example")]), text(" 글")],
+			[text("출처", [highlight])],
+			[text("자료")],
+		]);
+	},
+};
+
+const beside = bodyScene([
+	{
+		...line("p-1", ""),
+		content: [
+			text("글 칸의 오른쪽 끝에 링크가 오도록 길게 쓴 문장이에요. "),
+			text("참고", [link("https://old.example")]),
+		],
+	},
+]);
+
+export const CardUnderSettings: Story = {
+	name: "회귀: 좁은 창에서 글 설정이 링크 카드를 덮는다",
+	globals: { viewport: { value: "narrow" } },
+	parameters: { viewport: { options: { narrow: { name: "900×800", styles: { width: "900px", height: "800px" } } } } },
+	render: beside.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await putCaret(within(body).getByText("참고"));
+		const card = await findCard();
+		// 누름은 카드를 닫으므로, 카드를 띄운 채 설정을 연다.
+		screen.getByRole("button", { name: "글 설정" }).click();
+		const panel = await screen.findByRole("region", { name: "글 설정" });
+		const { right, top, height } = card.getBoundingClientRect();
+		const { left } = panel.getBoundingClientRect();
+		const onTop = document.elementFromPoint(right - 4, top + height / 2);
+		expect([window.innerWidth, left < right - 4, panel.contains(onTop)]).toEqual([900, true, true]);
+	},
+};
+
 const stressed = bodyScene([
 	{ ...line("p-1", ""), content: [text("강조", [{ type: "bold" }, link("https://old.example")]), text(" 글")] },
 ]);
@@ -163,6 +227,35 @@ export const CodeToolbar: Story = {
 		await userEvent.type(screen.getByRole("textbox", { name: "언어" }), "ts");
 		// ADM-INT-14.2
 		expect(await saveBody(canvasElement, coding)).toEqual([{ ...code, attrs: { language: "ts" } }]);
+	},
+};
+
+const lettered = bodyScene([{ ...code, attrs: { language: "ts" } }]);
+
+/** 글자가 시작하는 가로 자리. */
+function textLeft(element: Element): number {
+	if (element instanceof HTMLInputElement) {
+		const style = getComputedStyle(element);
+		const inset = Number.parseFloat(style.borderLeftWidth) + Number.parseFloat(style.paddingLeft);
+		return element.getBoundingClientRect().left + inset;
+	}
+	const range = document.createRange();
+	range.selectNodeContents(element);
+	return range.getBoundingClientRect().left;
+}
+
+export const LanguageOverCode: Story = {
+	name: "회귀: 코드 블록의 언어 글자가 코드와 같은 왼쪽 줄에서 시작한다",
+	render: lettered.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const language = await screen.findByRole("textbox", { name: "언어" });
+		expect(textLeft(language)).toBe(textLeft(body.querySelector("pre code") as Element));
+		await userEvent.type(language, "x");
+		await press("되돌리기");
+		await waitFor(() => {
+			expect((language as HTMLInputElement).value).toBe("ts");
+		});
 	},
 };
 

@@ -21,6 +21,8 @@ export interface UseEditorSaveInput {
 	entryKey: string;
 	readOnly: boolean;
 	pauseAutosave?: boolean;
+	/** 본문에 올리는 중인 파일이 있으면 저장할 것이 없어도 창을 닫기 전에 묻는다. */
+	hasPendingUploads: boolean;
 	autosaveDelayMs: number;
 	onCreated: (id: string, locale: string) => void;
 	onOpenSettings: () => void;
@@ -35,6 +37,7 @@ export function useEditorSave({
 	entryKey,
 	readOnly,
 	pauseAutosave = false,
+	hasPendingUploads,
 	autosaveDelayMs,
 	onCreated,
 	onOpenSettings,
@@ -238,11 +241,11 @@ export function useEditorSave({
 	}, [editTick, dirty, readOnly, pauseAutosave, conflict, autosaveDelayMs, saveNow]);
 
 	useEffect(() => {
-		if (!dirty) return;
+		if (!dirty && !hasPendingUploads) return;
 		const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
 		window.addEventListener("beforeunload", onBeforeUnload);
 		return () => window.removeEventListener("beforeunload", onBeforeUnload);
-	}, [dirty]);
+	}, [dirty, hasPendingUploads]);
 
 	const updateDraft = useCallback((updater: (prev: EditorDraft) => EditorDraft) => {
 		setDraft((prev) => {

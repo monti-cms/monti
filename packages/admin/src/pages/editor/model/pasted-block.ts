@@ -1,0 +1,53 @@
+import { z } from "zod";
+import type { Block } from "../../../data/types.ts";
+import { isSafeUrl } from "./editor-model.ts";
+import { type RawMark, safeRawMark } from "./inline-adapter.ts";
+import { isInline } from "./table-adapter.ts";
+
+// 붙여넣은 HTML에 담긴 블록 데이터를 거른다. 저장이 거절하는 값이 본문에 들어오면 그 뒤로 글 전체를 저장할 수 없다.
+
+/** core가 모든 블록에서 검사하는 속성(`validateDoc`의 예약 속성)과 같은 규칙. */
+const RESERVED_ATTRS: Record<string, z.ZodType> = { mediaId: z.uuid(), mediaIds: z.array(z.uuid()) };
+
+/** 블록을 중첩할 수 있는 깊이(core `MAX_DEPTH`). */
+const MAX_DEPTH = 32;
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+	typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isSavableAttr = ([name, value]: [string, unknown]): boolean =>
+	RESERVED_ATTRS[name]?.safeParse(value).success ?? true;
+
+/** 붙여넣은 블록 속성에서 저장할 수 없는 미디어 id를 뺀다. 속성 묶음이 아니거나 남는 것이 없으면 `null`이다. */
+export function pastedBlockAttrs(raw: unknown): Record<string, unknown> | null {
+	const entries = isRecord(raw) ? Object.entries(raw).filter(isSavableAttr) : [];
+	return entries.length > 0 ? Object.fromEntries(entries) : null;
+}
+
+/** 링크 주소는 다듬지 않고 적힌 그대로 저장되므로 그대로 검사한다. */
+const isSavableMark = (mark: unknown): boolean =>
+	safeRawMark(mark) !== null && ((mark as RawMark).type !== "link" || isSafeUrl(String((mark as RawMark).href)));
+
+function isSavableInline(node: unknown): boolean {
+	if (!isInline(node)) return false;
+	if (node.type !== "text" || node.marks === undefined) return true;
+	return Array.isArray(node.marks) && node.marks.every(isSavableMark);
+}
+
+const isOptionalList = (value: unknown, isValid: (each: unknown) => boolean): boolean =>
+	value === undefined || (Array.isArray(value) && value.every(isValid));
+
+/** 붙여넣은 원형 보존 블록을 본문에 넣어도 저장할 수 있는지: 종류와 id가 있고, 안의 속성 · 글 · 자식이 모두 올바르다. */
+export function isPastableBlock(raw: unknown, depth = 1): raw is Block {
+	if (depth > MAX_DEPTH || !isRecord(raw)) return false;
+	const { type, id, attrs, content, children } = raw;
+	return (
+		typeof type === "string" &&
+		/^\S+$/.test(type) &&
+		typeof id === "string" &&
+		id !== "" &&
+		(attrs === undefined || (isRecord(attrs) && Object.entries(attrs).every(isSavableAttr))) &&
+		isOptionalList(content, isSavableInline) &&
+		isOptionalList(children, (child) => isPastableBlock(child, depth + 1))
+	);
+}

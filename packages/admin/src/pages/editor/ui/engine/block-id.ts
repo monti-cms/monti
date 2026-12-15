@@ -1,6 +1,7 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { type EditorState, Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
 import { Extension } from "@tiptap/react";
+import { pastedBlockAttrs } from "../../model/pasted-block.ts";
 
 /** `Block.id`를 갖는 노드. */
 const ID_BLOCKS = new Set([
@@ -18,6 +19,7 @@ const ID_BLOCKS = new Set([
 	"file",
 	"table",
 	"footnote",
+	"montiRawBlock",
 ]);
 
 /** 복사한 HTML의 JSON 속성을 읽는다. 깨진 값은 없는 것으로 본다. */
@@ -94,7 +96,7 @@ export const BlockIdExtension = Extension.create({
 					extraAttrs: {
 						default: null,
 						keepOnSplit: false,
-						parseHTML: (element) => parseJsonAttr(element.getAttribute("data-extra-attrs")),
+						parseHTML: (element) => pastedBlockAttrs(parseJsonAttr(element.getAttribute("data-extra-attrs"))),
 						renderHTML: (attributes) =>
 							attributes.extraAttrs ? { "data-extra-attrs": JSON.stringify(attributes.extraAttrs) } : {},
 					},

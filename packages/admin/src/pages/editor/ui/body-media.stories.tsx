@@ -169,6 +169,40 @@ export const RemoveBlocks: Story = {
 	},
 };
 
+const captioned = bodyScene([image({ mediaId: "shot-1", alt: "강가", caption: "옛 설명" })], SHOTS);
+
+export const UndoTypedCaption: Story = {
+	name: "회귀: 이미지 설명에 이어 친 글자는 되돌리기 한 번에 함께 되돌아온다",
+	render: captioned.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await placed(body, "image");
+		const caption = within(body).getByRole("textbox", { name: "이미지 설명" }) as HTMLTextAreaElement;
+		const becomes = (value: string) =>
+			waitFor(() => {
+				expect(caption.value).toBe(value);
+			});
+		await userEvent.type(caption, " 뒤에 덧붙임");
+		await becomes("옛 설명 뒤에 덧붙임");
+		await press("되돌리기");
+		await becomes("옛 설명");
+		expect(screen.getByRole("button", { name: "되돌리기" }).matches(":disabled")).toBe(true);
+		await press("다시 실행");
+		await becomes("옛 설명 뒤에 덧붙임");
+		// 되돌린 뒤 다시 친 글자와, 사이에 다른 것을 고친 뒤 친 글자는 새 묶음이다.
+		await userEvent.type(caption, "!");
+		await userEvent.click(await placed(body, "image"));
+		await press("가운데 정렬");
+		await userEvent.type(caption, "?");
+		await becomes("옛 설명 뒤에 덧붙임!?");
+		await press("되돌리기");
+		await becomes("옛 설명 뒤에 덧붙임!");
+		await press("되돌리기");
+		await press("되돌리기");
+		await becomes("옛 설명 뒤에 덧붙임");
+	},
+};
+
 const cancelled = bodyScene([EMPTY_PARAGRAPH], SHOTS);
 
 export const CancelPicker: Story = {

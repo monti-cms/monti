@@ -91,6 +91,7 @@ export function ImageView({ editor, node, getPos, selected }: ReactNodeViewProps
 			decorative={decorative}
 			readOnly={block.readOnly}
 			onChange={block.set}
+			onAlt={(next) => block.type("alt", next)}
 			onReplace={block.replace}
 			onRemove={block.remove}
 		/>
@@ -154,7 +155,7 @@ export function ImageView({ editor, node, getPos, selected }: ReactNodeViewProps
 						placeholder={m.editor.image.captionPlaceholder}
 						value={caption}
 						// 설명은 한 줄 글이다. 줄바꿈은 받지 않는다.
-						onChange={(event) => block.set({ caption: event.target.value.replaceAll("\n", " ") || null })}
+						onChange={(event) => block.type("caption", event.target.value.replaceAll("\n", " "))}
 					/>
 				</figcaption>
 			)}

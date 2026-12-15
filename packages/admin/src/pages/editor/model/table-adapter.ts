@@ -4,7 +4,8 @@ import { extraAttrsOf, mergeExtraAttrs, type TiptapNode } from "./tiptap-json.ts
 
 const TABLE_ATTRS = ["header", "colWidths", "rows"] as const;
 
-function isInline(value: unknown): value is InlineNode {
+/** 저장된 인라인 노드 모양인지. */
+export function isInline(value: unknown): value is InlineNode {
 	if (!value || typeof value !== "object") return false;
 	const node = value as Record<string, unknown>;
 	if (node.type === "text") return typeof node.text === "string";

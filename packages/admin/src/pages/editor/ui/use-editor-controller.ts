@@ -49,6 +49,7 @@ export function useEditorController({
 	});
 	const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
 	const [actionPending, setActionPending] = useState(false);
+	const [hasPendingUploads, setHasPendingUploads] = useState(false);
 	const [creatingCount, setCreatingCount] = useState(0);
 	const inFlightCreateRef = useRef<Set<string>>(new Set());
 
@@ -78,6 +79,7 @@ export function useEditorController({
 		entryKey,
 		readOnly: isPublishedView,
 		pauseAutosave: actionPending,
+		hasPendingUploads,
 		autosaveDelayMs,
 		onCreated: (newId, newLocale) => {
 			onAllowNavigation?.();
@@ -86,9 +88,11 @@ export function useEditorController({
 		onOpenSettings,
 	});
 
+	/** 지금 나가면 잃는 것이 있는지: 저장하지 않은 글이나 올리는 중인 파일. */
+	const losesWork = save.dirty || hasPendingUploads;
 	useEffect(() => {
-		onDirtyChange?.(save.dirty);
-	}, [onDirtyChange, save.dirty]);
+		onDirtyChange?.(losesWork);
+	}, [onDirtyChange, losesWork]);
 
 	useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
@@ -98,6 +102,7 @@ export function useEditorController({
 		savedEntry: save.savedEntry,
 		draft: save.draft,
 		dirty: save.dirty,
+		hasPendingUploads,
 		actionPending,
 		setActionPending,
 		saveNow: save.saveNow,
@@ -128,7 +133,7 @@ export function useEditorController({
 				Boolean(save.initializedKey?.startsWith(`${collectionKey}:`))));
 
 	const requestBack = () => {
-		if (save.dirty) setLeaveConfirmOpen(true);
+		if (losesWork) setLeaveConfirmOpen(true);
 		else onBack();
 	};
 
@@ -138,6 +143,7 @@ export function useEditorController({
 		isSaving: save.isSaving,
 		actionPending: actions.actionPending,
 		leaveOpen: leaveConfirmOpen,
+		leaveNote: save.dirty ? m.editor.leaveNote : m.editor.upload.leaveNote,
 		unpublishOpen: actions.unpublishConfirmOpen,
 		revertOpen: actions.revertConfirmOpen,
 		trashOpen: actions.trashConfirmOpen,
@@ -220,7 +226,11 @@ export function useEditorController({
 
 	return {
 		version,
-		setVersion,
+		// 발행본을 열면 초안 편집기가 사라지므로, 올리는 중인 파일이 있으면 기다리게 한다.
+		setVersion: (mode: "draft" | "published") => {
+			if (mode === "draft" || !actions.holdForUploads()) setVersion(mode);
+		},
+		setUploading: setHasPendingUploads,
 		isPublishedView,
 		data,
 		save,

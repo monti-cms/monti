@@ -19,7 +19,7 @@ import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { editBody } from "./engine/body-host.tsx";
 import { textAnchor } from "./engine/floating-position.ts";
 import { canInsertFootnote, insertFootnote } from "./engine/footnote-tree.ts";
-import { clearFormat, type FormatMark, hasFormat } from "./engine/mark-edits.ts";
+import { clearFormat, type FormatMark, hasFormat, linkSelected, selectedLink } from "./engine/mark-edits.ts";
 import { useEscape } from "./engine/use-dismiss.ts";
 import { LinkForm } from "./link-form.tsx";
 
@@ -42,9 +42,9 @@ const MARKS: readonly { mark: FormatMark; icon: LucideIcon; instead?: FormatMark
 /** 링크 주소 팝오버. 열린 동안에도 막대와 고른 글자는 그대로다. */
 function LinkButton({ editor, open, onOpen }: { editor: Editor; open: boolean; onOpen: (open: boolean) => void }) {
 	const m = useMessages().editor.toolbar;
-	const href = String(editor.getAttributes("link").href ?? "");
+	const { linked, href } = selectedLink(editor.state);
 	const apply = (next: string) => {
-		editor.chain().focus().extendMarkRange("link").setLink({ href: next }).run();
+		editBody(editor, (tr) => linkSelected(editor.state, tr, next));
 		onOpen(false);
 	};
 	const change = (next: boolean) => {
@@ -55,7 +55,7 @@ function LinkButton({ editor, open, onOpen }: { editor: Editor; open: boolean; o
 	return (
 		<FloatingBarButton
 			label={m.link}
-			pressed={editor.isActive("link")}
+			pressed={linked}
 			trigger={(button) => (
 				<Popover trigger={button} title={m.link} open={open} onOpenChange={change}>
 					<LinkForm initial={href} onApply={apply} />
@@ -77,7 +77,7 @@ export function FormattingToolbar({ editor, onClose }: FormattingToolbarProps) {
 			from: now.state.selection.from,
 			to: now.state.selection.to,
 			marks: MARKS.map(({ mark }) => mark).filter((mark) => now.isActive(mark)),
-			link: now.isActive("link"),
+			link: selectedLink(now.state).linked,
 			formatted: hasFormat(now.state),
 			canFootnote: canInsertFootnote(now.state),
 		}),
@@ -120,7 +120,7 @@ export function FormattingToolbar({ editor, onClose }: FormattingToolbarProps) {
 				{active.link ? (
 					<FloatingBarButton
 						label={m.linkRemove}
-						onClick={() => editor.chain().focus().extendMarkRange("link").unsetLink().run()}
+						onClick={() => editBody(editor, (tr) => linkSelected(editor.state, tr, null))}
 					>
 						<Icon icon={Unlink} />
 					</FloatingBarButton>

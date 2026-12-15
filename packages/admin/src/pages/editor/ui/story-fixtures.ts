@@ -242,7 +242,11 @@ export function recordCalls(client: AdminClient) {
 	};
 	const spied = {
 		...client,
-		entries: { ...client.entries, update: recorded("entries", "update") },
+		entries: {
+			...client.entries,
+			update: recorded("entries", "update"),
+			publish: recorded("entries", "publish"),
+		},
 		media: {
 			...client.media,
 			list: recorded("media", "list"),

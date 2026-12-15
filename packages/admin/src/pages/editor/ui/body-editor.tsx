@@ -43,6 +43,8 @@ export interface BodyEditorProps {
 	handleRef?: RefObject<BodyEditorHandle | null>;
 	onChange?: (next: Doc) => void;
 	onHistoryChange?: (next: BodyHistory) => void;
+	/** 본문에 올리는 중인 파일이 생기거나 없어질 때. 편집기가 사라지면 남은 올리기도 그만둔다. */
+	onPendingUploadsChange?: (pending: boolean) => void;
 }
 
 /** 되돌리기 이력이 생기거나 비는 때만 알린다. */
@@ -66,7 +68,14 @@ function useHistoryReport(editor: Editor | null, onChange: BodyEditorProps["onHi
 }
 
 /** TipTap 기반 본문 리치 텍스트 편집기. 읽기 전용이면 같은 모습에서 고치는 것만 빠진다. */
-export function BodyEditor({ doc, readOnly = false, handleRef, onChange, onHistoryChange }: BodyEditorProps) {
+export function BodyEditor({
+	doc,
+	readOnly = false,
+	handleRef,
+	onChange,
+	onHistoryChange,
+	onPendingUploadsChange,
+}: BodyEditorProps) {
 	const m = useMessages();
 	const pick = usePickMedia();
 	const host: BodyHost = {
@@ -74,7 +83,7 @@ export function BodyEditor({ doc, readOnly = false, handleRef, onChange, onHisto
 		pickMedia: (kind, onPick) =>
 			pick({ imageOnly: kind === "image", onPick: ([item]) => (item ? onPick(item) : undefined) }),
 	};
-	const { uploads, start, retry } = useBodyUploads();
+	const { uploads, start, retry, dismiss } = useBodyUploads(onPendingUploadsChange);
 	const slashItems = useMemo(() => buildSlashItems(m.editor.slash.items), [m.editor.slash.items]);
 	const slash = useSlashMenu(slashItems, host);
 
@@ -141,7 +150,11 @@ export function BodyEditor({ doc, readOnly = false, handleRef, onChange, onHisto
 				) : null}
 				{uploads.map((upload) =>
 					createPortal(
-						<UploadCard upload={upload} onRetry={() => editor && retry(editor.view, upload)} />,
+						<UploadCard
+							upload={upload}
+							onRetry={() => editor && retry(editor.view, upload)}
+							onDismiss={() => editor && dismiss(editor.view, upload)}
+						/>,
 						upload.dom,
 						upload.id,
 					),

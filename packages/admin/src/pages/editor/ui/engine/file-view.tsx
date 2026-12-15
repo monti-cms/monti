@@ -72,7 +72,7 @@ export function FileView({ editor, node, getPos, selected }: ReactNodeViewProps)
 					<BlockBarPlace placement="above">
 						<FileBar
 							label={label}
-							onLabel={(next) => block.set({ label: next || null })}
+							onLabel={(next) => block.type("label", next)}
 							onReplace={block.replace}
 							onRemove={block.remove}
 						/>

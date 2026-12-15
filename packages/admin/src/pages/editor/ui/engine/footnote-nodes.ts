@@ -4,7 +4,7 @@ import { type EditorState, Plugin, PluginKey, type Transaction } from "@tiptap/p
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { type Editor, mergeAttributes, Node, ReactNodeViewRenderer } from "@tiptap/react";
 import { cellKeys } from "./cell-keys.ts";
-import { footnoteTree, removeFootnotes, sortFootnotes } from "./footnote-tree.ts";
+import { footnoteTree, removeFootnotes, restoreFootnotes, sortFootnotes } from "./footnote-tree.ts";
 import { FootnoteSectionView, FootnoteView, goToFootnote } from "./footnote-view.tsx";
 
 /** 본문 표시마다 지금 번호와 읽을 이름을 붙인다. 없는 각주를 가리키는 표시는 번호 대신 `?`다. */
@@ -23,11 +23,25 @@ function badgeDecorations(doc: ProseMirrorNode, nameOf: (number: number) => stri
 	);
 }
 
+/** 편집기를 연 뒤로 지운 각주. id로 찾는다. */
+type RemovedNotes = ReadonlyMap<string, ProseMirrorNode>;
+
+function rememberRemoved(was: RemovedNotes, before: ProseMirrorNode, after: ProseMirrorNode): RemovedNotes {
+	const left = new Set(footnoteTree(after).notes.map(({ id }) => id));
+	const gone = footnoteTree(before).notes.filter(({ id }) => !left.has(id));
+	return gone.length > 0 ? new Map([...was, ...gone.map(({ id, node }) => [id, node] as const)]) : was;
+}
+
 /**
  * 각주와 본문 표시를 함께 지운다: 마지막 표시를 지우면 각주도, 각주를 지우면 표시도 사라진다. 편집에 이어 붙는 변경이라 되돌리기
- * 한 번으로 둘 다 돌아온다. 처음부터 아무도 가리키지 않던 각주는 그대로 둔다.
+ * 한 번으로 둘 다 돌아온다. 처음부터 아무도 가리키지 않던 각주는 그대로 둔다. 잘라 낸 문단을 다시 붙이면 함께 지웠던 각주를 되살린다.
  */
-function keepPaired(transactions: readonly Transaction[], oldState: EditorState, newState: EditorState) {
+function keepPaired(
+	transactions: readonly Transaction[],
+	oldState: EditorState,
+	newState: EditorState,
+	removed: RemovedNotes,
+) {
 	if (!transactions.some((tr) => tr.docChanged) || transactions.some(isHistoryTransaction)) return null;
 	const was = footnoteTree(oldState.doc);
 	const now = footnoteTree(newState.doc);
@@ -35,7 +49,13 @@ function keepPaired(transactions: readonly Transaction[], oldState: EditorState,
 	const noteIds = new Set(now.notes.map((note) => note.id));
 	const orphans = was.refs.filter(({ id }) => noteIds.has(id) && !refIds.has(id));
 	const vanished = was.notes.filter(({ id }) => refIds.has(id) && !noteIds.has(id));
+	const before = new Set(was.refs.map((ref) => ref.id));
+	const pasted = [...refIds].filter((id) => !before.has(id) && !noteIds.has(id));
 	const tr = newState.tr;
+	restoreFootnotes(
+		tr,
+		pasted.flatMap((id) => removed.get(id) ?? []),
+	);
 	removeFootnotes(tr, new Set([...orphans, ...vanished].map(({ id }) => id)));
 	sortFootnotes(tr);
 	return tr.docChanged ? tr : null;
@@ -75,17 +95,21 @@ export const MontiFootnoteRef = Node.create<FootnoteRefOptions>({
 	addProseMirrorPlugins() {
 		const editor = this.editor as Editor;
 		const decorate = (doc: ProseMirrorNode) => badgeDecorations(doc, this.options.nameOf, this.options.unknown);
-		const key = new PluginKey<DecorationSet>("montiFootnotes");
+		const key = new PluginKey<{ badges: DecorationSet; removed: RemovedNotes }>("montiFootnotes");
 		return [
-			new Plugin<DecorationSet>({
+			new Plugin({
 				key,
 				state: {
-					init: (_config, state) => decorate(state.doc),
-					apply: (tr, was) => (tr.docChanged ? decorate(tr.doc) : was),
+					init: (_config, state) => ({ badges: decorate(state.doc), removed: new Map() as RemovedNotes }),
+					apply: (tr, was) =>
+						tr.docChanged
+							? { badges: decorate(tr.doc), removed: rememberRemoved(was.removed, tr.before, tr.doc) }
+							: was,
 				},
-				appendTransaction: keepPaired,
+				appendTransaction: (transactions, oldState, newState) =>
+					keepPaired(transactions, oldState, newState, key.getState(newState)?.removed ?? new Map()),
 				props: {
-					decorations: (state) => key.getState(state),
+					decorations: (state) => key.getState(state)?.badges,
 					handleDOMEvents: {
 						click: (_view, event) => {
 							const badge = event.target instanceof Element && event.target.closest("[data-monti-footnote-ref]");

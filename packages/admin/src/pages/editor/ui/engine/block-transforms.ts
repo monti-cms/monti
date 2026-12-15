@@ -1,7 +1,7 @@
 import { closeHistory } from "@tiptap/pm/history";
 import { Fragment, type Node as ProseMirrorNode, type ResolvedPos, type Schema } from "@tiptap/pm/model";
 import { NodeSelection, TextSelection, type Transaction } from "@tiptap/pm/state";
-import { removeBlock } from "./block-edits.ts";
+import { isItem, removeBlock, restAttrs } from "./block-edits.ts";
 
 // 블록 하나를 전환 · 이동 · 복제 · 삭제한다. 함수마다 트랜잭션 하나만 고치고 이력을 끊어, 되돌리기 한 번에 되돌아온다.
 
@@ -25,7 +25,6 @@ const LISTS: Record<string, TurnKind> = {
 const TURNABLE = new Set(["paragraph", "heading", "codeBlock", "blockquote", "listItem", "taskItem"]);
 
 export const isList = (node: ProseMirrorNode) => node.type.name in LISTS;
-export const isItem = (node: ProseMirrorNode) => node.type.name === "listItem" || node.type.name === "taskItem";
 
 /** 다른 종류로 전환할 수 있는 블록인지. 이미지 · 파일 · 표 · 구분선은 아니다. */
 export const canTurn = (node: ProseMirrorNode) => TURNABLE.has(node.type.name);
@@ -118,8 +117,7 @@ function cutList(list: ProseMirrorNode, index: number, skip: number, middle: rea
 	const items = list.content.content;
 	const before = items.slice(0, index);
 	const after = items.slice(index + skip);
-	const counted = typeof list.attrs.start === "number" ? { start: list.attrs.start + before.length } : {};
-	const rest = before.length > 0 ? { ...list.attrs, blockId: null, ...counted } : list.attrs;
+	const rest = before.length > 0 ? restAttrs(list, before.length) : list.attrs;
 	return {
 		nodes: [
 			...(before.length > 0 ? [list.copy(Fragment.from(before))] : []),

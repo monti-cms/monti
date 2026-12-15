@@ -219,6 +219,18 @@ export async function putCaret(element: Element | null | undefined, edge: "start
 	await new Promise((resolve) => setTimeout(resolve, 30));
 }
 
+/** `clipboardData`를 쥔 자르기(`cut`)나 붙여넣기(`paste`)를 본문에 보낸다. */
+export function clip(body: HTMLElement, type: "cut" | "paste", clipboardData: DataTransfer) {
+	body.dispatchEvent(new ClipboardEvent(type, { clipboardData, bubbles: true, cancelable: true }));
+}
+
+/** 커서 자리에 HTML을 붙여넣는다. */
+export function pasteHtml(body: HTMLElement, html: string) {
+	const data = new DataTransfer();
+	data.setData("text/html", html);
+	clip(body, "paste", data);
+}
+
 /** 커서 자리에 `/`와 이름을 쳐서 블록을 넣는다. */
 export async function slash(label: string) {
 	await userEvent.keyboard(`/${label.replaceAll(" ", "").slice(0, 1)}`);

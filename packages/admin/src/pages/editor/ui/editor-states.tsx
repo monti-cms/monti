@@ -48,7 +48,14 @@ export function PublishedEntryView({
 						<h1 className="m-0 break-keep text-ink text-type-prose-h1">
 							{String(publishedEntry.fields[titleKey] ?? "") || m.list.untitled}
 						</h1>
-						{publishedEntry.body ? <BodyEditor doc={publishedEntry.body} readOnly /> : null}
+						{publishedEntry.body ? (
+							<BodyEditor
+								// 다시 발행한 뒤 열면 예전 발행본이 먼저 보였다가 새 발행본이 온다. 그때 본문도 새로 연다.
+								key={(publishedEntry.published_at ?? publishedEntry.updated_at).getTime()}
+								doc={publishedEntry.body}
+								readOnly
+							/>
+						) : null}
 					</>
 				) : (
 					<EntryMetadataForm
@@ -120,6 +127,7 @@ export interface EditorDialogsProps {
 	isSaving: boolean;
 	actionPending: boolean;
 	leaveOpen: boolean;
+	leaveNote: string;
 	unpublishOpen: boolean;
 	revertOpen: boolean;
 	trashOpen: boolean;
@@ -144,6 +152,7 @@ export function EditorDialogs({
 	isSaving,
 	actionPending,
 	leaveOpen,
+	leaveNote,
 	unpublishOpen,
 	revertOpen,
 	trashOpen,
@@ -177,7 +186,7 @@ export function EditorDialogs({
 				open={leaveOpen}
 				onOpenChange={onLeaveOpenChange}
 				title={m.editor.leaveTitle}
-				description={m.editor.leaveNote}
+				description={leaveNote}
 				confirmLabel={m.editor.leaveConfirm}
 				cancelLabel={m.cancel}
 				danger

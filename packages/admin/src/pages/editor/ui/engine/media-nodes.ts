@@ -3,6 +3,7 @@ import { type Editor, Node, ReactNodeViewRenderer } from "@tiptap/react";
 import type { MediaItem } from "../../../../data/types.ts";
 import { MEDIA_ATTRS, type MediaBlockType } from "../../model/media-adapter.ts";
 import { safePastedImageUrl } from "../../model/media-refs.ts";
+import { pastedBlockAttrs } from "../../model/pasted-block.ts";
 import { insertBlock, removeBlock } from "./block-edits.ts";
 import { parseJsonAttr } from "./block-id.ts";
 import { FileView } from "./file-view.tsx";
@@ -11,15 +12,16 @@ import { ImageView } from "./image-view.tsx";
 /** 복사할 때 블록 속성을 통째로 담는 곳. */
 const copied = (type: MediaBlockType) => ({ tag: `div[data-monti-media="${type}"]`, attribute: "data-monti-attrs" });
 
-/** 복사해 온 블록 속성. 위험한 주소는 버린다. */
+/** 복사해 온 블록 속성. 위험한 주소와 UUID가 아닌 미디어 id는 버리고, 그래서 가리키는 것이 없어지면 블록도 받지 않는다. */
 function pastedAttrs(type: MediaBlockType, element: HTMLElement): Record<string, unknown> | false {
 	const parsed = parseJsonAttr(element.getAttribute(copied(type).attribute));
 	if (!parsed || typeof parsed !== "object") return false;
 	const entries = Object.entries(parsed).filter(([name]) => (MEDIA_ATTRS[type] as readonly string[]).includes(name));
 	const address = type === "image" ? "src" : "url";
-	return Object.fromEntries(
-		entries.filter(([name, value]) => name !== address || safePastedImageUrl(String(value)) !== undefined),
-	);
+	const safe = entries.filter(([name, value]) => name !== address || safePastedImageUrl(String(value)) !== undefined);
+	const attrs = pastedBlockAttrs(Object.fromEntries(safe)) ?? {};
+	const lost = "mediaId" in parsed && attrs.mediaId === undefined && attrs[address] === undefined;
+	return lost ? false : attrs;
 }
 
 /** 고른 블록을 놓고 가까운 글로 커서를 옮긴다. */

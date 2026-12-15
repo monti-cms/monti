@@ -177,6 +177,7 @@ function EditorScreen({
 										handleRef={bodyEditorRef}
 										onChange={save.setBody}
 										onHistoryChange={setHistory}
+										onPendingUploadsChange={ctrl.setUploading}
 									/>
 								</div>
 							</div>

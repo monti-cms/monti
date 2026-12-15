@@ -5,7 +5,7 @@ import { useMessages } from "../../../../shared/i18n/i18n.tsx";
 import type { MediaBlockType } from "../../model/media-adapter.ts";
 import { resolveMediaUrl } from "../../model/media-refs.ts";
 import { removeBlock } from "./block-edits.ts";
-import { setBlockAttrs, useBodyHost } from "./body-host.tsx";
+import { setBlockAttrs, typeBlockAttr, useBodyHost } from "./body-host.tsx";
 
 interface MediaBlockOf {
 	editor: Editor;
@@ -35,6 +35,8 @@ export function useMediaBlock(type: MediaBlockType, { editor, node, getPos }: Me
 		/** 그릴 수 없는 까닭. */
 		problem: usable || loading ? null : problem,
 		set,
+		/** 글자를 쳐서 고치는 속성. 빈 글은 `null`로 둔다. */
+		type: (name: "caption" | "alt" | "label", value: string) => typeBlockAttr(editor, getPos(), name, value || null),
 		select: () => {
 			const pos = getPos();
 			if (pos !== undefined) editor.commands.setNodeSelection(pos);

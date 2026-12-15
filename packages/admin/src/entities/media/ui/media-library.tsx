@@ -14,8 +14,11 @@ interface MediaLibrary {
 	/** 목록을 다 읽어, 없는 id를 `media.get`으로 확인해도 되는지. */
 	settled: boolean;
 	remember: (items: readonly MediaItem[]) => void;
-	/** 파일을 올리고 등록해 바로 쓸 수 있게 기억한다. */
-	upload: (file: File, options: { folderId: string | null; onProgress?: UploadProgress }) => Promise<MediaItem>;
+	/** 파일을 올리고 등록해 바로 쓸 수 있게 기억한다. `signal`이 끊기면 실패로 끝난다. */
+	upload: (
+		file: File,
+		options: { folderId: string | null; onProgress?: UploadProgress; signal?: AbortSignal },
+	) => Promise<MediaItem>;
 }
 
 const MediaLibraryContext = createContext<MediaLibrary | null>(null);
@@ -63,8 +66,8 @@ export function MediaLibraryProvider({
 		setKnown((was) => new Map([...was, ...items.map((item) => [item.id, item] as const)]));
 	}, []);
 	const upload = useCallback<MediaLibrary["upload"]>(
-		async (file, { folderId, onProgress }) => {
-			const item = await uploadMediaFile(client, file, { folderId, onProgress, transport: uploadTransport });
+		async (file, options) => {
+			const item = await uploadMediaFile(client, file, { ...options, transport: uploadTransport });
 			addPreview(item.id, file);
 			remember([item]);
 			void queryClient.invalidateQueries({ queryKey: mediaQueries.all });

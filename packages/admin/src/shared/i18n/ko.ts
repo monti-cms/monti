@@ -211,7 +211,19 @@ export interface Messages {
 		/** 본문 파일 블록의 막대와 설정. */
 		file: { label: string; replace: string; settings: string; name: string; remove: string; missing: string };
 		/** 본문에 바로 올리는 파일. */
-		upload: { progress: string; progressMeta: (percent: number) => string; failed: string };
+		upload: {
+			progress: string;
+			progressMeta: (percent: number) => string;
+			failed: string;
+			/** 올리는 중인 파일을 그만둔다. */
+			cancel: string;
+			/** 올리지 못한 파일을 본문에서 뺀다. */
+			dismiss: string;
+			/** 올리는 동안에는 발행 · 복제 · 발행본 보기를 할 수 없다. */
+			wait: string;
+			/** 저장하지 않은 글 없이 올리는 중인 파일만 있을 때 나가기 확인의 설명. */
+			leaveNote: string;
+		};
 		/** 본문 표의 손잡이와 메뉴. */
 		table: {
 			columnMenu: (column: number) => string;
@@ -783,6 +795,10 @@ export const ko: Messages = {
 			progress: "올리는 중",
 			progressMeta: (percent) => `올리는 중 ${percent}%`,
 			failed: "올리지 못했어요",
+			cancel: "올리기 취소",
+			dismiss: "올리지 못한 파일 빼기",
+			wait: "파일을 다 올린 뒤에 할 수 있어요",
+			leaveNote: "올리는 중인 파일이 글에 들어가지 않아요.",
 		},
 		table: {
 			columnMenu: (column) => `${column}열 메뉴`,

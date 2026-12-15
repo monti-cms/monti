@@ -506,6 +506,36 @@ export const ViewPublishedCopyReadOnly: Story = {
 	},
 };
 
+export const PublishedViewFollowsRepublish: Story = {
+	name: "회귀: 발행본을 본 뒤 다시 발행하고 또 보면 새 발행본의 본문이 보인다",
+	render: () => <EditorHarness client={seedFixtures()} collection="posts" id={ENTRY_ID} autosaveDelayMs={60_000} />,
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const body = within(document.body);
+		const viewPublished = async () => {
+			await userEvent.click(await canvas.findByRole("button", { name: "발행 및 글 작업" }));
+			await userEvent.click(await body.findByRole("menuitem", { name: "발행본 보기" }));
+		};
+		await viewPublished();
+		await canvas.findByText("옛 발행본 본문입니다.");
+		await userEvent.click(canvas.getAllByRole("button", { name: "초안으로 돌아가기" })[0] as HTMLElement);
+		await userEvent.click(await canvas.findByRole("button", { name: "변경 발행" }));
+		await canvas.findByText("발행됨");
+		// 발행본과 같은 글에는 `발행본 보기`가 없다. 초안을 한 번 더 고쳐 다시 연다.
+		await userEvent.type(canvas.getByRole("textbox", { name: "제목" }), " 또");
+		await userEvent.click(canvas.getByRole("button", { name: "저장" }));
+		await canvas.findByRole("button", { name: "변경 발행" });
+		await viewPublished();
+		await waitFor(() => {
+			expect([
+				canvas.queryByRole("textbox", { name: "본문" }),
+				canvas.queryByText("여기는 편집할 본문 문단입니다.") !== null,
+				canvas.queryByText("옛 발행본 본문입니다."),
+			]).toEqual([null, true, null]);
+		});
+	},
+};
+
 export const RevertDraftToPublished: Story = {
 	name: "ADM-EDT-12 바뀐 초안을 발행본 내용으로 되돌린다",
 	render: () => {

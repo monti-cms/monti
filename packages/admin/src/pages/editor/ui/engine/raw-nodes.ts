@@ -1,6 +1,8 @@
 import { Mark, markInputRule, mergeAttributes, Node } from "@tiptap/react";
 import type { Block } from "../../../../data/types.ts";
-import { isSafeRawMark } from "../../model/inline-adapter.ts";
+import { safeHref } from "../../model/editor-model.ts";
+import { type RawMark, safeRawMark } from "../../model/inline-adapter.ts";
+import { isPastableBlock } from "../../model/pasted-block.ts";
 import { parseJsonAttr } from "./block-id.ts";
 
 /** 본문 문서: 블록들 뒤에 각주 자리가 하나 올 수 있다. */
@@ -10,7 +12,13 @@ export const MontiDocument = Node.create({
 	content: "block+ footnoteSection?",
 });
 
-/** 편집기가 다루지 않는 블록(커스텀 블록 · 비정상 표)을 원형 그대로 보존한다. */
+/** 복사해 온 원형 보존 블록. 저장할 수 없는 모양이면 버린다. */
+function pastedRaw(element: HTMLElement): { raw: Block } | false {
+	const raw = parseJsonAttr(element.getAttribute("data-monti-raw"));
+	return isPastableBlock(raw) ? { raw } : false;
+}
+
+/** 편집기가 다루지 않는 블록(커스텀 블록 · 비정상 표)을 원형 그대로 보존한다. `blockId`는 `BlockIdExtension`이 준다. */
 export const MontiRawBlock = Node.create({
 	name: "montiRawBlock",
 	group: "block",
@@ -19,20 +27,21 @@ export const MontiRawBlock = Node.create({
 	draggable: false,
 	addAttributes() {
 		return {
-			blockId: {
-				default: null,
-				parseHTML: (element) => element.getAttribute("data-block-id"),
-				renderHTML: (attributes) => (attributes.blockId ? { "data-block-id": String(attributes.blockId) } : {}),
-			},
 			raw: {
 				default: null,
-				parseHTML: (element) => parseJsonAttr(element.getAttribute("data-monti-raw")),
+				// 값은 `parseHTML`의 `getAttrs`가 검사해서 준다.
+				parseHTML: () => null,
 				renderHTML: (attributes) => (attributes.raw ? { "data-monti-raw": JSON.stringify(attributes.raw) } : {}),
 			},
 		};
 	},
 	parseHTML() {
-		return [{ tag: "div[data-monti-raw-block]" }];
+		const tag = "div[data-monti-raw-block]";
+		// 받지 않은 블록은 안에 적힌 종류 이름(`[callout]`)도 글로 들어오지 않게 통째로 뺀다.
+		return [
+			{ tag, getAttrs: pastedRaw },
+			{ tag, ignore: true },
+		];
 	},
 	renderHTML({ HTMLAttributes, node }) {
 		const type = (node.attrs.raw as Block | null)?.type ?? "block";
@@ -99,7 +108,16 @@ export const MontiCode = Mark.create({
 	},
 });
 
-/** 사이트 맞춤 마크나 추가 속성을 가진 링크를 손실 없이 원형 보존한다. 여러 raw 마크가 함께 붙을 수 있게 `excludes: ""`를 둔다. */
+/** 복사해 온 원형 보존 마크. 저장할 수 없는 모양이면 버린다. */
+function pastedMark(element: HTMLElement): { raw: RawMark } | false {
+	const raw = safeRawMark(parseJsonAttr(element.getAttribute("data-monti-raw-mark")));
+	return raw ? { raw } : false;
+}
+
+/**
+ * 사이트 맞춤 마크나 추가 속성을 가진 링크를 손실 없이 원형 보존한다. 여러 raw 마크가 함께 붙을 수 있게 `excludes: ""`를 둔다.
+ * 링크는 다른 링크와 똑같이 보이고 눌리게 `<a>`로 그린다.
+ */
 export const MontiRawMark = Mark.create({
 	name: "montiRawMark",
 	excludes: "",
@@ -107,27 +125,18 @@ export const MontiRawMark = Mark.create({
 		return {
 			raw: {
 				default: null,
-				parseHTML: (element) => {
-					const parsed = parseJsonAttr(element.getAttribute("data-monti-raw-mark"));
-					return isSafeRawMark(parsed) ? parsed : null;
-				},
+				parseHTML: () => null,
 				renderHTML: (attributes) => (attributes.raw ? { "data-monti-raw-mark": JSON.stringify(attributes.raw) } : {}),
 			},
 		};
 	},
 	parseHTML() {
-		return [
-			{
-				tag: "span[data-monti-raw-mark]",
-				getAttrs: (element) => {
-					if (!(element instanceof HTMLElement)) return false;
-					const parsed = parseJsonAttr(element.getAttribute("data-monti-raw-mark"));
-					return isSafeRawMark(parsed) ? { raw: parsed } : false;
-				},
-			},
-		];
+		// 기본 링크(`a[href]`)보다 먼저 받아야 추가 속성이 남는다.
+		return [{ tag: "[data-monti-raw-mark]", priority: 100, getAttrs: pastedMark }];
 	},
-	renderHTML({ HTMLAttributes }) {
-		return ["span", HTMLAttributes, 0];
+	renderHTML({ HTMLAttributes, mark }) {
+		const raw = mark.attrs.raw as RawMark | null;
+		const href = raw?.type === "link" ? safeHref(raw.href) : null;
+		return href === null ? ["span", HTMLAttributes, 0] : ["a", mergeAttributes(HTMLAttributes, { href }), 0];
 	},
 });

@@ -88,6 +88,15 @@ export function insertFootnote(tr: Transaction): void {
 	tr.setSelection(TextSelection.create(tr.doc, at + 1)).scrollIntoView();
 }
 
+/** 지웠던 각주들을 아래 각주 자리에 되살린다. 번호순은 `sortFootnotes`가 맞춘다. */
+export function restoreFootnotes(tr: Transaction, notes: readonly ProseMirrorNode[]): void {
+	const { footnoteSection } = tr.doc.type.schema.nodes;
+	if (!footnoteSection || notes.length === 0) return;
+	const { section } = footnoteTree(tr.doc);
+	if (section) tr.insert(section.pos + section.node.nodeSize - 1, notes);
+	else tr.insert(tr.doc.content.size, footnoteSection.create(null, notes));
+}
+
 /** `ids`의 각주와 그것을 가리키는 본문 표시를 모두 지운다. 남는 각주가 없으면 각주 자리도 없앤다. */
 export function removeFootnotes(tr: Transaction, ids: ReadonlySet<string>): void {
 	const { refs, notes, section } = footnoteTree(tr.doc);
