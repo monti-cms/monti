@@ -7,7 +7,7 @@ paths:
 # Monti 프론트엔드 UI · 레이아웃 규칙
 
 ## 1. 구현 전 필수 확인 (AX)
-1. 화면이나 부품을 짜기 전에 [`packages/ui/src/index.ts`](../../packages/ui/src/index.ts)와 [`docs/design/admin/design-components.md`](../../docs/design/admin/design-components.md)를 먼저 읽어 기존 부품을 재사용한다.
+1. 화면이나 부품을 짜기 전에 [`packages/ui/src/index.ts`](../../packages/ui/src/index.ts), [`docs/design/admin/design-components.md`](../../docs/design/admin/design-components.md), [`docs/design/admin/design.md`](../../docs/design/admin/design.md)를 먼저 읽어 기존 부품과 Semantic/Component 토큰을 재사용한다.
 2. 목록 · 미디어 · 휴지통 · 도구 · 설정 화면은 반드시 `@monti-cms/ui`의 `PageShell` · `PageHeader` · `StatusBar` · `PageSection` 골격을 사용한다.
 3. `@monti-cms/ui` 공개 컴포넌트에 `className`이나 `style` prop을 추가하지 않는다.
 4. `packages/admin/src/`에서 토큰 영역 Tailwind 임의 대괄호 값(`bg-[#...]`, `p-[13px]`, `text-[13px]` 등), JSX `style={{ ... }}` 생값, 원시 HTML 폼 컨트롤(`<button>`, `<input>` (`type="file"` 제외), `<select>`, `<textarea>`)은 `agent-guard/design-lint.mjs`가 차단한다.
