@@ -78,6 +78,7 @@ Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)�
 | `on-brand` | `sand-100` | `sand-100` | 브랜드 버튼 위 글자 |
 | `brand-tip` | `navy-26` | `navy-26` | 마스코트 연필 끝 |
 | `ai-text` | `red-54` | `red-76` | AI가 채우거나 바꾼 값 |
+| `ai-soft` | `red-96` | `red-32` | 본문에 넣자고 한 AI 글의 면 |
 | `thumb` | `sand-100` | `sand-100` | 스위치 손잡이(thumb) |
 | `tonal` / `on-tonal` / `on-tonal-soft` | `stone-84` / `stone-40` / `stone-50` | `navy-50` / `navy-94` / `slate-77` | 바탕보다 한 단계 짙은 면(생각 깊이 막대의 찬 홈)과 그 위의 점 |
 | `danger` | `brick-50` | `brick-77` | 위험 버튼 글자, 오류 글자 |

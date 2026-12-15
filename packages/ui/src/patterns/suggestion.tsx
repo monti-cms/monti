@@ -13,7 +13,7 @@ export interface SuggestedTextProps {
 	number: number;
 	/** 지울 글. 있으면 취소선으로 선다(문장 바꾸기). */
 	before?: ReactNode;
-	/** 넣거나 고칠 글. 있으면 ai-text 글자로 선다. 둘 다 없으면 번호만 넣을 자리에 선다(문장 넣기). */
+	/** 넣거나 고칠 글. 있으면 ai-text 글자에 ai-soft 면을 깔고 선다. 둘 다 없으면 번호만 넣을 자리에 선다(문장 넣기). */
 	text?: ReactNode;
 	/** 카드가 이 제안을 보고 있으면 넣을 글에 옅은 바탕이 깔린다. */
 	active?: boolean;
@@ -23,7 +23,7 @@ export interface SuggestedTextProps {
 }
 
 /**
- * 본문 속 AI 제안 표시. 지울 글은 흐린 취소선, 넣을 글은 밑줄 없는 ai-text 글자, 끝에 ai-text 번호가 붙는다.
+ * 본문 속 AI 제안 표시. 지울 글은 흐린 취소선, 넣을 글은 밑줄 없는 ai-text 글자에 옅은 ai-soft 면, 끝에 ai-text 번호가 붙는다.
  * 넣을 글이 없으면(문장 넣기) 번호가 넣을 자리 앞에 선다. 번호를 누르면(또는 넣을 글을 누르면) 제안 카드가 열린다.
  */
 export function SuggestedText({ number, before, text, active = false, onOpen, ref }: SuggestedTextProps) {
@@ -48,7 +48,7 @@ export function SuggestedText({ number, before, text, active = false, onOpen, re
 			{insertOnly ? marker : null}
 			{before === undefined ? null : <del className="text-ink-soft line-through">{before}</del>}
 			{text === undefined ? null : (
-				<ins className="in-data-active:bg-selected text-ai-text no-underline">
+				<ins className="rounded-mark bg-ai-soft in-data-active:bg-selected box-decoration-clone text-ai-text no-underline">
 					<button
 						type="button"
 						onClick={onOpen}

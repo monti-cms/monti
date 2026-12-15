@@ -51,6 +51,7 @@
 	--color-on-brand: var(--monti-on-brand);
 	--color-brand-tip: var(--monti-brand-tip);
 	--color-ai-text: var(--monti-ai-text);
+	--color-ai-soft: var(--monti-ai-soft);
 	--color-thumb: var(--monti-thumb);
 	/* 색상: 톤 칸(Material 3의 secondary container)과 그 위의 글자 · 점 */
 	--color-tonal: var(--monti-tonal);
@@ -214,12 +215,14 @@
 	--monti-slate-65: oklch(0.65 0.017 286);
 	--monti-slate-48: oklch(0.48 0.017 286);
 	/* 색 있는 줄은 하나하나 맞춘 값이라 번호만 밝기를 따른다(반올림). */
-	/* 빨강: 브랜드(새 글 · 발행하기 · 마스코트)와 AI가 쓴 글자 */
+	/* 빨강: 브랜드(새 글 · 발행하기 · 마스코트)와 AI가 쓴 글자 · 그 면 */
+	--monti-red-96: oklch(0.96 0.02 27);
 	--monti-red-76: oklch(0.759 0.144 27);
 	--monti-red-61: oklch(0.609 0.179 25);
 	--monti-red-59: oklch(0.589 0.224 27);
 	--monti-red-57: oklch(0.565 0.177 26);
 	--monti-red-54: oklch(0.542 0.206 27);
+	--monti-red-32: oklch(0.32 0.05 27);
 	/* 벽돌색: 위험. 어두운 화면의 면과 선(32 · 44)은 남색 바탕에 어울리게 채도를 낮추고 색을 조금 분홍 쪽으로 옮긴다. */
 	--monti-brick-96: #fdecea;
 	--monti-brick-84: #ffb4b2;
@@ -341,6 +344,8 @@
 	--monti-on-brand: var(--monti-sand-100);
 	--monti-brand-tip: var(--monti-navy-26);
 	--monti-ai-text: var(--monti-red-54);
+	/* AI가 본문에 넣자고 한 글의 아주 옅은 면. 면 밝기는 danger-soft와 같다. */
+	--monti-ai-soft: var(--monti-red-96);
 	--monti-thumb: var(--monti-sand-100);
 	/* 톤 칸: 바탕보다 한 단계 짙은 칸(생각 깊이의 찬 홈 등). 밝은 화면은 따뜻한 회색으로만 맞춘다. */
 	--monti-tonal: var(--monti-stone-84);
@@ -402,6 +407,7 @@
 	--monti-brand: var(--monti-red-57);
 	--monti-brand-hover: var(--monti-red-61);
 	--monti-ai-text: var(--monti-red-76);
+	--monti-ai-soft: var(--monti-red-32);
 	--monti-danger: var(--monti-brick-77);
 	--monti-danger-soft: var(--monti-brick-32);
 	--monti-danger-line: var(--monti-brick-44);
