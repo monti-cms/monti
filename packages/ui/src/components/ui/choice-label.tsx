@@ -23,8 +23,8 @@ export function ChoiceLabel({
 			data-slot="choice-label"
 			data-disabled={disabled || undefined}
 			className={cn(
-				"cursor-pointer items-center gap-2 text-ink text-type-body data-disabled:pointer-events-none data-disabled:opacity-40",
-				fullWidth ? "flex h-full min-w-0 flex-1 px-2 text-type-menu" : "inline-flex",
+				"wrap-anywhere min-w-0 cursor-pointer items-center gap-2 text-ink text-type-body data-disabled:pointer-events-none data-disabled:opacity-40",
+				fullWidth ? "flex h-full flex-1 px-2 text-type-menu" : "inline-flex",
 			)}
 		>
 			{children}

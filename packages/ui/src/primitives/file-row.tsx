@@ -42,7 +42,7 @@ export function FileRow({ name, image, change, onRemove, removeLabel = "지우�
 				)}
 			</span>
 			<span className="flex min-w-0 flex-1 items-center gap-1">
-				{change === "added" ? <Plus aria-hidden="true" className="size-3.5 flex-none" /> : null}
+				{change === "added" ? <Icon icon={Plus} size="sm" /> : null}
 				<span className="min-w-0 truncate">{change === "removed" ? <DiffRemoved>{name}</DiffRemoved> : name}</span>
 			</span>
 			{onRemove && !change ? (

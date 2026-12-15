@@ -100,7 +100,9 @@ export function MultiSelect({
 	const chipBox = `inline-flex min-h-5 max-w-full items-center px-label-2 text-type-label ${chipCorner}`;
 	const removedChips = removed.map((id) => (
 		<span key={`removed-${id}`} data-slot="combobox-chip-removed" className={`${chipBox} bg-block/50`}>
-			<DiffRemoved>{labelById.get(id) ?? id}</DiffRemoved>
+			<span className="min-w-0 truncate">
+				<DiffRemoved>{labelById.get(id) ?? id}</DiffRemoved>
+			</span>
 		</span>
 	));
 

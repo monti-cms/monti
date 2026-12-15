@@ -221,11 +221,11 @@ export function CodeBlockLine({ variant = "default", children }: CodeBlockLinePr
 	return (
 		<span
 			data-slot="code-block-line"
-			className={`relative in-data-numbered:col-span-2 block in-data-numbered:grid min-h-lh in-data-numbered:grid-cols-subgrid in-data-numbered:[counter-increment:line] after:absolute after:start-1 after:top-0 after:select-none ${NUMBER} ${LINE[variant]}`}
+			className={`relative in-data-numbered:col-span-2 block in-data-numbered:grid min-h-lh in-data-numbered:grid-cols-subgrid in-data-numbered:[counter-increment:line] after:absolute after:start-1 after:top-0 after:select-none group-data-[size=sm]/code-block:after:start-0.5 ${NUMBER} ${LINE[variant]}`}
 		>
 			<span
 				data-slot="code-block-line-content"
-				className="in-data-numbered:col-start-2 in-data-numbered:row-start-1 min-w-0 px-3 group-data-[size=sm]/code-block:px-2.5"
+				className="in-data-numbered:col-start-2 in-data-numbered:row-start-1 block min-w-0 px-3 group-data-[size=sm]/code-block:px-2.5"
 			>
 				{empty ? "\n" : children}
 			</span>

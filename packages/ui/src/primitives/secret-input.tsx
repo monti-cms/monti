@@ -4,7 +4,7 @@ import type { InputProps } from "../components/ui/input.tsx";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "../components/ui/input-group.tsx";
 import { Icon } from "./icon.tsx";
 
-export type SecretInputProps = Omit<InputProps, "type">;
+export type SecretInputProps = Omit<InputProps, "type" | "diff">;
 
 /**
  * 비밀번호·API 키 칸. 값을 가리고, 칸 안 오른쪽의 보기 버튼으로 잠깐 드러낸다.

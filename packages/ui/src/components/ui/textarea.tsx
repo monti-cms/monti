@@ -13,17 +13,23 @@ export interface TextareaProps extends Omit<ComponentProps<"textarea">, "classNa
 	diff?: ReactNode;
 }
 
+/** 비교를 겹칠 때 칸의 여백과 글자 크기를 그대로 따른다. */
+const DIFF = {
+	filled: "border border-transparent px-3.5 py-2.5 text-type-body",
+	title: "break-keep text-type-prose-h1",
+};
+
 export function Textarea({ variant = "filled", diff, ...props }: TextareaProps) {
 	return (
 		<DiffFrame
 			className="grid"
-			diffClassName="col-start-1 row-start-1 whitespace-pre-line px-3.5 py-2.5 text-ink text-type-body"
+			diffClassName={`wrap-break-word col-start-1 row-start-1 min-w-0 whitespace-pre-wrap text-ink ${DIFF[variant]}`}
 			diff={diff}
 		>
 			<FieldPrimitive.Control
 				data-slot="textarea"
 				data-variant={variant}
-				className={
+				className={cn(
 					variant === "title"
 						? cn(
 								"field-sizing-content block w-full resize-none break-keep border-0 bg-transparent p-0 font-sans text-ink text-type-prose-h1 outline-none placeholder:text-ink-soft disabled:cursor-not-allowed disabled:opacity-40",
@@ -34,9 +40,10 @@ export function Textarea({ variant = "filled", diff, ...props }: TextareaProps) 
 								fieldFocus,
 								fieldInvalid,
 								"disabled:cursor-not-allowed disabled:opacity-40",
-								diff !== undefined && "peer col-start-1 row-start-1 not-focus:text-transparent",
-							)
-				}
+							),
+					diff !== undefined &&
+						"peer col-start-1 row-start-1 not-focus:text-transparent not-focus:placeholder:text-transparent",
+				)}
 				render={<textarea />}
 				// Base UI는 Control의 속성을 input 기준으로만 적어 두었고, 실제로는 render로 준 textarea에 그대로 넘긴다.
 				{...(props as ComponentProps<typeof FieldPrimitive.Control>)}

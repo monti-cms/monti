@@ -54,7 +54,7 @@ export function DiffFrame({
 			{diff === undefined ? null : (
 				<div
 					data-slot="diff"
-					className={`pointer-events-none border border-transparent peer-focus:invisible ${diffClassName}`}
+					className={`pointer-events-none peer-focus:invisible peer-disabled:opacity-40 ${diffClassName}`}
 				>
 					{diff}
 				</div>
@@ -63,7 +63,7 @@ export function DiffFrame({
 	);
 }
 
-const ACTION = `state-layer relative cursor-pointer rounded-mark px-1 font-medium outline-none after:absolute after:-inset-y-0.5 after:inset-x-0 ${focusRing}`;
+const ACTION = `state-layer relative cursor-pointer rounded-mark px-1 font-medium outline-none after:absolute after:-inset-y-1 after:inset-x-0 ${focusRing}`;
 
 /** 이름 줄 오른쪽 끝의 `거절 | 수락`. 글자 끝이 칸 끝과 맞도록 누르는 면만 4px 밖으로 나간다. `name`이 있으면 무엇에 대한 답인지 함께 읽힌다. */
 export function ProposalActions({
@@ -92,7 +92,7 @@ export function ProposalActions({
 	);
 }
 
-/** 이름이 붙은 컨트롤(체크박스 · 스위치)에 제안이 있으면 이름 옆에 고리, 줄 끝에 `거절 | 수락`을 세운다. 없으면 그대로 둔다. */
+/** 이름이 붙은 컨트롤(체크박스 · 스위치)에 제안이 있으면 이름 옆에 고리, 줄 끝에 `거절 | 수락`을 세운다. `DiffFrame`처럼 제안이 없어도 같은 틀을 남겨, 제안이 사라져도 컨트롤이 초점을 잃지 않는다. */
 export function ProposedChoice({
 	markId,
 	name,
@@ -104,13 +104,16 @@ export function ProposedChoice({
 	proposal: Proposal | undefined;
 	children: ReactNode;
 }) {
-	if (!proposal) return children;
 	return (
-		<div data-slot="proposed-choice" className="flex min-h-6 w-full items-center gap-1.5">
+		<div data-slot="proposed-choice" className={proposal ? "flex min-h-6 w-full items-center gap-1.5" : "contents"}>
 			{children}
-			<AiMark id={markId} />
-			<span className="flex-1" />
-			<ProposalActions name={name} {...proposal} />
+			{proposal ? (
+				<>
+					<AiMark id={markId} />
+					<span className="flex-1" />
+					<ProposalActions name={name} {...proposal} />
+				</>
+			) : null}
 		</div>
 	);
 }

@@ -48,7 +48,7 @@ export function Checkbox({ label, fullWidth = false, proposal, id, ...props }: C
 	return (
 		<ProposedChoice markId={markId} name={label} proposal={proposal}>
 			{label ? (
-				<ChoiceLabel htmlFor={controlId} disabled={props.disabled} fullWidth={fullWidth}>
+				<ChoiceLabel htmlFor={controlId} disabled={props.disabled} fullWidth={fullWidth && !proposal}>
 					{box}
 					{label}
 				</ChoiceLabel>

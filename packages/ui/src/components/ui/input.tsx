@@ -43,7 +43,7 @@ export function Input({ size = "md", diff, ...props }: InputProps) {
 		<DiffFrame
 			className="relative"
 			diffClassName={cn(
-				"absolute inset-0 flex items-center text-ink",
+				"absolute inset-0 flex items-center border border-transparent text-ink",
 				size === "sm" ? "px-2.5 text-type-label" : "px-3 text-type-menu",
 			)}
 			diff={proposed ? <span className="min-w-0 truncate">{diff}</span> : undefined}
@@ -51,7 +51,10 @@ export function Input({ size = "md", diff, ...props }: InputProps) {
 			<InputPrimitive
 				data-slot="input"
 				data-size={size}
-				className={cn(inputVariants({ size }), proposed && "peer not-focus:text-transparent")}
+				className={cn(
+					inputVariants({ size }),
+					proposed && "peer not-focus:text-transparent not-focus:placeholder:text-transparent",
+				)}
 				{...props}
 			/>
 		</DiffFrame>

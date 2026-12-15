@@ -43,7 +43,7 @@ shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품이다.
 눌러서 여는 메뉴다. 스토리: `dropdown-menu.stories.tsx`.
 
 - 판은 떠 있는 판(`popover`)이고 최소 폭 192px, 안쪽 여백 6px, 모서리 `rounded-around-1.5`, `shadow-float`이다. 트리거에서 6px 떨어져 서고 `align`(`start` 기본 · `center` · `end`)으로 맞춘다.
-- 항목은 높이 34px, `control` 모서리, 좌우 안쪽 여백 10px이고 아이콘은 16px 흐린 색이다. 마우스나 키보드로 가리키면 `fill` 바탕이 깔린다. `danger` 항목은 글자와 아이콘이 빨갛고, `trail`은 끝에 흐린 `caption`으로 선다.
+- 항목은 높이 34px, `control` 모서리, 좌우 안쪽 여백 10px이고 아이콘은 16px 흐린 색이다. 마우스나 키보드로 가리키면 `state-layer`로 짙어진다. `danger` 항목은 글자와 아이콘이 빨갛고, `trail`은 끝에 흐린 `caption`으로 선다.
 - `MenuSeparator`는 1px `line-soft` 선이다. `Submenu`는 끝에 `›`가 붙은 항목이고, 가리키거나 →를 누르면 옆으로 열리며 첫 항목이 여는 항목과 나란히 선다.
 
 ### AiMark
@@ -103,7 +103,7 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 입력칸 한두 개로 끝나는 짧은 편집(링크 넣기 등)에 쓴다. 스토리: `popover.stories.tsx`(PopoverItem은 따로 스토리가 없다).
 
 - 떠 있는 판이고 최소 폭 240px, 안쪽 여백 12px, 모서리 `rounded-around-3`, `shadow-float`이며 높이는 24rem까지 자란다. `title`은 `body` 600으로 서고 팝오버의 이름이 된다. Escape나 바깥 클릭으로 닫힌다.
-- `PopoverItem`은 팝오버 안에서 메뉴 항목처럼 쓰는 줄(34px, `control` 모서리)이다. 가리키면 `fill` 바탕, `selected`면 `fill` 바탕에 600 글자다.
+- `PopoverItem`은 팝오버 안에서 메뉴 항목처럼 쓰는 줄(34px, `control` 모서리)이다. 가리키면 `state-layer`로 짙어지고, `selected`면 `fill` 바탕에 600 글자다.
 
 ### Radio · RadioGroup
 
@@ -302,7 +302,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 - `line` 테두리를 두른 `block` 상자이고 모서리는 `rounded-around-2`, 글자는 `control` 단계(`size="sm"`이면 `caption`)다. 내용 칸이 키보드 초점을 받으면 덩어리 전체에 초점 고리가 선다.
 - `CodeBlockHeader`는 `fill` 띠이고 아랫선으로 코드와 나뉜다.
-- 코드는 줄바꿈하지 않는다. 넘치면 옆으로 스크롤하고, 오른쪽에 더 있는 동안 끝 48px이 흐려진다(`scroll-fade-end`). 넘치지 않거나 끝까지 밀면 흐려지지 않는다. 줄 번호와 `+` · `−`는 왼쪽에 붙어 남는다. `wrap`은 도구 출력과 오류에만 쓴다.
+- 코드는 줄바꿈하지 않는다. 넘치면 옆으로 스크롤하고, 오른쪽에 더 있는 동안 끝 48px이 흐려진다(`scroll-fade-end`). 넘치지 않거나 끝까지 밀면 흐려지지 않는다. 줄 번호를 켜면 번호와 `+` · `−`가 왼쪽에 붙어 남는다. `wrap`은 도구 출력과 오류에만 쓴다.
 - 글 본문 안의 코드 블록(읽기 · 편집기)도 같은 상자와 같은 흐림이다(`reading.css` · `editor.css`).
 - `tone="error"`는 실패한 일의 출력이다. 다른 오류와 같은 옅은 빨간 면 + `danger-line` 테두리 + 빨간 글자로 선다.
 - 글자 하나만 주면 고정폭으로 보이고, 가리키거나 초점이 들어올 때 오른쪽 위에 복사 버튼이 뜬다(터치 화면은 늘 보인다). 복사하면 2초 동안 체크로 바뀌고 `복사했어요`를 알린다.

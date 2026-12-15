@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import { cn } from "../lib/utils.ts";
 
 export type IconSize = "sm" | "md" | "lg";
 
@@ -19,7 +20,7 @@ export function Icon({
 		<Glyph
 			data-slot="icon"
 			data-size={size}
-			className={`${SIZES[size]} shrink-0${soft ? "text-ink-soft" : ""}`}
+			className={cn("shrink-0", SIZES[size], soft && "text-ink-soft")}
 			strokeWidth={1.75}
 			aria-hidden="true"
 		/>

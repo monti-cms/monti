@@ -92,9 +92,8 @@
 	overflow-x: auto;
 	padding: 0.75rem 1rem;
 	border: 1px solid var(--monti-line);
-	border-radius: var(--monti-corner-block);
 	background: var(--monti-block);
-	@apply scroll-fade-end;
+	@apply scroll-fade-end rounded-around-2;
 	font-family: var(--monti-font-mono);
 	font-size: var(--monti-text-control-size);
 	line-height: var(--monti-text-control-line);

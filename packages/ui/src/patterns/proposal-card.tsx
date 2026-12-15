@@ -1,5 +1,5 @@
 import { ArrowUpRight, Check, ChevronDown, X } from "lucide-react";
-import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button, Checkbox, Icon, MontiEyes } from "../foundation.ts";
 import { focusRing } from "../lib/utils.ts";
 
@@ -62,6 +62,9 @@ export function ProposalCard({
 	const titleId = useId();
 	const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(new Set());
 	const pending = items.filter(isPending);
+	// 다른 곳(글 설정 · 본문)에서 답한 것은 체크 기록에서도 지운다. 같은 칸에 새 제안이 오면 다시 체크되어 선다.
+	if ([...unchecked].some((id) => !pending.some((item) => item.id === id)))
+		setUnchecked(new Set(pending.filter((item) => unchecked.has(item.id)).map((item) => item.id)));
 	const checked = pending.filter((item) => !unchecked.has(item.id)).map((item) => item.id);
 	const all = checked.length > 1 && checked.length === pending.length;
 	const answer = (send: (ids: string[]) => void) => () => {
@@ -74,7 +77,10 @@ export function ProposalCard({
 		else next.add(id);
 		setUnchecked(next);
 	};
-	const groups = [items.filter((item) => item.number === undefined), items.filter((item) => item.number !== undefined)];
+	const groups = [
+		{ key: "fields", rows: items.filter((item) => item.number === undefined) },
+		{ key: "body", rows: items.filter((item) => item.number !== undefined) },
+	].filter((group) => group.rows.length > 0);
 	return (
 		<section
 			aria-labelledby={titleId}
@@ -87,26 +93,24 @@ export function ProposalCard({
 				<CardTitle id={titleId} title={title} onOpen={onOpen} />
 			</header>
 			<div className={`flex flex-col gap-3 px-4 pt-3.5 ${pending.length > 0 ? "" : "pb-4"}`}>
-				{groups
-					.filter((group) => group.length > 0)
-					.map((group, index) => (
-						<ul
-							key={group[0].id}
-							className={`m-0 flex list-none flex-col gap-3 p-0 ${index > 0 ? "border-line-soft border-t pt-3" : ""}`}
-						>
-							{group.map((item) => (
-								<ProposalRow
-									key={item.id}
-									item={item}
-									single={items.length === 1}
-									checked={!unchecked.has(item.id)}
-									onCheckedChange={(on) => toggle(item.id, on)}
-									expandLabel={expandLabel}
-									answerLabel={item.status === "accepted" ? acceptedLabel : rejectedLabel}
-								/>
-							))}
-						</ul>
-					))}
+				{groups.map((group, index) => (
+					<ul
+						key={group.key}
+						className={`m-0 flex list-none flex-col gap-3 p-0 ${index > 0 ? "border-line-soft border-t pt-3" : ""}`}
+					>
+						{group.rows.map((item) => (
+							<ProposalRow
+								key={item.id}
+								item={item}
+								single={items.length === 1}
+								checked={!unchecked.has(item.id)}
+								onCheckedChange={(on) => toggle(item.id, on)}
+								expandLabel={expandLabel}
+								answerLabel={item.status === "accepted" ? acceptedLabel : rejectedLabel}
+							/>
+						))}
+					</ul>
+				))}
 			</div>
 			{pending.length > 0 ? (
 				<div className="flex items-center justify-end gap-1 px-3 pt-3 pb-3">
@@ -169,14 +173,14 @@ function ProposalRow({
 	const checkId = useId();
 	const valueRef = useRef<HTMLDivElement>(null);
 	const [open, setOpen] = useState(false);
-	const cut = useCut(valueRef);
 	const pending = isPending(item);
 	const choosable = pending && !single;
 	const full = open || single;
+	const cut = useCut(valueRef, full);
 	const hasMore = item.short !== undefined || cut;
 	const name = item.number ?? item.label;
-	const nameClass = `flex h-5.5 flex-none items-center text-type-label ${
-		item.number === undefined ? "w-20 text-ink-soft" : "w-4 text-ai-text tabular-nums"
+	const nameClass = `wrap-break-word flex-none py-0.75 text-type-label ${
+		item.number === undefined ? "w-20 text-ink-soft" : "min-w-4 text-ai-text tabular-nums"
 	}`;
 	return (
 		<li data-slot="proposal-row" className="flex items-start gap-2.5">
@@ -218,16 +222,21 @@ function ProposalRow({
 	);
 }
 
-/** 한 줄로 줄인 글이 잘렸는지. 잘렸을 때만 펼치기 버튼을 세운다. */
-function useCut(ref: RefObject<HTMLElement | null>) {
+/** 한 줄로 줄인 글이 잘렸는지. 잘렸을 때만 펼치기 버튼을 세운다. 펼친 동안은 접었을 때 잰 것을 그대로 둔다. 그래야 다시 접어도 버튼이 초점을 잃지 않는다. */
+function useCut(ref: RefObject<HTMLElement | null>, full: boolean) {
 	const [cut, setCut] = useState(false);
+	// 글이 바뀌면 칸 크기는 그대로라 관찰로는 알 수 없으므로 그릴 때마다 잰다.
+	useLayoutEffect(() => {
+		const element = ref.current;
+		if (element && !full) setCut(element.scrollWidth > element.clientWidth);
+	});
 	useEffect(() => {
 		const element = ref.current;
-		if (!element) return;
+		if (!element || full) return;
 		const observer = new ResizeObserver(() => setCut(element.scrollWidth > element.clientWidth));
 		observer.observe(element);
 		return () => observer.disconnect();
-	});
+	}, [ref, full]);
 	return cut;
 }
 

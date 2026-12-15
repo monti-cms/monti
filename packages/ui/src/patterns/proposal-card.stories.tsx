@@ -106,6 +106,8 @@ export const Settings: Story = {
 		await userEvent.click(expand);
 		await expect(expand).toHaveAttribute("aria-expanded", "true");
 		await userEvent.click(expand);
+		// 다시 접어도 같은 버튼이 남아 초점을 잃지 않는다.
+		await expect(expand).toHaveFocus();
 		await userEvent.click(canvas.getByRole("button", { name: "API 키 넣기" }));
 		await expect(args.onOpen).toHaveBeenCalledOnce();
 		await userEvent.click(canvas.getByRole("button", { name: "모두 수락" }));

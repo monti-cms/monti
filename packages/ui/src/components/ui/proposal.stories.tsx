@@ -69,7 +69,12 @@ export const Text: Story = {
 				/>
 			</Field>
 			<Field label="SEO 제목" proposal={proposal}>
-				<Input value="" onChange={ignore} diff={<DiffRemoved>Monti에서 API 키 넣는 법</DiffRemoved>} />
+				<Input
+					value=""
+					placeholder="비우면 글 제목을 쓴다"
+					onChange={ignore}
+					diff={<DiffRemoved>Monti에서 API 키 넣는 법</DiffRemoved>}
+				/>
 			</Field>
 			<Field label="글쓴이" proposal={proposal}>
 				<Input value="정유나" onChange={ignore} diff={<DiffAdded>정유나</DiffAdded>} />
@@ -131,6 +136,33 @@ export const Edited: Story = {
 	},
 };
 
+/** 본문 제목: 테두리 없는 큰 글자 칸에도 같은 자리, 같은 크기로 겹친다. */
+export const Title: Story = {
+	name: "본문 제목",
+	render: () => (
+		<Panel>
+			<Textarea
+				variant="title"
+				aria-label="제목"
+				rows={1}
+				value="관리 화면에서 API 키 넣기"
+				onChange={ignore}
+				diff={
+					<>
+						<DiffAdded>관리 화면에서</DiffAdded> API 키 넣기
+					</>
+				}
+			/>
+		</Panel>
+	),
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("textbox", { name: "제목" }));
+		await expect(canvas.getByText("관리 화면에서")).not.toBeVisible();
+		await userEvent.tab();
+		await expect(canvas.getByText("관리 화면에서")).toBeVisible();
+	},
+};
+
 /** 고르는 값: 하나 바꾸기, 태그를 빼고 더하기, 날짜 바꾸기. */
 export const Choice: Story = {
 	name: "고르는 값",
@@ -185,6 +217,38 @@ export const Choice: Story = {
 		await expect(canvas.getByRole("button", { name: "안내 빼기" })).toBeVisible();
 		await expect(canvas.queryByRole("button", { name: "API 빼기" })).toBeNull();
 		await expect(canvas.queryByRole("button", { name: "메모 빼기" })).toBeNull();
+	},
+};
+
+function TakeOverSwitch() {
+	const [on, setOn] = useState(true);
+	const [pending, setPending] = useState(true);
+	return (
+		<Panel>
+			<Switch
+				label="목록에 숨기기"
+				checked={on}
+				onCheckedChange={(next) => {
+					setOn(next);
+					setPending(false);
+				}}
+				proposal={pending ? proposal : undefined}
+			/>
+		</Panel>
+	);
+}
+
+/** 제안이 걸린 스위치를 직접 바꾸면 쓰는 쪽이 제안을 떼고, 초점은 스위치에 남는다. */
+export const ToggleEdited: Story = {
+	name: "스위치 직접 바꾸기",
+	render: () => <TakeOverSwitch />,
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.tab();
+		await userEvent.keyboard(" ");
+		const hide = canvas.getByRole("switch", { name: "목록에 숨기기" });
+		await expect(hide).not.toBeChecked();
+		await expect(hide).toHaveFocus();
+		await expect(canvas.queryByRole("button", { name: "목록에 숨기기 수락" })).toBeNull();
 	},
 };
 

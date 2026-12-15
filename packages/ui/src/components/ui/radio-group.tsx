@@ -41,7 +41,9 @@ export function Radio({ label, proposed, id, ...props }: RadioProps) {
 					data-slot="radio-group-indicator"
 					className="flex size-2 items-center justify-center rounded-full bg-primary"
 				/>
-				{proposed === "from" ? <span aria-hidden="true" className="size-2 rounded-full bg-primary" /> : null}
+				{proposed === "from" ? (
+					<span aria-hidden="true" className="in-data-checked:hidden size-2 rounded-full bg-primary" />
+				) : null}
 			</RadioPrimitive.Root>
 			{label}
 		</ChoiceLabel>
