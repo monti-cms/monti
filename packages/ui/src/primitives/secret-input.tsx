@@ -10,11 +10,11 @@ export type SecretInputProps = Omit<InputProps, "type">;
  * 비밀번호·API 키 칸. 값을 가리고, 칸 안 오른쪽의 보기 버튼으로 잠깐 드러낸다.
  * shadcn의 InputGroup이라 초점 고리는 바깥 칸 하나만 그린다.
  */
-export function SecretInput({ size = "md", ai, ...props }: SecretInputProps) {
+export function SecretInput({ size = "md", ...props }: SecretInputProps) {
 	const [shown, setShown] = useState(false);
 	return (
 		<InputGroup size={size}>
-			<InputGroupInput {...props} size={size} data-ai={ai || undefined} type={shown ? "text" : "password"} />
+			<InputGroupInput {...props} size={size} type={shown ? "text" : "password"} />
 			<InputGroupAddon>
 				<InputGroupButton
 					aria-label="값 보기"

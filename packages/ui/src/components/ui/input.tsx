@@ -13,7 +13,7 @@ export const inputVariants = cva(
 		"w-full min-w-0 border border-transparent bg-fill py-1 text-type-menu text-ink transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:font-medium file:text-ink placeholder:font-normal placeholder:text-ink-soft hover:not-focus-visible:bg-fill-hover",
 		fieldFocus,
 		fieldInvalid,
-		"disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40 data-ai:text-ai-text",
+		"disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40",
 	],
 	{
 		variants: {
@@ -29,18 +29,8 @@ export const inputVariants = cva(
 export interface InputProps extends Omit<ComponentProps<typeof InputPrimitive>, "className" | "style" | "size"> {
 	/** 컨트롤 높이 단계. Button과 같은 md(32px)가 기본이다. */
 	size?: FieldSize;
-	/** AI가 채운 값이면 값 글자가 AI 색이 된다. */
-	ai?: boolean;
 }
 
-export function Input({ size = "md", ai, ...props }: InputProps) {
-	return (
-		<InputPrimitive
-			data-slot="input"
-			data-size={size}
-			data-ai={ai || undefined}
-			className={cn(inputVariants({ size }))}
-			{...props}
-		/>
-	);
+export function Input({ size = "md", ...props }: InputProps) {
+	return <InputPrimitive data-slot="input" data-size={size} className={cn(inputVariants({ size }))} {...props} />;
 }

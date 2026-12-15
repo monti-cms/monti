@@ -28,7 +28,7 @@ shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품이다.
 
 - 상자는 16px 정사각형이고 `rounded-mark` 모서리, 1.5px `line-strong` 테두리, 흰 판 바탕이다. 켜지거나 일부만 켜지면 `primary`로 차고 12px 체크 또는 빼기 표시가 선다.
 - `label`을 주면 이름과 한 덩어리가 되어 이름을 눌러도 켜진다(사이 8px). `fullWidth`는 팝오버나 메뉴 줄 전체를 누르는 영역으로 넓힌다.
-- `ai`로 켜진 상자는 `brand`로 찬다. 오류(`aria-invalid`)면 다른 칸과 같은 오류 모양이다. 꺼진 상자는 `danger-soft`로 차고 테두리가 `danger-line`이 된다. 누르는 영역은 상자 둘레로 6px 더 넓다.
+- `ai`면 이름 옆에 한 고리(AiMark)가 서고 상자는 그대로다. 오류(`aria-invalid`)면 다른 칸과 같은 오류 모양이다. 꺼진 상자는 `danger-soft`로 차고 테두리가 `danger-line`이 된다. 누르는 영역은 상자 둘레로 6px 더 넓다.
 
 ### ContextMenu · ContextMenuItem · ContextMenuSeparator
 
@@ -45,12 +45,21 @@ shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품이다.
 - 항목은 높이 34px, `control` 모서리, 좌우 안쪽 여백 10px이고 아이콘은 16px 흐린 색이다. 마우스나 키보드로 가리키면 `fill` 바탕이 깔린다. `danger` 항목은 글자와 아이콘이 빨갛고, `trail`은 끝에 흐린 `caption`으로 선다.
 - `MenuSeparator`는 1px `line-soft` 선이다. `Submenu`는 끝에 `›`가 붙은 항목이고, 가리키거나 →를 누르면 옆으로 열리며 첫 항목이 여는 항목과 나란히 선다.
 
+### AiMark
+
+AI가 제안한 값의 표시다. Monti가 손끝으로 그은 한 고리를 24×14px `brand` 색으로 그린다. 스토리: `ai-mark.stories.tsx`.
+
+- 직접 놓지 않고 `Field` · `Checkbox` · `Radio` · `Switch`의 `ai`로 세운다. 이름 오른쪽 6px, 세로 가운데에 선다.
+- 화면 읽기 프로그램에는 컨트롤의 설명으로 `Monti가 제안한 값`이 읽힌다.
+- 경로는 묶음의 `Monti-Ink`에서 `scripts/import-monti-motion.mjs`가 가져온다.
+
 ### Field
 
 이름, 입력칸, 도움말을 세로로 묶는다(사이 6px). 스토리: `field.stories.tsx`.
 
 - 이름은 `label` 단계 600, 도움말은 흐린 `caption`이다. `error`를 주면 도움말 대신 빨간 `caption` 오류 문구가 서고, 안의 입력칸이 `aria-invalid`가 되어 오류 모양(옅은 빨간 면 + `danger-line` 테두리 + 빨간 값 글자)으로 바뀐다.
-- 안에는 Input, Textarea, Select를 넣는다.
+- `ai`면 이름 오른쪽 6px에 한 고리(AiMark)가 선다. 칸과 값 글자는 그대로이고, 고리는 칸의 이름이 아니라 설명으로 읽힌다.
+- 안에는 Input, Textarea, Select, MultiSelect, SecretInput을 넣는다.
 
 ### Input
 
@@ -58,7 +67,7 @@ shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품이다.
 
 - 테두리 대신 `fill`로 채운 면이고, 초점 테두리가 들어갈 1px 투명 테두리를 둔다. 모서리는 `control`이다.
 - `size`는 `sm` 28px(`label`, 좌우 안쪽 여백 10px)와 `md` 32px(`menu`, 좌우 12px, 기본)다.
-- 마우스를 올리면 `fill-hover`, 초점은 `fieldFocus`, 오류는 `fieldInvalid`로 그린다. `ai`면 값 글자가 `ai-text`가 된다.
+- 마우스를 올리면 `fill-hover`, 초점은 `fieldFocus`, 오류는 `fieldInvalid`로 그린다.
 
 ### Kbd
 
@@ -86,7 +95,7 @@ shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품이다.
 
 여럿 가운데 하나를 고른다. 스토리: `radio-group.stories.tsx`.
 
-- 18px 참 원에 1.5px `line-strong` 테두리다. 켜지면 테두리가 `primary`가 되고 가운데 8px `primary` 점이 선다. `ai`로 고른 값이면 테두리와 점이 `brand`다.
+- 18px 참 원에 1.5px `line-strong` 테두리다. 켜지면 테두리가 `primary`가 되고 가운데 8px `primary` 점이 선다. `ai`면 이름 옆에 한 고리(AiMark)가 서고 동그라미는 그대로다.
 - 늘 이름과 함께 선다. `RadioGroup`은 항목을 세로로 10px 사이에 쌓는다. 오류는 다른 칸과 같은 오류 모양이다(고르지 않은 동그라미는 `danger-soft` 면 + `danger-line` 테두리).
 
 ### ScrollArea
@@ -102,13 +111,13 @@ shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품이다.
 
 - `options`(`value` · `label` · 접힌 선택칸에만 보일 `displayLabel`)로 쓴다. 접힌 선택칸은 Input과 크기 · 면 · 상태가 같고, 끝에 16px 흐린 아래 화살표(chevron)가 선다.
 - 펼친 판은 Menu와 같은 떠 있는 판이고 폭은 선택칸과 같다(최소 180px). 고른 항목 끝에 14px 체크가 선다.
-- `ai`면 값 글자가 `ai-text`, `invalid`면 오류 모양이다. `size`, `disabled`, `placeholder`도 받는다.
+- `invalid`면 오류 모양이다. `size`, `disabled`, `placeholder`도 받는다.
 
 ### Switch
 
 바로 켜고 끄는 설정이다. 스토리: `switch.stories.tsx`.
 
-- 트랙은 36×20 참 원 모양이고 손잡이(thumb)는 16px다. 꺼지면 `fill-hover` 트랙에 `thumb` 손잡이, 켜지면 `primary` 트랙에 `on-primary` 손잡이가 선다. `ai`로 켜지면 트랙이 `brand`다.
+- 트랙은 36×20 참 원 모양이고 손잡이(thumb)는 16px다. 꺼지면 `fill-hover` 트랙에 `thumb` 손잡이, 켜지면 `primary` 트랙에 `on-primary` 손잡이가 선다. `ai`면 이름 옆에 한 고리(AiMark)가 서고 트랙은 그대로다.
 - 오류는 다른 칸과 같은 오류 모양이다(꺼진 막대는 `danger-soft` 면 + `danger-line` 테두리). 누르는 영역은 위아래로 8px 더 넓다. 움직임 줄이기 설정에서는 손잡이가 미끄러지지 않는다.
 
 ### Table · TableHeader · TableBody · TableFooter · TableRow · TableHead · TableCell · TableCaption
@@ -133,7 +142,6 @@ shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품이다.
 
 - `variant="filled"`(기본)는 Input과 같은 면과 상태이고, 최소 높이 84px, 안쪽 여백 좌우 14 · 위아래 10px, `body` 단계다. 내용만큼 자라고 크기 조절 손잡이는 없다.
 - `variant="title"`은 본문 제목 입력이다. 면 없이 `prose-h1` 단계로 선다.
-- `ai`면 값 글자가 `ai-text`가 된다.
 
 ---
 
@@ -141,17 +149,13 @@ shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품이다.
 
 기초 부품 위에 지은 Monti 전용 부품이다.
 
-### AiText
-
-AI가 바꾼 글을 `ai-text` 색으로 감싸는 래퍼다. 사람이 고치면 쓰는 쪽에서 래퍼를 뗀다. 스토리: `ai.stories.tsx`.
-
 ### MontiLogo · MontiEyes
 
 `MontiLogo`는 마스코트 전신의 멈춘 그림이고, `MontiEyes`는 빨간 배지 위의 두 눈이다. 몸과 배지는 `brand`, 손끝과 쓱쓱이 그은 선은 `brand-tip`을 따라 사이트 색과 함께 바뀐다. 손끝은 두 테마 모두 검은색이다. 스토리: `brand.stories.tsx`.
 
-- 그림은 Monti 모션 묶음의 멈춘 그림(still SVG)에서 `scripts/import-monti-motion.mjs`가 만든 `monti-stills.ts`를 쓴다. 새 묶음이 오면 이 스크립트로 다시 가져온다.
+- 그림은 Monti 모션 묶음의 멈춘 그림(still SVG)에서 `scripts/import-monti-motion.mjs`가 만든 `src/assets/monti-stills.json`을 쓴다. 전신 `working`만은 묶음의 그림이 눈을 깜빡이는 장면이라, 움직임의 131번째 장면(눈을 뜨고 고리를 다 그은 때)에서 옮긴다. 새 묶음이 오면 이 스크립트로 다시 가져온다.
 - `state`로 자세를 고른다. 전신은 `idle` · `working` · `result` · `done` · `problem` · `empty` · `search` · `dizzy` · `puddle`, 눈 배지는 앞의 다섯이다.
-- `size`는 높이로 `sm` 20 · `md` 28 · `lg` 48 · `xl` 56 · `2xl` 145px이다. 전신은 평소 자세의 몸 높이를 맞추고, 녹은 웅덩이처럼 옆으로 퍼진 자세는 틀 밖으로 번져 그린다. 발 아래 선은 모든 자세에서 같은 높이다.
+- `size`는 높이로 `sm` 20 · `md` 28 · `lg` 48 · `xl` 56 · `2xl` 145px이다. 전신은 평소 자세의 몸 높이를 맞추고, 자리는 그 상태의 움직임이 지나가는 범위만큼 잡는다(녹은 웅덩이는 넓고 낮다). 발 아래 선은 모든 자세에서 같은 높이이고, `working`만 그은 선만큼 더 내려간다.
 - `label`을 주면 그림으로 읽히고, 없으면 장식으로 숨는다.
 
 ### Chip
@@ -159,7 +163,7 @@ AI가 바꾼 글을 `ai-text` 색으로 감싸는 래퍼다. 사람이 고치면
 값 하나를 담은 칩이다(보내기 칸에 붙인 것 등). 스토리: `chip.stories.tsx`.
 
 - 최소 높이 28px, `control` 모서리, `fill` 바탕이고 안쪽 여백은 앞 10 · 뒤 6px, 글자는 `label` 단계다. 테두리는 없다.
-- `icon`은 앞에 14px로 서서 무엇을 가리키는 칩인지 알린다. `ai`면 글자가 `ai-text`다. `onRemove`를 주면 끝에 16px 지우기 버튼(`rounded-mark`, 누르는 영역 6px 더 넓게)이 선다.
+- `icon`은 앞에 14px로 서서 무엇을 가리키는 칩인지 알린다. `onRemove`를 주면 끝에 16px 지우기 버튼(`rounded-mark`, 누르는 영역 6px 더 넓게)이 선다.
 - 글은 기본으로 줄을 바꿔 감싸고, 폭을 제한한 자리에서는 이름을 말줄임한다.
 
 ### Icon

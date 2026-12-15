@@ -7,12 +7,20 @@ const meta = {
 	title: "Patterns/Suggestion",
 	component: SuggestedText,
 	args: { number: 1, onOpen: fn() },
+	// 본문은 늘 흰 판 위에 선다. 넣을 글의 옅은 빨간 면을 실제로 서는 바탕에서 본다.
+	decorators: [
+		(Story) => (
+			<div data-monti-surface="block" className="rounded-block bg-block p-5">
+				<Story />
+			</div>
+		),
+	],
 } satisfies Meta<typeof SuggestedText>;
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** 본문 문단 속 제안 표시: 바꾸기(지운 글 + 넣을 글), 고쳐 쓰기(빨간 글자), 넣기(번호만). */
+/** 본문 문단 속 제안 표시: 바꾸기(지운 글 + 넣을 글), 고쳐 쓰기(빨간 글자와 옅은 빨간 면), 넣기(번호만). */
 export const InText: Story = {
 	name: "본문 속 제안 표시",
 	render: (args) => (

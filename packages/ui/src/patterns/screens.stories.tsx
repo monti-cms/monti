@@ -812,8 +812,8 @@ function SettingsScreen() {
 				}
 			>
 				<PageSection title="이름">
-					<Field label="사이트 이름">
-						<Input ai defaultValue="example.dev" />
+					<Field label="사이트 이름" ai>
+						<Input defaultValue="example.dev" />
 					</Field>
 				</PageSection>
 				<PageSection title="글 쓰는 방식">
@@ -843,7 +843,7 @@ function SettingsScreen() {
 	);
 }
 
-/** 편집 화면 오른쪽의 글 설정 패널(따로 여닫는다). AI가 채운 칸은 값 글자가 AI 색이다. */
+/** 편집 화면 오른쪽의 글 설정 패널(따로 여닫는다). AI가 제안한 칸은 라벨 옆에 한 고리가 선다. */
 function SettingsPanel({ onClose }: { onClose: () => void }) {
 	return (
 		<FloatingPanel title="글 설정" width="sm" onClose={onClose}>
@@ -851,9 +851,8 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
 				<Field label="주소">
 					<Input defaultValue="api-key" />
 				</Field>
-				<Field label="요약">
+				<Field label="요약" ai>
 					<Textarea
-						ai
 						rows={3}
 						defaultValue="관리 화면에서 API 키를 넣는 길을 안내한다. 키는 처음 만들 때 한 번만 보인다."
 					/>
@@ -871,8 +870,8 @@ function SettingsPanel({ onClose }: { onClose: () => void }) {
 				<Field label="글쓴이">
 					<Input defaultValue="정유나" />
 				</Field>
-				<Field label="SEO 제목">
-					<Input ai defaultValue="Monti에서 API 키 넣는 법" />
+				<Field label="SEO 제목" ai>
+					<Input defaultValue="Monti에서 API 키 넣는 법" />
 				</Field>
 				<Switch label="목록에 숨기기" />
 			</div>

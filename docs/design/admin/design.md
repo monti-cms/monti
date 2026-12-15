@@ -2,7 +2,7 @@
 
 > UI 작업 전 이 문서를 먼저 읽는다. 부품은 [design-components.md](design-components.md), 원칙과 Do/Don't는 [design-guidelines.md](design-guidelines.md)를 본다.
 
-Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)을 그림자 없이 올리는 데스크톱 우선 디자인이다. 주 버튼은 먹색(ink)이고, 빨강(brand)은 `새 글` · `발행하기`, 마스코트, AI가 고른 선택에만 쓴다. 토큰의 단일 원본은 [theme.css](../../../packages/ui/styles/theme.css)다. 이 문서는 그 파일을 사람이 읽기 쉽게 옮긴 것이므로, 값이 다르면 `theme.css`가 맞다.
+Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)을 그림자 없이 올리는 데스크톱 우선 디자인이다. 주 버튼은 먹색(ink)이고, 빨강(brand)은 `새 글` · `발행하기`, 마스코트, AI가 제안한 값의 한 고리에만 쓴다. 토큰의 단일 원본은 [theme.css](../../../packages/ui/styles/theme.css)다. 이 문서는 그 파일을 사람이 읽기 쉽게 옮긴 것이므로, 값이 다르면 `theme.css`가 맞다.
 
 ---
 
@@ -74,7 +74,7 @@ Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)�
 | `primary-hover` | `navy-30` | `navy-99` | 주 버튼 마우스 올림 |
 | `on-primary` | `sand-100` | `navy-26` | 주 버튼 위 글자 |
 | `focus` | `navy-26` | `navy-94` | 키보드 초점 고리(ink와 같은 색) |
-| `brand` | `red-59` | `red-57` | `새 글` · `발행하기` 버튼, 마스코트 몸, Monti 버튼 개수 배지, AI가 고른 체크칸 · 동그라미 · 스위치 |
+| `brand` | `red-59` | `red-57` | `새 글` · `발행하기` 버튼, 마스코트 몸, Monti 버튼 개수 배지, AI가 제안한 값의 한 고리 |
 | `brand-hover` | `red-54` | `red-61` | 브랜드 버튼 마우스 올림 |
 | `on-brand` | `sand-100` | `sand-100` | 브랜드 버튼 위 글자 |
 | `brand-tip` | `navy-26` | `navy-26` | 마스코트 연필 끝 |
@@ -97,7 +97,7 @@ Semantic으로 표현할 수 없는 소수의 예외만 둔다. 새 항목을 �
 | `row-hover` | `sand-92` | `navy-34` | 표 줄 마우스 올림 |
 | `row-selected` | `cream-96` | `indigo-37` | 표 고른 줄, 끌어 놓을 줄 |
 | `thumb` | `sand-100` | `sand-100` | 스위치 손잡이(thumb) |
-| `ai-text` | `red-54` | `red-76` | AI가 채우거나 바꾼 값 |
+| `ai-text` | `red-54` | `red-76` | 본문에 넣자고 한 AI 글과 제안 번호 |
 | `ai-soft` | `red-96` | `red-32` | 본문에 넣자고 한 AI 글의 면 |
 | `--monti-scrollbar` / `--monti-scrollbar-hover` | `rgba(34,35,43,.2)` / `.38` | `rgba(236,235,241,.2)` / `.38` | 스크롤 막대(유틸리티 없이 변수로만 사용) |
 

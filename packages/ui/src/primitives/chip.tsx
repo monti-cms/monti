@@ -10,20 +10,17 @@ export interface ChipProps {
 	children: ReactNode;
 	/** 글 앞 아이콘(14px). 무엇을 가리키는 칩인지(글 · 미디어 · 고른 문단) 알린다. */
 	icon?: LucideIcon;
-	/** AI가 채운 값이면 글자가 AI 색이 된다. */
-	ai?: boolean;
 	/** 있으면 끝에 지우기 버튼이 선다. */
 	onRemove?: () => void;
 	removeLabel?: string;
 }
 
 /** 값 하나를 담은 칩. 글은 기본으로 줄을 바꿔 감싸고, 폭을 제한한 칸(보내기 칸의 맥락 칩)은 `chip-label`을 말줄임한다. */
-export function Chip({ children, icon, ai, onRemove, removeLabel = "지우기" }: ChipProps) {
+export function Chip({ children, icon, onRemove, removeLabel = "지우기" }: ChipProps) {
 	return (
 		<span
 			data-slot="chip"
-			data-ai={ai || undefined}
-			className="inline-flex min-h-7 max-w-full items-center gap-1 rounded-control bg-fill ps-2.5 pe-1.5 text-ink text-type-label data-ai:text-ai-text"
+			className="inline-flex min-h-7 max-w-full items-center gap-1 rounded-control bg-fill ps-2.5 pe-1.5 text-ink text-type-label"
 		>
 			{icon ? (
 				<span aria-hidden="true" className="me-0.5 flex shrink-0">

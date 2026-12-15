@@ -19,7 +19,7 @@ function SelectTrigger({ size, children, ...props }: SelectPrimitive.Trigger.Pro
 				"flex w-full cursor-pointer select-none items-center justify-between gap-1.5 whitespace-nowrap rounded-control border border-transparent bg-fill pr-2.5 pl-3 text-left text-ink text-type-menu outline-none transition-colors hover:not-focus-visible:bg-fill-hover",
 				fieldFocus,
 				fieldInvalid,
-				"disabled:cursor-not-allowed disabled:opacity-40 data-[size=md]:h-8 data-[size=sm]:h-7 data-[size=sm]:text-type-label data-ai:text-ai-text *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1 *:data-[slot=select-value]:truncate [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+				"disabled:cursor-not-allowed disabled:opacity-40 data-[size=md]:h-8 data-[size=sm]:h-7 data-[size=sm]:text-type-label *:data-[slot=select-value]:block *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:flex-1 *:data-[slot=select-value]:truncate [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0",
 			)}
 			{...props}
 		>
@@ -97,14 +97,12 @@ export interface SelectProps {
 	placeholder?: ReactNode;
 	size?: FieldSize;
 	disabled?: boolean;
-	/** AI가 고른 값이면 값 글자가 AI 색이 된다. */
-	ai?: boolean;
 	invalid?: boolean;
 	"aria-label"?: string;
 }
 
 /** 목록에서 하나를 고른다. 접힌 쪽 끝에 Lucide 쐐기 아이콘이 선다. */
-export function Select({ options, placeholder, size = "md", ai, invalid, onValueChange, ...rest }: SelectProps) {
+export function Select({ options, placeholder, size = "md", invalid, onValueChange, ...rest }: SelectProps) {
 	const sheet = useSheetOverlay();
 	return (
 		<SelectPrimitive.Root
@@ -118,12 +116,7 @@ export function Select({ options, placeholder, size = "md", ai, invalid, onValue
 			value={rest.value}
 			defaultValue={rest.defaultValue}
 		>
-			<SelectTrigger
-				size={size}
-				data-ai={ai || undefined}
-				aria-invalid={invalid || undefined}
-				aria-label={rest["aria-label"]}
-			>
+			<SelectTrigger size={size} aria-invalid={invalid || undefined} aria-label={rest["aria-label"]}>
 				<SelectPrimitive.Value data-slot="select-value" className="block min-w-0 flex-1 truncate text-left">
 					{(selected: string | null) => {
 						if (!selected) return <span className="text-ink-soft">{placeholder}</span>;

@@ -35,7 +35,6 @@ export const States: Story = {
 	name: "상태",
 	render: (args) => (
 		<div className="flex flex-col gap-3">
-			<Input {...args} ai defaultValue="AI가 채운 값" />
 			<Input {...args} aria-invalid defaultValue="post-" />
 			<Input {...args} disabled defaultValue="꺼진 칸" />
 		</div>

@@ -1,5 +1,7 @@
 // ui의 기초 부품. shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품(components/ui)과
 // 그 위에 지은 Monti 부품(primitives). 겉에서는 className·style을 받지 않는다: 모양은 variant·size로만 고른다.
+
+export { AiMark, type AiMarkProps } from "./components/ui/ai-mark.tsx";
 export { Button, type ButtonProps, type ButtonVariant, type ControlSize } from "./components/ui/button.tsx";
 export { Checkbox, type CheckboxProps } from "./components/ui/checkbox.tsx";
 export {
@@ -43,7 +45,6 @@ export {
 } from "./components/ui/table.tsx";
 export { Tab, TabList, TabPanel, type TabProps, Tabs } from "./components/ui/tabs.tsx";
 export { Textarea, type TextareaProps } from "./components/ui/textarea.tsx";
-export { AiText } from "./primitives/ai.tsx";
 export {
 	type BrandSize,
 	MontiEyes,

@@ -26,7 +26,8 @@ export const States: Story = {
 		<div className="flex flex-wrap items-center gap-4">
 			<Switch label="꺼짐" />
 			<Switch label="켜짐" defaultChecked />
-			<Switch label="AI가 켬" ai defaultChecked />
+			<Switch label="AI가 켜자고 함" ai defaultChecked />
+			<Switch label="AI가 끄자고 함" ai />
 			<Switch label="꺼진 컨트롤" disabled />
 			<Switch label="오류" aria-invalid />
 		</div>
