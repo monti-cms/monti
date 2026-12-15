@@ -31,7 +31,7 @@ import type { Kysely } from "kysely";
 
 export type StartedMonti = ReturnType<typeof startMonti>;
 
-export type CoreResourceName = Exclude<keyof Monti, "spec" | "transaction" | "dryRun" | "onEvent">;
+export type CoreResourceName = Exclude<keyof Monti, "spec" | "transaction" | "dryRun" | "onEvent" | "flushEvents">;
 export type CoreOperationPath = {
 	[K in CoreResourceName]: `${K}.${Extract<keyof Monti[K], string>}`;
 }[CoreResourceName];

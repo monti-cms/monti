@@ -246,6 +246,42 @@ it("ENG-EVT-6 민감 작업은 성공해도 이벤트 구독자에게 통지하�
 	expect(listener).not.toHaveBeenCalled();
 });
 
+const delay = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+it("ENG-EVT-7 진행 중인 이벤트 구독자와 그 안에서 이어진 이벤트 작업이 모두 끝날 때까지 기다릴 수 있다", async () => {
+	const create = defineWrite({ input: folderInput, run: insertFolder });
+	const add = defineWrite({ input: folderInput, run: insertFolder });
+	const monti = createMonti(db, { folders: { create, add } });
+	let firstDone = false;
+	let chainedDone = false;
+	monti.onEvent(async (event) => {
+		if (event.operation !== "folders.create") return;
+		await delay(20);
+		await monti.folders.add({ id: randomUUID(), name: "Chained" });
+		firstDone = true;
+	});
+	monti.onEvent(async (event) => {
+		if (event.operation !== "folders.add") return;
+		await delay(20);
+		chainedDone = true;
+	});
+	monti.onEvent(async () => {
+		await delay(10);
+		throw new Error("구독자 실패");
+	});
+
+	await monti.folders.create({ id: randomUUID(), name: "First" });
+	const beforeFlush = { firstDone, chainedDone };
+	const flushed = monti.flushEvents();
+
+	// ENG-EVT-7.1
+	expect(beforeFlush).toEqual({ firstDone: false, chainedDone: false });
+	// ENG-EVT-7.2
+	await expect(flushed).resolves.toBeUndefined();
+	// ENG-EVT-7.3
+	expect({ names: await folderNames(), chainedDone }).toEqual({ names: ["Chained", "First"], chainedDone: true });
+});
+
 it("ENG-TX-1 shares one transaction across a transaction callback's calls and sends their events in call order after the commit", async () => {
 	const contexts: ReadContext["db"][] = [];
 	const create = defineWrite({

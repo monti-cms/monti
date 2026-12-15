@@ -288,6 +288,8 @@ export type Monti<R extends ResourceTree = Record<never, never>> = MontiClient<R
 	dryRun<T>(fn: (tx: MontiWriteClient<R>, trx: Transaction<Database>) => Promise<T>): Promise<T>;
 	/** 커밋된 쓰기와 성공한 외부 효과의 구독자를 더한다(`sensitive` 작업 제외). 돌려준 함수는 구독을 해제한다. */
 	onEvent(listener: EventListener): () => void;
+	/** 진행 중인 모든 `onEvent` 구독자(연쇄 이벤트 포함)가 끝날 때까지 기다린다. 구독자 오류로 실패하지 않는다. */
+	flushEvents(): Promise<void>;
 	/** Every operation of the resource tree, plugin operations included. */
 	spec(): OperationSpec[];
 };

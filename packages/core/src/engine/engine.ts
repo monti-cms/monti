@@ -77,6 +77,7 @@ export function createMonti<R extends ResourceTree>(
 	}
 	const monti = Object.assign(client, {
 		onEvent: events.onEvent,
+		flushEvents: events.flushEvents,
 		transaction: transactionOf<R>(db, state, resources, tree, direct.effectContext, events.emit),
 		dryRun: dryRunOf<R>(db, state, resources, tree, direct.effectContext),
 		spec,
