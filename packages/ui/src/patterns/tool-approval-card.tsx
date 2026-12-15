@@ -64,7 +64,10 @@ export function ToolApprovalCard({
 		</Button>
 	) : null;
 	const body = children ? (
-		<div data-slot="tool-approval-content" className="flex flex-col gap-1 border-line-soft border-t px-3 py-2.5">
+		<div
+			data-slot="tool-approval-content"
+			className={`flex flex-col gap-1 border-line-soft border-t py-2.5 ${status === "pending" ? "px-3" : "px-4"}`}
+		>
 			{children}
 		</div>
 	) : null;
@@ -104,7 +107,7 @@ export function ToolApprovalCard({
 		>
 			<div className={`flex h-11 items-center gap-1 ps-1.5 ${open ? END_WITH_OPEN : "pe-1.5"}`}>
 				<Collapsible.Trigger
-					className={`group/trigger flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-control px-1.5 text-start hover:bg-hover ${focusRing}`}
+					className={`group/trigger flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-control px-2.5 text-start hover:bg-hover ${focusRing}`}
 				>
 					{head}
 					<span className="flex flex-none items-center gap-1 text-ink-soft text-type-caption">
@@ -122,16 +125,17 @@ export function ToolApprovalCard({
 			</div>
 			<Collapsible.Panel className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-200 data-ending-style:h-0 data-starting-style:h-0">
 				{body}
-				{aside ? <Footer aside={aside} /> : null}
+				{aside ? <Footer aside={aside} answered /> : null}
 			</Collapsible.Panel>
 		</Collapsible.Root>
 	);
 }
 
 /**
- * 상자 안 글과 그림은 판 끝에서 12px 줄에 선다(떠 있는 판의 p-3과 같은 값): 머리 줄의 눈 · 제목 · 바뀌는 내용 · 덧말.
+ * 답하기 전에는 눈 · 바뀌는 내용 · 덧말이 판 끝에서 12px 줄에 선다(떠 있는 판의 p-3과 같은 값). 답한 뒤에는 눈이 없어 글이
+ * 둥근 모서리에 바로 닿으므로, 머리 줄 · 바뀌는 내용 · 덧말을 모두 16px 줄에 세운다.
  * 모서리에 놓인 버튼은 버튼 상자로 잰다. 마우스를 올려 바탕이 드러났을 때 두 변까지의 거리가 같다:
- * `보기`는 위 · 오른쪽 10px, 버튼 줄 끝은 아래 · 오른쪽 12px, 답한 뒤 누르는 줄은 위 · 왼쪽 6px(칸 안 6px으로 글자는 12px).
+ * `보기`는 위 · 오른쪽 10px, 버튼 줄 끝은 아래 · 오른쪽 12px, 답한 뒤 누르는 줄은 위 · 왼쪽 6px(칸 안 10px으로 글자는 16px).
  */
 const END_WITH_OPEN = "pe-2.5";
 
@@ -161,9 +165,20 @@ function Head({
 }
 
 /** 버튼 줄: 왼쪽에 덧말, 오른쪽 끝에 버튼. 끝 버튼의 상자는 채웠든 글자만 있든 판 끝에서 오른쪽 · 아래 모두 12px이다. */
-function Footer({ aside, children }: { aside?: ReactNode; children?: ReactNode }) {
+function Footer({
+	aside,
+	answered = false,
+	children,
+}: {
+	aside?: ReactNode;
+	answered?: boolean;
+	children?: ReactNode;
+}) {
 	return (
-		<div data-slot="tool-approval-actions" className="flex h-13 items-center gap-1 border-line-soft border-t px-3">
+		<div
+			data-slot="tool-approval-actions"
+			className={`flex h-13 items-center gap-1 border-line-soft border-t ${answered ? "px-4" : "px-3"}`}
+		>
 			<div className="min-w-0 flex-1 truncate text-ink-soft text-type-caption">{aside}</div>
 			{children}
 		</div>

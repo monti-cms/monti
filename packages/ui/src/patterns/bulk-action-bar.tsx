@@ -37,7 +37,7 @@ export function BulkActionBar({
 			data-monti-inverse=""
 			className="inline-flex h-11 items-center gap-1 rounded-around-2 ps-4 pe-2 font-sans font-semibold text-type-control shadow-float"
 		>
-			<span className="inline-flex items-center gap-1 pe-1 tabular-nums">
+			<span className="inline-flex items-center gap-2 pe-1 tabular-nums">
 				{selectedLabel ?? `${count}개 선택`}
 				<Button variant="quiet" size="xs" iconOnly aria-label={clearLabel} onClick={onClear}>
 					<Icon icon={X} size="sm" />
