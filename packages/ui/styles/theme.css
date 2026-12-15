@@ -351,7 +351,8 @@
 	--monti-layer: color-mix(in oklab, currentcolor, var(--monti-ochre-54));
 	--monti-layer-hover: 10%;
 	--monti-layer-hover-field: 10%;
-	--monti-layer-press: 16%;
+	/* 누름은 올림에 이만큼 더한다. 두 화면이 같다. */
+	--monti-layer-press-step: 6%;
 	/* 강조 */
 	--monti-primary: var(--monti-navy-26);
 	--monti-on-primary: var(--monti-sand-100);
@@ -407,7 +408,6 @@
 	--monti-layer: currentcolor;
 	--monti-layer-hover: 8%;
 	--monti-layer-hover-field: 5%;
-	--monti-layer-press: 14%;
 	--monti-tonal: var(--monti-navy-50);
 	--monti-on-tonal: var(--monti-navy-94);
 	--monti-on-tonal-soft: var(--monti-slate-77);
@@ -623,7 +623,7 @@
 				[aria-disabled="true"]
 			)
 		) {
-		--state-layer: var(--monti-layer-press);
+		--state-layer: calc(var(--state-layer-hover) + var(--monti-layer-press-step));
 	}
 }
 
