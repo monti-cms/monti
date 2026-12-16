@@ -47,8 +47,8 @@ export interface BodyEditorProps {
 	onPendingUploadsChange?: (pending: boolean) => void;
 }
 
-/** 커서가 스크롤 칸 아래 끝에서 이만큼(px) 안쪽에 남게 스크롤한다. 쓰고 있는 줄이 흐려진 끝(16px)에 가리지 않는다. */
-const CARET_ROOM = { top: 0, right: 0, bottom: 24, left: 0 };
+/** 커서가 스크롤 칸 아래 끝에서 이만큼(px) 안쪽에 남게 스크롤한다. 쓰고 있는 줄이 흐려진 끝(32px)에 가리지 않는다. */
+const CARET_ROOM = { top: 0, right: 0, bottom: 40, left: 0 };
 
 /** 되돌리기 이력이 생기거나 비는 때만 알린다. */
 function useHistoryReport(editor: Editor | null, onChange: BodyEditorProps["onHistoryChange"]) {

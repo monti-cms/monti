@@ -269,7 +269,11 @@ export const MultilingualDefault: Story = {
 		// ADM-LST-1.4
 		expect(canvas.getByText("25개씩")).toBeVisible();
 		// ADM-LST-1.4
-		expect(canvas.queryByRole("button", { name: "다음 쪽" })).toBeNull();
+		expect(canvas.getByText("1 / 1")).toBeVisible();
+		// ADM-LST-1.4
+		expect(canvas.getByRole("button", { name: "이전 쪽" })).toBeDisabled();
+		// ADM-LST-1.4
+		expect(canvas.getByRole("button", { name: "다음 쪽" })).toBeDisabled();
 	},
 };
 
@@ -548,7 +552,11 @@ export const PaginationSortAndSheetView: Story = {
 		// ADM-LST-6.4
 		expect(await canvas.findByRole("link", { name: "글 30" })).toBeVisible();
 		// ADM-LST-6.4
-		await waitFor(() => expect(canvas.queryByRole("button", { name: "다음 쪽" })).toBeNull());
+		await waitFor(() => expect(canvas.getByText("1 / 1")).toBeVisible());
+		// ADM-LST-6.4
+		expect(canvas.getByRole("button", { name: "이전 쪽" })).toBeDisabled();
+		// ADM-LST-6.4
+		expect(canvas.getByRole("button", { name: "다음 쪽" })).toBeDisabled();
 		// ADM-LST-6.4
 		expect(JSON.parse(localStorage.getItem("monti.admin.listView") ?? "{}").pageSize).toBe(50);
 

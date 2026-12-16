@@ -191,7 +191,7 @@ export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchC
 					statusBar={
 						<StatusBar
 							start={
-								!data.isInitialLoading && !data.isError && data.total > 0 ? (
+								!data.isInitialLoading && !data.isError ? (
 									<MediaPager
 										page={data.paging.page}
 										totalPages={data.paging.totalPages}

@@ -164,7 +164,7 @@ export function ListPage({
 			statusBar={
 				<StatusBar
 					start={
-						!data.isLoading && !data.isError && data.total > 0 ? (
+						!data.isLoading && !data.isError ? (
 							<ListPager
 								page={data.pagination.page}
 								totalPages={data.pagination.totalPages}

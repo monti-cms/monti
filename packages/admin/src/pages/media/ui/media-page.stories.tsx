@@ -225,7 +225,11 @@ export const DefaultGrid: Story = {
 		// ADM-MED-1.4
 		expect(canvas.getByText("24개씩")).toBeInTheDocument();
 		// ADM-MED-1.4
-		expect(canvas.queryByRole("button", { name: "다음 쪽" })).toBeNull();
+		expect(canvas.getByText("1 / 1")).toBeInTheDocument();
+		// ADM-MED-1.4
+		expect(canvas.getByRole("button", { name: "이전 쪽" })).toBeDisabled();
+		// ADM-MED-1.4
+		expect(canvas.getByRole("button", { name: "다음 쪽" })).toBeDisabled();
 	},
 };
 
@@ -334,6 +338,10 @@ export const RenameAndTrashFolder: Story = {
 			expect(renameFolderSpy).toHaveBeenCalledWith({ id: "f-cover", name: "대표 이미지" });
 			// ADM-MED-4.1
 			expect(canvas.getByRole("link", { name: "대표 이미지" })).toBeInTheDocument();
+		});
+		// 닫히는 중인 첫 메뉴의 항목을 잡지 않게, 사라진 뒤에 다시 연다.
+		await waitFor(() => {
+			if (within(document.body).queryByRole("menu")) throw new Error("첫 메뉴가 아직 닫히는 중이다");
 		});
 		await userEvent.click(canvas.getByRole("button", { name: "대표 이미지 더보기" }));
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "휴지통으로" }));
@@ -532,7 +540,11 @@ export const PaginationAndViewPrefs: Story = {
 			// ADM-MED-9.2
 			expect(canvas.getByRole("link", { name: "file-30.png" })).toBeInTheDocument();
 			// ADM-MED-9.2
-			expect(canvas.queryByRole("button", { name: "다음 쪽" })).toBeNull();
+			expect(canvas.getByText("1 / 1")).toBeInTheDocument();
+			// ADM-MED-9.2
+			expect(canvas.getByRole("button", { name: "이전 쪽" })).toBeDisabled();
+			// ADM-MED-9.2
+			expect(canvas.getByRole("button", { name: "다음 쪽" })).toBeDisabled();
 			// ADM-MED-9.2
 			expect(JSON.parse(localStorage.getItem("monti.admin.mediaView") ?? "{}")).toMatchObject({ pageSize: 48 });
 		});

@@ -89,16 +89,12 @@ function EntrySheetTile({
 				coverUrl ? (
 					<img src={coverUrl} alt="" draggable={false} className="h-full w-full object-cover" />
 				) : previewLines.length > 0 ? (
-					<div className="flex h-full w-full flex-col gap-1.5 overflow-hidden p-3.5 text-start">
+					<div className="fade-bottom-8 flex h-full w-full flex-col gap-1.5 overflow-hidden p-3.5 text-start">
 						{withOccurrenceKeys(previewLines).map(({ key, line }) => (
 							<p key={key} className="m-0 line-clamp-2 break-keep text-ink-soft text-type-caption leading-relaxed">
 								{line}
 							</p>
 						))}
-						<span
-							aria-hidden="true"
-							className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-block to-transparent"
-						/>
 					</div>
 				) : (
 					<span className="text-ink-soft">

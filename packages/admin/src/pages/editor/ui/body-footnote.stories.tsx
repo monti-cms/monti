@@ -133,9 +133,9 @@ export const JumpWithoutSelecting: Story = {
 		await userEvent.pointer({ target: badge, coords, keys: "[MouseLeft]" });
 		await waitFor(() => {
 			const note = caretIn("li")?.getBoundingClientRect();
-			// 스크롤 칸 아래 끝의 흐려진 16px에도 가리지 않는다.
-			const fade = canvasElement.querySelector('[data-slot="scroll-area-fade"]')?.getBoundingClientRect();
-			expect(note && fade && note.top >= 0 && note.bottom <= fade.top).toBe(true);
+			// 스크롤 칸 아래 끝의 흐려진 32px에도 가리지 않는다.
+			const scroller = canvasElement.querySelector('[data-slot="scroll-area-viewport"]')?.getBoundingClientRect();
+			expect(note && scroller && note.top >= 0 && note.bottom <= scroller.bottom - 32).toBe(true);
 		});
 		watch.disconnect();
 		await userEvent.keyboard("!");

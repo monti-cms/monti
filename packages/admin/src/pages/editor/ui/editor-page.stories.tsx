@@ -326,7 +326,8 @@ export const EditAllSchemaFieldTypes: Story = {
 		const tagCombo = canvas.getByRole("combobox", { name: "태그" });
 		await userEvent.click(tagCombo);
 		await userEvent.click(await body.findByRole("option", { name: "리뷰" }));
-		await userEvent.type(tagCombo, "새태그");
+		// 고른 태그가 있으면 입력칸은 폭 없는 커서 자리라, 이미 초점이 있는 칸에 이어서 친다.
+		await userEvent.keyboard("새태그");
 		await userEvent.click(await body.findByRole("option", { name: '"새태그" 새로 만들기' }));
 		await canvas.findByText("새태그");
 		await userEvent.keyboard("{Escape}");
