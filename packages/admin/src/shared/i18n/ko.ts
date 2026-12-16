@@ -143,6 +143,7 @@ export interface Messages {
 		leaveTitle: string;
 		leaveNote: string;
 		leaveConfirm: string;
+		republishNow: string;
 		revertPublished: string;
 		revertPublishedTitle: string;
 		revertPublishedNote: string;
@@ -716,6 +717,7 @@ export const ko: Messages = {
 		leaveTitle: "저장하지 않고 나갈까요?",
 		leaveNote: "방금 고친 내용이 사라져요.",
 		leaveConfirm: "나가기",
+		republishNow: "현재 시각으로 다시 발행",
 		revertPublished: "발행본으로 되돌리기",
 		revertPublishedTitle: "초안을 발행본으로 되돌릴까요?",
 		revertPublishedNote: "발행 후 고친 초안 내용이 발행본으로 바뀌어요.",

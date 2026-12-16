@@ -1,3 +1,4 @@
+import { validateDoc } from "@monti-cms/core";
 import { describe, expect, it } from "vitest";
 import { countByCollection, filterEntries, pageOf } from "./query.ts";
 import { fixturesOf, scenarioOf } from "./scenarios.ts";
@@ -94,6 +95,13 @@ describe("데모 도우미", () => {
 		expect([extreme.schema.locales.length, posts.length, extreme.keys.length, extreme.trash.length]).toEqual([
 			18, 1000, 30, 500,
 		]);
+		const counts = countByCollection(extreme.entries);
+		expect([extreme.folders.length, Object.keys(extreme.schema.collections).length, counts.tags]).toEqual([
+			100, 16, 64,
+		]);
+		expect(new Set(extreme.entries.map((e) => e.id)).size).toBe(extreme.entries.length);
+		expect(posts[0].fields.tags).toHaveLength(14);
+		expect(validateDoc(posts[0].body)).toEqual([]);
 		expect([String(posts[0].fields.title).length, posts[0].slug?.length, posts[1].fields.title]).toEqual([
 			200,
 			120,

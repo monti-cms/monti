@@ -12,14 +12,14 @@ import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type ColumnPrefs, deriveColumns, mergeColumnPrefs } from "../model/columns.ts";
 import { buildListQuery, clampPagination, hasActiveFilters } from "../model/query.ts";
 import type { RowStatus } from "../model/rows.ts";
-import type { FilterOption } from "./list-column-controls.tsx";
+import type { FilterOption } from "./list-filter-options.tsx";
 
 export interface UseListDataInput {
 	collection: string;
 	folder?: string;
 	selectedLocale?: string;
 	search?: string;
-	statusFilter?: RowStatus;
+	statusFilter: readonly RowStatus[];
 	fieldFilters: Record<string, readonly string[]>;
 	sort: string;
 	order: "asc" | "desc";

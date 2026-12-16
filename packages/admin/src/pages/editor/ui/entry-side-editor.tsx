@@ -142,16 +142,9 @@ function SideEditor({
 									{m.editor.save}
 								</Button>
 								<PublishSplitControl
-									status={actions.status}
-									hasPublished={actions.hasPublished}
 									isPersisted={isPersisted}
-									actionPending={actions.actionPending}
 									onViewPublished={() => setVersion("published")}
-									onPublish={() => void actions.publish()}
-									onUnpublish={() => actions.setUnpublishConfirmOpen(true)}
-									onRequestRevert={() => actions.setRevertConfirmOpen(true)}
-									onDuplicate={() => void actions.duplicate()}
-									onRequestTrash={actions.requestTrash}
+									{...ctrl.publishProps}
 								/>
 							</div>
 						</div>

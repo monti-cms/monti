@@ -1,5 +1,5 @@
 import { PageShell, StatusBar } from "@monti-cms/ui";
-import { type ReactNode, useEffect, useMemo } from "react";
+import type { ReactNode } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { DataTableActiveFilters } from "../../../shared/ui/data-table.tsx";
@@ -21,6 +21,7 @@ import { ListTable } from "./list-table.tsx";
 import { ListToast } from "./list-toast.tsx";
 import { useListActions } from "./use-list-actions.ts";
 import { useListData } from "./use-list-data.ts";
+import { useListScopeGuards, useVisibleSelection } from "./use-list-guards.ts";
 import { type ListSearchPatch, useListState } from "./use-list-state.ts";
 
 export interface OpenEntryRequest {
@@ -85,17 +86,7 @@ export function ListPage({
 		onDeselectId: (id) => state.toggleSelect(id, false),
 	});
 
-	// 실제 total 기준으로 현재 페이지가 범위를 벗어나면 URL·조회 상태를 유효한 마지막 쪽으로 보정한다.
-	useEffect(() => {
-		if (!data.entriesReady || data.pagination.page === state.activePage) return;
-		state.setPage(data.pagination.page);
-	}, [data.entriesReady, data.pagination.page, state.activePage, state.setPage]);
-
-	// 삭제·이동 등으로 현재 폴더가 사라진 경우 루트로 복귀한다.
-	useEffect(() => {
-		if (!data.folderMissing) return;
-		state.selectFolder(null);
-	}, [data.folderMissing, state.selectFolder]);
+	useListScopeGuards(data, state);
 
 	const handleOpenEntry = (entry: Entry) => {
 		const { isFallback } = resolveRowStatus(entry, data.locale);
@@ -105,16 +96,7 @@ export function ListPage({
 		onCreateEntry?.({ collection, locale: data.locale, folderId: data.currentFolderId, templateId });
 	};
 
-	const effectiveSelectedIds = useMemo(() => {
-		if (state.selectedIds.size === 0 || data.isTransitioning) return new Set<string>();
-		const visible = new Set(data.entries.map((entry) => entry.id));
-		const next = new Set<string>();
-		for (const id of state.selectedIds) {
-			if (visible.has(id)) next.add(id);
-		}
-		return next;
-	}, [data.entries, data.isTransitioning, state.selectedIds]);
-
+	const effectiveSelectedIds = useVisibleSelection(data, state.selectedIds);
 	const checkState = headerCheckState(data.entries, effectiveSelectedIds);
 	const bulkAllIds = [...effectiveSelectedIds];
 	const isEmptyCollection =
@@ -133,7 +115,7 @@ export function ListPage({
 		filterOptions: data.filterOptions,
 		statusLabels: m.list.statusLabels,
 		filterRemoveLabel: m.list.filterRemove,
-		onClearStatus: () => state.setStatusFilter(undefined),
+		onClearStatus: () => state.setStatusFilter([]),
 		onClearField: (key) => state.setFieldFilter(key, []),
 	});
 

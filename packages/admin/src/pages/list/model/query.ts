@@ -12,7 +12,8 @@ export interface ListQueryState {
 	isMultilingual: boolean;
 	folderId: string | null;
 	search?: string;
-	status?: RowStatus;
+	/** 함께 고른 상태들. 비면 상태로 거르지 않는다. */
+	status: readonly RowStatus[];
 	fieldFilters: Record<string, readonly string[]>;
 	columns: readonly ColumnDef[];
 	sort: string;
@@ -46,7 +47,7 @@ export function clampPagination(
 
 /** 검색어 또는 열 헤더 필터가 하나라도 활성화되었는지. */
 export function hasActiveFilters(state: Pick<ListQueryState, "search" | "status" | "fieldFilters">): boolean {
-	if (normalizeSearch(state.search) !== undefined || state.status) return true;
+	if (normalizeSearch(state.search) !== undefined || state.status.length > 0) return true;
 	return Object.values(state.fieldFilters).some((values) => values.length > 0);
 }
 
@@ -86,7 +87,7 @@ export function buildListQuery(state: ListQueryState): EntryListInput {
 	if (state.isMultilingual) input.fallback = true;
 	if (search === undefined) input.folder_id = state.folderId;
 	if (search !== undefined) input.search = search;
-	if (state.status !== undefined) input.publication = [state.status];
+	if (state.status.length > 0) input.publication = [...state.status];
 	if (where !== undefined) input.where = where;
 	return input;
 }

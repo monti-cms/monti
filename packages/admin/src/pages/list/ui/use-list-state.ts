@@ -52,7 +52,7 @@ export function useListState({
 	const activePage = controlled ? (page ?? 1) : internalPage;
 	const selectedLocale = controlled ? locale : internalLocale;
 
-	const [statusFilter, setStatusFilter] = useState<RowStatus | undefined>(undefined);
+	const [statusFilter, setStatusFilter] = useState<readonly RowStatus[]>([]);
 	const [fieldFilters, setFieldFilters] = useState<Record<string, readonly string[]>>({});
 	const [sort, setSort] = useState("created_at");
 	const [order, setOrder] = useState<"asc" | "desc">("desc");
@@ -76,7 +76,7 @@ export function useListState({
 	useEffect(() => {
 		if (prevCollection.current === collection) return;
 		prevCollection.current = collection;
-		setStatusFilter(undefined);
+		setStatusFilter([]);
 		setFieldFilters({});
 		setSort("created_at");
 		setOrder("desc");
@@ -151,7 +151,7 @@ export function useListState({
 			setSelectedIds(new Set());
 			updateSearch({ folder: activeFolder, q: normalizeSearch(raw), page: 1, locale: selectedLocale });
 		},
-		setStatusFilter: (next?: RowStatus) => {
+		setStatusFilter: (next: RowStatus[]) => {
 			setStatusFilter(next);
 			setSelectedIds(new Set());
 			if (activePage !== 1) updateSearch({ folder: activeFolder, q: activeQ, page: 1, locale: selectedLocale });
@@ -167,7 +167,7 @@ export function useListState({
 			if (activePage !== 1) updateSearch({ folder: activeFolder, q: activeQ, page: 1, locale: selectedLocale });
 		},
 		clearAllFilters: () => {
-			setStatusFilter(undefined);
+			setStatusFilter([]);
 			setFieldFilters({});
 			setSelectedIds(new Set());
 			updateSearch({ folder: activeFolder, q: undefined, page: 1, locale: selectedLocale });

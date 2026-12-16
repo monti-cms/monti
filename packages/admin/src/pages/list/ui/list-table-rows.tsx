@@ -162,7 +162,7 @@ export function EntryTableRow({
 											onClick={(event) => {
 												event.preventDefault();
 												event.stopPropagation();
-												actions.onOpenEntry(entry);
+												if (!suppressClick()) actions.onOpenEntry(entry);
 											}}
 											className={
 												isUntitled || isFallback

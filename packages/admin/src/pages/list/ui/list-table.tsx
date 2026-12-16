@@ -13,7 +13,9 @@ import {
 } from "../../../shared/ui/data-table.tsx";
 import { type ColumnDef, columnAlign, defaultColumnSize } from "../model/columns.ts";
 import type { HeaderCheckState, RowStatus } from "../model/rows.ts";
-import { ColumnFilterPopover, ColumnsSettingsPopover, type FilterOption } from "./list-column-controls.tsx";
+import { ColumnFilterPopover } from "./list-column-controls.tsx";
+import { ColumnsSettingsPopover } from "./list-columns-popover.tsx";
+import type { FilterOption } from "./list-filter-options.tsx";
 import {
 	CanvasContextItems,
 	type CanvasMenuActions,
@@ -38,7 +40,7 @@ export interface ListTableProps {
 	checkState: HeaderCheckState;
 	sort: string;
 	order: "asc" | "desc";
-	statusFilter?: RowStatus;
+	statusFilter: readonly RowStatus[];
 	fieldFilters: Record<string, readonly string[]>;
 	filterOptions: Record<string, readonly FilterOption[]>;
 	relationLookup: Record<string, ReadonlyMap<string, string>>;
@@ -49,7 +51,7 @@ export interface ListTableProps {
 	onToggleSelect: (id: string, checked: boolean) => void;
 	onSort: (key: string) => void;
 	onSortSelect: (key: string, order: "asc" | "desc" | null) => void;
-	onStatusFilterChange: (next?: RowStatus) => void;
+	onStatusFilterChange: (next: RowStatus[]) => void;
 	onFieldFilterChange: (key: string, values: string[]) => void;
 	onToggleColumn: (key: string) => void;
 	onMoveColumn: (key: string, direction: -1 | 1) => void;

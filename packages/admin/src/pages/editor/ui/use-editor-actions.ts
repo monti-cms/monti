@@ -88,7 +88,8 @@ export function useEditorActions({
 		return savedEntry;
 	}, [dirty, saveNow, savedEntry, waitForIdleSave]);
 
-	const publish = useCallback(async () => {
+	/** 빠진 항목을 검사하고 저장한 뒤 발행한다. `publishedAt`을 주면 발행 시각을 그때로 바꾼다. */
+	const runPublish = async (publishedAt?: string) => {
 		if (actionPending || !collection || !draft || !savedEntry || holdForUploads()) return;
 		const missing = validateForPublish(collection, draft);
 		if (missing.length > 0) {
@@ -102,7 +103,11 @@ export function useEditorActions({
 		try {
 			const ready = await ensureSaved();
 			if (!ready) return;
-			const published = await client.entries.publish({ id: ready.id, locale: ready.locale });
+			const published = await client.entries.publish({
+				id: ready.id,
+				locale: ready.locale,
+				...(publishedAt === undefined ? {} : { published_at: publishedAt }),
+			});
 			applySavedEntry(published, false);
 			pushToast(m.editor.published);
 		} catch (error) {
@@ -110,21 +115,9 @@ export function useEditorActions({
 		} finally {
 			setActionPending(false);
 		}
-	}, [
-		actionPending,
-		applySavedEntry,
-		client,
-		collection,
-		draft,
-		ensureSaved,
-		holdForUploads,
-		m,
-		onOpenSettings,
-		pushToast,
-		savedEntry,
-		setActionPending,
-		setMissingKeys,
-	]);
+	};
+	const publish = () => runPublish();
+	const republishNow = () => runPublish(new Date().toISOString());
 
 	const unpublish = useCallback(async () => {
 		if (actionPending || !savedEntry || savedEntry.id === NEW_ENTRY) return;
@@ -265,6 +258,7 @@ export function useEditorActions({
 		setTrashConfirmOpen,
 		holdForUploads,
 		publish,
+		republishNow,
 		unpublish,
 		confirmRevert,
 		duplicate,

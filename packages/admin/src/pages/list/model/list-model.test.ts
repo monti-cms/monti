@@ -176,6 +176,7 @@ describe("pages/list 순수 계산 규칙", () => {
 			locale: "ko",
 			isMultilingual: true,
 			folderId: null,
+			status: [],
 			fieldFilters: {},
 			columns,
 			sort: "created_at",
@@ -199,7 +200,7 @@ describe("pages/list 순수 계산 규칙", () => {
 		const inFolder = buildListQuery({ ...base, folderId: "f-guide" });
 		// ADM-LST-25.3
 		expect(inFolder.folder_id).toBe("f-guide");
-		const inFolderFiltered = buildListQuery({ ...base, folderId: "f-guide", status: "published" });
+		const inFolderFiltered = buildListQuery({ ...base, folderId: "f-guide", status: ["published"] });
 		// ADM-LST-25.3
 		expect(inFolderFiltered.folder_id).toBe("f-guide");
 		const searched = buildListQuery({ ...base, folderId: "f-guide", search: "  API  " });
@@ -210,7 +211,7 @@ describe("pages/list 순수 계산 규칙", () => {
 			...base,
 			folderId: "f-guide",
 			search: "  API  ",
-			status: "draft",
+			status: ["draft", "changed"],
 			fieldFilters: { series: ["s-1"], tags: ["t-1", "t-2"] },
 			sort: "title",
 			order: "asc",
@@ -218,7 +219,9 @@ describe("pages/list 순수 계산 규칙", () => {
 		// ADM-LST-25.4
 		expect(filtered.where).toEqual({ series: { eq: "s-1" }, tags: { in: ["t-1", "t-2"] } });
 		// ADM-LST-25.4
-		expect(filtered.publication).toEqual(["draft"]);
+		expect(filtered.publication).toEqual(["draft", "changed"]);
+		// ADM-LST-25.4
+		expect("publication" in rootQuery).toBe(false);
 		// ADM-LST-25.4
 		expect(filtered.search).toBe("API");
 		// ADM-LST-25.4

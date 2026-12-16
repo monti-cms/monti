@@ -1,67 +1,23 @@
-import { Button, Checkbox, Icon, Popover, PopoverItem, StatusDot } from "@monti-cms/ui";
-import { ArrowDown, ArrowUp, Check, ChevronDown, SlidersHorizontal } from "lucide-react";
+import { Button, Icon, Popover, PopoverItem } from "@monti-cms/ui";
+import { ArrowDown, ArrowUp, Check, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { ActiveFilterChip } from "../../../shared/ui/data-table.tsx";
 import type { ColumnDef } from "../model/columns.ts";
 import type { RowStatus } from "../model/rows.ts";
-
-export interface FilterOption {
-	value: string;
-	label: string;
-}
+import { FieldFilterOptions, type FilterOption, StatusFilterOptions } from "./list-filter-options.tsx";
 
 export interface ColumnFilterPopoverProps {
 	column: ColumnDef;
 	isMultilingual: boolean;
-	statusValue?: RowStatus;
+	statusValue: readonly RowStatus[];
 	fieldValues: readonly string[];
 	options: readonly FilterOption[];
 	isSorted?: boolean;
 	sortOrder?: "asc" | "desc";
 	onSortSelect?: (key: string, order: "asc" | "desc" | null) => void;
-	onStatusChange: (next?: RowStatus) => void;
+	onStatusChange: (next: RowStatus[]) => void;
 	onFieldChange: (key: string, values: string[]) => void;
-}
-
-function StatusFilterContent({
-	isMultilingual,
-	value,
-	onChange,
-}: {
-	isMultilingual: boolean;
-	value?: RowStatus;
-	onChange: (next?: RowStatus) => void;
-}) {
-	const m = useMessages();
-	const states: RowStatus[] = isMultilingual
-		? ["draft", "changed", "published", "untranslated"]
-		: ["draft", "changed", "published"];
-	return (
-		<div className="flex flex-col gap-0.5">
-			{states.map((state) => (
-				<PopoverItem
-					key={state}
-					selected={value === state}
-					onClick={() => onChange(value === state ? undefined : state)}
-				>
-					<span className="flex flex-1 items-center">
-						<StatusDot status={state} label={m.list.statusLabels[state]} />
-					</span>
-					<span className="inline-flex w-4 shrink-0 justify-end">
-						{value === state ? <Icon icon={Check} size="sm" /> : null}
-					</span>
-				</PopoverItem>
-			))}
-			{value !== undefined ? (
-				<div className="mt-1 flex justify-end border-line-soft border-t pt-1.5">
-					<Button variant="quiet" size="xs" onClick={() => onChange(undefined)}>
-						{m.list.resetColumns}
-					</Button>
-				</div>
-			) : null}
-		</div>
-	);
 }
 
 /** 활성 열 필터들로부터 표 위 칩 바에 표시할 칩 목록(선택된 모든 값 포함)을 조립한다. */
@@ -76,7 +32,7 @@ export function buildActiveFilterChips({
 	onClearField,
 }: {
 	columns: readonly ColumnDef[];
-	statusFilter?: RowStatus;
+	statusFilter: readonly RowStatus[];
 	fieldFilters: Record<string, readonly string[]>;
 	filterOptions: Record<string, readonly FilterOption[]>;
 	statusLabels: Record<RowStatus, string>;
@@ -87,11 +43,11 @@ export function buildActiveFilterChips({
 	const chips: ActiveFilterChip[] = [];
 	for (const col of columns) {
 		if (!col.filterable) continue;
-		if (col.kind === "status" && statusFilter) {
+		if (col.kind === "status" && statusFilter.length > 0) {
 			chips.push({
 				id: col.key,
 				label: col.label,
-				value: statusLabels[statusFilter],
+				value: statusFilter.map((state) => statusLabels[state]).join(", "),
 				removeLabel: filterRemoveLabel(col.label),
 				onRemove: onClearStatus,
 			});
@@ -129,7 +85,7 @@ export function ColumnFilterPopover({
 	const [open, setOpen] = useState(false);
 
 	const isStatus = column.kind === "status";
-	const activeCount = isStatus ? (statusValue ? 1 : 0) : fieldValues.length;
+	const activeCount = isStatus ? statusValue.length : fieldValues.length;
 	const showSort = column.sortable && onSortSelect !== undefined;
 
 	const toggleOption = (val: string) => {
@@ -185,121 +141,29 @@ export function ColumnFilterPopover({
 					</div>
 				) : null}
 				{isStatus ? (
-					<StatusFilterContent
+					<StatusFilterOptions
 						isMultilingual={isMultilingual}
 						value={statusValue}
-						onChange={(next) => {
-							onStatusChange(next);
+						onChange={onStatusChange}
+						onReset={() => {
+							onStatusChange([]);
 							setOpen(false);
 						}}
 					/>
 				) : (
-					<div className="flex flex-col gap-0.5">
-						{options.map((opt) => {
-							const selected = fieldValues.includes(opt.value);
-							if (column.many) {
-								return (
-									<div key={opt.value} className="state-layer flex h-8.5 items-center rounded-control">
-										<Checkbox
-											fullWidth
-											label={opt.label}
-											checked={selected}
-											onCheckedChange={() => toggleOption(opt.value)}
-										/>
-									</div>
-								);
-							}
-							return (
-								<PopoverItem key={opt.value} selected={selected} onClick={() => toggleOption(opt.value)}>
-									<span className="flex-1 truncate text-start">{opt.label}</span>
-									<span className="inline-flex w-4 shrink-0 justify-end">
-										{selected ? <Icon icon={Check} size="sm" /> : null}
-									</span>
-								</PopoverItem>
-							);
-						})}
-						{fieldValues.length > 0 ? (
-							<div className="mt-1 flex justify-end border-line-soft border-t pt-1.5">
-								<Button
-									variant="quiet"
-									size="xs"
-									onClick={() => {
-										onFieldChange(column.key, []);
-										setOpen(false);
-									}}
-								>
-									{m.list.resetColumns}
-								</Button>
-							</div>
-						) : null}
-					</div>
+					<FieldFilterOptions
+						label={column.label}
+						many={Boolean(column.many)}
+						options={options}
+						value={fieldValues}
+						onToggle={toggleOption}
+						onReset={() => {
+							onFieldChange(column.key, []);
+							setOpen(false);
+						}}
+					/>
 				)}
 			</Popover>
 		</div>
-	);
-}
-
-export interface ColumnsSettingsPopoverProps {
-	ordered: readonly ColumnDef[];
-	hidden: ReadonlySet<string>;
-	onToggle: (key: string) => void;
-	onMove: (key: string, direction: -1 | 1) => void;
-	onReset: () => void;
-}
-
-/** 표 헤더 우측 끝의 열 보기·순서 설정 팝오버. `required` 열(제목/이름)은 숨김 토글이 비활성화된다. */
-export function ColumnsSettingsPopover({ ordered, hidden, onToggle, onMove, onReset }: ColumnsSettingsPopoverProps) {
-	const m = useMessages();
-	return (
-		<Popover
-			align="end"
-			title={m.list.columnsTitle}
-			trigger={
-				<Button variant="quiet" size="sm" iconOnly title={m.list.columnsButton} aria-label={m.list.columnsButton}>
-					<Icon icon={SlidersHorizontal} size="sm" />
-				</Button>
-			}
-		>
-			<div className="flex flex-col gap-0.5">
-				{ordered.map((col, index) => (
-					<div key={col.key} className="state-layer flex h-8.5 items-center justify-between gap-1 rounded-control pe-1">
-						<Checkbox
-							fullWidth
-							label={col.label}
-							checked={!hidden.has(col.key)}
-							disabled={Boolean(col.required)}
-							onCheckedChange={() => onToggle(col.key)}
-						/>
-						<div className="flex items-center gap-0.5">
-							<Button
-								variant="quiet"
-								size="xs"
-								iconOnly
-								disabled={index === 0}
-								aria-label={m.list.moveColumnUp(col.label)}
-								onClick={() => onMove(col.key, -1)}
-							>
-								<Icon icon={ArrowUp} size="sm" />
-							</Button>
-							<Button
-								variant="quiet"
-								size="xs"
-								iconOnly
-								disabled={index === ordered.length - 1}
-								aria-label={m.list.moveColumnDown(col.label)}
-								onClick={() => onMove(col.key, 1)}
-							>
-								<Icon icon={ArrowDown} size="sm" />
-							</Button>
-						</div>
-					</div>
-				))}
-				<div className="flex justify-end border-line-soft border-t pt-2">
-					<Button variant="quiet" size="sm" onClick={onReset}>
-						{m.list.resetColumns}
-					</Button>
-				</div>
-			</div>
-		</Popover>
 	);
 }

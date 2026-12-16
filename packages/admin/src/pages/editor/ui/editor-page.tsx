@@ -107,8 +107,6 @@ function EditorScreen({
 						folderTitle={folderFullPath}
 						title={currentTitle}
 						publishedAt={data.publishedEntry?.published_at ?? save.savedEntry.published_at}
-						status={actions.status}
-						hasPublished={actions.hasPublished}
 						isPersisted={isPersisted}
 						hasBody={data.hasBody}
 						version={version}
@@ -116,7 +114,6 @@ function EditorScreen({
 						dirty={save.dirty}
 						history={history}
 						settingsOpen={settingsOpen}
-						actionPending={actions.actionPending}
 						hasPreview={Boolean(onPreview)}
 						settingsButtonRef={settingsButtonRef}
 						onBack={ctrl.requestBack}
@@ -126,11 +123,7 @@ function EditorScreen({
 						onVersionChange={setVersion}
 						onPreview={() => void actions.preview()}
 						onToggleSettings={() => setSettingsOpen((prev) => !prev)}
-						onPublish={() => void actions.publish()}
-						onUnpublish={() => actions.setUnpublishConfirmOpen(true)}
-						onRequestRevert={() => actions.setRevertConfirmOpen(true)}
-						onDuplicate={() => void actions.duplicate()}
-						onRequestTrash={actions.requestTrash}
+						{...ctrl.publishProps}
 					/>
 					<ScrollArea fade>
 						{isPublishedView ? (

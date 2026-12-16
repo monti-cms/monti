@@ -300,10 +300,10 @@ export const SingleLocaleTags: Story = {
 		await userEvent.click(canvas.getByRole("button", { name: "상태" }));
 		await waitFor(() => {
 			// ADM-LST-2.2
-			expect(within(document.body).getByRole("button", { name: "초안" })).toBeVisible();
+			expect(within(document.body).getByRole("checkbox", { name: "초안" })).toBeVisible();
 		});
 		// ADM-LST-2.2
-		expect(within(document.body).queryByRole("button", { name: "미번역" })).toBeNull();
+		expect(within(document.body).queryByRole("checkbox", { name: "미번역" })).toBeNull();
 		await userEvent.keyboard("{Escape}");
 	},
 };
@@ -351,7 +351,7 @@ export const LocaleSwitchAndUntranslated: Story = {
 		await userEvent.keyboard("{Escape}");
 
 		await userEvent.click(canvas.getByRole("button", { name: "상태" }));
-		await userEvent.click(await within(document.body).findByRole("button", { name: "미번역" }));
+		await userEvent.click(await within(document.body).findByRole("checkbox", { name: "미번역" }));
 		await waitFor(() => {
 			// ADM-LST-3.3
 			expect(canvas.queryByRole("link", { name: "영문 발행 글" })).toBeNull();
@@ -423,6 +423,12 @@ export const SearchAndColumnFilters: Story = {
 					series: "ser-start",
 					hoursAgo: 1,
 				}),
+				makeEntry("p-changed", "API 바뀐 안내", {
+					locales: { ko: "changed" },
+					tags: ["tag-dev"],
+					series: "ser-start",
+					hoursAgo: 2,
+				}),
 				makeEntry("p-pub-api", "API 발행 안내", {
 					folderId: null,
 					locales: { ko: "published" },
@@ -450,13 +456,15 @@ export const SearchAndColumnFilters: Story = {
 			// ADM-LST-5.1
 			expect(canvas.queryByRole("link", { name: "안내" })).toBeNull();
 			// ADM-LST-5.1
-			expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent("2편");
+			expect(canvas.getByRole("heading", { level: 1 })).toHaveTextContent("3편");
 		});
 		// ADM-LST-5.1
 		expect(canvas.getByRole("link", { name: "API 핵심 안내" })).toBeVisible();
 
 		await userEvent.click(canvas.getByRole("button", { name: "상태" }));
-		await userEvent.click(await within(document.body).findByRole("button", { name: "초안" }));
+		await userEvent.click(await within(document.body).findByRole("checkbox", { name: "바뀜" }));
+		await userEvent.click(await within(document.body).findByRole("checkbox", { name: "초안" }));
+		await userEvent.keyboard("{Escape}");
 		await userEvent.click(canvas.getByRole("button", { name: "태그" }));
 		await userEvent.click(await within(document.body).findByRole("checkbox", { name: "개발" }));
 		await userEvent.click(await within(document.body).findByRole("checkbox", { name: "디자인" }));
@@ -468,11 +476,17 @@ export const SearchAndColumnFilters: Story = {
 		// ADM-LST-5.2
 		expect(await canvas.findByRole("button", { name: "상태 필터 지우기" })).toBeVisible();
 		// ADM-LST-5.2
+		expect(canvas.getByText("초안, 바뀜")).toBeVisible();
+		// ADM-LST-5.2
 		expect(canvas.getByText("개발, 디자인, 메모")).toBeVisible();
 		// ADM-LST-5.2
 		expect(canvas.getByRole("button", { name: "모두 지우기" })).toBeVisible();
 		// ADM-LST-5.2
 		expect(canvas.getByRole("link", { name: "API 핵심 안내" })).toBeVisible();
+		// ADM-LST-5.2
+		expect(canvas.getByRole("link", { name: "API 바뀐 안내" })).toBeVisible();
+		// ADM-LST-5.2
+		expect(canvas.queryByRole("link", { name: "API 발행 안내" })).toBeNull();
 		// ADM-LST-5.2
 		expect(canvas.queryByRole("link", { name: "일상 메모" })).toBeNull();
 
@@ -1242,11 +1256,11 @@ export const EscapeClosesOverlaysAndSelection: Story = {
 	play: async ({ canvas }) => {
 		await canvas.findByRole("link", { name: "발행된 글" });
 		await userEvent.click(canvas.getByRole("button", { name: "상태" }));
-		await within(document.body).findByRole("button", { name: "초안" });
+		await within(document.body).findByRole("checkbox", { name: "초안" });
 		await userEvent.keyboard("{Escape}");
 		await waitFor(() => {
 			// ADM-LST-21.1
-			expect(within(document.body).queryByRole("button", { name: "초안" })).toBeNull();
+			expect(within(document.body).queryByRole("checkbox", { name: "초안" })).toBeNull();
 		});
 
 		const pubRow = canvas.getByRole("link", { name: "발행된 글" }).closest("tr") as HTMLElement;
@@ -1400,6 +1414,85 @@ export const RegressionSortableFilterableColumnSorts: Story = {
 			);
 			expect(links).toEqual(["가이드 글", "소식 글"]);
 		});
+	},
+};
+
+export const RegressionSearchableTagFilter: Story = {
+	name: "회귀: 선택지가 많은 태그 필터는 팝오버에서 검색해 좁히고 여러 개를 고른다",
+	render: () => {
+		localStorage.clear();
+		const tags = Array.from({ length: 60 }, (_, i) =>
+			makeEntry(`tag-${i + 1}`, `태그 ${String(i + 1).padStart(2, "0")}`, { collection: "tags", hoursAgo: i + 1 }),
+		);
+		const client = createStoryClient(() => ({
+			entries: [
+				...tags,
+				makeEntry("p-a", "마흔둘 글", { tags: ["tag-42"], hoursAgo: 1 }),
+				makeEntry("p-b", "일곱 글", { tags: ["tag-7"], hoursAgo: 2 }),
+				makeEntry("p-c", "다른 글", { tags: ["tag-1"], hoursAgo: 3 }),
+			],
+		}));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "마흔둘 글" });
+		const body = within(document.body);
+		// 선택지가 적은 열에는 검색칸이 없다.
+		await userEvent.click(canvas.getByRole("button", { name: "상태" }));
+		await body.findByRole("checkbox", { name: "초안" });
+		expect(body.queryByRole("searchbox", { name: "상태 검색" })).toBeNull();
+		await userEvent.keyboard("{Escape}");
+
+		await userEvent.click(canvas.getByRole("button", { name: "태그" }));
+		const search = await body.findByRole("searchbox", { name: "태그 검색" });
+		const list = body.getByRole("checkbox", { name: "태그 01" }).closest<HTMLElement>(".overflow-y-auto");
+		expect(list?.clientHeight).toBeLessThanOrEqual(240);
+		expect(list?.scrollHeight).toBeGreaterThan(240);
+
+		await userEvent.type(search, "42");
+		await waitFor(() => expect(body.queryByRole("checkbox", { name: "태그 01" })).toBeNull());
+		await userEvent.click(body.getByRole("checkbox", { name: "태그 42" }));
+		await userEvent.clear(search);
+		await userEvent.type(search, "07");
+		await userEvent.click(await body.findByRole("checkbox", { name: "태그 07" }));
+		await userEvent.clear(search);
+		await userEvent.type(search, "없는 태그");
+		expect(await body.findByText("맞는 항목이 없어요")).toBeVisible();
+		await userEvent.keyboard("{Escape}");
+
+		expect(await canvas.findByText("태그 42, 태그 07")).toBeVisible();
+		await waitFor(() => expect(canvas.queryByRole("link", { name: "다른 글" })).toBeNull());
+		expect(canvas.getByRole("link", { name: "마흔둘 글" })).toBeVisible();
+		expect(canvas.getByRole("link", { name: "일곱 글" })).toBeVisible();
+	},
+};
+
+const onOpenAfterDrag = fn();
+
+export const RegressionTitleDragCancelDoesNotOpen: Story = {
+	name: "회귀: 글을 제목으로 끌다가 제자리에 놓으면 글을 열지 않는다",
+	render: () => {
+		localStorage.clear();
+		onOpenAfterDrag.mockClear();
+		const client = createStoryClient(() => ({
+			entries: [...makeTagAndSeries(), makeEntry("p-a", "끌어 볼 글", { hoursAgo: 1 })],
+		}));
+		return <ListStoryHarness client={client} onOpenEntry={onOpenAfterDrag} />;
+	},
+	play: async ({ canvas }) => {
+		const title = await canvas.findByRole("link", { name: "끌어 볼 글" });
+		const row = title.closest("tr") as HTMLElement;
+		dragRowToFolder(title, row);
+		// 브라우저는 누른 곳과 놓은 곳이 같은 제목이면 이어서 클릭을 보낸다.
+		const hashBefore = window.location.hash;
+		const followsLink = fireEvent.click(title);
+		expect(followsLink).toBe(false);
+		expect(window.location.hash).toBe(hashBefore);
+		expect(onOpenAfterDrag).not.toHaveBeenCalled();
+
+		await new Promise((resolve) => setTimeout(resolve, 200));
+		await userEvent.click(title);
+		expect(onOpenAfterDrag).toHaveBeenCalledTimes(1);
 	},
 };
 

@@ -167,6 +167,19 @@ export function useEditorController({
 		onConfirmTrash: () => void actions.executeTrash(),
 	};
 
+	/** 상단바와 글 설정 패널의 발행 버튼이 함께 쓰는 값. */
+	const publishProps = {
+		status: actions.status,
+		hasPublished: actions.hasPublished,
+		actionPending: actions.actionPending,
+		onPublish: () => void actions.publish(),
+		onRepublishNow: () => void actions.republishNow(),
+		onUnpublish: () => actions.setUnpublishConfirmOpen(true),
+		onRequestRevert: () => actions.setRevertConfirmOpen(true),
+		onDuplicate: () => void actions.duplicate(),
+		onRequestTrash: actions.requestTrash,
+	};
+
 	const creatableCollections = useMemo(() => {
 		const set = new Set<string>();
 		for (const [key, col] of Object.entries(data.schema?.collections ?? {})) {
@@ -238,6 +251,7 @@ export function useEditorController({
 		readyForCurrent,
 		requestBack,
 		formProps,
+		publishProps,
 		dialogProps,
 	};
 }

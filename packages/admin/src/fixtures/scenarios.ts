@@ -1,210 +1,36 @@
-import type {
-	ApiKey,
-	Doc,
-	Entry,
-	Folder,
-	MediaDetail,
-	PublicationState,
-	Schema,
-	Template,
-	TrashItem,
-} from "../data/types.ts";
+import type { PublicationState } from "../data/types.ts";
+import {
+	before,
+	entry,
+	type Fixtures,
+	folder,
+	idOf,
+	key,
+	media,
+	POST_TITLES,
+	type PublishedSnapshot,
+	STATES,
+	schemaOf,
+	tagEntries,
+	tagId,
+} from "./builders.ts";
 import { rebuiltDoc, richDoc, shortDoc } from "./docs.ts";
+import { extremeFixtures } from "./extreme.ts";
+
+export type { Fixtures };
 
 /** 데모 데이터 한 벌(plan §3.4). 값의 타입은 모두 core에서 뽑은 것이다. */
 export type Scenario = "default" | "extreme" | "empty";
 
 const SCENARIOS: readonly Scenario[] = ["default", "extreme", "empty"];
 
-/** 사이트 설정 탭의 값 가운데 core `config`(`name`)에 없는 것. */
-interface SiteRules {
-	voice: string;
-	/** 주소 앞에 언어를 붙이는 때: 안 함, 번역 글에만, 또는 원문까지 늘. */
-	localeInUrl: "never" | "translated" | "always";
-}
-
-/** 발행본 스냅샷(발행본 보기 · 발행본으로 초안 되돌리기에 쓴다). */
-interface PublishedSnapshot {
-	slug: string | null;
-	fields: Record<string, unknown>;
-	body: Doc | null;
-	published_at: Date;
-}
-
-/** 글의 번역 언어 하나에 저장된 상태. */
-interface StoredTranslation {
-	title: string;
-	titleUntranslated: boolean;
-	body: Doc;
-	blocks: Record<
-		string,
-		{
-			state: "translated" | "untranslated" | "follow" | "changed" | "added" | "removed" | "excluded";
-			beforeText?: string;
-			proposal?: string;
-		}
-	>;
-}
-
-const RULES: SiteRules = {
+const RULES: Fixtures["siteRules"] = {
 	voice: "존댓말로, 짧은 문장으로 씁니다. 제품 이름은 영어 그대로 둡니다.",
 	localeInUrl: "translated",
 };
 
-/** 화면 하나가 받는 데모 데이터 전부. 글은 작업본(원문 언어)이고 `locales`가 언어별 상태다. */
-export interface Fixtures {
-	siteName: string;
-	/** 사이트 설정의 말투와 규칙 · 주소의 언어 표시. core의 `config`에는 아직 없는 값이라 데모에서만 쥔다. */
-	siteRules: SiteRules;
-	admin: { id: string; email: string };
-	schema: Schema;
-	entries: Entry[];
-	folders: Folder[];
-	media: MediaDetail[];
-	trash: TrashItem[];
-	/** 데모에서 휴지통으로 옮긴 파일의 원래 모습: 복원하면 미디어로 돌아간다. */
-	trashedMedia: MediaDetail[];
-	/** 데모에서 휴지통으로 옮긴 글의 원래 모습: 복원하면 글로 돌아간다. */
-	trashedEntries: Entry[];
-	/** 데모에서 휴지통으로 옮긴 폴더의 원래 모습: 복원하면 폴더로 돌아간다. */
-	trashedFolders: Folder[];
-	/** 발행된 글의 발행본 스냅샷(entryId 기준). */
-	publishedSnapshots: Record<string, PublishedSnapshot>;
-	/** 글별 번역본 저장소(`entryId` → `locale` → 번역 상태). */
-	translations: Record<string, Record<string, StoredTranslation>>;
-	keys: ApiKey[];
-	templates: Template[];
-}
-
-/** 데모의 "지금": 2026-12-11 09:41 KST. 데모 시각은 모두 이보다 앞이다. */
-const FIXTURE_NOW = new Date(Date.UTC(2026, 11, 11, 0, 41));
-
-const HOUR = 3_600_000;
-const before = (hours: number) => new Date(FIXTURE_NOW.getTime() - hours * HOUR);
-const idOf = (kind: number, n: number) =>
-	`${kind.toString(16).padStart(8, "0")}-0000-4000-8000-${n.toString(16).padStart(12, "0")}`;
-
 const DEFAULT_LOCALES = ["ko", "en", "ja", "de"];
-const EXTREME_LOCALES = [
-	...["ko", "en", "ja", "zh-Hans", "zh-Hant", "de", "fr", "es", "it"],
-	...["pt-BR", "ru", "ar", "hi", "th", "vi", "id", "tr", "pl"],
-];
-
-function schemaOf(locales: string[]): Schema {
-	return {
-		locales,
-		collections: {
-			posts: {
-				label: "글",
-				body: true,
-				fields: {
-					title: { type: "text", label: "제목", required: true },
-					summary: { type: "text", label: "요약" },
-					cover: { type: "media", label: "대표 이미지" },
-					tags: { type: "relation", to: "tags", many: true, label: "태그" },
-				},
-			},
-			tags: { label: "태그", fields: { name: { type: "text", label: "이름", required: true } } },
-		},
-	};
-}
-
-/** 글 하나: 첫 언어가 원문이다. */
-function entry(input: {
-	n: number;
-	collection: string;
-	age: number;
-	locales: Record<string, PublicationState>;
-	fields: Record<string, unknown>;
-	slug?: string | null;
-	folder?: string | null;
-	body?: Doc;
-}): Entry {
-	const [source] = Object.keys(input.locales);
-	const published = input.locales[source] !== "draft";
-	return {
-		id: idOf(1, input.n),
-		collection: input.collection,
-		locale: source,
-		source_locale: source,
-		folder_id: input.folder ?? null,
-		slug: input.slug === undefined ? `${input.collection}-${input.n}` : input.slug,
-		published_at: published ? before(input.age + 30) : null,
-		created_at: before(input.age + 48),
-		updated_at: before(input.age),
-		locales: input.locales,
-		fields: input.fields,
-		...(input.body === undefined ? {} : { body: input.body }),
-	};
-}
-
-const folder = (n: number, scope: string, name: string, parent: string | null = null): Folder => ({
-	id: idOf(2, n),
-	scope,
-	name,
-	parent_id: parent,
-	created_at: before(400 + n),
-});
-
-function media(n: number, filename: string, mime: string, size: number, age: number, folderId: string | null = null) {
-	const image = mime.startsWith("image/");
-	const item: MediaDetail = {
-		id: idOf(3, n),
-		folder_id: folderId,
-		key: idOf(3, n),
-		filename,
-		mime_type: mime,
-		size,
-		width: image ? 1600 : null,
-		height: image ? 900 : null,
-		created_at: before(age),
-		updated_at: before(age),
-		url: `/fixture-media/${image ? `picture-${(n % 4) + 1}.svg` : "file.svg"}`,
-		uses: [],
-	};
-	return item;
-}
-
-const key = (n: number, service: string, name: string, last4: string, age: number): ApiKey => ({
-	id: idOf(4, n),
-	service,
-	name,
-	last4,
-	created_at: before(age),
-});
-
-const POST_TITLES = [
-	...[
-		"블로그를 다시 만든 이유",
-		"첫 글 쓰기",
-		"폴더로 글 정리하기",
-		"미디어 올리기",
-		"번역 언어 더하기",
-		"발행과 되돌리기",
-	],
-	...["태그로 묶기", "블로그 소개", "검색이 찾는 곳", "사이트 이름 바꾸기", "API 키 넣기", "휴지통에서 되살리기"],
-	...["본문 블록 둘러보기", "코드 블록 쓰기", "표 넣기", "각주 달기", "그림과 캡션", "인용과 구분선"],
-	...["초안과 발행본", "바뀐 글 다시 발행하기", "언어별 주소", "여러 글 옮기기", "템플릿으로 시작하기", "빠른 길잡이"],
-	...["자주 묻는 것", "다음 판에서 바뀌는 것"],
-];
 const TAGS = ["안내", "소식", "리뷰", "기술", "디자인", "번역", "사진", "메모"];
-const STATES = ["draft", "published", "changed", "published"] as const;
-
-/** 태그 8개(n 2001부터). */
-function tagEntries(second: string): Entry[] {
-	return TAGS.map((name, index) =>
-		entry({
-			n: 2001 + index,
-			collection: "tags",
-			age: 200 + index * 7,
-			slug: `tag-${index + 1}`,
-			locales: index % 2 === 0 ? { ko: "published", [second]: "published" } : { ko: "published" },
-			fields: { name },
-		}),
-	);
-}
-
-const tagId = (index: number) => idOf(1, 2001 + (index % TAGS.length));
 
 function defaultFixtures(): Fixtures {
 	const folders = [
@@ -253,7 +79,7 @@ function defaultFixtures(): Fixtures {
 						: index === 10 || index === 12 || index === 15 || index === 18
 							? files[(index - 10) % 4].id
 							: null,
-				tags: [tagId(index), tagId(index + 3)],
+				tags: [tagId(index, TAGS.length), tagId(index + 3, TAGS.length)],
 			},
 		});
 	});
@@ -283,7 +109,7 @@ function defaultFixtures(): Fixtures {
 		siteRules: RULES,
 		admin: { id: idOf(9, 1), email: "admin@example.dev" },
 		schema: schemaOf(DEFAULT_LOCALES),
-		entries: [...posts, ...tagEntries("en")],
+		entries: [...posts, ...tagEntries(TAGS, "en")],
 		folders,
 		media: files,
 		trash: [
@@ -331,94 +157,6 @@ function defaultFixtures(): Fixtures {
 				updated_at: before(60),
 			},
 		],
-	};
-}
-
-/** 극단 사례(plan §3.4): 언어 18개, 200자 제목, 띄어쓰기 없는 120자 슬러그, 제목 없는 초안, 글 1,000개, 폴더 깊이 6, 큰 · 긴 이름 미디어, 키 30개, 휴지통 500개. */
-function extremeFixtures(): Fixtures {
-	const folders: Folder[] = [];
-	for (let level = 1; level <= 6; level += 1) {
-		const name = `${level}단계 폴더 이름이 꽤 길어서 사이드바에서 줄을 바꿉니다`;
-		folders.push(folder(level, "posts", name, level === 1 ? null : idOf(2, level - 1)));
-	}
-	const longTitle = "아주 긴 제목 ".repeat(40).slice(0, 200);
-	const longSlug = "averyveryverylongslugwithoutanyspacesorhyphens".repeat(3).slice(0, 120);
-	const mixed = Object.fromEntries(EXTREME_LOCALES.map((locale, index) => [locale, STATES[index % 4]]));
-	const posts = Array.from({ length: 1000 }, (_, index) =>
-		entry({
-			n: index + 1,
-			collection: "posts",
-			age: index * 0.7 + 1,
-			slug: index === 0 ? longSlug : index === 1 ? null : `post-${index + 1}`,
-			folder: index % 50 === 0 ? idOf(2, ((index / 50) % 6) + 1) : null,
-			locales: index === 2 ? mixed : { ko: STATES[index % 4], ...(index % 4 === 0 ? { en: "draft" } : {}) },
-			fields: {
-				title: index === 0 ? longTitle : index === 1 ? "" : `${POST_TITLES[index % POST_TITLES.length]} ${index + 1}`,
-				tags: [tagId(index)],
-			},
-		}),
-	);
-	const longName = `${"아주-긴-파일-이름-".repeat(12)}final-final-v2.png`;
-	const extremeMedia = [
-		media(1, longName, "image/png", 48_200_000, 3),
-		media(2, "raw-footage-4k.mov", "video/quicktime", 4_812_000_000, 5),
-		...Array.from({ length: 60 }, (_, index) =>
-			media(index + 3, `photo-${index + 1}.jpg`, "image/jpeg", 300_000 + index * 997, 10 + index),
-		),
-	];
-	// 첫 파일에 긴 제목 글 포함 18건 사용처(글 16 + 템플릿 2), 둘째 파일에 3건을 연결해 extreme 패널 스크롤·말줄임을 검증한다.
-	for (let i = 0; i < 16; i++) {
-		extremeMedia[0].uses.push({
-			source_kind: "entry",
-			source_id: posts[i].id,
-			field_path: i === 0 ? "cover" : "body[0]",
-		});
-	}
-	extremeMedia[0].uses.push(
-		{ source_kind: "template", source_id: idOf(5, 1), field_path: "content" },
-		{ source_kind: "template", source_id: idOf(5, 2), field_path: "content" },
-	);
-	for (let i = 0; i < 3; i++) {
-		extremeMedia[1].uses.push({ source_kind: "entry", source_id: posts[i].id, field_path: "body[1]" });
-	}
-	return {
-		siteName: "아주 긴 이름의 사이트라서 사이드바 머리에서 잘리는 Monti 블로그",
-		siteRules: { voice: "아주 긴 규칙입니다. ".repeat(30), localeInUrl: "always" },
-		admin: { id: idOf(9, 1), email: "a-very-long-administrator-address@example-company-domain.dev" },
-		schema: schemaOf(EXTREME_LOCALES),
-		entries: [...posts, ...tagEntries("en")],
-		folders,
-		media: extremeMedia,
-		trash: Array.from({ length: 500 }, (_, index) => ({
-			kind: (["entry", "folder", "media"] as const)[index % 3],
-			id: idOf(7, index + 1),
-			name: index % 10 === 0 ? null : `trashed-${index + 1}`,
-			trashed_at: before(index * 1.3),
-		})),
-		trashedMedia: [],
-		trashedEntries: [],
-		trashedFolders: [],
-		publishedSnapshots: {},
-		translations: {},
-		keys: [
-			key(
-				1,
-				"openai-compatible-self-hosted-inference-gateway-for-the-editorial-team",
-				"길게 이름 붙인 서비스의 키",
-				"9xQ2",
-				10,
-			),
-			...Array.from({ length: 29 }, (_, index) =>
-				key(
-					index + 2,
-					["openai", "anthropic", "google", "openrouter"][index % 4],
-					`키 ${index + 1}`,
-					String(1000 + index),
-					20 + index,
-				),
-			),
-		],
-		templates: [],
 	};
 }
 

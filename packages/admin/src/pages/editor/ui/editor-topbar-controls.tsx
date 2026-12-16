@@ -22,13 +22,15 @@ export interface PublishSplitControlProps {
 	actionPending: boolean;
 	onViewPublished?: () => void;
 	onPublish: () => void;
+	/** 발행 시각을 지금으로 바꿔 다시 발행한다(발행 이력이 있는 글만). */
+	onRepublishNow: () => void;
 	onUnpublish: () => void;
 	onRequestRevert: () => void;
 	onDuplicate: () => void;
 	onRequestTrash: () => void;
 }
 
-/** 발행 · 변경 발행 분할 버튼과 보조 메뉴(`발행본 보기` · `발행본으로 되돌리기` · `발행 취소` · `복제` · `휴지통으로`). */
+/** 발행 · 변경 발행 분할 버튼과 보조 메뉴(`현재 시각으로 다시 발행` · `발행본 보기` · `발행본으로 되돌리기` · `발행 취소` · `복제` · `휴지통으로`). */
 export function PublishSplitControl({
 	status,
 	hasPublished,
@@ -36,6 +38,7 @@ export function PublishSplitControl({
 	actionPending,
 	onViewPublished,
 	onPublish,
+	onRepublishNow,
 	onUnpublish,
 	onRequestRevert,
 	onDuplicate,
@@ -50,6 +53,7 @@ export function PublishSplitControl({
 			onClick={onPublish}
 			menu={
 				<>
+					{hasPublished ? <MenuItem onClick={onRepublishNow}>{m.editor.republishNow}</MenuItem> : null}
 					{status === "changed" && onViewPublished ? (
 						<MenuItem onClick={onViewPublished}>{m.editor.viewPublished}</MenuItem>
 					) : null}
@@ -156,6 +160,7 @@ export function EditorHeaderBar({
 	onPreview,
 	onToggleSettings,
 	onPublish,
+	onRepublishNow,
 	onUnpublish,
 	onRequestRevert,
 	onDuplicate,
@@ -213,14 +218,22 @@ export function EditorHeaderBar({
 	const titleNode = (
 		<span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
 			{folderLabel ? (
-				<span
-					title={folderTitle ?? folderLabel}
-					className="min-w-0 max-w-36 shrink-[4] truncate font-medium text-ink-soft"
-				>
-					{folderLabel} /
-				</span>
+				<>
+					<span
+						title={folderTitle ?? folderLabel}
+						className="min-w-6 max-w-36 shrink-[4] truncate font-medium text-ink-soft"
+					>
+						{folderLabel}
+					</span>
+					{/* 폴더 이름이 잘려도 구분선은 남도록 자르는 칸 밖에 둔다. 구분선만 남지 않게 폴더 이름도 말줄임표만큼은 남긴다. */}
+					<span aria-hidden="true" className="shrink-0 font-medium text-ink-soft">
+						/
+					</span>
+				</>
 			) : null}
-			<span className="min-w-0 shrink truncate">{title || m.list.untitled}</span>
+			<span title={title || m.list.untitled} className="min-w-0 max-w-72 shrink truncate">
+				{title || m.list.untitled}
+			</span>
 		</span>
 	);
 
@@ -267,6 +280,7 @@ export function EditorHeaderBar({
 				actionPending={actionPending}
 				onViewPublished={() => onVersionChange("published")}
 				onPublish={onPublish}
+				onRepublishNow={onRepublishNow}
 				onUnpublish={onUnpublish}
 				onRequestRevert={onRequestRevert}
 				onDuplicate={onDuplicate}

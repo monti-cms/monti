@@ -13,7 +13,7 @@ import {
 } from "@dnd-kit/core";
 import { Icon } from "@monti-cms/ui";
 import { FileText, Folder as FolderIcon } from "lucide-react";
-import { createContext, type ReactNode, useCallback, useContext, useRef, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { Entry, Folder } from "../../../data/types.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
 import { resolveRowStatus } from "../model/rows.ts";
@@ -104,7 +104,16 @@ export function ListDndProvider({
 		}
 	};
 
-	const shouldSuppressClick = () => Date.now() - lastDragEndRef.current < 150;
+	const shouldSuppressClick = useCallback(() => Date.now() - lastDragEndRef.current < 150, []);
+
+	// dnd-kit은 끌기 직후의 클릭이 React에 닿기 전에 전파만 멈춘다. 제목 · 폴더 링크의 `href` 이동은 남으므로 더 바깥(window)에서 막는다.
+	useEffect(() => {
+		const cancelClickAfterDrag = (event: MouseEvent) => {
+			if (shouldSuppressClick()) event.preventDefault();
+		};
+		window.addEventListener("click", cancelClickAfterDrag, { capture: true });
+		return () => window.removeEventListener("click", cancelClickAfterDrag, { capture: true });
+	}, [shouldSuppressClick]);
 
 	return (
 		<DragGuardContext.Provider value={shouldSuppressClick}>

@@ -40,7 +40,7 @@ export const OpenExistingEntry: Story = {
 			// ADM-EDT-1.1
 			expect(
 				Boolean(canvas.getByRole("button", { name: "글 목록" })) &&
-					Boolean(canvas.getByText("안내 /")) &&
+					Boolean(canvas.getByText("안내")) &&
 					Boolean(canvas.getByText("바뀜")) &&
 					Boolean(canvas.getByText("저장됨")) &&
 					Boolean(canvas.getByRole("button", { name: "변경 발행" })),
@@ -598,6 +598,48 @@ export const PublishSavesUnsavedDraftFirst: Story = {
 		});
 		await waitFor(() => {
 			// ADM-EDT-13.2
+			expect(canvas.getByText("발행됨")).toBeTruthy();
+		});
+	},
+};
+
+export const RepublishWithCurrentTime: Story = {
+	name: "ADM-EDT-39 발행 이력이 있는 글에서 현재 시각으로 다시 발행하면 미저장 변경을 저장한 뒤 발행 시각을 갱신한다",
+	render: () => {
+		const base = seedFixtures();
+		const calls: { op: string; title?: unknown; publishedAt?: string }[] = [];
+		const client: AdminClient = {
+			...base,
+			entries: {
+				...base.entries,
+				update: async (input) => {
+					calls.push({ op: "update", title: "fields" in input ? input.fields?.title : undefined });
+					return base.entries.update(input);
+				},
+				publish: async (input) => {
+					calls.push({ op: "publish", publishedAt: input.published_at });
+					return base.entries.publish(input);
+				},
+			},
+		};
+		(globalThis as Record<string, unknown>).__edt39 = calls;
+		return <EditorHarness client={client} collection="posts" id={ENTRY_ID} autosaveDelayMs={60_000} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const calls = (globalThis as Record<string, unknown>).__edt39 as unknown[];
+		await userEvent.type(await canvas.findByRole("textbox", { name: "제목" }), " 다시");
+		await userEvent.click(canvas.getByRole("button", { name: "발행 및 글 작업" }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "현재 시각으로 다시 발행" }));
+		await waitFor(() => {
+			// ADM-EDT-39.1
+			expect(calls).toEqual([
+				{ op: "update", title: "고친 제목 다시" },
+				{ op: "publish", publishedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/) },
+			]);
+		});
+		await waitFor(() => {
+			// ADM-EDT-39.2
 			expect(canvas.getByText("발행됨")).toBeTruthy();
 		});
 	},

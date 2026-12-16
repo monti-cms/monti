@@ -141,6 +141,7 @@ export const en: Messages = {
 		leaveTitle: "Leave without saving?",
 		leaveNote: "Your unsaved changes will be lost.",
 		leaveConfirm: "Leave",
+		republishNow: "Republish with current time",
 		revertPublished: "Revert to published",
 		revertPublishedTitle: "Revert draft to published copy?",
 		revertPublishedNote: "Unpublished draft edits will be replaced by the published copy.",
