@@ -462,6 +462,26 @@ describe("내장 블록", () => {
 		// RND-BLK-12.2
 		expect(html).toContain(`<table>${body}</table>`.repeat(3));
 	});
+
+	it("RND-BLK-13 문단·제목·인용 블록에 유효한 정렬 속성이 있으면 `data-align`으로 출력하고 비정상 값은 생략한다", () => {
+		const doc: Doc = {
+			blocks: [
+				{ ...paragraph("p1", "가운데 문단"), attrs: { align: "center" } },
+				{ ...heading("h1", "오른쪽 제목"), attrs: { level: 2, align: "right" } },
+				{ id: "q1", type: "quote", attrs: { align: "left" }, children: [paragraph("p2", "왼쪽 인용")] },
+				{ ...paragraph("p3", "양쪽 문단"), attrs: { align: "justify" } },
+			],
+		};
+
+		const html = render({ doc });
+
+		// RND-BLK-13.1
+		expect(html).toMatch(
+			/<p data-align="center">가운데 문단<\/p><h2 id="[^"]+" data-align="right">오른쪽 제목<\/h2><blockquote data-align="left"><p>왼쪽 인용<\/p><\/blockquote>/,
+		);
+		// RND-BLK-13.2
+		expect(html).toContain("<p>양쪽 문단</p>");
+	});
 });
 
 describe("이미지 · 파일 미디어 연결", () => {

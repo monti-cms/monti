@@ -51,10 +51,15 @@ function resolveMediaList(
 	return list;
 }
 
-function renderHeading(block: Block, children: ReactNode, id: string | undefined, key: string): ReactNode {
+/** 쓸 수 있는 정렬 값만 남긴다. */
+function alignOf(value: unknown): "left" | "center" | "right" | undefined {
+	return value === "left" || value === "center" || value === "right" ? value : undefined;
+}
+
+function renderHeading({ block, attrs, children, headingId, key }: BuiltInInput): ReactNode {
 	const Tag = `h${normalizeLevel(block.attrs?.level)}` as const;
 	return (
-		<Tag key={key} id={id}>
+		<Tag key={key} id={headingId} data-align={alignOf(attrs.align)}>
 			{children}
 		</Tag>
 	);
@@ -74,10 +79,6 @@ function imageAlt(attrs: Record<string, unknown>): string {
 	return typeof attrs.alt === "string" ? attrs.alt : "";
 }
 
-function imageAlign(value: unknown): "left" | "center" | "right" | undefined {
-	return value === "left" || value === "center" || value === "right" ? value : undefined;
-}
-
 function percentWidthStyle(value: unknown): CSSProperties | undefined {
 	return isFiniteNumber(value) && value >= 1 && value <= 100 ? { width: `${value}%` } : undefined;
 }
@@ -88,7 +89,7 @@ function renderImage(attrs: Record<string, unknown>, media: RenderMedia | undefi
 	const width = src ? integerAtLeast(media?.width, 1) : undefined;
 	const height = src ? integerAtLeast(media?.height, 1) : undefined;
 	return (
-		<figure key={key} data-align={imageAlign(attrs.align)} style={percentWidthStyle(attrs.widthPercent)}>
+		<figure key={key} data-align={alignOf(attrs.align)} style={percentWidthStyle(attrs.widthPercent)}>
 			<img src={src} alt={imageAlt(attrs)} width={width} height={height} />
 			{caption ? <figcaption>{caption}</figcaption> : null}
 		</figure>
@@ -178,8 +179,12 @@ interface BuiltInInput {
 
 type BuiltInBlockRenderer = (input: BuiltInInput) => ReactNode;
 
-function renderParagraph({ children, key }: BuiltInInput): ReactNode {
-	return <p key={key}>{children}</p>;
+function renderParagraph({ attrs, children, key }: BuiltInInput): ReactNode {
+	return (
+		<p key={key} data-align={alignOf(attrs.align)}>
+			{children}
+		</p>
+	);
 }
 
 function renderBulletList({ children, key }: BuiltInInput): ReactNode {
@@ -202,8 +207,12 @@ function renderChecklist({ children, key }: BuiltInInput): ReactNode {
 	);
 }
 
-function renderQuote({ children, key }: BuiltInInput): ReactNode {
-	return <blockquote key={key}>{children}</blockquote>;
+function renderQuote({ attrs, children, key }: BuiltInInput): ReactNode {
+	return (
+		<blockquote key={key} data-align={alignOf(attrs.align)}>
+			{children}
+		</blockquote>
+	);
 }
 
 function renderDivider({ key }: BuiltInInput): ReactNode {
@@ -216,7 +225,7 @@ function renderTable({ children, key }: BuiltInInput): ReactNode {
 
 const BUILT_IN_BLOCKS = new Map<string, BuiltInBlockRenderer>([
 	["paragraph", renderParagraph],
-	["heading", ({ block, children, headingId, key }) => renderHeading(block, children, headingId, key)],
+	["heading", renderHeading],
 	[
 		"codeBlock",
 		({ block, children, key }) => renderCodeBlock(block, typeof children === "string" ? children : "", key),
