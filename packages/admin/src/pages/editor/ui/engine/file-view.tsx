@@ -15,6 +15,18 @@ import { ArrowLeftRight, Settings, Trash2 } from "lucide-react";
 import { mediaMetaText } from "../../../../entities/media/model/media-file.ts";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
 import { useMediaBlock } from "./media-block.ts";
+import { useComposedField } from "./use-composed-field.ts";
+
+/** 파일 설정의 표시 이름 칸. */
+function NameField({ label, onLabel }: { label: string; onLabel: (label: string) => void }) {
+	const m = useMessages().editor.file;
+	const field = useComposedField(label, onLabel);
+	return (
+		<Field label={m.name}>
+			<Input {...field} />
+		</Field>
+	);
+}
 
 /** 고른 파일의 막대. */
 function FileBar({
@@ -37,10 +49,8 @@ function FileBar({
 			<FloatingBarButton
 				label={m.settings}
 				trigger={(button) => (
-					<Popover trigger={button} title={m.settings}>
-						<Field label={m.name}>
-							<Input value={label} onChange={(event) => onLabel(event.target.value)} />
-						</Field>
+					<Popover trigger={button} title={m.settings} size="md">
+						<NameField label={label} onLabel={onLabel} />
 					</Popover>
 				)}
 			>

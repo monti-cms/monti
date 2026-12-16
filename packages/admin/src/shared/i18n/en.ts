@@ -158,6 +158,8 @@ export const en: Messages = {
 			add: "Add block below",
 			grip: "Move · Menu",
 			turnInto: "Turn into",
+			align: "Align",
+			aligns: { left: "Left", center: "Center", right: "Right" },
 			up: "Move up",
 			down: "Move down",
 			duplicate: "Duplicate",

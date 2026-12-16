@@ -4,6 +4,7 @@ import { footnoteSectionOf, restoreFootnotes } from "./footnotes.ts";
 import { type InlineNode, inlinesToTiptap, tiptapToInlines } from "./inline-adapter.ts";
 import { mediaBlockToTiptap, mediaNodeToBlock } from "./media-adapter.ts";
 import { tableNodeToBlock, tableToTiptap } from "./table-adapter.ts";
+import { alignAttrs } from "./text-align.ts";
 import { extraAttrsOf, mergeExtraAttrs, type TiptapDoc, type TiptapNode } from "./tiptap-json.ts";
 
 /** 코드 블록의 글. 줄바꿈 인라인은 `\n`이고, 글이 아닌 것은 뺀다(`docs/refactor/render.md` 3.1). */
@@ -23,16 +24,18 @@ function textBlockToTiptap(block: Block): TiptapNode {
 		return content ? { type: "codeBlock", attrs, content } : { type: "codeBlock", attrs };
 	}
 	const content = inlinesToTiptap(block.content);
-	const extraAttrs = extraAttrsOf(block.attrs, block.type === "heading" ? ["level"] : []);
-	const attrs =
-		block.type === "heading"
-			? { blockId: block.id, level: Number(block.attrs?.level ?? 2), ...(extraAttrs ? { extraAttrs } : {}) }
-			: { blockId: block.id, ...(extraAttrs ? { extraAttrs } : {}) };
+	const own = {
+		...(block.type === "heading" ? { level: Number(block.attrs?.level ?? 2) } : {}),
+		...alignAttrs(block.attrs),
+	};
+	const extraAttrs = extraAttrsOf(block.attrs, Object.keys(own));
+	const attrs = { blockId: block.id, ...own, ...(extraAttrs ? { extraAttrs } : {}) };
 	return content ? { type: block.type, attrs, content } : { type: block.type, attrs };
 }
 
 /** 블록의 속성 중 편집기가 노드 속성으로 직접 다루는 것. 적어 둔 시작 번호 `1`은 기본값과 구별되도록 추가 속성에 둔다. */
 function ownAttrsOf(block: Block): Record<string, unknown> {
+	if (block.type === "quote") return alignAttrs(block.attrs);
 	const start = block.type === "orderedList" ? block.attrs?.start : undefined;
 	return typeof start === "number" && start !== 1 ? { start } : {};
 }
@@ -127,14 +130,15 @@ function codeNodeToBlock(node: TiptapNode, id: string): Block {
 /** 문단·제목·코드·구분선 TipTap 노드를 Monti 블록으로 바꾼다. */
 function leafNodeToBlock(node: TiptapNode, id: string, extra: unknown): Block | null {
 	if (node.type === "paragraph") {
-		const attrs = mergeExtraAttrs({}, extra);
+		const attrs = mergeExtraAttrs(alignAttrs(node.attrs), extra);
 		return attrs
 			? { id, type: "paragraph", attrs, content: tiptapToInlines(node.content) }
 			: { id, type: "paragraph", content: tiptapToInlines(node.content) };
 	}
 	if (node.type === "heading") {
 		const level = Math.min(6, Math.max(1, Number(node.attrs?.level ?? 2)));
-		return { id, type: "heading", attrs: mergeExtraAttrs({ level }, extra), content: tiptapToInlines(node.content) };
+		const attrs = mergeExtraAttrs({ level, ...alignAttrs(node.attrs) }, extra);
+		return { id, type: "heading", attrs, content: tiptapToInlines(node.content) };
 	}
 	if (node.type === "codeBlock") return codeNodeToBlock(node, id);
 	if (node.type === "horizontalRule") {
@@ -156,7 +160,7 @@ const CONTAINERS: Record<string, string> = {
 
 /** 컨테이너 TipTap 노드를 Monti 블록으로 바꾼다. 번호 목록의 시작 번호 `1`은 기본값이라 적지 않는다. */
 function containerNodeToBlock(type: string, node: TiptapNode, id: string, ids: BlockIds): Block {
-	const own: Record<string, unknown> = {};
+	const own: Record<string, unknown> = node.type === "blockquote" ? alignAttrs(node.attrs) : {};
 	if (node.type === "taskItem") own.checked = node.attrs?.checked === true;
 	if (node.type === "orderedList" && typeof node.attrs?.start === "number" && node.attrs.start !== 1) {
 		own.start = node.attrs.start;

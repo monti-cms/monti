@@ -72,7 +72,7 @@ export const TurnAndMove: Story = {
 		const body = await findBody(canvasElement);
 		const items = await openBlockMenu(within(body).getByText("첫째"));
 		// ADM-INT-2.1
-		expect(items).toEqual(["전환", "아래로", "복제", "지우기"]);
+		expect(items).toEqual(["전환", "정렬", "아래로", "복제", "지우기"]);
 		await userEvent.click(screen.getByRole("menuitem", { name: "전환" }));
 		await userEvent.click(await screen.findByRole("menuitemradio", { name: "제목 2" }));
 		await menuClosed();
@@ -149,6 +149,68 @@ export const MoveListItem: Story = {
 	},
 };
 
+const aligning = bodyScene([
+	line("p-1", "본문"),
+	line("h-1", "소제목", "heading", { level: 2 }),
+	{ id: "q-1", type: "quote", children: [line("p-2", "인용한 말")] },
+]);
+
+export const AlignText: Story = {
+	name: "ADM-INT-24 문단·제목·인용 블록의 핸들 메뉴에서 왼쪽·가운데·오른쪽 정렬을 적용해 저장한다",
+	render: aligning.render,
+	play: async ({ canvasElement }) => {
+		const body = within(await findBody(canvasElement));
+		const shown: unknown[] = [];
+		for (const [value, name] of [
+			["본문", "가운데"],
+			["소제목", "오른쪽"],
+			["인용한 말", "가운데"],
+		] as const) {
+			await openBlockMenu(body.getByText(value));
+			await userEvent.click(screen.getByRole("menuitem", { name: "정렬" }));
+			const items = within((await screen.findByRole("menuitem", { name })).closest('[role="menu"]') as HTMLElement);
+			shown.push(items.getAllByRole("menuitem").map((each) => [each.textContent, each.ariaCurrent]));
+			await userEvent.click(items.getByRole("menuitem", { name }));
+			await menuClosed();
+			shown.push(getComputedStyle(body.getByText(value)).textAlign);
+		}
+		const choices = [
+			["왼쪽", "true"],
+			["가운데", null],
+			["오른쪽", null],
+		];
+		// ADM-INT-24.1
+		expect(shown).toEqual([choices, "center", choices, "right", choices, "center"]);
+		// ADM-INT-24.2
+		expect(await saveBody(canvasElement, aligning)).toEqual([
+			line("p-1", "본문", "paragraph", { align: "center" }),
+			line("h-1", "소제목", "heading", { level: 2, align: "right" }),
+			{ id: "q-1", type: "quote", attrs: { align: "center" }, children: [line("p-2", "인용한 말")] },
+		]);
+	},
+};
+
+const centered = bodyScene([line("p-1", "본문", "paragraph", { align: "center" })]);
+
+export const KeepAlignTurned: Story = {
+	name: "회귀: 정렬한 블록을 제목이나 인용으로 전환해도 정렬이 남고 안쪽 문단에 겹쳐 남지 않는다",
+	render: centered.render,
+	play: async ({ canvasElement }) => {
+		const body = within(await findBody(canvasElement));
+		const turn = async (name: string) => {
+			await openBlockMenu(body.getByText("본문"));
+			await userEvent.click(screen.getByRole("menuitem", { name: "전환" }));
+			await userEvent.click(await screen.findByRole("menuitemradio", { name }));
+			await menuClosed();
+			return (await saveBody(canvasElement, centered))[0];
+		};
+		expect(await turn("제목 2")).toEqual(line("p-1", "본문", "heading", { level: 2, align: "center" }));
+		const quote = await turn("인용");
+		expect([quote?.attrs, quote?.children?.[0]?.attrs]).toEqual([{ align: "center" }, undefined]);
+		expect((await turn("문단"))?.attrs).toEqual({ align: "center" });
+	},
+};
+
 /** 요소 가운데의 화면 좌표. */
 const centerOf = (element: Element) => {
 	const { left, top, width, height } = element.getBoundingClientRect();
@@ -186,8 +248,8 @@ export const LimitedHandle: Story = {
 		}
 		// ADM-INT-16.1
 		expect(menus).toEqual([
-			["전환", "아래로", "복제", "지우기"],
-			["전환", "위로", "복제", "지우기"],
+			["전환", "정렬", "아래로", "복제", "지우기"],
+			["전환", "정렬", "위로", "복제", "지우기"],
 			["위로", "아래로", "복제", "지우기"],
 			["머리글 행", "위로", "아래로", "복제", "지우기"],
 		]);

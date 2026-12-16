@@ -47,6 +47,9 @@ export interface BodyEditorProps {
 	onPendingUploadsChange?: (pending: boolean) => void;
 }
 
+/** 커서가 스크롤 칸 아래 끝에서 이만큼(px) 안쪽에 남게 스크롤한다. 쓰고 있는 줄이 흐려진 끝(16px)에 가리지 않는다. */
+const CARET_ROOM = { top: 0, right: 0, bottom: 24, left: 0 };
+
 /** 되돌리기 이력이 생기거나 비는 때만 알린다. */
 function useHistoryReport(editor: Editor | null, onChange: BodyEditorProps["onHistoryChange"]) {
 	useEffect(() => {
@@ -99,6 +102,8 @@ export function BodyEditor({
 		enableContentCheck: true,
 		editorProps: {
 			...pasting,
+			scrollThreshold: CARET_ROOM,
+			scrollMargin: { top: 5, right: 5, bottom: CARET_ROOM.bottom, left: 5 },
 			attributes: readOnly ? {} : { role: "textbox", "aria-multiline": "true", "aria-label": m.editor.body },
 			handleKeyDown: (_view, event) => slash.handleKeyDown(editor, event),
 		},

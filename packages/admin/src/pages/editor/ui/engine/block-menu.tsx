@@ -2,11 +2,34 @@ import { Icon, MenuItem, MenuSeparator, Submenu } from "@monti-cms/ui";
 import { closeHistory } from "@tiptap/pm/history";
 import type { Transaction } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
-import { ArrowDown, ArrowUp, Check, Copy, Heading, Repeat2, Trash2 } from "lucide-react";
+import {
+	AlignCenter,
+	AlignLeft,
+	AlignRight,
+	ArrowDown,
+	ArrowUp,
+	Check,
+	Copy,
+	Heading,
+	Repeat2,
+	Trash2,
+} from "lucide-react";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
+import { TEXT_ALIGNS, textAlignOf } from "../../model/text-align.ts";
 import { TURN_KINDS } from "./block-kinds.ts";
-import { canMove, canTurn, deleteBlock, duplicateBlock, kindOf, moveBlock, turnInto } from "./block-transforms.ts";
+import {
+	canAlign,
+	canMove,
+	canTurn,
+	deleteBlock,
+	duplicateBlock,
+	kindOf,
+	moveBlock,
+	turnInto,
+} from "./block-transforms.ts";
 import { editBody } from "./body-host.tsx";
+
+const ALIGN_ICONS = { left: AlignLeft, center: AlignCenter, right: AlignRight };
 
 /** 손잡이 메뉴의 항목. 그 블록에 할 수 없는 일은 두지 않는다. */
 export function BlockMenuItems({ editor, pos }: { editor: Editor; pos: number }) {
@@ -16,6 +39,8 @@ export function BlockMenuItems({ editor, pos }: { editor: Editor; pos: number })
 	if (!node) return null;
 	const current = kindOf(node, doc.resolve(pos).parent);
 	const header = node.attrs.header === true;
+	// 정렬을 정하지 않은 글은 왼쪽에 붙어 보인다.
+	const aligned = textAlignOf(node.attrs.align) ?? "left";
 	const edit = (change: (tr: Transaction) => void) => () => editBody(editor, change);
 	const checked = <Icon icon={Check} />;
 	return (
@@ -39,6 +64,28 @@ export function BlockMenuItems({ editor, pos }: { editor: Editor; pos: number })
 						>
 							<Icon icon={icon} />
 							{m.slash.items[kind]}
+						</MenuItem>
+					))}
+				</Submenu>
+			) : null}
+			{canAlign(node) ? (
+				<Submenu
+					label={
+						<>
+							<Icon icon={ALIGN_ICONS[aligned]} />
+							{m.handle.align}
+						</>
+					}
+				>
+					{TEXT_ALIGNS.map((align) => (
+						<MenuItem
+							key={align}
+							aria-current={align === aligned ? "true" : undefined}
+							trail={align === aligned ? checked : undefined}
+							onClick={edit((tr) => closeHistory(tr).setNodeAttribute(pos, "align", align))}
+						>
+							<Icon icon={ALIGN_ICONS[align]} />
+							{m.handle.aligns[align]}
 						</MenuItem>
 					))}
 				</Submenu>

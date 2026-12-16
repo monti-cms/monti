@@ -1,4 +1,4 @@
-import { Button, FileRow } from "@monti-cms/ui";
+import { Button, Field, FileRow } from "@monti-cms/ui";
 import { type MediaRef, useMediaRef } from "../../../entities/media/ui/media-library.tsx";
 import { usePickMedia } from "../../../entities/media/ui/media-workspace.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -12,7 +12,13 @@ function mediaRefName(ref: MediaRef, m: Messages): string {
 	return ref.status === "error" ? m.media.loadErrorTitle : m.list.loading;
 }
 
-function MediaFieldRow({ id, onRemove }: { id: string; onRemove?: () => void }) {
+interface MediaFieldRowProps {
+	id: string;
+	onReplace?: () => void;
+	onRemove?: () => void;
+}
+
+function MediaFieldRow({ id, onReplace, onRemove }: MediaFieldRowProps) {
 	const m = useMessages();
 	const ref = useMediaRef(id);
 	const name = mediaRefName(ref, m);
@@ -21,6 +27,8 @@ function MediaFieldRow({ id, onRemove }: { id: string; onRemove?: () => void }) 
 		<FileRow
 			name={name}
 			image={isImage ? (ref.preview ?? resolveMediaUrl(ref.item)) : undefined}
+			onReplace={onReplace}
+			replaceLabel={m.editor.panel.change}
 			removeLabel={`${name} ${m.editor.panel.remove}`}
 			onRemove={onRemove}
 		/>
@@ -34,18 +42,22 @@ function mediaIdsOf(value: unknown, many: boolean): string[] {
 }
 
 export interface MediaFieldProps {
+	label: string;
+	error?: string;
 	value: unknown;
 	many?: boolean;
 	disabled?: boolean;
 	onChange: (next: unknown) => void;
 }
 
-/** 스키마 `media` 필드: 고른 파일 줄과 `미디어 선택` · `바꾸기`(단건) · `추가`(다건) 버튼. 읽기 전용이면 버튼을 두지 않는다. */
-export function MediaField({ value, many = false, disabled = false, onChange }: MediaFieldProps) {
+/**
+ * 스키마 `media` 필드. 단건은 비었으면 `미디어 선택`, 골랐으면 파일 줄 안에 `바꾸기`가 있고, 다건은 라벨 줄 끝에 `추가`가 있다.
+ * 읽기 전용이면 버튼을 두지 않는다.
+ */
+export function MediaField({ label, error, value, many = false, disabled = false, onChange }: MediaFieldProps) {
 	const m = useMessages();
 	const pickMedia = usePickMedia();
 	const ids = mediaIdsOf(value, many);
-	const pickLabel = many ? m.editor.panel.addTag : ids.length > 0 ? m.editor.panel.change : m.editor.panel.pickMedia;
 
 	function removeId(id: string) {
 		const rest = ids.filter((each) => each !== id);
@@ -62,23 +74,38 @@ export function MediaField({ value, many = false, disabled = false, onChange }: 
 		});
 	}
 
+	const add =
+		many && !disabled ? (
+			<Button variant="quiet" size="xs" onClick={openPicker}>
+				{m.editor.panel.addTag}
+			</Button>
+		) : undefined;
 	return (
-		<div className="flex flex-col items-start gap-2">
+		<Field label={label} error={error} trail={add}>
 			{ids.length === 0 && disabled ? (
 				<p className="m-0 w-full cursor-not-allowed rounded-control bg-fill px-3 py-2 text-ink-soft text-type-label opacity-40">
 					{m.editor.panel.noMedia}
 				</p>
 			) : null}
-			{ids.map((id) => (
-				<div key={id} className="w-full">
-					<MediaFieldRow id={id} onRemove={disabled ? undefined : () => removeId(id)} />
+			{ids.length > 0 ? (
+				<div className="flex flex-col gap-2">
+					{ids.map((id) => (
+						<MediaFieldRow
+							key={id}
+							id={id}
+							onReplace={many || disabled ? undefined : openPicker}
+							onRemove={disabled ? undefined : () => removeId(id)}
+						/>
+					))}
 				</div>
-			))}
-			{disabled ? null : (
-				<Button variant="secondary" size="sm" onClick={openPicker}>
-					{pickLabel}
-				</Button>
-			)}
-		</div>
+			) : null}
+			{ids.length === 0 && !many && !disabled ? (
+				<div>
+					<Button variant="secondary" size="sm" onClick={openPicker}>
+						{m.editor.panel.pickMedia}
+					</Button>
+				</div>
+			) : null}
+		</Field>
 	);
 }

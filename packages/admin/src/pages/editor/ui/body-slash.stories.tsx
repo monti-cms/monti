@@ -29,10 +29,10 @@ const menuOpen = () => screen.queryByRole("listbox") !== null || screen.queryByT
 const briefly = (blocks: readonly Block[]) =>
 	blocks.map(({ type, content }) => [type, content?.map((inline) => ("text" in inline ? inline.text : "")).join("")]);
 
-const intro = bodyScene([line("p-1", "소개 ")]);
+const intro = bodyScene([line("p-1", "소개")]);
 
 export const SearchAndInsert: Story = {
-	name: "ADM-INT-6 줄 처음이나 공백 뒤에서 슬래시를 입력하면 묶음별 메뉴가 열리고 검색해 블록을 넣는다",
+	name: "ADM-INT-6 문단 안 어디서든 슬래시를 입력하면 묶음별 메뉴가 열리고 인라인·블록을 알맞은 자리에 넣는다",
 	render: intro.render,
 	play: async ({ canvasElement }) => {
 		const body = await findBody(canvasElement);
@@ -74,7 +74,7 @@ export const SearchAndInsert: Story = {
 		expect(
 			blocks.map(({ type, content, children }) => [type, content ?? children?.map((child) => child.type)]),
 		).toEqual([
-			["paragraph", [text("소개 ")]],
+			["paragraph", [text("소개")]],
 			["quote", ["paragraph"]],
 		]);
 	},
@@ -134,7 +134,7 @@ export const TitleToBody: Story = {
 };
 
 const plain = bodyScene([
-	line("p-1", "이미지"),
+	line("p-1", "일반 문단"),
 	{ id: "c-1", type: "codeBlock", content: [text("const a")] },
 	{ id: "t-1", type: "table", attrs: { rows: [[[text("칸")]]] } },
 	{ ...line("p-2", "끝"), content: [text("끝"), { type: "footnoteRef", id: "fn-1" }] },
@@ -142,7 +142,7 @@ const plain = bodyScene([
 ]);
 
 export const SlashAsText: Story = {
-	name: "ADM-INT-17 글자 바로 뒤의 슬래시와 코드·표 셀·각주 안의 슬래시는 메뉴를 열지 않으며 4단계 제목 입력은 변환하지 않는다",
+	name: "ADM-INT-17 코드·표 셀·각주 안의 슬래시는 메뉴를 열지 않으며 4단계 제목 입력은 변환하지 않는다",
 	render: plain.render,
 	play: async ({ canvasElement }) => {
 		const body = await findBody(canvasElement);
@@ -156,22 +156,21 @@ export const SlashAsText: Story = {
 				opened.push(menuOpen());
 			}
 		};
-		await typeAt(body.querySelector("p"), "/", "표");
-		await typeAt(body.querySelector("pre code"), " /");
-		await typeAt(body.querySelector("td"), " /");
-		await typeAt(within(body).getByText("출처"), " /");
+		await typeAt(body.querySelector("pre code"), "/", "표");
+		await typeAt(body.querySelector("td"), "/", "표");
+		await typeAt(within(body).getByText("출처"), "/", "표");
 		// ADM-INT-17.1
-		expect([opened, body.querySelector("p")?.textContent, body.querySelector("pre")?.textContent]).toEqual([
-			[false, false, false, false, false],
-			"이미지/표",
-			"const a /",
+		expect([opened, body.querySelector("pre")?.textContent, body.querySelector("td")?.textContent]).toEqual([
+			[false, false, false, false, false, false],
+			"const a/표",
+			"칸/표",
 		]);
 
 		await putCaret(body.querySelector("p"));
 		await userEvent.keyboard("{Enter}#### 넷");
 		// ADM-INT-17.2
 		expect(briefly(await saveBody(canvasElement, plain)).slice(0, 2)).toEqual([
-			["paragraph", "이미지/표"],
+			["paragraph", "일반 문단"],
 			["paragraph", "#### 넷"],
 		]);
 	},

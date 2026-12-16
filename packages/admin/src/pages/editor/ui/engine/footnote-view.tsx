@@ -4,20 +4,29 @@ import { type Editor, NodeViewContent, NodeViewWrapper, type ReactNodeViewProps,
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
 import { footnoteTree, removeFootnotes } from "./footnote-tree.ts";
 
+/** 커서나 초점을 옮긴 곳이 보이게 부드럽게 스크롤한다. */
+function reveal(element: Element | null | undefined): void {
+	const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+	element?.scrollIntoView({ block: "nearest", behavior: still ? "auto" : "smooth" });
+}
+
 /** 본문 표시에서 아래 각주로. 고칠 수 있으면 각주 끝에 커서를 두고, 읽기 전용이면 번호에 초점을 준다. */
 export function goToFootnote(editor: Editor, id: string): void {
 	const note = footnoteTree(editor.state.doc).notes.find((each) => each.id === id);
 	if (!note) return;
+	const element = editor.view.nodeDOM(note.pos);
+	// 각주를 감싼 편집기 칸은 자리를 차지하지 않으므로 안의 줄로 스크롤한다.
+	const item = element instanceof Element ? element.querySelector("[data-slot=footnote-item]") : null;
 	if (editor.isEditable) {
 		editor
 			.chain()
 			.setTextSelection(note.pos + note.node.nodeSize - 1)
-			.focus()
+			.focus(undefined, { scrollIntoView: false })
 			.run();
-		return;
+	} else {
+		item?.querySelector<HTMLElement>("[data-slot=footnote-number]")?.focus({ preventScroll: true });
 	}
-	const element = editor.view.nodeDOM(note.pos);
-	if (element instanceof HTMLElement) element.querySelector<HTMLElement>("[data-slot=footnote-number]")?.focus();
+	reveal(item);
 }
 
 /** 아래 각주에서 본문의 첫 표시로. 고칠 수 있으면 표시 바로 뒤에 커서를 두고, 읽기 전용이면 표시에 초점을 준다. */

@@ -14,6 +14,7 @@ import { useState } from "react";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
 import { type ImageAlign, ImageBar } from "./image-bar.tsx";
 import { useMediaBlock } from "./media-block.ts";
+import { useComposedField } from "./use-composed-field.ts";
 import { useWidth } from "./use-table-box.ts";
 
 const JUSTIFY = { left: "justify-start", center: "justify-center", right: "justify-end" };
@@ -80,6 +81,8 @@ export function ImageView({ editor, node, getPos, selected }: ReactNodeViewProps
 	const align = alignOf(node.attrs.align);
 	const alt = textOf(node.attrs.alt);
 	const caption = textOf(node.attrs.caption);
+	// 설명은 한 줄 글이다. 줄바꿈은 받지 않는다.
+	const captionField = useComposedField(caption, (next) => block.type("caption", next.replaceAll("\n", " ")));
 	const decorative = node.attrs.decorative === true;
 	const percent = dragged ?? percentOf(node.attrs.widthPercent);
 	const drawn = block.url !== undefined;
@@ -153,9 +156,7 @@ export function ImageView({ editor, node, getPos, selected }: ReactNodeViewProps
 						readOnly={block.readOnly}
 						aria-label={m.editor.image.caption}
 						placeholder={m.editor.image.captionPlaceholder}
-						value={caption}
-						// 설명은 한 줄 글이다. 줄바꿈은 받지 않는다.
-						onChange={(event) => block.type("caption", event.target.value.replaceAll("\n", " "))}
+						{...captionField}
 					/>
 				</figcaption>
 			)}

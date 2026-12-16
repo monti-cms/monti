@@ -1,7 +1,8 @@
 import type { AnyExtension } from "@tiptap/react";
-import { InputRule, ReactNodeViewRenderer, textblockTypeInputRule } from "@tiptap/react";
+import { Extension, InputRule, ReactNodeViewRenderer, textblockTypeInputRule } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { safeHref } from "../../model/editor-model.ts";
+import { alignAttrs, textAlignOf } from "../../model/text-align.ts";
 import { insertBlock, isInlineOnly } from "./block-edits.ts";
 import { CodeView } from "./code-view.tsx";
 
@@ -30,8 +31,8 @@ const asHeading = (heading: AnyExtension) =>
 								const { parent } = $from;
 								const { paragraph } = state.schema.nodes;
 								if (!empty || $from.parentOffset > 0 || parent.type !== this.type || !paragraph) return false;
-								const { blockId, extraAttrs } = parent.attrs;
-								if (dispatch) tr.setNodeMarkup($from.before(), paragraph, { blockId, extraAttrs });
+								const { blockId, extraAttrs, align } = parent.attrs;
+								if (dispatch) tr.setNodeMarkup($from.before(), paragraph, { blockId, extraAttrs, align });
 								return true;
 							}),
 					]),
@@ -76,9 +77,32 @@ const OVERRIDES: Record<string, (extension: AnyExtension) => AnyExtension> = {
 	link: asLink,
 };
 
-/** 기본 글 블록과 서식. 제목 · 코드 블록 · 구분선 · 링크만 Monti 동작으로 바꾼다. */
+/** 문단 · 제목 · 인용의 정렬. 정하지 않았으면 `null`이다. */
+const TextAlignment = Extension.create({
+	name: "montiTextAlign",
+	addGlobalAttributes() {
+		return [
+			{
+				types: ["paragraph", "heading", "blockquote"],
+				attributes: {
+					align: {
+						default: null,
+						parseHTML: (element) => textAlignOf(element.getAttribute("data-align")),
+						renderHTML: (attributes) => {
+							const { align } = alignAttrs(attributes);
+							return align ? { "data-align": align } : {};
+						},
+					},
+				},
+			},
+		];
+	},
+});
+
+/** 기본 글 블록과 서식. 제목 · 코드 블록 · 구분선 · 링크만 Monti 동작으로 바꾸고 정렬을 더한다. */
 export const TextKit = StarterKit.extend({
 	addExtensions() {
-		return (this.parent?.() ?? []).map((extension) => OVERRIDES[extension.name]?.(extension) ?? extension);
+		const extensions = (this.parent?.() ?? []).map((each) => OVERRIDES[each.name]?.(each) ?? each);
+		return [...extensions, TextAlignment];
 	},
 });

@@ -78,7 +78,6 @@ export const InsertAndJump: Story = {
 	play: async ({ canvasElement }) => {
 		const body = await findBody(canvasElement);
 		await putCaret(body.querySelector("p:nth-of-type(2)"));
-		await userEvent.keyboard(" ");
 		await slash("각주");
 		const focused = [caretIn("li") !== null];
 		await userEvent.keyboard("둘째 출처");
@@ -109,6 +108,38 @@ export const InsertAndJump: Story = {
 		const textById = new Map(blocks.map((block) => [block.id, block.type === "footnote" ? block.content : null]));
 		// ADM-BLK-15.3
 		expect(refs.map((id) => textById.get(id))).toEqual([[text("첫 출처")], [text("둘째 출처")]]);
+	},
+};
+
+const distant = bodyScene([
+	paragraph("p-1", text("첫 문단"), ref("fn-1")),
+	...Array.from({ length: 40 }, (_, index) => paragraph(`m-${index}`, text(`중간 문단 ${index + 1}`))),
+	footnote("fn-1", "첫 출처"),
+]);
+
+export const JumpWithoutSelecting: Story = {
+	name: "회귀: 본문 각주 번호를 누르면 번호가 골라지지 않고 화면 밖 각주가 보이며 글 끝에 커서가 선다",
+	render: distant.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const badge = badges(body, 1)[0] as HTMLElement;
+		const picked: boolean[] = [];
+		const watch = new MutationObserver((changes) => {
+			picked.push(changes.some(({ oldValue }) => oldValue?.includes("ProseMirror-selectednode")));
+		});
+		watch.observe(body, { subtree: true, attributeFilter: ["class"], attributeOldValue: true });
+		const { left, top, width, height } = badge.getBoundingClientRect();
+		const coords = { clientX: left + width / 2, clientY: top + height / 2 };
+		await userEvent.pointer({ target: badge, coords, keys: "[MouseLeft]" });
+		await waitFor(() => {
+			const note = caretIn("li")?.getBoundingClientRect();
+			// 스크롤 칸 아래 끝의 흐려진 16px에도 가리지 않는다.
+			const fade = canvasElement.querySelector('[data-slot="scroll-area-fade"]')?.getBoundingClientRect();
+			expect(note && fade && note.top >= 0 && note.bottom <= fade.top).toBe(true);
+		});
+		watch.disconnect();
+		await userEvent.keyboard("!");
+		expect([picked.includes(true), notesOf(body)]).toEqual([false, ["1.첫 출처!"]]);
 	},
 };
 

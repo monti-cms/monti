@@ -88,11 +88,26 @@
 	background: var(--monti-fill);
 }
 
-/* 테두리와 바탕은 감싼 `CodeBlock`이 그린다. */
+/* 글 블록의 정렬. 인용은 안의 글이 물려받는다. */
+.ma-editor-canvas .ProseMirror :is(p, h1, h2, h3, h4, h5, h6, blockquote) {
+	&[data-align="left"] {
+		text-align: start;
+	}
+
+	&[data-align="center"] {
+		text-align: center;
+	}
+
+	&[data-align="right"] {
+		text-align: right;
+	}
+}
+
+/* 테두리와 바탕은 감싼 `CodeBlock`이 그린다. 안 여백은 머리 줄과 같아 언어와 코드가 한 줄에서 시작한다. */
 .ma-editor-canvas .ProseMirror pre {
 	overflow-x: auto;
 	margin: 0;
-	padding: 0.75rem 1rem;
+	padding: 0.75rem;
 	@apply scroll-fade-end;
 	font-family: var(--monti-font-mono);
 	font-size: var(--monti-text-control-size);

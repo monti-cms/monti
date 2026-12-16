@@ -10,6 +10,7 @@ import {
 } from "@monti-cms/ui";
 import { AlignCenter, AlignLeft, AlignRight, ArrowLeftRight, Settings, Trash2 } from "lucide-react";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
+import { useComposedField } from "./use-composed-field.ts";
 
 export type ImageAlign = "left" | "center" | "right";
 
@@ -27,6 +28,17 @@ export interface ImageBarProps {
 	onRemove: () => void;
 }
 
+/** 대체 텍스트 칸. 쓴 글자 수는 라벨 줄 끝에 선다. */
+function AltField({ alt, readOnly, onAlt }: Pick<ImageBarProps, "alt" | "readOnly" | "onAlt">) {
+	const m = useMessages().editor.image;
+	const field = useComposedField(alt, onAlt);
+	return (
+		<Field label={m.alt} trail={<span className="tabular-nums">{`${field.value.length} / ${ALT_MAX}`}</span>}>
+			<Input readOnly={readOnly} maxLength={ALT_MAX} {...field} />
+		</Field>
+	);
+}
+
 /** 대체 텍스트와 장식 이미지. 장식 이미지에는 읽어 줄 글이 없으므로 칸도 없다. */
 function ImageSettings({ alt, decorative, readOnly, onChange, onAlt }: ImageBarProps) {
 	const m = useMessages().editor.image;
@@ -34,23 +46,17 @@ function ImageSettings({ alt, decorative, readOnly, onChange, onAlt }: ImageBarP
 		<FloatingBarButton
 			label={m.settings}
 			trigger={(button) => (
-				<Popover trigger={button} title={m.settings}>
-					{decorative ? null : (
-						<Field label={m.alt} help={<span className="tabular-nums">{`${alt.length} / ${ALT_MAX}`}</span>}>
-							<Input
-								readOnly={readOnly}
-								maxLength={ALT_MAX}
-								value={alt}
-								onChange={(event) => onAlt(event.target.value)}
-							/>
-						</Field>
-					)}
-					<Switch
-						label={m.decorative}
-						readOnly={readOnly}
-						checked={decorative}
-						onCheckedChange={(on) => onChange({ decorative: on ? true : null })}
-					/>
+				<Popover trigger={button} title={m.settings} size="md">
+					{decorative ? null : <AltField alt={alt} readOnly={readOnly} onAlt={onAlt} />}
+					<div className={decorative ? "" : "border-line-soft border-t pt-3"}>
+						<Switch
+							layout="row"
+							label={m.decorative}
+							readOnly={readOnly}
+							checked={decorative}
+							onCheckedChange={(on) => onChange({ decorative: on ? true : null })}
+						/>
+					</div>
 				</Popover>
 			)}
 		>

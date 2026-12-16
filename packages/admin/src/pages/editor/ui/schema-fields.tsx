@@ -215,14 +215,15 @@ export function SchemaFields({
 
 				if (field.type === "media") {
 					return (
-						<Field key={key} label={label} error={requiredError}>
-							<MediaField
-								value={value}
-								many={field.many}
-								disabled={disabled}
-								onChange={(next) => onChange(key, next)}
-							/>
-						</Field>
+						<MediaField
+							key={key}
+							label={label}
+							error={requiredError}
+							value={value}
+							many={field.many}
+							disabled={disabled}
+							onChange={(next) => onChange(key, next)}
+						/>
 					);
 				}
 

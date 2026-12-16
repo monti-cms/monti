@@ -78,6 +78,17 @@ describe("본문 변환 회귀", () => {
 		expect(savedMarks({ type: "link", attrs: { href: " https://x.dev/a\tb" } })).toBeUndefined();
 	});
 
+	it("글 블록의 정렬은 편집기 속성으로 열고, 쓸 수 없는 정렬 값은 지우지 않고 그대로 저장한다", () => {
+		const blocks: Block[] = [
+			{ ...paragraph("p-1", "가"), attrs: { align: "center", tone: "info" } },
+			{ ...paragraph("h-1", "나"), type: "heading", attrs: { level: 3, align: "right" } },
+			{ id: "q-1", type: "quote", attrs: { align: "left" }, children: [paragraph("p-2", "다")] },
+			{ ...paragraph("p-3", "라"), attrs: { align: "justify" } },
+		];
+		expect(opened(...blocks).map((node) => node.attrs?.align)).toEqual(["center", "right", "left", undefined]);
+		expect(tiptapToDoc(docToTiptap({ blocks })).blocks).toEqual(blocks);
+	});
+
 	it("복제해 새 id를 받은 원형 보존 블록은 그 id로 저장한다", () => {
 		const raw: Block = { id: "call", type: "callout", attrs: { tone: "info" } };
 		const node = (blockId: string): TiptapNode => ({ type: "montiRawBlock", attrs: { blockId, raw } });

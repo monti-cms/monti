@@ -10,16 +10,16 @@ export interface SlashCommand {
 	query: string;
 }
 
-/** 커서 바로 앞의 `/…`. 줄 처음이나 공백 뒤에서만 명령으로 본다. 코드 · 표 칸 · 각주에서는 글자다. */
+/** 커서 바로 앞의 `/…`. 글자 바로 뒤에서도 명령으로 본다. 코드 · 표 칸 · 각주에서는 글자다. */
 export function detectSlash({ selection }: EditorState): SlashCommand | null {
 	const { $from, empty, from } = selection;
 	if (!empty || !$from.parent.isTextblock || isInlineOnly($from)) return null;
 	const before = $from.parent.textBetween(0, $from.parentOffset, undefined, (leaf) =>
 		leaf.type.name === "hardBreak" ? "\n" : "￼",
 	);
-	const typed = /(?:^|\s)(\/([^\s/]*))$/.exec(before);
+	const typed = /\/([^\s/]*)$/.exec(before);
 	if (!typed) return null;
-	const [, command = "", query = ""] = typed;
+	const [command, query = ""] = typed;
 	return { from: from - command.length, to: from, query };
 }
 

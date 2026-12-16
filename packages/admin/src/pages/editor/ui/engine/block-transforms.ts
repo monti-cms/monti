@@ -23,11 +23,15 @@ const LISTS: Record<string, TurnKind> = {
 	taskList: "checklist",
 };
 const TURNABLE = new Set(["paragraph", "heading", "codeBlock", "blockquote", "listItem", "taskItem"]);
+const ALIGNABLE = new Set(["paragraph", "heading", "blockquote"]);
 
 export const isList = (node: ProseMirrorNode) => node.type.name in LISTS;
 
 /** 다른 종류로 전환할 수 있는 블록인지. 이미지 · 파일 · 표 · 구분선은 아니다. */
 export const canTurn = (node: ProseMirrorNode) => TURNABLE.has(node.type.name);
+
+/** 글을 정렬할 수 있는 블록인지. 인용은 안의 글이 모두 따라온다. */
+export const canAlign = (node: ProseMirrorNode) => ALIGNABLE.has(node.type.name);
 
 /** 전환 목록에서 지금 블록의 종류. 목록 항목은 담긴 목록의 종류다. 목록에 없는 종류(4단계 이하 제목 등)면 `null`이다. */
 export function kindOf(node: ProseMirrorNode, parent: ProseMirrorNode): TurnKind | null {
@@ -54,42 +58,54 @@ function codeLines(node: ProseMirrorNode): Fragment {
 	);
 }
 
-/** 글줄 블록을 문단이나 제목으로 바꾼다. 문단과 제목 사이에서는 추가 속성도 남긴다. */
-function asText(node: ProseMirrorNode, level: number | null, blockId: unknown): ProseMirrorNode {
+/** 글줄 블록을 문단이나 제목으로 바꾼다. 문단과 제목 사이에서는 추가 속성도 남긴다. 정렬은 따로 주지 않으면 그대로다. */
+function asText(
+	node: ProseMirrorNode,
+	level: number | null,
+	blockId: unknown,
+	align: unknown = node.attrs.align ?? null,
+): ProseMirrorNode {
 	const { paragraph, heading } = node.type.schema.nodes;
 	const type = level === null ? paragraph : heading;
 	if (!type) return node;
 	const isCode = node.type.name === "codeBlock";
-	const attrs = { blockId, extraAttrs: isCode ? null : node.attrs.extraAttrs, ...(level === null ? {} : { level }) };
+	const extraAttrs = isCode ? null : node.attrs.extraAttrs;
+	const attrs = { blockId, extraAttrs, align, ...(level === null ? {} : { level }) };
 	return type.create(attrs, isCode ? codeLines(node) : node.content);
 }
 
-/** 블록들을 목록 항목의 내용으로 나눈다. 글줄 블록마다 새 항목이고, 이미지처럼 글이 없는 블록은 앞 항목에 붙는다. */
+/** 블록들을 목록 항목의 내용으로 나눈다. 글줄 블록마다 새 항목이고, 이미지처럼 글이 없는 블록은 앞 항목에 붙는다. 항목은 정렬하지 않는다. */
 function itemContents(schema: Schema, pieces: readonly ProseMirrorNode[]): ProseMirrorNode[][] {
 	const items: ProseMirrorNode[][] = [];
 	for (const piece of pieces) {
 		const last = items.at(-1);
-		if (piece.isTextblock) items.push([asText(piece, null, piece.attrs.blockId)]);
+		if (piece.isTextblock) items.push([asText(piece, null, piece.attrs.blockId, null)]);
 		else if (last) last.push(piece);
 		else items.push([schema.nodes.paragraph?.create() as ProseMirrorNode, piece]);
 	}
 	return items;
 }
 
-/** id를 뗀 같은 블록. */
-const withoutId = (node: ProseMirrorNode) => node.type.create({ ...node.attrs, blockId: null }, node.content);
+/** 속성만 바꾼 같은 블록. */
+const withAttrs = (node: ProseMirrorNode, attrs: Record<string, unknown>) =>
+	node.type.create({ ...node.attrs, ...attrs }, node.content);
 
 /** 전환해서 생기는 블록들. 맨 앞 블록이 `blockId`를 이어받고, 첫 글줄 뒤의 블록들은 그대로 뒤에 선다. */
 function turned(source: ProseMirrorNode, kind: TurnKind, blockId: unknown): ProseMirrorNode[] {
 	const { schema } = source.type;
 	const { blockquote, codeBlock } = schema.nodes;
-	// 글줄 블록을 감싸면 바깥 블록이 id를 이어받으므로 안쪽 문단은 새 id를 받는다.
-	const pieces = source.isTextblock ? [withoutId(source)] : [...source.content.content];
+	const align = source.attrs.align ?? null;
+	// 글줄 블록을 감싸면 바깥 블록이 id와 정렬을 이어받으므로 안쪽 문단은 새 id를 받는다. 인용을 풀면 안의 글이 정렬을 이어받는다.
+	const pieces = source.isTextblock
+		? [withAttrs(source, { blockId: null, align: null })]
+		: source.content.content.map((piece) =>
+				align && canAlign(piece) && !piece.attrs.align ? withAttrs(piece, { align }) : piece,
+			);
 	const [first, ...rest] = pieces;
 	if (!first) return [];
 	if (kind === "quote" && blockquote) {
 		const inside = first.isTextblock ? [asText(first, null, first.attrs.blockId), ...rest] : pieces;
-		return [blockquote.create({ blockId }, inside)];
+		return [blockquote.create({ blockId, align }, inside)];
 	}
 	if (kind === "codeBlock" && codeBlock) {
 		const upTo = pieces.findIndex((piece) => !piece.isTextblock);
@@ -106,7 +122,7 @@ function turned(source: ProseMirrorNode, kind: TurnKind, blockId: unknown): Pros
 		return [list.create({ blockId }, items)];
 	}
 	const level = kind === "paragraph" ? null : Number(kind.slice(1));
-	return first.isTextblock ? [asText(first, level, blockId), ...rest] : pieces;
+	return first.isTextblock ? [asText(first, level, blockId, first.attrs.align ?? align), ...rest] : pieces;
 }
 
 /**

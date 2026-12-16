@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Block } from "../../../data/types.ts";
 import { DRAFT_ID, mediaFile } from "./story-fixtures.ts";
 import {
@@ -200,6 +200,34 @@ export const UndoTypedCaption: Story = {
 		await press("되돌리기");
 		await press("되돌리기");
 		await becomes("옛 설명 뒤에 덧붙임");
+	},
+};
+
+const composed = bodyScene([image({ mediaId: "shot-1", alt: "강가" })], SHOTS);
+
+export const ComposeCaption: Story = {
+	name: "회귀: 한글을 조합하는 동안에는 이미지 설명을 본문에 넣지 않고 조합이 끝나면 한 번에 넣는다",
+	render: composed.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await placed(body, "image");
+		const caption = within(body).getByRole("textbox", { name: "이미지 설명" }) as HTMLTextAreaElement;
+		const unchanged = () => screen.getByRole("button", { name: "되돌리기" }).matches(":disabled");
+		const seen: unknown[] = [];
+		await userEvent.click(caption);
+		fireEvent.compositionStart(caption);
+		for (const value of ["ㅎ", "하", "한"]) {
+			fireEvent.input(caption, { target: { value }, isComposing: true });
+			await new Promise((resolve) => setTimeout(resolve, 30));
+			seen.push([caption.value, unchanged()]);
+		}
+		expect(seen).toEqual([
+			["ㅎ", true],
+			["하", true],
+			["한", true],
+		]);
+		fireEvent.compositionEnd(caption);
+		expect(blockOf(await saveBody(canvasElement, composed), "image")?.attrs?.caption).toBe("한");
 	},
 };
 

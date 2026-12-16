@@ -132,7 +132,7 @@ function EditorScreen({
 						onDuplicate={() => void actions.duplicate()}
 						onRequestTrash={actions.requestTrash}
 					/>
-					<ScrollArea>
+					<ScrollArea fade>
 						{isPublishedView ? (
 							<PublishedEntryView
 								collection={data.collection}

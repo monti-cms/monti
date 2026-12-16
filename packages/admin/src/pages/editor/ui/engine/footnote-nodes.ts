@@ -111,6 +111,13 @@ export const MontiFootnoteRef = Node.create<FootnoteRefOptions>({
 				props: {
 					decorations: (state) => key.getState(state)?.badges,
 					handleDOMEvents: {
+						// 누르는 순간 편집기가 번호를 통째로 고르지 않게 한다. 커서는 떼었을 때 각주로 바로 간다.
+						mousedown: (_view, event) => {
+							const badge = event.target instanceof Element && event.target.closest("[data-monti-footnote-ref]");
+							if (!badge || event.button !== 0) return false;
+							event.preventDefault();
+							return true;
+						},
 						click: (_view, event) => {
 							const badge = event.target instanceof Element && event.target.closest("[data-monti-footnote-ref]");
 							if (!badge) return false;

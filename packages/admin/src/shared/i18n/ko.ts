@@ -161,6 +161,8 @@ export interface Messages {
 			add: string;
 			grip: string;
 			turnInto: string;
+			align: string;
+			aligns: { left: string; center: string; right: string };
 			up: string;
 			down: string;
 			duplicate: string;
@@ -731,6 +733,8 @@ export const ko: Messages = {
 			add: "아래에 블록 추가",
 			grip: "옮기기 · 메뉴",
 			turnInto: "전환",
+			align: "정렬",
+			aligns: { left: "왼쪽", center: "가운데", right: "오른쪽" },
 			up: "위로",
 			down: "아래로",
 			duplicate: "복제",
