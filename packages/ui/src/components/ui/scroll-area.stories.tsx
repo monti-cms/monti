@@ -34,13 +34,15 @@ export const Fade: Story = {
 	name: "아래 끝 흐리기",
 	args: { fade: true },
 	play: async ({ canvas, canvasElement }) => {
-		const fade = canvasElement.querySelector('[data-slot="scroll-area-fade"]') as HTMLElement;
 		const viewport = canvasElement.querySelector('[data-slot="scroll-area-viewport"]') as HTMLElement;
-		await waitFor(() => expect(getComputedStyle(fade).opacity).toBe("1"));
+		await expect(viewport).toHaveClass("scroll-fade-bottom");
+		// 흐림의 길이는 아래에 남은 거리를 넘지 않는다. 그 거리는 Base UI가 이 변수로 준다.
+		const left = () => Number.parseFloat(getComputedStyle(viewport).getPropertyValue("--scroll-area-overflow-y-end"));
+		await waitFor(() => expect(left()).toBeGreaterThan(32));
 		viewport.scrollTop = viewport.scrollHeight;
-		await waitFor(() => expect(getComputedStyle(fade).opacity).toBe("0"));
+		await waitFor(() => expect(left()).toBe(0));
 		// 스크롤하지 않고 글이 늘어나도 다시 흐려진다.
 		(canvas.getByText("스크롤 줄 1").parentElement as HTMLElement).style.paddingBottom = "64px";
-		await waitFor(() => expect(getComputedStyle(fade).opacity).toBe("1"));
+		await waitFor(() => expect(left()).toBeGreaterThan(32));
 	},
 };

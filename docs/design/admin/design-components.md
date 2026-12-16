@@ -42,7 +42,7 @@ shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품이다.
 
 눌러서 여는 메뉴다. 스토리: `dropdown-menu.stories.tsx`.
 
-- 판은 떠 있는 판(`popover`)이고 최소 폭 192px, 안쪽 여백 6px, 모서리 `rounded-around-1.5`, `shadow-float`이다. 트리거에서 6px 떨어져 서고 `align`(`start` 기본 · `center` · `end`)으로 맞춘다.
+- 판은 떠 있는 판(`popover`)이고 최소 폭 192px, 안쪽 여백 6px, 모서리 `rounded-around-1.5`, `shadow-float`이다. 트리거에서 6px 떨어져 서고 `align`(`start` 기본 · `center` · `end`)으로 맞춘다. 높이는 24rem(약 11줄)까지 자라고 넘치면 안에서 스크롤하며, 창 끝에서는 8px 떨어진다. Select와 ContextMenu의 판도 같다.
 - 항목은 높이 34px, `control` 모서리, 좌우 안쪽 여백 10px이고 아이콘은 16px 흐린 색이다. 마우스나 키보드로 가리키면 `state-layer`로 짙어진다. `danger` 항목은 글자와 아이콘이 빨갛고, `trail`은 끝에 흐린 `caption`으로 선다.
 - `MenuSeparator`는 1px `line-soft` 선이다. `Submenu`는 끝에 `›`가 붙은 항목이고, 가리키거나 →를 누르면 옆으로 열리며 첫 항목이 여는 항목과 나란히 선다.
 
@@ -62,6 +62,7 @@ Monti의 제안이 걸린 칸의 표시다. Monti가 손끝으로 그은 한 고
 - 이름은 `label` 단계 600, 도움말은 흐린 `caption`이다. `error`를 주면 도움말 대신 빨간 `caption` 오류 문구가 서고, 안의 입력칸이 `aria-invalid`가 되어 오류 모양(옅은 빨간 면 + `danger-line` 테두리 + 빨간 값 글자)으로 바뀐다.
 - `proposal`을 주면 이름 오른쪽 4px에 한 고리(AiMark), 줄 끝에 `거절 | 수락`이 선다. 고리는 칸의 이름이 아니라 설명으로 읽힌다. `proposal.onOpen`을 주면 고리가 제안 창을 여는 24px 버튼(`요약 제안 보기`)이 된다. 올리면 회색 면 없이 고리가 0.45초 동안 처음부터 다시 그어진다.
 - 안에는 Input, Textarea, Select, MultiSelect, SecretInput을 넣는다.
+- `MultiSelect`의 입력칸은 고른 값이 있으면 폭 없는 커서 자리이고, 첫 글자를 치면 늘어난다. 칩이 줄을 꽉 채워도 빈 줄이 생기지 않는다.
 - 칸 끝에 서는 아이콘(Select · 태그 칸의 `∨`, 날짜 칸의 달력, 비밀 값 칸의 눈, 검색 칸의 `×`)은 모두 흐린 `ink-soft`이고, 아이콘의 가운데가 칸 끝에서 16px(`sm`은 14px)에 선다.
 
 ### 제안 (`proposal` · `diff` · DiffAdded · DiffRemoved)
@@ -120,6 +121,8 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 
 - 스크롤바 두께는 6px이고 스크롤하거나 가리킬 때만 보인다. `horizontal`이면 가로 스크롤바도 선다.
 - `layout="page"`는 PageShell 본문용이다. 좌우 안쪽 여백 24px, 사이 12px, 첫 줄 위 16px를 둔다.
+- `fade`면 아래에 더 있는 동안 끝 32px이 흐려지고(`scroll-fade-bottom`), 끝에 가까워지면 흐림도 줄어든다. 편집기가 쓴다.
+- 글과 함께 스크롤되고 잘리는 층(`scroll-area-layer`)이 안에 있다. 글의 한 자리에 붙는 [Anchored](#anchored)가 여기에 선다.
 
 ### Select
 
@@ -272,7 +275,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 흰 판 아래 틀 위에 서는 40px 상태 줄이다. 스토리: `page-shell.stories.tsx`.
 
 - 왼쪽에 `start`(쪽 정보), 오른쪽에 `plugins`(플러그인 상태), 1×16px `line` 세로 구분선, `assistant`(MontiLauncher)가 선다. 글자는 흐린 `label` 단계이고 숫자는 `tabular-nums`다.
-- `Pager`는 `‹ 1 / 6 ›`(32px 투명 아이콘 버튼)과 쪽당 개수 메뉴(`25개씩 ∨`)다. 한 쪽뿐이면 쪽 이동은 숨는다.
+- `Pager`는 `‹ 1 / 6 ›`(32px 투명 아이콘 버튼)과 쪽당 개수 메뉴(`25개씩 ∨`)다. 한 쪽뿐이거나 결과가 없어도 `‹ 1 / 1 ›`이 꺼진 채 선다.
 
 #### EditorTopbar
 
@@ -360,7 +363,8 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 - `anchor`는 요소이거나, 지금 자리를 재어 돌려주는 `spot`(고른 글자 · 첫 줄 · 표의 한 열)이다. `null`이면 아무것도 띄우지 않는다.
 - `place`는 여섯 가지다. `block-left`는 블록 왼쪽 4px, 첫 줄 높이의 가운데(블록 손잡이), `selection-above`는 고른 글자 위 8px(서식 막대), `below-start`는 글자 아래 6px(슬래시 메뉴 · 링크 카드), `table-above` · `table-left`는 표 바깥 4px(표 손잡이), `over-box`는 상자 위에 같은 크기로 겹친 자리(놓을 자리 선 · 표의 `+` 띠 · 열 너비)다.
-- `selection-above`와 `below-start`는 자리가 모자라면 반대쪽으로 넘어가고, `within`을 주면 그 글 칸의 양옆을 벗어나지 않는다. 나머지는 시킨 자리에 그대로 서고, 스크롤 칸 밖으로 나가면 숨는다.
+- `selection-above`와 `below-start`는 자리가 모자라면 반대쪽으로 넘어가고, `within`을 주면 그 글 칸의 양옆을 벗어나지 않는다. 이 둘은 WorkspaceShell의 층에 선다.
+- 나머지는 시킨 자리에 그대로 선다. ScrollArea 안에서 쓰며, 글과 함께 스크롤되고 끝에서 글자처럼 잘리고 함께 흐려진다.
 
 #### FloatingBar · FloatingBarButton · FloatingBarSeparator
 

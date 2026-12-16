@@ -1,5 +1,6 @@
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useState } from "react";
 import { ScrollArea } from "../components/ui/scroll-area.tsx";
+import { OverlayHostProvider } from "../lib/overlay-host.tsx";
 import { cn, focusRing } from "../lib/utils.ts";
 
 export interface WorkspaceShellProps {
@@ -12,17 +13,23 @@ export interface WorkspaceShellProps {
 /**
  * 어드민 최상위 틀: 회색 틀(frame) 바탕 위에 [주 작업 영역]이 서고,
  * 열려 있을 때 오른쪽 아래에 Monti AI 플로팅 채팅 창이 뜬다.
+ * 안에서 쓰는 z-index를 스스로 가둔다(`isolate`). 그래야 `body`에 붙는 메뉴와 그 투명 막이 늘 화면 위에 선다.
  */
 export function WorkspaceShell({ children, aiPanel }: WorkspaceShellProps) {
+	const [overlays, setOverlays] = useState<HTMLElement | null>(null);
 	return (
 		<div
 			data-slot="workspace-shell"
 			data-monti-surface="frame"
-			className="relative flex h-dvh min-h-0 overflow-hidden bg-frame font-sans text-ink"
+			className="relative isolate flex h-dvh min-h-0 overflow-hidden bg-frame font-sans text-ink"
 		>
-			<div data-slot="workspace-main" className="flex min-w-0 flex-1 flex-col overflow-hidden">
-				{children}
-			</div>
+			<OverlayHostProvider workspaceLayer={overlays}>
+				<div data-slot="workspace-main" className="flex min-w-0 flex-1 flex-col overflow-hidden">
+					{children}
+				</div>
+			</OverlayHostProvider>
+			{/* 편집기의 서식 막대 · 슬래시 메뉴 · 링크 카드가 서는 층. 화면 위, Monti 창 아래다. */}
+			<div ref={setOverlays} data-slot="workspace-overlays" className="pointer-events-none absolute inset-0 z-20" />
 			{aiPanel ? (
 				<div
 					data-slot="workspace-ai"
@@ -73,7 +80,7 @@ export function PageShell({
 	sidePanel,
 }: PageShellProps) {
 	return (
-		<div data-slot="page-shell" data-width={width} className="flex h-full min-h-0 flex-1">
+		<div data-slot="page-shell" data-width={width} className="isolate flex h-full min-h-0 flex-1">
 			{sidebar}
 			<div
 				className={cn(

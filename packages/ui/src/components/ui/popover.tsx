@@ -1,6 +1,7 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
-import { useSheetOverlay } from "../../lib/sheet-overlay.tsx";
+import { useOverlayHost } from "../../lib/overlay-host.tsx";
+import { POPUP_POSITIONER } from "../../lib/popup.ts";
 import { cn, focusRing } from "../../lib/utils.ts";
 
 // shadcn/ui(base-nova) popover(PopoverTrigger · PopoverContent · PopoverTitle)를 한 부품으로 묶었다.
@@ -54,21 +55,21 @@ export function Popover({
 	onOpenChange,
 	...props
 }: PopoverProps) {
-	const sheet = useSheetOverlay();
+	const host = useOverlayHost();
 	return (
 		<PopoverPrimitive.Root
 			data-slot="popover"
 			{...props}
-			{...(sheet ? { open: true, modal: false } : null)}
+			{...(host.open ? { open: true, modal: false } : null)}
 			onOpenChange={(open) => onOpenChange?.(open)}
 		>
 			<PopoverPrimitive.Trigger data-slot="popover-trigger" render={trigger} />
-			<PopoverPrimitive.Portal container={sheet?.container}>
-				<PopoverPrimitive.Positioner align={align} sideOffset={6} className="isolate z-50">
+			<PopoverPrimitive.Portal container={host.container}>
+				<PopoverPrimitive.Positioner {...POPUP_POSITIONER} align={align} sideOffset={6} className="isolate">
 					<PopoverPrimitive.Popup
 						data-slot="popover-content"
 						data-monti-surface="popover"
-						className={`${POPUP[size]} data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 z-50 flex max-h-[min(24rem,var(--available-height))] origin-(--transform-origin) flex-col overflow-y-auto bg-popover font-sans text-ink text-type-body shadow-float outline-hidden duration-100 ease-out data-closed:animate-out data-open:animate-in motion-reduce:animate-none`}
+						className={`${POPUP[size]} data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 flex max-h-[min(24rem,var(--available-height))] origin-(--transform-origin) flex-col overflow-y-auto bg-popover font-sans text-ink text-type-body shadow-float outline-hidden duration-100 ease-out data-closed:animate-out data-open:animate-in motion-reduce:animate-none`}
 					>
 						{title ? (
 							<PopoverPrimitive.Title data-slot="popover-title" className="font-semibold text-type-body">

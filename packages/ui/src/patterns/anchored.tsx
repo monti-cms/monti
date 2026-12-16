@@ -1,6 +1,7 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { type ReactNode, useEffect, useInsertionEffect, useMemo, useRef, useState } from "react";
-import { useSheetOverlay } from "../lib/sheet-overlay.tsx";
+import { OverlayHostProvider, useOverlayHost } from "../lib/overlay-host.tsx";
+import { POPUP_POSITIONER } from "../lib/popup.ts";
 
 // 편집기가 글 위나 여백에 무언가를 띄우는 단 하나의 길. 재기 · 따라가기 · 끝에 닿을 때의 처리는 Base UI Positioner가 한다.
 
@@ -40,11 +41,11 @@ type PositionerProps = PopoverPrimitive.Positioner.Props;
 /** 가장자리에 선 것과 그 가장자리의 사이(px). */
 const EDGE_GAP = 4;
 /** 떠 있는 판이 창 끝에서 떨어지는 거리(px). */
-const WINDOW_PADDING = 8;
+const WINDOW_PADDING = POPUP_POSITIONER.collisionPadding;
 /** 읽기 본문 한 줄의 높이(px). 이보다 훨씬 높은 상자는 여러 줄로 보고 첫 줄에 맞춘다. */
 const PROSE_LINE = 28;
 
-/** `exact`는 시킨 자리에 그대로 선다: 뒤집혀 글을 덮지 않고, 스크롤 칸 밖으로 나가면 숨는다. */
+/** `exact`는 시킨 자리에 그대로 선다: 뒤집혀 글을 덮지 않고, ScrollArea 안에서 글과 함께 스크롤되고 잘린다. */
 const EXACT: PositionerProps["collisionAvoidance"] = { side: "none", align: "none" };
 const STAYS: PositionerProps["collisionAvoidance"] = { side: "flip", align: "shift", fallbackAxisSide: "none" };
 
@@ -64,14 +65,6 @@ const PLACES: Record<
 	"table-left": { side: "left", align: "center", sideOffset: EDGE_GAP, exact: true },
 	"over-box": { side: "bottom", align: "start", sideOffset: coverAnchor, exact: true },
 };
-
-/** 감싼 요소 중 세로로 스크롤되는 가장 가까운 칸. */
-function scrollerOf(from: Element | undefined): HTMLElement | null {
-	for (let at = from?.parentElement; at; at = at.parentElement) {
-		if (/(auto|scroll)/.test(getComputedStyle(at).overflowY)) return at;
-	}
-	return null;
-}
 
 /**
  * 글 칸(`within`)의 왼쪽 끝과 너비. 옆 패널이 열려 글 칸이 크기는 그대로 자리만 옮길 수 있어, 감싼 요소들도 함께 지켜본다.
@@ -101,54 +94,6 @@ function useColumn(within: Element | null | undefined) {
 		};
 	}, [within]);
 	return column;
-}
-
-/** 스크롤 칸 밖으로 나간 만큼. 가장자리에 선 것은 조금이라도 나가면 숨기고, 겹쳐 놓은 것은 보이는 만큼만 남기고 자른다. */
-function useClipping(exact: boolean, cover: boolean, context: Element | undefined, revision: number) {
-	const box = useRef<HTMLDivElement | null>(null);
-	const [clipped, setClipped] = useState(false);
-	const [clipPath, setClipPath] = useState<string>();
-	useEffect(() => {
-		void revision;
-		const scroller = exact ? scrollerOf(context) : null;
-		if (!scroller) {
-			setClipped(false);
-			setClipPath(undefined);
-			return;
-		}
-		let frame = 0;
-		const check = () => {
-			const mine = box.current?.getBoundingClientRect();
-			if (!mine) return;
-			const room = scroller.getBoundingClientRect();
-			const above = Math.max(0, Math.round(room.top - mine.top));
-			const below = Math.max(0, Math.round(mine.bottom - room.bottom));
-			const gone = above >= mine.height || below >= mine.height;
-			setClipped(mine.height > 0 && (cover ? gone : above > 0 || below > 0));
-			// 잘리지 않는 쪽은 초점 고리와 넓힌 누름 영역이 들어가게 8px 남긴다.
-			setClipPath(cover && (above || below) ? `inset(${above || -8}px -8px ${below || -8}px -8px)` : undefined);
-		};
-		// Positioner는 스크롤을 한 프레임 늦게 따라가므로 그 뒤에 잰다.
-		const soon = () => {
-			cancelAnimationFrame(frame);
-			frame = requestAnimationFrame(() => {
-				frame = requestAnimationFrame(check);
-			});
-		};
-		soon();
-		const watch = new ResizeObserver(soon);
-		watch.observe(scroller);
-		if (box.current) watch.observe(box.current);
-		scroller.addEventListener("scroll", soon, { passive: true });
-		window.addEventListener("resize", soon);
-		return () => {
-			cancelAnimationFrame(frame);
-			watch.disconnect();
-			scroller.removeEventListener("scroll", soon);
-			window.removeEventListener("resize", soon);
-		};
-	}, [exact, cover, context, revision]);
-	return { box, clipped, clipPath };
 }
 
 /** 같은 상자를 재는 동안은 같은 객체라, 글자를 칠 때마다 따라가기를 새로 시작하지 않는다. 형제 순서가 바뀌면 바로 다시 잰다. */
@@ -191,7 +136,7 @@ function useTarget(anchor: Anchor | null) {
 			getBoundingClientRect: () => context.getBoundingClientRect(),
 		};
 	}, [key, context, revision]);
-	return { target: virtual, context, revision };
+	return virtual;
 }
 
 export interface AnchoredProps {
@@ -206,15 +151,18 @@ export interface AnchoredProps {
 /**
  * 편집기의 떠 있는 것들이 서는 자리. 스스로 판을 그리지 않고 초점도 옮기지 않는다. 판과 닫는 때는 담긴 부품과 편집기가 정한다.
  * `over-box`의 빈 곳은 누름을 아래 글로 흘려보내고, 담긴 버튼만 눌린다.
+ * 글의 한 자리에 붙는 것(손잡이 · 표 도구 · 겹친 것)은 ScrollArea 안에서 쓴다. 밖에서는 잘리지 않고 창 위에 선다.
  */
 export function Anchored({ anchor, place, within, children }: AnchoredProps) {
-	const sheet = useSheetOverlay();
+	const host = useOverlayHost();
 	const column = useColumn(within);
 	const { exact, ...where } = PLACES[place];
 	const cover = place === "over-box";
-	const { target, context, revision } = useTarget(anchor);
-	const { box, clipped, clipPath } = useClipping(exact, cover, context, revision);
+	const target = useTarget(anchor);
 	if (!target) return null;
+	// 층이 아직 `null`이면 Portal이 기다린다. 층이 없는 곳(`undefined`)에서만 다른 자리로 간다.
+	const layer = exact ? host.scrollLayer : host.workspaceLayer;
+	const scrolls = exact && layer !== undefined;
 	return (
 		<PopoverPrimitive.Root
 			open
@@ -225,11 +173,11 @@ export function Anchored({ anchor, place, within, children }: AnchoredProps) {
 				details.allowPropagation();
 			}}
 		>
-			<PopoverPrimitive.Portal container={sheet?.container}>
+			<PopoverPrimitive.Portal container={layer === undefined ? host.container : layer}>
 				<PopoverPrimitive.Positioner
 					data-slot="anchored"
 					data-place={place}
-					data-clipped={clipped || undefined}
+					positionMethod={scrolls ? "absolute" : "fixed"}
 					anchor={target}
 					{...where}
 					collisionBoundary={column}
@@ -237,15 +185,15 @@ export function Anchored({ anchor, place, within, children }: AnchoredProps) {
 						column ? { top: WINDOW_PADDING, bottom: WINDOW_PADDING, left: 0, right: 0 } : WINDOW_PADDING
 					}
 					collisionAvoidance={exact ? EXACT : STAYS}
-					className={`isolate z-20 data-anchor-hidden:invisible data-clipped:invisible ${cover ? "pointer-events-none" : ""}`}
-					style={clipPath ? { clipPath } : undefined}
+					// Base UI는 처음 잴 때까지 `fixed`로 둔다. 그러면 첫 자리를 층이 아니라 창에서부터 재어 한 프레임 어긋나므로 처음부터 `absolute`로 세운다.
+					className={`isolate ${scrolls ? "absolute!" : ""} ${cover ? "pointer-events-none" : "pointer-events-auto"} ${exact ? "" : "data-anchor-hidden:invisible"}`}
 				>
 					<div
-						ref={box}
 						data-slot="anchored-box"
 						className={`flex items-center ${cover ? "h-(--anchor-height) w-(--anchor-width)" : ""}`}
 					>
-						{children}
+						{/* 안에서 여는 메뉴 · 팝오버까지 층에 갇혀 잘리지 않게 `body`로 돌려보낸다. */}
+						<OverlayHostProvider container={host.container ?? document.body}>{children}</OverlayHostProvider>
 					</div>
 				</PopoverPrimitive.Positioner>
 			</PopoverPrimitive.Portal>

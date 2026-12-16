@@ -1,7 +1,8 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { CheckIcon, ChevronDownIcon, PlusIcon, XIcon } from "lucide-react";
 import { type ReactNode, type SyntheticEvent, useRef, useState } from "react";
-import { useSheetOverlay } from "../../lib/sheet-overlay.tsx";
+import { useOverlayHost } from "../../lib/overlay-host.tsx";
+import { POPUP_POSITIONER } from "../../lib/popup.ts";
 import { cn, fieldGroupFocus, fieldGroupInvalid, focusRing } from "../../lib/utils.ts";
 import type { FieldSize } from "./input.tsx";
 import { DiffRemoved } from "./proposal.tsx";
@@ -95,20 +96,30 @@ export function MultiSelect({
 	const syncQuery = (event: SyntheticEvent<HTMLInputElement>) => setQuery(event.currentTarget.value);
 
 	// 칩(20px)과 칸 가장자리의 여백을 네 쪽 같게 두고(1px 투명 테두리 + 안쪽 여백: 보통 6 · 작은 4px), 칩 모서리 = 칸 모서리 − 그 여백으로 깎아
-	// 두 곡선이 한 중심을 갖게 한다. 칩끼리 사이도 같은 여백이다. 칩이 한 줄이면 칸 높이는 다른 칸과 같은 32 · 28px다.
+	// 두 곡선이 한 중심을 갖게 한다. 칩끼리 사이도 같은 여백이고, 가로 사이는 칩이 제 뒤에 갖는다(빈 입력칸 앞에 사이가 붙지 않는다). 칩이 한 줄이면 칸 높이는 다른 칸과 같은 32 · 28px다.
 	const sizing =
 		size === "sm"
-			? { box: "min-h-7 rounded-control gap-1 p-0.75 text-type-label", chips: "gap-1" }
-			: { box: "min-h-8 rounded-control gap-1.5 p-1.25 text-type-menu", chips: "gap-1.5" };
+			? {
+					box: "min-h-7 rounded-control p-0.75 text-type-label",
+					chips: "gap-y-1",
+					chip: "me-1 max-w-[calc(100%-0.25rem)]",
+				}
+			: {
+					box: "min-h-8 rounded-control p-1.25 text-type-menu",
+					chips: "gap-y-1.5",
+					chip: "me-1.5 max-w-[calc(100%-0.375rem)]",
+				};
 	const chipCorner = size === "sm" ? "rounded-inside-1" : "rounded-inside-1.5";
 
+	// 고른 값이 있고 찾는 글이 없으면 입력칸은 폭 없는 커서 자리다. 칩이 줄을 꽉 채워도 빈 줄이 생기지 않고, 첫 글자를 치면 늘어난다.
+	const resting = value.length > 0 && query === "";
 	const inputPlaceholder =
 		value.length === 0 ? (typeof placeholder === "string" ? placeholder : searchPlaceholder) : undefined;
 
 	// 칩의 차례는 `value`의 차례를 따른다(칩 지우기가 차례로 값을 찾는다). 빼자고 한 칩은 더하자고 한 첫 칩 앞에 끼운다.
 	const firstAdded = value.findIndex((id) => added.includes(id));
 	const removedAt = firstAdded === -1 ? value.length : firstAdded;
-	const chipBox = `inline-flex min-h-5 max-w-full items-center px-label-2 text-type-label ${chipCorner}`;
+	const chipBox = `inline-flex min-h-5 items-center px-label-2 text-type-label ${sizing.chip} ${chipCorner}`;
 	const removedChips = removed.map((id) => (
 		<span key={`removed-${id}`} data-slot="combobox-chip-removed" className={`${chipBox} bg-block/50`}>
 			<span className="min-w-0 truncate">
@@ -117,10 +128,10 @@ export function MultiSelect({
 		</span>
 	));
 
-	const sheet = useSheetOverlay();
+	const host = useOverlayHost();
 	return (
 		<ComboboxPrimitive.Root
-			open={sheet?.open}
+			open={host.open}
 			multiple
 			items={itemValues}
 			filter={null}
@@ -192,30 +203,37 @@ export function MultiSelect({
 					})}
 					{removedAt === value.length ? removedChips : null}
 					{/* 글이 시작하는 자리(바깥 3 + 안쪽 4px)는 빈 칸일 때 다른 입력칸의 글과 나란하다. */}
-					<ComboboxPrimitive.Input
-						ref={inputRef}
-						data-slot="combobox-chip-input"
-						aria-label={ariaLabel}
-						aria-invalid={invalid || undefined}
-						placeholder={inputPlaceholder}
-						onChange={syncQuery}
-						onCompositionStart={() => {
-							composingRef.current = true;
-						}}
-						onCompositionUpdate={syncQuery}
-						onCompositionEnd={(event) => {
-							composingRef.current = false;
-							syncQuery(event);
-						}}
-						onKeyDown={(event) => {
-							if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-							if (event.key === "Enter" && visibleOptions.length === 0 && canCreate) {
-								event.preventDefault();
-								handleCreate();
-							}
-						}}
-						className="-my-0.5 ms-0.75 h-6 min-w-12 flex-1 border-0 bg-transparent px-1 py-0 font-sans text-ink text-type-menu outline-none placeholder:text-ink-soft disabled:cursor-not-allowed aria-invalid:text-danger"
-					/>
+					<span data-slot="combobox-chip-input-slot" className={resting ? "relative h-5 w-0" : "flex min-w-12 flex-1"}>
+						<ComboboxPrimitive.Input
+							ref={inputRef}
+							data-slot="combobox-chip-input"
+							aria-label={ariaLabel}
+							aria-invalid={invalid || undefined}
+							placeholder={inputPlaceholder}
+							onChange={syncQuery}
+							onCompositionStart={() => {
+								composingRef.current = true;
+							}}
+							onCompositionUpdate={syncQuery}
+							onCompositionEnd={(event) => {
+								composingRef.current = false;
+								syncQuery(event);
+							}}
+							onKeyDown={(event) => {
+								if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+								if (event.key === "Enter" && visibleOptions.length === 0 && canCreate) {
+									event.preventDefault();
+									handleCreate();
+								}
+							}}
+							className={cn(
+								"border-0 bg-transparent font-sans text-ink text-type-menu outline-none placeholder:text-ink-soft disabled:cursor-not-allowed aria-invalid:text-danger",
+								resting
+									? "pointer-events-none absolute inset-y-0 start-0 w-0.5 p-0"
+									: "-my-0.5 ms-0.75 h-6 min-w-0 flex-1 px-1 py-0",
+							)}
+						/>
+					</span>
 				</div>
 				<ComboboxPrimitive.Trigger
 					data-slot="combobox-trigger"
@@ -227,13 +245,19 @@ export function MultiSelect({
 				</ComboboxPrimitive.Trigger>
 			</ComboboxPrimitive.Chips>
 
-			<ComboboxPrimitive.Portal container={sheet?.container}>
-				<ComboboxPrimitive.Positioner anchor={anchorRef} align="start" sideOffset={6} className="isolate z-50">
+			<ComboboxPrimitive.Portal container={host.container}>
+				<ComboboxPrimitive.Positioner
+					{...POPUP_POSITIONER}
+					anchor={anchorRef}
+					align="start"
+					sideOffset={6}
+					className="isolate"
+				>
 					<ComboboxPrimitive.Popup
 						data-slot="combobox-content"
 						data-monti-surface="popover"
 						className={cn(
-							"relative isolate z-50 flex max-h-[min(18rem,var(--available-height))] w-(--anchor-width) min-w-45 origin-(--transform-origin) flex-col overflow-hidden rounded-around-1.5 bg-popover p-1.5 font-sans text-ink text-type-menu shadow-float outline-none",
+							"relative isolate flex max-h-[min(18rem,var(--available-height))] w-(--anchor-width) min-w-45 origin-(--transform-origin) flex-col overflow-hidden rounded-around-1.5 bg-popover p-1.5 font-sans text-ink text-type-menu shadow-float outline-none",
 							popupAnimation,
 						)}
 					>

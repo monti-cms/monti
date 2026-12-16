@@ -2,7 +2,7 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { ArrowUp, ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, type RefObject, useId, useState } from "react";
 import { Button, DiffRemoved, Icon, MontiEyes, ThinkingIndicator } from "../foundation.ts";
-import { useSheetOverlay } from "../lib/sheet-overlay.tsx";
+import { useOverlayHost } from "../lib/overlay-host.tsx";
 import { fieldGroupFocus, firstClick, focusRing } from "../lib/utils.ts";
 import { ChatItem, ChatThread } from "./chat-thread.tsx";
 
@@ -99,7 +99,7 @@ export function SuggestionCard({
 	onFollowUp,
 	children,
 }: SuggestionCardProps) {
-	const sheet = useSheetOverlay();
+	const host = useOverlayHost();
 	const [draft, setDraft] = useState("");
 	const send = () => {
 		if (draft.trim() === "" || busy) return;
@@ -107,16 +107,17 @@ export function SuggestionCard({
 		setDraft("");
 	};
 	return (
-		<PopoverPrimitive.Root open={sheet?.open ?? open} onOpenChange={(next) => onOpenChange(next)}>
-			<PopoverPrimitive.Portal container={sheet?.container}>
+		<PopoverPrimitive.Root open={host.open ?? open} onOpenChange={(next) => onOpenChange(next)}>
+			<PopoverPrimitive.Portal container={host.container}>
 				<PopoverPrimitive.Positioner
 					anchor={anchor}
 					side={side}
 					align="start"
 					// 왼쪽은 패널의 안쪽 여백(20px)을 건너 패널 밖 12px에 선다.
 					sideOffset={side === "left" ? 32 : 10}
+					positionMethod="fixed"
 					collisionPadding={16}
-					className="isolate z-40"
+					className="isolate"
 				>
 					<PopoverPrimitive.Popup
 						data-slot="suggestion-card"

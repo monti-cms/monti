@@ -2,7 +2,7 @@
 
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { Icon, Menu, MenuItem, MenuSeparator } from "../foundation.ts";
+import { Icon, Menu, MenuItem, MenuSeparator, ScrollArea } from "../foundation.ts";
 import { Anchored } from "../patterns/anchored.tsx";
 import { TableAddStrip, TableColumnResize, TableGrip } from "../patterns/table-grips.tsx";
 import { newId, Paper } from "./editor-demo.tsx";
@@ -78,88 +78,92 @@ export function TableDemo() {
 	};
 	return (
 		<Paper label="칸을 누르면 그 열과 행에 손잡이가 서고, 열 사이 선을 끌면 너비가 바뀌어요">
-			<div data-testid="scroller" className="h-72 overflow-y-auto px-5 pt-5">
-				<table ref={setTable} className="w-full table-fixed border-collapse text-type-body">
-					<colgroup>
-						{columns.map((column) => (
-							<col key={column} style={{ width: percent(column) }} />
-						))}
-					</colgroup>
-					<tbody>
-						{rows.map((row, r) => (
-							<tr key={row.id}>
-								{columns.map((column, c) => (
-									<td
-										key={column}
-										onPointerDown={() => setCell({ row: r, column: c })}
-										className={`h-10 border border-line px-3 ${r === 0 ? "bg-fill font-semibold" : ""} ${r === cell.row && c === cell.column ? "outline-2 outline-primary -outline-offset-2" : ""}`}
-									>
-										{row.cells[column]}
-									</td>
+			<div className="flex h-72 flex-col">
+				<ScrollArea>
+					<div className="px-5 pt-5">
+						<table ref={setTable} className="w-full table-fixed border-collapse text-type-body">
+							<colgroup>
+								{columns.map((column) => (
+									<col key={column} style={{ width: percent(column) }} />
 								))}
-							</tr>
-						))}
-					</tbody>
-				</table>
-				<div className="h-72 pt-10 text-ink-soft text-type-control">
-					아래로 스크롤하면 손잡이가 종이 밖으로 새지 않아요.
-				</div>
+							</colgroup>
+							<tbody>
+								{rows.map((row, r) => (
+									<tr key={row.id}>
+										{columns.map((column, c) => (
+											<td
+												key={column}
+												onPointerDown={() => setCell({ row: r, column: c })}
+												className={`h-10 border border-line px-3 ${r === 0 ? "bg-fill font-semibold" : ""} ${r === cell.row && c === cell.column ? "outline-2 outline-primary -outline-offset-2" : ""}`}
+											>
+												{row.cells[column]}
+											</td>
+										))}
+									</tr>
+								))}
+							</tbody>
+						</table>
+						<div className="h-72 pt-10 text-ink-soft text-type-control">
+							아래로 스크롤하면 손잡이가 종이 밖으로 새지 않아요.
+						</div>
+					</div>
+					<Anchored anchor={table?.rows[0]?.cells[cell.column] ?? null} place="table-above">
+						<TableGrip
+							along="column"
+							label={`${cell.column + 1}열 메뉴`}
+							trigger={(grip) => (
+								<Menu trigger={grip} align="center">
+									<MenuItem onClick={() => addColumn(cell.column)}>
+										<Icon icon={ArrowLeft} />
+										왼쪽에 열 추가
+									</MenuItem>
+									<MenuItem onClick={() => addColumn(cell.column + 1)}>
+										<Icon icon={ArrowRight} />
+										오른쪽에 열 추가
+									</MenuItem>
+									<MenuSeparator />
+									<MenuItem danger disabled={columns.length === 1} onClick={removeColumn}>
+										<Icon icon={Trash2} />열 지우기
+									</MenuItem>
+								</Menu>
+							)}
+						/>
+					</Anchored>
+					<Anchored anchor={table?.rows[cell.row]?.cells[0] ?? null} place="table-left">
+						<TableGrip
+							along="row"
+							label={`${cell.row + 1}행 메뉴`}
+							trigger={(grip) => (
+								<Menu trigger={grip}>
+									<MenuItem onClick={() => addRow(cell.row)}>
+										<Icon icon={ArrowUp} />
+										위에 행 추가
+									</MenuItem>
+									<MenuItem onClick={() => addRow(cell.row + 1)}>
+										<Icon icon={ArrowDown} />
+										아래에 행 추가
+									</MenuItem>
+									<MenuSeparator />
+									<MenuItem danger disabled={rows.length === 1} onClick={removeRow}>
+										<Icon icon={Trash2} />행 지우기
+									</MenuItem>
+								</Menu>
+							)}
+						/>
+					</Anchored>
+					{borders.map(({ column, end, ...size }, index) => (
+						<Anchored key={column} anchor={table && { spot: border(end), context: table }} place="over-box">
+							<TableColumnResize label={`${index + 1}열 너비`} {...size} />
+						</Anchored>
+					))}
+					<Anchored anchor={table && { spot: edge("column"), context: table }} place="over-box">
+						<TableAddStrip along="column" label="열 추가" onClick={() => addColumn(columns.length)} />
+					</Anchored>
+					<Anchored anchor={table && { spot: edge("row"), context: table }} place="over-box">
+						<TableAddStrip along="row" label="행 추가" onClick={() => addRow(rows.length)} />
+					</Anchored>
+				</ScrollArea>
 			</div>
-			<Anchored anchor={table?.rows[0]?.cells[cell.column] ?? null} place="table-above">
-				<TableGrip
-					along="column"
-					label={`${cell.column + 1}열 메뉴`}
-					trigger={(grip) => (
-						<Menu trigger={grip} align="center">
-							<MenuItem onClick={() => addColumn(cell.column)}>
-								<Icon icon={ArrowLeft} />
-								왼쪽에 열 추가
-							</MenuItem>
-							<MenuItem onClick={() => addColumn(cell.column + 1)}>
-								<Icon icon={ArrowRight} />
-								오른쪽에 열 추가
-							</MenuItem>
-							<MenuSeparator />
-							<MenuItem danger disabled={columns.length === 1} onClick={removeColumn}>
-								<Icon icon={Trash2} />열 지우기
-							</MenuItem>
-						</Menu>
-					)}
-				/>
-			</Anchored>
-			<Anchored anchor={table?.rows[cell.row]?.cells[0] ?? null} place="table-left">
-				<TableGrip
-					along="row"
-					label={`${cell.row + 1}행 메뉴`}
-					trigger={(grip) => (
-						<Menu trigger={grip}>
-							<MenuItem onClick={() => addRow(cell.row)}>
-								<Icon icon={ArrowUp} />
-								위에 행 추가
-							</MenuItem>
-							<MenuItem onClick={() => addRow(cell.row + 1)}>
-								<Icon icon={ArrowDown} />
-								아래에 행 추가
-							</MenuItem>
-							<MenuSeparator />
-							<MenuItem danger disabled={rows.length === 1} onClick={removeRow}>
-								<Icon icon={Trash2} />행 지우기
-							</MenuItem>
-						</Menu>
-					)}
-				/>
-			</Anchored>
-			{borders.map(({ column, end, ...size }, index) => (
-				<Anchored key={column} anchor={table && { spot: border(end), context: table }} place="over-box">
-					<TableColumnResize label={`${index + 1}열 너비`} {...size} />
-				</Anchored>
-			))}
-			<Anchored anchor={table && { spot: edge("column"), context: table }} place="over-box">
-				<TableAddStrip along="column" label="열 추가" onClick={() => addColumn(columns.length)} />
-			</Anchored>
-			<Anchored anchor={table && { spot: edge("row"), context: table }} place="over-box">
-				<TableAddStrip along="row" label="행 추가" onClick={() => addRow(rows.length)} />
-			</Anchored>
 		</Paper>
 	);
 }

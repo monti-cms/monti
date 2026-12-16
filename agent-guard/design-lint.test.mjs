@@ -243,6 +243,62 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 		assert.equal(problems.length, 6, problems.join("\n"));
 	});
 
+	it("흐림 · 그림자를 직접 만들면 admin · ui 어디서나 차단하고, 공용 유틸리티와 theme.css는 허용한다", () => {
+		const allowed =
+			"fade-bottom-8 scroll-fade-bottom scroll-fade-end shadow-float hover:shadow-float ring-2 ring-focus/40 transition-[border-color,box-shadow] slide-in-from-top-2 from-block";
+		const root = createFixture({
+			"packages/admin/src/pages/list/fade.tsx": `
+				const BOX = "bg-linear-to-t hover:bg-radial bg-conic-180 bg-gradient-to-b mask-linear-45 mask-b-from-50% dark:mask-[url(#a)]";
+				const SHADOW = "shadow-none group-hover:shadow-[0_0_1px_red] shadow-floating inset-shadow-sm drop-shadow-md text-shadow-lg";
+				export const Fade = () => <div className={BOX} data-ok="${allowed}" />;
+			`,
+			"packages/admin/src/pages/list/fade.css": `
+				.a { background: linear-gradient(red, blue); box-shadow: none; }
+				.b { mask-image: none; -webkit-mask: none; filter: drop-shadow(0 0 1px); transition: box-shadow 1s; }
+			`,
+			"packages/ui/src/patterns/fade.tsx": `export const F = () => <div className="${allowed}" style={{ boxShadow: "none", maskImage: "none" }} />;`,
+			"packages/ui/styles/theme.css": `.x { mask: linear-gradient(black, transparent); box-shadow: none; }`,
+		});
+		const names = checkDesignLint(root)
+			.map((p) => p.match(/(?:클래스|그라데이션|마스크|그림자) `([^`]+)`을 직접/)?.[1])
+			.filter(Boolean)
+			.sort();
+		assert.deepEqual(
+			names,
+			[
+				"bg-linear-to-t",
+				"bg-radial",
+				"bg-conic-180",
+				"bg-gradient-to-b",
+				"mask-linear-45",
+				"mask-b-from-50%",
+				"mask-[url(#a)]",
+				"shadow-none",
+				"shadow-[0_0_1px_red]",
+				"shadow-floating",
+				"inset-shadow-sm",
+				"drop-shadow-md",
+				"text-shadow-lg",
+				"linear-gradient(",
+				"box-shadow:",
+				"mask-image:",
+				"-webkit-mask:",
+				"drop-shadow(",
+				"boxShadow:",
+				"maskImage:",
+			].sort(),
+		);
+	});
+
+	it("Portal로 띄우는 ui 부품의 z-40 · z-50만 차단한다", () => {
+		const root = createFixture({
+			"packages/ui/src/components/ui/menu.tsx": `export const M = () => <MenuPrimitive.Portal><div className="isolate z-50 data-open:z-40 z-10" /></MenuPrimitive.Portal>;`,
+			"packages/ui/src/patterns/shell.tsx": `export const S = () => <div className="z-40" />;`,
+		});
+		const problems = checkDesignLint(root);
+		assert.deepEqual(problems.map((p) => p.match(/떠 있는 판에 `([^`]+)`/)?.[1]).sort(), ["z-40", "z-50"]);
+	});
+
 	it("테스트 · 스토리 · 픽스처 파일은 검사에서 제외한다", () => {
 		const root = createFixture({
 			"packages/admin/src/pages/list/list.stories.tsx": `export const S = () => <button className="bg-[#fff]" style={{ padding: 12 }} />;`,

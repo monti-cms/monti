@@ -215,6 +215,20 @@ Semantic으로 표현할 수 없는 소수의 예외만 둔다. 새 항목을 �
 |---|---|---|
 | `shadow-float` | `0 0 0 1px rgba(34,35,43,.08), 0 1px 2px rgba(34,35,43,.04), 0 8px 16px -4px rgba(34,35,43,.07), 0 24px 48px -12px rgba(34,35,43,.12)` | `0 0 0 1px rgba(255,255,255,.09), 0 1px 2px rgba(6,7,16,.3), 0 8px 16px -4px rgba(6,7,16,.4), 0 24px 48px -12px rgba(6,7,16,.55)` |
 
+떠 있는 면끼리는 z-index를 쓰지 않는다. 나중에 열린 것이 DOM 뒤에 와서 위에 서고, 화면 안의 z-index는 `WorkspaceShell` · `PageShell` · `ScrollArea`가 스스로 가둔다.
+
+---
+
+## 흐림
+
+내용이 더 있는 끝을 흐리게 지운다. 바탕색을 덮지 않고 마스크로 지우므로 어느 바탕에서도 맞고, 곡선은 하나(`edge-fade-ramp`)라 흐림이 시작하는 줄이 선으로 보이지 않는다.
+
+| 유틸리티 | 길이 | 쓰는 곳 |
+|---|---|---|
+| `scroll-fade-bottom` | 32px, 남은 거리가 줄면 0까지 | ScrollArea의 `fade`(편집기) |
+| `scroll-fade-end` | 48px, 끝까지 밀면 0 | 코드 블록의 오른쪽 끝 |
+| `fade-bottom-N` | N × 4px, 늘 흐림 | 글 시트의 미리보기(`fade-bottom-8`) |
+
 ---
 
 ## 아이콘

@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 // 모음 시트(Foundations · Components · Editor · AI)가 같이 쓰는 스토리 파일 목록과, 파일마다 시트에 그리는 방식.
 // 스토리 파일이 새로 생기면 저절로 실리고, 어느 시트에 실릴지는 스토리 제목의 첫 마디가 정한다.
-// Overview/Screens는 관리 화면을 이어 붙인 그림이라 싣지 않는다.
+// Overview/Screens는 관리 화면을 이어 붙인 그림이고, WorkspaceShell은 화면 전체의 쌓임을 시험하며 대화상자를 여는 장면이라 싣지 않는다.
 import type { SheetMode, StoryModule } from "./sheet-kit.tsx";
 
 export const ALL_STORY_MODULES = import.meta.glob<StoryModule>(
@@ -10,6 +10,7 @@ export const ALL_STORY_MODULES = import.meta.glob<StoryModule>(
 		"../primitives/*.stories.tsx",
 		"../patterns/*.stories.tsx",
 		"!../patterns/screens.stories.tsx",
+		"!../patterns/workspace-shell.stories.tsx",
 	],
 	{ eager: true },
 );

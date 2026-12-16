@@ -24,6 +24,9 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+/** 칸을 누른다. 쉬는 입력칸은 폭이 없어, 사람은 칸의 빈 곳을 누른다. */
+const pressBox = (combo: HTMLElement) => userEvent.click(combo.closest('[data-slot="combobox-chips"]') as HTMLElement);
+
 function MultiSelectDemo({
 	disabled = false,
 	size = "md",
@@ -98,8 +101,8 @@ export const Creatable: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const combo = canvas.getByRole("combobox", { name: "태그" });
-		await userEvent.click(combo);
-		await userEvent.type(combo, "신규{Enter}");
+		await pressBox(combo);
+		await userEvent.keyboard("신규{Enter}");
 		await expect(await canvas.findByText("신규")).toBeVisible();
 	},
 };
@@ -110,7 +113,8 @@ export const CreatableWhileComposing: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const combo = canvas.getByRole<HTMLInputElement>("combobox", { name: "태그" });
-		await userEvent.click(combo);
+		await pressBox(combo);
+		await expect(combo).toHaveFocus();
 		fireEvent.compositionStart(combo);
 		for (const value of ["사", "사람"]) {
 			fireEvent.input(combo, { target: { value }, inputType: "insertCompositionText", isComposing: true });
@@ -118,6 +122,9 @@ export const CreatableWhileComposing: Story = {
 		// 조합을 끝내기 전(글자에 밑줄이 남은 때)이다.
 		const create = await screen.findByRole("option", { name: '"사람" 새로 만들기' });
 		expect(screen.queryByRole("option", { name: "번역" })).toBeNull();
+		// 첫 글자에 칸이 늘어나도 같은 입력칸이라 초점과 조합이 끊기지 않는다.
+		expect([canvas.getByRole("combobox", { name: "태그" }), document.activeElement]).toEqual([combo, combo]);
+		expect(combo.getBoundingClientRect().width).toBeGreaterThan(40);
 
 		fireEvent.compositionEnd(combo);
 		await userEvent.click(create);
@@ -160,6 +167,73 @@ export const WrappedChips: Story = {
 			expect(Math.abs(middle(at) - middle(chips[0] as DOMRect))).toBeLessThanOrEqual(1);
 			expect(Math.max(...chips.map((rect) => rect.right))).toBeLessThanOrEqual(at.left);
 		}
+	},
+};
+
+const LONG = [
+	...MANY.slice(0, 4),
+	{ value: "long", label: "아주 긴 태그 이름이라서 한 줄을 모두 차지하고도 남아 잘리는 태그" },
+];
+
+export const NoBlankRow: Story = {
+	name: "회귀: 칩이 줄을 꽉 채워도 쉬는 입력칸 때문에 빈 줄이 생기지 않는다",
+	render: () => (
+		<div data-testid="frame" className="flex w-76 flex-col gap-4">
+			{(["md", "sm"] as const).flatMap((size) =>
+				[MANY.slice(0, 5), LONG].map((options) => (
+					<MultiSelect
+						key={`${size}-${options.at(-1)?.value}`}
+						size={size}
+						options={options}
+						value={options.map((option) => option.value)}
+						onValueChange={() => undefined}
+						aria-label={`${size} ${options.at(-1)?.value}`}
+					/>
+				)),
+			)}
+		</div>
+	),
+	play: async ({ canvas, canvasElement }) => {
+		const frame = canvas.getByTestId("frame");
+		const boxes = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="combobox-chips"]')];
+		const blank: string[] = [];
+		for (let width = 180; width <= 390; width += 0.5) {
+			frame.style.width = `${width}px`;
+			for (const box of boxes) {
+				const last = [...box.querySelectorAll('[data-slot="combobox-chip"]')].at(-1) as Element;
+				const slot = box.querySelector('[data-slot="combobox-chip-input-slot"]') as Element;
+				if (slot.getBoundingClientRect().top >= last.getBoundingClientRect().bottom) {
+					blank.push(`${box.dataset.size} ${width}`);
+				}
+			}
+		}
+		frame.style.width = "";
+		expect(blank).toEqual([]);
+	},
+};
+
+export const ChipKeyboard: Story = {
+	name: "회귀: 쉬는 입력칸에서도 화살표로 칩을 오가고 Backspace로 지운다",
+	render: () => <MultiSelectDemo />,
+	play: async ({ canvas }) => {
+		const combo = canvas.getByRole("combobox", { name: "태그" });
+		const chip = (name: string) => canvas.queryByText(name)?.closest('[data-slot="combobox-chip"]');
+		await userEvent.tab();
+		await expect(combo).toHaveFocus();
+		await userEvent.keyboard("{ArrowLeft}");
+		await expect(chip("번역")).toHaveFocus();
+		await userEvent.keyboard("{ArrowLeft}");
+		await expect(chip("리뷰")).toHaveFocus();
+		await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+		await expect(combo).toHaveFocus();
+		await userEvent.keyboard("{Backspace}");
+		await waitFor(() => expect(chip("번역")).toBeUndefined());
+		await expect(chip("리뷰")).toBeVisible();
+
+		// 글자를 지워 빈 칸이 되어도 초점이 남고, 그때의 Backspace는 칩을 건드리지 않는다.
+		await userEvent.keyboard("a{Backspace}");
+		await expect(combo).toHaveFocus();
+		await expect(chip("리뷰")).toBeVisible();
 	},
 };
 

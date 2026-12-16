@@ -4,7 +4,7 @@
 
 import { composeStories, type Meta } from "@storybook/react-vite";
 import { type ComponentType, type ReactNode, useState } from "react";
-import { SheetOverlay } from "../lib/sheet-overlay.tsx";
+import { OverlayHostProvider } from "../lib/overlay-host.tsx";
 
 export function SheetPage({ title, note, children }: { title: string; note: string; children: ReactNode }) {
 	return (
@@ -66,7 +66,11 @@ function OverlayBox({ label, height, children }: { label: string; height: string
 	return (
 		<Cell label={label}>
 			<div ref={setBox} data-overlay-box="" className={`relative rounded-block bg-frame p-4 contain-paint ${height}`}>
-				{box ? <SheetOverlay container={box}>{children}</SheetOverlay> : null}
+				{box ? (
+					<OverlayHostProvider open container={box}>
+						{children}
+					</OverlayHostProvider>
+				) : null}
 			</div>
 		</Cell>
 	);

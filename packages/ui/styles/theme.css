@@ -718,9 +718,41 @@
 	}
 }
 
+/* 흐림 곡선은 하나다: smoothstep(3t² − 2t³)을 8등분해, 흐림이 시작하는 줄이 선으로 보이지 않는다. 길이는 --edge-fade로 준다. */
+@utility edge-fade-ramp {
+	--edge-fade-ramp:
+		transparent 0, rgb(0 0 0 / 0.04) calc(var(--edge-fade) * 0.125), rgb(0 0 0 / 0.16) calc(var(--edge-fade) * 0.25),
+		rgb(0 0 0 / 0.32) calc(var(--edge-fade) * 0.375), rgb(0 0 0 / 0.5) calc(var(--edge-fade) * 0.5),
+		rgb(0 0 0 / 0.68) calc(var(--edge-fade) * 0.625), rgb(0 0 0 / 0.84) calc(var(--edge-fade) * 0.75),
+		rgb(0 0 0 / 0.96) calc(var(--edge-fade) * 0.875), black var(--edge-fade);
+}
+
+/* 늘 아래가 흐린 미리보기(`fade-bottom-8` = 32px). */
+@utility fade-bottom-* {
+	--edge-fade: calc(--value(number) * var(--spacing));
+	@apply edge-fade-ramp;
+	mask-image: linear-gradient(to top, var(--edge-fade-ramp));
+}
+
+/* 늘 끝(오른쪽)이 흐린 칸. 코드 줄 번호 칸(`fade-end-2` = 8px)처럼 글이 그 뒤로 지나가는 곳에 쓴다. */
+@utility fade-end-* {
+	--edge-fade: calc(--value(number) * var(--spacing));
+	@apply edge-fade-ramp;
+	mask-image: linear-gradient(to left, var(--edge-fade-ramp));
+}
+
+/* ScrollArea의 아래 끝 32px. 남은 거리(Base UI가 Viewport에 주는 변수)가 줄면 흐림도 0으로 준다. */
+@utility scroll-fade-bottom {
+	--edge-fade: min(calc(8 * var(--spacing)), var(--scroll-area-overflow-y-end, 0px));
+	@apply edge-fade-ramp;
+	mask-image: linear-gradient(to top, var(--edge-fade-ramp));
+}
+
 @utility scroll-fade-end {
+	--edge-fade: var(--scroll-fade);
+	@apply edge-fade-ramp;
 	mask:
-		linear-gradient(to right, black calc(100% - var(--scroll-fade)), transparent) padding-box add,
+		linear-gradient(to left, var(--edge-fade-ramp)) padding-box add,
 		linear-gradient(black, black) border-box exclude,
 		linear-gradient(black, black) padding-box;
 	animation: monti-scroll-fade linear both;

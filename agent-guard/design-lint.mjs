@@ -4,6 +4,7 @@
 // CSS 생 색상으로 토큰 체계를 우회할 수 있다. 이 가드는 AST와 CSS 스캔으로 그 우회를 막는다.
 // 지운 토큰 이름(옛 모서리 단계 · 회색 줄 · 그림자 · primary-soft · status-*-bg 등)은 admin과 ui 전체(스토리 · theme.css 포함)의
 // 글자를 그대로 훑어 되살아나지 못하게 한다.
+// 흐림 · 그림자 · 떠 있는 판의 z-index도 같은 곳을 훑어, 공용 유틸리티(`theme.css`)와 DOM 순서를 우회하지 못하게 한다.
 // 원본(Base) 토큰(`--monti-sand-96`, `--monti-navy-94`, `--monti-font-size-14` 등)은 `theme.css` 바깥에서 직접 쓰지 못하게 막는다.
 //
 //   checkDesignLint(root) → 위반 메시지 목록(빈 배열이면 통과).
@@ -65,9 +66,41 @@ const BASE_TOKEN =
 	/(?<![\w-])--monti-(?:font-(?:size|line|weight)|(?!(?:gray|rose|shadow|surface)-)[a-z]+)-\d+(?![\w-])/g;
 const BASE_TOKEN_EXEMPT = "packages/ui/styles/theme.css";
 
-// 구조 크기(`w-`, `max-w-`, `grid-cols-` 등)는 허용하고, 디자인 토큰 영역의 임의 값만 차단한다.
+// 흐림과 그림자: 곡선과 값은 `theme.css`에 하나씩만 둔다. [찾을 글자, 무엇, 대신 쓸 것].
+const FADES = "`fade-bottom-*` · `fade-end-*` · `scroll-fade-bottom` · `scroll-fade-end`";
+const ONE_SHADOW = "`shadow-float`(떠 있는 면만) 또는 그림자 없음";
+const CLASS_REST = "[^\\s\"'`]";
+const VISUAL_EFFECTS = [
+	[
+		new RegExp(
+			`(?<![\\w-])-?(?:bg-(?:linear|radial|conic|gradient)-${CLASS_REST}+|bg-(?:radial|conic)(?![\\w-])|mask-(?:linear|radial|conic|[trblxy])-${CLASS_REST}+|mask-\\[${CLASS_REST}*)`,
+			"g",
+		),
+		"그라데이션 · 마스크 클래스",
+		FADES,
+	],
+	// 지운 이름(`shadow-card` 등)은 REMOVED_TOKENS가 안내한다.
+	[
+		new RegExp(
+			`(?<![\\w-])(?:(?:inset|drop|text)-shadow-[\\w[(]${CLASS_REST}*|shadow-(?!(?:float|1|2|card|cta)(?![\\w-]))[\\w[(]${CLASS_REST}*)`,
+			"g",
+		),
+		"그림자 클래스",
+		ONE_SHADOW,
+	],
+	[/(?<![\w-])(?:repeating-)?(?:linear|radial|conic)-gradient\(/g, "그라데이션", FADES],
+	[/(?<![\w-])(?:-webkit-)?(?:mask|mask-image|maskImage)\s*:/g, "마스크", FADES],
+	[/(?<![\w-])(?:box-shadow\s*:|boxShadow\s*:|drop-shadow\()/g, "그림자", ONE_SHADOW],
+];
+
+// `body`에 붙는 판은 나중에 열린 것이 위에 선다. z-index를 주면 Base UI의 투명 막이 그 아래로 깔려 바깥 누름이 화면까지 간다.
+const PORTAL_FILE = /^packages\/ui\/src\//;
+const PORTAL_USE = /Primitive\.Portal\b/;
+const PORTAL_Z = /(?<![\w-])z-(?:40|50)(?![\w-])/g;
+
+// 구조 크기(`w-`, `max-w-`, `grid-cols-` 등)는 허용하고, 디자인 토큰 영역의 임의 값만 차단한다. 그림자는 VISUAL_EFFECTS가 본다.
 const BLOCKED_ARBITRARY_PREFIX =
-	/^-?(?:bg|text|border(?:-[trblxyse])?|ring(?:-offset)?|outline|fill|stroke|from|via|to|decoration|accent|caret|divide|placeholder|rounded(?:-[trblse]{1,2})?|shadow|z|leading|tracking|font|p[trblxyse]?|m[trblxyse]?|gap(?:-[xy])?|space-[xy])-\[(.+)\]$/;
+	/^-?(?:bg|text|border(?:-[trblxyse])?|ring(?:-offset)?|outline|fill|stroke|from|via|to|decoration|accent|caret|divide|placeholder|rounded(?:-[trblse]{1,2})?|z|leading|tracking|font|p[trblxyse]?|m[trblxyse]?|gap(?:-[xy])?|space-[xy])-\[(.+)\]$/;
 
 // 음수 마진(`-ms-2`, `-mx-1.5`, `-mt-1` 등)은 `overflow-hidden` 경계에서 잘림을 일으키므로 차단한다.
 const NEGATIVE_MARGIN = /^-m[trblxyse]?-(?!0(?:\.0+)?$)/;
@@ -393,12 +426,38 @@ function checkBaseTokens(root, problems) {
 	}
 }
 
-/** `packages/admin/src`의 정적 디자인 린트와 admin · ui의 지운 토큰 · 원본 토큰 검사를 실행해 위반 목록을 돌려준다. */
+/** `theme.css` 바깥의 admin · ui 파일에서 제멋대로 만든 흐림 · 그림자와, 떠 있는 판의 z-index를 차단한다. */
+function checkVisualEffects(root, problems) {
+	for (const dir of REMOVED_TOKEN_DIRS) {
+		for (const file of walkFiles(path.join(root, dir), (full) => REMOVED_TOKEN_FILE.test(full))) {
+			const relative = path.relative(root, file).split(path.sep).join("/");
+			if (relative === BASE_TOKEN_EXEMPT) continue;
+			const text = readFileSync(file, "utf8");
+			const floats = PORTAL_FILE.test(relative) && PORTAL_USE.test(text);
+			const lines = text.split("\n");
+			for (let i = 0; i < lines.length; i++) {
+				for (const [pattern, what, replacement] of VISUAL_EFFECTS) {
+					for (const match of lines[i].matchAll(pattern)) {
+						problems.push(`${relative}:${i + 1}: ${what} \`${match[0]}\`을 직접 쓰지 마세요. ${replacement}을 쓰세요.`);
+					}
+				}
+				for (const match of floats ? lines[i].matchAll(PORTAL_Z) : []) {
+					problems.push(
+						`${relative}:${i + 1}: 떠 있는 판에 \`${match[0]}\`을 주지 마세요. 나중에 열린 판이 DOM 뒤에 와서 위에 섭니다.`,
+					);
+				}
+			}
+		}
+	}
+}
+
+/** `packages/admin/src`의 정적 디자인 린트와 admin · ui의 지운 토큰 · 원본 토큰 · 흐림 · 그림자 검사를 실행해 위반 목록을 돌려준다. */
 export function checkDesignLint(root) {
 	const adminDir = path.join(root, ADMIN_SRC);
 	const problems = [];
 	checkRemovedTokens(root, problems);
 	checkBaseTokens(root, problems);
+	checkVisualEffects(root, problems);
 	if (!existsSync(adminDir)) return problems;
 
 	const tsFiles = walkFiles(adminDir, (full) => {

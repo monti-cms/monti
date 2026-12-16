@@ -202,7 +202,7 @@ const LINE: Record<CodeBlockLineVariant, string> = {
  * 차이 표시(`+` · `−`)도 번호와 함께 붙어 있다.
  */
 const NUMBER =
-	"in-data-numbered:before:sticky in-data-numbered:before:col-start-1 in-data-numbered:before:row-start-1 in-data-numbered:before:start-0 in-data-numbered:before:z-1 in-data-numbered:before:-me-3 in-data-numbered:before:min-w-12 in-data-numbered:before:select-none in-data-numbered:before:bg-inherit in-data-numbered:before:ps-3 in-data-numbered:before:pe-3 in-data-numbered:before:text-end in-data-numbered:before:text-ink-soft in-data-numbered:before:[mask-image:linear-gradient(to_right,black_calc(100%-8px),transparent)] in-data-numbered:before:content-[counter(line)] in-data-numbered:after:sticky in-data-numbered:after:z-2 in-data-numbered:after:col-start-1 in-data-numbered:after:row-start-1 in-data-numbered:after:justify-self-start";
+	"in-data-numbered:before:sticky in-data-numbered:before:col-start-1 in-data-numbered:before:row-start-1 in-data-numbered:before:start-0 in-data-numbered:before:z-1 in-data-numbered:before:-me-3 in-data-numbered:before:min-w-12 in-data-numbered:before:select-none in-data-numbered:before:bg-inherit in-data-numbered:before:ps-3 in-data-numbered:before:pe-3 in-data-numbered:before:text-end in-data-numbered:before:text-ink-soft in-data-numbered:before:fade-end-2 in-data-numbered:before:content-[counter(line)] in-data-numbered:after:sticky in-data-numbered:after:z-2 in-data-numbered:after:col-start-1 in-data-numbered:after:row-start-1 in-data-numbered:after:justify-self-start";
 
 export interface CodeBlockLineProps {
 	/** `added` · `removed`는 차이(diff)의 더한 줄 · 뺀 줄(앞에 `+` · `−`가 선다), `highlighted`는 눈여겨볼 줄. */

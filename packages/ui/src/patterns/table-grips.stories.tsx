@@ -72,6 +72,8 @@ export const TableGripsAndStrips: Story = {
 		const third = await screen.findByRole("button", { name: "3열 메뉴" });
 		await userEvent.click(third);
 		await waitFor(() => expect(screen.getByRole("menuitem", { name: "왼쪽에 열 추가" })).toBeVisible());
+		// 손잡이가 여는 메뉴는 스크롤 칸의 층이 아니라 화면에 서서 잘리지 않는다.
+		await expect(screen.getByRole("menu").closest('[data-slot="scroll-area"]')).toBeNull();
 		await userEvent.keyboard("{Escape}");
 		await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
 
@@ -84,11 +86,20 @@ export const TableGripsAndStrips: Story = {
 			expect(Math.abs(addColumn.getBoundingClientRect().height - table.getBoundingClientRect().height)).toBeLessThan(1),
 		);
 
-		// 스크롤 칸 밖으로 나간 손잡이는 숨는다.
-		const scroller = canvas.getByTestId("scroller");
+		// 손잡이와 띠는 스크롤 칸 안의 층에 서서, 스크롤하는 바로 그 순간에도 표에 붙어 있고 칸 밖에서는 눌리지 않는다.
+		const scroller = table.closest('[data-slot="scroll-area-viewport"]') as HTMLElement;
+		const layer = scroller.querySelector('[data-slot="scroll-area-layer"]');
+		for (const tool of [third, row, addColumn, addRow, border]) await expect(layer).toContainElement(tool);
+		const gap = () => table.getBoundingClientRect().top - third.getBoundingClientRect().top;
+		const resting = gap();
+		const hit = () => {
+			const { left, top, width, height } = third.getBoundingClientRect();
+			return third.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+		};
+		await expect(hit()).toBe(true);
 		scroller.scrollTop = 60;
-		await waitFor(() => expect(third).not.toBeVisible());
+		await expect([gap(), hit()]).toEqual([resting, false]);
 		scroller.scrollTop = 0;
-		await waitFor(() => expect(third).toBeVisible());
+		await expect([gap(), hit()]).toEqual([resting, true]);
 	},
 };

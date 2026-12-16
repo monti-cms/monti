@@ -1,5 +1,6 @@
 import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
+import { OverlayHostProvider } from "../../lib/overlay-host.tsx";
 import { cn } from "../../lib/utils.ts";
 
 export interface ScrollAreaProps {
@@ -9,44 +10,47 @@ export interface ScrollAreaProps {
 	horizontal?: boolean;
 	/** 뷰포트 안쪽 패딩·배치 프리셋(`"page"`는 PageShell 본문용). */
 	layout?: "default" | "page";
-	/** 아래에 더 있는 동안 끝 16px을 바탕색(`block`)으로 흐린다. 회색 면(표 머리 · 코드 머리)이 카드 밖 바탕과 이어져 보이지 않는다. */
+	/** 아래에 더 있는 동안 끝 32px을 흐린다(`scroll-fade-bottom`). 끝에 가까워지면 흐림도 줄어 마지막 줄은 또렷하다. */
 	fade?: boolean;
 }
 
 /**
  * Base UI ScrollArea 기반 커스텀 오버레이 스크롤 영역.
  * 네이티브 브라우저 스크롤바를 숨기고 카드 모서리 라운딩과 겹치지 않는 플로팅 둥근 스크롤바를 그린다.
+ * 글과 함께 스크롤되고 잘리는 층(`scroll-area-layer`)을 두어, 글의 한 자리를 가리키는 `Anchored`가 거기에 선다.
  */
 export function ScrollArea({ children, horizontal = false, layout = "default", fade = false }: ScrollAreaProps) {
+	const [layer, setLayer] = useState<HTMLElement | null>(null);
 	return (
 		<ScrollAreaPrimitive.Root
 			data-slot="scroll-area"
 			overflowEdgeThreshold={2}
-			className="group/scroll-area relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+			// 흐림 마스크가 고리까지 지우지 않게 Viewport의 초점 고리를 여기에 그린다.
+			className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-block ring-focus/40 ring-inset has-[>:focus-visible]:ring-2"
 		>
 			<ScrollAreaPrimitive.Viewport
 				data-slot="scroll-area-viewport"
 				className={cn(
-					"min-h-0 flex-1 overscroll-contain rounded-block outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-focus/40 focus-visible:ring-inset [&::-webkit-scrollbar]:hidden",
+					"min-h-0 flex-1 overscroll-contain outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
 					!horizontal && "overflow-x-hidden",
+					fade && "scroll-fade-bottom",
 				)}
 			>
 				<ScrollAreaPrimitive.Content
 					data-slot="scroll-area-content"
 					// Base UI 기본 인라인 `min-width: fit-content`가 긴 제목·경로의 말줄임을 깨고 가로 스크롤을 만들지 않게 막는다.
 					style={horizontal ? undefined : { minWidth: 0, width: "100%" }}
-					className={cn("flex min-h-full min-w-0 flex-col", layout === "page" && "relative gap-3 px-6 *:first:pt-4")}
+					className={cn("relative flex min-h-full min-w-0 flex-col", layout === "page" && "gap-3 px-6 *:first:pt-4")}
 				>
-					{children}
+					<OverlayHostProvider scrollLayer={layer}>{children}</OverlayHostProvider>
+					{/* `overflow-clip`이라 여기 선 것이 스크롤 길이를 늘리지 못한다. */}
+					<div
+						ref={setLayer}
+						data-slot="scroll-area-layer"
+						className="pointer-events-none absolute inset-0 z-20 overflow-clip"
+					/>
 				</ScrollAreaPrimitive.Content>
 			</ScrollAreaPrimitive.Viewport>
-			{fade ? (
-				<div
-					data-slot="scroll-area-fade"
-					aria-hidden="true"
-					className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-4 rounded-b-block bg-linear-to-t from-block to-transparent opacity-0 transition-opacity duration-150 ease-out group-data-overflow-y-end/scroll-area:opacity-100 motion-reduce:transition-none"
-				/>
-			) : null}
 			<ScrollAreaPrimitive.Scrollbar
 				data-slot="scroll-area-scrollbar"
 				orientation="vertical"
