@@ -35,7 +35,7 @@ export interface FootnoteItemProps {
 	removeLabel?: string;
 }
 
-/** 각주 하나: 번호 · 글 · 지우기. */
+/** 각주 하나: 번호 · 글 · 지우기. 본문보다 작고 흐린 글자다. */
 export function FootnoteItem({
 	number,
 	onNumberClick,
@@ -46,10 +46,11 @@ export function FootnoteItem({
 	removeLabel = `각주 ${number} 지우기`,
 }: FootnoteItemProps) {
 	return (
-		<li data-slot="footnote-item" className="flex items-start gap-1 text-type-body">
+		// 번호를 눌러 찾아오면 스크롤 칸 끝에 붙지 않고 조금 안쪽에 선다(`ScrollArea`의 `fade`에 가리지 않는다).
+		<li data-slot="footnote-item" className="flex scroll-my-12 items-start gap-1 text-ink-soft text-type-menu">
 			{number !== undefined && onNumberClick ? (
-				// 지우기처럼 24px 버튼을 22px 첫 줄의 가운데에 둔다. 글자는 버튼이 아닐 때와 같은 자리에 선다.
-				<div contentEditable={false} className="-my-px flex min-w-6 flex-none">
+				// 지우기처럼 24px 버튼을 20px 첫 줄의 가운데에 둔다. 글자는 버튼이 아닐 때와 같은 자리에 선다.
+				<div contentEditable={false} className="-my-0.5 flex min-w-6 flex-none">
 					<EditorButton
 						data-slot="footnote-number"
 						label={numberLabel}
@@ -63,19 +64,19 @@ export function FootnoteItem({
 				<span
 					data-slot="footnote-number"
 					contentEditable={false}
-					className="min-w-6 flex-none select-none text-ink-soft tabular-nums"
+					className="min-w-6 flex-none select-none tabular-nums"
 				>
 					{number === undefined ? null : `${number}.`}
 				</span>
 			)}
 			<div className="wrap-anywhere min-w-0 flex-1">{children}</div>
 			{readOnly || !onRemove ? null : (
-				// 24px 버튼이 22px 첫 줄의 가운데에 오도록 1px 올린다.
-				<div contentEditable={false} className="-my-px flex flex-none">
+				// 24px 버튼이 20px 첫 줄의 가운데에 오도록 2px 올린다. 각주마다 서는 버튼이라 가리킬 때만 빨갛다.
+				<div contentEditable={false} className="-my-0.5 flex flex-none">
 					<EditorButton
 						data-slot="footnote-remove"
 						label={removeLabel}
-						look="state-layer size-6 rounded-control bg-transparent text-danger"
+						look="state-layer size-6 rounded-control bg-transparent text-ink-soft hover:text-danger"
 						onClick={onRemove}
 					>
 						<Icon icon={Trash2} size="sm" />

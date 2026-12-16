@@ -144,7 +144,6 @@ export {
 	type ToolApprovalCardProps,
 	type ToolApprovalStatus,
 } from "./patterns/tool-approval-card.tsx";
-export { Tooltip, type TooltipProps, TooltipProvider } from "./patterns/tooltip.tsx";
 export {
 	Trace,
 	TraceCollapsible,

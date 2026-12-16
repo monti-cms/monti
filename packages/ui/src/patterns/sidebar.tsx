@@ -1,8 +1,8 @@
 import { type LucideIcon, PanelLeft } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
+import { Tooltip } from "../components/ui/tooltip.tsx";
 import { Button, Icon } from "../foundation.ts";
 import { focusRing } from "../lib/utils.ts";
-import { Tooltip } from "./tooltip.tsx";
 
 // shadcn/ui(base-nova) sidebar의 짜임. 펼치면 로고 · 사이트 이름 · 접기 버튼이 머리에 서고, 접으면 아이콘만 남은 64px 줄이 된다.
 // 고른 항목은 selected 회색 채움. 틀 위라 그림자 · 테두리가 없다.

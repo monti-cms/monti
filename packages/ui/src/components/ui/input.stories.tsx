@@ -31,6 +31,11 @@ export const Sizes: Story = {
 	),
 };
 
+export const Inline: Story = {
+	name: "줄 안의 칸",
+	args: { variant: "inline", "aria-label": "언어", placeholder: "언어", defaultValue: "ts" },
+};
+
 export const States: Story = {
 	name: "상태",
 	render: (args) => (

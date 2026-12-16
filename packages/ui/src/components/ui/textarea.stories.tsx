@@ -16,6 +16,11 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = { name: "기본" };
 
+export const Caption: Story = {
+	name: "이미지 설명",
+	args: { variant: "caption", rows: 1, "aria-label": "이미지 설명", defaultValue: "둑길 북쪽 끝, 오전 일곱 시" },
+};
+
 export const States: Story = {
 	name: "상태",
 	render: (args) => (

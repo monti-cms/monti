@@ -46,12 +46,12 @@ export function CodeBlock({ size = "default", tone = "default", children }: Code
 	);
 }
 
-/** 덩어리 맨 위 줄: 제목과 버튼들. 회색 면과 아랫선으로 코드와 나눈다. */
+/** 덩어리 맨 위 줄(36px, `sm`은 32px): 제목이나 칸과 버튼들. 왼쪽 글자와 오른쪽 아이콘이 양 끝에서 같은 거리에 선다. 회색 면과 아랫선으로 코드와 나눈다. */
 export function CodeBlockHeader({ children }: { children: ReactNode }) {
 	return (
 		<div
 			data-slot="code-block-header"
-			className="flex min-w-0 shrink-0 items-center gap-2 border-line border-b bg-fill px-3 py-2.5 text-ink-soft group-data-[tone=error]/code-block:border-danger-line group-data-[size=sm]/code-block:px-2.5 group-data-[size=sm]/code-block:py-2 group-data-[tone=error]/code-block:text-danger"
+			className="flex min-h-9 min-w-0 shrink-0 items-center gap-2 border-line border-b bg-fill px-3 py-1.5 text-ink-soft group-data-[size=sm]/code-block:min-h-8 group-data-[tone=error]/code-block:border-danger-line group-data-[size=sm]/code-block:px-2.5 group-data-[size=sm]/code-block:py-1 group-data-[tone=error]/code-block:text-danger"
 		>
 			{children}
 		</div>
@@ -78,7 +78,7 @@ export function CodeBlockActions({ children }: { children: ReactNode }) {
 	return (
 		<div
 			data-slot="code-block-actions"
-			className="-my-1 ms-auto -me-1 flex shrink-0 items-center gap-1 [[data-slot=code-block]>&]:absolute [[data-slot=code-block]>&]:end-2 [[data-slot=code-block]>&]:top-2 [[data-slot=code-block]>&]:z-10 [[data-slot=code-block]>&]:m-0 [[data-slot=code-block]>&]:rounded-control [[data-slot=code-block]>&]:bg-inherit [[data-slot=code-block]>&]:opacity-0 [[data-slot=code-block]>&]:pointer-coarse:opacity-100 [[data-slot=code-block]>&]:transition-opacity [[data-slot=code-block]>&]:group-focus-within/code-block:opacity-100 [[data-slot=code-block]>&]:group-hover/code-block:opacity-100"
+			className="-me-1.25 flex shrink-0 grow items-center justify-end gap-1 [[data-slot=code-block]>&]:absolute [[data-slot=code-block]>&]:end-2 [[data-slot=code-block]>&]:top-2 [[data-slot=code-block]>&]:z-10 [[data-slot=code-block]>&]:m-0 [[data-slot=code-block]>&]:rounded-control [[data-slot=code-block]>&]:bg-inherit [[data-slot=code-block]>&]:opacity-0 [[data-slot=code-block]>&]:pointer-coarse:opacity-100 [[data-slot=code-block]>&]:transition-opacity [[data-slot=code-block]>&]:group-focus-within/code-block:opacity-100 [[data-slot=code-block]>&]:group-hover/code-block:opacity-100"
 		>
 			{children}
 		</div>

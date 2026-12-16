@@ -1,7 +1,7 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { type ComponentProps, type PointerEvent, type ReactNode, useRef } from "react";
+import { Tooltip } from "../components/ui/tooltip.tsx";
 import { cn, focusRing } from "../lib/utils.ts";
-import { Tooltip } from "./tooltip.tsx";
 
 // 편집기 부품(서식 막대 · 블록 손잡이 · 표 손잡이)이 함께 쓰는 버튼. 모양은 부품이 정하고, 이 파일은 index.ts로 내보내지 않는다.
 

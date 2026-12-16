@@ -35,13 +35,25 @@ export interface PopoverProps {
 	title?: ReactNode;
 	children: ReactNode;
 	align?: "start" | "center" | "end";
+	/** `"md"`는 칸과 스위치를 담는 설정 판(너비 288px, 넉넉한 여백). 기본 `"sm"`은 내용만큼 넓어진다. */
+	size?: "sm" | "md";
 	open?: boolean;
 	defaultOpen?: boolean;
 	onOpenChange?: (open: boolean) => void;
 }
 
+const POPUP = { sm: "min-w-60 gap-2 rounded-around-3 p-3", md: "w-72 gap-3 rounded-around-4 p-4" };
+
 /** 입력칸 한두 개로 끝나는 짧은 인라인 편집(링크 넣기 등). 떠 있는 판(popover)이다. Escape나 바깥 클릭으로 닫힌다. */
-export function Popover({ trigger, title, children, align = "start", onOpenChange, ...props }: PopoverProps) {
+export function Popover({
+	trigger,
+	title,
+	children,
+	align = "start",
+	size = "sm",
+	onOpenChange,
+	...props
+}: PopoverProps) {
 	const sheet = useSheetOverlay();
 	return (
 		<PopoverPrimitive.Root
@@ -56,7 +68,7 @@ export function Popover({ trigger, title, children, align = "start", onOpenChang
 					<PopoverPrimitive.Popup
 						data-slot="popover-content"
 						data-monti-surface="popover"
-						className="data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 z-50 flex max-h-[min(24rem,var(--available-height))] min-w-60 origin-(--transform-origin) flex-col gap-2 overflow-y-auto rounded-around-3 bg-popover p-3 font-sans text-ink text-type-body shadow-float outline-hidden duration-100 ease-out data-closed:animate-out data-open:animate-in motion-reduce:animate-none"
+						className={`${POPUP[size]} data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 z-50 flex max-h-[min(24rem,var(--available-height))] origin-(--transform-origin) flex-col overflow-y-auto bg-popover font-sans text-ink text-type-body shadow-float outline-hidden duration-100 ease-out data-closed:animate-out data-open:animate-in motion-reduce:animate-none`}
 					>
 						{title ? (
 							<PopoverPrimitive.Title data-slot="popover-title" className="font-semibold text-type-body">

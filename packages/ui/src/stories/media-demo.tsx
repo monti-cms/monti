@@ -60,9 +60,9 @@ function ImageSettings({ of: { alt, decorative }, onChange, readOnly = false }: 
 		<FloatingBarButton
 			label="이미지 설정"
 			trigger={(button) => (
-				<Popover trigger={button} title="이미지 설정">
+				<Popover trigger={button} title="이미지 설정" size="md">
 					{decorative ? null : (
-						<Field label="대체 텍스트" help={<span className="tabular-nums">{`${alt.length} / ${ALT_MAX}`}</span>}>
+						<Field label="대체 텍스트" trail={<span className="tabular-nums">{`${alt.length} / ${ALT_MAX}`}</span>}>
 							<Input
 								readOnly={readOnly}
 								maxLength={ALT_MAX}
@@ -71,12 +71,15 @@ function ImageSettings({ of: { alt, decorative }, onChange, readOnly = false }: 
 							/>
 						</Field>
 					)}
-					<Switch
-						label="장식 이미지"
-						readOnly={readOnly}
-						checked={decorative}
-						onCheckedChange={(on) => onChange?.({ alt, decorative: on })}
-					/>
+					<div className={decorative ? "" : "border-line-soft border-t pt-3"}>
+						<Switch
+							layout="row"
+							label="장식 이미지"
+							readOnly={readOnly}
+							checked={decorative}
+							onCheckedChange={(on) => onChange?.({ alt, decorative: on })}
+						/>
+					</div>
 				</Popover>
 			)}
 		>
@@ -119,7 +122,7 @@ function FileBar({ name, onName }: { name: string; onName: (next: string) => voi
 			<FloatingBarButton
 				label="파일 설정"
 				trigger={(button) => (
-					<Popover trigger={button} title="파일 설정">
+					<Popover trigger={button} title="파일 설정" size="md">
 						<Field label="표시 이름">
 							<Input value={name} onChange={(event) => onName(event.target.value)} />
 						</Field>
@@ -194,7 +197,7 @@ function ImageFigure({ box }: { box: BoxState }) {
 					aria-label="이미지 설명"
 					placeholder="설명 쓰기"
 					defaultValue="둑길 북쪽 끝, 오전 일곱 시"
-					className={`w-full border-0 bg-transparent p-0 text-ink-soft text-type-control outline-none placeholder:text-ink-soft ${CAPTION[align]}`}
+					className={`w-full border-0 bg-transparent p-0 text-ink-soft text-type-menu outline-none placeholder:text-ink-soft ${CAPTION[align]}`}
 				/>
 			</figcaption>
 		</figure>

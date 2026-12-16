@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn } from "storybook/test";
+import { expect, fn, screen, waitFor } from "storybook/test";
 import { FileRow } from "./file-row.tsx";
 
 const IMAGE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80"><rect width="80" height="80" fill="#e9c46a"/><path d="M0 58Q22 42 42 56T80 50V80H0Z" fill="#2a7f72"/></svg>')}`;
@@ -25,6 +25,20 @@ export const Default: Story = {
 	play: async ({ args, canvas, userEvent }) => {
 		await userEvent.click(canvas.getByRole("button", { name: "목차.pdf 빼기" }));
 		await expect(args.onRemove).toHaveBeenCalledOnce();
+	},
+};
+
+export const Replaceable: Story = {
+	name: "바꾸기",
+	args: { onReplace: fn(), replaceLabel: "바꾸기" },
+	play: async ({ args, canvas, userEvent }) => {
+		const [replace, remove] = canvas.getAllByRole("button");
+		await expect(replace).toHaveAccessibleName("바꾸기");
+		await expect(remove).toHaveAccessibleName("목차.pdf 빼기");
+		await userEvent.hover(replace as HTMLElement);
+		await waitFor(() => expect(screen.getByText("바꾸기")).toBeVisible());
+		await userEvent.click(replace as HTMLElement);
+		await expect(args.onReplace).toHaveBeenCalledOnce();
 	},
 };
 

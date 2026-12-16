@@ -1,10 +1,10 @@
 import { Check, Copy, ExternalLink, FileText, FileX, Pencil, Unlink } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { Tooltip } from "../components/ui/tooltip.tsx";
 import { Icon } from "../foundation.ts";
 import { cn, focusRing } from "../lib/utils.ts";
 import { EDITOR_TRANSITION } from "./editor-button.tsx";
 import { BAR_BUTTON, FloatingBar, FloatingBarButton } from "./floating-bar.tsx";
-import { Tooltip } from "./tooltip.tsx";
 
 export interface FileBlockCardProps {
 	/** 파일 이름. 길면 끝을 줄이고, 가리키면 다 보인다. */

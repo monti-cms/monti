@@ -79,15 +79,21 @@ export const Footnotes: Story = {
 
 		// 글이 여러 줄이어도 지우기 버튼은 첫 줄의 가운데에 선다.
 		const text = notes.getByRole("textbox", { name: "각주 2" }).getBoundingClientRect();
-		await expect(text.height).toBeGreaterThan(22);
+		await expect(text.height).toBeGreaterThan(20);
 		const button = remove.getBoundingClientRect();
-		await expect(Math.abs(button.top + button.height / 2 - (text.top + 11))).toBeLessThanOrEqual(1);
+		await expect(Math.abs(button.top + button.height / 2 - (text.top + 10))).toBeLessThanOrEqual(1);
+
+		// 각주는 본문보다 작고 흐리고, 지우기 버튼은 가리키기 전에는 글과 같은 색이다.
+		const note = getComputedStyle(notes.getAllByRole("listitem")[1] as HTMLElement);
+		await expect(note.fontSize).toBe("13px");
+		await expect(note.color).not.toBe(getComputedStyle(canvas.getByRole("region", { name: "각주" })).color);
+		await expect(getComputedStyle(remove).color).toBe(note.color);
 
 		// 번호도 첫 줄의 가운데에 서고, 누르면 본문의 표시로 간다.
 		const number = notes.getByRole("button", { name: "각주 2의 본문 자리로" });
 		await expect(hitSize(number)).toBeGreaterThanOrEqual(24);
 		const place = number.getBoundingClientRect();
-		await expect(Math.abs(place.top + place.height / 2 - (text.top + 11))).toBeLessThanOrEqual(1);
+		await expect(Math.abs(place.top + place.height / 2 - (text.top + 10))).toBeLessThanOrEqual(1);
 		await userEvent.click(number);
 		await expect(document.activeElement).toHaveAttribute("data-footnote-ref", "embankment");
 

@@ -1,6 +1,6 @@
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import type { ReactElement, ReactNode } from "react";
-import { useSheetOverlay } from "../lib/sheet-overlay.tsx";
+import { useSheetOverlay } from "../../lib/sheet-overlay.tsx";
 
 // shadcn/ui(base-nova) tooltip(TooltipTrigger · TooltipContent)을 한 부품으로 묶었다.
 

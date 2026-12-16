@@ -46,6 +46,7 @@ export {
 } from "./components/ui/table.tsx";
 export { Tab, TabList, TabPanel, type TabProps, Tabs } from "./components/ui/tabs.tsx";
 export { Textarea, type TextareaProps } from "./components/ui/textarea.tsx";
+export { Tooltip, type TooltipProps, TooltipProvider } from "./components/ui/tooltip.tsx";
 export {
 	type BrandSize,
 	MontiEyes,

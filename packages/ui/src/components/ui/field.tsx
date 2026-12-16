@@ -13,11 +13,13 @@ export interface FieldProps {
 	error?: ReactNode;
 	/** Monti의 제안이 걸려 있으면 라벨 옆에 한 고리, 줄 끝에 `거절 | 수락`이 선다. 바뀌는 내용은 칸의 `diff`로 보인다. */
 	proposal?: Proposal;
+	/** 라벨 줄의 오른쪽 끝에 서는 것: 글자 수(`7 / 80`)나 `추가` 버튼. 라벨 밖이라 칸의 이름은 라벨 그대로 남는다. */
+	trail?: ReactNode;
 	children: ReactNode;
 }
 
 /** 라벨, 칸, 도움말 문구를 묶는다. 칸은 안에 Input, Textarea, Select를 넣는다. */
-export function Field({ label, help, error, proposal, children }: FieldProps) {
+export function Field({ label, help, error, proposal, trail, children }: FieldProps) {
 	const markId = useId();
 	return (
 		<FieldPrimitive.Root
@@ -26,7 +28,7 @@ export function Field({ label, help, error, proposal, children }: FieldProps) {
 			invalid={Boolean(error)}
 			className="group/field flex w-full min-w-0 flex-col gap-1.5"
 		>
-			{label || proposal ? (
+			{label || proposal || trail ? (
 				<div className="flex items-center gap-1">
 					{label ? (
 						<FieldPrimitive.Label
@@ -52,6 +54,15 @@ export function Field({ label, help, error, proposal, children }: FieldProps) {
 							<span className="flex-1" />
 							<ProposalActions name={label} {...proposal} />
 						</>
+					) : null}
+					{trail ? (
+						// 버튼이 서도 라벨 줄의 높이(16px)는 다른 칸과 같다.
+						<div
+							data-slot="field-trail"
+							className="-my-1 flex flex-none grow items-center justify-end text-ink-soft text-type-caption"
+						>
+							{trail}
+						</div>
 					) : null}
 				</div>
 			) : null}

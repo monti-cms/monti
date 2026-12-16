@@ -9,17 +9,20 @@ export interface ScrollAreaProps {
 	horizontal?: boolean;
 	/** 뷰포트 안쪽 패딩·배치 프리셋(`"page"`는 PageShell 본문용). */
 	layout?: "default" | "page";
+	/** 아래에 더 있는 동안 끝 16px을 바탕색(`block`)으로 흐린다. 회색 면(표 머리 · 코드 머리)이 카드 밖 바탕과 이어져 보이지 않는다. */
+	fade?: boolean;
 }
 
 /**
  * Base UI ScrollArea 기반 커스텀 오버레이 스크롤 영역.
  * 네이티브 브라우저 스크롤바를 숨기고 카드 모서리 라운딩과 겹치지 않는 플로팅 둥근 스크롤바를 그린다.
  */
-export function ScrollArea({ children, horizontal = false, layout = "default" }: ScrollAreaProps) {
+export function ScrollArea({ children, horizontal = false, layout = "default", fade = false }: ScrollAreaProps) {
 	return (
 		<ScrollAreaPrimitive.Root
 			data-slot="scroll-area"
-			className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+			overflowEdgeThreshold={2}
+			className="group/scroll-area relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
 		>
 			<ScrollAreaPrimitive.Viewport
 				data-slot="scroll-area-viewport"
@@ -37,6 +40,13 @@ export function ScrollArea({ children, horizontal = false, layout = "default" }:
 					{children}
 				</ScrollAreaPrimitive.Content>
 			</ScrollAreaPrimitive.Viewport>
+			{fade ? (
+				<div
+					data-slot="scroll-area-fade"
+					aria-hidden="true"
+					className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-4 rounded-b-block bg-linear-to-t from-block to-transparent opacity-0 transition-opacity duration-150 ease-out group-data-overflow-y-end/scroll-area:opacity-100 motion-reduce:transition-none"
+				/>
+			) : null}
 			<ScrollAreaPrimitive.Scrollbar
 				data-slot="scroll-area-scrollbar"
 				orientation="vertical"

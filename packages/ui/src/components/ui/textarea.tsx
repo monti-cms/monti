@@ -17,7 +17,7 @@ export interface TextareaProps extends Omit<ComponentProps<"textarea">, "classNa
 const DIFF = {
 	filled: "border border-transparent px-3.5 py-2.5 text-type-body",
 	title: "break-keep text-type-prose-h1",
-	caption: "text-type-control",
+	caption: "text-type-menu",
 };
 
 /** 본문 위에 바로 쓰는 칸. 글만 보이고 면도 초점 고리도 없다. */
@@ -36,7 +36,7 @@ export function Textarea({ variant = "filled", diff, ...props }: TextareaProps) 
 				data-variant={variant}
 				className={cn(
 					variant === "title" && cn(BARE, "break-keep text-ink text-type-prose-h1"),
-					variant === "caption" && cn(BARE, "min-h-6 text-ink-soft text-type-control"),
+					variant === "caption" && cn(BARE, "min-h-6 text-ink-soft text-type-menu"),
 					variant === "filled" &&
 						cn(
 							"field-sizing-content state-layer flex min-h-21 w-full resize-none rounded-control border border-transparent bg-fill px-3.5 py-2.5 text-ink text-type-body outline-none placeholder:font-normal placeholder:text-ink-soft",

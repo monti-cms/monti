@@ -2,9 +2,9 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Eye, PanelRight, Redo2, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { expect, fn } from "storybook/test";
+import { Tooltip } from "../components/ui/tooltip.tsx";
 import { Button, Icon, StatusDot } from "../foundation.ts";
 import { EditorTopbar } from "./editor-topbar.tsx";
-import { Tooltip } from "./tooltip.tsx";
 
 const meta = {
 	title: "Editor/EditorTopbar",
