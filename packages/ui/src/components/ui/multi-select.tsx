@@ -140,8 +140,14 @@ export function MultiSelect({
 			disabled={disabled}
 			itemToStringLabel={(id) => (id === CREATE_SENTINEL ? rawTrimmed : (labelById.get(id) ?? id))}
 			onInputValueChange={(next) => setQuery(next)}
-			onValueChange={(next) => {
+			onValueChange={(next, details) => {
 				if (disabled) return;
+				// Base UI는 목록이 닫힌 칸에서 Escape를 누르면 고른 값을 모두 비운다. 값은 두고, 바깥 판이 닫히도록 Escape만 흘려보낸다.
+				if (details.reason === "escape-key") {
+					details.cancel();
+					details.allowPropagation();
+					return;
+				}
 				if (next.includes(CREATE_SENTINEL)) {
 					handleCreate();
 					return;

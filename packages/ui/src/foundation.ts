@@ -57,7 +57,7 @@ export {
 	type MontiLogoProps,
 } from "./primitives/brand.tsx";
 export { Chip, type ChipProps } from "./primitives/chip.tsx";
-export { FileRow, type FileRowProps } from "./primitives/file-row.tsx";
+export { FileRow, type FileRowProps, FileSlot, type FileSlotProps } from "./primitives/file-row.tsx";
 export { Icon, type IconSize } from "./primitives/icon.tsx";
 export { LocaleBadge, type LocaleBadgeProps } from "./primitives/locale-badge.tsx";
 export {

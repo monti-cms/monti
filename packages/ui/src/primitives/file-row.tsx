@@ -2,6 +2,7 @@ import { ArrowLeftRight, File as FileIcon, Plus, X } from "lucide-react";
 import { Button } from "../components/ui/button.tsx";
 import { DiffRemoved } from "../components/ui/proposal.tsx";
 import { Tooltip } from "../components/ui/tooltip.tsx";
+import { cn, fieldInvalid, focusRing } from "../lib/utils.ts";
 import { Icon } from "./icon.tsx";
 
 export interface FileRowProps {
@@ -17,6 +18,11 @@ export interface FileRowProps {
 	onRemove?: () => void;
 	removeLabel?: string;
 }
+
+/** 파일 줄과 빈 칸이 함께 쓰는 틀. 테두리 1px과 안쪽 7px로, 파일을 골라도 칸의 높이(56px)와 모서리가 그대로다. */
+const FRAME = "flex items-center gap-2.5 rounded-around-2 border border-transparent p-1.75 text-type-menu";
+/** 맨 앞의 40px 상자. */
+const BOX = "flex size-10 flex-none items-center justify-center overflow-hidden rounded-control";
 
 const LOOK = {
 	none: "bg-fill text-ink",
@@ -35,14 +41,8 @@ export function FileRow({
 	removeLabel = "지우기",
 }: FileRowProps) {
 	return (
-		<div
-			data-slot="file-row"
-			data-change={change}
-			className={`flex items-center gap-2.5 rounded-around-2 p-2 text-type-menu ${LOOK[change ?? "none"]}`}
-		>
-			<span
-				className={`flex size-10 flex-none items-center justify-center overflow-hidden rounded-control ${image ? "" : "bg-current/10"}`}
-			>
+		<div data-slot="file-row" data-change={change} className={`${FRAME} ${LOOK[change ?? "none"]}`}>
+			<span className={`${BOX} ${image ? "" : "bg-current/10"}`}>
 				{image ? (
 					<img
 						src={image}
@@ -74,5 +74,45 @@ export function FileRow({
 				</span>
 			)}
 		</div>
+	);
+}
+
+export interface FileSlotProps {
+	/** `미디어 선택`이나 `선택된 미디어가 없어요`. */
+	label: string;
+	/** 칸을 눌러 파일을 고른다. 없으면 누를 수 없는 빈 칸이다. */
+	onPick?: () => void;
+	/** 꼭 골라야 하는데 비었다. 다른 입력칸과 같은 오류 모양이 선다. */
+	invalid?: boolean;
+}
+
+/** 아직 파일이 없는 칸. `FileRow`와 크기와 바탕이 같아, 파일을 고르면 그 자리에 줄이 그대로 들어선다. */
+export function FileSlot({ label, onPick, invalid = false }: FileSlotProps) {
+	const inside = (
+		<>
+			<span className={`${BOX} bg-current/10`}>
+				<Icon icon={onPick ? Plus : FileIcon} size="sm" />
+			</span>
+			<span className="min-w-0 truncate">{label}</span>
+		</>
+	);
+	const look = `${FRAME} w-full bg-fill text-left text-ink-soft`;
+	if (!onPick) {
+		return (
+			<div data-slot="file-slot" aria-disabled="true" className={`${look} cursor-not-allowed opacity-40`}>
+				{inside}
+			</div>
+		);
+	}
+	return (
+		<button
+			type="button"
+			data-slot="file-slot"
+			aria-invalid={invalid || undefined}
+			onClick={onPick}
+			className={cn(look, "state-layer cursor-pointer font-sans", focusRing, fieldInvalid)}
+		>
+			{inside}
+		</button>
 	);
 }

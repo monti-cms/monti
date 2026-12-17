@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import { Field } from "./field.tsx";
 import { MultiSelect } from "./multi-select.tsx";
 
@@ -234,6 +234,28 @@ export const ChipKeyboard: Story = {
 		await userEvent.keyboard("a{Backspace}");
 		await expect(combo).toHaveFocus();
 		await expect(chip("리뷰")).toBeVisible();
+	},
+};
+
+export const EscapeKeepsValue: Story = {
+	name: "회귀: 목록이 닫힌 칸에서 Escape를 눌러도 고른 값은 남고 Escape는 바깥으로 전해진다",
+	render: () => <MultiSelectDemo />,
+	play: async ({ canvas, canvasElement }) => {
+		const outside = fn();
+		document.addEventListener("keydown", (event) => outside(event.key), { once: true });
+		const combo = canvas.getByRole("combobox", { name: "태그" });
+		const chips = () =>
+			[...canvasElement.querySelectorAll('[data-slot="combobox-chip"]')].map((chip) => chip.textContent);
+		combo.focus();
+		await expect(combo).toHaveAttribute("aria-expanded", "false");
+		await userEvent.keyboard("{Escape}");
+		expect([chips(), outside.mock.calls]).toEqual([["리뷰", "번역"], [["Escape"]]]);
+		// 목록을 연 채로 누르면 목록만 닫힌다.
+		await pressBox(combo);
+		await waitFor(() => expect(combo).toHaveAttribute("aria-expanded", "true"));
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(combo).toHaveAttribute("aria-expanded", "false"));
+		expect(chips()).toEqual(["리뷰", "번역"]);
 	},
 };
 
