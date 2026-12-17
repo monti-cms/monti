@@ -84,9 +84,6 @@ function EditorScreen({
 
 	const currentTitle = String(save.draft.fields[data.titleKey] ?? "");
 	const folderChain = save.draft.folder_id ? folderPath(data.folders, save.draft.folder_id) : [];
-	const folderFullPath = folderChain.length > 0 ? folderChain.map((item) => item.name).join(" / ") : null;
-	const folderLabel =
-		folderChain.length > 1 ? `… / ${folderChain[folderChain.length - 1]?.name ?? ""}` : folderFullPath;
 	const isPersisted = save.savedEntry.id !== NEW_ENTRY;
 	const panelSource = isPublishedView && data.publishedEntry ? data.publishedEntry : save.draft;
 
@@ -103,8 +100,7 @@ function EditorScreen({
 					className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-block bg-block"
 				>
 					<EditorHeaderBar
-						folderLabel={folderLabel}
-						folderTitle={folderFullPath}
+						folders={folderChain.map((item) => item.name)}
 						title={currentTitle}
 						publishedAt={data.publishedEntry?.published_at ?? save.savedEntry.published_at}
 						isPersisted={isPersisted}

@@ -157,6 +157,14 @@ export function ImageView({ editor, node, getPos, selected }: ReactNodeViewProps
 						aria-label={m.editor.image.caption}
 						placeholder={m.editor.image.captionPlaceholder}
 						{...captionField}
+						// 설명을 쓰는 이미지가 고른 블록이다. 앞서 고른 다른 블록이 고른 모습으로 남지 않는다.
+						onFocus={block.readOnly ? undefined : block.select}
+						onKeyDown={(event) => {
+							if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+							if (event.key !== "Enter" || block.readOnly) return;
+							event.preventDefault();
+							block.writeBelow();
+						}}
 					/>
 				</figcaption>
 			)}

@@ -62,6 +62,7 @@ export function PublishedEntryView({
 						collection={collection}
 						slug={publishedEntry.slug}
 						fields={publishedEntry.fields}
+						titleKey={titleKey}
 						missingKeys={[]}
 						relationsByCollection={relationsByCollection}
 						disabled

@@ -10,6 +10,7 @@ import {
 	editorScene,
 	findBody,
 	isSaved,
+	line,
 	pick,
 	press,
 	putCaret,
@@ -228,6 +229,94 @@ export const ComposeCaption: Story = {
 		]);
 		fireEvent.compositionEnd(caption);
 		expect(blockOf(await saveBody(canvasElement, composed), "image")?.attrs?.caption).toBe("한");
+	},
+};
+
+const leaving = bodyScene([image({ mediaId: "shot-1", alt: "강가" }), line("p-1", "아래 글")], SHOTS);
+
+export const LeaveCaption: Story = {
+	name: "ADM-BLK-33 이미지 캡션에서 Enter를 누르면 이미지 아래 빈 문단으로 이동한다",
+	render: leaving.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await placed(body, "image");
+		const caption = within(body).getByRole("textbox", { name: "이미지 설명" });
+		const lines = () => [...body.querySelectorAll("p")].map((each) => each.textContent);
+		/** 캡션에서 `Enter`로 나간 뒤의 문단들과, 커서가 이미지 바로 아래 문단에 있는지. */
+		const leave = async () => {
+			await userEvent.click(caption);
+			// 한글 조합을 확정하는 Enter로는 나가지 않는다.
+			fireEvent.keyDown(caption, { key: "Enter", keyCode: 229 });
+			const held = document.activeElement === caption;
+			await userEvent.keyboard("{Enter}");
+			await waitFor(() => {
+				if (document.activeElement !== body) throw new Error("초점이 본문으로 가지 않았다");
+			});
+			const at = caretIn("p");
+			return [held, lines(), at !== null && at === body.querySelector("p")];
+		};
+		// ADM-BLK-33.1
+		expect(await leave()).toEqual([true, ["", "아래 글"], true]);
+		// ADM-BLK-33.2
+		expect(await leave()).toEqual([true, ["", "아래 글"], true]);
+	},
+};
+
+const many = bodyScene([EMPTY_PARAGRAPH], [...SHOTS, ...PDFS]);
+
+export const InsertMany: Story = {
+	name: "ADM-BLK-34 슬래시 /이미지와 /파일에서 미디어를 여러 개 고르면 한 번에 차례로 삽입된다",
+	render: many.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const inserted = async () =>
+			(await saveBody(canvasElement, many)).map(({ type, attrs }) => [type, attrs?.mediaId ?? null]);
+		await userEvent.click(body);
+		await slash("이미지");
+		await pick("shot-2.png", "shot-1.png");
+		await placed(body, "image");
+		const images = [
+			["image", "shot-2"],
+			["image", "shot-1"],
+		];
+		// ADM-BLK-34.1
+		expect(await inserted()).toEqual([...images, ["paragraph", null]]);
+		await userEvent.click(body.querySelector("p") as HTMLElement);
+		await slash("파일");
+		await pick("guide.pdf", "manual.pdf");
+		await placed(body, "file");
+		const withFiles = await inserted();
+		await press("되돌리기");
+		// ADM-BLK-34.2
+		expect([withFiles, await inserted()]).toEqual([
+			[...images, ["file", "guide"], ["file", "manual"], ["paragraph", null]],
+			[...images, ["paragraph", null]],
+		]);
+	},
+};
+
+const stacked = bodyScene(
+	[image({ mediaId: "shot-1", alt: "강가" }), file({ mediaId: "guide" }), EMPTY_PARAGRAPH],
+	[...SHOTS, ...PDFS],
+);
+
+export const CaptionCaret: Story = {
+	name: "회귀: 다른 블록을 고른 뒤 이미지 설명을 눌러도 커서와 선택이 보이고 그 이미지만 고른 모습이 된다",
+	render: stacked.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await userEvent.click(await placed(body, "image"));
+		await userEvent.click(await placed(body, "file"));
+		await screen.findByRole("button", { name: "파일 설정" });
+		const caption = within(body).getByRole("textbox", { name: "이미지 설명" });
+		await userEvent.click(caption);
+		await screen.findByRole("button", { name: "이미지 설정" });
+		expect([
+			screen.queryByRole("button", { name: "파일 설정" }),
+			document.activeElement === caption,
+			getComputedStyle(caption).caretColor,
+			getComputedStyle(caption, "::selection").backgroundColor === "rgba(0, 0, 0, 0)",
+		]).toEqual([null, true, getComputedStyle(caption).color, false]);
 	},
 };
 

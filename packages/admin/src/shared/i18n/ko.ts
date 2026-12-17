@@ -373,6 +373,8 @@ export interface Messages {
 		panel: {
 			slug: string;
 			slugPlaceholder: string;
+			/** 제목으로 주소를 만드는 버튼. */
+			slugFromTitle: string;
 			change: string;
 			remove: string;
 			none: string;
@@ -952,6 +954,7 @@ export const ko: Messages = {
 		panel: {
 			slug: "주소",
 			slugPlaceholder: "url-slug",
+			slugFromTitle: "제목으로 만들기",
 			change: "바꾸기",
 			remove: "빼기",
 			none: "없음",

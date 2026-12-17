@@ -171,6 +171,16 @@
 	margin: 0 0 1rem;
 }
 
+/* 블록을 고르면 편집기가 본문 글의 커서와 선택을 숨긴다. 블록 안의 입력칸은 제 커서와 선택을 그대로 그린다. 선택 바탕은 `revert`로는
+   돌아오지 않아(Chromium) 브라우저의 선택 색을 바로 준다. */
+.ma-editor-canvas .ProseMirror :is(input, textarea) {
+	caret-color: auto;
+}
+
+.ma-editor-canvas .ProseMirror :is(input, textarea)::selection {
+	background: Highlight;
+}
+
 .ma-editor-canvas .ma-caption textarea {
 	text-align: inherit;
 }

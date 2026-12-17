@@ -4,8 +4,9 @@ import type { MediaItem } from "../../../../data/types.ts";
 import { MEDIA_ATTRS, type MediaBlockType } from "../../model/media-adapter.ts";
 import { safePastedImageUrl } from "../../model/media-refs.ts";
 import { pastedBlockAttrs } from "../../model/pasted-block.ts";
-import { insertBlock, removeBlock } from "./block-edits.ts";
+import { insertBlocks, removeBlock } from "./block-edits.ts";
 import { parseJsonAttr } from "./block-id.ts";
+import { editBody } from "./body-host.tsx";
 import { FileView } from "./file-view.tsx";
 import { ImageView } from "./image-view.tsx";
 
@@ -84,16 +85,8 @@ function mediaNode(type: MediaBlockType) {
 export const MontiImage = mediaNode("image");
 export const MontiFile = mediaNode("file");
 
-/** 커서 자리에 고른 미디어의 블록을 넣는다. */
-export function insertMedia(editor: Editor, type: MediaBlockType, item: MediaItem): void {
-	const node = editor.schema.nodes[type]?.create({ mediaId: item.id });
-	if (!node) return;
-	editor
-		.chain()
-		.command(({ tr }) => {
-			insertBlock(tr, node);
-			return true;
-		})
-		.focus()
-		.run();
+/** 커서 자리에 고른 미디어의 블록들을 고른 차례대로 넣는다. 되돌리기 한 번에 모두 빠진다. */
+export function insertMedia(editor: Editor, type: MediaBlockType, items: readonly MediaItem[]): void {
+	const nodes = items.flatMap((item) => editor.schema.nodes[type]?.create({ mediaId: item.id }) ?? []);
+	editBody(editor, (tr) => insertBlocks(tr, nodes));
 }

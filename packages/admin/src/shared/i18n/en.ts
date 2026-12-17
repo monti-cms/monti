@@ -377,6 +377,7 @@ export const en: Messages = {
 		panel: {
 			slug: "URL",
 			slugPlaceholder: "url-slug",
+			slugFromTitle: "Generate from title",
 			change: "Change",
 			remove: "Remove",
 			none: "None",

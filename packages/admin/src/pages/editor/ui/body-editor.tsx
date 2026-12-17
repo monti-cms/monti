@@ -83,8 +83,7 @@ export function BodyEditor({
 	const pick = usePickMedia();
 	const host: BodyHost = {
 		readOnly,
-		pickMedia: (kind, onPick) =>
-			pick({ imageOnly: kind === "image", onPick: ([item]) => (item ? onPick(item) : undefined) }),
+		pickMedia: ({ kind, ...request }) => pick({ imageOnly: kind === "image", ...request }),
 	};
 	const { uploads, start, retry, dismiss } = useBodyUploads(onPendingUploadsChange);
 	const slashItems = useMemo(() => buildSlashItems(m.editor.slash.items), [m.editor.slash.items]);

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Doc, Entry } from "../../../data/types.ts";
 import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
 import {
@@ -361,6 +361,116 @@ export const EditAllSchemaFieldTypes: Story = {
 				savedTags[0] === TAG_ID &&
 				savedTags[1] === created[0]?.id,
 		).toBe(true);
+	},
+};
+
+export const SlugFromTitle: Story = {
+	name: "ADM-EDT-40 글 설정의 주소 칸에서 제목으로 만들기를 누르면 제목으로 만든 주소로 바꾸고 입력칸을 전체 선택한다",
+	render: () => {
+		const { client, updates } = spyUpdates((fixtures) => {
+			const draft = fixtures.entries.find((entry) => entry.id === DRAFT_ID);
+			if (!draft) return;
+			draft.slug = "old-slug";
+			draft.fields.title = "제주 여행 2026";
+		});
+		(globalThis as Record<string, unknown>).__edt40 = updates;
+		return <EditorHarness client={client} collection="posts" id={DRAFT_ID} autosaveDelayMs={60_000} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(await canvas.findByRole("button", { name: "글 설정" }));
+		const slug = canvas.getByRole<HTMLInputElement>("textbox", { name: "주소" });
+		const make = canvas.getByRole("button", { name: "제목으로 만들기" });
+		const title = canvas.getByRole("textbox", { name: "제목" });
+		const isOff = () => make.matches(":disabled, [data-disabled]");
+		const before = isOff();
+		await userEvent.click(make);
+		const made = [slug.value, slug.value.slice(slug.selectionStart ?? 0, slug.selectionEnd ?? 0), isOff()];
+		const focused = document.activeElement === slug;
+		await userEvent.clear(title);
+		const withoutTitle = isOff();
+		// ADM-EDT-40.1
+		expect({ before, made, focused, withoutTitle }).toEqual({
+			before: false,
+			made: ["jeju-yeohaeng-2026", "jeju-yeohaeng-2026", true],
+			focused: true,
+			withoutTitle: true,
+		});
+		await pressSave(canvasElement);
+		await waitFor(() => {
+			// ADM-EDT-40.2
+			expect((globalThis as Record<string, unknown>).__edt40).toEqual([
+				expect.objectContaining({ slug: "jeju-yeohaeng-2026" }),
+			]);
+		});
+	},
+};
+
+export const NestedFolderPath: Story = {
+	name: "회귀: 겹친 폴더 경로의 …, /, 폴더, 제목이 따로 놓이고 사이 간격이 하나다",
+	render: () => {
+		const client = seedFixtures((fixtures) => {
+			const inner = {
+				id: "00000002-0000-4000-8000-000000000009",
+				scope: "posts",
+				name: "처음 시작하는 사람을 위한 아주 긴 안내 폴더",
+				parent_id: FOLDER_GUIDE_ID,
+				created_at: new Date(BASE_TIME),
+			};
+			fixtures.folders.push(inner);
+			const draft = fixtures.entries.find((entry) => entry.id === DRAFT_ID);
+			if (draft) draft.folder_id = inner.id;
+		});
+		return <EditorHarness client={client} collection="posts" id={DRAFT_ID} autosaveDelayMs={60_000} />;
+	},
+	play: async ({ canvasElement }) => {
+		const folder = await within(canvasElement).findByTitle("안내 / 처음 시작하는 사람을 위한 아주 긴 안내 폴더");
+		const parts = [...(folder.parentElement?.children ?? [])];
+		const boxes = parts.map((part) => part.getBoundingClientRect());
+		const gaps = boxes.slice(1).map((box, index) => Math.round(box.left - (boxes[index] as DOMRect).right));
+		expect([parts.map((part) => part.textContent), gaps]).toEqual([
+			["…", "/", "처음 시작하는 사람을 위한 아주 긴 안내 폴더", "/", "초안 글"],
+			[6, 6, 6, 6],
+		]);
+	},
+};
+
+export const TypeDateYear: Story = {
+	name: "회귀: 날짜의 연도를 한 자리씩 쳐도 칸이 비지 않고, 네 자리가 되면 저장할 값이 된다",
+	render: () => {
+		const { client, updates } = spyUpdates((fixtures) => {
+			fixtures.schema = makeBaseSchema({ eventAt: { type: "date", label: "행사 일시" } });
+			const draft = fixtures.entries.find((entry) => entry.id === DRAFT_ID);
+			if (draft) draft.fields.eventAt = new Date(2025, 11, 14, 10, 0).toISOString();
+		});
+		(globalThis as Record<string, unknown>).__dateUpdates = updates;
+		return <EditorHarness client={client} collection="posts" id={DRAFT_ID} autosaveDelayMs={60_000} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(await canvas.findByRole("button", { name: "글 설정" }));
+		const date = await canvas.findByLabelText<HTMLInputElement>("행사 일시");
+		date.focus();
+		/** 연도를 치는 동안 브라우저는 앞을 0으로 채운 값을 준다. */
+		const type = (value: string) => {
+			fireEvent.change(date, { target: { value } });
+			return date.value;
+		};
+		const typing = ["0002-12-14T10:00", "0020-12-14T10:00", "0202-12-14T10:00"];
+		expect([typing.map(type), canvas.queryByText("저장됨") !== null]).toEqual([typing, true]);
+		// 다 치지 않고 나가면 저장된 날짜로 돌아간다.
+		date.blur();
+		await waitFor(() => expect(date.value).toBe("2025-12-14T10:00"));
+		date.focus();
+		expect([...typing, "2026-12-14T10:00"].map(type).at(-1)).toBe("2026-12-14T10:00");
+		await pressSave(canvasElement);
+		const saved = (globalThis as Record<string, unknown>).__dateUpdates as { fields: { eventAt?: string } }[];
+		await waitFor(() => expect(saved[0]?.fields.eventAt).toMatch(/^2026-12-14T10:00:00[+-]\d{2}:\d{2}$/));
+		await waitFor(() => expect(canvas.queryByText("저장됨")).not.toBeNull());
+		// 비우면 값이 없어진다.
+		expect(type("")).toBe("");
+		await pressSave(canvasElement);
+		await waitFor(() => expect(saved[1]?.fields).not.toHaveProperty("eventAt", expect.any(String)));
 	},
 };
 

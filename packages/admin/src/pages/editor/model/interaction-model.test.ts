@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeDropTarget } from "./drop-target.ts";
+import { edgeScrollSpeed } from "./edge-scroll.ts";
 import { normalizeLinkInput } from "./link-input.ts";
 import { filterSlashItems, type SlashEntry } from "./slash-filter.ts";
 
@@ -67,5 +68,15 @@ describe("pages/editor 인터랙션 순수 모델", () => {
 		];
 		// ADM-INT-23.1
 		expect(inputs.map(normalizeLinkInput)).toEqual(inputs.map(() => null));
+	});
+
+	it("ADM-INT-25 가장자리 자동 스크롤 속도 함수가 위·아래 가장자리 거리와 이동 방향에 따라 속도를 계산한다", () => {
+		const view = { top: 100, bottom: 500 };
+		const speed = (pointerY: number, startY = 300) => edgeScrollSpeed(pointerY, view, startY);
+		const [nearTop, top, nearBottom, bottom] = [speed(160), speed(110), speed(440), speed(490)];
+		// ADM-INT-25.1
+		expect([nearTop < 0, top < nearTop, nearBottom > 0, bottom > nearBottom]).toEqual([true, true, true, true]);
+		// ADM-INT-25.2
+		expect([speed(300, 200), speed(172), speed(428), speed(120, 110), speed(480, 490)]).toEqual([0, 0, 0, 0, 0]);
 	});
 });

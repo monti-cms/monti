@@ -1,4 +1,5 @@
-import { Button, Field, FileRow } from "@monti-cms/ui";
+import { Button, Field, FileRow, FileSlot } from "@monti-cms/ui";
+import { useEffect, useRef } from "react";
 import { type MediaRef, useMediaRef } from "../../../entities/media/ui/media-library.tsx";
 import { usePickMedia } from "../../../entities/media/ui/media-workspace.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -51,13 +52,23 @@ export interface MediaFieldProps {
 }
 
 /**
- * 스키마 `media` 필드. 단건은 비었으면 `미디어 선택`, 골랐으면 파일 줄 안에 `바꾸기`가 있고, 다건은 라벨 줄 끝에 `추가`가 있다.
- * 읽기 전용이면 버튼을 두지 않는다.
+ * 스키마 `media` 필드. 비었으면 파일 줄과 같은 크기의 `미디어 선택` 칸이 있다. 고른 뒤에는 단건이면 파일 줄 안에 `바꾸기`가, 다건이면
+ * 라벨 줄 끝에 `추가`가 있다. 읽기 전용이면 버튼을 두지 않는다.
  */
 export function MediaField({ label, error, value, many = false, disabled = false, onChange }: MediaFieldProps) {
 	const m = useMessages();
 	const pickMedia = usePickMedia();
 	const ids = mediaIdsOf(value, many);
+	const addButton = useRef<HTMLButtonElement>(null);
+	const rows = useRef<HTMLDivElement>(null);
+	const pickedFromEmpty = useRef(false);
+	const isEmpty = ids.length === 0;
+	// 빈 칸에서 고르면 누른 버튼이 사라져, 피커가 초점을 돌려줄 곳이 없다. 새로 선 `추가`나 `바꾸기`로 옮긴다.
+	useEffect(() => {
+		if (isEmpty || !pickedFromEmpty.current) return;
+		pickedFromEmpty.current = false;
+		(addButton.current ?? rows.current?.querySelector("button"))?.focus();
+	}, [isEmpty]);
 
 	function removeId(id: string) {
 		const rest = ids.filter((each) => each !== id);
@@ -69,26 +80,28 @@ export function MediaField({ label, error, value, many = false, disabled = false
 			many,
 			onPick: (items) => {
 				const added = items.map((item) => item.id);
+				pickedFromEmpty.current = isEmpty;
 				onChange(many ? mergeMediaIds(ids, added) : added[0]);
 			},
 		});
 	}
 
 	const add =
-		many && !disabled ? (
-			<Button variant="quiet" size="xs" onClick={openPicker}>
+		many && !disabled && !isEmpty ? (
+			<Button ref={addButton} variant="quiet" size="xs" onClick={openPicker}>
 				{m.editor.panel.addTag}
 			</Button>
 		) : undefined;
 	return (
 		<Field label={label} error={error} trail={add}>
-			{ids.length === 0 && disabled ? (
-				<p className="m-0 w-full cursor-not-allowed rounded-control bg-fill px-3 py-2 text-ink-soft text-type-label opacity-40">
-					{m.editor.panel.noMedia}
-				</p>
-			) : null}
-			{ids.length > 0 ? (
-				<div className="flex flex-col gap-2">
+			{isEmpty ? (
+				<FileSlot
+					label={disabled ? m.editor.panel.noMedia : m.editor.panel.pickMedia}
+					onPick={disabled ? undefined : openPicker}
+					invalid={Boolean(error)}
+				/>
+			) : (
+				<div ref={rows} className="flex flex-col gap-2">
 					{ids.map((id) => (
 						<MediaFieldRow
 							key={id}
@@ -98,14 +111,7 @@ export function MediaField({ label, error, value, many = false, disabled = false
 						/>
 					))}
 				</div>
-			) : null}
-			{ids.length === 0 && !many && !disabled ? (
-				<div>
-					<Button variant="secondary" size="sm" onClick={openPicker}>
-						{m.editor.panel.pickMedia}
-					</Button>
-				</div>
-			) : null}
+			)}
 		</Field>
 	);
 }

@@ -105,6 +105,40 @@ export const AddMany: Story = {
 	},
 };
 
+const focusing = editorScene(
+	(fixtures) => {
+		emptyCover([mediaFile("m-1", "cover-1.png", "image/png"), mediaFile("m-2", "cover-2.png", "image/png")])(fixtures);
+		const posts = fixtures.schema.collections.posts;
+		if (posts) posts.fields.gallery = { type: "media", many: true, label: "사진첩" };
+	},
+	{ id: DRAFT_ID },
+);
+
+export const FocusAfterPick: Story = {
+	name: "회귀: 빈 미디어 칸에서 고르면 초점이 사라지지 않고 그 칸에 새로 선 버튼으로 간다",
+	render: focusing.render,
+	play: async ({ canvasElement }) => {
+		const panel = await openSettings(canvasElement);
+		const focusAfter = async (label: string, name: string) => {
+			const field = panel.getByText(label).closest<HTMLElement>('[data-slot="field"]');
+			if (!field) throw new Error(`${label} 칸이 없다`);
+			await userEvent.click(within(field).getByRole("button", { name: "미디어 선택" }));
+			await pick(name);
+			await within(field).findByText(name);
+			await waitFor(() => {
+				if (screen.queryByRole("dialog")) throw new Error("피커가 아직 열려 있다");
+			});
+			// 창은 닫힌 뒤에 초점을 돌려준다.
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			return document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent;
+		};
+		expect([await focusAfter("대표 이미지", "cover-1.png"), await focusAfter("사진첩", "cover-2.png")]).toEqual([
+			"바꾸기",
+			"추가",
+		]);
+	},
+};
+
 const shelf = editorScene(
 	emptyCover([
 		...Array.from({ length: 30 }, (_, index) => mediaFile(`bulk-${index}`, `bulk-${index}.png`, "image/png")),

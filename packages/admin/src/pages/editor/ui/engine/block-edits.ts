@@ -101,10 +101,19 @@ export function insertBlockAt(tr: Transaction, pos: number, node: ProseMirrorNod
 	return next;
 }
 
-/** 커서 자리에 블록을 넣고 커서를 아래 문단에 둔다. 커서가 빈 목록 항목이나 인용의 빈 줄에 있으면 블록이 그 줄을 대신한다. */
-export function insertBlock(tr: Transaction, node: ProseMirrorNode): void {
-	const next = insertBlockAt(tr, clearEmptyLine(tr, tr.selection.from), node);
+/**
+ * 커서 자리에 블록들을 차례로 넣고 커서를 맨 아래 문단에 둔다. 커서가 빈 목록 항목이나 인용의 빈 줄에 있으면 블록이 그 줄을 대신한다.
+ */
+export function insertBlocks(tr: Transaction, nodes: readonly ProseMirrorNode[]): void {
+	if (nodes.length === 0) return;
+	let next = clearEmptyLine(tr, tr.selection.from);
+	for (const node of nodes) next = insertBlockAt(tr, next, node);
 	tr.setSelection(TextSelection.create(tr.doc, next + 1)).scrollIntoView();
+}
+
+/** 커서 자리에 블록 하나를 넣는다. */
+export function insertBlock(tr: Transaction, node: ProseMirrorNode): void {
+	insertBlocks(tr, [node]);
 }
 
 /** `pos`의 블록을 지운다. 감싼 자리가 비면 안 되면 빈 문단을 남긴다. */

@@ -1,12 +1,15 @@
-import { Field, FloatingPanel, Input } from "@monti-cms/ui";
+import { FloatingPanel } from "@monti-cms/ui";
 import type { Collection, Entry } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { SchemaFields } from "./schema-fields.tsx";
+import { SlugField } from "./slug-field.tsx";
 
 export interface SettingsPanelProps {
 	collection: Collection;
 	slug: string | null;
 	fields: Record<string, unknown>;
+	/** 제목으로 쓰는 필드. 이 값으로 주소를 만든다. */
+	titleKey: string;
 	omitFieldKey?: string;
 	missingKeys: readonly string[];
 	slugError?: string | null;
@@ -26,6 +29,7 @@ export function EntryMetadataForm({
 	collection,
 	slug,
 	fields,
+	titleKey,
 	omitFieldKey,
 	missingKeys,
 	slugError,
@@ -42,20 +46,13 @@ export function EntryMetadataForm({
 
 	return (
 		<div className="flex flex-col gap-4">
-			<Field label={m.editor.panel.slug} error={resolvedSlugError}>
-				<Input
-					size="md"
-					value={slug ?? ""}
-					placeholder={m.editor.panel.slugPlaceholder}
-					disabled={disabled}
-					aria-label={m.editor.panel.slug}
-					aria-invalid={Boolean(resolvedSlugError) || undefined}
-					onChange={(event) => {
-						const raw = event.target.value;
-						onSlugChange(raw.trim() === "" ? null : raw);
-					}}
-				/>
-			</Field>
+			<SlugField
+				value={slug}
+				title={String(fields[titleKey] ?? "")}
+				error={resolvedSlugError}
+				disabled={disabled}
+				onChange={onSlugChange}
+			/>
 			<SchemaFields
 				fields={collection.fields}
 				values={fields}

@@ -1,11 +1,11 @@
 import type { Editor } from "@tiptap/react";
-import type { MediaItem } from "../../../../data/types.ts";
 import { useMediaRef } from "../../../../entities/media/ui/media-library.tsx";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
 import type { MediaBlockType } from "../../model/media-adapter.ts";
 import { resolveMediaUrl } from "../../model/media-refs.ts";
 import { removeBlock } from "./block-edits.ts";
-import { setBlockAttrs, typeBlockAttr, useBodyHost } from "./body-host.tsx";
+import { addBelow } from "./block-transforms.ts";
+import { editBody, setBlockAttrs, typeBlockAttr, useBodyHost } from "./body-host.tsx";
 
 interface MediaBlockOf {
 	editor: Editor;
@@ -41,9 +41,23 @@ export function useMediaBlock(type: MediaBlockType, { editor, node, getPos }: Me
 			const pos = getPos();
 			if (pos !== undefined) editor.commands.setNodeSelection(pos);
 		},
+		/** 블록 바로 아래의 빈 문단으로 커서를 옮긴다. 아래가 빈 문단이 아니면 새로 만든다. */
+		writeBelow: () => {
+			const pos = getPos();
+			if (pos === undefined) return;
+			editBody(editor, (tr) => {
+				const { nodeAfter: block } = tr.doc.resolve(pos);
+				const below = pos + (block?.nodeSize ?? 0);
+				const next = tr.doc.resolve(below).nodeAfter;
+				addBelow(tr, next?.type.name === "paragraph" && next.content.size === 0 ? below : pos);
+			});
+		},
 		replace: () =>
-			// 직접 적힌 주소는 예전 파일의 것이므로 함께 비운다.
-			pickMedia(type, (item: MediaItem) => set({ mediaId: item.id, [ADDRESS[type]]: null })),
+			pickMedia({
+				kind: type,
+				// 직접 적힌 주소는 예전 파일의 것이므로 함께 비운다.
+				onPick: ([item]) => item && set({ mediaId: item.id, [ADDRESS[type]]: null }),
+			}),
 		remove: () => {
 			const pos = getPos();
 			if (pos === undefined) return;

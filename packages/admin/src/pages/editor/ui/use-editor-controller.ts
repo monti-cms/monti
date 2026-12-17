@@ -225,6 +225,7 @@ export function useEditorController({
 	);
 
 	const formProps = {
+		titleKey: data.titleKey,
 		missingKeys: isPublishedView ? [] : save.missingKeys,
 		slugError: isPublishedView ? null : save.slugError,
 		relationsByCollection: data.relationsByCollection,

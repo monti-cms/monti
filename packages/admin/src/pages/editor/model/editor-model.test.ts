@@ -9,6 +9,7 @@ import {
 	isSafeHref,
 	validateForPublish,
 } from "./editor-model.ts";
+import { slugFromTitle } from "./slug.ts";
 import type { TiptapDoc } from "./tiptap-json.ts";
 
 describe("pages/editor 순수 모델", () => {
@@ -345,5 +346,15 @@ describe("pages/editor 순수 모델", () => {
 		expect(
 			duplicated.blocks[0]?.id === "dup-1" && duplicated.blocks[1]?.id !== "dup-1" && Boolean(duplicated.blocks[1]?.id),
 		).toBe(true);
+	});
+
+	it("ADM-EDT-41 제목을 주소로 바꾸는 함수가 한글 로마자 변환과 영문·숫자·하이픈 정규화를 수행한다", () => {
+		// ADM-EDT-41.1
+		expect(["제주 여행", "Hello, Monti CMS 2026!"].map(slugFromTitle)).toEqual([
+			"jeju-yeohaeng",
+			"hello-monti-cms-2026",
+		]);
+		// ADM-EDT-41.2
+		expect(slugFromTitle("   ---   ")).toBeNull();
 	});
 });

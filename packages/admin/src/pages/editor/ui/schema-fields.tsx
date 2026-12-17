@@ -3,8 +3,8 @@ import { useRef } from "react";
 import type { Entry, Field as FieldSchema } from "../../../data/types.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { datetimeLocalToIso, isoToDatetimeLocal } from "../model/datetime.ts";
 import { type ConditionalFieldValue, changeConditionalOption } from "../model/editor-model.ts";
+import { DateField } from "./date-field.tsx";
 import { MediaField } from "./media-field.tsx";
 
 export interface SchemaFieldsProps {
@@ -173,16 +173,14 @@ export function SchemaFields({
 
 				if (field.type === "date") {
 					return (
-						<Field key={key} label={label} error={requiredError}>
-							<Input
-								size="md"
-								type="datetime-local"
-								value={isoToDatetimeLocal(value)}
-								disabled={disabled}
-								aria-label={label}
-								onChange={(event) => onChange(key, datetimeLocalToIso(event.target.value))}
-							/>
-						</Field>
+						<DateField
+							key={key}
+							label={label}
+							error={requiredError}
+							value={value}
+							disabled={disabled}
+							onChange={(next) => onChange(key, next)}
+						/>
 					);
 				}
 

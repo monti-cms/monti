@@ -3,7 +3,8 @@ import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } f
 import { computeDropTarget } from "../../model/drop-target.ts";
 import { blockBox, blockPositions } from "./block-spots.ts";
 import { type BlockPlace, moveBlockTo } from "./block-transforms.ts";
-import { editBody } from "./body-host.tsx";
+import { canvasOf, editBody } from "./body-host.tsx";
+import { runEdgeScroll } from "./edge-scroll.ts";
 
 /** 이만큼(px) 움직여야 끌기로 본다. 그보다 적으면 메뉴를 여는 누름이다. */
 const DRAG_START = 4;
@@ -30,6 +31,10 @@ function dropAt({ view, state }: Editor, pos: number, y: number): BlockPlace | n
 	return target && at !== undefined && at !== null ? { pos: at, place: target.place } : null;
 }
 
+/** 놓일 자리까지 같은 끌기인지. 같으면 다시 그리지 않는다. */
+const isSame = (a: BlockDrag, b: BlockDrag) =>
+	a.x === b.x && a.y === b.y && a.drop?.pos === b.drop?.pos && a.drop?.place === b.drop?.place;
+
 /** 끌기가 끝나며 따라오는 누름 한 번을 버린다. 손잡이 위에서 놓아도 메뉴가 열리지 않는다. */
 function dropClick(): void {
 	const swallow = (event: Event) => {
@@ -40,7 +45,7 @@ function dropClick(): void {
 	setTimeout(() => window.removeEventListener("click", swallow, true), 0);
 }
 
-/** 손잡이로 블록 끌어 옮기기. `Escape`를 누르면 옮기지 않고 그만둔다. */
+/** 손잡이로 블록 끌어 옮기기. 본문 위아래 가장자리에서는 스크롤된다. `Escape`를 누르면 옮기지 않고 그만둔다. */
 export function useBlockDrag(editor: Editor) {
 	const [drag, setDrag] = useState<BlockDrag | null>(null);
 	const finish = useRef<(() => void) | null>(null);
@@ -51,6 +56,7 @@ export function useBlockDrag(editor: Editor) {
 		finish.current?.();
 		const listening = new AbortController();
 		const on = { signal: listening.signal, capture: true };
+		const canvas = canvasOf(editor);
 		let now: BlockDrag | null = null;
 		const stop = () => {
 			listening.abort();
@@ -58,12 +64,27 @@ export function useBlockDrag(editor: Editor) {
 			setDrag(null);
 		};
 		finish.current = stop;
+		/** 포인터 자리에서 놓일 자리를 다시 잰다. 포인터가 본문 칸 위아래를 벗어나면 보이는 끝에서 잰다. */
+		const update = (x: number, y: number) => {
+			const { top, bottom } = canvas.getBoundingClientRect();
+			const next = { pos, x, y, drop: dropAt(editor, pos, Math.min(Math.max(y, top), bottom)) };
+			if (now && isSame(now, next)) return;
+			now = next;
+			setDrag(now);
+		};
 		const onMove = (event: PointerEvent) => {
 			const { clientX: x, clientY: y } = event;
 			if (event.pointerId !== pointerId) return;
-			if (!now && Math.hypot(x - clientX, y - clientY) < DRAG_START) return;
-			now = { pos, x, y, drop: dropAt(editor, pos, y) };
-			setDrag(now);
+			const starts = now === null;
+			if (starts && Math.hypot(x - clientX, y - clientY) < DRAG_START) return;
+			update(x, y);
+			if (starts) {
+				runEdgeScroll(canvas, { startY: clientY, pointerY: () => now?.y ?? clientY, signal: listening.signal });
+			}
+		};
+		// 포인터가 멈춰 있어도 본문이 스크롤되면(가장자리 · 휠) 놓일 자리가 바뀐다.
+		const onScroll = () => {
+			if (now) update(now.x, now.y);
 		};
 		const onUp = (event: PointerEvent) => {
 			if (event.pointerId !== pointerId) return;
@@ -83,6 +104,9 @@ export function useBlockDrag(editor: Editor) {
 		window.addEventListener("pointerup", onUp, on);
 		window.addEventListener("pointercancel", stop, on);
 		window.addEventListener("keydown", onKeyDown, on);
+		canvas.addEventListener("scroll", onScroll, on);
+		// 창이 초점을 잃을 때만 받는다. `capture`로 받으면 안의 요소가 초점을 잃을 때도 온다.
+		window.addEventListener("blur", stop, { signal: listening.signal });
 	};
 	return { drag, start };
 }

@@ -4,11 +4,20 @@ import type { Editor } from "@tiptap/react";
 import { createContext, useContext } from "react";
 import type { MediaItem } from "../../../../data/types.ts";
 
+interface BodyMediaRequest {
+	/** `image`는 이미지만 고른다. */
+	kind: "image" | "file";
+	/** 여러 개를 함께 고른다. */
+	many?: boolean;
+	/** 고른 차례대로 준다. 고르지 않고 닫으면 부르지 않는다. */
+	onPick: (items: readonly MediaItem[]) => void;
+}
+
 /** 본문 블록이 편집 화면에 부탁하는 것. */
 export interface BodyHost {
 	readOnly: boolean;
-	/** 미디어 피커를 연다. `image`는 이미지 전용이다. 고르지 않고 닫으면 아무 일도 없다. */
-	pickMedia: (kind: "image" | "file", onPick: (item: MediaItem) => void) => void;
+	/** 미디어 피커를 연다. */
+	pickMedia: (request: BodyMediaRequest) => void;
 }
 
 const BodyHostContext = createContext<BodyHost | null>(null);

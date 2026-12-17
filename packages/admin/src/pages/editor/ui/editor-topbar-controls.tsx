@@ -14,6 +14,7 @@ import type { RefObject } from "react";
 import type { PublicationState } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { BodyHistory } from "./body-editor.tsx";
+import { TopbarTitle } from "./topbar-title.tsx";
 
 export interface PublishSplitControlProps {
 	status: PublicationState;
@@ -108,8 +109,8 @@ function HistoryButtons({ history, onUndo, onRedo }: { history: BodyHistory; onU
 }
 
 export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "onViewPublished"> {
-	folderLabel: string | null;
-	folderTitle?: string | null;
+	/** 글이 든 폴더의 이름들, 바깥부터. 폴더 밖이면 비었다. */
+	folders: readonly string[];
 	title: string;
 	publishedAt: Date | null;
 	hasBody: boolean;
@@ -136,8 +137,7 @@ export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "on
  * - 발행본 보기: 전용 읽기 헤더로 전환해 `< 초안으로` · 제목 · 발행 시각 · 글 설정 · `이 버전으로 되돌리기` · `초안으로 돌아가기`만 표시한다.
  */
 export function EditorHeaderBar({
-	folderLabel,
-	folderTitle,
+	folders,
 	title,
 	publishedAt,
 	status,
@@ -215,28 +215,6 @@ export function EditorHeaderBar({
 					? m.editor.savedShort
 					: null;
 
-	const titleNode = (
-		<span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
-			{folderLabel ? (
-				<>
-					<span
-						title={folderTitle ?? folderLabel}
-						className="min-w-6 max-w-36 shrink-[4] truncate font-medium text-ink-soft"
-					>
-						{folderLabel}
-					</span>
-					{/* 폴더 이름이 잘려도 구분선은 남도록 자르는 칸 밖에 둔다. 구분선만 남지 않게 폴더 이름도 말줄임표만큼은 남긴다. */}
-					<span aria-hidden="true" className="shrink-0 font-medium text-ink-soft">
-						/
-					</span>
-				</>
-			) : null}
-			<span title={title || m.list.untitled} className="min-w-0 max-w-72 shrink truncate">
-				{title || m.list.untitled}
-			</span>
-		</span>
-	);
-
 	const actionsNode = (
 		<>
 			{hasBody ? <HistoryButtons history={history} onUndo={onUndo} onRedo={onRedo} /> : null}
@@ -293,7 +271,7 @@ export function EditorHeaderBar({
 		<EditorTopbar
 			onBack={onBack}
 			backLabel={m.editor.back}
-			title={titleNode}
+			title={<TopbarTitle folders={folders} title={title} />}
 			meta={<StatusDot status={status} label={m.list.statusLabels[status]} />}
 			actions={actionsNode}
 		/>

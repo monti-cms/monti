@@ -37,7 +37,8 @@ function DragMarks({ editor, drag: { pos, x, y, drop } }: { editor: Editor; drag
 					<DropLine />
 				</Anchored>
 			) : null}
-			<Anchored anchor={{ spot: () => ({ left: x + 12, top: y }), context }} place="below-start">
+			{/* 포인터를 따라가므로 본문과 이어 두지 않는다. 이어 두면 포인터가 본문 칸을 벗어날 때 숨는다. */}
+			<Anchored anchor={{ spot: () => ({ left: x + 12, top: y }) }} place="below-start">
 				<HeldBlock kind={nameOf(m, editor, pos)} text={state.doc.nodeAt(pos)?.textContent} />
 			</Anchored>
 		</>

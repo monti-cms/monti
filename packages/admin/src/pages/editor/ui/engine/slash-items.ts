@@ -36,11 +36,11 @@ function insertDivider(tr: Transaction): void {
 	if (horizontalRule) insertBlock(tr, horizontalRule.create());
 }
 
-/** 미디어 피커를 열고, 고른 파일을 커서 자리에 넣는다. */
+/** 미디어 피커를 열고, 고른 파일들을 커서 자리에 넣는다. */
 const pickInto =
-	(type: "image" | "file"): SlashItem["after"] =>
+	(kind: "image" | "file"): SlashItem["after"] =>
 	(editor, host) =>
-		host.pickMedia(type, (item) => insertMedia(editor, type, item));
+		host.pickMedia({ kind, many: true, onPick: (items) => insertMedia(editor, kind, items) });
 
 const KEYWORDS: Record<TurnKind, string> = {
 	paragraph: "p paragraph text 본문",
