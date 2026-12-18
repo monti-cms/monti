@@ -3,7 +3,7 @@ import { type PointerEvent as ReactPointerEvent, useEffect, useRef, useState } f
 import { computeDropTarget } from "../../model/drop-target.ts";
 import { blockBox, blockPositions } from "./block-spots.ts";
 import { type BlockPlace, moveBlockTo } from "./block-transforms.ts";
-import { canvasOf, editBody } from "./body-host.tsx";
+import { editBody, useCanvas } from "./body-host.tsx";
 import { runEdgeScroll } from "./edge-scroll.ts";
 
 /** 이만큼(px) 움직여야 끌기로 본다. 그보다 적으면 메뉴를 여는 누름이다. */
@@ -49,14 +49,14 @@ function dropClick(): void {
 export function useBlockDrag(editor: Editor) {
 	const [drag, setDrag] = useState<BlockDrag | null>(null);
 	const finish = useRef<(() => void) | null>(null);
+	const canvas = useCanvas(editor);
 	useEffect(() => () => finish.current?.(), []);
 
 	const start = ({ button, pointerId, clientX, clientY }: ReactPointerEvent, pos: number) => {
-		if (button !== 0) return;
+		if (button !== 0 || !canvas) return;
 		finish.current?.();
 		const listening = new AbortController();
 		const on = { signal: listening.signal, capture: true };
-		const canvas = canvasOf(editor);
 		let now: BlockDrag | null = null;
 		const stop = () => {
 			listening.abort();

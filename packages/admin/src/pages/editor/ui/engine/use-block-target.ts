@@ -3,7 +3,7 @@ import { CellSelection } from "@tiptap/pm/tables";
 import { type Editor, useEditorState } from "@tiptap/react";
 import { useEffect, useState } from "react";
 import { caretBlock, findBlock } from "./block-spots.ts";
-import { canvasOf } from "./body-host.tsx";
+import { useCanvas } from "./body-host.tsx";
 import { isFloating } from "./use-dismiss.ts";
 
 /** 포인터가 가리키는 것. 각주처럼 손잡이를 두지 않는 곳이면 `pos`가 없다. */
@@ -51,8 +51,9 @@ export function useBlockTarget(editor: Editor) {
 			cells: now.state.selection instanceof CellSelection && now.state.selection.ranges.length > 1,
 		}),
 	});
+	const canvas = useCanvas(editor);
 	useEffect(() => {
-		const canvas = canvasOf(editor);
+		if (!canvas) return;
 		const onMove = (event: Event) => {
 			const next = pointedAt(editor, event as PointerEvent);
 			if (next) setPointed((was) => (was?.pos === next.pos ? was : next));
@@ -72,7 +73,7 @@ export function useBlockTarget(editor: Editor) {
 			canvas.removeEventListener("pointerleave", onLeave);
 			editor.off("transaction", onTransaction);
 		};
-	}, [editor]);
+	}, [editor, canvas]);
 	const free = pointed ? pointed.pos : writing ? caret : null;
 	const pos = cells ? null : (held ?? free);
 	return { pos, hold: (on: boolean) => setHeld(on ? pos : null) };

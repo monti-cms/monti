@@ -10,6 +10,8 @@ export interface OverlayHost {
 	open?: true;
 	/** 가장 가까운 ScrollArea 안의 층. 글과 함께 스크롤되고 함께 잘린다. */
 	scrollLayer?: HTMLElement | null;
+	/** 가장 가까운 ScrollArea의 스크롤 칸. 없으면 ScrollArea 밖, `null`이면 칸이 생기는 중이다. */
+	viewport?: HTMLElement | null;
 	/** WorkspaceShell 안의 층. 앱 화면 위, Monti 창 아래에 선다. */
 	workspaceLayer?: HTMLElement | null;
 }
@@ -19,10 +21,10 @@ const OverlayHostContext = createContext<OverlayHost>({});
 /** 준 것만 바꾸고 나머지는 바깥 값을 이어받는다. */
 export function OverlayHostProvider({ children, ...next }: OverlayHost & { children: ReactNode }) {
 	const outer = useContext(OverlayHostContext);
-	const { container, open, scrollLayer, workspaceLayer } = { ...outer, ...next };
+	const { container, open, scrollLayer, viewport, workspaceLayer } = { ...outer, ...next };
 	const value = useMemo(
-		() => ({ container, open, scrollLayer, workspaceLayer }),
-		[container, open, scrollLayer, workspaceLayer],
+		() => ({ container, open, scrollLayer, viewport, workspaceLayer }),
+		[container, open, scrollLayer, viewport, workspaceLayer],
 	);
 	return <OverlayHostContext.Provider value={value}>{children}</OverlayHostContext.Provider>;
 }

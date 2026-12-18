@@ -1,3 +1,4 @@
+import { useScrollViewport } from "@monti-cms/ui";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
@@ -42,9 +43,10 @@ export function editBody(editor: Editor, edit: (tr: Transaction) => void, { scro
 		.run();
 }
 
-/** 본문이 놓인 스크롤 칸. 본문 왼쪽 여백과 아래 빈 곳까지 담는다. */
-export function canvasOf({ view }: Editor): Element {
-	return view.dom.closest("[data-slot=scroll-area-viewport]") ?? view.dom;
+/** 본문이 놓인 스크롤 칸. 본문 왼쪽 여백과 아래 빈 곳까지 담는다. ScrollArea 밖이면 본문 자신, 칸이 생기는 중이면 `null`이다. */
+export function useCanvas(editor: Editor | null): Element | null {
+	const viewport = useScrollViewport();
+	return viewport === undefined ? (editor?.view.dom ?? null) : viewport;
 }
 
 /** 블록 하나의 속성만 바꾼다. 노드를 새로 갈지 않아 고른 상태가 남는다. */
