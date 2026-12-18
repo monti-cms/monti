@@ -3,12 +3,17 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 import type { Entry, Folder, MediaDetail, MediaListInput } from "../../../data/types.ts";
-import type { UploadTransport } from "../../../entities/media/api/upload.ts";
 import { shortDoc } from "../../../fixtures/docs.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
-import { createMemoryClient, type MemoryClient, type MemoryClientOptions } from "../../../shared/api/memory-client.ts";
+import {
+	createMemoryClient,
+	type MemoryClient,
+	type MemoryClientOptions,
+	memoryTransport,
+} from "../../../shared/api/memory-client.ts";
 import { AdminClientProvider } from "../../../shared/api/provider.tsx";
+import type { UploadTransport } from "../../../shared/api/upload-transport.ts";
 import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
 import type { OpenEntryTarget } from "./media-detail-panel.tsx";
 import { MediaPage, type MediaSearchState } from "./media-page.tsx";
@@ -169,12 +174,11 @@ function MediaStoryHarness({
 	return (
 		<I18nProvider language="ko">
 			<QueryClientProvider client={qc}>
-				<AdminClientProvider client={client ?? resolvedClient}>
+				<AdminClientProvider client={client ?? resolvedClient} transport={uploadTransport ?? memoryTransport}>
 					<div className="flex h-screen flex-col">
 						<MediaPage
 							folder={search.folder}
 							file={search.file}
-							uploadTransport={uploadTransport}
 							onSearchChange={(next) => {
 								setSearch(next);
 								onSearchChangeSpy?.(next);
@@ -1431,7 +1435,7 @@ function RefetchFolderHarness({ client }: { client: MemoryClient }) {
 	return (
 		<I18nProvider language="ko">
 			<QueryClientProvider client={qc}>
-				<AdminClientProvider client={client}>
+				<AdminClientProvider client={client} transport={memoryTransport}>
 					<div className="flex h-screen flex-col">
 						<button type="button" onClick={() => setSearch({ folder: "f-new" })}>
 							새 폴더 주소로 열기

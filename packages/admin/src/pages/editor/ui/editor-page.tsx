@@ -3,7 +3,6 @@ import { type Dispatch, type ReactNode, type SetStateAction, useRef, useState } 
 import type { Entry } from "../../../data/types.ts";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { folderPath } from "../../../entities/folder/model/tree.ts";
-import type { UploadTransport } from "../../../entities/media/api/upload.ts";
 import { MediaWorkspace } from "../../../entities/media/ui/media-workspace.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { isComposingKey } from "../../../shared/lib/keyboard.ts";
@@ -26,8 +25,6 @@ export interface EditorPageProps {
 	folder?: string;
 	/** 자동 저장 디바운스 대기 시간(ms). 기본 1200ms. */
 	autosaveDelayMs?: number;
-	/** 파일 바이트를 보내는 전송기. 없으면 받은 업로드 주소로 바로 올린다. */
-	uploadTransport?: UploadTransport;
 	aiLauncher?: ReactNode;
 	onBack: () => void;
 	onOpenEntry: (next: { id: string; locale?: string; replace?: boolean }) => void;
@@ -38,7 +35,7 @@ export interface EditorPageProps {
 }
 
 /** 글 편집 화면(슬라이스 1: 기본 편집 · 스키마 필드 · 저장 · 발행 · 충돌). */
-export function EditorPage({ uploadTransport, ...props }: EditorPageProps) {
+export function EditorPage(props: EditorPageProps) {
 	// 글을 바꿔도 지금처럼 유지되는 화면 상태(글 설정 패널 열림, 토스트)는 세션 바깥에 둔다.
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	const { toast, pushToast } = useEditorToast();
@@ -50,7 +47,7 @@ export function EditorPage({ uploadTransport, ...props }: EditorPageProps) {
 		folder: props.folder,
 	});
 	return (
-		<MediaWorkspace uploadTransport={uploadTransport}>
+		<MediaWorkspace>
 			<EditorScreen
 				key={key}
 				{...props}
@@ -64,7 +61,7 @@ export function EditorPage({ uploadTransport, ...props }: EditorPageProps) {
 	);
 }
 
-interface EditorScreenProps extends Omit<EditorPageProps, "uploadTransport"> {
+interface EditorScreenProps extends EditorPageProps {
 	adopt: (entry: Entry) => void;
 	pushToast: (toast: Omit<EditorToast, "id">) => void;
 	settingsOpen: boolean;

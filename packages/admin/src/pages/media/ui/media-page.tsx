@@ -4,7 +4,6 @@ import { type ReactNode, useCallback, useMemo, useRef } from "react";
 import { FOLDER_LIMIT } from "../../../entities/folder/model/shelf.ts";
 import { descendantFolderIds } from "../../../entities/folder/model/tree.ts";
 import { useFolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
-import type { UploadTransport } from "../../../entities/media/api/upload.ts";
 import { MediaLoadError } from "../../../entities/media/ui/media-load-error.tsx";
 import { MediaPager } from "../../../entities/media/ui/media-pager.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -33,13 +32,12 @@ export interface MediaPageProps {
 	folder?: string;
 	file?: string;
 	aiLauncher?: ReactNode;
-	uploadTransport?: UploadTransport;
 	onSearchChange: (next: MediaSearchState, options?: SearchChangeOptions) => void;
 	onOpenEntry?: (target: OpenEntryTarget) => void;
 }
 
 /** 미디어 라이브러리 화면(`#/media?folder&file`). */
-export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchChange, onOpenEntry }: MediaPageProps) {
+export function MediaPage({ folder, file, aiLauncher, onSearchChange, onOpenEntry }: MediaPageProps) {
 	const m = useMessages();
 	// 콜백이 늘 최신 주소를 보도록 검색값 하나만 ref에 담는다.
 	const latestSearchRef = useRef<MediaSearchState>({ folder, file });
@@ -85,7 +83,6 @@ export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchC
 
 	const actions = useMediaActions({
 		currentFolderId: data.currentFolderId,
-		uploadTransport,
 		onClearSelection: clearSelection,
 		onSetSelectedIds: (ids) => setSelectedIds(new Set(ids)),
 		onFilesTrashed: handleFilesTrashed,

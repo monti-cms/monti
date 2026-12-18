@@ -4,11 +4,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { fn, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Block, Doc } from "../../../data/types.ts";
-import type { UploadTransport } from "../../../entities/media/api/upload.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import type { AdminClient } from "../../../shared/api/client.ts";
-import type { MemoryClientOptions } from "../../../shared/api/memory-client.ts";
+import { type MemoryClientOptions, memoryTransport } from "../../../shared/api/memory-client.ts";
 import { AdminClientProvider } from "../../../shared/api/provider.tsx";
+import type { UploadTransport } from "../../../shared/api/upload-transport.ts";
 import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
 import { EditorPage, type EditorPageProps } from "./editor-page.tsx";
 import { EntrySideEditor, type EntrySideEditorProps } from "./entry-side-editor.tsx";
@@ -16,9 +16,11 @@ import { DRAFT_ID, ENTRY_ID, recordCalls, seedFixtures } from "./story-fixtures.
 
 export function EditorHarness({
 	client,
+	uploadTransport,
 	...props
 }: Omit<EditorPageProps, "onBack" | "onOpenEntry"> & {
 	client: AdminClient;
+	uploadTransport?: UploadTransport;
 	onBack?: () => void;
 	onOpenEntry?: (next: { id: string; locale?: string; replace?: boolean }) => void;
 }) {
@@ -26,7 +28,7 @@ export function EditorHarness({
 	const [currentLocale, setCurrentLocale] = useState(props.locale);
 
 	return (
-		<EditorProviders client={client}>
+		<EditorProviders client={client} uploadTransport={uploadTransport}>
 			<EditorPage
 				{...props}
 				id={currentId}
@@ -42,14 +44,22 @@ export function EditorHarness({
 	);
 }
 
-/** 편집 화면 스토리의 공급자(말 · 클라이언트 · 쿼리)와 화면 크기 틀. */
-export function EditorProviders({ client, children }: { client: AdminClient; children: ReactNode }) {
+/** 편집 화면 스토리의 공급자(말 · 클라이언트 · 쿼리)와 화면 크기 틀. 전송기를 주지 않으면 바로 성공한다. */
+export function EditorProviders({
+	client,
+	uploadTransport,
+	children,
+}: {
+	client: AdminClient;
+	uploadTransport?: UploadTransport;
+	children: ReactNode;
+}) {
 	const [queryClient] = useState(
 		() => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } }),
 	);
 	return (
 		<I18nProvider language="ko">
-			<AdminClientProvider client={client}>
+			<AdminClientProvider client={client} transport={uploadTransport ?? memoryTransport}>
 				<QueryClientProvider client={queryClient}>
 					<div className="h-screen w-full overflow-hidden">{children}</div>
 				</QueryClientProvider>
@@ -171,7 +181,7 @@ export function SideEditorHarness({
 	return (
 		<I18nProvider language="ko">
 			<QueryClientProvider client={queryClient}>
-				<AdminClientProvider client={client}>
+				<AdminClientProvider client={client} transport={memoryTransport}>
 					<div className="flex h-screen justify-end bg-frame p-2">
 						<EntrySideEditor {...props} onClose={props.onClose ?? fn()} onOpenEntry={props.onOpenEntry ?? fn()} />
 					</div>

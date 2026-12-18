@@ -2,7 +2,6 @@ import { Button, FloatingPanel, Icon, StatusDot } from "@monti-cms/ui";
 import { Check } from "lucide-react";
 import type { Entry } from "../../../data/types.ts";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
-import type { UploadTransport } from "../../../entities/media/api/upload.ts";
 import { MediaWorkspace } from "../../../entities/media/ui/media-workspace.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { isDirty, saveStatus } from "../model/editor-session.ts";
@@ -20,8 +19,6 @@ export interface EntrySideEditorProps {
 	locale?: string;
 	folder?: string;
 	autosaveDelayMs?: number;
-	/** 파일 바이트를 보내는 전송기. 없으면 받은 업로드 주소로 바로 올린다. */
-	uploadTransport?: UploadTransport;
 	onClose: () => void;
 	onOpenEntry: (next: { id: string; locale?: string; replace?: boolean }) => void;
 	/** 라우터가 이동하기 전에 이 편집기에 나가도 되는지 묻게 등록하는 곳. */
@@ -29,7 +26,7 @@ export interface EntrySideEditorProps {
 }
 
 /** `body: false` 컬렉션(`tags` 등)을 목록 화면 오른쪽 상세 패널(`FloatingPanel`)에서 바로 편집한다. */
-export function EntrySideEditor({ uploadTransport, ...props }: EntrySideEditorProps) {
+export function EntrySideEditor(props: EntrySideEditorProps) {
 	const { toast, pushToast } = useEditorToast();
 	const { key, adopt } = useSessionKey({
 		collection: props.collection,
@@ -38,14 +35,14 @@ export function EntrySideEditor({ uploadTransport, ...props }: EntrySideEditorPr
 		folder: props.folder,
 	});
 	return (
-		<MediaWorkspace uploadTransport={uploadTransport}>
+		<MediaWorkspace>
 			<SideEditor key={key} {...props} adopt={adopt} pushToast={pushToast} />
 			<EditorToastView toast={toast} />
 		</MediaWorkspace>
 	);
 }
 
-interface SideEditorProps extends Omit<EntrySideEditorProps, "uploadTransport"> {
+interface SideEditorProps extends EntrySideEditorProps {
 	adopt: (entry: Entry) => void;
 	pushToast: (toast: Omit<EditorToast, "id">) => void;
 }

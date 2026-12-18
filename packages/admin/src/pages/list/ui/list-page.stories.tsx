@@ -5,7 +5,12 @@ import { expect, fireEvent, fn, spyOn, userEvent, waitFor, within } from "storyb
 import type { Entry, Folder, PublicationState, Schema, Template } from "../../../data/types.ts";
 import { shortDoc } from "../../../fixtures/docs.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
-import { createMemoryClient, type MemoryClient, type MemoryClientOptions } from "../../../shared/api/memory-client.ts";
+import {
+	createMemoryClient,
+	type MemoryClient,
+	type MemoryClientOptions,
+	memoryTransport,
+} from "../../../shared/api/memory-client.ts";
 import { AdminClientProvider } from "../../../shared/api/provider.tsx";
 import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
 import { type CreateEntryRequest, ListPage, type OpenEntryRequest } from "./list-page.tsx";
@@ -180,7 +185,7 @@ function ListStoryHarness({
 	return (
 		<QueryClientProvider client={queryClient}>
 			<I18nProvider language="ko">
-				<AdminClientProvider client={client ?? fallbackClient}>
+				<AdminClientProvider client={client ?? fallbackClient} transport={memoryTransport}>
 					<div className="flex h-screen flex-col">
 						{allowSwitchCollection ? (
 							<div className="flex items-center gap-2 border-line-soft border-b bg-block px-4 py-2">

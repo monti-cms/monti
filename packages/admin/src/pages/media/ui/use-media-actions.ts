@@ -4,8 +4,8 @@ import type { Folder } from "../../../data/types.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
 import { useFolderActions } from "../../../entities/folder/ui/use-folder-actions.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
-import { replaceMediaFile, type UploadTransport, uploadMediaFile } from "../../../entities/media/api/upload.ts";
-import { useAdminClient } from "../../../shared/api/provider.tsx";
+import { replaceMediaFile, uploadMediaFile } from "../../../entities/media/api/upload.ts";
+import { useAdminClient, useUploadTransport } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useNotice } from "../../../shared/lib/use-notice.ts";
 import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
@@ -13,7 +13,6 @@ import { useMediaTrash } from "./use-media-trash.ts";
 
 export interface UseMediaActionsInput {
 	currentFolderId: string | null;
-	uploadTransport?: UploadTransport;
 	onClearSelection: () => void;
 	onSetSelectedIds: (ids: readonly string[]) => void;
 	onFilesTrashed: (ids: readonly string[]) => void;
@@ -25,12 +24,12 @@ export interface UseMediaActionsInput {
  */
 export function useMediaActions({
 	currentFolderId,
-	uploadTransport,
 	onClearSelection,
 	onSetSelectedIds,
 	onFilesTrashed,
 }: UseMediaActionsInput) {
 	const client = useAdminClient();
+	const transport = useUploadTransport();
 	const queryClient = useQueryClient();
 	const m = useMessages();
 
@@ -91,7 +90,7 @@ export function useMediaActions({
 				const failedNames: string[] = [];
 				for (const file of files) {
 					try {
-						await uploadMediaFile(client, file, { folderId, transport: uploadTransport });
+						await uploadMediaFile(client, file, { folderId, transport });
 						succeeded += 1;
 					} catch {
 						failedNames.push(file.name);
@@ -105,7 +104,7 @@ export function useMediaActions({
 				}
 			});
 		},
-		[client, currentFolderId, invalidateAll, m, showToast, uploadLock.run, uploadTransport],
+		[client, currentFolderId, invalidateAll, m, showToast, transport, uploadLock.run],
 	);
 
 	const handleRenameFile = useCallback(
@@ -130,7 +129,7 @@ export function useMediaActions({
 		async (id: string, file: File) => {
 			await runGuarded(async () => {
 				try {
-					await replaceMediaFile(client, id, file, { transport: uploadTransport });
+					await replaceMediaFile(client, id, file, { transport });
 					await invalidateAll();
 					showToast(m.media.replaced);
 				} catch {
@@ -138,7 +137,7 @@ export function useMediaActions({
 				}
 			});
 		},
-		[client, invalidateAll, m, runGuarded, showToast, uploadTransport],
+		[client, invalidateAll, m, runGuarded, showToast, transport],
 	);
 
 	const handleBulkMove = useCallback(

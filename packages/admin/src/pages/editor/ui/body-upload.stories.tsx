@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Block } from "../../../data/types.ts";
-import type { UploadTransport } from "../../../entities/media/api/upload.ts";
+import type { UploadTransport } from "../../../shared/api/upload-transport.ts";
 import {
 	bodyScene,
 	chooseInMenu,

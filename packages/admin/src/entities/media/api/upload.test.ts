@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AdminClient } from "../../../shared/api/client.ts";
+import { putFile } from "../../../shared/api/upload-transport.ts";
 import { uploadMediaFile } from "./upload.ts";
 
 /** 보낸 요청을 적어 두고, 시험이 정한 때에 끝나는 `XMLHttpRequest`. */
@@ -54,6 +55,7 @@ async function startUpload(signal?: AbortSignal) {
 	const percents: number[] = [];
 	const done = uploadMediaFile({ media } as unknown as AdminClient, file, {
 		folderId: null,
+		transport: putFile,
 		onProgress: (percent) => percents.push(percent),
 		signal,
 	});

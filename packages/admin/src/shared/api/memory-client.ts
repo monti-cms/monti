@@ -4,6 +4,7 @@ import { entries } from "./memory/entries.ts";
 import { folders, mediaHandlers, trash } from "./memory/library.ts";
 import { config, keys, schema, sessionHandlers, templates, translationStatus } from "./memory/site.ts";
 import { createFixtureStore, type Handlers, type Step } from "./memory/store.ts";
+import type { UploadTransport } from "./upload-transport.ts";
 
 // 서버 없이 화면을 돌리는 메모리 어댑터: 고른 시나리오의 픽스처를 한 벌 복사해 쥐고, `AdminClient`의 작업을 그 위에서 푼다.
 // 시나리오의 원본(`fixturesOf`)은 고치지 않는다. 응답 지연(`delayMs`)과 일부러 낼 오류(`failOn`)를 고를 수 있다.
@@ -24,6 +25,11 @@ export type MemoryClient = AdminClient & {
 	getSnapshot: () => Fixtures;
 	updateSnapshot: (change: (prev: Fixtures) => Fixtures) => void;
 	subscribe: (listener: () => void) => () => void;
+};
+
+/** 데모: 보낼 곳이 없으므로 바로 끝낸다. */
+export const memoryTransport: UploadTransport = async (_ticket, _file, onProgress) => {
+	onProgress?.(100);
 };
 
 type AnyHandler = (state: Fixtures, ...args: unknown[]) => Step<unknown>;
