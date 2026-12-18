@@ -284,6 +284,8 @@ describe("본문 변환 회귀", () => {
 			"montiRawMark",
 			"montiRawMark",
 		]);
+		const simple = ["bold", "italic", "underline", "strike", "code", "sup", "sub"].map((type) => ({ type }));
+		expect(opened(marked(...simple))[0]?.content?.[0]?.marks).toEqual(simple);
 		const raws = [null, "bold", {}, { type: "" }, { type: 3 }];
 		expect(raws.map((raw) => savedMarks({ type: "montiRawMark", attrs: { raw } }))).toEqual(raws.map(() => undefined));
 		expect(savedMarks({ type: "모르는 마크" }, { type: "italic" })).toEqual([{ type: "italic" }]);

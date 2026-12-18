@@ -1724,7 +1724,7 @@ export const RegressionFailedTrashAndUndo: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await trashPicked(canvasElement, "stuck.png");
-		await canvas.findByRole("status");
+		expect(await canvas.findByText("서버에 닿지 못했어요. 다시 시도해 주세요.")).toBeVisible();
 		expect(canvas.queryByRole("button", { name: "되돌리기" })).toBeNull();
 		expect(canvas.getByRole("checkbox", { name: "stuck.png 고르기" })).toBeChecked();
 		await userEvent.click(canvas.getByRole("checkbox", { name: "stuck.png 고르기" }));

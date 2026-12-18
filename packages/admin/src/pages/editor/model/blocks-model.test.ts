@@ -175,4 +175,20 @@ describe("pages/editor 확장 블록 순수 모델", () => {
 			["data:image/svg+xml,<svg/>", "javascript:alert(1)", "https://cdn.dev/ok.png"].map(safePastedImageUrl),
 		).toEqual([undefined, undefined, "https://cdn.dev/ok.png"]);
 	});
+
+	it("회귀: 목록 · 번호 목록 · 할 일 · 제목 안의 각주 참조도 읽는 차례로 번호를 받는다", () => {
+		const names = ["bulletList", "orderedList", "checklist"];
+		const lists = names.map((type) => ({
+			id: type,
+			type,
+			children: [{ id: `${type}-i`, type: "listItem", children: [paragraph(`${type}-p`, ref(`fn-${type}`))] }],
+		}));
+		const heading = { id: "h", type: "heading", attrs: { level: 2 }, content: [ref("fn-h")] };
+		const notes = ["fn-h", ...names.map((type) => `fn-${type}`)].map((id) => ({ id, type: "footnote", content: [] }));
+		const { numbers, unreferenced } = numberFootnotes({ blocks: [...lists, heading, ...notes] });
+		expect([[...numbers.keys()], unreferenced]).toEqual([
+			["fn-bulletList", "fn-orderedList", "fn-checklist", "fn-h"],
+			[],
+		]);
+	});
 });

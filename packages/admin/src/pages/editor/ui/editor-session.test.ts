@@ -54,7 +54,10 @@ function fakeClient() {
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
-function scene(start: Entry = entry("가"), options: { collection?: Collection; hasBody?: boolean } = {}) {
+function scene(
+	start: Entry = entry("가"),
+	options: { collection?: Collection; hasBody?: boolean; attach?: boolean } = {},
+) {
 	const { client, calls } = fakeClient();
 	const queryClient = new QueryClient();
 	const invalidate = vi.spyOn(queryClient, "invalidateQueries");
@@ -69,7 +72,7 @@ function scene(start: Entry = entry("가"), options: { collection?: Collection; 
 		autosaveDelayMs: 100,
 		handlers,
 	});
-	session.attach();
+	if (options.attach !== false) session.attach();
 	const sent = (name: string) => calls.filter((call) => call.op === name);
 	/** 아직 답하지 않은 `name` 호출 가운데 맨 앞의 것에 답한다. */
 	async function answer(name: string, outcome: { value?: unknown; error?: unknown }) {
@@ -668,7 +671,16 @@ describe("동시 수정 충돌에서 고르기", () => {
 });
 
 describe("화면에 붙고 떨어지기", () => {
-	it("붙기 전이나 구독을 끊은 뒤에는 알리지 않고, 붙으면 그사이 바뀐 것을 바로 알린다", () => {
+	it("한 번도 붙지 않은 세션은 고쳐도 알리지 않고 자동 저장도 하지 않는다", async () => {
+		const { session, sent } = scene(entry("가"), { attach: false });
+		const listener = vi.fn();
+		session.subscribe(listener);
+		retitle(session, "나");
+		await vi.advanceTimersByTimeAsync(500);
+		expect([listener.mock.calls.length, session.losesWork(), sent("update")]).toEqual([0, false, []]);
+	});
+
+	it("떨어져 있거나 구독을 끊은 뒤에는 알리지 않고, 붙으면 그사이 바뀐 것을 바로 알린다", () => {
 		const { session } = scene();
 		const listener = vi.fn();
 		const stop = session.subscribe(listener);
@@ -755,5 +767,16 @@ describe("화면에 붙고 떨어지기", () => {
 		const start = entry("가");
 		const { session, ops } = scene(start);
 		expect([await session.save(), ops()]).toEqual([start, []]);
+	});
+
+	it("회귀: 화면을 떠난 뒤 저장이 주소 중복으로 거절되어도 글 설정을 열거나 알리지 않는다", async () => {
+		const { session, handlers, answer } = scene();
+		retitle(session, "나");
+		void session.save();
+		await settle();
+		session.detach();
+		await answer("update", { error: conflict() });
+		await answer("get", { value: entry("가") });
+		expect([session.getState().slugTaken, handlers.openSettings.mock.calls, kindsOf(handlers)]).toEqual([true, [], []]);
 	});
 });

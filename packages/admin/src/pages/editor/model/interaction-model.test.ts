@@ -94,7 +94,7 @@ describe("pages/editor 인터랙션 경계", () => {
 	});
 
 	it("포트 · 한글 도메인 · 붙임표가 있는 도메인은 링크로 완성하고, 끝 이름이 글자가 아니거나 붙임표로 끝나면 거절한다", () => {
-		const domains = ["a.b.example.dev:8080/docs?q=1", "한글.kr", "my-site.dev", "x1.dev#top"];
+		const domains = ["a.b.example.dev:8080/docs?q=1", "한글.kr", "my-site.dev", "x1.dev#top", "a1b.dev"];
 		expect(domains.map(normalizeLinkInput)).toEqual(domains.map((domain) => `https://${domain}`));
 		const broken = ["v1.2", "a-.dev", "a..dev", "example.dev:port", "example.dev:123456", "!.dev", "x.d"];
 		expect(broken.map(normalizeLinkInput)).toEqual(broken.map(() => null));
@@ -102,7 +102,14 @@ describe("pages/editor 인터랙션 경계", () => {
 
 	it("붙여넣은 글은 http(s)로 시작하는 주소 하나일 때만 링크다", () => {
 		expect(["  HTTPS://x.dev/a\n", "http://x.dev"].map(pastedLink)).toEqual(["HTTPS://x.dev/a", "http://x.dev"]);
-		const texts = ["x.dev", "보기 https://x.dev", "https://x.dev 보기", "mailto:a@b.dev", "/about"];
+		const texts = [
+			"x.dev",
+			"보기 https://x.dev",
+			"x.dev/https://a.dev",
+			"https://x.dev 보기",
+			"mailto:a@b.dev",
+			"/about",
+		];
 		expect(texts.map(pastedLink)).toEqual(texts.map(() => null));
 	});
 

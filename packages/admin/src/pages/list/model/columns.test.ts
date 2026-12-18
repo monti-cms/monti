@@ -60,6 +60,11 @@ describe("목록 열 만들기", () => {
 		).toEqual(["status", "author", "badges", "pinned"]);
 	});
 
+	it("그림 · 관계 · 여러 개 고르는 칸과 상태로는 정렬할 수 없다", () => {
+		const fixed = all().filter((col) => !col.sortable);
+		expect(fixed.map((col) => col.key)).toEqual(["status", "author", "badges", "cover"]);
+	});
+
 	it("제목 칸이 없는 컬렉션은 고정 이름의 제목 열을 쓰고, 본문이 있으면 주소 열을 숨긴 채 시작한다", () => {
 		const [, title, slug] = deriveColumns({ label: "글", body: true, fields: {} }, LABELS);
 		expect(title).toMatchObject({ key: "title", label: "제목", fieldType: "text", required: true });
@@ -101,6 +106,7 @@ describe("목록 열 설정 바꾸기", () => {
 		const start = { order: [], hidden: ["slug"], widths };
 		const moved = moveColumn(all(), start, "title", -1);
 		expect([moved.order.slice(0, 2), moved.hidden, moved.widths]).toEqual([["title", "status"], ["slug"], widths]);
+		expect(moveColumn(all(), start, "status", 1).order.slice(0, 2)).toEqual(["title", "status"]);
 		expect(moveColumn(all(), start, "없는 열", 1)).toBe(start);
 	});
 

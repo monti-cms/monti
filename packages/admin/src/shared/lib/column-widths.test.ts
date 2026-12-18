@@ -108,6 +108,14 @@ describe("computeColumnWidthPercents 경계", () => {
 	it("표 폭이 최소 폭의 합과 같으면 모든 열이 제 최소 폭이다", () => {
 		expect(computeColumnWidthPercents(three.slice(0, 2), 350)).toEqual({ a: 28.57, b: 71.43 });
 	});
+
+	it("표 폭이 최소 폭의 합보다 훨씬 좁으면 비중과 상관없이 최소 폭의 비율대로 나눈다", () => {
+		const items = [
+			{ id: "a", size: 900, minPx: 100 },
+			{ id: "b", size: 100, minPx: 300 },
+		];
+		expect(computeColumnWidthPercents(items, 200)).toEqual({ a: 25, b: 75 });
+	});
 });
 
 describe("저장된 열 비중", () => {
