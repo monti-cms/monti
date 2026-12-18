@@ -14,7 +14,7 @@
 >   - **제목 필드**: 컬렉션의 제목은 `titleFieldKey`(스키마에 `title`이 있으면 `fields.title`, 없으면 `fields.name`)에 저장한다.
 >   - **기존 글 열기**: `entries.get({ id, locale, draft: true })`로 작업본을 조회한다. `발행본` 판으로 전환할 때만 `entries.get({ id, locale, draft: false })`를 읽기 전용으로 조회한다.
 >   - **새 글(`id === "new"`)**: 초기 언어는 `?locale`(없으면 `schema.locales[0]`)이며 원문 언어가 된다. `?template`이 있으면 `templates.get` 본문으로 시작하고 `?folder`를 초기 폴더로 둔다. 첫 저장(자동 저장·`저장` 버튼·발행·복제 직전 저장)에서 `entries.create({ collection, locale, slug, folder_id, fields, body })`를 호출해 실제 `id`를 발급받고 주소(`#/c/:collection/:id`, `replace: true`)를 교체한다.
->   - **저장 직렬화**: 저장은 한 번에 하나씩만 실행한다. 저장 중 새 변경이 들어오면 진행 중인 저장이 끝난 뒤 최신 `updated_at`을 `expected_updated_at`으로 담아 한 번만 이어서 저장한다(`body: false` 컬렉션은 `body` 생략).
+>   - **저장 직렬화**: 저장은 한 번에 하나씩만 실행한다. 저장 중 새 변경이 들어오면 진행 중인 저장이 끝난 뒤 최신 `updated_at`을 `expected_updated_at`으로 담아 한 번만 이어서 저장한다(`body: false` 컬렉션은 `body` 생략). 기존 글 저장(`entries.update`)은 `folder_id`를 보내지 않는다(폴더 이동은 목록 화면에서만 수행).
 >   - **블로그 미리보기 (`onPreview`)**: 미리보기는 관리자 내부 가짜 뷰가 아니라 실제 블로그(`draftMode` 등 호스트 사이트) 렌더링으로 연다. `onPreview`가 연결된 경우에만 상단바에 미리보기 버튼을 표시하며, 누르면 미저장 변경을 먼저 저장한 뒤 저장된 글로 `onPreview(entry)`를 호출한다.
   - **발행 · 발행 취소 · 되돌리기 · 복제 · 휴지통**:
 >     - `발행하기`는 미저장 변경(또는 새 글)을 먼저 저장한 뒤 `entries.publish({ id, locale })`를 호출한다. 화면의 필수값·슬러그 누락 확인은 `글 설정` 패널을 열어 안내하는 입력 보조이며, 서버 거절(`BAD_REQUEST`·`CONFLICT`)도 그대로 받아 사유를 알리고 초안 상태를 유지한다.
@@ -230,7 +230,7 @@
 <details>
 <summary><strong><code>ADM-EDT-17</code></strong> <code>[story]</code> 발행 이력 여부에 따라 휴지통 이동을 즉시 실행하거나 확인 후 실행한다</summary>
 
-- **전제**: 발행 이력이 없는 `초안` 글과 발행 이력이 있는 `발행됨` 글이 각각 주어진다
+- **전제**: 어느 언어에도 발행본이 없는 `초안` 글과 발행 이력이 있는 `발행됨` 글이 각각 주어진다
 - **행동**: 각 글의 발행 분할 메뉴에서 `휴지통으로`를 선택하고, 확인 대화창이 뜨면 승인한다
 - **결과**:
   - `ADM-EDT-17.1` `초안` 글은 확인 대화창 없이 즉시 `trash.move({ id })`가 호출되고 목록 돌아가기 콜백이 실행된다
@@ -474,7 +474,7 @@
 - **행동**: 각 상태에 미저장 변경 판정 함수를 실행한다
 - **결과**:
   - `ADM-EDT-35.1` 기준과 동일하거나 원래 값으로 되돌린 상태에서는 `false`를 돌려준다
-  - `ADM-EDT-35.2` 슬러그, 폴더, 필드, 본문 중 하나라도 다르면 `true`를 돌려준다
+  - `ADM-EDT-35.2` 슬러그, 필드, 본문 중 하나라도 다르면 `true`를 돌려준다
 
 </details>
 
