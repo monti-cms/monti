@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 import type { Block } from "../../../data/types.ts";
 import { ENTRY_ID, mediaFile } from "./story-fixtures.ts";
 import {
@@ -9,6 +9,7 @@ import {
 	findBody,
 	line,
 	press,
+	pressEscape,
 	putCaret,
 	saveBody,
 	selectTextInEditor,
@@ -358,7 +359,7 @@ export const EscapeClosesBarForGood: Story = {
 		const body = await findBody(canvasElement);
 		selectTextInEditor(canvasElement, "문서");
 		await screen.findByRole("toolbar", { name: "글자 서식" });
-		await userEvent.keyboard("{Escape}");
+		pressEscape();
 		await waitFor(() => expect(formatBar()).toBeNull());
 		const focused = document.activeElement === body;
 		body.blur();
@@ -366,6 +367,35 @@ export const EscapeClosesBarForGood: Story = {
 		document.dispatchEvent(new Event("selectionchange"));
 		await twoFrames();
 		expect([focused, window.getSelection()?.toString(), formatBar()]).toEqual([true, "문서", null]);
+	},
+};
+
+const dragging = bodyScene([line("p-1", "문서 보기 안내"), line("p-2", "둘째")]);
+
+export const EscapeCancelsDragOnly: Story = {
+	name: "회귀: 막대가 뜬 채 블록을 끌다가 Escape를 누르면 끌기만 취소되고, 다시 누르면 막대가 닫힌다",
+	render: dragging.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		selectTextInEditor(canvasElement, "문서");
+		await userEvent.hover(within(body).getByText("문서 보기 안내"));
+		const grip = await screen.findByRole("button", { name: "옮기기 · 메뉴" });
+		await screen.findByRole("toolbar", { name: "글자 서식" });
+		const { left, top } = grip.getBoundingClientRect();
+		const { bottom } = within(body).getByText("둘째").getBoundingClientRect();
+		const at = { bubbles: true, button: 0, pointerId: 1, isPrimary: true, clientX: left + 4 };
+		const held = () => canvasElement.querySelector('[data-slot="drop-line"]') !== null;
+		fireEvent.pointerDown(grip, { ...at, clientY: top + 4 });
+		fireEvent.pointerMove(window, { ...at, clientY: bottom - 2 });
+		await waitFor(() => expect(held()).toBe(true));
+		body.focus();
+		pressEscape();
+		await waitFor(() => expect(held()).toBe(false));
+		fireEvent.pointerUp(window, { ...at, clientY: bottom - 2 });
+		const kept = [formatBar() !== null, [...body.querySelectorAll("p")].map((each) => each.textContent)];
+		pressEscape();
+		await waitFor(() => expect(formatBar()).toBeNull());
+		expect(kept).toEqual([true, ["문서 보기 안내", "둘째"]]);
 	},
 };
 
@@ -379,12 +409,12 @@ export const EscapeStepsOutOfCardEdit: Story = {
 		await putCaret(within(body).getByText("참고"));
 		await press("링크 수정");
 		await screen.findByRole("textbox", { name: "링크" });
-		await userEvent.keyboard("{Escape}");
+		pressEscape();
 		await waitFor(() => expect(linkCard()).not.toBeNull());
-		const back = [linkInput(), document.activeElement === body];
-		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect([linkInput(), document.activeElement === body]).toEqual([null, true]));
+		pressEscape();
 		await waitFor(() => expect(linkCard()).toBeNull());
-		expect([...back, document.activeElement === body]).toEqual([null, true, true]);
+		expect(document.activeElement === body).toBe(true);
 	},
 };
 

@@ -130,6 +130,17 @@ export async function press(name: string) {
 	await userEvent.click(await screen.findByRole("button", { name }));
 }
 
+/**
+ * 초점이 있는 곳에서 실제 글쇠처럼 Escape를 누른다. `userEvent`는 `keyCode`를 보내지 않아, 본문에서 그 값을 보고 글쇠를 가로채는
+ * ProseMirror가 움직이지 않는다.
+ */
+export function pressEscape() {
+	const key = { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true };
+	const target = document.activeElement ?? document.body;
+	target.dispatchEvent(new KeyboardEvent("keydown", key));
+	target.dispatchEvent(new KeyboardEvent("keyup", key));
+}
+
 /** 1×1 PNG. 올린 이미지의 미리보기가 실제로 열린다. */
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 

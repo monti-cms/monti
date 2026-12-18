@@ -12,6 +12,7 @@ import {
 	menuClosed,
 	openBlockMenu,
 	press,
+	pressEscape,
 	putCaret,
 	saveBody,
 	text,
@@ -50,12 +51,12 @@ export const AddFromHandle: Story = {
 			["기존 글", "", ""],
 			["기본", "미디어", "고급"],
 		]);
-		await userEvent.keyboard("{Escape}");
+		pressEscape();
 
 		await userEvent.hover(body.querySelectorAll("p")[2] as HTMLElement);
 		await press("아래에 블록 추가");
 		await screen.findByRole("listbox", { name: "블록 넣기" });
-		await userEvent.keyboard("{Escape}");
+		pressEscape();
 		await waitFor(() => {
 			// ADM-INT-1.2
 			expect([screen.queryByRole("listbox"), linesOf(body)]).toEqual([null, ["기존 글", "", ""]]);

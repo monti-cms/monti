@@ -17,7 +17,7 @@ import { buildSlashItems } from "./engine/slash-items.ts";
 import { TableTools } from "./engine/table-tools.tsx";
 import { UploadCard } from "./engine/upload-card.tsx";
 import { type UploadTracker, useBodyUploads } from "./engine/use-body-uploads.ts";
-import { useOutsidePress } from "./engine/use-dismiss.ts";
+import { escapeFromBody, useOutsidePress } from "./engine/use-dismiss.ts";
 import { useFloatingTools } from "./engine/use-floating-tools.ts";
 import { useSlashMenu } from "./engine/use-slash-menu.ts";
 import { useWriteBelow } from "./engine/use-write-below.ts";
@@ -103,7 +103,7 @@ export function BodyEditor({
 			scrollThreshold: CARET_ROOM,
 			scrollMargin: { top: 5, right: 5, bottom: CARET_ROOM.bottom, left: 5 },
 			attributes: readOnly ? {} : { role: "textbox", "aria-multiline": "true", "aria-label": m.editor.body },
-			handleKeyDown: (_view, event) => slash.handleKeyDown(editor, event),
+			handleKeyDown: (_view, event) => slash.handleKeyDown(editor, event) || escapeFromBody(editor, event),
 		},
 		onUpdate: ({ editor: instance, transaction }) => {
 			if (transaction.docChanged) onChange?.(tiptapToDoc(instance.getJSON() as TiptapDoc));

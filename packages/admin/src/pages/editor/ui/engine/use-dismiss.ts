@@ -1,5 +1,6 @@
 import type { Editor } from "@tiptap/react";
 import { useEffect, useRef } from "react";
+import { isComposingKey } from "../../../../shared/lib/keyboard.ts";
 import { useEscapeKey } from "../../../../shared/lib/use-escape-key.ts";
 import { useCanvas } from "./body-host.tsx";
 
@@ -23,12 +24,35 @@ export function useOutsidePress(root: Element | null, open: boolean, onDismiss: 
 	}, [root, open]);
 }
 
+/** 본문마다 지금 떠 있는 것을 닫는 일. */
+const floating = new WeakMap<Editor, () => void>();
+
 /**
- * 본문에서 띄운 것을 닫는 Escape. 본문 · 띄운 것 · 스크롤 칸에서 눌렀거나 초점이 아무 데도 없을 때만 받는다(발행본 보기에서 링크를
- * 누르면 초점이 스크롤 칸으로 갈 수 있다). 안에 열린 메뉴 · 팝오버가 먼저 닫히며 쓴 Escape(`defaultPrevented`)는 받지 않는다.
+ * 본문에서 누른 Escape로 떠 있는 것을 닫고, 닫았으면 `true`를 돌려준다. 고칠 수 있는 본문에서는 ProseMirror가 Escape에 늘
+ * `preventDefault()`를 불러 `useEscapeKey`가 받지 않으므로, 본문의 글쇠 처리기(`handleKeyDown`)가 이것을 부른다.
+ */
+export function escapeFromBody(editor: Editor | null, event: KeyboardEvent): boolean {
+	if (!editor || event.key !== "Escape" || isComposingKey(event)) return false;
+	const close = floating.get(editor);
+	close?.();
+	return close !== undefined;
+}
+
+/**
+ * 본문에서 띄운 것을 닫는 Escape. 고칠 수 있는 본문에서 누른 것은 `escapeFromBody`로 온다. 그 밖에는 본문 · 띄운 것 · 스크롤 칸에서
+ * 눌렀거나 초점이 아무 데도 없을 때만 받는다(발행본 보기에서 링크를 누르면 초점이 스크롤 칸으로 갈 수 있다). 안에 열린 메뉴 · 팝오버가
+ * 먼저 닫히며 쓴 Escape(`defaultPrevented`)는 받지 않는다.
  */
 export function useFloatingEscape(editor: Editor, onEscape: () => void): void {
 	const canvas = useCanvas(editor);
+	const latest = useRef(onEscape);
+	latest.current = onEscape;
+	useEffect(() => {
+		floating.set(editor, () => latest.current());
+		return () => {
+			floating.delete(editor);
+		};
+	}, [editor]);
 	useEscapeKey(true, (event) => {
 		const { target } = event;
 		const ours =
