@@ -1,4 +1,4 @@
-import { closeHistory } from "@tiptap/pm/history";
+import { closeHistory, isHistoryTransaction } from "@tiptap/pm/history";
 import type { Transaction } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { useMemo, useRef, useState } from "react";
@@ -17,8 +17,6 @@ function detectLine({ state }: Editor, line: number): SlashCommand | null {
 	if (!empty || $from.parent.type.name !== "paragraph" || $from.start() !== line) return null;
 	return { from: line, to: $from.end(), query: $from.parent.textContent.replace(/^\//, "") };
 }
-
-const undone = (tr: Transaction) => tr.getMeta("history$") !== undefined;
 
 /** `/` 슬래시 메뉴의 상태와 글쇠. */
 export function useSlashMenu(allItems: readonly SlashItem[], host: BodyHost) {
@@ -59,7 +57,7 @@ export function useSlashMenu(allItems: readonly SlashItem[], host: BodyHost) {
 		if (!lined) line.current = null;
 		const found = lined ?? detectSlash(editor.state);
 		if (found?.from !== closed.current) closed.current = null;
-		const typing = command !== null || lined !== null || (tr.docChanged && !undone(tr));
+		const typing = command !== null || lined !== null || (tr.docChanged && !isHistoryTransaction(tr));
 		const missed =
 			found && [...found.query].length > MISSED_MAX && filterSlashItems(allItems, found.query).length === 0;
 		show(found && closed.current === null && typing && !missed ? found : null);

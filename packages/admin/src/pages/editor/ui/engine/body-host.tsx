@@ -71,6 +71,7 @@ let typings = 0;
 /**
  * 글자를 쳐서 고치는 속성(설명 · 대체 텍스트 · 파일 이름 · 코드 언어)을 바꾼다. 글자마다 문서에 바로 들어가지만, 같은 칸에 이어 친
  * 글자는 되돌리기 한 번에 함께 되돌아온다. 이력은 같은 `composition`의 변경을 한 묶음으로 본다.
+ * 지키는 스토리: `body-media.stories.tsx`의 "회귀: 이미지 설명에 이어 친 글자는 되돌리기 한 번에 함께 되돌아온다".
  */
 export function typeBlockAttr(editor: Editor, pos: number | undefined, name: string, value: string | null): void {
 	if (pos === undefined) return;
