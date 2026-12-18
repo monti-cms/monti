@@ -299,6 +299,16 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 		assert.deepEqual(problems.map((p) => p.match(/떠 있는 판에 `([^`]+)`/)?.[1]).sort(), ["z-40", "z-50"]);
 	});
 
+	it("한글 조합 검사 사본을 차단하고 shared/lib/keyboard.ts는 허용한다", () => {
+		const root = createFixture({
+			"packages/admin/src/pages/list/search.tsx": `const onKey = (event) => { if (event.nativeEvent.isComposing || event.keyCode === 229) return; };`,
+			"packages/admin/src/shared/lib/keyboard.ts": `export const isComposingKey = (event) => event.isComposing || event.keyCode === 229;`,
+		});
+		const problems = checkDesignLint(root);
+		assert.equal(problems.length, 1);
+		assert.match(problems[0], /^packages\/admin\/src\/pages\/list\/search\.tsx:1: 한글 조합 검사를 베끼지 마세요/);
+	});
+
 	it("테스트 · 스토리 · 픽스처 파일은 검사에서 제외한다", () => {
 		const root = createFixture({
 			"packages/admin/src/pages/list/list.stories.tsx": `export const S = () => <button className="bg-[#fff]" style={{ padding: 12 }} />;`,
