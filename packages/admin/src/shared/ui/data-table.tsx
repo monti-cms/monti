@@ -1,26 +1,5 @@
 import { Button, Chip } from "@monti-cms/ui";
-import {
-	type ColumnDef,
-	type ColumnSizingState,
-	columnResizingFeature,
-	columnSizingFeature,
-	type OnChangeFn,
-	type RowData,
-	rowSortingFeature,
-	type SortingState,
-	tableFeatures,
-	useTable,
-} from "@tanstack/react-table";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
-
-const adminTableFeatures = tableFeatures({
-	columnSizingFeature,
-	columnResizingFeature,
-	rowSortingFeature,
-});
-
-export type AdminTableFeatures = typeof adminTableFeatures;
-export type AdminColumnDef<TData extends RowData> = ColumnDef<AdminTableFeatures, TData, unknown>;
 
 export interface ActiveFilterChip {
 	id: string;
@@ -53,43 +32,6 @@ export function DataTableActiveFilters({ chips, clearAllLabel, onClearAll }: Dat
 			</Button>
 		</div>
 	);
-}
-
-export interface UseAdminDataTableInput<TData extends RowData> {
-	data: TData[];
-	columns: AdminColumnDef<TData>[];
-	getRowId: (row: TData) => string;
-	sorting?: SortingState;
-	columnSizing?: ColumnSizingState;
-	onColumnSizingChange?: OnChangeFn<ColumnSizingState>;
-}
-
-/**
- * `@tanstack/react-table` v9 기반 어드민 공용 표 훅.
- * 서버 정렬(`manualSorting`)과 TanStack 내장 열 리사이즈(`columnResizeMode: "onChange"`)를 표준화한다.
- */
-export function useAdminDataTable<TData extends RowData>({
-	data,
-	columns,
-	getRowId,
-	sorting,
-	columnSizing,
-	onColumnSizingChange,
-}: UseAdminDataTableInput<TData>) {
-	return useTable<AdminTableFeatures, TData>({
-		features: adminTableFeatures,
-		data,
-		columns,
-		getRowId,
-		manualSorting: true,
-		enableColumnResizing: true,
-		columnResizeMode: "onChange",
-		state: {
-			sorting: sorting ?? [],
-			columnSizing: columnSizing ?? {},
-		},
-		onColumnSizingChange,
-	});
 }
 
 /**
@@ -207,12 +149,12 @@ function useTableAvailableWidth(ref: RefObject<HTMLElement | null>, fixedColsPx 
 }
 
 export const MIN_COL_PX = 80;
-export const MIN_SAVED_COL_PX = 20;
-export const MAX_COL_PX = 4000;
+const MIN_SAVED_COL_PX = 20;
+const MAX_COL_PX = 4000;
 
 /** 저장된 열 너비 맵에서 유효한 범위(`MIN_SAVED_COL_PX..MAX_COL_PX`)의 숫자만 추린다. */
-function sanitizeColumnSizing(saved?: Readonly<Record<string, number>>): ColumnSizingState {
-	const result: ColumnSizingState = {};
+function sanitizeColumnSizing(saved?: Readonly<Record<string, number>>): Record<string, number> {
+	const result: Record<string, number> = {};
 	if (!saved) return result;
 	for (const [key, val] of Object.entries(saved)) {
 		if (typeof val === "number" && Number.isFinite(val) && val >= MIN_SAVED_COL_PX && val <= MAX_COL_PX) {
@@ -315,5 +257,5 @@ export function useResizableColumns({
 		};
 	};
 
-	return { tableWrapRef, columnSizing, getHeadProps };
+	return { tableWrapRef, getHeadProps };
 }
