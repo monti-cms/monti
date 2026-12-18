@@ -39,3 +39,27 @@ export const States: Story = {
 		</div>
 	),
 };
+
+const MANY = Array.from({ length: 40 }, (_, i) => ({ value: `v${i + 1}`, label: `항목 ${i + 1}` }));
+
+/** 다음 두 프레임까지 기다린다. 스크롤에 따른 그림이 끝날 시간이다. */
+const nextFrames = () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+
+export const Many: Story = {
+	name: "항목 40개",
+	args: { "aria-label": "항목", options: MANY, defaultValue: "v1" },
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("combobox", { name: "항목" }));
+		await screen.findByRole("option", { name: "항목 1" });
+		const popup = document.querySelector<HTMLElement>('[data-slot="select-content"]') as HTMLElement;
+		// 판이 넘쳐 스크롤된다. 화살표가 설 자리다.
+		await expect(popup.scrollHeight).toBeGreaterThan(popup.clientHeight);
+		await nextFrames();
+		await expect(document.querySelector('[data-slot="select-scroll-down-button"]')).toBeNull();
+		popup.scrollTop = (popup.scrollHeight - popup.clientHeight) / 2;
+		popup.dispatchEvent(new Event("scroll"));
+		await nextFrames();
+		await expect(popup.scrollTop).toBeGreaterThan(0);
+		await expect(document.querySelector('[data-slot="select-scroll-up-button"]')).toBeNull();
+	},
+};
