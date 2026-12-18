@@ -1,8 +1,9 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { ChevronRight } from "lucide-react";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
+import { menuLabel } from "../../lib/menu-label.tsx";
 import { useOverlayHost } from "../../lib/overlay-host.tsx";
-import { MENU_SCROLL, POPUP_POSITIONER } from "../../lib/popup.ts";
+import { MENU_SCROLL, MENU_WIDTH, POPUP_POSITIONER } from "../../lib/popup.ts";
 
 // shadcn/ui(base-nova) dropdown-menu(DropdownMenu · Trigger · Content · Item · Separator · Shortcut · Sub)와 그 위의 Monti Menu.
 
@@ -39,7 +40,7 @@ export function DropdownMenuContent({
 				<MenuPrimitive.Popup
 					data-slot="dropdown-menu-content"
 					data-monti-surface="popover"
-					className={`${MENU_SCROLL} data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 min-w-48 origin-(--transform-origin) rounded-around-1.5 bg-popover p-1.5 font-sans text-ink text-type-menu shadow-float outline-none duration-100 ease-out data-closed:animate-out data-open:animate-in data-closed:overflow-hidden motion-reduce:animate-none`}
+					className={`${MENU_SCROLL} ${MENU_WIDTH} data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 origin-(--transform-origin) rounded-around-1.5 bg-popover p-1.5 font-sans text-ink text-type-menu shadow-float outline-none duration-100 ease-out data-closed:animate-out data-open:animate-in data-closed:overflow-hidden motion-reduce:animate-none`}
 				>
 					{children}
 				</MenuPrimitive.Popup>
@@ -67,7 +68,7 @@ export function MenuItem({ danger, trail, children, ...props }: MenuItemProps) {
 			className={ITEM}
 			{...props}
 		>
-			{children}
+			{menuLabel(children)}
 			{trail ? (
 				<span
 					data-slot="dropdown-menu-shortcut"
@@ -96,7 +97,7 @@ export function Submenu({ label, children }: SubmenuProps) {
 	return (
 		<MenuPrimitive.SubmenuRoot>
 			<MenuPrimitive.SubmenuTrigger data-slot="dropdown-menu-sub-trigger" className={`${ITEM}`}>
-				{label}
+				{menuLabel(label)}
 				<ChevronRight className="ml-auto" strokeWidth={1.75} aria-hidden="true" />
 			</MenuPrimitive.SubmenuTrigger>
 			{/* 판의 여백(p-1.5)만큼 끌어올려 하위 메뉴의 첫 줄이 여는 줄과 나란히 선다. */}

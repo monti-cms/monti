@@ -1,7 +1,8 @@
 import { ContextMenu as ContextMenuPrimitive } from "@base-ui/react/context-menu";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
+import { menuLabel } from "../../lib/menu-label.tsx";
 import { useOverlayHost } from "../../lib/overlay-host.tsx";
-import { MENU_SCROLL, POPUP_POSITIONER } from "../../lib/popup.ts";
+import { MENU_SCROLL, MENU_WIDTH, POPUP_POSITIONER } from "../../lib/popup.ts";
 
 // Base UI ContextMenu(Root · Trigger · Portal · Positioner · Popup · Item · Separator)를 Monti popover 토큰으로 감싼다.
 // `trigger`를 `render`로 직접 붙여 `<tr>` 같은 표 행에도 불필요한 래퍼 없이 우클릭 메뉴를 달 수 있다.
@@ -22,9 +23,12 @@ export function ContextMenuItem({ danger, trail, children, ...props }: ContextMe
 			className="group/context-menu-item state-layer relative flex h-8.5 cursor-pointer select-none items-center gap-2 rounded-control px-2.5 outline-hidden data-disabled:pointer-events-none data-[variant=destructive]:text-danger data-disabled:opacity-40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-ink-soft data-[variant=destructive]:[&_svg]:text-danger"
 			{...props}
 		>
-			{children}
+			{menuLabel(children)}
 			{trail ? (
-				<span data-slot="context-menu-shortcut" className="ml-auto inline-flex text-ink-soft text-type-caption">
+				<span
+					data-slot="context-menu-shortcut"
+					className="ml-auto inline-flex shrink-0 text-ink-soft text-type-caption"
+				>
 					{trail}
 				</span>
 			) : null}
@@ -56,7 +60,7 @@ export function ContextMenu({ trigger, children, disabled }: ContextMenuProps) {
 					<ContextMenuPrimitive.Popup
 						data-slot="context-menu-content"
 						data-monti-surface="popover"
-						className={`${MENU_SCROLL} data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 min-w-48 origin-(--transform-origin) rounded-around-1.5 bg-popover p-1.5 font-sans text-ink text-type-menu shadow-float outline-none duration-100 ease-out data-closed:animate-out data-open:animate-in data-closed:overflow-hidden motion-reduce:animate-none`}
+						className={`${MENU_SCROLL} ${MENU_WIDTH} data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 origin-(--transform-origin) rounded-around-1.5 bg-popover p-1.5 font-sans text-ink text-type-menu shadow-float outline-none duration-100 ease-out data-closed:animate-out data-open:animate-in data-closed:overflow-hidden motion-reduce:animate-none`}
 					>
 						{children}
 					</ContextMenuPrimitive.Popup>
