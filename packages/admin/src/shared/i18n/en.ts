@@ -371,7 +371,6 @@ export const en: Messages = {
 			duplicated: "Entry duplicated",
 			toTrash: "Move to trash",
 			trashTitle: "Move this entry to trash?",
-			trashNote: "You can restore it from the trash at any time.",
 		},
 		version: { draft: "Draft", editing: "Editing", published: "Published", publishedAt: (date) => `Published ${date}` },
 		panel: {

@@ -83,6 +83,8 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 
 	const initialNewEntry = useMemo(() => {
 		if (!isNew || !schema) return undefined;
+		// 템플릿으로 여는 새 글은 템플릿이 올 때까지 만들지 않는다. 빈 본문으로 먼저 열리면 템플릿이 와도 채워지지 않는다.
+		if (templateId && !templateQuery.data) return undefined;
 		const templates = templateQuery.data ? [templateQuery.data] : [];
 		const base = blankEntry({ schema, templates }, collectionKey, templateId, folderId);
 		const chosenLocale = locale && schema.locales.includes(locale) ? locale : (schema.locales[0] ?? "ko");
@@ -101,21 +103,17 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 		(!isNew && detailQuery.error instanceof AdminClientError && detailQuery.error.code === "NOT_FOUND") ||
 		(schemaQuery.isSuccess && collection === undefined);
 
-	const isError = !isNotFound && (schemaQuery.isError || (!isNew && detailQuery.isError));
-
-	const isLoading =
-		schemaQuery.isPending ||
-		(isNew && Boolean(templateId) && templateQuery.isPending) ||
-		(!isNew && (detailQuery.isPending || (!detailQuery.isFetchedAfterMount && detailQuery.isFetching)));
+	const templateFailed = isNew && Boolean(templateId) && templateQuery.isLoadingError;
+	const isError = !isNotFound && (schemaQuery.isError || (!isNew && detailQuery.isError) || templateFailed);
 
 	function retryLoad() {
 		if (schemaQuery.isError) void schemaQuery.refetch();
 		if (!isNew && detailQuery.isError) void detailQuery.refetch();
+		if (templateFailed) void templateQuery.refetch();
 	}
 
 	return {
 		isNew,
-		isLoading,
 		isNotFound,
 		isError,
 		retryLoad,

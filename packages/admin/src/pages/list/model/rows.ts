@@ -1,4 +1,5 @@
 import type { Doc, Entry, PublicationState } from "../../../data/types.ts";
+import { entryHasPublished } from "../../../entities/entry/model/entry.ts";
 import type { ColumnDef } from "./columns.ts";
 
 /** 목록 행의 표시 상태(원본 발행 상태 + 미번역). */
@@ -78,11 +79,6 @@ export function headerCheckState(entries: readonly Entry[], selectedIds: Readonl
 	if (count === 0) return "none";
 	if (count === entries.length) return "all";
 	return "some";
-}
-
-/** 글 한 편이 어느 언어라도 `published` 또는 `changed` 상태인지 판정한다(`TRH-RST-1`). */
-export function entryHasPublished(entry: Entry): boolean {
-	return Object.values(entry.locales).some((state) => state === "published" || state === "changed");
 }
 
 /** 선택된 글 중 어느 언어라도 발행본이 있는 글이 포함되었는지 판정한다. */

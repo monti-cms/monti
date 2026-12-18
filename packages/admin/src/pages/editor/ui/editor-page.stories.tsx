@@ -3,6 +3,7 @@ import { useState } from "react";
 import { expect, fireEvent, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Doc, Entry } from "../../../data/types.ts";
 import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
+import { EditorPage } from "./editor-page.tsx";
 import {
 	BASE_TIME,
 	DRAFT_ID,
@@ -13,11 +14,19 @@ import {
 	NO_SLUG_ID,
 	PUBLISHED_ID,
 	seedFixtures,
+	spyTrash,
 	spyUpdates,
 	TAG_ID,
 	TEMPLATE_ID,
 } from "./story-fixtures.ts";
-import { EditorHarness, pressSave, SideEditorHarness, selectTextInEditor } from "./story-harness.tsx";
+import {
+	EditorHarness,
+	EditorProviders,
+	isSaved,
+	pressSave,
+	SideEditorHarness,
+	selectTextInEditor,
+} from "./story-harness.tsx";
 
 const meta: Meta<typeof EditorHarness> = {
 	title: "Pages/Editor",
@@ -901,19 +910,8 @@ export const DuplicateSavesFirstThenNavigates: Story = {
 export const TrashBehaviorByPublishHistory: Story = {
 	name: "ADM-EDT-17 발행 이력 여부에 따라 휴지통 이동을 즉시 실행하거나 확인 후 실행한다",
 	render: () => {
-		const base = seedFixtures();
-		const trashIds: string[] = [];
+		const { client, trashIds } = spyTrash(seedFixtures());
 		const backCalls: string[] = [];
-		const client: AdminClient = {
-			...base,
-			trash: {
-				...base.trash,
-				move: async (input) => {
-					trashIds.push(input.id);
-					return base.trash.move(input);
-				},
-			},
-		};
 		(globalThis as Record<string, unknown>).__edt17 = { trashIds, backCalls };
 		return (
 			<div className="grid h-screen grid-cols-2 gap-2">
@@ -1408,5 +1406,187 @@ export const PublishPendingDisablesSplitButton: Story = {
 			// ADM-EDT-30.2
 			expect(!publishBtn.hasAttribute("disabled") && Boolean(canvas.getByText("발행됨"))).toBe(true);
 		});
+	},
+};
+
+const TAG_FOLDER_ID = "00000002-0000-4000-8000-000000000101";
+
+export const SideEditorKeepsMovedFolder: Story = {
+	name: "회귀: 옆 패널을 연 채 폴더를 옮긴 뒤 저장해도 옮긴 폴더가 유지되고 저장됨이 된다",
+	render: () => {
+		const { client, updates } = spyUpdates((fixtures) => {
+			fixtures.folders.push({
+				id: TAG_FOLDER_ID,
+				scope: "tags",
+				name: "분류",
+				parent_id: null,
+				created_at: new Date(BASE_TIME),
+			});
+		});
+		(globalThis as Record<string, unknown>).__movedSide = { client, updates };
+		return <SideEditorHarness client={client} collection="tags" id={TAG_ID} autosaveDelayMs={60_000} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const { client, updates } = (globalThis as Record<string, unknown>).__movedSide as ReturnType<typeof spyUpdates>;
+		const nameInput = await canvas.findByRole("textbox", { name: "이름" });
+		await client.entries.update({ ids: [TAG_ID], folder_id: TAG_FOLDER_ID });
+		await userEvent.type(nameInput, " 고침");
+		await pressSave(canvasElement);
+		const saves = () => updates.filter((input) => "fields" in input);
+		await waitFor(() => {
+			expect(saves().length === 1 && isSaved(canvasElement)).toBe(true);
+		});
+		const stored = await client.entries.get({ id: TAG_ID, locale: "ko", draft: true });
+		expect({ sentFolder: "folder_id" in (saves()[0] ?? {}), folder: stored.folder_id }).toEqual({
+			sentFolder: false,
+			folder: TAG_FOLDER_ID,
+		});
+	},
+};
+
+export const PublishAfterFolderMoveStaysSaved: Story = {
+	name: "회귀: 폴더를 옮긴 뒤 고친 것 없이 발행해도 저장 안 됨이 되지 않는다",
+	render: () => {
+		const client = seedFixtures();
+		(globalThis as Record<string, unknown>).__movedPublish = client;
+		return <EditorHarness client={client} collection="posts" id={DRAFT_ID} autosaveDelayMs={60_000} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const client = (globalThis as Record<string, unknown>).__movedPublish as AdminClient;
+		const publishBtn = await canvas.findByRole("button", { name: "발행하기" });
+		await client.entries.update({ ids: [DRAFT_ID], folder_id: FOLDER_GUIDE_ID });
+		await userEvent.click(publishBtn);
+		await waitFor(() => {
+			expect(Boolean(canvas.queryByText("발행됨")) && isSaved(canvasElement)).toBe(true);
+		});
+		expect(canvas.queryByText("저장 안 됨")).toBeNull();
+	},
+};
+
+export const TrashConfirmsWhenOtherLocalePublished: Story = {
+	name: "회귀: 다른 언어에 발행본이 있으면 초안 언어에서도 확인한 뒤 휴지통으로 보낸다",
+	render: () => {
+		const base = seedFixtures((fixtures) => {
+			const draft = fixtures.entries.find((entry) => entry.id === DRAFT_ID);
+			if (draft) draft.locales = { ko: "draft", en: "published" };
+		});
+		const { client, trashIds } = spyTrash(base);
+		(globalThis as Record<string, unknown>).__otherLocaleTrash = trashIds;
+		return <EditorHarness client={client} collection="posts" id={DRAFT_ID} locale="ko" autosaveDelayMs={60_000} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const body = within(document.body);
+		const trashIds = (globalThis as Record<string, unknown>).__otherLocaleTrash as string[];
+		await userEvent.click(await canvas.findByRole("button", { name: "발행 및 글 작업" }));
+		await body.findByRole("menuitem", { name: "휴지통으로" });
+		expect(body.queryByRole("menuitem", { name: "발행 취소" })).toBeNull();
+		await userEvent.click(body.getByRole("menuitem", { name: "휴지통으로" }));
+		const dialog = await body.findByRole("alertdialog");
+		expect({
+			note: within(dialog).queryByText("공개된 글이 사이트에서 내려가고 휴지통으로 옮겨져요.") !== null,
+			trashed: trashIds.length,
+		}).toEqual({ note: true, trashed: 0 });
+		await userEvent.click(within(dialog).getByRole("button", { name: "휴지통으로" }));
+		await waitFor(() => {
+			expect(trashIds).toEqual([DRAFT_ID]);
+		});
+	},
+};
+
+/** 템플릿 새 글을 여는 편집 화면. `templates.get`의 지연과 실패를 고른다. */
+function templateScene(options: Parameters<typeof seedFixtures>[1]) {
+	return () => (
+		<EditorHarness
+			client={seedFixtures(undefined, options)}
+			collection="posts"
+			id="new"
+			template={TEMPLATE_ID}
+			autosaveDelayMs={60_000}
+		/>
+	);
+}
+
+const TEMPLATE_BODY = "공지 템플릿 본문입니다.";
+
+export const LateTemplateFillsBody: Story = {
+	name: "회귀: 템플릿이 스키마보다 늦게 와도 템플릿 본문으로 열린다",
+	render: templateScene({ delayMs: { "templates.get": 300 } }),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await waitFor(() => {
+			expect(Boolean(canvas.getByRole("status")) && canvas.queryByRole("textbox", { name: "본문" }) === null).toBe(
+				true,
+			);
+		});
+		expect(await canvas.findByText(TEMPLATE_BODY, undefined, { timeout: 3000 })).toBeTruthy();
+	},
+};
+
+export const TemplateLoadErrorRetries: Story = {
+	name: "회귀: 템플릿을 불러오지 못하면 오류를 알리고 다시 시도로 연다",
+	render: () => {
+		let attempts = 0;
+		return templateScene({
+			failOn: {
+				"templates.get": () => {
+					attempts += 1;
+					return attempts === 1 ? "INTERNAL_ERROR" : undefined;
+				},
+			},
+		})();
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await waitFor(() => {
+			expect(
+				Boolean(canvas.getByText("글을 불러오지 못했어요")) && canvas.queryByRole("textbox", { name: "본문" }) === null,
+			).toBe(true);
+		});
+		await userEvent.click(canvas.getByRole("button", { name: "다시 시도" }));
+		expect(await canvas.findByText(TEMPLATE_BODY)).toBeTruthy();
+	},
+};
+
+type EditorRoute = { id: string; template?: string };
+
+export const SwitchToTemplateHidesPreviousEntry: Story = {
+	name: "회귀: 글을 연 채 템플릿 새 글 주소로 가면 템플릿을 기다리는 동안 앞 글이 보이지 않는다",
+	render: () => {
+		function RoutedEditor() {
+			const [client] = useState(() => seedFixtures(undefined, { delayMs: { "templates.get": 300 } }));
+			const [route, setRoute] = useState<EditorRoute>({ id: DRAFT_ID });
+			(globalThis as Record<string, unknown>).__routeTo = setRoute;
+			return (
+				<EditorProviders client={client}>
+					<EditorPage
+						collection="posts"
+						id={route.id}
+						template={route.template}
+						autosaveDelayMs={60_000}
+						onBack={fn()}
+						onOpenEntry={(next) => setRoute({ id: next.id })}
+					/>
+				</EditorProviders>
+			);
+		}
+		return <RoutedEditor />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const routeTo = (globalThis as Record<string, unknown>).__routeTo as (next: EditorRoute) => void;
+		await waitFor(() => {
+			expect((canvas.getByRole("textbox", { name: "제목" }) as HTMLTextAreaElement).value).toBe("초안 글");
+		});
+		routeTo({ id: "new", template: TEMPLATE_ID });
+		await waitFor(() => {
+			expect(Boolean(canvas.getByRole("status")) && canvas.queryByRole("textbox", { name: "제목" }) === null).toBe(
+				true,
+			);
+		});
+		expect(await canvas.findByText(TEMPLATE_BODY, undefined, { timeout: 3000 })).toBeTruthy();
+		expect((canvas.getByRole("textbox", { name: "제목" }) as HTMLTextAreaElement).value).toBe("");
 	},
 };

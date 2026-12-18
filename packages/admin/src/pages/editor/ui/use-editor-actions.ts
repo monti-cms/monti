@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import type { Collection, Entry } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
-import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
+import { entryHasPublished, NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type ConditionalFieldValue, type EditorDraft, validateForPublish } from "../model/editor-model.ts";
@@ -231,9 +231,9 @@ export function useEditorActions({
 
 	const requestTrash = useCallback(() => {
 		if (actionPending || !savedEntry || savedEntry.id === NEW_ENTRY) return;
-		if (hasPublished) setTrashConfirmOpen(true);
+		if (entryHasPublished(savedEntry)) setTrashConfirmOpen(true);
 		else void executeTrash();
-	}, [actionPending, executeTrash, hasPublished, savedEntry]);
+	}, [actionPending, executeTrash, savedEntry]);
 
 	const preview = useCallback(async () => {
 		if (!onPreview || actionPending || !savedEntry) return;

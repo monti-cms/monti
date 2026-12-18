@@ -191,7 +191,6 @@ describe("pages/editor 순수 모델", () => {
 		};
 		const missingSlug = validateForPublish(collection, {
 			slug: "   ",
-			folder_id: null,
 			fields: {
 				title: "글",
 				count: 0,
@@ -204,7 +203,6 @@ describe("pages/editor 순수 모델", () => {
 
 		const missingFields = validateForPublish(collection, {
 			slug: "ok",
-			folder_id: null,
 			fields: { title: "", source: { option: "external", fields: { url: "" } } },
 		});
 		// ADM-EDT-33.2
@@ -212,7 +210,6 @@ describe("pages/editor 순수 모델", () => {
 
 		const complete = validateForPublish(collection, {
 			slug: "ok",
-			folder_id: null,
 			fields: {
 				title: "글",
 				count: 0,
@@ -235,13 +232,11 @@ describe("pages/editor 순수 모델", () => {
 		};
 		const mine: EditorDraft = {
 			slug: "same-slug",
-			folder_id: null,
 			fields: { title: "내 제목", summary: "같은 요약" },
 			body: { blocks: [{ id: "b1", type: "paragraph", content: [{ type: "text", text: "내 본문" }] }] },
 		};
 		const latest: EditorDraft = {
 			slug: "same-slug",
-			folder_id: null,
 			fields: { title: "최신 제목", summary: "같은 요약" },
 			body: { blocks: [{ id: "b1", type: "paragraph", content: [{ type: "text", text: "최신 본문" }] }] },
 		};
@@ -262,7 +257,6 @@ describe("pages/editor 순수 모델", () => {
 	it("ADM-EDT-35 미저장 변경 판정이 기준 스냅샷과 현재 편집 상태의 차이를 정확히 판별한다", () => {
 		const base: EditorDraft = {
 			slug: "hello",
-			folder_id: "f-1",
 			fields: { title: "안녕", summary: "요약" },
 			body: { blocks: [{ id: "b1", type: "paragraph", content: [{ type: "text", text: "본문" }] }] },
 		};
@@ -273,7 +267,6 @@ describe("pages/editor 순수 모델", () => {
 		expect([isDraftDirty(base, structuredClone(base)), isDraftDirty(base, reverted)]).toEqual([false, false]);
 
 		const changedSlug = { ...structuredClone(base), slug: "hello-2" };
-		const changedFolder = { ...structuredClone(base), folder_id: null };
 		const changedField = { ...structuredClone(base), fields: { ...base.fields, title: "변경" } };
 		const changedBody: EditorDraft = {
 			...structuredClone(base),
@@ -282,10 +275,9 @@ describe("pages/editor 순수 모델", () => {
 		// ADM-EDT-35.2
 		expect([
 			isDraftDirty(base, changedSlug),
-			isDraftDirty(base, changedFolder),
 			isDraftDirty(base, changedField),
 			isDraftDirty(base, changedBody),
-		]).toEqual([true, true, true, true]);
+		]).toEqual([true, true, true]);
 	});
 
 	it("ADM-EDT-36 링크 주소 검증이 안전한 스킴만 허용하고 위험한 주소와 제어 문자를 거절한다", () => {

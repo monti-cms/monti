@@ -2,11 +2,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import type { Entry, Folder } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
+import { entryHasPublished } from "../../../entities/entry/model/entry.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
-import { entryHasPublished } from "../model/rows.ts";
 import type { FolderDialogState, TrashConfirmState, UnpublishConfirmState } from "./list-dialogs.tsx";
 import { runPerEntry, useListRunner } from "./use-list-runner.ts";
 

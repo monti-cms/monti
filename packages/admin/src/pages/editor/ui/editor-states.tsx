@@ -226,7 +226,7 @@ export function EditorDialogs({
 					if (!actionPending) onTrashOpenChange(open);
 				}}
 				title={m.editor.more.trashTitle}
-				description={m.editor.more.trashNote}
+				description={m.list.trashPublishedNote}
 				confirmLabel={m.editor.more.toTrash}
 				cancelLabel={m.cancel}
 				danger

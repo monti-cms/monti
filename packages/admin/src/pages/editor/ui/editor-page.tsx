@@ -83,7 +83,7 @@ function EditorScreen({
 	}
 
 	const currentTitle = String(save.draft.fields[data.titleKey] ?? "");
-	const folderChain = save.draft.folder_id ? folderPath(data.folders, save.draft.folder_id) : [];
+	const folderChain = save.savedEntry.folder_id ? folderPath(data.folders, save.savedEntry.folder_id) : [];
 	const isPersisted = save.savedEntry.id !== NEW_ENTRY;
 	const panelSource = isPublishedView && data.publishedEntry ? data.publishedEntry : save.draft;
 

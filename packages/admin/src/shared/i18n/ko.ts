@@ -366,7 +366,6 @@ export interface Messages {
 			duplicated: string;
 			toTrash: string;
 			trashTitle: string;
-			trashNote: string;
 		};
 		/** 위 줄 제목 곁의 판 고르기(`초안 ∨`). */
 		version: { draft: string; editing: string; published: string; publishedAt: (date: string) => string };
@@ -948,7 +947,6 @@ export const ko: Messages = {
 			duplicated: "글을 복제했어요",
 			toTrash: "휴지통으로",
 			trashTitle: "이 글을 휴지통으로 옮길까요?",
-			trashNote: "휴지통에서 언제든 다시 되살릴 수 있어요.",
 		},
 		version: { draft: "초안", editing: "고치는 중", published: "발행본", publishedAt: (date) => `${date} 발행` },
 		panel: {

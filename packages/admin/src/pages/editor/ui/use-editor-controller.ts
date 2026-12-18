@@ -129,6 +129,7 @@ export function useEditorController({
 		save.savedEntry !== null &&
 		(save.initializedKey === entryKey ||
 			(id === NEW_ENTRY &&
+				data.loadedEntry !== undefined &&
 				save.savedEntry.id !== NEW_ENTRY &&
 				Boolean(save.initializedKey?.startsWith(`${collectionKey}:`))));
 

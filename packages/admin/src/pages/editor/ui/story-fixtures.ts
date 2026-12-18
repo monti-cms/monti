@@ -256,3 +256,19 @@ export function recordCalls(client: AdminClient) {
 	} as AdminClient;
 	return { client: spied, calls };
 }
+
+/** `trash.move`로 보낸 글 id를 차례대로 적는 클라이언트. */
+export function spyTrash(base: AdminClient) {
+	const trashIds: string[] = [];
+	const client: AdminClient = {
+		...base,
+		trash: {
+			...base.trash,
+			move: async (input) => {
+				trashIds.push(input.id);
+				return base.trash.move(input);
+			},
+		},
+	};
+	return { client, trashIds };
+}

@@ -4,7 +4,6 @@ import { collectBlockTexts } from "../../../entities/entry/model/blocks.ts";
 /** 편집 화면이 쥐고 있는 작업본 스냅샷. */
 export interface EditorDraft {
 	slug: string | null;
-	folder_id: string | null;
 	fields: Record<string, unknown>;
 	body?: Doc;
 }
@@ -103,7 +102,6 @@ function stableStringify(value: unknown): string {
 /** 기준 스냅샷과 현재 편집 상태가 달라졌는지 판정한다. */
 export function isDraftDirty(base: EditorDraft, current: EditorDraft): boolean {
 	if ((base.slug ?? null) !== (current.slug ?? null)) return true;
-	if ((base.folder_id ?? null) !== (current.folder_id ?? null)) return true;
 	if (!canonicalEqual(base.fields, current.fields)) return true;
 	if (!canonicalEqual(base.body, current.body)) return true;
 	return false;
@@ -113,7 +111,6 @@ export function isDraftDirty(base: EditorDraft, current: EditorDraft): boolean {
 export function draftFromEntry(entry: Entry, hasBody: boolean): EditorDraft {
 	return {
 		slug: entry.slug ?? null,
-		folder_id: entry.folder_id ?? null,
 		fields: structuredClone(entry.fields),
 		...(hasBody ? { body: structuredClone(entry.body ?? { blocks: [] }) } : {}),
 	};

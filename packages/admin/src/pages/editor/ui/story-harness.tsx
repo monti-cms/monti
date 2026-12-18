@@ -1,7 +1,7 @@
 // 편집 화면 스토리가 함께 쓰는 틀과 조작. 화면 코드는 이 파일을 가져오지 않는다.
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { fn, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Block, Doc } from "../../../data/types.ts";
 import type { UploadTransport } from "../../../entities/media/api/upload.ts";
@@ -22,29 +22,36 @@ export function EditorHarness({
 	onBack?: () => void;
 	onOpenEntry?: (next: { id: string; locale?: string; replace?: boolean }) => void;
 }) {
-	const [queryClient] = useState(
-		() => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } }),
-	);
 	const [currentId, setCurrentId] = useState(props.id);
 	const [currentLocale, setCurrentLocale] = useState(props.locale);
 
 	return (
+		<EditorProviders client={client}>
+			<EditorPage
+				{...props}
+				id={currentId}
+				locale={currentLocale}
+				onBack={props.onBack ?? fn()}
+				onOpenEntry={(next) => {
+					props.onOpenEntry?.(next);
+					setCurrentId(next.id);
+					if (next.locale) setCurrentLocale(next.locale);
+				}}
+			/>
+		</EditorProviders>
+	);
+}
+
+/** 편집 화면 스토리의 공급자(말 · 클라이언트 · 쿼리)와 화면 크기 틀. */
+export function EditorProviders({ client, children }: { client: AdminClient; children: ReactNode }) {
+	const [queryClient] = useState(
+		() => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } }),
+	);
+	return (
 		<I18nProvider language="ko">
 			<AdminClientProvider client={client}>
 				<QueryClientProvider client={queryClient}>
-					<div className="h-screen w-full overflow-hidden">
-						<EditorPage
-							{...props}
-							id={currentId}
-							locale={currentLocale}
-							onBack={props.onBack ?? fn()}
-							onOpenEntry={(next) => {
-								props.onOpenEntry?.(next);
-								setCurrentId(next.id);
-								if (next.locale) setCurrentLocale(next.locale);
-							}}
-						/>
-					</div>
+					<div className="h-screen w-full overflow-hidden">{children}</div>
 				</QueryClientProvider>
 			</AdminClientProvider>
 		</I18nProvider>

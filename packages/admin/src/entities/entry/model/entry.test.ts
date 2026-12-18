@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { fixturesOf } from "../../../fixtures/scenarios.ts";
 import {
 	blankEntry,
+	entryHasPublished,
 	NEW_ENTRY,
 	relationNames,
 	statusOf,
@@ -25,6 +26,12 @@ describe("글 한 편", () => {
 	it("발행 상태는 원문 언어의 상태이고, 없으면 초안이다", () => {
 		expect(statusOf({ ...first, source_locale: "ko", locales: { ko: "changed", en: "draft" } })).toBe("changed");
 		expect(statusOf({ ...first, source_locale: "ja", locales: { ko: "published" } })).toBe("draft");
+	});
+
+	it("어느 언어든 발행됨이나 바뀜이면 발행본이 있다고 본다", () => {
+		expect(entryHasPublished({ ...first, locales: { ko: "draft", en: "published" } })).toBe(true);
+		expect(entryHasPublished({ ...first, locales: { ko: "changed", en: "draft" } })).toBe(true);
+		expect(entryHasPublished({ ...first, locales: { ko: "draft", en: "draft" } })).toBe(false);
 	});
 
 	it("컬렉션의 제목 필드 키를 스키마에서 고른다", () => {
