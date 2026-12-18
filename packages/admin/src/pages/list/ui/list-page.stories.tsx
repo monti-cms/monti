@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, spyOn, userEvent, waitFor, within } from "storybook/test";
 import type { Entry, Folder, PublicationState, Schema, Template } from "../../../data/types.ts";
 import { shortDoc } from "../../../fixtures/docs.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
@@ -1734,6 +1734,52 @@ export const RegressionNarrowResizeKeepsOtherColumns: Story = {
 
 		frame.style.width = "";
 		await waitFor(() => expect(Math.abs(statusWidth() - wideStatus)).toBeLessThan(1));
+	},
+};
+
+export const RegressionPointerResizeSavesOnce: Story = {
+	name: "회귀: 열 경계를 마우스로 끌면 손을 뗄 때 한 번만 저장하고, 폭이 그대로면 저장하지 않는다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			entries: [...makeTagAndSeries(), makeEntry("p-1", "끌기 저장 글")],
+		}));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "끌기 저장 글" });
+		const saves: string[] = [];
+		const original = Storage.prototype.setItem;
+		const record = spyOn(Storage.prototype, "setItem").mockImplementation(function (
+			this: Storage,
+			key: string,
+			value: string,
+		) {
+			if (key === "monti.admin.listColumns") saves.push(value);
+			original.call(this, key, value);
+		});
+		try {
+			const handle = canvas.getByRole("button", { name: "제목 열 너비 조절" });
+			const { x, y } = handle.getBoundingClientRect();
+			const at = { bubbles: true, isPrimary: true, button: 0, clientY: y + 4 };
+			fireEvent.pointerDown(handle, { ...at, clientX: x + 4 });
+			fireEvent.pointerMove(document, { ...at, clientX: x - 20 });
+			fireEvent.pointerMove(document, { ...at, clientX: x - 40 });
+			expect(saves).toHaveLength(0);
+			fireEvent.pointerUp(document, { ...at, clientX: x - 40 });
+			await waitFor(() => expect(saves).toHaveLength(1));
+
+			const moved = handle.getBoundingClientRect().x;
+			// 끌었다가 제자리로 돌아오면 그려진 폭은 처음과 같다.
+			fireEvent.pointerDown(handle, { ...at, clientX: moved + 4 });
+			fireEvent.pointerMove(document, { ...at, clientX: moved - 30 });
+			fireEvent.pointerMove(document, { ...at, clientX: moved + 4 });
+			fireEvent.pointerUp(document, { ...at, clientX: moved + 4 });
+			await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+			expect(saves).toHaveLength(1);
+		} finally {
+			record.mockRestore();
+		}
 	},
 };
 
