@@ -118,4 +118,35 @@ describe("미디어 올리기", () => {
 		stop.abort();
 		await expect(hung).rejects.toThrow();
 	});
+
+	it("등록 요청이 나간 뒤 그만두면 기다리지 않고 실패하고, 등록이 끝나면 그 미디어를 onRegistered로 알린다", async () => {
+		const stop = new AbortController();
+		let finishCreate = (_item: unknown) => {};
+		let asked = 0;
+		const media = {
+			startUpload: async () => ({ key: "k-1", url: "https://store.dev/k-1", headers: {} }),
+			create: () => {
+				asked += 1;
+				return new Promise((resolve) => {
+					finishCreate = resolve;
+				});
+			},
+		};
+		const registered: unknown[] = [];
+		const done = uploadMediaFile({ media } as unknown as AdminClient, file, {
+			folderId: null,
+			transport: async () => undefined,
+			signal: stop.signal,
+			onRegistered: (item) => registered.push(item),
+		});
+		done.catch(() => undefined);
+		await vi.waitFor(() => {
+			if (asked === 0) throw new Error("아직 등록을 요청하지 않았다");
+		});
+		stop.abort();
+		await expect(done).rejects.toThrow();
+		finishCreate({ id: "m-1" });
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		expect(registered).toEqual([{ id: "m-1" }]);
+	});
 });

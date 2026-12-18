@@ -36,7 +36,10 @@ async function readImageDimensions(file: File): Promise<{ width: number; height:
 	}
 }
 
-/** 새 미디어 파일 3단계 업로드(`startUpload` → 전송 → `media.create`). `signal`이 끊기면 실패로 끝나고 등록하지 않는다. */
+/**
+ * 새 미디어 파일 3단계 업로드(`startUpload` → 전송 → `media.create`). `signal`이 끊기면 기다리지 않고 실패로 끝난다. 등록 요청이 이미
+ * 나갔으면 서버는 등록을 마치고, 그 결과는 `onRegistered`로 받는다.
+ */
 export async function uploadMediaFile(
 	client: AdminClient,
 	file: File,
@@ -45,9 +48,11 @@ export async function uploadMediaFile(
 		transport: UploadTransport;
 		onProgress?: UploadProgress;
 		signal?: AbortSignal;
+		/** 등록이 끝났을 때. 그만둔 뒤에 끝나도 부른다. */
+		onRegistered?: (item: MediaItem) => void;
 	},
 ): Promise<MediaItem> {
-	const { folderId, transport, onProgress, signal } = options;
+	const { folderId, transport, onProgress, signal, onRegistered } = options;
 	signal?.throwIfAborted();
 	const mimeType = file.type || "application/octet-stream";
 	const ticket = await orAbort(client.media.startUpload({ mime_type: mimeType, size: file.size }), signal);
@@ -59,6 +64,7 @@ export async function uploadMediaFile(
 		filename: file.name,
 		...(dims ? { width: dims.width, height: dims.height } : {}),
 	});
+	if (onRegistered) void created.then(onRegistered, () => undefined);
 	return orAbort(created, signal);
 }
 

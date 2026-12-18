@@ -63,10 +63,17 @@ export function MediaLibraryProvider({ children }: { children: ReactNode }) {
 	}, []);
 	const upload = useCallback<MediaLibrary["upload"]>(
 		async (file, options) => {
-			const item = await uploadMediaFile(client, file, { ...options, transport });
+			const item = await uploadMediaFile(client, file, {
+				...options,
+				transport,
+				// 올리기를 그만둔 뒤에 등록이 끝나도 기억한다.
+				onRegistered: (registered) => {
+					remember([registered]);
+					void queryClient.invalidateQueries({ queryKey: mediaQueries.all });
+				},
+			});
+			// 기다린 경우에만 미리보기를 만든다. 그만둔 뒤에는 놓아줄 곳 없는 `blob:` 주소가 생기지 않는다.
 			addPreview(item.id, file);
-			remember([item]);
-			void queryClient.invalidateQueries({ queryKey: mediaQueries.all });
 			return item;
 		},
 		[addPreview, client, queryClient, remember, transport],
