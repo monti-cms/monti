@@ -1897,3 +1897,88 @@ export const RegressionImeEscapeKeepsSelection: Story = {
 		await waitFor(() => expect(canvas.queryByText("1개 선택")).toBeNull());
 	},
 };
+
+const missingListFolderRedirectSpy = fn();
+/** 최상위 목록을 연 뒤 `f-new` 주소로 목록 화면을 새로 연다. 폴더 목록은 캐시에 남은 채 다시 읽는다. */
+function RefetchFolderListHarness({ client }: { client: MemoryClient }) {
+	const [search, setSearch] = useState<ListSearchPatch>({});
+	const [queryClient] = useState(
+		() => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } }),
+	);
+	return (
+		<QueryClientProvider client={queryClient}>
+			<I18nProvider language="ko">
+				<AdminClientProvider client={client} transport={memoryTransport}>
+					<div className="flex h-screen flex-col">
+						<button type="button" onClick={() => setSearch({ folder: "f-new" })}>
+							새 폴더 주소로 열기
+						</button>
+						<div className="min-h-0 flex-1">
+							<ListPage
+								key={search.folder ?? "root"}
+								collection="posts"
+								folder={search.folder}
+								q={search.q}
+								page={search.page}
+								locale={search.locale}
+								onSearchChange={(next) => {
+									if (next.folder === undefined) missingListFolderRedirectSpy(next);
+									setSearch(next);
+								}}
+							/>
+						</div>
+					</div>
+				</AdminClientProvider>
+			</I18nProvider>
+		</QueryClientProvider>
+	);
+}
+
+const unknownListFolderProgress = { entriesArrived: false, foldersArrived: false };
+
+export const RegressionUnknownFolderShowsLoading: Story = {
+	name: "회귀: 캐시에 없는 빈 폴더 주소로 열면, 폴더 목록을 다시 읽는 동안 빈 폴더 안내 대신 불러오는 중을 보인다",
+	render: () => {
+		localStorage.clear();
+		missingListFolderRedirectSpy.mockReset();
+		unknownListFolderProgress.entriesArrived = false;
+		unknownListFolderProgress.foldersArrived = false;
+		const client = createStoryClient(() => ({ entries: [makeEntry("p-root", "최상위 글")] }));
+		const origFolders = client.folders.list;
+		let calls = 0;
+		client.folders.list = async (input) => {
+			calls += 1;
+			if (calls === 1) return origFolders(input);
+			// 다른 탭이 그사이 만든 빈 폴더: 두 번째 읽기부터 보이고, 늦게 온다.
+			client.updateSnapshot((prev) =>
+				prev.folders.some((item) => item.id === "f-new")
+					? prev
+					: { ...prev, folders: [...prev.folders, makeFolder("f-new", "새 폴더")] },
+			);
+			await new Promise((resolve) => setTimeout(resolve, 600));
+			const result = await origFolders(input);
+			unknownListFolderProgress.foldersArrived = true;
+			return result;
+		};
+		const origEntries = client.entries.list;
+		client.entries.list = async (input) => {
+			const result = await origEntries(input);
+			if (input?.folder_id === "f-new") unknownListFolderProgress.entriesArrived = true;
+			return result;
+		};
+		return <RefetchFolderListHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("최상위 글");
+		await userEvent.click(canvas.getByRole("button", { name: "새 폴더 주소로 열기" }));
+		// 폴더의 글 목록은 왔고, 폴더 목록은 아직 다시 읽는 중이다.
+		await waitFor(() => expect(unknownListFolderProgress.entriesArrived).toBe(true));
+		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+		expect(unknownListFolderProgress.foldersArrived).toBe(false);
+		expect(canvas.queryByText("불러오는 중…")).toBeInTheDocument();
+		expect(canvas.queryByText("아직 글이 없어요")).not.toBeInTheDocument();
+		await canvas.findByText("아직 글이 없어요");
+		expect(missingListFolderRedirectSpy).not.toHaveBeenCalled();
+	},
+};

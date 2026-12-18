@@ -185,9 +185,8 @@ export function useListData(input: UseListDataInput) {
 
 	const allFolders = foldersQuery.data ?? [];
 	// 다시 불러오는 중에는 판단하지 않는다. 다른 탭에서 막 만든 폴더를 낡은 캐시로 없다고 보지 않게 한다.
-	const folderMissing =
-		folderPlace(currentFolderId, foldersQuery.isSuccess ? allFolders : undefined, foldersQuery.isFetching) ===
-		"missing";
+	const place = folderPlace(currentFolderId, foldersQuery.isSuccess ? allFolders : undefined, foldersQuery.isFetching);
+	const folderMissing = place === "missing";
 	const breadcrumbs = useMemo(() => folderPath(allFolders, input.folder), [allFolders, input.folder]);
 	const directFolders = useMemo(() => childFolders(allFolders, currentFolderId), [allFolders, currentFolderId]);
 
@@ -195,7 +194,7 @@ export function useListData(input: UseListDataInput) {
 	const view = listingView({
 		loading: schemaQuery.isPending || entriesQuery.isPending || foldersQuery.isPending,
 		failed: schemaQuery.isError || foldersQuery.isError || entriesQuery.isError,
-		correcting: folderMissing,
+		correcting: place === "missing" || place === "unknown",
 		transitioning: entriesQuery.isPlaceholderData,
 		filtering,
 		inFolder: currentFolderId !== null,
