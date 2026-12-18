@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Block } from "../../../data/types.ts";
 import {
 	bodyScene,
@@ -7,6 +7,7 @@ import {
 	EditorHarness,
 	EMPTY_PARAGRAPH,
 	findBody,
+	menuClosed,
 	press,
 	putCaret,
 	saveBody,
@@ -158,5 +159,47 @@ export const LastRowAndColumn: Story = {
 			["위에 행 추가", "아래에 행 추가"],
 			["왼쪽에 열 추가", "오른쪽에 열 추가"],
 		]);
+	},
+};
+
+const twoByTwo = bodyScene([
+	tableOf([
+		["가", "나"],
+		["다", "라"],
+	]),
+	EMPTY_PARAGRAPH,
+]);
+
+/** 보이는 열 손잡이의 열 번호와 [손잡이 가운데 x − 그 열 첫 칸 가운데 x]. */
+function columnGripGap(table: HTMLTableElement): [string, number] {
+	// 메뉴가 닫히는 동안에는 바깥이 접근성 트리에서 숨으므로 DOM에서 찾는다.
+	const button = document.querySelector('[data-place="table-above"] [aria-label$="열 메뉴"]');
+	const column = Number.parseInt(button?.getAttribute("aria-label") ?? "", 10);
+	const grip = button?.closest('[data-slot="anchored"]')?.getBoundingClientRect();
+	const cell = table.rows[0]?.cells[column - 1]?.getBoundingClientRect();
+	if (!grip || !cell) return [`${column}열`, Number.NaN];
+	return [`${column}열`, Math.abs(grip.left + grip.width / 2 - (cell.left + cell.width / 2))];
+}
+
+export const ColumnGripFollowsNewColumn: Story = {
+	name: "회귀: 표에 열을 더하면 열 손잡이가 바로 새 열 위로 옮긴다",
+	render: twoByTwo.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const table = body.querySelector("table") as HTMLTableElement;
+		const twoFrames = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+		const near = ([column, gap]: [string, number]) => [column, gap <= 1];
+		await putCaret(within(table).getByText("나"));
+
+		await press("2열 메뉴");
+		await chooseItem("오른쪽에 열 추가");
+		await twoFrames();
+		expect(near(columnGripGap(table))).toEqual(["2열", true]);
+		await menuClosed();
+
+		await press("2열 메뉴");
+		await chooseItem("왼쪽에 열 추가");
+		await twoFrames();
+		expect(near(columnGripGap(table))).toEqual(["3열", true]);
 	},
 };

@@ -319,3 +319,93 @@ export const DuplicateRawKeepsInnerIds: Story = {
 		]).toEqual([1, innerIds(preserved), innerIds(preserved).length, []]);
 	},
 };
+
+const LONG = "여러 줄로 접히는 긴 문단입니다. ".repeat(9);
+const lining = bodyScene(
+	[
+		line("p-1", "한 줄 문단"),
+		line("p-3", LONG),
+		line("h-1", "제목 줄", "heading", { level: 2 }),
+		{ id: "l-1", type: "bulletList", children: [item("목록 항목")] },
+		{ id: "q-1", type: "quote", children: [line("p-q", "인용한 말")] },
+		line("c-1", "첫 줄\n둘째 줄\n셋째 줄", "codeBlock"),
+		{ id: "i-1", type: "image", attrs: { mediaId: "shot-1", alt: "강가" } },
+		{ id: "d-1", type: "divider" },
+		{ id: "t-1", type: "table", attrs: { rows: [cells("한 줄 칸", "옆 칸"), cells("아래", "칸")] } },
+		{ id: "t-2", type: "table", attrs: { rows: [cells(LONG, "옆 칸"), cells("아래", "칸")] } },
+		line("p-9", "끝 문단"),
+	],
+	[mediaFile("shot-1", "shot-1.png", "image/png")],
+);
+
+/** 다음 두 프레임 동안 바뀌지 않는 값. */
+async function settled(read: () => number): Promise<number> {
+	const frame = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+	let was = Number.NaN;
+	for (let tries = 0; tries < 20; tries += 1) {
+		await frame();
+		const now = read();
+		if (now === was) return now;
+		was = now;
+	}
+	return was;
+}
+
+export const HandleLinePerBlock: Story = {
+	name: "회귀: 손잡이는 블록 종류마다 같은 줄에 선다",
+	render: lining.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const blocks = within(body);
+		await blocks.findByAltText("강가");
+		const tables = body.querySelectorAll("table");
+		const targets: [string, HTMLElement, Element][] = [
+			["한 줄 문단", blocks.getByText("한 줄 문단"), blocks.getByText("한 줄 문단")],
+			["여러 줄 문단", body.querySelectorAll("p")[1] as HTMLElement, body.querySelectorAll("p")[1] as Element],
+			["제목", blocks.getByRole("heading", { name: "제목 줄" }), blocks.getByRole("heading", { name: "제목 줄" })],
+			["목록 항목", blocks.getByText("목록 항목"), blocks.getByText("목록 항목").closest("li") as Element],
+			["인용", blocks.getByText("인용한 말"), blocks.getByText("인용한 말").closest("blockquote") as Element],
+			["코드", body.querySelector("pre") as HTMLElement, body.querySelector("[data-monti-code]") as Element],
+			[
+				"이미지",
+				blocks.getByAltText("강가"),
+				blocks.getByAltText("강가").closest("[data-node-view-wrapper]") as Element,
+			],
+			["구분선", body.querySelector("hr") as HTMLElement, body.querySelector("hr") as Element],
+			["표", blocks.getByText("한 줄 칸"), tables[0] as Element],
+			["첫 행이 두 줄인 표", tables[1]?.querySelector("td, th") as HTMLElement, tables[1] as Element],
+		];
+		// 여러 줄 문단과 둘째 표의 첫 행은 정말 두 줄을 넘는다.
+		const lineOf = (element: Element) => Number.parseFloat(getComputedStyle(element).lineHeight);
+		const tall = body.querySelectorAll("p")[1] as HTMLElement;
+		const twoLineRow = tables[1]?.rows[0] as HTMLTableRowElement;
+		expect([
+			tall.getBoundingClientRect().height >= lineOf(tall) * 3,
+			twoLineRow.getBoundingClientRect().height >= lineOf(body) * 2,
+		]).toEqual([true, true]);
+		const offsets: Record<string, number> = {};
+		for (const [name, hovered, block] of targets) {
+			await userEvent.hover(hovered);
+			await screen.findByRole("button", { name: "아래에 블록 추가" });
+			const handle = () =>
+				document.querySelector('[data-slot="anchored"][data-place="block-left"]')?.getBoundingClientRect();
+			offsets[name] = await settled(() => {
+				const box = handle();
+				return box ? Math.round(box.top + box.height / 2 - block.getBoundingClientRect().top) : Number.NaN;
+			});
+		}
+		// 블록 위끝에서 손잡이 가운데까지(px). 낮은 블록은 블록 가운데, 높은 블록과 두 줄 넘는 첫 행은 첫 줄 가운데다.
+		expect(offsets).toEqual({
+			"한 줄 문단": 14,
+			"여러 줄 문단": 14,
+			제목: 14,
+			"목록 항목": 14,
+			인용: 14,
+			코드: 14,
+			이미지: 14,
+			구분선: 1,
+			표: 23,
+			"첫 행이 두 줄인 표": 14,
+		});
+	},
+};

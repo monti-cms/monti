@@ -3,7 +3,7 @@
 import { Check, Copy, Repeat, Trash2 } from "lucide-react";
 import { type PointerEvent, type ReactElement, useRef, useState } from "react";
 import { Icon, Menu, MenuItem, MenuSeparator, Submenu } from "../foundation.ts";
-import { Anchored } from "../patterns/anchored.tsx";
+import { type Anchor, Anchored } from "../patterns/anchored.tsx";
 import { BlockHandle, DropLine, HeldBlock } from "../patterns/block-handle.tsx";
 import { COMMANDS, newId, Paper, PROSE } from "./editor-demo.tsx";
 
@@ -55,6 +55,18 @@ function BlockText({ block: { kind, text } }: { block: DemoBlock }) {
 			<span>{text}</span>
 		</p>
 	);
+}
+
+/** 블록 손잡이가 맞출 상자. 두 줄 넘게 높은 블록은 첫 줄이다. */
+function firstLineOf(block: HTMLElement | undefined): Anchor | null {
+	if (!block) return null;
+	const spot = () => {
+		const { left, top, width, height } = block.getBoundingClientRect();
+		const text = block.firstElementChild ?? block;
+		const line = Number.parseFloat(getComputedStyle(text).lineHeight) || height;
+		return { left, top, width, height: height < line * 2 ? height : line };
+	};
+	return { spot, context: block };
 }
 
 /** 글을 그대로 두고 서로 바꿀 수 있는 블록. 구분선 · 이미지 · 표처럼 글이 없거나 모양이 다른 것은 넣지 않는다. */
@@ -173,7 +185,7 @@ export function BlockHandleDemo() {
 					</div>
 				))}
 			</div>
-			<Anchored anchor={(list && nodes.current.get(activeId)) ?? null} place="block-left">
+			<Anchored anchor={list && firstLineOf(nodes.current.get(activeId))} place="block-left">
 				<BlockHandle
 					active={held !== null}
 					onAdd={() => {
