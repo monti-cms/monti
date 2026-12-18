@@ -6,30 +6,17 @@ import type { ConflictState } from "../model/editor-session.ts";
 import { BodyEditor } from "./body-editor.tsx";
 import { ConflictDialog } from "./conflict-dialog.tsx";
 import type { EditorToast } from "./notice-text.ts";
-import { EntryMetadataForm } from "./settings-panel.tsx";
 
 export interface PublishedEntryViewProps {
-	collection: Collection;
-	hasBody: boolean;
 	titleKey: string;
 	publishedEntry: Entry | undefined;
 	isLoading: boolean;
 	isError: boolean;
-	relationsByCollection: Record<string, readonly Entry[]>;
 	onRetry: () => void;
 }
 
-/** 발행본 읽기 전용 화면(로딩·오류·본문 읽기·`body: false` 읽기 전용 폼). */
-export function PublishedEntryView({
-	collection,
-	hasBody,
-	titleKey,
-	publishedEntry,
-	isLoading,
-	isError,
-	relationsByCollection,
-	onRetry,
-}: PublishedEntryViewProps) {
+/** 발행본 읽기 전용 화면(로딩·오류·본문 읽기). */
+export function PublishedEntryView({ titleKey, publishedEntry, isLoading, isError, onRetry }: PublishedEntryViewProps) {
 	const m = useMessages();
 	return (
 		<div className="flex justify-center px-20 py-12">
@@ -43,7 +30,7 @@ export function PublishedEntryView({
 					</div>
 				) : isLoading || !publishedEntry ? (
 					<output className="py-12 text-center text-ink-soft text-type-body">{m.list.loading}</output>
-				) : hasBody ? (
+				) : (
 					<>
 						<h1 className="m-0 break-keep text-ink text-type-prose-h1">
 							{String(publishedEntry.fields[titleKey] ?? "") || m.list.untitled}
@@ -58,18 +45,6 @@ export function PublishedEntryView({
 							/>
 						) : null}
 					</>
-				) : (
-					<EntryMetadataForm
-						collection={collection}
-						slug={publishedEntry.slug}
-						fields={publishedEntry.fields}
-						titleKey={titleKey}
-						missingKeys={[]}
-						relationsByCollection={relationsByCollection}
-						disabled
-						onSlugChange={() => undefined}
-						onFieldChange={() => undefined}
-					/>
 				)}
 			</div>
 		</div>

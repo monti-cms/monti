@@ -87,16 +87,9 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 		if (!isNew || !schema) return undefined;
 		// 템플릿으로 여는 새 글은 템플릿이 올 때까지 만들지 않는다. 빈 본문으로 먼저 열리면 템플릿이 와도 채워지지 않는다.
 		if (templateId && !templateQuery.data) return undefined;
-		const templates = templateQuery.data ? [templateQuery.data] : [];
-		const base = blankEntry({ schema, templates }, collectionKey, templateId, folderId);
 		const chosenLocale = locale && schema.locales.includes(locale) ? locale : (schema.locales[0] ?? "ko");
-		return {
-			...base,
-			locale: chosenLocale,
-			source_locale: chosenLocale,
-			locales: { [chosenLocale]: "draft" as const },
-			...(hasBody ? {} : { body: undefined }),
-		};
+		const base = blankEntry(collectionKey, chosenLocale, templateQuery.data, folderId);
+		return hasBody ? base : { ...base, body: undefined };
 	}, [isNew, schema, templateQuery.data, collectionKey, templateId, folderId, locale, hasBody]);
 
 	const loadedEntry = isNew ? initialNewEntry : detailQuery.isFetchedAfterMount ? detailQuery.data : undefined;
@@ -115,7 +108,6 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 	}
 
 	return {
-		isNew,
 		isNotFound,
 		isError,
 		retryLoad,

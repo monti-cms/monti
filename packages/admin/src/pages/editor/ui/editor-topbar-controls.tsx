@@ -113,7 +113,6 @@ export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "on
 	folders: readonly string[];
 	title: string;
 	publishedAt: Date | null;
-	hasBody: boolean;
 	version: "draft" | "published";
 	saveStatus: "saving" | "unsaved" | "saved";
 	/** 저장하지 않은 변경이 있는지. 저장하는 동안 더 고치면 이어서 저장할 수 있게 `저장`은 이것만 본다. */
@@ -143,7 +142,6 @@ export function EditorHeaderBar({
 	status,
 	hasPublished,
 	isPersisted,
-	hasBody,
 	version,
 	saveStatus,
 	dirty,
@@ -168,6 +166,18 @@ export function EditorHeaderBar({
 }: EditorHeaderBarProps) {
 	const m = useMessages();
 	const isPublishedView = version === "published";
+	const settingsButton = (
+		<ToggleButton
+			ref={settingsButtonRef}
+			size="md"
+			iconOnly
+			pressed={settingsOpen}
+			aria-label={m.editor.settings}
+			onClick={onToggleSettings}
+		>
+			<Icon icon={PanelRight} />
+		</ToggleButton>
+	);
 
 	if (isPublishedView) {
 		return (
@@ -182,18 +192,7 @@ export function EditorHeaderBar({
 				}
 				actions={
 					<>
-						{hasBody ? (
-							<ToggleButton
-								ref={settingsButtonRef}
-								size="md"
-								iconOnly
-								pressed={settingsOpen}
-								aria-label={m.editor.settings}
-								onClick={onToggleSettings}
-							>
-								<Icon icon={PanelRight} />
-							</ToggleButton>
-						) : null}
+						{settingsButton}
 						<Button variant="secondary" size="md" disabled={actionPending} onClick={onRequestRevert}>
 							{m.editor.revertToThis}
 						</Button>
@@ -217,7 +216,7 @@ export function EditorHeaderBar({
 
 	const actionsNode = (
 		<>
-			{hasBody ? <HistoryButtons history={history} onUndo={onUndo} onRedo={onRedo} /> : null}
+			<HistoryButtons history={history} onUndo={onUndo} onRedo={onRedo} />
 			{saveLabel ? (
 				<output className="inline-flex items-center gap-1 text-ink-soft text-type-label">
 					{saveStatus === "saved" && isPersisted ? <Icon icon={Check} size="sm" /> : null}
@@ -236,18 +235,7 @@ export function EditorHeaderBar({
 					<Icon icon={Eye} />
 				</Button>
 			) : null}
-			{hasBody ? (
-				<ToggleButton
-					ref={settingsButtonRef}
-					size="md"
-					iconOnly
-					pressed={settingsOpen}
-					aria-label={m.editor.settings}
-					onClick={onToggleSettings}
-				>
-					<Icon icon={PanelRight} />
-				</ToggleButton>
-			) : null}
+			{settingsButton}
 			<Button variant="secondary" size="md" disabled={!dirty || actionPending} onClick={onSave}>
 				{m.editor.save}
 			</Button>

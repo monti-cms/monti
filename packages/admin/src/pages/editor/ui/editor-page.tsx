@@ -13,7 +13,7 @@ import { EditorDialogs, EditorFallbackState, EditorToastView, PublishedEntryView
 import { EditorHeaderBar } from "./editor-topbar-controls.tsx";
 import type { LeaveGuard } from "./leave-guard.ts";
 import { type EditorToast, useEditorToast } from "./notice-text.ts";
-import { EntryMetadataForm, SettingsPanel } from "./settings-panel.tsx";
+import { SettingsPanel } from "./settings-panel.tsx";
 import { isOnLastLine } from "./title-caret.ts";
 import { useEditorController } from "./use-editor-controller.ts";
 import { useSessionKey } from "./use-editor-session.ts";
@@ -123,7 +123,7 @@ function EditorScreen({
 
 	function closeSettingsAndRestoreFocus() {
 		setSettingsOpen(false);
-		requestAnimationFrame(() => settingsButtonRef.current?.focus());
+		settingsButtonRef.current?.focus();
 	}
 
 	return (
@@ -138,7 +138,6 @@ function EditorScreen({
 						title={currentTitle}
 						publishedAt={data.publishedEntry?.published_at ?? state.entry.published_at}
 						isPersisted={isPersisted}
-						hasBody={data.hasBody}
 						version={version}
 						saveStatus={saveStatus(state)}
 						dirty={isDirty(state)}
@@ -158,16 +157,13 @@ function EditorScreen({
 					<ScrollArea fade>
 						{isPublishedView ? (
 							<PublishedEntryView
-								collection={data.collection}
-								hasBody={data.hasBody}
 								titleKey={data.titleKey}
 								publishedEntry={data.publishedEntry}
 								isLoading={data.isPublishedLoading}
 								isError={data.isPublishedError}
-								relationsByCollection={data.relationsByCollection}
 								onRetry={data.retryPublished}
 							/>
-						) : data.hasBody ? (
+						) : (
 							<div className="flex justify-center px-20 py-12">
 								<div className="flex w-full max-w-2xl flex-col gap-5">
 									<Textarea
@@ -204,22 +200,11 @@ function EditorScreen({
 									/>
 								</div>
 							</div>
-						) : (
-							<div className="flex justify-center px-8 py-10">
-								<div className="flex w-full max-w-xl flex-col gap-4">
-									<EntryMetadataForm
-										collection={data.collection}
-										slug={state.draft.slug}
-										fields={state.draft.fields}
-										{...ctrl.formProps}
-									/>
-								</div>
-							</div>
 						)}
 					</ScrollArea>
 				</section>
 
-				{data.hasBody && settingsOpen && !(isPublishedView && data.isPublishedError) ? (
+				{settingsOpen && !(isPublishedView && data.isPublishedError) ? (
 					<div className="flex flex-none max-lg:absolute max-lg:inset-y-0 max-lg:end-0 max-lg:z-30 max-lg:max-w-[calc(100%-1rem)]">
 						<SettingsPanel
 							collection={data.collection}

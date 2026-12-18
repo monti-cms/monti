@@ -1676,3 +1676,21 @@ export const RegressionEscapeInSettingsKeepsFocus: Story = {
 		expect(document.activeElement).toBe(summary);
 	},
 };
+
+export const RegressionClosingSettingsFocusesButton: Story = {
+	name: "회귀: 글 설정 패널을 닫기 버튼으로 닫으면 초점이 글 설정 버튼에 있다",
+	render: () => {
+		const client = seedFixtures();
+		return <EditorHarness client={client} collection="posts" id={DRAFT_ID} autosaveDelayMs={60_000} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("초안 본문입니다.");
+		const toggle = canvas.getByRole("button", { name: "글 설정" });
+		await userEvent.click(toggle);
+		await userEvent.click(await canvas.findByRole("button", { name: "글 설정 닫기" }));
+		await waitFor(() => expect(canvas.queryByRole("region", { name: "글 설정" })).toBeNull());
+		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+		expect(document.activeElement).toBe(toggle);
+	},
+};
