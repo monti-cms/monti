@@ -4,7 +4,6 @@
 	// be used by another file or a test.
 	"entry": ["src/index.ts"],
 	"project": ["src/**/*.ts"],
-	// Only the code: unused files, exports, types, enum members and exports listed twice. Dependencies are left out, since a
-	// fresh worktree lints without its own `node_modules` and every package would look missing.
+	// 코드만 본다: 쓰지 않는 파일 · export · 타입 · enum 멤버와 두 번 적은 export. 의존성은 보지 않는다.
 	"include": ["files", "exports", "nsExports", "types", "nsTypes", "enumMembers", "duplicates"]
 }

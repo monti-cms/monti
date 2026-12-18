@@ -30,12 +30,14 @@ after(() => {
 });
 
 // A stand-in for pnpm that counts its runs and fails, hangs or passes as the test says.
-// `pnpm install`은 인자를 따로 적고 node_modules를 만든다. 실패는 자기 표시 파일로만 한다.
+// `pnpm install`은 인자를 따로 적고 node_modules를 만든다. 실패는 자기 표시 파일로만 하고, 진짜처럼 만들다 만 폴더를 남긴다.
+// `.modules.yaml`은 설치가 끝나야 생긴다.
 const FAKE_PNPM = `#!/bin/sh
 if [ "$1" = install ]; then
   echo "$*" >> "$GUARD_STATE/installs"
+  mkdir -p node_modules/.pnpm
   if [ -f "$GUARD_STATE/install-fail" ]; then cat "$GUARD_STATE/install-fail"; exit 1; fi
-  mkdir node_modules
+  touch node_modules/.modules.yaml
   exit 0
 fi
 echo run >> "$GUARD_STATE/runs"
@@ -69,6 +71,12 @@ it("DB-1 does the thing", () => {
 `;
 const UNMARKED_TEST = FENCE_TEST.replace("\t// DB-1.1\n", "");
 const FENCE_FAILED = /The acceptance fence failed:\n- docs\/acceptance\/core\/db\.md:1: DB-1 has no test/;
+
+/** `dir`에 의존성이 다 설치된 것으로 만든다. */
+function markInstalled(dir) {
+	mkdirSync(path.join(dir, "node_modules"), { recursive: true });
+	writeFileSync(path.join(dir, "node_modules", ".modules.yaml"), "");
+}
 
 /** A git repository with one commit, a fake pnpm on PATH and a private tmpdir for the hook's state files. */
 function fixture(extraFiles = {}) {
@@ -156,8 +164,9 @@ function fixture(extraFiles = {}) {
 	for (const [file, content] of Object.entries({ ...INITIAL_FILES, ...extraFiles })) f.write(file, content);
 	f.git("add", "-A");
 	f.git("commit", "-q", "-m", "initial");
-	// 메인 체크아웃은 설치되어 있다. 빈 폴더는 git에 보이지 않는다.
-	mkdirSync(path.join(repo, "node_modules"));
+	// 메인 체크아웃은 설치되어 있다. node_modules는 진짜 저장소처럼 git에 보이지 않는다(worktree에서도 같다).
+	writeFileSync(path.join(repo, ".git", "info", "exclude"), "node_modules\n");
+	markInstalled(repo);
 	return f;
 }
 
@@ -659,10 +668,24 @@ describe("a fresh worktree without node_modules", () => {
 		assert.equal(f.lintRuns(), 0);
 	});
 
-	test("node_modules가 있는 worktree는 설치하지 않는다", () => {
+	test("설치가 실패해 만들다 만 node_modules가 남아도, 다음 검사에서 다시 설치하고 lint를 돌린다", () => {
 		const f = fixture(CONDITION);
 		const worktree = f.worktree();
-		mkdirSync(path.join(worktree.dir, "node_modules"));
+		worktree.write("packages/core/src/db.test.ts", FENCE_TEST);
+		f.installFails();
+		assert.equal(worktree.stop().status, 2);
+		assert.ok(existsSync(path.join(worktree.dir, "node_modules")));
+
+		rmSync(path.join(f.state, "install-fail"));
+		allowed(worktree.stop());
+		assert.equal(f.installs().length, 2);
+		assert.equal(f.lintRuns(), 1);
+	});
+
+	test("설치를 마친 worktree는 설치하지 않는다", () => {
+		const f = fixture(CONDITION);
+		const worktree = f.worktree();
+		markInstalled(worktree.dir);
 		worktree.write("packages/core/src/db.test.ts", FENCE_TEST);
 		allowed(worktree.stop());
 		assert.deepEqual(f.installs(), []);

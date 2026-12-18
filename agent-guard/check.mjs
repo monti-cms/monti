@@ -110,12 +110,13 @@ function fingerprint(root, untracked) {
 const INSTALL_ARGS = ["install", "--frozen-lockfile", "--prefer-offline"];
 
 /**
- * node_modules가 없는 worktree(T3 Code가 막 만든 것)에 의존성을 먼저 설치한다. 설치 없이는 dependency-cruiser가
+ * 설치를 마치지 않은 worktree(T3 Code가 막 만든 것)에 의존성을 먼저 설치한다. 설치 없이는 dependency-cruiser가
  * 작업 공간 패키지를 하나도 풀지 못해 패키지 규칙이 모두 꺼진다. pnpm 저장소에서 하드링크로 끝나므로 오래 걸리지 않는다.
+ * 폴더가 아니라 설치 끝에 생기는 `.modules.yaml`을 본다: 실패하거나 시간이 넘어 멈춘 설치도 `node_modules`를 남긴다.
  * 설치가 필요 없으면 null, 설치했으면 그 결과(`{ ok, output }`)를 돌려준다.
  */
 async function ensureInstalled(root) {
-	if (existsSync(path.join(root, "node_modules"))) return null;
+	if (existsSync(path.join(root, "node_modules", ".modules.yaml"))) return null;
 	return runPnpm(root, INSTALL_ARGS);
 }
 
