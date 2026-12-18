@@ -1,17 +1,20 @@
 import { ScrollArea, StatusBar, Textarea } from "@monti-cms/ui";
-import { type ReactNode, useRef, useState } from "react";
+import { type Dispatch, type ReactNode, type SetStateAction, useRef, useState } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { folderPath } from "../../../entities/folder/model/tree.ts";
 import type { UploadTransport } from "../../../entities/media/api/upload.ts";
 import { MediaWorkspace } from "../../../entities/media/ui/media-workspace.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { isDirty, saveStatus } from "../model/editor-session.ts";
 import { BodyEditor, type BodyEditorHandle, type BodyHistory } from "./body-editor.tsx";
-import { EditorDialogs, EditorFallbackState, PublishedEntryView } from "./editor-states.tsx";
+import { EditorDialogs, EditorFallbackState, EditorToastView, PublishedEntryView } from "./editor-states.tsx";
 import { EditorHeaderBar } from "./editor-topbar-controls.tsx";
+import { type EditorToast, useEditorToast } from "./notice-text.ts";
 import { EntryMetadataForm, SettingsPanel } from "./settings-panel.tsx";
 import { isOnLastLine } from "./title-caret.ts";
 import { useEditorController } from "./use-editor-controller.ts";
+import { useSessionKey } from "./use-editor-session.ts";
 
 export interface EditorPageProps {
 	collection: string;
@@ -34,13 +37,39 @@ export interface EditorPageProps {
 
 /** 글 편집 화면(슬라이스 1: 기본 편집 · 스키마 필드 · 저장 · 발행 · 충돌). */
 export function EditorPage({ uploadTransport, ...props }: EditorPageProps) {
+	// 글을 바꿔도 지금처럼 유지되는 화면 상태(글 설정 패널 열림, 토스트)는 세션 바깥에 둔다.
+	const [settingsOpen, setSettingsOpen] = useState(false);
+	const { toast, pushToast } = useEditorToast();
+	const { key, adopt } = useSessionKey({
+		collection: props.collection,
+		id: props.id,
+		locale: props.locale,
+		template: props.template,
+		folder: props.folder,
+	});
 	return (
 		<MediaWorkspace uploadTransport={uploadTransport}>
-			<EditorScreen {...props} />
+			<EditorScreen
+				key={key}
+				{...props}
+				adopt={adopt}
+				pushToast={pushToast}
+				settingsOpen={settingsOpen}
+				setSettingsOpen={setSettingsOpen}
+			/>
+			<EditorToastView toast={toast} />
 		</MediaWorkspace>
 	);
 }
 
+interface EditorScreenProps extends Omit<EditorPageProps, "uploadTransport"> {
+	adopt: (entry: Entry) => void;
+	pushToast: (toast: Omit<EditorToast, "id">) => void;
+	settingsOpen: boolean;
+	setSettingsOpen: Dispatch<SetStateAction<boolean>>;
+}
+
+/** 글 하나를 여는 안쪽. 세션 키가 바뀌면 새로 마운트된다. */
 function EditorScreen({
 	collection: collectionKey,
 	id,
@@ -54,9 +83,12 @@ function EditorScreen({
 	onPreview,
 	onDirtyChange,
 	onAllowNavigation,
-}: Omit<EditorPageProps, "uploadTransport">) {
+	adopt,
+	pushToast,
+	settingsOpen,
+	setSettingsOpen,
+}: EditorScreenProps) {
 	const m = useMessages();
-	const [settingsOpen, setSettingsOpen] = useState(false);
 	const [history, setHistory] = useState<BodyHistory>({ canUndo: false, canRedo: false });
 	const bodyEditorRef = useRef<BodyEditorHandle | null>(null);
 	const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -74,18 +106,20 @@ function EditorScreen({
 		onPreview,
 		onDirtyChange,
 		onAllowNavigation,
+		adopt,
+		pushToast,
 	});
-	const { data, save, actions, version, setVersion, isPublishedView, readyForCurrent } = ctrl;
+	const { data, session, state, version, setVersion, isPublishedView } = ctrl;
 
-	if (!readyForCurrent || !data.collection || !save.draft || !save.savedEntry) {
+	if (!session || !state || !data.collection) {
 		const kind = data.isNotFound ? "notFound" : data.isError ? "error" : "loading";
 		return <EditorFallbackState kind={kind} aiLauncher={aiLauncher} onBack={onBack} onRetry={data.retryLoad} />;
 	}
 
-	const currentTitle = String(save.draft.fields[data.titleKey] ?? "");
-	const folderChain = save.savedEntry.folder_id ? folderPath(data.folders, save.savedEntry.folder_id) : [];
-	const isPersisted = save.savedEntry.id !== NEW_ENTRY;
-	const panelSource = isPublishedView && data.publishedEntry ? data.publishedEntry : save.draft;
+	const currentTitle = String(state.draft.fields[data.titleKey] ?? "");
+	const folderChain = state.entry.folder_id ? folderPath(data.folders, state.entry.folder_id) : [];
+	const isPersisted = state.entry.id !== NEW_ENTRY;
+	const panelSource = isPublishedView && data.publishedEntry ? data.publishedEntry : state.draft;
 
 	function closeSettingsAndRestoreFocus() {
 		setSettingsOpen(false);
@@ -102,22 +136,22 @@ function EditorScreen({
 					<EditorHeaderBar
 						folders={folderChain.map((item) => item.name)}
 						title={currentTitle}
-						publishedAt={data.publishedEntry?.published_at ?? save.savedEntry.published_at}
+						publishedAt={data.publishedEntry?.published_at ?? state.entry.published_at}
 						isPersisted={isPersisted}
 						hasBody={data.hasBody}
 						version={version}
-						saveStatus={save.saveStatus}
-						dirty={save.dirty}
+						saveStatus={saveStatus(state)}
+						dirty={isDirty(state)}
 						history={history}
 						settingsOpen={settingsOpen}
 						hasPreview={Boolean(onPreview)}
 						settingsButtonRef={settingsButtonRef}
 						onBack={ctrl.requestBack}
-						onSave={() => void save.saveNow()}
+						onSave={() => void session.save()}
 						onUndo={() => bodyEditorRef.current?.undo()}
 						onRedo={() => bodyEditorRef.current?.redo()}
 						onVersionChange={setVersion}
-						onPreview={() => void actions.preview()}
+						onPreview={() => void ctrl.preview()}
 						onToggleSettings={() => setSettingsOpen((prev) => !prev)}
 						{...ctrl.publishProps}
 					/>
@@ -153,7 +187,7 @@ function EditorScreen({
 										}}
 										onChange={(event) => {
 											const cleaned = event.target.value.replace(/\r?\n/g, " ");
-											save.updateDraft((prev) => ({
+											session.edit((prev) => ({
 												...prev,
 												fields: { ...prev.fields, [data.titleKey]: cleaned },
 											}));
@@ -161,12 +195,12 @@ function EditorScreen({
 									/>
 									<BodyEditor
 										// 글을 새로 불러오면(최신본 · 발행본으로 되돌리기) 되돌리기 이력까지 새로 시작한다.
-										key={save.docVersion}
-										doc={save.draft.body ?? { blocks: [] }}
+										key={state.docVersion}
+										doc={state.draft.body ?? { blocks: [] }}
 										handleRef={bodyEditorRef}
-										onChange={save.setBody}
+										onChange={(body) => session.edit((prev) => ({ ...prev, body }))}
 										onHistoryChange={setHistory}
-										onPendingUploadsChange={ctrl.setUploading}
+										uploadTracker={session.uploadTracker}
 									/>
 								</div>
 							</div>
@@ -175,8 +209,8 @@ function EditorScreen({
 								<div className="flex w-full max-w-xl flex-col gap-4">
 									<EntryMetadataForm
 										collection={data.collection}
-										slug={save.draft.slug}
-										fields={save.draft.fields}
+										slug={state.draft.slug}
+										fields={state.draft.fields}
 										{...ctrl.formProps}
 									/>
 								</div>

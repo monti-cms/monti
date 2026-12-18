@@ -2,11 +2,11 @@ import { Button, ConfirmDialog, EditorTopbar, EmptyState, MontiMotion, StatusBar
 import type { ReactNode } from "react";
 import type { Collection, Entry } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import type { ConflictState } from "../model/editor-session.ts";
 import { BodyEditor } from "./body-editor.tsx";
 import { ConflictDialog } from "./conflict-dialog.tsx";
-import type { ConflictState } from "./editor-save-request.ts";
+import type { EditorToast } from "./notice-text.ts";
 import { EntryMetadataForm } from "./settings-panel.tsx";
-import type { EditorToast } from "./use-editor-save.ts";
 
 export interface PublishedEntryViewProps {
 	collection: Collection;
@@ -133,7 +133,6 @@ export interface EditorDialogsProps {
 	unpublishOpen: boolean;
 	revertOpen: boolean;
 	trashOpen: boolean;
-	toast: EditorToast | null;
 	onConflictOpenChange: (open: boolean) => void;
 	onLoadLatest: () => void;
 	onKeepMine: () => void;
@@ -147,7 +146,7 @@ export interface EditorDialogsProps {
 	onConfirmTrash: () => void;
 }
 
-/** 충돌 비교 · 이탈 확인 · 발행본 되돌리기 · 휴지통 확인 대화창과 토스트 묶음. */
+/** 충돌 비교 · 이탈 확인 · 발행본 되돌리기 · 휴지통 확인 대화창 묶음. */
 export function EditorDialogs({
 	collection,
 	conflict,
@@ -158,7 +157,6 @@ export function EditorDialogs({
 	unpublishOpen,
 	revertOpen,
 	trashOpen,
-	toast,
 	onConflictOpenChange,
 	onLoadLatest,
 	onKeepMine,
@@ -233,14 +231,18 @@ export function EditorDialogs({
 				danger
 				onConfirm={onConfirmTrash}
 			/>
-
-			{toast ? (
-				<div className="pointer-events-none fixed inset-x-0 bottom-5 z-50 flex justify-center">
-					<div className="pointer-events-auto">
-						<Toast key={toast.id}>{toast.message}</Toast>
-					</div>
-				</div>
-			) : null}
 		</>
+	);
+}
+
+/** 편집기의 토스트. 글을 바꿔도 남도록 편집기 바깥 화면이 그린다. */
+export function EditorToastView({ toast }: { toast: EditorToast | null }) {
+	if (!toast) return null;
+	return (
+		<div className="pointer-events-none fixed inset-x-0 bottom-5 z-50 flex justify-center">
+			<div className="pointer-events-auto">
+				<Toast key={toast.id}>{toast.message}</Toast>
+			</div>
+		</div>
 	);
 }

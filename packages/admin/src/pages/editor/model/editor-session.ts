@@ -13,7 +13,7 @@ export interface ConflictState {
 	diff: ConflictDiff;
 }
 
-export type NoticeKind =
+type NoticeKind =
 	| "published"
 	| "unpublished"
 	| "reverted"
@@ -209,7 +209,7 @@ export interface SessionAddress {
 }
 
 /** 주소 하나의 이름. 새 글은 템플릿과 폴더까지, 있는 글은 언어까지 본다. */
-export function addressKey({ collection, id, locale, template, folder }: SessionAddress): string {
+function addressKey({ collection, id, locale, template, folder }: SessionAddress): string {
 	if (id === NEW_ENTRY) return `${collection}:${id}:${locale ?? ""}:${template ?? ""}:${folder ?? ""}`;
 	return `${collection}:${id}:${locale ?? ""}`;
 }

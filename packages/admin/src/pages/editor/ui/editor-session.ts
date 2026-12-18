@@ -35,7 +35,8 @@ export interface SessionHandlers {
 	created: (entry: Entry) => void;
 	/** 글 설정 패널을 열어 안내한다(주소 중복, 빠진 칸). */
 	openSettings: () => void;
-	notice: (notice: SessionNotice) => void;
+	/** 알림. 말을 만들 때 쓰도록 그때의 상태를 함께 준다. */
+	notice: (notice: SessionNotice, state: SessionState) => void;
 }
 
 export interface EditorSessionInput {
@@ -89,7 +90,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		emit();
 	};
 	const notify = (notice: SessionNotice) => {
-		if (attached) handlers.current.notice(notice);
+		if (attached) handlers.current.notice(notice, state);
 	};
 	const openSettings = () => {
 		if (attached) handlers.current.openSettings();

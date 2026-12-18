@@ -1,13 +1,17 @@
 import { Button, FloatingPanel, Icon, StatusDot } from "@monti-cms/ui";
 import { Check } from "lucide-react";
+import type { Entry } from "../../../data/types.ts";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import type { UploadTransport } from "../../../entities/media/api/upload.ts";
 import { MediaWorkspace } from "../../../entities/media/ui/media-workspace.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { EditorDialogs } from "./editor-states.tsx";
+import { isDirty, saveStatus } from "../model/editor-session.ts";
+import { EditorDialogs, EditorToastView } from "./editor-states.tsx";
 import { PublishSplitControl } from "./editor-topbar-controls.tsx";
+import { type EditorToast, useEditorToast } from "./notice-text.ts";
 import { EntryMetadataForm } from "./settings-panel.tsx";
 import { useEditorController } from "./use-editor-controller.ts";
+import { useSessionKey } from "./use-editor-session.ts";
 
 export interface EntrySideEditorProps {
 	collection: string;
@@ -25,13 +29,27 @@ export interface EntrySideEditorProps {
 
 /** `body: false` 컬렉션(`tags` 등)을 목록 화면 오른쪽 상세 패널(`FloatingPanel`)에서 바로 편집한다. */
 export function EntrySideEditor({ uploadTransport, ...props }: EntrySideEditorProps) {
+	const { toast, pushToast } = useEditorToast();
+	const { key, adopt } = useSessionKey({
+		collection: props.collection,
+		id: props.id,
+		locale: props.locale,
+		folder: props.folder,
+	});
 	return (
 		<MediaWorkspace uploadTransport={uploadTransport}>
-			<SideEditor {...props} />
+			<SideEditor key={key} {...props} adopt={adopt} pushToast={pushToast} />
+			<EditorToastView toast={toast} />
 		</MediaWorkspace>
 	);
 }
 
+interface SideEditorProps extends Omit<EntrySideEditorProps, "uploadTransport"> {
+	adopt: (entry: Entry) => void;
+	pushToast: (toast: Omit<EditorToast, "id">) => void;
+}
+
+/** 글 하나를 여는 안쪽. 세션 키가 바뀌면 새로 마운트된다. */
 function SideEditor({
 	collection: collectionKey,
 	id,
@@ -42,7 +60,9 @@ function SideEditor({
 	onOpenEntry,
 	onDirtyChange,
 	onAllowNavigation,
-}: Omit<EntrySideEditorProps, "uploadTransport">) {
+	adopt,
+	pushToast,
+}: SideEditorProps) {
 	const m = useMessages();
 	const ctrl = useEditorController({
 		collectionKey,
@@ -55,10 +75,12 @@ function SideEditor({
 		onOpenSettings: () => undefined,
 		onDirtyChange,
 		onAllowNavigation,
+		adopt,
+		pushToast,
 	});
-	const { data, save, actions, setVersion, isPublishedView, readyForCurrent } = ctrl;
+	const { data, session, state, setVersion, isPublishedView } = ctrl;
 
-	if (!readyForCurrent || !data.collection || !save.draft || !save.savedEntry) {
+	if (!session || !state || !data.collection) {
 		return (
 			<FloatingPanel
 				width="md"
@@ -82,18 +104,19 @@ function SideEditor({
 		);
 	}
 
-	const currentTitle = String(save.draft.fields[data.titleKey] ?? "") || m.list.untitled;
-	const isPersisted = save.savedEntry.id !== NEW_ENTRY;
+	const currentTitle = String(state.draft.fields[data.titleKey] ?? "") || m.list.untitled;
+	const isPersisted = state.entry.id !== NEW_ENTRY;
+	const status = saveStatus(state);
 	const saveLabel =
-		save.saveStatus === "saving"
+		status === "saving"
 			? m.editor.saving
-			: save.saveStatus === "unsaved"
+			: status === "unsaved"
 				? m.editor.unsavedShort
 				: isPersisted
 					? m.editor.savedShort
 					: null;
-	const formSource = isPublishedView && data.publishedEntry ? data.publishedEntry : save.draft;
-	const publishedAt = data.publishedEntry?.published_at ?? save.savedEntry.published_at;
+	const formSource = isPublishedView && data.publishedEntry ? data.publishedEntry : state.draft;
+	const publishedAt = data.publishedEntry?.published_at ?? state.entry.published_at;
 
 	return (
 		<>
@@ -108,7 +131,7 @@ function SideEditor({
 							{publishedAt ? m.editor.publishedAtMeta(m.format.date(publishedAt)) : m.editor.version.published}
 						</span>
 					) : (
-						<StatusDot status={actions.status} label={m.list.statusLabels[actions.status]} />
+						<StatusDot status={ctrl.publishProps.status} label={m.list.statusLabels[ctrl.publishProps.status]} />
 					)
 				}
 				footer={
@@ -120,8 +143,8 @@ function SideEditor({
 							<Button
 								variant="secondary"
 								size="md"
-								disabled={actions.actionPending}
-								onClick={() => actions.setRevertConfirmOpen(true)}
+								disabled={ctrl.publishProps.actionPending}
+								onClick={ctrl.publishProps.onRequestRevert}
 							>
 								{m.editor.revertToThis}
 							</Button>
@@ -129,15 +152,15 @@ function SideEditor({
 					) : (
 						<div className="flex items-center justify-between gap-2">
 							<output className="inline-flex items-center gap-1 text-ink-soft text-type-label">
-								{save.saveStatus === "saved" && isPersisted ? <Icon icon={Check} size="sm" /> : null}
+								{status === "saved" && isPersisted ? <Icon icon={Check} size="sm" /> : null}
 								{saveLabel}
 							</output>
 							<div className="flex items-center gap-1.5">
 								<Button
 									variant="secondary"
 									size="md"
-									disabled={!save.dirty || actions.actionPending}
-									onClick={() => void save.saveNow()}
+									disabled={!isDirty(state) || ctrl.publishProps.actionPending}
+									onClick={() => void session.save()}
 								>
 									{m.editor.save}
 								</Button>
