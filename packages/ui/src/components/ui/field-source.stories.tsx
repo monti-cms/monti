@@ -1,0 +1,134 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, fn } from "storybook/test";
+import { SourceDiff } from "../../primitives/source-diff.tsx";
+import { Field } from "./field.tsx";
+import { FieldSource } from "./field-source.tsx";
+import { Input } from "./input.tsx";
+import { Switch } from "./switch.tsx";
+import { Textarea } from "./textarea.tsx";
+
+const meta = {
+	title: "Translation/FieldSource",
+	tags: ["autodocs"],
+	component: FieldSource,
+	args: { state: "unseen", onConfirm: fn(), name: "요약", children: "API 키를 만들고 넣는 방법." },
+	render: (args) => (
+		<Field label="요약">
+			<Input defaultValue="How to create and add an API key." />
+			<FieldSource {...args} />
+		</Field>
+	),
+	decorators: [
+		(Story) => (
+			<div className="w-80">
+				<Story />
+			</div>
+		),
+	],
+} satisfies Meta<typeof FieldSource>;
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+export const Unseen: Story = {
+	name: "확인 안 함",
+	play: async ({ args, canvas, userEvent }) => {
+		const input = canvas.getByRole("textbox", { name: "요약" });
+		const description = document.getElementById(input.getAttribute("aria-describedby") ?? "");
+		await expect(description).toHaveTextContent("API 키를 만들고 넣는 방법.");
+		await userEvent.click(canvas.getByRole("button", { name: "요약 확인" }));
+		await expect(args.onConfirm).toHaveBeenCalledOnce();
+	},
+};
+
+export const Outdated: Story = {
+	name: "원문 바뀜 · 글 비교",
+	args: {
+		state: "outdated",
+		children: (
+			<SourceDiff
+				parts={[
+					{ text: "API 키를 " },
+					{ text: "만들고 ", change: "removed" },
+					{ text: "만들고 안전하게 ", change: "added" },
+					{ text: "넣는 방법." },
+				]}
+			/>
+		),
+	},
+	play: async ({ canvas }) => {
+		await expect(canvas.getByText("바뀜")).toBeVisible();
+	},
+};
+
+export const OutdatedMedia: Story = {
+	name: "원문 바뀜 · 미디어 이름",
+	args: { state: "outdated", name: "대표 이미지", children: "cover-2026-winter.png" },
+	render: (args) => (
+		<div className="flex flex-col gap-1.5">
+			<span className="font-semibold text-ink text-type-label">대표 이미지</span>
+			<div className="flex h-14 items-center rounded-control bg-fill px-3 text-ink-soft text-type-label">
+				cover-2025-autumn.png
+			</div>
+			<FieldSource {...args} />
+		</div>
+	),
+};
+
+export const EmptySource: Story = {
+	name: "빈 원문",
+	args: { children: "비어 있음" },
+};
+
+export const LongSource: Story = {
+	name: "긴 원문",
+	args: {
+		children:
+			"관리자 화면에서 API 키를 만들고, 그 키를 서버의 환경 변수에 넣은 뒤 다시 시작하면 Monti가 모델을 부를 수 있다. 키는 만든 직후 한 번만 보이므로 바로 안전한 곳에 적어 둔다.",
+	},
+};
+
+export const WithProposalAndTrail: Story = {
+	name: "AI 제안 · 글자 수 · 오류와 함께",
+	args: { state: "outdated", children: "API 키를 넣는 방법." },
+	render: (args) => (
+		<Field label="요약" trail="31 / 80" error="80자 안으로 써 주세요" proposal={{ onAccept: fn(), onReject: fn() }}>
+			<Textarea defaultValue="How to add an API key." />
+			<FieldSource {...args} />
+		</Field>
+	),
+};
+
+export const UnderSwitch: Story = {
+	name: "Field 밖 · 스위치 줄 아래",
+	args: { name: "목차 보이기", children: "켬" },
+	render: (args) => (
+		<div className="flex flex-col gap-1.5">
+			<Switch layout="row" label="목차 보이기" />
+			<FieldSource {...args} />
+		</div>
+	),
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("button", { name: "목차 보이기 확인" })).toBeEnabled();
+	},
+};
+
+export const SettingsWidth: Story = {
+	name: "글 설정 폭 (300px)",
+	args: { state: "outdated", children: "Monti로 API 키를 넣는 방법 · 처음 쓰는 사람을 위한 안내" },
+	decorators: [
+		(Story) => (
+			<div className="w-75">
+				<Story />
+			</div>
+		),
+	],
+};
+
+export const Disabled: Story = {
+	name: "꺼짐",
+	args: { disabled: true },
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("button", { name: "요약 확인" })).toBeDisabled();
+	},
+};

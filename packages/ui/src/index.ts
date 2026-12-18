@@ -91,6 +91,12 @@ export {
 	type FootnoteListProps,
 } from "./patterns/footnote-list.tsx";
 export {
+	LocaleMenu,
+	type LocaleMenuItem,
+	type LocaleMenuLabels,
+	type LocaleMenuProps,
+} from "./patterns/locale-menu.tsx";
+export {
 	ModelMenu,
 	type ModelMenuModel,
 	type ModelMenuProps,
@@ -126,6 +132,13 @@ export {
 	type SidebarItemProps,
 	type SidebarProps,
 } from "./patterns/sidebar.tsx";
+export {
+	SourceBlock,
+	type SourceBlockLabels,
+	type SourceBlockProps,
+	type TranslationState,
+} from "./patterns/source-block.tsx";
+export { SourceSplit, type SourceSplitLabels, type SourceSplitProps } from "./patterns/source-split.tsx";
 export { Pager, type PagerProps, StatusBar, type StatusBarProps } from "./patterns/status-bar.tsx";
 export {
 	SuggestedText,
@@ -159,4 +172,9 @@ export {
 	type TraceStatus,
 	TraceTitle,
 } from "./patterns/trace.tsx";
+export {
+	TranslationSummary,
+	type TranslationSummaryLabels,
+	type TranslationSummaryProps,
+} from "./patterns/translation-summary.tsx";
 export { UploadingImage, type UploadingImageProps } from "./patterns/uploading-image.tsx";

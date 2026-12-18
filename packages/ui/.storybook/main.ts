@@ -18,13 +18,15 @@ const config: StorybookConfig = {
 			method: "alphabetical",
 			order: [
 				"Overview",
-				["Foundations", "Components", "Editor", "AI", "Screens"],
+				["Foundations", "Components", "Editor", "Translation", "AI", "Screens"],
 				"Foundations",
 				["Brand", "MontiMotion", "Icon"],
 				"Components",
 				["Actions", "Forms", "Display", "Overlays", "Feedback", "Layout"],
 				"Editor",
 				["BlockHandle", "SlashCommand", "FormattingBar", "MediaBlocks", "TableTools", "FootnoteList", "EditorTopbar"],
+				"Translation",
+				["LocaleMenu", "SourceSplit", "SourceBlock", "TranslationSummary", "SourceDiff", "FieldSource"],
 				"AI",
 				[
 					"AiMark",

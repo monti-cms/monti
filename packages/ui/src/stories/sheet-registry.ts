@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-// 모음 시트(Foundations · Components · Editor · AI)가 같이 쓰는 스토리 파일 목록과, 파일마다 시트에 그리는 방식.
+// 모음 시트(Foundations · Components · Editor · Translation · AI)가 같이 쓰는 스토리 파일 목록과, 파일마다 시트에 그리는 방식.
 // 스토리 파일이 새로 생기면 저절로 실리고, 어느 시트에 실릴지는 스토리 제목의 첫 마디가 정한다.
 // Overview/Screens는 관리 화면을 이어 붙인 그림이고, WorkspaceShell은 화면 전체의 쌓임을 시험하며 대화상자를 여는 장면이라 싣지 않는다.
 import type { SheetMode, StoryModule } from "./sheet-kit.tsx";
@@ -47,6 +47,11 @@ export const SHEET_MODES: Record<string, SheetMode> = {
 	"table-grips": STACK,
 	"footnote-list": STACK,
 	"editor-topbar": STACK,
+	"source-split": STACK,
+	"source-block": { kind: "both", stack: true, height: "h-80", open: ["OutdatedOpen", "OutdatedMissing"] },
+	"translation-summary": SURFACES,
+	"source-diff": SURFACES,
+	"field-source": SURFACES,
 	select: { kind: "both", height: "h-56", open: ["Default"] },
 	"multi-select": { kind: "both", height: "h-64", open: ["Default", "Small", "Invalid"] },
 	"dropdown-menu": { kind: "overlay", height: "h-80" },
@@ -56,5 +61,6 @@ export const SHEET_MODES: Record<string, SheetMode> = {
 	tooltip: { kind: "overlay", height: "h-32" },
 	suggestion: { kind: "overlay", height: "h-96", wide: true },
 	"model-menu": { kind: "overlay", height: "h-112", wide: true },
+	"locale-menu": { kind: "overlay", height: "h-112", wide: true },
 	"page-shell": { kind: "page", height: "h-160" },
 };
