@@ -2,6 +2,7 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { ArrowUp, ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, type RefObject, useId, useState } from "react";
 import { Button, DiffRemoved, Icon, MontiEyes, ThinkingIndicator } from "../foundation.ts";
+import { isComposingKey } from "../lib/keyboard.ts";
 import { useOverlayHost } from "../lib/overlay-host.tsx";
 import { fieldGroupFocus, firstClick, focusRing } from "../lib/utils.ts";
 import { ChatItem, ChatThread } from "./chat-thread.tsx";
@@ -183,7 +184,7 @@ export function SuggestionCard({
 									onChange={(event) => setDraft(event.target.value)}
 									onKeyDown={(event) => {
 										// 조합 중(한글 입력기)의 Enter는 글자를 확정할 뿐이라 보내지 않는다.
-										if (event.key === "Enter" && (event.nativeEvent.isComposing || event.keyCode === 229)) {
+										if (event.key === "Enter" && isComposingKey(event)) {
 											event.preventDefault();
 										}
 									}}

@@ -1,6 +1,7 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { CheckIcon, ChevronDownIcon, PlusIcon, XIcon } from "lucide-react";
 import { type ReactNode, type SyntheticEvent, useRef, useState } from "react";
+import { isComposingKey } from "../../lib/keyboard.ts";
 import { useOverlayHost } from "../../lib/overlay-host.tsx";
 import { POPUP_POSITIONER } from "../../lib/popup.ts";
 import { cn, fieldGroupFocus, fieldGroupInvalid, focusRing } from "../../lib/utils.ts";
@@ -226,7 +227,7 @@ export function MultiSelect({
 								syncQuery(event);
 							}}
 							onKeyDown={(event) => {
-								if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+								if (isComposingKey(event)) return;
 								if (event.key === "Enter" && visibleOptions.length === 0 && canCreate) {
 									event.preventDefault();
 									handleCreate();
