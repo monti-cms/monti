@@ -88,7 +88,9 @@ packages/admin/src/
 - **의존 규칙 (`dependency-cruiser` 강제)**:
   1. 위층이 아래층만 `import`한다 (`app(3층)` → `pages(2층)` → `entities(1층)` → `shared(0층)`).
   2. `pages/` 안의 서로 다른 화면 폴더끼리 직접 `import`하지 않는다(공유할 코드는 `entities/` 또는 `shared/`로 내린다).
-  3. 어느 층이든 `**/model/**` 폴더는 순수 TS만 담으며 React · DOM · `@monti-cms/ui`를 `import`하지 않는다.
+  3. 어느 층이든 `**/model/**` 폴더는 순수 TS만 담는다. 화면 코드(`.tsx`), `ui/` · `api/` 조각, `app/`, `shared/settings/`를 `import`하지 않고, 바깥 패키지는 허용 목록(`zod`, `es-hangul`, `vitest`, `@monti-cms/core` 타입)만 쓴다. 새 패키지는 그 목록에 이유와 함께 더한다. 전역 브라우저 API(`window`, `localStorage`)는 `import`가 없어 이 규칙이 잡지 못한다.
+  4. `@monti-cms/core`는 타입으로만 가져온다(`core-is-types-only`). Node에서 도는 단위 테스트(`*.test.ts`)는 브라우저 번들에 들어가지 않으므로 이 규칙에서 빠지고, `*.browser.test.ts`는 묶인다.
+  5. 모든 패키지의 규칙은 루트 `dependency-cruiser.base.cjs`를 `extends`한다. 이 공통 설정은 작업 공간 패키지를 `exports`로 풀고 경로를 `node_modules/@monti-cms/<이름>/…`로 남긴다. 풀지 못한 `import`는 어느 규칙에도 걸리지 않으므로 그 자체를 오류(`no-unresolvable-imports`)로 본다.
 - **서버 상태 관리**: `@tanstack/react-query`를 표준으로 사용해 목록 · 편집기 · 미디어 · 사이드바 개수의 로딩 · 오류 · 재시도 · 캐시 무효화를 `useEffect` 없이 처리한다.
 - **어댑터 일원화**: 화면은 지금이 데모 픽스처인지 실제 서버인지 모른다. `shared/`의 동일한 비동기 클라이언트 계약 아래 메모리 픽스처 어댑터와 실제 `@monti-cms/http/client` · `@monti-cms/ai/client`를 교체해 끼운다.
 - **이관 단계**: `src/shared/` · `src/entities/` 기반 구축과 레거시 `src/screens/**` · `useFixtures` 임시 브리지 제거를 완료했다. 앞으로 모든 화면은 `docs/acceptance/admin/`에 AC를 먼저 합의해 잠근 뒤 `src/pages/<name>/`에 백지에서 구현한다.

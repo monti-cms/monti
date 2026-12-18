@@ -1,6 +1,7 @@
 // Import rules of the CLI (docs/refactor/cli.md, section 6).
 
 module.exports = {
+	extends: "../../dependency-cruiser.base.cjs",
 	forbidden: [
 		{
 			name: "parse-imports-no-other-layer",
@@ -40,6 +41,5 @@ module.exports = {
 	],
 	options: {
 		tsPreCompilationDeps: true,
-		doNotFollow: { path: "node_modules" },
 	},
 };

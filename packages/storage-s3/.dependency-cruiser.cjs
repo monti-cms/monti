@@ -1,6 +1,7 @@
 // Import rules of `@monti-cms/storage-s3` (docs/refactor/storage-s3.md, section 5).
 
 module.exports = {
+	extends: "../../dependency-cruiser.base.cjs",
 	forbidden: [
 		{
 			name: "types-imports-nothing-internal",
@@ -40,6 +41,5 @@ module.exports = {
 	],
 	options: {
 		tsPreCompilationDeps: true,
-		doNotFollow: { path: "node_modules" },
 	},
 };

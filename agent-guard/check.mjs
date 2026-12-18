@@ -20,7 +20,8 @@ import path from "node:path";
 
 const WORKER_THREAD_PREFIX = "thread:delegated-task:";
 const MAX_FAILURES = 3;
-const LINT_TIMEOUT_MS = Number(process.env.MONTI_CHECK_TIMEOUT_MS) || 120_000;
+// pnpm 한 번(설치나 lint)에 주는 시간.
+const PNPM_TIMEOUT_MS = Number(process.env.MONTI_CHECK_TIMEOUT_MS) || 120_000;
 const OUTPUT_TAIL_LINES = 40;
 const MAX_PROBLEMS = 40;
 const MAX_BUFFER = 256 * 1024 * 1024;
@@ -34,6 +35,8 @@ const PROTECTED_FILES = new Set([
 	".gemini/settings.json",
 	".secretlintrc.json",
 	"stryker.base.mjs",
+	// 열 패키지의 의존 규칙이 모두 이 파일을 extends한다. 이 파일 하나로 모든 패키지의 규칙이 약해진다.
+	"dependency-cruiser.base.cjs",
 	"packages/ui/styles/theme.css",
 	"packages/ui/scripts/check-colors.mjs",
 ]);
@@ -45,7 +48,7 @@ const PROTECTED_PACKAGE_PATTERNS = [
 
 // A change to one of these is what `pnpm lint` has to look at.
 const CODE_PREFIXES = ["packages/", "scripts/"];
-const CODE_FILE_NAMES = new Set(["package.json", "pnpm-lock.yaml", "biome.json"]);
+const CODE_FILE_NAMES = new Set(["package.json", "pnpm-lock.yaml", "biome.json", "dependency-cruiser.base.cjs"]);
 
 const FIX_AND_RETRY = "Fix these and try to finish again.";
 const ESCALATION =
@@ -104,36 +107,26 @@ function fingerprint(root, untracked) {
 	return hash.digest("hex");
 }
 
+const INSTALL_ARGS = ["install", "--frozen-lockfile", "--prefer-offline"];
+
 /**
- * The environment for `pnpm lint`. A fresh git worktree has no `node_modules` until it is installed, and without it pnpm
- * falls back to whatever biome is installed globally. The main checkout's `.bin` folders come first on PATH instead, so
- * the lint runs the pinned versions. Nothing changes when the worktree has its own `node_modules`.
+ * node_modules가 없는 worktree(T3 Code가 막 만든 것)에 의존성을 먼저 설치한다. 설치 없이는 dependency-cruiser가
+ * 작업 공간 패키지를 하나도 풀지 못해 패키지 규칙이 모두 꺼진다. pnpm 저장소에서 하드링크로 끝나므로 오래 걸리지 않는다.
+ * 설치가 필요 없으면 null, 설치했으면 그 결과(`{ ok, output }`)를 돌려준다.
  */
-function lintEnv(root) {
-	if (existsSync(path.join(root, "node_modules"))) return process.env;
-	let common;
-	try {
-		common = path.resolve(root, git(root, ["rev-parse", "--git-common-dir"]).trim());
-	} catch {
-		return process.env;
-	}
-	const mainRoot = path.basename(common) === ".git" ? path.dirname(common) : common;
-	const bins = [
-		path.join(mainRoot, "node_modules", ".bin"),
-		path.join(mainRoot, "packages", "core", "node_modules", ".bin"),
-	].filter((dir) => existsSync(dir));
-	if (bins.length === 0) return process.env;
-	const key = Object.keys(process.env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
-	return { ...process.env, [key]: [...bins, process.env[key]].filter(Boolean).join(path.delimiter) };
+async function ensureInstalled(root) {
+	if (existsSync(path.join(root, "node_modules"))) return null;
+	return runPnpm(root, INSTALL_ARGS);
 }
 
-/** Runs `pnpm lint` in its own process group so the timeout can kill biome and the rest with it. */
-function runLint(root) {
+const installFailed = (output) => `\`pnpm ${INSTALL_ARGS.join(" ")}\` 실패:\n${tail(output)}`;
+
+/** Runs pnpm in its own process group so the timeout can kill biome and the rest with it. */
+function runPnpm(root, args) {
 	return new Promise((resolve, reject) => {
 		const windows = process.platform === "win32";
-		const child = spawn("pnpm", ["lint"], {
+		const child = spawn("pnpm", args, {
 			cwd: root,
-			env: lintEnv(root),
 			detached: !windows,
 			shell: windows,
 			stdio: ["ignore", "pipe", "pipe"],
@@ -151,8 +144,8 @@ function runLint(root) {
 			} catch {}
 			child.stdout.destroy();
 			child.stderr.destroy();
-			reject(new Error(`pnpm lint did not finish in ${LINT_TIMEOUT_MS / 1000}s`));
-		}, LINT_TIMEOUT_MS);
+			reject(new Error(`pnpm ${args[0]} did not finish in ${PNPM_TIMEOUT_MS / 1000}s`));
+		}, PNPM_TIMEOUT_MS);
 		child.on("error", (error) => {
 			clearTimeout(timer);
 			reject(error);
@@ -241,8 +234,10 @@ async function evaluate(root, key) {
 		return null;
 	}
 
+	const install = await ensureInstalled(root);
+	if (install && !install.ok) return fail(file, state, installFailed(install.output));
 	const problems = await runFence(root);
-	const lint = await runLint(root);
+	const lint = await runPnpm(root, ["lint"]);
 	if (lint.ok && problems.length === 0) {
 		saveState(file, { failureCount: 0, escalated: false, lastPassingFingerprint: current });
 		return null;
@@ -414,9 +409,13 @@ async function preCommit() {
 /** `pnpm lint` and the fence, both run so one report shows everything that is wrong. */
 async function checkAll() {
 	const root = topLevel();
+	const install = await ensureInstalled(root);
+	if (install && !install.ok) {
+		process.stderr.write(`${installFailed(install.output)}\n`);
+		return 1;
+	}
 	const lint = spawnSync("pnpm", ["lint"], {
 		cwd: root,
-		env: lintEnv(root),
 		stdio: "inherit",
 		shell: process.platform === "win32",
 	});

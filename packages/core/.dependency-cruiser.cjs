@@ -2,6 +2,7 @@
 // is installed at the repository root, over `src`. The paths below are relative to `packages/core`.
 
 module.exports = {
+	extends: "../../dependency-cruiser.base.cjs",
 	forbidden: [
 		{
 			name: "rich-text-imports-no-other-folder",
@@ -43,6 +44,5 @@ module.exports = {
 	options: {
 		// Count `import type` as an import: a layer breach or a cycle made of types is still a breach.
 		tsPreCompilationDeps: true,
-		doNotFollow: { path: "node_modules" },
 	},
 };
