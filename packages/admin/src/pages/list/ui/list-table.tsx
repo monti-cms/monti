@@ -17,7 +17,8 @@ import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus
 import { FolderToggleRow } from "../../../entities/folder/ui/folder-table-rows.tsx";
 import type { FolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { MIN_COL_PX, useResizableColumns } from "../../../shared/ui/data-table.tsx";
+import { MIN_COL_PX } from "../../../shared/lib/column-widths.ts";
+import { useResizableColumns } from "../../../shared/ui/data-table.tsx";
 import { type ColumnDef, columnAlign, defaultColumnSize } from "../model/columns.ts";
 import type { HeaderCheckState, RowStatus } from "../model/rows.ts";
 import { ColumnFilterPopover } from "./list-column-controls.tsx";

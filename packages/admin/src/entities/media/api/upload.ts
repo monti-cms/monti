@@ -1,6 +1,7 @@
 import type { MediaItem } from "../../../data/types.ts";
 import type { AdminClient } from "../../../shared/api/client.ts";
 import type { UploadProgress, UploadTransport } from "../../../shared/api/upload-transport.ts";
+import { readImageDimensions } from "./image-dimensions.ts";
 
 /** `signal`이 끊기면 `work`를 기다리지 않고 바로 그만둔다. 멈추지 못하는 전송기가 뒤의 파일까지 붙잡지 않는다. */
 function orAbort<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
@@ -11,29 +12,6 @@ function orAbort<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
 		signal.addEventListener("abort", stop, { once: true });
 		work.then(resolve, reject).finally(() => signal.removeEventListener("abort", stop));
 	});
-}
-
-/** 브라우저에서 이미지 파일의 자연 해상도(`width` · `height`)를 읽는다. 이미지가 아니거나 해독 실패 시 `null`. */
-async function readImageDimensions(file: File): Promise<{ width: number; height: number } | null> {
-	if (!file.type.startsWith("image/")) return null;
-	if (typeof URL === "undefined" || typeof Image === "undefined") return null;
-	const objectUrl = URL.createObjectURL(file);
-	try {
-		return await new Promise<{ width: number; height: number } | null>((resolve) => {
-			const img = new Image();
-			img.onload = () => {
-				if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-					resolve({ width: img.naturalWidth, height: img.naturalHeight });
-				} else {
-					resolve(null);
-				}
-			};
-			img.onerror = () => resolve(null);
-			img.src = objectUrl;
-		});
-	} finally {
-		URL.revokeObjectURL(objectUrl);
-	}
 }
 
 /**

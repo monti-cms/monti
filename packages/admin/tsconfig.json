@@ -13,5 +13,12 @@
 		"isolatedModules": true,
 		"types": ["node", "vite/client"]
 	},
-	"include": ["src", ".storybook", "vite.config.ts", "vitest.config.ts"]
+	"include": [
+		"src",
+		".storybook",
+		"vite.config.ts",
+		"vitest.config.ts",
+		"vitest.unit.config.ts",
+		"vitest.coverage.config.ts"
+	]
 }
