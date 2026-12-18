@@ -88,3 +88,91 @@ jobs:
           # `pnpm audit` only reads `pnpm-lock.yaml` without `pnpm install`, so disable v5's default store caching.
           package-manager-cache: false
       - run: pnpm audit --prod --audit-level=high
+
+  # ui · admin과 그 둘이 기대는 것(render, 의존성, CI 설정)이 바뀌었는지 본다.
+  # 갈래 push는 dev와 갈라진 곳부터 전부를 본다. 스토리를 깨뜨린 뒤 문서만 고쳐 올린 머리 커밋이 초록색이 되지 않게 하려는 것이다.
+  # dev · main은 이번 push가 더한 것만 본다. core는 admin · render가 타입으로만 쓰므로(의존 규칙 core-is-types-only) 보지 않는다.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      stories: ${{ steps.diff.outputs.stories }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BEFORE: ${{ github.event.before }}
+          REF: ${{ github.ref_name }}
+        run: |
+          case "$REF" in
+            dev|main) base="$BEFORE" ;;
+            *) base=$(git merge-base origin/dev "$GITHUB_SHA" 2>/dev/null || true) ;;
+          esac
+          # 기준을 모르면(새 갈래의 0 해시, 강제 push로 사라진 before) 건너뛰지 않고 돌린다.
+          if [ -z "${base//0/}" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            echo "stories=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if git diff --name-only "$base" "$GITHUB_SHA" | grep -qE '^(packages/(ui|admin|render)/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.github/)'; then
+            echo "stories=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "stories=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  stories:
+    name: stories (${{ matrix.package }})
+    needs: changes
+    if: needs.changes.outputs.stories == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [ui, admin]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # 이 패키지가 실제로 쓰는 Playwright 판(잠금 파일에는 판이 둘 이상 있을 수 있다).
+      - id: pw
+        run: echo "version=$(pnpm --filter @monti-cms/${{ matrix.package }} exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium-headless-shell
+      # headless 실행은 headless shell만 쓴다(@vitest/browser-playwright가 channel 없이 launch).
+      - if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @monti-cms/${{ matrix.package }} exec playwright install --only-shell chromium
+      # 시스템 라이브러리와 글꼴(CJK 포함)은 캐시할 수 없어 매번 apt로 깐다.
+      - run: pnpm --filter @monti-cms/${{ matrix.package }} exec playwright install-deps chromium
+      - run: pnpm --filter @monti-cms/${{ matrix.package }} test:stories
+      # 실패한 스토리의 스크린샷(vitest.config.ts의 screenshotFailures).
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stories-${{ matrix.package }}-screenshots
+          path: packages/${{ matrix.package }}/.vitest/attachments/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # 필수 검사로 지정할 이름 하나. 행렬 job은 건너뛰면 행렬 값 없는 이름으로 보고되어, "stories (admin)"을 필수로 두면 멈춰 선다.
+  stories-result:
+    name: stories
+    needs: [changes, stories]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          STORIES: ${{ needs.stories.result }}
+        run: |
+          if [ "$CHANGES" = success ] && { [ "$STORIES" = success ] || [ "$STORIES" = skipped ]; }; then exit 0; fi
+          echo "::error::스토리 검사 실패(changes=$CHANGES, stories=$STORIES)"; exit 1
