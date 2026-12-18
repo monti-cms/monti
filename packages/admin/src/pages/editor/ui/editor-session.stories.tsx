@@ -2,7 +2,7 @@
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { StrictMode, useEffect, useState } from "react";
-import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Entry } from "../../../data/types.ts";
 import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
 import { EditorPage } from "./editor-page.tsx";
@@ -15,7 +15,7 @@ import {
 	seedFixtures,
 	TAG_ID,
 } from "./story-fixtures.ts";
-import { EditorHarness, EditorProviders, isSaved, pressSave, SideEditorHarness } from "./story-harness.tsx";
+import { EditorHarness, EditorProviders, isSaved, press, pressSave, SideEditorHarness } from "./story-harness.tsx";
 
 const meta: Meta<typeof EditorHarness> = {
 	component: EditorHarness,
@@ -330,5 +330,45 @@ export const SessionLivesUnderStrictMode: Story = {
 				saved: true,
 			});
 		});
+	},
+};
+
+const r9Server = { answer: () => undefined as void };
+const r9 = routedScene(() => {
+	const base = seedFixtures();
+	const answered = new Promise<void>((resolve) => {
+		r9Server.answer = resolve;
+	});
+	return {
+		...base,
+		entries: {
+			...base.entries,
+			update: async (input) => {
+				await answered;
+				return base.entries.update(input);
+			},
+		},
+	};
+}, 100);
+
+export const LeaveReasonStaysWhileOpen: Story = {
+	name: "회귀: 나가기 확인 창을 연 채 자동 저장이 끝나도, 창을 연 순간의 이유가 그대로 남는다",
+	render: r9.render,
+	play: async ({ canvas }) => {
+		const title = await titleBox();
+		await waitFor(() => expect(title.value).toBe("초안 글"));
+		await userEvent.type(title, "!");
+		await press("글 목록");
+		const dialog = within(await screen.findByRole("alertdialog"));
+		expect(dialog.getByText("방금 고친 내용이 사라져요.")).toBeInTheDocument();
+
+		// 창을 연 뒤에 서버가 답하게 해, 창이 떠 있는 동안 저장이 끝난다.
+		await waitFor(() => expect(r9.bag.calls["entries.update"] ?? []).toHaveLength(1));
+		r9Server.answer();
+		await canvas.findByText("저장됨");
+		expect([
+			dialog.queryByText("방금 고친 내용이 사라져요.") !== null,
+			dialog.queryByText("올리는 중인 파일이 글에 들어가지 않아요.") !== null,
+		]).toEqual([true, false]);
 	},
 };
