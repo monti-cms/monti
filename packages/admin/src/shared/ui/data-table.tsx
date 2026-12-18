@@ -2,7 +2,7 @@ import { Button, Chip } from "@monti-cms/ui";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import {
 	columnPercents,
-	MIN_COL_PX,
+	pairStart,
 	type ResizableColumnSpec,
 	resizePair,
 	sanitizeColumnSizing,
@@ -116,11 +116,9 @@ export function useResizableColumns({
 			onResizeStart: () => {
 				startRef.current = draftRef.current ?? weights;
 			},
-			onResize: (deltaPx: number, leftPx: number, rightPx: number) => {
-				const start = startRef.current ?? weights;
-				const leftMin = col.minPx ?? MIN_COL_PX;
-				const rightMin = right.minPx ?? MIN_COL_PX;
-				showDraft(resizePair({ weights: start, leftPx, rightPx, leftMin, rightMin }, col.id, right.id, deltaPx));
+			onResize: (deltaPx: number) => {
+				const start = pairStart(columns, startRef.current ?? weights, availablePx ?? 0, index);
+				if (start) showDraft(resizePair(start, col.id, right.id, deltaPx));
 			},
 			onResizeEnd: () => endResize(col.id, right.id),
 			onResetWidth: onReset,

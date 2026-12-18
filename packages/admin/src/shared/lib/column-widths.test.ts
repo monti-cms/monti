@@ -3,6 +3,7 @@ import {
 	columnPercents,
 	computeColumnWidthPercents,
 	MIN_COL_PX,
+	pairStart,
 	resizePair,
 	sanitizeColumnSizing,
 } from "./column-widths.ts";
@@ -12,7 +13,14 @@ const total = (map: Readonly<Record<string, number>>) => Object.values(map).redu
 
 describe("resizePair", () => {
 	it("회귀: 두 열 밖의 비중과 비중 합계를 지킨다", () => {
-		const start = { weights, leftPx: 483, rightPx: 179, leftMin: 120, rightMin: 80 };
+		const start = {
+			weights,
+			leftPx: 483,
+			rightPx: 179,
+			leftMin: 120,
+			rightMin: 80,
+			maxScale: Number.POSITIVE_INFINITY,
+		};
 		const next = resizePair(start, "title", "tags", -30);
 		expect(next.status).toBe(120);
 		expect(next.series).toBe(200);
@@ -22,29 +30,98 @@ describe("resizePair", () => {
 	});
 
 	it("회귀: 오른쪽 열이 이미 최소 폭이면 그쪽으로 끌어도 비중을 바꾸지 않는다", () => {
-		const start = { weights, leftPx: 164, rightPx: 80, leftMin: 120, rightMin: 80 };
+		const start = { weights, leftPx: 164, rightPx: 80, leftMin: 120, rightMin: 80, maxScale: Number.POSITIVE_INFINITY };
 		expect(resizePair(start, "title", "tags", 30)).toBe(weights);
 	});
 
 	it("회귀: 두 열의 폭이 최소 폭 합보다 좁으면 비중을 바꾸지 않는다", () => {
-		const start = { weights, leftPx: 100, rightPx: 70, leftMin: 120, rightMin: 80 };
+		const start = { weights, leftPx: 100, rightPx: 70, leftMin: 120, rightMin: 80, maxScale: Number.POSITIVE_INFINITY };
 		expect(resizePair(start, "title", "tags", -10)).toBe(weights);
 	});
 
-	it("회귀: 최소 폭에 걸린 열을 1px 끌면 비중이 끈 거리만큼만 바뀐다(첫 끌기에 튀지 않는다)", () => {
-		const start = { weights, leftPx: 100, rightPx: 164, leftMin: 100, rightMin: 120 };
+	it("회귀: 최소 폭에 걸린 열을 1px 끌면 두 비중의 합을 지키며 끈 뒤의 폭대로 다시 나눈다", () => {
+		const start = { weights, leftPx: 100, rightPx: 164, leftMin: 100, rightMin: 120, maxScale: 1 };
 		const next = resizePair(start, "status", "title", 1);
-		expect(next.status).toBeCloseTo(120 + 660 / 264, 9);
-		expect(next.title).toBeCloseTo(540 - 660 / 264, 9);
+		expect(next.status).toBeCloseTo((660 * 101) / 264, 9);
+		expect(next.title).toBeCloseTo((660 * 163) / 264, 9);
+	});
+});
+
+describe("좁은 표에서 끌기", () => {
+	const columns = [
+		{ id: "status", defaultSize: 120, minPx: 100 },
+		{ id: "title", defaultSize: 540, minPx: 120 },
+		{ id: "tags", defaultSize: 200 },
+		{ id: "series", defaultSize: 200 },
+		{ id: "created_at", defaultSize: 120, minPx: 92 },
+	];
+	/** `columns[index]` 오른쪽 선을 끌기 전과 뒤의 폭(px) 차이. */
+	const moved = (availablePx: number, index: number, deltaPx: number) => {
+		const start = pairStart(columns, weights, availablePx, index);
+		const [left, right] = [columns[index], columns[index + 1]];
+		if (!start || !left || !right) throw new Error("끌 열이 없다");
+		const next = resizePair(start, left.id, right.id, deltaPx);
+		const before = columnPercents(columns, weights, availablePx);
+		const after = columnPercents(columns, next, availablePx);
+		return columns.map(({ id }) => Math.round((((after[id] ?? 0) - (before[id] ?? 0)) / 100) * availablePx));
+	};
+
+	it.each([
+		480, 500, 510, 560, 610, 700, 1080,
+	])("회귀: %ipx 표에서 최소 폭에 걸린 열도 끈 만큼 바로 움직이고 다른 열은 그대로다", (availablePx) => {
+		expect(moved(availablePx, 0, 5)).toEqual([5, -5, 0, 0, 0]);
+	});
+
+	it("회귀: 오른쪽에 있는 열이 최소 폭에 걸려 있어도 끈 만큼 바로 움직인다", () => {
+		expect(moved(560, 1, -16)).toEqual([0, -16, 16, 0, 0]);
+	});
+
+	it("회귀: 좁은 표에서 넓힌 열은 넓은 표에서도 넓다", () => {
+		const start = pairStart(columns, weights, 500, 0);
+		const next = start && resizePair(start, "status", "title", 1);
+		const wide = columnPercents(columns, next ?? {}, 1080);
+		expect([wide.status, wide.title, wide.tags]).toEqual([22.78, 33.15, 16.95]);
+	});
+
+	it("두 열 밖의 열이 모두 최소 폭에 걸려 있으면 두 비중의 합은 그대로다", () => {
+		const start = pairStart(columns, weights, 500, 1);
+		const next = start && resizePair(start, "title", "tags", -10);
+		expect((next?.title ?? 0) + (next?.tags ?? 0)).toBeCloseTo(740, 9);
+	});
+
+	it("마지막 열의 오른쪽은 끌 짝이 없다", () => {
+		expect(pairStart(columns, weights, 560, 4)).toBeNull();
 	});
 });
 
 describe("resizePair 비중 한계", () => {
 	it("최소 폭이 없어도 두 열의 비중은 5 아래로 내려가지 않는다", () => {
-		const start = { weights: { a: 10, b: 10 }, leftPx: 100, rightPx: 100, leftMin: 0, rightMin: 0 };
+		const start = {
+			weights: { a: 10, b: 10 },
+			leftPx: 100,
+			rightPx: 100,
+			leftMin: 0,
+			rightMin: 0,
+			maxScale: Number.POSITIVE_INFINITY,
+		};
 		expect([resizePair(start, "a", "b", 100), resizePair(start, "a", "b", -100)]).toEqual([
 			{ a: 15, b: 5 },
 			{ a: 5, b: 15 },
+		]);
+	});
+
+	it("좁은 표에서 다시 구한 비중도 저장 범위(10000)를 넘지 않는다", () => {
+		const start = {
+			weights: { a: 9000, b: 100 },
+			leftPx: 200,
+			rightPx: 100,
+			leftMin: 80,
+			rightMin: 80,
+			maxScale: 0.01,
+		};
+		expect([resizePair(start, "a", "b", 10), resizePair(start, "a", "b", -110)]).toEqual([
+			{ a: 10_000, b: 9000 },
+			{ a: 9000, b: 10_000 },
 		]);
 	});
 });
