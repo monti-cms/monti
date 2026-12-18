@@ -223,7 +223,7 @@ export function createHttpClient<M extends object = Monti>(options?: HttpClientO
 ```
 
 - **타입 변환 (`HttpClient<M>`)**:
-  - `M`의 엔진 메서드(`spec`, `transaction`, `dryRun`, `onEvent`, `withStoredKey`)를 제외한 리소스 트리를 그대로 노출하고, 각 호출에 선택적 두 번째 인자 `HttpCallOptions`를 더한다.
+  - `M`의 엔진 메서드(`spec`, `transaction`, `dryRun`, `onEvent`, `flushEvents`, `withStoredKey`)를 제외한 리소스 트리를 그대로 노출하고, 각 호출에 선택적 두 번째 인자 `HttpCallOptions`를 더한다.
   - 반환 타입은 JSON 직렬화 결과에 맞춰 `Date`·`bigint` → `string`, 함수 속성 제거(`Jsonified<T>`)로 변환한다.
   - 서버 쿠키 규칙에 맞춰 5개 코어 호출의 HTTP 타입을 보정한다: `session.get`·`session.delete`는 쿠키로만 토큰을 보내므로 `token` 입력을 금지하고 빈 입력(`Record<string, never>`)만 선택 허용, `session.create` 반환은 `{ ok: true }`, `admin.create` 반환은 `{ id, email }`, `entries.get` 입력은 `:id` 분기만 허용.
   - `client.dryRun`은 코어 리소스에 대해 `M["dryRun"]`의 쓰기 전용 클라이언트 타입(`MontiWriteClient`)을 추출하고, `Monti & { ... }`로 확장한 플러그인 리소스(읽기 동사 `list`·`get` 제외)도 함께 포함하며 요청 URL에 `?dryRun=true`를 붙인다.

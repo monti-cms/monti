@@ -89,7 +89,8 @@ sequenceDiagram
 - 쓰기가 커밋된 직후 또는 외부 효과(`effect`)가 성공한 직후 `{ operation, input, output }`을 구독자마다 독립된 값(사본)으로 통지해, 한 구독자가 받은 값을 바꿔도 호출자 반환값이나 다른 구독자에 영향을 주지 않는다. 읽기와 `dryRun`은 통지하지 않는다.
 - 비밀번호·세션 토큰·외부 API 키 원문·업로드 티켓(서명된 URL·헤더)이 구독자에게 새어 나가지 않도록, 그런 작업은 정의에 `sensitive: true`를 표시해 `onEvent`로 통지하지 않는다(코어 대상: `admin.create`·`admin.update`·`session.get`·`session.create`·`session.delete`·`keys.create`·`keys.update`·`keys.check`·`media.startUpload`).
 - 통지할 이벤트(`input`·`output`)에 함수처럼 복사할 수 없는 값이 있으면 쓰기는 커밋하지 않고, 외부 효과는 통지하지 않고 오류를 던진다. 이벤트가 조용히 빠지는 대신 작업을 만든 쪽이 바로 알게 한다 (소유자 승인 2026-11-23).
-- core는 통지만 발행하고 구독자 완료를 기다리지 않는다. 한 구독자의 실패가 커밋 결과나 다른 구독자의 통지에 영향을 주지 않게 격리해 호출한다.
+- core는 통지만 발행하고 쓰기 호출 자체는 구독자 완료를 기다리지 않는다. 한 구독자의 실패가 커밋 결과나 다른 구독자의 통지에 영향을 주지 않게 격리해 호출한다.
+- **`monti.flushEvents()`**: 진행 중인 모든 `onEvent` 구독자 Promise(구독자 안에서 연쇄 실행된 쓰기가 발행한 이벤트 포함)가 끝날 때까지 기다리고 예외를 던지지 않는다. 단기 실행 프로세스(CLI 등)가 DB 연결을 닫기 전이나 테스트에서 비동기 구독자 완료를 기다릴 때 사용한다.
 
 ### 3.4 오류 (`MontiError`)
 
@@ -148,6 +149,7 @@ export type Monti<R extends ResourceTree = ResourceTree> = MontiClient<R> & {
   transaction<T>(fn: (tx: MontiTransactionClient<R>, trx: Transaction<Database>) => Promise<T>): Promise<T>;
   dryRun<T>(fn: (tx: MontiWriteClient<R>, trx: Transaction<Database>) => Promise<T>): Promise<T>;
   onEvent(listener: (event: MontiEvent) => void | Promise<void>): () => void;
+  flushEvents(): Promise<void>;
 };
 
 // startMonti가 돌려주는 것: 엔진(Monti)에 서버 전용 메서드를 더한 새 객체
@@ -202,7 +204,7 @@ export interface MontiConfig {
 
 서버 플러그인(`Plugin`)은 `name`, `operations`, `keyServices`, `migrations`, `onEvent` 다섯 속성을 가진다.
 
-- **이름·경로 충돌 차단**: 플러그인 Operation 경로는 기존 경로뿐 아니라 `monti` 최상위 메서드 이름(`spec`, `transaction`, `dryRun`, `onEvent`, `withStoredKey`)과도 겹칠 수 없다(`CONFLICT`). `migrateMonti`에서는 플러그인 이름이 서로 겹치면 `CONFLICT`, 예약된 출처 이름(`"@monti-cms/core"`, `"project"`)이면 `BAD_REQUEST`로 DB를 건드리기 전에 거절한다.
+- **이름·경로 충돌 차단**: 플러그인 Operation 경로는 기존 경로뿐 아니라 `monti` 최상위 메서드 이름(`spec`, `transaction`, `dryRun`, `onEvent`, `flushEvents`, `withStoredKey`)과도 겹칠 수 없다(`CONFLICT`). `migrateMonti`에서는 플러그인 이름이 서로 겹치면 `CONFLICT`, 예약된 출처 이름(`"@monti-cms/core"`, `"project"`)이면 `BAD_REQUEST`로 DB를 건드리기 전에 거절한다.
 - **마이그레이션(`migrations`)**: DB 준비 함수 `migrateMonti({ db, schema, config })`가 core(`"@monti-cms/core"`) 먼저, 그다음 플러그인(`plugin.name`) 순서로 한 번씩 실행하고 `migrations` 테이블(`(source, name)`)에 기록한다(`config.dev === true`이면 현재 DB 스키마 기준으로 컬렉션 테이블까지 동기화). 동시 `migrate`·`migrateMonti` 호출은 직렬화해 각 단계가 한 번만 실행되게 하며, 한 배열에 이름이 같은 단계가 중복되면 실행 전에 거절한다. `startMonti`는 DB를 변경하지 않고 스키마 검사와 엔진 조립만 수행한다.
 - **DB 타입 확장**: core는 플러그인 테이블 타입을 받는 제네릭을 두지 않는다. 플러그인 코드가 Kysely 0.29.8의 `ctx.db.$extendTables<PluginTables>()`(트랜잭션 콜백에서는 `trx.$extendTables<PluginTables>()`)로 자기 테이블 타입을 직접 더해 core 테이블과 함께 조회한다.
 - **DB 스키마 분리**: PostgreSQL `public` 스키마는 core의 고정 테이블과 사용자 컬렉션 테이블 전용이다. 플러그인은 자기 전용 PostgreSQL 스키마(예: `ai`)에 테이블을 둔다.

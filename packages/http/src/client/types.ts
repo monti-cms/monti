@@ -48,7 +48,7 @@ export type Jsonified<T> = T extends Date | bigint
 				: T;
 
 /** HTTP 클라이언트가 리소스 트리에서 제외하는 엔진 전용 메서드. */
-type EngineMethodKey = "spec" | "transaction" | "dryRun" | "onEvent" | "withStoredKey";
+type EngineMethodKey = "spec" | "transaction" | "dryRun" | "onEvent" | "flushEvents" | "withStoredKey";
 
 /** 한 Operation의 HTTP 호출 시그니처. 선택적 두 번째 인자로 `HttpCallOptions`를 받는다. */
 type HttpCall<I, O, Optional extends boolean> = Optional extends true

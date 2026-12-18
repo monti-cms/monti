@@ -1,7 +1,7 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { type Database, type MontiConfig, migrateMonti, type Schema } from "@monti-cms/core";
+import { type Database, type MontiConfig, migrateMonti, type Plugin, type Schema } from "@monti-cms/core";
 import { type Kysely, sql } from "kysely";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../__test__/database";
@@ -192,4 +192,28 @@ it("CLI-BOOT-10 실행 중 오류가 나도 오류를 그대로 전달하고 DB 
 	// 콜백이 한 번도 쿼리하지 않아 Kysely가 연결을 열지 않았으므로, 닫힌 것은 `withDb`가 직접 닫은 pg 풀이다.
 	// CLI-BOOT-10.2
 	await expect(sql`select 1`.execute(used[0])).rejects.toThrow("Cannot use a pool after calling end on the pool");
+});
+
+it("CLI-BOOT-11 콜백이 끝난 뒤에도 진행 중인 이벤트 구독자의 DB 작업이 끝날 때까지 연결을 유지한다", async () => {
+	const { url, db } = await database();
+	const followUp: Plugin = {
+		name: "follow-up",
+		async onEvent(event, ctx) {
+			if (event.operation !== "folders.create") return;
+			if ((event.input as { name: string }).name !== "첫 폴더") return;
+			await new Promise((resolve) => setTimeout(resolve, 30));
+			await ctx.monti.folders.create({ scope: "media", name: "후속 폴더" });
+		},
+	};
+	const withPlugin = { ...project(), config: { ...config, plugins: [followUp] } };
+	await migrateMonti({ db, schema, config: withPlugin.config });
+
+	await withMonti({ project: withPlugin, env: { DATABASE_URL: url } }, async ({ monti }) => {
+		await monti.folders.create({ scope: "media", name: "첫 폴더" });
+	});
+
+	const names = (await db.selectFrom("folders").select("name").execute()).map((row) => row.name).sort();
+
+	// CLI-BOOT-11.1
+	expect(names).toEqual(["첫 폴더", "후속 폴더"]);
 });

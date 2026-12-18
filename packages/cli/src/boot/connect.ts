@@ -41,7 +41,8 @@ export async function withDb<T>(env: Env, run: (db: Kysely<Database>) => Promise
 /**
  * `withDb`로 연결한 DB와 `project`로 `startMonti`를 불러 엔진을 조립하고 `run`에 넘긴다. 조립은 DB를 건드리지 않으므로
  * 테이블은 `monti migrate up`(`migrateMonti`)으로 미리 준비되어 있어야 한다. `env.MONTI_SECRET`이 있으면 `keys`의 암호화
- * 비밀값으로 넘긴다. 조립이나 `run`이 실패해도 연결을 닫고 그 오류를 그대로 던진다.
+ * 비밀값으로 넘긴다. `run`이 끝난 뒤 DB 연결을 닫기 전에 진행 중인 `onEvent` 구독자 완료(`monti.flushEvents()`)를 기다린다.
+ * 조립이나 `run`이 실패해도 연결을 닫고 그 오류를 그대로 던진다.
  */
 export async function withMonti<T>(
 	{ project, env }: MontiOptions,
@@ -49,7 +50,12 @@ export async function withMonti<T>(
 ): Promise<T> {
 	return withDb(env, async (db) => {
 		const secret = env.MONTI_SECRET ? { secret: env.MONTI_SECRET } : {};
-		return run({ monti: startMonti({ db, ...project, ...secret }), db });
+		const monti = startMonti({ db, ...project, ...secret });
+		try {
+			return await run({ monti, db });
+		} finally {
+			await monti.flushEvents();
+		}
 	});
 }
 
