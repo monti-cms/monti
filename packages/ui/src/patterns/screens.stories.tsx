@@ -326,6 +326,7 @@ function DemoAiPanel({ onClose }: { onClose: () => void }) {
 			onHistory={() => {}}
 			onNewChat={() => {}}
 			footer={<DemoChatInput entry="API 키 넣기" streaming />}
+			anchorId="m1"
 		>
 			<DemoConversation />
 		</AiChatPanel>

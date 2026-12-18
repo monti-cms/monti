@@ -35,6 +35,8 @@ export interface AiChatPanelProps {
 	thinkingLabel?: ReactNode;
 	/** 바닥 칸: 보내기 칸(`ChatInput`). */
 	footer?: ReactNode;
+	/** 붙잡이 글의 id: 지금 차례를 연 사람의 글. 답이 흘러드는 동안 이 글이 화면에 머문다(`ChatThread`). */
+	anchorId?: string;
 	/** 대화 글들(`ChatItem`). 대화 칸이 이들을 감싸 스크롤한다. */
 	children?: ReactNode;
 }
@@ -61,6 +63,7 @@ export function AiChatPanel({
 	thinking = false,
 	thinkingLabel = "생각하는 중…",
 	footer,
+	anchorId,
 	children,
 }: AiChatPanelProps) {
 	const actions =
@@ -121,7 +124,7 @@ export function AiChatPanel({
 					</div>
 				</div>
 			) : (
-				<ChatThread>
+				<ChatThread anchorId={anchorId}>
 					{children}
 					{thinking ? (
 						<ChatItem messageId="monti-thinking">

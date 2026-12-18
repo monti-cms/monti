@@ -117,11 +117,11 @@ export const DEMO_SUMMARY = {
 	),
 };
 
-/** 시안 대화: 사람의 질문, AI가 한 일(글 읽기 · 도구 실행), 답을 기다리는 제안. 대화 패널 스토리와 편집 화면 미리보기가 함께 쓴다. */
+/** 시안 대화: 사람의 질문, AI가 한 일(글 읽기 · 도구 실행), 답을 기다리는 제안. 대화 패널 스토리와 편집 화면 미리보기가 함께 쓴다. 붙잡이 글은 질문(`m1`)이다. */
 export function DemoConversation() {
 	return (
 		<>
-			<ChatItem messageId="m1" scrollAnchor>
+			<ChatItem messageId="m1">
 				<ChatMessage from="user">요약을 두 문장으로 줄이고, 태그에 '보안'을 더해 줘.</ChatMessage>
 			</ChatItem>
 			<ChatItem messageId="m2">

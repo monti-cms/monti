@@ -450,7 +450,7 @@ Monti 창이다. `FloatingPanel`(`floating`, `md`) 위에 머리 줄, 대화 칸
 대화 칸과 그 안의 줄들이다. 스토리: `chat-thread.stories.tsx`.
 
 - `ChatThread`는 놓인 자리를 다 채우고 제 안에서 스크롤한다(안쪽 여백 12px, 줄 사이 16px). 새 글을 따라 내려가다 사람이 위로 올려 보면 멈추고, 아래에서 멀어지면 가운데 아래에 32px 둥근 `최신 메시지로` 버튼이 뜬다. 직접 자식은 모두 `ChatItem`이다.
-- `ChatItem`은 한 줄을 감싸고 초점 고리가 잘리지 않게 4px 안쪽 여백을 둔다. `scrollAnchor`는 한 차례를 연 사람의 글에 켠다.
+- `ChatItem`은 한 줄을 감싸고 초점 고리가 잘리지 않게 4px 안쪽 여백을 둔다. `ChatThread`의 `anchorId`에 지금 차례를 연 사람의 글 id 하나를 준다. 답이 흘러드는 동안 그 글이 화면에 머문다. `AiChatPanel`과 `SuggestionCard`는 같은 `anchorId`를 대화 칸에 넘긴다.
 - `ChatMessage`의 `from="user"`는 오른쪽에 서는 뒤집힌 판(먹색) 말풍선이다(최대 폭 80%, `rounded-block`, 안쪽 여백 좌우 14 · 위아래 8px). `from="assistant"`는 말풍선 없이 4px만 들인 글이다. 얼굴과 이름은 없다. `before`에는 AI가 한 일(Trace), `after`에는 코드와 승인 상자가 선다.
 - `ChatQueued`는 AI가 일하는 동안 보낸 글이다. 내 말풍선 아래에 `대기 중`과 보내지 않기 `×`가 붙는다.
 - `ChatMarker`는 대화 사이의 알림 줄(흐린 `label`)이다. `variant`는 `default`, `separator`(양옆 가는 선과 가운데 글), `border`(아래 선)다.

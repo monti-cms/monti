@@ -65,7 +65,7 @@ export const Empty: Story = {
 
 export const Conversation: Story = {
 	name: "대화 중",
-	args: { title: "요약 두 문장으로 줄이기", thinking: true, children: <DemoConversation /> },
+	args: { title: "요약 두 문장으로 줄이기", thinking: true, anchorId: "m1", children: <DemoConversation /> },
 	play: async ({ canvas }) => {
 		const heading = canvas.getByRole("heading", { level: 2 });
 		await expect(heading).toHaveTextContent("요약 두 문장으로 줄이기");

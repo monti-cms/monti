@@ -67,6 +67,7 @@ function CardDemo({ talk = [] }: { talk?: readonly string[] }) {
 				onNext={fn()}
 				onReject={fn()}
 				onAccept={onAccept}
+				anchorId={asked.length > 0 ? `ask-${asked.length - 1}` : undefined}
 				busy={busy}
 				onFollowUp={(text) => {
 					onFollowUp(text);
@@ -76,7 +77,7 @@ function CardDemo({ talk = [] }: { talk?: readonly string[] }) {
 			>
 				{asked.length > 0
 					? asked.map((text, index) => (
-							<ChatItem key={text} messageId={`ask-${index}`} scrollAnchor>
+							<ChatItem key={text} messageId={`ask-${index}`}>
 								<ChatMessage from="user">{text}</ChatMessage>
 							</ChatItem>
 						))
