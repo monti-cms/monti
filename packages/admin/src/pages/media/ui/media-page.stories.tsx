@@ -1429,6 +1429,36 @@ export const RegressionRestoredFileOpensOnFirstClick: Story = {
 	},
 };
 
+export const RegressionFileRestoredWithFolderOpens: Story = {
+	name: "회귀: 폴더를 휴지통으로 보내 사라진 파일을 열어 본 뒤 폴더를 되돌리면, 그 파일의 첫 클릭에 상세가 열린다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({
+			folders: [makeMediaFolder("f-docs", "문서")],
+			media: [makeMedia("m-inside", "inside.png", { folderId: "f-docs" })],
+		}));
+		return <MediaStoryHarness client={client} initialFile="m-inside" />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		// 최상위에서 폴더 안 파일의 상세를 연 채로 그 폴더를 보낸다.
+		await canvas.findByRole("heading", { name: "inside.png" });
+		await userEvent.click(canvas.getByRole("button", { name: "문서 더보기" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "휴지통으로" }));
+		await userEvent.click(
+			within(await within(document.body).findByRole("alertdialog")).getByRole("button", { name: "휴지통으로" }),
+		);
+		const undo = await canvas.findByRole("button", { name: "되돌리기" });
+		await waitFor(() => expect(canvas.queryByRole("heading", { name: "inside.png" })).toBeNull());
+		await userEvent.click(undo);
+		await canvas.findByText("되돌렸어요");
+
+		await userEvent.click(await canvas.findByRole("link", { name: "문서" }));
+		await userEvent.click(await canvas.findByRole("link", { name: "inside.png" }));
+		await waitFor(() => expect(canvas.queryByRole("heading", { name: "inside.png" })).not.toBeNull());
+	},
+};
+
 let finishUpload: () => void = () => {};
 /** 시험이 `finishUpload`를 부를 때까지 올리기가 끝나지 않는 화면. */
 function renderHeldUpload() {

@@ -4,6 +4,7 @@ import type { Folder } from "../../../data/types.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
+import { runPerEntry } from "../../../shared/lib/run-per-entry.ts";
 import type { Notice } from "../../../shared/lib/use-notice.ts";
 import { dedupeMediaUses } from "../model/media-model.ts";
 
@@ -42,36 +43,18 @@ export function useMediaTrash({
 
 	const executeTrashIds = useCallback(
 		async (ids: readonly string[], kind: "file" | "files") => {
-			const movedIds: string[] = [];
-			const failedIds: string[] = [];
-			let firstError: unknown;
-			for (const id of ids) {
-				try {
-					await client.trash.move({ id });
-					movedIds.push(id);
-				} catch (error) {
-					if (failedIds.length === 0) firstError = error;
-					failedIds.push(id);
-				}
-			}
-			if (movedIds.length > 0) {
-				onFilesTrashed(movedIds);
-				if (kind === "files") onSetSelectedIds(failedIds);
-				// 휴지통의 파일은 상세 캐시를 남기지 않는다: 되돌린 뒤 첫 클릭에 옛 오류가 아니라 상세가 열린다.
-				for (const id of movedIds) queryClient.removeQueries({ queryKey: mediaQueries.detail(client, id).queryKey });
+			const { ok, fail, succeeded, firstError } = await runPerEntry(ids, (id) => client.trash.move({ id }));
+			if (ok > 0) {
+				onFilesTrashed(succeeded);
+				if (kind === "files") onSetSelectedIds(ids.filter((id) => !succeeded.includes(id)));
 				await invalidateAll();
-				const message =
-					failedIds.length > 0
-						? m.list.bulkSummary(movedIds.length, failedIds.length)
-						: movedIds.length === 1
-							? m.media.removed
-							: m.media.filesTrashed(movedIds.length);
-				showToast(message, movedIds);
+				const message = fail > 0 ? m.list.bulkSummary(ok, fail) : ok === 1 ? m.media.removed : m.media.filesTrashed(ok);
+				showToast(message, succeeded);
 			} else {
 				showToast(errorMessage(m, firstError));
 			}
 		},
-		[client, invalidateAll, m, onFilesTrashed, onSetSelectedIds, queryClient, showToast],
+		[client, invalidateAll, m, onFilesTrashed, onSetSelectedIds, showToast],
 	);
 
 	const requestTrashFile = useCallback(
@@ -139,28 +122,17 @@ export function useMediaTrash({
 		const ids = notice?.undo;
 		if (!ids || ids.length === 0) return;
 		await runGuarded(async () => {
-			let restored = 0;
-			let failed = 0;
-			let firstError: unknown;
-			for (const id of ids) {
-				try {
-					await client.trash.restore({ id });
-					restored += 1;
-				} catch (error) {
-					if (failed === 0) firstError = error;
-					failed += 1;
-				}
-			}
-			if (restored > 0) await invalidateAll();
-			if (restored === 0) {
+			const { ok, fail, firstError } = await runPerEntry(ids, (id) => client.trash.restore({ id }));
+			if (ok === 0) {
 				showToast(errorMessage(m, firstError));
-			} else if (failed > 0) {
-				showToast(m.list.bulkSummary(restored, failed));
-			} else {
-				showToast(m.list.restored);
+				return;
 			}
+			// 휴지통에 있는 동안 남은 상세의 오류를 버린다(폴더와 함께 간 파일 포함): 되돌린 뒤 첫 클릭에 상세가 열린다.
+			queryClient.removeQueries({ queryKey: mediaQueries.details, type: "inactive" });
+			await invalidateAll();
+			showToast(fail > 0 ? m.list.bulkSummary(ok, fail) : m.list.restored);
 		});
-	}, [client, invalidateAll, m, notice, runGuarded, showToast]);
+	}, [client, invalidateAll, m, notice, queryClient, runGuarded, showToast]);
 
 	return {
 		trashConfirm,

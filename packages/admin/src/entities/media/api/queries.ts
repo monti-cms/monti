@@ -12,10 +12,12 @@ export const mediaQueries = {
 			queryKey: [...mediaQueries.all, "list", input] as const,
 			queryFn: () => client.media.list(input),
 		}),
+	/** 모든 파일 상세의 키 앞부분. */
+	details: ["media", "detail"] as const,
 	/** 파일 하나와 그 파일을 쓰는 곳. */
 	detail: (client: AdminClient, id: string) =>
 		queryOptions({
-			queryKey: [...mediaQueries.all, "detail", id] as const,
+			queryKey: [...mediaQueries.details, id] as const,
 			queryFn: () => client.media.get({ id }),
 		}),
 };

@@ -7,9 +7,9 @@ import { folderQueries } from "../../../entities/folder/api/queries.ts";
 import { useFolderActions } from "../../../entities/folder/ui/use-folder-actions.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
+import { runPerEntry } from "../../../shared/lib/run-per-entry.ts";
 import type { NoticeState } from "../../../shared/lib/use-notice.ts";
 import type { WriteLock } from "../../../shared/lib/use-write-lock.ts";
-import { runPerEntry } from "../model/run-per-entry.ts";
 import type { TrashConfirmState, UnpublishConfirmState } from "./list-dialogs.tsx";
 
 /** 목록 화면의 알림. 되돌리기 값은 휴지통으로 보낸 id들이다. */

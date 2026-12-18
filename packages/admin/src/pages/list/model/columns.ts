@@ -226,7 +226,7 @@ export function moveColumn(
 	return { order: next, hidden: [...merged.hidden], widths: { ...prefs.widths } };
 }
 
-/** TanStack Table 열 기본 픽셀 크기(전체 100% 비율 계산의 기준 가중치). */
+/** 열의 기본 비중. 저장된 비중이 없으면 이 값으로 표의 폭을 나눈다. */
 export function defaultColumnSize(col: ColumnDef): number {
 	if (col.kind === "title") return 540;
 	if (col.kind === "status" || col.kind === "created" || col.kind === "updated") return 120;
