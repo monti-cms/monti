@@ -56,7 +56,7 @@ export interface ListPageProps {
 	onCreateEntry?: (req: CreateEntryRequest) => void;
 }
 
-/** 컬렉션 목록 화면(`#/c/:collection`). 컬렉션이 바뀌면 통째로 다시 그려 필터·정렬·선택을 비운다(`ADM-LST-20.3`). 잠금과 알림은 바깥에 두어 남긴다. */
+/** 컬렉션 목록 화면(`#/c/:collection`). 컬렉션이 바뀌면 통째로 다시 그려 필터·정렬·선택을 비운다(`ADM-LST-30`). 잠금과 알림은 바깥에 두어 남긴다. */
 export function ListPage(props: ListPageProps) {
 	const lock = useWriteLock();
 	const notice = useNotice<string[]>({ plainMs: 3500, undoMs: 6000 });
