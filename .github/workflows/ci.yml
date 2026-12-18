@@ -1,4 +1,5 @@
-# Automated checks. On every push: lint + acceptance fence + agent-guard tests, real PostgreSQL Vitest + typecheck, and production dependency audit.
+# 자동 검사. push마다 lint · acceptance fence · agent-guard 테스트, 실제 PostgreSQL 위의 Vitest와 typecheck, 운영 의존성 audit를 돌리고,
+# ui · admin의 스토리는 dev · main이면 늘, 다른 갈래면 그 둘에 닿는 것이 바뀌었을 때 돌린다.
 name: CI
 
 # Runs on push only (the PR page shows the result of that commit). Also triggering on PRs would run the same checks twice.
@@ -91,7 +92,8 @@ jobs:
 
   # ui · admin과 그 둘이 기대는 것(render, 의존성, CI 설정)이 바뀌었는지 본다.
   # 갈래 push는 dev와 갈라진 곳부터 전부를 본다. 스토리를 깨뜨린 뒤 문서만 고쳐 올린 머리 커밋이 초록색이 되지 않게 하려는 것이다.
-  # dev · main은 이번 push가 더한 것만 본다. core는 admin · render가 타입으로만 쓰므로(의존 규칙 core-is-types-only) 보지 않는다.
+  # dev · main은 견주지 않고 늘 돌린다. 줄에서 기다리던 실행은 뒤 push가 오면 취소되므로(concurrency), 이번 push가 더한 것만 보면 취소된
+  # 실행의 변경이 영영 검사되지 않는다. core는 admin · render가 타입으로만 쓰므로(의존 규칙 core-is-types-only) 보지 않는다.
   changes:
     name: changes
     runs-on: ubuntu-latest
@@ -104,15 +106,11 @@ jobs:
           fetch-depth: 0
       - id: diff
         env:
-          BEFORE: ${{ github.event.before }}
           REF: ${{ github.ref_name }}
         run: |
-          case "$REF" in
-            dev|main) base="$BEFORE" ;;
-            *) base=$(git merge-base origin/dev "$GITHUB_SHA" 2>/dev/null || true) ;;
-          esac
-          # 기준을 모르면(새 갈래의 0 해시, 강제 push로 사라진 before) 건너뛰지 않고 돌린다.
-          if [ -z "${base//0/}" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+          base=$(git merge-base origin/dev "$GITHUB_SHA" 2>/dev/null || true)
+          # dev · main이거나 갈라진 곳을 모르면 건너뛰지 않고 돌린다.
+          if [ "$REF" = dev ] || [ "$REF" = main ] || [ -z "$base" ]; then
             echo "stories=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           if git diff --name-only "$base" "$GITHUB_SHA" | grep -qE '^(packages/(ui|admin|render)/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.github/)'; then
