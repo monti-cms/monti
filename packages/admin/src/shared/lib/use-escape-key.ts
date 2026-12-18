@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { isComposingKey } from "./keyboard.ts";
 
 /**
  * 화면 전체의 Escape 키. `active`일 때만 듣는다.
@@ -11,7 +12,7 @@ export function useEscapeKey(active: boolean, onEscape: () => void) {
 		if (!active) return;
 		const onKeyDown = (event: KeyboardEvent) => {
 			if (event.key !== "Escape" || event.defaultPrevented) return;
-			if (event.isComposing || event.keyCode === 229) return;
+			if (isComposingKey(event)) return;
 			handleRef.current();
 		};
 		window.addEventListener("keydown", onKeyDown);

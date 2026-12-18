@@ -3,6 +3,7 @@ import { Check, ChevronDown, Folder as FolderIcon, FolderRoot } from "lucide-rea
 import { type FormEvent, type KeyboardEvent, useId, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { isComposingKey } from "../../../shared/lib/keyboard.ts";
 import { FOLDER_TREE_OFFSET, type FolderTreeRow as FolderTreeRowData, flattenFolderTree } from "../model/tree.ts";
 
 /** 열린 폴더 창. 새 폴더는 창을 연 순간의 상위 폴더를 담는다. */
@@ -94,7 +95,7 @@ function FolderNameForm({
 	};
 
 	const handleFormKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
-		if (event.key === "Enter" && (event.nativeEvent.isComposing || event.keyCode === 229)) {
+		if (event.key === "Enter" && isComposingKey(event)) {
 			event.preventDefault();
 		}
 	};

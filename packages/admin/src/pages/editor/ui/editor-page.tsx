@@ -6,6 +6,7 @@ import { folderPath } from "../../../entities/folder/model/tree.ts";
 import type { UploadTransport } from "../../../entities/media/api/upload.ts";
 import { MediaWorkspace } from "../../../entities/media/ui/media-workspace.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { isComposingKey } from "../../../shared/lib/keyboard.ts";
 import { isDirty, saveStatus } from "../model/editor-session.ts";
 import { BodyEditor, type BodyEditorHandle, type BodyHistory } from "./body-editor.tsx";
 import { EditorDialogs, EditorFallbackState, EditorToastView, PublishedEntryView } from "./editor-states.tsx";
@@ -177,7 +178,7 @@ function EditorScreen({
 										placeholder={m.editor.titlePlaceholder}
 										aria-label={m.editor.title}
 										onKeyDown={(event) => {
-											if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+											if (isComposingKey(event)) return;
 											const leaves = event.key === "ArrowDown" && !event.shiftKey && isOnLastLine(event.currentTarget);
 											if (event.key === "Enter" || leaves) {
 												event.preventDefault();

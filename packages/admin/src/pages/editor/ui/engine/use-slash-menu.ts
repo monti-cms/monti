@@ -2,6 +2,7 @@ import { closeHistory } from "@tiptap/pm/history";
 import type { Transaction } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { useMemo, useRef, useState } from "react";
+import { isComposingKey } from "../../../../shared/lib/keyboard.ts";
 import { filterSlashItems } from "../../model/slash-filter.ts";
 import { type BodyHost, editBody } from "./body-host.tsx";
 import { detectSlash, type SlashCommand } from "./floating-position.ts";
@@ -64,7 +65,7 @@ export function useSlashMenu(allItems: readonly SlashItem[], host: BodyHost) {
 		show(found && closed.current === null && typing && !missed ? found : null);
 	};
 	const onKeyDown = (editor: Editor | null, event: KeyboardEvent): boolean => {
-		if (!command || !editor || event.isComposing || event.keyCode === 229) return false;
+		if (!command || !editor || isComposingKey(event)) return false;
 		const chosen = items[index];
 		if (event.key === "Escape") close();
 		else if (!chosen) return false;

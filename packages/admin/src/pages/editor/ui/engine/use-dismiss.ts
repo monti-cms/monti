@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { isComposingKey } from "../../../../shared/lib/keyboard.ts";
 
 /** 본문에서 띄운 것들이 서는 자리. 본문 밖에 그려지지만 본문을 벗어난 것으로 보지 않는다. */
 const FLOATING = '[data-slot="anchored"], [data-monti-surface="popover"]';
@@ -27,7 +28,7 @@ export function useEscape(held: boolean, onEscape: () => void): void {
 	useEffect(() => {
 		// 안에 열린 창보다 먼저 받아야, 창이 닫힌 뒤에 바깥까지 함께 닫히지 않는다.
 		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key !== "Escape" || event.isComposing || event.keyCode === 229 || live.current.held) return;
+			if (event.key !== "Escape" || isComposingKey(event) || live.current.held) return;
 			// 손잡이 메뉴가 열려 있으면 메뉴만 닫힌다.
 			if (event.target instanceof Element && event.target.closest('[role="menu"]')) return;
 			event.preventDefault();

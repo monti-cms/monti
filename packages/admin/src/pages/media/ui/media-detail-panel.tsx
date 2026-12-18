@@ -4,6 +4,7 @@ import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react"
 import type { MediaDetail } from "../../../data/types.ts";
 import { formatBytes, mediaKindLabel } from "../../../entities/media/model/media-file.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { isComposingKey } from "../../../shared/lib/keyboard.ts";
 import { joinFilename, splitFilename } from "../model/media-model.ts";
 import { MediaDetailUsesSection, type OpenEntryTarget } from "./media-detail-uses.tsx";
 
@@ -68,7 +69,7 @@ function MediaNameField({
 	};
 
 	const handleNameKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-		if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+		if (isComposingKey(event)) return;
 		if (event.key === "Enter") {
 			event.preventDefault();
 			skipBlurRef.current = true;
