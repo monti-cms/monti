@@ -8,6 +8,7 @@ import {
 	EditorHarness,
 	EMPTY_PARAGRAPH,
 	findBody,
+	focusReturns,
 	line,
 	menuClosed,
 	openBlockMenu,
@@ -51,11 +52,13 @@ export const AddFromHandle: Story = {
 			["기존 글", "", ""],
 			["기본", "미디어", "고급"],
 		]);
+		await focusReturns(body);
 		pressEscape();
 
 		await userEvent.hover(body.querySelectorAll("p")[2] as HTMLElement);
 		await press("아래에 블록 추가");
 		await screen.findByRole("listbox", { name: "블록 넣기" });
+		await focusReturns(body);
 		pressEscape();
 		await waitFor(() => {
 			// ADM-INT-1.2

@@ -74,3 +74,28 @@ export const ManyItems: Story = {
 		await expect(menu.scrollHeight).toBeGreaterThan(menu.clientHeight);
 	},
 };
+
+const LONG_NAME = "아주 긴 템플릿 이름 ".repeat(20).trim();
+
+export const LongItem: Story = {
+	name: "긴 항목: 판은 320px을 넘지 않고, 끝 문구와 하위 메뉴 화살표는 남긴 채 글자를 말줄임한다",
+	args: {
+		trigger: <Button>템플릿</Button>,
+		children: (
+			<>
+				<MenuItem trail="⌘K">{LONG_NAME}</MenuItem>
+				<Submenu label={`${LONG_NAME} 더`}>
+					<MenuItem>새 글</MenuItem>
+				</Submenu>
+			</>
+		),
+	},
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "템플릿" }));
+		const menu = await screen.findByRole("menu");
+		await waitFor(() => expect(menu).toBeVisible());
+		await expect(menu.offsetWidth).toBeLessThanOrEqual(320);
+		await expect(menu.scrollWidth).toBe(menu.clientWidth);
+		await expect(screen.getByText("⌘K")).toBeVisible();
+	},
+};

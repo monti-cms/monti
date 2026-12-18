@@ -1651,3 +1651,118 @@ export const RegressionFocusOutlineOnLinks: Story = {
 		expect(await keyboardFocus(await within(panel).findByRole("link", { name: "블로그 소개" }))).toEqual(OUTLINED);
 	},
 };
+
+export const RegressionCanvasMenuOnFullPage: Story = {
+	name: "회귀: 파일이 화면을 꽉 채워도 그리드와 목록의 왼쪽 여백을 우클릭하면 새 폴더 메뉴가 열린다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({
+			media: Array.from({ length: 24 }, (_, index) => makeMedia(`m-${index}`, `file-${index}.png`)),
+		}));
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		const openAtEdge = async () => {
+			const link = await canvas.findByRole("link", { name: "file-0.png" });
+			const box = link.closest('[data-slot="scroll-area-viewport"]')?.getBoundingClientRect();
+			if (!box) throw new Error("스크롤 칸이 없다");
+			const at = { clientX: box.left + 8, clientY: (box.top + box.bottom) / 2 };
+			fireEvent.contextMenu(document.elementFromPoint(at.clientX, at.clientY) ?? document.body, at);
+			const item = await within(document.body).findByRole("menuitem", { name: "새 폴더" });
+			await waitFor(() => expect(item).toBeVisible());
+			await userEvent.keyboard("{Escape}");
+			await waitForMenuClosed();
+		};
+		await openAtEdge();
+		await userEvent.click(canvas.getByRole("radio", { name: "목록으로 보기" }));
+		await canvas.findByRole("table");
+		await openAtEdge();
+	},
+};
+
+/** `휴지통으로`와 `되돌리기`가 이 파일에서만 실패하는 서버. */
+const failsFor = (id: string) => (input: unknown) =>
+	(input as { id: string }).id === id ? ("INTERNAL_ERROR" as const) : undefined;
+
+/** `names`를 골라 일괄 작업 바의 `휴지통으로`를 누른다. */
+async function trashPicked(canvasElement: HTMLElement, ...names: string[]) {
+	const canvas = within(canvasElement);
+	for (const name of names) await userEvent.click(await canvas.findByRole("checkbox", { name: `${name} 고르기` }));
+	const bar = await canvas.findByRole("toolbar", { name: "일괄 작업" });
+	await userEvent.click(within(bar).getByRole("button", { name: "휴지통으로" }));
+}
+
+export const RegressionPartialTrashKeepsFailed: Story = {
+	name: "회귀: 여러 파일 가운데 일부만 휴지통으로 가면 결과를 알리고, 남은 파일은 골라진 채 둔다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({ media: [makeMedia("m-1", "ok.png"), makeMedia("m-2", "stuck.png")] }), {
+			failOn: { "trash.move": failsFor("m-2") },
+		});
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await trashPicked(canvasElement, "ok.png", "stuck.png");
+		expect(await canvas.findByText("1건 완료, 1건 실패")).toBeVisible();
+		await waitFor(() => expect(canvas.queryByRole("link", { name: "ok.png" })).toBeNull());
+		expect(canvas.getByRole("checkbox", { name: "stuck.png 고르기" })).toBeChecked();
+		await userEvent.click(canvas.getByRole("button", { name: "되돌리기" }));
+		await canvas.findByRole("link", { name: "ok.png" });
+	},
+};
+
+export const RegressionFailedTrashAndUndo: Story = {
+	name: "회귀: 휴지통으로 보내기나 되돌리기가 모두 실패하면 그 이유를 알리고 된 것처럼 보이지 않는다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({ media: [makeMedia("m-1", "ok.png"), makeMedia("m-2", "stuck.png")] }), {
+			failOn: { "trash.move": failsFor("m-2"), "trash.restore": "NOT_FOUND" },
+		});
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await trashPicked(canvasElement, "stuck.png");
+		expect(await canvas.findByText("서버에 닿지 못했어요. 다시 시도해 주세요.")).toBeVisible();
+		expect(canvas.queryByRole("button", { name: "되돌리기" })).toBeNull();
+		expect(canvas.getByRole("checkbox", { name: "stuck.png 고르기" })).toBeChecked();
+		await userEvent.click(canvas.getByRole("checkbox", { name: "stuck.png 고르기" }));
+		await trashPicked(canvasElement, "ok.png");
+		await userEvent.click(await canvas.findByRole("button", { name: "되돌리기" }));
+		expect(await canvas.findByText("찾을 수 없어요.")).toBeVisible();
+		expect(canvas.queryByRole("link", { name: "ok.png" })).toBeNull();
+	},
+};
+
+const composingSpy = fn();
+export const RegressionComposingEnterDoesNotSubmit: Story = {
+	name: "회귀: 한글을 조합하는 중에 누른 Enter는 파일 이름을 저장하지도, 검색하지도, 폴더를 만들지도 않는다",
+	render: () => {
+		resetMediaPrefs();
+		composingSpy.mockReset();
+		const client = createStoryClient(() => ({ media: [makeMedia("m-hero", "hero.png")] }));
+		spyMediaUpdate(client, composingSpy);
+		spyFolderCreate(client, composingSpy);
+		return <MediaStoryHarness client={client} initialFile="m-hero" />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const composingEnter = { key: "Enter", keyCode: 229, isComposing: true };
+		const name = await canvas.findByRole("textbox", { name: "이름" });
+		await userEvent.type(name, "표");
+		expect(fireEvent.keyDown(name, composingEnter)).toBe(true);
+		expect(name).toHaveFocus();
+		expect(composingSpy).not.toHaveBeenCalled();
+		const search = canvas.getByRole("searchbox");
+		await userEvent.type(search, "없는 파");
+		// 기본 동작(폼 제출)을 막았으면 `false`다.
+		expect(fireEvent.keyDown(search, composingEnter)).toBe(false);
+		const folder = await openNewFolderDialog(canvasElement);
+		await userEvent.type(folder, "표");
+		expect(fireEvent.keyDown(folder, composingEnter)).toBe(false);
+		// 이름 칸을 떠나면 저장되는 것은 원래 동작이다. 검색은 걸리지 않아 파일이 그대로 보인다.
+		expect(canvas.queryByRole("link", { name: "hero표.png", hidden: true })).not.toBeNull();
+		expect(composingSpy.mock.calls.filter(([input]) => "name" in input)).toEqual([]);
+	},
+};

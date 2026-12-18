@@ -60,4 +60,18 @@ describe("붙여넣은 블록 데이터 검사", () => {
 			isPastableBlock(withLink({ type: "link", entryId: "e-1", href: "javascript:x" })),
 		]).toEqual([true, false]);
 	});
+
+	it("회귀: 올바른 것이 섞여 있어도 하나라도 저장할 수 없으면 블록을 받지 않는다", () => {
+		const safe = { type: "link", href: "https://x.dev" };
+		const marked = (...marks: unknown[]) => ({ type: "text", text: "글", marks });
+		const mixed = [
+			callout({ attrs: { tone: "info", mediaId: "shot-1" } }),
+			callout({ content: [marked(safe, { type: "link", href: "javascript:alert(1)" })] }),
+			callout({ content: [marked(safe), { type: "video" }] }),
+			callout({ children: [callout({}), callout({ type: "" })] }),
+		];
+		expect(mixed.map((raw) => isPastableBlock(raw))).toEqual(mixed.map(() => false));
+		// 링크가 아닌 사이트 마크의 `href`는 주소로 검사하지 않는다.
+		expect(isPastableBlock(callout({ content: [marked({ type: "note", href: "메모 1" })] }))).toBe(true);
+	});
 });

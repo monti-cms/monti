@@ -101,7 +101,11 @@ export function PageShell({
 								{tabs}
 								<div
 									data-slot="page-shell-body"
-									className={cn("flex min-w-0 flex-1 flex-col pb-6", width === "content" && "max-w-160 gap-8 pt-4")}
+									// "full"은 좌우 여백까지 본문 칸에 담아 `PageCanvas`가 여백을 덮을 수 있다. 내용의 자리는 같다.
+									className={cn(
+										"flex min-w-0 flex-1 flex-col pb-6",
+										width === "content" ? "max-w-160 gap-8 pt-4" : "-mx-6 px-6",
+									)}
 								>
 									{children}
 								</div>

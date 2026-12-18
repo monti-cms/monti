@@ -198,4 +198,177 @@ describe("본문 변환 회귀", () => {
 			expect(new Set([...ids, "i-1", "b-1", "b-3", kept.id]).size).toBe(7);
 		}
 	});
+
+	/** 열었다가 고치지 않고 저장한 블록. */
+	const reopened = (...blocks: Block[]) => tiptapToDoc(docToTiptap({ blocks })).blocks;
+
+	it("회귀: 편집기가 모르는 속성은 어떤 블록에서도 저장할 때 그대로 남는다", () => {
+		const extra = { tone: "info", deep: { a: [1] } };
+		const rows = [[[text("칸")], [text("둘")]]];
+		const blocks: Block[] = [
+			{ id: "c-1", type: "codeBlock", attrs: { language: "ts", ...extra }, content: [text("a")] },
+			{ id: "d-1", type: "divider", attrs: extra },
+			{ id: "q-1", type: "quote", attrs: extra, children: [paragraph("p-1", "인용")] },
+			{
+				...list("checklist", { ...item("i-1", paragraph("p-2", "할 일")), attrs: { checked: false, ...extra } }),
+				attrs: extra,
+			},
+			{ id: "t-1", type: "table", attrs: { rows, header: false, colWidths: [40, 60], ...extra } },
+			{ id: "t-2", type: "table", attrs: { rows } },
+			{ id: "m-1", type: "image", attrs: { src: "https://x.dev/a.png", widthPercent: 50, ...extra } },
+			{ id: "f-0", type: "file" },
+			{ id: "fn-1", type: "footnote", attrs: extra, content: [text("각주")] },
+		];
+		expect(reopened(...blocks)).toEqual(blocks);
+	});
+
+	it("회귀: 글이 없는 코드 블록과 각주, 값이 없는 문서도 열고 저장할 수 있다", () => {
+		const blocks: Block[] = [
+			{ id: "c-1", type: "codeBlock", content: [] },
+			{ id: "fn-1", type: "footnote", content: [] },
+		];
+		expect([opened(...blocks).map((node) => [node.type, node.content?.length ?? 0]), reopened(...blocks)]).toEqual([
+			[
+				["codeBlock", 0],
+				["footnoteSection", 1],
+			],
+			blocks,
+		]);
+		expect(opened({ id: "c-1", type: "codeBlock" }, { id: "fn-1", type: "footnote" })).toEqual(opened(...blocks));
+		expect([docToTiptap(undefined).content.map((node) => node.type), tiptapToDoc(undefined).blocks]).toEqual([
+			["paragraph"],
+			[{ id: "b-1", type: "paragraph", content: [] }],
+		]);
+	});
+
+	it("회귀: 본문 사이에 흩어진 각주는 번호순으로 모아 열고, 저장하면 원래 자리와 차례로 돌아간다", () => {
+		const note = (id: string): Block => ({ id, type: "footnote", content: [text(id)] });
+		const refs = (id: string, ...notes: string[]): Block => ({
+			id,
+			type: "paragraph",
+			content: notes.map((each) => ({ type: "footnoteRef", id: each })),
+		});
+		const blocks = [
+			note("fn-0"),
+			refs("p-1", "fn-3", "fn-1"),
+			note("fn-1"),
+			note("fn-2"),
+			{ id: "h-1", type: "heading", attrs: { level: 2 }, content: refs("", "fn-4").content } as Block,
+			note("fn-3"),
+			note("fn-4"),
+		];
+		const section = docToTiptap({ blocks }).content.at(-1);
+		expect(section?.content?.map((node) => node.attrs?.blockId)).toEqual(["fn-3", "fn-1", "fn-4", "fn-0", "fn-2"]);
+		expect(reopened(...blocks)).toEqual(blocks);
+	});
+
+	it("회귀: 앞 블록을 지운 각주와 새로 만든 각주는 맨 뒤로 간다", () => {
+		const content = opened(
+			paragraph("p-1", "앞"),
+			{ id: "fn-1", type: "footnote", content: [text("하나")] },
+			paragraph("p-2", "뒤"),
+		);
+		const section = content.at(-1);
+		const added: TiptapNode = { type: "footnote", attrs: { blockId: "fn-2" }, content: [text("둘")] };
+		const edited = [content[1], { ...section, content: [...(section?.content ?? []), added] }] as TiptapNode[];
+		expect(tiptapToDoc({ type: "doc", content: edited }).blocks.map(({ id }) => id)).toEqual(["p-2", "fn-1", "fn-2"]);
+	});
+
+	it("회귀: 모르는 마크와 추가 속성이 붙은 마크는 그대로 남고, 마크가 아닌 값은 버린다", () => {
+		const marked = (...marks: unknown[]): Block =>
+			({ id: "p-1", type: "paragraph", content: [{ type: "text", text: "글", marks }] }) as Block;
+		const kept = marked({ type: "bold" }, { type: "bold", weight: 600 }, { type: "highlight", color: "red" });
+		expect(reopened(kept)).toEqual([kept]);
+		expect(opened(kept)[0]?.content?.[0]?.marks?.map((mark) => mark.type)).toEqual([
+			"bold",
+			"montiRawMark",
+			"montiRawMark",
+		]);
+		const simple = ["bold", "italic", "underline", "strike", "code", "sup", "sub"].map((type) => ({ type }));
+		expect(opened(marked(...simple))[0]?.content?.[0]?.marks).toEqual(simple);
+		const raws = [null, "bold", {}, { type: "" }, { type: 3 }];
+		expect(raws.map((raw) => savedMarks({ type: "montiRawMark", attrs: { raw } }))).toEqual(raws.map(() => undefined));
+		expect(savedMarks({ type: "모르는 마크" }, { type: "italic" })).toEqual([{ type: "italic" }]);
+	});
+
+	it("회귀: 칸 모양이 하나라도 어긋난 표는 고치지 않고 원형 그대로 보존한다", () => {
+		const cell = [text("칸")];
+		const broken = [
+			undefined,
+			[],
+			[[]],
+			["행"],
+			[[cell, cell], [cell]],
+			[[cell, "칸"]],
+			[[[null]]],
+			[[[{ type: "text" }]]],
+			[[[{ type: "footnoteRef" }]]],
+			[[[text("앞"), { type: "모름" }]]],
+		];
+		const tables = broken.map((rows, index): Block => ({ id: `t-${index}`, type: "table", attrs: { rows } }));
+		expect(opened(...tables).map((node) => node.type)).toEqual(tables.map(() => "montiRawBlock"));
+		const fine: Block = {
+			id: "t",
+			type: "table",
+			attrs: { rows: [[[{ type: "hardBreak" }, { type: "footnoteRef", id: "x" }]]] },
+		};
+		expect(opened(fine)[0]?.type).toBe("table");
+	});
+
+	it("회귀: 맨 뒤 각주는 본문 끝에 글을 덧붙여도 맨 뒤에 남고, 번호와 다른 차례로 저장된 각주도 원래 차례를 지킨다", () => {
+		const note = (id: string): Block => ({ id, type: "footnote", content: [text(id)] });
+		const body: Block = {
+			id: "p-1",
+			type: "paragraph",
+			content: [
+				{ type: "footnoteRef", id: "fn-2" },
+				{ type: "footnoteRef", id: "fn-1" },
+			],
+		};
+		const blocks = [body, note("fn-1"), note("fn-2")];
+		expect(reopened(...blocks)).toEqual(blocks);
+		expect(reopened(...blocks, paragraph("p-2", "뒤"))).toEqual([...blocks, paragraph("p-2", "뒤")]);
+		const [first, section] = opened(...blocks);
+		const [added] = opened(paragraph("p-2", "덧붙임"));
+		const content = [first, added, section] as TiptapNode[];
+		expect(tiptapToDoc({ type: "doc", content }).blocks.map(({ id }) => id)).toEqual(["p-1", "p-2", "fn-1", "fn-2"]);
+		const fresh = ["fn-3", "fn-4"].map((blockId): TiptapNode => ({ type: "footnote", attrs: { blockId } }));
+		const typed = [first, { ...section, content: [...fresh, ...(section?.content ?? [])] }] as TiptapNode[];
+		expect(tiptapToDoc({ type: "doc", content: typed }).blocks.map(({ id }) => id)).toEqual([
+			"p-1",
+			"fn-1",
+			"fn-2",
+			"fn-3",
+			"fn-4",
+		]);
+	});
+
+	it("회귀: 편집기가 담지 못하는 빈 글은 빼고 열고, 코드 블록의 각주 표시는 글에 남기지 않는다", () => {
+		expect(opened(paragraph("p-1", ""))).toEqual([{ type: "paragraph", attrs: { blockId: "p-1" } }]);
+		const code: Block = {
+			id: "c-1",
+			type: "codeBlock",
+			content: [text("a"), { type: "footnoteRef", id: "x" }, text("b")],
+		};
+		expect(reopened(code)[0]?.content).toEqual([text("ab")]);
+	});
+
+	it("회귀: 비어 있는 블록 id는 새 id로, 비운 코드 언어는 없는 값으로 저장하고, 모르는 노드는 본문에 넣지 않는다", () => {
+		const raw: Block = { id: "call", type: "callout" };
+		const content: TiptapNode[] = [
+			{ type: "paragraph", attrs: { blockId: "" } },
+			{ type: "codeBlock", attrs: { blockId: "c-1", language: "" } },
+			{ type: "모르는 노드", attrs: { blockId: "x" } },
+			{ type: "montiRawBlock", attrs: { blockId: "", raw } },
+		];
+		const { blocks } = tiptapToDoc({ type: "doc", content });
+		expect(blocks.slice(1)).toEqual([{ id: "c-1", type: "codeBlock", content: [] }, raw]);
+		expect(blocks[0]?.id).toMatch(/^b-\d+$/);
+	});
+
+	it("회귀: 시작 번호 1을 적어 둔 번호 목록은 적어 둔 채로 저장하고, 구분선은 고칠 수 있는 구분선으로 연다", () => {
+		const numbered = { ...list("orderedList", item("i-1", paragraph("p-1", "하나"))), attrs: { start: 1 } };
+		expect(reopened(numbered)).toEqual([numbered]);
+		expect(opened({ id: "d-1", type: "divider" })).toEqual([{ type: "horizontalRule", attrs: { blockId: "d-1" } }]);
+	});
 });

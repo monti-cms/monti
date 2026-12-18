@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeDropTarget } from "./drop-target.ts";
 import { edgeScrollSpeed } from "./edge-scroll.ts";
-import { normalizeLinkInput } from "./link-input.ts";
+import { normalizeLinkInput, pastedLink } from "./link-input.ts";
 import { filterSlashItems, type SlashEntry } from "./slash-filter.ts";
 
 const ITEMS: SlashEntry[] = [
@@ -78,5 +78,60 @@ describe("pages/editor 인터랙션 순수 모델", () => {
 		expect([nearTop < 0, top < nearTop, nearBottom > 0, bottom > nearBottom]).toEqual([true, true, true, true]);
 		// ADM-INT-25.2
 		expect([speed(300, 200), speed(172), speed(428), speed(120, 110), speed(480, 490)]).toEqual([0, 0, 0, 0, 0]);
+	});
+});
+
+describe("pages/editor 인터랙션 경계", () => {
+	it("슬래시 검색은 영어 낱말을 대소문자 없이 앞에서부터 맞추고, 낱말 가운데는 맞추지 않는다", () => {
+		expect([found("TEXT"), found("photo"), found("hoto"), found("]"), found("제목  2"), found("없는 말")]).toEqual([
+			["문단"],
+			["이미지"],
+			[],
+			[],
+			["제목 2"],
+			[],
+		]);
+	});
+
+	it("포트 · 한글 도메인 · 붙임표가 있는 도메인은 링크로 완성하고, 끝 이름이 글자가 아니거나 붙임표로 끝나면 거절한다", () => {
+		const domains = ["a.b.example.dev:8080/docs?q=1", "한글.kr", "my-site.dev", "x1.dev#top", "a1b.dev"];
+		expect(domains.map(normalizeLinkInput)).toEqual(domains.map((domain) => `https://${domain}`));
+		const broken = ["v1.2", "a-.dev", "a..dev", "example.dev:port", "example.dev:123456", "!.dev", "x.d"];
+		expect(broken.map(normalizeLinkInput)).toEqual(broken.map(() => null));
+	});
+
+	it("붙여넣은 글은 http(s)로 시작하는 주소 하나일 때만 링크다", () => {
+		expect(["  HTTPS://x.dev/a\n", "http://x.dev"].map(pastedLink)).toEqual(["HTTPS://x.dev/a", "http://x.dev"]);
+		const texts = [
+			"x.dev",
+			"보기 https://x.dev",
+			"x.dev/https://a.dev",
+			"https://x.dev 보기",
+			"mailto:a@b.dev",
+			"/about",
+		];
+		expect(texts.map(pastedLink)).toEqual(texts.map(() => null));
+	});
+
+	it("겹친 블록에서는 가장 작은 블록을, 블록 사이에서는 가장 가까운 블록을 고르고, 블록이 없으면 놓을 곳이 없다", () => {
+		const nested = [
+			{ top: 0, bottom: 200 },
+			{ top: 100, bottom: 140 },
+		];
+		expect(computeDropTarget(110, nested, 5)).toEqual({ index: 1, place: "before" });
+		expect(computeDropTarget(110, nested.toReversed(), 5)).toEqual({ index: 0, place: "before" });
+		expect(computeDropTarget(260, nested, 5)).toEqual({ index: 0, place: "after" });
+		expect(computeDropTarget(10, [], 0)).toBeNull();
+	});
+
+	it("가장자리를 벗어나면 초속 900px로 흐르고, 낮은 화면에서는 가장자리가 화면의 1/4로 줄어 가운데가 남는다", () => {
+		const tall = { top: 100, bottom: 500 };
+		expect([edgeScrollSpeed(50, tall, 300), edgeScrollSpeed(536, tall, 300), edgeScrollSpeed(464, tall, 300)]).toEqual([
+			-900, 900, 450,
+		]);
+		const low = { top: 100, bottom: 200 };
+		expect([edgeScrollSpeed(130, low, 150), edgeScrollSpeed(170, low, 150), edgeScrollSpeed(200, low, 150)]).toEqual([
+			0, 0, 900,
+		]);
 	});
 });

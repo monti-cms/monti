@@ -1,4 +1,4 @@
-import { Banner, Button, ContextMenu, EmptyState, Icon, Menu, MenuItem, MontiMotion } from "@monti-cms/ui";
+import { Banner, Button, ContextMenu, EmptyState, Icon, Menu, MenuItem, MontiMotion, PageCanvas } from "@monti-cms/ui";
 import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ListingView } from "../../../entities/folder/model/listing.ts";
@@ -46,9 +46,11 @@ export function ListEmptyCanvas({
 	return (
 		<ContextMenu
 			trigger={
-				<div data-slot="list-empty-canvas" className="flex min-h-60 flex-1 items-center justify-center py-20">
-					{children}
-				</div>
+				<PageCanvas>
+					<div data-slot="list-empty-canvas" className="flex min-h-60 flex-1 items-center justify-center py-20">
+						{children}
+					</div>
+				</PageCanvas>
 			}
 		>
 			<CanvasContextItems {...canvasActions} />

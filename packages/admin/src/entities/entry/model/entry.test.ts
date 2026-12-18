@@ -24,6 +24,9 @@ describe("글 한 편", () => {
 		expect(titleFieldKey(fixtures, "posts")).toBe("title");
 		expect(titleFieldKey(fixtures, "tags")).toBe("name");
 		expect(titleFieldKey(fixtures, "없는-컬렉션")).toBe("title");
+		const text = { type: "text" as const, label: "글" };
+		const both = { locales: ["ko"], collections: { both: { label: "둘 다", fields: { name: text, title: text } } } };
+		expect(titleFieldKey({ schema: both }, "both")).toBe("title");
 	});
 
 	it("새 글은 받은 언어의 초안이고 그 컬렉션의 템플릿 · 폴더를 그대로 시작한다", () => {

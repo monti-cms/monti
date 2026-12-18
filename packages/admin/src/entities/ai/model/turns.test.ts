@@ -35,17 +35,19 @@ describe("Monti AI 대화", () => {
 
 	it("다시 만들 답부터 뒤를 지우고, 없는 id면 그대로 둔다", () => {
 		expect(truncatedAt(opening, "a1").map((turn) => turn.id)).toEqual(["u1"]);
+		expect(truncatedAt(opening, "u1")).toEqual([]);
 		expect(truncatedAt(opening, "없음")).toBe(opening);
 	});
 
 	it("승인은 고른 id(주지 않으면 전부)를, 거절은 빈 목록을 남긴다", () => {
 		expect(answered(opening, "a1", "approved", ["x"])[1]).toMatchObject({ answer: "approved", approvedIds: ["x"] });
 		expect(answered(opening, "a1", "approved")[1]?.approvedIds).toEqual(["x", "y"]);
+		expect(answered(opening, "a1", "approved")[0]).toBe(opening[0]);
 		expect(answered(opening, "a1", "rejected")[1]).toMatchObject({ answer: "rejected", approvedIds: [] });
 	});
 
 	it("기다리는 수는 답하지 않은 도구 실행 수와 정하지 않은 본문 제안 수의 합이다", () => {
-		const proposals = [{ status: "pending" }, { status: "accepted" }] as Proposal[];
+		const proposals = [{ status: "pending" }, { status: "accepted" }, { status: "rejected" }] as Proposal[];
 		expect(pendingCount(opening, proposals)).toBe(3);
 		expect(pendingCount(answered(opening, "a1", "rejected"), [])).toBe(0);
 	});
@@ -60,6 +62,8 @@ describe("지난 대화 기록", () => {
 		expect(archived(history, [], "h-2", 200)).toBe(history);
 		const noQuestion = archived([], [{ id: "a", from: "assistant", text: "" }], "h-3", 300);
 		expect(noQuestion[0]?.title).toBe("대화");
+		const long = archived([], [{ id: "u", from: "user", text: "가".repeat(60) }], "h-4", 400);
+		expect(long[0]?.title).toBe("가".repeat(48));
 	});
 
 	it("기록은 최근 12편까지만 둔다", () => {
@@ -71,9 +75,10 @@ describe("지난 대화 기록", () => {
 
 	it("지난 대화를 열면 지금 대화를 기록에 남기고 연 대화는 기록에서 뺀다", () => {
 		const past = archived([], [{ id: "old", from: "user", text: "예전 질문" }], "h-old", 1);
-		const opened = openedHistory({ turns, history: past }, "h-old", "h-now", 2);
+		const other = { id: "h-other", title: "남는 대화", updatedAt: 0, turns };
+		const opened = openedHistory({ turns, history: [...past, other] }, "h-old", "h-now", 2);
 		expect(opened.turns.map((turn) => turn.id)).toEqual(["old"]);
-		expect(opened.history.map((record) => record.id)).toEqual(["h-now"]);
+		expect(opened.history.map((record) => record.id)).toEqual(["h-now", "h-other"]);
 		const chat = { turns, history: past };
 		expect(openedHistory(chat, "없음", "h-x", 3)).toBe(chat);
 	});

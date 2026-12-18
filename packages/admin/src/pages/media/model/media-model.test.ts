@@ -6,7 +6,7 @@ import {
 	mediaKindLabel,
 	mediaMetaText,
 } from "../../../entities/media/model/media-file.ts";
-import { joinFilename, parseMediaViewPrefs, splitFilename } from "./media-model.ts";
+import { dedupeMediaUses, joinFilename, parseMediaViewPrefs, splitFilename } from "./media-model.ts";
 
 describe("pages/media 순수 계산 규칙", () => {
 	it("ADM-MED-29 파일 크기를 B·KB·MB·GB 문자열로 읽기 쉽게 바꾼다", () => {
@@ -135,6 +135,38 @@ describe("pages/media 순수 계산 규칙", () => {
 			{ view: "grid", pageSize: 24 },
 			{ view: "grid", pageSize: 24 },
 			{ view: "grid", pageSize: 24 },
+		]);
+	});
+});
+
+describe("미디어 화면의 저장된 설정과 쓰는 곳", () => {
+	it("저장한 보기 설정은 글자로 읽어도 그대로 되살리고, 알 수 없는 칸만 기본값으로 되돌린다", () => {
+		const sizes = [24, 48, 96].map((pageSize) => ({ view: "list", pageSize }));
+		expect(sizes.map((prefs) => parseMediaViewPrefs(JSON.stringify(prefs)))).toEqual(sizes);
+		expect(parseMediaViewPrefs({ view: "list", pageSize: 25 })).toEqual({ view: "list", pageSize: 24 });
+		expect(parseMediaViewPrefs("7")).toEqual({ view: "grid", pageSize: 24 });
+	});
+
+	it("점으로 끝나는 이름은 확장자가 없는 것으로 본다", () => {
+		expect(splitFilename("메모.")).toEqual({ stem: "메모.", ext: "" });
+	});
+
+	it("한 글이 파일을 여러 칸에서 써도 쓰는 곳은 한 번만 세고, 종류가 다르면 따로 센다", () => {
+		const use = (source_kind: string, source_id: string, field_path: string) => ({
+			source_kind,
+			source_id,
+			field_path,
+		});
+		const uses = [
+			use("entry", "1", "cover"),
+			use("entry", "1", "body"),
+			use("version", "1", "cover"),
+			use("entry", "2", "cover"),
+		];
+		expect(dedupeMediaUses(uses as Parameters<typeof dedupeMediaUses>[0])).toEqual([
+			{ source_kind: "entry", source_id: "1" },
+			{ source_kind: "version", source_id: "1" },
+			{ source_kind: "entry", source_id: "2" },
 		]);
 	});
 });

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fireEvent, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Doc, Entry } from "../../../data/types.ts";
+import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
 import { EditorPage } from "./editor-page.tsx";
 import {
@@ -1656,5 +1657,67 @@ export const RegressionClosingSettingsFocusesButton: Story = {
 		await waitFor(() => expect(canvas.queryByRole("region", { name: "글 설정" })).toBeNull());
 		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 		expect(document.activeElement).toBe(toggle);
+	},
+};
+
+export const SideEditorPublishedRetry: Story = {
+	name: "회귀: 옆 패널에서 발행본을 불러오지 못하면 빈 칸 대신 오류를 보이고, 다시 시도하거나 초안으로 돌아갈 수 있다",
+	render: () => {
+		let failed = false;
+		const publishedTag = (fixtures: Fixtures) => {
+			const tag = fixtures.entries.find((entry) => entry.id === TAG_ID);
+			if (tag) tag.locales = { ko: "changed" };
+			const published_at = new Date(BASE_TIME);
+			fixtures.publishedSnapshots[TAG_ID] = {
+				slug: "review",
+				fields: { name: "발행한 이름" },
+				body: null,
+				published_at,
+			};
+		};
+		const client = seedFixtures(publishedTag, {
+			failOn: {
+				"entries.get": (input) => {
+					if (failed || (input as { draft?: boolean }).draft !== false) return undefined;
+					failed = true;
+					return "INTERNAL_ERROR";
+				},
+			},
+		});
+		return <SideEditorHarness client={client} collection="tags" id={TAG_ID} autosaveDelayMs={60_000} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("textbox", { name: "이름" });
+		await userEvent.click(canvas.getByRole("button", { name: "발행 및 글 작업" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "발행본 보기" }));
+		await canvas.findByText("글을 불러오지 못했어요");
+		expect(canvas.queryByRole("textbox", { name: "이름" })).toBeNull();
+		await userEvent.click(canvas.getByRole("button", { name: "다시 시도" }));
+		expect(await canvas.findByRole("textbox", { name: "이름" })).toHaveValue("발행한 이름");
+		await userEvent.click(canvas.getByRole("button", { name: "초안으로 돌아가기" }));
+		await canvas.findByRole("button", { name: "저장" });
+	},
+};
+
+export const SideEditorLoadRetry: Story = {
+	name: "회귀: 옆 패널의 글을 불러오지 못하면 오류를 보이고 다시 시도로 복구한다",
+	render: () => {
+		let attempts = 0;
+		const client = seedFixtures(undefined, {
+			failOn: {
+				"entries.get": () => {
+					attempts += 1;
+					return attempts === 1 ? "INTERNAL_ERROR" : undefined;
+				},
+			},
+		});
+		return <SideEditorHarness client={client} collection="tags" id={TAG_ID} autosaveDelayMs={60_000} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("글을 불러오지 못했어요");
+		await userEvent.click(canvas.getByRole("button", { name: "다시 시도" }));
+		expect(await canvas.findByRole("textbox", { name: "이름" })).toHaveValue("리뷰");
 	},
 };

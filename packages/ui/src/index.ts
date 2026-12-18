@@ -98,6 +98,7 @@ export {
 	type ModelMenuThinking,
 } from "./patterns/model-menu.tsx";
 export { MontiLauncher, type MontiLauncherProps } from "./patterns/monti-launcher.tsx";
+export { PageCanvas, type PageCanvasProps } from "./patterns/page-canvas.tsx";
 export {
 	HeaderCrumbButton,
 	type HeaderCrumbButtonProps,
