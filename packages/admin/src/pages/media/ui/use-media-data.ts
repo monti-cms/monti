@@ -128,7 +128,7 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 	const view = listingView({
 		loading: mediaQuery.isPending || foldersQuery.isPending,
 		failed: mediaQuery.isError || foldersQuery.isError,
-		correcting: place === "missing",
+		correcting: place === "missing" || place === "unknown",
 		transitioning: isTransitioning,
 		filtering: hasFilters,
 		inFolder: currentFolderId !== null,

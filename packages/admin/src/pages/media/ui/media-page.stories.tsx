@@ -1447,6 +1447,55 @@ function RefetchFolderHarness({ client }: { client: MemoryClient }) {
 	);
 }
 
+const unknownFolderProgress = { mediaArrived: false, foldersArrived: false };
+
+export const RegressionUnknownFolderShowsLoading: Story = {
+	name: "회귀: 캐시에 없는 빈 폴더 주소로 열면, 폴더 목록을 다시 읽는 동안 빈 폴더 안내 대신 불러오는 중을 보인다",
+	render: () => {
+		resetMediaPrefs();
+		missingFolderRedirectSpy.mockReset();
+		unknownFolderProgress.mediaArrived = false;
+		unknownFolderProgress.foldersArrived = false;
+		const client = createStoryClient(() => ({ media: [makeMedia("m-root", "root.png")] }));
+		const origList = client.folders.list;
+		let calls = 0;
+		client.folders.list = async (input) => {
+			calls += 1;
+			if (calls === 1) return origList(input);
+			// 다른 탭이 그사이 만든 빈 폴더: 두 번째 읽기부터 보이고, 늦게 온다.
+			client.updateSnapshot((prev) =>
+				prev.folders.some((item) => item.id === "f-new")
+					? prev
+					: { ...prev, folders: [...prev.folders, makeMediaFolder("f-new", "새 폴더")] },
+			);
+			await new Promise((resolve) => setTimeout(resolve, 600));
+			const result = await origList(input);
+			unknownFolderProgress.foldersArrived = true;
+			return result;
+		};
+		const origMedia = client.media.list;
+		client.media.list = async (input) => {
+			const result = await origMedia(input);
+			if (input?.folder_id === "f-new") unknownFolderProgress.mediaArrived = true;
+			return result;
+		};
+		return <RefetchFolderHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("link", { name: "root.png" });
+		await userEvent.click(canvas.getByRole("button", { name: "새 폴더 주소로 열기" }));
+		// 폴더의 파일 목록은 왔고, 폴더 목록은 아직 다시 읽는 중이다.
+		await waitFor(() => expect(unknownFolderProgress.mediaArrived).toBe(true));
+		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+		expect(unknownFolderProgress.foldersArrived).toBe(false);
+		expect(canvas.queryByText("불러오는 중…")).toBeInTheDocument();
+		expect(canvas.queryByText("아직 파일이 없어요")).not.toBeInTheDocument();
+		await canvas.findByText("아직 파일이 없어요");
+		expect(missingFolderRedirectSpy).not.toHaveBeenCalled();
+	},
+};
+
 export const RegressionNoMissingFolderWhileRefetching: Story = {
 	name: "회귀: 캐시된 폴더 목록에 없는 폴더 주소로 열어도, 다시 읽은 목록에 그 폴더가 있으면 최상위로 옮기지 않는다",
 	render: () => {

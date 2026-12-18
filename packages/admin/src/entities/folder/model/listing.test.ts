@@ -15,6 +15,10 @@ describe("folderPlace", () => {
 		expect(folderPlace("b", undefined, false)).toBe("unknown");
 		expect(folderPlace("b", [folder("a")], true)).toBe("unknown");
 	});
+
+	it("회귀: 캐시에 있는 폴더는 다시 읽는 중에도 있음이다", () => {
+		expect(folderPlace("a", [folder("a")], true)).toBe("present");
+	});
 });
 
 const base: ListingState = {
