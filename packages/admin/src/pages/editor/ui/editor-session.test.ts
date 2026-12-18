@@ -46,6 +46,8 @@ function fakeClient() {
 			publish: op("publish"),
 			unpublish: op("unpublish"),
 			duplicate: op("duplicate"),
+			setSourceLocale: op("setSourceLocale"),
+			removeLocale: op("removeLocale"),
 		},
 		trash: { move: op("trash") },
 	} as unknown as AdminClient;
@@ -86,7 +88,7 @@ function scene(
 	}
 	/** 서버로 간 작업들의 이름을 차례대로. */
 	const ops = () => calls.map((call) => call.op);
-	return { session, handlers: handlers.current, invalidate, sent, ops, answer };
+	return { session, queryClient, handlers: handlers.current, invalidate, sent, ops, answer };
 }
 
 const retitle = (session: EditorSession, title: string) =>
@@ -778,5 +780,39 @@ describe("화면에 붙고 떨어지기", () => {
 		await answer("update", { error: conflict() });
 		await answer("get", { value: entry("가") });
 		expect([session.getState().slugTaken, handlers.openSettings.mock.calls, kindsOf(handlers)]).toEqual([true, [], []]);
+	});
+});
+
+describe("글의 언어 작업", () => {
+	const english = (title: string, at = AT, change: Partial<Entry> = {}) =>
+		entry(title, at, { locale: "en", ...change });
+
+	it("회귀: 원문 언어로 바꾸는 사이에 다른 곳에서 고친 글은, 이어서 저장하면 덮지 않고 충돌로 알린다", async () => {
+		const { session, sent, answer } = scene(english("Hello"));
+		const changing = session.setSourceLocale();
+		const elsewhere = english("Elsewhere", AT + 5_000, { source_locale: "en" });
+		await answer("setSourceLocale", { value: elsewhere });
+		const changed = [await changing, session.getState().entry.source_locale];
+		retitle(session, "Mine");
+		void session.save();
+		await answer("update", { error: conflict() });
+		await answer("get", { value: elsewhere });
+		const { draft, conflict: found } = session.getState();
+		expect([changed, updatesOf(sent), found?.latestEntry, draft.fields.title]).toEqual([
+			[true, "en"],
+			[["Mine", new Date(AT).toISOString()]],
+			elsewhere,
+			"Mine",
+		]);
+	});
+
+	it("회귀: 언어를 지우면 그 언어의 캐시만 버린다", async () => {
+		const { session, queryClient, answer } = scene(english("Hello"));
+		const keyOf = (locale?: string) => entryQueries.detail({} as AdminClient, "e-1", locale).queryKey;
+		for (const locale of ["en", "ko", undefined]) queryClient.setQueryData(keyOf(locale), entry("캐시"));
+		const removing = session.removeLocale();
+		await answer("removeLocale", { value: { id: "e-1", locale: "en" } });
+		const held = ["en", "ko", undefined].map((locale) => queryClient.getQueryData(keyOf(locale)) !== undefined);
+		expect([await removing, held]).toEqual(["ko", [false, true, true]]);
 	});
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Block } from "../../../data/types.ts";
-import { comparableText, readableDoc } from "./source-doc.ts";
+import { comparableText, listMarkers, readableDoc } from "./source-doc.ts";
 import { mediaIdsInValue } from "./source-value.ts";
 import { diffWords } from "./text-diff.ts";
 
@@ -38,6 +38,55 @@ describe("떼어 그리는 원문 블록", () => {
 		});
 	});
 
+	it("글이 없는 맞춤 블록은 종류 이름만 남기고, 안의 블록은 그대로 품는다", () => {
+		const inner: Block = { id: "i", type: "paragraph", content: [text("안")] };
+		const named = (id: string, type: string): Block => ({
+			id: `${id}-type`,
+			type: "paragraph",
+			content: [{ ...text(type), marks: [{ type: "code" }] }],
+		});
+		const blocks: Block[] = [
+			{ id: "e", type: "embed" },
+			{ id: "n", type: "callout", content: [], children: [inner] },
+		];
+		expect(readableDoc({ blocks }).blocks).toEqual([
+			{ id: "e", type: "quote", children: [named("e", "embed")] },
+			{ id: "n", type: "quote", children: [named("n", "callout"), inner] },
+		]);
+	});
+
+	it("render가 그릴 수 있는 블록은 종류와 속성을 그대로 둔다", () => {
+		const leaf = (type: string): Block => ({ id: type, type, attrs: { kept: type } });
+		const holding = (type: string): Block => ({ ...leaf(type), children: [leaf("paragraph")] });
+		const blocks = [
+			...["paragraph", "heading", "codeBlock", "divider", "image", "file", "table"].map(leaf),
+			...["bulletList", "orderedList", "checklist", "listItem", "quote"].map(holding),
+		];
+		expect(readableDoc({ blocks }).blocks).toEqual(blocks);
+	});
+
+	it("회귀: 없는 각주를 가리키는 표시는 번호를 쓰지 않고 빠진다", () => {
+		const blocks: Block[] = [
+			{ id: "p", type: "paragraph", content: [text("글"), ref("gone"), ref("fn")] },
+			{ id: "fn", type: "footnote", content: [text("각주")] },
+		];
+		expect(readableDoc({ blocks }).blocks).toEqual([
+			{ id: "p", type: "paragraph", content: [text("글"), sup("1")] },
+			{ id: "fn", type: "paragraph", content: [text("1. "), text("각주")] },
+		]);
+	});
+
+	it("회귀: 표의 칸 안에 `null`이 있거나 줄이 깨졌어도 나머지를 읽는다", () => {
+		const table = (rows: unknown): Block => ({ id: "t", type: "table", attrs: { rows } });
+		const broken = table([[[null, text("가"), null], null], null, [[text("나")]]]);
+		const read = (block: Block) => [readableDoc({ blocks: [block] }).blocks[0], comparableText(block)];
+		expect([broken, table("줄이 아님"), { id: "t", type: "table" }].map(read)).toEqual([
+			[table([[[text("가")], null], null, [[text("나")]]]), "가  나"],
+			[table("줄이 아님"), ""],
+			[{ id: "t", type: "table" }, ""],
+		]);
+	});
+
 	it("비교할 글은 줄바꿈과 표의 칸을 빈칸으로 잇는다", () => {
 		const paragraph: Block = { id: "p", type: "paragraph", content: [text("앞"), { type: "hardBreak" }, text("뒤")] };
 		const table: Block = { id: "t", type: "table", attrs: { rows: [[[text("가")], [text("나")]]] } };
@@ -46,6 +95,49 @@ describe("떼어 그리는 원문 블록", () => {
 			"가 나",
 			"",
 		]);
+	});
+});
+
+describe("떼어 낸 목록 항목의 표시", () => {
+	const item = (id: string, attrs?: Block["attrs"], ...rest: Block[]): Block => ({
+		id,
+		type: "listItem",
+		...(attrs ? { attrs } : {}),
+		children: [{ id: `${id}-p`, type: "paragraph" }, ...rest],
+	});
+	const list = (type: string, children: Block[], attrs?: Block["attrs"]): Block => ({
+		id: type,
+		type,
+		attrs,
+		children,
+	});
+	const markersOf = (...blocks: Block[]) => Object.fromEntries(listMarkers(blocks));
+
+	it("점 · 번호 · 체크 표시를 항목의 첫 블록에만 붙인다", () => {
+		const second: Block = { id: "b-more", type: "paragraph" };
+		expect(
+			markersOf(
+				{ id: "p", type: "paragraph" },
+				list("bulletList", [item("a"), item("b", undefined, second)]),
+				list("orderedList", [item("c"), item("d")], { start: 3 }),
+				list("checklist", [item("e", { checked: true }), item("f", { checked: "true" }), item("g")]),
+			),
+		).toEqual({ "a-p": "•", "b-p": "•", "c-p": "3.", "d-p": "4.", "e-p": "☑", "f-p": "☐", "g-p": "☐" });
+	});
+
+	it("시작 번호가 쓸 수 없는 값이면 `1`부터 센다", () => {
+		const firstOf = (start: unknown) => markersOf(list("orderedList", [item("a")], { start }))["a-p"];
+		expect([undefined, "3", 0, -2, 2.5, 1, 2].map(firstOf)).toEqual(["1.", "1.", "1.", "1.", "1.", "1.", "2."]);
+	});
+
+	it("인용 안의 목록과 목록 안의 목록도 저마다 표시를 갖고, 항목이 인용으로 시작하면 그 안의 첫 블록에 붙인다", () => {
+		const quoted: Block = { id: "i", type: "listItem", children: [{ id: "q", type: "quote", children: [item("x")] }] };
+		const nested = list("orderedList", [item("a", undefined, list("bulletList", [item("b")])), quoted]);
+		expect(markersOf({ id: "outer", type: "quote", children: [nested] })).toEqual({
+			"a-p": "1.",
+			"b-p": "•",
+			"x-p": "2.",
+		});
 	});
 });
 
@@ -71,6 +163,21 @@ describe("낱말 비교", () => {
 		]);
 	});
 
+	it("먼저 만나는 같은 낱말이 아니라, 남는 글이 가장 긴 짝을 고른다", () => {
+		expect(diffWords("가 나 다 라", "나 다 가 라")).toEqual([
+			{ text: "가 ", change: "removed" },
+			{ text: "나 다" },
+			{ text: " 가", change: "added" },
+			{ text: " 라" },
+		]);
+		expect(diffWords("나 다 가 라", "가 나 다 라")).toEqual([
+			{ text: "가 ", change: "added" },
+			{ text: "나 다" },
+			{ text: " 가", change: "removed" },
+			{ text: " 라" },
+		]);
+	});
+
 	it("아주 긴 글은 낱말끼리 견주지 않고 통째로 바뀐 것으로 본다", () => {
 		const long = (word: string) => Array.from({ length: 400 }, (_, index) => `${word}${index}`).join(" ");
 		expect(diffWords(long("a"), long("b"))).toEqual([
@@ -90,9 +197,10 @@ describe("필드 값이 가리키는 미디어", () => {
 		expect([
 			mediaIdsInValue({ type: "media" }, "m-1"),
 			mediaIdsInValue(conditional, { option: "photo", fields: { gallery: ["m-2", "m-3"], memo: "m" } }),
+			mediaIdsInValue(conditional, { option: "photo" }),
 			mediaIdsInValue(conditional, { option: "gone" }),
 			mediaIdsInValue(gallery, undefined),
 			mediaIdsInValue({ type: "text" }, "m-1"),
-		]).toEqual([["m-1"], ["m-2", "m-3"], [], [], []]);
+		]).toEqual([["m-1"], ["m-2", "m-3"], [], [], [], []]);
 	});
 });

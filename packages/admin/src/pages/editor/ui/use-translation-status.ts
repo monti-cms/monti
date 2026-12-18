@@ -24,10 +24,18 @@ export function useTranslationStatus({ translation, session, pushToast }: UseTra
 	const { id = "", locale = "", source_locale = "" } = translation ?? {};
 	const enabled = translation !== null;
 	const statusOptions = entryQueries.translationStatus(client, id, locale);
-	const sourceQuery = useQuery({ ...entryQueries.detail(client, id, source_locale), enabled, retry: false });
+	const sourceOptions = entryQueries.detail(client, id, source_locale);
+	const sourceQuery = useQuery({ ...sourceOptions, enabled, retry: false });
 	const statusQuery = useQuery({ ...statusOptions, enabled, retry: false });
 	// 같은 항목을 연달아 두 번 누르면 state가 바뀌기 전이라 ref로 막는다. 다른 항목은 바로 받는다.
 	const inFlight = useRef(new Set<string>());
+
+	/** 원문과 확인 상태를 다시 읽는다. 확인은 서버의 지금 원문에 적히므로, 보고 있던 원문이 옛것일 수 있다. */
+	const reread = () => {
+		for (const { queryKey } of [sourceOptions, statusOptions, entryQueries.translationCounts(client, id)]) {
+			void queryClient.invalidateQueries({ queryKey, exact: true });
+		}
+	};
 
 	/** 원문 확인 하나를 적는다. `saveFirst`면 저장하지 않은 번역을 먼저 저장하고, 저장하지 못하면 적지 않는다. */
 	async function confirm(key: string, change: StatusChange, { saveFirst = false } = {}): Promise<void> {
@@ -39,9 +47,9 @@ export function useTranslationStatus({ translation, session, pushToast }: UseTra
 			// 이 확인보다 먼저 떠난 조회가 나중에 와서 덮지 않게 하고, 다시 읽어 서버와 맞춘다.
 			await queryClient.cancelQueries({ queryKey: statusOptions.queryKey });
 			queryClient.setQueryData(statusOptions.queryKey, (held) => held && withConfirmed(held, answer, change));
-			void queryClient.invalidateQueries({ queryKey: statusOptions.queryKey });
-			void queryClient.invalidateQueries({ queryKey: entryQueries.translationCounts(client, id).queryKey });
+			reread();
 		} catch (error) {
+			reread();
 			pushToast({ message: errorMessage(m, error), tone: "danger" });
 		} finally {
 			inFlight.current.delete(key);

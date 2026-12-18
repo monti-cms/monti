@@ -43,18 +43,22 @@ function changedMiddle(a: readonly string[], b: readonly string[]): DiffPart[] {
 		];
 	}
 	const table = commonLengths(a, b);
+	const commonFrom = (i: number, j: number) => (table[i] as number[])[j] ?? 0;
 	const parts: DiffPart[] = [];
 	let i = 0;
 	let j = 0;
 	while (i < a.length || j < b.length) {
-		if (i < a.length && j < b.length && a[i] === b[j]) {
-			parts.push({ text: a[i] ?? "" });
+		const [was, now] = [a[i], b[j]];
+		if (was !== undefined && was === now) {
+			parts.push({ text: was });
 			i++;
 			j++;
-		} else if (j >= b.length || (i < a.length && (table[i + 1]?.[j] ?? 0) >= (table[i]?.[j + 1] ?? 0))) {
-			parts.push({ text: a[i++] ?? "", change: "removed" });
+		} else if (was !== undefined && commonFrom(i + 1, j) >= commonFrom(i, j + 1)) {
+			parts.push({ text: was, change: "removed" });
+			i++;
 		} else {
-			parts.push({ text: b[j++] ?? "", change: "added" });
+			parts.push({ text: now as string, change: "added" });
+			j++;
 		}
 	}
 	return parts;

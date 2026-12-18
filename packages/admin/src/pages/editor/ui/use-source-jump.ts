@@ -10,10 +10,14 @@ interface UseSourceJumpInput {
 	openSettings: () => void;
 }
 
-/** 필드 묶음 안의 첫 입력 칸에 초점을 준다. */
+/** 사람이 치는 칸. 고르는 칸이나 스위치가 폼 전송용으로 숨겨 둔 `input`은 뺀다. */
+const TYPED = 'input:not([aria-hidden="true"]), textarea';
+
+/** 필드 묶음 안의 첫 입력 칸에 초점을 준다. 치는 칸이 없으면 첫 단추다(고른 태그의 `빼기` 단추가 입력 칸보다 앞에 있다). */
 function focusField(key: string) {
 	const field = document.querySelector(`[data-field-key="${CSS.escape(key)}"]`);
-	field?.querySelector<HTMLElement>("input, textarea, button, [tabindex]")?.focus();
+	const find = (selector: string) => field?.querySelector<HTMLElement>(selector);
+	(find(TYPED) ?? find("button, [tabindex]"))?.focus();
 }
 
 const isInForm = ({ kind }: JumpTarget, titleIn: "pane" | "form") =>

@@ -1,4 +1,4 @@
-import { SourceBlock, SourceDiff } from "@monti-cms/ui";
+import { Button, SourceBlock, SourceDiff } from "@monti-cms/ui";
 import { memo, type ReactNode, useMemo } from "react";
 import type { Block, Doc } from "../../../data/types.ts";
 import { useMediaLibrary, useMediaRef } from "../../../entities/media/ui/media-library.tsx";
@@ -31,6 +31,19 @@ export function SourceChange({ before, after }: { before: Block; after: Block })
 	);
 }
 
+/** 원문이나 확인 상태를 읽지 못했다는 안내와 `다시 시도`. 원문 칸과 상세 패널이 함께 쓴다. */
+export function SourceLoadError({ onRetry }: { onRetry: () => void }) {
+	const m = useMessages();
+	return (
+		<div role="alert" className="flex items-center justify-between gap-3 rounded-control bg-fill py-2 ps-3 pe-2">
+			<p className="m-0 text-ink-soft text-type-menu">{m.editor.translation.loadErrorTitle}</p>
+			<Button variant="secondary" size="sm" onClick={onRetry}>
+				{m.list.retry}
+			</Button>
+		</div>
+	);
+}
+
 /** 원문 칸 맨 위의 제목 글. */
 export const SourceTitle = ({ children }: { children: ReactNode }) => (
 	<span className="font-semibold text-type-title">{children}</span>
@@ -41,21 +54,16 @@ export function PlainSource({ title, body }: { title: string; body: Doc | undefi
 	const m = useMessages();
 	const { items } = useMediaLibrary();
 	const media = useMemo(() => [...items.values()], [items]);
+	const readable = useMemo(() => readableDoc(body ?? { blocks: [] }), [body]);
 	const labels = { unseen: m.editor.translation.split.source };
 	return (
 		<>
 			<SourceBlock state="unseen" labels={labels}>
 				<SourceTitle>{title}</SourceTitle>
 			</SourceBlock>
-			{body?.blocks.length ? (
+			{readable.blocks.length ? (
 				<SourceBlock state="unseen" labels={labels}>
-					<ReadingDoc
-						compact
-						doc={body}
-						media={media}
-						idPrefix="source-"
-						backLabel={m.editor.translation.split.source}
-					/>
+					<ReadingDoc compact doc={readable} media={media} idPrefix="source-" />
 				</SourceBlock>
 			) : null}
 		</>

@@ -1,6 +1,7 @@
 import type { Doc } from "@monti-cms/core";
 import {
 	type BlockRenderProps,
+	isSafeUrl,
 	type MarkRenderProps,
 	MontiDoc,
 	type RenderComponents,
@@ -32,11 +33,29 @@ function ReadingLink({ attrs, children }: MarkRenderProps<{ href: string }>) {
 	);
 }
 
+/** 본문의 파일: 링크처럼 새 창으로 연다. 위험한 주소면 이름만 남긴다. */
+function ReadingFile({ attrs, media }: BlockRenderProps<{ url?: string; label?: string }>) {
+	const url = media?.url ?? attrs.url;
+	const href = isSafeUrl(url) ? url : undefined;
+	const label = attrs.label || media?.filename || href;
+	return (
+		<div data-monti-file="">
+			{href === undefined ? (
+				label
+			) : (
+				<a href={href} target="_blank" rel="noopener noreferrer" download={media?.filename ?? true}>
+					{label}
+				</a>
+			)}
+		</div>
+	);
+}
+
 /**
  * 관리자가 render에 주는 components 맵. 관리자 모양이 필요한 블록만 덮고, 나머지(사이트의 맞춤 블록 포함)는 render의
  * 기본 시맨틱 HTML에 맡긴다. 타이포는 `reading.css`가 Monti 토큰으로 입힌다.
  */
-const adminComponents: RenderComponents = { image: ReadingImage, link: ReadingLink };
+const adminComponents: RenderComponents = { image: ReadingImage, file: ReadingFile, link: ReadingLink };
 
 export interface ReadingDocProps {
 	doc: Doc;

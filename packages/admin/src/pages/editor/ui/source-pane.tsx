@@ -1,11 +1,11 @@
-import { Button, SourceBlock, type SourceBlockProps, SourceDiff } from "@monti-cms/ui";
+import { SourceBlock, type SourceBlockProps, SourceDiff } from "@monti-cms/ui";
 import { useMemo } from "react";
 import type { Block, Entry, TranslationStatus } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { readableDoc } from "../model/source-doc.ts";
+import { listMarkers, readableDoc } from "../model/source-doc.ts";
 import { diffWords } from "../model/text-diff.ts";
 import { blocksById, type SourceUnit, sourceUnits } from "../model/translation-model.ts";
-import { PlainSource, SourceChange, SourceContent, SourceTitle } from "./source-content.tsx";
+import { PlainSource, SourceChange, SourceContent, SourceLoadError, SourceTitle } from "./source-content.tsx";
 import type { EditorTranslation } from "./use-editor-translation.ts";
 
 type Actions = Pick<SourceBlockProps, "onLink" | "linkTarget" | "onExclude" | "onConfirm" | "onReset">;
@@ -24,7 +24,15 @@ function blockActions({ id, status, reason, link }: SourceUnit, t: EditorTransla
 	return { onConfirm: record(link === undefined ? { exclude: true } : { link }) };
 }
 
-function SourceUnitBlock({ unit, content, t }: { unit: SourceUnit; content: Block; t: EditorTranslation }) {
+interface SourceUnitBlockProps {
+	unit: SourceUnit;
+	content: Block;
+	/** 목록 항목이면 글 앞에 설 점 · 번호 · 체크 표시. */
+	marker: string | undefined;
+	t: EditorTranslation;
+}
+
+function SourceUnitBlock({ unit, content, marker, t }: SourceUnitBlockProps) {
 	const labels = useMessages().editor.translation.block;
 	const { open, onOpenChange, ref } = t.jump.cardOf(unit.id);
 	const outdated = unit.status === "outdated";
@@ -43,7 +51,16 @@ function SourceUnitBlock({ unit, content, t }: { unit: SourceUnit; content: Bloc
 			labels={t.readOnly && outdated ? { ...labels, unseen: labels.outdated } : labels}
 			{...(t.readOnly ? {} : blockActions(unit, t))}
 		>
-			<SourceContent block={content} />
+			{marker === undefined ? (
+				<SourceContent block={content} />
+			) : (
+				<div className="flex gap-2">
+					<span className="flex-none text-ink-soft tabular-nums">{marker}</span>
+					<div className="min-w-0 flex-1">
+						<SourceContent block={content} />
+					</div>
+				</div>
+			)}
 		</SourceBlock>
 	);
 }
@@ -75,20 +92,14 @@ function SourceTitleBlock({ source, status, t }: { source: Entry; status: Transl
 export function SourcePane({ translation: t }: { translation: EditorTranslation }) {
 	const m = useMessages();
 	const { source, status, draftBlockIds } = t;
-	const units = useMemo(
-		() => sourceUnits(source?.body, status?.blocks ?? [], draftBlockIds),
-		[source, status, draftBlockIds],
-	);
-	const contents = useMemo(() => blocksById(source?.body ? readableDoc(source.body).blocks : []), [source]);
+	const body = source?.body;
+	const units = useMemo(() => sourceUnits(body, status?.blocks ?? [], draftBlockIds), [body, status, draftBlockIds]);
+	const contents = useMemo(() => blocksById(body ? readableDoc(body).blocks : []), [body]);
+	const markers = useMemo(() => listMarkers(body?.blocks ?? []), [body]);
 	if (t.failed) {
 		return (
 			<>
-				<div role="alert" className="flex items-center justify-between gap-3 rounded-control bg-fill py-2 ps-3 pe-2">
-					<p className="m-0 text-ink-soft text-type-menu">{m.editor.translation.loadErrorTitle}</p>
-					<Button variant="secondary" size="sm" onClick={t.retry}>
-						{m.list.retry}
-					</Button>
-				</div>
+				<SourceLoadError onRetry={t.retry} />
 				{source ? (
 					<PlainSource title={String(source.fields[t.titleKey] ?? "") || m.list.untitled} body={source.body} />
 				) : null}
@@ -102,7 +113,13 @@ export function SourcePane({ translation: t }: { translation: EditorTranslation 
 		<>
 			<SourceTitleBlock source={source} status={status} t={t} />
 			{units.map((unit) => (
-				<SourceUnitBlock key={unit.id} unit={unit} content={contents.get(unit.id) ?? unit.block} t={t} />
+				<SourceUnitBlock
+					key={unit.id}
+					unit={unit}
+					content={contents.get(unit.id) ?? unit.block}
+					marker={markers.get(unit.id)}
+					t={t}
+				/>
 			))}
 		</>
 	);

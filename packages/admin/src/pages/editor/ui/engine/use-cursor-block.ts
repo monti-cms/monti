@@ -18,6 +18,9 @@ const CONTAINERS = new Set(["blockquote", "bulletList", "orderedList", "taskList
 const KEEPS_CURSOR =
 	'[data-slot="source-split-source"], [data-slot="source-split-header"], [data-slot="anchored"], [data-monti-surface="popover"]';
 
+const PRESSES = ["pointerdown", "mousedown"] as const;
+const RELEASES = ["pointerup", "pointercancel", "mouseup"] as const;
+
 /** 커서가 있는 가장 안쪽 블록. 블록을 통째로 골랐고 그것이 다른 블록을 품으면 그 안의 첫 블록이다. */
 function cursorNode({ selection }: EditorState): ProseMirrorNode | null {
 	if (selection instanceof NodeSelection) {
@@ -67,8 +70,12 @@ export function useCursorBlock(
 		};
 		// 초점을 받지 않는 곳을 누르면 `relatedTarget`이 없어, 누른 자리로 어디로 갔는지 안다. 창을 바꾼 것은 떠난 것이 아니다.
 		let pressed: EventTarget | null = null;
-		const onPress = ({ target }: PointerEvent) => {
+		// 손을 떼면 잊는다. 터치는 손을 뗀 뒤에야 `mousedown`과 초점 이동이 오므로 그때 다시 적는다.
+		const onPress = ({ target }: Event) => {
 			pressed = target;
+		};
+		const onRelease = () => {
+			pressed = null;
 		};
 		const onFocus = ({ target }: FocusEvent) => moveTo(target);
 		const onLeave = ({ relatedTarget }: FocusEvent) => {
@@ -76,13 +83,15 @@ export function useCursorBlock(
 		};
 		report();
 		editor.on("transaction", report);
-		document.addEventListener("pointerdown", onPress, true);
+		for (const type of PRESSES) window.addEventListener(type, onPress, true);
+		for (const type of RELEASES) window.addEventListener(type, onRelease, true);
 		document.addEventListener("focusin", onFocus);
 		const { dom } = editor.view;
 		dom.addEventListener("focusout", onLeave);
 		return () => {
 			editor.off("transaction", report);
-			document.removeEventListener("pointerdown", onPress, true);
+			for (const type of PRESSES) window.removeEventListener(type, onPress, true);
+			for (const type of RELEASES) window.removeEventListener(type, onRelease, true);
 			document.removeEventListener("focusin", onFocus);
 			dom.removeEventListener("focusout", onLeave);
 			onChange(null);

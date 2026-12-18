@@ -8,6 +8,7 @@ import {
 	parseSplitRatio,
 	sourceUnits,
 	translationCounts,
+	withConfirmed,
 } from "./translation-model.ts";
 
 const line = (id: string, text: string): Block => ({ id, type: "paragraph", content: [{ type: "text", text }] });
@@ -65,15 +66,16 @@ describe("원문 블록 찾기와 상태 해석", () => {
 	});
 });
 
+const statusOf = (fields: TranslationStatus["fields"], blocks: TranslationStatus["blocks"]): TranslationStatus => ({
+	id: "e-1",
+	collection: "posts",
+	locale: "en",
+	source_locale: "ko",
+	fields,
+	blocks,
+});
+
 describe("남은 일과 바로 가기", () => {
-	const statusOf = (fields: TranslationStatus["fields"], blocks: TranslationStatus["blocks"]): TranslationStatus => ({
-		id: "e-1",
-		collection: "posts",
-		locale: "en",
-		source_locale: "ko",
-		fields,
-		blocks,
-	});
 	const pending = statusOf(
 		{ summary: { status: "unseen" }, title: { status: "outdated" }, tags: { status: "outdated" } },
 		[
@@ -106,6 +108,32 @@ describe("남은 일과 바로 가기", () => {
 	it("방금 간 곳을 확인해 남은 일에서 빠져도 그 다음 자리로 이어 간다", () => {
 		const after = { kind: "block", key: "b-seen" } as const;
 		expect(nextJump(pending, "title", "unseen", after)).toEqual({ kind: "block", key: "b-unseen" });
+	});
+});
+
+describe("확인한 항목 반영", () => {
+	const held = statusOf({ title: { status: "seen" }, summary: { status: "unseen" } }, [
+		{ id: "b-1", status: "unseen" },
+		{ id: "b-2", status: "seen", link: "en-2" },
+	]);
+
+	it("겹쳐 보낸 블록 확인의 늦은 응답은 그사이 확인한 다른 블록과 필드를 되돌리지 않는다", () => {
+		const answer = statusOf({ title: { status: "unseen" }, summary: { status: "unseen" } }, [
+			{ id: "b-1", status: "seen", link: "en-1" },
+			{ id: "b-2", status: "unseen" },
+		]);
+		expect(withConfirmed(held, answer, { blocks: { "b-1": { link: "en-1" } } })).toEqual({
+			...held,
+			blocks: [{ id: "b-1", status: "seen", link: "en-1" }, held.blocks[1]],
+		});
+	});
+
+	it("필드 확인은 확인한 필드만 바꾸고, 응답에 없는 항목은 그대로 둔다", () => {
+		const answer = statusOf({ title: { status: "outdated" }, summary: { status: "seen" } }, []);
+		expect([
+			withConfirmed(held, answer, { fields: { summary: true } }),
+			withConfirmed(held, answer, { blocks: { "b-1": null } }),
+		]).toEqual([{ ...held, fields: { ...held.fields, summary: { status: "seen" } } }, held]);
 	});
 });
 
@@ -188,6 +216,9 @@ describe("원문 필드 값의 글", () => {
 			read({ type: "date" }, "날짜 아님"),
 			...blanks,
 		]).toEqual(["리뷰, 없는 글", "cover.png, 없는 파일", "gone", "날짜 아님", "—", "—", "—", "—"]);
+	});
+	it("조건부 값에 안쪽 칸이 빠져 있으면 고른 선택지만 쓴다", () => {
+		expect(read(conditional, { option: "link" })).toBe("link");
 	});
 });
 

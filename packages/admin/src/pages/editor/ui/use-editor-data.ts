@@ -102,7 +102,9 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 		return hasBody ? base : { ...base, body: undefined };
 	}, [isNew, schema, templateQuery.data, collectionKey, templateId, folderId, locale, hasBody]);
 
-	const loadedEntry = isNew ? initialNewEntry : detailQuery.isFetchedAfterMount ? detailQuery.data : undefined;
+	// 읽지 못했으면 캐시에 남은 전의 글을 쓰지 않는다. 그사이 지워진 글일 수 있다.
+	const isFresh = detailQuery.isFetchedAfterMount && !detailQuery.isError;
+	const loadedEntry = isNew ? initialNewEntry : isFresh ? detailQuery.data : undefined;
 
 	const isNotFound =
 		(isMissing && (locale === undefined || isNotFoundError(sourceQuery.error))) ||

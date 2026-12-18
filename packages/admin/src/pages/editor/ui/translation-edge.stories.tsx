@@ -1,8 +1,21 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { useState } from "react";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Block } from "../../../data/types.ts";
 import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
-import { clip, EditorHarness, findBody, line, press, putCaret, text, uploadFile } from "./story-harness.tsx";
+import { EditorPage } from "./editor-page.tsx";
+import { COVER_ID, seedFixtures, TAG_ID } from "./story-fixtures.ts";
+import {
+	clip,
+	EditorHarness,
+	EditorProviders,
+	findBody,
+	line,
+	press,
+	putCaret,
+	text,
+	uploadFile,
+} from "./story-harness.tsx";
 import {
 	addPost,
 	answerDialog,
@@ -475,5 +488,234 @@ export const UnsafeLinksArePlainText: Story = {
 		expect(
 			["스크립트", "다른 서버"].map((label) => within(block).getByText(label, { exact: false }).closest("[href]")),
 		).toEqual([null, null]);
+	},
+};
+
+// 아래는 검토에서 찾은 결함의 회귀 스토리다.
+
+const reopening = { goTo: (_: string) => {}, missed: 0 };
+/** 없는 언어를 읽은 횟수를 센다. */
+const countMissed = (client: AdminClient): AdminClient => ({
+	...client,
+	entries: {
+		...client.entries,
+		get: (input) =>
+			client.entries.get(input).catch((error: unknown) => {
+				reopening.missed += 1;
+				throw error;
+			}),
+	},
+});
+
+/** 주소의 언어만 바뀌는 편집 화면. 조회 캐시는 그대로 이어진다. */
+function Reopened() {
+	const [client] = useState(() => countMissed(seedFixtures((fixtures) => addPost(fixtures, { ko: KO, en: EN }))));
+	const [locale, setLocale] = useState("en");
+	reopening.goTo = setLocale;
+	return (
+		<EditorProviders client={client}>
+			<EditorPage
+				collection="posts"
+				id={POST_ID}
+				locale={locale}
+				autosaveDelayMs={600_000}
+				onBack={fn()}
+				onOpenEntry={(next) => setLocale(next.locale ?? "ko")}
+			/>
+		</EditorProviders>
+	);
+}
+
+export const ReopenRemovedLocale: Story = {
+	name: "회귀: 지운 언어를 다시 열면 지운 글이 되살아나지 않고 번역 시작 안내가 보인다",
+	render: () => <Reopened />,
+	play: async () => {
+		await loadedTitle("Hello");
+		await askInLocaleMenu("이 언어 지우기");
+		await answerDialog("지우기");
+		await loadedTitle("안녕");
+		const before = reopening.missed;
+		reopening.goTo("en");
+		// 다시 읽은 답이 화면에 닿은 뒤를 본다. 그 전에는 지우고 나서 남은 오류 때문에 시작 안내가 잠깐 보일 수 있다.
+		await waitFor(() => expect(reopening.missed).toBeGreaterThan(before));
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		expect([
+			screen.queryByRole("button", { name: "번역 시작하기" }) !== null,
+			screen.queryByRole("textbox", { name: "제목" }),
+			screen.queryByText("First"),
+		]).toEqual([true, null, null]);
+	},
+};
+
+const FOOTNOTES: Block[] = [
+	{ ...line("ko-1", "본문"), content: [text("본문"), { type: "footnoteRef", id: "ko-fn" }] },
+	line("ko-callout", "알림 글", "callout"),
+	line("ko-fn", "각주 글", "footnote"),
+];
+const plain = translationScene(
+	{
+		locale: "en",
+		seed: (fixtures) => addPost(fixtures, { ko: { ...KO, blocks: FOOTNOTES }, en: EN }),
+		failOn: { "translationStatus.get": "INTERNAL_ERROR" },
+	},
+	{ locale: "en", seed: (fixtures) => addPost(fixtures, { ko: { ...KO, blocks: FOOTNOTES } }) },
+);
+
+export const PlainSourceKeepsEverything: Story = {
+	name: "회귀: 번역 전이나 상태를 읽지 못한 원문에서도 맞춤 블록이 보이고 각주가 주소를 바꾸는 링크가 되지 않는다",
+	render: plain.render,
+	play: async () => {
+		const read = async () => {
+			const block = await sourceBlock("알림 글");
+			return [block.textContent, block.querySelectorAll("a").length];
+		};
+		await loadedTitle("Hello");
+		const withoutStatus = await read();
+		plain.show(1);
+		await startButton();
+		expect([withoutStatus, await read()]).toEqual(Array(2).fill(["본문1callout알림 글1. 각주 글", 0]));
+	},
+};
+
+const item = (id: string, value: string, attrs?: Block["attrs"]): Block => ({
+	id,
+	type: "listItem",
+	children: [line(`${id}-p`, value)],
+	...(attrs ? { attrs } : {}),
+});
+const listed = {
+	...KO,
+	blocks: [
+		{ id: "ul", type: "bulletList", children: [item("ul-1", "점 항목")] },
+		{ id: "ol", type: "orderedList", attrs: { start: 3 }, children: [item("ol-1", "셋째"), item("ol-2", "넷째")] },
+		{
+			id: "todo",
+			type: "checklist",
+			children: [item("todo-1", "끝낸 일", { checked: true }), item("todo-2", "남은 일", { checked: false })],
+		},
+		{ id: "file", type: "file", attrs: { url: "https://example.dev/guide.pdf", label: "안내서" } },
+		{ id: "bad-file", type: "file", attrs: { url: "javascript:alert(1)", label: "위험한 파일" } },
+		{ id: "media-file", type: "file", attrs: { mediaId: COVER_ID } },
+	],
+};
+const detached = translationScene({
+	locale: "en",
+	seed: (fixtures) => addPost(fixtures, { ko: listed, en: EN }),
+});
+
+export const ListMarkersAndFiles: Story = {
+	name: "회귀: 원문 칸의 목록 항목에 점 · 번호 · 체크 표시가 보이고, 파일은 새 창으로 열린다",
+	render: detached.render,
+	play: async () => {
+		const contents = ["점 항목", "셋째", "넷째", "끝낸 일", "남은 일"];
+		const shown = await Promise.all(contents.map(async (content) => (await sourceBlock(content)).textContent));
+		expect(shown).toEqual(["•점 항목", "3.셋째", "4.넷째", "☑끝낸 일", "☐남은 일"]);
+
+		const linkOf = async (label: string) => {
+			const link = (await sourceBlock(label)).querySelector("a[href]");
+			return link && ["href", "target", "rel"].map((name) => link.getAttribute(name));
+		};
+		const safely = ["_blank", "noopener noreferrer"];
+		expect([await linkOf("안내서"), await linkOf("위험한 파일"), await linkOf("cover-hero.png")]).toEqual([
+			["https://example.dev/guide.pdf", ...safely],
+			null,
+			["/fixture-media/picture-1.svg", ...safely],
+		]);
+	},
+};
+
+const tagged = { ...KO, fields: { ...KO.fields, tags: [TAG_ID] }, blocks: [] };
+const filled = translationScene({
+	locale: "en",
+	seed: (fixtures) =>
+		addPost(fixtures, {
+			ko: tagged,
+			en: { ...EN, fields: { title: "Hello", tags: [TAG_ID] } },
+			seen: seenOf(tagged, {}, { unseen: ["tags"] }),
+		}),
+});
+
+export const JumpToFilledTags: Story = {
+	name: "회귀: 이미 고른 값이 있는 태그로 바로 가면 값을 지우는 단추가 아니라 입력 칸에 초점이 간다",
+	render: filled.render,
+	play: async ({ canvas }) => {
+		await press("다음 확인 안 한 곳으로 이동 (1곳)");
+		await waitFor(() => expect(canvas.getByRole("combobox", { name: "태그" })).toHaveFocus());
+	},
+};
+
+const refreshing = translationScene({
+	locale: "en",
+	seed: (fixtures) => addPost(fixtures, { ko: KO, en: EN }),
+});
+
+export const ConfirmRereadsSource: Story = {
+	name: "회귀: 원문 확인이 되든 거절되든, 그사이 다른 곳에서 고친 원문을 다시 읽어 보인다",
+	render: refreshing.render,
+	play: async () => {
+		await sourceBlock("첫째 원문");
+		const rewrite = async (blocks: Block[]) => {
+			const { entries } = refreshing.elsewhere();
+			const { updated_at } = await entries.get({ id: POST_ID, locale: "ko", draft: true });
+			const expected_updated_at = updated_at.toISOString();
+			await entries.update({ id: POST_ID, locale: "ko", body: { blocks }, expected_updated_at });
+		};
+		const contents = async () =>
+			[...(await sourcePane()).querySelectorAll('[data-slot="source-block-content"]')].map(
+				(block) => block.textContent,
+			);
+
+		await rewrite([line("ko-1", "고친 원문"), line("ko-2", "둘째 원문")]);
+		await pressInBlock("첫째 원문", "번역 안 함");
+		await waitFor(async () => expect(await contents()).toEqual(["안녕", "고친 원문", "둘째 원문"]));
+
+		await rewrite([line("ko-1", "또 고친 원문")]);
+		await pressInBlock("둘째 원문", "번역 안 함");
+		await waitFor(async () => expect(await contents()).toEqual(["안녕", "또 고친 원문"]));
+	},
+};
+
+const sideRecovering = translationScene({
+	side: true,
+	locale: "en",
+	seed: (fixtures) =>
+		addPost(fixtures, {
+			collection: "tags",
+			ko: { slug: "design", fields: { name: "디자인" } },
+			en: { slug: "design", fields: { name: "Design" } },
+		}),
+	failOn: () => ({ "translationStatus.get": failOnce(() => true) }),
+});
+
+export const SidePanelRetrySource: Story = {
+	name: "회귀: 상세 패널에서 원문이나 상태를 읽지 못하면 알리고, 다시 시도하면 원문 값이 보인다",
+	render: sideRecovering.render,
+	play: async ({ canvas }) => {
+		const alert = await canvas.findByRole("alert");
+		expect(alert).toHaveTextContent("원문을 불러오지 못했어요");
+		await userEvent.click(within(alert).getByRole("button", { name: "다시 시도" }));
+		expect(await canvas.findByRole("button", { name: "이름 확인" })).toBeVisible();
+		expect(canvas.queryByRole("alert")).toBeNull();
+	},
+};
+
+const pressing = translationScene({
+	locale: "en",
+	seed: (fixtures) => addPost(fixtures, { ko: KO, en: EN }),
+});
+
+export const ReleasedPressIsForgotten: Story = {
+	name: "회귀: 원문 글을 눌렀다 뗀 뒤 본문이 초점을 잃으면, 앞서 누른 자리를 기억하지 않고 연결을 끈다",
+	render: pressing.render,
+	play: async ({ canvasElement }) => {
+		await loadedTitle("Hello");
+		const body = await findBody(canvasElement);
+		const link = async () => within(await sourceBlock("첫째 원문")).getByRole("button", { name: /^연결/ });
+		await putCaret(body.querySelector("p"));
+		await userEvent.click(await within(await sourceBlock("첫째 원문")).findByText("첫째 원문"));
+		const afterPress = (await link()).getAttribute("aria-label");
+		await putCaret(body.querySelector("p"));
+		body.blur();
+		await waitFor(async () => expect([afterPress, (await link()).matches(":disabled")]).toEqual(["연결: First", true]));
 	},
 };

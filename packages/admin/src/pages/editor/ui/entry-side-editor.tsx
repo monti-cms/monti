@@ -12,6 +12,7 @@ import type { LeaveGuard } from "./leave-guard.ts";
 import { EditorLocaleMenu } from "./locale-switcher.tsx";
 import { type EditorToast, useEditorToast } from "./notice-text.ts";
 import { EntryMetadataForm } from "./settings-panel.tsx";
+import { SourceLoadError } from "./source-content.tsx";
 import { TranslationDialogs } from "./translation-dialogs.tsx";
 import { TranslationJumps } from "./translation-frame.tsx";
 import { UntranslatedSidePanel } from "./untranslated-entry.tsx";
@@ -207,6 +208,7 @@ function SideEditor({
 								<TranslationJumps translation={translation} />
 							</div>
 						) : null}
+						{translation.failed && !isPublishedView ? <SourceLoadError onRetry={translation.retry} /> : null}
 						<EntryMetadataForm
 							collection={data.collection}
 							slug={formSource.slug}

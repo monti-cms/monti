@@ -98,6 +98,8 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		if (attached) handlers.current.openSettings();
 	};
 	const invalidate = () => void queryClient.invalidateQueries({ queryKey: entryQueries.all });
+	const forgetLocale = (id: string, locale: string) =>
+		queryClient.removeQueries({ queryKey: entryQueries.detail(client, id, locale).queryKey, exact: true });
 	const clearTimer = () => {
 		if (timer !== null) clearTimeout(timer);
 		timer = null;
@@ -208,6 +210,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		notify,
 		openSettings,
 		invalidate,
+		forgetLocale,
 		enqueue,
 		ensureSaved,
 		sendSave,
