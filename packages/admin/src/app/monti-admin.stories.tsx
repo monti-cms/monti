@@ -148,6 +148,35 @@ export const RegressionBackToCollectionKeepsFolder: Story = {
 	},
 };
 
+export const RegressionSwitchCollectionStartsFresh: Story = {
+	name: "회귀: 폴더와 검색어, 2쪽이 걸린 글 목록에서 사이드바로 다른 컬렉션에 가면 맨 위 폴더의 1쪽을 빈 검색창으로 연다",
+	args: {
+		hash: "#/c/posts?folder=00000002-0000-4000-8000-000000000007&q=post&page=2",
+		scenario: "extreme",
+		// 없는 폴더를 화면이 바로잡기 전에, 사이드바가 연 주소를 먼저 본다.
+		delay: 200,
+	},
+	play: async ({ canvas, canvasElement, args, userEvent }) => {
+		const search = () => canvas.getByPlaceholderText<HTMLInputElement>("검색");
+		await canvas.findByText(/^2 \/ \d+$/, undefined, { timeout: 5000 });
+		// 폴더와 검색어가 함께 걸렸을 때만 나오는 안내다.
+		await canvas.findByText(/전체에서 검색/);
+		await waitFor(() => {
+			if (search().value !== "post" || window.location.hash !== args.hash) throw new Error("조건이 다 걸리지 않았다");
+		});
+
+		const sidebar = canvasElement.querySelector<HTMLElement>('[data-slot="sidebar-content"]');
+		if (!sidebar) throw new Error("사이드바가 없다");
+		await userEvent.click(within(sidebar).getByRole("button", { name: /^태그/ }));
+		await waitFor(() => {
+			if (!window.location.hash.startsWith("#/c/tags")) throw new Error("아직 옮기지 않았다");
+		});
+		expect(window.location.hash).toBe("#/c/tags");
+		await waitFor(() => expect(canvas.getByRole("heading", { name: /^태그.*250/ })).toBeVisible(), { timeout: 5000 });
+		expect([search().value, canvas.getByText(/^\d+ \/ \d+$/).textContent]).toEqual(["", "1 / 10"]);
+	},
+};
+
 export const RegressionNewEntryLeaveAsksOnce: Story = {
 	name: "회귀: 새 글의 첫 저장은 주소를 막지 않고, 고친 채 사이드바로 나가면 편집기 창 하나로 한 번만 묻는다",
 	args: { hash: "#/c/posts/new" },

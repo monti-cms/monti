@@ -27,18 +27,18 @@ const meta: Meta<typeof EditorHarness> = {
 export default meta;
 type Story = StoryObj<typeof EditorHarness>;
 
-/** 40%를 알린 뒤 `finish`를 부를 때까지 기다리는 전송기. */
+/** 40%를 알린 뒤 `finish`를 부를 때까지 기다리는 전송기. 취소 신호를 받아도 스스로 멈추지 않는다. */
 function heldTransport() {
-	let settle: ((failed: boolean) => void) | undefined;
+	const held: ((failed: boolean) => void)[] = [];
 	const transport: UploadTransport = (_ticket, _file, onProgress) =>
 		new Promise((resolve, reject) => {
 			onProgress?.(40);
-			settle = (failed) => (failed ? reject(new Error("연결이 끊겼다")) : resolve());
+			held.push((failed) => (failed ? reject(new Error("연결이 끊겼다")) : resolve()));
 		});
 	return {
 		transport,
-		/** 지금 보내는 파일을 끝낸다. */
-		finish: ({ failed = false } = {}) => settle?.(failed),
+		/** 지금 보내는 파일을 끝낸다. `at`을 주면 그 차례(0부터)에 보낸 파일을 끝낸다. */
+		finish: ({ failed = false, at = -1 } = {}) => held.at(at)?.(failed),
 	};
 }
 
@@ -247,27 +247,65 @@ export const JoinAcrossUpload: Story = {
 const hung = heldTransport();
 const stopping = bodyScene([paragraph("p-1", "첫 문단")], [], { uploadTransport: hung.transport });
 
-export const StopUploads: Story = {
-	name: "회귀: 멈춘 올리기를 취소하면 다음 파일이 올라가고, 올리지 못한 파일은 본문에서 뺄 수 있다",
+export const CancelUpload: Story = {
+	name: "ADM-BLK-35 본문에 올리는 파일을 전송 중에 취소하면 글과 미디어에 남지 않는다",
 	render: stopping.render,
 	play: async ({ canvasElement }) => {
 		const body = await findBody(canvasElement);
 		await putCaret(body.querySelector("p"));
 		pasteFile(body, "stuck.png", "image/png");
 		pasteFile(body, "spec.pdf", "application/pdf");
+		const bar = await within(body).findByRole("progressbar", { name: "올리는 중" });
 		await waitFor(() => {
-			if (within(body).queryAllByRole("button", { name: "올리기 취소" }).length !== 2) throw new Error("카드가 없다");
+			if (bar.ariaValueNow !== "40") throw new Error("이미지를 아직 보내지 않는다");
+			if (!within(body).queryByText("올리는 중 0%")) throw new Error("다음 파일이 차례를 기다리지 않는다");
 		});
-		await within(body).findByRole("progressbar", { name: "올리는 중" });
-		await userEvent.click(within(body).getAllByRole("button", { name: "올리기 취소" })[0] as HTMLElement);
+		const card = bar.closest<HTMLElement>(".ma-upload");
+		if (!card) throw new Error("올리는 이미지의 카드가 없다");
+		await userEvent.click(within(card).getByRole("button", { name: "올리기 취소" }));
+		await waitFor(() => {
+			// ADM-BLK-35.1
+			expect([body.contains(card), within(body).queryByRole("progressbar", { name: "올리는 중" })]).toEqual([
+				false,
+				null,
+			]);
+		});
+		// 취소한 이미지의 전송이 끝나지 않아도 다음 파일이 나간다.
 		await within(body).findByText("올리는 중 40%");
-		const stuck = body.querySelector('[role="progressbar"]');
-		hung.finish({ failed: true });
+		// 멈추지 못한 전송이 뒤늦게 성공해도 등록하지 않는지 본다.
+		hung.finish({ at: 0 });
+		hung.finish();
+		await waitFor(() => {
+			if (!body.querySelector("[data-monti-file]")) throw new Error("기다리던 파일이 아직 올라가지 않았다");
+		});
+		const blocks = await saveBody(canvasElement, stopping);
+		// ADM-BLK-35.2
+		expect(stopping.calls<{ filename: string }>("media.create").map((input) => input.filename)).toEqual(["spec.pdf"]);
+		// ADM-BLK-35.3
+		expect([blocks.map((block) => block.type), typeof blockOf(blocks, "file")?.attrs?.mediaId]).toEqual([
+			["paragraph", "file", "paragraph"],
+			"string",
+		]);
+	},
+};
+
+const broken = heldTransport();
+const removing = bodyScene([paragraph("p-1", "첫 문단")], [], { uploadTransport: broken.transport });
+
+export const RemoveFailedUpload: Story = {
+	name: "회귀: 올리지 못한 파일은 본문에서 뺄 수 있다",
+	render: removing.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await putCaret(body.querySelector("p"));
+		pasteFile(body, "spec.pdf", "application/pdf");
+		await within(body).findByText("올리는 중 40%");
+		broken.finish({ failed: true });
 		await press("올리지 못한 파일 빼기");
 		await waitFor(() => {
-			expect([stuck, body.querySelector(".ma-upload"), document.activeElement]).toEqual([null, null, body]);
+			expect([body.querySelector(".ma-upload"), document.activeElement]).toEqual([null, body]);
 		});
-		expect([stopping.calls("media.create"), isSaved(canvasElement)]).toEqual([[], true]);
+		expect([removing.calls("media.create"), isSaved(canvasElement)]).toEqual([[], true]);
 	},
 };
 

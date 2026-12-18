@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { expect, fireEvent, fn, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, mocked, spyOn, userEvent, waitFor, within } from "storybook/test";
 import type { Entry, Folder, PublicationState, Schema, Template } from "../../../data/types.ts";
 import { shortDoc } from "../../../fixtures/docs.ts";
 import { keyboardFocus, OUTLINED } from "../../../fixtures/keyboard-focus.ts";
@@ -1247,8 +1247,8 @@ export const DoubleSubmitGuard: Story = {
 	},
 };
 
-export const ResetOnScopeAndCollectionChange: Story = {
-	name: "ADM-LST-20 조회 조건이나 컬렉션이 바뀌면 선택과 페이지를 초기화한다",
+export const ResetOnScopeChange: Story = {
+	name: "ADM-LST-20 목록에서 보는 범위를 바꾸면 전에 골라 둔 글과 쪽 위치가 남지 않는다",
 	render: () => {
 		localStorage.clear();
 		const client = createStoryClient(() => ({
@@ -1265,42 +1265,113 @@ export const ResetOnScopeAndCollectionChange: Story = {
 				makeEntry("p-guide", "안내 안 글", { folderId: "f-guide", locales: { ko: "published", en: "published" } }),
 			],
 		}));
-		return <ListStoryHarness client={client} allowSwitchCollection />;
+		return <ListStoryHarness client={client} />;
 	},
 	play: async ({ canvas }) => {
-		await canvas.findByRole("link", { name: "글 1" });
-		await userEvent.click(canvas.getByRole("checkbox", { name: "글 1 고르기" }));
+		const select = async (title: string) => {
+			await userEvent.click(await canvas.findByRole("checkbox", { name: `${title} 고르기` }));
+			await canvas.findByText("1개 선택");
+		};
+		/** 남은 선택: 골라진 체크박스 수와 일괄 작업 바. */
+		const leftSelection = () => [
+			canvas.queryAllByRole("checkbox", { checked: true }).length,
+			canvas.queryByRole("toolbar", { name: "일괄 작업" }),
+		];
+		const goToSecondPage = async () => {
+			await userEvent.click(await canvas.findByRole("button", { name: "다음 쪽" }));
+			await canvas.findByRole("link", { name: "글 30" });
+			await canvas.findByText("2 / 2");
+		};
+
+		await select("글 1");
 		await userEvent.click(canvas.getByRole("link", { name: "안내" }));
 		await canvas.findByRole("link", { name: "안내 안 글" });
 		// ADM-LST-20.1
-		expect(canvas.queryByText("1개 선택")).toBeNull();
+		expect(leftSelection()).toEqual([0, null]);
 
 		await userEvent.click(canvas.getByRole("button", { name: "글" }));
-		await canvas.findByText("1 / 2");
-		await userEvent.click(canvas.getByRole("button", { name: "다음 쪽" }));
-		await canvas.findByText("2 / 2");
-		await userEvent.click(canvas.getByRole("checkbox", { name: "글 26 고르기" }));
+		await select("글 1");
+		await goToSecondPage();
+		// ADM-LST-20.1
+		expect(leftSelection()).toEqual([0, null]);
+
+		await select("글 27");
 		await userEvent.click(canvas.getByRole("button", { name: "콘텐츠 언어" }));
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: /EN/ }));
-		// ADM-LST-20.1
-		expect(canvas.queryByText("1개 선택")).toBeNull();
-		// ADM-LST-20.2
-		expect(await canvas.findByText("1 / 2")).toBeVisible();
-
-		await userEvent.click(canvas.getByRole("checkbox", { name: "글 1 고르기" }));
-		await userEvent.type(await canvas.findByPlaceholderText("검색"), "글 2{Enter}");
+		// 쪽 번호는 새 목록이 다 온 뒤에 다시 나온다.
 		await waitFor(() => {
-			// ADM-LST-20.1
-			expect(canvas.queryByText("1개 선택")).toBeNull();
+			if (!canvas.getByRole("button", { name: "콘텐츠 언어" }).textContent?.includes("English"))
+				throw new Error("아직 언어가 바뀌지 않았다");
+			canvas.getByRole("button", { name: "다음 쪽" });
 		});
+		// ADM-LST-20.1
+		expect(leftSelection()).toEqual([0, null]);
 		// ADM-LST-20.2
-		expect(await canvas.findByRole("link", { name: "글 2" })).toBeVisible();
+		expect(canvas.getByText(/^\d+ \/ \d+$/)).toHaveTextContent("1 / 2");
 
+		await goToSecondPage();
+		await select("글 27");
+		// 폴더 안의 글까지 31편이 맞아 검색한 뒤에도 두 쪽이다.
+		await userEvent.type(canvas.getByPlaceholderText("검색"), "글{Enter}");
+		await waitFor(() => {
+			if (!canvas.getByRole("heading", { level: 1 }).textContent?.includes("31편"))
+				throw new Error("아직 검색되지 않았다");
+		});
+		// ADM-LST-20.1
+		expect(leftSelection()).toEqual([0, null]);
+		// ADM-LST-20.2
+		expect(canvas.getByText(/^\d+ \/ \d+$/)).toHaveTextContent("1 / 2");
+	},
+};
+
+let switchClient: MemoryClient | null = null;
+
+export const ResetOnCollectionSwitch: Story = {
+	name: "ADM-LST-30 다른 컬렉션으로 옮기면 이전 컬렉션의 필터·정렬·선택이 따라오지 않는다",
+	render: () => {
+		localStorage.clear();
+		switchClient = createStoryClient(() => ({
+			entries: [
+				...makeTagAndSeries(),
+				makeEntry("p-a", "발행한 글", { hoursAgo: 1 }),
+				makeEntry("p-b", "쓰던 글", { locales: { ko: "draft" }, hoursAgo: 2 }),
+			],
+		}));
+		spyOn(switchClient.entries, "list");
+		return <ListStoryHarness client={switchClient} allowSwitchCollection />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const { entries } = switchClient as MemoryClient;
+		const inputs = () => mocked(entries.list).mock.calls.flatMap(([input]) => input ?? []);
+		await canvas.findByRole("link", { name: "쓰던 글" });
+		await userEvent.click(canvas.getByRole("button", { name: "상태" }));
+		await userEvent.click(await within(document.body).findByRole("checkbox", { name: "발행됨" }));
+		await userEvent.keyboard("{Escape}");
+		await canvas.findByRole("button", { name: "상태 필터 지우기" });
+		await userEvent.click(canvas.getByRole("button", { name: "제목" }));
+		await waitFor(() => {
+			const last = inputs().at(-1);
+			if (last?.collection !== "posts" || last.sort !== "title" || last.publication?.[0] !== "published")
+				throw new Error("필터와 정렬이 아직 조회에 걸리지 않았다");
+			if (canvas.queryByRole("link", { name: "쓰던 글" })) throw new Error("아직 걸러지지 않았다");
+		});
+		await userEvent.click(canvas.getByRole("checkbox", { name: "발행한 글 고르기" }));
+		await canvas.findByRole("toolbar", { name: "일괄 작업" });
+
+		// 글 목록도 태그 열의 이름을 보이려고 `tags`를 조회하므로, 옮긴 뒤의 조회만 본다.
+		const before = inputs().length;
 		await userEvent.click(canvas.getByRole("button", { name: "컬렉션:태그" }));
-		// ADM-LST-20.3
-		expect(await canvas.findByRole("link", { name: "디자인" })).toBeVisible();
-		// ADM-LST-20.3
-		expect(canvas.queryByText("1개 선택")).toBeNull();
+		await canvas.findByRole("link", { name: "디자인" });
+		const asked = inputs()
+			.slice(before)
+			.filter((input) => input.collection === "tags")
+			.map(({ publication, sort, order }) => ({ publication, sort, order }));
+		// ADM-LST-30.1
+		expect(asked).toEqual([{ publication: undefined, sort: "created_at", order: "desc" }]);
+		// ADM-LST-30.2
+		expect(canvasElement.querySelector('[data-slot="data-table-active-filters"]')).toBeNull();
+		// ADM-LST-30.3
+		expect(canvas.queryByRole("toolbar", { name: "일괄 작업" })).toBeNull();
 	},
 };
 

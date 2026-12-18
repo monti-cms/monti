@@ -140,6 +140,11 @@ describe("pages/editor 순수 모델", () => {
 					],
 				},
 				{
+					id: "p-link",
+					type: "paragraph",
+					content: [{ type: "text", text: "사이트 글", marks: [{ type: "link", entryId: "e-1" }] }],
+				},
+				{
 					id: "chk-1",
 					type: "checklist",
 					children: [
@@ -164,9 +169,11 @@ describe("pages/editor 순수 모델", () => {
 		};
 		const roundTripped = tiptapToDoc(docToTiptap(source));
 		// ADM-EDT-32.1
-		expect(roundTripped.blocks.slice(1)).toEqual(source.blocks.slice(1));
+		expect(roundTripped.blocks.slice(2)).toEqual(source.blocks.slice(2));
 		// ADM-EDT-32.2
 		expect(roundTripped.blocks[0]).toEqual(source.blocks[0]);
+		// ADM-EDT-32.3
+		expect(roundTripped.blocks[1]).toEqual(source.blocks[1]);
 	});
 
 	it("ADM-EDT-33 발행 전 검증이 슬러그, 필수 필드, 조건부 필수 하위 필드의 누락을 찾아낸다", () => {

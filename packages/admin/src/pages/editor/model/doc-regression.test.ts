@@ -119,12 +119,12 @@ describe("본문 변환 회귀", () => {
 		expect(savedMarks({ type: "link", attrs: { href: " https://x.dev/a\tb" } })).toBeUndefined();
 	});
 
-	it("주소가 없는 링크(사이트가 다시 정의한 링크)는 속성 그대로 저장하고, 위험한 주소의 링크는 지금처럼 뺀다", () => {
+	it("주소도 `entryId`도 없는 링크는 그대로 저장하고, 위험한 주소의 링크는 `entryId`가 있어도 뺀다", () => {
 		const linked = (id: string, mark: Record<string, unknown>): Block =>
 			({ id, type: "paragraph", content: [{ type: "text", text: "글", marks: [mark] }] }) as Block;
-		const kept = [linked("p-1", { type: "link", entryId: "e-1" }), linked("p-2", { type: "link" })];
-		const unsafe = linked("p-3", { type: "link", href: "javascript:x", entryId: "e-1" });
-		expect(tiptapToDoc(docToTiptap({ blocks: [...kept, unsafe] })).blocks).toEqual([...kept, paragraph("p-3", "글")]);
+		const bare = linked("p-1", { type: "link" });
+		const unsafe = linked("p-2", { type: "link", href: "javascript:x", entryId: "e-1" });
+		expect(tiptapToDoc(docToTiptap({ blocks: [bare, unsafe] })).blocks).toEqual([bare, paragraph("p-2", "글")]);
 	});
 
 	it("글 블록의 정렬은 편집기 속성으로 열고, 쓸 수 없는 정렬 값은 지우지 않고 그대로 저장한다", () => {
