@@ -23,7 +23,7 @@
 >   - `table`: `attrs: { header?: boolean, colWidths?: number[], rows: Inline[][][] }`. `/표` 삽입 시 기본 **2행 2열, `header: true`**로 만들고 첫 셀에 커서를 둔다. 사용자가 머리글 행을 끌 때만 `header`를 생략하고, 이미 저장된 `header: false`는 보존한다. 열 폭을 조절하면 합이 100인 양수 비율 배열 `colWidths`를 저장한다. 셀 안 `Enter`는 줄바꿈(`hardBreak`)이며, 행이나 열이 1개만 남으면 `행 지우기`·`열 지우기`를 표시하지 않는다. 비정상 표(`rows: []`, 비배열 행·셀, 불균일 열 수)는 `montiRawBlock`으로 원형을 보존한다.
 >   - `footnote` · `footnoteRef`: 서식 막대 `각주` 버튼 또는 슬래시 `/각주`로 넣는다. 삽입 시 하단 각주 입력칸으로 포커스가 이동한다. 번호는 본문·인용·목록·표 셀(`codeBlock`·`footnote` 본문·미등록 블록 제외)의 첫 참조 순서대로 `1`부터 매기며, 하단 각주 영역은 이 번호순으로 표시한다. 각주 안 `Enter`는 줄바꿈(`hardBreak`)이다. 하단 `지우기` 버튼 또는 본문에서 해당 각주의 마지막 참조를 지우면 같은 단일 트랜잭션에서 하단 각주와 모든 참조를 함께 제거해 상단바 `되돌리기` 1회로 복구한다.
 > - **공용 미디어 피커 (`MediaPickerDialog`)**:
->   - `Dialog size="lg"`를 사용하며 제목 줄에 폴더 브레드크럼(`HeaderCrumbButton`)·검색창·`올리기`·닫기(`×`), 본문에 `FolderShelf`·`TileGrid`·중앙 `EmptyState`, 푸터에 `Pager`·`취소`·`선택`을 둔다.
+>   - `Dialog size="lg"`를 사용하며 제목 줄에 폴더 브레드크럼(`HeaderCrumbButton`)·검색창·`올리기`·닫기(`×`), 본문에 공용 `FolderShelf`(이름순 · 많으면 앞 7개 + 모두 보기/접기)·`TileGrid`·중앙 `EmptyState`, 푸터에 슬림 `Pager`(`size="sm"`)·`취소`·`선택`을 둔다.
 >   - `image` 블록에서는 이미지 전용 모드(`kind: "image"`, 비이미지 업로드 거절), `file` 블록과 스키마 `media` 필드에서는 전체 미디어 및 종류 필터를 제공한다.
 >   - 피커 안에서 올린 파일은 현재 폴더에 등록하고 자동 선택한다.
 > - **보안 · 경계 계약**:

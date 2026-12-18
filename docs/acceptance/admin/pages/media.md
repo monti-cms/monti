@@ -10,7 +10,7 @@
 
 > **공통 계약**:
 > - **core `media` 계약 일치**: `media.list`는 `folder_id` · `search` · `kind` · `sort` · `order` · `limit` · `offset`을 지원하며 `uses`를 돌려주지 않는다(`쓰임` 필터와 `alt` 필드는 core 미지원이므로 두지 않는다).
-> - **폴더 조회 규칙**: 미디어 폴더는 `folders.list({ scope: "media" })`에서 읽고, 1쪽의 파일 목록 위에 현재 폴더의 직속 하위 폴더만 표시한다(2쪽 이상·검색·종류 필터 활성 시 폴더 선반 숨김). 검색어가 없으면 루트에서는 `folder_id: null`, 폴더 안에서는 `folder_id: currentFolderId`를 넘기고, 검색어가 있을 때만 `folder_id`를 생략해 전체 미디어에서 찾는다.
+> - **폴더 조회 규칙**: 미디어 폴더는 `folders.list({ scope: "media" })`에서 읽고, 1쪽의 파일 목록 위에 현재 폴더의 직속 하위 폴더를 이름순(`localeCompare`, 숫자 자연 정렬)으로 표시한다(2쪽 이상·검색·종류 필터 활성 시 폴더 선반과 토글 숨김). 직속 하위 폴더가 많으면 앞의 일부(목록 표 5개, 그리드 7개; 1개만 남을 때는 숨기지 않음)만 보이고 `폴더 N개 모두 보기`/`접기` 토글로 펼치고 접는다(새로 만들거나 이름을 바꾼 폴더는 유지). 빈 하위 폴더에서도 `상위 폴더로` 행/타일을 유지한 채 빈 안내를 표시한다. 검색어가 없으면 루트에서는 `folder_id: null`, 폴더 안에서는 `folder_id: currentFolderId`를 넘기고, 검색어가 있을 때만 `folder_id`를 생략해 전체 미디어에서 찾는다.
 > - **업로드 3단계**: 파일 올리기와 `파일 교체`는 `media.startUpload({ mime_type, size })` → 반환된 `url`·`headers`로 전송 → `media.create({ key, folder_id, filename, width, height })`(또는 교체 시 `media.update({ id, key, filename, width, height })`) 순서를 따른다. 이미지 파일은 브라우저에서 자연 크기(`width`·`height`)를 읽어 함께 넘기고, 이미지가 아니면 생략(`null`)한다.
 > - **쓰는 곳 (`uses`) 규칙**: 파일을 선택해 상세 패널을 열 때 `media.get({ id })`를 호출한다. `uses`는 `{ source_kind: "entry" | "template", source_id, field_path }` 목록이므로 `(source_kind, source_id)` 단위로 중복을 합쳐 고유 개수를 세며, `source_kind === "entry"` 항목은 `entries.get({ id: source_id, draft: true })`로 제목과 컬렉션을 조회해 표시하고 클릭 시 `onOpenEntry({ collection, id, locale: entry.source_locale })`를 호출한다. `source_kind === "template"` 항목은 읽기 전용 템플릿 라벨로 표시한다.
 > - **휴지통 확인 기준**: `media.get` 결과 `uses.length > 0`인 사용 중 파일과 폴더를 휴지통으로 옮길 때 확인 대화창을 띄우고, 쓰는 곳이 없는 파일은 확인 없이 즉시 옮긴다. 이동 성공 후 `되돌리기` 토스트로 `trash.restore`를 실행할 수 있다. 일괄 휴지통 이동은 각 파일마다 단건 `trash.move({ id })`를 호출한다.
@@ -218,6 +218,28 @@
   - `ADM-MED-16.1` `미사용 파일`은 확인 대화창 없이 즉시 `trash.move({ id })`로 목록에서 사라진다
   - `ADM-MED-16.2` 토스트의 `되돌리기` 클릭 시 `trash.restore({ id })`가 호출되어 `미사용 파일`이 목록에 복원된다
   - `ADM-MED-16.3` `사용 중 파일`은 확인 대화창이 먼저 열리고 승인해야 `trash.move({ id })`로 목록에서 사라지며 상세 패널이 닫힌다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-MED-35</code></strong> <code>[story]</code> 빈 미디어 폴더에서도 상위 폴더로 돌아갈 수 있고 파일이 없다고 알려 준다</summary>
+
+- **전제**: 미디어 루트에 하위 폴더와 파일이 모두 없는 빈 폴더 `빈 폴더`가 있다
+- **행동**: `그리드` 보기와 `목록` 보기에서 각각 `빈 폴더` 안 화면을 확인하고 `상위 폴더로`를 클릭해 루트로 돌아간다
+- **결과**:
+  - `ADM-MED-35.1` `그리드`·`목록` 보기 모두에서 `상위 폴더로` 항목과 `아직 파일이 없어요` 안내가 함께 표시된다
+  - `ADM-MED-35.2` `상위 폴더로` 클릭 시 미디어 루트로 돌아간다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-MED-36</code></strong> <code>[story]</code> 미디어 폴더가 많으면 앞의 몇 개만 보이고 모두 보기와 접기로 펼치고 접는다</summary>
+
+- **전제**: 미디어 루트에 직속 하위 폴더 10개(`폴더 1`~`폴더 10`)와 파일이 있다
+- **행동**: `그리드` 보기에서 보이는 폴더 수와 모두 보기·접기를 확인한 뒤, `목록` 보기로 전환해 보이는 폴더 수와 모두 보기·접기를 확인한다
+- **결과**:
+  - `ADM-MED-36.1` `그리드` 보기에서는 이름순 앞 7개 폴더와 `폴더 10개 모두 보기` 토글이 표시되고, 토글을 누르면 10개가 모두 보이며 `접기`를 누르면 다시 7개로 줄어든다
+  - `ADM-MED-36.2` `목록` 보기에서는 이름순 앞 5개 폴더와 `폴더 10개 모두 보기` 토글이 표시되고, 토글을 누르면 10개가 모두 보이며 `접기`를 누르면 다시 5개로 줄어든다
 
 </details>
 
