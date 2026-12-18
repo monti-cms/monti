@@ -183,8 +183,8 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		const waiting = { reason: reason as SaveReason, promise: Promise.resolve<Entry | null>(null) };
 		waiting.promise = enqueue("save", async () => {
 			waitingSave = null;
-			// 사용자가 누르지 않은 자동 저장은 떠난 세션에서 보내지 않는다.
-			if (waiting.reason === "auto" && !attached) return null;
+			// 사용자가 누르지 않은 자동 저장은 떠났거나 버린 세션에서 보내지 않는다.
+			if (waiting.reason === "auto" && (!attached || discarded)) return null;
 			const step = saveStep(state, waiting.reason);
 			return step === "send" ? sendSave() : step === "clean" ? state.entry : null;
 		});
@@ -210,6 +210,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		ensureSaved,
 		sendSave,
 		clearTimer,
+		schedule,
 		discard,
 	};
 

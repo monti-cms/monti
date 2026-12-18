@@ -3,11 +3,12 @@ import { expect, fireEvent, screen, waitFor, within } from "storybook/test";
 import type { Scenario } from "../fixtures/scenarios.ts";
 import { MontiAdmin } from "./monti-admin.tsx";
 
-function AdminAt({ hash, scenario }: { hash: string; scenario?: Scenario }) {
+function AdminAt({ hash, scenario, delay }: { hash: string; scenario?: Scenario; delay?: number }) {
 	localStorage.clear();
-	if (scenario) {
+	if (scenario || delay) {
 		const search = new URLSearchParams(window.location.search);
-		search.set("scenario", scenario);
+		if (scenario) search.set("scenario", scenario);
+		if (delay) search.set("delay", String(delay));
 		window.history.replaceState(null, "", `?${search}`);
 	}
 	window.location.hash = hash;
@@ -169,6 +170,33 @@ export const RegressionNewEntryLeaveAsksOnce: Story = {
 		await new Promise((resolve) => setTimeout(resolve, 1500));
 		window.location.hash = entryHash;
 		await waitFor(async () => expect((await title()).value).toBe("회귀 새 글"), { timeout: 5000 });
+	},
+};
+
+export const RegressionTypingDuringDuplicateAsks: Story = {
+	name: "회귀: 글을 복제하는 동안 친 글이 있으면 복제본으로 가기 전에 묻고, 취소하면 원래 글에 남아 자동 저장된다",
+	args: { hash: "#/c/posts", delay: 400 },
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(await canvas.findByRole("link", { name: "초안과 발행본" }, { timeout: 5000 }));
+		const title = await canvas.findByRole<HTMLTextAreaElement>("textbox", { name: "제목" }, { timeout: 5000 });
+		const entryHash = window.location.hash;
+		const duplicate = async () => {
+			await userEvent.click(canvas.getByRole("button", { name: "발행 및 글 작업" }));
+			await userEvent.click(await screen.findByRole("menuitem", { name: "글 복제" }));
+		};
+		await duplicate();
+		await userEvent.type(title, " 더");
+		await canvas.findByText("글을 복제했어요", undefined, { timeout: 3000 });
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeNull());
+		await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "취소" }));
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		expect([window.location.hash, title.isConnected, title.value]).toEqual([entryHash, true, "초안과 발행본 더"]);
+		await canvas.findByText("저장됨", undefined, { timeout: 5000 });
+
+		// 고친 것이 없으면 묻지 않고 복제본으로 간다.
+		await duplicate();
+		await waitFor(() => expect(window.location.hash).not.toBe(entryHash), { timeout: 3000 });
+		expect(screen.queryByRole("alertdialog")).toBeNull();
 	},
 };
 

@@ -161,7 +161,6 @@ export function useEditorController({
 		onRequestRevert: () => setRevertConfirmOpen(true),
 		onDuplicate: async () => {
 			const copy = await session?.duplicate();
-			// 복제한 세션은 버려졌으므로 복제본으로 가는 이동을 막지 않는다.
 			if (!copy) return;
 			onOpenEntry({ id: copy.id, locale: copy.locale });
 		},

@@ -274,4 +274,53 @@ describe("세션의 수명과 자동 저장", () => {
 			publishes: 1,
 		});
 	});
+
+	it("회귀: 복제하는 동안 고친 글은 복제가 끝난 뒤에도 잃을 것으로 남고 자동 저장된다. 고친 것이 없으면 묻지 않는다", async () => {
+		const untouched = scene();
+		const copied = untouched.session.duplicate();
+		await untouched.answer("duplicate", { value: entry("가", AT, { id: "e-2" }) });
+
+		const typed = scene();
+		const copy = typed.session.duplicate();
+		await settle();
+		retitle(typed.session, "나");
+		await typed.answer("duplicate", { value: entry("가", AT, { id: "e-2" }) });
+		const afterCopy = typed.session.losesWork();
+		await vi.advanceTimersByTimeAsync(100);
+		expect({
+			copies: [(await copied)?.id, (await copy)?.id],
+			asks: [untouched.session.losesWork(), afterCopy],
+			saved: typed.sent("update").map((call) => (call.input.fields as Record<string, unknown>).title),
+		}).toEqual({ copies: ["e-2", "e-2"], asks: [false, true], saved: ["나"] });
+	});
+
+	it("회귀: 거절된 저장이 나가 있는 동안 고쳤으면 충돌 창을 닫은 뒤 자동 저장이 한 번 나가고, 고치지 않았으면 다시 보내지 않는다", async () => {
+		const sends: number[] = [];
+		for (const typing of [false, true]) {
+			const { session, sent, answer } = scene();
+			retitle(session, "나");
+			void session.save();
+			await settle();
+			if (typing) retitle(session, "다");
+			await vi.advanceTimersByTimeAsync(100);
+			await answer("update", { error: conflict() });
+			await answer("get", { value: entry("다른 곳", AT + 5_000) });
+			await vi.advanceTimersByTimeAsync(500);
+			session.closeConflict();
+			await vi.advanceTimersByTimeAsync(500);
+			sends.push(sent("update").length);
+		}
+		expect(sends).toEqual([1, 2]);
+	});
+
+	it("회귀: 휴지통으로 보내는 동안 줄에 선 자동 저장은 글이 휴지통으로 간 뒤 나가지 않는다", async () => {
+		const { session, sent, answer } = scene();
+		void session.trash();
+		await settle();
+		retitle(session, "나");
+		await vi.advanceTimersByTimeAsync(100);
+		await answer("trash", { value: undefined });
+		await vi.advanceTimersByTimeAsync(500);
+		expect(sent("update")).toHaveLength(0);
+	});
 });

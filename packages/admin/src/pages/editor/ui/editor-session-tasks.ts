@@ -32,6 +32,8 @@ export interface SessionCore {
 	ensureSaved: () => Promise<Entry | null>;
 	sendSave: (expected?: Date) => Promise<Entry | null>;
 	clearTimer: () => void;
+	/** 보낼 것이 있으면 자동 저장을 다시 건다. 이미 보낸 초안이면 걸지 않는다. */
+	schedule: () => void;
 	discard: () => void;
 }
 
@@ -116,7 +118,7 @@ export function sessionTasks(core: SessionCore) {
 		return done === true;
 	}
 
-	/** 차례가 오면 저장한 뒤 복제한다. 화면에 붙어 있으면 복제본을 돌려주고, 그 이동은 막지 않는다. */
+	/** 차례가 오면 저장한 뒤 복제한다. 화면에 붙어 있으면 복제본을 돌려준다. 그사이 친 글이 있으면 그 이동은 여느 나가기처럼 묻는다. */
 	async function duplicate(): Promise<Entry | null> {
 		if (busy() || holdForUploads()) return null;
 		return core.enqueue("duplicate", async () => {
@@ -125,7 +127,6 @@ export function sessionTasks(core: SessionCore) {
 			const copy = await client.entries.duplicate({ id: ready.id });
 			core.invalidate();
 			core.notify({ kind: "duplicated" });
-			core.discard();
 			return copy;
 		});
 	}
@@ -157,6 +158,12 @@ export function sessionTasks(core: SessionCore) {
 		core.notify({ kind: "resolved" });
 	}
 
+	/** 충돌 창을 닫는다. 창이 열린 동안 막힌 자동 저장을 다시 건다. */
+	function closeConflict() {
+		core.update(conflictClosed);
+		core.schedule();
+	}
+
 	/** 동시 수정 충돌에서 내 수정본을 최신본의 시각으로 다시 저장한다. */
 	async function keepMine(): Promise<void> {
 		const conflict = core.state().conflict;
@@ -164,7 +171,7 @@ export function sessionTasks(core: SessionCore) {
 		await core.enqueue("save", async () => {
 			const saved = await core.sendSave(conflict.latestEntry.updated_at);
 			if (!saved) return null;
-			core.update(conflictClosed);
+			closeConflict();
 			core.notify({ kind: "resolved" });
 			return saved;
 		});
@@ -180,6 +187,6 @@ export function sessionTasks(core: SessionCore) {
 		preview,
 		loadLatest,
 		keepMine,
-		closeConflict: () => core.update(conflictClosed),
+		closeConflict,
 	};
 }
