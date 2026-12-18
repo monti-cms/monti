@@ -1,4 +1,4 @@
-import type { Entry, Folder, Schema } from "../data/types.ts";
+import type { Block, Entry, Field, Folder, MediaDetail, Schema, Template } from "../data/types.ts";
 import {
 	before,
 	entry,
@@ -13,7 +13,7 @@ import {
 	tagEntries,
 	tagId,
 } from "./builders.ts";
-import { extremeDoc } from "./docs.ts";
+import { extremeDoc, shortDoc } from "./docs.ts";
 
 // 화면의 한계를 밀어 보는 데모 데이터(`?scenario=extreme`): 개수 · 길이 · 글자 종류 · 빈 값.
 
@@ -40,9 +40,27 @@ const NAMES = [
 const nameAt = (index: number) =>
 	index < NAMES.length ? NAMES[index] : `${NAMES[index % NAMES.length]} ${Math.floor(index / NAMES.length) + 1}`;
 
-const TAG_NAMES = Array.from({ length: 64 }, (_, index) => nameAt(index));
+/** 어디서든 잘리거나 꺾이는 200자 이름. */
+const longName = (kind: string) => `가장 긴 ${kind} 이름은 어디까지 보이나 `.repeat(12).slice(0, 200);
+
+/** 태그 250개: 한 번에 읽는 200개보다 많아, 오래된 50개는 정렬하지 않은 조회의 첫 쪽에 들지 않는다. */
+const TAG_NAMES = Array.from({ length: 250 }, (_, index) => nameAt(index));
+const OLDEST_TAG = tagId(TAG_NAMES.length - 1, TAG_NAMES.length);
+/** 휴지통으로 간 태그. 글 하나가 아직 가리킨다. */
+const TRASHED_TAG = entry({
+	n: 2001 + TAG_NAMES.length,
+	collection: "tags",
+	age: 60,
+	slug: "trashed-tag",
+	locales: { ko: "published" },
+	fields: { name: "휴지통으로 간 태그" },
+});
 const FOLDER_COUNT = 100;
 const FOLDER_DEPTH = 6;
+/** 여섯 단계 다음의 이 차례 폴더(글 · 미디어 하나씩)는 이름이 200자다. 맨 위에 있다. */
+const LONG_FOLDER = 13;
+/** 글 80편이 든 폴더: 그 안에서도 쪽이 넘어간다. */
+const FULL_FOLDER = idOf(2, FOLDER_DEPTH + 1);
 
 /** 글 폴더 100개: 앞의 6개는 한 줄로 이어진 여섯 단계, 나머지는 맨 위에 두고 다섯에 하나는 바로 앞 폴더에 넣는다. */
 function extremeFolders(): Folder[] {
@@ -52,15 +70,26 @@ function extremeFolders(): Folder[] {
 	});
 	const others = Array.from({ length: FOLDER_COUNT - FOLDER_DEPTH }, (_, index) => {
 		const n = FOLDER_DEPTH + index + 1;
-		return folder(n, "posts", nameAt(index), index % 5 === 4 ? idOf(2, n - 1) : null);
+		const name = index === LONG_FOLDER ? longName("글 폴더") : nameAt(index);
+		return folder(n, "posts", name, index % 5 === 4 ? idOf(2, n - 1) : null);
 	});
 	return [...chain, ...others];
 }
 
-/** 미디어 폴더 20개(모두 맨 위): 미디어 선반과 피커가 폴더를 접는 모습을 본다. 번호는 글 폴더 다음(101부터). */
+/**
+ * 미디어 폴더 20개: 끝의 둘은 첫 폴더 안에, 나머지는 맨 위에 둔다. 미디어 선반과 피커가 폴더를 접고 들어가는 모습을 본다.
+ * 번호는 글 폴더 다음(101부터).
+ */
 const MEDIA_FOLDER_COUNT = 20;
+const mediaFolderId = (index: number) => idOf(2, FOLDER_COUNT + index + 1);
 const extremeMediaFolders = (): Folder[] =>
-	Array.from({ length: MEDIA_FOLDER_COUNT }, (_, index) => folder(FOLDER_COUNT + index + 1, "media", nameAt(index)));
+	Array.from({ length: MEDIA_FOLDER_COUNT }, (_, index) => {
+		const name = index === LONG_FOLDER ? longName("미디어 폴더") : nameAt(index);
+		return folder(FOLDER_COUNT + index + 1, "media", name, index >= MEDIA_FOLDER_COUNT - 2 ? mediaFolderId(0) : null);
+	});
+/** 사진 열둘은 첫 폴더와 그 안의 두 폴더에 넷씩 넣는다. */
+const photoFolder = (index: number) =>
+	index < 12 ? mediaFolderId([0, MEDIA_FOLDER_COUNT - 2, MEDIA_FOLDER_COUNT - 1][index % 3]) : null;
 
 /** `posts` · `tags`에 더하는 컬렉션의 이름과 글 수. 본문이 없는 것도 섞는다. */
 const COLLECTIONS: readonly { label: string; count: number; body?: boolean }[] = [
@@ -80,10 +109,19 @@ const COLLECTIONS: readonly { label: string; count: number; body?: boolean }[] =
 	{ label: "A/B", count: 2 },
 ];
 
+/** `posts`에 더하는 필드: 긴 선택지 · 참거짓 · 날짜. */
+const CATEGORIES = ["공지", "분기마다 한 번씩 모아서 보내는 제품 소식과 변경 사항 안내(외부 공개용)", "Q&A"];
+const POST_FIELDS: Record<string, Field> = {
+	category: { type: "select", label: "분류", options: CATEGORIES },
+	pinned: { type: "boolean", label: "상단 고정" },
+	event_at: { type: "date", label: "행사 일시" },
+};
+
 const collectionKey = (index: number) => `extra_${index + 1}`;
 
 function extremeSchema(): Schema {
 	const schema = schemaOf(EXTREME_LOCALES);
+	Object.assign(schema.collections.posts.fields, POST_FIELDS);
 	for (const [index, { label, body }] of COLLECTIONS.entries()) {
 		schema.collections[collectionKey(index)] = body
 			? { label, body, fields: { title: { type: "text", label: "제목", required: true } } }
@@ -107,65 +145,106 @@ function extraEntries(): Entry[] {
 	);
 }
 
+const imageBlock = (id: string, mediaId: string): Block => ({ id, type: "image", attrs: { mediaId, alt: "" } });
+const fileBlock = (id: string, mediaId: string): Block => ({ id, type: "file", attrs: { mediaId } });
+
+/** 템플릿 30개: 스물넷은 `posts`, 여섯은 본문이 있는 더한 컬렉션. 앞의 둘은 첫 파일 그림을, 다음 셋은 둘째 파일(영상)을 쓴다. */
+function extremeTemplates(): Template[] {
+	const others = COLLECTIONS.flatMap(({ body }, index) => (body ? [collectionKey(index)] : []));
+	return Array.from({ length: 30 }, (_, index) => {
+		const { blocks } = shortDoc(nameAt(index));
+		if (index < 2) blocks.push(imageBlock(`template-image-${index + 1}`, idOf(3, 1)));
+		else if (index < 5) blocks.push(fileBlock(`template-file-${index + 1}`, idOf(3, 2)));
+		return {
+			id: idOf(5, index + 1),
+			collection: index < 24 ? "posts" : others[index % others.length],
+			name: index === 5 ? longName("템플릿") : nameAt(index),
+			content: { blocks },
+			created_at: before(500 + index),
+			updated_at: before(100 + index),
+		};
+	});
+}
+
+/** 파일의 쓰는 곳: 글의 대표 이미지(`cover`)와 본문(`body`), 템플릿의 본문(`content`). 경로는 core가 적는 모양이다. */
+function linkUses([first, second, ...rest]: MediaDetail[], posts: readonly Entry[]): void {
+	const use = (source_kind: "entry" | "template", source_id: string, field_path: string) => ({
+		source_kind,
+		source_id,
+		field_path,
+	});
+	first.uses.push(
+		...posts.filter((post) => post.fields.cover === first.id).map((post) => use("entry", post.id, "cover")),
+		use("entry", posts[0].id, "body"),
+		...[1, 2].map((n) => use("template", idOf(5, n), "content")),
+	);
+	second.uses.push(...[3, 4, 5].map((n) => use("template", idOf(5, n), "content")));
+	rest.at(-1)?.uses.push(use("entry", posts[0].id, "body"));
+}
+
+/** 글 1,000편의 자리: 첫 글은 여섯 단계 폴더, 80편은 한 폴더, 나머지는 쉰에 하나만 폴더에 든다. */
+function postFolder(index: number): string | null {
+	if (index === 0) return idOf(2, FOLDER_DEPTH);
+	if (index > 100 && index <= 180) return FULL_FOLDER;
+	return index % 50 === 0 ? idOf(2, ((index / 50) % FOLDER_DEPTH) + 1) : null;
+}
+
+/** 글의 태그: 첫 글은 열넷, 다섯째 글은 가장 오래된 태그와 휴지통으로 간 태그, 나머지는 하나다. */
+function postTags(index: number): string[] {
+	if (index === 0) return Array.from({ length: 14 }, (_, at) => tagId(at, TAG_NAMES.length));
+	if (index === 4) return [OLDEST_TAG, TRASHED_TAG.id];
+	return [tagId(index, TAG_NAMES.length)];
+}
+
+/** 글의 언어: 셋째 글은 18개 모두, 백에 하나는 원문이 영어, 넷에 하나는 영어 초안도 있다. */
+function postLocales(index: number): Entry["locales"] {
+	const state = STATES[index % 4];
+	if (index === 2) return Object.fromEntries(EXTREME_LOCALES.map((locale, at) => [locale, STATES[at % 4]]));
+	if (index % 100 === 7) return { en: state };
+	return { ko: state, ...(index % 4 === 0 ? { en: "draft" as const } : {}) };
+}
+
 /**
- * 극단 사례(plan §3.4): 언어 18개, 컬렉션 16개, 태그 64개, 글 폴더 100개(깊이 6) · 미디어 폴더 20개, 글 1,000개, 큰 · 긴 이름 미디어, 키 30개, 휴지통 500개.
+ * 극단 사례(plan §3.4): 언어 18개, 컬렉션 16개, 태그 250개, 글 폴더 100개(깊이 6) · 미디어 폴더 20개(깊이 2), 글 1,000개(한 폴더에
+ * 80개), 템플릿 30개, 큰 · 긴 이름 미디어, 키 30개, 휴지통 500개. 글 폴더 · 미디어 폴더 · 템플릿 하나씩은 이름이 200자다.
  * 맨 앞 글은 200자 제목 · 120자 슬러그 · 여섯 단계 폴더 · 태그 14개 · 긴 요약 · 긴 본문을 다 갖고, 둘째 글은 제목도 슬러그도 없다.
+ * 다섯째 글은 첫 쪽 조회에 들지 않는 태그와 휴지통에 있는 태그를 가리킨다.
  */
 export function extremeFixtures(): Fixtures {
 	const longTitle = "아주 긴 제목 ".repeat(40).slice(0, 200);
 	const longSlug = "averyveryverylongslugwithoutanyspacesorhyphens".repeat(3).slice(0, 120);
 	const summary = "목록과 글 설정에서 어떻게 잘리고 꺾이는지 보려고 길게 적은 요약입니다. ".repeat(8).slice(0, 300);
 	const body = extremeDoc({ image: idOf(3, 1), file: idOf(3, 63) });
-	const mixed = Object.fromEntries(EXTREME_LOCALES.map((locale, index) => [locale, STATES[index % 4]]));
 	const posts = Array.from({ length: 1000 }, (_, index) =>
 		entry({
 			n: index + 1,
 			collection: "posts",
 			age: index * 0.7 + 1,
 			slug: index === 0 ? longSlug : index === 1 ? null : `post-${index + 1}`,
-			folder:
-				index === 0 ? idOf(2, FOLDER_DEPTH) : index % 50 === 0 ? idOf(2, ((index / 50) % FOLDER_DEPTH) + 1) : null,
-			locales: index === 2 ? mixed : { ko: STATES[index % 4], ...(index % 4 === 0 ? { en: "draft" } : {}) },
+			folder: postFolder(index),
+			locales: postLocales(index),
 			fields: {
 				title: index === 0 ? longTitle : index === 1 ? "" : `${POST_TITLES[index % POST_TITLES.length]} ${index + 1}`,
-				tags:
-					index === 0
-						? Array.from({ length: 14 }, (_tag, at) => tagId(at, TAG_NAMES.length))
-						: [tagId(index, TAG_NAMES.length)],
-				...(index === 0 ? { cover: idOf(3, 1), summary } : {}),
+				tags: postTags(index),
+				category: CATEGORIES[(index + 1) % CATEGORIES.length],
+				pinned: index % 10 === 0,
+				event_at: before(index * 24).toISOString(),
+				...(index < 16 ? { cover: idOf(3, 1) } : {}),
+				...(index === 0 ? { summary } : {}),
 			},
 			body: index === 0 ? body : undefined,
 		}),
 	);
-	const longName = `${"아주-긴-파일-이름-".repeat(12)}final-final-v2.png`;
+	const longFile = `${"아주-긴-파일-이름-".repeat(12)}final-final-v2.png`;
 	const extremeMedia = [
-		media(1, longName, "image/png", 48_200_000, 3),
+		media(1, longFile, "image/png", 48_200_000, 3),
 		media(2, "raw-footage-4k.mov", "video/quicktime", 4_812_000_000, 5),
 		...Array.from({ length: 60 }, (_, index) =>
-			media(index + 3, `photo-${index + 1}.jpg`, "image/jpeg", 300_000 + index * 997, 10 + index),
+			media(index + 3, `photo-${index + 1}.jpg`, "image/jpeg", 300_000 + index * 997, 10 + index, photoFolder(index)),
 		),
 		media(63, `${"분기-보고서-최종본-".repeat(12)}진짜-최종.pdf`, "application/pdf", 12_400_000, 80),
 	];
-	// 첫 파일에 긴 제목 글 포함 18건 사용처(글 16 + 템플릿 2), 둘째 파일에 3건을 연결해 extreme 패널 스크롤·말줄임을 검증한다.
-	for (let i = 0; i < 16; i++) {
-		extremeMedia[0].uses.push({
-			source_kind: "entry",
-			source_id: posts[i].id,
-			field_path: i === 0 ? "cover" : "body[0]",
-		});
-	}
-	extremeMedia[0].uses.push(
-		{ source_kind: "template", source_id: idOf(5, 1), field_path: "content" },
-		{ source_kind: "template", source_id: idOf(5, 2), field_path: "content" },
-	);
-	extremeMedia.at(-1)?.uses.push({
-		source_kind: "entry",
-		source_id: posts[0].id,
-		field_path: `body[${body.blocks.findIndex((block) => block.type === "file")}]`,
-	});
-	for (let i = 0; i < 3; i++) {
-		extremeMedia[1].uses.push({ source_kind: "entry", source_id: posts[i].id, field_path: "body[1]" });
-	}
+	linkUses(extremeMedia, posts);
 	return {
 		siteName: "아주 긴 이름의 사이트라서 사이드바 머리에서 잘리는 Monti 블로그",
 		siteRules: { voice: "아주 긴 규칙입니다. ".repeat(30), localeInUrl: "always" },
@@ -174,14 +253,17 @@ export function extremeFixtures(): Fixtures {
 		entries: [...posts, ...tagEntries(TAG_NAMES, "en"), ...extraEntries()],
 		folders: [...extremeFolders(), ...extremeMediaFolders()],
 		media: extremeMedia,
-		trash: Array.from({ length: 500 }, (_, index) => ({
-			kind: (["entry", "folder", "media"] as const)[index % 3],
-			id: idOf(7, index + 1),
-			name: index % 10 === 0 ? null : `trashed-${index + 1}`,
-			trashed_at: before(index * 1.3),
-		})),
+		trash: [
+			{ kind: "entry", id: TRASHED_TAG.id, name: TRASHED_TAG.slug, trashed_at: before(0) },
+			...Array.from({ length: 499 }, (_, index) => ({
+				kind: (["entry", "folder", "media"] as const)[index % 3],
+				id: idOf(7, index + 1),
+				name: index % 10 === 0 ? null : `trashed-${index + 1}`,
+				trashed_at: before(index * 1.3),
+			})),
+		],
 		trashedMedia: [],
-		trashedEntries: [],
+		trashedEntries: [TRASHED_TAG],
 		trashedFolders: [],
 		publishedSnapshots: {},
 		translations: {},
@@ -203,6 +285,6 @@ export function extremeFixtures(): Fixtures {
 				),
 			),
 		],
-		templates: [],
+		templates: extremeTemplates(),
 	};
 }
