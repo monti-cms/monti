@@ -4,6 +4,7 @@ import { useState } from "react";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 import type { Entry, Folder, MediaDetail, MediaListInput } from "../../../data/types.ts";
 import { shortDoc } from "../../../fixtures/docs.ts";
+import { keyboardFocus, OUTLINED } from "../../../fixtures/keyboard-focus.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import {
@@ -1535,20 +1536,6 @@ export const RegressionNoMissingFolderWhileRefetching: Story = {
 		expect(missingFolderRedirectSpy).not.toHaveBeenCalled();
 	},
 };
-
-/** 링크에 키보드로 초점을 주고, 초점이 갔는지 · 키보드 초점으로 보이는지 · 외곽선 모양을 돌려준다. */
-async function keyboardFocus(link: HTMLElement) {
-	await userEvent.keyboard("{Shift}");
-	link.focus();
-	return {
-		focused: document.activeElement === link,
-		focusVisible: link.matches(":focus-visible"),
-		outline: getComputedStyle(link).outlineStyle,
-	};
-}
-
-/** 키보드 초점에 1px 초점 선이 선 모습. */
-const OUTLINED = { focused: true, focusVisible: true, outline: "solid" };
 
 export const RegressionFocusOutlineOnLinks: Story = {
 	name: "회귀: 목록 보기의 파일 이름과 쓰는 곳 링크에 키보드 초점 선이 선다",
