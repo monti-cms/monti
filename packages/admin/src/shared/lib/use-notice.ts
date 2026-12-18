@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 export interface Notice<T> {
 	message: string;
@@ -9,34 +9,41 @@ export interface Notice<T> {
 export interface NoticeState<T> {
 	notice: Notice<T> | null;
 	show: (message: string, undo?: T) => void;
+	/** 되돌리기가 붙은 알림이 떠 있으면 덮지 않고, 그 알림(과 뒤이은 결과)이 닫힌 뒤에 보인다. */
+	showAfterUndo: (message: string) => void;
 	dismiss: () => void;
 }
 
-/** 쓰기 결과 알림 하나와 그 타이머. 새 알림은 앞의 것을 덮고, 언마운트될 때 타이머를 지운다. */
+/** 쓰기 결과 알림 하나와 그 타이머. 보이는 시간은 처음 준 값을 쓴다. 새 알림은 앞의 것을 덮고, 언마운트될 때 타이머를 지운다. */
 export function useNotice<T>({ plainMs, undoMs }: { plainMs: number; undoMs: number }): NoticeState<T> {
 	const [notice, setNotice] = useState<Notice<T> | null>(null);
-	const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const [actions] = useState(() => {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		let undoable = false;
+		const waiting: string[] = [];
 
-	const clearTimer = useCallback(() => {
-		if (timerRef.current) clearTimeout(timerRef.current);
-		timerRef.current = null;
-	}, []);
-
-	const show = useCallback(
-		(message: string, undo?: T) => {
-			clearTimer();
+		const show = (message: string, undo?: T) => {
+			clearTimeout(timer);
+			undoable = undo !== undefined;
 			setNotice({ message, undo });
-			timerRef.current = setTimeout(() => setNotice(null), undo === undefined ? plainMs : undoMs);
-		},
-		[clearTimer, plainMs, undoMs],
-	);
+			timer = setTimeout(dismiss, undoable ? undoMs : plainMs);
+		};
+		const dismiss = () => {
+			clearTimeout(timer);
+			undoable = false;
+			const next = waiting.shift();
+			if (next === undefined) setNotice(null);
+			else show(next);
+		};
+		const showAfterUndo = (message: string) => {
+			if (undoable) waiting.push(message);
+			else show(message);
+		};
+		return { show, showAfterUndo, dismiss, stop: () => clearTimeout(timer) };
+	});
 
-	const dismiss = useCallback(() => {
-		clearTimer();
-		setNotice(null);
-	}, [clearTimer]);
+	useEffect(() => actions.stop, [actions]);
 
-	useEffect(() => clearTimer, [clearTimer]);
-
-	return useMemo(() => ({ notice, show, dismiss }), [notice, show, dismiss]);
+	const { show, showAfterUndo, dismiss } = actions;
+	return useMemo(() => ({ notice, show, showAfterUndo, dismiss }), [notice, show, showAfterUndo, dismiss]);
 }

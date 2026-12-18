@@ -37,7 +37,7 @@ export function useMediaActions({
 	const uploadLock = useWriteLock();
 	const notice = useNotice<readonly string[]>({ plainMs: 4500, undoMs: 4500 });
 	const { run: runGuarded } = writeLock;
-	const showToast = notice.show;
+	const { show: showToast, showAfterUndo } = notice;
 	const [moveTarget, setMoveTarget] = useState<{ kind: "folder" | "file"; id: string; folderId: string | null } | null>(
 		null,
 	);
@@ -92,13 +92,13 @@ export function useMediaActions({
 				const succeeded = uploaded.length;
 				if (succeeded > 0) await invalidateAll();
 				if (failed.length > 0) {
-					showToast(m.media.uploadPartialError(succeeded, failed));
+					showAfterUndo(m.media.uploadPartialError(succeeded, failed));
 				} else if (succeeded > 0) {
-					showToast(m.media.uploaded(succeeded));
+					showAfterUndo(m.media.uploaded(succeeded));
 				}
 			});
 		},
-		[client, currentFolderId, invalidateAll, m, showToast, transport, uploadLock.run],
+		[client, currentFolderId, invalidateAll, m, showAfterUndo, transport, uploadLock.run],
 	);
 
 	const handleRenameFile = useCallback(

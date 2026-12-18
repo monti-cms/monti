@@ -1429,6 +1429,63 @@ export const RegressionRestoredFileOpensOnFirstClick: Story = {
 	},
 };
 
+let finishUpload: () => void = () => {};
+/** 시험이 `finishUpload`를 부를 때까지 올리기가 끝나지 않는 화면. */
+function renderHeldUpload() {
+	resetMediaPrefs();
+	const gate = new Promise<void>((resolve) => {
+		finishUpload = resolve;
+	});
+	const client = createStoryClient(() => ({ media: [makeMedia("m-hero", "hero.png")] }));
+	return <MediaStoryHarness client={client} uploadTransport={() => gate} />;
+}
+
+/** 올리기를 시작하고 `hero.png`를 휴지통으로 보낸 뒤, 되돌리기가 떠 있을 때 올리기를 끝낸다. */
+async function finishUploadUnderUndo(canvasElement: HTMLElement) {
+	const canvas = within(canvasElement);
+	await canvas.findByRole("link", { name: "hero.png" });
+	const input = canvasElement.querySelector<HTMLInputElement>('input[type="file"][aria-label="올리기"]');
+	if (!input) throw new Error("upload input missing");
+	await userEvent.upload(input, makeRealPngFile("slow.png"));
+	await userEvent.click(canvas.getByRole("button", { name: "hero.png 더보기" }));
+	await userEvent.click(await within(document.body).findByRole("menuitem", { name: "휴지통으로" }));
+	await canvas.findByRole("button", { name: "되돌리기" });
+	finishUpload();
+	await canvas.findByRole("link", { name: "slow.png" });
+	await waitFor(() => {
+		if (canvas.getByRole("button", { name: "올리기" }).matches(":disabled")) throw new Error("아직 올리는 중이다");
+	});
+	return canvas;
+}
+
+export const RegressionUploadResultWaitsForUndo: Story = {
+	name: "회귀: 되돌리기가 떠 있을 때 올리기가 끝나면, 되돌린 결과까지 보인 뒤에 올린 결과를 알린다",
+	render: renderHeldUpload,
+	play: async ({ canvasElement }) => {
+		const canvas = await finishUploadUnderUndo(canvasElement);
+		expect([canvas.queryByRole("button", { name: "되돌리기" }) !== null, canvas.queryByText(/올렸어요/)]).toEqual([
+			true,
+			null,
+		]);
+		await userEvent.click(canvas.getByRole("button", { name: "되돌리기" }));
+		await canvas.findByText("되돌렸어요");
+		await canvas.findByRole("link", { name: "hero.png" });
+		await canvas.findByText(/올렸어요/, undefined, { timeout: 6000 });
+		expect(canvas.queryByRole("button", { name: "되돌리기" })).toBeNull();
+	},
+};
+
+export const RegressionUploadResultAfterUndoTimeout: Story = {
+	name: "회귀: 되돌리기를 누르지 않으면 그 알림이 시간이 지나 닫힌 뒤에 올린 결과를 알린다",
+	render: renderHeldUpload,
+	play: async ({ canvasElement }) => {
+		const canvas = await finishUploadUnderUndo(canvasElement);
+		expect(canvas.queryByRole("button", { name: "되돌리기" })).not.toBeNull();
+		await canvas.findByText(/올렸어요/, undefined, { timeout: 6000 });
+		expect(canvas.queryByRole("button", { name: "되돌리기" })).toBeNull();
+	},
+};
+
 const missingFolderRedirectSpy = fn();
 function RefetchFolderHarness({ client }: { client: MemoryClient }) {
 	const [search, setSearch] = useState<MediaSearchState>({});
