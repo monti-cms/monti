@@ -131,6 +131,15 @@ export async function press(name: string) {
 }
 
 /**
+ * 본문으로 초점이 돌아오기를 기다린다. 더하기 · 되돌리기 · 정렬 단추는 다음 프레임에 초점을 돌려주므로, 그 전에 누른 글쇠는
+ * 본문에 닿지 않거나 엉뚱한 곳에 들어간다.
+ */
+export const focusReturns = (body: HTMLElement) =>
+	waitFor(() => {
+		if (document.activeElement !== body) throw new Error("본문에 초점이 없다");
+	});
+
+/**
  * 초점이 있는 곳에서 실제 글쇠처럼 Escape를 누른다. `userEvent`는 `keyCode`를 보내지 않아, 본문에서 그 값을 보고 글쇠를 가로채는
  * ProseMirror가 움직이지 않는다.
  */

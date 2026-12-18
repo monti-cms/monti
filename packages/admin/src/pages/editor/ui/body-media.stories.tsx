@@ -9,6 +9,7 @@ import {
 	EMPTY_PARAGRAPH,
 	editorScene,
 	findBody,
+	focusReturns,
 	isSaved,
 	line,
 	pick,
@@ -183,8 +184,6 @@ export const UndoTypedCaption: Story = {
 			waitFor(() => {
 				expect(caption.value).toBe(value);
 			});
-		// 되돌리기 · 정렬 단추는 다음 프레임에 초점을 본문으로 돌려준다. 그 전에 치면 글자가 설명이 아니라 본문에 들어간다.
-		const focusReturns = () => waitFor(() => expect(body).toHaveFocus());
 		await userEvent.type(caption, " 뒤에 덧붙임");
 		await becomes("옛 설명 뒤에 덧붙임");
 		await press("되돌리기");
@@ -193,11 +192,11 @@ export const UndoTypedCaption: Story = {
 		await press("다시 실행");
 		await becomes("옛 설명 뒤에 덧붙임");
 		// 되돌린 뒤 다시 친 글자와, 사이에 다른 것을 고친 뒤 친 글자는 새 묶음이다.
-		await focusReturns();
+		await focusReturns(body);
 		await userEvent.type(caption, "!");
 		await userEvent.click(await placed(body, "image"));
 		await press("가운데 정렬");
-		await focusReturns();
+		await focusReturns(body);
 		await userEvent.type(caption, "?");
 		await becomes("옛 설명 뒤에 덧붙임!?");
 		await press("되돌리기");
