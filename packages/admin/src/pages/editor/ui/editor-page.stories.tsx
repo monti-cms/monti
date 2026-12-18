@@ -1655,3 +1655,24 @@ export const TypeIntoEmptyContainers: Story = {
 		]);
 	},
 };
+
+export const RegressionEscapeInSettingsKeepsFocus: Story = {
+	name: "회귀: 본문 글자를 고른 채 글 설정 칸에서 Escape를 눌러도 초점이 그 칸에 남는다",
+	render: () => {
+		const client = seedFixtures();
+		return <EditorHarness client={client} collection="posts" id={DRAFT_ID} autosaveDelayMs={60_000} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("초안 본문입니다.");
+		await userEvent.click(canvas.getByRole("button", { name: "글 설정" }));
+		const summary = await canvas.findByRole("textbox", { name: "요약" });
+		selectTextInEditor(canvasElement, "본문");
+		await screen.findByRole("toolbar", { name: "글자 서식" });
+		// 바깥을 누르지 않고 키보드로 칸을 옮긴 것과 같다.
+		summary.focus();
+		await userEvent.keyboard("{Escape}");
+		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+		expect(document.activeElement).toBe(summary);
+	},
+};

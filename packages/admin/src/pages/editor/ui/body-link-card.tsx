@@ -5,7 +5,7 @@ import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { editBody } from "./engine/body-host.tsx";
 import { textAnchor } from "./engine/floating-position.ts";
 import { linkAround, linkText } from "./engine/mark-edits.ts";
-import { useEscape } from "./engine/use-dismiss.ts";
+import { useFloatingEscape } from "./engine/use-dismiss.ts";
 import { LinkForm } from "./link-form.tsx";
 
 export interface BodyLinkCardProps {
@@ -21,7 +21,7 @@ export function BodyLinkCard({ editor, pos, readOnly, onClose }: BodyLinkCardPro
 	const m = useMessages().editor.linkCard;
 	const [editing, setEditing] = useState(false);
 	const link = useEditorState({ editor, selector: ({ editor: now }) => linkAround(now.state, pos) });
-	useEscape(false, () => {
+	useFloatingEscape(editor, () => {
 		if (editing) setEditing(false);
 		else onClose();
 		if (!readOnly) editor.commands.focus();

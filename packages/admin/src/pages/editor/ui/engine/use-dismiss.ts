@@ -1,5 +1,7 @@
+import type { Editor } from "@tiptap/react";
 import { useEffect, useRef } from "react";
-import { isComposingKey } from "../../../../shared/lib/keyboard.ts";
+import { useEscapeKey } from "../../../../shared/lib/use-escape-key.ts";
+import { useCanvas } from "./body-host.tsx";
 
 /** 본문에서 띄운 것들이 서는 자리. 본문 밖에 그려지지만 본문을 벗어난 것으로 보지 않는다. */
 const FLOATING = '[data-slot="anchored"], [data-monti-surface="popover"]';
@@ -21,20 +23,21 @@ export function useOutsidePress(root: Element | null, open: boolean, onDismiss: 
 	}, [root, open]);
 }
 
-/** `Escape`를 누르면 `onEscape`를 부른다. 안에 열린 창이 있어 그것부터 닫혀야 하면 `held`를 준다. */
-export function useEscape(held: boolean, onEscape: () => void): void {
-	const live = useRef({ held, onEscape });
-	live.current = { held, onEscape };
-	useEffect(() => {
-		// 안에 열린 창보다 먼저 받아야, 창이 닫힌 뒤에 바깥까지 함께 닫히지 않는다.
-		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key !== "Escape" || isComposingKey(event) || live.current.held) return;
-			// 손잡이 메뉴가 열려 있으면 메뉴만 닫힌다.
-			if (event.target instanceof Element && event.target.closest('[role="menu"]')) return;
-			event.preventDefault();
-			live.current.onEscape();
-		};
-		window.addEventListener("keydown", onKeyDown, true);
-		return () => window.removeEventListener("keydown", onKeyDown, true);
-	}, []);
+/**
+ * 본문에서 띄운 것을 닫는 Escape. 본문 · 띄운 것 · 스크롤 칸에서 눌렀거나 초점이 아무 데도 없을 때만 받는다(발행본 보기에서 링크를
+ * 누르면 초점이 스크롤 칸으로 갈 수 있다). 안에 열린 메뉴 · 팝오버가 먼저 닫히며 쓴 Escape(`defaultPrevented`)는 받지 않는다.
+ */
+export function useFloatingEscape(editor: Editor, onEscape: () => void): void {
+	const canvas = useCanvas(editor);
+	useEscapeKey(true, (event) => {
+		const { target } = event;
+		const ours =
+			target === document.body ||
+			target === canvas ||
+			isFloating(target) ||
+			(target instanceof Node && editor.view.dom.contains(target));
+		if (!ours) return;
+		event.preventDefault();
+		onEscape();
+	});
 }

@@ -20,7 +20,7 @@ import { editBody } from "./engine/body-host.tsx";
 import { textAnchor } from "./engine/floating-position.ts";
 import { canInsertFootnote, insertFootnote } from "./engine/footnote-tree.ts";
 import { clearFormat, type FormatMark, hasFormat, linkSelected, selectedLink } from "./engine/mark-edits.ts";
-import { useEscape } from "./engine/use-dismiss.ts";
+import { useFloatingEscape } from "./engine/use-dismiss.ts";
 import { LinkForm } from "./link-form.tsx";
 
 export interface FormattingToolbarProps {
@@ -49,15 +49,15 @@ function LinkButton({ editor, open, onOpen }: { editor: Editor; open: boolean; o
 	};
 	const change = (next: boolean) => {
 		onOpen(next);
-		// 팝오버는 닫히며 여는 버튼에 초점을 준다. 이어 쓸 수 있게 본문으로 돌려보낸다.
-		if (!next) setTimeout(() => editor.commands.focus(), 0);
+		// 팝오버가 닫히면 여는 버튼이 아니라 본문으로 초점을 돌려보내 이어 쓸 수 있게 한다.
+		if (!next) editor.commands.focus();
 	};
 	return (
 		<FloatingBarButton
 			label={m.link}
 			pressed={linked}
 			trigger={(button) => (
-				<Popover trigger={button} title={m.link} open={open} onOpenChange={change}>
+				<Popover trigger={button} title={m.link} open={open} onOpenChange={change} restoreFocus={false}>
 					<LinkForm initial={href} onApply={apply} />
 				</Popover>
 			)}
@@ -82,7 +82,7 @@ export function FormattingToolbar({ editor, onClose }: FormattingToolbarProps) {
 			canFootnote: canInsertFootnote(now.state),
 		}),
 	});
-	useEscape(linkOpen, () => {
+	useFloatingEscape(editor, () => {
 		onClose();
 		editor.commands.focus();
 	});
