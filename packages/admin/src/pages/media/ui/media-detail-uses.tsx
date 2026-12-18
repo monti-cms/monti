@@ -1,4 +1,4 @@
-import { Icon } from "@monti-cms/ui";
+import { focusRing, Icon } from "@monti-cms/ui";
 import { useQueries } from "@tanstack/react-query";
 import { FileText } from "lucide-react";
 import { useMemo } from "react";
@@ -84,7 +84,7 @@ export function MediaDetailUsesSection({
 												locale: entry.source_locale,
 											});
 										}}
-										className={`state-layer flex h-7 w-full min-w-0 items-center gap-2 rounded-control px-2 text-type-label no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24 ${
+										className={`state-layer flex h-7 w-full min-w-0 items-center gap-2 rounded-control px-2 text-type-label no-underline outline-none ${focusRing} ${
 											rawTitle ? "font-medium text-ink" : "font-normal text-ink-soft"
 										}`}
 									>

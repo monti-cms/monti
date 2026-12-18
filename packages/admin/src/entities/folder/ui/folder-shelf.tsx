@@ -1,4 +1,4 @@
-import { ContextMenu, Icon } from "@monti-cms/ui";
+import { ContextMenu, focusRing, Icon } from "@monti-cms/ui";
 import { Folder as FolderIcon, FolderUp } from "lucide-react";
 import type { HTMLAttributes, ReactNode, Ref } from "react";
 import type { Folder } from "../../../data/types.ts";
@@ -7,8 +7,7 @@ import { FolderCollapseButton } from "./folder-collapse-toggle.tsx";
 import { type FolderMenuActions, FolderMenuItems, FolderMoreMenu } from "./folder-menus.tsx";
 import type { FolderCollapseToggleState, FolderListing } from "./use-folder-collapse.ts";
 
-const LINK =
-	"rounded-mark font-medium text-type-menu no-underline outline-none after:absolute after:inset-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24";
+const LINK = `rounded-mark font-medium text-type-menu no-underline outline-none after:absolute after:inset-0 ${focusRing}`;
 
 /** 끌어 옮기는 화면(글 목록)이 타일에 다는 것: 끌기 · 놓기 대상 등록과 그 상태. */
 interface TileDrag {

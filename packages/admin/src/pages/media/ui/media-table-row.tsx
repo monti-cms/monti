@@ -1,4 +1,4 @@
-import { Checkbox, ContextMenu, Icon, TableCell, TableRow } from "@monti-cms/ui";
+import { Checkbox, ContextMenu, focusRing, Icon, TableCell, TableRow } from "@monti-cms/ui";
 import { File as FileIcon, Film, Music } from "lucide-react";
 import type { MediaItem } from "../../../data/types.ts";
 import { formatBytes, mediaKindLabel } from "../../../entities/media/model/media-file.ts";
@@ -63,7 +63,7 @@ export function MediaFileRow({
 									fileActions.onOpenFile(item.id);
 								}}
 								title={item.filename}
-								className="inline-flex min-h-6 min-w-0 items-center truncate rounded-mark font-semibold text-ink no-underline outline-none hover:underline focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+								className={`inline-flex min-h-6 min-w-0 items-center truncate rounded-mark font-semibold text-ink no-underline outline-none hover:underline ${focusRing}`}
 							>
 								{item.filename}
 							</a>

@@ -1,4 +1,4 @@
-import { ContextMenu, Icon, TableCell, TableRow } from "@monti-cms/ui";
+import { ContextMenu, focusRing, Icon, TableCell, TableRow } from "@monti-cms/ui";
 import { Folder as FolderIcon, FolderUp } from "lucide-react";
 import type { HTMLAttributes, Ref } from "react";
 import type { Folder } from "../../../data/types.ts";
@@ -47,7 +47,7 @@ export function ParentFolderRow({
 								event.stopPropagation();
 								onOpenFolder(parentFolderId);
 							}}
-							className="inline-flex min-h-6 min-w-6 max-w-full items-center gap-2 rounded-mark font-medium text-ink-soft no-underline outline-none hover:text-ink focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+							className={`inline-flex min-h-6 min-w-6 max-w-full items-center gap-2 rounded-mark font-medium text-ink-soft no-underline outline-none hover:text-ink ${focusRing}`}
 						>
 							<Icon icon={FolderUp} size="sm" />
 							<span className="truncate">{m.list.parentFolder}</span>
@@ -107,7 +107,7 @@ export function SharedFolderTableRow({
 										event.stopPropagation();
 										actions.onOpenFolder(folder.id);
 									}}
-									className="inline-flex min-h-6 min-w-6 max-w-full items-center gap-2.5 rounded-mark font-semibold text-ink no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+									className={`inline-flex min-h-6 min-w-6 max-w-full items-center gap-2.5 rounded-mark font-semibold text-ink no-underline outline-none ${focusRing}`}
 								>
 									<span className="inline-flex shrink-0 text-ink-soft">
 										<Icon icon={FolderIcon} size="sm" />

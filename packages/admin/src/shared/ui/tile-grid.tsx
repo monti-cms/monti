@@ -1,4 +1,4 @@
-import { Checkbox, ContextMenu, Radio } from "@monti-cms/ui";
+import { Checkbox, ContextMenu, focusRing, Radio } from "@monti-cms/ui";
 import { type HTMLAttributes, type ReactNode, type Ref, useId } from "react";
 
 /** 미디어·글 시트 공용 카드 격자 컨테이너(`minmax(184px, 1fr)` · `gap-x-4 gap-y-5`). */
@@ -96,7 +96,7 @@ export function TileCard({
 									event.preventDefault();
 									onOpen();
 								}}
-								className={`truncate rounded-mark text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24 ${TITLE_TONE[titleTone]}`}
+								className={`truncate rounded-mark text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 ${focusRing} ${TITLE_TONE[titleTone]}`}
 							>
 								{title}
 							</a>

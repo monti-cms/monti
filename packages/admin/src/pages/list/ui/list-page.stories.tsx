@@ -1982,3 +1982,44 @@ export const RegressionUnknownFolderShowsLoading: Story = {
 		expect(missingListFolderRedirectSpy).not.toHaveBeenCalled();
 	},
 };
+
+/** 링크에 키보드로 초점을 주고, 초점이 갔는지 · 키보드 초점으로 보이는지 · 외곽선 모양을 돌려준다. */
+async function keyboardFocus(link: HTMLElement) {
+	await userEvent.keyboard("{Shift}");
+	link.focus();
+	return {
+		focused: document.activeElement === link,
+		focusVisible: link.matches(":focus-visible"),
+		outline: getComputedStyle(link).outlineStyle,
+	};
+}
+
+/** 키보드 초점에 1px 초점 선이 선 모습. */
+const OUTLINED = { focused: true, focusVisible: true, outline: "solid" };
+
+export const RegressionFocusOutlineOnLinks: Story = {
+	name: "회귀: 표와 시트의 폴더 · 글 제목 링크에 키보드 초점 선이 선다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			folders: [makeFolder("f-guide", "안내"), makeFolder("f-domestic", "국내", "f-guide")],
+			entries: [
+				makeEntry("p-guide", "안내 글", { folderId: "f-guide" }),
+				makeEntry("p-untitled", "", { folderId: "f-guide", hoursAgo: 2 }),
+			],
+		}));
+		return <ListStoryHarness client={client} initialFolder="f-guide" />;
+	},
+	play: async ({ canvas }) => {
+		expect(await keyboardFocus(await canvas.findByRole("link", { name: "상위 폴더로" }))).toEqual(OUTLINED);
+		expect(await keyboardFocus(canvas.getByRole("link", { name: "국내" }))).toEqual(OUTLINED);
+		expect(await keyboardFocus(canvas.getByRole("link", { name: "안내 글" }))).toEqual(OUTLINED);
+		expect(await keyboardFocus(canvas.getByRole("link", { name: "제목 없음" }))).toEqual(OUTLINED);
+
+		await userEvent.click(canvas.getByRole("radio", { name: "시트 보기" }));
+		await waitFor(() => expect(canvas.queryByRole("table")).toBeNull());
+		expect(await keyboardFocus(await canvas.findByRole("link", { name: "상위 폴더로" }))).toEqual(OUTLINED);
+		expect(await keyboardFocus(canvas.getByRole("link", { name: "국내" }))).toEqual(OUTLINED);
+		expect(await keyboardFocus(canvas.getByRole("link", { name: "안내 글" }))).toEqual(OUTLINED);
+	},
+};

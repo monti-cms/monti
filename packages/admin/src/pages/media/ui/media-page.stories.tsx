@@ -1535,3 +1535,45 @@ export const RegressionNoMissingFolderWhileRefetching: Story = {
 		expect(missingFolderRedirectSpy).not.toHaveBeenCalled();
 	},
 };
+
+/** 링크에 키보드로 초점을 주고, 초점이 갔는지 · 키보드 초점으로 보이는지 · 외곽선 모양을 돌려준다. */
+async function keyboardFocus(link: HTMLElement) {
+	await userEvent.keyboard("{Shift}");
+	link.focus();
+	return {
+		focused: document.activeElement === link,
+		focusVisible: link.matches(":focus-visible"),
+		outline: getComputedStyle(link).outlineStyle,
+	};
+}
+
+/** 키보드 초점에 1px 초점 선이 선 모습. */
+const OUTLINED = { focused: true, focusVisible: true, outline: "solid" };
+
+export const RegressionFocusOutlineOnLinks: Story = {
+	name: "회귀: 목록 보기의 파일 이름과 쓰는 곳 링크에 키보드 초점 선이 선다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({
+			entries: [makePostEntry("e-1", "블로그 소개")],
+			media: [
+				makeMedia("m-hero", "hero.png", { uses: [{ source_kind: "entry", source_id: "e-1", field_path: "cover" }] }),
+			],
+		}));
+		return <MediaStoryHarness client={client} onOpenEntry={fn()} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(await canvas.findByRole("radio", { name: "목록으로 보기" }));
+		await waitFor(() => expect(canvas.getByRole("table")).toBeInTheDocument());
+		const name = canvas.getByRole("link", { name: "hero.png" });
+		expect(await keyboardFocus(name)).toEqual(OUTLINED);
+		await userEvent.click(name);
+		const panel = await waitFor(() => {
+			const el = canvasElement.querySelector<HTMLElement>('[data-slot="floating-panel"]');
+			if (!el) throw new Error("panel not open");
+			return el;
+		});
+		expect(await keyboardFocus(await within(panel).findByRole("link", { name: "블로그 소개" }))).toEqual(OUTLINED);
+	},
+};

@@ -47,6 +47,8 @@ export {
 export { Tab, TabList, TabPanel, type TabProps, Tabs } from "./components/ui/tabs.tsx";
 export { Textarea, type TextareaProps } from "./components/ui/textarea.tsx";
 export { Tooltip, type TooltipProps, TooltipProvider } from "./components/ui/tooltip.tsx";
+/** 키보드 초점 고리. 앱의 라우터 링크처럼 ui가 그릴 수 없는 요소에 같은 초점 모양을 줄 때만 쓴다. */
+export { focusRing } from "./lib/utils.ts";
 export {
 	type BrandSize,
 	MontiEyes,

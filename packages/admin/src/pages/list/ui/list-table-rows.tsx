@@ -1,4 +1,4 @@
-import { Checkbox, ContextMenu, LocaleBadge, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
+import { Checkbox, ContextMenu, focusRing, LocaleBadge, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
 import type { Entry, Folder } from "../../../data/types.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import { ParentFolderRow, SharedFolderTableRow } from "../../../entities/folder/ui/folder-table-rows.tsx";
@@ -164,8 +164,8 @@ export function EntryTableRow({
 											}}
 											className={
 												isUntitled || isFallback
-													? "inline-flex min-h-6 min-w-6 max-w-full items-center rounded-mark font-normal text-ink-soft no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
-													: "inline-flex min-h-6 min-w-6 max-w-full items-center rounded-mark font-semibold text-ink no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
+													? `inline-flex min-h-6 min-w-6 max-w-full items-center rounded-mark font-normal text-ink-soft no-underline outline-none ${focusRing}`
+													: `inline-flex min-h-6 min-w-6 max-w-full items-center rounded-mark font-semibold text-ink no-underline outline-none ${focusRing}`
 											}
 										>
 											<span className="truncate" title={displayTitle}>
