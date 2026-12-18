@@ -1,9 +1,10 @@
 import { type Fixtures, fixturesOf, type Scenario } from "../../fixtures/scenarios.ts";
 import { type AdminClient, AdminClientError, type AdminErrorCode, type AdminOperationKey } from "./client.ts";
 import { entries } from "./memory/entries.ts";
-import { folders, mediaHandlers, trash } from "./memory/library.ts";
+import { folders, mediaHandlers } from "./memory/library.ts";
 import { config, keys, schema, sessionHandlers, templates, translationStatus } from "./memory/site.ts";
 import { createFixtureStore, type Handlers, type Step } from "./memory/store.ts";
+import { trash } from "./memory/trash.ts";
 import type { UploadTransport } from "./upload-transport.ts";
 
 // 서버 없이 화면을 돌리는 메모리 어댑터: 고른 시나리오의 픽스처를 한 벌 복사해 쥐고, `AdminClient`의 작업을 그 위에서 푼다.
@@ -12,8 +13,9 @@ import type { UploadTransport } from "./upload-transport.ts";
 // core의 거절 규칙을 따르되, 아래는 다르다.
 // - 글은 작업본 한 벌뿐이다. `get` · `update`는 `locale`을 보지 않고, 슬러그는 언어가 아니라 컬렉션 안에서 겹치지 않아야 한다.
 //   `publish`도 발행본이 아니라 작업본을 돌려준다.
-// - 글과 템플릿을 저장해도 파일의 쓰는 곳(`uses`)을 다시 세지 않는다.
-// - 글의 필드 값 · 본문 모양과 글을 넣는 폴더는 검사하지 않는다.
+// - 글과 템플릿을 저장하거나 글을 영구 삭제해도 파일의 쓰는 곳(`uses`)을 다시 세지 않는다.
+// - 글을 저장할 때 필드 값 · 본문 · 가리키는 대상과 넣는 폴더를 검사하지 않는다. 발행할 때만 빈 칸과 대상을 본다.
+// - 되살린 항목의 원래 폴더가 없거나 이름 · 주소가 겹쳐도 폴더를 새로 만들거나 번호를 붙이지 않는다.
 // - 폴더 목록은 만든 차례로 준다(core는 순서를 정하지 않는다).
 // - 픽스처의 휴지통 줄에는 원래 모습(`trashed*`)이 없는 것이 있다. 그런 줄은 되살려도 돌아오는 것이 없다.
 

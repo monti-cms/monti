@@ -1,7 +1,8 @@
 import type { Entry, EntryList, EntryListInput } from "../../../data/types.ts";
 import { filterEntries } from "../../../fixtures/query.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
-import { paged } from "./store.ts";
+import { isEmpty } from "./publish-check.ts";
+import { byId, paged } from "./store.ts";
 
 // `entries.list`의 메모리 작업. `fallback` · `publication`(`untranslated` 포함) · `where` · `sort`/`order`는 core 계약을 따른다.
 
@@ -13,9 +14,6 @@ function fieldValue(entry: Entry, key: string): unknown {
 	if (key === "published_at") return entry.published_at;
 	return entry.fields[key];
 }
-
-const isEmpty = (value: unknown): boolean =>
-	value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0);
 
 /** `where`의 필드 조건 하나와 일치하는지. */
 function matchesWhere(
@@ -46,7 +44,7 @@ function matchesWhere(
 	return true;
 }
 
-/** 정렬 비교: 빈 값은 오름·내림차순 모두 마지막에 둔다(`ENT-READ-23`). */
+/** 정렬 비교: 빈 값은 오름·내림차순 모두 마지막에 둔다(`ENT-READ-23`). 값이 같으면 0이다. */
 function compareEntries(a: Entry, b: Entry, sort: string, order: "asc" | "desc"): number {
 	const av = fieldValue(a, sort);
 	const bv = fieldValue(b, sort);
@@ -81,7 +79,7 @@ function projected(entry: Entry, input: EntryListInput | undefined): Entry {
 	return { ...entry, locale: hasLocale ? input.locale : entry.source_locale };
 }
 
-/** 조건에 맞는 글을 정렬해 한 쪽으로 자른다. */
+/** 조건에 맞는 글을 정렬해(기본은 최근에 고친 순, 값이 같으면 `id` 순) 한 쪽으로 자른다. */
 export function listEntries(state: Fixtures, input: EntryListInput | undefined): EntryList {
 	const base = filterEntries(state.entries, {
 		collection: input?.collection,
@@ -97,9 +95,9 @@ export function listEntries(state: Fixtures, input: EntryListInput | undefined):
 		.filter((entry) => input?.publication === undefined || input.publication.includes(rowStatus(entry, input)))
 		.filter((entry) => where.every(([key, cond]) => matchesWhere(entry, key, cond)))
 		.map((entry) => projected(entry, input));
-	const sorted =
-		input?.sort !== undefined || input?.order !== undefined
-			? [...filtered].sort((a, b) => compareEntries(a, b, input.sort ?? "updated_at", input.order ?? "desc"))
-			: filtered;
-	return paged(sorted, input);
+	const { sort = "updated_at", order = "desc" } = input ?? {};
+	return paged(
+		filtered.sort((a, b) => compareEntries(a, b, sort, order) || byId(a, b)),
+		input,
+	);
 }

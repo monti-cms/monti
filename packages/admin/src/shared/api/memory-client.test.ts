@@ -231,14 +231,83 @@ describe("글", () => {
 		expect(drafted).toMatchObject({ published_at: null, locales: { [post.source_locale]: "draft" } });
 	});
 
-	it("복제한 글은 새 id의 초안이고 겹치지 않는 주소를 받는다", async () => {
+	it("정렬을 고르지 않은 목록은 최근에 고친 순이고, 값이 같으면 id 순이다", async () => {
 		const client = createMemoryClient();
-		const post = posts().find((entry) => entry.slug !== null) ?? aPost();
+		const edited = aPost(5);
+		await client.entries.update({ id: edited.id, fields: edited.fields });
+		const { items } = await client.entries.list({ collection: "posts", draft: true, limit: 200 });
+		expect(items[0]?.id).toBe(edited.id);
+		client.updateSnapshot((prev) => ({
+			...prev,
+			entries: prev.entries.map((entry) => ({ ...entry, updated_at: new Date(0) })).reverse(),
+		}));
+		const tied = (await client.entries.list({ collection: "posts", draft: true, limit: 200 })).items;
+		expect(tied.map((entry) => entry.id)).toEqual(tied.map((entry) => entry.id).sort());
+	});
+
+	it("주소나 필수 필드가 비면 발행을 거절하고 초안으로 둔다", async () => {
+		const client = createMemoryClient();
+		const noSlug = posts().find((entry) => entry.slug === null);
+		if (noSlug === undefined) throw new Error("기본 시나리오에 슬러그 없는 글이 있어야 한다");
+		expect(await codeOf(client.entries.publish({ id: noSlug.id }))).toBe("BAD_REQUEST");
+		expect((await client.entries.get({ id: noSlug.id })).locales).toEqual(noSlug.locales);
+		const post = aPost();
+		await client.entries.update({ id: post.id, fields: { ...post.fields, title: "" } });
+		expect(await codeOf(client.entries.publish({ id: post.id }))).toBe("BAD_REQUEST");
+	});
+
+	it("고른 분기의 필수 하위 필드가 비거나 분기가 스키마에 없으면 발행을 거절한다", async () => {
+		const client = createMemoryClient();
+		const post = aPost();
+		const schema = structuredClone(client.getSnapshot().schema);
+		const url = { type: "text" as const, required: true };
+		if (schema.collections.posts) {
+			schema.collections.posts.fields.source = { type: "conditional", options: { link: { fields: { url } } } };
+		}
+		await client.schema.update(schema);
+		const withSource = (source: unknown) =>
+			client.entries.update({ id: post.id, fields: { ...post.fields, source } as Record<string, unknown> });
+		await withSource({ option: "link", fields: { url: "" } });
+		expect(await codeOf(client.entries.publish({ id: post.id }))).toBe("BAD_REQUEST");
+		await withSource({ option: "사라짐", fields: {} });
+		expect(await codeOf(client.entries.publish({ id: post.id }))).toBe("BAD_REQUEST");
+		await withSource({ option: "link", fields: { url: "https://monti.dev" } });
+		expect((await client.entries.publish({ id: post.id })).locales.ko).toBe("published");
+	});
+
+	it("필드나 본문이 휴지통에 있는 대상을 가리키면 발행을 거절하고, 되살리면 발행한다", async () => {
+		const client = createMemoryClient();
+		const post = aPost();
+		const tag = (post.fields.tags as string[])[0] ?? "";
+		const bodyImage = post.body?.blocks.find((block) => block.type === "image")?.attrs?.mediaId;
+		for (const id of [tag, String(post.fields.cover), String(bodyImage)]) {
+			await client.trash.move({ id });
+			expect(await codeOf(client.entries.publish({ id: post.id }))).toBe("BAD_REQUEST");
+			await client.trash.restore({ id });
+		}
+		expect((await client.entries.publish({ id: post.id })).locales.ko).toBe("published");
+	});
+
+	it("다른 글이 이미 발행한 주소로는 발행하지 못한다", async () => {
+		const client = createMemoryClient();
+		const live = posts().find((entry) => entry.locales.ko === "published" && entry.slug !== null);
+		if (live === undefined) throw new Error("기본 시나리오에 발행된 글이 있어야 한다");
+		// 발행본은 옛 주소 그대로이고 작업본만 새 주소다.
+		await client.entries.update({ id: live.id, slug: "moved-away" });
+		await client.entries.update({ id: aPost().id, slug: live.slug });
+		expect(await codeOf(client.entries.publish({ id: aPost().id }))).toBe("CONFLICT");
+		await client.entries.unpublish({ id: live.id });
+		expect((await client.entries.publish({ id: aPost().id })).slug).toBe(live.slug);
+	});
+
+	it("복제한 글은 원문 언어만 있는 새 초안이고, 겹치지 않는 `-copy` 주소를 받는다", async () => {
+		const client = createMemoryClient();
+		const post = posts().find((entry) => entry.slug !== null && Object.keys(entry.locales).length > 1) ?? aPost();
 		const copy = await client.entries.duplicate({ id: post.id });
 		expect(copy.id).not.toBe(post.id);
-		expect(copy.slug).toBe(`${post.slug}-2`);
-		expect(Object.values(copy.locales).every((state) => state === "draft")).toBe(true);
-		expect((await client.entries.duplicate({ id: post.id })).slug).toBe(`${post.slug}-3`);
+		expect(copy.slug).toBe(`${post.slug}-copy`);
+		expect(copy.locales).toEqual({ [post.source_locale]: "draft" });
+		expect((await client.entries.duplicate({ id: post.id })).slug).toBe(`${post.slug}-copy-2`);
 	});
 
 	it("언어를 더하고 빼고 원문 언어를 바꾼다", async () => {
@@ -424,6 +493,67 @@ describe("폴더 · 미디어 · 휴지통", () => {
 		expect(await client.trash.move({ id: folder.id })).toEqual({ kind: "folder", id: folder.id });
 		expect(client.getSnapshot().trashedMedia[0]).toEqual(file);
 		expect(client.getSnapshot().folders.some((item) => item.id === folder.id)).toBe(false);
+	});
+});
+
+describe("폴더 휴지통", () => {
+	/** 폴더 `안내`(글 · 하위 폴더 · 하위 폴더의 글)와, 그보다 먼저 따로 버린 글 하나. */
+	async function trashedFolder() {
+		const client = createMemoryClient();
+		const { folders, entries } = client.getSnapshot();
+		const child = folders.find((folder) => folder.scope === "posts" && folder.parent_id !== null);
+		const root = folders.find((folder) => folder.id === child?.parent_id);
+		if (child === undefined || root === undefined) throw new Error("기본 시나리오에 하위 폴더가 있어야 한다");
+		const inside = entries.filter((entry) => entry.folder_id === root.id || entry.folder_id === child.id);
+		const [alone, ...together] = inside.map((entry) => entry.id);
+		if (alone === undefined || together.length === 0) throw new Error("폴더 안에 글이 둘 이상 있어야 한다");
+		await client.trash.move({ id: alone });
+		await client.trash.move({ id: root.id });
+		const activeIds = () => {
+			const now = client.getSnapshot();
+			return new Set([...now.entries, ...now.folders, ...now.media].map((item) => item.id));
+		};
+		return { client, root, child, alone, together, activeIds };
+	}
+
+	it("폴더를 버리면 하위 폴더와 안의 글도 함께 빠지고, 휴지통에는 폴더 한 줄만 는다", async () => {
+		const { client, root, child, alone, together, activeIds } = await trashedFolder();
+		expect([root.id, child.id, ...together].filter((id) => activeIds().has(id))).toEqual([]);
+		const before = fixturesOf("default").trash.map((item) => item.id);
+		expect((await client.trash.list({})).map((item) => item.id)).toEqual([root.id, alone, ...before]);
+	});
+
+	it("폴더를 되살리면 함께 들어간 것만 돌아오고, 먼저 따로 버린 글은 휴지통에 남는다", async () => {
+		const { client, root, child, alone, together, activeIds } = await trashedFolder();
+		await client.trash.restore({ id: root.id });
+		expect([root.id, child.id, ...together].filter((id) => !activeIds().has(id))).toEqual([]);
+		expect(activeIds().has(alone)).toBe(false);
+		expect((await client.trash.get({ id: alone })).id).toBe(alone);
+		const restored = client.getSnapshot().entries.filter((entry) => together.includes(entry.id));
+		expect(restored.flatMap((entry) => Object.values(entry.locales)).every((state) => state === "draft")).toBe(true);
+	});
+
+	it("폴더를 영구 삭제하면 함께 들어간 것도 지우고, 먼저 따로 버린 글은 남긴다", async () => {
+		const { client, root, alone, together, activeIds } = await trashedFolder();
+		await client.trash.delete({ ids: [root.id] });
+		expect(together.filter((id) => activeIds().has(id))).toEqual([]);
+		const { trashedEntries, trashedFolders } = client.getSnapshot();
+		const left = trashedEntries.map((entry) => entry.id);
+		expect(together.filter((id) => left.includes(id))).toEqual([]);
+		expect(left).toContain(alone);
+		expect(trashedFolders).toEqual([]);
+	});
+
+	it("미디어 폴더를 버리고 되살리면 안의 파일도 함께 간다", async () => {
+		const client = createMemoryClient();
+		const { media } = client.getSnapshot();
+		const folderId = media.find((file) => file.folder_id !== null)?.folder_id ?? "";
+		const inside = media.filter((file) => file.folder_id === folderId).map((file) => file.id);
+		const listed = async () => (await client.media.list({ folder_id: folderId })).items.map((file) => file.id).sort();
+		await client.trash.move({ id: folderId });
+		expect(await listed()).toEqual([]);
+		await client.trash.restore({ id: folderId });
+		expect(await listed()).toEqual([...inside].sort());
 	});
 });
 

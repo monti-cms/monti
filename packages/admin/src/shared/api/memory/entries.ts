@@ -1,7 +1,8 @@
-import type { Doc, Entry } from "../../../data/types.ts";
+import type { Doc, Entry, In } from "../../../data/types.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { AdminClientError } from "../client.ts";
 import { listEntries } from "./entry-list.ts";
+import { rejectUnpublishable } from "./publish-check.ts";
 import { found, type Handlers, replaced } from "./store.ts";
 
 // `entries`의 메모리 작업. 픽스처의 글은 원문 언어의 작업본 한 벌이고, 언어별 상태는 `locales`에 있다.
@@ -13,11 +14,9 @@ function touched(state: Fixtures, id: string, change: (entry: Entry) => Entry) {
 	return { out: entry, next: { ...state, entries: replaced(state.entries, id, () => entry) } };
 }
 
-/** 같은 컬렉션 · 언어에서 아직 쓰지 않은 `base`, `<base>-2`, `<base>-3`… 가운데 첫 번째. */
-function freeSlug(state: Fixtures, source: Entry, base: string): string {
-	const taken = new Set(
-		state.entries.filter((entry) => entry.collection === source.collection).map((entry) => entry.slug),
-	);
+/** 같은 컬렉션에서 아직 쓰지 않은 `base`, `<base>-2`, `<base>-3`… 가운데 첫 번째. */
+function freeSlug(state: Fixtures, collection: string, base: string): string {
+	const taken = new Set(state.entries.filter((entry) => entry.collection === collection).map((entry) => entry.slug));
 	let slug = base;
 	for (let n = 2; taken.has(slug); n += 1) slug = `${base}-${n}`;
 	return slug;
@@ -84,6 +83,30 @@ function setPublication(
 	return { out: step.out, next: { ...step.next, publishedSnapshots: nextSnapshots } };
 }
 
+/** 새 글(원문 언어의 초안)을 맨 앞에 더한다. 주소가 겹치면 거절한다. */
+function created(state: Fixtures, input: In<"entries", "create">) {
+	if (input.slug) {
+		const dup = state.entries.some((item) => item.collection === input.collection && item.slug === input.slug);
+		if (dup) throw new AdminClientError("CONFLICT", `이미 쓰고 있는 슬러그다: ${input.slug}`);
+	}
+	const now = new Date();
+	const entry: Entry = {
+		id: crypto.randomUUID(),
+		collection: input.collection,
+		locale: input.locale,
+		source_locale: input.locale,
+		folder_id: input.folder_id ?? null,
+		slug: input.slug ?? null,
+		published_at: null,
+		created_at: now,
+		updated_at: now,
+		locales: { [input.locale]: "draft" },
+		fields: input.fields ?? {},
+		body: input.body as Doc | undefined,
+	};
+	return { out: entry, next: { ...state, entries: [entry, ...state.entries] } };
+}
+
 export const entries: Handlers<"entries"> = {
 	list: (state, input) => ({ out: listEntries(state, input) }),
 	get: (state, input) => {
@@ -99,28 +122,7 @@ export const entries: Handlers<"entries"> = {
 		if (input.draft === false) return { out: publishedView(state, entry, input.locale) };
 		return { out: entry };
 	},
-	create: (state, input) => {
-		if (input.slug) {
-			const dup = state.entries.some((item) => item.collection === input.collection && item.slug === input.slug);
-			if (dup) throw new AdminClientError("CONFLICT", `이미 쓰고 있는 슬러그다: ${input.slug}`);
-		}
-		const now = new Date();
-		const entry: Entry = {
-			id: crypto.randomUUID(),
-			collection: input.collection,
-			locale: input.locale,
-			source_locale: input.locale,
-			folder_id: input.folder_id ?? null,
-			slug: input.slug ?? null,
-			published_at: null,
-			created_at: now,
-			updated_at: now,
-			locales: { [input.locale]: "draft" },
-			fields: input.fields ?? {},
-			body: input.body as Doc | undefined,
-		};
-		return { out: entry, next: { ...state, entries: [entry, ...state.entries] } };
-	},
+	create: created,
 	update: (state, input) => {
 		if ("ids" in input) {
 			for (const id of input.ids) found(state.entries, id, "글");
@@ -178,7 +180,10 @@ export const entries: Handlers<"entries"> = {
 	},
 	publish: (state, input) => {
 		const entry = found(state.entries, input.id, "글");
-		const status = entry.locales[input.locale ?? entry.source_locale];
+		const target = input.locale ?? entry.source_locale;
+		rejectMissingLocale(entry, target);
+		rejectUnpublishable(state, entry, target);
+		const status = entry.locales[target];
 		// core처럼 시각 없이 다시 발행하면 그 언어가 처음 발행된 시각을 둔다. 처음 발행이면 지금이다.
 		const kept = status === "published" || status === "changed" ? entry.published_at : null;
 		const at = input.published_at === undefined ? (kept ?? new Date()) : new Date(input.published_at);
@@ -186,18 +191,11 @@ export const entries: Handlers<"entries"> = {
 	},
 	unpublish: (state, input) => setPublication(state, input.id, input.locale, "draft", null),
 	duplicate: (state, input) => {
-		const source = found(state.entries, input.id, "글");
-		const now = new Date();
-		const copy: Entry = {
-			...source,
-			id: crypto.randomUUID(),
-			slug: input.slug ?? (source.slug === null ? null : freeSlug(state, source, source.slug)),
-			published_at: null,
-			created_at: now,
-			updated_at: now,
-			locales: Object.fromEntries(Object.keys(source.locales).map((code) => [code, "draft" as const])),
-		};
-		return { out: copy, next: { ...state, entries: [copy, ...state.entries] } };
+		const { collection, source_locale, folder_id, slug, fields, body } = found(state.entries, input.id, "글");
+		const copySlug = slug === null ? null : freeSlug(state, collection, `${slug}-copy`);
+		// core처럼 원문 언어만 새 글로 만든다.
+		const copy = { collection, locale: source_locale, folder_id, slug: input.slug ?? copySlug, fields, body };
+		return created(state, copy);
 	},
 	replaceReferences: (state, input) => {
 		const target = found(state.entries, input.from_id, "글").collection;

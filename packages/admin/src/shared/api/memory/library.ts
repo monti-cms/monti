@@ -1,10 +1,9 @@
-import type { Folder, MediaDetail, MediaListInput, TrashItem } from "../../../data/types.ts";
+import type { Folder, MediaDetail, MediaListInput } from "../../../data/types.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { AdminClientError } from "../client.ts";
 import { byId, found, type Handlers, paged, rejectFolder, replaced } from "./store.ts";
 
-// `folders` · `media` · `trash`의 메모리 작업. 휴지통으로 옮긴 항목의 원래 모습은 `trashed*`에 두어 복원할 때 돌려 놓는다
-// (화면이 쓰던 픽스처의 약속과 같다). core와 다른 점은 `memory-client.ts` 머리말에 모아 적는다.
+// `folders` · `media`의 메모리 작업. core와 다른 점은 `memory-client.ts` 머리말에 모아 적는다.
 
 export const folders: Handlers<"folders"> = {
 	list: (state, input) => ({ out: state.folders.filter((folder) => folder.scope === input.scope) }),
@@ -148,74 +147,3 @@ export function mediaHandlers(uploads: Uploads): Handlers<"media"> {
 		},
 	};
 }
-
-/** 지금 자리에서 휴지통으로 옮긴 픽스처와 그 항목. */
-function moved(state: Fixtures, id: string): { item: TrashItem; next: Fixtures } {
-	const trashed_at = new Date();
-	const entry = state.entries.find((candidate) => candidate.id === id);
-	if (entry !== undefined) {
-		const name = entry.slug;
-		const rest = state.entries.filter((candidate) => candidate.id !== id);
-		const item: TrashItem = { kind: "entry", id, name, trashed_at };
-		return { item, next: { ...state, entries: rest, trashedEntries: [entry, ...state.trashedEntries] } };
-	}
-	const file = state.media.find((candidate) => candidate.id === id);
-	if (file !== undefined) {
-		const rest = state.media.filter((candidate) => candidate.id !== id);
-		const item: TrashItem = { kind: "media", id, name: file.filename, trashed_at };
-		return { item, next: { ...state, media: rest, trashedMedia: [file, ...state.trashedMedia] } };
-	}
-	const folder = found(state.folders, id, "항목");
-	const rest = state.folders.filter((candidate) => candidate.id !== id);
-	const item: TrashItem = { kind: "folder", id, name: folder.name, trashed_at };
-	return { item, next: { ...state, folders: rest, trashedFolders: [folder, ...state.trashedFolders] } };
-}
-
-/** 휴지통에서 `ids`를 뺀 픽스처. `restore`면 원래 자리로 돌려 놓고, 글은 발행하지 않은 초안으로 되살린다. */
-function takenOut(state: Fixtures, ids: ReadonlySet<string>, restore: boolean): Fixtures {
-	const keep = <T extends { id: string }>(items: readonly T[]) => items.filter((item) => !ids.has(item.id));
-	const back = <T extends { id: string }>(items: readonly T[]) =>
-		restore ? items.filter((item) => ids.has(item.id)) : [];
-	const drafts = back(state.trashedEntries).map((entry) => ({
-		...entry,
-		published_at: null,
-		locales: Object.fromEntries(Object.keys(entry.locales).map((code) => [code, "draft" as const])),
-	}));
-	return {
-		...state,
-		trash: keep(state.trash),
-		trashedEntries: keep(state.trashedEntries),
-		trashedMedia: keep(state.trashedMedia),
-		trashedFolders: keep(state.trashedFolders),
-		entries: [...drafts, ...state.entries],
-		media: [...back(state.trashedMedia), ...state.media],
-		folders: [...back(state.trashedFolders), ...state.folders],
-	};
-}
-
-const refOf = ({ kind, id }: TrashItem) => ({ kind, id });
-
-export const trash: Handlers<"trash"> = {
-	move: (state, input) => {
-		const { item, next } = moved(state, input.id);
-		return { out: refOf(item), next: { ...next, trash: [item, ...next.trash] } };
-	},
-	list: (state) => ({ out: state.trash }),
-	get: (state, input) => ({ out: found(state.trash, input.id, "휴지통 항목") }),
-	restore: (state, input) => {
-		const item = found(state.trash, input.id, "휴지통 항목");
-		return { out: refOf(item), next: takenOut(state, new Set([item.id]), true) };
-	},
-	delete: (state, input) => {
-		if ("id" in input) {
-			const item = found(state.trash, input.id, "휴지통 항목");
-			return { out: refOf(item), next: takenOut(state, new Set([item.id]), false) };
-		}
-		const picked = state.trash.filter((item) => {
-			if ("ids" in input) return input.ids.includes(item.id);
-			if ("before" in input) return item.trashed_at < new Date(input.before);
-			return true;
-		});
-		return { out: picked.map(refOf), next: takenOut(state, new Set(picked.map((item) => item.id)), false) };
-	},
-};
