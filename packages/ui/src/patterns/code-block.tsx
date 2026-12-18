@@ -1,5 +1,6 @@
+import { Input as InputPrimitive } from "@base-ui/react/input";
 import { Check, Copy } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useState } from "react";
 import { Button, Icon } from "../foundation.ts";
 
 // shadcn/ui(base-nova) code-block을 Monti 토큰으로 옮겼다. 코드 · 도구 출력 · 로그 · 차이(diff)는 손으로 만든 <pre> 대신 이것을 쓴다.
@@ -66,6 +67,26 @@ export function CodeBlockTitle({ children }: { children: ReactNode }) {
 			className="min-w-0 truncate font-medium font-sans text-ink text-type-control group-data-[size=sm]/code-block:text-type-caption group-data-[tone=error]/code-block:text-danger [&_svg:not([class*='size-'])]:size-3.5 [&_svg]:pointer-events-none [&_svg]:inline-block [&_svg]:align-middle *:[svg]:me-1.5"
 		>
 			{children}
+		</div>
+	);
+}
+
+/** 언어 칸의 글자. 면도 테두리도 초점 고리도 없고, 좌우 여백은 머리 줄이 정한다. */
+const LANGUAGE =
+	"h-6 w-full min-w-0 border-0 bg-transparent p-0 text-ink-soft text-type-label outline-none placeholder:font-normal placeholder:text-ink-soft focus:text-ink disabled:pointer-events-none disabled:opacity-40";
+
+export interface CodeBlockLanguageProps
+	extends Omit<ComponentProps<typeof InputPrimitive>, "className" | "style" | "size"> {
+	/** 읽기 전용이면 칸 없이 값을 글자로만 보인다. */
+	readOnly?: boolean;
+}
+
+/** 머리 줄의 언어 칸(144px). 글만 보이는 24px 칸이다. */
+export function CodeBlockLanguage({ readOnly, ...props }: CodeBlockLanguageProps) {
+	if (readOnly) return <span className="min-w-0 truncate font-sans text-type-label">{props.value}</span>;
+	return (
+		<div className="w-36">
+			<InputPrimitive data-slot="code-block-language" className={LANGUAGE} {...props} />
 		</div>
 	);
 }

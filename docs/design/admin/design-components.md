@@ -302,12 +302,13 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 켜고 끄는 머리 줄 버튼(`글 설정`, 서식 막대)이다. 꺼지면 투명 바탕에 흐린 글자이고 가리키면 `state-layer`가 덮인다. 켜지면 `selected` 바탕에 본 글자로 서고 `aria-pressed`로 알린다. `size`는 `sm` 28 · `md` 32px이고, `iconOnly`면 정사각형이다. 스토리: `controls.stories.tsx`.
 
-#### CodeBlock · CodeBlockHeader · CodeBlockTitle · CodeBlockActions · CodeBlockCopyButton · CodeBlockContent · CodeBlockLine
+#### CodeBlock · CodeBlockHeader · CodeBlockTitle · CodeBlockLanguage · CodeBlockActions · CodeBlockCopyButton · CodeBlockContent · CodeBlockLine
 
 코드, 도구 출력, 로그, 차이(diff)를 담는다. 손으로 만든 `<pre>` 대신 이것을 쓴다. 스토리: `code-block.stories.tsx`.
 
 - `line` 테두리를 두른 `block` 상자이고 모서리는 `rounded-around-2`, 글자는 `control` 단계(`size="sm"`이면 `caption`)다. 내용 칸이 키보드 초점을 받으면 덩어리 전체에 초점 고리가 선다.
 - `CodeBlockHeader`는 `fill` 띠이고 아랫선으로 코드와 나뉜다.
+- `CodeBlockLanguage`는 머리 줄의 언어 칸(144px)이다. 면 · 테두리 · 초점 고리 없이 글만 보이는 24px 칸이고, `readOnly`면 칸 없이 값을 글자로만 보인다.
 - 코드는 줄바꿈하지 않는다. 넘치면 옆으로 스크롤하고, 오른쪽에 더 있는 동안 끝 48px이 흐려진다(`scroll-fade-end`). 넘치지 않거나 끝까지 밀면 흐려지지 않는다. 줄 번호를 켜면 번호와 `+` · `−`가 왼쪽에 붙어 남는다. `wrap`은 도구 출력과 오류에만 쓴다.
 - 글 본문 안의 코드 블록(읽기 · 편집기)도 같은 상자와 같은 흐림이다(`reading.css` · `editor.css`).
 - `tone="error"`는 실패한 일의 출력이다. 다른 오류와 같은 옅은 빨간 면 + `danger-line` 테두리 + 빨간 글자로 선다.

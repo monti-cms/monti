@@ -45,6 +45,8 @@ export {
 	CodeBlockCopyButton,
 	type CodeBlockCopyButtonProps,
 	CodeBlockHeader,
+	CodeBlockLanguage,
+	type CodeBlockLanguageProps,
 	CodeBlockLine,
 	type CodeBlockLineProps,
 	type CodeBlockLineVariant,

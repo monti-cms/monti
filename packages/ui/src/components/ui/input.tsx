@@ -27,13 +27,7 @@ export const inputVariants = cva(
 	},
 );
 
-/** 다른 부품의 줄에 바로 쓰는 칸(코드 블록의 언어). 글만 보이고 면도 테두리도 초점 고리도 없으며, 좌우 여백은 놓인 줄이 정한다. */
-const INLINE =
-	"h-6 w-full min-w-0 border-0 bg-transparent p-0 text-ink-soft text-type-label outline-none placeholder:font-normal placeholder:text-ink-soft focus:text-ink disabled:pointer-events-none disabled:opacity-40";
-
 export interface InputProps extends Omit<ComponentProps<typeof InputPrimitive>, "className" | "style" | "size"> {
-	/** 모양. 기본 `"filled"`. `"inline"`은 다른 부품의 줄에 바로 쓰는 24px 칸이고, 크기는 하나다. */
-	variant?: "filled" | "inline";
 	/** 컨트롤 높이 단계. Button과 같은 md(32px)가 기본이다. */
 	size?: FieldSize;
 	/**
@@ -44,7 +38,7 @@ export interface InputProps extends Omit<ComponentProps<typeof InputPrimitive>, 
 	diff?: ReactNode;
 }
 
-export function Input({ variant = "filled", size = "md", diff, ...props }: InputProps) {
+export function Input({ size = "md", diff, ...props }: InputProps) {
 	const proposed = diff != null;
 	return (
 		<DiffFrame
@@ -57,9 +51,9 @@ export function Input({ variant = "filled", size = "md", diff, ...props }: Input
 		>
 			<InputPrimitive
 				data-slot="input"
-				data-size={variant === "filled" ? size : undefined}
+				data-size={size}
 				className={cn(
-					variant === "inline" ? INLINE : inputVariants({ size }),
+					inputVariants({ size }),
 					proposed && [behindDiff, "col-start-1 row-start-1 h-full", size === "sm" ? "min-h-7" : "min-h-8"],
 				)}
 				{...props}

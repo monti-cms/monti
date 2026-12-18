@@ -1,4 +1,4 @@
-import { CodeBlock, CodeBlockActions, CodeBlockCopyButton, CodeBlockHeader, Input } from "@monti-cms/ui";
+import { CodeBlock, CodeBlockActions, CodeBlockCopyButton, CodeBlockHeader, CodeBlockLanguage } from "@monti-cms/ui";
 import { NodeViewContent, NodeViewWrapper, type ReactNodeViewProps } from "@tiptap/react";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
 import { typeBlockAttr, useBodyHost } from "./body-host.tsx";
@@ -15,13 +15,7 @@ export function CodeView({ editor, node, getPos }: ReactNodeViewProps) {
 			<CodeBlock>
 				<div contentEditable={false}>
 					<CodeBlockHeader>
-						{readOnly ? (
-							<span className="min-w-0 truncate font-sans text-type-label">{language}</span>
-						) : (
-							<div className="w-36">
-								<Input variant="inline" placeholder={m.language} aria-label={m.language} {...field} />
-							</div>
-						)}
+						<CodeBlockLanguage readOnly={readOnly} placeholder={m.language} aria-label={m.language} {...field} />
 						<CodeBlockActions>
 							<CodeBlockCopyButton value={node.textContent} label={m.copy} copiedLabel={m.copied} />
 						</CodeBlockActions>
