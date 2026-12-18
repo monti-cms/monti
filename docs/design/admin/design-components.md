@@ -146,7 +146,7 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 - 줄 사이 선이 없다. 짝수 줄은 `row-stripe`, 가리킨 줄은 `row-hover`, 고른 줄(`selected`)과 끌어 놓을 줄(`dropTarget`)은 `row-selected`로 칠하고, 이어서 고른 줄은 모서리를 이어 붙인다. 끄는 중인 줄(`dragging`)은 40%로 흐려지고, `TableBody`가 `aria-busy`면 표 전체가 60%로 흐려진다.
 - 머리는 위에 붙어 서고(`sticky`), 흰 판 바탕에 `line` 밑줄, 높이 36px, `caption` 600 흐린 글자다. 셀은 높이 40px에 좌우 안쪽 여백 12px(첫 셀 앞 · 끝 셀 뒤는 10px)이고, 줄 양 끝 모서리는 `control`이다.
 - 셀 배치는 `align`(`start` · `end`), `compact`(체크 상자나 아이콘만 든 셀), `grow`(남는 폭을 차지하는 제목, 넘치면 말줄임)로 정한다.
-- `layout="fixed"`면 `TableHead`의 `widthPercent`로 폭을 나눈다. `onResize`를 주면 머리 오른쪽에 24px 폭의 열 너비 핸들이 서서 끌거나 ← →(16px씩)로 옆 열과 폭을 나누고, Home이나 두 번 누르기로 기본값으로 돌린다. `reorderable`이면 머리를 끌어 열 순서를 바꾼다. `interactive`는 필터 · 정렬 버튼이 든 머리 셀이다.
+- `layout="fixed"`면 `TableHead`의 `widthPercent`로 폭을 나눈다. `onResize`를 주면 머리 오른쪽에 24px 폭의 열 너비 핸들이 서서 끌거나 ← →(16px씩)로 옆 열과 폭을 나누고, Home이나 두 번 누르기로 기본값으로 돌린다. `interactive`는 필터 · 정렬 버튼이 든 머리 셀이다.
 
 ### Tabs · TabList · Tab · TabPanel
 
