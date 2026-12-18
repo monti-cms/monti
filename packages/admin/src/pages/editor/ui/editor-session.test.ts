@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Collection, Entry } from "../../../data/types.ts";
+import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
 import { createEditorSession, type EditorSession } from "./editor-session.ts";
 
@@ -80,11 +81,17 @@ function scene(start: Entry = entry("가")) {
 		else call.resolve(outcome.value);
 		await settle();
 	}
-	return { session, handlers: handlers.current, invalidate, sent, answer };
+	/** 서버로 간 작업들의 이름을 차례대로. */
+	const ops = () => calls.map((call) => call.op);
+	return { session, handlers: handlers.current, invalidate, sent, ops, answer };
 }
 
 const retitle = (session: EditorSession, title: string) =>
 	session.edit((draft) => ({ ...draft, fields: { ...draft.fields, title } }));
+
+/** 서버로 간 고치기의 제목과 `expected_updated_at`. */
+const updatesOf = (sent: ReturnType<typeof scene>["sent"]) =>
+	sent("update").map(({ input }) => [(input.fields as Record<string, unknown>).title, input.expected_updated_at]);
 
 const conflict = () => new AdminClientError("CONFLICT", "충돌");
 
@@ -169,7 +176,125 @@ describe("편집 세션의 줄", () => {
 	});
 });
 
+describe("저장한 뒤", () => {
+	it("회귀: 저장하면 글 조회를 모두 다시 읽게 한다(목록에 옛 제목이 남지 않는다)", async () => {
+		const { session, invalidate, answer } = scene();
+		retitle(session, "나");
+		void session.save();
+		await answer("update", { value: entry("나", AT + 1) });
+		expect(invalidate.mock.calls).toEqual([[{ queryKey: entryQueries.all }]]);
+	});
+});
+
+describe("거절된 저장", () => {
+	it("회귀: 새 글의 첫 저장이 `CONFLICT`면 다시 읽지 않고 주소 중복으로 알리며 글 설정을 연다", async () => {
+		const { session, handlers, sent, answer } = scene(entry("", AT, { id: "new" }));
+		void session.save();
+		await answer("create", { error: conflict() });
+		expect({
+			reads: sent("get").length,
+			notices: handlers.notice.mock.calls.map(([notice]) => notice.kind),
+			settings: handlers.openSettings.mock.calls.length,
+			slugTaken: session.getState().slugTaken,
+		}).toEqual({ reads: 0, notices: ["slugTaken"], settings: 1, slugTaken: true });
+	});
+
+	it("회귀: `CONFLICT` 뒤 다시 읽기가 실패하면 처음의 `CONFLICT` 오류를 알리고, 충돌 창 없이 초안을 지킨다", async () => {
+		const { session, handlers, answer } = scene();
+		const refused = conflict();
+		retitle(session, "나");
+		void session.save();
+		await answer("update", { error: refused });
+		await answer("get", { error: new Error("연결 끊김") });
+		const { conflict: dialog, draft } = session.getState();
+		expect({ dialog, title: draft.fields.title }).toEqual({ dialog: null, title: "나" });
+		expect(handlers.notice.mock.calls.map(([{ kind, error }]) => ({ kind, same: error === refused }))).toEqual([
+			{ kind: "error", same: true },
+		]);
+	});
+
+	it("회귀: 발행 앞의 저장이 실패하면 발행하지 않고 오류를 한 번만 알린다", async () => {
+		const { session, handlers, sent, answer } = scene();
+		retitle(session, "나");
+		void session.publish();
+		await answer("update", { error: new AdminClientError("INTERNAL_ERROR", "실패") });
+		expect({
+			publishes: sent("publish").length,
+			notices: handlers.notice.mock.calls.map(([notice]) => notice.kind),
+		}).toEqual({ publishes: 0, notices: ["error"] });
+	});
+});
+
+describe("글 작업", () => {
+	it("회귀: 휴지통 · 발행 취소 · 되돌리기는 연달아 두 번 눌러도 한 번만 보내고, 저장한 적 없는 새 글은 보내지 않는다", async () => {
+		const tasks = [
+			{ run: (s: EditorSession) => s.trash(), ops: ["trash"] },
+			{ run: (s: EditorSession) => s.unpublish(), ops: ["unpublish"] },
+			{ run: (s: EditorSession) => s.revert(), ops: ["get", "get", "update"] },
+		];
+		const requests = [];
+		for (const { run, ops } of tasks) {
+			const twice = scene();
+			void run(twice.session);
+			void run(twice.session);
+			for (const op of ops) await twice.answer(op, { value: entry("가", AT + 1) });
+			const fresh = scene(entry("", AT, { id: "new" }));
+			void run(fresh.session);
+			await settle();
+			requests.push({ twice: twice.ops(), fresh: fresh.ops() });
+		}
+		expect(requests).toEqual(tasks.map(({ ops }) => ({ twice: ops, fresh: [] })));
+	});
+
+	it("회귀: 다른 작업이 진행 중이면 미리보기는 글을 돌려주지 않는다", async () => {
+		const { session, answer } = scene();
+		void session.unpublish();
+		const ready = session.preview();
+		await answer("unpublish", { value: entry("가", AT + 1) });
+		expect(await ready).toBeNull();
+	});
+});
+
 describe("떠난 세션", () => {
+	it("회귀: 앞 저장이 나가 있는 동안 누른 저장은, 자동 저장이 이미 줄에 서 있었어도 화면을 떠난 뒤 마지막 초안으로 나간다", async () => {
+		const updates = [];
+		for (const autosaveWaits of [false, true]) {
+			const { session, sent, answer } = scene();
+			retitle(session, "나");
+			void session.save();
+			await settle();
+			retitle(session, "다");
+			if (autosaveWaits) await vi.advanceTimersByTimeAsync(100);
+			void session.save();
+			session.detach();
+			await answer("update", { value: entry("나", AT + 1) });
+			updates.push(updatesOf(sent));
+		}
+		const both = [
+			["나", new Date(AT).toISOString()],
+			["다", new Date(AT + 1).toISOString()],
+		];
+		expect(updates).toEqual([both, both]);
+	});
+
+	it("회귀: 앞 저장이 나가 있는 동안 줄에 선 자동 저장은, 겹쳐 걸렸어도 화면을 떠나거나 글을 버리면 나가지 않는다", async () => {
+		const updates = [];
+		for (const leave of [(s: EditorSession) => s.detach(), (s: EditorSession) => s.discard()]) {
+			const { session, sent, answer } = scene();
+			retitle(session, "나");
+			void session.save();
+			await settle();
+			for (const title of ["다", "라"]) {
+				retitle(session, title);
+				await vi.advanceTimersByTimeAsync(100);
+			}
+			leave(session);
+			await answer("update", { value: entry("나", AT + 1) });
+			updates.push(updatesOf(sent).map(([title]) => title));
+		}
+		expect(updates).toEqual([["나"], ["나"]]);
+	});
+
 	it("자동 저장 타이머는 나가지 않는다", async () => {
 		const { session, sent } = scene();
 		retitle(session, "나");

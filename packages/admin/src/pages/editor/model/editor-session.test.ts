@@ -13,6 +13,7 @@ import {
 	type SessionState,
 	saveStep,
 	sendStarted,
+	slugRejected,
 	staleConflict,
 } from "./editor-session.ts";
 
@@ -79,6 +80,11 @@ describe("편집 세션 규칙", () => {
 			"stale",
 		]);
 	});
+
+	it("회귀: 주소 중복으로 거절된 초안을 다시 보내 저장되면 주소 중복 표시를 지운다", () => {
+		const rejected = slugRejected(openSession(entry(), false));
+		expect([rejected.slugTaken, afterSave(rejected, rejected.draft, entry()).slugTaken]).toEqual([true, false]);
+	});
 });
 
 describe("편집 세션 키", () => {
@@ -106,5 +112,14 @@ describe("편집 세션 키", () => {
 			followAddress(moved, fresh).key,
 		];
 		expect(keys.filter((key) => key === adopted.key)).toEqual([]);
+	});
+
+	it("회귀: 새 글 주소에서 템플릿이나 폴더만 바뀌어도 새 세션이다", () => {
+		const held = firstSessionKey(fresh);
+		const keys = [
+			followAddress(held, { ...fresh, template: "t-2" }).key,
+			followAddress(held, { ...fresh, folder: "f-2" }).key,
+		];
+		expect(keys.filter((key) => key === held.key)).toEqual([]);
 	});
 });

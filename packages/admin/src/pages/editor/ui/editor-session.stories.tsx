@@ -16,6 +16,7 @@ import {
 	TAG_ID,
 } from "./story-fixtures.ts";
 import { EditorHarness, EditorProviders, isSaved, press, pressSave, SideEditorHarness } from "./story-harness.tsx";
+import { useRelationCreate } from "./use-relation-create.ts";
 
 const meta: Meta<typeof EditorHarness> = {
 	component: EditorHarness,
@@ -370,5 +371,54 @@ export const LeaveReasonStaysWhileOpen: Story = {
 			dialog.queryByText("방금 고친 내용이 사라져요.") !== null,
 			dialog.queryByText("올리는 중인 파일이 글에 들어가지 않아요.") !== null,
 		]).toEqual([true, false]);
+	},
+};
+
+const relations = (() => {
+	const bag: { names: unknown[]; release: () => void; create: ReturnType<typeof useRelationCreate>["create"] } = {
+		names: [],
+		release: () => undefined,
+		create: async () => null,
+	};
+	const schema = makeBaseSchema();
+	const locale = () => "ko";
+	const pushToast = fn();
+	function RelationCreator() {
+		bag.create = useRelationCreate({ schema, locale, pushToast }).create;
+		return null;
+	}
+	return {
+		bag,
+		render: () => {
+			const client = seedFixtures();
+			const held = new Promise<void>((resolve) => {
+				bag.release = resolve;
+			});
+			const create = client.entries.create.bind(client.entries);
+			bag.names = [];
+			client.entries.create = async (input) => {
+				bag.names.push(input.fields?.name);
+				await held;
+				return create(input);
+			};
+			return (
+				<EditorProviders client={client}>
+					<RelationCreator />
+				</EditorProviders>
+			);
+		},
+	};
+})();
+
+export const SameRelationNameIsCreatedOnce: Story = {
+	name: "회귀: 관계 글을 만드는 동안 대소문자나 앞뒤 공백만 다른 같은 이름은 다시 만들지 않고, 다른 이름은 만든다",
+	render: relations.render,
+	play: async () => {
+		const { bag } = relations;
+		const results = ["News", "News", " news ", "NEWS", "Other"].map((name) => bag.create("tags", name));
+		await waitFor(() => expect(bag.names).toEqual(["News", "Other"]));
+		bag.release();
+		const made = (await Promise.all(results)).map((id) => id !== null);
+		expect(made).toEqual([true, false, false, false, true]);
 	},
 };

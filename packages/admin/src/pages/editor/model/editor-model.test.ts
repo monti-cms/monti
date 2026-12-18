@@ -349,4 +349,17 @@ describe("pages/editor 순수 모델", () => {
 		// ADM-EDT-41.2
 		expect(slugFromTitle("   ---   ")).toBeNull();
 	});
+
+	it("회귀: 필드 값의 객체 키 차례만 다르면 고친 것이 아니다", () => {
+		const draft = (source: unknown): EditorDraft => ({ slug: "a", fields: { source } });
+		const mine = draft({ option: "external", fields: { url: "https://a.dev", label: "가" } });
+		const server = draft({ fields: { label: "가", url: "https://a.dev" }, option: "external" });
+		expect(isDraftDirty(mine, server)).toBe(false);
+	});
+
+	it("회귀: 최신본의 주소가 내 것과 다르면 충돌 비교에 주소 차이가 나온다", () => {
+		const collection: Collection = { label: "글", body: false, fields: {} };
+		const diff = diffConflict({ slug: "mine", fields: {} }, { slug: "latest", fields: {} }, collection);
+		expect(diff).toMatchObject({ slugChanged: true, mineSlug: "mine", latestSlug: "latest" });
+	});
 });

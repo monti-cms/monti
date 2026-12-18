@@ -162,4 +162,40 @@ describe("본문 변환 회귀", () => {
 			{ ...raw, id: "fresh" },
 		]);
 	});
+
+	it("회귀: 저장된 안전한 링크는 원형 보존 마크가 아니라 고칠 수 있는 링크로 연다", () => {
+		const href = "https://x.dev/a";
+		const [node] = opened({
+			...paragraph("p-1", ""),
+			content: [{ type: "text", text: "글", marks: [{ type: "link", href }] }],
+		});
+		expect(node?.content?.[0]?.marks).toEqual([{ type: "link", attrs: { href } }]);
+	});
+
+	it("회귀: 시작 번호를 적은 번호 목록은 그 번호로 열고, 적지 않은 목록은 편집기 기본값 1이 붙어도 적지 않은 채 저장한다", () => {
+		const numbered = list("orderedList", item("i-1", paragraph("p-1", "하나")));
+		const [five] = opened({ ...numbered, attrs: { start: 5 } });
+		expect(five?.attrs).toEqual({ blockId: "list", start: 5 });
+		const content = opened(numbered).map((node) => ({ ...node, attrs: { ...node.attrs, start: 1 } }));
+		expect(tiptapToDoc({ type: "doc", content }).blocks).toEqual([numbered]);
+	});
+
+	it("회귀: id가 없거나 겹친 블록은 목록 항목이나 원형 보존 블록 안쪽에서 이미 쓰는 id를 피해 새 id를 받는다", () => {
+		const block = (value: string, blockId?: string): TiptapNode => ({
+			type: "paragraph",
+			attrs: { blockId },
+			content: [text(value)],
+		});
+		// 새 id는 앞에서부터 `b-1`, `b-2`처럼 매겨지므로, 안쪽 id가 그 자리를 먼저 쓰고 있게 둔다.
+		const inner = item("i-1", paragraph("b-1", "안쪽 하나"), paragraph("b-3", "안쪽 둘"));
+		const deep: Block[] = [list("bulletList", inner), { id: "call", type: "callout", children: [inner] }];
+		for (const kept of deep) {
+			const content = [block("새 글"), block("원래", "dup"), block("복제", "dup"), ...opened(kept)];
+			const { blocks } = tiptapToDoc({ type: "doc", content });
+			const ids = blocks.slice(0, 3).map(({ id }) => id);
+			expect(blocks[3]).toEqual(kept);
+			expect(ids[1]).toBe("dup");
+			expect(new Set([...ids, "i-1", "b-1", "b-3", kept.id]).size).toBe(7);
+		}
+	});
 });
