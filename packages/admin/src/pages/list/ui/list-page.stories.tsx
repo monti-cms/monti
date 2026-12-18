@@ -514,7 +514,11 @@ export const SearchAndColumnFilters: Story = {
 		// ADM-LST-5.3
 		await waitFor(() => expect(canvas.queryByRole("button", { name: "상태 필터 지우기" })).toBeNull());
 		// ADM-LST-5.3
+		expect(await canvas.findByRole("link", { name: "API 발행 안내" })).toBeVisible();
+		// ADM-LST-5.3
 		expect(canvas.getByText("개발, 디자인, 메모")).toBeVisible();
+		// ADM-LST-5.3
+		expect(canvas.getByRole("button", { name: "시리즈 필터 지우기" })).toBeVisible();
 
 		await userEvent.click(canvas.getByRole("button", { name: "모두 지우기" }));
 		// ADM-LST-5.4
@@ -900,6 +904,8 @@ export const TrashUndoAndPublishedConfirm: Story = {
 	},
 };
 
+let bulkClient: MemoryClient | null = null;
+
 export const BulkActionsAndSelectAll: Story = {
 	name: "ADM-LST-12 여러 글을 골라 일괄 폴더 이동·발행·발행 취소·휴지통 이동과 선택 해제를 수행한다",
 	render: () => {
@@ -915,6 +921,11 @@ export const BulkActionsAndSelectAll: Story = {
 				makeEntry("p-p2", "발행 2", { locales: { ko: "published" }, hoursAgo: 5 }),
 			],
 		}));
+		spyOn(client.entries, "publish");
+		spyOn(client.entries, "unpublish");
+		spyOn(client.entries, "update");
+		spyOn(client.trash, "move");
+		bulkClient = client;
 		return <ListStoryHarness client={client} />;
 	},
 	play: async ({ canvas }) => {
@@ -934,8 +945,15 @@ export const BulkActionsAndSelectAll: Story = {
 			expect(canvas.queryByText("2개 선택")).toBeNull();
 		});
 		const row1 = canvas.getByRole("link", { name: "초안 1" }).closest("tr") as HTMLElement;
+		const row2 = canvas.getByRole("link", { name: "초안 2" }).closest("tr") as HTMLElement;
 		// ADM-LST-12.2
 		expect(within(row1).getByText("발행됨")).toBeVisible();
+		// ADM-LST-12.2
+		expect(within(row2).getByText("발행됨")).toBeVisible();
+		// ADM-LST-12.2
+		expect(bulkClient?.entries.publish).toHaveBeenCalledWith({ id: "p-d1", locale: "ko" });
+		// ADM-LST-12.2
+		expect(bulkClient?.entries.publish).toHaveBeenCalledWith({ id: "p-d2", locale: "ko" });
 
 		await userEvent.click(canvas.getByRole("checkbox", { name: "초안 1 고르기" }));
 		await userEvent.click(canvas.getByRole("checkbox", { name: "초안 2 고르기" }));
@@ -948,7 +966,13 @@ export const BulkActionsAndSelectAll: Story = {
 		await waitFor(() => {
 			// ADM-LST-12.2
 			expect(within(row1).getByText("초안")).toBeVisible();
+			// ADM-LST-12.2
+			expect(within(row2).getByText("초안")).toBeVisible();
 		});
+		// ADM-LST-12.2
+		expect(bulkClient?.entries.unpublish).toHaveBeenCalledWith({ id: "p-d1", locale: "ko" });
+		// ADM-LST-12.2
+		expect(bulkClient?.entries.unpublish).toHaveBeenCalledWith({ id: "p-d2", locale: "ko" });
 
 		await userEvent.click(canvas.getByRole("checkbox", { name: "초안 1 고르기" }));
 		await userEvent.click(canvas.getByRole("checkbox", { name: "초안 2 고르기" }));
@@ -958,6 +982,8 @@ export const BulkActionsAndSelectAll: Story = {
 			// ADM-LST-12.3
 			expect(canvas.queryByRole("link", { name: "초안 1" })).toBeNull();
 		});
+		// ADM-LST-12.3
+		expect(bulkClient?.entries.update).toHaveBeenCalledWith({ ids: ["p-d1", "p-d2"], folder_id: "f-guide" });
 		// ADM-LST-12.3
 		expect(canvas.queryByText("2개 선택")).toBeNull();
 
@@ -973,6 +999,10 @@ export const BulkActionsAndSelectAll: Story = {
 			// ADM-LST-12.4
 			expect(canvas.queryByRole("link", { name: "발행 1" })).toBeNull();
 		});
+		// ADM-LST-12.4
+		expect(bulkClient?.trash.move).toHaveBeenCalledWith({ id: "p-d3" });
+		// ADM-LST-12.4
+		expect(bulkClient?.trash.move).toHaveBeenCalledWith({ id: "p-p1" });
 
 		await userEvent.click(canvas.getByRole("checkbox", { name: "이 쪽 모두 고르기" }));
 		// ADM-LST-12.5
@@ -1181,6 +1211,8 @@ export const FolderValidationAndConflict: Story = {
 	},
 };
 
+let slowFolderClient: MemoryClient | null = null;
+
 export const DoubleSubmitGuard: Story = {
 	name: "ADM-LST-19 쓰기 요청 진행 중 중복 클릭을 차단한다",
 	render: () => {
@@ -1191,6 +1223,8 @@ export const DoubleSubmitGuard: Story = {
 			}),
 			{ delayMs: { "folders.create": 180 } },
 		);
+		spyOn(client.folders, "create");
+		slowFolderClient = client;
 		return <ListStoryHarness client={client} />;
 	},
 	play: async ({ canvas, canvasElement }) => {
@@ -1200,14 +1234,16 @@ export const DoubleSubmitGuard: Story = {
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "새 폴더" }));
 		await userEvent.type(await within(document.body).findByLabelText("폴더 이름"), "단건 폴더");
 		const submitBtn = within(document.body).getByRole("button", { name: "만들기" });
-		await userEvent.click(submitBtn);
-		// ADM-LST-19.1
-		expect(submitBtn).toBeDisabled();
 		fireEvent.click(submitBtn);
+		fireEvent.click(submitBtn);
+		// ADM-LST-19.1
+		await waitFor(() => expect(submitBtn).toBeDisabled());
 		await waitFor(() => {
 			// ADM-LST-19.1
 			expect(canvas.getAllByRole("link", { name: "단건 폴더" }).length).toBe(1);
 		});
+		// ADM-LST-19.1
+		expect(slowFolderClient?.folders.create).toHaveBeenCalledTimes(1);
 	},
 };
 
