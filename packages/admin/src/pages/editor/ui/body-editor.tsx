@@ -17,6 +17,7 @@ import { buildSlashItems } from "./engine/slash-items.ts";
 import { TableTools } from "./engine/table-tools.tsx";
 import { UploadCard } from "./engine/upload-card.tsx";
 import { type UploadTracker, useBodyUploads } from "./engine/use-body-uploads.ts";
+import { type CursorBlock, useCursorBlock } from "./engine/use-cursor-block.ts";
 import { escapeFromBody, useOutsidePress } from "./engine/use-dismiss.ts";
 import { useFloatingTools } from "./engine/use-floating-tools.ts";
 import { useSlashMenu } from "./engine/use-slash-menu.ts";
@@ -43,6 +44,8 @@ export interface BodyEditorProps {
 	handleRef?: RefObject<BodyEditorHandle | null>;
 	onChange?: (next: Doc) => void;
 	onHistoryChange?: (next: BodyHistory) => void;
+	/** 커서가 다른 블록으로 옮겨 가거나 본문에서 초점이 떠날 때 알린다. */
+	onCursorChange?: (next: CursorBlock | null) => void;
 	/** 본문에 올리는 파일이 생기고 끝날 때마다 알린다. 편집기가 사라지면 남은 올리기도 그만둔다. */
 	uploadTracker?: UploadTracker;
 }
@@ -77,6 +80,7 @@ export function BodyEditor({
 	handleRef,
 	onChange,
 	onHistoryChange,
+	onCursorChange,
 	uploadTracker,
 }: BodyEditorProps) {
 	const m = useMessages();
@@ -114,6 +118,7 @@ export function BodyEditor({
 	});
 
 	useHistoryReport(editor, onHistoryChange);
+	useCursorBlock(editor, onCursorChange);
 	useImperativeHandle(
 		handleRef,
 		() => ({

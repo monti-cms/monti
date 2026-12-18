@@ -1,21 +1,24 @@
-import { ScrollArea, StatusBar, Textarea } from "@monti-cms/ui";
+import { ScrollArea, StatusBar } from "@monti-cms/ui";
 import { type Dispatch, type ReactNode, type SetStateAction, useRef, useState } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { folderPath } from "../../../entities/folder/model/tree.ts";
 import { MediaWorkspace } from "../../../entities/media/ui/media-workspace.tsx";
-import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { isComposingKey } from "../../../shared/lib/keyboard.ts";
 import { isDirty, saveStatus } from "../model/editor-session.ts";
-import { BodyEditor, type BodyEditorHandle, type BodyHistory } from "./body-editor.tsx";
+import type { BodyEditorHandle, BodyHistory } from "./body-editor.tsx";
+import { EditorCanvas } from "./editor-canvas.tsx";
 import { EditorDialogs, EditorFallbackState, EditorToastView, PublishedEntryView } from "./editor-states.tsx";
 import { EditorHeaderBar } from "./editor-topbar-controls.tsx";
+import { FieldSourceNote } from "./field-source-note.tsx";
 import type { LeaveGuard } from "./leave-guard.ts";
 import { type EditorToast, useEditorToast } from "./notice-text.ts";
 import { SettingsPanel } from "./settings-panel.tsx";
-import { isOnLastLine } from "./title-caret.ts";
+import { TranslationDialogs } from "./translation-dialogs.tsx";
+import { TranslationFrame } from "./translation-frame.tsx";
+import { UntranslatedEntry } from "./untranslated-entry.tsx";
 import { useEditorController } from "./use-editor-controller.ts";
 import { useSessionKey } from "./use-editor-session.ts";
+import { useEditorTranslation } from "./use-editor-translation.ts";
 
 export interface EditorPageProps {
 	collection: string;
@@ -86,11 +89,11 @@ function EditorScreen({
 	settingsOpen,
 	setSettingsOpen,
 }: EditorScreenProps) {
-	const m = useMessages();
 	const [history, setHistory] = useState<BodyHistory>({ canUndo: false, canRedo: false });
 	const bodyEditorRef = useRef<BodyEditorHandle | null>(null);
 	const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
 
+	const openSettings = () => setSettingsOpen(true);
 	const ctrl = useEditorController({
 		collectionKey,
 		id,
@@ -100,15 +103,30 @@ function EditorScreen({
 		autosaveDelayMs,
 		onBack,
 		onOpenEntry,
-		onOpenSettings: () => setSettingsOpen(true),
+		onOpenSettings: openSettings,
 		onPreview,
 		leaveGuard,
 		adopt,
 		pushToast,
 	});
+	const translation = useEditorTranslation({ ctrl, openSettings, onOpenEntry, pushToast });
 	const { data, session, state, version, setVersion, isPublishedView } = ctrl;
 
 	if (!session || !state || !data.collection) {
+		if (data.untranslatedSource && locale !== undefined) {
+			return (
+				<UntranslatedEntry
+					source={data.untranslatedSource}
+					locale={locale}
+					siteLocales={data.schema?.locales ?? []}
+					titleKey={data.titleKey}
+					aiLauncher={aiLauncher}
+					onBack={onBack}
+					onOpenEntry={onOpenEntry}
+					pushToast={pushToast}
+				/>
+			);
+		}
 		const kind = data.isNotFound ? "notFound" : data.isError ? "error" : "loading";
 		return <EditorFallbackState kind={kind} aiLauncher={aiLauncher} onBack={onBack} onRetry={data.retryLoad} />;
 	}
@@ -151,54 +169,34 @@ function EditorScreen({
 						onToggleSettings={() => setSettingsOpen((prev) => !prev)}
 						{...ctrl.publishProps}
 					/>
-					<ScrollArea fade>
-						{isPublishedView ? (
-							<PublishedEntryView
-								titleKey={data.titleKey}
-								publishedEntry={data.publishedEntry}
-								isLoading={data.isPublishedLoading}
-								isError={data.isPublishedError}
-								onRetry={data.retryPublished}
-							/>
-						) : (
-							<div className="flex justify-center px-20 py-12">
-								<div className="flex w-full max-w-2xl flex-col gap-5">
-									<Textarea
-										variant="title"
-										rows={1}
-										autoFocus={id === NEW_ENTRY}
-										value={currentTitle}
-										placeholder={m.editor.titlePlaceholder}
-										aria-label={m.editor.title}
-										onKeyDown={(event) => {
-											if (isComposingKey(event)) return;
-											const leaves = event.key === "ArrowDown" && !event.shiftKey && isOnLastLine(event.currentTarget);
-											if (event.key === "Enter" || leaves) {
-												event.preventDefault();
-												bodyEditorRef.current?.focusStart();
-											}
-										}}
-										onChange={(event) => {
-											const cleaned = event.target.value.replace(/\r?\n/g, " ");
-											session.edit((prev) => ({
-												...prev,
-												fields: { ...prev.fields, [data.titleKey]: cleaned },
-											}));
-										}}
-									/>
-									<BodyEditor
-										// 글을 새로 불러오면(최신본 · 발행본으로 되돌리기) 되돌리기 이력까지 새로 시작한다.
-										key={state.docVersion}
-										doc={state.draft.body ?? { blocks: [] }}
-										handleRef={bodyEditorRef}
-										onChange={(body) => session.edit((prev) => ({ ...prev, body }))}
-										onHistoryChange={setHistory}
-										uploadTracker={session.uploadTracker}
-									/>
-								</div>
-							</div>
-						)}
-					</ScrollArea>
+					<TranslationFrame translation={translation}>
+						<ScrollArea fade>
+							{isPublishedView ? (
+								<PublishedEntryView
+									titleKey={data.titleKey}
+									publishedEntry={data.publishedEntry}
+									isLoading={data.isPublishedLoading}
+									isError={data.isPublishedError}
+									onRetry={data.retryPublished}
+								/>
+							) : (
+								<EditorCanvas
+									title={currentTitle}
+									autoFocus={id === NEW_ENTRY}
+									doc={state.draft.body}
+									docVersion={state.docVersion}
+									handleRef={bodyEditorRef}
+									onTitleChange={(title) =>
+										session.edit((prev) => ({ ...prev, fields: { ...prev.fields, [data.titleKey]: title } }))
+									}
+									onBodyChange={(body) => session.edit((prev) => ({ ...prev, body }))}
+									onHistoryChange={setHistory}
+									onCursorChange={translation.setCursor}
+									uploadTracker={session.uploadTracker}
+								/>
+							)}
+						</ScrollArea>
+					</TranslationFrame>
 				</section>
 
 				{settingsOpen && !(isPublishedView && data.isPublishedError) ? (
@@ -210,6 +208,7 @@ function EditorScreen({
 							omitFieldKey={data.titleKey}
 							loading={isPublishedView && !data.publishedEntry}
 							onClose={closeSettingsAndRestoreFocus}
+							renderSource={(key, label) => <FieldSourceNote translation={translation} fieldKey={key} name={label} />}
 							{...ctrl.formProps}
 						/>
 					</div>
@@ -219,6 +218,7 @@ function EditorScreen({
 			{aiLauncher ? <StatusBar assistant={aiLauncher} /> : null}
 
 			<EditorDialogs {...ctrl.dialogProps} />
+			<TranslationDialogs translation={translation} />
 		</div>
 	);
 }

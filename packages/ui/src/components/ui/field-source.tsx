@@ -33,7 +33,7 @@ export interface FieldSourceProps {
 
 /**
  * 원문 한 줄과 값 한 줄. 원문이 바뀌었으면 `원문` 옆에 주황 `바뀜`이 선다. `확인`은 흐린 바탕 없는 단추이고,
- * 글자 끝이 칸 끝과 맞도록 누르는 면만 밖으로 8px 나간다.
+ * `Field`의 `trail` 단추와 같이 칸 끝 안에 맞춰 선다.
  */
 export function FieldSource({ state, children, onConfirm, name, extra, disabled = false, labels }: FieldSourceProps) {
 	const { source = "원문", confirm = "확인", changed = "바뀜" } = labels ?? {};
@@ -69,7 +69,7 @@ export function FieldSource({ state, children, onConfirm, name, extra, disabled 
 			) : (
 				<div className="contents">{described}</div>
 			)}
-			<div className="col-start-2 row-start-1 -me-2 flex items-center gap-1">
+			<div className="col-start-2 row-start-1 flex items-center gap-1">
 				<ButtonPrimitive
 					type="button"
 					data-slot="field-source-confirm"

@@ -1,102 +1,32 @@
-import { Field, Input, MultiSelect, Select, Switch } from "@monti-cms/ui";
-import { useRef } from "react";
+import { Field, Input, Select, Switch } from "@monti-cms/ui";
+import type { ReactNode } from "react";
 import type { Entry, Field as FieldSchema } from "../../../data/types.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type ConditionalFieldValue, changeConditionalOption } from "../model/editor-model.ts";
+import { ChoiceField, NONE_VALUE } from "./choice-field.tsx";
 import { DateField } from "./date-field.tsx";
 import { MediaField } from "./media-field.tsx";
 
-export interface SchemaFieldsProps {
-	fields: Record<string, FieldSchema>;
-	values: Record<string, unknown>;
-	/** `body: true` 글에서 제목 필드는 캔버스에 표시하므로 패널에서 건너뛴다. */
-	omitKey?: string;
+/** 모든 칸이 함께 쓰는 값. 조건부 필드는 안쪽 칸에도 그대로 넘긴다. */
+interface SharedFieldProps {
 	missingKeys?: readonly string[];
-	prefixPath?: string;
 	disabled?: boolean;
 	relationsByCollection: Record<string, readonly Entry[]>;
 	creatableCollections?: ReadonlySet<string>;
 	creatingRelation?: boolean;
 	onCreateRelation?: (collection: string, name: string) => Promise<string | null>;
-	onChange: (key: string, value: unknown) => void;
 }
 
-const NONE_VALUE = "__none__";
-
-function ChoiceField({
-	label,
-	error,
-	many,
-	value,
-	choices,
-	disabled,
-	noneLabel,
-	creating = false,
-	onCreateOption,
-	onChange,
-}: {
-	label: string;
-	error?: string;
-	many?: boolean;
-	value: unknown;
-	choices: { value: string; label: string }[];
-	disabled: boolean;
-	noneLabel: string;
-	creating?: boolean;
-	onCreateOption?: (name: string) => Promise<string | null>;
-	onChange: (next: unknown) => void;
-}) {
-	const m = useMessages();
-	const arr = Array.isArray(value) ? value.map(String) : [];
-	const latestArrRef = useRef(arr);
-	latestArrRef.current = arr;
-	if (many) {
-		return (
-			<Field label={label} error={error}>
-				<MultiSelect
-					size="md"
-					aria-label={label}
-					options={choices}
-					value={arr}
-					placeholder={noneLabel}
-					searchPlaceholder={m.list.searchPlaceholder}
-					emptyLabel={m.editor.panel.emptyOptions}
-					openLabel={m.editor.panel.openOptions(label)}
-					removeLabel={m.editor.panel.removeTag}
-					createLabel={m.editor.panel.createOption}
-					creating={creating}
-					onCreateOption={
-						onCreateOption
-							? async (name) => {
-									const createdId = await onCreateOption(name);
-									if (!createdId) return false;
-									const current = latestArrRef.current;
-									if (!current.includes(createdId)) onChange([...current, createdId]);
-									return true;
-								}
-							: undefined
-					}
-					disabled={disabled}
-					invalid={Boolean(error)}
-					onValueChange={(next) => onChange(next.length > 0 ? next : undefined)}
-				/>
-			</Field>
-		);
-	}
-	return (
-		<Field label={label} error={error}>
-			<Select
-				size="md"
-				aria-label={label}
-				disabled={disabled}
-				invalid={Boolean(error)}
-				value={typeof value === "string" ? value : NONE_VALUE}
-				options={[{ value: NONE_VALUE, label: noneLabel }, ...choices]}
-				onValueChange={(next) => onChange(next === NONE_VALUE ? undefined : next)}
-			/>
-		</Field>
-	);
+export interface SchemaFieldsProps extends SharedFieldProps {
+	fields: Record<string, FieldSchema>;
+	values: Record<string, unknown>;
+	/** `body: true` 글에서 제목 필드는 캔버스에 표시하므로 패널에서 건너뛴다. */
+	omitKey?: string;
+	prefixPath?: string;
+	onChange: (key: string, value: unknown) => void;
+	/** 번역 글에서 칸마다 아래에 보일 원문 값. 조건부 필드의 안쪽 값은 바깥 칸의 원문에 함께 나온다. */
+	renderSource?: (key: string, label: string) => ReactNode;
 }
 
 /** 컬렉션 스키마 정의에 따라 모든 필드 타입을 렌더링한다. */
@@ -104,173 +34,198 @@ export function SchemaFields({
 	fields,
 	values,
 	omitKey,
-	missingKeys = [],
 	prefixPath = "",
-	disabled = false,
-	relationsByCollection,
-	creatableCollections,
-	creatingRelation = false,
-	onCreateRelation,
 	onChange,
+	renderSource,
+	...shared
 }: SchemaFieldsProps) {
-	const m = useMessages();
-	const missingSet = new Set(missingKeys);
-
 	return (
 		<div className="flex flex-col gap-4">
 			{Object.entries(fields).map(([key, field]) => {
 				if (key === omitKey) return null;
 				const path = prefixPath === "" ? key : `${prefixPath}.${key}`;
 				const label = field.label ?? key;
-				const requiredError = missingSet.has(path) ? label : undefined;
-				const value = values[key];
-
-				if (field.type === "boolean") {
-					return (
-						<div key={key} className="flex items-center justify-between gap-3 py-1">
-							<span className="font-semibold text-ink text-type-label">{label}</span>
-							<Switch
-								checked={Boolean(value)}
-								disabled={disabled}
-								aria-label={label}
-								onCheckedChange={(checked) => onChange(key, checked)}
-							/>
-						</div>
-					);
-				}
-
-				if (field.type === "text") {
-					return (
-						<Field key={key} label={label} error={requiredError}>
-							<Input
-								size="md"
-								value={typeof value === "string" ? value : ""}
-								disabled={disabled}
-								aria-label={label}
-								onChange={(event) => onChange(key, event.target.value)}
-							/>
-						</Field>
-					);
-				}
-
-				if (field.type === "number") {
-					return (
-						<Field key={key} label={label} error={requiredError}>
-							<Input
-								size="md"
-								type="number"
-								value={typeof value === "number" ? String(value) : ""}
-								disabled={disabled}
-								aria-label={label}
-								onChange={(event) => {
-									const raw = event.target.value;
-									onChange(key, raw === "" ? undefined : Number(raw));
-								}}
-							/>
-						</Field>
-					);
-				}
-
-				if (field.type === "date") {
-					return (
-						<DateField
-							key={key}
+				return (
+					// 바로 가기가 이 이름으로 칸을 찾아 초점을 준다.
+					<div key={key} data-field-key={path} className="flex flex-col gap-2">
+						<SchemaField
+							{...shared}
+							field={field}
+							path={path}
 							label={label}
-							error={requiredError}
-							value={value}
-							disabled={disabled}
+							value={values[key]}
+							source={renderSource?.(key, label)}
 							onChange={(next) => onChange(key, next)}
 						/>
-					);
-				}
-
-				if (field.type === "select" || field.type === "relation") {
-					const choices =
-						field.type === "select"
-							? field.options.map((opt) => ({ value: opt, label: opt }))
-							: (relationsByCollection[field.to] ?? []).map((entry) => ({
-									value: entry.id,
-									label: titleOf(entry) || m.list.untitled,
-								}));
-					const canCreate =
-						field.type === "relation" && Boolean(onCreateRelation) && Boolean(creatableCollections?.has(field.to));
-					return (
-						<ChoiceField
-							key={key}
-							label={label}
-							error={requiredError}
-							many={field.many}
-							value={value}
-							choices={choices}
-							disabled={disabled}
-							noneLabel={m.editor.panel.none}
-							creating={creatingRelation}
-							onCreateOption={canCreate && onCreateRelation ? (name) => onCreateRelation(field.to, name) : undefined}
-							onChange={(next) => onChange(key, next)}
-						/>
-					);
-				}
-
-				if (field.type === "media") {
-					return (
-						<MediaField
-							key={key}
-							label={label}
-							error={requiredError}
-							value={value}
-							many={field.many}
-							disabled={disabled}
-							onChange={(next) => onChange(key, next)}
-						/>
-					);
-				}
-
-				if (field.type === "conditional") {
-					const chosen = value as ConditionalFieldValue | undefined;
-					const branchOptions = Object.keys(field.options).map((optKey) => ({
-						value: optKey,
-						label: optKey,
-					}));
-					const activeBranch = chosen ? field.options[chosen.option] : undefined;
-					return (
-						<div key={key} className="flex flex-col gap-3">
-							<Field label={label} error={requiredError}>
-								<Select
-									size="md"
-									aria-label={label}
-									disabled={disabled}
-									invalid={Boolean(requiredError)}
-									value={chosen?.option ?? NONE_VALUE}
-									options={[{ value: NONE_VALUE, label: m.editor.panel.none }, ...branchOptions]}
-									onValueChange={(next) => onChange(key, changeConditionalOption(next === NONE_VALUE ? null : next))}
-								/>
-							</Field>
-							{chosen && activeBranch ? (
-								<div className="border-line border-s-2 ps-3.5">
-									<SchemaFields
-										fields={activeBranch.fields}
-										values={chosen.fields ?? {}}
-										missingKeys={missingKeys}
-										prefixPath={path}
-										disabled={disabled}
-										relationsByCollection={relationsByCollection}
-										creatableCollections={creatableCollections}
-										onCreateRelation={onCreateRelation}
-										onChange={(subKey, subValue) =>
-											onChange(key, {
-												option: chosen.option,
-												fields: { ...(chosen.fields ?? {}), [subKey]: subValue },
-											})
-										}
-									/>
-								</div>
-							) : null}
-						</div>
-					);
-				}
-
-				return null;
+					</div>
+				);
 			})}
+		</div>
+	);
+}
+
+interface SchemaFieldProps extends SharedFieldProps {
+	field: FieldSchema;
+	path: string;
+	label: string;
+	value: unknown;
+	source: ReactNode;
+	onChange: (next: unknown) => void;
+}
+
+/**
+ * 스키마 필드 하나. 원문 값은 `Field` 안에 서서 칸의 설명으로 읽히고, 스위치 줄 · 파일 칸 · 조건부 필드에서는 그 아래에 따로 선다.
+ */
+function SchemaField({ field, path, label, value, source, onChange, ...shared }: SchemaFieldProps) {
+	const m = useMessages();
+	const { disabled = false, missingKeys = [], relationsByCollection, creatableCollections, onCreateRelation } = shared;
+	const error = missingKeys.includes(path) ? label : undefined;
+	const choice = { label, error, value, disabled, source, noneLabel: m.editor.panel.none, onChange };
+
+	switch (field.type) {
+		case "boolean":
+			return (
+				<>
+					<div className="flex items-center justify-between gap-3 py-1">
+						<span className="font-semibold text-ink text-type-label">{label}</span>
+						<Switch checked={Boolean(value)} disabled={disabled} aria-label={label} onCheckedChange={onChange} />
+					</div>
+					{source}
+				</>
+			);
+		case "text":
+			return (
+				<Field label={label} error={error}>
+					<Input
+						size="md"
+						value={typeof value === "string" ? value : ""}
+						disabled={disabled}
+						aria-label={label}
+						onChange={(event) => onChange(event.target.value)}
+					/>
+					{source}
+				</Field>
+			);
+		case "number":
+			return (
+				<Field label={label} error={error}>
+					<Input
+						size="md"
+						type="number"
+						value={typeof value === "number" ? String(value) : ""}
+						disabled={disabled}
+						aria-label={label}
+						onChange={(event) => {
+							const raw = event.target.value;
+							onChange(raw === "" ? undefined : Number(raw));
+						}}
+					/>
+					{source}
+				</Field>
+			);
+		case "date":
+			return (
+				<DateField label={label} error={error} value={value} disabled={disabled} source={source} onChange={onChange} />
+			);
+		case "select":
+			return (
+				<ChoiceField
+					{...choice}
+					many={field.many}
+					choices={field.options.map((option) => ({ value: option, label: option }))}
+				/>
+			);
+		case "relation":
+			return (
+				<ChoiceField
+					{...choice}
+					many={field.many}
+					choices={(relationsByCollection[field.to] ?? []).map((entry) => ({
+						value: entry.id,
+						label: titleOf(entry) || m.list.untitled,
+					}))}
+					creating={shared.creatingRelation}
+					onCreateOption={
+						onCreateRelation && creatableCollections?.has(field.to)
+							? (name) => onCreateRelation(field.to, name)
+							: undefined
+					}
+				/>
+			);
+		case "media":
+			return (
+				<>
+					<MediaField
+						label={label}
+						error={error}
+						value={value}
+						many={field.many}
+						disabled={disabled}
+						onChange={onChange}
+					/>
+					{source}
+				</>
+			);
+		case "conditional":
+			return (
+				<ConditionalField
+					{...shared}
+					options={field.options}
+					path={path}
+					label={label}
+					error={error}
+					chosen={value as ConditionalFieldValue | undefined}
+					source={source}
+					onChange={onChange}
+				/>
+			);
+	}
+}
+
+interface ConditionalFieldProps extends SharedFieldProps {
+	options: Extract<FieldSchema, { type: "conditional" }>["options"];
+	path: string;
+	label: string;
+	error: string | undefined;
+	chosen: ConditionalFieldValue | undefined;
+	source: ReactNode;
+	onChange: (next: unknown) => void;
+}
+
+/** 조건부 필드: 고른 선택지에 딸린 칸들이 그 아래에 이어진다. */
+function ConditionalField({ options, path, label, error, chosen, source, onChange, ...shared }: ConditionalFieldProps) {
+	const m = useMessages();
+	const branch = chosen ? options[chosen.option] : undefined;
+	return (
+		<div className="flex flex-col gap-3">
+			<Field label={label} error={error}>
+				<Select
+					size="md"
+					aria-label={label}
+					disabled={shared.disabled}
+					invalid={Boolean(error)}
+					value={chosen?.option ?? NONE_VALUE}
+					options={[
+						{ value: NONE_VALUE, label: m.editor.panel.none },
+						...Object.keys(options).map((option) => ({ value: option, label: option })),
+					]}
+					onValueChange={(next) => onChange(changeConditionalOption(next === NONE_VALUE ? null : next))}
+				/>
+			</Field>
+			{chosen && branch ? (
+				<div className="border-line border-s-2 ps-3.5">
+					<SchemaFields
+						{...shared}
+						fields={branch.fields}
+						values={chosen.fields ?? {}}
+						prefixPath={path}
+						onChange={(key, next) =>
+							onChange({ option: chosen.option, fields: { ...(chosen.fields ?? {}), [key]: next } })
+						}
+					/>
+				</div>
+			) : null}
+			{source}
 		</div>
 	);
 }

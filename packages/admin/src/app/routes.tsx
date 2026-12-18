@@ -97,7 +97,7 @@ function CollectionListRoute() {
 									locale: nextLocale ?? search.locale,
 								},
 								replace,
-								// `replace`는 새 글의 첫 저장에서만 쓴다. 같은 세션이 이어지는 주소 교체라 묻지 않는다.
+								// `replace`는 새 글의 첫 저장과 번역 언어를 지운 뒤에만 쓴다. 이어지는 같은 세션이나 이미 버린 세션의 주소 교체라 묻지 않는다.
 								ignoreBlocker: replace,
 							})
 						}
@@ -178,7 +178,7 @@ function EntryEditorRoute() {
 					params: { collection, id: nextId },
 					search: { locale: nextLocale },
 					replace,
-					// `replace`는 새 글의 첫 저장에서만 쓴다. 같은 세션이 이어지는 주소 교체라 묻지 않는다.
+					// `replace`는 새 글의 첫 저장과 번역 언어를 지운 뒤에만 쓴다. 이어지는 같은 세션이나 이미 버린 세션의 주소 교체라 묻지 않는다.
 					ignoreBlocker: replace,
 				})
 			}

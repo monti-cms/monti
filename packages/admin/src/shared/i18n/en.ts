@@ -1,4 +1,4 @@
-import { elapsed, fileSize, MINUTE, shortDate } from "./format.ts";
+import { dateTime, elapsed, fileSize, MINUTE, shortDate } from "./format.ts";
 import type { Messages } from "./ko.ts";
 
 /** 지난 시간(1분 안은 "just now"). */
@@ -255,6 +255,55 @@ export const en: Messages = {
 			removeUnused: "Delete footnote not in the body",
 			toBody: (number) => `To footnote ${number} in the body`,
 			toNote: (number) => `Footnote ${number}`,
+		},
+		translation: {
+			menu: {
+				trigger: "Language",
+				source: "Source",
+				add: "Add language",
+				setSource: "Make source language",
+				remove: "Delete this language",
+			},
+			split: { open: "Show source", close: "Close source", resize: "Resize source pane", source: "Source" },
+			sourceLabel: (locale) => `Source · ${locale}`,
+			summary: {
+				outdated: "Changed",
+				unseen: "Unchecked",
+				nextOutdated: (count) => `Go to next source change (${count})`,
+				nextUnseen: (count) => `Go to next unchecked item (${count})`,
+			},
+			block: {
+				unseen: "Unchecked",
+				seen: "Checked",
+				outdated: "Source changed",
+				excluded: "Don't translate",
+				link: "Link",
+				unlink: "Unlink",
+				include: "Include again",
+				confirm: "Confirm",
+				relink: "Link again",
+				changed: "Changed",
+				missing: "Deleted",
+				changedTitle: "The source changed",
+				missingTitle: "The linked translation was deleted",
+				close: "Close",
+			},
+			field: { source: "Source", confirm: "Confirm", changed: "Changed" },
+			before: "Before",
+			after: "Now",
+			loadErrorTitle: "Failed to load the source",
+			start: "Start translating",
+			startTitle: (locale) => `No ${locale} translation yet`,
+			unknownLocale: "This site does not use this language",
+			slugCleared: "Another entry uses the same URL, so it was left empty",
+			setSourceTitle: (locale) => `Make ${locale} the source language?`,
+			setSourceNote: "Source checks in every language will be reset.",
+			removeTitle: (locale) => `Delete the ${locale} translation?`,
+			removeNote: "Its published version is deleted too. This cannot be undone.",
+			removeConfirm: "Delete",
+			emptyValue: "—",
+			missingEntry: "Entry not found",
+			dateTime: (date) => dateTime(date, "en"),
 		},
 		translate: {
 			title: "Not translated yet",

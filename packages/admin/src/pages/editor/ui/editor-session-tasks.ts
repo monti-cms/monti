@@ -13,7 +13,7 @@ import {
 	type TaskKind,
 } from "../model/editor-session.ts";
 
-// 편집 세션의 글 작업: 발행 · 발행 취소 · 되돌리기 · 복제 · 휴지통 · 미리보기 · 충돌 선택.
+// 편집 세션의 글 작업: 발행 · 발행 취소 · 되돌리기 · 복제 · 휴지통 · 미리보기 · 원문 언어 바꾸기 · 언어 지우기 · 충돌 선택.
 // 모두 세션의 줄에 서고, 차례가 왔을 때 세션의 지금 상태를 읽는다.
 
 /** 작업이 쓰는 세션 안쪽(`editor-session.ts`가 만든다). */
@@ -143,6 +143,34 @@ export function sessionTasks(core: SessionCore) {
 		return done === true;
 	}
 
+	/** 지금 언어를 원문 언어로 삼는다. 저장하지 않은 글은 그대로 두어 이어서 저장할 수 있다. 화면에 붙어 있을 때 끝났으면 `true`. */
+	async function setSourceLocale(): Promise<boolean> {
+		if (!persisted()) return false;
+		const done = await core.enqueue("setSourceLocale", async () => {
+			const { id, locale } = core.state().entry;
+			const next = await client.entries.setSourceLocale({ id, locale });
+			core.update((s) => entryChanged(s, next));
+			core.invalidate();
+			return true;
+		});
+		return done === true;
+	}
+
+	/**
+	 * 지금 번역 언어를 발행본과 함께 지우고, 옮겨 갈 원문 언어를 돌려준다. 지우고 나면 세션을 버려 기다리던 자동 저장을
+	 * 보내지 않는다. 실패하면 쓰던 글과 자동 저장이 그대로 남는다.
+	 */
+	async function removeLocale(): Promise<string | null> {
+		if (!persisted()) return null;
+		return core.enqueue("removeLocale", async () => {
+			const { id, locale, source_locale } = core.state().entry;
+			await client.entries.removeLocale({ id, locale });
+			core.discard();
+			core.invalidate();
+			return source_locale;
+		});
+	}
+
 	/** 차례가 오면 저장하고, 미리 볼 글을 돌려준다. */
 	async function preview(): Promise<Entry | null> {
 		if (busy()) return null;
@@ -185,6 +213,8 @@ export function sessionTasks(core: SessionCore) {
 		duplicate,
 		trash,
 		preview,
+		setSourceLocale,
+		removeLocale,
 		loadLatest,
 		keepMine,
 		closeConflict,

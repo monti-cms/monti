@@ -60,6 +60,8 @@ export interface EditorSession extends SessionTasks {
 	detach: () => void;
 	/** 사용자가 `나가기`를 골랐다. 다시 고치기 전까지는 잃을 것이 없다. */
 	discard: () => void;
+	/** `나가기`를 골랐지만 떠나지 못했다(갈 곳을 만들지 못함). 버린 것을 되돌리고 자동 저장을 다시 건다. */
+	keep: () => void;
 	/** 지금 나가면 잃는 것이 있는가. 떠났거나 버린 세션이면 거짓. */
 	losesWork: () => boolean;
 	edit: (update: (draft: EditorDraft) => EditorDraft) => void;
@@ -231,6 +233,10 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 			clearTimer();
 		},
 		discard,
+		keep: () => {
+			discarded = false;
+			schedule();
+		},
 		losesWork: () => attached && !discarded && losesWork(state),
 		edit: (change) => {
 			discarded = false;

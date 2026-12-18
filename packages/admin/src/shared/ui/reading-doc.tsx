@@ -1,5 +1,11 @@
 import type { Doc } from "@monti-cms/core";
-import { type BlockRenderProps, MontiDoc, type RenderComponents, type RenderMedia } from "@monti-cms/render";
+import {
+	type BlockRenderProps,
+	type MarkRenderProps,
+	MontiDoc,
+	type RenderComponents,
+	type RenderMedia,
+} from "@monti-cms/render";
 import { useMemo } from "react";
 
 /** 그림: render의 `<figure>`에 관리자 캡션(`caption` 단계, 흐림). 미디어를 찾지 못한 그림은 대체 글만 남긴다. */
@@ -17,11 +23,20 @@ function ReadingImage({ attrs, media }: BlockRenderProps<{ alt?: string; caption
 	);
 }
 
+/** 본문의 링크: 새 창으로 연다. 누른 자리에서 열면 관리자 화면을 떠나거나 해시 주소가 바뀐다. 위험한 주소는 render가 먼저 글로 푼다. */
+function ReadingLink({ attrs, children }: MarkRenderProps<{ href: string }>) {
+	return (
+		<a href={attrs.href} target="_blank" rel="noreferrer">
+			{children}
+		</a>
+	);
+}
+
 /**
  * 관리자가 render에 주는 components 맵. 관리자 모양이 필요한 블록만 덮고, 나머지(사이트의 맞춤 블록 포함)는 render의
  * 기본 시맨틱 HTML에 맡긴다. 타이포는 `reading.css`가 Monti 토큰으로 입힌다.
  */
-const adminComponents: RenderComponents = { image: ReadingImage };
+const adminComponents: RenderComponents = { image: ReadingImage, link: ReadingLink };
 
 export interface ReadingDocProps {
 	doc: Doc;
@@ -30,6 +45,8 @@ export interface ReadingDocProps {
 	idPrefix?: string;
 	/** 각주에서 본문으로 돌아가는 링크의 이름. */
 	backLabel?: string;
+	/** 블록 하나를 떼어 놓을 때: 글자 크기와 색은 둘러싼 칸을 따르고 바깥 여백을 두지 않는다. */
+	compact?: boolean;
 	/** 문단을 다르게 그릴 때(편집 화면의 고칠 수 있는 문단). 모듈 밖에서 한 번 만든 것을 준다. */
 	paragraph?: RenderComponents["paragraph"];
 	/** 제목을 다르게 그릴 때(편집 화면의 고칠 수 있는 제목). */
@@ -39,7 +56,16 @@ export interface ReadingDocProps {
 }
 
 /** 읽기 전용 본문(미리보기, 휴지통 · 비교의 본문): render가 그리고 관리자 토큰으로 읽기 타이포를 입힌다. */
-export function ReadingDoc({ doc, media, idPrefix, backLabel, paragraph, heading, codeBlock }: ReadingDocProps) {
+export function ReadingDoc({
+	doc,
+	media,
+	idPrefix,
+	backLabel,
+	compact = false,
+	paragraph,
+	heading,
+	codeBlock,
+}: ReadingDocProps) {
 	const components = useMemo(
 		() => ({
 			...adminComponents,
@@ -50,7 +76,7 @@ export function ReadingDoc({ doc, media, idPrefix, backLabel, paragraph, heading
 		[paragraph, heading, codeBlock],
 	);
 	return (
-		<div className="ma-reading">
+		<div className="ma-reading" data-compact={compact || undefined}>
 			<MontiDoc
 				doc={doc}
 				media={media === undefined ? undefined : [...media]}
