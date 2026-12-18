@@ -8,6 +8,7 @@ import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { isDirty, saveStatus } from "../model/editor-session.ts";
 import { EditorDialogs, EditorToastView } from "./editor-states.tsx";
 import { PublishSplitControl } from "./editor-topbar-controls.tsx";
+import type { LeaveGuard } from "./leave-guard.ts";
 import { type EditorToast, useEditorToast } from "./notice-text.ts";
 import { EntryMetadataForm } from "./settings-panel.tsx";
 import { useEditorController } from "./use-editor-controller.ts";
@@ -23,8 +24,8 @@ export interface EntrySideEditorProps {
 	uploadTransport?: UploadTransport;
 	onClose: () => void;
 	onOpenEntry: (next: { id: string; locale?: string; replace?: boolean }) => void;
-	onDirtyChange?: (dirty: boolean) => void;
-	onAllowNavigation?: () => void;
+	/** 라우터가 이동하기 전에 이 편집기에 나가도 되는지 묻게 등록하는 곳. */
+	leaveGuard?: LeaveGuard;
 }
 
 /** `body: false` 컬렉션(`tags` 등)을 목록 화면 오른쪽 상세 패널(`FloatingPanel`)에서 바로 편집한다. */
@@ -58,8 +59,7 @@ function SideEditor({
 	autosaveDelayMs = 1200,
 	onClose,
 	onOpenEntry,
-	onDirtyChange,
-	onAllowNavigation,
+	leaveGuard,
 	adopt,
 	pushToast,
 }: SideEditorProps) {
@@ -73,8 +73,7 @@ function SideEditor({
 		onBack: onClose,
 		onOpenEntry,
 		onOpenSettings: () => undefined,
-		onDirtyChange,
-		onAllowNavigation,
+		leaveGuard,
 		adopt,
 		pushToast,
 	});

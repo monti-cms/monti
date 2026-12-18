@@ -1,7 +1,7 @@
-import { ConfirmDialog, EmptyState, MontiMotion, PageHeader, PageShell, StatusBar } from "@monti-cms/ui";
+import { EmptyState, MontiMotion, PageHeader, PageShell, StatusBar } from "@monti-cms/ui";
 import { createBrowserHistory, useBlocker } from "@tanstack/react-router";
-import { useCallback, useRef } from "react";
-import { useMessages } from "../shared/i18n/i18n.tsx";
+import { useRef, useState } from "react";
+import type { LeaveCheck, LeaveGuard } from "../pages/editor/index.ts";
 import { useFrameControls } from "./admin-frame.tsx";
 
 interface RouteLocationLike {
@@ -10,60 +10,33 @@ interface RouteLocationLike {
 }
 
 /**
- * 미저장 변경이 있는 편집 화면(`EditorPage` · `EntrySideEditor`)에서 사이드바 이동·다른 항목 전환·언어 변경 시
- * 라우터 차원에서 이탈 확인 대화창을 띄운다.
+ * 편집 화면(`EditorPage` · `EntrySideEditor`)을 연 라우트에서 사이드바 이동 · 다른 항목 전환 · 언어 변경 · 새로고침 전에
+ * 편집기에 나가도 되는지 묻는다. 묻는 창은 편집기의 확인 창 하나다. `filter`가 거짓인 이동은 묻지 않는다.
  */
-export function useUnsavedRouteGuard(
-	shouldBlockLocation?: (current: RouteLocationLike, next: RouteLocationLike) => boolean,
-) {
-	const m = useMessages();
-	const dirtyRef = useRef(false);
-	const bypassNextRef = useRef(false);
-
-	const onDirtyChange = useCallback((dirty: boolean) => {
-		dirtyRef.current = dirty;
-	}, []);
-
-	const onAllowNavigation = useCallback(() => {
-		bypassNextRef.current = true;
-	}, []);
-
-	const blocker = useBlocker({
-		shouldBlockFn: ({ current, next }) => {
-			if (bypassNextRef.current) {
-				bypassNextRef.current = false;
-				return false;
-			}
-			if (!dirtyRef.current) return false;
-			if (!shouldBlockLocation) return true;
-			return shouldBlockLocation(
-				{ pathname: current.pathname, search: current.search as Record<string, unknown> },
-				{ pathname: next.pathname, search: next.search as Record<string, unknown> },
-			);
+export function useUnsavedRouteGuard(filter?: (current: RouteLocationLike, next: RouteLocationLike) => boolean) {
+	const watched = useRef<LeaveCheck | null>(null);
+	const [guard] = useState<LeaveGuard>(() => ({
+		watch: (check) => {
+			watched.current = check;
+			return () => {
+				if (watched.current === check) watched.current = null;
+			};
 		},
-		enableBeforeUnload: () => dirtyRef.current,
-		withResolver: true,
+	}));
+
+	useBlocker({
+		shouldBlockFn: async ({ current, next }) => {
+			const check = watched.current;
+			if (!check?.losesWork()) return false;
+			const from = { pathname: current.pathname, search: current.search as Record<string, unknown> };
+			const to = { pathname: next.pathname, search: next.search as Record<string, unknown> };
+			if (filter && !filter(from, to)) return false;
+			return !(await check.confirmLeave());
+		},
+		enableBeforeUnload: () => watched.current?.losesWork() ?? false,
 	});
 
-	const dialog = (
-		<ConfirmDialog
-			open={blocker.status === "blocked"}
-			onOpenChange={(open) => {
-				if (!open) blocker.reset?.();
-			}}
-			title={m.editor.leaveTitle}
-			description={m.editor.leaveNote}
-			confirmLabel={m.editor.leaveConfirm}
-			cancelLabel={m.cancel}
-			danger
-			onConfirm={() => {
-				dirtyRef.current = false;
-				blocker.proceed?.();
-			}}
-		/>
-	);
-
-	return { onDirtyChange, onAllowNavigation, dialog };
+	return { guard };
 }
 
 export function PagePlaceholder({ title }: { title: string }) {

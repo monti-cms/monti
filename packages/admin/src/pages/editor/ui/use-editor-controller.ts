@@ -6,8 +6,10 @@ import { entryHasPublished, titleFieldKey } from "../../../entities/entry/model/
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { EditorDraft } from "../model/editor-model.ts";
-import { isBusy, isDirty, isNewEntry, losesWork } from "../model/editor-session.ts";
+import { isBusy, isDirty, isNewEntry } from "../model/editor-session.ts";
+import type { EditorSession } from "./editor-session.ts";
 import type { EditorDialogsProps } from "./editor-states.tsx";
+import type { LeaveCheck, LeaveGuard } from "./leave-guard.ts";
 import { type EditorToast, noticeText } from "./notice-text.ts";
 import { useEditorData } from "./use-editor-data.ts";
 import { useEditorSession } from "./use-editor-session.ts";
@@ -23,8 +25,8 @@ export interface UseEditorControllerInput {
 	onOpenEntry: (next: { id: string; locale?: string; replace?: boolean }) => void;
 	onOpenSettings: () => void;
 	onPreview?: (entry: Entry) => void;
-	onDirtyChange?: (dirty: boolean) => void;
-	onAllowNavigation?: () => void;
+	/** 라우터가 이동하기 전에 이 편집기에 나가도 되는지 묻게 등록하는 곳. */
+	leaveGuard?: LeaveGuard;
 	/** 새 글이 첫 저장으로 글이 되었다. 주소가 그 글로 바뀌어도 같은 세션을 잇게 한다. */
 	adopt: (entry: Entry) => void;
 	pushToast: (toast: Omit<EditorToast, "id">) => void;
@@ -42,8 +44,7 @@ export function useEditorController({
 	onOpenEntry,
 	onOpenSettings,
 	onPreview,
-	onDirtyChange,
-	onAllowNavigation,
+	leaveGuard,
 	adopt,
 	pushToast,
 }: UseEditorControllerInput) {
@@ -77,7 +78,6 @@ export function useEditorController({
 		handlers: {
 			created: (entry) => {
 				adopt(entry);
-				onAllowNavigation?.();
 				onOpenEntry({ id: entry.id, locale: entry.locale, replace: true });
 			},
 			openSettings: onOpenSettings,
@@ -87,13 +87,8 @@ export function useEditorController({
 		},
 	});
 
-	/** 지금 나가면 잃는 것이 있는지: 저장하지 않은 글이나 올리는 중인 파일. */
-	const losing = state !== null && losesWork(state);
-	useEffect(() => {
-		onDirtyChange?.(losing);
-	}, [onDirtyChange, losing]);
-
-	useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+	const leave = useLeaveCheck(session, setLeaveConfirmOpen);
+	useEffect(() => (leave.check && leaveGuard ? leaveGuard.watch(leave.check) : undefined), [leaveGuard, leave.check]);
 
 	/** 발행본 보기에 들어가면 자동 저장을 멈추고, 초안으로 돌아오면 다시 건다. */
 	const showDraft = () => {
@@ -110,14 +105,16 @@ export function useEditorController({
 	};
 
 	const requestBack = () => {
-		if (session?.losesWork()) setLeaveConfirmOpen(true);
-		else onBack();
+		if (!leave.check?.losesWork()) return onBack();
+		void leave.check.confirmLeave().then((ok) => {
+			if (ok) onBack();
+		});
 	};
 
+	// 휴지통으로 보낸 세션은 버려졌으므로 목록으로 가는 이동을 막지 않는다.
 	const executeTrash = async () => {
 		if (!(await session?.trash())) return;
 		setTrashConfirmOpen(false);
-		onAllowNavigation?.();
 		onBack();
 	};
 
@@ -139,13 +136,10 @@ export function useEditorController({
 		},
 		onLoadLatest: () => session?.loadLatest(),
 		onKeepMine: () => void session?.keepMine(),
-		onLeaveOpenChange: setLeaveConfirmOpen,
-		onConfirmLeave: () => {
-			setLeaveConfirmOpen(false);
-			session?.discard();
-			onAllowNavigation?.();
-			onBack();
+		onLeaveOpenChange: (open) => {
+			if (!open) leave.answer(false);
 		},
+		onConfirmLeave: () => leave.answer(true),
 		onUnpublishOpenChange: setUnpublishConfirmOpen,
 		onConfirmUnpublish: async () => {
 			if (!(await session?.unpublish())) return;
@@ -173,8 +167,8 @@ export function useEditorController({
 		onRequestRevert: () => setRevertConfirmOpen(true),
 		onDuplicate: async () => {
 			const copy = await session?.duplicate();
+			// 복제한 세션은 버려졌으므로 복제본으로 가는 이동을 막지 않는다.
 			if (!copy) return;
-			onAllowNavigation?.();
 			onOpenEntry({ id: copy.id, locale: copy.locale });
 		},
 		onRequestTrash: () => {
@@ -264,4 +258,41 @@ export function useEditorController({
 		publishProps,
 		dialogProps,
 	};
+}
+
+/**
+ * 이 편집기의 나가기 확인. 라우터와 `글 목록` 단추가 같은 창 하나로 묻는다.
+ * 창이 어떻게 닫히든(취소 · Esc · 나가기 · 화면이 사라짐) 기다리는 답을 푼다.
+ */
+function useLeaveCheck(session: EditorSession | null, setOpen: (open: boolean) => void) {
+	const waiting = useRef<{ promise: Promise<boolean>; resolve: (leave: boolean) => void } | null>(null);
+	useEffect(() => () => waiting.current?.resolve(false), []);
+
+	const check = useMemo<LeaveCheck | null>(() => {
+		if (!session) return null;
+		return {
+			losesWork: () => session.losesWork(),
+			confirmLeave: () => {
+				if (!session.losesWork()) return Promise.resolve(true);
+				if (!waiting.current) {
+					let resolve: (leave: boolean) => void = () => undefined;
+					const promise = new Promise<boolean>((done) => {
+						resolve = done;
+					});
+					waiting.current = { promise, resolve };
+				}
+				setOpen(true);
+				return waiting.current.promise;
+			},
+		};
+	}, [session, setOpen]);
+
+	const answer = (leave: boolean) => {
+		setOpen(false);
+		if (leave) session?.discard();
+		const pending = waiting.current;
+		waiting.current = null;
+		pending?.resolve(leave);
+	};
+	return { check, answer };
 }

@@ -146,3 +146,28 @@ export const RegressionBackToCollectionKeepsFolder: Story = {
 		expect(window.location.hash).toContain("folder=");
 	},
 };
+
+export const RegressionNewEntryLeaveAsksOnce: Story = {
+	name: "회귀: 새 글의 첫 저장은 주소를 막지 않고, 고친 채 사이드바로 나가면 편집기 창 하나로 한 번만 묻는다",
+	args: { hash: "#/c/posts/new" },
+	play: async ({ canvas, userEvent }) => {
+		const title = () => canvas.findByRole<HTMLTextAreaElement>("textbox", { name: "제목" }, { timeout: 5000 });
+		await userEvent.type(await title(), "회귀 새 글");
+		await userEvent.click(canvas.getByRole("button", { name: "저장" }));
+		await waitFor(() => expect(window.location.hash).toMatch(/^#\/c\/posts\/[0-9a-f-]{36}/), { timeout: 5000 });
+		const entryHash = window.location.hash;
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+
+		await userEvent.type(await title(), " 더");
+		await userEvent.click(canvas.getByRole("button", { name: /^미디어/ }));
+		await screen.findByRole("alertdialog");
+		expect(screen.getAllByRole("alertdialog")).toHaveLength(1);
+		await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "나가기" }));
+		await waitFor(() => expect(canvas.getByRole("heading", { name: /^미디어/ })).toBeVisible(), { timeout: 5000 });
+
+		// 자동 저장(1200ms)이 돌 만큼 기다린 뒤 그 글을 다시 열어, 나가기로 버린 수정이 저장되지 않았는지 본다.
+		await new Promise((resolve) => setTimeout(resolve, 1500));
+		window.location.hash = entryHash;
+		await waitFor(async () => expect((await title()).value).toBe("회귀 새 글"), { timeout: 5000 });
+	},
+};

@@ -10,6 +10,7 @@ import { isDirty, saveStatus } from "../model/editor-session.ts";
 import { BodyEditor, type BodyEditorHandle, type BodyHistory } from "./body-editor.tsx";
 import { EditorDialogs, EditorFallbackState, EditorToastView, PublishedEntryView } from "./editor-states.tsx";
 import { EditorHeaderBar } from "./editor-topbar-controls.tsx";
+import type { LeaveGuard } from "./leave-guard.ts";
 import { type EditorToast, useEditorToast } from "./notice-text.ts";
 import { EntryMetadataForm, SettingsPanel } from "./settings-panel.tsx";
 import { isOnLastLine } from "./title-caret.ts";
@@ -31,8 +32,8 @@ export interface EditorPageProps {
 	onOpenEntry: (next: { id: string; locale?: string; replace?: boolean }) => void;
 	/** 호스트 블로그의 실제 미리보기 연결. 있을 때만 상단 미리보기 버튼이 보인다. */
 	onPreview?: (entry: Entry) => void;
-	onDirtyChange?: (dirty: boolean) => void;
-	onAllowNavigation?: () => void;
+	/** 라우터가 이동하기 전에 이 편집기에 나가도 되는지 묻게 등록하는 곳. */
+	leaveGuard?: LeaveGuard;
 }
 
 /** 글 편집 화면(슬라이스 1: 기본 편집 · 스키마 필드 · 저장 · 발행 · 충돌). */
@@ -81,8 +82,7 @@ function EditorScreen({
 	onBack,
 	onOpenEntry,
 	onPreview,
-	onDirtyChange,
-	onAllowNavigation,
+	leaveGuard,
 	adopt,
 	pushToast,
 	settingsOpen,
@@ -104,8 +104,7 @@ function EditorScreen({
 		onOpenEntry,
 		onOpenSettings: () => setSettingsOpen(true),
 		onPreview,
-		onDirtyChange,
-		onAllowNavigation,
+		leaveGuard,
 		adopt,
 		pushToast,
 	});

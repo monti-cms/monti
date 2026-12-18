@@ -72,66 +72,64 @@ function CollectionListRoute() {
 	);
 
 	return (
-		<>
-			<ListPage
-				collection={collection}
-				folder={search.folder}
-				q={search.q}
-				page={search.page}
-				locale={search.locale}
-				aiLauncher={frame.aiLauncher}
-				sidePanel={
-					isFieldOnly && search.entry ? (
-						<EntrySideEditor
-							collection={collection}
-							id={search.entry}
-							locale={search.locale}
-							folder={search.folder}
-							onDirtyChange={navGuard.onDirtyChange}
-							onAllowNavigation={navGuard.onAllowNavigation}
-							onClose={() =>
-								navigate({ search: { folder: search.folder, q: search.q, page: search.page, locale: search.locale } })
-							}
-							onOpenEntry={({ id: nextId, locale: nextLocale, replace }) =>
-								navigate({
-									search: {
-										folder: search.folder,
-										q: search.q,
-										page: search.page,
-										entry: nextId,
-										locale: nextLocale ?? search.locale,
-									},
-									replace,
-								})
-							}
-						/>
-					) : undefined
-				}
-				onSearchChange={(next, options) =>
-					navigate({
-						search: { ...next, entry: search.entry },
-						replace: options?.replace,
-					})
-				}
-				onOpenEntry={({ id, locale }) =>
-					isFieldOnly
-						? navigate({ search: { folder: search.folder, q: search.q, page: search.page, entry: id, locale } })
-						: navigate({ to: "/c/$collection/$id", params: { collection, id }, search: { locale } })
-				}
-				onCreateEntry={({ locale, folderId, templateId }) =>
-					isFieldOnly
-						? navigate({
-								search: { folder: folderId ?? search.folder, q: search.q, page: search.page, entry: "new", locale },
+		<ListPage
+			collection={collection}
+			folder={search.folder}
+			q={search.q}
+			page={search.page}
+			locale={search.locale}
+			aiLauncher={frame.aiLauncher}
+			sidePanel={
+				isFieldOnly && search.entry ? (
+					<EntrySideEditor
+						collection={collection}
+						id={search.entry}
+						locale={search.locale}
+						folder={search.folder}
+						leaveGuard={navGuard.guard}
+						onClose={() =>
+							navigate({ search: { folder: search.folder, q: search.q, page: search.page, locale: search.locale } })
+						}
+						onOpenEntry={({ id: nextId, locale: nextLocale, replace }) =>
+							navigate({
+								search: {
+									folder: search.folder,
+									q: search.q,
+									page: search.page,
+									entry: nextId,
+									locale: nextLocale ?? search.locale,
+								},
+								replace,
+								// `replace`는 새 글의 첫 저장에서만 쓴다. 같은 세션이 이어지는 주소 교체라 묻지 않는다.
+								ignoreBlocker: replace,
 							})
-						: navigate({
-								to: "/c/$collection/$id",
-								params: { collection, id: "new" },
-								search: { locale, folder: folderId ?? undefined, template: templateId },
-							})
-				}
-			/>
-			{navGuard.dialog}
-		</>
+						}
+					/>
+				) : undefined
+			}
+			onSearchChange={(next, options) =>
+				navigate({
+					search: { ...next, entry: search.entry },
+					replace: options?.replace,
+				})
+			}
+			onOpenEntry={({ id, locale }) =>
+				isFieldOnly
+					? navigate({ search: { folder: search.folder, q: search.q, page: search.page, entry: id, locale } })
+					: navigate({ to: "/c/$collection/$id", params: { collection, id }, search: { locale } })
+			}
+			onCreateEntry={({ locale, folderId, templateId }) =>
+				isFieldOnly
+					? navigate({
+							search: { folder: folderId ?? search.folder, q: search.q, page: search.page, entry: "new", locale },
+						})
+					: navigate({
+							to: "/c/$collection/$id",
+							params: { collection, id: "new" },
+							search: { locale, folder: folderId ?? undefined, template: templateId },
+						})
+			}
+		/>
 	);
 }
 
@@ -152,44 +150,42 @@ function EntryEditorRoute() {
 	const collectionSchema = schema.data?.collections[collection];
 	const isFieldOnly = collectionSchema !== undefined && !collectionSchema.body;
 	const navGuard = useUnsavedRouteGuard();
-	const { onAllowNavigation } = navGuard;
 
 	useEffect(() => {
 		if (!isFieldOnly) return;
-		onAllowNavigation();
+		// 본문 없는 컬렉션은 목록의 옆 패널로 돌려보낸다. 편집기를 아직 열지 않았으므로 묻지 않는다.
 		void navigate({
 			to: "/c/$collection",
 			params: { collection },
 			search: { entry: id, locale: search.locale, folder: search.folder },
 			replace: true,
+			ignoreBlocker: true,
 		});
-	}, [collection, id, isFieldOnly, navigate, onAllowNavigation, search.folder, search.locale]);
+	}, [collection, id, isFieldOnly, navigate, search.folder, search.locale]);
 
 	if (schema.isPending || isFieldOnly) return null;
 
 	return (
-		<>
-			<EditorPage
-				collection={collection}
-				id={id}
-				locale={search.locale}
-				template={search.template}
-				folder={search.folder}
-				aiLauncher={frame.aiLauncher}
-				onDirtyChange={navGuard.onDirtyChange}
-				onAllowNavigation={navGuard.onAllowNavigation}
-				onBack={() => navigate({ to: "/c/$collection", params: { collection }, search: { locale: search.locale } })}
-				onOpenEntry={({ id: nextId, locale: nextLocale, replace }) =>
-					navigate({
-						to: "/c/$collection/$id",
-						params: { collection, id: nextId },
-						search: { locale: nextLocale },
-						replace,
-					})
-				}
-			/>
-			{navGuard.dialog}
-		</>
+		<EditorPage
+			collection={collection}
+			id={id}
+			locale={search.locale}
+			template={search.template}
+			folder={search.folder}
+			aiLauncher={frame.aiLauncher}
+			leaveGuard={navGuard.guard}
+			onBack={() => navigate({ to: "/c/$collection", params: { collection }, search: { locale: search.locale } })}
+			onOpenEntry={({ id: nextId, locale: nextLocale, replace }) =>
+				navigate({
+					to: "/c/$collection/$id",
+					params: { collection, id: nextId },
+					search: { locale: nextLocale },
+					replace,
+					// `replace`는 새 글의 첫 저장에서만 쓴다. 같은 세션이 이어지는 주소 교체라 묻지 않는다.
+					ignoreBlocker: replace,
+				})
+			}
+		/>
 	);
 }
 
