@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn } from "storybook/test";
-import { DiffAdded, DiffRemoved } from "../foundation.ts";
+import { Button, DiffAdded, DiffRemoved } from "../foundation.ts";
 import { ProposalCard, type ProposalItem } from "./proposal-card.tsx";
 
 const SETTINGS: ProposalItem[] = [
@@ -128,6 +128,32 @@ export const Single: Story = {
 		await expect(canvas.queryByRole("checkbox")).toBeNull();
 		await userEvent.click(canvas.getByRole("button", { name: "1개 거절" }));
 		await expect(args.onReject).toHaveBeenCalledWith(["summary"]);
+	},
+};
+
+/** 여럿이던 카드에서 다른 곳(글 설정 · 본문)이 하나를 답해 하나만 남아도, 체크박스가 남아 빼 둔 것을 다시 고를 수 있다. */
+export const OneLeft: Story = {
+	name: "하나만 남아도 다시 고를 수 있다",
+	args: { items: SETTINGS.slice(0, 2) },
+	render: (args) => {
+		const [items, setItems] = useState<readonly ProposalItem[]>(args.items);
+		return (
+			<div className="flex flex-col gap-3">
+				<Button size="sm" onClick={() => setItems(items.filter((item) => item.id !== "summary"))}>
+					요약을 다른 곳에서 답함
+				</Button>
+				<ProposalCard {...args} items={items} />
+			</div>
+		);
+	},
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("checkbox", { name: "태그" }));
+		await userEvent.click(canvas.getByRole("button", { name: "요약을 다른 곳에서 답함" }));
+		await expect(canvas.queryByRole("checkbox", { name: "태그" })).toBeInTheDocument();
+		const tags = canvas.getByRole("checkbox", { name: "태그" });
+		await expect(tags).not.toBeChecked();
+		await userEvent.click(tags);
+		await expect(canvas.getByRole("button", { name: "1개 수락" })).toBeEnabled();
 	},
 };
 

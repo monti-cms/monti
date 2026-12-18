@@ -1,13 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { FileCode } from "lucide-react";
-import { expect } from "storybook/test";
-import { Input } from "../foundation.ts";
+import { expect, fn } from "storybook/test";
 import {
 	CodeBlock,
 	CodeBlockActions,
 	CodeBlockContent,
 	CodeBlockCopyButton,
 	CodeBlockHeader,
+	CodeBlockLanguage,
 	CodeBlockLine,
 	CodeBlockTitle,
 } from "./code-block.tsx";
@@ -25,6 +25,7 @@ const meta = {
 	subcomponents: {
 		CodeBlockHeader,
 		CodeBlockTitle,
+		CodeBlockLanguage,
 		CodeBlockActions,
 		CodeBlockCopyButton,
 		CodeBlockContent,
@@ -65,9 +66,7 @@ export const WithField: Story = {
 	render: () => (
 		<CodeBlock>
 			<CodeBlockHeader>
-				<div className="w-36">
-					<Input variant="inline" aria-label="언어" placeholder="언어" defaultValue="ts" />
-				</div>
+				<CodeBlockLanguage aria-label="언어" placeholder="언어" defaultValue="ts" />
 				<CodeBlockActions>
 					<CodeBlockCopyButton value={SOURCE} />
 				</CodeBlockActions>
@@ -84,6 +83,35 @@ export const WithField: Story = {
 		// 왼쪽 글자와 오른쪽 아이콘이 양 끝에서 12px씩 떨어진다.
 		await expect(field.getBoundingClientRect().left - header.left).toBe(12);
 		await expect(header.right - icon.getBoundingClientRect().right).toBe(12);
+	},
+};
+
+const languageChange = fn();
+
+export const Language: Story = {
+	name: "언어 칸",
+	render: () => (
+		<div className="flex flex-col gap-3">
+			<CodeBlock>
+				<CodeBlockHeader>
+					<CodeBlockLanguage aria-label="언어" placeholder="언어" defaultValue="" onChange={languageChange} />
+				</CodeBlockHeader>
+				<CodeBlockContent>{SOURCE}</CodeBlockContent>
+			</CodeBlock>
+			<CodeBlock>
+				<CodeBlockHeader>
+					<CodeBlockLanguage readOnly aria-label="읽기 전용 언어" value="tsx" />
+				</CodeBlockHeader>
+				<CodeBlockContent>{SOURCE}</CodeBlockContent>
+			</CodeBlock>
+		</div>
+	),
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.type(canvas.getByRole("textbox", { name: "언어" }), "ts");
+		await expect(languageChange).toHaveBeenCalled();
+		// 읽기 전용이면 칸이 없고 값만 글자로 선다.
+		await expect(canvas.queryByRole("textbox", { name: "읽기 전용 언어" })).toBeNull();
+		await expect(canvas.getByText("tsx")).toBeVisible();
 	},
 };
 

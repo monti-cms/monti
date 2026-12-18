@@ -1,5 +1,6 @@
 import { SearchInput } from "@monti-cms/ui";
 import { type FormEvent, type KeyboardEvent, useEffect, useState } from "react";
+import { isComposingKey } from "../lib/keyboard.ts";
 
 export interface HeaderSearchFormProps {
 	value: string;
@@ -23,7 +24,7 @@ export function HeaderSearchForm({ value, placeholder, ariaLabel, clearLabel, on
 	};
 
 	const handleKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
-		if (event.key === "Enter" && (event.nativeEvent.isComposing || event.keyCode === 229)) {
+		if (event.key === "Enter" && isComposingKey(event)) {
 			event.preventDefault();
 			return;
 		}

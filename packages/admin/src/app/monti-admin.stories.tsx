@@ -1,13 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, waitFor, within } from "storybook/test";
+import { expect, fireEvent, screen, waitFor, within } from "storybook/test";
 import type { Scenario } from "../fixtures/scenarios.ts";
 import { MontiAdmin } from "./monti-admin.tsx";
 
-function AdminAt({ hash, scenario }: { hash: string; scenario?: Scenario }) {
+function AdminAt({ hash, scenario, delay }: { hash: string; scenario?: Scenario; delay?: number }) {
 	localStorage.clear();
-	if (scenario) {
+	if (scenario || delay) {
 		const search = new URLSearchParams(window.location.search);
-		search.set("scenario", scenario);
+		if (scenario) search.set("scenario", scenario);
+		if (delay) search.set("delay", String(delay));
 		window.history.replaceState(null, "", `?${search}`);
 	}
 	window.location.hash = hash;
@@ -144,5 +145,139 @@ export const RegressionBackToCollectionKeepsFolder: Story = {
 		window.history.back();
 		await waitFor(() => expect(folderCrumb()).toBeVisible(), { timeout: 5000 });
 		expect(window.location.hash).toContain("folder=");
+	},
+};
+
+export const RegressionSwitchCollectionStartsFresh: Story = {
+	name: "회귀: 폴더와 검색어, 2쪽이 걸린 글 목록에서 사이드바로 다른 컬렉션에 가면 맨 위 폴더의 1쪽을 빈 검색창으로 연다",
+	args: {
+		hash: "#/c/posts?folder=00000002-0000-4000-8000-000000000007&q=post&page=2",
+		scenario: "extreme",
+		// 없는 폴더를 화면이 바로잡기 전에, 사이드바가 연 주소를 먼저 본다.
+		delay: 200,
+	},
+	play: async ({ canvas, canvasElement, args, userEvent }) => {
+		const search = () => canvas.getByPlaceholderText<HTMLInputElement>("검색");
+		await canvas.findByText(/^2 \/ \d+$/, undefined, { timeout: 5000 });
+		// 폴더와 검색어가 함께 걸렸을 때만 나오는 안내다.
+		await canvas.findByText(/전체에서 검색/);
+		await waitFor(() => {
+			if (search().value !== "post" || window.location.hash !== args.hash) throw new Error("조건이 다 걸리지 않았다");
+		});
+
+		const sidebar = canvasElement.querySelector<HTMLElement>('[data-slot="sidebar-content"]');
+		if (!sidebar) throw new Error("사이드바가 없다");
+		await userEvent.click(within(sidebar).getByRole("button", { name: /^태그/ }));
+		await waitFor(() => {
+			if (!window.location.hash.startsWith("#/c/tags")) throw new Error("아직 옮기지 않았다");
+		});
+		expect(window.location.hash).toBe("#/c/tags");
+		await waitFor(() => expect(canvas.getByRole("heading", { name: /^태그.*250/ })).toBeVisible(), { timeout: 5000 });
+		expect([search().value, canvas.getByText(/^\d+ \/ \d+$/).textContent]).toEqual(["", "1 / 10"]);
+	},
+};
+
+export const RegressionNewEntryLeaveAsksOnce: Story = {
+	name: "회귀: 새 글의 첫 저장은 주소를 막지 않고, 고친 채 사이드바로 나가면 편집기 창 하나로 한 번만 묻는다",
+	args: { hash: "#/c/posts/new" },
+	play: async ({ canvas, userEvent }) => {
+		const title = () => canvas.findByRole<HTMLTextAreaElement>("textbox", { name: "제목" }, { timeout: 5000 });
+		await userEvent.type(await title(), "회귀 새 글");
+		await userEvent.click(canvas.getByRole("button", { name: "저장" }));
+		await waitFor(() => expect(window.location.hash).toMatch(/^#\/c\/posts\/[0-9a-f-]{36}/), { timeout: 5000 });
+		const entryHash = window.location.hash;
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+
+		await userEvent.type(await title(), " 더");
+		await userEvent.click(canvas.getByRole("button", { name: /^미디어/ }));
+		await screen.findByRole("alertdialog");
+		expect(screen.getAllByRole("alertdialog")).toHaveLength(1);
+		await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "나가기" }));
+		await waitFor(() => expect(canvas.getByRole("heading", { name: /^미디어/ })).toBeVisible(), { timeout: 5000 });
+
+		// 자동 저장(1200ms)이 돌 만큼 기다린 뒤 그 글을 다시 열어, 나가기로 버린 수정이 저장되지 않았는지 본다.
+		await new Promise((resolve) => setTimeout(resolve, 1500));
+		window.location.hash = entryHash;
+		await waitFor(async () => expect((await title()).value).toBe("회귀 새 글"), { timeout: 5000 });
+	},
+};
+
+export const RegressionTypingDuringDuplicateAsks: Story = {
+	name: "회귀: 글을 복제하는 동안 친 글이 있으면 복제본으로 가기 전에 묻고, 취소하면 원래 글에 남아 자동 저장된다",
+	args: { hash: "#/c/posts", delay: 400 },
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(await canvas.findByRole("link", { name: "초안과 발행본" }, { timeout: 5000 }));
+		const title = await canvas.findByRole<HTMLTextAreaElement>("textbox", { name: "제목" }, { timeout: 5000 });
+		const entryHash = window.location.hash;
+		const duplicate = async () => {
+			await userEvent.click(canvas.getByRole("button", { name: "발행 및 글 작업" }));
+			await userEvent.click(await screen.findByRole("menuitem", { name: "글 복제" }));
+		};
+		await duplicate();
+		await userEvent.type(title, " 더");
+		await canvas.findByText("글을 복제했어요", undefined, { timeout: 3000 });
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeNull());
+		await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "취소" }));
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		expect([window.location.hash, title.isConnected, title.value]).toEqual([entryHash, true, "초안과 발행본 더"]);
+		await canvas.findByText("저장됨", undefined, { timeout: 5000 });
+
+		// 고친 것이 없으면 묻지 않고 복제본으로 간다.
+		await duplicate();
+		await waitFor(() => expect(window.location.hash).not.toBe(entryHash), { timeout: 3000 });
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+	},
+};
+
+export const RegressionUnpublishUsesLocaleAtOpen: Story = {
+	name: "회귀: 발행 취소 확인창을 연 채 뒤로 가서 언어가 바뀌어도, 창을 연 순간의 언어로 발행을 취소한다",
+	args: { hash: "#/c/posts" },
+	play: async ({ canvas, userEvent }) => {
+		await canvas.findByRole("link", { name: "초안과 발행본" }, { timeout: 5000 });
+		window.location.hash = "#/c/posts?locale=en";
+		await waitFor(() => expect(canvas.getByRole("button", { name: "콘텐츠 언어" })).toHaveTextContent("English"));
+		const row = () => canvas.getByRole("link", { name: "초안과 발행본" }).closest("tr") as HTMLElement;
+		await waitFor(() => expect(within(row()).getByText("발행됨")).toBeVisible());
+		await userEvent.click(within(row()).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "발행 취소" }));
+		await screen.findByText("발행을 취소할까요?");
+
+		window.history.back();
+		await waitFor(() => expect(window.location.hash).toBe("#/c/posts"));
+		// 창이 떠 있으면 뒤쪽 화면은 보조 기술에서 가려지므로 숨은 것까지 찾는다.
+		await waitFor(() =>
+			expect(canvas.getByRole("button", { name: "콘텐츠 언어", hidden: true })).toHaveTextContent("한국어"),
+		);
+		await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "발행 취소" }));
+		await waitFor(() => expect(screen.queryByText("발행을 취소할까요?")).toBeNull());
+
+		window.history.forward();
+		await waitFor(() => expect(canvas.getByRole("button", { name: "콘텐츠 언어" })).toHaveTextContent("English"));
+		await waitFor(() => expect(within(row()).queryByText("발행됨")).toBeNull());
+	},
+};
+
+export const RegressionNewFolderUsesFolderAtOpen: Story = {
+	name: "회귀: 새 폴더 창을 연 채 뒤로 가서 폴더가 바뀌어도, 창을 연 폴더 안에 폴더를 만든다",
+	args: { hash: "#/c/posts" },
+	play: async ({ canvas, canvasElement, userEvent }) => {
+		await canvas.findByRole("link", { name: "안내" }, { timeout: 5000 });
+		window.location.hash = "#/c/posts?folder=00000002-0000-4000-8000-000000000001";
+		await canvas.findByRole("link", { name: "국내" }, { timeout: 5000 });
+		const area = canvasElement.querySelector<HTMLElement>('[data-slot="list-table-canvas"]');
+		if (!area) throw new Error("list canvas missing");
+		fireEvent.contextMenu(area);
+		await userEvent.click(await screen.findByRole("menuitem", { name: "새 폴더" }));
+		const input = await screen.findByLabelText("폴더 이름");
+
+		window.history.back();
+		await waitFor(() => expect(window.location.hash).toBe("#/c/posts"));
+		await userEvent.type(input, "창을 연 폴더");
+		await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "만들기" }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+		window.history.forward();
+		await waitFor(() => expect(window.location.hash).toContain("folder="));
+		await waitFor(() => expect(canvas.queryByRole("link", { name: "창을 연 폴더" })).not.toBeNull());
 	},
 };

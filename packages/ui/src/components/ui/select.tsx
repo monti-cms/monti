@@ -1,5 +1,5 @@
 import { Select as SelectPrimitive } from "@base-ui/react/select";
-import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useOverlayHost } from "../../lib/overlay-host.tsx";
 import { MENU_SCROLL, POPUP_POSITIONER } from "../../lib/popup.ts";
@@ -55,19 +55,7 @@ function SelectContent({ children }: { children: ReactNode }) {
 						popupAnimation,
 					)}
 				>
-					<SelectPrimitive.ScrollUpArrow
-						data-slot="select-scroll-up-button"
-						className="top-0 z-10 flex w-full cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4"
-					>
-						<ChevronUpIcon strokeWidth={1.75} />
-					</SelectPrimitive.ScrollUpArrow>
 					<SelectPrimitive.List>{children}</SelectPrimitive.List>
-					<SelectPrimitive.ScrollDownArrow
-						data-slot="select-scroll-down-button"
-						className="bottom-0 z-10 flex w-full cursor-default items-center justify-center bg-popover py-1 [&_svg:not([class*='size-'])]:size-4"
-					>
-						<ChevronDownIcon strokeWidth={1.75} />
-					</SelectPrimitive.ScrollDownArrow>
 				</SelectPrimitive.Popup>
 			</SelectPrimitive.Positioner>
 		</SelectPrimitive.Portal>

@@ -1,26 +1,6 @@
 import { Button, Chip } from "@monti-cms/ui";
-import {
-	type ColumnDef,
-	type ColumnSizingState,
-	columnResizingFeature,
-	columnSizingFeature,
-	type OnChangeFn,
-	type RowData,
-	rowSortingFeature,
-	type SortingState,
-	tableFeatures,
-	useTable,
-} from "@tanstack/react-table";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
-
-const adminTableFeatures = tableFeatures({
-	columnSizingFeature,
-	columnResizingFeature,
-	rowSortingFeature,
-});
-
-export type AdminTableFeatures = typeof adminTableFeatures;
-export type AdminColumnDef<TData extends RowData> = ColumnDef<AdminTableFeatures, TData, unknown>;
+import { resizePair } from "../lib/column-widths.ts";
 
 export interface ActiveFilterChip {
 	id: string;
@@ -53,71 +33,6 @@ export function DataTableActiveFilters({ chips, clearAllLabel, onClearAll }: Dat
 			</Button>
 		</div>
 	);
-}
-
-export interface UseAdminDataTableInput<TData extends RowData> {
-	data: TData[];
-	columns: AdminColumnDef<TData>[];
-	getRowId: (row: TData) => string;
-	sorting?: SortingState;
-	columnSizing?: ColumnSizingState;
-	onColumnSizingChange?: OnChangeFn<ColumnSizingState>;
-}
-
-/**
- * `@tanstack/react-table` v9 기반 어드민 공용 표 훅.
- * 서버 정렬(`manualSorting`)과 TanStack 내장 열 리사이즈(`columnResizeMode: "onChange"`)를 표준화한다.
- */
-export function useAdminDataTable<TData extends RowData>({
-	data,
-	columns,
-	getRowId,
-	sorting,
-	columnSizing,
-	onColumnSizingChange,
-}: UseAdminDataTableInput<TData>) {
-	return useTable<AdminTableFeatures, TData>({
-		features: adminTableFeatures,
-		data,
-		columns,
-		getRowId,
-		manualSorting: true,
-		enableColumnResizing: true,
-		columnResizeMode: "onChange",
-		state: {
-			sorting: sorting ?? [],
-			columnSizing: columnSizing ?? {},
-		},
-		onColumnSizingChange,
-	});
-}
-
-/**
- * 열 경계 드래그 시 시작 시점의 실제 화면 픽셀 너비 스냅샷(`base`)에서
- * `leftId`와 바로 오른쪽 인접 열 `rightId`의 합을 유지한 채 1:1 픽셀로 너비를 나눈다.
- */
-export function computeAdjacentColumnWidths(
-	base: Readonly<Record<string, number>>,
-	leftId: string,
-	rightId: string,
-	deltaPx: number,
-	leftMinPx: number,
-	rightMinPx = leftMinPx,
-): Record<string, number> {
-	const curLeft = base[leftId] ?? leftMinPx;
-	const curRight = base[rightId] ?? rightMinPx;
-	const pairSum = curLeft + curRight;
-	// 좁은 화면에서 이미 최소 폭보다 작게 그려진 열은 현재 너비를 하한으로 유지해 첫 드래그 점프를 막는다.
-	const leftFloor = Math.min(leftMinPx, curLeft);
-	const rightFloor = Math.min(rightMinPx, curRight);
-	const maxLeft = Math.max(leftFloor, pairSum - rightFloor);
-	const newLeft = Math.max(leftFloor, Math.min(maxLeft, curLeft + deltaPx));
-	const newRight = pairSum - newLeft;
-	return {
-		...base,
-		[leftId]: Math.round(newLeft * 10) / 10,
-		[rightId]: Math.round(newRight * 10) / 10,
-	};
 }
 
 export interface ColumnWidthSpec {
@@ -207,38 +122,20 @@ function useTableAvailableWidth(ref: RefObject<HTMLElement | null>, fixedColsPx 
 }
 
 export const MIN_COL_PX = 80;
-export const MIN_SAVED_COL_PX = 20;
-export const MAX_COL_PX = 4000;
+// 설정 저장 범위(prefs 스키마의 5~10000)와 같다.
+const MIN_SAVED_WEIGHT = 5;
+const MAX_SAVED_WEIGHT = 10000;
 
-/** 저장된 열 너비 맵에서 유효한 범위(`MIN_SAVED_COL_PX..MAX_COL_PX`)의 숫자만 추린다. */
-function sanitizeColumnSizing(saved?: Readonly<Record<string, number>>): ColumnSizingState {
-	const result: ColumnSizingState = {};
+/** 저장된 열 비중 맵에서 유효한 범위(`MIN_SAVED_WEIGHT..MAX_SAVED_WEIGHT`)의 숫자만 추린다. */
+function sanitizeColumnSizing(saved?: Readonly<Record<string, number>>): Record<string, number> {
+	const result: Record<string, number> = {};
 	if (!saved) return result;
 	for (const [key, val] of Object.entries(saved)) {
-		if (typeof val === "number" && Number.isFinite(val) && val >= MIN_SAVED_COL_PX && val <= MAX_COL_PX) {
+		if (typeof val === "number" && Number.isFinite(val) && val >= MIN_SAVED_WEIGHT && val <= MAX_SAVED_WEIGHT) {
 			result[key] = Math.round(val * 10) / 10;
 		}
 	}
 	return result;
-}
-
-/** 표 머리(`thead th[data-slot='table-head']`)에서 앞·뒤 소형 열을 제외한 가변 열의 현재 렌더 픽셀 폭을 측정한다. */
-function snapshotRenderedColumnWidths(
-	container: HTMLElement | null,
-	visibleIds: readonly string[],
-	columnSizing: Readonly<Record<string, number>>,
-	defaultSizes: Readonly<Record<string, number>>,
-): Record<string, number> {
-	const domHeads = container?.querySelectorAll("thead th[data-slot='table-head']") ?? [];
-	const snapshot: Record<string, number> = { ...columnSizing };
-	for (let i = 0; i < visibleIds.length; i++) {
-		const id = visibleIds[i];
-		if (!id) continue;
-		const measured = domHeads[i + 1]?.getBoundingClientRect().width;
-		snapshot[id] =
-			measured && measured > 0 ? Math.round(measured * 10) / 10 : (columnSizing[id] ?? defaultSizes[id] ?? MIN_COL_PX);
-	}
-	return snapshot;
 }
 
 export interface ResizableColumnSpec {
@@ -247,7 +144,21 @@ export interface ResizableColumnSpec {
 	minPx?: number;
 }
 
-/** 표 공통 열 너비 분배 · 인접 열 드래그 리사이즈 · 더블클릭 초기화 훅(글 목록 · 미디어 · 휴지통 공용). */
+function widthPercentsFor(
+	columns: readonly ResizableColumnSpec[],
+	weights: Readonly<Record<string, number>>,
+	availablePx: number | undefined,
+): Record<string, number> {
+	return computeColumnWidthPercents(
+		columns.map((col) => ({ id: col.id, size: weights[col.id] ?? col.defaultSize, minPx: col.minPx ?? MIN_COL_PX })),
+		availablePx,
+	);
+}
+
+/**
+ * 표 공통 열 너비 분배 · 인접 열 드래그 리사이즈 · 더블클릭 초기화 훅(글 목록 · 미디어 공용).
+ * 끄는 동안에는 화면 안의 비중만 바꾸고, 손을 뗄 때 두 열의 그려진 폭이 달라졌으면 한 번 저장한다.
+ */
 export function useResizableColumns({
 	columns,
 	savedWidths,
@@ -262,58 +173,54 @@ export function useResizableColumns({
 	fixedColsPx?: number;
 }) {
 	const tableWrapRef = useRef<HTMLDivElement>(null);
-	const resizeBaseRef = useRef<Record<string, number> | null>(null);
-	const columnSizing = useMemo(() => sanitizeColumnSizing(savedWidths), [savedWidths]);
+	const startRef = useRef<Readonly<Record<string, number>> | null>(null);
+	const draftRef = useRef<Readonly<Record<string, number>> | null>(null);
+	const [draft, setDraft] = useState<Readonly<Record<string, number>> | null>(null);
+	const saved = useMemo(() => sanitizeColumnSizing(savedWidths), [savedWidths]);
 	const availablePx = useTableAvailableWidth(tableWrapRef, fixedColsPx);
-	const visibleIds = useMemo(() => columns.map((col) => col.id), [columns]);
-	const defaultSizes = useMemo(() => Object.fromEntries(columns.map((col) => [col.id, col.defaultSize])), [columns]);
-	const widthPercents = computeColumnWidthPercents(
-		columns.map((col) => ({
-			id: col.id,
-			size: columnSizing[col.id] ?? col.defaultSize,
-			minPx: col.minPx ?? MIN_COL_PX,
-		})),
-		availablePx,
-	);
+	const weights = useMemo(() => {
+		const base: Record<string, number> = { ...saved };
+		for (const col of columns) base[col.id] = saved[col.id] ?? col.defaultSize;
+		return base;
+	}, [columns, saved]);
+	const widthPercents = widthPercentsFor(columns, draft ?? weights, availablePx);
+
+	const showDraft = (next: Readonly<Record<string, number>> | null) => {
+		draftRef.current = next;
+		setDraft(next);
+	};
+
+	const endResize = (left: string, right: string) => {
+		const start = startRef.current;
+		const next = draftRef.current;
+		startRef.current = null;
+		showDraft(null);
+		if (!start || !next) return;
+		const before = widthPercentsFor(columns, start, availablePx);
+		const after = widthPercentsFor(columns, next, availablePx);
+		if (before[left] !== after[left] || before[right] !== after[right]) onResize({ ...next });
+	};
 
 	const getHeadProps = (index: number, resizeLabel: string) => {
 		const col = columns[index];
 		const right = columns[index + 1];
-		const canResize = Boolean(col && right);
+		if (!col || !right) return { widthPercent: col ? widthPercents[col.id] : undefined };
 		return {
-			widthPercent: col ? widthPercents[col.id] : undefined,
-			resizeLabel: canResize ? resizeLabel : undefined,
-			onResizeStart: canResize
-				? () => {
-						resizeBaseRef.current = snapshotRenderedColumnWidths(
-							tableWrapRef.current,
-							visibleIds,
-							columnSizing,
-							defaultSizes,
-						);
-					}
-				: undefined,
-			onResize:
-				canResize && col && right
-					? (deltaPx: number) => {
-							const base =
-								resizeBaseRef.current ??
-								snapshotRenderedColumnWidths(tableWrapRef.current, visibleIds, columnSizing, defaultSizes);
-							onResize(
-								computeAdjacentColumnWidths(
-									base,
-									col.id,
-									right.id,
-									deltaPx,
-									col.minPx ?? MIN_COL_PX,
-									right.minPx ?? MIN_COL_PX,
-								),
-							);
-						}
-					: undefined,
-			onResetWidth: canResize ? onReset : undefined,
+			widthPercent: widthPercents[col.id],
+			resizeLabel,
+			onResizeStart: () => {
+				startRef.current = draftRef.current ?? weights;
+			},
+			onResize: (deltaPx: number, leftPx: number, rightPx: number) => {
+				const start = startRef.current ?? weights;
+				const leftMin = col.minPx ?? MIN_COL_PX;
+				const rightMin = right.minPx ?? MIN_COL_PX;
+				showDraft(resizePair({ weights: start, leftPx, rightPx, leftMin, rightMin }, col.id, right.id, deltaPx));
+			},
+			onResizeEnd: () => endResize(col.id, right.id),
+			onResetWidth: onReset,
 		};
 	};
 
-	return { tableWrapRef, columnSizing, getHeadProps };
+	return { tableWrapRef, getHeadProps };
 }

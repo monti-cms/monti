@@ -27,7 +27,7 @@ export { MultiSelect, type MultiSelectProps } from "./components/ui/multi-select
 export { Popover, PopoverItem, type PopoverItemProps, type PopoverProps } from "./components/ui/popover.tsx";
 export { DiffAdded, DiffRemoved, type Proposal } from "./components/ui/proposal.tsx";
 export { Radio, RadioGroup, type RadioProps } from "./components/ui/radio-group.tsx";
-export { ScrollArea, type ScrollAreaProps } from "./components/ui/scroll-area.tsx";
+export { ScrollArea, type ScrollAreaProps, useScrollViewport } from "./components/ui/scroll-area.tsx";
 export { Select, type SelectOption, type SelectProps } from "./components/ui/select.tsx";
 export { Switch, type SwitchProps } from "./components/ui/switch.tsx";
 export {
@@ -47,6 +47,8 @@ export {
 export { Tab, TabList, TabPanel, type TabProps, Tabs } from "./components/ui/tabs.tsx";
 export { Textarea, type TextareaProps } from "./components/ui/textarea.tsx";
 export { Tooltip, type TooltipProps, TooltipProvider } from "./components/ui/tooltip.tsx";
+/** 키보드 초점 고리. 앱의 라우터 링크처럼 ui가 그릴 수 없는 요소에 같은 초점 모양을 줄 때만 쓴다. */
+export { focusRing } from "./lib/utils.ts";
 export {
 	type BrandSize,
 	MontiEyes,

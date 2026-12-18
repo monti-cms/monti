@@ -30,9 +30,17 @@ after(() => {
 });
 
 // A stand-in for pnpm that counts its runs and fails, hangs or passes as the test says.
+// `pnpm install`은 인자를 따로 적고 node_modules를 만든다. 실패는 자기 표시 파일로만 하고, 진짜처럼 만들다 만 폴더를 남긴다.
+// `.modules.yaml`은 설치가 끝나야 생긴다.
 const FAKE_PNPM = `#!/bin/sh
+if [ "$1" = install ]; then
+  echo "$*" >> "$GUARD_STATE/installs"
+  mkdir -p node_modules/.pnpm
+  if [ -f "$GUARD_STATE/install-fail" ]; then cat "$GUARD_STATE/install-fail"; exit 1; fi
+  touch node_modules/.modules.yaml
+  exit 0
+fi
 echo run >> "$GUARD_STATE/runs"
-echo "$PATH" > "$GUARD_STATE/path"
 if [ -f "$GUARD_STATE/hang" ]; then sleep 30; fi
 if [ -f "$GUARD_STATE/fail" ]; then cat "$GUARD_STATE/fail"; exit 1; fi
 echo lint passed
@@ -63,6 +71,12 @@ it("DB-1 does the thing", () => {
 `;
 const UNMARKED_TEST = FENCE_TEST.replace("\t// DB-1.1\n", "");
 const FENCE_FAILED = /The acceptance fence failed:\n- docs\/acceptance\/core\/db\.md:1: DB-1 has no test/;
+
+/** `dir`에 의존성이 다 설치된 것으로 만든다. */
+function markInstalled(dir) {
+	mkdirSync(path.join(dir, "node_modules"), { recursive: true });
+	writeFileSync(path.join(dir, "node_modules", ".modules.yaml"), "");
+}
 
 /** A git repository with one commit, a fake pnpm on PATH and a private tmpdir for the hook's state files. */
 function fixture(extraFiles = {}) {
@@ -109,18 +123,21 @@ function fixture(extraFiles = {}) {
 		if (thread) childEnv.T3CODE_THREAD_ID = thread;
 		return spawnSync(process.execPath, [check, ...args], { cwd, input, env: childEnv, encoding: "utf8" });
 	};
-	f.lintPath = () => readFileSync(path.join(state, "path"), "utf8").trim();
+	f.installs = () => {
+		const file = path.join(state, "installs");
+		return existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [];
+	};
+	f.installFails = (output = "install error") => writeFileSync(path.join(state, "install-fail"), `${output}\n`);
 
 	/**
-	 * What T3 Code creates for a worker: a linked worktree with the committed files but no `node_modules`. The main checkout
-	 * has TypeScript and a `.bin` folder; the guard's own files are committed in it, so the worktree runs its own copies.
+	 * T3 Code가 작업자에게 만들어 주는 것: 커밋된 파일만 있고 `node_modules`는 없는 연결 worktree. 메인 체크아웃에는
+	 * TypeScript가 있다. guard 파일은 메인에 커밋되어 있어 worktree는 자기 사본을 돌린다.
 	 */
 	f.worktree = () => {
 		for (const file of ["check.mjs", "fence.mjs", "design-lint.mjs"])
 			f.write(`agent-guard/${file}`, readFileSync(path.join(GUARD, file)));
 		f.git("add", "-A");
 		f.git("commit", "-q", "-m", "guard");
-		mkdirSync(path.join(repo, "node_modules", ".bin"), { recursive: true });
 		symlinkSync(TYPESCRIPT, path.join(repo, "node_modules", "typescript"), "dir");
 		const dir = path.join(base, "worktree");
 		f.git("worktree", "add", "-q", "-b", "fresh", dir);
@@ -147,6 +164,9 @@ function fixture(extraFiles = {}) {
 	for (const [file, content] of Object.entries({ ...INITIAL_FILES, ...extraFiles })) f.write(file, content);
 	f.git("add", "-A");
 	f.git("commit", "-q", "-m", "initial");
+	// 메인 체크아웃은 설치되어 있다. node_modules는 진짜 저장소처럼 git에 보이지 않는다(worktree에서도 같다).
+	writeFileSync(path.join(repo, ".git", "info", "exclude"), "node_modules\n");
+	markInstalled(repo);
 	return f;
 }
 
@@ -189,6 +209,7 @@ describe("protected files", () => {
 		["the Gemini hook config", () => [".gemini/settings.json", "{}\n"]],
 		["the core lint config", () => ["packages/core/biome.json", '{"x":1}\n']],
 		["the dependency rules", () => ["packages/core/.dependency-cruiser.cjs", "module.exports = { x: 1 };\n"]],
+		["the shared dependency rules", () => ["dependency-cruiser.base.cjs", "module.exports = { x: 1 };\n"]],
 		["a lint plugin", () => ["packages/core/biome-plugins/p.grit", "changed\n"]],
 		["a new lint plugin", () => ["packages/core/biome-plugins/q.grit", "new\n"]],
 		["a shared root lint plugin", () => ["biome-plugins/p.grit", "new\n"]],
@@ -622,22 +643,53 @@ describe("a fresh worktree without node_modules", () => {
 		allowed(worktree.stop());
 	});
 
-	test("pnpm lint runs with the main checkout's .bin folders first on PATH", () => {
+	test("정지는 pnpm lint 전에 이 worktree에 의존성을 설치한다", () => {
 		const f = fixture(CONDITION);
 		const worktree = f.worktree();
 		worktree.write("packages/core/src/db.test.ts", FENCE_TEST);
 		allowed(worktree.stop());
+		assert.deepEqual(f.installs(), ["install --frozen-lockfile --prefer-offline"]);
+		assert.ok(existsSync(path.join(worktree.dir, "node_modules")));
 		assert.equal(f.lintRuns(), 1);
-		assert.ok(f.lintPath().startsWith(`${path.join(f.repo, "node_modules", ".bin")}${path.delimiter}`), f.lintPath());
 	});
 
-	test("a worktree that has its own node_modules keeps its PATH", () => {
+	test("설치가 실패하면 그 출력으로 멈추고 lint는 돌리지 않는다", () => {
 		const f = fixture(CONDITION);
 		const worktree = f.worktree();
-		mkdirSync(path.join(worktree.dir, "node_modules"));
+		worktree.write("packages/core/src/db.test.ts", FENCE_TEST);
+		f.installFails("ERR_PNPM_OUTDATED_LOCKFILE");
+		const result = worktree.stop();
+		assert.equal(result.status, 2, result.stderr);
+		assert.match(
+			result.stderr,
+			/`pnpm install --frozen-lockfile --prefer-offline` 실패:\nERR_PNPM_OUTDATED_LOCKFILE\n/,
+		);
+		assert.ok(result.stderr.includes(FIX_AND_RETRY));
+		assert.equal(f.lintRuns(), 0);
+	});
+
+	test("설치가 실패해 만들다 만 node_modules가 남아도, 다음 검사에서 다시 설치하고 lint를 돌린다", () => {
+		const f = fixture(CONDITION);
+		const worktree = f.worktree();
+		worktree.write("packages/core/src/db.test.ts", FENCE_TEST);
+		f.installFails();
+		assert.equal(worktree.stop().status, 2);
+		assert.ok(existsSync(path.join(worktree.dir, "node_modules")));
+
+		rmSync(path.join(f.state, "install-fail"));
+		allowed(worktree.stop());
+		assert.equal(f.installs().length, 2);
+		assert.equal(f.lintRuns(), 1);
+	});
+
+	test("설치를 마친 worktree는 설치하지 않는다", () => {
+		const f = fixture(CONDITION);
+		const worktree = f.worktree();
+		markInstalled(worktree.dir);
 		worktree.write("packages/core/src/db.test.ts", FENCE_TEST);
 		allowed(worktree.stop());
-		assert.ok(f.lintPath().startsWith(`${f.bin}${path.delimiter}`), f.lintPath());
+		assert.deepEqual(f.installs(), []);
+		assert.equal(f.lintRuns(), 1);
 	});
 });
 
@@ -930,5 +982,26 @@ describe("without options", () => {
 		f.lintPasses();
 		assert.equal(f.run([], { thread: "" }).status, 0);
 		assert.equal(f.lintRuns(), 3);
+	});
+
+	test("node_modules가 없으면 먼저 설치하고, 설치가 실패하면 lint 없이 1로 끝난다", () => {
+		const f = fixture();
+		rmSync(path.join(f.repo, "node_modules"), { recursive: true });
+		f.installFails("ERR_PNPM_OUTDATED_LOCKFILE");
+		const failed = f.run([], { thread: "" });
+		assert.equal(failed.status, 1);
+		assert.match(
+			failed.stderr,
+			/`pnpm install --frozen-lockfile --prefer-offline` 실패:\nERR_PNPM_OUTDATED_LOCKFILE\n/,
+		);
+		assert.equal(f.lintRuns(), 0);
+
+		rmSync(path.join(f.state, "install-fail"));
+		assert.equal(f.run([], { thread: "" }).status, 0);
+		assert.deepEqual(f.installs(), [
+			"install --frozen-lockfile --prefer-offline",
+			"install --frozen-lockfile --prefer-offline",
+		]);
+		assert.equal(f.lintRuns(), 1);
 	});
 });

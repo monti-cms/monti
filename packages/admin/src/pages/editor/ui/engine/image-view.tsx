@@ -12,6 +12,7 @@ import { NodeViewWrapper, type ReactNodeViewProps } from "@tiptap/react";
 import { ImageOff } from "lucide-react";
 import { useState } from "react";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
+import { isComposingKey } from "../../../../shared/lib/keyboard.ts";
 import { type ImageAlign, ImageBar } from "./image-bar.tsx";
 import { useMediaBlock } from "./media-block.ts";
 import { useComposedField } from "./use-composed-field.ts";
@@ -160,7 +161,7 @@ export function ImageView({ editor, node, getPos, selected }: ReactNodeViewProps
 						// 설명을 쓰는 이미지가 고른 블록이다. 앞서 고른 다른 블록이 고른 모습으로 남지 않는다.
 						onFocus={block.readOnly ? undefined : block.select}
 						onKeyDown={(event) => {
-							if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+							if (isComposingKey(event)) return;
 							if (event.key !== "Enter" || block.readOnly) return;
 							event.preventDefault();
 							block.writeBelow();

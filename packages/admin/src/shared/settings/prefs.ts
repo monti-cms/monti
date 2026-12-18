@@ -16,7 +16,7 @@ const collectionColumns = z.object({
 	order: z.array(z.string().min(1)).max(50),
 	/** 숨긴 열(열 키). */
 	hidden: z.array(z.string().min(1)).max(50),
-	/** 사용자가 조절한 열 폭 비중(전체 폭 100% 안에서 상대 비율). */
+	/** 사용자가 조절한 열 폭 비중(창 폭과 상관없는 상대 값). */
 	widths: z.record(z.string().min(1), z.number().finite().min(5).max(10000)),
 });
 
@@ -132,10 +132,13 @@ export function usePref<N extends PrefName>(name: N): [Pref<N>, (value: Pref<N>)
 	return [value, set];
 }
 
-const cache = new Map<string, unknown>();
+// 이름마다 마지막으로 읽은 글자와 그 값 하나만 둔다. 저장할 때마다 항목이 쌓이지 않게 한다.
+const cache = new Map<PrefName, { raw: string | null; value: unknown }>();
 
 function useCachedPref<N extends PrefName>(name: N, raw: string | null): Pref<N> {
-	const key = `${name}\u0000${raw}`;
-	if (!cache.has(key)) cache.set(key, readPref(name));
-	return cache.get(key) as Pref<N>;
+	const hit = cache.get(name);
+	if (hit && hit.raw === raw) return hit.value as Pref<N>;
+	const value = readPref(name);
+	cache.set(name, { raw, value });
+	return value;
 }

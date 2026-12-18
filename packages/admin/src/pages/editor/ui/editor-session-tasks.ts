@@ -1,0 +1,192 @@
+import type { Collection, Entry } from "../../../data/types.ts";
+import type { AdminClient } from "../../../shared/api/client.ts";
+import { validateForPublish } from "../model/editor-model.ts";
+import {
+	conflictClosed,
+	entryChanged,
+	isBusy,
+	isNewEntry,
+	missingFound,
+	replaced,
+	type SessionNotice,
+	type SessionState,
+	type TaskKind,
+} from "../model/editor-session.ts";
+
+// 편집 세션의 글 작업: 발행 · 발행 취소 · 되돌리기 · 복제 · 휴지통 · 미리보기 · 충돌 선택.
+// 모두 세션의 줄에 서고, 차례가 왔을 때 세션의 지금 상태를 읽는다.
+
+/** 작업이 쓰는 세션 안쪽(`editor-session.ts`가 만든다). */
+export interface SessionCore {
+	client: AdminClient;
+	collection: Collection;
+	hasBody: boolean;
+	state: () => SessionState;
+	update: (change: (s: SessionState) => SessionState) => void;
+	notify: (notice: SessionNotice) => void;
+	openSettings: () => void;
+	invalidate: () => void;
+	/** 일 하나를 줄 끝에 세운다. 떠난 뒤 끝난 일의 결과와 실패는 부른 화면에 돌려주지 않는다(`null`). */
+	enqueue: <T>(kind: TaskKind, run: () => Promise<T>) => Promise<T | null>;
+	/** 작업 앞의 저장. `null`이면 작업을 거기서 끝낸다(충돌 창이 열려 있거나, 저장이 거절 · 실패했다). */
+	ensureSaved: () => Promise<Entry | null>;
+	sendSave: (expected?: Date) => Promise<Entry | null>;
+	clearTimer: () => void;
+	/** 보낼 것이 있으면 자동 저장을 다시 건다. 이미 보낸 초안이면 걸지 않는다. */
+	schedule: () => void;
+	discard: () => void;
+}
+
+/** 응답 모양이 여러 글이면(여러 글 고치기 입력) 지금 글을 그대로 둔다. */
+export const singleEntry = (result: Entry | unknown[], fallback: Entry): Entry =>
+	Array.isArray(result) ? fallback : result;
+
+export type SessionTasks = ReturnType<typeof sessionTasks>;
+
+export function sessionTasks(core: SessionCore) {
+	const { client, collection, hasBody } = core;
+	/** 줄에 저장이 아닌 일이 있으면(두 번 누르기) 받지 않는다. 세션 상태는 즉시 바뀌므로 같은 틱의 두 번째 누름도 막힌다. */
+	const busy = () => isBusy(core.state());
+	const persisted = () => !busy() && !isNewEntry(core.state());
+
+	/** 올리는 중인 파일이 있으면 알리고 `true`를 돌려준다. 발행하거나 다른 글로 가면 그 파일이 글에서 빠진다. */
+	function holdForUploads(): boolean {
+		const waiting = core.state().uploads.size > 0;
+		if (waiting) core.notify({ kind: "uploadWait" });
+		return waiting;
+	}
+
+	/** 빠진 칸을 검사하고 차례가 오면 저장한 뒤 발행한다. `publishedAt`을 주면 발행 시각을 그때로 바꾼다. */
+	async function publish(publishedAt?: string): Promise<void> {
+		if (busy() || holdForUploads()) return;
+		const missing = validateForPublish(collection, core.state().draft);
+		if (missing.length > 0) {
+			core.update((s) => missingFound(s, missing));
+			core.openSettings();
+			core.notify({ kind: "missing", keys: missing });
+			return;
+		}
+		await core.enqueue("publish", async () => {
+			const ready = await core.ensureSaved();
+			if (!ready) return null;
+			const at = publishedAt === undefined ? {} : { published_at: publishedAt };
+			const published = await client.entries.publish({ id: ready.id, locale: ready.locale, ...at });
+			core.update((s) => entryChanged(s, published));
+			core.invalidate();
+			core.notify({ kind: "published" });
+			return published;
+		});
+	}
+
+	/** 발행을 취소한다. 화면에 붙어 있을 때 끝났으면 `true`. */
+	async function unpublish(): Promise<boolean> {
+		if (!persisted()) return false;
+		const done = await core.enqueue("unpublish", async () => {
+			const { id, locale } = core.state().entry;
+			const next = await client.entries.unpublish({ id, locale });
+			core.update((s) => entryChanged(s, next));
+			core.invalidate();
+			core.notify({ kind: "unpublished" });
+			return true;
+		});
+		return done === true;
+	}
+
+	/** 발행본을 읽어 작업본을 덮어쓴다. 화면에 붙어 있을 때 끝났으면 `true`. */
+	async function revert(): Promise<boolean> {
+		if (!persisted()) return false;
+		const done = await core.enqueue("revert", async () => {
+			const { id, locale } = core.state().entry;
+			// 보내는 `expected_updated_at`은 지금처럼 보내기 직전에 읽은 작업본의 값이다.
+			const latestDraft = await client.entries.get({ id, locale, draft: true });
+			const published = await client.entries.get({ id, locale, draft: false });
+			const result = await client.entries.update({
+				id,
+				locale,
+				slug: published.slug,
+				fields: published.fields,
+				...(hasBody ? { body: published.body } : {}),
+				expected_updated_at: latestDraft.updated_at.toISOString(),
+			});
+			if (Array.isArray(result)) return false;
+			core.clearTimer();
+			core.update((s) => replaced(s, result, hasBody));
+			core.invalidate();
+			core.notify({ kind: "reverted" });
+			return true;
+		});
+		return done === true;
+	}
+
+	/** 차례가 오면 저장한 뒤 복제한다. 화면에 붙어 있으면 복제본을 돌려준다. 그사이 친 글이 있으면 그 이동은 여느 나가기처럼 묻는다. */
+	async function duplicate(): Promise<Entry | null> {
+		if (busy() || holdForUploads()) return null;
+		return core.enqueue("duplicate", async () => {
+			const ready = await core.ensureSaved();
+			if (!ready) return null;
+			const copy = await client.entries.duplicate({ id: ready.id });
+			core.invalidate();
+			core.notify({ kind: "duplicated" });
+			return copy;
+		});
+	}
+
+	/** 휴지통으로 보낸다. 화면에 붙어 있을 때 끝났으면 `true`이고, 그 뒤 목록으로 가는 이동은 막지 않는다. */
+	async function trash(): Promise<boolean> {
+		if (!persisted()) return false;
+		const done = await core.enqueue("trash", async () => {
+			await client.trash.move({ id: core.state().entry.id });
+			core.invalidate();
+			core.discard();
+			return true;
+		});
+		return done === true;
+	}
+
+	/** 차례가 오면 저장하고, 미리 볼 글을 돌려준다. */
+	async function preview(): Promise<Entry | null> {
+		if (busy()) return null;
+		return core.enqueue("preview", () => core.ensureSaved());
+	}
+
+	/** 동시 수정 충돌에서 최신본을 불러온다. */
+	function loadLatest() {
+		const conflict = core.state().conflict;
+		if (!conflict) return;
+		core.clearTimer();
+		core.update((s) => replaced(s, conflict.latestEntry, hasBody));
+		core.notify({ kind: "resolved" });
+	}
+
+	/** 충돌 창을 닫는다. 창이 열린 동안 막힌 자동 저장을 다시 건다. */
+	function closeConflict() {
+		core.update(conflictClosed);
+		core.schedule();
+	}
+
+	/** 동시 수정 충돌에서 내 수정본을 최신본의 시각으로 다시 저장한다. */
+	async function keepMine(): Promise<void> {
+		const conflict = core.state().conflict;
+		if (!conflict) return;
+		await core.enqueue("save", async () => {
+			const saved = await core.sendSave(conflict.latestEntry.updated_at);
+			if (!saved) return null;
+			closeConflict();
+			core.notify({ kind: "resolved" });
+			return saved;
+		});
+	}
+
+	return {
+		holdForUploads,
+		publish,
+		unpublish,
+		revert,
+		duplicate,
+		trash,
+		preview,
+		loadLatest,
+		keepMine,
+		closeConflict,
+	};
+}

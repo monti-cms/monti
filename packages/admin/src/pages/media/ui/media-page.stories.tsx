@@ -3,12 +3,18 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
 import type { Entry, Folder, MediaDetail, MediaListInput } from "../../../data/types.ts";
-import type { UploadTransport } from "../../../entities/media/api/upload.ts";
 import { shortDoc } from "../../../fixtures/docs.ts";
+import { keyboardFocus, OUTLINED } from "../../../fixtures/keyboard-focus.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
-import { createMemoryClient, type MemoryClient, type MemoryClientOptions } from "../../../shared/api/memory-client.ts";
+import {
+	createMemoryClient,
+	type MemoryClient,
+	type MemoryClientOptions,
+	memoryTransport,
+} from "../../../shared/api/memory-client.ts";
 import { AdminClientProvider } from "../../../shared/api/provider.tsx";
+import type { UploadTransport } from "../../../shared/api/upload-transport.ts";
 import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
 import type { OpenEntryTarget } from "./media-detail-panel.tsx";
 import { MediaPage, type MediaSearchState } from "./media-page.tsx";
@@ -96,6 +102,22 @@ async function waitForMenuClosed() {
 	});
 }
 
+/** 폴더 `name`의 더보기 메뉴에서 `폴더로 옮기기` 창을 연다. */
+async function openMoveDialog(canvasElement: HTMLElement, name: string) {
+	const canvas = within(canvasElement);
+	await canvas.findByRole("link", { name });
+	await userEvent.click(canvas.getByRole("button", { name: `${name} 더보기` }));
+	await userEvent.click(await within(document.body).findByRole("menuitem", { name: "폴더로 옮기기" }));
+	return within(document.body).findByRole("dialog");
+}
+
+/** 열린 상세 패널의 파일 이름을 `name`으로 바꿔 저장한다. */
+async function renameOpenFile(canvasElement: HTMLElement, name: string) {
+	const input = await within(canvasElement).findByRole("textbox", { name: "이름" });
+	await userEvent.clear(input);
+	await userEvent.type(input, `${name}{Enter}`);
+}
+
 async function openNewFolderDialog(canvasElement: HTMLElement) {
 	const area = canvasElement.querySelector<HTMLElement>('[data-slot="media-grid-canvas"]');
 	if (!area) throw new Error("grid canvas missing");
@@ -153,12 +175,11 @@ function MediaStoryHarness({
 	return (
 		<I18nProvider language="ko">
 			<QueryClientProvider client={qc}>
-				<AdminClientProvider client={client ?? resolvedClient}>
+				<AdminClientProvider client={client ?? resolvedClient} transport={uploadTransport ?? memoryTransport}>
 					<div className="flex h-screen flex-col">
 						<MediaPage
 							folder={search.folder}
 							file={search.file}
-							uploadTransport={uploadTransport}
 							onSearchChange={(next) => {
 								setSearch(next);
 								onSearchChangeSpy?.(next);
@@ -374,11 +395,7 @@ export const MoveFolderBlocksCycle: Story = {
 		return <MediaStoryHarness client={client} />;
 	},
 	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await canvas.findByRole("link", { name: "표지" });
-		await userEvent.click(canvas.getByRole("button", { name: "표지 더보기" }));
-		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "폴더로 옮기기" }));
-		const dialog = await within(document.body).findByRole("dialog");
+		const dialog = await openMoveDialog(canvasElement, "표지");
 		// ADM-MED-5.1
 		expect(within(dialog).getByRole("button", { name: "표지" })).toBeDisabled();
 		// ADM-MED-5.1
@@ -702,9 +719,7 @@ export const InlineRenamePreservesExt: Story = {
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const input = await canvas.findByRole("textbox", { name: "이름" });
-		await userEvent.clear(input);
-		await userEvent.type(input, "cover{Enter}");
+		await renameOpenFile(canvasElement, "cover");
 		await waitFor(() => {
 			// ADM-MED-12.1
 			expect(canvasElement.querySelector('[data-slot="media-filename-ext"]')).toHaveTextContent(".png");
@@ -1314,5 +1329,325 @@ export const RegressionEscapeCancelsRename: Story = {
 			expect(escapeCancelRenameSpy).not.toHaveBeenCalled();
 			expect(canvas.getByRole("link", { name: "hero.png" })).toBeInTheDocument();
 		});
+	},
+};
+
+let releaseSlowUpload: () => void = () => {};
+export const RegressionFolderCreateDuringUpload: Story = {
+	name: "회귀: 업로드가 진행되는 동안에도 새 폴더를 만들 수 있다",
+	render: () => {
+		resetMediaPrefs();
+		const gate = new Promise<void>((resolve) => {
+			releaseSlowUpload = resolve;
+		});
+		const client = createStoryClient(() => ({ media: [makeMedia("m-1", "hero.png")] }));
+		const transport: UploadTransport = async () => {
+			await gate;
+		};
+		return <MediaStoryHarness client={client} uploadTransport={transport} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("link", { name: "hero.png" });
+		const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"][aria-label="올리기"]');
+		if (!fileInput) throw new Error("upload input missing");
+		await userEvent.upload(fileInput, makeRealPngFile("slow.png"));
+		await waitFor(() => expect(canvas.getByRole("button", { name: "올리기" })).toBeDisabled());
+
+		const input = await openNewFolderDialog(canvasElement);
+		await userEvent.type(input, "업로드중폴더");
+		const submit = within(document.body).getByRole("button", { name: "만들기" });
+		expect(submit).toBeEnabled();
+		await userEvent.click(submit);
+		await waitFor(() => expect(canvas.queryByRole("link", { name: "업로드중폴더" })).not.toBeNull());
+		expect(canvas.getByRole("button", { name: "올리기" })).toBeDisabled();
+
+		releaseSlowUpload();
+		await waitFor(() => expect(canvas.getByRole("link", { name: "slow.png" })).toBeInTheDocument());
+	},
+};
+
+export const RegressionRenameShowsServerReason: Story = {
+	name: "회귀: 파일 이름 저장이 서버에서 거절되면 그 이유를 보인다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({ media: [makeMedia("m-hero", "hero.png")] }), {
+			failOn: { "media.update": "BAD_REQUEST" },
+		});
+		return <MediaStoryHarness client={client} initialFile="m-hero" />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await renameOpenFile(canvasElement, "cover");
+		await waitFor(() => expect(canvas.queryByText("보낸 값이 맞지 않아요.")).not.toBeNull());
+	},
+};
+
+export const RegressionFolderMoveConflictReason: Story = {
+	name: "회귀: 폴더를 같은 이름의 폴더가 있는 곳으로 옮기면 같은 이름의 폴더가 있다고 알린다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({
+			folders: [
+				makeMediaFolder("f-cover", "표지"),
+				makeMediaFolder("f-docs", "문서"),
+				makeMediaFolder("f-docs-cover", "표지", "f-docs"),
+			],
+			media: [makeMedia("m-1", "hero.png")],
+		}));
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const dialog = await openMoveDialog(canvasElement, "표지");
+		await userEvent.click(within(dialog).getByRole("button", { name: "문서" }));
+		await waitFor(() => expect(canvas.queryByText("같은 이름의 폴더가 이미 있어요.")).not.toBeNull());
+	},
+};
+
+export const RegressionRestoredFileOpensOnFirstClick: Story = {
+	name: "회귀: 상세를 연 파일을 휴지통으로 보내고 되돌리면, 첫 클릭에 상세가 열린다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({
+			media: [makeMedia("m-hero", "hero.png"), makeMedia("m-other", "other.png", { hoursAgo: 2 })],
+		}));
+		return <MediaStoryHarness client={client} initialFile="m-hero" />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const panel = () => canvasElement.querySelector<HTMLElement>('[data-slot="floating-panel"]');
+		await canvas.findByRole("heading", { name: "hero.png" });
+		await userEvent.click(within(panel() as HTMLElement).getByRole("button", { name: "더보기" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "휴지통으로" }));
+		await waitFor(() => expect(panel()).toBeNull());
+		await userEvent.click(await canvas.findByRole("button", { name: "되돌리기" }));
+		await canvas.findByText("되돌렸어요");
+
+		await userEvent.click(await canvas.findByRole("link", { name: "hero.png" }));
+		await waitFor(() => expect(canvas.queryByRole("heading", { name: "hero.png" })).not.toBeNull());
+	},
+};
+
+export const RegressionFileRestoredWithFolderOpens: Story = {
+	name: "회귀: 폴더를 휴지통으로 보내 사라진 파일을 열어 본 뒤 폴더를 되돌리면, 그 파일의 첫 클릭에 상세가 열린다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({
+			folders: [makeMediaFolder("f-docs", "문서")],
+			media: [makeMedia("m-inside", "inside.png", { folderId: "f-docs" })],
+		}));
+		return <MediaStoryHarness client={client} initialFile="m-inside" />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		// 최상위에서 폴더 안 파일의 상세를 연 채로 그 폴더를 보낸다.
+		await canvas.findByRole("heading", { name: "inside.png" });
+		await userEvent.click(canvas.getByRole("button", { name: "문서 더보기" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "휴지통으로" }));
+		await userEvent.click(
+			within(await within(document.body).findByRole("alertdialog")).getByRole("button", { name: "휴지통으로" }),
+		);
+		const undo = await canvas.findByRole("button", { name: "되돌리기" });
+		await waitFor(() => expect(canvas.queryByRole("heading", { name: "inside.png" })).toBeNull());
+		await userEvent.click(undo);
+		await canvas.findByText("되돌렸어요");
+
+		await userEvent.click(await canvas.findByRole("link", { name: "문서" }));
+		await userEvent.click(await canvas.findByRole("link", { name: "inside.png" }));
+		await waitFor(() => expect(canvas.queryByRole("heading", { name: "inside.png" })).not.toBeNull());
+	},
+};
+
+let finishUpload: () => void = () => {};
+/** 시험이 `finishUpload`를 부를 때까지 올리기가 끝나지 않는 화면. */
+function renderHeldUpload() {
+	resetMediaPrefs();
+	const gate = new Promise<void>((resolve) => {
+		finishUpload = resolve;
+	});
+	const client = createStoryClient(() => ({ media: [makeMedia("m-hero", "hero.png")] }));
+	return <MediaStoryHarness client={client} uploadTransport={() => gate} />;
+}
+
+/** 올리기를 시작하고 `hero.png`를 휴지통으로 보낸 뒤, 되돌리기가 떠 있을 때 올리기를 끝낸다. */
+async function finishUploadUnderUndo(canvasElement: HTMLElement) {
+	const canvas = within(canvasElement);
+	await canvas.findByRole("link", { name: "hero.png" });
+	const input = canvasElement.querySelector<HTMLInputElement>('input[type="file"][aria-label="올리기"]');
+	if (!input) throw new Error("upload input missing");
+	await userEvent.upload(input, makeRealPngFile("slow.png"));
+	await userEvent.click(canvas.getByRole("button", { name: "hero.png 더보기" }));
+	await userEvent.click(await within(document.body).findByRole("menuitem", { name: "휴지통으로" }));
+	await canvas.findByRole("button", { name: "되돌리기" });
+	finishUpload();
+	await canvas.findByRole("link", { name: "slow.png" });
+	await waitFor(() => {
+		if (canvas.getByRole("button", { name: "올리기" }).matches(":disabled")) throw new Error("아직 올리는 중이다");
+	});
+	return canvas;
+}
+
+export const RegressionUploadResultWaitsForUndo: Story = {
+	name: "회귀: 되돌리기가 떠 있을 때 올리기가 끝나면, 되돌린 결과까지 보인 뒤에 올린 결과를 알린다",
+	render: renderHeldUpload,
+	play: async ({ canvasElement }) => {
+		const canvas = await finishUploadUnderUndo(canvasElement);
+		expect([canvas.queryByRole("button", { name: "되돌리기" }) !== null, canvas.queryByText(/올렸어요/)]).toEqual([
+			true,
+			null,
+		]);
+		await userEvent.click(canvas.getByRole("button", { name: "되돌리기" }));
+		await canvas.findByText("되돌렸어요");
+		await canvas.findByRole("link", { name: "hero.png" });
+		await canvas.findByText(/올렸어요/, undefined, { timeout: 6000 });
+		expect(canvas.queryByRole("button", { name: "되돌리기" })).toBeNull();
+	},
+};
+
+export const RegressionUploadResultAfterUndoTimeout: Story = {
+	name: "회귀: 되돌리기를 누르지 않으면 그 알림이 시간이 지나 닫힌 뒤에 올린 결과를 알린다",
+	render: renderHeldUpload,
+	play: async ({ canvasElement }) => {
+		const canvas = await finishUploadUnderUndo(canvasElement);
+		expect(canvas.queryByRole("button", { name: "되돌리기" })).not.toBeNull();
+		await canvas.findByText(/올렸어요/, undefined, { timeout: 6000 });
+		expect(canvas.queryByRole("button", { name: "되돌리기" })).toBeNull();
+	},
+};
+
+const missingFolderRedirectSpy = fn();
+function RefetchFolderHarness({ client }: { client: MemoryClient }) {
+	const [search, setSearch] = useState<MediaSearchState>({});
+	const [qc] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } }));
+	return (
+		<I18nProvider language="ko">
+			<QueryClientProvider client={qc}>
+				<AdminClientProvider client={client} transport={memoryTransport}>
+					<div className="flex h-screen flex-col">
+						<button type="button" onClick={() => setSearch({ folder: "f-new" })}>
+							새 폴더 주소로 열기
+						</button>
+						<MediaPage
+							key={search.folder ?? "root"}
+							folder={search.folder}
+							file={search.file}
+							onSearchChange={(next) => {
+								if (next.folder === undefined) missingFolderRedirectSpy(next);
+								setSearch(next);
+							}}
+						/>
+					</div>
+				</AdminClientProvider>
+			</QueryClientProvider>
+		</I18nProvider>
+	);
+}
+
+/** 다른 탭이 그사이 만든 폴더 `f-new`: 두 번째 읽기부터 보이고, `delayMs` 늦게 온다. */
+function folderAppearsOnRefetch(client: MemoryClient, delayMs: number, onArrived?: () => void) {
+	const origList = client.folders.list;
+	let calls = 0;
+	client.folders.list = async (input) => {
+		calls += 1;
+		if (calls === 1) return origList(input);
+		client.updateSnapshot((prev) =>
+			prev.folders.some((item) => item.id === "f-new")
+				? prev
+				: { ...prev, folders: [...prev.folders, makeMediaFolder("f-new", "새 폴더")] },
+		);
+		await new Promise((resolve) => setTimeout(resolve, delayMs));
+		const result = await origList(input);
+		onArrived?.();
+		return result;
+	};
+}
+
+/** 최상위가 그려진 뒤 `f-new` 폴더 주소로 간다. */
+async function openNewFolderAddress(canvasElement: HTMLElement) {
+	const canvas = within(canvasElement);
+	await canvas.findByRole("link", { name: "root.png" });
+	await userEvent.click(canvas.getByRole("button", { name: "새 폴더 주소로 열기" }));
+}
+
+const unknownFolderProgress = { mediaArrived: false, foldersArrived: false };
+
+export const RegressionUnknownFolderShowsLoading: Story = {
+	name: "회귀: 캐시에 없는 빈 폴더 주소로 열면, 폴더 목록을 다시 읽는 동안 빈 폴더 안내 대신 불러오는 중을 보인다",
+	render: () => {
+		resetMediaPrefs();
+		missingFolderRedirectSpy.mockReset();
+		unknownFolderProgress.mediaArrived = false;
+		unknownFolderProgress.foldersArrived = false;
+		const client = createStoryClient(() => ({ media: [makeMedia("m-root", "root.png")] }));
+		folderAppearsOnRefetch(client, 600, () => {
+			unknownFolderProgress.foldersArrived = true;
+		});
+		const origMedia = client.media.list;
+		client.media.list = async (input) => {
+			const result = await origMedia(input);
+			if (input?.folder_id === "f-new") unknownFolderProgress.mediaArrived = true;
+			return result;
+		};
+		return <RefetchFolderHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await openNewFolderAddress(canvasElement);
+		// 폴더의 파일 목록은 왔고, 폴더 목록은 아직 다시 읽는 중이다.
+		await waitFor(() => expect(unknownFolderProgress.mediaArrived).toBe(true));
+		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+		expect(unknownFolderProgress.foldersArrived).toBe(false);
+		expect(canvas.queryByText("불러오는 중…")).toBeInTheDocument();
+		expect(canvas.queryByText("아직 파일이 없어요")).not.toBeInTheDocument();
+		await canvas.findByText("아직 파일이 없어요");
+		expect(missingFolderRedirectSpy).not.toHaveBeenCalled();
+	},
+};
+
+export const RegressionNoMissingFolderWhileRefetching: Story = {
+	name: "회귀: 캐시된 폴더 목록에 없는 폴더 주소로 열어도, 다시 읽은 목록에 그 폴더가 있으면 최상위로 옮기지 않는다",
+	render: () => {
+		resetMediaPrefs();
+		missingFolderRedirectSpy.mockReset();
+		const client = createStoryClient(() => ({
+			media: [makeMedia("m-root", "root.png"), makeMedia("m-inside", "inside.png", { folderId: "f-new" })],
+		}));
+		folderAppearsOnRefetch(client, 300);
+		return <RefetchFolderHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await openNewFolderAddress(canvasElement);
+		await waitFor(() => expect(canvas.queryByRole("link", { name: "inside.png" })).not.toBeNull());
+		expect(missingFolderRedirectSpy).not.toHaveBeenCalled();
+	},
+};
+
+export const RegressionFocusOutlineOnLinks: Story = {
+	name: "회귀: 목록 보기의 파일 이름과 쓰는 곳 링크에 키보드 초점 선이 선다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({
+			entries: [makePostEntry("e-1", "블로그 소개")],
+			media: [
+				makeMedia("m-hero", "hero.png", { uses: [{ source_kind: "entry", source_id: "e-1", field_path: "cover" }] }),
+			],
+		}));
+		return <MediaStoryHarness client={client} onOpenEntry={fn()} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await userEvent.click(await canvas.findByRole("radio", { name: "목록으로 보기" }));
+		await waitFor(() => expect(canvas.getByRole("table")).toBeInTheDocument());
+		const name = canvas.getByRole("link", { name: "hero.png" });
+		expect(await keyboardFocus(name)).toEqual(OUTLINED);
+		await userEvent.click(name);
+		const panel = await waitFor(() => {
+			const el = canvasElement.querySelector<HTMLElement>('[data-slot="floating-panel"]');
+			if (!el) throw new Error("panel not open");
+			return el;
+		});
+		expect(await keyboardFocus(await within(panel).findByRole("link", { name: "블로그 소개" }))).toEqual(OUTLINED);
 	},
 };

@@ -7,6 +7,7 @@ import {
 	EMPTY_PARAGRAPH,
 	findBody,
 	line,
+	pressEscape,
 	putCaret,
 	saveBody,
 	text,
@@ -194,7 +195,7 @@ export const CloseAndKeep: Story = {
 		});
 		await userEvent.keyboard("{Enter}/");
 		await findMenu();
-		await userEvent.keyboard("{Escape}");
+		pressEscape();
 		await waitFor(() => {
 			// ADM-INT-18.2
 			expect([menuOpen(), lines()]).toEqual([false, ["/zzz", "/"]]);

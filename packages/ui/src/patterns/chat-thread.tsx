@@ -1,6 +1,6 @@
 import { MessageScroller } from "@shadcn/react/message-scroller";
 import { ArrowDown, FileText, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import { Button, Icon } from "../foundation.ts";
 import { focusRing } from "../lib/utils.ts";
 
@@ -14,53 +14,62 @@ export interface ChatThreadProps {
 	defaultScrollPosition?: "start" | "end" | "last-anchor";
 	/** 대화 칸의 이름(화면 읽기 프로그램). */
 	label?: string;
+	/**
+	 * 붙잡이 글의 id: 지금 차례를 연 사람의 글 하나. 답이 흘러드는 동안 이 글이 화면에 머문다.
+	 * 하나뿐이라, 생각하는 줄이 답으로 바뀌는 것처럼 줄 수가 같은 바뀜에도 지난 질문으로 건너뛰지 않는다.
+	 */
+	anchorId?: string;
 	/** `ChatItem`들. 칸의 직접 자식은 모두 ChatItem이어야 스크롤이 재고 붙잡을 수 있다. */
 	children: ReactNode;
 }
+
+/** 대화 칸이 정한 붙잡이 글의 id. */
+const AnchorContext = createContext<string | undefined>(undefined);
 
 /** 대화 칸. 놓인 칸을 다 채우고 제 안에서 스크롤하며, 아래로 멀어지면 `최신 메시지로` 버튼이 뜬다. */
 export function ChatThread({
 	autoScroll = true,
 	defaultScrollPosition = "end",
 	label = "대화",
+	anchorId,
 	children,
 }: ChatThreadProps) {
 	return (
-		<MessageScroller.Provider autoScroll={autoScroll} defaultScrollPosition={defaultScrollPosition}>
-			<MessageScroller.Root
-				data-slot="message-scroller"
-				className="group/message-scroller relative flex size-full min-h-0 flex-col overflow-hidden"
-			>
-				<MessageScroller.Viewport
-					data-slot="message-scroller-viewport"
-					aria-label={label}
-					className="size-full min-h-0 min-w-0 overflow-y-auto overscroll-contain outline-none contain-content [scrollbar-width:thin] data-pending-scroll:invisible"
+		<AnchorContext.Provider value={anchorId}>
+			<MessageScroller.Provider autoScroll={autoScroll} defaultScrollPosition={defaultScrollPosition}>
+				<MessageScroller.Root
+					data-slot="message-scroller"
+					className="group/message-scroller relative flex size-full min-h-0 flex-col overflow-hidden"
 				>
-					<MessageScroller.Content
-						data-slot="message-scroller-content"
-						className="flex h-max min-h-full flex-col gap-4 p-3"
+					<MessageScroller.Viewport
+						data-slot="message-scroller-viewport"
+						aria-label={label}
+						className="size-full min-h-0 min-w-0 overflow-y-auto overscroll-contain outline-none contain-content [scrollbar-width:thin] data-pending-scroll:invisible"
 					>
-						{children}
-					</MessageScroller.Content>
-				</MessageScroller.Viewport>
-				<MessageScroller.Button
-					data-slot="message-scroller-button"
-					direction="end"
-					className={`state-layer absolute start-1/2 bottom-4 inline-flex size-8 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full border border-line bg-block text-ink outline-none transition-[--state-layer,translate,scale,opacity] duration-200 data-[active=false]:pointer-events-none data-[active=false]:translate-y-full data-[active=true]:translate-y-0 data-[active=false]:scale-95 data-[active=true]:scale-100 data-[active=false]:opacity-0 data-[active=true]:opacity-100 rtl:translate-x-1/2 ${focusRing}`}
-				>
-					<Icon icon={ArrowDown} />
-					<span className="sr-only">최신 메시지로</span>
-				</MessageScroller.Button>
-			</MessageScroller.Root>
-		</MessageScroller.Provider>
+						<MessageScroller.Content
+							data-slot="message-scroller-content"
+							className="flex h-max min-h-full flex-col gap-4 p-3"
+						>
+							{children}
+						</MessageScroller.Content>
+					</MessageScroller.Viewport>
+					<MessageScroller.Button
+						data-slot="message-scroller-button"
+						direction="end"
+						className={`state-layer absolute start-1/2 bottom-4 inline-flex size-8 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full border border-line bg-block text-ink outline-none transition-[--state-layer,translate,scale,opacity] duration-200 data-[active=false]:pointer-events-none data-[active=false]:translate-y-full data-[active=true]:translate-y-0 data-[active=false]:scale-95 data-[active=true]:scale-100 data-[active=false]:opacity-0 data-[active=true]:opacity-100 rtl:translate-x-1/2 ${focusRing}`}
+					>
+						<Icon icon={ArrowDown} />
+						<span className="sr-only">최신 메시지로</span>
+					</MessageScroller.Button>
+				</MessageScroller.Root>
+			</MessageScroller.Provider>
+		</AnchorContext.Provider>
 	);
 }
 
 export interface ChatItemProps {
 	/** 글마다 하나뿐인 id. 스크롤이 이 글로 건너뛰고 자리를 기억할 때 쓴다. */
 	messageId: string;
-	/** 붙잡이 글: 대화 한 차례를 연 사람의 글에 켠다. 답이 흘러드는 동안 이 글이 화면에 머문다. */
-	scrollAnchor?: boolean;
 	children: ReactNode;
 }
 
@@ -68,12 +77,13 @@ export interface ChatItemProps {
  * 대화 칸 안의 한 줄(글 · 도구 실행 · 표시). ChatThread의 직접 자식은 모두 이것으로 감싼다.
  * 화면 밖 줄은 그리기를 미루는데(content-visibility) 그러면 줄 상자 밖이 잘리므로, 안의 초점 고리가 다 보이게 4px 여백을 둔다.
  */
-export function ChatItem({ messageId, scrollAnchor = false, children }: ChatItemProps) {
+export function ChatItem({ messageId, children }: ChatItemProps) {
+	const anchor = useContext(AnchorContext);
 	return (
 		<MessageScroller.Item
 			data-slot="message-scroller-item"
 			messageId={messageId}
-			scrollAnchor={scrollAnchor}
+			scrollAnchor={anchor === messageId}
 			className="min-w-0 shrink-0 p-1 [contain-intrinsic-size:auto_10rem] [content-visibility:auto]"
 		>
 			{children}

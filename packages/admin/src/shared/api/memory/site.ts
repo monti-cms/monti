@@ -1,4 +1,4 @@
-import type { ApiKey, Doc, Entry, Template } from "../../../data/types.ts";
+import type { ApiKey, Doc, Entry, MediaDetail, Template } from "../../../data/types.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { AdminClientError } from "../client.ts";
 import { found, type Handlers, replaced } from "./store.ts";
@@ -74,7 +74,17 @@ export const templates: Handlers<"templates"> = {
 	delete: (state, input) => {
 		found(state.templates, input.id, "템플릿");
 		const rest = state.templates.filter((item) => item.id !== input.id);
-		return { out: undefined, next: { ...state, templates: rest } };
+		const unused = (file: MediaDetail): MediaDetail => ({
+			...file,
+			uses: file.uses.filter((use) => use.source_kind !== "template" || use.source_id !== input.id),
+		});
+		const next = {
+			...state,
+			templates: rest,
+			media: state.media.map(unused),
+			trashedMedia: state.trashedMedia.map(unused),
+		};
+		return { out: undefined, next };
 	},
 };
 

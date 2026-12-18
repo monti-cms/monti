@@ -52,8 +52,21 @@ export function replaced<T extends { id: string }>(items: readonly T[], id: stri
 	return items.map((item) => (item.id === id ? change(item) : item));
 }
 
-/** 목록 입력의 페이지(core와 같이 기본 50개). */
+/** 목록 입력의 페이지(core와 같이 기본 50개). 한 쪽은 1~200개이고, 벗어나면 거절한다. */
 export function paged<T>(items: readonly T[], input: { limit?: number; offset?: number } | undefined) {
-	const offset = input?.offset ?? 0;
-	return { items: items.slice(offset, offset + (input?.limit ?? 50)), total: items.length };
+	const { limit = 50, offset = 0 } = input ?? {};
+	if (!Number.isInteger(limit) || limit < 1 || limit > 200 || !Number.isInteger(offset) || offset < 0) {
+		throw new AdminClientError("BAD_REQUEST", `페이지 범위를 벗어났다: limit ${limit}, offset ${offset}`);
+	}
+	return { items: items.slice(offset, offset + limit), total: items.length };
+}
+
+/** 정렬 값이 같을 때의 순서: 늘 `id` 오름차순. */
+export const byId = (a: { id: string }, b: { id: string }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+/** `id`가 `scope`의 활성 폴더가 아니면 거절한다. `null`(맨 위)과 생략은 받는다. */
+export function rejectFolder(state: Fixtures, id: string | null | undefined, scope: string): void {
+	if (id === null || id === undefined) return;
+	if (state.folders.some((folder) => folder.id === id && folder.scope === scope)) return;
+	throw new AdminClientError("BAD_REQUEST", `"${scope}" 범위의 폴더가 아니다: ${id}`);
 }

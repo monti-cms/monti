@@ -1,4 +1,3 @@
-import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { X } from "lucide-react";
 import type { ReactNode } from "react";
@@ -134,71 +133,44 @@ export function ConfirmDialog({
 	onConfirm,
 }: ConfirmDialogProps) {
 	const host = useOverlayHost();
-	// AlertDialog는 Base UI에서 항상 modal(문서 스크롤 잠금)이므로, 모음 시트 안에서는 비모달 Dialog로 그려 시트 스크롤을 막지 않는다.
-	if (host.open) {
-		return (
-			<DialogPrimitive.Root
-				data-slot="alert-dialog"
-				open={open}
-				modal={false}
-				onOpenChange={(next) => onOpenChange?.(next)}
-			>
-				<DialogPrimitive.Portal data-slot="alert-dialog-portal" container={host.container}>
-					<DialogPrimitive.Backdrop data-slot="alert-dialog-overlay" forceRender className={OVERLAY} />
-					<DialogPrimitive.Popup
-						role="alertdialog"
-						data-slot="alert-dialog-content"
-						data-monti-surface="popover"
-						className={CONTENT}
-					>
-						<div data-slot="alert-dialog-header" className={HEADER}>
-							<DialogPrimitive.Title data-slot="alert-dialog-title" className={TITLE}>
-								{title}
-							</DialogPrimitive.Title>
-							{description ? (
-								<DialogPrimitive.Description data-slot="alert-dialog-description" className={DESCRIPTION}>
-									{description}
-								</DialogPrimitive.Description>
-							) : null}
-						</div>
-						<div data-slot="alert-dialog-footer" className={FOOTER}>
-							<DialogPrimitive.Close data-slot="alert-dialog-cancel" render={<Button variant="quiet" />}>
-								{cancelLabel}
-							</DialogPrimitive.Close>
-							<Button data-slot="alert-dialog-action" variant={danger ? "danger" : "primary"} onClick={onConfirm}>
-								{confirmLabel}
-							</Button>
-						</div>
-					</DialogPrimitive.Popup>
-				</DialogPrimitive.Portal>
-			</DialogPrimitive.Root>
-		);
-	}
+	// AlertDialog = Dialog + 늘 modal · 바깥 클릭으로 닫히지 않음 · alertdialog 역할(Base UI useRenderDialogRoot).
+	// 모음 시트에서 modal을 끌 수 있게(시트 스크롤을 잠그지 않게) Dialog로 짓고 셋을 직접 준다.
 	return (
-		<AlertDialogPrimitive.Root data-slot="alert-dialog" open={open} onOpenChange={(next) => onOpenChange?.(next)}>
-			<AlertDialogPrimitive.Portal data-slot="alert-dialog-portal">
-				<AlertDialogPrimitive.Backdrop data-slot="alert-dialog-overlay" className={OVERLAY} />
-				<AlertDialogPrimitive.Popup data-slot="alert-dialog-content" data-monti-surface="popover" className={CONTENT}>
+		<DialogPrimitive.Root
+			data-slot="alert-dialog"
+			open={open}
+			modal={!host.open}
+			disablePointerDismissal
+			onOpenChange={(next) => onOpenChange?.(next)}
+		>
+			<DialogPrimitive.Portal data-slot="alert-dialog-portal" container={host.container}>
+				<DialogPrimitive.Backdrop data-slot="alert-dialog-overlay" forceRender={host.open} className={OVERLAY} />
+				<DialogPrimitive.Popup
+					role="alertdialog"
+					data-slot="alert-dialog-content"
+					data-monti-surface="popover"
+					className={CONTENT}
+				>
 					<div data-slot="alert-dialog-header" className={HEADER}>
-						<AlertDialogPrimitive.Title data-slot="alert-dialog-title" className={TITLE}>
+						<DialogPrimitive.Title data-slot="alert-dialog-title" className={TITLE}>
 							{title}
-						</AlertDialogPrimitive.Title>
+						</DialogPrimitive.Title>
 						{description ? (
-							<AlertDialogPrimitive.Description data-slot="alert-dialog-description" className={DESCRIPTION}>
+							<DialogPrimitive.Description data-slot="alert-dialog-description" className={DESCRIPTION}>
 								{description}
-							</AlertDialogPrimitive.Description>
+							</DialogPrimitive.Description>
 						) : null}
 					</div>
 					<div data-slot="alert-dialog-footer" className={FOOTER}>
-						<AlertDialogPrimitive.Close data-slot="alert-dialog-cancel" render={<Button variant="quiet" />}>
+						<DialogPrimitive.Close data-slot="alert-dialog-cancel" render={<Button variant="quiet" />}>
 							{cancelLabel}
-						</AlertDialogPrimitive.Close>
+						</DialogPrimitive.Close>
 						<Button data-slot="alert-dialog-action" variant={danger ? "danger" : "primary"} onClick={onConfirm}>
 							{confirmLabel}
 						</Button>
 					</div>
-				</AlertDialogPrimitive.Popup>
-			</AlertDialogPrimitive.Portal>
-		</AlertDialogPrimitive.Root>
+				</DialogPrimitive.Popup>
+			</DialogPrimitive.Portal>
+		</DialogPrimitive.Root>
 	);
 }

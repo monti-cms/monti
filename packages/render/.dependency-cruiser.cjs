@@ -1,7 +1,15 @@
 // Import rules of `@monti-cms/render` (docs/refactor/render.md, section 5).
 
 module.exports = {
+	extends: "../../dependency-cruiser.base.cjs",
 	forbidden: [
+		{
+			name: "core-is-types-only",
+			comment: "render.md 2절: @monti-cms/core는 타입 전용 peerDependency다. src는 그 실행 코드를 가져오지 않는다.",
+			severity: "error",
+			from: { path: "^src/", pathNot: "\\.test\\.tsx?$" },
+			to: { path: "(^|/)node_modules/@monti-cms/core/", dependencyTypesNot: ["type-only"] },
+		},
 		{
 			name: "types-imports-nothing-internal",
 			comment: "types.ts imports nothing inside src/.",
@@ -61,6 +69,5 @@ module.exports = {
 	],
 	options: {
 		tsPreCompilationDeps: true,
-		doNotFollow: { path: "node_modules" },
 	},
 };

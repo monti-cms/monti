@@ -22,7 +22,7 @@ export type Anchor = Element | { spot: () => Spot; context?: Element };
 
 /**
  * 자리 이름.
- * - `block-left`: 블록 왼쪽 여백, 첫 줄 높이의 가운데(블록 손잡이). 글자가 큰 제목은 첫 줄의 상자를 `spot`으로 준다.
+ * - `block-left`: 블록 왼쪽 여백, 받은 상자 높이의 가운데(블록 손잡이). 어느 줄에 맞출지는 부르는 쪽이 상자로 정한다.
  * - `selection-above`: 고른 글자 위(서식 막대). 위에 자리가 없으면 아래로 간다.
  * - `below-start`: 글자 아래, 왼쪽 끝을 맞춘 자리(슬래시 메뉴 · 링크 카드). 아래에 자리가 없으면 위로 간다.
  * - `table-above` · `table-left`: 표의 위쪽 · 왼쪽 가장자리, 그 열 · 행의 가운데(표 손잡이).
@@ -42,15 +42,13 @@ type PositionerProps = PopoverPrimitive.Positioner.Props;
 const EDGE_GAP = 4;
 /** 떠 있는 판이 창 끝에서 떨어지는 거리(px). */
 const WINDOW_PADDING = POPUP_POSITIONER.collisionPadding;
-/** 읽기 본문 한 줄의 높이(px). 이보다 훨씬 높은 상자는 여러 줄로 보고 첫 줄에 맞춘다. */
-const PROSE_LINE = 28;
 
 /** `exact`는 시킨 자리에 그대로 선다: 뒤집혀 글을 덮지 않고, ScrollArea 안에서 글과 함께 스크롤되고 잘린다. */
 const EXACT: PositionerProps["collisionAvoidance"] = { side: "none", align: "none" };
 const STAYS: PositionerProps["collisionAvoidance"] = { side: "flip", align: "shift", fallbackAxisSide: "none" };
 
-const firstLine: PositionerProps["alignOffset"] = ({ anchor, positioner }) =>
-	((anchor.height < PROSE_LINE * 2 ? anchor.height : PROSE_LINE) - positioner.height) / 2;
+/** 손잡이는 받은 상자 높이의 가운데. 어느 줄에 맞출지는 부르는 쪽이 정한다. */
+const centred: PositionerProps["alignOffset"] = ({ anchor, positioner }) => (anchor.height - positioner.height) / 2;
 
 const coverAnchor: PositionerProps["sideOffset"] = ({ anchor }) => -anchor.height;
 
@@ -58,7 +56,7 @@ const PLACES: Record<
 	AnchoredPlace,
 	Pick<PositionerProps, "side" | "align" | "sideOffset" | "alignOffset"> & { exact: boolean }
 > = {
-	"block-left": { side: "left", align: "start", sideOffset: EDGE_GAP, alignOffset: firstLine, exact: true },
+	"block-left": { side: "left", align: "start", sideOffset: EDGE_GAP, alignOffset: centred, exact: true },
 	"selection-above": { side: "top", align: "start", sideOffset: 8, exact: false },
 	"below-start": { side: "bottom", align: "start", sideOffset: 6, exact: false },
 	"table-above": { side: "top", align: "center", sideOffset: EDGE_GAP, exact: true },
@@ -96,7 +94,7 @@ function useColumn(within: Element | null | undefined) {
 	return column;
 }
 
-/** 같은 상자를 재는 동안은 같은 객체라, 글자를 칠 때마다 따라가기를 새로 시작하지 않는다. 형제 순서가 바뀌면 바로 다시 잰다. */
+/** 같은 상자를 재는 동안은 같은 객체라, 글자를 칠 때마다 따라가기를 새로 시작하지 않는다. */
 function useTarget(anchor: Anchor | null) {
 	const measured = anchor && "spot" in anchor ? anchor : null;
 	const context = measured ? measured.context : ((anchor as Element | null) ?? undefined);
@@ -106,16 +104,6 @@ function useTarget(anchor: Anchor | null) {
 	useInsertionEffect(() => {
 		live.current = spot;
 	});
-	// 블록 끌어 옮기기처럼 DOM 형제 순서가 바뀔 때 IntersectionObserver 1초 재시도를 기다리지 않고 즉시 다시 잰다.
-	const [revision, setRevision] = useState(0);
-	useEffect(() => {
-		if (spot || !context?.parentElement || typeof MutationObserver === "undefined") return;
-		const observer = new MutationObserver(() => {
-			setRevision((count) => count + 1);
-		});
-		observer.observe(context.parentElement, { childList: true });
-		return () => observer.disconnect();
-	}, [spot, context]);
 	const now = spot?.();
 	const key = now ? `${now.left},${now.top},${now.width ?? 0},${now.height ?? 0}` : null;
 	const virtual = useMemo(() => {
@@ -131,11 +119,11 @@ function useTarget(anchor: Anchor | null) {
 		}
 		if (!context) return null;
 		return {
-			key: `el-${revision}`,
+			key: "el",
 			contextElement: context,
 			getBoundingClientRect: () => context.getBoundingClientRect(),
 		};
-	}, [key, context, revision]);
+	}, [key, context]);
 	return virtual;
 }
 

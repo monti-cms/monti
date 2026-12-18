@@ -88,7 +88,9 @@ packages/admin/src/
 - **의존 규칙 (`dependency-cruiser` 강제)**:
   1. 위층이 아래층만 `import`한다 (`app(3층)` → `pages(2층)` → `entities(1층)` → `shared(0층)`).
   2. `pages/` 안의 서로 다른 화면 폴더끼리 직접 `import`하지 않는다(공유할 코드는 `entities/` 또는 `shared/`로 내린다).
-  3. 어느 층이든 `**/model/**` 폴더는 순수 TS만 담으며 React · DOM · `@monti-cms/ui`를 `import`하지 않는다.
+  3. 어느 층이든 `**/model/**` 폴더는 순수 TS만 담는다. 화면 코드(`.tsx`), `ui/` · `api/` 조각, `app/`, `shared/settings/`를 `import`하지 않고, 바깥 패키지는 허용 목록(`zod`, `es-hangul`, `vitest`, `@monti-cms/core` 타입)만 쓴다. 새 패키지는 그 목록에 이유와 함께 더한다. 전역 브라우저 API(`window`, `localStorage`)는 `import`가 없어 이 규칙이 잡지 못한다.
+  4. `@monti-cms/core`는 타입으로만 가져온다(`core-is-types-only`). Node에서 도는 단위 테스트(`*.test.ts`)는 브라우저 번들에 들어가지 않으므로 이 규칙에서 빠지고, `*.browser.test.ts`는 묶인다.
+  5. 모든 패키지의 규칙은 루트 `dependency-cruiser.base.cjs`를 `extends`한다. 이 공통 설정은 작업 공간 패키지를 `exports`로 풀고 경로를 `node_modules/@monti-cms/<이름>/…`로 남긴다. 풀지 못한 `import`는 어느 규칙에도 걸리지 않으므로 그 자체를 오류(`no-unresolvable-imports`)로 본다.
 - **서버 상태 관리**: `@tanstack/react-query`를 표준으로 사용해 목록 · 편집기 · 미디어 · 사이드바 개수의 로딩 · 오류 · 재시도 · 캐시 무효화를 `useEffect` 없이 처리한다.
 - **어댑터 일원화**: 화면은 지금이 데모 픽스처인지 실제 서버인지 모른다. `shared/`의 동일한 비동기 클라이언트 계약 아래 메모리 픽스처 어댑터와 실제 `@monti-cms/http/client` · `@monti-cms/ai/client`를 교체해 끼운다.
 - **이관 단계**: `src/shared/` · `src/entities/` 기반 구축과 레거시 `src/screens/**` · `useFixtures` 임시 브리지 제거를 완료했다. 앞으로 모든 화면은 `docs/acceptance/admin/`에 AC를 먼저 합의해 잠근 뒤 `src/pages/<name>/`에 백지에서 구현한다.
@@ -99,6 +101,7 @@ packages/admin/src/
 - **`model/` 함수 길이 상한**: 서버와 동일하게 모든 `admin/src/**/model/**`에 Biome `complexity/noExcessiveLinesPerFunction`(`maxLines: 30`, `skipBlankLines: true`)을 적용한다.
 - **정적 디자인 린트 (`agent-guard/design-lint.mjs`)**: `theme.css`가 Tailwind 기본 팔레트·모서리·그림자를 꺼도 생값으로 우회할 수 있으므로, `packages/admin/src/` 전체에서 ① 토큰 영역 Tailwind 임의 값(`bg-[#...]`, `p-[13px]`, `text-[13px]`, `rounded-[...]`, `shadow-[...]`, `z-[...]`), ② JSX `style={{ ... }}`의 `var(--monti-*)` 외 생값, ③ 생 HTML `<button>`·`<input>`(`type="file"` 제외)·`<select>`·`<textarea>`, ④ CSS 생 색상을 AST와 CSS 스캔으로 차단한다. 또 `packages/admin/src`와 `packages/ui`(`src` · `styles` · `.storybook`, 스토리 포함) 전체의 글자를 그대로 훑어 ⑤ 지운 토큰 이름(옛 모서리 단계 `rounded-xs`…`rounded-4xl`과 `--monti-radius-*`, `--monti-gray-*` · `--monti-rose-*`, 그림자 `shadow-1` · `shadow-2` · `shadow-card`, `primary-soft*`, `status-*-bg`, `surface-0/1/2/subtle`, `data-monti-level`, 색 이름 `label` · `muted` · `border` · `divider` · `control-ring` · `segment-active`)이 되살아나지 못하게 한다. 감싸는 면이 안쪽 크기 + 여백 규칙(`rounded-around-*` · `rounded-inside-*`) 대신 손으로 고른 모서리(`rounded-control` 등)를 쓰는지는 이 린트가 알아내지 못한다.
 - **런타임 레이아웃 린트 (`packages/admin/.storybook/layout-lint.ts`)**: `pnpm test:stories` 실행 시 모든 `admin` 스토리 종료 직후 실제 Chromium DOM에서 가로 넘침(말줄임표·의도적 스크롤·미세 코너 배지 제외), 세로 잘림, 뷰포트 이탈, 4px 그리드 이탈(`@monti-cms/ui` 내부 `[data-slot]`만 2px·동심원 광학 보정 허용, 테두리 있는 부품은 1px 테두리 + 여백으로 셈), 최소 클릭 영역(`< 24px`, `::after` · `[data-slot="touch-target"]` 투명 히트 영역 포함 측정), 여러 줄 행간 비율, 글꼴 패밀리·크기 난립, `console.error` 발생을 자동 차단한다.
+- **CI의 스토리 검사**: `.github/workflows/ci.yml`의 `stories` job이 `ui` · `admin` · `render`, 의존성 파일, `.github/`가 바뀐 push에서 `ui`와 `admin`의 `pnpm test:stories`를 돌린다. 갈래 push는 `dev`와 갈라진 곳부터 본다. 실패한 스토리의 스크린샷(`.vitest/attachments/failure-screenshots/`)은 job 산출물로 남는다.
 - **계층별 테스트 lint 잠금**: `packages/ui/biome.json`과 `packages/admin/biome.json`의 `style/noRestrictedImports`로 모든 테스트·스토리에서 `react-dom/server`, `react-dom/client`, `happy-dom`, `jsdom`, `@testing-library/react` `import`를 차단한다. 또한 `knip`과 Vitest `unit` 프로젝트는 `.test.ts`만 허용해 뷰 폴더에 `.test.tsx` 단위 테스트를 만드는 것을 거절한다.
 
 ### 5.4 테스트 체계 (가짜 DOM 완전 제거)
@@ -106,7 +109,7 @@ packages/admin/src/
 무거운 브라우저 조작(복잡한 드래그앤드롭 포인터 경로 시뮬레이션, 하드코딩된 `setTimeout` 대기)을 자동 테스트로 억지 구현하지 않고, 검증 대상에 따라 4곳으로 명확히 나눈다. `happy-dom`과 `renderToStaticMarkup` 문자열 테스트는 완전히 제거했다.
 
 1. **복잡한 로직 · 상태 전이 → `**/model/**` 순수 Node `unit` 테스트 (`pnpm test`)**: 열 순서 변경 계산, 페이지 클램핑, 발행 검증, 충돌 diff, 블록 트리 분할/병합, 잠금 규칙은 React/DOM 없이 순수 함수로 빼서 빠르게 검증한다.
-2. **브라우저 필수 동작 · 접근성 → Storybook 브라우저 스토리 테스트 (`pnpm test:stories`, `@storybook/addon-vitest` + `@storybook/addon-a11y` + Playwright Chromium)**: 실제 렌더 크래시, axe 접근성, 팝오버/모달 열림·ESC 닫힘·포커스 이동 등 짧고 결정적인 `play`만 검증한다. 브라우저 API 도우미(`localStorage`, `matchMedia`)는 `*.browser.test.ts`로 실제 Chromium에서 실행한다. 작업 중에는 `npx storybook tools test run --changed`로 변경 영향 스토리만 돌린다.
+2. **브라우저 필수 동작 · 접근성 → Storybook 브라우저 스토리 테스트 (`pnpm test:stories`, `@storybook/addon-vitest` + `@storybook/addon-a11y` + Playwright Chromium)**: 실제 렌더 크래시, axe 접근성, 팝오버/모달 열림·ESC 닫힘·포커스 이동 등 짧고 결정적인 `play`만 검증한다. 브라우저 API 도우미(`localStorage`, `matchMedia`)는 `*.browser.test.ts`로 실제 Chromium에서 실행한다. 작업 중에는 `npx storybook tools test run --changed`로 변경 영향 스토리만 돌리고, 전체는 CI의 `stories` job이 돌린다(5.3). 시험 페이지는 웹 글꼴(Pretendard)이 실리지 않으면 멈춘다.
 3. **실서버 통합 흐름 → Playwright E2E (실제 HTTP/AI 서버 연동 시 추가)**: 로그인 · 저장 · 발행 · 새로고침 · 휴지통 복원 · AI 승인 등 핵심 골든 패스 5~10개만 실제 서버+DB 위에서 검증한다.
 4. **시각 완성도 · 촉감 · 드래그 실사용감 · 상식적 UX → 실제 브라우저 눈 검수 (`chrome-devtools-mcp` / `ui-review` + 오너 확인)**: 자동 테스트 코드로 억지 구현하지 않는다.
 

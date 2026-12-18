@@ -1,6 +1,6 @@
 import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
 import { type ReactNode, useState } from "react";
-import { OverlayHostProvider } from "../../lib/overlay-host.tsx";
+import { OverlayHostProvider, useOverlayHost } from "../../lib/overlay-host.tsx";
 import { cn } from "../../lib/utils.ts";
 
 export interface ScrollAreaProps {
@@ -21,6 +21,7 @@ export interface ScrollAreaProps {
  */
 export function ScrollArea({ children, horizontal = false, layout = "default", fade = false }: ScrollAreaProps) {
 	const [layer, setLayer] = useState<HTMLElement | null>(null);
+	const [viewport, setViewport] = useState<HTMLElement | null>(null);
 	return (
 		<ScrollAreaPrimitive.Root
 			data-slot="scroll-area"
@@ -29,6 +30,7 @@ export function ScrollArea({ children, horizontal = false, layout = "default", f
 			className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-block ring-focus/40 ring-inset has-[>:focus-visible]:ring-2"
 		>
 			<ScrollAreaPrimitive.Viewport
+				ref={setViewport}
 				data-slot="scroll-area-viewport"
 				className={cn(
 					"min-h-0 flex-1 overscroll-contain outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
@@ -42,7 +44,9 @@ export function ScrollArea({ children, horizontal = false, layout = "default", f
 					style={horizontal ? undefined : { minWidth: 0, width: "100%" }}
 					className={cn("relative flex min-h-full min-w-0 flex-col", layout === "page" && "gap-3 px-6 *:first:pt-4")}
 				>
-					<OverlayHostProvider scrollLayer={layer}>{children}</OverlayHostProvider>
+					<OverlayHostProvider scrollLayer={layer} viewport={viewport}>
+						{children}
+					</OverlayHostProvider>
 					{/* `overflow-clip`이라 여기 선 것이 스크롤 길이를 늘리지 못한다. */}
 					<div
 						ref={setLayer}
@@ -76,4 +80,9 @@ export function ScrollArea({ children, horizontal = false, layout = "default", f
 			{horizontal ? <ScrollAreaPrimitive.Corner /> : null}
 		</ScrollAreaPrimitive.Root>
 	);
+}
+
+/** 가장 가까운 ScrollArea의 스크롤 칸. ScrollArea 밖이면 `undefined`, 칸이 생기는 중이면 `null`이다. */
+export function useScrollViewport(): HTMLElement | null | undefined {
+	return useOverlayHost().viewport;
 }

@@ -6,6 +6,7 @@ import { type AdminClient, AdminClientError } from "../../../shared/api/client.t
 import { EditorPage } from "./editor-page.tsx";
 import {
 	BASE_TIME,
+	COVER_ID,
 	DRAFT_ID,
 	ENTRY_ID,
 	FOLDER_GUIDE_ID,
@@ -13,6 +14,7 @@ import {
 	makeDoc,
 	NO_SLUG_ID,
 	PUBLISHED_ID,
+	recordCalls,
 	seedFixtures,
 	spyTrash,
 	spyUpdates,
@@ -36,6 +38,7 @@ const meta: Meta<typeof EditorHarness> = {
 
 export default meta;
 type Story = StoryObj<typeof EditorHarness>;
+type Recorder = ReturnType<typeof recordCalls>;
 
 export const OpenExistingEntry: Story = {
 	name: "ADM-EDT-1 기존 글을 열면 상단바, 본문, 글 설정 패널이 현재 글 값으로 표시된다",
@@ -80,25 +83,10 @@ export const CreateNewFromTemplateAndFolder: Story = {
 	render: () => {
 		function StatefulNewEntry() {
 			const [{ client, openCalls }] = useState(() => {
-				const base = seedFixtures();
-				const cCalls: unknown[] = [];
+				const recorder = recordCalls(seedFixtures(undefined, { delayMs: { "entries.get": 80 } }));
 				const oCalls: { id: string; locale?: string; replace?: boolean }[] = [];
-				const wrapped: AdminClient = {
-					...base,
-					entries: {
-						...base.entries,
-						create: async (input) => {
-							cCalls.push(input);
-							return base.entries.create(input);
-						},
-						get: async (input) => {
-							await new Promise((r) => setTimeout(r, 80));
-							return base.entries.get(input);
-						},
-					},
-				};
-				(globalThis as Record<string, unknown>).__edt2 = { createCalls: cCalls, openCalls: oCalls };
-				return { client: wrapped, openCalls: oCalls };
+				(globalThis as Record<string, unknown>).__edt2 = { recorder, openCalls: oCalls };
+				return { client: recorder.client, openCalls: oCalls };
 			});
 			const [route, setRoute] = useState<{ id: string; locale?: string; template?: string; folder?: string }>({
 				id: "new",
@@ -126,7 +114,7 @@ export const CreateNewFromTemplateAndFolder: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const bag = (globalThis as Record<string, unknown>).__edt2 as {
-			createCalls: Record<string, unknown>[];
+			recorder: Recorder;
 			openCalls: { id: string; replace?: boolean }[];
 		};
 		await waitFor(() => {
@@ -138,20 +126,26 @@ export const CreateNewFromTemplateAndFolder: Story = {
 		await pressSave(canvasElement);
 		await waitFor(() => {
 			// ADM-EDT-2.2
-			expect(bag.createCalls[0]).toMatchObject({
+			expect(bag.recorder.calls["entries.create"]?.[0]).toMatchObject({
 				collection: "posts",
 				locale: "ko",
 				folder_id: FOLDER_GUIDE_ID,
 				fields: { title: "새 공지" },
+				body: { blocks: [{ type: "paragraph", content: [{ type: "text", text: "공지 템플릿 본문입니다." }] }] },
 			});
 		});
 		await waitFor(() => {
 			// ADM-EDT-2.3
-			expect(
-				bag.openCalls[0]?.replace === true &&
-					Boolean(canvas.getByText("저장됨")) &&
-					canvas.getByRole("textbox", { name: "제목" }) === titleInput,
-			).toBe(true);
+			expect(bag.openCalls[0]).toMatchObject({ id: expect.any(String), replace: true });
+		});
+		const created = bag.recorder.writes.find((call) => call.op === "entries.create")?.result as Entry;
+		// ADM-EDT-2.3
+		expect(bag.openCalls[0]?.id).toBe(created.id);
+		await waitFor(() => {
+			// ADM-EDT-2.3
+			expect(Boolean(canvas.getByText("저장됨")) && canvas.getByRole("textbox", { name: "제목" }) === titleInput).toBe(
+				true,
+			);
 		});
 	},
 };
@@ -199,10 +193,13 @@ export const ImmediateShortcutSave: Story = {
 		await pressSave(canvasElement);
 		await waitFor(() => {
 			// ADM-EDT-4.1
-			expect(
-				updates.length === 1 && typeof updates[0]?.expected_updated_at === "string" && Boolean(updates[0]?.body),
-			).toBe(true);
+			expect(updates).toHaveLength(1);
 		});
+		const sent = (updates[0]?.body as Doc).blocks.flatMap((block) => block.content ?? []);
+		// ADM-EDT-4.1
+		expect(sent.map((node) => (node.type === "text" ? node.text : "")).join("")).toContain(" 추가");
+		// ADM-EDT-4.1
+		expect(updates[0]?.expected_updated_at).toBe(new Date(BASE_TIME).toISOString());
 		await waitFor(() => {
 			// ADM-EDT-4.2
 			expect(canvas.getByText("저장됨")).toBeTruthy();
@@ -353,15 +350,16 @@ export const EditAllSchemaFieldTypes: Story = {
 		const fields = updates[0]?.fields as Record<string, unknown>;
 		const savedTags = Array.isArray(fields.tags) ? (fields.tags as string[]) : [];
 		// ADM-EDT-7.2
-		expect(
-			fields.summary === "새 요약" &&
-				fields.views === 42 &&
-				fields.pinned === true &&
-				typeof fields.eventAt === "string" &&
-				/[+-]\d{2}:\d{2}$/.test(fields.eventAt) &&
-				fields.category === "가이드" &&
-				JSON.stringify(fields.source) === JSON.stringify({ option: "external", fields: { url: "https://monti.dev" } }),
-		).toBe(true);
+		expect(fields).toMatchObject({
+			summary: "새 요약",
+			views: 42,
+			pinned: true,
+			eventAt: expect.stringMatching(/[+-]\d{2}:\d{2}$/),
+			category: "가이드",
+			source: { option: "external", fields: { url: "https://monti.dev" } },
+		});
+		// ADM-EDT-7.2
+		expect(Date.parse(String(fields.eventAt))).toBe(new Date(2026, 11, 14, 10, 30).getTime());
 		// ADM-EDT-7.3
 		expect(
 			created[0]?.input.collection === "tags" &&
@@ -628,7 +626,22 @@ export const ViewPublishedCopyReadOnly: Story = {
 
 export const PublishedViewFollowsRepublish: Story = {
 	name: "회귀: 발행본을 본 뒤 다시 발행하고 또 보면 새 발행본의 본문이 보인다",
-	render: () => <EditorHarness client={seedFixtures()} collection="posts" id={ENTRY_ID} autosaveDelayMs={60_000} />,
+	render: () => {
+		const base = seedFixtures();
+		let publishedReads = 0;
+		// 두 번째 발행본 읽기부터 늦춘다. 그사이 전에 읽어 둔 옛 발행본이 그려지는지 본다.
+		const client: AdminClient = {
+			...base,
+			entries: {
+				...base.entries,
+				get: async (input) => {
+					if (input.draft === false && ++publishedReads > 1) await new Promise((r) => setTimeout(r, 300));
+					return base.entries.get(input);
+				},
+			},
+		};
+		return <EditorHarness client={client} collection="posts" id={ENTRY_ID} autosaveDelayMs={60_000} />;
+	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const body = within(document.body);
@@ -646,6 +659,10 @@ export const PublishedViewFollowsRepublish: Story = {
 		await userEvent.click(canvas.getByRole("button", { name: "저장" }));
 		await canvas.findByRole("button", { name: "변경 발행" });
 		await viewPublished();
+		expect([canvas.queryByText("옛 발행본 본문입니다."), canvas.queryByText("불러오는 중…") !== null]).toEqual([
+			null,
+			true,
+		]);
 		await waitFor(() => {
 			expect([
 				canvas.queryByRole("textbox", { name: "본문" }),
@@ -672,7 +689,11 @@ export const RevertDraftToPublished: Story = {
 		await userEvent.click(await body.findByRole("button", { name: "발행본으로 되돌리기" }));
 		await waitFor(() => {
 			// ADM-EDT-12.1
-			expect(updates[0]).toMatchObject({ slug: "api-key-published", fields: { title: "옛 제목" } });
+			expect(updates[0]).toMatchObject({
+				slug: "api-key-published",
+				fields: { title: "옛 제목", summary: "옛 요약", cover: COVER_ID, tags: [TAG_ID] },
+				body: makeDoc("옛 발행본 본문입니다."),
+			});
 		});
 		await waitFor(() => {
 			// ADM-EDT-12.2
@@ -687,35 +708,25 @@ export const RevertDraftToPublished: Story = {
 export const PublishSavesUnsavedDraftFirst: Story = {
 	name: "ADM-EDT-13 미저장 변경이 있는 초안을 발행하면 저장 후 발행한다",
 	render: () => {
-		const base = seedFixtures();
-		const order: string[] = [];
-		const client: AdminClient = {
-			...base,
-			entries: {
-				...base.entries,
-				update: async (input) => {
-					order.push("update");
-					return base.entries.update(input);
-				},
-				publish: async (input) => {
-					order.push("publish");
-					return base.entries.publish(input);
-				},
-			},
-		};
-		(globalThis as Record<string, unknown>).__edt13 = order;
-		return <EditorHarness client={client} collection="posts" id={DRAFT_ID} autosaveDelayMs={60_000} />;
+		const recorder = recordCalls(seedFixtures());
+		(globalThis as Record<string, unknown>).__edt13 = recorder;
+		return <EditorHarness client={recorder.client} collection="posts" id={DRAFT_ID} autosaveDelayMs={60_000} />;
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const order = (globalThis as Record<string, unknown>).__edt13 as string[];
+		const { calls, writes } = (globalThis as Record<string, unknown>).__edt13 as Recorder;
 		const titleInput = await canvas.findByRole("textbox", { name: "제목" });
 		await userEvent.type(titleInput, " 수정");
 		await userEvent.click(canvas.getByRole("button", { name: "발행하기" }));
 		await waitFor(() => {
 			// ADM-EDT-13.1
-			expect(order).toEqual(["update", "publish"]);
+			expect(writes).toMatchObject([
+				{ op: "entries.update", input: { id: DRAFT_ID, fields: { title: "초안 글 수정" } } },
+				{ op: "entries.publish" },
+			]);
 		});
+		// ADM-EDT-13.1
+		expect(calls["entries.publish"]).toEqual([{ id: DRAFT_ID, locale: "ko" }]);
 		await waitFor(() => {
 			// ADM-EDT-13.2
 			expect(canvas.getByText("발행됨")).toBeTruthy();
@@ -768,27 +779,12 @@ export const RepublishWithCurrentTime: Story = {
 export const PublishUnsavedNewEntry: Story = {
 	name: "ADM-EDT-14 저장하지 않은 새 글에서 바로 발행하면 생성 후 발행한다",
 	render: () => {
-		const base = seedFixtures();
-		const order: string[] = [];
+		const recorder = recordCalls(seedFixtures());
 		const openCalls: { id: string; replace?: boolean }[] = [];
-		const client: AdminClient = {
-			...base,
-			entries: {
-				...base.entries,
-				create: async (input) => {
-					order.push("create");
-					return base.entries.create(input);
-				},
-				publish: async (input) => {
-					order.push("publish");
-					return base.entries.publish(input);
-				},
-			},
-		};
-		(globalThis as Record<string, unknown>).__edt14 = { order, openCalls };
+		(globalThis as Record<string, unknown>).__edt14 = { recorder, openCalls };
 		return (
 			<EditorHarness
-				client={client}
+				client={recorder.client}
 				collection="posts"
 				id="new"
 				autosaveDelayMs={60_000}
@@ -799,7 +795,7 @@ export const PublishUnsavedNewEntry: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const bag = (globalThis as Record<string, unknown>).__edt14 as {
-			order: string[];
+			recorder: Recorder;
 			openCalls: { id: string; replace?: boolean }[];
 		};
 		await userEvent.type(await canvas.findByRole("textbox", { name: "제목" }), "바로 발행 글");
@@ -808,11 +804,16 @@ export const PublishUnsavedNewEntry: Story = {
 		await userEvent.click(canvas.getByRole("button", { name: "발행하기" }));
 		await waitFor(() => {
 			// ADM-EDT-14.1
-			expect(bag.order).toEqual(["create", "publish"]);
+			expect(bag.recorder.writes.map((call) => call.op)).toEqual(["entries.create", "entries.publish"]);
 		});
+		const created = bag.recorder.writes[0]?.result as Entry;
+		// ADM-EDT-14.1
+		expect(bag.recorder.calls["entries.publish"]).toEqual([{ id: created.id, locale: "ko" }]);
 		await waitFor(() => {
 			// ADM-EDT-14.2
-			expect(bag.openCalls[0]?.replace === true && Boolean(canvas.getByText("발행됨"))).toBe(true);
+			expect(bag.openCalls[0]).toMatchObject({ id: created.id, replace: true });
+			// ADM-EDT-14.2
+			expect(canvas.getByText("발행됨")).toBeTruthy();
 		});
 	},
 };
@@ -861,27 +862,12 @@ export const UnpublishEntry: Story = {
 export const DuplicateSavesFirstThenNavigates: Story = {
 	name: "ADM-EDT-16 미저장 변경이 있는 글을 복제하면 저장 후 복제본으로 이동한다",
 	render: () => {
-		const base = seedFixtures();
-		const order: string[] = [];
+		const recorder = recordCalls(seedFixtures());
 		const openCalls: { id: string }[] = [];
-		const client: AdminClient = {
-			...base,
-			entries: {
-				...base.entries,
-				update: async (input) => {
-					order.push("update");
-					return base.entries.update(input);
-				},
-				duplicate: async (input) => {
-					order.push("duplicate");
-					return base.entries.duplicate(input);
-				},
-			},
-		};
-		(globalThis as Record<string, unknown>).__edt16 = { order, openCalls };
+		(globalThis as Record<string, unknown>).__edt16 = { recorder, openCalls };
 		return (
 			<EditorHarness
-				client={client}
+				client={recorder.client}
 				collection="posts"
 				id={DRAFT_ID}
 				autosaveDelayMs={60_000}
@@ -892,14 +878,22 @@ export const DuplicateSavesFirstThenNavigates: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const body = within(document.body);
-		const bag = (globalThis as Record<string, unknown>).__edt16 as { order: string[]; openCalls: { id: string }[] };
+		const bag = (globalThis as Record<string, unknown>).__edt16 as {
+			recorder: Recorder;
+			openCalls: { id: string }[];
+		};
 		await userEvent.type(await canvas.findByRole("textbox", { name: "제목" }), " 원본 수정");
 		await userEvent.click(canvas.getByRole("button", { name: "발행 및 글 작업" }));
 		await userEvent.click(await body.findByRole("menuitem", { name: "글 복제" }));
 		await waitFor(() => {
 			// ADM-EDT-16.1
-			expect(bag.order).toEqual(["update", "duplicate"]);
+			expect(bag.recorder.writes).toMatchObject([
+				{ op: "entries.update", input: { id: DRAFT_ID, fields: { title: "초안 글 원본 수정" } } },
+				{ op: "entries.duplicate" },
+			]);
 		});
+		// ADM-EDT-16.1
+		expect(bag.recorder.calls["entries.duplicate"]).toEqual([{ id: DRAFT_ID }]);
 		await waitFor(() => {
 			// ADM-EDT-16.2
 			expect(Boolean(bag.openCalls[0]?.id) && bag.openCalls[0]?.id !== DRAFT_ID).toBe(true);
@@ -1034,29 +1028,14 @@ export const LoadErrorAndRetry: Story = {
 export const PublishBlocksWhenRequiredMissing: Story = {
 	name: "ADM-EDT-20 슬러그나 필수 필드가 비어 있으면 발행을 막고 글 설정 패널을 연다",
 	render: () => {
-		const base = seedFixtures();
-		const publishCalls: unknown[] = [];
-		const client: AdminClient = {
-			...base,
-			entries: {
-				...base.entries,
-				publish: async (input) => {
-					publishCalls.push(input);
-					return base.entries.publish(input);
-				},
-			},
-		};
-		(globalThis as Record<string, unknown>).__edt20 = publishCalls;
-		return <EditorHarness client={client} collection="posts" id={NO_SLUG_ID} autosaveDelayMs={60_000} />;
+		const recorder = recordCalls(seedFixtures());
+		(globalThis as Record<string, unknown>).__edt20 = recorder;
+		return <EditorHarness client={recorder.client} collection="posts" id={NO_SLUG_ID} autosaveDelayMs={60_000} />;
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const publishCalls = (globalThis as Record<string, unknown>).__edt20 as unknown[];
+		const { calls } = (globalThis as Record<string, unknown>).__edt20 as Recorder;
 		await userEvent.click(await canvas.findByRole("button", { name: "발행하기" }));
-		await waitFor(() => {
-			// ADM-EDT-20.1
-			expect(publishCalls.length).toBe(0);
-		});
 		await waitFor(() => {
 			// ADM-EDT-20.2
 			expect(
@@ -1064,6 +1043,8 @@ export const PublishBlocksWhenRequiredMissing: Story = {
 					Boolean(canvas.getByRole("region", { name: "글 설정" })),
 			).toBe(true);
 		});
+		// ADM-EDT-20.1
+		expect(calls["entries.publish"]).toEqual([]);
 	},
 };
 
@@ -1247,6 +1228,22 @@ export const SaveFailureOrDeletedPreservesInput: Story = {
 	},
 };
 
+export const ServerErrorOnSavePreservesInput: Story = {
+	name: "회귀: 저장이 `INTERNAL_ERROR`로 실패해도 입력과 `저장 안 됨`을 지킨다",
+	render: () => {
+		const client = seedFixtures(undefined, { failOn: { "entries.update": "INTERNAL_ERROR" } });
+		return <EditorHarness client={client} collection="posts" id={DRAFT_ID} autosaveDelayMs={60_000} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const title = await canvas.findByRole("textbox", { name: "제목" });
+		await userEvent.type(title, " 보존");
+		await pressSave(canvasElement);
+		expect(await canvas.findByText("서버에 닿지 못했어요. 다시 시도해 주세요.")).toBeVisible();
+		expect(canvas.getByRole("textbox", { name: "제목" })).toHaveValue("초안 글 보존");
+		expect(canvas.getByText("저장 안 됨")).toBeVisible();
+	},
+};
+
 export const UnsavedLeaveConfirmDialog: Story = {
 	name: "ADM-EDT-26 저장하지 않은 변경이 있을 때 나가려 하면 확인 대화창으로 막는다",
 	render: () => {
@@ -1306,35 +1303,22 @@ export const RejectUnsafeLinkHref: Story = {
 export const DeduplicateInFlightCreate: Story = {
 	name: "ADM-EDT-28 새 글 생성이 진행 중일 때 다시 저장해도 중복 생성하지 않는다",
 	render: () => {
-		const base = seedFixtures(undefined, { delayMs: { "entries.create": 120 } });
-		let createCount = 0;
-		const client: AdminClient = {
-			...base,
-			entries: {
-				...base.entries,
-				create: async (input) => {
-					createCount += 1;
-					return base.entries.create(input);
-				},
-			},
-		};
-		(globalThis as Record<string, unknown>).__edt28 = () => createCount;
-		return <EditorHarness client={client} collection="posts" id="new" autosaveDelayMs={60_000} />;
+		const recorder = recordCalls(seedFixtures(undefined, { delayMs: { "entries.create": 120 } }));
+		(globalThis as Record<string, unknown>).__edt28 = recorder;
+		return <EditorHarness client={recorder.client} collection="posts" id="new" autosaveDelayMs={60_000} />;
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const getCount = (globalThis as Record<string, unknown>).__edt28 as () => number;
+		const { calls } = (globalThis as Record<string, unknown>).__edt28 as Recorder;
 		await userEvent.type(await canvas.findByRole("textbox", { name: "제목" }), "중복 생성 테스트");
 		await pressSave(canvasElement);
 		await pressSave(canvasElement);
 		await waitFor(() => {
-			// ADM-EDT-28.1
-			expect(getCount()).toBe(1);
-		});
-		await waitFor(() => {
 			// ADM-EDT-28.2
 			expect(canvas.getByText("저장됨")).toBeTruthy();
 		});
+		// ADM-EDT-28.1
+		expect(calls["entries.create"]).toHaveLength(1);
 	},
 };
 
@@ -1588,5 +1572,89 @@ export const SwitchToTemplateHidesPreviousEntry: Story = {
 		});
 		expect(await canvas.findByText(TEMPLATE_BODY, undefined, { timeout: 3000 })).toBeTruthy();
 		expect((canvas.getByRole("textbox", { name: "제목" }) as HTMLTextAreaElement).value).toBe("");
+	},
+};
+
+export const TypeIntoEmptyContainers: Story = {
+	name: "회귀: 빈 인용으로 저장된 글에서 인용 안에 첫 글자를 쳐도 문단 요소를 다시 만들지 않는다",
+	render: () => (
+		<EditorHarness
+			client={seedFixtures((fixtures) => {
+				const draft = fixtures.entries.find((entry) => entry.id === DRAFT_ID);
+				if (draft) {
+					draft.body = {
+						blocks: [
+							{ id: "q-1", type: "quote", children: [] },
+							{ id: "l-1", type: "bulletList", children: [] },
+						],
+					};
+				}
+			})}
+			collection="posts"
+			id={DRAFT_ID}
+			autosaveDelayMs={60_000}
+		/>
+	),
+	play: async ({ canvasElement }) => {
+		const body = await within(canvasElement).findByRole("textbox", { name: "본문" });
+		// 입력하기 전의 인용 안 문단과 목록 항목 안 문단.
+		const [quoted, listed] = await waitFor(() => {
+			const found = [body.querySelector("blockquote p"), body.querySelector("ul li p")];
+			expect(found.every(Boolean)).toBe(true);
+			return found as HTMLElement[];
+		});
+		await userEvent.click(quoted as HTMLElement);
+		await userEvent.keyboard("가");
+		// 고치기 전에는 첫 글자에 모든 빈 블록이 id를 받아 목록 문단도 갈린다. 화면에 있는 문단을 눌러 이어 친다.
+		await userEvent.click(body.querySelector("ul li p") as HTMLElement);
+		await userEvent.keyboard("나");
+		await waitFor(() => {
+			expect([body.querySelector("blockquote p")?.textContent, body.querySelector("ul li p")?.textContent]).toEqual([
+				"가",
+				"나",
+			]);
+		});
+		expect([body.querySelector("blockquote p") === quoted, body.querySelector("ul li p") === listed]).toEqual([
+			true,
+			true,
+		]);
+	},
+};
+
+/** 초안 글을 연 편집 화면. */
+const draftEditor = () => (
+	<EditorHarness client={seedFixtures()} collection="posts" id={DRAFT_ID} autosaveDelayMs={60_000} />
+);
+
+export const RegressionEscapeInSettingsKeepsFocus: Story = {
+	name: "회귀: 본문 글자를 고른 채 글 설정 칸에서 Escape를 눌러도 초점이 그 칸에 남는다",
+	render: draftEditor,
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("초안 본문입니다.");
+		await userEvent.click(canvas.getByRole("button", { name: "글 설정" }));
+		const summary = await canvas.findByRole("textbox", { name: "요약" });
+		selectTextInEditor(canvasElement, "본문");
+		await screen.findByRole("toolbar", { name: "글자 서식" });
+		// 바깥을 누르지 않고 키보드로 칸을 옮긴 것과 같다.
+		summary.focus();
+		await userEvent.keyboard("{Escape}");
+		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+		expect(document.activeElement).toBe(summary);
+	},
+};
+
+export const RegressionClosingSettingsFocusesButton: Story = {
+	name: "회귀: 글 설정 패널을 닫기 버튼으로 닫으면 초점이 글 설정 버튼에 있다",
+	render: draftEditor,
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByText("초안 본문입니다.");
+		const toggle = canvas.getByRole("button", { name: "글 설정" });
+		await userEvent.click(toggle);
+		await userEvent.click(await canvas.findByRole("button", { name: "글 설정 닫기" }));
+		await waitFor(() => expect(canvas.queryByRole("region", { name: "글 설정" })).toBeNull());
+		await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+		expect(document.activeElement).toBe(toggle);
 	},
 };

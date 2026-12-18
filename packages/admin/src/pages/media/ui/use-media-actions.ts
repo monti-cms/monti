@@ -1,167 +1,104 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
-import type { FolderDialogState } from "../../../entities/folder/ui/folder-dialogs.tsx";
+import { useFolderActions } from "../../../entities/folder/ui/use-folder-actions.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
-import { replaceMediaFile, type UploadTransport, uploadMediaFile } from "../../../entities/media/api/upload.ts";
-import { AdminClientError } from "../../../shared/api/client.ts";
-import { useAdminClient } from "../../../shared/api/provider.tsx";
-import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { type MediaToastState, useMediaTrash } from "./use-media-trash.ts";
+import { replaceMediaFile, uploadEach, uploadMediaFile } from "../../../entities/media/api/upload.ts";
+import { useAdminClient, useUploadTransport } from "../../../shared/api/provider.tsx";
+import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
+import { useNotice } from "../../../shared/lib/use-notice.ts";
+import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
+import { useMediaTrash } from "./use-media-trash.ts";
 
 export interface UseMediaActionsInput {
 	currentFolderId: string | null;
-	activeFileId?: string;
-	uploadTransport?: UploadTransport;
 	onClearSelection: () => void;
 	onSetSelectedIds: (ids: readonly string[]) => void;
-	onCloseDetailAfterTrash: () => void;
-	onExitTrashedFolder: (folderId: string) => void;
+	onFilesTrashed: (ids: readonly string[]) => void;
 }
 
-/** 미디어 화면의 쓰기 작업(폴더·업로드·수정·교체·휴지통·되돌리기)과 중복 클릭 차단. */
+/**
+ * 미디어 화면의 쓰기 작업(폴더·업로드·수정·교체·휴지통·되돌리기)과 중복 클릭 차단.
+ * 짧은 쓰기는 `writeLock` 하나를 같이 쓰고, 업로드는 `uploadLock`을 따로 써서 업로드 중에도 다른 작업을 할 수 있다.
+ */
 export function useMediaActions({
 	currentFolderId,
-	activeFileId,
-	uploadTransport,
 	onClearSelection,
 	onSetSelectedIds,
-	onCloseDetailAfterTrash,
-	onExitTrashedFolder,
+	onFilesTrashed,
 }: UseMediaActionsInput) {
 	const client = useAdminClient();
+	const transport = useUploadTransport();
 	const queryClient = useQueryClient();
 	const m = useMessages();
 
-	const [pending, setPending] = useState(false);
-	const pendingRef = useRef(false);
-	const [toast, setToast] = useState<MediaToastState | null>(null);
-	const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
-	const [folderError, setFolderError] = useState<string | null>(null);
-	// 방금 만들거나 이름을 바꾼 폴더: 폴더가 접혀 있어도 보이게 한다.
-	const [savedFolderId, setSavedFolderId] = useState<string | null>(null);
+	const writeLock = useWriteLock();
+	const uploadLock = useWriteLock();
+	const notice = useNotice<readonly string[]>({ plainMs: 4500, undoMs: 4500 });
+	const { run: runGuarded } = writeLock;
+	const { show: showToast, showAfterUndo } = notice;
 	const [moveTarget, setMoveTarget] = useState<{ kind: "folder" | "file"; id: string; folderId: string | null } | null>(
 		null,
 	);
-	const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-	const showToast = useCallback((next: MediaToastState) => {
-		if (timerRef.current) clearTimeout(timerRef.current);
-		setToast(next);
-		timerRef.current = setTimeout(() => setToast(null), 4500);
-	}, []);
-
-	useEffect(() => {
-		return () => {
-			if (timerRef.current) clearTimeout(timerRef.current);
-		};
-	}, []);
-
 	const invalidateAll = useCallback(async () => {
 		await Promise.all([
 			queryClient.invalidateQueries({ queryKey: mediaQueries.all }),
 			queryClient.invalidateQueries({ queryKey: folderQueries.list(client, "media").queryKey }),
 		]);
 	}, [client, queryClient]);
-
-	const runGuarded = useCallback(async (task: () => Promise<void>) => {
-		if (pendingRef.current) return;
-		pendingRef.current = true;
-		setPending(true);
-		try {
-			await task();
-		} finally {
-			pendingRef.current = false;
-			setPending(false);
-		}
-	}, []);
+	const folders = useFolderActions({ scope: "media", lock: writeLock, notify: showToast, invalidate: invalidateAll });
 
 	const trash = useMediaTrash({
-		activeFileId,
-		toast,
+		notice: notice.notice,
 		runGuarded,
 		invalidateAll,
 		showToast,
+		trashFolder: folders.trash,
 		onSetSelectedIds,
-		onCloseDetailAfterTrash,
-		onExitTrashedFolder,
+		onFilesTrashed,
 	});
-
-	const handleFolderSubmit = useCallback(
-		async (name: string) => {
-			if (!folderDialog) return;
-			await runGuarded(async () => {
-				try {
-					if (folderDialog.mode === "create") {
-						const created = await client.folders.create({ scope: "media", name, parent_id: currentFolderId });
-						setSavedFolderId(created.id);
-						showToast({ message: m.list.folderCreated });
-					} else if (folderDialog.folder) {
-						await client.folders.update({ id: folderDialog.folder.id, name });
-						setSavedFolderId(folderDialog.folder.id);
-						showToast({ message: m.list.folderRenamed });
-					}
-					setFolderDialog(null);
-					setFolderError(null);
-					await invalidateAll();
-				} catch (error) {
-					if (error instanceof AdminClientError && error.code === "CONFLICT") {
-						setFolderError(m.list.folderConflictError);
-						return;
-					}
-					showToast({ message: m.errors.unknown });
-				}
-			});
-		},
-		[client, currentFolderId, folderDialog, invalidateAll, m, runGuarded, showToast],
-	);
 
 	const handleMoveSelect = useCallback(
 		async (targetFolderId: string | null) => {
 			if (!moveTarget) return;
+			if (moveTarget.kind === "folder") {
+				if (await folders.move(moveTarget.id, targetFolderId)) setMoveTarget(null);
+				return;
+			}
 			await runGuarded(async () => {
 				try {
-					if (moveTarget.kind === "folder") {
-						await client.folders.update({ id: moveTarget.id, parent_id: targetFolderId });
-						showToast({ message: m.list.folderMoved });
-					} else {
-						await client.media.update({ id: moveTarget.id, folder_id: targetFolderId });
-						showToast({ message: m.media.moved });
-					}
+					await client.media.update({ id: moveTarget.id, folder_id: targetFolderId });
+					showToast(m.media.moved);
 					setMoveTarget(null);
 					await invalidateAll();
-				} catch {
-					showToast({ message: m.errors.unknown });
+				} catch (error) {
+					showToast(errorMessage(m, error));
 				}
 			});
 		},
-		[client, invalidateAll, m, moveTarget, runGuarded, showToast],
+		[client, folders.move, invalidateAll, m, moveTarget, runGuarded, showToast],
 	);
 
 	const handleUploadFiles = useCallback(
 		async (files: readonly File[]) => {
 			if (files.length === 0) return;
-			await runGuarded(async () => {
-				let succeeded = 0;
-				const failedNames: string[] = [];
-				for (const file of files) {
-					try {
-						await uploadMediaFile(client, file, { folderId: currentFolderId, transport: uploadTransport });
-						succeeded += 1;
-					} catch {
-						failedNames.push(file.name);
-					}
-				}
+			// 올리기를 시작한 순간의 폴더에 올린다.
+			const folderId = currentFolderId;
+			await uploadLock.run(async () => {
+				const { uploaded, failed } = await uploadEach(files, (file) =>
+					uploadMediaFile(client, file, { folderId, transport }),
+				);
+				const succeeded = uploaded.length;
 				if (succeeded > 0) await invalidateAll();
-				if (failedNames.length > 0) {
-					showToast({ message: m.media.uploadPartialError(succeeded, failedNames) });
+				if (failed.length > 0) {
+					showAfterUndo(m.media.uploadPartialError(succeeded, failed));
 				} else if (succeeded > 0) {
-					showToast({ message: m.media.uploaded(succeeded) });
+					showAfterUndo(m.media.uploaded(succeeded));
 				}
 			});
 		},
-		[client, currentFolderId, invalidateAll, m, runGuarded, showToast, uploadTransport],
+		[client, currentFolderId, invalidateAll, m, showAfterUndo, transport, uploadLock.run],
 	);
 
 	const handleRenameFile = useCallback(
@@ -171,10 +108,10 @@ export function useMediaActions({
 				try {
 					await client.media.update({ id, filename });
 					await invalidateAll();
-					showToast({ message: m.media.renamed });
+					showToast(m.media.renamed);
 					ok = true;
-				} catch {
-					showToast({ message: m.errors.unknown });
+				} catch (error) {
+					showToast(errorMessage(m, error));
 				}
 			});
 			return ok;
@@ -186,15 +123,15 @@ export function useMediaActions({
 		async (id: string, file: File) => {
 			await runGuarded(async () => {
 				try {
-					await replaceMediaFile(client, id, file, { transport: uploadTransport });
+					await replaceMediaFile(client, id, file, { transport });
 					await invalidateAll();
-					showToast({ message: m.media.replaced });
+					showToast(m.media.replaced);
 				} catch {
-					showToast({ message: m.media.uploadError(file.name) });
+					showToast(m.media.uploadError(file.name));
 				}
 			});
 		},
-		[client, invalidateAll, m, runGuarded, showToast, uploadTransport],
+		[client, invalidateAll, m, runGuarded, showToast, transport],
 	);
 
 	const handleBulkMove = useCallback(
@@ -205,9 +142,9 @@ export function useMediaActions({
 					await client.media.update({ ids: [...ids], folder_id: folderId });
 					onClearSelection();
 					await invalidateAll();
-					showToast({ message: m.media.moved });
-				} catch {
-					showToast({ message: m.errors.unknown });
+					showToast(m.media.moved);
+				} catch (error) {
+					showToast(errorMessage(m, error));
 				}
 			});
 		},
@@ -215,29 +152,17 @@ export function useMediaActions({
 	);
 
 	return {
-		pending,
-		toast,
-		savedFolderId,
-		folderDialog,
-		folderError,
+		pending: writeLock.pending,
+		uploadPending: uploadLock.pending,
+		notice: notice.notice,
+		folders,
 		moveTarget,
 		...trash,
-		openCreateFolder: () => {
-			setFolderError(null);
-			setFolderDialog({ mode: "create" });
-		},
-		openRenameFolder: (folder: Folder) => {
-			setFolderError(null);
-			setFolderDialog({ mode: "rename", folder });
-		},
-		closeFolderDialog: () => {
-			setFolderDialog(null);
-			setFolderError(null);
-		},
+		// 창을 연 순간의 폴더에 만든다.
+		openCreateFolder: () => folders.openCreate(currentFolderId),
 		openMoveFolder: (folder: Folder) => setMoveTarget({ kind: "folder", id: folder.id, folderId: folder.parent_id }),
 		openMoveFile: (id: string, folderId: string | null) => setMoveTarget({ kind: "file", id, folderId }),
 		closeMoveDialog: () => setMoveTarget(null),
-		handleFolderSubmit,
 		handleMoveSelect,
 		handleUploadFiles,
 		handleRenameFile,

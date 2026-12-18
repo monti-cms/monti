@@ -5,6 +5,9 @@ import { FOLDER_LIMIT } from "../../../entities/folder/model/shelf.ts";
 import { useFolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { SearchChangeOptions } from "../../../shared/lib/search-change.ts";
+import { useEscapeKey } from "../../../shared/lib/use-escape-key.ts";
+import { useNotice } from "../../../shared/lib/use-notice.ts";
+import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
 import { DataTableActiveFilters } from "../../../shared/ui/data-table.tsx";
 import {
 	hasPublishedSelection,
@@ -19,19 +22,12 @@ import { ListDndProvider } from "./list-dnd.tsx";
 import { ListHeader } from "./list-header.tsx";
 import { ListPageDialogs } from "./list-page-dialogs.tsx";
 import { ListSheetGrid } from "./list-sheet-grid.tsx";
-import {
-	ListEmptyCanvas,
-	ListEmptyCollection,
-	ListEmptyFolder,
-	ListLoadError,
-	ListLoading,
-	ListNoMatch,
-} from "./list-states.tsx";
+import { ListEmptyCanvas, ListEmptyCollection, ListLoadError, ListLoading, listEmptyNotice } from "./list-states.tsx";
 import { ListTable } from "./list-table.tsx";
 import { ListToast } from "./list-toast.tsx";
-import { useListActions } from "./use-list-actions.ts";
+import { type UseListActionsInput, useListActions } from "./use-list-actions.ts";
 import { useListData } from "./use-list-data.ts";
-import { useListScopeGuards, useVisibleSelection } from "./use-list-guards.ts";
+import { useListScopeGuards, useListSelection } from "./use-list-guards.ts";
 import { type ListSearchPatch, useListState } from "./use-list-state.ts";
 
 export interface OpenEntryRequest {
@@ -55,14 +51,16 @@ export interface ListPageProps {
 	locale?: string;
 	aiLauncher?: ReactNode;
 	sidePanel?: ReactNode;
-	onSearchChange?: (next: ListSearchPatch, options?: SearchChangeOptions) => void;
+	onSearchChange: (next: ListSearchPatch, options?: SearchChangeOptions) => void;
 	onOpenEntry?: (req: OpenEntryRequest) => void;
 	onCreateEntry?: (req: CreateEntryRequest) => void;
 }
 
-/** 컬렉션 목록 화면(`#/c/:collection`). 컬렉션이 바뀌면 통째로 다시 그려 필터·정렬·선택을 비운다(`ADM-LST-20.3`). 주소의 폴더·쪽은 그대로 따른다. */
+/** 컬렉션 목록 화면(`#/c/:collection`). 컬렉션이 바뀌면 통째로 다시 그려 필터·정렬·선택을 비운다(`ADM-LST-30`). 잠금과 알림은 바깥에 두어 남긴다. */
 export function ListPage(props: ListPageProps) {
-	return <ListPageBody key={props.collection} {...props} />;
+	const lock = useWriteLock();
+	const notice = useNotice<string[]>({ plainMs: 3500, undoMs: 6000 });
+	return <ListPageBody key={props.collection} {...props} writes={{ lock, notice }} />;
 }
 
 /** 표/시트 보기, 폴더 탐색, 다국어, 필터, 열 설정, 단건·일괄 액션을 통합한다. */
@@ -77,7 +75,8 @@ function ListPageBody({
 	onSearchChange,
 	onOpenEntry,
 	onCreateEntry,
-}: ListPageProps) {
+	writes,
+}: ListPageProps & { writes: Pick<UseListActionsInput, "lock" | "notice"> }) {
 	const m = useMessages();
 	const state = useListState({ collection, folder, q, page, locale, onSearchChange });
 	const data = useListData({
@@ -93,40 +92,38 @@ function ListPageBody({
 		pageSize: state.pageSize,
 		savedCols: state.savedCols,
 	});
+	const selection = useListSelection(data);
 	const actions = useListActions({
 		collection,
 		folderId: data.currentFolderId,
 		selectedLocale: data.locale,
-		onClearSelection: state.clearSelection,
-		onDeselectId: (id) => state.toggleSelect(id, false),
+		...writes,
+		onClearSelection: selection.clear,
+		onDeselectId: (id) => selection.toggle(id, false),
 	});
 
 	useListScopeGuards(data, state);
+	// 열린 창이나 메뉴가 없을 때 Escape 키로 선택을 해제한다(`ADM-LST-21.3`).
+	useEscapeKey(selection.selectedIds.size > 0, selection.clear);
 
 	const handleOpenEntry = (entry: Entry) => {
 		const { isFallback } = resolveRowStatus(entry, data.locale);
 		onOpenEntry?.({ id: entry.id, locale: data.locale, untranslated: isFallback });
 	};
-	const handleCreateEntry = (templateId?: string) => {
+	const handleCreateEntry = (templateId?: string) =>
 		onCreateEntry?.({ collection, locale: data.locale, folderId: data.currentFolderId, templateId });
-	};
 
-	const effectiveSelectedIds = useVisibleSelection(data, state.selectedIds);
-	const checkState = headerCheckState(data.entries, effectiveSelectedIds);
-	const bulkAllIds = [...effectiveSelectedIds];
+	const effectiveSelectedIds = selection.selectedIds;
 	const folderListing = useFolderListing({
 		scopeId: data.currentFolderId,
 		inSubfolder: data.currentFolderId !== null && !data.filtering,
 		parentFolderId: data.breadcrumbs.at(-2)?.id ?? null,
 		children: data.childFolders,
 		limit: state.view === "sheet" ? FOLDER_LIMIT.shelf : FOLDER_LIMIT.table,
-		keepId: actions.savedFolderId,
+		keepId: actions.folders.keepId,
 	});
-	const emptyState = data.isNoMatch ? (
-		<ListNoMatch onClear={state.clearAllFilters} />
-	) : data.isEmptyFolder ? (
-		<ListEmptyFolder />
-	) : undefined;
+	const ready = data.view !== "loading" && data.view !== "error";
+	const emptyState = listEmptyNotice(data.view, state.clearAllFilters);
 	const activeFilterChips = buildActiveFilterChips({
 		columns: data.orderedColumns,
 		statusFilter: state.statusFilter,
@@ -146,7 +143,7 @@ function ListPageBody({
 	};
 	const folderActions = {
 		onOpenFolder: state.selectFolder,
-		onRenameFolder: actions.openRenameFolder,
+		onRenameFolder: actions.folders.openRename,
 		onMoveFolder: actions.openMoveFolder,
 		onTrashFolder: actions.requestTrashFolder,
 	};
@@ -183,7 +180,7 @@ function ListPageBody({
 			statusBar={
 				<StatusBar
 					start={
-						!data.isLoading && !data.isError ? (
+						ready ? (
 							<ListPager
 								page={data.pagination.page}
 								totalPages={data.pagination.totalPages}
@@ -200,14 +197,14 @@ function ListPageBody({
 				effectiveSelectedIds.size > 0 ? (
 					<ListBulkBar
 						count={effectiveSelectedIds.size}
-						pending={actions.pending || data.isTransitioning}
+						pending={actions.pending}
 						folders={data.allFolders}
-						allIds={bulkAllIds}
+						allIds={[...effectiveSelectedIds]}
 						publishIds={publishableIds(data.entries, effectiveSelectedIds, data.locale)}
 						unpublishIds={unpublishableIds(data.entries, effectiveSelectedIds, data.locale)}
 						hasPublished={hasPublishedSelection(data.entries, effectiveSelectedIds)}
-						onClear={state.clearSelection}
-						onBulkMove={actions.bulkMove}
+						onClear={selection.clear}
+						onBulkMove={actions.moveEntries}
 						onBulkPublish={actions.bulkPublish}
 						onBulkUnpublish={actions.bulkUnpublish}
 						onBulkTrash={actions.requestTrashBulk}
@@ -215,24 +212,24 @@ function ListPageBody({
 				) : undefined
 			}
 			toast={
-				actions.toast ? (
-					<ListToast toast={actions.toast} pending={actions.pending} onUndo={actions.undoTrash} />
+				writes.notice.notice ? (
+					<ListToast notice={writes.notice.notice} pending={actions.pending} onUndo={actions.undoTrash} />
 				) : undefined
 			}
 			sidePanel={sidePanel}
 		>
-			{!data.isLoading && !data.isError ? (
+			{ready ? (
 				<DataTableActiveFilters
 					chips={activeFilterChips}
 					clearAllLabel={m.list.filterClear}
 					onClearAll={state.clearAllFilters}
 				/>
 			) : null}
-			{data.isLoading ? (
+			{data.view === "loading" ? (
 				<ListLoading />
-			) : data.isError ? (
+			) : data.view === "error" ? (
 				<ListLoadError onRetry={() => data.refetchEntries()} />
-			) : data.isEmptyCollection ? (
+			) : data.view === "empty" ? (
 				<ListEmptyCanvas canvasActions={canvasActions}>
 					<ListEmptyCollection
 						collectionLabel={data.collectionLabel}
@@ -243,7 +240,7 @@ function ListPageBody({
 			) : (
 				<ListDndProvider
 					onDropEntriesOnFolder={(entryIds, targetFolderId) => {
-						void actions.moveEntriesToFolder(entryIds, targetFolderId);
+						void actions.moveEntries(entryIds, targetFolderId);
 					}}
 					onDropFolderOnFolder={(folderId, targetParentId) => {
 						void actions.moveFolderToParent(folderId, targetParentId);
@@ -261,7 +258,7 @@ function ListPageBody({
 							canvasActions={canvasActions}
 							folderActions={folderActions}
 							entryActions={entryActions}
-							onToggleSelect={state.toggleSelect}
+							onToggleSelect={selection.toggle}
 							onSelectFolder={state.selectFolder}
 							transitioning={data.isTransitioning}
 							emptyState={emptyState}
@@ -278,7 +275,7 @@ function ListPageBody({
 							selectedLocale={data.locale}
 							isMultilingual={data.isMultilingual}
 							selectedIds={effectiveSelectedIds}
-							checkState={checkState}
+							checkState={headerCheckState(data.entries, effectiveSelectedIds)}
 							sort={state.sort}
 							order={state.order}
 							statusFilter={state.statusFilter}
@@ -288,13 +285,8 @@ function ListPageBody({
 							canvasActions={canvasActions}
 							folderActions={folderActions}
 							entryActions={entryActions}
-							onToggleSelectAll={(checked) =>
-								state.toggleSelectAll(
-									data.entries.map((entry) => entry.id),
-									checked,
-								)
-							}
-							onToggleSelect={state.toggleSelect}
+							onToggleSelectAll={selection.toggleAll}
+							onToggleSelect={selection.toggle}
 							onSort={state.toggleSort}
 							onSortSelect={state.setColumnSort}
 							onStatusFilterChange={state.setStatusFilter}
@@ -302,7 +294,7 @@ function ListPageBody({
 							onToggleColumn={(key) => state.toggleColumn(data.columns, key)}
 							onMoveColumn={(key, direction) => state.moveColumn(data.columns, key, direction)}
 							onResizeColumns={(widths) => state.setColumnWidths(data.columns, widths)}
-							onResetColumnWidths={() => state.resetColumnWidths(data.columns)}
+							onResetColumnWidths={state.resetColumnWidths}
 							onResetColumns={state.resetColumns}
 							onSelectFolder={state.selectFolder}
 							transitioning={data.isTransitioning}

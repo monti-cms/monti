@@ -39,3 +39,19 @@ export const States: Story = {
 		</div>
 	),
 };
+
+const MANY = Array.from({ length: 40 }, (_, i) => ({ value: `v${i + 1}`, label: `항목 ${i + 1}` }));
+
+export const Many: Story = {
+	name: "항목 40개",
+	args: { "aria-label": "항목", options: MANY, defaultValue: "v1" },
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("combobox", { name: "항목" }));
+		await screen.findByRole("option", { name: "항목 1" });
+		const popup = document.querySelector<HTMLElement>('[data-slot="select-content"]') as HTMLElement;
+		// 판이 넘쳐 스크롤된다.
+		await expect(popup.scrollHeight).toBeGreaterThan(popup.clientHeight);
+		popup.scrollTop = (popup.scrollHeight - popup.clientHeight) / 2;
+		await expect(popup.scrollTop).toBeGreaterThan(0);
+	},
+};

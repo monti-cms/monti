@@ -3,10 +3,12 @@ import { useState } from "react";
 import type { MediaItem } from "../../../data/types.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
 import { folderQueries } from "../../folder/api/queries.ts";
 import { childFolders } from "../../folder/model/shelf.ts";
 import { folderPath } from "../../folder/model/tree.ts";
 import { mediaQueries } from "../api/queries.ts";
+import { uploadEach } from "../api/upload.ts";
 import { buildMediaListInput, clampMediaPage, type MediaKind, type MediaPageSize } from "../model/media-file.ts";
 import { useMediaLibrary } from "./media-library.tsx";
 
@@ -82,7 +84,7 @@ export function useMediaPicker({ imageOnly = false, many = false }: MediaPickerM
 	const library = useMediaLibrary();
 	const place = usePickerPlace(imageOnly);
 	const [picked, setPicked] = useState<readonly MediaItem[]>([]);
-	const [uploading, setUploading] = useState(false);
+	const uploadLock = useWriteLock();
 	const [uploadError, setUploadError] = useState<string | null>(null);
 
 	const pick = (item: MediaItem, checked = true) =>
@@ -92,24 +94,21 @@ export function useMediaPicker({ imageOnly = false, many = false }: MediaPickerM
 		});
 
 	async function upload(files: readonly File[]) {
-		if (uploading || files.length === 0) return;
+		if (uploadLock.pending || files.length === 0) return;
 		setUploadError(null);
 		if (imageOnly && files.some((file) => !file.type.startsWith("image/"))) {
 			setUploadError(m.media.picker.imageOnly);
 			return;
 		}
-		setUploading(true);
-		const failed: string[] = [];
-		for (const file of files) {
-			try {
-				pick(await library.upload(file, { folderId: place.folderId }));
-			} catch {
-				failed.push(file.name);
-			}
-		}
-		setUploading(false);
-		if (failed.length < files.length) place.showUploaded();
-		if (failed.length > 0) setUploadError(m.media.uploadPartialError(files.length - failed.length, failed));
+		await uploadLock.run(async () => {
+			const { uploaded, failed } = await uploadEach(files, async (file) => {
+				const item = await library.upload(file, { folderId: place.folderId });
+				pick(item);
+				return item;
+			});
+			if (uploaded.length > 0) place.showUploaded();
+			if (failed.length > 0) setUploadError(m.media.uploadPartialError(uploaded.length, failed));
+		});
 	}
 
 	return {
@@ -118,7 +117,7 @@ export function useMediaPicker({ imageOnly = false, many = false }: MediaPickerM
 		remember: library.remember,
 		picked,
 		pick,
-		uploading,
+		uploading: uploadLock.pending,
 		uploadError,
 		upload,
 	};

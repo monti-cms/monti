@@ -1,6 +1,7 @@
 // Import rules of @monti-cms/http (docs/refactor/http.md, section 7).
 
 module.exports = {
+	extends: "../../dependency-cruiser.base.cjs",
 	forbidden: [
 		{
 			name: "protocol-imports-no-other-layer",
@@ -29,7 +30,7 @@ module.exports = {
 				"protocol/ only uses @monti-cms/core via type-only imports so client/ cannot inherit core runtime transitively.",
 			severity: "error",
 			from: { path: "^src/protocol/", pathNot: "\\.test\\.ts$" },
-			to: { path: "^@monti-cms/core($|/)", preCompilationOnly: false },
+			to: { path: "(^|/)node_modules/@monti-cms/core/", preCompilationOnly: false },
 		},
 		{
 			name: "client-imports-no-server-layers",
@@ -44,7 +45,7 @@ module.exports = {
 				"client/ and src/client.ts only use @monti-cms/core via type-only imports so browser bundles stay clean.",
 			severity: "error",
 			from: { path: "^src/client(/|\\.ts$)", pathNot: "\\.test\\.ts$" },
-			to: { path: "^@monti-cms/core($|/)", preCompilationOnly: false },
+			to: { path: "(^|/)node_modules/@monti-cms/core/", preCompilationOnly: false },
 		},
 		{
 			name: "nobody-imports-root-index",
@@ -70,6 +71,5 @@ module.exports = {
 	],
 	options: {
 		tsPreCompilationDeps: "specify",
-		doNotFollow: { path: "node_modules" },
 	},
 };

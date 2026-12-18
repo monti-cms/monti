@@ -1,6 +1,7 @@
 // Import rules of @monti-cms/revisions (docs/refactor/revisions.md, section 6).
 
 module.exports = {
+	extends: "../../dependency-cruiser.base.cjs",
 	forbidden: [
 		{
 			name: "no-test-helpers-in-production",
@@ -54,6 +55,5 @@ module.exports = {
 	],
 	options: {
 		tsPreCompilationDeps: true,
-		doNotFollow: { path: "node_modules" },
 	},
 };

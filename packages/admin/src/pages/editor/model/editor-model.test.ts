@@ -140,6 +140,11 @@ describe("pages/editor 순수 모델", () => {
 					],
 				},
 				{
+					id: "p-link",
+					type: "paragraph",
+					content: [{ type: "text", text: "사이트 글", marks: [{ type: "link", entryId: "e-1" }] }],
+				},
+				{
 					id: "chk-1",
 					type: "checklist",
 					children: [
@@ -164,9 +169,11 @@ describe("pages/editor 순수 모델", () => {
 		};
 		const roundTripped = tiptapToDoc(docToTiptap(source));
 		// ADM-EDT-32.1
-		expect(roundTripped.blocks.slice(1)).toEqual(source.blocks.slice(1));
+		expect(roundTripped.blocks.slice(2)).toEqual(source.blocks.slice(2));
 		// ADM-EDT-32.2
 		expect(roundTripped.blocks[0]).toEqual(source.blocks[0]);
+		// ADM-EDT-32.3
+		expect(roundTripped.blocks[1]).toEqual(source.blocks[1]);
 	});
 
 	it("ADM-EDT-33 발행 전 검증이 슬러그, 필수 필드, 조건부 필수 하위 필드의 누락을 찾아낸다", () => {
@@ -348,5 +355,18 @@ describe("pages/editor 순수 모델", () => {
 		]);
 		// ADM-EDT-41.2
 		expect(slugFromTitle("   ---   ")).toBeNull();
+	});
+
+	it("회귀: 필드 값의 객체 키 차례만 다르면 고친 것이 아니다", () => {
+		const draft = (source: unknown): EditorDraft => ({ slug: "a", fields: { source } });
+		const mine = draft({ option: "external", fields: { url: "https://a.dev", label: "가" } });
+		const server = draft({ fields: { label: "가", url: "https://a.dev" }, option: "external" });
+		expect(isDraftDirty(mine, server)).toBe(false);
+	});
+
+	it("회귀: 최신본의 주소가 내 것과 다르면 충돌 비교에 주소 차이가 나온다", () => {
+		const collection: Collection = { label: "글", body: false, fields: {} };
+		const diff = diffConflict({ slug: "mine", fields: {} }, { slug: "latest", fields: {} }, collection);
+		expect(diff).toMatchObject({ slugChanged: true, mineSlug: "mine", latestSlug: "latest" });
 	});
 });

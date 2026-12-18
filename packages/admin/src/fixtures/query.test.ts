@@ -100,7 +100,7 @@ describe("데모 도우미", () => {
 		expect([folderCount("posts"), folderCount("media"), Object.keys(extreme.schema.collections).length]).toEqual([
 			100, 20, 16,
 		]);
-		expect(counts.tags).toBe(64);
+		expect(counts.tags).toBe(250);
 		expect(new Set(extreme.entries.map((e) => e.id)).size).toBe(extreme.entries.length);
 		expect(posts[0].fields.tags).toHaveLength(14);
 		expect(validateDoc(posts[0].body)).toEqual([]);

@@ -39,11 +39,17 @@ export default defineConfig({
 				],
 				test: {
 					name: "storybook",
+					// Storybook 플러그인은 이 값을 주지 않으면 파일 쓰기를 끈다. 그러면 실패 스크린샷이 저장되지 않는다.
+					// 시험 서버는 localhost에서만 열리므로 Vitest 기본값으로 되돌린다(실행 권한 allowExec는 꺼 둔 채로).
+					api: { allowWrite: true },
 					browser: {
 						enabled: true,
 						headless: true,
 						provider: playwright(),
 						instances: [{ browser: "chromium" }],
+						// Storybook 플러그인은 이 값이 비어 있으면 false로 바꾼다. 실패한 스토리의 스크린샷은
+						// `.vitest/attachments/failure-screenshots/`에 남고, CI가 실패 때 산출물로 올린다.
+						screenshotFailures: true,
 					},
 				},
 			},

@@ -7,7 +7,7 @@ import type { AdminClient } from "../../../shared/api/client.ts";
 import { createMemoryClient, type MemoryClientOptions } from "../../../shared/api/memory-client.ts";
 
 export const BASE_TIME = Date.UTC(2026, 11, 10, 9, 0);
-const COVER_ID = "00000003-0000-4000-8000-000000000001";
+export const COVER_ID = "00000003-0000-4000-8000-000000000001";
 export const TAG_ID = "00000001-0000-4000-8000-000000000101";
 const TAG2_ID = "00000001-0000-4000-8000-000000000102";
 export const FOLDER_GUIDE_ID = "00000002-0000-4000-8000-000000000001";
@@ -228,24 +228,38 @@ export function mediaFile(id: string, filename: string, mime: string, folderId: 
 	};
 }
 
-/** 부른 작업의 입력을 작업마다 순서대로 적는 메모리 클라이언트. */
+/** 부른 글 작업 하나. `result`는 성공한 응답이 온 뒤에 채워진다. */
+interface RecordedCall {
+	op: string;
+	input: unknown;
+	result?: unknown;
+}
+
+/** 부른 작업의 입력을 작업마다(`calls`) 적고, 글 작업은 부른 차례대로(`writes`)도 적는 메모리 클라이언트. */
 export function recordCalls(client: AdminClient) {
 	const calls: Record<string, unknown[]> = {};
+	const writes: RecordedCall[] = [];
 	const recorded = (group: "entries" | "media", name: string) => {
 		const run = (client[group] as Record<string, (input: never) => Promise<unknown>>)[name];
-		const log: unknown[] = [];
-		calls[`${group}.${name}`] = log;
-		return (input: unknown) => {
-			log.push(input);
-			return run?.(input as never);
+		const op = `${group}.${name}`;
+		const inputs: unknown[] = [];
+		calls[op] = inputs;
+		return async (input: unknown) => {
+			const call: RecordedCall = { op, input };
+			inputs.push(input);
+			if (group === "entries") writes.push(call);
+			call.result = await run?.(input as never);
+			return call.result;
 		};
 	};
 	const spied = {
 		...client,
 		entries: {
 			...client.entries,
+			create: recorded("entries", "create"),
 			update: recorded("entries", "update"),
 			publish: recorded("entries", "publish"),
+			duplicate: recorded("entries", "duplicate"),
 		},
 		media: {
 			...client.media,
@@ -254,7 +268,7 @@ export function recordCalls(client: AdminClient) {
 			startUpload: recorded("media", "startUpload"),
 		},
 	} as AdminClient;
-	return { client: spied, calls };
+	return { client: spied, calls, writes };
 }
 
 /** `trash.move`로 보낸 글 id를 차례대로 적는 클라이언트. */

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn, screen, userEvent } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor } from "storybook/test";
 import { ConfirmDialog } from "./dialog.tsx";
 
 const meta = {
@@ -25,6 +25,20 @@ export const Default: Story = {
 	play: async ({ args }) => {
 		await userEvent.click(await screen.findByRole("button", { name: "발행하기" }));
 		await expect(args.onConfirm).toHaveBeenCalledOnce();
+	},
+};
+
+export const Guards: Story = {
+	name: "취소나 확인으로만 끝난다",
+	play: async ({ args }) => {
+		const dialog = await screen.findByRole("alertdialog", { name: "지금 발행할까요?" });
+		await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+		const overlay = document.querySelector<HTMLElement>('[data-slot="alert-dialog-overlay"]');
+		await expect(overlay).not.toBeNull();
+		await userEvent.click(overlay as HTMLElement);
+		await expect(args.onOpenChange).not.toHaveBeenCalled();
+		await userEvent.keyboard("{Escape}");
+		await expect(args.onOpenChange).toHaveBeenCalledWith(false);
 	},
 };
 

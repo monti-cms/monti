@@ -2,34 +2,21 @@ import { Button, ConfirmDialog, EditorTopbar, EmptyState, MontiMotion, StatusBar
 import type { ReactNode } from "react";
 import type { Collection, Entry } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import type { ConflictState } from "../model/editor-session.ts";
 import { BodyEditor } from "./body-editor.tsx";
 import { ConflictDialog } from "./conflict-dialog.tsx";
-import type { ConflictState } from "./editor-save-request.ts";
-import { EntryMetadataForm } from "./settings-panel.tsx";
-import type { EditorToast } from "./use-editor-save.ts";
+import type { EditorToast } from "./notice-text.ts";
 
 export interface PublishedEntryViewProps {
-	collection: Collection;
-	hasBody: boolean;
 	titleKey: string;
 	publishedEntry: Entry | undefined;
 	isLoading: boolean;
 	isError: boolean;
-	relationsByCollection: Record<string, readonly Entry[]>;
 	onRetry: () => void;
 }
 
-/** 발행본 읽기 전용 화면(로딩·오류·본문 읽기·`body: false` 읽기 전용 폼). */
-export function PublishedEntryView({
-	collection,
-	hasBody,
-	titleKey,
-	publishedEntry,
-	isLoading,
-	isError,
-	relationsByCollection,
-	onRetry,
-}: PublishedEntryViewProps) {
+/** 발행본 읽기 전용 화면(로딩·오류·본문 읽기). */
+export function PublishedEntryView({ titleKey, publishedEntry, isLoading, isError, onRetry }: PublishedEntryViewProps) {
 	const m = useMessages();
 	return (
 		<div className="flex justify-center px-20 py-12">
@@ -43,32 +30,21 @@ export function PublishedEntryView({
 					</div>
 				) : isLoading || !publishedEntry ? (
 					<output className="py-12 text-center text-ink-soft text-type-body">{m.list.loading}</output>
-				) : hasBody ? (
+				) : (
 					<>
 						<h1 className="m-0 break-keep text-ink text-type-prose-h1">
 							{String(publishedEntry.fields[titleKey] ?? "") || m.list.untitled}
 						</h1>
 						{publishedEntry.body ? (
 							<BodyEditor
-								// 다시 발행한 뒤 열면 예전 발행본이 먼저 보였다가 새 발행본이 온다. 그때 본문도 새로 연다.
-								key={(publishedEntry.published_at ?? publishedEntry.updated_at).getTime()}
+								// 본문 편집기는 처음 받은 문서만 그린다. 보는 동안 다른 곳(Monti · 다른 탭)에서 다시 발행해 발행본이 바뀌면 새로 연다.
+								// 발행본은 발행할 때의 작업본 `updated_at`을 물려받으므로(core `publishEntry`), 내용이 바뀐 발행이면 이 값도 바뀐다.
+								key={publishedEntry.updated_at.getTime()}
 								doc={publishedEntry.body}
 								readOnly
 							/>
 						) : null}
 					</>
-				) : (
-					<EntryMetadataForm
-						collection={collection}
-						slug={publishedEntry.slug}
-						fields={publishedEntry.fields}
-						titleKey={titleKey}
-						missingKeys={[]}
-						relationsByCollection={relationsByCollection}
-						disabled
-						onSlugChange={() => undefined}
-						onFieldChange={() => undefined}
-					/>
 				)}
 			</div>
 		</div>
@@ -132,7 +108,6 @@ export interface EditorDialogsProps {
 	unpublishOpen: boolean;
 	revertOpen: boolean;
 	trashOpen: boolean;
-	toast: EditorToast | null;
 	onConflictOpenChange: (open: boolean) => void;
 	onLoadLatest: () => void;
 	onKeepMine: () => void;
@@ -146,7 +121,7 @@ export interface EditorDialogsProps {
 	onConfirmTrash: () => void;
 }
 
-/** 충돌 비교 · 이탈 확인 · 발행본 되돌리기 · 휴지통 확인 대화창과 토스트 묶음. */
+/** 충돌 비교 · 이탈 확인 · 발행본 되돌리기 · 휴지통 확인 대화창 묶음. */
 export function EditorDialogs({
 	collection,
 	conflict,
@@ -157,7 +132,6 @@ export function EditorDialogs({
 	unpublishOpen,
 	revertOpen,
 	trashOpen,
-	toast,
 	onConflictOpenChange,
 	onLoadLatest,
 	onKeepMine,
@@ -232,14 +206,18 @@ export function EditorDialogs({
 				danger
 				onConfirm={onConfirmTrash}
 			/>
-
-			{toast ? (
-				<div className="pointer-events-none fixed inset-x-0 bottom-5 z-50 flex justify-center">
-					<div className="pointer-events-auto">
-						<Toast key={toast.id}>{toast.message}</Toast>
-					</div>
-				</div>
-			) : null}
 		</>
+	);
+}
+
+/** 편집기의 토스트. 글을 바꿔도 남도록 편집기 바깥 화면이 그린다. */
+export function EditorToastView({ toast }: { toast: EditorToast | null }) {
+	if (!toast) return null;
+	return (
+		<div className="pointer-events-none fixed inset-x-0 bottom-5 z-50 flex justify-center">
+			<div className="pointer-events-auto">
+				<Toast key={toast.id}>{toast.message}</Toast>
+			</div>
+		</div>
 	);
 }

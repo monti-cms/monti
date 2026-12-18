@@ -2,28 +2,17 @@ import { Button, Checkbox, ContextMenu, Icon, Table, TableBody, TableHead, Table
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
 import type { Entry } from "../../../data/types.ts";
+import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import { FolderToggleRow } from "../../../entities/folder/ui/folder-table-rows.tsx";
 import type { FolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import {
-	type AdminColumnDef,
-	MAX_COL_PX,
-	MIN_COL_PX,
-	MIN_SAVED_COL_PX,
-	useAdminDataTable,
-	useResizableColumns,
-} from "../../../shared/ui/data-table.tsx";
+import { MIN_COL_PX, useResizableColumns } from "../../../shared/ui/data-table.tsx";
 import { type ColumnDef, columnAlign, defaultColumnSize } from "../model/columns.ts";
 import type { HeaderCheckState, RowStatus } from "../model/rows.ts";
 import { ColumnFilterPopover } from "./list-column-controls.tsx";
 import { ColumnsSettingsPopover } from "./list-columns-popover.tsx";
 import type { FilterOption } from "./list-filter-options.tsx";
-import {
-	CanvasContextItems,
-	type CanvasMenuActions,
-	type EntryMenuActions,
-	type FolderMenuActions,
-} from "./list-menus.tsx";
+import { CanvasContextItems, type CanvasMenuActions, type EntryMenuActions } from "./list-menus.tsx";
 import { EntryTableRow, FolderTableRow, ParentFolderTableRow } from "./list-table-rows.tsx";
 
 export interface ListTableProps {
@@ -73,7 +62,7 @@ function minWidthForColumn(col?: ColumnDef): number {
 	return MIN_COL_PX;
 }
 
-/** `@tanstack/react-table` 기반 목록 표: 열 리사이즈 · 정렬 · 필터 · 폴더/상위 폴더 행 · 우클릭 메뉴를 통합한다. */
+/** 목록 표: 열 리사이즈 · 정렬 · 필터 · 폴더/상위 폴더 행 · 우클릭 메뉴를 통합한다. */
 export function ListTable({
 	collection,
 	orderedColumns,
@@ -111,7 +100,6 @@ export function ListTable({
 	emptyState,
 }: ListTableProps) {
 	const m = useMessages();
-	const columnByKey = useMemo(() => new Map(visibleColumns.map((col) => [col.key, col])), [visibleColumns]);
 	const resizableColumns = useMemo(
 		() =>
 			visibleColumns.map((col) => ({
@@ -121,35 +109,12 @@ export function ListTable({
 			})),
 		[visibleColumns],
 	);
-	const { tableWrapRef, columnSizing, getHeadProps } = useResizableColumns({
+	const { tableWrapRef, getHeadProps } = useResizableColumns({
 		columns: resizableColumns,
 		savedWidths: columnWidths,
 		onResize: onResizeColumns,
 		onReset: onResetColumnWidths,
 	});
-	const tanstackColumns = useMemo<AdminColumnDef<Entry>[]>(
-		() =>
-			visibleColumns.map((col, idx) => ({
-				id: col.key,
-				size: defaultColumnSize(col),
-				minSize: MIN_SAVED_COL_PX,
-				maxSize: MAX_COL_PX,
-				enableSorting: col.sortable,
-				enableResizing: idx < visibleColumns.length - 1,
-			})),
-		[visibleColumns],
-	);
-	const sorting = useMemo(() => [{ id: sort, desc: order === "desc" }], [order, sort]);
-
-	const table = useAdminDataTable({
-		data: entries as Entry[],
-		columns: tanstackColumns,
-		getRowId: (entry) => entry.id,
-		sorting,
-		columnSizing,
-	});
-
-	const headers = table.getHeaderGroups()[0]?.headers ?? [];
 	const titleColIndex = Math.max(
 		0,
 		visibleColumns.findIndex((col) => col.kind === "title"),
@@ -171,14 +136,12 @@ export function ListTable({
 										onCheckedChange={(checked) => onToggleSelectAll(Boolean(checked))}
 									/>
 								</TableHead>
-								{headers.map((header, index) => {
-									const col = columnByKey.get(header.column.id);
-									if (!col) return null;
+								{visibleColumns.map((col, index) => {
 									const isSorted = sort === col.key;
 									const align = columnAlign(col);
 									return (
 										<TableHead
-											key={header.id}
+											key={col.key}
 											grow={col.kind === "title"}
 											align={align}
 											interactive={col.filterable || col.sortable}
@@ -249,23 +212,20 @@ export function ListTable({
 									nameColIndex={titleColIndex}
 								/>
 							) : null}
-							{table.getRowModel().rows.map((row) => {
-								const entry = row.original;
-								return (
-									<EntryTableRow
-										key={row.id}
-										collection={collection}
-										entry={entry}
-										visibleColumns={visibleColumns}
-										selectedLocale={selectedLocale}
-										selected={selectedIds.has(entry.id)}
-										selectedIds={selectedIds}
-										relationLookup={relationLookup}
-										actions={entryActions}
-										onToggleSelect={onToggleSelect}
-									/>
-								);
-							})}
+							{entries.map((entry) => (
+								<EntryTableRow
+									key={entry.id}
+									collection={collection}
+									entry={entry}
+									visibleColumns={visibleColumns}
+									selectedLocale={selectedLocale}
+									selected={selectedIds.has(entry.id)}
+									selectedIds={selectedIds}
+									relationLookup={relationLookup}
+									actions={entryActions}
+									onToggleSelect={onToggleSelect}
+								/>
+							))}
 						</TableBody>
 					</Table>
 					{emptyState ? <div className="flex flex-1 items-center justify-center py-16">{emptyState}</div> : null}

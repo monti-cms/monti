@@ -1,8 +1,8 @@
 import type { Folder } from "../../../data/types.ts";
+import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import { FolderShelfGrid, FolderTile, ParentFolderTile } from "../../../entities/folder/ui/folder-shelf.tsx";
 import type { FolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
 import { folderHref, useFolderDragAndDrop, useFolderDroppable } from "./list-dnd.tsx";
-import type { FolderMenuActions } from "./list-menus.tsx";
 
 function DroppableParentTile({
 	collection,

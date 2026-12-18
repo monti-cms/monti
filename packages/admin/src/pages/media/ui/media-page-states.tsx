@@ -1,8 +1,10 @@
-import { Button, ConfirmDialog, ContextMenu, ContextMenuItem, EmptyState, Icon } from "@monti-cms/ui";
+import { Button, ContextMenu, ContextMenuItem, EmptyState, Icon } from "@monti-cms/ui";
 import { FolderPlus, Upload } from "lucide-react";
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
-import { FolderDialog, type FolderDialogState, MoveFolderDialog } from "../../../entities/folder/ui/folder-dialogs.tsx";
+import { FolderDialog, MoveFolderDialog } from "../../../entities/folder/ui/folder-dialogs.tsx";
+import { FolderTrashConfirm } from "../../../entities/folder/ui/folder-trash-confirm.tsx";
+import type { FolderActions } from "../../../entities/folder/ui/use-folder-actions.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { MediaTrashConfirmState } from "./use-media-trash.ts";
 
@@ -195,13 +197,10 @@ export function MediaDropZone({
 export function MediaDialogs({
 	folders,
 	pending,
-	folderDialog,
-	folderError,
+	folderActions,
 	moveTarget,
 	disabledMoveFolderIds,
 	trashConfirm,
-	onCloseFolderDialog,
-	onSubmitFolder,
 	onCloseMoveDialog,
 	onSelectMoveFolder,
 	onCloseTrashConfirm,
@@ -209,13 +208,10 @@ export function MediaDialogs({
 }: {
 	folders: readonly Folder[];
 	pending: boolean;
-	folderDialog: FolderDialogState | null;
-	folderError: string | null;
+	folderActions: FolderActions;
 	moveTarget: { kind: "folder" | "file"; id: string; folderId: string | null } | null;
 	disabledMoveFolderIds?: ReadonlySet<string>;
 	trashConfirm: MediaTrashConfirmState | null;
-	onCloseFolderDialog: () => void;
-	onSubmitFolder: (name: string) => void;
 	onCloseMoveDialog: () => void;
 	onSelectMoveFolder: (folderId: string | null) => void;
 	onCloseTrashConfirm: () => void;
@@ -225,11 +221,12 @@ export function MediaDialogs({
 	return (
 		<>
 			<FolderDialog
-				state={folderDialog}
+				state={folderActions.dialog}
 				pending={pending}
-				serverError={folderError}
-				onClose={onCloseFolderDialog}
-				onSubmit={onSubmitFolder}
+				serverError={folderActions.error}
+				onClose={folderActions.closeDialog}
+				onSubmit={folderActions.submit}
+				onClearError={folderActions.clearError}
 			/>
 			<MoveFolderDialog
 				open={moveTarget !== null}
@@ -240,18 +237,13 @@ export function MediaDialogs({
 				onClose={onCloseMoveDialog}
 				onSelect={onSelectMoveFolder}
 			/>
-			<ConfirmDialog
+			<FolderTrashConfirm
 				open={trashConfirm !== null}
-				onOpenChange={(open) => {
-					if (!open && !pending) onCloseTrashConfirm();
-				}}
 				title={trashConfirm?.kind === "folder" ? m.list.trashFolderTitle : m.media.deleteUsedTitle}
 				description={
 					trashConfirm?.kind === "folder" ? m.list.trashFolderNote : m.media.deleteUsedNote(trashConfirm?.useCount ?? 1)
 				}
-				confirmLabel={m.list.toTrash}
-				cancelLabel={m.cancel}
-				danger
+				onClose={onCloseTrashConfirm}
 				onConfirm={onConfirmTrash}
 			/>
 		</>

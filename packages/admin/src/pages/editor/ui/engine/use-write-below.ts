@@ -3,7 +3,7 @@ import { TextSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { useEffect } from "react";
 import { bodyEnd } from "./block-edits.ts";
-import { canvasOf } from "./body-host.tsx";
+import { useCanvas } from "./body-host.tsx";
 
 /** 아래에 이어 쓸 글줄이 없는 블록. */
 const NOT_TEXT = new Set(["image", "file", "table", "codeBlock", "horizontalRule", "montiRawBlock"]);
@@ -18,10 +18,10 @@ function spotBelow({ state, view }: Editor, y: number): number | null {
 
 /** 글이 아닌 끝 블록 아래의 빈 곳을 누르면 새 문단을 만들어 이어 쓴다. 본문 칸 바깥의 여백도 빈 곳이다. */
 export function useWriteBelow(editor: Editor | null, readOnly: boolean): void {
+	const canvas = useCanvas(editor);
 	useEffect(() => {
-		if (!editor || readOnly) return;
+		if (!editor || readOnly || !canvas) return;
 		const root = editor.view.dom;
-		const canvas = canvasOf(editor);
 		const onMouseDown = (event: Event) => {
 			if (!(event instanceof MouseEvent) || event.button !== 0) return;
 			// 블록이나 제목을 누른 것이 아니라 본문을 감싼 칸의 빈 곳을 누른 것만 받는다.
@@ -37,5 +37,5 @@ export function useWriteBelow(editor: Editor | null, readOnly: boolean): void {
 		};
 		canvas.addEventListener("mousedown", onMouseDown, true);
 		return () => canvas.removeEventListener("mousedown", onMouseDown, true);
-	}, [editor, readOnly]);
+	}, [editor, readOnly, canvas]);
 }

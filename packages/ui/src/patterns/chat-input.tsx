@@ -1,6 +1,7 @@
 import { ArrowUp } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useState } from "react";
 import { Icon } from "../foundation.ts";
+import { isComposingKey } from "../lib/keyboard.ts";
 
 // shadcn/ui(base-nova) input-group으로 지은 보내기 칸(AI Elements의 Prompt Input). 바깥 묶음 하나가 채운 면과 초점 고리를 맡고,
 // 안의 글 칸과 보내기 버튼은 고리를 따로 그리지 않아 고리가 겹치지 않는다(InputGroup과 같은 방식).
@@ -86,8 +87,8 @@ export function ChatInput({
 
 	const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
 		if (event.key !== "Enter" || event.shiftKey) return;
-		// 조합 중(한글 · 일본어 입력기)의 Enter는 글자를 확정할 뿐이다. Safari는 조합을 끝낸 Enter를 isComposing 없이 keyCode 229로 보낸다.
-		if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+		// 조합 중(한글 · 일본어 입력기)의 Enter는 글자를 확정할 뿐이다.
+		if (isComposingKey(event)) return;
 		event.preventDefault();
 		submit();
 	};

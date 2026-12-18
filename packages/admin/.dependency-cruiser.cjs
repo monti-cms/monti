@@ -2,6 +2,7 @@
 // Internal FSD Lite layers (0 -> 3): shared <- entities <- pages <- app (unidirectional; **/model/** is pure TS).
 
 module.exports = {
+	extends: "../../dependency-cruiser.base.cjs",
 	forbidden: [
 		{
 			name: "only-known-packages",
@@ -18,9 +19,11 @@ module.exports = {
 		},
 		{
 			name: "core-is-types-only",
-			comment: "core is a server package: the admin takes its types only (`import type`), never its runtime.",
+			comment: "core는 서버 패키지다. admin은 그 타입만(`import type`) 가져오고 실행 코드는 가져오지 않는다.",
 			severity: "error",
-			from: {},
+			// Node에서 도는 단위 테스트(`*.test.ts`)는 브라우저 번들에 들어가지 않으므로 뺀다(http의 core 규칙 두 개와 같은 방식).
+			// 브라우저에서 도는 `*.browser.test.ts`는 그대로 묶는다.
+			from: { pathNot: "(?<!\\.browser)\\.test\\.ts$" },
 			to: { path: ["node_modules/@monti-cms/core/", "^(\\.\\./)+core/"], dependencyTypesNot: ["type-only"] },
 		},
 		{
@@ -60,13 +63,24 @@ module.exports = {
 			to: { path: "^src/pages/(?!$1/)[^/]+/" },
 		},
 		{
-			name: "model-is-pure-ts",
+			name: "model-imports-no-view-code",
 			comment:
-				"Any **/model/** segment holds pure domain TS: never import React, DOM libs, router, icons, or @monti-cms/ui.",
+				"model/은 화면 코드(.tsx), ui/ · api/ 조각, app/, 브라우저 저장소 설정(shared/settings/)을 가져오지 않는다.",
 			severity: "error",
 			from: { path: "^src/(entities|pages)/[^/]+/model/" },
 			to: {
-				path: "node_modules/(react|react-dom|@monti-cms/ui|@tanstack/react-router|lucide-react)",
+				path: ["\\.tsx$", "^src/app/", "^src/(shared|entities/[^/]+|pages/[^/]+)/(ui|api)/", "^src/shared/settings/"],
+			},
+		},
+		{
+			name: "model-imports-only-pure-packages",
+			comment:
+				"model/은 순수 TS다. 바깥 패키지는 이 허용 목록(zod, es-hangul, vitest, core 타입)만 쓴다. 새로 쓰려면 이 목록에 이유와 함께 더한다.",
+			severity: "error",
+			from: { path: "^src/(entities|pages)/[^/]+/model/" },
+			to: {
+				dependencyTypes: ["npm", "npm-dev", "npm-peer", "npm-optional", "npm-no-pkg", "npm-unknown", "core"],
+				pathNot: "(^|/)node_modules/(zod|es-hangul|vitest|@monti-cms/core)/",
 			},
 		},
 		{
@@ -87,6 +101,5 @@ module.exports = {
 	options: {
 		tsPreCompilationDeps: true,
 		tsConfig: { fileName: "tsconfig.json" },
-		doNotFollow: { path: "node_modules" },
 	},
 };

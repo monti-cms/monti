@@ -2,6 +2,7 @@ import { ContextMenu, Icon, LocaleBadge } from "@monti-cms/ui";
 import { FileText } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Entry } from "../../../data/types.ts";
+import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import type { FolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { withOccurrenceKeys } from "../../../shared/lib/occurrence-keys.ts";
@@ -15,7 +16,6 @@ import {
 	type EntryMenuActions,
 	EntryMenuItems,
 	EntryMoreMenu,
-	type FolderMenuActions,
 } from "./list-menus.tsx";
 import { ListSheetFolderShelf } from "./list-sheet-folders.tsx";
 

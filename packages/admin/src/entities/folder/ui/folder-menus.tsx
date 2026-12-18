@@ -47,21 +47,13 @@ export function FolderMenuItems({
 }
 
 /** 폴더 행·타일 우측의 `…` 더보기 드롭다운 메뉴(글 목록 · 미디어 공용). */
-export function FolderMoreMenu({
-	folder,
-	actions,
-	size = "sm",
-}: {
-	folder: Folder;
-	actions: FolderMenuActions;
-	size?: "xs" | "sm";
-}) {
+export function FolderMoreMenu({ folder, actions }: { folder: Folder; actions: FolderMenuActions }) {
 	const m = useMessages();
 	return (
 		<Menu
 			align="end"
 			trigger={
-				<Button variant="quiet" size={size} iconOnly aria-label={`${folder.name} ${m.list.more}`}>
+				<Button variant="quiet" size="sm" iconOnly aria-label={`${folder.name} ${m.list.more}`}>
 					<Icon icon={MoreHorizontal} size="sm" />
 				</Button>
 			}

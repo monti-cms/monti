@@ -2,6 +2,7 @@ import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { ArrowUp, ChevronLeft, ChevronRight } from "lucide-react";
 import { type ReactNode, type RefObject, useId, useState } from "react";
 import { Button, DiffRemoved, Icon, MontiEyes, ThinkingIndicator } from "../foundation.ts";
+import { isComposingKey } from "../lib/keyboard.ts";
 import { useOverlayHost } from "../lib/overlay-host.tsx";
 import { fieldGroupFocus, firstClick, focusRing } from "../lib/utils.ts";
 import { ChatItem, ChatThread } from "./chat-thread.tsx";
@@ -72,9 +73,13 @@ export interface SuggestionCardProps {
 	onNext: () => void;
 	onReject: () => void;
 	onAccept: () => void;
+	/** 지금 제안의 id. 이어서 부탁하는 칸은 제안이 바뀌면 빈다: 쓰던 글이 다른 제안으로 넘어가지 않는다. */
+	proposalId: string;
 	/** Monti가 다시 생각하는 중이면 대화 끝에 `생각하는 중`이 서고, 수락이 흐려지고 이어서 부탁할 수 없다. */
 	busy?: boolean;
 	onFollowUp: (text: string) => void;
+	/** 붙잡이 글의 id: 지금 차례를 연 사람의 글(이어 부탁한 말). 답이 흘러드는 동안 이 글이 화면에 머문다(`ChatThread`). */
+	anchorId?: string;
 	/** 이 제안을 두고 나눈 대화(`ChatItem` 안의 `ChatMessage`들). 아직 없으면 비운다. 바뀐 글은 바로 곁에 보이므로 창에는 다시 적지 않는다. */
 	children?: ReactNode;
 }
@@ -95,12 +100,20 @@ export function SuggestionCard({
 	onNext,
 	onReject,
 	onAccept,
+	proposalId,
 	busy = false,
 	onFollowUp,
+	anchorId,
 	children,
 }: SuggestionCardProps) {
 	const host = useOverlayHost();
+	// 쓰던 글은 창을 닫았다 열어도 남게 여기에 두고(창을 닫으면 안의 칸은 사라진다), 제안이 바뀔 때만 비운다.
 	const [draft, setDraft] = useState("");
+	const [draftOf, setDraftOf] = useState(proposalId);
+	if (draftOf !== proposalId) {
+		setDraftOf(proposalId);
+		setDraft("");
+	}
 	const send = () => {
 		if (draft.trim() === "" || busy) return;
 		onFollowUp(draft.trim());
@@ -154,7 +167,7 @@ export function SuggestionCard({
 						{children || busy ? (
 							// 대화는 Monti 창과 같은 자리에 선다: 창 끝에서 16px.
 							<div className="-mx-3 flex max-h-80 min-h-0 flex-col">
-								<ChatThread label="이 제안의 대화">
+								<ChatThread label="이 제안의 대화" anchorId={anchorId}>
 									{children}
 									{busy ? (
 										<ChatItem messageId="suggestion-thinking">
@@ -183,7 +196,7 @@ export function SuggestionCard({
 									onChange={(event) => setDraft(event.target.value)}
 									onKeyDown={(event) => {
 										// 조합 중(한글 입력기)의 Enter는 글자를 확정할 뿐이라 보내지 않는다.
-										if (event.key === "Enter" && (event.nativeEvent.isComposing || event.keyCode === 229)) {
+										if (event.key === "Enter" && isComposingKey(event)) {
 											event.preventDefault();
 										}
 									}}

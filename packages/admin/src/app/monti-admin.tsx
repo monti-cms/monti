@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { AiDockProvider } from "../entities/ai/api/ai-dock.tsx";
 import { conversationOf } from "../fixtures/conversation.ts";
 import { scenarioOf } from "../fixtures/scenarios.ts";
-import { createMemoryClient } from "../shared/api/memory-client.ts";
+import { createMemoryClient, memoryTransport } from "../shared/api/memory-client.ts";
 import { AdminClientProvider, createAdminQueryClient } from "../shared/api/provider.tsx";
 import { I18nProvider } from "../shared/i18n/i18n.tsx";
 import { usePref } from "../shared/settings/prefs.ts";
@@ -55,7 +55,7 @@ export function MontiAdmin() {
 	useScreenMode(screenMode);
 	return (
 		<QueryClientProvider client={demo.queryClient}>
-			<AdminClientProvider client={demo.client}>
+			<AdminClientProvider client={demo.client} transport={memoryTransport}>
 				<I18nProvider language={language}>
 					<TooltipProvider>
 						<AiDockProvider script={demo.script}>

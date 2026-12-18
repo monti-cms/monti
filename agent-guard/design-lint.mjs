@@ -102,6 +102,11 @@ const PORTAL_Z = /(?<![\w-])z-(?:40|50)(?![\w-])/g;
 const BLOCKED_ARBITRARY_PREFIX =
 	/^-?(?:bg|text|border(?:-[trblxyse])?|ring(?:-offset)?|outline|fill|stroke|from|via|to|decoration|accent|caret|divide|placeholder|rounded(?:-[trblse]{1,2})?|z|leading|tracking|font|p[trblxyse]?|m[trblxyse]?|gap(?:-[xy])?|space-[xy])-\[(.+)\]$/;
 
+// 한글 조합 검사(`isComposing || keyCode === 229`)는 `shared/lib/keyboard.ts`의 `isComposingKey` 하나만 둔다.
+// 이 검사는 사본을 잡을 뿐, 조합 검사를 빠뜨린 처리기는 잡지 못한다.
+const COMPOSING_COPY = /keyCode\s*===?\s*229/;
+const COMPOSING_HOME = "packages/admin/src/shared/lib/keyboard.ts";
+
 // 음수 마진(`-ms-2`, `-mx-1.5`, `-mt-1` 등)은 `overflow-hidden` 경계에서 잘림을 일으키므로 차단한다.
 const NEGATIVE_MARGIN = /^-m[trblxyse]?-(?!0(?:\.0+)?$)/;
 
@@ -328,9 +333,22 @@ function hasFileInputType(ts, attributes) {
 	return false;
 }
 
+/** 한글 조합 검사를 손으로 베낀 줄을 찾는다. */
+function checkComposingCopies(relative, text, problems) {
+	if (relative === COMPOSING_HOME) return;
+	const lines = text.split("\n");
+	for (let i = 0; i < lines.length; i++) {
+		if (!COMPOSING_COPY.test(lines[i])) continue;
+		problems.push(
+			`${relative}:${i + 1}: 한글 조합 검사를 베끼지 마세요. \`shared/lib/keyboard.ts\`의 \`isComposingKey\`를 쓰세요.`,
+		);
+	}
+}
+
 function checkTsFile(ts, file, root, problems) {
 	const relative = path.relative(root, file).split(path.sep).join("/");
 	const text = readFileSync(file, "utf8");
+	checkComposingCopies(relative, text, problems);
 	const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
 	const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
 

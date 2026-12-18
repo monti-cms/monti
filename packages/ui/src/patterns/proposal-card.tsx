@@ -65,6 +65,9 @@ export function ProposalCard({
 	// 다른 곳(글 설정 · 본문)에서 답한 것은 체크 기록에서도 지운다. 같은 칸에 새 제안이 오면 다시 체크되어 선다.
 	if ([...unchecked].some((id) => !pending.some((item) => item.id === id)))
 		setUnchecked(new Set(pending.filter((item) => unchecked.has(item.id)).map((item) => item.id)));
+	// 체크박스는 제안이 처음부터 하나일 때만 숨긴다. 한 번 여럿이었으면 하나만 남아도 둔다: 빼 둔 것을 다시 고를 수 있게.
+	const [several, setSeveral] = useState(items.length > 1);
+	if (!several && items.length > 1) setSeveral(true);
 	const checked = pending.filter((item) => !unchecked.has(item.id)).map((item) => item.id);
 	const all = checked.length > 1 && checked.length === pending.length;
 	const answer = (send: (ids: string[]) => void) =>
@@ -103,7 +106,7 @@ export function ProposalCard({
 							<ProposalRow
 								key={item.id}
 								item={item}
-								single={items.length === 1}
+								single={!several}
 								checked={!unchecked.has(item.id)}
 								onCheckedChange={(on) => toggle(item.id, on)}
 								expandLabel={expandLabel}

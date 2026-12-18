@@ -146,7 +146,7 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 - 줄 사이 선이 없다. 짝수 줄은 `row-stripe`, 가리킨 줄은 `row-hover`, 고른 줄(`selected`)과 끌어 놓을 줄(`dropTarget`)은 `row-selected`로 칠하고, 이어서 고른 줄은 모서리를 이어 붙인다. 끄는 중인 줄(`dragging`)은 40%로 흐려지고, `TableBody`가 `aria-busy`면 표 전체가 60%로 흐려진다.
 - 머리는 위에 붙어 서고(`sticky`), 흰 판 바탕에 `line` 밑줄, 높이 36px, `caption` 600 흐린 글자다. 셀은 높이 40px에 좌우 안쪽 여백 12px(첫 셀 앞 · 끝 셀 뒤는 10px)이고, 줄 양 끝 모서리는 `control`이다.
 - 셀 배치는 `align`(`start` · `end`), `compact`(체크 상자나 아이콘만 든 셀), `grow`(남는 폭을 차지하는 제목, 넘치면 말줄임)로 정한다.
-- `layout="fixed"`면 `TableHead`의 `widthPercent`로 폭을 나눈다. `onResize`를 주면 머리 오른쪽에 24px 폭의 열 너비 핸들이 서서 끌거나 ← →(16px씩)로 옆 열과 폭을 나누고, Home이나 두 번 누르기로 기본값으로 돌린다. `reorderable`이면 머리를 끌어 열 순서를 바꾼다. `interactive`는 필터 · 정렬 버튼이 든 머리 셀이다.
+- `layout="fixed"`면 `TableHead`의 `widthPercent`로 폭을 나눈다. `onResize`를 주면 머리 오른쪽에 24px 폭의 열 너비 핸들이 서서 끌거나 ← →(16px씩)로 옆 열과 폭을 나누고, Home이나 두 번 누르기로 기본값으로 돌린다. `interactive`는 필터 · 정렬 버튼이 든 머리 셀이다.
 
 ### Tabs · TabList · Tab · TabPanel
 
@@ -302,12 +302,13 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 켜고 끄는 머리 줄 버튼(`글 설정`, 서식 막대)이다. 꺼지면 투명 바탕에 흐린 글자이고 가리키면 `state-layer`가 덮인다. 켜지면 `selected` 바탕에 본 글자로 서고 `aria-pressed`로 알린다. `size`는 `sm` 28 · `md` 32px이고, `iconOnly`면 정사각형이다. 스토리: `controls.stories.tsx`.
 
-#### CodeBlock · CodeBlockHeader · CodeBlockTitle · CodeBlockActions · CodeBlockCopyButton · CodeBlockContent · CodeBlockLine
+#### CodeBlock · CodeBlockHeader · CodeBlockTitle · CodeBlockLanguage · CodeBlockActions · CodeBlockCopyButton · CodeBlockContent · CodeBlockLine
 
 코드, 도구 출력, 로그, 차이(diff)를 담는다. 손으로 만든 `<pre>` 대신 이것을 쓴다. 스토리: `code-block.stories.tsx`.
 
 - `line` 테두리를 두른 `block` 상자이고 모서리는 `rounded-around-2`, 글자는 `control` 단계(`size="sm"`이면 `caption`)다. 내용 칸이 키보드 초점을 받으면 덩어리 전체에 초점 고리가 선다.
 - `CodeBlockHeader`는 `fill` 띠이고 아랫선으로 코드와 나뉜다.
+- `CodeBlockLanguage`는 머리 줄의 언어 칸(144px)이다. 면 · 테두리 · 초점 고리 없이 글만 보이는 24px 칸이고, `readOnly`면 칸 없이 값을 글자로만 보인다.
 - 코드는 줄바꿈하지 않는다. 넘치면 옆으로 스크롤하고, 오른쪽에 더 있는 동안 끝 48px이 흐려진다(`scroll-fade-end`). 넘치지 않거나 끝까지 밀면 흐려지지 않는다. 줄 번호를 켜면 번호와 `+` · `−`가 왼쪽에 붙어 남는다. `wrap`은 도구 출력과 오류에만 쓴다.
 - 글 본문 안의 코드 블록(읽기 · 편집기)도 같은 상자와 같은 흐림이다(`reading.css` · `editor.css`).
 - `tone="error"`는 실패한 일의 출력이다. 다른 오류와 같은 옅은 빨간 면 + `danger-line` 테두리 + 빨간 글자로 선다.
@@ -449,7 +450,7 @@ Monti 창이다. `FloatingPanel`(`floating`, `md`) 위에 머리 줄, 대화 칸
 대화 칸과 그 안의 줄들이다. 스토리: `chat-thread.stories.tsx`.
 
 - `ChatThread`는 놓인 자리를 다 채우고 제 안에서 스크롤한다(안쪽 여백 12px, 줄 사이 16px). 새 글을 따라 내려가다 사람이 위로 올려 보면 멈추고, 아래에서 멀어지면 가운데 아래에 32px 둥근 `최신 메시지로` 버튼이 뜬다. 직접 자식은 모두 `ChatItem`이다.
-- `ChatItem`은 한 줄을 감싸고 초점 고리가 잘리지 않게 4px 안쪽 여백을 둔다. `scrollAnchor`는 한 차례를 연 사람의 글에 켠다.
+- `ChatItem`은 한 줄을 감싸고 초점 고리가 잘리지 않게 4px 안쪽 여백을 둔다. `ChatThread`의 `anchorId`에 지금 차례를 연 사람의 글 id 하나를 준다. 답이 흘러드는 동안 그 글이 화면에 머문다. `AiChatPanel`과 `SuggestionCard`는 같은 `anchorId`를 대화 칸에 넘긴다.
 - `ChatMessage`의 `from="user"`는 오른쪽에 서는 뒤집힌 판(먹색) 말풍선이다(최대 폭 80%, `rounded-block`, 안쪽 여백 좌우 14 · 위아래 8px). `from="assistant"`는 말풍선 없이 4px만 들인 글이다. 얼굴과 이름은 없다. `before`에는 AI가 한 일(Trace), `after`에는 코드와 승인 상자가 선다.
 - `ChatQueued`는 AI가 일하는 동안 보낸 글이다. 내 말풍선 아래에 `대기 중`과 보내지 않기 `×`가 붙는다.
 - `ChatMarker`는 대화 사이의 알림 줄(흐린 `label`)이다. `variant`는 `default`, `separator`(양옆 가는 선과 가운데 글), `border`(아래 선)다.

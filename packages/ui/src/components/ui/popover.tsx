@@ -41,6 +41,8 @@ export interface PopoverProps {
 	open?: boolean;
 	defaultOpen?: boolean;
 	onOpenChange?: (open: boolean) => void;
+	/** 닫힐 때 여는 버튼에 초점을 돌려준다(기본). `false`면 초점은 부르는 쪽이 옮긴다. */
+	restoreFocus?: boolean;
 }
 
 const POPUP = { sm: "min-w-60 gap-2 rounded-around-3 p-3", md: "w-72 gap-3 rounded-around-4 p-4" };
@@ -53,6 +55,7 @@ export function Popover({
 	align = "start",
 	size = "sm",
 	onOpenChange,
+	restoreFocus = true,
 	...props
 }: PopoverProps) {
 	const host = useOverlayHost();
@@ -67,6 +70,7 @@ export function Popover({
 			<PopoverPrimitive.Portal container={host.container}>
 				<PopoverPrimitive.Positioner {...POPUP_POSITIONER} align={align} sideOffset={6} className="isolate">
 					<PopoverPrimitive.Popup
+						finalFocus={restoreFocus ? undefined : false}
 						data-slot="popover-content"
 						data-monti-surface="popover"
 						className={`${POPUP[size]} data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 flex max-h-[min(24rem,var(--available-height))] origin-(--transform-origin) flex-col overflow-y-auto bg-popover font-sans text-ink text-type-body shadow-float outline-hidden duration-100 ease-out data-closed:animate-out data-open:animate-in motion-reduce:animate-none`}

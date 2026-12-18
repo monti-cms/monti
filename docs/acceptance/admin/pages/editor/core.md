@@ -436,11 +436,12 @@
 <details>
 <summary><strong><code>ADM-EDT-32</code></strong> <code>[unit]</code> 직접 편집하지 않는 블록, 인라인, 마크도 왕복 변환에서 손실 없이 보존한다</summary>
 
-- **전제**: `checklist`, `image`, `table`, `file`, `footnote`, 커스텀 블록(`callout`)과 문단 안의 `hardBreak`·`footnoteRef`, `sup`·`sub` 마크가 담긴 Monti `Doc`이 있다
+- **전제**: `checklist`, `image`, `table`, `file`, `footnote`, 커스텀 블록(`callout`)과 문단 안의 `hardBreak`·`footnoteRef`, `sup`·`sub` 마크, `href` 없이 `entryId`만 가진 `link` 마크가 담긴 Monti `Doc`이 있다
 - **행동**: `docToTiptap`과 `tiptapToDoc`을 차례로 실행한다
 - **결과**:
   - `ADM-EDT-32.1` `checklist`, `image`, `table`, `file`, `footnote`, 커스텀 블록의 `id`·`type`·`attrs`·`content`·`children`이 원형 그대로 보존된다
   - `ADM-EDT-32.2` 문단 안 `hardBreak`·`footnoteRef`의 순서·`id`와 텍스트의 `sup`·`sub` 마크가 그대로 보존된다
+  - `ADM-EDT-32.3` `href`가 없는 `link` 마크의 `entryId`가 그대로 보존된다
 
 </details>
 

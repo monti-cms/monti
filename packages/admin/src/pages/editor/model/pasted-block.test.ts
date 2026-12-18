@@ -51,4 +51,13 @@ describe("붙여넣은 블록 데이터 검사", () => {
 			[],
 		]);
 	});
+
+	it("안쪽 문단에 주소가 없는 링크가 있는 원형 보존 블록은 받고, 같은 링크에 위험한 주소가 있으면 거른다", () => {
+		const withLink = (mark: Record<string, unknown>) =>
+			callout({ children: [{ id: "p-1", type: "paragraph", content: [{ type: "text", text: "글", marks: [mark] }] }] });
+		expect([
+			isPastableBlock(withLink({ type: "link", entryId: "e-1" })),
+			isPastableBlock(withLink({ type: "link", entryId: "e-1", href: "javascript:x" })),
+		]).toEqual([true, false]);
+	});
 });

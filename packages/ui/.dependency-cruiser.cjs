@@ -1,6 +1,7 @@
 // Import rules of `@monti-cms/ui`.
 
 module.exports = {
+	extends: "../../dependency-cruiser.base.cjs",
 	forbidden: [
 		{
 			name: "src-is-pure",
@@ -62,6 +63,5 @@ module.exports = {
 	options: {
 		tsPreCompilationDeps: true,
 		tsConfig: { fileName: "tsconfig.json" },
-		doNotFollow: { path: "node_modules" },
 	},
 };

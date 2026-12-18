@@ -2,9 +2,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { MediaItem } from "../../../data/types.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
-import { useAdminClient } from "../../../shared/api/provider.tsx";
+import { useAdminClient, useUploadTransport } from "../../../shared/api/provider.tsx";
+import type { UploadProgress } from "../../../shared/api/upload-transport.ts";
 import { mediaQueries } from "../api/queries.ts";
-import { type UploadProgress, type UploadTransport, uploadMediaFile } from "../api/upload.ts";
+import { uploadMediaFile } from "../api/upload.ts";
 
 /** 화면 하나가 함께 보는 미디어: 목록 앞쪽 200건에, 이 화면에서 고르거나 올린 파일을 더한 것. */
 interface MediaLibrary {
@@ -49,14 +50,9 @@ function useUploadPreviews() {
 }
 
 /** 글 편집 화면에 미디어 조회와 업로드를 준다. 미디어 필드 · 본문 블록 · 피커가 함께 쓴다. */
-export function MediaLibraryProvider({
-	uploadTransport,
-	children,
-}: {
-	uploadTransport?: UploadTransport;
-	children: ReactNode;
-}) {
+export function MediaLibraryProvider({ children }: { children: ReactNode }) {
 	const client = useAdminClient();
+	const transport = useUploadTransport();
 	const queryClient = useQueryClient();
 	const list = useQuery(mediaQueries.list(client, { limit: 200, offset: 0 }));
 	const [known, setKnown] = useState<ReadonlyMap<string, MediaItem>>(new Map());
@@ -67,13 +63,20 @@ export function MediaLibraryProvider({
 	}, []);
 	const upload = useCallback<MediaLibrary["upload"]>(
 		async (file, options) => {
-			const item = await uploadMediaFile(client, file, { ...options, transport: uploadTransport });
+			const item = await uploadMediaFile(client, file, {
+				...options,
+				transport,
+				// 올리기를 그만둔 뒤에 등록이 끝나도 기억한다.
+				onRegistered: (registered) => {
+					remember([registered]);
+					void queryClient.invalidateQueries({ queryKey: mediaQueries.all });
+				},
+			});
+			// 기다린 경우에만 미리보기를 만든다. 그만둔 뒤에는 놓아줄 곳 없는 `blob:` 주소가 생기지 않는다.
 			addPreview(item.id, file);
-			remember([item]);
-			void queryClient.invalidateQueries({ queryKey: mediaQueries.all });
 			return item;
 		},
-		[addPreview, client, queryClient, remember, uploadTransport],
+		[addPreview, client, queryClient, remember, transport],
 	);
 	const items = useMemo(
 		() => new Map([...(list.data?.items ?? []).map((item) => [item.id, item] as const), ...known]),

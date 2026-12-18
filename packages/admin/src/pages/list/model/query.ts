@@ -91,3 +91,36 @@ export function buildListQuery(state: ListQueryState): EntryListInput {
 	if (where !== undefined) input.where = where;
 	return input;
 }
+
+/** 주소에 담기는 목록의 자리. */
+export interface ListPlace {
+	folder: string | null;
+	q: string | null;
+	page: number;
+	locale: string | null;
+}
+
+function samePlace(a: ListPlace, b: ListPlace): boolean {
+	return a.folder === b.folder && a.q === b.q && a.page === b.page && a.locale === b.locale;
+}
+
+/** 자리 일부를 바꾼 다음 자리. 쪽 말고 다른 것이 바뀌면 1쪽으로 간다. 바뀐 것이 없으면 `null`(이동하지 않는다). */
+export function movePlace(current: ListPlace, patch: Partial<ListPlace>): ListPlace | null {
+	const next = { ...current, ...patch };
+	if (Object.keys(patch).some((key) => key !== "page")) next.page = 1;
+	return samePlace(current, next) ? null : next;
+}
+
+/** 목록의 정렬. `null`이면 기본 정렬(만든 때 내림차순)이다. */
+export interface ListSort {
+	key: string;
+	order: "asc" | "desc";
+}
+
+/** 열 이름을 누를 때의 다음 정렬: 다른 열이면 오름차순, 같은 열이면 오름 → 내림 → 기본. 만든 때는 오름과 내림만 오간다. */
+export function cycleSort(sort: ListSort | null, key: string): ListSort | null {
+	const current = sort ?? { key: "created_at", order: "desc" };
+	if (current.key !== key) return { key, order: "asc" };
+	if (current.order === "desc") return key === "created_at" ? { key, order: "asc" } : null;
+	return key === "created_at" ? null : { key, order: "desc" };
+}

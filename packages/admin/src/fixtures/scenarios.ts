@@ -86,7 +86,7 @@ function defaultFixtures(): Fixtures {
 	for (const [index, file] of files.slice(0, 4).entries()) {
 		file.uses.push({ source_kind: "entry", source_id: posts[index].id, field_path: "cover" });
 	}
-	files[10].uses.push({ source_kind: "entry", source_id: posts[0].id, field_path: "body[0]" });
+	files[10].uses.push({ source_kind: "entry", source_id: posts[0].id, field_path: "body" });
 	const publishedSnapshots: Record<string, PublishedSnapshot> = {};
 	for (const post of posts) {
 		if (post.published_at === null) continue;

@@ -1,8 +1,8 @@
-import { type ComponentProps, type DragEvent, type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
+import { type ComponentProps, type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
 
 // shadcn/ui(base-nova) table. 줄 구분선 없이 줄무늬 · 호버 채움 · 고른 줄 채움(row-* 토큰)으로 줄을 나눈다.
-// `layout="fixed"`와 `TableHead`의 `widthPercent` · `onResize` · `reorderable`로 전체 폭 100%를 유지한 채 인접 열 폭과 열 순서를 조절한다.
+// `layout="fixed"`와 `TableHead`의 `widthPercent` · `onResize`로 전체 폭 100%를 유지한 채 인접 열 폭을 조절한다.
 
 type Locked<T extends keyof React.JSX.IntrinsicElements> = Omit<ComponentProps<T>, "className" | "style">;
 
@@ -111,26 +111,18 @@ const RESIZE_STEP = 16;
 export interface TableHeadProps extends Omit<Locked<"th">, "align" | "width">, CellLayout {
 	/** 필터·정렬 버튼이 들어가는 머리 칸. 음수 마진 없이 본문 셀과 글자 시작선을 맞추고 hover/focus 잘림을 막는다. */
 	interactive?: boolean;
-	/** `layout="fixed"` 표에서 고정 칸을 뺀 나머지 폭 가운데 이 열이 차지할 비율(0–100). */
+	/** `layout="fixed"` 표에서 이 열이 차지할 폭. 표 너비에 대한 %(0–100). */
 	widthPercent?: number;
-	/** TanStack Table `header.getResizeHandler()`처럼 외부 리사이즈 엔진을 바로 연결할 때. */
-	resizeHandler?: (event: unknown) => void;
-	/** 외부 리사이즈 엔진에서 지금 끌고 있는지. */
-	resizing?: boolean;
 	/** 오른쪽 경계선 끌기를 시작할 때 호출된다(시작 비율 스냅샷용). */
 	onResizeStart?: () => void;
 	/** 오른쪽 경계선을 끌어 인접 열과 폭을 나눠 가질 때 호출된다(`deltaPx`, `startWidth`, `nextStartWidth`). */
 	onResize?: (deltaPx: number, startWidth: number, nextStartWidth: number) => void;
+	/** 포인터를 떼거나 키보드로 한 번 조절을 마쳤을 때 호출된다(저장 시점). */
+	onResizeEnd?: () => void;
 	/** 경계선을 두 번 누르거나 Home 키를 눌렀을 때 기본 비율로 돌린다. */
 	onResetWidth?: () => void;
 	/** 너비 조절 손잡이의 접근성 이름. */
 	resizeLabel?: string;
-	/** 머리를 끌어 열 순서를 바꿀 수 있는지. */
-	reorderable?: boolean;
-	/** 지금 끌고 있는 열인지. */
-	dragging?: boolean;
-	/** 끌고 온 열을 놓을 자리(앞/뒤 경계선 강조). */
-	dropSide?: "start" | "end";
 }
 
 export function TableHead({
@@ -139,22 +131,16 @@ export function TableHead({
 	grow,
 	interactive,
 	widthPercent,
-	resizeHandler,
-	resizing: externalResizing,
 	onResizeStart,
 	onResize,
+	onResizeEnd,
 	onResetWidth,
 	resizeLabel = "열 너비 조절",
-	reorderable,
-	dragging,
-	dropSide,
-	onDragStart,
 	children,
 	...props
 }: TableHeadProps) {
 	const headRef = useRef<HTMLTableCellElement>(null);
-	const [internalResizing, setInternalResizing] = useState(false);
-	const resizing = externalResizing ?? internalResizing;
+	const [resizing, setResizing] = useState(false);
 
 	const measurePair = () => {
 		const startWidth = headRef.current?.getBoundingClientRect().width ?? 120;
@@ -169,7 +155,7 @@ export function TableHead({
 		const startX = event.clientX;
 		const { startWidth, nextStartWidth } = measurePair();
 		onResizeStart?.();
-		setInternalResizing(true);
+		setResizing(true);
 		const prevCursor = document.body.style.cursor;
 		const prevUserSelect = document.body.style.userSelect;
 		document.body.style.cursor = "col-resize";
@@ -178,12 +164,13 @@ export function TableHead({
 			onResize(moveEvent.clientX - startX, startWidth, nextStartWidth);
 		};
 		const onUp = () => {
-			setInternalResizing(false);
+			setResizing(false);
 			document.body.style.cursor = prevCursor;
 			document.body.style.userSelect = prevUserSelect;
 			window.removeEventListener("pointermove", onMove);
 			window.removeEventListener("pointerup", onUp);
 			window.removeEventListener("pointercancel", onUp);
+			onResizeEnd?.();
 		};
 		window.addEventListener("pointermove", onMove);
 		window.addEventListener("pointerup", onUp);
@@ -197,18 +184,11 @@ export function TableHead({
 			const { startWidth, nextStartWidth } = measurePair();
 			onResizeStart?.();
 			onResize(event.key === "ArrowRight" ? RESIZE_STEP : -RESIZE_STEP, startWidth, nextStartWidth);
+			onResizeEnd?.();
 		} else if (event.key === "Home" && onResetWidth) {
 			event.preventDefault();
 			onResetWidth();
 		}
-	};
-
-	const handleDragStart = (event: DragEvent<HTMLTableCellElement>) => {
-		if (resizing || (event.target instanceof HTMLElement && event.target.closest("[data-slot=table-resize-handle]"))) {
-			event.preventDefault();
-			return;
-		}
-		onDragStart?.(event);
 	};
 
 	const widthStyle = widthPercent === undefined ? undefined : { width: `${widthPercent}%` };
@@ -217,19 +197,11 @@ export function TableHead({
 		<th
 			ref={headRef}
 			data-slot="table-head"
-			data-dragging={dragging || undefined}
-			data-drop={dropSide}
-			draggable={reorderable || undefined}
 			style={widthStyle}
-			onDragStart={handleDragStart}
 			className={cn(
 				cell({ align, compact, grow }),
 				interactive && "px-1 first:ps-1 last:pe-1",
 				"relative h-9 font-semibold text-ink-soft text-type-caption",
-				reorderable && "cursor-grab select-none active:cursor-grabbing",
-				dragging && "opacity-50",
-				"data-[drop=start]:before:pointer-events-none data-[drop=start]:before:absolute data-[drop=start]:before:inset-y-1.5 data-[drop=start]:before:start-0 data-[drop=start]:before:w-0.5 data-[drop=start]:before:rounded-full data-[drop=start]:before:bg-primary",
-				"data-[drop=end]:after:pointer-events-none data-[drop=end]:after:absolute data-[drop=end]:after:inset-y-1.5 data-[drop=end]:after:end-0 data-[drop=end]:after:w-0.5 data-[drop=end]:after:rounded-full data-[drop=end]:after:bg-primary",
 			)}
 			{...props}
 		>
@@ -240,7 +212,7 @@ export function TableHead({
 			) : (
 				<span className="block truncate">{children}</span>
 			)}
-			{onResize || resizeHandler ? (
+			{onResize ? (
 				<button
 					type="button"
 					data-slot="table-resize-handle"
@@ -248,9 +220,7 @@ export function TableHead({
 					aria-label={resizeLabel}
 					aria-roledescription="열 너비 조절 손잡이"
 					draggable={false}
-					onPointerDown={resizeHandler ? undefined : startResize}
-					onMouseDown={resizeHandler ? (event) => resizeHandler(event) : undefined}
-					onTouchStart={resizeHandler ? (event) => resizeHandler(event) : undefined}
+					onPointerDown={startResize}
 					onKeyDown={resizeByKey}
 					onDoubleClick={(event) => {
 						event.stopPropagation();

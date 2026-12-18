@@ -28,41 +28,44 @@ function newUpload(file: File): BodyUpload {
 	return { id: crypto.randomUUID(), file, dom, preview, percent: 0, failed: false, stop: new AbortController() };
 }
 
-/** 편집기가 사라지면 남은 올리기를 그만두고 미리보기를 놓아준다. */
-function useCleanup(uploads: readonly BodyUpload[]) {
+/**
+ * 올리는 중이거나 차례를 기다리는 파일을 알리는 곳. 목록을 바꾸는 바로 그 자리에서 부른다.
+ * 실패한 것은 끝난 것으로 본다. 같은 id로 두 번 끝나도(실패한 뒤 뺌) 된다.
+ */
+export interface UploadTracker {
+	started: (id: string) => void;
+	ended: (id: string) => void;
+}
+
+/** 편집기가 사라지면 남은 올리기를 그만두고 끝난 것으로 알린 뒤 미리보기를 놓아준다. */
+function useCleanup(uploads: readonly BodyUpload[], tracker: { current: UploadTracker | undefined }) {
 	const live = useRef(uploads);
 	live.current = uploads;
 	const previews = useRef<string[]>([]);
 	useEffect(
 		() => () => {
-			for (const { stop } of live.current) stop.abort();
+			for (const { id, stop } of live.current) {
+				stop.abort();
+				tracker.current?.ended(id);
+			}
 			for (const url of previews.current) URL.revokeObjectURL(url);
 		},
-		[],
+		[tracker],
 	);
 	return previews;
 }
 
-/** 올리는 중이거나 차례를 기다리는 파일이 있는지를 알린다. 실패한 것은 끝난 것으로 본다. */
-function usePendingReport(uploads: readonly BodyUpload[], onChange: ((pending: boolean) => void) | undefined) {
-	const pending = uploads.some((upload) => !upload.failed);
-	useEffect(() => {
-		if (!pending || !onChange) return;
-		onChange(true);
-		return () => onChange(false);
-	}, [pending, onChange]);
-}
-
 /**
  * 붙여넣거나 끌어 놓은 파일을 맨 위 폴더로 올리고, 다 올라가면 그 자리에 이미지 · 파일 블록을 넣는다. 놓은 차례대로 하나씩 올린다.
- * `onPendingChange`는 나가거나 발행해도 되는지 화면이 알 수 있게 한다.
+ * `uploadTracker`는 나가거나 발행해도 되는지 화면이 알 수 있게 한다.
  */
-export function useBodyUploads(onPendingChange?: (pending: boolean) => void) {
+export function useBodyUploads(uploadTracker?: UploadTracker) {
 	const { upload: send } = useMediaLibrary();
 	const [uploads, setUploads] = useState<readonly BodyUpload[]>([]);
 	const queue = useRef(Promise.resolve());
-	const previews = useCleanup(uploads);
-	usePendingReport(uploads, onPendingChange);
+	const tracker = useRef(uploadTracker);
+	tracker.current = uploadTracker;
+	const previews = useCleanup(uploads, tracker);
 	const patch = useCallback((id: string, change: Partial<BodyUpload>) => {
 		setUploads((was) => was.map((each) => (each.id === id ? { ...each, ...change } : each)));
 	}, []);
@@ -80,8 +83,11 @@ export function useBodyUploads(onPendingChange?: (pending: boolean) => void) {
 				if (node) insertBlockAt(tr, pos, node);
 				view.dispatch(tr);
 				setUploads((was) => was.filter((each) => each.id !== id));
+				tracker.current?.ended(id);
 			} catch {
-				if (!signal.aborted) patch(id, { failed: true });
+				if (signal.aborted) return;
+				patch(id, { failed: true });
+				tracker.current?.ended(id);
 			}
 		},
 		[patch, send],
@@ -99,6 +105,7 @@ export function useBodyUploads(onPendingChange?: (pending: boolean) => void) {
 				if (upload.preview) previews.current.push(upload.preview);
 				view.dispatch(markUpload(view.state.tr, { add: { id: upload.id, pos, dom: upload.dom } }));
 				setUploads((was) => [...was, upload]);
+				tracker.current?.started(upload.id);
 				enqueue(view, upload);
 			}
 		},
@@ -108,6 +115,7 @@ export function useBodyUploads(onPendingChange?: (pending: boolean) => void) {
 		(view: EditorView, upload: BodyUpload) => {
 			const again = { failed: false, percent: 0, stop: new AbortController() };
 			patch(upload.id, again);
+			tracker.current?.started(upload.id);
 			enqueue(view, { ...upload, ...again });
 		},
 		[enqueue, patch],
@@ -117,6 +125,7 @@ export function useBodyUploads(onPendingChange?: (pending: boolean) => void) {
 		stop.abort();
 		view.dispatch(markUpload(view.state.tr, { remove: id }));
 		setUploads((was) => was.filter((each) => each.id !== id));
+		tracker.current?.ended(id);
 		view.focus();
 	}, []);
 	return { uploads, start, retry, dismiss };

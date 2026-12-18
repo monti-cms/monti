@@ -6,10 +6,10 @@ import { isInline } from "./table-adapter.ts";
 
 // 붙여넣은 HTML에 담긴 블록 데이터를 거른다. 저장이 거절하는 값이 본문에 들어오면 그 뒤로 글 전체를 저장할 수 없다.
 
-/** core가 모든 블록에서 검사하는 속성(`validateDoc`의 예약 속성)과 같은 규칙. */
+/** core가 모든 블록에서 검사하는 속성(`validateDoc`의 예약 속성)의 사본. 기준은 core이고 `core-rules.test.ts`가 지킨다. */
 const RESERVED_ATTRS: Record<string, z.ZodType> = { mediaId: z.uuid(), mediaIds: z.array(z.uuid()) };
 
-/** 블록을 중첩할 수 있는 깊이(core `MAX_DEPTH`). */
+/** 블록을 중첩할 수 있는 깊이(core `MAX_DEPTH`의 사본, `core-rules.test.ts`가 지킨다). */
 const MAX_DEPTH = 32;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -24,9 +24,13 @@ export function pastedBlockAttrs(raw: unknown): Record<string, unknown> | null {
 	return entries.length > 0 ? Object.fromEntries(entries) : null;
 }
 
-/** 링크 주소는 다듬지 않고 적힌 그대로 저장되므로 그대로 검사한다. */
-const isSavableMark = (mark: unknown): boolean =>
-	safeRawMark(mark) !== null && ((mark as RawMark).type !== "link" || isSafeUrl(String((mark as RawMark).href)));
+/** 링크 주소는 다듬지 않고 적힌 그대로 저장되므로 그대로 검사한다. 주소가 없는 링크는 거르지 않는다. */
+const isSavableMark = (mark: unknown): boolean => {
+	const saved = safeRawMark(mark);
+	return (
+		saved !== null && (saved.type !== "link" || saved.href === undefined || isSafeUrl(String((mark as RawMark).href)))
+	);
+};
 
 function isSavableInline(node: unknown): boolean {
 	if (!isInline(node)) return false;

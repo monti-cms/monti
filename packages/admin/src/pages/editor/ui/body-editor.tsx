@@ -16,8 +16,8 @@ import { pasteRules } from "./engine/paste-rules.ts";
 import { buildSlashItems } from "./engine/slash-items.ts";
 import { TableTools } from "./engine/table-tools.tsx";
 import { UploadCard } from "./engine/upload-card.tsx";
-import { useBodyUploads } from "./engine/use-body-uploads.ts";
-import { useOutsidePress } from "./engine/use-dismiss.ts";
+import { type UploadTracker, useBodyUploads } from "./engine/use-body-uploads.ts";
+import { escapeFromBody, useOutsidePress } from "./engine/use-dismiss.ts";
 import { useFloatingTools } from "./engine/use-floating-tools.ts";
 import { useSlashMenu } from "./engine/use-slash-menu.ts";
 import { useWriteBelow } from "./engine/use-write-below.ts";
@@ -43,8 +43,8 @@ export interface BodyEditorProps {
 	handleRef?: RefObject<BodyEditorHandle | null>;
 	onChange?: (next: Doc) => void;
 	onHistoryChange?: (next: BodyHistory) => void;
-	/** 본문에 올리는 중인 파일이 생기거나 없어질 때. 편집기가 사라지면 남은 올리기도 그만둔다. */
-	onPendingUploadsChange?: (pending: boolean) => void;
+	/** 본문에 올리는 파일이 생기고 끝날 때마다 알린다. 편집기가 사라지면 남은 올리기도 그만둔다. */
+	uploadTracker?: UploadTracker;
 }
 
 /** 커서가 스크롤 칸 아래 끝에서 이만큼(px) 안쪽에 남게 스크롤한다. 쓰고 있는 줄이 흐려진 끝(32px)에 가리지 않는다. */
@@ -77,7 +77,7 @@ export function BodyEditor({
 	handleRef,
 	onChange,
 	onHistoryChange,
-	onPendingUploadsChange,
+	uploadTracker,
 }: BodyEditorProps) {
 	const m = useMessages();
 	const pick = usePickMedia();
@@ -85,7 +85,7 @@ export function BodyEditor({
 		readOnly,
 		pickMedia: ({ kind, ...request }) => pick({ imageOnly: kind === "image", ...request }),
 	};
-	const { uploads, start, retry, dismiss } = useBodyUploads(onPendingUploadsChange);
+	const { uploads, start, retry, dismiss } = useBodyUploads(uploadTracker);
 	const slashItems = useMemo(() => buildSlashItems(m.editor.slash.items), [m.editor.slash.items]);
 	const slash = useSlashMenu(slashItems, host);
 
@@ -98,13 +98,12 @@ export function BodyEditor({
 		extensions,
 		content: content.current,
 		editable: !readOnly,
-		enableContentCheck: true,
 		editorProps: {
 			...pasting,
 			scrollThreshold: CARET_ROOM,
 			scrollMargin: { top: 5, right: 5, bottom: CARET_ROOM.bottom, left: 5 },
 			attributes: readOnly ? {} : { role: "textbox", "aria-multiline": "true", "aria-label": m.editor.body },
-			handleKeyDown: (_view, event) => slash.handleKeyDown(editor, event),
+			handleKeyDown: (_view, event) => slash.handleKeyDown(editor, event) || escapeFromBody(editor, event),
 		},
 		onUpdate: ({ editor: instance, transaction }) => {
 			if (transaction.docChanged) onChange?.(tiptapToDoc(instance.getJSON() as TiptapDoc));
