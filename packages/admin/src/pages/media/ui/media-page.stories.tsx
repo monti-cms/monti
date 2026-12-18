@@ -1394,3 +1394,89 @@ export const RegressionFolderMoveConflictReason: Story = {
 		await waitFor(() => expect(canvas.queryByText("같은 이름의 폴더가 이미 있어요.")).not.toBeNull());
 	},
 };
+
+export const RegressionRestoredFileOpensOnFirstClick: Story = {
+	name: "회귀: 상세를 연 파일을 휴지통으로 보내고 되돌리면, 첫 클릭에 상세가 열린다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({
+			media: [makeMedia("m-hero", "hero.png"), makeMedia("m-other", "other.png", { hoursAgo: 2 })],
+		}));
+		return <MediaStoryHarness client={client} initialFile="m-hero" />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const panel = () => canvasElement.querySelector<HTMLElement>('[data-slot="floating-panel"]');
+		await canvas.findByRole("heading", { name: "hero.png" });
+		await userEvent.click(within(panel() as HTMLElement).getByRole("button", { name: "더보기" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "휴지통으로" }));
+		await waitFor(() => expect(panel()).toBeNull());
+		await userEvent.click(await canvas.findByRole("button", { name: "되돌리기" }));
+		await canvas.findByText("되돌렸어요");
+
+		await userEvent.click(await canvas.findByRole("link", { name: "hero.png" }));
+		await waitFor(() => expect(canvas.queryByRole("heading", { name: "hero.png" })).not.toBeNull());
+	},
+};
+
+const missingFolderRedirectSpy = fn();
+function RefetchFolderHarness({ client }: { client: MemoryClient }) {
+	const [search, setSearch] = useState<MediaSearchState>({});
+	const [qc] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 0 } } }));
+	return (
+		<I18nProvider language="ko">
+			<QueryClientProvider client={qc}>
+				<AdminClientProvider client={client}>
+					<div className="flex h-screen flex-col">
+						<button type="button" onClick={() => setSearch({ folder: "f-new" })}>
+							새 폴더 주소로 열기
+						</button>
+						<MediaPage
+							key={search.folder ?? "root"}
+							folder={search.folder}
+							file={search.file}
+							onSearchChange={(next) => {
+								if (next.folder === undefined) missingFolderRedirectSpy(next);
+								setSearch(next);
+							}}
+						/>
+					</div>
+				</AdminClientProvider>
+			</QueryClientProvider>
+		</I18nProvider>
+	);
+}
+
+export const RegressionNoMissingFolderWhileRefetching: Story = {
+	name: "회귀: 캐시된 폴더 목록에 없는 폴더 주소로 열어도, 다시 읽은 목록에 그 폴더가 있으면 최상위로 옮기지 않는다",
+	render: () => {
+		resetMediaPrefs();
+		missingFolderRedirectSpy.mockReset();
+		const client = createStoryClient(() => ({
+			media: [makeMedia("m-root", "root.png"), makeMedia("m-inside", "inside.png", { folderId: "f-new" })],
+		}));
+		const origList = client.folders.list;
+		let calls = 0;
+		client.folders.list = async (input) => {
+			calls += 1;
+			if (calls > 1) {
+				// 다른 탭이 그사이 만든 폴더: 두 번째 읽기부터 보이고, 늦게 온다.
+				client.updateSnapshot((prev) =>
+					prev.folders.some((item) => item.id === "f-new")
+						? prev
+						: { ...prev, folders: [...prev.folders, makeMediaFolder("f-new", "새 폴더")] },
+				);
+				await new Promise((resolve) => setTimeout(resolve, 300));
+			}
+			return origList(input);
+		};
+		return <RefetchFolderHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("link", { name: "root.png" });
+		await userEvent.click(canvas.getByRole("button", { name: "새 폴더 주소로 열기" }));
+		await waitFor(() => expect(canvas.queryByRole("link", { name: "inside.png" })).not.toBeNull());
+		expect(missingFolderRedirectSpy).not.toHaveBeenCalled();
+	},
+};

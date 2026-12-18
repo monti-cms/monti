@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MediaDetail, MediaListInput } from "../../../data/types.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
+import { folderPlace, listingView } from "../../../entities/folder/model/listing.ts";
 import { childFolders } from "../../../entities/folder/model/shelf.ts";
 import { folderPath } from "../../../entities/folder/model/tree.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
@@ -67,19 +68,28 @@ export function useMediaData({ folder, file, onSearchChange, onResetSelection }:
 			return sameScope ? prev : undefined;
 		},
 	});
+	const items = mediaQuery.data?.items ?? [];
+	// 목록에 이미 있는 파일은 `media.get` 도착 전에도 그 기본 정보로 패널을 바로 채운다(쓰는 곳은 도착 뒤에).
+	const listedDetail = useMemo<MediaDetail | undefined>(() => {
+		const listed = items.find((item) => item.id === file);
+		return listed ? { ...listed, uses: [] } : undefined;
+	}, [file, items]);
 	const detailQuery = useQuery({
 		...mediaQueries.detail(client, file ?? ""),
 		enabled: Boolean(file),
 		retry: false,
+		placeholderData: () => listedDetail,
 	});
 
-	// 존재하지 않는 폴더 주소 진입 시 루트로 복구(ADM-MED-21, 뒤로가기 루프 방지를 위해 replace 사용)
+	// 존재하지 않는 폴더 주소 진입 시 루트로 복구(ADM-MED-21, 뒤로가기 루프 방지를 위해 replace 사용). 다시 읽는 중에는 판단하지 않는다.
+	const place = folderPlace(
+		currentFolderId,
+		foldersQuery.isSuccess ? foldersQuery.data : undefined,
+		foldersQuery.isFetching,
+	);
 	useEffect(() => {
-		if (!folder || !foldersQuery.isSuccess) return;
-		if (!folders.some((item) => item.id === folder)) {
-			onSearchChange({ folder: undefined, file }, { replace: true });
-		}
-	}, [file, folder, folders, foldersQuery.isSuccess, onSearchChange]);
+		if (place === "missing") onSearchChange({ folder: undefined, file }, { replace: true });
+	}, [file, place, onSearchChange]);
 
 	const isDetailNotFound =
 		detailQuery.isError && detailQuery.error instanceof AdminClientError && detailQuery.error.code === "NOT_FOUND";
@@ -107,19 +117,12 @@ export function useMediaData({ folder, file, onSearchChange, onResetSelection }:
 		onResetSelection();
 	}, [onResetSelection, selectionScopeKey]);
 
-	const items = mediaQuery.data?.items ?? [];
 	const total = mediaQuery.data?.total ?? 0;
 	const paging = clampMediaPage(total, page, viewPrefs.pageSize);
 	const isTransitioning = mediaQuery.isPlaceholderData;
 
-	// 현재 열린 파일의 상세 데이터: `media.get` 도착 전에도 목록 캐시의 기본 정보로 즉시 표시해 패널 언마운트·깜빡임을 없앤다.
-	const activeDetailLoaded = Boolean(file && detailQuery.data && detailQuery.data.id === file);
-	const activeDetail = useMemo<MediaDetail | undefined>(() => {
-		if (!file) return undefined;
-		if (detailQuery.data && detailQuery.data.id === file) return detailQuery.data;
-		const cached = items.find((item) => item.id === file);
-		return cached ? { ...cached, uses: [] } : undefined;
-	}, [detailQuery.data, file, items]);
+	// 상세를 못 읽었을 때도 패널 제목은 목록의 파일 이름으로 남긴다.
+	const activeDetail = detailQuery.data ?? (detailQuery.isError ? listedDetail : undefined);
 
 	// 마지막 페이지의 파일을 모두 옮기거나 지웠을 때 실제 페이지 상태도 유효 쪽으로 보정한다.
 	useEffect(() => {
@@ -134,29 +137,17 @@ export function useMediaData({ folder, file, onSearchChange, onResetSelection }:
 	const hasFilters = searchQuery.trim().length > 0 || kind !== "all";
 	const showFolderShelf = paging.page === 1 && !hasFilters;
 	const visibleFolders = showFolderShelf ? directFolders : [];
-	const isError = mediaQuery.isError || foldersQuery.isError;
-	const isInitialLoading =
-		!isError && ((mediaQuery.isPending && !mediaQuery.data) || (foldersQuery.isPending && !foldersQuery.data));
-	const isCompletelyEmpty =
-		!isInitialLoading &&
-		!isError &&
-		foldersQuery.isSuccess &&
-		mediaQuery.isSuccess &&
-		!hasFilters &&
-		items.length === 0 &&
-		visibleFolders.length === 0 &&
-		!folder;
-	const isNoMatch = !isInitialLoading && !isError && hasFilters && items.length === 0;
-	// 하위 폴더 안에 파일도 폴더도 없다: 상위 폴더로는 남기고 빈 안내만. 없는 폴더를 바로잡는 동안은 판단하지 않는다.
-	const isEmptyFolder =
-		!isInitialLoading &&
-		!isError &&
-		mediaQuery.isSuccess &&
-		!isTransitioning &&
-		!hasFilters &&
-		items.length === 0 &&
-		directFolders.length === 0 &&
-		folders.some((item) => item.id === folder);
+	const view = listingView({
+		loading: mediaQuery.isPending || foldersQuery.isPending,
+		failed: mediaQuery.isError || foldersQuery.isError,
+		correcting: place === "missing",
+		transitioning: isTransitioning,
+		filtering: hasFilters,
+		inFolder: currentFolderId !== null,
+		itemCount: items.length,
+		total,
+		childFolderCount: directFolders.length,
+	});
 	const refetchAll = () => {
 		if (mediaQuery.isError || !foldersQuery.isError) void mediaQuery.refetch();
 		if (foldersQuery.isError) void foldersQuery.refetch();
@@ -202,29 +193,21 @@ export function useMediaData({ folder, file, onSearchChange, onResetSelection }:
 		order,
 		selectSort,
 		clearFilters,
-		page,
 		setPage,
 		currentFolderId,
 		folders,
-		mediaQuery,
 		detailQuery,
 		items,
 		total,
 		paging,
 		isTransitioning,
 		activeDetail,
-		activeDetailLoaded,
 		breadcrumbs,
 		parentFolderId,
-		hasFilters,
 		showFolderShelf,
 		visibleFolders,
 		isDetailNotFound,
-		isError,
+		view,
 		refetchAll,
-		isInitialLoading,
-		isCompletelyEmpty,
-		isEmptyFolder,
-		isNoMatch,
 	};
 }

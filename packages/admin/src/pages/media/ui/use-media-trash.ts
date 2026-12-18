@@ -1,5 +1,7 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
+import { mediaQueries } from "../../../entities/media/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { Notice } from "../../../shared/lib/use-notice.ts";
@@ -37,6 +39,7 @@ export function useMediaTrash({
 	onExitTrashedFolder,
 }: UseMediaTrashInput) {
 	const client = useAdminClient();
+	const queryClient = useQueryClient();
 	const m = useMessages();
 	const [trashConfirm, setTrashConfirm] = useState<MediaTrashConfirmState | null>(null);
 
@@ -67,6 +70,8 @@ export function useMediaTrash({
 					closeDetailRef.current();
 				}
 				if (kind === "files") onSetSelectedIds(failedIds);
+				// 휴지통의 파일은 상세 캐시를 남기지 않는다: 되돌린 뒤 첫 클릭에 옛 오류가 아니라 상세가 열린다.
+				for (const id of movedIds) queryClient.removeQueries({ queryKey: mediaQueries.detail(client, id).queryKey });
 				await invalidateAll();
 				const message =
 					failedIds.length > 0
@@ -79,7 +84,7 @@ export function useMediaTrash({
 				showToast(errorMessage(m, firstError));
 			}
 		},
-		[client, invalidateAll, m, onSetSelectedIds, showToast],
+		[client, invalidateAll, m, onSetSelectedIds, queryClient, showToast],
 	);
 
 	const requestTrashFile = useCallback(

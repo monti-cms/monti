@@ -21,14 +21,7 @@ import { ListDndProvider } from "./list-dnd.tsx";
 import { ListHeader } from "./list-header.tsx";
 import { ListPageDialogs } from "./list-page-dialogs.tsx";
 import { ListSheetGrid } from "./list-sheet-grid.tsx";
-import {
-	ListEmptyCanvas,
-	ListEmptyCollection,
-	ListEmptyFolder,
-	ListLoadError,
-	ListLoading,
-	ListNoMatch,
-} from "./list-states.tsx";
+import { ListEmptyCanvas, ListEmptyCollection, ListLoadError, ListLoading, listEmptyNotice } from "./list-states.tsx";
 import { ListTable } from "./list-table.tsx";
 import { ListToast } from "./list-toast.tsx";
 import { type UseListActionsInput, useListActions } from "./use-list-actions.ts";
@@ -125,11 +118,8 @@ function ListPageBody({
 		limit: state.view === "sheet" ? FOLDER_LIMIT.shelf : FOLDER_LIMIT.table,
 		keepId: actions.folders.keepId,
 	});
-	const emptyState = data.isNoMatch ? (
-		<ListNoMatch onClear={state.clearAllFilters} />
-	) : data.isEmptyFolder ? (
-		<ListEmptyFolder />
-	) : undefined;
+	const ready = data.view !== "loading" && data.view !== "error";
+	const emptyState = listEmptyNotice(data.view, state.clearAllFilters);
 	const activeFilterChips = buildActiveFilterChips({
 		columns: data.orderedColumns,
 		statusFilter: state.statusFilter,
@@ -186,7 +176,7 @@ function ListPageBody({
 			statusBar={
 				<StatusBar
 					start={
-						!data.isLoading && !data.isError ? (
+						ready ? (
 							<ListPager
 								page={data.pagination.page}
 								totalPages={data.pagination.totalPages}
@@ -224,18 +214,18 @@ function ListPageBody({
 			}
 			sidePanel={sidePanel}
 		>
-			{!data.isLoading && !data.isError ? (
+			{ready ? (
 				<DataTableActiveFilters
 					chips={activeFilterChips}
 					clearAllLabel={m.list.filterClear}
 					onClearAll={state.clearAllFilters}
 				/>
 			) : null}
-			{data.isLoading ? (
+			{data.view === "loading" ? (
 				<ListLoading />
-			) : data.isError ? (
+			) : data.view === "error" ? (
 				<ListLoadError onRetry={() => data.refetchEntries()} />
-			) : data.isEmptyCollection ? (
+			) : data.view === "empty" ? (
 				<ListEmptyCanvas canvasActions={canvasActions}>
 					<ListEmptyCollection
 						collectionLabel={data.collectionLabel}

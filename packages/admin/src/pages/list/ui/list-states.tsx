@@ -1,6 +1,7 @@
 import { Banner, Button, ContextMenu, EmptyState, Icon, Menu, MenuItem, MontiMotion } from "@monti-cms/ui";
 import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
+import type { ListingView } from "../../../entities/folder/model/listing.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { CanvasContextItems, type CanvasMenuActions } from "./list-menus.tsx";
 
@@ -99,7 +100,7 @@ export function ListEmptyCollection({
 }
 
 /** 검색·필터에 맞는 항목이 없을 때. */
-export function ListNoMatch({ onClear }: { onClear: () => void }) {
+function ListNoMatch({ onClear }: { onClear: () => void }) {
 	const m = useMessages();
 	return (
 		<EmptyState
@@ -116,7 +117,13 @@ export function ListNoMatch({ onClear }: { onClear: () => void }) {
 }
 
 /** 하위 폴더 안에 글도 폴더도 없을 때. 표 틀과 상위 폴더로는 그대로 두고 제목만 보인다. */
-export function ListEmptyFolder() {
+function ListEmptyFolder() {
 	const m = useMessages();
 	return <EmptyState title={m.list.empty.title} />;
+}
+
+/** 표 틀은 남긴 채 아래에 보일 빈 안내(결과 없음 · 빈 하위 폴더). 그 밖의 화면이면 없다. */
+export function listEmptyNotice(view: ListingView, onClear: () => void): ReactNode {
+	if (view === "noMatch") return <ListNoMatch onClear={onClear} />;
+	return view === "emptyFolder" ? <ListEmptyFolder /> : undefined;
 }

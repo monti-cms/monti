@@ -157,18 +157,20 @@ export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchC
 		limit: data.viewPrefs.view === "list" ? FOLDER_LIMIT.table : FOLDER_LIMIT.shelf,
 		keepId: actions.folders.keepId,
 	});
-	const emptyState = data.isNoMatch ? (
-		<MediaNoMatchState onClear={data.clearFilters} />
-	) : data.isEmptyFolder ? (
-		<MediaEmptyFolderState />
-	) : undefined;
+	const ready = data.view !== "loading" && data.view !== "error";
+	const emptyState =
+		data.view === "noMatch" ? (
+			<MediaNoMatchState onClear={data.clearFilters} />
+		) : data.view === "emptyFolder" ? (
+			<MediaEmptyFolderState />
+		) : undefined;
 
 	// 패널 마운트는 URL 선택(`file`)에 묶어 파일 전환 시 언마운트·깜빡임을 없앤다.
 	const sidePanel =
 		file && !data.isDetailNotFound ? (
 			<MediaDetailPanel
 				detail={data.activeDetail}
-				usesLoading={!data.activeDetailLoaded}
+				usesLoading={data.detailQuery.isPlaceholderData}
 				detailError={data.detailQuery.isError && !data.isDetailNotFound}
 				onRetryDetail={() => void data.detailQuery.refetch()}
 				pending={actions.pending}
@@ -192,7 +194,7 @@ export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchC
 							currentFolderId={data.currentFolderId}
 							breadcrumbs={data.breadcrumbs}
 							searchQuery={data.searchQuery}
-							count={data.isInitialLoading || data.isError ? undefined : data.total}
+							count={ready ? data.total : undefined}
 							kind={data.kind}
 							sort={data.sort}
 							order={data.order}
@@ -209,7 +211,7 @@ export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchC
 					statusBar={
 						<StatusBar
 							start={
-								!data.isInitialLoading && !data.isError ? (
+								ready ? (
 									<MediaPager
 										page={data.paging.page}
 										totalPages={data.paging.totalPages}
@@ -249,11 +251,11 @@ export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchC
 						) : undefined
 					}
 				>
-					{data.isInitialLoading ? (
+					{data.view === "loading" ? (
 						<MediaLoadingState />
-					) : data.isError ? (
+					) : data.view === "error" ? (
 						<MediaLoadError onRetry={data.refetchAll} />
-					) : data.isCompletelyEmpty ? (
+					) : data.view === "empty" ? (
 						<MediaEmptyState onUploadFiles={actions.handleUploadFiles} onCreateFolder={actions.openCreateFolder} />
 					) : data.viewPrefs.view === "list" ? (
 						<MediaTable
