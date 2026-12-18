@@ -267,6 +267,7 @@ export function extremeFixtures(): Fixtures {
 		trashedFolders: [],
 		publishedSnapshots: {},
 		translations: {},
+		translationSeen: {},
 		keys: [
 			key(
 				1,

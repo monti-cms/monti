@@ -1,6 +1,7 @@
 import type { Entry, EntryList, EntryListInput } from "../../../data/types.ts";
 import { filterEntries } from "../../../fixtures/query.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
+import { draftOf } from "./entry-copy.ts";
 import { isEmpty } from "./publish-check.ts";
 import { byId, paged } from "./store.ts";
 
@@ -72,16 +73,16 @@ function rowStatus(
 	return input?.fallback ? "untranslated" : "draft";
 }
 
-/** `fallback: true`일 때 번역본이 있으면 선택 언어를, 없으면 원문 언어를 `locale`로 실어 돌려준다. */
-function projected(entry: Entry, input: EntryListInput | undefined): Entry {
-	if (input?.locale === undefined) return entry;
-	const hasLocale = Object.hasOwn(entry.locales, input.locale);
-	return { ...entry, locale: hasLocale ? input.locale : entry.source_locale };
+/** 글마다 읽을 한 언어의 작업본: 고른 언어가 있으면 그 언어, 없거나 고르지 않았으면 원문 언어다. */
+function projected(state: Fixtures, entry: Entry, input: EntryListInput | undefined): Entry {
+	const locale = input?.locale;
+	return locale !== undefined && Object.hasOwn(entry.locales, locale) ? draftOf(state, entry, locale) : entry;
 }
 
 /** 조건에 맞는 글을 정렬해(기본은 최근에 고친 순, 값이 같으면 `id` 순) 한 쪽으로 자른다. */
 export function listEntries(state: Fixtures, input: EntryListInput | undefined): EntryList {
-	const base = filterEntries(state.entries, {
+	const rows = state.entries.map((entry) => projected(state, entry, input));
+	const base = filterEntries(rows, {
 		collection: input?.collection,
 		locale: input?.fallback ? undefined : input?.locale,
 		folder: input?.folder_id,
@@ -93,8 +94,7 @@ export function listEntries(state: Fixtures, input: EntryListInput | undefined):
 		// core처럼 `draft: true`가 아니면 발행본이 있는 글만 센다.
 		.filter((entry) => input?.draft === true || ["published", "changed"].includes(rowStatus(entry, input)))
 		.filter((entry) => input?.publication === undefined || input.publication.includes(rowStatus(entry, input)))
-		.filter((entry) => where.every(([key, cond]) => matchesWhere(entry, key, cond)))
-		.map((entry) => projected(entry, input));
+		.filter((entry) => where.every(([key, cond]) => matchesWhere(entry, key, cond)));
 	const { sort = "updated_at", order = "desc" } = input ?? {};
 	return paged(
 		filtered.sort((a, b) => compareEntries(a, b, sort, order) || byId(a, b)),

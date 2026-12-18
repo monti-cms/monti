@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Block, Entry, In } from "../../data/types.ts";
 import { fixturesOf } from "../../fixtures/scenarios.ts";
 import { AdminClientError } from "./client.ts";
 import { createMemoryClient } from "./memory-client.ts";
@@ -557,7 +558,7 @@ describe("폴더 휴지통", () => {
 	});
 });
 
-describe("설정 · 키 · 템플릿 · 번역 상태 · 로그인", () => {
+describe("설정 · 키 · 템플릿 · 로그인", () => {
 	it("키는 비밀값의 끝 네 자리만 남기고, 고치고 지운다", async () => {
 		const client = createMemoryClient();
 		const key = await client.keys.create({ service: "openai", name: "새 키", secret: "sk-abcd1234" });
@@ -607,20 +608,6 @@ describe("설정 · 키 · 템플릿 · 번역 상태 · 로그인", () => {
 		expect((await client.schema.get({})).locales).toEqual(["ko"]);
 	});
 
-	it("번역 언어의 상태를 읽고, 원문 언어는 NOT_FOUND다", async () => {
-		const client = createMemoryClient();
-		const entry = client
-			.getSnapshot()
-			.entries.find((item) => Object.keys(item.locales).some((code) => code !== item.source_locale));
-		if (entry === undefined) throw new Error("기본 시나리오에 번역 언어가 있는 글이 있어야 한다");
-		const locale = Object.keys(entry.locales).find((code) => code !== entry.source_locale) ?? "";
-		const status = await client.translationStatus.get({ id: entry.id, locale });
-		expect(status).toMatchObject({ id: entry.id, locale, source_locale: entry.source_locale, blocks: [] });
-		expect(await codeOf(client.translationStatus.get({ id: entry.id, locale: entry.source_locale }))).toBe("NOT_FOUND");
-		const counts = await client.translationStatus.list({ id: entry.id });
-		expect(counts.map((row) => row.locale)).toContain(locale);
-	});
-
 	it("로그인은 픽스처 관리자의 이메일만 들이고, 로그아웃하면 관리자가 없다", async () => {
 		const client = createMemoryClient();
 		const admin = client.getSnapshot().admin;
@@ -630,5 +617,377 @@ describe("설정 · 키 · 템플릿 · 번역 상태 · 로그인", () => {
 		expect(await codeOf(client.session.create({ email: "other@example.dev", password: "x" }))).toBe("UNAUTHORIZED");
 		await client.session.create({ email: admin.email, password: "아무거나" });
 		expect(await client.session.get({ token: "" })).toEqual({ admin });
+	});
+});
+
+const paragraph = (id: string, text: string): Block => ({ id, type: "paragraph", content: [{ type: "text", text }] });
+
+/** `entries.update`가 돌려준 글 하나. */
+function one(result: Entry | { id: string }[]): Entry {
+	if (Array.isArray(result)) throw new Error("글 하나를 고치면 글 하나가 돌아와야 한다");
+	return result;
+}
+
+/** 한국어 원문과 영어 · 일본어 번역 초안을 가진 글 하나. 원문 본문에는 문단과, 문단을 품은 인용이 있다. */
+async function translatedPost() {
+	const client = createMemoryClient();
+	const body = {
+		blocks: [paragraph("k1", "첫 문단"), { id: "kq", type: "quote", children: [paragraph("k2", "인용")] }],
+	};
+	const fields = { title: "한국어 제목", summary: "한국어 요약" };
+	const source = await client.entries.create({ collection: "posts", locale: "ko", slug: "source", fields, body });
+	const { id } = source;
+	await client.entries.addLocale({
+		id,
+		locale: "en",
+		slug: "english",
+		fields: { title: "English title" },
+		body: { blocks: [paragraph("e1", "First"), paragraph("e2", "Quote")] },
+	});
+	const ja = await client.entries.addLocale({ id, locale: "ja" });
+	const draft = (locale?: string) => client.entries.get({ id, locale, draft: true });
+	const live = (locale: string) => client.entries.get({ id, locale, draft: false });
+	const en = await draft("en");
+	return { client, id, source, en, ja, draft, live };
+}
+
+describe("언어마다의 작업본", () => {
+	it("고른 언어의 작업본을 읽고, 언어를 생략하면 원문이며, 글에 없는 언어는 NOT_FOUND다", async () => {
+		const { client, id, en, draft } = await translatedPost();
+		expect(await draft()).toMatchObject({ locale: "ko", slug: "source", fields: { title: "한국어 제목" } });
+		expect(await draft("en")).toEqual(en);
+		expect(en).toMatchObject({
+			locale: "en",
+			source_locale: "ko",
+			slug: "english",
+			locales: { ko: "draft", en: "draft", ja: "draft" },
+		});
+		expect(await codeOf(draft("de"))).toBe("NOT_FOUND");
+		expect(await codeOf(client.entries.update({ id, locale: "de", slug: "x" }))).toBe("NOT_FOUND");
+		expect((await client.entries.get({ collection: "posts", locale: "en", slug: "english" })).id).toBe(id);
+		expect(await codeOf(client.entries.get({ collection: "posts", locale: "ko", slug: "english" }))).toBe("NOT_FOUND");
+	});
+
+	it("한 언어를 고쳐도 다른 언어의 작업본은 그대로다", async () => {
+		const { client, id, en, draft } = await translatedPost();
+		await client.entries.update({ id, fields: { title: "고친 원문" } });
+		expect(await draft("en")).toEqual(en);
+		const source = await draft();
+		const edited = one(await client.entries.update({ id, locale: "en", slug: "edited", fields: { title: "Edited" } }));
+		expect(edited).toMatchObject({ locale: "en", slug: "edited", fields: { title: "Edited" }, body: en.body });
+		expect(edited.updated_at.getTime()).toBeGreaterThan(en.updated_at.getTime());
+		expect(await draft("en")).toEqual(edited);
+		expect(await draft()).toEqual(source);
+	});
+
+	it("동시 수정은 고치는 언어의 고친 시각으로 가린다", async () => {
+		const { client, id, en } = await translatedPost();
+		const expected_updated_at = en.updated_at.toISOString();
+		await client.entries.update({ id, slug: "source-2" });
+		const update = { id, locale: "en", fields: { title: "Edited" }, expected_updated_at };
+		expect(one(await client.entries.update(update)).fields.title).toBe("Edited");
+		expect(await codeOf(client.entries.update(update))).toBe("CONFLICT");
+	});
+
+	it("슬러그는 같은 컬렉션의 같은 언어끼리만 겹치지 않으면 된다", async () => {
+		const { client } = await translatedPost();
+		const other = await client.entries.create({ collection: "posts", locale: "ko", slug: "english", fields: {} });
+		expect(other.slug).toBe("english");
+		expect(await codeOf(client.entries.update({ id: other.id, slug: "source" }))).toBe("CONFLICT");
+		await client.entries.addLocale({ id: other.id, locale: "en", slug: "source" });
+		expect(await codeOf(client.entries.update({ id: other.id, locale: "en", slug: "english" }))).toBe("CONFLICT");
+	});
+
+	it("픽스처에 작업본이 없는 번역 언어는 원문 값을 보이다가, 글을 고치면 그때 값으로 남는다", async () => {
+		const client = createMemoryClient();
+		const post = posts().find((entry) => entry.locales.en === "draft") ?? aPost();
+		const en = await client.entries.get({ id: post.id, locale: "en", draft: true });
+		expect(en).toMatchObject({ locale: "en", fields: post.fields, slug: post.slug, published_at: null });
+		const { locales } = one(await client.entries.update({ id: post.id, fields: { title: "고친 원문" } }));
+		expect(await client.entries.get({ id: post.id, locale: "en", draft: true })).toEqual({ ...en, locales });
+	});
+
+	it("픽스처가 번역 작업본의 일부만 적으면 나머지는 원문 값을 보인다", async () => {
+		const client = createMemoryClient();
+		const post = posts().find((entry) => entry.locales.en !== undefined) ?? aPost();
+		const translations = { [post.id]: { en: { fields: { title: "English" } } } };
+		client.updateSnapshot((prev) => ({ ...prev, translations }));
+		const en = await client.entries.get({ id: post.id, locale: "en", draft: true });
+		expect(en).toMatchObject({
+			locale: "en",
+			fields: { title: "English" },
+			slug: post.slug,
+			updated_at: post.updated_at,
+		});
+	});
+
+	it("원문 대체 목록은 번역한 글은 고른 언어의 값으로, 번역하지 않은 글은 원문으로 보이고 그 값으로 찾는다", async () => {
+		const { client, id } = await translatedPost();
+		const input = { collection: "posts", locale: "en", fallback: true, draft: true, limit: 200 };
+		const { items } = await client.entries.list(input);
+		expect(items.find((entry) => entry.id === id)).toMatchObject({ locale: "en", fields: { title: "English title" } });
+		expect(items.find((entry) => entry.id === aPost().id)).toMatchObject({ locale: "ko", fields: aPost().fields });
+		const idsFor = async (search: string) =>
+			(await client.entries.list({ ...input, search })).items.map((entry) => entry.id);
+		expect(await idsFor("English title")).toEqual([id]);
+		expect(await idsFor("한국어 제목")).toEqual([]);
+	});
+
+	it("관계를 바꾸면 모든 언어의 작업본에서 바뀐다", async () => {
+		const { client, id, draft } = await translatedPost();
+		const [from, into] = client.getSnapshot().entries.filter((entry) => entry.collection === "tags");
+		if (from === undefined || into === undefined) throw new Error("기본 시나리오에 태그가 둘 이상 있어야 한다");
+		await client.entries.update({ id, locale: "en", fields: { title: "English title", tags: [from.id] } });
+		const result = await client.entries.replaceReferences({ from_id: from.id, into_id: into.id });
+		expect(result.updated_ids).toContain(id);
+		expect((await draft("en")).fields).toEqual({ title: "English title", tags: [into.id] });
+	});
+});
+
+describe("언어마다의 발행본", () => {
+	it("한 언어를 발행하고 내려도 다른 언어의 발행본과 발행 시각은 그대로다", async () => {
+		const { client, id, live, draft } = await translatedPost();
+		await client.entries.publish({ id, published_at: "2026-12-01T00:00:00.000Z" });
+		await client.entries.update({ id, fields: { title: "발행 뒤 고친 원문" } });
+		const ko = await live("ko");
+		expect(ko.fields.title).toBe("한국어 제목");
+		const en = await client.entries.publish({ id, locale: "en", published_at: "2026-12-05T00:00:00.000Z" });
+		expect(en).toMatchObject({
+			locale: "en",
+			slug: "english",
+			locales: { ko: "changed", en: "published", ja: "draft" },
+		});
+		expect((await draft()).published_at).toEqual(ko.published_at);
+		await client.entries.update({ id, locale: "en", fields: { title: "Edited" } });
+		expect((await live("en")).fields.title).toBe("English title");
+		expect((await draft("en")).locales).toMatchObject({ ko: "changed", en: "changed" });
+		await client.entries.unpublish({ id, locale: "en" });
+		expect(await codeOf(live("en"))).toBe("NOT_FOUND");
+		expect((await draft("en")).published_at).toBeNull();
+		expect(await live("ko")).toMatchObject({ slug: ko.slug, fields: ko.fields, published_at: ko.published_at });
+	});
+
+	it("글 id만 적은 발행본은 원문 언어의 것이고, 번역 언어를 발행하고 내려도 남는다", async () => {
+		const client = createMemoryClient();
+		const post = posts().find((entry) => entry.locales.ko === "changed") ?? aPost();
+		const snapshot = client.getSnapshot().publishedSnapshots[post.id];
+		const live = (locale: string) => client.entries.get({ id: post.id, locale, draft: false });
+		const locale = Object.hasOwn(post.locales, "en") ? "ja" : "en";
+		await client.entries.addLocale({ id: post.id, locale, slug: "other", fields: { title: "Other" } });
+		await client.entries.publish({ id: post.id, locale });
+		expect((await live(locale)).fields).toEqual({ title: "Other" });
+		await client.entries.unpublish({ id: post.id, locale });
+		expect((await live("ko")).body).toEqual(snapshot?.body);
+		await client.entries.setSourceLocale({ id: post.id, locale });
+		expect((await live("ko")).body).toEqual(snapshot?.body);
+		expect(await codeOf(live(locale))).toBe("NOT_FOUND");
+	});
+
+	it("발행 전 검사는 발행할 언어의 값과 그 언어에서 발행된 주소로 한다", async () => {
+		const { client, id } = await translatedPost();
+		expect(await codeOf(client.entries.publish({ id, locale: "ja" }))).toBe("BAD_REQUEST");
+		await client.entries.publish({ id, locale: "en" });
+		await client.entries.update({ id, locale: "en", slug: "moved" });
+		const fields = { title: "다른 글" };
+		const other = await client.entries.create({ collection: "posts", locale: "ko", slug: "english", fields });
+		expect((await client.entries.publish({ id: other.id })).locales.ko).toBe("published");
+		await client.entries.addLocale({ id: other.id, locale: "en", fields });
+		expect(await codeOf(client.entries.publish({ id: other.id, locale: "en" }))).toBe("CONFLICT");
+	});
+});
+
+describe("글의 언어 더하기 · 빼기 · 원문 바꾸기", () => {
+	it("언어를 더할 때 슬러그를 생략하면 원문의 것을 쓰고, 필드와 본문은 비어 있다", async () => {
+		const { client, ja } = await translatedPost();
+		expect(ja).toMatchObject({ locale: "ja", slug: "source", fields: {}, body: { blocks: [] }, published_at: null });
+		const tag = await client.entries.create({
+			collection: "tags",
+			locale: "ko",
+			slug: "새-태그",
+			fields: { name: "새" },
+		});
+		const en = await client.entries.addLocale({ id: tag.id, locale: "en", slug: null });
+		expect(en).toMatchObject({ slug: null, fields: {} });
+		expect(en.body).toBeUndefined();
+	});
+
+	it("스키마에 없는 언어, 같은 언어에서 겹치는 슬러그, 휴지통의 글에는 언어를 더하지 못한다", async () => {
+		const { client, id } = await translatedPost();
+		expect(await codeOf(client.entries.addLocale({ id, locale: "xx" }))).toBe("BAD_REQUEST");
+		const other = aPost().id;
+		expect(await codeOf(client.entries.addLocale({ id: other, locale: "en", slug: "english" }))).toBe("CONFLICT");
+		expect((await client.entries.get({ id: other })).locales).toEqual(aPost().locales);
+		await client.trash.move({ id });
+		expect(await codeOf(client.entries.addLocale({ id, locale: "de" }))).toBe("NOT_FOUND");
+		expect(await codeOf(client.entries.removeLocale({ id, locale: "en" }))).toBe("NOT_FOUND");
+		expect(await codeOf(client.entries.setSourceLocale({ id, locale: "en" }))).toBe("NOT_FOUND");
+	});
+
+	it("언어를 지우면 작업본 · 발행본 · 확인 기록도 지워져, 다시 더하면 처음부터다", async () => {
+		const { client, id, live, draft } = await translatedPost();
+		await client.entries.publish({ id, locale: "en" });
+		await client.translationStatus.update({ id, locale: "en", fields: { title: true } });
+		expect(client.getSnapshot().publishedSnapshots).toHaveProperty([`${id}:en`]);
+		await client.entries.removeLocale({ id, locale: "en" });
+		expect(client.getSnapshot().publishedSnapshots).not.toHaveProperty([`${id}:en`]);
+		expect(await codeOf(draft("en"))).toBe("NOT_FOUND");
+		expect((await draft()).locales).toEqual({ ko: "draft", ja: "draft" });
+		await client.entries.addLocale({ id, locale: "en" });
+		expect(await draft("en")).toMatchObject({ slug: "source", fields: {}, locales: { en: "draft" } });
+		expect(await codeOf(live("en"))).toBe("NOT_FOUND");
+		expect((await client.translationStatus.get({ id, locale: "en" })).fields.title).toEqual({ status: "unseen" });
+	});
+
+	it("원문 언어를 바꿔도 언어마다의 값과 고친 시각은 그대로이고, 그 글의 확인 기록만 모두 빈다", async () => {
+		const { client, id, source, en, draft } = await translatedPost();
+		for (const locale of ["en", "ja"]) {
+			await client.translationStatus.update({ id, locale, fields: { title: true } });
+		}
+		const changed = await client.entries.setSourceLocale({ id, locale: "en" });
+		expect(changed).toEqual({ ...en, source_locale: "en", locales: changed.locales });
+		expect(await draft()).toEqual(changed);
+		expect(await draft("ko")).toMatchObject({
+			source_locale: "en",
+			slug: source.slug,
+			fields: source.fields,
+			updated_at: source.updated_at,
+		});
+		const counts = await client.translationStatus.list({ id });
+		expect(counts.map((row) => [row.locale, row.outdated_count, row.unseen_count])).toEqual([
+			["ko", 0, 6],
+			["ja", 0, 6],
+		]);
+	});
+
+	it("이미 원문인 언어로 바꾸면 확인 기록을 둔다", async () => {
+		const { client, id } = await translatedPost();
+		await client.translationStatus.update({ id, locale: "en", fields: { title: true } });
+		expect(await client.entries.setSourceLocale({ id, locale: "ko" })).toMatchObject({
+			locale: "ko",
+			source_locale: "ko",
+		});
+		expect((await client.translationStatus.get({ id, locale: "en" })).fields.title?.status).toBe("seen");
+	});
+});
+
+describe("번역 상태", () => {
+	it("확인하기 전에는 모든 필드와, 컨테이너가 아닌 원문 블록이 읽는 순서로 미확인이다", async () => {
+		const { client, id } = await translatedPost();
+		const unseen = { status: "unseen" };
+		expect(await client.translationStatus.get({ id, locale: "en" })).toEqual({
+			id,
+			collection: "posts",
+			locale: "en",
+			source_locale: "ko",
+			fields: { title: unseen, summary: unseen, cover: unseen, tags: unseen },
+			blocks: [
+				{ id: "k1", ...unseen },
+				{ id: "k2", ...unseen },
+			],
+		});
+	});
+
+	it("확인한 필드와 블록은 원문이 그대로면 확인 완료, 원문이 바뀌면 확인한 때의 값과 함께 원문 변경이다", async () => {
+		const { client, id, en, draft } = await translatedPost();
+		const seen = await client.translationStatus.update({
+			id,
+			locale: "en",
+			fields: { title: true, summary: true, cover: true },
+			blocks: { k1: { link: "e1" }, k2: { exclude: true } },
+		});
+		expect(seen.fields.cover).toEqual({ status: "seen", seen_value: null });
+		expect(seen.blocks).toEqual([
+			{ id: "k1", status: "seen", link: "e1", seen_value: paragraph("k1", "첫 문단") },
+			{ id: "k2", status: "seen", exclude: true, seen_value: paragraph("k2", "인용") },
+		]);
+		expect(await draft("en")).toEqual(en);
+		const body = { blocks: [paragraph("k1", "고친 문단"), paragraph("k2", "인용")] };
+		await client.entries.update({ id, fields: { title: "고친 제목", summary: "한국어 요약" }, body });
+		const status = await client.translationStatus.get({ id, locale: "en" });
+		expect(status.fields).toMatchObject({
+			title: { status: "outdated", seen_value: "한국어 제목" },
+			summary: { status: "seen" },
+			tags: { status: "unseen" },
+		});
+		expect(status.blocks.map((block) => block.status)).toEqual(["outdated", "seen"]);
+		expect(status.blocks[0]?.seen_value).toEqual(paragraph("k1", "첫 문단"));
+	});
+
+	it("다시 확인하면 지금 원문으로 확인 완료가 되고, null이면 그 기록만 지워진다", async () => {
+		const { client, id } = await translatedPost();
+		const blocks = { k1: { link: "e1" }, k2: { link: "e2" } };
+		await client.translationStatus.update({ id, locale: "en", fields: { title: true, summary: true }, blocks });
+		await client.entries.update({ id, fields: { title: "고친 제목", summary: "한국어 요약" } });
+		const status = await client.translationStatus.update({
+			id,
+			locale: "en",
+			fields: { title: true, summary: null },
+			blocks: { k1: null },
+		});
+		expect(status.fields).toMatchObject({
+			title: { status: "seen", seen_value: "고친 제목" },
+			summary: { status: "unseen" },
+		});
+		expect(status.blocks.map((block) => [block.status, block.link])).toEqual([
+			["unseen", undefined],
+			["seen", "e2"],
+		]);
+	});
+
+	it("연결한 번역 블록이 지워지면 원문 변경이다", async () => {
+		const { client, id } = await translatedPost();
+		await client.translationStatus.update({ id, locale: "en", blocks: { k1: { link: "e1" }, k2: { link: "e2" } } });
+		await client.entries.update({ id, locale: "en", body: { blocks: [paragraph("e2", "Quote")] } });
+		const { blocks } = await client.translationStatus.get({ id, locale: "en" });
+		expect(blocks.map((block) => block.status)).toEqual(["outdated", "seen"]);
+	});
+
+	it("목록은 조건에 맞는 번역 언어마다 원문 변경과 미확인 항목을 센다", async () => {
+		const { client, id } = await translatedPost();
+		await client.translationStatus.update({
+			id,
+			locale: "en",
+			fields: { title: true },
+			blocks: { k1: { link: "e1" } },
+		});
+		await client.entries.update({ id, fields: { title: "고친 제목" } });
+		const base = { id, collection: "posts", source_locale: "ko" };
+		const en = { ...base, locale: "en", outdated_count: 1, unseen_count: 4 };
+		const ja = { ...base, locale: "ja", outdated_count: 0, unseen_count: 6 };
+		expect(await client.translationStatus.list({ id })).toEqual([en, ja]);
+		expect(await client.translationStatus.list({ id, locale: "en" })).toEqual([en]);
+		expect(await client.translationStatus.list({ id, collection: "tags" })).toEqual([]);
+		const rows = await client.translationStatus.list({ collection: "tags", locale: "en" });
+		expect(rows.length).toBeGreaterThan(0);
+		expect(rows.every((row) => row.collection === "tags" && row.locale === "en")).toBe(true);
+		expect(await codeOf(client.translationStatus.list({ collection: "없음" }))).toBe("BAD_REQUEST");
+		await client.trash.move({ id });
+		expect(await client.translationStatus.list({ id })).toEqual([]);
+	});
+
+	it("원문 언어는 BAD_REQUEST, 글에 없는 언어와 휴지통의 글은 NOT_FOUND다", async () => {
+		const { client, id } = await translatedPost();
+		const { get, update } = client.translationStatus;
+		for (const call of [get, update]) {
+			expect(await codeOf(call({ id, locale: "ko" }))).toBe("BAD_REQUEST");
+			expect(await codeOf(call({ id, locale: "de" }))).toBe("NOT_FOUND");
+		}
+		await client.trash.move({ id });
+		for (const call of [get, update]) expect(await codeOf(call({ id, locale: "en" }))).toBe("NOT_FOUND");
+	});
+
+	it("없는 필드 · 원문 블록 · 번역 블록이나 컨테이너가 하나라도 있으면 요청 전체를 거절한다", async () => {
+		const { client, id } = await translatedPost();
+		const before = client.getSnapshot();
+		const changes: Omit<In<"translationStatus", "update">, "id" | "locale">[] = [
+			{ fields: { title: true, 없음: true } },
+			{ fields: { title: true }, blocks: { 없음: { exclude: true } } },
+			{ fields: { title: true }, blocks: { kq: { exclude: true } } },
+			{ fields: { title: true }, blocks: { k1: { link: "없음" } } },
+		];
+		for (const change of changes) {
+			expect(await codeOf(client.translationStatus.update({ id, locale: "en", ...change }))).toBe("BAD_REQUEST");
+		}
+		expect(client.getSnapshot()).toBe(before);
 	});
 });

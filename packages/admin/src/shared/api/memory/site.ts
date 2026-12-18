@@ -1,11 +1,10 @@
-import type { ApiKey, Doc, Entry, MediaDetail, Template } from "../../../data/types.ts";
-import type { Fixtures } from "../../../fixtures/scenarios.ts";
+import type { ApiKey, Doc, MediaDetail, Template } from "../../../data/types.ts";
 import { AdminClientError } from "../client.ts";
 import { found, type Handlers, replaced } from "./store.ts";
 
-// `schema` · `config` · `keys` · `templates` · `translationStatus` · `session`의 메모리 작업.
+// `schema` · `config` · `keys` · `templates` · `session`의 메모리 작업.
 // 키의 비밀값은 저장하지 않고 끝 네 자리만 남긴다(core도 원문을 돌려주지 않는다). 흉내 내지 않는 것: `keys.check`는 서비스에
-// 묻지 않고 늘 통과하고, `translationStatus.update`는 확인 기록을 남기지 않고 지금 상태만 돌려준다.
+// 묻지 않고 늘 통과한다.
 
 export const schema: Handlers<"schema"> = {
 	get: (state) => ({ out: state.schema }),
@@ -86,42 +85,6 @@ export const templates: Handlers<"templates"> = {
 		};
 		return { out: undefined, next };
 	},
-};
-
-/** 번역 언어 하나의 상태: 픽스처는 확인 기록을 따로 두지 않으므로 필드는 모두 아직 확인하지 않음(`unseen`)이다. */
-function statusOf(state: Fixtures, entry: Entry, locale: string) {
-	const keys = Object.keys(state.schema.collections[entry.collection]?.fields ?? {});
-	const { id, collection, source_locale } = entry;
-	const fields = Object.fromEntries(keys.map((key) => [key, { status: "unseen" as const }]));
-	return { id, collection, locale, source_locale, fields, blocks: [] };
-}
-
-/** 번역 언어가 있는 글. 원문 언어나 없는 언어면 `NOT_FOUND`. */
-function translated(state: Fixtures, input: { id: string; locale: string }): Entry {
-	const entry = found(state.entries, input.id, "글");
-	if (entry.source_locale !== input.locale && input.locale in entry.locales) return entry;
-	throw new AdminClientError("NOT_FOUND", `번역 언어가 없다: ${input.locale}`);
-}
-
-export const translationStatus: Handlers<"translationStatus"> = {
-	get: (state, input) => ({ out: statusOf(state, translated(state, input), input.locale) }),
-	list: (state, input = {}) => {
-		const rows = state.entries.filter(
-			(entry) =>
-				(input.id === undefined || entry.id === input.id) &&
-				(input.collection === undefined || entry.collection === input.collection),
-		);
-		const out = rows.flatMap((entry) =>
-			Object.keys(entry.locales)
-				.filter((locale) => locale !== entry.source_locale && (input.locale === undefined || input.locale === locale))
-				.map((locale) => {
-					const { fields, blocks: _blocks, ...rest } = statusOf(state, entry, locale);
-					return { ...rest, outdated_count: 0, unseen_count: Object.keys(fields).length };
-				}),
-		);
-		return { out };
-	},
-	update: (state, input) => ({ out: statusOf(state, translated(state, input), input.locale) }),
 };
 
 /** 로그인 상태(데모는 로그인한 채 시작한다). `session.create`는 픽스처 관리자의 이메일이면 비밀번호를 보지 않고 들인다. */
