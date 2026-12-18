@@ -25,12 +25,12 @@ const SCHEMA: Collection = {
 		day: { type: "date", label: "날짜" },
 	} as Collection["fields"],
 };
-const columns = deriveColumns(SCHEMA, LABELS);
-const column = (key: string) => columns.find((col) => col.key === key) as ColumnDef;
+const all = () => deriveColumns(SCHEMA, LABELS);
+const column = (key: string) => all().find((col) => col.key === key) as ColumnDef;
 
 describe("목록 열 만들기", () => {
 	it("칸마다 이름(없으면 칸의 key) · 종류 · 필터가 쓸 값을 담고, 요약과 그림은 숨긴 채 시작한다", () => {
-		const kept = columns.map(({ key, label, kind, fieldType, defaultVisible }) => [
+		const kept = all().map(({ key, label, kind, fieldType, defaultVisible }) => [
 			key,
 			label,
 			kind,
@@ -53,22 +53,28 @@ describe("목록 열 만들기", () => {
 		]);
 		expect(column("author")).toMatchObject({ to: "people", many: false });
 		expect(column("badges")).toMatchObject({ options: ["새 글"], many: true });
-		expect(columns.filter((col) => col.filterable).map((col) => col.key)).toEqual([
-			"status",
-			"author",
-			"badges",
-			"pinned",
-		]);
+		expect(
+			all()
+				.filter((col) => col.filterable)
+				.map((col) => col.key),
+		).toEqual(["status", "author", "badges", "pinned"]);
 	});
 
 	it("제목 칸이 없는 컬렉션은 고정 이름의 제목 열을 쓰고, 본문이 있으면 주소 열을 숨긴 채 시작한다", () => {
 		const [, title, slug] = deriveColumns({ label: "글", body: true, fields: {} }, LABELS);
 		expect(title).toMatchObject({ key: "title", label: "제목", fieldType: "text", required: true });
 		expect(slug).toMatchObject({ key: "slug", defaultVisible: false });
+		const both = {
+			name: { type: "text", label: "이름" },
+			title: { type: "text", label: "글 제목" },
+		} as Collection["fields"];
+		expect(deriveColumns({ label: "글", fields: both }, LABELS)[1]?.key).toBe("title");
 	});
 
 	it("수와 날짜만 오른쪽으로 맞추고, 제목은 넓게 상태와 날짜는 좁게 시작한다", () => {
-		const right = columns.filter((col) => columnAlign(col) === "end").map((col) => col.key);
+		const right = all()
+			.filter((col) => columnAlign(col) === "end")
+			.map((col) => col.key);
 		expect(right).toEqual(["views", "day", "created_at", "updated_at"]);
 		expect(columnAlign(column("title"))).toBe("start");
 		const sizes = ["title", "status", "created_at", "updated_at", "views"].map((key) => defaultColumnSize(column(key)));
@@ -80,22 +86,22 @@ describe("목록 열 설정 바꾸기", () => {
 	const widths = { title: 300 };
 
 	it("저장한 설정이 없으면 기본으로 보이는 열만 보인다", () => {
-		expect([...mergeColumnPrefs(columns).hidden]).toEqual(["slug", "summary", "cover", "updated_at"]);
+		expect([...mergeColumnPrefs(all()).hidden]).toEqual(["slug", "summary", "cover", "updated_at"]);
 	});
 
 	it("열을 끄고 켜도 정한 차례와 너비, 다른 숨김은 그대로다", () => {
 		const start = { order: ["title", "status"], hidden: ["slug"], widths };
-		const off = toggleColumn(columns, start, "views");
+		const off = toggleColumn(all(), start, "views");
 		expect([off.order.slice(0, 2), off.hidden, off.widths]).toEqual([["title", "status"], ["slug", "views"], widths]);
-		expect(toggleColumn(columns, off, "views").hidden).toEqual(["slug"]);
-		expect(toggleColumn(columns, start, "없는 열")).toBe(start);
+		expect(toggleColumn(all(), off, "views").hidden).toEqual(["slug"]);
+		expect(toggleColumn(all(), start, "없는 열")).toBe(start);
 	});
 
 	it("열을 옮겨도 숨김과 너비는 그대로이고, 없는 열은 옮기지 않는다", () => {
 		const start = { order: [], hidden: ["slug"], widths };
-		const moved = moveColumn(columns, start, "title", -1);
+		const moved = moveColumn(all(), start, "title", -1);
 		expect([moved.order.slice(0, 2), moved.hidden, moved.widths]).toEqual([["title", "status"], ["slug"], widths]);
-		expect(moveColumn(columns, start, "없는 열", 1)).toBe(start);
+		expect(moveColumn(all(), start, "없는 열", 1)).toBe(start);
 	});
 
 	it("빈 설정은 모든 열을 보인다", () => {

@@ -39,6 +39,16 @@ describe("resizePair", () => {
 	});
 });
 
+describe("resizePair 비중 한계", () => {
+	it("최소 폭이 없어도 두 열의 비중은 5 아래로 내려가지 않는다", () => {
+		const start = { weights: { a: 10, b: 10 }, leftPx: 100, rightPx: 100, leftMin: 0, rightMin: 0 };
+		expect([resizePair(start, "a", "b", 100), resizePair(start, "a", "b", -100)]).toEqual([
+			{ a: 15, b: 5 },
+			{ a: 5, b: 15 },
+		]);
+	});
+});
+
 describe("computeColumnWidthPercents", () => {
 	const specs = [
 		{ id: "status", size: 120, minPx: 88 },
@@ -113,7 +123,11 @@ describe("저장된 열 비중", () => {
 
 	it("저장 범위(5~10000) 안의 수만 소수 한 자리로 남기고 나머지는 버린다", () => {
 		const broken = { text: "120", nan: Number.NaN, low: 4.9, high: 10_000.1, min: 5, max: 10_000, some: 120.16 };
-		expect(sanitizeColumnSizing(broken as Record<string, number>)).toEqual({ min: 5, max: 10_000, some: 120.2 });
+		expect(sanitizeColumnSizing(broken as unknown as Record<string, number>)).toEqual({
+			min: 5,
+			max: 10_000,
+			some: 120.2,
+		});
 		expect(sanitizeColumnSizing()).toEqual({});
 	});
 });

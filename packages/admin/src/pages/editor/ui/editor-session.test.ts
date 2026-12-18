@@ -129,7 +129,7 @@ describe("편집 세션의 줄", () => {
 			(s: EditorSession) => s.duplicate(),
 			(s: EditorSession) => s.preview(),
 		]) {
-			const { session, sent, answer } = scene();
+			const { session, handlers, sent, answer } = scene();
 			retitle(session, "나");
 			void session.save();
 			const result = run(session);
@@ -139,9 +139,10 @@ describe("편집 세션의 줄", () => {
 				result: (await result) ?? null,
 				conflict: session.getState().conflict !== null,
 				writes: sent("update").length + sent("publish").length + sent("duplicate").length,
+				notices: kindsOf(handlers),
 			});
 		}
-		expect(outcomes).toEqual(Array(3).fill({ result: null, conflict: true, writes: 1 }));
+		expect(outcomes).toEqual(Array(3).fill({ result: null, conflict: true, writes: 1, notices: [] }));
 	});
 
 	it("저장이 나가 있는 동안 세 번 저장해도 이어지는 저장은 한 번이고, 앞 응답의 시각을 보낸다", async () => {
@@ -242,11 +243,10 @@ describe("글 작업", () => {
 			void run(twice.session);
 			for (const op of ops) await twice.answer(op, { value: entry("가", AT + 1) });
 			const fresh = scene(entry("", AT, { id: "new" }));
-			void run(fresh.session);
-			await settle();
-			requests.push({ twice: twice.ops(), fresh: fresh.ops() });
+			const refused = await run(fresh.session);
+			requests.push({ twice: twice.ops(), fresh: fresh.ops(), refused });
 		}
-		expect(requests).toEqual(tasks.map(({ ops }) => ({ twice: ops, fresh: [] })));
+		expect(requests).toEqual(tasks.map(({ ops }) => ({ twice: ops, fresh: [], refused: false })));
 	});
 
 	it("회귀: 다른 작업이 진행 중이면 미리보기는 글을 돌려주지 않는다", async () => {
@@ -726,5 +726,34 @@ describe("화면에 붙고 떨어지기", () => {
 		const typing = sent("update").length;
 		await vi.advanceTimersByTimeAsync(500);
 		expect([typing, updatesOf(sent).map(([title]) => title)]).toEqual([0, ["라"]]);
+	});
+
+	it("붙어 있는 동안에는 고칠 때마다 알린다", () => {
+		const { session } = scene();
+		const listener = vi.fn();
+		session.subscribe(listener);
+		retitle(session, "나");
+		expect(listener).toHaveBeenCalledTimes(1);
+	});
+
+	it("글을 고치지 않았어도 파일을 올리는 중이면 나갈 때 잃는 것이 있다", () => {
+		const { session } = scene();
+		const before = session.losesWork();
+		session.uploadTracker.started("u-1");
+		expect([before, session.losesWork()]).toEqual([false, true]);
+	});
+
+	it("발행본을 보는 동안 초안이 바뀌어도 자동 저장을 걸지 않는다", async () => {
+		const { session, sent } = scene();
+		session.pauseAutosave();
+		retitle(session, "나");
+		await vi.advanceTimersByTimeAsync(500);
+		expect(sent("update")).toHaveLength(0);
+	});
+
+	it("고친 것이 없는 글의 저장은 요청 없이 지금 글을 돌려준다", async () => {
+		const start = entry("가");
+		const { session, ops } = scene(start);
+		expect([await session.save(), ops()]).toEqual([start, []]);
 	});
 });

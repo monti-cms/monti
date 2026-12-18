@@ -217,4 +217,12 @@ describe("미디어 올리기 요청", () => {
 		});
 		expect(result).toEqual({ uploaded: [{ id: "a" }, { id: "c" }], failed: ["b"] });
 	});
+
+	it("회귀: 전송이 끝나는 그 순간에 그만두어도 파일을 등록하지 않는다", async () => {
+		const { client, calls } = recordingClient();
+		const stop = new AbortController();
+		const transport = async () => stop.abort();
+		await expect(uploadMediaFile(client, file, { folderId: null, transport, signal: stop.signal })).rejects.toThrow();
+		expect(calls.map(([name]) => name)).toEqual(["startUpload"]);
+	});
 });

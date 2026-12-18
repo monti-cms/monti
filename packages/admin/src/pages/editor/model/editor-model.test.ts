@@ -7,6 +7,7 @@ import {
 	type EditorDraft,
 	isDraftDirty,
 	isSafeHref,
+	isSafeUrl,
 	validateForPublish,
 } from "./editor-model.ts";
 import { slugFromTitle } from "./slug.ts";
@@ -398,5 +399,14 @@ describe("pages/editor 순수 모델", () => {
 		]).toEqual([true, true, true, true]);
 		expect([dirty(new Date(1), new Date(2)), dirty(new Date(1), new Date(1))]).toEqual([true, false]);
 		expect(isDraftDirty({ slug: "a", fields: {} }, { slug: "a", fields: { x: undefined } })).toBe(false);
+	});
+
+	it("회귀: 제어 문자가 하나라도 있는 주소는 거절한다", () => {
+		expect(["/a\u001fb", "/a\u0000", "/a\u007f", "https://x.dev/\n"].map(isSafeUrl)).toEqual([
+			false,
+			false,
+			false,
+			false,
+		]);
 	});
 });

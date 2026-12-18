@@ -73,6 +73,7 @@ describe("편집 세션 규칙", () => {
 			auto: "blocked",
 			action: "blocked",
 		});
+		expect(saveStep(conflicted, "button")).toBe("send");
 	});
 
 	it("새 글은 고친 것이 없어도 저장 단추와 작업 앞의 저장이 만든다", () => {
@@ -219,6 +220,18 @@ describe("편집 세션 상태", () => {
 		const english = followAddress(back, { ...post, locale: "en" });
 		const other = followAddress(english, { ...post, collection: "pages", locale: "en" });
 		expect(new Set([first, away, back, english, other].map(({ key }) => key)).size).toBe(5);
+	});
+
+	it("회귀: 같은 글이라도 언어를 바꾸면 새 세션이고, 있는 글은 폴더나 템플릿이 달라도 같은 세션이다", () => {
+		const held = firstSessionKey({ collection: "posts", id: "e-1", locale: "ko" });
+		expect(followAddress(held, { collection: "posts", id: "e-1", locale: "en" }).key).not.toBe(held.key);
+		const korean = firstSessionKey({ collection: "posts", id: "new", locale: "ko" });
+		expect(followAddress(korean, { collection: "posts", id: "new", locale: "en" }).key).not.toBe(korean.key);
+		expect(followAddress(held, { ...held.address, folder: "f-1", template: "t-1" })).toBe(held);
+	});
+
+	it("본문이 있는 컬렉션의 글에 본문이 없으면 빈 본문으로 연다", () => {
+		expect(openSession(entry(), true).draft.body).toEqual({ blocks: [] });
 	});
 
 	it("만든 글과 id가 같아도 컬렉션이 다르면 세션을 잇지 않는다", () => {

@@ -22,6 +22,7 @@ const proposal: ScriptProposal = {
 	followUps: [
 		{ text: "더 줄였어요", after: "짧은 글" },
 		{ text: "다시 바꿨어요", after: "다른 글" },
+		{ text: "또 바꿨어요", after: "마지막 글" },
 	],
 };
 

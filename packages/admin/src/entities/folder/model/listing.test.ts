@@ -7,7 +7,7 @@ const folder = (id: string): Folder => ({ id, scope: "media", name: id, parent_i
 describe("folderPlace", () => {
 	it("회귀: 폴더가 없으면 최상위, 목록에 있으면 있음, 없으면 없음이다", () => {
 		expect(folderPlace(null, undefined, false)).toBe("root");
-		expect(folderPlace("a", [folder("a")], false)).toBe("present");
+		expect(folderPlace("a", [folder("b"), folder("a")], false)).toBe("present");
 		expect(folderPlace("b", [folder("a")], false)).toBe("missing");
 	});
 

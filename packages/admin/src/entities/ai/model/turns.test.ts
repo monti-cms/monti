@@ -35,6 +35,7 @@ describe("Monti AI 대화", () => {
 
 	it("다시 만들 답부터 뒤를 지우고, 없는 id면 그대로 둔다", () => {
 		expect(truncatedAt(opening, "a1").map((turn) => turn.id)).toEqual(["u1"]);
+		expect(truncatedAt(opening, "u1")).toEqual([]);
 		expect(truncatedAt(opening, "없음")).toBe(opening);
 	});
 

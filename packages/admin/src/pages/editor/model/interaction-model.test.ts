@@ -83,9 +83,10 @@ describe("pages/editor 인터랙션 순수 모델", () => {
 
 describe("pages/editor 인터랙션 경계", () => {
 	it("슬래시 검색은 영어 낱말을 대소문자 없이 앞에서부터 맞추고, 낱말 가운데는 맞추지 않는다", () => {
-		expect([found("TEXT"), found("photo"), found("hoto"), found("제목  2"), found("없는 말")]).toEqual([
+		expect([found("TEXT"), found("photo"), found("hoto"), found("]"), found("제목  2"), found("없는 말")]).toEqual([
 			["문단"],
 			["이미지"],
+			[],
 			[],
 			["제목 2"],
 			[],
@@ -114,5 +115,16 @@ describe("pages/editor 인터랙션 경계", () => {
 		expect(computeDropTarget(110, nested.toReversed(), 5)).toEqual({ index: 0, place: "before" });
 		expect(computeDropTarget(260, nested, 5)).toEqual({ index: 0, place: "after" });
 		expect(computeDropTarget(10, [], 0)).toBeNull();
+	});
+
+	it("가장자리를 벗어나면 초속 900px로 흐르고, 낮은 화면에서는 가장자리가 화면의 1/4로 줄어 가운데가 남는다", () => {
+		const tall = { top: 100, bottom: 500 };
+		expect([edgeScrollSpeed(50, tall, 300), edgeScrollSpeed(536, tall, 300), edgeScrollSpeed(464, tall, 300)]).toEqual([
+			-900, 900, 450,
+		]);
+		const low = { top: 100, bottom: 200 };
+		expect([edgeScrollSpeed(130, low, 150), edgeScrollSpeed(170, low, 150), edgeScrollSpeed(200, low, 150)]).toEqual([
+			0, 0, 900,
+		]);
 	});
 });
