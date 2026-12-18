@@ -5,6 +5,7 @@ import { FOLDER_LIMIT } from "../../../entities/folder/model/shelf.ts";
 import { useFolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { SearchChangeOptions } from "../../../shared/lib/search-change.ts";
+import { useEscapeKey } from "../../../shared/lib/use-escape-key.ts";
 import { useNotice } from "../../../shared/lib/use-notice.ts";
 import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
 import { DataTableActiveFilters } from "../../../shared/ui/data-table.tsx";
@@ -26,7 +27,7 @@ import { ListTable } from "./list-table.tsx";
 import { ListToast } from "./list-toast.tsx";
 import { type UseListActionsInput, useListActions } from "./use-list-actions.ts";
 import { useListData } from "./use-list-data.ts";
-import { useListScopeGuards, useVisibleSelection } from "./use-list-guards.ts";
+import { useListScopeGuards, useListSelection } from "./use-list-guards.ts";
 import { type ListSearchPatch, useListState } from "./use-list-state.ts";
 
 export interface OpenEntryRequest {
@@ -50,7 +51,7 @@ export interface ListPageProps {
 	locale?: string;
 	aiLauncher?: ReactNode;
 	sidePanel?: ReactNode;
-	onSearchChange?: (next: ListSearchPatch, options?: SearchChangeOptions) => void;
+	onSearchChange: (next: ListSearchPatch, options?: SearchChangeOptions) => void;
 	onOpenEntry?: (req: OpenEntryRequest) => void;
 	onCreateEntry?: (req: CreateEntryRequest) => void;
 }
@@ -91,16 +92,19 @@ function ListPageBody({
 		pageSize: state.pageSize,
 		savedCols: state.savedCols,
 	});
+	const selection = useListSelection(data);
 	const actions = useListActions({
 		collection,
 		folderId: data.currentFolderId,
 		selectedLocale: data.locale,
 		...writes,
-		onClearSelection: state.clearSelection,
-		onDeselectId: (id) => state.toggleSelect(id, false),
+		onClearSelection: selection.clear,
+		onDeselectId: (id) => selection.toggle(id, false),
 	});
 
 	useListScopeGuards(data, state);
+	// 열린 창이나 메뉴가 없을 때 Escape 키로 선택을 해제한다(`ADM-LST-21.3`).
+	useEscapeKey(selection.selectedIds.size > 0, selection.clear);
 
 	const handleOpenEntry = (entry: Entry) => {
 		const { isFallback } = resolveRowStatus(entry, data.locale);
@@ -109,7 +113,7 @@ function ListPageBody({
 	const handleCreateEntry = (templateId?: string) =>
 		onCreateEntry?.({ collection, locale: data.locale, folderId: data.currentFolderId, templateId });
 
-	const effectiveSelectedIds = useVisibleSelection(data, state.selectedIds);
+	const effectiveSelectedIds = selection.selectedIds;
 	const folderListing = useFolderListing({
 		scopeId: data.currentFolderId,
 		inSubfolder: data.currentFolderId !== null && !data.filtering,
@@ -199,7 +203,7 @@ function ListPageBody({
 						publishIds={publishableIds(data.entries, effectiveSelectedIds, data.locale)}
 						unpublishIds={unpublishableIds(data.entries, effectiveSelectedIds, data.locale)}
 						hasPublished={hasPublishedSelection(data.entries, effectiveSelectedIds)}
-						onClear={state.clearSelection}
+						onClear={selection.clear}
 						onBulkMove={actions.moveEntries}
 						onBulkPublish={actions.bulkPublish}
 						onBulkUnpublish={actions.bulkUnpublish}
@@ -254,7 +258,7 @@ function ListPageBody({
 							canvasActions={canvasActions}
 							folderActions={folderActions}
 							entryActions={entryActions}
-							onToggleSelect={state.toggleSelect}
+							onToggleSelect={selection.toggle}
 							onSelectFolder={state.selectFolder}
 							transitioning={data.isTransitioning}
 							emptyState={emptyState}
@@ -281,13 +285,8 @@ function ListPageBody({
 							canvasActions={canvasActions}
 							folderActions={folderActions}
 							entryActions={entryActions}
-							onToggleSelectAll={(checked) =>
-								state.toggleSelectAll(
-									data.entries.map((entry) => entry.id),
-									checked,
-								)
-							}
-							onToggleSelect={state.toggleSelect}
+							onToggleSelectAll={selection.toggleAll}
+							onToggleSelect={selection.toggle}
 							onSort={state.toggleSort}
 							onSortSelect={state.setColumnSort}
 							onStatusFilterChange={state.setStatusFilter}
@@ -295,7 +294,7 @@ function ListPageBody({
 							onToggleColumn={(key) => state.toggleColumn(data.columns, key)}
 							onMoveColumn={(key, direction) => state.moveColumn(data.columns, key, direction)}
 							onResizeColumns={(widths) => state.setColumnWidths(data.columns, widths)}
-							onResetColumnWidths={() => state.resetColumnWidths(data.columns)}
+							onResetColumnWidths={state.resetColumnWidths}
 							onResetColumns={state.resetColumns}
 							onSelectFolder={state.selectFolder}
 							transitioning={data.isTransitioning}

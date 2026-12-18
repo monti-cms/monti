@@ -1,6 +1,6 @@
 import { Button, Icon, PageShell, StatusBar, Toast } from "@monti-cms/ui";
 import { RotateCcw } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useMemo, useRef } from "react";
 import { FOLDER_LIMIT } from "../../../entities/folder/model/shelf.ts";
 import { descendantFolderIds } from "../../../entities/folder/model/tree.ts";
 import { useFolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
@@ -9,6 +9,8 @@ import { MediaLoadError } from "../../../entities/media/ui/media-load-error.tsx"
 import { MediaPager } from "../../../entities/media/ui/media-pager.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { SearchChangeOptions } from "../../../shared/lib/search-change.ts";
+import { useEscapeKey } from "../../../shared/lib/use-escape-key.ts";
+import { useScopedSelection } from "../../../shared/lib/use-scoped-selection.ts";
 import { MediaBulkBar } from "./media-bars.tsx";
 import { MediaDetailPanel, type OpenEntryTarget } from "./media-detail-panel.tsx";
 import { MediaGrid } from "./media-grid.tsx";
@@ -39,85 +41,61 @@ export interface MediaPageProps {
 /** 미디어 라이브러리 화면(`#/media?folder&file`). */
 export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchChange, onOpenEntry }: MediaPageProps) {
 	const m = useMessages();
-	const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
-	const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
+	// 콜백이 늘 최신 주소를 보도록 검색값 하나만 ref에 담는다.
+	const latestSearchRef = useRef<MediaSearchState>({ folder, file });
+	latestSearchRef.current = { folder, file };
 
-	const folderRef = useRef(folder);
-	folderRef.current = folder;
-	const fileRef = useRef(file);
-	fileRef.current = file;
-
-	const data = useMediaData({ folder, file, onSearchChange, onResetSelection: clearSelection });
+	const data = useMediaData({ folder, file, onSearchChange });
+	const visibleIds = useMemo(() => data.items.map((item) => item.id), [data.items]);
+	const { selectedIds: effectiveSelectedIds, setSelectedIds } = useScopedSelection(
+		data.selectionScope,
+		visibleIds,
+		data.isTransitioning,
+	);
+	const clearSelection = useCallback(() => setSelectedIds(new Set()), [setSelectedIds]);
 
 	const handleSelectFolder = useCallback(
 		(nextFolderId: string | null) => {
 			setSelectedIds(new Set());
 			data.setPage(1);
-			onSearchChange({ folder: nextFolderId ?? undefined, file: fileRef.current });
+			onSearchChange({ folder: nextFolderId ?? undefined, file: latestSearchRef.current.file });
 		},
-		[data.setPage, onSearchChange],
+		[data.setPage, onSearchChange, setSelectedIds],
 	);
 
 	const handleCloseDetail = useCallback(() => {
-		onSearchChange({ folder: folderRef.current, file: undefined });
+		onSearchChange({ folder: latestSearchRef.current.folder, file: undefined });
 	}, [onSearchChange]);
 
-	const handleCloseDetailAfterTrash = useCallback(() => {
-		onSearchChange({ folder: folderRef.current, file: undefined }, { replace: true });
-	}, [onSearchChange]);
+	// 휴지통으로 보낸 파일 가운데 열린 파일이 있으면 상세를 닫는다(ADM-MED-16.3).
+	const handleFilesTrashed = useCallback(
+		(ids: readonly string[]) => {
+			const { folder: current, file: open } = latestSearchRef.current;
+			if (open && ids.includes(open)) onSearchChange({ folder: current, file: undefined }, { replace: true });
+		},
+		[onSearchChange],
+	);
 
 	const handleOpenFile = useCallback(
 		(id: string) => {
-			onSearchChange({ folder: folderRef.current, file: id });
+			onSearchChange({ folder: latestSearchRef.current.folder, file: id });
 		},
 		[onSearchChange],
 	);
 
 	const actions = useMediaActions({
 		currentFolderId: data.currentFolderId,
-		activeFileId: file,
 		uploadTransport,
 		onClearSelection: clearSelection,
 		onSetSelectedIds: (ids) => setSelectedIds(new Set(ids)),
-		onCloseDetailAfterTrash: handleCloseDetailAfterTrash,
-		onExitTrashedFolder: (trashedId) => {
-			if (folderRef.current === trashedId) {
-				onSearchChange({ folder: undefined, file: fileRef.current }, { replace: true });
-			}
-		},
+		onFilesTrashed: handleFilesTrashed,
 	});
 
-	const effectiveSelectedIds = useMemo(() => {
-		if (selectedIds.size === 0 || data.isTransitioning) return new Set<string>();
-		const visible = new Set(data.items.map((item) => item.id));
-		const next = new Set<string>();
-		for (const id of selectedIds) {
-			if (visible.has(id)) next.add(id);
-		}
-		return next;
-	}, [data.isTransitioning, data.items, selectedIds]);
-
 	// Escape: 다중 선택 해제 → 상세 패널 닫기 순서(ADM-MED-28)
-	useEffect(() => {
-		const onKeyDown = (event: globalThis.KeyboardEvent) => {
-			if (event.isComposing || event.keyCode === 229 || event.key !== "Escape") return;
-			if (actions.folders.dialog || actions.moveTarget || actions.trashConfirm) return;
-			if (effectiveSelectedIds.size > 0) {
-				setSelectedIds(new Set());
-				return;
-			}
-			if (file) handleCloseDetail();
-		};
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [
-		actions.folders.dialog,
-		actions.moveTarget,
-		actions.trashConfirm,
-		effectiveSelectedIds.size,
-		file,
-		handleCloseDetail,
-	]);
+	useEscapeKey(effectiveSelectedIds.size > 0 || Boolean(file), () => {
+		if (effectiveSelectedIds.size > 0) clearSelection();
+		else handleCloseDetail();
+	});
 
 	const disabledMoveFolderIds = useMemo(
 		() =>

@@ -1,0 +1,20 @@
+import { useEffect, useRef } from "react";
+
+/**
+ * 화면 전체의 Escape 키. `active`일 때만 듣는다.
+ * 창이나 메뉴가 Escape를 먼저 처리했거나(`defaultPrevented`) 한글을 조합하는 중이면 아무것도 하지 않는다.
+ */
+export function useEscapeKey(active: boolean, onEscape: () => void) {
+	const handleRef = useRef(onEscape);
+	handleRef.current = onEscape;
+	useEffect(() => {
+		if (!active) return;
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== "Escape" || event.defaultPrevented) return;
+			if (event.isComposing || event.keyCode === 229) return;
+			handleRef.current();
+		};
+		window.addEventListener("keydown", onKeyDown);
+		return () => window.removeEventListener("keydown", onKeyDown);
+	}, [active]);
+}

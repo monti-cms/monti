@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { MediaDetail, MediaListInput } from "../../../data/types.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
 import { folderPlace, listingView } from "../../../entities/folder/model/listing.ts";
@@ -29,11 +29,10 @@ export interface UseMediaDataInput {
 	folder?: string;
 	file?: string;
 	onSearchChange: (next: MediaSearchState, options?: SearchChangeOptions) => void;
-	onResetSelection: () => void;
 }
 
 /** 미디어 목록 · 폴더 · 상세 조회, 필터·정렬·페이지 상태, 주소 복구 훅. */
-export function useMediaData({ folder, file, onSearchChange, onResetSelection }: UseMediaDataInput) {
+export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput) {
 	const client = useAdminClient();
 	const [viewPrefs, setViewPrefs] = usePref("mediaView");
 	const [searchQuery, setSearchQuery] = useState("");
@@ -41,6 +40,12 @@ export function useMediaData({ folder, file, onSearchChange, onResetSelection }:
 	const [sort, setSort] = useState<MediaSort>("created_at");
 	const [order, setOrder] = useState<MediaOrder>("desc");
 	const [page, setPage] = useState(1);
+	// 폴더 전환 시 페이지 초기화(ADM-MED-27). 그리는 도중에 맞춰 첫 그림부터 1쪽이다.
+	const [pageFolder, setPageFolder] = useState(folder);
+	if (pageFolder !== folder) {
+		setPageFolder(folder);
+		setPage(1);
+	}
 
 	const currentFolderId = folder ?? null;
 	const foldersQuery = useQuery(folderQueries.list(client, "media"));
@@ -99,23 +104,6 @@ export function useMediaData({ folder, file, onSearchChange, onResetSelection }:
 		if (!file || !isDetailNotFound) return;
 		onSearchChange({ folder, file: undefined }, { replace: true });
 	}, [file, folder, isDetailNotFound, onSearchChange]);
-
-	// 폴더 전환 시 페이지 초기화(ADM-MED-27)
-	const prevFolderRef = useRef(folder);
-	useEffect(() => {
-		if (prevFolderRef.current === folder) return;
-		prevFolderRef.current = folder;
-		setPage(1);
-	}, [folder]);
-
-	// 폴더·페이지·검색·필터·페이지 크기가 바뀌면 이전 선택을 초기화해 숨겨진 선택이 남지 않게 한다.
-	const selectionScopeKey = `${folder ?? ""}\0${page}\0${searchQuery}\0${kind}\0${viewPrefs.pageSize}`;
-	const prevSelectionScopeRef = useRef(selectionScopeKey);
-	useEffect(() => {
-		if (prevSelectionScopeRef.current === selectionScopeKey) return;
-		prevSelectionScopeRef.current = selectionScopeKey;
-		onResetSelection();
-	}, [onResetSelection, selectionScopeKey]);
 
 	const total = mediaQuery.data?.total ?? 0;
 	const paging = clampMediaPage(total, page, viewPrefs.pageSize);
@@ -208,6 +196,8 @@ export function useMediaData({ folder, file, onSearchChange, onResetSelection }:
 		visibleFolders,
 		isDetailNotFound,
 		view,
+		/** 선택을 비우는 범위: 정렬을 뺀 폴더 · 쪽 · 검색 · 종류 · 쪽 크기. */
+		selectionScope: `${folder ?? ""}\0${page}\0${searchQuery}\0${kind}\0${viewPrefs.pageSize}`,
 		refetchAll,
 	};
 }

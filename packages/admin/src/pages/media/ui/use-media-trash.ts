@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
@@ -14,7 +14,6 @@ export interface MediaTrashConfirmState {
 }
 
 export interface UseMediaTrashInput {
-	activeFileId?: string;
 	notice: Notice<readonly string[]> | null;
 	runGuarded: (task: () => Promise<void>) => Promise<boolean>;
 	invalidateAll: () => Promise<void>;
@@ -22,34 +21,24 @@ export interface UseMediaTrashInput {
 	/** 공용 폴더 작업의 휴지통(잠금 없이 실행). 보냈으면 `true`. */
 	trashFolder: (id: string) => Promise<boolean>;
 	onSetSelectedIds: (ids: readonly string[]) => void;
-	onCloseDetailAfterTrash: () => void;
-	onExitTrashedFolder: (folderId: string) => void;
+	/** 휴지통으로 보낸 파일들. 열린 파일이 있으면 상세를 닫는다. 폴더를 보낸 뒤 그 안에 있었으면 없는 폴더를 바로잡는 쪽이 최상위로 옮긴다. */
+	onFilesTrashed: (ids: readonly string[]) => void;
 }
 
 /** 미디어 파일·폴더 휴지통 이동(쓰는 곳 확인 포함)과 되돌리기 훅. */
 export function useMediaTrash({
-	activeFileId,
 	notice,
 	runGuarded,
 	invalidateAll,
 	showToast,
 	trashFolder,
 	onSetSelectedIds,
-	onCloseDetailAfterTrash,
-	onExitTrashedFolder,
+	onFilesTrashed,
 }: UseMediaTrashInput) {
 	const client = useAdminClient();
 	const queryClient = useQueryClient();
 	const m = useMessages();
 	const [trashConfirm, setTrashConfirm] = useState<MediaTrashConfirmState | null>(null);
-
-	// 비동기 휴지통 완료 시점에 최신 탐색 상태를 비교해 이후 연 파일·폴더를 덮어쓰지 않는다.
-	const activeFileRef = useRef(activeFileId);
-	activeFileRef.current = activeFileId;
-	const closeDetailRef = useRef(onCloseDetailAfterTrash);
-	closeDetailRef.current = onCloseDetailAfterTrash;
-	const exitFolderRef = useRef(onExitTrashedFolder);
-	exitFolderRef.current = onExitTrashedFolder;
 
 	const executeTrashIds = useCallback(
 		async (ids: readonly string[], kind: "file" | "files") => {
@@ -66,9 +55,7 @@ export function useMediaTrash({
 				}
 			}
 			if (movedIds.length > 0) {
-				if (activeFileRef.current && movedIds.includes(activeFileRef.current)) {
-					closeDetailRef.current();
-				}
+				onFilesTrashed(movedIds);
 				if (kind === "files") onSetSelectedIds(failedIds);
 				// 휴지통의 파일은 상세 캐시를 남기지 않는다: 되돌린 뒤 첫 클릭에 옛 오류가 아니라 상세가 열린다.
 				for (const id of movedIds) queryClient.removeQueries({ queryKey: mediaQueries.detail(client, id).queryKey });
@@ -84,7 +71,7 @@ export function useMediaTrash({
 				showToast(errorMessage(m, firstError));
 			}
 		},
-		[client, invalidateAll, m, onSetSelectedIds, queryClient, showToast],
+		[client, invalidateAll, m, onFilesTrashed, onSetSelectedIds, queryClient, showToast],
 	);
 
 	const requestTrashFile = useCallback(
@@ -144,7 +131,7 @@ export function useMediaTrash({
 				return;
 			}
 			const id = current.ids[0] ?? "";
-			if (await trashFolder(id)) exitFolderRef.current(id);
+			await trashFolder(id);
 		});
 	}, [executeTrashIds, runGuarded, trashConfirm, trashFolder]);
 

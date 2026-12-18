@@ -13,12 +13,10 @@ import { useMediaTrash } from "./use-media-trash.ts";
 
 export interface UseMediaActionsInput {
 	currentFolderId: string | null;
-	activeFileId?: string;
 	uploadTransport?: UploadTransport;
 	onClearSelection: () => void;
 	onSetSelectedIds: (ids: readonly string[]) => void;
-	onCloseDetailAfterTrash: () => void;
-	onExitTrashedFolder: (folderId: string) => void;
+	onFilesTrashed: (ids: readonly string[]) => void;
 }
 
 /**
@@ -27,12 +25,10 @@ export interface UseMediaActionsInput {
  */
 export function useMediaActions({
 	currentFolderId,
-	activeFileId,
 	uploadTransport,
 	onClearSelection,
 	onSetSelectedIds,
-	onCloseDetailAfterTrash,
-	onExitTrashedFolder,
+	onFilesTrashed,
 }: UseMediaActionsInput) {
 	const client = useAdminClient();
 	const queryClient = useQueryClient();
@@ -55,15 +51,13 @@ export function useMediaActions({
 	const folders = useFolderActions({ scope: "media", lock: writeLock, notify: showToast, invalidate: invalidateAll });
 
 	const trash = useMediaTrash({
-		activeFileId,
 		notice: notice.notice,
 		runGuarded,
 		invalidateAll,
 		showToast,
 		trashFolder: folders.trash,
 		onSetSelectedIds,
-		onCloseDetailAfterTrash,
-		onExitTrashedFolder,
+		onFilesTrashed,
 	});
 
 	const handleMoveSelect = useCallback(

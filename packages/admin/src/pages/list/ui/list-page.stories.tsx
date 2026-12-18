@@ -9,6 +9,7 @@ import { createMemoryClient, type MemoryClient, type MemoryClientOptions } from 
 import { AdminClientProvider } from "../../../shared/api/provider.tsx";
 import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
 import { type CreateEntryRequest, ListPage, type OpenEntryRequest } from "./list-page.tsx";
+import type { ListSearchPatch } from "./use-list-state.ts";
 
 const BASE_TIME = Date.UTC(2026, 11, 10, 9, 0);
 
@@ -162,6 +163,12 @@ function ListStoryHarness({
 	onCreateEntry,
 }: StoryHarnessProps) {
 	const [activeCollection, setActiveCollection] = useState(collection);
+	// 주소 역할: 컬렉션을 바꾸면 검색값을 비운다.
+	const [search, setSearch] = useState<ListSearchPatch>({ folder: initialFolder, page: initialPage });
+	const switchCollection = (next: string) => {
+		setActiveCollection(next);
+		setSearch({});
+	};
 	const [fallbackClient] = useState(() => client ?? createStoryClient(() => ({})));
 	const [queryClient] = useState(
 		() =>
@@ -179,14 +186,14 @@ function ListStoryHarness({
 							<div className="flex items-center gap-2 border-line-soft border-b bg-block px-4 py-2">
 								<button
 									type="button"
-									onClick={() => setActiveCollection("posts")}
+									onClick={() => switchCollection("posts")}
 									className="state-layer rounded-control px-2 py-1 text-ink text-type-caption"
 								>
 									컬렉션:글
 								</button>
 								<button
 									type="button"
-									onClick={() => setActiveCollection("tags")}
+									onClick={() => switchCollection("tags")}
 									className="state-layer rounded-control px-2 py-1 text-ink text-type-caption"
 								>
 									컬렉션:태그
@@ -196,8 +203,11 @@ function ListStoryHarness({
 						<div className="min-h-0 flex-1">
 							<ListPage
 								collection={activeCollection}
-								folder={initialFolder}
-								page={initialPage}
+								folder={search.folder}
+								q={search.q}
+								page={search.page}
+								locale={search.locale}
+								onSearchChange={setSearch}
 								onOpenEntry={onOpenEntry}
 								onCreateEntry={onCreateEntry}
 							/>
@@ -1815,5 +1825,24 @@ export const RegressionFolderDialogOldErrorStaysGone: Story = {
 		await within(document.body).findByText("폴더 이름을 입력해 주세요.");
 		await userEvent.type(input, "다른 이름");
 		expect(within(document.body).queryByText("보낸 값이 맞지 않아요.")).toBeNull();
+	},
+};
+
+export const RegressionImeEscapeKeepsSelection: Story = {
+	name: "회귀: 한글을 조합하는 중에 누른 Escape는 글 선택을 풀지 않는다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({ entries: [...makeTagAndSeries(), makeEntry("p-1", "글 1")] }));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "글 1" });
+		await userEvent.click(canvas.getByRole("checkbox", { name: "글 1 고르기" }));
+		await canvas.findByText("1개 선택");
+		fireEvent.keyDown(window, { key: "Escape", isComposing: true, keyCode: 229 });
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(canvas.queryByText("1개 선택")).not.toBeNull();
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(canvas.queryByText("1개 선택")).toBeNull());
 	},
 };

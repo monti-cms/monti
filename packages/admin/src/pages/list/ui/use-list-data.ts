@@ -227,6 +227,8 @@ export function useListData(input: UseListDataInput) {
 		childFolders: !filtering && pagination.page === 1 ? directFolders : [],
 		/** 지금 보일 화면. `empty`는 첫 글을 쓰라는 빈 화면, `emptyFolder`는 표 틀과 상위 폴더로를 남긴 빈 안내. */
 		view,
+		/** 선택을 비우는 범위: 조회 입력 전체(폴더 · 언어 · 검색 · 쪽 · 쪽 크기 · 필터 · 정렬). */
+		selectionScope: JSON.stringify(listQueryInput),
 		templates: templatesQuery.data ?? [],
 		schemaReady: schemaQuery.isSuccess,
 		entriesReady: entriesQuery.isSuccess && !entriesQuery.isPlaceholderData,
