@@ -1069,6 +1069,7 @@ function EditorScreen() {
 					onOpenChange={proposals.setOpen}
 					anchor={proposals.anchors[proposals.at]}
 					side={proposals.at === "body" ? "bottom" : "left"}
+					proposalId={proposals.at}
 					index={proposals.left.indexOf(proposals.at) + 1}
 					total={proposals.left.length}
 					onPrevious={() => proposals.step(-1)}

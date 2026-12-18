@@ -61,6 +61,7 @@ function CardDemo({ talk = [] }: { talk?: readonly string[] }) {
 				open={open}
 				onOpenChange={setOpen}
 				anchor={anchor}
+				proposalId="p-1"
 				index={1}
 				total={5}
 				onPrevious={fn()}
@@ -117,6 +118,48 @@ export const Card: Story = {
 /** 주고받은 말이 있을 때. 길어지면 대화만 스크롤되고 답하는 단추와 입력칸은 제자리에 남는다. */
 export const Talk: Story = { name: "제안 창 · 대화", render: () => <CardDemo talk={["왜 ‘새’를 붙였어?"]} /> };
 
+/** 차례를 넘길 수 있는 제안 창. 제안마다 본문의 다른 곳을 고친다. */
+function StepDemo() {
+	const anchor = useRef<HTMLParagraphElement>(null);
+	const [at, setAt] = useState(1);
+	return (
+		<div className="h-60">
+			<p ref={anchor} className="m-0 max-w-160 text-ink text-type-body">
+				설정의 관리자 탭에서 <SuggestedText number={at} before="키를" text="새 키를" active onOpen={() => undefined} />{" "}
+				만든다.
+			</p>
+			<SuggestionCard
+				open
+				onOpenChange={() => undefined}
+				anchor={anchor}
+				proposalId={`p-${at}`}
+				index={at}
+				total={3}
+				onPrevious={() => setAt((n) => (n === 1 ? 3 : n - 1))}
+				onNext={() => setAt((n) => (n === 3 ? 1 : n + 1))}
+				onReject={() => undefined}
+				onAccept={() => undefined}
+				onFollowUp={() => undefined}
+			/>
+		</div>
+	);
+}
+
+/** 이어서 부탁할 글은 그 제안의 것이다. 다른 제안으로 넘기면 칸이 비고, 돌아와도 비어 있다. */
+export const FollowUpPerProposal: Story = {
+	name: "넘기면 이어 부탁 칸이 빈다",
+	render: () => <StepDemo />,
+	play: async () => {
+		await userEvent.type(await screen.findByRole("textbox", { name: "이어서 부탁하기" }), "더 짧게");
+		await userEvent.click(screen.getByRole("button", { name: "다음 제안" }));
+		await expect(await screen.findByRole("dialog", { name: "제안 2 / 3" })).toBeInTheDocument();
+		await expect(screen.getByRole("textbox", { name: "이어서 부탁하기" })).toHaveValue("");
+		await userEvent.click(screen.getByRole("button", { name: "이전 제안" }));
+		await expect(await screen.findByRole("dialog", { name: "제안 1 / 3" })).toBeInTheDocument();
+		await expect(screen.getByRole("textbox", { name: "이어서 부탁하기" })).toHaveValue("");
+	},
+};
+
 function SettingsDemo() {
 	const anchor = useRef<HTMLDivElement>(null);
 	const [open, setOpen] = useState(false);
@@ -142,6 +185,7 @@ function SettingsDemo() {
 				onOpenChange={setOpen}
 				anchor={anchor}
 				side="left"
+				proposalId="p-3"
 				index={3}
 				total={5}
 				onPrevious={() => undefined}
