@@ -182,7 +182,7 @@ export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchC
 
 	return (
 		<>
-			<MediaDropZone disabled={actions.pending} onUploadFiles={actions.handleUploadFiles}>
+			<MediaDropZone disabled={actions.uploadPending} onUploadFiles={actions.handleUploadFiles}>
 				<PageShell
 					width="full"
 					sidePanel={sidePanel}
@@ -197,7 +197,7 @@ export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchC
 							sort={data.sort}
 							order={data.order}
 							view={data.viewPrefs.view}
-							pending={actions.pending}
+							pending={actions.uploadPending}
 							onSelectFolder={handleSelectFolder}
 							onSearchSubmit={data.submitSearch}
 							onSelectKind={data.selectKind}
@@ -236,10 +236,10 @@ export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchC
 						) : undefined
 					}
 					toast={
-						actions.toast ? (
+						actions.notice ? (
 							<Toast>
-								<span>{actions.toast.message}</span>
-								{actions.toast.undoIds && actions.toast.undoIds.length > 0 ? (
+								<span>{actions.notice.message}</span>
+								{actions.notice.undo && actions.notice.undo.length > 0 ? (
 									<Button variant="quiet" size="sm" onClick={actions.handleUndoTrash}>
 										<Icon icon={RotateCcw} size="sm" />
 										{m.list.undo}

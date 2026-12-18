@@ -1316,3 +1316,56 @@ export const RegressionEscapeCancelsRename: Story = {
 		});
 	},
 };
+
+let releaseSlowUpload: () => void = () => {};
+export const RegressionFolderCreateDuringUpload: Story = {
+	name: "회귀: 업로드가 진행되는 동안에도 새 폴더를 만들 수 있다",
+	render: () => {
+		resetMediaPrefs();
+		const gate = new Promise<void>((resolve) => {
+			releaseSlowUpload = resolve;
+		});
+		const client = createStoryClient(() => ({ media: [makeMedia("m-1", "hero.png")] }));
+		const transport: UploadTransport = async () => {
+			await gate;
+		};
+		return <MediaStoryHarness client={client} uploadTransport={transport} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("link", { name: "hero.png" });
+		const fileInput = canvasElement.querySelector<HTMLInputElement>('input[type="file"][aria-label="올리기"]');
+		if (!fileInput) throw new Error("upload input missing");
+		await userEvent.upload(fileInput, makeRealPngFile("slow.png"));
+		await waitFor(() => expect(canvas.getByRole("button", { name: "올리기" })).toBeDisabled());
+
+		const input = await openNewFolderDialog(canvasElement);
+		await userEvent.type(input, "업로드중폴더");
+		const submit = within(document.body).getByRole("button", { name: "만들기" });
+		expect(submit).toBeEnabled();
+		await userEvent.click(submit);
+		await waitFor(() => expect(canvas.queryByRole("link", { name: "업로드중폴더" })).not.toBeNull());
+		expect(canvas.getByRole("button", { name: "올리기" })).toBeDisabled();
+
+		releaseSlowUpload();
+		await waitFor(() => expect(canvas.getByRole("link", { name: "slow.png" })).toBeInTheDocument());
+	},
+};
+
+export const RegressionRenameShowsServerReason: Story = {
+	name: "회귀: 파일 이름 저장이 서버에서 거절되면 그 이유를 보인다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({ media: [makeMedia("m-hero", "hero.png")] }), {
+			failOn: { "media.update": "BAD_REQUEST" },
+		});
+		return <MediaStoryHarness client={client} initialFile="m-hero" />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const input = await canvas.findByRole("textbox", { name: "이름" });
+		await userEvent.clear(input);
+		await userEvent.type(input, "cover{Enter}");
+		await waitFor(() => expect(canvas.queryByText("보낸 값이 맞지 않아요.")).not.toBeNull());
+	},
+};

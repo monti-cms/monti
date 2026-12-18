@@ -1,13 +1,9 @@
 import { useCallback, useRef, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
-import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
+import type { Notice } from "../../../shared/lib/use-notice.ts";
 import { dedupeMediaUses } from "../model/media-model.ts";
-
-export interface MediaToastState {
-	message: string;
-	undoIds?: readonly string[];
-}
 
 export interface MediaTrashConfirmState {
 	kind: "folder" | "file" | "files";
@@ -17,10 +13,10 @@ export interface MediaTrashConfirmState {
 
 export interface UseMediaTrashInput {
 	activeFileId?: string;
-	toast: MediaToastState | null;
-	runGuarded: (task: () => Promise<void>) => Promise<void>;
+	notice: Notice<readonly string[]> | null;
+	runGuarded: (task: () => Promise<void>) => Promise<boolean>;
 	invalidateAll: () => Promise<void>;
-	showToast: (next: MediaToastState) => void;
+	showToast: (message: string, undo?: readonly string[]) => void;
 	onSetSelectedIds: (ids: readonly string[]) => void;
 	onCloseDetailAfterTrash: () => void;
 	onExitTrashedFolder: (folderId: string) => void;
@@ -29,7 +25,7 @@ export interface UseMediaTrashInput {
 /** 미디어 파일·폴더 휴지통 이동(쓰는 곳 확인 포함)과 되돌리기 훅. */
 export function useMediaTrash({
 	activeFileId,
-	toast,
+	notice,
 	runGuarded,
 	invalidateAll,
 	showToast,
@@ -53,11 +49,13 @@ export function useMediaTrash({
 		async (ids: readonly string[], kind: "folder" | "file" | "files") => {
 			const movedIds: string[] = [];
 			const failedIds: string[] = [];
+			let firstError: unknown;
 			for (const id of ids) {
 				try {
 					await client.trash.move({ id });
 					movedIds.push(id);
-				} catch {
+				} catch (error) {
+					if (failedIds.length === 0) firstError = error;
 					failedIds.push(id);
 				}
 			}
@@ -76,9 +74,9 @@ export function useMediaTrash({
 							: movedIds.length === 1
 								? m.media.removed
 								: m.media.filesTrashed(movedIds.length);
-				showToast({ message, undoIds: movedIds });
+				showToast(message, movedIds);
 			} else {
-				showToast({ message: m.errors.unknown });
+				showToast(errorMessage(m, firstError));
 			}
 		},
 		[client, invalidateAll, m, onSetSelectedIds, showToast],
@@ -95,8 +93,8 @@ export function useMediaTrash({
 						return;
 					}
 					await executeTrashIds([id], "file");
-				} catch {
-					showToast({ message: m.errors.unknown });
+				} catch (error) {
+					showToast(errorMessage(m, error));
 				}
 			});
 		},
@@ -113,8 +111,8 @@ export function useMediaTrash({
 					for (const detail of details) {
 						totalUses += dedupeMediaUses(detail.uses).length;
 					}
-				} catch {
-					showToast({ message: m.errors.unknown });
+				} catch (error) {
+					showToast(errorMessage(m, error));
 					return;
 				}
 				if (totalUses > 0) {
@@ -141,29 +139,31 @@ export function useMediaTrash({
 	}, [executeTrashIds, runGuarded, trashConfirm]);
 
 	const handleUndoTrash = useCallback(async () => {
-		const ids = toast?.undoIds;
+		const ids = notice?.undo;
 		if (!ids || ids.length === 0) return;
 		await runGuarded(async () => {
 			let restored = 0;
 			let failed = 0;
+			let firstError: unknown;
 			for (const id of ids) {
 				try {
 					await client.trash.restore({ id });
 					restored += 1;
-				} catch {
+				} catch (error) {
+					if (failed === 0) firstError = error;
 					failed += 1;
 				}
 			}
 			if (restored > 0) await invalidateAll();
 			if (restored === 0) {
-				showToast({ message: m.errors.unknown });
+				showToast(errorMessage(m, firstError));
 			} else if (failed > 0) {
-				showToast({ message: m.list.bulkSummary(restored, failed) });
+				showToast(m.list.bulkSummary(restored, failed));
 			} else {
-				showToast({ message: m.list.restored });
+				showToast(m.list.restored);
 			}
 		});
-	}, [client, invalidateAll, m, runGuarded, showToast, toast]);
+	}, [client, invalidateAll, m, notice, runGuarded, showToast]);
 
 	return {
 		trashConfirm,

@@ -243,7 +243,7 @@ export function MediaDialogs({
 			<ConfirmDialog
 				open={trashConfirm !== null}
 				onOpenChange={(open) => {
-					if (!open && !pending) onCloseTrashConfirm();
+					if (!open) onCloseTrashConfirm();
 				}}
 				title={trashConfirm?.kind === "folder" ? m.list.trashFolderTitle : m.media.deleteUsedTitle}
 				description={
