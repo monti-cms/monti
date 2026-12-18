@@ -38,7 +38,6 @@ export function ListPageDialogs({ actions, folders }: { actions: ListActions; fo
 			/>
 			<UnpublishConfirmDialog
 				state={actions.unpublishConfirm}
-				pending={actions.pending}
 				onClose={actions.closeUnpublishConfirm}
 				onConfirm={actions.confirmUnpublish}
 			/>

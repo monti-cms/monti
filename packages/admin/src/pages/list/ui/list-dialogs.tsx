@@ -15,19 +15,18 @@ export interface UnpublishConfirmState {
 
 export interface UnpublishConfirmDialogProps {
 	state: UnpublishConfirmState | null;
-	pending?: boolean;
 	onClose: () => void;
 	onConfirm: () => void;
 }
 
 /** 단건·일괄 발행 취소 전 확인 대화상자. */
-export function UnpublishConfirmDialog({ state, pending = false, onClose, onConfirm }: UnpublishConfirmDialogProps) {
+export function UnpublishConfirmDialog({ state, onClose, onConfirm }: UnpublishConfirmDialogProps) {
 	const m = useMessages();
 	return (
 		<ConfirmDialog
 			open={state !== null}
 			onOpenChange={(open) => {
-				if (!open && !pending) onClose();
+				if (!open) onClose();
 			}}
 			title={m.editor.more.unpublishTitle}
 			description={m.editor.more.unpublishNote}

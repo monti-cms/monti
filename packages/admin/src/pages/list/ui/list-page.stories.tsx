@@ -1852,22 +1852,25 @@ export const RegressionUndoSurvivesCollectionSwitch: Story = {
 	},
 };
 
+/** 초안 하나와 발행된 글 하나가 있고, 발행이 `publishMs` 걸리는 목록. */
+function renderSlowPublish(publishMs: number) {
+	localStorage.clear();
+	const client = createStoryClient(
+		() => ({
+			entries: [
+				...makeTagAndSeries(),
+				makeEntry("p-draft", "발행할 초안", { locales: { ko: "draft" }, hoursAgo: 1 }),
+				makeEntry("p-pub", "발행된 글", { locales: { ko: "published" }, hoursAgo: 2 }),
+			],
+		}),
+		{ delayMs: { "entries.publish": publishMs } },
+	);
+	return <ListStoryHarness client={client} />;
+}
+
 export const RegressionLockedTrashConfirmStaysOpen: Story = {
 	name: "회귀: 다른 쓰기가 진행되는 동안 휴지통 확인을 누르면 확인창이 열린 채 남는다",
-	render: () => {
-		localStorage.clear();
-		const client = createStoryClient(
-			() => ({
-				entries: [
-					...makeTagAndSeries(),
-					makeEntry("p-draft", "발행할 초안", { locales: { ko: "draft" }, hoursAgo: 1 }),
-					makeEntry("p-pub", "발행된 글", { locales: { ko: "published" }, hoursAgo: 2 }),
-				],
-			}),
-			{ delayMs: { "entries.publish": 800 } },
-		);
-		return <ListStoryHarness client={client} />;
-	},
+	render: () => renderSlowPublish(800),
 	play: async ({ canvas }) => {
 		const draftRow = (await canvas.findByRole("link", { name: "발행할 초안" })).closest("tr") as HTMLElement;
 		await userEvent.click(within(draftRow).getByRole("button", { name: /더보기/ }));
@@ -1886,6 +1889,31 @@ export const RegressionLockedTrashConfirmStaysOpen: Story = {
 		expect(within(document.body).queryByText("발행된 글을 휴지통으로 옮길까요?")).not.toBeNull();
 		await userEvent.click(within(document.body).getByRole("button", { name: "휴지통으로" }));
 		await waitFor(() => expect(canvas.queryByRole("link", { name: "발행된 글" })).toBeNull());
+	},
+};
+
+export const RegressionLockedUnpublishConfirmCloses: Story = {
+	name: "회귀: 다른 쓰기가 진행되는 동안 발행 취소 확인창을 닫을 수 있고, 확인을 누르면 열린 채 남는다",
+	render: () => renderSlowPublish(1500),
+	play: async ({ canvas }) => {
+		const body = within(document.body);
+		const pick = async (title: string, item: string) => {
+			const row = canvas.getByRole("link", { name: title }).closest("tr") as HTMLElement;
+			await userEvent.click(within(row).getByRole("button", { name: /더보기/ }));
+			await userEvent.click(await body.findByRole("menuitem", { name: item }));
+			await waitForMenuClosed();
+		};
+		const dialog = () => body.queryByRole("alertdialog");
+		await canvas.findByRole("link", { name: "발행할 초안" });
+		await pick("발행할 초안", "발행");
+
+		await pick("발행된 글", "발행 취소");
+		await userEvent.click(within(await body.findByRole("alertdialog")).getByRole("button", { name: "발행 취소" }));
+		const afterConfirm = dialog() !== null;
+		await userEvent.click(within(await body.findByRole("alertdialog")).getByRole("button", { name: "취소" }));
+		await waitFor(() => expect(dialog()).toBeNull(), { timeout: 500 });
+		// 발행이 아직 끝나지 않아 잠긴 동안의 일이다.
+		expect([afterConfirm, canvas.queryByText("발행했어요")]).toEqual([true, null]);
 	},
 };
 
