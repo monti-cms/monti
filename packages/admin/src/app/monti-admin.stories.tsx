@@ -171,3 +171,31 @@ export const RegressionNewEntryLeaveAsksOnce: Story = {
 		await waitFor(async () => expect((await title()).value).toBe("회귀 새 글"), { timeout: 5000 });
 	},
 };
+
+export const RegressionUnpublishUsesLocaleAtOpen: Story = {
+	name: "회귀: 발행 취소 확인창을 연 채 뒤로 가서 언어가 바뀌어도, 창을 연 순간의 언어로 발행을 취소한다",
+	args: { hash: "#/c/posts" },
+	play: async ({ canvas, userEvent }) => {
+		await canvas.findByRole("link", { name: "초안과 발행본" }, { timeout: 5000 });
+		window.location.hash = "#/c/posts?locale=en";
+		await waitFor(() => expect(canvas.getByRole("button", { name: "콘텐츠 언어" })).toHaveTextContent("English"));
+		const row = () => canvas.getByRole("link", { name: "초안과 발행본" }).closest("tr") as HTMLElement;
+		await waitFor(() => expect(within(row()).getByText("발행됨")).toBeVisible());
+		await userEvent.click(within(row()).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "발행 취소" }));
+		await screen.findByText("발행을 취소할까요?");
+
+		window.history.back();
+		await waitFor(() => expect(window.location.hash).toBe("#/c/posts"));
+		// 창이 떠 있으면 뒤쪽 화면은 보조 기술에서 가려지므로 숨은 것까지 찾는다.
+		await waitFor(() =>
+			expect(canvas.getByRole("button", { name: "콘텐츠 언어", hidden: true })).toHaveTextContent("한국어"),
+		);
+		await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "발행 취소" }));
+		await waitFor(() => expect(screen.queryByText("발행을 취소할까요?")).toBeNull());
+
+		window.history.forward();
+		await waitFor(() => expect(canvas.getByRole("button", { name: "콘텐츠 언어" })).toHaveTextContent("English"));
+		await waitFor(() => expect(within(row()).queryByText("발행됨")).toBeNull());
+	},
+};

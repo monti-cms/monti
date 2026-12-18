@@ -41,6 +41,8 @@ export function TrashConfirmDialog({ state, onClose, onConfirm }: TrashConfirmDi
 export interface UnpublishConfirmState {
 	ids: string[];
 	bulk: boolean;
+	/** 창을 연 순간의 언어. 확인할 때 이 언어로 보낸다. */
+	locale: string;
 }
 
 export interface UnpublishConfirmDialogProps {

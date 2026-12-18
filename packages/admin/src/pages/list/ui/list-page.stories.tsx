@@ -1726,3 +1726,64 @@ export const RegressionNarrowResizeKeepsOtherColumns: Story = {
 		await waitFor(() => expect(Math.abs(statusWidth() - wideStatus)).toBeLessThan(1));
 	},
 };
+
+export const RegressionUndoSurvivesCollectionSwitch: Story = {
+	name: "회귀: 컬렉션을 바꿔도 되돌리기가 남고, 누르면 원래 컬렉션의 글이 복원된다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			entries: [...makeTagAndSeries(), makeEntry("p-draft", "지울 초안", { locales: { ko: "draft" } })],
+		}));
+		return <ListStoryHarness client={client} allowSwitchCollection />;
+	},
+	play: async ({ canvas }) => {
+		const row = (await canvas.findByRole("link", { name: "지울 초안" })).closest("tr") as HTMLElement;
+		await userEvent.click(within(row).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "휴지통으로" }));
+		await canvas.findByRole("button", { name: "되돌리기" });
+
+		await userEvent.click(canvas.getByRole("button", { name: "컬렉션:태그" }));
+		await canvas.findByRole("link", { name: "디자인" });
+		const undo = canvas.queryByRole("button", { name: "되돌리기" });
+		expect(undo).not.toBeNull();
+		await userEvent.click(undo as HTMLElement);
+		await canvas.findByText("되돌렸어요");
+
+		await userEvent.click(canvas.getByRole("button", { name: "컬렉션:글" }));
+		expect(await canvas.findByRole("link", { name: "지울 초안" })).toBeVisible();
+	},
+};
+
+export const RegressionLockedTrashConfirmStaysOpen: Story = {
+	name: "회귀: 다른 쓰기가 진행되는 동안 휴지통 확인을 누르면 확인창이 열린 채 남는다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(
+			() => ({
+				entries: [
+					...makeTagAndSeries(),
+					makeEntry("p-draft", "발행할 초안", { locales: { ko: "draft" }, hoursAgo: 1 }),
+					makeEntry("p-pub", "발행된 글", { locales: { ko: "published" }, hoursAgo: 2 }),
+				],
+			}),
+			{ delayMs: { "entries.publish": 400 } },
+		);
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		const draftRow = (await canvas.findByRole("link", { name: "발행할 초안" })).closest("tr") as HTMLElement;
+		await userEvent.click(within(draftRow).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "발행" }));
+
+		const pubRow = canvas.getByRole("link", { name: "발행된 글" }).closest("tr") as HTMLElement;
+		await userEvent.click(within(pubRow).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "휴지통으로" }));
+		await within(document.body).findByText("발행된 글을 휴지통으로 옮길까요?");
+		await userEvent.click(within(document.body).getByRole("button", { name: "휴지통으로" }));
+
+		await canvas.findByText("발행했어요");
+		expect(within(document.body).queryByText("발행된 글을 휴지통으로 옮길까요?")).not.toBeNull();
+		await userEvent.click(within(document.body).getByRole("button", { name: "휴지통으로" }));
+		await waitFor(() => expect(canvas.queryByRole("link", { name: "발행된 글" })).toBeNull());
+	},
+};
