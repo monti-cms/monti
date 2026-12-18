@@ -57,6 +57,11 @@ function extremeFolders(): Folder[] {
 	return [...chain, ...others];
 }
 
+/** 미디어 폴더 20개(모두 맨 위): 미디어 선반과 피커가 폴더를 접는 모습을 본다. 번호는 글 폴더 다음(101부터). */
+const MEDIA_FOLDER_COUNT = 20;
+const extremeMediaFolders = (): Folder[] =>
+	Array.from({ length: MEDIA_FOLDER_COUNT }, (_, index) => folder(FOLDER_COUNT + index + 1, "media", nameAt(index)));
+
 /** `posts` · `tags`에 더하는 컬렉션의 이름과 글 수. 본문이 없는 것도 섞는다. */
 const COLLECTIONS: readonly { label: string; count: number; body?: boolean }[] = [
 	{ label: "시리즈", count: 12 },
@@ -103,7 +108,7 @@ function extraEntries(): Entry[] {
 }
 
 /**
- * 극단 사례(plan §3.4): 언어 18개, 컬렉션 16개, 태그 64개, 폴더 100개(깊이 6), 글 1,000개, 큰 · 긴 이름 미디어, 키 30개, 휴지통 500개.
+ * 극단 사례(plan §3.4): 언어 18개, 컬렉션 16개, 태그 64개, 글 폴더 100개(깊이 6) · 미디어 폴더 20개, 글 1,000개, 큰 · 긴 이름 미디어, 키 30개, 휴지통 500개.
  * 맨 앞 글은 200자 제목 · 120자 슬러그 · 여섯 단계 폴더 · 태그 14개 · 긴 요약 · 긴 본문을 다 갖고, 둘째 글은 제목도 슬러그도 없다.
  */
 export function extremeFixtures(): Fixtures {
@@ -167,7 +172,7 @@ export function extremeFixtures(): Fixtures {
 		admin: { id: idOf(9, 1), email: "a-very-long-administrator-address@example-company-domain.dev" },
 		schema: extremeSchema(),
 		entries: [...posts, ...tagEntries(TAG_NAMES, "en"), ...extraEntries()],
-		folders: extremeFolders(),
+		folders: [...extremeFolders(), ...extremeMediaFolders()],
 		media: extremeMedia,
 		trash: Array.from({ length: 500 }, (_, index) => ({
 			kind: (["entry", "folder", "media"] as const)[index % 3],

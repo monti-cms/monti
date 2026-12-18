@@ -37,6 +37,8 @@ export const en: Messages = {
 		noTemplates: "No templates",
 		newFolder: "New folder",
 		parentFolder: "Parent folder",
+		showAllFolders: (count) => `Show all ${count} folders`,
+		collapseFolders: "Show fewer",
 		duplicate: "Duplicate",
 		duplicated: "Entry duplicated",
 		undo: "Undo",

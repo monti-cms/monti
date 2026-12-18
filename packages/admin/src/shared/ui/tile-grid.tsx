@@ -33,12 +33,20 @@ export interface TileCardProps {
 const FRAME_BASE =
 	"relative flex h-36 w-full items-center justify-center overflow-hidden rounded-block border transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none";
 
+/** 카드 테두리 상태. 고른 카드가 다른 상태보다 앞서고, 지나가는 상태(메뉴 열림)보다 또렷하게 3px로 선다. */
+const FRAME_STATE = {
+	selected: "border-primary ring-2 ring-primary",
+	active:
+		"border-ink ring-2 ring-ink/15 group-data-[popup-open]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20",
+	idle: "border-line group-hover/tile:border-line-strong group-data-[popup-open]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20",
+} as const;
+
 const TITLE_TONE = {
 	ink: "font-semibold text-ink",
 	soft: "font-normal text-ink-soft",
 } as const;
 
-/** 미디어 파일·글 시트 공용 그리드 카드: 144px 프레임 · 선택/활성/우클릭 테두리 · 상단 24×24 체크박스/더보기 · 하단 2줄 캡션. */
+/** 미디어 파일·글 시트 공용 그리드 카드: 144px 프레임 · 선택/활성/우클릭 테두리 · 상단 24px 둥근 고르기 표시/더보기 · 하단 2줄 캡션. */
 export function TileCard({
 	slot,
 	surface = "fill",
@@ -61,11 +69,7 @@ export function TileCard({
 	dragging = false,
 }: TileCardProps) {
 	const bgClass = surface === "block" ? "bg-block" : "bg-fill";
-	const frameStateClass = selected
-		? "border-primary ring-2 ring-primary/20"
-		: active
-			? "border-ink ring-2 ring-ink/15 group-data-[popup-open]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20"
-			: "border-line group-hover/tile:border-line-strong group-data-[popup-open]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20";
+	const frameStateClass = FRAME_STATE[selected ? "selected" : active ? "active" : "idle"];
 
 	return (
 		<ContextMenu
@@ -109,11 +113,9 @@ export function TileCard({
 								: "opacity-0 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 group-data-[popup-open]/tile:opacity-100"
 						}`}
 					>
-						<span
-							onPointerDown={(event) => event.stopPropagation()}
-							className="pointer-events-auto inline-flex size-6 items-center justify-center rounded-control bg-block/95 ring-1 ring-line backdrop-blur-xs"
-						>
+						<span onPointerDown={(event) => event.stopPropagation()} className="pointer-events-auto inline-flex">
 							<Checkbox
+								variant="badge"
 								checked={selected}
 								aria-label={checkboxLabel}
 								onCheckedChange={(checked) => onToggleSelect(Boolean(checked))}
@@ -144,16 +146,12 @@ export interface PickTileProps {
 	checked: boolean;
 }
 
-/** 고르기만 하는 카드(미디어 피커). 카드 어디를 눌러도 골라지고, 고른 표시는 `TileCard`와 같은 자리 · 같은 테두리다. */
+/** 고르기만 하는 카드(미디어 피커). 카드 어디를 눌러도 골라지고, 고른 표시는 `TileCard`와 같은 자리 · 같은 둥근 표시 · 같은 테두리다. */
 export function PickTile({ slot, preview, title, meta, pick, checked }: PickTileProps) {
 	const id = useId();
 	return (
 		<article data-slot={slot} className="group/tile relative flex min-w-0 flex-col gap-2">
-			<div
-				className={`${FRAME_BASE} bg-fill ${checked ? "border-primary ring-2 ring-primary/20" : "border-line group-hover/tile:border-line-strong"}`}
-			>
-				{preview}
-			</div>
+			<div className={`${FRAME_BASE} bg-fill ${FRAME_STATE[checked ? "selected" : "idle"]}`}>{preview}</div>
 			<div className="flex min-w-0 flex-col gap-0.5">
 				<label
 					htmlFor={id}
@@ -165,14 +163,20 @@ export function PickTile({ slot, preview, title, meta, pick, checked }: PickTile
 				{meta}
 			</div>
 			<span
-				className={`absolute start-2 top-2 z-10 inline-flex size-6 items-center justify-center rounded-control bg-block/95 ring-1 ring-line backdrop-blur-xs transition-opacity duration-150 motion-reduce:transition-none ${
+				className={`absolute start-2 top-2 z-10 inline-flex transition-opacity duration-150 motion-reduce:transition-none ${
 					checked ? "opacity-100" : "opacity-0 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100"
 				}`}
 			>
 				{pick.many ? (
-					<Checkbox id={id} aria-label={title} checked={checked} onCheckedChange={(next) => pick.onChange(next)} />
+					<Checkbox
+						id={id}
+						variant="badge"
+						aria-label={title}
+						checked={checked}
+						onCheckedChange={(next) => pick.onChange(next)}
+					/>
 				) : (
-					<Radio id={id} aria-label={title} value={pick.value} />
+					<Radio id={id} variant="badge" aria-label={title} value={pick.value} />
 				)}
 			</span>
 		</article>

@@ -107,9 +107,10 @@ function CollectionListRoute() {
 						/>
 					) : undefined
 				}
-				onSearchChange={(next) =>
+				onSearchChange={(next, options) =>
 					navigate({
 						search: { ...next, entry: search.entry },
+						replace: options?.replace,
 					})
 				}
 				onOpenEntry={({ id, locale }) =>

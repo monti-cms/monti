@@ -91,6 +91,16 @@ export function MediaNoMatchState({ onClear }: { onClear: () => void }) {
 	);
 }
 
+/** 하위 폴더 안에 파일도 폴더도 없을 때. 상위 폴더로는 그대로 두고 제목만 보인다. */
+export function MediaEmptyFolderState() {
+	const m = useMessages();
+	return (
+		<div className="flex flex-1 items-center justify-center py-12">
+			<EmptyState title={m.media.empty.title} />
+		</div>
+	);
+}
+
 /** 파일 드래그 진입 시에만 캔버스 전체에 점선 드롭 오버레이를 띄우는 업로드 영역. */
 export function MediaDropZone({
 	disabled = false,

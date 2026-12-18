@@ -4,6 +4,7 @@ import type { MediaItem } from "../../../data/types.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { folderQueries } from "../../folder/api/queries.ts";
+import { childFolders } from "../../folder/model/shelf.ts";
 import { folderPath } from "../../folder/model/tree.ts";
 import { mediaQueries } from "../api/queries.ts";
 import { buildMediaListInput, clampMediaPage, type MediaKind, type MediaPageSize } from "../model/media-file.ts";
@@ -46,7 +47,7 @@ function usePickerPlace(imageOnly: boolean) {
 		kind,
 		pageSize,
 		breadcrumbs: folderId ? folderPath(allFolders, folderId) : [],
-		folders: browsing ? allFolders.filter((folder) => folder.parent_id === folderId) : [],
+		folders: browsing ? childFolders(allFolders, folderId) : [],
 		showParent: browsing && folderId !== null,
 		parentFolderId: allFolders.find((folder) => folder.id === folderId)?.parent_id ?? null,
 		items: list.data?.items ?? [],

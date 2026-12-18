@@ -75,7 +75,7 @@ export function FolderTableRow({
 	titleColIndex: number;
 	actions: FolderMenuActions;
 }) {
-	const { setNodeRef, listeners, isOver, isDragging, suppressClick } = useFolderDragAndDrop(folder);
+	const { setNodeRef, listeners, isOver, isDragging } = useFolderDragAndDrop(folder);
 	return (
 		<SharedFolderTableRow
 			folder={folder}
@@ -86,7 +86,6 @@ export function FolderTableRow({
 			rowRef={setNodeRef}
 			dropTarget={isOver}
 			dragging={isDragging}
-			suppressClick={suppressClick}
 			rowListeners={listeners}
 		/>
 	);
@@ -115,7 +114,7 @@ export function EntryTableRow({
 	onToggleSelect: (id: string, checked: boolean) => void;
 }) {
 	const m = useMessages();
-	const { rawTitle, displayTitle, status, isFallback, sourceLocale, listeners, setNodeRef, isDragging, suppressClick } =
+	const { rawTitle, displayTitle, status, isFallback, sourceLocale, listeners, setNodeRef, isDragging } =
 		useEntryItemDrag({ entry, selectedLocale, selected, selectedIds, untitled: m.list.untitled });
 
 	return (
@@ -126,9 +125,7 @@ export function EntryTableRow({
 					interactive
 					selected={selected}
 					dragging={isDragging}
-					onClick={() => {
-						if (!suppressClick()) actions.onOpenEntry(entry);
-					}}
+					onClick={() => actions.onOpenEntry(entry)}
 					{...listeners}
 				>
 					<TableCell
@@ -162,7 +159,7 @@ export function EntryTableRow({
 											onClick={(event) => {
 												event.preventDefault();
 												event.stopPropagation();
-												if (!suppressClick()) actions.onOpenEntry(entry);
+												actions.onOpenEntry(entry);
 											}}
 											className={
 												isUntitled || isFallback

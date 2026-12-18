@@ -96,9 +96,11 @@ describe("데모 도우미", () => {
 			18, 1000, 30, 500,
 		]);
 		const counts = countByCollection(extreme.entries);
-		expect([extreme.folders.length, Object.keys(extreme.schema.collections).length, counts.tags]).toEqual([
-			100, 16, 64,
+		const folderCount = (scope: string) => extreme.folders.filter((folder) => folder.scope === scope).length;
+		expect([folderCount("posts"), folderCount("media"), Object.keys(extreme.schema.collections).length]).toEqual([
+			100, 20, 16,
 		]);
+		expect(counts.tags).toBe(64);
 		expect(new Set(extreme.entries.map((e) => e.id)).size).toBe(extreme.entries.length);
 		expect(posts[0].fields.tags).toHaveLength(14);
 		expect(validateDoc(posts[0].body)).toEqual([]);

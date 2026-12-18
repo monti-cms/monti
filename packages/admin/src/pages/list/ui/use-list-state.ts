@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { SearchChangeOptions } from "../../../shared/lib/search-change.ts";
 import { usePref } from "../../../shared/settings/prefs.ts";
 import { type ColumnDef, type ColumnPrefs, moveColumn, toggleColumn } from "../model/columns.ts";
 import { normalizeSearch } from "../model/query.ts";
@@ -22,7 +23,7 @@ export interface ListSearchPatch {
 const OPEN_OVERLAY_SELECTOR =
 	'[data-slot="dialog-content"],[data-slot="alert-dialog-content"],[data-slot="popover-content"],[data-slot="dropdown-menu-content"],[data-slot="context-menu-content"]';
 
-/** 목록 화면의 URL/내부 조회 상태, 필터·정렬·선택, 개인 보기 설정, Escape 해제, 컬렉션 전환 초기화를 관리한다. */
+/** 목록 화면의 URL/내부 조회 상태, 필터·정렬·선택, 개인 보기 설정, Escape 해제를 관리한다. 컬렉션이 바뀌면 `ListPage`가 통째로 다시 그려 초기화한다. */
 export function useListState({
 	collection,
 	folder,
@@ -36,7 +37,7 @@ export function useListState({
 	q?: string;
 	page?: number;
 	locale?: string;
-	onSearchChange?: (next: ListSearchPatch) => void;
+	onSearchChange?: (next: ListSearchPatch, options?: SearchChangeOptions) => void;
 }) {
 	const [listView, setListView] = usePref("listView");
 	const [allColumnPrefs, setAllColumnPrefs] = usePref("listColumns");
@@ -59,8 +60,8 @@ export function useListState({
 	const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 
 	const updateSearch = useCallback(
-		(patch: ListSearchPatch) => {
-			if (controlled) onSearchChange?.(patch);
+		(patch: ListSearchPatch, options?: SearchChangeOptions) => {
+			if (controlled) onSearchChange?.(patch, options);
 			else {
 				setInternalFolder(patch.folder);
 				setInternalQ(patch.q);
@@ -70,19 +71,6 @@ export function useListState({
 		},
 		[controlled, onSearchChange],
 	);
-
-	// 컬렉션 전환 시 폴더·검색·필터·정렬·선택·페이지를 모두 초기화한다(`ADM-LST-20.3`).
-	const prevCollection = useRef(collection);
-	useEffect(() => {
-		if (prevCollection.current === collection) return;
-		prevCollection.current = collection;
-		setStatusFilter([]);
-		setFieldFilters({});
-		setSort("created_at");
-		setOrder("desc");
-		setSelectedIds(new Set());
-		updateSearch({});
-	}, [collection, updateSearch]);
 
 	// 폴더·언어·검색·페이지 변경 시 체크박스 선택을 초기화한다(`ADM-LST-20.1`).
 	const scopeKey = `${collection}|${activeFolder ?? ""}|${selectedLocale ?? ""}|${activeQ ?? ""}|${activePage}`;
@@ -119,6 +107,14 @@ export function useListState({
 		},
 		[activeQ, selectedLocale, updateSearch],
 	);
+	// 조회 결과와 어긋난 자리(없는 폴더 · 범위 밖 쪽)를 바로잡는다. 사람이 고른 자리가 아니므로 기록을 덮는다.
+	const correctPlace = useCallback(
+		(place: { folder?: string; page: number }) => {
+			setSelectedIds(new Set());
+			updateSearch({ folder: place.folder, q: activeQ, page: place.page, locale: selectedLocale }, { replace: true });
+		},
+		[activeQ, selectedLocale, updateSearch],
+	);
 	const savedCols = allColumnPrefs[collection];
 
 	return {
@@ -136,6 +132,7 @@ export function useListState({
 		savedCols,
 		clearSelection,
 		setPage,
+		correctPlace,
 		setPageSize: (nextSize: 25 | 50 | 100) => {
 			setListView({ ...listView, pageSize: nextSize });
 			setSelectedIds(new Set());

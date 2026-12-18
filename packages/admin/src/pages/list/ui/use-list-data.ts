@@ -4,6 +4,7 @@ import type { EntryListInput } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
+import { childFolders } from "../../../entities/folder/model/shelf.ts";
 import { folderPath } from "../../../entities/folder/model/tree.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
 import { schemaQueries, templateQueries } from "../../../entities/schema/api/queries.ts";
@@ -182,16 +183,27 @@ export function useListData(input: UseListDataInput) {
 	const pagination = clampPagination(total, input.page, input.pageSize);
 
 	const allFolders = foldersQuery.data ?? [];
+	// 다시 불러오는 중에는 판단하지 않는다. 다른 탭에서 막 만든 폴더를 낡은 캐시로 없다고 보지 않게 한다.
 	const folderMissing =
-		foldersQuery.isSuccess && currentFolderId !== null && !allFolders.some((item) => item.id === currentFolderId);
+		foldersQuery.isSuccess &&
+		!foldersQuery.isFetching &&
+		currentFolderId !== null &&
+		!allFolders.some((item) => item.id === currentFolderId);
 	const breadcrumbs = useMemo(() => folderPath(allFolders, input.folder), [allFolders, input.folder]);
-	const childFolders = useMemo(
-		() => (!filtering && pagination.page === 1 ? allFolders.filter((item) => item.parent_id === currentFolderId) : []),
-		[allFolders, currentFolderId, filtering, pagination.page],
-	);
+	const directFolders = useMemo(() => childFolders(allFolders, currentFolderId), [allFolders, currentFolderId]);
 
 	const isError = schemaQuery.isError || foldersQuery.isError || entriesQuery.isError;
-	const isLoading = !isError && (schemaQuery.isPending || entriesQuery.isPending);
+	// 폴더를 아직 모르거나 없는 폴더를 바로잡는 중이면 빈 화면이 잠깐 비치지 않게 불러오는 중으로 둔다.
+	const isLoading =
+		!isError && (schemaQuery.isPending || entriesQuery.isPending || foldersQuery.isPending || folderMissing);
+	const nothingHere =
+		!isLoading &&
+		!isError &&
+		!entriesQuery.isPlaceholderData &&
+		!filtering &&
+		total === 0 &&
+		entries.length === 0 &&
+		directFolders.length === 0;
 
 	return {
 		locales,
@@ -213,7 +225,12 @@ export function useListData(input: UseListDataInput) {
 		pagination,
 		allFolders,
 		breadcrumbs,
-		childFolders,
+		childFolders: !filtering && pagination.page === 1 ? directFolders : [],
+		/** 맨 위에 글도 폴더도 없다: 첫 글을 쓰라는 빈 화면. */
+		isEmptyCollection: nothingHere && currentFolderId === null,
+		/** 하위 폴더 안이 비었다: 표 틀과 상위 폴더로는 남기고 빈 안내만. */
+		isEmptyFolder: nothingHere && currentFolderId !== null,
+		isNoMatch: !isLoading && !isError && filtering && entries.length === 0,
 		templates: templatesQuery.data ?? [],
 		schemaReady: schemaQuery.isSuccess,
 		entriesReady: entriesQuery.isSuccess && !entriesQuery.isPlaceholderData,

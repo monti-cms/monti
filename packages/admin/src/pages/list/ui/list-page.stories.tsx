@@ -563,7 +563,7 @@ export const PaginationSortAndSheetView: Story = {
 		await userEvent.click(canvas.getByRole("radio", { name: "시트 보기" }));
 		await waitFor(() => {
 			// ADM-LST-6.5
-			expect(canvasElement.querySelectorAll('[data-slot="sheet-folder-tile"]').length).toBe(2);
+			expect(canvasElement.querySelectorAll('[data-slot="folder-tile"]').length).toBe(2);
 		});
 		// ADM-LST-6.5
 		expect(canvasElement.querySelectorAll('[data-slot="sheet-entry-tile"]').length).toBe(30);
@@ -1295,6 +1295,104 @@ export const EscapeClosesOverlaysAndSelection: Story = {
 
 let singleMoveClient: MemoryClient | null = null;
 
+export const EmptyFolderKeepsParentRow: Story = {
+	name: "ADM-LST-28 빈 폴더에 들어가도 표와 상위 폴더 행이 남아 위로 돌아갈 수 있다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			folders: [makeFolder("f-empty", "빈 폴더")],
+			entries: [...makeTagAndSeries(), makeEntry("p-root", "루트 글", { hoursAgo: 1 })],
+		}));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await userEvent.click(await canvas.findByRole("link", { name: "빈 폴더" }));
+		// ADM-LST-28.1
+		expect(await canvas.findByText("아직 글이 없어요")).toBeVisible();
+		// ADM-LST-28.1
+		expect(canvas.getByRole("columnheader", { name: /제목/ })).toBeVisible();
+		// ADM-LST-28.1
+		expect(canvas.getByRole("link", { name: "상위 폴더로" }).closest("tr")).toBeVisible();
+
+		await userEvent.click(canvas.getByRole("radio", { name: "시트 보기" }));
+		const parentTile = await waitFor(() => {
+			const tile = canvasElement.querySelector<HTMLElement>('[data-slot="folder-parent-tile"]');
+			if (!tile) throw new Error("상위 폴더 타일을 기다린다");
+			return tile;
+		});
+		// ADM-LST-28.2
+		expect(parentTile).toBeVisible();
+		// ADM-LST-28.2
+		expect(canvas.getByText("아직 글이 없어요")).toBeVisible();
+		await userEvent.click(within(parentTile).getByRole("link", { name: "상위 폴더로" }));
+		// ADM-LST-28.2
+		expect(await canvas.findByRole("link", { name: "루트 글" })).toBeVisible();
+	},
+};
+
+const tenFolders = () => Array.from({ length: 10 }, (_, i) => makeFolder(`f-${i + 1}`, `폴더 ${i + 1}`));
+const folderNames = (count: number) => Array.from({ length: count }, (_, i) => `폴더 ${i + 1}`);
+
+export const ManyFoldersCollapse: Story = {
+	name: "ADM-LST-29 폴더가 많으면 앞의 몇 개만 보이고 모두 보기와 접기로 펼치고 접는다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			// 이름순이 만든 차례와 다르게 섞어 둔다.
+			folders: [...tenFolders()].reverse(),
+			entries: [...makeTagAndSeries(), makeEntry("p-root", "루트 글", { hoursAgo: 1 })],
+		}));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const rowNames = () =>
+			Array.from(canvasElement.querySelectorAll('tbody a[href*="?folder="]')).map((link) => link.textContent);
+		await canvas.findByRole("link", { name: "루트 글" });
+		// ADM-LST-29.1
+		expect(rowNames()).toEqual(folderNames(5));
+		await userEvent.click(canvas.getByRole("button", { name: "폴더 10개 모두 보기" }));
+		// ADM-LST-29.1
+		await waitFor(() => expect(rowNames()).toEqual(folderNames(10)));
+		await userEvent.click(canvas.getByRole("button", { name: "접기" }));
+		// ADM-LST-29.1
+		await waitFor(() => expect(rowNames()).toEqual(folderNames(5)));
+
+		const tileNames = () =>
+			Array.from(canvasElement.querySelectorAll('[data-slot="folder-tile"] a')).map((link) => link.textContent);
+		await userEvent.click(canvas.getByRole("radio", { name: "시트 보기" }));
+		// ADM-LST-29.2
+		await waitFor(() => expect(tileNames()).toEqual(folderNames(7)));
+		await userEvent.click(canvas.getByRole("button", { name: "폴더 10개 모두 보기" }));
+		// ADM-LST-29.2
+		await waitFor(() => expect(tileNames()).toEqual(folderNames(10)));
+		await userEvent.click(canvas.getByRole("button", { name: "접기" }));
+		// ADM-LST-29.2
+		await waitFor(() => expect(tileNames()).toEqual(folderNames(7)));
+	},
+};
+
+export const RegressionNewFolderStaysVisibleWhenCollapsed: Story = {
+	name: "회귀: 폴더가 접혀 있어도 방금 만든 폴더는 보인다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			folders: tenFolders(),
+			entries: [...makeTagAndSeries(), makeEntry("p-root", "루트 글", { hoursAgo: 1 })],
+		}));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByRole("link", { name: "루트 글" });
+		fireEvent.contextMenu(canvasElement.querySelector('[data-slot="list-table-canvas"]') as HTMLElement);
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "새 폴더" }));
+		// 이름순으로 맨 뒤에 서는 이름이라 접힌 다섯 줄 밖이다.
+		await userEvent.type(await within(document.body).findByLabelText("폴더 이름"), "하늘");
+		await userEvent.click(within(document.body).getByRole("button", { name: "만들기" }));
+		expect(await canvas.findByRole("link", { name: "하늘" })).toBeVisible();
+		expect(canvas.getByRole("button", { name: "폴더 11개 모두 보기" })).toBeVisible();
+	},
+};
+
 export const RegressionSingleMovePrunesSelection: Story = {
 	name: "회귀: 단건 이동 후 남은 선택 항목을 드래그해도 이미 옮긴 글은 따라가지 않는다",
 	render: () => {
@@ -1478,7 +1576,7 @@ export const RegressionSearchableTagFilter: Story = {
 const onOpenAfterDrag = fn();
 
 export const RegressionTitleDragCancelDoesNotOpen: Story = {
-	name: "회귀: 글을 제목으로 끌다가 제자리에 놓으면 글을 열지 않는다",
+	name: "회귀: 글을 제목으로 끌다가 제자리에 놓거나 Escape로 취소하면 글을 열지 않는다",
 	render: () => {
 		localStorage.clear();
 		onOpenAfterDrag.mockClear();
@@ -1490,17 +1588,33 @@ export const RegressionTitleDragCancelDoesNotOpen: Story = {
 	play: async ({ canvas }) => {
 		const title = await canvas.findByRole("link", { name: "끌어 볼 글" });
 		const row = title.closest("tr") as HTMLElement;
-		dragRowToFolder(title, row);
-		// 브라우저는 누른 곳과 놓은 곳이 같은 제목이면 이어서 클릭을 보낸다.
 		const hashBefore = window.location.hash;
-		const followsLink = fireEvent.click(title);
-		expect(followsLink).toBe(false);
+		dragRowToFolder(title, row);
+		// 브라우저는 누른 곳과 놓은 곳이 같은 제목이면 이어서 마우스 클릭(`detail: 1`)을 보낸다.
+		expect(fireEvent.click(title, { detail: 1 })).toBe(false);
 		expect(window.location.hash).toBe(hashBefore);
 		expect(onOpenAfterDrag).not.toHaveBeenCalled();
 
-		await new Promise((resolve) => setTimeout(resolve, 200));
-		await userEvent.click(title);
-		expect(onOpenAfterDrag).toHaveBeenCalledTimes(1);
+		// 끄는 중에 Escape로 취소하고, 한참 뒤에 손을 떼도 따라오는 클릭은 글을 열지 않는다.
+		const { left, top, width, height } = title.getBoundingClientRect();
+		const at = { bubbles: true, isPrimary: true, button: 0, clientX: left + width / 2, clientY: top + height / 2 };
+		fireEvent.pointerDown(title, at);
+		fireEvent.pointerMove(document, { ...at, clientY: at.clientY + 20 });
+		await waitFor(() => expect(document.querySelector('[data-slot="list-drag-overlay"]')).not.toBeNull());
+		fireEvent.keyDown(document, { key: "Escape", code: "Escape" });
+		await waitFor(() => expect(document.querySelector('[data-slot="list-drag-overlay"]')).toBeNull());
+		// 취소한 뒤에도 잠시 누른 채로 있다가 뗀다.
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		fireEvent.pointerUp(document, at);
+		expect(fireEvent.click(title, { detail: 1 })).toBe(false);
+		expect(onOpenAfterDrag).not.toHaveBeenCalled();
+
+		// 다음 클릭은 바로 연다(dnd-kit이 끌기 뒤 50ms 동안 클릭 전파를 멈추므로 기다리며 누른다).
+		const cell = row.querySelectorAll("td")[1] as HTMLElement;
+		await waitFor(() => {
+			if (onOpenAfterDrag.mock.calls.length === 0) fireEvent.click(cell, { detail: 1 });
+			expect(onOpenAfterDrag).toHaveBeenCalledTimes(1);
+		});
 	},
 };
 

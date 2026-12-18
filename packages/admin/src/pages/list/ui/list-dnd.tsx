@@ -13,16 +13,30 @@ import {
 } from "@dnd-kit/core";
 import { Icon } from "@monti-cms/ui";
 import { FileText, Folder as FolderIcon } from "lucide-react";
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import type { Entry, Folder } from "../../../data/types.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
 import { resolveRowStatus } from "../model/rows.ts";
 
-const DragGuardContext = createContext<() => boolean>(() => false);
-
-/** 방금 드래그를 마친 직후(150ms 안)라면 클릭 열기를 무시한다. */
-function useSuppressClickAfterDrag(): () => boolean {
-	return useContext(DragGuardContext);
+/**
+ * 끌기를 시작한 이 누름이 끝날 때 따라오는 클릭 하나를 삼킨다. 제자리에 놓거나 Escape로 취소한 뒤 오래 누르고 있어도 막는다.
+ * 클릭이 오지 않으면 다음 누름에서 풀린다. 키보드 클릭(`detail === 0`)은 그대로 둔다.
+ * 칸들이 `pointerdown`을 멈추고 dnd-kit은 `document`에서 듣기 때문에 `window` 캡처에서 막는다.
+ */
+function swallowClickOfThisPress() {
+	const armed = new AbortController();
+	const options = { capture: true, signal: armed.signal };
+	window.addEventListener(
+		"click",
+		(event) => {
+			if (event.detail === 0) return;
+			event.preventDefault();
+			event.stopPropagation();
+			armed.abort();
+		},
+		options,
+	);
+	window.addEventListener("pointerdown", () => armed.abort(), options);
 }
 
 interface EntryDragData {
@@ -75,7 +89,6 @@ export function ListDndProvider({
 	onDropFolderOnFolder?: (folderId: string, targetParentId: string | null) => void;
 }) {
 	const [activeDrag, setActiveDrag] = useState<ActiveDragState | null>(null);
-	const lastDragEndRef = useRef(0);
 	const sensors = useSensors(
 		useSensor(PointerSensor, {
 			activationConstraint: { distance: 6 },
@@ -83,6 +96,7 @@ export function ListDndProvider({
 	);
 
 	const handleDragStart = (event: DragStartEvent) => {
+		swallowClickOfThisPress();
 		const data = event.active.data.current as ActiveDragData | undefined;
 		if (data?.kind === "entry") {
 			setActiveDrag({ kind: "entry", count: data.ids.length, label: data.label });
@@ -92,7 +106,6 @@ export function ListDndProvider({
 	};
 
 	const handleDragEnd = (event: DragEndEvent) => {
-		lastDragEndRef.current = Date.now();
 		const activeData = event.active.data.current as ActiveDragData | undefined;
 		const overData = event.over?.data.current as FolderDropData | undefined;
 		setActiveDrag(null);
@@ -104,51 +117,35 @@ export function ListDndProvider({
 		}
 	};
 
-	const shouldSuppressClick = useCallback(() => Date.now() - lastDragEndRef.current < 150, []);
-
-	// dnd-kit은 끌기 직후의 클릭이 React에 닿기 전에 전파만 멈춘다. 제목 · 폴더 링크의 `href` 이동은 남으므로 더 바깥(window)에서 막는다.
-	useEffect(() => {
-		const cancelClickAfterDrag = (event: MouseEvent) => {
-			if (shouldSuppressClick()) event.preventDefault();
-		};
-		window.addEventListener("click", cancelClickAfterDrag, { capture: true });
-		return () => window.removeEventListener("click", cancelClickAfterDrag, { capture: true });
-	}, [shouldSuppressClick]);
-
 	return (
-		<DragGuardContext.Provider value={shouldSuppressClick}>
-			<DndContext
-				sensors={sensors}
-				collisionDetection={pointerWithin}
-				onDragStart={handleDragStart}
-				onDragCancel={() => {
-					lastDragEndRef.current = Date.now();
-					setActiveDrag(null);
-				}}
-				onDragEnd={handleDragEnd}
-			>
-				{children}
-				<DragOverlay dropAnimation={null} modifiers={[snapOverlayToCursor]}>
-					{activeDrag ? (
-						<div
-							data-slot="list-drag-overlay"
-							data-monti-surface="popover"
-							className="pointer-events-none inline-flex max-w-64 items-center gap-2 rounded-control bg-popover px-3 py-2 font-medium text-ink text-type-menu shadow-float"
-						>
-							<span className="shrink-0 text-ink-soft">
-								<Icon icon={activeDrag.kind === "folder" ? FolderIcon : FileText} size="sm" />
+		<DndContext
+			sensors={sensors}
+			collisionDetection={pointerWithin}
+			onDragStart={handleDragStart}
+			onDragCancel={() => setActiveDrag(null)}
+			onDragEnd={handleDragEnd}
+		>
+			{children}
+			<DragOverlay dropAnimation={null} modifiers={[snapOverlayToCursor]}>
+				{activeDrag ? (
+					<div
+						data-slot="list-drag-overlay"
+						data-monti-surface="popover"
+						className="pointer-events-none inline-flex max-w-64 items-center gap-2 rounded-control bg-popover px-3 py-2 font-medium text-ink text-type-menu shadow-float"
+					>
+						<span className="shrink-0 text-ink-soft">
+							<Icon icon={activeDrag.kind === "folder" ? FolderIcon : FileText} size="sm" />
+						</span>
+						<span className="truncate">{activeDrag.label}</span>
+						{activeDrag.count > 1 ? (
+							<span className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 font-medium text-on-primary text-type-caption tabular-nums">
+								{activeDrag.count}
 							</span>
-							<span className="truncate">{activeDrag.label}</span>
-							{activeDrag.count > 1 ? (
-								<span className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 font-medium text-on-primary text-type-caption tabular-nums">
-									{activeDrag.count}
-								</span>
-							) : null}
-						</div>
-					) : null}
-				</DragOverlay>
-			</DndContext>
-		</DragGuardContext.Provider>
+						) : null}
+					</div>
+				) : null}
+			</DragOverlay>
+		</DndContext>
 	);
 }
 
@@ -159,7 +156,7 @@ export function folderHref(collection: string, folderId: string | null): string 
 		: `#/c/${encodeURIComponent(collection)}`;
 }
 
-/** 글 행·시트 타일 공용 상태(제목·번역 상태·`@dnd-kit/core` 드래그 훅·드래그 직후 클릭 억제)를 묶는다. */
+/** 글 행·시트 타일 공용 상태(제목·번역 상태·`@dnd-kit/core` 드래그 훅)를 묶는다. */
 export function useEntryItemDrag({
 	entry,
 	selectedLocale,
@@ -176,13 +173,12 @@ export function useEntryItemDrag({
 	const rawTitle = titleOf(entry).trim();
 	const displayTitle = rawTitle.length > 0 ? rawTitle : untitled;
 	const { status, isFallback, sourceLocale } = resolveRowStatus(entry, selectedLocale);
-	const suppressClick = useSuppressClickAfterDrag();
 	const ids = selected && selectedIds.size > 0 ? [...selectedIds] : [entry.id];
 	const { listeners, setNodeRef, isDragging } = useDraggable({
 		id: `entry:${entry.id}`,
 		data: { kind: "entry", ids, label: displayTitle } satisfies EntryDragData,
 	});
-	return { rawTitle, displayTitle, status, isFallback, sourceLocale, listeners, setNodeRef, isDragging, suppressClick };
+	return { rawTitle, displayTitle, status, isFallback, sourceLocale, listeners, setNodeRef, isDragging };
 }
 
 /** 폴더 행·상위 폴더 행·시트 폴더 타일을 `@dnd-kit/core` 드롭 대상으로 등록한다. */
@@ -193,7 +189,6 @@ export function useFolderDroppable(dropKey: string, folderId: string | null) {
 
 /** 폴더 행·시트 폴더 타일을 드래그(다른 폴더로 이동)와 드롭(글·폴더 받기) 양쪽에 등록한다. */
 export function useFolderDragAndDrop(folder: Folder) {
-	const suppressClick = useSuppressClickAfterDrag();
 	const dragData: FolderDragData = { kind: "folder-item", folderId: folder.id, label: folder.name };
 	const dropData: FolderDropData = { kind: "folder", folderId: folder.id };
 	const {
@@ -215,5 +210,5 @@ export function useFolderDragAndDrop(folder: Folder) {
 		},
 		[setDragRef, setDropRef],
 	);
-	return { setNodeRef, listeners, isOver: isOver && !isDragging, isDragging, suppressClick };
+	return { setNodeRef, listeners, isOver: isOver && !isDragging, isDragging };
 }

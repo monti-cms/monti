@@ -35,6 +35,8 @@ export function useListActions({
 
 	const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
 	const [folderError, setFolderError] = useState<string | null>(null);
+	// 방금 만들거나 이름을 바꾼 폴더: 폴더가 접혀 있어도 보이게 한다.
+	const [savedFolderId, setSavedFolderId] = useState<string | null>(null);
 	const [moveEntry, setMoveEntry] = useState<Entry | null>(null);
 	const [moveFolder, setMoveFolder] = useState<Folder | null>(null);
 	const [trashConfirm, setTrashConfirm] = useState<TrashConfirmState | null>(null);
@@ -71,12 +73,14 @@ export function useListActions({
 				setFolderError(null);
 				try {
 					if (folderDialog.mode === "create") {
-						await client.folders.create({ scope: collection, name, parent_id: folderId });
+						const created = await client.folders.create({ scope: collection, name, parent_id: folderId });
+						setSavedFolderId(created.id);
 						await invalidateFolders();
 						setFolderDialog(null);
 						showToast(m.list.folderCreated);
 					} else if (folderDialog.folder) {
 						await client.folders.update({ id: folderDialog.folder.id, name });
+						setSavedFolderId(folderDialog.folder.id);
 						await invalidateFolders();
 						setFolderDialog(null);
 						showToast(m.list.folderRenamed);
@@ -185,6 +189,7 @@ export function useListActions({
 
 	return {
 		pending,
+		savedFolderId,
 		folderDialog,
 		folderError,
 		moveEntry,

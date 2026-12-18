@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { MediaDetail, MediaListInput } from "../../../data/types.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
+import { childFolders } from "../../../entities/folder/model/shelf.ts";
 import { folderPath } from "../../../entities/folder/model/tree.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
 import {
@@ -14,6 +15,7 @@ import {
 } from "../../../entities/media/model/media-file.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
+import type { SearchChangeOptions } from "../../../shared/lib/search-change.ts";
 import { usePref } from "../../../shared/settings/prefs.ts";
 import type { MediaViewMode } from "../model/media-model.ts";
 
@@ -22,14 +24,10 @@ export interface MediaSearchState {
 	file?: string;
 }
 
-export interface MediaSearchChangeOptions {
-	replace?: boolean;
-}
-
 export interface UseMediaDataInput {
 	folder?: string;
 	file?: string;
-	onSearchChange: (next: MediaSearchState, options?: MediaSearchChangeOptions) => void;
+	onSearchChange: (next: MediaSearchState, options?: SearchChangeOptions) => void;
 	onResetSelection: () => void;
 }
 
@@ -131,10 +129,7 @@ export function useMediaData({ folder, file, onSearchChange, onResetSelection }:
 
 	const breadcrumbs = useMemo(() => folderPath(folders, folder), [folders, folder]);
 	const parentFolderId = breadcrumbs.length >= 2 ? (breadcrumbs.at(-2)?.id ?? null) : null;
-	const directFolders = useMemo(
-		() => folders.filter((item) => item.parent_id === currentFolderId),
-		[currentFolderId, folders],
-	);
+	const directFolders = useMemo(() => childFolders(folders, currentFolderId), [currentFolderId, folders]);
 
 	const hasFilters = searchQuery.trim().length > 0 || kind !== "all";
 	const showFolderShelf = paging.page === 1 && !hasFilters;
@@ -152,6 +147,16 @@ export function useMediaData({ folder, file, onSearchChange, onResetSelection }:
 		visibleFolders.length === 0 &&
 		!folder;
 	const isNoMatch = !isInitialLoading && !isError && hasFilters && items.length === 0;
+	// 하위 폴더 안에 파일도 폴더도 없다: 상위 폴더로는 남기고 빈 안내만. 없는 폴더를 바로잡는 동안은 판단하지 않는다.
+	const isEmptyFolder =
+		!isInitialLoading &&
+		!isError &&
+		mediaQuery.isSuccess &&
+		!isTransitioning &&
+		!hasFilters &&
+		items.length === 0 &&
+		directFolders.length === 0 &&
+		folders.some((item) => item.id === folder);
 	const refetchAll = () => {
 		if (mediaQuery.isError || !foldersQuery.isError) void mediaQuery.refetch();
 		if (foldersQuery.isError) void foldersQuery.refetch();
@@ -219,6 +224,7 @@ export function useMediaData({ folder, file, onSearchChange, onResetSelection }:
 		refetchAll,
 		isInitialLoading,
 		isCompletelyEmpty,
+		isEmptyFolder,
 		isNoMatch,
 	};
 }

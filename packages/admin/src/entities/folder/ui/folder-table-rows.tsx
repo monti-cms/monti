@@ -3,7 +3,9 @@ import { Folder as FolderIcon, FolderUp } from "lucide-react";
 import type { HTMLAttributes, Ref } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { FolderCollapseButton } from "./folder-collapse-toggle.tsx";
 import { type FolderMenuActions, FolderMenuItems, FolderMoreMenu } from "./folder-menus.tsx";
+import type { FolderCollapseToggleState } from "./use-folder-collapse.ts";
 
 export interface FolderTableColumnSlot {
 	key: string;
@@ -67,7 +69,6 @@ export interface SharedFolderTableRowProps {
 	rowRef?: Ref<HTMLTableRowElement>;
 	dropTarget?: boolean;
 	dragging?: boolean;
-	suppressClick?: () => boolean;
 	rowListeners?: HTMLAttributes<HTMLTableRowElement>;
 }
 
@@ -81,10 +82,8 @@ export function SharedFolderTableRow({
 	rowRef,
 	dropTarget,
 	dragging,
-	suppressClick,
 	rowListeners,
 }: SharedFolderTableRowProps) {
-	const shouldSuppress = () => Boolean(suppressClick?.());
 	return (
 		<ContextMenu
 			trigger={
@@ -93,9 +92,7 @@ export function SharedFolderTableRow({
 					interactive
 					dropTarget={dropTarget}
 					dragging={dragging}
-					onClick={() => {
-						if (!shouldSuppress()) actions.onOpenFolder(folder.id);
-					}}
+					onClick={() => actions.onOpenFolder(folder.id)}
 					{...rowListeners}
 				>
 					<TableCell compact />
@@ -108,7 +105,7 @@ export function SharedFolderTableRow({
 									onClick={(event) => {
 										event.preventDefault();
 										event.stopPropagation();
-										if (!shouldSuppress()) actions.onOpenFolder(folder.id);
+										actions.onOpenFolder(folder.id);
 									}}
 									className="inline-flex min-h-6 min-w-6 max-w-full items-center gap-2.5 rounded-mark font-semibold text-ink no-underline outline-none focus-visible:outline-1 focus-visible:outline-focus focus-visible:ring-3 focus-visible:ring-focus/16 dark:focus-visible:ring-focus/24"
 								>
@@ -135,5 +132,28 @@ export function SharedFolderTableRow({
 		>
 			<FolderMenuItems folder={folder} kind="context" actions={actions} />
 		</ContextMenu>
+	);
+}
+
+/** 접힌 폴더 행 아래의 `모두 보기`/`접기` 줄(이름/제목 열에 정렬). */
+export function FolderToggleRow({
+	toggle,
+	columns,
+	nameColIndex,
+}: {
+	toggle: FolderCollapseToggleState;
+	columns: readonly FolderTableColumnSlot[];
+	nameColIndex: number;
+}) {
+	return (
+		<TableRow data-slot="folder-toggle-row">
+			<TableCell compact />
+			{columns.map((col, idx) => (
+				<TableCell key={col.key} grow={col.grow}>
+					{idx === nameColIndex ? <FolderCollapseButton toggle={toggle} /> : null}
+				</TableCell>
+			))}
+			<TableCell compact align="end" />
+		</TableRow>
 	);
 }

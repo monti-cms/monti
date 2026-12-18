@@ -8,10 +8,12 @@ export interface MediaPagerProps {
 	pageSize: MediaPageSize;
 	onPageChange: (nextPage: number) => void;
 	onPageSizeChange: (nextSize: MediaPageSize) => void;
+	/** 버튼 높이. 미디어 고르기 창의 버튼 줄은 `sm`. */
+	size?: "sm" | "md";
 }
 
 /** 미디어 쪽 이동과 쪽당 파일 수. */
-export function MediaPager({ page, totalPages, pageSize, onPageChange, onPageSizeChange }: MediaPagerProps) {
+export function MediaPager({ page, totalPages, pageSize, onPageChange, onPageSizeChange, size }: MediaPagerProps) {
 	const m = useMessages();
 	return (
 		<Pager
@@ -25,6 +27,7 @@ export function MediaPager({ page, totalPages, pageSize, onPageChange, onPageSiz
 			pageSizeLabel={m.media.pageSize}
 			formatPageSize={m.media.perPage}
 			onPageSizeChange={onPageSizeChange}
+			size={size}
 		/>
 	);
 }

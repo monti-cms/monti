@@ -5,7 +5,9 @@ import type { Folder, MediaItem } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { HeaderSearchForm } from "../../../shared/ui/header-search-form.tsx";
 import { PickTile, TileGrid } from "../../../shared/ui/tile-grid.tsx";
+import { FOLDER_LIMIT } from "../../folder/model/shelf.ts";
 import { FolderShelf } from "../../folder/ui/folder-shelf.tsx";
+import { useFolderListing } from "../../folder/ui/use-folder-collapse.ts";
 import { mediaFolderHref, mediaMetaText } from "../model/media-file.ts";
 import { MediaKindMenu } from "./media-kind-menu.tsx";
 import { MediaLoadError } from "./media-load-error.tsx";
@@ -111,6 +113,13 @@ function PickerTiles({ picker, many = false }: { picker: Picker; many?: boolean 
 
 function PickerBody({ picker, many }: { picker: Picker; many?: boolean }) {
 	const m = useMessages();
+	const listing = useFolderListing({
+		scopeId: picker.folderId,
+		inSubfolder: picker.showParent,
+		parentFolderId: picker.parentFolderId,
+		children: picker.folders,
+		limit: FOLDER_LIMIT.shelf,
+	});
 	if (picker.isError) return <MediaLoadError onRetry={picker.retry} />;
 	if (picker.isLoading) return <output className="text-ink-soft text-type-menu">{m.list.loading}</output>;
 	const filtered = picker.search !== "" || picker.kind !== "all";
@@ -118,9 +127,7 @@ function PickerBody({ picker, many }: { picker: Picker; many?: boolean }) {
 		<div className="flex min-h-full flex-col gap-4">
 			{picker.uploadError ? <Banner tone="error">{picker.uploadError}</Banner> : null}
 			<FolderShelf
-				inSubfolder={picker.showParent}
-				parentFolderId={picker.parentFolderId}
-				folders={picker.folders}
+				listing={listing}
 				folderHref={mediaFolderHref}
 				actions={{ onOpenFolder: picker.openFolder, onOpenParent: picker.openFolder }}
 			/>
@@ -170,6 +177,7 @@ export function MediaPickerDialog({ imageOnly = false, many = false, onClose, on
 				<>
 					<div className="me-auto">
 						<MediaPager
+							size="sm"
 							page={picker.paging.page}
 							totalPages={picker.paging.totalPages}
 							pageSize={picker.pageSize}
@@ -177,11 +185,12 @@ export function MediaPickerDialog({ imageOnly = false, many = false, onClose, on
 							onPageSizeChange={picker.selectPageSize}
 						/>
 					</div>
-					<Button variant="quiet" onClick={onClose}>
+					<Button variant="quiet" size="sm" onClick={onClose}>
 						{m.cancel}
 					</Button>
 					<Button
 						variant="primary"
+						size="sm"
 						disabled={picker.uploading || picker.picked.length === 0}
 						onClick={() => {
 							picker.remember(picker.picked);

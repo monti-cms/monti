@@ -39,6 +39,9 @@ export interface Messages {
 		noTemplates: string;
 		newFolder: string;
 		parentFolder: string;
+		/** 접힌 폴더를 모두 펼치는 토글(`폴더 12개 모두 보기`). 수는 모든 하위 폴더다. */
+		showAllFolders: (count: number) => string;
+		collapseFolders: string;
 		duplicate: string;
 		duplicated: string;
 		undo: string;
@@ -621,6 +624,8 @@ export const ko: Messages = {
 		noTemplates: "템플릿이 없어요",
 		newFolder: "새 폴더",
 		parentFolder: "상위 폴더로",
+		showAllFolders: (count) => `폴더 ${count}개 모두 보기`,
+		collapseFolders: "접기",
 		duplicate: "복제",
 		duplicated: "글을 복제했어요",
 		undo: "되돌리기",
