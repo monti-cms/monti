@@ -41,7 +41,7 @@ export function elapsed(ms: number, language: string): string {
 export function localeName(code: string, display: string): string {
 	try {
 		const raw = new Intl.DisplayNames([code], { type: "language" }).of(code) ?? code;
-		return raw.length > 0 ? raw.charAt(0).toLocaleUpperCase(code) + raw.slice(1) : raw;
+		return raw.charAt(0).toLocaleUpperCase(code) + raw.slice(1);
 	} catch {
 		return display;
 	}

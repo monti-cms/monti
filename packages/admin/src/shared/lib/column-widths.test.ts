@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { computeColumnWidthPercents, resizePair } from "./column-widths.ts";
+import {
+	columnPercents,
+	computeColumnWidthPercents,
+	MIN_COL_PX,
+	resizePair,
+	sanitizeColumnSizing,
+} from "./column-widths.ts";
 
 const weights = { status: 120, title: 540, tags: 200, series: 200, created_at: 120 };
 const total = (map: Readonly<Record<string, number>>) => Object.values(map).reduce((sum, value) => sum + value, 0);
@@ -69,5 +75,45 @@ describe("computeColumnWidthPercents", () => {
 		const percents = computeColumnWidthPercents(fiveCols, 471);
 		expect(((percents.status ?? 0) / 100) * 471).toBeCloseTo(99.8, 0);
 		expect(((percents.updated_at ?? 0) / 100) * 471).toBeCloseTo(91.8, 0);
+	});
+});
+
+describe("computeColumnWidthPercents 경계", () => {
+	const three = [
+		{ id: "a", size: 100, minPx: 100 },
+		{ id: "b", size: 300, minPx: 250 },
+		{ id: "c", size: 600, minPx: 0 },
+	];
+
+	it("표 폭을 아직 모르면 최소 폭을 보지 않고 비중대로 나눈다", () => {
+		const shares = { a: 10, b: 30, c: 60 };
+		expect([computeColumnWidthPercents(three), computeColumnWidthPercents(three, 0)]).toEqual([shares, shares]);
+	});
+
+	it("한 열을 최소 폭에 고정한 탓에 다른 열이 최소 폭 아래로 내려가면 그 열도 고정하고 나머지만 다시 나눈다", () => {
+		// 800px에서 `a`(80px)를 100px에 고정하면 `b`가 240px에서 233px로 줄어 250px에 고정된다.
+		expect(computeColumnWidthPercents(three, 800)).toEqual({ a: 12.5, b: 31.25, c: 56.25 });
+	});
+
+	it("표 폭이 최소 폭의 합과 같으면 모든 열이 제 최소 폭이다", () => {
+		expect(computeColumnWidthPercents(three.slice(0, 2), 350)).toEqual({ a: 28.57, b: 71.43 });
+	});
+});
+
+describe("저장된 열 비중", () => {
+	it("정한 비중이 없는 열은 기본 비중으로, 최소 폭이 없는 열은 공통 최소 폭으로 나눈다", () => {
+		const columns = [
+			{ id: "a", defaultSize: 100 },
+			{ id: "b", defaultSize: 100, minPx: 300 },
+			{ id: "c", defaultSize: 100 },
+		];
+		expect(columnPercents(columns, { c: 800 }, undefined)).toEqual({ a: 10, b: 10, c: 80 });
+		expect(columnPercents(columns, { c: 800 }, 1000)).toEqual({ a: MIN_COL_PX / 10, b: 30, c: 62 });
+	});
+
+	it("저장 범위(5~10000) 안의 수만 소수 한 자리로 남기고 나머지는 버린다", () => {
+		const broken = { text: "120", nan: Number.NaN, low: 4.9, high: 10_000.1, min: 5, max: 10_000, some: 120.16 };
+		expect(sanitizeColumnSizing(broken as Record<string, number>)).toEqual({ min: 5, max: 10_000, some: 120.2 });
+		expect(sanitizeColumnSizing()).toEqual({});
 	});
 });

@@ -369,4 +369,34 @@ describe("pages/editor 순수 모델", () => {
 		const diff = diffConflict({ slug: "mine", fields: {} }, { slug: "latest", fields: {} }, collection);
 		expect(diff).toMatchObject({ slugChanged: true, mineSlug: "mine", latestSlug: "latest" });
 	});
+
+	it("회귀: 필수 칸은 null과 빈 목록도 비어 있는 것으로 보고, 고른 값이 있는 목록은 채워진 것으로 본다", () => {
+		const collection = {
+			label: "글",
+			fields: {
+				tags: { type: "relation", to: "tags", many: true, required: true },
+				cover: { type: "media", required: true },
+				source: { type: "conditional", options: { link: { fields: { url: { type: "text", required: true } } } } },
+			},
+		} as unknown as Collection;
+		const missing = (fields: EditorDraft["fields"]) => validateForPublish(collection, { slug: "a", fields });
+		expect(missing({ tags: [], cover: null })).toEqual(["tags", "cover"]);
+		expect(missing({ tags: ["t-1"], cover: "m-1" })).toEqual([]);
+		expect(missing({ tags: ["t-1"], cover: "m-1", source: { option: "link" } })).toEqual(["source.url"]);
+		expect(missing({ tags: ["t-1"], cover: "m-1", source: { option: "지운 분기", fields: {} } })).toEqual(["source"]);
+		expect(validateForPublish(collection, { slug: null, fields: { tags: ["t-1"], cover: "m-1" } })).toEqual(["slug"]);
+	});
+
+	it("회귀: 목록의 차례가 바뀌거나 값이 나뉘면 고친 것이고, 값이 없는 칸은 없는 것과 같다", () => {
+		const dirty = (a: unknown, b: unknown) =>
+			isDraftDirty({ slug: "a", fields: { x: a } }, { slug: "a", fields: { x: b } });
+		expect([
+			dirty(["a", "b"], ["b", "a"]),
+			dirty(["a", "b"], ["ab"]),
+			dirty(null, "null"),
+			dirty(null, undefined),
+		]).toEqual([true, true, true, true]);
+		expect([dirty(new Date(1), new Date(2)), dirty(new Date(1), new Date(1))]).toEqual([true, false]);
+		expect(isDraftDirty({ slug: "a", fields: {} }, { slug: "a", fields: { x: undefined } })).toBe(false);
+	});
 });

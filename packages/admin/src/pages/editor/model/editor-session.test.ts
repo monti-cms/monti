@@ -5,16 +5,26 @@ import {
 	afterSave,
 	conflictKind,
 	edited,
+	finished,
 	firstSessionKey,
 	followAddress,
 	isDirty,
+	losesWork,
+	missingFound,
 	openSession,
+	queued,
+	replaced,
 	type SessionAddress,
 	type SessionState,
+	saveRequest,
+	saveStatus,
 	saveStep,
+	sendEnded,
 	sendStarted,
 	slugRejected,
 	staleConflict,
+	uploadEnded,
+	uploadStarted,
 } from "./editor-session.ts";
 
 const AT = new Date(Date.UTC(2026, 11, 10, 9, 0));
@@ -121,5 +131,98 @@ describe("편집 세션 키", () => {
 			followAddress(held, { ...fresh, folder: "f-2" }).key,
 		];
 		expect(keys.filter((key) => key === held.key)).toEqual([]);
+	});
+});
+
+describe("편집 세션 상태", () => {
+	const start = openSession(entry(), false);
+
+	it("막 연 글은 저장됨이고, 고치면 저장 안 됨, 보내는 동안은 저장 중이며, 끝나면 다시 고친 상태로 돌아온다", () => {
+		const typed = retitled(start, "새 제목");
+		const sending = sendStarted(typed);
+		expect([start, typed, sending, sendEnded(sending)].map(saveStatus)).toEqual([
+			"saved",
+			"unsaved",
+			"saving",
+			"unsaved",
+		]);
+		expect(start).toMatchObject({ slugTaken: false, missing: [], tasks: [], docVersion: 0 });
+	});
+
+	it("고친 것이 없어도 올리는 파일이 있으면 나갈 때 잃는 것이 있다", () => {
+		const uploading = uploadStarted(uploadStarted(start, "u-1"), "u-2");
+		const states = [start, uploading, uploadEnded(uploading, "u-1"), uploadEnded(uploadEnded(uploading, "u-1"), "u-2")];
+		expect(states.map(losesWork)).toEqual([false, true, true, false]);
+	});
+
+	it("고치면 주소 중복과 빠진 칸 표시를 지운다", () => {
+		const marked = missingFound(slugRejected(start), ["title"]);
+		expect([marked.slugTaken, marked.missing]).toEqual([true, ["title"]]);
+		const typed = retitled(marked, "새 제목");
+		expect([typed.slugTaken, typed.missing]).toEqual([false, []]);
+	});
+
+	it("같은 일이 줄에 둘 있어도 하나가 끝나면 하나만 빠지고, 줄에 없는 일은 아무것도 바꾸지 않는다", () => {
+		const line = queued(queued(queued(start, "publish"), "save"), "save");
+		expect([finished(line, "save").tasks, finished(line, "publish").tasks]).toEqual([
+			["publish", "save"],
+			["save", "save"],
+		]);
+		expect(finished(line, "trash")).toBe(line);
+	});
+
+	it("최신본으로 바꾸면 초안 · 충돌 · 주소 중복 · 빠진 칸이 모두 처음으로 돌아가고 본문 편집기를 새로 연다", () => {
+		const latest = entry({ fields: { title: "다른 곳" }, updated_at: new Date(AT.getTime() + 5_000) });
+		const tangled = staleConflict(
+			missingFound(slugRejected(sendStarted(retitled(start, "내 글"))), ["title"]),
+			latest,
+			COLLECTION,
+			false,
+		);
+		expect(tangled.conflict).toMatchObject({
+			latestEntry: latest,
+			diff: { fields: [{ mine: "내 글", latest: "다른 곳" }, {}] },
+		});
+		const next = replaced(tangled, latest, false);
+		expect(next).toMatchObject({
+			entry: latest,
+			draft: { fields: latest.fields },
+			attempted: null,
+			conflict: null,
+			slugTaken: false,
+			missing: [],
+			docVersion: 1,
+		});
+		expect([isDirty(next), replaced(next, latest, false).docVersion]).toEqual([false, 2]);
+	});
+
+	it("새 글은 연 폴더에 만들고, 있는 글은 마지막 응답이나 넘겨받은 최신본의 시각으로 고치며, 본문은 본문이 있는 컬렉션만 보낸다", () => {
+		const body = { blocks: [{ id: "b-1", type: "paragraph", content: [] }] };
+		const draft = { locale: "ko", slug: "post", fields: entry().fields };
+		const fresh = openSession(entry({ id: "new", folder_id: "f-1", body }), true);
+		expect(saveRequest(fresh, "posts", true)).toEqual({
+			create: { ...draft, collection: "posts", folder_id: "f-1", body },
+		});
+		const saved = openSession(entry({ body }), true);
+		const later = new Date(AT.getTime() + 5_000);
+		expect([saveRequest(saved, "posts", true), saveRequest(saved, "posts", false, later)]).toEqual([
+			{ update: { ...draft, id: "e-1", body, expected_updated_at: AT.toISOString() } },
+			{ update: { ...draft, id: "e-1", expected_updated_at: later.toISOString() } },
+		]);
+	});
+
+	it("새 글을 닫고 같은 주소로 다시 열면 키가 겹치지 않고, 언어를 빼고 연 글은 언어를 적은 주소와 다른 키다", () => {
+		const post: SessionAddress = { collection: "posts", id: "e-1" };
+		const first = firstSessionKey(post);
+		const away = followAddress(first, { ...post, id: "e-2" });
+		const back = followAddress(away, post);
+		const english = followAddress(back, { ...post, locale: "en" });
+		const other = followAddress(english, { ...post, collection: "pages", locale: "en" });
+		expect(new Set([first, away, back, english, other].map(({ key }) => key)).size).toBe(5);
+	});
+
+	it("만든 글과 id가 같아도 컬렉션이 다르면 세션을 잇지 않는다", () => {
+		const adopted = adoptEntry(firstSessionKey({ collection: "posts", id: "new" }), entry({ id: "e-9" }));
+		expect(followAddress(adopted, { collection: "pages", id: "e-9" }).key).not.toBe(adopted.key);
 	});
 });

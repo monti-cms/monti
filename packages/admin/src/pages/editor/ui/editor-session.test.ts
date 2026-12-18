@@ -54,7 +54,7 @@ function fakeClient() {
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
-function scene(start: Entry = entry("가")) {
+function scene(start: Entry = entry("가"), options: { collection?: Collection; hasBody?: boolean } = {}) {
 	const { client, calls } = fakeClient();
 	const queryClient = new QueryClient();
 	const invalidate = vi.spyOn(queryClient, "invalidateQueries");
@@ -63,8 +63,8 @@ function scene(start: Entry = entry("가")) {
 		client,
 		queryClient,
 		collectionKey: "posts",
-		collection: COLLECTION,
-		hasBody: false,
+		collection: options.collection ?? COLLECTION,
+		hasBody: options.hasBody ?? false,
 		entry: start,
 		autosaveDelayMs: 100,
 		handlers,
@@ -92,6 +92,9 @@ const retitle = (session: EditorSession, title: string) =>
 /** 서버로 간 고치기의 제목과 `expected_updated_at`. */
 const updatesOf = (sent: ReturnType<typeof scene>["sent"]) =>
 	sent("update").map(({ input }) => [(input.fields as Record<string, unknown>).title, input.expected_updated_at]);
+
+const kindsOf = (handlers: ReturnType<typeof scene>["handlers"]) =>
+	handlers.notice.mock.calls.map(([notice]) => notice.kind);
 
 const conflict = () => new AdminClientError("CONFLICT", "충돌");
 
@@ -447,5 +450,281 @@ describe("세션의 수명과 자동 저장", () => {
 		await answer("trash", { value: undefined });
 		await vi.advanceTimersByTimeAsync(500);
 		expect(sent("update")).toHaveLength(0);
+	});
+});
+
+describe("글 작업의 요청과 결과", () => {
+	const DRAFT = { id: "e-1", locale: "ko" };
+
+	it("빠진 칸이 있으면 발행하지 않고 빠진 칸을 표시하며 글 설정을 열어 알린다", async () => {
+		const fields: Collection["fields"] = { title: { type: "text", label: "제목", required: true } };
+		const { session, handlers, ops } = scene(entry(""), { collection: { ...COLLECTION, fields } });
+		await session.publish();
+		expect({
+			ops: ops(),
+			missing: session.getState().missing,
+			opened: handlers.openSettings.mock.calls.length,
+		}).toEqual({
+			ops: [],
+			missing: ["title"],
+			opened: 1,
+		});
+		expect(handlers.notice.mock.calls[0]?.[0]).toEqual({ kind: "missing", keys: ["title"] });
+	});
+
+	it("발행은 준 시각만 보내고, 끝나면 받은 글로 상태를 바꿔 알리며 줄을 비운다", async () => {
+		const { session, handlers, invalidate, sent, answer } = scene();
+		const live = entry("가", AT + 1, { locales: { ko: "published" } });
+		void session.publish();
+		await settle();
+		expect(session.getState().tasks).toEqual(["publish"]);
+		await answer("publish", { value: live });
+		void session.publish("2026-12-01T00:00:00.000Z");
+		await answer("publish", { value: live });
+		expect(sent("publish").map(({ input }) => input)).toEqual([
+			DRAFT,
+			{ ...DRAFT, published_at: "2026-12-01T00:00:00.000Z" },
+		]);
+		expect([session.getState().entry, session.getState().tasks]).toEqual([live, []]);
+		expect([kindsOf(handlers), invalidate.mock.calls.length]).toEqual([["published", "published"], 2]);
+	});
+
+	it("발행 취소는 이 언어만 내리고, 끝나면 `true`와 함께 상태를 바꿔 알린다", async () => {
+		const { session, handlers, invalidate, sent, answer } = scene();
+		const down = entry("가", AT + 1);
+		const done = session.unpublish();
+		await answer("unpublish", { value: down });
+		expect([await done, sent("unpublish")[0]?.input, session.getState().entry]).toEqual([true, DRAFT, down]);
+		expect([kindsOf(handlers), invalidate.mock.calls.length]).toEqual([["unpublished"], 1]);
+	});
+
+	it("되돌리기는 발행본의 내용을 최신 작업본의 시각으로 덮어쓰고, 걸려 있던 자동 저장 없이 본문을 새로 연다", async () => {
+		const body = (id: string) => ({ body: { blocks: [{ id, type: "paragraph", content: [] }] } });
+		const { session, handlers, invalidate, sent, answer } = scene(entry("가", AT, body("mine")), { hasBody: true });
+		const done = session.revert();
+		await settle();
+		retitle(session, "버릴 글");
+		await answer("get", { value: entry("가", AT + 5, body("mine")) });
+		await answer("get", { value: entry("발행한 제목", AT, { slug: "live", ...body("live") }) });
+		await answer("update", { value: entry("발행한 제목", AT + 6, { slug: "live", ...body("live") }) });
+		await vi.advanceTimersByTimeAsync(500);
+		expect(sent("get").map(({ input }) => input)).toEqual([
+			{ ...DRAFT, draft: true },
+			{ ...DRAFT, draft: false },
+		]);
+		expect(sent("update").map(({ input }) => input)).toEqual([
+			{
+				...DRAFT,
+				slug: "live",
+				fields: { title: "발행한 제목" },
+				...body("live"),
+				expected_updated_at: new Date(AT + 5).toISOString(),
+			},
+		]);
+		const { draft, docVersion } = session.getState();
+		expect([await done, draft.fields.title, docVersion]).toEqual([true, "발행한 제목", 1]);
+		expect([kindsOf(handlers), invalidate.mock.calls.length]).toEqual([["reverted"], 1]);
+	});
+
+	it("회귀: 되돌리기의 저장이 충돌로 거절되면 초안을 그대로 두고 오류를 알린다", async () => {
+		const { session, handlers, answer } = scene();
+		const done = session.revert();
+		await settle();
+		retitle(session, "나");
+		await answer("get", { value: entry("가") });
+		await answer("get", { value: entry("발행한 제목") });
+		await answer("update", { error: conflict() });
+		expect([await done, session.getState().draft.fields.title, kindsOf(handlers)]).toEqual([false, "나", ["error"]]);
+	});
+
+	it("복제는 고친 글을 먼저 저장하고 복제하며, 휴지통은 보낸 뒤 나갈 때 묻지 않는다", async () => {
+		const copying = scene();
+		retitle(copying.session, "나");
+		void copying.session.duplicate();
+		await copying.answer("update", { value: entry("나", AT + 1) });
+		await copying.answer("duplicate", { value: entry("나", AT, { id: "e-2" }) });
+		expect([copying.ops(), copying.sent("duplicate")[0]?.input, kindsOf(copying.handlers)]).toEqual([
+			["update", "duplicate"],
+			{ id: "e-1" },
+			["duplicated"],
+		]);
+
+		const trashing = scene();
+		retitle(trashing.session, "나");
+		const done = trashing.session.trash();
+		await trashing.answer("trash", { value: undefined });
+		expect([await done, trashing.sent("trash")[0]?.input, trashing.session.losesWork()]).toEqual([
+			true,
+			{ id: "e-1" },
+			false,
+		]);
+		expect(trashing.invalidate).toHaveBeenCalledTimes(1);
+	});
+
+	it("회귀: 서버가 거절한 작업은 `false`로 끝나 오류를 알리고, 줄이 비어 다음 작업을 받는다", async () => {
+		const refused = new AdminClientError("INTERNAL_ERROR", "실패");
+		const runs = [
+			{ op: "unpublish", run: (s: EditorSession) => s.unpublish() },
+			{ op: "trash", run: (s: EditorSession) => s.trash() },
+		];
+		for (const { op, run } of runs) {
+			const { session, handlers, sent, answer } = scene();
+			const done = run(session);
+			await answer(op, { error: refused });
+			expect([await done, handlers.notice.mock.calls[0]?.[0]]).toEqual([false, { kind: "error", error: refused }]);
+			void run(session);
+			await settle();
+			expect(sent(op)).toHaveLength(2);
+		}
+	});
+
+	it("미리보기는 고친 글을 저장한 뒤 저장된 글을 돌려준다", async () => {
+		const { session, answer } = scene();
+		const untouched = session.preview();
+		await settle();
+		expect((await untouched)?.id).toBe("e-1");
+		retitle(session, "나");
+		const ready = session.preview();
+		const saved = entry("나", AT + 1);
+		await answer("update", { value: saved });
+		expect(await ready).toBe(saved);
+	});
+});
+
+describe("동시 수정 충돌에서 고르기", () => {
+	/** 저장이 충돌로 거절되어 충돌 창이 열린 세션. */
+	async function conflicted() {
+		const opened = scene();
+		retitle(opened.session, "내 글");
+		void opened.session.save();
+		await opened.answer("update", { error: conflict() });
+		await opened.answer("get", { value: entry("다른 곳", AT + 5_000) });
+		return opened;
+	}
+
+	it("충돌을 가리려고 다시 읽는 것은 이 언어의 작업본이다", async () => {
+		const { session, sent } = await conflicted();
+		expect(sent("get")[0]?.input).toEqual({ id: "e-1", locale: "ko", draft: true });
+		expect(session.getState().conflict?.latestEntry.fields.title).toBe("다른 곳");
+	});
+
+	it("최신본을 고르면 요청 없이 초안을 최신본으로 바꾸고 창을 닫으며, 자동 저장이 덮어쓰지 않는다", async () => {
+		const { session, handlers, sent } = await conflicted();
+		retitle(session, "더 고침");
+		session.loadLatest();
+		await vi.advanceTimersByTimeAsync(500);
+		const { conflict: dialog, draft } = session.getState();
+		expect({ dialog, title: draft.fields.title, updates: sent("update").length, notices: kindsOf(handlers) }).toEqual({
+			dialog: null,
+			title: "다른 곳",
+			updates: 1,
+			notices: ["resolved"],
+		});
+	});
+
+	it("내 글을 고르면 최신본의 시각으로 다시 저장하고, 저장되면 창을 닫는다", async () => {
+		const { session, handlers, sent, answer } = await conflicted();
+		const kept = session.keepMine();
+		await settle();
+		expect([session.getState().conflict !== null, session.getState().tasks]).toEqual([true, ["save"]]);
+		await answer("update", { value: entry("내 글", AT + 6_000) });
+		await kept;
+		expect(updatesOf(sent)).toEqual([
+			["내 글", new Date(AT).toISOString()],
+			["내 글", new Date(AT + 5_000).toISOString()],
+		]);
+		expect([session.getState().conflict, kindsOf(handlers)]).toEqual([null, ["resolved"]]);
+	});
+
+	it("회귀: 내 글로 다시 저장하는 사이 또 고쳐졌으면 창을 닫지 않고 새 최신본을 보인다", async () => {
+		const { session, handlers, answer } = await conflicted();
+		void session.keepMine();
+		await answer("update", { error: conflict() });
+		await answer("get", { value: entry("또 다른 곳", AT + 9_000) });
+		expect([session.getState().conflict?.latestEntry.fields.title, kindsOf(handlers)]).toEqual(["또 다른 곳", []]);
+	});
+
+	it("충돌 창이 없으면 고르기는 아무 일도 하지 않는다", async () => {
+		const { session, handlers, ops } = scene();
+		retitle(session, "나");
+		session.loadLatest();
+		await session.keepMine();
+		expect([session.getState().draft.fields.title, ops(), kindsOf(handlers)]).toEqual(["나", [], []]);
+	});
+
+	it("회귀: 작업본이 그대로인데 거절되면 주소 중복으로 알리고 충돌 창을 열지 않는다", async () => {
+		const { session, handlers, answer } = scene();
+		retitle(session, "나");
+		void session.save();
+		await answer("update", { error: conflict() });
+		await answer("get", { value: entry("가") });
+		expect([session.getState().conflict, session.getState().slugTaken, kindsOf(handlers)]).toEqual([
+			null,
+			true,
+			["slugTaken"],
+		]);
+		expect(handlers.openSettings).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("화면에 붙고 떨어지기", () => {
+	it("붙기 전이나 구독을 끊은 뒤에는 알리지 않고, 붙으면 그사이 바뀐 것을 바로 알린다", () => {
+		const { session } = scene();
+		const listener = vi.fn();
+		const stop = session.subscribe(listener);
+		session.detach();
+		retitle(session, "나");
+		const detached = listener.mock.calls.length;
+		session.attach();
+		const attached = listener.mock.calls.length;
+		stop();
+		retitle(session, "다");
+		expect([detached, attached, listener.mock.calls.length]).toEqual([0, 1, 1]);
+	});
+
+	it("떨어져 있는 동안 고친 글은 잃을 것이 있다고 묻지 않고, 다시 붙으면 자동 저장이 나간다", async () => {
+		const { session, sent } = scene();
+		session.detach();
+		retitle(session, "나");
+		await vi.advanceTimersByTimeAsync(500);
+		const away = [session.losesWork(), sent("update").length];
+		session.attach();
+		await vi.advanceTimersByTimeAsync(100);
+		expect([away, session.losesWork(), sent("update").length]).toEqual([[false, 0], true, 1]);
+	});
+
+	it("첫 저장이 끝나기 전에 떠난 새 글은 만들어지지만 화면을 그 글로 옮기지 않는다", async () => {
+		const { session, handlers, sent, answer } = scene(entry("", AT, { id: "new" }));
+		const saved = session.save();
+		await settle();
+		session.detach();
+		await answer("create", { value: entry("", AT, { id: "e-9" }) });
+		expect([await saved, sent("create").length, handlers.created.mock.calls.length]).toEqual([null, 1, 0]);
+	});
+
+	it("있는 글의 저장은 새 글이 된 것으로 알리지 않고, 저장이 끝나면 저장 중 표시가 꺼진다", async () => {
+		const { session, handlers, answer } = scene();
+		retitle(session, "나");
+		void session.save();
+		await settle();
+		const during = session.getState().sending;
+		await answer("update", { value: entry("나", AT + 1) });
+		expect([during, session.getState().sending, session.getState().tasks, handlers.created.mock.calls]).toEqual([
+			true,
+			false,
+			[],
+			[],
+		]);
+	});
+
+	it("고칠 때마다 자동 저장을 미뤄 마지막으로 고친 뒤 한 번만 보낸다", async () => {
+		const { session, sent } = scene();
+		for (const title of ["나", "다", "라"]) {
+			retitle(session, title);
+			await vi.advanceTimersByTimeAsync(60);
+		}
+		const typing = sent("update").length;
+		await vi.advanceTimersByTimeAsync(500);
+		expect([typing, updatesOf(sent).map(([title]) => title)]).toEqual([0, ["라"]]);
 	});
 });
