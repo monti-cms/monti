@@ -1,4 +1,15 @@
-import { Button, Checkbox, ContextMenu, Icon, Table, TableBody, TableHead, TableHeader, TableRow } from "@monti-cms/ui";
+import {
+	Button,
+	Checkbox,
+	ContextMenu,
+	Icon,
+	PageCanvas,
+	Table,
+	TableBody,
+	TableHead,
+	TableHeader,
+	TableRow,
+} from "@monti-cms/ui";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
 import type { Entry } from "../../../data/types.ts";
@@ -123,113 +134,121 @@ export function ListTable({
 	return (
 		<ContextMenu
 			trigger={
-				<div ref={tableWrapRef} data-slot="list-table-canvas" className="flex min-h-60 flex-1 flex-col">
-					<Table layout="fixed">
-						<TableHeader>
-							<TableRow>
-								<TableHead compact>
-									<Checkbox
-										checked={checkState === "all"}
-										indeterminate={checkState === "some"}
-										disabled={transitioning}
-										aria-label={m.list.selectAll}
-										onCheckedChange={(checked) => onToggleSelectAll(Boolean(checked))}
-									/>
-								</TableHead>
-								{visibleColumns.map((col, index) => {
-									const isSorted = sort === col.key;
-									const align = columnAlign(col);
-									return (
-										<TableHead
-											key={col.key}
-											grow={col.kind === "title"}
-											align={align}
-											interactive={col.filterable || col.sortable}
-											{...getHeadProps(index, m.list.resizeColumn(col.label))}
-											aria-sort={
-												col.sortable ? (isSorted ? (order === "asc" ? "ascending" : "descending") : "none") : undefined
-											}
-										>
-											{col.filterable ? (
-												<ColumnFilterPopover
-													column={col}
-													isMultilingual={isMultilingual}
-													statusValue={statusFilter}
-													fieldValues={fieldFilters[col.key] ?? []}
-													options={filterOptions[col.key] ?? []}
-													isSorted={isSorted}
-													sortOrder={order}
-													onSortSelect={onSortSelect}
-													onStatusChange={onStatusFilterChange}
-													onFieldChange={onFieldFilterChange}
-												/>
-											) : col.sortable ? (
-												<Button variant="quiet" size="xs" onClick={() => onSort(col.key)}>
+				<PageCanvas>
+					<div ref={tableWrapRef} data-slot="list-table-canvas" className="flex min-h-60 flex-1 flex-col">
+						<Table layout="fixed">
+							<TableHeader>
+								<TableRow>
+									<TableHead compact>
+										<Checkbox
+											checked={checkState === "all"}
+											indeterminate={checkState === "some"}
+											disabled={transitioning}
+											aria-label={m.list.selectAll}
+											onCheckedChange={(checked) => onToggleSelectAll(Boolean(checked))}
+										/>
+									</TableHead>
+									{visibleColumns.map((col, index) => {
+										const isSorted = sort === col.key;
+										const align = columnAlign(col);
+										return (
+											<TableHead
+												key={col.key}
+												grow={col.kind === "title"}
+												align={align}
+												interactive={col.filterable || col.sortable}
+												{...getHeadProps(index, m.list.resizeColumn(col.label))}
+												aria-sort={
+													col.sortable
+														? isSorted
+															? order === "asc"
+																? "ascending"
+																: "descending"
+															: "none"
+														: undefined
+												}
+											>
+												{col.filterable ? (
+													<ColumnFilterPopover
+														column={col}
+														isMultilingual={isMultilingual}
+														statusValue={statusFilter}
+														fieldValues={fieldFilters[col.key] ?? []}
+														options={filterOptions[col.key] ?? []}
+														isSorted={isSorted}
+														sortOrder={order}
+														onSortSelect={onSortSelect}
+														onStatusChange={onStatusFilterChange}
+														onFieldChange={onFieldFilterChange}
+													/>
+												) : col.sortable ? (
+													<Button variant="quiet" size="xs" onClick={() => onSort(col.key)}>
+														<span>{col.label}</span>
+														{isSorted ? <Icon icon={order === "asc" ? ArrowUp : ArrowDown} size="sm" /> : null}
+													</Button>
+												) : (
 													<span>{col.label}</span>
-													{isSorted ? <Icon icon={order === "asc" ? ArrowUp : ArrowDown} size="sm" /> : null}
-												</Button>
-											) : (
-												<span>{col.label}</span>
-											)}
-										</TableHead>
-									);
-								})}
-								<TableHead compact align="end">
-									<ColumnsSettingsPopover
-										ordered={orderedColumns}
-										hidden={hiddenColumns}
-										onToggle={onToggleColumn}
-										onMove={onMoveColumn}
-										onReset={onResetColumns}
+												)}
+											</TableHead>
+										);
+									})}
+									<TableHead compact align="end">
+										<ColumnsSettingsPopover
+											ordered={orderedColumns}
+											hidden={hiddenColumns}
+											onToggle={onToggleColumn}
+											onMove={onMoveColumn}
+											onReset={onResetColumns}
+										/>
+									</TableHead>
+								</TableRow>
+							</TableHeader>
+							<TableBody aria-busy={transitioning || undefined} inert={transitioning || undefined}>
+								{folderListing.inSubfolder ? (
+									<ParentFolderTableRow
+										collection={collection}
+										parentFolderId={folderListing.parentFolderId}
+										visibleColumns={visibleColumns}
+										titleColIndex={titleColIndex}
+										onOpenFolder={onSelectFolder}
 									/>
-								</TableHead>
-							</TableRow>
-						</TableHeader>
-						<TableBody aria-busy={transitioning || undefined} inert={transitioning || undefined}>
-							{folderListing.inSubfolder ? (
-								<ParentFolderTableRow
-									collection={collection}
-									parentFolderId={folderListing.parentFolderId}
-									visibleColumns={visibleColumns}
-									titleColIndex={titleColIndex}
-									onOpenFolder={onSelectFolder}
-								/>
-							) : null}
-							{folderListing.folders.map((folder) => (
-								<FolderTableRow
-									key={folder.id}
-									collection={collection}
-									folder={folder}
-									visibleColumns={visibleColumns}
-									titleColIndex={titleColIndex}
-									actions={folderActions}
-								/>
-							))}
-							{folderListing.toggle ? (
-								<FolderToggleRow
-									toggle={folderListing.toggle}
-									columns={visibleColumns.map((col) => ({ key: col.key, grow: col.kind === "title" }))}
-									nameColIndex={titleColIndex}
-								/>
-							) : null}
-							{entries.map((entry) => (
-								<EntryTableRow
-									key={entry.id}
-									collection={collection}
-									entry={entry}
-									visibleColumns={visibleColumns}
-									selectedLocale={selectedLocale}
-									selected={selectedIds.has(entry.id)}
-									selectedIds={selectedIds}
-									relationLookup={relationLookup}
-									actions={entryActions}
-									onToggleSelect={onToggleSelect}
-								/>
-							))}
-						</TableBody>
-					</Table>
-					{emptyState ? <div className="flex flex-1 items-center justify-center py-16">{emptyState}</div> : null}
-				</div>
+								) : null}
+								{folderListing.folders.map((folder) => (
+									<FolderTableRow
+										key={folder.id}
+										collection={collection}
+										folder={folder}
+										visibleColumns={visibleColumns}
+										titleColIndex={titleColIndex}
+										actions={folderActions}
+									/>
+								))}
+								{folderListing.toggle ? (
+									<FolderToggleRow
+										toggle={folderListing.toggle}
+										columns={visibleColumns.map((col) => ({ key: col.key, grow: col.kind === "title" }))}
+										nameColIndex={titleColIndex}
+									/>
+								) : null}
+								{entries.map((entry) => (
+									<EntryTableRow
+										key={entry.id}
+										collection={collection}
+										entry={entry}
+										visibleColumns={visibleColumns}
+										selectedLocale={selectedLocale}
+										selected={selectedIds.has(entry.id)}
+										selectedIds={selectedIds}
+										relationLookup={relationLookup}
+										actions={entryActions}
+										onToggleSelect={onToggleSelect}
+									/>
+								))}
+							</TableBody>
+						</Table>
+						{emptyState ? <div className="flex flex-1 items-center justify-center py-16">{emptyState}</div> : null}
+					</div>
+				</PageCanvas>
 			}
 		>
 			<CanvasContextItems {...canvasActions} />

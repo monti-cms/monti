@@ -16,6 +16,7 @@ import {
 	Check,
 	ChevronDown,
 	FolderInput,
+	FolderPlus,
 	MoreHorizontal,
 	Trash2,
 } from "lucide-react";
@@ -158,5 +159,16 @@ export function MediaFileMoreMenu({
 		>
 			<MediaFileMenuItems item={item} kind="menu" disabled={disabled} actions={actions} />
 		</Menu>
+	);
+}
+
+/** 미디어 빈 영역 우클릭 `ContextMenu` 항목(새 폴더). */
+export function MediaCanvasMenuItems({ onCreateFolder }: { onCreateFolder: () => void }) {
+	const m = useMessages();
+	return (
+		<ContextMenuItem onClick={onCreateFolder}>
+			<Icon icon={FolderPlus} size="sm" />
+			{m.media.newFolder}
+		</ContextMenuItem>
 	);
 }

@@ -242,6 +242,14 @@ const longBody = bodyScene(
 	Array.from({ length: 40 }, (_, index) => line(`p-${index}`, index === 30 ? "끝줄낱말 다음" : `문단 ${index}`)),
 );
 
+/** 본문과 그 스크롤 칸, 칸 아래 끝의 자리. */
+async function scrolledBody(canvasElement: HTMLElement) {
+	const body = await findBody(canvasElement);
+	const scroller = body.closest<HTMLElement>('[data-slot="scroll-area-viewport"]');
+	if (!scroller) throw new Error("스크롤 칸이 없다");
+	return { body, scroller, edge: scroller.getBoundingClientRect().bottom };
+}
+
 /** 같은 자리를 `times`번 누른다. 누를 때마다 그 자리에 있는 것이 눌린다. */
 function clickAt(at: { clientX: number; clientY: number }, times: number) {
 	for (let detail = 1; detail <= times; detail++) {
@@ -270,10 +278,7 @@ export const PressKeepsScroll: Story = {
 	name: "회귀: 화면 맨 아래에 걸친 줄을 두 번 누르면 스크롤되지 않고 그 낱말이 골라지며, 글을 치면 그 줄이 보이게 스크롤한다",
 	render: longBody.render,
 	play: async ({ canvasElement }) => {
-		const body = await findBody(canvasElement);
-		const scroller = body.closest<HTMLElement>('[data-slot="scroll-area-viewport"]');
-		if (!scroller) throw new Error("스크롤 칸이 없다");
-		const edge = scroller.getBoundingClientRect().bottom;
+		const { body, scroller, edge } = await scrolledBody(canvasElement);
 		// 낱말의 위쪽 6px만 보이게 걸친다.
 		scroller.scrollTop += wordBox(body, "끝줄낱말").top - (edge - 6);
 		const start = scroller.scrollTop;
@@ -290,10 +295,7 @@ export const DragStillScrolls: Story = {
 	name: "회귀: 글을 끌어 고르다 화면 아래 끝에 닿으면 스크롤한다",
 	render: longBody.render,
 	play: async ({ canvasElement }) => {
-		const body = await findBody(canvasElement);
-		const scroller = body.closest<HTMLElement>('[data-slot="scroll-area-viewport"]');
-		if (!scroller) throw new Error("스크롤 칸이 없다");
-		const edge = scroller.getBoundingClientRect().bottom;
+		const { body, scroller, edge } = await scrolledBody(canvasElement);
 		const word = wordBox(body, "문단 5");
 		const from = { clientX: word.left + 2, clientY: word.top + word.height / 2 };
 		fireEvent.mouseDown(document.elementFromPoint(from.clientX, from.clientY) ?? body, { ...from, buttons: 1 });

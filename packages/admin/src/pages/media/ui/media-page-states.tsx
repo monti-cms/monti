@@ -1,11 +1,12 @@
-import { Button, ContextMenu, ContextMenuItem, EmptyState, Icon } from "@monti-cms/ui";
-import { FolderPlus, Upload } from "lucide-react";
+import { Button, ContextMenu, EmptyState, Icon, PageCanvas } from "@monti-cms/ui";
+import { Upload } from "lucide-react";
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { FolderDialog, MoveFolderDialog } from "../../../entities/folder/ui/folder-dialogs.tsx";
 import { FolderTrashConfirm } from "../../../entities/folder/ui/folder-trash-confirm.tsx";
 import type { FolderActions } from "../../../entities/folder/ui/use-folder-actions.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { MediaCanvasMenuItems } from "./media-menus.tsx";
 import type { MediaTrashConfirmState } from "./use-media-trash.ts";
 
 /** 미디어 목록 초기 로딩 상태. */
@@ -40,37 +41,36 @@ export function MediaEmptyState({
 	return (
 		<ContextMenu
 			trigger={
-				<div data-slot="media-empty-canvas" className="flex flex-1 items-center justify-center py-12">
-					<input
-						ref={emptyUploadRef}
-						type="file"
-						multiple
-						tabIndex={-1}
-						aria-hidden="true"
-						className="sr-only"
-						onChange={(event) => {
-							const list = event.target.files;
-							if (list && list.length > 0) onUploadFiles(Array.from(list));
-							event.target.value = "";
-						}}
-					/>
-					<EmptyState
-						title={m.media.empty.title}
-						description={m.media.empty.description}
-						action={
-							<Button variant="primary" size="md" onClick={() => emptyUploadRef.current?.click()}>
-								<Icon icon={Upload} size="sm" />
-								{m.media.upload}
-							</Button>
-						}
-					/>
-				</div>
+				<PageCanvas>
+					<div data-slot="media-empty-canvas" className="flex flex-1 items-center justify-center py-12">
+						<input
+							ref={emptyUploadRef}
+							type="file"
+							multiple
+							tabIndex={-1}
+							aria-hidden="true"
+							className="sr-only"
+							onChange={(event) => {
+								const list = event.target.files;
+								if (list && list.length > 0) onUploadFiles(Array.from(list));
+								event.target.value = "";
+							}}
+						/>
+						<EmptyState
+							title={m.media.empty.title}
+							description={m.media.empty.description}
+							action={
+								<Button variant="primary" size="md" onClick={() => emptyUploadRef.current?.click()}>
+									<Icon icon={Upload} size="sm" />
+									{m.media.upload}
+								</Button>
+							}
+						/>
+					</div>
+				</PageCanvas>
 			}
 		>
-			<ContextMenuItem onClick={onCreateFolder}>
-				<Icon icon={FolderPlus} size="sm" />
-				<span>{m.media.newFolder}</span>
-			</ContextMenuItem>
+			<MediaCanvasMenuItems onCreateFolder={onCreateFolder} />
 		</ContextMenu>
 	);
 }

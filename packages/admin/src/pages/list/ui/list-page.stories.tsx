@@ -25,6 +25,30 @@ async function waitForMenuClosed() {
 	});
 }
 
+/** 끝까지 내린 스크롤 칸에서 왼쪽 · 오른쪽 · 아래 여백의 한 점. */
+function edgeSpots(scroller: HTMLElement) {
+	scroller.scrollTop = scroller.scrollHeight;
+	const { left, right, top, bottom } = scroller.getBoundingClientRect();
+	const middle = { x: (left + right) / 2, y: (top + bottom) / 2 };
+	return [
+		{ clientX: left + 8, clientY: middle.y },
+		{ clientX: right - 16, clientY: middle.y },
+		{ clientX: middle.x, clientY: bottom - 8 },
+	];
+}
+
+/** 화면의 한 점을 우클릭하면 템플릿 항목이 나오는지. 열린 메뉴는 닫는다. */
+async function opensTemplateMenu(at: { clientX: number; clientY: number }): Promise<boolean> {
+	fireEvent.contextMenu(document.elementFromPoint(at.clientX, at.clientY) ?? document.body, at);
+	const item = await within(document.body)
+		.findByRole("menuitem", { name: "공지 틀로 시작하기" })
+		.catch(() => null);
+	if (!item) return false;
+	await userEvent.keyboard("{Escape}");
+	await waitForMenuClosed();
+	return true;
+}
+
 function dragRowToFolder(source: HTMLElement, target: HTMLElement) {
 	const fromRect = source.getBoundingClientRect();
 	const toRect = target.getBoundingClientRect();
@@ -2143,5 +2167,41 @@ export const RegressionFocusOutlineOnLinks: Story = {
 		expect(await keyboardFocus(await canvas.findByRole("link", { name: "상위 폴더로" }))).toEqual(OUTLINED);
 		expect(await keyboardFocus(canvas.getByRole("link", { name: "국내" }))).toEqual(OUTLINED);
 		expect(await keyboardFocus(canvas.getByRole("link", { name: "안내 글" }))).toEqual(OUTLINED);
+	},
+};
+
+export const RegressionCanvasMenuOnFullPage: Story = {
+	name: "회귀: 글이 화면을 꽉 채워도 표와 시트의 좌우 · 아래 여백을 우클릭하면 템플릿 메뉴가 열린다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			entries: Array.from({ length: 25 }, (_, index) => makeEntry(`p-${index}`, `글 ${index}`, { hoursAgo: index })),
+			templates: [
+				{
+					id: "tpl-notice",
+					collection: "posts",
+					name: "공지 틀",
+					content: shortDoc("공지"),
+					created_at: new Date(BASE_TIME),
+					updated_at: new Date(BASE_TIME),
+				},
+			],
+		}));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		const scroller = (await canvas.findByRole("link", { name: "글 0" })).closest<HTMLElement>(
+			'[data-slot="scroll-area-viewport"]',
+		);
+		if (!scroller) throw new Error("스크롤 칸이 없다");
+		const opened: boolean[] = [];
+		const openAtEdges = async () => {
+			for (const spot of edgeSpots(scroller)) opened.push(await opensTemplateMenu(spot));
+		};
+		await openAtEdges();
+		await userEvent.click(canvas.getByRole("radio", { name: "시트 보기" }));
+		await waitFor(() => expect(canvas.queryByRole("table")).toBeNull());
+		await openAtEdges();
+		expect(opened).toEqual([true, true, true, true, true, true]);
 	},
 };

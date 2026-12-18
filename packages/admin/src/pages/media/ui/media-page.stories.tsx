@@ -1651,3 +1651,31 @@ export const RegressionFocusOutlineOnLinks: Story = {
 		expect(await keyboardFocus(await within(panel).findByRole("link", { name: "블로그 소개" }))).toEqual(OUTLINED);
 	},
 };
+
+export const RegressionCanvasMenuOnFullPage: Story = {
+	name: "회귀: 파일이 화면을 꽉 채워도 그리드와 목록의 왼쪽 여백을 우클릭하면 새 폴더 메뉴가 열린다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({
+			media: Array.from({ length: 24 }, (_, index) => makeMedia(`m-${index}`, `file-${index}.png`)),
+		}));
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvas }) => {
+		const openAtEdge = async () => {
+			const link = await canvas.findByRole("link", { name: "file-0.png" });
+			const box = link.closest('[data-slot="scroll-area-viewport"]')?.getBoundingClientRect();
+			if (!box) throw new Error("스크롤 칸이 없다");
+			const at = { clientX: box.left + 8, clientY: (box.top + box.bottom) / 2 };
+			fireEvent.contextMenu(document.elementFromPoint(at.clientX, at.clientY) ?? document.body, at);
+			const item = await within(document.body).findByRole("menuitem", { name: "새 폴더" });
+			await waitFor(() => expect(item).toBeVisible());
+			await userEvent.keyboard("{Escape}");
+			await waitForMenuClosed();
+		};
+		await openAtEdge();
+		await userEvent.click(canvas.getByRole("radio", { name: "목록으로 보기" }));
+		await canvas.findByRole("table");
+		await openAtEdge();
+	},
+};

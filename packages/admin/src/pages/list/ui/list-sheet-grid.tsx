@@ -1,4 +1,4 @@
-import { ContextMenu, Icon, LocaleBadge } from "@monti-cms/ui";
+import { ContextMenu, Icon, LocaleBadge, PageCanvas } from "@monti-cms/ui";
 import { FileText } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Entry } from "../../../data/types.ts";
@@ -147,45 +147,47 @@ export function ListSheetGrid({
 	return (
 		<ContextMenu
 			trigger={
-				<div
-					data-slot="list-sheet-grid"
-					aria-busy={transitioning || undefined}
-					inert={transitioning || undefined}
-					className={
-						transitioning
-							? "pointer-events-none flex min-h-60 flex-1 flex-col gap-5 pt-3 opacity-60 transition-opacity duration-150"
-							: "flex min-h-60 flex-1 flex-col gap-5 pt-3"
-					}
-				>
-					<ListSheetFolderShelf
-						collection={collection}
-						listing={folderListing}
-						folderActions={folderActions}
-						onSelectFolder={onSelectFolder}
-					/>
+				<PageCanvas>
+					<div
+						data-slot="list-sheet-grid"
+						aria-busy={transitioning || undefined}
+						inert={transitioning || undefined}
+						className={
+							transitioning
+								? "pointer-events-none flex min-h-60 flex-1 flex-col gap-5 pt-3 opacity-60 transition-opacity duration-150"
+								: "flex min-h-60 flex-1 flex-col gap-5 pt-3"
+						}
+					>
+						<ListSheetFolderShelf
+							collection={collection}
+							listing={folderListing}
+							folderActions={folderActions}
+							onSelectFolder={onSelectFolder}
+						/>
 
-					{emptyState ? (
-						<div className="flex flex-1 items-center justify-center py-16">{emptyState}</div>
-					) : (
-						<TileGrid>
-							{entries.map((entry) => (
-								<EntrySheetTile
-									key={entry.id}
-									collection={collection}
-									entry={entry}
-									columns={columns}
-									selectedLocale={selectedLocale}
-									selected={selectedIds.has(entry.id)}
-									anySelected={anySelected}
-									selectedIds={selectedIds}
-									mediaLookup={mediaLookup}
-									actions={entryActions}
-									onToggleSelect={onToggleSelect}
-								/>
-							))}
-						</TileGrid>
-					)}
-				</div>
+						{emptyState ? (
+							<div className="flex flex-1 items-center justify-center py-16">{emptyState}</div>
+						) : (
+							<TileGrid>
+								{entries.map((entry) => (
+									<EntrySheetTile
+										key={entry.id}
+										collection={collection}
+										entry={entry}
+										columns={columns}
+										selectedLocale={selectedLocale}
+										selected={selectedIds.has(entry.id)}
+										anySelected={anySelected}
+										selectedIds={selectedIds}
+										mediaLookup={mediaLookup}
+										actions={entryActions}
+										onToggleSelect={onToggleSelect}
+									/>
+								))}
+							</TileGrid>
+						)}
+					</div>
+				</PageCanvas>
 			}
 		>
 			<CanvasContextItems {...canvasActions} />
