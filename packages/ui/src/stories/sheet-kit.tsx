@@ -83,6 +83,7 @@ function OverlayBox({ label, height, children }: { label: string; height: string
  * - overlay: 스토리마다 상자 하나에 떠 있는 판을 열린 채로 그린다. `height`는 열린 판이 다 들어가는 상자 높이,
  *   `wide`는 판이 넓어 한 줄에 상자 하나.
  * - both: surfaces로 닫힌 모습을, `open`에 적은 스토리만 overlay로 열린 모습을 함께 그린다(한 상자에 판 여럿이 겹치지 않게).
+ *   `stack`이면 닫힌 모습을 stack으로 그리고, `open`에 적은 스토리는 열린 모습으로만 그린다(처음부터 열린 판이 시트 위로 뜨지 않게).
  * - page: 화면 높이(h-dvh)를 쓰는 부품. 스토리마다 `height` 상자에 잘라 담는다.
  */
 export type SheetMode =
@@ -90,7 +91,7 @@ export type SheetMode =
 	| { kind: "stack" }
 	| { kind: "surfaces" }
 	| { kind: "overlay"; height: string; wide?: boolean }
-	| { kind: "both"; height: string; open: string[] }
+	| { kind: "both"; height: string; open: string[]; stack?: boolean }
 	| { kind: "page"; height: string };
 
 export type StoryModule = { default: Meta; __namedExportsOrder?: string[] } & Record<string, unknown>;
@@ -162,8 +163,8 @@ export function StorySheet({
 }
 
 function StoryFile({ stories, mode }: { stories: SheetStory[]; mode: SheetMode }) {
-	const cells = (wrap: (Story: ComponentType) => ReactNode) =>
-		stories.map(({ key, label, Story }) => (
+	const cells = (wrap: (Story: ComponentType) => ReactNode, shown = stories) =>
+		shown.map(({ key, label, Story }) => (
 			<Cell key={key} label={label}>
 				{wrap(Story)}
 			</Cell>
@@ -215,9 +216,21 @@ function StoryFile({ stories, mode }: { stories: SheetStory[]; mode: SheetMode }
 		</div>
 	);
 	if (mode.kind === "overlay") return overlays;
+	const closed = mode.stack ? (
+		<div className="flex flex-col gap-5">
+			{cells(
+				(Story) => (
+					<Story />
+				),
+				stories.filter(({ key }) => !mode.open.includes(key)),
+			)}
+		</div>
+	) : (
+		surfaces
+	);
 	return (
 		<div className="flex flex-col gap-5">
-			{surfaces}
+			{closed}
 			{overlays}
 		</div>
 	);

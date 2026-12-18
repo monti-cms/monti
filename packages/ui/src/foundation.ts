@@ -21,6 +21,7 @@ export {
 	type SubmenuProps,
 } from "./components/ui/dropdown-menu.tsx";
 export { Field, type FieldProps } from "./components/ui/field.tsx";
+export { FieldSource, type FieldSourceLabels, type FieldSourceProps } from "./components/ui/field-source.tsx";
 export { type FieldSize, Input, type InputProps } from "./components/ui/input.tsx";
 export { Kbd } from "./components/ui/kbd.tsx";
 export { MultiSelect, type MultiSelectProps } from "./components/ui/multi-select.tsx";
@@ -75,5 +76,6 @@ export {
 	type SegmentedControlProps,
 	type SegmentedOption,
 } from "./primitives/segmented-control.tsx";
+export { SourceDiff, type SourceDiffPart, type SourceDiffProps } from "./primitives/source-diff.tsx";
 export { SplitButton, type SplitButtonProps } from "./primitives/split-button.tsx";
 export { type PublishStatus, StatusDot, type StatusDotProps, type StatusDotValue } from "./primitives/status-dot.tsx";

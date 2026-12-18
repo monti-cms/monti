@@ -56,8 +56,8 @@ export interface MenuItemProps extends Omit<ComponentProps<typeof MenuPrimitive.
 	trail?: ReactNode;
 }
 
-/** 메뉴 한 줄의 모양. 하위 메뉴를 여는 줄도 같은 모양이다. */
-const ITEM =
+/** 메뉴 한 줄의 모양. 하위 메뉴를 여는 줄과 하나만 고르는 줄(언어 메뉴)도 같은 모양이다. */
+export const MENU_ITEM =
 	"group/dropdown-menu-item relative flex h-8.5 cursor-pointer select-none items-center gap-2 rounded-control px-2.5 outline-hidden data-disabled:pointer-events-none state-layer data-[variant=destructive]:text-danger data-disabled:opacity-40 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg]:text-ink-soft data-[variant=destructive]:[&_svg]:text-danger";
 
 export function MenuItem({ danger, trail, children, ...props }: MenuItemProps) {
@@ -65,7 +65,7 @@ export function MenuItem({ danger, trail, children, ...props }: MenuItemProps) {
 		<MenuPrimitive.Item
 			data-slot="dropdown-menu-item"
 			data-variant={danger ? "destructive" : "default"}
-			className={ITEM}
+			className={MENU_ITEM}
 			{...props}
 		>
 			{menuLabel(children)}
@@ -96,7 +96,7 @@ export interface SubmenuProps {
 export function Submenu({ label, children }: SubmenuProps) {
 	return (
 		<MenuPrimitive.SubmenuRoot>
-			<MenuPrimitive.SubmenuTrigger data-slot="dropdown-menu-sub-trigger" className={`${ITEM}`}>
+			<MenuPrimitive.SubmenuTrigger data-slot="dropdown-menu-sub-trigger" className={MENU_ITEM}>
 				{menuLabel(label)}
 				<ChevronRight className="ml-auto" strokeWidth={1.75} aria-hidden="true" />
 			</MenuPrimitive.SubmenuTrigger>
