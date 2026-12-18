@@ -73,7 +73,7 @@ export interface SuggestionCardProps {
 	onNext: () => void;
 	onReject: () => void;
 	onAccept: () => void;
-	/** 지금 제안의 id. 이어서 부탁하는 칸은 제안마다 새로 비어 선다: 쓰던 글이 다른 제안으로 넘어가지 않는다. */
+	/** 지금 제안의 id. 이어서 부탁하는 칸은 제안이 바뀌면 빈다: 쓰던 글이 다른 제안으로 넘어가지 않는다. */
 	proposalId: string;
 	/** Monti가 다시 생각하는 중이면 대화 끝에 `생각하는 중`이 서고, 수락이 흐려지고 이어서 부탁할 수 없다. */
 	busy?: boolean;
@@ -107,6 +107,18 @@ export function SuggestionCard({
 	children,
 }: SuggestionCardProps) {
 	const host = useOverlayHost();
+	// 쓰던 글은 창을 닫았다 열어도 남게 여기에 두고(창을 닫으면 안의 칸은 사라진다), 제안이 바뀔 때만 비운다.
+	const [draft, setDraft] = useState("");
+	const [draftOf, setDraftOf] = useState(proposalId);
+	if (draftOf !== proposalId) {
+		setDraftOf(proposalId);
+		setDraft("");
+	}
+	const send = () => {
+		if (draft.trim() === "" || busy) return;
+		onFollowUp(draft.trim());
+		setDraft("");
+	};
 	return (
 		<PopoverPrimitive.Root open={host.open ?? open} onOpenChange={(next) => onOpenChange(next)}>
 			<PopoverPrimitive.Portal container={host.container}>
@@ -169,58 +181,45 @@ export function SuggestionCard({
 						) : (
 							<div className="h-3 flex-none" />
 						)}
-						<FollowUpForm key={proposalId} busy={busy} onFollowUp={onFollowUp} />
+						<form
+							className="flex-none"
+							onSubmit={(event) => {
+								event.preventDefault();
+								send();
+							}}
+						>
+							<div
+								className={`flex h-8 min-w-0 items-center rounded-control border border-transparent bg-block ps-3 pe-0.75 transition-colors ${fieldGroupFocus}`}
+							>
+								<input
+									value={draft}
+									onChange={(event) => setDraft(event.target.value)}
+									onKeyDown={(event) => {
+										// 조합 중(한글 입력기)의 Enter는 글자를 확정할 뿐이라 보내지 않는다.
+										if (event.key === "Enter" && isComposingKey(event)) {
+											event.preventDefault();
+										}
+									}}
+									placeholder="이어서 부탁하기"
+									aria-label="이어서 부탁하기"
+									disabled={busy}
+									className="h-full min-w-0 flex-1 bg-transparent text-ink text-type-menu outline-none placeholder:text-ink-soft disabled:cursor-not-allowed"
+								/>
+								<Button
+									type="submit"
+									variant="quiet"
+									size="xs"
+									iconOnly
+									aria-label="보내기"
+									disabled={busy || draft.trim() === ""}
+								>
+									<Icon icon={ArrowUp} size="sm" />
+								</Button>
+							</div>
+						</form>
 					</PopoverPrimitive.Popup>
 				</PopoverPrimitive.Positioner>
 			</PopoverPrimitive.Portal>
 		</PopoverPrimitive.Root>
-	);
-}
-
-/** 이어서 부탁하는 칸. 쓰던 글은 이 칸이 들고 있고, 창은 제안이 바뀌면 칸을 새로 그린다. */
-function FollowUpForm({ busy, onFollowUp }: { busy: boolean; onFollowUp: (text: string) => void }) {
-	const [draft, setDraft] = useState("");
-	const send = () => {
-		if (draft.trim() === "" || busy) return;
-		onFollowUp(draft.trim());
-		setDraft("");
-	};
-	return (
-		<form
-			className="flex-none"
-			onSubmit={(event) => {
-				event.preventDefault();
-				send();
-			}}
-		>
-			<div
-				className={`flex h-8 min-w-0 items-center rounded-control border border-transparent bg-block ps-3 pe-0.75 transition-colors ${fieldGroupFocus}`}
-			>
-				<input
-					value={draft}
-					onChange={(event) => setDraft(event.target.value)}
-					onKeyDown={(event) => {
-						// 조합 중(한글 입력기)의 Enter는 글자를 확정할 뿐이라 보내지 않는다.
-						if (event.key === "Enter" && isComposingKey(event)) {
-							event.preventDefault();
-						}
-					}}
-					placeholder="이어서 부탁하기"
-					aria-label="이어서 부탁하기"
-					disabled={busy}
-					className="h-full min-w-0 flex-1 bg-transparent text-ink text-type-menu outline-none placeholder:text-ink-soft disabled:cursor-not-allowed"
-				/>
-				<Button
-					type="submit"
-					variant="quiet"
-					size="xs"
-					iconOnly
-					aria-label="보내기"
-					disabled={busy || draft.trim() === ""}
-				>
-					<Icon icon={ArrowUp} size="sm" />
-				</Button>
-			</div>
-		</form>
 	);
 }

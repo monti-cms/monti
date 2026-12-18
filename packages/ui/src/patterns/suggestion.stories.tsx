@@ -115,6 +115,19 @@ export const Card: Story = {
 	},
 };
 
+/** 창을 닫았다 다시 열어도 같은 제안이면 쓰던 글이 남는다. */
+export const DraftSurvivesClose: Story = {
+	name: "닫았다 열어도 쓰던 글이 남는다",
+	render: () => <CardDemo />,
+	play: async ({ canvas }) => {
+		await userEvent.type(await screen.findByRole("textbox", { name: "이어서 부탁하기" }), "더 짧게");
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		await userEvent.click(canvas.getByText("키를"));
+		await expect(await screen.findByRole("textbox", { name: "이어서 부탁하기" })).toHaveValue("더 짧게");
+	},
+};
+
 /** 주고받은 말이 있을 때. 길어지면 대화만 스크롤되고 답하는 단추와 입력칸은 제자리에 남는다. */
 export const Talk: Story = { name: "제안 창 · 대화", render: () => <CardDemo talk={["왜 ‘새’를 붙였어?"]} /> };
 
