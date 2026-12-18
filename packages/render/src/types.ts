@@ -73,9 +73,18 @@ type BuiltInBlockPropsMap = {
 	listItem: BlockRenderProps<{ checked?: boolean }>;
 	quote: BlockRenderProps;
 	divider: BlockRenderProps;
-	image: BlockRenderProps<{ mediaId?: string; src?: string; alt?: string; caption?: string }>;
+	image: BlockRenderProps<{
+		mediaId?: string;
+		src?: string;
+		alt?: string;
+		caption?: string;
+		decorative?: boolean;
+		align?: "left" | "center" | "right";
+		width?: number;
+		widthPercent?: number;
+	}>;
 	file: BlockRenderProps<{ mediaId?: string; url?: string; label?: string }>;
-	table: BlockRenderProps<{ header?: boolean; rows?: unknown }>;
+	table: BlockRenderProps<{ header?: boolean; rows?: unknown; colWidths?: number[] }>;
 };
 
 type BuiltInMarkPropsMap = {

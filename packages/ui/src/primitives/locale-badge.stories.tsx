@@ -3,7 +3,7 @@ import { expect } from "storybook/test";
 import { LocaleBadge } from "./locale-badge.tsx";
 
 const meta = {
-	title: "Primitives/LocaleBadge",
+	title: "Components/Display/LocaleBadge",
 	component: LocaleBadge,
 	args: { code: "ko" },
 } satisfies Meta<typeof LocaleBadge>;

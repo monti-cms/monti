@@ -436,6 +436,52 @@ describe("내장 블록", () => {
 			hasFn33: false,
 		});
 	});
+
+	it("RND-BLK-12 표 블록에 유효한 열 폭 비율이 있으면 `colgroup`으로 너비를 지정하고 비정상 값은 무시한다", () => {
+		const twoColumnTable = (id: string, colWidths: unknown): Block => ({
+			id,
+			type: "table",
+			attrs: { colWidths, rows: [[[text("왼쪽")], [text("오른쪽")]]] },
+		});
+		const doc: Doc = {
+			blocks: [
+				twoColumnTable("t1", [30, 70]),
+				twoColumnTable("t2", [-10, 110]),
+				twoColumnTable("t3", [50]),
+				twoColumnTable("t4", [Number.NaN, 50]),
+			],
+		};
+
+		const html = render({ doc });
+
+		const body = "<tbody><tr><td>왼쪽</td><td>오른쪽</td></tr></tbody>";
+		// RND-BLK-12.1
+		expect(html).toContain(
+			`<table><colgroup><col style="width:30%"/><col style="width:70%"/></colgroup>${body}</table>`,
+		);
+		// RND-BLK-12.2
+		expect(html).toContain(`<table>${body}</table>`.repeat(3));
+	});
+
+	it("RND-BLK-13 문단·제목·인용 블록에 유효한 정렬 속성이 있으면 `data-align`으로 출력하고 비정상 값은 생략한다", () => {
+		const doc: Doc = {
+			blocks: [
+				{ ...paragraph("p1", "가운데 문단"), attrs: { align: "center" } },
+				{ ...heading("h1", "오른쪽 제목"), attrs: { level: 2, align: "right" } },
+				{ id: "q1", type: "quote", attrs: { align: "left" }, children: [paragraph("p2", "왼쪽 인용")] },
+				{ ...paragraph("p3", "양쪽 문단"), attrs: { align: "justify" } },
+			],
+		};
+
+		const html = render({ doc });
+
+		// RND-BLK-13.1
+		expect(html).toMatch(
+			/<p data-align="center">가운데 문단<\/p><h2 id="[^"]+" data-align="right">오른쪽 제목<\/h2><blockquote data-align="left"><p>왼쪽 인용<\/p><\/blockquote>/,
+		);
+		// RND-BLK-13.2
+		expect(html).toContain("<p>양쪽 문단</p>");
+	});
 });
 
 describe("이미지 · 파일 미디어 연결", () => {
@@ -642,6 +688,32 @@ describe("이미지 · 파일 미디어 연결", () => {
 
 		// RND-MED-9.1
 		expect(html).toBe('<figure><img alt="상속"/></figure>');
+	});
+
+	it("RND-MED-10 이미지 블록의 장식 여부, 정렬, 너비 비율을 시맨틱 속성과 스타일로 반영한다", () => {
+		const mediaList: RenderMedia[] = [
+			{ id: ID_A, url: "https://cdn.example/deco.png" },
+			{ id: ID_B, url: "https://cdn.example/right.png" },
+			{ id: ID_C, url: "https://cdn.example/bad.png" },
+		];
+		const doc: Doc = {
+			blocks: [
+				{ id: "i1", type: "image", attrs: { mediaId: ID_A, decorative: true, alt: "무시할 설명" } },
+				{ id: "i2", type: "image", attrs: { mediaId: ID_B, align: "right", widthPercent: 60 } },
+				{ id: "i3", type: "image", attrs: { mediaId: ID_C, align: "diagonal", widthPercent: 150 } },
+			],
+		};
+
+		const html = render({ doc, media: mediaList });
+
+		// RND-MED-10.1
+		expect(html).toContain('<img src="https://cdn.example/deco.png" alt=""/>');
+		// RND-MED-10.2
+		expect(html).toContain(
+			'<figure data-align="right" style="width:60%"><img src="https://cdn.example/right.png" alt=""/></figure>',
+		);
+		// RND-MED-10.3
+		expect(html).toContain('<figure><img src="https://cdn.example/bad.png" alt=""/></figure>');
 	});
 });
 

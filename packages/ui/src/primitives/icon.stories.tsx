@@ -4,7 +4,7 @@ import { expect } from "storybook/test";
 import { Icon } from "./icon.tsx";
 
 const meta = {
-	title: "Primitives/Icon",
+	title: "Foundations/Icon",
 	component: Icon,
 	args: { icon: Plus, size: "md" },
 	argTypes: { icon: { control: false } },

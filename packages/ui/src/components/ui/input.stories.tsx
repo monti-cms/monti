@@ -3,7 +3,7 @@ import { expect } from "storybook/test";
 import { Input } from "./input.tsx";
 
 const meta = {
-	title: "Components/Input",
+	title: "Components/Forms/Input",
 	component: Input,
 	args: { "aria-label": "사이트 이름", placeholder: "글 찾기", size: "md" },
 	decorators: [(Story) => <div className="max-w-65">{Story()}</div>],
@@ -29,6 +29,11 @@ export const Sizes: Story = {
 			<Input {...args} size="md" defaultValue="md 32px" />
 		</div>
 	),
+};
+
+export const Inline: Story = {
+	name: "줄 안의 칸",
+	args: { variant: "inline", "aria-label": "언어", placeholder: "언어", defaultValue: "ts" },
 };
 
 export const States: Story = {

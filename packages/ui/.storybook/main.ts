@@ -8,9 +8,40 @@ const withFonts = (head: string) => `${head}<style>${fontFaces()}</style>`;
 const config: StorybookConfig = {
 	framework: "@storybook/react-vite",
 	stories: [
+		{ directory: "../src/stories", files: "*.stories.tsx" },
 		{ directory: "../src/components/ui", files: "*.stories.tsx" },
 		{ directory: "../src/primitives", files: "*.stories.tsx" },
 		{ directory: "../src/patterns", files: "*.stories.tsx" },
+	],
+	storySorts: [
+		{
+			method: "alphabetical",
+			order: [
+				"Overview",
+				["Foundations", "Components", "Editor", "AI", "Screens"],
+				"Foundations",
+				["Brand", "MontiMotion", "Icon"],
+				"Components",
+				["Actions", "Forms", "Display", "Overlays", "Feedback", "Layout"],
+				"Editor",
+				["BlockHandle", "SlashCommand", "FormattingBar", "MediaBlocks", "TableTools", "FootnoteList", "EditorTopbar"],
+				"AI",
+				[
+					"AiMark",
+					"Proposal",
+					"ProposalCard",
+					"Suggestion",
+					"ToolApprovalCard",
+					"AIChatPanel",
+					"ChatInput",
+					"ChatThread",
+					"ModelMenu",
+					"MontiLauncher",
+					"Trace",
+				],
+				"*",
+			],
+		},
 	],
 	addons: ["@storybook/addon-docs", "@storybook/addon-themes", "@storybook/addon-a11y", "@storybook/addon-vitest"],
 	staticDirs: [

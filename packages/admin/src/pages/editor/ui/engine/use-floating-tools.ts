@@ -1,0 +1,59 @@
+import type { Selection } from "@tiptap/pm/state";
+import type { Editor } from "@tiptap/react";
+import { useEffect, useRef, useState } from "react";
+import { linkAround } from "./mark-edits.ts";
+import { useOutsidePress } from "./use-dismiss.ts";
+
+/** 글자 곁에 뜨는 것: 고른 글자의 서식 막대나 링크 하나의 카드. */
+export type FloatingTool = { kind: "bar" } | { kind: "link"; pos: number };
+
+/** 지금 고른 것에 맞는 도구. 커서가 링크에 있으면 카드, 글자를 골랐으면 막대다. */
+function toolFor(editor: Editor): FloatingTool | null {
+	const { doc, selection } = editor.state;
+	const { empty, from, to } = selection;
+	if (empty) return linkAround(editor.state, from) ? { kind: "link", pos: from } : null;
+	if (editor.isActive("codeBlock") || editor.isActive("montiRawBlock")) return null;
+	return doc.textBetween(from, to, " ").trim() === "" ? null : { kind: "bar" };
+}
+
+/** 읽기 전용에서 마우스로 누른 링크의 자리. 글쇠나 새 탭으로 여는 누름은 브라우저가 그대로 연다. */
+function pressedLink(editor: Editor, event: MouseEvent): number | null {
+	if (event.detail === 0 || event.metaKey || event.ctrlKey || event.shiftKey) return null;
+	const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+	if (!link || link.matches("[data-monti-footnote-ref]")) return null;
+	return editor.view.posAtDOM(link, 0);
+}
+
+/** 고른 것을 따라 글자 곁의 도구를 띄우고, 본문 밖을 누르면 닫는다. 읽기 전용에는 커서가 없어 누른 링크의 카드만 띄운다. */
+export function useFloatingTools(editor: Editor | null, readOnly: boolean) {
+	const [tool, setTool] = useState<FloatingTool | null>(null);
+	/** `Escape`로 닫은 때의 고른 자리. 초점만 본문으로 돌아와서는 다시 띄우지 않는다. */
+	const closed = useRef<Selection | null>(null);
+	useEffect(() => {
+		if (!editor) return;
+		const follow = () => {
+			const { selection } = editor.state;
+			if (closed.current?.eq(selection)) return;
+			closed.current = null;
+			setTool(toolFor(editor));
+		};
+		const onClick = (event: MouseEvent) => {
+			const pos = pressedLink(editor, event);
+			if (pos !== null) event.preventDefault();
+			setTool(pos === null ? null : { kind: "link", pos });
+		};
+		const { dom } = editor.view;
+		if (readOnly) dom.addEventListener("click", onClick);
+		else editor.on("selectionUpdate", follow).on("focus", follow);
+		return () => {
+			dom.removeEventListener("click", onClick);
+			editor.off("selectionUpdate", follow).off("focus", follow);
+		};
+	}, [editor, readOnly]);
+	useOutsidePress(editor?.view.dom ?? null, tool !== null, () => setTool(null));
+	const close = () => {
+		closed.current = editor?.state.selection ?? null;
+		setTool(null);
+	};
+	return { tool, close };
+}

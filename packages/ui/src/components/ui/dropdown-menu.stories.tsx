@@ -6,7 +6,7 @@ import { Button } from "./button.tsx";
 import { Menu, MenuItem, MenuSeparator, Submenu } from "./dropdown-menu.tsx";
 
 const meta = {
-	title: "Components/DropdownMenu",
+	title: "Components/Overlays/DropdownMenu",
 	component: Menu,
 	args: {
 		trigger: <Button>정렬</Button>,
@@ -55,5 +55,22 @@ export const WithSubmenu: Story = {
 		await userEvent.click(canvas.getByRole("button", { name: "모델" }));
 		await userEvent.click(await screen.findByRole("menuitem", { name: "Anthropic" }));
 		await waitFor(() => expect(screen.getByRole("menuitem", { name: "Opus 5.5" })).toBeVisible());
+	},
+};
+
+const FOLDERS = Array.from({ length: 100 }, (_, index) => `폴더 ${index + 1}`);
+
+export const ManyItems: Story = {
+	name: "항목 100개",
+	args: {
+		trigger: <Button>폴더</Button>,
+		children: FOLDERS.map((name) => <MenuItem key={name}>{name}</MenuItem>),
+	},
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "폴더" }));
+		const menu = await screen.findByRole("menu");
+		await waitFor(() => expect(menu.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight));
+		await expect(menu.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+		await expect(menu.scrollHeight).toBeGreaterThan(menu.clientHeight);
 	},
 };

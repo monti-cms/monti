@@ -7,8 +7,8 @@ import { behindDiff, DiffFrame } from "./proposal.tsx";
 // Base UI Field 부품으로 그려, Field 안에 두면 라벨 · 도움말 · 오류가 이 칸에 이어진다.
 
 export interface TextareaProps extends Omit<ComponentProps<"textarea">, "className" | "style"> {
-	/** 모양. 기본 `"filled"`, 본문 제목 입력에는 테두리 없는 `"title"`을 쓴다. */
-	variant?: "filled" | "title";
+	/** 모양. 기본 `"filled"`. 본문 위에 바로 쓰는 칸은 면이 없다: 글 제목은 `"title"`, 이미지 설명은 `"caption"`. */
+	variant?: "filled" | "title" | "caption";
 	/** Monti의 제안: 지금 값과 다른 곳(`DiffRemoved` · `DiffAdded`). Input의 `diff`와 같고, 칸은 이 글이 다 보이게 자란다. */
 	diff?: ReactNode;
 }
@@ -17,7 +17,12 @@ export interface TextareaProps extends Omit<ComponentProps<"textarea">, "classNa
 const DIFF = {
 	filled: "border border-transparent px-3.5 py-2.5 text-type-body",
 	title: "break-keep text-type-prose-h1",
+	caption: "text-type-menu",
 };
+
+/** 본문 위에 바로 쓰는 칸. 글만 보이고 면도 초점 고리도 없다. */
+const BARE =
+	"field-sizing-content block w-full resize-none border-0 bg-transparent p-0 font-sans outline-none placeholder:text-ink-soft focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40";
 
 export function Textarea({ variant = "filled", diff, ...props }: TextareaProps) {
 	return (
@@ -30,17 +35,15 @@ export function Textarea({ variant = "filled", diff, ...props }: TextareaProps) 
 				data-slot="textarea"
 				data-variant={variant}
 				className={cn(
-					variant === "title"
-						? cn(
-								"field-sizing-content block w-full resize-none break-keep border-0 bg-transparent p-0 font-sans text-ink text-type-prose-h1 outline-none placeholder:text-ink-soft disabled:cursor-not-allowed disabled:opacity-40",
-								"focus-visible:outline-none",
-							)
-						: cn(
-								"field-sizing-content state-layer flex min-h-21 w-full resize-none rounded-control border border-transparent bg-fill px-3.5 py-2.5 text-ink text-type-body outline-none placeholder:font-normal placeholder:text-ink-soft",
-								fieldFocus,
-								fieldInvalid,
-								"disabled:cursor-not-allowed disabled:opacity-40",
-							),
+					variant === "title" && cn(BARE, "break-keep text-ink text-type-prose-h1"),
+					variant === "caption" && cn(BARE, "min-h-6 text-ink-soft text-type-menu"),
+					variant === "filled" &&
+						cn(
+							"field-sizing-content state-layer flex min-h-21 w-full resize-none rounded-control border border-transparent bg-fill px-3.5 py-2.5 text-ink text-type-body outline-none placeholder:font-normal placeholder:text-ink-soft",
+							fieldFocus,
+							fieldInvalid,
+							"disabled:cursor-not-allowed disabled:opacity-40",
+						),
 					diff != null && [behindDiff, "col-start-1 row-start-1"],
 				)}
 				render={<textarea />}

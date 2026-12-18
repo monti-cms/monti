@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Settings } from "lucide-react";
 import { expect, screen, waitFor } from "storybook/test";
-import { Button, Icon } from "../foundation.ts";
+import { Icon } from "../../primitives/icon.tsx";
+import { Button } from "./button.tsx";
 import { Tooltip, TooltipProvider } from "./tooltip.tsx";
 
 const meta = {
-	title: "Patterns/Tooltip",
+	title: "Components/Overlays/Tooltip",
 	component: Tooltip,
 	decorators: [
 		(Story) => (

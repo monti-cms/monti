@@ -1,4 +1,4 @@
-import { Banner, Button, ConfirmDialog, ContextMenu, ContextMenuItem, EmptyState, Icon } from "@monti-cms/ui";
+import { Button, ConfirmDialog, ContextMenu, ContextMenuItem, EmptyState, Icon } from "@monti-cms/ui";
 import { FolderPlus, Upload } from "lucide-react";
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
@@ -22,21 +22,6 @@ export function MediaLoadingState() {
 				))}
 			</div>
 		</output>
-	);
-}
-
-/** 미디어 목록 조회 실패 배너와 다시 시도 버튼. */
-export function MediaErrorState({ onRetry }: { onRetry: () => void }) {
-	const m = useMessages();
-	return (
-		<Banner tone="error">
-			<div className="flex items-center justify-between gap-3">
-				<span>{m.media.loadErrorTitle}</span>
-				<Button variant="secondary" size="sm" onClick={onRetry}>
-					{m.list.retry}
-				</Button>
-			</div>
-		</Banner>
 	);
 }
 
@@ -102,6 +87,16 @@ export function MediaNoMatchState({ onClear }: { onClear: () => void }) {
 					</Button>
 				}
 			/>
+		</div>
+	);
+}
+
+/** 하위 폴더 안에 파일도 폴더도 없을 때. 상위 폴더로는 그대로 두고 제목만 보인다. */
+export function MediaEmptyFolderState() {
+	const m = useMessages();
+	return (
+		<div className="flex flex-1 items-center justify-center py-12">
+			<EmptyState title={m.media.empty.title} />
 		</div>
 	);
 }

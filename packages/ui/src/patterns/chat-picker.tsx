@@ -2,7 +2,8 @@ import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { FileText, Image, Search, Upload } from "lucide-react";
 import { type ReactElement, useState } from "react";
 import { Icon } from "../foundation.ts";
-import { useSheetOverlay } from "../lib/sheet-overlay.tsx";
+import { useOverlayHost } from "../lib/overlay-host.tsx";
+import { POPUP_POSITIONER } from "../lib/popup.ts";
 import { focusRing } from "../lib/utils.ts";
 
 // 보내기 칸의 `+`로 여는 붙일 것 고르기. 글과 미디어를 한 목록에서 찾고, 맨 아래에서 파일을 올린다.
@@ -43,10 +44,10 @@ export function ChatPicker({
 	kindLabels = { entry: "글", media: "미디어" },
 }: ChatPickerProps) {
 	const [open, setOpen] = useState(false);
-	const sheet = useSheetOverlay();
+	const host = useOverlayHost();
 	return (
 		<ComboboxPrimitive.Root
-			open={sheet?.open ?? open}
+			open={host.open ?? open}
 			onOpenChange={setOpen}
 			items={items}
 			value={null}
@@ -56,8 +57,8 @@ export function ChatPicker({
 			}}
 		>
 			<ComboboxPrimitive.Trigger data-slot="chat-picker-trigger" render={trigger} />
-			<ComboboxPrimitive.Portal container={sheet?.container}>
-				<ComboboxPrimitive.Positioner side="top" align="start" sideOffset={6} className="isolate z-50">
+			<ComboboxPrimitive.Portal container={host.container}>
+				<ComboboxPrimitive.Positioner {...POPUP_POSITIONER} side="top" align="start" sideOffset={6} className="isolate">
 					<ComboboxPrimitive.Popup
 						data-slot="chat-picker"
 						data-monti-surface="popover"

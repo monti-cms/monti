@@ -3,7 +3,7 @@ import { expect } from "storybook/test";
 import { Banner } from "./banner.tsx";
 
 const meta = {
-	title: "Patterns/Banner",
+	title: "Components/Feedback/Banner",
 	component: Banner,
 	args: { children: "저장하지 않은 변경이 있어요" },
 } satisfies Meta<typeof Banner>;

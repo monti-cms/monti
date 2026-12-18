@@ -1,7 +1,9 @@
 import { Button, Checkbox, ContextMenu, Icon, Table, TableBody, TableHead, TableHeader, TableRow } from "@monti-cms/ui";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
-import type { Entry, Folder } from "../../../data/types.ts";
+import type { Entry } from "../../../data/types.ts";
+import { FolderToggleRow } from "../../../entities/folder/ui/folder-table-rows.tsx";
+import type { FolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import {
 	type AdminColumnDef,
@@ -13,7 +15,9 @@ import {
 } from "../../../shared/ui/data-table.tsx";
 import { type ColumnDef, columnAlign, defaultColumnSize } from "../model/columns.ts";
 import type { HeaderCheckState, RowStatus } from "../model/rows.ts";
-import { ColumnFilterPopover, ColumnsSettingsPopover, type FilterOption } from "./list-column-controls.tsx";
+import { ColumnFilterPopover } from "./list-column-controls.tsx";
+import { ColumnsSettingsPopover } from "./list-columns-popover.tsx";
+import type { FilterOption } from "./list-filter-options.tsx";
 import {
 	CanvasContextItems,
 	type CanvasMenuActions,
@@ -28,9 +32,8 @@ export interface ListTableProps {
 	visibleColumns: readonly ColumnDef[];
 	hiddenColumns: ReadonlySet<string>;
 	columnWidths?: Readonly<Record<string, number>>;
-	inSubfolder?: boolean;
-	parentFolderId?: string | null;
-	folders: readonly Folder[];
+	/** 상위 폴더로 줄 · 보이는 하위 폴더 · 접기 토글. */
+	folderListing: FolderListing;
 	entries: readonly Entry[];
 	selectedLocale: string;
 	isMultilingual: boolean;
@@ -38,7 +41,7 @@ export interface ListTableProps {
 	checkState: HeaderCheckState;
 	sort: string;
 	order: "asc" | "desc";
-	statusFilter?: RowStatus;
+	statusFilter: readonly RowStatus[];
 	fieldFilters: Record<string, readonly string[]>;
 	filterOptions: Record<string, readonly FilterOption[]>;
 	relationLookup: Record<string, ReadonlyMap<string, string>>;
@@ -49,7 +52,7 @@ export interface ListTableProps {
 	onToggleSelect: (id: string, checked: boolean) => void;
 	onSort: (key: string) => void;
 	onSortSelect: (key: string, order: "asc" | "desc" | null) => void;
-	onStatusFilterChange: (next?: RowStatus) => void;
+	onStatusFilterChange: (next: RowStatus[]) => void;
 	onFieldFilterChange: (key: string, values: string[]) => void;
 	onToggleColumn: (key: string) => void;
 	onMoveColumn: (key: string, direction: -1 | 1) => void;
@@ -59,7 +62,7 @@ export interface ListTableProps {
 	onSelectFolder: (folderId: string | null) => void;
 	/** 조회 전환 중(`isPlaceholderData`)이면 본문 행 조작을 막고 흐리게 표시한다. */
 	transitioning?: boolean;
-	/** 필터 결과가 비었을 때 표 머리(`<thead>`)는 유지한 채 아래쪽에 표시할 빈 상태 안내. */
+	/** 필터 결과가 없거나 하위 폴더가 비었을 때 표 머리(`<thead>`)와 폴더 줄은 유지한 채 아래쪽에 표시할 빈 상태 안내. */
 	emptyState?: ReactNode;
 }
 
@@ -77,9 +80,7 @@ export function ListTable({
 	visibleColumns,
 	hiddenColumns,
 	columnWidths,
-	inSubfolder = false,
-	parentFolderId = null,
-	folders,
+	folderListing,
 	entries,
 	selectedLocale,
 	isMultilingual,
@@ -222,16 +223,16 @@ export function ListTable({
 							</TableRow>
 						</TableHeader>
 						<TableBody aria-busy={transitioning || undefined} inert={transitioning || undefined}>
-							{inSubfolder ? (
+							{folderListing.inSubfolder ? (
 								<ParentFolderTableRow
 									collection={collection}
-									parentFolderId={parentFolderId}
+									parentFolderId={folderListing.parentFolderId}
 									visibleColumns={visibleColumns}
 									titleColIndex={titleColIndex}
 									onOpenFolder={onSelectFolder}
 								/>
 							) : null}
-							{folders.map((folder) => (
+							{folderListing.folders.map((folder) => (
 								<FolderTableRow
 									key={folder.id}
 									collection={collection}
@@ -241,6 +242,13 @@ export function ListTable({
 									actions={folderActions}
 								/>
 							))}
+							{folderListing.toggle ? (
+								<FolderToggleRow
+									toggle={folderListing.toggle}
+									columns={visibleColumns.map((col) => ({ key: col.key, grow: col.kind === "title" }))}
+									nameColIndex={titleColIndex}
+								/>
+							) : null}
 							{table.getRowModel().rows.map((row) => {
 								const entry = row.original;
 								return (

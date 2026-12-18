@@ -1,8 +1,8 @@
 import { Button, ConfirmDialog, EditorTopbar, EmptyState, MontiMotion, StatusBar, Toast } from "@monti-cms/ui";
 import type { ReactNode } from "react";
-import type { Collection, Entry, MediaItem } from "../../../data/types.ts";
+import type { Collection, Entry } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { ReadingDoc } from "../../../shared/ui/reading-doc.tsx";
+import { BodyEditor } from "./body-editor.tsx";
 import { ConflictDialog } from "./conflict-dialog.tsx";
 import type { ConflictState } from "./editor-save-request.ts";
 import { EntryMetadataForm } from "./settings-panel.tsx";
@@ -16,8 +16,6 @@ export interface PublishedEntryViewProps {
 	isLoading: boolean;
 	isError: boolean;
 	relationsByCollection: Record<string, readonly Entry[]>;
-	mediaById: ReadonlyMap<string, MediaItem>;
-	renderMedia: { id: string; url: string; width: number | null; height: number | null }[];
 	onRetry: () => void;
 }
 
@@ -30,13 +28,11 @@ export function PublishedEntryView({
 	isLoading,
 	isError,
 	relationsByCollection,
-	mediaById,
-	renderMedia,
 	onRetry,
 }: PublishedEntryViewProps) {
 	const m = useMessages();
 	return (
-		<div className="flex justify-center px-8 py-12">
+		<div className="flex justify-center px-20 py-12">
 			<div className="flex w-full max-w-2xl flex-col gap-5">
 				{isError ? (
 					<div className="flex flex-col items-center gap-3 py-12">
@@ -52,16 +48,23 @@ export function PublishedEntryView({
 						<h1 className="m-0 break-keep text-ink text-type-prose-h1">
 							{String(publishedEntry.fields[titleKey] ?? "") || m.list.untitled}
 						</h1>
-						{publishedEntry.body ? <ReadingDoc doc={publishedEntry.body} media={renderMedia} /> : null}
+						{publishedEntry.body ? (
+							<BodyEditor
+								// 다시 발행한 뒤 열면 예전 발행본이 먼저 보였다가 새 발행본이 온다. 그때 본문도 새로 연다.
+								key={(publishedEntry.published_at ?? publishedEntry.updated_at).getTime()}
+								doc={publishedEntry.body}
+								readOnly
+							/>
+						) : null}
 					</>
 				) : (
 					<EntryMetadataForm
 						collection={collection}
 						slug={publishedEntry.slug}
 						fields={publishedEntry.fields}
+						titleKey={titleKey}
 						missingKeys={[]}
 						relationsByCollection={relationsByCollection}
-						mediaById={mediaById}
 						disabled
 						onSlugChange={() => undefined}
 						onFieldChange={() => undefined}
@@ -125,6 +128,7 @@ export interface EditorDialogsProps {
 	isSaving: boolean;
 	actionPending: boolean;
 	leaveOpen: boolean;
+	leaveNote: string;
 	unpublishOpen: boolean;
 	revertOpen: boolean;
 	trashOpen: boolean;
@@ -149,6 +153,7 @@ export function EditorDialogs({
 	isSaving,
 	actionPending,
 	leaveOpen,
+	leaveNote,
 	unpublishOpen,
 	revertOpen,
 	trashOpen,
@@ -182,7 +187,7 @@ export function EditorDialogs({
 				open={leaveOpen}
 				onOpenChange={onLeaveOpenChange}
 				title={m.editor.leaveTitle}
-				description={m.editor.leaveNote}
+				description={leaveNote}
 				confirmLabel={m.editor.leaveConfirm}
 				cancelLabel={m.cancel}
 				danger
@@ -221,7 +226,7 @@ export function EditorDialogs({
 					if (!actionPending) onTrashOpenChange(open);
 				}}
 				title={m.editor.more.trashTitle}
-				description={m.editor.more.trashNote}
+				description={m.list.trashPublishedNote}
 				confirmLabel={m.editor.more.toTrash}
 				cancelLabel={m.cancel}
 				danger

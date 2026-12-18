@@ -1,24 +1,29 @@
 import { Button, Icon, PageShell, StatusBar, Toast } from "@monti-cms/ui";
 import { RotateCcw } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FOLDER_LIMIT } from "../../../entities/folder/model/shelf.ts";
 import { descendantFolderIds } from "../../../entities/folder/model/tree.ts";
+import { useFolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
 import type { UploadTransport } from "../../../entities/media/api/upload.ts";
+import { MediaLoadError } from "../../../entities/media/ui/media-load-error.tsx";
+import { MediaPager } from "../../../entities/media/ui/media-pager.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { MediaBulkBar, MediaPager } from "./media-bars.tsx";
+import type { SearchChangeOptions } from "../../../shared/lib/search-change.ts";
+import { MediaBulkBar } from "./media-bars.tsx";
 import { MediaDetailPanel, type OpenEntryTarget } from "./media-detail-panel.tsx";
 import { MediaGrid } from "./media-grid.tsx";
 import { MediaHeader } from "./media-header.tsx";
 import {
 	MediaDialogs,
 	MediaDropZone,
+	MediaEmptyFolderState,
 	MediaEmptyState,
-	MediaErrorState,
 	MediaLoadingState,
 	MediaNoMatchState,
 } from "./media-page-states.tsx";
 import { MediaTable } from "./media-table.tsx";
 import { useMediaActions } from "./use-media-actions.ts";
-import { type MediaSearchChangeOptions, type MediaSearchState, useMediaData } from "./use-media-data.ts";
+import { type MediaSearchState, useMediaData } from "./use-media-data.ts";
 
 export type { MediaSearchState };
 
@@ -27,7 +32,7 @@ export interface MediaPageProps {
 	file?: string;
 	aiLauncher?: ReactNode;
 	uploadTransport?: UploadTransport;
-	onSearchChange: (next: MediaSearchState, options?: MediaSearchChangeOptions) => void;
+	onSearchChange: (next: MediaSearchState, options?: SearchChangeOptions) => void;
 	onOpenEntry?: (target: OpenEntryTarget) => void;
 }
 
@@ -144,6 +149,20 @@ export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchC
 		onTrashFile: (item: (typeof data.items)[number]) => actions.requestTrashFile(item.id),
 	};
 
+	const folderListing = useFolderListing({
+		scopeId: data.currentFolderId,
+		inSubfolder: data.showFolderShelf && Boolean(folder),
+		parentFolderId: data.parentFolderId,
+		children: data.visibleFolders,
+		limit: data.viewPrefs.view === "list" ? FOLDER_LIMIT.table : FOLDER_LIMIT.shelf,
+		keepId: actions.savedFolderId,
+	});
+	const emptyState = data.isNoMatch ? (
+		<MediaNoMatchState onClear={data.clearFilters} />
+	) : data.isEmptyFolder ? (
+		<MediaEmptyFolderState />
+	) : undefined;
+
 	// 패널 마운트는 URL 선택(`file`)에 묶어 파일 전환 시 언마운트·깜빡임을 없앤다.
 	const sidePanel =
 		file && !data.isDetailNotFound ? (
@@ -190,7 +209,7 @@ export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchC
 					statusBar={
 						<StatusBar
 							start={
-								!data.isInitialLoading && !data.isError && data.total > 0 ? (
+								!data.isInitialLoading && !data.isError ? (
 									<MediaPager
 										page={data.paging.page}
 										totalPages={data.paging.totalPages}
@@ -233,17 +252,13 @@ export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchC
 					{data.isInitialLoading ? (
 						<MediaLoadingState />
 					) : data.isError ? (
-						<MediaErrorState onRetry={data.refetchAll} />
+						<MediaLoadError onRetry={data.refetchAll} />
 					) : data.isCompletelyEmpty ? (
 						<MediaEmptyState onUploadFiles={actions.handleUploadFiles} onCreateFolder={actions.openCreateFolder} />
-					) : data.isNoMatch && data.viewPrefs.view === "grid" ? (
-						<MediaNoMatchState onClear={data.clearFilters} />
 					) : data.viewPrefs.view === "list" ? (
 						<MediaTable
 							currentFolderId={data.currentFolderId}
-							inSubfolder={data.showFolderShelf && Boolean(folder)}
-							parentFolderId={data.parentFolderId}
-							folders={data.visibleFolders}
+							folderListing={folderListing}
 							items={data.items}
 							activeFileId={file}
 							selectedIds={effectiveSelectedIds}
@@ -253,7 +268,7 @@ export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchC
 							columnWidths={data.viewPrefs.columnWidths}
 							pending={actions.pending}
 							transitioning={data.isTransitioning}
-							emptyState={data.isNoMatch ? <MediaNoMatchState onClear={data.clearFilters} /> : undefined}
+							emptyState={emptyState}
 							folderActions={folderActions}
 							fileActions={fileActions}
 							onCreateFolder={actions.openCreateFolder}
@@ -270,14 +285,13 @@ export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchC
 					) : (
 						<MediaGrid
 							currentFolderId={data.currentFolderId}
-							inSubfolder={data.showFolderShelf && Boolean(folder)}
-							parentFolderId={data.parentFolderId}
-							folders={data.visibleFolders}
+							folderListing={folderListing}
 							items={data.items}
 							activeFileId={file}
 							selectedIds={effectiveSelectedIds}
 							pending={actions.pending}
 							transitioning={data.isTransitioning}
+							emptyState={emptyState}
 							folderActions={folderActions}
 							fileActions={fileActions}
 							onCreateFolder={actions.openCreateFolder}

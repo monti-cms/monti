@@ -225,7 +225,11 @@ export const DefaultGrid: Story = {
 		// ADM-MED-1.4
 		expect(canvas.getByText("24개씩")).toBeInTheDocument();
 		// ADM-MED-1.4
-		expect(canvas.queryByRole("button", { name: "다음 쪽" })).toBeNull();
+		expect(canvas.getByText("1 / 1")).toBeInTheDocument();
+		// ADM-MED-1.4
+		expect(canvas.getByRole("button", { name: "이전 쪽" })).toBeDisabled();
+		// ADM-MED-1.4
+		expect(canvas.getByRole("button", { name: "다음 쪽" })).toBeDisabled();
 	},
 };
 
@@ -334,6 +338,10 @@ export const RenameAndTrashFolder: Story = {
 			expect(renameFolderSpy).toHaveBeenCalledWith({ id: "f-cover", name: "대표 이미지" });
 			// ADM-MED-4.1
 			expect(canvas.getByRole("link", { name: "대표 이미지" })).toBeInTheDocument();
+		});
+		// 닫히는 중인 첫 메뉴의 항목을 잡지 않게, 사라진 뒤에 다시 연다.
+		await waitFor(() => {
+			if (within(document.body).queryByRole("menu")) throw new Error("첫 메뉴가 아직 닫히는 중이다");
 		});
 		await userEvent.click(canvas.getByRole("button", { name: "대표 이미지 더보기" }));
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "휴지통으로" }));
@@ -532,7 +540,11 @@ export const PaginationAndViewPrefs: Story = {
 			// ADM-MED-9.2
 			expect(canvas.getByRole("link", { name: "file-30.png" })).toBeInTheDocument();
 			// ADM-MED-9.2
-			expect(canvas.queryByRole("button", { name: "다음 쪽" })).toBeNull();
+			expect(canvas.getByText("1 / 1")).toBeInTheDocument();
+			// ADM-MED-9.2
+			expect(canvas.getByRole("button", { name: "이전 쪽" })).toBeDisabled();
+			// ADM-MED-9.2
+			expect(canvas.getByRole("button", { name: "다음 쪽" })).toBeDisabled();
 			// ADM-MED-9.2
 			expect(JSON.parse(localStorage.getItem("monti.admin.mediaView") ?? "{}")).toMatchObject({ pageSize: 48 });
 		});
@@ -906,6 +918,71 @@ export const TrashUnusedVsUsed: Story = {
 			// ADM-MED-16.3
 			expect(canvasElement.querySelector('[data-slot="floating-panel"]')).toBeNull();
 		});
+	},
+};
+
+export const EmptyMediaFolder: Story = {
+	name: "ADM-MED-35 빈 미디어 폴더에서도 상위 폴더로 돌아갈 수 있고 파일이 없다고 알려 준다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({
+			folders: [makeMediaFolder("f-empty", "빈 폴더")],
+			media: [makeMedia("m-root", "root.png")],
+		}));
+		return <MediaStoryHarness client={client} initialFolder="f-empty" />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		for (const view of ["격자로 보기", "목록으로 보기"]) {
+			await userEvent.click(await canvas.findByRole("radio", { name: view }));
+			// ADM-MED-35.1
+			expect(await canvas.findByText("아직 파일이 없어요")).toBeVisible();
+			// ADM-MED-35.1
+			expect(canvas.getByRole("link", { name: "상위 폴더로" })).toBeVisible();
+			await userEvent.click(canvas.getByRole("link", { name: "상위 폴더로" }));
+			// ADM-MED-35.2
+			expect(await canvas.findByRole("link", { name: "root.png" })).toBeVisible();
+			await userEvent.click(canvas.getByRole("link", { name: "빈 폴더" }));
+		}
+	},
+};
+
+export const ManyMediaFoldersCollapse: Story = {
+	name: "ADM-MED-36 미디어 폴더가 많으면 앞의 몇 개만 보이고 모두 보기와 접기로 펼치고 접는다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({
+			folders: Array.from({ length: 10 }, (_, i) => makeMediaFolder(`f-${10 - i}`, `폴더 ${10 - i}`)),
+			media: [makeMedia("m-root", "root.png")],
+		}));
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		const shown = () => canvas.getAllByRole("link", { name: /^폴더 \d+$/ }).map((link) => link.textContent);
+		const first = (count: number) => Array.from({ length: count }, (_, i) => `폴더 ${i + 1}`);
+		const showAll = () => userEvent.click(canvas.getByRole("button", { name: "폴더 10개 모두 보기" }));
+		const showFewer = () => userEvent.click(canvas.getByRole("button", { name: "접기" }));
+		await canvas.findByRole("link", { name: "root.png" });
+
+		// ADM-MED-36.1
+		expect(shown()).toEqual(first(7));
+		await showAll();
+		// ADM-MED-36.1
+		await waitFor(() => expect(shown()).toHaveLength(10));
+		await showFewer();
+		// ADM-MED-36.1
+		await waitFor(() => expect(shown()).toEqual(first(7)));
+
+		await userEvent.click(canvas.getByRole("radio", { name: "목록으로 보기" }));
+		// ADM-MED-36.2
+		await waitFor(() => expect(shown()).toEqual(first(5)));
+		await showAll();
+		// ADM-MED-36.2
+		await waitFor(() => expect(shown()).toHaveLength(10));
+		await showFewer();
+		// ADM-MED-36.2
+		await waitFor(() => expect(shown()).toEqual(first(5)));
 	},
 };
 

@@ -20,6 +20,7 @@ import {
 	X,
 } from "lucide-react";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
+import { Tooltip } from "../components/ui/tooltip.tsx";
 import {
 	Button,
 	Checkbox,
@@ -63,7 +64,6 @@ import { MontiLauncher } from "./monti-launcher.tsx";
 import { PageHeader, PageSection, PageShell, WorkspaceShell } from "./page-shell.tsx";
 import { Pager, StatusBar } from "./status-bar.tsx";
 import { SuggestedText, SuggestionCard } from "./suggestion.tsx";
-import { Tooltip } from "./tooltip.tsx";
 
 // 시안(목록 · 설정 · 편집)을 부품만으로 다시 세운 화면 미리보기. 다홍과 중립색의 실제 균형을 밝은/어두운 테마에서 본다.
 // 화면 하나가 문서 쪽을 덮지 않게 문서(--docs)에서는 뺀다. 목록은 기초 Table로 서고, 체크박스로 줄을 고른다.

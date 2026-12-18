@@ -114,3 +114,9 @@ export function ListNoMatch({ onClear }: { onClear: () => void }) {
 		/>
 	);
 }
+
+/** 하위 폴더 안에 글도 폴더도 없을 때. 표 틀과 상위 폴더로는 그대로 두고 제목만 보인다. */
+export function ListEmptyFolder() {
+	const m = useMessages();
+	return <EmptyState title={m.list.empty.title} />;
+}

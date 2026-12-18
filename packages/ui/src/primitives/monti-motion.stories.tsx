@@ -11,7 +11,7 @@ const ONCE: MontiEyesState[] = ["result", "done"];
 const SCREENS: MontiMotionState[] = ["empty", "search", "dizzy", "puddle"];
 
 const meta = {
-	title: "Primitives/MontiMotion",
+	title: "Foundations/MontiMotion",
 	component: MontiMotion,
 	subcomponents: { ThinkingIndicator },
 	args: { state: "idle", variant: "logo", size: "lg", label: "Monti", onComplete: fn() },

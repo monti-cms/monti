@@ -42,7 +42,7 @@ shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품이다.
 
 눌러서 여는 메뉴다. 스토리: `dropdown-menu.stories.tsx`.
 
-- 판은 떠 있는 판(`popover`)이고 최소 폭 192px, 안쪽 여백 6px, 모서리 `rounded-around-1.5`, `shadow-float`이다. 트리거에서 6px 떨어져 서고 `align`(`start` 기본 · `center` · `end`)으로 맞춘다.
+- 판은 떠 있는 판(`popover`)이고 최소 폭 192px, 안쪽 여백 6px, 모서리 `rounded-around-1.5`, `shadow-float`이다. 트리거에서 6px 떨어져 서고 `align`(`start` 기본 · `center` · `end`)으로 맞춘다. 높이는 24rem(약 11줄)까지 자라고 넘치면 안에서 스크롤하며, 창 끝에서는 8px 떨어진다. Select와 ContextMenu의 판도 같다.
 - 항목은 높이 34px, `control` 모서리, 좌우 안쪽 여백 10px이고 아이콘은 16px 흐린 색이다. 마우스나 키보드로 가리키면 `state-layer`로 짙어진다. `danger` 항목은 글자와 아이콘이 빨갛고, `trail`은 끝에 흐린 `caption`으로 선다.
 - `MenuSeparator`는 1px `line-soft` 선이다. `Submenu`는 끝에 `›`가 붙은 항목이고, 가리키거나 →를 누르면 옆으로 열리며 첫 항목이 여는 항목과 나란히 선다.
 
@@ -62,6 +62,7 @@ Monti의 제안이 걸린 칸의 표시다. Monti가 손끝으로 그은 한 고
 - 이름은 `label` 단계 600, 도움말은 흐린 `caption`이다. `error`를 주면 도움말 대신 빨간 `caption` 오류 문구가 서고, 안의 입력칸이 `aria-invalid`가 되어 오류 모양(옅은 빨간 면 + `danger-line` 테두리 + 빨간 값 글자)으로 바뀐다.
 - `proposal`을 주면 이름 오른쪽 4px에 한 고리(AiMark), 줄 끝에 `거절 | 수락`이 선다. 고리는 칸의 이름이 아니라 설명으로 읽힌다. `proposal.onOpen`을 주면 고리가 제안 창을 여는 24px 버튼(`요약 제안 보기`)이 된다. 올리면 회색 면 없이 고리가 0.45초 동안 처음부터 다시 그어진다.
 - 안에는 Input, Textarea, Select, MultiSelect, SecretInput을 넣는다.
+- `MultiSelect`의 입력칸은 고른 값이 있으면 폭 없는 커서 자리이고, 첫 글자를 치면 늘어난다. 칩이 줄을 꽉 채워도 빈 줄이 생기지 않는다.
 - 칸 끝에 서는 아이콘(Select · 태그 칸의 `∨`, 날짜 칸의 달력, 비밀 값 칸의 눈, 검색 칸의 `×`)은 모두 흐린 `ink-soft`이고, 아이콘의 가운데가 칸 끝에서 16px(`sm`은 14px)에 선다.
 
 ### 제안 (`proposal` · `diff` · DiffAdded · DiffRemoved)
@@ -120,6 +121,8 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 
 - 스크롤바 두께는 6px이고 스크롤하거나 가리킬 때만 보인다. `horizontal`이면 가로 스크롤바도 선다.
 - `layout="page"`는 PageShell 본문용이다. 좌우 안쪽 여백 24px, 사이 12px, 첫 줄 위 16px를 둔다.
+- `fade`면 아래에 더 있는 동안 끝 32px이 흐려지고(`scroll-fade-bottom`), 끝에 가까워지면 흐림도 줄어든다. 편집기가 쓴다.
+- 글과 함께 스크롤되고 잘리는 층(`scroll-area-layer`)이 안에 있다. 글의 한 자리에 붙는 [Anchored](#anchored)가 여기에 선다.
 
 ### Select
 
@@ -186,9 +189,10 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 
 칸에 넣은 파일 한 줄이다. 스토리: `file-row.stories.tsx`.
 
-- `fill` 바탕에 모서리 `rounded-around-2`, 안쪽 여백 8px다. 앞에 40px 상자(이미지면 그림, 아니면 14px 파일 아이콘), 이름(`menu`, 말줄임), `onRemove`가 있으면 28px 지우기 버튼이 선다.
+- `fill` 바탕에 모서리 `rounded-around-2`, 안쪽 여백 8px(1px 투명 테두리 포함)다. 앞에 40px 상자(이미지면 그림, 아니면 14px 파일 아이콘), 이름(`menu`, 말줄임), `onRemove`가 있으면 28px 지우기 버튼이 선다.
 - 아이콘 상자 바탕은 줄 글자색의 10%라 어느 줄 위에서도 보인다.
 - `change="added"`면 `ai-fill` 바탕에 빨간 이름과 그 앞의 `+`, `removed`면 반쯤 옅은 바탕에 취소선을 그은 이름이고 그림은 40%로 흐려진다.
+- 아직 파일이 없는 칸은 `FileSlot`이다. 틀(높이 56px · 모서리 · `fill` 바탕)이 같아 파일을 골라도 칸의 크기가 그대로다. 40px 상자에 14px 아이콘(고를 수 있으면 `+`, 아니면 파일), 옆에 흐린 글자가 선다. `onPick`이 있으면 칸 전체가 버튼이고, 없으면 40%로 흐려진 누를 수 없는 칸이다. `invalid`면 다른 칸과 같은 오류 모양(`fieldInvalid`)이 선다.
 
 ### Icon
 
@@ -272,7 +276,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 흰 판 아래 틀 위에 서는 40px 상태 줄이다. 스토리: `page-shell.stories.tsx`.
 
 - 왼쪽에 `start`(쪽 정보), 오른쪽에 `plugins`(플러그인 상태), 1×16px `line` 세로 구분선, `assistant`(MontiLauncher)가 선다. 글자는 흐린 `label` 단계이고 숫자는 `tabular-nums`다.
-- `Pager`는 `‹ 1 / 6 ›`(32px 투명 아이콘 버튼)과 쪽당 개수 메뉴(`25개씩 ∨`)다. 한 쪽뿐이면 쪽 이동은 숨는다.
+- `Pager`는 `‹ 1 / 6 ›`(32px 투명 아이콘 버튼)과 쪽당 개수 메뉴(`25개씩 ∨`)다. 한 쪽뿐이거나 결과가 없어도 `‹ 1 / 1 ›`이 꺼진 채 선다.
 
 #### EditorTopbar
 
@@ -316,8 +320,10 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 가운데 뜨는 대화상자다. 스토리: `dialog.stories.tsx`, `confirm-dialog.stories.tsx`.
 
-- 떠 있는 판이고 `rounded-block` 모서리, 안쪽 여백 20px, 폭 최대 384px, 사이 16px, `shadow-float`이며 뒤에 `overlay` 막이 깔린다. 제목은 `heading`, 설명은 흐린 `menu`다. 본문은 넘치면 제 안에서 스크롤하고, `actions`는 오른쪽 아래에 8px 사이로 선다.
-- `Dialog`는 Escape나 바깥 클릭으로 닫힌다. `ConfirmDialog`는 바깥을 눌러도 닫히지 않고 `취소`(투명 버튼)와 확인으로만 끝난다. 확인 버튼은 `primary`이고, `danger`면 빨간 글자 버튼이다.
+- 떠 있는 판이고 `rounded-block` 모서리, 안쪽 여백 20px, 폭 최대 384px, 사이 16px, `shadow-float`이며 뒤에 `overlay` 막이 깔린다. 제목은 한 줄 `heading`, 설명은 흐린 `menu`다. 본문은 넘치면 제 안에서 스크롤하고, `actions`는 오른쪽 아래에 8px 사이로 선다.
+- `Dialog`의 제목 줄(최소 32px) 오른쪽 끝에는 닫기 버튼(28px 투명 아이콘 버튼, 이름 `닫기`)이 늘 서고, 그 왼쪽에 `headerActions`(검색칸 · `올리기`)가 8px 사이로 선다.
+- `Dialog`의 `size`는 `md`(기본, 폭 384px)와 `lg`다. `lg`는 미디어 고르기처럼 격자를 담는 자리이고 폭 864 · 높이 592px로 고정되어, 찾은 개수가 달라져도 창 크기가 그대로다. 버튼 줄 위에 판 끝까지 닿는 `line` 윗선이 서고 본문은 그 선까지 스크롤된다. 창이 작으면 둘레에 16px를 남기고 줄어든다.
+- `Dialog`는 닫기 버튼 · Escape · 바깥 클릭으로 닫힌다. `ConfirmDialog`는 바깥을 눌러도 닫히지 않고 `취소`(투명 버튼)와 확인으로만 끝난다. 확인 버튼은 `primary`이고, `danger`면 빨간 글자 버튼이다.
 
 #### Banner
 
@@ -347,6 +353,79 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 - 가운데 세로 묶음(최대 폭 384px, 사이 14px)에 `illustration`, 제목(`heading-lg`), 설명(흐린 `menu`), `action`(사이 8px)이 선다.
 - Monti 그림은 상태에 맞는 자세(`MontiMotion` `xl`)로 둔다. 빈 목록 `empty`, 검색 결과 없음 `search`, 없는 글 `dizzy`, 불러오기 오류 `problem`, 준비 중 `puddle`이다. 빈 미디어처럼 그저 비어 있는 곳은 그림 없이 글과 버튼만 둔다. 그림 아래에 바닥 그림자는 두지 않는다.
+
+### 편집기
+
+본문 위와 여백에 서는 부품이다. 누르는 버튼은 모두 본문의 초점과 고른 글자를 그대로 두고, 이름은 툴팁으로 보인다.
+
+#### Anchored
+
+편집기의 떠 있는 것이 서는 자리다. 스스로 판을 그리지 않고 초점도 옮기지 않으며, 닫는 때는 쓰는 쪽이 정한다. 따로 스토리가 없고 아래 부품들의 스토리에서 함께 본다.
+
+- `anchor`는 요소이거나, 지금 자리를 재어 돌려주는 `spot`(고른 글자 · 첫 줄 · 표의 한 열)이다. `null`이면 아무것도 띄우지 않는다.
+- `place`는 여섯 가지다. `block-left`는 블록 왼쪽 4px, 첫 줄 높이의 가운데(블록 손잡이), `selection-above`는 고른 글자 위 8px(서식 막대), `below-start`는 글자 아래 6px(슬래시 메뉴 · 링크 카드), `table-above` · `table-left`는 표 바깥 4px(표 손잡이), `over-box`는 상자 위에 같은 크기로 겹친 자리(놓을 자리 선 · 표의 `+` 띠 · 열 너비)다.
+- `selection-above`와 `below-start`는 자리가 모자라면 반대쪽으로 넘어가고, `within`을 주면 그 글 칸의 양옆을 벗어나지 않는다. 이 둘은 WorkspaceShell의 층에 선다.
+- 나머지는 시킨 자리에 그대로 선다. ScrollArea 안에서 쓰며, 글과 함께 스크롤되고 끝에서 글자처럼 잘리고 함께 흐려진다.
+
+#### FloatingBar · FloatingBarButton · FloatingBarSeparator
+
+글 위에 뜨는 한 줄 도구 막대(서식 막대 · 블록 막대)다. 스토리: `floating-bar.stories.tsx`.
+
+- 떠 있는 판이고 모서리 `rounded-around-1`, 안쪽 여백 4px, 버튼 사이 2px, `shadow-float`이며 `role="toolbar"`다. 줄을 바꾸지 않는다.
+- `FloatingBarButton`은 28px 투명 아이콘 버튼(흐린 16px 아이콘)이다. 켜진 서식(`pressed`)만 `fill-hover` 바탕에 본 글자로 서고, `tone="danger"`는 빨간 아이콘이다. `named`면 아이콘 옆에 이름을 글자로 보이고 툴팁은 뜨지 않는다. `trigger`로 감싸면 메뉴나 팝오버를 연다.
+- `FloatingBarSeparator`는 묶음 사이의 1×16px `line` 세로 선(양옆 4px)이다.
+
+#### CommandList · CommandListGroup · CommandListItem · CommandListEmpty
+
+초점은 본문에 둔 채 글쇠로 고르는 목록(슬래시 메뉴)이다. 고른 줄과 글쇠는 쓰는 쪽이 맡는다. 스토리: `command-list.stories.tsx`.
+
+- 떠 있는 판(폭 288px, 모서리 `rounded-around-1.5`, 안쪽 여백 6px, `shadow-float`)이고, 높이가 328px를 넘으면 제 안에서 스크롤한다.
+- 묶음 머리는 26px 흐린 `caption`, 묶음 사이는 8px다. 줄은 34px, `control` 모서리에 16px 흐린 아이콘 · 이름(`menu`)이 서고, 끝에 같은 일을 하는 마크다운 글자(`hint`, 흐린 고정폭 `caption`)가 선다. 한 줄 설명은 쓰지 않는다.
+- 고른 줄(`active`)에만 `state-layer`가 덮이고, 글쇠로 옮기면 목록이 따라 스크롤한다. 포인터는 움직일 때만 고른 줄을 바꾼다.
+- 맞는 것이 없으면 `CommandListEmpty`(`맞는 블록이 없어요`)만 선다.
+
+#### BlockHandle · DropLine · HeldBlock
+
+블록 왼쪽 여백의 `+`와 손잡이, 끌어 옮길 때의 모습이다. 스토리: `block-handle.stories.tsx`.
+
+- `BlockHandle`은 24px 투명 아이콘 버튼 둘(`rounded-mark`)이 붙어 선 한 쌍이다. `+`는 이 블록 아래에 새 블록을 넣고, 손잡이는 끌면 블록을 옮기고 눌렀다 떼면 메뉴를 연다. 다루는 중(`active`)이면 손잡이가 `selected` 바탕에 본 글자색이 된다.
+- `DropLine`은 놓을 자리를 알리는 2px `primary` 선이고 왼쪽 끝에 8px 동그라미가 선다.
+- `HeldBlock`은 포인터를 따라다니는 조각이다. 떠 있는 판이고 높이 32px, 폭 최대 288px, `control` 모서리, `shadow-float`에 흐린 블록 종류(`label`)와 글(`control`, 말줄임)이 선다.
+
+#### BlockBox · BlockBarPlace · ResizeCorner
+
+이미지 · 파일처럼 통째로 고르는 블록의 틀이다. 스토리: `editor-blocks.stories.tsx`.
+
+- `BlockBox`는 면이나 여백 없이 선만 두른다. 누를 수 있는 블록(`pointable`)을 가리키면 1px `line-strong`, 고르면(`selected`) 2px `primary` 선이다. `corner`는 `block`(이미지 · 코드)과 `control`(한 줄 카드)이고, `width`는 px나 글 칸에 대한 %다. 크기를 바꾸는 동안 `measure`를 주면 아래 가운데에 지금 크기가 뒤집힌 판(24px)으로 뜬다.
+- `BlockBarPlace`는 막대 자리다. `inset-top-right`(기본)는 블록 안 오른쪽 위 8px에 겹치고, `above`는 블록 위 8px에 선다. 막대가 제 글을 가리는 블록(파일 · 코드)이나 막대보다 좁은 이미지에 `above`를 쓰고, `align`을 이미지 정렬과 맞춘다.
+- `ResizeCorner`는 고른 이미지의 모서리 손잡이다. 12px 동그라미(`primary` 2px 테두리)에 누르는 영역은 24px다. 끌면 너비가 바뀌고 높이는 비율대로 따라온다. 움직일 수 있는 쪽에만 둔다: 왼쪽 정렬은 오른쪽 둘, 오른쪽 정렬은 왼쪽 둘, 가운데 정렬(`centered`)은 넷 다. 아래쪽 손잡이는 ←→(16px씩) · Home · End로도 바꾸고, 끄는 중 Escape는 처음 너비로 되돌린다.
+
+#### UploadingImage
+
+올리는 중인 본문 이미지다. 40%로 흐린 미리보기 아래쪽에 올린 만큼(`올리는 중 62%`, 뒤집힌 판 24px)과 4px 막대가 선다. 미리보기가 원본 비율로 자리를 잡아, 다 올라가도 아래 글이 움직이지 않는다. 미리보기가 없으면 `fill` 면(높이 240px)에 이미지 아이콘이 선다. 스토리: `editor-blocks.stories.tsx`.
+
+#### FileBlockCard
+
+본문 속 파일 한 줄이다. 고르기와 막대는 `BlockBox corner="control"`이 맡는다. 스토리: `editor-blocks.stories.tsx`.
+
+- 높이 48px, `control` 모서리, `line` 테두리, 흰 판 바탕이다. 앞에 흐린 아이콘, 이름(`body`, 말줄임), 끝에 종류와 크기(`PDF · 2.3 MB`, 흐린 `caption`)가 선다. 이름이 길어도 종류와 크기는 줄이지 않는다.
+- `tone="danger"`는 파일을 찾을 수 없거나 올리지 못한 때다. 다른 오류와 같은 `danger-soft` 면 + `danger-line` 테두리에 아이콘과 까닭이 빨갛다. `action`에는 `다시 시도`(`sm`) 버튼 하나를 둔다.
+
+#### LinkCard
+
+커서가 링크 위에 있을 때 뜨는 카드다. `FloatingBar`에 주소(`label`, 최대 256px에서 말줄임)와 열기 · 복사 · 수정 · 링크 빼기 버튼이 선다. 복사하면 2초 동안 체크로 바뀌고 `복사했어요`를 알린다. `readOnly`면 열기 · 복사만 남는다. 주소가 안전한지는 쓰는 쪽이 먼저 검사한다. 스토리: `floating-bar.stories.tsx`.
+
+#### TableGrip · TableAddStrip · TableColumnResize
+
+표 가장자리의 도구다. 보이는 조각은 얇고 누르는 영역은 24px 이상이다. 스토리: `table-grips.stories.tsx`.
+
+- `TableGrip`은 커서가 있는 열의 위쪽(24×12px), 행의 왼쪽(12×24px)에 서는 둥근 `fill` 조각이다. 누르면 열 · 행 메뉴가 열리고, 열려 있거나 다루는 중(`active`)이면 `primary`로 찬다.
+- `TableAddStrip`은 표 끝에서 4px 떨어진 두께 16px의 `+` 띠다. 오른쪽 띠는 열을, 아래 띠는 행을 더한다.
+- `TableColumnResize`는 열 경계를 끄는 손잡이다. 평소에는 보이지 않고, 가리키거나 끌거나 초점이 닿으면 경계에 2px `primary` 선이 선다. 글쇠는 `ResizeCorner`와 같다.
+
+#### FootnoteList · FootnoteItem
+
+본문 맨 아래에 각주가 모이는 자리다. `line` 윗선과 16px 여백으로 본문과 나누고, 각주가 없으면 두지 않는다. 각주는 8px 사이로 쌓이고, 하나에 흐린 번호, 글(`body`), 지우기 버튼(24px 투명 버튼, 빨간 아이콘)이 나란히 선다. 글이 여러 줄이면 번호와 버튼은 첫 줄에 남는다. `readOnly`면 지우기 버튼이 없다. 스토리: `footnote-list.stories.tsx`.
 
 ### Monti
 

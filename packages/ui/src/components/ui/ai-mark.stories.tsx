@@ -4,7 +4,7 @@ import loop from "../../assets/monti-loop.json";
 import { AiMark, loopInk } from "./ai-mark.tsx";
 
 const meta = {
-	title: "Components/AiMark",
+	title: "AI/AiMark",
 	component: AiMark,
 } satisfies Meta<typeof AiMark>;
 export default meta;

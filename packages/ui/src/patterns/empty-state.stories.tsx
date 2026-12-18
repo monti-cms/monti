@@ -4,7 +4,7 @@ import { Button, Icon, MontiMotion } from "../foundation.ts";
 import { EmptyState } from "./empty-state.tsx";
 
 const meta = {
-	title: "Patterns/EmptyState",
+	title: "Components/Display/EmptyState",
 	component: EmptyState,
 	args: {
 		illustration: <MontiMotion state="empty" size="xl" />,

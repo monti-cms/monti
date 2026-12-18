@@ -12,6 +12,11 @@ export const titleOf = (entry: Entry): string => String(entry.fields.title ?? en
 /** 원문 언어의 발행 상태. */
 export const statusOf = (entry: Entry): PublicationState => entry.locales[entry.source_locale] ?? "draft";
 
+/** 글 한 편이 어느 언어라도 `published` 또는 `changed` 상태인지 판정한다(`TRH-RST-1`). */
+export function entryHasPublished(entry: Entry): boolean {
+	return Object.values(entry.locales).some((state) => state === "published" || state === "changed");
+}
+
 /** 컬렉션의 제목 필드 키(`title`이 있으면 `title`, 아니면 `name`, 둘 다 없으면 `title`). */
 export function titleFieldKey(source: { schema: Schema }, collection: string): string {
 	const fields = source.schema.collections[collection]?.fields ?? {};

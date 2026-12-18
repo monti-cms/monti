@@ -121,3 +121,97 @@ export function rebuiltDoc(mediaId: string): Doc {
 		],
 	};
 }
+
+/** `value`를 되풀이해 정확히 `length`글자로 맞춘 글. */
+const filled = (value: string, length: number) => value.repeat(Math.ceil(length / value.length)).slice(0, length);
+
+const LONG_URL = filled("https://example.dev/a-very-long-path-without-any-break/", 120);
+
+const CHECKLIST = [
+	"짧은 일",
+	"한 줄로는 끝나지 않을 만큼 길게 적어 둔 할 일이라서 본문 너비에서 두 줄 넘게 꺾이고 체크 상자는 첫 줄 옆에 남아야 하는 항목",
+	"WithoutAnySpacesSoItCannotBeBrokenAtAWordBoundaryEvenThoughItIsLongerThanTheBodyColumnOfTheEditor",
+	"이모지 🎉🧑‍💻 와 日本語 · العربية 가 섞인 일",
+	"끝낸 일",
+];
+
+const TABLE_COLUMNS = ["항목", "아주 길게 적은 열 이름이라 꺾이는 머리 칸", "Status", "담당자 이메일", "링크", "비고"];
+const TABLE_CELLS = [
+	"가",
+	"칸 하나에 문장을 통째로 적어 두어서 다른 칸보다 훨씬 높아지는 값입니다. 두 번째 문장도 있습니다.",
+	"InProgressWaitingForReview",
+	"a-very-long-address-for-a-reviewer@example-company-domain.dev",
+	LONG_URL,
+	"",
+];
+
+/** 편집기가 무너지기 쉬운 것을 모은 본문: 꺾이지 않는 링크, 여섯 열 표, 긴 파일 이름 · 캡션, 긴 코드 한 줄, 긴 각주 여섯. */
+export function extremeDoc(files: { image: string; file: string }): Doc {
+	const notes = Array.from({ length: 6 }, (_, index) => `extreme-note-${index + 1}`);
+	const ref = (index: number) => ({ type: "footnoteRef" as const, id: notes[index] ?? "" });
+	return {
+		blocks: [
+			heading(2, "제목 블록도 한 줄을 넘길 만큼 길게 적으면 어떻게 꺾이는지 보려고 일부러 길게 쓴 두 번째 단계 제목"),
+			paragraph(
+				text("문장 가운데 꺾이지 않는 주소 "),
+				text(LONG_URL, [{ type: "link", href: LONG_URL }]),
+				text(" 가 끼어 있는 문단입니다."),
+				ref(0),
+				ref(1),
+			),
+			paragraph(text(filled("긴 문단은 본문 너비 안에서 여러 줄로 꺾여야 합니다. ", 600)), ref(2)),
+			heading(3, "여섯 열 표"),
+			{
+				id: blockId(),
+				type: "table",
+				attrs: {
+					header: true,
+					rows: [
+						TABLE_COLUMNS.map((name) => [text(name)]),
+						...Array.from({ length: 4 }, (_, row) =>
+							TABLE_CELLS.map((_cell, column) => {
+								const value = TABLE_CELLS[(column + row) % TABLE_CELLS.length];
+								return value ? [text(value)] : [];
+							}),
+						),
+					],
+				},
+			},
+			heading(3, "미디어"),
+			{ id: blockId(), type: "file", attrs: { mediaId: files.file } },
+			{
+				id: blockId(),
+				type: "image",
+				attrs: {
+					mediaId: files.image,
+					alt: filled("길게 적은 대체 텍스트 ", 80).trimEnd(),
+					caption: filled("그림 아래에 길게 적은 캡션 ", 80).trimEnd(),
+				},
+			},
+			heading(3, "할 일"),
+			{
+				id: blockId(),
+				type: "checklist",
+				children: CHECKLIST.map((item, index) => ({
+					id: blockId(),
+					type: "listItem",
+					attrs: { checked: index === CHECKLIST.length - 1 },
+					children: [paragraph(text(item))],
+				})),
+			},
+			heading(4, "코드"),
+			{
+				id: blockId(),
+				type: "codeBlock",
+				attrs: { language: "ts" },
+				content: [text(filled("const averyveryverylongvariablename = 1; ", 200))],
+			},
+			paragraph(text("각주가 더 있습니다."), ref(3), ref(4), ref(5)),
+			...notes.map((id, index) => ({
+				id,
+				type: "footnote",
+				content: [text(filled(`${index + 1}번째 각주의 말은 여러 줄로 꺾일 만큼 길게 적었습니다. `, 220).trimEnd())],
+			})),
+		],
+	};
+}

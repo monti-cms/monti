@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { MontiEyes, MontiLogo } from "./brand.tsx";
 
 const meta = {
-	title: "Primitives/Brand",
+	title: "Foundations/Brand",
 	component: MontiLogo,
 	args: { size: "md", label: "Monti" },
 } satisfies Meta<typeof MontiLogo>;

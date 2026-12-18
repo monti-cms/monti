@@ -1,8 +1,17 @@
 import type { Doc, Entry, PublicationState } from "../../../data/types.ts";
+import { entryHasPublished } from "../../../entities/entry/model/entry.ts";
 import type { ColumnDef } from "./columns.ts";
 
 /** 목록 행의 표시 상태(원본 발행 상태 + 미번역). */
 export type RowStatus = PublicationState | "untranslated";
+
+/** `상태` 필터가 보여 주는 차례. `untranslated`는 다국어 사이트에서만 쓴다. */
+export const ROW_STATUSES: readonly RowStatus[] = ["draft", "changed", "published", "untranslated"];
+
+/** 고른 상태들에 `status`를 넣거나 뺀다. 고른 차례와 상관없이 보여 주는 차례로 돌려준다. */
+export function toggleStatus(picked: readonly RowStatus[], status: RowStatus): RowStatus[] {
+	return ROW_STATUSES.filter((item) => (item === status ? !picked.includes(item) : picked.includes(item)));
+}
 
 /** 헤더 전체 선택 체크박스의 상태. */
 export type HeaderCheckState = "none" | "some" | "all";
@@ -70,11 +79,6 @@ export function headerCheckState(entries: readonly Entry[], selectedIds: Readonl
 	if (count === 0) return "none";
 	if (count === entries.length) return "all";
 	return "some";
-}
-
-/** 글 한 편이 어느 언어라도 `published` 또는 `changed` 상태인지 판정한다(`TRH-RST-1`). */
-export function entryHasPublished(entry: Entry): boolean {
-	return Object.values(entry.locales).some((state) => state === "published" || state === "changed");
 }
 
 /** 선택된 글 중 어느 언어라도 발행본이 있는 글이 포함되었는지 판정한다. */

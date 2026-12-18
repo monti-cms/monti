@@ -25,7 +25,7 @@ const Panel = ({ children }: { children: ReactNode }) => (
 );
 
 const meta = {
-	title: "Components/Proposal",
+	title: "AI/Proposal",
 	decorators: [
 		(Story) => (
 			<div className="bg-frame p-5">

@@ -117,18 +117,18 @@ export function isSafeUrl(value: unknown): value is string;
 
 | 블록 `type` | 기본 HTML 출력 | 주요 속성·세부 규칙 |
 |---|---|---|
-| `paragraph` | `<p>{inlines}</p>` | `content` 인라인 렌더링 |
-| `heading` | `<h1>`~`<h6>` (`id` 포함) | `attrs.level`이 정수 `1`~`6`이면 해당 태그, 그 외는 `<h2>`. `id`는 `tocOf(doc, { idPrefix })`와 동일 |
+| `paragraph` | `<p>{inlines}</p>` | `content` 인라인 렌더링. `attrs.align`이 `"left" \| "center" \| "right"`이면 `data-align={align}` 부여 |
+| `heading` | `<h1>`~`<h6>` (`id` 포함) | `attrs.level`이 정수 `1`~`6`이면 해당 태그, 그 외는 `<h2>`. `id`는 `tocOf(doc, { idPrefix })`와 동일. `attrs.align`이 `"left" \| "center" \| "right"`이면 `data-align={align}` 부여 |
 | `codeBlock` | `<pre><code>{text}</code></pre>` | `content`의 `text`와 `hardBreak`(`"\n"`)를 평문으로 합침(마크·`footnoteRef` 무시). `attrs.language`가 앞뒤 공백 제거 후 `/^[a-zA-Z0-9_+#.-]+$/`이면 `code`에 `className="language-<lang>"` 부여 |
 | `bulletList` | `<ul>{children}</ul>` | 자식 블록 렌더링 |
 | `orderedList` | `<ol>{children}</ol>` | `attrs.start`가 `2` 이상의 정수이면 `start` 속성 부여(`1`이거나 유효하지 않으면 생략) |
 | `checklist` | `<ul data-monti-checklist="">{children}</ul>` | 직계 `listItem` 자식에 체크박스 렌더링 컨텍스트를 인자로 전달 |
 | `listItem` | `<li>{children}</li>` | 부모가 `checklist`이면 `<li data-checked="true\|false"><input type="checkbox" checked={...} disabled readOnly />{children}</li>` (`attrs.checked === true`일 때 체크) |
-| `quote` | `<blockquote>{children}</blockquote>` | 자식 블록 렌더링 |
+| `quote` | `<blockquote>{children}</blockquote>` | 자식 블록 렌더링. `attrs.align`이 `"left" \| "center" \| "right"`이면 `data-align={align}` 부여 |
 | `divider` | `<hr />` | 내용 없음 |
-| `image` | `<figure><img ... />{caption}</figure>` | `attrs.mediaId`(소문자 정규화)로 `media` 조회, 없으면 직접 적힌 `attrs.src` 확인. 안전 URL을 통과한 주소가 있으면 `src`·`width`·`height`(양의 정수) 전달, 없거나 위험 URL이면 `src` 속성을 생략한 `<img alt={alt} />`로 그대로 그림(`src=""` 금지). `alt`는 문자열일 때만 사용(기본 `""`), 비어 있지 않은 문자열 `attrs.caption`이 있으면 `<figcaption>` 포함 |
+| `image` | `<figure><img ... />{caption}</figure>` | `attrs.mediaId`(소문자 정규화)로 `media` 조회, 없으면 직접 적힌 `attrs.src` 확인. 안전 URL을 통과한 주소가 있으면 `src`·`width`·`height`(양의 정수) 전달, 없거나 위험 URL이면 `src` 속성을 생략한 `<img alt={alt} />`로 그대로 그림(`src=""` 금지). `attrs.decorative === true`이면 `alt=""`, 그 외 `alt`는 문자열일 때만 사용(기본 `""`). `attrs.align`이 `"left" \| "center" \| "right"`이면 `<figure data-align={align}>`, `attrs.widthPercent`가 `1`~`100` 유한 숫자이면 `<figure style={{ width: "${widthPercent}%" }}>` 부여. 비어 있지 않은 문자열 `attrs.caption`이 있으면 `<figcaption>` 포함 |
 | `file` | `<div data-monti-file=""><a ...>{label}</a></div>` | `attrs.mediaId`로 `media` 조회, 없으면 직접 적힌 `attrs.url` 확인. 안전 URL을 통과한 주소가 있으면 `href`와 `download`(비어 있지 않은 `media.filename` 또는 `true`) 부여, 없거나 위험 URL이면 `href`·`download` 없이 자리표시 `<a>{label}</a>`로 그림. 문구는 비어 있지 않은 문자열 `attrs.label` → `media.filename` → 안전 주소 → `""` 순 |
-| `table` | `<table>...</table>` | `attrs.rows`는 `Inline[][][]`(행 → 셀 → 인라인 배열). 배열이 아닌 행은 건너뛰고, 행 안의 비배열 셀은 빈 칸으로 그린다. 유효한 행이 없으면 `null`. `attrs.header === true`이면 첫 유효 행을 `<thead>`의 `<th>`로, 나머지 유효 행(있을 때만)을 `<tbody>`의 `<td>`로 렌더링. `header`가 `true`가 아니면 모든 유효 행을 `<tbody>`의 `<td>`로 렌더링. 각 셀의 인라인은 일반 인라인·마크·URL 방어·각주 규칙을 동일하게 따른다 |
+| `table` | `<table>...</table>` | `attrs.rows`는 `Inline[][][]`(행 → 셀 → 인라인 배열). 배열이 아닌 행은 건너뛰고, 행 안의 비배열 셀은 빈 칸으로 그린다. 유효한 행이 없으면 `null`. `attrs.colWidths`가 첫 유효 행의 열 개수와 길이가 같은 유한 양수 배열이면 `<thead>`/`<tbody>` 앞에 `<colgroup><col style={{ width: "${w}%" }} />...</colgroup>`을 렌더링한다(비정상 값은 생략). `attrs.header === true`이면 첫 유효 행을 `<thead>`의 `<th>`로, 나머지 유효 행(있을 때만)을 `<tbody>`의 `<td>`로 렌더링. `header`가 `true`가 아니면 모든 유효 행을 `<tbody>`의 `<td>`로 렌더링. 각 셀의 인라인은 일반 인라인·마크·URL 방어·각주 규칙을 동일하게 따른다 |
 | `footnote` | 문서 하단 `<section data-monti-footnotes=""><ol>...</ol></section>` | 본문 원래 위치에는 그리지 않는다. 본문(내장 블록 및 `components`에 등록된 블록만 순회하며 `codeBlock`·`footnote` 본문·미등록 블록 제외, `MAX_DEPTH` 내의 중첩 블록·표 셀 포함)의 `footnoteRef`와 `block.id`로 매칭된 각주만 첫 참조 순서대로 `1`부터 번호를 매겨 하단 목록에 그린다. 각 항목은 `<li id={fnId}>{내용}<a href="#{firstRefId}" aria-label={backLabel}>↩</a></li>`로 감싸며, 각주 본문 안의 `footnoteRef`는 수집·출력하지 않는다 |
 
 ### 3.2 내장 인라인 3종과 마크 8종

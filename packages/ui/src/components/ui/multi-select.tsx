@@ -1,7 +1,8 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { CheckIcon, ChevronDownIcon, PlusIcon, XIcon } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
-import { useSheetOverlay } from "../../lib/sheet-overlay.tsx";
+import { type ReactNode, type SyntheticEvent, useRef, useState } from "react";
+import { useOverlayHost } from "../../lib/overlay-host.tsx";
+import { POPUP_POSITIONER } from "../../lib/popup.ts";
 import { cn, fieldGroupFocus, fieldGroupInvalid, focusRing } from "../../lib/utils.ts";
 import type { FieldSize } from "./input.tsx";
 import { DiffRemoved } from "./proposal.tsx";
@@ -63,6 +64,7 @@ export function MultiSelect({
 }: MultiSelectProps) {
 	const anchorRef = useRef<HTMLDivElement | null>(null);
 	const inputRef = useRef<HTMLInputElement | null>(null);
+	const composingRef = useRef(false);
 	const [query, setQuery] = useState("");
 
 	const labelById = new Map(options.map((opt) => [opt.value, opt.label]));
@@ -74,7 +76,14 @@ export function MultiSelect({
 
 	async function handleCreate() {
 		if (!onCreateOption || !canCreate || creating) return;
-		const nextName = rawTrimmed;
+		// 조합 중인 글자는 칸에만 먼저 들어오므로 칸의 값을 우선한다.
+		const nextName = (inputRef.current?.value ?? query).trim();
+		if (nextName === "") return;
+		// 조합을 끝내지 않으면 만든 뒤에도 조합하던 글자가 칸에 남는다.
+		if (composingRef.current) {
+			inputRef.current?.blur();
+			inputRef.current?.focus();
+		}
 		const result = await onCreateOption(nextName);
 		if (result !== false) setQuery("");
 	}
@@ -83,21 +92,34 @@ export function MultiSelect({
 		? [...visibleOptions.map((opt) => opt.value), CREATE_SENTINEL]
 		: visibleOptions.map((opt) => opt.value);
 
+	// Base UI는 한글을 조합하는 동안 `onInputValueChange`를 부르지 않아, 칸의 값을 직접 읽어 검색어를 맞춘다.
+	const syncQuery = (event: SyntheticEvent<HTMLInputElement>) => setQuery(event.currentTarget.value);
+
 	// 칩(20px)과 칸 가장자리의 여백을 네 쪽 같게 두고(1px 투명 테두리 + 안쪽 여백: 보통 6 · 작은 4px), 칩 모서리 = 칸 모서리 − 그 여백으로 깎아
-	// 두 곡선이 한 중심을 갖게 한다. 칩끼리 사이도 같은 여백이다. 칩이 한 줄이면 칸 높이는 다른 칸과 같은 32 · 28px다.
+	// 두 곡선이 한 중심을 갖게 한다. 칩끼리 사이도 같은 여백이고, 가로 사이는 칩이 제 뒤에 갖는다(빈 입력칸 앞에 사이가 붙지 않는다). 칩이 한 줄이면 칸 높이는 다른 칸과 같은 32 · 28px다.
 	const sizing =
 		size === "sm"
-			? "min-h-7 rounded-control gap-1 p-0.75 text-type-label"
-			: "min-h-8 rounded-control gap-1.5 p-1.25 text-type-menu";
+			? {
+					box: "min-h-7 rounded-control p-0.75 text-type-label",
+					chips: "gap-y-1",
+					chip: "me-1 max-w-[calc(100%-0.25rem)]",
+				}
+			: {
+					box: "min-h-8 rounded-control p-1.25 text-type-menu",
+					chips: "gap-y-1.5",
+					chip: "me-1.5 max-w-[calc(100%-0.375rem)]",
+				};
 	const chipCorner = size === "sm" ? "rounded-inside-1" : "rounded-inside-1.5";
 
+	// 고른 값이 있고 찾는 글이 없으면 입력칸은 폭 없는 커서 자리다. 칩이 줄을 꽉 채워도 빈 줄이 생기지 않고, 첫 글자를 치면 늘어난다.
+	const resting = value.length > 0 && query === "";
 	const inputPlaceholder =
 		value.length === 0 ? (typeof placeholder === "string" ? placeholder : searchPlaceholder) : undefined;
 
 	// 칩의 차례는 `value`의 차례를 따른다(칩 지우기가 차례로 값을 찾는다). 빼자고 한 칩은 더하자고 한 첫 칩 앞에 끼운다.
 	const firstAdded = value.findIndex((id) => added.includes(id));
 	const removedAt = firstAdded === -1 ? value.length : firstAdded;
-	const chipBox = `inline-flex min-h-5 max-w-full items-center px-label-2 text-type-label ${chipCorner}`;
+	const chipBox = `inline-flex min-h-5 items-center px-label-2 text-type-label ${sizing.chip} ${chipCorner}`;
 	const removedChips = removed.map((id) => (
 		<span key={`removed-${id}`} data-slot="combobox-chip-removed" className={`${chipBox} bg-block/50`}>
 			<span className="min-w-0 truncate">
@@ -106,10 +128,10 @@ export function MultiSelect({
 		</span>
 	));
 
-	const sheet = useSheetOverlay();
+	const host = useOverlayHost();
 	return (
 		<ComboboxPrimitive.Root
-			open={sheet?.open}
+			open={host.open}
 			multiple
 			items={itemValues}
 			filter={null}
@@ -118,8 +140,14 @@ export function MultiSelect({
 			disabled={disabled}
 			itemToStringLabel={(id) => (id === CREATE_SENTINEL ? rawTrimmed : (labelById.get(id) ?? id))}
 			onInputValueChange={(next) => setQuery(next)}
-			onValueChange={(next) => {
+			onValueChange={(next, details) => {
 				if (disabled) return;
+				// Base UI는 목록이 닫힌 칸에서 Escape를 누르면 고른 값을 모두 비운다. 값은 두고, 바깥 판이 닫히도록 Escape만 흘려보낸다.
+				if (details.reason === "escape-key") {
+					details.cancel();
+					details.allowPropagation();
+					return;
+				}
 				if (next.includes(CREATE_SENTINEL)) {
 					handleCreate();
 					return;
@@ -141,75 +169,101 @@ export function MultiSelect({
 					inputRef.current?.focus();
 				}}
 				className={cn(
-					"flex w-full cursor-text flex-wrap items-center border border-transparent bg-fill text-left text-ink data-disabled:cursor-not-allowed data-disabled:opacity-40",
-					sizing,
+					"flex w-full cursor-text items-start border border-transparent bg-fill text-left text-ink data-disabled:cursor-not-allowed data-disabled:opacity-40",
+					sizing.box,
 					disabled ? null : "state-layer",
 					fieldGroupFocus,
 					fieldGroupInvalid,
 				)}
 			>
-				{value.flatMap((id, index) => {
-					const label = labelById.get(id) ?? id;
-					const isAdded = added.includes(id);
-					return [
-						...(index === removedAt ? removedChips : []),
-						// 칩은 채운 칸(fill) 위에 서므로 한 단계 아래 면(block)으로 칠한다. 칸이 hover로 짙어져도 칩이 묻히지 않는다.
-						<ComboboxPrimitive.Chip
-							key={id}
-							data-slot="combobox-chip"
-							data-added={isAdded || undefined}
-							className={`${chipBox} ${isAdded ? "bg-ai-fill text-ai-text" : "bg-block text-ink"}`}
-						>
-							{isAdded ? <PlusIcon aria-hidden="true" className="size-3 shrink-0" strokeWidth={2} /> : null}
-							<span className="min-w-0 truncate">{label}</span>
-							{disabled || isAdded ? null : (
-								<ComboboxPrimitive.ChipRemove
-									data-slot="combobox-chip-remove"
-									aria-label={removeLabel ? removeLabel(label) : label}
-									className={cn(
-										"state-layer -ms-1 -me-1.5 inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-mark text-ink-soft hover:text-ink",
-										focusRing,
-									)}
-								>
-									<XIcon className="size-3" strokeWidth={2} />
-								</ComboboxPrimitive.ChipRemove>
+				{/* 칩은 왼쪽 칸에서만 줄을 바꾸고, 여는 버튼은 첫 줄 오른쪽 끝에 남는다. */}
+				<div className={`flex min-w-0 flex-1 flex-wrap items-center ${sizing.chips}`}>
+					{value.flatMap((id, index) => {
+						const label = labelById.get(id) ?? id;
+						const isAdded = added.includes(id);
+						return [
+							...(index === removedAt ? removedChips : []),
+							// 칩은 채운 칸(fill) 위에 서므로 한 단계 아래 면(block)으로 칠한다. 칸이 hover로 짙어져도 칩이 묻히지 않는다.
+							<ComboboxPrimitive.Chip
+								key={id}
+								data-slot="combobox-chip"
+								data-added={isAdded || undefined}
+								className={`${chipBox} ${isAdded ? "bg-ai-fill text-ai-text" : "bg-block text-ink"}`}
+							>
+								{isAdded ? <PlusIcon aria-hidden="true" className="size-3 shrink-0" strokeWidth={2} /> : null}
+								<span className="min-w-0 truncate">{label}</span>
+								{disabled || isAdded ? null : (
+									<ComboboxPrimitive.ChipRemove
+										data-slot="combobox-chip-remove"
+										aria-label={removeLabel ? removeLabel(label) : label}
+										className={cn(
+											"state-layer -ms-1 -me-1.5 inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-mark text-ink-soft hover:text-ink",
+											focusRing,
+										)}
+									>
+										<XIcon className="size-3" strokeWidth={2} />
+									</ComboboxPrimitive.ChipRemove>
+								)}
+							</ComboboxPrimitive.Chip>,
+						];
+					})}
+					{removedAt === value.length ? removedChips : null}
+					{/* 글이 시작하는 자리(바깥 3 + 안쪽 4px)는 빈 칸일 때 다른 입력칸의 글과 나란하다. */}
+					<span data-slot="combobox-chip-input-slot" className={resting ? "relative h-5 w-0" : "flex min-w-12 flex-1"}>
+						<ComboboxPrimitive.Input
+							ref={inputRef}
+							data-slot="combobox-chip-input"
+							aria-label={ariaLabel}
+							aria-invalid={invalid || undefined}
+							placeholder={inputPlaceholder}
+							onChange={syncQuery}
+							onCompositionStart={() => {
+								composingRef.current = true;
+							}}
+							onCompositionUpdate={syncQuery}
+							onCompositionEnd={(event) => {
+								composingRef.current = false;
+								syncQuery(event);
+							}}
+							onKeyDown={(event) => {
+								if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+								if (event.key === "Enter" && visibleOptions.length === 0 && canCreate) {
+									event.preventDefault();
+									handleCreate();
+								}
+							}}
+							className={cn(
+								"border-0 bg-transparent font-sans text-ink text-type-menu outline-none placeholder:text-ink-soft disabled:cursor-not-allowed aria-invalid:text-danger",
+								resting
+									? "pointer-events-none absolute inset-y-0 start-0 w-0.5 p-0"
+									: "-my-0.5 ms-0.75 h-6 min-w-0 flex-1 px-1 py-0",
 							)}
-						</ComboboxPrimitive.Chip>,
-					];
-				})}
-				{removedAt === value.length ? removedChips : null}
-				<ComboboxPrimitive.Input
-					ref={inputRef}
-					data-slot="combobox-chip-input"
-					aria-label={ariaLabel}
-					aria-invalid={invalid || undefined}
-					placeholder={inputPlaceholder}
-					onKeyDown={(event) => {
-						if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-						if (event.key === "Enter" && visibleOptions.length === 0 && canCreate) {
-							event.preventDefault();
-							handleCreate();
-						}
-					}}
-					className="-my-0.5 h-6 min-w-12 flex-1 border-0 bg-transparent py-0 ps-1.75 pe-1 font-sans text-ink text-type-menu outline-none placeholder:text-ink-soft disabled:cursor-not-allowed aria-invalid:text-danger"
-				/>
+						/>
+					</span>
+				</div>
 				<ComboboxPrimitive.Trigger
 					data-slot="combobox-trigger"
 					aria-label={openLabel ?? ariaLabel}
 					disabled={disabled}
-					className="relative ml-auto inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-inside-1.5 text-ink-soft outline-none after:absolute after:-inset-0.5 hover:text-ink disabled:cursor-not-allowed"
+					className="relative inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-inside-1.5 text-ink-soft outline-none after:absolute after:-inset-0.5 hover:text-ink disabled:cursor-not-allowed"
 				>
 					<ChevronDownIcon className="size-4" strokeWidth={1.75} />
 				</ComboboxPrimitive.Trigger>
 			</ComboboxPrimitive.Chips>
 
-			<ComboboxPrimitive.Portal container={sheet?.container}>
-				<ComboboxPrimitive.Positioner anchor={anchorRef} align="start" sideOffset={6} className="isolate z-50">
+			<ComboboxPrimitive.Portal container={host.container}>
+				<ComboboxPrimitive.Positioner
+					{...POPUP_POSITIONER}
+					anchor={anchorRef}
+					align="start"
+					sideOffset={6}
+					className="isolate"
+				>
 					<ComboboxPrimitive.Popup
 						data-slot="combobox-content"
 						data-monti-surface="popover"
 						className={cn(
-							"relative isolate z-50 flex max-h-[min(18rem,var(--available-height))] w-(--anchor-width) min-w-45 origin-(--transform-origin) flex-col overflow-hidden rounded-around-1.5 bg-popover p-1.5 font-sans text-ink text-type-menu shadow-float outline-none",
+							"relative isolate flex max-h-[min(18rem,var(--available-height))] w-(--anchor-width) min-w-45 origin-(--transform-origin) flex-col overflow-hidden rounded-around-1.5 bg-popover p-1.5 font-sans text-ink text-type-menu shadow-float outline-none",
 							popupAnimation,
 						)}
 					>

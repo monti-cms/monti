@@ -1,10 +1,11 @@
 import { Field, Input, MultiSelect, Select, Switch } from "@monti-cms/ui";
 import { useRef } from "react";
-import type { Entry, Field as FieldSchema, MediaItem } from "../../../data/types.ts";
+import type { Entry, Field as FieldSchema } from "../../../data/types.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type ConditionalFieldValue, changeConditionalOption } from "../model/editor-model.ts";
-import { datetimeLocalToIso, isoToDatetimeLocal, MediaFieldPreview } from "./schema-field-controls.tsx";
+import { DateField } from "./date-field.tsx";
+import { MediaField } from "./media-field.tsx";
 
 export interface SchemaFieldsProps {
 	fields: Record<string, FieldSchema>;
@@ -18,7 +19,6 @@ export interface SchemaFieldsProps {
 	creatableCollections?: ReadonlySet<string>;
 	creatingRelation?: boolean;
 	onCreateRelation?: (collection: string, name: string) => Promise<string | null>;
-	mediaById: ReadonlyMap<string, MediaItem>;
 	onChange: (key: string, value: unknown) => void;
 }
 
@@ -111,7 +111,6 @@ export function SchemaFields({
 	creatableCollections,
 	creatingRelation = false,
 	onCreateRelation,
-	mediaById,
 	onChange,
 }: SchemaFieldsProps) {
 	const m = useMessages();
@@ -174,16 +173,14 @@ export function SchemaFields({
 
 				if (field.type === "date") {
 					return (
-						<Field key={key} label={label} error={requiredError}>
-							<Input
-								size="md"
-								type="datetime-local"
-								value={isoToDatetimeLocal(value)}
-								disabled={disabled}
-								aria-label={label}
-								onChange={(event) => onChange(key, datetimeLocalToIso(event.target.value))}
-							/>
-						</Field>
+						<DateField
+							key={key}
+							label={label}
+							error={requiredError}
+							value={value}
+							disabled={disabled}
+							onChange={(next) => onChange(key, next)}
+						/>
 					);
 				}
 
@@ -216,15 +213,15 @@ export function SchemaFields({
 
 				if (field.type === "media") {
 					return (
-						<Field key={key} label={label} error={requiredError}>
-							<MediaFieldPreview
-								value={value}
-								many={field.many}
-								mediaById={mediaById}
-								disabled={disabled}
-								onChange={(next) => onChange(key, next)}
-							/>
-						</Field>
+						<MediaField
+							key={key}
+							label={label}
+							error={requiredError}
+							value={value}
+							many={field.many}
+							disabled={disabled}
+							onChange={(next) => onChange(key, next)}
+						/>
 					);
 				}
 
@@ -259,7 +256,6 @@ export function SchemaFields({
 										relationsByCollection={relationsByCollection}
 										creatableCollections={creatableCollections}
 										onCreateRelation={onCreateRelation}
-										mediaById={mediaById}
 										onChange={(subKey, subValue) =>
 											onChange(key, {
 												option: chosen.option,

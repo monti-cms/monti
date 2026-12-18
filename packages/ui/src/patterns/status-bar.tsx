@@ -47,9 +47,11 @@ export interface PagerProps<TSize extends number> {
 	/** 쪽당 개수를 글로(`25개씩`). */
 	formatPageSize: (size: TSize) => string;
 	onPageSizeChange: (nextSize: TSize) => void;
+	/** 버튼 높이. 기본 `md`(32px, 상태 줄), `sm`(28px)은 미디어 고르기 창의 버튼 줄처럼 막대 안 자리. */
+	size?: "sm" | "md";
 }
 
-/** 상태 줄 왼쪽의 쪽 이동(`‹ 1 / 6 ›`)과 쪽당 개수 메뉴. 한 쪽뿐이면 쪽 이동은 숨고 개수 메뉴만 남는다. */
+/** 상태 줄 왼쪽의 쪽 이동(`‹ 1 / 6 ›`)과 쪽당 개수 메뉴. 한 쪽뿐이거나 비어 있어도 `‹ 1 / 1 ›`이 꺼진 채 서서 자리가 바뀌지 않는다. */
 export function Pager<TSize extends number>({
 	page,
 	totalPages,
@@ -61,37 +63,37 @@ export function Pager<TSize extends number>({
 	pageSizeLabel,
 	formatPageSize,
 	onPageSizeChange,
+	size = "md",
 }: PagerProps<TSize>) {
 	return (
-		<div data-slot="pager" className="flex items-center gap-1 tabular-nums">
-			{totalPages > 1 ? (
-				<>
-					<Button
-						variant="quiet"
-						iconOnly
-						disabled={page <= 1}
-						aria-label={previousLabel}
-						onClick={() => onPageChange(page - 1)}
-					>
-						<Icon icon={ChevronLeft} size="sm" />
-					</Button>
-					<span className="min-w-12 text-center">
-						{page} / {totalPages}
-					</span>
-					<Button
-						variant="quiet"
-						iconOnly
-						disabled={page >= totalPages}
-						aria-label={nextLabel}
-						onClick={() => onPageChange(page + 1)}
-					>
-						<Icon icon={ChevronRight} size="sm" />
-					</Button>
-				</>
-			) : null}
+		// 글자 모양을 스스로 정한다. 상태 줄 밖(미디어 고르기 창의 버튼 줄)에서도 같은 모습이다.
+		<div data-slot="pager" className="flex items-center gap-1 text-ink-soft text-type-label tabular-nums">
+			<Button
+				variant="quiet"
+				size={size}
+				iconOnly
+				disabled={page <= 1}
+				aria-label={previousLabel}
+				onClick={() => onPageChange(page - 1)}
+			>
+				<Icon icon={ChevronLeft} size="sm" />
+			</Button>
+			<span className="min-w-12 text-center">
+				{page} / {totalPages}
+			</span>
+			<Button
+				variant="quiet"
+				size={size}
+				iconOnly
+				disabled={page >= totalPages}
+				aria-label={nextLabel}
+				onClick={() => onPageChange(page + 1)}
+			>
+				<Icon icon={ChevronRight} size="sm" />
+			</Button>
 			<Menu
 				trigger={
-					<Button variant="quiet" aria-label={`${pageSizeLabel} ${formatPageSize(pageSize)}`}>
+					<Button variant="quiet" size={size} aria-label={`${pageSizeLabel} ${formatPageSize(pageSize)}`}>
 						<span>{formatPageSize(pageSize)}</span>
 						<Icon icon={ChevronDown} size="sm" />
 					</Button>

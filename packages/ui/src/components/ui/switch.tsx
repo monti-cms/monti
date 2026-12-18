@@ -10,11 +10,13 @@ import { type Proposal, ProposedChoice } from "./proposal.tsx";
 export interface SwitchProps
 	extends Omit<ComponentProps<typeof SwitchPrimitive.Root>, "className" | "style" | "children"> {
 	label?: ReactNode;
+	/** 이름의 자리. 기본은 스위치 오른쪽(`"inline"`)이고, `"row"`는 이름을 왼쪽 끝, 스위치를 오른쪽 끝에 둔 설정 한 줄이다. */
+	layout?: "inline" | "row";
 	/** Monti의 제안이 걸려 있으면 트랙이 빨갛게 서고, 이름 옆에 한 고리, 줄 끝에 `거절 | 수락`이 선다. 켜짐은 제안한 상태로 준다. */
 	proposal?: Proposal;
 }
 
-export function Switch({ label, proposal, id, ...props }: SwitchProps) {
+export function Switch({ label, layout = "inline", proposal, id, ...props }: SwitchProps) {
 	const fallbackId = useId();
 	const controlId = id ?? fallbackId;
 	const labelId = `${controlId}-label`;
@@ -44,7 +46,7 @@ export function Switch({ label, proposal, id, ...props }: SwitchProps) {
 	return (
 		<ProposedChoice markId={markId} name={label} proposal={proposal}>
 			{label ? (
-				<ChoiceLabel id={labelId} htmlFor={controlId} disabled={props.disabled}>
+				<ChoiceLabel id={labelId} htmlFor={controlId} disabled={props.disabled} row={layout === "row"}>
 					{control}
 					{label}
 				</ChoiceLabel>

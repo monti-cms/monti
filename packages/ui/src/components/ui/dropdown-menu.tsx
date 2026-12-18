@@ -1,13 +1,16 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { ChevronRight } from "lucide-react";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
-import { useSheetOverlay } from "../../lib/sheet-overlay.tsx";
+import { useOverlayHost } from "../../lib/overlay-host.tsx";
+import { MENU_SCROLL, POPUP_POSITIONER } from "../../lib/popup.ts";
 
 // shadcn/ui(base-nova) dropdown-menu(DropdownMenu · Trigger · Content · Item · Separator · Shortcut · Sub)와 그 위의 Monti Menu.
 
 export function DropdownMenu(props: MenuPrimitive.Root.Props) {
-	const sheet = useSheetOverlay();
-	return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} {...(sheet ? { open: true, modal: false } : null)} />;
+	const host = useOverlayHost();
+	return (
+		<MenuPrimitive.Root data-slot="dropdown-menu" {...props} {...(host.open ? { open: true, modal: false } : null)} />
+	);
 }
 
 export function DropdownMenuTrigger(props: MenuPrimitive.Trigger.Props) {
@@ -22,11 +25,12 @@ export function DropdownMenuContent({
 	alignOffset,
 	children,
 }: Pick<MenuPrimitive.Positioner.Props, "side" | "align" | "sideOffset" | "alignOffset"> & { children: ReactNode }) {
-	const sheet = useSheetOverlay();
+	const host = useOverlayHost();
 	return (
-		<MenuPrimitive.Portal container={sheet?.container}>
+		<MenuPrimitive.Portal container={host.container}>
 			<MenuPrimitive.Positioner
-				className="isolate z-50 outline-none"
+				{...POPUP_POSITIONER}
+				className="isolate outline-none"
 				side={side}
 				align={align}
 				sideOffset={sideOffset}
@@ -35,7 +39,7 @@ export function DropdownMenuContent({
 				<MenuPrimitive.Popup
 					data-slot="dropdown-menu-content"
 					data-monti-surface="popover"
-					className="data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 z-50 max-h-(--available-height) min-w-48 origin-(--transform-origin) overflow-y-auto overflow-x-hidden rounded-around-1.5 bg-popover p-1.5 font-sans text-ink text-type-menu shadow-float outline-none duration-100 ease-out data-closed:animate-out data-open:animate-in data-closed:overflow-hidden motion-reduce:animate-none"
+					className={`${MENU_SCROLL} data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 min-w-48 origin-(--transform-origin) rounded-around-1.5 bg-popover p-1.5 font-sans text-ink text-type-menu shadow-float outline-none duration-100 ease-out data-closed:animate-out data-open:animate-in data-closed:overflow-hidden motion-reduce:animate-none`}
 				>
 					{children}
 				</MenuPrimitive.Popup>
@@ -108,12 +112,14 @@ export interface MenuProps {
 	trigger: ReactElement;
 	children: ReactNode;
 	align?: "start" | "center" | "end";
+	/** 메뉴가 열리거나 닫힐 때. 여는 버튼이 가리킬 때만 보이는 것이면 열린 동안 붙잡아 둔다. */
+	onOpenChange?: (open: boolean) => void;
 }
 
 /** 눌러서 여는 메뉴. 떠 있는 판(popover)이다. */
-export function Menu({ trigger, children, align = "start" }: MenuProps) {
+export function Menu({ trigger, children, align = "start", onOpenChange }: MenuProps) {
 	return (
-		<DropdownMenu>
+		<DropdownMenu onOpenChange={(open) => onOpenChange?.(open)}>
 			<DropdownMenuTrigger render={trigger} />
 			<DropdownMenuContent align={align}>{children}</DropdownMenuContent>
 		</DropdownMenu>

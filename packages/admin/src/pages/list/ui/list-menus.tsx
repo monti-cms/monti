@@ -15,7 +15,7 @@ import type { Entry, Template } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { RowStatus } from "../model/rows.ts";
 
-export { type FolderMenuActions, FolderMenuItems, FolderMoreMenu } from "../../../entities/folder/ui/folder-menus.tsx";
+export type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 
 export interface EntryMenuActions {
 	onOpenEntry: (entry: Entry) => void;

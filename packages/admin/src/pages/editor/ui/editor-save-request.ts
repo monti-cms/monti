@@ -39,7 +39,7 @@ export async function executeSaveRequest({
 				collection: collectionKey,
 				locale: currentEntry.locale,
 				slug: currentDraft.slug,
-				folder_id: currentDraft.folder_id,
+				folder_id: currentEntry.folder_id,
 				fields: currentDraft.fields,
 				...(hasBody ? { body: currentDraft.body } : {}),
 			});
@@ -56,7 +56,6 @@ export async function executeSaveRequest({
 			id: currentEntry.id,
 			locale: currentEntry.locale,
 			slug: currentDraft.slug,
-			folder_id: currentDraft.folder_id,
 			fields: currentDraft.fields,
 			...(hasBody ? { body: currentDraft.body } : {}),
 			expected_updated_at: expectedAt.toISOString(),

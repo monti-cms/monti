@@ -46,6 +46,7 @@ export {
 } from "./components/ui/table.tsx";
 export { Tab, TabList, TabPanel, type TabProps, Tabs } from "./components/ui/tabs.tsx";
 export { Textarea, type TextareaProps } from "./components/ui/textarea.tsx";
+export { Tooltip, type TooltipProps, TooltipProvider } from "./components/ui/tooltip.tsx";
 export {
 	type BrandSize,
 	MontiEyes,
@@ -56,7 +57,7 @@ export {
 	type MontiLogoProps,
 } from "./primitives/brand.tsx";
 export { Chip, type ChipProps } from "./primitives/chip.tsx";
-export { FileRow, type FileRowProps } from "./primitives/file-row.tsx";
+export { FileRow, type FileRowProps, FileSlot, type FileSlotProps } from "./primitives/file-row.tsx";
 export { Icon, type IconSize } from "./primitives/icon.tsx";
 export { LocaleBadge, type LocaleBadgeProps } from "./primitives/locale-badge.tsx";
 export {

@@ -39,6 +39,8 @@ export function useMediaActions({
 	const [toast, setToast] = useState<MediaToastState | null>(null);
 	const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
 	const [folderError, setFolderError] = useState<string | null>(null);
+	// 방금 만들거나 이름을 바꾼 폴더: 폴더가 접혀 있어도 보이게 한다.
+	const [savedFolderId, setSavedFolderId] = useState<string | null>(null);
 	const [moveTarget, setMoveTarget] = useState<{ kind: "folder" | "file"; id: string; folderId: string | null } | null>(
 		null,
 	);
@@ -92,10 +94,12 @@ export function useMediaActions({
 			await runGuarded(async () => {
 				try {
 					if (folderDialog.mode === "create") {
-						await client.folders.create({ scope: "media", name, parent_id: currentFolderId });
+						const created = await client.folders.create({ scope: "media", name, parent_id: currentFolderId });
+						setSavedFolderId(created.id);
 						showToast({ message: m.list.folderCreated });
 					} else if (folderDialog.folder) {
 						await client.folders.update({ id: folderDialog.folder.id, name });
+						setSavedFolderId(folderDialog.folder.id);
 						showToast({ message: m.list.folderRenamed });
 					}
 					setFolderDialog(null);
@@ -213,6 +217,7 @@ export function useMediaActions({
 	return {
 		pending,
 		toast,
+		savedFolderId,
 		folderDialog,
 		folderError,
 		moveTarget,

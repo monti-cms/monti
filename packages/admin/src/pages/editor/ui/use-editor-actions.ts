@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import type { Collection, Entry } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
-import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
+import { entryHasPublished, NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type ConditionalFieldValue, type EditorDraft, validateForPublish } from "../model/editor-model.ts";
@@ -27,6 +27,8 @@ export interface UseEditorActionsInput {
 	savedEntry: Entry | null;
 	draft: EditorDraft | null;
 	dirty: boolean;
+	/** 본문에 올리는 중인 파일이 있는지. 발행하거나 다른 글로 가면 그 파일이 글에서 빠지므로 끝난 뒤에 하게 한다. */
+	hasPendingUploads: boolean;
 	actionPending: boolean;
 	setActionPending: (next: boolean) => void;
 	saveNow: () => Promise<Entry | null>;
@@ -48,6 +50,7 @@ export function useEditorActions({
 	savedEntry,
 	draft,
 	dirty,
+	hasPendingUploads,
 	actionPending,
 	setActionPending,
 	saveNow,
@@ -72,6 +75,12 @@ export function useEditorActions({
 	const status = savedEntry ? (savedEntry.locales[savedEntry.locale] ?? "draft") : "draft";
 	const hasPublished = status === "published" || status === "changed";
 
+	/** 올리는 중인 파일이 있으면 알리고 `true`를 돌려준다. */
+	const holdForUploads = useCallback((): boolean => {
+		if (hasPendingUploads) pushToast(m.editor.upload.wait, "danger");
+		return hasPendingUploads;
+	}, [hasPendingUploads, m, pushToast]);
+
 	const ensureSaved = useCallback(async (): Promise<Entry | null> => {
 		await waitForIdleSave();
 		if (!savedEntry) return null;
@@ -79,8 +88,9 @@ export function useEditorActions({
 		return savedEntry;
 	}, [dirty, saveNow, savedEntry, waitForIdleSave]);
 
-	const publish = useCallback(async () => {
-		if (actionPending || !collection || !draft || !savedEntry) return;
+	/** 빠진 항목을 검사하고 저장한 뒤 발행한다. `publishedAt`을 주면 발행 시각을 그때로 바꾼다. */
+	const runPublish = async (publishedAt?: string) => {
+		if (actionPending || !collection || !draft || !savedEntry || holdForUploads()) return;
 		const missing = validateForPublish(collection, draft);
 		if (missing.length > 0) {
 			setMissingKeys(missing);
@@ -93,7 +103,11 @@ export function useEditorActions({
 		try {
 			const ready = await ensureSaved();
 			if (!ready) return;
-			const published = await client.entries.publish({ id: ready.id, locale: ready.locale });
+			const published = await client.entries.publish({
+				id: ready.id,
+				locale: ready.locale,
+				...(publishedAt === undefined ? {} : { published_at: publishedAt }),
+			});
 			applySavedEntry(published, false);
 			pushToast(m.editor.published);
 		} catch (error) {
@@ -101,20 +115,9 @@ export function useEditorActions({
 		} finally {
 			setActionPending(false);
 		}
-	}, [
-		actionPending,
-		applySavedEntry,
-		client,
-		collection,
-		draft,
-		ensureSaved,
-		m,
-		onOpenSettings,
-		pushToast,
-		savedEntry,
-		setActionPending,
-		setMissingKeys,
-	]);
+	};
+	const publish = () => runPublish();
+	const republishNow = () => runPublish(new Date().toISOString());
 
 	const unpublish = useCallback(async () => {
 		if (actionPending || !savedEntry || savedEntry.id === NEW_ENTRY) return;
@@ -183,7 +186,7 @@ export function useEditorActions({
 	]);
 
 	const duplicate = useCallback(async () => {
-		if (actionPending || !savedEntry) return;
+		if (actionPending || !savedEntry || holdForUploads()) return;
 		setActionPending(true);
 		try {
 			const ready = await ensureSaved();
@@ -197,7 +200,18 @@ export function useEditorActions({
 		} finally {
 			setActionPending(false);
 		}
-	}, [actionPending, client, ensureSaved, m, onOpenEntry, pushToast, queryClient, savedEntry, setActionPending]);
+	}, [
+		actionPending,
+		client,
+		ensureSaved,
+		holdForUploads,
+		m,
+		onOpenEntry,
+		pushToast,
+		queryClient,
+		savedEntry,
+		setActionPending,
+	]);
 
 	const executeTrash = useCallback(async () => {
 		if (actionPending || !savedEntry || savedEntry.id === NEW_ENTRY) return;
@@ -217,9 +231,9 @@ export function useEditorActions({
 
 	const requestTrash = useCallback(() => {
 		if (actionPending || !savedEntry || savedEntry.id === NEW_ENTRY) return;
-		if (hasPublished) setTrashConfirmOpen(true);
+		if (entryHasPublished(savedEntry)) setTrashConfirmOpen(true);
 		else void executeTrash();
-	}, [actionPending, executeTrash, hasPublished, savedEntry]);
+	}, [actionPending, executeTrash, savedEntry]);
 
 	const preview = useCallback(async () => {
 		if (!onPreview || actionPending || !savedEntry) return;
@@ -242,7 +256,9 @@ export function useEditorActions({
 		setRevertConfirmOpen,
 		trashConfirmOpen,
 		setTrashConfirmOpen,
+		holdForUploads,
 		publish,
+		republishNow,
 		unpublish,
 		confirmRevert,
 		duplicate,

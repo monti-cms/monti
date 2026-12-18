@@ -61,6 +61,11 @@ export function nonEmptyString(value: unknown): string | undefined {
 	return typeof value === "string" && value !== "" ? value : undefined;
 }
 
+/** 유한한 숫자인지 판별한다. */
+export function isFiniteNumber(value: unknown): value is number {
+	return typeof value === "number" && Number.isFinite(value);
+}
+
 /** `min` 이상의 정수이면 그대로 돌려주고 아니면 `undefined`다. */
 export function integerAtLeast(value: unknown, min: number): number | undefined {
 	return Number.isInteger(value) && (value as number) >= min ? (value as number) : undefined;

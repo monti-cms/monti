@@ -42,7 +42,7 @@ function Demo() {
 }
 
 const meta = {
-	title: "Patterns/ModelMenu",
+	title: "AI/ModelMenu",
 	tags: ["autodocs"],
 	component: ModelMenu,
 	render: () => <Demo />,

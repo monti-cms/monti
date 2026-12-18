@@ -1,8 +1,8 @@
 import { type LucideIcon, PanelLeft } from "lucide-react";
 import { createContext, type ReactNode, useContext } from "react";
+import { Tooltip } from "../components/ui/tooltip.tsx";
 import { Button, Icon } from "../foundation.ts";
 import { focusRing } from "../lib/utils.ts";
-import { Tooltip } from "./tooltip.tsx";
 
 // shadcn/ui(base-nova) sidebar의 짜임. 펼치면 로고 · 사이트 이름 · 접기 버튼이 머리에 서고, 접으면 아이콘만 남은 64px 줄이 된다.
 // 고른 항목은 selected 회색 채움. 틀 위라 그림자 · 테두리가 없다.
@@ -21,7 +21,7 @@ export interface SidebarProps {
 	toggleLabel?: string;
 	/** SidebarGroup들. */
 	children: ReactNode;
-	/** 맨 아래 칸(휴지통 · 설정을 담은 SidebarGroup). 마지막 항목은 오른쪽 상태 줄과 같은 높이에 선다. */
+	/** 맨 아래 칸(휴지통 · 설정을 담은 SidebarGroup). */
 	footer?: ReactNode;
 }
 
@@ -48,9 +48,9 @@ export function Sidebar({
 				data-slot="sidebar"
 				data-collapsed={collapsed || undefined}
 				data-monti-surface="frame"
-				className="flex h-full w-60 flex-none flex-col gap-4 bg-frame px-3 pt-4 pb-1 font-sans text-ink data-collapsed:w-16"
+				className="flex h-full w-60 flex-none flex-col gap-4 bg-frame px-3 pt-4 pb-3 font-sans text-ink data-collapsed:w-16"
 			>
-				{/* 상태 줄(40px) 가운데에 바닥 마지막 항목(32px)이 맞도록 아래 여백은 4px이다. */}
+				{/* 바닥 마지막 항목이 창 끝에 붙지 않게 아래 여백을 좌우와 같은 12px로 둔다. */}
 				<div
 					data-slot="sidebar-header"
 					className={`flex h-8 flex-none items-center gap-2.5 ${collapsed ? "" : "ps-2"}`}

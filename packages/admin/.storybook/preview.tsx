@@ -1,11 +1,17 @@
 import { TooltipProvider } from "@monti-cms/ui";
 import { withThemeByDataAttribute } from "@storybook/addon-themes";
 import type { Preview } from "@storybook/react-vite";
+import { lazy, Suspense } from "react";
 import { I18nProvider, type Language } from "../src/shared/i18n/i18n.tsx";
 import "../src/styles.css";
 import { assertLayoutClean, type LayoutLintOptions } from "./layout-lint.ts";
 
 const isTestRun = import.meta.env.MODE === "test";
+// 개발용 Storybook 캔버스에서만 브라우저 핀 피드백 툴바(Agentation)를 띄운다(테스트·빌드 제외).
+const DevFeedback =
+	import.meta.env.DEV && !isTestRun
+		? lazy(() => import("agentation").then((mod) => ({ default: mod.Agentation })))
+		: null;
 let capturedErrors: string[] = [];
 let restoreConsoleError: (() => void) | null = null;
 
@@ -54,6 +60,14 @@ const preview: Preview = {
 				<TooltipProvider>
 					<Story />
 				</TooltipProvider>
+				{DevFeedback !== null && context.viewMode === "story" ? (
+					<Suspense fallback={null}>
+						<DevFeedback
+							endpoint="http://localhost:4747"
+							appName={`Monti Admin Storybook · ${context.title} / ${context.name}`}
+						/>
+					</Suspense>
+				) : null}
 			</I18nProvider>
 		),
 		withThemeByDataAttribute({

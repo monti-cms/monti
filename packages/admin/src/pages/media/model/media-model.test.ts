@@ -3,12 +3,10 @@ import {
 	buildMediaListInput,
 	clampMediaPage,
 	formatBytes,
-	joinFilename,
 	mediaKindLabel,
 	mediaMetaText,
-	parseMediaViewPrefs,
-	splitFilename,
-} from "./media-model.ts";
+} from "../../../entities/media/model/media-file.ts";
+import { joinFilename, parseMediaViewPrefs, splitFilename } from "./media-model.ts";
 
 describe("pages/media 순수 계산 규칙", () => {
 	it("ADM-MED-29 파일 크기를 B·KB·MB·GB 문자열로 읽기 쉽게 바꾼다", () => {

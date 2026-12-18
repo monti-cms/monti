@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { FileCode } from "lucide-react";
+import { expect } from "storybook/test";
+import { Input } from "../foundation.ts";
 import {
 	CodeBlock,
 	CodeBlockActions,
@@ -17,7 +19,7 @@ export default defineConfig({
 });`;
 
 const meta = {
-	title: "Patterns/CodeBlock",
+	title: "Components/Display/CodeBlock",
 	tags: ["autodocs"],
 	component: CodeBlock,
 	subcomponents: {
@@ -56,6 +58,33 @@ export const WithHeader: Story = {
 			<CodeBlockContent lineNumbers>{SOURCE}</CodeBlockContent>
 		</CodeBlock>
 	),
+};
+
+export const WithField: Story = {
+	name: "머리 줄의 칸",
+	render: () => (
+		<CodeBlock>
+			<CodeBlockHeader>
+				<div className="w-36">
+					<Input variant="inline" aria-label="언어" placeholder="언어" defaultValue="ts" />
+				</div>
+				<CodeBlockActions>
+					<CodeBlockCopyButton value={SOURCE} />
+				</CodeBlockActions>
+			</CodeBlockHeader>
+			<CodeBlockContent>{SOURCE}</CodeBlockContent>
+		</CodeBlock>
+	),
+	play: async ({ canvas }) => {
+		const field = canvas.getByRole("textbox", { name: "언어" });
+		const header = (field.closest('[data-slot="code-block-header"]') as HTMLElement).getBoundingClientRect();
+		const icon = canvas.getByRole("button", { name: "복사" }).querySelector("svg") as SVGElement;
+		// 안쪽은 36px이고 아래 선이 1px이다.
+		await expect(header.height).toBe(37);
+		// 왼쪽 글자와 오른쪽 아이콘이 양 끝에서 12px씩 떨어진다.
+		await expect(field.getBoundingClientRect().left - header.left).toBe(12);
+		await expect(header.right - icon.getBoundingClientRect().right).toBe(12);
+	},
 };
 
 export const Diff: Story = {

@@ -1,7 +1,8 @@
 import { Select as SelectPrimitive } from "@base-ui/react/select";
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { useSheetOverlay } from "../../lib/sheet-overlay.tsx";
+import { useOverlayHost } from "../../lib/overlay-host.tsx";
+import { MENU_SCROLL, POPUP_POSITIONER } from "../../lib/popup.ts";
 import { cn, fieldFocus, fieldInvalid } from "../../lib/utils.ts";
 import type { FieldSize } from "./input.tsx";
 
@@ -41,15 +42,16 @@ function SelectTrigger({
 }
 
 function SelectContent({ children }: { children: ReactNode }) {
-	const sheet = useSheetOverlay();
+	const host = useOverlayHost();
 	return (
-		<SelectPrimitive.Portal container={sheet?.container}>
-			<SelectPrimitive.Positioner sideOffset={6} alignItemWithTrigger={false} className="isolate z-50">
+		<SelectPrimitive.Portal container={host.container}>
+			<SelectPrimitive.Positioner {...POPUP_POSITIONER} sideOffset={6} alignItemWithTrigger={false} className="isolate">
 				<SelectPrimitive.Popup
 					data-slot="select-content"
 					data-monti-surface="popover"
 					className={cn(
-						"relative isolate z-50 max-h-(--available-height) w-(--anchor-width) min-w-45 origin-(--transform-origin) overflow-y-auto overflow-x-hidden rounded-around-1.5 bg-popover p-1.5 font-sans text-ink text-type-menu shadow-float outline-none",
+						"relative isolate w-(--anchor-width) min-w-45 origin-(--transform-origin) rounded-around-1.5 bg-popover p-1.5 font-sans text-ink text-type-menu shadow-float outline-none",
+						MENU_SCROLL,
 						popupAnimation,
 					)}
 				>
@@ -114,11 +116,11 @@ export interface SelectProps {
 
 /** 목록에서 하나를 고른다. 접힌 쪽 끝에 Lucide 쐐기 아이콘이 선다. */
 export function Select({ options, placeholder, size = "md", invalid, diff, onValueChange, ...rest }: SelectProps) {
-	const sheet = useSheetOverlay();
+	const host = useOverlayHost();
 	return (
 		<SelectPrimitive.Root
-			open={sheet?.open}
-			modal={sheet ? false : undefined}
+			open={host.open}
+			modal={host.open ? false : undefined}
 			items={options as SelectOption[]}
 			onValueChange={(next) => {
 				if (typeof next === "string") onValueChange?.(next);

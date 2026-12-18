@@ -1,6 +1,7 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
-import { useSheetOverlay } from "../../lib/sheet-overlay.tsx";
+import { useOverlayHost } from "../../lib/overlay-host.tsx";
+import { POPUP_POSITIONER } from "../../lib/popup.ts";
 import { cn, focusRing } from "../../lib/utils.ts";
 
 // shadcn/ui(base-nova) popover(PopoverTrigger · PopoverContent · PopoverTitle)를 한 부품으로 묶었다.
@@ -35,28 +36,40 @@ export interface PopoverProps {
 	title?: ReactNode;
 	children: ReactNode;
 	align?: "start" | "center" | "end";
+	/** `"md"`는 칸과 스위치를 담는 설정 판(너비 288px, 넉넉한 여백). 기본 `"sm"`은 내용만큼 넓어진다. */
+	size?: "sm" | "md";
 	open?: boolean;
 	defaultOpen?: boolean;
 	onOpenChange?: (open: boolean) => void;
 }
 
+const POPUP = { sm: "min-w-60 gap-2 rounded-around-3 p-3", md: "w-72 gap-3 rounded-around-4 p-4" };
+
 /** 입력칸 한두 개로 끝나는 짧은 인라인 편집(링크 넣기 등). 떠 있는 판(popover)이다. Escape나 바깥 클릭으로 닫힌다. */
-export function Popover({ trigger, title, children, align = "start", onOpenChange, ...props }: PopoverProps) {
-	const sheet = useSheetOverlay();
+export function Popover({
+	trigger,
+	title,
+	children,
+	align = "start",
+	size = "sm",
+	onOpenChange,
+	...props
+}: PopoverProps) {
+	const host = useOverlayHost();
 	return (
 		<PopoverPrimitive.Root
 			data-slot="popover"
 			{...props}
-			{...(sheet ? { open: true, modal: false } : null)}
+			{...(host.open ? { open: true, modal: false } : null)}
 			onOpenChange={(open) => onOpenChange?.(open)}
 		>
 			<PopoverPrimitive.Trigger data-slot="popover-trigger" render={trigger} />
-			<PopoverPrimitive.Portal container={sheet?.container}>
-				<PopoverPrimitive.Positioner align={align} sideOffset={6} className="isolate z-50">
+			<PopoverPrimitive.Portal container={host.container}>
+				<PopoverPrimitive.Positioner {...POPUP_POSITIONER} align={align} sideOffset={6} className="isolate">
 					<PopoverPrimitive.Popup
 						data-slot="popover-content"
 						data-monti-surface="popover"
-						className="data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 z-50 flex max-h-[min(24rem,var(--available-height))] min-w-60 origin-(--transform-origin) flex-col gap-2 overflow-y-auto rounded-around-3 bg-popover p-3 font-sans text-ink text-type-body shadow-float outline-hidden duration-100 ease-out data-closed:animate-out data-open:animate-in motion-reduce:animate-none"
+						className={`${POPUP[size]} data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 flex max-h-[min(24rem,var(--available-height))] origin-(--transform-origin) flex-col overflow-y-auto bg-popover font-sans text-ink text-type-body shadow-float outline-hidden duration-100 ease-out data-closed:animate-out data-open:animate-in motion-reduce:animate-none`}
 					>
 						{title ? (
 							<PopoverPrimitive.Title data-slot="popover-title" className="font-semibold text-type-body">

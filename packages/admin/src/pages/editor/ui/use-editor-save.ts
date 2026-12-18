@@ -21,12 +21,14 @@ export interface UseEditorSaveInput {
 	entryKey: string;
 	readOnly: boolean;
 	pauseAutosave?: boolean;
+	/** 본문에 올리는 중인 파일이 있으면 저장할 것이 없어도 창을 닫기 전에 묻는다. */
+	hasPendingUploads: boolean;
 	autosaveDelayMs: number;
 	onCreated: (id: string, locale: string) => void;
 	onOpenSettings: () => void;
 }
 
-/** 초안 상태, 직렬화된 저장 큐(자동 저장 + 단축키), `CONFLICT` 구분 및 해결을 관리한다. */
+/** 초안 상태, 직렬화된 저장 큐(자동 저장 + `저장` 버튼), `CONFLICT` 구분 및 해결을 관리한다. */
 export function useEditorSave({
 	collectionKey,
 	collection,
@@ -35,6 +37,7 @@ export function useEditorSave({
 	entryKey,
 	readOnly,
 	pauseAutosave = false,
+	hasPendingUploads,
 	autosaveDelayMs,
 	onCreated,
 	onOpenSettings,
@@ -237,24 +240,12 @@ export function useEditorSave({
 		};
 	}, [editTick, dirty, readOnly, pauseAutosave, conflict, autosaveDelayMs, saveNow]);
 
-	// Cmd/Ctrl+S 즉시 저장 (한글 입력 상태에서도 event.code로 감지)
 	useEffect(() => {
-		const onKeyDown = (event: KeyboardEvent) => {
-			if ((event.metaKey || event.ctrlKey) && (event.code === "KeyS" || event.key.toLowerCase() === "s")) {
-				event.preventDefault();
-				if (!readOnly && conflict === null) void saveNow();
-			}
-		};
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [readOnly, conflict, saveNow]);
-
-	useEffect(() => {
-		if (!dirty) return;
+		if (!dirty && !hasPendingUploads) return;
 		const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
 		window.addEventListener("beforeunload", onBeforeUnload);
 		return () => window.removeEventListener("beforeunload", onBeforeUnload);
-	}, [dirty]);
+	}, [dirty, hasPendingUploads]);
 
 	const updateDraft = useCallback((updater: (prev: EditorDraft) => EditorDraft) => {
 		setDraft((prev) => {

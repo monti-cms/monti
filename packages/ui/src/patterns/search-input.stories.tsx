@@ -19,7 +19,7 @@ function StatefulSearchInput({ value: initial, onValueChange, ...props }: Search
 }
 
 const meta = {
-	title: "Patterns/SearchInput",
+	title: "Components/Forms/SearchInput",
 	component: SearchInput,
 	render: (args) => <StatefulSearchInput {...args} />,
 	decorators: [

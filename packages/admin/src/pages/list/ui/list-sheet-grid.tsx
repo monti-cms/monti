@@ -1,6 +1,8 @@
 import { ContextMenu, Icon, LocaleBadge } from "@monti-cms/ui";
 import { FileText } from "lucide-react";
-import type { Entry, Folder } from "../../../data/types.ts";
+import type { ReactNode } from "react";
+import type { Entry } from "../../../data/types.ts";
+import type { FolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { withOccurrenceKeys } from "../../../shared/lib/occurrence-keys.ts";
 import { TileCard, TileGrid } from "../../../shared/ui/tile-grid.tsx";
@@ -19,9 +21,7 @@ import { ListSheetFolderShelf } from "./list-sheet-folders.tsx";
 
 export interface ListSheetGridProps {
 	collection: string;
-	inSubfolder?: boolean;
-	parentFolderId?: string | null;
-	folders: readonly Folder[];
+	folderListing: FolderListing;
 	entries: readonly Entry[];
 	columns: readonly ColumnDef[];
 	selectedLocale: string;
@@ -33,6 +33,8 @@ export interface ListSheetGridProps {
 	onToggleSelect: (id: string, checked: boolean) => void;
 	onSelectFolder: (folderId: string | null) => void;
 	transitioning?: boolean;
+	/** 필터 결과가 없거나 하위 폴더가 비었을 때 폴더 선반 아래에 표시할 빈 상태 안내. */
+	emptyState?: ReactNode;
 }
 
 function SheetStatusDot({ status }: { status: "draft" | "changed" | "published" | "untranslated" }) {
@@ -72,7 +74,7 @@ function EntrySheetTile({
 	onToggleSelect: (id: string, checked: boolean) => void;
 }) {
 	const m = useMessages();
-	const { rawTitle, displayTitle, status, isFallback, sourceLocale, listeners, setNodeRef, isDragging, suppressClick } =
+	const { rawTitle, displayTitle, status, isFallback, sourceLocale, listeners, setNodeRef, isDragging } =
 		useEntryItemDrag({ entry, selectedLocale, selected, selectedIds, untitled: m.list.untitled });
 	const coverId = extractCoverMediaId(entry, columns);
 	const coverUrl = coverId ? mediaLookup.get(coverId) : undefined;
@@ -89,16 +91,12 @@ function EntrySheetTile({
 				coverUrl ? (
 					<img src={coverUrl} alt="" draggable={false} className="h-full w-full object-cover" />
 				) : previewLines.length > 0 ? (
-					<div className="flex h-full w-full flex-col gap-1.5 overflow-hidden p-3.5 text-start">
+					<div className="fade-bottom-8 flex h-full w-full flex-col gap-1.5 overflow-hidden p-3.5 text-start">
 						{withOccurrenceKeys(previewLines).map(({ key, line }) => (
 							<p key={key} className="m-0 line-clamp-2 break-keep text-ink-soft text-type-caption leading-relaxed">
 								{line}
 							</p>
 						))}
-						<span
-							aria-hidden="true"
-							className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-block to-transparent"
-						/>
 					</div>
 				) : (
 					<span className="text-ink-soft">
@@ -110,9 +108,7 @@ function EntrySheetTile({
 			titleTone={rawTitle.length === 0 || isFallback ? "soft" : "ink"}
 			titleBadge={isFallback ? <LocaleBadge code={sourceLocale} /> : undefined}
 			href={`#/c/${encodeURIComponent(collection)}/${encodeURIComponent(entry.id)}`}
-			onOpen={() => {
-				if (!suppressClick()) actions.onOpenEntry(entry);
-			}}
+			onOpen={() => actions.onOpenEntry(entry)}
 			meta={
 				<span className="flex items-center gap-1.5 text-ink-soft text-type-caption">
 					<SheetStatusDot status={status} />
@@ -132,9 +128,7 @@ function EntrySheetTile({
 /** 글 시트(그리드) 보기: 공용 폴더 선반 + 공용 `TileGrid`/`TileCard` 문서 격자. */
 export function ListSheetGrid({
 	collection,
-	inSubfolder = false,
-	parentFolderId = null,
-	folders,
+	folderListing,
 	entries,
 	columns,
 	selectedLocale,
@@ -146,6 +140,7 @@ export function ListSheetGrid({
 	onToggleSelect,
 	onSelectFolder,
 	transitioning = false,
+	emptyState,
 }: ListSheetGridProps) {
 	const anySelected = selectedIds.size > 0;
 
@@ -164,30 +159,32 @@ export function ListSheetGrid({
 				>
 					<ListSheetFolderShelf
 						collection={collection}
-						inSubfolder={inSubfolder}
-						parentFolderId={parentFolderId}
-						folders={folders}
+						listing={folderListing}
 						folderActions={folderActions}
 						onSelectFolder={onSelectFolder}
 					/>
 
-					<TileGrid>
-						{entries.map((entry) => (
-							<EntrySheetTile
-								key={entry.id}
-								collection={collection}
-								entry={entry}
-								columns={columns}
-								selectedLocale={selectedLocale}
-								selected={selectedIds.has(entry.id)}
-								anySelected={anySelected}
-								selectedIds={selectedIds}
-								mediaLookup={mediaLookup}
-								actions={entryActions}
-								onToggleSelect={onToggleSelect}
-							/>
-						))}
-					</TileGrid>
+					{emptyState ? (
+						<div className="flex flex-1 items-center justify-center py-16">{emptyState}</div>
+					) : (
+						<TileGrid>
+							{entries.map((entry) => (
+								<EntrySheetTile
+									key={entry.id}
+									collection={collection}
+									entry={entry}
+									columns={columns}
+									selectedLocale={selectedLocale}
+									selected={selectedIds.has(entry.id)}
+									anySelected={anySelected}
+									selectedIds={selectedIds}
+									mediaLookup={mediaLookup}
+									actions={entryActions}
+									onToggleSelect={onToggleSelect}
+								/>
+							))}
+						</TileGrid>
+					)}
 				</div>
 			}
 		>

@@ -2,8 +2,9 @@ import { Button, Field, FloatingPanel, Icon, Input, Menu, MenuItem, MenuSeparato
 import { File as FileIcon, Film, MoreHorizontal, Music, RefreshCw, Trash2 } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { MediaDetail } from "../../../data/types.ts";
+import { formatBytes, mediaKindLabel } from "../../../entities/media/model/media-file.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { formatBytes, joinFilename, mediaKindLabel, splitFilename } from "../model/media-model.ts";
+import { joinFilename, splitFilename } from "../model/media-model.ts";
 import { MediaDetailUsesSection, type OpenEntryTarget } from "./media-detail-uses.tsx";
 
 export type { OpenEntryTarget };

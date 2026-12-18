@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Collection, Doc } from "../../../data/types.ts";
-import { docToTiptap, type TiptapDoc, tiptapToDoc } from "./doc-adapter.ts";
+import { docToTiptap, tiptapToDoc } from "./doc-adapter.ts";
 import {
 	changeConditionalOption,
 	diffConflict,
@@ -9,6 +9,8 @@ import {
 	isSafeHref,
 	validateForPublish,
 } from "./editor-model.ts";
+import { slugFromTitle } from "./slug.ts";
+import type { TiptapDoc } from "./tiptap-json.ts";
 
 describe("pages/editor 순수 모델", () => {
 	it("ADM-EDT-31 Monti Doc과 TipTap JSON을 왕복 변환해도 지원 블록, 마크, 기존 블록 id가 유지된다", () => {
@@ -41,6 +43,7 @@ describe("pages/editor 순수 모델", () => {
 				{
 					id: "ol-1",
 					type: "orderedList",
+					attrs: { start: 3 },
 					children: [
 						{
 							id: "oli-1",
@@ -188,7 +191,6 @@ describe("pages/editor 순수 모델", () => {
 		};
 		const missingSlug = validateForPublish(collection, {
 			slug: "   ",
-			folder_id: null,
 			fields: {
 				title: "글",
 				count: 0,
@@ -201,7 +203,6 @@ describe("pages/editor 순수 모델", () => {
 
 		const missingFields = validateForPublish(collection, {
 			slug: "ok",
-			folder_id: null,
 			fields: { title: "", source: { option: "external", fields: { url: "" } } },
 		});
 		// ADM-EDT-33.2
@@ -209,7 +210,6 @@ describe("pages/editor 순수 모델", () => {
 
 		const complete = validateForPublish(collection, {
 			slug: "ok",
-			folder_id: null,
 			fields: {
 				title: "글",
 				count: 0,
@@ -232,13 +232,11 @@ describe("pages/editor 순수 모델", () => {
 		};
 		const mine: EditorDraft = {
 			slug: "same-slug",
-			folder_id: null,
 			fields: { title: "내 제목", summary: "같은 요약" },
 			body: { blocks: [{ id: "b1", type: "paragraph", content: [{ type: "text", text: "내 본문" }] }] },
 		};
 		const latest: EditorDraft = {
 			slug: "same-slug",
-			folder_id: null,
 			fields: { title: "최신 제목", summary: "같은 요약" },
 			body: { blocks: [{ id: "b1", type: "paragraph", content: [{ type: "text", text: "최신 본문" }] }] },
 		};
@@ -259,7 +257,6 @@ describe("pages/editor 순수 모델", () => {
 	it("ADM-EDT-35 미저장 변경 판정이 기준 스냅샷과 현재 편집 상태의 차이를 정확히 판별한다", () => {
 		const base: EditorDraft = {
 			slug: "hello",
-			folder_id: "f-1",
 			fields: { title: "안녕", summary: "요약" },
 			body: { blocks: [{ id: "b1", type: "paragraph", content: [{ type: "text", text: "본문" }] }] },
 		};
@@ -270,7 +267,6 @@ describe("pages/editor 순수 모델", () => {
 		expect([isDraftDirty(base, structuredClone(base)), isDraftDirty(base, reverted)]).toEqual([false, false]);
 
 		const changedSlug = { ...structuredClone(base), slug: "hello-2" };
-		const changedFolder = { ...structuredClone(base), folder_id: null };
 		const changedField = { ...structuredClone(base), fields: { ...base.fields, title: "변경" } };
 		const changedBody: EditorDraft = {
 			...structuredClone(base),
@@ -279,10 +275,9 @@ describe("pages/editor 순수 모델", () => {
 		// ADM-EDT-35.2
 		expect([
 			isDraftDirty(base, changedSlug),
-			isDraftDirty(base, changedFolder),
 			isDraftDirty(base, changedField),
 			isDraftDirty(base, changedBody),
-		]).toEqual([true, true, true, true]);
+		]).toEqual([true, true, true]);
 	});
 
 	it("ADM-EDT-36 링크 주소 검증이 안전한 스킴만 허용하고 위험한 주소와 제어 문자를 거절한다", () => {
@@ -343,5 +338,15 @@ describe("pages/editor 순수 모델", () => {
 		expect(
 			duplicated.blocks[0]?.id === "dup-1" && duplicated.blocks[1]?.id !== "dup-1" && Boolean(duplicated.blocks[1]?.id),
 		).toBe(true);
+	});
+
+	it("ADM-EDT-41 제목을 주소로 바꾸는 함수가 한글 로마자 변환과 영문·숫자·하이픈 정규화를 수행한다", () => {
+		// ADM-EDT-41.1
+		expect(["제주 여행", "Hello, Monti CMS 2026!"].map(slugFromTitle)).toEqual([
+			"jeju-yeohaeng",
+			"hello-monti-cms-2026",
+		]);
+		// ADM-EDT-41.2
+		expect(slugFromTitle("   ---   ")).toBeNull();
 	});
 });

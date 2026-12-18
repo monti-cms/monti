@@ -27,7 +27,8 @@ export function HeaderSearchForm({ value, placeholder, ariaLabel, clearLabel, on
 			event.preventDefault();
 			return;
 		}
-		if (event.key !== "Escape") return;
+		// 지울 것이 없으면 Escape를 감싼 화면(대화상자 · 상세 패널)에 넘긴다.
+		if (event.key !== "Escape" || (draft === "" && value === "")) return;
 		event.stopPropagation();
 		setDraft("");
 		if (value.length > 0) onSubmit("");

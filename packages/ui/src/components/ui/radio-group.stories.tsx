@@ -3,7 +3,7 @@ import { expect } from "storybook/test";
 import { Radio, RadioGroup } from "./radio-group.tsx";
 
 const meta = {
-	title: "Components/RadioGroup",
+	title: "Components/Forms/RadioGroup",
 	component: RadioGroup,
 	args: {
 		defaultValue: "translated",
@@ -39,5 +39,26 @@ export const Invalid: Story = {
 				<Radio value="always" label="항상" aria-invalid />
 			</>
 		),
+	},
+};
+
+export const Badge: Story = {
+	name: "둥근 표시 · 카드 위",
+	args: {
+		defaultValue: "cover-2",
+		"aria-label": "표지 이미지",
+		children: (
+			<div className="flex items-center gap-4 rounded-block bg-fill p-4">
+				<Radio variant="badge" value="cover-1" aria-label="표지 1.jpg" />
+				<Radio variant="badge" value="cover-2" aria-label="표지 2.jpg" />
+			</div>
+		),
+	},
+	play: async ({ canvas, userEvent }) => {
+		const badge = canvas.getByRole("radio", { name: "표지 1.jpg" });
+		await expect(badge.offsetWidth).toBe(24);
+		await userEvent.click(badge);
+		await expect(badge).toBeChecked();
+		await expect(canvas.getByRole("radio", { name: "표지 2.jpg" })).not.toBeChecked();
 	},
 };

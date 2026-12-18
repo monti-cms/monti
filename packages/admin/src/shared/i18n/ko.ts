@@ -39,6 +39,9 @@ export interface Messages {
 		noTemplates: string;
 		newFolder: string;
 		parentFolder: string;
+		/** 접힌 폴더를 모두 펼치는 토글(`폴더 12개 모두 보기`). 수는 모든 하위 폴더다. */
+		showAllFolders: (count: number) => string;
+		collapseFolders: string;
 		duplicate: string;
 		duplicated: string;
 		undo: string;
@@ -143,6 +146,7 @@ export interface Messages {
 		leaveTitle: string;
 		leaveNote: string;
 		leaveConfirm: string;
+		republishNow: string;
 		revertPublished: string;
 		revertPublishedTitle: string;
 		revertPublishedNote: string;
@@ -155,7 +159,21 @@ export interface Messages {
 		notFoundDescription: string;
 		loadErrorTitle: string;
 		bodyPlaceholder: string;
-		codeLanguage: string;
+		code: { language: string; copy: string; copied: string };
+		/** 본문 블록 왼쪽의 손잡이와 그 메뉴. */
+		handle: {
+			add: string;
+			grip: string;
+			turnInto: string;
+			align: string;
+			aligns: { left: string; center: string; right: string };
+			up: string;
+			down: string;
+			duplicate: string;
+			remove: string;
+		};
+		/** 커서가 링크에 있을 때 뜨는 카드. */
+		linkCard: { label: string; open: string; copy: string; copied: string; edit: string; unlink: string };
 		publishChanged: string;
 		publishMenu: string;
 		viewPublished: string;
@@ -177,6 +195,67 @@ export interface Messages {
 		title: string;
 		titlePlaceholder: string;
 		body: string;
+		undo: string;
+		redo: string;
+		/** 본문 이미지 블록의 막대와 설정. */
+		image: {
+			label: string;
+			alignLeft: string;
+			alignCenter: string;
+			alignRight: string;
+			replace: string;
+			settings: string;
+			alt: string;
+			decorative: string;
+			remove: string;
+			caption: string;
+			captionPlaceholder: string;
+			resizeLeft: string;
+			resizeRight: string;
+			missing: string;
+		};
+		/** 본문 파일 블록의 막대와 설정. */
+		file: { label: string; replace: string; settings: string; name: string; remove: string; missing: string };
+		/** 본문에 바로 올리는 파일. */
+		upload: {
+			progress: string;
+			progressMeta: (percent: number) => string;
+			failed: string;
+			/** 올리는 중인 파일을 그만둔다. */
+			cancel: string;
+			/** 올리지 못한 파일을 본문에서 뺀다. */
+			dismiss: string;
+			/** 올리는 동안에는 발행 · 복제 · 발행본 보기를 할 수 없다. */
+			wait: string;
+			/** 저장하지 않은 글 없이 올리는 중인 파일만 있을 때 나가기 확인의 설명. */
+			leaveNote: string;
+		};
+		/** 본문 표의 손잡이와 메뉴. */
+		table: {
+			columnMenu: (column: number) => string;
+			rowMenu: (row: number) => string;
+			columnLeft: string;
+			columnRight: string;
+			removeColumn: string;
+			rowAbove: string;
+			rowBelow: string;
+			removeRow: string;
+			addColumn: string;
+			addRow: string;
+			columnWidth: (column: number) => string;
+			blockMenu: string;
+			headerRow: string;
+		};
+		/** 할 일 항목의 체크박스 이름. */
+		checkItem: (text: string) => string;
+		footnote: {
+			label: string;
+			unused: string;
+			remove: (number: number) => string;
+			removeUnused: string;
+			toBody: (number: number) => string;
+			toNote: (number: number) => string;
+		};
 		translate: {
 			title: string;
 			description: string;
@@ -236,10 +315,14 @@ export interface Messages {
 			underline: string;
 			strike: string;
 			code: string;
+			sup: string;
+			sub: string;
+			footnote: string;
 			link: string;
 			linkPlaceholder: string;
 			linkApply: string;
 			linkRemove: string;
+			clear: string;
 			ai: string;
 			aiPrompt: (text: string) => string;
 		};
@@ -247,6 +330,7 @@ export interface Messages {
 		slash: {
 			label: string;
 			empty: string;
+			groups: { basic: string; media: string; advanced: string };
 			items: {
 				paragraph: string;
 				h1: string;
@@ -258,6 +342,10 @@ export interface Messages {
 				codeBlock: string;
 				divider: string;
 				image: string;
+				file: string;
+				checklist: string;
+				table: string;
+				footnote: string;
 			};
 		};
 		/** 바닥 상태바와 일괄 제안 막대. */
@@ -281,13 +369,14 @@ export interface Messages {
 			duplicated: string;
 			toTrash: string;
 			trashTitle: string;
-			trashNote: string;
 		};
 		/** 위 줄 제목 곁의 판 고르기(`초안 ∨`). */
 		version: { draft: string; editing: string; published: string; publishedAt: (date: string) => string };
 		panel: {
 			slug: string;
 			slugPlaceholder: string;
+			/** 제목으로 주소를 만드는 버튼. */
+			slugFromTitle: string;
 			change: string;
 			remove: string;
 			none: string;
@@ -300,6 +389,7 @@ export interface Messages {
 			openOptions: (label: string) => string;
 			createOption: (name: string) => string;
 			noMedia: string;
+			pickMedia: string;
 		};
 	};
 	media: {
@@ -368,6 +458,9 @@ export interface Messages {
 		moved: string;
 		empty: { title: string; description: string };
 		noMatch: { title: string; description: string; clear: string };
+		missing: string;
+		/** 미디어를 고르는 창. */
+		picker: { title: string; imageTitle: string; choose: string; imageOnly: string; close: string };
 	};
 	settings: {
 		tabs: { site: string; languages: string; collections: string; admin: string };
@@ -531,6 +624,8 @@ export const ko: Messages = {
 		noTemplates: "템플릿이 없어요",
 		newFolder: "새 폴더",
 		parentFolder: "상위 폴더로",
+		showAllFolders: (count) => `폴더 ${count}개 모두 보기`,
+		collapseFolders: "접기",
 		duplicate: "복제",
 		duplicated: "글을 복제했어요",
 		undo: "되돌리기",
@@ -628,6 +723,7 @@ export const ko: Messages = {
 		leaveTitle: "저장하지 않고 나갈까요?",
 		leaveNote: "방금 고친 내용이 사라져요.",
 		leaveConfirm: "나가기",
+		republishNow: "현재 시각으로 다시 발행",
 		revertPublished: "발행본으로 되돌리기",
 		revertPublishedTitle: "초안을 발행본으로 되돌릴까요?",
 		revertPublishedNote: "발행 후 고친 초안 내용이 발행본으로 바뀌어요.",
@@ -640,7 +736,26 @@ export const ko: Messages = {
 		notFoundDescription: "휴지통으로 옮겼거나 지운 글이에요.",
 		loadErrorTitle: "글을 불러오지 못했어요",
 		bodyPlaceholder: "내용을 쓰거나 / 를 입력해 블록을 넣으세요…",
-		codeLanguage: "언어",
+		code: { language: "언어", copy: "복사", copied: "복사했어요" },
+		handle: {
+			add: "아래에 블록 추가",
+			grip: "옮기기 · 메뉴",
+			turnInto: "전환",
+			align: "정렬",
+			aligns: { left: "왼쪽", center: "가운데", right: "오른쪽" },
+			up: "위로",
+			down: "아래로",
+			duplicate: "복제",
+			remove: "지우기",
+		},
+		linkCard: {
+			label: "링크",
+			open: "새 탭에서 열기",
+			copy: "주소 복사",
+			copied: "주소를 복사했어요",
+			edit: "링크 수정",
+			unlink: "링크 빼기",
+		},
 		publishChanged: "변경 발행",
 		publishMenu: "발행 및 글 작업",
 		viewPublished: "발행본 보기",
@@ -662,6 +777,65 @@ export const ko: Messages = {
 		title: "제목",
 		titlePlaceholder: "제목 없음",
 		body: "본문",
+		undo: "되돌리기",
+		redo: "다시 실행",
+		image: {
+			label: "이미지",
+			alignLeft: "왼쪽 정렬",
+			alignCenter: "가운데 정렬",
+			alignRight: "오른쪽 정렬",
+			replace: "이미지 바꾸기",
+			settings: "이미지 설정",
+			alt: "대체 텍스트",
+			decorative: "장식 이미지",
+			remove: "이미지 지우기",
+			caption: "이미지 설명",
+			captionPlaceholder: "설명 쓰기",
+			resizeLeft: "왼쪽에서 크기 조절",
+			resizeRight: "오른쪽에서 크기 조절",
+			missing: "이미지를 찾을 수 없어요",
+		},
+		file: {
+			label: "파일",
+			replace: "파일 바꾸기",
+			settings: "파일 설정",
+			name: "표시 이름",
+			remove: "파일 지우기",
+			missing: "파일을 찾을 수 없어요",
+		},
+		upload: {
+			progress: "올리는 중",
+			progressMeta: (percent) => `올리는 중 ${percent}%`,
+			failed: "올리지 못했어요",
+			cancel: "올리기 취소",
+			dismiss: "올리지 못한 파일 빼기",
+			wait: "파일을 다 올린 뒤에 할 수 있어요",
+			leaveNote: "올리는 중인 파일이 글에 들어가지 않아요.",
+		},
+		table: {
+			columnMenu: (column) => `${column}열 메뉴`,
+			rowMenu: (row) => `${row}행 메뉴`,
+			columnLeft: "왼쪽에 열 추가",
+			columnRight: "오른쪽에 열 추가",
+			removeColumn: "열 지우기",
+			rowAbove: "위에 행 추가",
+			rowBelow: "아래에 행 추가",
+			removeRow: "행 지우기",
+			addColumn: "열 추가",
+			addRow: "행 추가",
+			columnWidth: (column) => `${column}열 너비`,
+			blockMenu: "표 메뉴",
+			headerRow: "머리글 행",
+		},
+		checkItem: (text) => `${text || "빈 항목"} 완료`,
+		footnote: {
+			label: "각주",
+			unused: "본문에 없음",
+			remove: (number) => `각주 ${number} 지우기`,
+			removeUnused: "본문에 없는 각주 지우기",
+			toBody: (number) => `각주 ${number}의 본문 자리로`,
+			toNote: (number) => `각주 ${number}`,
+		},
 		translate: {
 			title: "아직 번역하지 않았어요",
 			description: "monti에게 초안을 맡기거나 원문을 보며 직접 번역을 시작할 수 있어요.",
@@ -727,27 +901,36 @@ export const ko: Messages = {
 			underline: "밑줄",
 			strike: "취소선",
 			code: "코드",
+			sup: "위첨자",
+			sub: "아래첨자",
+			footnote: "각주",
 			link: "링크",
 			linkPlaceholder: "https://…",
 			linkApply: "넣기",
-			linkRemove: "풀기",
+			linkRemove: "링크 빼기",
+			clear: "서식 지우기",
 			ai: "AI",
 			aiPrompt: (text) => `다음 문장을 더 자연스럽게 다듬어 줘:\n"${text}"`,
 		},
 		slash: {
 			label: "블록 넣기",
 			empty: "맞는 블록이 없어요",
+			groups: { basic: "기본", media: "미디어", advanced: "고급" },
 			items: {
-				paragraph: "본문",
+				paragraph: "문단",
 				h1: "제목 1",
 				h2: "제목 2",
 				h3: "제목 3",
-				bulletList: "글머리 목록",
+				bulletList: "목록",
 				orderedList: "번호 목록",
 				quote: "인용",
 				codeBlock: "코드 블록",
 				divider: "구분선",
-				image: "그림",
+				image: "이미지",
+				file: "파일",
+				checklist: "할 일 목록",
+				table: "표",
+				footnote: "각주",
 			},
 		},
 		status: {
@@ -769,12 +952,12 @@ export const ko: Messages = {
 			duplicated: "글을 복제했어요",
 			toTrash: "휴지통으로",
 			trashTitle: "이 글을 휴지통으로 옮길까요?",
-			trashNote: "휴지통에서 언제든 다시 되살릴 수 있어요.",
 		},
 		version: { draft: "초안", editing: "고치는 중", published: "발행본", publishedAt: (date) => `${date} 발행` },
 		panel: {
 			slug: "주소",
 			slugPlaceholder: "url-slug",
+			slugFromTitle: "제목으로 만들기",
 			change: "바꾸기",
 			remove: "빼기",
 			none: "없음",
@@ -787,6 +970,7 @@ export const ko: Messages = {
 			openOptions: (label) => `${label} 목록 열기`,
 			createOption: (name) => `"${name}" 새로 만들기`,
 			noMedia: "선택된 미디어가 없어요",
+			pickMedia: "미디어 선택",
 		},
 	},
 	media: {
@@ -857,6 +1041,14 @@ export const ko: Messages = {
 		moved: "폴더를 옮겼어요",
 		empty: { title: "아직 파일이 없어요", description: "올린 파일이 여기에 모여요." },
 		noMatch: { title: "맞는 파일이 없어요", description: "다른 이름이나 종류로 찾아보세요.", clear: "필터 지우기" },
+		missing: "미디어를 찾을 수 없어요",
+		picker: {
+			title: "미디어 고르기",
+			imageTitle: "이미지 고르기",
+			choose: "선택",
+			imageOnly: "이미지 파일만 올릴 수 있어요",
+			close: "닫기",
+		},
 	},
 	settings: {
 		tabs: { site: "사이트", languages: "언어", collections: "컬렉션", admin: "관리자" },

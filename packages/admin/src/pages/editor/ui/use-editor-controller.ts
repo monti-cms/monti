@@ -49,6 +49,7 @@ export function useEditorController({
 	});
 	const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
 	const [actionPending, setActionPending] = useState(false);
+	const [hasPendingUploads, setHasPendingUploads] = useState(false);
 	const [creatingCount, setCreatingCount] = useState(0);
 	const inFlightCreateRef = useRef<Set<string>>(new Set());
 
@@ -78,6 +79,7 @@ export function useEditorController({
 		entryKey,
 		readOnly: isPublishedView,
 		pauseAutosave: actionPending,
+		hasPendingUploads,
 		autosaveDelayMs,
 		onCreated: (newId, newLocale) => {
 			onAllowNavigation?.();
@@ -86,9 +88,11 @@ export function useEditorController({
 		onOpenSettings,
 	});
 
+	/** 지금 나가면 잃는 것이 있는지: 저장하지 않은 글이나 올리는 중인 파일. */
+	const losesWork = save.dirty || hasPendingUploads;
 	useEffect(() => {
-		onDirtyChange?.(save.dirty);
-	}, [onDirtyChange, save.dirty]);
+		onDirtyChange?.(losesWork);
+	}, [onDirtyChange, losesWork]);
 
 	useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
@@ -98,6 +102,7 @@ export function useEditorController({
 		savedEntry: save.savedEntry,
 		draft: save.draft,
 		dirty: save.dirty,
+		hasPendingUploads,
 		actionPending,
 		setActionPending,
 		saveNow: save.saveNow,
@@ -124,11 +129,12 @@ export function useEditorController({
 		save.savedEntry !== null &&
 		(save.initializedKey === entryKey ||
 			(id === NEW_ENTRY &&
+				data.loadedEntry !== undefined &&
 				save.savedEntry.id !== NEW_ENTRY &&
 				Boolean(save.initializedKey?.startsWith(`${collectionKey}:`))));
 
 	const requestBack = () => {
-		if (save.dirty) setLeaveConfirmOpen(true);
+		if (losesWork) setLeaveConfirmOpen(true);
 		else onBack();
 	};
 
@@ -138,6 +144,7 @@ export function useEditorController({
 		isSaving: save.isSaving,
 		actionPending: actions.actionPending,
 		leaveOpen: leaveConfirmOpen,
+		leaveNote: save.dirty ? m.editor.leaveNote : m.editor.upload.leaveNote,
 		unpublishOpen: actions.unpublishConfirmOpen,
 		revertOpen: actions.revertConfirmOpen,
 		trashOpen: actions.trashConfirmOpen,
@@ -159,6 +166,19 @@ export function useEditorController({
 		onConfirmRevert: () => void actions.confirmRevert(),
 		onTrashOpenChange: actions.setTrashConfirmOpen,
 		onConfirmTrash: () => void actions.executeTrash(),
+	};
+
+	/** 상단바와 글 설정 패널의 발행 버튼이 함께 쓰는 값. */
+	const publishProps = {
+		status: actions.status,
+		hasPublished: actions.hasPublished,
+		actionPending: actions.actionPending,
+		onPublish: () => void actions.publish(),
+		onRepublishNow: () => void actions.republishNow(),
+		onUnpublish: () => actions.setUnpublishConfirmOpen(true),
+		onRequestRevert: () => actions.setRevertConfirmOpen(true),
+		onDuplicate: () => void actions.duplicate(),
+		onRequestTrash: actions.requestTrash,
 	};
 
 	const creatableCollections = useMemo(() => {
@@ -206,13 +226,13 @@ export function useEditorController({
 	);
 
 	const formProps = {
+		titleKey: data.titleKey,
 		missingKeys: isPublishedView ? [] : save.missingKeys,
 		slugError: isPublishedView ? null : save.slugError,
 		relationsByCollection: data.relationsByCollection,
 		creatableCollections,
 		creatingRelation: creatingCount > 0,
 		onCreateRelation: isPublishedView ? undefined : createRelation,
-		mediaById: data.mediaById,
 		disabled: isPublishedView,
 		onSlugChange: (next: string | null) => save.updateDraft((prev) => ({ ...prev, slug: next })),
 		onFieldChange: (key: string, value: unknown) =>
@@ -221,7 +241,11 @@ export function useEditorController({
 
 	return {
 		version,
-		setVersion,
+		// 발행본을 열면 초안 편집기가 사라지므로, 올리는 중인 파일이 있으면 기다리게 한다.
+		setVersion: (mode: "draft" | "published") => {
+			if (mode === "draft" || !actions.holdForUploads()) setVersion(mode);
+		},
+		setUploading: setHasPendingUploads,
 		isPublishedView,
 		data,
 		save,
@@ -229,6 +253,7 @@ export function useEditorController({
 		readyForCurrent,
 		requestBack,
 		formProps,
+		publishProps,
 		dialogProps,
 	};
 }

@@ -1,10 +1,9 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import type { Collection, Entry, Field, MediaItem } from "../../../data/types.ts";
+import type { Collection, Entry, Field } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { blankEntry, NEW_ENTRY, titleFieldKey } from "../../../entities/entry/model/entry.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
-import { mediaQueries } from "../../../entities/media/api/queries.ts";
 import { schemaQueries } from "../../../entities/schema/api/queries.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
@@ -41,7 +40,6 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 
 	const schemaQuery = useQuery(schemaQueries.get(client));
 	const foldersQuery = useQuery(folderQueries.list(client, collectionKey));
-	const mediaQuery = useQuery(mediaQueries.list(client, { limit: 200, offset: 0 }));
 
 	const detailQuery = useQuery({
 		...entryQueries.detail(client, entryId, locale),
@@ -83,14 +81,10 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 		return map;
 	}, [relationTargets, relationQueries]);
 
-	const mediaById = useMemo(() => {
-		const map = new Map<string, MediaItem>();
-		for (const item of mediaQuery.data?.items ?? []) map.set(item.id, item);
-		return map;
-	}, [mediaQuery.data?.items]);
-
 	const initialNewEntry = useMemo(() => {
 		if (!isNew || !schema) return undefined;
+		// 템플릿으로 여는 새 글은 템플릿이 올 때까지 만들지 않는다. 빈 본문으로 먼저 열리면 템플릿이 와도 채워지지 않는다.
+		if (templateId && !templateQuery.data) return undefined;
 		const templates = templateQuery.data ? [templateQuery.data] : [];
 		const base = blankEntry({ schema, templates }, collectionKey, templateId, folderId);
 		const chosenLocale = locale && schema.locales.includes(locale) ? locale : (schema.locales[0] ?? "ko");
@@ -109,21 +103,17 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 		(!isNew && detailQuery.error instanceof AdminClientError && detailQuery.error.code === "NOT_FOUND") ||
 		(schemaQuery.isSuccess && collection === undefined);
 
-	const isError = !isNotFound && (schemaQuery.isError || (!isNew && detailQuery.isError));
-
-	const isLoading =
-		schemaQuery.isPending ||
-		(isNew && Boolean(templateId) && templateQuery.isPending) ||
-		(!isNew && (detailQuery.isPending || (!detailQuery.isFetchedAfterMount && detailQuery.isFetching)));
+	const templateFailed = isNew && Boolean(templateId) && templateQuery.isLoadingError;
+	const isError = !isNotFound && (schemaQuery.isError || (!isNew && detailQuery.isError) || templateFailed);
 
 	function retryLoad() {
 		if (schemaQuery.isError) void schemaQuery.refetch();
 		if (!isNew && detailQuery.isError) void detailQuery.refetch();
+		if (templateFailed) void templateQuery.refetch();
 	}
 
 	return {
 		isNew,
-		isLoading,
 		isNotFound,
 		isError,
 		retryLoad,
@@ -132,7 +122,6 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 		hasBody,
 		titleKey,
 		folders: foldersQuery.data ?? [],
-		mediaById,
 		relationsByCollection,
 		loadedEntry,
 		publishedEntry: publishedQuery.data,

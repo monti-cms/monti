@@ -21,23 +21,9 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import type { MediaItem } from "../../../data/types.ts";
+import type { MediaKind, MediaOrder } from "../../../entities/media/model/media-file.ts";
+import { MEDIA_KIND_OPTIONS, mediaKindOptionLabel } from "../../../entities/media/model/media-kind.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import type { Messages } from "../../../shared/i18n/ko.ts";
-import type { MediaKind, MediaOrder } from "../model/media-model.ts";
-
-export const MEDIA_KIND_OPTIONS: readonly (MediaKind | "all")[] = ["all", "image", "video", "audio", "file"];
-
-export function mediaKindOptionLabel(m: Messages, value: MediaKind | "all"): string {
-	if (value === "image") return m.media.kindImage;
-	if (value === "video") return m.media.kindVideo;
-	if (value === "audio") return m.media.kindAudio;
-	if (value === "file") return m.media.kindFile;
-	return m.media.kindAll;
-}
-
-export function mediaFolderHref(folderId: string | null): string {
-	return folderId ? `#/media?folder=${encodeURIComponent(folderId)}` : "#/media";
-}
 
 export function mediaFileHref(folderId: string | null, fileId: string): string {
 	const params = new URLSearchParams();
