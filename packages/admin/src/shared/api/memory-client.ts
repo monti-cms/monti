@@ -8,6 +8,14 @@ import type { UploadTransport } from "./upload-transport.ts";
 
 // 서버 없이 화면을 돌리는 메모리 어댑터: 고른 시나리오의 픽스처를 한 벌 복사해 쥐고, `AdminClient`의 작업을 그 위에서 푼다.
 // 시나리오의 원본(`fixturesOf`)은 고치지 않는다. 응답 지연(`delayMs`)과 일부러 낼 오류(`failOn`)를 고를 수 있다.
+//
+// core의 거절 규칙을 따르되, 아래는 다르다.
+// - 글은 작업본 한 벌뿐이다. `get` · `update`는 `locale`을 보지 않고, 슬러그는 언어가 아니라 컬렉션 안에서 겹치지 않아야 한다.
+//   `publish`도 발행본이 아니라 작업본을 돌려준다.
+// - 글과 템플릿을 저장해도 파일의 쓰는 곳(`uses`)을 다시 세지 않는다.
+// - 글의 필드 값 · 본문 모양과 글을 넣는 폴더는 검사하지 않는다.
+// - 폴더 목록은 만든 차례로 준다(core는 순서를 정하지 않는다).
+// - 픽스처의 휴지통 줄에는 원래 모습(`trashed*`)이 없는 것이 있다. 그런 줄은 되살려도 돌아오는 것이 없다.
 
 /** 작업 실패 설정: 고정 오류 코드·객체이거나, 입력을 보고 호출마다 실패 여부를 결정하는 함수. */
 type FailRule = AdminErrorCode | AdminClientError | ((input: unknown) => AdminErrorCode | AdminClientError | undefined);
