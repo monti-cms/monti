@@ -1,10 +1,7 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Entry, EntryList } from "../../../data/types.ts";
-import { entryQueries } from "../../../entities/entry/api/queries.ts";
-import { entryHasPublished, titleFieldKey } from "../../../entities/entry/model/entry.ts";
-import { useAdminClient } from "../../../shared/api/provider.tsx";
-import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
+import type { Entry } from "../../../data/types.ts";
+import { entryHasPublished } from "../../../entities/entry/model/entry.ts";
+import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { EditorDraft } from "../model/editor-model.ts";
 import { isBusy, isDirty, isNewEntry } from "../model/editor-session.ts";
 import type { EditorSession } from "./editor-session.ts";
@@ -13,6 +10,7 @@ import type { LeaveCheck, LeaveGuard } from "./leave-guard.ts";
 import { type EditorToast, noticeText } from "./notice-text.ts";
 import { useEditorData } from "./use-editor-data.ts";
 import { useEditorSession } from "./use-editor-session.ts";
+import { useRelationCreate } from "./use-relation-create.ts";
 
 export interface UseEditorControllerInput {
 	collectionKey: string;
@@ -48,16 +46,12 @@ export function useEditorController({
 	adopt,
 	pushToast,
 }: UseEditorControllerInput) {
-	const client = useAdminClient();
-	const queryClient = useQueryClient();
 	const m = useMessages();
 	const [version, setVersionState] = useState<"draft" | "published">("draft");
 	const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
 	const [unpublishConfirmOpen, setUnpublishConfirmOpen] = useState(false);
 	const [revertConfirmOpen, setRevertConfirmOpen] = useState(false);
 	const [trashConfirmOpen, setTrashConfirmOpen] = useState(false);
-	const [creatingCount, setCreatingCount] = useState(0);
-	const inFlightCreateRef = useRef<Set<string>>(new Set());
 	const isPublishedView = version === "published";
 
 	const data = useEditorData({
@@ -192,41 +186,12 @@ export function useEditorController({
 		return set;
 	}, [data.schema]);
 
-	const createRelation = useCallback(
-		async (targetCollection: string, name: string): Promise<string | null> => {
-			if (!data.schema) return null;
-			const trimmed = name.trim();
-			if (!trimmed) return null;
-			const dedupKey = `${targetCollection}:${trimmed.toLowerCase()}`;
-			if (inFlightCreateRef.current.has(dedupKey)) return null;
-			inFlightCreateRef.current.add(dedupKey);
-			setCreatingCount((n) => n + 1);
-			const targetLocale = session?.getState().entry.locale ?? data.schema.locales[0] ?? "ko";
-			const targetTitleKey = titleFieldKey({ schema: data.schema }, targetCollection);
-			try {
-				const created = await client.entries.create({
-					collection: targetCollection,
-					locale: targetLocale,
-					slug: null,
-					folder_id: null,
-					fields: { [targetTitleKey]: trimmed },
-				});
-				queryClient.setQueryData<EntryList>(
-					entryQueries.list(client, { collection: targetCollection, draft: true, limit: 200, offset: 0 }).queryKey,
-					(prev) => (prev ? { ...prev, items: [created, ...prev.items], total: prev.total + 1 } : prev),
-				);
-				void queryClient.invalidateQueries({ queryKey: entryQueries.all });
-				return created.id;
-			} catch (error) {
-				pushToast({ message: errorMessage(m, error), tone: "danger" });
-				return null;
-			} finally {
-				inFlightCreateRef.current.delete(dedupKey);
-				setCreatingCount((n) => Math.max(0, n - 1));
-			}
-		},
-		[client, data.schema, m, queryClient, session, pushToast],
+	// 관계 글은 만드는 순간 편집 중인 글의 언어로 만든다.
+	const relationLocale = useCallback(
+		() => session?.getState().entry.locale ?? data.schema?.locales[0] ?? "ko",
+		[data.schema, session],
 	);
+	const relation = useRelationCreate({ schema: data.schema, locale: relationLocale, pushToast });
 
 	const edit = (update: (draft: EditorDraft) => EditorDraft) => session?.edit(update);
 
@@ -236,8 +201,8 @@ export function useEditorController({
 		slugError: !isPublishedView && state?.slugTaken ? m.editor.validationSlugDuplicate : null,
 		relationsByCollection: data.relationsByCollection,
 		creatableCollections,
-		creatingRelation: creatingCount > 0,
-		onCreateRelation: isPublishedView ? undefined : createRelation,
+		creatingRelation: relation.creating,
+		onCreateRelation: isPublishedView ? undefined : relation.create,
 		disabled: isPublishedView,
 		onSlugChange: (next: string | null) => edit((prev) => ({ ...prev, slug: next })),
 		onFieldChange: (key: string, value: unknown) =>
