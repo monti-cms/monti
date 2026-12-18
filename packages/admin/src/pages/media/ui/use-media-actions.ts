@@ -4,7 +4,7 @@ import type { Folder } from "../../../data/types.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
 import { useFolderActions } from "../../../entities/folder/ui/use-folder-actions.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
-import { replaceMediaFile, uploadMediaFile } from "../../../entities/media/api/upload.ts";
+import { replaceMediaFile, uploadEach, uploadMediaFile } from "../../../entities/media/api/upload.ts";
 import { useAdminClient, useUploadTransport } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useNotice } from "../../../shared/lib/use-notice.ts";
@@ -86,19 +86,13 @@ export function useMediaActions({
 			// 올리기를 시작한 순간의 폴더에 올린다.
 			const folderId = currentFolderId;
 			await uploadLock.run(async () => {
-				let succeeded = 0;
-				const failedNames: string[] = [];
-				for (const file of files) {
-					try {
-						await uploadMediaFile(client, file, { folderId, transport });
-						succeeded += 1;
-					} catch {
-						failedNames.push(file.name);
-					}
-				}
+				const { uploaded, failed } = await uploadEach(files, (file) =>
+					uploadMediaFile(client, file, { folderId, transport }),
+				);
+				const succeeded = uploaded.length;
 				if (succeeded > 0) await invalidateAll();
-				if (failedNames.length > 0) {
-					showToast(m.media.uploadPartialError(succeeded, failedNames));
+				if (failed.length > 0) {
+					showToast(m.media.uploadPartialError(succeeded, failed));
 				} else if (succeeded > 0) {
 					showToast(m.media.uploaded(succeeded));
 				}

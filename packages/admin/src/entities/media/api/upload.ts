@@ -68,6 +68,23 @@ export async function uploadMediaFile(
 	return orAbort(created, signal);
 }
 
+/** 파일을 하나씩 올린다. 실패한 파일은 건너뛰고 그 이름을 모은다. */
+export async function uploadEach(
+	files: readonly File[],
+	upload: (file: File) => Promise<MediaItem>,
+): Promise<{ uploaded: MediaItem[]; failed: string[] }> {
+	const uploaded: MediaItem[] = [];
+	const failed: string[] = [];
+	for (const file of files) {
+		try {
+			uploaded.push(await upload(file));
+		} catch {
+			failed.push(file.name);
+		}
+	}
+	return { uploaded, failed };
+}
+
 /** 기존 미디어 파일 3단계 교체(`startUpload` → 전송 → `media.update({ id, key, filename, width, height })`). */
 export async function replaceMediaFile(
 	client: AdminClient,
