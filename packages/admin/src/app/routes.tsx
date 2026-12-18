@@ -7,13 +7,10 @@ import { ListPage } from "../pages/list/index.ts";
 import { MediaPage } from "../pages/media/index.ts";
 import { useAdminClient } from "../shared/api/provider.tsx";
 import { AdminFrame, useFrameControls } from "./admin-frame.tsx";
+import { createAdminHashHistory } from "./admin-hash-history.ts";
+import { PagePlaceholder, StandalonePlaceholder } from "./page-placeholders.tsx";
 import { entrySearch, listSearch, mediaSearch, SETTINGS_TABS, TOOLS_TABS, tabOf } from "./search.ts";
-import {
-	createAdminHashHistory,
-	PagePlaceholder,
-	StandalonePlaceholder,
-	useUnsavedRouteGuard,
-} from "./unsaved-route-guard.tsx";
+import { useUnsavedRouteGuard } from "./unsaved-route-guard.tsx";
 
 // 해시 주소의 화면들. 각 화면은 `docs/acceptance/admin/` 승인 후 `src/pages/<name>/`에서 새로 구현해 연결한다.
 
