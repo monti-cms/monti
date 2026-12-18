@@ -52,7 +52,7 @@ export function blockBox(view: EditorView, pos: number): Required<Spot> {
 export function handleSpot(view: EditorView, pos: number): Spot {
 	// 본문 뿌리의 줄 높이(`editor.css`의 `--monti-text-prose-line`). 두 줄 넘게 높은 상자는 첫 줄에 맞춘다. 모르면 자르지 않는다.
 	const line = Number.parseFloat(getComputedStyle(view.dom).lineHeight) || Number.POSITIVE_INFINITY;
-	const fit = (spot: Required<Spot>): Required<Spot> => ({
+	const toFirstLine = (spot: Required<Spot>): Required<Spot> => ({
 		...spot,
 		height: spot.height < line * 2 ? spot.height : line,
 	});
@@ -60,10 +60,10 @@ export function handleSpot(view: EditorView, pos: number): Spot {
 	const element = view.nodeDOM(pos);
 	if (element instanceof HTMLTableElement) {
 		const row = element.rows[0]?.getBoundingClientRect().height ?? box.height;
-		return fit({ ...box, left: box.left - TABLE_LANE, height: row });
+		return toFirstLine({ ...box, left: box.left - TABLE_LANE, height: row });
 	}
 	if (element instanceof HTMLElement && view.state.doc.nodeAt(pos)?.type.name === "heading") {
-		return fit({ ...box, height: Number.parseFloat(getComputedStyle(element).lineHeight) || box.height });
+		return toFirstLine({ ...box, height: Number.parseFloat(getComputedStyle(element).lineHeight) || box.height });
 	}
-	return fit(box);
+	return toFirstLine(box);
 }
