@@ -1656,12 +1656,14 @@ export const TypeIntoEmptyContainers: Story = {
 	},
 };
 
+/** 초안 글을 연 편집 화면. */
+const draftEditor = () => (
+	<EditorHarness client={seedFixtures()} collection="posts" id={DRAFT_ID} autosaveDelayMs={60_000} />
+);
+
 export const RegressionEscapeInSettingsKeepsFocus: Story = {
 	name: "회귀: 본문 글자를 고른 채 글 설정 칸에서 Escape를 눌러도 초점이 그 칸에 남는다",
-	render: () => {
-		const client = seedFixtures();
-		return <EditorHarness client={client} collection="posts" id={DRAFT_ID} autosaveDelayMs={60_000} />;
-	},
+	render: draftEditor,
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await canvas.findByText("초안 본문입니다.");
@@ -1679,10 +1681,7 @@ export const RegressionEscapeInSettingsKeepsFocus: Story = {
 
 export const RegressionClosingSettingsFocusesButton: Story = {
 	name: "회귀: 글 설정 패널을 닫기 버튼으로 닫으면 초점이 글 설정 버튼에 있다",
-	render: () => {
-		const client = seedFixtures();
-		return <EditorHarness client={client} collection="posts" id={DRAFT_ID} autosaveDelayMs={60_000} />;
-	},
+	render: draftEditor,
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await canvas.findByText("초안 본문입니다.");
