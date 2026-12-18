@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Block } from "../../../data/types.ts";
 import { mediaFile } from "./story-fixtures.ts";
 import {
@@ -235,5 +235,72 @@ export const PasteOnlySavableData: Story = {
 			["callout", undefined],
 			["paragraph", { tone: "info" }],
 		]);
+	},
+};
+
+const longBody = bodyScene(
+	Array.from({ length: 40 }, (_, index) => line(`p-${index}`, index === 30 ? "끝줄낱말 다음" : `문단 ${index}`)),
+);
+
+/** 같은 자리를 `times`번 누른다. 누를 때마다 그 자리에 있는 것이 눌린다. */
+function clickAt(at: { clientX: number; clientY: number }, times: number) {
+	for (let detail = 1; detail <= times; detail++) {
+		const press = { ...at, detail, button: 0, buttons: 1 };
+		fireEvent.mouseDown(document.elementFromPoint(at.clientX, at.clientY) ?? document.body, press);
+		fireEvent.mouseUp(document.elementFromPoint(at.clientX, at.clientY) ?? document.body, { ...press, buttons: 0 });
+	}
+}
+
+/** 본문에서 `word`의 화면 자리. */
+function wordBox(body: HTMLElement, word: string): DOMRect {
+	const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+	while (walker.nextNode()) {
+		const node = walker.currentNode as Text;
+		const from = node.data.indexOf(word);
+		if (from < 0) continue;
+		const range = document.createRange();
+		range.setStart(node, from);
+		range.setEnd(node, from + word.length);
+		return range.getBoundingClientRect();
+	}
+	throw new Error(`본문에 없다: ${word}`);
+}
+
+export const PressKeepsScroll: Story = {
+	name: "회귀: 화면 맨 아래에 걸친 줄을 두 번 누르면 스크롤되지 않고 그 낱말이 골라지며, 글을 치면 그 줄이 보이게 스크롤한다",
+	render: longBody.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const scroller = body.closest<HTMLElement>('[data-slot="scroll-area-viewport"]');
+		if (!scroller) throw new Error("스크롤 칸이 없다");
+		const edge = scroller.getBoundingClientRect().bottom;
+		// 낱말의 위쪽 6px만 보이게 걸친다.
+		scroller.scrollTop += wordBox(body, "끝줄낱말").top - (edge - 6);
+		const start = scroller.scrollTop;
+		const word = wordBox(body, "끝줄낱말");
+		clickAt({ clientX: word.left + word.width / 2, clientY: edge - 3 }, 2);
+		expect([window.getSelection()?.toString(), scroller.scrollTop]).toEqual(["끝줄낱말", start]);
+
+		await userEvent.keyboard("새");
+		await waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(start));
+	},
+};
+
+export const DragStillScrolls: Story = {
+	name: "회귀: 글을 끌어 고르다 화면 아래 끝에 닿으면 스크롤한다",
+	render: longBody.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const scroller = body.closest<HTMLElement>('[data-slot="scroll-area-viewport"]');
+		if (!scroller) throw new Error("스크롤 칸이 없다");
+		const edge = scroller.getBoundingClientRect().bottom;
+		const word = wordBox(body, "문단 5");
+		const from = { clientX: word.left + 2, clientY: word.top + word.height / 2 };
+		fireEvent.mouseDown(document.elementFromPoint(from.clientX, from.clientY) ?? body, { ...from, buttons: 1 });
+		const to = { clientX: word.right, clientY: edge - 4 };
+		fireEvent.mouseMove(document.elementFromPoint(to.clientX, to.clientY) ?? body, { ...to, buttons: 1 });
+		const scrolled = scroller.scrollTop;
+		fireEvent.mouseUp(document, to);
+		expect(scrolled).toBeGreaterThan(0);
 	},
 };

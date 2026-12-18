@@ -5,6 +5,7 @@ import { BlockIdExtension } from "./block-id.ts";
 import { TaskItem, TaskList } from "./checklist-nodes.tsx";
 import { Footnote, FootnoteSection, MontiFootnoteRef } from "./footnote-nodes.ts";
 import { MontiFile, MontiImage } from "./media-nodes.ts";
+import { PressScroll } from "./press-scroll.ts";
 import { MontiCode, MontiDocument, MontiRawBlock, MontiRawMark, MontiSub, MontiSup } from "./raw-nodes.ts";
 import { MontiTable, MontiTableCell, MontiTableRow } from "./table-nodes.ts";
 import { TextKit } from "./text-nodes.ts";
@@ -44,6 +45,7 @@ export function createEditorExtensions(m: Messages) {
 		MontiSub,
 		MontiRawMark,
 		UploadPlaces,
+		PressScroll,
 		Placeholder.configure({ placeholder: m.editor.bodyPlaceholder }),
 	];
 }
