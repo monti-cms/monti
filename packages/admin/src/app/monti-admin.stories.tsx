@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, screen, waitFor, within } from "storybook/test";
+import { expect, fireEvent, screen, waitFor, within } from "storybook/test";
 import type { Scenario } from "../fixtures/scenarios.ts";
 import { MontiAdmin } from "./monti-admin.tsx";
 
@@ -197,5 +197,30 @@ export const RegressionUnpublishUsesLocaleAtOpen: Story = {
 		window.history.forward();
 		await waitFor(() => expect(canvas.getByRole("button", { name: "콘텐츠 언어" })).toHaveTextContent("English"));
 		await waitFor(() => expect(within(row()).queryByText("발행됨")).toBeNull());
+	},
+};
+
+export const RegressionNewFolderUsesFolderAtOpen: Story = {
+	name: "회귀: 새 폴더 창을 연 채 뒤로 가서 폴더가 바뀌어도, 창을 연 폴더 안에 폴더를 만든다",
+	args: { hash: "#/c/posts" },
+	play: async ({ canvas, canvasElement, userEvent }) => {
+		await canvas.findByRole("link", { name: "안내" }, { timeout: 5000 });
+		window.location.hash = "#/c/posts?folder=00000002-0000-4000-8000-000000000001";
+		await canvas.findByRole("link", { name: "국내" }, { timeout: 5000 });
+		const area = canvasElement.querySelector<HTMLElement>('[data-slot="list-table-canvas"]');
+		if (!area) throw new Error("list canvas missing");
+		fireEvent.contextMenu(area);
+		await userEvent.click(await screen.findByRole("menuitem", { name: "새 폴더" }));
+		const input = await screen.findByLabelText("폴더 이름");
+
+		window.history.back();
+		await waitFor(() => expect(window.location.hash).toBe("#/c/posts"));
+		await userEvent.type(input, "창을 연 폴더");
+		await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "만들기" }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+		window.history.forward();
+		await waitFor(() => expect(window.location.hash).toContain("folder="));
+		await waitFor(() => expect(canvas.queryByRole("link", { name: "창을 연 폴더" })).not.toBeNull());
 	},
 };

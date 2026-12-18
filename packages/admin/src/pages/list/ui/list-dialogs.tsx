@@ -1,41 +1,9 @@
 import { ConfirmDialog } from "@monti-cms/ui";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 
-export {
-	FolderDialog,
-	type FolderDialogState,
-	MoveFolderDialog,
-} from "../../../entities/folder/ui/folder-dialogs.tsx";
-
 export interface TrashConfirmState {
 	kind: "entry" | "entries" | "folder";
 	ids: string[];
-}
-
-export interface TrashConfirmDialogProps {
-	state: TrashConfirmState | null;
-	onClose: () => void;
-	onConfirm: () => void;
-}
-
-/** 발행본이 있는 글 또는 폴더를 휴지통으로 옮기기 전 확인 대화상자. */
-export function TrashConfirmDialog({ state, onClose, onConfirm }: TrashConfirmDialogProps) {
-	const m = useMessages();
-	const isFolder = state?.kind === "folder";
-	return (
-		<ConfirmDialog
-			open={state !== null}
-			onOpenChange={(open) => {
-				if (!open) onClose();
-			}}
-			title={isFolder ? m.list.trashFolderTitle : m.list.trashPublishedTitle}
-			description={isFolder ? m.list.trashFolderNote : m.list.trashPublishedNote}
-			confirmLabel={m.list.toTrash}
-			cancelLabel={m.cancel}
-			danger
-			onConfirm={onConfirm}
-		/>
-	);
 }
 
 export interface UnpublishConfirmState {

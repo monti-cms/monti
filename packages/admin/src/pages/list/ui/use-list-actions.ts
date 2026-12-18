@@ -4,13 +4,13 @@ import type { Entry, Folder } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { entryHasPublished } from "../../../entities/entry/model/entry.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
-import { AdminClientError } from "../../../shared/api/client.ts";
+import { useFolderActions } from "../../../entities/folder/ui/use-folder-actions.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { NoticeState } from "../../../shared/lib/use-notice.ts";
 import type { WriteLock } from "../../../shared/lib/use-write-lock.ts";
 import { runPerEntry } from "../model/run-per-entry.ts";
-import type { FolderDialogState, TrashConfirmState, UnpublishConfirmState } from "./list-dialogs.tsx";
+import type { TrashConfirmState, UnpublishConfirmState } from "./list-dialogs.tsx";
 
 /** 목록 화면의 알림. 되돌리기 값은 휴지통으로 보낸 id들이다. */
 type ListNotice = NoticeState<string[]>;
@@ -44,10 +44,6 @@ export function useListActions({
 	const { run: runLocked } = lock;
 	const { show: showToast } = notice;
 
-	const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
-	const [folderError, setFolderError] = useState<string | null>(null);
-	// 방금 만들거나 이름을 바꾼 폴더: 폴더가 접혀 있어도 보이게 한다.
-	const [savedFolderId, setSavedFolderId] = useState<string | null>(null);
 	const [moveEntry, setMoveEntry] = useState<Entry | null>(null);
 	const [moveFolder, setMoveFolder] = useState<Folder | null>(null);
 	const [trashConfirm, setTrashConfirm] = useState<TrashConfirmState | null>(null);
@@ -61,6 +57,11 @@ export function useListActions({
 		() => queryClient.invalidateQueries({ queryKey: folderQueries.all }),
 		[queryClient],
 	);
+	const invalidateAll = useCallback(
+		() => Promise.all([invalidateFolders(), invalidateEntries()]),
+		[invalidateEntries, invalidateFolders],
+	);
+	const folders = useFolderActions({ scope: collection, lock, notify: showToast, invalidate: invalidateAll });
 
 	// 잠금 없이 실행하는 본문들. 잠금은 바깥에서 한 번만 얻는다(잠금은 다시 들어갈 수 없다).
 	const single = useCallback(
@@ -82,37 +83,6 @@ export function useListActions({
 		[runLocked, single],
 	);
 
-	const submitFolder = useCallback(
-		async (name: string) => {
-			if (!folderDialog) return;
-			await runLocked(async () => {
-				setFolderError(null);
-				try {
-					if (folderDialog.mode === "create") {
-						const created = await client.folders.create({ scope: collection, name, parent_id: folderId });
-						setSavedFolderId(created.id);
-						await invalidateFolders();
-						setFolderDialog(null);
-						showToast(m.list.folderCreated);
-					} else if (folderDialog.folder) {
-						await client.folders.update({ id: folderDialog.folder.id, name });
-						setSavedFolderId(folderDialog.folder.id);
-						await invalidateFolders();
-						setFolderDialog(null);
-						showToast(m.list.folderRenamed);
-					}
-				} catch (error) {
-					if (error instanceof AdminClientError && error.code === "CONFLICT") {
-						setFolderError(m.list.folderConflictError);
-						return;
-					}
-					setFolderError(errorMessage(m, error));
-				}
-			});
-		},
-		[client, collection, folderDialog, folderId, invalidateFolders, m, runLocked, showToast],
-	);
-
 	const trashEntries = useCallback(
 		async (ids: string[]) => {
 			const { ok, fail, succeeded } = await runPerEntry(ids, (id) => client.trash.move({ id }));
@@ -130,39 +100,26 @@ export function useListActions({
 		[runLocked, trashEntries],
 	);
 
-	const trashFolder = useCallback(
-		async (id: string) => {
-			try {
-				await client.trash.move({ id });
-				await Promise.all([invalidateFolders(), invalidateEntries()]);
-				showToast(m.list.folderTrashed, [id]);
-			} catch (error) {
-				showToast(errorMessage(m, error));
-			}
-		},
-		[client, invalidateEntries, invalidateFolders, m, showToast],
-	);
-
 	// 잠금을 얻은 다음에 창을 닫는다. 잠겨 있으면 창이 열린 채 남는다.
 	const confirmTrash = useCallback(async () => {
 		const target = trashConfirm;
 		if (!target) return;
 		await runLocked(async () => {
 			setTrashConfirm(null);
-			if (target.kind === "folder") await trashFolder(target.ids[0] ?? "");
+			if (target.kind === "folder") await folders.trash(target.ids[0] ?? "");
 			else await trashEntries(target.ids);
 		});
-	}, [runLocked, trashConfirm, trashEntries, trashFolder]);
+	}, [folders.trash, runLocked, trashConfirm, trashEntries]);
 
 	const undoTrash = useCallback(async () => {
 		const ids = notice.notice?.undo;
 		if (!ids || ids.length === 0) return;
 		await runLocked(async () => {
 			const { ok, fail } = await runPerEntry(ids, (id) => client.trash.restore({ id }));
-			await Promise.all([invalidateEntries(), invalidateFolders()]);
+			await invalidateAll();
 			showToast(fail > 0 ? m.list.bulkSummary(ok, fail) : m.list.restored);
 		});
-	}, [client, invalidateEntries, invalidateFolders, m, notice.notice, runLocked, showToast]);
+	}, [client, invalidateAll, m, notice.notice, runLocked, showToast]);
 
 	const bulk = useCallback(
 		async (ids: string[], action: (id: string) => Promise<unknown>, successMessage: string) => {
@@ -181,26 +138,9 @@ export function useListActions({
 		[bulk, runLocked],
 	);
 
-	const moveFolderToParent = useCallback(
-		async (targetId: string, targetParentId: string | null) => {
-			if (targetId === targetParentId) return;
-			await runLocked(async () => {
-				try {
-					await client.folders.update({ id: targetId, parent_id: targetParentId });
-					await invalidateFolders();
-					setMoveFolder(null);
-					showToast(m.list.folderMoved);
-				} catch (error) {
-					if (error instanceof AdminClientError && error.code === "CONFLICT") {
-						showToast(m.list.folderConflictError);
-						return;
-					}
-					showToast(errorMessage(m, error));
-				}
-			});
-		},
-		[client, invalidateFolders, m, runLocked, showToast],
-	);
+	const moveFolderToParent = async (id: string, parentId: string | null) => {
+		if (await folders.move(id, parentId)) setMoveFolder(null);
+	};
 
 	// 창을 연 순간의 언어로 보낸다. 잠금을 얻은 다음에 창을 닫는다.
 	const confirmUnpublish = useCallback(async () => {
@@ -230,26 +170,13 @@ export function useListActions({
 
 	return {
 		pending: lock.pending,
-		savedFolderId,
-		folderDialog,
-		folderError,
+		folders,
 		moveEntry,
 		moveFolder,
 		trashConfirm,
 		unpublishConfirm,
-		openCreateFolder: () => {
-			setFolderError(null);
-			setFolderDialog({ mode: "create" });
-		},
-		openRenameFolder: (folder: Folder) => {
-			setFolderError(null);
-			setFolderDialog({ mode: "rename", folder });
-		},
-		closeFolderDialog: () => {
-			setFolderError(null);
-			setFolderDialog(null);
-		},
-		submitFolder,
+		// 창을 연 순간의 폴더에 만든다.
+		openCreateFolder: () => folders.openCreate(folderId),
 		openMoveEntry: (entry: Entry) => {
 			setMoveFolder(null);
 			setMoveEntry(entry);

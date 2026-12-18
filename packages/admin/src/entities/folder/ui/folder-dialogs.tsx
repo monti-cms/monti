@@ -1,14 +1,12 @@
 import { Button, Dialog, Field, Icon, Input, Menu, MenuItem, MenuSeparator, PopoverItem } from "@monti-cms/ui";
 import { Check, ChevronDown, Folder as FolderIcon, FolderRoot } from "lucide-react";
-import { type FormEvent, type KeyboardEvent, useEffect, useId, useState } from "react";
+import { type FormEvent, type KeyboardEvent, useId, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { FOLDER_TREE_OFFSET, flattenFolderTree } from "../model/tree.ts";
+import { FOLDER_TREE_OFFSET, type FolderTreeRow as FolderTreeRowData, flattenFolderTree } from "../model/tree.ts";
 
-export interface FolderDialogState {
-	mode: "create" | "rename";
-	folder?: Folder;
-}
+/** 열린 폴더 창. 새 폴더는 창을 연 순간의 상위 폴더를 담는다. */
+export type FolderDialogState = { mode: "create"; parentId: string | null } | { mode: "rename"; folder: Folder };
 
 export interface FolderDialogProps {
 	state: FolderDialogState | null;
@@ -16,20 +14,72 @@ export interface FolderDialogProps {
 	serverError: string | null;
 	onClose: () => void;
 	onSubmit: (name: string) => void;
+	/** 이름을 고치면 서버 오류를 지운다. */
+	onClearError: () => void;
 }
 
-/** 새 폴더 생성 · 폴더 이름 변경 공통 대화상자(글 목록 · 미디어 공용). */
-export function FolderDialog({ state, pending, serverError, onClose, onSubmit }: FolderDialogProps) {
+/** 새 폴더 생성 · 폴더 이름 변경 공통 대화상자(글 목록 · 미디어 공용). 열 때마다 안쪽 폼을 새로 마운트한다. */
+export function FolderDialog({ state, pending, serverError, onClose, onSubmit, onClearError }: FolderDialogProps) {
 	const m = useMessages();
 	const formId = useId();
-	const [name, setName] = useState("");
-	const [clientError, setClientError] = useState<string | null>(null);
+	const open = state !== null;
+	const [openCount, setOpenCount] = useState(0);
+	const [wasOpen, setWasOpen] = useState(open);
+	if (wasOpen !== open) {
+		setWasOpen(open);
+		if (open) setOpenCount((count) => count + 1);
+	}
+	const isRename = state?.mode === "rename";
 
-	useEffect(() => {
-		if (state === null) return;
-		setName(state.mode === "rename" ? (state.folder?.name ?? "") : "");
-		setClientError(null);
-	}, [state]);
+	return (
+		<Dialog
+			open={open}
+			onOpenChange={(next) => {
+				if (!next && !pending) onClose();
+			}}
+			title={isRename ? m.list.renameFolderTitle : m.list.newFolderTitle}
+			actions={
+				<>
+					<Button variant="quiet" disabled={pending} onClick={onClose}>
+						{m.cancel}
+					</Button>
+					<Button type="submit" form={formId} variant="primary" disabled={pending} loading={pending}>
+						{isRename ? m.list.folderSave : m.list.folderCreate}
+					</Button>
+				</>
+			}
+		>
+			<FolderNameForm
+				key={openCount}
+				formId={formId}
+				initialName={state?.mode === "rename" ? state.folder.name : ""}
+				pending={pending}
+				serverError={serverError}
+				onSubmit={onSubmit}
+				onClearError={onClearError}
+			/>
+		</Dialog>
+	);
+}
+
+function FolderNameForm({
+	formId,
+	initialName,
+	pending,
+	serverError,
+	onSubmit,
+	onClearError,
+}: {
+	formId: string;
+	initialName: string;
+	pending: boolean;
+	serverError: string | null;
+	onSubmit: (name: string) => void;
+	onClearError: () => void;
+}) {
+	const m = useMessages();
+	const [name, setName] = useState(initialName);
+	const [clientError, setClientError] = useState<string | null>(null);
 
 	const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
 		event.preventDefault();
@@ -49,43 +99,47 @@ export function FolderDialog({ state, pending, serverError, onClose, onSubmit }:
 		}
 	};
 
-	const isRename = state?.mode === "rename";
 	const error = clientError ?? serverError;
 
 	return (
-		<Dialog
-			open={state !== null}
-			onOpenChange={(open) => {
-				if (!open && !pending) onClose();
-			}}
-			title={isRename ? m.list.renameFolderTitle : m.list.newFolderTitle}
-			actions={
-				<>
-					<Button variant="quiet" disabled={pending} onClick={onClose}>
-						{m.cancel}
-					</Button>
-					<Button type="submit" form={formId} variant="primary" disabled={pending} loading={pending}>
-						{isRename ? m.list.folderSave : m.list.folderCreate}
-					</Button>
-				</>
-			}
+		<form id={formId} onSubmit={handleSubmit} onKeyDown={handleFormKeyDown}>
+			<Field label={m.list.folderName} error={error ?? undefined}>
+				<Input
+					size="md"
+					value={name}
+					onChange={(event) => {
+						setName(event.target.value);
+						if (clientError) setClientError(null);
+						if (serverError) onClearError();
+					}}
+					placeholder={m.list.folderNamePlaceholder}
+					disabled={pending}
+					autoFocus
+				/>
+			</Field>
+		</form>
+	);
+}
+
+/** 트리 드롭다운 · 이동 창의 폴더 한 줄 안쪽(깊이 들여쓰기 · 아이콘 · 이름 · 깊은 폴더의 상위 이름). */
+function FolderTreeLabel({ row: { folder, depth, parentName }, fill }: { row: FolderTreeRowData; fill: boolean }) {
+	const offset = FOLDER_TREE_OFFSET[Math.min(depth, FOLDER_TREE_OFFSET.length - 1)] ?? "";
+	return (
+		<span
+			className={`flex min-w-0 flex-1 items-center gap-2 ${depth > 0 ? `${offset} border-line-soft border-s ps-2.5` : ""}`}
 		>
-			<form id={formId} onSubmit={handleSubmit} onKeyDown={handleFormKeyDown}>
-				<Field label={m.list.folderName} error={error ?? undefined}>
-					<Input
-						size="md"
-						value={name}
-						onChange={(event) => {
-							setName(event.target.value);
-							if (clientError) setClientError(null);
-						}}
-						placeholder={m.list.folderNamePlaceholder}
-						disabled={pending}
-						autoFocus
-					/>
-				</Field>
-			</form>
-		</Dialog>
+			<span className="shrink-0 text-ink-soft">
+				<Icon icon={FolderIcon} size="sm" />
+			</span>
+			<span className={fill ? "min-w-0 truncate" : "max-w-52 truncate"} title={folder.name}>
+				{folder.name}
+			</span>
+			{depth >= FOLDER_TREE_OFFSET.length && parentName ? (
+				<span className="max-w-24 shrink-0 truncate text-ink-soft text-type-caption" title={parentName}>
+					{parentName}
+				</span>
+			) : null}
+		</span>
 	);
 }
 
@@ -93,17 +147,11 @@ export interface FolderTreeMenuItemsProps {
 	folders: readonly Folder[];
 	/** 체크 표시를 보여 줄 현재 폴더(`undefined`면 체크 열을 숨긴다). */
 	selectedFolderId?: string | null;
-	disabledFolderIds?: ReadonlySet<string>;
 	onSelect: (folderId: string | null) => void;
 }
 
 /** `Menu` 안에서 최상위와 계층형 폴더 트리를 그려 주는 공용 항목 묶음. */
-export function FolderTreeMenuItems({
-	folders,
-	selectedFolderId,
-	disabledFolderIds,
-	onSelect,
-}: FolderTreeMenuItemsProps) {
+export function FolderTreeMenuItems({ folders, selectedFolderId, onSelect }: FolderTreeMenuItemsProps) {
 	const m = useMessages();
 	const orderedFolders = flattenFolderTree(folders);
 	const showCheck = selectedFolderId !== undefined;
@@ -121,39 +169,16 @@ export function FolderTreeMenuItems({
 				) : null}
 			</MenuItem>
 			{orderedFolders.length > 0 ? <MenuSeparator /> : null}
-			{orderedFolders.map(({ folder, depth, parentName }) => {
-				const offset = FOLDER_TREE_OFFSET[Math.min(depth, FOLDER_TREE_OFFSET.length - 1)] ?? "";
-				return (
-					<MenuItem
-						key={folder.id}
-						disabled={Boolean(disabledFolderIds?.has(folder.id))}
-						onClick={() => onSelect(folder.id)}
-					>
-						<span
-							className={`flex min-w-0 flex-1 items-center gap-2 ${
-								depth > 0 ? `${offset} border-line-soft border-s ps-2.5` : ""
-							}`}
-						>
-							<span className="shrink-0 text-ink-soft">
-								<Icon icon={FolderIcon} size="sm" />
-							</span>
-							<span className="max-w-52 truncate" title={folder.name}>
-								{folder.name}
-							</span>
-							{depth >= FOLDER_TREE_OFFSET.length && parentName ? (
-								<span className="max-w-24 shrink-0 truncate text-ink-soft text-type-caption" title={parentName}>
-									{parentName}
-								</span>
-							) : null}
+			{orderedFolders.map((row) => (
+				<MenuItem key={row.folder.id} onClick={() => onSelect(row.folder.id)}>
+					<FolderTreeLabel row={row} fill={false} />
+					{showCheck ? (
+						<span className="inline-flex w-4 shrink-0 justify-end">
+							{row.folder.id === selectedFolderId ? <Icon icon={Check} size="sm" /> : null}
 						</span>
-						{showCheck ? (
-							<span className="inline-flex w-4 shrink-0 justify-end">
-								{folder.id === selectedFolderId ? <Icon icon={Check} size="sm" /> : null}
-							</span>
-						) : null}
-					</MenuItem>
-				);
-			})}
+					) : null}
+				</MenuItem>
+			))}
 		</>
 	);
 }
@@ -225,28 +250,12 @@ export function MoveFolderDialog({
 					</span>
 					<span className="min-w-0 flex-1 truncate">{m.list.folderRoot}</span>
 				</PopoverItem>
-				{orderedFolders.map(({ folder, depth, parentName }) => {
-					const offset = FOLDER_TREE_OFFSET[Math.min(depth, FOLDER_TREE_OFFSET.length - 1)] ?? "";
-					const isDisabled = pending || currentFolderId === folder.id || Boolean(disabledFolderIds?.has(folder.id));
+				{orderedFolders.map((row) => {
+					const isDisabled =
+						pending || currentFolderId === row.folder.id || Boolean(disabledFolderIds?.has(row.folder.id));
 					return (
-						<PopoverItem key={folder.id} disabled={isDisabled} onClick={() => onSelect(folder.id)}>
-							<span
-								className={`flex min-w-0 flex-1 items-center gap-2 ${
-									depth > 0 ? `${offset} border-line-soft border-s ps-2.5` : ""
-								}`}
-							>
-								<span className="shrink-0 text-ink-soft">
-									<Icon icon={FolderIcon} size="sm" />
-								</span>
-								<span className="min-w-0 truncate" title={folder.name}>
-									{folder.name}
-								</span>
-								{depth >= FOLDER_TREE_OFFSET.length && parentName ? (
-									<span className="max-w-24 shrink-0 truncate text-ink-soft text-type-caption" title={parentName}>
-										{parentName}
-									</span>
-								) : null}
-							</span>
+						<PopoverItem key={row.folder.id} disabled={isDisabled} onClick={() => onSelect(row.folder.id)}>
+							<FolderTreeLabel row={row} fill />
 						</PopoverItem>
 					);
 				})}

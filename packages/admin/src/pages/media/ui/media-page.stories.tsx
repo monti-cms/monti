@@ -1369,3 +1369,28 @@ export const RegressionRenameShowsServerReason: Story = {
 		await waitFor(() => expect(canvas.queryByText("보낸 값이 맞지 않아요.")).not.toBeNull());
 	},
 };
+
+export const RegressionFolderMoveConflictReason: Story = {
+	name: "회귀: 폴더를 같은 이름의 폴더가 있는 곳으로 옮기면 같은 이름의 폴더가 있다고 알린다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(() => ({
+			folders: [
+				makeMediaFolder("f-cover", "표지"),
+				makeMediaFolder("f-docs", "문서"),
+				makeMediaFolder("f-docs-cover", "표지", "f-docs"),
+			],
+			media: [makeMedia("m-1", "hero.png")],
+		}));
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await canvas.findByRole("link", { name: "표지" });
+		await userEvent.click(canvas.getByRole("button", { name: "표지 더보기" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "폴더로 옮기기" }));
+		const dialog = await within(document.body).findByRole("dialog");
+		await userEvent.click(within(dialog).getByRole("button", { name: "문서" }));
+		await waitFor(() => expect(canvas.queryByText("같은 이름의 폴더가 이미 있어요.")).not.toBeNull());
+	},
+};

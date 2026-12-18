@@ -1,18 +1,24 @@
 import type { Folder } from "../../../data/types.ts";
-import { descendantFolderIds } from "../model/rows.ts";
-import { FolderDialog, MoveFolderDialog, TrashConfirmDialog, UnpublishConfirmDialog } from "./list-dialogs.tsx";
+import { descendantFolderIds } from "../../../entities/folder/model/tree.ts";
+import { FolderDialog, MoveFolderDialog } from "../../../entities/folder/ui/folder-dialogs.tsx";
+import { FolderTrashConfirm } from "../../../entities/folder/ui/folder-trash-confirm.tsx";
+import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { UnpublishConfirmDialog } from "./list-dialogs.tsx";
 import type { ListActions } from "./use-list-actions.ts";
 
 /** 목록 화면의 대화상자들: 폴더 만들기·이름 바꾸기, 이동, 휴지통 확인, 발행 취소 확인. */
 export function ListPageDialogs({ actions, folders }: { actions: ListActions; folders: readonly Folder[] }) {
+	const m = useMessages();
+	const isFolderTrash = actions.trashConfirm?.kind === "folder";
 	return (
 		<>
 			<FolderDialog
-				state={actions.folderDialog}
+				state={actions.folders.dialog}
 				pending={actions.pending}
-				serverError={actions.folderError}
-				onClose={actions.closeFolderDialog}
-				onSubmit={actions.submitFolder}
+				serverError={actions.folders.error}
+				onClose={actions.folders.closeDialog}
+				onSubmit={actions.folders.submit}
+				onClearError={actions.folders.clearError}
 			/>
 			<MoveFolderDialog
 				open={actions.moveEntry !== null || actions.moveFolder !== null}
@@ -23,8 +29,10 @@ export function ListPageDialogs({ actions, folders }: { actions: ListActions; fo
 				onClose={actions.closeMoveDialog}
 				onSelect={actions.moveSingleToFolder}
 			/>
-			<TrashConfirmDialog
-				state={actions.trashConfirm}
+			<FolderTrashConfirm
+				open={actions.trashConfirm !== null}
+				title={isFolderTrash ? m.list.trashFolderTitle : m.list.trashPublishedTitle}
+				description={isFolderTrash ? m.list.trashFolderNote : m.list.trashPublishedNote}
 				onClose={actions.closeTrashConfirm}
 				onConfirm={actions.confirmTrash}
 			/>

@@ -17,6 +17,8 @@ export interface UseMediaTrashInput {
 	runGuarded: (task: () => Promise<void>) => Promise<boolean>;
 	invalidateAll: () => Promise<void>;
 	showToast: (message: string, undo?: readonly string[]) => void;
+	/** 공용 폴더 작업의 휴지통(잠금 없이 실행). 보냈으면 `true`. */
+	trashFolder: (id: string) => Promise<boolean>;
 	onSetSelectedIds: (ids: readonly string[]) => void;
 	onCloseDetailAfterTrash: () => void;
 	onExitTrashedFolder: (folderId: string) => void;
@@ -29,6 +31,7 @@ export function useMediaTrash({
 	runGuarded,
 	invalidateAll,
 	showToast,
+	trashFolder,
 	onSetSelectedIds,
 	onCloseDetailAfterTrash,
 	onExitTrashedFolder,
@@ -46,7 +49,7 @@ export function useMediaTrash({
 	exitFolderRef.current = onExitTrashedFolder;
 
 	const executeTrashIds = useCallback(
-		async (ids: readonly string[], kind: "folder" | "file" | "files") => {
+		async (ids: readonly string[], kind: "file" | "files") => {
 			const movedIds: string[] = [];
 			const failedIds: string[] = [];
 			let firstError: unknown;
@@ -60,20 +63,17 @@ export function useMediaTrash({
 				}
 			}
 			if (movedIds.length > 0) {
-				if (kind === "folder") exitFolderRef.current(movedIds[0]);
 				if (activeFileRef.current && movedIds.includes(activeFileRef.current)) {
 					closeDetailRef.current();
 				}
 				if (kind === "files") onSetSelectedIds(failedIds);
 				await invalidateAll();
 				const message =
-					kind === "folder"
-						? m.list.folderTrashed
-						: failedIds.length > 0
-							? m.list.bulkSummary(movedIds.length, failedIds.length)
-							: movedIds.length === 1
-								? m.media.removed
-								: m.media.filesTrashed(movedIds.length);
+					failedIds.length > 0
+						? m.list.bulkSummary(movedIds.length, failedIds.length)
+						: movedIds.length === 1
+							? m.media.removed
+							: m.media.filesTrashed(movedIds.length);
 				showToast(message, movedIds);
 			} else {
 				showToast(errorMessage(m, firstError));
@@ -134,9 +134,14 @@ export function useMediaTrash({
 		const current = trashConfirm;
 		await runGuarded(async () => {
 			setTrashConfirm(null);
-			await executeTrashIds(current.ids, current.kind);
+			if (current.kind !== "folder") {
+				await executeTrashIds(current.ids, current.kind);
+				return;
+			}
+			const id = current.ids[0] ?? "";
+			if (await trashFolder(id)) exitFolderRef.current(id);
 		});
-	}, [executeTrashIds, runGuarded, trashConfirm]);
+	}, [executeTrashIds, runGuarded, trashConfirm, trashFolder]);
 
 	const handleUndoTrash = useCallback(async () => {
 		const ids = notice?.undo;

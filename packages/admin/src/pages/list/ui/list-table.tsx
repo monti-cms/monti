@@ -2,6 +2,7 @@ import { Button, Checkbox, ContextMenu, Icon, Table, TableBody, TableHead, Table
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
 import type { Entry } from "../../../data/types.ts";
+import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import { FolderToggleRow } from "../../../entities/folder/ui/folder-table-rows.tsx";
 import type { FolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -11,12 +12,7 @@ import type { HeaderCheckState, RowStatus } from "../model/rows.ts";
 import { ColumnFilterPopover } from "./list-column-controls.tsx";
 import { ColumnsSettingsPopover } from "./list-columns-popover.tsx";
 import type { FilterOption } from "./list-filter-options.tsx";
-import {
-	CanvasContextItems,
-	type CanvasMenuActions,
-	type EntryMenuActions,
-	type FolderMenuActions,
-} from "./list-menus.tsx";
+import { CanvasContextItems, type CanvasMenuActions, type EntryMenuActions } from "./list-menus.tsx";
 import { EntryTableRow, FolderTableRow, ParentFolderTableRow } from "./list-table-rows.tsx";
 
 export interface ListTableProps {

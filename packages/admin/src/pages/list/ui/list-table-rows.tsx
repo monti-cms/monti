@@ -1,11 +1,12 @@
 import { Checkbox, ContextMenu, LocaleBadge, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
 import type { Entry, Folder } from "../../../data/types.ts";
+import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import { ParentFolderRow, SharedFolderTableRow } from "../../../entities/folder/ui/folder-table-rows.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type ColumnDef, columnAlign } from "../model/columns.ts";
 import { summarizeValues } from "../model/rows.ts";
 import { folderHref, useEntryItemDrag, useFolderDragAndDrop, useFolderDroppable } from "./list-dnd.tsx";
-import { type EntryMenuActions, EntryMenuItems, EntryMoreMenu, type FolderMenuActions } from "./list-menus.tsx";
+import { type EntryMenuActions, EntryMenuItems, EntryMoreMenu } from "./list-menus.tsx";
 
 function formatFieldValue(
 	entry: Entry,

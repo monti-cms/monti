@@ -123,7 +123,7 @@ function ListPageBody({
 		parentFolderId: data.breadcrumbs.at(-2)?.id ?? null,
 		children: data.childFolders,
 		limit: state.view === "sheet" ? FOLDER_LIMIT.shelf : FOLDER_LIMIT.table,
-		keepId: actions.savedFolderId,
+		keepId: actions.folders.keepId,
 	});
 	const emptyState = data.isNoMatch ? (
 		<ListNoMatch onClear={state.clearAllFilters} />
@@ -149,7 +149,7 @@ function ListPageBody({
 	};
 	const folderActions = {
 		onOpenFolder: state.selectFolder,
-		onRenameFolder: actions.openRenameFolder,
+		onRenameFolder: actions.folders.openRename,
 		onMoveFolder: actions.openMoveFolder,
 		onTrashFolder: actions.requestTrashFolder,
 	};

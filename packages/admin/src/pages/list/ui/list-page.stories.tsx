@@ -1766,7 +1766,7 @@ export const RegressionLockedTrashConfirmStaysOpen: Story = {
 					makeEntry("p-pub", "발행된 글", { locales: { ko: "published" }, hoursAgo: 2 }),
 				],
 			}),
-			{ delayMs: { "entries.publish": 400 } },
+			{ delayMs: { "entries.publish": 800 } },
 		);
 		return <ListStoryHarness client={client} />;
 	},
@@ -1774,16 +1774,46 @@ export const RegressionLockedTrashConfirmStaysOpen: Story = {
 		const draftRow = (await canvas.findByRole("link", { name: "발행할 초안" })).closest("tr") as HTMLElement;
 		await userEvent.click(within(draftRow).getByRole("button", { name: /더보기/ }));
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "발행" }));
+		await waitForMenuClosed();
 
 		const pubRow = canvas.getByRole("link", { name: "발행된 글" }).closest("tr") as HTMLElement;
 		await userEvent.click(within(pubRow).getByRole("button", { name: /더보기/ }));
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "휴지통으로" }));
 		await within(document.body).findByText("발행된 글을 휴지통으로 옮길까요?");
+		// 발행이 아직 끝나지 않아 잠긴 동안 확인을 누른다.
+		expect(canvas.queryByText("발행했어요")).toBeNull();
 		await userEvent.click(within(document.body).getByRole("button", { name: "휴지통으로" }));
 
-		await canvas.findByText("발행했어요");
+		await canvas.findByText("발행했어요", undefined, { timeout: 3000 });
 		expect(within(document.body).queryByText("발행된 글을 휴지통으로 옮길까요?")).not.toBeNull();
 		await userEvent.click(within(document.body).getByRole("button", { name: "휴지통으로" }));
 		await waitFor(() => expect(canvas.queryByRole("link", { name: "발행된 글" })).toBeNull());
+	},
+};
+
+export const RegressionFolderDialogOldErrorStaysGone: Story = {
+	name: "회귀: 폴더 창에서 서버 오류가 난 뒤 이름을 고치면 그 오류가 다시 나타나지 않는다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(
+			() => ({ folders: [makeFolder("f-guide", "안내")], entries: [...makeTagAndSeries(), makeEntry("p-1", "글 1")] }),
+			{ failOn: { "folders.create": "BAD_REQUEST" } },
+		);
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByRole("link", { name: "안내" });
+		fireEvent.contextMenu(canvasElement.querySelector('[data-slot="list-table-canvas"]') as HTMLElement);
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "새 폴더" }));
+		const input = await within(document.body).findByLabelText("폴더 이름");
+		await userEvent.type(input, "새 폴더");
+		await userEvent.click(within(document.body).getByRole("button", { name: "만들기" }));
+		await within(document.body).findByText("보낸 값이 맞지 않아요.");
+
+		await userEvent.clear(input);
+		await userEvent.click(within(document.body).getByRole("button", { name: "만들기" }));
+		await within(document.body).findByText("폴더 이름을 입력해 주세요.");
+		await userEvent.type(input, "다른 이름");
+		expect(within(document.body).queryByText("보낸 값이 맞지 않아요.")).toBeNull();
 	},
 };

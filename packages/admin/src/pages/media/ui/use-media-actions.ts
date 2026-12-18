@@ -2,10 +2,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
-import type { FolderDialogState } from "../../../entities/folder/ui/folder-dialogs.tsx";
+import { useFolderActions } from "../../../entities/folder/ui/use-folder-actions.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
 import { replaceMediaFile, type UploadTransport, uploadMediaFile } from "../../../entities/media/api/upload.ts";
-import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useNotice } from "../../../shared/lib/use-notice.ts";
@@ -44,10 +43,6 @@ export function useMediaActions({
 	const notice = useNotice<readonly string[]>({ plainMs: 4500, undoMs: 4500 });
 	const { run: runGuarded } = writeLock;
 	const showToast = notice.show;
-	const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
-	const [folderError, setFolderError] = useState<string | null>(null);
-	// 방금 만들거나 이름을 바꾼 폴더: 폴더가 접혀 있어도 보이게 한다.
-	const [savedFolderId, setSavedFolderId] = useState<string | null>(null);
 	const [moveTarget, setMoveTarget] = useState<{ kind: "folder" | "file"; id: string; folderId: string | null } | null>(
 		null,
 	);
@@ -57,6 +52,7 @@ export function useMediaActions({
 			queryClient.invalidateQueries({ queryKey: folderQueries.list(client, "media").queryKey }),
 		]);
 	}, [client, queryClient]);
+	const folders = useFolderActions({ scope: "media", lock: writeLock, notify: showToast, invalidate: invalidateAll });
 
 	const trash = useMediaTrash({
 		activeFileId,
@@ -64,52 +60,23 @@ export function useMediaActions({
 		runGuarded,
 		invalidateAll,
 		showToast,
+		trashFolder: folders.trash,
 		onSetSelectedIds,
 		onCloseDetailAfterTrash,
 		onExitTrashedFolder,
 	});
 
-	const handleFolderSubmit = useCallback(
-		async (name: string) => {
-			if (!folderDialog) return;
-			await runGuarded(async () => {
-				try {
-					if (folderDialog.mode === "create") {
-						const created = await client.folders.create({ scope: "media", name, parent_id: currentFolderId });
-						setSavedFolderId(created.id);
-						showToast(m.list.folderCreated);
-					} else if (folderDialog.folder) {
-						await client.folders.update({ id: folderDialog.folder.id, name });
-						setSavedFolderId(folderDialog.folder.id);
-						showToast(m.list.folderRenamed);
-					}
-					setFolderDialog(null);
-					setFolderError(null);
-					await invalidateAll();
-				} catch (error) {
-					if (error instanceof AdminClientError && error.code === "CONFLICT") {
-						setFolderError(m.list.folderConflictError);
-						return;
-					}
-					showToast(errorMessage(m, error));
-				}
-			});
-		},
-		[client, currentFolderId, folderDialog, invalidateAll, m, runGuarded, showToast],
-	);
-
 	const handleMoveSelect = useCallback(
 		async (targetFolderId: string | null) => {
 			if (!moveTarget) return;
+			if (moveTarget.kind === "folder") {
+				if (await folders.move(moveTarget.id, targetFolderId)) setMoveTarget(null);
+				return;
+			}
 			await runGuarded(async () => {
 				try {
-					if (moveTarget.kind === "folder") {
-						await client.folders.update({ id: moveTarget.id, parent_id: targetFolderId });
-						showToast(m.list.folderMoved);
-					} else {
-						await client.media.update({ id: moveTarget.id, folder_id: targetFolderId });
-						showToast(m.media.moved);
-					}
+					await client.media.update({ id: moveTarget.id, folder_id: targetFolderId });
+					showToast(m.media.moved);
 					setMoveTarget(null);
 					await invalidateAll();
 				} catch (error) {
@@ -117,7 +84,7 @@ export function useMediaActions({
 				}
 			});
 		},
-		[client, invalidateAll, m, moveTarget, runGuarded, showToast],
+		[client, folders.move, invalidateAll, m, moveTarget, runGuarded, showToast],
 	);
 
 	const handleUploadFiles = useCallback(
@@ -201,27 +168,14 @@ export function useMediaActions({
 		pending: writeLock.pending,
 		uploadPending: uploadLock.pending,
 		notice: notice.notice,
-		savedFolderId,
-		folderDialog,
-		folderError,
+		folders,
 		moveTarget,
 		...trash,
-		openCreateFolder: () => {
-			setFolderError(null);
-			setFolderDialog({ mode: "create" });
-		},
-		openRenameFolder: (folder: Folder) => {
-			setFolderError(null);
-			setFolderDialog({ mode: "rename", folder });
-		},
-		closeFolderDialog: () => {
-			setFolderDialog(null);
-			setFolderError(null);
-		},
+		// 창을 연 순간의 폴더에 만든다.
+		openCreateFolder: () => folders.openCreate(currentFolderId),
 		openMoveFolder: (folder: Folder) => setMoveTarget({ kind: "folder", id: folder.id, folderId: folder.parent_id }),
 		openMoveFile: (id: string, folderId: string | null) => setMoveTarget({ kind: "file", id, folderId }),
 		closeMoveDialog: () => setMoveTarget(null),
-		handleFolderSubmit,
 		handleMoveSelect,
 		handleUploadFiles,
 		handleRenameFile,

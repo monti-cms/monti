@@ -101,7 +101,7 @@ export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchC
 	useEffect(() => {
 		const onKeyDown = (event: globalThis.KeyboardEvent) => {
 			if (event.isComposing || event.keyCode === 229 || event.key !== "Escape") return;
-			if (actions.folderDialog || actions.moveTarget || actions.trashConfirm) return;
+			if (actions.folders.dialog || actions.moveTarget || actions.trashConfirm) return;
 			if (effectiveSelectedIds.size > 0) {
 				setSelectedIds(new Set());
 				return;
@@ -111,7 +111,7 @@ export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchC
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, [
-		actions.folderDialog,
+		actions.folders.dialog,
 		actions.moveTarget,
 		actions.trashConfirm,
 		effectiveSelectedIds.size,
@@ -138,7 +138,7 @@ export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchC
 	const folderActions = {
 		onOpenFolder: (folderId: string) => handleSelectFolder(folderId),
 		onOpenParent: handleSelectFolder,
-		onRenameFolder: actions.openRenameFolder,
+		onRenameFolder: actions.folders.openRename,
 		onMoveFolder: actions.openMoveFolder,
 		onTrashFolder: actions.requestTrashFolder,
 	};
@@ -155,7 +155,7 @@ export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchC
 		parentFolderId: data.parentFolderId,
 		children: data.visibleFolders,
 		limit: data.viewPrefs.view === "list" ? FOLDER_LIMIT.table : FOLDER_LIMIT.shelf,
-		keepId: actions.savedFolderId,
+		keepId: actions.folders.keepId,
 	});
 	const emptyState = data.isNoMatch ? (
 		<MediaNoMatchState onClear={data.clearFilters} />
@@ -304,13 +304,10 @@ export function MediaPage({ folder, file, aiLauncher, uploadTransport, onSearchC
 			<MediaDialogs
 				folders={data.folders}
 				pending={actions.pending}
-				folderDialog={actions.folderDialog}
-				folderError={actions.folderError}
+				folderActions={actions.folders}
 				moveTarget={actions.moveTarget}
 				disabledMoveFolderIds={disabledMoveFolderIds}
 				trashConfirm={actions.trashConfirm}
-				onCloseFolderDialog={actions.closeFolderDialog}
-				onSubmitFolder={actions.handleFolderSubmit}
 				onCloseMoveDialog={actions.closeMoveDialog}
 				onSelectMoveFolder={actions.handleMoveSelect}
 				onCloseTrashConfirm={actions.closeTrashConfirm}

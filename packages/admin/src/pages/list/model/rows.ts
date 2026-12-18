@@ -121,5 +121,3 @@ export function unpublishableIds(
 ): string[] {
 	return selectedIdsByStatuses(entries, selectedIds, selectedLocale, UNPUBLISHABLE_STATES);
 }
-
-export { descendantFolderIds } from "../../../entities/folder/model/tree.ts";
