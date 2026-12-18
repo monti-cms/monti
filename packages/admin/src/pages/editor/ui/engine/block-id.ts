@@ -99,6 +99,9 @@ export const BlockIdExtension = Extension.create({
 		return [
 			new Plugin({
 				key: new PluginKey("montiUniqueBlockId"),
+				// 편집기의 모든 상태에서 블록은 비어 있지 않고 겹치지 않는 id를 갖는다. 처음 상태는 변환기(`docToTiptap`)가,
+				// 그 뒤는 이 플러그인이 블록이 생긴 같은 상태 갱신 안에서 지킨다. 그래서 한글 조합 중인 블록은 이미 id가 있고,
+				// 여기서 그 블록의 속성을 바꿀 일이 없다(속성이 바뀌면 화면 요소가 갈려 조합이 끊긴다).
 				appendTransaction(transactions, oldState, newState) {
 					if (!transactions.some((tr) => tr.docChanged)) return null;
 					const taken = blockIdsIn(newState.doc);

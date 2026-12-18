@@ -1,7 +1,7 @@
 import type { Block } from "../../../data/types.ts";
 import type { TiptapNode } from "./tiptap-json.ts";
 
-/** `Block.id`를 갖는 TipTap 노드 종류. */
+/** `Block.id`를 갖는 TipTap 노드 종류. 편집기 플러그인과 변환기 테스트가 함께 쓴다. */
 export const BLOCK_ID_TYPES: ReadonlySet<string> = new Set([
 	"paragraph",
 	"heading",
@@ -44,11 +44,9 @@ function collectReservedIds(nodes: readonly TiptapNode[] | undefined, reserved: 
 	}
 }
 
-/** `nodes`에 이미 있는 id를 예약한 창구를 만든다. */
-export function createBlockIds(nodes: readonly TiptapNode[] | undefined): BlockIds {
-	const reserved = new Set<string>();
+/** 예약한 id를 피해 새 id를 나눠 주는 창구. */
+function issuer(reserved: ReadonlySet<string>): BlockIds {
 	const emitted = new Set<string>();
-	collectReservedIds(nodes, reserved);
 	return {
 		take(preferred) {
 			if (typeof preferred === "string" && preferred !== "" && !emitted.has(preferred)) {
@@ -62,6 +60,20 @@ export function createBlockIds(nodes: readonly TiptapNode[] | undefined): BlockI
 			return id;
 		},
 	};
+}
+
+/** `nodes`에 이미 있는 id를 예약한 창구를 만든다. */
+export function createBlockIds(nodes: readonly TiptapNode[] | undefined): BlockIds {
+	const reserved = new Set<string>();
+	collectReservedIds(nodes, reserved);
+	return issuer(reserved);
+}
+
+/** 저장된 블록 트리의 id를 모두 예약한 창구. 변환기가 새로 만드는 블록에 겹치지 않는 id를 준다. */
+export function blockIdsOf(blocks: readonly Block[]): BlockIds {
+	const reserved = new Set<string>();
+	for (const block of blocks) collectRawIds(block, reserved);
+	return issuer(reserved);
 }
 
 function renewed(block: Block, fresh: () => string): Block {

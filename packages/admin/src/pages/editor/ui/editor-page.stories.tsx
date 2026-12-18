@@ -1609,3 +1609,49 @@ export const SwitchToTemplateHidesPreviousEntry: Story = {
 		expect((canvas.getByRole("textbox", { name: "제목" }) as HTMLTextAreaElement).value).toBe("");
 	},
 };
+
+export const TypeIntoEmptyContainers: Story = {
+	name: "회귀: 빈 인용으로 저장된 글에서 인용 안에 첫 글자를 쳐도 문단 요소를 다시 만들지 않는다",
+	render: () => (
+		<EditorHarness
+			client={seedFixtures((fixtures) => {
+				const draft = fixtures.entries.find((entry) => entry.id === DRAFT_ID);
+				if (draft) {
+					draft.body = {
+						blocks: [
+							{ id: "q-1", type: "quote", children: [] },
+							{ id: "l-1", type: "bulletList", children: [] },
+						],
+					};
+				}
+			})}
+			collection="posts"
+			id={DRAFT_ID}
+			autosaveDelayMs={60_000}
+		/>
+	),
+	play: async ({ canvasElement }) => {
+		const body = await within(canvasElement).findByRole("textbox", { name: "본문" });
+		// 입력하기 전의 인용 안 문단과 목록 항목 안 문단.
+		const [quoted, listed] = await waitFor(() => {
+			const found = [body.querySelector("blockquote p"), body.querySelector("ul li p")];
+			expect(found.every(Boolean)).toBe(true);
+			return found as HTMLElement[];
+		});
+		await userEvent.click(quoted as HTMLElement);
+		await userEvent.keyboard("가");
+		// 고치기 전에는 첫 글자에 모든 빈 블록이 id를 받아 목록 문단도 갈린다. 화면에 있는 문단을 눌러 이어 친다.
+		await userEvent.click(body.querySelector("ul li p") as HTMLElement);
+		await userEvent.keyboard("나");
+		await waitFor(() => {
+			expect([body.querySelector("blockquote p")?.textContent, body.querySelector("ul li p")?.textContent]).toEqual([
+				"가",
+				"나",
+			]);
+		});
+		expect([body.querySelector("blockquote p") === quoted, body.querySelector("ul li p") === listed]).toEqual([
+			true,
+			true,
+		]);
+	},
+};

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Block, Doc } from "../../../data/types.ts";
-import { renewChildIds } from "./block-ids.ts";
+import { BLOCK_ID_TYPES, renewChildIds } from "./block-ids.ts";
 import { docToTiptap, tiptapToDoc } from "./doc-adapter.ts";
 import { isSafeUrl } from "./editor-model.ts";
 import type { TiptapMark, TiptapNode } from "./tiptap-json.ts";
@@ -31,11 +31,51 @@ describe("본문 변환 회귀", () => {
 
 	it("항목이 없는 목록은 빈 항목 하나를 담은 목록으로 연다", () => {
 		const empty = ["bulletList", "orderedList", "checklist"].flatMap((type) => opened(list(type)));
-		expect(empty.map((node) => [node.type, node.content?.map((each) => [each.type, each.content])])).toEqual([
-			["bulletList", [["listItem", [{ type: "paragraph" }]]]],
-			["orderedList", [["listItem", [{ type: "paragraph" }]]]],
-			["taskList", [["taskItem", [{ type: "paragraph" }]]]],
+		const types = (node: TiptapNode): unknown[] => [node.type, ...(node.content ?? []).map(types)];
+		expect(empty.map(types)).toEqual([
+			["bulletList", ["listItem", ["paragraph"]]],
+			["orderedList", ["listItem", ["paragraph"]]],
+			["taskList", ["taskItem", ["paragraph"]]],
 		]);
+	});
+
+	it("편집기를 열 때 변환기가 만드는 빈 문단과 빈 항목에도 겹치지 않는 블록 id를 준다", () => {
+		const every: Block[] = [
+			paragraph("b-1", "가"),
+			{ id: "h-1", type: "heading", attrs: { level: 2 }, content: [text("제목")] },
+			{ id: "c-1", type: "codeBlock", content: [text("a")] },
+			{ id: "d-1", type: "divider" },
+			{ id: "q-1", type: "quote", children: [paragraph("p-2", "인용")] },
+			{ id: "ul-1", type: "bulletList", children: [item("li-1", paragraph("p-3", "항목"))] },
+			{ id: "ol-1", type: "orderedList", children: [item("li-2", paragraph("p-4", "하나"))] },
+			{ id: "cl-1", type: "checklist", children: [item("li-3", paragraph("p-5", "할 일"))] },
+			{ id: "img-1", type: "image", attrs: { src: "https://x.dev/a.png", alt: "그림" } },
+			{ id: "f-1", type: "file", attrs: { url: "https://x.dev/a.pdf", label: "파일" } },
+			{ id: "t-1", type: "table", attrs: { rows: [[[text("칸")]]] } },
+			{ id: "call-1", type: "callout", attrs: { tone: "info" } },
+			{ id: "p-6", type: "paragraph", content: [text("참조"), { type: "footnoteRef", id: "fn-1" }] },
+			{ id: "fn-1", type: "footnote", content: [text("각주")] },
+			{ id: "q-2", type: "quote", children: [] },
+			{ id: "ul-2", type: "bulletList", children: [item("li-4")] },
+			{ id: "cl-2", type: "checklist", children: [item("li-5")] },
+			{ id: "ul-3", type: "bulletList", children: [] },
+			{ id: "ol-3", type: "orderedList", children: [] },
+			{ id: "cl-3", type: "checklist", children: [] },
+		];
+		const stored = ["b-1", "h-1", "c-1", "d-1", "q-1", "p-2", "ul-1", "li-1", "p-3", "ol-1", "li-2", "p-4"]
+			.concat(["cl-1", "li-3", "p-5", "img-1", "f-1", "t-1", "call-1", "p-6", "fn-1", "q-2", "ul-2", "li-4"])
+			.concat(["cl-2", "li-5", "ul-3", "ol-3", "cl-3"]);
+		const idsOf = (nodes: readonly TiptapNode[] = []): unknown[] =>
+			nodes.flatMap((node) => [
+				...(BLOCK_ID_TYPES.has(node.type) ? [node.attrs?.blockId] : []),
+				...idsOf(node.content),
+			]);
+		for (const doc of [{ blocks: [] }, { blocks: every }]) {
+			const ids = idsOf(docToTiptap(doc).content);
+			expect(ids.every((id) => typeof id === "string" && id !== "")).toBe(true);
+			expect(new Set(ids).size).toBe(ids.length);
+			if (doc.blocks.length > 0) expect(stored.filter((id) => !ids.includes(id))).toEqual([]);
+		}
 	});
 
 	it("첫 블록이 문단이 아닌 항목이 있는 목록은 원형 그대로 보존한다", () => {
