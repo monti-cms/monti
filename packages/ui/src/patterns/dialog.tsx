@@ -21,9 +21,10 @@ const TITLE = "min-w-0 flex-1 truncate text-type-heading";
 const DESCRIPTION = "text-ink-soft text-type-menu";
 const FOOTER = "flex justify-end gap-2 pt-1";
 
-/** 넓은 대화상자: 높이를 592px(미디어 격자 두 줄 반)로 고정해 찾은 개수가 달라져도 창이 출렁이지 않는다. 버튼 줄 위에 판 끝까지 닿는 선을 긋고, 내용은 그 선까지 스크롤된다. */
+/** 넓은 대화상자: 높이를 592px(미디어 격자 두 줄 반)로 고정해 찾은 개수가 달라져도 창이 출렁이지 않는다. 내용은 버튼 줄 위 선까지 스크롤된다. */
 const WIDE_CONTENT = "h-148 max-h-[calc(100%-2rem)] sm:max-w-[min(54rem,calc(100%-2rem))]";
-const WIDE_FOOTER = "-mx-5 border-line border-t dark:border-line-soft px-5 pt-4";
+/** 넓은 대화상자의 버튼 줄: 판 가장자리까지 닿는 49px 띠(선 1 + 위아래 10 + 28px 버튼). 버튼은 `size="sm"`으로 준다. */
+const WIDE_FOOTER = "-mx-5 -mb-5 border-line border-t dark:border-line-soft px-3 py-2.5";
 
 export interface DialogProps {
 	open?: boolean;

@@ -1,13 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ChevronRight, Folder, FolderUp, Upload } from "lucide-react";
 import { useState } from "react";
-import { expect, screen, waitFor } from "storybook/test";
-import { Button, Icon, Input } from "../foundation.ts";
+import { expect, fn, screen, waitFor } from "storybook/test";
+import { Button, Icon, Input, Radio, RadioGroup } from "../foundation.ts";
 import { focusRing } from "../lib/utils.ts";
 import { Dialog } from "./dialog.tsx";
 import { EmptyState } from "./empty-state.tsx";
 import { HeaderCrumbButton } from "./page-shell.tsx";
 import { SearchInput } from "./search-input.tsx";
+import { Pager } from "./status-bar.tsx";
 
 const meta = {
 	title: "Components/Overlays/Dialog",
@@ -106,8 +107,27 @@ function MediaPickerDialogDemo() {
 			}
 			actions={
 				<>
-					<Button variant="quiet">취소</Button>
-					<Button variant="primary">넣기</Button>
+					<div className="me-auto">
+						<Pager
+							size="sm"
+							page={1}
+							totalPages={2}
+							previousLabel="이전 쪽"
+							nextLabel="다음 쪽"
+							onPageChange={fn()}
+							pageSize={24}
+							pageSizes={[24, 48]}
+							pageSizeLabel="한 쪽에 보일 수"
+							formatPageSize={(size) => `${size}개씩`}
+							onPageSizeChange={fn()}
+						/>
+					</div>
+					<Button variant="quiet" size="sm">
+						취소
+					</Button>
+					<Button variant="primary" size="sm">
+						넣기
+					</Button>
 				</>
 			}
 		>
@@ -142,25 +162,26 @@ function MediaPickerDialogDemo() {
 						<EmptyState title="파일이 없어요" />
 					</div>
 				) : (
-					// 실제 미디어 고르기는 관리 화면의 TileGrid를 쓴다. 여기서는 같은 격자 · 테두리로 자리만 보인다.
-					<fieldset
-						aria-label="이미지"
-						className="grid grid-cols-[repeat(auto-fill,minmax(184px,1fr))] content-start gap-x-4 gap-y-5"
-					>
-						{visibleFiles.map((file) => (
-							<label key={file.name} className="group/tile relative flex min-w-0 cursor-pointer flex-col gap-2">
-								<input
-									type="radio"
-									name="image"
-									checked={picked === file.name}
-									onChange={() => setPicked(file.name)}
-									className="peer sr-only"
-								/>
-								<span className="block h-36 rounded-block border border-line bg-fill transition-[border-color,box-shadow] duration-150 group-hover/tile:border-line-strong peer-checked:border-primary peer-checked:ring-2 peer-checked:ring-primary/20 peer-focus-visible:outline-2 peer-focus-visible:outline-focus motion-reduce:transition-none" />
-								<span className="truncate font-semibold text-ink text-type-menu">{file.name}</span>
-							</label>
-						))}
-					</fieldset>
+					// 실제 미디어 고르기는 관리 화면의 PickTile을 쓴다. 여기서는 같은 격자 · 둥근 고르기 표시 · 테두리로 자리만 보인다.
+					<RadioGroup aria-label="이미지" value={picked} onValueChange={(value) => setPicked(String(value))}>
+						<div className="grid grid-cols-[repeat(auto-fill,minmax(184px,1fr))] content-start gap-x-4 gap-y-5">
+							{visibleFiles.map((file) => (
+								<div key={file.name} className="group/tile relative flex min-w-0 flex-col gap-2">
+									<span
+										className={`block h-36 rounded-block border bg-fill transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none ${
+											picked === file.name
+												? "border-primary ring-2 ring-primary"
+												: "border-line group-hover/tile:border-line-strong"
+										}`}
+									/>
+									<span className="truncate font-semibold text-ink text-type-menu">{file.name}</span>
+									<span className="absolute start-2 top-2">
+										<Radio variant="badge" value={file.name} aria-label={file.name} />
+									</span>
+								</div>
+							))}
+						</div>
+					</RadioGroup>
 				)}
 			</div>
 		</Dialog>
@@ -183,9 +204,10 @@ export const SizeLg: Story = {
 		const body = dialog.querySelector('[data-slot="dialog-body"]') as HTMLElement;
 		await expect(body.scrollHeight).toBeGreaterThan(body.clientHeight);
 		await expect(getComputedStyle(footer).borderTopWidth).toBe("1px");
+		// 버튼 줄은 판 가장자리까지 닿는 49px 띠다(선 1 + 위아래 10 + 28px 버튼).
+		await expect(footer.offsetHeight).toBe(49);
+		await expect(footer.getBoundingClientRect().bottom).toBeCloseTo(dialog.getBoundingClientRect().bottom, 1);
 		await userEvent.click(screen.getByRole("radio", { name: "둑길 2.jpg" }));
 		await expect(screen.getByRole("radio", { name: "둑길 2.jpg" })).toBeChecked();
-		// 내용이 길어도 버튼 줄은 판 안에 남는다.
-		await expect(footer.getBoundingClientRect().bottom).toBeLessThanOrEqual(dialog.getBoundingClientRect().bottom);
 	},
 };

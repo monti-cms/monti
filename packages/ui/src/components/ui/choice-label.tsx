@@ -36,3 +36,12 @@ export function ChoiceLabel({
 		</label>
 	);
 }
+
+/** 체크박스·라디오 공용 둥근 고르기 표시(`variant="badge"`): 카드 모서리에 서는 24px 원. 꺼지면 흰 바탕에 굵은 선, 켜지면 primary에 흰 체크. */
+export const CHOICE_BADGE =
+	"size-6 rounded-full border-line-strong bg-block text-on-primary data-checked:border-primary data-checked:bg-primary";
+
+/** 둥근 고르기 표시 안 체크 아이콘의 크기. */
+export const CHOICE_BADGE_ICON = "[&>svg]:size-3.5";
+
+export type ChoiceVariant = "box" | "badge";
