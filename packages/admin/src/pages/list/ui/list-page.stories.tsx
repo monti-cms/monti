@@ -1695,3 +1695,34 @@ export const RegressionDeletedFolderFallsBackToRoot: Story = {
 		expect(await canvas.findByRole("link", { name: "루트 복귀 글" })).toBeVisible();
 	},
 };
+
+export const RegressionNarrowResizeKeepsOtherColumns: Story = {
+	name: "회귀: 좁은 폭에서 제목 열을 좁힌 뒤 넓은 폭으로 돌아오면, 끈 두 열 밖의 상태 열 폭은 기본과 같다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			entries: [...makeTagAndSeries(), makeEntry("p-1", "열 너비 테스트 글", { tags: ["tag-design"] })],
+		}));
+		return (
+			<div data-testid="width-frame">
+				<ListStoryHarness client={client} />
+			</div>
+		);
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "열 너비 테스트 글" });
+		const frame = canvas.getByTestId("width-frame");
+		const statusWidth = () => canvas.getByRole("columnheader", { name: "상태" }).getBoundingClientRect().width;
+		const wideStatus = statusWidth();
+
+		frame.style.width = "700px";
+		// 좁은 폭에서는 상태 열이 최소 폭(100px)에 걸린다.
+		await waitFor(() => expect(Math.round(statusWidth())).toBe(100));
+		canvas.getByRole("button", { name: "제목 열 너비 조절" }).focus();
+		await userEvent.keyboard("{ArrowLeft}");
+		await waitFor(() => expect(localStorage.getItem("monti.admin.listColumns")).not.toBeNull());
+
+		frame.style.width = "";
+		await waitFor(() => expect(Math.abs(statusWidth() - wideStatus)).toBeLessThan(1));
+	},
+};

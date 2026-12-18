@@ -117,6 +117,8 @@ export interface TableHeadProps extends Omit<Locked<"th">, "align" | "width">, C
 	onResizeStart?: () => void;
 	/** 오른쪽 경계선을 끌어 인접 열과 폭을 나눠 가질 때 호출된다(`deltaPx`, `startWidth`, `nextStartWidth`). */
 	onResize?: (deltaPx: number, startWidth: number, nextStartWidth: number) => void;
+	/** 포인터를 떼거나 키보드로 한 번 조절을 마쳤을 때 호출된다(저장 시점). */
+	onResizeEnd?: () => void;
 	/** 경계선을 두 번 누르거나 Home 키를 눌렀을 때 기본 비율로 돌린다. */
 	onResetWidth?: () => void;
 	/** 너비 조절 손잡이의 접근성 이름. */
@@ -131,6 +133,7 @@ export function TableHead({
 	widthPercent,
 	onResizeStart,
 	onResize,
+	onResizeEnd,
 	onResetWidth,
 	resizeLabel = "열 너비 조절",
 	children,
@@ -167,6 +170,7 @@ export function TableHead({
 			window.removeEventListener("pointermove", onMove);
 			window.removeEventListener("pointerup", onUp);
 			window.removeEventListener("pointercancel", onUp);
+			onResizeEnd?.();
 		};
 		window.addEventListener("pointermove", onMove);
 		window.addEventListener("pointerup", onUp);
@@ -180,6 +184,7 @@ export function TableHead({
 			const { startWidth, nextStartWidth } = measurePair();
 			onResizeStart?.();
 			onResize(event.key === "ArrowRight" ? RESIZE_STEP : -RESIZE_STEP, startWidth, nextStartWidth);
+			onResizeEnd?.();
 		} else if (event.key === "Home" && onResetWidth) {
 			event.preventDefault();
 			onResetWidth();
