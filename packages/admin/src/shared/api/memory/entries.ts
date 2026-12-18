@@ -267,14 +267,14 @@ export const entries: Handlers<"entries"> = {
 		}));
 		return { out: step.out, next: { ...step.next, publishedSnapshots: nextSnapshots } };
 	},
-	publish: (state, input) =>
-		setPublication(
-			state,
-			input.id,
-			input.locale,
-			"published",
-			input.published_at === undefined ? new Date() : new Date(input.published_at),
-		),
+	publish: (state, input) => {
+		const entry = found(state.entries, input.id, "글");
+		const status = entry.locales[input.locale ?? entry.source_locale];
+		// core처럼 시각 없이 다시 발행하면 그 언어가 처음 발행된 시각을 둔다. 처음 발행이면 지금이다.
+		const kept = status === "published" || status === "changed" ? entry.published_at : null;
+		const at = input.published_at === undefined ? (kept ?? new Date()) : new Date(input.published_at);
+		return setPublication(state, input.id, input.locale, "published", at);
+	},
 	unpublish: (state, input) => setPublication(state, input.id, input.locale, "draft", null),
 	duplicate: (state, input) => {
 		const source = found(state.entries, input.id, "글");

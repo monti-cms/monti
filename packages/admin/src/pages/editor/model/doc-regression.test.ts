@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Block, Doc } from "../../../data/types.ts";
+import { renewChildIds } from "./block-ids.ts";
 import { docToTiptap, tiptapToDoc } from "./doc-adapter.ts";
 import { isSafeUrl } from "./editor-model.ts";
 import type { TiptapMark, TiptapNode } from "./tiptap-json.ts";
@@ -78,6 +79,14 @@ describe("본문 변환 회귀", () => {
 		expect(savedMarks({ type: "link", attrs: { href: " https://x.dev/a\tb" } })).toBeUndefined();
 	});
 
+	it("주소가 없는 링크(사이트가 다시 정의한 링크)는 속성 그대로 저장하고, 위험한 주소의 링크는 지금처럼 뺀다", () => {
+		const linked = (id: string, mark: Record<string, unknown>): Block =>
+			({ id, type: "paragraph", content: [{ type: "text", text: "글", marks: [mark] }] }) as Block;
+		const kept = [linked("p-1", { type: "link", entryId: "e-1" }), linked("p-2", { type: "link" })];
+		const unsafe = linked("p-3", { type: "link", href: "javascript:x", entryId: "e-1" });
+		expect(tiptapToDoc(docToTiptap({ blocks: [...kept, unsafe] })).blocks).toEqual([...kept, paragraph("p-3", "글")]);
+	});
+
 	it("글 블록의 정렬은 편집기 속성으로 열고, 쓸 수 없는 정렬 값은 지우지 않고 그대로 저장한다", () => {
 		const blocks: Block[] = [
 			{ ...paragraph("p-1", "가"), attrs: { align: "center", tone: "info" } },
@@ -87,6 +96,22 @@ describe("본문 변환 회귀", () => {
 		];
 		expect(opened(...blocks).map((node) => node.attrs?.align)).toEqual(["center", "right", "left", undefined]);
 		expect(tiptapToDoc(docToTiptap({ blocks })).blocks).toEqual(blocks);
+	});
+
+	it("원형 보존 블록의 안쪽 id를 새로 받아도 각주 참조 id는 그대로다", () => {
+		const raw = list(
+			"bulletList",
+			item("i-1", { id: "p-1", type: "paragraph", content: [text("앞"), { type: "footnoteRef", id: "fn-1" }] }),
+			item("i-2", { id: "c-1", type: "codeBlock", content: [text("a")] }),
+		);
+		let count = 0;
+		const renewed = renewChildIds(raw, () => `n-${++count}`);
+		const ids = (block: Block): string[] => (block.children ?? []).flatMap((child) => [child.id, ...ids(child)]);
+		expect([renewed.id, ids(renewed).sort(), renewed.children?.[0]?.children?.[0]?.content?.[1]]).toEqual([
+			"list",
+			["n-1", "n-2", "n-3", "n-4"],
+			{ type: "footnoteRef", id: "fn-1" },
+		]);
 	});
 
 	it("복제해 새 id를 받은 원형 보존 블록은 그 id로 저장한다", () => {

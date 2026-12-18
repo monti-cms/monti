@@ -1,6 +1,25 @@
 import type { Block } from "../../../data/types.ts";
 import type { TiptapNode } from "./tiptap-json.ts";
 
+/** `Block.id`를 갖는 TipTap 노드 종류. */
+export const BLOCK_ID_TYPES: ReadonlySet<string> = new Set([
+	"paragraph",
+	"heading",
+	"bulletList",
+	"orderedList",
+	"listItem",
+	"taskList",
+	"taskItem",
+	"blockquote",
+	"codeBlock",
+	"horizontalRule",
+	"image",
+	"file",
+	"table",
+	"footnote",
+	"montiRawBlock",
+]);
+
 /** 변환 한 번 동안 블록 id를 겹치지 않게 나눠 주는 창구. */
 export interface BlockIds {
 	/** 기존 id는 유지하고, 비었거나 중복된 블록에만 새 id를 준다. */
@@ -8,7 +27,7 @@ export interface BlockIds {
 }
 
 /** 원형 보존 블록 트리 안의 id도 예약 집합에 모은다. */
-function collectRawIds(block: Block, reserved: Set<string>): void {
+export function collectRawIds(block: Block, reserved: Set<string>): void {
 	if (typeof block.id === "string" && block.id !== "") reserved.add(block.id);
 	for (const child of block.children ?? []) collectRawIds(child, reserved);
 }
@@ -44,3 +63,12 @@ export function createBlockIds(nodes: readonly TiptapNode[] | undefined): BlockI
 		},
 	};
 }
+
+function renewed(block: Block, fresh: () => string): Block {
+	return block.children
+		? { ...block, children: block.children.map((child) => ({ ...renewed(child, fresh), id: fresh() })) }
+		: block;
+}
+
+/** 원형 보존 블록 안쪽 자식 블록의 id를 모두 새로 받는다. 바깥 id는 노드의 `blockId`가 맡고, 글 안의 각주 참조 id는 건드리지 않는다. */
+export const renewChildIds = (block: Block, fresh: () => string): Block => renewed(structuredClone(block), fresh);

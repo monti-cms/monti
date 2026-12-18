@@ -1,26 +1,9 @@
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { type EditorState, Plugin, PluginKey, type Transaction } from "@tiptap/pm/state";
 import { Extension } from "@tiptap/react";
+import type { Block } from "../../../../data/types.ts";
+import { BLOCK_ID_TYPES, collectRawIds, renewChildIds } from "../../model/block-ids.ts";
 import { pastedBlockAttrs } from "../../model/pasted-block.ts";
-
-/** `Block.id`를 갖는 노드. */
-const ID_BLOCKS = new Set([
-	"paragraph",
-	"heading",
-	"bulletList",
-	"orderedList",
-	"listItem",
-	"taskList",
-	"taskItem",
-	"blockquote",
-	"codeBlock",
-	"horizontalRule",
-	"image",
-	"file",
-	"table",
-	"footnote",
-	"montiRawBlock",
-]);
 
 /** 복사한 HTML의 JSON 속성을 읽는다. 깨진 값은 없는 것으로 본다. */
 export function parseJsonAttr(raw: string | null): unknown {
@@ -42,14 +25,22 @@ export function newBlockId(taken: ReadonlySet<string>): string {
 	return id;
 }
 
-/** 문서에 이미 있는 블록 id. */
+/** 문서에 이미 있는 블록 id. 원형 보존 블록 안쪽 블록의 id도 모은다. */
 export function blockIdsIn(doc: ProseMirrorNode): Set<string> {
 	const ids = new Set<string>();
 	doc.descendants((node) => {
 		const id = idOf(node);
 		if (id) ids.add(id);
+		if (node.type.name === "montiRawBlock" && node.attrs.raw) collectRawIds(node.attrs.raw as Block, ids);
 	});
 	return ids;
+}
+
+/** `taken`에 없는 새 블록 id를 받아 `taken`에 넣는다. */
+function claim(taken: Set<string>): string {
+	const id = newBlockId(taken);
+	taken.add(id);
+	return id;
 }
 
 /** `pos`가 `transactions`를 지나 옮겨 간 자리. 그 사이에 지워졌으면 없다. */
@@ -69,7 +60,7 @@ function keptBlocks(transactions: readonly Transaction[], oldState: EditorState,
 	const positions = new Set<number>();
 	oldState.doc.descendants((node, pos) => {
 		const id = idOf(node);
-		if (!ID_BLOCKS.has(node.type.name) || id === null || ids.has(id)) return;
+		if (!BLOCK_ID_TYPES.has(node.type.name) || id === null || ids.has(id)) return;
 		const at = mapThrough(transactions, pos);
 		const now = at === null ? null : newState.doc.nodeAt(at);
 		if (at === null || now?.type.name !== node.type.name || now.attrs.blockId !== id) return;
@@ -85,7 +76,7 @@ export const BlockIdExtension = Extension.create({
 	addGlobalAttributes() {
 		return [
 			{
-				types: [...ID_BLOCKS],
+				types: [...BLOCK_ID_TYPES],
 				attributes: {
 					blockId: {
 						default: null,
@@ -114,17 +105,24 @@ export const BlockIdExtension = Extension.create({
 					const { ids: seen, positions: kept } = keptBlocks(transactions, oldState, newState);
 					const tr = newState.tr;
 					newState.doc.descendants((node, pos) => {
-						if (!ID_BLOCKS.has(node.type.name) || kept.has(pos)) return;
+						if (!BLOCK_ID_TYPES.has(node.type.name) || kept.has(pos)) return;
 						const id = idOf(node);
 						if (id !== null && !seen.has(id)) {
 							seen.add(id);
 							return;
 						}
-						const next = newBlockId(taken);
-						taken.add(next);
+						const next = claim(taken);
 						seen.add(next);
 						// 속성만 바꾼다. 이미지 같은 낱개 블록을 새 노드로 갈면 고른 상태가 풀린다.
 						tr.setNodeAttribute(pos, "blockId", next);
+						if (node.type.name === "montiRawBlock" && node.attrs.raw) {
+							// 복제·붙여넣기로 생긴 원형 보존 블록은 안쪽 블록 id도 원본과 겹친다. 저장 때 자리 순서로 매겨지지 않게 지금 새로 준다.
+							tr.setNodeAttribute(
+								pos,
+								"raw",
+								renewChildIds(node.attrs.raw as Block, () => claim(taken)),
+							);
+						}
 					});
 					return tr.docChanged ? tr.setMeta("addToHistory", false) : null;
 				},

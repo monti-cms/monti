@@ -19,12 +19,15 @@ function montiMarkToTiptap(mark: RawMark): TiptapMark {
 	return { type: "montiRawMark", attrs: { raw: structuredClone(mark) } };
 }
 
-/** 저장해도 되는 원형 보존 마크. 링크 주소는 앞뒤 공백을 빼고, 마크가 아니거나 위험한 링크면 `null`이다. */
+/**
+ * 저장해도 되는 원형 보존 마크. 링크 주소는 앞뒤 공백을 빼고, 마크가 아니거나 위험한 주소의 링크면 `null`이다.
+ * 주소가 없는 링크(사이트가 다시 정의한 링크)는 그대로 둔다. core도 `href`를 선택 값으로 둔다.
+ */
 export function safeRawMark(raw: unknown): RawMark | null {
 	if (!raw || typeof raw !== "object") return null;
 	const mark = structuredClone(raw) as RawMark;
 	if (typeof mark.type !== "string" || mark.type === "") return null;
-	if (mark.type !== "link") return mark;
+	if (mark.type !== "link" || mark.href === undefined) return mark;
 	const href = safeHref(mark.href);
 	return href === null ? null : { ...mark, href };
 }

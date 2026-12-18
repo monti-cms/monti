@@ -24,9 +24,13 @@ export function pastedBlockAttrs(raw: unknown): Record<string, unknown> | null {
 	return entries.length > 0 ? Object.fromEntries(entries) : null;
 }
 
-/** 링크 주소는 다듬지 않고 적힌 그대로 저장되므로 그대로 검사한다. */
-const isSavableMark = (mark: unknown): boolean =>
-	safeRawMark(mark) !== null && ((mark as RawMark).type !== "link" || isSafeUrl(String((mark as RawMark).href)));
+/** 링크 주소는 다듬지 않고 적힌 그대로 저장되므로 그대로 검사한다. 주소가 없는 링크는 거르지 않는다. */
+const isSavableMark = (mark: unknown): boolean => {
+	const saved = safeRawMark(mark);
+	return (
+		saved !== null && (saved.type !== "link" || saved.href === undefined || isSafeUrl(String((mark as RawMark).href)))
+	);
+};
 
 function isSavableInline(node: unknown): boolean {
 	if (!isInline(node)) return false;

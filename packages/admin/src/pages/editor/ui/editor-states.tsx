@@ -50,8 +50,9 @@ export function PublishedEntryView({
 						</h1>
 						{publishedEntry.body ? (
 							<BodyEditor
-								// 다시 발행한 뒤 열면 예전 발행본이 먼저 보였다가 새 발행본이 온다. 그때 본문도 새로 연다.
-								key={(publishedEntry.published_at ?? publishedEntry.updated_at).getTime()}
+								// 본문 편집기는 처음 받은 문서만 그린다. 보는 동안 다른 곳(Monti · 다른 탭)에서 다시 발행해 발행본이 바뀌면 새로 연다.
+								// 발행본은 발행할 때의 작업본 `updated_at`을 물려받으므로(core `publishEntry`), 내용이 바뀐 발행이면 이 값도 바뀐다.
+								key={publishedEntry.updated_at.getTime()}
 								doc={publishedEntry.body}
 								readOnly
 							/>

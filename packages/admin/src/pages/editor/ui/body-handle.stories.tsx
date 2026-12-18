@@ -276,3 +276,46 @@ export const LimitedHandle: Story = {
 		});
 	},
 };
+
+/** 블록 안쪽 자식 블록들의 id(바깥 id는 빼고). */
+const innerIds = (block: Block | undefined): string[] =>
+	(block?.children ?? []).flatMap((child) => [child.id, ...innerIds(child)]);
+
+const preserved: Block = {
+	id: "l-1",
+	type: "bulletList",
+	children: [
+		{ id: "li-1", type: "listItem", children: [line("p-1", "앞")] },
+		{ id: "li-2", type: "listItem", children: [{ id: "c-1", type: "codeBlock", content: [text("코드")] }] },
+	],
+};
+const duplicatingRaw = bodyScene([preserved]);
+
+export const DuplicateRawKeepsInnerIds: Story = {
+	name: "회귀: 원형 보존 블록을 복제해 위로 옮기고 저장해도 원본 안쪽 블록 id가 그대로다",
+	render: duplicatingRaw.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const raws = () => body.querySelectorAll("[data-monti-raw-block]");
+		await waitFor(() => {
+			expect(raws().length).toBe(1);
+		});
+		await openBlockMenu(raws()[0]);
+		await chooseInMenu("복제");
+		await waitFor(() => {
+			expect(raws().length).toBe(2);
+		});
+		await openBlockMenu(raws()[1]);
+		await chooseInMenu("위로");
+		const blocks = await saveBody(canvasElement, duplicatingRaw);
+		const original = blocks.find((block) => block.id === "l-1");
+		const copy = blocks.find((block) => block.id !== "l-1");
+		const copied = innerIds(copy);
+		expect([
+			blocks.indexOf(original as Block),
+			innerIds(original),
+			copied.length,
+			copied.filter((id) => innerIds(preserved).includes(id)),
+		]).toEqual([1, innerIds(preserved), innerIds(preserved).length, []]);
+	},
+};

@@ -1,4 +1,4 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { Collection, Entry, Field } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
@@ -36,6 +36,7 @@ export interface UseEditorDataInput {
 /** 편집기에 필요한 스키마·폴더·글·발행본·템플릿·관계 대상·미디어를 불러온다. */
 export function useEditorData({ collectionKey, entryId, locale, templateId, folderId, version }: UseEditorDataInput) {
 	const client = useAdminClient();
+	const queryClient = useQueryClient();
 	const isNew = entryId === NEW_ENTRY;
 
 	const schemaQuery = useQuery(schemaQueries.get(client));
@@ -54,8 +55,9 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 		retry: false,
 	});
 
+	const publishedOptions = entryQueries.published(client, entryId, locale);
 	const publishedQuery = useQuery({
-		...entryQueries.published(client, entryId, locale),
+		...publishedOptions,
 		enabled: !isNew && version === "published",
 		retry: false,
 	});
@@ -124,9 +126,12 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 		folders: foldersQuery.data ?? [],
 		relationsByCollection,
 		loadedEntry,
-		publishedEntry: publishedQuery.data,
+		// 발행본 값은 발행본 보기 안에서만 쓴다.
+		publishedEntry: version === "published" ? publishedQuery.data : undefined,
 		isPublishedLoading: publishedQuery.isPending && version === "published",
 		isPublishedError: publishedQuery.isError && version === "published",
 		retryPublished: () => void publishedQuery.refetch(),
+		/** 발행본 보기에 들어갈 때 부른다. 전에 읽어 둔 발행본(다시 발행하기 전 것일 수 있다)을 그리지 않고 새로 읽는다. */
+		forgetPublished: () => void queryClient.resetQueries({ queryKey: publishedOptions.queryKey, exact: true }),
 	};
 }

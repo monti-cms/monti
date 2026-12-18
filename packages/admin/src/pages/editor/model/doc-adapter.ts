@@ -173,7 +173,8 @@ function containerNodeToBlock(type: string, node: TiptapNode, id: string, ids: B
 /** TipTap 노드 하나를 Monti `Block`으로 바꾼다. */
 function tiptapNodeToBlock(node: TiptapNode, ids: BlockIds): Block | null {
 	if (node.type === "montiRawBlock" && node.attrs?.raw && typeof node.attrs.raw === "object") {
-		// 복제한 블록은 노드의 `blockId`만 새것이고 원형 안의 id는 옛것이다.
+		// 원형 안쪽 id는 복제할 때 플러그인이 새로 준다. 여기서는 바깥 id를 노드의 `blockId`로 맞추고,
+		// 남은 겹침은 `normalizeRawBlock`이 마지막으로 막는다(`ADM-EDT-38`).
 		const raw = node.attrs.raw as Block;
 		const { blockId } = node.attrs;
 		return normalizeRawBlock(typeof blockId === "string" && blockId !== "" ? { ...raw, id: blockId } : raw, ids);

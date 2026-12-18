@@ -243,7 +243,10 @@ export function useEditorController({
 		version,
 		// 발행본을 열면 초안 편집기가 사라지므로, 올리는 중인 파일이 있으면 기다리게 한다.
 		setVersion: (mode: "draft" | "published") => {
-			if (mode === "draft" || !actions.holdForUploads()) setVersion(mode);
+			if (mode === "draft") return setVersion("draft");
+			if (actions.holdForUploads()) return;
+			data.forgetPublished();
+			setVersion("published");
 		},
 		setUploading: setHasPendingUploads,
 		isPublishedView,

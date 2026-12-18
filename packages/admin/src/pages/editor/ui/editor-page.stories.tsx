@@ -628,7 +628,22 @@ export const ViewPublishedCopyReadOnly: Story = {
 
 export const PublishedViewFollowsRepublish: Story = {
 	name: "회귀: 발행본을 본 뒤 다시 발행하고 또 보면 새 발행본의 본문이 보인다",
-	render: () => <EditorHarness client={seedFixtures()} collection="posts" id={ENTRY_ID} autosaveDelayMs={60_000} />,
+	render: () => {
+		const base = seedFixtures();
+		let publishedReads = 0;
+		// 두 번째 발행본 읽기부터 늦춘다. 그사이 전에 읽어 둔 옛 발행본이 그려지는지 본다.
+		const client: AdminClient = {
+			...base,
+			entries: {
+				...base.entries,
+				get: async (input) => {
+					if (input.draft === false && ++publishedReads > 1) await new Promise((r) => setTimeout(r, 300));
+					return base.entries.get(input);
+				},
+			},
+		};
+		return <EditorHarness client={client} collection="posts" id={ENTRY_ID} autosaveDelayMs={60_000} />;
+	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		const body = within(document.body);
@@ -646,6 +661,10 @@ export const PublishedViewFollowsRepublish: Story = {
 		await userEvent.click(canvas.getByRole("button", { name: "저장" }));
 		await canvas.findByRole("button", { name: "변경 발행" });
 		await viewPublished();
+		expect([canvas.queryByText("옛 발행본 본문입니다."), canvas.queryByText("불러오는 중…") !== null]).toEqual([
+			null,
+			true,
+		]);
 		await waitFor(() => {
 			expect([
 				canvas.queryByRole("textbox", { name: "본문" }),

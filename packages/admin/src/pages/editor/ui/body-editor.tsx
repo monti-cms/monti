@@ -98,7 +98,6 @@ export function BodyEditor({
 		extensions,
 		content: content.current,
 		editable: !readOnly,
-		enableContentCheck: true,
 		editorProps: {
 			...pasting,
 			scrollThreshold: CARET_ROOM,
