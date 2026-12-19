@@ -101,10 +101,20 @@ export const EmptySource: Story = {
 };
 
 export const LongSource: Story = {
-	name: "긴 원문",
+	name: "긴 원문 · 카드 열기",
 	args: {
+		cardSide: "bottom",
 		children:
 			"관리자 화면에서 API 키를 만들고, 그 키를 서버의 환경 변수에 넣은 뒤 다시 시작하면 Monti가 모델을 부를 수 있다. 키는 만든 직후 한 번만 보이므로 바로 안전한 곳에 적어 둔다.",
+	},
+	play: async ({ args, canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "요약 원문" }));
+		await waitFor(() => expect(screen.getByText("원문")).toBeVisible());
+		// 같은 Field의 입력칸을 눌러 타이핑해도 원문 카드는 닫히지 않는다.
+		await userEvent.click(canvas.getByRole("textbox", { name: "요약" }));
+		await expect(screen.getByText("원문")).toBeVisible();
+		await userEvent.click(screen.getByRole("button", { name: "확인" }));
+		await expect(args.onConfirm).toHaveBeenCalledOnce();
 	},
 };
 

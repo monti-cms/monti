@@ -80,11 +80,12 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 
 ### FieldSource
 
-번역 칸의 원문 값과 상태를 컨트롤 바로 아래에 보인다. 확인하지 않은 칸(`unseen`)과 확인한 뒤 원문이 바뀐 칸(`outdated`)에만 서고, 확인한 칸에는 그리지 않는다. 스토리: `field-source.stories.tsx`.
+번역 칸의 원문 값과 상태를 컨트롤 바로 아래에 한 줄로 보인다. 확인하지 않은 칸(`unseen`)과 확인한 뒤 원문이 바뀐 칸(`outdated`)에만 서고, 확인한 칸에는 그리지 않는다. 스토리: `field-source.stories.tsx`.
 
-- 두 줄이다. 첫 줄에 흐린 `label` 600 `원문`, 끝에 `unseen`이면 `확인` · `extra`, `outdated`이고 `diff`가 있으면 `바뀜` 단추 하나만 서고, 둘째 줄에 지금 원문 값(흐린 `caption`, 최대 2줄 말줄임)이 조용히 선다.
-- `outdated`에서 `diff`를 주면 `바뀜` 단추(`status-changed` `caption` 600)를 눌렀을 때 `SourceBlock`과 같은 비교 카드(`원문이 바뀌었어요`, `popover` 바탕, `around-3` 모서리, 폭 352px)가 패널 왼쪽(`cardSide="left"` 기본, 아래 칸을 가리지 않음)에 열려 `SourceDiff` 비교와 `확인`을 보인다. 막대나 들여쓰기는 없다.
-- `확인`은 바탕 없는 24px 단추이고 글자는 본 글자(`ink`)다. `Field`의 `trail` 단추와 같이 칸 끝 안에 맞춰 선다. `name`을 주면 `요약 확인`처럼 읽힌다.
+- 한 줄이다. 왼쪽에 지금 원문 값(흐린 `caption`, 1줄 말줄임), 오른쪽 끝에 `unseen`이면 `확인` · `extra`, `outdated`이면 `바뀜` 단추(`status-changed` `caption` 600)가 선다. `원문` 라벨은 줄마다 반복하지 않는다.
+- 원문 줄이나 `바뀜` 단추를 누르면 `SourceBlock`과 같은 카드(`popover` 바탕, `around-3` 모서리, 폭 352px)가 패널 왼쪽(`cardSide="left"` 기본, 아래 칸을 가리지 않음)에 열려 `unseen`은 원문 전문(`원문`), `outdated`는 `SourceDiff` 비교(`원문이 바뀌었어요`)와 `확인`을 보인다.
+- 카드가 열린 채 같은 `Field` 안의 입력칸을 눌러 번역을 써 넣어도 카드는 닫히지 않는다. 다른 곳을 누르거나 `Esc` · `×` · `확인`으로 닫는다.
+- `확인`은 바탕 없는 24px 단추이고 글자는 본 글자(`ink`)다. `Field`의 `trail` 단추와 같이 칸 끝 안에 맞춰 선다. `name`을 주면 `요약 확인` · `요약 바뀜` · `요약 원문`으로 읽힌다.
 - `Field` 안에서는 원문 줄이 컨트롤의 설명(`aria-describedby`)으로 읽힌다. `Field` 밖(스위치 줄, 파일 칸 아래)에서는 그냥 묶음이다. 이름 줄의 `proposal`과 `trail`은 건드리지 않아 함께 설 수 있다.
 
 ### Input
