@@ -587,7 +587,7 @@ export const SidePanelTranslation: Story = {
 		// ADM-TRN-13.1
 		await waitFor(() =>
 			expect([shown, side.calls("translationStatus.update")]).toEqual([
-				["English", "미확인 1", "원문디자인확인"],
+				["English", "미확인 1", "디자인확인"],
 				[{ id: POST_ID, locale: "en", fields: { name: true } }],
 			]),
 		);
