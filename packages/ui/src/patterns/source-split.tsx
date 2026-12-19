@@ -16,9 +16,11 @@ export interface SourceSplitLabels {
 	resize: string;
 	/** 원문 칸(`aside`)의 이름. 기본 `원문`. */
 	source: string;
-	/** 행 맞춤 토글이 꺼져 있을 때의 안내. 기본 `행 맞춤 켜기`. */
+	/** 행 맞춤 토글의 고정 이름. 기본 `행 맞춤`. */
+	align: string;
+	/** 행 맞춤 토글이 꺼져 있을 때의 툴팁 안내. 기본 `행 맞춤 켜기`. */
 	alignOn: string;
-	/** 행 맞춤 토글이 켜져 있을 때의 안내. 기본 `행 맞춤 끄기`. */
+	/** 행 맞춤 토글이 켜져 있을 때의 툴팁 안내. 기본 `행 맞춤 끄기`. */
 	alignOff: string;
 }
 
@@ -82,6 +84,7 @@ export function SourceSplit({
 		close: closeLabel = "원문 닫기",
 		resize: resizeLabel = "원문 칸 너비 조절",
 		source: sourceName = "원문",
+		align: alignName = "행 맞춤",
 		alignOn: alignOnLabel = "행 맞춤 켜기",
 		alignOff: alignOffLabel = "행 맞춤 끄기",
 	} = labels ?? {};
@@ -98,7 +101,7 @@ export function SourceSplit({
 		onRatioChange?.(next, done);
 	};
 	const split = { "--monti-split": `${ratio * 100}%` } as CSSProperties;
-	const alignLabel = aligned ? alignOffLabel : alignOnLabel;
+	const alignTooltip = aligned ? alignOffLabel : alignOnLabel;
 	return (
 		<div
 			ref={setBox}
@@ -114,13 +117,13 @@ export function SourceSplit({
 						<span className="min-w-0 truncate font-semibold text-ink-soft text-type-label">{sourceLabel}</span>
 						<span className="flex-1" />
 						{onAlignedChange ? (
-							<Tooltip label={alignLabel}>
+							<Tooltip label={alignTooltip}>
 								<Button
 									variant={aligned ? "secondary" : "quiet"}
 									size="xs"
 									iconOnly
 									aria-pressed={aligned}
-									aria-label={alignLabel}
+									aria-label={alignName}
 									onClick={() => onAlignedChange(!aligned)}
 								>
 									<Icon icon={Rows2} />
@@ -166,12 +169,7 @@ export function SourceSplit({
 							>
 								{/* 끝 12px은 경계 손잡이(24px)가 덮는 자리라, 스크롤 막대가 손잡이 밑에 깔리지 않게 비운다. */}
 								<ScrollArea fade scroll={!shared}>
-									<div
-										data-slot="source-split-source-body"
-										className={
-											shared ? "flex flex-col gap-3 ps-3 pe-5 pt-10.5 pb-12" : "flex flex-col gap-3 py-6 ps-3 pe-5"
-										}
-									>
+									<div data-slot="source-split-source-body" className="flex flex-col gap-3 ps-3 pe-5 pt-10.5 pb-12">
 										{source}
 									</div>
 								</ScrollArea>

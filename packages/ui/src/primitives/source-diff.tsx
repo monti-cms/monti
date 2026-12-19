@@ -61,11 +61,7 @@ export function SourceDiff({ parts }: SourceDiffProps) {
 			);
 		} else if (change === "removed") {
 			pieces.push(
-				<del
-					key={key}
-					data-slot="source-diff-removed"
-					className="text-line-strong line-through decoration-status-changed"
-				>
+				<del key={key} data-slot="source-diff-removed" className="text-ink-soft line-through decoration-status-changed">
 					{text}
 				</del>,
 			);

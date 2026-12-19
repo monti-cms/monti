@@ -49,6 +49,8 @@ export interface FieldSourceProps {
 	labels?: Partial<FieldSourceLabels>;
 }
 
+const FOCUSABLE_IN_FIELD = 'input:not([aria-hidden="true"]), textarea, button, [tabindex]:not([tabindex="-1"])';
+
 function staysInField(row: HTMLElement | null, details: { reason: string; event: Event }) {
 	const container = row?.closest('[data-slot="field"]') ?? row;
 	if (!container) return false;
@@ -59,6 +61,27 @@ function staysInField(row: HTMLElement | null, details: { reason: string; event:
 		return details.event.relatedTarget instanceof Node && container.contains(details.event.relatedTarget);
 	}
 	return false;
+}
+
+/** 확인 뒤 이 줄이 사라질 때 초점이 BODY로 빠지지 않게 다음 미확인 원문 줄이나 같은 칸 컨트롤을 찾아 둔다. */
+function nextFocusAfterConfirm(row: HTMLElement | null): HTMLElement | null {
+	if (!row) return null;
+	const scope = row.closest('[data-slot="floating-panel-body"], form') ?? row.parentElement;
+	if (scope) {
+		const rows = [...scope.querySelectorAll<HTMLElement>('[data-slot="field-source"]')];
+		const index = rows.indexOf(row);
+		const neighbor = rows[index + 1] ?? rows[index - 1];
+		const target = neighbor?.querySelector<HTMLElement>(
+			'[data-slot="field-source-changed"], [data-slot="field-source-confirm"], [data-slot="field-source-value"]',
+		);
+		if (target) return target;
+	}
+	const field = row.closest('[data-slot="field"]');
+	if (!field) return null;
+	for (const candidate of field.querySelectorAll<HTMLElement>(FOCUSABLE_IN_FIELD)) {
+		if (!row.contains(candidate)) return candidate;
+	}
+	return null;
 }
 
 /**
@@ -94,8 +117,27 @@ export function FieldSource({
 		if (openProp === undefined) setInnerOpen(next);
 		onOpenChange?.(next);
 	};
+	const confirmAndFocus = () => {
+		const fallback = nextFocusAfterConfirm(rowRef.current);
+		onConfirm();
+		setOpen(false);
+		if (fallback) {
+			requestAnimationFrame(() => {
+				if (fallback.isConnected && (document.activeElement === document.body || document.activeElement === null)) {
+					fallback.focus();
+				}
+			});
+		}
+	};
 	const outdated = state === "outdated";
 	const inField = use(FieldMarkId) !== undefined;
+	const previewLabel = inField ? (
+		<FieldPrimitive.Description data-slot="field-source-description" render={<span />} className="block truncate">
+			{children}
+		</FieldPrimitive.Description>
+	) : (
+		<span className="block truncate">{children}</span>
+	);
 	const previewButton = (
 		<ButtonPrimitive
 			type="button"
@@ -104,9 +146,9 @@ export function FieldSource({
 			aria-haspopup="dialog"
 			aria-label={name ? `${name} ${source}` : undefined}
 			onClick={() => setOpen(!open)}
-			className="h-6 min-w-6 cursor-pointer truncate rounded-mark bg-transparent text-start text-ink-soft text-type-caption leading-6 outline-none transition-colors hover:text-ink focus-visible:outline-1 focus-visible:outline-focus"
+			className="h-6 min-w-6 max-w-full cursor-pointer rounded-mark bg-transparent text-start text-ink-soft text-type-caption leading-6 outline-none transition-colors hover:text-ink focus-visible:outline-1 focus-visible:outline-focus"
 		>
-			{children}
+			{previewLabel}
 		</ButtonPrimitive>
 	);
 
@@ -129,13 +171,7 @@ export function FieldSource({
 				data-state={state}
 				className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 font-sans"
 			>
-				{inField ? (
-					<FieldPrimitive.Description data-slot="field-source-description" render={<div />} className="min-w-0">
-						<div className="flex min-w-0">{previewButton}</div>
-					</FieldPrimitive.Description>
-				) : (
-					previewButton
-				)}
+				<div className="flex min-w-0">{previewButton}</div>
 				<div className="flex items-center gap-1">
 					{outdated ? (
 						<ButtonPrimitive
@@ -159,10 +195,7 @@ export function FieldSource({
 								data-slot="field-source-confirm"
 								aria-label={name ? `${name} ${confirm}` : undefined}
 								disabled={disabled}
-								onClick={() => {
-									onConfirm();
-									setOpen(false);
-								}}
+								onClick={confirmAndFocus}
 								className={cn(buttonVariants({ variant: "quiet", size: "xs" }), "text-ink")}
 							>
 								{confirm}
@@ -184,7 +217,7 @@ export function FieldSource({
 					<PopoverPrimitive.Popup
 						data-slot="field-source-card"
 						data-monti-surface="popover"
-						className="data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 flex w-88 max-w-(--available-width) origin-(--transform-origin) flex-col gap-2.5 rounded-around-3 bg-popover p-3 font-sans text-ink shadow-float outline-hidden duration-100 ease-out data-closed:animate-out data-open:animate-in motion-reduce:animate-none"
+						className="data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 flex w-88 max-w-(--available-width) origin-(--transform-origin) flex-col gap-2.5 rounded-around-3 bg-popover p-3 font-sans text-ink shadow-float outline-hidden duration-100 ease-out data-anchor-hidden:invisible data-closed:animate-out data-open:animate-in motion-reduce:animate-none"
 					>
 						<div className="flex items-center gap-2">
 							<PopoverPrimitive.Title
@@ -206,16 +239,8 @@ export function FieldSource({
 							{outdated && diff != null ? diff : children}
 						</div>
 						<div className="flex items-center justify-end gap-1.5">
-							{extra}
-							<Button
-								variant="primary"
-								size="sm"
-								disabled={disabled}
-								onClick={() => {
-									onConfirm();
-									setOpen(false);
-								}}
-							>
+							{outdated ? extra : null}
+							<Button variant="primary" size="sm" disabled={disabled} onClick={confirmAndFocus}>
 								{confirm}
 							</Button>
 						</div>

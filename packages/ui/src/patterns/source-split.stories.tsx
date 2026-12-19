@@ -179,15 +179,14 @@ export const AlignedToggle: Story = {
 	play: async ({ canvas, userEvent }) => {
 		const title = canvas.getByRole("textbox", { name: "제목" });
 		await userEvent.type(title, " synced");
-		const toggleOff = canvas.getByRole("button", { name: "행 맞춤 끄기" });
-		await expect(toggleOff).toHaveAttribute("aria-pressed", "true");
-		await userEvent.click(toggleOff);
-		const toggleOn = canvas.getByRole("button", { name: "행 맞춤 켜기" });
-		await expect(toggleOn).toHaveAttribute("aria-pressed", "false");
+		const toggle = canvas.getByRole("button", { name: "행 맞춤" });
+		await expect(toggle).toHaveAttribute("aria-pressed", "true");
+		await userEvent.click(toggle);
+		await expect(toggle).toHaveAttribute("aria-pressed", "false");
 		await expect(canvas.getByRole("textbox", { name: "제목" })).toBe(title);
 		await expect(title).toHaveValue("Adding an API key synced");
-		await userEvent.click(toggleOn);
-		await expect(canvas.getByRole("button", { name: "행 맞춤 끄기" })).toHaveAttribute("aria-pressed", "true");
+		await userEvent.click(toggle);
+		await expect(toggle).toHaveAttribute("aria-pressed", "true");
 		await expect(canvas.getByRole("textbox", { name: "제목" })).toBe(title);
 	},
 };

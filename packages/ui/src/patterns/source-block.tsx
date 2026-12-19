@@ -144,6 +144,7 @@ export function SourceBlock({
 						onOpenChange={onOpenChange}
 						onConfirm={onConfirm}
 						onLink={onLink}
+						linkTarget={linkTarget}
 						onExclude={onExclude}
 						extra={extra}
 						labels={text}
