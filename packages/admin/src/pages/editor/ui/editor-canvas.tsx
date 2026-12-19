@@ -31,7 +31,7 @@ export function EditorCanvas({
 	const m = useMessages();
 	return (
 		<div className="@container flex justify-center">
-			<div className="flex w-full min-w-0 justify-center @[42rem]:px-20 py-12 ps-14 pe-6">
+			<div className="flex w-full min-w-0 justify-center @[42rem]:px-20 py-12 ps-20 pe-6">
 				<div className="flex w-full min-w-0 max-w-2xl flex-col gap-5">
 					<div data-align-key={TITLE_ALIGN_KEY}>
 						<Textarea

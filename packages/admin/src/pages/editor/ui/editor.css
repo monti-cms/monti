@@ -12,7 +12,7 @@
 	overflow-wrap: anywhere;
 }
 
-/* 행 맞춤 모드에서는 최상위 블록 사이 margin-collapse를 막아 계산한 위 여백이 정확히 적용되게 한다. */
+/* 행 맞춤 모드에서는 블록 사이 margin-collapse를 막아 계산한 위 여백이 정확히 적용되게 한다. */
 .ma-editor-canvas[data-aligned] .ProseMirror {
 	display: flex;
 	flex-direction: column;
@@ -83,6 +83,11 @@
 	padding-inline-start: 1rem;
 	border-inline-start: 2px solid var(--monti-line);
 	color: var(--monti-ink-soft);
+}
+
+.ma-editor-canvas[data-aligned] .ProseMirror blockquote {
+	display: flex;
+	flex-direction: column;
 }
 
 .ma-editor-canvas .ProseMirror :not(pre) > code {

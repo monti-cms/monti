@@ -756,12 +756,75 @@ export const RowAlignmentAndToggle: Story = {
 		const body = await findBody(canvasElement);
 		await putCaret(body.querySelector("p"));
 		await userEvent.keyboard(" edit");
-		await userEvent.click(canvas.getByRole("button", { name: "행 맞춤 끄기" }));
+		const toggle = canvas.getByRole("button", { name: "행 맞춤" });
+		await expect(toggle).toHaveAttribute("aria-pressed", "true");
+		await userEvent.click(toggle);
+		await expect(toggle).toHaveAttribute("aria-pressed", "false");
 		await waitFor(() => expect(delta()).toBeGreaterThan(30));
 		expect(body.textContent).toContain("edit");
 
 		// 다음 스토리에 영향이 없도록 다시 켜 둔다.
-		await userEvent.click(canvas.getByRole("button", { name: "행 맞춤 켜기" }));
+		await userEvent.click(toggle);
+		await expect(toggle).toHaveAttribute("aria-pressed", "true");
 		await waitFor(() => expect(delta()).toBeLessThanOrEqual(2));
+	},
+};
+
+const longAlignKo = {
+	slug: "long-align",
+	fields: { title: "긴 행 맞춤 회귀" },
+	blocks: Array.from({ length: 12 }, (_, i) =>
+		line(`sk-${i + 1}`, i % 2 === 0 ? `원문 긴 문단 ${i + 1} `.repeat(18) : `원문 짧은 문단 ${i + 1}`),
+	),
+};
+const longAlignEn = {
+	slug: "long-align",
+	fields: { title: "Long aligned regression" },
+	blocks: Array.from({ length: 12 }, (_, i) =>
+		line(`tk-${i + 1}`, i % 2 === 1 ? `Long translated paragraph ${i + 1} `.repeat(18) : `Short ${i + 1}`),
+	),
+};
+const longAlignScene = translationScene({
+	locale: "en",
+	seed: (fixtures) =>
+		addPost(fixtures, {
+			ko: longAlignKo,
+			en: longAlignEn,
+			seen: seenOf(
+				longAlignKo,
+				Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`sk-${i + 1}`, { link: `tk-${i + 1}` }])),
+			),
+		}),
+});
+
+export const AlignedScrollStaysPut: Story = {
+	name: "회귀: 행 맞춤 글 하단에서 타이핑하거나 행 맞춤을 꺼도 스크롤이 맨 위로 튀지 않는다",
+	render: longAlignScene.render,
+	play: async ({ canvas, canvasElement }) => {
+		await loadedTitle("Long aligned regression");
+		const sharedVp = () =>
+			canvasElement.querySelector<HTMLElement>(
+				'[data-slot="source-split"] [data-slot="scroll-area"][data-scroll="on"] > [data-slot="scroll-area-viewport"]',
+			);
+		const lastTarget = () => canvasElement.querySelector<HTMLElement>('[data-block-id="tk-12"]');
+		await waitFor(() => expect((sharedVp()?.scrollHeight ?? 0) > 1500).toBe(true));
+		const vp = sharedVp() as HTMLElement;
+		vp.scrollTop = vp.scrollHeight;
+		vp.dispatchEvent(new Event("scroll"));
+		await waitFor(() => expect(vp.scrollTop).toBeGreaterThan(500));
+		const beforeType = vp.scrollTop;
+
+		await putCaret(lastTarget());
+		await userEvent.keyboard("!");
+		await waitFor(() => expect(lastTarget()?.textContent).toContain("!"));
+		expect(Math.abs(vp.scrollTop - beforeType)).toBeLessThan(80);
+
+		const toggle = canvas.getByRole("button", { name: "행 맞춤" });
+		await userEvent.click(toggle);
+		const splitTargetVp = canvasElement.querySelector<HTMLElement>(
+			'[data-slot="source-split-target"] [data-slot="scroll-area"][data-scroll="on"] > [data-slot="scroll-area-viewport"]',
+		);
+		await waitFor(() => expect(splitTargetVp?.scrollTop ?? 0).toBeGreaterThan(300));
+		await userEvent.click(toggle);
 	},
 };

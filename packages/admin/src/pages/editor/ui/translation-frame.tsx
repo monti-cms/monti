@@ -89,6 +89,7 @@ export function TranslationFrame({
 	useRowAlign({
 		containerRef: hostRef,
 		active: split && isTranslation && jump.paneOpen && aligned,
+		paneOpen: jump.paneOpen,
 		status: translation.status,
 		draftBlockIds: translation.draftBlockIds,
 	});

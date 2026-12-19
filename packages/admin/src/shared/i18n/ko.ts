@@ -259,7 +259,15 @@ export interface Messages {
 		/** 다국어 글의 언어 메뉴 · 원문 칸 · 원문 확인. 안쪽 묶음은 같은 이름의 공용 부품에 그대로 준다. */
 		translation: {
 			menu: { trigger: string; source: string; add: string; setSource: string; remove: string };
-			split: { open: string; close: string; resize: string; source: string; alignOn: string; alignOff: string };
+			split: {
+				open: string;
+				close: string;
+				resize: string;
+				source: string;
+				align: string;
+				alignOn: string;
+				alignOff: string;
+			};
 			/** 원문 칸 머리(`원문 · 한국어`). */
 			sourceLabel: (locale: string) => string;
 			summary: {
@@ -283,6 +291,7 @@ export interface Messages {
 				changedTitle: string;
 				missingTitle: string;
 				close: string;
+				relinkDisabled: string;
 			};
 			field: { source: string; confirm: string; changed: string };
 			/** 글이 그대로인데 서식이나 그림만 바뀐 원문의 앞뒤 모습. */
@@ -896,6 +905,7 @@ export const ko: Messages = {
 				close: "원문 닫기",
 				resize: "원문 칸 너비 조절",
 				source: "원문",
+				align: "행 맞춤",
 				alignOn: "행 맞춤 켜기",
 				alignOff: "행 맞춤 끄기",
 			},
@@ -921,6 +931,7 @@ export const ko: Messages = {
 				changedTitle: "원문이 바뀌었어요",
 				missingTitle: "연결했던 번역이 삭제되었어요",
 				close: "닫기",
+				relinkDisabled: "번역 본문에 커서를 두면 연결할 수 있어요",
 			},
 			field: { source: "원문", confirm: "확인", changed: "바뀜" },
 			before: "이전",

@@ -102,12 +102,14 @@
 	overflow-x: auto;
 	max-width: 100%;
 	border-collapse: collapse;
+	@apply scroll-fade-end;
 }
 .ma-reading :is(th, td) {
 	min-width: 5.5rem;
 	padding: 0.5rem 0.75rem;
 	border-bottom: 1px solid var(--monti-line-soft);
 	text-align: start;
+	vertical-align: top;
 }
 .ma-reading [data-monti-footnotes] {
 	margin-top: 2rem;

@@ -100,6 +100,7 @@ function EditorScreen({
 	const [history, setHistory] = useState<BodyHistory>({ canUndo: false, canRedo: false });
 	const bodyEditorRef = useRef<BodyEditorHandle | null>(null);
 	const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
+	const startedFromUntranslatedRef = useRef(false);
 
 	const openSettings = () => setSettingsOpen(true);
 	const ctrl = useEditorController({
@@ -122,6 +123,7 @@ function EditorScreen({
 
 	if (!session || !state || !data.collection) {
 		if (data.untranslatedSource && locale !== undefined) {
+			startedFromUntranslatedRef.current = true;
 			return (
 				<UntranslatedEntry
 					source={data.untranslatedSource}
@@ -193,7 +195,7 @@ function EditorScreen({
 							) : (
 								<EditorCanvas
 									title={currentTitle}
-									autoFocus={id === NEW_ENTRY}
+									autoFocus={id === NEW_ENTRY || startedFromUntranslatedRef.current}
 									doc={state.draft.body}
 									docVersion={state.docVersion}
 									aligned={rowAligned}
