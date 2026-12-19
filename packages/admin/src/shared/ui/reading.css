@@ -98,6 +98,9 @@
 	margin-top: 0.5rem;
 }
 .ma-reading table {
+	display: block;
+	overflow-x: auto;
+	max-width: 100%;
 	border-collapse: collapse;
 }
 .ma-reading :is(th, td) {

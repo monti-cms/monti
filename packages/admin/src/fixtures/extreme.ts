@@ -14,6 +14,7 @@ import {
 	tagId,
 } from "./builders.ts";
 import { extremeDoc, shortDoc } from "./docs.ts";
+import { extremeTranslationData } from "./extreme-translation.ts";
 
 // 화면의 한계를 밀어 보는 데모 데이터(`?scenario=extreme`): 개수 · 길이 · 글자 종류 · 빈 값.
 
@@ -196,9 +197,10 @@ function postTags(index: number): string[] {
 	return [tagId(index, TAG_NAMES.length)];
 }
 
-/** 글의 언어: 셋째 글은 18개 모두, 백에 하나는 원문이 영어, 넷에 하나는 영어 초안도 있다. */
+/** 글의 언어: 첫 글은 6개 언어(나머지 12개는 추가 후보), 셋째 글은 18개 모두, 백에 하나는 원문이 영어, 넷에 하나는 영어 초안도 있다. */
 function postLocales(index: number): Entry["locales"] {
 	const state = STATES[index % 4];
+	if (index === 0) return { ko: state, en: "changed", ja: "draft", "pt-BR": "draft", de: "published", ar: "published" };
 	if (index === 2) return Object.fromEntries(EXTREME_LOCALES.map((locale, at) => [locale, STATES[at % 4]]));
 	if (index % 100 === 7) return { en: state };
 	return { ko: state, ...(index % 4 === 0 ? { en: "draft" as const } : {}) };
@@ -245,6 +247,7 @@ export function extremeFixtures(): Fixtures {
 		media(63, `${"분기-보고서-최종본-".repeat(12)}진짜-최종.pdf`, "application/pdf", 12_400_000, 80),
 	];
 	linkUses(extremeMedia, posts);
+	const { translations, translationSeen } = extremeTranslationData(posts[0]);
 	return {
 		siteName: "아주 긴 이름의 사이트라서 사이드바 머리에서 잘리는 Monti 블로그",
 		siteRules: { voice: "아주 긴 규칙입니다. ".repeat(30), localeInUrl: "always" },
@@ -266,8 +269,8 @@ export function extremeFixtures(): Fixtures {
 		trashedEntries: [TRASHED_TAG],
 		trashedFolders: [],
 		publishedSnapshots: {},
-		translations: {},
-		translationSeen: {},
+		translations,
+		translationSeen,
 		keys: [
 			key(
 				1,

@@ -107,6 +107,27 @@ export const ExtremeEditor: Story = {
 	},
 };
 
+export const ExtremeTranslation: Story = {
+	name: "극단 데이터 · 다국어 번역(모든 블록 · 5종 상태 · 18개 언어 · 글 설정 원문)",
+	args: { hash: "#/c/posts/00000001-0000-4000-8000-000000000001?locale=en", scenario: "extreme" },
+	// 제목 단계 전체 · 각주 위첨자 · 원문 칸 컴팩트 본문을 한 화면에 모두 띄운다.
+	parameters: { layoutLint: { maxFontSizes: 8 } },
+	play: async ({ canvas, userEvent }) => {
+		await canvas.findByRole("textbox", { name: "본문" }, { timeout: 5000 });
+		const source = await canvas.findByRole("complementary", { name: "원문" });
+		await waitFor(() => expect(within(source).getAllByRole("button", { name: "바뀜" }).length).toBeGreaterThan(0));
+		expect(within(source).getAllByRole("button", { name: "삭제됨" }).length).toBeGreaterThan(0);
+		expect(canvas.getByRole("button", { name: /^다음 원문 바뀜으로 이동/ })).toBeVisible();
+		expect(canvas.getByRole("button", { name: /^다음 확인 안 한 곳으로 이동/ })).toBeVisible();
+		await userEvent.click(canvas.getByRole("button", { name: "글 설정" }));
+		const panel = await canvas.findByRole("region", { name: "글 설정" });
+		await waitFor(() => expect(within(panel).getAllByRole("button", { name: /확인$/ }).length).toBeGreaterThan(0));
+		for (const name of ["주소", "요약"]) {
+			within(panel).getByRole("textbox", { name }).setAttribute("data-layout-lint-ignore", "");
+		}
+	},
+};
+
 /** 미디어에서 바로잡힐 목록 주소로 간 뒤 뒤로 가면 미디어로 돌아온다(보정은 기록을 덮는다). */
 async function backReturnsToMedia(canvas: { getByRole: typeof screen.getByRole }, listHash: string) {
 	await waitFor(() => expect(canvas.getByRole("heading", { name: /^미디어/ })).toBeVisible(), { timeout: 5000 });

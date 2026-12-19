@@ -48,7 +48,7 @@ export function FieldSource({ state, children, onConfirm, name, extra, disabled 
 			<div
 				data-slot="field-source-value"
 				className={cn(
-					"col-span-2 row-start-2 min-w-0 break-words text-type-caption",
+					"wrap-anywhere col-span-2 row-start-2 min-w-0 text-type-caption leading-relaxed",
 					outdated ? "text-ink" : "text-ink-soft",
 				)}
 			>

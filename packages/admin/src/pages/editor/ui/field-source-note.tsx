@@ -65,9 +65,16 @@ function FieldSourceValue({
 		mediaNames,
 	};
 	const now = sourceValueText(field, value, words);
+	const prev = state === "outdated" ? sourceValueText(field, before, words) : "";
+	const diffParts =
+		field.type === "text"
+			? diffWords(prev, now)
+			: prev === now
+				? [{ text: now }]
+				: [{ text: prev, change: "removed" as const }, { text: " " }, { text: now, change: "added" as const }];
 	return (
 		<FieldSource state={state} name={name} labels={t.field} onConfirm={onConfirm}>
-			{state === "outdated" ? <SourceDiff parts={diffWords(sourceValueText(field, before, words), now)} /> : now}
+			{state === "outdated" ? <SourceDiff parts={diffParts} /> : now}
 		</FieldSource>
 	);
 }

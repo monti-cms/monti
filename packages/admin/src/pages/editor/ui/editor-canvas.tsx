@@ -29,33 +29,35 @@ export function EditorCanvas({
 }: EditorCanvasProps) {
 	const m = useMessages();
 	return (
-		<div className="flex justify-center px-20 py-12">
-			<div className="flex w-full max-w-2xl flex-col gap-5">
-				<Textarea
-					variant="title"
-					rows={1}
-					autoFocus={autoFocus}
-					value={title}
-					placeholder={m.editor.titlePlaceholder}
-					aria-label={m.editor.title}
-					onKeyDown={(event) => {
-						if (isComposingKey(event)) return;
-						const leaves = event.key === "ArrowDown" && !event.shiftKey && isOnLastLine(event.currentTarget);
-						if (event.key === "Enter" || leaves) {
-							event.preventDefault();
-							handleRef?.current?.focusStart();
-						}
-					}}
-					onChange={(event) => onTitleChange(event.target.value.replace(/\r?\n/g, " "))}
-				/>
-				<BodyEditor
-					// 글을 새로 불러오면(최신본 · 발행본으로 되돌리기) 되돌리기 이력까지 새로 시작한다.
-					key={docVersion}
-					doc={doc ?? { blocks: [] }}
-					handleRef={handleRef}
-					onChange={onBodyChange}
-					{...bodyProps}
-				/>
+		<div className="@container flex justify-center">
+			<div className="flex w-full min-w-0 justify-center @[42rem]:px-20 py-12 ps-14 pe-6">
+				<div className="flex w-full min-w-0 max-w-2xl flex-col gap-5">
+					<Textarea
+						variant="title"
+						rows={1}
+						autoFocus={autoFocus}
+						value={title}
+						placeholder={m.editor.titlePlaceholder}
+						aria-label={m.editor.title}
+						onKeyDown={(event) => {
+							if (isComposingKey(event)) return;
+							const leaves = event.key === "ArrowDown" && !event.shiftKey && isOnLastLine(event.currentTarget);
+							if (event.key === "Enter" || leaves) {
+								event.preventDefault();
+								handleRef?.current?.focusStart();
+							}
+						}}
+						onChange={(event) => onTitleChange(event.target.value.replace(/\r?\n/g, " "))}
+					/>
+					<BodyEditor
+						// 글을 새로 불러오면(최신본 · 발행본으로 되돌리기) 되돌리기 이력까지 새로 시작한다.
+						key={docVersion}
+						doc={doc ?? { blocks: [] }}
+						handleRef={handleRef}
+						onChange={onBodyChange}
+						{...bodyProps}
+					/>
+				</div>
 			</div>
 		</div>
 	);
