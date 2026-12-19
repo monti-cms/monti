@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn } from "storybook/test";
+import { expect, fn, screen, waitFor } from "storybook/test";
 import { SourceDiff } from "../../primitives/source-diff.tsx";
 import { Field } from "./field.tsx";
 import { FieldSource } from "./field-source.tsx";
@@ -42,10 +42,12 @@ export const Unseen: Story = {
 };
 
 export const Outdated: Story = {
-	name: "원문 바뀜 · 글 비교",
+	name: "원문 바뀜 · 비교 카드",
 	args: {
 		state: "outdated",
-		children: (
+		cardSide: "bottom",
+		children: "API 키를 만들고 안전하게 넣는 방법.",
+		diff: (
 			<SourceDiff
 				parts={[
 					{ text: "API 키를 " },
@@ -56,14 +58,31 @@ export const Outdated: Story = {
 			/>
 		),
 	},
-	play: async ({ canvas }) => {
-		await expect(canvas.getByText("바뀜")).toBeVisible();
+	play: async ({ args, canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "요약 바뀜" }));
+		await waitFor(() => expect(screen.getByText("원문이 바뀌었어요")).toBeVisible());
+		await userEvent.click(screen.getByRole("button", { name: "확인" }));
+		await expect(args.onConfirm).toHaveBeenCalledOnce();
 	},
 };
 
 export const OutdatedMedia: Story = {
 	name: "원문 바뀜 · 미디어 이름",
-	args: { state: "outdated", name: "대표 이미지", children: "cover-2026-winter.png" },
+	args: {
+		state: "outdated",
+		name: "대표 이미지",
+		cardSide: "bottom",
+		children: "cover-2026-winter.png",
+		diff: (
+			<SourceDiff
+				parts={[
+					{ text: "cover-2025-autumn.png", change: "removed" },
+					{ text: " " },
+					{ text: "cover-2026-winter.png", change: "added" },
+				]}
+			/>
+		),
+	},
 	render: (args) => (
 		<div className="flex flex-col gap-1.5">
 			<span className="font-semibold text-ink text-type-label">대표 이미지</span>
