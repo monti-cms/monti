@@ -80,11 +80,12 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 
 ### FieldSource
 
-번역 칸의 원문 값과 상태를 컨트롤 바로 아래에 보인다. 확인하지 않은 칸(`unseen`)과 확인한 뒤 원문이 바뀐 칸(`outdated`)에만 서고, 확인한 칸에는 그리지 않는다. 스토리: `field-source.stories.tsx`.
+번역 칸의 원문 값과 상태를 컨트롤 바로 아래에 한 줄로 보인다. 확인하지 않은 칸(`unseen`)과 확인한 뒤 원문이 바뀐 칸(`outdated`)에만 서고, 확인한 칸에는 그리지 않는다. 스토리: `field-source.stories.tsx`.
 
-- 두 줄이다. 첫 줄에 흐린 `label` 600 `원문`, 끝에 `확인`과 `extra`(나중의 AI 단추)가 서고, 둘째 줄에 원문 값(`caption`, 줄여 자르지 않고 줄을 바꾼다)이 선다. 값은 부르는 쪽이 그린다(글, `SourceDiff`, 미디어 · 글의 이름).
-- `outdated`면 `원문` 옆에 `status-changed` `caption` 600 `바뀜`이 서고 값은 본 글자다. `unseen`은 흐린 값만 선다. 막대나 들여쓰기는 없다.
-- `확인`은 바탕 없는 24px 단추이고 글자는 본 글자(`ink`)다. 글자 끝이 칸 끝과 맞고, 누르는 면만 8px 밖으로 나간다. `name`을 주면 `요약 확인`처럼 읽힌다.
+- 한 줄이다. 왼쪽에 지금 원문 값(흐린 `caption`, 1줄 말줄임), 오른쪽 끝에 `unseen`이면 `확인` · `extra`, `outdated`이면 `바뀜` 단추(`status-changed` `caption` 600)가 선다. `원문` 라벨은 줄마다 반복하지 않는다.
+- 원문 줄이나 `바뀜` 단추를 누르면 `SourceBlock`과 같은 카드(`popover` 바탕, `around-3` 모서리, 폭 352px)가 패널 왼쪽(`cardSide="left"` 기본, 아래 칸을 가리지 않음)에 열려 `unseen`은 원문 전문(`원문`), `outdated`는 `SourceDiff` 비교(`원문이 바뀌었어요`)와 `확인`을 보인다.
+- 카드가 열린 채 같은 `Field` 안의 입력칸을 눌러 번역을 써 넣어도 카드는 닫히지 않는다. 다른 곳을 누르거나 `Esc` · `×` · `확인`으로 닫는다.
+- `확인`은 바탕 없는 24px 단추이고 글자는 본 글자(`ink`)다. `Field`의 `trail` 단추와 같이 칸 끝 안에 맞춰 선다. `name`을 주면 `요약 확인` · `요약 바뀜` · `요약 원문`으로 읽힌다.
 - `Field` 안에서는 원문 줄이 컨트롤의 설명(`aria-describedby`)으로 읽힌다. `Field` 밖(스위치 줄, 파일 칸 아래)에서는 그냥 묶음이다. 이름 줄의 `proposal`과 `trail`은 건드리지 않아 함께 설 수 있다.
 
 ### Input
@@ -234,8 +235,9 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 확인한 뒤 원문 글이 어떻게 바뀌었는지 보인다. 부르는 쪽이 만든 조각(`parts`)을 받는다. 스토리: `source-diff.stories.tsx`.
 
-- 더한 글은 `<ins>`이고 2px `status-changed` 밑줄(글자에서 2px 아래)에 본 글자다. 지운 글은 `<del>`이고 `line-strong` 글자에 `status-changed` 취소선이다. 면은 깔지 않는다.
-- 빨강은 Monti의 제안에만 쓰므로 `DiffAdded` · `DiffRemoved`와 섞지 않는다. 글이 아닌 값(이미지, 코드, 참조)은 부르는 쪽이 바뀌기 전 · 후를 나란히 그린다.
+- 일부가 바뀐 글은 인라인으로 그린다. 더한 글은 `<ins>`이고 2px `status-changed` 밑줄(글자에서 2px 아래)에 본 글자, 지운 글은 `<del>`이고 `line-strong` 글자에 `status-changed` 취소선이다. 면은 깔지 않는다.
+- 남는 글 없이 통째로 바뀐 비교(`removed`와 `added`만 있을 때)는 취소선 친 이전 글(`ink-soft`)과 밑줄 없는 새 글(`ink`)을 `line-soft` 1px 구분선으로 위아래 나눠 긴 문장의 밑줄 과밀을 피한다.
+- 빨강은 Monti의 제안에만 쓰므로 `DiffAdded` · `DiffRemoved`와 섞지 않는다.
 
 ### SplitButton
 
@@ -461,10 +463,10 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 편집 판 안을 원문 칸과 번역 칸으로 나누는 틀이다. 스토리: `source-split.stories.tsx`.
 
-- 40px 머리 줄은 열려도 닫혀도 늘 서고 `line-soft` 밑줄이 있다. 열리면 왼쪽에 흐린 `label` 600 `원문 · 한국어`와 24px `×`, 오른쪽에 `targetHeader`(LocaleMenu)와 끝의 `toolbar`(TranslationSummary, 나중의 AI 단추)가 서고, 두 칸이 아래 칸과 같은 경계에서 나뉜다.
+- 40px 머리 줄은 열려도 닫혀도 늘 서고 `line-soft` 밑줄이 있다. 열리면 왼쪽에 흐린 `label` 600 `원문 · 한국어`, 선택적인 행 맞춤 토글(`Rows2`, `onAlignedChange`를 줄 때), 24px `×`, 오른쪽에 `targetHeader`(LocaleMenu)와 끝의 `toolbar`(TranslationSummary, 나중의 AI 단추)가 서고, 두 칸이 아래 칸과 같은 경계에서 나뉜다.
 - 닫히면 한 줄에 `targetHeader`, 1px 세로 선과 `원문 보기`(`Columns2`), 끝의 `toolbar`가 선다. `source`가 없으면(원문 언어로 볼 때) `원문 보기`도 없이 언어 메뉴만 선다.
-- 두 칸은 처음 50:50이고 원문 칸은 따로 스크롤된다(`ScrollArea fade`). 원문 칸 안은 위아래 24px, 블록 사이 12px이고, 오른쪽 12px은 경계 손잡이에 스크롤 막대가 깔리지 않게 비운다. 경계는 누르는 폭 24px의 손잡이이고, 쉴 때 1px `line-soft`, 가리키거나 끌거나 초점이 닿으면 2px `primary` 선이다. ←→ 16px씩, Home · End는 끝까지, 두 번 누르면 반으로 돌아오고, 끄는 중 Escape는 처음 폭으로 돌린다. 몫은 25~75%이고, 판이 넉넉하면 두 칸 모두 240px보다 좁아지지 않는다. `ratio` · `onRatioChange`로 바깥이 기억할 수 있다.
-- 원문 칸을 여닫아도 번역 칸(children)은 같은 자리에 남아 편집기가 새로 만들어지지 않는다.
+- 두 칸은 처음 50:50이고 `aligned`가 거짓이면 두 칸이 따로 스크롤되고, 참이면 하나의 `ScrollArea fade`로 묶여 함께 스크롤된다(가로 표 선 없이 연결된 블록끼리 높이를 맞출 수 있다). 오른쪽 12px은 경계 손잡이에 스크롤 막대가 깔리지 않게 비운다. 경계는 누르는 폭 24px의 손잡이이고, 쉴 때 1px `line-soft`, 가리키거나 끌거나 초점이 닿으면 2px `primary` 선이다. ←→ 16px씩, Home · End는 끝까지, 두 번 누르면 반으로 돌아오고, 끄는 중 Escape는 처음 폭으로 돌린다. 몫은 25~75%이고, 판이 넉넉하면 두 칸 모두 240px보다 좁아지지 않는다. `ratio` · `onRatioChange`로 바깥이 기억할 수 있다.
+- 원문 칸을 여닫거나 행 맞춤을 전환해도 번역 칸(children)은 같은 자리에 남아 편집기가 새로 만들어지지 않는다.
 
 #### SourceBlock
 

@@ -1,5 +1,6 @@
 import type {
 	ApiKey,
+	Block,
 	Doc,
 	Entry,
 	Folder,
@@ -27,19 +28,15 @@ export interface PublishedSnapshot {
 	published_at: Date;
 }
 
-/** 글의 번역 언어 하나에 저장된 상태. */
-interface StoredTranslation {
-	title: string;
-	titleUntranslated: boolean;
-	body: Doc;
-	blocks: Record<
-		string,
-		{
-			state: "translated" | "untranslated" | "follow" | "changed" | "added" | "removed" | "excluded";
-			beforeText?: string;
-			proposal?: string;
-		}
-	>;
+/** 글이 언어마다 따로 갖는 값(core `<collection>_data`의 작업본 한 줄). */
+export type EntryCopy = Pick<Entry, "slug" | "fields" | "body" | "published_at" | "created_at" | "updated_at">;
+
+/** 번역하는 사람이 확인한 원문 값을 그때 모습 그대로 적은 기록(core `translation_seen`). */
+export interface TranslationSeen {
+	/** 확인한 필드마다 그 원문 값. */
+	fields: Record<string, unknown>;
+	/** 확인한 원문 본문 블록마다 그 기록, 블록 `id`로. */
+	blocks: Record<string, { link?: string; exclude?: true; seen_value: Block }>;
 }
 
 /** 화면 하나가 받는 데모 데이터 전부. 글은 작업본(원문 언어)이고 `locales`가 언어별 상태다. */
@@ -59,10 +56,12 @@ export interface Fixtures {
 	trashedEntries: Entry[];
 	/** 데모에서 휴지통으로 옮긴 폴더의 원래 모습: 복원하면 폴더로 돌아간다. */
 	trashedFolders: Folder[];
-	/** 발행된 글의 발행본 스냅샷(entryId 기준). */
+	/** 발행본 스냅샷. 키는 `글 id:언어`이고, 글 id만 적은 키는 원문 언어의 발행본이다. */
 	publishedSnapshots: Record<string, PublishedSnapshot>;
-	/** 글별 번역본 저장소(`entryId` → `locale` → 번역 상태). */
-	translations: Record<string, Record<string, StoredTranslation>>;
+	/** 번역 언어의 작업본(글 id → 언어). `locales`에 있는데 여기 없는 언어나 생략한 값은 원문의 것을 보인다. */
+	translations: Record<string, Record<string, Partial<EntryCopy>>>;
+	/** 번역 언어의 확인 기록(글 id → 언어). 없으면 아무것도 확인하지 않은 것이다. */
+	translationSeen: Record<string, Record<string, TranslationSeen>>;
 	keys: ApiKey[];
 	templates: Template[];
 }

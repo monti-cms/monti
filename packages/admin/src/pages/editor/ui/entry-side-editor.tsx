@@ -7,11 +7,18 @@ import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { isDirty, saveStatus } from "../model/editor-session.ts";
 import { EditorDialogs, EditorToastView } from "./editor-states.tsx";
 import { PublishSplitControl } from "./editor-topbar-controls.tsx";
+import { FieldSourceNote } from "./field-source-note.tsx";
 import type { LeaveGuard } from "./leave-guard.ts";
+import { EditorLocaleMenu } from "./locale-switcher.tsx";
 import { type EditorToast, useEditorToast } from "./notice-text.ts";
 import { EntryMetadataForm } from "./settings-panel.tsx";
+import { SourceLoadError } from "./source-content.tsx";
+import { TranslationDialogs } from "./translation-dialogs.tsx";
+import { TranslationJumps } from "./translation-frame.tsx";
+import { UntranslatedSidePanel } from "./untranslated-entry.tsx";
 import { useEditorController } from "./use-editor-controller.ts";
 import { useSessionKey } from "./use-editor-session.ts";
+import { useEditorTranslation } from "./use-editor-translation.ts";
 
 export interface EntrySideEditorProps {
 	collection: string;
@@ -74,9 +81,23 @@ function SideEditor({
 		adopt,
 		pushToast,
 	});
+	const translation = useEditorTranslation({ ctrl, openSettings: () => undefined, onOpenEntry, pushToast });
 	const { data, session, state, setVersion, isPublishedView } = ctrl;
 
 	if (!session || !state || !data.collection) {
+		if (data.untranslatedSource && locale !== undefined) {
+			return (
+				<UntranslatedSidePanel
+					source={data.untranslatedSource}
+					locale={locale}
+					siteLocales={data.schema?.locales ?? []}
+					titleKey={data.titleKey}
+					onBack={onClose}
+					onOpenEntry={onOpenEntry}
+					pushToast={pushToast}
+				/>
+			);
+		}
 		return (
 			<FloatingPanel
 				width="md"
@@ -180,16 +201,27 @@ function SideEditor({
 				) : isPublishedView && !data.publishedEntry ? (
 					<output className="block py-8 text-center text-ink-soft text-type-body">{m.list.loading}</output>
 				) : (
-					<EntryMetadataForm
-						collection={data.collection}
-						slug={formSource.slug}
-						fields={formSource.fields}
-						{...ctrl.formProps}
-					/>
+					<div className="flex flex-col gap-4">
+						{translation.entry ? (
+							<div className="flex items-center justify-between gap-2">
+								<EditorLocaleMenu translation={translation} />
+								<TranslationJumps translation={translation} />
+							</div>
+						) : null}
+						{translation.failed && !isPublishedView ? <SourceLoadError onRetry={translation.retry} /> : null}
+						<EntryMetadataForm
+							collection={data.collection}
+							slug={formSource.slug}
+							fields={formSource.fields}
+							renderSource={(key, label) => <FieldSourceNote translation={translation} fieldKey={key} name={label} />}
+							{...ctrl.formProps}
+						/>
+					</div>
 				)}
 			</FloatingPanel>
 
 			<EditorDialogs {...ctrl.dialogProps} />
+			<TranslationDialogs translation={translation} />
 		</>
 	);
 }

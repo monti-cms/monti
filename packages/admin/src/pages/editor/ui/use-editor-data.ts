@@ -24,6 +24,8 @@ function collectRelationTargets(fields: Record<string, Field> | undefined): stri
 	return [...targets];
 }
 
+const isNotFoundError = (error: unknown) => error instanceof AdminClientError && error.code === "NOT_FOUND";
+
 export interface UseEditorDataInput {
 	collectionKey: string;
 	entryId: string;
@@ -47,6 +49,14 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 		enabled: !isNew,
 		retry: false,
 		refetchOnMount: "always",
+	});
+
+	const isMissing = !isNew && isNotFoundError(detailQuery.error);
+	// 번역이 없는 언어인지, 글 자체가 없는지는 원문 작업본이 있는지로 가른다.
+	const sourceQuery = useQuery({
+		...entryQueries.detail(client, entryId),
+		enabled: isMissing && locale !== undefined,
+		retry: false,
 	});
 
 	const templateQuery = useQuery({
@@ -92,18 +102,23 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 		return hasBody ? base : { ...base, body: undefined };
 	}, [isNew, schema, templateQuery.data, collectionKey, templateId, folderId, locale, hasBody]);
 
-	const loadedEntry = isNew ? initialNewEntry : detailQuery.isFetchedAfterMount ? detailQuery.data : undefined;
+	// 읽지 못했으면 캐시에 남은 전의 글을 쓰지 않는다. 그사이 지워진 글일 수 있다.
+	const isFresh = detailQuery.isFetchedAfterMount && !detailQuery.isError;
+	const loadedEntry = isNew ? initialNewEntry : isFresh ? detailQuery.data : undefined;
 
 	const isNotFound =
-		(!isNew && detailQuery.error instanceof AdminClientError && detailQuery.error.code === "NOT_FOUND") ||
+		(isMissing && (locale === undefined || isNotFoundError(sourceQuery.error))) ||
 		(schemaQuery.isSuccess && collection === undefined);
 
 	const templateFailed = isNew && Boolean(templateId) && templateQuery.isLoadingError;
-	const isError = !isNotFound && (schemaQuery.isError || (!isNew && detailQuery.isError) || templateFailed);
+	const isError =
+		!isNotFound &&
+		(schemaQuery.isError || (!isNew && detailQuery.isError && !isMissing) || sourceQuery.isError || templateFailed);
 
 	function retryLoad() {
 		if (schemaQuery.isError) void schemaQuery.refetch();
-		if (!isNew && detailQuery.isError) void detailQuery.refetch();
+		if (sourceQuery.isError) void sourceQuery.refetch();
+		else if (!isNew && detailQuery.isError) void detailQuery.refetch();
 		if (templateFailed) void templateQuery.refetch();
 	}
 
@@ -118,6 +133,8 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 		folders: foldersQuery.data ?? [],
 		relationsByCollection,
 		loadedEntry,
+		/** 글은 있지만 `locale` 번역이 없을 때의 원문 작업본. */
+		untranslatedSource: isMissing ? sourceQuery.data : undefined,
 		// 발행본 값은 발행본 보기 안에서만 쓴다.
 		publishedEntry: version === "published" ? publishedQuery.data : undefined,
 		isPublishedLoading: publishedQuery.isPending && version === "published",

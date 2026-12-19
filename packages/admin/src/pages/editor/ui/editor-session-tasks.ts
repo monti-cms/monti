@@ -13,7 +13,7 @@ import {
 	type TaskKind,
 } from "../model/editor-session.ts";
 
-// 편집 세션의 글 작업: 발행 · 발행 취소 · 되돌리기 · 복제 · 휴지통 · 미리보기 · 충돌 선택.
+// 편집 세션의 글 작업: 발행 · 발행 취소 · 되돌리기 · 복제 · 휴지통 · 미리보기 · 원문 언어 바꾸기 · 언어 지우기 · 충돌 선택.
 // 모두 세션의 줄에 서고, 차례가 왔을 때 세션의 지금 상태를 읽는다.
 
 /** 작업이 쓰는 세션 안쪽(`editor-session.ts`가 만든다). */
@@ -26,6 +26,8 @@ export interface SessionCore {
 	notify: (notice: SessionNotice) => void;
 	openSettings: () => void;
 	invalidate: () => void;
+	/** 지운 언어의 작업본을 조회 캐시에서 버린다. 다시 열었을 때 지운 글이 보이지 않게 한다. */
+	forgetLocale: (id: string, locale: string) => void;
 	/** 일 하나를 줄 끝에 세운다. 떠난 뒤 끝난 일의 결과와 실패는 부른 화면에 돌려주지 않는다(`null`). */
 	enqueue: <T>(kind: TaskKind, run: () => Promise<T>) => Promise<T | null>;
 	/** 작업 앞의 저장. `null`이면 작업을 거기서 끝낸다(충돌 창이 열려 있거나, 저장이 거절 · 실패했다). */
@@ -143,6 +145,38 @@ export function sessionTasks(core: SessionCore) {
 		return done === true;
 	}
 
+	/**
+	 * 지금 언어를 원문 언어로 삼는다. 저장하지 않은 글은 그대로 두어 이어서 저장할 수 있다. 고친 시각은 응답의 것을 받지
+	 * 않는다. 그사이 다른 곳에서 고친 글이면 다음 저장이 충돌로 알려야 한다. 화면에 붙어 있을 때 끝났으면 `true`.
+	 */
+	async function setSourceLocale(): Promise<boolean> {
+		if (!persisted()) return false;
+		const done = await core.enqueue("setSourceLocale", async () => {
+			const { id, locale } = core.state().entry;
+			const next = await client.entries.setSourceLocale({ id, locale });
+			core.update((s) => entryChanged(s, { ...next, updated_at: s.entry.updated_at }));
+			core.invalidate();
+			return true;
+		});
+		return done === true;
+	}
+
+	/**
+	 * 지금 번역 언어를 발행본과 함께 지우고, 옮겨 갈 원문 언어를 돌려준다. 지우고 나면 세션을 버려 기다리던 자동 저장을
+	 * 보내지 않는다. 실패하면 쓰던 글과 자동 저장이 그대로 남는다.
+	 */
+	async function removeLocale(): Promise<string | null> {
+		if (!persisted()) return null;
+		return core.enqueue("removeLocale", async () => {
+			const { id, locale, source_locale } = core.state().entry;
+			await client.entries.removeLocale({ id, locale });
+			core.discard();
+			core.forgetLocale(id, locale);
+			core.invalidate();
+			return source_locale;
+		});
+	}
+
 	/** 차례가 오면 저장하고, 미리 볼 글을 돌려준다. */
 	async function preview(): Promise<Entry | null> {
 		if (busy()) return null;
@@ -185,6 +219,8 @@ export function sessionTasks(core: SessionCore) {
 		duplicate,
 		trash,
 		preview,
+		setSourceLocale,
+		removeLocale,
 		loadLatest,
 		keepMine,
 		closeConflict,

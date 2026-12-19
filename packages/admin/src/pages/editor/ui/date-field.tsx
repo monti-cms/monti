@@ -1,5 +1,5 @@
 import { Field, Input } from "@monti-cms/ui";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { datetimeLocalToIso, isoToDatetimeLocal } from "../model/datetime.ts";
 
 interface DateFieldProps {
@@ -7,6 +7,8 @@ interface DateFieldProps {
 	error?: string;
 	value: unknown;
 	disabled: boolean;
+	/** 칸 아래의 원문 값. */
+	source?: ReactNode;
 	/** 온전한 날짜면 오프셋이 붙은 ISO 문자열, 지웠으면 `undefined`다. */
 	onChange: (next: string | undefined) => void;
 }
@@ -15,7 +17,7 @@ interface DateFieldProps {
  * 스키마 `date` 필드. 치는 동안의 값(`0002-…`)은 이 칸이 들고 있고, 연도 네 자리까지 온전한 날짜가 되거나 모두 지웠을 때만 넘긴다.
  * 다 치지 않고 칸을 나가면 저장된 날짜로 돌아간다.
  */
-export function DateField({ label, error, value, disabled, onChange }: DateFieldProps) {
+export function DateField({ label, error, value, disabled, source, onChange }: DateFieldProps) {
 	// 어떤 값을 고치던 글인지 함께 적는다. 최신본을 불러오는 것처럼 밖에서 값이 바뀌면 치던 글은 버린다.
 	const [typing, setTyping] = useState<{ text: string; from: unknown } | null>(null);
 
@@ -43,6 +45,7 @@ export function DateField({ label, error, value, disabled, onChange }: DateField
 					setTyping(null);
 				}}
 			/>
+			{source}
 		</Field>
 	);
 }

@@ -134,6 +134,7 @@ function defaultFixtures(): Fixtures {
 		trashedFolders: [],
 		publishedSnapshots,
 		translations: {},
+		translationSeen: {},
 		keys: [
 			key(1, "openai", "작업용 OpenAI", "a1F9", 300),
 			key(2, "anthropic", "Claude", "Zq07", 200),
@@ -175,6 +176,7 @@ function emptyFixtures(): Fixtures {
 		trashedFolders: [],
 		publishedSnapshots: {},
 		translations: {},
+		translationSeen: {},
 		keys: [],
 		templates: [],
 	};

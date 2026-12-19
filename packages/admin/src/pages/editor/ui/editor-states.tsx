@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { Collection, Entry } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { ConflictState } from "../model/editor-session.ts";
+import { TITLE_ALIGN_KEY } from "../model/row-align.ts";
 import { BodyEditor } from "./body-editor.tsx";
 import { ConflictDialog } from "./conflict-dialog.tsx";
 import type { EditorToast } from "./notice-text.ts";
@@ -12,40 +13,51 @@ export interface PublishedEntryViewProps {
 	publishedEntry: Entry | undefined;
 	isLoading: boolean;
 	isError: boolean;
+	aligned?: boolean;
 	onRetry: () => void;
 }
 
 /** 발행본 읽기 전용 화면(로딩·오류·본문 읽기). */
-export function PublishedEntryView({ titleKey, publishedEntry, isLoading, isError, onRetry }: PublishedEntryViewProps) {
+export function PublishedEntryView({
+	titleKey,
+	publishedEntry,
+	isLoading,
+	isError,
+	aligned = false,
+	onRetry,
+}: PublishedEntryViewProps) {
 	const m = useMessages();
 	return (
-		<div className="flex justify-center px-20 py-12">
-			<div className="flex w-full max-w-2xl flex-col gap-5">
-				{isError ? (
-					<div className="flex flex-col items-center gap-3 py-12">
-						<p className="m-0 text-ink-soft text-type-body">{m.editor.loadErrorTitle}</p>
-						<Button variant="primary" size="md" onClick={onRetry}>
-							{m.list.retry}
-						</Button>
-					</div>
-				) : isLoading || !publishedEntry ? (
-					<output className="py-12 text-center text-ink-soft text-type-body">{m.list.loading}</output>
-				) : (
-					<>
-						<h1 className="m-0 break-keep text-ink text-type-prose-h1">
-							{String(publishedEntry.fields[titleKey] ?? "") || m.list.untitled}
-						</h1>
-						{publishedEntry.body ? (
-							<BodyEditor
-								// 본문 편집기는 처음 받은 문서만 그린다. 보는 동안 다른 곳(Monti · 다른 탭)에서 다시 발행해 발행본이 바뀌면 새로 연다.
-								// 발행본은 발행할 때의 작업본 `updated_at`을 물려받으므로(core `publishEntry`), 내용이 바뀐 발행이면 이 값도 바뀐다.
-								key={publishedEntry.updated_at.getTime()}
-								doc={publishedEntry.body}
-								readOnly
-							/>
-						) : null}
-					</>
-				)}
+		<div className="@container flex justify-center">
+			<div className="flex w-full min-w-0 justify-center @[42rem]:px-20 py-12 ps-20 pe-6">
+				<div className="flex w-full min-w-0 max-w-2xl flex-col gap-5">
+					{isError ? (
+						<div className="flex flex-col items-center gap-3 py-12">
+							<p className="m-0 text-ink-soft text-type-body">{m.editor.loadErrorTitle}</p>
+							<Button variant="primary" size="md" onClick={onRetry}>
+								{m.list.retry}
+							</Button>
+						</div>
+					) : isLoading || !publishedEntry ? (
+						<output className="py-12 text-center text-ink-soft text-type-body">{m.list.loading}</output>
+					) : (
+						<>
+							<h1 data-align-key={TITLE_ALIGN_KEY} className="m-0 break-keep text-ink text-type-prose-h1">
+								{String(publishedEntry.fields[titleKey] ?? "") || m.list.untitled}
+							</h1>
+							{publishedEntry.body ? (
+								<BodyEditor
+									// 본문 편집기는 처음 받은 문서만 그린다. 보는 동안 다른 곳(Monti · 다른 탭)에서 다시 발행해 발행본이 바뀌면 새로 연다.
+									// 발행본은 발행할 때의 작업본 `updated_at`을 물려받으므로(core `publishEntry`), 내용이 바뀐 발행이면 이 값도 바뀐다.
+									key={publishedEntry.updated_at.getTime()}
+									doc={publishedEntry.body}
+									readOnly
+									aligned={aligned}
+								/>
+							) : null}
+						</>
+					)}
+				</div>
 			</div>
 		</div>
 	);

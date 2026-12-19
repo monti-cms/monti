@@ -12,6 +12,12 @@
 	overflow-wrap: anywhere;
 }
 
+/* 행 맞춤 모드에서는 블록 사이 margin-collapse를 막아 계산한 위 여백이 정확히 적용되게 한다. */
+.ma-editor-canvas[data-aligned] .ProseMirror {
+	display: flex;
+	flex-direction: column;
+}
+
 .ma-editor-canvas .ProseMirror :is(p, ul, ol, blockquote, figure, pre, table) {
 	margin-block: 0 1rem;
 }
@@ -77,6 +83,11 @@
 	padding-inline-start: 1rem;
 	border-inline-start: 2px solid var(--monti-line);
 	color: var(--monti-ink-soft);
+}
+
+.ma-editor-canvas[data-aligned] .ProseMirror blockquote {
+	display: flex;
+	flex-direction: column;
 }
 
 .ma-editor-canvas .ProseMirror :not(pre) > code {
@@ -191,11 +202,21 @@
 	padding-inline-start: 0;
 }
 
-/* 표: 열 폭은 편집기가 `col`로 준다. 폭이 없으면 똑같이 나눈다. */
+/* 표: 열 폭은 편집기가 `col`로 준다. 폭이 없으면 똑같이 나누고, 칸이 좁으면 가로로 스크롤한다. */
+.ma-editor-canvas .ProseMirror .ma-table-wrap {
+	overflow-x: auto;
+	margin-block: 0 1rem;
+}
+
 .ma-editor-canvas .ProseMirror table {
 	width: 100%;
+	min-width: calc(var(--ma-table-cols, 1) * 5.5rem);
 	table-layout: fixed;
 	border-collapse: collapse;
+}
+
+.ma-editor-canvas .ProseMirror .ma-table-wrap > table {
+	margin-block: 0;
 }
 
 .ma-editor-canvas .ProseMirror td {

@@ -43,9 +43,11 @@ export function editBody(editor: Editor, edit: (tr: Transaction) => void, { scro
 		.run();
 }
 
-/** 본문이 놓인 스크롤 칸. 본문 왼쪽 여백과 아래 빈 곳까지 담는다. ScrollArea 밖이면 본문 자신, 칸이 생기는 중이면 `null`이다. */
+/** 본문이 놓인 편집 영역. 분할 화면에서는 번역 칸(`source-split-target`) 안으로 한정해 원문 칸 클릭·가리킴이 본문을 건드리지 않게 한다. */
 export function useCanvas(editor: Editor | null): Element | null {
 	const viewport = useScrollViewport();
+	const splitTarget = editor?.view.dom.closest('[data-slot="source-split-target"]');
+	if (splitTarget) return splitTarget;
 	return viewport === undefined ? (editor?.view.dom ?? null) : viewport;
 }
 

@@ -52,6 +52,11 @@ export function replaced<T extends { id: string }>(items: readonly T[], id: stri
 	return items.map((item) => (item.id === id ? change(item) : item));
 }
 
+/** `key`를 뺀 새 레코드. */
+export function omit<T>(record: Record<string, T>, key: string): Record<string, T> {
+	return Object.fromEntries(Object.entries(record).filter(([name]) => name !== key));
+}
+
 /** 목록 입력의 페이지(core와 같이 기본 50개). 한 쪽은 1~200개이고, 벗어나면 거절한다. */
 export function paged<T>(items: readonly T[], input: { limit?: number; offset?: number } | undefined) {
 	const { limit = 50, offset = 0 } = input ?? {};

@@ -58,8 +58,14 @@ export function handleSpot(view: EditorView, pos: number): Spot {
 	});
 	const box = blockBox(view, pos);
 	const element = view.nodeDOM(pos);
-	if (element instanceof HTMLTableElement) {
-		const row = element.rows[0]?.getBoundingClientRect().height ?? box.height;
+	const table =
+		element instanceof HTMLTableElement
+			? element
+			: element instanceof HTMLElement && view.state.doc.nodeAt(pos)?.type.name === "table"
+				? element.querySelector("table")
+				: null;
+	if (table) {
+		const row = table.rows[0]?.getBoundingClientRect().height ?? box.height;
 		return toFirstLine({ ...box, left: box.left - TABLE_LANE, height: row });
 	}
 	if (element instanceof HTMLElement && view.state.doc.nodeAt(pos)?.type.name === "heading") {

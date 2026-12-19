@@ -1,5 +1,5 @@
 import type { ErrorCode } from "@monti-cms/core";
-import { elapsed, fileSize, MINUTE, shortDate } from "./format.ts";
+import { dateTime, elapsed, fileSize, MINUTE, shortDate } from "./format.ts";
 
 /** 관리자 화면의 말 한 벌. 한국어가 기준이고 영어(`en.ts`)는 같은 모양이다. */
 export interface Messages {
@@ -255,6 +255,62 @@ export interface Messages {
 			removeUnused: string;
 			toBody: (number: number) => string;
 			toNote: (number: number) => string;
+		};
+		/** 다국어 글의 언어 메뉴 · 원문 칸 · 원문 확인. 안쪽 묶음은 같은 이름의 공용 부품에 그대로 준다. */
+		translation: {
+			menu: { trigger: string; source: string; add: string; setSource: string; remove: string };
+			split: {
+				open: string;
+				close: string;
+				resize: string;
+				source: string;
+				align: string;
+				alignOn: string;
+				alignOff: string;
+			};
+			/** 원문 칸 머리(`원문 · 한국어`). */
+			sourceLabel: (locale: string) => string;
+			summary: {
+				outdated: string;
+				unseen: string;
+				nextOutdated: (count: number) => string;
+				nextUnseen: (count: number) => string;
+			};
+			block: {
+				unseen: string;
+				seen: string;
+				outdated: string;
+				excluded: string;
+				link: string;
+				unlink: string;
+				include: string;
+				confirm: string;
+				relink: string;
+				changed: string;
+				missing: string;
+				changedTitle: string;
+				missingTitle: string;
+				close: string;
+				relinkDisabled: string;
+			};
+			field: { source: string; confirm: string; changed: string };
+			/** 글이 그대로인데 서식이나 그림만 바뀐 원문의 앞뒤 모습. */
+			before: string;
+			after: string;
+			loadErrorTitle: string;
+			start: string;
+			startTitle: (locale: string) => string;
+			unknownLocale: string;
+			slugCleared: string;
+			setSourceTitle: (locale: string) => string;
+			setSourceNote: string;
+			removeTitle: (locale: string) => string;
+			removeNote: string;
+			removeConfirm: string;
+			/** 빈 원문 값. */
+			emptyValue: string;
+			missingEntry: string;
+			dateTime: (date: Date) => string;
 		};
 		translate: {
 			title: string;
@@ -835,6 +891,64 @@ export const ko: Messages = {
 			removeUnused: "본문에 없는 각주 지우기",
 			toBody: (number) => `각주 ${number}의 본문 자리로`,
 			toNote: (number) => `각주 ${number}`,
+		},
+		translation: {
+			menu: {
+				trigger: "언어",
+				source: "원문",
+				add: "언어 추가",
+				setSource: "원문 언어로 바꾸기",
+				remove: "이 언어 지우기",
+			},
+			split: {
+				open: "원문 보기",
+				close: "원문 닫기",
+				resize: "원문 칸 너비 조절",
+				source: "원문",
+				align: "행 맞춤",
+				alignOn: "행 맞춤 켜기",
+				alignOff: "행 맞춤 끄기",
+			},
+			sourceLabel: (locale) => `원문 · ${locale}`,
+			summary: {
+				outdated: "바뀜",
+				unseen: "미확인",
+				nextOutdated: (count) => `다음 원문 바뀜으로 이동 (${count}곳)`,
+				nextUnseen: (count) => `다음 확인 안 한 곳으로 이동 (${count}곳)`,
+			},
+			block: {
+				unseen: "미확인",
+				seen: "확인함",
+				outdated: "원문 바뀜",
+				excluded: "번역 안 함",
+				link: "연결",
+				unlink: "연결 끊기",
+				include: "제외 해제",
+				confirm: "확인",
+				relink: "다시 연결",
+				changed: "바뀜",
+				missing: "삭제됨",
+				changedTitle: "원문이 바뀌었어요",
+				missingTitle: "연결했던 번역이 삭제되었어요",
+				close: "닫기",
+				relinkDisabled: "번역 본문에 커서를 두면 연결할 수 있어요",
+			},
+			field: { source: "원문", confirm: "확인", changed: "바뀜" },
+			before: "이전",
+			after: "지금",
+			loadErrorTitle: "원문을 불러오지 못했어요",
+			start: "번역 시작하기",
+			startTitle: (locale) => `아직 ${locale} 번역이 없어요`,
+			unknownLocale: "사이트에서 쓰지 않는 언어예요",
+			slugCleared: "같은 주소를 쓰는 글이 있어 주소를 비워 두었어요",
+			setSourceTitle: (locale) => `${locale}를 원문 언어로 바꿀까요?`,
+			setSourceNote: "모든 언어의 원문 확인 기록이 초기화돼요.",
+			removeTitle: (locale) => `${locale} 번역을 지울까요?`,
+			removeNote: "이 언어의 발행본도 함께 삭제되고 되돌릴 수 없어요.",
+			removeConfirm: "지우기",
+			emptyValue: "—",
+			missingEntry: "찾을 수 없는 글",
+			dateTime: (date) => dateTime(date, "ko"),
 		},
 		translate: {
 			title: "아직 번역하지 않았어요",

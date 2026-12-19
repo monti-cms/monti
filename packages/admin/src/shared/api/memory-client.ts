@@ -2,8 +2,9 @@ import { type Fixtures, fixturesOf, type Scenario } from "../../fixtures/scenari
 import { type AdminClient, AdminClientError, type AdminErrorCode, type AdminOperationKey } from "./client.ts";
 import { entries } from "./memory/entries.ts";
 import { folders, mediaHandlers } from "./memory/library.ts";
-import { config, keys, schema, sessionHandlers, templates, translationStatus } from "./memory/site.ts";
+import { config, keys, schema, sessionHandlers, templates } from "./memory/site.ts";
 import { createFixtureStore, type Handlers, type Step } from "./memory/store.ts";
+import { translationStatus } from "./memory/translation-status.ts";
 import { trash } from "./memory/trash.ts";
 import type { UploadTransport } from "./upload-transport.ts";
 
@@ -11,8 +12,11 @@ import type { UploadTransport } from "./upload-transport.ts";
 // 시나리오의 원본(`fixturesOf`)은 고치지 않는다. 응답 지연(`delayMs`)과 일부러 낼 오류(`failOn`)를 고를 수 있다.
 //
 // core의 거절 규칙을 따르되, 아래는 다르다.
-// - 글은 작업본 한 벌뿐이다. `get` · `update`는 `locale`을 보지 않고, 슬러그는 언어가 아니라 컬렉션 안에서 겹치지 않아야 한다.
+// - 픽스처의 글이 `locales`에만 적고 작업본(`translations`)을 두지 않은 번역 언어는 원문의 값을 보인다. 그 글을 처음 고칠 때
+//   그때의 원문 값으로 작업본을 만든다.
+// - `entries.get` · `list`는 `draft`를 생략하면 작업본의 값을 돌려준다. `get`은 `draft: false`를 줄 때만 발행본을 읽는다.
 //   `publish`도 발행본이 아니라 작업본을 돌려준다.
+// - 참조를 바꿀 때(`replaceReferences`) 최상위 관계 필드의 작업본만 고치고, 발행본과 휴지통의 글은 그대로 둔다.
 // - 글과 템플릿을 저장하거나 글을 영구 삭제해도 파일의 쓰는 곳(`uses`)을 다시 세지 않는다.
 // - 글을 저장할 때 필드 값 · 본문 · 가리키는 대상과 넣는 폴더를 검사하지 않는다. 발행할 때만 빈 칸과 대상을 본다.
 // - 되살린 항목의 원래 폴더가 없거나 이름 · 주소가 겹쳐도 폴더를 새로 만들거나 번호를 붙이지 않는다.

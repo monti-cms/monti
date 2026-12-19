@@ -1,7 +1,7 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { X } from "lucide-react";
 import { type MouseEvent, type ReactNode, useRef, useState } from "react";
-import { Button, Icon } from "../foundation.ts";
+import { Button, Icon, Tooltip } from "../foundation.ts";
 import { useOverlayHost } from "../lib/overlay-host.tsx";
 import { POPUP_POSITIONER } from "../lib/popup.ts";
 import { EditorButton } from "./editor-button.tsx";
@@ -20,6 +20,8 @@ export interface OutdatedCardLabels {
 	missingTitle: string;
 	/** 카드의 `×`. 기본 `닫기`. */
 	close: string;
+	/** 연결할 번역 블록이 없을 때 `다시 연결`의 이유 안내. 기본 `번역 본문에 커서를 두면 연결할 수 있어요`. */
+	relinkDisabled?: string;
 }
 
 interface CardText extends OutdatedCardLabels {
@@ -38,6 +40,7 @@ interface OutdatedTriggerProps {
 	onOpenChange?: (open: boolean) => void;
 	onConfirm?: () => void;
 	onLink?: () => void;
+	linkTarget?: string;
 	onExclude?: () => void;
 	extra?: ReactNode;
 	labels: CardText;
@@ -59,6 +62,7 @@ export function OutdatedTrigger({
 	onOpenChange,
 	onConfirm,
 	onLink,
+	linkTarget,
 	onExclude,
 	extra,
 	labels,
@@ -133,9 +137,27 @@ export function OutdatedTrigger({
 											{labels.excluded}
 										</Button>
 									) : null}
-									<Button variant="primary" size="sm" disabled={!onLink} onMouseDown={keepFocus} onClick={act(onLink)}>
-										{labels.relink}
-									</Button>
+									<Tooltip
+										label={
+											onLink
+												? linkTarget
+													? `${labels.relink}: ${linkTarget}`
+													: labels.relink
+												: (labels.relinkDisabled ?? "번역 본문에 커서를 두면 연결할 수 있어요")
+										}
+									>
+										<span className="inline-flex">
+											<Button
+												variant="primary"
+												size="sm"
+												disabled={!onLink}
+												onMouseDown={keepFocus}
+												onClick={act(onLink)}
+											>
+												{labels.relink}
+											</Button>
+										</span>
+									</Tooltip>
 								</>
 							) : (
 								<Button

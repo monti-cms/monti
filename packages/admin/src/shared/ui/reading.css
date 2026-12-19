@@ -98,12 +98,18 @@
 	margin-top: 0.5rem;
 }
 .ma-reading table {
+	display: block;
+	overflow-x: auto;
+	max-width: 100%;
 	border-collapse: collapse;
+	@apply scroll-fade-end;
 }
 .ma-reading :is(th, td) {
+	min-width: 5.5rem;
 	padding: 0.5rem 0.75rem;
 	border-bottom: 1px solid var(--monti-line-soft);
 	text-align: start;
+	vertical-align: top;
 }
 .ma-reading [data-monti-footnotes] {
 	margin-top: 2rem;
@@ -112,4 +118,17 @@
 	color: var(--monti-ink-soft);
 	font-size: var(--monti-text-caption-size);
 	line-height: var(--monti-text-caption-line);
+}
+/* 원문 칸처럼 블록을 하나씩 떼어 놓는 자리. */
+.ma-reading[data-compact] {
+	color: inherit;
+	font-size: var(--monti-text-body-size);
+	line-height: var(--monti-text-body-line);
+	letter-spacing: var(--monti-text-body-tracking);
+}
+.ma-reading[data-compact] > :first-child {
+	margin-top: 0;
+}
+.ma-reading[data-compact] > :last-child {
+	margin-bottom: 0;
 }

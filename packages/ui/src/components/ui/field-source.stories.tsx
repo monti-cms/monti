@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn } from "storybook/test";
+import { expect, fn, screen, waitFor } from "storybook/test";
 import { SourceDiff } from "../../primitives/source-diff.tsx";
 import { Field } from "./field.tsx";
 import { FieldSource } from "./field-source.tsx";
@@ -42,10 +42,12 @@ export const Unseen: Story = {
 };
 
 export const Outdated: Story = {
-	name: "원문 바뀜 · 글 비교",
+	name: "원문 바뀜 · 비교 카드",
 	args: {
 		state: "outdated",
-		children: (
+		cardSide: "bottom",
+		children: "API 키를 만들고 안전하게 넣는 방법.",
+		diff: (
 			<SourceDiff
 				parts={[
 					{ text: "API 키를 " },
@@ -56,14 +58,32 @@ export const Outdated: Story = {
 			/>
 		),
 	},
-	play: async ({ canvas }) => {
-		await expect(canvas.getByText("바뀜")).toBeVisible();
+	play: async ({ args, canvas, userEvent }) => {
+		await expect(canvas.queryByRole("button", { name: "요약 확인" })).toBeNull();
+		await userEvent.click(canvas.getByRole("button", { name: "요약 바뀜" }));
+		await waitFor(() => expect(screen.getByText("원문이 바뀌었어요")).toBeVisible());
+		await userEvent.click(screen.getByRole("button", { name: "확인" }));
+		await expect(args.onConfirm).toHaveBeenCalledOnce();
 	},
 };
 
 export const OutdatedMedia: Story = {
 	name: "원문 바뀜 · 미디어 이름",
-	args: { state: "outdated", name: "대표 이미지", children: "cover-2026-winter.png" },
+	args: {
+		state: "outdated",
+		name: "대표 이미지",
+		cardSide: "bottom",
+		children: "cover-2026-winter.png",
+		diff: (
+			<SourceDiff
+				parts={[
+					{ text: "cover-2025-autumn.png", change: "removed" },
+					{ text: " " },
+					{ text: "cover-2026-winter.png", change: "added" },
+				]}
+			/>
+		),
+	},
 	render: (args) => (
 		<div className="flex flex-col gap-1.5">
 			<span className="font-semibold text-ink text-type-label">대표 이미지</span>
@@ -81,10 +101,20 @@ export const EmptySource: Story = {
 };
 
 export const LongSource: Story = {
-	name: "긴 원문",
+	name: "긴 원문 · 카드 열기",
 	args: {
+		cardSide: "bottom",
 		children:
 			"관리자 화면에서 API 키를 만들고, 그 키를 서버의 환경 변수에 넣은 뒤 다시 시작하면 Monti가 모델을 부를 수 있다. 키는 만든 직후 한 번만 보이므로 바로 안전한 곳에 적어 둔다.",
+	},
+	play: async ({ args, canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "요약 원문" }));
+		await waitFor(() => expect(screen.getByText("원문")).toBeVisible());
+		// 같은 Field의 입력칸을 눌러 타이핑해도 원문 카드는 닫히지 않는다.
+		await userEvent.click(canvas.getByRole("textbox", { name: "요약" }));
+		await expect(screen.getByText("원문")).toBeVisible();
+		await userEvent.click(screen.getByRole("button", { name: "확인" }));
+		await expect(args.onConfirm).toHaveBeenCalledOnce();
 	},
 };
 

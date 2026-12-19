@@ -17,6 +17,7 @@ import { buildSlashItems } from "./engine/slash-items.ts";
 import { TableTools } from "./engine/table-tools.tsx";
 import { UploadCard } from "./engine/upload-card.tsx";
 import { type UploadTracker, useBodyUploads } from "./engine/use-body-uploads.ts";
+import { type CursorBlock, useCursorBlock } from "./engine/use-cursor-block.ts";
 import { escapeFromBody, useOutsidePress } from "./engine/use-dismiss.ts";
 import { useFloatingTools } from "./engine/use-floating-tools.ts";
 import { useSlashMenu } from "./engine/use-slash-menu.ts";
@@ -43,8 +44,12 @@ export interface BodyEditorProps {
 	handleRef?: RefObject<BodyEditorHandle | null>;
 	onChange?: (next: Doc) => void;
 	onHistoryChange?: (next: BodyHistory) => void;
+	/** 커서가 다른 블록으로 옮겨 가거나 본문에서 초점이 떠날 때 알린다. */
+	onCursorChange?: (next: CursorBlock | null) => void;
 	/** 본문에 올리는 파일이 생기고 끝날 때마다 알린다. 편집기가 사라지면 남은 올리기도 그만둔다. */
 	uploadTracker?: UploadTracker;
+	/** 원문 칸과 행 높이를 맞추는 동안 참. 최상위 블록의 margin-collapse를 막아 여백이 정확히 먹는다. */
+	aligned?: boolean;
 }
 
 /** 커서가 스크롤 칸 아래 끝에서 이만큼(px) 안쪽에 남게 스크롤한다. 쓰고 있는 줄이 흐려진 끝(32px)에 가리지 않는다. */
@@ -77,7 +82,9 @@ export function BodyEditor({
 	handleRef,
 	onChange,
 	onHistoryChange,
+	onCursorChange,
 	uploadTracker,
+	aligned = false,
 }: BodyEditorProps) {
 	const m = useMessages();
 	const pick = usePickMedia();
@@ -114,6 +121,7 @@ export function BodyEditor({
 	});
 
 	useHistoryReport(editor, onHistoryChange);
+	useCursorBlock(editor, onCursorChange);
 	useImperativeHandle(
 		handleRef,
 		() => ({
@@ -129,7 +137,11 @@ export function BodyEditor({
 
 	return (
 		<BodyHostProvider value={host}>
-			<div className="ma-editor-canvas relative" data-readonly={readOnly || undefined}>
+			<div
+				className="ma-editor-canvas relative"
+				data-readonly={readOnly || undefined}
+				data-aligned={aligned || undefined}
+			>
 				<EditorContent editor={editor} />
 				{editor && !readOnly ? (
 					<>

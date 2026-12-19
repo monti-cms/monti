@@ -12,6 +12,11 @@ export interface ScrollAreaProps {
 	layout?: "default" | "page";
 	/** 아래에 더 있는 동안 끝 32px을 흐린다(`scroll-fade-bottom`). 끝에 가까워지면 흐림도 줄어 마지막 줄은 또렷하다. */
 	fade?: boolean;
+	/**
+	 * 자체 스크롤을 켤지. 기본 `true`. `false`면 바깥 `ScrollArea`와 함께 스크롤되도록 높이를 그대로 펼치고
+	 * 트리 모양만 유지한다(모드를 바꿀 때 안쪽 편집기가 새로 마운트되지 않는다).
+	 */
+	scroll?: boolean;
 }
 
 /**
@@ -19,53 +24,81 @@ export interface ScrollAreaProps {
  * 네이티브 브라우저 스크롤바를 숨기고 카드 모서리 라운딩과 겹치지 않는 플로팅 둥근 스크롤바를 그린다.
  * 글과 함께 스크롤되고 잘리는 층(`scroll-area-layer`)을 두어, 글의 한 자리를 가리키는 `Anchored`가 거기에 선다.
  */
-export function ScrollArea({ children, horizontal = false, layout = "default", fade = false }: ScrollAreaProps) {
+export function ScrollArea({
+	children,
+	horizontal = false,
+	layout = "default",
+	fade = false,
+	scroll = true,
+}: ScrollAreaProps) {
+	const parentHost = useOverlayHost();
 	const [layer, setLayer] = useState<HTMLElement | null>(null);
 	const [viewport, setViewport] = useState<HTMLElement | null>(null);
 	return (
 		<ScrollAreaPrimitive.Root
 			data-slot="scroll-area"
+			data-scroll={scroll ? "on" : "off"}
 			overflowEdgeThreshold={2}
 			// 흐림 마스크가 고리까지 지우지 않게 Viewport의 초점 고리를 여기에 그린다.
-			className="relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-block ring-focus/40 ring-inset has-[>:focus-visible]:ring-2"
+			className={
+				scroll
+					? "relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-block ring-focus/40 ring-inset has-[>:focus-visible]:ring-2"
+					: "relative flex min-h-0 min-w-0 flex-auto flex-col"
+			}
 		>
 			<ScrollAreaPrimitive.Viewport
 				ref={setViewport}
 				data-slot="scroll-area-viewport"
-				className={cn(
-					"min-h-0 flex-1 overscroll-contain outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-					!horizontal && "overflow-x-hidden",
-					fade && "scroll-fade-bottom",
-				)}
+				style={scroll ? undefined : { overflow: "visible" }}
+				className={
+					scroll
+						? cn(
+								"min-h-0 flex-1 overscroll-contain outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+								!horizontal && "overflow-x-hidden",
+								fade && "scroll-fade-bottom",
+							)
+						: "flex min-h-0 flex-auto flex-col outline-none"
+				}
 			>
 				<ScrollAreaPrimitive.Content
 					data-slot="scroll-area-content"
 					// Base UI 기본 인라인 `min-width: fit-content`가 긴 제목·경로의 말줄임을 깨고 가로 스크롤을 만들지 않게 막는다.
 					style={horizontal ? undefined : { minWidth: 0, width: "100%" }}
-					className={cn("relative flex min-h-full min-w-0 flex-col", layout === "page" && "gap-3 px-6 *:first:pt-4")}
+					className={cn(
+						"relative flex min-w-0 flex-col",
+						scroll ? "min-h-full" : "min-h-0 flex-auto",
+						layout === "page" && "gap-3 px-6 *:first:pt-4",
+					)}
 				>
-					<OverlayHostProvider scrollLayer={layer} viewport={viewport}>
+					<OverlayHostProvider
+						scrollLayer={scroll ? layer : parentHost.scrollLayer}
+						viewport={scroll ? viewport : parentHost.viewport}
+					>
 						{children}
 					</OverlayHostProvider>
 					{/* `overflow-clip`이라 여기 선 것이 스크롤 길이를 늘리지 못한다. */}
-					<div
-						ref={setLayer}
-						data-slot="scroll-area-layer"
-						className="pointer-events-none absolute inset-0 z-20 overflow-clip"
-					/>
+					{scroll ? (
+						<div
+							ref={setLayer}
+							data-slot="scroll-area-layer"
+							className="pointer-events-none absolute inset-0 z-20 overflow-clip"
+						/>
+					) : null}
 				</ScrollAreaPrimitive.Content>
 			</ScrollAreaPrimitive.Viewport>
-			<ScrollAreaPrimitive.Scrollbar
-				data-slot="scroll-area-scrollbar"
-				orientation="vertical"
-				className="z-20 flex w-2.5 touch-none select-none justify-center py-4 pe-1 opacity-0 transition-opacity duration-300 ease-out hover:opacity-100 hover:duration-150 active:opacity-100 data-scrolling:opacity-100 data-scrolling:duration-150"
-			>
-				<ScrollAreaPrimitive.Thumb
-					data-slot="scroll-area-thumb"
-					className="w-1 rounded-full bg-ink/20 transition-colors hover:bg-ink/38"
-				/>
-			</ScrollAreaPrimitive.Scrollbar>
-			{horizontal ? (
+			{scroll ? (
+				<ScrollAreaPrimitive.Scrollbar
+					data-slot="scroll-area-scrollbar"
+					orientation="vertical"
+					className="z-20 flex w-2.5 touch-none select-none justify-center py-4 pe-1 opacity-0 transition-opacity duration-300 ease-out hover:opacity-100 hover:duration-150 active:opacity-100 data-scrolling:opacity-100 data-scrolling:duration-150"
+				>
+					<ScrollAreaPrimitive.Thumb
+						data-slot="scroll-area-thumb"
+						className="w-1 rounded-full bg-ink/20 transition-colors hover:bg-ink/38"
+					/>
+				</ScrollAreaPrimitive.Scrollbar>
+			) : null}
+			{scroll && horizontal ? (
 				<ScrollAreaPrimitive.Scrollbar
 					data-slot="scroll-area-scrollbar"
 					orientation="horizontal"
@@ -77,7 +110,7 @@ export function ScrollArea({ children, horizontal = false, layout = "default", f
 					/>
 				</ScrollAreaPrimitive.Scrollbar>
 			) : null}
-			{horizontal ? <ScrollAreaPrimitive.Corner /> : null}
+			{scroll && horizontal ? <ScrollAreaPrimitive.Corner /> : null}
 		</ScrollAreaPrimitive.Root>
 	);
 }

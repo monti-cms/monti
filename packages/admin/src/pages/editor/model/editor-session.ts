@@ -5,7 +5,16 @@ import { type ConflictDiff, diffConflict, draftFromEntry, type EditorDraft, isDr
 // 글 하나를 여는 동안의 편집 세션: 상태의 모양과 전이. 서버를 부르는 실행기는 `ui/editor-session.ts`다.
 
 /** 세션의 줄에 서는 서버 쓰기. */
-export type TaskKind = "save" | "publish" | "unpublish" | "revert" | "duplicate" | "trash" | "preview";
+export type TaskKind =
+	| "save"
+	| "publish"
+	| "unpublish"
+	| "revert"
+	| "duplicate"
+	| "trash"
+	| "preview"
+	| "setSourceLocale"
+	| "removeLocale";
 
 /** 동시 수정 충돌: 다시 읽은 최신본과 내 수정본의 비교. */
 export interface ConflictState {
@@ -172,7 +181,7 @@ export function replaced(s: SessionState, entry: Entry, hasBody: boolean): Sessi
 	};
 }
 
-/** 발행 · 발행 취소 응답. 내용을 바꾸는 일이 아니므로 서버가 받아들인 초안은 그대로 둔다. */
+/** 발행 · 발행 취소 · 원문 언어 바꾸기 응답. 내용을 바꾸는 일이 아니므로 서버가 받아들인 초안은 그대로 둔다. */
 export const entryChanged = (s: SessionState, entry: Entry): SessionState => ({ ...s, entry });
 
 export const conflictClosed = (s: SessionState): SessionState => ({ ...s, conflict: null });
