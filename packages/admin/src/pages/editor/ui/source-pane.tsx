@@ -2,6 +2,7 @@ import { SourceBlock, type SourceBlockProps, SourceDiff } from "@monti-cms/ui";
 import { useMemo } from "react";
 import type { Block, Entry, TranslationStatus } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { TITLE_ALIGN_KEY } from "../model/row-align.ts";
 import { listMarkers, readableDoc } from "../model/source-doc.ts";
 import { diffWords } from "../model/text-diff.ts";
 import { blocksById, type SourceUnit, sourceUnits } from "../model/translation-model.ts";
@@ -111,15 +112,18 @@ export function SourcePane({ translation: t }: { translation: EditorTranslation 
 	}
 	return (
 		<>
-			<SourceTitleBlock source={source} status={status} t={t} />
+			<div data-align-key={TITLE_ALIGN_KEY}>
+				<SourceTitleBlock source={source} status={status} t={t} />
+			</div>
 			{units.map((unit) => (
-				<SourceUnitBlock
-					key={unit.id}
-					unit={unit}
-					content={contents.get(unit.id) ?? unit.block}
-					marker={markers.get(unit.id)}
-					t={t}
-				/>
+				<div key={unit.id} data-align-key={unit.id}>
+					<SourceUnitBlock
+						unit={unit}
+						content={contents.get(unit.id) ?? unit.block}
+						marker={markers.get(unit.id)}
+						t={t}
+					/>
+				</div>
 			))}
 		</>
 	);

@@ -48,6 +48,8 @@ export interface BodyEditorProps {
 	onCursorChange?: (next: CursorBlock | null) => void;
 	/** 본문에 올리는 파일이 생기고 끝날 때마다 알린다. 편집기가 사라지면 남은 올리기도 그만둔다. */
 	uploadTracker?: UploadTracker;
+	/** 원문 칸과 행 높이를 맞추는 동안 참. 최상위 블록의 margin-collapse를 막아 여백이 정확히 먹는다. */
+	aligned?: boolean;
 }
 
 /** 커서가 스크롤 칸 아래 끝에서 이만큼(px) 안쪽에 남게 스크롤한다. 쓰고 있는 줄이 흐려진 끝(32px)에 가리지 않는다. */
@@ -82,6 +84,7 @@ export function BodyEditor({
 	onHistoryChange,
 	onCursorChange,
 	uploadTracker,
+	aligned = false,
 }: BodyEditorProps) {
 	const m = useMessages();
 	const pick = usePickMedia();
@@ -134,7 +137,11 @@ export function BodyEditor({
 
 	return (
 		<BodyHostProvider value={host}>
-			<div className="ma-editor-canvas relative" data-readonly={readOnly || undefined}>
+			<div
+				className="ma-editor-canvas relative"
+				data-readonly={readOnly || undefined}
+				data-aligned={aligned || undefined}
+			>
 				<EditorContent editor={editor} />
 				{editor && !readOnly ? (
 					<>

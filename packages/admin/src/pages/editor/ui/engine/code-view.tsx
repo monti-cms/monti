@@ -11,7 +11,7 @@ export function CodeView({ editor, node, getPos }: ReactNodeViewProps) {
 	const language = String(node.attrs.language ?? "");
 	const field = useComposedField(language, (next) => typeBlockAttr(editor, getPos(), "language", next.trim() || null));
 	return (
-		<NodeViewWrapper data-monti-code="">
+		<NodeViewWrapper data-monti-code="" data-block-id={node.attrs.blockId ?? undefined}>
 			<CodeBlock>
 				<div contentEditable={false}>
 					<CodeBlockHeader>

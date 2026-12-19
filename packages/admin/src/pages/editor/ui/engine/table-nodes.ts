@@ -36,8 +36,10 @@ class TableView implements NodeView {
 	}
 
 	private paint() {
-		const { header, colWidths } = this.node.attrs;
+		const { header, colWidths, blockId } = this.node.attrs;
 		const cols = columnCount(this.node);
+		if (blockId) this.dom.setAttribute("data-block-id", String(blockId));
+		else this.dom.removeAttribute("data-block-id");
 		this.table.toggleAttribute("data-header", header === true);
 		this.table.style.setProperty("--ma-table-cols", String(cols));
 		paintShares(this.table, savedShares(colWidths, cols));

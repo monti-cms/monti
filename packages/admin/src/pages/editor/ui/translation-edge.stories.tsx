@@ -719,3 +719,49 @@ export const ReleasedPressIsForgotten: Story = {
 		await waitFor(async () => expect([afterPress, (await link()).matches(":disabled")]).toEqual(["연결: First", true]));
 	},
 };
+
+const alignedKo = {
+	...KO,
+	fields: { title: "긴 원문 제목을 여러 줄로 접히게 만들어 번역 첫 문단의 행 맞춤을 확인합니다 ".repeat(5) },
+};
+const alignedEn = { ...EN, fields: { title: "Short" } };
+
+const alignedScene = translationScene({
+	locale: "en",
+	seed: (fixtures) =>
+		addPost(fixtures, {
+			ko: alignedKo,
+			en: alignedEn,
+			seen: seenOf(alignedKo, { "ko-1": { link: "en-1" } }),
+		}),
+});
+
+export const RowAlignmentAndToggle: Story = {
+	name: "회귀: 행 맞춤이 켜지면 긴 원문 제목 아래 연결된 첫 번역 블록의 높이가 맞고, 토글해도 편집기가 유지된다",
+	render: alignedScene.render,
+	play: async ({ canvas, canvasElement }) => {
+		await loadedTitle("Short");
+		const sourceEl = (await sourceBlock("첫째 원문")).querySelector<HTMLElement>('[data-slot="source-block-content"]');
+		const targetEl = canvasElement.querySelector<HTMLElement>('[data-block-id="en-1"]');
+		expect(sourceEl && targetEl).toBeTruthy();
+
+		const delta = () =>
+			Math.abs(
+				(sourceEl as HTMLElement).getBoundingClientRect().top +
+					6 -
+					(targetEl as HTMLElement).getBoundingClientRect().top,
+			);
+		await waitFor(() => expect(delta()).toBeLessThanOrEqual(2));
+
+		const body = await findBody(canvasElement);
+		await putCaret(body.querySelector("p"));
+		await userEvent.keyboard(" edit");
+		await userEvent.click(canvas.getByRole("button", { name: "행 맞춤 끄기" }));
+		await waitFor(() => expect(delta()).toBeGreaterThan(30));
+		expect(body.textContent).toContain("edit");
+
+		// 다음 스토리에 영향이 없도록 다시 켜 둔다.
+		await userEvent.click(canvas.getByRole("button", { name: "행 맞춤 켜기" }));
+		await waitFor(() => expect(delta()).toBeLessThanOrEqual(2));
+	},
+};

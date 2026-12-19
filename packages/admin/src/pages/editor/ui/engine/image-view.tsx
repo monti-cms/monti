@@ -101,7 +101,7 @@ export function ImageView({ editor, node, getPos, selected }: ReactNodeViewProps
 		/>
 	);
 	return (
-		<NodeViewWrapper as="figure" data-monti-image="">
+		<NodeViewWrapper as="figure" data-monti-image="" data-block-id={node.attrs.blockId ?? undefined}>
 			<div ref={setRow} className={`flex ${JUSTIFY[align]}`}>
 				<BlockBox
 					width={width}

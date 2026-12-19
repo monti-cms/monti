@@ -71,7 +71,7 @@ export function FileView({ editor, node, getPos, selected }: ReactNodeViewProps)
 	const label = typeof node.attrs.label === "string" ? node.attrs.label : "";
 	const meta = block.item ? mediaMetaText(block.item) : null;
 	return (
-		<NodeViewWrapper data-monti-file="">
+		<NodeViewWrapper data-monti-file="" data-block-id={node.attrs.blockId ?? undefined}>
 			<BlockBox corner="control" pointable selected={selected} onPointerDown={block.select}>
 				<FileBlockCard
 					name={label.trim() || block.item?.filename || block.url || m.editor.file.label}

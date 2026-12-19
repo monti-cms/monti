@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { Collection, Entry } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { ConflictState } from "../model/editor-session.ts";
+import { TITLE_ALIGN_KEY } from "../model/row-align.ts";
 import { BodyEditor } from "./body-editor.tsx";
 import { ConflictDialog } from "./conflict-dialog.tsx";
 import type { EditorToast } from "./notice-text.ts";
@@ -12,11 +13,19 @@ export interface PublishedEntryViewProps {
 	publishedEntry: Entry | undefined;
 	isLoading: boolean;
 	isError: boolean;
+	aligned?: boolean;
 	onRetry: () => void;
 }
 
 /** 발행본 읽기 전용 화면(로딩·오류·본문 읽기). */
-export function PublishedEntryView({ titleKey, publishedEntry, isLoading, isError, onRetry }: PublishedEntryViewProps) {
+export function PublishedEntryView({
+	titleKey,
+	publishedEntry,
+	isLoading,
+	isError,
+	aligned = false,
+	onRetry,
+}: PublishedEntryViewProps) {
 	const m = useMessages();
 	return (
 		<div className="flex justify-center px-20 py-12">
@@ -32,7 +41,7 @@ export function PublishedEntryView({ titleKey, publishedEntry, isLoading, isErro
 					<output className="py-12 text-center text-ink-soft text-type-body">{m.list.loading}</output>
 				) : (
 					<>
-						<h1 className="m-0 break-keep text-ink text-type-prose-h1">
+						<h1 data-align-key={TITLE_ALIGN_KEY} className="m-0 break-keep text-ink text-type-prose-h1">
 							{String(publishedEntry.fields[titleKey] ?? "") || m.list.untitled}
 						</h1>
 						{publishedEntry.body ? (
@@ -42,6 +51,7 @@ export function PublishedEntryView({ titleKey, publishedEntry, isLoading, isErro
 								key={publishedEntry.updated_at.getTime()}
 								doc={publishedEntry.body}
 								readOnly
+								aligned={aligned}
 							/>
 						) : null}
 					</>

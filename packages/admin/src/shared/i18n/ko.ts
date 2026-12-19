@@ -259,7 +259,7 @@ export interface Messages {
 		/** 다국어 글의 언어 메뉴 · 원문 칸 · 원문 확인. 안쪽 묶음은 같은 이름의 공용 부품에 그대로 준다. */
 		translation: {
 			menu: { trigger: string; source: string; add: string; setSource: string; remove: string };
-			split: { open: string; close: string; resize: string; source: string };
+			split: { open: string; close: string; resize: string; source: string; alignOn: string; alignOff: string };
 			/** 원문 칸 머리(`원문 · 한국어`). */
 			sourceLabel: (locale: string) => string;
 			summary: {
@@ -891,7 +891,14 @@ export const ko: Messages = {
 				setSource: "원문 언어로 바꾸기",
 				remove: "이 언어 지우기",
 			},
-			split: { open: "원문 보기", close: "원문 닫기", resize: "원문 칸 너비 조절", source: "원문" },
+			split: {
+				open: "원문 보기",
+				close: "원문 닫기",
+				resize: "원문 칸 너비 조절",
+				source: "원문",
+				alignOn: "행 맞춤 켜기",
+				alignOff: "행 맞춤 끄기",
+			},
 			sourceLabel: (locale) => `원문 · ${locale}`,
 			summary: {
 				outdated: "바뀜",

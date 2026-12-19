@@ -1,11 +1,12 @@
 import { SourceSplit, TranslationSummary } from "@monti-cms/ui";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { localeName } from "../../../shared/i18n/format.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { translationCounts } from "../model/translation-model.ts";
 import { EditorLocaleMenu } from "./locale-switcher.tsx";
 import { SourcePane } from "./source-pane.tsx";
 import type { EditorTranslation } from "./use-editor-translation.ts";
+import { useRowAlign } from "./use-row-align.ts";
 import { useSplitRatio } from "./use-split-ratio.ts";
 
 /** 남은 일의 바로 가기. 발행본 보기와 원문 글에는 없다. */
@@ -28,6 +29,8 @@ export function SourceFrame({
 	source,
 	open,
 	onOpenChange,
+	aligned,
+	onAlignedChange,
 	menu,
 	toolbar,
 	children,
@@ -36,6 +39,8 @@ export function SourceFrame({
 	source: ReactNode;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
+	aligned?: boolean;
+	onAlignedChange?: (aligned: boolean) => void;
 	menu: ReactNode;
 	toolbar?: ReactNode;
 	children: ReactNode;
@@ -47,6 +52,8 @@ export function SourceFrame({
 			<SourceSplit
 				open={open}
 				onOpenChange={onOpenChange}
+				aligned={aligned}
+				onAlignedChange={onAlignedChange}
 				sourceLabel={t.sourceLabel(localeName(sourceLocale, sourceLocale))}
 				source={source}
 				targetHeader={menu}
@@ -65,22 +72,43 @@ export function SourceFrame({
  * 편집 화면의 번역 틀: 언어 메뉴 줄과 원문 칸. 단일 언어 사이트와 새 글에서는 아무것도 더하지 않는다.
  * 새 글로 시작한 화면은 첫 저장 뒤에도 같은 틀을 이어, 머리 줄이 생겨도 본문 편집기가 새로 만들어지지 않는다.
  */
-export function TranslationFrame({ translation, children }: { translation: EditorTranslation; children: ReactNode }) {
+export function TranslationFrame({
+	translation,
+	aligned = false,
+	onAlignedChange,
+	children,
+}: {
+	translation: EditorTranslation;
+	aligned?: boolean;
+	onAlignedChange?: (aligned: boolean) => void;
+	children: ReactNode;
+}) {
 	const { entry, isTranslation, jump } = translation;
 	const [split] = useState(entry !== null);
+	const hostRef = useRef<HTMLDivElement>(null);
+	useRowAlign({
+		containerRef: hostRef,
+		active: split && isTranslation && jump.paneOpen && aligned,
+		status: translation.status,
+		draftBlockIds: translation.draftBlockIds,
+	});
 	const menu = <EditorLocaleMenu translation={translation} />;
 	if (split) {
 		return (
-			<SourceFrame
-				sourceLocale={entry?.source_locale ?? ""}
-				source={isTranslation ? <SourcePane translation={translation} /> : undefined}
-				open={jump.paneOpen}
-				onOpenChange={jump.setPaneOpen}
-				menu={menu}
-				toolbar={<TranslationJumps translation={translation} />}
-			>
-				{children}
-			</SourceFrame>
+			<div ref={hostRef} className="flex min-h-0 flex-1 flex-col">
+				<SourceFrame
+					sourceLocale={entry?.source_locale ?? ""}
+					source={isTranslation ? <SourcePane translation={translation} /> : undefined}
+					open={jump.paneOpen}
+					onOpenChange={jump.setPaneOpen}
+					aligned={aligned}
+					onAlignedChange={onAlignedChange}
+					menu={menu}
+					toolbar={<TranslationJumps translation={translation} />}
+				>
+					{children}
+				</SourceFrame>
+			</div>
 		);
 	}
 	return (

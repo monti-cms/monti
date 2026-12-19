@@ -19,6 +19,7 @@ import { UntranslatedEntry } from "./untranslated-entry.tsx";
 import { useEditorController } from "./use-editor-controller.ts";
 import { useSessionKey } from "./use-editor-session.ts";
 import { useEditorTranslation } from "./use-editor-translation.ts";
+import { useSourceAligned } from "./use-split-ratio.ts";
 
 export interface EditorPageProps {
 	collection: string;
@@ -39,8 +40,9 @@ export interface EditorPageProps {
 
 /** 글 편집 화면(슬라이스 1: 기본 편집 · 스키마 필드 · 저장 · 발행 · 충돌). */
 export function EditorPage(props: EditorPageProps) {
-	// 글을 바꿔도 지금처럼 유지되는 화면 상태(글 설정 패널 열림, 토스트)는 세션 바깥에 둔다.
+	// 글을 바꿔도 지금처럼 유지되는 화면 상태(글 설정 패널 열림, 행 맞춤, 토스트)는 세션 바깥에 둔다.
 	const [settingsOpen, setSettingsOpen] = useState(false);
+	const [sourceAligned, setSourceAligned] = useSourceAligned();
 	const { toast, pushToast } = useEditorToast();
 	const { key, adopt } = useSessionKey({
 		collection: props.collection,
@@ -58,6 +60,8 @@ export function EditorPage(props: EditorPageProps) {
 				pushToast={pushToast}
 				settingsOpen={settingsOpen}
 				setSettingsOpen={setSettingsOpen}
+				sourceAligned={sourceAligned}
+				setSourceAligned={setSourceAligned}
 			/>
 			<EditorToastView toast={toast} />
 		</MediaWorkspace>
@@ -69,6 +73,8 @@ interface EditorScreenProps extends EditorPageProps {
 	pushToast: (toast: Omit<EditorToast, "id">) => void;
 	settingsOpen: boolean;
 	setSettingsOpen: Dispatch<SetStateAction<boolean>>;
+	sourceAligned: boolean;
+	setSourceAligned: (next: boolean) => void;
 }
 
 /** 글 하나를 여는 안쪽. 세션 키가 바뀌면 새로 마운트된다. */
@@ -88,6 +94,8 @@ function EditorScreen({
 	pushToast,
 	settingsOpen,
 	setSettingsOpen,
+	sourceAligned,
+	setSourceAligned,
 }: EditorScreenProps) {
 	const [history, setHistory] = useState<BodyHistory>({ canUndo: false, canRedo: false });
 	const bodyEditorRef = useRef<BodyEditorHandle | null>(null);
@@ -136,6 +144,8 @@ function EditorScreen({
 	const isPersisted = state.entry.id !== NEW_ENTRY;
 	const panelSource = isPublishedView && data.publishedEntry ? data.publishedEntry : state.draft;
 
+	const rowAligned = translation.isTranslation && translation.jump.paneOpen && sourceAligned;
+
 	function closeSettingsAndRestoreFocus() {
 		setSettingsOpen(false);
 		settingsButtonRef.current?.focus();
@@ -169,14 +179,15 @@ function EditorScreen({
 						onToggleSettings={() => setSettingsOpen((prev) => !prev)}
 						{...ctrl.publishProps}
 					/>
-					<TranslationFrame translation={translation}>
-						<ScrollArea fade>
+					<TranslationFrame translation={translation} aligned={sourceAligned} onAlignedChange={setSourceAligned}>
+						<ScrollArea fade scroll={!rowAligned}>
 							{isPublishedView ? (
 								<PublishedEntryView
 									titleKey={data.titleKey}
 									publishedEntry={data.publishedEntry}
 									isLoading={data.isPublishedLoading}
 									isError={data.isPublishedError}
+									aligned={rowAligned}
 									onRetry={data.retryPublished}
 								/>
 							) : (
@@ -185,6 +196,7 @@ function EditorScreen({
 									autoFocus={id === NEW_ENTRY}
 									doc={state.draft.body}
 									docVersion={state.docVersion}
+									aligned={rowAligned}
 									handleRef={bodyEditorRef}
 									onTitleChange={(title) =>
 										session.edit((prev) => ({ ...prev, fields: { ...prev.fields, [data.titleKey]: title } }))

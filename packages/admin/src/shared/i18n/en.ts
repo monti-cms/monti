@@ -264,7 +264,14 @@ export const en: Messages = {
 				setSource: "Make source language",
 				remove: "Delete this language",
 			},
-			split: { open: "Show source", close: "Close source", resize: "Resize source pane", source: "Source" },
+			split: {
+				open: "Show source",
+				close: "Close source",
+				resize: "Resize source pane",
+				source: "Source",
+				alignOn: "Align rows",
+				alignOff: "Unlink scrolling",
+			},
 			sourceLabel: (locale) => `Source · ${locale}`,
 			summary: {
 				outdated: "Changed",
