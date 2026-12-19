@@ -23,9 +23,9 @@ const TRANSLATED = [
 const ACTIVE = 1;
 
 /** 번역 칸: 제목 칸과 본문. 제목 칸은 값을 스스로 들고 있어, 새로 만들어지면 친 글이 사라진다. */
-function TargetPane() {
+function TargetPane({ scroll = true }: { scroll?: boolean }) {
 	return (
-		<ScrollArea fade>
+		<ScrollArea fade scroll={scroll}>
 			<div className="flex flex-col gap-4 px-8 py-6 text-ink text-type-body">
 				<div className="px-2.5">
 					<Textarea variant="title" rows={1} defaultValue="Adding an API key" aria-label="제목" />
@@ -42,28 +42,34 @@ function TargetPane() {
 
 function Demo({
 	initialOpen = true,
+	initialAligned,
 	source = <MixedSource />,
 	locale = "en",
 	outdated = 2,
 	unseen = 1,
 }: {
 	initialOpen?: boolean;
+	initialAligned?: boolean;
 	source?: ReactNode | null;
 	locale?: string;
 	outdated?: number;
 	unseen?: number;
 }) {
 	const [open, setOpen] = useState(initialOpen);
+	const [aligned, setAligned] = useState(initialAligned ?? false);
+	const shared = open && source != null && aligned;
 	return (
 		<SourceSplit
 			open={open}
 			onOpenChange={setOpen}
+			aligned={initialAligned === undefined ? undefined : aligned}
+			onAlignedChange={initialAligned === undefined ? undefined : setAligned}
 			sourceLabel="원문 · 한국어"
 			source={source}
 			targetHeader={<LocaleMenu locales={LOCALES} value={locale} sourceLocale="ko" onValueChange={fn()} onAdd={fn()} />}
 			toolbar={<TranslationSummary outdated={outdated} unseen={unseen} />}
 		>
-			<TargetPane />
+			<TargetPane scroll={!shared} />
 		</SourceSplit>
 	);
 }
@@ -163,5 +169,25 @@ export const Resize: Story = {
 		await expect(divider).toHaveAttribute("aria-valuenow", "70");
 		await userEvent.dblClick(divider);
 		await expect(divider).toHaveAttribute("aria-valuenow", "50");
+	},
+};
+
+/** 행 맞춤을 껐다 켜도 번역 칸은 새로 만들어지지 않는다: 같은 입력칸에 친 글이 남는다. */
+export const AlignedToggle: Story = {
+	name: "행 맞춤 토글 · 번역 칸 유지",
+	render: () => <Demo initialAligned />,
+	play: async ({ canvas, userEvent }) => {
+		const title = canvas.getByRole("textbox", { name: "제목" });
+		await userEvent.type(title, " synced");
+		const toggleOff = canvas.getByRole("button", { name: "행 맞춤 끄기" });
+		await expect(toggleOff).toHaveAttribute("aria-pressed", "true");
+		await userEvent.click(toggleOff);
+		const toggleOn = canvas.getByRole("button", { name: "행 맞춤 켜기" });
+		await expect(toggleOn).toHaveAttribute("aria-pressed", "false");
+		await expect(canvas.getByRole("textbox", { name: "제목" })).toBe(title);
+		await expect(title).toHaveValue("Adding an API key synced");
+		await userEvent.click(toggleOn);
+		await expect(canvas.getByRole("button", { name: "행 맞춤 끄기" })).toHaveAttribute("aria-pressed", "true");
+		await expect(canvas.getByRole("textbox", { name: "제목" })).toBe(title);
 	},
 };

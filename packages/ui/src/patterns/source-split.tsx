@@ -1,11 +1,11 @@
-import { Columns2, X } from "lucide-react";
+import { Columns2, Rows2, X } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
-import { Button, Icon, ScrollArea } from "../foundation.ts";
+import { Button, Icon, ScrollArea, Tooltip } from "../foundation.ts";
 import { useDragSize } from "../lib/use-drag-size.ts";
 import { focusRing } from "../lib/utils.ts";
 
 // 편집 판 안을 원문 칸과 번역 칸으로 나누는 틀. 40px 머리 줄은 열려도 닫혀도 늘 선다.
-// 번역 칸(children)은 여닫아도 같은 자리에 남아 편집기가 새로 만들어지지 않는다(커서와 되돌리기 기록 유지).
+// 번역 칸(children)은 여닫거나 행 맞춤을 전환해도 같은 자리에 남아 편집기가 새로 만들어지지 않는다(커서와 되돌리기 기록 유지).
 
 export interface SourceSplitLabels {
 	/** 닫혔을 때 원문 칸을 여는 단추. 기본 `원문 보기`. */
@@ -16,6 +16,10 @@ export interface SourceSplitLabels {
 	resize: string;
 	/** 원문 칸(`aside`)의 이름. 기본 `원문`. */
 	source: string;
+	/** 행 맞춤 토글이 꺼져 있을 때의 안내. 기본 `행 맞춤 켜기`. */
+	alignOn: string;
+	/** 행 맞춤 토글이 켜져 있을 때의 안내. 기본 `행 맞춤 끄기`. */
+	alignOff: string;
 }
 
 export interface SourceSplitProps {
@@ -35,6 +39,9 @@ export interface SourceSplitProps {
 	defaultRatio?: number;
 	/** 끄는 동안은 `done`이 거짓, 놓거나 글쇠 · 두 번 누르기로 바꾸면 참이다. */
 	onRatioChange?: (ratio: number, done: boolean) => void;
+	/** 두 칸을 하나의 스크롤로 묶어 행 높이를 맞출지. `onAlignedChange`를 주면 원문 머리에 토글 단추가 선다. */
+	aligned?: boolean;
+	onAlignedChange?: (aligned: boolean) => void;
 	labels?: Partial<SourceSplitLabels>;
 	/** 번역 칸: 제목 입력칸과 본문 편집기. */
 	children: ReactNode;
@@ -65,6 +72,8 @@ export function SourceSplit({
 	ratio: ratioProp,
 	defaultRatio = 0.5,
 	onRatioChange,
+	aligned = false,
+	onAlignedChange,
 	labels,
 	children,
 }: SourceSplitProps) {
@@ -73,11 +82,14 @@ export function SourceSplit({
 		close: closeLabel = "원문 닫기",
 		resize: resizeLabel = "원문 칸 너비 조절",
 		source: sourceName = "원문",
+		alignOn: alignOnLabel = "행 맞춤 켜기",
+		alignOff: alignOffLabel = "행 맞춤 끄기",
 	} = labels ?? {};
 	const [box, setBox] = useState<HTMLDivElement | null>(null);
 	const width = useWidth(box);
 	const [innerRatio, setInnerRatio] = useState(defaultRatio);
 	const shown = open && source != null;
+	const shared = shown && aligned;
 	const bounds = width > 0 ? paneBounds(width) : { min: MIN_RATIO, max: MAX_RATIO };
 	const scale = width > 0 ? width : 1;
 	const ratio = clamp(ratioProp ?? innerRatio, bounds.min / scale, bounds.max / scale);
@@ -86,19 +98,35 @@ export function SourceSplit({
 		onRatioChange?.(next, done);
 	};
 	const split = { "--monti-split": `${ratio * 100}%` } as CSSProperties;
+	const alignLabel = aligned ? alignOffLabel : alignOnLabel;
 	return (
 		<div
 			ref={setBox}
 			data-slot="source-split"
 			data-open={shown || undefined}
+			data-aligned={shared || undefined}
 			style={split}
 			className="relative flex size-full min-h-0 min-w-0 flex-col font-sans text-ink"
 		>
 			<div data-slot="source-split-header" className="flex h-10 flex-none items-center border-line-soft border-b">
 				{shown ? (
-					<div className="flex h-full w-(--monti-split) min-w-0 flex-none items-center gap-2 ps-6 pe-4">
+					<div className="flex h-full w-(--monti-split) min-w-0 flex-none items-center gap-1 ps-6 pe-4">
 						<span className="min-w-0 truncate font-semibold text-ink-soft text-type-label">{sourceLabel}</span>
 						<span className="flex-1" />
+						{onAlignedChange ? (
+							<Tooltip label={alignLabel}>
+								<Button
+									variant={aligned ? "secondary" : "quiet"}
+									size="xs"
+									iconOnly
+									aria-pressed={aligned}
+									aria-label={alignLabel}
+									onClick={() => onAlignedChange(!aligned)}
+								>
+									<Icon icon={Rows2} />
+								</Button>
+							</Tooltip>
+						) : null}
 						<Button variant="quiet" size="xs" iconOnly aria-label={closeLabel} onClick={() => onOpenChange(false)}>
 							<Icon icon={X} />
 						</Button>
@@ -119,22 +147,44 @@ export function SourceSplit({
 					{toolbar}
 				</div>
 			</div>
-			<div className="flex min-h-0 flex-1">
-				{shown ? (
-					<aside
-						aria-label={sourceName}
-						data-slot="source-split-source"
-						className="flex w-(--monti-split) min-w-0 flex-none flex-col pe-3"
+			{/* 바깥 ScrollArea는 shared일 때만 켜져, 행 맞춤을 껐다 켜도 children이 새로 마운트되지 않는다. */}
+			<div className="flex min-h-0 min-w-0 flex-1 flex-col">
+				<ScrollArea fade scroll={shared}>
+					<div
+						data-slot="source-split-body"
+						className={shared ? "flex min-w-0 items-start" : "flex min-h-0 min-w-0 flex-1 overflow-hidden"}
 					>
-						{/* 끝 12px은 경계 손잡이(24px)가 덮는 자리라, 스크롤 막대가 손잡이 밑에 깔리지 않게 비운다. */}
-						<ScrollArea fade>
-							<div className="flex flex-col gap-3 py-6 ps-3 pe-5">{source}</div>
-						</ScrollArea>
-					</aside>
-				) : null}
-				<div data-slot="source-split-target" className="flex min-w-0 flex-1 flex-col">
-					{children}
-				</div>
+						{shown ? (
+							<aside
+								aria-label={sourceName}
+								data-slot="source-split-source"
+								className={
+									shared
+										? "flex w-(--monti-split) min-w-0 flex-none flex-col pe-3"
+										: "flex h-full w-(--monti-split) min-w-0 flex-none flex-col pe-3"
+								}
+							>
+								{/* 끝 12px은 경계 손잡이(24px)가 덮는 자리라, 스크롤 막대가 손잡이 밑에 깔리지 않게 비운다. */}
+								<ScrollArea fade scroll={!shared}>
+									<div
+										data-slot="source-split-source-body"
+										className={
+											shared ? "flex flex-col gap-3 ps-3 pe-5 pt-10.5 pb-12" : "flex flex-col gap-3 py-6 ps-3 pe-5"
+										}
+									>
+										{source}
+									</div>
+								</ScrollArea>
+							</aside>
+						) : null}
+						<div
+							data-slot="source-split-target"
+							className={shared ? "flex min-w-0 flex-1 flex-col" : "flex min-h-0 min-w-0 flex-1 flex-col"}
+						>
+							{children}
+						</div>
+					</div>
+				</ScrollArea>
 			</div>
 			{shown ? (
 				<SplitDivider

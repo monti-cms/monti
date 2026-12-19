@@ -463,10 +463,10 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 편집 판 안을 원문 칸과 번역 칸으로 나누는 틀이다. 스토리: `source-split.stories.tsx`.
 
-- 40px 머리 줄은 열려도 닫혀도 늘 서고 `line-soft` 밑줄이 있다. 열리면 왼쪽에 흐린 `label` 600 `원문 · 한국어`와 24px `×`, 오른쪽에 `targetHeader`(LocaleMenu)와 끝의 `toolbar`(TranslationSummary, 나중의 AI 단추)가 서고, 두 칸이 아래 칸과 같은 경계에서 나뉜다.
+- 40px 머리 줄은 열려도 닫혀도 늘 서고 `line-soft` 밑줄이 있다. 열리면 왼쪽에 흐린 `label` 600 `원문 · 한국어`, 선택적인 행 맞춤 토글(`Rows2`, `onAlignedChange`를 줄 때), 24px `×`, 오른쪽에 `targetHeader`(LocaleMenu)와 끝의 `toolbar`(TranslationSummary, 나중의 AI 단추)가 서고, 두 칸이 아래 칸과 같은 경계에서 나뉜다.
 - 닫히면 한 줄에 `targetHeader`, 1px 세로 선과 `원문 보기`(`Columns2`), 끝의 `toolbar`가 선다. `source`가 없으면(원문 언어로 볼 때) `원문 보기`도 없이 언어 메뉴만 선다.
-- 두 칸은 처음 50:50이고 원문 칸은 따로 스크롤된다(`ScrollArea fade`). 원문 칸 안은 위아래 24px, 블록 사이 12px이고, 오른쪽 12px은 경계 손잡이에 스크롤 막대가 깔리지 않게 비운다. 경계는 누르는 폭 24px의 손잡이이고, 쉴 때 1px `line-soft`, 가리키거나 끌거나 초점이 닿으면 2px `primary` 선이다. ←→ 16px씩, Home · End는 끝까지, 두 번 누르면 반으로 돌아오고, 끄는 중 Escape는 처음 폭으로 돌린다. 몫은 25~75%이고, 판이 넉넉하면 두 칸 모두 240px보다 좁아지지 않는다. `ratio` · `onRatioChange`로 바깥이 기억할 수 있다.
-- 원문 칸을 여닫아도 번역 칸(children)은 같은 자리에 남아 편집기가 새로 만들어지지 않는다.
+- 두 칸은 처음 50:50이고 `aligned`가 거짓이면 두 칸이 따로 스크롤되고, 참이면 하나의 `ScrollArea fade`로 묶여 함께 스크롤된다(가로 표 선 없이 연결된 블록끼리 높이를 맞출 수 있다). 오른쪽 12px은 경계 손잡이에 스크롤 막대가 깔리지 않게 비운다. 경계는 누르는 폭 24px의 손잡이이고, 쉴 때 1px `line-soft`, 가리키거나 끌거나 초점이 닿으면 2px `primary` 선이다. ←→ 16px씩, Home · End는 끝까지, 두 번 누르면 반으로 돌아오고, 끄는 중 Escape는 처음 폭으로 돌린다. 몫은 25~75%이고, 판이 넉넉하면 두 칸 모두 240px보다 좁아지지 않는다. `ratio` · `onRatioChange`로 바깥이 기억할 수 있다.
+- 원문 칸을 여닫거나 행 맞춤을 전환해도 번역 칸(children)은 같은 자리에 남아 편집기가 새로 만들어지지 않는다.
 
 #### SourceBlock
 
