@@ -13,8 +13,36 @@ export interface SourceDiffProps {
 	parts: readonly SourceDiffPart[];
 }
 
-/** 원문 글의 비교. 더한 글은 굵은 주황 밑줄, 지운 글은 흐린 글자에 주황 취소선이다. 면은 깔지 않는다. */
+function splitWholeReplacement(parts: readonly SourceDiffPart[]) {
+	let removed = "";
+	let added = "";
+	for (const { text, change } of parts) {
+		if (change === "removed") removed += text;
+		else if (change === "added") added += text;
+		else if (text.trim() !== "") return null;
+	}
+	return removed && added ? { removed, added } : null;
+}
+
+/**
+ * 원문 글의 비교. 일부만 바뀌었으면 더한 글에 주황 밑줄, 지운 글에 취소선을 인라인으로 그린다.
+ * 남는 글 없이 통째로 바뀌었으면 취소선 친 이전 글과 새 글을 구분선으로 위아래 나눠 밑줄 과밀을 피한다.
+ */
 export function SourceDiff({ parts }: SourceDiffProps) {
+	const replaced = splitWholeReplacement(parts);
+	if (replaced) {
+		return (
+			<span data-slot="source-diff" data-kind="replace" className="flex flex-col gap-2">
+				<del data-slot="source-diff-removed" className="text-ink-soft line-through decoration-status-changed">
+					{replaced.removed}
+				</del>
+				<span aria-hidden="true" className="h-px bg-line-soft" />
+				<ins data-slot="source-diff-added" className="text-ink no-underline">
+					{replaced.added}
+				</ins>
+			</span>
+		);
+	}
 	const pieces: ReactNode[] = [];
 	let offset = 0;
 	for (const { text, change } of parts) {

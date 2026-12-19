@@ -119,18 +119,21 @@ export function FieldSource({
 						onConfirm={onConfirm}
 						labels={{ changed, changedTitle, close, confirm }}
 					/>
-				) : null}
-				<ButtonPrimitive
-					type="button"
-					data-slot="field-source-confirm"
-					aria-label={name ? `${name} ${confirm}` : undefined}
-					disabled={disabled}
-					onClick={onConfirm}
-					className={cn(buttonVariants({ variant: "quiet", size: "xs" }), "text-ink")}
-				>
-					{confirm}
-				</ButtonPrimitive>
-				{hasCard ? null : extra}
+				) : (
+					<>
+						<ButtonPrimitive
+							type="button"
+							data-slot="field-source-confirm"
+							aria-label={name ? `${name} ${confirm}` : undefined}
+							disabled={disabled}
+							onClick={onConfirm}
+							className={cn(buttonVariants({ variant: "quiet", size: "xs" }), "text-ink")}
+						>
+							{confirm}
+						</ButtonPrimitive>
+						{extra}
+					</>
+				)}
 			</div>
 		</div>
 	);

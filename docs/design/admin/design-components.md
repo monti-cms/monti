@@ -82,7 +82,7 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 
 번역 칸의 원문 값과 상태를 컨트롤 바로 아래에 보인다. 확인하지 않은 칸(`unseen`)과 확인한 뒤 원문이 바뀐 칸(`outdated`)에만 서고, 확인한 칸에는 그리지 않는다. 스토리: `field-source.stories.tsx`.
 
-- 두 줄이다. 첫 줄에 흐린 `label` 600 `원문`, 끝에 `바뀜` 단추(`outdated`이고 `diff`가 있을 때) · `확인` · `extra`(나중의 AI 단추)가 서고, 둘째 줄에 지금 원문 값(흐린 `caption`, 최대 2줄 말줄임)이 조용히 선다.
+- 두 줄이다. 첫 줄에 흐린 `label` 600 `원문`, 끝에 `unseen`이면 `확인` · `extra`, `outdated`이고 `diff`가 있으면 `바뀜` 단추 하나만 서고, 둘째 줄에 지금 원문 값(흐린 `caption`, 최대 2줄 말줄임)이 조용히 선다.
 - `outdated`에서 `diff`를 주면 `바뀜` 단추(`status-changed` `caption` 600)를 눌렀을 때 `SourceBlock`과 같은 비교 카드(`원문이 바뀌었어요`, `popover` 바탕, `around-3` 모서리, 폭 352px)가 패널 왼쪽(`cardSide="left"` 기본, 아래 칸을 가리지 않음)에 열려 `SourceDiff` 비교와 `확인`을 보인다. 막대나 들여쓰기는 없다.
 - `확인`은 바탕 없는 24px 단추이고 글자는 본 글자(`ink`)다. `Field`의 `trail` 단추와 같이 칸 끝 안에 맞춰 선다. `name`을 주면 `요약 확인`처럼 읽힌다.
 - `Field` 안에서는 원문 줄이 컨트롤의 설명(`aria-describedby`)으로 읽힌다. `Field` 밖(스위치 줄, 파일 칸 아래)에서는 그냥 묶음이다. 이름 줄의 `proposal`과 `trail`은 건드리지 않아 함께 설 수 있다.
@@ -234,8 +234,9 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 확인한 뒤 원문 글이 어떻게 바뀌었는지 보인다. 부르는 쪽이 만든 조각(`parts`)을 받는다. 스토리: `source-diff.stories.tsx`.
 
-- 더한 글은 `<ins>`이고 2px `status-changed` 밑줄(글자에서 2px 아래)에 본 글자다. 지운 글은 `<del>`이고 `line-strong` 글자에 `status-changed` 취소선이다. 면은 깔지 않는다.
-- 빨강은 Monti의 제안에만 쓰므로 `DiffAdded` · `DiffRemoved`와 섞지 않는다. 글이 아닌 값(이미지, 코드, 참조)은 부르는 쪽이 바뀌기 전 · 후를 나란히 그린다.
+- 일부가 바뀐 글은 인라인으로 그린다. 더한 글은 `<ins>`이고 2px `status-changed` 밑줄(글자에서 2px 아래)에 본 글자, 지운 글은 `<del>`이고 `line-strong` 글자에 `status-changed` 취소선이다. 면은 깔지 않는다.
+- 남는 글 없이 통째로 바뀐 비교(`removed`와 `added`만 있을 때)는 취소선 친 이전 글(`ink-soft`)과 밑줄 없는 새 글(`ink`)을 `line-soft` 1px 구분선으로 위아래 나눠 긴 문장의 밑줄 과밀을 피한다.
+- 빨강은 Monti의 제안에만 쓰므로 `DiffAdded` · `DiffRemoved`와 섞지 않는다.
 
 ### SplitButton
 

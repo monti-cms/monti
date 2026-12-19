@@ -59,6 +59,7 @@ export const Outdated: Story = {
 		),
 	},
 	play: async ({ args, canvas, userEvent }) => {
+		await expect(canvas.queryByRole("button", { name: "요약 확인" })).toBeNull();
 		await userEvent.click(canvas.getByRole("button", { name: "요약 바뀜" }));
 		await waitFor(() => expect(screen.getByText("원문이 바뀌었어요")).toBeVisible());
 		await userEvent.click(screen.getByRole("button", { name: "확인" }));

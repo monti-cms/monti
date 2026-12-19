@@ -52,3 +52,18 @@ export const Mixed: Story = {
 		],
 	},
 };
+
+export const Replaced: Story = {
+	name: "통째로 바뀜",
+	args: {
+		parts: [
+			{ text: "예전에 확인했던 짧은 안내 문장입니다.", change: "removed" },
+			{ text: " " },
+			{ text: "내용을 처음부터 다시 쓴 새 안내 문장입니다. 길어도 밑줄 없이 읽힙니다.", change: "added" },
+		],
+	},
+	play: async ({ canvas }) => {
+		await expect(canvas.getByText("예전에 확인했던 짧은 안내 문장입니다.").tagName).toBe("DEL");
+		await expect(canvas.getByText(/내용을 처음부터 다시 쓴/).tagName).toBe("INS");
+	},
+};
