@@ -28,7 +28,9 @@ function useActiveTable(editor: Editor): ActiveTable | null {
 	const pos = hovered ? editor.view.posAtDOM(hovered, 0) - 1 : caret?.pos;
 	if (pos === undefined) return null;
 	const node = editor.state.doc.nodeAt(pos);
-	const element = editor.view.nodeDOM(pos);
+	const dom = editor.view.nodeDOM(pos);
+	const element =
+		dom instanceof HTMLTableElement ? dom : dom instanceof HTMLElement ? dom.querySelector("table") : null;
 	if (node?.type.name !== "table" || !(element instanceof HTMLTableElement)) return null;
 	return { table: { pos, node }, element, caret: caret?.pos === pos ? caret : null };
 }

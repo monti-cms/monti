@@ -143,7 +143,7 @@ function EditorScreen({
 
 	return (
 		<div className={`flex h-full min-h-0 flex-1 flex-col bg-frame px-2 pt-2 ${aiLauncher ? "pb-0" : "pb-2"}`}>
-			<div className="relative flex min-h-0 min-w-0 flex-1 gap-2">
+			<div className="@container relative flex min-h-0 min-w-0 flex-1 gap-2">
 				<section
 					data-monti-surface="block"
 					className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-block bg-block"
@@ -200,7 +200,13 @@ function EditorScreen({
 				</section>
 
 				{settingsOpen && !(isPublishedView && data.isPublishedError) ? (
-					<div className="flex flex-none max-lg:absolute max-lg:inset-y-0 max-lg:end-0 max-lg:z-30 max-lg:max-w-[calc(100%-1rem)]">
+					<div
+						className={
+							translation.isTranslation && translation.jump.paneOpen
+								? "@max-5xl:absolute @max-5xl:inset-y-0 @max-5xl:end-0 @max-5xl:z-30 flex @max-5xl:max-w-[calc(100%-1rem)] flex-none @max-5xl:rounded-block @max-5xl:shadow-float"
+								: "flex flex-none max-lg:absolute max-lg:inset-y-0 max-lg:end-0 max-lg:z-30 max-lg:max-w-[calc(100%-1rem)] max-lg:rounded-block max-lg:shadow-float"
+						}
+					>
 						<SettingsPanel
 							collection={data.collection}
 							slug={panelSource.slug}

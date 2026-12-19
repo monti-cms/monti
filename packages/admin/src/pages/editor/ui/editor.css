@@ -191,11 +191,21 @@
 	padding-inline-start: 0;
 }
 
-/* 표: 열 폭은 편집기가 `col`로 준다. 폭이 없으면 똑같이 나눈다. */
+/* 표: 열 폭은 편집기가 `col`로 준다. 폭이 없으면 똑같이 나누고, 칸이 좁으면 가로로 스크롤한다. */
+.ma-editor-canvas .ProseMirror .ma-table-wrap {
+	overflow-x: auto;
+	margin-block: 0 1rem;
+}
+
 .ma-editor-canvas .ProseMirror table {
 	width: 100%;
+	min-width: calc(var(--ma-table-cols, 1) * 5.5rem);
 	table-layout: fixed;
 	border-collapse: collapse;
+}
+
+.ma-editor-canvas .ProseMirror .ma-table-wrap > table {
+	margin-block: 0;
 }
 
 .ma-editor-canvas .ProseMirror td {

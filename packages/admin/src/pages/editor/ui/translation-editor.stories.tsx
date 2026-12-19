@@ -501,7 +501,7 @@ export const ConfirmFields: Story = {
 		await userEvent.click(within(diff as HTMLElement).getByRole("button", { name: "확인" }));
 		// ADM-TRN-11.2
 		await waitFor(() =>
-			expect([noteText, compared, updates().at(-1), canvas.queryByRole("button", { name: "요약 확인" })]).toEqual([
+			expect([noteText, compared, updates().at(-1), canvas.queryByRole("button", { name: "요약 바뀜" })]).toEqual([
 				"짧은 요약",
 				["아주 긴", "짧은"],
 				{ id: POST_ID, locale: "en", fields: { summary: true } },
