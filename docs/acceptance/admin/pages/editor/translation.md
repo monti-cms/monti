@@ -153,10 +153,10 @@
 <summary><strong><code>ADM-TRN-11</code></strong> <code>[story]</code> 원문 제목과 글 설정 필드의 미확인·바뀜 항목을 확인한다</summary>
 
 - **전제**: `en` 번역 글에서 제목(`title`)이 `unseen`, 요약(`summary`)이 `outdated`(이전 원문과 현재 원문이 다름) 상태다
-- **행동**: 원문 칸 맨 위 제목 블록의 `확인` 버튼을 누르고, `글 설정` 패널을 열어 `summary` 아래 `FieldSource`의 `확인` 버튼을 누른다
+- **행동**: 원문 칸 맨 위 제목 블록의 `확인` 버튼을 누르고, `글 설정` 패널을 열어 `summary` 아래 `FieldSource`의 `바뀜`을 눌러 비교 카드를 확인한 뒤 `확인` 버튼을 누른다
 - **결과**:
   - `ADM-TRN-11.1` 제목 `확인` 클릭 시 `translationStatus.update({ id, locale: "en", fields: { title: true } })`가 호출되고 제목 블록이 `확인함` 상태가 된다
-  - `ADM-TRN-11.2` `글 설정` 패널의 `summary` 아래에 원문 변경 비교가 표시되고 `확인` 클릭 시 `translationStatus.update({ id, locale: "en", fields: { summary: true } })`가 호출되어 `FieldSource`가 사라진다
+  - `ADM-TRN-11.2` `글 설정` 패널의 `summary` 아래에 현재 원문이 표시되고 `바뀜` 클릭 시 원문 변경 비교 카드가 열리며, `확인` 클릭 시 `translationStatus.update({ id, locale: "en", fields: { summary: true } })`가 호출되어 `FieldSource`가 사라진다
 
 </details>
 

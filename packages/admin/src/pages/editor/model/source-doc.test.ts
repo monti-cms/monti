@@ -182,7 +182,16 @@ describe("낱말 비교", () => {
 		const long = (word: string) => Array.from({ length: 400 }, (_, index) => `${word}${index}`).join(" ");
 		expect(diffWords(long("a"), long("b"))).toEqual([
 			{ text: long("a"), change: "removed" },
+			{ text: " " },
 			{ text: long("b"), change: "added" },
+		]);
+	});
+
+	it("공백만 겹치고 실제 글자가 대부분 바뀐 문장은 조각을 섞지 않고 통째로 비교한다", () => {
+		expect(diffWords("예전 첫 문장 내용", "완전히 다른 새로운 글")).toEqual([
+			{ text: "예전 첫 문장 내용", change: "removed" },
+			{ text: " " },
+			{ text: "완전히 다른 새로운 글", change: "added" },
 		]);
 	});
 });

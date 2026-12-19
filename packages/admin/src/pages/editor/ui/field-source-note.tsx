@@ -73,8 +73,14 @@ function FieldSourceValue({
 				? [{ text: now }]
 				: [{ text: prev, change: "removed" as const }, { text: " " }, { text: now, change: "added" as const }];
 	return (
-		<FieldSource state={state} name={name} labels={t.field} onConfirm={onConfirm}>
-			{state === "outdated" ? <SourceDiff parts={diffParts} /> : now}
+		<FieldSource
+			state={state}
+			name={name}
+			labels={{ ...t.field, changedTitle: t.block.changedTitle, close: t.block.close }}
+			diff={state === "outdated" ? <SourceDiff parts={diffParts} /> : undefined}
+			onConfirm={onConfirm}
+		>
+			{now}
 		</FieldSource>
 	);
 }

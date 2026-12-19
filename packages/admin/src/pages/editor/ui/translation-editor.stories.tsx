@@ -488,15 +488,21 @@ export const ConfirmFields: Story = {
 		);
 
 		await press("글 설정");
-		const confirm = await canvas.findByRole("button", { name: "요약 확인" });
-		const note = confirm.closest('[data-slot="field-source"]');
+		const changed = await canvas.findByRole("button", { name: "요약 바뀜" });
+		const noteText = changed
+			.closest('[data-slot="field-source"]')
+			?.querySelector('[data-slot="field-source-value"]')?.textContent;
+		await userEvent.click(changed);
+		const card = await screen.findByText("원문이 바뀌었어요");
+		const diff = card.closest('[data-slot="field-source-card"]');
 		const compared = ["removed", "added"].map(
-			(change) => note?.querySelector(`[data-slot="source-diff-${change}"]`)?.textContent,
+			(change) => diff?.querySelector(`[data-slot="source-diff-${change}"]`)?.textContent,
 		);
-		await userEvent.click(confirm);
+		await userEvent.click(within(diff as HTMLElement).getByRole("button", { name: "확인" }));
 		// ADM-TRN-11.2
 		await waitFor(() =>
-			expect([compared, updates().at(-1), canvas.queryByRole("button", { name: "요약 확인" })]).toEqual([
+			expect([noteText, compared, updates().at(-1), canvas.queryByRole("button", { name: "요약 확인" })]).toEqual([
+				"짧은 요약",
 				["아주 긴", "짧은"],
 				{ id: POST_ID, locale: "en", fields: { summary: true } },
 				null,

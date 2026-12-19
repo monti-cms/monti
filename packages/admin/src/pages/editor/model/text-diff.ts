@@ -64,6 +64,11 @@ function changedMiddle(a: readonly string[], b: readonly string[]): DiffPart[] {
 	return parts;
 }
 
+const visibleLength = (text: string) => text.replace(/\s+/g, "").length;
+
+/** 공통으로 남은 글자(공백 제외)가 짧은 쪽의 30% 미만이면 문장이 통째로 바뀐 것으로 본다. */
+const REWRITE_THRESHOLD = 0.3;
+
 /** `before`에서 `after`로 바뀐 곳을 낱말 단위로 나눈 조각들. */
 export function diffWords(before: string, after: string): DiffPart[] {
 	const [a, b] = [tokensOf(before), tokensOf(after)];
@@ -72,9 +77,17 @@ export function diffWords(before: string, after: string): DiffPart[] {
 	while (start < shorter && a[start] === b[start]) start++;
 	let end = 0;
 	while (end < shorter - start && a.at(-1 - end) === b.at(-1 - end)) end++;
-	return merged([
+	const parts = merged([
 		{ text: a.slice(0, start).join("") },
 		...changedMiddle(a.slice(start, a.length - end), b.slice(start, b.length - end)),
 		{ text: a.slice(a.length - end).join("") },
 	]);
+	const minVisible = Math.min(visibleLength(before), visibleLength(after));
+	if (minVisible > 0) {
+		const kept = parts.reduce((sum, part) => (part.change ? sum : sum + visibleLength(part.text)), 0);
+		if (kept / minVisible < REWRITE_THRESHOLD) {
+			return [{ text: before, change: "removed" }, { text: " " }, { text: after, change: "added" }];
+		}
+	}
+	return parts;
 }
