@@ -32,7 +32,7 @@ import {
 } from "./story-harness.tsx";
 
 const meta: Meta<typeof EditorHarness> = {
-	title: "Pages/Editor",
+	title: "Tests/Editor/Page",
 	component: EditorHarness,
 	parameters: { layout: "fullscreen" },
 };

@@ -39,7 +39,7 @@ import {
 // 다국어 글의 오류 · 겹침 · 이탈 · 보안(docs/acceptance/admin/pages/editor/translation.md 경계 · 방어 검증).
 
 const meta: Meta<typeof EditorHarness> = {
-	title: "Pages/Editor/Translation Edge",
+	title: "Tests/Editor/Translation Edge",
 	component: EditorHarness,
 	parameters: { layout: "fullscreen" },
 };

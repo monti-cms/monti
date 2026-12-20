@@ -250,7 +250,7 @@ function ListStoryHarness({
 }
 
 const meta = {
-	title: "Pages/List",
+	title: "Tests/List",
 	component: ListStoryHarness,
 	parameters: { layout: "fullscreen" },
 } satisfies Meta<typeof ListStoryHarness>;

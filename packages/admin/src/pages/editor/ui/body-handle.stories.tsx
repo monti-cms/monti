@@ -22,7 +22,7 @@ import {
 // 블록 손잡이 · 전환 · 이동 · 되돌리기(docs/acceptance/admin/pages/editor/interaction.md).
 
 const meta: Meta<typeof EditorHarness> = {
-	title: "Pages/Editor/Handle",
+	title: "Tests/Editor/Handle",
 	component: EditorHarness,
 	parameters: { layout: "fullscreen" },
 };

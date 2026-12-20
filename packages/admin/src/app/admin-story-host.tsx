@@ -1,0 +1,67 @@
+import type { Meta } from "@storybook/react-vite";
+import { useEffect, useRef } from "react";
+import type { Scenario } from "../fixtures/scenarios.ts";
+import type { Language } from "../shared/i18n/i18n.tsx";
+import { writePref } from "../shared/settings/prefs.ts";
+import { MontiAdmin } from "./monti-admin.tsx";
+
+export interface AdminAtProps {
+	hash: string;
+	scenario?: Scenario;
+	delay?: number;
+	theme?: "light" | "dark";
+	language?: Language;
+}
+
+/** Storybook 도구 막대의 테마 · 언어를 `MontiAdmin` 개인 설정으로 넘길 때 쓰는 값. */
+function globalsToAdminProps(globals: Record<string, unknown>): Pick<AdminAtProps, "theme" | "language"> {
+	return {
+		theme: globals.theme === "dark" ? "dark" : globals.theme === "light" ? "light" : undefined,
+		language: globals.language === "en" ? "en" : globals.language === "ko" ? "ko" : undefined,
+	};
+}
+
+/** 스토리 종료 시 `?scenario=` · `?delay=` 쿼리를 원래대로 돌려놓는 `beforeEach` 도우미. */
+export function resetStorySearch() {
+	const { search } = window.location;
+	return () => window.history.replaceState(null, "", search || window.location.pathname);
+}
+
+/** 카탈로그 스토리 공통 메타 조각(`title`만 각 파일이 정적으로 둔다). */
+export const catalogDefaults = {
+	component: AdminAt,
+	parameters: { layout: "fullscreen" },
+	beforeEach: resetStorySearch,
+	render: (args, { globals }) => <AdminAt {...args} {...globalsToAdminProps(globals)} />,
+} satisfies Omit<Meta<typeof AdminAt>, "title">;
+
+/** 지정한 해시와 시나리오로 전체 `<MontiAdmin />`을 띄우는 스토리 호스트. */
+export function AdminAt({ hash, scenario, delay, theme, language }: AdminAtProps) {
+	const mountKey = `${scenario ?? "default"}:${delay ?? 0}:${hash}`;
+	const initialized = useRef<string | null>(null);
+
+	if (initialized.current !== mountKey) {
+		initialized.current = mountKey;
+		localStorage.clear();
+		if (theme) writePref("screenMode", theme);
+		if (language) writePref("language", language);
+		const search = new URLSearchParams(window.location.search);
+		if (scenario) search.set("scenario", scenario);
+		else search.delete("scenario");
+		if (delay) search.set("delay", String(delay));
+		else search.delete("delay");
+		const nextQuery = search.toString();
+		window.history.replaceState(null, "", nextQuery ? `?${nextQuery}` : window.location.pathname);
+		window.location.hash = hash;
+	}
+
+	useEffect(() => {
+		if (theme) writePref("screenMode", theme);
+	}, [theme]);
+
+	useEffect(() => {
+		if (language) writePref("language", language);
+	}, [language]);
+
+	return <MontiAdmin key={mountKey} />;
+}

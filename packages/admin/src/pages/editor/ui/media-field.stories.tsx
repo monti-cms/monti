@@ -33,7 +33,7 @@ async function openSettings(canvasElement: HTMLElement) {
 }
 
 const meta: Meta<typeof EditorHarness> = {
-	title: "Pages/Editor/Media field",
+	title: "Tests/Editor/Media Field",
 	component: EditorHarness,
 	parameters: { layout: "fullscreen" },
 };

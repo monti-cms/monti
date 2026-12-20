@@ -19,6 +19,7 @@ import { EditorHarness, EditorProviders, isSaved, press, pressSave, SideEditorHa
 import { useRelationCreate } from "./use-relation-create.ts";
 
 const meta: Meta<typeof EditorHarness> = {
+	title: "Tests/Editor/Session",
 	component: EditorHarness,
 	parameters: { layout: "fullscreen" },
 };

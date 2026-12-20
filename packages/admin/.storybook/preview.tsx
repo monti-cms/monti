@@ -28,13 +28,45 @@ let capturedErrors: string[] = [];
 let restoreConsoleError: (() => void) | null = null;
 
 // 화면 스토리의 바탕: 말(도구 막대의 language)과 툴팁. 테마는 html의 data-theme다.
+// 컴포넌트 문서(autodocs)는 `@monti-cms/ui`(:6007)가 맡는다. admin(:6008)은 전체 화면 카탈로그와 브라우저 AC 테스트를 나눈다.
 const preview: Preview = {
-	// 화면마다 문서 쪽(기본 이야기 · 속성 표 · 이야기 모음)을 저절로 만든다.
-	tags: ["autodocs"],
 	parameters: {
 		layout: "fullscreen",
 		controls: { expanded: true },
 		a11y: { test: "todo" },
+		options: {
+			storySort: {
+				order: [
+					"Catalog",
+					["Translation", "Editor", "List", "Media"],
+					"Tests",
+					[
+						"App",
+						"List",
+						"Media",
+						"Editor",
+						[
+							"Page",
+							"Translation",
+							"Translation Edge",
+							"Session",
+							"Media Field",
+							"Blocks",
+							"Structure",
+							"Handle",
+							"Slash",
+							"Link & Code",
+							"Media",
+							"Table",
+							"Footnote",
+							"Upload",
+						],
+						"Shared",
+					],
+					"*",
+				],
+			},
+		},
 	},
 	async beforeAll() {
 		if (isTestRun) await assertFontLoaded();

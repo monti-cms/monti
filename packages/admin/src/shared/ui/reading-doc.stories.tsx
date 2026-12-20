@@ -10,7 +10,7 @@ const doc = entries.find((entry) => entry.body?.blocks.some((block) => block.typ
 
 /** 읽기 전용 본문: fixture의 `Doc`을 @monti-cms/render로 그리고 관리자 토큰의 읽기 타이포를 입힌다. */
 const meta = {
-	title: "Render/Reading doc",
+	title: "Tests/Shared/Reading Doc",
 	component: ReadingDoc,
 	args: { doc, media, idPrefix: "preview-", backLabel: "본문으로" },
 	render: (args) => (

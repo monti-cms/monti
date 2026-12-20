@@ -16,7 +16,7 @@ import {
 // 체크리스트와 읽기 전용 확장 블록(docs/acceptance/admin/pages/editor/blocks.md).
 
 const meta: Meta<typeof EditorHarness> = {
-	title: "Pages/Editor/Blocks",
+	title: "Tests/Editor/Blocks",
 	component: EditorHarness,
 	parameters: { layout: "fullscreen" },
 };

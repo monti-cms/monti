@@ -20,7 +20,7 @@ import {
 // 본문 직접 업로드(docs/acceptance/admin/pages/editor/blocks.md).
 
 const meta: Meta<typeof EditorHarness> = {
-	title: "Pages/Editor/Upload",
+	title: "Tests/Editor/Upload",
 	component: EditorHarness,
 	parameters: { layout: "fullscreen" },
 };

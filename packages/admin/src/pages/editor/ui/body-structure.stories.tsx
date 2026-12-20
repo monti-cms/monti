@@ -21,7 +21,7 @@ import {
 // 블록이 놓이는 자리와 붙여넣은 블록 데이터의 회귀 시험. AC에 없는 조건이라 번호를 달지 않는다.
 
 const meta: Meta<typeof EditorHarness> = {
-	title: "Pages/Editor/Structure",
+	title: "Tests/Editor/Structure",
 	component: EditorHarness,
 	parameters: { layout: "fullscreen" },
 };

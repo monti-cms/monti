@@ -1,28 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fireEvent, screen, waitFor, within } from "storybook/test";
-import type { Scenario } from "../fixtures/scenarios.ts";
-import { MontiAdmin } from "./monti-admin.tsx";
-
-function AdminAt({ hash, scenario, delay }: { hash: string; scenario?: Scenario; delay?: number }) {
-	localStorage.clear();
-	if (scenario || delay) {
-		const search = new URLSearchParams(window.location.search);
-		if (scenario) search.set("scenario", scenario);
-		if (delay) search.set("delay", String(delay));
-		window.history.replaceState(null, "", `?${search}`);
-	}
-	window.location.hash = hash;
-	return <MontiAdmin key={hash} />;
-}
+import { AdminAt, resetStorySearch } from "./admin-story-host.tsx";
 
 const meta = {
-	title: "App/MontiAdmin",
+	title: "Tests/App/MontiAdmin",
 	component: AdminAt,
 	parameters: { layout: "fullscreen" },
-	beforeEach: () => {
-		const { search } = window.location;
-		return () => window.history.replaceState(null, "", search || window.location.pathname);
-	},
+	beforeEach: resetStorySearch,
 } satisfies Meta<typeof AdminAt>;
 export default meta;
 

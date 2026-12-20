@@ -26,7 +26,7 @@ import {
 // 다국어 글의 언어 관리와 원문 확인(docs/acceptance/admin/pages/editor/translation.md 핵심 요구사항).
 
 const meta: Meta<typeof EditorHarness> = {
-	title: "Pages/Editor/Translation",
+	title: "Tests/Editor/Translation",
 	component: EditorHarness,
 	parameters: { layout: "fullscreen" },
 };
