@@ -2,7 +2,7 @@
  * 본문 편집기(`.ma-editor-canvas .ProseMirror`, editor.css)와 읽기 전용 본문(`.ma-reading`, reading.css)이 함께 쓰는 글 모양.
  * 원문 칸과 번역 칸이 같은 규칙에서 나와 서로 어긋나지 않는다. 색 · 모서리 · 글꼴 · 글자 단계는 Monti 토큰(`--monti-*`), 사이는 rem이다.
  * 두 뿌리를 `:is(.ma-editor-canvas .ProseMirror, .ma-reading)`로 묶어 우선순위가 같다(0,2,x). 두 파일의 덮어쓰기는 이보다 높은 선택자로 쓴다.
- * 편집기에만 있는 것(자리 표시 글, 선택, 연결 모드, 각주 노드 뷰)은 editor.css, 읽기에만 있는 것(그림, 코드 상자, 떼어 놓은 자리)은 reading.css에 둔다.
+ * 편집기에만 있는 것(자리 표시 글, 선택, 연결 모드, 각주 노드 뷰)은 editor.css, 읽기에만 있는 것(그림, 코드 상자, 각주 목록)은 reading.css에 둔다.
  */
 :is(.ma-editor-canvas .ProseMirror, .ma-reading) {
 	color: var(--monti-ink);
@@ -12,6 +12,14 @@
 	font-weight: var(--monti-text-prose-weight);
 	letter-spacing: var(--monti-text-prose-tracking);
 	overflow-wrap: anywhere;
+	/* 블록을 세로 flex로 쌓아 여백이 겹치지(margin-collapse) 않는다. 편집기 · 원문 칸 · 읽기 본문의 블록 사이가 같고, 행 맞춤의 위 여백도 그대로 먹는다. */
+	display: flex;
+	flex-direction: column;
+}
+
+/* 제목 바로 밑 첫 블록은 위 여백 없이 제목에서 20px(`DocumentCanvas`의 사이) 떨어진다. */
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) > :first-child {
+	margin-top: 0;
 }
 
 :is(.ma-editor-canvas .ProseMirror, .ma-reading) p,
@@ -27,8 +35,9 @@
 	margin-block: 0;
 }
 
+/* 여백이 겹치지 않아, 제목 · 구분선의 위 여백은 앞 블록의 아래 여백(16px)을 뺀 만큼만 준다. */
 :is(.ma-editor-canvas .ProseMirror, .ma-reading) h1 {
-	margin: 1.75rem 0 0.75rem;
+	margin: 0.75rem 0 0.75rem;
 	font-size: var(--monti-text-prose-h1-size);
 	line-height: var(--monti-text-prose-h1-line);
 	font-weight: var(--monti-text-prose-h1-weight);
@@ -36,7 +45,7 @@
 }
 
 :is(.ma-editor-canvas .ProseMirror, .ma-reading) h2 {
-	margin: 2rem 0 0.75rem;
+	margin: 1rem 0 0.75rem;
 	font-size: var(--monti-text-prose-h2-size);
 	line-height: var(--monti-text-prose-h2-line);
 	font-weight: var(--monti-text-prose-h2-weight);
@@ -44,7 +53,7 @@
 }
 
 :is(.ma-editor-canvas .ProseMirror, .ma-reading) h3 {
-	margin: 1.5rem 0 0.5rem;
+	margin: 0.5rem 0 0.5rem;
 	font-size: var(--monti-text-prose-h3-size);
 	line-height: var(--monti-text-prose-h3-line);
 	font-weight: var(--monti-text-prose-h3-weight);
@@ -53,7 +62,7 @@
 :is(.ma-editor-canvas .ProseMirror, .ma-reading) h4,
 :is(.ma-editor-canvas .ProseMirror, .ma-reading) h5,
 :is(.ma-editor-canvas .ProseMirror, .ma-reading) h6 {
-	margin: 1.25rem 0 0.5rem;
+	margin: 0.25rem 0 0.5rem;
 	font-size: var(--monti-text-prose-size);
 	line-height: var(--monti-text-prose-line);
 	font-weight: var(--monti-text-prose-h3-weight);
@@ -89,6 +98,13 @@
 	padding-inline-start: 1rem;
 	border-inline-start: 2px solid var(--monti-line);
 	color: var(--monti-ink-soft);
+	display: flex;
+	flex-direction: column;
+}
+
+/* 인용 끝 블록의 아래 여백(16px)이 인용 선 안에 갇히지 않게 한다. */
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) blockquote > :last-child {
+	margin-bottom: 0;
 }
 
 :is(.ma-editor-canvas .ProseMirror, .ma-reading) :not(pre) > code {
@@ -103,7 +119,7 @@
 :is(.ma-editor-canvas .ProseMirror, .ma-reading) hr {
 	border: 0;
 	border-top: 1px solid var(--monti-line-soft);
-	margin-block: 1.5rem;
+	margin-block: 0.5rem 1.5rem;
 }
 
 /*

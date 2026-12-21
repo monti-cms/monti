@@ -2,9 +2,6 @@
  * 읽기 전용 본문(render는 스타일을 주지 않는다)에만 있는 스타일. 글 모양(제목 · 문단 · 목록 · 인용 · 코드 · 구분선 · 표)은
  * 본문 편집기와 함께 prose.css에 있다. 색 · 모서리 · 글꼴 · 글자 단계는 Monti 토큰(`--monti-*`)이고, 사이는 rem이다.
  */
-.ma-reading > * + * {
-	margin-top: 1rem;
-}
 .ma-reading pre {
 	overflow-x: auto;
 	margin-block: 0 1rem;
@@ -25,10 +22,6 @@
 	height: auto;
 	border-radius: var(--monti-corner-block);
 }
-/* 그림 아래 설명. prose.css의 문단 여백(0,2,1)보다 높은 선택자여야 한다. */
-.ma-reading figure > p:not(:first-child) {
-	margin-top: 0.5rem;
-}
 .ma-reading [data-monti-footnotes] {
 	margin-top: 2rem;
 	padding-top: 1rem;
@@ -36,41 +29,4 @@
 	color: var(--monti-ink-soft);
 	font-size: var(--monti-text-caption-size);
 	line-height: var(--monti-text-caption-line);
-}
-/* 원문 칸처럼 블록을 하나씩 떼어 놓는 자리. 글자는 둘레(카드 · 각주)의 것을 쓴다.
-   prose.css의 뿌리 규칙과 우선순위가 같아(0,2,0) styles.css에서 prose.css 뒤에 읽혀야 한다. */
-.ma-reading[data-compact] {
-	color: inherit;
-	font-size: var(--monti-text-body-size);
-	line-height: var(--monti-text-body-line);
-	letter-spacing: var(--monti-text-body-tracking);
-}
-.ma-reading[data-compact] > :first-child {
-	margin-top: 0;
-}
-.ma-reading[data-compact] > :last-child {
-	margin-bottom: 0;
-}
-/* 원문 칸 각주: 편집기 각주(`FootnoteItem`의 13/20)와 같은 글자. 떼어 놓은 자리의 14/22를 쓰지 않는다. */
-[data-slot="footnote-item"] .ma-reading[data-compact] {
-	font-size: inherit;
-	line-height: inherit;
-	letter-spacing: inherit;
-	font-weight: inherit;
-}
-/* 원문 칸 본문: 번역 칸의 편집기와 같은 읽기 글자 단계. 표가 넓으면 가로로 스크롤한다. */
-.ma-source-prose {
-	overflow-x: auto;
-}
-.ma-source-prose .ma-reading[data-compact] {
-	font-size: var(--monti-text-prose-size);
-	line-height: var(--monti-text-prose-line);
-	font-weight: var(--monti-text-prose-weight);
-	letter-spacing: var(--monti-text-prose-tracking);
-}
-/* 원문 칸 목록 항목 앞 표시(글머리 `::marker` · `1.`): 옆의 원문 글과 같은 읽기 글자라 첫 줄에 나란히 선다. */
-.ma-source-marker {
-	font-size: var(--monti-text-prose-size);
-	line-height: var(--monti-text-prose-line);
-	letter-spacing: var(--monti-text-prose-tracking);
 }

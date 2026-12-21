@@ -9,7 +9,7 @@ import {
 } from "@monti-cms/render";
 import { type CSSProperties, useMemo } from "react";
 
-/** 그림: render의 `<figure>`에 관리자 캡션(`caption` 단계, 흐림). 미디어를 찾지 못한 그림은 대체 글만 남긴다. */
+/** 그림: render의 `<figure>`에 관리자 캡션(편집기 캡션 칸과 같은 `menu` 단계, 흐림). 미디어를 찾지 못한 그림은 대체 글만 남긴다. */
 function ReadingImage({ attrs, media }: BlockRenderProps<{ alt?: string; caption?: string }>) {
 	const alt = attrs.alt ?? "";
 	return (
@@ -19,7 +19,7 @@ function ReadingImage({ attrs, media }: BlockRenderProps<{ alt?: string; caption
 			) : (
 				<img src={media.url} alt={alt} width={media.width ?? undefined} height={media.height ?? undefined} />
 			)}
-			{attrs.caption ? <p className="text-ink-soft text-type-caption">{attrs.caption}</p> : null}
+			{attrs.caption ? <figcaption className="mt-2 text-ink-soft text-type-menu">{attrs.caption}</figcaption> : null}
 		</figure>
 	);
 }
@@ -84,8 +84,6 @@ export interface ReadingDocProps {
 	idPrefix?: string;
 	/** 각주에서 본문으로 돌아가는 링크의 이름. */
 	backLabel?: string;
-	/** 블록 하나를 떼어 놓을 때: 글자 크기와 색은 둘러싼 칸을 따르고 바깥 여백을 두지 않는다. */
-	compact?: boolean;
 	/** 문단을 다르게 그릴 때(편집 화면의 고칠 수 있는 문단). 모듈 밖에서 한 번 만든 것을 준다. */
 	paragraph?: RenderComponents["paragraph"];
 	/** 제목을 다르게 그릴 때(편집 화면의 고칠 수 있는 제목). */
@@ -95,16 +93,7 @@ export interface ReadingDocProps {
 }
 
 /** 읽기 전용 본문(미리보기, 휴지통 · 비교의 본문): render가 그리고 관리자 토큰으로 읽기 타이포를 입힌다. */
-export function ReadingDoc({
-	doc,
-	media,
-	idPrefix,
-	backLabel,
-	compact = false,
-	paragraph,
-	heading,
-	codeBlock,
-}: ReadingDocProps) {
+export function ReadingDoc({ doc, media, idPrefix, backLabel, paragraph, heading, codeBlock }: ReadingDocProps) {
 	const components = useMemo(
 		() => ({
 			...adminComponents,
@@ -115,7 +104,7 @@ export function ReadingDoc({
 		[paragraph, heading, codeBlock],
 	);
 	return (
-		<div className="ma-reading" data-compact={compact || undefined}>
+		<div className="ma-reading">
 			<MontiDoc
 				doc={doc}
 				media={media === undefined ? undefined : [...media]}

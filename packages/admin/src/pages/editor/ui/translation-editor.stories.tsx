@@ -19,6 +19,7 @@ import {
 	seenOf,
 	sourceBlock,
 	sourcePane,
+	sourceProseFor,
 	titleBox,
 	translationScene,
 } from "./translation-story-scene.tsx";
@@ -133,14 +134,15 @@ export const SourceAndTranslationSideBySide: Story = {
 			{ id: POST_ID },
 		]);
 
-		const blocks = within(await sourcePane()).getAllByRole("group");
+		const pane = await sourcePane();
+		const blocks = within(pane).getAllByRole("group");
 		const jump = (name: string) => {
 			const button = canvas.getByRole("button", { name });
 			return inStatusBar(button) ? button.textContent : null;
 		};
 		// ADM-TRN-2.3
 		expect({
-			contents: blocks.map((block) => block.querySelector('[data-slot="source-block-content"]')?.textContent),
+			contents: blocks.map((block) => sourceProseFor(pane, block)?.textContent),
 			jumps: [jump("다음 원문 바뀜으로 이동 (1곳)"), jump("다음 확인 안 한 곳으로 이동 (2곳)")],
 		}).toEqual({ contents: ["안녕", "바뀐 원문 문단", "인용 안 원문"], jumps: ["바뀜 1", "미확인 2"] });
 

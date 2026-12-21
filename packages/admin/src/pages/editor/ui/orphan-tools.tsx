@@ -1,10 +1,9 @@
 import { Anchored, RemovedSourcePopover } from "@monti-cms/ui";
 import type { Editor } from "@tiptap/react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import type { Block } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { readableDoc } from "../model/source-doc.ts";
 import type { RemovedBlockStatus } from "../model/translation-model.ts";
-import { SourceContent } from "./source-content.tsx";
 
 export interface OrphanToolsProps {
 	editor: Editor;
@@ -16,6 +15,8 @@ export interface OrphanToolsProps {
 	onOpenChange?: (sourceId: string | null) => void;
 	onKeep: (sourceId: string) => void;
 	onDelete: (sourceId: string, targetBlockId: string) => void;
+	/** 지워진 원문 블록의 미리보기. 본문 편집기가 제 읽기 전용 모습(`BodyEditor readOnly`)으로 그려 준다. */
+	renderPreview: (block: Block) => ReactNode;
 }
 
 /**
@@ -30,6 +31,7 @@ export function OrphanTools({
 	onOpenChange,
 	onKeep,
 	onDelete,
+	renderPreview,
 }: OrphanToolsProps) {
 	const m = useMessages().editor.translation.block;
 	const [, setTick] = useState(0);
@@ -46,7 +48,6 @@ export function OrphanTools({
 	return removedBlocks.map((item) => {
 		const target = editor.view.dom.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(item.link)}"]`);
 		if (!target) return null;
-		const before = readableDoc({ blocks: [item.seen_value] }).blocks[0] ?? item.seen_value;
 		const open = !linking && openId === item.id;
 		return (
 			<Anchored key={item.id} anchor={target} place="over-box">
@@ -65,7 +66,7 @@ export function OrphanTools({
 								remove: m.deleteTranslation,
 							}}
 						>
-							<SourceContent block={before} prose={false} />
+							{renderPreview(item.seen_value)}
 						</RemovedSourcePopover>
 					</div>
 				</div>

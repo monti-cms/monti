@@ -21,6 +21,15 @@ export interface SourceUnit extends BlockStatus {
 	block: Block;
 }
 
+/**
+ * 원문 블록 하나만 담은 미리보기 문서(`바뀜` 카드의 이전 · 현재 원문, `원문 삭제` 카드). 본문 밖에 홀로 선 각주는 각주 자리가 없어
+ * 그 글만 문단으로 보인다.
+ */
+export function previewDoc(block: Block): Doc {
+	if (block.type !== "footnote") return { blocks: [block] };
+	return { blocks: [{ id: block.id, type: "paragraph", content: block.content ?? [] }] };
+}
+
 /** 블록 트리의 모든 블록을 `id`로(컨테이너와 그 안의 블록 포함). */
 export function blocksById(blocks: readonly Block[], found = new Map<string, Block>()): Map<string, Block> {
 	for (const block of blocks) {

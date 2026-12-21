@@ -2,19 +2,25 @@
    색 · 모서리 · 글꼴 · 글자 단계는 Monti 토큰(--monti-*)만 사용한다. */
 @reference "@monti-cms/ui/theme.css";
 .ma-editor-canvas .ProseMirror {
-	min-height: 24rem;
 	outline: none;
 }
 
-/* 행 맞춤 모드에서는 블록 사이 margin-collapse를 막아 계산한 위 여백이 정확히 적용되게 한다. */
-.ma-editor-canvas[data-aligned] .ProseMirror {
-	display: flex;
-	flex-direction: column;
+/* 쓰는 본문만 빈 자리를 넉넉히 둔다. 읽기 전용(원문 칸 · 발행본)은 글만큼만 선다. */
+.ma-editor-canvas:not([data-readonly]) .ProseMirror {
+	min-height: 24rem;
 }
 
-.ma-editor-canvas[data-aligned] .ProseMirror blockquote {
-	display: flex;
-	flex-direction: column;
+/* 읽기 전용 본문(원문 칸 · 발행본 · 카드 안 미리보기)은 끝 블록 아래 여백 없이 끝난다. */
+.ma-editor-canvas[data-readonly] .ProseMirror > :last-child {
+	margin-bottom: 0;
+}
+
+/* `원문 삭제` 카드의 지워진 원문은 카드 글(지운 줄 · `danger` · 본문 단계)을 그대로 따른다. */
+[data-slot="removed-source"] .ma-editor-canvas .ProseMirror {
+	color: inherit;
+	font-size: inherit;
+	line-height: inherit;
+	letter-spacing: inherit;
 }
 
 /* 글 블록의 정렬. 인용은 안의 글이 물려받는다. */
@@ -122,9 +128,17 @@
 	color: var(--monti-ink);
 }
 
-/* 통째로 고르는 블록은 문단과 같은 사이를 두고, 안쪽 간격은 부품이 정한다. */
-.ma-editor-canvas .ProseMirror :is([data-monti-image], [data-monti-file], [data-monti-code], .ma-upload) {
+/*
+ * 통째로 고르는 블록은 문단과 같은 사이를 두고, 안쪽 간격은 부품이 정한다. 본문은 세로 flex라 여백이 바깥으로 빠져나가지 않아,
+ * React로 그리는 블록은 사이를 바깥 칸(`.react-renderer`)에 둔다. 그래야 블록 아래 빈 곳이 블록이 아니라 본문이다(끝 블록 아래를 누르면 이어 쓴다).
+ */
+.ma-editor-canvas .ProseMirror .react-renderer:has(> :is([data-monti-image], [data-monti-file], [data-monti-code])),
+.ma-editor-canvas .ProseMirror .ma-upload {
 	margin: 0 0 1rem;
+}
+
+.ma-editor-canvas .ProseMirror :is([data-monti-image], [data-monti-file], [data-monti-code]) {
+	margin: 0;
 }
 
 /* 블록을 고르면 편집기가 본문 글의 커서와 선택을 숨긴다. 블록 안의 입력칸은 제 커서와 선택을 그대로 그린다. 선택 바탕은 `revert`로는
@@ -177,7 +191,7 @@
 /*
  * 클릭 연결 모드: 본문은 테두리 · 점선 없이 그대로 두고, 말단 블록만 누를 수 있다는 커서를 보인다(컨테이너와 구분선은 고르지 않는다).
  * 연결할 수 있는 블록에 마우스를 올리면(`data-link-hit`, 왼쪽 여백의 연결 표시와 같은 때) 블록 뒤에 테두리 없는 채운 면이 떠오른다.
- * 면은 `::before`라 상자 크기 · 자리가 바뀌지 않고, 원문 칸의 `SourceBlock`처럼 글 둘레에 좌우 10px · 위아래 6px 여유를 둔다.
+ * 면은 `::before`라 상자 크기 · 자리가 바뀌지 않고, 원문 칸 블록의 강조 면처럼 글 둘레에 좌우 10px · 위아래 6px 여유를 둔다.
  * 투명도만 바뀌어 면 말고 다른 색이 비치지 않는다.
  */
 .ma-editor-canvas[data-linking] .ProseMirror [data-block-id]:not(:has([data-block-id]), hr) {
@@ -238,4 +252,46 @@
 .ma-editor-canvas[data-linking] .ProseMirror .ma-table-wrap[data-block-id] > table::before {
 	inset: 0;
 	border-radius: 0;
+}
+
+/*
+ * 원문 칸(읽기 전용 `BodyEditor`)의 블록 상태와 원문 제목(`.ma-source-title`). 표시(`data-source-*`)는 보통 블록에 바로 붙고, React로
+ * 그리는 블록(코드 · 그림 · 파일 · 각주)에는 바깥 칸에 붙어 안쪽 말단 블록이 모양을 받는다(`data-orphan-block`과 같다).
+ * 확인한 블록은 흐린 글, 번역 안 함은 더 흐리게 선다. 강조 면(커서가 있는 번역 블록과 이어짐 · 잇는 중)은 원문 칸이 블록 뒤에
+ * 따로 깐다(`source-pane.tsx`의 `SourceFace`): 블록의 자리 · 크기와 칸의 스크롤 폭이 바뀌지 않는다. 표는 둘레가 이미 테두리라
+ * 면 대신 표 바탕이 바뀌고, 잇는 중에는 바깥 테두리가 `primary`가 된다.
+ */
+.ma-editor-canvas .ProseMirror
+	:is(
+		[data-source-state="seen"]:not([data-source-active])[data-block-id],
+		[data-source-state="seen"]:not([data-source-active]) [data-block-id]:not(:has([data-block-id]))
+	),
+.ma-source-title[data-source-state="seen"]:not([data-source-active]) {
+	color: var(--monti-ink-soft);
+}
+
+/* 목록 항목의 글이 모두 확인한 글이면 점 · 번호도 함께 흐려진다. */
+.ma-editor-canvas .ProseMirror
+	li:not([data-slot="footnote-item"]):has([data-source-state="seen"]):not(
+		:has(:is(p, h1, h2, h3, h4, h5, h6)[data-block-id]:not([data-source-state="seen"]:not([data-source-active])))
+	)::marker {
+	color: var(--monti-ink-soft);
+}
+
+.ma-editor-canvas
+	.ProseMirror
+	:is([data-source-excluded][data-block-id], [data-source-excluded] [data-block-id]:not(:has([data-block-id]))) {
+	opacity: 0.6;
+}
+
+.ma-editor-canvas .ProseMirror .ma-table-wrap[data-block-id][data-source-active] > table {
+	background: var(--monti-fill);
+}
+
+.ma-editor-canvas .ProseMirror .ma-table-wrap[data-block-id][data-source-linking] {
+	border-color: var(--monti-primary);
+}
+
+.ma-editor-canvas .ProseMirror .ma-table-wrap[data-block-id][data-source-linking] > table {
+	background: var(--monti-selected);
 }

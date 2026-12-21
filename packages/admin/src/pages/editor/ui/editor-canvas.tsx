@@ -1,4 +1,4 @@
-import { Textarea } from "@monti-cms/ui";
+import { DocumentCanvas, Textarea } from "@monti-cms/ui";
 import type { Doc } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { isComposingKey } from "../../../shared/lib/keyboard.ts";
@@ -13,7 +13,6 @@ interface EditorCanvasProps
 		| "onHistoryChange"
 		| "onCursorChange"
 		| "uploadTracker"
-		| "aligned"
 		| "linking"
 		| "onPickBlock"
 		| "linkable"
@@ -71,20 +70,15 @@ export function EditorCanvas({
 		</div>
 	);
 	return (
-		<div className="@container flex justify-center">
-			<div className="flex w-full min-w-0 justify-center @[42rem]:px-20 py-12 ps-20 pe-6">
-				<div className="flex w-full min-w-0 max-w-2xl flex-col gap-5">
-					{titleField}
-					<BodyEditor
-						// 글을 새로 불러오면(최신본 · 발행본으로 되돌리기) 되돌리기 이력까지 새로 시작한다.
-						key={docVersion}
-						doc={doc ?? { blocks: [] }}
-						handleRef={handleRef}
-						onChange={onBodyChange}
-						{...bodyProps}
-					/>
-				</div>
-			</div>
-		</div>
+		<DocumentCanvas title={titleField}>
+			<BodyEditor
+				// 글을 새로 불러오면(최신본 · 발행본으로 되돌리기) 되돌리기 이력까지 새로 시작한다.
+				key={docVersion}
+				doc={doc ?? { blocks: [] }}
+				handleRef={handleRef}
+				onChange={onBodyChange}
+				{...bodyProps}
+			/>
+		</DocumentCanvas>
 	);
 }

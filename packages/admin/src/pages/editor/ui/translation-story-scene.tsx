@@ -206,14 +206,39 @@ export function translationScene(...setups: Setup[]) {
 /** 원문 칸. */
 export const sourcePane = () => screen.findByRole("complementary", { name: "원문" });
 
-/** 원문 칸에서 `content`를 담은 블록. */
+/** 원문 칸 본문(또는 제목)에서 `content`를 담은 가장 안쪽 블록. */
+function proseIn(pane: HTMLElement, content: string): HTMLElement {
+	const found = [...pane.querySelectorAll<HTMLElement>("h1[data-source-id], [data-block-id]")]
+		.filter((element) => element.textContent?.includes(content))
+		.at(-1);
+	if (!found) throw new Error(`원문 칸에 "${content}" 글이 없다`);
+	return found;
+}
+
+/** 지금 화면의 원문 칸. 장면을 다시 열면 칸이 새로 생겨, 기다리는 동안 매번 다시 찾는다. */
+const currentPane = () => screen.getByRole("complementary", { name: "원문" });
+
+/** 원문 칸 본문(또는 제목)에서 `content`를 담은 가장 안쪽 블록의 글. */
+export async function sourceProse(content: string): Promise<HTMLElement> {
+	await sourcePane();
+	return waitFor(() => proseIn(currentPane(), content));
+}
+
+/** 원문 칸 여백의 상태 묶음(`group`)과 짝인 본문 블록(또는 제목)의 글. */
+export function sourceProseFor(pane: HTMLElement, group: HTMLElement): HTMLElement | null {
+	const id = CSS.escape(group.dataset.sourceId ?? "");
+	return pane.querySelector<HTMLElement>(`h1[data-source-id="${id}"], [data-block-id="${id}"]`);
+}
+
+/** 원문 칸에서 `content`를 담은 블록의 여백 상태 묶음(상태 이름 · 단추). */
 export async function sourceBlock(content: string): Promise<HTMLElement> {
-	const pane = await sourcePane();
+	await sourcePane();
 	return waitFor(() => {
-		const found = within(pane)
-			.getAllByRole("group")
-			.find((block) => block.textContent?.includes(content));
-		if (!found) throw new Error(`원문 칸에 "${content}" 블록이 없다`);
+		const pane = currentPane();
+		const prose = proseIn(pane, content);
+		const id = prose.dataset.blockId ?? prose.dataset.sourceId ?? "";
+		const found = pane.querySelector<HTMLElement>(`[data-slot="source-block"][data-source-id="${CSS.escape(id)}"]`);
+		if (!found) throw new Error(`원문 칸에 "${content}" 블록의 상태가 없다`);
 		return found;
 	});
 }

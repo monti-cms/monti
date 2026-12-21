@@ -196,14 +196,13 @@ function EditorScreen({
 						{...ctrl.publishProps}
 					/>
 					<TranslationFrame translation={translation} aligned={sourceAligned}>
-						<ScrollArea scroll={!rowAligned}>
+						<ScrollArea scroll={!rowAligned} corner="none">
 							{isPublishedView ? (
 								<PublishedEntryView
 									titleKey={data.titleKey}
 									publishedEntry={data.publishedEntry}
 									isLoading={data.isPublishedLoading}
 									isError={data.isPublishedError}
-									aligned={rowAligned}
 									onRetry={data.retryPublished}
 								/>
 							) : (
@@ -212,7 +211,6 @@ function EditorScreen({
 									autoFocus={id === NEW_ENTRY || startedFromUntranslatedRef.current}
 									doc={state.draft.body}
 									docVersion={state.docVersion}
-									aligned={rowAligned}
 									linking={translation.linkingSourceId !== null}
 									onPickBlock={translation.pickLinkTarget}
 									linkable={translation.linkableBlockIds}

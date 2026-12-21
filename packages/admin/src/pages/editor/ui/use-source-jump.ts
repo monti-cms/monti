@@ -97,7 +97,11 @@ export function useSourceJump({ status, titleKey, titleIn, openSettings }: UseSo
 		setOpenRemoved(removed ? target.key : null);
 		setHighlighted(highlight ? target.key : null);
 		const link = status?.removed_blocks.find((item) => item.id === target.key)?.link ?? "";
-		setArriving({ ...target, highlight, selector: `.ProseMirror [data-block-id="${CSS.escape(link)}"]` });
+		setArriving({
+			...target,
+			highlight,
+			selector: `[data-slot="source-split-target"] .ProseMirror [data-block-id="${CSS.escape(link)}"]`,
+		});
 	};
 
 	return {

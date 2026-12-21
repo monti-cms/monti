@@ -4,16 +4,12 @@ import { computeRowOffsets, TITLE_ALIGN_KEY } from "../model/row-align.ts";
 import {
 	activeViewport,
 	buildAlignCss,
-	collectSource,
-	collectTarget,
+	collectItems,
 	findTopVisible,
 	measureTops,
 	type ScrollAnchor,
 	scrollToKey,
 } from "./row-align-dom.ts";
-
-/** 원문 블록 안쪽 패딩(py-1.5 = 6px). 글 첫 줄을 오른쪽 편집기 첫 줄과 맞춘다. */
-const SOURCE_TEXT_INSET = 6;
 
 /**
  * 원문 칸과 번역 칸의 연결된 블록 상단 높이를 실시간으로 맞춘다.
@@ -73,7 +69,7 @@ export function useRowAlign({
 			const sourceVp =
 				sharedVp ?? activeViewport(container.querySelector<HTMLElement>('[data-slot="source-split-source"]'));
 			const targetVp = sharedVp ?? activeViewport(targetRoot);
-			const s = findTopVisible(sourceRoot, sourceVp, "[data-align-key]");
+			const s = findTopVisible(sourceRoot, sourceVp, "[data-align-key], [data-block-id]");
 			const t = findTopVisible(targetRoot, targetVp, "[data-align-key], [data-block-id]");
 			if (s.key || t.key) {
 				anchorRef.current = {
@@ -140,10 +136,10 @@ export function useRowAlign({
 			try {
 				targetStyle.textContent = "";
 				const originTop = body.getBoundingClientRect().top;
-				const sourceItems = collectSource(sourceRoot);
-				const targetItems = collectTarget(targetRoot);
-				const sourceBoxes = measureTops(sourceItems, originTop, SOURCE_TEXT_INSET);
-				const targetBoxes = measureTops(targetItems, originTop, 0);
+				const sourceItems = collectItems(sourceRoot, "source-split-source-body");
+				const targetItems = collectItems(targetRoot, "source-split-target");
+				const sourceBoxes = measureTops(sourceItems, originTop);
+				const targetBoxes = measureTops(targetItems, originTop);
 				const offsets = computeRowOffsets(sourceBoxes, targetBoxes, links);
 				const nextCss = buildAlignCss(scope, sourceItems, targetItems, offsets.source, offsets.target);
 				targetStyle.textContent = nextCss;

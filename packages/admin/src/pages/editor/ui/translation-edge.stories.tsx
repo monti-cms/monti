@@ -31,6 +31,8 @@ import {
 	seenOf,
 	sourceBlock,
 	sourcePane,
+	sourceProse,
+	sourceProseFor,
 	titleBox,
 	translationScene,
 } from "./translation-story-scene.tsx";
@@ -500,7 +502,7 @@ export const UnsafeLinksArePlainText: Story = {
 	name: "ADM-TRN-24 원문 본문에 들어 있는 위험한 링크 주소는 클릭할 수 없는 일반 글자로 그린다",
 	render: unsafe.render,
 	play: async () => {
-		const block = await sourceBlock("안전한 곳");
+		const block = await sourceProse("안전한 곳");
 		const anchors = [...block.querySelectorAll("a")];
 		// ADM-TRN-24.1
 		expect(anchors.map((anchor) => [anchor.textContent, anchor.getAttribute("href")])).toEqual([
@@ -587,15 +589,26 @@ export const PlainSourceKeepsEverything: Story = {
 	name: "회귀: 번역 전이나 상태를 읽지 못한 원문에서도 맞춤 블록이 보이고 각주가 주소를 바꾸는 링크가 되지 않는다",
 	render: plain.render,
 	play: async () => {
+		// 맞춤 블록은 종류와 글로, 각주는 번호와 글로 보인다. 각주 표시를 누르면 주소를 바꾸지 않고 각주로 초점이 간다.
 		const read = async () => {
-			const block = await sourceBlock("알림 글");
-			return [block.textContent, block.querySelectorAll("a").length];
+			const pane = await sourcePane();
+			const shown = await waitFor(() => {
+				const raw = pane.querySelector("[data-monti-raw-block]")?.textContent;
+				const note = pane.querySelector('[data-slot="footnote-item"]')?.textContent;
+				if (!raw || !note) throw new Error("원문 칸 본문이 아직 그려지지 않았다");
+				return [raw, note];
+			});
+			const hash = window.location.hash;
+			await userEvent.click(within(pane).getByRole("link", { name: "각주 1" }));
+			const back = within(pane).getByRole("button", { name: "각주 1의 본문 자리로" });
+			await waitFor(() => expect(document.activeElement).toBe(back));
+			return [...shown, window.location.hash === hash];
 		};
 		await loadedTitle("Hello");
 		const withoutStatus = await read();
 		plain.show(1);
 		await startButton();
-		expect([withoutStatus, await read()]).toEqual(Array(2).fill(["본문[1]callout알림 글1.각주 글", 0]));
+		expect([withoutStatus, await read()]).toEqual(Array(2).fill(["[callout] 알림 글", "1.각주 글", true]));
 	},
 };
 
@@ -629,22 +642,24 @@ export const ListMarkersAndFiles: Story = {
 	name: "회귀: 원문 칸의 목록 항목에 점 · 번호 · 체크 표시가 보이고, 파일은 새 창으로 열린다",
 	render: detached.render,
 	play: async () => {
-		const listTexts = await Promise.all(
-			["점 항목", "셋째", "넷째"].map(async (content) => (await sourceBlock(content)).textContent),
-		);
-		// 점은 글자가 아니라 편집기 목록과 같은 `list-style: disc` 표시다.
-		const bullet = (await sourceBlock("점 항목")).querySelector("li");
+		// 점 · 번호는 글자가 아니라 편집기 목록과 같은 `list-style` 표시다.
+		const bullet = (await sourceProse("점 항목")).closest("li");
 		const bulletStyle = bullet && [getComputedStyle(bullet).display, getComputedStyle(bullet).listStyleType];
+		const third = await sourceProse("셋째");
+		const ordered = third.closest("ol");
+		const orderedItems = [...(ordered?.querySelectorAll(":scope > li") ?? [])].map((li) => li.textContent);
+		const orderedStyle = ordered && [ordered.getAttribute("start"), getComputedStyle(ordered).listStyleType];
 		const checkStates = await Promise.all(
 			["끝낸 일", "남은 일"].map(async (content) => {
-				const block = await sourceBlock(content);
-				const box = block.querySelector('[role="checkbox"]');
-				return [block.textContent, box?.getAttribute("aria-checked")];
+				const prose = await sourceProse(content);
+				const box = prose.closest("li, .node-taskItem")?.querySelector('[role="checkbox"]');
+				return [prose.textContent, box?.getAttribute("aria-checked")];
 			}),
 		);
-		expect([listTexts, bulletStyle, checkStates]).toEqual([
-			["점 항목", "3.셋째", "4.넷째"],
+		expect([bulletStyle, orderedStyle, orderedItems, checkStates]).toEqual([
 			["list-item", "disc"],
+			["3", "decimal"],
+			["셋째", "넷째"],
 			[
 				["끝낸 일", "true"],
 				["남은 일", "false"],
@@ -652,7 +667,7 @@ export const ListMarkersAndFiles: Story = {
 		]);
 
 		const linkOf = async (label: string) => {
-			const link = (await sourceBlock(label)).querySelector("a[href]");
+			const link = (await sourceProse(label)).querySelector("a[href]");
 			return link && ["href", "target", "rel"].map((name) => link.getAttribute(name));
 		};
 		const safely = ["_blank", "noopener noreferrer"];
@@ -700,10 +715,12 @@ export const ConfirmRereadsSource: Story = {
 			const expected_updated_at = updated_at.toISOString();
 			await entries.update({ id: POST_ID, locale: "ko", body: { blocks }, expected_updated_at });
 		};
-		const contents = async () =>
-			[...(await sourcePane()).querySelectorAll('[data-slot="source-block-content"]')].map(
-				(block) => block.textContent,
-			);
+		const contents = async () => {
+			const pane = await sourcePane();
+			return within(pane)
+				.getAllByRole("group")
+				.map((block) => sourceProseFor(pane, block)?.textContent);
+		};
 
 		await rewrite([line("ko-1", "고친 원문"), line("ko-2", "둘째 원문")]);
 		await pressInBlock("첫째 원문", "번역 안 함");
@@ -818,16 +835,12 @@ export const RowAlignmentAndToggle: Story = {
 	render: alignedScene.render,
 	play: async ({ canvas, canvasElement }) => {
 		await loadedTitle("Short");
-		const sourceEl = (await sourceBlock("첫째 원문")).querySelector<HTMLElement>('[data-slot="source-block-content"]');
+		const sourceEl = await sourceProse("첫째 원문");
 		const targetEl = canvasElement.querySelector<HTMLElement>('[data-block-id="en-1"]');
-		expect(sourceEl && targetEl).toBeTruthy();
+		expect(targetEl).toBeTruthy();
 
 		const delta = () =>
-			Math.abs(
-				(sourceEl as HTMLElement).getBoundingClientRect().top +
-					6 -
-					(targetEl as HTMLElement).getBoundingClientRect().top,
-			);
+			Math.abs(sourceEl.getBoundingClientRect().top - (targetEl as HTMLElement).getBoundingClientRect().top);
 		await waitFor(() => expect(delta()).toBeLessThanOrEqual(2));
 
 		const body = await findBody(canvasElement);

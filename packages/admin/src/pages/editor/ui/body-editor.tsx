@@ -3,12 +3,12 @@ import { redoDepth, undoDepth } from "@tiptap/pm/history";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import { type RefObject, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
-import type { Doc } from "../../../data/types.ts";
+import type { Block, Doc } from "../../../data/types.ts";
 import { usePickMedia } from "../../../entities/media/ui/media-workspace.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { docToTiptap, tiptapToDoc } from "../model/doc-adapter.ts";
 import type { TiptapDoc } from "../model/tiptap-json.ts";
-import type { RemovedBlockStatus } from "../model/translation-model.ts";
+import { previewDoc, type RemovedBlockStatus } from "../model/translation-model.ts";
 import { BodyLinkCard } from "./body-link-card.tsx";
 import { BlockTools } from "./engine/block-tools.tsx";
 import { deleteBlock as deleteBlockInDoc } from "./engine/block-transforms.ts";
@@ -18,6 +18,7 @@ import { pasteRules } from "./engine/paste-rules.ts";
 import { useTranslationMarks } from "./engine/plugin-input.ts";
 import { type PutSource, putSourceBlock } from "./engine/put-source-block.ts";
 import { buildSlashItems } from "./engine/slash-items.ts";
+import type { SourceMark } from "./engine/source-decorations.ts";
 import type { SourcePlaceholders } from "./engine/source-placeholder.ts";
 import { TableTools } from "./engine/table-tools.tsx";
 import { UploadCard } from "./engine/upload-card.tsx";
@@ -48,7 +49,10 @@ export interface BodyHistory {
 }
 
 export interface BodyEditorProps {
-	/** 처음 보일 문서. 나중에 통째로 바꾸려면 `key`를 바꿔 새로 만든다. 그래야 되돌리기가 앞 문서로 넘어가지 않는다. */
+	/**
+	 * 처음 보일 문서. 나중에 통째로 바꾸려면 `key`를 바꿔 새로 만든다. 그래야 되돌리기가 앞 문서로 넘어가지 않는다.
+	 * 읽기 전용이면 되돌리기가 없어, 다른 문서(참조)를 주면 그 자리에서 바꿔 그린다(다시 읽은 원문).
+	 */
 	doc: Doc;
 	readOnly?: boolean;
 	handleRef?: RefObject<BodyEditorHandle | null>;
@@ -58,8 +62,6 @@ export interface BodyEditorProps {
 	onCursorChange?: (next: CursorBlock | null) => void;
 	/** 본문에 올리는 파일이 생기고 끝날 때마다 알린다. 편집기가 사라지면 남은 올리기도 그만둔다. */
 	uploadTracker?: UploadTracker;
-	/** 원문 칸과 행 높이를 맞추는 동안 참. 최상위 블록의 margin-collapse를 막아 여백이 정확히 먹는다. */
-	aligned?: boolean;
 	/** 클릭 연결 모드가 켜졌는지. 켜지면 본문 블록을 클릭해 연결 대상으로 고른다. */
 	linking?: boolean;
 	onPickBlock?: (blockId: string) => void;
@@ -73,6 +75,8 @@ export interface BodyEditorProps {
 	onDeleteRemoved?: (sourceId: string, targetBlockId: string) => void;
 	/** 번역 블록 `id`마다, 비어 있는 동안 보일 원문 자리 표시. */
 	placeholders?: SourcePlaceholders;
+	/** 읽기 전용 원문 칸에서 블록 `id`마다의 확인 상태 · 강조. 블록에 `data-source-*`로 붙는다. */
+	sourceMarks?: ReadonlyMap<string, SourceMark>;
 }
 
 /** 커서가 스크롤 칸 위 · 아래 끝에서 이만큼(px) 안쪽에 남게 스크롤한다. */
@@ -98,6 +102,16 @@ function useHistoryReport(editor: Editor | null, onChange: BodyEditorProps["onHi
 	}, [editor, onChange]);
 }
 
+/** 읽기 전용이면 처음 그린 뒤 받은 다른 문서로 내용을 바꾼다. 고치는 편집기는 `key`로 새로 만든다(되돌리기 이력을 지킨다). */
+function useReadOnlyDoc(editor: Editor | null, readOnly: boolean, doc: Doc) {
+	const shown = useRef(doc);
+	useEffect(() => {
+		if (!editor || editor.isDestroyed || !readOnly || shown.current === doc) return;
+		shown.current = doc;
+		editor.commands.setContent(docToTiptap(doc), { emitUpdate: false });
+	}, [editor, readOnly, doc]);
+}
+
 /** TipTap 기반 본문 리치 텍스트 편집기. 읽기 전용이면 같은 모습에서 고치는 것만 빠진다. */
 export function BodyEditor({
 	doc,
@@ -107,7 +121,6 @@ export function BodyEditor({
 	onHistoryChange,
 	onCursorChange,
 	uploadTracker,
-	aligned = false,
 	linking = false,
 	onPickBlock,
 	linkable,
@@ -117,6 +130,7 @@ export function BodyEditor({
 	onKeepRemoved,
 	onDeleteRemoved,
 	placeholders,
+	sourceMarks,
 }: BodyEditorProps) {
 	const m = useMessages();
 	const pick = usePickMedia();
@@ -155,7 +169,8 @@ export function BodyEditor({
 
 	useHistoryReport(editor, onHistoryChange);
 	useCursorBlock(editor, onCursorChange);
-	useTranslationMarks(editor, readOnly, removedBlocks, placeholders);
+	useTranslationMarks(editor, readOnly, removedBlocks, placeholders, sourceMarks);
+	useReadOnlyDoc(editor, readOnly, doc);
 	useImperativeHandle(
 		handleRef,
 		() => ({
@@ -194,7 +209,6 @@ export function BodyEditor({
 			<div
 				className="ma-editor-canvas relative"
 				data-readonly={readOnly || undefined}
-				data-aligned={aligned || undefined}
 				data-linking={linking || undefined}
 				data-link-hit={linkTarget ? "" : undefined}
 				onMouseDownCapture={(event) => {
@@ -231,6 +245,7 @@ export function BodyEditor({
 					<OrphanTools
 						editor={editor}
 						removedBlocks={removedBlocks}
+						renderPreview={(block) => <SourceBlockPreview block={block} />}
 						linking={linking}
 						openId={openRemovedId}
 						onOpenChange={onOpenRemovedChange}
@@ -266,4 +281,10 @@ export function BodyEditor({
 			</div>
 		</BodyHostProvider>
 	);
+}
+
+/** 원문 블록 하나의 읽기 전용 미리보기(`바뀜` 카드의 이전 · 현재 원문, `원문 삭제` 카드). 본문과 같은 렌더러로 그린다. */
+export function SourceBlockPreview({ block }: { block: Block }) {
+	const doc = useMemo(() => previewDoc(block), [block]);
+	return <BodyEditor doc={doc} readOnly />;
 }

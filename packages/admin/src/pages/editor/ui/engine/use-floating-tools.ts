@@ -20,7 +20,8 @@ function toolFor(editor: Editor): FloatingTool | null {
 function pressedLink(editor: Editor, event: MouseEvent): number | null {
 	if (event.detail === 0 || event.metaKey || event.ctrlKey || event.shiftKey) return null;
 	const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
-	if (!link || link.matches("[data-monti-footnote-ref]")) return null;
+	// 각주 표시와 파일 카드(읽기 전용에서 새 창으로 여는 링크)는 링크 카드를 띄우지 않고 제 할 일을 한다.
+	if (!link || link.matches("[data-monti-footnote-ref]") || link.closest("[data-monti-file]")) return null;
 	return editor.view.posAtDOM(link, 0);
 }
 

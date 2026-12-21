@@ -30,16 +30,20 @@ export function activeViewport(root: HTMLElement | null): HTMLElement | null {
 	);
 }
 
+/** 행 맞춤이 맞추는 칸: 원문 칸 본문과 번역 칸. 두 칸 모두 같은 도화지와 본문 렌더러로 그려 같은 규칙으로 잰다. */
+export type AlignPane = "source-split-source-body" | "source-split-target";
+
 /**
- * `[data-block-id]` 요소에 대응하는 가장 바깥 레이아웃 호스트와 선택자를 구한다.
+ * `[data-align-key]`(제목) · `[data-block-id]` 요소에 대응하는 가장 바깥 레이아웃 호스트와 선택자를 구한다.
  * - 목록 첫 항목 → `ul`/`ol`, 나머지 항목 → `li` (체크리스트 체크박스와 글머리 기호가 함께 움직임)
  * - 인용 첫 문단 → `blockquote` (인용 세로선이 첫 줄과 함께 움직임)
  * - 코드·이미지·파일 NodeView → `.react-renderer` (`+ ⋮⋮` 블록 손잡이가 블록과 함께 움직임)
  */
-function resolveTargetHost(element: HTMLElement, attr: "data-align-key" | "data-block-id", key: string) {
+function resolveHost(pane: AlignPane, element: HTMLElement, attr: "data-align-key" | "data-block-id", key: string) {
 	const escaped = CSS.escape(key);
+	const scope = `[data-slot="${pane}"]`;
 	if (attr === "data-align-key") {
-		return { host: element, selector: `[data-slot="source-split-target"] [data-align-key="${escaped}"]` };
+		return { host: element, selector: `${scope} [data-align-key="${escaped}"]` };
 	}
 
 	const listItem = element.closest<HTMLElement>("li");
@@ -55,10 +59,10 @@ function resolveTargetHost(element: HTMLElement, attr: "data-align-key" | "data-
 					listItem === element
 						? `${tag}:has(> [data-block-id="${escaped}"]:first-child)`
 						: `${tag}:has(> li:first-child [data-block-id="${escaped}"])`;
-				return { host: list, selector: `[data-slot="source-split-target"] .ma-editor-canvas ${sel}` };
+				return { host: list, selector: `${scope} .ma-editor-canvas ${sel}` };
 			}
 			const sel = listItem === element ? `[data-block-id="${escaped}"]` : `li:has([data-block-id="${escaped}"])`;
-			return { host: listItem, selector: `[data-slot="source-split-target"] .ma-editor-canvas ${sel}` };
+			return { host: listItem, selector: `${scope} .ma-editor-canvas ${sel}` };
 		}
 	}
 
@@ -66,7 +70,7 @@ function resolveTargetHost(element: HTMLElement, attr: "data-align-key" | "data-
 	if (quote && quote.firstElementChild === element) {
 		return {
 			host: quote,
-			selector: `[data-slot="source-split-target"] .ma-editor-canvas blockquote:has(> [data-block-id="${escaped}"]:first-child)`,
+			selector: `${scope} .ma-editor-canvas blockquote:has(> [data-block-id="${escaped}"]:first-child)`,
 		};
 	}
 
@@ -74,33 +78,18 @@ function resolveTargetHost(element: HTMLElement, attr: "data-align-key" | "data-
 	if (renderer) {
 		return {
 			host: renderer,
-			selector: `[data-slot="source-split-target"] .ma-editor-canvas .react-renderer:has([data-block-id="${escaped}"])`,
+			selector: `${scope} .ma-editor-canvas .react-renderer:has([data-block-id="${escaped}"])`,
 		};
 	}
 
 	return {
 		host: element,
-		selector: `[data-slot="source-split-target"] .ma-editor-canvas [data-block-id="${escaped}"], [data-slot="source-split-target"] [data-block-id="${escaped}"]`,
+		selector: `${scope} .ma-editor-canvas [data-block-id="${escaped}"], ${scope} [data-block-id="${escaped}"]`,
 	};
 }
 
-export function collectSource(root: HTMLElement): MeasuredItem[] {
-	const items: MeasuredItem[] = [];
-	for (const element of root.querySelectorAll<HTMLElement>("[data-align-key]")) {
-		const key = element.dataset.alignKey;
-		if (!key) continue;
-		items.push({
-			key,
-			host: element,
-			selector: `[data-slot="source-split-source-body"] [data-align-key="${CSS.escape(key)}"]`,
-			baseMargin: 0,
-			top: 0,
-		});
-	}
-	return items;
-}
-
-export function collectTarget(root: HTMLElement): MeasuredItem[] {
+/** 한 칸(`pane`)에서 맞출 제목 · 블록과 그 레이아웃 호스트를 모은다. */
+export function collectItems(root: HTMLElement, pane: AlignPane): MeasuredItem[] {
 	const items: MeasuredItem[] = [];
 	const seenKeys = new Set<string>();
 	const seenHosts = new Set<HTMLElement>();
@@ -109,7 +98,7 @@ export function collectTarget(root: HTMLElement): MeasuredItem[] {
 		const key = element.dataset.alignKey ?? element.dataset.blockId;
 		if (!key || seenKeys.has(key)) continue;
 		if (getComputedStyle(element).display === "contents") continue;
-		const { host, selector } = resolveTargetHost(element, attr, key);
+		const { host, selector } = resolveHost(pane, element, attr, key);
 		if (seenHosts.has(host)) {
 			// 컨테이너 id보다 실제 링크되는 리프 블록 id가 우선하도록 기존 항목을 덮어쓴다.
 			const prevIndex = items.findIndex((item) => item.host === host);
@@ -124,10 +113,10 @@ export function collectTarget(root: HTMLElement): MeasuredItem[] {
 	return items;
 }
 
-export function measureTops(items: MeasuredItem[], originTop: number, inset: number): RowBox[] {
+export function measureTops(items: MeasuredItem[], originTop: number): RowBox[] {
 	return items.map((item) => {
 		item.baseMargin = Number.parseFloat(getComputedStyle(item.host).marginTop) || 0;
-		item.top = item.host.getBoundingClientRect().top - originTop + inset;
+		item.top = item.host.getBoundingClientRect().top - originTop;
 		return { key: item.key, top: item.top };
 	});
 }
@@ -141,17 +130,16 @@ export function buildAlignCss(
 ): string {
 	const prefix = `[data-align-scope="${CSS.escape(scope)}"]`;
 	const rules: string[] = [];
-	for (const item of sourceItems) {
-		const extra = sourceOffsets.get(item.key);
-		if (!extra) continue;
-		rules.push(`${prefix} ${item.selector} { margin-top: ${snap2(item.baseMargin + extra)}px; }`);
-	}
-	for (const item of targetItems) {
-		const extra = targetOffsets.get(item.key);
-		if (!extra) continue;
-		const parts = item.selector.split(", ").map((part) => `${prefix} ${part}`);
-		rules.push(`${parts.join(", ")} { margin-top: ${snap2(item.baseMargin + extra)}px; }`);
-	}
+	const push = (items: readonly MeasuredItem[], offsets: ReadonlyMap<string, number>) => {
+		for (const item of items) {
+			const extra = offsets.get(item.key);
+			if (!extra) continue;
+			const parts = item.selector.split(", ").map((part) => `${prefix} ${part}`);
+			rules.push(`${parts.join(", ")} { margin-top: ${snap2(item.baseMargin + extra)}px; }`);
+		}
+	};
+	push(sourceItems, sourceOffsets);
+	push(targetItems, targetOffsets);
 	return rules.join("\n");
 }
 

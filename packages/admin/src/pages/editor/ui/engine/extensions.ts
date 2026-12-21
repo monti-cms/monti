@@ -8,6 +8,7 @@ import { MontiFile, MontiImage } from "./media-nodes.ts";
 import { OrphanBlocks } from "./orphan-decorations.ts";
 import { PressScroll } from "./press-scroll.ts";
 import { MontiCode, MontiDocument, MontiRawBlock, MontiRawMark, MontiSub, MontiSup } from "./raw-nodes.ts";
+import { SourceDecorations } from "./source-decorations.ts";
 import { SourcePlaceholder } from "./source-placeholder.ts";
 import { MontiTable, MontiTableCell, MontiTableRow } from "./table-nodes.ts";
 import { TextKit } from "./text-nodes.ts";
@@ -50,6 +51,7 @@ export function createEditorExtensions(m: Messages) {
 		PressScroll,
 		OrphanBlocks,
 		SourcePlaceholder,
+		SourceDecorations,
 		Placeholder.configure({ placeholder: m.editor.bodyPlaceholder }),
 	];
 }

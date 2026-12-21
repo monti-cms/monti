@@ -17,7 +17,7 @@ function changedCopy(block: Block, beforeText: string): Block {
 
 /**
  * 극단 글(`posts[0]`)의 다국어 번역본과 확인 기록을 만든다.
- * 모든 `SourceBlock` 상태(`unseen` · `seen` · `active` · `excluded` · `changed` · `missing`)와
+ * 원문 칸 블록의 모든 상태(`unseen` · `seen` · `active` · `excluded` · `changed` · `missing`)와
  * 모든 `FieldSource` 상태(`unseen` · `outdated` · `seen`)가 한 화면에 함께 나타난다.
  */
 export function extremeTranslationData(post: Entry): {

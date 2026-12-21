@@ -317,55 +317,6 @@ export interface Messages {
 			missingEntry: string;
 			dateTime: (date: Date) => string;
 		};
-		translate: {
-			title: string;
-			description: string;
-			action: string;
-			startManual: string;
-			prompt: (locale: string) => string;
-			sourceViewLabel: string;
-			sourceViews: { off: string; side: string; paired: string };
-			sourcePaneMeta: (locale: string, published: boolean) => string;
-			sourceLabel: (locale: string) => string;
-			targetLabel: (locale: string) => string;
-			bannerChangedTitle: string;
-			bannerChangedMeta: (count: number) => string;
-			keepAll: string;
-			bannerUnpublished: string;
-			openSource: string;
-			inlineTranslateAll: string;
-			outdatedCount: (count: number) => string;
-			synced: string;
-			markers: { changed: string; added: string; removed: string; keep: string; undecided: string };
-			card: {
-				changedTitle: string;
-				addedTitle: string;
-				removedTitle: string;
-				before: string;
-				after: string;
-				keep: string;
-				retranslate: string;
-				exclude: string;
-				remove: string;
-			};
-			blockMenu: {
-				label: string;
-				translate: string;
-				followSource: string;
-				detach: string;
-				remove: string;
-			};
-			todosTitle: (count: number) => string;
-			todoUndecided: string;
-			todoChangedGroup: string;
-			publishBlocked: (count: number) => string;
-			trashTranslation: string;
-			trashTranslationNote: string;
-			trashTranslationConfirm: string;
-			trashedTranslation: string;
-			updatePrompt: (locale: string, text: string) => string;
-		};
-		card: { insert: string; changed: string };
 		/** 글자를 고르면 뜨는 서식 막대. */
 		toolbar: {
 			label: string;
@@ -958,62 +909,6 @@ export const ko: Messages = {
 			missingEntry: "찾을 수 없는 글",
 			dateTime: (date) => dateTime(date, "ko"),
 		},
-		translate: {
-			title: "아직 번역하지 않았어요",
-			description: "monti에게 초안을 맡기거나 원문을 보며 직접 번역을 시작할 수 있어요.",
-			action: "번역",
-			startManual: "직접 번역 시작하기",
-			prompt: (locale) => `이 글을 ${locale}로 자연스럽게 번역해 줘`,
-			sourceViewLabel: "원문",
-			sourceViews: { off: "끔", side: "옆 창", paired: "나란히" },
-			sourcePaneMeta: (locale, published) =>
-				published ? `${locale} 원문 발행본 · 읽기 전용` : `${locale} 원문 · 아직 발행 안 함 · 읽기 전용`,
-			sourceLabel: (locale) => `원문 · ${locale}`,
-			targetLabel: (locale) => `번역 · ${locale}`,
-			bannerChangedTitle: "원문 변경",
-			bannerChangedMeta: (count) => `${count}곳`,
-			keepAll: "모두 번역 유지",
-			bannerUnpublished: "원문에 발행하지 않은 변경이 있어요",
-			openSource: "원문 열기",
-			inlineTranslateAll: "번역",
-			outdatedCount: (count) => `원문 바뀜 ${count}곳`,
-			synced: "원문과 일치함",
-			markers: {
-				changed: "변경",
-				added: "추가",
-				removed: "삭제",
-				keep: "원문 따름",
-				undecided: "정하지 않음",
-			},
-			card: {
-				changedTitle: "원문 변경",
-				addedTitle: "원문 추가",
-				removedTitle: "원문 삭제",
-				before: "전",
-				after: "후",
-				keep: "번역 유지",
-				retranslate: "다시 번역",
-				exclude: "빼기",
-				remove: "지우기",
-			},
-			blockMenu: {
-				label: "블록 선택지",
-				translate: "번역",
-				followSource: "원문 따르기",
-				detach: "따로 고치기",
-				remove: "지우기",
-			},
-			todosTitle: (count) => `할 일 ${count}`,
-			todoUndecided: "정하지 않은 블록",
-			todoChangedGroup: "원문 변경",
-			publishBlocked: (count) => `정하지 않은 블록 ${count}개가 남아 있어 발행할 수 없어요.`,
-			trashTranslation: "이 번역 휴지통으로",
-			trashTranslationNote: "원문은 그대로 남아요.",
-			trashTranslationConfirm: "이 번역을 휴지통으로 옮길까요?",
-			trashedTranslation: "번역을 휴지통으로 옮겼어요",
-			updatePrompt: (locale, text) => `원문이 바뀐 아래 문단을 ${locale}로 다시 맞춰 줘:\n"${text}"`,
-		},
-		card: { insert: "넣을 글", changed: "바뀐 뒤" },
 		toolbar: {
 			label: "글자 서식",
 			paragraph: "본문",
