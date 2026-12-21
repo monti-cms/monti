@@ -3,7 +3,7 @@ import { useState } from "react";
 import { expect, fn, screen, waitFor, within } from "storybook/test";
 import { Input, SourceDiff } from "../foundation.ts";
 import { MixedSource, PARAGRAPHS, TitleBlock } from "../stories/translation-demo.tsx";
-import { SourceBlock } from "./source-block.tsx";
+import { SourceBlock, SourceMargin } from "./source-block.tsx";
 
 const meta = {
 	title: "Translation/SourceBlock",
@@ -332,6 +332,55 @@ export const OutdatedCopy: Story = {
 		await expect(args.onCopy).toHaveBeenCalledOnce();
 		await expect(args.onConfirm).not.toHaveBeenCalled();
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	},
+};
+
+/**
+ * 왼쪽 자리(`SourceMargin`)만 따로 세운다(본문 렌더러의 여백 · 제목 여백). `revealed`면 가리키지 않아도 숨은 단추가 드러나고
+ * 쉴 때의 표시(✓)는 숨는다. `바뀜` 카드는 `anchor`로 준 원문 글 아래 왼쪽 끝에 붙는다.
+ */
+export const Margin: Story = {
+	name: "왼쪽 자리 따로 세우기 · 드러냄과 카드 자리",
+	render: function Render() {
+		const [anchor, setAnchor] = useState<HTMLParagraphElement | null>(null);
+		return (
+			<>
+				<div data-testid="rest" className="h-10">
+					<SourceMargin state="unseen" onLink={fn()} onExclude={fn()} onCopy={fn()} />
+				</div>
+				<div data-testid="revealed" className="h-10">
+					<SourceMargin state="unseen" revealed onLink={fn()} onExclude={fn()} onCopy={fn()} />
+				</div>
+				<div data-testid="seen" className="h-10">
+					<SourceMargin state="seen" revealed onReset={fn()} />
+				</div>
+				<div className="flex items-start gap-3">
+					<div className="h-10">
+						<SourceMargin state="outdated" anchor={anchor} defaultOpen onConfirm={fn()} diff={CHANGED} />
+					</div>
+					<p ref={setAnchor} data-testid="anchor" className="min-w-0 px-2.5 py-1.5 text-type-body">
+						{CURRENT}
+					</p>
+				</div>
+			</>
+		);
+	},
+	play: async ({ canvas }) => {
+		const opacities = (id: string) =>
+			within(canvas.getByTestId(id))
+				.getAllByRole("button")
+				.map((button) => getComputedStyle(button).opacity);
+		await expect(opacities("rest")).toEqual(["0", "0", "0"]);
+		await expect(opacities("revealed")).toEqual(["1", "1", "1"]);
+		const seen = canvas.getByTestId("seen");
+		await expect(getComputedStyle(within(seen).getByRole("button", { name: "연결 끊기" })).opacity).toBe("1");
+		await expect(getComputedStyle(seen.querySelector('[aria-hidden="true"]') as HTMLElement).opacity).toBe("0");
+		const card = await screen.findByRole("dialog", { name: "원문이 바뀌었어요" });
+		await waitFor(() => expect(card).toBeVisible());
+		const prose = canvas.getByTestId("anchor").getBoundingClientRect();
+		const box = card.getBoundingClientRect();
+		await expect(Math.abs(box.left - prose.left)).toBeLessThan(1);
+		await expect(box.top).toBeGreaterThanOrEqual(prose.bottom);
 	},
 };
 

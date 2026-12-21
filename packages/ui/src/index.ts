@@ -67,6 +67,7 @@ export {
 	type ToggleButtonProps,
 } from "./patterns/controls.tsx";
 export { ConfirmDialog, type ConfirmDialogProps, Dialog, type DialogProps } from "./patterns/dialog.tsx";
+export { DocumentCanvas, type DocumentCanvasProps } from "./patterns/document-canvas.tsx";
 export {
 	FileBlockCard,
 	type FileBlockCardProps,
@@ -143,6 +144,9 @@ export {
 	type SourceBlockAlign,
 	type SourceBlockLabels,
 	type SourceBlockProps,
+	SourceMargin,
+	type SourceMarginProps,
+	sourceStateLabel,
 	type TranslationState,
 } from "./patterns/source-block.tsx";
 export { SourceSplit, type SourceSplitLabels, type SourceSplitProps } from "./patterns/source-split.tsx";

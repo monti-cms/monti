@@ -1,0 +1,159 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, fn } from "storybook/test";
+import { Button, Textarea } from "../foundation.ts";
+import { PARAGRAPHS } from "../stories/translation-demo.tsx";
+import { Banner } from "./banner.tsx";
+import { DocumentCanvas } from "./document-canvas.tsx";
+import { SourceMargin } from "./source-block.tsx";
+
+const TITLE = "API 키 넣기";
+
+/** 본문 자리: 문단들. 편집기에서는 `BodyEditor`가 이 자리에 선다. */
+const BODY = (
+	<div className="flex flex-col gap-3 text-ink text-type-body">
+		{PARAGRAPHS.map((text) => (
+			<p key={text} className="px-2.5 py-1.5">
+				{text}
+			</p>
+		))}
+	</div>
+);
+
+const heading = <h1 className="break-keep px-2.5 text-ink text-type-prose-h1">{TITLE}</h1>;
+
+const meta = {
+	title: "Editor/DocumentCanvas",
+	tags: ["autodocs"],
+	component: DocumentCanvas,
+	parameters: { layout: "fullscreen" },
+	args: { title: heading, children: BODY },
+	decorators: [
+		(Story) => (
+			<div data-monti-surface="block" className="w-160 bg-block font-sans">
+				<Story />
+			</div>
+		),
+	],
+} satisfies Meta<typeof DocumentCanvas>;
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+const slot = (root: ParentNode, name: string) => root.querySelector(`[data-slot="${name}"]`) as HTMLElement;
+/** 틀(제목 · 본문을 세운 세로 칸)을 감싼 여백 칸. */
+const rail = (root: ParentNode) => slot(root, "document-canvas").firstElementChild as HTMLElement;
+const column = (root: ParentNode) => slot(root, "document-canvas-title").parentElement as HTMLElement;
+
+/** 칸이 54rem(864px)보다 좁으면 위아래 48 · 왼쪽 96(여백 자리) · 오른쪽 24px(스크롤 막대 비킴)이고, 제목과 본문은 20px 사이로 쌓인다. */
+export const Default: Story = {
+	name: "기본 · 좁은 칸 (640px)",
+	play: async ({ canvasElement }) => {
+		const style = getComputedStyle(rail(canvasElement));
+		await expect([style.paddingTop, style.paddingBottom, style.paddingLeft, style.paddingRight]).toEqual([
+			"48px",
+			"48px",
+			"96px",
+			"24px",
+		]);
+		await expect(column(canvasElement).getBoundingClientRect().width).toBe(640 - 96 - 24);
+		await expect(getComputedStyle(column(canvasElement)).rowGap).toBe("20px");
+		const title = slot(canvasElement, "document-canvas-title").getBoundingClientRect();
+		const body = (column(canvasElement).lastElementChild as HTMLElement).getBoundingClientRect();
+		await expect(body.left).toBe(title.left);
+		await expect(body.width).toBe(title.width);
+	},
+};
+
+/** 칸이 넉넉하면 좌우 여백이 96px로 같아지고, 제목과 본문은 672px 폭으로 가운데에 선다. */
+export const Wide: Story = {
+	name: "넓은 칸 (1024px)",
+	decorators: [
+		(Story) => (
+			<div data-monti-surface="block" className="w-256 bg-block font-sans">
+				<Story />
+			</div>
+		),
+	],
+	play: async ({ canvasElement }) => {
+		const style = getComputedStyle(rail(canvasElement));
+		await expect([style.paddingLeft, style.paddingRight]).toEqual(["96px", "96px"]);
+		const box = column(canvasElement).getBoundingClientRect();
+		await expect(box.width).toBe(672);
+		const root = slot(canvasElement, "document-canvas").getBoundingClientRect();
+		await expect(Math.abs(box.left - root.left - (root.right - box.right))).toBeLessThan(1);
+	},
+};
+
+/** 편집기: 제목 자리에 제목 입력칸이 선다. */
+export const Editor: Story = {
+	name: "편집기 · 제목 입력칸",
+	args: {
+		title: (
+			<div className="px-2.5">
+				<Textarea variant="title" rows={1} defaultValue={TITLE} aria-label="제목" />
+			</div>
+		),
+	},
+};
+
+/** 알림은 제목 위, 같은 본문 폭에 선다. */
+export const WithBanner: Story = {
+	name: "알림 · 제목 위",
+	args: {
+		banner: (
+			<Banner tone="error">
+				원문을 불러오지 못했어요
+				<Button variant="secondary" size="sm" onClick={fn()}>
+					다시 시도
+				</Button>
+			</Banner>
+		),
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const banner = canvas.getByRole("alert").getBoundingClientRect();
+		const title = slot(canvasElement, "document-canvas-title").getBoundingClientRect();
+		await expect(banner.left).toBe(title.left);
+		await expect(banner.width).toBe(title.width);
+		await expect(title.top - banner.bottom).toBe(20);
+	},
+};
+
+/**
+ * 제목 여백(`titleGutter`)은 제목 첫 줄(40px)의 가운데, 제목 왼쪽 10px에 서고, 있든 없든 제목과 본문의 자리와 폭은 같다.
+ * 위는 여백이 있는 틀, 아래는 없는 틀이다.
+ */
+export const TitleGutter: Story = {
+	name: "제목 여백 · 자리를 밀지 않음",
+	render: (args) => (
+		<>
+			<div data-testid="with">
+				<DocumentCanvas {...args} titleGutter={<SourceMargin state="unseen" onConfirm={fn()} />} />
+			</div>
+			<div data-testid="without">
+				<DocumentCanvas {...args} />
+			</div>
+		</>
+	),
+	play: async ({ canvas }) => {
+		const withGutter = canvas.getByTestId("with");
+		const without = canvas.getByTestId("without");
+		const gutter = slot(withGutter, "document-canvas-title-gutter").getBoundingClientRect();
+		const title = slot(withGutter, "document-canvas-title").getBoundingClientRect();
+		await expect(gutter.height).toBe(40);
+		await expect(gutter.top).toBe(title.top);
+		await expect(title.left - gutter.right).toBe(10);
+		// 여백의 단추는 제목 첫 줄 가운데에 선다.
+		const button = withGutter.querySelector("button")?.getBoundingClientRect();
+		await expect(Math.abs((button?.top ?? 0) + (button?.height ?? 0) / 2 - (title.top + 20))).toBeLessThan(1);
+		// 여백이 있든 없든 제목 · 본문의 왼쪽 끝과 폭이 같다.
+		const plain = slot(without, "document-canvas-title").getBoundingClientRect();
+		await expect([title.left, title.width]).toEqual([plain.left, plain.width]);
+		const body = (column(withGutter).lastElementChild as HTMLElement).getBoundingClientRect();
+		const plainBody = (column(without).lastElementChild as HTMLElement).getBoundingClientRect();
+		await expect([body.left, body.width, body.top - title.top]).toEqual([
+			plainBody.left,
+			plainBody.width,
+			plainBody.top - plain.top,
+		]);
+	},
+};

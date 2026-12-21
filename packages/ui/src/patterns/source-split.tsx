@@ -7,6 +7,7 @@ import { focusRing } from "../lib/utils.ts";
 // 원문 칸을 여닫는 단추 · 행 맞춤은 부르는 쪽 상단바에, 언어 메뉴 · 바로 가기는 하단 상태 줄에 둔다.
 // 두 칸은 같은 `block` 바탕을 쓰고, 사이의 1px `line` 경계선으로만 나뉜다.
 // `floatingBar`(잇는 중 안내 같은 ModeBar)는 두 칸을 밀지 않고 판 아래 가운데에 뜬다.
+// 두 칸은 여백을 두지 않는다: 양쪽 모두 안에 `DocumentCanvas`를 세워 같은 여백 · 같은 글 폭을 쓴다.
 // 번역 칸(children)은 여닫거나 행 맞춤을 전환해도 같은 자리에 남아 편집기가 새로 만들어지지 않는다(커서와 되돌리기 기록 유지).
 
 export interface SourceSplitLabels {
@@ -19,7 +20,7 @@ export interface SourceSplitLabels {
 export interface SourceSplitProps {
 	/** 원문 칸을 여는지. `source`가 없으면 열지 않는다. */
 	open: boolean;
-	/** 읽기 전용 원문(SourceBlock들). 없으면(원문 언어로 볼 때) 원문 칸이 서지 않는다. */
+	/** 읽기 전용 원문(`DocumentCanvas`에 세운 원문 글). 없으면(원문 언어로 볼 때) 원문 칸이 서지 않는다. */
 	source?: ReactNode;
 	/** 판 아래 가운데에 뜨는 막대(ModeBar — 블록 잇는 중 안내). 두 칸을 밀지 않고 경계 손잡이 위에 뜬다. */
 	floatingBar?: ReactNode;
@@ -31,7 +32,7 @@ export interface SourceSplitProps {
 	/** 두 칸을 하나의 스크롤로 묶어 행 높이를 맞출지. */
 	aligned?: boolean;
 	labels?: Partial<SourceSplitLabels>;
-	/** 번역 칸: 제목 입력칸과 본문 편집기. */
+	/** 번역 칸: `DocumentCanvas`에 세운 제목 입력칸과 본문 편집기. */
 	children: ReactNode;
 }
 
@@ -101,8 +102,9 @@ export function SourceSplit({
 							}
 						>
 							{/* 스크롤 막대는 경계선에서 5px 떨어져 선다. 경계 손잡이(선에서 4px까지)와 겹치지 않는다. */}
+							{/* 여백과 글 폭은 칸 안의 `DocumentCanvas`가 정해, 번역 칸과 같은 자리에 글이 선다. */}
 							<ScrollArea scroll={!shared} corner="none">
-								<div data-slot="source-split-source-body" className="flex flex-col gap-3 ps-3 pe-5 pt-10.5 pb-12">
+								<div data-slot="source-split-source-body" className="flex min-w-0 flex-1 flex-col">
 									{source}
 								</div>
 							</ScrollArea>

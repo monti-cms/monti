@@ -3,8 +3,9 @@ import { Columns2, Link2, PanelRight, Rows2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { expect, fn, waitFor } from "storybook/test";
 import { Icon, ScrollArea, Textarea, Tooltip } from "../foundation.ts";
-import { FreshSource, MixedSource } from "../stories/translation-demo.tsx";
+import { FreshSourcePane, MixedSourcePane } from "../stories/translation-demo.tsx";
 import { ToggleButton } from "./controls.tsx";
+import { DocumentCanvas } from "./document-canvas.tsx";
 import { EditorTopbar } from "./editor-topbar.tsx";
 import { LocaleMenu, type LocaleMenuItem } from "./locale-menu.tsx";
 import { ModeBar } from "./mode-bar.tsx";
@@ -27,20 +28,25 @@ const TRANSLATED = [
 ];
 const ACTIVE = 1;
 
-/** 번역 칸: 제목 칸과 본문. 제목 칸은 값을 스스로 들고 있어, 새로 만들어지면 친 글이 사라진다. */
+/** 번역 칸: 원문 칸과 같은 `DocumentCanvas`에 제목 칸과 본문이 선다. 제목 칸은 값을 스스로 들고 있어, 새로 만들어지면 친 글이 사라진다. */
 function TargetPane({ scroll = true }: { scroll?: boolean }) {
 	return (
 		<ScrollArea scroll={scroll}>
-			<div className="flex flex-col gap-4 px-8 py-6 text-ink text-type-body">
-				<div className="px-2.5">
-					<Textarea variant="title" rows={1} defaultValue="Adding an API key" aria-label="제목" />
+			<DocumentCanvas
+				title={
+					<div className="px-2.5">
+						<Textarea variant="title" rows={1} defaultValue="Adding an API key" aria-label="제목" />
+					</div>
+				}
+			>
+				<div className="flex flex-col gap-3 text-ink text-type-body">
+					{TRANSLATED.map((text, index) => (
+						<p key={text} className={index === ACTIVE ? "rounded-control bg-fill px-2.5 py-1.5" : "px-2.5 py-1.5"}>
+							{text}
+						</p>
+					))}
 				</div>
-				{TRANSLATED.map((text, index) => (
-					<p key={text} className={index === ACTIVE ? "rounded-control bg-fill px-2.5 py-1.5" : "px-2.5 py-1.5"}>
-						{text}
-					</p>
-				))}
-			</div>
+			</DocumentCanvas>
 		</ScrollArea>
 	);
 }
@@ -49,7 +55,7 @@ function TargetPane({ scroll = true }: { scroll?: boolean }) {
 function Demo({
 	initialOpen = true,
 	initialAligned = false,
-	source = <MixedSource />,
+	source = <MixedSourcePane />,
 	locale = "en",
 	outdated = 2,
 	unseen = 1,
@@ -140,7 +146,23 @@ export const Mixed: Story = {
 
 export const Fresh: Story = {
 	name: "열림 · 방금 더한 언어",
-	render: () => <Demo source={<FreshSource />} outdated={0} unseen={5} />,
+	render: () => <Demo source={<FreshSourcePane />} outdated={0} unseen={5} />,
+};
+
+/** 두 칸은 같은 `DocumentCanvas`라, 반으로 나누면 제목과 본문이 칸 안의 같은 자리 · 같은 폭에 선다. */
+export const Symmetric: Story = {
+	name: "두 칸 같은 틀 · 같은 자리",
+	play: async ({ canvasElement }) => {
+		const [source, target] = ["source-split-source", "source-split-target"].map((name) => slot(canvasElement, name));
+		const titleOf = (pane: HTMLElement) =>
+			(pane.querySelector('[data-slot="document-canvas-title"]') as HTMLElement).getBoundingClientRect();
+		const [left, right] = [source, target].map((pane) => pane?.getBoundingClientRect()) as [DOMRect, DOMRect];
+		await expect(left.width).toBe(right.width);
+		const [sourceTitle, targetTitle] = [titleOf(source as HTMLElement), titleOf(target as HTMLElement)];
+		await expect(sourceTitle.left - left.left).toBe(targetTitle.left - right.left);
+		await expect(sourceTitle.top).toBe(targetTitle.top);
+		await expect(sourceTitle.width).toBe(targetTitle.width);
+	},
 };
 
 /** 원문 칸은 번역 칸과 같은 `block` 바탕에 서고, 두 칸은 쉴 때 1px `line` 경계선으로만 나뉜다. */
@@ -170,8 +192,8 @@ export const ScrollbarClearsDivider: Story = {
 		<Demo
 			source={
 				<>
-					<MixedSource />
-					<FreshSource />
+					<MixedSourcePane />
+					<FreshSourcePane />
 				</>
 			}
 		/>
@@ -269,7 +291,7 @@ export const Resize: Story = {
 	name: "칸 경계 옮기기",
 	render: () => (
 		<div data-monti-surface="block" className="flex h-140 w-200 bg-block">
-			<SourceSplit open source={<MixedSource />}>
+			<SourceSplit open source={<MixedSourcePane />}>
 				<TargetPane />
 			</SourceSplit>
 		</div>
