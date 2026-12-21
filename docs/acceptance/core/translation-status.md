@@ -4,9 +4,9 @@
 
 | 액션 | 하는 일 | 주요 거절 |
 |---|---|---|
-| `translationStatus.get` | 비원문 언어 초안의 필드·본문 말단 블록별 상태(`unseen`·`seen`·`outdated`), `seen_value`, `link`, `exclude` 조회(원문 휴지통 참조 유지), 원문에서 지워졌지만 번역 블록이 남은 블록(`removed_blocks`) 조회 | 원문 언어 `BAD_REQUEST`, 휴지통·없는 글/언어 `NOT_FOUND` |
+| `translationStatus.get` | 비원문 언어 초안의 필드·본문 내용 블록별 상태(컨테이너·구분선 제외; `unseen`·`seen`·`outdated`), `seen_value`, `link`, `exclude` 조회(원문 휴지통 참조 유지), 원문에서 지워졌지만 번역 블록이 남은 블록(`removed_blocks`) 조회 | 원문 언어 `BAD_REQUEST`, 휴지통·없는 글/언어 `NOT_FOUND` |
 | `translationStatus.list` | 조건(`id`, `collection`, `locale`)에 맞는 활성 글 번역 언어별 `outdated_count`(`removed_blocks` 포함)·`unseen_count` 집계 | 없는 컬렉션 `BAD_REQUEST` |
-| `translationStatus.update` | 필드 확인(`true`/`null`, 서로 다른 필드 동시 확인 보존, 원문 언어 변경과 겹쳐도 이전 원문 기준 기록 방지), 본문 블록 연결(`{ link }`)·번역 제외(`{ exclude: true }`)·초기화(`null`) 기록, 원문에서 지워진 블록의 기록 정리 | 원문 언어·없는 필드/블록·컨테이너 연결 `BAD_REQUEST`, 휴지통·없는 글/언어 `NOT_FOUND` |
+| `translationStatus.update` | 필드 확인(`true`/`null`, 서로 다른 필드 동시 확인 보존, 원문 언어 변경과 겹쳐도 이전 원문 기준 기록 방지), 본문 블록 연결(`{ link }`)·번역 제외(`{ exclude: true }`)·초기화(`null`) 기록, 원문에서 지워진 블록의 기록 정리 | 원문 언어·없는 필드/블록·컨테이너/구분선 연결 `BAD_REQUEST`, 휴지통·없는 글/언어 `NOT_FOUND` |
 
 ---
 
@@ -38,9 +38,9 @@
 </details>
 
 <details>
-<summary><strong><code>TST-READ-3</code></strong> 본문에서는 글자나 내용이 직접 들어 있는 블록마다 상태를 갖고 컨테이너 블록은 상태를 갖지 않는다</summary>
+<summary><strong><code>TST-READ-3</code></strong> 본문에서는 글자나 내용이 직접 들어 있는 블록마다 상태를 갖고 컨테이너 블록과 구분선은 상태를 갖지 않는다</summary>
 
-- **전제**: `ko` 원문 본문에 문단, 문단 하나를 품은 인용, 표가 이 순서로 있는 활성 글에 `en` 번역 언어 작업본을 방금 추가했다
+- **전제**: `ko` 원문 본문에 문단, 구분선, 문단 하나를 품은 인용, 표가 이 순서로 있는 활성 글에 `en` 번역 언어 작업본을 방금 추가했다
 - **행동**: 해당 글의 `id`와 `locale: "en"`으로 `translationStatus.get`을 실행한다
 - **결과**:
   - `TST-READ-3.1` 반환값의 `blocks`가 첫 문단, 인용 안의 문단, 표 순서로 세 개이고 모두 `status`가 `"unseen"`이다
@@ -354,5 +354,25 @@
 - **결과**:
   - `TST-UPD-16.1` `setSourceLocale`이 성공해 `source_locale`이 `"en"`이 된다
   - `TST-UPD-16.2` `ja`의 `translationStatus.get` 결과에서 `title`의 `seen_value`가 이전 `"ko"` 원문 값이 아니라 새 `"en"` 원문 값(`"English title"`)과 같다
+
+</details>
+
+<details>
+<summary><strong><code>TST-UPD-18</code></strong> 원문 구분선은 번역 블록과 연결할 수 없다</summary>
+
+- **전제**: `ko` 원문 본문에 구분선이 있고 `en` 번역 본문에 문단 하나가 있는 활성 글이 있다
+- **행동**: 해당 글의 `id`, `locale: "en"`과 함께 원문 구분선의 `id`를 키로, 번역 문단의 `id`를 `link`로 넣어 `blocks`로 `translationStatus.update`를 실행한다
+- **결과**:
+  - `TST-UPD-18.1` `BAD_REQUEST` 오류를 던진다
+
+</details>
+
+<details>
+<summary><strong><code>TST-UPD-19</code></strong> 번역 본문의 구분선과는 연결할 수 없다</summary>
+
+- **전제**: `ko` 원문 본문에 문단 하나가 있고 `en` 번역 본문에 구분선이 있는 활성 글이 있다
+- **행동**: 해당 글의 `id`, `locale: "en"`과 함께 원문 문단의 `id`를 키로, 번역 구분선의 `id`를 `link`로 넣어 `blocks`로 `translationStatus.update`를 실행한다
+- **결과**:
+  - `TST-UPD-19.1` `BAD_REQUEST` 오류를 던진다
 
 </details>
