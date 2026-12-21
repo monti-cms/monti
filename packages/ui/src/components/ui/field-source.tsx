@@ -44,6 +44,8 @@ export interface FieldSourceProps {
 	open?: boolean;
 	defaultOpen?: boolean;
 	onOpenChange?: (open: boolean) => void;
+	/** 카드가 열릴 때 초점을 카드 안으로 옮기는지. 바로 가기처럼 부르는 쪽이 칸에 초점을 줄 때는 `false`. 기본 `true`. */
+	initialFocus?: boolean;
 	/** 카드가 열리는 쪽. 글 설정 같은 오른쪽 패널에서는 아래 칸을 가리지 않게 `left`(기본)로 연다. */
 	cardSide?: "left" | "bottom";
 	onConfirm: () => void;
@@ -114,6 +116,7 @@ export function FieldSource({
 	open: openProp,
 	defaultOpen = false,
 	onOpenChange,
+	initialFocus = true,
 	cardSide = "left",
 	onConfirm,
 	name,
@@ -211,6 +214,7 @@ export function FieldSource({
 					<PopoverPrimitive.Popup
 						ref={popupRef}
 						data-slot="field-source-card"
+						initialFocus={initialFocus ? undefined : false}
 						finalFocus={() => {
 							const moved = confirmedRef.current;
 							confirmedRef.current = false;

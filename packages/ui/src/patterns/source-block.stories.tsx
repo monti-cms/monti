@@ -88,7 +88,7 @@ export const Align: Story = {
 	render: () => (
 		<>
 			<SourceBlock state="seen" align="title" onReset={fn()}>
-				<span className="font-semibold text-type-title">API 키 넣기</span>
+				<span className="block text-type-prose-h1">API 키 넣기</span>
 			</SourceBlock>
 			<SourceBlock state="seen" align="card" onReset={fn()}>
 				<div className="flex h-12 items-center rounded-control bg-fill px-3 text-type-label">settings-api-key.png</div>
@@ -99,7 +99,7 @@ export const Align: Story = {
 		const heights = [...canvasElement.querySelectorAll('[data-slot="source-block-margin"]')].map(
 			(node) => node.getBoundingClientRect().height,
 		);
-		await expect(heights).toEqual([40, 54]);
+		await expect(heights).toEqual([52, 54]);
 	},
 };
 

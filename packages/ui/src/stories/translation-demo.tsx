@@ -16,7 +16,7 @@ export const PARAGRAPHS = [
 export function TitleBlock({ state = "unseen" }: { state?: "unseen" | "seen" }) {
 	return (
 		<SourceBlock state={state} align="title" onConfirm={fn()}>
-			<span className="font-semibold text-type-title">{TITLE}</span>
+			<span className="block text-type-prose-h1">{TITLE}</span>
 		</SourceBlock>
 	);
 }

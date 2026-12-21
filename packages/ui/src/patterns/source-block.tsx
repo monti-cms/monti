@@ -12,7 +12,7 @@ import { type OutdatedCardLabels, OutdatedTrigger } from "./source-block-card.ts
 
 export type TranslationState = "unseen" | "seen" | "outdated";
 
-/** 왼쪽 자리가 맞춰 설 글 칸의 첫 줄 모양. 본문 글(`body`), 본문 제목(`title`), 제목 블록(`h1`~`h3`), 카드처럼 머리가 있는 블록(`card`). */
+/** 왼쪽 자리가 맞춰 설 글 칸의 첫 줄 모양. 본문 글(`body`), 본문 제목(`title`, `text-type-prose-h1`), 제목 블록(`h1`~`h3`), 카드처럼 머리가 있는 블록(`card`). */
 export type SourceBlockAlign = "body" | "title" | "h1" | "h2" | "h3" | "card";
 
 export interface SourceBlockLabels extends OutdatedCardLabels {
@@ -81,11 +81,14 @@ const DEFAULT_LABELS: SourceBlockLabels = {
 	close: "닫기",
 };
 
-/** 왼쪽 자리의 높이. 글 칸 위 여백(6px, 카드는 8px) 아래 첫 줄이나 카드 머리(36px + 아랫선 1px)의 가운데에 단추가 선다. */
+/**
+ * 왼쪽 자리의 높이. 글 칸 위 여백(6px, 카드는 8px) 아래 첫 줄이나 카드 머리(36px + 아랫선 1px)의 가운데에 단추가 선다.
+ * 본문 제목과 `h1`은 40px 줄이라 첫 줄 가운데가 6 + 20 = 26px이고, 그 두 배인 52px이다.
+ */
 const MARGIN_HEIGHT: Record<SourceBlockAlign, string> = {
 	body: "h-10",
-	title: "h-10",
-	h1: "h-11",
+	title: "h-13",
+	h1: "h-13",
 	h2: "h-10",
 	h3: "h-9",
 	card: "h-13.5",
@@ -94,8 +97,8 @@ const MARGIN_HEIGHT: Record<SourceBlockAlign, string> = {
 /** `dense`일 때의 왼쪽 자리 높이. 글 칸 위 여백이 4px 줄어 첫 줄 가운데가 4px 올라가므로 8px씩 낮다(카드는 그대로). */
 const DENSE_MARGIN_HEIGHT: Record<SourceBlockAlign, string> = {
 	body: "h-8",
-	title: "h-8",
-	h1: "h-9",
+	title: "h-11",
+	h1: "h-11",
 	h2: "h-8",
 	h3: "h-7",
 	card: "h-13.5",
