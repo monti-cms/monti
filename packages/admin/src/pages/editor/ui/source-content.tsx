@@ -144,7 +144,7 @@ export function PlainSource({ title, body }: { title: string; body: Doc | undefi
 	const labels = { unseen: m.editor.translation.split.source };
 	return (
 		<>
-			<SourceBlock state="unseen" align="h1" labels={labels}>
+			<SourceBlock state="unseen" align="title" labels={labels}>
 				<SourceTitle>{title}</SourceTitle>
 			</SourceBlock>
 			{mainBlocks.length || footnotes.length ? (

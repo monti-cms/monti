@@ -25,29 +25,6 @@ function focusField(field: Element) {
 /** 원문 블록 왼쪽 자리의 첫 단추(`연결` · `확인`). 숨은 단추도 초점을 받으면 드러난다. */
 const MARGIN_ACTION = '[data-slot="source-block-margin"] button:not([disabled])';
 
-/** 바로 가기로 함께 열린 원문 카드가 제 판(`닫기`)으로 초점을 가져갈 수 있는 동안(ms). 그 사이 한 번만 칸으로 되돌린다. */
-const CARD_FOCUS_MS = 500;
-
-/**
- * 칸에 초점을 주고, 함께 열린 원문 카드가 곧이어 초점을 가져가면 한 번 칸으로 되돌린다. 같은 칸 안의 초점은 카드를 닫지 않는다.
- * 돌려주는 함수는 기다림을 거둔다.
- */
-function focusFieldPast(field: Element): () => void {
-	focusField(field);
-	const reclaim = (event: FocusEvent) => {
-		if (!(event.target instanceof Element) || !event.target.closest('[data-slot="field-source-card"]')) return;
-		stop();
-		focusField(field);
-	};
-	const timer = window.setTimeout(() => stop(), CARD_FOCUS_MS);
-	const stop = () => {
-		window.clearTimeout(timer);
-		document.removeEventListener("focusin", reclaim);
-	};
-	document.addEventListener("focusin", reclaim);
-	return stop;
-}
-
 /** 글 설정이나 원문 칸이 막 열려 아직 그려지지 않았을 수 있어, 자리가 나타날 때까지 몇 프레임 기다린다. */
 const ARRIVE_FRAMES = 10;
 
@@ -74,6 +51,8 @@ function stillUnseen(status: TranslationStatus | undefined, titleKey: string, ke
 export function useSourceJump({ status, titleKey, titleIn, openSettings }: UseSourceJumpInput) {
 	const [paneOpen, setPaneOpen] = useState(true);
 	const [openCard, setOpenCard] = useState<string | null>(null);
+	// 바로 가기가 연 카드. 이 카드는 열릴 때 초점을 가져가지 않아, 바로 가기가 준 칸의 초점이 남는다.
+	const [jumpedCard, setJumpedCard] = useState<string | null>(null);
 	const [openRemoved, setOpenRemoved] = useState<string | null>(null);
 	const [highlighted, setHighlighted] = useState<string | null>(null);
 	const [arriving, setArriving] = useState<Arrival | null>(null);
@@ -87,7 +66,6 @@ export function useSourceJump({ status, titleKey, titleIn, openSettings }: UseSo
 		if (arriving === null) return;
 		const inForm = isInForm(arriving, titleIn);
 		let frame = 0;
-		let stopFocus = () => {};
 		let left = ARRIVE_FRAMES;
 		const arrive = () => {
 			const element = arrivalElement(arriving, inForm, blocks.current);
@@ -96,14 +74,11 @@ export function useSourceJump({ status, titleKey, titleIn, openSettings }: UseSo
 				return;
 			}
 			element.scrollIntoView({ block: "center" });
-			if (inForm) stopFocus = focusFieldPast(element);
+			if (inForm) focusField(element);
 			else if (arriving.highlight) element.querySelector<HTMLElement>(MARGIN_ACTION)?.focus({ preventScroll: true });
 		};
 		arrive();
-		return () => {
-			cancelAnimationFrame(frame);
-			stopFocus();
-		};
+		return () => cancelAnimationFrame(frame);
 	}, [arriving, titleIn]);
 
 	const go = (wanted: PendingStatus) => {
@@ -116,7 +91,9 @@ export function useSourceJump({ status, titleKey, titleIn, openSettings }: UseSo
 		if (inForm) openSettings();
 		else if (!removed) setPaneOpen(true);
 		// 글 설정의 칸은 바뀜 · 미확인 모두 비교 카드를 연다. 원문 칸의 블록은 바뀜만 카드가 있고, 미확인은 강조한다.
-		setOpenCard(inForm || (wanted === "outdated" && !removed) ? target.key : null);
+		const card = inForm || (wanted === "outdated" && !removed) ? target.key : null;
+		setOpenCard(card);
+		setJumpedCard(card);
 		setOpenRemoved(removed ? target.key : null);
 		setHighlighted(highlight ? target.key : null);
 		const link = status?.removed_blocks.find((item) => item.id === target.key)?.link ?? "";
@@ -134,10 +111,17 @@ export function useSourceJump({ status, titleKey, titleIn, openSettings }: UseSo
 		highlightedId: highlighted !== null && stillUnseen(status, titleKey, highlighted) ? highlighted : null,
 		/** 원문 칸에 그려진 블록(제목은 필드 키)의 자리. */
 		blockOf,
-		/** 원문 칸의 블록과 글 설정의 칸(제목 · 필드는 필드 키)마다 카드의 여닫기를, 원문 칸 블록은 화면 자리까지 잇는다. */
+		/**
+		 * 원문 칸의 블록과 글 설정의 칸(제목 · 필드는 필드 키)마다 카드의 여닫기를, 원문 칸 블록은 화면 자리까지 잇는다.
+		 * `initialFocus`는 바로 가기가 연 카드에서만 `false`다. 단추로 직접 열면 다시 `true`가 된다.
+		 */
 		cardOf: (key: string) => ({
 			open: openCard === key,
-			onOpenChange: (open: boolean) => setOpenCard((held) => (open ? key : held === key ? null : held)),
+			initialFocus: jumpedCard !== key,
+			onOpenChange: (open: boolean) => {
+				if (open) setJumpedCard(null);
+				setOpenCard((held) => (open ? key : held === key ? null : held));
+			},
 			ref: (element: HTMLElement | null) => {
 				if (element) blocks.current.set(key, element);
 				else blocks.current.delete(key);

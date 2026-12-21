@@ -146,7 +146,7 @@ function SourceTitleBlock({ source, status, t }: { source: Entry; status: Transl
 		<SourceBlock
 			ref={ref}
 			state={t.readOnly && outdated ? "unseen" : (field?.status ?? "unseen")}
-			align="h1"
+			align="title"
 			active={t.titleFocused || t.jump.highlightedId === t.titleKey}
 			open={open}
 			onOpenChange={onOpenChange}
