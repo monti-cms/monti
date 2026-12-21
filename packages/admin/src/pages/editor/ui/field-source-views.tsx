@@ -80,7 +80,12 @@ export function buildRichFieldSource(input: {
 		return {
 			detail: <SourceMedia items={now} empty={words.empty} />,
 			diff: outdated ? (
-				<SourceDiffMedia before={mediaItemsOf(idList(before), mediaItems, words)} after={now} empty={words.empty} />
+				<SourceDiffMedia
+					before={mediaItemsOf(idList(before), mediaItems, words)}
+					after={now}
+					labels={diffLabels}
+					empty={words.empty}
+				/>
 			) : undefined,
 		};
 	}
