@@ -41,7 +41,15 @@
 ## 4. 이 패키지의 테스트 계획 전에 정할 것
 
 - `localStorage` 키와 수명, 화면 도구와 AI의 연결 계약.
-- `AdminPlugin`의 실제 화면 확장 계약과 진단 표시 방식.
+- `AdminPlugin`(`defineAdminPlugin`)과 하단 `StatusBar` 표준 계약(2026-12-22 합의):
+  - `AdminFrame`(`StatusBarHost`)이 앱 전체에서 하단 40px `StatusBar`와 우하단 플로팅 팝업 자리(`FloatingPanel surface="floating"`, 내용 맞춤 높이 최대 640px)를 단일 인스턴스로 소유해 화면(목록 ↔ 편집기 ↔ 미디어)을 옮겨도 상태바와 열려 있는 플러그인 팝업(`Monti` 창 포함)이 끊기지 않는다(`src/app/monti-admin.stories.tsx` 회귀 스토리로 실제 라우트 이동 유지를 검증하고, 단독 페이지 스토리에서는 페이지 셸이 폴백 호스트를 감싼다).
+  - 하단바의 모든 팝업 단추(`StatusBarButton` · `MontiLauncher`)는 동일한 32px 규격 모양(`[아이콘 + 이름 + 선택적 배지]`, 활성 시 `bg-selected`)을 쓰며 한 번에 팝업 하나만 열린다(다른 단추를 누르면 그 팝업으로 전환되고, 현 화면에서 숨겨지는 항목의 열린 팝업은 자동 닫힘).
+  - `@monti-cms/admin` 루트 엔트리에서 `defineAdminPlugin`과 관련 타입을 export하고 `<MontiAdmin plugins={...} />`로 주입한다:
+    - `AdminPlugin`: `{ name: string; statusBar?: readonly AdminStatusBarItem[]; diagnoseEntry?: (ctx: AdminDiagnoseContext) => readonly AdminDiagnostic[] }`.
+    - `AdminStatusBarItem`: `{ id: string; icon?: LucideIcon; label: string | ((ctx: AdminPluginContext) => string); badgeCount?: number | ((ctx: AdminPluginContext) => number | undefined); when?: (ctx: AdminPluginContext) => boolean; Popup: ComponentType<AdminPluginPopupProps> }` (기본 순서는 `plugins` 등록 순서를 따르며, 상태 줄의 플러그인 단추 구간에서 좌우 드래그 앤 드롭으로 순서를 바꾸면 `localStorage`의 `monti.admin.statusBarTools`(`{ order, hidden }`)에 기억해 추후 설정 화면과 같은 키를 공유한다).
+    - `AdminPluginContext`: `{ screen: "list" | "editor" | "media" | "other"; collection?: string; entryId?: string; locale?: string; draft?: { slug: string | null; fields: Record<string, unknown>; body?: Doc } }`, `AdminPluginPopupProps`: `{ context: AdminPluginContext; onClose: () => void }`.
+    - `AdminDiagnoseContext`: `{ collection: string; collectionSchema: CollectionSchema; entryId: string; locale: string; sourceLocale: string; slug: string | null; fields: Record<string, unknown>; body?: Doc }` (초안 편집 중에만 호출), `AdminDiagnostic`: `{ id: string; label: string; detail?: string; tone?: "neutral" | "warning"; target?: { kind: "field" | "block"; id: string } }`.
+    - 고유 키는 `${plugin.name}:${item.id}`이며 중복 `plugin.name`·중복 `item.id`는 먼저 등록한 항목만 유지하고, `when`·`label`·`badgeCount`·`diagnoseEntry` 동기 예외는 격리해 해당 항목만 건너뛴다. 에디터 필드·사이드 패널·도구/설정 탭 슬롯은 해당 화면 단계에서 확장한다.
 - REST 클라이언트·이벤트 알림의 연결, 외부 변환기·렌더러의 소비 경로.
 
 화면의 상세 동작은 이관 기록만으로 구현하지 않고 관리자 설계 문서와 소유자 검토를 거쳐 정한다.

@@ -317,11 +317,13 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - 본문의 묶음 사이는 20px다. `footer`는 맨 아래에 서고, 마지막 항목이 오른쪽 상태 줄과 같은 높이에 온다. 화면 모드 전환은 설정 화면이 생기기 전까지 이 `footer`에 둔다.
 - `SidebarItem`은 높이 32px, `control` 모서리, 좌우 안쪽 여백 10px, 14px 아이콘, `menu` 단계 500 흐린 글자다. 지금 보는 항목(`active`)은 `selected` 바탕에 600 본 글자로 서고 `aria-current="page"`를 단다. `count`는 흐린 `caption` 숫자다. 사이드바가 접히면 가리킬 때 이름과 개수가 오른쪽 툴팁으로 뜬다. `SidebarGroup`은 항목을 2px 사이로 쌓는다.
 
-#### StatusBar · Pager
+#### StatusBar · Pager · StatusBarButton
 
-흰 판 아래 틀 위에 서는 40px 상태 줄이다. 스토리: `page-shell.stories.tsx`.
+흰 판 아래 틀 위에 앱 공통으로 서는 40px 상태 줄과 규격화된 팝업 런처 단추다. 스토리: `status-bar.stories.tsx`, `page-shell.stories.tsx`.
 
-- 왼쪽에 `start`(쪽 정보), 오른쪽에 `plugins`(플러그인 상태), 1×16px `line` 세로 구분선, `assistant`(MontiLauncher)가 선다. 글자는 흐린 `label` 단계이고 숫자는 `tabular-nums`다.
+- 왼쪽 묶음(`start`)에는 다국어 콘텐츠 언어 메뉴(`locale`의 `LocaleMenu`)와 쪽 정보(`pager`의 `Pager`, 둘 다 있으면 사이에 1×16px `line` 세로 구분선)가 고정으로 서고, 오른쪽 묶음(`end`)에는 플러그인 단추들(`StatusBarButton`, 좌우로 끌어 놓아 순서를 바꿀 수 있으며 브라우저에 기억됨), `"확인할 일 N"` 단추(`StatusBarButton`), 그리고 앞 항목이 있을 때 1×16px `line` 세로 구분선 뒤 맨 오른쪽 끝 `assistant`(`MontiLauncher`)가 고정으로 선다. 글자는 흐린 `label` 단계이고 숫자는 `tabular-nums`다.
+- `StatusBarButton`은 `MontiLauncher`와 같은 32px(`h-8`) 투명 바탕 `state-layer` 단추다: 선택적 14px 아이콘, 줄바꿈 없는 이름, 선택적 개수/경고 배지가 나란히 서고 팝업이 열려 있는 동안(`active`) `selected` 바탕과 `aria-pressed="true"`를 단다.
+- 상태 줄 단추가 여는 팝업은 우하단 상태 줄 바로 위(`bottom-11`)에 `FloatingPanel surface="floating"` 틀 하나로 통일한다(한 번에 하나만 열리며, 내용이 짧으면 내용 높이에 맞춰 아담하게 서고 길면 최대 `min(640px, calc(100% - 5.5rem))` 안에서 스크롤한다).
 - `Pager`는 `‹ 1 / 6 ›`(32px 투명 아이콘 버튼)과 쪽당 개수 메뉴(`25개씩 ∨`)다. 한 쪽뿐이거나 결과가 없어도 `‹ 1 / 1 ›`이 꺼진 채 선다.
 
 #### EditorTopbar
@@ -499,7 +501,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 이 글의 언어를 바꾸고, 없는 언어를 더하고, 지금 언어를 관리하는 메뉴 단추다. 스토리: `locale-menu.stories.tsx`.
 
-- 단추는 언어 이름이다. `variant`는 `quiet`(기본, 바탕 없이 본 글자 600, 편집 화면 하단 상태 줄, `∨` 없음)와 `secondary`(목록 머리, 이름 뒤에 흐린 16px `∨`)이고, `size`는 `sm`(기본) · `md`다. 접근성 이름은 `언어: English`다.
+- 단추는 언어 이름이다. `variant`는 `quiet`(기본, 바탕 없이 본 글자 600, 목록 · 편집 화면 하단 상태 줄, `∨` 없음)와 `secondary`(이름 뒤에 흐린 16px `∨`)이고, `size`는 `sm`(기본) · `md`다. 접근성 이름은 `언어: English`다.
 - 메뉴는 이 글에 있는 언어를 먼저 하나만 고르는 줄로 적는다. 줄마다 앞의 발행 상태 점(12px 자리, `StatusDot`의 점 모양만, 상태 이름은 화면 읽기용으로만), 이름, 이름 바로 뒤의 `원문`(바탕 없는 흐린 `caption`)이나 원문 바뀜 개수(`status-changed` `caption` 600, `tabular-nums`, 99를 넘으면 `99+`)가 서고, 오른쪽 끝에는 지금 언어의 체크(`aria-checked`)만 단독으로 선다.
 - 그 아래 구분선과 `언어 추가 ›`(없는 언어가 있고 `onAdd`가 있을 때), 다시 구분선과 `원문 언어로 바꾸기` · 빨간 `이 언어 지우기`(지금 언어가 원문이 아니고 이 글에 있으며 콜백이 있을 때)가 선다. 확인 창은 부르는 쪽이 띄운다.
 - 미번역으로 열었으면 체크가 없고 관리 항목도 없다. 단일 언어 사이트에서는 부르는 쪽이 그리지 않는다.
@@ -508,7 +510,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 편집 판 안을 원문 칸과 번역 칸으로 나누는 틀이다. 스토리: `source-split.stories.tsx`.
 
-- 머리 줄이 없다. 원문 칸과 번역 칸이 모두 판의 맨 위에서 바로 시작한다. 원문 칸을 여닫는 단추와 행 맞춤 토글은 부르는 쪽이 편집 화면 상단바(`EditorTopbar`)의 `글 설정` 앞에 아이콘 `ToggleButton`으로 두고, 언어 메뉴와 `TranslationSummary`는 하단 상태 줄(`StatusBar`)에 둔다. 부품은 `open` · `aligned`만 받는다.
+- 머리 줄이 없다. 원문 칸과 번역 칸이 모두 판의 맨 위에서 바로 시작한다. 원문 칸을 여닫는 단추와 행 맞춤 토글은 부르는 쪽이 편집 화면 상단바(`EditorTopbar`)의 `글 설정` 앞에 아이콘 `ToggleButton`으로 두고, 언어 메뉴와 `"확인할 일 N"` 팝업 단추는 하단 상태 줄(`StatusBar`)에 둔다. 부품은 `open` · `aligned`만 받는다.
 - 원문 칸(`aside`, 이름 `원문`)은 따로 바탕이나 면(`data-monti-surface`)을 두지 않고 번역 칸과 같은 `block` 판 위에 선다. 두 칸은 경계선 하나로만 나뉜다.
 - `source`가 없으면(원문 언어로 볼 때) `open`이어도 원문 칸과 경계가 서지 않는다.
 - `floatingBar`(잇는 중 안내 같은 `ModeBar`)를 주면 두 칸을 밀지 않고 판 아래 가운데에서 16px 위에 뜬다(`PageShell`의 `floatingBar`와 같은 자리, 8px 아래에서 떠오르며 나타남). 막대는 경계 손잡이 위에 뜨고, 둘레의 빈 곳은 손잡이를 그대로 누를 수 있다.
@@ -543,13 +545,6 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - 머리: `danger` `control` 600 제목 `연결했던 원문이 삭제되었어요`(카드의 이름)와 끝의 `×`(`닫기`, 24px `quiet`). `×`는 아무것도 고르지 않고 닫는다.
 - 몸: 지워진 이전 원문이 상자 · 면 · 테두리 · 줄 이름 없이 판 위에 `danger` `body` 글자의 취소선으로 선다. 넘치면 원문 카드처럼 448px까지 자라고 제 안에서 스크롤한다.
 - 바닥: 오른쪽 끝에 `번역 유지`(`secondary` `sm`)와 `번역 삭제`(`danger` `sm`)가 이 차례로 서고, 열리면 초점은 `×`나 `번역 삭제`가 아니라 `번역 유지`에 선다. 어느 쪽을 눌러도 콜백을 부르고 닫힌다. `open` · `defaultOpen` · `onOpenChange`로 바깥이 정할 수도 있다.
-
-#### TranslationSummary
-
-번역 글의 편집 화면 하단 상태 줄에 서는 바로 가기다. 스토리: `translation-summary.stories.tsx`.
-
-- 남은 일이 있을 때만 바탕 없는 24px 단추로 선다. `바뀜 3`은 `status-changed` 600 글자, `미확인 5`는 흐린 이름에 본 글자 600 개수다. 막대나 점은 없다. 개수는 `tabular-nums`, 99를 넘으면 `99+`다. 0인 쪽은 서지 않고, 둘 다 0이면 아무것도 그리지 않는다.
-- 접근성 이름은 `다음 원문 바뀜으로 이동 (3곳)` · `다음 확인 안 한 곳으로 이동 (5곳)`이다. 원문 칸을 열고 그곳으로 가는 일은 부르는 쪽이 한다.
 
 ### Monti
 
