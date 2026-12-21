@@ -1,18 +1,19 @@
-import { Icon, SourceDiff } from "@monti-cms/ui";
-import { ArrowRight, FileText } from "lucide-react";
+import {
+	SourceDiff,
+	type SourceDiffItem,
+	SourceDiffMedia,
+	SourceDiffTags,
+	SourceDiffValue,
+	SourceMedia,
+	type SourceMediaItem,
+	SourceTags,
+} from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { Field, MediaItem } from "../../../data/types.ts";
 import { type SourceValueWords, sourceValueText } from "../model/source-value.ts";
 import { diffWords } from "../model/text-diff.ts";
 
-// 필드 타입별 원문 카드의 몸(전문) · 바뀜 비교 조각(태그 칩 · 미디어 썸네일 · 참/거짓 · 날짜/선택 · 텍스트).
-
-// 칩 모양은 `SourceDiff`와 같다: 지운 값은 옅은 위험 면에 취소선, 더한 값은 고른 면에 굵은 본 글자.
-const CHIP_BASE =
-	"inline-flex min-w-0 max-w-full items-center gap-1 overflow-hidden rounded-mark border px-1.5 py-0.5 text-type-caption";
-const CHIP = `${CHIP_BASE} border-line-soft bg-fill text-ink`;
-const CHIP_REMOVED = `${CHIP_BASE} border-danger-line bg-danger-soft text-danger line-through`;
-const CHIP_ADDED = `${CHIP_BASE} border-line-soft bg-selected font-semibold text-ink`;
+// 필드 타입별 원문 카드의 몸(전문) · 바뀜 비교를 `@monti-cms/ui`의 원문 비교 부품에 잇는다(태그 · 미디어 · 값 하나 · 텍스트).
 
 function idList(value: unknown): string[] {
 	if (typeof value === "string" && value !== "") return [value];
@@ -20,113 +21,21 @@ function idList(value: unknown): string[] {
 	return [];
 }
 
-function relationLabel(id: string, words: SourceValueWords): string {
-	return words.entryTitles.get(id) ?? words.missingEntry;
+function relationItems(ids: readonly string[], words: SourceValueWords): SourceDiffItem[] {
+	return ids.map((id) => ({ key: id, label: words.entryTitles.get(id) ?? words.missingEntry }));
 }
 
-function TagChipList({ ids, words }: { ids: readonly string[]; words: SourceValueWords }) {
-	if (ids.length === 0) return <span className="text-ink-soft">{words.empty}</span>;
-	return (
-		<span className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
-			{ids.map((id) => (
-				<span key={id} className={CHIP}>
-					<span className="min-w-0 truncate">{relationLabel(id, words)}</span>
-				</span>
-			))}
-		</span>
-	);
-}
-
-function TagChipDiff({
-	before,
-	after,
-	words,
-}: {
-	before: readonly string[];
-	after: readonly string[];
-	words: SourceValueWords;
-}) {
-	const beforeSet = new Set(before);
-	const afterSet = new Set(after);
-	const kept = after.filter((id) => beforeSet.has(id));
-	const removed = before.filter((id) => !afterSet.has(id));
-	const added = after.filter((id) => !beforeSet.has(id));
-	return (
-		<div className="flex flex-wrap items-center gap-1.5 rounded-control border border-line-soft bg-block p-2.5">
-			{kept.map((id) => (
-				<span key={`k-${id}`} className={CHIP}>
-					{relationLabel(id, words)}
-				</span>
-			))}
-			{removed.map((id) => (
-				<span key={`r-${id}`} className={CHIP_REMOVED}>
-					− {relationLabel(id, words)}
-				</span>
-			))}
-			{added.map((id) => (
-				<span key={`a-${id}`} className={CHIP_ADDED}>
-					+ {relationLabel(id, words)}
-				</span>
-			))}
-			{kept.length + removed.length + added.length === 0 ? <span className="text-ink-soft">{words.empty}</span> : null}
-		</div>
-	);
-}
-
-function MediaMiniBadge({
-	id,
-	mediaItems,
-	words,
-	tone = "normal",
-}: {
-	id: string;
-	mediaItems: ReadonlyMap<string, MediaItem>;
-	words: SourceValueWords;
-	tone?: "normal" | "removed" | "added";
-}) {
-	const item = mediaItems.get(id);
-	const name = item?.filename ?? words.mediaNames.get(id) ?? words.missingMedia;
-	const isImage = item?.mime_type.startsWith("image/") ?? false;
-	const style = tone === "removed" ? CHIP_REMOVED : tone === "added" ? CHIP_ADDED : CHIP;
-	return (
-		<span className={style}>
-			{isImage && item?.url ? (
-				<img src={item.url} alt="" className="h-4 w-5 flex-none rounded-mark object-cover" />
-			) : (
-				<Icon icon={FileText} size="sm" />
-			)}
-			<span className="min-w-0 truncate">{name}</span>
-		</span>
-	);
-}
-
-function MediaPreview({
-	ids,
-	mediaItems,
-	words,
-}: {
-	ids: readonly string[];
-	mediaItems: ReadonlyMap<string, MediaItem>;
-	words: SourceValueWords;
-}) {
-	if (ids.length === 0) return <span className="text-ink-soft">{words.empty}</span>;
-	return (
-		<span className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
-			{ids.map((id) => (
-				<MediaMiniBadge key={id} id={id} mediaItems={mediaItems} words={words} />
-			))}
-		</span>
-	);
-}
-
-function ChipTransition({ before, after }: { before: string; after: string }) {
-	return (
-		<div className="flex flex-wrap items-center gap-1.5 rounded-control border border-line-soft bg-block p-2.5">
-			<span className={CHIP_REMOVED}>{before}</span>
-			<Icon icon={ArrowRight} size="sm" />
-			<span className={CHIP_ADDED}>{after}</span>
-		</div>
-	);
+function mediaItemsOf(
+	ids: readonly string[],
+	mediaItems: ReadonlyMap<string, MediaItem>,
+	words: SourceValueWords,
+): SourceMediaItem[] {
+	return ids.map((id) => {
+		const item = mediaItems.get(id);
+		const name = item?.filename ?? words.mediaNames.get(id) ?? words.missingMedia;
+		const image = item?.mime_type.startsWith("image/") && item.url ? item.url : undefined;
+		return image ? { key: id, name, image } : { key: id, name };
+	});
 }
 
 export interface RichFieldSource {
@@ -147,55 +56,41 @@ export function buildRichFieldSource(input: {
 	diffLabels: { before: string; after: string };
 }): RichFieldSource {
 	const { field, state, before, value, words, mediaItems, diffLabels } = input;
+	const outdated = state === "outdated";
 	const nowText = sourceValueText(field, value, words);
-	const prevText = state === "outdated" ? sourceValueText(field, before, words) : "";
+	const prevText = outdated ? sourceValueText(field, before, words) : "";
 
 	if (field.type === "relation") {
-		const nowIds = idList(value);
-		const prevIds = idList(before);
+		const now = relationItems(idList(value), words);
 		return {
-			detail: <TagChipList ids={nowIds} words={words} />,
-			diff: state === "outdated" ? <TagChipDiff before={prevIds} after={nowIds} words={words} /> : undefined,
+			detail: <SourceTags items={now} empty={words.empty} />,
+			diff: outdated ? (
+				<SourceDiffTags
+					before={relationItems(idList(before), words)}
+					after={now}
+					labels={diffLabels}
+					empty={words.empty}
+				/>
+			) : undefined,
 		};
 	}
 
 	if (field.type === "media") {
-		const nowIds = idList(value);
-		const prevIds = idList(before);
+		const now = mediaItemsOf(idList(value), mediaItems, words);
 		return {
-			detail: <MediaPreview ids={nowIds} mediaItems={mediaItems} words={words} />,
-			diff:
-				state === "outdated" ? (
-					<div className="flex flex-wrap items-center gap-1.5 rounded-control border border-line-soft bg-block p-2.5">
-						{prevIds.length > 0 ? (
-							prevIds.map((id) => (
-								<MediaMiniBadge key={`p-${id}`} id={id} mediaItems={mediaItems} words={words} tone="removed" />
-							))
-						) : (
-							<span className={CHIP_REMOVED}>{words.empty}</span>
-						)}
-						<Icon icon={ArrowRight} size="sm" />
-						{nowIds.length > 0 ? (
-							nowIds.map((id) => (
-								<MediaMiniBadge key={`n-${id}`} id={id} mediaItems={mediaItems} words={words} tone="added" />
-							))
-						) : (
-							<span className={CHIP_ADDED}>{words.empty}</span>
-						)}
-					</div>
-				) : undefined,
+			detail: <SourceMedia items={now} empty={words.empty} />,
+			diff: outdated ? (
+				<SourceDiffMedia before={mediaItemsOf(idList(before), mediaItems, words)} after={now} empty={words.empty} />
+			) : undefined,
 		};
 	}
 
-	if (field.type === "boolean" || field.type === "select" || field.type === "date") {
-		const chip = (
-			<span className={field.type === "date" ? `${CHIP} tabular-nums` : CHIP}>
-				<span className="min-w-0 truncate">{nowText}</span>
-			</span>
-		);
+	if (field.type === "boolean" || field.type === "select" || field.type === "date" || field.type === "number") {
 		return {
-			detail: chip,
-			diff: state === "outdated" ? <ChipTransition before={prevText} after={nowText} /> : undefined,
+			detail: nowText,
+			diff: outdated ? (
+				<SourceDiffValue before={prevText} after={nowText} numeric={field.type === "date" || field.type === "number"} />
+			) : undefined,
 		};
 	}
 
@@ -207,6 +102,6 @@ export function buildRichFieldSource(input: {
 				: [{ text: prevText, change: "removed" as const }, { text: " " }, { text: nowText, change: "added" as const }];
 	return {
 		detail: nowText,
-		diff: state === "outdated" ? <SourceDiff parts={diffParts} labels={diffLabels} /> : undefined,
+		diff: outdated ? <SourceDiff parts={diffParts} labels={diffLabels} /> : undefined,
 	};
 }

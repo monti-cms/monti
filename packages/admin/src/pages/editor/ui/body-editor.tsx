@@ -25,6 +25,7 @@ import { useFloatingTools } from "./engine/use-floating-tools.ts";
 import { useSlashMenu } from "./engine/use-slash-menu.ts";
 import { useWriteBelow } from "./engine/use-write-below.ts";
 import { FormattingToolbar } from "./formatting-toolbar.tsx";
+import { LinkTargetMark, pickLeafBlock, useLinkTarget } from "./link-target.tsx";
 import { OrphanTools } from "./orphan-tools.tsx";
 import { SlashMenu } from "./slash-menu.tsx";
 
@@ -57,6 +58,8 @@ export interface BodyEditorProps {
 	/** 클릭 연결 모드가 켜졌는지. 켜지면 본문 블록을 클릭해 연결 대상으로 고른다. */
 	linking?: boolean;
 	onPickBlock?: (blockId: string) => void;
+	/** 연결할 수 있는 블록 id(저장된 초안의 블록). 없으면 모든 말단 블록이다. */
+	linkable?: ReadonlySet<string>;
 	/** 원문에서 삭제되었으나 번역 본문에 남아 있는 블록들. */
 	removedBlocks?: readonly RemovedBlockStatus[];
 	openRemovedId?: string | null;
@@ -67,24 +70,6 @@ export interface BodyEditorProps {
 
 /** 커서가 스크롤 칸 위 · 아래 끝에서 이만큼(px) 안쪽에 남게 스크롤한다. */
 const CARET_ROOM = { top: 12, right: 0, bottom: 16, left: 0 };
-
-const CONTAINER_TAGS = new Set(["UL", "OL", "LI", "BLOCKQUOTE"]);
-
-function isContainerElement(element: Element): boolean {
-	if (element.getAttribute("data-slot") === "footnote-item") return false;
-	return CONTAINER_TAGS.has(element.tagName) || element.querySelector("[data-block-id]") !== null;
-}
-
-/** 클릭한 자리에서 가장 안쪽 말단 블록 id를 찾는다. 목록 불릿 · 인용 여백 · 체크박스를 눌러도 안쪽 말단 블록으로 해석한다. */
-function pickLeafBlockId(target: EventTarget | null): string | null {
-	if (!(target instanceof Element)) return null;
-	let element: Element | null = target.closest("[data-block-id]");
-	if (!element) return null;
-	if (isContainerElement(element)) {
-		element = [...element.querySelectorAll("[data-block-id]")].find((child) => !isContainerElement(child)) ?? null;
-	}
-	return element?.getAttribute("data-block-id") ?? null;
-}
 
 /** 되돌리기 이력이 생기거나 비는 때만 알린다. */
 function useHistoryReport(editor: Editor | null, onChange: BodyEditorProps["onHistoryChange"]) {
@@ -118,6 +103,7 @@ export function BodyEditor({
 	aligned = false,
 	linking = false,
 	onPickBlock,
+	linkable,
 	removedBlocks,
 	openRemovedId,
 	onOpenRemovedChange,
@@ -191,6 +177,7 @@ export function BodyEditor({
 	const { tool, close: closeTool } = useFloatingTools(editor, readOnly);
 	useOutsidePress(editor?.view.dom ?? null, slash.command !== null, slash.close);
 	useWriteBelow(editor, readOnly);
+	const linkTarget = useLinkTarget(editor, linking && !readOnly, linkable);
 
 	return (
 		<BodyHostProvider value={host}>
@@ -199,9 +186,10 @@ export function BodyEditor({
 				data-readonly={readOnly || undefined}
 				data-aligned={aligned || undefined}
 				data-linking={linking || undefined}
+				data-link-hit={linkTarget ? "" : undefined}
 				onMouseDownCapture={(event) => {
 					if (!linking || !onPickBlock || event.button !== 0) return;
-					const blockId = pickLeafBlockId(event.target);
+					const blockId = pickLeafBlock(event.target)?.getAttribute("data-block-id");
 					if (!blockId) return;
 					event.preventDefault();
 					event.stopPropagation();
@@ -228,6 +216,7 @@ export function BodyEditor({
 						<TableTools editor={editor} />
 					</>
 				) : null}
+				{editor && linkTarget ? <LinkTargetMark editor={editor} target={linkTarget} /> : null}
 				{editor && !readOnly && removedBlocks && removedBlocks.length > 0 && onKeepRemoved && onDeleteRemoved ? (
 					<OrphanTools
 						editor={editor}

@@ -204,6 +204,7 @@ function EditorScreen({
 									localeMenu={titleLocaleMenu}
 									linking={translation.linkingSourceId !== null}
 									onPickBlock={translation.pickLinkTarget}
+									linkable={translation.draftBlockIds}
 									removedBlocks={translation.removedBlocks}
 									openRemovedId={translation.jump.openRemoved}
 									onOpenRemovedChange={translation.jump.setOpenRemoved}

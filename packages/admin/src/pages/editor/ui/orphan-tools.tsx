@@ -28,6 +28,8 @@ const orphanRule = (link: string) => {
 	return [
 		`.ma-editor-canvas .ProseMirror [data-block-id="${id}"] { background: var(--monti-danger-soft); border: 1px solid var(--monti-danger-line); border-radius: var(--monti-corner-control); padding: 2.25rem 0.75rem 0.5rem; margin-block: 0.5rem; }`,
 		`.ma-editor-canvas .ProseMirror > [data-block-id="${id}"] { margin-inline-start: calc(-0.75rem - 1px); }`,
+		// 연결 모드에서 마우스를 올려도 오류 상자는 그대로다. 연결할 곳이라는 표시는 왼쪽 여백의 연결 표시가 맡는다.
+		`.ma-editor-canvas[data-linking][data-link-hit] .ProseMirror [data-block-id="${id}"]:not(:has([data-block-id])):hover { background: var(--monti-danger-soft); outline: none; }`,
 	].join("\n");
 };
 

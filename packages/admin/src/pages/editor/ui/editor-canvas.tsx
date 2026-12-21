@@ -17,6 +17,7 @@ interface EditorCanvasProps
 		| "aligned"
 		| "linking"
 		| "onPickBlock"
+		| "linkable"
 		| "removedBlocks"
 		| "openRemovedId"
 		| "onOpenRemovedChange"
