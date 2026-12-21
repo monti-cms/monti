@@ -1,8 +1,9 @@
-import { Button, EditorShell, EditorTopbar, EmptyState, FloatingPanel, InsetBox, StatusBar } from "@monti-cms/ui";
-import { type ReactNode, useState } from "react";
+import { Button, EditorShell, EditorTopbar, EmptyState, FloatingPanel, InsetBox } from "@monti-cms/ui";
+import { useState } from "react";
 import type { Collection, Entry } from "../../../data/types.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
 import { useMediaNames } from "../../../entities/media/ui/media-library.tsx";
+import { StatusBarStart } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { localeName } from "../../../shared/i18n/format.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { mediaIdsInValue, sourceValueText } from "../model/source-value.ts";
@@ -55,13 +56,14 @@ function useStartTranslation({ source, locale, siteLocales, titleKey, onOpenEntr
 }
 
 /** 번역이 없는 언어로 연 글: 왼쪽에 원문, 오른쪽에 `번역 시작하기`, 상단바에 원문 칸 토글, 하단 상태 줄에 언어 메뉴. */
-export function UntranslatedEntry({ aiLauncher, ...props }: UntranslatedProps & { aiLauncher?: ReactNode }) {
+export function UntranslatedEntry(props: UntranslatedProps) {
 	const m = useMessages();
 	const { title, notice, menu } = useStartTranslation(props);
 	const [open, setOpen] = useState(true);
 	const { source, onBack } = props;
 	return (
-		<EditorShell statusBar={<StatusBar start={menu} assistant={aiLauncher} />}>
+		<EditorShell flushBottom>
+			<StatusBarStart>{menu}</StatusBarStart>
 			<EditorTopbar
 				onBack={onBack}
 				backLabel={m.editor.back}
@@ -75,7 +77,7 @@ export function UntranslatedEntry({ aiLauncher, ...props }: UntranslatedProps & 
 	);
 }
 
-/** 번역이 없는 언어로 연 본문 없는 항목: 패널 헤더에 언어 메뉴, 본문에 원문 내용 요약 카드 + 번역 시작 안내. */
+/** 번역이 없는 언어로 연 본문 없는 항목: 원문 내용 요약 카드 + 번역 시작 안내. 언어 전환은 목록 상태 줄의 언어 메뉴가 맡는다. */
 export function UntranslatedSidePanel({
 	collection,
 	relationsByCollection = {},
@@ -83,7 +85,7 @@ export function UntranslatedSidePanel({
 }: UntranslatedProps & { collection?: Collection; relationsByCollection?: Record<string, readonly Entry[]> }) {
 	const m = useMessages();
 	const { translation: t } = m.editor;
-	const { title, notice, menu } = useStartTranslation(props);
+	const { title, notice } = useStartTranslation(props);
 	const sourceLocaleName = localeName(props.source.source_locale, props.source.source_locale);
 	const fieldEntries = Object.entries(collection?.fields ?? {});
 	const mediaIds = fieldEntries.flatMap(([key, field]) => mediaIdsInValue(field, props.source.fields[key]));
@@ -106,13 +108,7 @@ export function UntranslatedSidePanel({
 	}));
 
 	return (
-		<FloatingPanel
-			width="md"
-			title={title}
-			headerActions={menu}
-			closeLabel={m.editor.panel.closeDetail}
-			onClose={props.onBack}
-		>
+		<FloatingPanel width="md" title={title} closeLabel={m.editor.panel.closeDetail} onClose={props.onBack}>
 			<div className="flex flex-col gap-4">
 				<InsetBox>
 					<div className="flex items-center justify-between gap-2">

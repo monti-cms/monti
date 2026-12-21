@@ -6,10 +6,8 @@ import {
 	EditorTopbar,
 	EmptyState,
 	MontiMotion,
-	StatusBar,
 	Toast,
 } from "@monti-cms/ui";
-import type { ReactNode } from "react";
 import type { Collection, Entry } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { ConflictState } from "../model/editor-session.ts";
@@ -66,18 +64,16 @@ export function PublishedEntryView({ titleKey, publishedEntry, isLoading, isErro
 /** 로딩 · 없는 글 · 조회 실패 화면. */
 export function EditorFallbackState({
 	kind,
-	aiLauncher,
 	onBack,
 	onRetry,
 }: {
 	kind: "loading" | "notFound" | "error";
-	aiLauncher?: ReactNode;
 	onBack: () => void;
 	onRetry: () => void;
 }) {
 	const m = useMessages();
 	return (
-		<EditorShell statusBar={aiLauncher ? <StatusBar assistant={aiLauncher} /> : undefined}>
+		<EditorShell flushBottom>
 			<EditorTopbar onBack={onBack} backLabel={m.editor.back} />
 			{kind === "loading" ? (
 				<output className="flex flex-1 items-center justify-center text-ink-soft text-type-body">

@@ -1,34 +1,12 @@
-import { Icon, ModeBar, SourceSplit, ToggleButton, Tooltip, TranslationSummary } from "@monti-cms/ui";
+import { Icon, ModeBar, SourceSplit, ToggleButton, Tooltip } from "@monti-cms/ui";
 import { Columns2, Link2, Rows2 } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { localeName } from "../../../shared/i18n/format.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { translationCounts } from "../model/translation-model.ts";
 import { SourcePane } from "./source-pane.tsx";
 import type { EditorTranslation } from "./use-editor-translation.ts";
 import { useRowAlign } from "./use-row-align.ts";
 import { useSplitRatio } from "./use-split-ratio.ts";
-
-/** 남은 일의 바로 가기가 설 때만 참이다. 서지 않을 때 빈 요소를 넘기지 않아야 상태 줄의 구분선이 함께 숨는다. */
-export function hasJumps({ status, readOnly }: EditorTranslation): boolean {
-	if (!status || readOnly) return false;
-	const { outdated, unseen } = translationCounts(status);
-	return outdated > 0 || unseen > 0;
-}
-
-/** 남은 일의 바로 가기. 발행본 보기와 원문 글에는 없다. */
-export function TranslationJumps({ translation: { status, readOnly, jump } }: { translation: EditorTranslation }) {
-	const m = useMessages();
-	if (!status || readOnly) return null;
-	return (
-		<TranslationSummary
-			{...translationCounts(status)}
-			onNextOutdated={jump.goOutdated}
-			onNextUnseen={jump.goUnseen}
-			labels={m.editor.translation.summary}
-		/>
-	);
-}
 
 /** 상단바의 원문 칸 토글(`Columns2`). 눌린 동안 원문 칸이 열려 있다. 눌러도 본문의 커서 블록 표시가 유지된다. */
 export function SourceToggle({
@@ -135,7 +113,7 @@ export function SourceFrame({
 
 /**
  * 편집 화면의 번역 틀: 원문 언어 글은 판을 나누지 않아 세로 공간을 다 쓰고, 번역 언어일 때만 원문 칸과 판 아래의 클릭 연결 안내 막대를 띄운다.
- * 원문 칸 토글 · 행 맞춤은 상단바(`글 설정` 앞)에, 언어 메뉴 · 바로 가기는 하단 상태 줄에 선다. 막대는 글쇠를 받지 않는다. `Esc`는 `useEditorTranslation`이 받는다.
+ * 원문 칸 토글 · 행 맞춤은 상단바(`글 설정` 앞)에, 언어 메뉴 · `확인할 일`은 하단 상태 줄에 선다. 막대는 글쇠를 받지 않는다. `Esc`는 `useEditorTranslation`이 받는다.
  */
 export function TranslationFrame({
 	translation,

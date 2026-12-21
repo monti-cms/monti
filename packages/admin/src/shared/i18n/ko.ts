@@ -121,7 +121,6 @@ export interface Messages {
 		viewSheet: string;
 		folderButton: string;
 		folderRoot: string;
-		localeLabel: string;
 		searchPlaceholder: string;
 		searchClose: string;
 		loadErrorTitle: string;
@@ -266,12 +265,8 @@ export interface Messages {
 			};
 			/** 상단바의 원문 칸 토글 이름(`원문 · 한국어`). */
 			sourceLabel: (locale: string) => string;
-			summary: {
-				outdated: string;
-				unseen: string;
-				nextOutdated: (count: number) => string;
-				nextUnseen: (count: number) => string;
-			};
+			/** `확인할 일` 창의 번역 항목: 갈래 이름과 본문 블록 줄의 이름. */
+			issues: { outdated: string; unseen: string; removed: string; body: string };
 			block: {
 				unseen: string;
 				seen: string;
@@ -597,6 +592,19 @@ export interface Messages {
 		blank: { title: string; description: string };
 	};
 	/** core의 실패 코드(`MontiError.code`)를 화면의 말로. 코드가 없는 실패(연결 끊김)는 `unknown`. */
+	/** 앱 공통 상태 줄과 그 단추가 여는 우하단 창. */
+	statusBar: {
+		issues: string;
+		close: string;
+		assistant: { title: string; emptyTitle: string; emptyDescription: string };
+		drag: {
+			instructions: string;
+			pickedUp: (name: string) => string;
+			movedOver: (active: string, over: string) => string;
+			dropped: (active: string, over: string) => string;
+			cancelled: (name: string) => string;
+		};
+	};
 	errors: Record<ErrorCode | "unknown", string>;
 }
 
@@ -712,7 +720,6 @@ export const ko: Messages = {
 		viewSheet: "시트 보기",
 		folderButton: "폴더",
 		folderRoot: "최상위",
-		localeLabel: "콘텐츠 언어",
 		searchPlaceholder: "검색",
 		searchClose: "검색 닫기",
 		loadErrorTitle: "목록을 불러오지 못했어요",
@@ -862,12 +869,7 @@ export const ko: Messages = {
 				align: "행 맞춤",
 			},
 			sourceLabel: (locale) => `원문 · ${locale}`,
-			summary: {
-				outdated: "바뀜",
-				unseen: "미확인",
-				nextOutdated: (count) => `다음 원문 바뀜으로 이동 (${count}곳)`,
-				nextUnseen: (count) => `다음 확인 안 한 곳으로 이동 (${count}곳)`,
-			},
+			issues: { outdated: "원문 바뀜", unseen: "미확인", removed: "원문 삭제", body: "본문" },
 			block: {
 				unseen: "미확인",
 				seen: "확인함",
@@ -1208,6 +1210,18 @@ export const ko: Messages = {
 		removed: (count) => `${count}개를 영구 삭제했어요`,
 		emptied: "휴지통을 비웠어요",
 		blank: { title: "휴지통이 비었어요", description: "지운 글과 파일이 여기에 모여요." },
+	},
+	statusBar: {
+		issues: "확인할 일",
+		close: "닫기",
+		assistant: { title: "새 대화", emptyTitle: "안녕하세요", emptyDescription: "무엇을 도와드릴까요?" },
+		drag: {
+			instructions: "Alt 키와 좌우 화살표 키로 상태 줄 단추 순서를 바꿀 수 있어요.",
+			pickedUp: (name) => `${name} 단추를 집었어요.`,
+			movedOver: (active, over) => `${active} 단추를 ${over} 자리 위에 놓았어요.`,
+			dropped: (active, over) => `${active} 단추를 ${over} 자리로 옮겼어요.`,
+			cancelled: (name) => `${name} 단추 옮기기를 취소했어요.`,
+		},
 	},
 	errors: {
 		BAD_REQUEST: "보낸 값이 맞지 않아요.",

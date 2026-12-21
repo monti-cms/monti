@@ -26,6 +26,11 @@ export interface FloatingPanelProps {
 	 * `inset`(기본)은 인셋 라운드 보조 섹션(글 설정 · 상세 패널), `floating`은 화면 구석에 그림자와 함께 뜨는 창(AI 채팅)이다.
 	 */
 	surface?: "inset" | "floating";
+	/**
+	 * 높이. `fill`(기본)은 감싼 칸의 높이를 다 채운다(글 설정 · 상세 패널 · Monti 창).
+	 * `auto`는 내용 높이로 서고 감싼 칸 높이를 넘으면 본문이 제 안에서 스크롤한다(상태 줄 단추의 팝업).
+	 */
+	height?: "fill" | "auto";
 	children: ReactNode;
 }
 
@@ -41,6 +46,7 @@ export function FloatingPanel({
 	width = "md",
 	scroll = "auto",
 	surface = "inset",
+	height = "fill",
 	children,
 }: FloatingPanelProps) {
 	const titleId = useId();
@@ -52,8 +58,9 @@ export function FloatingPanel({
 			data-slot="floating-panel"
 			data-surface={surface}
 			data-monti-surface={surface === "floating" ? "frame" : "block"}
+			data-height={height}
 			aria-labelledby={title === undefined ? undefined : titleId}
-			className={`flex h-full flex-none flex-col overflow-hidden font-sans text-ink ${frame} ${WIDTH[width]}`}
+			className={`flex flex-none flex-col overflow-hidden font-sans text-ink ${height === "fill" ? "h-full" : "max-h-full"} ${frame} ${WIDTH[width]}`}
 		>
 			{hasHeader ? (
 				<div

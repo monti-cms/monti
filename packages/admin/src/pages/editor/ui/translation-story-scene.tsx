@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { screen, userEvent, waitFor, within } from "storybook/test";
 import type { Block, Entry, Schema } from "../../../data/types.ts";
+import type { AdminPlugin } from "../../../entities/plugin/plugin.ts";
+import { PluginsProvider } from "../../../entities/plugin/ui/plugins-provider.tsx";
 import type { EntryCopy, TranslationSeen } from "../../../fixtures/builders.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import type { AdminClient } from "../../../shared/api/client.ts";
@@ -107,6 +109,8 @@ interface Setup extends Omit<MemoryClientOptions, "failOn"> {
 	locale?: string;
 	autosaveDelayMs?: number;
 	uploadTransport?: UploadTransport;
+	/** 사이트가 넘긴 플러그인들. */
+	plugins?: readonly AdminPlugin[];
 	/** 작업 하나를 바꿔 끼운다. 기록에는 바꿔 끼운 뒤의 부름이 남는다. */
 	override?: (client: AdminClient) => AdminClient;
 }
@@ -147,7 +151,7 @@ export function translationScene(...setups: Setup[]) {
 	const bag = { log: [] as Call[], opened: [] as unknown[], show: (_: number) => {}, base: null as AdminClient | null };
 
 	function Scene({ setup }: { setup: Setup }) {
-		const { seed, site = ["ko", "en"], side, id = POST_ID, override, delayMs, failOn, ...editor } = setup;
+		const { seed, site = ["ko", "en"], side, id = POST_ID, override, delayMs, failOn, plugins = [], ...editor } = setup;
 		const [client] = useState(() => {
 			bag.log = [];
 			bag.opened = [];
@@ -168,10 +172,10 @@ export function translationScene(...setups: Setup[]) {
 			onOpenEntry: (next: unknown) => bag.opened.push(next),
 			...editor,
 		};
-		return side ? (
-			<SideEditorHarness {...shared} collection="tags" />
-		) : (
-			<EditorHarness {...shared} collection="posts" />
+		return (
+			<PluginsProvider plugins={plugins}>
+				{side ? <SideEditorHarness {...shared} collection="tags" /> : <EditorHarness {...shared} collection="posts" />}
+			</PluginsProvider>
 		);
 	}
 

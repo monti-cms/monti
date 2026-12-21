@@ -6,7 +6,7 @@ import { EditorPage, EntrySideEditor } from "../pages/editor/index.ts";
 import { ListPage } from "../pages/list/index.ts";
 import { MediaPage } from "../pages/media/index.ts";
 import { useAdminClient } from "../shared/api/provider.tsx";
-import { AdminFrame, useFrameControls } from "./admin-frame.tsx";
+import { AdminFrame } from "./admin-frame.tsx";
 import { createAdminHashHistory } from "./admin-hash-history.ts";
 import { PagePlaceholder, StandalonePlaceholder } from "./page-placeholders.tsx";
 import { entrySearch, listSearch, mediaSearch, SETTINGS_TABS, TOOLS_TABS, tabOf } from "./search.ts";
@@ -55,7 +55,6 @@ function CollectionListRoute() {
 	const { collection } = collectionRoute.useParams();
 	const search = collectionRoute.useSearch();
 	const navigate = collectionRoute.useNavigate();
-	const frame = useFrameControls();
 	const client = useAdminClient();
 	const schema = useQuery(schemaQueries.get(client));
 	const collectionSchema = schema.data?.collections[collection];
@@ -75,7 +74,6 @@ function CollectionListRoute() {
 			q={search.q}
 			page={search.page}
 			locale={search.locale}
-			aiLauncher={frame.aiLauncher}
 			sidePanel={
 				isFieldOnly && search.entry ? (
 					<EntrySideEditor
@@ -141,7 +139,6 @@ function EntryEditorRoute() {
 	const { collection, id } = entry.useParams();
 	const search = entry.useSearch();
 	const navigate = entry.useNavigate();
-	const frame = useFrameControls();
 	const client = useAdminClient();
 	const schema = useQuery(schemaQueries.get(client));
 	const collectionSchema = schema.data?.collections[collection];
@@ -169,7 +166,6 @@ function EntryEditorRoute() {
 			locale={search.locale}
 			template={search.template}
 			folder={search.folder}
-			aiLauncher={frame.aiLauncher}
 			leaveGuard={navGuard.guard}
 			onBack={() => navigate({ to: "/c/$collection", params: { collection }, search: { locale: search.locale } })}
 			onOpenEntry={({ id: nextId, locale: nextLocale, replace }) =>
@@ -196,12 +192,10 @@ const entry = createRoute({
 function MediaLibraryRoute() {
 	const search = media.useSearch();
 	const navigate = media.useNavigate();
-	const frame = useFrameControls();
 	return (
 		<MediaPage
 			folder={search.folder}
 			file={search.file}
-			aiLauncher={frame.aiLauncher}
 			onSearchChange={(next, options) => navigate({ search: next, replace: options?.replace })}
 			onOpenEntry={({ collection, id, locale }) =>
 				navigate({ to: "/c/$collection/$id", params: { collection, id }, search: { locale } })

@@ -13,15 +13,7 @@ const meta: Meta = {
 export default meta;
 
 /** 사이드바 차례(.storybook의 storySort)와 같다. */
-const ORDER = [
-	"LocaleMenu",
-	"SourceSplit",
-	"SourceMargin",
-	"RemovedSourcePopover",
-	"TranslationSummary",
-	"SourceDiff",
-	"FieldSource",
-];
+const ORDER = ["LocaleMenu", "SourceSplit", "SourceMargin", "RemovedSourcePopover", "SourceDiff", "FieldSource"];
 
 function Sheet() {
 	return (

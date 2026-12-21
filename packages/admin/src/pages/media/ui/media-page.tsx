@@ -1,16 +1,16 @@
-import { Button, Icon, PageShell, StatusBar, Toast } from "@monti-cms/ui";
+import { Button, Icon, PageShell, Toast } from "@monti-cms/ui";
 import { RotateCcw } from "lucide-react";
-import { type ReactNode, useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { FOLDER_LIMIT } from "../../../entities/folder/model/shelf.ts";
 import { descendantFolderIds } from "../../../entities/folder/model/tree.ts";
 import { useFolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
 import { MediaLoadError } from "../../../entities/media/ui/media-load-error.tsx";
-import { MediaPager } from "../../../entities/media/ui/media-pager.tsx";
+import { StatusBarScope } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { SearchChangeOptions } from "../../../shared/lib/search-change.ts";
 import { useEscapeKey } from "../../../shared/lib/use-escape-key.ts";
 import { useScopedSelection } from "../../../shared/lib/use-scoped-selection.ts";
-import { MediaBulkBar } from "./media-bars.tsx";
+import { MediaBulkBar, MediaStatusBar } from "./media-bars.tsx";
 import { MediaDetailPanel, type OpenEntryTarget } from "./media-detail-panel.tsx";
 import { MediaGrid } from "./media-grid.tsx";
 import { MediaHeader } from "./media-header.tsx";
@@ -31,13 +31,20 @@ export type { MediaSearchState };
 export interface MediaPageProps {
 	folder?: string;
 	file?: string;
-	aiLauncher?: ReactNode;
 	onSearchChange: (next: MediaSearchState, options?: SearchChangeOptions) => void;
 	onOpenEntry?: (target: OpenEntryTarget) => void;
 }
 
-/** 미디어 라이브러리 화면(`#/media?folder&file`). */
-export function MediaPage({ folder, file, aiLauncher, onSearchChange, onOpenEntry }: MediaPageProps) {
+/** 미디어 라이브러리 화면(`#/media?folder&file`). 쪽 이동은 앱 공통 상태 줄에 선다(앱 틀 밖이면 화면 아래에 따로 선다). */
+export function MediaPage(props: MediaPageProps) {
+	return (
+		<StatusBarScope>
+			<MediaPageBody {...props} />
+		</StatusBarScope>
+	);
+}
+
+function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageProps) {
 	const m = useMessages();
 	// 콜백이 늘 최신 주소를 보도록 검색값 하나만 ref에 담는다.
 	const latestSearchRef = useRef<MediaSearchState>({ folder, file });
@@ -183,22 +190,7 @@ export function MediaPage({ folder, file, aiLauncher, onSearchChange, onOpenEntr
 							onUploadFiles={actions.handleUploadFiles}
 						/>
 					}
-					statusBar={
-						<StatusBar
-							start={
-								ready ? (
-									<MediaPager
-										page={data.paging.page}
-										totalPages={data.paging.totalPages}
-										pageSize={data.viewPrefs.pageSize}
-										onPageChange={data.setPage}
-										onPageSizeChange={data.selectPageSize}
-									/>
-								) : undefined
-							}
-							assistant={aiLauncher}
-						/>
-					}
+					flushBottom
 					floatingBar={
 						effectiveSelectedIds.size > 0 ? (
 							<MediaBulkBar
@@ -276,6 +268,20 @@ export function MediaPage({ folder, file, aiLauncher, onSearchChange, onOpenEntr
 						/>
 					)}
 				</PageShell>
+				<MediaStatusBar
+					sidePanelOpen={Boolean(sidePanel)}
+					pager={
+						ready
+							? {
+									page: data.paging.page,
+									totalPages: data.paging.totalPages,
+									pageSize: data.viewPrefs.pageSize,
+									onPageChange: data.setPage,
+									onPageSizeChange: data.selectPageSize,
+								}
+							: undefined
+					}
+				/>
 			</MediaDropZone>
 
 			<MediaDialogs

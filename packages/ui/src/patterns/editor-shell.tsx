@@ -27,14 +27,22 @@ export interface EditorShellProps {
 	sidePanelOverlay?: keyof typeof SIDE_PANEL;
 	/** 판 아래 틀 위의 상태 줄(`StatusBar`). 없으면 판이 아래 8px 여백까지 내려온다. */
 	statusBar?: ReactNode;
+	/** 판 아래 여백을 두지 않는다. 상태 줄을 이 틀 밖(바로 아래)에 따로 세울 때 쓴다. */
+	flushBottom?: boolean;
 }
 
 /** 편집기 · 편집기의 로딩 · 빈 상태 · 미번역 글이 함께 쓰는 화면 뼈대. */
-export function EditorShell({ children, sidePanel, sidePanelOverlay = "screen", statusBar }: EditorShellProps) {
+export function EditorShell({
+	children,
+	sidePanel,
+	sidePanelOverlay = "screen",
+	statusBar,
+	flushBottom = false,
+}: EditorShellProps) {
 	return (
 		<div
 			data-slot="editor-shell"
-			className={cn("flex h-full min-h-0 flex-1 flex-col px-2 pt-2", statusBar ? "pb-0" : "pb-2")}
+			className={cn("flex h-full min-h-0 flex-1 flex-col px-2 pt-2", statusBar || flushBottom ? "pb-0" : "pb-2")}
 		>
 			<div className="@container relative flex min-h-0 min-w-0 flex-1 gap-2">
 				<div

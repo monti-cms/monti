@@ -49,7 +49,6 @@ export const SHEET_MODES: Record<string, SheetMode> = {
 	"editor-topbar": STACK,
 	"source-split": STACK,
 	"source-margin": { kind: "both", stack: true, height: "h-80", open: ["OutdatedOpen"] },
-	"translation-summary": SURFACES,
 	"source-diff": SURFACES,
 	"field-source": SURFACES,
 	"removed-source-popover": { kind: "overlay", height: "h-80" },

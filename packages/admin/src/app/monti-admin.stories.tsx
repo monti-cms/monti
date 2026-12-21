@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fireEvent, screen, waitFor, within } from "storybook/test";
+import { deployPlugin } from "../fixtures/plugins.tsx";
 import { AdminAt, resetStorySearch } from "./admin-story-host.tsx";
 
 const meta = {
@@ -97,8 +98,7 @@ export const ExtremeTranslation: Story = {
 		const source = await canvas.findByRole("complementary", { name: "원문" });
 		await waitFor(() => expect(within(source).getAllByRole("button", { name: "바뀜" }).length).toBeGreaterThan(0));
 		expect(canvas.getByRole("button", { name: "원문 삭제" })).toBeVisible();
-		expect(canvas.getByRole("button", { name: /^다음 원문 바뀜으로 이동/ })).toBeVisible();
-		expect(canvas.getByRole("button", { name: /^다음 확인 안 한 곳으로 이동/ })).toBeVisible();
+		expect(canvas.getByRole("button", { name: /^확인할 일/ })).toBeVisible();
 		await userEvent.click(canvas.getByRole("button", { name: "글 설정" }));
 		const panel = await canvas.findByRole("region", { name: "글 설정" });
 		await waitFor(() =>
@@ -238,7 +238,7 @@ export const RegressionUnpublishUsesLocaleAtOpen: Story = {
 	play: async ({ canvas, userEvent }) => {
 		await canvas.findByRole("link", { name: "초안과 발행본" }, { timeout: 5000 });
 		window.location.hash = "#/c/posts?locale=en";
-		await waitFor(() => expect(canvas.getByRole("button", { name: "콘텐츠 언어" })).toHaveTextContent("English"));
+		await waitFor(() => expect(canvas.getByRole("button", { name: /^언어: / })).toHaveTextContent("English"));
 		const row = () => canvas.getByRole("link", { name: "초안과 발행본" }).closest("tr") as HTMLElement;
 		await waitFor(() => expect(within(row()).getByText("발행됨")).toBeVisible());
 		await userEvent.click(within(row()).getByRole("button", { name: /더보기/ }));
@@ -249,13 +249,13 @@ export const RegressionUnpublishUsesLocaleAtOpen: Story = {
 		await waitFor(() => expect(window.location.hash).toBe("#/c/posts"));
 		// 창이 떠 있으면 뒤쪽 화면은 보조 기술에서 가려지므로 숨은 것까지 찾는다.
 		await waitFor(() =>
-			expect(canvas.getByRole("button", { name: "콘텐츠 언어", hidden: true })).toHaveTextContent("한국어"),
+			expect(canvas.getByRole("button", { name: /^언어: /, hidden: true })).toHaveTextContent("한국어"),
 		);
 		await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "발행 취소" }));
 		await waitFor(() => expect(screen.queryByText("발행을 취소할까요?")).toBeNull());
 
 		window.history.forward();
-		await waitFor(() => expect(canvas.getByRole("button", { name: "콘텐츠 언어" })).toHaveTextContent("English"));
+		await waitFor(() => expect(canvas.getByRole("button", { name: /^언어: / })).toHaveTextContent("English"));
 		await waitFor(() => expect(within(row()).queryByText("발행됨")).toBeNull());
 	},
 };
@@ -282,5 +282,24 @@ export const RegressionNewFolderUsesFolderAtOpen: Story = {
 		window.history.forward();
 		await waitFor(() => expect(window.location.hash).toContain("folder="));
 		await waitFor(() => expect(canvas.queryByRole("link", { name: "창을 연 폴더" })).not.toBeNull());
+	},
+};
+
+export const PluginPopupAcrossScreens: Story = {
+	name: "회귀: 목록에서 연 플러그인 팝업은 글을 열어 화면이 바뀌어도 닫히지 않고 입력한 메모를 지닌다",
+	args: { hash: "#/c/posts", plugins: [deployPlugin] },
+	play: async ({ canvas, userEvent }) => {
+		const bar = () => canvas.getByRole("button", { name: /^배포/ }).closest('[data-slot="status-bar"]') as HTMLElement;
+		await waitFor(() => expect(canvas.getByRole("link", { name: "초안과 발행본" })).toBeVisible());
+		await userEvent.click(within(bar()).getByRole("button", { name: /^배포/ }));
+		const popup = await screen.findByRole("region", { name: "배포" });
+		await userEvent.type(within(popup).getByRole("textbox", { name: "메모" }), "오늘 배포");
+		await userEvent.click(canvas.getByRole("link", { name: "초안과 발행본" }));
+		await canvas.findByRole("textbox", { name: "본문" }, { timeout: 5000 });
+		await waitFor(() => expect(within(popup).getByText("화면: editor")).toBeVisible());
+		expect([
+			screen.getByRole("region", { name: "배포" }),
+			within(popup).getByRole<HTMLInputElement>("textbox", { name: "메모" }).value,
+		]).toEqual([popup, "오늘 배포"]);
 	},
 };

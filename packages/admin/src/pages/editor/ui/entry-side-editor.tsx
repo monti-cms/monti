@@ -9,12 +9,11 @@ import { EditorDialogs, EditorToastView } from "./editor-states.tsx";
 import { PublishSplitControl } from "./editor-topbar-controls.tsx";
 import { fieldSourceNote } from "./field-source-note.tsx";
 import type { LeaveGuard } from "./leave-guard.ts";
-import { EditorLocaleMenu } from "./locale-switcher.tsx";
+import { SideLocaleMenuItems } from "./locale-switcher.tsx";
 import { type EditorToast, useEditorToast } from "./notice-text.ts";
 import { EntryMetadataForm } from "./settings-panel.tsx";
 import { SourceLoadError } from "./source-content.tsx";
 import { TranslationDialogs } from "./translation-dialogs.tsx";
-import { TranslationJumps } from "./translation-frame.tsx";
 import { UntranslatedSidePanel } from "./untranslated-entry.tsx";
 import { useEditorController } from "./use-editor-controller.ts";
 import { useSessionKey } from "./use-editor-session.ts";
@@ -146,7 +145,6 @@ function SideEditor({
 				onClose={ctrl.requestBack}
 				headerActions={
 					<div className="flex items-center gap-1.5">
-						{translation.entry ? <EditorLocaleMenu translation={translation} /> : null}
 						{isPublishedView ? (
 							<span className="pe-1 text-ink-soft text-type-caption tabular-nums">
 								{publishedAt ? m.editor.publishedAtMeta(m.format.date(publishedAt)) : m.editor.version.published}
@@ -189,6 +187,7 @@ function SideEditor({
 								<PublishSplitControl
 									isPersisted={isPersisted}
 									onViewPublished={() => setVersion("published")}
+									localeItems={translation.entry ? <SideLocaleMenuItems translation={translation} /> : undefined}
 									{...ctrl.publishProps}
 								/>
 							</div>
@@ -207,7 +206,6 @@ function SideEditor({
 					<output className="block py-8 text-center text-ink-soft text-type-body">{m.list.loading}</output>
 				) : (
 					<div className="flex flex-col gap-4">
-						{translation.isTranslation && !isPublishedView ? <TranslationJumps translation={translation} /> : null}
 						{translation.failed && !isPublishedView ? <SourceLoadError onRetry={translation.retry} /> : null}
 						<EntryMetadataForm
 							collection={data.collection}

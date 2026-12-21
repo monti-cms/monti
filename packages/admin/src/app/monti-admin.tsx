@@ -3,6 +3,8 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AiDockProvider } from "../entities/ai/api/ai-dock.tsx";
+import type { AdminPlugin } from "../entities/plugin/plugin.ts";
+import { PluginsProvider } from "../entities/plugin/ui/plugins-provider.tsx";
 import { conversationOf } from "../fixtures/conversation.ts";
 import { scenarioOf } from "../fixtures/scenarios.ts";
 import { createMemoryClient, memoryTransport } from "../shared/api/memory-client.ts";
@@ -42,12 +44,19 @@ function useScreenMode(mode: "system" | "light" | "dark") {
 	}, [mode]);
 }
 
+export interface MontiAdminProps {
+	/** 상태 줄 단추 · 팝업과 글쓰기 진단을 더하는 화면 확장 플러그인. */
+	plugins?: readonly AdminPlugin[];
+}
+
+const NO_PLUGINS: readonly AdminPlugin[] = [];
+
 /**
  * 관리자 앱 한 벌(데모): 해시 라우터, 말, 개인 설정, 데이터 클라이언트와 쿼리 캐시, 그리고 라우터 바깥의 Monti AI 상태(화면을
  * 오가도 대화가 남는다). 데이터는 주소의 `?scenario=default|extreme|empty`로 고른 메모리 픽스처이고, `?delay=<ms>`로 응답을 늦출 수
  * 있다. 사이트(예: `@monti-cms/next`)는 이것 하나를 페이지에 놓는다.
  */
-export function MontiAdmin() {
+export function MontiAdmin({ plugins = NO_PLUGINS }: MontiAdminProps) {
 	const [router] = useState(createAdminRouter);
 	const [demo] = useState(() => createDemo(window.location.search));
 	const [language] = usePref("language");
@@ -59,7 +68,9 @@ export function MontiAdmin() {
 				<I18nProvider language={language}>
 					<TooltipProvider>
 						<AiDockProvider script={demo.script}>
-							<RouterProvider router={router} />
+							<PluginsProvider plugins={plugins}>
+								<RouterProvider router={router} />
+							</PluginsProvider>
 						</AiDockProvider>
 					</TooltipProvider>
 				</I18nProvider>

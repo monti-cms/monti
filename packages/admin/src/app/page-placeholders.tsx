@@ -1,12 +1,12 @@
-import { EmptyState, MontiMotion, PageHeader, PageShell, StatusBar } from "@monti-cms/ui";
-import { useFrameControls } from "./admin-frame.tsx";
+import { EmptyState, MontiMotion, PageHeader, PageShell } from "@monti-cms/ui";
+import { useStatusBarContext } from "../entities/plugin/ui/status-bar-scope.tsx";
 
 // 아직 만들지 않은 화면의 자리 표시.
 
 export function PagePlaceholder({ title }: { title: string }) {
-	const frame = useFrameControls();
+	useStatusBarContext({ screen: "other" });
 	return (
-		<PageShell statusBar={<StatusBar assistant={frame.aiLauncher} />} header={<PageHeader title={title} />}>
+		<PageShell flushBottom header={<PageHeader title={title} />}>
 			<div className="flex flex-1 items-center justify-center py-20">
 				<EmptyState
 					illustration={<MontiMotion state="puddle" size="xl" />}

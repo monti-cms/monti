@@ -120,7 +120,6 @@ export const en: Messages = {
 		viewSheet: "Sheet view",
 		folderButton: "Folder",
 		folderRoot: "Top level",
-		localeLabel: "Content language",
 		searchPlaceholder: "Search",
 		searchClose: "Close search",
 		loadErrorTitle: "Failed to load entries",
@@ -270,12 +269,7 @@ export const en: Messages = {
 				align: "Align rows",
 			},
 			sourceLabel: (locale) => `Source · ${locale}`,
-			summary: {
-				outdated: "Changed",
-				unseen: "Unchecked",
-				nextOutdated: (count) => `Go to next source change (${count})`,
-				nextUnseen: (count) => `Go to next unchecked item (${count})`,
-			},
+			issues: { outdated: "Source changed", unseen: "Unchecked", removed: "Source removed", body: "Body" },
 			block: {
 				unseen: "Unchecked",
 				seen: "Checked",
@@ -617,6 +611,18 @@ export const en: Messages = {
 		removed: (count) => `Deleted ${count} ${count === 1 ? "item" : "items"} forever`,
 		emptied: "Emptied the trash",
 		blank: { title: "The trash is empty", description: "Deleted entries and files show up here." },
+	},
+	statusBar: {
+		issues: "To check",
+		close: "Close",
+		assistant: { title: "New chat", emptyTitle: "Hello", emptyDescription: "How can I help?" },
+		drag: {
+			instructions: "Use Alt and Left or Right Arrow to reorder status bar buttons.",
+			pickedUp: (name) => `Picked up ${name}.`,
+			movedOver: (active, over) => `Moved ${active} over ${over}.`,
+			dropped: (active, over) => `Moved ${active} to ${over}.`,
+			cancelled: (name) => `Cancelled moving ${name}.`,
+		},
 	},
 	errors: {
 		BAD_REQUEST: "The values sent do not fit.",

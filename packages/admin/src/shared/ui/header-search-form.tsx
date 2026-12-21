@@ -38,6 +38,7 @@ export function HeaderSearchForm({ value, placeholder, ariaLabel, clearLabel, on
 	return (
 		<form onSubmit={handleSubmit} onKeyDown={handleKeyDown} className="w-56 min-w-40 max-w-full shrink">
 			<SearchInput
+				name="q"
 				size="md"
 				maxLength={200}
 				value={draft}

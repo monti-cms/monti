@@ -259,9 +259,7 @@ export function AiDockProvider({
 	return <AiDockContext value={value}>{children}</AiDockContext>;
 }
 
-/** 앱의 Monti AI 상태. `AiDockProvider` 안에서만 쓴다. */
-export function useAiDock(): AiDockValue {
-	const value = useContext(AiDockContext);
-	if (value === null) throw new Error("AiDockProvider 안에서만 쓸 수 있다");
-	return value;
+/** 앱의 Monti AI 상태. `AiDockProvider` 밖(화면 하나만 띄운 스토리)이면 `null`이다. */
+export function useOptionalAiDock(): AiDockValue | null {
+	return useContext(AiDockContext);
 }

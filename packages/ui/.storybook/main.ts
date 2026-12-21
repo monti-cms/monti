@@ -26,7 +26,7 @@ const config: StorybookConfig = {
 				"Editor",
 				["BlockHandle", "SlashCommand", "FormattingBar", "MediaBlocks", "TableTools", "FootnoteList", "EditorTopbar"],
 				"Translation",
-				["LocaleMenu", "SourceSplit", "SourceMargin", "TranslationSummary", "SourceDiff", "FieldSource"],
+				["LocaleMenu", "SourceSplit", "SourceMargin", "SourceDiff", "FieldSource"],
 				"AI",
 				[
 					"AiMark",

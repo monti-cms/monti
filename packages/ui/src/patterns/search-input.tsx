@@ -14,6 +14,7 @@ export interface SearchInputProps {
 	/** 모서리 모양(`data-shape`로만 남고 그리는 모양은 바꾸지 않는다. 모두 control 모서리다). */
 	shape?: "rounded" | "pill";
 	"aria-label"?: string;
+	name?: string;
 	clearLabel?: string;
 	maxLength?: number;
 	autoFocus?: boolean;
@@ -28,6 +29,7 @@ export function SearchInput({
 	size = "md",
 	shape = "rounded",
 	clearLabel = "지우기",
+	name = "search",
 	maxLength,
 	autoFocus,
 	onBlur,
@@ -49,6 +51,7 @@ export function SearchInput({
 			<InputPrimitive
 				data-slot="input-group-control"
 				type="search"
+				name={name}
 				value={value}
 				placeholder={placeholder}
 				maxLength={maxLength}

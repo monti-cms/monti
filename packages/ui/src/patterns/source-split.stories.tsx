@@ -10,8 +10,7 @@ import { EditorTopbar } from "./editor-topbar.tsx";
 import { LocaleMenu, type LocaleMenuItem } from "./locale-menu.tsx";
 import { ModeBar } from "./mode-bar.tsx";
 import { SourceSplit } from "./source-split.tsx";
-import { StatusBar } from "./status-bar.tsx";
-import { TranslationSummary } from "./translation-summary.tsx";
+import { StatusBar, StatusBarButton } from "./status-bar.tsx";
 
 const LOCALES: LocaleMenuItem[] = [
 	{ code: "ko", name: "한국어", status: "published" },
@@ -102,7 +101,15 @@ function Demo({
 			</div>
 			<StatusBar
 				start={<LocaleMenu locales={LOCALES} value={locale} sourceLocale="ko" onValueChange={fn()} onAdd={fn()} />}
-				plugins={outdated > 0 || unseen > 0 ? <TranslationSummary outdated={outdated} unseen={unseen} /> : undefined}
+				plugins={
+					outdated + unseen > 0 ? (
+						<StatusBarButton
+							label="확인할 일"
+							badgeCount={outdated + unseen}
+							badgeTone={outdated > 0 ? "warning" : "neutral"}
+						/>
+					) : undefined
+				}
 			/>
 		</div>
 	);

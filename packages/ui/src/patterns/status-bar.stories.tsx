@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Rocket } from "lucide-react";
 import { expect, fn } from "storybook/test";
-import { Pager, StatusBar } from "./status-bar.tsx";
+import { MontiLauncher } from "./monti-launcher.tsx";
+import { Pager, StatusBar, StatusBarButton } from "./status-bar.tsx";
 
 const pagerArgs = {
 	page: 1,
@@ -39,5 +41,33 @@ export const SmallPager: Story = {
 	play: async ({ canvas }) => {
 		await expect(canvas.getByRole("button", { name: "다음 쪽" }).offsetHeight).toBe(28);
 		await expect(canvas.getByRole("button", { name: "한 쪽에 보일 수 25개씩" }).offsetHeight).toBe(28);
+	},
+};
+
+export const WithButtons: Story = {
+	name: "오른쪽 단추 · 개수 배지와 눌린 상태",
+	args: {
+		plugins: (
+			<>
+				<StatusBarButton icon={Rocket} label="배포" badgeCount={2} active />
+				<StatusBarButton label="확인할 일" badgeCount={120} badgeTone="warning" />
+			</>
+		),
+		assistant: <MontiLauncher onClick={fn()} />,
+	},
+	play: async ({ canvas }) => {
+		const deploy = canvas.getByRole("button", { name: "배포 2" });
+		await expect(deploy.offsetHeight).toBe(32);
+		await expect(deploy).toHaveAttribute("aria-pressed", "true");
+		await expect(canvas.getByRole("button", { name: "확인할 일 99+" })).toHaveAttribute("aria-pressed", "false");
+	},
+};
+
+export const DraggingButton: Story = {
+	name: "끌어 옮기는 중인 단추",
+	args: { plugins: <StatusBarButton label="SEO" dragging /> },
+	play: async ({ canvas }) => {
+		const button = canvas.getByRole("button", { name: "SEO" });
+		await expect(getComputedStyle(button).opacity).toBe("0.4");
 	},
 };

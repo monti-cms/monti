@@ -29,6 +29,8 @@ export interface PublishSplitControlProps {
 	onRequestRevert: () => void;
 	onDuplicate: () => void;
 	onRequestTrash: () => void;
+	/** 보조 메뉴의 `복제` 앞, 구분선 사이에 서는 묶음(상세 패널의 이 항목 언어 관리). */
+	localeItems?: ReactNode;
 }
 
 /** 발행 · 변경 발행 분할 버튼과 보조 메뉴(`현재 시각으로 다시 발행` · `발행본 보기` · `발행본으로 되돌리기` · `발행 취소` · `복제` · `휴지통으로`). */
@@ -44,6 +46,7 @@ export function PublishSplitControl({
 	onRequestRevert,
 	onDuplicate,
 	onRequestTrash,
+	localeItems,
 }: PublishSplitControlProps) {
 	const m = useMessages();
 	return (
@@ -61,6 +64,7 @@ export function PublishSplitControl({
 					{status === "changed" ? <MenuItem onClick={onRequestRevert}>{m.editor.revertPublished}</MenuItem> : null}
 					{hasPublished ? <MenuItem onClick={onUnpublish}>{m.editor.more.unpublish}</MenuItem> : null}
 					{hasPublished ? <MenuSeparator /> : null}
+					{localeItems}
 					<MenuItem onClick={onDuplicate}>{m.editor.more.duplicate}</MenuItem>
 					{isPersisted ? (
 						<MenuItem danger onClick={onRequestTrash}>

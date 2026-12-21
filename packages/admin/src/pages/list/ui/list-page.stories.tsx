@@ -3,8 +3,11 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { expect, fireEvent, fn, mocked, spyOn, userEvent, waitFor, within } from "storybook/test";
 import type { Entry, Folder, PublicationState, Schema, Template } from "../../../data/types.ts";
+import type { AdminPlugin } from "../../../entities/plugin/plugin.ts";
+import { PluginsProvider } from "../../../entities/plugin/ui/plugins-provider.tsx";
 import { shortDoc } from "../../../fixtures/docs.ts";
 import { keyboardFocus, OUTLINED } from "../../../fixtures/keyboard-focus.ts";
+import { deployPlugin } from "../../../fixtures/plugins.tsx";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import {
 	createMemoryClient,
@@ -181,6 +184,7 @@ interface StoryHarnessProps {
 	allowSwitchCollection?: boolean;
 	onOpenEntry?: (req: OpenEntryRequest) => void;
 	onCreateEntry?: (req: CreateEntryRequest) => void;
+	plugins?: readonly AdminPlugin[];
 }
 
 function ListStoryHarness({
@@ -191,6 +195,7 @@ function ListStoryHarness({
 	allowSwitchCollection = false,
 	onOpenEntry,
 	onCreateEntry,
+	plugins = [],
 }: StoryHarnessProps) {
 	const [activeCollection, setActiveCollection] = useState(collection);
 	// 주소 역할: 컬렉션을 바꾸면 검색값을 비운다.
@@ -231,16 +236,18 @@ function ListStoryHarness({
 							</div>
 						) : null}
 						<div className="min-h-0 flex-1">
-							<ListPage
-								collection={activeCollection}
-								folder={search.folder}
-								q={search.q}
-								page={search.page}
-								locale={search.locale}
-								onSearchChange={setSearch}
-								onOpenEntry={onOpenEntry}
-								onCreateEntry={onCreateEntry}
-							/>
+							<PluginsProvider plugins={plugins}>
+								<ListPage
+									collection={activeCollection}
+									folder={search.folder}
+									q={search.q}
+									page={search.page}
+									locale={search.locale}
+									onSearchChange={setSearch}
+									onOpenEntry={onOpenEntry}
+									onCreateEntry={onCreateEntry}
+								/>
+							</PluginsProvider>
 						</div>
 					</div>
 				</AdminClientProvider>
@@ -259,7 +266,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const MultilingualDefault: Story = {
-	name: "ADM-LST-1 다국어 사이트 기본 목록에서 스키마 열과 폴더 행, 언어 선택기, 쪽당 글 수를 표시한다",
+	name: "ADM-LST-1 다국어 사이트 기본 목록에서 스키마 열과 폴더 행, 상태 줄의 언어 메뉴와 쪽당 글 수를 표시한다",
 	render: () => {
 		localStorage.clear();
 		const entries: Entry[] = [
@@ -286,39 +293,45 @@ export const MultilingualDefault: Story = {
 		expect(heading).toBeVisible();
 		// ADM-LST-1.1
 		await waitFor(() => expect(heading).toHaveTextContent("10편"));
-		// ADM-LST-1.1
-		expect(canvas.getByRole("button", { name: "콘텐츠 언어" })).toHaveTextContent("한국어");
+		const header = heading.closest('[data-slot="page-header"]') as HTMLElement;
+		// ADM-LST-1.2
+		expect(within(header).queryByRole("button", { name: /^언어: / })).toBeNull();
 
 		const guideRow = canvas.getByRole("link", { name: "안내" }).closest("tr");
 		const newsRow = canvas.getByRole("link", { name: "소식" }).closest("tr");
-		// ADM-LST-1.2
+		// ADM-LST-1.3
 		expect(guideRow).not.toBeNull();
-		// ADM-LST-1.2
+		// ADM-LST-1.3
 		expect(newsRow).not.toBeNull();
-		// ADM-LST-1.2
+		// ADM-LST-1.3
 		expect(within(guideRow as HTMLElement).queryByRole("checkbox")).toBeNull();
 
 		const headers = canvas.getAllByRole("columnheader").map((el) => el.textContent?.trim() ?? "");
-		// ADM-LST-1.3
+		// ADM-LST-1.4
 		expect(headers.filter(Boolean)).toEqual(["상태", "제목", "태그", "시리즈", "생성일"]);
-		// ADM-LST-1.3
+		// ADM-LST-1.4
 		expect(headers.some((h) => h.includes("언어"))).toBe(false);
-		// ADM-LST-1.3
+		// ADM-LST-1.4
 		expect(canvas.getByRole("link", { name: "제목 없음" })).toBeVisible();
 
-		// ADM-LST-1.4
-		expect(canvas.getByText("25개씩")).toBeVisible();
-		// ADM-LST-1.4
-		expect(canvas.getByText("1 / 1")).toBeVisible();
-		// ADM-LST-1.4
-		expect(canvas.getByRole("button", { name: "이전 쪽" })).toBeDisabled();
-		// ADM-LST-1.4
-		expect(canvas.getByRole("button", { name: "다음 쪽" })).toBeDisabled();
+		const start = canvas.getByRole("button", { name: /^언어: / }).closest('[data-slot="status-bar-start"]');
+		const localeMenu = within(start as HTMLElement).getByRole("button", { name: /^언어: / });
+		// ADM-LST-1.5
+		expect(localeMenu).toHaveTextContent("한국어");
+
+		const pager = within(start as HTMLElement).getByText("1 / 1");
+		// ADM-LST-1.6
+		expect([
+			within(start as HTMLElement).getByText("25개씩").isConnected,
+			canvas.getByRole("button", { name: "이전 쪽" }).matches(":disabled"),
+			canvas.getByRole("button", { name: "다음 쪽" }).matches(":disabled"),
+			Boolean(localeMenu.compareDocumentPosition(pager) & Node.DOCUMENT_POSITION_FOLLOWING),
+		]).toEqual([true, true, true, true]);
 	},
 };
 
 export const SingleLocaleTags: Story = {
-	name: "ADM-LST-2 단일 언어 사이트의 짧은 컬렉션에서는 스키마에 맞는 열을 세우고 언어 선택기와 미번역 필터를 숨긴다",
+	name: "ADM-LST-2 단일 언어 사이트의 짧은 컬렉션에서는 스키마에 맞는 열을 세우고 언어 메뉴와 미번역 필터를 숨긴다",
 	render: () => {
 		localStorage.clear();
 		const client = createStoryClient(() => ({
@@ -340,7 +353,7 @@ export const SingleLocaleTags: Story = {
 		expect(headers.filter(Boolean)).toEqual(["상태", "이름", "주소", "생성일"]);
 
 		// ADM-LST-2.2
-		expect(canvas.queryByRole("button", { name: "콘텐츠 언어" })).toBeNull();
+		expect(canvas.queryByRole("button", { name: /^언어: / })).toBeNull();
 		await userEvent.click(canvas.getByRole("button", { name: "상태" }));
 		await waitFor(() => {
 			// ADM-LST-2.2
@@ -353,7 +366,7 @@ export const SingleLocaleTags: Story = {
 };
 
 export const LocaleSwitchAndUntranslated: Story = {
-	name: "ADM-LST-3 언어를 바꾸면 해당 언어 기준 목록으로 전환하고 번역이 없는 글은 미번역으로 구분한다",
+	name: "ADM-LST-3 상태 줄의 언어 메뉴를 바꾸면 해당 언어 기준 목록으로 전환하고 번역이 없는 글은 미번역으로 구분한다",
 	render: () => {
 		localStorage.clear();
 		const client = createStoryClient(() => ({
@@ -369,8 +382,8 @@ export const LocaleSwitchAndUntranslated: Story = {
 	},
 	play: async ({ canvas }) => {
 		await canvas.findByRole("link", { name: "한국어 전용 글" });
-		await userEvent.click(canvas.getByRole("button", { name: "콘텐츠 언어" }));
-		await userEvent.click(await within(document.body).findByRole("menuitem", { name: /EN/ }));
+		await userEvent.click(canvas.getByRole("button", { name: /^언어: / }));
+		await userEvent.click(await within(document.body).findByRole("menuitemradio", { name: "English" }));
 
 		const untrRow = (await canvas.findByRole("link", { name: "한국어 전용 글" })).closest("tr") as HTMLElement;
 		await waitFor(() => {
@@ -753,8 +766,8 @@ export const RowOpenAndPublicationActions: Story = {
 	},
 	play: async ({ args, canvas }) => {
 		await canvas.findByRole("link", { name: "초안 글" });
-		await userEvent.click(canvas.getByRole("button", { name: "콘텐츠 언어" }));
-		await userEvent.click(await within(document.body).findByRole("menuitem", { name: /EN/ }));
+		await userEvent.click(canvas.getByRole("button", { name: /^언어: / }));
+		await userEvent.click(await within(document.body).findByRole("menuitemradio", { name: "English" }));
 		await waitFor(() => {
 			const untrRow = canvas.getByRole("link", { name: "미번역 글" }).closest("tr") as HTMLElement;
 			// ADM-LST-9.1
@@ -895,8 +908,8 @@ export const TrashUndoAndPublishedConfirm: Story = {
 	},
 	play: async ({ canvas }) => {
 		await canvas.findByRole("link", { name: "순수 초안" });
-		await userEvent.click(canvas.getByRole("button", { name: "콘텐츠 언어" }));
-		await userEvent.click(await within(document.body).findByRole("menuitem", { name: /EN/ }));
+		await userEvent.click(canvas.getByRole("button", { name: /^언어: / }));
+		await userEvent.click(await within(document.body).findByRole("menuitemradio", { name: "English" }));
 
 		const draftRow = (await canvas.findByRole("link", { name: "순수 초안" })).closest("tr") as HTMLElement;
 		await userEvent.click(within(draftRow).getByRole("button", { name: /더보기/ }));
@@ -1320,11 +1333,11 @@ export const ResetOnScopeChange: Story = {
 		expect(leftSelection()).toEqual([0, null]);
 
 		await select("글 27");
-		await userEvent.click(canvas.getByRole("button", { name: "콘텐츠 언어" }));
-		await userEvent.click(await within(document.body).findByRole("menuitem", { name: /EN/ }));
+		await userEvent.click(canvas.getByRole("button", { name: /^언어: / }));
+		await userEvent.click(await within(document.body).findByRole("menuitemradio", { name: "English" }));
 		// 쪽 번호는 새 목록이 다 온 뒤에 다시 나온다.
 		await waitFor(() => {
-			if (!canvas.getByRole("button", { name: "콘텐츠 언어" }).textContent?.includes("English"))
+			if (!canvas.getByRole("button", { name: /^언어: / }).textContent?.includes("English"))
 				throw new Error("아직 언어가 바뀌지 않았다");
 			canvas.getByRole("button", { name: "다음 쪽" });
 		});
@@ -2232,5 +2245,35 @@ export const RegressionCanvasMenuOnFullPage: Story = {
 		await waitFor(() => expect(canvas.queryByRole("table")).toBeNull());
 		await openAtEdges();
 		expect(opened).toEqual([true, true, true, true, true, true]);
+	},
+};
+
+export const PluginFollowsLocale: Story = {
+	name: "ADM-LST-31 목록 화면에서 언어를 바꾸면 열려 있는 상태 줄 플러그인 팝업의 맥락도 함께 바뀐다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			schema: makeBlogSchema(["ko", "en"]),
+			entries: [makeEntry("p-1", "첫 글", { locales: { ko: "published", en: "draft" }, hoursAgo: 1 })],
+		}));
+		return <ListStoryHarness client={client} plugins={[deployPlugin]} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "첫 글" });
+		const bar = canvas.getByRole("button", { name: /^언어: / }).closest('[data-slot="status-bar"]') as HTMLElement;
+		await userEvent.click(within(bar).getByRole("button", { name: /^배포/ }));
+		const popup = await within(document.body).findByRole("region", { name: "배포" });
+		await userEvent.click(canvas.getByRole("button", { name: /^언어: / }));
+		await userEvent.click(await within(document.body).findByRole("menuitemradio", { name: "English" }));
+		await waitFor(() => {
+			if (!canvas.getByRole("button", { name: /^언어: / }).textContent?.includes("English"))
+				throw new Error("아직 언어가 바뀌지 않았다");
+		});
+		// ADM-LST-31.1
+		expect(within(document.body).queryByRole("region", { name: "배포" })).toBe(popup);
+		// ADM-LST-31.2
+		expect(within(popup).getByText("컬렉션: posts")).toBeVisible();
+		// ADM-LST-31.3
+		await waitFor(() => expect(within(popup).getByText("언어: en")).toBeVisible());
 	},
 };

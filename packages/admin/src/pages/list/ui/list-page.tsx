@@ -1,8 +1,9 @@
-import { PageShell, StatusBar } from "@monti-cms/ui";
+import { PageShell } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { FOLDER_LIMIT } from "../../../entities/folder/model/shelf.ts";
 import { useFolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
+import { StatusBarScope } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { SearchChangeOptions } from "../../../shared/lib/search-change.ts";
 import { useEscapeKey } from "../../../shared/lib/use-escape-key.ts";
@@ -16,7 +17,7 @@ import {
 	resolveRowStatus,
 	unpublishableIds,
 } from "../model/rows.ts";
-import { ListBulkBar, ListPager } from "./list-bars.tsx";
+import { ListBulkBar, ListStatusBar } from "./list-bars.tsx";
 import { buildActiveFilterChips } from "./list-column-controls.tsx";
 import { ListDndProvider } from "./list-dnd.tsx";
 import { ListHeader } from "./list-header.tsx";
@@ -49,15 +50,25 @@ export interface ListPageProps {
 	q?: string;
 	page?: number;
 	locale?: string;
-	aiLauncher?: ReactNode;
 	sidePanel?: ReactNode;
 	onSearchChange: (next: ListSearchPatch, options?: SearchChangeOptions) => void;
 	onOpenEntry?: (req: OpenEntryRequest) => void;
 	onCreateEntry?: (req: CreateEntryRequest) => void;
 }
 
-/** 컬렉션 목록 화면(`#/c/:collection`). 컬렉션이 바뀌면 통째로 다시 그려 필터·정렬·선택을 비운다(`ADM-LST-30`). 잠금과 알림은 바깥에 두어 남긴다. */
+/**
+ * 컬렉션 목록 화면(`#/c/:collection`). 컬렉션이 바뀌면 통째로 다시 그려 필터·정렬·선택을 비운다(`ADM-LST-30`). 잠금과 알림은 바깥에 두어 남긴다.
+ * 언어 메뉴 · 쪽 이동은 앱 공통 상태 줄에 선다(앱 틀 밖이면 화면 아래에 따로 선다).
+ */
 export function ListPage(props: ListPageProps) {
+	return (
+		<StatusBarScope>
+			<ListPageWrites {...props} />
+		</StatusBarScope>
+	);
+}
+
+function ListPageWrites(props: ListPageProps) {
 	const lock = useWriteLock();
 	const notice = useNotice<string[]>({ plainMs: 3500, undoMs: 6000 });
 	return <ListPageBody key={props.collection} {...props} writes={{ lock, notice }} />;
@@ -70,7 +81,6 @@ function ListPageBody({
 	q,
 	page,
 	locale,
-	aiLauncher,
 	sidePanel,
 	onSearchChange,
 	onOpenEntry,
@@ -165,34 +175,16 @@ function ListPageBody({
 					folders={data.allFolders}
 					currentFolderId={data.currentFolderId}
 					breadcrumbs={data.breadcrumbs}
-					locales={data.locales}
-					selectedLocale={data.locale}
 					view={state.view}
 					searchQuery={state.activeQ ?? ""}
 					count={data.entriesReady || data.isTransitioning ? data.total : undefined}
 					onSelectFolder={state.selectFolder}
-					onSelectLocale={state.selectLocale}
 					onSelectView={state.setView}
 					onCreateEntry={() => handleCreateEntry()}
 					onSearchSubmit={state.submitSearch}
 				/>
 			}
-			statusBar={
-				<StatusBar
-					start={
-						ready ? (
-							<ListPager
-								page={data.pagination.page}
-								totalPages={data.pagination.totalPages}
-								pageSize={state.pageSize}
-								onPageChange={state.setPage}
-								onPageSizeChange={state.setPageSize}
-							/>
-						) : undefined
-					}
-					assistant={aiLauncher}
-				/>
-			}
+			flushBottom
 			floatingBar={
 				effectiveSelectedIds.size > 0 ? (
 					<ListBulkBar
@@ -305,6 +297,24 @@ function ListPageBody({
 			)}
 
 			<ListPageDialogs actions={actions} folders={data.allFolders} />
+			<ListStatusBar
+				collection={collection}
+				locales={data.locales}
+				locale={data.locale}
+				onSelectLocale={state.selectLocale}
+				sidePanelOpen={Boolean(sidePanel)}
+				pager={
+					ready
+						? {
+								page: data.pagination.page,
+								totalPages: data.pagination.totalPages,
+								pageSize: state.pageSize,
+								onPageChange: state.setPage,
+								onPageSizeChange: state.setPageSize,
+							}
+						: undefined
+				}
+			/>
 		</PageShell>
 	);
 }

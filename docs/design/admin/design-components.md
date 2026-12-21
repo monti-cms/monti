@@ -323,7 +323,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 - 왼쪽 묶음(`start`)에는 다국어 콘텐츠 언어 메뉴(`locale`의 `LocaleMenu`)와 쪽 정보(`pager`의 `Pager`, 둘 다 있으면 사이에 1×16px `line` 세로 구분선)가 고정으로 서고, 오른쪽 묶음(`end`)에는 플러그인 단추들(`StatusBarButton`, 좌우로 끌어 놓아 순서를 바꿀 수 있으며 브라우저에 기억됨), `"확인할 일 N"` 단추(`StatusBarButton`), 그리고 앞 항목이 있을 때 1×16px `line` 세로 구분선 뒤 맨 오른쪽 끝 `assistant`(`MontiLauncher`)가 고정으로 선다. 글자는 흐린 `label` 단계이고 숫자는 `tabular-nums`다.
 - `StatusBarButton`은 `MontiLauncher`와 같은 32px(`h-8`) 투명 바탕 `state-layer` 단추다: 선택적 14px 아이콘, 줄바꿈 없는 이름, 선택적 개수/경고 배지가 나란히 서고 팝업이 열려 있는 동안(`active`) `selected` 바탕과 `aria-pressed="true"`를 단다.
-- 상태 줄 단추가 여는 팝업은 우하단 상태 줄 바로 위(`bottom-11`)에 `FloatingPanel surface="floating"` 틀 하나로 통일한다(한 번에 하나만 열리며, 내용이 짧으면 내용 높이에 맞춰 아담하게 서고 길면 최대 `min(640px, calc(100% - 5.5rem))` 안에서 스크롤한다).
+- 상태 줄 단추가 여는 팝업은 우하단 상태 줄 바로 위(`bottom-11`)에 `FloatingPanel surface="floating"` 틀 하나로 통일한다(한 번에 하나만 열리며, 오른쪽 보조 상세 패널이 열려 있으면 그 왼쪽 옆으로 비켜 서서 입력칸이나 푸터 단추를 가리지 않는다. 내용이 짧으면 내용 높이에 맞춰 아담하게 서고 길면 최대 `min(640px, calc(100% - 5.5rem))` 안에서 스크롤한다).
 - `Pager`는 `‹ 1 / 6 ›`(32px 투명 아이콘 버튼)과 쪽당 개수 메뉴(`25개씩 ∨`)다. 한 쪽뿐이거나 결과가 없어도 `‹ 1 / 1 ›`이 꺼진 채 선다.
 
 #### EditorTopbar

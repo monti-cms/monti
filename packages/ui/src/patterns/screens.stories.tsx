@@ -312,7 +312,9 @@ function PostRow({ row, picked, onPick }: { row: Row; picked: boolean; onPick: (
 
 /** 화면 바깥 틀: 왼쪽 작업 칸(목록 · 설정 · 편집)과, 열려 있으면 오른쪽 끝에 붙는 Monti AI 칸. */
 function Workspace({ ai, children }: { ai: { open: boolean; close: () => void }; children: ReactNode }) {
-	return <WorkspaceShell aiPanel={ai.open ? <DemoAiPanel onClose={ai.close} /> : undefined}>{children}</WorkspaceShell>;
+	return (
+		<WorkspaceShell floatingPanel={ai.open ? <DemoAiPanel onClose={ai.close} /> : undefined}>{children}</WorkspaceShell>
+	);
 }
 
 /** 오른쪽 아래에 뜨는 컴팩트 Monti AI 플로팅 채팅 창. */

@@ -93,6 +93,32 @@ export const Secondary: Story = {
 	},
 };
 
+export const SiteLocales: Story = {
+	name: "목록 상태 줄 · 사이트 언어(site)",
+	render: () => (
+		<LocaleMenu
+			scope="site"
+			locales={[
+				{ code: "ko", name: "한국어" },
+				{ code: "en", name: "English" },
+				{ code: "ja", name: "日本語" },
+			]}
+			value="ko"
+			onValueChange={onValue}
+		/>
+	),
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "언어: 한국어" }));
+		const rows = await screen.findAllByRole("menuitemradio");
+		// 사이트의 모든 언어가 상태 점 없이 서고 관리 항목은 없다.
+		await expect(rows.map((row) => row.textContent)).toEqual(["한국어", "English", "日本語"]);
+		await expect(screen.queryByRole("menuitem", { name: /언어 추가/ })).toBeNull();
+		await expect(rows[0]?.querySelector('[data-slot="locale-menu-status"]')).toBeNull();
+		await userEvent.click(rows[1] as HTMLElement);
+		await expect(onValue).toHaveBeenLastCalledWith("en");
+	},
+};
+
 export const ManyLocales: Story = {
 	name: "언어 7개 · 긴 이름 · 개수 0 · 1 · 99+",
 	render: () => <Demo locales={SEVEN} initial="pt-BR" />,

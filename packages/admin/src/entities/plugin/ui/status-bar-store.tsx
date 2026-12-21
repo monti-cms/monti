@@ -1,0 +1,135 @@
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { usePref } from "../../../shared/settings/prefs.ts";
+import { useOptionalAiDock } from "../../ai/api/ai-dock.tsx";
+import { type ResolvedStatusBarItem, resolveStatusBarItems } from "../model/status-bar.ts";
+import type { AdminPluginContext } from "../model/types.ts";
+import type { AdminStatusBarItem } from "../plugin.ts";
+import { usePlugins } from "./plugins-provider.tsx";
+
+// 앱 공통 상태 줄의 상태: 지금 화면이 알린 맥락 · 확인할 일 수, 그리고 우하단에 한 번에 하나만 여는 창(Monti · 확인할 일 ·
+// 플러그인 팝업). 화면이 바뀌어도 이 공급자는 그대로라 열린 팝업과 그 안의 입력이 남는다.
+
+/** 우하단에 연 창. 플러그인 팝업은 `plugin:<플러그인 이름>:<항목 id>`다. */
+export type StatusBarPopup = "monti" | "issues" | `plugin:${string}`;
+
+/** 편집 화면이 알린 확인할 일. */
+export interface StatusBarIssues {
+	count: number;
+	warning: boolean;
+}
+
+const OTHER: AdminPluginContext = { screen: "other" };
+
+interface StatusBarState {
+	context: AdminPluginContext;
+	items: readonly ResolvedStatusBarItem<AdminStatusBarItem>[];
+	issues: StatusBarIssues | null;
+	popup: StatusBarPopup | null;
+	sidePanelOpen: boolean;
+	startSlot: HTMLElement | null;
+	issuesSlot: HTMLElement | null;
+}
+
+interface StatusBarActions {
+	setContext: (context: AdminPluginContext) => void;
+	setIssues: (issues: StatusBarIssues | null) => void;
+	setSidePanelOpen: (open: boolean) => void;
+	/** 그 창을 열거나(다른 창은 닫힌다) 이미 열려 있으면 닫는다. */
+	toggle: (popup: StatusBarPopup) => void;
+	close: () => void;
+	setStartSlot: (element: HTMLElement | null) => void;
+	setIssuesSlot: (element: HTMLElement | null) => void;
+}
+
+const StateContext = createContext<StatusBarState | null>(null);
+const ActionsContext = createContext<StatusBarActions | null>(null);
+
+/** Monti 창이 열렸는지: 앱의 Monti 상태가 있으면 그것을, 없으면(화면 하나만 띄운 스토리) 이 공급자의 것을 쓴다. */
+function useMontiOpen() {
+	const ai = useOptionalAiDock();
+	const [local, setLocal] = useState(false);
+	const aiToggle = ai?.toggle;
+	const aiClose = ai?.close;
+	const toggle = useCallback(() => (aiToggle ? aiToggle() : setLocal((open) => !open)), [aiToggle]);
+	const close = useCallback(() => (aiClose ? aiClose() : setLocal(false)), [aiClose]);
+	return { open: ai ? ai.open : local, toggle, close };
+}
+
+/** 열린 창이 아직 설 수 있는지. 숨은 플러그인 항목이나 사라진 확인할 일의 창은 닫힌 것으로 본다. */
+function stillShown(
+	panel: StatusBarPopup | null,
+	items: readonly ResolvedStatusBarItem<AdminStatusBarItem>[],
+	issues: StatusBarIssues | null,
+) {
+	if (panel === "issues") return issues !== null;
+	return panel === null || items.some((item) => `plugin:${item.key}` === panel);
+}
+
+export function StatusBarProvider({ children }: { children: ReactNode }) {
+	const plugins = usePlugins();
+	const [prefs] = usePref("statusBarTools");
+	const [context, setContext] = useState(OTHER);
+	const [issues, setIssues] = useState<StatusBarIssues | null>(null);
+	const [panel, setPanel] = useState<StatusBarPopup | null>(null);
+	const [sidePanelOpen, setSidePanelOpen] = useState(false);
+	const [startSlot, setStartSlot] = useState<HTMLElement | null>(null);
+	const [issuesSlot, setIssuesSlot] = useState<HTMLElement | null>(null);
+	const monti = useMontiOpen();
+	const items = useMemo(() => resolveStatusBarItems(plugins, context, prefs.order), [plugins, context, prefs.order]);
+	const shown = stillShown(panel, items, issues);
+
+	// Monti 창이 열리면(⌘J 포함) 다른 창을 닫는다. 숨은 항목의 창도 닫아 다시 보여도 저절로 열리지 않게 한다.
+	useEffect(() => {
+		if (monti.open || !shown) setPanel(null);
+	}, [monti.open, shown]);
+
+	const { toggle: toggleMonti, close: closeMonti } = monti;
+	const actions = useMemo<StatusBarActions>(
+		() => ({
+			setContext,
+			setIssues,
+			setSidePanelOpen,
+			setStartSlot,
+			setIssuesSlot,
+			toggle: (popup) => {
+				if (popup === "monti") return toggleMonti();
+				closeMonti();
+				setPanel((open) => (open === popup ? null : popup));
+			},
+			close: () => {
+				closeMonti();
+				setPanel(null);
+			},
+		}),
+		[toggleMonti, closeMonti],
+	);
+	const popup = monti.open ? "monti" : shown ? panel : null;
+	const state = useMemo(
+		() => ({ context, items, issues, popup, sidePanelOpen, startSlot, issuesSlot }),
+		[context, items, issues, popup, sidePanelOpen, startSlot, issuesSlot],
+	);
+	return (
+		<ActionsContext value={actions}>
+			<StateContext value={state}>{children}</StateContext>
+		</ActionsContext>
+	);
+}
+
+/** 상태 줄의 상태. `StatusBarProvider` 안에서만 쓴다. */
+export function useStatusBarState(): StatusBarState {
+	const value = useContext(StateContext);
+	if (value === null) throw new Error("StatusBarProvider 안에서만 쓸 수 있다");
+	return value;
+}
+
+/** 상태 줄을 바꾸는 함수들(바뀌지 않는 참조). 공급자 밖이면 `null`이다. */
+export function useOptionalStatusBarActions(): StatusBarActions | null {
+	return useContext(ActionsContext);
+}
+
+/** 상태 줄을 바꾸는 함수들. `StatusBarProvider` 안에서만 쓴다. */
+export function useStatusBarActions(): StatusBarActions {
+	const value = useOptionalStatusBarActions();
+	if (value === null) throw new Error("StatusBarProvider 안에서만 쓸 수 있다");
+	return value;
+}

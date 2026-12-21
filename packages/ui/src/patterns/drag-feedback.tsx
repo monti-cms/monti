@@ -5,8 +5,8 @@ import { CountBadge, Icon } from "../foundation.ts";
 // 끌어 놓기의 눈에 보이는 답: 끌고 있는 항목을 따라다니는 칩(`DragPreview`)과, 파일을 끌어 올 때 영역을 덮는 놓기 안내(`FileDropOverlay`).
 
 export interface DragPreviewProps {
-	/** 끌고 있는 항목의 종류 아이콘(폴더 · 글). */
-	icon: LucideIcon;
+	/** 끌고 있는 항목의 종류 아이콘(폴더 · 글 · 플러그인). */
+	icon?: LucideIcon;
 	/** 끌고 있는 항목 이름. 길면 끝을 줄인다. */
 	label: string;
 	/** 함께 끌고 있는 항목 수. 2개 이상일 때만 주색 개수 알약이 선다. */
@@ -23,9 +23,11 @@ export function DragPreview({ icon, label, count = 1, slot = "drag-preview" }: D
 			data-monti-surface="popover"
 			className="pointer-events-none inline-flex max-w-64 items-center gap-2 rounded-control bg-popover px-3 py-2 font-medium text-ink text-type-menu shadow-float"
 		>
-			<span className="shrink-0 text-ink-soft">
-				<Icon icon={icon} size="sm" />
-			</span>
+			{icon ? (
+				<span className="shrink-0 text-ink-soft">
+					<Icon icon={icon} size="sm" />
+				</span>
+			) : null}
 			<span className="truncate">{label}</span>
 			{count > 1 ? <CountBadge tone="primary">{count}</CountBadge> : null}
 		</div>

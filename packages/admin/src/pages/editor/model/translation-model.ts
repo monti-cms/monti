@@ -10,10 +10,9 @@ import type {
 } from "../../../data/types.ts";
 import { localeName } from "../../../shared/i18n/format.ts";
 
-// 번역 화면의 순수 계산: 원문 블록 찾기, 남은 일 세기와 바로 가기, 언어 메뉴 항목, 원문 칸의 저장한 비율.
+// 번역 화면의 순수 계산: 원문 블록 찾기, 언어 메뉴 항목, 원문 칸의 저장한 비율, 확인한 항목 반영.
 
 type BlockStatus = TranslationStatus["blocks"][number];
-type FieldStatus = TranslationStatus["fields"][string];
 export type RemovedBlockStatus = TranslationStatus["removed_blocks"][number];
 
 /** 상태를 갖는 원문 블록 하나와 지금의 원문 내용. */
@@ -52,47 +51,6 @@ export function sourceUnits(source: Doc | undefined, statuses: readonly BlockSta
 		const block = blocks.get(status.id);
 		return block === undefined ? [] : [{ ...status, block }];
 	});
-}
-
-/** 번역하는 사람이 할 일로 남은 상태. */
-export type PendingStatus = "outdated" | "unseen";
-
-/** 바로 가기가 가는 곳. 제목도 필드지만 본문이 있는 글에서는 원문 칸 맨 위에 서고, `removed`는 오른쪽 번역 블록에 선다. */
-export interface JumpTarget {
-	kind: "title" | "block" | "removed" | "field";
-	key: string;
-}
-
-/** 바로 가기가 도는 차례로 놓은 상태들: 제목, 본문 블록, 원문 삭제된 번역 블록, 글 설정 필드. */
-function unitsInOrder({ fields, blocks, removed_blocks }: TranslationStatus, titleKey: string) {
-	const field = (kind: JumpTarget["kind"], [key, { status }]: [string, FieldStatus]) => ({ kind, key, status });
-	const entries = Object.entries(fields);
-	return [
-		...entries.filter(([key]) => key === titleKey).map((entry) => field("title", entry)),
-		...blocks.map(({ id, status }) => ({ kind: "block" as const, key: id, status })),
-		...removed_blocks.map(({ id }) => ({ kind: "removed" as const, key: id, status: "outdated" as const })),
-		...entries.filter(([key]) => key !== titleKey).map((entry) => field("field", entry)),
-	];
-}
-
-/** 제목 · 본문 블록 · 원문 삭제 블록 · 필드를 합친 바뀜과 미확인의 수. */
-export function translationCounts(status: TranslationStatus): Record<PendingStatus, number> {
-	const all = [...Object.values(status.fields), ...status.blocks];
-	const count = (wanted: PendingStatus) => all.filter((unit) => unit.status === wanted).length;
-	return { outdated: count("outdated") + status.removed_blocks.length, unseen: count("unseen") };
-}
-
-/** `after` 다음에 있는 `wanted` 상태의 항목. 끝에서는 처음으로 돌고, 하나도 없으면 `null`이다. `after`를 그사이 확인했어도 그 자리에서 잇는다. */
-export function nextJump(
-	status: TranslationStatus,
-	titleKey: string,
-	wanted: PendingStatus,
-	after: JumpTarget | null,
-): JumpTarget | null {
-	const units = unitsInOrder(status, titleKey);
-	const at = units.findIndex((unit) => unit.kind === after?.kind && unit.key === after.key);
-	const next = [...units.slice(at + 1), ...units.slice(0, at + 1)].find((unit) => unit.status === wanted);
-	return next ? { kind: next.kind, key: next.key } : null;
 }
 
 interface LocaleItem {

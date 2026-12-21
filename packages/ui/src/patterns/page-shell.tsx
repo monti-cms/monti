@@ -6,16 +6,21 @@ import { cn, focusRing } from "../lib/utils.ts";
 export interface WorkspaceShellProps {
 	/** 왼쪽 주 작업 영역(사이드바+본문 또는 편집기). */
 	children: ReactNode;
-	/** 오른쪽 끝에 붙는 Monti AI 대화 패널(열렸을 때). 화면을 옮겨도 같은 자리에 남는다. */
-	aiPanel?: ReactNode;
+	/**
+	 * 오른쪽 아래 상태 줄 바로 위에 뜨는 창 하나(Monti 창 · 상태 줄 단추의 팝업). 화면을 옮겨도 같은 자리에 남는다.
+	 * 칸은 `min(640px, 100% - 5.5rem)` 높이이고 창은 그 바닥에 붙는다: `FloatingPanel`의 `fill`은 칸을 다 채우고, `auto`는 내용 높이로 선다.
+	 */
+	floatingPanel?: ReactNode;
+	/** 오른쪽 보조 상세 패널(340px)이 열려 있으면 뜨는 창을 그 왼쪽 옆으로 비켜 세운다. */
+	offsetSidePanel?: boolean;
 }
 
 /**
  * 어드민 최상위 틀: 회색 틀(frame) 바탕 위에 [주 작업 영역]이 서고,
- * 열려 있을 때 오른쪽 아래에 Monti AI 플로팅 채팅 창이 뜬다.
+ * 열려 있을 때 오른쪽 아래에 떠 있는 창(Monti 창 · 상태 줄 팝업) 하나가 뜬다.
  * 안에서 쓰는 z-index를 스스로 가둔다(`isolate`). 그래야 `body`에 붙는 메뉴와 그 투명 막이 늘 화면 위에 선다.
  */
-export function WorkspaceShell({ children, aiPanel }: WorkspaceShellProps) {
+export function WorkspaceShell({ children, floatingPanel, offsetSidePanel = false }: WorkspaceShellProps) {
 	const [overlays, setOverlays] = useState<HTMLElement | null>(null);
 	return (
 		<div
@@ -30,14 +35,34 @@ export function WorkspaceShell({ children, aiPanel }: WorkspaceShellProps) {
 			</OverlayHostProvider>
 			{/* 편집기의 서식 막대 · 슬래시 메뉴 · 링크 카드가 서는 층. 화면 위, Monti 창 아래다. */}
 			<div ref={setOverlays} data-slot="workspace-overlays" className="pointer-events-none absolute inset-0 z-20" />
-			{aiPanel ? (
-				<div
-					data-slot="workspace-ai"
-					className="pointer-events-none absolute end-5 bottom-11 z-40 h-[min(640px,calc(100%-5.5rem))] max-w-[calc(100%-2.5rem)] *:pointer-events-auto"
-				>
-					{aiPanel}
-				</div>
-			) : null}
+			<FloatingDock offsetSidePanel={offsetSidePanel}>{floatingPanel}</FloatingDock>
+		</div>
+	);
+}
+
+export interface FloatingDockProps {
+	/** 오른쪽 아래에 뜨는 창 하나(`FloatingPanel` · `AiChatPanel`). 없으면 자리도 서지 않는다. */
+	children?: ReactNode;
+	/** 오른쪽 보조 상세 패널(340px)이 열려 있으면 그 왼쪽 옆(`360px`)으로 비켜 세운다. */
+	offsetSidePanel?: boolean;
+}
+
+/**
+ * 가장 가까운 `relative` 조상의 오른쪽 아래, 바닥의 40px 상태 줄 바로 위에 뜨는 창 자리. `WorkspaceShell`이 쓰고,
+ * 앱 틀 없이 화면 하나만 띄울 때도 같은 자리를 세운다. 칸은 `min(640px, 100% - 5.5rem)` 높이이고 창은 그 바닥에 붙는다.
+ */
+export function FloatingDock({ children, offsetSidePanel = false }: FloatingDockProps) {
+	if (!children) return null;
+	return (
+		<div
+			data-slot="workspace-floating"
+			data-offset-side-panel={offsetSidePanel || undefined}
+			className={cn(
+				"pointer-events-none absolute bottom-11 z-40 flex h-[min(640px,calc(100%-5.5rem))] max-w-[calc(100%-2.5rem)] flex-col justify-end *:pointer-events-auto",
+				offsetSidePanel ? "end-5 md:end-90" : "end-5",
+			)}
+		>
+			{children}
 		</div>
 	);
 }
@@ -61,6 +86,8 @@ export interface PageShellProps {
 	toast?: ReactNode;
 	/** 오른쪽 보조 상세 패널(FloatingPanel — 미디어 · 태그 상세 등). */
 	sidePanel?: ReactNode;
+	/** 판 아래 여백을 두지 않는다. 상태 줄을 이 틀 밖(바로 아래)에 따로 세울 때 쓴다. */
+	flushBottom?: boolean;
 }
 
 /**
@@ -78,6 +105,7 @@ export function PageShell({
 	floatingBar,
 	toast,
 	sidePanel,
+	flushBottom = false,
 }: PageShellProps) {
 	return (
 		<div data-slot="page-shell" data-width={width} className="isolate flex h-full min-h-0 flex-1">
@@ -85,7 +113,7 @@ export function PageShell({
 			<div
 				className={cn(
 					"flex min-h-0 min-w-0 flex-1 flex-col pe-2 pt-2",
-					statusBar ? "pb-0" : "pb-2",
+					statusBar || flushBottom ? "pb-0" : "pb-2",
 					sidebar ? "ps-0" : "ps-2",
 				)}
 			>

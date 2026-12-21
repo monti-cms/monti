@@ -53,6 +53,8 @@ const PREFS = {
 		schema: z.object({ formatBar: toolOrder, blockMenu: toolOrder }),
 		fallback: { formatBar: { order: [], hidden: [] }, blockMenu: { order: [], hidden: [] } },
 	},
+	/** 상태 줄 플러그인 단추의 차례(`<플러그인 이름>:<항목 id>`, 끌어 놓아 바꾼다). */
+	statusBarTools: { schema: toolOrder, fallback: { order: [], hidden: [] } },
 	/** 최근에 고른 AI 모델(최근 것이 앞, 5개까지). */
 	recentModels: { schema: z.array(z.string().min(1)).max(5), fallback: [] },
 	/** 오른쪽 아래 구석의 Monti 펫(누르면 Monti AI가 열린다). */
