@@ -184,10 +184,13 @@ export const OutdatedOpen: Story = {
 	play: async ({ canvasElement }) => {
 		const card = await screen.findByRole("dialog", { name: "원문이 바뀌었어요" });
 		await waitFor(() => expect(card).toBeVisible());
-		const prose = (canvasElement.querySelector("p") as HTMLElement).getBoundingClientRect();
-		const box = card.getBoundingClientRect();
-		await expect(Math.abs(box.left - prose.left)).toBeLessThan(1);
-		await expect(box.top).toBeGreaterThanOrEqual(prose.bottom);
+		// 카드는 95%에서 커지며 열린다. 다 열린 뒤에 잰다.
+		await waitFor(async () => {
+			const prose = (canvasElement.querySelector("p") as HTMLElement).getBoundingClientRect();
+			const box = card.getBoundingClientRect();
+			await expect(Math.abs(box.left - prose.left)).toBeLessThan(1);
+			await expect(box.top).toBeGreaterThanOrEqual(prose.bottom);
+		});
 	},
 };
 
