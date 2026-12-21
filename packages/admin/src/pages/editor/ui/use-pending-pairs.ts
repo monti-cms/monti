@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Doc, Entry, TranslationStatus } from "../../../data/types.ts";
 import { blocksById } from "../model/translation-model.ts";
-import { type BlockPlaceholder, hasBlockContent } from "../model/translation-skeleton.ts";
-import { removePendingTargets, usePendingLinks } from "./pending-links.ts";
+import { type BlockPlaceholder, hasBlockContent, type PendingLinks } from "../model/translation-skeleton.ts";
+import { removePendingTargets, restorePendingLinks, takePendingTarget, usePendingLinks } from "./pending-links.ts";
 import type { useTranslationStatus } from "./use-translation-status.ts";
 
 interface UsePendingPairsInput {
@@ -74,11 +74,29 @@ export function usePendingPairs({
 		confirmRef.current(filled);
 	}, [status, savedBody, links, unseen, id, locale]);
 
+	// 덮어쓴 것을 되돌린 쌍은, 되돌린 빈 블록이 저장되고 원문이 미확인으로 돌아온 것이 보인 뒤에 되살린다. 먼저 되살리면 위에서 버려진다.
+	const [undone, setUndone] = useState<PendingLinks>({});
+	useEffect(() => {
+		if (!savedBody) return;
+		const saved = blocksById(savedBody.blocks);
+		const back = Object.entries(undone).filter(([target, { sourceId }]) => {
+			const block = saved.get(target);
+			return unseen.has(sourceId) && block !== undefined && !hasBlockContent(block);
+		});
+		if (back.length === 0) return;
+		restorePendingLinks(id, locale, Object.fromEntries(back));
+		const done = new Set(back.map(([target]) => target));
+		setUndone((held) => Object.fromEntries(Object.entries(held).filter(([target]) => !done.has(target))));
+	}, [undone, savedBody, unseen, id, locale]);
+
 	return {
 		/** 원문 블록 `id` → 아직 잇지 않은 번역 블록 `id`. */
 		pendingPairs: pairs,
 		placeholders,
 		pendingTargetOf: (sourceId: string) => pairs.get(sourceId),
-		dropPending: (targetId: string) => removePendingTargets(id, locale, [targetId]),
+		/** 번역 블록의 쌍을 버리고, 되돌릴 때 되살릴 값을 돌려준다. */
+		takePending: (targetId: string) => takePendingTarget(id, locale, targetId),
+		/** 덮어쓰기를 되돌려 다시 빈 번역 블록의 쌍을 되살린다. */
+		restorePending: (targetId: string, link: BlockPlaceholder) => setUndone((held) => ({ ...held, [targetId]: link })),
 	};
 }

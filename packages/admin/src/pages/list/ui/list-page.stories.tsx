@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { expect, fireEvent, fn, mocked, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, mocked, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 import type { Entry, Folder, PublicationState, Schema, Template } from "../../../data/types.ts";
 import type { AdminPlugin } from "../../../entities/plugin/plugin.ts";
 import { PluginsProvider } from "../../../entities/plugin/ui/plugins-provider.tsx";
@@ -2275,5 +2275,84 @@ export const PluginFollowsLocale: Story = {
 		expect(within(popup).getByText("컬렉션: posts")).toBeVisible();
 		// ADM-LST-31.3
 		await waitFor(() => expect(within(popup).getByText("언어: en")).toBeVisible());
+	},
+};
+
+let tagsClient: MemoryClient | null = null;
+
+/** 본문이 없는 `tags` 목록: 공개된 `디자인` · `개발`과 초안 `메모`. */
+function renderTags() {
+	localStorage.clear();
+	tagsClient = createStoryClient(() => ({ schema: makeBlogSchema(["ko"]), entries: makeTagAndSeries() }));
+	spyOn(tagsClient.entries, "publish");
+	spyOn(tagsClient.entries, "unpublish");
+	return <ListStoryHarness client={tagsClient} collection="tags" />;
+}
+
+/** 태그 한 줄을 찾는다. */
+const findTagRow = async (name: string) => (await screen.findByRole("link", { name })).closest("tr") as HTMLElement;
+
+/** 태그 한 줄의 `더보기` 메뉴에서 `item`을 누른다. */
+async function pickInTagMenu(row: HTMLElement, item: string) {
+	await userEvent.click(within(row).getByRole("button", { name: /더보기/ }));
+	await userEvent.click(await screen.findByRole("menuitem", { name: item }));
+}
+
+export const TagStatusUsesPublicWords: Story = {
+	name: "ADM-LST-32 본문이 없는 컬렉션 목록은 상태 표시와 상태 필터에 공개됨을 쓴다",
+	render: renderTags,
+	play: async ({ canvas }) => {
+		const row = await findTagRow("디자인");
+		await userEvent.click(canvas.getByRole("button", { name: "상태" }));
+		// ADM-LST-32.1
+		expect(within(row).getByText("공개됨")).toBeVisible();
+		// ADM-LST-32.2
+		await waitFor(() => expect(screen.getByRole("checkbox", { name: "공개됨" })).toBeVisible());
+	},
+};
+
+export const TagPublishFromMenu: Story = {
+	name: "ADM-LST-33 본문이 없는 컬렉션 목록의 더보기 메뉴에서 공개를 누르면 항목을 공개한다",
+	render: renderTags,
+	play: async () => {
+		const row = await findTagRow("메모");
+		await pickInTagMenu(row, "공개");
+		// ADM-LST-33.1
+		await waitFor(() => expect(tagsClient?.entries.publish).toHaveBeenCalledWith({ id: "tag-note", locale: "ko" }));
+		// ADM-LST-33.2
+		await waitFor(() => expect(within(row).getByText("공개됨")).toBeVisible());
+	},
+};
+
+export const TagBulkBarUsesPublicWords: Story = {
+	name: "ADM-LST-34 본문이 없는 컬렉션 목록에서 항목을 고르면 일괄 작업 막대에 공개와 공개 취소를 보여 준다",
+	render: renderTags,
+	play: async ({ canvas }) => {
+		await findTagRow("디자인");
+		await userEvent.click(within(canvas.getAllByRole("row")[0] as HTMLElement).getByRole("checkbox"));
+		const bar = await canvas.findByRole("toolbar", { name: "일괄 작업" });
+		// ADM-LST-34.1
+		expect(within(bar).getByRole("button", { name: "공개" })).toBeVisible();
+		// ADM-LST-34.2
+		expect(within(bar).getByRole("button", { name: "공개 취소" })).toBeVisible();
+	},
+};
+
+export const TagUnpublishAsksFirst: Story = {
+	name: "ADM-LST-35 본문이 없는 컬렉션 목록에서 공개된 항목의 공개 취소는 확인 창을 거쳐 실행한다",
+	render: renderTags,
+	play: async () => {
+		const row = await findTagRow("디자인");
+		await pickInTagMenu(row, "공개 취소");
+		const dialog = await screen.findByRole("alertdialog");
+		// ADM-LST-35.1
+		await waitFor(() => expect(within(dialog).getByRole("heading", { name: "공개를 취소할까요?" })).toBeVisible());
+		// ADM-LST-35.2
+		expect(tagsClient?.entries.unpublish).not.toHaveBeenCalled();
+		await userEvent.click(within(dialog).getByRole("button", { name: "공개 취소" }));
+		// ADM-LST-35.3
+		await waitFor(() => expect(tagsClient?.entries.unpublish).toHaveBeenCalledWith({ id: "tag-design", locale: "ko" }));
+		// ADM-LST-35.4
+		await waitFor(() => expect(within(row).getByText("초안")).toBeVisible());
 	},
 };

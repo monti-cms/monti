@@ -7,6 +7,7 @@ import {
 	useStatusBarContext,
 	useStatusBarSidePanel,
 } from "../../../entities/plugin/ui/status-bar-scope.tsx";
+import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { localeName } from "../../../shared/i18n/format.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 
@@ -113,6 +114,7 @@ export function ListBulkBar({
 	onBulkTrash,
 }: ListBulkBarProps) {
 	const m = useMessages();
+	const copy = usePublishCopy();
 	return (
 		<BulkActionBar
 			count={count}
@@ -128,7 +130,7 @@ export function ListBulkBar({
 				disabled={pending || publishIds.length === 0}
 				onClick={() => onBulkPublish(publishIds)}
 			>
-				{m.list.bulk.publish}
+				{copy.publish}
 			</Button>
 			<Button
 				variant="quiet"
@@ -136,7 +138,7 @@ export function ListBulkBar({
 				disabled={pending || unpublishIds.length === 0}
 				onClick={() => onBulkUnpublish(unpublishIds)}
 			>
-				{m.list.bulk.unpublish}
+				{copy.unpublish}
 			</Button>
 			<Divider orientation="vertical" />
 			<Button variant="danger" size="md" disabled={pending} onClick={() => onBulkTrash(allIds, hasPublished)}>

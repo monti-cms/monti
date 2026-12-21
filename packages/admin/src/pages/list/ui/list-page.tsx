@@ -4,6 +4,7 @@ import type { Entry } from "../../../data/types.ts";
 import { FOLDER_LIMIT } from "../../../entities/folder/model/shelf.ts";
 import { useFolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
 import { StatusBarScope } from "../../../entities/plugin/ui/status-bar-scope.tsx";
+import { PublishCopyScope, usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { SearchChangeOptions } from "../../../shared/lib/search-change.ts";
 import { useEscapeKey } from "../../../shared/lib/use-escape-key.ts";
@@ -63,7 +64,9 @@ export interface ListPageProps {
 export function ListPage(props: ListPageProps) {
 	return (
 		<StatusBarScope>
-			<ListPageWrites {...props} />
+			<PublishCopyScope collection={props.collection}>
+				<ListPageWrites {...props} />
+			</PublishCopyScope>
 		</StatusBarScope>
 	);
 }
@@ -88,6 +91,7 @@ function ListPageBody({
 	writes,
 }: ListPageProps & { writes: Pick<UseListActionsInput, "lock" | "notice"> }) {
 	const m = useMessages();
+	const copy = usePublishCopy();
 	const state = useListState({ collection, folder, q, page, locale, onSearchChange });
 	const data = useListData({
 		collection,
@@ -139,7 +143,7 @@ function ListPageBody({
 		statusFilter: state.statusFilter,
 		fieldFilters: state.fieldFilters,
 		filterOptions: data.filterOptions,
-		statusLabels: m.list.statusLabels,
+		statusLabels: copy.statusLabels,
 		filterRemoveLabel: m.list.filterRemove,
 		onClearStatus: () => state.setStatusFilter([]),
 		onClearField: (key) => state.setFieldFilter(key, []),

@@ -12,6 +12,7 @@ import {
 import { Check, Eye, PanelRight, Redo2, Undo2 } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import type { PublicationState } from "../../../data/types.ts";
+import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { BodyHistory } from "./body-editor.tsx";
 import { TopbarTitle } from "./topbar-title.tsx";
@@ -49,32 +50,33 @@ export function PublishSplitControl({
 	localeItems,
 }: PublishSplitControlProps) {
 	const m = useMessages();
+	const copy = usePublishCopy();
 	return (
 		<SplitButton
 			size="md"
 			disabled={actionPending}
-			menuLabel={m.editor.publishMenu}
+			menuLabel={copy.menu}
 			onClick={onPublish}
 			menu={
 				<>
-					{hasPublished ? <MenuItem onClick={onRepublishNow}>{m.editor.republishNow}</MenuItem> : null}
+					{hasPublished ? <MenuItem onClick={onRepublishNow}>{copy.republishNow}</MenuItem> : null}
 					{status === "changed" && onViewPublished ? (
-						<MenuItem onClick={onViewPublished}>{m.editor.viewPublished}</MenuItem>
+						<MenuItem onClick={onViewPublished}>{copy.viewPublished}</MenuItem>
 					) : null}
-					{status === "changed" ? <MenuItem onClick={onRequestRevert}>{m.editor.revertPublished}</MenuItem> : null}
-					{hasPublished ? <MenuItem onClick={onUnpublish}>{m.editor.more.unpublish}</MenuItem> : null}
+					{status === "changed" ? <MenuItem onClick={onRequestRevert}>{copy.revert}</MenuItem> : null}
+					{hasPublished ? <MenuItem onClick={onUnpublish}>{copy.unpublish}</MenuItem> : null}
 					{hasPublished ? <MenuSeparator /> : null}
 					{localeItems}
-					<MenuItem onClick={onDuplicate}>{m.editor.more.duplicate}</MenuItem>
+					<MenuItem onClick={onDuplicate}>{copy.duplicate}</MenuItem>
 					{isPersisted ? (
 						<MenuItem danger onClick={onRequestTrash}>
-							{m.editor.more.toTrash}
+							{m.editor.toTrash}
 						</MenuItem>
 					) : null}
 				</>
 			}
 		>
-			{status === "changed" ? m.editor.publishChanged : m.editor.publish}
+			{status === "changed" ? copy.publishChanged : copy.publishNow}
 		</SplitButton>
 	);
 }
@@ -169,6 +171,7 @@ export function EditorHeaderBar({
 	onRequestTrash,
 }: EditorHeaderBarProps) {
 	const m = useMessages();
+	const copy = usePublishCopy();
 	const isPublishedView = version === "published";
 	const settingsButton = (
 		<ToggleButton
@@ -191,7 +194,7 @@ export function EditorHeaderBar({
 				title={<span className="truncate">{title || m.list.untitled}</span>}
 				meta={
 					<span className="text-ink-soft text-type-label tabular-nums">
-						{publishedAt ? m.editor.publishedAtMeta(m.format.date(publishedAt)) : m.editor.version.published}
+						{publishedAt ? copy.publishedAt(m.format.date(publishedAt)) : copy.publishedVersion}
 					</span>
 				}
 				actions={
@@ -268,7 +271,7 @@ export function EditorHeaderBar({
 			onBack={onBack}
 			backLabel={m.editor.back}
 			title={<TopbarTitle title={title} />}
-			meta={<StatusDot status={status} label={m.list.statusLabels[status]} />}
+			meta={<StatusDot status={status} label={copy.statusLabels[status]} />}
 			actions={actionsNode}
 		/>
 	);

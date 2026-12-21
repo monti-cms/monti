@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Block, Doc, Field, TranslationStatus } from "../../../data/types.ts";
-import { type SourceValueWords, sourceValueText } from "./source-value.ts";
+import { type SourceValueWords, sourcePlaceholders, sourceValueText } from "./source-value.ts";
 import { blockIdSet, localeItems, parseSplitRatio, sourceUnits, withConfirmed } from "./translation-model.ts";
 
 const line = (id: string, text: string): Block => ({ id, type: "paragraph", content: [{ type: "text", text }] });
@@ -190,6 +190,18 @@ describe("원문 필드 값의 글", () => {
 	});
 	it("조건부 값에 안쪽 칸이 빠져 있으면 고른 선택지만 쓴다", () => {
 		expect(read(conditional, { option: "link" })).toBe("link");
+	});
+	it("원문 플레이스홀더는 비어 있지 않은 text 필드만 골라낸다", () => {
+		const schema: Record<string, Field> = {
+			name: { type: "text" },
+			empty: { type: "text" },
+			numType: { type: "number" },
+			nonStr: { type: "text" },
+		};
+		expect(sourcePlaceholders(schema, { name: "디자인", empty: "", numType: "12", nonStr: 42 })).toEqual({
+			name: "디자인",
+		});
+		expect(sourcePlaceholders(schema, undefined)).toEqual({});
 	});
 });
 

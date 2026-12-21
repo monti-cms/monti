@@ -60,8 +60,8 @@ function EntrySheetTile({
 	onToggleSelect: (id: string, checked: boolean) => void;
 }) {
 	const m = useMessages();
-	const { rawTitle, displayTitle, status, isFallback, sourceLocale, listeners, setNodeRef, isDragging } =
-		useEntryItemDrag({ entry, selectedLocale, selected, selectedIds, untitled: m.list.untitled });
+	const { rawTitle, displayTitle, status, statusLabel, isFallback, sourceLocale, listeners, setNodeRef, isDragging } =
+		useEntryItemDrag({ entry, selectedLocale, selected, selectedIds });
 	const coverId = extractCoverMediaId(entry, columns);
 	const coverUrl = coverId ? mediaLookup.get(coverId) : undefined;
 	const previewLines = coverUrl ? [] : extractPreviewLines(entry);
@@ -98,7 +98,7 @@ function EntrySheetTile({
 			meta={
 				<span className="flex items-center gap-1.5 text-ink-soft text-type-caption">
 					<StatusGlyph status={status} />
-					<span className="truncate">{m.list.statusLabels[status]}</span>
+					<span className="truncate">{statusLabel}</span>
 				</span>
 			}
 			selected={selected}

@@ -173,6 +173,30 @@ export const HidesWhenConditionFails: Story = {
 	},
 };
 
+export const KeyboardReordersAndAvoidsSidePanel: Story = {
+	name: "회귀: Alt+화살표 키로 단추 순서를 바꾸고 오른쪽 보조 패널이 열리면 팝업이 겹치지 않게 비켜 선다",
+	play: async () => {
+		const seo = await statusBar().findByRole("button", { name: "SEO" });
+		seo.focus();
+		fireEvent.keyDown(seo, { key: "ArrowLeft", altKey: true });
+		await waitFor(() =>
+			expect(
+				statusBar()
+					.getAllByRole("button")
+					.map((button) => button.textContent),
+			).toEqual(["SEO", "배포2", "Monti"]),
+		);
+
+		await openDeploy();
+		await userEvent.click(screen.getByRole("button", { name: "보조 패널 토글" }));
+		const side = await screen.findByRole("region", { name: "상세 패널" });
+		const popup = screen.getByRole("region", { name: "배포" });
+		await waitFor(() =>
+			expect(popup.getBoundingClientRect().right).toBeLessThanOrEqual(side.getBoundingClientRect().left),
+		);
+	},
+};
+
 /** `source`를 끌어 `target` 한가운데에 놓는다. 6px 넘게 움직여야 끌기가 시작된다. */
 function dragOnto(source: HTMLElement, target: HTMLElement) {
 	const from = source.getBoundingClientRect();
@@ -202,29 +226,5 @@ export const DragReorders: Story = {
 			"seo:main",
 			"deploy:main",
 		]);
-	},
-};
-
-export const KeyboardReordersAndAvoidsSidePanel: Story = {
-	name: "회귀: Alt+화살표 키로 단추 순서를 바꾸고 오른쪽 보조 패널이 열리면 팝업이 겹치지 않게 비켜 선다",
-	play: async () => {
-		const seo = await statusBar().findByRole("button", { name: "SEO" });
-		seo.focus();
-		fireEvent.keyDown(seo, { key: "ArrowLeft", altKey: true });
-		await waitFor(() =>
-			expect(
-				statusBar()
-					.getAllByRole("button")
-					.map((button) => button.textContent),
-			).toEqual(["SEO", "배포2", "Monti"]),
-		);
-
-		await openDeploy();
-		await userEvent.click(screen.getByRole("button", { name: "보조 패널 토글" }));
-		const side = await screen.findByRole("region", { name: "상세 패널" });
-		const popup = screen.getByRole("region", { name: "배포" });
-		await waitFor(() =>
-			expect(popup.getBoundingClientRect().right).toBeLessThanOrEqual(side.getBoundingClientRect().left),
-		);
 	},
 };

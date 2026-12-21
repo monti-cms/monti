@@ -2,6 +2,7 @@ import { Button, Icon, PageHeader, SegmentedControl } from "@monti-cms/ui";
 import { LayoutGrid, List as ListIcon, Plus } from "lucide-react";
 import type { Folder } from "../../../data/types.ts";
 import { FolderHeaderTitle } from "../../../entities/folder/ui/folder-header-title.tsx";
+import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { HeaderSearchForm } from "../../../shared/ui/header-search-form.tsx";
 
@@ -37,6 +38,7 @@ export function ListHeader({
 	onSearchSubmit,
 }: ListHeaderProps) {
 	const m = useMessages();
+	const copy = usePublishCopy();
 	const isSearchingInFolder = searchQuery.trim().length > 0 && currentFolderId !== null;
 	const titleNode = !schemaReady ? (
 		<span aria-hidden="true" className="inline-block h-7 w-20" />
@@ -52,7 +54,7 @@ export function ListHeader({
 	);
 
 	const metaParts = [
-		count === undefined ? null : m.list.count(count),
+		count === undefined ? null : copy.count(count),
 		isSearchingInFolder ? m.list.searchScopeAll : null,
 	];
 	const meta = metaParts.filter((part) => part !== null).join(" · ");

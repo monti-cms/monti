@@ -1,6 +1,7 @@
 import { Button, Checkbox, Divider, Icon, PopoverItem, PopoverRow, SearchInput, StatusDot } from "@monti-cms/ui";
 import { Check } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { ROW_STATUSES, type RowStatus, toggleStatus } from "../model/rows.ts";
 
@@ -46,14 +47,14 @@ export function StatusFilterOptions({
 	onChange: (next: RowStatus[]) => void;
 	onReset: () => void;
 }) {
-	const m = useMessages();
+	const copy = usePublishCopy();
 	const states = ROW_STATUSES.filter((state) => isMultilingual || state !== "untranslated");
 	return (
 		<div className="flex flex-col gap-0.5">
 			{states.map((state) => (
 				<CheckRow
 					key={state}
-					label={<StatusDot status={state} label={m.list.statusLabels[state]} />}
+					label={<StatusDot status={state} label={copy.statusLabels[state]} />}
 					checked={value.includes(state)}
 					onToggle={() => onChange(toggleStatus(value, state))}
 				/>

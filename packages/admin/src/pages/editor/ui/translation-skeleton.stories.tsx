@@ -140,3 +140,34 @@ export const CopySourceBlock: Story = {
 		);
 	},
 };
+
+const undoing = translationScene({
+	locale: "en",
+	delayMs: { "translationStatus.update": 400 },
+	seed: (fixtures) => addPost(fixtures, { ko: { ...startKo, blocks: [line("ko-1", "원문 첫 문단")] } }),
+});
+
+export const UndoSlotCopy: Story = {
+	name: "회귀: 빈 번역 자리에 원문을 그대로 넣고 확인을 적는 중에 되돌리면, 확인을 지우고 원문 플레이스홀더가 돌아온다",
+	render: undoing.render,
+	play: async ({ canvas, canvasElement }) => {
+		await userEvent.click(await canvas.findByRole("button", { name: "번역 시작하기" }));
+		const body = await findBody(canvasElement);
+		const slot = () => body.querySelector<HTMLElement>("p");
+		await waitFor(() => expect(slot()?.dataset.sourcePlaceholder).toBe("원문 첫 문단"));
+		await pressInBlock("원문 첫 문단", "원문 그대로 넣기");
+		const updates = () => undoing.calls("translationStatus.update");
+		await waitFor(() => expect(updates().length).toBe(1));
+		const id = blockIdOf(slot());
+		await userEvent.click(slot() as HTMLElement);
+		await userEvent.keyboard("{Control>}z{/Control}{Meta>}z{/Meta}");
+		await waitFor(() =>
+			expect(updates()).toEqual([
+				{ id: POST_ID, locale: "en", blocks: { "ko-1": { link: id } } },
+				{ id: POST_ID, locale: "en", blocks: { "ko-1": null } },
+			]),
+		);
+		await waitFor(() => expect([slot()?.textContent, slot()?.dataset.sourcePlaceholder]).toEqual(["", "원문 첫 문단"]));
+		expect((await sourceBlock("원문 첫 문단")).ariaLabel).toBe("미확인");
+	},
+};

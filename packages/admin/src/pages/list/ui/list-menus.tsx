@@ -12,6 +12,7 @@ import {
 	Upload,
 } from "lucide-react";
 import type { Entry, Template } from "../../../data/types.ts";
+import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { RowStatus } from "../model/rows.ts";
 
@@ -68,6 +69,7 @@ export function EntryMenuItems({
 	actions: EntryMenuActions;
 }) {
 	const m = useMessages();
+	const copy = usePublishCopy();
 	const Item = kind === "context" ? ContextMenuItem : MenuItem;
 	const Separator = kind === "context" ? ContextMenuSeparator : MenuSeparator;
 	const canPublish = status === "draft" || status === "changed";
@@ -81,13 +83,13 @@ export function EntryMenuItems({
 			{canPublish ? (
 				<Item onClick={() => actions.onPublishEntry(entry)}>
 					<Icon icon={Upload} size="sm" />
-					{m.list.bulk.publish}
+					{copy.publish}
 				</Item>
 			) : null}
 			{canUnpublish ? (
 				<Item onClick={() => actions.onUnpublishEntry(entry)}>
 					<Icon icon={RotateCcw} size="sm" />
-					{m.list.bulk.unpublish}
+					{copy.unpublish}
 				</Item>
 			) : null}
 			<Item onClick={() => actions.onDuplicateEntry(entry)}>

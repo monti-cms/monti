@@ -1,4 +1,5 @@
 import { ConfirmDialog } from "@monti-cms/ui";
+import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 
 export interface TrashConfirmState {
@@ -22,15 +23,16 @@ export interface UnpublishConfirmDialogProps {
 /** 단건·일괄 발행 취소 전 확인 대화상자. */
 export function UnpublishConfirmDialog({ state, onClose, onConfirm }: UnpublishConfirmDialogProps) {
 	const m = useMessages();
+	const copy = usePublishCopy();
 	return (
 		<ConfirmDialog
 			open={state !== null}
 			onOpenChange={(open) => {
 				if (!open) onClose();
 			}}
-			title={m.editor.more.unpublishTitle}
-			description={m.editor.more.unpublishNote}
-			confirmLabel={m.editor.more.unpublish}
+			title={copy.unpublishTitle}
+			description={copy.unpublishNote}
+			confirmLabel={copy.unpublish}
 			cancelLabel={m.cancel}
 			danger
 			onConfirm={onConfirm}

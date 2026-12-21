@@ -79,5 +79,7 @@ export function putSourceBlock(editor: Editor, { block, targetId, afterBlockId }
 	// 그 자리에 둘 수 없는 블록이라 본문이 그대로면 잇지 않는다.
 	if (!tr.docChanged) return null;
 	editor.view.dispatch(tr.scrollIntoView());
+	// 이어서 친 글이 같은 되돌리기에 묶이지 않게 뒤도 끊는다.
+	editor.view.dispatch(closeHistory(editor.state.tr));
 	return positionOf(editor.state.doc, id) === null ? null : id;
 }

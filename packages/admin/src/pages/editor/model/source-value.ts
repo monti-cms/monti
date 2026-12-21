@@ -73,3 +73,15 @@ export function mediaIdsInValue(field: Field, value: unknown): string[] {
 		mediaIdsInValue(sub, fields?.[key]),
 	);
 }
+
+/** 번역의 빈 글자 칸에 자리 표시로 보일 원문 값: 비어 있지 않은 `text` 필드만. */
+export function sourcePlaceholders(
+	fields: Record<string, Field>,
+	source: Record<string, unknown> | undefined,
+): Record<string, string> {
+	const texts = Object.entries(fields).flatMap(([key, field]) => {
+		const value = field.type === "text" ? source?.[key] : undefined;
+		return typeof value === "string" && value !== "" ? [[key, value] as const] : [];
+	});
+	return Object.fromEntries(texts);
+}

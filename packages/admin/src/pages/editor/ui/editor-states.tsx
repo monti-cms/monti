@@ -9,6 +9,7 @@ import {
 	Toast,
 } from "@monti-cms/ui";
 import type { Collection, Entry } from "../../../data/types.ts";
+import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { ConflictState } from "../model/editor-session.ts";
 import { TITLE_ALIGN_KEY } from "../model/row-align.ts";
@@ -150,6 +151,7 @@ export function EditorDialogs({
 	onConfirmTrash,
 }: EditorDialogsProps) {
 	const m = useMessages();
+	const copy = usePublishCopy();
 	return (
 		<>
 			<ConflictDialog
@@ -178,9 +180,9 @@ export function EditorDialogs({
 				onOpenChange={(open) => {
 					if (!actionPending) onUnpublishOpenChange(open);
 				}}
-				title={m.editor.more.unpublishTitle}
-				description={m.editor.more.unpublishNote}
-				confirmLabel={m.editor.more.unpublish}
+				title={copy.unpublishTitle}
+				description={copy.unpublishNote}
+				confirmLabel={copy.unpublish}
 				cancelLabel={m.cancel}
 				danger
 				onConfirm={onConfirmUnpublish}
@@ -191,9 +193,9 @@ export function EditorDialogs({
 				onOpenChange={(open) => {
 					if (!actionPending) onRevertOpenChange(open);
 				}}
-				title={m.editor.revertPublishedTitle}
-				description={m.editor.revertPublishedNote}
-				confirmLabel={m.editor.revertPublished}
+				title={copy.revertTitle}
+				description={copy.revertNote}
+				confirmLabel={copy.revert}
 				cancelLabel={m.cancel}
 				danger
 				onConfirm={onConfirmRevert}
@@ -204,9 +206,9 @@ export function EditorDialogs({
 				onOpenChange={(open) => {
 					if (!actionPending) onTrashOpenChange(open);
 				}}
-				title={m.editor.more.trashTitle}
-				description={m.list.trashPublishedNote}
-				confirmLabel={m.editor.more.toTrash}
+				title={copy.trashTitle}
+				description={copy.trashPublishedNote}
+				confirmLabel={m.editor.toTrash}
 				cancelLabel={m.cancel}
 				danger
 				onConfirm={onConfirmTrash}

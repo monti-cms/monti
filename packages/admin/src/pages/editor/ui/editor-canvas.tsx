@@ -25,6 +25,8 @@ interface EditorCanvasProps
 		| "placeholders"
 	> {
 	title: string;
+	/** 번역 글의 원문 제목. 제목이 비어 있는 동안 자리 표시로 보인다. */
+	titlePlaceholder?: string;
 	autoFocus: boolean;
 	doc: Doc | undefined;
 	/** 초안을 서버 값으로 통째로 바꾼 횟수. */
@@ -37,6 +39,7 @@ interface EditorCanvasProps
 /** 글을 쓰는 자리: 제목과 본문. */
 export function EditorCanvas({
 	title,
+	titlePlaceholder,
 	autoFocus,
 	doc,
 	docVersion,
@@ -54,7 +57,7 @@ export function EditorCanvas({
 				rows={1}
 				autoFocus={autoFocus}
 				value={title}
-				placeholder={m.editor.titlePlaceholder}
+				placeholder={titlePlaceholder ?? m.editor.titlePlaceholder}
 				aria-label={m.editor.title}
 				onKeyDown={(event) => {
 					if (isComposingKey(event)) return;

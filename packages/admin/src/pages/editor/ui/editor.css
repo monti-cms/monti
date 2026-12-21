@@ -70,6 +70,13 @@
 	overflow-wrap: anywhere;
 }
 
+/* 어두운 화면에서는 흐린 글자가 쓴 글자만큼 밝아 보여, 자리 표시를 한 번 더 낮춘다(판 위 대비는 4.5 이상). */
+:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *).ma-editor-canvas
+	.ProseMirror
+	:is(span[data-source-placeholder], p.is-editor-empty:first-child:not([data-source-placeholder]))::before {
+	opacity: 0.7;
+}
+
 /*
  * 원문이 지워진 번역 블록의 오류 상자(위 36px은 `원문 삭제` 단추 자리). 표시(`data-orphan-block`)는 보통 블록에 바로 붙고, React로
  * 그리는 블록에는 바깥 칸에 붙어 안쪽 말단 블록이 상자가 된다. 상자는 블록 자리(0 ~ 100%)에 그대로 서서 왼쪽 · 오른쪽 끝이 옆 블록과

@@ -16,6 +16,8 @@ import { FileText, Folder as FolderIcon } from "lucide-react";
 import { type ReactNode, useCallback, useState } from "react";
 import type { Entry, Folder } from "../../../data/types.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
+import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
+import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { swallowClickOfThisPress } from "../../../shared/ui/swallow-click.ts";
 import { resolveRowStatus } from "../model/rows.ts";
 
@@ -127,29 +129,30 @@ export function folderHref(collection: string, folderId: string | null): string 
 		: `#/c/${encodeURIComponent(collection)}`;
 }
 
-/** 글 행·시트 타일 공용 상태(제목·번역 상태·`@dnd-kit/core` 드래그 훅)를 묶는다. */
+/** 글 행·시트 타일 공용 상태(제목·상태와 그 이름·`@dnd-kit/core` 드래그 훅)를 묶는다. */
 export function useEntryItemDrag({
 	entry,
 	selectedLocale,
 	selected,
 	selectedIds,
-	untitled,
 }: {
 	entry: Entry;
 	selectedLocale: string;
 	selected: boolean;
 	selectedIds: ReadonlySet<string>;
-	untitled: string;
 }) {
+	const m = useMessages();
+	const { statusLabels } = usePublishCopy();
 	const rawTitle = titleOf(entry).trim();
-	const displayTitle = rawTitle.length > 0 ? rawTitle : untitled;
+	const displayTitle = rawTitle.length > 0 ? rawTitle : m.list.untitled;
 	const { status, isFallback, sourceLocale } = resolveRowStatus(entry, selectedLocale);
 	const ids = selected && selectedIds.size > 0 ? [...selectedIds] : [entry.id];
 	const { listeners, setNodeRef, isDragging } = useDraggable({
 		id: `entry:${entry.id}`,
 		data: { kind: "entry", ids, label: displayTitle } satisfies EntryDragData,
 	});
-	return { rawTitle, displayTitle, status, isFallback, sourceLocale, listeners, setNodeRef, isDragging };
+	const statusLabel = statusLabels[status];
+	return { rawTitle, displayTitle, status, statusLabel, isFallback, sourceLocale, listeners, setNodeRef, isDragging };
 }
 
 /** 폴더 행·상위 폴더 행·시트 폴더 타일을 `@dnd-kit/core` 드롭 대상으로 등록한다. */

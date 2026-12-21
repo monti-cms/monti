@@ -1635,7 +1635,7 @@ export const RegressionClosingSettingsFocusesButton: Story = {
 };
 
 export const SideEditorPublishedRetry: Story = {
-	name: "회귀: 옆 패널에서 발행본을 불러오지 못하면 빈 칸 대신 오류를 보이고, 다시 시도하거나 초안으로 돌아갈 수 있다",
+	name: "회귀: 옆 패널에서 공개본을 불러오지 못하면 빈 칸 대신 오류를 보이고, 다시 시도하거나 초안으로 돌아갈 수 있다",
 	render: () => {
 		let failed = false;
 		const publishedTag = (fixtures: Fixtures) => {
@@ -1644,7 +1644,7 @@ export const SideEditorPublishedRetry: Story = {
 			const published_at = new Date(BASE_TIME);
 			fixtures.publishedSnapshots[TAG_ID] = {
 				slug: "review",
-				fields: { name: "발행한 이름" },
+				fields: { name: "공개한 이름" },
 				body: null,
 				published_at,
 			};
@@ -1663,12 +1663,12 @@ export const SideEditorPublishedRetry: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await canvas.findByRole("textbox", { name: "이름" });
-		await userEvent.click(canvas.getByRole("button", { name: "발행 및 글 작업" }));
-		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "발행본 보기" }));
+		await userEvent.click(canvas.getByRole("button", { name: "공개 및 항목 작업" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "공개본 보기" }));
 		await canvas.findByText("글을 불러오지 못했어요");
 		expect(canvas.queryByRole("textbox", { name: "이름" })).toBeNull();
 		await userEvent.click(canvas.getByRole("button", { name: "다시 시도" }));
-		expect(await canvas.findByRole("textbox", { name: "이름" })).toHaveValue("발행한 이름");
+		expect(await canvas.findByRole("textbox", { name: "이름" })).toHaveValue("공개한 이름");
 		await userEvent.click(canvas.getByRole("button", { name: "초안으로 돌아가기" }));
 		await canvas.findByRole("button", { name: "저장" });
 	},
@@ -1693,5 +1693,87 @@ export const SideEditorLoadRetry: Story = {
 		await canvas.findByText("글을 불러오지 못했어요");
 		await userEvent.click(canvas.getByRole("button", { name: "다시 시도" }));
 		expect(await canvas.findByRole("textbox", { name: "이름" })).toHaveValue("리뷰");
+	},
+};
+
+/** 단일 언어 사이트에서 `상태`인 태그 하나를 상세 패널로 연 장면과 부른 작업의 기록. */
+function sideTagScene(state: "draft" | "published" | "changed") {
+	const bag: { calls: Recorder["calls"] } = { calls: {} };
+	const render = () => {
+		const { client, calls } = recordCalls(
+			seedFixtures((fixtures) => {
+				fixtures.schema.locales = ["ko"];
+				const tag = fixtures.entries.find((entry) => entry.id === TAG_ID);
+				if (!tag || state === "draft") return;
+				const published_at = new Date(BASE_TIME);
+				Object.assign(tag, { locales: { ko: state }, published_at });
+				const name = state === "changed" ? "옛 이름" : "리뷰";
+				fixtures.publishedSnapshots[TAG_ID] = { slug: "review", fields: { name }, body: null, published_at };
+			}),
+		);
+		bag.calls = calls;
+		return <SideEditorHarness client={client} collection="tags" id={TAG_ID} autosaveDelayMs={60_000} />;
+	};
+	return { render, calls: (op: string) => bag.calls[op] ?? [] };
+}
+
+/** 상세 패널 제목 옆의 상태 표시. */
+const sidePanelHeader = async () => {
+	const heading = await screen.findByRole("heading", { name: "리뷰" });
+	return within(heading.closest('[data-slot="floating-panel-header"]') as HTMLElement);
+};
+const openTagMenu = async () => userEvent.click(await screen.findByRole("button", { name: "공개 및 항목 작업" }));
+
+const draftTag = sideTagScene("draft");
+const changedTag = sideTagScene("changed");
+const publicTag = sideTagScene("published");
+
+export const SidePanelPublish: Story = {
+	name: "ADM-EDT-42 본문이 없는 컬렉션 상세 패널에서 공개하기를 누르면 항목을 공개하고 공개됨으로 표시한다",
+	render: draftTag.render,
+	play: async ({ canvas }) => {
+		await userEvent.click(await canvas.findByRole("button", { name: "공개하기" }));
+		// ADM-EDT-42.1
+		await waitFor(() => expect(draftTag.calls("entries.publish")).toEqual([{ id: TAG_ID, locale: "ko" }]));
+		const header = await sidePanelHeader();
+		// ADM-EDT-42.2
+		expect(await header.findByText("공개됨")).toBeVisible();
+	},
+};
+
+export const SidePanelPublishMenu: Story = {
+	name: "ADM-EDT-43 본문이 없는 컬렉션 상세 패널에서 바뀐 항목의 공개 메뉴는 공개 어휘와 복제 항목을 보여 준다",
+	render: changedTag.render,
+	play: async ({ canvas }) => {
+		await openTagMenu();
+		const menu = await screen.findByRole("menu");
+		// ADM-EDT-43.1
+		expect(canvas.getByText("변경 공개").closest("button")).toBeVisible();
+		// ADM-EDT-43.2
+		expect(
+			within(menu)
+				.getAllByRole("menuitem")
+				.map((item) => item.textContent),
+		).toEqual(["현재 시각으로 다시 공개", "공개본 보기", "공개본으로 되돌리기", "공개 취소", "복제", "휴지통으로"]);
+	},
+};
+
+export const SidePanelUnpublish: Story = {
+	name: "ADM-EDT-44 본문이 없는 컬렉션 상세 패널에서 공개된 항목의 공개 취소는 확인 창을 거쳐 실행한다",
+	render: publicTag.render,
+	play: async () => {
+		await openTagMenu();
+		await userEvent.click(await screen.findByRole("menuitem", { name: "공개 취소" }));
+		const dialog = await screen.findByRole("alertdialog");
+		// ADM-EDT-44.1
+		await waitFor(() => expect(within(dialog).getByRole("heading", { name: "공개를 취소할까요?" })).toBeVisible());
+		// ADM-EDT-44.2
+		expect(publicTag.calls("entries.unpublish")).toEqual([]);
+		await userEvent.click(within(dialog).getByRole("button", { name: "공개 취소" }));
+		// ADM-EDT-44.3
+		await waitFor(() => expect(publicTag.calls("entries.unpublish")).toEqual([{ id: TAG_ID, locale: "ko" }]));
+		const header = await sidePanelHeader();
+		// ADM-EDT-44.4
+		expect(await header.findByText("초안")).toBeVisible();
 	},
 };

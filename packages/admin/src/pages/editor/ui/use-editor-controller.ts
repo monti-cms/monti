@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { entryHasPublished } from "../../../entities/entry/model/entry.ts";
+import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { EditorDraft } from "../model/editor-model.ts";
 import { isBusy, isNewEntry } from "../model/editor-session.ts";
@@ -47,6 +48,7 @@ export function useEditorController({
 	pushToast,
 }: UseEditorControllerInput) {
 	const m = useMessages();
+	const copy = usePublishCopy();
 	const [version, setVersionState] = useState<"draft" | "published">("draft");
 	const [unpublishConfirmOpen, setUnpublishConfirmOpen] = useState(false);
 	const [revertConfirmOpen, setRevertConfirmOpen] = useState(false);
@@ -75,7 +77,7 @@ export function useEditorController({
 			},
 			openSettings: onOpenSettings,
 			notice: (notice, current) => {
-				if (data.collection) pushToast(noticeText(m, notice, data.collection, current.draft));
+				if (data.collection) pushToast(noticeText(m, copy, notice, data.collection, current.draft));
 			},
 		},
 	});
@@ -159,9 +161,9 @@ export function useEditorController({
 		onUnpublish: () => setUnpublishConfirmOpen(true),
 		onRequestRevert: () => setRevertConfirmOpen(true),
 		onDuplicate: async () => {
-			const copy = await session?.duplicate();
-			if (!copy) return;
-			onOpenEntry({ id: copy.id, locale: copy.locale });
+			const duplicated = await session?.duplicate();
+			if (!duplicated) return;
+			onOpenEntry({ id: duplicated.id, locale: duplicated.locale });
 		},
 		onRequestTrash: () => {
 			if (!state || busy || isNewEntry(state)) return;

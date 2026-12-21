@@ -96,10 +96,10 @@ function nextFocusAfterConfirm(trigger: HTMLElement | null): HTMLElement | null 
 	if (!field) return null;
 	const control = field.querySelector<HTMLElement>(FIELD_CONTROL);
 	if (control) return control;
-	// 미디어 · 참조 칸처럼 컨트롤이 단추이면 이름 줄(원문 단추 · `거절 | 수락`) 밖의 첫 단추로 간다.
+	// 미디어 · 참조 칸처럼 컨트롤이 단추이면 이름 줄 끝의 단추(`추가`)나, 이름 줄(원문 단추 · `거절 | 수락`) 밖의 첫 단추로 간다.
 	const labelRow = trigger.closest('[data-slot="field-source-slot"]')?.parentElement;
 	for (const candidate of field.querySelectorAll<HTMLElement>(FOCUSABLE)) {
-		if (!labelRow?.contains(candidate)) return candidate;
+		if (!labelRow?.contains(candidate) || candidate.closest('[data-slot="field-trail"]')) return candidate;
 	}
 	return null;
 }

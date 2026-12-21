@@ -11,7 +11,7 @@ export type FieldSize = "sm" | "md";
 /** 입력칸 모양. 비밀 값 칸처럼 입력칸 묶음 안의 칸도 같은 모양에서 시작한다. */
 export const inputVariants = cva(
 	[
-		"state-layer w-full min-w-0 border border-transparent bg-fill py-1 text-type-menu text-ink outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:font-medium file:text-ink placeholder:font-normal placeholder:text-ink-soft",
+		"state-layer w-full min-w-0 border border-transparent bg-fill py-1 text-type-menu text-ink outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:font-medium file:text-ink placeholder:font-normal placeholder:text-ink-soft disabled:placeholder:text-ink dark:placeholder:text-ink-soft/85 dark:disabled:placeholder:text-ink",
 		fieldFocus,
 		fieldInvalid,
 		"disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40",

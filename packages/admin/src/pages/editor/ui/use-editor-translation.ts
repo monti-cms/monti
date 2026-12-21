@@ -1,8 +1,8 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { isComposingKey } from "../../../shared/lib/keyboard.ts";
-import { blockIdSet, type SourceUnit } from "../model/translation-model.ts";
-import { linkableUnitIds } from "../model/translation-skeleton.ts";
+import { blockIdSet, blocksById, type SourceUnit } from "../model/translation-model.ts";
+import { type BlockPlaceholder, hasBlockContent, linkableUnitIds } from "../model/translation-skeleton.ts";
 import type { BodyEditorHandle } from "./body-editor.tsx";
 import type { CursorBlock } from "./engine/use-cursor-block.ts";
 import type { EditorToast } from "./notice-text.ts";
@@ -59,7 +59,7 @@ export function useEditorTranslation({
 		savedBody: state?.entry.body,
 		confirmBlocks,
 	});
-	const { pendingTargetOf, dropPending } = pending;
+	const { pendingTargetOf, takePending, restorePending } = pending;
 
 	const activeCursor = cursor !== null && draftBlockIds.has(cursor.id) ? cursor : null;
 
@@ -100,10 +100,21 @@ export function useEditorTranslation({
 	const copyBlock = (unit: SourceUnit, afterBlockId?: string) => {
 		const linked = unit.link !== undefined && draftBlockIds.has(unit.link) ? unit.link : undefined;
 		const targetId = linked ?? pendingTargetOf(unit.id);
-		const put = bodyEditorRef?.current?.putSourceBlock({ block: unit.block, targetId, afterBlockId });
+		let slot: BlockPlaceholder | undefined;
+		const put = bodyEditorRef?.current?.putSourceBlock({ block: unit.block, targetId, afterBlockId }, () =>
+			undoOverwrite(unit.id, targetId ?? "", slot),
+		);
 		if (!put) return;
-		dropPending(put);
-		confirmBlock(unit.id, { link: put }, { saveFirst: true });
+		slot = takePending(put);
+		void confirmBlock(unit.id, { link: put }, { saveFirst: true });
+	};
+
+	/** 덮어쓴 것을 되돌렸다: 되돌린 본문을 저장하고 확인 기록을 지운다. 비워 둔 자리(`slot`)였으면 원문 자리 표시도 되살린다. */
+	const undoOverwrite = async (sourceId: string, targetId: string, slot: BlockPlaceholder | undefined) => {
+		const block = blocksById(session?.getState().draft.body?.blocks ?? []).get(targetId);
+		const emptied = block !== undefined && !hasBlockContent(block);
+		const cleared = await confirmBlock(sourceId, null, { saveFirst: true });
+		if (cleared && slot && emptied) restorePending(targetId, slot);
 	};
 
 	// 발행본 보기로 전환하면 클릭 연결 모드를 깔끔히 해제한다.

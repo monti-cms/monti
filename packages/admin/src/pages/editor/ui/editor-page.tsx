@@ -4,7 +4,9 @@ import type { Entry } from "../../../data/types.ts";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { MediaWorkspace } from "../../../entities/media/ui/media-workspace.tsx";
 import { StatusBarScope, StatusBarStart } from "../../../entities/plugin/ui/status-bar-scope.tsx";
+import { PublishCopyScope } from "../../../entities/schema/ui/publish-copy.tsx";
 import { isDirty, saveStatus } from "../model/editor-session.ts";
+import { sourcePlaceholders } from "../model/source-value.ts";
 import type { BodyEditorHandle, BodyHistory } from "./body-editor.tsx";
 import { EditorCanvas } from "./editor-canvas.tsx";
 import { EditorDialogs, EditorFallbackState, EditorToastView, PublishedEntryView } from "./editor-states.tsx";
@@ -46,7 +48,9 @@ export interface EditorPageProps {
 export function EditorPage(props: EditorPageProps) {
 	return (
 		<StatusBarScope>
-			<EditorPageBody {...props} />
+			<PublishCopyScope collection={props.collection}>
+				<EditorPageBody {...props} />
+			</PublishCopyScope>
 		</StatusBarScope>
 	);
 }
@@ -162,6 +166,8 @@ function EditorScreen({
 	}
 
 	const currentTitle = String(state.draft.fields[data.titleKey] ?? "");
+	const sourceFields = translation.isTranslation && !isPublishedView ? translation.source?.fields : undefined;
+	const sourceTitle = String(sourceFields?.[data.titleKey] ?? "");
 	const isPersisted = state.entry.id !== NEW_ENTRY;
 	const panelSource = isPublishedView && data.publishedEntry ? data.publishedEntry : state.draft;
 
@@ -187,8 +193,6 @@ function EditorScreen({
 		<>
 			<EditorShell
 				flushBottom
-				// 번역 글은 상단바 토글이 둘 더 서서, 판이 좁으면 글 설정이 상단바를 밀지 않고 위에 뜬다.
-				sidePanelOverlay={!translation.isTranslation ? "screen" : translation.jump.paneOpen ? "board-5xl" : "board-4xl"}
 				sidePanel={
 					settingsOpen && !(isPublishedView && data.isPublishedError) ? (
 						<SettingsPanel
@@ -199,6 +203,7 @@ function EditorScreen({
 							loading={isPublishedView && !data.publishedEntry}
 							onClose={closeSettingsAndRestoreFocus}
 							renderSource={(key, label) => fieldSourceNote(translation, key, label)}
+							sourcePlaceholders={sourcePlaceholders(data.collection.fields, sourceFields)}
 							{...ctrl.formProps}
 						/>
 					) : undefined
@@ -238,6 +243,7 @@ function EditorScreen({
 						) : (
 							<EditorCanvas
 								title={currentTitle}
+								titlePlaceholder={sourceTitle || undefined}
 								autoFocus={id === NEW_ENTRY || startedFromUntranslatedRef.current}
 								doc={state.draft.body}
 								docVersion={state.docVersion}

@@ -12,11 +12,16 @@ interface UseSourceJumpInput {
 	openSettings: () => void;
 }
 
-/** 사람이 치는 칸. 고르는 칸이나 스위치가 폼 전송용으로 숨겨 둔 `input`은 뺀다. */
-const TYPED = 'input:not([aria-hidden="true"]), textarea';
+/** 사람이 치는 칸. 고르는 칸이나 스위치가 폼 전송용으로 숨겨 둔 `input`과 꺼진 칸은 뺀다. */
+const TYPED = 'input:not([aria-hidden="true"], [type="hidden"], :disabled), textarea:not(:disabled)';
 
-/** 치는 칸이 없을 때 초점을 받을 컨트롤. 이름 옆의 원문 상태 단추(`바뀜` · `미확인`)는 컨트롤이 아니라 뺀다. */
-const CONTROL = 'button:not([data-slot="field-source"]), [tabindex]:not([data-slot="field-source"])';
+/** 이름 옆에 서지만 칸의 컨트롤이 아닌 것: 원문 상태 단추(`바뀜` · `미확인`)와 제안의 `거절 | 수락`. */
+const BESIDE_NAME = ["field-source-slot", "switch-source-slot", "proposal-actions"]
+	.map((slot) => `[data-slot="${slot}"] *`)
+	.join(", ");
+
+/** 치는 칸이 없을 때 초점을 받을 컨트롤(파일이 있는 미디어 칸은 `바꾸기`나 `추가`). */
+const CONTROL = `:is(button, [tabindex]):not(:disabled, [tabindex="-1"], ${BESIDE_NAME})`;
 
 /** 필드 묶음 안의 첫 입력 칸에 초점을 준다. 치는 칸이 없으면 첫 단추다(고른 태그의 `빼기` 단추가 입력 칸보다 앞에 있다). */
 function focusField(field: Element) {

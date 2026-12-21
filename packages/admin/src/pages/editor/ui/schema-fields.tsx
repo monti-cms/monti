@@ -27,6 +27,8 @@ export interface SchemaFieldsProps extends SharedFieldProps {
 	onChange: (key: string, value: unknown) => void;
 	/** 번역 글에서 칸 이름 옆에 설 원문 상태 단추. 조건부 필드의 안쪽 값은 바깥 칸의 원문에 함께 나온다. */
 	renderSource?: (key: string, label: string) => ReactNode;
+	/** 빈 `text` 칸에 자리 표시로 보일 원문 값. 필드 키로 찾는다. */
+	placeholders?: Readonly<Record<string, string>>;
 }
 
 /** 컬렉션 스키마 정의에 따라 모든 필드 타입을 렌더링한다. */
@@ -37,6 +39,7 @@ export function SchemaFields({
 	prefixPath = "",
 	onChange,
 	renderSource,
+	placeholders,
 	...shared
 }: SchemaFieldsProps) {
 	return (
@@ -55,6 +58,7 @@ export function SchemaFields({
 							label={label}
 							value={values[key]}
 							source={renderSource?.(key, label)}
+							placeholder={placeholders?.[key]}
 							onChange={(next) => onChange(key, next)}
 						/>
 					</div>
@@ -70,11 +74,12 @@ interface SchemaFieldProps extends SharedFieldProps {
 	label: string;
 	value: unknown;
 	source: ReactNode;
+	placeholder?: string;
 	onChange: (next: unknown) => void;
 }
 
 /** 스키마 필드 하나. 원문 상태 단추(`source`)는 모든 종류에서 칸 이름 바로 옆에 선다. */
-function SchemaField({ field, path, label, value, source, onChange, ...shared }: SchemaFieldProps) {
+function SchemaField({ field, path, label, value, source, placeholder, onChange, ...shared }: SchemaFieldProps) {
 	const m = useMessages();
 	const { disabled = false, missingKeys = [], relationsByCollection, creatableCollections, onCreateRelation } = shared;
 	const error = missingKeys.includes(path) ? label : undefined;
@@ -98,6 +103,7 @@ function SchemaField({ field, path, label, value, source, onChange, ...shared }:
 					<Input
 						size="md"
 						value={typeof value === "string" ? value : ""}
+						placeholder={placeholder}
 						disabled={disabled}
 						aria-label={label}
 						onChange={(event) => onChange(event.target.value)}

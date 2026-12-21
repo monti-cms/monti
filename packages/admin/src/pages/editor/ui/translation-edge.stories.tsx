@@ -1105,3 +1105,30 @@ export const JumpKeepsShortcutFocus: Story = {
 		expect([cyclingScene.calls("entries.update"), cyclingScene.calls("translationStatus.update")]).toEqual([[], []]);
 	},
 };
+
+const coverKo = { ...KO, fields: { ...KO.fields, cover: COVER_ID } };
+const coverChanged = translationScene({
+	locale: "en",
+	seed: (fixtures) =>
+		addPost(fixtures, {
+			ko: coverKo,
+			en: { ...EN, fields: { title: "Hello", cover: COVER_ID } },
+			seen: seenOf(coverKo, {}, { fieldsWas: { cover: OTHER_ID } }),
+		}),
+});
+
+export const JumpToChosenMediaFocusesChange: Story = {
+	name: "ADM-TRN-43 확인할 일 팝업에서 이미지가 선택된 미디어 필드로 이동하면 바꾸기 단추로 초점을 옮긴다",
+	render: coverChanged.render,
+	play: async ({ canvas }) => {
+		await loadedTitle("Hello");
+		const closed = canvas.queryByRole("region", { name: "글 설정" });
+		const popup = await openStatusPopup("확인할 일");
+		await userEvent.click(await within(popup).findByRole("button", { name: /대표 이미지/ }));
+		const panel = await canvas.findByRole("region", { name: "글 설정" });
+		// ADM-TRN-43.1
+		expect([closed, panel.isConnected]).toEqual([null, true]);
+		// ADM-TRN-43.2
+		await waitFor(() => expect(within(panel).getByRole("button", { name: "바꾸기" })).toHaveFocus());
+	},
+};

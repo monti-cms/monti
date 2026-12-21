@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn, screen, waitFor, within } from "storybook/test";
+import { FileRow } from "../../primitives/file-row.tsx";
 import { SourceDiff } from "../../primitives/source-diff.tsx";
 import { SourceDiffTags, SourceTags } from "../../primitives/source-diff-values.tsx";
 import { Button } from "./button.tsx";
@@ -275,6 +276,34 @@ export const ConfirmFocusesControl: Story = {
 		await screen.findByRole("dialog", { name: "요약" });
 		await userEvent.click(screen.getByRole("button", { name: "확인" }));
 		await waitFor(() => expect(canvas.getByRole("textbox", { name: "요약" })).toHaveFocus());
+	},
+};
+
+/** 파일을 여럿 두는 칸: 확인하면 파일 줄의 `빼기`가 아니라 이름 줄 끝의 `추가`로 간다. */
+export const ConfirmFocusesTrail: Story = {
+	name: "확인 뒤 이름 줄 끝 단추로",
+	render: (args) => (
+		<Field
+			label="사진"
+			trail={
+				<Button variant="quiet" size="2xs">
+					추가
+				</Button>
+			}
+			source={
+				<FieldSource state="unseen" name="사진" cardSide="bottom" onConfirm={args.onConfirm}>
+					원문
+				</FieldSource>
+			}
+		>
+			<FileRow name="cover.png" onRemove={fn()} removeLabel="cover.png 빼기" />
+		</Field>
+	),
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "사진 미확인" }));
+		await screen.findByRole("dialog", { name: "사진" });
+		await userEvent.click(screen.getByRole("button", { name: "확인" }));
+		await waitFor(() => expect(canvas.getByRole("button", { name: "추가" })).toHaveFocus());
 	},
 };
 

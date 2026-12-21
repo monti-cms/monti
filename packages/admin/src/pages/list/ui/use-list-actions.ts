@@ -5,6 +5,7 @@ import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { entryHasPublished } from "../../../entities/entry/model/entry.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
 import { useFolderActions } from "../../../entities/folder/ui/use-folder-actions.ts";
+import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { runPerEntry } from "../../../shared/lib/run-per-entry.ts";
@@ -41,6 +42,7 @@ export function useListActions({
 	const client = useAdminClient();
 	const queryClient = useQueryClient();
 	const m = useMessages();
+	const copy = usePublishCopy();
 	const { run: runLocked } = lock;
 	const { show: showToast } = notice;
 
@@ -150,13 +152,13 @@ export function useListActions({
 		await runLocked(async () => {
 			setUnpublishConfirm(null);
 			if (target.bulk) {
-				await bulk(target.ids, (id) => client.entries.unpublish({ id, locale }), m.list.unpublished);
+				await bulk(target.ids, (id) => client.entries.unpublish({ id, locale }), copy.unpublished);
 				return;
 			}
 			const id = target.ids[0] ?? "";
-			await single(() => client.entries.unpublish({ id, locale }).then(() => {}), m.list.unpublished);
+			await single(() => client.entries.unpublish({ id, locale }).then(() => {}), copy.unpublished);
 		});
-	}, [bulk, client, m.list.unpublished, runLocked, single, unpublishConfirm]);
+	}, [bulk, client, copy.unpublished, runLocked, single, unpublishConfirm]);
 
 	const moveEntries = (ids: string[], targetFolderId: string | null) => {
 		if (ids.length === 0) return Promise.resolve();
@@ -204,13 +206,10 @@ export function useListActions({
 		},
 		moveFolderToParent,
 		publishOne: (entry: Entry) =>
-			runSingle(
-				() => client.entries.publish({ id: entry.id, locale: selectedLocale }).then(() => {}),
-				m.list.published,
-			),
+			runSingle(() => client.entries.publish({ id: entry.id, locale: selectedLocale }).then(() => {}), copy.published),
 		unpublishOne: (entry: Entry) => setUnpublishConfirm({ ids: [entry.id], bulk: false, locale: selectedLocale }),
 		duplicateOne: (entry: Entry) =>
-			runSingle(() => client.entries.duplicate({ id: entry.id }).then(() => {}), m.list.duplicated),
+			runSingle(() => client.entries.duplicate({ id: entry.id }).then(() => {}), copy.duplicated),
 		requestTrashEntry: (entry: Entry) => {
 			if (entryHasPublished(entry)) setTrashConfirm({ kind: "entry", ids: [entry.id] });
 			else void executeTrashEntries([entry.id]);
@@ -227,7 +226,7 @@ export function useListActions({
 		confirmUnpublish,
 		undoTrash,
 		bulkPublish: (ids: string[]) =>
-			runBulk(ids, (id) => client.entries.publish({ id, locale: selectedLocale }), m.list.published),
+			runBulk(ids, (id) => client.entries.publish({ id, locale: selectedLocale }), copy.published),
 		bulkUnpublish: (ids: string[]) => {
 			if (ids.length > 0) setUnpublishConfirm({ ids, bulk: true, locale: selectedLocale });
 		},

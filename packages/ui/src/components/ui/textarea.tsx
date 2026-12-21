@@ -22,7 +22,7 @@ const DIFF = {
 
 /** 본문 위에 바로 쓰는 칸. 글만 보이고 면도 초점 고리도 없다. */
 const BARE =
-	"field-sizing-content block w-full resize-none border-0 bg-transparent p-0 font-sans outline-none placeholder:text-ink-soft focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40";
+	"field-sizing-content block w-full resize-none border-0 bg-transparent p-0 font-sans outline-none placeholder:text-ink-soft disabled:placeholder:text-ink dark:placeholder:text-ink-soft/70 dark:disabled:placeholder:text-ink focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40";
 
 export function Textarea({ variant = "filled", diff, ...props }: TextareaProps) {
 	return (
@@ -39,7 +39,7 @@ export function Textarea({ variant = "filled", diff, ...props }: TextareaProps) 
 					variant === "caption" && cn(BARE, "min-h-6 text-ink-soft text-type-menu"),
 					variant === "filled" &&
 						cn(
-							"field-sizing-content state-layer flex min-h-21 w-full resize-none rounded-control border border-transparent bg-fill px-3.5 py-2.5 text-ink text-type-body outline-none placeholder:font-normal placeholder:text-ink-soft",
+							"field-sizing-content state-layer flex min-h-21 w-full resize-none rounded-control border border-transparent bg-fill px-3.5 py-2.5 text-ink text-type-body outline-none placeholder:font-normal placeholder:text-ink-soft disabled:placeholder:text-ink dark:placeholder:text-ink-soft/85 dark:disabled:placeholder:text-ink",
 							fieldFocus,
 							fieldInvalid,
 							"disabled:cursor-not-allowed disabled:opacity-40",

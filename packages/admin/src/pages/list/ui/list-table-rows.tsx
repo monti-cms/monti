@@ -115,8 +115,8 @@ export function EntryTableRow({
 	onToggleSelect: (id: string, checked: boolean) => void;
 }) {
 	const m = useMessages();
-	const { rawTitle, displayTitle, status, isFallback, sourceLocale, listeners, setNodeRef, isDragging } =
-		useEntryItemDrag({ entry, selectedLocale, selected, selectedIds, untitled: m.list.untitled });
+	const { rawTitle, displayTitle, status, statusLabel, isFallback, sourceLocale, listeners, setNodeRef, isDragging } =
+		useEntryItemDrag({ entry, selectedLocale, selected, selectedIds });
 
 	return (
 		<ContextMenu
@@ -144,7 +144,7 @@ export function EntryTableRow({
 						if (col.kind === "status") {
 							return (
 								<TableCell key={col.key}>
-									<StatusDot status={status} label={m.list.statusLabels[status]} />
+									<StatusDot status={status} label={statusLabel} />
 								</TableCell>
 							);
 						}

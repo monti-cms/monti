@@ -85,12 +85,12 @@ const r1 = (() => {
 })();
 
 export const SidePanelPublishDoesNotRetarget: Story = {
-	name: "회귀: 옆 패널에서 앞 태그를 발행하는 동안 다른 태그를 열어도, 뒤 태그의 저장은 뒤 태그로 간다",
+	name: "회귀: 옆 패널에서 앞 태그를 공개하는 동안 다른 태그를 열어도, 뒤 태그의 저장은 뒤 태그로 간다",
 	render: r1.render,
 	play: async ({ canvas, canvasElement }) => {
 		const name = () => canvas.findByRole<HTMLInputElement>("textbox", { name: "이름" });
 		await waitFor(async () => expect((await name()).value).toBe("리뷰"));
-		await userEvent.click(canvas.getByRole("button", { name: "발행하기" }));
+		await userEvent.click(canvas.getByRole("button", { name: "공개하기" }));
 		r1.bag.routeTo(TAG2_ID);
 		await waitFor(async () => expect((await name()).value).toBe("디자인"));
 		await wait(600);
