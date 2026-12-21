@@ -769,7 +769,7 @@ export const ko: Messages = {
 		retry: "다시 시도",
 		loading: "불러오는 중…",
 		booleanYes: "예",
-		booleanNo: "아니오",
+		booleanNo: "아니요",
 		bulkSummary: (ok, fail) => `${ok}건 완료, ${fail}건 실패`,
 	},
 	editor: {

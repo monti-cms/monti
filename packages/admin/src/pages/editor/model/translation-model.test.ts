@@ -178,7 +178,7 @@ describe("언어 메뉴 항목", () => {
 describe("원문 필드 값의 글", () => {
 	const words: SourceValueWords = {
 		yes: "예",
-		no: "아니오",
+		no: "아니요",
 		empty: "—",
 		missingEntry: "없는 글",
 		missingMedia: "없는 파일",
@@ -219,7 +219,7 @@ describe("원문 필드 값의 글", () => {
 		]).toEqual([
 			"요약",
 			"예",
-			"아니오",
+			"아니요",
 			"0",
 			"2026-12-10",
 			"a",

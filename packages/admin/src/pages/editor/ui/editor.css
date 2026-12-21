@@ -269,7 +269,7 @@
 
 .ma-editor-canvas[data-linking][data-link-hit] .ProseMirror [data-block-id]:not(:has([data-block-id])):hover {
 	background: var(--monti-fill);
-	outline: 6px solid var(--monti-fill);
+	outline: 4px solid var(--monti-fill);
 }
 
 /* 원문 칸 각주: 편집기 각주(`FootnoteItem`의 13/20)와 같은 글자. 떼어 놓은 읽기 본문(`.ma-reading[data-compact]`)의 14/22를 쓰지 않는다. */

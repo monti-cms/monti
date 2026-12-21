@@ -67,7 +67,7 @@ function markSpot(root: HTMLElement, element: HTMLElement): Spot {
 	};
 }
 
-/** 연결 모드에서 마우스를 올린 블록의 왼쪽 여백에 서는 연결 표시. 누름을 가로채지 않는다. */
+/** 연결 모드에서 마우스를 올린 블록의 왼쪽 여백에 서는 연결 표시. 블록을 감싼 4px 면에서 4px 떨어진다. 누름을 가로채지 않는다. */
 export function LinkTargetMark({ editor, target }: { editor: Editor; target: HTMLElement }) {
 	const root = editor.view.dom;
 	return (
@@ -75,7 +75,7 @@ export function LinkTargetMark({ editor, target }: { editor: Editor; target: HTM
 			<span
 				data-slot="link-target-mark"
 				aria-hidden
-				className="pointer-events-none flex size-6 items-center justify-center rounded-mark bg-primary text-on-primary"
+				className="pointer-events-none me-1 flex size-6 items-center justify-center rounded-mark bg-primary text-on-primary"
 			>
 				<Icon icon={Link2} size="sm" />
 			</span>
