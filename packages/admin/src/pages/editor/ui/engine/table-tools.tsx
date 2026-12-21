@@ -109,12 +109,12 @@ export function TableTools({ editor }: { editor: Editor }) {
 	const columns = columnCount(table.node);
 	const rows = table.node.childCount;
 	const edit = (change: TableEdit) => editBody(editor, (tr) => editTable(tr, table, change), { scroll: false });
+	// 더하기 띠는 감싼 칸의 바깥 테두리에서 4px 떨어진다. 바깥 줄은 표가 아니라 감싼 칸이 그린다.
 	const edge = (along: "column" | "row") => () => {
 		const visible = (element.closest(".ma-table-wrap") ?? element).getBoundingClientRect();
-		const { top, bottom, height } = element.getBoundingClientRect();
 		return along === "column"
-			? { left: visible.right + 4, top, width: 16, height }
-			: { left: visible.left, top: bottom + 4, width: visible.width, height: 16 };
+			? { left: visible.right + 4, top: visible.top, width: 16, height: visible.height }
+			: { left: visible.left, top: visible.bottom + 4, width: visible.width, height: 16 };
 	};
 	return (
 		<>

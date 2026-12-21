@@ -7,7 +7,7 @@ import {
 	type RenderComponents,
 	type RenderMedia,
 } from "@monti-cms/render";
-import { useMemo } from "react";
+import { type CSSProperties, useMemo } from "react";
 
 /** 그림: render의 `<figure>`에 관리자 캡션(`caption` 단계, 흐림). 미디어를 찾지 못한 그림은 대체 글만 남긴다. */
 function ReadingImage({ attrs, media }: BlockRenderProps<{ alt?: string; caption?: string }>) {
@@ -52,10 +52,30 @@ function ReadingFile({ attrs, media }: BlockRenderProps<{ url?: string; label?: 
 }
 
 /**
+ * 표: 편집기의 표(`TableView`)처럼 감싼 칸이 둥근 바깥 테두리를 그리고 가로로 스크롤한다. 열 수(`--ma-table-cols`)로 좁은 칸에서도
+ * 열마다 최소 폭을 지킨다.
+ */
+function ReadingTable({ attrs, children }: BlockRenderProps<{ rows?: unknown }>) {
+	if (children === null) return null;
+	const firstRow = Array.isArray(attrs.rows) ? attrs.rows.find(Array.isArray) : undefined;
+	const cols = firstRow && firstRow.length > 0 ? firstRow.length : 1;
+	return (
+		<div className="ma-table-wrap">
+			<table style={{ "--ma-table-cols": cols } as CSSProperties}>{children}</table>
+		</div>
+	);
+}
+
+/**
  * 관리자가 render에 주는 components 맵. 관리자 모양이 필요한 블록만 덮고, 나머지(사이트의 맞춤 블록 포함)는 render의
  * 기본 시맨틱 HTML에 맡긴다. 타이포는 `reading.css`가 Monti 토큰으로 입힌다.
  */
-const adminComponents: RenderComponents = { image: ReadingImage, file: ReadingFile, link: ReadingLink };
+const adminComponents: RenderComponents = {
+	image: ReadingImage,
+	file: ReadingFile,
+	link: ReadingLink,
+	table: ReadingTable,
+};
 
 export interface ReadingDocProps {
 	doc: Doc;

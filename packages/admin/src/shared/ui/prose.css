@@ -19,7 +19,7 @@
 :is(.ma-editor-canvas .ProseMirror, .ma-reading) ol,
 :is(.ma-editor-canvas .ProseMirror, .ma-reading) blockquote,
 :is(.ma-editor-canvas .ProseMirror, .ma-reading) figure,
-:is(.ma-editor-canvas .ProseMirror, .ma-reading) table {
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) .ma-table-wrap {
 	margin-block: 0 1rem;
 }
 
@@ -106,7 +106,16 @@
 	margin-block: 1.5rem;
 }
 
-/* 표: 4면 테두리의 전폭 표. 편집기는 열 폭을 `col`과 `--ma-table-cols`로 주고, 칸이 좁으면 감싼 칸이 가로로 스크롤한다. */
+/*
+ * 표: 감싼 칸(`.ma-table-wrap`, 편집기의 `TableView` · 읽기의 `ReadingTable`)이 둥근 바깥 테두리를 그리고, 칸이 좁으면 가로로 스크롤한다.
+ * 열 폭은 `col`과 `--ma-table-cols`로 준다. 스크롤 칸이 둥근 모서리로 안을 잘라 머리 칸 바탕 · 고른 칸이 모서리를 넘지 않는다.
+ */
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) .ma-table-wrap {
+	overflow-x: auto;
+	border: 1px solid var(--monti-line);
+	border-radius: var(--monti-corner-control);
+}
+
 :is(.ma-editor-canvas .ProseMirror, .ma-reading) table {
 	width: 100%;
 	min-width: calc(var(--ma-table-cols, 1) * 5.5rem);
@@ -126,4 +135,27 @@
 :is(.ma-editor-canvas .ProseMirror, .ma-reading) th {
 	background: var(--monti-fill);
 	font-weight: var(--monti-text-prose-h3-weight);
+}
+
+/*
+ * 바깥 줄은 감싼 칸의 테두리가 그리므로 가장자리 칸의 바깥쪽 테두리를 지워 두 줄이 겹치지 않게 한다. 머리(`thead`)와 몸(`tbody`)이
+ * 둘 다 있든, 몸만 있든(편집기 · 머리 없는 표), 머리 한 줄만 있든 표의 첫 줄 위와 끝 줄 아래만 지운다. `원문 삭제` 상자에 담긴 표는
+ * 감싼 칸이 오류 상자라 칸 테두리를 그대로 둔다.
+ */
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) .ma-table-wrap:not([data-orphan-block]) > table {
+	& tr > :is(th, td):first-child {
+		border-inline-start: 0;
+	}
+
+	& tr > :is(th, td):last-child {
+		border-inline-end: 0;
+	}
+
+	& :is(tbody, thead:not(:has(~ tbody))) > tr:last-child > :is(th, td) {
+		border-bottom: 0;
+	}
+
+	& :is(thead, tbody:not(thead ~ tbody)) > tr:first-child > :is(th, td) {
+		border-top: 0;
+	}
 }
