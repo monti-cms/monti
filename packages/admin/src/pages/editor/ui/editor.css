@@ -256,20 +256,71 @@
 
 /*
  * 클릭 연결 모드: 본문은 테두리 · 점선 없이 그대로 두고, 말단 블록만 누를 수 있다는 커서를 보인다(컨테이너는 고르지 않는다).
- * 연결할 수 있는 블록에 마우스를 올리면(`data-link-hit`, 왼쪽 여백의 연결 표시와 같은 때) 테두리 없는 채운 면이 블록을 감싼다.
- * 면을 같은 색 `outline`으로 넓혀 글 둘레에 여유를 주므로 상자 크기 · 자리가 바뀌지 않는다(선으로 보이지 않는다).
+ * 연결할 수 있는 블록에 마우스를 올리면(`data-link-hit`, 왼쪽 여백의 연결 표시와 같은 때) 블록 뒤에 테두리 없는 채운 면이 떠오른다.
+ * 면은 `::before`라 상자 크기 · 자리가 바뀌지 않고, 원문 칸의 `SourceBlock`처럼 글 둘레에 좌우 10px · 위아래 6px 여유를 둔다.
+ * 투명도만 바뀌어 면 말고 다른 색이 비치지 않는다.
  */
 .ma-editor-canvas[data-linking] .ProseMirror [data-block-id]:not(:has([data-block-id])) {
+	position: relative;
+	z-index: 0;
 	cursor: pointer;
-	border-radius: var(--monti-corner-control);
-	transition:
-		background-color 120ms ease-out,
-		outline-color 120ms ease-out;
 }
 
-.ma-editor-canvas[data-linking][data-link-hit] .ProseMirror [data-block-id]:not(:has([data-block-id])):hover {
+.ma-editor-canvas[data-linking] .ProseMirror [data-block-id]:not(:has([data-block-id]), .is-editor-empty)::before,
+.ma-editor-canvas[data-linking] .ProseMirror .ma-table-wrap[data-block-id] > table::before {
+	content: "";
+	position: absolute;
+	inset: -0.375rem -0.625rem;
+	z-index: -1;
+	border-radius: var(--monti-corner-control);
 	background: var(--monti-fill);
-	outline: 4px solid var(--monti-fill);
+	opacity: 0;
+	pointer-events: none;
+	transition: opacity 120ms ease-out;
+
+	@media (prefers-reduced-motion: reduce) {
+		transition: none;
+	}
+}
+
+.ma-editor-canvas[data-linking][data-link-hit] .ProseMirror [data-block-id]:not(:has([data-block-id])):hover::before,
+.ma-editor-canvas[data-linking][data-link-hit] .ProseMirror .ma-table-wrap[data-block-id]:hover > table::before {
+	opacity: 1;
+}
+
+/* 인용 안의 글은 인용 선을, 목록 · 할 일 항목의 글은 점 · 번호 · 체크박스를 덮지 않게 왼쪽 여유를 줄인다. */
+.ma-editor-canvas[data-linking] .ProseMirror blockquote > [data-block-id]:not(:has([data-block-id]))::before {
+	inset-inline-start: -0.5rem;
+}
+
+.ma-editor-canvas[data-linking]
+	.ProseMirror
+	:is(li, .node-taskItem)
+	[data-block-id]:not(:has([data-block-id]))::before {
+	inset-inline-start: -0.25rem;
+}
+
+/* 구분선은 브라우저가 넘친 부분을 잘라(`overflow: hidden`) 면이 보이지 않으므로 연결하는 동안만 풀어 준다. */
+.ma-editor-canvas[data-linking] .ProseMirror hr[data-block-id] {
+	overflow: visible;
+}
+
+/*
+ * 표는 가로로 스크롤하는 칸이라 칸에 깐 면은 밖으로 내민 부분이 잘리고 스크롤하면 밀려난다. 면을 안쪽 표에 깔아 모든 열을 채운다
+ * (각진 바깥 테두리가 경계가 된다).
+ */
+.ma-editor-canvas[data-linking] .ProseMirror .ma-table-wrap[data-block-id]:not(:has([data-block-id]))::before {
+	content: none;
+}
+
+.ma-editor-canvas[data-linking] .ProseMirror .ma-table-wrap[data-block-id] > table {
+	position: relative;
+	z-index: 0;
+}
+
+.ma-editor-canvas[data-linking] .ProseMirror .ma-table-wrap[data-block-id] > table::before {
+	inset: 0;
+	border-radius: 0;
 }
 
 /* 원문 칸 각주: 편집기 각주(`FootnoteItem`의 13/20)와 같은 글자. 떼어 놓은 읽기 본문(`.ma-reading[data-compact]`)의 14/22를 쓰지 않는다. */

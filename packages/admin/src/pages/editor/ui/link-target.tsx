@@ -53,21 +53,27 @@ export function useLinkTarget(
 	return target?.isConnected ? target : null;
 }
 
-/** 표시가 설 자리: 본문(또는 왼쪽으로 내민 블록 상자)의 왼쪽 끝, 블록 첫 줄의 높이. */
+/** 마우스를 올린 블록 뒤 채운 면이 본문 왼쪽 끝 밖으로 내민 폭(px). editor.css의 연결 모드 `::before`와 같다. */
+const FILL_BLEED = 10;
+
+/** 표시가 설 자리: 채운 면(또는 더 왼쪽으로 내민 블록 상자)의 왼쪽 끝, 블록 첫 줄의 높이. */
 function markSpot(root: HTMLElement, element: HTMLElement): Spot {
 	const box = element.getBoundingClientRect();
 	const style = getComputedStyle(element);
 	const inset = (Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.borderTopWidth) || 0);
 	const line = Number.parseFloat(style.lineHeight) || box.height - inset;
 	return {
-		left: Math.min(root.getBoundingClientRect().left, box.left),
+		left: Math.min(root.getBoundingClientRect().left - FILL_BLEED, box.left),
 		top: box.top + inset,
 		width: 0,
 		height: Math.min(line, box.height - inset),
 	};
 }
 
-/** 연결 모드에서 마우스를 올린 블록의 왼쪽 여백에 서는 연결 표시. 블록을 감싼 4px 면에서 4px 떨어진다. 누름을 가로채지 않는다. */
+/**
+ * 연결 모드에서 마우스를 올린 블록의 왼쪽 여백에 서는 연결 표시. 늘 같은 세로줄에 서서, 맨 바깥 블록의 채운 면(원문 삭제 블록은 오류 상자)과는
+ * 8px 떨어진다. 인용 · 목록 · 표처럼 안쪽에서 시작하는 블록과는 그만큼 더 떨어진다. 누름을 가로채지 않는다.
+ */
 export function LinkTargetMark({ editor, target }: { editor: Editor; target: HTMLElement }) {
 	const root = editor.view.dom;
 	return (
