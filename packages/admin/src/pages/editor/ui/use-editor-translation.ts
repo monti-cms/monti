@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { isComposingKey } from "../../../shared/lib/keyboard.ts";
 import { blockIdSet } from "../model/translation-model.ts";
@@ -42,7 +42,24 @@ export function useEditorTranslation({ ctrl, openSettings, onOpenEntry, pushToas
 
 	const activeCursor = cursor !== null && draftBlockIds.has(cursor.id) ? cursor : null;
 
-	const cancelLinking = useCallback(() => setLinkingSourceId(null), []);
+	// 막대(`취소` · 막대에서 누른 Esc)로 빠져나오면 막대가 사라지며 초점이 BODY로 빠지지 않게, 잇기를 시작한 원문 블록의 `연결`로 돌려준다.
+	const focusBackRef = useRef<string | null>(null);
+	const cancelLinking = useCallback(() => {
+		const active = document.activeElement;
+		const fromBar = active === null || active === document.body || active.closest('[data-slot="mode-bar"]') !== null;
+		focusBackRef.current = fromBar ? linkingSourceId : null;
+		setLinkingSourceId(null);
+	}, [linkingSourceId]);
+	const blockOf = jump.blockOf;
+	useLayoutEffect(() => {
+		const sourceId = focusBackRef.current;
+		if (linkingSourceId !== null || sourceId === null) return;
+		focusBackRef.current = null;
+		const action = blockOf(sourceId)?.querySelector<HTMLElement>(
+			'[data-slot="source-block-margin"] button:not([disabled])',
+		);
+		if (action?.isConnected) action.focus();
+	}, [linkingSourceId, blockOf]);
 	const toggleLinking = useCallback(
 		(sourceId: string) => setLinkingSourceId((prev) => (prev === sourceId ? null : sourceId)),
 		[],
@@ -69,7 +86,7 @@ export function useEditorTranslation({ ctrl, openSettings, onOpenEntry, pushToas
 		const onKey = (event: KeyboardEvent) => {
 			if (isComposingKey(event)) return;
 			const inBody = event.target instanceof Element && event.target.closest(".ProseMirror") !== null;
-			if (event.key === "Escape") setLinkingSourceId(null);
+			if (event.key === "Escape") cancelLinking();
 			else if (event.key === "Enter" && inBody && activeCursor !== null) pickLinkTarget(activeCursor.id);
 			else return;
 			event.preventDefault();
@@ -77,7 +94,7 @@ export function useEditorTranslation({ ctrl, openSettings, onOpenEntry, pushToas
 		};
 		window.addEventListener("keydown", onKey, true);
 		return () => window.removeEventListener("keydown", onKey, true);
-	}, [linkingSourceId, activeCursor, pickLinkTarget]);
+	}, [linkingSourceId, activeCursor, pickLinkTarget, cancelLinking]);
 
 	return {
 		...confirmation,

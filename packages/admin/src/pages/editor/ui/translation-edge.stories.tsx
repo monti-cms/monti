@@ -213,23 +213,26 @@ export const CancelLinkingMode: Story = {
 		await userEvent.click(within(bar).getByRole("button", { name: /^취소/ }));
 		// 판 아래 가운데에 뜬 막대가 열리고, `취소`로 닫힌다.
 		// ADM-TRN-18.1
-		await waitFor(() =>
+		await waitFor(async () =>
 			expect([
 				floating,
 				screen.queryByText("연결할 번역 블록을 클릭하세요"),
 				cancellingLink.calls("translationStatus.update"),
-			]).toEqual([true, null, []]),
+				document.activeElement === within(await sourceBlock("첫째 원문")).getByRole("button", { name: "연결" }),
+			]).toEqual([true, null, [], true]),
 		);
 
 		await pressInBlock("첫째 원문", "연결");
 		await screen.findByText("연결할 번역 블록을 클릭하세요");
+		(document.querySelector('[data-slot="mode-bar"] button') as HTMLElement).focus();
 		await userEvent.keyboard("{Escape}");
 		// ADM-TRN-18.2
-		await waitFor(() =>
+		await waitFor(async () =>
 			expect([
 				screen.queryByText("연결할 번역 블록을 클릭하세요"),
 				cancellingLink.calls("translationStatus.update"),
-			]).toEqual([null, []]),
+				document.activeElement === within(await sourceBlock("첫째 원문")).getByRole("button", { name: "연결" }),
+			]).toEqual([null, [], true]),
 		);
 	},
 };
@@ -747,7 +750,7 @@ const titleFocusScene = translationScene({
 export const TitleFocusAndOrphanRelink: Story = {
 	name: "회귀: 제목 칸에 초점을 두면 원문 제목이 강조되고, 새 원문을 삭제된 원문 자리에 연결하면 원문 삭제 경고가 사라진다",
 	render: titleFocusScene.render,
-	play: async ({ canvasElement }) => {
+	play: async ({ canvas, canvasElement }) => {
 		const box = await loadedTitle("Hello");
 		await userEvent.click(box);
 		await waitFor(async () => expect((await sourceBlock("안녕")).dataset.active).toBe("true"));
@@ -755,9 +758,38 @@ export const TitleFocusAndOrphanRelink: Story = {
 		await waitFor(async () => expect((await sourceBlock("안녕")).dataset.active).toBeUndefined());
 
 		await screen.findByRole("button", { name: "원문 삭제" });
-		await pressInBlock("첫째 원문", "연결");
-		await userEvent.click(await within(await findBody(canvasElement)).findByText("First"));
+		const body = await findBody(canvasElement);
+		const orphan = body.querySelector<HTMLElement>('[data-block-id="en-1"]') as HTMLElement;
+		const place = () => [orphan.getBoundingClientRect().top, orphan.getBoundingClientRect().height, body.scrollHeight];
+		const linkingKeepsPlace = async () => {
+			const before = place();
+			await pressInBlock("첫째 원문", "연결");
+			await screen.findByText("연결할 번역 블록을 클릭하세요");
+			return [before, place()];
+		};
+		// 연결 모드에 들어가도 원문 삭제 블록의 상자가 그대로라 행 맞춤을 켜든 끄든 본문이 밀리지 않는다.
+		const [alignedBefore, alignedDuring] = await linkingKeepsPlace();
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByText("연결할 번역 블록을 클릭하세요")).toBeNull());
+		const toggle = canvas.getByRole("button", { name: "행 맞춤" });
+		await userEvent.click(toggle);
+		await expect(toggle).toHaveAttribute("aria-pressed", "false");
+		const badge = screen.getByRole("button", { name: "원문 삭제" }).getBoundingClientRect();
+		const [before, during] = await linkingKeepsPlace();
+		// `원문 삭제` 단추 자리를 눌러도 단추가 아니라 블록이 눌린다.
+		const hit = document.elementFromPoint(badge.left + badge.width / 2, badge.top + badge.height / 2);
+		expect([alignedDuring, during, hit?.closest('[data-block-id="en-1"]') === orphan]).toEqual([
+			alignedBefore,
+			before,
+			true,
+		]);
+		await userEvent.click(await within(body).findByText("First"));
+		expect(screen.queryByRole("dialog")).toBeNull();
 		await waitFor(() => expect(screen.queryByRole("button", { name: "원문 삭제" })).toBeNull());
+
+		// 다음 스토리에 영향이 없도록 다시 켜 둔다.
+		await userEvent.click(toggle);
+		await expect(toggle).toHaveAttribute("aria-pressed", "true");
 	},
 };
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { TranslationStatus } from "../../../data/types.ts";
 import { type JumpTarget, nextJump, type PendingStatus } from "../model/translation-model.ts";
 
@@ -34,6 +34,7 @@ export function useSourceJump({ status, titleKey, titleIn, openSettings }: UseSo
 	const [arriving, setArriving] = useState<(JumpTarget & { selector: string }) | null>(null);
 	const visited = useRef<Record<PendingStatus, JumpTarget | null>>({ outdated: null, unseen: null });
 	const blocks = useRef(new Map<string, HTMLElement>());
+	const blockOf = useCallback((key: string) => blocks.current.get(key) ?? null, []);
 
 	// 원문 칸이나 글 설정이 함께 열린 뒤에 그 안의 자리로 간다. 원문 삭제 블록은 오른쪽 번역 블록으로 간다.
 	useEffect(() => {
@@ -64,6 +65,8 @@ export function useSourceJump({ status, titleKey, titleIn, openSettings }: UseSo
 		setOpenRemoved,
 		goOutdated: () => go("outdated"),
 		goUnseen: () => go("unseen"),
+		/** 원문 칸에 그려진 블록(제목은 필드 키)의 자리. */
+		blockOf,
 		/** 원문 칸의 블록(제목은 필드 키)마다 카드의 여닫기와 화면 자리를 잇는다. */
 		cardOf: (key: string) => ({
 			open: openCard === key,

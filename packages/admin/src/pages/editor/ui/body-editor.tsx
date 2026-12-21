@@ -228,16 +228,11 @@ export function BodyEditor({
 						<TableTools editor={editor} />
 					</>
 				) : null}
-				{editor &&
-				!readOnly &&
-				!linking &&
-				removedBlocks &&
-				removedBlocks.length > 0 &&
-				onKeepRemoved &&
-				onDeleteRemoved ? (
+				{editor && !readOnly && removedBlocks && removedBlocks.length > 0 && onKeepRemoved && onDeleteRemoved ? (
 					<OrphanTools
 						editor={editor}
 						removedBlocks={removedBlocks}
+						linking={linking}
 						openId={openRemovedId}
 						onOpenChange={onOpenRemovedChange}
 						onKeep={onKeepRemoved}
