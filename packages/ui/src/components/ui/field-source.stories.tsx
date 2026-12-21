@@ -74,8 +74,12 @@ export const Outdated: Story = {
 		await waitFor(() => expect(card).toBeVisible());
 		await expect(within(card).getByText("만들고").tagName).toBe("DEL");
 		await expect(card).not.toHaveTextContent("이전 원문");
+		// 판은 위아래 16px만 비우고, 좌우 16px은 세 구역이 저마다 둔다(스크롤 막대가 글이 아니라 판 끝에 서도록).
 		const { paddingTop, paddingRight, paddingBottom, paddingLeft } = getComputedStyle(card);
-		await expect([paddingTop, paddingRight, paddingBottom, paddingLeft]).toEqual(["16px", "16px", "16px", "16px"]);
+		await expect([paddingTop, paddingRight, paddingBottom, paddingLeft]).toEqual(["16px", "0px", "16px", "0px"]);
+		const box = card.getBoundingClientRect();
+		const text = (card.querySelector('[data-slot="source-diff"]') as HTMLElement).getBoundingClientRect();
+		await expect([Math.round(text.left - box.left), Math.round(box.right - text.right)]).toEqual([16, 16]);
 		await userEvent.click(screen.getByRole("button", { name: "확인" }));
 		await expect(args.onConfirm).toHaveBeenCalledOnce();
 	},
@@ -110,7 +114,7 @@ export const RichValue: Story = {
 		await expect(card).toHaveTextContent("처음 쓰는 사람");
 		// 칩 미리보기는 제 면이 있어 채운 면에 다시 담기지 않는다(면 안의 면이 아니다).
 		const body = card.querySelector('[data-slot="field-source-diff"] [data-slot="scroll-area-content"]') as HTMLElement;
-		await expect(body.firstElementChild).toHaveAttribute("data-slot", "source-tags");
+		await expect(body.firstElementChild?.firstElementChild).toHaveAttribute("data-slot", "source-tags");
 	},
 };
 
@@ -181,6 +185,32 @@ export const LongSource: Story = {
 		await expect(card).toBeVisible();
 		await userEvent.click(screen.getByRole("button", { name: "확인" }));
 		await expect(args.onConfirm).toHaveBeenCalledOnce();
+	},
+};
+
+/** 몸이 넘치면 제 안에서 스크롤하고, 스크롤 막대는 글을 덮지 않고 판의 오른쪽 끝에서 5px 떨어져 선다. */
+export const OverflowScrollbar: Story = {
+	name: "넘치는 원문 · 스크롤 막대는 판 끝에",
+	args: {
+		defaultOpen: true,
+		children: Array.from(
+			{ length: 20 },
+			() =>
+				"관리자 화면에서 API 키를 만들고, 그 키를 서버의 환경 변수에 넣은 뒤 다시 시작하면 Monti가 모델을 부를 수 있다.",
+		).join(" "),
+	},
+	play: async () => {
+		const card = await screen.findByRole("dialog", { name: "요약 원문" });
+		const viewport = card.querySelector('[data-slot="scroll-area-viewport"]') as HTMLElement;
+		await waitFor(() => expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight));
+		const thumb = () => card.querySelector('[data-slot="scroll-area-thumb"]')?.getBoundingClientRect();
+		// 카드는 95%에서 커지며 열린다. 다 열린 뒤에 잰다.
+		await waitFor(() => expect(thumb()?.width).toBe(4));
+		const box = card.getBoundingClientRect();
+		await expect(Math.round(box.right - (thumb()?.right ?? 0))).toBe(5);
+		const text = card.querySelector('[data-slot="scroll-area-content"]')?.firstElementChild
+			?.firstElementChild as HTMLElement;
+		await expect(Math.round(box.right - text.getBoundingClientRect().right)).toBe(16);
 	},
 };
 

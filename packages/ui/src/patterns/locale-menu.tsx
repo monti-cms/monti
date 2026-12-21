@@ -8,7 +8,7 @@ import { countLabel } from "../lib/translation.ts";
 import { cn } from "../lib/utils.ts";
 import { STATUS_LABELS, StatusGlyph } from "../primitives/status-dot.tsx";
 
-// 이 글의 언어를 바꾸고, 없는 언어를 더하고, 지금 언어를 관리하는 메뉴 단추. 원문 칸 머리 줄과 목록 머리에 같은 것을 둔다.
+// 이 글의 언어를 바꾸고, 없는 언어를 더하고, 지금 언어를 관리하는 메뉴 단추. 편집 화면 하단 상태 줄과 목록 머리에 같은 것을 둔다.
 // 확인 창(원문 언어로 바꾸기 · 이 언어 지우기)은 부르는 쪽이 띄운다. 단일 언어 사이트에서는 부르는 쪽이 그리지 않는다.
 
 export interface LocaleMenuItem {
@@ -43,7 +43,7 @@ export interface LocaleMenuProps {
 	onSetSource?: () => void;
 	/** 조건은 위와 같다. 빨간 항목이다. */
 	onRemove?: () => void;
-	/** `quiet`(기본)는 원문 칸 머리 줄의 진한 글자 단추, `secondary`는 목록 머리의 채운 단추다. */
+	/** `quiet`(기본)는 편집 화면 하단 상태 줄의 진한 글자 단추, `secondary`는 목록 머리의 채운 단추다. */
 	variant?: "quiet" | "secondary";
 	size?: "sm" | "md";
 	disabled?: boolean;

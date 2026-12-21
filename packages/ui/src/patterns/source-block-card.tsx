@@ -93,7 +93,7 @@ export function OutdatedTrigger({
 					>
 						<SourceCardSections
 							status={labels.changedTitle}
-							changed
+							tone="changed"
 							closeLabel={labels.close}
 							onClose={() => setOpen(false)}
 							onButtonMouseDown={keepFocus}

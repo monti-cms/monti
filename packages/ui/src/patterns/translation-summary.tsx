@@ -1,7 +1,7 @@
 import { Button } from "../foundation.ts";
 import { countLabel } from "../lib/translation.ts";
 
-// 번역 칸 머리 줄의 바로 가기. 남은 일이 있을 때만 흐린 단추로 선다. 다 확인했으면 아무것도 그리지 않는다.
+// 번역 글 편집 화면 하단 상태 줄의 바로 가기. 남은 일이 있을 때만 흐린 단추로 선다. 다 확인했으면 아무것도 그리지 않는다.
 
 export interface TranslationSummaryLabels {
 	/** 원문이 바뀐 곳의 이름. 기본 `바뀜`. */

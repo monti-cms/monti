@@ -35,7 +35,7 @@ export interface FieldSourceProps {
 	children?: ReactNode;
 	/**
 	 * `unseen` 카드에 보일 펼친 모습(`SourceTags` · `SourceMedia`). 주면 `children` 대신 보인다.
-	 * 글(문자열 · 숫자)은 `children`처럼 채운 면에 담기고, 그 밖의 것은 제 면을 가진 채 카드 판 위에 그대로 선다.
+	 * 글(문자열 · 숫자)은 `children`처럼 본 글자로, 그 밖의 것은 제 모양 그대로 카드 판 위에 선다.
 	 */
 	detail?: ReactNode;
 	/** 원문이 바뀐 칸의 비교(SourceDiff). 주면 `outdated` 카드 안에 보인다. */
@@ -163,7 +163,7 @@ export function FieldSource({
 	const outdated = state === "outdated";
 	const text = outdated ? changed : unseen;
 	const body = detail ?? children;
-	// 글은 채운 면에 담고, 칩 · 미디어 미리보기처럼 제 면이 있는 것은 판 위에 그대로 둔다(면 안의 면이 되지 않게).
+	// 글은 본 글자(SourceCardText)로 감싸고, 칩 · 미디어 미리보기처럼 제 모양이 있는 것은 판 위에 그대로 둔다.
 	const plain = typeof body === "string" || typeof body === "number" || detail == null;
 
 	return (
@@ -222,7 +222,7 @@ export function FieldSource({
 						<SourceCardSections
 							name={name}
 							status={outdated ? changedTitle : source}
-							changed={outdated}
+							tone={outdated ? "changed" : "neutral"}
 							closeLabel={close}
 							onClose={() => setOpen(false)}
 							bodySlot="field-source-diff"

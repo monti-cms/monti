@@ -36,6 +36,11 @@ export interface SourceBlockProps {
 	excluded?: boolean;
 	/** 왼쪽 자리의 높이를 글 칸 첫 줄(또는 카드 머리)의 가운데에 맞춘다. 기본 `body`. */
 	align?: SourceBlockAlign;
+	/**
+	 * 잇따른 목록 · 체크 목록 · 인용 항목처럼 촘촘히 붙는 블록. 글 칸의 위아래 여백이 6px에서 2px로 줄어,
+	 * 28px 줄의 원문 글을 간격 없이 묶으면 편집기의 4px 항목 간격과 맞는다. 카드 블록(`align="card"`)에는 효과가 없다. 기본 `false`.
+	 */
+	dense?: boolean;
 	/** 이 블록을 번역 블록과 잇는 중인지. 글 칸이 고른 면과 1px `primary` 테두리로 서고, `연결` 단추가 켜진 채 남는다. */
 	linking?: boolean;
 	/** 커서가 있는 번역 블록과 이어진 원문이면 글 칸에 옅은 면을 깐다. */
@@ -86,6 +91,16 @@ const MARGIN_HEIGHT: Record<SourceBlockAlign, string> = {
 	card: "h-13.5",
 };
 
+/** `dense`일 때의 왼쪽 자리 높이. 글 칸 위 여백이 4px 줄어 첫 줄 가운데가 4px 올라가므로 8px씩 낮다(카드는 그대로). */
+const DENSE_MARGIN_HEIGHT: Record<SourceBlockAlign, string> = {
+	body: "h-8",
+	title: "h-8",
+	h1: "h-9",
+	h2: "h-8",
+	h3: "h-7",
+	card: "h-13.5",
+};
+
 /** 가리키거나 초점이 들어오면 보이는 것. 숨은 동안에도 초점을 받고, 터치 화면에서는 늘 보인다. */
 const ON_HOVER =
 	"opacity-0 disabled:opacity-0 group-focus-within/source:opacity-100 group-focus-within/source:disabled:opacity-40 group-hover/source:opacity-100 group-hover/source:disabled:opacity-40 pointer-coarse:opacity-100 pointer-coarse:disabled:opacity-40";
@@ -99,6 +114,7 @@ export function SourceBlock({
 	state,
 	excluded = false,
 	align = "body",
+	dense = false,
 	linking = false,
 	active = false,
 	children,
@@ -132,7 +148,7 @@ export function SourceBlock({
 		>
 			<div
 				data-slot="source-block-margin"
-				className={cn("flex items-center justify-end gap-0.5", MARGIN_HEIGHT[align])}
+				className={cn("flex items-center justify-end gap-0.5", (dense ? DENSE_MARGIN_HEIGHT : MARGIN_HEIGHT)[align])}
 			>
 				{/* `연결`과 `연결 취소`는 같은 자리의 같은 단추다. 바꿔 그리면 누른 단추가 새로 만들어져 초점이 BODY로 빠진다. */}
 				{unseen && (linking || onLink || onExclude) ? (
@@ -178,7 +194,7 @@ export function SourceBlock({
 				className={cn(
 					"min-w-0 break-words text-type-body transition-colors duration-150 ease-out motion-reduce:transition-none",
 					// 카드(`rounded-around-2`)는 사방 8px 여백에 카드 모서리 + 8px로 감싼다.
-					align === "card" ? "rounded-around-4 p-2" : "rounded-control px-2.5 py-1.5",
+					align === "card" ? "rounded-around-4 p-2" : cn("rounded-control px-2.5", dense ? "py-0.5" : "py-1.5"),
 					active && "bg-fill",
 					linking && "bg-selected ring-1 ring-primary",
 					seen && !active ? "text-ink-soft" : "text-ink",

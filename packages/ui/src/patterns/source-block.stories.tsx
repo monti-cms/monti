@@ -103,6 +103,40 @@ export const Align: Story = {
 	},
 };
 
+/**
+ * 잇따른 목록 · 체크 목록 · 인용 항목(`dense`): 글 칸의 위아래 여백이 2px로 줄고, 왼쪽 자리는 8px 낮은 32px이라
+ * 단추가 기본 블록과 같은 자리에서 첫 줄에 맞는다. 원문 칸의 28px 줄 글을 간격 없이 묶으면 글과 글 사이가 편집기처럼 4px이다.
+ */
+export const Dense: Story = {
+	name: "촘촘한 항목 · 목록",
+	render: () => (
+		<div className="flex flex-col">
+			<SourceBlock state="seen" onReset={fn()}>
+				{PARAGRAPHS[0]}
+			</SourceBlock>
+			{PARAGRAPHS.slice(1, 4).map((text) => (
+				<SourceBlock key={text} state="seen" dense onReset={fn()}>
+					<span>• {text}</span>
+				</SourceBlock>
+			))}
+		</div>
+	),
+	play: async ({ canvasElement }) => {
+		const contents = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="source-block-content"]')];
+		const margins = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="source-block-margin"]')];
+		await expect(margins.map((node) => node.getBoundingClientRect().height)).toEqual([40, 32, 32, 32]);
+		await expect(contents.map((node) => getComputedStyle(node).paddingTop)).toEqual(["6px", "2px", "2px", "2px"]);
+		// 단추 자리의 가운데는 기본 블록과 같은 만큼 글 칸의 첫 줄 위에 선다(첫 줄 가운데에 맞춤).
+		const offset = (index: number) => {
+			const margin = margins[index]?.getBoundingClientRect();
+			const content = contents[index] as HTMLElement;
+			const top = content.getBoundingClientRect().top + Number.parseFloat(getComputedStyle(content).paddingTop);
+			return Math.round((margin?.top ?? 0) + (margin?.height ?? 0) / 2 - top);
+		};
+		await expect(offset(1)).toBe(offset(0));
+	},
+};
+
 export const UnseenTitle: Story = {
 	name: "확인 안 함 · 본문 제목",
 	render: () => <TitleBlock />,

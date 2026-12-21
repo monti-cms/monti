@@ -15,13 +15,17 @@ export interface ScrollAreaProps {
 	 * 트리 모양만 유지한다(모드를 바꿀 때 안쪽 편집기가 새로 마운트되지 않는다).
 	 */
 	scroll?: boolean;
-	/** 판을 자르는 모서리. 기본 `block`. 안의 `mark` 모서리 표시 · 칩 · 그림이 가장자리에 바로 붙으면(원문 카드의 몸) `mark`다. */
-	corner?: "block" | "mark";
+	/**
+	 * 판을 자르는 모서리. 기본 `block`. 안의 `mark` 모서리 표시 · 칩 · 그림이 가장자리에 바로 붙으면(원문 카드의 몸) `mark`다.
+	 * 이미 잘린 틀 안의 평평한 칸(`SourceSplit`의 두 칸)은 `none`으로 모서리를 깎지 않는다.
+	 */
+	corner?: "block" | "mark" | "none";
 }
 
 /**
  * Base UI ScrollArea 기반 커스텀 오버레이 스크롤 영역.
- * 네이티브 브라우저 스크롤바를 숨기고 카드 모서리 라운딩과 겹치지 않는 플로팅 둥근 스크롤바를 그린다.
+ * 네이티브 브라우저 스크롤바를 숨기고 플로팅 둥근 스크롤바를 그린다. 스크롤바는 위아래 4px만 비우고 칸 끝까지 닿는다.
+ * `layout="page"`(24px 모서리 판 바로 안의 PageShell 본문)만 12px을 비워 판 모서리를 피한다.
  * 끝은 흐리지 않고 판의 가장자리에서 그대로 잘린다.
  * 글과 함께 스크롤되고 잘리는 층(`scroll-area-layer`)을 두어, 글의 한 자리를 가리키는 `Anchored`가 거기에 선다.
  */
@@ -35,17 +39,19 @@ export function ScrollArea({
 	const parentHost = useOverlayHost();
 	const [layer, setLayer] = useState<HTMLElement | null>(null);
 	const [viewport, setViewport] = useState<HTMLElement | null>(null);
+	const page = layout === "page";
 	return (
 		<ScrollAreaPrimitive.Root
 			data-slot="scroll-area"
 			data-scroll={scroll ? "on" : "off"}
 			overflowEdgeThreshold={2}
-			// Viewport의 초점 고리를 둥근 판 모서리를 따라 여기에 그린다.
+			// Viewport의 초점 고리를 판 모서리(`corner`)를 따라 여기에 그린다.
 			className={
 				scroll
 					? cn(
 							"relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ring-focus/40 ring-inset has-[>:focus-visible]:ring-2",
-							corner === "mark" ? "rounded-mark" : "rounded-block",
+							corner === "mark" && "rounded-mark",
+							corner === "block" && "rounded-block",
 						)
 					: "relative flex min-h-0 min-w-0 flex-auto flex-col"
 			}
@@ -70,7 +76,7 @@ export function ScrollArea({
 					className={cn(
 						"relative flex min-w-0 flex-col",
 						scroll ? "min-h-full" : "min-h-0 flex-auto",
-						layout === "page" && "gap-3 px-6 *:first:pt-4",
+						page && "gap-3 px-6 *:first:pt-4",
 					)}
 				>
 					<OverlayHostProvider
@@ -93,7 +99,10 @@ export function ScrollArea({
 				<ScrollAreaPrimitive.Scrollbar
 					data-slot="scroll-area-scrollbar"
 					orientation="vertical"
-					className="z-20 flex w-2.5 touch-none select-none justify-center py-4 pe-1 opacity-0 transition-opacity duration-300 ease-out hover:opacity-100 hover:duration-150 active:opacity-100 data-scrolling:opacity-100 data-scrolling:duration-150"
+					className={cn(
+						"z-20 flex w-2.5 touch-none select-none justify-center pe-1 opacity-0 transition-opacity duration-300 ease-out hover:opacity-100 hover:duration-150 active:opacity-100 data-scrolling:opacity-100 data-scrolling:duration-150",
+						page ? "py-3" : "py-1",
+					)}
 				>
 					<ScrollAreaPrimitive.Thumb
 						data-slot="scroll-area-thumb"
@@ -105,7 +114,10 @@ export function ScrollArea({
 				<ScrollAreaPrimitive.Scrollbar
 					data-slot="scroll-area-scrollbar"
 					orientation="horizontal"
-					className="z-20 flex h-2.5 touch-none select-none items-center px-4 pb-1 opacity-0 transition-opacity duration-300 ease-out hover:opacity-100 hover:duration-150 active:opacity-100 data-scrolling:opacity-100 data-scrolling:duration-150"
+					className={cn(
+						"z-20 flex h-2.5 touch-none select-none items-center pb-1 opacity-0 transition-opacity duration-300 ease-out hover:opacity-100 hover:duration-150 active:opacity-100 data-scrolling:opacity-100 data-scrolling:duration-150",
+						page ? "px-3" : "px-1",
+					)}
 				>
 					<ScrollAreaPrimitive.Thumb
 						data-slot="scroll-area-thumb"
