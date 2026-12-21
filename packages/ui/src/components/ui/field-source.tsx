@@ -1,27 +1,27 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
-import { Field as FieldPrimitive } from "@base-ui/react/field";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
-import { type ReactNode, use, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { useOverlayHost } from "../../lib/overlay-host.tsx";
 import { POPUP_POSITIONER } from "../../lib/popup.ts";
-import { cn } from "../../lib/utils.ts";
-import { FieldMarkId } from "./ai-mark.tsx";
-import { Button, buttonVariants } from "./button.tsx";
+import { cn, focusRing } from "../../lib/utils.ts";
+import { Button } from "./button.tsx";
 import { SOURCE_CARD, SourceCardSections, SourceCardText } from "./source-card.tsx";
 
-// 번역 칸의 원문 값과 상태. 컨트롤 바로 아래에 한 줄로 선다. 확인한 칸(`seen`)에는 부르는 쪽이 그리지 않는다.
-// 평소에는 현재 원문 1줄 말줄임 + 끝에 `확인`(`unseen`) 또는 `바뀜`(`outdated`) 단추만 둔다.
-// 원문 줄이나 `바뀜`을 누르면 `SourceBlock`과 같은 떠 있는 카드가 왼쪽에 열려 전문·비교와 `확인`을 보인다.
+// 번역 칸의 원문 상태 단추. 칸 이름 바로 뒤(`Field`의 `source`, `Switch`의 `source`)에 작은 글자 단추로 선다.
+// 확인한 칸(`seen`)에는 부르는 쪽이 그리지 않는다. 컨트롤 아래에 원문 값을 미리 보이지 않는다(칸과 같은 모양이 겹치므로).
+// `바뀜`(`outdated`)이나 `미확인`(`unseen`)을 누르면 `SourceBlock`과 같은 떠 있는 카드가 칸 옆에 열려 비교 · 원문과 `확인`을 보인다.
 // 카드는 머리(칸 이름 · 상태 · `×`) | 스크롤하는 몸 | 바닥(`extra` · `확인`) 세 구역이다.
-// 카드가 열린 채 같은 Field의 입력칸을 눌러 타이핑해도 카드가 닫히지 않는다.
+// 카드가 열린 채 같은 칸의 입력칸을 눌러 타이핑해도 카드가 닫히지 않는다.
 
 export interface FieldSourceLabels {
 	/** `unseen` 카드 제목. 기본 `원문`. */
 	source: string;
-	/** 단추 글자. 기본 `확인`. */
+	/** 카드의 확인 단추. 기본 `확인`. */
 	confirm: string;
-	/** 원문이 바뀌었을 때 끝 단추 글자. 기본 `바뀜`. */
+	/** 원문이 바뀐 칸의 단추 글자. 기본 `바뀜`. */
 	changed: string;
+	/** 아직 확인하지 않은 칸의 단추 글자. 기본 `미확인`. */
+	unseen: string;
 	/** `outdated` 카드 제목. 기본 `원문이 바뀌었어요`. */
 	changedTitle: string;
 	/** 카드의 `×`. 기본 `닫기`. */
@@ -31,9 +31,9 @@ export interface FieldSourceLabels {
 export interface FieldSourceProps {
 	/** 아직 확인하지 않은 칸(`unseen`)이나 확인한 뒤 원문이 바뀐 칸(`outdated`). */
 	state: "unseen" | "outdated";
-	/** 지금 원문 값(글 · 칩 · 미디어 이름 등). 평소에는 1줄 말줄임으로 보이고, `detail`이 없으면 카드를 열 때 전문이 보인다. */
-	children: ReactNode;
-	/** `unseen` 카드에 보일 펼친 모습. 1줄 미리보기와 따로 보일 것(긴 목록, 미디어 미리보기)이 있을 때 준다. */
+	/** 지금 원문 값(글 · 칩 · 미디어 이름 등). `detail`이 없으면 `unseen` 카드의 몸에 보인다. */
+	children?: ReactNode;
+	/** `unseen` 카드에 보일 펼친 모습(긴 목록, 미디어 미리보기). 주면 `children` 대신 보인다. */
 	detail?: ReactNode;
 	/** 원문이 바뀐 칸의 비교(SourceDiff). 주면 `outdated` 카드 안에 보인다. */
 	diff?: ReactNode;
@@ -44,18 +44,28 @@ export interface FieldSourceProps {
 	/** 카드가 열리는 쪽. 글 설정 같은 오른쪽 패널에서는 아래 칸을 가리지 않게 `left`(기본)로 연다. */
 	cardSide?: "left" | "bottom";
 	onConfirm: () => void;
-	/** 칸 이름. 단추의 접근성 이름에 붙는다(`요약 확인` · `요약 바뀜` · `요약 원문`). */
+	/** 칸 이름. 단추의 접근성 이름(`요약 바뀜` · `요약 미확인`)과 카드 머리에 붙는다. */
 	name?: string;
-	/** `확인` 뒤에 붙는 단추(나중에 AI). */
+	/** 카드 바닥의 `확인` 앞에 붙는 단추(나중에 AI). */
 	extra?: ReactNode;
+	/** 카드의 `확인`을 끈다. */
 	disabled?: boolean;
 	labels?: Partial<FieldSourceLabels>;
 }
 
-const FOCUSABLE_IN_FIELD = 'input:not([aria-hidden="true"]), textarea, button, [tabindex]:not([tabindex="-1"])';
+/** 카드를 붙이고, 누름 · 초점이 카드를 닫지 않는 범위: 칸(`Field`) 하나나 스위치 한 줄. */
+const FIELD_SCOPE = '[data-slot="field"], [data-slot="switch-row"]';
+const FOCUSABLE = 'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
+/** 확인 뒤 초점을 받을 칸의 컨트롤. */
+const FIELD_CONTROL =
+	'input:not([aria-hidden="true"]):not([type="hidden"]), textarea, [role="switch"], [role="combobox"], [contenteditable="true"]';
 
-function staysInField(row: HTMLElement | null, details: { reason: string; event: Event }) {
-	const container = row?.closest('[data-slot="field"]') ?? row;
+function fieldScope(trigger: HTMLElement | null): HTMLElement | null {
+	return trigger?.closest<HTMLElement>(FIELD_SCOPE) ?? trigger;
+}
+
+function staysInField(trigger: HTMLElement | null, details: { reason: string; event: Event }) {
+	const container = fieldScope(trigger);
 	if (!container) return false;
 	if (details.reason === "outside-press") {
 		return details.event.target instanceof Node && container.contains(details.event.target);
@@ -66,30 +76,32 @@ function staysInField(row: HTMLElement | null, details: { reason: string; event:
 	return false;
 }
 
-/** 확인 뒤 이 줄이 사라질 때 초점이 BODY로 빠지지 않게 다음 미확인 원문 줄이나 같은 칸 컨트롤을 찾아 둔다. */
-function nextFocusAfterConfirm(row: HTMLElement | null): HTMLElement | null {
-	if (!row) return null;
-	const scope = row.closest('[data-slot="floating-panel-body"], form') ?? row.parentElement;
+/** 확인 뒤 이 단추가 사라질 때 초점이 BODY로 빠지지 않게 다음(없으면 앞) 원문 단추나 같은 칸의 컨트롤을 찾아 둔다. */
+function nextFocusAfterConfirm(trigger: HTMLElement | null): HTMLElement | null {
+	if (!trigger) return null;
+	const scope =
+		trigger.closest('[data-slot="floating-panel-body"], form') ?? trigger.closest(FIELD_SCOPE)?.parentElement;
 	if (scope) {
-		const rows = [...scope.querySelectorAll<HTMLElement>('[data-slot="field-source"]')];
-		const index = rows.indexOf(row);
-		const neighbor = rows[index + 1] ?? rows[index - 1];
-		const target = neighbor?.querySelector<HTMLElement>(
-			'[data-slot="field-source-changed"], [data-slot="field-source-confirm"], [data-slot="field-source-value"]',
-		);
-		if (target) return target;
+		const triggers = [...scope.querySelectorAll<HTMLElement>('[data-slot="field-source"]')];
+		const index = triggers.indexOf(trigger);
+		const neighbor = triggers[index + 1] ?? triggers[index - 1];
+		if (neighbor && neighbor !== trigger) return neighbor;
 	}
-	const field = row.closest('[data-slot="field"]');
+	const field = trigger.closest(FIELD_SCOPE);
 	if (!field) return null;
-	for (const candidate of field.querySelectorAll<HTMLElement>(FOCUSABLE_IN_FIELD)) {
-		if (!row.contains(candidate)) return candidate;
+	const control = field.querySelector<HTMLElement>(FIELD_CONTROL);
+	if (control) return control;
+	// 미디어 · 참조 칸처럼 컨트롤이 단추이면 이름 줄(원문 단추 · `거절 | 수락`) 밖의 첫 단추로 간다.
+	const labelRow = trigger.closest('[data-slot="field-source-slot"]')?.parentElement;
+	for (const candidate of field.querySelectorAll<HTMLElement>(FOCUSABLE)) {
+		if (!labelRow?.contains(candidate)) return candidate;
 	}
 	return null;
 }
 
 /**
- * 컨트롤 아래의 한 줄 원문 미리보기 + 끝 단추(`확인` · `바뀜`).
- * 원문 줄이나 `바뀜`을 누르면 왼쪽에 카드가 열려 전문·비교와 `확인`을 보이고, 같은 Field 입력칸을 눌러도 닫히지 않는다.
+ * 칸 이름 옆의 원문 상태 단추(`바뀜` · `미확인`). 누르면 칸 옆에 카드가 열려 비교 · 원문과 `확인`을 보이고,
+ * 같은 칸의 입력칸을 눌러도 닫히지 않는다.
  */
 export function FieldSource({
 	state,
@@ -110,11 +122,12 @@ export function FieldSource({
 		source = "원문",
 		confirm = "확인",
 		changed = "바뀜",
+		unseen = "미확인",
 		changedTitle = "원문이 바뀌었어요",
 		close = "닫기",
 	} = labels ?? {};
 	const host = useOverlayHost();
-	const rowRef = useRef<HTMLDivElement>(null);
+	const triggerRef = useRef<HTMLButtonElement>(null);
 	const [innerOpen, setInnerOpen] = useState(defaultOpen);
 	const open = host.open ?? openProp ?? innerOpen;
 	const setOpen = (next: boolean) => {
@@ -122,7 +135,7 @@ export function FieldSource({
 		onOpenChange?.(next);
 	};
 	const confirmAndFocus = () => {
-		const fallback = nextFocusAfterConfirm(rowRef.current);
+		const fallback = nextFocusAfterConfirm(triggerRef.current);
 		onConfirm();
 		setOpen(false);
 		if (fallback) {
@@ -134,89 +147,46 @@ export function FieldSource({
 		}
 	};
 	const outdated = state === "outdated";
-	const inField = use(FieldMarkId) !== undefined;
-	const previewLabel = inField ? (
-		<FieldPrimitive.Description
-			data-slot="field-source-description"
-			render={<span />}
-			className="block min-w-0 truncate"
-		>
-			{children}
-		</FieldPrimitive.Description>
-	) : (
-		<span className="block min-w-0 truncate">{children}</span>
-	);
-	const previewButton = (
-		<ButtonPrimitive
-			type="button"
-			data-slot="field-source-value"
-			aria-expanded={open}
-			aria-haspopup="dialog"
-			aria-label={name ? `${name} ${source}` : undefined}
-			onClick={() => setOpen(!open)}
-			className="flex min-h-6 min-w-6 max-w-full cursor-pointer items-center overflow-hidden rounded-mark bg-transparent text-start text-ink-soft text-type-caption outline-none transition-colors hover:text-ink focus-visible:outline-1 focus-visible:outline-focus"
-		>
-			{previewLabel}
-		</ButtonPrimitive>
-	);
+	const text = outdated ? changed : unseen;
+	const body = detail ?? children;
 
 	return (
 		<PopoverPrimitive.Root
 			open={open}
 			modal={false}
 			onOpenChange={(next, details) => {
-				// 같은 Field 안(위 입력칸 등)으로 누름·초점이 옮길 때는 원문 카드를 닫지 않는다.
-				if (!next && staysInField(rowRef.current, details)) {
+				// 같은 칸 안(입력칸 등)으로 누름 · 초점이 옮길 때는 원문 카드를 닫지 않는다.
+				if (!next && staysInField(triggerRef.current, details)) {
 					details.cancel();
 					return;
 				}
 				setOpen(next);
 			}}
 		>
-			<div
-				ref={rowRef}
+			<ButtonPrimitive
+				ref={triggerRef}
+				type="button"
 				data-slot="field-source"
 				data-state={state}
-				className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 font-sans"
+				aria-expanded={open}
+				aria-haspopup="dialog"
+				aria-label={name ? `${name} ${text}` : text}
+				onClick={() => setOpen(!open)}
+				className={cn(
+					"state-layer inline-flex h-6 flex-none cursor-pointer items-center whitespace-nowrap rounded-control bg-transparent px-1.5 font-sans text-type-caption outline-none",
+					focusRing,
+					outdated ? "font-semibold text-status-changed" : "font-medium text-ink-soft hover:text-ink",
+					open && "bg-fill",
+					open && !outdated && "text-ink",
+				)}
 			>
-				<div className="flex min-w-0">{previewButton}</div>
-				<div className="flex items-center gap-1">
-					{outdated ? (
-						<ButtonPrimitive
-							type="button"
-							data-slot="field-source-changed"
-							aria-expanded={open}
-							aria-haspopup="dialog"
-							aria-label={name ? `${name} ${changed}` : changed}
-							onClick={() => setOpen(!open)}
-							className={cn(
-								"state-layer h-6 cursor-pointer rounded-control bg-transparent px-1.5 font-semibold text-status-changed text-type-caption outline-none focus-visible:outline-1 focus-visible:outline-focus",
-								open && "bg-fill",
-							)}
-						>
-							{changed}
-						</ButtonPrimitive>
-					) : (
-						<>
-							<ButtonPrimitive
-								type="button"
-								data-slot="field-source-confirm"
-								aria-label={name ? `${name} ${confirm}` : undefined}
-								disabled={disabled}
-								onClick={confirmAndFocus}
-								className={cn(buttonVariants({ variant: "quiet", size: "xs" }), "text-ink")}
-							>
-								{confirm}
-							</ButtonPrimitive>
-							{extra}
-						</>
-					)}
-				</div>
-			</div>
+				{text}
+			</ButtonPrimitive>
 			<PopoverPrimitive.Portal container={host.container}>
 				<PopoverPrimitive.Positioner
 					{...POPUP_POSITIONER}
-					anchor={rowRef}
+					// 단추가 아니라 칸 전체에 붙여, 카드가 칸 이름이나 입력칸을 가리지 않는다.
+					anchor={() => fieldScope(triggerRef.current)}
 					side={cardSide}
 					align="start"
 					sideOffset={10}
@@ -236,14 +206,14 @@ export function FieldSource({
 							bodySlot="field-source-diff"
 							footer={
 								<>
-									{outdated ? extra : null}
+									{extra}
 									<Button variant="primary" size="sm" disabled={disabled} onClick={confirmAndFocus}>
 										{confirm}
 									</Button>
 								</>
 							}
 						>
-							{outdated && diff != null ? diff : <SourceCardText>{detail ?? children}</SourceCardText>}
+							{outdated && diff != null ? diff : body == null ? null : <SourceCardText>{body}</SourceCardText>}
 						</SourceCardSections>
 					</PopoverPrimitive.Popup>
 				</PopoverPrimitive.Positioner>

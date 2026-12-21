@@ -99,9 +99,9 @@ export const Excluded: Story = {
 	name: "번역 안 함",
 	args: { state: "seen", excluded: true, onReset: fn() },
 	play: async ({ canvas, canvasElement }) => {
-		// 흐려도 읽힌다: 글 칸은 65%로만 흐려진다.
+		// 흐려도 읽힌다: 글 칸은 60%로만 흐려진다.
 		const content = canvasElement.querySelector('[data-slot="source-block-content"]') as HTMLElement;
-		await expect(getComputedStyle(content).opacity).toBe("0.65");
+		await expect(getComputedStyle(content).opacity).toBe("0.6");
 		await expect(canvas.getByRole("group", { name: "번역 안 함" })).toBeVisible();
 		await expect(canvas.getByRole("button", { name: "제외 해제" })).toBeEnabled();
 	},

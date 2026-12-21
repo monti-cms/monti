@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Link2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { expect, fn, waitFor } from "storybook/test";
 import { ScrollArea, Textarea } from "../foundation.ts";
 import { FreshSource, MixedSource } from "../stories/translation-demo.tsx";
-import { Banner } from "./banner.tsx";
 import { LocaleMenu, type LocaleMenuItem } from "./locale-menu.tsx";
+import { ModeBar } from "./mode-bar.tsx";
 import { SourceSplit } from "./source-split.tsx";
 import { TranslationSummary } from "./translation-summary.tsx";
 
@@ -48,7 +49,7 @@ function Demo({
 	locale = "en",
 	outdated = 2,
 	unseen = 1,
-	banner,
+	floatingBar,
 }: {
 	initialOpen?: boolean;
 	initialAligned?: boolean;
@@ -56,7 +57,7 @@ function Demo({
 	locale?: string;
 	outdated?: number;
 	unseen?: number;
-	banner?: ReactNode;
+	floatingBar?: ReactNode;
 }) {
 	const [open, setOpen] = useState(initialOpen);
 	const [aligned, setAligned] = useState(initialAligned ?? false);
@@ -71,7 +72,7 @@ function Demo({
 			source={source}
 			targetHeader={<LocaleMenu locales={LOCALES} value={locale} sourceLocale="ko" onValueChange={fn()} onAdd={fn()} />}
 			toolbar={<TranslationSummary outdated={outdated} unseen={unseen} />}
-			banner={banner}
+			floatingBar={floatingBar}
 		>
 			<TargetPane scroll={!shared} />
 		</SourceSplit>
@@ -149,16 +150,57 @@ export const NoHeader: Story = {
 	},
 };
 
-/** 머리 줄과 두 칸 사이에 알림 띠가 선다. */
-export const WithBanner: Story = {
-	name: "알림 띠",
-	render: () => <Demo banner={<Banner>연결할 번역 블록을 고르세요</Banner>} />,
+/** 열림: 언어 메뉴와 남은 일 사이에 1px 세로 선이 선다. */
+export const HeaderSeparator: Story = {
+	name: "머리 줄 · 언어 메뉴 뒤 선",
 	play: async ({ canvas, canvasElement }) => {
-		const banner = canvas.getByRole("status");
+		const menu = canvas.getByRole("button", { name: "언어: English" }).getBoundingClientRect();
+		const summary = canvas.getByRole("button", { name: /다음 원문 바뀜으로 이동/ }).getBoundingClientRect();
+		const line = canvasElement.querySelector('[data-slot="source-split-separator"]') as HTMLElement;
+		await expect(line.getBoundingClientRect().width).toBe(1);
+		await expect(line.getBoundingClientRect().left).toBeGreaterThan(menu.right);
+		await expect(line.getBoundingClientRect().right).toBeLessThan(summary.left);
+	},
+};
+
+/** 남은 일이 없어 도구가 아무것도 그리지 않으면 언어 메뉴 뒤 선도 숨는다. */
+export const HeaderNothingLeft: Story = {
+	name: "머리 줄 · 남은 일 없음",
+	render: () => <Demo outdated={0} unseen={0} />,
+	play: async ({ canvasElement }) => {
+		const line = canvasElement.querySelector('[data-slot="source-split-separator"]') as HTMLElement;
+		await expect(getComputedStyle(line).display).toBe("none");
+	},
+};
+
+/** 잇는 중 안내는 두 칸을 밀지 않고 판 아래 가운데에 뜬다. */
+export const LinkingBar: Story = {
+	name: "잇는 중 · 아래 가운데 막대",
+	render: () => (
+		<Demo
+			floatingBar={
+				<ModeBar icon={Link2} shortcut="Esc" onCancel={fn()}>
+					연결할 번역 블록을 클릭하세요
+				</ModeBar>
+			}
+		/>
+	),
+	play: async ({ canvas, canvasElement }) => {
+		const status = canvas.getByRole("status");
+		await expect(status).toHaveTextContent("연결할 번역 블록을 클릭하세요");
 		const header = canvasElement.querySelector('[data-slot="source-split-header"]') as HTMLElement;
 		const body = canvasElement.querySelector('[data-slot="source-split-body"]') as HTMLElement;
-		await expect(banner.getBoundingClientRect().top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom);
-		await expect(banner.getBoundingClientRect().bottom).toBeLessThanOrEqual(body.getBoundingClientRect().top);
+		const split = canvasElement.querySelector('[data-slot="source-split"]') as HTMLElement;
+		const bar = canvasElement.querySelector('[data-slot="mode-bar"]') as HTMLElement;
+		// 두 칸은 머리 줄 바로 밑에서 시작하고, 막대는 판 바닥에서 16px 위 가운데에 뜬다.
+		await expect(body.getBoundingClientRect().top).toBe(header.getBoundingClientRect().bottom);
+		// 막대는 8px 아래에서 떠오르며 나타난다(150ms).
+		await waitFor(() => expect(split.getBoundingClientRect().bottom - bar.getBoundingClientRect().bottom).toBe(16));
+		const center = (rect: DOMRect) => rect.left + rect.width / 2;
+		await expect(
+			Math.abs(center(bar.getBoundingClientRect()) - center(split.getBoundingClientRect())),
+		).toBeLessThanOrEqual(1);
+		await expect(canvas.getByRole("button", { name: "취소 Esc" })).toBeVisible();
 	},
 };
 

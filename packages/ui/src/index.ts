@@ -96,6 +96,7 @@ export {
 	type LocaleMenuLabels,
 	type LocaleMenuProps,
 } from "./patterns/locale-menu.tsx";
+export { ModeBar, type ModeBarProps } from "./patterns/mode-bar.tsx";
 export {
 	ModelMenu,
 	type ModelMenuModel,

@@ -6,7 +6,7 @@ import { focusRing } from "../lib/utils.ts";
 
 // 편집 판 안을 원문 칸과 번역 칸으로 나누는 틀. 40px 머리 줄은 열려도 닫혀도 서고, 원문 · 언어 메뉴 · 도구가 모두 없을 때만
 // (원문 언어 하나뿐인 글) 사라져 그 높이를 본문에 돌려준다. 번역 칸 머리의 도구는 언어 메뉴 바로 뒤 왼쪽에 모인다.
-// `banner`는 머리 줄과 두 칸 사이에 선다(잇는 중 안내 등).
+// `floatingBar`(잇는 중 안내 같은 ModeBar)는 두 칸을 밀지 않고 판 아래 가운데에 뜬다.
 // 번역 칸(children)은 여닫거나 행 맞춤을 전환해도 같은 자리에 남아 편집기가 새로 만들어지지 않는다(커서와 되돌리기 기록 유지).
 
 export interface SourceSplitLabels {
@@ -38,8 +38,8 @@ export interface SourceSplitProps {
 	targetHeader?: ReactNode;
 	/** 번역 칸 머리에서 언어 메뉴 뒤에 붙는 도구(TranslationSummary, 나중의 AI 단추). 닫혀도 남는다. */
 	toolbar?: ReactNode;
-	/** 머리 줄과 두 칸 사이에 서는 알림 띠(Banner). */
-	banner?: ReactNode;
+	/** 판 아래 가운데에 뜨는 막대(ModeBar — 블록 잇는 중 안내). 두 칸을 밀지 않고 경계 손잡이 위에 뜬다. */
+	floatingBar?: ReactNode;
 	/** 원문 칸이 차지하는 몫(0~1). 주면 바깥이 정하고, 없으면 `defaultRatio`에서 시작해 스스로 기억한다. */
 	ratio?: number;
 	defaultRatio?: number;
@@ -75,7 +75,7 @@ export function SourceSplit({
 	source,
 	targetHeader,
 	toolbar,
-	banner,
+	floatingBar,
 	ratio: ratioProp,
 	defaultRatio = 0.5,
 	onRatioChange,
@@ -144,28 +144,24 @@ export function SourceSplit({
 					) : null}
 					<div className="flex h-full min-w-0 flex-1 items-center gap-2 ps-3 pe-3">
 						{targetHeader}
+						{targetHeader != null ? (
+							// 언어 메뉴와 그 뒤(`원문 보기` · 도구) 사이의 선. 뒤에 아무것도 그려지지 않으면 선도 숨는다.
+							<span
+								data-slot="source-split-separator"
+								aria-hidden="true"
+								className="h-4 w-px flex-none bg-line-soft last:hidden"
+							/>
+						) : null}
 						{!shown && source != null ? (
-							<>
-								<span aria-hidden="true" className="h-4 w-px flex-none bg-line-soft" />
-								<Button variant="quiet" size="xs" onClick={() => onOpenChange(true)}>
-									<Icon icon={Columns2} />
-									{openLabel}
-								</Button>
-							</>
+							<Button variant="quiet" size="xs" onClick={() => onOpenChange(true)}>
+								<Icon icon={Columns2} />
+								{openLabel}
+							</Button>
 						) : null}
 						{toolbar}
 					</div>
 				</div>
 			) : null}
-			{banner == null ? null : (
-				// 띠는 경계 손잡이 위에 서서 손잡이의 선을 가린다. 띠 둘레의 빈 곳은 손잡이를 그대로 누를 수 있다.
-				<div
-					data-slot="source-split-banner"
-					className="pointer-events-none relative z-20 flex-none px-3 pt-3 *:pointer-events-auto"
-				>
-					{banner}
-				</div>
-			)}
 			{/* 바깥 ScrollArea는 shared일 때만 켜져, 행 맞춤을 껐다 켜도 children이 새로 마운트되지 않는다. */}
 			<div className="flex min-h-0 min-w-0 flex-1 flex-col">
 				<ScrollArea scroll={shared}>
@@ -210,6 +206,15 @@ export function SourceSplit({
 					onReset={() => setRatio(0.5, true)}
 				/>
 			) : null}
+			{floatingBar == null ? null : (
+				// PageShell의 floatingBar와 같은 자리. 막대는 경계 손잡이 위에 뜨고, 둘레의 빈 곳은 손잡이를 그대로 누를 수 있다.
+				<div
+					data-slot="source-split-floating"
+					className="motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-3 duration-150 ease-out *:pointer-events-auto motion-safe:animate-in"
+				>
+					{floatingBar}
+				</div>
+			)}
 		</div>
 	);
 }

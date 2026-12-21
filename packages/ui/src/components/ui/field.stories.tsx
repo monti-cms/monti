@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
+import { expect, fn } from "storybook/test";
 import { Field } from "./field.tsx";
+import { FieldSource } from "./field-source.tsx";
 import { Input } from "./input.tsx";
 import { Textarea } from "./textarea.tsx";
 
@@ -37,5 +38,31 @@ export const MultiLine: Story = {
 		const area = canvas.getByRole("textbox", { name: "요약" });
 		await expect(area).toBeInvalid();
 		await expect(area).toHaveAccessibleDescription("요약은 160자까지 쓸 수 있어요");
+	},
+};
+
+/** 이름 줄: [이름] [고리] [바뀜] … [거절 | 수락]. 원문 단추는 이름 밖이라 눌러도 칸에 초점이 가지 않고, 줄 높이는 16px 그대로다. */
+export const WithSourceAndProposal: Story = {
+	name: "원문 단추 · AI 제안 (300px)",
+	args: {
+		label: "요약",
+		help: undefined,
+		proposal: { onAccept: fn(), onReject: fn() },
+		source: (
+			<FieldSource state="outdated" name="요약" onConfirm={fn()}>
+				API 키를 넣는 방법.
+			</FieldSource>
+		),
+		children: <Textarea defaultValue="How to add an API key." />,
+	},
+	decorators: [(Story) => <div className="w-75">{Story()}</div>],
+	play: async ({ canvas, canvasElement, userEvent }) => {
+		const trigger = canvas.getByRole("button", { name: "요약 바뀜" });
+		const reject = canvas.getByRole("button", { name: "요약 거절" });
+		await expect(trigger.getBoundingClientRect().right).toBeLessThan(reject.getBoundingClientRect().left);
+		const row = (canvasElement.querySelector('[data-slot="field-label"]') as HTMLElement).parentElement as HTMLElement;
+		await expect(row.getBoundingClientRect().height).toBe(16);
+		await userEvent.click(trigger);
+		await expect(canvas.getByRole("textbox", { name: "요약" })).not.toHaveFocus();
 	},
 };

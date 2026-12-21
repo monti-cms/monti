@@ -62,6 +62,7 @@ Monti의 제안이 걸린 칸의 표시다. Monti가 손끝으로 그은 한 고
 - 이름은 `label` 단계 600, 도움말은 흐린 `caption`이다. `error`를 주면 도움말 대신 빨간 `caption` 오류 문구가 서고, 안의 입력칸이 `aria-invalid`가 되어 오류 모양(옅은 빨간 면 + `danger-line` 테두리 + 빨간 값 글자)으로 바뀐다.
 - `proposal`을 주면 이름 오른쪽 4px에 한 고리(AiMark), 줄 끝에 `거절 | 수락`이 선다. 고리는 칸의 이름이 아니라 설명으로 읽힌다. `proposal.onOpen`을 주면 고리가 제안 창을 여는 24px 버튼(`요약 제안 보기`)이 된다. 올리면 회색 면 없이 고리가 0.45초 동안 처음부터 다시 그어진다.
 - 안에는 Input, Textarea, Select, MultiSelect, SecretInput을 넣는다.
+- `source`(번역 칸의 `FieldSource`)를 주면 이름 줄에서 이름과 고리 바로 뒤에 선다. 이름(`label`) 밖이라 눌러도 칸에 초점이 가지 않는다. 이름 줄은 `[이름] [고리] [바뀜] … [거절 | 수락] [trail]` 차례이고, 단추(24px)가 서도 줄 높이는 16px 그대로다. 좁으면 이름만 말줄임되고 나머지는 한 줄에 그대로 선다.
 - `MultiSelect`의 입력칸은 고른 값이 있으면 폭 없는 커서 자리이고, 첫 글자를 치면 늘어난다. 칩이 줄을 꽉 채워도 빈 줄이 생기지 않는다.
 - 칸 끝에 서는 아이콘(Select · 태그 칸의 `∨`, 날짜 칸의 달력, 비밀 값 칸의 눈, 검색 칸의 `×`)은 모두 흐린 `ink-soft`이고, 아이콘의 가운데가 칸 끝에서 16px(`sm`은 14px)에 선다.
 
@@ -80,16 +81,16 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 
 ### FieldSource
 
-번역 칸의 원문 값과 상태를 컨트롤 바로 아래에 한 줄로 보인다. 확인하지 않은 칸(`unseen`)과 확인한 뒤 원문이 바뀐 칸(`outdated`)에만 서고, 확인한 칸에는 그리지 않는다. 스토리: `field-source.stories.tsx`.
+번역 칸의 원문 상태를 칸 이름 바로 뒤의 작은 글자 단추로 알린다. 확인하지 않은 칸(`unseen`)과 확인한 뒤 원문이 바뀐 칸(`outdated`)에만 서고, 확인한 칸에는 그리지 않는다. 컨트롤 아래에 원문 값을 미리 보이는 줄은 두지 않는다(칸과 같은 모양이 둘씩 겹치므로). 스토리: `field-source.stories.tsx`.
 
-- 한 줄이다. 왼쪽에 지금 원문 값(흐린 `caption`, 1줄 말줄임), 오른쪽 끝에 `unseen`이면 `확인` · `extra`, `outdated`이면 `바뀜` 단추(`status-changed` `caption` 600)가 선다. `원문` 라벨은 줄마다 반복하지 않는다. 원문 값은 글만이 아니라 칩(`Chip`) · 미디어 이름처럼 아무 내용이나 되고, 누르는 영역은 24×24px 이상이다.
-- 원문 줄이나 `바뀜` 단추를 누르면 `SourceBlock`의 `바뀜` 카드와 같은 카드(`popover` 바탕, 1px `line-soft` 테두리, `around-3` 모서리, 폭 352px)가 패널 왼쪽(`cardSide="left"` 기본, 아래 칸을 가리지 않음)에 열린다. 카드는 `line-soft` 1px 선으로 나뉜 세 구역이다.
+- 직접 놓지 않고 `Field`의 `source`나 `Switch`(`layout="row"`)의 `source`로 세운다. 이름(`label`) 밖에 서서 눌러도 칸에 초점이 가거나 스위치가 바뀌지 않는다.
+- 단추는 바탕 없는 24px 글자 단추(좌우 6px, `control` 모서리, `caption`)다. `outdated`는 `status-changed` 600 `바뀜`, `unseen`은 흐린 500 `미확인`(가리키면 본 글자)이다. 카드가 열린 동안 `fill` 면이 깔린다(`미확인`은 본 글자가 된다). `name`을 주면 `요약 바뀜` · `요약 미확인`으로 읽힌다.
+- 어느 단추를 눌러도 `SourceBlock`의 `바뀜` 카드와 같은 카드(`popover` 바탕, 1px `line-soft` 테두리, `around-3` 모서리, 폭 352px)가 칸(`Field` · 스위치 한 줄) 전체에 붙어 왼쪽(`cardSide="left"` 기본, 아래 칸을 가리지 않음)에 열린다. 카드는 `line-soft` 1px 선으로 나뉜 세 구역이다.
   - 머리: 칸 이름(`label` 600 본 글자)과 상태 글(`unseen`은 흐린 `원문`, `outdated`는 `status-changed` 600 `원문이 바뀌었어요`), 끝의 `×`(24px). 이름과 상태가 카드의 이름이 된다.
-  - 몸: 높이 256px까지 자라고 넘치면 제 안에서 스크롤한다. `outdated`는 `diff`(보통 `SourceDiff`)를 그대로, `unseen`은 `detail`(없으면 원문 값)을 `fill` 면(`control` 모서리, 좌우 12 · 위아래 8px)에 담는다.
-  - 바닥: 오른쪽 끝에 `outdated`의 `extra`와 `확인`(`primary` `sm`)이 선다. 설명 줄은 두지 않는다.
-- 카드가 열린 채 같은 `Field` 안의 입력칸을 눌러 번역을 써 넣어도 카드는 닫히지 않는다. 다른 곳을 누르거나 `Esc` · `×` · `확인`으로 닫는다.
-- `확인`은 바탕 없는 24px 단추이고 글자는 본 글자(`ink`)다. `Field`의 `trail` 단추와 같이 칸 끝 안에 맞춰 선다. `name`을 주면 `요약 확인` · `요약 바뀜` · `요약 원문`으로 읽힌다.
-- `Field` 안에서는 원문 줄이 컨트롤의 설명(`aria-describedby`)으로 읽힌다. `Field` 밖(스위치 줄, 파일 칸 아래)에서는 그냥 묶음이다. 이름 줄의 `proposal`과 `trail`은 건드리지 않아 함께 설 수 있다.
+  - 몸: 높이 256px까지 자라고 넘치면 제 안에서 스크롤한다. `outdated`는 `diff`(보통 `SourceDiff`)를 그대로, `unseen`은 `detail`(없으면 `children`의 원문 값)을 `fill` 면(`control` 모서리, 좌우 12 · 위아래 8px)에 담는다.
+  - 바닥: 오른쪽 끝에 `extra`와 `확인`(`primary` `sm`)이 선다. 설명 줄은 두지 않는다. `disabled`는 `확인`을 끈다.
+- 카드가 열린 채 같은 칸 안의 입력칸을 눌러 번역을 써 넣어도 카드는 닫히지 않는다. 다른 곳을 누르거나 `Esc` · `×` · `확인`으로 닫는다.
+- `확인`으로 단추가 사라지면 초점은 다음(없으면 앞) 칸의 원문 단추로, 그것도 없으면 같은 칸의 컨트롤로 간다.
 
 ### Input
 
@@ -152,6 +153,7 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 
 - 트랙은 36×20 참 원 모양이고 손잡이(thumb)는 16px다. 꺼지면 `fill-hover` 트랙에 `thumb` 손잡이, 켜지면 `primary` 트랙에 `on-primary` 손잡이가 선다. `proposal`을 주면 제안한 상태가 빨갛게 선다.
 - 오류는 다른 칸과 같은 오류 모양이다(꺼진 막대는 `danger-soft` 면 + `danger-line` 테두리). 누르는 영역은 위아래로 8px 더 넓다. 움직임 줄이기 설정에서는 손잡이가 미끄러지지 않는다.
+- `layout="row"`는 설정 한 줄이다: `[이름] [고리] [원문 단추] … [거절 | 수락] [스위치]`. 이름은 칸의 라벨과 같은 `label` 600이고 눌러도 켜진다. 스위치와 `source`(FieldSource)는 이름 밖에 서고, 줄 높이는 제안 · 원문 단추가 있어도 스위치 높이(20px) 그대로다. 좁으면 이름만 말줄임된다.
 
 ### Table · TableHeader · TableBody · TableFooter · TableRow · TableHead · TableCell · TableCaption
 
@@ -363,6 +365,14 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - 뒤집힌 판(`data-monti-inverse`)이고 높이 44px, 모서리 `rounded-around-2`, 안쪽 여백 앞 16 · 뒤 8px, 개수와 `선택 해제` 버튼 사이 8px, 사이 4px, `control` 단계 600, `shadow-float`이다. 안의 버튼 색은 뒤집힌 판이 맞춘다.
 - 앞에 `N개 선택`과 선택 해제 `×`(24px)가 서고, 뒤에 할 일 버튼이 선다. 지우는 일은 맨 끝에 둔다. `count`가 0이면 숨는다. `role="toolbar"`다.
 
+#### ModeBar
+
+잠깐 들어간 상태(번역 블록을 잇는 중 등)를 알리고 끝내게 하는 막대다. 자리는 `SourceSplit`의 `floatingBar`(판 아래 가운데에서 16px 위)다. 스토리: `mode-bar.stories.tsx`.
+
+- `BulkActionBar`와 같은 뒤집힌 판(`data-monti-inverse`)이고 높이 44px, 모서리 `rounded-around-2`, 안쪽 여백 앞 14 · 뒤 8px, 사이 8px, `control` 단계 600, `shadow-float`이다.
+- 앞에 흐린 16px 아이콘(`icon`, 예: `Link2`)과 한 줄 글(`연결할 번역 블록을 클릭하세요`), 1px × 16px `line` 세로 선, 바탕 없는 `취소`(`quiet` `sm`)가 선다. `shortcut`을 주면 `취소` 뒤에 키캡(`Kbd`, `Esc`)이 서고, 글쇠는 부르는 쪽이 받는다.
+- 좁으면 글만 말줄임된다. 글은 `role="status"`로 읽힌다.
+
 #### Toast
 
 잠깐 떴다 사라지는 완료 알림(`저장했어요`)이다. 떠 있는 판이고 최소 높이 40px, 모서리 `rounded-around-1.5`, 좌우 안쪽 여백 16px(아이콘 쪽 14, 버튼이 있으면 뒤 6px), 아이콘과 글자 사이 8px, `menu` 단계 500, `shadow-float`이며 `aria-live="polite"`로 알린다. 자리는 PageShell의 `toast`가 잡는다. 스토리: `toast.stories.tsx`.
@@ -468,9 +478,9 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 편집 판 안을 원문 칸과 번역 칸으로 나누는 틀이다. 스토리: `source-split.stories.tsx`.
 
-- 40px 머리 줄은 열려도 닫혀도 서고 `line-soft` 밑줄이 있다. 열리면 왼쪽에 흐린 `label` 600 `원문 · 한국어`, 선택적인 행 맞춤 토글(`Rows2`, `onAlignedChange`를 줄 때), 24px `×`, 오른쪽에 `targetHeader`(LocaleMenu)와 바로 뒤의 `toolbar`(TranslationSummary, 나중의 AI 단추)가 8px 사이로 왼쪽에 모여 서고, 두 칸이 아래 칸과 같은 경계에서 나뉜다.
+- 40px 머리 줄은 열려도 닫혀도 서고 `line-soft` 밑줄이 있다. 열리면 왼쪽에 흐린 `label` 600 `원문 · 한국어`, 선택적인 행 맞춤 토글(`Rows2`, `onAlignedChange`를 줄 때), 24px `×`, 오른쪽에 `targetHeader`(LocaleMenu), 1px × 16px `line-soft` 세로 선, `toolbar`(TranslationSummary, 나중의 AI 단추)가 8px 사이로 왼쪽에 모여 서고, 두 칸이 아래 칸과 같은 경계에서 나뉜다. 선 뒤에 아무것도 그려지지 않으면(남은 일이 없으면) 선도 숨는다.
 - 닫히면 한 줄에 `targetHeader`, 1px 세로 선과 `원문 보기`(`Columns2`), 그 뒤의 `toolbar`가 선다. `source`가 없으면(원문 언어로 볼 때) `원문 보기`도 없이 언어 메뉴만 선다. `source` · `targetHeader` · `toolbar`가 모두 없으면(원문 언어 하나뿐인 글) 머리 줄이 사라지고 번역 칸이 판 위까지 올라온다.
-- `banner`를 주면 머리 줄과 두 칸 사이에 좌우 · 위 12px 여백을 두고 선다(잇는 중 안내 같은 `Banner`). 띠는 경계 손잡이 위에 서서 손잡이의 선을 가린다.
+- `floatingBar`(잇는 중 안내 같은 `ModeBar`)를 주면 두 칸을 밀지 않고 판 아래 가운데에서 16px 위에 뜬다(`PageShell`의 `floatingBar`와 같은 자리, 8px 아래에서 떠오르며 나타남). 막대는 경계 손잡이 위에 뜨고, 둘레의 빈 곳은 손잡이를 그대로 누를 수 있다.
 - 두 칸은 처음 50:50이고 `aligned`가 거짓이면 두 칸이 따로 스크롤되고, 참이면 하나의 `ScrollArea`로 묶여 함께 스크롤된다(가로 표 선 없이 연결된 블록끼리 높이를 맞출 수 있다). 오른쪽 12px은 경계 손잡이에 스크롤 막대가 깔리지 않게 비운다. 경계는 누르는 폭 24px의 손잡이이고, 쉴 때 1px `line-soft`, 가리키거나 끌거나 초점이 닿으면 2px `primary` 선이다. ←→ 16px씩, Home · End는 끝까지, 두 번 누르면 반으로 돌아오고, 끄는 중 Escape는 처음 폭으로 돌린다. 몫은 25~75%이고, 판이 넉넉하면 두 칸 모두 240px보다 좁아지지 않는다. `ratio` · `onRatioChange`로 바깥이 기억할 수 있다.
 - 원문 칸을 여닫거나 행 맞춤을 전환해도 번역 칸(children)은 같은 자리에 남아 편집기가 새로 만들어지지 않는다.
 
@@ -482,7 +492,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - `unseen`: 본 글자다. 쉴 때 왼쪽 자리는 비어 있고, 가리키거나 초점이 들어오면(터치 화면은 늘) 24px `연결`(`onLink`가 없으면 꺼짐)과 `번역 안 함`이 선다. 연결도 제외도 없는 블록(본문 제목)에는 `확인` 하나가 선다.
 - 잇는 중(`linking`): `연결`을 누르면 부르는 쪽이 이 블록을 잇는 중으로 두고 번역 블록을 고르게 한다. 글 칸은 `selected` 면에 1px `primary` 테두리로 서고, `연결` 자리 단추는 `primary`로 찬 채 늘 보이며 이름이 `연결 취소`가 된다(누르면 다시 `onLink`). `번역 안 함`은 숨는다.
 - `seen`: 흐린 글자다. 쉴 때 왼쪽 자리에 흐린(`line-strong`) 14px 체크가 서고, 가리키면 같은 자리에서 `연결 끊기`로 바뀐다. `active`면 본 글자다.
-- `seen` + `excluded`: 글 칸만 65%로 흐려져 흐려도 읽힌다. 쉴 때 `line-strong` 금지 표시, 가리키면 `제외 해제`다.
+- `seen` + `excluded`: 글 칸만 60%로 흐려져 흐려도 읽힌다. 쉴 때 `line-strong` 금지 표시, 가리키면 `제외 해제`다.
 - `outdated`: 글 칸에는 지금 원문이 본 글자로 선다. 왼쪽 자리에 `status-changed` `caption` 600 글자 단추 `바뀜`이 서고, 누르면 글 칸 아래 왼쪽 끝에 카드가 열린다. 열린 동안 단추에 `fill` 면이 깔린다. 카드는 Escape, 바깥 누르기, `×`, `확인`으로 닫힌다. `open` · `defaultOpen` · `onOpenChange`로 바깥이 정할 수도 있다.
   - 카드는 `FieldSource`의 카드와 같은 세 구역이다: 머리에 `원문이 바뀌었어요`(`status-changed` `label` 600)와 `×`, 몸에 `diff`(보통 `SourceDiff`, 높이 256px까지), 바닥 오른쪽 끝에 `extra`와 `확인`(`primary`). `확인`은 콜백을 부르고 카드를 닫는다.
 - `outdated`의 단추는 `바뀜` 하나다(`삭제됨` 카드는 없다).

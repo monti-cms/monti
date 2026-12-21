@@ -7,7 +7,6 @@ export function ChoiceLabel({
 	htmlFor,
 	disabled,
 	fullWidth = false,
-	row = false,
 	children,
 }: {
 	id?: string;
@@ -15,8 +14,6 @@ export function ChoiceLabel({
 	disabled?: boolean;
 	/** 팝오버·메뉴 행 안에서 행 전체를 클릭 영역으로 넓힌다. */
 	fullWidth?: boolean;
-	/** 설정 한 줄: 이름은 왼쪽 끝, 컨트롤은 오른쪽 끝. 이름은 칸의 라벨과 같은 글자다. */
-	row?: boolean;
 	children: ReactNode;
 }) {
 	return (
@@ -28,8 +25,7 @@ export function ChoiceLabel({
 			className={cn(
 				"wrap-anywhere min-w-0 cursor-pointer items-center gap-2 text-ink text-type-body data-disabled:pointer-events-none data-disabled:opacity-40",
 				fullWidth && "flex h-full flex-1 px-2 text-type-menu",
-				row && "flex w-full flex-row-reverse justify-between gap-3 font-semibold text-type-label",
-				!fullWidth && !row && "inline-flex",
+				!fullWidth && "inline-flex",
 			)}
 		>
 			{children}

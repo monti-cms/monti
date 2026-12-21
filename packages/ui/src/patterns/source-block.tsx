@@ -174,7 +174,7 @@ export function SourceBlock({
 					active && "bg-fill",
 					linking && "bg-selected ring-1 ring-primary",
 					seen && !active ? "text-ink-soft" : "text-ink",
-					seen && excluded && "text-ink-soft opacity-65",
+					seen && excluded && "text-ink-soft opacity-60",
 				)}
 			>
 				{children}
