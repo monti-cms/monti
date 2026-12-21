@@ -9,7 +9,7 @@ import { SOURCE_CARD, SourceCardSections, SourceCardText } from "./source-card.t
 
 // 번역 칸의 원문 상태 단추. 칸 이름 바로 뒤(`Field`의 `source`, `Switch`의 `source`)에 작은 글자 단추로 선다.
 // 확인한 칸(`seen`)에는 부르는 쪽이 그리지 않는다. 컨트롤 아래에 원문 값을 미리 보이지 않는다(칸과 같은 모양이 겹치므로).
-// `바뀜`(`outdated`)이나 `미확인`(`unseen`)을 누르면 `SourceBlock`과 같은 떠 있는 카드가 칸 옆에 열려 비교 · 원문과 `확인`을 보인다.
+// `바뀜`(`outdated`)이나 `미확인`(`unseen`)을 누르면 `SourceMargin`의 `바뀜` 카드와 같은 떠 있는 카드가 칸 옆에 열려 비교 · 원문과 `확인`을 보인다.
 // 카드는 머리(칸 이름 · 상태 · `×`) | 스크롤하는 몸 | 바닥(`extra` · `확인`) 세 구역이고, 선 없이 여백으로만 나뉜다.
 // 카드가 열린 채 같은 칸의 입력칸을 눌러 타이핑해도 카드가 닫히지 않는다.
 

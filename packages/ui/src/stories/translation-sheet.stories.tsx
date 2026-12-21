@@ -16,7 +16,7 @@ export default meta;
 const ORDER = [
 	"LocaleMenu",
 	"SourceSplit",
-	"SourceBlock",
+	"SourceMargin",
 	"RemovedSourcePopover",
 	"TranslationSummary",
 	"SourceDiff",

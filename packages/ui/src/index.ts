@@ -140,15 +140,12 @@ export {
 	type SidebarProps,
 } from "./patterns/sidebar.tsx";
 export {
-	SourceBlock,
-	type SourceBlockAlign,
-	type SourceBlockLabels,
-	type SourceBlockProps,
 	SourceMargin,
+	type SourceMarginLabels,
 	type SourceMarginProps,
 	sourceStateLabel,
 	type TranslationState,
-} from "./patterns/source-block.tsx";
+} from "./patterns/source-margin.tsx";
 export { SourceSplit, type SourceSplitLabels, type SourceSplitProps } from "./patterns/source-split.tsx";
 export { Pager, type PagerProps, StatusBar, type StatusBarProps } from "./patterns/status-bar.tsx";
 export {

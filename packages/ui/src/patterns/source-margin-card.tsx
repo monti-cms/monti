@@ -6,7 +6,7 @@ import { useOverlayHost } from "../lib/overlay-host.tsx";
 import { POPUP_POSITIONER } from "../lib/popup.ts";
 import { EditorButton } from "./editor-button.tsx";
 
-// 원문이 바뀐 블록(SourceBlock의 `outdated`)의 왼쪽 자리 단추(`바뀜`)와 그 단추가 여는 카드. index.ts로 내보내지 않는다.
+// 원문이 바뀐 블록(SourceMargin의 `outdated`)의 왼쪽 자리 단추(`바뀜`)와 그 단추가 여는 카드. index.ts로 내보내지 않는다.
 // 카드는 FieldSource와 같은 세 구역(머리 · 비교 · 바닥)이다.
 // 마우스로 누르면 번역 편집기의 초점을 빼앗지 않는다: 단추는 누를 때 초점을 받지 않고, 카드는 열려도 닫혀도 초점을 옮기지 않는다.
 

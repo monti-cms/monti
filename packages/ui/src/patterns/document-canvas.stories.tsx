@@ -4,7 +4,7 @@ import { Button, Textarea } from "../foundation.ts";
 import { PARAGRAPHS } from "../stories/translation-demo.tsx";
 import { Banner } from "./banner.tsx";
 import { DocumentCanvas } from "./document-canvas.tsx";
-import { SourceMargin } from "./source-block.tsx";
+import { SourceMargin } from "./source-margin.tsx";
 
 const TITLE = "API 키 넣기";
 

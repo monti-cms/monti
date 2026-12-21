@@ -5,7 +5,7 @@ import { cn } from "../../lib/utils.ts";
 import { Button } from "./button.tsx";
 import { ScrollArea } from "./scroll-area.tsx";
 
-// 번역의 원문 카드(FieldSource의 카드 · SourceBlock의 `바뀜` 카드 · RemovedSourcePopover)가 함께 쓰는 판과 세 구역. index.ts로 내보내지 않는다.
+// 번역의 원문 카드(FieldSource의 카드 · SourceMargin의 `바뀜` 카드 · RemovedSourcePopover)가 함께 쓰는 판과 세 구역. index.ts로 내보내지 않는다.
 // 머리(이름 · 상태 · `×`) | 스크롤하는 몸 | 바닥(덧붙는 단추 · `확인`)을 선 없이 12px 여백으로만 나눈다. 판에도 테두리가 없다.
 // 몸 안에 따로 채운 면을 두지 않는다. 글 · 비교 · 칩이 모두 판 위에 바로 서서 사방 16px 여백을 같이 쓴다(Monti의 제안 카드와 같은 문법).
 // 판은 위아래 16px만 비우고, 좌우 16px은 세 구역이 저마다 둔다. 그래서 몸의 스크롤 막대가 글 위가 아니라 판의 오른쪽 끝에 선다.
@@ -63,7 +63,7 @@ export function SourceCardSections({
 						<span
 							className={cn(
 								"flex-none font-semibold",
-								// 이름이 없으면(SourceBlock) 상태 글이 홀로 제목이라 이름과 같은 크기로 선다.
+								// 이름이 없으면(SourceMargin) 상태 글이 홀로 제목이라 이름과 같은 크기로 선다.
 								name ? "text-type-caption" : "text-type-control",
 								TONE[tone],
 							)}

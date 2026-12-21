@@ -3,7 +3,7 @@ import { Columns2, Link2, PanelRight, Rows2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { expect, fn, waitFor } from "storybook/test";
 import { Icon, ScrollArea, Textarea, Tooltip } from "../foundation.ts";
-import { FreshSourcePane, MixedSourcePane } from "../stories/translation-demo.tsx";
+import { FreshSourcePane, MixedSourcePane, ProseFace } from "../stories/translation-demo.tsx";
 import { ToggleButton } from "./controls.tsx";
 import { DocumentCanvas } from "./document-canvas.tsx";
 import { EditorTopbar } from "./editor-topbar.tsx";
@@ -28,20 +28,15 @@ const TRANSLATED = [
 ];
 const ACTIVE = 1;
 
-/** 번역 칸: 원문 칸과 같은 `DocumentCanvas`에 제목 칸과 본문이 선다. 제목 칸은 값을 스스로 들고 있어, 새로 만들어지면 친 글이 사라진다. */
+/** 번역 칸: 원문 칸과 같은 `DocumentCanvas`에 제목 칸과 본문이 선다. 커서가 있는 블록의 면은 글 뒤에 깔려 글이 원문 칸의 글과 같은 자리에 선다. 제목 칸은 값을 스스로 들고 있어, 새로 만들어지면 친 글이 사라진다. */
 function TargetPane({ scroll = true }: { scroll?: boolean }) {
 	return (
 		<ScrollArea scroll={scroll}>
-			<DocumentCanvas
-				title={
-					<div className="px-2.5">
-						<Textarea variant="title" rows={1} defaultValue="Adding an API key" aria-label="제목" />
-					</div>
-				}
-			>
-				<div className="flex flex-col gap-3 text-ink text-type-body">
+			<DocumentCanvas title={<Textarea variant="title" rows={1} defaultValue="Adding an API key" aria-label="제목" />}>
+				<div className="flex flex-col gap-4 text-ink text-type-body">
 					{TRANSLATED.map((text, index) => (
-						<p key={text} className={index === ACTIVE ? "rounded-control bg-fill px-2.5 py-1.5" : "px-2.5 py-1.5"}>
+						<p key={text} className="relative isolate">
+							{index === ACTIVE ? <ProseFace /> : null}
 							{text}
 						</p>
 					))}
@@ -162,6 +157,11 @@ export const Symmetric: Story = {
 		await expect(sourceTitle.left - left.left).toBe(targetTitle.left - right.left);
 		await expect(sourceTitle.top).toBe(targetTitle.top);
 		await expect(sourceTitle.width).toBe(targetTitle.width);
+		// 강조 면은 글 뒤에 깔려 글을 밀지 않는다: 원문 제목 · 첫 문단 글과 번역 제목 · 첫 문단 글이 칸 안의 같은 자리에 선다.
+		const textLeft = (pane: HTMLElement, selector: string) =>
+			(pane.querySelector(selector) as HTMLElement).getBoundingClientRect().left - pane.getBoundingClientRect().left;
+		await expect(textLeft(source as HTMLElement, "h1")).toBe(textLeft(target as HTMLElement, "textarea"));
+		await expect(textLeft(source as HTMLElement, "p")).toBe(textLeft(target as HTMLElement, "p"));
 	},
 };
 

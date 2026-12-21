@@ -48,7 +48,7 @@ export const SHEET_MODES: Record<string, SheetMode> = {
 	"footnote-list": STACK,
 	"editor-topbar": STACK,
 	"source-split": STACK,
-	"source-block": { kind: "both", stack: true, height: "h-80", open: ["OutdatedOpen"] },
+	"source-margin": { kind: "both", stack: true, height: "h-80", open: ["OutdatedOpen"] },
 	"translation-summary": SURFACES,
 	"source-diff": SURFACES,
 	"field-source": SURFACES,

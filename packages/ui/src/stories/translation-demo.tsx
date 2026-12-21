@@ -1,11 +1,11 @@
-// 번역 스토리 전용 시안 조각: SourceSplit · SourceBlock 스토리와 Overview/Translation이 같은 원문을 쓴다. 부품 코드는 이 파일을 가져오지 않는다.
+// 번역 스토리 전용 시안 조각: SourceSplit · SourceMargin · DocumentCanvas 스토리와 Overview/Translation이 같은 원문을 쓴다. 부품 코드는 이 파일을 가져오지 않는다.
 
 import { type ReactNode, useState } from "react";
 import { fn } from "storybook/test";
 import { SourceDiff } from "../foundation.ts";
 import { cn } from "../lib/utils.ts";
 import { DocumentCanvas } from "../patterns/document-canvas.tsx";
-import { SourceBlock, SourceMargin, type TranslationState } from "../patterns/source-block.tsx";
+import { SourceMargin, type TranslationState } from "../patterns/source-margin.tsx";
 
 const TITLE = "API 키 넣기";
 export const PARAGRAPHS = [
@@ -57,26 +57,19 @@ const MIXED: Row[] = [
 const rowActions = (state: TranslationState) =>
 	state === "unseen" ? { onLink: fn(), onExclude: fn() } : state === "seen" ? { onReset: fn() } : { onConfirm: fn() };
 
-/** 원문 칸의 제목 블록. 본문 제목은 필드라 `확인`만 있다. */
-export function TitleBlock({ state = "unseen" }: { state?: "unseen" | "seen" }) {
+/**
+ * 글 뒤에 까는 강조 면(커서가 있는 블록 `fill`, 잇는 중 `selected` + 1px `primary` 테두리). 글 상자 밖으로 가로 10px · 세로 6px
+ * 넓게 깔려, 면이 있든 없든 글의 자리가 움직이지 않는다. 감싸는 글은 `relative isolate`다. 번역 칸 시안도 같은 면을 쓴다.
+ */
+export function ProseFace({ linking = false }: { linking?: boolean }) {
 	return (
-		<SourceBlock state={state} align="title" onConfirm={fn()}>
-			<span className="block text-type-prose-h1">{TITLE}</span>
-		</SourceBlock>
-	);
-}
-
-/** 번역하던 글의 원문 블록들(`SourceBlock`): 제목은 확인했고, 본문은 여러 상태가 섞여 있다. */
-export function MixedSource() {
-	return (
-		<>
-			<TitleBlock state="seen" />
-			{MIXED.map(({ text, ...row }) => (
-				<SourceBlock key={text} {...row} {...rowActions(row.state)}>
-					{text}
-				</SourceBlock>
-			))}
-		</>
+		<span
+			aria-hidden="true"
+			className={cn(
+				"pointer-events-none absolute -inset-x-2.5 -inset-y-1.5 -z-1 rounded-control",
+				linking ? "bg-selected ring-1 ring-primary" : "bg-fill",
+			)}
+		/>
 	);
 }
 
@@ -90,7 +83,7 @@ function SourcePane({ title, rows }: { title: "unseen" | "seen"; rows: Row[] }) 
 		<DocumentCanvas
 			title={
 				<h1
-					className="break-keep px-2.5 text-type-prose-h1"
+					className="relative isolate break-keep text-type-prose-h1"
 					onPointerEnter={() => setTitleHovered(true)}
 					onPointerLeave={() => setTitleHovered(false)}
 				>
@@ -99,7 +92,7 @@ function SourcePane({ title, rows }: { title: "unseen" | "seen"; rows: Row[] }) 
 			}
 			titleGutter={<SourceMargin state={title} revealed={titleHovered} onConfirm={fn()} />}
 		>
-			<div className="flex flex-col gap-3">
+			<div className="flex flex-col gap-4">
 				{rows.map((row) => (
 					<SourceRow key={row.text} row={row} />
 				))}
@@ -108,7 +101,10 @@ function SourcePane({ title, rows }: { title: "unseen" | "seen"; rows: Row[] }) 
 	);
 }
 
-/** 원문 본문 블록 하나와 그 왼쪽 여백(제목 여백과 같이 글 왼쪽 10px, 첫 줄 40px의 가운데). */
+/**
+ * 원문 본문 블록 하나와 그 왼쪽 여백. 제목 여백과 같이 글 왼쪽 10px에 서고, 높이는 글 첫 줄(22px)이라 단추가 첫 줄 가운데에 선다.
+ * 강조 면은 글 뒤에 깔려(`ProseFace`) 글이 번역 칸의 글과 같은 자리에 선다.
+ */
 function SourceRow({ row }: { row: Row }) {
 	const { state, excluded = false, active = false, linking = false, diff, text } = row;
 	const seen = state === "seen";
@@ -116,7 +112,7 @@ function SourceRow({ row }: { row: Row }) {
 	const [hovered, setHovered] = useState(false);
 	return (
 		<div className="relative" onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}>
-			<div className="absolute end-full top-0 me-2.5 h-10">
+			<div className="absolute end-full top-0 me-2.5 h-5.5">
 				<SourceMargin
 					state={state}
 					excluded={excluded}
@@ -130,13 +126,12 @@ function SourceRow({ row }: { row: Row }) {
 			<p
 				ref={setProse}
 				className={cn(
-					"rounded-control px-2.5 py-1.5 text-type-body",
-					active && "bg-fill",
-					linking && "bg-selected ring-1 ring-primary",
+					"relative isolate text-type-body",
 					seen && !active ? "text-ink-soft" : "text-ink",
 					seen && excluded && "opacity-60",
 				)}
 			>
+				{active || linking ? <ProseFace linking={linking} /> : null}
 				{text}
 			</p>
 		</div>
