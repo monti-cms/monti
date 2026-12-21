@@ -498,7 +498,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 편집 판 안을 원문 칸과 번역 칸으로 나누는 틀이다. 스토리: `source-split.stories.tsx`.
 
-- 머리 줄이 없다. 원문 칸과 번역 칸이 모두 판의 맨 위에서 바로 시작한다. 원문 칸을 여닫는 단추 · 행 맞춤 토글 · 언어 메뉴 · `TranslationSummary`는 부르는 쪽이 편집 화면 하단 상태 줄(`StatusBar`)에 둔다. 부품은 `open` · `aligned`만 받는다.
+- 머리 줄이 없다. 원문 칸과 번역 칸이 모두 판의 맨 위에서 바로 시작한다. 원문 칸을 여닫는 단추와 행 맞춤 토글은 부르는 쪽이 편집 화면 상단바(`EditorTopbar`)의 `글 설정` 앞에 아이콘 `ToggleButton`으로 두고, 언어 메뉴와 `TranslationSummary`는 하단 상태 줄(`StatusBar`)에 둔다. 부품은 `open` · `aligned`만 받는다.
 - 원문 칸(`aside`, 이름 `원문`)은 읽기 전용이라 `source-pane` 바탕(밝게 `sand-98`, 어둡게 `navy-26`)에 `data-monti-surface="frame"`을 둔다. 사이드바(`frame`)와 흰 번역 칸(`block`) 사이의 톤이고, 칸 안의 `fill` 면(커서가 있는 블록)은 `frame` 위의 규칙을 따라 또렷이 보인다. 행 맞춤으로 함께 스크롤할 때도 바탕은 번역 칸 끝까지 이어진다.
 - `source`가 없으면(원문 언어로 볼 때) `open`이어도 원문 칸과 경계가 서지 않는다.
 - `floatingBar`(잇는 중 안내 같은 `ModeBar`)를 주면 두 칸을 밀지 않고 판 아래 가운데에서 16px 위에 뜬다(`PageShell`의 `floatingBar`와 같은 자리, 8px 아래에서 떠오르며 나타남). 막대는 경계 손잡이 위에 뜨고, 둘레의 빈 곳은 손잡이를 그대로 누를 수 있다.

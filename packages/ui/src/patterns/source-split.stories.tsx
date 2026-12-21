@@ -1,9 +1,11 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Columns2, Link2, Rows2 } from "lucide-react";
+import { Columns2, Link2, PanelRight, Rows2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { expect, fn, waitFor } from "storybook/test";
-import { Button, Icon, ScrollArea, Textarea } from "../foundation.ts";
+import { Icon, ScrollArea, Textarea, Tooltip } from "../foundation.ts";
 import { FreshSource, MixedSource } from "../stories/translation-demo.tsx";
+import { ToggleButton } from "./controls.tsx";
+import { EditorTopbar } from "./editor-topbar.tsx";
 import { LocaleMenu, type LocaleMenuItem } from "./locale-menu.tsx";
 import { ModeBar } from "./mode-bar.tsx";
 import { SourceSplit } from "./source-split.tsx";
@@ -43,7 +45,7 @@ function TargetPane({ scroll = true }: { scroll?: boolean }) {
 	);
 }
 
-/** 흰 판 안의 SourceSplit과, 판 아래 상태 줄의 번역 도구(언어 메뉴 · 원문 보기 · 행 맞춤 · 바로 가기). 도구는 부르는 쪽이 둔다. */
+/** 흰 판 안의 SourceSplit과 번역 도구. 원문 보기 · 행 맞춤은 상단바의 `글 설정` 앞에, 언어 메뉴 · 바로 가기는 판 아래 상태 줄에 선다. 도구는 부르는 쪽이 둔다. */
 function Demo({
 	initialOpen = true,
 	initialAligned = false,
@@ -66,35 +68,40 @@ function Demo({
 	const shared = open && source != null && aligned;
 	return (
 		<div className="flex size-full min-h-0 flex-col gap-2 bg-frame p-2">
-			<div data-monti-surface="block" className="flex min-h-0 flex-1 overflow-hidden rounded-block bg-block">
-				<SourceSplit open={open} aligned={aligned} source={source} floatingBar={floatingBar}>
-					<TargetPane scroll={!shared} />
-				</SourceSplit>
+			<div data-monti-surface="block" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-block bg-block">
+				<EditorTopbar
+					title="Adding an API key"
+					actions={
+						<>
+							{source != null && open ? (
+								<Tooltip label="행 맞춤">
+									<ToggleButton iconOnly pressed={aligned} aria-label="행 맞춤" onClick={() => setAligned(!aligned)}>
+										<Icon icon={Rows2} />
+									</ToggleButton>
+								</Tooltip>
+							) : null}
+							{source != null ? (
+								<Tooltip label="원문 보기">
+									<ToggleButton iconOnly pressed={open} aria-label="원문 보기" onClick={() => setOpen(!open)}>
+										<Icon icon={Columns2} />
+									</ToggleButton>
+								</Tooltip>
+							) : null}
+							<ToggleButton iconOnly pressed={false} aria-label="글 설정">
+								<Icon icon={PanelRight} />
+							</ToggleButton>
+						</>
+					}
+				/>
+				<div className="flex min-h-0 flex-1">
+					<SourceSplit open={open} aligned={aligned} source={source} floatingBar={floatingBar}>
+						<TargetPane scroll={!shared} />
+					</SourceSplit>
+				</div>
 			</div>
 			<StatusBar
-				start={
-					<div className="flex items-center gap-1">
-						<LocaleMenu locales={LOCALES} value={locale} sourceLocale="ko" onValueChange={fn()} onAdd={fn()} />
-						{source != null ? (
-							<>
-								<Button variant="quiet" size="sm" aria-pressed={open} onClick={() => setOpen(!open)}>
-									<Icon icon={Columns2} />
-									원문 보기
-								</Button>
-								<Button
-									variant="quiet"
-									size="sm"
-									aria-pressed={aligned}
-									disabled={!open}
-									onClick={() => setAligned(!aligned)}
-								>
-									<Icon icon={Rows2} />행 맞춤
-								</Button>
-							</>
-						) : null}
-						<TranslationSummary outdated={outdated} unseen={unseen} />
-					</div>
-				}
+				start={<LocaleMenu locales={LOCALES} value={locale} sourceLocale="ko" onValueChange={fn()} onAdd={fn()} />}
+				plugins={outdated > 0 || unseen > 0 ? <TranslationSummary outdated={outdated} unseen={unseen} /> : undefined}
 			/>
 		</div>
 	);
