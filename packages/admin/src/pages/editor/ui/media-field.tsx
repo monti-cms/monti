@@ -90,7 +90,7 @@ export function MediaField({ label, error, value, many = false, disabled = false
 
 	const add =
 		many && !disabled && !isEmpty ? (
-			<Button ref={addButton} variant="quiet" size="xs" onClick={openPicker}>
+			<Button ref={addButton} variant="quiet" size="2xs" onClick={openPicker}>
 				{m.editor.panel.addTag}
 			</Button>
 		) : undefined;
