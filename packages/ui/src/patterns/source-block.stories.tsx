@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, fn, screen, waitFor } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 import { Input, SourceDiff } from "../foundation.ts";
 import { MixedSource, PARAGRAPHS, TitleBlock } from "../stories/translation-demo.tsx";
 import { SourceBlock } from "./source-block.tsx";
@@ -228,14 +228,14 @@ export const OutdatedActive: Story = {
 /** 왼쪽 자리의 단추와 카드의 단추를 눌러도 번역 편집기(여기서는 바깥 입력칸)의 초점이 남는다. */
 export const KeepsFocus: Story = {
 	name: "눌러도 편집기 초점 유지",
-	args: { onLink: fn(), onConfirm: fn() },
+	args: { onLink: fn(), onConfirm: fn(), onCopy: fn() },
 	render: (args) => (
 		<>
 			<Input aria-label="번역 편집기" defaultValue="Monti needs an API key." />
-			<SourceBlock state="unseen" onLink={args.onLink} onExclude={fn()}>
+			<SourceBlock state="unseen" onLink={args.onLink} onExclude={fn()} onCopy={args.onCopy}>
 				{PARAGRAPHS[0]}
 			</SourceBlock>
-			<SourceBlock state="outdated" onConfirm={args.onConfirm} diff={CHANGED}>
+			<SourceBlock state="outdated" onConfirm={args.onConfirm} onCopy={args.onCopy} diff={CHANGED}>
 				{CURRENT}
 			</SourceBlock>
 		</>
@@ -246,13 +246,92 @@ export const KeepsFocus: Story = {
 		await userEvent.click(canvas.getByRole("button", { name: "연결" }));
 		await expect(args.onLink).toHaveBeenCalledOnce();
 		await expect(editor).toHaveFocus();
-		await userEvent.click(canvas.getByRole("button", { name: "바뀜" }));
-		await screen.findByRole("dialog", { name: "원문이 바뀌었어요" });
+		await userEvent.click(canvas.getAllByRole("button", { name: "원문 그대로 넣기" })[0] as HTMLElement);
+		await expect(args.onCopy).toHaveBeenCalledOnce();
 		await expect(editor).toHaveFocus();
-		await userEvent.click(screen.getByRole("button", { name: "확인" }));
+		await userEvent.click(canvas.getByRole("button", { name: "바뀜" }));
+		let card = await screen.findByRole("dialog", { name: "원문이 바뀌었어요" });
+		await expect(editor).toHaveFocus();
+		await userEvent.click(within(card).getByRole("button", { name: "원문 그대로 넣기" }));
+		await expect(args.onCopy).toHaveBeenCalledTimes(2);
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		await expect(editor).toHaveFocus();
+		await userEvent.click(canvas.getByRole("button", { name: "바뀜" }));
+		card = await screen.findByRole("dialog", { name: "원문이 바뀌었어요" });
+		await userEvent.click(within(card).getByRole("button", { name: "확인" }));
 		await expect(args.onConfirm).toHaveBeenCalledOnce();
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 		await expect(editor).toHaveFocus();
+	},
+};
+
+/**
+ * `onCopy`를 주면 모든 상태의 왼쪽 자리 맨 앞(왼쪽)에 `원문 그대로 넣기`가 가리킬 때 선다. 쉴 때의 표시(✓ · ⊘ · `바뀜`)는
+ * 그대로 오른쪽 끝에 붙고, 단추가 셋이어도 76px 자리를 넘치지 않는다. 잇는 중에는 `연결 취소`만 남는다.
+ */
+export const CopyEveryState: Story = {
+	name: "원문 그대로 넣기 · 모든 상태",
+	args: { onCopy: fn() },
+	render: (args) => (
+		<>
+			<SourceBlock state="unseen" onLink={fn()} onExclude={fn()} onCopy={args.onCopy}>
+				{PARAGRAPHS[0]}
+			</SourceBlock>
+			<SourceBlock state="seen" onReset={fn()} onCopy={args.onCopy}>
+				{PARAGRAPHS[1]}
+			</SourceBlock>
+			<SourceBlock state="seen" excluded onReset={fn()} onCopy={args.onCopy}>
+				{PARAGRAPHS[2]}
+			</SourceBlock>
+			<SourceBlock state="outdated" onConfirm={fn()} onCopy={args.onCopy} diff={CHANGED}>
+				{CURRENT}
+			</SourceBlock>
+			<SourceBlock state="unseen" linking onLink={fn()} onExclude={fn()} onCopy={args.onCopy}>
+				{PARAGRAPHS[3]}
+			</SourceBlock>
+		</>
+	),
+	play: async ({ args, canvas, canvasElement, userEvent }) => {
+		const margins = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="source-block-margin"]')];
+		const copies = canvas.getAllByRole("button", { name: "원문 그대로 넣기" });
+		// 잇는 중인 블록에는 서지 않는다.
+		await expect(copies).toHaveLength(4);
+		await expect(margins[4]?.querySelector('button[aria-label="원문 그대로 넣기"]') ?? null).toBeNull();
+		for (const [index, copy] of copies.entries()) {
+			// 맨 앞(왼쪽)에 서고 쉴 때는 숨는다.
+			await expect(margins[index]?.firstElementChild).toBe(copy);
+			await expect(getComputedStyle(copy).opacity).toBe("0");
+			await userEvent.click(copy);
+			await expect(args.onCopy).toHaveBeenCalledTimes(index + 1);
+		}
+		for (const margin of margins) {
+			const box = margin.getBoundingClientRect();
+			await expect(box.width).toBe(76);
+			await expect(margin.scrollWidth).toBeLessThanOrEqual(margin.clientWidth);
+			for (const child of margin.children) {
+				await expect(child.getBoundingClientRect().left).toBeGreaterThanOrEqual(box.left);
+			}
+			// 쉴 때의 표시와 마지막 단추는 오른쪽 끝에 붙는다.
+			const last = margin.lastElementChild?.getBoundingClientRect().right ?? 0;
+			await expect(Math.abs(box.right - last)).toBeLessThan(1);
+		}
+	},
+};
+
+/** `바뀜` 카드의 바닥에서 `확인` 앞의 `원문 그대로 넣기`를 누르면 원문을 넣고 카드가 닫힌다. */
+export const OutdatedCopy: Story = {
+	name: "원문 바뀜 · 원문 그대로 넣기",
+	args: { state: "outdated", onConfirm: fn(), onCopy: fn(), children: CURRENT, diff: CHANGED },
+	play: async ({ args, canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "바뀜" }));
+		const card = await screen.findByRole("dialog", { name: "원문이 바뀌었어요" });
+		const copy = within(card).getByRole("button", { name: "원문 그대로 넣기" });
+		const confirm = within(card).getByRole("button", { name: "확인" });
+		await expect(copy.compareDocumentPosition(confirm) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		await userEvent.click(copy);
+		await expect(args.onCopy).toHaveBeenCalledOnce();
+		await expect(args.onConfirm).not.toHaveBeenCalled();
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 	},
 };
 

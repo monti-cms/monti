@@ -1,4 +1,4 @@
-import { Ban, Check, Link2, type LucideIcon, RotateCcw, Unlink2 } from "lucide-react";
+import { ArrowRightToLine, Ban, Check, Link2, type LucideIcon, RotateCcw, Unlink2 } from "lucide-react";
 import { type ReactNode, type Ref, useState } from "react";
 import { Icon } from "../foundation.ts";
 import { cn } from "../lib/utils.ts";
@@ -6,7 +6,8 @@ import { EditorButton } from "./editor-button.tsx";
 import { type OutdatedCardLabels, OutdatedTrigger } from "./source-block-card.tsx";
 
 // 원문 칸의 말단 블록 하나(본문 제목도 하나로 센다). 상태, 연결, 제외, 원문이 바뀐 곳을 보인다.
-// 두 칸이다: 왼쪽 52px 자리에 상태 표시와 단추가 서고, 오른쪽에는 원문 글만 선다. 글 칸에는 막대도 아래 줄도 없다.
+// 두 칸이다: 왼쪽 76px 자리에 상태 표시와 단추가 서고, 오른쪽에는 원문 글만 선다. 글 칸에는 막대도 아래 줄도 없다.
+// 76px은 24px 단추 셋과 그 사이 2px씩(24 + 2 + 24 + 2 + 24)이 넘치지 않고 서는 폭이다.
 // 단추는 모두 눌러도 번역 편집기의 초점과 커서가 그대로 남는다.
 // 잇기는 누르고 고르는 방식이다: `연결`을 누르면 이 블록이 잇는 중(`linking`)이 되고, 부르는 쪽이 번역 블록을 고르게 한다.
 
@@ -28,6 +29,8 @@ export interface SourceBlockLabels extends OutdatedCardLabels {
 	confirm: string;
 	/** 잇는 중일 때 `연결` 자리 단추의 이름. 기본 `연결 취소`. */
 	linking: string;
+	/** 원문을 번역 블록에 그대로 넣는 단추의 이름. 기본 `원문 그대로 넣기`. */
+	copy: string;
 }
 
 export interface SourceBlockProps {
@@ -60,6 +63,11 @@ export interface SourceBlockProps {
 	onConfirm?: () => void;
 	/** 기록 지우기: 연결한 블록은 `연결 끊기`, 제외한 블록은 `제외 해제`. */
 	onReset?: () => void;
+	/**
+	 * 원문을 이어진 번역 블록에 그대로 넣는다(없던 번역은 채우고, 있던 번역은 덮어쓴다). 주면 모든 상태의 왼쪽 자리 맨 앞에
+	 * 가리키거나 초점이 들어올 때 서고, `outdated` 카드의 바닥에도 `확인` 앞에 선다. 잇는 중에는 숨는다.
+	 */
+	onCopy?: () => void;
 	/** 원문이 바뀐 카드의 바닥에 더 붙는 단추(나중에 AI). */
 	extra?: ReactNode;
 	labels?: Partial<SourceBlockLabels>;
@@ -76,6 +84,7 @@ const DEFAULT_LABELS: SourceBlockLabels = {
 	include: "제외 해제",
 	confirm: "확인",
 	linking: "연결 취소",
+	copy: "원문 그대로 넣기",
 	changed: "바뀜",
 	changedTitle: "원문이 바뀌었어요",
 	close: "닫기",
@@ -129,6 +138,7 @@ export function SourceBlock({
 	onExclude,
 	onConfirm,
 	onReset,
+	onCopy,
 	extra,
 	labels,
 	ref,
@@ -147,12 +157,14 @@ export function SourceBlock({
 			data-excluded={(seen && excluded) || undefined}
 			data-active={active || undefined}
 			data-linking={linking || undefined}
-			className="group/source m-0 grid min-w-0 grid-cols-[3.25rem_minmax(0,1fr)] items-start gap-x-3 border-0 p-0"
+			className="group/source m-0 grid min-w-0 grid-cols-[4.75rem_minmax(0,1fr)] items-start gap-x-3 border-0 p-0"
 		>
 			<div
 				data-slot="source-block-margin"
 				className={cn("flex items-center justify-end gap-0.5", (dense ? DENSE_MARGIN_HEIGHT : MARGIN_HEIGHT)[align])}
 			>
+				{/* `원문 그대로 넣기`는 늘 맨 앞(왼쪽)에 숨어 서서, 쉴 때의 표시(✓ · ⊘ · `바뀜`)가 오른쪽 끝에 남는다. */}
+				{onCopy && !linking ? <BlockAction icon={ArrowRightToLine} label={text.copy} onClick={onCopy} hidden /> : null}
 				{/* `연결`과 `연결 취소`는 같은 자리의 같은 단추다. 바꿔 그리면 누른 단추가 새로 만들어져 초점이 BODY로 빠진다. */}
 				{unseen && (linking || onLink || onExclude) ? (
 					<BlockAction
@@ -186,6 +198,7 @@ export function SourceBlock({
 						defaultOpen={defaultOpen}
 						onOpenChange={onOpenChange}
 						onConfirm={onConfirm}
+						onCopy={onCopy}
 						extra={extra}
 						labels={text}
 					/>

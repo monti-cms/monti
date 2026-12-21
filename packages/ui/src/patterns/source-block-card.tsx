@@ -21,6 +21,7 @@ export interface OutdatedCardLabels {
 
 interface CardText extends OutdatedCardLabels {
 	confirm: string;
+	copy: string;
 }
 
 interface OutdatedTriggerProps {
@@ -31,6 +32,8 @@ interface OutdatedTriggerProps {
 	defaultOpen?: boolean;
 	onOpenChange?: (open: boolean) => void;
 	onConfirm?: () => void;
+	/** 주면 바닥의 `확인` 앞에 `원문 그대로 넣기`(`secondary`)가 선다. 누르면 콜백을 부르고 카드를 닫는다. */
+	onCopy?: () => void;
 	extra?: ReactNode;
 	labels: CardText;
 }
@@ -41,7 +44,7 @@ const TRIGGER =
 /** 누를 때 초점을 받지 않는다. 키보드로 누르면 그대로 눌린다. */
 const keepFocus = (event: MouseEvent) => event.preventDefault();
 
-/** `바뀜` 단추. 누르면 원문 글 칸 아래에 카드가 열린다. Escape, 바깥 누르기, `×`, `확인`이 닫는다. */
+/** `바뀜` 단추. 누르면 원문 글 칸 아래에 카드가 열린다. Escape, 바깥 누르기, `×`, `확인`, `원문 그대로 넣기`가 닫는다. */
 export function OutdatedTrigger({
 	anchor,
 	diff,
@@ -49,6 +52,7 @@ export function OutdatedTrigger({
 	defaultOpen = false,
 	onOpenChange,
 	onConfirm,
+	onCopy,
 	extra,
 	labels,
 }: OutdatedTriggerProps) {
@@ -101,6 +105,19 @@ export function OutdatedTrigger({
 							footer={
 								<>
 									{extra}
+									{onCopy ? (
+										<Button
+											variant="secondary"
+											size="sm"
+											onMouseDown={keepFocus}
+											onClick={() => {
+												onCopy();
+												setOpen(false);
+											}}
+										>
+											{labels.copy}
+										</Button>
+									) : null}
 									<Button variant="primary" size="sm" disabled={!onConfirm} onMouseDown={keepFocus} onClick={confirm}>
 										{labels.confirm}
 									</Button>
