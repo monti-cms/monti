@@ -30,18 +30,15 @@ const SOURCE: Doc = {
 };
 
 describe("원문 블록 찾기와 상태 해석", () => {
-	it("ADM-TRN-25 서버 블록 상태 순서를 따라 원문 본문에서 블록을 찾고 연결 삭제 여부를 판정한다", () => {
-		const translation: Doc = {
-			blocks: [{ id: "en-q", type: "quote", children: [line("en-q-p", "Quoted")] }, line("en-2", "Second")],
-		};
+	it("ADM-TRN-25 서버 블록 상태 순서를 따라 원문 본문에서 블록을 찾는다", () => {
 		const statuses: TranslationStatus["blocks"] = [
 			{ id: "t-1", status: "unseen" },
-			{ id: "p-1", status: "outdated", link: "gone" },
+			{ id: "p-1", status: "unseen" },
 			{ id: "q-1-p", status: "outdated", link: "en-q-p" },
-			{ id: "l-1-1-p", status: "outdated", link: "en-q" },
+			{ id: "l-1-1-p", status: "seen", link: "en-q" },
 			{ id: "l-1-2-p", status: "outdated", exclude: true },
 		];
-		const units = sourceUnits(SOURCE, statuses, blockIdSet(translation));
+		const units = sourceUnits(SOURCE, statuses);
 		// ADM-TRN-25.1
 		expect(units.map(({ id, block }) => [id, block.id, block.type])).toEqual([
 			["t-1", "t-1", "table"],
@@ -51,7 +48,7 @@ describe("원문 블록 찾기와 상태 해석", () => {
 			["l-1-2-p", "l-1-2-p", "paragraph"],
 		]);
 		// ADM-TRN-25.2
-		expect(units.map(({ reason }) => reason)).toEqual([undefined, "missing", "changed", "changed", "changed"]);
+		expect(units.map(({ status }) => status)).toEqual(["unseen", "unseen", "outdated", "seen", "outdated"]);
 	});
 
 	it("원문과 상태를 읽는 사이에 지워진 블록은 빼고, 본문이 없는 글에서는 아무 블록도 찾지 않는다", () => {
@@ -59,20 +56,23 @@ describe("원문 블록 찾기와 상태 해석", () => {
 			{ id: "gone", status: "unseen" },
 			{ id: "p-1", status: "seen", link: "en-1" },
 		];
-		expect(sourceUnits(SOURCE, statuses, new Set()).map(({ id, reason }) => [id, reason])).toEqual([
-			["p-1", undefined],
-		]);
-		expect([sourceUnits(undefined, statuses, new Set()), blockIdSet(undefined).size]).toEqual([[], 0]);
+		expect(sourceUnits(SOURCE, statuses).map(({ id }) => id)).toEqual(["p-1"]);
+		expect([sourceUnits(undefined, statuses), blockIdSet(undefined).size]).toEqual([[], 0]);
 	});
 });
 
-const statusOf = (fields: TranslationStatus["fields"], blocks: TranslationStatus["blocks"]): TranslationStatus => ({
+const statusOf = (
+	fields: TranslationStatus["fields"],
+	blocks: TranslationStatus["blocks"],
+	removed_blocks: TranslationStatus["removed_blocks"] = [],
+): TranslationStatus => ({
 	id: "e-1",
 	collection: "posts",
 	locale: "en",
 	source_locale: "ko",
 	fields,
 	blocks,
+	removed_blocks,
 });
 
 describe("남은 일과 바로 가기", () => {
@@ -109,6 +109,15 @@ describe("남은 일과 바로 가기", () => {
 		const after = { kind: "block", key: "b-seen" } as const;
 		expect(nextJump(pending, "title", "unseen", after)).toEqual({ kind: "block", key: "b-unseen" });
 	});
+	it("원문 삭제된 번역 블록은 바뀜으로 세고 본문 블록 다음, 글 설정 필드 앞에 들른다", () => {
+		const orphan = { id: "gone", link: "en-9", seen_value: line("gone", "사라진 원문") };
+		const withRemoved = statusOf(pending.fields, pending.blocks, [orphan]);
+		const after = { kind: "block", key: "b-outdated" } as const;
+		expect([translationCounts(withRemoved).outdated, nextJump(withRemoved, "title", "outdated", after)]).toEqual([
+			4,
+			{ kind: "removed", key: "gone" },
+		]);
+	});
 });
 
 describe("확인한 항목 반영", () => {
@@ -134,6 +143,21 @@ describe("확인한 항목 반영", () => {
 			withConfirmed(held, answer, { fields: { summary: true } }),
 			withConfirmed(held, answer, { blocks: { "b-1": null } }),
 		]).toEqual([{ ...held, fields: { ...held.fields, summary: { status: "seen" } } }, held]);
+	});
+
+	it("늦은 응답이 오더라도 이미 정리한 원문 삭제 기록을 되살리지 않는다", () => {
+		const orphanA = { id: "gone-a", link: "en-a", seen_value: line("gone-a", "사라진 A") };
+		const orphanB = { id: "gone-b", link: "en-b", seen_value: line("gone-b", "사라진 B") };
+		const current = statusOf(held.fields, held.blocks, [orphanB]);
+		const staleAnswer = statusOf(
+			held.fields,
+			[{ id: "b-1", status: "seen", link: "en-1" }, held.blocks[1]],
+			[orphanA, orphanB],
+		);
+		expect(withConfirmed(current, staleAnswer, { blocks: { "b-1": { link: "en-1" } } }).removed_blocks).toEqual([
+			orphanB,
+		]);
+		expect(withConfirmed(current, staleAnswer, { blocks: { "gone-b": null } }).removed_blocks).toEqual([]);
 	});
 });
 

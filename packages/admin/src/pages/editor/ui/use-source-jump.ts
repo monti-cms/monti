@@ -27,14 +27,17 @@ const isInForm = ({ kind }: JumpTarget, titleIn: "pane" | "form") =>
 export function useSourceJump({ status, titleKey, titleIn, openSettings }: UseSourceJumpInput) {
 	const [paneOpen, setPaneOpen] = useState(true);
 	const [openCard, setOpenCard] = useState<string | null>(null);
-	const [arriving, setArriving] = useState<JumpTarget | null>(null);
+	const [openRemoved, setOpenRemoved] = useState<string | null>(null);
+	const [arriving, setArriving] = useState<(JumpTarget & { selector: string }) | null>(null);
 	const visited = useRef<Record<PendingStatus, JumpTarget | null>>({ outdated: null, unseen: null });
 	const blocks = useRef(new Map<string, HTMLElement>());
 
-	// 원문 칸이나 글 설정이 함께 열린 뒤에 그 안의 자리로 간다.
+	// 원문 칸이나 글 설정이 함께 열린 뒤에 그 안의 자리로 간다. 원문 삭제 블록은 오른쪽 번역 블록으로 간다.
 	useEffect(() => {
 		if (arriving === null) return;
 		if (isInForm(arriving, titleIn)) focusField(arriving.key);
+		else if (arriving.kind === "removed")
+			document.querySelector(arriving.selector)?.scrollIntoView({ block: "center" });
 		else blocks.current.get(arriving.key)?.scrollIntoView({ block: "center" });
 	}, [arriving, titleIn]);
 
@@ -44,14 +47,18 @@ export function useSourceJump({ status, titleKey, titleIn, openSettings }: UseSo
 		visited.current[wanted] = target;
 		const inForm = isInForm(target, titleIn);
 		if (inForm) openSettings();
-		else setPaneOpen(true);
-		setOpenCard(wanted === "outdated" && !inForm ? target.key : null);
-		setArriving(target);
+		else if (target.kind !== "removed") setPaneOpen(true);
+		setOpenCard(wanted === "outdated" && !inForm && target.kind !== "removed" ? target.key : null);
+		setOpenRemoved(target.kind === "removed" ? target.key : null);
+		const link = status?.removed_blocks.find((item) => item.id === target.key)?.link ?? "";
+		setArriving({ ...target, selector: `.ProseMirror [data-block-id="${CSS.escape(link)}"]` });
 	};
 
 	return {
 		paneOpen,
 		setPaneOpen,
+		openRemoved,
+		setOpenRemoved,
 		goOutdated: () => go("outdated"),
 		goUnseen: () => go("unseen"),
 		/** 원문 칸의 블록(제목은 필드 키)마다 카드의 여닫기와 화면 자리를 잇는다. */

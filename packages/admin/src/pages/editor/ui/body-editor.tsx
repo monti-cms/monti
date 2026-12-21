@@ -8,8 +8,10 @@ import { usePickMedia } from "../../../entities/media/ui/media-workspace.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { docToTiptap, tiptapToDoc } from "../model/doc-adapter.ts";
 import type { TiptapDoc } from "../model/tiptap-json.ts";
+import type { RemovedBlockStatus } from "../model/translation-model.ts";
 import { BodyLinkCard } from "./body-link-card.tsx";
 import { BlockTools } from "./engine/block-tools.tsx";
+import { deleteBlock as deleteBlockInDoc } from "./engine/block-transforms.ts";
 import { type BodyHost, BodyHostProvider } from "./engine/body-host.tsx";
 import { createEditorExtensions } from "./engine/extensions.ts";
 import { pasteRules } from "./engine/paste-rules.ts";
@@ -23,12 +25,14 @@ import { useFloatingTools } from "./engine/use-floating-tools.ts";
 import { useSlashMenu } from "./engine/use-slash-menu.ts";
 import { useWriteBelow } from "./engine/use-write-below.ts";
 import { FormattingToolbar } from "./formatting-toolbar.tsx";
+import { OrphanTools } from "./orphan-tools.tsx";
 import { SlashMenu } from "./slash-menu.tsx";
 
 export interface BodyEditorHandle {
 	focusStart: () => void;
 	undo: () => void;
 	redo: () => void;
+	deleteBlock: (blockId: string) => boolean;
 }
 
 /** 본문에서 되돌리거나 다시 실행할 것이 있는지. */
@@ -50,10 +54,37 @@ export interface BodyEditorProps {
 	uploadTracker?: UploadTracker;
 	/** 원문 칸과 행 높이를 맞추는 동안 참. 최상위 블록의 margin-collapse를 막아 여백이 정확히 먹는다. */
 	aligned?: boolean;
+	/** 클릭 연결 모드가 켜졌는지. 켜지면 본문 블록을 클릭해 연결 대상으로 고른다. */
+	linking?: boolean;
+	onPickBlock?: (blockId: string) => void;
+	/** 원문에서 삭제되었으나 번역 본문에 남아 있는 블록들. */
+	removedBlocks?: readonly RemovedBlockStatus[];
+	openRemovedId?: string | null;
+	onOpenRemovedChange?: (sourceId: string | null) => void;
+	onKeepRemoved?: (sourceId: string) => void;
+	onDeleteRemoved?: (sourceId: string, targetBlockId: string) => void;
 }
 
-/** 커서가 스크롤 칸 아래 끝에서 이만큼(px) 안쪽에 남게 스크롤한다. 쓰고 있는 줄이 흐려진 끝(32px)에 가리지 않는다. */
-const CARET_ROOM = { top: 0, right: 0, bottom: 40, left: 0 };
+/** 커서가 스크롤 칸 위 · 아래 끝에서 이만큼(px) 안쪽에 남게 스크롤한다. */
+const CARET_ROOM = { top: 12, right: 0, bottom: 16, left: 0 };
+
+const CONTAINER_TAGS = new Set(["UL", "OL", "LI", "BLOCKQUOTE"]);
+
+function isContainerElement(element: Element): boolean {
+	if (element.getAttribute("data-slot") === "footnote-item") return false;
+	return CONTAINER_TAGS.has(element.tagName) || element.querySelector("[data-block-id]") !== null;
+}
+
+/** 클릭한 자리에서 가장 안쪽 말단 블록 id를 찾는다. 목록 불릿 · 인용 여백 · 체크박스를 눌러도 안쪽 말단 블록으로 해석한다. */
+function pickLeafBlockId(target: EventTarget | null): string | null {
+	if (!(target instanceof Element)) return null;
+	let element: Element | null = target.closest("[data-block-id]");
+	if (!element) return null;
+	if (isContainerElement(element)) {
+		element = [...element.querySelectorAll("[data-block-id]")].find((child) => !isContainerElement(child)) ?? null;
+	}
+	return element?.getAttribute("data-block-id") ?? null;
+}
 
 /** 되돌리기 이력이 생기거나 비는 때만 알린다. */
 function useHistoryReport(editor: Editor | null, onChange: BodyEditorProps["onHistoryChange"]) {
@@ -85,6 +116,13 @@ export function BodyEditor({
 	onCursorChange,
 	uploadTracker,
 	aligned = false,
+	linking = false,
+	onPickBlock,
+	removedBlocks,
+	openRemovedId,
+	onOpenRemovedChange,
+	onKeepRemoved,
+	onDeleteRemoved,
 }: BodyEditorProps) {
 	const m = useMessages();
 	const pick = usePickMedia();
@@ -100,6 +138,7 @@ export function BodyEditor({
 	const pasting = useMemo(() => pasteRules(start), [start]);
 	const content = useRef<TiptapDoc>(null);
 	content.current ??= docToTiptap(doc);
+	const swallowClickRef = useRef(false);
 
 	const editor: Editor | null = useEditor({
 		extensions,
@@ -128,6 +167,24 @@ export function BodyEditor({
 			focusStart: () => editor?.commands.focus("start"),
 			undo: () => editor?.chain().focus().undo().run(),
 			redo: () => editor?.chain().focus().redo().run(),
+			deleteBlock: (blockId: string) => {
+				if (!editor) return false;
+				let posFound: number | null = null;
+				editor.state.doc.descendants((node, pos) => {
+					if (posFound !== null) return false;
+					if (node.attrs.blockId === blockId) {
+						posFound = pos;
+						return false;
+					}
+					return true;
+				});
+				if (posFound === null) return false;
+				const targetPos = posFound;
+				return editor.commands.command(({ tr }) => {
+					deleteBlockInDoc(tr, targetPos);
+					return true;
+				});
+			},
 		}),
 		[editor],
 	);
@@ -141,13 +198,51 @@ export function BodyEditor({
 				className="ma-editor-canvas relative"
 				data-readonly={readOnly || undefined}
 				data-aligned={aligned || undefined}
+				data-linking={linking || undefined}
+				onMouseDownCapture={(event) => {
+					if (!linking || !onPickBlock || event.button !== 0) return;
+					const blockId = pickLeafBlockId(event.target);
+					if (!blockId) return;
+					event.preventDefault();
+					event.stopPropagation();
+					// 누른 블록의 단추(체크박스 · 각주 번호 · 파일)가 이어지는 click에 반응하지 않게, 손을 뗀 뒤 click까지 삼킨다.
+					swallowClickRef.current = true;
+					const release = () =>
+						setTimeout(() => {
+							swallowClickRef.current = false;
+						}, 0);
+					window.addEventListener("mouseup", release, { once: true, capture: true });
+					onPickBlock(blockId);
+				}}
+				onClickCapture={(event) => {
+					if (!swallowClickRef.current) return;
+					swallowClickRef.current = false;
+					event.preventDefault();
+					event.stopPropagation();
+				}}
 			>
 				<EditorContent editor={editor} />
-				{editor && !readOnly ? (
+				{editor && !readOnly && !linking ? (
 					<>
 						<BlockTools editor={editor} onAdded={() => slash.openLine(editor)} />
 						<TableTools editor={editor} />
 					</>
+				) : null}
+				{editor &&
+				!readOnly &&
+				!linking &&
+				removedBlocks &&
+				removedBlocks.length > 0 &&
+				onKeepRemoved &&
+				onDeleteRemoved ? (
+					<OrphanTools
+						editor={editor}
+						removedBlocks={removedBlocks}
+						openId={openRemovedId}
+						onOpenChange={onOpenRemovedChange}
+						onKeep={onKeepRemoved}
+						onDelete={onDeleteRemoved}
+					/>
 				) : null}
 				{editor && slash.command ? (
 					<SlashMenu

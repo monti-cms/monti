@@ -10,7 +10,7 @@ import {
 	Tooltip,
 } from "@monti-cms/ui";
 import { Check, Eye, PanelRight, Redo2, Undo2 } from "lucide-react";
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { PublicationState } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { BodyHistory } from "./body-editor.tsx";
@@ -121,6 +121,8 @@ export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "on
 	settingsOpen: boolean;
 	hasPreview: boolean;
 	settingsButtonRef: RefObject<HTMLButtonElement | null>;
+	/** 다국어 글에서 상단바 오른쪽에 통합되는 언어 전환 메뉴. */
+	localeMenu?: ReactNode;
 	onBack: () => void;
 	onSave: () => void;
 	onUndo: () => void;
@@ -150,6 +152,7 @@ export function EditorHeaderBar({
 	actionPending,
 	hasPreview,
 	settingsButtonRef,
+	localeMenu,
 	onBack,
 	onSave,
 	onUndo,
@@ -192,6 +195,7 @@ export function EditorHeaderBar({
 				}
 				actions={
 					<>
+						{localeMenu}
 						{settingsButton}
 						<Button variant="secondary" size="md" disabled={actionPending} onClick={onRequestRevert}>
 							{m.editor.revertToThis}
@@ -216,9 +220,12 @@ export function EditorHeaderBar({
 
 	const actionsNode = (
 		<>
-			<HistoryButtons history={history} onUndo={onUndo} onRedo={onRedo} />
+			{localeMenu}
+			<span className="contents @max-2xl:hidden">
+				<HistoryButtons history={history} onUndo={onUndo} onRedo={onRedo} />
+			</span>
 			{saveLabel ? (
-				<output className="inline-flex items-center gap-1 text-ink-soft text-type-label">
+				<output className="inline-flex @max-2xl:hidden items-center gap-1 text-ink-soft text-type-label">
 					{saveStatus === "saved" && isPersisted ? <Icon icon={Check} size="sm" /> : null}
 					{saveLabel}
 				</output>

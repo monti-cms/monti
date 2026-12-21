@@ -100,7 +100,7 @@ export const ExtremeTranslation: Story = {
 		await canvas.findByRole("textbox", { name: "본문" }, { timeout: 5000 });
 		const source = await canvas.findByRole("complementary", { name: "원문" });
 		await waitFor(() => expect(within(source).getAllByRole("button", { name: "바뀜" }).length).toBeGreaterThan(0));
-		expect(within(source).getAllByRole("button", { name: "삭제됨" }).length).toBeGreaterThan(0);
+		expect(canvas.getByRole("button", { name: "원문 삭제" })).toBeVisible();
 		expect(canvas.getByRole("button", { name: /^다음 원문 바뀜으로 이동/ })).toBeVisible();
 		expect(canvas.getByRole("button", { name: /^다음 확인 안 한 곳으로 이동/ })).toBeVisible();
 		await userEvent.click(canvas.getByRole("button", { name: "글 설정" }));

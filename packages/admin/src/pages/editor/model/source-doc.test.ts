@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Block } from "../../../data/types.ts";
-import { comparableText, listMarkers, readableDoc } from "./source-doc.ts";
+import { blockPresentations, comparableText, readableDoc } from "./source-doc.ts";
 import { mediaIdsInValue } from "./source-value.ts";
 import { diffWords } from "./text-diff.ts";
 
@@ -9,7 +9,7 @@ const text = (value: string) => ({ type: "text" as const, text: value });
 const sup = (value: string) => ({ ...text(value), marks: [{ type: "sup" }] });
 
 describe("떼어 그리는 원문 블록", () => {
-	it("각주 표시는 문서 차례의 번호로, 각주는 번호를 앞세운 문단으로 바꾼다", () => {
+	it("각주 표시는 문서 차례의 `[번호]` 위첨자로, 각주는 내용 문단으로 바꾼다", () => {
 		const blocks: Block[] = [
 			{ id: "q", type: "quote", children: [{ id: "p", type: "paragraph", content: [text("글"), ref("fn-b")] }] },
 			{ id: "t", type: "table", attrs: { header: true, rows: [[[ref("fn-a")], "깨진 칸"], "깨진 줄"] } },
@@ -18,12 +18,18 @@ describe("떼어 그리는 원문 블록", () => {
 			{ id: "fn-c", type: "footnote" },
 		];
 		expect(readableDoc({ blocks }).blocks).toEqual([
-			{ id: "q", type: "quote", children: [{ id: "p", type: "paragraph", content: [text("글"), sup("1")] }] },
-			{ id: "t", type: "table", attrs: { header: true, rows: [[[sup("2")], "깨진 칸"], "깨진 줄"] } },
-			{ id: "fn-a", type: "paragraph", content: [text("2. "), text("가")] },
-			{ id: "fn-b", type: "paragraph", content: [text("1. "), text("나")] },
-			{ id: "fn-c", type: "paragraph", content: [text("—. ")] },
+			{ id: "q", type: "quote", children: [{ id: "p", type: "paragraph", content: [text("글"), sup("[1]")] }] },
+			{ id: "t", type: "table", attrs: { header: true, rows: [[[sup("[2]")], "깨진 칸"], "깨진 줄"] } },
+			{ id: "fn-a", type: "paragraph", content: [text("가")] },
+			{ id: "fn-b", type: "paragraph", content: [text("나")] },
+			{ id: "fn-c", type: "paragraph", content: [] },
 		]);
+		expect(Object.fromEntries(blockPresentations({ blocks }))).toMatchObject({
+			p: { inQuote: true },
+			"fn-a": { footnote: { number: 2, first: true } },
+			"fn-b": { footnote: { number: 1, first: false } },
+			"fn-c": { footnote: { number: undefined, first: false } },
+		});
 	});
 
 	it("사이트의 맞춤 블록은 종류 이름과 안의 글로 바꾼다", () => {
@@ -71,8 +77,8 @@ describe("떼어 그리는 원문 블록", () => {
 			{ id: "fn", type: "footnote", content: [text("각주")] },
 		];
 		expect(readableDoc({ blocks }).blocks).toEqual([
-			{ id: "p", type: "paragraph", content: [text("글"), sup("1")] },
-			{ id: "fn", type: "paragraph", content: [text("1. "), text("각주")] },
+			{ id: "p", type: "paragraph", content: [text("글"), sup("[1]")] },
+			{ id: "fn", type: "paragraph", content: [text("각주")] },
 		]);
 	});
 
@@ -111,7 +117,8 @@ describe("떼어 낸 목록 항목의 표시", () => {
 		attrs,
 		children,
 	});
-	const markersOf = (...blocks: Block[]) => Object.fromEntries(listMarkers(blocks));
+	const markersOf = (...blocks: Block[]) =>
+		Object.fromEntries([...blockPresentations({ blocks })].filter(([, v]) => v.marker).map(([k, v]) => [k, v.marker]));
 
 	it("점 · 번호 · 체크 표시를 항목의 첫 블록에만 붙인다", () => {
 		const second: Block = { id: "b-more", type: "paragraph" };
@@ -122,11 +129,22 @@ describe("떼어 낸 목록 항목의 표시", () => {
 				list("orderedList", [item("c"), item("d")], { start: 3 }),
 				list("checklist", [item("e", { checked: true }), item("f", { checked: "true" }), item("g")]),
 			),
-		).toEqual({ "a-p": "•", "b-p": "•", "c-p": "3.", "d-p": "4.", "e-p": "☑", "f-p": "☐", "g-p": "☐" });
+		).toEqual({
+			"a-p": { kind: "bullet" },
+			"b-p": { kind: "bullet" },
+			"c-p": { kind: "ordered", text: "3." },
+			"d-p": { kind: "ordered", text: "4." },
+			"e-p": { kind: "check", checked: true },
+			"f-p": { kind: "check", checked: false },
+			"g-p": { kind: "check", checked: false },
+		});
 	});
 
 	it("시작 번호가 쓸 수 없는 값이면 `1`부터 센다", () => {
-		const firstOf = (start: unknown) => markersOf(list("orderedList", [item("a")], { start }))["a-p"];
+		const firstOf = (start: unknown) => {
+			const m = markersOf(list("orderedList", [item("a")], { start }))["a-p"];
+			return m?.kind === "ordered" ? m.text : undefined;
+		};
 		expect([undefined, "3", 0, -2, 2.5, 1, 2].map(firstOf)).toEqual(["1.", "1.", "1.", "1.", "1.", "1.", "2."]);
 	});
 
@@ -134,9 +152,9 @@ describe("떼어 낸 목록 항목의 표시", () => {
 		const quoted: Block = { id: "i", type: "listItem", children: [{ id: "q", type: "quote", children: [item("x")] }] };
 		const nested = list("orderedList", [item("a", undefined, list("bulletList", [item("b")])), quoted]);
 		expect(markersOf({ id: "outer", type: "quote", children: [nested] })).toEqual({
-			"a-p": "1.",
-			"b-p": "•",
-			"x-p": "2.",
+			"a-p": { kind: "ordered", text: "1." },
+			"b-p": { kind: "bullet" },
+			"x-p": { kind: "ordered", text: "2." },
 		});
 	});
 });

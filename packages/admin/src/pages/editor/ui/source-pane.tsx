@@ -1,72 +1,133 @@
-import { SourceBlock, type SourceBlockProps, SourceDiff } from "@monti-cms/ui";
+import {
+	Checkbox,
+	FootnoteItem,
+	SourceBlock,
+	type SourceBlockAlign,
+	type SourceBlockProps,
+	SourceDiff,
+} from "@monti-cms/ui";
 import { useMemo } from "react";
 import type { Block, Entry, TranslationStatus } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { TITLE_ALIGN_KEY } from "../model/row-align.ts";
-import { listMarkers, readableDoc } from "../model/source-doc.ts";
+import { type BlockPresentation, blockPresentations, readableDoc } from "../model/source-doc.ts";
 import { diffWords } from "../model/text-diff.ts";
 import { blocksById, type SourceUnit, sourceUnits } from "../model/translation-model.ts";
 import { PlainSource, SourceChange, SourceContent, SourceLoadError, SourceTitle } from "./source-content.tsx";
 import type { EditorTranslation } from "./use-editor-translation.ts";
 
-type Actions = Pick<SourceBlockProps, "onLink" | "linkTarget" | "onExclude" | "onConfirm" | "onReset">;
+type Actions = Pick<SourceBlockProps, "onLink" | "onExclude" | "onConfirm" | "onReset">;
 
-/** 블록 상태마다 할 수 있는 일. 이을 번역 블록이 없으면 `연결` · `다시 연결`이 꺼진다. */
-function blockActions({ id, status, reason, link }: SourceUnit, t: EditorTranslation): Actions {
+/** 블록 종류별 왼쪽 거터 버튼 세로 정렬 기준(첫 줄 · 카드 헤더 중앙). */
+function alignOf(block: Block): SourceBlockAlign {
+	if (block.type === "heading") {
+		const level = Number(block.attrs?.level ?? 2);
+		if (level === 1) return "h1";
+		if (level === 2) return "h2";
+		if (level === 3) return "h3";
+	}
+	if (block.type === "footnote") return "h3";
+	if (block.type === "codeBlock" || block.type === "table" || block.type === "file" || block.type === "image") {
+		return "card";
+	}
+	return "body";
+}
+
+/** 블록 상태마다 할 수 있는 일. 미확인 원문은 클릭 연결 모드를 켜거나 번역 안 함으로 기록한다. */
+function blockActions({ id, status, link }: SourceUnit, t: EditorTranslation): Actions {
 	const record = (value: Parameters<EditorTranslation["confirmBlock"]>[1]) => () => t.confirmBlock(id, value);
-	const linking = {
-		onLink: t.cursor ? record({ link: t.cursor.id }) : undefined,
-		linkTarget: t.cursor?.preview || undefined,
-		onExclude: record({ exclude: true }),
-	};
-	if (status === "unseen") return linking;
+	if (status === "unseen") {
+		return {
+			onLink: () => t.toggleLinking(id),
+			onExclude: record({ exclude: true }),
+		};
+	}
 	if (status === "seen") return { onReset: record(null) };
-	if (reason === "missing") return linking;
 	return { onConfirm: record(link === undefined ? { exclude: true } : { link }) };
 }
 
 interface SourceUnitBlockProps {
 	unit: SourceUnit;
 	content: Block;
-	/** 목록 항목이면 글 앞에 설 점 · 번호 · 체크 표시. */
-	marker: string | undefined;
+	presentation: BlockPresentation | undefined;
 	t: EditorTranslation;
 }
 
-function SourceUnitBlock({ unit, content, marker, t }: SourceUnitBlockProps) {
-	const labels = useMessages().editor.translation.block;
-	const { open, onOpenChange, ref } = t.jump.cardOf(unit.id);
-	const outdated = unit.status === "outdated";
-	// 발행본 보기에서는 카드를 여는 단추도 없다. 상태 이름만 남긴다.
-	const state = t.readOnly && outdated ? "unseen" : unit.status;
-	return (
-		<SourceBlock
-			ref={ref}
-			state={state}
-			excluded={unit.exclude}
-			reason={unit.reason}
-			active={unit.link !== undefined && unit.link === t.cursor?.id}
-			open={open}
-			onOpenChange={onOpenChange}
-			diff={outdated && unit.seen_value ? <SourceChange before={unit.seen_value} after={unit.block} /> : undefined}
-			labels={t.readOnly && outdated ? { ...labels, unseen: labels.outdated } : labels}
-			{...(t.readOnly ? {} : blockActions(unit, t))}
-		>
-			{marker === undefined ? (
-				<SourceContent block={content} />
-			) : (
-				<div className="flex gap-2">
-					<span className="flex-none text-ink-soft tabular-nums">{marker}</span>
+function PresentedBlock({ content, presentation }: { content: Block; presentation: BlockPresentation | undefined }) {
+	const m = useMessages().editor;
+	if (presentation?.footnote) {
+		return (
+			<ol className="m-0 list-none p-0">
+				<FootnoteItem number={presentation.footnote.number} readOnly>
+					{presentation.footnote.number === undefined ? (
+						<span className="block select-none text-ink-soft text-type-caption">{m.footnote.unused}</span>
+					) : null}
+					<SourceContent block={content} prose={false} />
+				</FootnoteItem>
+			</ol>
+		);
+	}
+	const inner = (() => {
+		const { marker } = presentation ?? {};
+		if (!marker) return <SourceContent block={content} />;
+		if (marker.kind === "check") {
+			return (
+				<div className="flex items-start gap-1">
+					<div className="flex h-7 w-6 flex-none select-none items-center justify-center">
+						<Checkbox checked={marker.checked} disabled aria-hidden="true" />
+					</div>
 					<div className="min-w-0 flex-1">
 						<SourceContent block={content} />
 					</div>
 				</div>
-			)}
-		</SourceBlock>
+			);
+		}
+		return (
+			<div className="flex gap-2">
+				<span className="flex-none text-ink-soft tabular-nums">{marker.kind === "bullet" ? "•" : marker.text}</span>
+				<div className="min-w-0 flex-1">
+					<SourceContent block={content} />
+				</div>
+			</div>
+		);
+	})();
+	return presentation?.inQuote ? <div className="border-line border-s-2 ps-4 text-ink-soft">{inner}</div> : inner;
+}
+
+function SourceUnitBlock({ unit, content, presentation, t }: SourceUnitBlockProps) {
+	const m = useMessages().editor;
+	const labels = m.translation.block;
+	const { open, onOpenChange, ref } = t.jump.cardOf(unit.id);
+	const outdated = unit.status === "outdated";
+	const state = t.readOnly && outdated ? "unseen" : unit.status;
+	const linking = t.linkingSourceId === unit.id;
+	return (
+		<>
+			{presentation?.footnote?.first ? (
+				<div className="mt-4 ps-16">
+					<div className="border-line border-t pt-4" />
+				</div>
+			) : null}
+			<SourceBlock
+				ref={ref}
+				state={state}
+				align={alignOf(unit.block)}
+				excluded={unit.exclude}
+				linking={linking}
+				active={unit.link !== undefined && unit.link === t.cursor?.id}
+				open={open}
+				onOpenChange={onOpenChange}
+				diff={outdated && unit.seen_value ? <SourceChange before={unit.seen_value} after={unit.block} /> : undefined}
+				labels={t.readOnly && outdated ? { ...labels, unseen: labels.outdated } : labels}
+				{...(t.readOnly ? {} : blockActions(unit, t))}
+			>
+				<PresentedBlock content={content} presentation={presentation} />
+			</SourceBlock>
+		</>
 	);
 }
 
-/** 원문 제목. 제목은 필드라 연결이나 제외가 없고 `확인`만 있다. */
+/** 원문 제목. 제목은 필드라 연결이나 제외가 없고 `확인`만 있다. 제목 입력칸에 커서가 있으면 강조된다. */
 function SourceTitleBlock({ source, status, t }: { source: Entry; status: TranslationStatus; t: EditorTranslation }) {
 	const m = useMessages();
 	const labels = m.editor.translation.block;
@@ -78,9 +139,18 @@ function SourceTitleBlock({ source, status, t }: { source: Entry; status: Transl
 		<SourceBlock
 			ref={ref}
 			state={t.readOnly && outdated ? "unseen" : (field?.status ?? "unseen")}
+			align="title"
+			active={t.titleFocused}
 			open={open}
 			onOpenChange={onOpenChange}
-			diff={outdated ? <SourceDiff parts={diffWords(String(field.seen_value ?? ""), title)} /> : undefined}
+			diff={
+				outdated ? (
+					<SourceDiff
+						parts={diffWords(String(field.seen_value ?? ""), title)}
+						labels={{ before: m.editor.translation.before, after: m.editor.translation.after }}
+					/>
+				) : undefined
+			}
 			labels={t.readOnly && outdated ? { ...labels, unseen: labels.outdated } : labels}
 			onConfirm={t.readOnly || !field ? undefined : () => t.confirmField(t.titleKey)}
 		>
@@ -92,11 +162,11 @@ function SourceTitleBlock({ source, status, t }: { source: Entry; status: Transl
 /** 원문 칸: 제목과, 서버가 준 차례의 원문 블록들. 읽지 못하면 여기서만 알리고 번역은 계속 쓸 수 있다. */
 export function SourcePane({ translation: t }: { translation: EditorTranslation }) {
 	const m = useMessages();
-	const { source, status, draftBlockIds } = t;
+	const { source, status } = t;
 	const body = source?.body;
-	const units = useMemo(() => sourceUnits(body, status?.blocks ?? [], draftBlockIds), [body, status, draftBlockIds]);
+	const units = useMemo(() => sourceUnits(body, status?.blocks ?? []), [body, status]);
 	const contents = useMemo(() => blocksById(body ? readableDoc(body).blocks : []), [body]);
-	const markers = useMemo(() => listMarkers(body?.blocks ?? []), [body]);
+	const presentations = useMemo(() => blockPresentations(body), [body]);
 	if (t.failed) {
 		return (
 			<>
@@ -120,7 +190,7 @@ export function SourcePane({ translation: t }: { translation: EditorTranslation 
 					<SourceUnitBlock
 						unit={unit}
 						content={contents.get(unit.id) ?? unit.block}
-						marker={markers.get(unit.id)}
+						presentation={presentations.get(unit.id)}
 						t={t}
 					/>
 				</div>

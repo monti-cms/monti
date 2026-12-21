@@ -65,12 +65,16 @@ export function useTranslationStatus({ translation, session, pushToast }: UseTra
 			if (statusQuery.isLoadingError) void statusQuery.refetch();
 		},
 		confirmField: (key: string) => void confirm(`field:${key}`, { fields: { [key]: true } }),
-		/** 블록의 기록을 바꾼다. `null`이면 기록을 지운다. */
-		confirmBlock: (blockId: string, record: { link: string } | { exclude: true } | null) =>
+		/** 블록의 기록을 바꾼다. `null`이면 기록을 지운다. `saveFirst`가 참이면 초안을 먼저 저장한다. */
+		confirmBlock: (
+			blockId: string,
+			record: { link: string } | { exclude: true } | null,
+			options?: { saveFirst?: boolean },
+		) =>
 			void confirm(
 				`block:${blockId}`,
 				{ blocks: { [blockId]: record } },
-				{ saveFirst: record !== null && "link" in record },
+				{ saveFirst: options?.saveFirst ?? (record !== null && "link" in record) },
 			),
 	};
 }

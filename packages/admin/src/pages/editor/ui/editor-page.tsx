@@ -11,6 +11,7 @@ import { EditorDialogs, EditorFallbackState, EditorToastView, PublishedEntryView
 import { EditorHeaderBar } from "./editor-topbar-controls.tsx";
 import { FieldSourceNote } from "./field-source-note.tsx";
 import type { LeaveGuard } from "./leave-guard.ts";
+import { EditorLocaleMenu } from "./locale-switcher.tsx";
 import { type EditorToast, useEditorToast } from "./notice-text.ts";
 import { SettingsPanel } from "./settings-panel.tsx";
 import { TranslationDialogs } from "./translation-dialogs.tsx";
@@ -172,6 +173,7 @@ function EditorScreen({
 						settingsOpen={settingsOpen}
 						hasPreview={Boolean(onPreview)}
 						settingsButtonRef={settingsButtonRef}
+						localeMenu={translation.entry ? <EditorLocaleMenu translation={translation} size="md" /> : undefined}
 						onBack={ctrl.requestBack}
 						onSave={() => void session.save()}
 						onUndo={() => bodyEditorRef.current?.undo()}
@@ -182,7 +184,7 @@ function EditorScreen({
 						{...ctrl.publishProps}
 					/>
 					<TranslationFrame translation={translation} aligned={sourceAligned} onAlignedChange={setSourceAligned}>
-						<ScrollArea fade scroll={!rowAligned}>
+						<ScrollArea scroll={!rowAligned}>
 							{isPublishedView ? (
 								<PublishedEntryView
 									titleKey={data.titleKey}
@@ -199,10 +201,25 @@ function EditorScreen({
 									doc={state.draft.body}
 									docVersion={state.docVersion}
 									aligned={rowAligned}
+									linking={translation.linkingSourceId !== null}
+									onPickBlock={translation.pickLinkTarget}
+									removedBlocks={translation.removedBlocks}
+									openRemovedId={translation.jump.openRemoved}
+									onOpenRemovedChange={translation.jump.setOpenRemoved}
+									onKeepRemoved={(sourceId) => {
+										translation.jump.setOpenRemoved(null);
+										translation.confirmBlock(sourceId, null);
+									}}
+									onDeleteRemoved={(sourceId, targetBlockId) => {
+										translation.jump.setOpenRemoved(null);
+										if (!bodyEditorRef.current?.deleteBlock(targetBlockId)) return;
+										translation.confirmBlock(sourceId, null, { saveFirst: true });
+									}}
 									handleRef={bodyEditorRef}
 									onTitleChange={(title) =>
 										session.edit((prev) => ({ ...prev, fields: { ...prev.fields, [data.titleKey]: title } }))
 									}
+									onTitleFocusChange={translation.setTitleFocused}
 									onBodyChange={(body) => session.edit((prev) => ({ ...prev, body }))}
 									onHistoryChange={setHistory}
 									onCursorChange={translation.setCursor}

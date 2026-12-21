@@ -50,18 +50,29 @@ function fieldStatus(seen: TranslationSeen["fields"], key: string, value: unknow
 	return { status: isSame(seen_value, value ?? null) ? ("seen" as const) : ("outdated" as const), seen_value };
 }
 
-/** 연결한 번역 블록이 번역 본문에서 지워진 블록도 원문 변경 상태다. */
+/** 연결한 번역 블록이 번역 본문에서 지워진 블록은 기록이 없는 것처럼 미확인 상태다. */
 function blockStatus(seen: TranslationSeen["blocks"], block: Block, linkable: ReadonlySet<string>) {
 	const record = Object.hasOwn(seen, block.id) ? seen[block.id] : undefined;
 	if (record === undefined) return { id: block.id, status: "unseen" as const };
-	const linked = record.link === undefined || linkable.has(record.link);
-	const same = linked && isSame(record.seen_value, block);
+	if (record.link !== undefined && !linkable.has(record.link)) return { id: block.id, status: "unseen" as const };
+	const same = isSame(record.seen_value, block);
 	return { id: block.id, status: same ? ("seen" as const) : ("outdated" as const), ...record };
+}
+
+/** 기록에 남은 원문 블록 가운데 원문 본문에서 지워졌고, 연결한 번역 블록을 지금의 원문 블록이 가져가지 않은 것. */
+function removedBlocks(seen: TranslationSeen["blocks"], units: readonly Block[], linkable: ReadonlySet<string>) {
+	const unitIds = new Set(units.map((block) => block.id));
+	const claimed = new Set(units.filter((block) => Object.hasOwn(seen, block.id)).map((block) => seen[block.id]?.link));
+	return Object.entries(seen).flatMap(([id, { link, seen_value }]) => {
+		if (unitIds.has(id) || link === undefined || !linkable.has(link) || claimed.has(link)) return [];
+		return [{ id, link, seen_value }];
+	});
 }
 
 function statusOf(state: Fixtures, { source, draft, seen }: Translation): TranslationStatus {
 	const { id, collection, source_locale } = source;
 	const linkable = linkableIn(draft.body);
+	const units = unitsOf(source.body?.blocks ?? []);
 	return {
 		id,
 		collection,
@@ -70,14 +81,16 @@ function statusOf(state: Fixtures, { source, draft, seen }: Translation): Transl
 		fields: Object.fromEntries(
 			fieldKeys(state, source).map((key) => [key, fieldStatus(seen.fields, key, source.fields[key])]),
 		),
-		blocks: unitsOf(source.body?.blocks ?? []).map((block) => blockStatus(seen.blocks, block, linkable)),
+		blocks: units.map((block) => blockStatus(seen.blocks, block, linkable)),
+		removed_blocks: removedBlocks(seen.blocks, units, linkable),
 	};
 }
 
-function countOf({ fields, blocks, ...rest }: TranslationStatus) {
+/** 원문에서 지워진 블록은 원문 변경으로 센다. */
+function countOf({ fields, blocks, removed_blocks, ...rest }: TranslationStatus) {
 	const statuses = [...Object.values(fields), ...blocks].map((unit) => unit.status);
 	const count = (wanted: "outdated" | "unseen") => statuses.filter((status) => status === wanted).length;
-	return { ...rest, outdated_count: count("outdated"), unseen_count: count("unseen") };
+	return { ...rest, outdated_count: count("outdated") + removed_blocks.length, unseen_count: count("unseen") };
 }
 
 type UpdateInput = In<"translationStatus", "update">;
@@ -94,21 +107,36 @@ function confirmedFields(state: Fixtures, { source, seen }: Translation, changes
 	return next;
 }
 
-/** 연결하거나 번역 제외한 원문 블록마다 지금 모습을 적거나 지운 기록. 상태가 없는 원문 블록이나 없는 번역 블록은 거절한다. */
+const notUnit = (id: string) => new AdminClientError("BAD_REQUEST", `"${id}"는 상태를 갖는 원문 블록이 아니다`);
+
+/**
+ * 연결하거나 번역 제외한 원문 블록마다 지금 모습을 적거나 지운 기록. 상태가 없는 원문 블록이나 없는 번역 블록은 거절한다.
+ * 기록을 지울 때(`null`)는 원문 본문에서 지워졌지만 요청 전에 기록이 있던 블록도 받는다. 번역 블록과 이으면, 원문에서 지워진 블록이
+ * 그 번역 블록과 이었던 기록은 지운다.
+ */
 function confirmedBlocks({ source, draft, seen }: Translation, changes: UpdateInput["blocks"] = {}) {
 	const units = new Map(unitsOf(source.body?.blocks ?? []).map((block) => [block.id, block]));
 	const linkable = linkableIn(draft.body);
 	const next = { ...seen.blocks };
+	// 같은 요청의 연결이 먼저 지운 기록도 지울 수 있게, 요청 전의 기록으로 판단한다.
+	const initialSeenIds = new Set(Object.keys(seen.blocks));
 	for (const [id, change] of Object.entries(changes)) {
 		const block = units.get(id);
-		if (block === undefined) {
-			throw new AdminClientError("BAD_REQUEST", `"${id}"는 상태를 갖는 원문 블록이 아니다`);
+		if (change === null) {
+			if (block === undefined && !initialSeenIds.has(id)) throw notUnit(id);
+			delete next[id];
+			continue;
 		}
-		if (change !== null && "link" in change && !linkable.has(change.link)) {
-			throw new AdminClientError("BAD_REQUEST", `번역 본문에 "${change.link}" 블록이 없다`);
+		if (block === undefined) throw notUnit(id);
+		if ("link" in change) {
+			if (!linkable.has(change.link)) {
+				throw new AdminClientError("BAD_REQUEST", `번역 본문에 "${change.link}" 블록이 없다`);
+			}
+			for (const [oldId, record] of Object.entries(next)) {
+				if (!units.has(oldId) && record.link === change.link) delete next[oldId];
+			}
 		}
-		if (change === null) delete next[id];
-		else next[id] = { ...change, seen_value: structuredClone(block) };
+		next[id] = { ...change, seen_value: structuredClone(block) };
 	}
 	return next;
 }

@@ -295,17 +295,23 @@ const linking = translationScene({
 });
 
 export const LinkAndUnlink: Story = {
-	name: "ADM-TRN-7 번역 본문 블록에 커서를 두고 원문 블록을 연결하거나 연결을 끊는다",
+	name: "ADM-TRN-7 원문 블록에서 클릭 연결 모드로 번역 본문 블록을 연결하거나 연결을 끊는다",
 	render: linking.render,
 	play: async ({ canvasElement }) => {
 		await loadedTitle("Hello");
-		await putCaret((await findBody(canvasElement)).querySelector("blockquote p"));
-		await pressInBlock("원문 첫 문단", "연결: Quoted intro");
+		await pressInBlock("원문 첫 문단", "연결");
+		await screen.findByText("연결할 번역 블록을 클릭하세요");
+		const quotedParagraph = (await findBody(canvasElement)).querySelector("blockquote p") as HTMLElement;
+		await userEvent.click(quotedParagraph);
 		const updates = () => linking.calls("translationStatus.update");
 		// ADM-TRN-7.1
 		await waitFor(() =>
-			expect(updates()).toEqual([{ id: POST_ID, locale: "en", blocks: { "ko-1": { link: "en-q-1" } } }]),
+			expect([updates(), screen.queryByText("연결할 번역 블록을 클릭하세요")]).toEqual([
+				[{ id: POST_ID, locale: "en", blocks: { "ko-1": { link: "en-q-1" } } }],
+				null,
+			]),
 		);
+		await putCaret(quotedParagraph);
 		const block = async () => {
 			const { dataset, ariaLabel } = await sourceBlock("원문 첫 문단");
 			return [ariaLabel, dataset.active];
@@ -400,15 +406,22 @@ export const ConfirmChangedSource: Story = {
 	},
 };
 
-const pairKo = { ...KO, blocks: [line("ko-1", "첫째 원문"), line("ko-2", "둘째 원문")] };
-const pairEn = { ...EN, blocks: [line("en-1", "First"), line("en-2", "Second"), line("en-alt", "대체 문단")] };
-const relinking = translationScene({
+const pairKo = { ...KO, blocks: [line("ko-1", "첫째 원문")] };
+const pairEn = {
+	...EN,
+	blocks: [line("en-1", "First"), line("en-orphan-keep", "Orphan keep"), line("en-orphan-del", "Orphan delete")],
+};
+const deletionHandling = translationScene({
 	locale: "en",
 	seed: (fixtures) =>
 		addPost(fixtures, {
 			ko: pairKo,
 			en: pairEn,
-			seen: seenOf(pairKo, { "ko-1": { link: "en-1" }, "ko-2": { link: "en-2" } }),
+			seen: seenOf(pairKo, {
+				"ko-1": { link: "en-1" },
+				"ko-gone-keep": { link: "en-orphan-keep", was: line("ko-gone-keep", "삭제된 이전 원문 하나") },
+				"ko-gone-del": { link: "en-orphan-del", was: line("ko-gone-del", "삭제된 이전 원문 둘") },
+			}),
 		}),
 });
 
@@ -423,43 +436,55 @@ async function deleteParagraphs(body: HTMLElement, count: number) {
 	}
 }
 
-export const RelinkDeletedTranslation: Story = {
-	name: "ADM-TRN-10 연결한 번역 블록이 지워지면 삭제됨으로 바뀌고 카드에서 다시 연결하거나 번역 안 함으로 정리한다",
-	render: relinking.render,
+export const HandleDeletedBlocks: Story = {
+	name: "ADM-TRN-10 연결한 번역이 지워지면 원문이 미확인으로 돌아오고, 원문이 지워진 번역 블록은 팝오버에서 유지하거나 삭제한다",
+	render: deletionHandling.render,
 	play: async ({ canvasElement }) => {
 		await loadedTitle("Hello");
 		await sourceBlock("첫째 원문");
 		const body = await findBody(canvasElement);
-		await deleteParagraphs(body, 2);
-		const reads = () => relinking.calls("translationStatus.get").length;
+		await deleteParagraphs(body, 1);
+		const reads = () => deletionHandling.calls("translationStatus.get").length;
 		const before = reads();
 		await pressSave(canvasElement);
-		const missing = async (content: string) =>
-			within(await sourceBlock(content)).queryByRole("button", { name: "삭제됨" }) !== null;
 		// ADM-TRN-10.1
 		await waitFor(async () =>
-			expect([reads() > before, await missing("첫째 원문"), await missing("둘째 원문")]).toEqual([true, true, true]),
+			expect([reads() > before, (await sourceBlock("첫째 원문")).ariaLabel]).toEqual([true, "미확인"]),
 		);
 
-		const updates = () => relinking.calls("translationStatus.update");
-		await putCaret(body.querySelector("p"));
-		await pressInCard("첫째 원문", "다시 연결");
+		const updates = () => deletionHandling.calls("translationStatus.update");
+		const removedButtons = await screen.findAllByRole("button", { name: "원문 삭제" });
+		await userEvent.click(removedButtons[0] as HTMLElement);
+		const keepPreview = await screen.findByText("삭제된 이전 원문 하나");
+		await userEvent.click(await screen.findByRole("button", { name: "번역 유지" }));
 		// ADM-TRN-10.2
-		await waitFor(async () =>
-			expect([updates(), (await sourceBlock("첫째 원문")).ariaLabel]).toEqual([
-				[{ id: POST_ID, locale: "en", blocks: { "ko-1": { link: "en-alt" } } }],
-				"확인함",
+		await waitFor(() =>
+			expect([keepPreview.textContent, updates().at(-1), body.textContent?.includes("Orphan keep")]).toEqual([
+				"삭제된 이전 원문 하나",
+				{ id: POST_ID, locale: "en", blocks: { "ko-gone-keep": null } },
+				true,
 			]),
 		);
 
-		await pressInCard("둘째 원문", "번역 안 함");
+		const savesBefore = deletionHandling.calls("entries.update").length;
+		const remainingButton = await screen.findByRole("button", { name: "원문 삭제" });
+		await userEvent.click(remainingButton);
+		await screen.findByText("삭제된 이전 원문 둘");
+		await userEvent.click(await screen.findByRole("button", { name: "번역 삭제" }));
+		const clearedAfter = async () => {
+			await waitFor(() => {
+				if (updates().length < 2) throw new Error("원문 삭제 기록을 아직 지우지 않았다");
+			});
+			const cleared = deletionHandling.log().findLast((call) => call.op === "translationStatus.update");
+			return cleared?.after.filter((op) => op === "entries.update").length ?? 0;
+		};
+		const savedFirst = (await clearedAfter()) > savesBefore;
 		// ADM-TRN-10.3
-		await waitFor(async () =>
-			expect([updates().at(-1), (await sourceBlock("둘째 원문")).ariaLabel]).toEqual([
-				{ id: POST_ID, locale: "en", blocks: { "ko-2": { exclude: true } } },
-				"번역 안 함",
-			]),
-		);
+		expect([updates().at(-1), body.textContent?.includes("Orphan delete"), savedFirst]).toEqual([
+			{ id: POST_ID, locale: "en", blocks: { "ko-gone-del": null } },
+			false,
+			true,
+		]);
 	},
 };
 
@@ -493,12 +518,15 @@ export const ConfirmFields: Story = {
 			.closest('[data-slot="field-source"]')
 			?.querySelector('[data-slot="field-source-value"]')?.textContent;
 		await userEvent.click(changed);
-		const card = await screen.findByText("원문이 바뀌었어요");
-		const diff = card.closest('[data-slot="field-source-card"]');
+		const diff = await waitFor(() => {
+			const el = document.querySelector<HTMLElement>('[data-slot="field-source-card"]');
+			if (!el) throw new Error("필드 비교 카드가 없다");
+			return el;
+		});
 		const compared = ["removed", "added"].map(
-			(change) => diff?.querySelector(`[data-slot="source-diff-${change}"]`)?.textContent,
+			(change) => diff.querySelector(`[data-slot="source-diff-${change}"]`)?.textContent,
 		);
-		await userEvent.click(within(diff as HTMLElement).getByRole("button", { name: "확인" }));
+		await userEvent.click(within(diff).getByRole("button", { name: "확인" }));
 		// ADM-TRN-11.2
 		await waitFor(() =>
 			expect([noteText, compared, updates().at(-1), canvas.queryByRole("button", { name: "요약 바뀜" })]).toEqual([

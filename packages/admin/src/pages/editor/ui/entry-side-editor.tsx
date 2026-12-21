@@ -89,6 +89,8 @@ function SideEditor({
 			return (
 				<UntranslatedSidePanel
 					source={data.untranslatedSource}
+					collection={data.collection}
+					relationsByCollection={data.relationsByCollection}
 					locale={locale}
 					siteLocales={data.schema?.locales ?? []}
 					titleKey={data.titleKey}
@@ -143,13 +145,16 @@ function SideEditor({
 				closeLabel={m.editor.panel.closeDetail}
 				onClose={ctrl.requestBack}
 				headerActions={
-					isPublishedView ? (
-						<span className="pe-1 text-ink-soft text-type-caption tabular-nums">
-							{publishedAt ? m.editor.publishedAtMeta(m.format.date(publishedAt)) : m.editor.version.published}
-						</span>
-					) : (
-						<StatusDot status={ctrl.publishProps.status} label={m.list.statusLabels[ctrl.publishProps.status]} />
-					)
+					<div className="flex items-center gap-1.5">
+						{translation.entry ? <EditorLocaleMenu translation={translation} /> : null}
+						{isPublishedView ? (
+							<span className="pe-1 text-ink-soft text-type-caption tabular-nums">
+								{publishedAt ? m.editor.publishedAtMeta(m.format.date(publishedAt)) : m.editor.version.published}
+							</span>
+						) : (
+							<StatusDot status={ctrl.publishProps.status} label={m.list.statusLabels[ctrl.publishProps.status]} />
+						)}
+					</div>
 				}
 				footer={
 					isPublishedView ? (
@@ -202,12 +207,7 @@ function SideEditor({
 					<output className="block py-8 text-center text-ink-soft text-type-body">{m.list.loading}</output>
 				) : (
 					<div className="flex flex-col gap-4">
-						{translation.entry ? (
-							<div className="flex items-center justify-between gap-2">
-								<EditorLocaleMenu translation={translation} />
-								<TranslationJumps translation={translation} />
-							</div>
-						) : null}
+						{translation.isTranslation && !isPublishedView ? <TranslationJumps translation={translation} /> : null}
 						{translation.failed && !isPublishedView ? <SourceLoadError onRetry={translation.retry} /> : null}
 						<EntryMetadataForm
 							collection={data.collection}

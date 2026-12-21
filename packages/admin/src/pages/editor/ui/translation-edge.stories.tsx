@@ -24,7 +24,6 @@ import {
 	chooseMissingLocale,
 	loadedTitle,
 	OTHER_ID,
-	openCard,
 	openLocaleMenu,
 	POST_ID,
 	pressInBlock,
@@ -163,7 +162,8 @@ export const SaveBeforeLink: Story = {
 		const linked = saving.calls;
 		await loadedTitle("Hello");
 		await typeParagraph(canvasElement, "Brand new");
-		await pressInBlock("첫째 원문", "연결: Brand new");
+		await pressInBlock("첫째 원문", "연결");
+		await userEvent.click(await within(await findBody(canvasElement)).findByText("Brand new"));
 		await waitFor(async () => {
 			if ((await stateOf("첫째 원문")) !== "확인함") throw new Error("아직 연결되지 않았다");
 		});
@@ -184,7 +184,8 @@ export const SaveBeforeLink: Story = {
 		saving.show(1);
 		await loadedTitle("Hello");
 		await typeParagraph(canvasElement, "Never saved");
-		await pressInBlock("첫째 원문", "연결: Never saved");
+		await pressInBlock("첫째 원문", "연결");
+		await userEvent.click(await within(await findBody(canvasElement)).findByText("Never saved"));
 		await screen.findByText(SERVER_ERROR);
 		// ADM-TRN-17.2
 		expect([linked("entries.update").length, linked("translationStatus.update"), await stateOf("첫째 원문")]).toEqual([
@@ -195,22 +196,38 @@ export const SaveBeforeLink: Story = {
 	},
 };
 
-const unfocused = translationScene({
+const cancellingLink = translationScene({
 	locale: "en",
-	seed: (fixtures) => addPost(fixtures, { ko: KO, en: EN, seen: seenOf(KO, { "ko-2": { link: "en-gone" } }) }),
+	seed: (fixtures) => addPost(fixtures, { ko: KO, en: EN }),
 });
 
-export const LinkNeedsCursor: Story = {
-	name: "ADM-TRN-18 번역 본문에 커서가 없을 때는 원문 블록의 연결과 다시 연결 버튼이 꺼져 있다",
-	render: unfocused.render,
+export const CancelLinkingMode: Story = {
+	name: "ADM-TRN-18 클릭 연결 모드에서 취소하거나 Esc 키를 누르면 연결 기록 없이 해제된다",
+	render: cancellingLink.render,
 	play: async () => {
 		await loadedTitle("Hello");
+		await pressInBlock("첫째 원문", "연결");
+		await screen.findByText("연결할 번역 블록을 클릭하세요");
+		const banner = document.querySelector<HTMLElement>('[data-slot="linking-banner"]') as HTMLElement;
+		await userEvent.click(within(banner).getByRole("button", { name: "취소" }));
 		// ADM-TRN-18.1
-		expect(within(await sourceBlock("첫째 원문")).getByRole("button", { name: "연결" })).toBeDisabled();
+		await waitFor(() =>
+			expect([
+				screen.queryByText("연결할 번역 블록을 클릭하세요"),
+				cancellingLink.calls("translationStatus.update"),
+			]).toEqual([null, []]),
+		);
 
-		await pressInBlock("둘째 원문", "삭제됨");
+		await pressInBlock("첫째 원문", "연결");
+		await screen.findByText("연결할 번역 블록을 클릭하세요");
+		await userEvent.keyboard("{Escape}");
 		// ADM-TRN-18.2
-		expect(within(await openCard()).getByRole("button", { name: "다시 연결" })).toBeDisabled();
+		await waitFor(() =>
+			expect([
+				screen.queryByText("연결할 번역 블록을 클릭하세요"),
+				cancellingLink.calls("translationStatus.update"),
+			]).toEqual([null, []]),
+		);
 	},
 };
 
@@ -382,19 +399,18 @@ export const ConfirmBlocksInParallel: Story = {
 	play: async ({ canvasElement }) => {
 		await loadedTitle("Hello");
 		const body = await findBody(canvasElement);
-		await putCaret(body.querySelector("p"));
-		const link = async (content: string) =>
-			within(await sourceBlock(content)).findByRole("button", { name: "연결: First" });
-		const [first, second] = [await link("첫째 원문"), await link("둘째 원문")];
+		const excludeBtn = async (content: string) =>
+			within(await sourceBlock(content)).findByRole("button", { name: "번역 안 함" });
+		const [first, second] = [await excludeBtn("첫째 원문"), await excludeBtn("둘째 원문")];
 		pressTwice(first);
 		second.click();
 		const sent = () => parallel.calls("translationStatus.update").map((input) => (input as { blocks: unknown }).blocks);
 		await waitFor(async () => {
-			if ((await stateOf("둘째 원문")) !== "확인함") throw new Error("둘째 블록이 아직 연결되지 않았다");
+			if ((await stateOf("둘째 원문")) !== "번역 안 함") throw new Error("둘째 블록이 아직 제외되지 않았다");
 		});
 		const failedYet = screen.queryByText("찾을 수 없어요.") !== null;
 		// ADM-TRN-22.1
-		expect([sent(), failedYet]).toEqual([[{ "ko-1": { link: "en-1" } }, { "ko-2": { link: "en-1" } }], false]);
+		expect([sent(), failedYet]).toEqual([[{ "ko-1": { exclude: true } }, { "ko-2": { exclude: true } }], false]);
 
 		await putCaret(body.querySelector("p"));
 		await userEvent.keyboard(" typed");
@@ -573,7 +589,7 @@ export const PlainSourceKeepsEverything: Story = {
 		const withoutStatus = await read();
 		plain.show(1);
 		await startButton();
-		expect([withoutStatus, await read()]).toEqual(Array(2).fill(["본문1callout알림 글1. 각주 글", 0]));
+		expect([withoutStatus, await read()]).toEqual(Array(2).fill(["본문[1]callout알림 글1.각주 글", 0]));
 	},
 };
 
@@ -607,9 +623,23 @@ export const ListMarkersAndFiles: Story = {
 	name: "회귀: 원문 칸의 목록 항목에 점 · 번호 · 체크 표시가 보이고, 파일은 새 창으로 열린다",
 	render: detached.render,
 	play: async () => {
-		const contents = ["점 항목", "셋째", "넷째", "끝낸 일", "남은 일"];
-		const shown = await Promise.all(contents.map(async (content) => (await sourceBlock(content)).textContent));
-		expect(shown).toEqual(["•점 항목", "3.셋째", "4.넷째", "☑끝낸 일", "☐남은 일"]);
+		const listTexts = await Promise.all(
+			["점 항목", "셋째", "넷째"].map(async (content) => (await sourceBlock(content)).textContent),
+		);
+		const checkStates = await Promise.all(
+			["끝낸 일", "남은 일"].map(async (content) => {
+				const block = await sourceBlock(content);
+				const box = block.querySelector('[role="checkbox"]');
+				return [block.textContent, box?.getAttribute("aria-checked")];
+			}),
+		);
+		expect([listTexts, checkStates]).toEqual([
+			["•점 항목", "3.셋째", "4.넷째"],
+			[
+				["끝낸 일", "true"],
+				["남은 일", "false"],
+			],
+		]);
 
 		const linkOf = async (label: string) => {
 			const link = (await sourceBlock(label)).querySelector("a[href]");
@@ -699,24 +729,32 @@ export const SidePanelRetrySource: Story = {
 	},
 };
 
-const pressing = translationScene({
+const titleFocusScene = translationScene({
 	locale: "en",
-	seed: (fixtures) => addPost(fixtures, { ko: KO, en: EN }),
+	seed: (fixtures) =>
+		addPost(fixtures, {
+			ko: KO,
+			en: EN,
+			seen: seenOf(KO, {
+				"ko-gone": { link: "en-1", was: line("ko-gone", "옛 원문") },
+			}),
+		}),
 });
 
-export const ReleasedPressIsForgotten: Story = {
-	name: "회귀: 원문 글을 눌렀다 뗀 뒤 본문이 초점을 잃으면, 앞서 누른 자리를 기억하지 않고 연결을 끈다",
-	render: pressing.render,
+export const TitleFocusAndOrphanRelink: Story = {
+	name: "회귀: 제목 칸에 초점을 두면 원문 제목이 강조되고, 새 원문을 삭제된 원문 자리에 연결하면 원문 삭제 경고가 사라진다",
+	render: titleFocusScene.render,
 	play: async ({ canvasElement }) => {
-		await loadedTitle("Hello");
-		const body = await findBody(canvasElement);
-		const link = async () => within(await sourceBlock("첫째 원문")).getByRole("button", { name: /^연결/ });
-		await putCaret(body.querySelector("p"));
-		await userEvent.click(await within(await sourceBlock("첫째 원문")).findByText("첫째 원문"));
-		const afterPress = (await link()).getAttribute("aria-label");
-		await putCaret(body.querySelector("p"));
-		body.blur();
-		await waitFor(async () => expect([afterPress, (await link()).matches(":disabled")]).toEqual(["연결: First", true]));
+		const box = await loadedTitle("Hello");
+		await userEvent.click(box);
+		await waitFor(async () => expect((await sourceBlock("안녕")).dataset.active).toBe("true"));
+		box.blur();
+		await waitFor(async () => expect((await sourceBlock("안녕")).dataset.active).toBeUndefined());
+
+		await screen.findByRole("button", { name: "원문 삭제" });
+		await pressInBlock("첫째 원문", "연결");
+		await userEvent.click(await within(await findBody(canvasElement)).findByText("First"));
+		await waitFor(() => expect(screen.queryByRole("button", { name: "원문 삭제" })).toBeNull());
 	},
 };
 
@@ -826,5 +864,129 @@ export const AlignedScrollStaysPut: Story = {
 		);
 		await waitFor(() => expect(splitTargetVp?.scrollTop ?? 0).toBeGreaterThan(300));
 		await userEvent.click(toggle);
+	},
+};
+
+const leafKo = {
+	...KO,
+	blocks: [line("ko-1", "체크 원문"), line("ko-2", "각주 원문")],
+};
+const leafEn = {
+	...EN,
+	blocks: [
+		{
+			id: "en-todo",
+			type: "checklist",
+			children: [item("en-todo-1", "Check item", { checked: false })],
+		},
+		{ ...line("en-p-ref", "Ref"), content: [text("Ref"), { type: "footnoteRef" as const, id: "en-fn" }] },
+		line("en-fn", "Footnote text", "footnote"),
+	],
+};
+const leafLinkScene = translationScene(
+	{
+		locale: "en",
+		seed: (fixtures) => addPost(fixtures, { ko: leafKo, en: leafEn }),
+	},
+	{
+		locale: "en",
+		seed: (fixtures) =>
+			addPost(fixtures, { ko: leafKo, en: { slug: "empty-en", fields: { title: "Empty" }, blocks: [] } }),
+	},
+);
+
+export const LinkingLeafFootnoteAndEmptyBody: Story = {
+	name: "회귀: 클릭 연결은 체크박스를 누르지 않고 안쪽 문단·각주를 연결하며, 빈 번역의 임시 문단은 무시한다",
+	render: leafLinkScene.render,
+	play: async ({ canvasElement }) => {
+		await loadedTitle("Hello");
+		const body = await findBody(canvasElement);
+		const checkbox = within(body).getByRole("checkbox");
+		expect(checkbox.getAttribute("aria-checked")).toBe("false");
+
+		await pressInBlock("체크 원문", "연결");
+		// 사람이 누를 때처럼 누름과 뗌 사이에 화면이 몇 번 그려져도 체크박스는 바뀌지 않는다.
+		const mouse = (type: string) => checkbox.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0 }));
+		mouse("mousedown");
+		await new Promise((resolve) => setTimeout(resolve, 80));
+		mouse("mouseup");
+		mouse("click");
+		await waitFor(() =>
+			expect(leafLinkScene.calls("translationStatus.update")).toEqual([
+				{ id: POST_ID, locale: "en", blocks: { "ko-1": { link: "en-todo-1-p" } } },
+			]),
+		);
+		expect(checkbox.getAttribute("aria-checked")).toBe("false");
+
+		await pressInBlock("각주 원문", "연결");
+		await userEvent.click(await within(body).findByText("Footnote text"));
+		await waitFor(() =>
+			expect(leafLinkScene.calls("translationStatus.update").at(-1)).toEqual({
+				id: POST_ID,
+				locale: "en",
+				blocks: { "ko-2": { link: "en-fn" } },
+			}),
+		);
+
+		leafLinkScene.show(1);
+		await loadedTitle("Empty");
+		const emptyBody = await findBody(canvasElement);
+		await pressInBlock("체크 원문", "연결");
+		await userEvent.click(emptyBody.querySelector("p") as HTMLElement);
+		expect(screen.getByText("연결할 번역 블록을 클릭하세요")).toBeVisible();
+		expect(leafLinkScene.calls("translationStatus.update")).toEqual([]);
+	},
+};
+
+const orphanListEn = {
+	...EN,
+	blocks: [line("en-1", "First"), { id: "en-ul", type: "bulletList", children: [item("en-ul-1", "Orphan in list")] }],
+};
+const orphanInList = translationScene({
+	locale: "en",
+	seed: (fixtures) =>
+		addPost(fixtures, {
+			ko: KO,
+			en: orphanListEn,
+			seen: seenOf(KO, { "ko-gone": { link: "en-ul-1-p", was: line("ko-gone", "지워진 목록 원문") } }),
+		}),
+});
+
+export const DeleteOrphanInList: Story = {
+	name: "회귀: 목록 안 번역 블록을 번역 삭제하면 빈 목록까지 지우고 먼저 저장한 뒤 원문 삭제 기록을 지운다",
+	render: orphanInList.render,
+	play: async ({ canvasElement }) => {
+		await loadedTitle("Hello");
+		const body = await findBody(canvasElement);
+		await userEvent.click(await screen.findByRole("button", { name: "원문 삭제" }));
+		await userEvent.click(await screen.findByRole("button", { name: "번역 삭제" }));
+		await waitFor(() => expect(orphanInList.calls("translationStatus.update").length).toBe(1));
+		const cleared = orphanInList.log().find((call) => call.op === "translationStatus.update");
+		expect([
+			body.querySelector("ul"),
+			body.textContent?.includes("First"),
+			cleared?.input,
+			cleared?.after.includes("entries.update"),
+		]).toEqual([null, true, { id: POST_ID, locale: "en", blocks: { "ko-gone": null } }, true]);
+	},
+};
+
+export const EnterLinksCursorBlock: Story = {
+	name: "회귀: 클릭 연결 모드에서 커서가 놓인 번역 블록에서 Enter를 누르면 문단을 가르지 않고 그 블록과 연결한다",
+	render: cancellingLink.render,
+	play: async ({ canvasElement }) => {
+		await loadedTitle("Hello");
+		const body = await findBody(canvasElement);
+		await putCaret(body.querySelector("p"));
+		await pressInBlock("첫째 원문", "연결");
+		await screen.findByText("연결할 번역 블록을 클릭하세요");
+		await putCaret(body.querySelector("p"));
+		await userEvent.keyboard("{Enter}");
+		await waitFor(() =>
+			expect([cancellingLink.calls("translationStatus.update"), body.querySelectorAll("p").length]).toEqual([
+				[{ id: POST_ID, locale: "en", blocks: { "ko-1": { link: "en-1" } } }],
+				1,
+			]),
+		);
 	},
 };

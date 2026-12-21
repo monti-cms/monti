@@ -7,13 +7,28 @@ import { BodyEditor, type BodyEditorProps } from "./body-editor.tsx";
 import { isOnLastLine } from "./title-caret.ts";
 
 interface EditorCanvasProps
-	extends Pick<BodyEditorProps, "handleRef" | "onHistoryChange" | "onCursorChange" | "uploadTracker" | "aligned"> {
+	extends Pick<
+		BodyEditorProps,
+		| "handleRef"
+		| "onHistoryChange"
+		| "onCursorChange"
+		| "uploadTracker"
+		| "aligned"
+		| "linking"
+		| "onPickBlock"
+		| "removedBlocks"
+		| "openRemovedId"
+		| "onOpenRemovedChange"
+		| "onKeepRemoved"
+		| "onDeleteRemoved"
+	> {
 	title: string;
 	autoFocus: boolean;
 	doc: Doc | undefined;
 	/** 초안을 서버 값으로 통째로 바꾼 횟수. */
 	docVersion: number;
 	onTitleChange: (title: string) => void;
+	onTitleFocusChange?: (focused: boolean) => void;
 	onBodyChange: (body: Doc) => void;
 }
 
@@ -25,6 +40,7 @@ export function EditorCanvas({
 	docVersion,
 	handleRef,
 	onTitleChange,
+	onTitleFocusChange,
 	onBodyChange,
 	...bodyProps
 }: EditorCanvasProps) {
@@ -49,6 +65,8 @@ export function EditorCanvas({
 									handleRef?.current?.focusStart();
 								}
 							}}
+							onFocus={() => onTitleFocusChange?.(true)}
+							onBlur={() => onTitleFocusChange?.(false)}
 							onChange={(event) => onTitleChange(event.target.value.replace(/\r?\n/g, " "))}
 						/>
 					</div>

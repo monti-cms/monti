@@ -12,6 +12,7 @@ interface LocaleSwitcherProps {
 	/** 지금 보는 언어. 아직 번역하지 않은 언어일 수 있다. */
 	value: string;
 	siteLocales: readonly string[];
+	size?: "sm" | "md";
 	disabled?: boolean;
 	onOpen: (locale: string) => void;
 	onAdd?: (locale: string) => void;
@@ -37,7 +38,7 @@ export function LocaleSwitcher({ entry, value, siteLocales, onOpen, ...actions }
 }
 
 /** 편집 중인 글의 언어 메뉴. 발행본 보기에서는 언어를 바꿔 보기만 한다. */
-export function EditorLocaleMenu({ translation }: { translation: EditorTranslation }) {
+export function EditorLocaleMenu({ translation, size = "sm" }: { translation: EditorTranslation; size?: "sm" | "md" }) {
 	const { entry, locales, readOnly, siteLocales, actionPending } = translation;
 	if (entry === null) return null;
 	const manage = readOnly
@@ -48,6 +49,7 @@ export function EditorLocaleMenu({ translation }: { translation: EditorTranslati
 			entry={entry}
 			value={entry.locale}
 			siteLocales={siteLocales}
+			size={size}
 			disabled={locales.adding || actionPending}
 			onOpen={locales.openLocale}
 			{...manage}

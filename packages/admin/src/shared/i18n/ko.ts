@@ -282,21 +282,27 @@ export interface Messages {
 				outdated: string;
 				excluded: string;
 				link: string;
+				linking: string;
 				unlink: string;
 				include: string;
 				confirm: string;
-				relink: string;
 				changed: string;
-				missing: string;
 				changedTitle: string;
-				missingTitle: string;
 				close: string;
-				relinkDisabled: string;
+				linkBanner: string;
+				linkCancel: string;
+				removedBadge: string;
+				removedTitle: string;
+				removedBefore: string;
+				keepTranslation: string;
+				deleteTranslation: string;
 			};
 			field: { source: string; confirm: string; changed: string };
 			/** 글이 그대로인데 서식이나 그림만 바뀐 원문의 앞뒤 모습. */
 			before: string;
 			after: string;
+			sourcePreview: (locale: string) => string;
+			readOnlyLabel: string;
 			loadErrorTitle: string;
 			start: string;
 			startTitle: (locale: string) => string;
@@ -922,20 +928,26 @@ export const ko: Messages = {
 				outdated: "원문 바뀜",
 				excluded: "번역 안 함",
 				link: "연결",
+				linking: "연결 취소",
 				unlink: "연결 끊기",
 				include: "제외 해제",
 				confirm: "확인",
-				relink: "다시 연결",
 				changed: "바뀜",
-				missing: "삭제됨",
 				changedTitle: "원문이 바뀌었어요",
-				missingTitle: "연결했던 번역이 삭제되었어요",
 				close: "닫기",
-				relinkDisabled: "번역 본문에 커서를 두면 연결할 수 있어요",
+				linkBanner: "연결할 번역 블록을 클릭하세요",
+				linkCancel: "취소",
+				removedBadge: "원문 삭제",
+				removedTitle: "연결했던 원문이 삭제되었어요",
+				removedBefore: "삭제된 이전 원문",
+				keepTranslation: "번역 유지",
+				deleteTranslation: "번역 삭제",
 			},
 			field: { source: "원문", confirm: "확인", changed: "바뀜" },
-			before: "이전",
-			after: "지금",
+			before: "이전 원문",
+			after: "현재 원문",
+			sourcePreview: (locale) => `원문 내용 · ${locale}`,
+			readOnlyLabel: "읽기 전용",
 			loadErrorTitle: "원문을 불러오지 못했어요",
 			start: "번역 시작하기",
 			startTitle: (locale) => `아직 ${locale} 번역이 없어요`,

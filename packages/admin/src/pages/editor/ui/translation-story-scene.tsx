@@ -87,9 +87,9 @@ export function seenOf(
 		fields: Object.fromEntries(keys.map((key) => [key, fieldsWas[key] ?? fields[key] ?? null])),
 		blocks: Object.fromEntries(
 			Object.entries(records).map(([id, { was, ...record }]) => {
-				const now = all.find((block) => block.id === id);
-				if (!now) throw new Error(`원문에 ${id} 블록이 없다`);
-				return [id, { ...record, seen_value: was ?? now }];
+				const value = was ?? all.find((block) => block.id === id);
+				if (!value) throw new Error(`원문에 ${id} 블록이 없다`);
+				return [id, { ...record, seen_value: value }];
 			}),
 		),
 	};
@@ -226,15 +226,16 @@ export async function pressInBlock(content: string, name: string | RegExp) {
 
 /** 열린 비교 카드. */
 export async function openCard(): Promise<HTMLElement> {
-	const title = await screen.findByText(/원문이 바뀌었어요|연결했던 번역이 삭제되었어요/);
-	const card = title.closest<HTMLElement>('[data-slot="source-block-card"]');
-	if (!card) throw new Error("비교 카드가 없다");
-	return card;
+	return waitFor(() => {
+		const card = document.querySelector<HTMLElement>('[data-slot="source-block-card"]');
+		if (!card) throw new Error("비교 카드가 없다");
+		return card;
+	});
 }
 
-/** 원문 블록의 `바뀜` · `삭제됨` 카드를 열고 그 안의 단추를 누른다. */
+/** 원문 블록의 `바뀜` 카드를 열고 그 안의 단추를 누른다. */
 export async function pressInCard(content: string, name: string) {
-	await pressInBlock(content, /^(바뀜|삭제됨)$/);
+	await pressInBlock(content, "바뀜");
 	await userEvent.click(within(await openCard()).getByRole("button", { name }));
 }
 

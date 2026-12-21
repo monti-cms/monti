@@ -1,7 +1,7 @@
 import type { Block, Doc } from "../../../data/types.ts";
 import { numberFootnotes } from "./footnotes.ts";
 
-// 원문 본문을 블록 하나씩 떼어 읽을 수 있게 다듬는다. 원문 칸은 블록마다 따로 그려, 각주 번호를 문서 전체에서 미리 매긴다.
+// 원문 본문을 블록 하나씩 떼어 읽을 수 있게 다듬고, 컨테이너 문맥(인용 · 목록 표시 · 체크박스 · 각주 번호)을 함께 뽑는다.
 
 type Inline = NonNullable<Block["content"]>[number];
 
@@ -30,13 +30,13 @@ const isInlineList = (value: unknown): value is LooseInline[] => Array.isArray(v
 const cellsOf = ({ type, attrs }: Block): LooseInline[][] =>
 	type === "table" && Array.isArray(attrs?.rows) ? attrs.rows.filter(Array.isArray).flat().filter(isInlineList) : [];
 
-/** 각주 표시를 위첨자 번호로 바꾼다. 떼어 낸 블록에서는 가리킬 각주가 곁에 없다. 번호가 없는 표시는 뺀다. */
+/** 각주 표시를 위첨자 `[N]`으로 바꾼다. 번호가 없는 표시는 뺀다. */
 function numbered(inlines: readonly LooseInline[], numbers: ReadonlyMap<string, number>): Inline[] {
 	return inlines.flatMap((inline): Inline[] => {
 		if (inline === null) return [];
 		if (inline.type !== "footnoteRef") return [inline];
 		const number = numbers.get(inline.id);
-		return number === undefined ? [] : [{ type: "text", text: String(number), marks: [{ type: "sup" }] }];
+		return number === undefined ? [] : [{ type: "text", text: `[${number}]`, marks: [{ type: "sup" }] }];
 	});
 }
 
@@ -49,13 +49,12 @@ function numberedAttrs(block: Block, numbers: ReadonlyMap<string, number>): Bloc
 	return { ...block.attrs, rows };
 }
 
-/** 각주는 번호를 앞세운 문단으로, 그릴 수 없는 블록은 종류 이름과 안의 글로 바꾼다. */
+/** 각주는 본문 내용만 문단으로 풀고(번호·구분선은 SourcePane이 `FootnoteItem`으로 그린다), 모르는 블록은 종류 이름과 함께 보인다. */
 function readableBlock(block: Block, numbers: ReadonlyMap<string, number>): Block {
 	const { id, type, attrs, children } = block;
 	const content = block.content && numbered(block.content, numbers);
 	if (type === "footnote") {
-		const number: Inline = { type: "text", text: `${numbers.get(id) ?? "—"}. ` };
-		return { id, type: "paragraph", content: [number, ...(content ?? [])] };
+		return { id, type: "paragraph", content: content ?? [] };
 	}
 	const inside = children?.map((child) => readableBlock(child, numbers));
 	if (READABLE.has(type)) {
@@ -77,13 +76,14 @@ export function readableDoc(doc: Doc): Doc {
 	return { ...doc, blocks: doc.blocks.map((block) => readableBlock(block, numbers)) };
 }
 
-/** 목록 종류마다 `index`번째 항목 앞에 설 표시. 시작 번호는 render처럼 2 이상의 정수만 쓴다. */
-function markerOf({ type, attrs }: Block, item: Block, index: number): string | undefined {
-	if (type === "bulletList") return "•";
-	if (type === "checklist") return item.attrs?.checked === true ? "☑" : "☐";
-	if (type !== "orderedList") return undefined;
-	const start = Number.isInteger(attrs?.start) ? Math.max(1, Number(attrs?.start)) : 1;
-	return `${start + index}.`;
+/** 말단 블록을 감싸던 컨테이너의 시각 문맥. */
+export interface BlockPresentation {
+	/** 인용(`quote`) 안에 있던 블록이면 왼쪽 세로선을 살린다. */
+	inQuote?: true;
+	/** 목록 항목 앞 표시: 불릿, 번호, 체크박스. */
+	marker?: { kind: "bullet" } | { kind: "ordered"; text: string } | { kind: "check"; checked: boolean };
+	/** 각주 블록의 번호(미참조면 `undefined`). */
+	footnote?: { number: number | undefined; first: boolean };
 }
 
 const firstLeaf = (block: Block): Block => {
@@ -91,16 +91,51 @@ const firstLeaf = (block: Block): Block => {
 	return first ? firstLeaf(first) : block;
 };
 
-/** 목록 항목마다 그 첫 말단 블록의 `id`로 찾는 표시(`•` · `1.` · `☑` · `☐`). 떼어 그린 블록 곁에는 목록이 없다. */
-export function listMarkers(blocks: readonly Block[], found = new Map<string, string>()): ReadonlyMap<string, string> {
+function listMarkerOf(parent: Block, item: Block, index: number): BlockPresentation["marker"] {
+	if (parent.type === "bulletList") return { kind: "bullet" };
+	if (parent.type === "checklist") return { kind: "check", checked: item.attrs?.checked === true };
+	if (parent.type !== "orderedList") return undefined;
+	const start = Number.isInteger(parent.attrs?.start) ? Math.max(1, Number(parent.attrs?.start)) : 1;
+	return { kind: "ordered", text: `${start + index}.` };
+}
+
+function collectPresentations(
+	blocks: readonly Block[],
+	numbers: ReadonlyMap<string, number>,
+	inQuote: boolean,
+	seenFootnote: { done: boolean },
+	found: Map<string, BlockPresentation>,
+): void {
 	for (const block of blocks) {
+		const nextQuote = inQuote || block.type === "quote";
+		if (block.type === "footnote") {
+			const first = !seenFootnote.done;
+			seenFootnote.done = true;
+			found.set(block.id, { footnote: { number: numbers.get(block.id), first } });
+			continue;
+		}
 		const children = block.children ?? [];
+		if (children.length === 0) {
+			if (nextQuote) found.set(block.id, { ...(found.get(block.id) ?? {}), inQuote: true });
+			continue;
+		}
 		children.forEach((item, index) => {
-			const marker = markerOf(block, item, index);
-			if (marker !== undefined) found.set(firstLeaf(item).id, marker);
+			const marker = listMarkerOf(block, item, index);
+			if (marker) {
+				const leafId = firstLeaf(item).id;
+				found.set(leafId, { ...(found.get(leafId) ?? {}), marker });
+			}
 		});
-		listMarkers(children, found);
+		collectPresentations(children, numbers, nextQuote, seenFootnote, found);
 	}
+}
+
+/** 말단 블록 `id`마다 인용 · 목록 · 체크박스 · 각주 시각 문맥을 구한다. */
+export function blockPresentations(doc: Doc | undefined): ReadonlyMap<string, BlockPresentation> {
+	const found = new Map<string, BlockPresentation>();
+	if (!doc) return found;
+	const { numbers } = numberFootnotes(doc);
+	collectPresentations(doc.blocks, numbers, false, { done: false }, found);
 	return found;
 }
 

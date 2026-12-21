@@ -1,16 +1,16 @@
-import { FieldSource, SourceDiff } from "@monti-cms/ui";
+import { FieldSource } from "@monti-cms/ui";
 import type { Field } from "../../../data/types.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
-import { useMediaNames } from "../../../entities/media/ui/media-library.tsx";
+import { useMediaLibrary, useMediaNames } from "../../../entities/media/ui/media-library.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { mediaIdsInValue, type SourceValueWords, sourceValueText } from "../model/source-value.ts";
-import { diffWords } from "../model/text-diff.ts";
+import { mediaIdsInValue, type SourceValueWords } from "../model/source-value.ts";
+import { buildRichFieldSource } from "./field-source-views.tsx";
 import type { EditorTranslation } from "./use-editor-translation.ts";
 
 interface FieldSourceNoteProps {
 	translation: EditorTranslation;
 	fieldKey: string;
-	/** 칸 이름. `요약 확인`처럼 단추 이름에 붙는다. */
+	/** 칸 이름. `요약 확인`처럼 단추와 카드 헤더에 붙는다. */
 	name: string;
 }
 
@@ -52,6 +52,7 @@ function FieldSourceValue({
 }) {
 	const m = useMessages();
 	const { translation: t } = m.editor;
+	const { items: mediaItems } = useMediaLibrary();
 	const mediaNames = useMediaNames([...mediaIdsInValue(field, value), ...mediaIdsInValue(field, before)]);
 	const entries = Object.values(translation.relationsByCollection).flat();
 	const words: SourceValueWords = {
@@ -64,23 +65,25 @@ function FieldSourceValue({
 		entryTitles: new Map(entries.map((entry) => [entry.id, titleOf(entry) || m.list.untitled])),
 		mediaNames,
 	};
-	const now = sourceValueText(field, value, words);
-	const prev = state === "outdated" ? sourceValueText(field, before, words) : "";
-	const diffParts =
-		field.type === "text"
-			? diffWords(prev, now)
-			: prev === now
-				? [{ text: now }]
-				: [{ text: prev, change: "removed" as const }, { text: " " }, { text: now, change: "added" as const }];
+	const rich = buildRichFieldSource({
+		field,
+		state,
+		before,
+		value,
+		words,
+		mediaItems,
+		diffLabels: { before: t.before, after: t.after },
+	});
 	return (
 		<FieldSource
 			state={state}
 			name={name}
 			labels={{ ...t.field, changedTitle: t.block.changedTitle, close: t.block.close }}
-			diff={state === "outdated" ? <SourceDiff parts={diffParts} /> : undefined}
+			diff={rich.diff}
+			detail={rich.detail}
 			onConfirm={onConfirm}
 		>
-			{now}
+			{rich.preview}
 		</FieldSource>
 	);
 }

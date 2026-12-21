@@ -25,7 +25,7 @@ export function extremeTranslationData(post: Entry): {
 	translationSeen: Record<string, Record<string, TranslationSeen>>;
 } {
 	const units = leaves(post.body?.blocks ?? []);
-	const [bH2, bUrlPara, bLongPara, bTableHead, bTable, , , , , bCheck0, bCheck1, bCheck2, , bCheck4, , bCode] = units;
+	const [bH2, bUrlPara, , bTableHead, bTable, , , , , bCheck0, bCheck1, bCheck2, , bCheck4, , bCode] = units;
 	const enBody: Block[] = [
 		h2(
 			"en-h2",
@@ -35,6 +35,7 @@ export function extremeTranslationData(post: Entry): {
 			"en-p1",
 			"A paragraph containing a very long unbreakable URL https://example.dev/a-very-long-path-without-any-break/ and footnote references.",
 		),
+		para("en-orphan", "This English paragraph belonged to a source block that was later deleted."),
 		para("en-table-head", "Six-column table"),
 		...(bTable ? [{ ...structuredClone(bTable), id: "en-table" }] : []),
 		para("en-c0", "Short task"),
@@ -50,8 +51,11 @@ export function extremeTranslationData(post: Entry): {
 			seen_value: changedCopy(bUrlPara, "문장 가운데 짧은 주소 https://example.dev 가 들어 있던 예전 문단입니다."),
 		};
 	}
-	// 연결했던 번역 블록(`en-deleted-p2`)이 삭제되어 `삭제됨` 카드가 뜬다.
-	if (bLongPara) blockSeen[bLongPara.id] = { link: "en-deleted-p2", seen_value: structuredClone(bLongPara) };
+	// 원문에서 삭제된 블록(`ko-removed-old`)에 연결돼 있던 영어 문단(`en-orphan`)에 오른쪽 `원문 삭제` 알림이 뜬다.
+	blockSeen["ko-removed-old"] = {
+		link: "en-orphan",
+		seen_value: para("ko-removed-old", "예전 원문에 있었지만 지금은 삭제된 문단입니다."),
+	};
 	if (bTableHead) blockSeen[bTableHead.id] = { link: "en-table-head", seen_value: structuredClone(bTableHead) };
 	if (bTable) blockSeen[bTable.id] = { link: "en-table", seen_value: structuredClone(bTable) };
 	if (bCheck0) blockSeen[bCheck0.id] = { link: "en-c0", seen_value: structuredClone(bCheck0) };
@@ -71,7 +75,8 @@ export function extremeTranslationData(post: Entry): {
 			title: "예전 아주 긴 제목 — 원문이 바뀌기 전의 글 제목입니다",
 			summary: "원문이 바뀌기 전에 확인했던 예전 요약입니다. 바뀐 부분만 비교해서 보여 줍니다.",
 			cover: "00000003-0000-4000-8000-000000000002",
-			pinned: post.fields.pinned ?? null,
+			tags: Array.isArray(post.fields.tags) ? post.fields.tags.slice(0, 2) : [],
+			pinned: false,
 		},
 		blocks: blockSeen,
 	};

@@ -884,6 +884,7 @@ describe("번역 상태", () => {
 				{ id: "k1", ...unseen },
 				{ id: "k2", ...unseen },
 			],
+			removed_blocks: [],
 		});
 	});
 
@@ -934,12 +935,45 @@ describe("번역 상태", () => {
 		]);
 	});
 
-	it("연결한 번역 블록이 지워지면 원문 변경이다", async () => {
+	it("연결한 번역 블록이 지워지면 기록이 없는 것처럼 미확인이다", async () => {
 		const { client, id } = await translatedPost();
 		await client.translationStatus.update({ id, locale: "en", blocks: { k1: { link: "e1" }, k2: { link: "e2" } } });
 		await client.entries.update({ id, locale: "en", body: { blocks: [paragraph("e2", "Quote")] } });
 		const { blocks } = await client.translationStatus.get({ id, locale: "en" });
-		expect(blocks.map((block) => block.status)).toEqual(["outdated", "seen"]);
+		expect(blocks).toEqual([{ id: "k1", status: "unseen" }, expect.objectContaining({ id: "k2", status: "seen" })]);
+	});
+
+	it("원문 블록이 지워져도 연결한 번역 블록이 남으면 삭제된 원문으로 알리고 원문 변경으로 세며, 지우거나 다시 이으면 사라진다", async () => {
+		const { client, id } = await translatedPost();
+		await client.translationStatus.update({ id, locale: "en", blocks: { k1: { link: "e1" }, k2: { link: "e2" } } });
+		await client.entries.update({ id, body: { blocks: [paragraph("k1", "첫 문단"), paragraph("k3", "새 문단")] } });
+		const removed = [{ id: "k2", link: "e2", seen_value: paragraph("k2", "인용") }];
+		expect((await client.translationStatus.get({ id, locale: "en" })).removed_blocks).toEqual(removed);
+		expect((await client.translationStatus.list({ id, locale: "en" }))[0]?.outdated_count).toBe(1);
+		const relinked = await client.translationStatus.update({ id, locale: "en", blocks: { k3: { link: "e2" } } });
+		expect([relinked.removed_blocks, client.getSnapshot().translationSeen[id]?.en?.blocks.k2]).toEqual([[], undefined]);
+		// 기록이 사라진 지운 원문 블록은 더는 지울 기록도 없다.
+		expect(await codeOf(client.translationStatus.update({ id, locale: "en", blocks: { k2: null } }))).toBe(
+			"BAD_REQUEST",
+		);
+	});
+
+	it("같은 요청에서 남은 번역 블록을 다른 원문과 이으면서 그 삭제된 원문 기록을 지워도 거절하지 않는다", async () => {
+		const { client, id } = await translatedPost();
+		await client.translationStatus.update({ id, locale: "en", blocks: { k1: { link: "e1" }, k2: { link: "e2" } } });
+		await client.entries.update({ id, body: { blocks: [paragraph("k1", "첫 문단"), paragraph("k3", "새 문단")] } });
+		const status = await client.translationStatus.update({
+			id,
+			locale: "en",
+			blocks: { k3: { link: "e2" }, k2: null },
+		});
+		expect([status.removed_blocks, status.blocks.map((block) => [block.id, block.status, block.link])]).toEqual([
+			[],
+			[
+				["k1", "seen", "e1"],
+				["k3", "seen", "e2"],
+			],
+		]);
 	});
 
 	it("목록은 조건에 맞는 번역 언어마다 원문 변경과 미확인 항목을 센다", async () => {

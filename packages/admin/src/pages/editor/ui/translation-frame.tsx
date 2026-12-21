@@ -1,9 +1,8 @@
-import { SourceSplit, TranslationSummary } from "@monti-cms/ui";
+import { Banner, Button, SourceSplit, TranslationSummary } from "@monti-cms/ui";
 import { type ReactNode, useRef, useState } from "react";
 import { localeName } from "../../../shared/i18n/format.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { translationCounts } from "../model/translation-model.ts";
-import { EditorLocaleMenu } from "./locale-switcher.tsx";
 import { SourcePane } from "./source-pane.tsx";
 import type { EditorTranslation } from "./use-editor-translation.ts";
 import { useRowAlign } from "./use-row-align.ts";
@@ -31,8 +30,8 @@ export function SourceFrame({
 	onOpenChange,
 	aligned,
 	onAlignedChange,
-	menu,
 	toolbar,
+	banner,
 	children,
 }: {
 	sourceLocale: string;
@@ -41,8 +40,8 @@ export function SourceFrame({
 	onOpenChange: (open: boolean) => void;
 	aligned?: boolean;
 	onAlignedChange?: (aligned: boolean) => void;
-	menu: ReactNode;
 	toolbar?: ReactNode;
+	banner?: ReactNode;
 	children: ReactNode;
 }) {
 	const { translation: t } = useMessages().editor;
@@ -56,8 +55,8 @@ export function SourceFrame({
 				onAlignedChange={onAlignedChange}
 				sourceLabel={t.sourceLabel(localeName(sourceLocale, sourceLocale))}
 				source={source}
-				targetHeader={menu}
 				toolbar={toolbar}
+				banner={banner}
 				ratio={ratio}
 				onRatioChange={setRatio}
 				labels={t.split}
@@ -69,8 +68,8 @@ export function SourceFrame({
 }
 
 /**
- * 편집 화면의 번역 틀: 언어 메뉴 줄과 원문 칸. 단일 언어 사이트와 새 글에서는 아무것도 더하지 않는다.
- * 새 글로 시작한 화면은 첫 저장 뒤에도 같은 틀을 이어, 머리 줄이 생겨도 본문 편집기가 새로 만들어지지 않는다.
+ * 편집 화면의 번역 틀: 원문 언어 단일 창에서는 서브바를 띄우지 않아 세로 공간을 다 쓰고,
+ * 번역 언어일 때만 원문 칸과 남은 일 바로 가기, 클릭 연결 안내 배너를 띄운다.
  */
 export function TranslationFrame({
 	translation,
@@ -83,7 +82,8 @@ export function TranslationFrame({
 	onAlignedChange?: (aligned: boolean) => void;
 	children: ReactNode;
 }) {
-	const { entry, isTranslation, jump } = translation;
+	const m = useMessages().editor.translation.block;
+	const { entry, isTranslation, jump, linkingSourceId, cancelLinking } = translation;
 	const [split] = useState(entry !== null);
 	const hostRef = useRef<HTMLDivElement>(null);
 	useRowAlign({
@@ -93,7 +93,19 @@ export function TranslationFrame({
 		status: translation.status,
 		draftBlockIds: translation.draftBlockIds,
 	});
-	const menu = <EditorLocaleMenu translation={translation} />;
+	const banner =
+		linkingSourceId !== null ? (
+			<div data-slot="linking-banner">
+				<Banner>
+					<span className="flex items-center justify-between gap-2">
+						{m.linkBanner}
+						<Button variant="quiet" size="xs" onClick={cancelLinking}>
+							{m.linkCancel}
+						</Button>
+					</span>
+				</Banner>
+			</div>
+		) : null;
 	if (split) {
 		return (
 			<div ref={hostRef} className="flex min-h-0 flex-1 flex-col">
@@ -104,18 +116,13 @@ export function TranslationFrame({
 					onOpenChange={jump.setPaneOpen}
 					aligned={aligned}
 					onAlignedChange={onAlignedChange}
-					menu={menu}
-					toolbar={<TranslationJumps translation={translation} />}
+					toolbar={isTranslation ? <TranslationJumps translation={translation} /> : undefined}
+					banner={banner}
 				>
 					{children}
 				</SourceFrame>
 			</div>
 		);
 	}
-	return (
-		<div className="flex min-h-0 flex-1 flex-col">
-			{entry ? <div className="flex h-10 flex-none items-center border-line-soft border-b px-3">{menu}</div> : null}
-			<div className="flex min-h-0 flex-1 flex-col">{children}</div>
-		</div>
-	);
+	return <div className="flex min-h-0 flex-1 flex-col">{children}</div>;
 }

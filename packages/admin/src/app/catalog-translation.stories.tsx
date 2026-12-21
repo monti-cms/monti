@@ -36,14 +36,18 @@ function NormalAllStatesTranslation() {
 		const client = createMemoryClient({ scenario: "default" });
 		const sourceBlocks: Block[] = [
 			heading("ko-h2", 2, "구조를 다시 설계한 이유"),
-			para(
-				"ko-p-changed",
-				"새 편집기는 원문과 번역을 나란히 두고, 원문이 바뀌거나 번역 블록이 지워진 곳만 왼쪽 표시로 알려 줍니다.",
-			),
-			para("ko-p-deleted", "예전에 연결해 두었던 참고 문단입니다. 영어 쪽에서 문단을 지워 다시 연결이 필요합니다."),
+			para("ko-p-changed", "새 편집기는 원문과 번역을 나란히 두고, 원문이 바뀐 곳만 왼쪽 표시로 알려 줍니다."),
+			{
+				id: "ko-quote",
+				type: "quote",
+				children: [para("ko-quote-p", "인용 문단은 왼쪽 세로선과 흐린 톤을 에디터와 똑같이 유지합니다.")],
+			},
 			codeBlock("ko-code", "ts", 'export const locales = ["ko", "en", "ja"] as const;'),
 			para("ko-p-seen", "번역이 끝난 문단은 조용한 확인 표시만 남아 글 읽기를 방해하지 않습니다."),
-			para("ko-p-unseen", "새로 덧붙인 마지막 문단입니다. 아직 영어로 옮기지 않아 미확인 상태로 보입니다."),
+			para(
+				"ko-p-unseen",
+				"새로 덧붙인 마지막 문단입니다. 왼쪽 연결 단추를 눌러 오른쪽 블록을 클릭해 연결할 수 있습니다.",
+			),
 		];
 		const enBlocks: Block[] = [
 			heading("en-h2", 2, "Why we redesigned the structure"),
@@ -51,6 +55,7 @@ function NormalAllStatesTranslation() {
 				"en-p-changed",
 				"The editor places the source and translation side by side and highlights changed blocks on the left.",
 			),
+			para("en-orphan", "Launch discount event runs through the end of August."),
 			para(
 				"en-p-seen",
 				"Finished paragraphs stay quiet with a subtle check mark so reading the draft feels calm and uninterrupted.",
@@ -68,6 +73,8 @@ function NormalAllStatesTranslation() {
 								...item.fields,
 								title: "블로그를 다시 만든 이유",
 								summary: "원문과 번역을 나란히 두고 바뀐 블록만 차분히 확인하는 편집기 설계 기록입니다.",
+								cover: idOf(3, 1),
+								tags: [TAG_TRANSLATED, TAG_UNTRANSLATED],
 							},
 							body: { blocks: sourceBlocks },
 						},
@@ -104,6 +111,8 @@ function NormalAllStatesTranslation() {
 						fields: {
 							title: "블로그를 새로 만든 이유",
 							summary: "편집기 설계 기록입니다.",
+							cover: idOf(3, 2),
+							tags: [TAG_TRANSLATED],
 						},
 						blocks: {
 							"ko-h2": { link: "en-h2", seen_value: structuredClone(sourceBlocks[0]) },
@@ -111,7 +120,10 @@ function NormalAllStatesTranslation() {
 								link: "en-p-changed",
 								seen_value: para("ko-p-changed", "편집기는 원문과 번역을 나란히 두고 바뀐 곳을 알려 줍니다."),
 							},
-							"ko-p-deleted": { link: "en-p-removed", seen_value: structuredClone(sourceBlocks[2]) },
+							"ko-deleted-event": {
+								link: "en-orphan",
+								seen_value: para("ko-deleted-event", "8월 말까지 진행되는 오픈 기념 할인 이벤트 안내입니다."),
+							},
 							"ko-code": { exclude: true, seen_value: structuredClone(sourceBlocks[3]) },
 							"ko-p-seen": { link: "en-p-seen", seen_value: structuredClone(sourceBlocks[4]) },
 						},
@@ -157,7 +169,7 @@ const waitTranslationReady: Story["play"] = async ({ canvas }) => {
 };
 
 export const NormalAllStates: Story = {
-	name: "일반 데이터 · 5종 상태 한눈에 보기 (확인함 · 바뀜 · 삭제됨 · 번역 안 함 · 미확인)",
+	name: "일반 데이터 · 5종 상태 한눈에 보기 (확인함 · 바뀜 · 원문 삭제 · 번역 안 함 · 미확인)",
 	args: { hash: `#/c/posts/${POST_FIRST}?locale=en` },
 	render: () => <NormalAllStatesTranslation />,
 	play: async ({ canvas }) => {
