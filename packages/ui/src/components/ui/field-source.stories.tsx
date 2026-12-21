@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn, screen, waitFor } from "storybook/test";
-import { Chip } from "../../primitives/chip.tsx";
 import { SourceDiff } from "../../primitives/source-diff.tsx";
+import { SourceDiffTags, SourceTags } from "../../primitives/source-diff-values.tsx";
 import { Field } from "./field.tsx";
 import { FieldSource } from "./field-source.tsx";
 import { Input } from "./input.tsx";
@@ -84,12 +84,14 @@ export const RichValue: Story = {
 	args: {
 		name: "태그",
 		detail: (
-			<span className="flex flex-wrap gap-1">
-				<Chip>보안</Chip>
-				<Chip>API</Chip>
-				<Chip>설정</Chip>
-				<Chip>처음 쓰는 사람</Chip>
-			</span>
+			<SourceTags
+				items={[
+					{ key: "security", label: "보안" },
+					{ key: "api", label: "API" },
+					{ key: "settings", label: "설정" },
+					{ key: "new", label: "처음 쓰는 사람" },
+				]}
+			/>
 		),
 	},
 	render: (args) => (
@@ -103,6 +105,56 @@ export const RichValue: Story = {
 		await userEvent.click(trigger);
 		const card = await screen.findByRole("dialog", { name: "태그 원문" });
 		await expect(card).toHaveTextContent("처음 쓰는 사람");
+		// 칩 미리보기는 제 면이 있어 채운 면에 다시 담기지 않는다(면 안의 면이 아니다).
+		const body = card.querySelector('[data-slot="field-source-diff"]') as HTMLElement;
+		await expect(body.firstElementChild).toHaveAttribute("data-slot", "source-tags");
+	},
+};
+
+/** 태그 칸의 원문이 바뀜: 위 줄에 지운 태그, 아래 줄에 더한 태그. */
+export const OutdatedTags: Story = {
+	name: "바뀜 · 태그 비교",
+	args: {
+		state: "outdated",
+		name: "태그",
+		diff: (
+			<SourceDiffTags
+				before={[
+					{ key: "security", label: "보안" },
+					{ key: "old", label: "관리자" },
+				]}
+				after={[
+					{ key: "security", label: "보안" },
+					{ key: "new", label: "처음 쓰는 사람" },
+				]}
+			/>
+		),
+	},
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "태그 바뀜" }));
+		const card = await screen.findByRole("dialog", { name: "태그 원문이 바뀌었어요" });
+		await expect(card).toHaveTextContent("관리자");
+		await expect(card).toHaveTextContent("처음 쓰는 사람");
+	},
+};
+
+/** 카드는 테두리 · 나눔 선 없이 여백으로만 머리 · 몸 · 바닥을 나누고, 안의 채운 면이 떠 있는 판에 맞춰진다. */
+export const CardWithoutLines: Story = {
+	name: "선 없는 카드",
+	args: { defaultOpen: true },
+	play: async () => {
+		const card = await screen.findByRole("dialog", { name: "요약 원문" });
+		await waitFor(() => expect(card).toBeVisible());
+		await expect(card).toHaveAttribute("data-monti-surface", "popover");
+		const parts = [card, ...card.children].map((node) => {
+			const style = getComputedStyle(node);
+			return [style.borderTopWidth, style.borderBottomWidth];
+		});
+		await expect(parts.flat().every((width) => width === "0px")).toBe(true);
+		// 닫기 단추는 판의 오른쪽 위 모서리에서 두 변까지 같은 거리(16px)에 선다.
+		const close = screen.getByRole("button", { name: "닫기" }).getBoundingClientRect();
+		const box = card.getBoundingClientRect();
+		await expect([Math.round(close.top - box.top), Math.round(box.right - close.right)]).toEqual([16, 16]);
 	},
 };
 

@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, fn, screen, waitFor } from "storybook/test";
 import { Input, SourceDiff } from "../foundation.ts";
 import { MixedSource, PARAGRAPHS, TitleBlock } from "../stories/translation-demo.tsx";
@@ -52,6 +53,32 @@ export const Linking: Story = {
 		await expect(getComputedStyle(content).boxShadow).not.toBe("none");
 		await userEvent.click(cancel);
 		await expect(args.onLink).toHaveBeenCalledOnce();
+	},
+};
+
+/** `연결` → `연결 취소` → `연결`로 바뀌어도 같은 단추라 키보드 초점이 BODY로 빠지지 않는다. */
+export const LinkToggleKeepsFocus: Story = {
+	name: "연결 · 연결 취소 초점 유지",
+	render: function Render() {
+		const [linking, setLinking] = useState(false);
+		return (
+			<SourceBlock state="unseen" linking={linking} onLink={() => setLinking((value) => !value)} onExclude={fn()}>
+				{PARAGRAPHS[0]}
+			</SourceBlock>
+		);
+	},
+	play: async ({ canvas, userEvent }) => {
+		const link = canvas.getByRole("button", { name: "연결" });
+		link.focus();
+		await userEvent.keyboard("{Enter}");
+		const cancel = await canvas.findByRole("button", { name: "연결 취소" });
+		await expect(cancel).toBe(link);
+		await expect(cancel).toHaveFocus();
+		await expect(cancel).toHaveAttribute("aria-pressed", "true");
+		await userEvent.keyboard("{Enter}");
+		const again = await canvas.findByRole("button", { name: "연결" });
+		await expect(again).toHaveFocus();
+		await expect(document.activeElement).not.toBe(document.body);
 	},
 };
 

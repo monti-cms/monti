@@ -85,10 +85,10 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 
 - 직접 놓지 않고 `Field`의 `source`나 `Switch`(`layout="row"`)의 `source`로 세운다. 이름(`label`) 밖에 서서 눌러도 칸에 초점이 가거나 스위치가 바뀌지 않는다.
 - 단추는 바탕 없는 24px 글자 단추(좌우 6px, `control` 모서리, `caption`)다. `outdated`는 `status-changed` 600 `바뀜`, `unseen`은 흐린 500 `미확인`(가리키면 본 글자)이다. 카드가 열린 동안 `fill` 면이 깔린다(`미확인`은 본 글자가 된다). `name`을 주면 `요약 바뀜` · `요약 미확인`으로 읽힌다.
-- 어느 단추를 눌러도 `SourceBlock`의 `바뀜` 카드와 같은 카드(`popover` 바탕, 1px `line-soft` 테두리, `around-3` 모서리, 폭 352px)가 칸(`Field` · 스위치 한 줄) 전체에 붙어 왼쪽(`cardSide="left"` 기본, 아래 칸을 가리지 않음)에 열린다. 카드는 `line-soft` 1px 선으로 나뉜 세 구역이다.
-  - 머리: 칸 이름(`label` 600 본 글자)과 상태 글(`unseen`은 흐린 `원문`, `outdated`는 `status-changed` 600 `원문이 바뀌었어요`), 끝의 `×`(24px). 이름과 상태가 카드의 이름이 된다.
-  - 몸: 높이 256px까지 자라고 넘치면 제 안에서 스크롤한다. `outdated`는 `diff`(보통 `SourceDiff`)를 그대로, `unseen`은 `detail`(없으면 `children`의 원문 값)을 `fill` 면(`control` 모서리, 좌우 12 · 위아래 8px)에 담는다.
-  - 바닥: 오른쪽 끝에 `extra`와 `확인`(`primary` `sm`)이 선다. 설명 줄은 두지 않는다. `disabled`는 `확인`을 끈다.
+- 어느 단추를 눌러도 `SourceBlock`의 `바뀜` 카드와 같은 카드(`popover` 바탕에 `data-monti-surface="popover"`, 테두리 없음, `shadow-float`, 안쪽 여백 16px, `around-4` 모서리, 폭 352px)가 칸(`Field` · 스위치 한 줄) 전체에 붙어 왼쪽(`cardSide="left"` 기본, 아래 칸을 가리지 않음)에 열린다. 카드는 세 구역이고, 나눔 선 없이 14px 여백으로만 나뉜다.
+  - 머리: 24px 한 줄에 칸 이름(`control` 600 본 글자)과 상태 글(`caption` 600, `unseen`은 흐린 `원문`, `outdated`는 `status-changed` `원문이 바뀌었어요`), 끝의 `×`(24px `quiet`)가 선다. `×`는 판의 위 · 오른쪽 변에서 똑같이 16px이다. 이름과 상태가 카드의 이름이 된다.
+  - 몸: 높이 256px까지 자라고 넘치면 제 안에서 스크롤한다. 몸에는 따로 여백 상자나 선이 없다. `outdated`는 `diff`(`SourceDiff` · `SourceDiffTags` · `SourceDiffValue` · `SourceDiffMedia`)를 그대로 보인다. `unseen`은 원문 글(`children`, 또는 글인 `detail`)을 `fill` 면(`control` 모서리, 좌우 12 · 위아래 10px)에 담고, 글이 아닌 `detail`(`SourceTags` · `SourceMedia`)은 제 면을 가진 채 판 위에 그대로 둔다(면 안에 면을 겹치지 않는다).
+  - 바닥: 몸 바로 아래 오른쪽 끝에 `extra`와 `확인`(`primary` `sm`)이 6px 사이로 선다. 설명 줄은 두지 않는다. `disabled`는 `확인`을 끈다.
 - 카드가 열린 채 같은 칸 안의 입력칸을 눌러 번역을 써 넣어도 카드는 닫히지 않는다. 다른 곳을 누르거나 `Esc` · `×` · `확인`으로 닫는다.
 - `확인`으로 단추가 사라지면 초점은 다음(없으면 앞) 칸의 원문 단추로, 그것도 없으면 같은 칸의 컨트롤로 간다.
 
@@ -226,6 +226,14 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - 쓰는 곳: 상태 줄 버튼은 눈 배지, Monti 창의 빈 대화는 전신 `idle`, 빈 화면은 빈 목록 `empty` · 검색 결과 없음 `search` · 없는 글 `dizzy` · 불러오기 오류 `problem` · 준비 중 `puddle`이다.
 - `ThinkingIndicator`는 AI가 일하는 동안의 칩이다. `fill` 바탕, `control` 모서리, 안쪽 여백 앞 8 · 뒤 10px에 28×19 움직이는 눈과 `caption` 글이 선다. 글이 없으면 화면 읽기 프로그램에만 `생각하는 중`이 읽힌다. 한 대화에 하나만 서고, 첫 일을 시작하면 같은 자리에서 그 일의 줄(TraceLine `running`)로 바뀐다.
 
+### ActionInput
+
+칸 안 오른쪽에 아이콘 버튼 하나가 서는 입력칸이다(주소 칸의 `제목으로 만들기`). 스토리: `input.stories.tsx`의 `칸 안 버튼`.
+
+- `SecretInput`과 같은 `InputGroup`이다: 바깥 칸이 `fill` 면과 초점 고리(`fieldGroupFocus`)를 맡고, 버튼은 24px `quiet` 아이콘 버튼으로 아이콘 가운데가 칸 오른쪽 끝에서 16px에 선다. 크기 · 오류 · 꺼짐은 Input과 같다.
+- `action`은 `{ icon, label, onClick, disabled? }`다. `label`이 버튼의 접근성 이름이자 가리키면 뜨는 말풍선이다.
+- `ref`는 안의 `<input>`을 가리킨다(`select()` 등). 버튼만 꺼지면(`action.disabled`) 버튼만 40%로 흐려지고 칸은 그대로 쓸 수 있다. 칸이 꺼지면 바깥 칸만 흐려진다.
+
 ### SecretInput
 
 비밀번호와 API 키 입력칸이다. 값을 가리고, 입력칸 안 오른쪽의 24px 보기 버튼(`aria-pressed`)으로 잠깐 드러낸다. 초점 고리는 바깥 입력칸 하나만 그리고, 크기와 상태는 Input과 같다. 스토리: `secret-input.stories.tsx`.
@@ -241,10 +249,19 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 확인한 뒤 원문 글이 어떻게 바뀌었는지 보인다. 부르는 쪽이 만든 조각(`parts`)을 받는다. 스토리: `source-diff.stories.tsx`.
 
-- 두 줄을 쌓은 상자다(`control` 모서리, 1px `line-soft` 테두리, 두 줄 사이 1px `line-soft` 선). 위 줄 `이전 원문`은 `fill` 면, 아래 줄 `현재 원문`은 흰 판(`block`) 면이고, 줄마다 흐린 `caption` 600 이름 아래에 `body` 글이 선다. 이름은 `labels`(`before` · `after`)로 바꾼다.
-- 위 줄은 그대로인 글과 지운 글, 아래 줄은 그대로인 글과 더한 글이다. 지운 글은 `<del>`이고 `danger-soft` 면(`mark` 모서리)에 `danger` 글자와 취소선, 더한 글은 `<ins>`이고 `selected` 면(`mark` 모서리)에 굵은 본 글자이며 밑줄이 없다.
+- 두 줄을 12px 사이로 쌓고, 테두리도 나눔 선도 없다. 위 줄 `이전 원문`만 `fill` 면(`control` 모서리, 좌우 12 · 위아래 10px)이고, 아래 줄 `현재 원문`은 면 없이 카드 판 위에 그대로 선다(좌우 2px). 줄마다 흐린 `caption` 600 이름 아래 6px에 `body` 글이 선다. 이름은 `labels`(`before` · `after`)로 바꾼다.
+- 위 줄은 그대로인 글과 지운 글, 아래 줄은 그대로인 글과 더한 글이다. 지운 글은 `<del>`이고 `danger-soft` 면(`mark` 모서리, 좌우 4px)에 `danger` 글자와 취소선이며 테두리가 없다. 더한 글은 `<ins>`이고 `selected` 면(`mark` 모서리, 좌우 4px)에 굵은 본 글자이며 밑줄이 없다.
 - 남는 글 없이 통째로 바뀐 비교(`removed`와 `added`만 있을 때)는 두 줄이 그대로 이전 글과 새 글이라 줄 안에서 따로 짚지 않는다.
 - Monti의 제안 표시(`DiffAdded` · `DiffRemoved`, `ai-*` 색)와 섞지 않는다.
+
+### SourceDiffTags · SourceDiffValue · SourceDiffMedia · SourceTags · SourceMedia
+
+글이 아닌 원문 값의 비교(`바뀜` 카드)와 미리보기(`미확인` 카드)다. `SourceDiff`와 같은 색만 쓰고, 테두리 · 나눔 선 · `+` `−` 표시는 두지 않는다. 값은 `key`로 이전과 지금을 맞춘다. 스토리: `source-diff-values.stories.tsx`.
+
+- `SourceDiffTags`(태그 · 여러 참조): `SourceDiff`와 같은 두 줄이다. 칩은 테두리 없는 26px(`caption`, 좌우 8px, `control` 모서리)이고 4px 사이로 줄을 바꿔 쌓인다. 위 줄(`fill` 면)의 남은 값은 `popover` 면에 흐린 글자, 지운 값은 `danger-soft` 면에 `danger` 취소선이다. 아래 줄(판 위)의 남은 값은 `fill` 면에 흐린 글자, 더한 값은 `selected` 면에 굵은 본 글자다. 빈 줄에는 흐린 `empty`(기본 `없음`)가 선다.
+- `SourceDiffValue`(참/거짓 · 선택 · 날짜 · 숫자): 면 없이 판 위에 `이전 → 지금` 한 줄이다. 이전은 `<del>`(`danger-soft` 면, `mark` 모서리, 좌우 6 · 위아래 2px, 취소선), 가운데 흐린 14px `→`, 지금은 `<ins>`(`selected` 면, 굵은 본 글자)다. `numeric`이면 `tabular-nums`다.
+- `SourceDiffMedia`: 이전 미디어는 `fill` 면(`around-2` 모서리, 안쪽 8px) 안에 줄마다 36px 그림(`control` 모서리, 지운 것은 40%, 그림이 없으면 파일 아이콘)과 `danger` 취소선 이름으로, 지금 미디어는 면 없이 판 위(좌우 8 · 위아래 4px)에 같은 그림과 굵은 이름으로 선다. 이름은 한 줄로 말줄임한다. 남은 미디어는 흐린 글자다.
+- `SourceTags` · `SourceMedia`(`미확인` 카드의 `detail`): 판 위에 `fill` 면 칩 · 미디어 줄(`around-2` 모서리, 안쪽 8px, 36px 그림)로 원문 값을 보인다. 카드가 다시 `fill` 면에 담지 않는다.
 
 ### SplitButton
 
@@ -490,11 +507,11 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 - 두 칸이다. 왼쪽 52px 자리에 상태 표시와 단추가 오른쪽 끝에 붙어 글 칸의 첫 줄 높이에 서고(`align`: `body` · `title` · `h2` 40px, `h1` 44px, `h3` 36px, 머리가 있는 카드 블록 `card` 52px 높이의 가운데), 오른쪽 글 칸에는 원문 글만 선다. 글 칸에는 막대도 아래 줄도 없다. 글 칸은 모든 상태에서 같은 안쪽 여백(가로 10px, 세로 6px)을 써서, 커서가 있는 블록(`active`)에 `fill` 면과 `control` 모서리가 깔려도 글이 움직이지 않는다. 면은 글 칸에만 깔리고 왼쪽 자리는 그 밖에 남는다.
 - `unseen`: 본 글자다. 쉴 때 왼쪽 자리는 비어 있고, 가리키거나 초점이 들어오면(터치 화면은 늘) 24px `연결`(`onLink`가 없으면 꺼짐)과 `번역 안 함`이 선다. 연결도 제외도 없는 블록(본문 제목)에는 `확인` 하나가 선다.
-- 잇는 중(`linking`): `연결`을 누르면 부르는 쪽이 이 블록을 잇는 중으로 두고 번역 블록을 고르게 한다. 글 칸은 `selected` 면에 1px `primary` 테두리로 서고, `연결` 자리 단추는 `primary`로 찬 채 늘 보이며 이름이 `연결 취소`가 된다(누르면 다시 `onLink`). `번역 안 함`은 숨는다.
+- 잇는 중(`linking`): `연결`을 누르면 부르는 쪽이 이 블록을 잇는 중으로 두고 번역 블록을 고르게 한다. 글 칸은 `selected` 면에 1px `primary` 테두리로 서고, `연결` 자리 단추는 `primary`로 찬 채 늘 보이며 이름이 `연결 취소`, `aria-pressed`가 켜진다(누르면 다시 `onLink`). `번역 안 함`은 숨는다. `연결`과 `연결 취소`는 같은 자리의 같은 단추라, 키보드로 눌러 오가도 초점이 그 단추에 남는다.
 - `seen`: 흐린 글자다. 쉴 때 왼쪽 자리에 흐린(`line-strong`) 14px 체크가 서고, 가리키면 같은 자리에서 `연결 끊기`로 바뀐다. `active`면 본 글자다.
 - `seen` + `excluded`: 글 칸만 60%로 흐려져 흐려도 읽힌다. 쉴 때 `line-strong` 금지 표시, 가리키면 `제외 해제`다.
 - `outdated`: 글 칸에는 지금 원문이 본 글자로 선다. 왼쪽 자리에 `status-changed` `caption` 600 글자 단추 `바뀜`이 서고, 누르면 글 칸 아래 왼쪽 끝에 카드가 열린다. 열린 동안 단추에 `fill` 면이 깔린다. 카드는 Escape, 바깥 누르기, `×`, `확인`으로 닫힌다. `open` · `defaultOpen` · `onOpenChange`로 바깥이 정할 수도 있다.
-  - 카드는 `FieldSource`의 카드와 같은 세 구역이다: 머리에 `원문이 바뀌었어요`(`status-changed` `label` 600)와 `×`, 몸에 `diff`(보통 `SourceDiff`, 높이 256px까지), 바닥 오른쪽 끝에 `extra`와 `확인`(`primary`). `확인`은 콜백을 부르고 카드를 닫는다.
+  - 카드는 `FieldSource`의 카드와 같은 판(테두리 없음, 안쪽 여백 16px)과 세 구역(나눔 선 없이 14px 여백)이다: 머리에 `원문이 바뀌었어요`(이름이 없어 홀로 제목이라 `status-changed` `control` 600)와 `×`, 몸에 `diff`(보통 `SourceDiff`, 높이 256px까지), 바닥 오른쪽 끝에 `extra`와 `확인`(`primary`). `확인`은 콜백을 부르고 카드를 닫는다.
 - `outdated`의 단추는 `바뀜` 하나다(`삭제됨` 카드는 없다).
 - 왼쪽 자리의 단추와 카드의 단추는 마우스로 눌러도 번역 편집기의 초점과 커서가 남는다. 카드는 열릴 때 초점을 가져가지 않고, 키보드로 카드에 들어왔을 때만 닫으면서 `바뀜` 단추로 초점을 돌린다. 블록은 `fieldset`이고 그 이름이 상태다.
 

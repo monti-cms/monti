@@ -17,7 +17,7 @@ export function InputGroup({ className, size = "md", ...props }: ComponentProps<
 				"group/input-group state-layer relative flex h-8 w-full min-w-0 items-center rounded-control border border-transparent bg-fill outline-none data-[size=sm]:h-7",
 				fieldGroupFocus,
 				fieldGroupInvalid,
-				"has-disabled:pointer-events-none has-disabled:opacity-40 has-[>[data-align=inline-end]]:[&>input]:pr-1.5",
+				"has-[input:disabled]:pointer-events-none has-[input:disabled]:opacity-40 has-[>[data-align=inline-end]]:[&>input]:pr-1.5",
 				className,
 			)}
 			{...props}
@@ -55,7 +55,7 @@ export function InputGroupButton({
 			type={type}
 			className={cn(
 				buttonVariants({ variant: "quiet", size: "xs", iconOnly: true }),
-				"focus-visible:text-ink focus-visible:not-data-disabled:outline-none focus-visible:not-data-disabled:ring-0 disabled:not-aria-busy:opacity-100 aria-pressed:text-ink",
+				"focus-visible:text-ink focus-visible:not-data-disabled:outline-none focus-visible:not-data-disabled:ring-0 group-has-[input:disabled]/input-group:opacity-100! aria-pressed:text-ink",
 				className,
 			)}
 			{...props}

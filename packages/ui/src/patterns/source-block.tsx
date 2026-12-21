@@ -116,6 +116,7 @@ export function SourceBlock({
 }: SourceBlockProps) {
 	const text = { ...DEFAULT_LABELS, ...labels };
 	const seen = state === "seen";
+	const unseen = state === "unseen";
 	const name = seen ? (excluded ? text.excluded : text.seen) : state === "outdated" ? text.outdated : text.unseen;
 	const [prose, setProse] = useState<HTMLDivElement | null>(null);
 	return (
@@ -133,17 +134,22 @@ export function SourceBlock({
 				data-slot="source-block-margin"
 				className={cn("flex items-center justify-end gap-0.5", MARGIN_HEIGHT[align])}
 			>
-				{state === "unseen" ? (
-					linking ? (
-						<BlockAction icon={Link2} label={text.linking} onClick={onLink} on />
-					) : onLink || onExclude ? (
-						<>
-							<BlockAction icon={Link2} label={text.link} onClick={onLink} hidden />
-							{onExclude ? <BlockAction icon={Ban} label={text.excluded} onClick={onExclude} hidden /> : null}
-						</>
-					) : onConfirm ? (
-						<BlockAction icon={Check} label={text.confirm} onClick={onConfirm} hidden />
-					) : null
+				{/* `연결`과 `연결 취소`는 같은 자리의 같은 단추다. 바꿔 그리면 누른 단추가 새로 만들어져 초점이 BODY로 빠진다. */}
+				{unseen && (linking || onLink || onExclude) ? (
+					<BlockAction
+						icon={Link2}
+						label={linking ? text.linking : text.link}
+						onClick={onLink}
+						hidden={!linking}
+						on={linking}
+						pressed={linking}
+					/>
+				) : null}
+				{unseen && !linking && onExclude ? (
+					<BlockAction icon={Ban} label={text.excluded} onClick={onExclude} hidden />
+				) : null}
+				{unseen && !linking && !onLink && !onExclude && onConfirm ? (
+					<BlockAction icon={Check} label={text.confirm} onClick={onConfirm} hidden />
 				) : null}
 				{seen ? (
 					<RestSwap
@@ -190,16 +196,20 @@ function BlockAction({
 	onClick,
 	hidden = false,
 	on = false,
+	pressed,
 }: {
 	icon: LucideIcon;
 	label: string;
 	onClick: (() => void) | undefined;
 	hidden?: boolean;
 	on?: boolean;
+	/** 켜고 끄는 단추(`연결` · `연결 취소`)의 눌림 상태. */
+	pressed?: boolean;
 }) {
 	return (
 		<EditorButton
 			label={label}
+			aria-pressed={pressed}
 			disabled={!onClick}
 			onClick={onClick}
 			look={on ? ICON_BUTTON_ON : cn(ICON_BUTTON, hidden && ON_HOVER)}

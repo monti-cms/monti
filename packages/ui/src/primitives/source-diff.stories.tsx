@@ -8,7 +8,7 @@ const meta = {
 	component: SourceDiff,
 	decorators: [
 		(Story) => (
-			<div className="max-w-80">
+			<div data-monti-surface="popover" className="w-88 rounded-around-4 bg-popover p-4 shadow-float">
 				<Story />
 			</div>
 		),
@@ -29,6 +29,30 @@ export const Added: Story = {
 		await expect(added.tagName).toBe("INS");
 		await expect(added.closest('[data-slot="source-diff-after"]')).toHaveTextContent("현재 원문");
 		await expect(canvas.getByText("이전 원문")).toBeVisible();
+	},
+};
+
+/** 테두리 · 나눔 선 없이 위 줄만 채운 면(`fill`)이고, 아래 줄은 판 위에 그대로 선다. */
+export const Borderless: Story = {
+	name: "선 없는 두 줄",
+	args: {
+		parts: [
+			{ text: "키는 " },
+			{ text: "한 번만 ", change: "removed" },
+			{ text: "늘 ", change: "added" },
+			{ text: "보인다." },
+		],
+	},
+	play: async ({ canvasElement }) => {
+		const diff = canvasElement.querySelector('[data-slot="source-diff"]') as HTMLElement;
+		const before = canvasElement.querySelector('[data-slot="source-diff-before"]') as HTMLElement;
+		const after = canvasElement.querySelector('[data-slot="source-diff-after"]') as HTMLElement;
+		const widths = [diff, before, after].map((node) => getComputedStyle(node).borderTopWidth);
+		await expect(widths).toEqual(["0px", "0px", "0px"]);
+		await expect(getComputedStyle(after).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+		await expect(getComputedStyle(before).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+		const removed = canvasElement.querySelector("del") as HTMLElement;
+		await expect(getComputedStyle(removed).borderTopWidth).toBe("0px");
 	},
 };
 

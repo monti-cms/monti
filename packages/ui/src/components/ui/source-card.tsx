@@ -5,15 +5,15 @@ import { cn } from "../../lib/utils.ts";
 import { Button } from "./button.tsx";
 
 // 번역의 원문 카드(FieldSource의 카드 · SourceBlock의 `바뀜` 카드)가 함께 쓰는 판과 세 구역. index.ts로 내보내지 않는다.
-// 머리(이름 · 상태 · `×`) | 스크롤하는 몸 | 바닥(덧붙는 단추 · `확인`)이 `line-soft` 1px 선으로 나뉜다.
+// 머리(이름 · 상태 · `×`) | 스크롤하는 몸 | 바닥(덧붙는 단추 · `확인`)을 선 없이 여백(14px)으로만 나눈다. 판에도 테두리가 없다.
 
-/** 카드 판. 떠 있는 판(`popover`)이고 폭 352px, 모서리는 안쪽 버튼 + 여백 12px이다. */
+/** 카드 판. 떠 있는 판(`popover`)이고 폭 352px, 안쪽 여백 16px, 모서리는 안쪽 컨트롤 + 여백 16px이다. */
 export const SOURCE_CARD =
-	"data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 flex w-88 max-w-(--available-width) origin-(--transform-origin) flex-col overflow-hidden rounded-around-3 border border-line-soft bg-popover font-sans text-ink shadow-float outline-hidden duration-100 ease-out data-closed:animate-out data-open:animate-in motion-reduce:animate-none";
+	"data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 flex w-88 max-w-(--available-width) origin-(--transform-origin) flex-col gap-3.5 overflow-hidden rounded-around-4 bg-popover p-4 font-sans text-ink shadow-float outline-hidden duration-100 ease-out data-closed:animate-out data-open:animate-in motion-reduce:animate-none";
 
-/** 몸에 원문 글을 그대로 보일 때의 채운 면. 비교(SourceDiff)는 제 상자가 있어 이 면에 담지 않는다. */
+/** 몸에 원문 글을 그대로 보일 때의 채운 면. 비교(SourceDiff)와 칩 · 미디어 미리보기는 제 면이 있어 이 면에 담지 않는다. */
 export function SourceCardText({ children }: { children: ReactNode }) {
-	return <div className="rounded-control bg-fill px-3 py-2 text-ink text-type-body">{children}</div>;
+	return <div className="rounded-control bg-fill px-3 py-2.5 text-ink text-type-body">{children}</div>;
 }
 
 interface SourceCardSectionsProps {
@@ -48,11 +48,18 @@ export function SourceCardSections({
 }: SourceCardSectionsProps) {
 	return (
 		<>
-			<div className="flex min-h-10 items-center gap-2 border-line-soft border-b py-2 ps-3 pe-2">
-				<PopoverPrimitive.Title className="m-0 flex min-w-0 flex-1 items-baseline gap-1.5 text-type-label">
-					{name ? <span className="min-w-0 truncate font-semibold text-ink">{name}</span> : null}
+			<div className="flex min-h-6 items-center gap-2">
+				<PopoverPrimitive.Title className="m-0 flex min-w-0 flex-1 items-baseline gap-1.5">
+					{name ? <span className="min-w-0 truncate font-semibold text-ink text-type-control">{name}</span> : null}
 					{name ? " " : null}
-					<span className={cn("flex-none", changed ? "font-semibold text-status-changed" : "text-ink-soft")}>
+					<span
+						className={cn(
+							"flex-none font-semibold",
+							// 이름이 없으면(SourceBlock) 상태 글이 홀로 제목이라 이름과 같은 크기로 선다.
+							name ? "text-type-caption" : "text-type-control",
+							changed ? "text-status-changed" : "text-ink-soft",
+						)}
+					>
 						{status}
 					</span>
 				</PopoverPrimitive.Title>
@@ -68,11 +75,11 @@ export function SourceCardSections({
 				</Button>
 			</div>
 			{children == null ? null : (
-				<div data-slot={bodySlot} className="wrap-anywhere max-h-64 overflow-y-auto border-line-soft border-b p-3">
+				<div data-slot={bodySlot} className="wrap-anywhere max-h-64 overflow-y-auto">
 					{children}
 				</div>
 			)}
-			<div className="flex items-center justify-end gap-1.5 p-2">{footer}</div>
+			<div className="flex items-center justify-end gap-1.5">{footer}</div>
 		</>
 	);
 }

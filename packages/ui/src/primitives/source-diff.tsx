@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 
-// 확인한 뒤 원문 글이 어떻게 바뀌었는지 보인다. `이전 원문`과 `현재 원문`을 두 줄로 쌓은 상자다.
-// 위 줄은 지운 글을 옅은 위험 면에 취소선으로, 아래 줄은 더한 글을 고른 면(`selected`)에 굵은 본 글자로 짚는다.
+// 확인한 뒤 원문 글이 어떻게 바뀌었는지 보인다. `이전 원문`과 `현재 원문` 두 줄을 테두리 · 선 없이 쌓는다.
+// 위 줄은 채운 면(`fill`)에 지운 글을 옅은 위험 면에 취소선으로, 아래 줄은 판 위에 그대로 더한 글을 고른 면(`selected`)에 굵은 본 글자로 짚는다.
+// 태그 · 값 하나 · 미디어의 비교는 `source-diff-values.tsx`에 있다.
 
 export interface SourceDiffPart {
 	text: string;
@@ -41,7 +42,7 @@ function rowPieces(parts: readonly SourceDiffPart[], side: "before" | "after", w
 				<del
 					key={key}
 					data-slot="source-diff-removed"
-					className={whole ? "no-underline" : "rounded-mark bg-danger-soft px-0.5 text-danger line-through"}
+					className={whole ? "no-underline" : "rounded-mark bg-danger-soft px-1 text-danger line-through"}
 				>
 					{text}
 				</del>,
@@ -51,7 +52,7 @@ function rowPieces(parts: readonly SourceDiffPart[], side: "before" | "after", w
 				<ins
 					key={key}
 					data-slot="source-diff-added"
-					className={whole ? "no-underline" : "rounded-mark bg-selected px-0.5 font-semibold text-ink no-underline"}
+					className={whole ? "no-underline" : "rounded-mark bg-selected px-1 font-semibold text-ink no-underline"}
 				>
 					{text}
 				</ins>,
@@ -64,7 +65,7 @@ function rowPieces(parts: readonly SourceDiffPart[], side: "before" | "after", w
 }
 
 /**
- * 원문 글의 비교. 위 줄 `이전 원문`(채운 면)에 지운 글, 아래 줄 `현재 원문`(흰 판)에 더한 글을 짚는다.
+ * 원문 글의 비교. 위 줄 `이전 원문`(채운 면)에 지운 글, 아래 줄 `현재 원문`(판 위 그대로)에 더한 글을 짚는다.
  * 통째로 바뀌었으면 두 줄이 그대로 이전 · 지금 글이라 줄 안에서 따로 짚지 않는다.
  */
 export function SourceDiff({ parts, labels }: SourceDiffProps) {
@@ -74,16 +75,40 @@ export function SourceDiff({ parts, labels }: SourceDiffProps) {
 		<div
 			data-slot="source-diff"
 			data-kind={whole ? "replace" : "inline"}
-			className="flex flex-col overflow-hidden rounded-control border border-line-soft font-sans text-ink text-type-body"
+			className="flex flex-col gap-3 font-sans text-ink text-type-body"
 		>
-			<div data-slot="source-diff-before" className="flex flex-col gap-0.5 bg-fill px-3 py-2">
-				<span className="font-semibold text-ink-soft text-type-caption">{before}</span>
+			<SourceDiffBand side="before" label={before}>
 				<p className="wrap-anywhere m-0">{rowPieces(parts, "before", whole)}</p>
-			</div>
-			<div data-slot="source-diff-after" className="flex flex-col gap-0.5 border-line-soft border-t bg-block px-3 py-2">
-				<span className="font-semibold text-ink-soft text-type-caption">{after}</span>
+			</SourceDiffBand>
+			<SourceDiffBand side="after" label={after}>
 				<p className="wrap-anywhere m-0">{rowPieces(parts, "after", whole)}</p>
-			</div>
+			</SourceDiffBand>
+		</div>
+	);
+}
+
+/**
+ * 비교의 한 줄. `before`는 채운 면(`fill`, `control` 모서리)에, `after`는 면 없이 판 위에 선다.
+ * 글 · 태그 비교가 함께 쓴다. index.ts로 내보내지 않는다.
+ */
+export function SourceDiffBand({
+	side,
+	label,
+	children,
+}: {
+	side: "before" | "after";
+	label: string;
+	children: ReactNode;
+}) {
+	return (
+		<div
+			data-slot={`source-diff-${side}`}
+			className={
+				side === "before" ? "flex flex-col gap-1.5 rounded-control bg-fill px-3 py-2.5" : "flex flex-col gap-1.5 px-0.5"
+			}
+		>
+			<span className="font-semibold text-ink-soft text-type-caption">{label}</span>
+			{children}
 		</div>
 	);
 }
