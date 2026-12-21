@@ -509,6 +509,7 @@ packages/core/src/
 | 2026-12-11 | 플러그인 Operation 코어 호출(`ctx.core`): `ReadContext`·`WriteContext`·`EffectContext`에 플러그인을 제외한 코어 기본 리소스 클라이언트 `ctx.core`를 추가해 단방향 호출(플러그인 → 코어)로 순환 참조를 구조적으로 차단한다. `WriteContext.core`는 바깥 쓰기와 같은 트랜잭션·단계·이벤트 큐·미대기/DB오류 검사를 공유하며 `dryRun`에서도 읽기+쓰기를 수행한 뒤 함께 롤백한다. |
 | 2026-12-13 | 다국어 글 조회·사본 선택 계약 정리: `entries.get`·`entries.list`의 사본 선택 입력을 `status?: "published" \| "draft"`에서 `draft?: boolean`(기본 `false`, DB `<collection>_data.status` 열 유지)으로 바꿔 `publication` 필터와의 어휘 충돌을 해소한다. `entries.list`에 `fallback?: boolean`과 `publication`의 `"untranslated"` 값을 추가해 특정 언어 조회 시 미번역 글도 원문(`source_locale`) 행으로 함께 조회·검색·정렬·필터할 수 있게 한다(`locale` 없음·미등록 `locale`·`fallback` 없는 `"untranslated"`는 `BAD_REQUEST`, 공개 조회에서 미발행 초안 비노출 유지). `Entry.locales`는 존재하는 언어만 `PublicationState` 3종으로 유지한다 (소유자 승인 2026-12-13) |
 | 2026-12-15 | 타입 안정성 강화: `Migration["up"]`의 `Kysely<any>`를 `QueryExecutorProvider` 기반 `MigrationDb`(`schema`·`introspection`·`executeQuery`만 노출)로 교체·export하고, `rich-text`의 deprecated `z.ZodTypeAny`를 `z.ZodType`으로 정리하며, 루트 `biome.json`에서 `suspicious.noExplicitAny`를 `"error"`로 강제한다 (소유자 승인 2026-12-15) |
+| 2026-12-21 | 번역 상태의 블록 삭제 처리: 연결한 번역 블록이 번역 본문에서 지워진 원문 블록은 `outdated` 대신 기록이 없는 것처럼 `unseen`으로 돌려준다. 원문 본문에서 지워졌지만 연결한 번역 블록이 남아 있고 지금의 원문 블록이 그 번역 블록을 연결하지 않은 기록은 `translationStatus.get`의 `removed_blocks`(`{ id, link, seen_value }[]`)로 돌려주고 `list`의 `outdated_count`에 더한다. `translationStatus.update`는 그 기록을 `null`로 지울 수 있고(요청 전 기록 기준이라 같은 요청의 연결이 먼저 지워도 거절하지 않는다), 남은 번역 블록을 다른 원문 블록과 연결하면 그 기록을 함께 지운다 (소유자 승인) |
 
 ## 11. 정하지 않은 것
 

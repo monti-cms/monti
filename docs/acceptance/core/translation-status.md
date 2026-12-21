@@ -4,9 +4,9 @@
 
 | 액션 | 하는 일 | 주요 거절 |
 |---|---|---|
-| `translationStatus.get` | 비원문 언어 초안의 필드·본문 말단 블록별 상태(`unseen`·`seen`·`outdated`), `seen_value`, `link`, `exclude` 조회(원문 휴지통 참조 유지) | 원문 언어 `BAD_REQUEST`, 휴지통·없는 글/언어 `NOT_FOUND` |
-| `translationStatus.list` | 조건(`id`, `collection`, `locale`)에 맞는 활성 글 번역 언어별 `outdated_count`·`unseen_count` 집계 | 없는 컬렉션 `BAD_REQUEST` |
-| `translationStatus.update` | 필드 확인(`true`/`null`, 서로 다른 필드 동시 확인 보존, 원문 언어 변경과 겹쳐도 이전 원문 기준 기록 방지), 본문 블록 연결(`{ link }`)·번역 제외(`{ exclude: true }`)·초기화(`null`) 기록 | 원문 언어·없는 필드/블록·컨테이너 연결 `BAD_REQUEST`, 휴지통·없는 글/언어 `NOT_FOUND` |
+| `translationStatus.get` | 비원문 언어 초안의 필드·본문 말단 블록별 상태(`unseen`·`seen`·`outdated`), `seen_value`, `link`, `exclude` 조회(원문 휴지통 참조 유지), 원문에서 지워졌지만 번역 블록이 남은 블록(`removed_blocks`) 조회 | 원문 언어 `BAD_REQUEST`, 휴지통·없는 글/언어 `NOT_FOUND` |
+| `translationStatus.list` | 조건(`id`, `collection`, `locale`)에 맞는 활성 글 번역 언어별 `outdated_count`(`removed_blocks` 포함)·`unseen_count` 집계 | 없는 컬렉션 `BAD_REQUEST` |
+| `translationStatus.update` | 필드 확인(`true`/`null`, 서로 다른 필드 동시 확인 보존, 원문 언어 변경과 겹쳐도 이전 원문 기준 기록 방지), 본문 블록 연결(`{ link }`)·번역 제외(`{ exclude: true }`)·초기화(`null`) 기록, 원문에서 지워진 블록의 기록 정리 | 원문 언어·없는 필드/블록·컨테이너 연결 `BAD_REQUEST`, 휴지통·없는 글/언어 `NOT_FOUND` |
 
 ---
 
@@ -70,12 +70,12 @@
 </details>
 
 <details>
-<summary><strong><code>TST-READ-6</code></strong> 연결한 번역 블록이 번역 본문에서 지워지면 그 원문 블록은 원문 변경 상태가 된다</summary>
+<summary><strong><code>TST-READ-6</code></strong> 연결한 번역 블록이 번역 본문에서 지워지면 그 원문 블록은 미확인 상태로 돌아간다</summary>
 
 - **전제**: `ko` 원문 본문의 문단을 `en` 번역 본문의 문단과 `translationStatus.update`로 연결한 뒤 `entries.update`로 번역 본문에서 그 문단을 지웠다
 - **행동**: 해당 글의 `id`와 `locale: "en"`으로 `translationStatus.get`을 실행한다
 - **결과**:
-  - `TST-READ-6.1` 반환값의 `blocks`의 `status`가 `"outdated"`이다
+  - `TST-READ-6.1` 반환값의 `blocks`가 그 원문 문단의 `id`와 `status: "unseen"`만 가진 한 개이다(`link`·`seen_value` 없음)
 
 </details>
 
@@ -116,6 +116,17 @@
 - **행동**: 해당 글의 `id`와 `locale: "en"`으로 `translationStatus.get`을 실행한다
 - **결과**:
   - `TST-READ-13.1` 반환값의 `fields`에서 그 필드가 `status: "seen"`이고 `seen_value`가 그 미디어의 `id`이다
+
+</details>
+
+<details>
+<summary><strong><code>TST-READ-15</code></strong> 연결한 원문 블록이 원문 본문에서 지워져도 번역 블록이 남아 있으면 원문 변경 항목으로 돌려준다</summary>
+
+- **전제**: `ko` 원문 본문에 문단 셋(지울 문단, 둘째 문단, 남는 문단), `en` 번역 본문에 문단 둘이 있는 활성 글에서 `translationStatus.update`로 지울 문단을 첫 번째 번역 문단과, 둘째 문단과 남는 문단을 두 번째 번역 문단과 연결한 뒤 `entries.update`로 원문 본문에서 지울 문단과 둘째 문단을 지웠다
+- **행동**: 해당 글의 `id`와 `locale: "en"`으로 `translationStatus.get`을 실행한다
+- **결과**:
+  - `TST-READ-15.1` 반환값의 `removed_blocks`가 지울 문단의 `id`, `link`(첫 번째 번역 문단의 `id`), `seen_value`(지우기 전의 원문 문단) 한 개이다(두 번째 번역 문단은 남는 문단이 연결하고 있어 둘째 문단은 들지 않는다)
+  - `TST-READ-15.2` 해당 글의 `id`로 `translationStatus.list`를 실행하면 `en` 줄의 `outdated_count`가 1이다
 
 </details>
 
@@ -237,6 +248,18 @@
 - **결과**:
   - `TST-UPD-7.1` 반환값의 `blocks`에서 첫 번째 문단의 `status`가 `"unseen"`이고 `link`가 없다
   - `TST-UPD-7.2` 반환값의 `blocks`에서 두 번째 문단의 `status`가 `"seen"`이다
+
+</details>
+
+<details>
+<summary><strong><code>TST-UPD-17</code></strong> 원문에서 지워진 블록의 기록은 지우거나 남은 번역 블록을 다른 원문 블록과 연결해 정리할 수 있다</summary>
+
+- **전제**: `ko` 원문 본문에 문단 다섯(첫째~다섯째), `en` 번역 본문에 문단 셋이 있는 활성 글에서 `translationStatus.update`로 첫째·둘째·넷째 원문 문단을 각각 첫째·둘째·셋째 번역 문단과 연결한 뒤 `entries.update`로 원문 본문에 셋째·다섯째 문단만 남겼다
+- **행동**: 해당 글의 `id`, `locale: "en"`과 함께 첫째 문단의 `id`를 `null`로, 셋째 문단의 `id`를 둘째 번역 문단과 `link`로, 다섯째 문단의 `id`를 셋째 번역 문단과 `link`로, 넷째 문단의 `id`를 `null`로 이 순서로 넣어 `blocks`로 `translationStatus.update`를 실행한다
+- **결과**:
+  - `TST-UPD-17.1` 오류 없이 끝나고 반환값의 `removed_blocks`가 빈 목록이다
+  - `TST-UPD-17.2` 반환값의 `blocks`가 셋째 문단(`status: "seen"`, `link`: 둘째 번역 문단)과 다섯째 문단(`status: "seen"`, `link`: 셋째 번역 문단)이다
+  - `TST-UPD-17.3` `<collection>_data` 테이블에서 `"en"` 작업본 행의 `translation_seen`이 셋째·다섯째 문단의 연결 기록 둘만 가진다(첫째·둘째·넷째 문단의 기록이 없다)
 
 </details>
 
