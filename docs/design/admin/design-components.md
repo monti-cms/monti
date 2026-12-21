@@ -250,7 +250,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 확인한 뒤 원문 글이 어떻게 바뀌었는지 보인다. 부르는 쪽이 만든 조각(`parts`)을 받는다. 스토리: `source-diff.stories.tsx`.
 
 - 두 줄을 12px 사이로 쌓고, 테두리도 나눔 선도 없다. 위 줄 `이전 원문`만 `fill` 면(`control` 모서리, 좌우 12 · 위아래 10px)이고, 아래 줄 `현재 원문`은 면 없이 카드 판 위에 그대로 선다(좌우 2px). 줄마다 흐린 `caption` 600 이름 아래 6px에 `body` 글이 선다. 이름은 `labels`(`before` · `after`)로 바꾼다.
-- 위 줄은 그대로인 글과 지운 글, 아래 줄은 그대로인 글과 더한 글이다. 지운 글은 `<del>`이고 `danger-soft` 면(`mark` 모서리, 좌우 4px)에 `danger` 글자와 취소선이며 테두리가 없다. 더한 글은 `<ins>`이고 `selected` 면(`mark` 모서리, 좌우 4px)에 굵은 본 글자이며 밑줄이 없다.
+- 위 줄은 그대로인 글과 지운 글, 아래 줄은 그대로인 글과 더한 글이다. 지운 글은 `<del>`이고 `danger-soft` 면(`mark` 모서리, 좌우 4px)에 `danger` 글자와 취소선이며 테두리가 없다. 더한 글은 `<ins>`이고 `fill-hover` 면(놓인 바탕에서 2단계, `mark` 모서리, 좌우 4px)에 굵은 본 글자이며 밑줄이 없다.
 - 남는 글 없이 통째로 바뀐 비교(`removed`와 `added`만 있을 때)는 두 줄이 그대로 이전 글과 새 글이라 줄 안에서 따로 짚지 않는다.
 - Monti의 제안 표시(`DiffAdded` · `DiffRemoved`, `ai-*` 색)와 섞지 않는다.
 
@@ -258,8 +258,8 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 글이 아닌 원문 값의 비교(`바뀜` 카드)와 미리보기(`미확인` 카드)다. `SourceDiff`와 같은 색만 쓰고, 테두리 · 나눔 선 · `+` `−` 표시는 두지 않는다. 값은 `key`로 이전과 지금을 맞춘다. 스토리: `source-diff-values.stories.tsx`.
 
-- `SourceDiffTags`(태그 · 여러 참조): `SourceDiff`와 같은 두 줄이다. 칩은 테두리 없는 26px(`caption`, 좌우 8px, `control` 모서리)이고 4px 사이로 줄을 바꿔 쌓인다. 위 줄(`fill` 면)의 남은 값은 `popover` 면에 흐린 글자, 지운 값은 `danger-soft` 면에 `danger` 취소선이다. 아래 줄(판 위)의 남은 값은 `fill` 면에 흐린 글자, 더한 값은 `selected` 면에 굵은 본 글자다. 빈 줄에는 흐린 `empty`(기본 `없음`)가 선다.
-- `SourceDiffValue`(참/거짓 · 선택 · 날짜 · 숫자): 면 없이 판 위에 `이전 → 지금` 한 줄이다. 이전은 `<del>`(`danger-soft` 면, `mark` 모서리, 좌우 6 · 위아래 2px, 취소선), 가운데 흐린 14px `→`, 지금은 `<ins>`(`selected` 면, 굵은 본 글자)다. `numeric`이면 `tabular-nums`다.
+- `SourceDiffTags`(태그 · 여러 참조): `SourceDiff`와 같은 두 줄이다. 칩은 테두리 없는 26px(`caption`, 좌우 8px, `control` 모서리)이고 4px 사이로 줄을 바꿔 쌓인다. 위 줄(`fill` 면)의 남은 값은 `popover` 면에 흐린 글자, 지운 값은 `danger-soft` 면에 `danger` 취소선이다. 아래 줄(판 위)의 남은 값은 `fill` 면에 흐린 글자, 더한 값은 `fill-hover` 면(놓인 바탕에서 2단계라 남은 값보다 한 단계 짙다)에 굵은 본 글자다. 빈 줄에는 흐린 `empty`(기본 `없음`)가 선다.
+- `SourceDiffValue`(참/거짓 · 선택 · 날짜 · 숫자): 면 없이 판 위에 `이전 → 지금` 한 줄이다. 이전은 `<del>`(`danger-soft` 면, `mark` 모서리, 좌우 6 · 위아래 2px, 취소선), 가운데 흐린 14px `→`, 지금은 `<ins>`(`fill-hover` 면, 굵은 본 글자)다. `numeric`이면 `tabular-nums`다.
 - `SourceDiffMedia`: 이전 미디어는 `fill` 면(`around-2` 모서리, 안쪽 8px) 안에 줄마다 36px 그림(`control` 모서리, 지운 것은 40%, 그림이 없으면 파일 아이콘)과 `danger` 취소선 이름으로, 지금 미디어는 면 없이 판 위(좌우 8 · 위아래 4px)에 같은 그림과 굵은 이름으로 선다. 이름은 한 줄로 말줄임한다. 남은 미디어는 흐린 글자다.
 - `SourceTags` · `SourceMedia`(`미확인` 카드의 `detail`): 판 위에 `fill` 면 칩 · 미디어 줄(`around-2` 모서리, 안쪽 8px, 36px 그림)로 원문 값을 보인다. 카드가 다시 `fill` 면에 담지 않는다.
 

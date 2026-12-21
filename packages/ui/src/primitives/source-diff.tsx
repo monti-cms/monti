@@ -52,7 +52,7 @@ function rowPieces(parts: readonly SourceDiffPart[], side: "before" | "after", w
 				<ins
 					key={key}
 					data-slot="source-diff-added"
-					className={whole ? "no-underline" : "rounded-mark bg-selected px-1 font-semibold text-ink no-underline"}
+					className={whole ? "no-underline" : "rounded-mark bg-fill-hover px-1 font-semibold text-ink no-underline"}
 				>
 					{text}
 				</ins>,

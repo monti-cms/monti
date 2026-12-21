@@ -32,7 +32,7 @@ const CHIP_LOOK = {
 	/** 미리보기의 값. */
 	plain: "bg-fill text-ink",
 	removed: "bg-danger-soft text-danger line-through",
-	added: "bg-selected font-semibold text-ink",
+	added: "bg-fill-hover font-semibold text-ink",
 };
 
 function ChipRow({
@@ -122,7 +122,7 @@ export function SourceDiffValue({ before, after, numeric = false }: SourceDiffVa
 			<Icon icon={ArrowRight} size="sm" soft />
 			<ins
 				data-slot="source-diff-added"
-				className="rounded-mark bg-selected px-1.5 py-0.5 font-semibold text-ink no-underline"
+				className="rounded-mark bg-fill-hover px-1.5 py-0.5 font-semibold text-ink no-underline"
 			>
 				{after}
 			</ins>
