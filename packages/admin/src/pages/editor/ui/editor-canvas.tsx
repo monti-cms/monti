@@ -22,6 +22,7 @@ interface EditorCanvasProps
 		| "onOpenRemovedChange"
 		| "onKeepRemoved"
 		| "onDeleteRemoved"
+		| "placeholders"
 	> {
 	title: string;
 	autoFocus: boolean;

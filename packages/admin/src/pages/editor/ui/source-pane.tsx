@@ -10,13 +10,14 @@ import { useMemo } from "react";
 import type { Block, Entry, TranslationStatus } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { TITLE_ALIGN_KEY } from "../model/row-align.ts";
+import { insertAfter, sourceRows } from "../model/source-copy.ts";
 import { type BlockPresentation, blockPresentations, groupRuns, readableDoc } from "../model/source-doc.ts";
 import { diffWords } from "../model/text-diff.ts";
 import { blocksById, type SourceUnit, sourceUnits } from "../model/translation-model.ts";
 import { PlainSource, SourceChange, SourceContent, SourceLoadError, SourceTitle } from "./source-content.tsx";
 import type { EditorTranslation } from "./use-editor-translation.ts";
 
-type Actions = Pick<SourceBlockProps, "onLink" | "onExclude" | "onConfirm" | "onReset">;
+type Actions = Pick<SourceBlockProps, "onLink" | "onExclude" | "onConfirm" | "onReset" | "onCopy">;
 
 /** 블록 종류별 왼쪽 거터 버튼 세로 정렬 기준(첫 줄 · 카드 헤더 중앙). */
 function alignOf(block: Block): SourceBlockAlign {
@@ -33,17 +34,23 @@ function alignOf(block: Block): SourceBlockAlign {
 	return "body";
 }
 
-/** 블록 상태마다 할 수 있는 일. 미확인 원문은 클릭 연결 모드를 켜거나 번역 안 함으로 기록한다. */
-function blockActions({ id, status, link }: SourceUnit, t: EditorTranslation): Actions {
+/**
+ * 블록 상태마다 할 수 있는 일. 미확인 원문은 클릭 연결 모드를 켜거나 번역 안 함으로 기록한다. 어느 상태든 원문을 번역 본문에 그대로
+ * 넣을 수 있다(`afterBlockId`는 새로 넣을 자리).
+ */
+function blockActions(unit: SourceUnit, t: EditorTranslation, afterBlockId: string | undefined): Actions {
+	const { id, status, link } = unit;
 	const record = (value: Parameters<EditorTranslation["confirmBlock"]>[1]) => () => t.confirmBlock(id, value);
+	const onCopy = () => t.copyBlock(unit, afterBlockId);
 	if (status === "unseen") {
 		return {
 			onLink: () => t.toggleLinking(id),
 			onExclude: record({ exclude: true }),
+			onCopy,
 		};
 	}
-	if (status === "seen") return { onReset: record(null) };
-	return { onConfirm: record(link === undefined ? { exclude: true } : { link }) };
+	if (status === "seen") return { onReset: record(null), onCopy };
+	return { onConfirm: record(link === undefined ? { exclude: true } : { link }), onCopy };
 }
 
 interface SourceUnitBlockProps {
@@ -53,6 +60,8 @@ interface SourceUnitBlockProps {
 	content: Block;
 	presentation: BlockPresentation | undefined;
 	t: EditorTranslation;
+	/** 원문을 새로 넣을 때 그 뒤에 넣을 번역 블록. */
+	afterBlockId: string | undefined;
 }
 
 function PresentedBlock({ content, presentation }: { content: Block; presentation: BlockPresentation | undefined }) {
@@ -107,18 +116,22 @@ function PresentedBlock({ content, presentation }: { content: Block; presentatio
 	return presentation?.inQuote ? <div className="border-line border-s-2 ps-4 text-ink-soft">{inner}</div> : inner;
 }
 
-function SourceUnitBlock({ unit, dense, content, presentation, t }: SourceUnitBlockProps) {
+function SourceUnitBlock({ unit, dense, content, presentation, t, afterBlockId }: SourceUnitBlockProps) {
 	const m = useMessages().editor;
 	const labels = m.translation.block;
 	const { open, onOpenChange, ref } = t.jump.cardOf(unit.id);
 	const outdated = unit.status === "outdated";
 	const state = t.readOnly && outdated ? "unseen" : unit.status;
 	const linking = t.linkingSourceId === unit.id;
+	const target = unit.link ?? t.pendingTargetOf(unit.id);
+	// 본문에 이어진 번역 블록이 있으면 그 블록을 원문으로 덮어쓴다.
+	const linked = unit.link !== undefined && t.draftBlockIds.has(unit.link);
+	const shown = t.readOnly && outdated ? { ...labels, unseen: labels.outdated } : labels;
 	return (
 		<>
 			{presentation?.footnote?.first ? (
-				// 선은 원문 블록의 글 칸(거터 52px + 사이 12px 뒤, 안쪽 여백 10px 안)과 같은 폭으로 그어 각주 글과 왼쪽 끝이 맞는다.
-				<div className="mt-4 ps-16">
+				// 선은 원문 블록의 글 칸(거터 76px + 사이 12px 뒤, 안쪽 여백 10px 안)과 같은 폭으로 그어 각주 글과 왼쪽 끝이 맞는다.
+				<div className="mt-4 ps-22">
 					<div className="mx-2.5 border-line border-t pt-4" />
 				</div>
 			) : null}
@@ -129,12 +142,12 @@ function SourceUnitBlock({ unit, dense, content, presentation, t }: SourceUnitBl
 				dense={dense}
 				excluded={unit.exclude}
 				linking={linking}
-				active={(unit.link !== undefined && unit.link === t.cursor?.id) || t.jump.highlightedId === unit.id}
+				active={(target !== undefined && target === t.cursor?.id) || t.jump.highlightedId === unit.id}
 				open={open}
 				onOpenChange={onOpenChange}
 				diff={outdated && unit.seen_value ? <SourceChange before={unit.seen_value} after={unit.block} /> : undefined}
-				labels={t.readOnly && outdated ? { ...labels, unseen: labels.outdated } : labels}
-				{...(t.readOnly ? {} : blockActions(unit, t))}
+				labels={{ ...shown, copy: linked ? labels.overwrite : labels.copy }}
+				{...(t.readOnly ? {} : blockActions(unit, t, afterBlockId))}
 			>
 				<PresentedBlock content={content} presentation={presentation} />
 			</SourceBlock>
@@ -175,7 +188,12 @@ export function SourcePane({ translation: t }: { translation: EditorTranslation 
 	const units = useMemo(() => sourceUnits(body, status?.blocks ?? []), [body, status]);
 	const contents = useMemo(() => blocksById(body ? readableDoc(body).blocks : []), [body]);
 	const presentations = useMemo(() => blockPresentations(body), [body]);
-	const runs = useMemo(() => groupRuns(units, presentations), [units, presentations]);
+	const runs = useMemo(() => groupRuns(sourceRows(body, units), presentations), [body, units, presentations]);
+	// 원문을 새로 넣을 자리: 앞선 원문 블록 가운데 본문에 번역 블록이 있는 가장 가까운 것의 뒤.
+	const after = insertAfter(units, (unit) => {
+		const target = unit.link ?? t.pendingTargetOf(unit.id);
+		return target !== undefined && t.draftBlockIds.has(target) ? target : undefined;
+	});
 	if (t.failed) {
 		return (
 			<>
@@ -195,17 +213,27 @@ export function SourcePane({ translation: t }: { translation: EditorTranslation 
 				<SourceTitleBlock source={source} status={status} t={t} />
 			</div>
 			{runs.map(({ key, group, items }) => {
-				const blocks = items.map((unit) => (
-					<div key={unit.id} data-align-key={unit.id}>
-						<SourceUnitBlock
-							unit={unit}
-							dense={group !== undefined}
-							content={contents.get(unit.id) ?? unit.block}
-							presentation={presentations.get(unit.id)}
-							t={t}
-						/>
-					</div>
-				));
+				const blocks = items.map((row) =>
+					"divider" in row ? (
+						// 구분선은 옮길 글이 없어 상태 · 단추 없이 원문 글 칸에 선다.
+						<div key={row.id} className="ps-22">
+							<div className="mx-2.5">
+								<SourceContent block={row.divider} />
+							</div>
+						</div>
+					) : (
+						<div key={row.id} data-align-key={row.id}>
+							<SourceUnitBlock
+								unit={row.unit}
+								dense={group !== undefined}
+								content={contents.get(row.id) ?? row.unit.block}
+								presentation={presentations.get(row.id)}
+								t={t}
+								afterBlockId={after.get(row.id)}
+							/>
+						</div>
+					),
+				);
 				if (!group) return blocks;
 				// 편집기처럼 목록 항목은 4px(촘촘한 블록 위아래 2px씩), 인용 안 문단은 16px(+ 사이 12px) 간격으로 붙는다.
 				return (

@@ -27,12 +27,15 @@ export function useRowAlign({
 	paneOpen,
 	status,
 	draftBlockIds,
+	pendingPairs,
 }: {
 	containerRef: RefObject<HTMLElement | null>;
 	active: boolean;
 	paneOpen: boolean;
 	status: TranslationStatus | undefined;
 	draftBlockIds: ReadonlySet<string>;
+	/** 번역을 시작할 때 비워 둔, 아직 잇지 않은 쌍(원문 블록 `id` → 번역 블록 `id`). 이은 쌍처럼 맞춘다. */
+	pendingPairs?: ReadonlyMap<string, string>;
 }) {
 	const scope = useId();
 	const anchorRef = useRef<ScrollAnchor>({ sourceKey: null, sourceOffset: 0, targetKey: null, targetOffset: 0 });
@@ -44,8 +47,9 @@ export function useRowAlign({
 		for (const block of status?.blocks ?? []) {
 			if (block.link && draftBlockIds.has(block.link)) entries.push(`${block.id}=${block.link}`);
 		}
+		for (const [sourceId, target] of pendingPairs ?? []) entries.push(`${sourceId}=${target}`);
 		return entries.join("\n");
-	}, [status, draftBlockIds]);
+	}, [status, draftBlockIds, pendingPairs]);
 
 	const links = useMemo(() => {
 		const map = new Map<string, string>([[TITLE_ALIGN_KEY, TITLE_ALIGN_KEY]]);

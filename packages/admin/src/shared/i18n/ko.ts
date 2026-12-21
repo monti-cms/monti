@@ -291,6 +291,10 @@ export interface Messages {
 				removedTitle: string;
 				keepTranslation: string;
 				deleteTranslation: string;
+				/** 원문을 번역 본문에 그대로 넣는 단추. */
+				copy: string;
+				/** 연결된 번역 블록을 원문으로 덮어쓰는 단추. */
+				overwrite: string;
 			};
 			field: { source: string; confirm: string; changed: string; unseen: string };
 			/** 글이 그대로인데 서식이나 그림만 바뀐 원문의 앞뒤 모습. */
@@ -932,6 +936,8 @@ export const ko: Messages = {
 				removedTitle: "연결했던 원문이 삭제되었어요",
 				keepTranslation: "번역 유지",
 				deleteTranslation: "번역 삭제",
+				copy: "원문 그대로 넣기",
+				overwrite: "원문으로 덮어쓰기",
 			},
 			field: { source: "원문", confirm: "확인", changed: "바뀜", unseen: "미확인" },
 			before: "이전 원문",

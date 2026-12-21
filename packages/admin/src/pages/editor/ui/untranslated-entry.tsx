@@ -29,7 +29,7 @@ interface UntranslatedProps {
 function useStartTranslation({ source, locale, siteLocales, titleKey, onOpenEntry, pushToast }: UntranslatedProps) {
 	const m = useMessages();
 	const { translation: t } = m.editor;
-	const { pending, add } = useAddLocale(source.id, pushToast);
+	const { pending, add } = useAddLocale(source.id, pushToast, source);
 	const open = (next: string) => onOpenEntry({ id: source.id, locale: next });
 	const known = siteLocales.includes(locale);
 	const targetName = localeName(locale, locale);

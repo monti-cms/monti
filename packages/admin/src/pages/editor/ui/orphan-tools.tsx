@@ -19,20 +19,9 @@ export interface OrphanToolsProps {
 }
 
 /**
- * 원문 삭제된 번역 블록마다의 오류 모양. 편집기 DOM을 직접 고치지 않고 블록 `id`로 고른 스타일만 깐다. 위 36px은 단추 자리다.
- * 상자는 블록 자리(0 ~ 100%)에 그대로 서서 왼쪽 · 오른쪽 끝이 옆 문단 · 제목 · 코드 블록 · 표와 맞는다(글은 안쪽 여백만큼 들어간다).
- * 인용 · 목록 안의 블록도 인용 선과 목록 표시를 덮지 않게 그 자리에 둔다.
+ * 원문이 지워진 번역 블록 위 왼쪽 끝에 `원문 삭제` 팝오버를 세워 번역을 남길지 지울지 고르게 한다. 블록의 오류 모양(위 36px은 단추
+ * 자리)은 편집기의 `data-orphan-block` 표시(`engine/orphan-decorations.ts`)와 `editor.css`가 그린다.
  */
-const orphanRule = (link: string) => {
-	const id = CSS.escape(link);
-	return [
-		`.ma-editor-canvas .ProseMirror [data-block-id="${id}"] { background: var(--monti-danger-soft); border: 1px solid var(--monti-danger-line); border-radius: var(--monti-corner-control); padding: 2.25rem 0.75rem 0.5rem; margin-block: 0.5rem; }`,
-		// 연결 모드에서 마우스를 올려도 오류 상자는 그대로다(채운 면을 띄우지 않는다). 연결할 곳이라는 표시는 왼쪽 여백의 연결 표시가 맡는다.
-		`.ma-editor-canvas[data-linking] .ProseMirror [data-block-id="${id}"]:not(:has([data-block-id]))::before { content: none; }`,
-	].join("\n");
-};
-
-/** 원문이 지워진 번역 블록에 오류 모양을 깔고, 그 위 왼쪽 끝에 `원문 삭제` 팝오버를 세워 번역을 남길지 지울지 고르게 한다. */
 export function OrphanTools({
 	editor,
 	removedBlocks,
@@ -53,15 +42,6 @@ export function OrphanTools({
 			editor.off("transaction", bump);
 		};
 	}, [editor]);
-
-	useEffect(() => {
-		if (removedBlocks.length === 0) return;
-		const style = document.createElement("style");
-		style.dataset.orphanBlocks = "";
-		style.textContent = removedBlocks.map(({ link }) => orphanRule(link)).join("\n");
-		document.head.append(style);
-		return () => style.remove();
-	}, [removedBlocks]);
 
 	return removedBlocks.map((item) => {
 		const target = editor.view.dom.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(item.link)}"]`);

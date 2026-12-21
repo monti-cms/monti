@@ -156,6 +156,7 @@ export function TranslationFrame({
 		paneOpen: jump.paneOpen,
 		status: translation.status,
 		draftBlockIds: translation.draftBlockIds,
+		pendingPairs: translation.pendingPairs,
 	});
 	const floatingBar =
 		linkingSourceId !== null ? (

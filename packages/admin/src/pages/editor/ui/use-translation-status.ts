@@ -76,5 +76,12 @@ export function useTranslationStatus({ translation, session, pushToast }: UseTra
 				{ blocks: { [blockId]: record } },
 				{ saveFirst: options?.saveFirst ?? (record !== null && "link" in record) },
 			),
+		/** 여러 블록의 기록을 한 번에 바꾼다. 같은 블록들을 연달아 보내면 앞의 것이 끝날 때까지 받지 않는다. */
+		confirmBlocks: (blocks: NonNullable<StatusChange["blocks"]>, options?: { saveFirst?: boolean }) =>
+			void confirm(
+				`blocks:${Object.keys(blocks).toSorted().join(",")}`,
+				{ blocks },
+				{ saveFirst: options?.saveFirst ?? false },
+			),
 	};
 }

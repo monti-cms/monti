@@ -295,6 +295,8 @@ export const en: Messages = {
 				removedTitle: "The linked source block was deleted",
 				keepTranslation: "Keep translation",
 				deleteTranslation: "Delete translation",
+				copy: "Insert source as-is",
+				overwrite: "Overwrite with source",
 			},
 			field: { source: "Source", confirm: "Confirm", changed: "Changed", unseen: "Unchecked" },
 			before: "Previous source",

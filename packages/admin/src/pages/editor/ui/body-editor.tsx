@@ -15,7 +15,10 @@ import { deleteBlock as deleteBlockInDoc } from "./engine/block-transforms.ts";
 import { type BodyHost, BodyHostProvider } from "./engine/body-host.tsx";
 import { createEditorExtensions } from "./engine/extensions.ts";
 import { pasteRules } from "./engine/paste-rules.ts";
+import { useTranslationMarks } from "./engine/plugin-input.ts";
+import { type PutSource, putSourceBlock } from "./engine/put-source-block.ts";
 import { buildSlashItems } from "./engine/slash-items.ts";
+import type { SourcePlaceholders } from "./engine/source-placeholder.ts";
 import { TableTools } from "./engine/table-tools.tsx";
 import { UploadCard } from "./engine/upload-card.tsx";
 import { type UploadTracker, useBodyUploads } from "./engine/use-body-uploads.ts";
@@ -34,6 +37,8 @@ export interface BodyEditorHandle {
 	undo: () => void;
 	redo: () => void;
 	deleteBlock: (blockId: string) => boolean;
+	/** 원문 블록을 그대로 넣거나 이어진 번역 블록을 덮어쓰고, 그 번역 블록 `id`를 돌려준다. */
+	putSourceBlock: (input: PutSource) => string | null;
 }
 
 /** 본문에서 되돌리거나 다시 실행할 것이 있는지. */
@@ -66,6 +71,8 @@ export interface BodyEditorProps {
 	onOpenRemovedChange?: (sourceId: string | null) => void;
 	onKeepRemoved?: (sourceId: string) => void;
 	onDeleteRemoved?: (sourceId: string, targetBlockId: string) => void;
+	/** 번역 블록 `id`마다, 비어 있는 동안 보일 원문 자리 표시. */
+	placeholders?: SourcePlaceholders;
 }
 
 /** 커서가 스크롤 칸 위 · 아래 끝에서 이만큼(px) 안쪽에 남게 스크롤한다. */
@@ -109,6 +116,7 @@ export function BodyEditor({
 	onOpenRemovedChange,
 	onKeepRemoved,
 	onDeleteRemoved,
+	placeholders,
 }: BodyEditorProps) {
 	const m = useMessages();
 	const pick = usePickMedia();
@@ -147,6 +155,7 @@ export function BodyEditor({
 
 	useHistoryReport(editor, onHistoryChange);
 	useCursorBlock(editor, onCursorChange);
+	useTranslationMarks(editor, readOnly, removedBlocks, placeholders);
 	useImperativeHandle(
 		handleRef,
 		() => ({
@@ -171,6 +180,7 @@ export function BodyEditor({
 					return true;
 				});
 			},
+			putSourceBlock: (input: PutSource) => (editor ? putSourceBlock(editor, input) : null),
 		}),
 		[editor],
 	);

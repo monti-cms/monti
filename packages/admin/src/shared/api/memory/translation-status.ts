@@ -11,16 +11,16 @@ import { found, type Handlers } from "./store.ts";
 /** 안에 블록을 품는 블록. 스스로는 상태를 갖지 않고 안에 든 블록이 각자 가진다(core `holds: "blocks"`). */
 const CONTAINERS: ReadonlySet<string> = new Set(["quote", "bulletList", "orderedList", "listItem", "checklist"]);
 
-/** 본문에서 상태를 갖는 블록들, 읽는 순서로. */
+/** 본문에서 상태를 갖는 블록들, 읽는 순서로. 구분선은 옮길 글이 없어 상태를 갖지 않는다. */
 function unitsOf(blocks: readonly Block[]): Block[] {
-	return blocks.flatMap((block) => (CONTAINERS.has(block.type) ? unitsOf(block.children ?? []) : [block]));
+	return blocks.flatMap((block) => {
+		if (block.type === "divider") return [];
+		return CONTAINERS.has(block.type) ? unitsOf(block.children ?? []) : [block];
+	});
 }
 
-/** 컨테이너까지 모든 블록의 `id`. */
-const idsOf = (blocks: readonly Block[]): string[] =>
-	blocks.flatMap((block) => [block.id, ...idsOf(block.children ?? [])]);
-
-const linkableIn = (body: Doc | undefined) => new Set(idsOf(body?.blocks ?? []));
+/** 연결할 수 있는 번역 블록의 `id`: 컨테이너와 구분선을 뺀 말단 블록(core와 같다). */
+const linkableIn = (body: Doc | undefined) => new Set(unitsOf(body?.blocks ?? []).map((block) => block.id));
 
 /** JSON으로 저장했을 때 같은 값인지. 키의 순서는 보지 않는다. */
 const isSame = (a: unknown, b: unknown) => hashKey([a]) === hashKey([b]);

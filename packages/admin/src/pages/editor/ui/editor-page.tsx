@@ -118,7 +118,7 @@ function EditorScreen({
 		adopt,
 		pushToast,
 	});
-	const translation = useEditorTranslation({ ctrl, openSettings, onOpenEntry, pushToast });
+	const translation = useEditorTranslation({ ctrl, openSettings, onOpenEntry, pushToast, bodyEditorRef });
 	const { data, session, state, version, setVersion, isPublishedView } = ctrl;
 
 	if (!session || !state || !data.collection) {
@@ -215,7 +215,8 @@ function EditorScreen({
 									aligned={rowAligned}
 									linking={translation.linkingSourceId !== null}
 									onPickBlock={translation.pickLinkTarget}
-									linkable={translation.draftBlockIds}
+									linkable={translation.linkableBlockIds}
+									placeholders={translation.placeholders}
 									removedBlocks={translation.removedBlocks}
 									openRemovedId={translation.jump.openRemoved}
 									onOpenRemovedChange={translation.jump.setOpenRemoved}

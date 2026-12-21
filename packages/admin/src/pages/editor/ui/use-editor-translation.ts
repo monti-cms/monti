@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { isComposingKey } from "../../../shared/lib/keyboard.ts";
-import { blockIdSet } from "../model/translation-model.ts";
+import { blockIdSet, type SourceUnit } from "../model/translation-model.ts";
+import { linkableUnitIds } from "../model/translation-skeleton.ts";
+import type { BodyEditorHandle } from "./body-editor.tsx";
 import type { CursorBlock } from "./engine/use-cursor-block.ts";
 import type { EditorToast } from "./notice-text.ts";
 import type { useEditorController } from "./use-editor-controller.ts";
 import { useLocaleActions } from "./use-locale-actions.ts";
+import { usePendingPairs } from "./use-pending-pairs.ts";
 import { useSourceJump } from "./use-source-jump.ts";
 import { useTranslationStatus } from "./use-translation-status.ts";
 
@@ -14,12 +17,20 @@ interface UseEditorTranslationInput {
 	openSettings: () => void;
 	onOpenEntry: (next: { id: string; locale?: string; replace?: boolean }) => void;
 	pushToast: (toast: Omit<EditorToast, "id">) => void;
+	/** 원문 블록을 그대로 넣을 본문 편집기. 본문이 없는 글에는 없다. */
+	bodyEditorRef?: RefObject<BodyEditorHandle | null>;
 }
 
 export type EditorTranslation = ReturnType<typeof useEditorTranslation>;
 
 /** 다국어 글의 언어 관리와 원문 확인. 단일 언어 사이트와 아직 저장하지 않은 새 글에서는 `entry`가 없고 아무것도 읽지 않는다. */
-export function useEditorTranslation({ ctrl, openSettings, onOpenEntry, pushToast }: UseEditorTranslationInput) {
+export function useEditorTranslation({
+	ctrl,
+	openSettings,
+	onOpenEntry,
+	pushToast,
+	bodyEditorRef,
+}: UseEditorTranslationInput) {
 	const { data, session, state } = ctrl;
 	const siteLocales = data.schema?.locales ?? [];
 	const entry = siteLocales.length > 1 && state && state.entry.id !== NEW_ENTRY ? state.entry : null;
@@ -29,7 +40,7 @@ export function useEditorTranslation({ ctrl, openSettings, onOpenEntry, pushToas
 	const [linkingSourceId, setLinkingSourceId] = useState<string | null>(null);
 
 	const confirmation = useTranslationStatus({ translation, session, pushToast });
-	const { status, confirmBlock } = confirmation;
+	const { status, confirmBlock, confirmBlocks } = confirmation;
 	const locales = useLocaleActions({ entry, session, leaveCheck: ctrl.leaveCheck, onOpenEntry, pushToast });
 	const jump = useSourceJump({
 		status,
@@ -39,6 +50,16 @@ export function useEditorTranslation({ ctrl, openSettings, onOpenEntry, pushToas
 	});
 	const draftBody = state?.draft.body;
 	const draftBlockIds = useMemo(() => blockIdSet(draftBody), [draftBody]);
+	/** 연결할 수 있는 번역 블록: 컨테이너와 구분선을 뺀 말단 블록. */
+	const linkableBlockIds = useMemo(() => linkableUnitIds(draftBody), [draftBody]);
+	const pending = usePendingPairs({
+		translation,
+		status,
+		draftBlockIds,
+		savedBody: state?.entry.body,
+		confirmBlocks,
+	});
+	const { pendingTargetOf, dropPending } = pending;
 
 	const activeCursor = cursor !== null && draftBlockIds.has(cursor.id) ? cursor : null;
 
@@ -56,7 +77,8 @@ export function useEditorTranslation({ ctrl, openSettings, onOpenEntry, pushToas
 		if (linkingSourceId !== null || sourceId === null) return;
 		focusBackRef.current = null;
 		const action = blockOf(sourceId)?.querySelector<HTMLElement>(
-			'[data-slot="source-block-margin"] button:not([disabled])',
+			// `연결`은 왼쪽 자리에서 눌림 상태를 갖는 단 하나의 단추다(앞에는 `원문 그대로 넣기`가 설 수 있다).
+			'[data-slot="source-block-margin"] button[aria-pressed]:not([disabled])',
 		);
 		if (action?.isConnected) action.focus();
 	}, [linkingSourceId, blockOf]);
@@ -66,13 +88,23 @@ export function useEditorTranslation({ ctrl, openSettings, onOpenEntry, pushToas
 	);
 	const pickLinkTarget = useCallback(
 		(targetBlockId: string) => {
-			if (linkingSourceId === null || !draftBlockIds.has(targetBlockId)) return;
+			if (linkingSourceId === null || !linkableBlockIds.has(targetBlockId)) return;
 			const sourceId = linkingSourceId;
 			setLinkingSourceId(null);
 			confirmBlock(sourceId, { link: targetBlockId });
 		},
-		[linkingSourceId, draftBlockIds, confirmBlock],
+		[linkingSourceId, linkableBlockIds, confirmBlock],
 	);
+
+	/** 원문 블록을 번역 본문에 그대로 넣는다: 이어진(또는 비워 둔) 번역 블록은 덮어쓰고, 없으면 `afterBlockId` 뒤에 새로 넣고 잇는다. */
+	const copyBlock = (unit: SourceUnit, afterBlockId?: string) => {
+		const linked = unit.link !== undefined && draftBlockIds.has(unit.link) ? unit.link : undefined;
+		const targetId = linked ?? pendingTargetOf(unit.id);
+		const put = bodyEditorRef?.current?.putSourceBlock({ block: unit.block, targetId, afterBlockId });
+		if (!put) return;
+		dropPending(put);
+		confirmBlock(unit.id, { link: put }, { saveFirst: true });
+	};
 
 	// 발행본 보기로 전환하면 클릭 연결 모드를 깔끔히 해제한다.
 	useEffect(() => {
@@ -119,6 +151,12 @@ export function useEditorTranslation({ ctrl, openSettings, onOpenEntry, pushToas
 		pickLinkTarget,
 		removedBlocks: status?.removed_blocks ?? [],
 		draftBlockIds,
+		linkableBlockIds,
+		pendingPairs: pending.pendingPairs,
+		/** 비어 있는 동안 원문을 보일 번역 블록. 발행본 보기에는 없다. */
+		placeholders: ctrl.isPublishedView ? undefined : pending.placeholders,
+		pendingTargetOf,
+		copyBlock,
 		locales,
 		jump,
 	};
