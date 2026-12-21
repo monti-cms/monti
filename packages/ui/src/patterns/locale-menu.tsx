@@ -50,7 +50,7 @@ export interface LocaleMenuProps {
 	labels?: Partial<LocaleMenuLabels>;
 }
 
-/** 언어 이름과 흐린 `∨`. 메뉴는 이 글에 있는 언어, `언어 추가 ›`, 지금 언어의 관리 순으로 선다. */
+/** 언어 이름(`secondary`만 뒤에 흐린 `∨`). 메뉴는 이 글에 있는 언어, `언어 추가 ›`, 지금 언어의 관리 순으로 선다. */
 export function LocaleMenu({
 	locales,
 	value,
@@ -88,7 +88,7 @@ export function LocaleMenu({
 						className={cn(buttonVariants({ variant, size }), variant === "quiet" && "text-ink")}
 					>
 						{name}
-						<Icon icon={ChevronDown} soft />
+						{variant === "secondary" ? <Icon icon={ChevronDown} soft /> : null}
 					</ButtonPrimitive>
 				}
 			/>

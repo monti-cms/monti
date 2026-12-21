@@ -143,16 +143,23 @@ export const Fresh: Story = {
 	render: () => <Demo source={<FreshSource />} outdated={0} unseen={5} />,
 };
 
-/** 원문 칸은 `source-pane` 바탕(`frame` 면 규칙)이라 흰 번역 칸과 구별된다. */
+/** 원문 칸은 번역 칸과 같은 `block` 바탕에 서고, 두 칸은 쉴 때 1px `line` 경계선으로만 나뉜다. */
 export const SourcePane: Story = {
-	name: "원문 칸 바탕",
-	play: async ({ canvasElement }) => {
+	name: "원문 칸 바탕 · 경계선",
+	play: async ({ canvas, canvasElement }) => {
 		const aside = slot(canvasElement, "source-split-source");
-		await expect(aside).toHaveAttribute("data-monti-surface", "frame");
-		const target = slot(canvasElement, "source-split-target").parentElement?.closest(
-			"[data-monti-surface]",
-		) as HTMLElement;
-		await expect(getComputedStyle(aside).backgroundColor).not.toBe(getComputedStyle(target).backgroundColor);
+		await expect(aside).not.toHaveAttribute("data-monti-surface");
+		await expect(getComputedStyle(aside).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+		const surface = slot(canvasElement, "source-split-target").closest("[data-monti-surface]");
+		await expect(aside.closest("[data-monti-surface]")).toBe(surface);
+		await expect(surface).toHaveAttribute("data-monti-surface", "block");
+		const probe = document.createElement("div");
+		probe.className = "bg-line";
+		canvasElement.append(probe);
+		const line = getComputedStyle(probe).backgroundColor;
+		probe.remove();
+		const divider = canvas.getByRole("separator", { name: "원문 칸 너비 조절" });
+		await expect(getComputedStyle(divider, "::before").backgroundColor).toBe(line);
 	},
 };
 

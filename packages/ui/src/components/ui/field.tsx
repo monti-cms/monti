@@ -50,8 +50,8 @@ export function Field({ label, help, error, proposal, trail, source, children }:
 						</ProposalMark>
 					) : null}
 					{source ? (
-						// 단추(24px)가 서도 라벨 줄의 높이(16px)는 다른 칸과 같다.
-						<div data-slot="field-source-slot" className="-my-1 flex flex-none items-center">
+						// 단추(20px)가 서도 라벨 줄의 높이(16px)는 다른 칸과 같다.
+						<div data-slot="field-source-slot" className="-my-0.5 flex flex-none items-center">
 							{source}
 						</div>
 					) : null}
@@ -62,10 +62,10 @@ export function Field({ label, help, error, proposal, trail, source, children }:
 						</>
 					) : null}
 					{trail ? (
-						// 버튼이 서도 라벨 줄의 높이(16px)는 다른 칸과 같다.
+						// 버튼(20px)이 서도 라벨 줄의 높이(16px)는 다른 칸과 같다.
 						<div
 							data-slot="field-trail"
-							className="-my-1 flex flex-none grow items-center justify-end text-ink-soft text-type-caption"
+							className="-my-0.5 flex flex-none grow items-center justify-end text-ink-soft text-type-caption"
 						>
 							{trail}
 						</div>

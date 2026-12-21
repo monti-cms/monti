@@ -55,7 +55,7 @@ export const Unseen: Story = {
 		await expect(trigger.getBoundingClientRect().bottom).toBeLessThanOrEqual(input.getBoundingClientRect().top);
 		await expect(trigger.closest("label")).toBeNull();
 		await userEvent.click(trigger);
-		const card = await screen.findByRole("dialog", { name: "요약 원문" });
+		const card = await screen.findByRole("dialog", { name: "요약" });
 		await waitFor(() => expect(card).toBeVisible());
 		await expect(card).toHaveTextContent("API 키를 만들고 넣는 방법.");
 		// 단추를 눌러도 칸에 초점이 가지 않는다(라벨 밖).
@@ -109,9 +109,11 @@ export const RichValue: Story = {
 	),
 	play: async ({ canvas, userEvent }) => {
 		const trigger = canvas.getByRole("button", { name: "태그 미확인" });
-		await expect(trigger.getBoundingClientRect().height).toBeGreaterThanOrEqual(24);
+		// 단추는 20px(2xs)로 보이고, 누르는 곳(`::after`)은 위아래로 24px까지 닿는다.
+		await expect(trigger.getBoundingClientRect().height).toBe(20);
+		await expect(Number.parseFloat(getComputedStyle(trigger, "::after").height)).toBeGreaterThanOrEqual(24);
 		await userEvent.click(trigger);
-		const card = await screen.findByRole("dialog", { name: "태그 원문" });
+		const card = await screen.findByRole("dialog", { name: "태그" });
 		await expect(card).toHaveTextContent("처음 쓰는 사람");
 		// 칩 미리보기는 제 면이 있어 채운 면에 다시 담기지 않는다(면 안의 면이 아니다).
 		const body = card.querySelector('[data-slot="field-source-diff"] [data-slot="scroll-area-content"]') as HTMLElement;
@@ -151,7 +153,7 @@ export const CardWithoutLines: Story = {
 	name: "선 없는 카드",
 	args: { defaultOpen: true },
 	play: async () => {
-		const card = await screen.findByRole("dialog", { name: "요약 원문" });
+		const card = await screen.findByRole("dialog", { name: "요약" });
 		await waitFor(() => expect(card).toBeVisible());
 		await expect(card).toHaveAttribute("data-monti-surface", "popover");
 		const parts = [card, ...card.children].map((node) => {
@@ -177,7 +179,7 @@ export const LongSource: Story = {
 	},
 	play: async ({ args, canvas, userEvent }) => {
 		await userEvent.click(canvas.getByRole("button", { name: "요약 미확인" }));
-		const card = await screen.findByRole("dialog", { name: "요약 원문" });
+		const card = await screen.findByRole("dialog", { name: "요약" });
 		await waitFor(() => expect(card).toBeVisible());
 		// 같은 Field의 입력칸을 눌러 타이핑해도 원문 카드는 닫히지 않는다.
 		const input = canvas.getByRole("textbox", { name: "요약" });
@@ -201,7 +203,7 @@ export const OverflowScrollbar: Story = {
 		).join(" "),
 	},
 	play: async () => {
-		const card = await screen.findByRole("dialog", { name: "요약 원문" });
+		const card = await screen.findByRole("dialog", { name: "요약" });
 		const viewport = card.querySelector('[data-slot="scroll-area-viewport"]') as HTMLElement;
 		await waitFor(() => expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight));
 		const thumb = () => card.querySelector('[data-slot="scroll-area-thumb"]')?.getBoundingClientRect();
@@ -228,7 +230,7 @@ export const ConfirmMovesFocus: Story = {
 	},
 	play: async ({ canvas, userEvent }) => {
 		await userEvent.click(canvas.getByRole("button", { name: "요약 미확인" }));
-		await screen.findByRole("dialog", { name: "요약 원문" });
+		await screen.findByRole("dialog", { name: "요약" });
 		await userEvent.click(screen.getByRole("button", { name: "확인" }));
 		await waitFor(() => expect(canvas.getByRole("button", { name: "설명 미확인" })).toHaveFocus());
 	},
@@ -270,7 +272,7 @@ export const ConfirmFocusesControl: Story = {
 	},
 	play: async ({ canvas, userEvent }) => {
 		await userEvent.click(canvas.getByRole("button", { name: "요약 미확인" }));
-		await screen.findByRole("dialog", { name: "요약 원문" });
+		await screen.findByRole("dialog", { name: "요약" });
 		await userEvent.click(screen.getByRole("button", { name: "확인" }));
 		await waitFor(() => expect(canvas.getByRole("textbox", { name: "요약" })).toHaveFocus());
 	},
@@ -290,7 +292,7 @@ export const ConfirmAsyncKeepsFocus: Story = {
 	play: async ({ canvas, userEvent }) => {
 		const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
 		await userEvent.click(canvas.getByRole("button", { name: "요약 미확인" }));
-		await screen.findByRole("dialog", { name: "요약 원문" });
+		await screen.findByRole("dialog", { name: "요약" });
 		await userEvent.click(screen.getByRole("button", { name: "확인" }));
 		await waitFor(() => expect(canvas.queryByRole("button", { name: "요약 미확인" })).toBeNull());
 		await settle();
@@ -298,7 +300,7 @@ export const ConfirmAsyncKeepsFocus: Story = {
 		await expect([document.activeElement === document.body, document.activeElement === next]).toEqual([false, true]);
 
 		await userEvent.click(next);
-		await screen.findByRole("dialog", { name: "설명 원문" });
+		await screen.findByRole("dialog", { name: "설명" });
 		await userEvent.click(screen.getByRole("button", { name: "확인" }));
 		await waitFor(() => expect(canvas.queryByRole("button", { name: "설명 미확인" })).toBeNull());
 		await settle();
@@ -454,7 +456,7 @@ export const Disabled: Story = {
 	args: { disabled: true },
 	play: async ({ canvas, userEvent }) => {
 		await userEvent.click(canvas.getByRole("button", { name: "요약 미확인" }));
-		await screen.findByRole("dialog", { name: "요약 원문" });
+		await screen.findByRole("dialog", { name: "요약" });
 		await expect(screen.getByRole("button", { name: "확인" })).toBeDisabled();
 	},
 };

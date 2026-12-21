@@ -14,7 +14,7 @@ import { SOURCE_CARD, SourceCardSections, SourceCardText } from "./source-card.t
 // 카드가 열린 채 같은 칸의 입력칸을 눌러 타이핑해도 카드가 닫히지 않는다.
 
 export interface FieldSourceLabels {
-	/** `unseen` 카드 제목. 기본 `원문`. */
+	/** `unseen` 카드 제목. 기본 `원문`. 칸 이름(`name`)이 있으면 쓰지 않고 이름만 제목으로 선다. */
 	source: string;
 	/** 카드의 확인 단추. 기본 `확인`. */
 	confirm: string;
@@ -192,7 +192,7 @@ export function FieldSource({
 				aria-label={name ? `${name} ${text}` : text}
 				onClick={() => setOpen(!open)}
 				className={cn(
-					"state-layer inline-flex h-6 flex-none cursor-pointer items-center whitespace-nowrap rounded-control bg-transparent px-1.5 font-sans text-type-caption outline-none",
+					"state-layer relative inline-flex h-5 flex-none cursor-pointer items-center justify-center whitespace-nowrap rounded-mark bg-transparent px-1.5 font-sans text-type-caption outline-none after:absolute after:inset-x-0 after:-inset-y-0.5",
 					focusRing,
 					outdated ? "font-semibold text-status-changed" : "font-medium text-ink-soft hover:text-ink",
 					open && "bg-fill",
@@ -229,7 +229,7 @@ export function FieldSource({
 					>
 						<SourceCardSections
 							name={name}
-							status={outdated ? changedTitle : source}
+							status={outdated ? changedTitle : name ? undefined : source}
 							tone={outdated ? "changed" : "neutral"}
 							closeLabel={close}
 							onClose={() => setOpen(false)}

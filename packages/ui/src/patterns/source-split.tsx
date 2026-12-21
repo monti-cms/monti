@@ -5,7 +5,7 @@ import { focusRing } from "../lib/utils.ts";
 
 // 편집 판 안을 원문 칸과 번역 칸으로 나누는 틀. 머리 줄은 없다: 두 칸이 판의 맨 위에서 바로 시작한다.
 // 원문 칸을 여닫는 단추 · 행 맞춤은 부르는 쪽 상단바에, 언어 메뉴 · 바로 가기는 하단 상태 줄에 둔다.
-// 원문 칸은 읽기 전용이라 `source-pane` 바탕(`frame` 면 규칙)으로 흰 번역 칸과 사이드바 사이의 톤에 선다.
+// 두 칸은 같은 `block` 바탕을 쓰고, 사이의 1px `line` 경계선으로만 나뉜다.
 // `floatingBar`(잇는 중 안내 같은 ModeBar)는 두 칸을 밀지 않고 판 아래 가운데에 뜬다.
 // 번역 칸(children)은 여닫거나 행 맞춤을 전환해도 같은 자리에 남아 편집기가 새로 만들어지지 않는다(커서와 되돌리기 기록 유지).
 
@@ -94,11 +94,10 @@ export function SourceSplit({
 						<aside
 							aria-label={sourceName}
 							data-slot="source-split-source"
-							data-monti-surface="frame"
 							className={
 								shared
-									? "flex w-(--monti-split) min-w-0 flex-none flex-col self-stretch bg-source-pane"
-									: "flex h-full w-(--monti-split) min-w-0 flex-none flex-col bg-source-pane"
+									? "flex w-(--monti-split) min-w-0 flex-none flex-col self-stretch"
+									: "flex h-full w-(--monti-split) min-w-0 flex-none flex-col"
 							}
 						>
 							{/* 스크롤 막대는 경계선에서 5px 떨어져 선다. 경계 손잡이(선에서 4px까지)와 겹치지 않는다. */}
@@ -152,12 +151,12 @@ function useWidth(box: HTMLElement | null) {
 	return width;
 }
 
-/** 누르는 폭 8px(선 양옆 4px)의 손잡이와 그 가운데의 선(`before`). 선은 쉴 때 1px `line-soft`, 가리키거나 끌거나 초점이 닿으면 2px `primary`다. */
+/** 누르는 폭 8px(선 양옆 4px)의 손잡이와 그 가운데의 선(`before`). 선은 쉴 때 1px `line`, 가리키거나 끌거나 초점이 닿으면 2px `primary`다. */
 const DIVIDER =
-	"absolute inset-y-0 left-(--monti-split) z-10 m-0 h-auto w-2 -translate-x-1/2 cursor-col-resize touch-none select-none rounded-mark border-0 bg-transparent outline-none before:pointer-events-none before:absolute before:inset-y-0 before:left-1/2 before:w-px before:-translate-x-1/2 before:bg-line-soft before:transition-[width,background-color] before:duration-150 before:ease-out hover:before:w-0.5 hover:before:bg-primary focus-visible:before:w-0.5 focus-visible:before:bg-primary data-dragging:before:w-0.5 data-dragging:before:bg-primary motion-reduce:before:transition-none";
+	"absolute inset-y-0 left-(--monti-split) z-10 m-0 h-auto w-2 -translate-x-1/2 cursor-col-resize touch-none select-none rounded-mark border-0 bg-transparent outline-none before:pointer-events-none before:absolute before:inset-y-0 before:left-1/2 before:w-px before:-translate-x-1/2 before:bg-line before:transition-[width,background-color] before:duration-150 before:ease-out hover:before:w-0.5 hover:before:bg-primary focus-visible:before:w-0.5 focus-visible:before:bg-primary data-dragging:before:w-0.5 data-dragging:before:bg-primary motion-reduce:before:transition-none";
 
 /**
- * 두 칸 사이의 손잡이. 쉴 때는 1px `line-soft` 선이고, 가리키거나 끌거나 초점이 닿으면 2px `primary` 선이 된다.
+ * 두 칸 사이의 손잡이. 쉴 때는 1px `line` 선이고, 가리키거나 끌거나 초점이 닿으면 2px `primary` 선이 된다.
  * 누르는 폭은 8px(선 양옆 4px)이라, 선에서 5px 떨어진 원문 칸의 스크롤 막대와 겹치지 않는다. 판의 높이를 다 덮는다.
  */
 function SplitDivider({

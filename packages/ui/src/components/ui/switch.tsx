@@ -73,8 +73,8 @@ export function Switch({ label, layout = "inline", proposal, source, id, ...prop
 					</ProposalMark>
 				) : null}
 				{source ? (
-					// 단추(24px)가 서도 줄의 높이는 스위치(20px) 그대로다.
-					<div data-slot="switch-source-slot" className="-my-0.5 flex flex-none items-center">
+					// 단추(20px)는 스위치(20px)와 같은 높이라 줄의 높이가 그대로다.
+					<div data-slot="switch-source-slot" className="flex flex-none items-center">
 						{source}
 					</div>
 				) : null}

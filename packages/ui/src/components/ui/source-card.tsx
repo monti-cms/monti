@@ -22,8 +22,8 @@ export function SourceCardText({ children }: { children: ReactNode }) {
 interface SourceCardSectionsProps {
 	/** 칸 이름. 상태 앞에 본 글자로 선다. */
 	name?: ReactNode;
-	/** 상태 글(`원문` · `원문이 바뀌었어요` · `연결했던 원문이 삭제되었어요`). */
-	status: ReactNode;
+	/** 상태 글(`원문` · `원문이 바뀌었어요` · `연결했던 원문이 삭제되었어요`). 없으면 이름만 제목으로 선다. */
+	status?: ReactNode;
 	/** 상태 글의 색. `neutral`(기본)은 흐린 글자, `changed`는 `status-changed`, `danger`는 `danger`다. */
 	tone?: "neutral" | "changed" | "danger";
 	closeLabel: string;
@@ -51,23 +51,26 @@ export function SourceCardSections({
 	children,
 	footer,
 }: SourceCardSectionsProps) {
+	const hasStatus = status != null && status !== "";
 	return (
 		<>
 			{/* 제목은 판의 16px 줄에 선다. `×`는 안쪽 여백만큼 바깥으로 당겨 그림이 바닥의 `확인`과 같은 오른쪽 끝에 맞는다. */}
 			<div className="flex min-h-6 flex-none items-center justify-between gap-2 px-4">
 				<PopoverPrimitive.Title className="m-0 flex min-w-0 flex-1 items-baseline gap-1.5">
 					{name ? <span className="min-w-0 truncate font-semibold text-ink text-type-control">{name}</span> : null}
-					{name ? " " : null}
-					<span
-						className={cn(
-							"flex-none font-semibold",
-							// 이름이 없으면(SourceBlock) 상태 글이 홀로 제목이라 이름과 같은 크기로 선다.
-							name ? "text-type-caption" : "text-type-control",
-							TONE[tone],
-						)}
-					>
-						{status}
-					</span>
+					{name && hasStatus ? " " : null}
+					{hasStatus ? (
+						<span
+							className={cn(
+								"flex-none font-semibold",
+								// 이름이 없으면(SourceBlock) 상태 글이 홀로 제목이라 이름과 같은 크기로 선다.
+								name ? "text-type-caption" : "text-type-control",
+								TONE[tone],
+							)}
+						>
+							{status}
+						</span>
+					) : null}
 				</PopoverPrimitive.Title>
 				<span className="-me-1 flex flex-none">
 					<Button

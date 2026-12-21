@@ -75,7 +75,7 @@ export const RowWithSourceAndProposal: Story = {
 		await userEvent.click(trigger);
 		await expect(control).toBeChecked();
 		// 카드가 열린 채 같은 줄의 스위치를 눌러도 카드는 닫히지 않는다.
-		const card = await screen.findByRole("dialog", { name: "상단 고정 원문" });
+		const card = await screen.findByRole("dialog", { name: "상단 고정" });
 		await waitFor(() => expect(card).toBeVisible());
 		await userEvent.click(control);
 		await expect(control).not.toBeChecked();

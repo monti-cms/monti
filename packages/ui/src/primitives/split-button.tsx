@@ -14,7 +14,7 @@ export interface SplitButtonProps {
 	/** 오른쪽 쐐기 버튼의 이름(예: "더 많은 만들기 방법"). */
 	menuLabel: string;
 	/** 버튼 높이 단계. 기본은 md(32px)다. */
-	size?: Exclude<ControlSize, "xs">;
+	size?: Exclude<ControlSize, "2xs" | "xs">;
 	disabled?: boolean;
 }
 
