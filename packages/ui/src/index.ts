@@ -8,6 +8,8 @@ export {
 	BlockBox,
 	type BlockBoxProps,
 	type BlockCorner,
+	BlockImage,
+	type BlockImageProps,
 	type BlockWidth,
 	ResizeCorner,
 	type ResizeCornerProps,
@@ -62,6 +64,7 @@ export {
 	type CommandListItemProps,
 	type CommandListProps,
 } from "./patterns/command-list.tsx";
+export { CompareRow, type CompareRowProps } from "./patterns/compare-row.tsx";
 export {
 	ToggleButton,
 	type ToggleButtonProps,
@@ -69,12 +72,20 @@ export {
 export { ConfirmDialog, type ConfirmDialogProps, Dialog, type DialogProps } from "./patterns/dialog.tsx";
 export { DocumentCanvas, type DocumentCanvasProps } from "./patterns/document-canvas.tsx";
 export {
+	DragPreview,
+	type DragPreviewProps,
+	FileDropOverlay,
+	type FileDropOverlayProps,
+} from "./patterns/drag-feedback.tsx";
+export {
 	FileBlockCard,
 	type FileBlockCardProps,
+	FloatingCard,
 	LinkCard,
 	type LinkCardLabels,
 	type LinkCardProps,
 } from "./patterns/editor-blocks.tsx";
+export { EditorShell, type EditorShellProps } from "./patterns/editor-shell.tsx";
 export { EditorTopbar, type EditorTopbarProps } from "./patterns/editor-topbar.tsx";
 export { EmptyState, type EmptyStateProps } from "./patterns/empty-state.tsx";
 export {
@@ -146,6 +157,14 @@ export {
 	sourceStateLabel,
 	type TranslationState,
 } from "./patterns/source-margin.tsx";
+export {
+	LinkTargetBadge,
+	SourceFace,
+	type SourceFaceProps,
+	SourceGutterSlot,
+	type SourceGutterSlotProps,
+	SourceTitleHighlight,
+} from "./patterns/source-marks.tsx";
 export { SourceSplit, type SourceSplitLabels, type SourceSplitProps } from "./patterns/source-split.tsx";
 export { Pager, type PagerProps, StatusBar, type StatusBarProps } from "./patterns/status-bar.tsx";
 export {
@@ -162,6 +181,7 @@ export {
 	TableGrip,
 	type TableGripProps,
 } from "./patterns/table-grips.tsx";
+export { PickTile, type PickTileProps, TileCard, type TileCardProps, TileGrid } from "./patterns/tile-grid.tsx";
 export { Toast, type ToastProps } from "./patterns/toast.tsx";
 export {
 	ToolApprovalCard,

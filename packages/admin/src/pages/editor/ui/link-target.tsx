@@ -1,6 +1,5 @@
-import { Anchored, Icon, type Spot } from "@monti-cms/ui";
+import { Anchored, LinkTargetBadge, type Spot } from "@monti-cms/ui";
 import type { Editor } from "@tiptap/react";
-import { Link2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { firstLineHeight } from "./use-unit-boxes.ts";
 
@@ -89,13 +88,7 @@ export function LinkTargetMark({ editor, target }: { editor: Editor; target: HTM
 	const root = editor.view.dom;
 	return (
 		<Anchored anchor={{ spot: () => markSpot(root, target), context: root }} place="block-left">
-			<span
-				data-slot="link-target-mark"
-				aria-hidden
-				className="pointer-events-none me-2 flex size-6 items-center justify-center rounded-mark bg-primary text-on-primary"
-			>
-				<Icon icon={Link2} size="sm" />
-			</span>
+			<LinkTargetBadge />
 		</Anchored>
 	);
 }

@@ -1,4 +1,4 @@
-import { Button, Dialog, Field, Icon, Input, Menu, MenuItem, MenuSeparator, PopoverItem } from "@monti-cms/ui";
+import { Branch, Button, Dialog, Field, Icon, Input, Menu, MenuItem, MenuSeparator, PopoverItem } from "@monti-cms/ui";
 import { Check, ChevronDown, Folder as FolderIcon, FolderRoot } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useId, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
@@ -125,10 +125,8 @@ function FolderNameForm({
 /** 트리 드롭다운 · 이동 창의 폴더 한 줄 안쪽(깊이 들여쓰기 · 아이콘 · 이름 · 깊은 폴더의 상위 이름). */
 function FolderTreeLabel({ row: { folder, depth, parentName }, fill }: { row: FolderTreeRowData; fill: boolean }) {
 	const offset = FOLDER_TREE_OFFSET[Math.min(depth, FOLDER_TREE_OFFSET.length - 1)] ?? "";
-	return (
-		<span
-			className={`flex min-w-0 flex-1 items-center gap-2 ${depth > 0 ? `${offset} border-line-soft border-s ps-2.5` : ""}`}
-		>
+	const label = (
+		<>
 			<span className="shrink-0 text-ink-soft">
 				<Icon icon={FolderIcon} size="sm" />
 			</span>
@@ -140,6 +138,12 @@ function FolderTreeLabel({ row: { folder, depth, parentName }, fill }: { row: Fo
 					{parentName}
 				</span>
 			) : null}
+		</>
+	);
+	if (depth === 0) return <span className="flex min-w-0 flex-1 items-center gap-2">{label}</span>;
+	return (
+		<span className={`flex min-w-0 flex-1 ${offset}`}>
+			<Branch variant="tree">{label}</Branch>
 		</span>
 	);
 }

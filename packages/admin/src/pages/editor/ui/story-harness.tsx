@@ -1,5 +1,6 @@
 // 편집 화면 스토리가 함께 쓰는 틀과 조작. 화면 코드는 이 파일을 가져오지 않는다.
 
+import { WorkspaceShell } from "@monti-cms/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { fn, screen, userEvent, waitFor, within } from "storybook/test";
@@ -203,9 +204,11 @@ export function SideEditorHarness({
 		<I18nProvider language="ko">
 			<QueryClientProvider client={queryClient}>
 				<AdminClientProvider client={client} transport={memoryTransport}>
-					<div className="flex h-screen justify-end bg-frame p-2">
-						<EntrySideEditor {...props} onClose={props.onClose ?? fn()} onOpenEntry={props.onOpenEntry ?? fn()} />
-					</div>
+					<WorkspaceShell>
+						<div className="flex h-full justify-end p-2">
+							<EntrySideEditor {...props} onClose={props.onClose ?? fn()} onOpenEntry={props.onOpenEntry ?? fn()} />
+						</div>
+					</WorkspaceShell>
 				</AdminClientProvider>
 			</QueryClientProvider>
 		</I18nProvider>

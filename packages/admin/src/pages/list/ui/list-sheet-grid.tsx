@@ -1,4 +1,4 @@
-import { ContextMenu, Icon, LocaleBadge, PageCanvas } from "@monti-cms/ui";
+import { ContextMenu, Icon, LocaleBadge, PageCanvas, StatusGlyph, TileCard, TileGrid } from "@monti-cms/ui";
 import { FileText } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Entry } from "../../../data/types.ts";
@@ -6,7 +6,6 @@ import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus
 import type { FolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { withOccurrenceKeys } from "../../../shared/lib/occurrence-keys.ts";
-import { TileCard, TileGrid } from "../../../shared/ui/tile-grid.tsx";
 import type { ColumnDef } from "../model/columns.ts";
 import { extractCoverMediaId, extractPreviewLines } from "../model/rows.ts";
 import { useEntryItemDrag } from "./list-dnd.tsx";
@@ -35,19 +34,6 @@ export interface ListSheetGridProps {
 	transitioning?: boolean;
 	/** 필터 결과가 없거나 하위 폴더가 비었을 때 폴더 선반 아래에 표시할 빈 상태 안내. */
 	emptyState?: ReactNode;
-}
-
-function SheetStatusDot({ status }: { status: "draft" | "changed" | "published" | "untranslated" }) {
-	if (status === "published") {
-		return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-status-published" />;
-	}
-	if (status === "changed") {
-		return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-status-dot-changed" />;
-	}
-	if (status === "draft") {
-		return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full border border-ink-soft" />;
-	}
-	return <span aria-hidden="true" className="h-0.5 w-1.5 shrink-0 rounded-full bg-ink-soft" />;
 }
 
 function EntrySheetTile({
@@ -93,7 +79,7 @@ function EntrySheetTile({
 				) : previewLines.length > 0 ? (
 					<div className="fade-bottom-8 flex h-full w-full flex-col gap-1.5 overflow-hidden p-3.5 text-start">
 						{withOccurrenceKeys(previewLines).map(({ key, line }) => (
-							<p key={key} className="m-0 line-clamp-2 break-keep text-ink-soft text-type-caption leading-relaxed">
+							<p key={key} className="m-0 line-clamp-2 break-keep text-ink-soft text-type-caption">
 								{line}
 							</p>
 						))}
@@ -111,7 +97,7 @@ function EntrySheetTile({
 			onOpen={() => actions.onOpenEntry(entry)}
 			meta={
 				<span className="flex items-center gap-1.5 text-ink-soft text-type-caption">
-					<SheetStatusDot status={status} />
+					<StatusGlyph status={status} />
 					<span className="truncate">{m.list.statusLabels[status]}</span>
 				</span>
 			}

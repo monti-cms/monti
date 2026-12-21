@@ -2,6 +2,7 @@ import {
 	Button,
 	ConfirmDialog,
 	DocumentCanvas,
+	EditorShell,
 	EditorTopbar,
 	EmptyState,
 	MontiMotion,
@@ -76,36 +77,33 @@ export function EditorFallbackState({
 }) {
 	const m = useMessages();
 	return (
-		<div className={`flex h-full min-h-0 flex-1 flex-col bg-frame px-2 pt-2 ${aiLauncher ? "pb-0" : "pb-2"}`}>
-			<div data-monti-surface="block" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-block bg-block">
-				<EditorTopbar onBack={onBack} backLabel={m.editor.back} />
-				{kind === "loading" ? (
-					<output className="flex flex-1 items-center justify-center text-ink-soft text-type-body">
-						{m.list.loading}
-					</output>
-				) : (
-					<div className="flex flex-1 items-center justify-center p-8">
-						<EmptyState
-							illustration={<MontiMotion state={kind === "notFound" ? "dizzy" : "problem"} size="xl" />}
-							title={kind === "notFound" ? m.editor.notFoundTitle : m.editor.loadErrorTitle}
-							description={kind === "notFound" ? m.editor.notFoundDescription : undefined}
-							action={
-								kind === "notFound" ? (
-									<Button variant="primary" size="md" onClick={onBack}>
-										{m.editor.back}
-									</Button>
-								) : (
-									<Button variant="primary" size="md" onClick={onRetry}>
-										{m.list.retry}
-									</Button>
-								)
-							}
-						/>
-					</div>
-				)}
-			</div>
-			{aiLauncher ? <StatusBar assistant={aiLauncher} /> : null}
-		</div>
+		<EditorShell statusBar={aiLauncher ? <StatusBar assistant={aiLauncher} /> : undefined}>
+			<EditorTopbar onBack={onBack} backLabel={m.editor.back} />
+			{kind === "loading" ? (
+				<output className="flex flex-1 items-center justify-center text-ink-soft text-type-body">
+					{m.list.loading}
+				</output>
+			) : (
+				<div className="flex flex-1 items-center justify-center p-8">
+					<EmptyState
+						illustration={<MontiMotion state={kind === "notFound" ? "dizzy" : "problem"} size="xl" />}
+						title={kind === "notFound" ? m.editor.notFoundTitle : m.editor.loadErrorTitle}
+						description={kind === "notFound" ? m.editor.notFoundDescription : undefined}
+						action={
+							kind === "notFound" ? (
+								<Button variant="primary" size="md" onClick={onBack}>
+									{m.editor.back}
+								</Button>
+							) : (
+								<Button variant="primary" size="md" onClick={onRetry}>
+									{m.list.retry}
+								</Button>
+							)
+						}
+					/>
+				</div>
+			)}
+		</EditorShell>
 	);
 }
 

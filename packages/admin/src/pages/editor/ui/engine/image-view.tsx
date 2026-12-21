@@ -2,10 +2,12 @@ import {
 	BlockBarPlace,
 	BlockBox,
 	type BlockCorner,
+	BlockImage,
 	type BlockWidth,
 	FileBlockCard,
 	Icon,
 	ResizeCorner,
+	Skeleton,
 	Textarea,
 } from "@monti-cms/ui";
 import { NodeViewWrapper, type ReactNodeViewProps } from "@tiptap/react";
@@ -111,15 +113,12 @@ export function ImageView({ editor, node, getPos, selected }: ReactNodeViewProps
 					selected={selected}
 					onPointerDown={block.select}
 				>
-					{drawn ? (
-						<img
-							src={block.url}
-							alt={decorative ? "" : alt}
-							draggable={false}
-							className="block h-auto w-full rounded-block"
-						/>
+					{block.url !== undefined ? (
+						<BlockImage src={block.url} alt={decorative ? "" : alt} />
 					) : block.loading ? (
-						<div className="h-60 rounded-block bg-fill" />
+						<div className="h-60">
+							<Skeleton corner="block" />
+						</div>
 					) : (
 						<FileBlockCard
 							name={caption || alt || m.editor.image.label}

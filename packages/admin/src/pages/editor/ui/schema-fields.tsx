@@ -1,4 +1,4 @@
-import { Field, Input, Select, Switch } from "@monti-cms/ui";
+import { Branch, Field, Input, Select, Switch } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { Entry, Field as FieldSchema } from "../../../data/types.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
@@ -208,7 +208,7 @@ function ConditionalField({ options, path, label, error, chosen, source, onChang
 				/>
 			</Field>
 			{chosen && branch ? (
-				<div className="border-line border-s-2 ps-3.5">
+				<Branch>
 					<SchemaFields
 						{...shared}
 						fields={branch.fields}
@@ -218,7 +218,7 @@ function ConditionalField({ options, path, label, error, chosen, source, onChang
 							onChange({ option: chosen.option, fields: { ...(chosen.fields ?? {}), [key]: next } })
 						}
 					/>
-				</div>
+				</Branch>
 			) : null}
 		</div>
 	);

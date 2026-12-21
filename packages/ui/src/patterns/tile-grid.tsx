@@ -1,36 +1,23 @@
-import { Checkbox, ContextMenu, focusRing, Radio } from "@monti-cms/ui";
 import { type HTMLAttributes, type ReactNode, type Ref, useId } from "react";
+import { Checkbox, ContextMenu, ItemLink, Radio } from "../foundation.ts";
+import { cn } from "../lib/utils.ts";
 
-/** 미디어·글 시트 공용 카드 격자 컨테이너(`minmax(184px, 1fr)` · `gap-x-4 gap-y-5`). */
+// 미디어 그리드 · 글 시트 · 미디어 피커가 함께 쓰는 카드 격자와 카드.
+// 카드 고르기는 어디서나 한 모양이다: 왼쪽 위 둥근 `badge` 체크박스(또는 라디오)와 3px 주색 테두리.
+
+/** 카드 격자(`minmax(184px, 1fr)` · 가로 16px · 세로 20px 간격). 위 폴더 선반과 같은 열 리듬이라 오른쪽 끝이 맞는다. */
 export function TileGrid({ children }: { children: ReactNode }) {
 	return (
-		<div className="grid grid-cols-[repeat(auto-fill,minmax(184px,1fr))] content-start gap-x-4 gap-y-5">{children}</div>
+		<div
+			data-slot="tile-grid"
+			className="grid grid-cols-[repeat(auto-fill,minmax(184px,1fr))] content-start gap-x-4 gap-y-5"
+		>
+			{children}
+		</div>
 	);
 }
 
-export interface TileCardProps {
-	slot: string;
-	surface?: "fill" | "block";
-	preview: ReactNode;
-	title: string;
-	titleTone?: "ink" | "soft";
-	titleBadge?: ReactNode;
-	href: string;
-	onOpen: () => void;
-	meta: ReactNode;
-	selected: boolean;
-	active?: boolean;
-	anySelected: boolean;
-	checkboxLabel: string;
-	onToggleSelect: (checked: boolean) => void;
-	moreMenu: ReactNode;
-	contextMenu: ReactNode;
-	tileRef?: Ref<HTMLElement>;
-	tileListeners?: HTMLAttributes<HTMLElement>;
-	dragging?: boolean;
-}
-
-const FRAME_BASE =
+const FRAME =
 	"relative flex h-36 w-full items-center justify-center overflow-hidden rounded-block border transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none";
 
 /** 카드 테두리 상태. 고른 카드가 다른 상태보다 앞서고, 지나가는 상태(메뉴 열림)보다 또렷하게 3px로 선다. */
@@ -41,12 +28,43 @@ const FRAME_STATE = {
 	idle: "border-line group-hover/tile:border-line-strong group-data-[popup-open]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20",
 } as const;
 
-const TITLE_TONE = {
-	ink: "font-semibold text-ink",
-	soft: "font-normal text-ink-soft",
-} as const;
+const stopPointer = (event: { stopPropagation: () => void }) => event.stopPropagation();
 
-/** 미디어 파일·글 시트 공용 그리드 카드: 144px 프레임 · 선택/활성/우클릭 테두리 · 상단 24px 둥근 고르기 표시/더보기 · 하단 2줄 캡션. */
+export interface TileCardProps {
+	/** 카드의 `data-slot`(`media-tile` · `sheet-entry-tile`). */
+	slot: string;
+	/** 미리보기 틀의 바탕. 그림은 `fill`, 글 미리보기는 `block`. */
+	surface?: "fill" | "block";
+	/** 144px 틀 안의 그림 · 글 미리보기 · 종류 아이콘. */
+	preview: ReactNode;
+	title: string;
+	/** `soft`는 제목 없음 · 원문 대체 제목. */
+	titleTone?: "ink" | "soft";
+	/** 제목 옆 표시(원문 언어 배지). */
+	titleBadge?: ReactNode;
+	href: string;
+	/** 수식 키 없는 왼쪽 누름에 연다. 수식 키를 누르면 브라우저가 새 탭 등으로 `href`를 연다. */
+	onOpen: () => void;
+	/** 제목 아래 한 줄(상태 · 크기). */
+	meta: ReactNode;
+	selected: boolean;
+	/** 상세 패널에 열린 카드. */
+	active?: boolean;
+	/** 하나라도 골랐으면 모든 카드의 고르기 표시가 늘 보인다. */
+	anySelected: boolean;
+	checkboxLabel: string;
+	onToggleSelect: (checked: boolean) => void;
+	/** 오른쪽 위 `…` 단추(`Menu`). */
+	moreMenu: ReactNode;
+	/** 우클릭 메뉴 항목. */
+	contextMenu: ReactNode;
+	/** 끌어 옮기기 대상 등록. */
+	tileRef?: Ref<HTMLElement>;
+	tileListeners?: Omit<HTMLAttributes<HTMLElement>, "className" | "style">;
+	dragging?: boolean;
+}
+
+/** 미디어 파일 · 글 시트 공용 그리드 카드: 144px 틀 · 선택/활성/우클릭 테두리 · 상단 24px 고르기 표시/더보기 · 하단 캡션. */
 export function TileCard({
 	slot,
 	surface = "fill",
@@ -68,9 +86,6 @@ export function TileCard({
 	tileListeners,
 	dragging = false,
 }: TileCardProps) {
-	const bgClass = surface === "block" ? "bg-block" : "bg-fill";
-	const frameStateClass = FRAME_STATE[selected ? "selected" : active ? "active" : "idle"];
-
 	return (
 		<ContextMenu
 			trigger={
@@ -83,11 +98,21 @@ export function TileCard({
 					className="group/tile relative flex min-w-0 flex-col gap-2 data-[dragging]:opacity-40"
 					{...tileListeners}
 				>
-					<div className={`${FRAME_BASE} ${bgClass} ${frameStateClass}`}>{preview}</div>
+					<div
+						className={cn(
+							FRAME,
+							surface === "block" ? "bg-block" : "bg-fill",
+							FRAME_STATE[selected ? "selected" : active ? "active" : "idle"],
+						)}
+					>
+						{preview}
+					</div>
 
 					<div className="flex min-w-0 flex-col gap-0.5">
 						<div className="flex min-w-0 items-center gap-1.5">
-							<a
+							<ItemLink
+								fit="cover"
+								tone={titleTone === "soft" ? "soft" : "strong"}
 								href={href}
 								draggable={false}
 								title={title}
@@ -96,10 +121,9 @@ export function TileCard({
 									event.preventDefault();
 									onOpen();
 								}}
-								className={`truncate rounded-mark text-type-menu no-underline outline-none after:absolute after:inset-0 after:z-0 ${focusRing} ${TITLE_TONE[titleTone]}`}
 							>
 								{title}
-							</a>
+							</ItemLink>
 							{titleBadge}
 						</div>
 						{meta}
@@ -107,13 +131,14 @@ export function TileCard({
 
 					{/* 링크 a::after 바깥(z-10)에 두어 체크박스·… 클릭을 가로채지 않는다. */}
 					<div
-						className={`pointer-events-none absolute inset-x-2 top-2 z-10 flex items-center justify-between transition-opacity duration-150 motion-reduce:transition-none ${
+						className={cn(
+							"pointer-events-none absolute inset-x-2 top-2 z-10 flex items-center justify-between transition-opacity duration-150 motion-reduce:transition-none",
 							anySelected || selected
 								? "opacity-100"
-								: "opacity-0 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 group-data-[popup-open]/tile:opacity-100"
-						}`}
+								: "opacity-0 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 group-data-[popup-open]/tile:opacity-100",
+						)}
 					>
-						<span onPointerDown={(event) => event.stopPropagation()} className="pointer-events-auto inline-flex">
+						<span onPointerDown={stopPointer} className="pointer-events-auto inline-flex">
 							<Checkbox
 								variant="badge"
 								checked={selected}
@@ -122,7 +147,7 @@ export function TileCard({
 							/>
 						</span>
 						<span
-							onPointerDown={(event) => event.stopPropagation()}
+							onPointerDown={stopPointer}
 							className="pointer-events-auto inline-flex size-6 items-center justify-center rounded-control bg-block/95 ring-1 ring-line backdrop-blur-xs"
 						>
 							{moreMenu}
@@ -151,7 +176,7 @@ export function PickTile({ slot, preview, title, meta, pick, checked }: PickTile
 	const id = useId();
 	return (
 		<article data-slot={slot} className="group/tile relative flex min-w-0 flex-col gap-2">
-			<div className={`${FRAME_BASE} bg-fill ${FRAME_STATE[checked ? "selected" : "idle"]}`}>{preview}</div>
+			<div className={cn(FRAME, "bg-fill", FRAME_STATE[checked ? "selected" : "idle"])}>{preview}</div>
 			<div className="flex min-w-0 flex-col gap-0.5">
 				<label
 					htmlFor={id}
@@ -163,9 +188,10 @@ export function PickTile({ slot, preview, title, meta, pick, checked }: PickTile
 				{meta}
 			</div>
 			<span
-				className={`absolute start-2 top-2 z-10 inline-flex transition-opacity duration-150 motion-reduce:transition-none ${
-					checked ? "opacity-100" : "opacity-0 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100"
-				}`}
+				className={cn(
+					"absolute start-2 top-2 z-10 inline-flex transition-opacity duration-150 motion-reduce:transition-none",
+					checked ? "opacity-100" : "opacity-0 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100",
+				)}
 			>
 				{pick.many ? (
 					<Checkbox

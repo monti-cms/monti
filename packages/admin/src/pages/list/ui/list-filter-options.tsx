@@ -1,4 +1,4 @@
-import { Button, Checkbox, Icon, PopoverItem, SearchInput, StatusDot } from "@monti-cms/ui";
+import { Button, Checkbox, Divider, Icon, PopoverItem, PopoverRow, SearchInput, StatusDot } from "@monti-cms/ui";
 import { Check } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -14,19 +14,22 @@ const SEARCHABLE_OPTION_COUNT = 8;
 
 function CheckRow({ label, checked, onToggle }: { label: ReactNode; checked: boolean; onToggle: () => void }) {
 	return (
-		<div className="state-layer flex h-8.5 shrink-0 items-center rounded-control">
+		<PopoverRow>
 			<Checkbox fullWidth label={label} checked={checked} onCheckedChange={onToggle} />
-		</div>
+		</PopoverRow>
 	);
 }
 
 function ResetRow({ onReset }: { onReset: () => void }) {
 	const m = useMessages();
 	return (
-		<div className="mt-1 flex shrink-0 justify-end border-line-soft border-t pt-1.5">
-			<Button variant="quiet" size="xs" onClick={onReset}>
-				{m.list.resetColumns}
-			</Button>
+		<div className="mt-1 flex shrink-0 flex-col gap-1.5">
+			<Divider />
+			<div className="flex justify-end">
+				<Button variant="quiet" size="xs" onClick={onReset}>
+					{m.list.resetColumns}
+				</Button>
+			</div>
 		</div>
 	);
 }

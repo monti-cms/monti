@@ -1,4 +1,4 @@
-import { ScrollArea, StatusBar } from "@monti-cms/ui";
+import { EditorShell, ScrollArea, StatusBar } from "@monti-cms/ui";
 import { type Dispatch, type ReactNode, type SetStateAction, useRef, useState } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
@@ -168,92 +168,13 @@ function EditorScreen({
 	}
 
 	return (
-		<div className={`flex h-full min-h-0 flex-1 flex-col bg-frame px-2 pt-2 ${hasBar ? "pb-0" : "pb-2"}`}>
-			<div className="@container relative flex min-h-0 min-w-0 flex-1 gap-2">
-				<section
-					data-monti-surface="block"
-					className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-block bg-block"
-				>
-					<EditorHeaderBar
-						title={currentTitle}
-						publishedAt={data.publishedEntry?.published_at ?? state.entry.published_at}
-						isPersisted={isPersisted}
-						version={version}
-						saveStatus={saveStatus(state)}
-						dirty={isDirty(state)}
-						history={history}
-						settingsOpen={settingsOpen}
-						hasPreview={Boolean(onPreview)}
-						settingsButtonRef={settingsButtonRef}
-						viewControls={viewControls}
-						onBack={ctrl.requestBack}
-						onSave={() => void session.save()}
-						onUndo={() => bodyEditorRef.current?.undo()}
-						onRedo={() => bodyEditorRef.current?.redo()}
-						onVersionChange={setVersion}
-						onPreview={() => void ctrl.preview()}
-						onToggleSettings={() => setSettingsOpen((prev) => !prev)}
-						{...ctrl.publishProps}
-					/>
-					<TranslationFrame translation={translation} aligned={sourceAligned}>
-						<ScrollArea scroll={!rowAligned} corner="none">
-							{isPublishedView ? (
-								<PublishedEntryView
-									titleKey={data.titleKey}
-									publishedEntry={data.publishedEntry}
-									isLoading={data.isPublishedLoading}
-									isError={data.isPublishedError}
-									onRetry={data.retryPublished}
-								/>
-							) : (
-								<EditorCanvas
-									title={currentTitle}
-									autoFocus={id === NEW_ENTRY || startedFromUntranslatedRef.current}
-									doc={state.draft.body}
-									docVersion={state.docVersion}
-									linking={translation.linkingSourceId !== null}
-									onPickBlock={translation.pickLinkTarget}
-									linkable={translation.linkableBlockIds}
-									placeholders={translation.placeholders}
-									removedBlocks={translation.removedBlocks}
-									openRemovedId={translation.jump.openRemoved}
-									onOpenRemovedChange={translation.jump.setOpenRemoved}
-									removedInitialFocus={translation.jump.removedInitialFocus}
-									onKeepRemoved={(sourceId) => {
-										translation.jump.setOpenRemoved(null);
-										translation.confirmBlock(sourceId, null);
-									}}
-									onDeleteRemoved={(sourceId, targetBlockId) => {
-										translation.jump.setOpenRemoved(null);
-										if (!bodyEditorRef.current?.deleteBlock(targetBlockId)) return;
-										translation.confirmBlock(sourceId, null, { saveFirst: true });
-									}}
-									handleRef={bodyEditorRef}
-									onTitleChange={(title) =>
-										session.edit((prev) => ({ ...prev, fields: { ...prev.fields, [data.titleKey]: title } }))
-									}
-									onTitleFocusChange={translation.setTitleFocused}
-									onBodyChange={(body) => session.edit((prev) => ({ ...prev, body }))}
-									onHistoryChange={setHistory}
-									onCursorChange={translation.setCursor}
-									uploadTracker={session.uploadTracker}
-								/>
-							)}
-						</ScrollArea>
-					</TranslationFrame>
-				</section>
-
-				{settingsOpen && !(isPublishedView && data.isPublishedError) ? (
-					<div
-						className={
-							!translation.isTranslation
-								? "flex flex-none max-lg:absolute max-lg:inset-y-0 max-lg:end-0 max-lg:z-30 max-lg:max-w-[calc(100%-1rem)] max-lg:rounded-block max-lg:shadow-float"
-								: translation.jump.paneOpen
-									? "@max-5xl:absolute @max-5xl:inset-y-0 @max-5xl:end-0 @max-5xl:z-30 flex @max-5xl:max-w-[calc(100%-1rem)] flex-none @max-5xl:rounded-block @max-5xl:shadow-float"
-									: // 번역 글은 상단바 토글이 둘 더 서서, 판이 좁으면 글 설정이 상단바를 밀지 않고 위에 뜬다.
-										"@max-4xl:absolute @max-4xl:inset-y-0 @max-4xl:end-0 @max-4xl:z-30 flex @max-4xl:max-w-[calc(100%-1rem)] flex-none @max-4xl:rounded-block @max-4xl:shadow-float"
-						}
-					>
+		<>
+			<EditorShell
+				statusBar={hasBar ? <StatusBar start={barStart} plugins={barPlugins} assistant={aiLauncher} /> : undefined}
+				// 번역 글은 상단바 토글이 둘 더 서서, 판이 좁으면 글 설정이 상단바를 밀지 않고 위에 뜬다.
+				sidePanelOverlay={!translation.isTranslation ? "screen" : translation.jump.paneOpen ? "board-5xl" : "board-4xl"}
+				sidePanel={
+					settingsOpen && !(isPublishedView && data.isPublishedError) ? (
 						<SettingsPanel
 							collection={data.collection}
 							slug={panelSource.slug}
@@ -264,14 +185,79 @@ function EditorScreen({
 							renderSource={(key, label) => fieldSourceNote(translation, key, label)}
 							{...ctrl.formProps}
 						/>
-					</div>
-				) : null}
-			</div>
-
-			{hasBar ? <StatusBar start={barStart} plugins={barPlugins} assistant={aiLauncher} /> : null}
-
+					) : undefined
+				}
+			>
+				<EditorHeaderBar
+					title={currentTitle}
+					publishedAt={data.publishedEntry?.published_at ?? state.entry.published_at}
+					isPersisted={isPersisted}
+					version={version}
+					saveStatus={saveStatus(state)}
+					dirty={isDirty(state)}
+					history={history}
+					settingsOpen={settingsOpen}
+					hasPreview={Boolean(onPreview)}
+					settingsButtonRef={settingsButtonRef}
+					viewControls={viewControls}
+					onBack={ctrl.requestBack}
+					onSave={() => void session.save()}
+					onUndo={() => bodyEditorRef.current?.undo()}
+					onRedo={() => bodyEditorRef.current?.redo()}
+					onVersionChange={setVersion}
+					onPreview={() => void ctrl.preview()}
+					onToggleSettings={() => setSettingsOpen((prev) => !prev)}
+					{...ctrl.publishProps}
+				/>
+				<TranslationFrame translation={translation} aligned={sourceAligned}>
+					<ScrollArea scroll={!rowAligned} corner="none">
+						{isPublishedView ? (
+							<PublishedEntryView
+								titleKey={data.titleKey}
+								publishedEntry={data.publishedEntry}
+								isLoading={data.isPublishedLoading}
+								isError={data.isPublishedError}
+								onRetry={data.retryPublished}
+							/>
+						) : (
+							<EditorCanvas
+								title={currentTitle}
+								autoFocus={id === NEW_ENTRY || startedFromUntranslatedRef.current}
+								doc={state.draft.body}
+								docVersion={state.docVersion}
+								linking={translation.linkingSourceId !== null}
+								onPickBlock={translation.pickLinkTarget}
+								linkable={translation.linkableBlockIds}
+								placeholders={translation.placeholders}
+								removedBlocks={translation.removedBlocks}
+								openRemovedId={translation.jump.openRemoved}
+								onOpenRemovedChange={translation.jump.setOpenRemoved}
+								removedInitialFocus={translation.jump.removedInitialFocus}
+								onKeepRemoved={(sourceId) => {
+									translation.jump.setOpenRemoved(null);
+									translation.confirmBlock(sourceId, null);
+								}}
+								onDeleteRemoved={(sourceId, targetBlockId) => {
+									translation.jump.setOpenRemoved(null);
+									if (!bodyEditorRef.current?.deleteBlock(targetBlockId)) return;
+									translation.confirmBlock(sourceId, null, { saveFirst: true });
+								}}
+								handleRef={bodyEditorRef}
+								onTitleChange={(title) =>
+									session.edit((prev) => ({ ...prev, fields: { ...prev.fields, [data.titleKey]: title } }))
+								}
+								onTitleFocusChange={translation.setTitleFocused}
+								onBodyChange={(body) => session.edit((prev) => ({ ...prev, body }))}
+								onHistoryChange={setHistory}
+								onCursorChange={translation.setCursor}
+								uploadTracker={session.uploadTracker}
+							/>
+						)}
+					</ScrollArea>
+				</TranslationFrame>
+			</EditorShell>
 			<EditorDialogs {...ctrl.dialogProps} />
 			<TranslationDialogs translation={translation} />
-		</div>
+		</>
 	);
 }

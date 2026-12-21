@@ -1,4 +1,4 @@
-import { Anchored, LinkCard } from "@monti-cms/ui";
+import { Anchored, FloatingCard, LinkCard } from "@monti-cms/ui";
 import { type Editor, useEditorState } from "@tiptap/react";
 import { useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -38,9 +38,9 @@ export function BodyLinkCard({ editor, pos, readOnly, onClose }: BodyLinkCardPro
 			within={editor.view.dom.parentElement}
 		>
 			{editing ? (
-				<div data-monti-surface="popover" className="rounded-around-2 bg-popover p-2 shadow-float">
+				<FloatingCard>
 					<LinkForm initial={link.href} onApply={change} />
-				</div>
+				</FloatingCard>
 			) : (
 				<LinkCard
 					href={link.href}

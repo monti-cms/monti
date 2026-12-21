@@ -1,4 +1,4 @@
-import { Button, EditorTopbar, EmptyState, FloatingPanel, StatusBar } from "@monti-cms/ui";
+import { Button, EditorShell, EditorTopbar, EmptyState, FloatingPanel, InsetBox, StatusBar } from "@monti-cms/ui";
 import { type ReactNode, useState } from "react";
 import type { Collection, Entry } from "../../../data/types.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
@@ -61,20 +61,17 @@ export function UntranslatedEntry({ aiLauncher, ...props }: UntranslatedProps & 
 	const [open, setOpen] = useState(true);
 	const { source, onBack } = props;
 	return (
-		<div className="flex h-full min-h-0 flex-1 flex-col bg-frame px-2 pt-2 pb-0">
-			<div data-monti-surface="block" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-block bg-block">
-				<EditorTopbar
-					onBack={onBack}
-					backLabel={m.editor.back}
-					title={<TopbarTitle title={title} />}
-					actions={<SourceToggle sourceLocale={source.source_locale} open={open} onOpenChange={setOpen} />}
-				/>
-				<SourceFrame source={<PlainSource title={title} body={source.body} />} open={open}>
-					<div className="flex flex-1 items-center justify-center p-8">{notice}</div>
-				</SourceFrame>
-			</div>
-			<StatusBar start={menu} assistant={aiLauncher} />
-		</div>
+		<EditorShell statusBar={<StatusBar start={menu} assistant={aiLauncher} />}>
+			<EditorTopbar
+				onBack={onBack}
+				backLabel={m.editor.back}
+				title={<TopbarTitle title={title} />}
+				actions={<SourceToggle sourceLocale={source.source_locale} open={open} onOpenChange={setOpen} />}
+			/>
+			<SourceFrame source={<PlainSource title={title} body={source.body} />} open={open}>
+				<div className="flex flex-1 items-center justify-center p-8">{notice}</div>
+			</SourceFrame>
+		</EditorShell>
 	);
 }
 
@@ -117,7 +114,7 @@ export function UntranslatedSidePanel({
 			onClose={props.onBack}
 		>
 			<div className="flex flex-col gap-4">
-				<div className="flex flex-col gap-2.5 rounded-around-2 border border-line-soft bg-fill p-3.5">
+				<InsetBox>
 					<div className="flex items-center justify-between gap-2">
 						<span className="font-semibold text-ink-soft text-type-caption">{t.sourcePreview(sourceLocaleName)}</span>
 						<span className="text-ink-soft text-type-caption">{t.readOnlyLabel}</span>
@@ -136,7 +133,7 @@ export function UntranslatedSidePanel({
 							</div>
 						) : null}
 					</dl>
-				</div>
+				</InsetBox>
 
 				{notice}
 			</div>

@@ -1,10 +1,19 @@
-import { Banner, Button, Dialog, EmptyState, HeaderCrumbButton, Icon, RadioGroup } from "@monti-cms/ui";
+import {
+	Banner,
+	Button,
+	Dialog,
+	EmptyState,
+	HeaderCrumbButton,
+	Icon,
+	PickTile,
+	RadioGroup,
+	TileGrid,
+} from "@monti-cms/ui";
 import { ChevronRight, Upload } from "lucide-react";
 import { Fragment, useRef } from "react";
 import type { Folder, MediaItem } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { HeaderSearchForm } from "../../../shared/ui/header-search-form.tsx";
-import { PickTile, TileGrid } from "../../../shared/ui/tile-grid.tsx";
 import { FOLDER_LIMIT } from "../../folder/model/shelf.ts";
 import { FolderShelf } from "../../folder/ui/folder-shelf.tsx";
 import { useFolderListing } from "../../folder/ui/use-folder-collapse.ts";

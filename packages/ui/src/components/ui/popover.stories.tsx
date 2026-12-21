@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor } from "storybook/test";
 import { Button } from "./button.tsx";
+import { Checkbox } from "./checkbox.tsx";
 import { Input } from "./input.tsx";
-import { Popover } from "./popover.tsx";
+import { Popover, PopoverRow } from "./popover.tsx";
 
 const meta = {
 	title: "Components/Overlays/Popover",
@@ -43,5 +44,30 @@ export const Top: Story = {
 		await waitFor(() =>
 			expect(dialog.getBoundingClientRect().bottom).toBeLessThanOrEqual(trigger.getBoundingClientRect().top),
 		);
+	},
+};
+
+/** 고르기 줄: 전체 폭 체크박스와 끝 단추. 줄 높이 34px. */
+export const Rows: Story = {
+	name: "고르기 줄",
+	args: {
+		title: "보일 열",
+		trigger: <Button>열 고르기</Button>,
+		children: (
+			<div className="flex flex-col gap-0.5">
+				<PopoverRow>
+					<Checkbox fullWidth label="제목" defaultChecked />
+				</PopoverRow>
+				<PopoverRow>
+					<Checkbox fullWidth label="상태" />
+				</PopoverRow>
+			</div>
+		),
+	},
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "열 고르기" }));
+		await waitFor(() => expect(screen.getByRole("checkbox", { name: "상태" })).toBeVisible());
+		const row = screen.getByRole("checkbox", { name: "상태" }).closest<HTMLElement>('[data-slot="popover-row"]');
+		await expect(row?.offsetHeight).toBe(34);
 	},
 };

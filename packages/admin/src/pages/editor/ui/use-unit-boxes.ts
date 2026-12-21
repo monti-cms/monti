@@ -3,7 +3,7 @@ import { useLayoutEffect, useState } from "react";
 // 원문 칸 본문 렌더러(`BodyEditor readOnly`) 안의 원문 블록마다, 왼쪽 여백의 상태 · 단추가 설 자리(블록 첫 줄)를 잰다.
 
 /** 글 블록 뒤에 까는 강조 면의 자리(본문 칸 기준). 모서리는 늘 `control`이다. */
-export interface UnitFace {
+interface UnitFace {
 	top: number;
 	left: number;
 	width: number;

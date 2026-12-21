@@ -1,4 +1,4 @@
-import { ContextMenu, PageCanvas } from "@monti-cms/ui";
+import { ContextMenu, PageCanvas, TileCard, TileGrid } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { MediaItem } from "../../../data/types.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
@@ -7,7 +7,6 @@ import type { FolderListing } from "../../../entities/folder/ui/use-folder-colla
 import { mediaFolderHref, mediaMetaText } from "../../../entities/media/model/media-file.ts";
 import { MediaThumb } from "../../../entities/media/ui/media-thumb.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { TileCard, TileGrid } from "../../../shared/ui/tile-grid.tsx";
 import {
 	MediaCanvasMenuItems,
 	type MediaFileMenuActions,

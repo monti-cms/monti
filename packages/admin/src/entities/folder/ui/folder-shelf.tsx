@@ -1,4 +1,4 @@
-import { ContextMenu, focusRing, Icon } from "@monti-cms/ui";
+import { CompactTile, ContextMenu, Icon, ItemLink } from "@monti-cms/ui";
 import { Folder as FolderIcon, FolderUp } from "lucide-react";
 import type { HTMLAttributes, ReactNode, Ref } from "react";
 import type { Folder } from "../../../data/types.ts";
@@ -6,8 +6,6 @@ import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { FolderCollapseButton } from "./folder-collapse-toggle.tsx";
 import { type FolderMenuActions, FolderMenuItems, FolderMoreMenu } from "./folder-menus.tsx";
 import type { FolderCollapseToggleState, FolderListing } from "./use-folder-collapse.ts";
-
-const LINK = `rounded-mark font-medium text-type-menu no-underline outline-none after:absolute after:inset-0 ${focusRing}`;
 
 /** 끌어 옮기는 화면(글 목록)이 타일에 다는 것: 끌기 · 놓기 대상 등록과 그 상태. */
 interface TileDrag {
@@ -26,25 +24,26 @@ export function ParentFolderTile({
 }: { href: string; onOpen: () => void } & Pick<TileDrag, "tileRef" | "dropTarget">) {
 	const m = useMessages();
 	return (
-		<article
+		<CompactTile
 			ref={tileRef}
 			data-slot="folder-parent-tile"
-			data-drop-target={dropTarget || undefined}
-			className="state-layer relative flex h-11 w-full min-w-0 items-center gap-2.5 rounded-control border border-line border-dashed bg-transparent px-3.5 text-ink-soft hover:border-line-strong hover:text-ink data-[drop-target]:border-focus data-[drop-target]:border-solid data-[drop-target]:bg-selected"
+			variant="dashed"
+			dropTarget={dropTarget}
+			icon={<Icon icon={FolderUp} size="sm" />}
 		>
-			<Icon icon={FolderUp} size="sm" />
-			<a
+			<ItemLink
+				fit="cover"
+				tone="nav"
 				href={href}
 				draggable={false}
 				onClick={(event) => {
 					event.preventDefault();
 					onOpen();
 				}}
-				className={`text-current ${LINK}`}
 			>
 				{m.list.parentFolder}
-			</a>
-		</article>
+			</ItemLink>
+		</CompactTile>
 	);
 }
 
@@ -60,41 +59,29 @@ export function FolderTile({
 	dragging,
 }: { folder: Folder; href: string; onOpen: () => void; menuActions?: FolderMenuActions } & TileDrag) {
 	const tile = (
-		<article
+		<CompactTile
 			ref={tileRef}
 			data-slot="folder-tile"
-			data-drop-target={dropTarget || undefined}
-			data-dragging={dragging || undefined}
-			className="group/tile state-layer relative flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-control border border-line bg-fill ps-3.5 pe-2 transition-[--state-layer,border-color,background-color,box-shadow,opacity] duration-150 data-[drop-target]:border-focus data-[popup-open]:border-primary data-[drop-target]:bg-selected data-[popup-open]:bg-selected data-[dragging]:opacity-40 data-[popup-open]:ring-2 data-[popup-open]:ring-primary/20"
+			dropTarget={dropTarget}
+			dragging={dragging}
+			icon={<Icon icon={FolderIcon} size="sm" />}
+			trailing={menuActions ? <FolderMoreMenu folder={folder} actions={menuActions} /> : undefined}
 			{...listeners}
 		>
-			<span className="flex min-w-0 items-center gap-2.5">
-				<span className="shrink-0 text-ink-soft">
-					<Icon icon={FolderIcon} size="sm" />
-				</span>
-				<a
-					href={href}
-					draggable={false}
-					onClick={(event) => {
-						event.preventDefault();
-						onOpen();
-					}}
-					title={folder.name}
-					className={`truncate text-ink after:z-0 ${LINK}`}
-				>
-					{folder.name}
-				</a>
-			</span>
-			{menuActions ? (
-				// `…`를 누르는 것이 끌기로 시작하지 않게 누름을 여기서 멈춘다.
-				<span
-					onPointerDown={(event) => event.stopPropagation()}
-					className="relative z-10 opacity-0 transition-opacity duration-150 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 group-data-[popup-open]/tile:opacity-100"
-				>
-					<FolderMoreMenu folder={folder} actions={menuActions} />
-				</span>
-			) : null}
-		</article>
+			<ItemLink
+				fit="cover"
+				tone="medium"
+				href={href}
+				draggable={false}
+				onClick={(event) => {
+					event.preventDefault();
+					onOpen();
+				}}
+				title={folder.name}
+			>
+				{folder.name}
+			</ItemLink>
+		</CompactTile>
 	);
 	if (!menuActions) return tile;
 	return (

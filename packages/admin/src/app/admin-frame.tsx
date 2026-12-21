@@ -6,6 +6,7 @@ import {
 	Sidebar,
 	SidebarGroup,
 	SidebarItem,
+	Skeleton,
 	WorkspaceShell,
 } from "@monti-cms/ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -85,10 +86,9 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 			brand={<MontiEyes size="sm" />}
 			siteName={
 				config.isLoading ? (
-					<span
-						aria-hidden="true"
-						className="inline-block h-4 w-24 animate-delayed-reveal rounded-mark bg-fill align-middle"
-					/>
+					<span className="inline-flex w-24 align-middle">
+						<Skeleton corner="mark" height="line" motion="delayed" />
+					</span>
 				) : (
 					(config.data?.name ?? "Monti")
 				)
@@ -134,10 +134,14 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 				{schema.isLoading && collections.length === 0 ? (
 					<>
 						<li aria-hidden="true" className="flex h-8 animate-delayed-reveal items-center px-2.5">
-							<span className="h-3.5 w-full max-w-16 rounded-mark bg-fill" />
+							<span className="w-full max-w-16">
+								<Skeleton corner="mark" height="text" />
+							</span>
 						</li>
 						<li aria-hidden="true" className="flex h-8 animate-delayed-reveal items-center px-2.5">
-							<span className="h-3.5 w-full max-w-12 rounded-mark bg-fill" />
+							<span className="w-full max-w-12">
+								<Skeleton corner="mark" height="text" />
+							</span>
 						</li>
 					</>
 				) : (

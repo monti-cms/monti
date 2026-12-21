@@ -16,7 +16,7 @@ import { useUnsavedRouteGuard } from "./unsaved-route-guard.tsx";
 
 function RootLayout() {
 	return (
-		<div className="flex h-screen bg-frame font-sans text-ink">
+		<div className="flex h-screen font-sans text-ink">
 			<div className="flex min-w-0 flex-1 flex-col overflow-hidden">
 				<Outlet />
 			</div>

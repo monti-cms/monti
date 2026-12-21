@@ -1,4 +1,4 @@
-import { Checkbox, ContextMenu, focusRing, Icon, TableCell, TableRow } from "@monti-cms/ui";
+import { Checkbox, ContextMenu, Icon, ItemLink, TableCell, TableRow, Thumbnail } from "@monti-cms/ui";
 import { File as FileIcon, Film, Music } from "lucide-react";
 import type { MediaItem } from "../../../data/types.ts";
 import { formatBytes, mediaKindLabel } from "../../../entities/media/model/media-file.ts";
@@ -45,14 +45,14 @@ export function MediaFileRow({
 					</TableCell>
 					<TableCell grow>
 						<span className="flex min-w-0 items-center gap-2.5">
-							<span className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-mark bg-fill text-ink-soft">
+							<Thumbnail>
 								{isImage ? (
 									<img src={item.url} alt="" loading="lazy" className="h-full w-full object-cover" />
 								) : (
 									<Icon icon={FallbackIcon} size="sm" />
 								)}
-							</span>
-							<a
+							</Thumbnail>
+							<ItemLink
 								href={mediaFileHref(currentFolderId, item.id)}
 								onClick={(event) => {
 									event.stopPropagation();
@@ -63,10 +63,9 @@ export function MediaFileRow({
 									fileActions.onOpenFile(item.id);
 								}}
 								title={item.filename}
-								className={`inline-flex min-h-6 min-w-0 items-center truncate rounded-mark font-semibold text-ink no-underline outline-none hover:underline ${focusRing}`}
 							>
 								{item.filename}
-							</a>
+							</ItemLink>
 						</span>
 					</TableCell>
 					<TableCell>

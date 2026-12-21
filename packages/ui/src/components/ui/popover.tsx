@@ -29,6 +29,21 @@ export function PopoverItem({ selected, type = "button", children, ...props }: P
 	);
 }
 
+/**
+ * 팝오버 안의 고르기 줄(34px): 줄 폭을 채우는 체크박스(`Checkbox fullWidth`)와 끝의 작은 단추들. 올리거나 누르면 줄 전체에 채움이 선다.
+ * 끝 단추 묶음의 오른쪽 여백은 부르는 쪽이 묶음에 준다.
+ */
+export function PopoverRow({ children }: { children: ReactNode }) {
+	return (
+		<div
+			data-slot="popover-row"
+			className="state-layer flex h-8.5 shrink-0 items-center justify-between gap-1 rounded-control"
+		>
+			{children}
+		</div>
+	);
+}
+
 export interface PopoverProps {
 	/** 팝오버를 여는 버튼. Button 같은 요소 하나를 준다. */
 	trigger: ReactElement;

@@ -1,4 +1,4 @@
-import { Checkbox, ContextMenu, focusRing, LocaleBadge, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
+import { Checkbox, ContextMenu, ItemLink, LocaleBadge, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
 import type { Entry, Folder } from "../../../data/types.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import { ParentFolderRow, SharedFolderTableRow } from "../../../entities/folder/ui/folder-table-rows.tsx";
@@ -153,7 +153,8 @@ export function EntryTableRow({
 							return (
 								<TableCell key={col.key} grow>
 									<span className="flex min-w-0 items-center gap-2">
-										<a
+										<ItemLink
+											tone={isUntitled || isFallback ? "soft" : "strong"}
 											href={`#/c/${encodeURIComponent(collection)}/${encodeURIComponent(entry.id)}`}
 											draggable={false}
 											title={displayTitle}
@@ -162,16 +163,9 @@ export function EntryTableRow({
 												event.stopPropagation();
 												actions.onOpenEntry(entry);
 											}}
-											className={
-												isUntitled || isFallback
-													? `inline-flex min-h-6 min-w-6 max-w-full items-center rounded-mark font-normal text-ink-soft no-underline outline-none ${focusRing}`
-													: `inline-flex min-h-6 min-w-6 max-w-full items-center rounded-mark font-semibold text-ink no-underline outline-none ${focusRing}`
-											}
 										>
-											<span className="truncate" title={displayTitle}>
-												{displayTitle}
-											</span>
-										</a>
+											{displayTitle}
+										</ItemLink>
 										{isFallback ? <LocaleBadge code={sourceLocale} /> : null}
 									</span>
 								</TableCell>

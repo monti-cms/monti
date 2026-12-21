@@ -1,4 +1,4 @@
-import { BulkActionBar, Button, Icon, Pager } from "@monti-cms/ui";
+import { BulkActionBar, Button, Divider, Icon, Pager } from "@monti-cms/ui";
 import { Trash2 } from "lucide-react";
 import type { Folder } from "../../../data/types.ts";
 import { BulkMoveFolderMenu } from "../../../entities/folder/ui/folder-dialogs.tsx";
@@ -89,7 +89,7 @@ export function ListBulkBar({
 			>
 				{m.list.bulk.unpublish}
 			</Button>
-			<span aria-hidden="true" className="mx-1 h-4.5 w-px bg-line" />
+			<Divider orientation="vertical" />
 			<Button variant="danger" size="md" disabled={pending} onClick={() => onBulkTrash(allIds, hasPublished)}>
 				<Icon icon={Trash2} size="sm" />
 				{m.list.bulk.toTrash}

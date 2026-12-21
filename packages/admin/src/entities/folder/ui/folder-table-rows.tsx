@@ -1,4 +1,4 @@
-import { ContextMenu, focusRing, Icon, TableCell, TableRow } from "@monti-cms/ui";
+import { ContextMenu, Icon, ItemLink, TableCell, TableRow } from "@monti-cms/ui";
 import { Folder as FolderIcon, FolderUp } from "lucide-react";
 import type { HTMLAttributes, Ref } from "react";
 import type { Folder } from "../../../data/types.ts";
@@ -39,7 +39,9 @@ export function ParentFolderRow({
 			{columns.map((col, idx) => (
 				<TableCell key={col.key} grow={col.grow}>
 					{idx === nameColIndex ? (
-						<a
+						<ItemLink
+							tone="nav"
+							icon={<Icon icon={FolderUp} size="sm" />}
 							href={href}
 							draggable={false}
 							onClick={(event) => {
@@ -47,11 +49,9 @@ export function ParentFolderRow({
 								event.stopPropagation();
 								onOpenFolder(parentFolderId);
 							}}
-							className={`inline-flex min-h-6 min-w-6 max-w-full items-center gap-2 rounded-mark font-medium text-ink-soft no-underline outline-none hover:text-ink ${focusRing}`}
 						>
-							<Icon icon={FolderUp} size="sm" />
-							<span className="truncate">{m.list.parentFolder}</span>
-						</a>
+							{m.list.parentFolder}
+						</ItemLink>
 					) : null}
 				</TableCell>
 			))}
@@ -99,23 +99,19 @@ export function SharedFolderTableRow({
 					{columns.map((col, idx) => (
 						<TableCell key={col.key} grow={col.grow}>
 							{idx === nameColIndex ? (
-								<a
+								<ItemLink
+									icon={<Icon icon={FolderIcon} size="sm" />}
 									href={href}
 									draggable={false}
+									title={folder.name}
 									onClick={(event) => {
 										event.preventDefault();
 										event.stopPropagation();
 										actions.onOpenFolder(folder.id);
 									}}
-									className={`inline-flex min-h-6 min-w-6 max-w-full items-center gap-2.5 rounded-mark font-semibold text-ink no-underline outline-none ${focusRing}`}
 								>
-									<span className="inline-flex shrink-0 text-ink-soft">
-										<Icon icon={FolderIcon} size="sm" />
-									</span>
-									<span className="truncate" title={folder.name}>
-										{folder.name}
-									</span>
-								</a>
+									{folder.name}
+								</ItemLink>
 							) : null}
 						</TableCell>
 					))}

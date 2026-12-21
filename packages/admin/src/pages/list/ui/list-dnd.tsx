@@ -11,7 +11,7 @@ import {
 	useSensor,
 	useSensors,
 } from "@dnd-kit/core";
-import { Icon } from "@monti-cms/ui";
+import { DragPreview } from "@monti-cms/ui";
 import { FileText, Folder as FolderIcon } from "lucide-react";
 import { type ReactNode, useCallback, useState } from "react";
 import type { Entry, Folder } from "../../../data/types.ts";
@@ -128,21 +128,12 @@ export function ListDndProvider({
 			{children}
 			<DragOverlay dropAnimation={null} modifiers={[snapOverlayToCursor]}>
 				{activeDrag ? (
-					<div
-						data-slot="list-drag-overlay"
-						data-monti-surface="popover"
-						className="pointer-events-none inline-flex max-w-64 items-center gap-2 rounded-control bg-popover px-3 py-2 font-medium text-ink text-type-menu shadow-float"
-					>
-						<span className="shrink-0 text-ink-soft">
-							<Icon icon={activeDrag.kind === "folder" ? FolderIcon : FileText} size="sm" />
-						</span>
-						<span className="truncate">{activeDrag.label}</span>
-						{activeDrag.count > 1 ? (
-							<span className="shrink-0 rounded-full bg-primary px-1.5 py-0.5 font-medium text-on-primary text-type-caption tabular-nums">
-								{activeDrag.count}
-							</span>
-						) : null}
-					</div>
+					<DragPreview
+						slot="list-drag-overlay"
+						icon={activeDrag.kind === "folder" ? FolderIcon : FileText}
+						label={activeDrag.label}
+						count={activeDrag.count}
+					/>
 				) : null}
 			</DragOverlay>
 		</DndContext>

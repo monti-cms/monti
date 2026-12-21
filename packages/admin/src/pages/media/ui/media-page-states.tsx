@@ -1,4 +1,4 @@
-import { Button, ContextMenu, EmptyState, Icon, PageCanvas } from "@monti-cms/ui";
+import { Button, ContextMenu, EmptyState, FileDropOverlay, Icon, PageCanvas, Skeleton } from "@monti-cms/ui";
 import { Upload } from "lucide-react";
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
@@ -21,7 +21,9 @@ export function MediaLoadingState() {
 			<span>{m.list.loading}</span>
 			<div className="grid grid-cols-[repeat(auto-fill,minmax(184px,1fr))] gap-4">
 				{["s1", "s2", "s3", "s4"].map((key) => (
-					<div key={key} className="h-36 animate-pulse rounded-block bg-fill" />
+					<div key={key} className="h-36">
+						<Skeleton corner="block" motion="pulse" />
+					</div>
 				))}
 			</div>
 		</output>
@@ -180,15 +182,7 @@ export function MediaDropZone({
 			className="relative flex h-full min-h-0 w-full flex-1 flex-col"
 		>
 			{children}
-			{dragOver ? (
-				<div
-					data-slot="media-drop-overlay"
-					className="pointer-events-none absolute inset-2 z-50 flex flex-col items-center justify-center gap-2 rounded-block border-2 border-focus border-dashed bg-selected/90 text-ink backdrop-blur-xs"
-				>
-					<Icon icon={Upload} size="lg" />
-					<span className="font-semibold text-type-menu">{m.media.dropHint}</span>
-				</div>
-			) : null}
+			{dragOver ? <FileDropOverlay label={m.media.dropHint} /> : null}
 		</section>
 	);
 }

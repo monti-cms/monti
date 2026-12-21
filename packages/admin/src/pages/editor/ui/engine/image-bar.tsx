@@ -1,4 +1,5 @@
 import {
+	Divider,
 	Field,
 	FloatingBar,
 	FloatingBarButton,
@@ -48,15 +49,14 @@ function ImageSettings({ alt, decorative, readOnly, onChange, onAlt }: ImageBarP
 			trigger={(button) => (
 				<Popover trigger={button} title={m.settings} size="md">
 					{decorative ? null : <AltField alt={alt} readOnly={readOnly} onAlt={onAlt} />}
-					<div className={decorative ? "" : "border-line-soft border-t pt-3"}>
-						<Switch
-							layout="row"
-							label={m.decorative}
-							readOnly={readOnly}
-							checked={decorative}
-							onCheckedChange={(on) => onChange({ decorative: on ? true : null })}
-						/>
-					</div>
+					{decorative ? null : <Divider />}
+					<Switch
+						layout="row"
+						label={m.decorative}
+						readOnly={readOnly}
+						checked={decorative}
+						onCheckedChange={(on) => onChange({ decorative: on ? true : null })}
+					/>
 				</Popover>
 			)}
 		>
