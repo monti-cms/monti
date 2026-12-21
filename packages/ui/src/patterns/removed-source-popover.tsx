@@ -34,9 +34,14 @@ export interface RemovedSourcePopoverProps {
 	/** 번역 블록을 지운다. 누르면 카드가 닫힌다. */
 	onRemove: () => void;
 	labels?: Partial<RemovedSourcePopoverLabels>;
+	/** 열릴 때 카드 안(`번역 유지`)으로 초점을 옮길지. 바로 가기가 열 때는 `false`로 두어 부른 곳의 초점을 지킨다. 기본 `true`. */
+	initialFocus?: boolean;
 }
 
-/** `원문 삭제`(빨간 글자 24px 단추)와, 위로 열리는 카드. 초점은 안전한 `번역 유지`에 먼저 선다. */
+/**
+ * `원문 삭제`(빨간 글자 24px 단추)와, 위로 열리는 카드. 초점은 안전한 `번역 유지`에 먼저 선다.
+ * `initialFocus`가 `false`면 초점을 옮기지 않고, 닫을 때도 초점이 카드 안에 있었을 때만 단추로 돌려준다.
+ */
 export function RemovedSourcePopover({
 	children,
 	open: openProp,
@@ -45,6 +50,7 @@ export function RemovedSourcePopover({
 	onKeep,
 	onRemove,
 	labels,
+	initialFocus = true,
 }: RemovedSourcePopoverProps) {
 	const {
 		badge = "원문 삭제",
@@ -55,6 +61,7 @@ export function RemovedSourcePopover({
 	} = labels ?? {};
 	const host = useOverlayHost();
 	const keepRef = useRef<HTMLButtonElement>(null);
+	const popupRef = useRef<HTMLDivElement>(null);
 	const [innerOpen, setInnerOpen] = useState(defaultOpen);
 	const open = host.open ?? openProp ?? innerOpen;
 	const setOpen = (next: boolean) => {
@@ -77,10 +84,16 @@ export function RemovedSourcePopover({
 			<PopoverPrimitive.Portal container={host.container}>
 				<PopoverPrimitive.Positioner {...POPUP_POSITIONER} side="top" align="start" sideOffset={6} className="isolate">
 					<PopoverPrimitive.Popup
+						ref={popupRef}
 						data-slot="removed-source-card"
 						data-monti-surface="popover"
 						// 머리의 `×`나 `번역 삭제`가 아니라 안전한 `번역 유지`에 먼저 선다.
-						initialFocus={keepRef}
+						initialFocus={initialFocus ? keepRef : false}
+						// 초점이 카드 안에 있었거나 갈 곳이 없을 때만 단추로 돌려준다. 바깥(바로 가기 단추)에 있던 초점은 그대로 둔다.
+						finalFocus={() => {
+							const active = document.activeElement;
+							return active === null || active === document.body || (popupRef.current?.contains(active) ?? false);
+						}}
 						className={SOURCE_CARD}
 					>
 						<SourceCardSections

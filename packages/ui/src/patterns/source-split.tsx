@@ -81,6 +81,7 @@ export function SourceSplit({
 			ref={setBox}
 			data-slot="source-split"
 			data-open={shown || undefined}
+			data-floating-bar={floatingBar == null ? undefined : ""}
 			data-aligned={shared || undefined}
 			style={split}
 			className="relative flex size-full min-h-0 min-w-0 flex-col font-sans text-ink"

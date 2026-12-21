@@ -5,6 +5,8 @@ import type { ReactNode } from "react";
 // 왼쪽 96px(`ps-24`)은 여백에 서는 것들의 자리다: 원문 상태 · 단추(`SourceMargin` 76px + 사이 10px + 바깥 10px)나
 // 편집기의 `[+][⋮⋮]` 손잡이가 본문 폭과 자리를 밀지 않고 그 안에 선다.
 // 오른쪽 24px(`pe-6`)은 칸 끝에서 5px 떨어진 4px 스크롤 막대를 비킨다. 칸이 본문 폭 + 양쪽 96px(54rem)보다 넓으면 좌우 96px로 같아진다.
+// 위아래는 48px이다. `SourceSplit`이 아래에 막대(`floatingBar`, 바닥 16px + 높이 44px)를 띄우는 동안은 아래만 80px로 늘려,
+// 맨 아래까지 내려도 마지막 블록이 막대에 가리지 않는다.
 
 export interface DocumentCanvasProps {
 	/** 제목 위에 놓이는 알림(원문 조회 실패 `다시 시도` 등). */
@@ -21,7 +23,7 @@ export interface DocumentCanvasProps {
 export function DocumentCanvas({ banner, title, titleGutter, children }: DocumentCanvasProps) {
 	return (
 		<div data-slot="document-canvas" className="@container flex justify-center">
-			<div className="flex w-full min-w-0 justify-center @[54rem]:px-24 py-12 ps-24 pe-6">
+			<div className="flex w-full min-w-0 justify-center @[54rem]:px-24 ps-24 pe-6 pt-12 in-data-[floating-bar]:pb-20 pb-12">
 				<div className="flex w-full min-w-0 max-w-2xl flex-col gap-5">
 					{banner}
 					<div data-slot="document-canvas-title" className="group/title relative">

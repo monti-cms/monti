@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useState } from "react";
 import { expect, fn, screen, waitFor } from "storybook/test";
+import { Button } from "../foundation.ts";
 import { RemovedSourcePopover } from "./removed-source-popover.tsx";
 
 const meta = {
@@ -79,6 +81,37 @@ export const Remove: Story = {
 		await expect(args.onRemove).toHaveBeenCalledOnce();
 		await expect(args.onKeep).not.toHaveBeenCalled();
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	},
+};
+
+/**
+ * 바깥(바로 가기 단추)이 `initialFocus={false}`로 카드를 열면 초점은 그 단추에 남고, `Esc`로 닫혀도 `원문 삭제`로 옮겨 가지 않는다.
+ */
+export const NoInitialFocus: Story = {
+	name: "바깥에서 열기 · 초점 지킴",
+	render: function Render(args) {
+		const [open, setOpen] = useState(false);
+		return (
+			<div className="flex items-end gap-4">
+				<RemovedSourcePopover {...args} open={open} onOpenChange={setOpen} initialFocus={false} />
+				<Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+					바뀜 1
+				</Button>
+			</div>
+		);
+	},
+	play: async ({ canvas, userEvent }) => {
+		const jump = canvas.getByRole("button", { name: "바뀜 1" });
+		await userEvent.click(jump);
+		await screen.findByRole("dialog", { name: "연결했던 원문이 삭제되었어요" });
+		// 카드가 다 열린 뒤에도 초점은 바깥 단추에 남는다.
+		await new Promise((done) => setTimeout(done, 300));
+		await expect(jump).toHaveFocus();
+		await expect(screen.getByRole("button", { name: "번역 유지" })).not.toHaveFocus();
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		await new Promise((done) => setTimeout(done, 300));
+		await expect(jump).toHaveFocus();
 	},
 };
 
