@@ -15,6 +15,8 @@ export interface ScrollAreaProps {
 	 * 트리 모양만 유지한다(모드를 바꿀 때 안쪽 편집기가 새로 마운트되지 않는다).
 	 */
 	scroll?: boolean;
+	/** 판을 자르는 모서리. 기본 `block`. 안에 `control` 모서리 면이 가장자리에 붙으면(원문 카드의 몸) `control`이다. */
+	corner?: "block" | "control";
 }
 
 /**
@@ -23,7 +25,13 @@ export interface ScrollAreaProps {
  * 끝은 흐리지 않고 판의 가장자리에서 그대로 잘린다.
  * 글과 함께 스크롤되고 잘리는 층(`scroll-area-layer`)을 두어, 글의 한 자리를 가리키는 `Anchored`가 거기에 선다.
  */
-export function ScrollArea({ children, horizontal = false, layout = "default", scroll = true }: ScrollAreaProps) {
+export function ScrollArea({
+	children,
+	horizontal = false,
+	layout = "default",
+	scroll = true,
+	corner = "block",
+}: ScrollAreaProps) {
 	const parentHost = useOverlayHost();
 	const [layer, setLayer] = useState<HTMLElement | null>(null);
 	const [viewport, setViewport] = useState<HTMLElement | null>(null);
@@ -35,7 +43,10 @@ export function ScrollArea({ children, horizontal = false, layout = "default", s
 			// Viewport의 초점 고리를 둥근 판 모서리를 따라 여기에 그린다.
 			className={
 				scroll
-					? "relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-block ring-focus/40 ring-inset has-[>:focus-visible]:ring-2"
+					? cn(
+							"relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ring-focus/40 ring-inset has-[>:focus-visible]:ring-2",
+							corner === "control" ? "rounded-control" : "rounded-block",
+						)
 					: "relative flex min-h-0 min-w-0 flex-auto flex-col"
 			}
 		>

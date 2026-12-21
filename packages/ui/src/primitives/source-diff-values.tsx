@@ -2,10 +2,11 @@ import { ArrowRight, FileText } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "../lib/utils.ts";
 import { Icon } from "./icon.tsx";
-import { SourceDiffBand } from "./source-diff.tsx";
+import { SourceDiffBands } from "./source-diff.tsx";
 
 // 글이 아닌 원문 값의 비교와 미리보기. 테두리 · 선 · `+` `−` 표시 없이 면 색만으로 짚는다(`SourceDiff`와 같은 색).
-// 지운 값은 옅은 위험 면(`danger-soft`)에 취소선, 더한 값은 고른 면(`selected`)에 굵은 본 글자다.
+// 지운 값은 옅은 위험 면(`danger-soft`)에 취소선, 더한 값은 고른 면(`fill-hover`)에 굵은 본 글자다. 그대로인 값은 흐리게 물러난다.
+// 모서리는 세 겹으로 줄어든다: 카드(`around-2`) → 줄의 면(`control`) → 칩 · 그림(`mark`).
 
 /** 태그 · 여러 참조의 값 하나. `key`로 이전과 지금을 맞춘다. */
 export interface SourceDiffItem {
@@ -23,12 +24,12 @@ export interface SourceMediaItem {
 
 type DiffLabels = { before?: string; after?: string };
 
-const CHIP = "inline-flex min-h-6.5 min-w-0 max-w-full items-center rounded-control px-2 py-0.5 text-type-caption";
+const CHIP = "inline-flex min-h-6.5 min-w-0 max-w-full items-center rounded-mark px-2 py-0.5 text-type-caption";
 const CHIP_LOOK = {
-	/** `이전 원문`(채운 면) 위에 남은 값. */
-	keptOnFill: "bg-popover text-ink-soft",
+	/** `이전 원문`(채운 면) 위에 남은 값. 바뀐 값이 먼저 보이게 흐리다. */
+	keptOnFill: "bg-popover text-ink-soft opacity-60",
 	/** 판 위에 남은 값. */
-	kept: "bg-fill text-ink-soft",
+	kept: "bg-fill text-ink-soft opacity-60",
 	/** 미리보기의 값. */
 	plain: "bg-fill text-ink",
 	removed: "bg-danger-soft text-danger line-through",
@@ -76,24 +77,25 @@ export interface SourceDiffTagsProps {
 
 /** 태그 · 여러 참조의 비교. 위 줄 `이전 원문`(채운 면)에 지운 값, 아래 줄 `현재 원문`(판 위)에 더한 값을 짚는다. */
 export function SourceDiffTags({ before, after, labels, empty = "없음" }: SourceDiffTagsProps) {
-	const { before: beforeLabel = "이전 원문", after: afterLabel = "현재 원문" } = labels ?? {};
 	const beforeKeys = new Set(before.map((item) => item.key));
 	const afterKeys = new Set(after.map((item) => item.key));
 	return (
-		<div data-slot="source-diff-tags" className="flex flex-col gap-3 font-sans text-ink">
-			<SourceDiffBand side="before" label={beforeLabel}>
+		<SourceDiffBands
+			slot="source-diff-tags"
+			labels={labels}
+			before={
 				<ChipRow
 					empty={empty}
 					items={before.map((item) => ({ ...item, look: afterKeys.has(item.key) ? "keptOnFill" : "removed" }))}
 				/>
-			</SourceDiffBand>
-			<SourceDiffBand side="after" label={afterLabel}>
+			}
+			after={
 				<ChipRow
 					empty={empty}
 					items={after.map((item) => ({ ...item, look: beforeKeys.has(item.key) ? "kept" : "added" }))}
 				/>
-			</SourceDiffBand>
-		</div>
+			}
+		/>
 	);
 }
 
@@ -106,12 +108,15 @@ export interface SourceDiffValueProps {
 	numeric?: boolean;
 }
 
-/** 값 하나의 비교. 면 없이 판 위에 `이전 → 지금`으로 선다. */
+/** 값 하나의 비교. 면 없이 판 위에 `이전 → 지금`으로, 카드 머리 제목과 같은 18px 줄에 선다. */
 export function SourceDiffValue({ before, after, numeric = false }: SourceDiffValueProps) {
 	return (
 		<div
 			data-slot="source-diff-value"
-			className={cn("flex flex-wrap items-center gap-1.5 font-sans text-ink text-type-body", numeric && "tabular-nums")}
+			className={cn(
+				"flex flex-wrap items-center gap-1.5 px-2.5 py-1 font-sans text-ink text-type-body",
+				numeric && "tabular-nums",
+			)}
 		>
 			<del
 				data-slot="source-diff-removed"
@@ -140,7 +145,7 @@ function MediaLine({ item, tone }: { item: SourceMediaItem; tone: "plain" | "kep
 		>
 			<span
 				className={cn(
-					"flex size-9 flex-none items-center justify-center overflow-hidden rounded-control bg-current/10",
+					"flex size-9 flex-none items-center justify-center overflow-hidden rounded-mark bg-current/10",
 					tone === "removed" && "opacity-40",
 				)}
 			>
@@ -168,32 +173,51 @@ function MediaLine({ item, tone }: { item: SourceMediaItem; tone: "plain" | "kep
 export interface SourceDiffMediaProps {
 	before: readonly SourceMediaItem[];
 	after: readonly SourceMediaItem[];
+	/** 두 줄의 이름. 기본 `이전 원문` · `현재 원문`. */
+	labels?: DiffLabels;
 	/** 미디어가 하나도 없는 쪽의 글. 기본 `없음`. */
 	empty?: ReactNode;
 }
 
-/** 미디어의 비교. 이전 미디어는 채운 면 안에 흐린 그림과 취소선 이름으로, 지금 미디어는 판 위에 굵은 이름으로 선다. */
-export function SourceDiffMedia({ before, after, empty = "없음" }: SourceDiffMediaProps) {
+/** 미디어의 비교. 위 줄 `이전 원문`(채운 면)에 흐린 그림과 취소선 이름, 아래 줄 `현재 원문`(판 위)에 굵은 이름으로 선다. */
+export function SourceDiffMedia({ before, after, labels, empty = "없음" }: SourceDiffMediaProps) {
 	const beforeKeys = new Set(before.map((item) => item.key));
 	const afterKeys = new Set(after.map((item) => item.key));
-	const emptyLine = <span className="text-ink-soft text-type-caption">{empty}</span>;
 	return (
-		<div data-slot="source-diff-media" className="flex flex-col gap-3 font-sans text-ink">
-			<div data-slot="source-diff-before" className="flex flex-col gap-2 rounded-around-2 bg-fill p-2">
-				{before.length === 0
-					? emptyLine
-					: before.map((item) => (
-							<MediaLine key={item.key} item={item} tone={afterKeys.has(item.key) ? "kept" : "removed"} />
-						))}
-			</div>
-			<div data-slot="source-diff-after" className="flex flex-col gap-2 px-2 py-1">
-				{after.length === 0
-					? emptyLine
-					: after.map((item) => (
-							<MediaLine key={item.key} item={item} tone={beforeKeys.has(item.key) ? "kept" : "added"} />
-						))}
-			</div>
-		</div>
+		<SourceDiffBands
+			slot="source-diff-media"
+			labels={labels}
+			before={
+				<MediaRows
+					empty={empty}
+					items={before.map((item) => ({ item, tone: afterKeys.has(item.key) ? "kept" : "removed" }))}
+				/>
+			}
+			after={
+				<MediaRows
+					empty={empty}
+					items={after.map((item) => ({ item, tone: beforeKeys.has(item.key) ? "kept" : "added" }))}
+				/>
+			}
+		/>
+	);
+}
+
+/** 미디어 줄들. 없으면 `없음` 글이 선다. */
+function MediaRows({
+	items,
+	empty,
+}: {
+	items: readonly { item: SourceMediaItem; tone: "plain" | "kept" | "removed" | "added" }[];
+	empty: ReactNode;
+}) {
+	if (items.length === 0) return <span className="text-ink-soft text-type-caption">{empty}</span>;
+	return (
+		<span className="flex min-w-0 flex-col gap-2">
+			{items.map(({ item, tone }) => (
+				<MediaLine key={item.key} item={item} tone={tone} />
+			))}
+		</span>
 	);
 }
 
@@ -203,10 +227,10 @@ export interface SourceTagsProps {
 	empty?: ReactNode;
 }
 
-/** 확인하지 않은 칸의 원문 태그 · 참조 미리보기. 카드 판 위에 채운 면(`fill`) 칩으로 선다. */
+/** 확인하지 않은 칸의 원문 태그 · 참조 미리보기. 카드 판 위에 채운 면(`fill`) 칩으로, 머리 제목과 같은 18px 줄에 선다. */
 export function SourceTags({ items, empty = "없음" }: SourceTagsProps) {
 	return (
-		<div data-slot="source-tags" className="font-sans">
+		<div data-slot="source-tags" className="px-2.5 py-1 font-sans">
 			<ChipRow empty={empty} items={items.map((item) => ({ ...item, look: "plain" }))} />
 		</div>
 	);
@@ -218,19 +242,11 @@ export interface SourceMediaProps {
 	empty?: ReactNode;
 }
 
-/** 확인하지 않은 칸의 원문 미디어 미리보기. 카드 판 위에 채운 면(`fill`) 줄로 선다. */
+/** 확인하지 않은 칸의 원문 미디어 미리보기. 카드 판 위에 그림과 이름 줄로, 머리 제목과 같은 18px 줄에 선다. */
 export function SourceMedia({ items, empty = "없음" }: SourceMediaProps) {
 	return (
-		<div data-slot="source-media-list" className="flex flex-col gap-1 font-sans">
-			{items.length === 0 ? (
-				<span className="text-ink-soft text-type-caption">{empty}</span>
-			) : (
-				items.map((item) => (
-					<span key={item.key} className="flex rounded-around-2 bg-fill p-2">
-						<MediaLine item={item} tone="plain" />
-					</span>
-				))
-			)}
+		<div data-slot="source-media-list" className="flex flex-col px-2.5 py-1 font-sans">
+			<MediaRows empty={empty} items={items.map((item) => ({ item, tone: "plain" }))} />
 		</div>
 	);
 }

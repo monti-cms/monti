@@ -106,7 +106,7 @@ export const RichValue: Story = {
 		const card = await screen.findByRole("dialog", { name: "태그 원문" });
 		await expect(card).toHaveTextContent("처음 쓰는 사람");
 		// 칩 미리보기는 제 면이 있어 채운 면에 다시 담기지 않는다(면 안의 면이 아니다).
-		const body = card.querySelector('[data-slot="field-source-diff"]') as HTMLElement;
+		const body = card.querySelector('[data-slot="field-source-diff"] [data-slot="scroll-area-content"]') as HTMLElement;
 		await expect(body.firstElementChild).toHaveAttribute("data-slot", "source-tags");
 	},
 };
@@ -151,10 +151,10 @@ export const CardWithoutLines: Story = {
 			return [style.borderTopWidth, style.borderBottomWidth];
 		});
 		await expect(parts.flat().every((width) => width === "0px")).toBe(true);
-		// 닫기 단추는 판의 오른쪽 위 모서리에서 두 변까지 같은 거리(16px)에 선다.
+		// 닫기 단추는 판의 오른쪽 위 모서리에서 두 변까지 같은 거리(14px)에 선다.
 		const close = screen.getByRole("button", { name: "닫기" }).getBoundingClientRect();
 		const box = card.getBoundingClientRect();
-		await expect([Math.round(close.top - box.top), Math.round(box.right - close.right)]).toEqual([16, 16]);
+		await expect([Math.round(close.top - box.top), Math.round(box.right - close.right)]).toEqual([14, 14]);
 	},
 };
 

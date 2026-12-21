@@ -99,7 +99,7 @@ export const Align: Story = {
 		const heights = [...canvasElement.querySelectorAll('[data-slot="source-block-margin"]')].map(
 			(node) => node.getBoundingClientRect().height,
 		);
-		await expect(heights).toEqual([40, 52]);
+		await expect(heights).toEqual([40, 54]);
 	},
 };
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 // 확인한 뒤 원문 글이 어떻게 바뀌었는지 보인다. `이전 원문`과 `현재 원문` 두 줄을 테두리 · 선 없이 쌓는다.
-// 위 줄은 채운 면(`fill`)에 지운 글을 옅은 위험 면에 취소선으로, 아래 줄은 판 위에 그대로 더한 글을 고른 면(`selected`)에 굵은 본 글자로 짚는다.
+// 위 줄은 채운 면(`fill`)에 지운 글을 옅은 위험 면에 취소선으로, 아래 줄은 판 위에 그대로 더한 글을 `fill-hover` 면에 굵은 본 글자로 짚는다.
 // 태그 · 값 하나 · 미디어의 비교는 `source-diff-values.tsx`에 있다.
 
 export interface SourceDiffPart {
@@ -69,46 +69,48 @@ function rowPieces(parts: readonly SourceDiffPart[], side: "before" | "after", w
  * 통째로 바뀌었으면 두 줄이 그대로 이전 · 지금 글이라 줄 안에서 따로 짚지 않는다.
  */
 export function SourceDiff({ parts, labels }: SourceDiffProps) {
-	const { before = "이전 원문", after = "현재 원문" } = labels ?? {};
 	const whole = isWholeReplacement(parts);
 	return (
-		<div
-			data-slot="source-diff"
-			data-kind={whole ? "replace" : "inline"}
-			className="flex flex-col gap-3 font-sans text-ink text-type-body"
-		>
-			<SourceDiffBand side="before" label={before}>
-				<p className="wrap-anywhere m-0">{rowPieces(parts, "before", whole)}</p>
-			</SourceDiffBand>
-			<SourceDiffBand side="after" label={after}>
-				<p className="wrap-anywhere m-0">{rowPieces(parts, "after", whole)}</p>
-			</SourceDiffBand>
-		</div>
+		<SourceDiffBands
+			slot="source-diff"
+			kind={whole ? "replace" : "inline"}
+			labels={labels}
+			before={<p className="wrap-anywhere m-0 text-type-body">{rowPieces(parts, "before", whole)}</p>}
+			after={<p className="wrap-anywhere m-0 text-type-body">{rowPieces(parts, "after", whole)}</p>}
+		/>
 	);
 }
 
 /**
- * 비교의 한 줄. `before`는 채운 면(`fill`, `control` 모서리)에, `after`는 면 없이 판 위에 선다.
- * 글 · 태그 비교가 함께 쓴다. index.ts로 내보내지 않는다.
+ * 비교의 두 줄 틀. 글 · 태그 · 미디어 비교가 같은 틀을 쓴다. index.ts로 내보내지 않는다.
+ * `이전 원문`은 채운 면(`fill`, `control` 모서리)에, `현재 원문`은 면 없이 판 위에 선다.
+ * 두 줄의 이름과 내용은 면 안쪽 10px에서 시작해, 카드의 머리 제목과 같은 18px 줄에 선다.
  */
-export function SourceDiffBand({
-	side,
-	label,
-	children,
+export function SourceDiffBands({
+	slot,
+	kind,
+	labels,
+	before,
+	after,
 }: {
-	side: "before" | "after";
-	label: string;
-	children: ReactNode;
+	slot: string;
+	kind?: string;
+	/** 두 줄의 이름. 기본 `이전 원문` · `현재 원문`. */
+	labels?: { before?: string; after?: string };
+	before: ReactNode;
+	after: ReactNode;
 }) {
+	const { before: beforeLabel = "이전 원문", after: afterLabel = "현재 원문" } = labels ?? {};
 	return (
-		<div
-			data-slot={`source-diff-${side}`}
-			className={
-				side === "before" ? "flex flex-col gap-1.5 rounded-control bg-fill px-3 py-2.5" : "flex flex-col gap-1.5 px-0.5"
-			}
-		>
-			<span className="font-semibold text-ink-soft text-type-caption">{label}</span>
-			{children}
+		<div data-slot={slot} data-kind={kind} className="flex flex-col gap-3 font-sans text-ink">
+			<div data-slot="source-diff-before" className="flex flex-col gap-1.5 rounded-control bg-fill px-2.5 py-2">
+				<span className="font-semibold text-ink-soft text-type-caption">{beforeLabel}</span>
+				{before}
+			</div>
+			<div data-slot="source-diff-after" className="flex flex-col gap-1.5 px-2.5 py-1">
+				<span className="font-semibold text-ink-soft text-type-caption">{afterLabel}</span>
+				{after}
+			</div>
 		</div>
 	);
 }

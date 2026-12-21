@@ -76,14 +76,14 @@ const DEFAULT_LABELS: SourceBlockLabels = {
 	close: "닫기",
 };
 
-/** 왼쪽 자리의 높이. 글 칸 위 여백(6px) 아래 첫 줄이나 카드 머리의 가운데에 단추가 선다. */
+/** 왼쪽 자리의 높이. 글 칸 위 여백(6px, 카드는 8px) 아래 첫 줄이나 카드 머리(36px + 아랫선 1px)의 가운데에 단추가 선다. */
 const MARGIN_HEIGHT: Record<SourceBlockAlign, string> = {
 	body: "h-10",
 	title: "h-10",
 	h1: "h-11",
 	h2: "h-10",
 	h3: "h-9",
-	card: "h-13",
+	card: "h-13.5",
 };
 
 /** 가리키거나 초점이 들어오면 보이는 것. 숨은 동안에도 초점을 받고, 터치 화면에서는 늘 보인다. */
@@ -176,7 +176,9 @@ export function SourceBlock({
 				ref={setProse}
 				data-slot="source-block-content"
 				className={cn(
-					"min-w-0 break-words rounded-control px-2.5 py-1.5 text-type-body transition-colors duration-150 ease-out motion-reduce:transition-none",
+					"min-w-0 break-words text-type-body transition-colors duration-150 ease-out motion-reduce:transition-none",
+					// 카드(`rounded-around-2`)는 사방 8px 여백에 카드 모서리 + 8px로 감싼다.
+					align === "card" ? "rounded-around-4 p-2" : "rounded-control px-2.5 py-1.5",
 					active && "bg-fill",
 					linking && "bg-selected ring-1 ring-primary",
 					seen && !active ? "text-ink-soft" : "text-ink",
