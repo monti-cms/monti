@@ -35,9 +35,10 @@ type Story = StoryObj<typeof EditorHarness>;
 
 const quote = (id: string, ...children: Block[]): Block => ({ id, type: "quote", children });
 const FRAME = { name: /^언어: / };
-/** 하단 상태 줄의 원문 칸 토글(`원문 · 한국어`). 열고 닫아도 이름이 같고 눌림 상태만 바뀐다. */
+/** 상단바의 원문 칸 토글(`원문 · 한국어`). 열고 닫아도 이름이 같고 눌림 상태만 바뀐다. */
 const SOURCE_TOGGLE = { name: /^원문 · / };
 const inStatusBar = (element: HTMLElement | null) => element?.closest('[data-slot="status-bar"]') != null;
+const inTopbar = (element: HTMLElement | null) => element?.closest('[data-slot="editor-topbar"]') != null;
 
 /** 원문 상태 단추와 같은 이름 줄에 선 칸 이름. 단추가 칸 아래가 아니라 이름 바로 옆에 있는지 본다. */
 const labelBeside = (trigger: HTMLElement) =>
@@ -156,7 +157,7 @@ export const SourceAndTranslationSideBySide: Story = {
 		await sourceBlock("바뀐 원문 문단");
 		// ADM-TRN-2.4
 		expect([
-			inStatusBar(toggle),
+			inTopbar(toggle),
 			[closedPressed, toggle.getAttribute("aria-pressed")],
 			(await findBody(canvasElement)) === body,
 			body.textContent,

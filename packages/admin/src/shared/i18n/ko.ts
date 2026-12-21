@@ -264,7 +264,7 @@ export interface Messages {
 				source: string;
 				align: string;
 			};
-			/** 상태 줄의 원문 칸 토글(`원문 · 한국어`). */
+			/** 상단바의 원문 칸 토글 이름(`원문 · 한국어`). */
 			sourceLabel: (locale: string) => string;
 			summary: {
 				outdated: string;

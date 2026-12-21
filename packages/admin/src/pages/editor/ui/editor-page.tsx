@@ -10,10 +10,11 @@ import { EditorDialogs, EditorFallbackState, EditorToastView, PublishedEntryView
 import { EditorHeaderBar } from "./editor-topbar-controls.tsx";
 import { fieldSourceNote } from "./field-source-note.tsx";
 import type { LeaveGuard } from "./leave-guard.ts";
+import { EditorLocaleMenu } from "./locale-switcher.tsx";
 import { type EditorToast, useEditorToast } from "./notice-text.ts";
 import { SettingsPanel } from "./settings-panel.tsx";
 import { TranslationDialogs } from "./translation-dialogs.tsx";
-import { hasJumps, TranslationBarStart, TranslationFrame, TranslationJumps } from "./translation-frame.tsx";
+import { hasJumps, TranslationFrame, TranslationJumps, TranslationViewToggles } from "./translation-frame.tsx";
 import { UntranslatedEntry } from "./untranslated-entry.tsx";
 import { useEditorController } from "./use-editor-controller.ts";
 import { useSessionKey } from "./use-editor-session.ts";
@@ -144,13 +145,22 @@ function EditorScreen({
 	const isPersisted = state.entry.id !== NEW_ENTRY;
 	const panelSource = isPublishedView && data.publishedEntry ? data.publishedEntry : state.draft;
 
-	// 다국어 저장된 글의 언어 메뉴와 번역 도구는 하단 상태 줄에 선다. 없을 때는 빈 요소를 넘기지 않아 줄이 서지 않는다.
-	const barStart = translation.entry ? (
-		<TranslationBarStart translation={translation} aligned={sourceAligned} onAlignedChange={setSourceAligned} />
-	) : undefined;
+	// 다국어 저장된 글의 언어 메뉴와 바로 가기는 하단 상태 줄에 선다. 없을 때는 빈 요소를 넘기지 않아 줄이 서지 않는다.
+	const barStart = translation.entry ? <EditorLocaleMenu translation={translation} /> : undefined;
 	const barPlugins = hasJumps(translation) ? <TranslationJumps translation={translation} /> : undefined;
 	const hasBar = Boolean(barStart || barPlugins || aiLauncher);
 	const rowAligned = translation.isTranslation && translation.jump.paneOpen && sourceAligned;
+	// 번역 글의 원문 칸 · 행 맞춤 토글은 상단바의 `글 설정` 앞에 선다. 원문 글에는 없다.
+	const viewControls =
+		translation.isTranslation && translation.entry ? (
+			<TranslationViewToggles
+				sourceLocale={translation.entry.source_locale}
+				open={translation.jump.paneOpen}
+				onOpenChange={translation.jump.setPaneOpen}
+				aligned={sourceAligned}
+				onAlignedChange={setSourceAligned}
+			/>
+		) : undefined;
 
 	function closeSettingsAndRestoreFocus() {
 		setSettingsOpen(false);
@@ -175,6 +185,7 @@ function EditorScreen({
 						settingsOpen={settingsOpen}
 						hasPreview={Boolean(onPreview)}
 						settingsButtonRef={settingsButtonRef}
+						viewControls={viewControls}
 						onBack={ctrl.requestBack}
 						onSave={() => void session.save()}
 						onUndo={() => bodyEditorRef.current?.undo()}
@@ -235,9 +246,12 @@ function EditorScreen({
 				{settingsOpen && !(isPublishedView && data.isPublishedError) ? (
 					<div
 						className={
-							translation.isTranslation && translation.jump.paneOpen
-								? "@max-5xl:absolute @max-5xl:inset-y-0 @max-5xl:end-0 @max-5xl:z-30 flex @max-5xl:max-w-[calc(100%-1rem)] flex-none @max-5xl:rounded-block @max-5xl:shadow-float"
-								: "flex flex-none max-lg:absolute max-lg:inset-y-0 max-lg:end-0 max-lg:z-30 max-lg:max-w-[calc(100%-1rem)] max-lg:rounded-block max-lg:shadow-float"
+							!translation.isTranslation
+								? "flex flex-none max-lg:absolute max-lg:inset-y-0 max-lg:end-0 max-lg:z-30 max-lg:max-w-[calc(100%-1rem)] max-lg:rounded-block max-lg:shadow-float"
+								: translation.jump.paneOpen
+									? "@max-5xl:absolute @max-5xl:inset-y-0 @max-5xl:end-0 @max-5xl:z-30 flex @max-5xl:max-w-[calc(100%-1rem)] flex-none @max-5xl:rounded-block @max-5xl:shadow-float"
+									: // 번역 글은 상단바 토글이 둘 더 서서, 판이 좁으면 글 설정이 상단바를 밀지 않고 위에 뜬다.
+										"@max-4xl:absolute @max-4xl:inset-y-0 @max-4xl:end-0 @max-4xl:z-30 flex @max-4xl:max-w-[calc(100%-1rem)] flex-none @max-4xl:rounded-block @max-4xl:shadow-float"
 						}
 					>
 						<SettingsPanel

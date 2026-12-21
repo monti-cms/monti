@@ -10,7 +10,7 @@ import {
 	Tooltip,
 } from "@monti-cms/ui";
 import { Check, Eye, PanelRight, Redo2, Undo2 } from "lucide-react";
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { PublicationState } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { BodyHistory } from "./body-editor.tsx";
@@ -119,6 +119,8 @@ export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "on
 	settingsOpen: boolean;
 	hasPreview: boolean;
 	settingsButtonRef: RefObject<HTMLButtonElement | null>;
+	/** `글 설정` 바로 앞에 서는 보기 토글(번역 글의 행 맞춤 · 원문 칸). 초안 편집과 발행본 보기 모두에 선다. */
+	viewControls?: ReactNode;
 	onBack: () => void;
 	onSave: () => void;
 	onUndo: () => void;
@@ -130,8 +132,8 @@ export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "on
 
 /**
  * 편집기 상단바.
- * - 초안 편집: 왼쪽에 사이드바 토글 · `< 글 목록` · 제목 · 상태 알약(`초안`/`발행됨`/`바뀜`) 1개, 오른쪽에 되돌리기 · 다시 실행 · 저장 상태 · 미리보기 · 글 설정 · 발행 분할 버튼.
- * - 발행본 보기: 전용 읽기 헤더로 전환해 `< 초안으로` · 제목 · 발행 시각 · 글 설정 · `이 버전으로 되돌리기` · `초안으로 돌아가기`만 표시한다.
+ * - 초안 편집: 왼쪽에 사이드바 토글 · `< 글 목록` · 제목 · 상태 알약(`초안`/`발행됨`/`바뀜`) 1개, 오른쪽에 되돌리기 · 다시 실행 · 저장 상태 · 미리보기 · (번역 글이면) 행 맞춤 · 원문 칸 · 글 설정 · 발행 분할 버튼.
+ * - 발행본 보기: 전용 읽기 헤더로 전환해 `< 초안으로` · 제목 · 발행 시각 · (번역 글이면) 행 맞춤 · 원문 칸 · 글 설정 · `이 버전으로 되돌리기` · `초안으로 돌아가기`만 표시한다.
  */
 export function EditorHeaderBar({
 	title,
@@ -147,6 +149,7 @@ export function EditorHeaderBar({
 	actionPending,
 	hasPreview,
 	settingsButtonRef,
+	viewControls,
 	onBack,
 	onSave,
 	onUndo,
@@ -189,6 +192,7 @@ export function EditorHeaderBar({
 				}
 				actions={
 					<>
+						{viewControls}
 						{settingsButton}
 						<Button variant="secondary" size="md" disabled={actionPending} onClick={onRequestRevert}>
 							{m.editor.revertToThis}
@@ -234,6 +238,7 @@ export function EditorHeaderBar({
 					<Icon icon={Eye} />
 				</Button>
 			) : null}
+			{viewControls}
 			{settingsButton}
 			<Button variant="secondary" size="md" disabled={!dirty || actionPending} onClick={onSave}>
 				{m.editor.save}

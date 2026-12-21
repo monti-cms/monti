@@ -14,9 +14,9 @@ const PREVIEW_LENGTH = 24;
 
 const CONTAINERS = new Set(["blockquote", "bulletList", "orderedList", "taskList", "listItem", "taskItem"]);
 
-/** 초점이 이리로 옮겨 가도 커서 블록을 잊지 않는 곳: 원문 칸, 번역 도구가 선 하단 상태 줄, 본문이나 원문 칸이 띄운 것. */
+/** 초점이 이리로 옮겨 가도 커서 블록을 잊지 않는 곳: 원문 칸, 번역 도구가 선 하단 상태 줄, 상단바의 원문 칸 · 행 맞춤 토글(`data-keep-cursor`), 본문이나 원문 칸이 띄운 것. */
 const KEEPS_CURSOR =
-	'[data-slot="source-split-source"], [data-slot="status-bar"], [data-slot="anchored"], [data-monti-surface="popover"]';
+	'[data-slot="source-split-source"], [data-slot="status-bar"], [data-keep-cursor], [data-slot="anchored"], [data-monti-surface="popover"]';
 
 const PRESSES = ["pointerdown", "mousedown"] as const;
 const RELEASES = ["pointerup", "pointercancel", "mouseup"] as const;
