@@ -8,8 +8,12 @@ import { type OutdatedCardLabels, OutdatedTrigger } from "./source-block-card.ts
 // 원문 칸의 말단 블록 하나(본문 제목도 하나로 센다). 상태, 연결, 제외, 원문이 바뀐 곳을 보인다.
 // 두 칸이다: 왼쪽 52px 자리에 상태 표시와 단추가 서고, 오른쪽에는 원문 글만 선다. 글 칸에는 막대도 아래 줄도 없다.
 // 단추는 모두 눌러도 번역 편집기의 초점과 커서가 그대로 남는다.
+// 잇기는 누르고 고르는 방식이다: `연결`을 누르면 이 블록이 잇는 중(`linking`)이 되고, 부르는 쪽이 번역 블록을 고르게 한다.
 
 export type TranslationState = "unseen" | "seen" | "outdated";
+
+/** 왼쪽 자리가 맞춰 설 글 칸의 첫 줄 모양. 본문 글(`body`), 본문 제목(`title`), 제목 블록(`h1`~`h3`), 카드처럼 머리가 있는 블록(`card`). */
+export type SourceBlockAlign = "body" | "title" | "h1" | "h2" | "h3" | "card";
 
 export interface SourceBlockLabels extends OutdatedCardLabels {
 	/** 묶음 이름(화면 읽기용). */
@@ -22,15 +26,18 @@ export interface SourceBlockLabels extends OutdatedCardLabels {
 	unlink: string;
 	include: string;
 	confirm: string;
-	relink: string;
+	/** 잇는 중일 때 `연결` 자리 단추의 이름. 기본 `연결 취소`. */
+	linking: string;
 }
 
 export interface SourceBlockProps {
 	state: TranslationState;
 	/** `seen`일 때 번역하지 않기로 한 블록인지. */
 	excluded?: boolean;
-	/** `outdated`의 까닭. 부르는 쪽이 구한다(연결한 번역 블록이 지워졌으면 `missing`). 기본 `changed`. */
-	reason?: "changed" | "missing";
+	/** 왼쪽 자리의 높이를 글 칸 첫 줄(또는 카드 머리)의 가운데에 맞춘다. 기본 `body`. */
+	align?: SourceBlockAlign;
+	/** 이 블록을 번역 블록과 잇는 중인지. 글 칸이 고른 면과 1px `primary` 테두리로 서고, `연결` 단추가 켜진 채 남는다. */
+	linking?: boolean;
 	/** 커서가 있는 번역 블록과 이어진 원문이면 글 칸에 옅은 면을 깐다. */
 	active?: boolean;
 	/** 지금 원문 내용. */
@@ -41,10 +48,8 @@ export interface SourceBlockProps {
 	open?: boolean;
 	defaultOpen?: boolean;
 	onOpenChange?: (open: boolean) => void;
-	/** 이을 번역 블록이 정해져 있을 때만 준다. 없으면 `연결` · `다시 연결`이 꺼진다. */
+	/** `연결`(잇기 시작)과, 잇는 중의 `연결 취소`. 없으면 `연결`이 꺼진다. */
 	onLink?: () => void;
-	/** 이을 번역 블록의 앞 글. `연결` 단추의 이름과 말풍선에 붙는다. */
-	linkTarget?: string;
 	onExclude?: () => void;
 	/** 원문이 바뀐 뒤의 `확인`. 연결도 제외도 없는 블록(본문 제목)에서는 `unseen`의 `확인`이다. */
 	onConfirm?: () => void;
@@ -65,12 +70,20 @@ const DEFAULT_LABELS: SourceBlockLabels = {
 	unlink: "연결 끊기",
 	include: "제외 해제",
 	confirm: "확인",
-	relink: "다시 연결",
+	linking: "연결 취소",
 	changed: "바뀜",
-	missing: "삭제됨",
 	changedTitle: "원문이 바뀌었어요",
-	missingTitle: "연결했던 번역이 삭제되었어요",
 	close: "닫기",
+};
+
+/** 왼쪽 자리의 높이. 글 칸 위 여백(6px) 아래 첫 줄이나 카드 머리의 가운데에 단추가 선다. */
+const MARGIN_HEIGHT: Record<SourceBlockAlign, string> = {
+	body: "h-10",
+	title: "h-10",
+	h1: "h-11",
+	h2: "h-10",
+	h3: "h-9",
+	card: "h-13",
 };
 
 /** 가리키거나 초점이 들어오면 보이는 것. 숨은 동안에도 초점을 받고, 터치 화면에서는 늘 보인다. */
@@ -79,11 +92,14 @@ const ON_HOVER =
 /** 쉴 때만 보이는 것. 같은 자리의 단추와 바뀐다. */
 const AT_REST = "opacity-100 group-focus-within/source:opacity-0 group-hover/source:opacity-0 pointer-coarse:opacity-0";
 const ICON_BUTTON = "state-layer size-6 rounded-control bg-transparent text-ink-soft hover:text-ink";
+/** 잇는 중의 `연결` 단추: 켜진 채 늘 보인다. */
+const ICON_BUTTON_ON = "state-layer size-6 rounded-control bg-primary text-on-primary";
 
 export function SourceBlock({
 	state,
 	excluded = false,
-	reason = "changed",
+	align = "body",
+	linking = false,
 	active = false,
 	children,
 	diff,
@@ -91,7 +107,6 @@ export function SourceBlock({
 	defaultOpen = false,
 	onOpenChange,
 	onLink,
-	linkTarget,
 	onExclude,
 	onConfirm,
 	onReset,
@@ -102,7 +117,6 @@ export function SourceBlock({
 	const text = { ...DEFAULT_LABELS, ...labels };
 	const seen = state === "seen";
 	const name = seen ? (excluded ? text.excluded : text.seen) : state === "outdated" ? text.outdated : text.unseen;
-	const linkLabel = linkTarget ? `${text.link}: ${linkTarget}` : text.link;
 	const [prose, setProse] = useState<HTMLDivElement | null>(null);
 	return (
 		<fieldset
@@ -112,14 +126,19 @@ export function SourceBlock({
 			data-state={state}
 			data-excluded={(seen && excluded) || undefined}
 			data-active={active || undefined}
+			data-linking={linking || undefined}
 			className="group/source m-0 grid min-w-0 grid-cols-[3.25rem_minmax(0,1fr)] items-start gap-x-3 border-0 p-0"
 		>
-			{/* 글 칸의 안쪽 여백(6px) 아래 첫 줄(22px)에 맞춰 선다. */}
-			<div data-slot="source-block-margin" className="flex h-8.5 items-center justify-end gap-0.5">
+			<div
+				data-slot="source-block-margin"
+				className={cn("flex items-center justify-end gap-0.5", MARGIN_HEIGHT[align])}
+			>
 				{state === "unseen" ? (
-					onLink || onExclude ? (
+					linking ? (
+						<BlockAction icon={Link2} label={text.linking} onClick={onLink} on />
+					) : onLink || onExclude ? (
 						<>
-							<BlockAction icon={Link2} label={linkLabel} onClick={onLink} hidden />
+							<BlockAction icon={Link2} label={text.link} onClick={onLink} hidden />
 							{onExclude ? <BlockAction icon={Ban} label={text.excluded} onClick={onExclude} hidden /> : null}
 						</>
 					) : onConfirm ? (
@@ -136,16 +155,12 @@ export function SourceBlock({
 				) : null}
 				{state === "outdated" ? (
 					<OutdatedTrigger
-						reason={reason}
 						anchor={prose}
 						diff={diff}
 						open={open}
 						defaultOpen={defaultOpen}
 						onOpenChange={onOpenChange}
 						onConfirm={onConfirm}
-						onLink={onLink}
-						linkTarget={linkTarget}
-						onExclude={onExclude}
 						extra={extra}
 						labels={text}
 					/>
@@ -157,8 +172,9 @@ export function SourceBlock({
 				className={cn(
 					"min-w-0 break-words rounded-control px-2.5 py-1.5 text-type-body transition-colors duration-150 ease-out motion-reduce:transition-none",
 					active && "bg-fill",
+					linking && "bg-selected ring-1 ring-primary",
 					seen && !active ? "text-ink-soft" : "text-ink",
-					seen && excluded && "text-ink-soft opacity-45",
+					seen && excluded && "text-ink-soft opacity-65",
 				)}
 			>
 				{children}
@@ -167,20 +183,27 @@ export function SourceBlock({
 	);
 }
 
-/** 왼쪽 자리의 24px 아이콘 단추. `onClick`이 없으면 꺼진다. */
+/** 왼쪽 자리의 24px 아이콘 단추. `onClick`이 없으면 꺼진다. `on`이면 켜진 채(`primary`) 늘 보인다. */
 function BlockAction({
 	icon,
 	label,
 	onClick,
 	hidden = false,
+	on = false,
 }: {
 	icon: LucideIcon;
 	label: string;
 	onClick: (() => void) | undefined;
 	hidden?: boolean;
+	on?: boolean;
 }) {
 	return (
-		<EditorButton label={label} disabled={!onClick} onClick={onClick} look={cn(ICON_BUTTON, hidden && ON_HOVER)}>
+		<EditorButton
+			label={label}
+			disabled={!onClick}
+			onClick={onClick}
+			look={on ? ICON_BUTTON_ON : cn(ICON_BUTTON, hidden && ON_HOVER)}
+		>
 			<Icon icon={icon} size="sm" />
 		</EditorButton>
 	);

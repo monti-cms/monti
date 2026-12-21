@@ -44,6 +44,7 @@ function FootnoteDemo({ readOnly }: { readOnly?: boolean }) {
 					{notes.map((note, index) => (
 						<FootnoteItem
 							key={note.id}
+							blockId={note.id}
 							number={index + 1}
 							readOnly={readOnly}
 							onNumberClick={
@@ -74,6 +75,8 @@ export const Footnotes: Story = {
 	),
 	play: async ({ canvas, userEvent }) => {
 		const notes = within(canvas.getByRole("region", { name: "각주" }));
+		// 각주마다 블록 id가 달려 번역 칸이 원문 블록과 잇는다.
+		await expect(notes.getAllByRole("listitem")[0]).toHaveAttribute("data-block-id", "bakery");
 		const remove = notes.getByRole("button", { name: "각주 2 지우기" });
 		await expect(hitSize(remove)).toBeGreaterThanOrEqual(24);
 

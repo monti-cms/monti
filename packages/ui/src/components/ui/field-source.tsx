@@ -1,17 +1,18 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { Field as FieldPrimitive } from "@base-ui/react/field";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
-import { X } from "lucide-react";
 import { type ReactNode, use, useRef, useState } from "react";
 import { useOverlayHost } from "../../lib/overlay-host.tsx";
 import { POPUP_POSITIONER } from "../../lib/popup.ts";
 import { cn } from "../../lib/utils.ts";
 import { FieldMarkId } from "./ai-mark.tsx";
 import { Button, buttonVariants } from "./button.tsx";
+import { SOURCE_CARD, SourceCardSections, SourceCardText } from "./source-card.tsx";
 
 // 번역 칸의 원문 값과 상태. 컨트롤 바로 아래에 한 줄로 선다. 확인한 칸(`seen`)에는 부르는 쪽이 그리지 않는다.
 // 평소에는 현재 원문 1줄 말줄임 + 끝에 `확인`(`unseen`) 또는 `바뀜`(`outdated`) 단추만 둔다.
 // 원문 줄이나 `바뀜`을 누르면 `SourceBlock`과 같은 떠 있는 카드가 왼쪽에 열려 전문·비교와 `확인`을 보인다.
+// 카드는 머리(칸 이름 · 상태 · `×`) | 스크롤하는 몸 | 바닥(`extra` · `확인`) 세 구역이다.
 // 카드가 열린 채 같은 Field의 입력칸을 눌러 타이핑해도 카드가 닫히지 않는다.
 
 export interface FieldSourceLabels {
@@ -30,8 +31,10 @@ export interface FieldSourceLabels {
 export interface FieldSourceProps {
 	/** 아직 확인하지 않은 칸(`unseen`)이나 확인한 뒤 원문이 바뀐 칸(`outdated`). */
 	state: "unseen" | "outdated";
-	/** 지금 원문 값. 평소에는 1줄 말줄임으로 보이고, 카드를 열면 전문이 보인다. */
+	/** 지금 원문 값(글 · 칩 · 미디어 이름 등). 평소에는 1줄 말줄임으로 보이고, `detail`이 없으면 카드를 열 때 전문이 보인다. */
 	children: ReactNode;
+	/** `unseen` 카드에 보일 펼친 모습. 1줄 미리보기와 따로 보일 것(긴 목록, 미디어 미리보기)이 있을 때 준다. */
+	detail?: ReactNode;
 	/** 원문이 바뀐 칸의 비교(SourceDiff). 주면 `outdated` 카드 안에 보인다. */
 	diff?: ReactNode;
 	/** 카드가 열렸는지. 주면 바깥이 정하고, 없으면 `defaultOpen`에서 시작해 스스로 기억한다. */
@@ -91,6 +94,7 @@ function nextFocusAfterConfirm(row: HTMLElement | null): HTMLElement | null {
 export function FieldSource({
 	state,
 	children,
+	detail,
 	diff,
 	open: openProp,
 	defaultOpen = false,
@@ -132,11 +136,15 @@ export function FieldSource({
 	const outdated = state === "outdated";
 	const inField = use(FieldMarkId) !== undefined;
 	const previewLabel = inField ? (
-		<FieldPrimitive.Description data-slot="field-source-description" render={<span />} className="block truncate">
+		<FieldPrimitive.Description
+			data-slot="field-source-description"
+			render={<span />}
+			className="block min-w-0 truncate"
+		>
 			{children}
 		</FieldPrimitive.Description>
 	) : (
-		<span className="block truncate">{children}</span>
+		<span className="block min-w-0 truncate">{children}</span>
 	);
 	const previewButton = (
 		<ButtonPrimitive
@@ -146,7 +154,7 @@ export function FieldSource({
 			aria-haspopup="dialog"
 			aria-label={name ? `${name} ${source}` : undefined}
 			onClick={() => setOpen(!open)}
-			className="h-6 min-w-6 max-w-full cursor-pointer rounded-mark bg-transparent text-start text-ink-soft text-type-caption leading-6 outline-none transition-colors hover:text-ink focus-visible:outline-1 focus-visible:outline-focus"
+			className="flex min-h-6 min-w-6 max-w-full cursor-pointer items-center overflow-hidden rounded-mark bg-transparent text-start text-ink-soft text-type-caption outline-none transition-colors hover:text-ink focus-visible:outline-1 focus-visible:outline-focus"
 		>
 			{previewLabel}
 		</ButtonPrimitive>
@@ -217,33 +225,26 @@ export function FieldSource({
 					<PopoverPrimitive.Popup
 						data-slot="field-source-card"
 						data-monti-surface="popover"
-						className="data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 flex w-88 max-w-(--available-width) origin-(--transform-origin) flex-col gap-2.5 rounded-around-3 bg-popover p-3 font-sans text-ink shadow-float outline-hidden duration-100 ease-out data-anchor-hidden:invisible data-closed:animate-out data-open:animate-in motion-reduce:animate-none"
+						className={`${SOURCE_CARD} data-anchor-hidden:invisible`}
 					>
-						<div className="flex items-center gap-2">
-							<PopoverPrimitive.Title
-								className={cn(
-									"min-w-0 flex-1 font-semibold text-type-label",
-									outdated ? "text-status-changed" : "text-ink-soft",
-								)}
-							>
-								{outdated ? changedTitle : source}
-							</PopoverPrimitive.Title>
-							<Button variant="quiet" size="xs" iconOnly aria-label={close} onClick={() => setOpen(false)}>
-								<X className="size-4" strokeWidth={1.75} aria-hidden="true" />
-							</Button>
-						</div>
-						<div
-							data-slot="field-source-diff"
-							className="wrap-anywhere max-h-56 overflow-y-auto rounded-control bg-fill p-2.5 text-ink text-type-body leading-relaxed"
+						<SourceCardSections
+							name={name}
+							status={outdated ? changedTitle : source}
+							changed={outdated}
+							closeLabel={close}
+							onClose={() => setOpen(false)}
+							bodySlot="field-source-diff"
+							footer={
+								<>
+									{outdated ? extra : null}
+									<Button variant="primary" size="sm" disabled={disabled} onClick={confirmAndFocus}>
+										{confirm}
+									</Button>
+								</>
+							}
 						>
-							{outdated && diff != null ? diff : children}
-						</div>
-						<div className="flex items-center justify-end gap-1.5">
-							{outdated ? extra : null}
-							<Button variant="primary" size="sm" disabled={disabled} onClick={confirmAndFocus}>
-								{confirm}
-							</Button>
-						</div>
+							{outdated && diff != null ? diff : <SourceCardText>{detail ?? children}</SourceCardText>}
+						</SourceCardSections>
 					</PopoverPrimitive.Popup>
 				</PopoverPrimitive.Positioner>
 			</PopoverPrimitive.Portal>

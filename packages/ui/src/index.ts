@@ -123,6 +123,11 @@ export {
 	type ProposalCardProps,
 	type ProposalItem,
 } from "./patterns/proposal-card.tsx";
+export {
+	RemovedSourcePopover,
+	type RemovedSourcePopoverLabels,
+	type RemovedSourcePopoverProps,
+} from "./patterns/removed-source-popover.tsx";
 export { SearchInput, type SearchInputProps } from "./patterns/search-input.tsx";
 export {
 	Sidebar,
@@ -134,6 +139,7 @@ export {
 } from "./patterns/sidebar.tsx";
 export {
 	SourceBlock,
+	type SourceBlockAlign,
 	type SourceBlockLabels,
 	type SourceBlockProps,
 	type TranslationState,

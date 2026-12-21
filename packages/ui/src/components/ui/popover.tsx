@@ -36,6 +36,8 @@ export interface PopoverProps {
 	title?: ReactNode;
 	children: ReactNode;
 	align?: "start" | "center" | "end";
+	/** 팝오버가 여는 버튼의 어느 쪽에 서는지. 기본 `"bottom"`. 자리가 모자라면 반대쪽으로 넘어간다. */
+	side?: "top" | "bottom" | "left" | "right";
 	/** `"md"`는 칸과 스위치를 담는 설정 판(너비 288px, 넉넉한 여백). 기본 `"sm"`은 내용만큼 넓어진다. */
 	size?: "sm" | "md";
 	open?: boolean;
@@ -53,6 +55,7 @@ export function Popover({
 	title,
 	children,
 	align = "start",
+	side = "bottom",
 	size = "sm",
 	onOpenChange,
 	restoreFocus = true,
@@ -68,7 +71,7 @@ export function Popover({
 		>
 			<PopoverPrimitive.Trigger data-slot="popover-trigger" render={trigger} />
 			<PopoverPrimitive.Portal container={host.container}>
-				<PopoverPrimitive.Positioner {...POPUP_POSITIONER} align={align} sideOffset={6} className="isolate">
+				<PopoverPrimitive.Positioner {...POPUP_POSITIONER} side={side} align={align} sideOffset={6} className="isolate">
 					<PopoverPrimitive.Popup
 						finalFocus={restoreFocus ? undefined : false}
 						data-slot="popover-content"

@@ -23,20 +23,56 @@ type Story = StoryObj<typeof meta>;
 
 export const Unseen: Story = {
 	name: "확인 안 함",
-	args: { onLink: fn(), linkTarget: "Monti needs an API key…", onExclude: fn() },
+	args: { onLink: fn(), onExclude: fn() },
 	play: async ({ args, canvas, userEvent }) => {
-		await userEvent.click(canvas.getByRole("button", { name: "연결: Monti needs an API key…" }));
+		await userEvent.click(canvas.getByRole("button", { name: "연결" }));
 		await expect(args.onLink).toHaveBeenCalledOnce();
 		await userEvent.click(canvas.getByRole("button", { name: "번역 안 함" }));
 		await expect(args.onExclude).toHaveBeenCalledOnce();
 	},
 };
 
-export const UnseenNoTarget: Story = {
-	name: "확인 안 함 · 이을 블록 없음",
+export const UnseenNoLink: Story = {
+	name: "확인 안 함 · 이을 수 없음",
 	args: { onExclude: fn() },
 	play: async ({ canvas }) => {
 		await expect(canvas.getByRole("button", { name: "연결" })).toBeDisabled();
+	},
+};
+
+/** 잇는 중: 글 칸이 고른 면과 1px `primary` 테두리로 서고, `연결` 자리 단추가 켜진 채 `연결 취소`가 된다. `번역 안 함`은 숨는다. */
+export const Linking: Story = {
+	name: "잇는 중",
+	args: { linking: true, onLink: fn(), onExclude: fn() },
+	play: async ({ args, canvas, canvasElement, userEvent }) => {
+		await expect(canvas.queryByRole("button", { name: "번역 안 함" })).toBeNull();
+		const cancel = canvas.getByRole("button", { name: "연결 취소" });
+		await expect(getComputedStyle(cancel).opacity).toBe("1");
+		const content = canvasElement.querySelector('[data-slot="source-block-content"]') as HTMLElement;
+		await expect(getComputedStyle(content).boxShadow).not.toBe("none");
+		await userEvent.click(cancel);
+		await expect(args.onLink).toHaveBeenCalledOnce();
+	},
+};
+
+/** 왼쪽 자리는 글 칸 첫 줄(제목 · 카드 머리)의 모양에 따라 높이가 바뀌어, 단추가 그 가운데에 선다. */
+export const Align: Story = {
+	name: "왼쪽 자리 맞춤 · 제목과 카드",
+	render: () => (
+		<>
+			<SourceBlock state="seen" align="title" onReset={fn()}>
+				<span className="font-semibold text-type-title">API 키 넣기</span>
+			</SourceBlock>
+			<SourceBlock state="seen" align="card" onReset={fn()}>
+				<div className="flex h-12 items-center rounded-control bg-fill px-3 text-type-label">settings-api-key.png</div>
+			</SourceBlock>
+		</>
+	),
+	play: async ({ canvasElement }) => {
+		const heights = [...canvasElement.querySelectorAll('[data-slot="source-block-margin"]')].map(
+			(node) => node.getBoundingClientRect().height,
+		);
+		await expect(heights).toEqual([40, 52]);
 	},
 };
 
@@ -62,7 +98,10 @@ export const SeenActive: Story = {
 export const Excluded: Story = {
 	name: "번역 안 함",
 	args: { state: "seen", excluded: true, onReset: fn() },
-	play: async ({ canvas }) => {
+	play: async ({ canvas, canvasElement }) => {
+		// 흐려도 읽힌다: 글 칸은 65%로만 흐려진다.
+		const content = canvasElement.querySelector('[data-slot="source-block-content"]') as HTMLElement;
+		await expect(getComputedStyle(content).opacity).toBe("0.65");
 		await expect(canvas.getByRole("group", { name: "번역 안 함" })).toBeVisible();
 		await expect(canvas.getByRole("button", { name: "제외 해제" })).toBeEnabled();
 	},
@@ -122,30 +161,6 @@ export const OutdatedActive: Story = {
 		await expect(getComputedStyle(content).backgroundColor).not.toBe(getComputedStyle(block).backgroundColor);
 		const trigger = canvas.getByRole("button", { name: "바뀜" });
 		await expect(trigger.getBoundingClientRect().right).toBeLessThanOrEqual(content.getBoundingClientRect().left);
-	},
-};
-
-export const OutdatedMissing: Story = {
-	name: "연결했던 번역 삭제됨 · 카드 열림",
-	args: { state: "outdated", reason: "missing", defaultOpen: true, onLink: fn(), onExclude: fn() },
-	play: async ({ args, canvas, userEvent }) => {
-		await expect(canvas.getByRole("button", { name: "삭제됨" })).toBeVisible();
-		await screen.findByRole("dialog", { name: "연결했던 번역이 삭제되었어요" });
-		await userEvent.click(screen.getByRole("button", { name: "다시 연결" }));
-		await expect(args.onLink).toHaveBeenCalledOnce();
-		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-	},
-};
-
-export const OutdatedMissingNoTarget: Story = {
-	name: "연결했던 번역 삭제됨 · 이을 블록 없음",
-	args: { state: "outdated", reason: "missing", onExclude: fn() },
-	play: async ({ args, canvas, userEvent }) => {
-		await userEvent.click(canvas.getByRole("button", { name: "삭제됨" }));
-		await screen.findByRole("dialog", { name: "연결했던 번역이 삭제되었어요" });
-		await expect(screen.getByRole("button", { name: "다시 연결" })).toBeDisabled();
-		await userEvent.click(screen.getByRole("button", { name: "번역 안 함" }));
-		await expect(args.onExclude).toHaveBeenCalledOnce();
 	},
 };
 

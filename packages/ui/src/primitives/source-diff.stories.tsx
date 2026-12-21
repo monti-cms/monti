@@ -8,9 +8,9 @@ const meta = {
 	component: SourceDiff,
 	decorators: [
 		(Story) => (
-			<p className="max-w-80 text-ink text-type-body">
+			<div className="max-w-80">
 				<Story />
-			</p>
+			</div>
 		),
 	],
 } satisfies Meta<typeof SourceDiff>;
@@ -24,7 +24,11 @@ export const Added: Story = {
 		parts: [{ text: "API 키는 " }, { text: "설정 › 연결에서 " }, { text: "만든다.", change: "added" }],
 	},
 	play: async ({ canvas }) => {
-		await expect(canvas.getByText("만든다.").tagName).toBe("INS");
+		// 더한 글은 아래 `현재 원문` 줄에만 선다.
+		const added = canvas.getByText("만든다.");
+		await expect(added.tagName).toBe("INS");
+		await expect(added.closest('[data-slot="source-diff-after"]')).toHaveTextContent("현재 원문");
+		await expect(canvas.getByText("이전 원문")).toBeVisible();
 	},
 };
 
@@ -34,7 +38,11 @@ export const Removed: Story = {
 		parts: [{ text: "키는 " }, { text: "한 번만 ", change: "removed" }, { text: "보인다." }],
 	},
 	play: async ({ canvas }) => {
-		await expect(canvas.getByText("한 번만").tagName).toBe("DEL");
+		// 지운 글은 위 `이전 원문` 줄에만 선다.
+		const removed = canvas.getByText("한 번만");
+		await expect(removed.tagName).toBe("DEL");
+		await expect(removed.closest('[data-slot="source-diff-before"]')).not.toBeNull();
+		await expect(canvas.getAllByText("한 번만")).toHaveLength(1);
 	},
 };
 
@@ -65,5 +73,22 @@ export const Replaced: Story = {
 	play: async ({ canvas }) => {
 		await expect(canvas.getByText("예전에 확인했던 짧은 안내 문장입니다.").tagName).toBe("DEL");
 		await expect(canvas.getByText(/내용을 처음부터 다시 쓴/).tagName).toBe("INS");
+	},
+};
+
+export const CustomLabels: Story = {
+	name: "줄 이름 바꾸기",
+	args: {
+		labels: { before: "Before", after: "Now" },
+		parts: [
+			{ text: "The key is shown " },
+			{ text: "once", change: "removed" },
+			{ text: "only once", change: "added" },
+			{ text: "." },
+		],
+	},
+	play: async ({ canvas }) => {
+		await expect(canvas.getByText("Before")).toBeVisible();
+		await expect(canvas.getByText("Now")).toBeVisible();
 	},
 };

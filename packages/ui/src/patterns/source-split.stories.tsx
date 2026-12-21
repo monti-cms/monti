@@ -3,6 +3,7 @@ import { type ReactNode, useState } from "react";
 import { expect, fn, waitFor } from "storybook/test";
 import { ScrollArea, Textarea } from "../foundation.ts";
 import { FreshSource, MixedSource } from "../stories/translation-demo.tsx";
+import { Banner } from "./banner.tsx";
 import { LocaleMenu, type LocaleMenuItem } from "./locale-menu.tsx";
 import { SourceSplit } from "./source-split.tsx";
 import { TranslationSummary } from "./translation-summary.tsx";
@@ -25,7 +26,7 @@ const ACTIVE = 1;
 /** 번역 칸: 제목 칸과 본문. 제목 칸은 값을 스스로 들고 있어, 새로 만들어지면 친 글이 사라진다. */
 function TargetPane({ scroll = true }: { scroll?: boolean }) {
 	return (
-		<ScrollArea fade scroll={scroll}>
+		<ScrollArea scroll={scroll}>
 			<div className="flex flex-col gap-4 px-8 py-6 text-ink text-type-body">
 				<div className="px-2.5">
 					<Textarea variant="title" rows={1} defaultValue="Adding an API key" aria-label="제목" />
@@ -47,6 +48,7 @@ function Demo({
 	locale = "en",
 	outdated = 2,
 	unseen = 1,
+	banner,
 }: {
 	initialOpen?: boolean;
 	initialAligned?: boolean;
@@ -54,6 +56,7 @@ function Demo({
 	locale?: string;
 	outdated?: number;
 	unseen?: number;
+	banner?: ReactNode;
 }) {
 	const [open, setOpen] = useState(initialOpen);
 	const [aligned, setAligned] = useState(initialAligned ?? false);
@@ -68,6 +71,7 @@ function Demo({
 			source={source}
 			targetHeader={<LocaleMenu locales={LOCALES} value={locale} sourceLocale="ko" onValueChange={fn()} onAdd={fn()} />}
 			toolbar={<TranslationSummary outdated={outdated} unseen={unseen} />}
+			banner={banner}
 		>
 			<TargetPane scroll={!shared} />
 		</SourceSplit>
@@ -115,6 +119,46 @@ export const SourceLocale: Story = {
 	play: async ({ canvas }) => {
 		await expect(canvas.queryByRole("button", { name: "원문 보기" })).toBeNull();
 		await expect(canvas.getByRole("button", { name: "언어: 한국어" })).toBeVisible();
+	},
+};
+
+/** 도구는 언어 메뉴 바로 뒤 왼쪽에 모인다(머리 줄 끝으로 밀리지 않는다). */
+export const ToolbarStart: Story = {
+	name: "도구는 언어 메뉴 뒤",
+	render: () => <Demo initialOpen={false} />,
+	play: async ({ canvas }) => {
+		const open = canvas.getByRole("button", { name: "원문 보기" }).getBoundingClientRect();
+		const summary = canvas.getByRole("button", { name: /다음 원문 바뀜으로 이동/ }).getBoundingClientRect();
+		await expect(summary.left - open.right).toBeLessThanOrEqual(8);
+	},
+};
+
+/** 원문 · 언어 메뉴 · 도구가 모두 없으면 머리 줄이 사라지고 번역 칸이 판 위까지 올라온다. */
+export const NoHeader: Story = {
+	name: "머리 줄 없음 · 원문 언어 하나",
+	render: () => (
+		<SourceSplit open={false} onOpenChange={fn()} sourceLabel="원문 · 한국어">
+			<TargetPane />
+		</SourceSplit>
+	),
+	play: async ({ canvasElement }) => {
+		await expect(canvasElement.querySelector('[data-slot="source-split-header"]')).toBeNull();
+		const split = canvasElement.querySelector('[data-slot="source-split"]') as HTMLElement;
+		const target = canvasElement.querySelector('[data-slot="source-split-target"]') as HTMLElement;
+		await expect(target.getBoundingClientRect().top).toBe(split.getBoundingClientRect().top);
+	},
+};
+
+/** 머리 줄과 두 칸 사이에 알림 띠가 선다. */
+export const WithBanner: Story = {
+	name: "알림 띠",
+	render: () => <Demo banner={<Banner>연결할 번역 블록을 고르세요</Banner>} />,
+	play: async ({ canvas, canvasElement }) => {
+		const banner = canvas.getByRole("status");
+		const header = canvasElement.querySelector('[data-slot="source-split-header"]') as HTMLElement;
+		const body = canvasElement.querySelector('[data-slot="source-split-body"]') as HTMLElement;
+		await expect(banner.getBoundingClientRect().top).toBeGreaterThanOrEqual(header.getBoundingClientRect().bottom);
+		await expect(banner.getBoundingClientRect().bottom).toBeLessThanOrEqual(body.getBoundingClientRect().top);
 	},
 };
 

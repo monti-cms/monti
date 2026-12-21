@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, screen, waitFor } from "storybook/test";
+import { Chip } from "../../primitives/chip.tsx";
 import { SourceDiff } from "../../primitives/source-diff.tsx";
 import { Field } from "./field.tsx";
 import { FieldSource } from "./field-source.tsx";
@@ -61,7 +62,10 @@ export const Outdated: Story = {
 	play: async ({ args, canvas, userEvent }) => {
 		await expect(canvas.queryByRole("button", { name: "요약 확인" })).toBeNull();
 		await userEvent.click(canvas.getByRole("button", { name: "요약 바뀜" }));
-		await waitFor(() => expect(screen.getByText("원문이 바뀌었어요")).toBeVisible());
+		// 카드 머리에 칸 이름과 상태가 서고, 몸에는 이전 · 현재 원문 비교가 선다.
+		const card = await screen.findByRole("dialog", { name: "요약 원문이 바뀌었어요" });
+		await waitFor(() => expect(card).toBeVisible());
+		await expect(card).toHaveTextContent("이전 원문");
 		await userEvent.click(screen.getByRole("button", { name: "확인" }));
 		await expect(args.onConfirm).toHaveBeenCalledOnce();
 	},
@@ -93,6 +97,43 @@ export const OutdatedMedia: Story = {
 			<FieldSource {...args} />
 		</div>
 	),
+};
+
+/** 원문 값이 글이 아닐 때(태그 칸): 1줄에는 칩이 서고, 카드는 `detail`로 펼친 모습을 보인다. */
+export const RichValue: Story = {
+	name: "칩 값 · 펼친 모습",
+	args: {
+		name: "태그",
+		cardSide: "bottom",
+		children: (
+			<span className="inline-flex gap-1">
+				<Chip>보안</Chip>
+				<Chip>API</Chip>
+				<Chip>설정</Chip>
+			</span>
+		),
+		detail: (
+			<span className="flex flex-wrap gap-1">
+				<Chip>보안</Chip>
+				<Chip>API</Chip>
+				<Chip>설정</Chip>
+				<Chip>처음 쓰는 사람</Chip>
+			</span>
+		),
+	},
+	render: (args) => (
+		<Field label="태그">
+			<Input defaultValue="security, api" />
+			<FieldSource {...args} />
+		</Field>
+	),
+	play: async ({ canvas, userEvent }) => {
+		const preview = canvas.getByRole("button", { name: "태그 원문" });
+		await expect(preview.getBoundingClientRect().height).toBeGreaterThanOrEqual(24);
+		await userEvent.click(preview);
+		const card = await screen.findByRole("dialog", { name: "태그 원문" });
+		await expect(card).toHaveTextContent("처음 쓰는 사람");
+	},
 };
 
 export const EmptySource: Story = {

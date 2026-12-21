@@ -24,3 +24,24 @@ export const Default: Story = {
 		await waitFor(() => expect(screen.getByRole("textbox", { name: "주소" })).toBeVisible());
 	},
 };
+
+/** `side="top"`이면 여는 버튼 위에 선다. */
+export const Top: Story = {
+	name: "위쪽에 열기",
+	args: { side: "top" },
+	decorators: [
+		(Story) => (
+			<div className="flex h-56 items-end">
+				<Story />
+			</div>
+		),
+	],
+	play: async ({ canvas, userEvent }) => {
+		const trigger = canvas.getByRole("button", { name: "링크 넣기" });
+		await userEvent.click(trigger);
+		const dialog = await screen.findByRole("dialog", { name: "링크" });
+		await waitFor(() =>
+			expect(dialog.getBoundingClientRect().bottom).toBeLessThanOrEqual(trigger.getBoundingClientRect().top),
+		);
+	},
+};

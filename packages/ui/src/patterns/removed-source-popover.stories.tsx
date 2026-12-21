@@ -1,0 +1,60 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, fn, screen, waitFor } from "storybook/test";
+import { RemovedSourcePopover } from "./removed-source-popover.tsx";
+
+const meta = {
+	title: "Translation/RemovedSourcePopover",
+	tags: ["autodocs"],
+	component: RemovedSourcePopover,
+	args: {
+		onKeep: fn(),
+		onRemove: fn(),
+		children: "키가 새어 나갔다면 그 키를 지우고 새로 만든다. 지운 키로는 더 부를 수 없다.",
+	},
+	decorators: [
+		(Story) => (
+			<div className="flex h-72 items-end">
+				<Story />
+			</div>
+		),
+	],
+} satisfies Meta<typeof RemovedSourcePopover>;
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+/** `원문 삭제`를 누르면 위로 팝오버가 열리고, 초점은 안전한 `번역 유지`에 먼저 선다. */
+export const Default: Story = {
+	name: "원문 삭제 · 번역 유지",
+	play: async ({ args, canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "원문 삭제" }));
+		const dialog = await screen.findByRole("dialog", { name: "연결했던 원문이 삭제되었어요" });
+		await expect(dialog).toHaveTextContent("삭제된 이전 원문");
+		const keep = screen.getByRole("button", { name: "번역 유지" });
+		await waitFor(() => expect(keep).toHaveFocus());
+		await userEvent.click(keep);
+		await expect(args.onKeep).toHaveBeenCalledOnce();
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	},
+};
+
+export const Remove: Story = {
+	name: "번역 삭제",
+	args: { defaultOpen: true },
+	play: async ({ args, userEvent }) => {
+		await screen.findByRole("dialog", { name: "연결했던 원문이 삭제되었어요" });
+		await userEvent.click(screen.getByRole("button", { name: "번역 삭제" }));
+		await expect(args.onRemove).toHaveBeenCalledOnce();
+		await expect(args.onKeep).not.toHaveBeenCalled();
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	},
+};
+
+export const LongSource: Story = {
+	name: "긴 이전 원문",
+	args: {
+		defaultOpen: true,
+		children:
+			"관리자 화면에서 API 키를 만들고, 그 키를 서버의 환경 변수에 넣은 뒤 다시 시작하면 Monti가 모델을 부를 수 있다. 키는 만든 직후 한 번만 보이므로 바로 안전한 곳에 적어 둔다. https://example.com/docs/settings/connections/api-keys",
+	},
+};

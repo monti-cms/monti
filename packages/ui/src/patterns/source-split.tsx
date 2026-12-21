@@ -4,7 +4,9 @@ import { Button, Icon, ScrollArea, Tooltip } from "../foundation.ts";
 import { useDragSize } from "../lib/use-drag-size.ts";
 import { focusRing } from "../lib/utils.ts";
 
-// 편집 판 안을 원문 칸과 번역 칸으로 나누는 틀. 40px 머리 줄은 열려도 닫혀도 늘 선다.
+// 편집 판 안을 원문 칸과 번역 칸으로 나누는 틀. 40px 머리 줄은 열려도 닫혀도 서고, 원문 · 언어 메뉴 · 도구가 모두 없을 때만
+// (원문 언어 하나뿐인 글) 사라져 그 높이를 본문에 돌려준다. 번역 칸 머리의 도구는 언어 메뉴 바로 뒤 왼쪽에 모인다.
+// `banner`는 머리 줄과 두 칸 사이에 선다(잇는 중 안내 등).
 // 번역 칸(children)은 여닫거나 행 맞춤을 전환해도 같은 자리에 남아 편집기가 새로 만들어지지 않는다(커서와 되돌리기 기록 유지).
 
 export interface SourceSplitLabels {
@@ -34,8 +36,10 @@ export interface SourceSplitProps {
 	source?: ReactNode;
 	/** 번역 칸 머리의 앞(LocaleMenu). */
 	targetHeader?: ReactNode;
-	/** 번역 칸 머리의 끝(TranslationSummary, 나중의 AI 단추). 닫혀도 남는다. */
+	/** 번역 칸 머리에서 언어 메뉴 뒤에 붙는 도구(TranslationSummary, 나중의 AI 단추). 닫혀도 남는다. */
 	toolbar?: ReactNode;
+	/** 머리 줄과 두 칸 사이에 서는 알림 띠(Banner). */
+	banner?: ReactNode;
 	/** 원문 칸이 차지하는 몫(0~1). 주면 바깥이 정하고, 없으면 `defaultRatio`에서 시작해 스스로 기억한다. */
 	ratio?: number;
 	defaultRatio?: number;
@@ -71,6 +75,7 @@ export function SourceSplit({
 	source,
 	targetHeader,
 	toolbar,
+	banner,
 	ratio: ratioProp,
 	defaultRatio = 0.5,
 	onRatioChange,
@@ -102,6 +107,7 @@ export function SourceSplit({
 	};
 	const split = { "--monti-split": `${ratio * 100}%` } as CSSProperties;
 	const alignTooltip = aligned ? alignOffLabel : alignOnLabel;
+	const hasHeader = source != null || targetHeader != null || toolbar != null;
 	return (
 		<div
 			ref={setBox}
@@ -111,48 +117,58 @@ export function SourceSplit({
 			style={split}
 			className="relative flex size-full min-h-0 min-w-0 flex-col font-sans text-ink"
 		>
-			<div data-slot="source-split-header" className="flex h-10 flex-none items-center border-line-soft border-b">
-				{shown ? (
-					<div className="flex h-full w-(--monti-split) min-w-0 flex-none items-center gap-1 ps-6 pe-4">
-						<span className="min-w-0 truncate font-semibold text-ink-soft text-type-label">{sourceLabel}</span>
-						<span className="flex-1" />
-						{onAlignedChange ? (
-							<Tooltip label={alignTooltip}>
-								<Button
-									variant={aligned ? "secondary" : "quiet"}
-									size="xs"
-									iconOnly
-									aria-pressed={aligned}
-									aria-label={alignName}
-									onClick={() => onAlignedChange(!aligned)}
-								>
-									<Icon icon={Rows2} />
-								</Button>
-							</Tooltip>
-						) : null}
-						<Button variant="quiet" size="xs" iconOnly aria-label={closeLabel} onClick={() => onOpenChange(false)}>
-							<Icon icon={X} />
-						</Button>
-					</div>
-				) : null}
-				<div className="flex h-full min-w-0 flex-1 items-center gap-2 ps-3 pe-3">
-					{targetHeader}
-					{!shown && source != null ? (
-						<>
-							<span aria-hidden="true" className="h-4 w-px flex-none bg-line-soft" />
-							<Button variant="quiet" size="xs" onClick={() => onOpenChange(true)}>
-								<Icon icon={Columns2} />
-								{openLabel}
+			{hasHeader ? (
+				<div data-slot="source-split-header" className="flex h-10 flex-none items-center border-line-soft border-b">
+					{shown ? (
+						<div className="flex h-full w-(--monti-split) min-w-0 flex-none items-center gap-1 ps-6 pe-4">
+							<span className="min-w-0 truncate font-semibold text-ink-soft text-type-label">{sourceLabel}</span>
+							<span className="flex-1" />
+							{onAlignedChange ? (
+								<Tooltip label={alignTooltip}>
+									<Button
+										variant={aligned ? "secondary" : "quiet"}
+										size="xs"
+										iconOnly
+										aria-pressed={aligned}
+										aria-label={alignName}
+										onClick={() => onAlignedChange(!aligned)}
+									>
+										<Icon icon={Rows2} />
+									</Button>
+								</Tooltip>
+							) : null}
+							<Button variant="quiet" size="xs" iconOnly aria-label={closeLabel} onClick={() => onOpenChange(false)}>
+								<Icon icon={X} />
 							</Button>
-						</>
+						</div>
 					) : null}
-					<span className="flex-1" />
-					{toolbar}
+					<div className="flex h-full min-w-0 flex-1 items-center gap-2 ps-3 pe-3">
+						{targetHeader}
+						{!shown && source != null ? (
+							<>
+								<span aria-hidden="true" className="h-4 w-px flex-none bg-line-soft" />
+								<Button variant="quiet" size="xs" onClick={() => onOpenChange(true)}>
+									<Icon icon={Columns2} />
+									{openLabel}
+								</Button>
+							</>
+						) : null}
+						{toolbar}
+					</div>
 				</div>
-			</div>
+			) : null}
+			{banner == null ? null : (
+				// 띠는 경계 손잡이 위에 서서 손잡이의 선을 가린다. 띠 둘레의 빈 곳은 손잡이를 그대로 누를 수 있다.
+				<div
+					data-slot="source-split-banner"
+					className="pointer-events-none relative z-20 flex-none px-3 pt-3 *:pointer-events-auto"
+				>
+					{banner}
+				</div>
+			)}
 			{/* 바깥 ScrollArea는 shared일 때만 켜져, 행 맞춤을 껐다 켜도 children이 새로 마운트되지 않는다. */}
 			<div className="flex min-h-0 min-w-0 flex-1 flex-col">
-				<ScrollArea fade scroll={shared}>
+				<ScrollArea scroll={shared}>
 					<div
 						data-slot="source-split-body"
 						className={shared ? "flex min-w-0 items-start" : "flex min-h-0 min-w-0 flex-1 overflow-hidden"}
@@ -168,7 +184,7 @@ export function SourceSplit({
 								}
 							>
 								{/* 끝 12px은 경계 손잡이(24px)가 덮는 자리라, 스크롤 막대가 손잡이 밑에 깔리지 않게 비운다. */}
-								<ScrollArea fade scroll={!shared}>
+								<ScrollArea scroll={!shared}>
 									<div data-slot="source-split-source-body" className="flex flex-col gap-3 ps-3 pe-5 pt-10.5 pb-12">
 										{source}
 									</div>

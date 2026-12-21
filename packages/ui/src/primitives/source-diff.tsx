@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
-// 확인한 뒤 원문 글이 어떻게 바뀌었는지 보인다. 빨강은 Monti의 제안에만 쓰므로, 바뀐 곳은 `status-changed` 밑줄과 취소선으로 그린다.
+// 확인한 뒤 원문 글이 어떻게 바뀌었는지 보인다. `이전 원문`과 `현재 원문`을 두 줄로 쌓은 상자다.
+// 위 줄은 지운 글을 옅은 위험 면에 취소선으로, 아래 줄은 더한 글을 고른 면(`selected`)에 굵은 본 글자로 짚는다.
 
 export interface SourceDiffPart {
 	text: string;
@@ -11,63 +12,78 @@ export interface SourceDiffPart {
 export interface SourceDiffProps {
 	/** 부르는 쪽이 확인했던 원문과 지금 원문으로 만든 조각들. */
 	parts: readonly SourceDiffPart[];
+	/** 두 줄의 이름. 기본 `이전 원문` · `현재 원문`. */
+	labels?: { before?: string; after?: string };
 }
 
-function splitWholeReplacement(parts: readonly SourceDiffPart[]) {
-	let removed = "";
-	let added = "";
+/** 남는 글 없이 통째로 바뀐 비교인지. 그러면 줄 전체가 바뀐 것이라 줄 안에서 따로 짚지 않는다. */
+function isWholeReplacement(parts: readonly SourceDiffPart[]) {
+	let removed = false;
+	let added = false;
 	for (const { text, change } of parts) {
-		if (change === "removed") removed += text;
-		else if (change === "added") added += text;
-		else if (text.trim() !== "") return null;
+		if (change === "removed") removed ||= text !== "";
+		else if (change === "added") added ||= text !== "";
+		else if (text.trim() !== "") return false;
 	}
-	return removed && added ? { removed, added } : null;
+	return removed && added;
 }
 
-/**
- * 원문 글의 비교. 일부만 바뀌었으면 더한 글에 주황 밑줄, 지운 글에 취소선을 인라인으로 그린다.
- * 남는 글 없이 통째로 바뀌었으면 취소선 친 이전 글과 새 글을 구분선으로 위아래 나눠 밑줄 과밀을 피한다.
- */
-export function SourceDiff({ parts }: SourceDiffProps) {
-	const replaced = splitWholeReplacement(parts);
-	if (replaced) {
-		return (
-			<span data-slot="source-diff" data-kind="replace" className="flex flex-col gap-2">
-				<del data-slot="source-diff-removed" className="text-ink-soft line-through decoration-status-changed">
-					{replaced.removed}
-				</del>
-				<span aria-hidden="true" className="h-px bg-line-soft" />
-				<ins data-slot="source-diff-added" className="text-ink no-underline">
-					{replaced.added}
-				</ins>
-			</span>
-		);
-	}
+/** 한 줄(`before`는 그대로인 글 + 지운 글, `after`는 그대로인 글 + 더한 글)의 조각들. */
+function rowPieces(parts: readonly SourceDiffPart[], side: "before" | "after", whole: boolean) {
 	const pieces: ReactNode[] = [];
 	let offset = 0;
 	for (const { text, change } of parts) {
 		const key = `${offset}-${change ?? "same"}`;
 		offset += text.length;
 		if (text === "") continue;
-		if (change === "added") {
+		if (change === "removed" && side === "before") {
+			pieces.push(
+				<del
+					key={key}
+					data-slot="source-diff-removed"
+					className={whole ? "no-underline" : "rounded-mark bg-danger-soft px-0.5 text-danger line-through"}
+				>
+					{text}
+				</del>,
+			);
+		} else if (change === "added" && side === "after") {
 			pieces.push(
 				<ins
 					key={key}
 					data-slot="source-diff-added"
-					className="text-ink underline decoration-2 decoration-status-changed underline-offset-2"
+					className={whole ? "no-underline" : "rounded-mark bg-selected px-0.5 font-semibold text-ink no-underline"}
 				>
 					{text}
 				</ins>,
 			);
-		} else if (change === "removed") {
-			pieces.push(
-				<del key={key} data-slot="source-diff-removed" className="text-ink-soft line-through decoration-status-changed">
-					{text}
-				</del>,
-			);
-		} else {
+		} else if (change === undefined && !(whole && text.trim() === "")) {
 			pieces.push(text);
 		}
 	}
-	return <span data-slot="source-diff">{pieces}</span>;
+	return pieces;
+}
+
+/**
+ * 원문 글의 비교. 위 줄 `이전 원문`(채운 면)에 지운 글, 아래 줄 `현재 원문`(흰 판)에 더한 글을 짚는다.
+ * 통째로 바뀌었으면 두 줄이 그대로 이전 · 지금 글이라 줄 안에서 따로 짚지 않는다.
+ */
+export function SourceDiff({ parts, labels }: SourceDiffProps) {
+	const { before = "이전 원문", after = "현재 원문" } = labels ?? {};
+	const whole = isWholeReplacement(parts);
+	return (
+		<div
+			data-slot="source-diff"
+			data-kind={whole ? "replace" : "inline"}
+			className="flex flex-col overflow-hidden rounded-control border border-line-soft font-sans text-ink text-type-body"
+		>
+			<div data-slot="source-diff-before" className="flex flex-col gap-0.5 bg-fill px-3 py-2">
+				<span className="font-semibold text-ink-soft text-type-caption">{before}</span>
+				<p className="wrap-anywhere m-0">{rowPieces(parts, "before", whole)}</p>
+			</div>
+			<div data-slot="source-diff-after" className="flex flex-col gap-0.5 border-line-soft border-t bg-block px-3 py-2">
+				<span className="font-semibold text-ink-soft text-type-caption">{after}</span>
+				<p className="wrap-anywhere m-0">{rowPieces(parts, "after", whole)}</p>
+			</div>
+		</div>
+	);
 }

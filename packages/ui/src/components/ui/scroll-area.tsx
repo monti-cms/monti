@@ -10,8 +10,6 @@ export interface ScrollAreaProps {
 	horizontal?: boolean;
 	/** 뷰포트 안쪽 패딩·배치 프리셋(`"page"`는 PageShell 본문용). */
 	layout?: "default" | "page";
-	/** 아래에 더 있는 동안 끝 32px을 흐린다(`scroll-fade-bottom`). 끝에 가까워지면 흐림도 줄어 마지막 줄은 또렷하다. */
-	fade?: boolean;
 	/**
 	 * 자체 스크롤을 켤지. 기본 `true`. `false`면 바깥 `ScrollArea`와 함께 스크롤되도록 높이를 그대로 펼치고
 	 * 트리 모양만 유지한다(모드를 바꿀 때 안쪽 편집기가 새로 마운트되지 않는다).
@@ -22,15 +20,10 @@ export interface ScrollAreaProps {
 /**
  * Base UI ScrollArea 기반 커스텀 오버레이 스크롤 영역.
  * 네이티브 브라우저 스크롤바를 숨기고 카드 모서리 라운딩과 겹치지 않는 플로팅 둥근 스크롤바를 그린다.
+ * 끝은 흐리지 않고 판의 가장자리에서 그대로 잘린다.
  * 글과 함께 스크롤되고 잘리는 층(`scroll-area-layer`)을 두어, 글의 한 자리를 가리키는 `Anchored`가 거기에 선다.
  */
-export function ScrollArea({
-	children,
-	horizontal = false,
-	layout = "default",
-	fade = false,
-	scroll = true,
-}: ScrollAreaProps) {
+export function ScrollArea({ children, horizontal = false, layout = "default", scroll = true }: ScrollAreaProps) {
 	const parentHost = useOverlayHost();
 	const [layer, setLayer] = useState<HTMLElement | null>(null);
 	const [viewport, setViewport] = useState<HTMLElement | null>(null);
@@ -39,7 +32,7 @@ export function ScrollArea({
 			data-slot="scroll-area"
 			data-scroll={scroll ? "on" : "off"}
 			overflowEdgeThreshold={2}
-			// 흐림 마스크가 고리까지 지우지 않게 Viewport의 초점 고리를 여기에 그린다.
+			// Viewport의 초점 고리를 둥근 판 모서리를 따라 여기에 그린다.
 			className={
 				scroll
 					? "relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-block ring-focus/40 ring-inset has-[>:focus-visible]:ring-2"
@@ -55,7 +48,6 @@ export function ScrollArea({
 						? cn(
 								"min-h-0 flex-1 overscroll-contain outline-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
 								!horizontal && "overflow-x-hidden",
-								fade && "scroll-fade-bottom",
 							)
 						: "flex min-h-0 flex-auto flex-col outline-none"
 				}

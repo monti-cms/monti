@@ -15,7 +15,7 @@ export const PARAGRAPHS = [
 /** 원문 칸의 제목 블록. 본문 제목은 필드라 `확인`만 있다. */
 export function TitleBlock({ state = "unseen" }: { state?: "unseen" | "seen" }) {
 	return (
-		<SourceBlock state={state} onConfirm={fn()}>
+		<SourceBlock state={state} align="title" onConfirm={fn()}>
 			<span className="font-semibold text-type-title">{TITLE}</span>
 		</SourceBlock>
 	);
@@ -27,7 +27,7 @@ export function FreshSource() {
 		<>
 			<TitleBlock />
 			{PARAGRAPHS.map((text) => (
-				<SourceBlock key={text} state="unseen" onLink={fn()} linkTarget="Monti needs an API key…" onExclude={fn()}>
+				<SourceBlock key={text} state="unseen" onLink={fn()} onExclude={fn()}>
 					{text}
 				</SourceBlock>
 			))}
@@ -35,7 +35,7 @@ export function FreshSource() {
 	);
 }
 
-/** 번역하던 글: 제목은 확인했고, 본문은 연결 · 커서 · 원문 바뀜(지금 글, 비교는 카드) · 제외 · 지워진 연결 · 확인 안 함이 섞여 있다. */
+/** 번역하던 글: 제목은 확인했고, 본문은 연결 · 커서 · 원문 바뀜(지금 글, 비교는 카드) · 제외 · 잇는 중 · 확인 안 함이 섞여 있다. */
 export function MixedSource() {
 	const [first, second, third, fourth] = PARAGRAPHS;
 	return (
@@ -66,10 +66,10 @@ export function MixedSource() {
 			<SourceBlock state="seen" excluded onReset={fn()}>
 				{third}
 			</SourceBlock>
-			<SourceBlock state="outdated" reason="missing" onLink={fn()} onExclude={fn()}>
+			<SourceBlock state="unseen" linking onLink={fn()} onExclude={fn()}>
 				{fourth}
 			</SourceBlock>
-			<SourceBlock state="unseen" onLink={fn()} linkTarget="Name each key…" onExclude={fn()}>
+			<SourceBlock state="unseen" onLink={fn()} onExclude={fn()}>
 				마지막으로, 쓰지 않는 키는 석 달마다 정리한다.
 			</SourceBlock>
 		</>
