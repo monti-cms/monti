@@ -84,12 +84,20 @@ function PresentedBlock({ content, presentation }: { content: Block; presentatio
 				</div>
 			);
 		}
-		// 편집기 목록(`padding-inline-start: 1.5rem`)처럼 글이 24px 안에서 시작하고, 표시는 그 앞 자리의 끝에 붙는다. 색은 글과 같다.
+		// 글머리 표시는 편집기 목록과 같은 `list-style: disc`로 그려 크기 · 자리가 같다. 글은 24px 안에서 시작하고 색은 글과 같다.
+		if (marker.kind === "bullet") {
+			return (
+				<ul className="m-0 list-disc p-0 ps-6">
+					<li className="ma-source-marker">
+						<SourceContent block={content} />
+					</li>
+				</ul>
+			);
+		}
+		// 번호는 원문의 실제 번호라 글자로 그리고, 편집기 목록처럼 24px 자리의 끝에 붙는다.
 		return (
 			<div className="flex">
-				<span className="ma-source-marker w-6 flex-none select-none pe-1.5 text-end tabular-nums">
-					{marker.kind === "bullet" ? "•" : marker.text}
-				</span>
+				<span className="ma-source-marker w-6 flex-none select-none pe-1.5 text-end tabular-nums">{marker.text}</span>
 				<div className="min-w-0 flex-1">
 					<SourceContent block={content} />
 				</div>

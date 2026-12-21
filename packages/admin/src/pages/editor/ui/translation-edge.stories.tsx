@@ -632,6 +632,9 @@ export const ListMarkersAndFiles: Story = {
 		const listTexts = await Promise.all(
 			["점 항목", "셋째", "넷째"].map(async (content) => (await sourceBlock(content)).textContent),
 		);
+		// 점은 글자가 아니라 편집기 목록과 같은 `list-style: disc` 표시다.
+		const bullet = (await sourceBlock("점 항목")).querySelector("li");
+		const bulletStyle = bullet && [getComputedStyle(bullet).display, getComputedStyle(bullet).listStyleType];
 		const checkStates = await Promise.all(
 			["끝낸 일", "남은 일"].map(async (content) => {
 				const block = await sourceBlock(content);
@@ -639,8 +642,9 @@ export const ListMarkersAndFiles: Story = {
 				return [block.textContent, box?.getAttribute("aria-checked")];
 			}),
 		);
-		expect([listTexts, checkStates]).toEqual([
-			["•점 항목", "3.셋째", "4.넷째"],
+		expect([listTexts, bulletStyle, checkStates]).toEqual([
+			["점 항목", "3.셋째", "4.넷째"],
+			["list-item", "disc"],
 			[
 				["끝낸 일", "true"],
 				["남은 일", "false"],

@@ -68,7 +68,7 @@
 	font-weight: var(--monti-text-prose-weight);
 	letter-spacing: var(--monti-text-prose-tracking);
 }
-/* 원문 칸 목록 항목 앞 표시(`•` · `1.`): 옆의 원문 글과 같은 읽기 글자라 첫 줄에 나란히 선다. */
+/* 원문 칸 목록 항목 앞 표시(글머리 `::marker` · `1.`): 옆의 원문 글과 같은 읽기 글자라 첫 줄에 나란히 선다. */
 .ma-source-marker {
 	font-size: var(--monti-text-prose-size);
 	line-height: var(--monti-text-prose-line);
