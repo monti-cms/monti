@@ -8,7 +8,7 @@ import { lockEntry } from "../entries/locks";
 import { tablesOf } from "../entries/tables";
 import { type BlockSeen, findTranslation, type SeenRecord, seenOf, type TranslationRow } from "./rows";
 import { statusOf, type TranslationStatus } from "./status";
-import { blockIds, bodyUnits } from "./units";
+import { bodyUnits, unitIds } from "./units";
 
 const blockChange = z.union([
 	z.strictObject({ link: z.string() }),
@@ -72,7 +72,7 @@ function confirmBlocks(
 	row: TranslationRow,
 ): void {
 	const units = new Map(bodyUnits(ctx, row.source.body).map((block) => [block.id, block]));
-	const linkable = blockIds(row.data.body);
+	const linkable = unitIds(ctx, row.data.body);
 	// 같은 요청의 연결이 먼저 지운 기록도 지울 수 있게, 요청 전의 기록으로 판단한다.
 	const recorded = new Set(Object.keys(seen.blocks));
 	for (const [id, change] of Object.entries(changes)) {

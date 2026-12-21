@@ -3,7 +3,7 @@ import type { ReadContext } from "../../engine/types";
 import type { Block } from "../../rich-text/types";
 import { collectionOf } from "../_shared/collection";
 import { type BlockSeen, seenOf, type TranslationRow } from "./rows";
-import { blockIds, bodyUnits } from "./units";
+import { bodyUnits, unitIds } from "./units";
 
 /** `unseen`: 기록이 없다. `seen`: 기록한 값이 지금의 원문과 같다. `outdated`: 다르다. */
 export type Status = "unseen" | "seen" | "outdated";
@@ -44,7 +44,7 @@ export interface TranslationStatus {
 /** 번역 언어 작업본에서 컬렉션의 최상위 필드마다, 상태를 갖는 원문 본문 블록마다 기록을 지금의 원문과 비교한 상태. */
 export function statusOf(ctx: ReadContext, row: TranslationRow): TranslationStatus {
 	const seen = seenOf(row);
-	const linkable = blockIds(row.data.body);
+	const linkable = unitIds(ctx, row.data.body);
 	const keys = Object.keys(collectionOf(ctx, row.collection).fields);
 	const fields = Object.fromEntries(keys.map((key) => [key, fieldStatus(seen.fields, key, row.source.fields[key])]));
 	const units = bodyUnits(ctx, row.source.body);
@@ -71,10 +71,10 @@ function blockStatus(seen: Record<string, BlockSeen>, block: Block, linkable: Se
 
 /** 기록에 남은 원문 블록 가운데 원문 본문에서 지워졌고, 연결한 번역 블록을 지금의 원문 블록이 가져가지 않은 것. */
 function removedBlocks(seen: Record<string, BlockSeen>, units: Block[], linkable: Set<string>): RemovedBlockStatus[] {
-	const unitIds = new Set(units.map((block) => block.id));
+	const present = new Set(units.map((block) => block.id));
 	const claimed = new Set(units.filter((block) => Object.hasOwn(seen, block.id)).map((block) => seen[block.id].link));
 	return Object.entries(seen).flatMap(([id, { link, seen_value }]) => {
-		if (unitIds.has(id) || link === undefined || !linkable.has(link) || claimed.has(link)) return [];
+		if (present.has(id) || link === undefined || !linkable.has(link) || claimed.has(link)) return [];
 		return [{ id, link, seen_value }];
 	});
 }

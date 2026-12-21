@@ -173,11 +173,17 @@ it("TST-READ-2 확인한 필드는 원문이 그대로이면 확인 완료, 바�
 	expect(output.fields.summary).toEqual({ status: "seen", seen_value: "요약" });
 });
 
-it("TST-READ-3 본문에서는 글자나 내용이 직접 들어 있는 블록마다 상태를 갖고 컨테이너 블록은 상태를 갖지 않는다", async () => {
+it("TST-READ-3 본문에서는 글자나 내용이 직접 들어 있는 블록마다 상태를 갖고 컨테이너 블록과 구분선은 상태를 갖지 않는다", async () => {
 	const table: Block = { id: "s-table", type: "table" };
 	// `children`을 생략한 빈 인용도 컨테이너라 상태를 갖지 않는다.
 	const empty: Block = { id: "s-empty", type: "quote" };
-	const blocks = [paragraph("s1", "첫 문단"), quote("s-quote", [paragraph("s2", "인용 문단")]), empty, table];
+	const blocks = [
+		paragraph("s1", "첫 문단"),
+		{ id: "s-divider", type: "divider" },
+		quote("s-quote", [paragraph("s2", "인용 문단")]),
+		empty,
+		table,
+	];
 	const entry = await createEntry({ fields: FIELDS, blocks });
 	await addLocale(entry.id, "en");
 
@@ -633,4 +639,24 @@ it("TST-UPD-16 원문 언어를 바꾸는 동안 번역 상태 확인이 겹쳐�
 	expect({ code: source.code, source_locale: stored?.source_locale }).toEqual({ code: null, source_locale: "en" });
 	// TST-UPD-16.2
 	expect(output.fields.title?.seen_value).toBe("English title");
+});
+
+it("TST-UPD-18 원문 구분선은 번역 블록과 연결할 수 없다", async () => {
+	const entry = await createEntry({ fields: FIELDS, blocks: [{ id: "s-divider", type: "divider" }] });
+	await addLocale(entry.id, "en", { blocks: [paragraph("e1", "Paragraph")] });
+
+	// TST-UPD-18.1
+	await expect(
+		montiOf().translationStatus.update({ id: entry.id, locale: "en", blocks: { "s-divider": { link: "e1" } } }),
+	).rejects.toMatchObject({ code: "BAD_REQUEST" });
+});
+
+it("TST-UPD-19 번역 본문의 구분선과는 연결할 수 없다", async () => {
+	const entry = await createEntry({ fields: FIELDS, blocks: [paragraph("s1", "문단")] });
+	await addLocale(entry.id, "en", { blocks: [{ id: "e-divider", type: "divider" }] });
+
+	// TST-UPD-19.1
+	await expect(
+		montiOf().translationStatus.update({ id: entry.id, locale: "en", blocks: { s1: { link: "e-divider" } } }),
+	).rejects.toMatchObject({ code: "BAD_REQUEST" });
 });
