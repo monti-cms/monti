@@ -23,7 +23,7 @@ const meta = {
 	},
 	decorators: [
 		(Story) => (
-			<div data-monti-surface="popover" className="w-88 rounded-around-4 bg-popover p-4 shadow-float">
+			<div data-monti-surface="popover" className="w-88 rounded-around-3 bg-popover p-4 shadow-float">
 				<Story />
 			</div>
 		),
@@ -33,19 +33,21 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** 태그 비교: 위 줄(채운 면)에 지운 값, 아래 줄(판 위)에 더한 값. 칩에는 테두리도 `+` `−`도 없다. */
+/** 태그 비교: 한 칩 묶음에 남은 값 · 지운 값 · 더한 값을 섞는다. 면 상자 · 줄 이름 · 테두리 · `+` `−`가 없다. */
 export const Tags: Story = {
-	name: "태그 · 두 줄",
+	name: "태그 · 한 묶음",
 	play: async ({ canvas, canvasElement }) => {
 		const removed = canvas.getByText("관리자").closest('[data-slot="source-chip"]') as HTMLElement;
 		const added = canvas.getByText("처음 쓰는 사람").closest('[data-slot="source-chip"]') as HTMLElement;
 		await expect(removed.dataset.change).toBe("removed");
-		await expect(removed.closest('[data-slot="source-diff-before"]')).not.toBeNull();
 		await expect(added.dataset.change).toBe("added");
-		await expect(added.closest('[data-slot="source-diff-after"]')).not.toBeNull();
+		// 값마다 한 번만, 지운 값은 제자리에서 더한 값 앞에 선다.
 		const chips = [...canvasElement.querySelectorAll('[data-slot="source-chip"]')];
+		await expect(chips.map((chip) => chip.textContent)).toEqual(["보안", "API", "관리자", "처음 쓰는 사람"]);
 		await expect(chips.map((chip) => getComputedStyle(chip).borderTopWidth)).toEqual(chips.map(() => "0px"));
-		await expect(canvasElement.textContent).not.toMatch(/[+−]/);
+		const cloud = canvasElement.querySelector('[data-slot="source-diff-tags"]') as HTMLElement;
+		await expect(getComputedStyle(cloud).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+		await expect(canvasElement.textContent).not.toMatch(/[+−]|원문/);
 	},
 };
 
@@ -53,11 +55,12 @@ export const TagsEmpty: Story = {
 	name: "태그 · 없던 값을 더함",
 	args: { before: [], after: [{ key: "api", label: "API" }], empty: "없음" },
 	play: async ({ canvas }) => {
-		await expect(canvas.getByText("없음").closest('[data-slot="source-diff-before"]')).not.toBeNull();
+		await expect(canvas.getByText("API").closest('[data-slot="source-chip"]')).toHaveAttribute("data-change", "added");
+		await expect(canvas.queryByText("없음")).toBeNull();
 	},
 };
 
-/** 값 하나(참/거짓 · 선택 · 날짜 · 숫자): 면 없이 판 위에 `이전 → 지금`. */
+/** 값 하나(참/거짓 · 선택 · 날짜 · 숫자): 면 · 화살표 없이 판 위 한 줄에 지운 값과 더한 값. */
 export const Value: Story = {
 	name: "값 하나",
 	render: () => (
@@ -73,10 +76,12 @@ export const Value: Story = {
 		await expect(getComputedStyle(date).fontVariantNumeric).toBe("tabular-nums");
 		const value = canvasElement.querySelector('[data-slot="source-diff-value"]') as HTMLElement;
 		await expect(getComputedStyle(value).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+		await expect(getComputedStyle(value).paddingLeft).toBe("0px");
+		await expect(value.querySelector("svg")).toBeNull();
 	},
 };
 
-/** 미디어 비교: 이전 미디어는 채운 면 안에 흐린 그림과 취소선, 지금 미디어는 판 위에 굵은 이름. */
+/** 미디어 비교: 판 위 한 줄 묶음에 지운 것은 흐린 그림과 취소선, 더한 것은 굵은 이름. */
 export const Media: Story = {
 	name: "미디어",
 	render: () => (
@@ -91,7 +96,7 @@ export const Media: Story = {
 	play: async ({ canvas }) => {
 		const old = canvas.getByText("settings-api-key-old-screenshot.png");
 		await expect(getComputedStyle(old).textDecorationLine).toBe("line-through");
-		await expect(old.closest('[data-slot="source-diff-before"]')).not.toBeNull();
+		await expect(old.closest('[data-slot="source-media"]')).toHaveAttribute("data-change", "removed");
 		await expect(canvas.getByText("guide.pdf").closest('[data-slot="source-media"]')).toHaveAttribute(
 			"data-change",
 			"added",
@@ -99,7 +104,7 @@ export const Media: Story = {
 	},
 };
 
-/** 확인하지 않은 칸의 미리보기: 판 위에 채운 면 칩과 미디어 줄. */
+/** 확인하지 않은 칸의 미리보기: 판 위에 바로 채운 면 칩과 미디어 줄. */
 export const Previews: Story = {
 	name: "미리보기 · 칩과 미디어",
 	render: () => (
@@ -114,7 +119,7 @@ export const Previews: Story = {
 			<SourceMedia
 				items={[
 					{ key: "b", name: "settings-api-key.png", image: IMAGE },
-					{ key: "c", name: "아주-긴-이름의-첨부-파일-설명서-최종본-마지막-수정.pdf" },
+					{ key: "c", name: "아주-긴-이름의-첨부-파일-설명서-최종본-마지막-수정-정말-마지막.pdf" },
 				]}
 			/>
 			<SourceTags items={[]} empty="없음" />

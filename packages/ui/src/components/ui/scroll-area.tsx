@@ -15,8 +15,8 @@ export interface ScrollAreaProps {
 	 * 트리 모양만 유지한다(모드를 바꿀 때 안쪽 편집기가 새로 마운트되지 않는다).
 	 */
 	scroll?: boolean;
-	/** 판을 자르는 모서리. 기본 `block`. 안에 `control` 모서리 면이 가장자리에 붙으면(원문 카드의 몸) `control`이다. */
-	corner?: "block" | "control";
+	/** 판을 자르는 모서리. 기본 `block`. 안의 `mark` 모서리 표시 · 칩 · 그림이 가장자리에 바로 붙으면(원문 카드의 몸) `mark`다. */
+	corner?: "block" | "mark";
 }
 
 /**
@@ -45,7 +45,7 @@ export function ScrollArea({
 				scroll
 					? cn(
 							"relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ring-focus/40 ring-inset has-[>:focus-visible]:ring-2",
-							corner === "control" ? "rounded-control" : "rounded-block",
+							corner === "mark" ? "rounded-mark" : "rounded-block",
 						)
 					: "relative flex min-h-0 min-w-0 flex-auto flex-col"
 			}

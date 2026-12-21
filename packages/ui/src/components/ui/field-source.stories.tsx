@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, fn, screen, waitFor } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 import { SourceDiff } from "../../primitives/source-diff.tsx";
 import { SourceDiffTags, SourceTags } from "../../primitives/source-diff-values.tsx";
 import { Field } from "./field.tsx";
@@ -69,10 +69,13 @@ export const Outdated: Story = {
 	args: { state: "outdated", children: "API 키를 만들고 안전하게 넣는 방법.", diff: DIFF },
 	play: async ({ args, canvas, userEvent }) => {
 		await userEvent.click(canvas.getByRole("button", { name: "요약 바뀜" }));
-		// 카드 머리에 칸 이름과 상태가 서고, 몸에는 이전 · 현재 원문 비교가 선다.
+		// 카드 머리에 칸 이름과 상태가 서고, 몸에는 줄 이름 없이 한 문단 비교가 판 위에 바로 선다.
 		const card = await screen.findByRole("dialog", { name: "요약 원문이 바뀌었어요" });
 		await waitFor(() => expect(card).toBeVisible());
-		await expect(card).toHaveTextContent("이전 원문");
+		await expect(within(card).getByText("만들고").tagName).toBe("DEL");
+		await expect(card).not.toHaveTextContent("이전 원문");
+		const { paddingTop, paddingRight, paddingBottom, paddingLeft } = getComputedStyle(card);
+		await expect([paddingTop, paddingRight, paddingBottom, paddingLeft]).toEqual(["16px", "16px", "16px", "16px"]);
 		await userEvent.click(screen.getByRole("button", { name: "확인" }));
 		await expect(args.onConfirm).toHaveBeenCalledOnce();
 	},
@@ -151,10 +154,13 @@ export const CardWithoutLines: Story = {
 			return [style.borderTopWidth, style.borderBottomWidth];
 		});
 		await expect(parts.flat().every((width) => width === "0px")).toBe(true);
-		// 닫기 단추는 판의 오른쪽 위 모서리에서 두 변까지 같은 거리(14px)에 선다.
-		const close = screen.getByRole("button", { name: "닫기" }).getBoundingClientRect();
+		// 닫기 단추는 판의 16px 위 여백에 서고, `×` 그림의 오른쪽 끝이 `확인`과 같은 16px 줄에 맞는다.
+		const close = screen.getByRole("button", { name: "닫기" });
+		const glyph = (close.querySelector("svg") as SVGElement).getBoundingClientRect();
+		const confirm = screen.getByRole("button", { name: "확인" }).getBoundingClientRect();
 		const box = card.getBoundingClientRect();
-		await expect([Math.round(close.top - box.top), Math.round(box.right - close.right)]).toEqual([14, 14]);
+		await expect(Math.round(close.getBoundingClientRect().top - box.top)).toBe(16);
+		await expect([Math.round(box.right - glyph.right), Math.round(box.right - confirm.right)]).toEqual([16, 16]);
 	},
 };
 
