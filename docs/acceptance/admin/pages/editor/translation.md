@@ -4,9 +4,9 @@
 
 | 영역 | 하는 일 | 주요 경계 · 거절 |
 |---|---|---|
-| 진입 · 원문 칸 · 분할 | 다국어 원문 글에는 언어 메뉴만, 번역 글에는 왼쪽 원문 칸과 오른쪽 편집 화면을 나란히 열어 분할 비율을 기억한다. 원문 칸을 여닫아도 작성 중인 본문과 되돌리기 이력이 유지된다 | 단일 언어 사이트 · 새 글(`id: "new"`)에서 번역 머리 줄 숨김, 발행본 보기에서 원문 칸 읽기 유지 및 쓰기 도구 숨김, 원문·상태 조회 실패 시 편집 유지 및 원문 칸 재시도, 원문 본문 위험 링크 차단, 깨진 저장 비율 기본값(`0.5`) 복구 |
+| 진입 · 원문 칸 · 분할 | 다국어 원문 글은 상단바 언어 메뉴만 두고 서브바 없이 세로 공간을 확보하며, 번역 글에는 왼쪽 원문 칸과 오른쪽 편집 화면을 나란히 열어 분할 비율을 기억한다. 원문 칸을 여닫아도 작성 중인 본문과 되돌리기 이력이 유지된다 | 단일 언어 사이트 · 새 글(`id: "new"`)에서 언어 메뉴·번역 서브바 숨김, 발행본 보기에서 원문 칸 읽기 유지 및 쓰기 도구 숨김, 원문·상태 조회 실패 시 편집 유지 및 원문 칸 재시도, 원문 본문 위험 링크 차단, 깨진 저장 비율 기본값(`0.5`) 복구 |
 | 미번역 시작 · 언어 관리 | 미번역 언어로 열면 원문 칸과 `번역 시작하기` 안내를 보여 주고 누를 때 원문 슬러그를 복사해 빈 초안을 만든다. 언어 메뉴에서 언어 전환 · `언어 추가` · 확인 창을 거친 원문 언어 변경 · 언어 삭제를 실행한다 | 원문까지 없는 글 `없는 글` 안내 · 조회 실패 재시도 · 스키마 밖 언어 시작 버튼 숨김, `addLocale` `CONFLICT` 시 기존 번역 열기 또는 빈 주소(`slug: null`) 재시도, 미저장·업로드 중 전환/추가 이탈 확인(취소 시 추가 미호출), 원문 변경 시 미저장 보존, 삭제 시 대기 저장 취소 · 실패 시 편집 유지, 중복 클릭 차단 |
-| 원문 블록 연결 · 제외 · 비교 | 커서가 놓인 안쪽 번역 블록 기준으로 원문 블록 `연결` · `연결 끊기` · `번역 안 함` · `제외 해제`를 기록한다. 원문이 바뀐 블록은 비교 카드에서 `확인`하고, 연결 번역이 삭제된 블록은 `다시 연결` 또는 `번역 안 함`으로 정리한다 | 커서 없을 때 `연결`/`다시 연결` 비활성화, 미저장 새 번역 블록 연결 시 선저장 후 기록(저장 실패 시 연결 미호출), 연결 번역 블록 삭제·저장 시 `삭제됨` 갱신, 같은 블록 중복 클릭 차단(다른 블록 동시 확인 허용), 실패 시 오류 안내 및 편집 유지 |
+| 원문 블록 연결 · 제외 · 비교 | 미확인 원문 블록의 `연결`로 클릭 연결 모드를 열어 오른쪽 번역 블록을 클릭해 연결하고 `연결 끊기` · `번역 안 함` · `제외 해제`를 기록한다. 원문이 바뀐 블록은 비교 카드에서 `확인`하고, 원문이 삭제된 번역 블록은 오른쪽 `원문 삭제` 팝오버에서 `번역 유지` 또는 `번역 삭제`로 정리한다 | 클릭 연결 모드 `취소`/`Esc` 해제, 미저장 새 번역 블록 연결 시 선저장 후 기록(저장 실패 시 연결 미호출), 연결 번역 블록 삭제·저장 시 원문 블록 `미확인` 복귀, 같은 블록 중복 클릭 차단(다른 블록 동시 확인 허용), 실패 시 오류 안내 및 편집 유지 |
 | 필드 확인 · 바로 가기 · 상세 패널 | 원문 칸 제목과 `글 설정` 필드 아래에서 미확인·바뀜 원문을 확인하고, 머리 줄 `바뀜 N` · `미확인 N` 바로 가기로 원문 블록과 `글 설정` 필드를 차례로 이동한다. `body: false` 상세 패널에서도 언어 관리와 필드 원문 확인, 미번역 시작을 제공한다 | 발행본 보기에서 `FieldSource` 확인 버튼 · `TranslationSummary` · 언어 관리 항목 숨김 |
 
 > **공통 계약**:
@@ -14,13 +14,14 @@
 > - **공용 번역 부품**: `@monti-cms/ui`의 `LocaleMenu`, `SourceSplit`, `SourceBlock`, `SourceDiff`, `FieldSource`, `TranslationSummary`를 사용한다.
 > - **미번역 글 판정**: `entries.get({ id, locale, draft: true })`가 `NOT_FOUND`이면 원문 작업본(`entries.get({ id, draft: true })`)을 확인한다. 원문이 있고 `locale`이 `schema.locales`에 속하면 미번역 시작 화면을 보여 주며 자동으로 `entries.addLocale`을 호출하지 않는다. 원문도 `NOT_FOUND`이면 기존 `없는 글` 화면을, 다른 오류면 재시도 화면을 보여 준다.
 > - **새 번역 초기값과 주소 겹침 복구**: `entries.addLocale({ id, locale })`는 `slug`를 생략해 원문 슬러그를 복사하고 `fields`·`body`는 빈 초안으로 시작한다. `CONFLICT`가 돌아오면 `entries.get({ id, locale, draft: true })`로 이미 추가된 번역인지 확인해 있으면 그 번역을 열고, `NOT_FOUND`(다른 글과 슬러그 겹침)이면 `slug: null`로 다시 `entries.addLocale`을 호출해 번역을 시작하고 주소가 비어 있음을 알린다.
-> - **원문 블록 순서와 커서 대상**:
+> - **원문 블록 순서와 클릭 연결 · 삭제 정리**:
 >   - 원문 칸의 본문 블록 목록은 서버가 돌려준 `translationStatus.get().blocks`의 `id`와 순서를 그대로 따르고, 각 블록 내용은 원문 `Doc`에서 `id`로 찾아 그린다(관리자에서 컨테이너 규칙을 따로 복제하지 않는다).
->   - `커서가 있는 번역 블록`은 현재 커서가 놓인 가장 안쪽 말단 블록(인용·목록 안 문단, 각주, 표, 이미지, 구분선 포함)의 `id`를 가리킨다.
->   - `status: "outdated"` 블록은 `link`가 있고 현재 번역 본문 블록 `id` 집합에 그 `link`가 없으면 `reason: "missing"`(`삭제됨`), 그 외에는 `reason: "changed"`(`바뀜`)로 표시한다.
+>   - 미확인 원문 블록의 `연결`을 누르면 클릭 연결 모드가 켜지고 안내 배너(`연결할 번역 블록을 클릭하세요`)가 나타난다. 오른쪽 편집기에서 블록을 클릭하면(또는 커서가 놓인 블록에서 `Enter`를 누르면) 가장 안쪽 말단 블록(인용·목록·체크리스트 안 문단, 각주, 표, 이미지, 구분선 포함)의 `id`와 연결된다. `취소` 버튼이나 `Esc` 키로 연결 없이 빠져나온다.
+>   - 연결된 번역 블록이 지워지고 저장되면 `translationStatus.get`을 다시 불러 원문 블록이 조용히 `미확인` 상태로 돌아온다.
+>   - 원문 블록이 삭제되었으나 연결됐던 번역 블록이 남아 있으면(`translationStatus.get().removed_blocks`), 오른쪽 번역 블록에 `원문 삭제` 단추(`RemovedSourcePopover`)와 오류 톤 표시가 붙고 팝오버에서 삭제된 이전 원문(`seen_value`)을 보며 `번역 유지` 또는 `번역 삭제`를 고른다.
 >   - `바뀜` 카드의 `확인`은 기존 기록이 `exclude: true`이면 `{ exclude: true }`, `link`이면 `{ link }`로 `translationStatus.update`를 호출한다.
-> - **선저장 후 연결과 상태 갱신**: 아직 저장되지 않은 번역 블록(새로 만든 블록 포함)과 연결할 때는 `entries.update`를 먼저 완료한 뒤 `translationStatus.update`를 호출한다. 저장이 실패하면 연결을 호출하지 않는다. 번역 본문을 저장(`entries.update`)한 뒤에는 `translationStatus.get`을 다시 불러 연결 삭제(`삭제됨`) 등을 반영한다.
-> - **발행본 보기 (읽기 전용)**: 발행본 보기에서도 원문 칸은 여닫고 읽을 수 있게 유지하되, 쓰기 도구(`확인` · `연결` · `연결 끊기` · `번역 안 함` · `제외 해제` · `다시 연결` · `TranslationSummary` · `FieldSource` 확인 버튼 · `LocaleMenu`의 추가/원문 변경/삭제 항목)는 숨긴다.
+> - **선저장 후 연결과 상태 갱신**: 아직 저장되지 않은 번역 블록(새로 만든 블록 포함)과 연결하거나 `번역 삭제`를 확정할 때는 `entries.update`를 먼저 완료한 뒤 `translationStatus.update`를 호출한다. 저장이 실패하면 연결/정리를 호출하지 않는다. 번역 본문을 저장(`entries.update`)한 뒤에는 `translationStatus.get`을 다시 불러 상태 변화를 반영한다.
+> - **발행본 보기 (읽기 전용)**: 발행본 보기에서도 원문 칸은 여닫고 읽을 수 있게 유지하되, 쓰기 도구(`확인` · `연결` · `연결 끊기` · `번역 안 함` · `제외 해제` · `원문 삭제` · `TranslationSummary` · `FieldSource` 확인 버튼 · `LocaleMenu`의 추가/원문 변경/삭제 항목)는 숨긴다.
 > - **시각 · 촉감 검증**: 여백·크기·색·드래그 감각과 `EntrySideEditor` 언어 메뉴 배치는 [`docs/refactor/admin.md`](../../../../refactor/admin.md) 6절의 브라우저 검수와 오너 리뷰에서 확인한다.
 
 ---
@@ -104,12 +105,12 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-TRN-7</code></strong> <code>[story]</code> 번역 본문 블록에 커서를 두고 원문 블록을 연결하거나 연결을 끊는다</summary>
+<summary><strong><code>ADM-TRN-7</code></strong> <code>[story]</code> 원문 블록에서 클릭 연결 모드로 번역 본문 블록을 연결하거나 연결을 끊는다</summary>
 
 - **전제**: `ko` 원문에 미확인 문단 1개가 있고, `en` 번역 본문에는 인용 블록 안에 문단(`Quoted intro`)이 있는 번역 글이 열려 있다
-- **행동**: 인용 안 `Quoted intro` 문단에 커서를 둔 뒤 원문 문단의 `연결` 버튼을 누르고, 이어서 확인 상태가 된 원문 문단의 `연결 끊기` 버튼을 누른다
+- **행동**: 원문 문단의 `연결` 버튼을 눌러 클릭 연결 모드를 켠 뒤 오른쪽 인용 안 `Quoted intro` 문단을 클릭해 연결하고, 해당 문단에 커서를 두어 강조를 확인한 뒤 원문 문단의 `연결 끊기` 버튼을 누른다
 - **결과**:
-  - `ADM-TRN-7.1` `연결` 클릭 시 `translationStatus.update({ id, locale: "en", blocks: { [srcId]: { link: innerParagraphId } } })`가 바깥 인용이 아닌 안쪽 문단 `id`로 호출된다
+  - `ADM-TRN-7.1` `Quoted intro` 클릭 시 `translationStatus.update({ id, locale: "en", blocks: { [srcId]: { link: innerParagraphId } } })`가 바깥 인용이 아닌 안쪽 문단 `id`로 호출되고 연결 배너가 닫힌다
   - `ADM-TRN-7.2` 연결 후 원문 문단이 `확인함` 상태가 되고 커서가 있는 번역 문단과 연결된 원문 문단이 활성 강조된다
   - `ADM-TRN-7.3` `연결 끊기` 클릭 시 `translationStatus.update({ id, locale: "en", blocks: { [srcId]: null } })`가 호출되고 원문 문단이 `미확인` 상태로 돌아간다
 
@@ -138,14 +139,14 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-TRN-10</code></strong> <code>[story]</code> 연결한 번역 블록이 지워지면 삭제됨으로 바뀌고 카드에서 다시 연결하거나 번역 안 함으로 정리한다</summary>
+<summary><strong><code>ADM-TRN-10</code></strong> <code>[story]</code> 연결한 번역이 지워지면 원문이 미확인으로 돌아오고, 원문이 지워진 번역 블록은 팝오버에서 유지하거나 삭제한다</summary>
 
-- **전제**: `en` 번역 글에 연결된 원문 문단 둘(첫째, 둘째)과 각 연결 번역 문단(첫째 번역, 둘째 번역), 그리고 다른 번역 문단(`대체 문단`)이 있다
-- **행동**: 번역 본문에서 첫째 번역과 둘째 번역을 지우고 `저장`한 뒤, `대체 문단`에 커서를 두고 첫째 원문 블록 카드에서 `다시 연결`을 누르고 둘째 원문 블록 카드에서 `번역 안 함`을 누른다
+- **전제**: `en` 번역 글에 연결된 원문 문단 하나(`첫째 원문` ↔ `First`), 그리고 원문이 이미 삭제되어 `removed_blocks`에 남은 번역 문단 둘(`Orphan keep`, `Orphan delete`)이 있다
+- **행동**: 번역 본문에서 `First`를 지우고 `저장`한 뒤, `Orphan keep`의 `원문 삭제` 팝오버에서 이전 원문을 확인하고 `번역 유지`를 누르며, `Orphan delete`의 `원문 삭제` 팝오버에서 `번역 삭제`를 누른다
 - **결과**:
-  - `ADM-TRN-10.1` 저장 후 `translationStatus.get`이 다시 조회되어 두 원문 블록 모두 `삭제됨` 상태로 바뀐다
-  - `ADM-TRN-10.2` 첫째 원문 블록의 `다시 연결` 클릭 시 `translationStatus.update({ id, locale: "en", blocks: { [firstSrcId]: { link: altId } } })`가 호출되어 `확인함` 상태가 된다
-  - `ADM-TRN-10.3` 둘째 원문 블록의 `번역 안 함` 클릭 시 `translationStatus.update({ id, locale: "en", blocks: { [secondSrcId]: { exclude: true } } })`가 호출되어 제외 상태가 된다
+  - `ADM-TRN-10.1` 저장 후 `translationStatus.get`이 다시 조회되어 `첫째 원문`이 `미확인` 상태로 돌아온다
+  - `ADM-TRN-10.2` `Orphan keep`의 `원문 삭제` 팝오버에 삭제된 이전 원문이 표시되고 `번역 유지` 클릭 시 `translationStatus.update({ id, locale: "en", blocks: { [removedKeepId]: null } })`가 호출되며 번역 문단은 그대로 남는다
+  - `ADM-TRN-10.3` `Orphan delete`의 `번역 삭제` 클릭 시 해당 번역 문단이 편집기에서 지워지고 선저장(`entries.update`) 완료 뒤 `translationStatus.update({ id, locale: "en", blocks: { [removedDeleteId]: null } })`가 호출된다
 
 </details>
 
@@ -231,13 +232,13 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-TRN-18</code></strong> <code>[story]</code> 번역 본문에 커서가 없을 때는 원문 블록의 연결과 다시 연결 버튼이 꺼져 있다</summary>
+<summary><strong><code>ADM-TRN-18</code></strong> <code>[story]</code> 클릭 연결 모드에서 취소하거나 Esc 키를 누르면 연결 기록 없이 해제된다</summary>
 
-- **전제**: `en` 번역 글에 미확인 원문 문단 1개와 `삭제됨` 원문 문단 1개가 있고 본문 편집기에 초점이 없다
-- **행동**: 본문에 초점을 두지 않은 채 미확인 원문 블록의 `연결` 버튼과 `삭제됨` 카드의 `다시 연결` 버튼을 확인한다
+- **전제**: `en` 번역 글에 미확인 원문 문단 1개가 있다
+- **행동**: 미확인 원문 문단의 `연결` 버튼을 눌러 클릭 연결 모드를 연 뒤 배너의 `취소` 버튼을 누르고, 다시 `연결`을 열어 `Escape` 키를 누른다
 - **결과**:
-  - `ADM-TRN-18.1` 미확인 원문 블록의 `연결` 버튼이 비활성화되어 있다
-  - `ADM-TRN-18.2` `삭제됨` 카드의 `다시 연결` 버튼이 비활성화되어 있다
+  - `ADM-TRN-18.1` `연결` 클릭 시 클릭 연결 안내 배너가 표시되고 `취소` 버튼 클릭 시 배너가 닫히며 `translationStatus.update`는 호출되지 않는다
+  - `ADM-TRN-18.2` 다시 `연결`을 연 상태에서 `Escape` 키를 누르면 배너가 닫히고 `translationStatus.update`는 호출되지 않는다
 
 </details>
 
@@ -316,13 +317,13 @@
 ### 핵심 요구사항
 
 <details>
-<summary><strong><code>ADM-TRN-25</code></strong> <code>[unit]</code> 서버 블록 상태 순서를 따라 원문 본문에서 블록을 찾고 연결 삭제 여부를 판정한다</summary>
+<summary><strong><code>ADM-TRN-25</code></strong> <code>[unit]</code> 서버 블록 상태 순서를 따라 원문 본문에서 블록을 찾는다</summary>
 
-- **전제**: 문단, 인용(안의 문단), 목록(항목 둘), 표가 담긴 원문 `Doc`과 `translationStatus.get().blocks` 배열, 일부 연결 `id`가 빠진 번역 본문 `Doc`이 있다
+- **전제**: 문단, 인용(안의 문단), 목록(항목 둘), 표가 담긴 원문 `Doc`과 `translationStatus.get().blocks` 배열이 있다
 - **행동**: 원문 블록 매핑 및 상태 해석 함수를 호출한다
 - **결과**:
   - `ADM-TRN-25.1` `translationStatus.get().blocks`의 `id`와 순서대로 원문 `Doc` 안의 해당 블록(중첩된 문단 포함)이 매칭된다
-  - `ADM-TRN-25.2` `status: "outdated"` 블록 중 `link`가 번역 본문에 없으면 `reason: "missing"`, 있으면 `reason: "changed"`로 판정한다
+  - `ADM-TRN-25.2` 각 블록의 서버 상태(`unseen`, `seen`, `outdated`)가 그대로 유지된다
 
 </details>
 
