@@ -27,7 +27,7 @@ export function ChoiceField({
 	disabled: boolean;
 	noneLabel: string;
 	creating?: boolean;
-	/** 칸 아래의 원문 값. */
+	/** 칸 이름 옆의 원문 상태 단추. */
 	source?: ReactNode;
 	onCreateOption?: (name: string) => Promise<string | null>;
 	onChange: (next: unknown) => void;
@@ -38,7 +38,7 @@ export function ChoiceField({
 	latestArrRef.current = arr;
 	if (many) {
 		return (
-			<Field label={label} error={error}>
+			<Field label={label} error={error} source={source}>
 				<MultiSelect
 					size="md"
 					aria-label={label}
@@ -66,12 +66,11 @@ export function ChoiceField({
 					invalid={Boolean(error)}
 					onValueChange={(next) => onChange(next.length > 0 ? next : undefined)}
 				/>
-				{source}
 			</Field>
 		);
 	}
 	return (
-		<Field label={label} error={error}>
+		<Field label={label} error={error} source={source}>
 			<Select
 				size="md"
 				aria-label={label}
@@ -81,7 +80,6 @@ export function ChoiceField({
 				options={[{ value: NONE_VALUE, label: noneLabel }, ...choices]}
 				onValueChange={(next) => onChange(next === NONE_VALUE ? undefined : next)}
 			/>
-			{source}
 		</Field>
 	);
 }

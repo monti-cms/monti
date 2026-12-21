@@ -25,7 +25,7 @@ export interface SchemaFieldsProps extends SharedFieldProps {
 	omitKey?: string;
 	prefixPath?: string;
 	onChange: (key: string, value: unknown) => void;
-	/** 번역 글에서 칸마다 아래에 보일 원문 값. 조건부 필드의 안쪽 값은 바깥 칸의 원문에 함께 나온다. */
+	/** 번역 글에서 칸 이름 옆에 설 원문 상태 단추. 조건부 필드의 안쪽 값은 바깥 칸의 원문에 함께 나온다. */
 	renderSource?: (key: string, label: string) => ReactNode;
 }
 
@@ -73,9 +73,7 @@ interface SchemaFieldProps extends SharedFieldProps {
 	onChange: (next: unknown) => void;
 }
 
-/**
- * 스키마 필드 하나. 원문 값은 `Field` 안에 서서 칸의 설명으로 읽히고, 스위치 줄 · 파일 칸 · 조건부 필드에서는 그 아래에 따로 선다.
- */
+/** 스키마 필드 하나. 원문 상태 단추(`source`)는 모든 종류에서 칸 이름 바로 옆에 선다. */
 function SchemaField({ field, path, label, value, source, onChange, ...shared }: SchemaFieldProps) {
 	const m = useMessages();
 	const { disabled = false, missingKeys = [], relationsByCollection, creatableCollections, onCreateRelation } = shared;
@@ -85,17 +83,18 @@ function SchemaField({ field, path, label, value, source, onChange, ...shared }:
 	switch (field.type) {
 		case "boolean":
 			return (
-				<>
-					<div className="flex items-center justify-between gap-3 py-1">
-						<span className="font-semibold text-ink text-type-label">{label}</span>
-						<Switch checked={Boolean(value)} disabled={disabled} aria-label={label} onCheckedChange={onChange} />
-					</div>
-					{source}
-				</>
+				<Switch
+					layout="row"
+					label={label}
+					source={source}
+					checked={Boolean(value)}
+					disabled={disabled}
+					onCheckedChange={onChange}
+				/>
 			);
 		case "text":
 			return (
-				<Field label={label} error={error}>
+				<Field label={label} error={error} source={source}>
 					<Input
 						size="md"
 						value={typeof value === "string" ? value : ""}
@@ -103,12 +102,11 @@ function SchemaField({ field, path, label, value, source, onChange, ...shared }:
 						aria-label={label}
 						onChange={(event) => onChange(event.target.value)}
 					/>
-					{source}
 				</Field>
 			);
 		case "number":
 			return (
-				<Field label={label} error={error}>
+				<Field label={label} error={error} source={source}>
 					<Input
 						size="md"
 						type="number"
@@ -120,7 +118,6 @@ function SchemaField({ field, path, label, value, source, onChange, ...shared }:
 							onChange(raw === "" ? undefined : Number(raw));
 						}}
 					/>
-					{source}
 				</Field>
 			);
 		case "date":
@@ -154,17 +151,15 @@ function SchemaField({ field, path, label, value, source, onChange, ...shared }:
 			);
 		case "media":
 			return (
-				<>
-					<MediaField
-						label={label}
-						error={error}
-						value={value}
-						many={field.many}
-						disabled={disabled}
-						onChange={onChange}
-					/>
-					{source}
-				</>
+				<MediaField
+					label={label}
+					error={error}
+					value={value}
+					many={field.many}
+					disabled={disabled}
+					source={source}
+					onChange={onChange}
+				/>
 			);
 		case "conditional":
 			return (
@@ -198,7 +193,7 @@ function ConditionalField({ options, path, label, error, chosen, source, onChang
 	const branch = chosen ? options[chosen.option] : undefined;
 	return (
 		<div className="flex flex-col gap-3">
-			<Field label={label} error={error}>
+			<Field label={label} error={error} source={source}>
 				<Select
 					size="md"
 					aria-label={label}
@@ -225,7 +220,6 @@ function ConditionalField({ options, path, label, error, chosen, source, onChang
 					/>
 				</div>
 			) : null}
-			{source}
 		</div>
 	);
 }

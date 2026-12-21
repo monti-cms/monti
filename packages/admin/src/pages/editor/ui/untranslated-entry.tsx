@@ -26,10 +26,7 @@ interface UntranslatedProps {
 }
 
 /** 번역 시작 안내와 언어 메뉴. 번역은 사람이 누를 때만 만든다. 만들면 같은 화면이 그대로 편집 화면이 된다. */
-function useStartTranslation(
-	{ source, locale, siteLocales, titleKey, onOpenEntry, pushToast }: UntranslatedProps,
-	menuSize: "sm" | "md" = "sm",
-) {
+function useStartTranslation({ source, locale, siteLocales, titleKey, onOpenEntry, pushToast }: UntranslatedProps) {
 	const m = useMessages();
 	const { translation: t } = m.editor;
 	const { pending, add } = useAddLocale(source.id, pushToast);
@@ -49,7 +46,6 @@ function useStartTranslation(
 				entry={source}
 				value={locale}
 				siteLocales={siteLocales}
-				size={menuSize}
 				disabled={pending}
 				onOpen={open}
 				onAdd={(next) => void add(next, next === locale ? {} : { added: () => open(next) })}
@@ -58,26 +54,22 @@ function useStartTranslation(
 	};
 }
 
-/** 번역이 없는 언어로 연 글: 상단바에 언어 메뉴, 왼쪽에 원문, 오른쪽에 `번역 시작하기`. */
+/** 번역이 없는 언어로 연 글: 왼쪽에 원문, 오른쪽 머리 줄에 언어 메뉴, 오른쪽에 `번역 시작하기`. */
 export function UntranslatedEntry({ aiLauncher, ...props }: UntranslatedProps & { aiLauncher?: ReactNode }) {
 	const m = useMessages();
-	const { title, notice, menu } = useStartTranslation(props, "md");
+	const { title, notice, menu } = useStartTranslation(props);
 	const [open, setOpen] = useState(true);
 	const { source, onBack } = props;
 	return (
 		<div className={`flex h-full min-h-0 flex-1 flex-col bg-frame px-2 pt-2 ${aiLauncher ? "pb-0" : "pb-2"}`}>
 			<div data-monti-surface="block" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-block bg-block">
-				<EditorTopbar
-					onBack={onBack}
-					backLabel={m.editor.back}
-					title={<TopbarTitle folders={[]} title={title} />}
-					actions={menu}
-				/>
+				<EditorTopbar onBack={onBack} backLabel={m.editor.back} title={<TopbarTitle title={title} />} />
 				<SourceFrame
 					sourceLocale={source.source_locale}
 					source={<PlainSource title={title} body={source.body} />}
 					open={open}
 					onOpenChange={setOpen}
+					targetHeader={menu}
 				>
 					<div className="flex flex-1 items-center justify-center p-8">{notice}</div>
 				</SourceFrame>

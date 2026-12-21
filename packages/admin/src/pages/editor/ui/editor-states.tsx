@@ -6,6 +6,7 @@ import type { ConflictState } from "../model/editor-session.ts";
 import { TITLE_ALIGN_KEY } from "../model/row-align.ts";
 import { BodyEditor } from "./body-editor.tsx";
 import { ConflictDialog } from "./conflict-dialog.tsx";
+import { TitleWithLocale } from "./editor-canvas.tsx";
 import type { EditorToast } from "./notice-text.ts";
 
 export interface PublishedEntryViewProps {
@@ -14,6 +15,8 @@ export interface PublishedEntryViewProps {
 	isLoading: boolean;
 	isError: boolean;
 	aligned?: boolean;
+	/** 다국어 원문 글의 언어 메뉴. 제목 바로 위에 선다. */
+	localeMenu?: ReactNode;
 	onRetry: () => void;
 }
 
@@ -24,6 +27,7 @@ export function PublishedEntryView({
 	isLoading,
 	isError,
 	aligned = false,
+	localeMenu,
 	onRetry,
 }: PublishedEntryViewProps) {
 	const m = useMessages();
@@ -42,9 +46,11 @@ export function PublishedEntryView({
 						<output className="py-12 text-center text-ink-soft text-type-body">{m.list.loading}</output>
 					) : (
 						<>
-							<h1 data-align-key={TITLE_ALIGN_KEY} className="m-0 break-keep text-ink text-type-prose-h1">
-								{String(publishedEntry.fields[titleKey] ?? "") || m.list.untitled}
-							</h1>
+							<TitleWithLocale localeMenu={localeMenu}>
+								<h1 data-align-key={TITLE_ALIGN_KEY} className="m-0 break-keep text-ink text-type-prose-h1">
+									{String(publishedEntry.fields[titleKey] ?? "") || m.list.untitled}
+								</h1>
+							</TitleWithLocale>
 							{publishedEntry.body ? (
 								<BodyEditor
 									// 본문 편집기는 처음 받은 문서만 그린다. 보는 동안 다른 곳(Monti · 다른 탭)에서 다시 발행해 발행본이 바뀌면 새로 연다.

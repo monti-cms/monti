@@ -297,7 +297,7 @@ export interface Messages {
 				keepTranslation: string;
 				deleteTranslation: string;
 			};
-			field: { source: string; confirm: string; changed: string };
+			field: { source: string; confirm: string; changed: string; unseen: string };
 			/** 글이 그대로인데 서식이나 그림만 바뀐 원문의 앞뒤 모습. */
 			before: string;
 			after: string;
@@ -943,7 +943,7 @@ export const ko: Messages = {
 				keepTranslation: "번역 유지",
 				deleteTranslation: "번역 삭제",
 			},
-			field: { source: "원문", confirm: "확인", changed: "바뀜" },
+			field: { source: "원문", confirm: "확인", changed: "바뀜", unseen: "미확인" },
 			before: "이전 원문",
 			after: "현재 원문",
 			sourcePreview: (locale) => `원문 내용 · ${locale}`,

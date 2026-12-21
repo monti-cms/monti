@@ -301,7 +301,7 @@ export const en: Messages = {
 				keepTranslation: "Keep translation",
 				deleteTranslation: "Delete translation",
 			},
-			field: { source: "Source", confirm: "Confirm", changed: "Changed" },
+			field: { source: "Source", confirm: "Confirm", changed: "Changed", unseen: "Unchecked" },
 			before: "Previous source",
 			after: "Current source",
 			sourcePreview: (locale) => `Source content · ${locale}`,

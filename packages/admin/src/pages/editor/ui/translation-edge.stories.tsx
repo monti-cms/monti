@@ -208,14 +208,17 @@ export const CancelLinkingMode: Story = {
 		await loadedTitle("Hello");
 		await pressInBlock("첫째 원문", "연결");
 		await screen.findByText("연결할 번역 블록을 클릭하세요");
-		const banner = document.querySelector<HTMLElement>('[data-slot="linking-banner"]') as HTMLElement;
-		await userEvent.click(within(banner).getByRole("button", { name: "취소" }));
+		const bar = document.querySelector<HTMLElement>('[data-slot="mode-bar"]') as HTMLElement;
+		const floating = bar.closest('[data-slot="source-split-floating"]') !== null;
+		await userEvent.click(within(bar).getByRole("button", { name: /^취소/ }));
+		// 판 아래 가운데에 뜬 막대가 열리고, `취소`로 닫힌다.
 		// ADM-TRN-18.1
 		await waitFor(() =>
 			expect([
+				floating,
 				screen.queryByText("연결할 번역 블록을 클릭하세요"),
 				cancellingLink.calls("translationStatus.update"),
-			]).toEqual([null, []]),
+			]).toEqual([true, null, []]),
 		);
 
 		await pressInBlock("첫째 원문", "연결");
@@ -292,14 +295,14 @@ export const PublishedViewReadsSource: Story = {
 		const tools = () => [
 			canvas.queryAllByRole("button", { name: /^(연결|번역 안 함|확인)/ }).length > 0,
 			canvas.queryByRole("button", { name: /으로 이동/ }) !== null,
-			canvas.queryByRole("button", { name: "요약 확인" }) !== null,
+			canvas.queryByRole("button", { name: "요약 미확인" }) !== null,
 		];
-		await canvas.findByRole("button", { name: "요약 확인" });
+		await canvas.findByRole("button", { name: "요약 미확인" });
 		const before = tools();
 		await press("발행 및 글 작업");
 		await userEvent.click(await screen.findByRole("menuitem", { name: "발행본 보기" }));
 		await waitFor(() => {
-			if (canvas.queryByRole("button", { name: "요약 확인" })) throw new Error("아직 작업본을 보고 있다");
+			if (canvas.queryByRole("button", { name: "요약 미확인" })) throw new Error("아직 작업본을 보고 있다");
 		});
 		const [writes, summary, fieldConfirm] = tools();
 		const pane = await sourcePane();
@@ -724,7 +727,7 @@ export const SidePanelRetrySource: Story = {
 		const alert = await canvas.findByRole("alert");
 		expect(alert).toHaveTextContent("원문을 불러오지 못했어요");
 		await userEvent.click(within(alert).getByRole("button", { name: "다시 시도" }));
-		expect(await canvas.findByRole("button", { name: "이름 확인" })).toBeVisible();
+		expect(await canvas.findByRole("button", { name: "이름 미확인" })).toBeVisible();
 		expect(canvas.queryByRole("alert")).toBeNull();
 	},
 };

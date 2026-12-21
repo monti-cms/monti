@@ -68,11 +68,7 @@ export const ExtremeEditor: Story = {
 		await canvas.findByRole("textbox", { name: "본문" }, { timeout: 5000 });
 		// 모든 블록을 편집기가 다룬다(원형 보존 블록으로 떨어지지 않는다).
 		expect(canvasElement.querySelector(".ProseMirror [data-monti-raw-block]")).toBeNull();
-		// 폴더 이름이 잘려도 구분선은 보이고, 제목은 상단바를 밀어내지 않는다.
-		const bar = canvasElement.querySelector<HTMLElement>('[data-slot="editor-topbar"]');
-		const slashes = within(bar as HTMLElement).getAllByText("/");
-		expect(slashes.length).toBeGreaterThan(0);
-		for (const slash of slashes) expect(slash).toBeVisible();
+		// 긴 제목은 상단바를 밀어내지 않는다.
 		expect(inViewport(canvas.getByRole("button", { name: "발행하기" }))).toBe(true);
 
 		await userEvent.click(canvas.getByRole("button", { name: "글 설정" }));
@@ -105,7 +101,9 @@ export const ExtremeTranslation: Story = {
 		expect(canvas.getByRole("button", { name: /^다음 확인 안 한 곳으로 이동/ })).toBeVisible();
 		await userEvent.click(canvas.getByRole("button", { name: "글 설정" }));
 		const panel = await canvas.findByRole("region", { name: "글 설정" });
-		await waitFor(() => expect(within(panel).getAllByRole("button", { name: /확인$/ }).length).toBeGreaterThan(0));
+		await waitFor(() =>
+			expect(within(panel).getAllByRole("button", { name: / (미확인|바뀜)$/ }).length).toBeGreaterThan(0),
+		);
 		for (const name of ["주소", "요약"]) {
 			within(panel).getByRole("textbox", { name }).setAttribute("data-layout-lint-ignore", "");
 		}

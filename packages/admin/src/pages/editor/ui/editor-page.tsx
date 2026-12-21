@@ -2,14 +2,13 @@ import { ScrollArea, StatusBar } from "@monti-cms/ui";
 import { type Dispatch, type ReactNode, type SetStateAction, useRef, useState } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
-import { folderPath } from "../../../entities/folder/model/tree.ts";
 import { MediaWorkspace } from "../../../entities/media/ui/media-workspace.tsx";
 import { isDirty, saveStatus } from "../model/editor-session.ts";
 import type { BodyEditorHandle, BodyHistory } from "./body-editor.tsx";
 import { EditorCanvas } from "./editor-canvas.tsx";
 import { EditorDialogs, EditorFallbackState, EditorToastView, PublishedEntryView } from "./editor-states.tsx";
 import { EditorHeaderBar } from "./editor-topbar-controls.tsx";
-import { FieldSourceNote } from "./field-source-note.tsx";
+import { fieldSourceNote } from "./field-source-note.tsx";
 import type { LeaveGuard } from "./leave-guard.ts";
 import { EditorLocaleMenu } from "./locale-switcher.tsx";
 import { type EditorToast, useEditorToast } from "./notice-text.ts";
@@ -143,10 +142,12 @@ function EditorScreen({
 	}
 
 	const currentTitle = String(state.draft.fields[data.titleKey] ?? "");
-	const folderChain = state.entry.folder_id ? folderPath(data.folders, state.entry.folder_id) : [];
 	const isPersisted = state.entry.id !== NEW_ENTRY;
 	const panelSource = isPublishedView && data.publishedEntry ? data.publishedEntry : state.draft;
 
+	// 다국어 원문 글은 서브바가 없으니 언어 메뉴를 본문 제목 위에 둔다. 번역 글은 원문 칸 머리 줄에 있다.
+	const titleLocaleMenu =
+		translation.entry && !translation.isTranslation ? <EditorLocaleMenu translation={translation} /> : undefined;
 	const rowAligned = translation.isTranslation && translation.jump.paneOpen && sourceAligned;
 
 	function closeSettingsAndRestoreFocus() {
@@ -162,7 +163,6 @@ function EditorScreen({
 					className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-block bg-block"
 				>
 					<EditorHeaderBar
-						folders={folderChain.map((item) => item.name)}
 						title={currentTitle}
 						publishedAt={data.publishedEntry?.published_at ?? state.entry.published_at}
 						isPersisted={isPersisted}
@@ -173,7 +173,6 @@ function EditorScreen({
 						settingsOpen={settingsOpen}
 						hasPreview={Boolean(onPreview)}
 						settingsButtonRef={settingsButtonRef}
-						localeMenu={translation.entry ? <EditorLocaleMenu translation={translation} size="md" /> : undefined}
 						onBack={ctrl.requestBack}
 						onSave={() => void session.save()}
 						onUndo={() => bodyEditorRef.current?.undo()}
@@ -192,6 +191,7 @@ function EditorScreen({
 									isLoading={data.isPublishedLoading}
 									isError={data.isPublishedError}
 									aligned={rowAligned}
+									localeMenu={titleLocaleMenu}
 									onRetry={data.retryPublished}
 								/>
 							) : (
@@ -201,6 +201,7 @@ function EditorScreen({
 									doc={state.draft.body}
 									docVersion={state.docVersion}
 									aligned={rowAligned}
+									localeMenu={titleLocaleMenu}
 									linking={translation.linkingSourceId !== null}
 									onPickBlock={translation.pickLinkTarget}
 									removedBlocks={translation.removedBlocks}
@@ -245,7 +246,7 @@ function EditorScreen({
 							omitFieldKey={data.titleKey}
 							loading={isPublishedView && !data.publishedEntry}
 							onClose={closeSettingsAndRestoreFocus}
-							renderSource={(key, label) => <FieldSourceNote translation={translation} fieldKey={key} name={label} />}
+							renderSource={(key, label) => fieldSourceNote(translation, key, label)}
 							{...ctrl.formProps}
 						/>
 					</div>

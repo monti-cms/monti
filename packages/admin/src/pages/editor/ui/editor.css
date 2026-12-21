@@ -270,6 +270,14 @@
 	outline: 1px solid var(--monti-primary);
 }
 
+/* 원문 칸 각주: 편집기 각주(`FootnoteItem`의 13/20)와 같은 글자. 떼어 놓은 읽기 본문(`.ma-reading[data-compact]`)의 14/22를 쓰지 않는다. */
+[data-slot="footnote-item"] .ma-reading[data-compact] {
+	font-size: inherit;
+	line-height: inherit;
+	letter-spacing: inherit;
+	font-weight: inherit;
+}
+
 /* 원문 칸 본문: 에디터와 동일한 prose 타이포 · 4면 테두리 전폭 표 · 헤더 채움을 공유한다. */
 .ma-source-prose {
 	overflow-x: auto;

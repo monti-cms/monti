@@ -104,8 +104,9 @@ function SourceUnitBlock({ unit, content, presentation, t }: SourceUnitBlockProp
 	return (
 		<>
 			{presentation?.footnote?.first ? (
+				// 선은 원문 블록의 글 칸(거터 52px + 사이 12px 뒤, 안쪽 여백 10px 안)과 같은 폭으로 그어 각주 글과 왼쪽 끝이 맞는다.
 				<div className="mt-4 ps-16">
-					<div className="border-line border-t pt-4" />
+					<div className="mx-2.5 border-line border-t pt-4" />
 				</div>
 			) : null}
 			<SourceBlock

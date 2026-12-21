@@ -35,6 +35,19 @@ type Story = StoryObj<typeof EditorHarness>;
 
 const quote = (id: string, ...children: Block[]): Block => ({ id, type: "quote", children });
 const FRAME = { name: /^언어: / };
+
+/** 원문 상태 단추와 같은 이름 줄에 선 칸 이름. 단추가 칸 아래가 아니라 이름 바로 옆에 있는지 본다. */
+const labelBeside = (trigger: HTMLElement) =>
+	trigger.closest('[data-slot="field-source-slot"]')?.parentElement?.querySelector('[data-slot="field-label"]')
+		?.textContent;
+
+/** 칸 옆에 열린 원문 카드. */
+const fieldSourceCard = () =>
+	waitFor(() => {
+		const el = document.querySelector<HTMLElement>('[data-slot="field-source-card"]');
+		if (!el) throw new Error("필드 원문 카드가 없다");
+		return el;
+	});
 const KO = {
 	slug: "hello-ko",
 	fields: { title: "안녕", summary: "짧은 요약" },
@@ -514,23 +527,17 @@ export const ConfirmFields: Story = {
 
 		await press("글 설정");
 		const changed = await canvas.findByRole("button", { name: "요약 바뀜" });
-		const noteText = changed
-			.closest('[data-slot="field-source"]')
-			?.querySelector('[data-slot="field-source-value"]')?.textContent;
+		const besideLabel = labelBeside(changed);
 		await userEvent.click(changed);
-		const diff = await waitFor(() => {
-			const el = document.querySelector<HTMLElement>('[data-slot="field-source-card"]');
-			if (!el) throw new Error("필드 비교 카드가 없다");
-			return el;
-		});
+		const diff = await fieldSourceCard();
 		const compared = ["removed", "added"].map(
 			(change) => diff.querySelector(`[data-slot="source-diff-${change}"]`)?.textContent,
 		);
 		await userEvent.click(within(diff).getByRole("button", { name: "확인" }));
 		// ADM-TRN-11.2
 		await waitFor(() =>
-			expect([noteText, compared, updates().at(-1), canvas.queryByRole("button", { name: "요약 바뀜" })]).toEqual([
-				"짧은 요약",
+			expect([besideLabel, compared, updates().at(-1), canvas.queryByRole("button", { name: "요약 바뀜" })]).toEqual([
+				"요약",
 				["아주 긴", "짧은"],
 				{ id: POST_ID, locale: "en", fields: { summary: true } },
 				null,
@@ -605,17 +612,21 @@ export const SidePanelTranslation: Story = {
 	name: "ADM-TRN-13 본문이 없는 컬렉션의 오른쪽 상세 패널에서 언어를 관리하고 필드 원문을 확인한다",
 	render: side.render,
 	play: async ({ canvas }) => {
-		const confirm = await canvas.findByRole("button", { name: "이름 확인" });
+		const unseen = await canvas.findByRole("button", { name: "이름 미확인" });
 		const shown = [
 			canvas.getByRole("button", FRAME).textContent,
 			canvas.getByRole("button", { name: "다음 확인 안 한 곳으로 이동 (1곳)" }).textContent,
-			confirm.closest('[data-slot="field-source"]')?.textContent,
+			labelBeside(unseen),
 		];
-		await userEvent.click(confirm);
+		await userEvent.click(unseen);
+		const card = await fieldSourceCard();
+		const cardText = card.textContent?.includes("디자인");
+		await userEvent.click(within(card).getByRole("button", { name: "확인" }));
 		// ADM-TRN-13.1
 		await waitFor(() =>
-			expect([shown, side.calls("translationStatus.update")]).toEqual([
-				["English", "미확인 1", "디자인확인"],
+			expect([shown, cardText, side.calls("translationStatus.update")]).toEqual([
+				["English", "미확인 1", "이름"],
+				true,
 				[{ id: POST_ID, locale: "en", fields: { name: true } }],
 			]),
 		);

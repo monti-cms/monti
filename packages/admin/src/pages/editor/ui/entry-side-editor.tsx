@@ -7,7 +7,7 @@ import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { isDirty, saveStatus } from "../model/editor-session.ts";
 import { EditorDialogs, EditorToastView } from "./editor-states.tsx";
 import { PublishSplitControl } from "./editor-topbar-controls.tsx";
-import { FieldSourceNote } from "./field-source-note.tsx";
+import { fieldSourceNote } from "./field-source-note.tsx";
 import type { LeaveGuard } from "./leave-guard.ts";
 import { EditorLocaleMenu } from "./locale-switcher.tsx";
 import { type EditorToast, useEditorToast } from "./notice-text.ts";
@@ -213,7 +213,7 @@ function SideEditor({
 							collection={data.collection}
 							slug={formSource.slug}
 							fields={formSource.fields}
-							renderSource={(key, label) => <FieldSourceNote translation={translation} fieldKey={key} name={label} />}
+							renderSource={(key, label) => fieldSourceNote(translation, key, label)}
 							{...ctrl.formProps}
 						/>
 					</div>

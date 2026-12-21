@@ -3,7 +3,6 @@ import { useMemo } from "react";
 import type { Collection, Entry, Field } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { blankEntry, NEW_ENTRY, titleFieldKey } from "../../../entities/entry/model/entry.ts";
-import { folderQueries } from "../../../entities/folder/api/queries.ts";
 import { schemaQueries } from "../../../entities/schema/api/queries.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
@@ -42,7 +41,6 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 	const isNew = entryId === NEW_ENTRY;
 
 	const schemaQuery = useQuery(schemaQueries.get(client));
-	const foldersQuery = useQuery(folderQueries.list(client, collectionKey));
 
 	const detailQuery = useQuery({
 		...entryQueries.detail(client, entryId, locale),
@@ -130,7 +128,6 @@ export function useEditorData({ collectionKey, entryId, locale, templateId, fold
 		collection,
 		hasBody,
 		titleKey,
-		folders: foldersQuery.data ?? [],
 		relationsByCollection,
 		loadedEntry,
 		/** 글은 있지만 `locale` 번역이 없을 때의 원문 작업본. */

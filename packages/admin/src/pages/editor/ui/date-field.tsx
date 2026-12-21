@@ -7,7 +7,7 @@ interface DateFieldProps {
 	error?: string;
 	value: unknown;
 	disabled: boolean;
-	/** 칸 아래의 원문 값. */
+	/** 칸 이름 옆의 원문 상태 단추. */
 	source?: ReactNode;
 	/** 온전한 날짜면 오프셋이 붙은 ISO 문자열, 지웠으면 `undefined`다. */
 	onChange: (next: string | undefined) => void;
@@ -30,7 +30,7 @@ export function DateField({ label, error, value, disabled, source, onChange }: D
 	};
 
 	return (
-		<Field label={label} error={error}>
+		<Field label={label} error={error} source={source}>
 			<Input
 				size="md"
 				type="datetime-local"
@@ -45,7 +45,6 @@ export function DateField({ label, error, value, disabled, source, onChange }: D
 					setTyping(null);
 				}}
 			/>
-			{source}
 		</Field>
 	);
 }

@@ -1,4 +1,5 @@
 import { FieldSource } from "@monti-cms/ui";
+import type { ReactNode } from "react";
 import type { Field } from "../../../data/types.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
 import { useMediaLibrary, useMediaNames } from "../../../entities/media/ui/media-library.tsx";
@@ -7,19 +8,15 @@ import { mediaIdsInValue, type SourceValueWords } from "../model/source-value.ts
 import { buildRichFieldSource } from "./field-source-views.tsx";
 import type { EditorTranslation } from "./use-editor-translation.ts";
 
-interface FieldSourceNoteProps {
-	translation: EditorTranslation;
-	fieldKey: string;
-	/** 칸 이름. `요약 확인`처럼 단추와 카드 헤더에 붙는다. */
-	name: string;
-}
-
-/** 글 설정 칸 아래의 원문 값. 아직 확인하지 않았거나 확인한 뒤 원문이 바뀐 칸에만 선다. */
-export function FieldSourceNote({ translation, fieldKey, name }: FieldSourceNoteProps) {
+/**
+ * 글 설정 칸 이름 옆의 원문 상태 단추(`바뀜` · `미확인`). 아직 확인하지 않았거나 확인한 뒤 원문이 바뀐 칸에만 서고,
+ * 그 밖에는 요소가 아니라 `undefined`를 돌려줘 칸의 이름 줄에 빈 자리가 생기지 않게 한다.
+ */
+export function fieldSourceNote(translation: EditorTranslation, fieldKey: string, name: string): ReactNode {
 	const field = translation.fields[fieldKey];
 	const { source, readOnly } = translation;
 	const found = translation.status?.fields[fieldKey];
-	if (!field || !source || readOnly || !found || found.status === "seen") return null;
+	if (!field || !source || readOnly || !found || found.status === "seen") return undefined;
 	return (
 		<FieldSourceValue
 			translation={translation}
@@ -82,8 +79,6 @@ function FieldSourceValue({
 			diff={rich.diff}
 			detail={rich.detail}
 			onConfirm={onConfirm}
-		>
-			{rich.preview}
-		</FieldSource>
+		/>
 	);
 }

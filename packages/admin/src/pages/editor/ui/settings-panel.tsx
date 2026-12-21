@@ -22,7 +22,7 @@ export interface SettingsPanelProps {
 	loading?: boolean;
 	onSlugChange: (next: string | null) => void;
 	onFieldChange: (key: string, value: unknown) => void;
-	/** 번역 글에서 칸마다 아래에 보일 원문 값. */
+	/** 번역 글에서 칸 이름 옆에 설 원문 상태 단추. */
 	renderSource?: (key: string, label: string) => ReactNode;
 	onClose?: () => void;
 }

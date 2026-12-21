@@ -5,7 +5,7 @@ import type { Field, MediaItem } from "../../../data/types.ts";
 import { type SourceValueWords, sourceValueText } from "../model/source-value.ts";
 import { diffWords } from "../model/text-diff.ts";
 
-// 필드 타입별 원문 미리보기 · 전문 · 바뀜 비교 조각(태그 칩 · 미디어 썸네일 · 참/거짓 · 날짜/선택 · 텍스트).
+// 필드 타입별 원문 카드의 몸(전문) · 바뀜 비교 조각(태그 칩 · 미디어 썸네일 · 참/거짓 · 날짜/선택 · 텍스트).
 
 // 칩 모양은 `SourceDiff`와 같다: 지운 값은 옅은 위험 면에 취소선, 더한 값은 고른 면에 굵은 본 글자.
 const CHIP_BASE =
@@ -24,18 +24,15 @@ function relationLabel(id: string, words: SourceValueWords): string {
 	return words.entryTitles.get(id) ?? words.missingEntry;
 }
 
-function TagChipList({ ids, words, limit }: { ids: readonly string[]; words: SourceValueWords; limit?: number }) {
+function TagChipList({ ids, words }: { ids: readonly string[]; words: SourceValueWords }) {
 	if (ids.length === 0) return <span className="text-ink-soft">{words.empty}</span>;
-	const shown = limit ? ids.slice(0, limit) : ids;
-	const extra = ids.length - shown.length;
 	return (
 		<span className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
-			{shown.map((id) => (
+			{ids.map((id) => (
 				<span key={id} className={CHIP}>
 					<span className="min-w-0 truncate">{relationLabel(id, words)}</span>
 				</span>
 			))}
-			{extra > 0 ? <span className={CHIP}>+{extra}</span> : null}
 		</span>
 	);
 }
@@ -107,22 +104,17 @@ function MediaPreview({
 	ids,
 	mediaItems,
 	words,
-	limit,
 }: {
 	ids: readonly string[];
 	mediaItems: ReadonlyMap<string, MediaItem>;
 	words: SourceValueWords;
-	limit?: number;
 }) {
 	if (ids.length === 0) return <span className="text-ink-soft">{words.empty}</span>;
-	const shown = limit ? ids.slice(0, limit) : ids;
-	const extra = ids.length - shown.length;
 	return (
 		<span className="flex min-w-0 max-w-full flex-wrap items-center gap-1">
-			{shown.map((id) => (
+			{ids.map((id) => (
 				<MediaMiniBadge key={id} id={id} mediaItems={mediaItems} words={words} />
 			))}
-			{extra > 0 ? <span className={CHIP}>+{extra}</span> : null}
 		</span>
 	);
 }
@@ -138,12 +130,13 @@ function ChipTransition({ before, after }: { before: string; after: string }) {
 }
 
 export interface RichFieldSource {
-	preview: ReactNode;
-	detail?: ReactNode;
+	/** `미확인` 카드의 몸: 지금 원문의 전문. */
+	detail: ReactNode;
+	/** `바뀜` 카드의 비교. 원문이 바뀐 칸에만 있다. */
 	diff?: ReactNode;
 }
 
-/** 필드 종류에 맞는 1줄 미리보기 · 카드 전문 · 바뀜 비교를 만든다. */
+/** 필드 종류에 맞는 카드 전문 · 바뀜 비교를 만든다. */
 export function buildRichFieldSource(input: {
 	field: Field;
 	state: "unseen" | "outdated";
@@ -161,7 +154,6 @@ export function buildRichFieldSource(input: {
 		const nowIds = idList(value);
 		const prevIds = idList(before);
 		return {
-			preview: <TagChipList ids={nowIds} words={words} limit={3} />,
 			detail: <TagChipList ids={nowIds} words={words} />,
 			diff: state === "outdated" ? <TagChipDiff before={prevIds} after={nowIds} words={words} /> : undefined,
 		};
@@ -171,7 +163,6 @@ export function buildRichFieldSource(input: {
 		const nowIds = idList(value);
 		const prevIds = idList(before);
 		return {
-			preview: <MediaPreview ids={nowIds} mediaItems={mediaItems} words={words} limit={2} />,
 			detail: <MediaPreview ids={nowIds} mediaItems={mediaItems} words={words} />,
 			diff:
 				state === "outdated" ? (
@@ -203,7 +194,6 @@ export function buildRichFieldSource(input: {
 			</span>
 		);
 		return {
-			preview: chip,
 			detail: chip,
 			diff: state === "outdated" ? <ChipTransition before={prevText} after={nowText} /> : undefined,
 		};
@@ -216,7 +206,7 @@ export function buildRichFieldSource(input: {
 				? [{ text: nowText }]
 				: [{ text: prevText, change: "removed" as const }, { text: " " }, { text: nowText, change: "added" as const }];
 	return {
-		preview: nowText,
+		detail: nowText,
 		diff: state === "outdated" ? <SourceDiff parts={diffParts} labels={diffLabels} /> : undefined,
 	};
 }
