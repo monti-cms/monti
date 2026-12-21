@@ -3,6 +3,7 @@ import { useState } from "react";
 import { expect, fn, screen, waitFor, within } from "storybook/test";
 import { SourceDiff } from "../../primitives/source-diff.tsx";
 import { SourceDiffTags, SourceTags } from "../../primitives/source-diff-values.tsx";
+import { Button } from "./button.tsx";
 import { Field } from "./field.tsx";
 import { FieldSource } from "./field-source.tsx";
 import { Input } from "./input.tsx";
@@ -303,6 +304,65 @@ export const ConfirmAsyncKeepsFocus: Story = {
 		await settle();
 		const input = canvas.getByRole("textbox", { name: "설명" });
 		await expect([document.activeElement === document.body, document.activeElement === input]).toEqual([false, true]);
+	},
+};
+
+/** 바로 가기처럼 카드를 바깥이 열고 칸에 초점을 주는 칸들. `다음`을 누를 때마다 다음 칸의 카드를 열고 그 입력칸에 초점을 준다. */
+function JumpingFields({ names }: { names: string[] }) {
+	const [current, setCurrent] = useState<number | null>(null);
+	const jump = () => {
+		const next = current === null ? 0 : (current + 1) % names.length;
+		setCurrent(next);
+		requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-jump="${names[next]}"] input`)?.focus());
+	};
+	return (
+		<div className="flex flex-col gap-4">
+			<Button variant="secondary" size="sm" onClick={jump}>
+				다음
+			</Button>
+			{names.map((name, index) => (
+				<div key={name} data-jump={name}>
+					<Field
+						label={name}
+						source={
+							<FieldSource
+								state="outdated"
+								name={name}
+								cardSide="bottom"
+								open={current === index}
+								onOpenChange={(open) => setCurrent(open ? index : null)}
+								initialFocus={false}
+								onConfirm={() => {}}
+							>
+								원문
+							</FieldSource>
+						}
+					>
+						<Input defaultValue="Text" />
+					</Field>
+				</div>
+			))}
+		</div>
+	);
+}
+
+/** 앞 칸의 카드가 닫히는 사이 바로 가기가 다음 칸으로 초점을 옮기면, 닫히는 카드가 초점을 앞 칸으로 되가져가지 않는다. */
+export const JumpKeepsNextFocus: Story = {
+	name: "잇단 바로 가기에 초점 유지",
+	render: () => <JumpingFields names={["요약", "설명"]} />,
+	play: async ({ canvas, userEvent }) => {
+		const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
+		const next = canvas.getByRole("button", { name: "다음" });
+		await userEvent.click(next);
+		await screen.findByRole("dialog", { name: "요약 원문이 바뀌었어요" });
+		await waitFor(() => expect(canvas.getByRole("textbox", { name: "요약" })).toHaveFocus());
+		await settle();
+
+		await userEvent.click(next);
+		await screen.findByRole("dialog", { name: "설명 원문이 바뀌었어요" });
+		await waitFor(() => expect(screen.queryByRole("dialog", { name: "요약 원문이 바뀌었어요" })).toBeNull());
+		await settle();
+		await expect(canvas.getByRole("textbox", { name: "설명" })).toHaveFocus();
 	},
 };
 

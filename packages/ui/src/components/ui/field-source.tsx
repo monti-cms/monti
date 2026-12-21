@@ -215,10 +215,14 @@ export function FieldSource({
 						ref={popupRef}
 						data-slot="field-source-card"
 						initialFocus={initialFocus ? undefined : false}
+						// 닫힐 때 초점을 단추로 되돌리는 것은 초점이 아직 카드 안(또는 빈 곳)에 있을 때뿐이다.
+						// `확인`이 다음 자리로 옮겼거나, 바로 가기 등이 다른 칸으로 옮겼으면 그 자리를 빼앗지 않는다.
 						finalFocus={() => {
 							const moved = confirmedRef.current;
 							confirmedRef.current = false;
-							return !moved;
+							if (moved) return false;
+							const active = document.activeElement;
+							return active === null || active === document.body || (popupRef.current?.contains(active) ?? false);
 						}}
 						data-monti-surface="popover"
 						className={`${SOURCE_CARD} data-anchor-hidden:invisible`}
