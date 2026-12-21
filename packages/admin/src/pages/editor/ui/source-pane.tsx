@@ -10,7 +10,7 @@ import { useMemo } from "react";
 import type { Block, Entry, TranslationStatus } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { TITLE_ALIGN_KEY } from "../model/row-align.ts";
-import { type BlockPresentation, blockPresentations, readableDoc } from "../model/source-doc.ts";
+import { type BlockPresentation, blockPresentations, groupRuns, readableDoc } from "../model/source-doc.ts";
 import { diffWords } from "../model/text-diff.ts";
 import { blocksById, type SourceUnit, sourceUnits } from "../model/translation-model.ts";
 import { PlainSource, SourceChange, SourceContent, SourceLoadError, SourceTitle } from "./source-content.tsx";
@@ -48,6 +48,8 @@ function blockActions({ id, status, link }: SourceUnit, t: EditorTranslation): A
 
 interface SourceUnitBlockProps {
 	unit: SourceUnit;
+	/** 같은 목록 · 인용의 잇따른 블록이라 촘촘히 붙는지. */
+	dense: boolean;
 	content: Block;
 	presentation: BlockPresentation | undefined;
 	t: EditorTranslation;
@@ -82,9 +84,12 @@ function PresentedBlock({ content, presentation }: { content: Block; presentatio
 				</div>
 			);
 		}
+		// 편집기 목록(`padding-inline-start: 1.5rem`)처럼 글이 24px 안에서 시작하고, 표시는 그 앞 자리의 끝에 붙는다. 색은 글과 같다.
 		return (
-			<div className="flex gap-2">
-				<span className="flex-none text-ink-soft tabular-nums">{marker.kind === "bullet" ? "•" : marker.text}</span>
+			<div className="flex">
+				<span className="ma-source-marker w-6 flex-none select-none pe-1.5 text-end tabular-nums">
+					{marker.kind === "bullet" ? "•" : marker.text}
+				</span>
 				<div className="min-w-0 flex-1">
 					<SourceContent block={content} />
 				</div>
@@ -94,7 +99,7 @@ function PresentedBlock({ content, presentation }: { content: Block; presentatio
 	return presentation?.inQuote ? <div className="border-line border-s-2 ps-4 text-ink-soft">{inner}</div> : inner;
 }
 
-function SourceUnitBlock({ unit, content, presentation, t }: SourceUnitBlockProps) {
+function SourceUnitBlock({ unit, dense, content, presentation, t }: SourceUnitBlockProps) {
 	const m = useMessages().editor;
 	const labels = m.translation.block;
 	const { open, onOpenChange, ref } = t.jump.cardOf(unit.id);
@@ -113,9 +118,10 @@ function SourceUnitBlock({ unit, content, presentation, t }: SourceUnitBlockProp
 				ref={ref}
 				state={state}
 				align={alignOf(unit.block)}
+				dense={dense}
 				excluded={unit.exclude}
 				linking={linking}
-				active={unit.link !== undefined && unit.link === t.cursor?.id}
+				active={(unit.link !== undefined && unit.link === t.cursor?.id) || t.jump.highlightedId === unit.id}
 				open={open}
 				onOpenChange={onOpenChange}
 				diff={outdated && unit.seen_value ? <SourceChange before={unit.seen_value} after={unit.block} /> : undefined}
@@ -140,8 +146,8 @@ function SourceTitleBlock({ source, status, t }: { source: Entry; status: Transl
 		<SourceBlock
 			ref={ref}
 			state={t.readOnly && outdated ? "unseen" : (field?.status ?? "unseen")}
-			align="title"
-			active={t.titleFocused}
+			align="h1"
+			active={t.titleFocused || t.jump.highlightedId === t.titleKey}
 			open={open}
 			onOpenChange={onOpenChange}
 			diff={outdated ? <SourceDiff parts={diffWords(String(field.seen_value ?? ""), title)} /> : undefined}
@@ -161,6 +167,7 @@ export function SourcePane({ translation: t }: { translation: EditorTranslation 
 	const units = useMemo(() => sourceUnits(body, status?.blocks ?? []), [body, status]);
 	const contents = useMemo(() => blocksById(body ? readableDoc(body).blocks : []), [body]);
 	const presentations = useMemo(() => blockPresentations(body), [body]);
+	const runs = useMemo(() => groupRuns(units, presentations), [units, presentations]);
 	if (t.failed) {
 		return (
 			<>
@@ -179,16 +186,26 @@ export function SourcePane({ translation: t }: { translation: EditorTranslation 
 			<div data-align-key={TITLE_ALIGN_KEY}>
 				<SourceTitleBlock source={source} status={status} t={t} />
 			</div>
-			{units.map((unit) => (
-				<div key={unit.id} data-align-key={unit.id}>
-					<SourceUnitBlock
-						unit={unit}
-						content={contents.get(unit.id) ?? unit.block}
-						presentation={presentations.get(unit.id)}
-						t={t}
-					/>
-				</div>
-			))}
+			{runs.map(({ key, group, items }) => {
+				const blocks = items.map((unit) => (
+					<div key={unit.id} data-align-key={unit.id}>
+						<SourceUnitBlock
+							unit={unit}
+							dense={group !== undefined}
+							content={contents.get(unit.id) ?? unit.block}
+							presentation={presentations.get(unit.id)}
+							t={t}
+						/>
+					</div>
+				));
+				if (!group) return blocks;
+				// 편집기처럼 목록 항목은 4px(촘촘한 블록 위아래 2px씩), 인용 안 문단은 16px(+ 사이 12px) 간격으로 붙는다.
+				return (
+					<div key={key} className={group.kind === "quote" ? "flex flex-col gap-3" : "flex flex-col"}>
+						{blocks}
+					</div>
+				);
+			})}
 		</>
 	);
 }

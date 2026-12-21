@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Block } from "../../../data/types.ts";
-import { blockPresentations, comparableText, readableDoc } from "./source-doc.ts";
+import { blockPresentations, comparableText, groupRuns, readableDoc } from "./source-doc.ts";
 import { mediaIdsInValue } from "./source-value.ts";
 import { diffWords } from "./text-diff.ts";
 
@@ -156,6 +156,33 @@ describe("떼어 낸 목록 항목의 표시", () => {
 			"b-p": { kind: "bullet" },
 			"x-p": { kind: "ordered", text: "2." },
 		});
+	});
+});
+
+describe("원문 칸의 블록 묶음", () => {
+	it("같은 맨 바깥 목록 · 인용의 잇따른 블록만 한 묶음이 되고, 나란히 선 두 목록은 따로 묶인다", () => {
+		const leaf = (id: string): Block => ({ id, type: "paragraph" });
+		const listOf = (id: string, ...items: string[]): Block => ({
+			id,
+			type: "bulletList",
+			children: items.map((item) => ({ id: `${item}-li`, type: "listItem", children: [leaf(item)] })),
+		});
+		const blocks: Block[] = [
+			leaf("p"),
+			listOf("l1", "a", "b"),
+			listOf("l2", "c"),
+			{ id: "q", type: "quote", children: [leaf("q1"), leaf("q2")] },
+		];
+		const runs = groupRuns(
+			["p", "a", "b", "c", "q1", "q2"].map((id) => ({ id })),
+			blockPresentations({ blocks }),
+		);
+		expect(runs.map((run) => [run.group?.kind, run.items.map((item) => item.id)])).toEqual([
+			[undefined, ["p"]],
+			["list", ["a", "b"]],
+			["list", ["c"]],
+			["quote", ["q1", "q2"]],
+		]);
 	});
 });
 

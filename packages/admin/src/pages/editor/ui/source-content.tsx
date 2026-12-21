@@ -80,7 +80,9 @@ export const SourceContent = memo(function SourceContent({ block, prose = true }
 	return prose ? <div className="ma-source-prose">{reading}</div> : reading;
 });
 
-/** 두 글의 비교. 글이 같으면(서식 · 그림만 바뀜) 앞뒤 모습을 2단 카드로 나란히 보인다. */
+/**
+ * 두 글의 비교. 글이 같으면(서식 · 그림만 바뀜) 상자 없이 카드 판 위에 `이전 원문`(흐리게)과 `현재 원문`을 위아래로 보인다.
+ */
 export function SourceChange({ before, after }: { before: Block; after: Block }) {
 	const m = useMessages();
 	const [was, now] = [comparableText(before), comparableText(after)];
@@ -90,12 +92,12 @@ export function SourceChange({ before, after }: { before: Block; after: Block })
 	const readable = ({ blocks }: Doc) =>
 		readableDoc({ blocks }).blocks.map((block) => <SourceContent key={block.id} block={block} />);
 	return (
-		<div className="flex flex-col overflow-hidden rounded-control border border-line-soft">
-			<div className="flex flex-col gap-1.5 bg-fill px-3 py-2">
+		<div className="flex flex-col gap-3">
+			<div className="flex flex-col gap-1">
 				<span className="font-semibold text-ink-soft text-type-caption">{m.editor.translation.before}</span>
-				{readable({ blocks: [before] })}
+				<div className="opacity-60">{readable({ blocks: [before] })}</div>
 			</div>
-			<div className="flex flex-col gap-1.5 border-line-soft border-t bg-block px-3 py-2">
+			<div className="flex flex-col gap-1">
 				<span className="font-semibold text-ink-soft text-type-caption">{m.editor.translation.after}</span>
 				{readable({ blocks: [after] })}
 			</div>
@@ -116,9 +118,9 @@ export function SourceLoadError({ onRetry }: { onRetry: () => void }) {
 	);
 }
 
-/** 원문 칸 맨 위의 제목 글. */
+/** 원문 칸 맨 위의 제목 글. 번역 칸의 제목 입력칸(`Textarea variant="title"`)과 같은 글자 단계다. */
 export const SourceTitle = ({ children }: { children: ReactNode }) => (
-	<span className="font-semibold text-type-title">{children}</span>
+	<span className="block break-keep text-type-prose-h1">{children}</span>
 );
 
 /** 확인 상태 없이 읽기만 하는 원문: 아직 번역하지 않은 언어와, 상태를 읽지 못했을 때. */
@@ -142,7 +144,7 @@ export function PlainSource({ title, body }: { title: string; body: Doc | undefi
 	const labels = { unseen: m.editor.translation.split.source };
 	return (
 		<>
-			<SourceBlock state="unseen" align="title" labels={labels}>
+			<SourceBlock state="unseen" align="h1" labels={labels}>
 				<SourceTitle>{title}</SourceTitle>
 			</SourceBlock>
 			{mainBlocks.length || footnotes.length ? (

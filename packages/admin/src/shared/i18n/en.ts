@@ -265,13 +265,9 @@ export const en: Messages = {
 				remove: "Delete this language",
 			},
 			split: {
-				open: "Show source",
-				close: "Close source",
 				resize: "Resize source pane",
 				source: "Source",
 				align: "Align rows",
-				alignOn: "Align rows",
-				alignOff: "Unlink scrolling",
 			},
 			sourceLabel: (locale) => `Source · ${locale}`,
 			summary: {
@@ -297,7 +293,6 @@ export const en: Messages = {
 				linkCancel: "Cancel",
 				removedBadge: "Source deleted",
 				removedTitle: "The linked source block was deleted",
-				removedBefore: "Deleted source",
 				keepTranslation: "Keep translation",
 				deleteTranslation: "Delete translation",
 			},

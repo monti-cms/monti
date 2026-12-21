@@ -10,7 +10,7 @@ import { LocaleSwitcher } from "./locale-switcher.tsx";
 import type { EditorToast } from "./notice-text.ts";
 import { PlainSource } from "./source-content.tsx";
 import { TopbarTitle } from "./topbar-title.tsx";
-import { SourceFrame } from "./translation-frame.tsx";
+import { BarSeparator, SourceFrame, SourceToggle } from "./translation-frame.tsx";
 import { useAddLocale } from "./use-add-locale.ts";
 
 interface UntranslatedProps {
@@ -54,27 +54,30 @@ function useStartTranslation({ source, locale, siteLocales, titleKey, onOpenEntr
 	};
 }
 
-/** 번역이 없는 언어로 연 글: 왼쪽에 원문, 오른쪽 머리 줄에 언어 메뉴, 오른쪽에 `번역 시작하기`. */
+/** 번역이 없는 언어로 연 글: 왼쪽에 원문, 오른쪽에 `번역 시작하기`, 하단 상태 줄에 언어 메뉴와 원문 칸 토글. */
 export function UntranslatedEntry({ aiLauncher, ...props }: UntranslatedProps & { aiLauncher?: ReactNode }) {
 	const m = useMessages();
 	const { title, notice, menu } = useStartTranslation(props);
 	const [open, setOpen] = useState(true);
 	const { source, onBack } = props;
 	return (
-		<div className={`flex h-full min-h-0 flex-1 flex-col bg-frame px-2 pt-2 ${aiLauncher ? "pb-0" : "pb-2"}`}>
+		<div className="flex h-full min-h-0 flex-1 flex-col bg-frame px-2 pt-2 pb-0">
 			<div data-monti-surface="block" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-block bg-block">
 				<EditorTopbar onBack={onBack} backLabel={m.editor.back} title={<TopbarTitle title={title} />} />
-				<SourceFrame
-					sourceLocale={source.source_locale}
-					source={<PlainSource title={title} body={source.body} />}
-					open={open}
-					onOpenChange={setOpen}
-					targetHeader={menu}
-				>
+				<SourceFrame source={<PlainSource title={title} body={source.body} />} open={open}>
 					<div className="flex flex-1 items-center justify-center p-8">{notice}</div>
 				</SourceFrame>
 			</div>
-			{aiLauncher ? <StatusBar assistant={aiLauncher} /> : null}
+			<StatusBar
+				start={
+					<>
+						{menu}
+						<BarSeparator />
+						<SourceToggle sourceLocale={source.source_locale} open={open} onOpenChange={setOpen} />
+					</>
+				}
+				assistant={aiLauncher}
+			/>
 		</div>
 	);
 }

@@ -35,6 +35,9 @@ type Story = StoryObj<typeof EditorHarness>;
 
 const quote = (id: string, ...children: Block[]): Block => ({ id, type: "quote", children });
 const FRAME = { name: /^언어: / };
+/** 하단 상태 줄의 원문 칸 토글(`원문 · 한국어`). 열고 닫아도 이름이 같고 눌림 상태만 바뀐다. */
+const SOURCE_TOGGLE = { name: /^원문 · / };
+const inStatusBar = (element: HTMLElement | null) => element?.closest('[data-slot="status-bar"]') != null;
 
 /** 원문 상태 단추와 같은 이름 줄에 선 칸 이름. 단추가 칸 아래가 아니라 이름 바로 옆에 있는지 본다. */
 const labelBeside = (trigger: HTMLElement) =>
@@ -67,12 +70,19 @@ export const SourceEntryHasOnlyLocaleMenu: Story = {
 	play: async ({ canvas }) => {
 		await loadedTitle("안녕");
 		const translating = () => [
-			canvas.queryByRole("button", { name: "원문 보기" }),
+			canvas.queryByRole("button", SOURCE_TOGGLE),
 			canvas.queryByRole("button", { name: /으로 이동/ }),
 			canvas.queryByRole("complementary", { name: "원문" }),
 		];
+		const menuButton = canvas.queryByRole("button", FRAME);
 		// ADM-TRN-1.1
-		expect([canvas.queryByRole("button", FRAME)?.textContent, ...translating()]).toEqual(["한국어", null, null, null]);
+		expect([menuButton?.textContent, inStatusBar(menuButton), ...translating()]).toEqual([
+			"한국어",
+			true,
+			null,
+			null,
+			null,
+		]);
 
 		const menu = within(await openLocaleMenu());
 		const rows = menu.getAllByRole("menuitemradio").map((row) => row.textContent);
@@ -123,7 +133,10 @@ export const SourceAndTranslationSideBySide: Story = {
 		]);
 
 		const blocks = within(await sourcePane()).getAllByRole("group");
-		const jump = (name: string) => canvas.getByRole("button", { name }).textContent;
+		const jump = (name: string) => {
+			const button = canvas.getByRole("button", { name });
+			return inStatusBar(button) ? button.textContent : null;
+		};
 		// ADM-TRN-2.3
 		expect({
 			contents: blocks.map((block) => block.querySelector('[data-slot="source-block-content"]')?.textContent),
@@ -133,18 +146,22 @@ export const SourceAndTranslationSideBySide: Story = {
 		const body = await findBody(canvasElement);
 		await putCaret(body.querySelector("p"));
 		await userEvent.keyboard(" typed");
-		await press("원문 닫기");
+		const toggle = canvas.getByRole("button", SOURCE_TOGGLE);
+		await userEvent.click(toggle);
 		await waitFor(() => {
 			if (canvas.queryByRole("complementary", { name: "원문" })) throw new Error("원문 칸이 아직 열려 있다");
 		});
-		await press("원문 보기");
+		const closedPressed = toggle.getAttribute("aria-pressed");
+		await userEvent.click(toggle);
 		await sourceBlock("바뀐 원문 문단");
 		// ADM-TRN-2.4
 		expect([
+			inStatusBar(toggle),
+			[closedPressed, toggle.getAttribute("aria-pressed")],
 			(await findBody(canvasElement)) === body,
 			body.textContent,
 			canvas.getByRole("button", { name: "되돌리기" }).matches(":disabled"),
-		]).toEqual([true, "First paragraph typed", false]);
+		]).toEqual([true, ["false", "true"], true, "First paragraph typed", false]);
 
 		const divider = () => canvas.findByRole("separator", { name: "원문 칸 너비 조절" });
 		const widthOf = (element: HTMLElement) => Number(element.getAttribute("aria-valuenow"));
@@ -574,7 +591,7 @@ export const JumpThroughPending: Story = {
 	name: "ADM-TRN-12 머리 줄의 바뀜·미확인 바로 가기를 누르면 원문 블록과 글 설정 필드를 차례로 이동한다",
 	render: jumping.render,
 	play: async ({ canvas }) => {
-		await press("원문 닫기");
+		await userEvent.click(await canvas.findByRole("button", SOURCE_TOGGLE));
 		await press("다음 원문 바뀜으로 이동 (2곳)");
 		const card = await openCard();
 		// ADM-TRN-12.1
@@ -582,17 +599,25 @@ export const JumpThroughPending: Story = {
 
 		await press("다음 원문 바뀜으로 이동 (2곳)");
 		const panel = await canvas.findByRole("region", { name: "글 설정" });
+		const fieldCard = await fieldSourceCard();
+		const summaryField = panel.querySelector<HTMLElement>('[data-field-key="summary"]');
+		const shown = () => {
+			const area = panel.getBoundingClientRect();
+			const { top, bottom } = summaryField?.getBoundingClientRect() ?? { top: -1, bottom: Number.POSITIVE_INFINITY };
+			return top >= area.top && bottom <= area.bottom;
+		};
 		// ADM-TRN-12.2
-		await waitFor(() => expect(within(panel).getByRole("textbox", { name: "요약" })).toHaveFocus());
+		expect([shown(), fieldCard.textContent?.includes("옛")]).toEqual([true, true]);
 
 		await press("다음 확인 안 한 곳으로 이동 (1곳)");
 		const pane = (await sourcePane()).getBoundingClientRect();
-		const visible = async () => {
-			const { top, bottom } = (await sourceBlock("마지막 원문")).getBoundingClientRect();
-			return top >= pane.top && bottom <= pane.bottom;
+		const arrived = async () => {
+			const block = await sourceBlock("마지막 원문");
+			const { top, bottom } = block.getBoundingClientRect();
+			return [top >= pane.top && bottom <= pane.bottom, block.hasAttribute("data-active")];
 		};
 		// ADM-TRN-12.3
-		await waitFor(async () => expect(await visible()).toBe(true));
+		await waitFor(async () => expect(await arrived()).toEqual([true, true]));
 	},
 };
 

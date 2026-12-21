@@ -20,6 +20,7 @@ export function fieldSourceNote(translation: EditorTranslation, fieldKey: string
 	return (
 		<FieldSourceValue
 			translation={translation}
+			fieldKey={fieldKey}
 			field={field}
 			state={found.status}
 			name={name}
@@ -32,6 +33,7 @@ export function fieldSourceNote(translation: EditorTranslation, fieldKey: string
 
 function FieldSourceValue({
 	translation,
+	fieldKey,
 	field,
 	state,
 	name,
@@ -40,6 +42,7 @@ function FieldSourceValue({
 	onConfirm,
 }: {
 	translation: EditorTranslation;
+	fieldKey: string;
 	field: Field;
 	state: "unseen" | "outdated";
 	name: string;
@@ -70,8 +73,12 @@ function FieldSourceValue({
 		words,
 		mediaItems,
 	});
+	// 바로 가기로 이 칸에 오면 카드가 열린다. 단추로 여닫는 것도 같은 자리에서 기억한다.
+	const { open, onOpenChange } = translation.jump.cardOf(fieldKey);
 	return (
 		<FieldSource
+			open={open}
+			onOpenChange={onOpenChange}
 			state={state}
 			name={name}
 			labels={{ ...t.field, changedTitle: t.block.changedTitle, close: t.block.close }}

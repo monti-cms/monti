@@ -84,7 +84,24 @@ export interface BlockPresentation {
 	marker?: { kind: "bullet" } | { kind: "ordered"; text: string } | { kind: "check"; checked: boolean };
 	/** 각주 블록의 번호(미참조면 `undefined`). */
 	footnote?: { number: number | undefined; first: boolean };
+	/** 맨 바깥 목록 · 인용의 묶음. 같은 묶음의 잇따른 블록은 편집기처럼 촘촘히 붙는다. */
+	group?: BlockGroup;
 }
+
+/** 맨 바깥 컨테이너 하나(`id`)와 그 종류: 목록(점 · 번호 · 체크)이나 인용. */
+interface BlockGroup {
+	id: string;
+	kind: "list" | "quote";
+}
+
+const LISTS: ReadonlySet<string> = new Set(["bulletList", "orderedList", "checklist"]);
+
+const groupOf = (block: Block): BlockGroup | undefined =>
+	LISTS.has(block.type)
+		? { id: block.id, kind: "list" }
+		: block.type === "quote"
+			? { id: block.id, kind: "quote" }
+			: undefined;
 
 const firstLeaf = (block: Block): Block => {
 	const [first] = block.children ?? [];
@@ -105,9 +122,11 @@ function collectPresentations(
 	inQuote: boolean,
 	seenFootnote: { done: boolean },
 	found: Map<string, BlockPresentation>,
+	group?: BlockGroup,
 ): void {
 	for (const block of blocks) {
 		const nextQuote = inQuote || block.type === "quote";
+		const nextGroup = group ?? groupOf(block);
 		if (block.type === "footnote") {
 			const first = !seenFootnote.done;
 			seenFootnote.done = true;
@@ -116,7 +135,8 @@ function collectPresentations(
 		}
 		const children = block.children ?? [];
 		if (children.length === 0) {
-			if (nextQuote) found.set(block.id, { ...(found.get(block.id) ?? {}), inQuote: true });
+			const leaf = { ...(found.get(block.id) ?? {}), ...(nextGroup ? { group: nextGroup } : {}) };
+			found.set(block.id, nextQuote ? { ...leaf, inQuote: true } : leaf);
 			continue;
 		}
 		children.forEach((item, index) => {
@@ -126,11 +146,11 @@ function collectPresentations(
 				found.set(leafId, { ...(found.get(leafId) ?? {}), marker });
 			}
 		});
-		collectPresentations(children, numbers, nextQuote, seenFootnote, found);
+		collectPresentations(children, numbers, nextQuote, seenFootnote, found, nextGroup);
 	}
 }
 
-/** 말단 블록 `id`마다 인용 · 목록 · 체크박스 · 각주 시각 문맥을 구한다. */
+/** 말단 블록 `id`마다 인용 · 목록 · 체크박스 · 각주 시각 문맥과 묶음을 구한다. */
 export function blockPresentations(doc: Doc | undefined): ReadonlyMap<string, BlockPresentation> {
 	const found = new Map<string, BlockPresentation>();
 	if (!doc) return found;
@@ -145,3 +165,25 @@ export const comparableText = (block: Block): string =>
 		.map((inlines) => inlines.map((inline) => (inline?.type === "text" ? inline.text : " ")).join(""))
 		.join(" ")
 		.trim();
+
+/** 원문 칸에 차례로 그릴 블록 묶음. `group`이 있으면 같은 목록 · 인용의 잇따른 블록이다. */
+export interface UnitRun<T> {
+	key: string;
+	group?: BlockGroup;
+	items: T[];
+}
+
+/** 차례대로 놓인 블록을 같은 맨 바깥 목록 · 인용끼리 잇따르는 묶음으로 나눈다. 다른 묶음이나 홀로 선 블록은 저마다 따로다. */
+export function groupRuns<T extends { id: string }>(
+	items: readonly T[],
+	presentations: ReadonlyMap<string, BlockPresentation>,
+): UnitRun<T>[] {
+	const runs: UnitRun<T>[] = [];
+	for (const item of items) {
+		const group = presentations.get(item.id)?.group;
+		const last = runs.at(-1);
+		if (group && last?.group?.id === group.id) last.items.push(item);
+		else runs.push({ key: item.id, ...(group ? { group } : {}), items: [item] });
+	}
+	return runs;
+}

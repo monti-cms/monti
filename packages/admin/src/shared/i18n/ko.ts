@@ -260,15 +260,11 @@ export interface Messages {
 		translation: {
 			menu: { trigger: string; source: string; add: string; setSource: string; remove: string };
 			split: {
-				open: string;
-				close: string;
 				resize: string;
 				source: string;
 				align: string;
-				alignOn: string;
-				alignOff: string;
 			};
-			/** 원문 칸 머리(`원문 · 한국어`). */
+			/** 상태 줄의 원문 칸 토글(`원문 · 한국어`). */
 			sourceLabel: (locale: string) => string;
 			summary: {
 				outdated: string;
@@ -293,7 +289,6 @@ export interface Messages {
 				linkCancel: string;
 				removedBadge: string;
 				removedTitle: string;
-				removedBefore: string;
 				keepTranslation: string;
 				deleteTranslation: string;
 			};
@@ -907,13 +902,9 @@ export const ko: Messages = {
 				remove: "이 언어 지우기",
 			},
 			split: {
-				open: "원문 보기",
-				close: "원문 닫기",
 				resize: "원문 칸 너비 조절",
 				source: "원문",
 				align: "행 맞춤",
-				alignOn: "행 맞춤 켜기",
-				alignOff: "행 맞춤 끄기",
 			},
 			sourceLabel: (locale) => `원문 · ${locale}`,
 			summary: {
@@ -939,7 +930,6 @@ export const ko: Messages = {
 				linkCancel: "취소",
 				removedBadge: "원문 삭제",
 				removedTitle: "연결했던 원문이 삭제되었어요",
-				removedBefore: "삭제된 이전 원문",
 				keepTranslation: "번역 유지",
 				deleteTranslation: "번역 삭제",
 			},

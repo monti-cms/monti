@@ -10,11 +10,10 @@ import { EditorDialogs, EditorFallbackState, EditorToastView, PublishedEntryView
 import { EditorHeaderBar } from "./editor-topbar-controls.tsx";
 import { fieldSourceNote } from "./field-source-note.tsx";
 import type { LeaveGuard } from "./leave-guard.ts";
-import { EditorLocaleMenu } from "./locale-switcher.tsx";
 import { type EditorToast, useEditorToast } from "./notice-text.ts";
 import { SettingsPanel } from "./settings-panel.tsx";
 import { TranslationDialogs } from "./translation-dialogs.tsx";
-import { TranslationFrame } from "./translation-frame.tsx";
+import { hasJumps, TranslationBarStart, TranslationFrame, TranslationJumps } from "./translation-frame.tsx";
 import { UntranslatedEntry } from "./untranslated-entry.tsx";
 import { useEditorController } from "./use-editor-controller.ts";
 import { useSessionKey } from "./use-editor-session.ts";
@@ -145,9 +144,12 @@ function EditorScreen({
 	const isPersisted = state.entry.id !== NEW_ENTRY;
 	const panelSource = isPublishedView && data.publishedEntry ? data.publishedEntry : state.draft;
 
-	// 다국어 원문 글은 서브바가 없으니 언어 메뉴를 본문 제목 위에 둔다. 번역 글은 원문 칸 머리 줄에 있다.
-	const titleLocaleMenu =
-		translation.entry && !translation.isTranslation ? <EditorLocaleMenu translation={translation} /> : undefined;
+	// 다국어 저장된 글의 언어 메뉴와 번역 도구는 하단 상태 줄에 선다. 없을 때는 빈 요소를 넘기지 않아 줄이 서지 않는다.
+	const barStart = translation.entry ? (
+		<TranslationBarStart translation={translation} aligned={sourceAligned} onAlignedChange={setSourceAligned} />
+	) : undefined;
+	const barPlugins = hasJumps(translation) ? <TranslationJumps translation={translation} /> : undefined;
+	const hasBar = Boolean(barStart || barPlugins || aiLauncher);
 	const rowAligned = translation.isTranslation && translation.jump.paneOpen && sourceAligned;
 
 	function closeSettingsAndRestoreFocus() {
@@ -156,7 +158,7 @@ function EditorScreen({
 	}
 
 	return (
-		<div className={`flex h-full min-h-0 flex-1 flex-col bg-frame px-2 pt-2 ${aiLauncher ? "pb-0" : "pb-2"}`}>
+		<div className={`flex h-full min-h-0 flex-1 flex-col bg-frame px-2 pt-2 ${hasBar ? "pb-0" : "pb-2"}`}>
 			<div className="@container relative flex min-h-0 min-w-0 flex-1 gap-2">
 				<section
 					data-monti-surface="block"
@@ -182,7 +184,7 @@ function EditorScreen({
 						onToggleSettings={() => setSettingsOpen((prev) => !prev)}
 						{...ctrl.publishProps}
 					/>
-					<TranslationFrame translation={translation} aligned={sourceAligned} onAlignedChange={setSourceAligned}>
+					<TranslationFrame translation={translation} aligned={sourceAligned}>
 						<ScrollArea scroll={!rowAligned}>
 							{isPublishedView ? (
 								<PublishedEntryView
@@ -191,7 +193,6 @@ function EditorScreen({
 									isLoading={data.isPublishedLoading}
 									isError={data.isPublishedError}
 									aligned={rowAligned}
-									localeMenu={titleLocaleMenu}
 									onRetry={data.retryPublished}
 								/>
 							) : (
@@ -201,7 +202,6 @@ function EditorScreen({
 									doc={state.draft.body}
 									docVersion={state.docVersion}
 									aligned={rowAligned}
-									localeMenu={titleLocaleMenu}
 									linking={translation.linkingSourceId !== null}
 									onPickBlock={translation.pickLinkTarget}
 									linkable={translation.draftBlockIds}
@@ -254,7 +254,7 @@ function EditorScreen({
 				) : null}
 			</div>
 
-			{aiLauncher ? <StatusBar assistant={aiLauncher} /> : null}
+			{hasBar ? <StatusBar start={barStart} plugins={barPlugins} assistant={aiLauncher} /> : null}
 
 			<EditorDialogs {...ctrl.dialogProps} />
 			<TranslationDialogs translation={translation} />

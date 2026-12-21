@@ -81,7 +81,7 @@ export function OrphanTools({
 							labels={{
 								badge: m.removedBadge,
 								title: m.removedTitle,
-								before: m.removedBefore,
+								close: m.close,
 								keep: m.keepTranslation,
 								remove: m.deleteTranslation,
 							}}
