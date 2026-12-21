@@ -11,11 +11,11 @@
 
 > **공통 계약**:
 > - **범위 (AI 제외)**: AI 자동 번역 버튼(`다시 번역` · `MontiEyes`)은 포함하지 않는다.
-> - **공용 번역 부품**: `@monti-cms/ui`의 `LocaleMenu`, `SourceSplit`, `SourceBlock`, `SourceDiff`, `FieldSource`, `TranslationSummary`를 사용한다.
+> - **공용 번역 부품**: `@monti-cms/ui`의 `LocaleMenu`, `SourceSplit`, `DocumentCanvas`, `SourceMargin`, `SourceBlock`, `SourceDiff`, `FieldSource`, `TranslationSummary`를 사용한다.
 > - **미번역 글 판정**: `entries.get({ id, locale, draft: true })`가 `NOT_FOUND`이면 원문 작업본(`entries.get({ id, draft: true })`)을 확인한다. 원문이 있고 `locale`이 `schema.locales`에 속하면 미번역 시작 화면을 보여 주며 자동으로 `entries.addLocale`을 호출하지 않는다. 원문도 `NOT_FOUND`이면 기존 `없는 글` 화면을, 다른 오류면 재시도 화면을 보여 준다.
 > - **새 번역 초기값과 주소 겹침 복구**: `entries.addLocale({ id, locale })`는 `slug`를 생략해 원문 슬러그를 복사해 초안을 만들고(다른 글과 겹쳐 `CONFLICT` → `get` `NOT_FOUND`이면 `slug: null` 재시도, 이미 추가된 번역이면 그 번역을 열기), 새로 생성된 `body: true` 번역이고 원문 본문이 있으면 원문 `Doc`에서 새 블록 `id`로 번역 골격을 만들어 저장한다. 비텍스트 내용 블록(`codeBlock` · `image` · `file`, 휴지통·누락 미디어 제외)은 그대로 복제하고 즉시 `translationStatus.update`로 `{ link }`를 기록해 `확인함` 상태로 시작하며, `divider`는 상태·연결 없이 본문에만 복제한다. 텍스트·표·각주 블록은 구조와 속성을 유지한 빈 블록으로 두고 실제 `Doc` 글자 없이 흐린 원문 플레이스홀더를 표시하며, 내용을 입력해 저장(`entries.update`)되면 자동으로 `translationStatus.update`를 호출해 `{ link }`를 기록한다.
 > - **원문 블록 순서와 클릭 연결 · 복제 · 삭제 정리**:
->   - 원문 칸의 본문 블록 목록은 서버가 돌려준 `translationStatus.get().blocks`의 `id`와 순서를 그대로 따르고, 각 블록 내용은 원문 `Doc`에서 `id`로 찾아 그린다(관리자에서 컨테이너 규칙을 따로 복제하지 않는다). 원문 `divider`는 상태 단위가 아니므로 원문 칸의 본문 순서 자리에 상태 거터 없이 구분선으로만 그리고, 오른쪽 편집기에서도 클릭 연결 대상에서 제외한다.
+>   - 원문 칸은 번역 편집기와 같은 공용 도화지(`DocumentCanvas`)와 본문 렌더러(`BodyEditor readOnly`)로 원문 `Doc` 전체를 그대로 그리며(컨테이너 · 블록 렌더러를 따로 복제하지 않는다), 서버가 돌려준 `translationStatus.get().blocks`의 `id`와 순서대로 각 `[data-block-id]` 블록 왼쪽 여백에 상태 · 액션(`SourceMargin`)을 대응시킨다. 원문 `divider`는 상태 단위가 아니므로 본문 제자리에 상태 거터 없이 구분선으로만 그려지고, 오른쪽 편집기에서도 클릭 연결 대상에서 제외한다.
 >   - 모든 상태(`unseen` · `seen` · `outdated`, `excluded` 포함)의 본문 `SourceBlock`에 `원문 그대로 넣기`(미연결 시, 대응 위치에 복제 삽입 또는 대기 슬롯 교체 후 선저장 + 자동 `{ link }`)와 `원문으로 덮어쓰기`(연결 시, 거터 및 `바뀜` 카드 바닥에서 연결된 번역 블록 내용을 현재 원문으로 교체 후 선저장 + `{ link }` 확인)를 제공한다(발행본 보기 `readOnly`에서는 숨긴다).
 >   - 미확인 원문 블록의 `연결`을 누르면 클릭 연결 모드가 켜지고 하단 중앙 플로팅 안내 막대(`연결할 번역 블록을 클릭하세요`)가 나타난다. 오른쪽 편집기에서 블록을 클릭하면(또는 커서가 놓인 블록에서 `Enter`를 누르면) 가장 안쪽 말단 블록(인용·목록·체크리스트 안 문단, 각주, 표, 이미지, 구분선 포함)의 `id`와 연결된다. `취소` 버튼이나 `Esc` 키로 연결 없이 빠져나온다.
 >   - 연결된 번역 블록이 지워지고 저장되면 `translationStatus.get`을 다시 불러 원문 블록이 조용히 `미확인` 상태로 돌아온다.
