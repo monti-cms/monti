@@ -69,7 +69,6 @@ function FieldSourceValue({
 		value,
 		words,
 		mediaItems,
-		diffLabels: { before: t.before, after: t.after },
 	});
 	return (
 		<FieldSource

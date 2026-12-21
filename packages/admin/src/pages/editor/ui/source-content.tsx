@@ -85,12 +85,7 @@ export function SourceChange({ before, after }: { before: Block; after: Block })
 	const m = useMessages();
 	const [was, now] = [comparableText(before), comparableText(after)];
 	if (was !== now) {
-		return (
-			<SourceDiff
-				parts={diffWords(was, now)}
-				labels={{ before: m.editor.translation.before, after: m.editor.translation.after }}
-			/>
-		);
+		return <SourceDiff parts={diffWords(was, now)} />;
 	}
 	const readable = ({ blocks }: Doc) =>
 		readableDoc({ blocks }).blocks.map((block) => <SourceContent key={block.id} block={block} />);

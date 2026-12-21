@@ -53,9 +53,8 @@ export function buildRichFieldSource(input: {
 	value: unknown;
 	words: SourceValueWords;
 	mediaItems: ReadonlyMap<string, MediaItem>;
-	diffLabels: { before: string; after: string };
 }): RichFieldSource {
-	const { field, state, before, value, words, mediaItems, diffLabels } = input;
+	const { field, state, before, value, words, mediaItems } = input;
 	const outdated = state === "outdated";
 	const nowText = sourceValueText(field, value, words);
 	const prevText = outdated ? sourceValueText(field, before, words) : "";
@@ -65,12 +64,7 @@ export function buildRichFieldSource(input: {
 		return {
 			detail: <SourceTags items={now} empty={words.empty} />,
 			diff: outdated ? (
-				<SourceDiffTags
-					before={relationItems(idList(before), words)}
-					after={now}
-					labels={diffLabels}
-					empty={words.empty}
-				/>
+				<SourceDiffTags before={relationItems(idList(before), words)} after={now} empty={words.empty} />
 			) : undefined,
 		};
 	}
@@ -80,12 +74,7 @@ export function buildRichFieldSource(input: {
 		return {
 			detail: <SourceMedia items={now} empty={words.empty} />,
 			diff: outdated ? (
-				<SourceDiffMedia
-					before={mediaItemsOf(idList(before), mediaItems, words)}
-					after={now}
-					labels={diffLabels}
-					empty={words.empty}
-				/>
+				<SourceDiffMedia before={mediaItemsOf(idList(before), mediaItems, words)} after={now} empty={words.empty} />
 			) : undefined,
 		};
 	}
@@ -107,6 +96,6 @@ export function buildRichFieldSource(input: {
 				: [{ text: prevText, change: "removed" as const }, { text: " " }, { text: nowText, change: "added" as const }];
 	return {
 		detail: nowText,
-		diff: outdated ? <SourceDiff parts={diffParts} labels={diffLabels} /> : undefined,
+		diff: outdated ? <SourceDiff parts={diffParts} /> : undefined,
 	};
 }

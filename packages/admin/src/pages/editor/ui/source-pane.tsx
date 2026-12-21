@@ -144,14 +144,7 @@ function SourceTitleBlock({ source, status, t }: { source: Entry; status: Transl
 			active={t.titleFocused}
 			open={open}
 			onOpenChange={onOpenChange}
-			diff={
-				outdated ? (
-					<SourceDiff
-						parts={diffWords(String(field.seen_value ?? ""), title)}
-						labels={{ before: m.editor.translation.before, after: m.editor.translation.after }}
-					/>
-				) : undefined
-			}
+			diff={outdated ? <SourceDiff parts={diffWords(String(field.seen_value ?? ""), title)} /> : undefined}
 			labels={t.readOnly && outdated ? { ...labels, unseen: labels.outdated } : labels}
 			onConfirm={t.readOnly || !field ? undefined : () => t.confirmField(t.titleKey)}
 		>
