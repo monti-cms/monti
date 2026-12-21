@@ -15,11 +15,13 @@ export interface FieldProps {
 	proposal?: Proposal;
 	/** 라벨 줄의 오른쪽 끝에 서는 것: 글자 수(`7 / 80`)나 `추가` 버튼. 라벨 밖이라 칸의 이름은 라벨 그대로 남는다. */
 	trail?: ReactNode;
+	/** 번역 칸의 원문 상태 단추(FieldSource). 라벨(과 고리) 바로 뒤에 라벨 밖으로 서서, 눌러도 칸에 초점이 가지 않는다. */
+	source?: ReactNode;
 	children: ReactNode;
 }
 
 /** 라벨, 칸, 도움말 문구를 묶는다. 칸은 안에 Input, Textarea, Select를 넣는다. */
-export function Field({ label, help, error, proposal, trail, children }: FieldProps) {
+export function Field({ label, help, error, proposal, trail, source, children }: FieldProps) {
 	const markId = useId();
 	return (
 		<FieldPrimitive.Root
@@ -28,38 +30,42 @@ export function Field({ label, help, error, proposal, trail, children }: FieldPr
 			invalid={Boolean(error)}
 			className="group/field flex w-full min-w-0 flex-col gap-1.5"
 		>
-			{label || proposal || trail ? (
-				<div className="flex items-center gap-1">
+			{label || proposal || trail || source ? (
+				// 라벨 · 고리 · 원문 단추가 앞에 모이고 `거절 | 수락` · `trail`이 끝에 선다. 좁으면 라벨만 말줄임된다.
+				<div className="flex min-w-0 items-center gap-1">
 					{label ? (
 						<FieldPrimitive.Label
 							data-slot="field-label"
 							className="flex min-w-0 select-none items-center gap-2 font-semibold text-ink text-type-label group-data-disabled/field:opacity-40"
 						>
-							{label}
+							<span className="min-w-0 truncate">{label}</span>
 						</FieldPrimitive.Label>
 					) : null}
 					{proposal ? (
+						// 라벨 밖에 두고 설명(aria-describedby)으로 이어, 칸의 이름은 라벨 그대로 남는다.
+						<ProposalMark name={label} proposal={proposal}>
+							<FieldPrimitive.Description id={markId} data-slot="field-ai" render={<span />} className="flex flex-none">
+								<AiMark label={proposal.markLabel} />
+							</FieldPrimitive.Description>
+						</ProposalMark>
+					) : null}
+					{source ? (
+						// 단추(20px)가 서도 라벨 줄의 높이(16px)는 다른 칸과 같다.
+						<div data-slot="field-source-slot" className="-my-0.5 flex flex-none items-center">
+							{source}
+						</div>
+					) : null}
+					{proposal ? (
 						<>
-							{/* 라벨 밖에 두고 설명(aria-describedby)으로 이어, 칸의 이름은 라벨 그대로 남는다. */}
-							<ProposalMark name={label} proposal={proposal}>
-								<FieldPrimitive.Description
-									id={markId}
-									data-slot="field-ai"
-									render={<span />}
-									className="flex flex-none"
-								>
-									<AiMark label={proposal.markLabel} />
-								</FieldPrimitive.Description>
-							</ProposalMark>
 							<span className="flex-1" />
 							<ProposalActions name={label} {...proposal} />
 						</>
 					) : null}
 					{trail ? (
-						// 버튼이 서도 라벨 줄의 높이(16px)는 다른 칸과 같다.
+						// 버튼(20px)이 서도 라벨 줄의 높이(16px)는 다른 칸과 같다.
 						<div
 							data-slot="field-trail"
-							className="-my-1 flex flex-none grow items-center justify-end text-ink-soft text-type-caption"
+							className="-my-0.5 flex flex-none grow items-center justify-end text-ink-soft text-type-caption"
 						>
 							{trail}
 						</div>

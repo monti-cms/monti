@@ -309,6 +309,94 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 		assert.match(problems[0], /^packages\/admin\/src\/pages\/list\/search\.tsx:1: 한글 조합 검사를 베끼지 마세요/);
 	});
 
+	it('인라인 <style> · createElement("style") · CSSStyleSheet 우회를 차단하고 등록된 예외 파일은 허용한다', () => {
+		const root = createFixture({
+			"packages/admin/src/pages/editor/bad-style.tsx": `
+				export function Bad() {
+					const el = document.createElement("style");
+					const ns = document.createElementNS("http://www.w3.org/1999/xhtml", "STYLE");
+					const sheet = new CSSStyleSheet();
+					return <><style>{".x{}"}</style><div data-a={el} data-b={ns} data-c={sheet} /></>;
+				}
+			`,
+			"packages/admin/src/fonts.ts": `export const s = document.createElement("style");`,
+			"packages/admin/src/pages/editor/ui/use-row-align.ts": `export const s = document.createElement("style");`,
+		});
+		const problems = checkDesignLint(root);
+		assert.equal(problems.length, 4, problems.join("\n"));
+		assert.ok(problems.some((p) => p.includes('createElement("style")')));
+		assert.ok(problems.some((p) => p.includes("CSSStyleSheet")));
+		assert.ok(problems.some((p) => p.includes("`<style>`")));
+	});
+
+	it("비리터럴 JSX style · 전개 · 동적 차단 속성을 막고 --* CSS 변수 동적 값은 허용한다", () => {
+		const root = createFixture({
+			"packages/admin/src/pages/editor/dynamic-style.tsx": `
+				export function Dynamic({ s, cols, c }: { s: Record<string, string>; cols: number; c: string }) {
+					return (
+						<>
+							<div style={s} />
+							<div style="color: red" />
+							<div style={{ ...s, color: c, [c]: "1px", "--ma-table-cols": cols, "--raw": "#fff" }} />
+							<div style={undefined} />
+						</>
+					);
+				}
+			`,
+		});
+		const problems = checkDesignLint(root);
+		assert.equal(problems.length, 6, problems.join("\n"));
+		assert.ok(problems.some((p) => p.includes("정적 객체 리터럴")));
+		assert.ok(problems.some((p) => p.includes("문자열 `style`")));
+		assert.ok(problems.some((p) => p.includes("전개(`...`)")));
+		assert.ok(problems.some((p) => p.includes("`color`에 동적 값")));
+		assert.ok(problems.some((p) => p.includes("계산된 속성 이름")));
+		assert.ok(problems.some((p) => p.includes("`--raw`")));
+	});
+
+	it("DOM el.style 직접 대입 · setProperty · setAttribute('style')를 막고 측정 복제 칸 예외는 허용한다", () => {
+		const root = createFixture({
+			"packages/admin/src/pages/editor/dom-style.ts": `
+				export function mutate(el: HTMLElement, key: string) {
+					el.style.marginInlineStart = "-12px";
+					el.style.setProperty("margin-left", "-4px");
+					el.style.setProperty(key, "1px");
+					el.style.cssText = "color: red";
+					el.setAttribute("style", "padding: 8px");
+					el.style.width = "50%";
+					el.style.setProperty("--ma-table-cols", "4");
+				}
+			`,
+			"packages/admin/src/pages/editor/ui/title-caret.ts": `
+				export function measure(copy: HTMLElement, name: string) {
+					copy.style.setProperty(name, "1px");
+				}
+			`,
+		});
+		const problems = checkDesignLint(root);
+		assert.equal(problems.length, 5, problems.join("\n"));
+		assert.ok(problems.some((p) => p.includes("marginInlineStart")));
+		assert.ok(problems.some((p) => p.includes("marginLeft")));
+		assert.ok(problems.some((p) => p.includes("setProperty(동적 키")));
+		assert.ok(problems.some((p) => p.includes("cssText")));
+		assert.ok(problems.some((p) => p.includes('setAttribute("style"')));
+	});
+
+	it("CSS 파일의 음수 margin 선언을 차단하고 0 · 양수 여백과 주석은 허용한다", () => {
+		const root = createFixture({
+			"packages/admin/src/pages/editor/neg.css": `
+				/* margin-left: -99px; */
+				.ok { margin: 0; margin-block: 0 1rem; margin-top: -0; }
+				.bad1 { margin-inline-start: calc(-0.75rem - 1px); }
+				.bad2 { margin: 0 -8px; }
+			`,
+		});
+		const problems = checkDesignLint(root);
+		assert.equal(problems.length, 2, problems.join("\n"));
+		assert.ok(problems.some((p) => p.includes("neg.css:4") && p.includes("margin-inline-start")));
+		assert.ok(problems.some((p) => p.includes("neg.css:5") && p.includes("margin: 0 -8px")));
+	});
+
 	it("테스트 · 스토리 · 픽스처 파일은 검사에서 제외한다", () => {
 		const root = createFixture({
 			"packages/admin/src/pages/list/list.stories.tsx": `export const S = () => <button className="bg-[#fff]" style={{ padding: 12 }} />;`,

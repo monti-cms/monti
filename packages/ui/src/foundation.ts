@@ -50,6 +50,7 @@ export { Textarea, type TextareaProps } from "./components/ui/textarea.tsx";
 export { Tooltip, type TooltipProps, TooltipProvider } from "./components/ui/tooltip.tsx";
 /** 키보드 초점 고리. 앱의 라우터 링크처럼 ui가 그릴 수 없는 요소에 같은 초점 모양을 줄 때만 쓴다. */
 export { focusRing } from "./lib/utils.ts";
+export { ActionInput, type ActionInputProps } from "./primitives/action-input.tsx";
 export {
 	type BrandSize,
 	MontiEyes,
@@ -77,5 +78,19 @@ export {
 	type SegmentedOption,
 } from "./primitives/segmented-control.tsx";
 export { SourceDiff, type SourceDiffPart, type SourceDiffProps } from "./primitives/source-diff.tsx";
+export {
+	type SourceDiffItem,
+	SourceDiffMedia,
+	type SourceDiffMediaProps,
+	SourceDiffTags,
+	type SourceDiffTagsProps,
+	SourceDiffValue,
+	type SourceDiffValueProps,
+	SourceMedia,
+	type SourceMediaItem,
+	type SourceMediaProps,
+	SourceTags,
+	type SourceTagsProps,
+} from "./primitives/source-diff-values.tsx";
 export { SplitButton, type SplitButtonProps } from "./primitives/split-button.tsx";
 export { type PublishStatus, StatusDot, type StatusDotProps, type StatusDotValue } from "./primitives/status-dot.tsx";

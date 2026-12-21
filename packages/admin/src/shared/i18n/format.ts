@@ -4,6 +4,10 @@
 export const shortDate = (date: Date, language: string): string =>
 	new Intl.DateTimeFormat(language, { month: "2-digit", day: "2-digit" }).format(date).replace(/\.$/, "");
 
+/** 원문 날짜 필드의 값(`2026. 12. 10. 오후 6:00`): 연도와 시각까지 적는다. */
+export const dateTime = (date: Date, language: string): string =>
+	new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }).format(date);
+
 const UNITS = ["byte", "kilobyte", "megabyte", "gigabyte"] as const;
 
 /** 파일 크기(`471KB`, `2.3MB`): 1024마다 단위를 올리고, 소수는 한 자리까지. */

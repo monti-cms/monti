@@ -1,5 +1,5 @@
 import type { ErrorCode } from "@monti-cms/core";
-import { elapsed, fileSize, MINUTE, shortDate } from "./format.ts";
+import { dateTime, elapsed, fileSize, MINUTE, shortDate } from "./format.ts";
 
 /** 관리자 화면의 말 한 벌. 한국어가 기준이고 영어(`en.ts`)는 같은 모양이다. */
 export interface Messages {
@@ -256,55 +256,67 @@ export interface Messages {
 			toBody: (number: number) => string;
 			toNote: (number: number) => string;
 		};
-		translate: {
-			title: string;
-			description: string;
-			action: string;
-			startManual: string;
-			prompt: (locale: string) => string;
-			sourceViewLabel: string;
-			sourceViews: { off: string; side: string; paired: string };
-			sourcePaneMeta: (locale: string, published: boolean) => string;
+		/** 다국어 글의 언어 메뉴 · 원문 칸 · 원문 확인. 안쪽 묶음은 같은 이름의 공용 부품에 그대로 준다. */
+		translation: {
+			menu: { trigger: string; source: string; add: string; setSource: string; remove: string };
+			split: {
+				resize: string;
+				source: string;
+				align: string;
+			};
+			/** 상단바의 원문 칸 토글 이름(`원문 · 한국어`). */
 			sourceLabel: (locale: string) => string;
-			targetLabel: (locale: string) => string;
-			bannerChangedTitle: string;
-			bannerChangedMeta: (count: number) => string;
-			keepAll: string;
-			bannerUnpublished: string;
-			openSource: string;
-			inlineTranslateAll: string;
-			outdatedCount: (count: number) => string;
-			synced: string;
-			markers: { changed: string; added: string; removed: string; keep: string; undecided: string };
-			card: {
+			summary: {
+				outdated: string;
+				unseen: string;
+				nextOutdated: (count: number) => string;
+				nextUnseen: (count: number) => string;
+			};
+			block: {
+				unseen: string;
+				seen: string;
+				outdated: string;
+				excluded: string;
+				link: string;
+				linking: string;
+				unlink: string;
+				include: string;
+				confirm: string;
+				changed: string;
 				changedTitle: string;
-				addedTitle: string;
+				close: string;
+				linkBanner: string;
+				linkCancel: string;
+				removedBadge: string;
 				removedTitle: string;
-				before: string;
-				after: string;
-				keep: string;
-				retranslate: string;
-				exclude: string;
-				remove: string;
+				keepTranslation: string;
+				deleteTranslation: string;
+				/** 원문을 번역 본문에 그대로 넣는 단추. */
+				copy: string;
+				/** 연결된 번역 블록을 원문으로 덮어쓰는 단추. */
+				overwrite: string;
 			};
-			blockMenu: {
-				label: string;
-				translate: string;
-				followSource: string;
-				detach: string;
-				remove: string;
-			};
-			todosTitle: (count: number) => string;
-			todoUndecided: string;
-			todoChangedGroup: string;
-			publishBlocked: (count: number) => string;
-			trashTranslation: string;
-			trashTranslationNote: string;
-			trashTranslationConfirm: string;
-			trashedTranslation: string;
-			updatePrompt: (locale: string, text: string) => string;
+			field: { source: string; confirm: string; changed: string; unseen: string };
+			/** 글이 그대로인데 서식이나 그림만 바뀐 원문의 앞뒤 모습. */
+			before: string;
+			after: string;
+			sourcePreview: (locale: string) => string;
+			readOnlyLabel: string;
+			loadErrorTitle: string;
+			start: string;
+			startTitle: (locale: string) => string;
+			unknownLocale: string;
+			slugCleared: string;
+			setSourceTitle: (locale: string) => string;
+			setSourceNote: string;
+			removeTitle: (locale: string) => string;
+			removeNote: string;
+			removeConfirm: string;
+			/** 빈 원문 값. */
+			emptyValue: string;
+			missingEntry: string;
+			dateTime: (date: Date) => string;
 		};
-		card: { insert: string; changed: string };
 		/** 글자를 고르면 뜨는 서식 막대. */
 		toolbar: {
 			label: string;
@@ -707,7 +719,7 @@ export const ko: Messages = {
 		retry: "다시 시도",
 		loading: "불러오는 중…",
 		booleanYes: "예",
-		booleanNo: "아니오",
+		booleanNo: "아니요",
 		bulkSummary: (ok, fail) => `${ok}건 완료, ${fail}건 실패`,
 	},
 	editor: {
@@ -836,62 +848,67 @@ export const ko: Messages = {
 			toBody: (number) => `각주 ${number}의 본문 자리로`,
 			toNote: (number) => `각주 ${number}`,
 		},
-		translate: {
-			title: "아직 번역하지 않았어요",
-			description: "monti에게 초안을 맡기거나 원문을 보며 직접 번역을 시작할 수 있어요.",
-			action: "번역",
-			startManual: "직접 번역 시작하기",
-			prompt: (locale) => `이 글을 ${locale}로 자연스럽게 번역해 줘`,
-			sourceViewLabel: "원문",
-			sourceViews: { off: "끔", side: "옆 창", paired: "나란히" },
-			sourcePaneMeta: (locale, published) =>
-				published ? `${locale} 원문 발행본 · 읽기 전용` : `${locale} 원문 · 아직 발행 안 함 · 읽기 전용`,
+		translation: {
+			menu: {
+				trigger: "언어",
+				source: "원문",
+				add: "언어 추가",
+				setSource: "원문 언어로 바꾸기",
+				remove: "이 언어 지우기",
+			},
+			split: {
+				resize: "원문 칸 너비 조절",
+				source: "원문",
+				align: "행 맞춤",
+			},
 			sourceLabel: (locale) => `원문 · ${locale}`,
-			targetLabel: (locale) => `번역 · ${locale}`,
-			bannerChangedTitle: "원문 변경",
-			bannerChangedMeta: (count) => `${count}곳`,
-			keepAll: "모두 번역 유지",
-			bannerUnpublished: "원문에 발행하지 않은 변경이 있어요",
-			openSource: "원문 열기",
-			inlineTranslateAll: "번역",
-			outdatedCount: (count) => `원문 바뀜 ${count}곳`,
-			synced: "원문과 일치함",
-			markers: {
-				changed: "변경",
-				added: "추가",
-				removed: "삭제",
-				keep: "원문 따름",
-				undecided: "정하지 않음",
+			summary: {
+				outdated: "바뀜",
+				unseen: "미확인",
+				nextOutdated: (count) => `다음 원문 바뀜으로 이동 (${count}곳)`,
+				nextUnseen: (count) => `다음 확인 안 한 곳으로 이동 (${count}곳)`,
 			},
-			card: {
-				changedTitle: "원문 변경",
-				addedTitle: "원문 추가",
-				removedTitle: "원문 삭제",
-				before: "전",
-				after: "후",
-				keep: "번역 유지",
-				retranslate: "다시 번역",
-				exclude: "빼기",
-				remove: "지우기",
+			block: {
+				unseen: "미확인",
+				seen: "확인함",
+				outdated: "원문 바뀜",
+				excluded: "번역 안 함",
+				link: "연결",
+				linking: "연결 취소",
+				unlink: "연결 끊기",
+				include: "제외 해제",
+				confirm: "확인",
+				changed: "바뀜",
+				changedTitle: "원문이 바뀌었어요",
+				close: "닫기",
+				linkBanner: "연결할 번역 블록을 클릭하세요",
+				linkCancel: "취소",
+				removedBadge: "원문 삭제",
+				removedTitle: "연결했던 원문이 삭제되었어요",
+				keepTranslation: "번역 유지",
+				deleteTranslation: "번역 삭제",
+				copy: "원문 그대로 넣기",
+				overwrite: "원문으로 덮어쓰기",
 			},
-			blockMenu: {
-				label: "블록 선택지",
-				translate: "번역",
-				followSource: "원문 따르기",
-				detach: "따로 고치기",
-				remove: "지우기",
-			},
-			todosTitle: (count) => `할 일 ${count}`,
-			todoUndecided: "정하지 않은 블록",
-			todoChangedGroup: "원문 변경",
-			publishBlocked: (count) => `정하지 않은 블록 ${count}개가 남아 있어 발행할 수 없어요.`,
-			trashTranslation: "이 번역 휴지통으로",
-			trashTranslationNote: "원문은 그대로 남아요.",
-			trashTranslationConfirm: "이 번역을 휴지통으로 옮길까요?",
-			trashedTranslation: "번역을 휴지통으로 옮겼어요",
-			updatePrompt: (locale, text) => `원문이 바뀐 아래 문단을 ${locale}로 다시 맞춰 줘:\n"${text}"`,
+			field: { source: "원문", confirm: "확인", changed: "바뀜", unseen: "미확인" },
+			before: "이전 원문",
+			after: "현재 원문",
+			sourcePreview: (locale) => `원문 내용 · ${locale}`,
+			readOnlyLabel: "읽기 전용",
+			loadErrorTitle: "원문을 불러오지 못했어요",
+			start: "번역 시작하기",
+			startTitle: (locale) => `아직 ${locale} 번역이 없어요`,
+			unknownLocale: "사이트에서 쓰지 않는 언어예요",
+			slugCleared: "같은 주소를 쓰는 글이 있어 주소를 비워 두었어요",
+			setSourceTitle: (locale) => `${locale}를 원문 언어로 바꿀까요?`,
+			setSourceNote: "모든 언어의 원문 확인 기록이 초기화돼요.",
+			removeTitle: (locale) => `${locale} 번역을 지울까요?`,
+			removeNote: "이 언어의 발행본도 함께 삭제되고 되돌릴 수 없어요.",
+			removeConfirm: "지우기",
+			emptyValue: "—",
+			missingEntry: "찾을 수 없는 글",
+			dateTime: (date) => dateTime(date, "ko"),
 		},
-		card: { insert: "넣을 글", changed: "바뀐 뒤" },
 		toolbar: {
 			label: "글자 서식",
 			paragraph: "본문",

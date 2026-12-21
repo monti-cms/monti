@@ -3,6 +3,7 @@ import type { Block } from "../../../../data/types.ts";
 import { safeHref } from "../../model/editor-model.ts";
 import { type RawMark, safeRawMark } from "../../model/inline-adapter.ts";
 import { isPastableBlock } from "../../model/pasted-block.ts";
+import { comparableText } from "../../model/source-doc.ts";
 import { parseJsonAttr } from "./block-id.ts";
 
 /** 본문 문서: 블록들 뒤에 각주 자리가 하나 올 수 있다. */
@@ -43,12 +44,15 @@ export const MontiRawBlock = Node.create({
 			{ tag, ignore: true },
 		];
 	},
+	// 글은 종류 이름과 원래 글(`[callout] 알림 글`)이다. 읽어 들일 때는 `data-monti-raw`만 보므로 이 글은 문서에 들지 않는다.
 	renderHTML({ HTMLAttributes, node }) {
-		const type = (node.attrs.raw as Block | null)?.type ?? "block";
+		const raw = node.attrs.raw as Block | null;
+		const type = raw?.type ?? "block";
+		const detail = raw ? comparableText(raw) : "";
 		return [
 			"div",
 			mergeAttributes(HTMLAttributes, { "data-monti-raw-block": type, contenteditable: "false" }),
-			`[${type}]`,
+			detail ? `[${type}] ${detail}` : `[${type}]`,
 		];
 	},
 });

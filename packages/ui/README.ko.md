@@ -8,7 +8,7 @@ Monti 통합 디자인 시스템: Tailwind v4 단일 테마 토큰(밝은·어�
 
 - `styles/theme.css`: 단일 원본 Tailwind v4 테마와 `--monti-*` 변수(기본 팔레트·모서리·그림자를 끄고 Monti 의미 토큰만 노출).
 - `src/components/ui/`: Base UI · shadcn(`base-nova`) 원자 부품.
-- `src/primitives/`: Monti 기초 부품(`SplitButton`, `SecretInput`, `SegmentedControl`, `Chip`, `FileRow`, `StatusDot`, `Icon`, `MontiLogo`, `MontiEyes`, `MontiMotion`, `ThinkingIndicator`).
+- `src/primitives/`: Monti 기초 부품(`SplitButton`, `SecretInput`, `ActionInput`, `SegmentedControl`, `Chip`, `FileRow`, `StatusDot`, `Icon`, `MontiLogo`, `MontiEyes`, `MontiMotion`, `ThinkingIndicator`).
 - `src/patterns/`: 어드민 조합 부품(`Dialog`, `ConfirmDialog`, `Tooltip`, `Banner`, `EmptyState`, `Toast`, `Sidebar`, `SearchInput`, `BulkActionBar`, `LocaleBadge`, `FloatingPanel`, `EditorTopbar`, `AiChatPanel`, `ChatThread`, `ChatInput`, `Trace`, `CodeBlock`, `ToolApprovalCard`, `ProposalCard`, `SuggestionCard`, `SuggestedText`, `MontiLauncher`, `ToggleButton`).
 
 공개 부품은 외부 `className` · `style`을 받지 않으며, 모양은 `variant` · `size` 등 의미 속성으로만 고른다.

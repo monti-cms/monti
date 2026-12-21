@@ -1,13 +1,14 @@
 import { z } from "zod";
 import { MontiError } from "../../engine/errors";
 import type { WriteContext } from "../../engine/types";
+import type { Block } from "../../rich-text/types";
 import { collectionOf } from "../_shared/collection";
 import { uuidInput } from "../_shared/input";
 import { lockEntry } from "../entries/locks";
 import { tablesOf } from "../entries/tables";
 import { type BlockSeen, findTranslation, type SeenRecord, seenOf, type TranslationRow } from "./rows";
 import { statusOf, type TranslationStatus } from "./status";
-import { blockIds, bodyUnits } from "./units";
+import { bodyUnits, unitIds } from "./units";
 
 const blockChange = z.union([
 	z.strictObject({ link: z.string() }),
@@ -62,7 +63,7 @@ function confirmFields(
 
 /**
  * 연결하거나 번역 제외한 원문 블록마다 지금 모습을 기록한다. 상태를 갖는 원문 본문 블록이 아니거나, 번역 본문에 없는
- * 블록과 연결하면 거절한다.
+ * 블록과 연결하면 거절한다. 기록을 지울 때(`null`)는 원문 본문에서 지워졌지만 요청 전에 기록이 있던 블록도 받는다.
  */
 function confirmBlocks(
 	ctx: WriteContext,
@@ -71,14 +72,30 @@ function confirmBlocks(
 	row: TranslationRow,
 ): void {
 	const units = new Map(bodyUnits(ctx, row.source.body).map((block) => [block.id, block]));
-	const linkable = blockIds(row.data.body);
+	const linkable = unitIds(ctx, row.data.body);
+	// 같은 요청의 연결이 먼저 지운 기록도 지울 수 있게, 요청 전의 기록으로 판단한다.
+	const recorded = new Set(Object.keys(seen.blocks));
 	for (const [id, change] of Object.entries(changes)) {
 		const block = units.get(id);
-		if (block === undefined) throw new MontiError("BAD_REQUEST", `"${id}"는 상태를 갖는 원문 블록이 아니다`);
-		if (change !== null && "link" in change && !linkable.has(change.link)) {
-			throw new MontiError("BAD_REQUEST", `번역 본문에 "${change.link}" 블록이 없다`);
+		if (change === null) {
+			if (block === undefined && !recorded.has(id)) throw notUnit(id);
+			delete seen.blocks[id];
+			continue;
 		}
-		if (change === null) delete seen.blocks[id];
-		else seen.blocks[id] = { ...change, seen_value: block } satisfies BlockSeen;
+		if (block === undefined) throw notUnit(id);
+		if ("link" in change) linkTo(seen, units, linkable, change.link);
+		seen.blocks[id] = { ...change, seen_value: block } satisfies BlockSeen;
+	}
+}
+
+function notUnit(id: string): MontiError {
+	return new MontiError("BAD_REQUEST", `"${id}"는 상태를 갖는 원문 블록이 아니다`);
+}
+
+/** 번역 본문에 없는 블록과의 연결은 거절하고, 원문 본문에서 지워진 블록이 그 번역 블록과 연결했던 기록은 지운다. */
+function linkTo(seen: SeenRecord, units: Map<string, Block>, linkable: Set<string>, link: string): void {
+	if (!linkable.has(link)) throw new MontiError("BAD_REQUEST", `번역 본문에 "${link}" 블록이 없다`);
+	for (const [id, record] of Object.entries(seen.blocks)) {
+		if (!units.has(id) && record.link === link) delete seen.blocks[id];
 	}
 }

@@ -22,7 +22,7 @@ import {
 // 본문 이미지 · 파일(docs/acceptance/admin/pages/editor/blocks.md).
 
 const meta: Meta<typeof EditorHarness> = {
-	title: "Pages/Editor/Media",
+	title: "Tests/Editor/Media",
 	component: EditorHarness,
 	parameters: { layout: "fullscreen" },
 };

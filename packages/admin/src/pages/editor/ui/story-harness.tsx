@@ -70,7 +70,8 @@ export function EditorProviders({
 
 /** TipTap 본문 첫 문단의 부분 텍스트를 선택해 서식 막대를 띄운다. */
 export function selectTextInEditor(canvasElement: HTMLElement, word: string) {
-	const textbox = canvasElement.querySelector<HTMLElement>(".ProseMirror");
+	// 원문 칸의 읽기 전용 본문이 아니라 고칠 수 있는 본문이다.
+	const textbox = canvasElement.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]');
 	if (!textbox) throw new Error("ProseMirror not found");
 	textbox.focus();
 	const walker = document.createTreeWalker(textbox, NodeFilter.SHOW_TEXT);

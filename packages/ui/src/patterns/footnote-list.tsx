@@ -33,6 +33,8 @@ export interface FootnoteItemProps {
 	onRemove?: () => void;
 	/** 지우기 버튼의 이름. 각주마다 번호가 들어가야 서로 구별된다. */
 	removeLabel?: string;
+	/** 각주 블록의 id. 주면 `data-block-id`로 달려, 번역 칸이 이 각주를 원문 블록과 잇는다. */
+	blockId?: string;
 }
 
 /** 각주 하나: 번호 · 글 · 지우기. 본문보다 작고 흐린 글자다. */
@@ -44,10 +46,15 @@ export function FootnoteItem({
 	readOnly = false,
 	onRemove,
 	removeLabel = `각주 ${number} 지우기`,
+	blockId,
 }: FootnoteItemProps) {
 	return (
-		// 번호를 눌러 찾아오면 스크롤 칸 끝에 붙지 않고 조금 안쪽에 선다(`ScrollArea`의 `fade`에 가리지 않는다).
-		<li data-slot="footnote-item" className="flex scroll-my-12 items-start gap-1 text-ink-soft text-type-menu">
+		// 번호를 눌러 찾아오면 스크롤 칸 끝에 붙지 않고 조금 안쪽에 선다.
+		<li
+			data-slot="footnote-item"
+			data-block-id={blockId}
+			className="flex scroll-my-12 items-start gap-1 text-ink-soft text-type-menu"
+		>
 			{number !== undefined && onNumberClick ? (
 				// 지우기처럼 24px 버튼을 20px 첫 줄의 가운데에 둔다. 글자는 버튼이 아닐 때와 같은 자리에 선다.
 				<div contentEditable={false} className="-my-0.5 flex min-w-6 flex-none">

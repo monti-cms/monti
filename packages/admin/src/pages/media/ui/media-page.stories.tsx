@@ -194,7 +194,7 @@ function MediaStoryHarness({
 }
 
 const meta = {
-	title: "Pages/Media",
+	title: "Tests/Media",
 	component: MediaStoryHarness,
 	parameters: { layout: "fullscreen" },
 } satisfies Meta<typeof MediaStoryHarness>;

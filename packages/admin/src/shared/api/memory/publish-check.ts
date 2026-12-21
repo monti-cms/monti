@@ -1,6 +1,7 @@
 import type { Block, Entry, Field } from "../../../data/types.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { AdminClientError } from "../client.ts";
+import { draftOf, isLive, snapshotOf } from "./entry-copy.ts";
 
 // 발행 전 검사(core `entries.publish`의 거절 규칙): 빈 슬러그 · 빈 필수 필드 · 없는 대상이나 휴지통에 있는 대상 · 이미 발행된 주소.
 
@@ -34,12 +35,11 @@ function mediaIdsIn(blocks: readonly Block[]): unknown[] {
 
 /** `locale`로 지금 발행된 주소. 발행하지 않았으면 `null`. */
 function publishedSlug(state: Fixtures, entry: Entry, locale: string): string | null {
-	const status = entry.locales[locale];
-	if (status !== "published" && status !== "changed") return null;
-	return (state.publishedSnapshots[entry.id] ?? entry).slug;
+	if (!isLive(entry, locale)) return null;
+	return (snapshotOf(state, entry, locale) ?? draftOf(state, entry, locale)).slug;
 }
 
-/** 글을 `locale`로 발행할 수 없으면 core와 같은 코드로 거절한다. */
+/** 글의 `locale` 작업본 `entry`를 발행할 수 없으면 core와 같은 코드로 거절한다. */
 export function rejectUnpublishable(state: Fixtures, entry: Entry, locale: string): void {
 	if (isEmpty(entry.slug)) throw refuse("슬러그가 비어 있어 발행할 수 없다");
 	const slots = slotsOf(state.schema.collections[entry.collection]?.fields ?? {}, entry.fields);

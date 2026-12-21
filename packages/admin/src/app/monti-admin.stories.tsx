@@ -1,28 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fireEvent, screen, waitFor, within } from "storybook/test";
-import type { Scenario } from "../fixtures/scenarios.ts";
-import { MontiAdmin } from "./monti-admin.tsx";
-
-function AdminAt({ hash, scenario, delay }: { hash: string; scenario?: Scenario; delay?: number }) {
-	localStorage.clear();
-	if (scenario || delay) {
-		const search = new URLSearchParams(window.location.search);
-		if (scenario) search.set("scenario", scenario);
-		if (delay) search.set("delay", String(delay));
-		window.history.replaceState(null, "", `?${search}`);
-	}
-	window.location.hash = hash;
-	return <MontiAdmin key={hash} />;
-}
+import { AdminAt, resetStorySearch } from "./admin-story-host.tsx";
 
 const meta = {
-	title: "App/MontiAdmin",
+	title: "Tests/App/MontiAdmin",
 	component: AdminAt,
 	parameters: { layout: "fullscreen" },
-	beforeEach: () => {
-		const { search } = window.location;
-		return () => window.history.replaceState(null, "", search || window.location.pathname);
-	},
+	beforeEach: resetStorySearch,
 } satisfies Meta<typeof AdminAt>;
 export default meta;
 
@@ -84,11 +68,7 @@ export const ExtremeEditor: Story = {
 		await canvas.findByRole("textbox", { name: "본문" }, { timeout: 5000 });
 		// 모든 블록을 편집기가 다룬다(원형 보존 블록으로 떨어지지 않는다).
 		expect(canvasElement.querySelector(".ProseMirror [data-monti-raw-block]")).toBeNull();
-		// 폴더 이름이 잘려도 구분선은 보이고, 제목은 상단바를 밀어내지 않는다.
-		const bar = canvasElement.querySelector<HTMLElement>('[data-slot="editor-topbar"]');
-		const slashes = within(bar as HTMLElement).getAllByText("/");
-		expect(slashes.length).toBeGreaterThan(0);
-		for (const slash of slashes) expect(slash).toBeVisible();
+		// 긴 제목은 상단바를 밀어내지 않는다.
 		expect(inViewport(canvas.getByRole("button", { name: "발행하기" }))).toBe(true);
 
 		await userEvent.click(canvas.getByRole("button", { name: "글 설정" }));
@@ -101,6 +81,29 @@ export const ExtremeEditor: Story = {
 		const panel = canvas.getByRole("region", { name: "글 설정" });
 		expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
 		// 긴 값이 든 한 줄 칸은 칸 안에서 스크롤하는데 레이아웃 린트는 넘침으로 센다. 그 두 칸만 빼고 패널을 연 채로 검사한다.
+		for (const name of ["주소", "요약"]) {
+			within(panel).getByRole("textbox", { name }).setAttribute("data-layout-lint-ignore", "");
+		}
+	},
+};
+
+export const ExtremeTranslation: Story = {
+	name: "극단 데이터 · 다국어 번역(모든 블록 · 5종 상태 · 18개 언어 · 글 설정 원문)",
+	args: { hash: "#/c/posts/00000001-0000-4000-8000-000000000001?locale=en", scenario: "extreme" },
+	// 제목 단계 전체 · 각주 위첨자 · 원문 칸 컴팩트 본문을 한 화면에 모두 띄운다.
+	parameters: { layoutLint: { maxFontSizes: 8 } },
+	play: async ({ canvas, userEvent }) => {
+		await canvas.findByRole("textbox", { name: "본문" }, { timeout: 5000 });
+		const source = await canvas.findByRole("complementary", { name: "원문" });
+		await waitFor(() => expect(within(source).getAllByRole("button", { name: "바뀜" }).length).toBeGreaterThan(0));
+		expect(canvas.getByRole("button", { name: "원문 삭제" })).toBeVisible();
+		expect(canvas.getByRole("button", { name: /^다음 원문 바뀜으로 이동/ })).toBeVisible();
+		expect(canvas.getByRole("button", { name: /^다음 확인 안 한 곳으로 이동/ })).toBeVisible();
+		await userEvent.click(canvas.getByRole("button", { name: "글 설정" }));
+		const panel = await canvas.findByRole("region", { name: "글 설정" });
+		await waitFor(() =>
+			expect(within(panel).getAllByRole("button", { name: / (미확인|바뀜)$/ }).length).toBeGreaterThan(0),
+		);
 		for (const name of ["주소", "요약"]) {
 			within(panel).getByRole("textbox", { name }).setAttribute("data-layout-lint-ignore", "");
 		}

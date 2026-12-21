@@ -32,7 +32,7 @@ import {
 } from "./story-harness.tsx";
 
 const meta: Meta<typeof EditorHarness> = {
-	title: "Pages/Editor",
+	title: "Tests/Editor/Page",
 	component: EditorHarness,
 	parameters: { layout: "fullscreen" },
 };
@@ -50,10 +50,13 @@ export const OpenExistingEntry: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await waitFor(() => {
+			// 상단바에는 제목만 있고 폴더 경로(`안내`)는 없다.
+			const bar = canvasElement.querySelector<HTMLElement>('[data-slot="editor-topbar"]') as HTMLElement;
 			// ADM-EDT-1.1
 			expect(
 				Boolean(canvas.getByRole("button", { name: "글 목록" })) &&
-					Boolean(canvas.getByText("안내")) &&
+					Boolean(within(bar).getByText("고친 제목")) &&
+					!bar.textContent?.includes("안내") &&
 					Boolean(canvas.getByText("바뀜")) &&
 					Boolean(canvas.getByText("저장됨")) &&
 					Boolean(canvas.getByRole("button", { name: "변경 발행" })),
@@ -411,35 +414,6 @@ export const SlugFromTitle: Story = {
 				expect.objectContaining({ slug: "jeju-yeohaeng-2026" }),
 			]);
 		});
-	},
-};
-
-export const NestedFolderPath: Story = {
-	name: "회귀: 겹친 폴더 경로의 …, /, 폴더, 제목이 따로 놓이고 사이 간격이 하나다",
-	render: () => {
-		const client = seedFixtures((fixtures) => {
-			const inner = {
-				id: "00000002-0000-4000-8000-000000000009",
-				scope: "posts",
-				name: "처음 시작하는 사람을 위한 아주 긴 안내 폴더",
-				parent_id: FOLDER_GUIDE_ID,
-				created_at: new Date(BASE_TIME),
-			};
-			fixtures.folders.push(inner);
-			const draft = fixtures.entries.find((entry) => entry.id === DRAFT_ID);
-			if (draft) draft.folder_id = inner.id;
-		});
-		return <EditorHarness client={client} collection="posts" id={DRAFT_ID} autosaveDelayMs={60_000} />;
-	},
-	play: async ({ canvasElement }) => {
-		const folder = await within(canvasElement).findByTitle("안내 / 처음 시작하는 사람을 위한 아주 긴 안내 폴더");
-		const parts = [...(folder.parentElement?.children ?? [])];
-		const boxes = parts.map((part) => part.getBoundingClientRect());
-		const gaps = boxes.slice(1).map((box, index) => Math.round(box.left - (boxes[index] as DOMRect).right));
-		expect([parts.map((part) => part.textContent), gaps]).toEqual([
-			["…", "/", "처음 시작하는 사람을 위한 아주 긴 안내 폴더", "/", "초안 글"],
-			[6, 6, 6, 6],
-		]);
 	},
 };
 

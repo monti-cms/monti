@@ -1,17 +1,16 @@
-import { Columns2, X } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
-import { Button, Icon, ScrollArea } from "../foundation.ts";
+import { ScrollArea } from "../foundation.ts";
 import { useDragSize } from "../lib/use-drag-size.ts";
 import { focusRing } from "../lib/utils.ts";
 
-// 편집 판 안을 원문 칸과 번역 칸으로 나누는 틀. 40px 머리 줄은 열려도 닫혀도 늘 선다.
-// 번역 칸(children)은 여닫아도 같은 자리에 남아 편집기가 새로 만들어지지 않는다(커서와 되돌리기 기록 유지).
+// 편집 판 안을 원문 칸과 번역 칸으로 나누는 틀. 머리 줄은 없다: 두 칸이 판의 맨 위에서 바로 시작한다.
+// 원문 칸을 여닫는 단추 · 행 맞춤은 부르는 쪽 상단바에, 언어 메뉴 · 바로 가기는 하단 상태 줄에 둔다.
+// 두 칸은 같은 `block` 바탕을 쓰고, 사이의 1px `line` 경계선으로만 나뉜다.
+// `floatingBar`(잇는 중 안내 같은 ModeBar)는 두 칸을 밀지 않고 판 아래 가운데에 뜬다.
+// 두 칸은 여백을 두지 않는다: 양쪽 모두 안에 `DocumentCanvas`를 세워 같은 여백 · 같은 글 폭을 쓴다.
+// 번역 칸(children)은 여닫거나 행 맞춤을 전환해도 같은 자리에 남아 편집기가 새로 만들어지지 않는다(커서와 되돌리기 기록 유지).
 
 export interface SourceSplitLabels {
-	/** 닫혔을 때 원문 칸을 여는 단추. 기본 `원문 보기`. */
-	open: string;
-	/** 원문 칸 머리의 `×`. 기본 `원문 닫기`. */
-	close: string;
 	/** 칸 경계 손잡이. 기본 `원문 칸 너비 조절`. */
 	resize: string;
 	/** 원문 칸(`aside`)의 이름. 기본 `원문`. */
@@ -21,22 +20,19 @@ export interface SourceSplitLabels {
 export interface SourceSplitProps {
 	/** 원문 칸을 여는지. `source`가 없으면 열지 않는다. */
 	open: boolean;
-	onOpenChange: (open: boolean) => void;
-	/** 원문 칸 머리(`원문 · 한국어`). */
-	sourceLabel: ReactNode;
-	/** 읽기 전용 원문(SourceBlock들). 없으면(원문 언어로 볼 때) `원문 보기`도 서지 않는다. */
+	/** 읽기 전용 원문(`DocumentCanvas`에 세운 원문 글). 없으면(원문 언어로 볼 때) 원문 칸이 서지 않는다. */
 	source?: ReactNode;
-	/** 번역 칸 머리의 앞(LocaleMenu). */
-	targetHeader?: ReactNode;
-	/** 번역 칸 머리의 끝(TranslationSummary, 나중의 AI 단추). 닫혀도 남는다. */
-	toolbar?: ReactNode;
+	/** 판 아래 가운데에 뜨는 막대(ModeBar — 블록 잇는 중 안내). 두 칸을 밀지 않고 경계 손잡이 위에 뜬다. */
+	floatingBar?: ReactNode;
 	/** 원문 칸이 차지하는 몫(0~1). 주면 바깥이 정하고, 없으면 `defaultRatio`에서 시작해 스스로 기억한다. */
 	ratio?: number;
 	defaultRatio?: number;
 	/** 끄는 동안은 `done`이 거짓, 놓거나 글쇠 · 두 번 누르기로 바꾸면 참이다. */
 	onRatioChange?: (ratio: number, done: boolean) => void;
+	/** 두 칸을 하나의 스크롤로 묶어 행 높이를 맞출지. */
+	aligned?: boolean;
 	labels?: Partial<SourceSplitLabels>;
-	/** 번역 칸: 제목 입력칸과 본문 편집기. */
+	/** 번역 칸: `DocumentCanvas`에 세운 제목 입력칸과 본문 편집기. */
 	children: ReactNode;
 }
 
@@ -57,27 +53,21 @@ function paneBounds(width: number) {
 /** 원문 칸 | 번역 칸. 칸 경계는 끌거나(←→ 16px씩, Home · End) 두 번 눌러 반으로 되돌린다. */
 export function SourceSplit({
 	open,
-	onOpenChange,
-	sourceLabel,
 	source,
-	targetHeader,
-	toolbar,
+	floatingBar,
 	ratio: ratioProp,
 	defaultRatio = 0.5,
 	onRatioChange,
+	aligned = false,
 	labels,
 	children,
 }: SourceSplitProps) {
-	const {
-		open: openLabel = "원문 보기",
-		close: closeLabel = "원문 닫기",
-		resize: resizeLabel = "원문 칸 너비 조절",
-		source: sourceName = "원문",
-	} = labels ?? {};
+	const { resize: resizeLabel = "원문 칸 너비 조절", source: sourceName = "원문" } = labels ?? {};
 	const [box, setBox] = useState<HTMLDivElement | null>(null);
 	const width = useWidth(box);
 	const [innerRatio, setInnerRatio] = useState(defaultRatio);
 	const shown = open && source != null;
+	const shared = shown && aligned;
 	const bounds = width > 0 ? paneBounds(width) : { min: MIN_RATIO, max: MAX_RATIO };
 	const scale = width > 0 ? width : 1;
 	const ratio = clamp(ratioProp ?? innerRatio, bounds.min / scale, bounds.max / scale);
@@ -91,51 +81,44 @@ export function SourceSplit({
 			ref={setBox}
 			data-slot="source-split"
 			data-open={shown || undefined}
+			data-floating-bar={floatingBar == null ? undefined : ""}
+			data-aligned={shared || undefined}
 			style={split}
 			className="relative flex size-full min-h-0 min-w-0 flex-col font-sans text-ink"
 		>
-			<div data-slot="source-split-header" className="flex h-10 flex-none items-center border-line-soft border-b">
-				{shown ? (
-					<div className="flex h-full w-(--monti-split) min-w-0 flex-none items-center gap-2 ps-6 pe-4">
-						<span className="min-w-0 truncate font-semibold text-ink-soft text-type-label">{sourceLabel}</span>
-						<span className="flex-1" />
-						<Button variant="quiet" size="xs" iconOnly aria-label={closeLabel} onClick={() => onOpenChange(false)}>
-							<Icon icon={X} />
-						</Button>
-					</div>
-				) : null}
-				<div className="flex h-full min-w-0 flex-1 items-center gap-2 ps-3 pe-3">
-					{targetHeader}
-					{!shown && source != null ? (
-						<>
-							<span aria-hidden="true" className="h-4 w-px flex-none bg-line-soft" />
-							<Button variant="quiet" size="xs" onClick={() => onOpenChange(true)}>
-								<Icon icon={Columns2} />
-								{openLabel}
-							</Button>
-						</>
+			{/* 바깥 ScrollArea는 shared일 때만 켜져, 행 맞춤을 껐다 켜도 children이 새로 마운트되지 않는다. */}
+			<ScrollArea scroll={shared} corner="none">
+				<div
+					data-slot="source-split-body"
+					className={shared ? "flex min-w-0 flex-1 items-start" : "flex min-h-0 min-w-0 flex-1 overflow-hidden"}
+				>
+					{shown ? (
+						<aside
+							aria-label={sourceName}
+							data-slot="source-split-source"
+							className={
+								shared
+									? "flex w-(--monti-split) min-w-0 flex-none flex-col self-stretch"
+									: "flex h-full w-(--monti-split) min-w-0 flex-none flex-col"
+							}
+						>
+							{/* 스크롤 막대는 경계선에서 5px 떨어져 선다. 경계 손잡이(선에서 4px까지)와 겹치지 않는다. */}
+							{/* 여백과 글 폭은 칸 안의 `DocumentCanvas`가 정해, 번역 칸과 같은 자리에 글이 선다. */}
+							<ScrollArea scroll={!shared} corner="none">
+								<div data-slot="source-split-source-body" className="flex min-w-0 flex-1 flex-col">
+									{source}
+								</div>
+							</ScrollArea>
+						</aside>
 					) : null}
-					<span className="flex-1" />
-					{toolbar}
-				</div>
-			</div>
-			<div className="flex min-h-0 flex-1">
-				{shown ? (
-					<aside
-						aria-label={sourceName}
-						data-slot="source-split-source"
-						className="flex w-(--monti-split) min-w-0 flex-none flex-col pe-3"
+					<div
+						data-slot="source-split-target"
+						className={shared ? "flex min-w-0 flex-1 flex-col" : "flex min-h-0 min-w-0 flex-1 flex-col"}
 					>
-						{/* 끝 12px은 경계 손잡이(24px)가 덮는 자리라, 스크롤 막대가 손잡이 밑에 깔리지 않게 비운다. */}
-						<ScrollArea fade>
-							<div className="flex flex-col gap-3 py-6 ps-3 pe-5">{source}</div>
-						</ScrollArea>
-					</aside>
-				) : null}
-				<div data-slot="source-split-target" className="flex min-w-0 flex-1 flex-col">
-					{children}
+						{children}
+					</div>
 				</div>
-			</div>
+			</ScrollArea>
 			{shown ? (
 				<SplitDivider
 					label={resizeLabel}
@@ -146,6 +129,15 @@ export function SourceSplit({
 					onReset={() => setRatio(0.5, true)}
 				/>
 			) : null}
+			{floatingBar == null ? null : (
+				// PageShell의 floatingBar와 같은 자리. 막대는 경계 손잡이 위에 뜨고, 둘레의 빈 곳은 손잡이를 그대로 누를 수 있다.
+				<div
+					data-slot="source-split-floating"
+					className="motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-0 bottom-4 z-20 flex justify-center px-3 duration-150 ease-out *:pointer-events-auto motion-safe:animate-in"
+				>
+					{floatingBar}
+				</div>
+			)}
 		</div>
 	);
 }
@@ -162,13 +154,13 @@ function useWidth(box: HTMLElement | null) {
 	return width;
 }
 
-/** 누르는 폭 24px의 손잡이와 그 가운데의 선(`before`). 선은 쉴 때 1px `line-soft`, 가리키거나 끌거나 초점이 닿으면 2px `primary`다. */
+/** 누르는 폭 8px(선 양옆 4px)의 손잡이와 그 가운데의 선(`before`). 선은 쉴 때 1px `line`, 가리키거나 끌거나 초점이 닿으면 2px `primary`다. */
 const DIVIDER =
-	"absolute inset-y-0 left-(--monti-split) z-10 m-0 h-auto w-6 -translate-x-1/2 cursor-col-resize touch-none select-none rounded-mark border-0 bg-transparent outline-none before:pointer-events-none before:absolute before:inset-y-0 before:left-1/2 before:w-px before:-translate-x-1/2 before:bg-line-soft before:transition-[width,background-color] before:duration-150 before:ease-out hover:before:w-0.5 hover:before:bg-primary focus-visible:before:w-0.5 focus-visible:before:bg-primary data-dragging:before:w-0.5 data-dragging:before:bg-primary motion-reduce:before:transition-none";
+	"absolute inset-y-0 left-(--monti-split) z-10 m-0 h-auto w-2 -translate-x-1/2 cursor-col-resize touch-none select-none rounded-mark border-0 bg-transparent outline-none before:pointer-events-none before:absolute before:inset-y-0 before:left-1/2 before:w-px before:-translate-x-1/2 before:bg-line before:transition-[width,background-color] before:duration-150 before:ease-out hover:before:w-0.5 hover:before:bg-primary focus-visible:before:w-0.5 focus-visible:before:bg-primary data-dragging:before:w-0.5 data-dragging:before:bg-primary motion-reduce:before:transition-none";
 
 /**
- * 두 칸 사이의 손잡이. 쉴 때는 1px `line-soft` 선이고, 가리키거나 끌거나 초점이 닿으면 2px `primary` 선이 된다. 누르는 폭은 24px이다.
- * 머리 줄까지 판의 높이를 다 덮어, 머리 줄의 두 칸도 같은 경계에서 나뉜다.
+ * 두 칸 사이의 손잡이. 쉴 때는 1px `line` 선이고, 가리키거나 끌거나 초점이 닿으면 2px `primary` 선이 된다.
+ * 누르는 폭은 8px(선 양옆 4px)이라, 선에서 5px 떨어진 원문 칸의 스크롤 막대와 겹치지 않는다. 판의 높이를 다 덮는다.
  */
 function SplitDivider({
 	label,

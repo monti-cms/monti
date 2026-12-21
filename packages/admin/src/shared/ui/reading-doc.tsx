@@ -1,8 +1,15 @@
 import type { Doc } from "@monti-cms/core";
-import { type BlockRenderProps, MontiDoc, type RenderComponents, type RenderMedia } from "@monti-cms/render";
-import { useMemo } from "react";
+import {
+	type BlockRenderProps,
+	isSafeUrl,
+	type MarkRenderProps,
+	MontiDoc,
+	type RenderComponents,
+	type RenderMedia,
+} from "@monti-cms/render";
+import { type CSSProperties, useMemo } from "react";
 
-/** 그림: render의 `<figure>`에 관리자 캡션(`caption` 단계, 흐림). 미디어를 찾지 못한 그림은 대체 글만 남긴다. */
+/** 그림: render의 `<figure>`에 관리자 캡션(편집기 캡션 칸과 같은 `menu` 단계, 흐림). 미디어를 찾지 못한 그림은 대체 글만 남긴다. */
 function ReadingImage({ attrs, media }: BlockRenderProps<{ alt?: string; caption?: string }>) {
 	const alt = attrs.alt ?? "";
 	return (
@@ -12,8 +19,50 @@ function ReadingImage({ attrs, media }: BlockRenderProps<{ alt?: string; caption
 			) : (
 				<img src={media.url} alt={alt} width={media.width ?? undefined} height={media.height ?? undefined} />
 			)}
-			{attrs.caption ? <p className="text-ink-soft text-type-caption">{attrs.caption}</p> : null}
+			{attrs.caption ? <figcaption className="mt-2 text-ink-soft text-type-menu">{attrs.caption}</figcaption> : null}
 		</figure>
+	);
+}
+
+/** 본문의 링크: 새 창으로 연다. 누른 자리에서 열면 관리자 화면을 떠나거나 해시 주소가 바뀐다. 위험한 주소는 render가 먼저 글로 푼다. */
+function ReadingLink({ attrs, children }: MarkRenderProps<{ href: string }>) {
+	return (
+		<a href={attrs.href} target="_blank" rel="noreferrer">
+			{children}
+		</a>
+	);
+}
+
+/** 본문의 파일: 링크처럼 새 창으로 연다. 위험한 주소면 이름만 남긴다. */
+function ReadingFile({ attrs, media }: BlockRenderProps<{ url?: string; label?: string }>) {
+	const url = media?.url ?? attrs.url;
+	const href = isSafeUrl(url) ? url : undefined;
+	const label = attrs.label || media?.filename || href;
+	return (
+		<div data-monti-file="">
+			{href === undefined ? (
+				label
+			) : (
+				<a href={href} target="_blank" rel="noopener noreferrer" download={media?.filename ?? true}>
+					{label}
+				</a>
+			)}
+		</div>
+	);
+}
+
+/**
+ * 표: 편집기의 표(`TableView`)처럼 감싼 칸이 둥근 바깥 테두리를 그리고 가로로 스크롤한다. 열 수(`--ma-table-cols`)로 좁은 칸에서도
+ * 열마다 최소 폭을 지킨다.
+ */
+function ReadingTable({ attrs, children }: BlockRenderProps<{ rows?: unknown }>) {
+	if (children === null) return null;
+	const firstRow = Array.isArray(attrs.rows) ? attrs.rows.find(Array.isArray) : undefined;
+	const cols = firstRow && firstRow.length > 0 ? firstRow.length : 1;
+	return (
+		<div className="ma-table-wrap">
+			<table style={{ "--ma-table-cols": cols } as CSSProperties}>{children}</table>
+		</div>
 	);
 }
 
@@ -21,7 +70,12 @@ function ReadingImage({ attrs, media }: BlockRenderProps<{ alt?: string; caption
  * 관리자가 render에 주는 components 맵. 관리자 모양이 필요한 블록만 덮고, 나머지(사이트의 맞춤 블록 포함)는 render의
  * 기본 시맨틱 HTML에 맡긴다. 타이포는 `reading.css`가 Monti 토큰으로 입힌다.
  */
-const adminComponents: RenderComponents = { image: ReadingImage };
+const adminComponents: RenderComponents = {
+	image: ReadingImage,
+	file: ReadingFile,
+	link: ReadingLink,
+	table: ReadingTable,
+};
 
 export interface ReadingDocProps {
 	doc: Doc;

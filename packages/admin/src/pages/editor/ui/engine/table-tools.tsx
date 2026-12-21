@@ -1,7 +1,7 @@
 import { Anchored, TableAddStrip, TableColumnResize } from "@monti-cms/ui";
 import { closeHistory } from "@tiptap/pm/history";
 import { type Editor, useEditorState } from "@tiptap/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
 import { columnShares, moveBorder, savedShares } from "../../model/table-columns.ts";
 import { editBody } from "./body-host.tsx";
@@ -28,12 +28,27 @@ function useActiveTable(editor: Editor): ActiveTable | null {
 	const pos = hovered ? editor.view.posAtDOM(hovered, 0) - 1 : caret?.pos;
 	if (pos === undefined) return null;
 	const node = editor.state.doc.nodeAt(pos);
-	const element = editor.view.nodeDOM(pos);
+	const dom = editor.view.nodeDOM(pos);
+	const element =
+		dom instanceof HTMLTableElement ? dom : dom instanceof HTMLElement ? dom.querySelector("table") : null;
 	if (node?.type.name !== "table" || !(element instanceof HTMLTableElement)) return null;
 	return { table: { pos, node }, element, caret: caret?.pos === pos ? caret : null };
 }
 
-/** 열 사이 경계들. 끄는 동안은 표에 미리 보이기만 하고, 놓으면 저장한다. */
+/** 표가 가로 스크롤할 때 손잡이와 경계 자리를 다시 계산하게 한다. */
+function useWrapScroll(element: HTMLTableElement | null): number {
+	const [tick, setTick] = useState(0);
+	useEffect(() => {
+		const wrap = element?.closest(".ma-table-wrap");
+		if (!wrap) return;
+		const onScroll = () => setTick((count) => count + 1);
+		wrap.addEventListener("scroll", onScroll, { passive: true });
+		return () => wrap.removeEventListener("scroll", onScroll);
+	}, [element]);
+	return tick;
+}
+
+/** 열 사이 경계들. 끄는 동안은 표에 미리 보이기만 하고, 놓으면 저장한다. 가로 스크롤 영역 밖 경계는 숨긴다. */
 function ColumnBorders({ editor, table, element }: { editor: Editor; table: TableSpot; element: HTMLTableElement }) {
 	const m = useMessages();
 	const width = useWidth(element);
@@ -55,15 +70,24 @@ function ColumnBorders({ editor, table, element }: { editor: Editor; table: Tabl
 		else editor.view.dispatch(closeHistory(editor.state.tr).setNodeAttribute(table.pos, "colWidths", next));
 	};
 
-	const borders = shares.slice(0, -1).map((share, border) => {
-		const pair = px(share + (shares[border + 1] ?? 0));
-		const min = Math.min(MIN_COLUMN, pair / 2);
-		const spot = () => {
-			const { left, top, height } = element.getBoundingClientRect();
-			return { left: left + px(endOf(border)) - 12, top, width: 24, height };
-		};
-		return { border, spot, size: { value: px(share), min, max: pair - min } };
-	});
+	const wrap = element.closest(".ma-table-wrap");
+	const wrapRect = (wrap ?? element).getBoundingClientRect();
+	const tableLeft = element.getBoundingClientRect().left;
+
+	const borders = shares
+		.slice(0, -1)
+		.map((share, border) => {
+			const pair = px(share + (shares[border + 1] ?? 0));
+			const min = Math.min(MIN_COLUMN, pair / 2);
+			const x = tableLeft + px(endOf(border));
+			const visible = x >= wrapRect.left + 4 && x <= wrapRect.right - 4;
+			const spot = () => {
+				const { left, top, height } = element.getBoundingClientRect();
+				return { left: left + px(endOf(border)) - 12, top, width: 24, height };
+			};
+			return { border, visible, spot, size: { value: px(share), min, max: pair - min } };
+		})
+		.filter((item) => item.visible);
 	return borders.map(({ border, spot, size }) => (
 		<Anchored key={border} anchor={{ spot, context: element }} place="over-box">
 			<TableColumnResize
@@ -79,16 +103,18 @@ function ColumnBorders({ editor, table, element }: { editor: Editor; table: Tabl
 export function TableTools({ editor }: { editor: Editor }) {
 	const m = useMessages();
 	const active = useActiveTable(editor);
+	useWrapScroll(active?.element ?? null);
 	if (!active) return null;
 	const { table, element, caret } = active;
 	const columns = columnCount(table.node);
 	const rows = table.node.childCount;
 	const edit = (change: TableEdit) => editBody(editor, (tr) => editTable(tr, table, change), { scroll: false });
+	// 더하기 띠는 감싼 칸의 바깥 테두리에서 4px 떨어진다. 바깥 줄은 표가 아니라 감싼 칸이 그린다.
 	const edge = (along: "column" | "row") => () => {
-		const { left, right, top, bottom, width, height } = element.getBoundingClientRect();
+		const visible = (element.closest(".ma-table-wrap") ?? element).getBoundingClientRect();
 		return along === "column"
-			? { left: right + 4, top, width: 16, height }
-			: { left, top: bottom + 4, width, height: 16 };
+			? { left: visible.right + 4, top: visible.top, width: 16, height: visible.height }
+			: { left: visible.left, top: visible.bottom + 4, width: visible.width, height: 16 };
 	};
 	return (
 		<>

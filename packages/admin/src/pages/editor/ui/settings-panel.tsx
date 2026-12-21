@@ -1,4 +1,5 @@
 import { FloatingPanel } from "@monti-cms/ui";
+import type { ReactNode } from "react";
 import type { Collection, Entry } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { SchemaFields } from "./schema-fields.tsx";
@@ -21,6 +22,8 @@ export interface SettingsPanelProps {
 	loading?: boolean;
 	onSlugChange: (next: string | null) => void;
 	onFieldChange: (key: string, value: unknown) => void;
+	/** 번역 글에서 칸 이름 옆에 설 원문 상태 단추. */
+	renderSource?: (key: string, label: string) => ReactNode;
 	onClose?: () => void;
 }
 
@@ -40,6 +43,7 @@ export function EntryMetadataForm({
 	disabled = false,
 	onSlugChange,
 	onFieldChange,
+	renderSource,
 }: Omit<SettingsPanelProps, "onClose" | "loading">) {
 	const m = useMessages();
 	const resolvedSlugError = slugError ?? (missingKeys.includes("slug") ? m.editor.panel.slug : undefined);
@@ -64,6 +68,7 @@ export function EntryMetadataForm({
 				creatingRelation={creatingRelation}
 				onCreateRelation={onCreateRelation}
 				onChange={onFieldChange}
+				renderSource={renderSource}
 			/>
 		</div>
 	);

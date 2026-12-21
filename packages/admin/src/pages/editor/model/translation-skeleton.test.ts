@@ -1,0 +1,109 @@
+import { expect, it } from "vitest";
+import type { Block } from "../../../data/types.ts";
+import { buildTranslationSkeleton } from "./translation-skeleton.ts";
+
+const text = (value: string) => ({ type: "text" as const, text: value });
+
+const SOURCE: Block[] = [
+	{ id: "h", type: "heading", attrs: { level: 2 }, content: [text("제목")] },
+	{ id: "p", type: "paragraph", attrs: { align: "center" }, content: [text("문단"), { type: "hardBreak" }] },
+	{
+		id: "ul",
+		type: "bulletList",
+		children: [{ id: "li", type: "listItem", children: [{ id: "li-p", type: "paragraph", content: [text("항목")] }] }],
+	},
+	{ id: "q", type: "quote", children: [{ id: "q-p", type: "paragraph", content: [text("인용")] }] },
+	{
+		id: "t",
+		type: "table",
+		attrs: {
+			header: true,
+			rows: [
+				[[text("가")], [text("나")]],
+				[[], [text("다")]],
+			],
+		},
+	},
+	{ id: "fn", type: "footnote", content: [text("각주")] },
+	{ id: "hr", type: "divider" },
+	{ id: "code", type: "codeBlock", attrs: { language: "ts" }, content: [text("const x = 1;")] },
+	{ id: "img", type: "image", attrs: { media_id: "m-1", alt: "" } },
+	{ id: "file", type: "file", attrs: { media_id: "m-2" } },
+];
+
+const ids = (blocks: readonly Block[]): string[] => blocks.flatMap((block) => [block.id, ...ids(block.children ?? [])]);
+
+it("ADM-TRN-32 원문 본문에서 번역 시작용 골격 문서와 즉시 연결·대기 연결 쌍을 만든다", () => {
+	let n = 0;
+	// 원문 `id`("h")와 겹치는 값도 내어, 겹치면 다시 받는지 본다.
+	const makeId = () => (n++ === 0 ? "h" : `n${n}`);
+	const { doc, immediateLinks, pendingLinks } = buildTranslationSkeleton({ blocks: SOURCE }, { makeId });
+	const [h, p, ul, q, t, fn, hr, code, img, file] = doc.blocks as Block[];
+	const fresh = ids(doc.blocks);
+	const pendingBySource = Object.fromEntries(
+		Object.entries(pendingLinks).map(([target, { sourceId, ...hint }]) => [sourceId, { target, ...hint }]),
+	);
+	// ADM-TRN-32.1
+	expect({
+		unique: new Set(fresh).size === fresh.length && fresh.every((id) => !ids(SOURCE).includes(id)),
+		shapes: [h, p, ul, q, t, fn].map((block) => ({ ...block, id: undefined, children: undefined })),
+		nested: [ul?.children?.[0]?.children?.[0]?.content, q?.children?.[0]?.content],
+		pending: pendingBySource,
+	}).toEqual({
+		unique: true,
+		shapes: [
+			{ type: "heading", attrs: { level: 2 }, content: [] },
+			{ type: "paragraph", attrs: { align: "center" }, content: [] },
+			{ type: "bulletList" },
+			{ type: "quote" },
+			{
+				type: "table",
+				attrs: {
+					header: true,
+					rows: [
+						[[], []],
+						[[], []],
+					],
+				},
+			},
+			{ type: "footnote", content: [] },
+		],
+		nested: [[], []],
+		pending: {
+			h: { target: h?.id, text: "제목" },
+			p: { target: p?.id, text: "문단\n" },
+			"li-p": { target: ul?.children?.[0]?.children?.[0]?.id, text: "항목" },
+			"q-p": { target: q?.children?.[0]?.id, text: "인용" },
+			t: {
+				target: t?.id,
+				cells: [
+					["가", "나"],
+					["", "다"],
+				],
+			},
+			fn: { target: fn?.id, text: "각주" },
+		},
+	});
+	// ADM-TRN-32.2
+	expect({
+		copies: [code, img, file].map((block) => ({ ...block, id: undefined })),
+		immediateLinks,
+		divider: [
+			hr?.type,
+			immediateLinks.some(([, target]) => target === hr?.id),
+			Object.hasOwn(pendingLinks, hr?.id ?? ""),
+		],
+	}).toEqual({
+		copies: [
+			{ type: "codeBlock", attrs: { language: "ts" }, content: [text("const x = 1;")] },
+			{ type: "image", attrs: { media_id: "m-1", alt: "" } },
+			{ type: "file", attrs: { media_id: "m-2" } },
+		],
+		immediateLinks: [
+			["code", code?.id],
+			["img", img?.id],
+			["file", file?.id],
+		],
+		divider: ["divider", false, false],
+	});
+});

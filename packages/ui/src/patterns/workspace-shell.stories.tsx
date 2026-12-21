@@ -154,7 +154,7 @@ function LongDocument() {
 	return (
 		<div className="flex h-full flex-col p-10">
 			<Button onClick={() => setShown(!shown)}>띠 켜고 끄기</Button>
-			<ScrollArea fade>
+			<ScrollArea>
 				<div className="px-10 py-4">
 					<div ref={setBox} className="h-500 rounded-block border border-line" />
 				</div>

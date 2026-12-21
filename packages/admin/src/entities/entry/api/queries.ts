@@ -3,6 +3,7 @@ import type { EntryListInput } from "../../../data/types.ts";
 import type { AdminClient } from "../../../shared/api/client.ts";
 
 // 글의 쿼리 키와 읽기. 키는 `["entries", ...]`로 시작하므로 `entryQueries.all`로 한 번에 무효로 할 수 있다.
+// 원문을 고치면 번역 상태도 바뀌므로 번역 상태의 키도 그 아래에 둔다.
 
 export const entryQueries = {
 	all: ["entries"] as const,
@@ -29,6 +30,18 @@ export const entryQueries = {
 					? ([...entryQueries.all, "published", id] as const)
 					: ([...entryQueries.all, "published", id, locale] as const),
 			queryFn: () => client.entries.get({ id, locale, draft: false }),
+		}),
+	/** 번역 언어 하나에서 원문 필드 · 본문 블록마다의 확인 상태. */
+	translationStatus: (client: AdminClient, id: string, locale: string) =>
+		queryOptions({
+			queryKey: [...entryQueries.all, "translationStatus", id, locale] as const,
+			queryFn: () => client.translationStatus.get({ id, locale }),
+		}),
+	/** 글 하나의 번역 언어마다 원문이 바뀐 항목과 확인하지 않은 항목의 수. */
+	translationCounts: (client: AdminClient, id: string) =>
+		queryOptions({
+			queryKey: [...entryQueries.all, "translationCounts", id] as const,
+			queryFn: () => client.translationStatus.list({ id }),
 		}),
 	/** 새 글 시작용 템플릿 단건. */
 	template: (client: AdminClient, id: string) =>

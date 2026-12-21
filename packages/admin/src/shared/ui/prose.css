@@ -1,0 +1,177 @@
+/*
+ * 본문 편집기(`.ma-editor-canvas .ProseMirror`, editor.css)와 읽기 전용 본문(`.ma-reading`, reading.css)이 함께 쓰는 글 모양.
+ * 원문 칸과 번역 칸이 같은 규칙에서 나와 서로 어긋나지 않는다. 색 · 모서리 · 글꼴 · 글자 단계는 Monti 토큰(`--monti-*`), 사이는 rem이다.
+ * 두 뿌리를 `:is(.ma-editor-canvas .ProseMirror, .ma-reading)`로 묶어 우선순위가 같다(0,2,x). 두 파일의 덮어쓰기는 이보다 높은 선택자로 쓴다.
+ * 편집기에만 있는 것(자리 표시 글, 선택, 연결 모드, 각주 노드 뷰)은 editor.css, 읽기에만 있는 것(그림, 코드 상자, 각주 목록)은 reading.css에 둔다.
+ */
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) {
+	color: var(--monti-ink);
+	font-family: var(--monti-font-sans);
+	font-size: var(--monti-text-prose-size);
+	line-height: var(--monti-text-prose-line);
+	font-weight: var(--monti-text-prose-weight);
+	letter-spacing: var(--monti-text-prose-tracking);
+	overflow-wrap: anywhere;
+	/* 블록을 세로 flex로 쌓아 여백이 겹치지(margin-collapse) 않는다. 편집기 · 원문 칸 · 읽기 본문의 블록 사이가 같고, 행 맞춤의 위 여백도 그대로 먹는다. */
+	display: flex;
+	flex-direction: column;
+}
+
+/* 제목 바로 밑 첫 블록은 위 여백 없이 제목에서 20px(`DocumentCanvas`의 사이) 떨어진다. */
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) > :first-child {
+	margin-top: 0;
+}
+
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) p,
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) ul,
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) ol,
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) blockquote,
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) figure,
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) .ma-table-wrap {
+	margin-block: 0 1rem;
+}
+
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) li p {
+	margin-block: 0;
+}
+
+/* 여백이 겹치지 않아, 제목 · 구분선의 위 여백은 앞 블록의 아래 여백(16px)을 뺀 만큼만 준다. */
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) h1 {
+	margin: 0.75rem 0 0.75rem;
+	font-size: var(--monti-text-prose-h1-size);
+	line-height: var(--monti-text-prose-h1-line);
+	font-weight: var(--monti-text-prose-h1-weight);
+	letter-spacing: var(--monti-text-prose-h1-tracking);
+}
+
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) h2 {
+	margin: 1rem 0 0.75rem;
+	font-size: var(--monti-text-prose-h2-size);
+	line-height: var(--monti-text-prose-h2-line);
+	font-weight: var(--monti-text-prose-h2-weight);
+	letter-spacing: var(--monti-text-prose-h2-tracking);
+}
+
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) h3 {
+	margin: 0.5rem 0 0.5rem;
+	font-size: var(--monti-text-prose-h3-size);
+	line-height: var(--monti-text-prose-h3-line);
+	font-weight: var(--monti-text-prose-h3-weight);
+}
+
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) h4,
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) h5,
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) h6 {
+	margin: 0.25rem 0 0.5rem;
+	font-size: var(--monti-text-prose-size);
+	line-height: var(--monti-text-prose-line);
+	font-weight: var(--monti-text-prose-h3-weight);
+}
+
+/* 링크는 둘레 글의 색을 물려받는다: 인용 안에서는 흐린 글, `원문 삭제` 카드에서는 `danger` 글이다. */
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) a {
+	color: inherit;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) ul,
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) ol {
+	padding-inline-start: 1.5rem;
+}
+
+/* Tailwind preflight가 목록 표시를 지우므로 다시 건다. */
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) ul {
+	list-style: disc;
+}
+
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) ol {
+	list-style: decimal;
+}
+
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) li + li {
+	margin-top: 0.25rem;
+}
+
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) blockquote {
+	margin-inline: 0;
+	padding-inline-start: 1rem;
+	border-inline-start: 2px solid var(--monti-line);
+	color: var(--monti-ink-soft);
+	display: flex;
+	flex-direction: column;
+}
+
+/* 인용 끝 블록의 아래 여백(16px)이 인용 선 안에 갇히지 않게 한다. */
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) blockquote > :last-child {
+	margin-bottom: 0;
+}
+
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) :not(pre) > code {
+	font-family: var(--monti-font-mono);
+	font-size: var(--monti-text-control-size);
+	line-height: var(--monti-text-control-line);
+	padding: 0 0.25rem;
+	border-radius: var(--monti-corner-mark);
+	background: var(--monti-fill);
+}
+
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) hr {
+	border: 0;
+	border-top: 1px solid var(--monti-line-soft);
+	margin-block: 0.5rem 1.5rem;
+}
+
+/*
+ * 표: 감싼 칸(`.ma-table-wrap`, 편집기의 `TableView` · 읽기의 `ReadingTable`)이 둥근 바깥 테두리를 그리고, 칸이 좁으면 가로로 스크롤한다.
+ * 열 폭은 `col`과 `--ma-table-cols`로 준다. 스크롤 칸이 둥근 모서리로 안을 잘라 머리 칸 바탕 · 고른 칸이 모서리를 넘지 않는다.
+ */
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) .ma-table-wrap {
+	overflow-x: auto;
+	border: 1px solid var(--monti-line);
+	border-radius: var(--monti-corner-control);
+}
+
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) table {
+	width: 100%;
+	min-width: calc(var(--ma-table-cols, 1) * 5.5rem);
+	table-layout: fixed;
+	border-collapse: collapse;
+}
+
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) td,
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) th {
+	padding: 0.5rem 0.75rem;
+	border: 1px solid var(--monti-line);
+	text-align: start;
+	vertical-align: top;
+}
+
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) table[data-header] tr:first-child > td,
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) th {
+	background: var(--monti-fill);
+	font-weight: var(--monti-text-prose-h3-weight);
+}
+
+/*
+ * 바깥 줄은 감싼 칸의 테두리가 그리므로 가장자리 칸의 바깥쪽 테두리를 지워 두 줄이 겹치지 않게 한다. 머리(`thead`)와 몸(`tbody`)이
+ * 둘 다 있든, 몸만 있든(편집기 · 머리 없는 표), 머리 한 줄만 있든 표의 첫 줄 위와 끝 줄 아래만 지운다. `원문 삭제` 상자에 담긴 표는
+ * 감싼 칸이 오류 상자라 칸 테두리를 그대로 둔다.
+ */
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) .ma-table-wrap:not([data-orphan-block]) > table {
+	& tr > :is(th, td):first-child {
+		border-inline-start: 0;
+	}
+
+	& tr > :is(th, td):last-child {
+		border-inline-end: 0;
+	}
+
+	& :is(tbody, thead:not(:has(~ tbody))) > tr:last-child > :is(th, td) {
+		border-bottom: 0;
+	}
+
+	& :is(thead, tbody:not(thead ~ tbody)) > tr:first-child > :is(th, td) {
+		border-top: 0;
+	}
+}

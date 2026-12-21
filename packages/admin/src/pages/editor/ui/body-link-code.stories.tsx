@@ -19,7 +19,7 @@ import {
 // 서식 막대 · 링크 · 코드 블록 · 이어쓰기(docs/acceptance/admin/pages/editor/interaction.md).
 
 const meta: Meta<typeof EditorHarness> = {
-	title: "Pages/Editor/LinkCode",
+	title: "Tests/Editor/Link & Code",
 	component: EditorHarness,
 	parameters: { layout: "fullscreen" },
 };

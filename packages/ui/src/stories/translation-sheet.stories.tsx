@@ -13,11 +13,22 @@ const meta: Meta = {
 export default meta;
 
 /** 사이드바 차례(.storybook의 storySort)와 같다. */
-const ORDER = ["LocaleMenu", "SourceSplit", "SourceBlock", "TranslationSummary", "SourceDiff", "FieldSource"];
+const ORDER = [
+	"LocaleMenu",
+	"SourceSplit",
+	"SourceMargin",
+	"RemovedSourcePopover",
+	"TranslationSummary",
+	"SourceDiff",
+	"FieldSource",
+];
 
 function Sheet() {
 	return (
-		<SheetPage title="번역" note="Translation의 모든 스토리. 원문 칸 · 원문 블록 · 언어 메뉴 · 칸의 원문.">
+		<SheetPage
+			title="번역"
+			note="Translation의 모든 스토리. 원문 칸 · 원문 블록 · 삭제된 원문 · 언어 메뉴 · 칸의 원문."
+		>
 			<StorySheet modules={ALL_STORY_MODULES} modes={SHEET_MODES} prefix="Translation/" order={ORDER} />
 		</SheetPage>
 	);

@@ -173,11 +173,17 @@ it("TST-READ-2 확인한 필드는 원문이 그대로이면 확인 완료, 바�
 	expect(output.fields.summary).toEqual({ status: "seen", seen_value: "요약" });
 });
 
-it("TST-READ-3 본문에서는 글자나 내용이 직접 들어 있는 블록마다 상태를 갖고 컨테이너 블록은 상태를 갖지 않는다", async () => {
+it("TST-READ-3 본문에서는 글자나 내용이 직접 들어 있는 블록마다 상태를 갖고 컨테이너 블록과 구분선은 상태를 갖지 않는다", async () => {
 	const table: Block = { id: "s-table", type: "table" };
 	// `children`을 생략한 빈 인용도 컨테이너라 상태를 갖지 않는다.
 	const empty: Block = { id: "s-empty", type: "quote" };
-	const blocks = [paragraph("s1", "첫 문단"), quote("s-quote", [paragraph("s2", "인용 문단")]), empty, table];
+	const blocks = [
+		paragraph("s1", "첫 문단"),
+		{ id: "s-divider", type: "divider" },
+		quote("s-quote", [paragraph("s2", "인용 문단")]),
+		empty,
+		table,
+	];
 	const entry = await createEntry({ fields: FIELDS, blocks });
 	await addLocale(entry.id, "en");
 
@@ -231,7 +237,7 @@ it("TST-READ-5 번역 제외로 표시한 본문 블록은 원문이 그대로�
 	expect(output.blocks[1]).toEqual({ id: "s2", status: "seen", exclude: true, seen_value: second });
 });
 
-it("TST-READ-6 연결한 번역 블록이 번역 본문에서 지워지면 그 원문 블록은 원문 변경 상태가 된다", async () => {
+it("TST-READ-6 연결한 번역 블록이 번역 본문에서 지워지면 그 원문 블록은 미확인 상태로 돌아간다", async () => {
 	const entry = await createEntry({ fields: FIELDS, blocks: [paragraph("s1", "문단")] });
 	await addLocale(entry.id, "en", { blocks: [paragraph("e1", "Paragraph")] });
 	await montiOf().translationStatus.update({ id: entry.id, locale: "en", blocks: { s1: { link: "e1" } } });
@@ -240,7 +246,7 @@ it("TST-READ-6 연결한 번역 블록이 번역 본문에서 지워지면 그 �
 	const output = await montiOf().translationStatus.get({ id: entry.id, locale: "en" });
 
 	// TST-READ-6.1
-	expect(output.blocks.map((block) => block.status)).toEqual(["outdated"]);
+	expect(output.blocks).toEqual([{ id: "s1", status: "unseen" }]);
 });
 
 it("TST-READ-7 원문 언어의 번역 상태는 조회할 수 없다", async () => {
@@ -334,6 +340,28 @@ it("TST-READ-13 확인한 원문 필드가 가리키는 대상이 휴지통에 �
 
 	// TST-READ-13.1
 	expect(output.fields.cover).toEqual({ status: "seen", seen_value: media });
+});
+
+it("TST-READ-15 연결한 원문 블록이 원문 본문에서 지워져도 번역 블록이 남아 있으면 원문 변경 항목으로 돌려준다", async () => {
+	const removed = paragraph("s1", "지울 문단");
+	const remaining = paragraph("s3", "남는 문단");
+	const entry = await createEntry({ fields: FIELDS, blocks: [removed, paragraph("s2", "둘째 문단"), remaining] });
+	await addLocale(entry.id, "en", { blocks: [paragraph("e1", "First"), paragraph("e2", "Second")] });
+	await montiOf().translationStatus.update({
+		id: entry.id,
+		locale: "en",
+		blocks: { s1: { link: "e1" }, s2: { link: "e2" }, s3: { link: "e2" } },
+	});
+	// 둘째 원문 블록의 번역 블록은 남은 원문 블록도 연결하고 있다.
+	await changeData(entry.id, { fields: FIELDS, blocks: [remaining] });
+
+	const output = await montiOf().translationStatus.get({ id: entry.id, locale: "en" });
+	const [row] = await montiOf().translationStatus.list({ id: entry.id });
+
+	// TST-READ-15.1
+	expect(output.removed_blocks).toEqual([{ id: "s1", link: "e1", seen_value: removed }]);
+	// TST-READ-15.2
+	expect(row?.outdated_count).toBe(1);
 });
 
 it("TST-READ-14 스키마에 없는 컬렉션으로는 번역 상태 목록을 조회할 수 없다", async () => {
@@ -458,6 +486,42 @@ it("TST-UPD-7 블록의 기록을 지우면 그 블록만 미확인 상태로 �
 	expect(output.blocks[1]?.status).toBe("seen");
 });
 
+it("TST-UPD-17 원문에서 지워진 블록의 기록은 지우거나 남은 번역 블록을 다른 원문 블록과 연결해 정리할 수 있다", async () => {
+	const third = paragraph("s3", "셋째 문단");
+	const fifth = paragraph("s5", "다섯째 문단");
+	const blocks = [paragraph("s1", "첫 문단"), paragraph("s2", "둘째 문단"), third, paragraph("s4", "넷째 문단"), fifth];
+	const entry = await createEntry({ fields: FIELDS, blocks });
+	await addLocale(entry.id, "en", {
+		blocks: [paragraph("e1", "First"), paragraph("e2", "Second"), paragraph("e4", "Fourth")],
+	});
+	await montiOf().translationStatus.update({
+		id: entry.id,
+		locale: "en",
+		blocks: { s1: { link: "e1" }, s2: { link: "e2" }, s4: { link: "e4" } },
+	});
+	await changeData(entry.id, { fields: FIELDS, blocks: [third, fifth] });
+
+	// 다섯째 문단의 연결이 넷째 문단의 기록을 먼저 지운 뒤에 넷째 문단을 `null`로 지운다.
+	const output = await montiOf().translationStatus.update({
+		id: entry.id,
+		locale: "en",
+		blocks: { s1: null, s3: { link: "e2" }, s5: { link: "e4" }, s4: null },
+	});
+
+	// TST-UPD-17.1
+	expect(output.removed_blocks).toEqual([]);
+	// TST-UPD-17.2
+	expect(output.blocks).toEqual([
+		{ id: "s3", status: "seen", link: "e2", seen_value: third },
+		{ id: "s5", status: "seen", link: "e4", seen_value: fifth },
+	]);
+	// TST-UPD-17.3
+	expect((await draftRow(POSTS, entry.id, "en")).translation_seen).toEqual({
+		fields: {},
+		blocks: { s3: { link: "e2", seen_value: third }, s5: { link: "e4", seen_value: fifth } },
+	});
+});
+
 it("TST-UPD-8 원문에 없는 필드는 확인 완료로 표시할 수 없다", async () => {
 	const entry = await createEntry({ fields: { title: "제목" } }, PAGES);
 	await addLocale(entry.id, "en");
@@ -575,4 +639,24 @@ it("TST-UPD-16 원문 언어를 바꾸는 동안 번역 상태 확인이 겹쳐�
 	expect({ code: source.code, source_locale: stored?.source_locale }).toEqual({ code: null, source_locale: "en" });
 	// TST-UPD-16.2
 	expect(output.fields.title?.seen_value).toBe("English title");
+});
+
+it("TST-UPD-18 원문 구분선은 번역 블록과 연결할 수 없다", async () => {
+	const entry = await createEntry({ fields: FIELDS, blocks: [{ id: "s-divider", type: "divider" }] });
+	await addLocale(entry.id, "en", { blocks: [paragraph("e1", "Paragraph")] });
+
+	// TST-UPD-18.1
+	await expect(
+		montiOf().translationStatus.update({ id: entry.id, locale: "en", blocks: { "s-divider": { link: "e1" } } }),
+	).rejects.toMatchObject({ code: "BAD_REQUEST" });
+});
+
+it("TST-UPD-19 번역 본문의 구분선과는 연결할 수 없다", async () => {
+	const entry = await createEntry({ fields: FIELDS, blocks: [paragraph("s1", "문단")] });
+	await addLocale(entry.id, "en", { blocks: [{ id: "e-divider", type: "divider" }] });
+
+	// TST-UPD-19.1
+	await expect(
+		montiOf().translationStatus.update({ id: entry.id, locale: "en", blocks: { s1: { link: "e-divider" } } }),
+	).rejects.toMatchObject({ code: "BAD_REQUEST" });
 });

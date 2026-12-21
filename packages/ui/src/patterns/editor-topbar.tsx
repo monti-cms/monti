@@ -16,12 +16,13 @@ export interface EditorTopbarProps {
 
 /**
  * 편집 화면 맨 위 줄. 선 없이 본문 바탕 위에 서고, 왼쪽에 `< 글 목록` · 제목 · 판, 오른쪽 끝에 할 일 버튼들이 선다.
+ * 줄이 컨테이너(`@container`)라 안의 할 일 버튼이 줄 폭에 따라 줄어들 수 있고, 좁아져도 제목은 48px 아래로 줄지 않는다.
  */
 export function EditorTopbar({ onBack, backLabel = "글 목록", title, meta, actions }: EditorTopbarProps) {
 	return (
 		<header
 			data-slot="editor-topbar"
-			className="flex h-13 flex-none items-center gap-2.5 bg-block px-2.5 font-sans text-ink"
+			className="@container flex h-13 flex-none items-center gap-2.5 bg-block px-2.5 font-sans text-ink"
 		>
 			{onBack ? (
 				<Button variant="quiet" size="md" iconOnly aria-label={backLabel} onClick={onBack}>
@@ -29,7 +30,7 @@ export function EditorTopbar({ onBack, backLabel = "글 목록", title, meta, ac
 				</Button>
 			) : null}
 			{title === undefined ? null : (
-				<h1 data-slot="editor-topbar-title" className="m-0 min-w-0 truncate font-semibold text-type-body">
+				<h1 data-slot="editor-topbar-title" className="m-0 min-w-12 truncate font-semibold text-type-body">
 					{title}
 				</h1>
 			)}

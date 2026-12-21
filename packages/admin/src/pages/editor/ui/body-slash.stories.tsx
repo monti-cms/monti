@@ -16,7 +16,7 @@ import {
 // 슬래시 메뉴 · 마크다운 입력 · 글쇠(docs/acceptance/admin/pages/editor/interaction.md).
 
 const meta: Meta<typeof EditorHarness> = {
-	title: "Pages/Editor/Slash",
+	title: "Tests/Editor/Slash",
 	component: EditorHarness,
 	parameters: { layout: "fullscreen" },
 };

@@ -1,9 +1,10 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { MediaItem } from "../../../data/types.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient, useUploadTransport } from "../../../shared/api/provider.tsx";
 import type { UploadProgress } from "../../../shared/api/upload-transport.ts";
+import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { mediaQueries } from "../api/queries.ts";
 import { uploadMediaFile } from "../api/upload.ts";
 
@@ -114,4 +115,21 @@ export function useMediaRef(id: unknown): MediaRef {
 	if (!detail.error) return { status: "loading" };
 	const gone = detail.error instanceof AdminClientError && detail.error.code === "NOT_FOUND";
 	return { status: gone ? "missing" : "error" };
+}
+
+/** 미디어 파일의 이름, id로. 목록에 없으면 하나씩 확인하고, 확인하는 동안은 `불러오는 중`이다. 찾을 수 없는 id는 빠진다. */
+export function useMediaNames(ids: readonly string[]): ReadonlyMap<string, string> {
+	const client = useAdminClient();
+	const m = useMessages();
+	const { items, settled } = useMediaLibrary();
+	const unlisted = [...new Set(ids)].filter((id) => !items.has(id));
+	const details = useQueries({
+		queries: unlisted.map((id) => ({ ...mediaQueries.detail(client, id), enabled: settled, retry: false })),
+	});
+	const names = new Map([...items.values()].map((item) => [item.id, item.filename]));
+	unlisted.forEach((id, index) => {
+		const name = details[index]?.isPending ? m.list.loading : details[index]?.data?.filename;
+		if (name !== undefined) names.set(id, name);
+	});
+	return names;
 }

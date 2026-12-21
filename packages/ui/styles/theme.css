@@ -741,13 +741,6 @@
 	mask-image: linear-gradient(to left, var(--edge-fade-ramp));
 }
 
-/* ScrollArea의 아래 끝 32px. 남은 거리(Base UI가 Viewport에 주는 변수)가 줄면 흐림도 0으로 준다. */
-@utility scroll-fade-bottom {
-	--edge-fade: min(calc(8 * var(--spacing)), var(--scroll-area-overflow-y-end, 0px));
-	@apply edge-fade-ramp;
-	mask-image: linear-gradient(to top, var(--edge-fade-ramp));
-}
-
 @utility scroll-fade-end {
 	--edge-fade: var(--scroll-fade);
 	@apply edge-fade-ramp;

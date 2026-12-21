@@ -109,6 +109,17 @@ const COMPOSING_HOME = "packages/admin/src/shared/lib/keyboard.ts";
 
 // 음수 마진(`-ms-2`, `-mx-1.5`, `-mt-1` 등)은 `overflow-hidden` 경계에서 잘림을 일으키므로 차단한다.
 const NEGATIVE_MARGIN = /^-m[trblxyse]?-(?!0(?:\.0+)?$)/;
+const CSS_MARGIN_DECL =
+	/(?<![\w-])(margin(?:-(?:top|right|bottom|left|inline(?:-start|-end)?|block(?:-start|-end)?))?)\s*:\s*([^;}]+)/g;
+const CSS_NEGATIVE_LENGTH = /(?:^|[\s,(])-(?!0(?:\.0+)?(?![0-9.]))(?:\d|\.\d)|\b0(?:[a-z%]+)?\s+-\s+(?:\d|\.\d)/i;
+
+// 동적 `<style>` 생성 예외: 글꼴 blob 로더와 행 맞춤 높이 시트만 허용한다.
+const DYNAMIC_STYLE_TAG_EXEMPT = new Set([
+	"packages/admin/src/fonts.ts",
+	"packages/admin/src/pages/editor/ui/use-row-align.ts",
+]);
+// 화면 밖에서 바로 지우는 줄바꿈 측정용 복제 칸만 동적 속성 이름을 허용한다.
+const MIRROR_MEASURE_EXEMPT = new Set(["packages/admin/src/pages/editor/ui/title-caret.ts"]);
 
 const RAW_COLOR_VALUE =
 	/(?:^|[^a-zA-Z0-9_-])(?:#[0-9a-fA-F]{3,8}\b|(?:rgba?|hsla?|oklch|oklab|hwb|lab|lch|color-mix)\s*\()/i;
@@ -134,14 +145,22 @@ const BLOCKED_STYLE_PROPS = new Set([
 	"marginBottom",
 	"marginLeft",
 	"marginInline",
+	"marginInlineStart",
+	"marginInlineEnd",
 	"marginBlock",
+	"marginBlockStart",
+	"marginBlockEnd",
 	"padding",
 	"paddingTop",
 	"paddingRight",
 	"paddingBottom",
 	"paddingLeft",
 	"paddingInline",
+	"paddingInlineStart",
+	"paddingInlineEnd",
 	"paddingBlock",
+	"paddingBlockStart",
+	"paddingBlockEnd",
 	"gap",
 	"rowGap",
 	"columnGap",
@@ -276,42 +295,89 @@ function unwrapExpression(ts, expr) {
 	return cur;
 }
 
-function checkInlineStyleObject(ts, obj, sourceFile, relative, problems) {
-	for (const prop of obj.properties) {
-		if (!ts.isPropertyAssignment(prop)) continue;
-		const propName = ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name) ? prop.name.text : undefined;
-		if (!propName || propName.startsWith("--")) continue;
+function staticStringValue(ts, expr) {
+	if (!expr) return undefined;
+	const inner = unwrapExpression(ts, expr);
+	return ts.isStringLiteral(inner) || ts.isNoSubstitutionTemplateLiteral(inner) ? inner.text : undefined;
+}
 
-		const init = unwrapExpression(ts, prop.initializer);
-		const line = sourceFile.getLineAndCharacterOfPosition(prop.getStart(sourceFile)).line + 1;
+function kebabToCamel(name) {
+	return name.replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+}
 
-		if (ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init)) {
-			const val = init.text.trim();
-			if (ALLOWED_STYLE_KEYWORDS.has(val.toLowerCase()) || isMontiVar(val)) continue;
-			if (BLOCKED_STYLE_PROPS.has(propName)) {
-				problems.push(
-					`${relative}:${line}: 인라인 style \`${propName}: "${val}"\`을 금지합니다. Monti 토큰 클래스나 \`var(--monti-*)\`를 사용하세요.`,
-				);
-			} else if (RAW_COLOR_VALUE.test(val)) {
-				problems.push(
-					`${relative}:${line}: 인라인 style \`${propName}\`에 생 색상 \`"${val}"\`을 금지합니다. \`var(--monti-*)\`를 사용하세요.`,
-				);
-			}
-			continue;
-		}
+function isStyleObjectAccess(ts, expr) {
+	const inner = unwrapExpression(ts, expr);
+	return ts.isPropertyAccessExpression(inner) && inner.name.text === "style";
+}
 
-		const isNum =
-			ts.isNumericLiteral(init) ||
-			(ts.isPrefixUnaryExpression(init) &&
-				(init.operator === ts.SyntaxKind.MinusToken || init.operator === ts.SyntaxKind.PlusToken) &&
-				ts.isNumericLiteral(init.operand));
-		if (isNum && BLOCKED_STYLE_PROPS.has(propName)) {
-			const rawNum = init.getText(sourceFile);
-			if (Number(rawNum) === 0) continue;
+function checkStyleValueExpr(ts, propName, valueExpr, sourceFile, relative, line, problems) {
+	const init = unwrapExpression(ts, valueExpr);
+	if (propName === "cssText") {
+		problems.push(
+			`${relative}:${line}: 인라인 style \`cssText\` 대입을 금지합니다. Monti 토큰 클래스나 \`var(--monti-*)\`를 사용하세요.`,
+		);
+		return;
+	}
+	if (propName.startsWith("--")) {
+		const raw = staticStringValue(ts, init);
+		if (raw !== undefined && RAW_COLOR_VALUE.test(raw)) {
 			problems.push(
-				`${relative}:${line}: 인라인 style \`${propName}: ${rawNum}\`을 금지합니다. Monti 토큰 클래스나 \`var(--monti-*)\`를 사용하세요.`,
+				`${relative}:${line}: 인라인 style \`${propName}\`에 생 색상 \`"${raw.trim()}"\`을 금지합니다. \`var(--monti-*)\`를 사용하세요.`,
 			);
 		}
+		return;
+	}
+
+	if (ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init)) {
+		const val = init.text.trim();
+		if (ALLOWED_STYLE_KEYWORDS.has(val.toLowerCase()) || isMontiVar(val)) return;
+		if (BLOCKED_STYLE_PROPS.has(propName)) {
+			problems.push(
+				`${relative}:${line}: 인라인 style \`${propName}: "${val}"\`을 금지합니다. Monti 토큰 클래스나 \`var(--monti-*)\`를 사용하세요.`,
+			);
+		} else if (RAW_COLOR_VALUE.test(val)) {
+			problems.push(
+				`${relative}:${line}: 인라인 style \`${propName}\`에 생 색상 \`"${val}"\`을 금지합니다. \`var(--monti-*)\`를 사용하세요.`,
+			);
+		}
+		return;
+	}
+
+	const isNum =
+		ts.isNumericLiteral(init) ||
+		(ts.isPrefixUnaryExpression(init) &&
+			(init.operator === ts.SyntaxKind.MinusToken || init.operator === ts.SyntaxKind.PlusToken) &&
+			ts.isNumericLiteral(init.operand));
+	if (isNum) {
+		if (!BLOCKED_STYLE_PROPS.has(propName)) return;
+		const rawNum = init.getText(sourceFile);
+		if (Number(rawNum) === 0) return;
+		problems.push(
+			`${relative}:${line}: 인라인 style \`${propName}: ${rawNum}\`을 금지합니다. Monti 토큰 클래스나 \`var(--monti-*)\`를 사용하세요.`,
+		);
+		return;
+	}
+
+	if (BLOCKED_STYLE_PROPS.has(propName)) {
+		problems.push(
+			`${relative}:${line}: 인라인 style \`${propName}\`에 동적 값을 금지합니다. Monti 토큰 클래스나 \`--*\` CSS 변수를 사용하세요.`,
+		);
+	}
+}
+
+function checkInlineStyleObject(ts, obj, sourceFile, relative, problems) {
+	for (const prop of obj.properties) {
+		const line = sourceFile.getLineAndCharacterOfPosition(prop.getStart(sourceFile)).line + 1;
+		if (!ts.isPropertyAssignment(prop)) {
+			problems.push(`${relative}:${line}: 인라인 style에 전개(\`...\`)나 축약 속성을 금지합니다.`);
+			continue;
+		}
+		const propName = ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name) ? prop.name.text : undefined;
+		if (!propName) {
+			problems.push(`${relative}:${line}: 인라인 style에 계산된 속성 이름을 금지합니다.`);
+			continue;
+		}
+		checkStyleValueExpr(ts, propName, prop.initializer, sourceFile, relative, line, problems);
 	}
 }
 
@@ -366,22 +432,106 @@ function checkTsFile(ts, file, root, problems) {
 			}
 		}
 
-		if (
-			ts.isJsxAttribute(node) &&
-			ts.isIdentifier(node.name) &&
-			node.name.text === "style" &&
-			node.initializer &&
-			ts.isJsxExpression(node.initializer) &&
-			node.initializer.expression
-		) {
-			const expr = unwrapExpression(ts, node.initializer.expression);
-			if (ts.isObjectLiteralExpression(expr)) {
-				checkInlineStyleObject(ts, expr, sourceFile, relative, problems);
+		if (ts.isJsxAttribute(node) && ts.isIdentifier(node.name) && node.name.text === "style" && node.initializer) {
+			const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
+			if (ts.isStringLiteral(node.initializer)) {
+				problems.push(
+					`${relative}:${line}: 문자열 \`style\` 속성을 금지합니다. 정적 CSS 클래스나 \`var(--monti-*)\`를 사용하세요.`,
+				);
+			} else if (ts.isJsxExpression(node.initializer) && node.initializer.expression) {
+				const expr = unwrapExpression(ts, node.initializer.expression);
+				if (ts.isObjectLiteralExpression(expr)) {
+					checkInlineStyleObject(ts, expr, sourceFile, relative, problems);
+				} else if (!(ts.isIdentifier(expr) && expr.text === "undefined")) {
+					problems.push(
+						`${relative}:${line}: JSX \`style\`에는 정적 객체 리터럴(\`style={{ ... }}\`)만 허용합니다. 변수·함수로 우회하지 마세요.`,
+					);
+				}
+			}
+		}
+
+		if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+			const left = unwrapExpression(ts, node.left);
+			const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
+			if (ts.isPropertyAccessExpression(left) && isStyleObjectAccess(ts, left.expression)) {
+				checkStyleValueExpr(ts, left.name.text, node.right, sourceFile, relative, line, problems);
+			} else if (ts.isElementAccessExpression(left) && isStyleObjectAccess(ts, left.expression)) {
+				const rawName = staticStringValue(ts, left.argumentExpression);
+				if (rawName !== undefined) {
+					const propName = rawName.startsWith("--") ? rawName : kebabToCamel(rawName);
+					checkStyleValueExpr(ts, propName, node.right, sourceFile, relative, line, problems);
+				} else if (!MIRROR_MEASURE_EXEMPT.has(relative)) {
+					problems.push(
+						`${relative}:${line}: \`style[동적 키]\` 대입을 금지합니다. 정적 CSS 클래스나 \`data-*\` 속성을 사용하세요.`,
+					);
+				}
+			}
+		}
+
+		if (ts.isCallExpression(node)) {
+			const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
+			const callee = unwrapExpression(ts, node.expression);
+			const calleeName = ts.isIdentifier(callee)
+				? callee.text
+				: ts.isPropertyAccessExpression(callee)
+					? callee.name.text
+					: "";
+			if (calleeName === "createElement" || calleeName === "createElementNS") {
+				const tagArg = staticStringValue(ts, calleeName === "createElementNS" ? node.arguments[1] : node.arguments[0]);
+				if (tagArg?.toLowerCase() === "style" && !DYNAMIC_STYLE_TAG_EXEMPT.has(relative)) {
+					problems.push(
+						`${relative}:${line}: 동적 \`createElement("style")\` 주입을 금지합니다. 정적 CSS 파일과 \`data-*\` 속성을 사용하세요.`,
+					);
+				}
+			}
+			if (
+				ts.isPropertyAccessExpression(callee) &&
+				callee.name.text === "setProperty" &&
+				isStyleObjectAccess(ts, callee.expression)
+			) {
+				const rawName = staticStringValue(ts, node.arguments[0]);
+				if (rawName !== undefined) {
+					const propName = rawName.startsWith("--") ? rawName : kebabToCamel(rawName);
+					if (node.arguments[1]) {
+						checkStyleValueExpr(ts, propName, node.arguments[1], sourceFile, relative, line, problems);
+					}
+				} else if (!MIRROR_MEASURE_EXEMPT.has(relative)) {
+					problems.push(
+						`${relative}:${line}: \`style.setProperty(동적 키, ...)\` 호출을 금지합니다. 정적 CSS 클래스나 \`data-*\` 속성을 사용하세요.`,
+					);
+				}
+			}
+			if (ts.isPropertyAccessExpression(callee) && callee.name.text === "setAttribute") {
+				const attrName = staticStringValue(ts, node.arguments[0]);
+				if (attrName?.toLowerCase() === "style") {
+					problems.push(
+						`${relative}:${line}: \`setAttribute("style", ...)\`을 금지합니다. 정적 CSS 클래스나 \`data-*\` 속성을 사용하세요.`,
+					);
+				}
+			}
+		}
+
+		if (ts.isNewExpression(node)) {
+			const callee = unwrapExpression(ts, node.expression);
+			const name = ts.isIdentifier(callee)
+				? callee.text
+				: ts.isPropertyAccessExpression(callee)
+					? callee.name.text
+					: "";
+			if (name === "CSSStyleSheet" && !DYNAMIC_STYLE_TAG_EXEMPT.has(relative)) {
+				const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
+				problems.push(`${relative}:${line}: 동적 \`CSSStyleSheet\` 생성을 금지합니다. 정적 CSS 파일을 사용하세요.`);
 			}
 		}
 
 		if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
 			const tag = ts.isIdentifier(node.tagName) ? node.tagName.text : "";
+			if (tag.toLowerCase() === "style") {
+				const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
+				problems.push(
+					`${relative}:${line}: 인라인 \`<style>\` 태그를 금지합니다. 정적 CSS 파일과 \`var(--monti-*)\` 토큰을 사용하세요.`,
+				);
+			}
 			const replacement = RAW_HTML_CONTROLS.get(tag);
 			if (replacement && !(tag === "input" && hasFileInputType(ts, node.attributes))) {
 				const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
@@ -404,6 +554,14 @@ function checkCssFile(file, root, problems) {
 		const line = lines[i];
 		if (!RAW_COLOR_VALUE.test(line)) continue;
 		problems.push(`${relative}:${i + 1}: CSS에 생 색상을 직접 쓰지 마세요. \`var(--monti-*)\` 토큰을 사용하세요.`);
+	}
+	for (const match of stripped.matchAll(CSS_MARGIN_DECL)) {
+		const [, prop, value] = match;
+		if (!CSS_NEGATIVE_LENGTH.test(value)) continue;
+		const line = stripped.slice(0, match.index).split("\n").length;
+		problems.push(
+			`${relative}:${line}: CSS 음수 마진 \`${prop}: ${value.trim()}\`을 금지합니다. 부모 패딩·갭으로 정렬하세요.`,
+		);
 	}
 }
 

@@ -77,6 +77,7 @@ export function FootnoteView({ editor, node }: ReactNodeViewProps) {
 		<NodeViewWrapper>
 			<FootnoteItem
 				number={number}
+				blockId={id || undefined}
 				readOnly={readOnly}
 				numberLabel={number === undefined ? undefined : m.editor.footnote.toBody(number)}
 				onNumberClick={() => goToReference(editor, id)}

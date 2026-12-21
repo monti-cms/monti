@@ -57,8 +57,28 @@ export const Sizes: Story = {
 			<Button {...args} variant="primary" size="xs">
 				추가
 			</Button>
+			<Button {...args} variant="quiet" size="2xs">
+				더하기
+			</Button>
+			<Button {...args} variant="quiet" size="2xs" iconOnly aria-label="더 보기">
+				<Icon icon={Ellipsis} />
+			</Button>
 		</div>
 	),
+	play: async ({ canvas }) => {
+		// 높이는 넷: md 32 · sm 28 · xs 24 · 2xs 20.
+		const heights = ["발행하기", "수락", "추가", "더하기"].map(
+			(name) => canvas.getByRole("button", { name }).getBoundingClientRect().height,
+		);
+		await expect(heights).toEqual([32, 28, 24, 20]);
+		// 2xs는 20px로 보이지만 누르는 곳(`::after`)은 24px까지 닿는다. 아이콘만 있으면 사방으로 닿는다.
+		const text = canvas.getByRole("button", { name: "더하기" });
+		await expect(Number.parseFloat(getComputedStyle(text, "::after").height)).toBeGreaterThanOrEqual(24);
+		const icon = canvas.getByRole("button", { name: "더 보기" });
+		await expect(icon.getBoundingClientRect().width).toBe(20);
+		await expect(Number.parseFloat(getComputedStyle(icon, "::after").width)).toBeGreaterThanOrEqual(24);
+		await expect(Number.parseFloat(getComputedStyle(icon, "::after").height)).toBeGreaterThanOrEqual(24);
+	},
 };
 
 export const States: Story = {

@@ -12,8 +12,26 @@ interface GripProps {
 
 export function ColumnGrip({ element, column, only, onEdit }: GripProps & { column: number }) {
 	const m = useMessages().editor.table;
+	const cell = element.rows[0]?.cells[column] ?? null;
+	const wrapRect = (element.closest(".ma-table-wrap") ?? element).getBoundingClientRect();
+	const cellRect = cell?.getBoundingClientRect();
+	if (cellRect) {
+		const mid = cellRect.left + cellRect.width / 2;
+		if (mid < wrapRect.left || mid > wrapRect.right) return null;
+	}
+	// 손잡이는 감싼 칸의 바깥 테두리 위에 선다. 바깥 줄은 첫 줄 칸이 아니라 감싼 칸이 그린다.
+	const anchor = cell
+		? {
+				context: element,
+				spot: () => {
+					const visible = (element.closest(".ma-table-wrap") ?? element).getBoundingClientRect();
+					const { left, width } = cell.getBoundingClientRect();
+					return { left, top: visible.top, width, height: visible.height };
+				},
+			}
+		: null;
 	return (
-		<Anchored anchor={element.rows[0]?.cells[column] ?? null} place="table-above">
+		<Anchored anchor={anchor} place="table-above">
 			<TableGrip
 				along="column"
 				label={m.columnMenu(column + 1)}
@@ -45,8 +63,19 @@ export function ColumnGrip({ element, column, only, onEdit }: GripProps & { colu
 
 export function RowGrip({ element, row, only, onEdit }: GripProps & { row: number }) {
 	const m = useMessages().editor.table;
+	const cell = element.rows[row]?.cells[0] ?? null;
+	const anchor = cell
+		? {
+				context: element,
+				spot: () => {
+					const visible = (element.closest(".ma-table-wrap") ?? element).getBoundingClientRect();
+					const { top, height } = cell.getBoundingClientRect();
+					return { left: visible.left, top, width: visible.width, height };
+				},
+			}
+		: null;
 	return (
-		<Anchored anchor={element.rows[row]?.cells[0] ?? null} place="table-left">
+		<Anchored anchor={anchor} place="table-left">
 			<TableGrip
 				along="row"
 				label={m.rowMenu(row + 1)}

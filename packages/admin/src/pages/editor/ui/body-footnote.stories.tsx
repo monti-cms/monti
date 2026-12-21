@@ -17,7 +17,7 @@ import {
 // 위첨자 · 아래첨자 · 각주(docs/acceptance/admin/pages/editor/blocks.md).
 
 const meta: Meta<typeof EditorHarness> = {
-	title: "Pages/Editor/Footnote",
+	title: "Tests/Editor/Footnote",
 	component: EditorHarness,
 	parameters: { layout: "fullscreen" },
 };

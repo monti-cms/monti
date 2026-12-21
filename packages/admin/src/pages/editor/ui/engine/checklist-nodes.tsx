@@ -32,7 +32,7 @@ function TaskItemView({ editor, node, getPos }: ReactNodeViewProps) {
 	const m = useMessages();
 	const { readOnly } = useBodyHost();
 	return (
-		<NodeViewWrapper className="flex items-start gap-1">
+		<NodeViewWrapper className="flex items-start gap-1" data-block-id={node.attrs.blockId ?? undefined}>
 			<div contentEditable={false} className="flex h-7 w-6 flex-none select-none items-center justify-center">
 				<Checkbox
 					aria-label={m.editor.checkItem(node.firstChild?.textContent ?? "")}

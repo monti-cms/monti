@@ -101,3 +101,20 @@ export const DraftUndoRedo: Story = {
 		await expect(redo).toBeEnabled();
 	},
 };
+
+/** 좁은 줄: 할 일 버튼이 자리를 다 가져가도 제목은 48px 아래로 줄지 않는다. */
+export const Narrow: Story = {
+	name: "좁은 줄 · 제목 지킴",
+	args: { title: "API 키를 만들고 서버의 환경 변수에 넣는 방법" },
+	decorators: [
+		(Story) => (
+			<div className="w-80">
+				<Story />
+			</div>
+		),
+	],
+	play: async ({ canvas }) => {
+		const title = canvas.getByRole("heading", { name: "API 키를 만들고 서버의 환경 변수에 넣는 방법" });
+		await expect(title.getBoundingClientRect().width).toBeGreaterThanOrEqual(48);
+	},
+};

@@ -72,6 +72,8 @@ export const Quiet: Story = {
 	name: "원문 칸 머리 · quiet",
 	render: () => <Demo locales={TWO} initial="en" />,
 	play: async ({ canvas, userEvent }) => {
+		// quiet 단추는 언어 이름만 서고 `∨`가 없다.
+		await expect(canvas.getByRole("button", { name: "언어: English" }).querySelector("svg")).toBeNull();
 		await userEvent.click(canvas.getByRole("button", { name: "언어: English" }));
 		const english = await screen.findByRole("menuitemradio", { name: /English/ });
 		await expect(english).toHaveAttribute("aria-checked", "true");
@@ -85,6 +87,10 @@ export const Quiet: Story = {
 export const Secondary: Story = {
 	name: "목록 머리 · secondary",
 	render: () => <Demo locales={TWO} initial="ko" variant="secondary" />,
+	play: async ({ canvas }) => {
+		// secondary 단추는 이름 뒤에 흐린 `∨`가 선다.
+		await expect(canvas.getByRole("button", { name: "언어: 한국어" }).querySelector("svg")).not.toBeNull();
+	},
 };
 
 export const ManyLocales: Story = {

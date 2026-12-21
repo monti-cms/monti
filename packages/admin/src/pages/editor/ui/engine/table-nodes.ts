@@ -21,20 +21,28 @@ export function paintShares(table: HTMLTableElement, shares: readonly number[] |
 
 /** 편집 화면의 표. 속성이 바뀌어도 요소를 새로 만들지 않아, 표를 가리키는 손잡이들이 그대로 붙어 있다. */
 class TableView implements NodeView {
-	dom: HTMLTableElement;
+	dom: HTMLDivElement;
+	table: HTMLTableElement;
 	contentDOM: HTMLElement;
 
 	constructor(private node: ProseMirrorNode) {
-		this.dom = document.createElement("table");
+		this.dom = document.createElement("div");
+		this.dom.className = "ma-table-wrap";
+		this.table = document.createElement("table");
 		this.contentDOM = document.createElement("tbody");
-		this.dom.append(document.createElement("colgroup"), this.contentDOM);
+		this.table.append(document.createElement("colgroup"), this.contentDOM);
+		this.dom.append(this.table);
 		this.paint();
 	}
 
 	private paint() {
-		const { header, colWidths } = this.node.attrs;
-		this.dom.toggleAttribute("data-header", header === true);
-		paintShares(this.dom, savedShares(colWidths, columnCount(this.node)));
+		const { header, colWidths, blockId } = this.node.attrs;
+		const cols = columnCount(this.node);
+		if (blockId) this.dom.setAttribute("data-block-id", String(blockId));
+		else this.dom.removeAttribute("data-block-id");
+		this.table.toggleAttribute("data-header", header === true);
+		this.table.style.setProperty("--ma-table-cols", String(cols));
+		paintShares(this.table, savedShares(colWidths, cols));
 	}
 
 	update(node: ProseMirrorNode) {

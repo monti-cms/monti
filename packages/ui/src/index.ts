@@ -67,6 +67,7 @@ export {
 	type ToggleButtonProps,
 } from "./patterns/controls.tsx";
 export { ConfirmDialog, type ConfirmDialogProps, Dialog, type DialogProps } from "./patterns/dialog.tsx";
+export { DocumentCanvas, type DocumentCanvasProps } from "./patterns/document-canvas.tsx";
 export {
 	FileBlockCard,
 	type FileBlockCardProps,
@@ -96,6 +97,7 @@ export {
 	type LocaleMenuLabels,
 	type LocaleMenuProps,
 } from "./patterns/locale-menu.tsx";
+export { ModeBar, type ModeBarProps } from "./patterns/mode-bar.tsx";
 export {
 	ModelMenu,
 	type ModelMenuModel,
@@ -123,6 +125,11 @@ export {
 	type ProposalCardProps,
 	type ProposalItem,
 } from "./patterns/proposal-card.tsx";
+export {
+	RemovedSourcePopover,
+	type RemovedSourcePopoverLabels,
+	type RemovedSourcePopoverProps,
+} from "./patterns/removed-source-popover.tsx";
 export { SearchInput, type SearchInputProps } from "./patterns/search-input.tsx";
 export {
 	Sidebar,
@@ -133,11 +140,12 @@ export {
 	type SidebarProps,
 } from "./patterns/sidebar.tsx";
 export {
-	SourceBlock,
-	type SourceBlockLabels,
-	type SourceBlockProps,
+	SourceMargin,
+	type SourceMarginLabels,
+	type SourceMarginProps,
+	sourceStateLabel,
 	type TranslationState,
-} from "./patterns/source-block.tsx";
+} from "./patterns/source-margin.tsx";
 export { SourceSplit, type SourceSplitLabels, type SourceSplitProps } from "./patterns/source-split.tsx";
 export { Pager, type PagerProps, StatusBar, type StatusBarProps } from "./patterns/status-bar.tsx";
 export {

@@ -11,7 +11,7 @@ export const listInput = z.object({
 	locale: z.string().optional(),
 });
 
-/** 활성 글의 번역 언어 하나와, 그 필드·본문 블록 가운데 원문 변경·미확인 상태의 개수. */
+/** 활성 글의 번역 언어 하나와, 그 필드·본문 블록 가운데 원문 변경·미확인 상태의 개수. 원문에서 지워진 블록은 원문 변경으로 센다. */
 interface StatusCount {
 	id: string;
 	collection: string;
@@ -33,8 +33,9 @@ export async function listStatus(input: z.infer<typeof listInput>, ctx: ReadCont
 }
 
 function countOf(status: TranslationStatus): StatusCount {
-	const { id, collection, locale, source_locale, fields, blocks } = status;
+	const { id, collection, locale, source_locale, fields, blocks, removed_blocks } = status;
 	const statuses = [...Object.values(fields), ...blocks].map((unit) => unit.status);
 	const count = (wanted: Status) => statuses.filter((found) => found === wanted).length;
-	return { id, collection, locale, source_locale, outdated_count: count("outdated"), unseen_count: count("unseen") };
+	const outdated_count = count("outdated") + removed_blocks.length;
+	return { id, collection, locale, source_locale, outdated_count, unseen_count: count("unseen") };
 }

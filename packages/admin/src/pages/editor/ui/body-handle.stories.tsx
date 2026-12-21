@@ -22,7 +22,7 @@ import {
 // 블록 손잡이 · 전환 · 이동 · 되돌리기(docs/acceptance/admin/pages/editor/interaction.md).
 
 const meta: Meta<typeof EditorHarness> = {
-	title: "Pages/Editor/Handle",
+	title: "Tests/Editor/Handle",
 	component: EditorHarness,
 	parameters: { layout: "fullscreen" },
 };
@@ -376,8 +376,12 @@ export const HandleLinePerBlock: Story = {
 				blocks.getByAltText("강가").closest("[data-node-view-wrapper]") as Element,
 			],
 			["구분선", body.querySelector("hr") as HTMLElement, body.querySelector("hr") as Element],
-			["표", blocks.getByText("한 줄 칸"), tables[0] as Element],
-			["첫 행이 두 줄인 표", tables[1]?.querySelector("td, th") as HTMLElement, tables[1] as Element],
+			["표", blocks.getByText("한 줄 칸"), tables[0]?.closest(".ma-table-wrap") ?? (tables[0] as Element)],
+			[
+				"첫 행이 두 줄인 표",
+				tables[1]?.querySelector("td, th") as HTMLElement,
+				tables[1]?.closest(".ma-table-wrap") ?? (tables[1] as Element),
+			],
 		];
 		// 여러 줄 문단과 둘째 표의 첫 행은 정말 두 줄을 넘는다.
 		const lineOf = (element: Element) => Number.parseFloat(getComputedStyle(element).lineHeight);

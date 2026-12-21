@@ -1,5 +1,5 @@
 import { Button, Field, FileRow, FileSlot } from "@monti-cms/ui";
-import { useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { type MediaRef, useMediaRef } from "../../../entities/media/ui/media-library.tsx";
 import { usePickMedia } from "../../../entities/media/ui/media-workspace.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -48,6 +48,8 @@ export interface MediaFieldProps {
 	value: unknown;
 	many?: boolean;
 	disabled?: boolean;
+	/** 칸 이름 옆의 원문 상태 단추. */
+	source?: ReactNode;
 	onChange: (next: unknown) => void;
 }
 
@@ -55,7 +57,7 @@ export interface MediaFieldProps {
  * 스키마 `media` 필드. 비었으면 파일 줄과 같은 크기의 `미디어 선택` 칸이 있다. 고른 뒤에는 단건이면 파일 줄 안에 `바꾸기`가, 다건이면
  * 라벨 줄 끝에 `추가`가 있다. 읽기 전용이면 버튼을 두지 않는다.
  */
-export function MediaField({ label, error, value, many = false, disabled = false, onChange }: MediaFieldProps) {
+export function MediaField({ label, error, value, many = false, disabled = false, source, onChange }: MediaFieldProps) {
 	const m = useMessages();
 	const pickMedia = usePickMedia();
 	const ids = mediaIdsOf(value, many);
@@ -88,12 +90,12 @@ export function MediaField({ label, error, value, many = false, disabled = false
 
 	const add =
 		many && !disabled && !isEmpty ? (
-			<Button ref={addButton} variant="quiet" size="xs" onClick={openPicker}>
+			<Button ref={addButton} variant="quiet" size="2xs" onClick={openPicker}>
 				{m.editor.panel.addTag}
 			</Button>
 		) : undefined;
 	return (
-		<Field label={label} error={error} trail={add}>
+		<Field label={label} error={error} trail={add} source={source}>
 			{isEmpty ? (
 				<FileSlot
 					label={disabled ? m.editor.panel.noMedia : m.editor.panel.pickMedia}

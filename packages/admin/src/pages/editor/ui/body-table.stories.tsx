@@ -17,7 +17,7 @@ import {
 // 본문 표(docs/acceptance/admin/pages/editor/blocks.md).
 
 const meta: Meta<typeof EditorHarness> = {
-	title: "Pages/Editor/Table",
+	title: "Tests/Editor/Table",
 	component: EditorHarness,
 	parameters: { layout: "fullscreen" },
 };
