@@ -65,7 +65,8 @@ export function handleSpot(view: EditorView, pos: number): Spot {
 				? element.querySelector("table")
 				: null;
 	if (table) {
-		const row = table.rows[0]?.getBoundingClientRect().height ?? box.height;
+		const firstRow = table.rows[0];
+		const row = !firstRow || table.rows.length <= 1 ? box.height : firstRow.getBoundingClientRect().bottom - box.top;
 		return toFirstLine({ ...box, left: box.left - TABLE_LANE, height: row });
 	}
 	if (element instanceof HTMLElement && view.state.doc.nodeAt(pos)?.type.name === "heading") {
