@@ -11,7 +11,7 @@ import type { SourceMark } from "./engine/source-decorations.ts";
 import { PlainSource, SourceChange, SourceLoadError } from "./source-content.tsx";
 import type { EditorTranslation } from "./use-editor-translation.ts";
 import { useSourceHover } from "./use-source-hover.ts";
-import { type FaceShape, type UnitBox, type UnitFace, useUnitBoxes } from "./use-unit-boxes.ts";
+import { type UnitBox, type UnitFace, useUnitBoxes } from "./use-unit-boxes.ts";
 
 // 원문 칸: 번역 편집기와 같은 도화지(`DocumentCanvas`)와 본문 렌더러(`BodyEditor readOnly`)로 원문 전체를 그리고, 서버가 준
 // 원문 블록마다 왼쪽 여백에 상태 · 단추(`SourceMargin`)를 블록 첫 줄에 맞춰 세운다. 블록의 흐림 · 강조 면은 본문 렌더러가 그린다.
@@ -50,11 +50,10 @@ function unitMark(unit: SourceUnit, t: EditorTranslation): SourceMark {
 	};
 }
 
-const FACE_CORNER: Record<FaceShape, string> = { text: "rounded-control", card: "rounded-around-2/block" };
-
 /**
- * 블록 뒤에 까는 강조 면: 커서가 있는 번역 블록과 이어진 원문은 옅은 면, 잇는 중은 고른 면과 1px `primary` 테두리.
- * 본문 렌더러 밖의 따로 선 면이라 블록 자리 · 크기와 칸의 스크롤 폭이 바뀌지 않는다.
+ * 글 블록 뒤에 까는 강조 면: 커서가 있는 번역 블록과 이어진 원문은 옅은 면, 잇는 중은 고른 면과 1px `primary` 테두리.
+ * 본문 렌더러 밖의 따로 선 면이라 블록 자리 · 크기와 칸의 스크롤 폭이 바뀌지 않는다. 제 상자가 있는 블록(코드 · 파일 · 그림 · 표 ·
+ * 원문 그대로 블록)은 면 없이 제 상자가 바뀐다(`editor.css`).
  */
 function SourceFace({ face, linking }: { face: UnitFace; linking: boolean }) {
 	const look = linking ? "border border-primary bg-selected" : "bg-fill";
@@ -69,7 +68,7 @@ function SourceFace({ face, linking }: { face: UnitFace; linking: boolean }) {
 					"--face-h": `${face.height}px`,
 				} as CSSProperties
 			}
-			className={`pointer-events-none absolute start-(--face-x) top-(--face-y) -z-1 h-(--face-h) w-(--face-w) ${FACE_CORNER[face.shape]} ${look}`}
+			className={`pointer-events-none absolute start-(--face-x) top-(--face-y) -z-1 h-(--face-h) w-(--face-w) rounded-control ${look}`}
 		/>
 	);
 }
@@ -86,7 +85,7 @@ interface SourceGutterRailProps {
 
 /**
  * 본문 왼쪽 여백의 상태 · 단추 줄. 자리를 잰 블록마다 그 첫 줄 높이에 선다(86px 칸, 글과 사이 10px까지 가리킬 수 있다).
- * 강조할 블록에는 뒤에 강조 면을 깐다.
+ * 강조할 글 블록에는 뒤에 강조 면을 깐다.
  */
 function SourceGutterRail({ units, marks, boxes, hoveredId, t, after }: SourceGutterRailProps) {
 	const labels = useMessages().editor.translation.block;

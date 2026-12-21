@@ -2,6 +2,7 @@ import { Anchored, Icon, type Spot } from "@monti-cms/ui";
 import type { Editor } from "@tiptap/react";
 import { Link2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { firstLineHeight } from "./use-unit-boxes.ts";
 
 // 클릭 연결 모드에서 누를 블록: 클릭한 자리의 가장 안쪽 말단 블록. 마우스를 올린 블록도 같은 규칙으로 찾아 왼쪽 여백에 연결 표시를 세운다.
 
@@ -56,23 +57,33 @@ export function useLinkTarget(
 /** 마우스를 올린 블록 뒤 채운 면이 본문 왼쪽 끝 밖으로 내민 폭(px). editor.css의 연결 모드 `::before`와 같다. */
 const FILL_BLEED = 10;
 
-/** 표시가 설 자리: 채운 면(또는 더 왼쪽으로 내민 블록 상자)의 왼쪽 끝, 블록 첫 줄의 높이. */
+/**
+ * 제 상자의 머리 줄(코드 머리 · 파일 줄 · 그림 위 · 표 첫 줄)에 표시를 맞추는 블록. 원문 그대로 블록과 원문 삭제 블록(오류 상자)은
+ * 안 여백이 첫 줄을 정한다.
+ */
+const HEADED = "[data-monti-code], [data-monti-file], [data-monti-image], .ma-table-wrap";
+const ORPHAN = "[data-orphan-block], [data-orphan-block] *";
+
+/**
+ * 표시가 설 자리: 채운 면(또는 더 왼쪽으로 내민 블록 상자)의 왼쪽 끝, 블록 첫 줄의 높이. 제 상자가 있는 블록은 원문 칸 여백과 같은
+ * 규칙(`firstLineHeight`)으로 상자 머리 줄의 가운데에 선다.
+ */
 function markSpot(root: HTMLElement, element: HTMLElement): Spot {
 	const box = element.getBoundingClientRect();
+	const left = Math.min(root.getBoundingClientRect().left - FILL_BLEED, box.left);
+	if (element.matches(HEADED) && !element.matches(ORPHAN)) {
+		return { left, top: box.top, width: 0, height: firstLineHeight(element, box.height) };
+	}
 	const style = getComputedStyle(element);
 	const inset = (Number.parseFloat(style.paddingTop) || 0) + (Number.parseFloat(style.borderTopWidth) || 0);
 	const line = Number.parseFloat(style.lineHeight) || box.height - inset;
-	return {
-		left: Math.min(root.getBoundingClientRect().left - FILL_BLEED, box.left),
-		top: box.top + inset,
-		width: 0,
-		height: Math.min(line, box.height - inset),
-	};
+	return { left, top: box.top + inset, width: 0, height: Math.min(line, box.height - inset) };
 }
 
 /**
- * 연결 모드에서 마우스를 올린 블록의 왼쪽 여백에 서는 연결 표시. 늘 같은 세로줄에 서서, 맨 바깥 블록의 채운 면(원문 삭제 블록은 오류 상자)과는
- * 8px 떨어진다. 인용 · 목록 · 표처럼 안쪽에서 시작하는 블록과는 그만큼 더 떨어진다. 누름을 가로채지 않는다.
+ * 연결 모드에서 마우스를 올린 블록의 왼쪽 여백에 서는 연결 표시. 늘 같은 세로줄에 서서, 맨 바깥 글 블록의 채운 면(원문 삭제 블록은
+ * 오류 상자)과는 12px(자리 사이 4px + 표시 끝 여백 8px), 제 상자가 있는 블록의 상자와는 22px 떨어진다. 인용 · 목록처럼 안쪽에서 시작하는 블록과는 그만큼 더
+ * 떨어진다. 누름을 가로채지 않는다.
  */
 export function LinkTargetMark({ editor, target }: { editor: Editor; target: HTMLElement }) {
 	const root = editor.view.dom;
@@ -81,7 +92,7 @@ export function LinkTargetMark({ editor, target }: { editor: Editor; target: HTM
 			<span
 				data-slot="link-target-mark"
 				aria-hidden
-				className="pointer-events-none me-1 flex size-6 items-center justify-center rounded-mark bg-primary text-on-primary"
+				className="pointer-events-none me-2 flex size-6 items-center justify-center rounded-mark bg-primary text-on-primary"
 			>
 				<Icon icon={Link2} size="sm" />
 			</span>

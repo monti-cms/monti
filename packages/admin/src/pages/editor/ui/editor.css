@@ -190,9 +190,9 @@
 
 /*
  * 클릭 연결 모드: 본문은 테두리 · 점선 없이 그대로 두고, 말단 블록만 누를 수 있다는 커서를 보인다(컨테이너와 구분선은 고르지 않는다).
- * 연결할 수 있는 블록에 마우스를 올리면(`data-link-hit`, 왼쪽 여백의 연결 표시와 같은 때) 블록 뒤에 테두리 없는 채운 면이 떠오른다.
- * 면은 `::before`라 상자 크기 · 자리가 바뀌지 않고, 원문 칸 블록의 강조 면처럼 글 둘레에 좌우 10px · 위아래 6px 여유를 둔다.
- * 투명도만 바뀌어 면 말고 다른 색이 비치지 않는다.
+ * 연결할 수 있는 블록에 마우스를 올리면(`data-link-hit`, 왼쪽 여백의 연결 표시와 같은 때) 블록이 켜진다. 글 블록은 뒤에 테두리 없는
+ * 채운 면이 떠오른다. 면은 `::before`라 상자 크기 · 자리가 바뀌지 않고, 원문 칸 글 블록의 강조 면처럼 글 둘레에 좌우 10px · 위아래
+ * 6px 여유를 둔다. 투명도만 바뀌어 면 말고 다른 색이 비치지 않는다. 제 상자가 있는 블록은 아래(원문 칸과 같은 규칙)처럼 제 상자가 바뀐다.
  */
 .ma-editor-canvas[data-linking] .ProseMirror [data-block-id]:not(:has([data-block-id]), hr) {
 	position: relative;
@@ -200,8 +200,9 @@
 	cursor: pointer;
 }
 
-.ma-editor-canvas[data-linking] .ProseMirror [data-block-id]:not(:has([data-block-id]), .is-editor-empty, hr)::before,
-.ma-editor-canvas[data-linking] .ProseMirror .ma-table-wrap[data-block-id] > table::before {
+.ma-editor-canvas[data-linking]
+	.ProseMirror
+	:where(p, h1, h2, h3, h4, h5, h6, [data-slot="footnote-item"])[data-block-id]:not(.is-editor-empty)::before {
 	content: "";
 	position: absolute;
 	inset: -0.375rem -0.625rem;
@@ -219,8 +220,7 @@
 
 .ma-editor-canvas[data-linking][data-link-hit]
 	.ProseMirror
-	[data-block-id]:not(:has([data-block-id]), hr):hover::before,
-.ma-editor-canvas[data-linking][data-link-hit] .ProseMirror .ma-table-wrap[data-block-id]:hover > table::before {
+	:where(p, h1, h2, h3, h4, h5, h6, [data-slot="footnote-item"])[data-block-id]:hover::before {
 	opacity: 1;
 }
 
@@ -237,29 +237,10 @@
 }
 
 /*
- * 표는 가로로 스크롤하는 칸이라 칸에 깐 면은 밖으로 내민 부분이 잘리고 스크롤하면 밀려난다. 면을 안쪽 표에 깔아 모든 열을 채운다
- * (둥근 바깥 테두리가 경계가 되고, 모서리는 스크롤 칸이 자른다).
- */
-.ma-editor-canvas[data-linking] .ProseMirror .ma-table-wrap[data-block-id]:not(:has([data-block-id]))::before {
-	content: none;
-}
-
-.ma-editor-canvas[data-linking] .ProseMirror .ma-table-wrap[data-block-id] > table {
-	position: relative;
-	z-index: 0;
-}
-
-.ma-editor-canvas[data-linking] .ProseMirror .ma-table-wrap[data-block-id] > table::before {
-	inset: 0;
-	border-radius: 0;
-}
-
-/*
  * 원문 칸(읽기 전용 `BodyEditor`)의 블록 상태와 원문 제목(`.ma-source-title`). 표시(`data-source-*`)는 보통 블록에 바로 붙고, React로
  * 그리는 블록(코드 · 그림 · 파일 · 각주)에는 바깥 칸에 붙어 안쪽 말단 블록이 모양을 받는다(`data-orphan-block`과 같다).
- * 확인한 블록은 흐린 글, 번역 안 함은 더 흐리게 선다. 강조 면(커서가 있는 번역 블록과 이어짐 · 잇는 중)은 원문 칸이 블록 뒤에
- * 따로 깐다(`source-pane.tsx`의 `SourceFace`): 블록의 자리 · 크기와 칸의 스크롤 폭이 바뀌지 않는다. 표는 둘레가 이미 테두리라
- * 면 대신 표 바탕이 바뀌고, 잇는 중에는 바깥 테두리가 `primary`가 된다.
+ * 확인한 블록은 흐린 글, 번역 안 함은 더 흐리게 선다. 글 블록의 강조 면(커서가 있는 번역 블록과 이어짐 · 잇는 중)은 원문 칸이
+ * 블록 뒤에 따로 깐다(`source-pane.tsx`의 `SourceFace`): 블록의 자리 · 크기와 칸의 스크롤 폭이 바뀌지 않는다.
  */
 .ma-editor-canvas .ProseMirror
 	:is(
@@ -284,14 +265,75 @@
 	opacity: 0.6;
 }
 
-.ma-editor-canvas .ProseMirror .ma-table-wrap[data-block-id][data-source-active] > table {
-	background: var(--monti-fill);
+/*
+ * 제 테두리 · 바탕이 있는 블록(코드 · 파일 · 원문 그대로 · 표 · 그림)은 바깥에 면을 덧대지 않고 제 상자가 바뀐다. 원문 칸의 잇는 중
+ * (`data-source-linking`)은 이어짐보다 앞서고, 고른 블록(`BlockBox` `selected`)처럼 2px `primary` 둘레와 `selected` 바탕이다.
+ */
+.ma-editor-canvas .ProseMirror [data-source-linking] {
+	&:is([data-monti-raw-block], .ma-table-wrap),
+	& :is([data-slot="code-block"], [data-slot="file-block-card"]:where([data-monti-file] *)) {
+		border-color: var(--monti-primary);
+		outline: 1px solid var(--monti-primary);
+	}
+
+	&[data-monti-raw-block],
+	&.ma-table-wrap > table,
+	& :is([data-slot="code-block"], [data-slot="file-block-card"]:where([data-monti-file] *)) {
+		background: var(--monti-selected);
+	}
+
+	& [data-slot="block-box-line"]:where([data-monti-image] *) {
+		outline: 2px solid var(--monti-primary);
+		outline-offset: -2px;
+	}
 }
 
-.ma-editor-canvas .ProseMirror .ma-table-wrap[data-block-id][data-source-linking] {
-	border-color: var(--monti-primary);
+/*
+ * 원문 칸의 이어진 블록(`data-source-active`, 잇는 중이 아닐 때)과 번역 칸 연결 모드에서 마우스를 올린 블록은 진한 테두리와 `fill`
+ * 바탕(표는 안쪽 표가, 코드는 머리 줄 아래 코드가 바탕), 그림은 둘레 안쪽 2px 진한 선이다. 원문 삭제 블록의 오류 상자와 오류 파일
+ * 카드는 그대로다.
+ */
+.ma-editor-canvas .ProseMirror [data-source-active]:not([data-source-linking]),
+.ma-editor-canvas[data-linking][data-link-hit]
+	.ProseMirror
+	:is(
+		[data-monti-code],
+		[data-monti-file],
+		[data-monti-image],
+		[data-monti-raw-block],
+		.ma-table-wrap
+	)[data-block-id]:not([data-orphan-block], [data-orphan-block] *):hover {
+	&:is([data-monti-raw-block], .ma-table-wrap),
+	& :is([data-slot="code-block"], [data-slot="file-block-card"]:not([data-tone="danger"]):where([data-monti-file] *)) {
+		border-color: var(--monti-line-strong);
+	}
+
+	&[data-monti-raw-block],
+	&.ma-table-wrap > table,
+	& :is([data-slot="code-block"], [data-slot="file-block-card"]:not([data-tone="danger"]):where([data-monti-file] *)) {
+		background: var(--monti-fill);
+	}
+
+	& [data-slot="block-box-line"]:where([data-monti-image] *) {
+		outline: 2px solid var(--monti-line-strong);
+		outline-offset: -2px;
+	}
 }
 
-.ma-editor-canvas .ProseMirror .ma-table-wrap[data-block-id][data-source-linking] > table {
-	background: var(--monti-selected);
+/* 연결 모드에서 제 상자가 있는 블록도 글 블록의 면처럼 부드럽게 켜진다. */
+.ma-editor-canvas[data-linking] .ProseMirror
+	:is(
+		[data-monti-raw-block],
+		.ma-table-wrap,
+		.ma-table-wrap > table,
+		[data-slot="code-block"],
+		[data-slot="file-block-card"]
+	) {
+	transition:
+		border-color 120ms ease-out,
+		background-color 120ms ease-out;
+
+	@media (prefers-reduced-motion: reduce) {
+		transition: none;
+	}
 }
