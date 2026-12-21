@@ -218,6 +218,7 @@ function EditorScreen({
 									removedBlocks={translation.removedBlocks}
 									openRemovedId={translation.jump.openRemoved}
 									onOpenRemovedChange={translation.jump.setOpenRemoved}
+									removedInitialFocus={translation.jump.removedInitialFocus}
 									onKeepRemoved={(sourceId) => {
 										translation.jump.setOpenRemoved(null);
 										translation.confirmBlock(sourceId, null);

@@ -19,6 +19,7 @@ interface EditorCanvasProps
 		| "removedBlocks"
 		| "openRemovedId"
 		| "onOpenRemovedChange"
+		| "removedInitialFocus"
 		| "onKeepRemoved"
 		| "onDeleteRemoved"
 		| "placeholders"

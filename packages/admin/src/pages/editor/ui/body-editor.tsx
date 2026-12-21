@@ -71,6 +71,8 @@ export interface BodyEditorProps {
 	removedBlocks?: readonly RemovedBlockStatus[];
 	openRemovedId?: string | null;
 	onOpenRemovedChange?: (sourceId: string | null) => void;
+	/** 열린 원문 삭제 카드가 초점을 `번역 유지`로 옮길지. 바로 가기가 열면 `false`다. */
+	removedInitialFocus?: boolean;
 	onKeepRemoved?: (sourceId: string) => void;
 	onDeleteRemoved?: (sourceId: string, targetBlockId: string) => void;
 	/** 번역 블록 `id`마다, 비어 있는 동안 보일 원문 자리 표시. */
@@ -127,6 +129,7 @@ export function BodyEditor({
 	removedBlocks,
 	openRemovedId,
 	onOpenRemovedChange,
+	removedInitialFocus,
 	onKeepRemoved,
 	onDeleteRemoved,
 	placeholders,
@@ -249,6 +252,7 @@ export function BodyEditor({
 						linking={linking}
 						openId={openRemovedId}
 						onOpenChange={onOpenRemovedChange}
+						initialFocus={removedInitialFocus}
 						onKeep={onKeepRemoved}
 						onDelete={onDeleteRemoved}
 					/>

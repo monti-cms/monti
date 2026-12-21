@@ -13,6 +13,8 @@ export interface OrphanToolsProps {
 	/** 팝오버가 열린 원문 삭제 기록(지워진 원문 블록 `id`). */
 	openId?: string | null;
 	onOpenChange?: (sourceId: string | null) => void;
+	/** 열린 카드가 초점을 `번역 유지`로 옮길지. 바로 가기가 열면 `false`다. 기본 `true`. */
+	initialFocus?: boolean;
 	onKeep: (sourceId: string) => void;
 	onDelete: (sourceId: string, targetBlockId: string) => void;
 	/** 지워진 원문 블록의 미리보기. 본문 편집기가 제 읽기 전용 모습(`BodyEditor readOnly`)으로 그려 준다. */
@@ -29,6 +31,7 @@ export function OrphanTools({
 	linking = false,
 	openId,
 	onOpenChange,
+	initialFocus = true,
 	onKeep,
 	onDelete,
 	renderPreview,
@@ -56,6 +59,7 @@ export function OrphanTools({
 						<RemovedSourcePopover
 							open={openId === undefined ? undefined : open}
 							onOpenChange={(next) => onOpenChange?.(next ? item.id : open ? null : (openId ?? null))}
+							initialFocus={initialFocus}
 							onKeep={() => onKeep(item.id)}
 							onRemove={() => onDelete(item.id, item.link)}
 							labels={{

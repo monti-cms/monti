@@ -22,9 +22,6 @@ function focusField(field: Element) {
 	(find(TYPED) ?? find(CONTROL))?.focus({ preventScroll: true });
 }
 
-/** 원문 블록 왼쪽 자리의 첫 단추(`연결` · `확인`). 숨은 단추도 초점을 받으면 드러난다. */
-const MARGIN_ACTION = '[data-slot="source-block-margin"] button:not([disabled])';
-
 /** 글 설정이나 원문 칸이 막 열려 아직 그려지지 않았을 수 있어, 자리가 나타날 때까지 몇 프레임 기다린다. */
 const ARRIVE_FRAMES = 10;
 
@@ -54,6 +51,8 @@ export function useSourceJump({ status, titleKey, titleIn, openSettings }: UseSo
 	// 바로 가기가 연 카드. 이 카드는 열릴 때 초점을 가져가지 않아, 바로 가기가 준 칸의 초점이 남는다.
 	const [jumpedCard, setJumpedCard] = useState<string | null>(null);
 	const [openRemoved, setOpenRemoved] = useState<string | null>(null);
+	// 바로 가기가 연 원문 삭제 카드. 이 카드도 열릴 때 초점을 가져가지 않아, 바로 가기 단추의 초점이 남는다.
+	const [jumpedRemoved, setJumpedRemoved] = useState<string | null>(null);
 	const [highlighted, setHighlighted] = useState<string | null>(null);
 	const [arriving, setArriving] = useState<Arrival | null>(null);
 	const visited = useRef<Record<PendingStatus, JumpTarget | null>>({ outdated: null, unseen: null });
@@ -61,7 +60,8 @@ export function useSourceJump({ status, titleKey, titleIn, openSettings }: UseSo
 	const blockOf = useCallback((key: string) => blocks.current.get(key) ?? null, []);
 
 	// 원문 칸이나 글 설정이 함께 열린 뒤에 그 안의 자리를 화면 가운데로 가져온다. 원문 삭제 블록은 오른쪽 번역 블록으로 간다.
-	// 글 설정의 칸은 첫 입력 칸에, 미확인 원문 블록은 왼쪽 자리의 첫 단추에 초점을 옮겨 어디로 왔는지 보인다.
+	// 글 설정의 칸은 첫 입력 칸에 초점을 옮긴다. 원문 칸의 블록은 화면에 들여와 강조하고 왼쪽 자리의 단추를 드러낼 뿐,
+	// 초점은 바로 가기 단추에 남겨 `Enter`를 거듭 눌러 다음 자리로 갈 수 있다.
 	useEffect(() => {
 		if (arriving === null) return;
 		const inForm = isInForm(arriving, titleIn);
@@ -75,7 +75,6 @@ export function useSourceJump({ status, titleKey, titleIn, openSettings }: UseSo
 			}
 			element.scrollIntoView({ block: "center" });
 			if (inForm) focusField(element);
-			else if (arriving.highlight) element.querySelector<HTMLElement>(MARGIN_ACTION)?.focus({ preventScroll: true });
 		};
 		arrive();
 		return () => cancelAnimationFrame(frame);
@@ -95,6 +94,7 @@ export function useSourceJump({ status, titleKey, titleIn, openSettings }: UseSo
 		setOpenCard(card);
 		setJumpedCard(card);
 		setOpenRemoved(removed ? target.key : null);
+		setJumpedRemoved(removed ? target.key : null);
 		setHighlighted(highlight ? target.key : null);
 		const link = status?.removed_blocks.find((item) => item.id === target.key)?.link ?? "";
 		setArriving({
@@ -104,11 +104,19 @@ export function useSourceJump({ status, titleKey, titleIn, openSettings }: UseSo
 		});
 	};
 
+	// 단추로 직접 연 원문 삭제 카드는 다시 `번역 유지`에 초점을 준다.
+	const handleOpenRemoved = (next: string | null) => {
+		if (next !== null) setJumpedRemoved(null);
+		setOpenRemoved(next);
+	};
+
 	return {
 		paneOpen,
 		setPaneOpen,
 		openRemoved,
-		setOpenRemoved,
+		setOpenRemoved: handleOpenRemoved,
+		/** 열린 원문 삭제 카드가 초점을 `번역 유지`로 옮길지. 바로 가기가 연 카드에서만 `false`다. */
+		removedInitialFocus: openRemoved === null || jumpedRemoved !== openRemoved,
 		goOutdated: () => go("outdated"),
 		goUnseen: () => go("unseen"),
 		/** `미확인` 바로 가기로 온 원문 블록(제목은 필드 키). 확인하거나 다른 곳으로 가면 풀린다. */

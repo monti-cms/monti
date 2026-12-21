@@ -31,11 +31,26 @@ const SELF_BOXED = "[data-monti-code], [data-monti-file], [data-monti-image], .m
  */
 export function firstLineHeight(el: HTMLElement, height: number): number {
 	if (el.matches("[data-monti-code]")) {
-		return el.querySelector('[data-slot="code-block-header"]')?.getBoundingClientRect().height ?? 38;
+		// 머리의 위아래를 같은 거리로 감싸는 높이라, 그 가운데가 머리 가운데와 맞는다.
+		const header = el.querySelector<HTMLElement>('[data-slot="code-block-header"]');
+		if (!header) return 38;
+		const er = el.getBoundingClientRect();
+		const hr = header.getBoundingClientRect();
+		return Math.min((hr.top - er.top) * 2 + hr.height, height);
 	}
 	if (el.matches("[data-monti-file]")) return height;
 	if (el.matches("[data-monti-image]")) return Math.min(28, height);
-	if (el.matches(".ma-table-wrap")) return Math.min(el.querySelector("tr")?.getBoundingClientRect().height ?? 38, 40);
+	if (el.matches(".ma-table-wrap")) {
+		// 첫 칸의 첫 줄을 위아래 같은 거리로 감싸는 높이라, 그 가운데가 첫 줄 글자 가운데와 맞는다.
+		const cell = el.querySelector<HTMLElement>("th, td");
+		if (!cell) return Math.min(46, height);
+		const er = el.getBoundingClientRect();
+		const cr = cell.getBoundingClientRect();
+		const cs = getComputedStyle(cell);
+		const inset = cr.top - er.top + (Number.parseFloat(cs.paddingTop) || 0);
+		const line = Number.parseFloat(cs.lineHeight) || 28;
+		return Math.min(inset * 2 + line, height);
+	}
 	if (el.matches("[data-monti-raw-block]")) return Math.min(height, 44);
 	return Math.min(Number.parseFloat(getComputedStyle(el).lineHeight) || 28, height);
 }

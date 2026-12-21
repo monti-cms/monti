@@ -118,7 +118,7 @@ function SourceGutterRail({ units, marks, boxes, hoveredId, t, after }: SourceGu
 						state={mark.state}
 						excluded={unit.exclude}
 						linking={mark.linking}
-						revealed={hoveredId === unit.id}
+						revealed={hoveredId === unit.id || t.jump.highlightedId === unit.id}
 						anchor={box.el}
 						open={card.open}
 						onOpenChange={card.onOpenChange}
@@ -176,7 +176,7 @@ function useSourceTitle(source: Entry, status: TranslationStatus, t: EditorTrans
 		>
 			<SourceMargin
 				state={state}
-				revealed={hoveredId === t.titleKey}
+				revealed={hoveredId === t.titleKey || t.jump.highlightedId === t.titleKey}
 				anchor={titleEl}
 				open={card.open}
 				onOpenChange={card.onOpenChange}

@@ -24,6 +24,7 @@ import {
 	chooseMissingLocale,
 	loadedTitle,
 	OTHER_ID,
+	openCard,
 	openLocaleMenu,
 	POST_ID,
 	pressInBlock,
@@ -1040,5 +1041,64 @@ export const EnterLinksCursorBlock: Story = {
 				1,
 			]),
 		);
+	},
+};
+
+const cyclingKo = {
+	...KO,
+	blocks: [line("ko-1", "바뀐 원문"), line("ko-2", "미확인 하나"), line("ko-3", "미확인 둘")],
+};
+const cyclingScene = translationScene({
+	locale: "en",
+	seed: (fixtures) =>
+		addPost(fixtures, {
+			ko: cyclingKo,
+			en: { ...EN, blocks: [line("en-1", "First"), line("en-2", "Second")] },
+			seen: seenOf(cyclingKo, {
+				"ko-1": { link: "en-1", was: line("ko-1", "옛 원문") },
+				"ko-gone": { link: "en-2", was: line("ko-gone", "지운 원문") },
+			}),
+		}),
+});
+
+export const JumpKeepsShortcutFocus: Story = {
+	name: "회귀: 바로 가기 단추에서 Enter를 거듭 눌러도 초점이 단추에 남고, 원문 삭제 카드나 원문 블록의 단추로 옮겨 가지 않는다",
+	render: cyclingScene.render,
+	play: async () => {
+		const removedCard = () => screen.queryByRole("dialog", { name: "연결했던 원문이 삭제되었어요" });
+		/** 단추에 초점을 두고 `Enter`를 누른 뒤, 화면이 다 옮겨 간 다음에도 초점이 그 단추에 남는지 본다. */
+		const enterOn = async (name: string, arrived: () => Promise<void> | void) => {
+			const button = await screen.findByRole("button", { name });
+			button.focus();
+			await userEvent.keyboard("{Enter}");
+			await waitFor(arrived);
+			await new Promise((done) => setTimeout(done, 300));
+			expect(document.activeElement).toBe(button);
+		};
+		const outdated = "다음 원문 바뀜으로 이동 (2곳)";
+		await sourceBlock("바뀐 원문");
+		await screen.findByRole("button", { name: "원문 삭제" });
+
+		await enterOn(outdated, async () => expect((await openCard()).textContent).toContain("옛"));
+		await enterOn(outdated, () => {
+			expect(removedCard()).not.toBeNull();
+			expect(document.querySelector('[data-slot="source-block-card"]')).toBeNull();
+		});
+		expect(screen.getByRole("button", { name: "번역 유지" })).not.toHaveFocus();
+		await enterOn(outdated, async () => {
+			expect((await openCard()).textContent).toContain("옛");
+			expect(removedCard()).toBeNull();
+		});
+
+		const unseen = "다음 확인 안 한 곳으로 이동 (2곳)";
+		/** 강조된 원문 블록은 숨던 단추(`번역 안 함`)도 드러난다. */
+		const highlighted = async (content: string) => {
+			const block = await sourceBlock(content);
+			expect(block).toHaveAttribute("data-active", "true");
+			expect(getComputedStyle(within(block).getByRole("button", { name: "번역 안 함" })).opacity).toBe("1");
+		};
+		await enterOn(unseen, () => highlighted("미확인 하나"));
+		await enterOn(unseen, () => highlighted("미확인 둘"));
+		expect([cyclingScene.calls("entries.update"), cyclingScene.calls("translationStatus.update")]).toEqual([[], []]);
 	},
 };
