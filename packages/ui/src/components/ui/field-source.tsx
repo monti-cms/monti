@@ -1,6 +1,6 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useOverlayHost } from "../../lib/overlay-host.tsx";
 import { POPUP_POSITIONER } from "../../lib/popup.ts";
 import { cn, focusRing } from "../../lib/utils.ts";
@@ -128,24 +128,35 @@ export function FieldSource({
 	} = labels ?? {};
 	const host = useOverlayHost();
 	const triggerRef = useRef<HTMLButtonElement>(null);
+	const popupRef = useRef<HTMLDivElement>(null);
+	// `확인`으로 닫으며 초점을 다음 자리로 옮겼는지. 그때는 카드가 닫히며 초점을 단추로 되돌리지 않는다.
+	const confirmedRef = useRef(false);
 	const [innerOpen, setInnerOpen] = useState(defaultOpen);
 	const open = host.open ?? openProp ?? innerOpen;
 	const setOpen = (next: boolean) => {
+		if (next) confirmedRef.current = false;
 		if (openProp === undefined) setInnerOpen(next);
 		onOpenChange?.(next);
 	};
 	const confirmAndFocus = () => {
+		// 단추는 부르는 쪽이 기록을 마친 뒤(곧바로든, 비동기 저장 뒤든) 사라진다. 사라지기 전에 초점을 다음 자리로 옮겨 둔다.
 		const fallback = nextFocusAfterConfirm(triggerRef.current);
 		onConfirm();
 		setOpen(false);
-		if (fallback) {
-			requestAnimationFrame(() => {
-				if (fallback.isConnected && (document.activeElement === document.body || document.activeElement === null)) {
-					fallback.focus();
-				}
-			});
-		}
+		fallback?.focus();
+		confirmedRef.current = fallback != null && document.activeElement === fallback;
 	};
+	// 초점이 이 단추나 카드 안에 있는 채로 사라지면 BODY로 빠지지 않게 다음 자리로 옮긴다.
+	useLayoutEffect(() => {
+		const trigger = triggerRef.current;
+		return () => {
+			const active = document.activeElement;
+			const popup = popupRef.current;
+			if (!active || !(trigger?.contains(active) || popup?.contains(active))) return;
+			const fallback = nextFocusAfterConfirm(trigger);
+			if (fallback?.isConnected && fallback !== trigger) fallback.focus();
+		};
+	}, []);
 	const outdated = state === "outdated";
 	const text = outdated ? changed : unseen;
 	const body = detail ?? children;
@@ -193,7 +204,13 @@ export function FieldSource({
 					className="isolate"
 				>
 					<PopoverPrimitive.Popup
+						ref={popupRef}
 						data-slot="field-source-card"
+						finalFocus={() => {
+							const moved = confirmedRef.current;
+							confirmedRef.current = false;
+							return !moved;
+						}}
 						data-monti-surface="popover"
 						className={`${SOURCE_CARD} data-anchor-hidden:invisible`}
 					>

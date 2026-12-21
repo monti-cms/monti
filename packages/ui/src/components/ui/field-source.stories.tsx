@@ -145,7 +145,8 @@ export const ConfirmMovesFocus: Story = {
 	},
 };
 
-function ConfirmableField({ name, onConfirm }: { name: string; onConfirm: () => void }) {
+/** 확인한 기록이 저장된 뒤에 단추가 사라지는 칸. `delay`(ms)를 주면 저장처럼 늦게 사라진다. */
+function ConfirmableField({ name, onConfirm, delay }: { name: string; onConfirm: () => void; delay?: number }) {
 	const [seen, setSeen] = useState(false);
 	return (
 		<Field
@@ -157,7 +158,8 @@ function ConfirmableField({ name, onConfirm }: { name: string; onConfirm: () => 
 						name={name}
 						cardSide="bottom"
 						onConfirm={() => {
-							setSeen(true);
+							if (delay === undefined) setSeen(true);
+							else setTimeout(() => setSeen(true), delay);
 							onConfirm();
 						}}
 					>
@@ -182,6 +184,37 @@ export const ConfirmFocusesControl: Story = {
 		await screen.findByRole("dialog", { name: "요약 원문" });
 		await userEvent.click(screen.getByRole("button", { name: "확인" }));
 		await waitFor(() => expect(canvas.getByRole("textbox", { name: "요약" })).toHaveFocus());
+	},
+};
+
+/** 저장이 끝난 뒤 단추가 늦게 사라져도 초점은 BODY로 빠지지 않고 다음 원문 단추, 마지막이면 같은 칸 입력칸에 남는다. */
+export const ConfirmAsyncKeepsFocus: Story = {
+	name: "늦게 사라져도 확인 뒤 초점 유지",
+	render: function Render(args) {
+		return (
+			<form className="flex flex-col gap-4">
+				<ConfirmableField name="요약" delay={60} onConfirm={args.onConfirm} />
+				<ConfirmableField name="설명" delay={60} onConfirm={args.onConfirm} />
+			</form>
+		);
+	},
+	play: async ({ canvas, userEvent }) => {
+		const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
+		await userEvent.click(canvas.getByRole("button", { name: "요약 미확인" }));
+		await screen.findByRole("dialog", { name: "요약 원문" });
+		await userEvent.click(screen.getByRole("button", { name: "확인" }));
+		await waitFor(() => expect(canvas.queryByRole("button", { name: "요약 미확인" })).toBeNull());
+		await settle();
+		const next = canvas.getByRole("button", { name: "설명 미확인" });
+		await expect([document.activeElement === document.body, document.activeElement === next]).toEqual([false, true]);
+
+		await userEvent.click(next);
+		await screen.findByRole("dialog", { name: "설명 원문" });
+		await userEvent.click(screen.getByRole("button", { name: "확인" }));
+		await waitFor(() => expect(canvas.queryByRole("button", { name: "설명 미확인" })).toBeNull());
+		await settle();
+		const input = canvas.getByRole("textbox", { name: "설명" });
+		await expect([document.activeElement === document.body, document.activeElement === input]).toEqual([false, true]);
 	},
 };
 
