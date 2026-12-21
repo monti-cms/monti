@@ -72,8 +72,6 @@
 	--color-ai-text: var(--monti-ai-text);
 	--color-ai-soft: var(--monti-ai-soft);
 	--color-ai-fill: var(--monti-ai-fill);
-	/* 번역 원문 칸 */
-	--color-source-pane: var(--monti-source-pane);
 
 	/* 모서리: 손으로 정한 값은 mark · control · block 셋뿐이다. 감싸는 면은 아래 rounded-around-* · rounded-inside-*로 계산한다. */
 	--radius-mark: var(--monti-corner-mark);
@@ -479,8 +477,6 @@
 	--monti-ai-soft: var(--monti-red-96);
 	/* 칸 안과 제안 카드에서 더하자고 한 값의 면. 회색 칸 위에서도 보이도록 본문의 면보다 한 칸 짙다. */
 	--monti-ai-fill: var(--monti-red-92);
-	/* 번역 원문 칸(사이드바 frame과 편집 흰 판 block의 중간 0.5단계). */
-	--monti-source-pane: var(--monti-sand-98);
 }
 
 /* 3층 Component 색 — 어둡게 */
@@ -496,8 +492,6 @@
 	--monti-ai-text: var(--monti-red-76);
 	--monti-ai-soft: var(--monti-red-32);
 	--monti-ai-fill: var(--monti-red-37);
-	/* 번역 원문 칸 */
-	--monti-source-pane: var(--monti-navy-26);
 }
 
 /*
