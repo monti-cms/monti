@@ -23,15 +23,15 @@ afterEach(() => {
 });
 
 describe("정적 디자인 린트 (packages/admin/src)", () => {
-	it("Monti 토큰 · 표준 스케일 · 구조 크기 · 변형 선택자는 통과한다", () => {
+	it("Monti 레이아웃 · 타이포 토큰 · 구조 크기 · 변형 선택자는 통과한다", () => {
 		const root = createFixture({
 			"packages/admin/src/pages/list/view.tsx": `
 				import { Button, Input } from "@monti-cms/ui";
-				const cls = cn("grid-cols-[240px_1fr] max-w-[680px] min-w-[200px]", "data-[state=open]:bg-selected [&>svg]:size-4");
+				const cls = cn("grid-cols-[240px_1fr] max-w-[680px] min-w-[200px]", "group/tile w-2/3 group-hover/tile:opacity-100 [&>svg]:size-4");
 				export function View() {
 					return (
 						<div className={cls} style={{ color: "var(--monti-ink)", width: "100%", margin: 0, "--col-w": "240px" }}>
-							<div className="bg-[var(--monti-block)] p-4 text-ink text-type-label rounded-control rounded-around-1.5/6.5" />
+							<div className="p-4 text-ink text-type-label font-semibold tabular-nums truncate" />
 							<input type="file" className="hidden" />
 							<Input />
 							<Button>저장</Button>
@@ -39,9 +39,14 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 					);
 				}
 			`,
-			"packages/admin/src/shared/ui/custom.css": `
+			"packages/admin/src/shared/ui/reading.css": `
 				/* 주석 속 #ff0000 은 무시한다 */
-				.box { color: var(--monti-ink); background: var(--monti-frame); border-radius: var(--monti-corner-control); font-size: var(--monti-text-label-size); }
+				.ma-reading pre { color: var(--monti-ink); background: var(--monti-frame); border-radius: var(--monti-corner-control); font-size: var(--monti-text-label-size); }
+			`,
+			"packages/admin/src/styles.css": `
+				/* 엔트리 스타일 */
+				@import "@monti-cms/ui/theme.css";
+				@source ".";
 			`,
 		});
 		assert.deepEqual(checkDesignLint(root), []);
@@ -115,7 +120,7 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 
 	it("CSS 파일의 생 색상을 차단한다", () => {
 		const root = createFixture({
-			"packages/admin/src/pages/list/raw.css": `
+			"packages/admin/src/shared/ui/reading.css": `
 				.a { color: #123456; }
 				.b { background: rgba(0, 0, 0, 0.5); }
 			`,
@@ -210,7 +215,7 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 					</div>
 				);
 			`,
-			"packages/admin/src/pages/list/base-leak.css": `
+			"packages/admin/src/shared/ui/reading.css": `
 				.row { background: var(--monti-cream-96); line-height: var(--monti-font-line-20); }
 			`,
 			"packages/ui/src/primitives/badge.tsx": `export const B = () => <span style={{ color: "var(--monti-indigo-37)" }} />;`,
@@ -252,7 +257,7 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 				const SHADOW = "shadow-none group-hover:shadow-[0_0_1px_red] shadow-floating inset-shadow-sm drop-shadow-md text-shadow-lg";
 				export const Fade = () => <div className={BOX} data-ok="${allowed}" />;
 			`,
-			"packages/admin/src/pages/list/fade.css": `
+			"packages/admin/src/shared/ui/reading.css": `
 				.a { background: linear-gradient(red, blue); box-shadow: none; }
 				.b { mask-image: none; -webkit-mask: none; filter: drop-shadow(0 0 1px); transition: box-shadow 1s; }
 			`,
@@ -384,7 +389,7 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 
 	it("CSS 파일의 음수 margin 선언을 차단하고 0 · 양수 여백과 주석은 허용한다", () => {
 		const root = createFixture({
-			"packages/admin/src/pages/editor/neg.css": `
+			"packages/admin/src/pages/editor/ui/editor.css": `
 				/* margin-left: -99px; */
 				.ok { margin: 0; margin-block: 0 1rem; margin-top: -0; }
 				.bad1 { margin-inline-start: calc(-0.75rem - 1px); }
@@ -393,8 +398,63 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 		});
 		const problems = checkDesignLint(root);
 		assert.equal(problems.length, 2, problems.join("\n"));
-		assert.ok(problems.some((p) => p.includes("neg.css:4") && p.includes("margin-inline-start")));
-		assert.ok(problems.some((p) => p.includes("neg.css:5") && p.includes("margin: 0 -8px")));
+		assert.ok(problems.some((p) => p.includes("editor.css:4") && p.includes("margin-inline-start")));
+		assert.ok(problems.some((p) => p.includes("editor.css:5") && p.includes("margin: 0 -8px")));
+	});
+
+	it("packages/admin/src에서 직접 페인팅 유틸리티 · 투명도(/NN) · 변수 추출 우회 · data-monti-surface · 인라인 페인팅 · 새 CSS 파일을 전면 차단한다", () => {
+		const root = createFixture({
+			"packages/admin/src/pages/list/paint.tsx": `
+				const EXTRACTED = "bg-fill rounded-control border border-line state-layer shadow-float";
+				const MAP = { active: "ring-2 ring-primary/20 backdrop-blur-xs leading-relaxed tracking-tight text-sm text-ink/50 outline-none divide-y" };
+				export function Paint() {
+					return (
+						<div
+							data-monti-surface="block"
+							className={EXTRACTED}
+							style={{ background: "var(--monti-fill)", borderRadius: "var(--monti-corner-control)", border: 0 }}
+						>
+							<span className={MAP.active} />
+						</div>
+					);
+				}
+			`,
+			"packages/admin/src/pages/list/sneaky.css": `.x { background: var(--monti-fill); }`,
+			"packages/admin/src/styles.css": `@import "@monti-cms/ui/theme.css";\n.leak { padding: 4px; }`,
+			"packages/admin/src/pages/editor/ui/title-caret.ts": `export const PROPS = ["font", "border-width"];`,
+			"packages/admin/src/pages/editor/ui/dismiss.ts": `export const SEL = '[data-monti-surface="popover"]';`,
+		});
+		const problems = checkDesignLint(root);
+		for (const expected of [
+			"bg-fill",
+			"rounded-control",
+			"border",
+			"border-line",
+			"state-layer",
+			"shadow-float",
+			"ring-2",
+			"ring-primary/20",
+			"backdrop-blur-xs",
+			"leading-relaxed",
+			"tracking-tight",
+			"text-sm",
+			"text-ink/50",
+			"outline-none",
+			"divide-y",
+			"data-monti-surface",
+			'background: "var(--monti-fill)"',
+			'borderRadius: "var(--monti-corner-control)"',
+			"border: 0",
+			"sneaky.css:1",
+			"styles.css:2",
+		]) {
+			assert.ok(
+				problems.some((p) => p.includes(expected)),
+				`기대한 위반(${expected})이 없습니다:\n${problems.join("\n")}`,
+			);
+		}
+		assert.ok(!problems.some((p) => p.includes("title-caret.ts")), problems.join("\n"));
+		assert.ok(!problems.some((p) => p.includes("dismiss.ts")), problems.join("\n"));
 	});
 
 	it("테스트 · 스토리 · 픽스처 파일은 검사에서 제외한다", () => {
