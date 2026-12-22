@@ -5,7 +5,6 @@ import { StatusBarStart } from "../../../entities/plugin/ui/status-bar-scope.tsx
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { localeName } from "../../../shared/i18n/format.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { sourcePlaceholders } from "../model/source-value.ts";
 import { LocaleSwitcher } from "./locale-switcher.tsx";
 import type { EditorToast } from "./notice-text.ts";
 import { EntryMetadataForm } from "./settings-panel.tsx";
@@ -125,7 +124,7 @@ export function UntranslatedSidePanel({
 				disabled
 				onSlugChange={ignore}
 				onFieldChange={ignore}
-				sourcePlaceholders={sourcePlaceholders(collection.fields, source.fields)}
+				sourceValues={source.fields}
 			/>
 		</FloatingPanel>
 	);

@@ -8,6 +8,8 @@ import { type Proposal, ProposalActions, ProposalMark } from "./proposal.tsx";
 
 export interface FieldProps {
 	label?: ReactNode;
+	/** 안에 글이나 고르기를 받는 칸이 없으면(버튼 · 미디어 줄만 있으면) `false`. 이름이 가리킬 칸이 없는 `<label>` 대신 `<span>`으로 선다. */
+	htmlLabel?: boolean;
 	help?: ReactNode;
 	/** 오류 문구. 칸 아래 빨간 글자로 서고, 칸은 옅은 빨간 바탕에 빨간 선이 선다(모든 오류가 같은 모양). */
 	error?: ReactNode;
@@ -21,14 +23,14 @@ export interface FieldProps {
 }
 
 /** 라벨, 칸, 도움말 문구를 묶는다. 칸은 안에 Input, Textarea, Select를 넣는다. */
-export function Field({ label, help, error, proposal, trail, source, children }: FieldProps) {
+export function Field({ label, htmlLabel = true, help, error, proposal, trail, source, children }: FieldProps) {
 	const markId = useId();
 	return (
 		<FieldPrimitive.Root
 			data-slot="field"
 			data-orientation="vertical"
 			invalid={Boolean(error)}
-			className="group/field flex w-full min-w-0 flex-col gap-1.5"
+			className="flex w-full min-w-0 flex-col gap-1.5"
 		>
 			{label || proposal || trail || source ? (
 				// 라벨 · 고리 · 원문 단추가 앞에 모이고 `거절 | 수락` · `trail`이 끝에 선다. 좁으면 라벨만 말줄임된다.
@@ -36,7 +38,9 @@ export function Field({ label, help, error, proposal, trail, source, children }:
 					{label ? (
 						<FieldPrimitive.Label
 							data-slot="field-label"
-							className="flex min-w-0 select-none items-center gap-2 font-semibold text-ink text-type-label group-data-disabled/field:opacity-40"
+							nativeLabel={htmlLabel}
+							render={htmlLabel ? undefined : <span />}
+							className="flex min-w-0 select-none items-center gap-2 font-semibold text-ink text-type-label"
 						>
 							<span className="min-w-0 truncate">{label}</span>
 						</FieldPrimitive.Label>

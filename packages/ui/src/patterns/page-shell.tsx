@@ -4,7 +4,9 @@ import { OverlayHostProvider } from "../lib/overlay-host.tsx";
 import { cn, focusRing } from "../lib/utils.ts";
 
 export interface WorkspaceShellProps {
-	/** 왼쪽 주 작업 영역(사이드바+본문 또는 편집기). */
+	/** 왼쪽 사이드바. 뜨는 창은 그 오른쪽 작업 칸 안에만 서서 사이드바를 덮지 않는다. */
+	sidebar?: ReactNode;
+	/** 작업 칸(본문 또는 편집기, 그 아래 상태 줄). */
 	children: ReactNode;
 	/**
 	 * 오른쪽 아래 상태 줄 바로 위에 뜨는 창 하나(Monti 창 · 상태 줄 단추의 팝업). 화면을 옮겨도 같은 자리에 남는다.
@@ -13,14 +15,22 @@ export interface WorkspaceShellProps {
 	floatingPanel?: ReactNode;
 	/** 오른쪽 보조 상세 패널(340px)이 열려 있으면 뜨는 창을 그 왼쪽 옆으로 비켜 세운다. */
 	offsetSidePanel?: boolean;
+	/** 본문 하단에 일괄 작업 막대가 떠 있으면 뜨는 창을 그 위로 올린다. */
+	offsetFloatingBar?: boolean;
 }
 
 /**
- * 어드민 최상위 틀: 회색 틀(frame) 바탕 위에 [주 작업 영역]이 서고,
- * 열려 있을 때 오른쪽 아래에 떠 있는 창(Monti 창 · 상태 줄 팝업) 하나가 뜬다.
+ * 어드민 최상위 틀: 회색 틀(frame) 바탕 위에 [사이드바 | 작업 칸]이 서고,
+ * 열려 있을 때 작업 칸 오른쪽 아래에 떠 있는 창(Monti 창 · 상태 줄 팝업) 하나가 뜬다.
  * 안에서 쓰는 z-index를 스스로 가둔다(`isolate`). 그래야 `body`에 붙는 메뉴와 그 투명 막이 늘 화면 위에 선다.
  */
-export function WorkspaceShell({ children, floatingPanel, offsetSidePanel = false }: WorkspaceShellProps) {
+export function WorkspaceShell({
+	sidebar,
+	children,
+	floatingPanel,
+	offsetSidePanel = false,
+	offsetFloatingBar = false,
+}: WorkspaceShellProps) {
 	const [overlays, setOverlays] = useState<HTMLElement | null>(null);
 	return (
 		<div
@@ -29,13 +39,16 @@ export function WorkspaceShell({ children, floatingPanel, offsetSidePanel = fals
 			className="relative isolate flex h-dvh min-h-0 overflow-hidden bg-frame font-sans text-ink"
 		>
 			<OverlayHostProvider workspaceLayer={overlays}>
-				<div data-slot="workspace-main" className="flex min-w-0 flex-1 flex-col overflow-hidden">
+				{sidebar}
+				<div data-slot="workspace-main" className="@container relative flex min-h-0 min-w-0 flex-1 flex-col">
 					{children}
+					{/* 편집기의 서식 막대 · 슬래시 메뉴 · 링크 카드가 서는 층. 화면 위, Monti 창 아래다. */}
+					<div ref={setOverlays} data-slot="workspace-overlays" className="pointer-events-none absolute inset-0 z-20" />
+					<FloatingDock offsetSidePanel={offsetSidePanel} offsetFloatingBar={offsetFloatingBar}>
+						{floatingPanel}
+					</FloatingDock>
 				</div>
 			</OverlayHostProvider>
-			{/* 편집기의 서식 막대 · 슬래시 메뉴 · 링크 카드가 서는 층. 화면 위, Monti 창 아래다. */}
-			<div ref={setOverlays} data-slot="workspace-overlays" className="pointer-events-none absolute inset-0 z-20" />
-			<FloatingDock offsetSidePanel={offsetSidePanel}>{floatingPanel}</FloatingDock>
 		</div>
 	);
 }
@@ -43,23 +56,27 @@ export function WorkspaceShell({ children, floatingPanel, offsetSidePanel = fals
 export interface FloatingDockProps {
 	/** 오른쪽 아래에 뜨는 창 하나(`FloatingPanel` · `AiChatPanel`). 없으면 자리도 서지 않는다. */
 	children?: ReactNode;
-	/** 오른쪽 보조 상세 패널(340px)이 열려 있으면 그 왼쪽 옆(`360px`)으로 비켜 세운다. */
+	/** 오른쪽 보조 상세 패널(340px)이 열려 있으면 그 왼쪽 옆(`360px`)으로 비켜 세운다. 두 창이 나란히 못 서는 좁은 칸(768px 미만)에서는 그대로 둔다. */
 	offsetSidePanel?: boolean;
+	/** 일괄 작업 막대(`BulkActionBar`)가 떠 있으면 그 8px 위로 올린다. */
+	offsetFloatingBar?: boolean;
 }
 
 /**
- * 가장 가까운 `relative` 조상의 오른쪽 아래, 바닥의 40px 상태 줄 바로 위에 뜨는 창 자리. `WorkspaceShell`이 쓰고,
+ * 가장 가까운 `@container relative` 조상의 오른쪽 아래, 바닥의 40px 상태 줄 바로 위에 뜨는 창 자리. `WorkspaceShell`이 쓰고,
  * 앱 틀 없이 화면 하나만 띄울 때도 같은 자리를 세운다. 칸은 `min(640px, 100% - 5.5rem)` 높이이고 창은 그 바닥에 붙는다.
  */
-export function FloatingDock({ children, offsetSidePanel = false }: FloatingDockProps) {
+export function FloatingDock({ children, offsetSidePanel = false, offsetFloatingBar = false }: FloatingDockProps) {
 	if (!children) return null;
 	return (
 		<div
 			data-slot="workspace-floating"
 			data-offset-side-panel={offsetSidePanel || undefined}
+			data-offset-floating-bar={offsetFloatingBar || undefined}
 			className={cn(
-				"pointer-events-none absolute bottom-11 z-40 flex h-[min(640px,calc(100%-5.5rem))] max-w-[calc(100%-2.5rem)] flex-col justify-end *:pointer-events-auto",
-				offsetSidePanel ? "end-5 md:end-90" : "end-5",
+				"pointer-events-none absolute z-40 flex max-w-[calc(100%-2.5rem)] flex-col justify-end duration-150 ease-out *:pointer-events-auto motion-safe:transition-[bottom,height]",
+				offsetFloatingBar ? "bottom-27 h-[min(640px,calc(100%-9.5rem))]" : "bottom-11 h-[min(640px,calc(100%-5.5rem))]",
+				offsetSidePanel ? "@3xl:end-90 end-5" : "end-5",
 			)}
 		>
 			{children}
@@ -72,7 +89,7 @@ export interface PageShellProps {
 	sidebar?: ReactNode;
 	/** 본문 폭. 목록·미디어·휴지통은 `"full"`, 설정·도구는 `"content"`(좌측 정렬 최대 640px). */
 	width?: "full" | "content";
-	/** 흰 판 아래 틀 위 상태 줄(`StatusBar`: 쪽 정보 · 플러그인 상태 · Monti). */
+	/** 흰 판 아래 틀 위 상태 줄(`StatusBar`: 언어 메뉴 · 플러그인 단추 · Monti). */
 	statusBar?: ReactNode;
 	/** 맨 위 PageHeader. */
 	header?: ReactNode;
@@ -93,7 +110,7 @@ export interface PageShellProps {
 /**
  * 목록 · 미디어 · 휴지통 · 도구 · 설정 화면의 공통 뼈대.
  * 회색 틀(`frame`) 바탕 위에 `rounded-block` 흰 판(`block`)이 그림자 없이 서고,
- * 아래 틀 위 상태 줄(`statusBar`)에 쪽 정보와 Monti 버튼을 둔다.
+ * 아래 틀 위 상태 줄(`statusBar`)에 언어 메뉴와 Monti 버튼을 둔다. 긴 목록은 본문 끝의 `LoadMore`로 이어 부른다.
  */
 export function PageShell({
 	sidebar,
@@ -218,8 +235,6 @@ export interface PageHeaderProps {
 	title: ReactNode;
 	/** 제목 옆 보조 개수(`16편` 등). `tabular-nums`를 자동 적용한다. */
 	meta?: ReactNode;
-	/** 제목·개수 옆 보조 제어(다국어 사이트의 언어 선택기 등). */
-	leading?: ReactNode;
 	/** 오른쪽 도구(검색칸, `+ 새 글` 버튼 등). */
 	actions?: ReactNode;
 }
@@ -227,7 +242,7 @@ export interface PageHeaderProps {
 /**
  * 화면 맨 위 1줄 머리: 구분선 없이 여백과 타이포 위계로 본문과 나눈다.
  */
-export function PageHeader({ title, meta, leading, actions }: PageHeaderProps) {
+export function PageHeader({ title, meta, actions }: PageHeaderProps) {
 	return (
 		<header data-slot="page-header" className="flex flex-wrap items-center justify-between gap-4">
 			<div data-slot="page-header-start" className="flex min-w-44 flex-1 items-center gap-3">
@@ -247,11 +262,6 @@ export function PageHeader({ title, meta, leading, actions }: PageHeaderProps) {
 						</span>
 					)}
 				</h1>
-				{leading ? (
-					<div data-slot="page-header-leading" className="flex shrink-0 items-center gap-2">
-						{leading}
-					</div>
-				) : null}
 			</div>
 			{actions ? (
 				<div data-slot="page-header-actions" className="flex min-w-0 max-w-full flex-wrap items-center gap-2">

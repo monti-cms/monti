@@ -14,6 +14,7 @@ import {
 	tagEntries,
 	tagId,
 } from "./builders.ts";
+import { demoTranslationData } from "./demo-translation.ts";
 import { rebuiltDoc, richDoc, shortDoc } from "./docs.ts";
 import { extremeFixtures } from "./extreme.ts";
 
@@ -104,6 +105,7 @@ function defaultFixtures(): Fixtures {
 			published_at: post.published_at,
 		};
 	}
+	const english = demoTranslationData({ clean: posts[15], outdated: posts[18] });
 	return {
 		siteName: "Monti 블로그",
 		siteRules: RULES,
@@ -132,9 +134,9 @@ function defaultFixtures(): Fixtures {
 			entry({ n: 902, collection: "posts", age: 100, slug: null, locales: { ko: "draft" }, fields: {} }),
 		],
 		trashedFolders: [],
-		publishedSnapshots,
-		translations: {},
-		translationSeen: {},
+		publishedSnapshots: { ...publishedSnapshots, ...english.publishedSnapshots },
+		translations: english.translations,
+		translationSeen: english.translationSeen,
 		keys: [
 			key(1, "openai", "작업용 OpenAI", "a1F9", 300),
 			key(2, "anthropic", "Claude", "Zq07", 200),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Folder } from "../../../data/types.ts";
-import { folderPlace, type ListingState, listingView, nextOffset } from "./listing.ts";
+import { type BatchesNow, folderPlace, type ListingState, listingView, moreFailure, nextOffset } from "./listing.ts";
 
 const folder = (id: string): Folder => ({ id, scope: "media", name: id, parent_id: null, created_at: new Date(0) });
 
@@ -65,5 +65,31 @@ describe("nextOffset", () => {
 
 	it("빈 묶음이 오면 전체 수가 더 크더라도 더 읽지 않는다", () => {
 		expect(nextOffset([batch(50, 65), batch(0, 65)])).toBeUndefined();
+	});
+});
+
+describe("moreFailure", () => {
+	const error = new Error("다음 묶음 실패");
+	const failedNow: BatchesNow = { scope: "글", pages: 1, hasMore: true, error, nextFailed: true };
+	const held = { scope: "글", pages: 1, error };
+	const quiet: BatchesNow = { ...failedNow, error: null, nextFailed: false };
+
+	it("회귀: 다음 묶음의 실패는 앞 묶음을 다시 읽는 동안에도, 다시 읽기에 성공한 뒤에도 남는다", () => {
+		expect(moreFailure(null, failedNow)).toEqual(held);
+		expect(moreFailure(held, { ...quiet, error })).toBe(held);
+		expect(moreFailure(held, quiet)).toBe(held);
+	});
+
+	it("회귀: 다음 묶음이 왔거나, 더 없거나, 다른 목록으로 바뀌었거나, 목록 자체를 다시 못 읽었으면 풀린다", () => {
+		const cleared: Partial<BatchesNow>[] = [
+			{ pages: 2 },
+			{ hasMore: false },
+			{ scope: "다른 목록" },
+			{ pages: undefined },
+			{ error: new Error("다시 읽기 실패") },
+		];
+		expect(cleared.map((change) => moreFailure(held, { ...quiet, ...change }))).toEqual(cleared.map(() => null));
+		expect(moreFailure(null, { ...failedNow, pages: undefined })).toBeNull();
+		expect(moreFailure(null, quiet)).toBeNull();
 	});
 });

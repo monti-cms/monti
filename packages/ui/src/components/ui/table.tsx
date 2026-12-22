@@ -41,12 +41,15 @@ export function TableHeader(props: Locked<"thead">) {
 	);
 }
 
-/** 표의 몸. 머리 밑줄과 첫 줄 사이를 4px 띄워, 첫 줄의 채움이 밑줄에 붙지 않게 한다. */
+/**
+ * 표의 몸. 머리 밑줄과 첫 줄 사이를 4px 띄워, 첫 줄의 채움이 밑줄에 붙지 않게 한다.
+ * 키보드로 거슬러 올라가 초점을 받은 것은 붙어 있는 머리(36px) 아래로 8px 내려와 가리지 않는다. 브라우저는 초점을 받은 요소의 여백만 보므로 줄이 아니라 그 요소에 단다.
+ */
 export function TableBody(props: Locked<"tbody">) {
 	return (
 		<tbody
 			data-slot="table-body"
-			className="transition-opacity duration-150 before:block before:h-1 before:content-[''] aria-busy:opacity-60 [&>tr:not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):hover>td]:bg-row-hover [&>tr[data-drop-target]>td]:bg-row-selected [&>tr[data-popup-open]>td]:bg-row-hover [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:bg-row-selected"
+			className="transition-opacity duration-150 before:block before:h-1 before:content-[''] aria-busy:opacity-60 [&>tr:not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):hover>td]:bg-row-hover [&>tr[data-drop-target]>td]:bg-row-selected [&>tr[data-popup-open]>td]:bg-row-hover [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:bg-row-selected [&_:is(a,button,input,[tabindex])]:scroll-mt-11"
 			{...props}
 		/>
 	);
@@ -209,7 +212,7 @@ export function TableHead({
 			{compact ? (
 				children
 			) : interactive ? (
-				<span className="relative z-20 inline-flex max-w-full items-center overflow-hidden [&_[data-slot=button]]:min-w-0 [&_[data-slot=button]]:max-w-full [&_[data-slot=button]]:shrink">
+				<span className="relative z-20 inline-flex max-w-full items-center [&_button]:min-w-0 [&_button]:max-w-full [&_button]:shrink">
 					{children}
 				</span>
 			) : (

@@ -335,7 +335,7 @@ export const SessionLivesUnderStrictMode: Story = {
 	},
 };
 
-const r9Server = { answer: () => undefined as void };
+const r9Server: { answer: () => void } = { answer: () => undefined };
 const r9 = routedScene(() => {
 	const base = seedFixtures();
 	const answered = new Promise<void>((resolve) => {

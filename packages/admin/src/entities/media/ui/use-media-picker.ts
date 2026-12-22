@@ -27,11 +27,12 @@ function usePickerPlace(imageOnly: boolean) {
 	const [search, setSearch] = useState("");
 	const [kind, setKind] = useState<MediaKind | "all">(imageOnly ? "image" : "all");
 	const folders = useQuery(folderQueries.list(client, "media"));
+	const listInput = buildMediaListInput({ folderId, search, kind, sort: "created_at", order: "desc" });
 	const list = useInfiniteQuery({
-		...mediaQueries.batches(client, buildMediaListInput({ folderId, search, kind, sort: "created_at", order: "desc" })),
+		...mediaQueries.batches(client, listInput),
 		placeholderData: keepPreviousData,
 	});
-	const { items, failed, more } = useBatches(list);
+	const { items, failed, more } = useBatches(list, JSON.stringify(listInput));
 	const allFolders = folders.data ?? [];
 	const browsing = search === "";
 	return {

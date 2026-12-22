@@ -38,16 +38,17 @@ export function useTranslationStatus({ translation, session, pushToast }: UseTra
 	// 항목마다 보내는 중인 확인과 그다음에 보낼 확인. 연달아 누르면 state가 바뀌기 전이라 ref로 둔다. 다른 항목은 바로 받는다.
 	const lanes = useRef(new Map<string, [Confirmation, Confirmation?]>());
 
-	/** 원문과 확인 상태를 다시 읽는다. 확인은 서버의 지금 원문에 적히므로, 보고 있던 원문이 옛것일 수 있다. */
+	/** 원문과 확인 상태, 목록의 `원문 바뀜` 표시를 다시 읽는다. 확인은 서버의 지금 원문에 적히므로, 보고 있던 원문이 옛것일 수 있다. */
 	const reread = () => {
 		for (const { queryKey } of [sourceOptions, statusOptions, entryQueries.translationCounts(client, id)]) {
 			void queryClient.invalidateQueries({ queryKey, exact: true });
 		}
+		void queryClient.invalidateQueries({ queryKey: [...entryQueries.all, "outdatedCounts"] });
 	};
 
-	/** 확인 하나를 보내고 적혔는지 돌려준다. */
+	/** 확인 하나를 보내고 적혔는지 돌려준다. 줄에 서 있는 동안 글을 버리고 나갔으면 저장도 확인도 보내지 않는다. */
 	async function send({ change, saveFirst }: Confirmation): Promise<boolean> {
-		if (!session) return false;
+		if (!session || session.isDiscarded()) return false;
 		try {
 			if (saveFirst && isDirty(session.getState()) && !(await session.save())) return false;
 			const answer = await client.translationStatus.update({ id, locale, ...change });

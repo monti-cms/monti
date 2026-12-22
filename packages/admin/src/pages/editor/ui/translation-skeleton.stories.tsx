@@ -4,6 +4,8 @@ import type { Block } from "../../../data/types.ts";
 import { EditorHarness, findBody, line, pressSave, putCaret } from "./story-harness.tsx";
 import {
 	addPost,
+	answerDialog,
+	chooseLocale,
 	loadedTitle,
 	openCard,
 	POST_ID,
@@ -169,5 +171,41 @@ export const UndoSlotCopy: Story = {
 		);
 		await waitFor(() => expect([slot()?.textContent, slot()?.dataset.sourcePlaceholder]).toEqual(["", "원문 첫 문단"]));
 		expect((await sourceBlock("원문 첫 문단")).ariaLabel).toBe("미확인");
+	},
+};
+
+const discarding = translationScene({
+	locale: "en",
+	delayMs: { "translationStatus.update": 1500 },
+	seed: (fixtures) =>
+		addPost(fixtures, {
+			ko: copyKo,
+			en: copyEn,
+			seen: seenOf(copyKo, { "ko-code": { link: "en-code", was: line("ko-code", "const v = 1;", "codeBlock") } }),
+		}),
+});
+
+export const DiscardDropsQueuedConfirmation: Story = {
+	name: "회귀: 덮어쓴 것을 되돌려 확인이 줄에 서 있어도, 고친 글을 버리고 나가면 버린 글도 그 확인도 서버로 보내지 않는다",
+	render: discarding.render,
+	play: async ({ canvasElement }) => {
+		const title = await loadedTitle("Hello");
+		const body = await findBody(canvasElement);
+		const confirms = () => discarding.log().filter(({ op }) => op === "translationStatus.update");
+		await pressInBlock("const v = 2;", "바뀜");
+		await userEvent.click(within(await openCard()).getByRole("button", { name: "원문으로 덮어쓰기" }));
+		await waitFor(() => expect(confirms()).toHaveLength(1));
+		await putCaret(body.querySelector("pre code"));
+		await userEvent.keyboard("{Control>}z{/Control}{Meta>}z{/Meta}");
+		await waitFor(() => expect(body.querySelector("pre")).toHaveTextContent("const v = 1;"));
+		await userEvent.type(title, " discarded");
+		await chooseLocale(/한국어/);
+		await answerDialog("나가기");
+		await loadedTitle("안녕");
+		// 앞 확인의 답이 나간 뒤에 와야, 줄에 선 확인이 버린 글을 저장하려 드는지 볼 수 있다.
+		expect(confirms()[0]?.done).toBe(false);
+		await waitFor(() => expect(confirms()[0]?.done).toBe(true), { timeout: 3000 });
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect([discarding.calls("entries.update").length, confirms().length]).toEqual([1, 1]);
 	},
 };

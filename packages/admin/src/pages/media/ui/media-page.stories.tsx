@@ -987,6 +987,27 @@ export const LoadMoreFailureWaitsForClick: Story = {
 	},
 };
 
+export const RegressionSortClearsSelection: Story = {
+	name: "회귀: 파일을 고른 뒤 정렬을 바꾸면 고른 것이 풀리고, 그 파일이 다시 보여도 저절로 골라지지 않는다",
+	render: () => {
+		resetMediaPrefs();
+		return <MediaStoryHarness client={createStoryClient(manyMedia)} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const checked = () => canvasElement.querySelectorAll('[data-slot="media-file-tile"][data-state="selected"]').length;
+		const tile = (await canvas.findByRole("link", { name: "file-1.png" })).closest("article") as HTMLElement;
+		await userEvent.click(within(tile).getByRole("checkbox"));
+		await waitFor(() => expect(checked()).toBe(1));
+		await userEvent.click(canvas.getByRole("button", { name: "정렬 기준" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "크기 · 큰 순" }));
+		// 타일이 많아 소프트웨어로 그리는 시험용 브라우저에서는 메뉴가 닫히는 움직임이 1초를 넘긴다.
+		await waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull(), { timeout: 5000 });
+		scrollToEnd(await canvas.findByRole("button", { name: "더 보기" }));
+		await waitFor(() => expect(fileTileCount(canvasElement)).toBe(75));
+		expect(checked()).toBe(0);
+	},
+};
+
 export const EmptyLibrary: Story = {
 	name: "ADM-MED-17 파일과 폴더가 모두 없으면 빈 화면 안내와 올리기 버튼을 보여 준다",
 	render: () => {

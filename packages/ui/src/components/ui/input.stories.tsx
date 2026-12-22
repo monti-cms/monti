@@ -105,9 +105,9 @@ export const WithAction: Story = {
 		await expect(offInput).toBeEnabled();
 		const offButton = offGroup.querySelector("button") as HTMLElement;
 		await expect(getComputedStyle(offButton).opacity).toBe("0.4");
-		// 칸이 꺼지면 바깥 칸만 흐려지고 버튼은 겹쳐 흐려지지 않는다.
+		// 칸이 꺼지면 값은 흐린 글자색으로 읽히고 버튼만 40%로 흐려진다.
 		const disabledGroup = canvas.getByRole("textbox", { name: "꺼진 칸" }).closest('[data-slot="input-group"]');
-		await expect(getComputedStyle(disabledGroup as HTMLElement).opacity).toBe("0.4");
-		await expect(getComputedStyle(disabledGroup?.querySelector("button") as HTMLElement).opacity).toBe("1");
+		await expect(getComputedStyle(disabledGroup as HTMLElement).opacity).toBe("1");
+		await expect(getComputedStyle(disabledGroup?.querySelector("button") as HTMLElement).opacity).toBe("0.4");
 	},
 };

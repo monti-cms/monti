@@ -54,3 +54,34 @@ export function nextOffset(batches: readonly { items: readonly unknown[]; total:
 	const loaded = batches.reduce((sum, batch) => sum + batch.items.length, 0);
 	return last && last.items.length > 0 && loaded < last.total ? loaded : undefined;
 }
+
+/** 다음 묶음을 못 불러온 일. 어느 목록에서 몇 묶음까지 읽은 뒤였는지 함께 적는다. */
+export interface MoreFailure {
+	scope: string;
+	pages: number;
+	error: unknown;
+}
+
+export interface BatchesNow {
+	/** 지금 목록의 조회 조건. */
+	scope: string;
+	/** 읽은 묶음 수. 아직 하나도 없으면 `undefined`다. */
+	pages: number | undefined;
+	hasMore: boolean;
+	/** 지금 남아 있는 조회 오류. 없으면 `null`이다. */
+	error: unknown;
+	/** 그 오류가 다음 묶음을 부르다 난 것인지. 목록을 다시 읽기 시작하면 오류가 남아 있어도 거짓이 된다. */
+	nextFailed: boolean;
+}
+
+/**
+ * 다음 묶음의 실패가 아직 풀리지 않았으면 그것을, 풀렸으면 `null`을 돌려준다. 조회는 앞 묶음만 다시 읽어도 오류를 지우므로 따로 기억한다.
+ * 다음 묶음이 왔거나, 더 없거나, 목록이 바뀌었거나, 목록 자체를 다시 읽지 못했으면 풀린 것이다.
+ */
+export function moreFailure(held: MoreFailure | null, now: BatchesNow): MoreFailure | null {
+	const { scope, pages, hasMore, error, nextFailed } = now;
+	if (pages === undefined || !hasMore) return null;
+	if (nextFailed) return { scope, pages, error };
+	if (held === null || held.scope !== scope || held.pages !== pages) return null;
+	return error === null || error === held.error ? held : null;
+}

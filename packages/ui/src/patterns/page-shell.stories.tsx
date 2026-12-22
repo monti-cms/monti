@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Rocket, Trash2 } from "lucide-react";
 import { expect, fn } from "storybook/test";
 import {
 	Button,
@@ -7,7 +7,6 @@ import {
 	Icon,
 	Input,
 	MenuItem,
-	Select,
 	SplitButton,
 	StatusDot,
 	Tab,
@@ -22,10 +21,17 @@ import {
 } from "../foundation.ts";
 import { BulkActionBar } from "./bulk-action-bar.tsx";
 import { FloatingPanel } from "./floating-panel.tsx";
+import { LoadMore } from "./load-more.tsx";
+import { LocaleMenu } from "./locale-menu.tsx";
 import { MontiLauncher } from "./monti-launcher.tsx";
 import { PageHeader, PageSection, PageShell } from "./page-shell.tsx";
 import { SearchInput } from "./search-input.tsx";
-import { Pager, StatusBar } from "./status-bar.tsx";
+import { StatusBar, StatusBarButton } from "./status-bar.tsx";
+
+const locales = [
+	{ code: "ko", name: "한국어" },
+	{ code: "en", name: "English" },
+];
 
 const meta = {
 	title: "Components/Layout/PageShell",
@@ -79,18 +85,6 @@ export const FullWidthList: Story = {
 			<PageHeader
 				title="글"
 				meta="16편"
-				leading={
-					<Select
-						size="sm"
-						aria-label="콘텐츠 언어"
-						value="ko"
-						onValueChange={fn()}
-						options={[
-							{ value: "ko", label: "한국어" },
-							{ value: "en", label: "English" },
-						]}
-					/>
-				}
 				actions={
 					<>
 						<div className="w-56">
@@ -107,24 +101,21 @@ export const FullWidthList: Story = {
 				}
 			/>
 		),
-		children: sampleTable,
+		children: (
+			<>
+				{sampleTable}
+				<LoadMore label="더 보기" paused onLoadMore={fn()} />
+			</>
+		),
 		statusBar: (
 			<StatusBar
-				start={
-					<Pager
-						page={1}
-						totalPages={6}
-						previousLabel="이전 쪽"
-						nextLabel="다음 쪽"
-						onPageChange={fn()}
-						pageSize={25}
-						pageSizes={[25, 50, 100]}
-						pageSizeLabel="한 쪽에 보일 수"
-						formatPageSize={(size) => `${size}개씩`}
-						onPageSizeChange={fn()}
-					/>
+				start={<LocaleMenu scope="site" locales={locales} value="ko" onValueChange={fn()} />}
+				plugins={
+					<>
+						<StatusBarButton icon={Rocket} label="배포" badgeCount={2} />
+						<StatusBarButton label="확인할 일" badgeCount={1} badgeTone="warning" />
+					</>
 				}
-				plugins={<span>배포 완료 · 3분 전</span>}
 				assistant={<MontiLauncher badgeCount={1} onClick={fn()} />}
 			/>
 		),
@@ -132,8 +123,8 @@ export const FullWidthList: Story = {
 	play: async ({ canvas }) => {
 		await expect(canvas.getByRole("heading", { name: /글/ })).toBeVisible();
 		await expect(canvas.getByText("16편")).toBeVisible();
-		await expect(canvas.getByText("1 / 6")).toBeVisible();
-		await expect(canvas.getByRole("button", { name: "이전 쪽" })).toBeDisabled();
+		await expect(canvas.getByRole("button", { name: "언어: 한국어" })).toBeVisible();
+		await expect(canvas.getByRole("button", { name: "더 보기" })).toBeVisible();
 	},
 };
 

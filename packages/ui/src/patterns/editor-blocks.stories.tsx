@@ -117,9 +117,12 @@ export const DownloadAndFloating: Story = {
 			<BlockImage src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="" />
 		</div>
 	),
-	play: async ({ canvas }) => {
+	play: async ({ canvas, userEvent }) => {
 		const link = canvas.getByRole("link", { name: /보고서\.pdf/ });
 		await expect([link.getAttribute("download"), link.getAttribute("target")]).toEqual(["보고서.pdf", "_blank"]);
+		await userEvent.keyboard("{Shift}");
+		link.focus();
+		await expect(getComputedStyle(link).outlineStyle).toBe("solid");
 		await expect(canvas.getByText("링크 고치기").closest('[data-monti-surface="popover"]')).not.toBeNull();
 	},
 };

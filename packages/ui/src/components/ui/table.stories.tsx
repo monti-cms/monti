@@ -1,8 +1,19 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { expect } from "storybook/test";
+import { Icon } from "../../primitives/icon.tsx";
+import { Button, type ButtonProps } from "./button.tsx";
 import { Checkbox } from "./checkbox.tsx";
+import { Popover } from "./popover.tsx";
 import { Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "./table.tsx";
+
+const HeadButton = (props: ButtonProps) => (
+	<Button variant="quiet" size="xs" {...props}>
+		<span className="min-w-0 truncate">상단 고정</span>
+		<Icon icon={ChevronDown} size="sm" />
+	</Button>
+);
 
 const POSTS = [
 	{ title: "API 키 넣기", author: "정유나", words: 1240 },
@@ -144,5 +155,31 @@ export const Selectable: Story = {
 		await expect(row("휴지통에서 되살리기")).toHaveAttribute("data-state", "selected");
 		await userEvent.click(canvas.getByRole("checkbox", { name: "API 키 넣기 고르기" }));
 		await expect(row("API 키 넣기")).toHaveAttribute("data-state", "selected");
+	},
+};
+
+export const NarrowHeadButton: Story = {
+	name: "회귀: 좁은 열의 필터 단추는 칸 안에서 말줄임으로 줄고 초점 고리는 잘리지 않는다",
+	render: () => (
+		<div className="w-60">
+			<Table layout="fixed">
+				<TableHeader>
+					<TableRow>
+						<TableHead interactive widthPercent={30}>
+							<Popover trigger={<HeadButton />}>{null}</Popover>
+						</TableHead>
+						<TableHead>제목</TableHead>
+					</TableRow>
+				</TableHeader>
+			</Table>
+		</div>
+	),
+	play: async ({ canvas }) => {
+		const button = canvas.getByRole("button", { name: "상단 고정" });
+		const head = button.closest("th") as HTMLElement;
+		await expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(head.getBoundingClientRect().right);
+		for (let box = button.parentElement; box !== head.parentElement && box; box = box.parentElement) {
+			await expect(getComputedStyle(box).overflow).toBe("visible");
+		}
 	},
 };

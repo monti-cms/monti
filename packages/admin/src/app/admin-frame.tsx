@@ -178,7 +178,7 @@ export function AdminFrame({ children }: { children: ReactNode }) {
 
 function FrameShell({ children }: { children: ReactNode }) {
 	const [collapsed, setCollapsed] = usePref("sidebarCollapsed");
-	const { popup, sidePanelOpen } = useStatusBarState();
+	const { popup, sidePanelOpen, floatingBarOpen } = useStatusBarState();
 
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
@@ -192,14 +192,14 @@ function FrameShell({ children }: { children: ReactNode }) {
 	}, [collapsed, setCollapsed]);
 
 	return (
-		<WorkspaceShell offsetSidePanel={sidePanelOpen} floatingPanel={popup === null ? undefined : <StatusBarFloating />}>
-			<div className="flex h-full min-h-0 flex-1">
-				<AdminSidebar collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} />
-				<div className="flex min-h-0 min-w-0 flex-1 flex-col">
-					<div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
-					<StatusBarView />
-				</div>
-			</div>
+		<WorkspaceShell
+			sidebar={<AdminSidebar collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} />}
+			offsetSidePanel={sidePanelOpen}
+			offsetFloatingBar={floatingBarOpen}
+			floatingPanel={popup === null ? undefined : <StatusBarFloating />}
+		>
+			<div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+			<StatusBarView />
 		</WorkspaceShell>
 	);
 }

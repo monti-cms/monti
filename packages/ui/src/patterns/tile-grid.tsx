@@ -20,6 +20,10 @@ export function TileGrid({ children }: { children: ReactNode }) {
 const FRAME =
 	"relative flex h-36 w-full items-center justify-center overflow-hidden rounded-block border transition-[border-color,box-shadow] duration-150 motion-reduce:transition-none";
 
+/** 제목 링크가 키보드 초점을 받으면 카드 틀이 초점 고리를 그린다. */
+const FRAME_FOCUS =
+	"group-has-[[data-fit=cover]:focus-visible]/tile:border-focus group-has-[[data-fit=cover]:focus-visible]/tile:ring-3 group-has-[[data-fit=cover]:focus-visible]/tile:ring-focus/16 dark:group-has-[[data-fit=cover]:focus-visible]/tile:ring-focus/24";
+
 /** 카드 테두리 상태. 고른 카드가 다른 상태보다 앞서고, 지나가는 상태(메뉴 열림)보다 또렷하게 3px로 선다. */
 const FRAME_STATE = {
 	selected: "border-primary ring-2 ring-primary",
@@ -103,6 +107,7 @@ export function TileCard({
 							FRAME,
 							surface === "block" ? "bg-block" : "bg-fill",
 							FRAME_STATE[selected ? "selected" : active ? "active" : "idle"],
+							FRAME_FOCUS,
 						)}
 					>
 						{preview}

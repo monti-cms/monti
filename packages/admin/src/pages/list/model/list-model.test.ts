@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Collection, Entry } from "../../../data/types.ts";
 import { dedupeById } from "../../../entities/folder/model/listing.ts";
+import { idOf } from "../../../fixtures/builders.ts";
 import {
 	defaultColumns,
 	deriveColumns,
@@ -213,12 +214,12 @@ describe("pages/list 순수 계산 규칙", () => {
 			folderId: "f-guide",
 			search: "  API  ",
 			status: ["draft", "changed"],
-			fieldFilters: { series: ["s-1"], tags: ["t-1", "t-2"] },
+			fieldFilters: { series: [idOf(1, 1)], tags: [idOf(1, 2), idOf(1, 3)] },
 			sort: "title",
 			order: "asc",
 		});
 		// ADM-LST-25.4
-		expect(filtered.where).toEqual({ series: { eq: "s-1" }, tags: { in: ["t-1", "t-2"] } });
+		expect(filtered.where).toEqual({ series: { eq: idOf(1, 1) }, tags: { in: [idOf(1, 2), idOf(1, 3)] } });
 		// ADM-LST-25.4
 		expect(filtered.publication).toEqual(["draft", "changed"]);
 		// ADM-LST-25.4
@@ -289,6 +290,8 @@ describe("pages/list 순수 계산 규칙", () => {
 			order: "asc" as const,
 		};
 		const query = buildListQuery(untrusted);
+		const mergedSchema = { ...CUSTOM_SCHEMA, fields: { ...POSTS_SCHEMA.fields, ...CUSTOM_SCHEMA.fields } };
+		const custom = { ...untrusted, columns: deriveColumns(mergedSchema, LABELS) };
 
 		// ADM-LST-44.1
 		expect(query).toMatchObject({ sort: "created_at", order: "desc" });
@@ -297,6 +300,21 @@ describe("pages/list 순수 계산 규칙", () => {
 
 		// ADM-LST-44.2
 		expect("where" in query).toBe(false);
+		const unusable = {
+			tags: ["안내", "1234", `prefix-${idOf(1, 2)}`, `${idOf(1, 2)}-suffix`],
+			series: ["ser-start"],
+			category: ["없는 분류"],
+			featured: ["yes"],
+		};
+		// ADM-LST-44.2
+		expect("where" in buildListQuery({ ...custom, fieldFilters: unusable })).toBe(false);
+		const mixed = { tags: ["안내", idOf(1, 2)], category: ["없는 분류", "a"], featured: ["yes", "false"] };
+		// ADM-LST-44.2
+		expect(buildListQuery({ ...custom, fieldFilters: mixed }).where).toEqual({
+			tags: { in: [idOf(1, 2)] },
+			category: { eq: "a" },
+			featured: { eq: false },
+		});
 
 		// ADM-LST-44.3
 		expect(query.publication).toEqual(["draft"]);

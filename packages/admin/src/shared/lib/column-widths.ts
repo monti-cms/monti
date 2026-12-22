@@ -12,48 +12,40 @@ export interface ColumnWidthSpec {
 	size: number;
 	/** 자동 분배 시 보장할 최소 화면 픽셀 너비(좁은 창에서 상태·날짜가 잘리지 않게). */
 	minPx?: number;
+	/** `minPx`의 합도 안 들어가는 표에서 지킬 폭. 값이 `…`로 잘리지 않는 가장 좁은 폭이다. */
+	fitPx?: number;
+}
+
+const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
+
+/** `px`를 `weights`의 비율대로 나누되, `floors`보다 좁아지는 열은 그 폭에 고정하고 남는 폭만 나머지 열에 나눈다. */
+function shareWidths(weights: readonly number[], floors: readonly number[], px: number): number[] {
+	const locked = new Set<number>();
+	for (;;) {
+		const free = weights.map((weight, i) => (locked.has(i) ? 0 : weight));
+		const rest = Math.max(0, px - sum(floors.filter((_, i) => locked.has(i))));
+		const widths = floors.map((floor, i) => (locked.has(i) ? floor : ((free[i] ?? 0) / (sum(free) || 1)) * rest));
+		const short = widths.flatMap((width, i) => (!locked.has(i) && width < (floors[i] ?? 0) ? [i] : []));
+		if (short.length === 0) return widths;
+		for (const i of short) locked.add(i);
+	}
 }
 
 /**
- * 열 가중치(`size`)를 가용 표 폭(`availablePx`)에 나눈 폭(px).
- * 좁은 창에서 `minPx` 미만으로 줄어드는 열을 먼저 바닥값으로 고정하고, 남는 폭을 나머지 열에 비율대로 나눈다.
+ * 열 가중치(`size`)를 가용 표 폭(`availablePx`)에 나눈 폭(px). `minPx`보다 좁아지는 열은 그 폭을 지킨다.
+ * 최소 폭의 합도 안 들어가는 표에서는 최소 폭의 비율대로 줄이되, 짧은 값이 든 열은 `fitPx`를 지키고 긴 글이 든 열이 더 줄어든다.
  */
 function columnWidthsPx(items: readonly ColumnWidthSpec[], availablePx: number): number[] {
-	const totalSize = items.reduce((sum, item) => sum + item.size, 0) || 1;
 	const floors = items.map((item) => Math.max(0, item.minPx ?? 0));
-	const totalFloor = floors.reduce((sum, floor) => sum + floor, 0);
-	const widths = items.map((item) => (item.size / totalSize) * availablePx);
-
-	if (totalFloor > availablePx) {
-		for (let i = 0; i < items.length; i++) {
-			widths[i] = ((floors[i] ?? 0) / totalFloor) * availablePx;
-		}
-	} else if (totalFloor > 0) {
-		const locked = new Array<boolean>(items.length).fill(false);
-		for (let pass = 0; pass < items.length; pass++) {
-			let changed = false;
-			for (let i = 0; i < items.length; i++) {
-				if (!locked[i] && (widths[i] ?? 0) < (floors[i] ?? 0)) {
-					widths[i] = floors[i] ?? 0;
-					locked[i] = true;
-					changed = true;
-				}
-			}
-			if (!changed) break;
-			let lockedSum = 0;
-			let freeSize = 0;
-			for (let i = 0; i < items.length; i++) {
-				if (locked[i]) lockedSum += widths[i] ?? 0;
-				else freeSize += items[i]?.size ?? 0;
-			}
-			const remaining = Math.max(0, availablePx - lockedSum);
-			if (freeSize <= 0) break;
-			for (let i = 0; i < items.length; i++) {
-				if (!locked[i]) widths[i] = ((items[i]?.size ?? 0) / freeSize) * remaining;
-			}
-		}
+	if (sum(floors) <= availablePx) {
+		return shareWidths(
+			items.map((item) => item.size),
+			floors,
+			availablePx,
+		);
 	}
-	return widths;
+	const fits = items.map((item) => Math.max(0, item.fitPx ?? 0));
+	return shareWidths(floors, sum(fits) <= availablePx ? fits : fits.map(() => 0), availablePx);
 }
 
 /** 열 가중치와 최소 화면 너비를 실제 가용 표 폭에 맞춰 100% 비율 맵으로 계산한다. */
@@ -96,10 +88,16 @@ export interface ResizableColumnSpec {
 	id: string;
 	defaultSize: number;
 	minPx?: number;
+	fitPx?: number;
 }
 
 const widthSpecs = (columns: readonly ResizableColumnSpec[], weights: Readonly<Record<string, number>>) =>
-	columns.map((col) => ({ id: col.id, size: weights[col.id] ?? col.defaultSize, minPx: col.minPx ?? MIN_COL_PX }));
+	columns.map((col) => ({
+		id: col.id,
+		size: weights[col.id] ?? col.defaultSize,
+		minPx: col.minPx ?? MIN_COL_PX,
+		fitPx: col.fitPx,
+	}));
 
 /** 열마다 정한 비중(없으면 기본값)으로 나눈 폭(%). */
 export function columnPercents(

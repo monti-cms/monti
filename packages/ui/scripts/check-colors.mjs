@@ -44,7 +44,7 @@ const CONTEXTS = {
 		selectors: [ROOT, LIGHT, DARK, `${DARK_ROOT} [data-monti-surface="frame"]`],
 	},
 };
-// 바탕 칸 위에 놓이는 쓰임새. 표 줄무늬는 칸이 아니라 밝기 2로 정해 제외한다.
+// 바탕 칸 위에 놓이는 쓰임새.
 const LADDER = ["frame", "block", "popover", "selected", "line", "line-soft", "row-hover", "fill", "fill-hover"];
 
 // state-layer를 덮어 볼 짝: [글자색, 바탕(null이면 놓인 판), 덮는 색(null이면 글자색에서 나온 색), 올림의 세기]. 브랜드는 `state-layer-dark`라 검정이고, 입력칸은 세기가 따로다.

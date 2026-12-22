@@ -127,7 +127,7 @@ export function useEditorTranslation({
 	useEffect(() => {
 		if (linkingSourceId === null) return;
 		const onKey = (event: KeyboardEvent) => {
-			if (isComposingKey(event)) return;
+			if (isComposingKey(event) || event.defaultPrevented) return;
 			const inBody = event.target instanceof Element && event.target.closest(".ProseMirror") !== null;
 			if (event.key === "Escape") cancelLinking();
 			else if (event.key === "Enter" && inBody && activeCursor !== null) pickLinkTarget(activeCursor.id);

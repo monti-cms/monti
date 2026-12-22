@@ -70,11 +70,12 @@ export interface ListTableProps {
 	loadMore?: ReactNode;
 }
 
-function minWidthForColumn(col?: ColumnDef): number {
-	if (col?.kind === "status") return 100;
-	if (col?.kind === "created" || col?.kind === "updated") return 92;
-	if (col?.kind === "title") return 152;
-	return MIN_COL_PX;
+/** 열의 최소 폭(`minPx`)과, 최소 폭의 합도 안 들어가는 좁은 표에서 지킬 폭(`fitPx`: 상태 · 날짜는 값 전체, 제목은 `원문 바뀜` 표시). */
+function columnFloors({ kind }: ColumnDef): { minPx: number; fitPx?: number } {
+	if (kind === "status") return { minPx: 100, fitPx: 92 };
+	if (kind === "created" || kind === "updated") return { minPx: 92, fitPx: 64 };
+	if (kind === "title") return { minPx: 152, fitPx: 104 };
+	return { minPx: MIN_COL_PX };
 }
 
 /** 목록 표: 열 리사이즈 · 정렬 · 필터 · 폴더/상위 폴더 행 · 우클릭 메뉴를 통합한다. */
@@ -122,7 +123,7 @@ export function ListTable({
 			visibleColumns.map((col) => ({
 				id: col.key,
 				defaultSize: defaultColumnSize(col),
-				minPx: minWidthForColumn(col),
+				...columnFloors(col),
 			})),
 		[visibleColumns],
 	);

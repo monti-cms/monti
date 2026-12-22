@@ -68,6 +68,7 @@ function PickerUpload({ picker, imageOnly, many }: { picker: Picker } & MediaPic
 			<input
 				ref={input}
 				type="file"
+				name="files"
 				multiple={many}
 				accept={imageOnly ? "image/*" : undefined}
 				tabIndex={-1}

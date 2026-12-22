@@ -68,7 +68,7 @@ export function DiffFrame({
 			{diff == null ? null : (
 				<div
 					data-slot="diff"
-					className={`pointer-events-none peer-focus:invisible peer-disabled:opacity-40 ${diffClassName}`}
+					className={`pointer-events-none peer-focus:invisible peer-disabled:text-ink-soft ${diffClassName}`}
 				>
 					{diff}
 				</div>

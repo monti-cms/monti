@@ -6,7 +6,6 @@ import { MediaWorkspace } from "../../../entities/media/ui/media-workspace.tsx";
 import { PublishCopyScope, usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { isDirty, saveStatus } from "../model/editor-session.ts";
-import { sourcePlaceholders } from "../model/source-value.ts";
 import { EditorDialogs, EditorToastView } from "./editor-states.tsx";
 import { PublishSplitControl } from "./editor-topbar-controls.tsx";
 import { fieldSourceNote } from "./field-source-note.tsx";
@@ -220,7 +219,7 @@ function SideEditor({
 							slug={formSource.slug}
 							fields={formSource.fields}
 							renderSource={(key, label) => fieldSourceNote(translation, key, label)}
-							sourcePlaceholders={sourcePlaceholders(data.collection.fields, sourceFields)}
+							sourceValues={sourceFields}
 							{...ctrl.formProps}
 						/>
 					</div>

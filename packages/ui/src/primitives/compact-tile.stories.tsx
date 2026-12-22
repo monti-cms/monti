@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Folder, FolderUp, MoreHorizontal } from "lucide-react";
-import { expect } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 import { Button } from "../components/ui/button.tsx";
 import { CompactTile } from "./compact-tile.tsx";
 import { Icon } from "./icon.tsx";
@@ -47,5 +47,28 @@ export const Shelf: Story = {
 		await expect(tiles.map((tile) => tile.offsetHeight)).toEqual([44, 44, 44]);
 		await expect(tiles[2]).toHaveAttribute("data-drop-target");
 		await expect(canvas.getByRole("button", { name: "더 보기" })).toBeInTheDocument();
+	},
+};
+
+export const FocusRing: Story = {
+	name: "회귀: 이름 링크가 키보드 초점을 받으면 글자가 아니라 타일이 초점 고리를 그린다",
+	render: () => (
+		<div className="w-60">
+			<CompactTile icon={<Icon icon={Folder} size="sm" />}>
+				<ItemLink fit="cover" tone="medium" href="#/c/posts?folder=a">
+					보도 자료
+				</ItemLink>
+			</CompactTile>
+		</div>
+	),
+	play: async ({ canvas, userEvent }) => {
+		const link = canvas.getByRole("link", { name: "보도 자료" });
+		const tile = link.closest("article") as HTMLElement;
+		const resting = getComputedStyle(tile).borderColor;
+		await userEvent.tab();
+		await expect(link).toHaveFocus();
+		await waitFor(() => expect(getComputedStyle(tile).boxShadow).toMatch(/0px 0px 0px 3px/));
+		await expect(getComputedStyle(tile).borderColor).not.toBe(resting);
+		await expect(getComputedStyle(link).outlineStyle).toBe("none");
 	},
 };

@@ -48,6 +48,7 @@ export function MediaEmptyState({
 						<input
 							ref={emptyUploadRef}
 							type="file"
+							name="files"
 							multiple
 							tabIndex={-1}
 							aria-hidden="true"

@@ -74,6 +74,12 @@ export function mediaIdsInValue(field: Field, value: unknown): string[] {
 	);
 }
 
+/** 조건부 필드의 원문에서 `option`에 딸린 하위 값. 원문이 다른 선택지를 골랐으면 이름이 같은 칸이 있어도 없는 것으로 본다. */
+export function sourceBranchValues(source: unknown, option: string): Record<string, unknown> | undefined {
+	const chosen = source as ConditionalFieldValue | null | undefined;
+	return chosen?.option === option ? chosen.fields : undefined;
+}
+
 /** 번역의 빈 글자 칸에 자리 표시로 보일 원문 값: 비어 있지 않은 `text` 필드만. */
 export function sourcePlaceholders(
 	fields: Record<string, Field>,

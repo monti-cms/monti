@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
+import { Button } from "./button.tsx";
 import { Field } from "./field.tsx";
 import { FieldSource } from "./field-source.tsx";
 import { Input } from "./input.tsx";
@@ -16,6 +17,15 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = { name: "기본" };
+
+export const WithoutControl: Story = {
+	name: "회귀: 버튼만 든 칸의 이름은 가리킬 칸이 없는 라벨로 서지 않는다",
+	args: { label: "대표 이미지", help: undefined, htmlLabel: false, children: <Button>미디어 선택</Button> },
+	play: async ({ canvas, canvasElement }) => {
+		await expect(canvas.getByText("대표 이미지")).toBeVisible();
+		await expect(canvasElement.querySelector("label")).toBeNull();
+	},
+};
 
 export const ErrorState: Story = {
 	name: "오류",

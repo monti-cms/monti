@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { FileText, MoreHorizontal } from "lucide-react";
-import { expect, fn } from "storybook/test";
+import { expect, fn, waitFor } from "storybook/test";
 import { Button, ContextMenuItem, Icon, RadioGroup } from "../foundation.ts";
 import { PickTile, TileCard, TileGrid } from "./tile-grid.tsx";
 
@@ -61,6 +61,28 @@ export const States: Story = {
 	play: async ({ canvas }) => {
 		await expect(canvas.getByRole("checkbox", { name: "고른 파일.pdf 고르기" })).toBeChecked();
 		await expect(canvas.getByRole("link", { name: "보도 자료.pdf" })).toHaveAttribute("href", "#/media/보도 자료.pdf");
+	},
+};
+
+export const FocusRing: Story = {
+	name: "회귀: 카드 제목이 키보드 초점을 받으면 고른 카드도 틀이 초점 고리를 그린다",
+	render: () => (
+		<div className="w-200">
+			<TileGrid>
+				{card("보도 자료.pdf")}
+				{card("고른 파일.pdf", { selected: true, anySelected: true })}
+			</TileGrid>
+		</div>
+	),
+	play: async ({ canvas, userEvent }) => {
+		for (const name of ["보도 자료.pdf", "고른 파일.pdf"]) {
+			const link = canvas.getByRole("link", { name });
+			const frame = link.closest("article")?.firstElementChild as HTMLElement;
+			await userEvent.keyboard("{Shift}");
+			link.focus();
+			await waitFor(() => expect(getComputedStyle(frame).boxShadow).toMatch(/0px 0px 0px 3px/));
+			await expect(getComputedStyle(link).outlineStyle).toBe("none");
+		}
 	},
 };
 

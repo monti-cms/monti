@@ -289,7 +289,7 @@ export const RegressionUnpublishUsesLocaleAtOpen: Story = {
 		await canvas.findByRole("link", { name: "초안과 발행본" }, { timeout: 5000 });
 		window.location.hash = "#/c/posts?locale=en";
 		await waitFor(() => expect(canvas.getByRole("button", { name: /^언어: / })).toHaveTextContent("English"));
-		const row = () => canvas.getByRole("link", { name: "초안과 발행본" }).closest("tr") as HTMLElement;
+		const row = () => canvas.getByRole("link", { name: "Drafts and published versions" }).closest("tr") as HTMLElement;
 		await waitFor(() => expect(within(row()).getByText("발행됨")).toBeVisible());
 		await userEvent.click(within(row()).getByRole("button", { name: /더보기/ }));
 		await userEvent.click(await screen.findByRole("menuitem", { name: "발행 취소" }));
@@ -351,5 +351,50 @@ export const PluginPopupAcrossScreens: Story = {
 			screen.getByRole("region", { name: "배포" }),
 			within(popup).getByRole<HTMLInputElement>("textbox", { name: "메모" }).value,
 		]).toEqual([popup, "오늘 배포"]);
+	},
+};
+
+export const RegressionEscapeClosesOneLayer: Story = {
+	name: "회귀: 글을 고른 채 배포 팝업을 열고 Escape를 누르면 팝업만 닫히고, 한 번 더 눌러야 고른 것이 풀린다",
+	args: { hash: "#/c/posts", plugins: [deployPlugin] },
+	play: async ({ canvas, userEvent }) => {
+		const row = (await canvas.findByRole("link", { name: "초안과 발행본" }, { timeout: 5000 })).closest(
+			"tr",
+		) as HTMLElement;
+		await userEvent.click(within(row).getByRole("checkbox"));
+		await userEvent.click(canvas.getByRole("button", { name: /^배포/ }));
+		await screen.findByRole("region", { name: "배포" });
+
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("region", { name: "배포" })).toBeNull());
+		expect(within(row).getByRole("checkbox")).toBeChecked();
+
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(within(row).getByRole("checkbox")).not.toBeChecked());
+	},
+};
+
+export const RegressionPopupClearsBars: Story = {
+	name: "회귀: 900×800에서 글을 고른 채 배포 팝업을 열어도 사이드바와 일괄 작업 막대를 가리지 않는다",
+	args: { hash: "#/c/posts", plugins: [deployPlugin] },
+	globals: { viewport: { value: "narrow" } },
+	parameters: { viewport: { options: { narrow: { name: "900×800", styles: { width: "900px", height: "800px" } } } } },
+	play: async ({ canvas, canvasElement, userEvent }) => {
+		await userEvent.click(await canvas.findByRole("button", { name: /^배포/ }, { timeout: 5000 }));
+		await screen.findByRole("region", { name: "배포" });
+		const box = (slot: string) => {
+			const element = canvasElement.querySelector(`[data-slot="${slot}"]`) as HTMLElement;
+			return element.getBoundingClientRect();
+		};
+		const statusBarTop = box("status-bar").top;
+		await waitFor(() => expect(statusBarTop - box("workspace-floating").bottom).toBe(4));
+
+		const row = canvas.getByRole("link", { name: "초안과 발행본" }).closest("tr") as HTMLElement;
+		await userEvent.click(within(row).getByRole("checkbox"));
+		await waitFor(() => expect(box("bulk-action-bar").top - box("workspace-floating").bottom).toBe(8));
+		expect(box("workspace-floating").left).toBeGreaterThanOrEqual(box("sidebar").right);
+
+		await userEvent.click(within(row).getByRole("checkbox"));
+		await waitFor(() => expect(statusBarTop - box("workspace-floating").bottom).toBe(4));
 	},
 };

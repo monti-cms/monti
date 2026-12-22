@@ -6,7 +6,6 @@ import { MediaWorkspace } from "../../../entities/media/ui/media-workspace.tsx";
 import { StatusBarScope, StatusBarStart } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { PublishCopyScope } from "../../../entities/schema/ui/publish-copy.tsx";
 import { isDirty, saveStatus } from "../model/editor-session.ts";
-import { sourcePlaceholders } from "../model/source-value.ts";
 import type { BodyEditorHandle, BodyHistory } from "./body-editor.tsx";
 import { EditorCanvas } from "./editor-canvas.tsx";
 import { EditorDialogs, EditorFallbackState, EditorToastView, PublishedEntryView } from "./editor-states.tsx";
@@ -203,7 +202,7 @@ function EditorScreen({
 							loading={isPublishedView && !data.publishedEntry}
 							onClose={closeSettingsAndRestoreFocus}
 							renderSource={(key, label) => fieldSourceNote(translation, key, label)}
-							sourcePlaceholders={sourcePlaceholders(data.collection.fields, sourceFields)}
+							sourceValues={sourceFields}
 							{...ctrl.formProps}
 						/>
 					) : undefined

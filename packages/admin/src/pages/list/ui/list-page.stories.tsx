@@ -6,8 +6,9 @@ import type { Entry, Folder, PublicationState, Schema, Template } from "../../..
 import type { AdminPlugin } from "../../../entities/plugin/plugin.ts";
 import { PluginsProvider } from "../../../entities/plugin/ui/plugins-provider.tsx";
 import { failBatchOnce, scrollToEnd, waitForFailedBatch } from "../../../fixtures/batches.ts";
+import { idOf } from "../../../fixtures/builders.ts";
 import { shortDoc } from "../../../fixtures/docs.ts";
-import { keyboardFocus, OUTLINED } from "../../../fixtures/keyboard-focus.ts";
+import { keyboardFocus, OUTLINED, TILE_RINGED, tileKeyboardFocus } from "../../../fixtures/keyboard-focus.ts";
 import { deployPlugin } from "../../../fixtures/plugins.tsx";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import {
@@ -22,6 +23,9 @@ import type { ListSearch } from "../model/query.ts";
 import { type CreateEntryRequest, ListPage, type OpenEntryRequest } from "./list-page.tsx";
 
 const BASE_TIME = Date.UTC(2026, 11, 10, 9, 0);
+/** 관계 필드와 그 필터가 가리키는 글의 id. 실제처럼 UUID여야 필터로 쓸 수 있다. */
+const TAG = { design: idOf(1, 801), dev: idOf(1, 802), note: idOf(1, 803), news: idOf(1, 804) };
+const SERIES = { start: idOf(1, 811), deep: idOf(1, 812) };
 
 async function waitForMenuClosed() {
 	await waitFor(() => {
@@ -153,11 +157,11 @@ function makeEntry(
 
 function makeTagAndSeries(): Entry[] {
 	return [
-		makeEntry("tag-design", "디자인", { collection: "tags", locales: { ko: "published" }, hoursAgo: 1 }),
-		makeEntry("tag-dev", "개발", { collection: "tags", locales: { ko: "published" }, hoursAgo: 2 }),
-		makeEntry("tag-note", "메모", { collection: "tags", locales: { ko: "draft" }, hoursAgo: 3 }),
-		makeEntry("ser-start", "입문", { collection: "series", locales: { ko: "published" }, hoursAgo: 1 }),
-		makeEntry("ser-deep", "심화", { collection: "series", locales: { ko: "published" }, hoursAgo: 2 }),
+		makeEntry(TAG.design, "디자인", { collection: "tags", locales: { ko: "published" }, hoursAgo: 1 }),
+		makeEntry(TAG.dev, "개발", { collection: "tags", locales: { ko: "published" }, hoursAgo: 2 }),
+		makeEntry(TAG.note, "메모", { collection: "tags", locales: { ko: "draft" }, hoursAgo: 3 }),
+		makeEntry(SERIES.start, "입문", { collection: "series", locales: { ko: "published" }, hoursAgo: 1 }),
+		makeEntry(SERIES.deep, "심화", { collection: "series", locales: { ko: "published" }, hoursAgo: 2 }),
 	];
 }
 
@@ -276,8 +280,8 @@ export const MultilingualDefault: Story = {
 			...Array.from({ length: 9 }, (_, i) =>
 				makeEntry(`p-${i + 1}`, `블로그 글 ${i + 1}`, {
 					locales: { ko: i % 2 === 0 ? "published" : "draft", en: "draft" },
-					tags: ["tag-design"],
-					series: "ser-start",
+					tags: [TAG.design],
+					series: SERIES.start,
 					hoursAgo: i + 1,
 				}),
 			),
@@ -474,28 +478,28 @@ export const SearchAndColumnFilters: Story = {
 				makeEntry("p-match", "API 핵심 안내", {
 					folderId: "f-guide",
 					locales: { ko: "draft" },
-					tags: ["tag-dev"],
-					series: "ser-start",
+					tags: [TAG.dev],
+					series: SERIES.start,
 					hoursAgo: 1,
 				}),
 				makeEntry("p-changed", "API 바뀐 안내", {
 					locales: { ko: "changed" },
-					tags: ["tag-dev"],
-					series: "ser-start",
+					tags: [TAG.dev],
+					series: SERIES.start,
 					hoursAgo: 2,
 				}),
 				makeEntry("p-pub-api", "API 발행 안내", {
 					folderId: null,
 					locales: { ko: "published" },
-					tags: ["tag-dev"],
-					series: "ser-start",
+					tags: [TAG.dev],
+					series: SERIES.start,
 					hoursAgo: 2,
 				}),
 				makeEntry("p-other", "일상 메모", {
 					folderId: null,
 					locales: { ko: "draft" },
-					tags: ["tag-note"],
-					series: "ser-deep",
+					tags: [TAG.note],
+					series: SERIES.deep,
 					hoursAgo: 3,
 				}),
 			],
@@ -610,7 +614,7 @@ export const ColumnSettingsPersistence: Story = {
 		const client = createStoryClient(() => ({
 			entries: [
 				...makeTagAndSeries(),
-				makeEntry("p-1", "열 설정 테스트 글", { tags: ["tag-design"], series: "ser-start" }),
+				makeEntry("p-1", "열 설정 테스트 글", { tags: [TAG.design], series: SERIES.start }),
 			],
 		}));
 		return <ListStoryHarness client={client} />;
@@ -1511,6 +1515,8 @@ export const LoadMoreKeepsSelection: Story = {
 	},
 };
 
+let batchFailureClient: MemoryClient | null = null;
+
 export const LoadMoreFailureWaitsForClick: Story = {
 	name: "ADM-LST-38 다음 묶음 불러오기가 실패하면 자동 재요청을 멈춰 기존 목록을 유지하고 더 보기로 다시 시도한다",
 	render: () => {
@@ -1530,6 +1536,33 @@ export const LoadMoreFailureWaitsForClick: Story = {
 		await userEvent.click(canvas.getByRole("button", { name: "더 보기" }));
 		// ADM-LST-38.4
 		await waitFor(() => expect(entryLinkCount(canvasElement)).toBe(65));
+	},
+};
+
+export const RegressionBatchFailureOutlivesRefetch: Story = {
+	name: "회귀: 다음 묶음을 못 불러온 뒤 앞 묶음만 다시 읽어도, 오류 안내가 남고 저절로 다시 부르지 않는다",
+	render: () => {
+		localStorage.clear();
+		batchFailureClient = createStoryClient(manyPosts, { failOn: { "entries.list": failBatchOnce(50) } });
+		spyOn(batchFailureClient.entries, "list");
+		return <ListStoryHarness client={batchFailureClient} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await waitForFailedBatch();
+		const list = mocked((batchFailureClient as MemoryClient).entries.list);
+		list.mockClear();
+		// 창으로 돌아온 것처럼 해 목록을 뒤에서 다시 읽게 한다.
+		window.dispatchEvent(new Event("visibilitychange"));
+		const batches = () => list.mock.calls.filter(([input]) => input?.limit === 50).map(([input]) => input?.offset);
+		await waitFor(() => expect(batches()).toEqual([0]));
+		await Promise.all(list.mock.results.map(({ value }) => value));
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		expect([batches(), entryLinkCount(canvasElement)]).toEqual([[0], 50]);
+		expect(canvas.getByRole("alert")).toBeVisible();
+
+		await userEvent.click(canvas.getByRole("button", { name: "더 보기" }));
+		await waitFor(() => expect(entryLinkCount(canvasElement)).toBe(65));
+		expect(canvas.queryByRole("alert")).toBeNull();
 	},
 };
 
@@ -1650,9 +1683,9 @@ export const FiltersAndSortInAddress: Story = {
 		onAddressChange.mockReset();
 		addressClient = createStoryClient(() => ({
 			entries: [
-				makeEntry("tag-news", "소식", { collection: "tags" }),
-				makeEntry("p-1", "소식 초안", { locales: { ko: "draft" }, tags: ["tag-news"], hoursAgo: 1 }),
-				makeEntry("p-2", "소식 발행 글", { tags: ["tag-news"], hoursAgo: 2 }),
+				makeEntry(TAG.news, "소식", { collection: "tags" }),
+				makeEntry("p-1", "소식 초안", { locales: { ko: "draft" }, tags: [TAG.news], hoursAgo: 1 }),
+				makeEntry("p-2", "소식 발행 글", { tags: [TAG.news], hoursAgo: 2 }),
 				makeEntry("p-3", "다른 초안", { locales: { ko: "draft" }, hoursAgo: 3 }),
 			],
 		}));
@@ -1660,7 +1693,7 @@ export const FiltersAndSortInAddress: Story = {
 		return (
 			<ListStoryHarness
 				client={addressClient}
-				initialSearch={{ status: ["draft"], where: { tags: ["tag-news"] }, sort: "title", order: "asc" }}
+				initialSearch={{ status: ["draft"], where: { tags: [TAG.news] }, sort: "title", order: "asc" }}
 				onSearchChange={onAddressChange}
 			/>
 		);
@@ -1673,7 +1706,7 @@ export const FiltersAndSortInAddress: Story = {
 		// ADM-LST-42.1
 		expect(asked).toMatchObject({
 			publication: ["draft"],
-			where: { tags: { in: ["tag-news"] } },
+			where: { tags: { in: [TAG.news] } },
 			sort: "title",
 			order: "asc",
 		});
@@ -1688,7 +1721,7 @@ export const FiltersAndSortInAddress: Story = {
 		// ADM-LST-42.4
 		expect(onAddressChange).toHaveBeenLastCalledWith({
 			status: ["draft"],
-			where: { tags: ["tag-news"] },
+			where: { tags: [TAG.news] },
 			sort: "created_at",
 			order: "asc",
 		});
@@ -1696,7 +1729,7 @@ export const FiltersAndSortInAddress: Story = {
 		await userEvent.click(canvas.getByRole("button", { name: "상태 필터 지우기" }));
 		// ADM-LST-42.5
 		expect(onAddressChange).toHaveBeenLastCalledWith({
-			where: { tags: ["tag-news"] },
+			where: { tags: [TAG.news] },
 			sort: "created_at",
 			order: "asc",
 		});
@@ -1838,14 +1871,14 @@ export const RegressionSearchableTagFilter: Story = {
 	render: () => {
 		localStorage.clear();
 		const tags = Array.from({ length: 60 }, (_, i) =>
-			makeEntry(`tag-${i + 1}`, `태그 ${String(i + 1).padStart(2, "0")}`, { collection: "tags", hoursAgo: i + 1 }),
+			makeEntry(idOf(1, 901 + i), `태그 ${String(i + 1).padStart(2, "0")}`, { collection: "tags", hoursAgo: i + 1 }),
 		);
 		const client = createStoryClient(() => ({
 			entries: [
 				...tags,
-				makeEntry("p-a", "마흔둘 글", { tags: ["tag-42"], hoursAgo: 1 }),
-				makeEntry("p-b", "일곱 글", { tags: ["tag-7"], hoursAgo: 2 }),
-				makeEntry("p-c", "다른 글", { tags: ["tag-1"], hoursAgo: 3 }),
+				makeEntry("p-a", "마흔둘 글", { tags: [idOf(1, 942)], hoursAgo: 1 }),
+				makeEntry("p-b", "일곱 글", { tags: [idOf(1, 907)], hoursAgo: 2 }),
+				makeEntry("p-c", "다른 글", { tags: [idOf(1, 901)], hoursAgo: 3 }),
 			],
 		}));
 		return <ListStoryHarness client={client} />;
@@ -2011,7 +2044,7 @@ export const RegressionNarrowResizeKeepsOtherColumns: Story = {
 	render: () => {
 		localStorage.clear();
 		const client = createStoryClient(() => ({
-			entries: [...makeTagAndSeries(), makeEntry("p-1", "열 너비 테스트 글", { tags: ["tag-design"] })],
+			entries: [...makeTagAndSeries(), makeEntry("p-1", "열 너비 테스트 글", { tags: [TAG.design] })],
 		}));
 		return (
 			<div data-testid="width-frame">
@@ -2353,9 +2386,9 @@ export const RegressionFocusOutlineOnLinks: Story = {
 
 		await userEvent.click(canvas.getByRole("radio", { name: "시트 보기" }));
 		await waitFor(() => expect(canvas.queryByRole("table")).toBeNull());
-		expect(await keyboardFocus(await canvas.findByRole("link", { name: "상위 폴더로" }))).toEqual(OUTLINED);
-		expect(await keyboardFocus(canvas.getByRole("link", { name: "국내" }))).toEqual(OUTLINED);
-		expect(await keyboardFocus(canvas.getByRole("link", { name: "안내 글" }))).toEqual(OUTLINED);
+		expect(await tileKeyboardFocus(await canvas.findByRole("link", { name: "상위 폴더로" }))).toEqual(TILE_RINGED);
+		expect(await tileKeyboardFocus(canvas.getByRole("link", { name: "국내" }))).toEqual(TILE_RINGED);
+		expect(await tileKeyboardFocus(canvas.getByRole("link", { name: "안내 글" }))).toEqual(TILE_RINGED);
 	},
 };
 
@@ -2465,7 +2498,7 @@ export const TagPublishFromMenu: Story = {
 		const row = await findTagRow("메모");
 		await pickInTagMenu(row, "공개");
 		// ADM-LST-33.1
-		await waitFor(() => expect(tagsClient?.entries.publish).toHaveBeenCalledWith({ id: "tag-note", locale: "ko" }));
+		await waitFor(() => expect(tagsClient?.entries.publish).toHaveBeenCalledWith({ id: TAG.note, locale: "ko" }));
 		// ADM-LST-33.2
 		await waitFor(() => expect(within(row).getByText("공개됨")).toBeVisible());
 	},
@@ -2498,7 +2531,7 @@ export const TagUnpublishAsksFirst: Story = {
 		expect(tagsClient?.entries.unpublish).not.toHaveBeenCalled();
 		await userEvent.click(within(dialog).getByRole("button", { name: "공개 취소" }));
 		// ADM-LST-35.3
-		await waitFor(() => expect(tagsClient?.entries.unpublish).toHaveBeenCalledWith({ id: "tag-design", locale: "ko" }));
+		await waitFor(() => expect(tagsClient?.entries.unpublish).toHaveBeenCalledWith({ id: TAG.design, locale: "ko" }));
 		// ADM-LST-35.4
 		await waitFor(() => expect(within(row).getByText("초안")).toBeVisible());
 	},

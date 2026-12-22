@@ -16,6 +16,7 @@ import { Anchored } from "./anchored.tsx";
 import { Dialog } from "./dialog.tsx";
 import { FloatingPanel } from "./floating-panel.tsx";
 import { PageShell, WorkspaceShell } from "./page-shell.tsx";
+import { Sidebar } from "./sidebar.tsx";
 import { TableAddStrip } from "./table-grips.tsx";
 
 // 화면과 떠 있는 판의 쌓임. 누르기는 그 자리에 실제로 있는 요소(`elementFromPoint`)에 보내, 막이 화면을 덮는지까지 본다.
@@ -49,11 +50,11 @@ async function pressAt(element: Element, keys: "[MouseLeft]" | "[MouseRight]" = 
 
 const menuClosed = () => waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
 
-function SizeMenu(props: Partial<MenuProps>) {
+function SortMenu(props: Partial<MenuProps>) {
 	return (
-		<Menu trigger={<Button>25개씩</Button>} {...props}>
-			<MenuItem>25개씩</MenuItem>
-			<MenuItem>50개씩</MenuItem>
+		<Menu trigger={<Button>정렬</Button>} {...props}>
+			<MenuItem>최신순</MenuItem>
+			<MenuItem>이름순</MenuItem>
 		</Menu>
 	);
 }
@@ -76,7 +77,7 @@ export const MenusOverPage: Story = {
 						<Folder name="가이드" />
 						<Folder name="소식" />
 					</div>
-					<SizeMenu align="end" />
+					<SortMenu align="end" />
 				</div>
 			</PageShell>
 		),
@@ -84,7 +85,7 @@ export const MenusOverPage: Story = {
 	play: async ({ canvas }) => {
 		const guide = canvas.getByRole("button", { name: "가이드" });
 		const news = canvas.getByRole("button", { name: "소식" });
-		await userEvent.click(canvas.getByRole("button", { name: "25개씩" }));
+		await userEvent.click(canvas.getByRole("button", { name: "정렬" }));
 		const menu = await screen.findByRole("menu");
 		await waitFor(() => expect(menu).toContainElement(hitAt(menu) as HTMLElement));
 		await pressAt(news);
@@ -112,7 +113,7 @@ export const MenusInDialog: Story = {
 					title="미디어 고르기"
 					headerActions={
 						<>
-							<SizeMenu align="end" />
+							<SortMenu align="end" />
 							<Select
 								size="sm"
 								aria-label="종류"
@@ -133,7 +134,7 @@ export const MenusInDialog: Story = {
 		const choose = screen.getByRole("button", { name: "선택" });
 		await waitFor(() => expect(hitAt(choose)).toBe(choose));
 
-		await userEvent.click(screen.getByRole("button", { name: "25개씩" }));
+		await userEvent.click(screen.getByRole("button", { name: "정렬" }));
 		const menu = await screen.findByRole("menu");
 		await waitFor(() => expect(menu).toContainElement(hitAt(menu) as HTMLElement));
 		await pressAt(choose);
@@ -279,5 +280,38 @@ export const MontiWindow: Story = {
 	play: async ({ canvasElement }) => {
 		const { slot, panel } = floatingHeights(canvasElement);
 		await expect(panel.height).toBe(slot.height);
+	},
+};
+
+export const FloatingBesideSidePanel: Story = {
+	name: "회귀: 뜨는 창은 작업 칸이 768px 이상일 때만 오른쪽 패널 옆으로 비켜 서고, 좁아도 사이드바를 덮지 않는다",
+	args: {
+		sidebar: <Sidebar siteName="Monti">{null}</Sidebar>,
+		offsetSidePanel: true,
+		children: (
+			<PageShell
+				sidePanel={
+					<FloatingPanel title="상세" onClose={fn()}>
+						{null}
+					</FloatingPanel>
+				}
+			>
+				{null}
+			</PageShell>
+		),
+		floatingPanel: <AiChatPanel empty onClose={fn()} />,
+	},
+	play: async ({ canvasElement }) => {
+		const box = (slot: string) =>
+			(canvasElement.querySelector(`[data-slot="${slot}"]`) as HTMLElement).getBoundingClientRect();
+		const shell = canvasElement.querySelector('[data-slot="workspace-shell"]') as HTMLElement;
+		shell.style.width = "1008px";
+		await expect(box("workspace-main").width).toBe(768);
+		await expect(box("workspace-floating").right).toBeLessThanOrEqual(box("page-shell-side-panel").left);
+		await expect(box("workspace-floating").left).toBeGreaterThanOrEqual(box("sidebar").right);
+
+		shell.style.width = "1004px";
+		await expect(box("workspace-main").right - box("workspace-floating").right).toBe(20);
+		await expect(box("workspace-floating").left).toBeGreaterThanOrEqual(box("sidebar").right);
 	},
 };

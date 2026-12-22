@@ -4,6 +4,7 @@ import type { Entry, Field as FieldSchema } from "../../../data/types.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type ConditionalFieldValue, changeConditionalOption } from "../model/editor-model.ts";
+import { sourceBranchValues, sourcePlaceholders } from "../model/source-value.ts";
 import { ChoiceField, NONE_VALUE } from "./choice-field.tsx";
 import { DateField } from "./date-field.tsx";
 import { MediaField } from "./media-field.tsx";
@@ -27,8 +28,8 @@ export interface SchemaFieldsProps extends SharedFieldProps {
 	onChange: (key: string, value: unknown) => void;
 	/** 번역 글에서 칸 이름 옆에 설 원문 상태 단추. 조건부 필드의 안쪽 값은 바깥 칸의 원문에 함께 나온다. */
 	renderSource?: (key: string, label: string) => ReactNode;
-	/** 빈 `text` 칸에 자리 표시로 보일 원문 값. 필드 키로 찾는다. */
-	placeholders?: Readonly<Record<string, string>>;
+	/** 번역 글의 원문 값. 빈 `text` 칸에 자리 표시로 보인다. */
+	sourceValues?: Record<string, unknown>;
 }
 
 /** 컬렉션 스키마 정의에 따라 모든 필드 타입을 렌더링한다. */
@@ -39,9 +40,10 @@ export function SchemaFields({
 	prefixPath = "",
 	onChange,
 	renderSource,
-	placeholders,
+	sourceValues,
 	...shared
 }: SchemaFieldsProps) {
+	const placeholders = sourcePlaceholders(fields, sourceValues);
 	return (
 		<div className="flex flex-col gap-4">
 			{Object.entries(fields).map(([key, field]) => {
@@ -58,7 +60,8 @@ export function SchemaFields({
 							label={label}
 							value={values[key]}
 							source={renderSource?.(key, label)}
-							placeholder={placeholders?.[key]}
+							placeholder={placeholders[key]}
+							sourceValue={sourceValues?.[key]}
 							onChange={(next) => onChange(key, next)}
 						/>
 					</div>
@@ -75,11 +78,23 @@ interface SchemaFieldProps extends SharedFieldProps {
 	value: unknown;
 	source: ReactNode;
 	placeholder?: string;
+	/** 원문의 값. 조건부 필드가 안쪽 칸의 자리 표시를 여기서 찾는다. */
+	sourceValue: unknown;
 	onChange: (next: unknown) => void;
 }
 
 /** 스키마 필드 하나. 원문 상태 단추(`source`)는 모든 종류에서 칸 이름 바로 옆에 선다. */
-function SchemaField({ field, path, label, value, source, placeholder, onChange, ...shared }: SchemaFieldProps) {
+function SchemaField({
+	field,
+	path,
+	label,
+	value,
+	source,
+	placeholder,
+	sourceValue,
+	onChange,
+	...shared
+}: SchemaFieldProps) {
 	const m = useMessages();
 	const { disabled = false, missingKeys = [], relationsByCollection, creatableCollections, onCreateRelation } = shared;
 	const error = missingKeys.includes(path) ? label : undefined;
@@ -177,6 +192,7 @@ function SchemaField({ field, path, label, value, source, placeholder, onChange,
 					error={error}
 					chosen={value as ConditionalFieldValue | undefined}
 					source={source}
+					sourceValue={sourceValue}
 					onChange={onChange}
 				/>
 			);
@@ -190,11 +206,22 @@ interface ConditionalFieldProps extends SharedFieldProps {
 	error: string | undefined;
 	chosen: ConditionalFieldValue | undefined;
 	source: ReactNode;
+	sourceValue: unknown;
 	onChange: (next: unknown) => void;
 }
 
 /** 조건부 필드: 고른 선택지에 딸린 칸들이 그 아래에 이어진다. */
-function ConditionalField({ options, path, label, error, chosen, source, onChange, ...shared }: ConditionalFieldProps) {
+function ConditionalField({
+	options,
+	path,
+	label,
+	error,
+	chosen,
+	source,
+	sourceValue,
+	onChange,
+	...shared
+}: ConditionalFieldProps) {
 	const m = useMessages();
 	const branch = chosen ? options[chosen.option] : undefined;
 	return (
@@ -220,6 +247,7 @@ function ConditionalField({ options, path, label, error, chosen, source, onChang
 						fields={branch.fields}
 						values={chosen.fields ?? {}}
 						prefixPath={path}
+						sourceValues={sourceBranchValues(sourceValue, chosen.option)}
 						onChange={(key, next) =>
 							onChange({ option: chosen.option, fields: { ...(chosen.fields ?? {}), [key]: next } })
 						}

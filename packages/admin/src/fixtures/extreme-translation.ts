@@ -1,5 +1,6 @@
 import type { Block, Entry } from "../data/types.ts";
 import type { EntryCopy, TranslationSeen } from "./builders.ts";
+import { changedCopy, para } from "./docs.ts";
 
 /** 컨테이너를 풀어 말단 블록을 읽는 순서로 모은다. */
 function leaves(blocks: readonly Block[]): Block[] {
@@ -7,13 +8,7 @@ function leaves(blocks: readonly Block[]): Block[] {
 }
 
 const text = (value: string) => ({ type: "text" as const, text: value });
-const para = (id: string, value: string): Block => ({ id, type: "paragraph", content: [text(value)] });
 const h2 = (id: string, value: string): Block => ({ id, type: "heading", attrs: { level: 2 }, content: [text(value)] });
-
-/** `block`의 첫 텍스트 조각을 바꾼 이전 원문 복사본(`바뀜` diff 표시용). */
-function changedCopy(block: Block, beforeText: string): Block {
-	return { ...structuredClone(block), content: [text(beforeText)] };
-}
 
 /**
  * 극단 글(`posts[0]`)의 다국어 번역본과 확인 기록을 만든다.

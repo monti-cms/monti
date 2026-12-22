@@ -28,7 +28,7 @@ export interface CompactTileProps extends Omit<ComponentProps<"article">, "class
 
 const stopPointer = (event: PointerEvent) => event.stopPropagation();
 
-/** 한 줄 타일. 이름 링크가 타일 전체를 누름 영역으로 덮고, `trailing`은 그 위(z-10)에 선다. */
+/** 한 줄 타일. 이름 링크가 타일 전체를 누름 영역으로 덮고 초점 고리도 타일이 그린다. `trailing`은 그 위(z-10)에 선다. */
 export function CompactTile({
 	variant = "solid",
 	icon,
@@ -47,6 +47,7 @@ export function CompactTile({
 			className={cn(
 				"state-layer relative flex h-11 w-full min-w-0 items-center rounded-control border",
 				VARIANT[variant],
+				"has-[[data-fit=cover]:focus-visible]:border-focus has-[[data-fit=cover]:focus-visible]:ring-3 has-[[data-fit=cover]:focus-visible]:ring-focus/16 dark:has-[[data-fit=cover]:focus-visible]:ring-focus/24",
 			)}
 			{...props}
 		>

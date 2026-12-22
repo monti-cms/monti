@@ -33,7 +33,7 @@ export function FileBlockCard({ href, downloadName, ...card }: FileBlockCardProp
 			rel="noopener noreferrer"
 			download={downloadName ?? true}
 			data-slot="file-block-link"
-			className="block rounded-control text-inherit no-underline"
+			className={cn("not-prose block rounded-control text-inherit no-underline outline-none", focusRing)}
 		>
 			<FileCardFace {...card} />
 		</a>

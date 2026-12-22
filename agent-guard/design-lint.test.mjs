@@ -52,6 +52,80 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 		assert.deepEqual(checkDesignLint(root), []);
 	});
 
+	it("임의 속성(`[속성:값]`)은 페인팅이면 토큰 값이어도, 토큰 속성이면 토큰이 아닐 때 차단한다", () => {
+		const blocked = [
+			"[background:var(--monti-fill)]",
+			"hover:[background-color:transparent]",
+			"[border-radius:8px]",
+			"[border-top-left-radius:var(--monti-corner-mark)]",
+			"[&>svg]:[outline:none]",
+			"[line-height:1.4]",
+			"[-webkit-backdrop-filter:none]",
+			"[BACKGROUND:none]",
+			"![border:0]",
+			"[border:0]!",
+			"[css-text:x]",
+			"[padding:13px]",
+			"[padding:var(--monti-a)_4px]",
+			"[margin:0_4px]",
+			"[color:red]",
+			"[z-index:999]",
+			"[--card-tint:#ff0000]",
+			"[scrollbar-color:#111_transparent]",
+		];
+		for (const token of blocked) {
+			const root = createFixture({
+				"packages/admin/src/pages/list/bad.tsx": `export const Bad = () => <div className="flex ${token}" />;`,
+			});
+			const problems = checkDesignLint(root);
+			assert.equal(problems.length, 1, `${token}\n${problems.join("\n")}`);
+			assert.ok(problems[0].includes(token), problems[0]);
+		}
+	});
+
+	it("그림자 임의 속성은 그림자 규칙이 한 번만 알린다", () => {
+		const root = createFixture({
+			"packages/admin/src/pages/list/bad.tsx": `export const Bad = () => <div className="[box-shadow:none]" />;`,
+		});
+		const problems = checkDesignLint(root);
+		assert.equal(problems.length, 1, problems.join("\n"));
+		assert.ok(problems[0].includes("shadow-float"), problems[0]);
+	});
+
+	it("className 밖의 상수에 담은 임의 속성도 차단한다", () => {
+		const root = createFixture({
+			"packages/admin/src/pages/list/bad.tsx": `const TILE = "flex [background:var(--monti-fill)]"; export const Bad = () => <div className={TILE} />;`,
+		});
+		assert.equal(checkDesignLint(root).length, 1);
+	});
+
+	it("토큰 값 · 초기화 값 · 구조 속성의 임의 속성과 속성 선택자는 통과한다", () => {
+		const root = createFixture({
+			"packages/admin/src/pages/list/ok.tsx": `
+				const picked = document.querySelector('[data-state=open]');
+				const link = document.querySelector('[href^="https://example.dev"]');
+				export const Ok = () => (
+					<div className="[color:var(--monti-ink)] [padding:0] [fill:none] [gap:var(_--monti-gap_)] [--col-w:240px] [grid-area:1/1] [scrollbar-gutter:stable] data-[state=open]:[z-index:0]" />
+				);
+			`,
+		});
+		assert.deepEqual(checkDesignLint(root), []);
+	});
+
+	it("지운 줄무늬 토큰(`row-stripe`)을 클래스와 CSS 변수 이름으로 다시 쓰지 못한다", () => {
+		const root = createFixture({
+			"packages/ui/src/row.tsx": `export const Row = () => <tr className="bg-row-stripe hover:bg-row-hover" />;`,
+			"packages/ui/styles/theme.css":
+				":root { --monti-row-stripe: var(--monti-sand-96); --color-row-stripe: var(--monti-row-stripe); --monti-row-hover: var(--monti-sand-92); }",
+		});
+		const problems = checkDesignLint(root);
+		assert.ok(problems.length >= 2, problems.join("\n"));
+		assert.ok(
+			problems.every((problem) => problem.includes("row-stripe")),
+			problems.join("\n"),
+		);
+	});
+
 	it("Tailwind 임의 색상 · 간격 · 타이포 · 모서리 · 그림자 · z-index를 차단한다", () => {
 		const root = createFixture({
 			"packages/admin/src/pages/list/bad.tsx": `

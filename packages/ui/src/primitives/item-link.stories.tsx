@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { FileText, Folder, FolderUp } from "lucide-react";
 import { expect, fn } from "storybook/test";
+import { CompactTile } from "./compact-tile.tsx";
 import { Icon } from "./icon.tsx";
 import { ItemLink } from "./item-link.tsx";
 
@@ -48,10 +49,12 @@ export const Cell: Story = {
 export const Cover: Story = {
 	name: "타일 덮개 · 타일 어디를 눌러도 열린다",
 	render: () => (
-		<div className="relative flex h-24 w-60 items-end p-3 text-ink">
-			<ItemLink fit="cover" href="#/media/1" onClick={keep}>
-				cover.png
-			</ItemLink>
+		<div className="w-60">
+			<CompactTile icon={<Icon icon={FileText} size="sm" />}>
+				<ItemLink fit="cover" href="#/media/1" onClick={keep}>
+					cover.png
+				</ItemLink>
+			</CompactTile>
 		</div>
 	),
 	play: async ({ canvas }) => {

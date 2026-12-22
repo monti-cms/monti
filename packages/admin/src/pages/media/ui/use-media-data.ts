@@ -53,7 +53,8 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 			return sameScope ? prev : undefined;
 		},
 	});
-	const { items, total, failed: mediaFailed, more } = useBatches(mediaQuery);
+	const scope = JSON.stringify(listInput);
+	const { items, total, failed: mediaFailed, more } = useBatches(mediaQuery, scope);
 	// 목록에 이미 있는 파일은 `media.get` 도착 전에도 그 기본 정보로 패널을 바로 채운다(쓰는 곳은 도착 뒤에).
 	const listedDetail = useMemo<MediaDetail | undefined>(() => {
 		const listed = items.find((item) => item.id === file);
@@ -153,10 +154,8 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 		},
 		isDetailNotFound,
 		view,
-		/** 선택을 비우는 범위: 정렬을 뺀 폴더 · 검색 · 종류. */
-		selectionScope: `${folder ?? ""}\0${searchQuery}\0${kind}`,
-		/** 스크롤 자리를 기억하고, 바뀌면 맨 위로 올리는 범위: 조회 조건 전체. */
-		scrollScope: JSON.stringify(listInput),
+		/** 선택을 비우고 스크롤을 맨 위로 올리는 범위: 조회 조건 전체(폴더 · 검색 · 종류 · 정렬). */
+		selectionScope: scope,
 		refetchAll,
 	};
 }

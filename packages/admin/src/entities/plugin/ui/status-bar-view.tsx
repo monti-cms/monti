@@ -21,7 +21,7 @@ import { type ResolvedStatusBarItem, reorderStatusBarKeys } from "../model/statu
 import type { AdminStatusBarItem } from "../plugin.ts";
 import { useStatusBarActions, useStatusBarState } from "./status-bar-store.tsx";
 
-// 앱 공통 상태 줄: 왼쪽은 지금 화면이 꽂은 언어 메뉴 · 쪽 정보, 오른쪽은 끌어 놓아 차례를 바꾸는 플러그인 단추,
+// 앱 공통 상태 줄: 왼쪽은 지금 화면이 꽂은 언어 메뉴, 오른쪽은 끌어 놓아 차례를 바꾸는 플러그인 단추,
 // 편집 화면의 `확인할 일`, 맨 끝의 Monti 단추.
 
 /** 끌어 옮길 수 있는 플러그인 단추. 같은 단추가 다른 단추를 놓을 자리도 되며 Alt+화살표 키로도 옮긴다. */

@@ -232,6 +232,14 @@ describe("글", () => {
 		expect(drafted).toMatchObject({ published_at: null, locales: { [post.source_locale]: "draft" } });
 	});
 
+	it("기본 데모의 맨 위 폴더에는 원문이 바뀐 영어 번역과 모두 확인한 영어 번역이 하나씩 있다", async () => {
+		const roots = new Set(posts().flatMap((entry) => (entry.folder_id === null ? [entry.id] : [])));
+		const english = await createMemoryClient().translationStatus.list({ collection: "posts", locale: "en" });
+		const counts = english.filter(({ id }) => roots.has(id)).map((each) => [each.outdated_count, each.unseen_count]);
+		expect(counts.filter(([outdated]) => outdated !== 0)).toEqual([[2, 0]]);
+		expect(counts.filter(([outdated, unseen]) => outdated === 0 && unseen === 0)).toHaveLength(1);
+	});
+
 	it("정렬을 고르지 않은 목록은 최근에 고친 순이고, 값이 같으면 id 순이다", async () => {
 		const client = createMemoryClient();
 		const edited = aPost(5);

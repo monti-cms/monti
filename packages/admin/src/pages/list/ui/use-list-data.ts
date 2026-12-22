@@ -156,7 +156,8 @@ export function useListData(input: UseListDataInput) {
 			return sameScope ? prev : undefined;
 		},
 	});
-	const { items: entries, total, failed: entriesFailed, more } = useBatches(entriesQuery);
+	const scope = JSON.stringify(listQueryInput);
+	const { items: entries, total, failed: entriesFailed, more } = useBatches(entriesQuery, scope);
 	// 배지에만 쓰므로, 아직 오지 않았거나 못 읽어도 목록은 그대로 선다.
 	const outdatedQuery = useQuery({
 		...entryQueries.outdatedCounts(client, input.collection, locale),
@@ -222,7 +223,7 @@ export function useListData(input: UseListDataInput) {
 		/** 지금 보일 화면. `empty`는 첫 글을 쓰라는 빈 화면, `emptyFolder`는 표 틀과 상위 폴더로를 남긴 빈 안내. */
 		view,
 		/** 선택을 비우고 스크롤을 맨 위로 올리는 범위: 조회 조건 전체(폴더 · 언어 · 검색 · 필터 · 정렬). */
-		selectionScope: JSON.stringify(listQueryInput),
+		selectionScope: scope,
 		templates: templatesQuery.data ?? [],
 		schemaReady: schemaQuery.isSuccess,
 		entriesReady: entriesQuery.data !== undefined && !entriesQuery.isPlaceholderData,

@@ -303,6 +303,26 @@ describe("떠난 세션", () => {
 		expect(updates).toEqual([["나"], ["나"]]);
 	});
 
+	it("회귀: 앞 저장이 나가 있는 동안 저장이나 발행을 눌러 두었어도, 나가기로 버린 글은 서버로 보내지 않는다", async () => {
+		const sentAfterLeaving = [];
+		for (const press of [(s: EditorSession) => s.save(), (s: EditorSession) => s.publish()]) {
+			const { session, sent, ops, answer } = scene();
+			retitle(session, "나");
+			void session.save();
+			await settle();
+			retitle(session, "버릴 제목");
+			void press(session);
+			session.discard();
+			session.detach();
+			await answer("update", { value: entry("나", AT + 1) });
+			sentAfterLeaving.push([updatesOf(sent).map(([title]) => title), ops()]);
+		}
+		expect(sentAfterLeaving).toEqual([
+			[["나"], ["update"]],
+			[["나"], ["update"]],
+		]);
+	});
+
 	it("자동 저장 타이머는 나가지 않는다", async () => {
 		const { session, sent } = scene();
 		retitle(session, "나");

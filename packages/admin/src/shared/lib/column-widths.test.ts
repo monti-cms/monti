@@ -165,6 +165,26 @@ describe("computeColumnWidthPercents", () => {
 	});
 });
 
+describe("최소 폭의 합도 안 들어가는 표", () => {
+	const items = [
+		{ id: "title", size: 540, minPx: 152, fitPx: 104 },
+		{ id: "status", size: 120, minPx: 100, fitPx: 92 },
+		...["tags", "slug", "summary", "cover"].map((id) => ({ id, size: 200, minPx: 80 })),
+		{ id: "created_at", size: 120, minPx: 92, fitPx: 64 },
+		{ id: "updated_at", size: 120, minPx: 92, fitPx: 64 },
+	];
+	const widthsAt = (px: number) =>
+		Object.values(computeColumnWidthPercents(items, px)).map((percent) => Math.round((percent / 100) * px));
+
+	it("회귀: 상태 · 날짜 · 제목은 값이 잘리지 않는 폭을 지키고 긴 글이 든 열이 더 줄어든다", () => {
+		expect(widthsAt(516)).toEqual([104, 92, 48, 48, 48, 48, 64, 64]);
+	});
+
+	it("지킬 폭의 합도 안 들어가면 모든 열을 최소 폭의 비율대로 줄인다", () => {
+		expect(widthsAt(300)).toEqual([60, 40, 32, 32, 32, 32, 37, 37]);
+	});
+});
+
 describe("computeColumnWidthPercents 경계", () => {
 	const three = [
 		{ id: "a", size: 100, minPx: 100 },

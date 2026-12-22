@@ -43,6 +43,29 @@ export function hasActiveFilters(state: Pick<ListQueryState, "search" | "status"
 	return Object.values(state.fieldFilters).some((values) => values.length > 0);
 }
 
+const ENTRY_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** 열의 종류에 맞는 값만 남긴다. core는 글 id가 아닌 관계 값이나 없는 선택지가 하나라도 섞이면 조회 전체를 거절한다. */
+function usableValues({ fieldType, options }: ColumnDef, values: readonly string[]): readonly string[] {
+	if (fieldType === "relation") return values.filter((value) => ENTRY_ID.test(value));
+	if (fieldType === "boolean") return values.filter((value) => value === "true" || value === "false");
+	if (options) return values.filter((value) => options.includes(value));
+	return values;
+}
+
+/** 거를 수 있는 필드 열의 쓸 수 있는 값만 남기고, 남은 값이 없는 열은 뺀다. */
+function pickFieldFilters(
+	fieldFilters: ListFilters["fieldFilters"],
+	byKey: ReadonlyMap<string, ColumnDef>,
+): ListFilters["fieldFilters"] {
+	const picked = Object.entries(fieldFilters).flatMap(([key, values]) => {
+		const col = byKey.get(key);
+		const usable = col?.filterable && col.kind !== "status" ? usableValues(col, values) : [];
+		return usable.length > 0 ? [[key, usable] as const] : [];
+	});
+	return Object.fromEntries(picked);
+}
+
 /** 이 목록에서 쓸 수 있는 필터와 정렬만 남긴다. 주소에 모르는 값이 있어도 화면과 조회가 같은 조건을 쓴다. */
 export function pickListFilters(
 	{ status, fieldFilters, sort, order }: ListFilters,
@@ -50,16 +73,10 @@ export function pickListFilters(
 	isMultilingual: boolean,
 ): ListFilters & { status: RowStatus[] } {
 	const byKey = new Map(columns.map((col) => [col.key, col]));
-	const isField = (key: string) => {
-		const col = byKey.get(key);
-		return Boolean(col?.filterable && col.kind !== "status");
-	};
 	const known = byKey.get(sort)?.sortable;
 	return {
 		status: ROW_STATUSES.filter((item) => status.includes(item) && (isMultilingual || item !== "untranslated")),
-		fieldFilters: Object.fromEntries(
-			Object.entries(fieldFilters).filter(([key, values]) => values.length > 0 && isField(key)),
-		),
+		fieldFilters: pickFieldFilters(fieldFilters, byKey),
 		sort: known ? sort : DEFAULT_SORT.key,
 		order: known ? order : DEFAULT_SORT.order,
 	};

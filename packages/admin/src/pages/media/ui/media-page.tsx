@@ -7,6 +7,7 @@ import { MediaLoadError } from "../../../entities/media/ui/media-load-error.tsx"
 import {
 	StatusBarScope,
 	useStatusBarContext,
+	useStatusBarFloatingBar,
 	useStatusBarSidePanel,
 } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -163,6 +164,7 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 
 	useStatusBarContext({ screen: "media" });
 	useStatusBarSidePanel(Boolean(sidePanel));
+	useStatusBarFloatingBar(effectiveSelectedIds.size > 0);
 
 	return (
 		<>
@@ -218,7 +220,7 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 						) : undefined
 					}
 				>
-					{ready ? <ScopeScroll scope={data.scrollScope} /> : null}
+					{ready ? <ScopeScroll scope={data.selectionScope} /> : null}
 					{data.view === "loading" ? (
 						<MediaLoadingState />
 					) : data.view === "error" ? (

@@ -5,15 +5,21 @@ import { useStatusBarActions, useStatusBarState } from "./status-bar-store.tsx";
 
 // 상태 줄 단추가 연 우하단 창 하나: Monti 창, 확인할 일, 플러그인 팝업.
 
-/** 화면 위에 열린 대화상자 · 메뉴 · 팝오버. 이것들이 Escape를 먼저 받는다. */
-const OPEN_OVERLAY = '[role="dialog"], [role="alertdialog"], [role="menu"], [data-slot="popover-content"]';
+/** 화면 위에 열린 대화상자 · 메뉴 · 선택 목록 · 팝오버. 이것들이 Escape를 먼저 받는다. */
+const OPEN_OVERLAY =
+	'[role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [data-slot="popover-content"]';
 
-/** 확인할 일 · 플러그인 팝업은 Escape로 닫는다. 위에 열린 다른 창이 있으면 그 창이 먼저 닫힌다. */
+/** 열린 창(Monti 창 포함)은 Escape로 닫는다. 위에 열린 다른 창이 있으면 그 창이 먼저 닫히고, 아래 화면은 다음 Escape부터 받는다. */
 function useEscapeToClose(active: boolean, close: () => void) {
-	useEscapeKey(active, () => {
-		if (document.body.querySelector(OPEN_OVERLAY)) return;
-		close();
-	});
+	useEscapeKey(
+		active,
+		(event) => {
+			if (document.body.querySelector(OPEN_OVERLAY)) return;
+			event.preventDefault();
+			close();
+		},
+		{ capture: true },
+	);
 }
 
 /** 열린 창. 아무것도 열려 있지 않으면 `null`이다. 플러그인 팝업은 맥락이 바뀌어도 새로 마운트되지 않는다. */

@@ -3,7 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Block } from "../../../data/types.ts";
 import { seoPlugin, summaryCheckPlugin } from "../../../fixtures/plugins.tsx";
 import { openStatusPopup } from "../../../fixtures/status-bar.ts";
-import { DRAFT_ID } from "./story-fixtures.ts";
+import { DRAFT_ID, makeBaseSchema } from "./story-fixtures.ts";
 import { EditorHarness, findBody, line, press, pressSave, putCaret } from "./story-harness.tsx";
 import {
 	addPost,
@@ -837,6 +837,40 @@ export const EmptyTitleShowsSourceTitle: Story = {
 		expect(title.value).toBe("");
 		// ADM-TRN-42.2
 		await waitFor(() => expect(title.placeholder).toBe("안녕"));
+	},
+};
+
+const branchFields = { url: { type: "text" as const, label: "주소 링크" } };
+const conditional = translationScene({
+	locale: "en",
+	seed: (fixtures) => {
+		fixtures.schema = {
+			...makeBaseSchema({
+				from: {
+					type: "conditional",
+					label: "출처",
+					options: { web: { fields: branchFields }, book: { fields: branchFields } },
+				},
+			}),
+			locales: ["ko", "en"],
+		};
+		addPost(fixtures, {
+			ko: { ...KO, fields: { ...KO.fields, from: { option: "web", fields: { url: "https://example.dev" } } } },
+			en: { ...EN, fields: { ...EN.fields, from: { option: "web", fields: {} } } },
+		});
+	},
+});
+
+export const ConditionalSourcePlaceholder: Story = {
+	name: "회귀: 조건부 필드의 빈 하위 칸은 원문과 같은 선택지일 때만 원문 값을 자리 표시로 보인다",
+	render: conditional.render,
+	play: async ({ canvas }) => {
+		await userEvent.click(await canvas.findByRole("button", { name: "글 설정" }));
+		const url = () => canvas.findByRole<HTMLInputElement>("textbox", { name: "주소 링크" });
+		await waitFor(async () => expect((await url()).placeholder).toBe("https://example.dev"));
+		await userEvent.click(canvas.getByRole("combobox", { name: "출처" }));
+		await userEvent.click(await screen.findByRole("option", { name: "book" }));
+		await waitFor(async () => expect((await url()).placeholder).toBe(""));
 	},
 };
 

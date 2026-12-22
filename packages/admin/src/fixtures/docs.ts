@@ -23,6 +23,14 @@ const heading = (level: number, value: string): Block => ({
 	content: [text(value)],
 });
 
+/** `id`를 정해 둔 문단. 번역 본문처럼 원문 블록과 이어야 할 때 쓴다. */
+export const para = (id: string, value: string): Block => ({ id, type: "paragraph", content: [text(value)] });
+
+/** `block`의 글을 `beforeText`로 바꾼 이전 원문(`바뀜` 비교용). */
+export function changedCopy(block: Block, beforeText: string): Block {
+	return { ...structuredClone(block), content: [text(beforeText)] };
+}
+
 /** 짧은 본문: 문단 둘. */
 export function shortDoc(title: string): Doc {
 	return {

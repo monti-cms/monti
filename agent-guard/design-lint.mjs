@@ -58,6 +58,10 @@ const REMOVED_TOKENS = [
 		/--monti-(?:label|muted|border|divider|control-ring|segment-active|brand-eye|danger-hover)(?![\w-])/g,
 		"`--monti-ink-soft` · `--monti-line` · `--monti-line-soft` · `--monti-line-strong` · `--monti-selected`",
 	],
+	[
+		/(?<![\w-])(?:bg|text|border|ring|fill)-row-stripe(?![\w-])|--(?:color|monti)-row-stripe(?![\w-])/g,
+		"줄무늬 없음(가리킨 줄은 `row-hover`, 고른 줄은 `row-selected`)",
+	],
 ];
 
 // 원본(Base) 토큰: `theme.css` 안에서만 참조하고 화면·부품 코드에서 직접 쓰지 못하게 차단한다.
@@ -269,7 +273,7 @@ function walkFiles(dir, predicate, results = []) {
 
 /**
  * Tailwind 변형 접두사(`hover:`, `dark:`, `data-[state=open]:`, `[&>svg]:` 등)를 떼고
- * 본체 유틸리티만 돌려준다. 괄호 안의 콜론(`bg-[color:var(...)]`)은 자르지 않는다.
+ * `!` 표시도 뗀 본체 유틸리티만 돌려준다. 괄호 안의 콜론(`bg-[color:var(...)]`)은 자르지 않는다.
  */
 function stripVariants(token) {
 	let depth = 0;
@@ -281,7 +285,8 @@ function stripVariants(token) {
 		else if (ch === ":" && depth === 0) lastColon = i;
 	}
 	const base = lastColon >= 0 ? token.slice(lastColon + 1) : token;
-	return base.startsWith("!") ? base.slice(1) : base;
+	// `!` 표시는 앞(`!p-4`)과 뒤(`p-4!`) 어디에나 올 수 있다.
+	return base.replace(/^!/, "").replace(/!$/, "");
 }
 
 function isMontiVar(value) {
@@ -302,6 +307,29 @@ function isAlreadyReportedElsewhere(rawToken, base) {
 	return false;
 }
 
+/** 임의 속성 `[속성:값]`을 나눈다. 선택자(`[data-state=open]`)처럼 속성이 아닌 것은 `undefined`다. */
+function arbitraryProperty(base) {
+	const match = /^\[(-{0,2}[a-z][\w-]*):(.*)\]$/is.exec(base);
+	if (!match) return undefined;
+	const [, prop, rest] = match;
+	// Tailwind는 임의 값의 `_`를 띄어쓰기로 읽는다. CSS 속성 이름은 대소문자를 가리지 않는다.
+	return { prop: prop.startsWith("--") ? prop : prop.toLowerCase(), value: rest.replaceAll("_", " ").trim() };
+}
+
+/** 임의 속성은 인라인 `style`과 같은 규칙을 받는다: 페인팅 속성은 값과 상관없이, 토큰 속성은 토큰이 아닌 값이면 막는다. */
+function arbitraryPropertyProblem({ prop, value }) {
+	if (!prop.startsWith("--")) {
+		const name = kebabToCamel(prop);
+		if (ADMIN_PAINTING_STYLE_PROPS.has(name) || name === "cssText") {
+			return "은 페인팅 속성이라 `packages/admin/src`에서 직접 쓰지 마세요. 시각 부품은 `@monti-cms/ui`에 구현하세요.";
+		}
+		if (BLOCKED_STYLE_PROPS.has(name) && !ALLOWED_STYLE_KEYWORDS.has(value.toLowerCase()) && !isMontiVar(value)) {
+			return "은 디자인 토큰 우회입니다. `theme.css` 토큰 또는 표준 Tailwind 스케일을 사용하세요.";
+		}
+	}
+	return RAW_COLOR_VALUE.test(value) ? "의 생 색상을 금지합니다. `theme.css`의 Monti 토큰을 사용하세요." : undefined;
+}
+
 /** 문자열 토큰에서 직접 페인팅 유틸리티, 색상 투명도(`/NN`), 디자인 토큰 우회 임의 값, 음수 마진을 찾는다. */
 function checkClassString(text, relative, line, inClassAttr, problems) {
 	for (const rawToken of text.split(/\s+/)) {
@@ -313,16 +341,14 @@ function checkClassString(text, relative, line, inClassAttr, problems) {
 			);
 			continue;
 		}
-		if (inClassAttr && rawToken.includes("[") && base.startsWith("[") && base.endsWith("]")) {
-			const inner = base.slice(1, -1);
-			if (RAW_COLOR_VALUE.test(inner)) {
-				problems.push(
-					`${relative}:${line}: Tailwind 임의 색상 \`${rawToken}\`을 금지합니다. \`theme.css\`의 Monti 토큰을 사용하세요.`,
-				);
-			}
+		if (isAlreadyReportedElsewhere(rawToken, base)) continue;
+		// 클래스를 상수에 담아 우회하지 못하게, 속성 이름을 아는 임의 속성은 className 밖의 문자열에서도 본다.
+		const property = arbitraryProperty(base);
+		if (property) {
+			const problem = arbitraryPropertyProblem(property);
+			if (problem) problems.push(`${relative}:${line}: Tailwind 임의 속성 \`${rawToken}\`${problem}`);
 			continue;
 		}
-		if (isAlreadyReportedElsewhere(rawToken, base)) continue;
 		if (inClassAttr && rawToken.includes("[")) {
 			const match = BLOCKED_ARBITRARY_PREFIX.exec(base);
 			if (match && !ADMIN_PAINTING_CLASS.test(base)) {

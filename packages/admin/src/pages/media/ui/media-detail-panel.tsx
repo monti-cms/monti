@@ -82,7 +82,7 @@ function MediaNameField({
 	};
 
 	const handleNameKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-		if (isComposingKey(event)) return;
+		if (isComposingKey(event) || event.defaultPrevented) return;
 		if (event.key === "Enter") {
 			event.preventDefault();
 			skipBlurRef.current = true;
@@ -187,6 +187,7 @@ export function MediaDetailPanel({
 					<input
 						ref={replaceInputRef}
 						type="file"
+						name="file"
 						tabIndex={-1}
 						aria-hidden="true"
 						aria-label={m.media.replace}

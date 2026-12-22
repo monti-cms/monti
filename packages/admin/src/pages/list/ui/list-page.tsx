@@ -2,7 +2,7 @@ import { PageShell } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { LoadMoreItems } from "../../../entities/folder/ui/load-more-items.tsx";
-import { StatusBarScope } from "../../../entities/plugin/ui/status-bar-scope.tsx";
+import { StatusBarScope, useStatusBarFloatingBar } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { PublishCopyScope, usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { SearchChangeOptions } from "../../../shared/lib/search-change.ts";
@@ -112,6 +112,7 @@ function ListPageBody({
 		onCreateEntry?.({ collection, locale: data.locale, folderId: data.currentFolderId, templateId });
 
 	const effectiveSelectedIds = selection.selectedIds;
+	useStatusBarFloatingBar(effectiveSelectedIds.size > 0);
 	const ready = data.view !== "loading" && data.view !== "error";
 	const emptyState = listEmptyNotice(data.view, state.clearAllFilters);
 	const loadMore = <LoadMoreItems more={data.more} />;

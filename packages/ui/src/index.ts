@@ -176,8 +176,6 @@ export {
 } from "./patterns/source-marks.tsx";
 export { SourceSplit, type SourceSplitLabels, type SourceSplitProps } from "./patterns/source-split.tsx";
 export {
-	Pager,
-	type PagerProps,
 	StatusBar,
 	StatusBarButton,
 	type StatusBarButtonProps,

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Block, Doc, Field, TranslationStatus } from "../../../data/types.ts";
-import { type SourceValueWords, sourcePlaceholders, sourceValueText } from "./source-value.ts";
+import { type SourceValueWords, sourceBranchValues, sourcePlaceholders, sourceValueText } from "./source-value.ts";
 import { blockIdSet, localeItems, parseSplitRatio, sourceUnits, withConfirmed } from "./translation-model.ts";
 
 const line = (id: string, text: string): Block => ({ id, type: "paragraph", content: [{ type: "text", text }] });
@@ -202,6 +202,15 @@ describe("원문 필드 값의 글", () => {
 			name: "디자인",
 		});
 		expect(sourcePlaceholders(schema, undefined)).toEqual({});
+	});
+	it("회귀: 조건부 필드의 하위 원문 값은 같은 선택지를 골랐을 때만 나온다", () => {
+		const source = { option: "link", fields: { url: "/a" } };
+		expect([
+			sourceBranchValues(source, "link"),
+			sourceBranchValues(source, "file"),
+			sourceBranchValues(undefined, "link"),
+			sourceBranchValues(null, "link"),
+		]).toEqual([{ url: "/a" }, undefined, undefined, undefined]);
 	});
 });
 

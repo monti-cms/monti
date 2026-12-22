@@ -60,9 +60,11 @@ import { AiChatPanel } from "./ai-chat-panel.tsx";
 import { BulkActionBar } from "./bulk-action-bar.tsx";
 import { EditorTopbar } from "./editor-topbar.tsx";
 import { FloatingPanel } from "./floating-panel.tsx";
+import { LoadMore } from "./load-more.tsx";
+import { LocaleMenu } from "./locale-menu.tsx";
 import { MontiLauncher } from "./monti-launcher.tsx";
 import { PageHeader, PageSection, PageShell, WorkspaceShell } from "./page-shell.tsx";
-import { Pager, StatusBar } from "./status-bar.tsx";
+import { StatusBar } from "./status-bar.tsx";
 import { SuggestedText, SuggestionCard } from "./suggestion.tsx";
 
 // 시안(목록 · 설정 · 편집)을 부품만으로 다시 세운 화면 미리보기. 다홍과 중립색의 실제 균형을 밝은/어두운 테마에서 본다.
@@ -570,20 +572,6 @@ function ListScreen() {
 										</MenuItem>
 									))}
 								</Menu>
-								<Menu
-									trigger={
-										<Button variant="secondary" aria-label="콘텐츠 언어">
-											{LOCALE_LABELS[locale]}
-											<Icon icon={ChevronDown} size="sm" />
-										</Button>
-									}
-								>
-									{Object.entries(LOCALE_LABELS).map(([code, label]) => (
-										<MenuItem key={code} onClick={() => setLocale(code)}>
-											{label}
-										</MenuItem>
-									))}
-								</Menu>
 								<fieldset
 									aria-label="보기 방식"
 									className={`m-0 inline-flex h-7.5 items-center gap-0.5 border-0 p-0.5 ${PILL_SURFACE}`}
@@ -667,17 +655,11 @@ function ListScreen() {
 				statusBar={
 					<StatusBar
 						start={
-							<Pager
-								page={1}
-								totalPages={6}
-								previousLabel="이전 쪽"
-								nextLabel="다음 쪽"
-								onPageChange={() => {}}
-								pageSize={25}
-								pageSizes={[25, 50, 100]}
-								pageSizeLabel="한 쪽에 보일 수"
-								formatPageSize={(size) => `${size}개씩`}
-								onPageSizeChange={() => {}}
+							<LocaleMenu
+								scope="site"
+								locales={Object.entries(LOCALE_LABELS).map(([code, name]) => ({ code, name }))}
+								value={locale}
+								onValueChange={setLocale}
 							/>
 						}
 						plugins={<span>배포 완료 · 3분 전</span>}
@@ -779,6 +761,7 @@ function ListScreen() {
 						</TableBody>
 					</Table>
 				)}
+				<LoadMore label="더 보기" paused onLoadMore={() => {}} />
 			</PageShell>
 		</Workspace>
 	);
