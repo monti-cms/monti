@@ -7,7 +7,17 @@ import { Button, type ButtonProps } from "./button.tsx";
 import { Checkbox } from "./checkbox.tsx";
 import { Popover } from "./popover.tsx";
 import { ScrollArea } from "./scroll-area.tsx";
-import { Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "./table.tsx";
+import {
+	Table,
+	TableBody,
+	TableCaption,
+	TableCell,
+	TableFooter,
+	TableHead,
+	TableHeader,
+	TableRow,
+	TableSpacerRow,
+} from "./table.tsx";
 
 const HeadButton = (props: ButtonProps) => (
 	<Button variant="quiet" size="xs" {...props}>
@@ -112,19 +122,11 @@ function SelectableTable() {
 			else next.delete(title);
 			return next;
 		});
-	const all = picked.size === POSTS.length;
 	return (
 		<Table>
 			<TableHeader>
 				<TableRow>
-					<TableHead compact>
-						<Checkbox
-							aria-label="모두 고르기"
-							checked={all}
-							indeterminate={picked.size > 0 && !all}
-							onCheckedChange={(on) => setPicked(new Set(on ? POSTS.map((post) => post.title) : []))}
-						/>
-					</TableHead>
+					<TableHead compact />
 					<TableHead grow>제목</TableHead>
 					<TableHead>글쓴이</TableHead>
 				</TableRow>
@@ -230,5 +232,74 @@ export const BleedHeader: Story = {
 		await expect(widths()).toEqual([592, 640]);
 		viewport.scrollTop = 0;
 		await waitFor(() => expect(band()).toBeNull());
+	},
+};
+
+/** 셀 사이의 세로선: 셀마다 오른쪽 끝에 선이 섰으면 그 높이(px), 없으면 0. */
+const dividers = (root: HTMLElement) =>
+	[...root.querySelectorAll("th")].map((head) => {
+		const mark = getComputedStyle(head, "::after");
+		return mark.content === "none" ? 0 : Number.parseFloat(mark.height);
+	});
+
+export const HeadDividers: Story = {
+	name: "머리 셀 사이에는 머리 높이보다 짧은 세로선이 서고, 체크 상자나 아이콘만 든 셀 옆에는 서지 않는다",
+	render: () => (
+		<Table>
+			<TableHeader>
+				<TableRow>
+					<TableHead compact />
+					<TableHead grow>제목</TableHead>
+					<TableHead>글쓴이</TableHead>
+					<TableHead align="end">글자 수</TableHead>
+					<TableHead compact />
+				</TableRow>
+			</TableHeader>
+		</Table>
+	),
+	play: async ({ canvasElement }) => {
+		await expect(dividers(canvasElement)).toEqual([0, 14, 14, 0, 0]);
+	},
+};
+
+export const ResizeDivider: Story = {
+	name: "폭을 조절하는 머리 셀은 쉴 때도 손잡이 자리에 같은 짧은 세로선이 선다",
+	render: () => (
+		<Table layout="fixed">
+			<TableHeader>
+				<TableRow>
+					<TableHead onResize={() => {}} resizeLabel="제목 열 너비 조절">
+						제목
+					</TableHead>
+					<TableHead>글쓴이</TableHead>
+				</TableRow>
+			</TableHeader>
+		</Table>
+	),
+	play: async ({ canvas, canvasElement }) => {
+		const line = canvas.getByRole("button", { name: "제목 열 너비 조절" }).firstElementChild as HTMLElement;
+		const { width, height, backgroundColor } = getComputedStyle(line);
+		await expect([width, height, dividers(canvasElement)]).toEqual(["1px", "14px", [0, 0]]);
+		await expect(backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
+	},
+};
+
+export const SpacerRow: Story = {
+	name: "그리지 않은 줄들의 자리는 빈 줄이 지키고, 화면 읽기에는 없다",
+	render: () => (
+		<Table>
+			<TableBody>
+				<TableSpacerRow height={400} colSpan={1} />
+				<TableRow>
+					<TableCell>글 11</TableCell>
+				</TableRow>
+				<TableSpacerRow height={0} colSpan={1} />
+			</TableBody>
+		</Table>
+	),
+	play: async ({ canvas, canvasElement }) => {
+		const spacers = canvasElement.querySelectorAll<HTMLElement>('[data-slot="table-spacer"]');
+		await expect([...spacers].map((row) => row.offsetHeight)).toEqual([400]);
+		await expect(canvas.getAllByRole("row")).toHaveLength(1);
 	},
 };

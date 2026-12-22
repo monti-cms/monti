@@ -12,6 +12,7 @@ export function LoadMoreItems({ more }: { more: LoadMoreState }) {
 			retryLabel={m.list.retry}
 			loading={more.loading}
 			paused={more.paused}
+			loaded={more.loaded}
 			error={more.failed ? m.list.loadMoreError : undefined}
 			onLoadMore={more.load}
 		/>

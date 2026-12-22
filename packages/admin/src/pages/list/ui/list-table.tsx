@@ -1,24 +1,13 @@
-import {
-	Button,
-	Checkbox,
-	ContextMenu,
-	Icon,
-	PageCanvas,
-	Table,
-	TableBody,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "@monti-cms/ui";
+import { Button, ContextMenu, Icon, PageCanvas, Table, TableHead, TableHeader, TableRow } from "@monti-cms/ui";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
 import type { Entry } from "../../../data/types.ts";
-import type { HeaderCheckState } from "../../../entities/folder/model/mixed-selection.ts";
-import type { FolderListing } from "../../../entities/folder/model/shelf.ts";
+import { type FolderListing, listingRows } from "../../../entities/folder/model/shelf.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { MIN_COL_PX } from "../../../shared/lib/column-widths.ts";
 import { useResizableColumns } from "../../../shared/ui/data-table.tsx";
+import { VirtualTableBody } from "../../../shared/ui/virtual-list.tsx";
 import { type ColumnDef, columnAlign, defaultColumnSize } from "../model/columns.ts";
 import { isOutdated, type RowStatus } from "../model/rows.ts";
 import { ColumnFilterPopover } from "./list-column-controls.tsx";
@@ -39,7 +28,6 @@ export interface ListTableProps {
 	selectedLocale: string;
 	isMultilingual: boolean;
 	selectedIds: ReadonlySet<string>;
-	checkState: HeaderCheckState;
 	sort: string;
 	order: "asc" | "desc";
 	statusFilter: readonly RowStatus[];
@@ -51,8 +39,7 @@ export interface ListTableProps {
 	canvasActions: CanvasMenuActions;
 	folderActions: FolderMenuActions;
 	entryActions: EntryMenuActions;
-	onToggleSelectAll: (checked: boolean) => void;
-	onToggleSelect: (id: string, checked: boolean) => void;
+	onToggleSelect: (id: string, checked: boolean, shiftKey: boolean) => void;
 	onSort: (key: string) => void;
 	onSortSelect: (key: string, order: "asc" | "desc" | null) => void;
 	onStatusFilterChange: (next: RowStatus[]) => void;
@@ -91,7 +78,6 @@ export function ListTable({
 	selectedLocale,
 	isMultilingual,
 	selectedIds,
-	checkState,
 	sort,
 	order,
 	statusFilter,
@@ -102,7 +88,6 @@ export function ListTable({
 	canvasActions,
 	folderActions,
 	entryActions,
-	onToggleSelectAll,
 	onToggleSelect,
 	onSort,
 	onSortSelect,
@@ -135,10 +120,14 @@ export function ListTable({
 		onReset: onResetColumnWidths,
 	});
 
-	const folderColumns = {
-		columnKeys: visibleColumns.map((col) => col.key),
-		titleKey: visibleColumns.find((col) => col.kind === "title")?.key ?? "",
-	};
+	const folderColumns = useMemo(
+		() => ({
+			columnKeys: visibleColumns.map((col) => col.key),
+			titleKey: visibleColumns.find((col) => col.kind === "title")?.key ?? "",
+		}),
+		[visibleColumns],
+	);
+	const rows = useMemo(() => listingRows(folderListing, entries), [folderListing, entries]);
 
 	return (
 		<ContextMenu
@@ -147,15 +136,7 @@ export function ListTable({
 					<Table ref={tableRef} layout="fixed" bleed>
 						<TableHeader>
 							<TableRow>
-								<TableHead compact>
-									<Checkbox
-										checked={checkState === "all"}
-										indeterminate={checkState === "some"}
-										disabled={transitioning}
-										aria-label={m.list.selectAll}
-										onCheckedChange={(checked) => onToggleSelectAll(Boolean(checked))}
-									/>
-								</TableHead>
+								<TableHead compact />
 								{visibleColumns.map((col, index) => {
 									const isSorted = sort === col.key;
 									const align = columnAlign(col);
@@ -205,42 +186,42 @@ export function ListTable({
 								</TableHead>
 							</TableRow>
 						</TableHeader>
-						<TableBody aria-busy={transitioning || undefined} inert={transitioning || undefined}>
-							{folderListing.inSubfolder ? (
-								<ParentFolderTableRow
-									collection={collection}
-									parentFolderId={folderListing.parentFolderId}
-									{...folderColumns}
-									onOpenFolder={onSelectFolder}
-								/>
-							) : null}
-							{folderListing.folders.map((folder) => (
-								<FolderTableRow
-									key={folder.id}
-									collection={collection}
-									folder={folder}
-									{...folderColumns}
-									selectedIds={selectedIds}
-									onToggleSelect={onToggleSelect}
-									actions={folderActions}
-								/>
-							))}
-							{entries.map((entry) => (
-								<EntryTableRow
-									key={entry.id}
-									collection={collection}
-									entry={entry}
-									visibleColumns={visibleColumns}
-									selectedLocale={selectedLocale}
-									selected={selectedIds.has(entry.id)}
-									selectedIds={selectedIds}
-									relationLookup={relationLookup}
-									outdated={isOutdated(entry, selectedLocale, outdatedCounts)}
-									actions={entryActions}
-									onToggleSelect={onToggleSelect}
-								/>
-							))}
-						</TableBody>
+						<VirtualTableBody rows={rows} colSpan={visibleColumns.length + 2} busy={transitioning}>
+							{(row) =>
+								row.kind === "parent" ? (
+									<ParentFolderTableRow
+										key="parent"
+										collection={collection}
+										parentFolderId={row.parentFolderId}
+										{...folderColumns}
+										onOpenFolder={onSelectFolder}
+									/>
+								) : row.kind === "folder" ? (
+									<FolderTableRow
+										key={row.folder.id}
+										collection={collection}
+										folder={row.folder}
+										{...folderColumns}
+										selected={selectedIds.has(row.folder.id)}
+										onToggleSelect={onToggleSelect}
+										actions={folderActions}
+									/>
+								) : (
+									<EntryTableRow
+										key={row.item.id}
+										collection={collection}
+										entry={row.item}
+										visibleColumns={visibleColumns}
+										selectedLocale={selectedLocale}
+										selected={selectedIds.has(row.item.id)}
+										relationLookup={relationLookup}
+										outdated={isOutdated(row.item, selectedLocale, outdatedCounts)}
+										actions={entryActions}
+										onToggleSelect={onToggleSelect}
+									/>
+								)
+							}
+						</VirtualTableBody>
 					</Table>
 					{emptyState ? <div className="flex flex-1 items-center justify-center py-16">{emptyState}</div> : null}
 					{loadMore}

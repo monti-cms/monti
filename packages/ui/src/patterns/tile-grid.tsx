@@ -6,9 +6,10 @@ import { cn } from "../lib/utils.ts";
 // 카드 고르기는 어디서나 한 모양이다: 왼쪽 위 둥근 `badge` 체크박스(또는 라디오)와 3px 주색 테두리.
 
 /** 카드 격자(`minmax(184px, 1fr)` · 가로 16px · 세로 20px 간격). 위 폴더 선반과 같은 열 리듬이라 오른쪽 끝이 맞는다. */
-export function TileGrid({ children }: { children: ReactNode }) {
+export function TileGrid({ ref, children }: { ref?: Ref<HTMLDivElement>; children: ReactNode }) {
 	return (
 		<div
+			ref={ref}
 			data-slot="tile-grid"
 			className="grid grid-cols-[repeat(auto-fill,minmax(184px,1fr))] content-start gap-x-4 gap-y-5"
 		>
@@ -31,6 +32,10 @@ const FRAME_STATE = {
 		"border-ink ring-2 ring-ink/15 group-data-[popup-open]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20",
 	idle: "border-line group-hover/tile:border-line-strong group-data-[popup-open]/tile:border-primary group-data-[popup-open]/tile:ring-2 group-data-[popup-open]/tile:ring-primary/20",
 } as const;
+
+/** 카드 위 24px 단추(고르기 표시 · `…`)가 드러나는 때: 카드를 가리키거나, 초점이 안에 있거나, 메뉴가 열렸을 때. */
+const OVERLAY =
+	"absolute top-2 z-10 inline-flex transition-opacity duration-150 motion-reduce:transition-none opacity-0 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 group-data-[popup-open]/tile:opacity-100";
 
 const stopPointer = (event: { stopPropagation: () => void }) => event.stopPropagation();
 
@@ -57,7 +62,8 @@ export interface TileCardProps {
 	/** 하나라도 골랐으면 모든 카드의 고르기 표시가 늘 보인다. */
 	anySelected: boolean;
 	checkboxLabel: string;
-	onToggleSelect: (checked: boolean) => void;
+	/** `shiftKey`는 Shift를 누른 채 골랐는지(구간 고르기). */
+	onToggleSelect: (checked: boolean, shiftKey: boolean) => void;
 	/** 오른쪽 위 `…` 단추(`Menu`). */
 	moreMenu: ReactNode;
 	/** 우클릭 메뉴 항목. */
@@ -134,30 +140,27 @@ export function TileCard({
 						{meta}
 					</div>
 
-					{/* 링크 a::after 바깥(z-10)에 두어 체크박스·… 클릭을 가로채지 않는다. */}
-					<div
+					{/* 링크 a::after 바깥(z-10)에 두어 체크박스·… 클릭을 가로채지 않는다. 고르는 동안에는 고르기 표시만 늘 보인다. */}
+					<span
+						onPointerDown={stopPointer}
+						className={cn(OVERLAY, "start-2", (anySelected || selected) && "opacity-100")}
+					>
+						<Checkbox
+							variant="badge"
+							checked={selected}
+							aria-label={checkboxLabel}
+							onToggle={(checked, { shiftKey }) => onToggleSelect(checked, shiftKey)}
+						/>
+					</span>
+					<span
+						onPointerDown={stopPointer}
 						className={cn(
-							"pointer-events-none absolute inset-x-2 top-2 z-10 flex items-center justify-between transition-opacity duration-150 motion-reduce:transition-none",
-							anySelected || selected
-								? "opacity-100"
-								: "opacity-0 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 group-data-[popup-open]/tile:opacity-100",
+							OVERLAY,
+							"end-2 size-6 items-center justify-center rounded-control bg-block ring-1 ring-line",
 						)}
 					>
-						<span onPointerDown={stopPointer} className="pointer-events-auto inline-flex">
-							<Checkbox
-								variant="badge"
-								checked={selected}
-								aria-label={checkboxLabel}
-								onCheckedChange={(checked) => onToggleSelect(Boolean(checked))}
-							/>
-						</span>
-						<span
-							onPointerDown={stopPointer}
-							className="pointer-events-auto inline-flex size-6 items-center justify-center rounded-control bg-block/95 ring-1 ring-line backdrop-blur-xs"
-						>
-							{moreMenu}
-						</span>
-					</div>
+						{moreMenu}
+					</span>
 				</article>
 			}
 		>

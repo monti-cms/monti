@@ -112,7 +112,6 @@ export interface Messages {
 		moveColumnDown: (label: string) => string;
 		untitled: string;
 		noSlug: string;
-		selectAll: string;
 		select: (title: string) => string;
 		more: string;
 		open: string;
@@ -456,7 +455,6 @@ export interface Messages {
 		uploadPartialError: (succeeded: number, failedNames: readonly string[]) => string;
 		loadErrorTitle: string;
 		newFolder: string;
-		selectAll: string;
 		select: (name: string) => string;
 		moved: string;
 		empty: { title: string; description: string };
@@ -573,7 +571,6 @@ export interface Messages {
 		previewClose: string;
 		kinds: { entry: string; folder: string; media: string };
 		untitled: string;
-		selectAll: string;
 		select: (name: string) => string;
 		more: (name: string) => string;
 		restore: string;
@@ -732,7 +729,6 @@ export const ko: Messages = {
 		moveColumnDown: (label) => `${label} 열 뒤로`,
 		untitled: "제목 없음",
 		noSlug: "주소 없음",
-		selectAll: "모두 고르기",
 		select: (title) => `${title} 고르기`,
 		more: "더보기",
 		open: "열기",
@@ -1072,7 +1068,6 @@ export const ko: Messages = {
 				: `${failedNames.join(", ")} 파일을 올리지 못했어요`,
 		loadErrorTitle: "미디어를 불러오지 못했어요",
 		newFolder: "새 폴더",
-		selectAll: "모두 고르기",
 		select: (name) => `${name} 고르기`,
 		moved: "폴더를 옮겼어요",
 		empty: { title: "아직 파일이 없어요", description: "올린 파일이 여기에 모여요." },
@@ -1214,7 +1209,6 @@ export const ko: Messages = {
 		previewClose: "미리보기 닫기",
 		kinds: { entry: "글", folder: "폴더", media: "파일" },
 		untitled: "이름 없음",
-		selectAll: "모두 고르기",
 		select: (name) => `${name} 고르기`,
 		more: (name) => `${name} 더 보기`,
 		restore: "복원",

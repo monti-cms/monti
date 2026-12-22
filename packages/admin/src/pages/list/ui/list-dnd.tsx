@@ -13,7 +13,7 @@ import {
 } from "@dnd-kit/core";
 import { DragPreview } from "@monti-cms/ui";
 import { FileText, Folder as FolderIcon } from "lucide-react";
-import { type ReactNode, useCallback, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useRef, useState } from "react";
 import type { Entry, Folder } from "../../../data/types.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
@@ -22,14 +22,23 @@ import { swallowClickOfThisPress } from "../../../shared/ui/swallow-click.ts";
 import { resolveRowStatus } from "../model/rows.ts";
 import type { EntryMenuActions } from "./list-menus.tsx";
 
-/** 끌고 있는 것. 고른 줄을 끌면 함께 고른 폴더와 글이 모두 따라온다. */
+/** 줄이나 타일 하나가 끌기에 등록하는 것. 고른 것은 담지 않아, 다른 것을 고를 때 다시 그려지지 않는다. */
 interface DragData {
 	kind: "entry" | "folder";
-	ids: string[];
+	id: string;
 	label: string;
 }
 
-const draggedIds = (id: string, selectedIds: ReadonlySet<string>) => (selectedIds.has(id) ? [...selectedIds] : [id]);
+/** 끌고 있는 것. 고른 것을 끌면 함께 고른 폴더와 글이 모두 따라온다. */
+interface ActiveDrag extends DragData {
+	ids: readonly string[];
+}
+
+/** 지금 끌고 있는 것. 끌기를 시작하고 끝낼 때만 바뀐다. */
+const ActiveDragContext = createContext<ActiveDrag | null>(null);
+
+/** 그릴 때마다 새로 만들면 끌 수 있는 모든 줄이 다시 그려진다. */
+const POINTER_OPTIONS = { activationConstraint: { distance: 6 } };
 
 /** 표의 줄과 시트의 타일이 같이 받는 글 한 편. */
 export interface EntryItemProps {
@@ -37,11 +46,10 @@ export interface EntryItemProps {
 	entry: Entry;
 	selectedLocale: string;
 	selected: boolean;
-	selectedIds: ReadonlySet<string>;
 	/** 원문이 바뀐 번역인지. */
 	outdated: boolean;
 	actions: EntryMenuActions;
-	onToggleSelect: (id: string, checked: boolean) => void;
+	onToggleSelect: (id: string, checked: boolean, shiftKey: boolean) => void;
 }
 
 interface FolderDropData {
@@ -50,8 +58,8 @@ interface FolderDropData {
 }
 
 /** 폴더를 제 안에 놓을 수는 없다. 화면에는 형제 폴더와 상위 폴더만 서서, 끌고 있는 폴더 자신만 막으면 하위 폴더에도 놓이지 않는다. */
-const canDrop = (drag: DragData | undefined, folderId: string | null) =>
-	drag !== undefined && (folderId === null || !drag.ids.includes(folderId));
+const canDrop = (drag: ActiveDrag | null, folderId: string | null) =>
+	drag !== null && (folderId === null || !drag.ids.includes(folderId));
 
 const snapOverlayToCursor: Modifier = ({ activatorEvent, draggingNodeRect, transform }) => {
 	if (!draggingNodeRect || !activatorEvent || !("clientX" in activatorEvent) || !("clientY" in activatorEvent)) {
@@ -69,29 +77,38 @@ const snapOverlayToCursor: Modifier = ({ activatorEvent, draggingNodeRect, trans
 
 /** 목록 표·시트 그리드 공용 `@dnd-kit/core` 컨텍스트와 플로팅 드래그 미리보기. */
 export function ListDndProvider({
+	selectedIds,
 	children,
 	onDrop,
 }: {
+	selectedIds: ReadonlySet<string>;
 	children: ReactNode;
 	/** 끌던 폴더와 글을 폴더(`null`은 최상위) 위에 놓았다. */
 	onDrop: (ids: readonly string[], folderId: string | null) => void;
 }) {
-	const [activeDrag, setActiveDrag] = useState<DragData | null>(null);
-	const sensors = useSensors(
-		useSensor(PointerSensor, {
-			activationConstraint: { distance: 6 },
-		}),
-	);
+	const [activeDrag, setActiveDrag] = useState<ActiveDrag | null>(null);
+	// 끄는 동안 스크롤하면 끌던 줄이 화면에서 벗어나 사라질 수 있어, 시작할 때의 것을 지녀 놓을 때 쓴다.
+	const dragRef = useRef<ActiveDrag | null>(null);
+	const selectedIdsRef = useRef(selectedIds);
+	selectedIdsRef.current = selectedIds;
+	const sensors = useSensors(useSensor(PointerSensor, POINTER_OPTIONS));
+
+	const setDrag = (next: ActiveDrag | null) => {
+		dragRef.current = next;
+		setActiveDrag(next);
+	};
 
 	const handleDragStart = (event: DragStartEvent) => {
 		swallowClickOfThisPress();
-		setActiveDrag((event.active.data.current as DragData | undefined) ?? null);
+		const data = event.active.data.current as DragData | undefined;
+		const picked = selectedIdsRef.current;
+		setDrag(data ? { ...data, ids: picked.has(data.id) ? [...picked] : [data.id] } : null);
 	};
 
 	const handleDragEnd = (event: DragEndEvent) => {
-		const drag = event.active.data.current as DragData | undefined;
+		const drag = dragRef.current;
 		const overData = event.over?.data.current as FolderDropData | undefined;
-		setActiveDrag(null);
+		setDrag(null);
 		if (overData?.kind !== "folder" || !drag || !canDrop(drag, overData.folderId)) return;
 		onDrop(drag.ids, overData.folderId);
 	};
@@ -101,10 +118,10 @@ export function ListDndProvider({
 			sensors={sensors}
 			collisionDetection={pointerWithin}
 			onDragStart={handleDragStart}
-			onDragCancel={() => setActiveDrag(null)}
+			onDragCancel={() => setDrag(null)}
 			onDragEnd={handleDragEnd}
 		>
-			{children}
+			<ActiveDragContext value={activeDrag}>{children}</ActiveDragContext>
 			<DragOverlay dropAnimation={null} modifiers={[snapOverlayToCursor]}>
 				{activeDrag ? (
 					<DragPreview
@@ -127,11 +144,7 @@ export function folderHref(collection: string, folderId: string | null): string 
 }
 
 /** 글 행·시트 타일 공용 상태(제목·상태와 그 이름·`@dnd-kit/core` 드래그 훅)를 묶는다. */
-export function useEntryItemDrag({
-	entry,
-	selectedLocale,
-	selectedIds,
-}: Pick<EntryItemProps, "entry" | "selectedLocale" | "selectedIds">) {
+export function useEntryItemDrag({ entry, selectedLocale }: Pick<EntryItemProps, "entry" | "selectedLocale">) {
 	const m = useMessages();
 	const { statusLabels } = usePublishCopy();
 	const rawTitle = titleOf(entry).trim();
@@ -139,7 +152,7 @@ export function useEntryItemDrag({
 	const { status, isFallback, sourceLocale } = resolveRowStatus(entry, selectedLocale);
 	const { listeners, setNodeRef, isDragging } = useDraggable({
 		id: `entry:${entry.id}`,
-		data: { kind: "entry", ids: draggedIds(entry.id, selectedIds), label: displayTitle } satisfies DragData,
+		data: { kind: "entry", id: entry.id, label: displayTitle } satisfies DragData,
 	});
 	const statusLabel = statusLabels[status];
 	return { rawTitle, displayTitle, status, statusLabel, isFallback, sourceLocale, listeners, setNodeRef, isDragging };
@@ -151,9 +164,9 @@ export function useFolderDroppable(dropKey: string, folderId: string | null) {
 	return useDroppable({ id: `folder:${dropKey}`, data });
 }
 
-/** 폴더 행·시트 폴더 타일을 드래그(다른 폴더로 이동)와 드롭(글·폴더 받기) 양쪽에 등록한다. 폴더 타일은 고를 수 없어 `selectedIds`를 주지 않는다. */
-export function useFolderDragAndDrop(folder: Folder, selectedIds: ReadonlySet<string> = new Set()) {
-	const dragData: DragData = { kind: "folder", ids: draggedIds(folder.id, selectedIds), label: folder.name };
+/** 폴더 행·시트 폴더 타일을 드래그(다른 폴더로 이동)와 드롭(글·폴더 받기) 양쪽에 등록한다. */
+export function useFolderDragAndDrop(folder: Folder) {
+	const dragData: DragData = { kind: "folder", id: folder.id, label: folder.name };
 	const dropData: FolderDropData = { kind: "folder", folderId: folder.id };
 	const {
 		listeners,
@@ -163,11 +176,7 @@ export function useFolderDragAndDrop(folder: Folder, selectedIds: ReadonlySet<st
 		id: `folder-drag:${folder.id}`,
 		data: dragData,
 	});
-	const {
-		setNodeRef: setDropRef,
-		isOver,
-		active,
-	} = useDroppable({
+	const { setNodeRef: setDropRef, isOver } = useDroppable({
 		id: `folder:${folder.id}`,
 		data: dropData,
 	});
@@ -178,6 +187,6 @@ export function useFolderDragAndDrop(folder: Folder, selectedIds: ReadonlySet<st
 		},
 		[setDragRef, setDropRef],
 	);
-	const droppable = canDrop(active?.data.current as DragData | undefined, folder.id);
-	return { setNodeRef, listeners, isOver: isOver && droppable, isDragging };
+	const activeDrag = useContext(ActiveDragContext);
+	return { setNodeRef, listeners, isOver: isOver && canDrop(activeDrag, folder.id), isDragging };
 }

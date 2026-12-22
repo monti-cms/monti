@@ -12,6 +12,8 @@ export interface LoadMoreProps {
 	paused?: boolean;
 	/** 다음 묶음을 못 불러왔을 때의 말. 있는 동안은 저절로 부르지 않고, `retryLabel` 단추를 눌러야 다시 부른다. */
 	error?: ReactNode;
+	/** 지금까지 불러온 항목 수. 빠른 응답에서도 짧은 묶음 뒤 끝이 여전히 가까우면 이어서 부른다. */
+	loaded?: number;
 	onLoadMore: () => void;
 }
 
@@ -28,6 +30,7 @@ export function LoadMore({
 	loading = false,
 	paused = false,
 	error,
+	loaded,
 	onLoadMore,
 }: LoadMoreProps) {
 	const anchor = useRef<HTMLDivElement>(null);
@@ -35,6 +38,7 @@ export function LoadMore({
 	load.current = onLoadMore;
 	const armed = !loading && !paused && !error;
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: 새 묶음이 들어와 `loaded`가 늘면 끝이 여전히 가까운지 다시 본다.
 	useEffect(() => {
 		if (!armed || !anchor.current) return;
 		// `rootMargin`은 뿌리로 준 스크롤 칸에만 먹으므로, 목록이 선 스크롤 칸(화면 본문 · 대화창 몸)을 찾아 준다.
@@ -48,7 +52,7 @@ export function LoadMore({
 		);
 		observer.observe(anchor.current);
 		return () => observer.disconnect();
-	}, [armed]);
+	}, [armed, loaded]);
 
 	return (
 		<div ref={anchor} data-slot="load-more" aria-busy={loading || undefined} className="min-h-px">

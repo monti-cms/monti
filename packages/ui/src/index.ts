@@ -215,3 +215,4 @@ export {
 	TraceTitle,
 } from "./patterns/trace.tsx";
 export { UploadingImage, type UploadingImageProps } from "./patterns/uploading-image.tsx";
+export { VirtualRows, type VirtualRowsProps } from "./patterns/virtual-rows.tsx";

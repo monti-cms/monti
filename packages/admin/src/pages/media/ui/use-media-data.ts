@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { MediaDetail, MediaListInput } from "../../../data/types.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
 import { folderPlace, listingView } from "../../../entities/folder/model/listing.ts";
-import { childFolders } from "../../../entities/folder/model/shelf.ts";
+import { childFolders, type FolderListing, NO_LISTING } from "../../../entities/folder/model/shelf.ts";
 import { folderPath } from "../../../entities/folder/model/tree.ts";
 import { useBatches } from "../../../entities/folder/ui/use-batches.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
@@ -95,6 +95,11 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 	const directFolders = useMemo(() => childFolders(folders, currentFolderId), [currentFolderId, folders]);
 
 	const hasFilters = searchQuery.trim().length > 0 || kind !== "all";
+	const folderListing = useMemo<FolderListing>(() => {
+		if (hasFilters) return NO_LISTING;
+		const parentFolderId = breadcrumbs.at(-2)?.id ?? null;
+		return { inSubfolder: currentFolderId !== null, parentFolderId, folders: directFolders };
+	}, [breadcrumbs, currentFolderId, directFolders, hasFilters]);
 	const view = listingView({
 		loading: mediaQuery.isPending || foldersQuery.isPending,
 		failed: mediaFailed || foldersQuery.isError,
@@ -147,11 +152,7 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 		activeDetail,
 		breadcrumbs,
 		/** 표 · 격자 위에 서는 폴더. 거르는 중에는 없다. */
-		folderListing: {
-			inSubfolder: currentFolderId !== null && !hasFilters,
-			parentFolderId: breadcrumbs.at(-2)?.id ?? null,
-			folders: hasFilters ? [] : directFolders,
-		},
+		folderListing,
 		isDetailNotFound,
 		view,
 		/** 선택을 비우고 스크롤을 맨 위로 올리는 범위: 조회 조건 전체(폴더 · 검색 · 종류 · 정렬). */

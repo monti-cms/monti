@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
+import { expect, fn } from "storybook/test";
 import { Checkbox } from "./checkbox.tsx";
 
 const meta = {
@@ -46,5 +46,36 @@ export const Badge: Story = {
 		await expect(badge.offsetWidth).toBe(24);
 		await userEvent.click(badge);
 		await expect(badge).toBeChecked();
+	},
+};
+
+const toggled = fn();
+
+export const ShiftToggle: Story = {
+	name: "onToggle은 Shift를 누른 채 눌렀는지 함께 알리고, 그때 글자가 골라지지 않는다",
+	render: () => (
+		<div>
+			<p>첫 줄 글자</p>
+			<Checkbox aria-label="첫 글 고르기" onToggle={toggled} />
+			<p>둘째 줄 글자</p>
+			<Checkbox aria-label="둘째 글 고르기" onToggle={toggled} />
+		</div>
+	),
+	play: async ({ canvas, userEvent }) => {
+		toggled.mockClear();
+		await userEvent.click(canvas.getByRole("checkbox", { name: "첫 글 고르기" }));
+		await userEvent.keyboard("{Shift>}");
+		await userEvent.click(canvas.getByRole("checkbox", { name: "둘째 글 고르기" }));
+		canvas.getByRole("checkbox", { name: "첫 글 고르기" }).focus();
+		await userEvent.keyboard("[Space]");
+		await userEvent.keyboard("{/Shift}");
+		await expect(toggled.mock.calls).toEqual([
+			[true, { shiftKey: false }],
+			[true, { shiftKey: true }],
+			[false, { shiftKey: true }],
+		]);
+		const press = new MouseEvent("mousedown", { bubbles: true, cancelable: true, shiftKey: true });
+		canvas.getByRole("checkbox", { name: "둘째 글 고르기" }).dispatchEvent(press);
+		await expect(press.defaultPrevented).toBe(true);
 	},
 };

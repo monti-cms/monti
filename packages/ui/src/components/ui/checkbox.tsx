@@ -1,6 +1,6 @@
 import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
 import { CheckIcon, MinusIcon } from "lucide-react";
-import { type ComponentProps, type ReactNode, useId } from "react";
+import { type ComponentProps, type MouseEvent, type ReactNode, useId } from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
 import { describedBy } from "./ai-mark.tsx";
 import { CHOICE_BADGE, CHOICE_BADGE_ICON, ChoiceLabel, type ChoiceVariant } from "./choice-label.tsx";
@@ -10,7 +10,7 @@ import { type Proposal, ProposedChoice } from "./proposal.tsx";
 // `variant="badge"`는 카드 모서리에 서는 24px 원(라디오와 같은 모양)이다.
 
 export interface CheckboxProps
-	extends Omit<ComponentProps<typeof CheckboxPrimitive.Root>, "className" | "style" | "children"> {
+	extends Omit<ComponentProps<typeof CheckboxPrimitive.Root>, "className" | "style" | "children" | "onToggle"> {
 	label?: ReactNode;
 	/** 팝오버·메뉴 행 안에서 라벨 클릭 영역을 행 전체로 넓힌다. */
 	fullWidth?: boolean;
@@ -18,9 +18,24 @@ export interface CheckboxProps
 	proposal?: Proposal;
 	/** `box`(기본)는 16px 네모, `badge`는 카드 위 24px 둥근 표시. */
 	variant?: ChoiceVariant;
+	/** 켜고 끌 때 Shift를 함께 눌렀는지까지 받는다(표 · 격자의 구간 고르기). 글쇠(Space)로 눌러도 같다. */
+	onToggle?: (checked: boolean, options: { shiftKey: boolean }) => void;
 }
 
-export function Checkbox({ label, fullWidth = false, proposal, variant = "box", id, ...props }: CheckboxProps) {
+/** Shift를 누른 채 누르면 브라우저가 앞서 누른 곳부터 글자를 고른다. 구간 고르기에서는 막는다. */
+const keepTextUnselected = (event: MouseEvent) => {
+	if (event.shiftKey) event.preventDefault();
+};
+
+export function Checkbox({
+	label,
+	fullWidth = false,
+	proposal,
+	variant = "box",
+	id,
+	onToggle,
+	...props
+}: CheckboxProps) {
 	const fallbackId = useId();
 	const controlId = id ?? fallbackId;
 	const labelId = `${controlId}-label`;
@@ -40,7 +55,12 @@ export function Checkbox({ label, fullWidth = false, proposal, variant = "box", 
 				!label && "data-disabled:opacity-40",
 				proposal && "tone-ai",
 			)}
+			onMouseDown={onToggle ? keepTextUnselected : undefined}
 			{...props}
+			onCheckedChange={(checked, details) => {
+				props.onCheckedChange?.(checked, details);
+				onToggle?.(checked, { shiftKey: (details.event as Partial<PointerEvent>).shiftKey === true });
+			}}
 			aria-describedby={describedBy(props["aria-describedby"], markId)}
 		>
 			<CheckboxPrimitive.Indicator

@@ -1,11 +1,11 @@
 import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import type { EntryListInput } from "../../../data/types.ts";
+import type { EntryList, EntryListInput } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
 import { folderPlace, listingView } from "../../../entities/folder/model/listing.ts";
-import { childFolders } from "../../../entities/folder/model/shelf.ts";
+import { childFolders, type FolderListing, NO_LISTING } from "../../../entities/folder/model/shelf.ts";
 import { folderPath } from "../../../entities/folder/model/tree.ts";
 import { useBatches } from "../../../entities/folder/ui/use-batches.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
@@ -22,6 +22,9 @@ export interface UseListDataInput {
 	place: ListPlace;
 	savedCols?: ColumnPrefs;
 }
+
+/** 관계 대상마다 불러온 글들. 밖에 두어, 내용이 그대로면 결과의 정체도 그대로다. */
+const itemsOfEach = (results: readonly { data?: EntryList }[]) => results.map(({ data }) => data?.items);
 
 /** 목록 화면에 필요한 스키마·폴더·템플릿·관계 선택지·글 조회를 한데 묶는다. */
 export function useListData(input: UseListDataInput) {
@@ -81,16 +84,17 @@ export function useListData(input: UseListDataInput) {
 		return map;
 	}, [mediaQuery.data?.items]);
 
-	const relationQueries = useQueries({
+	const relationItems = useQueries({
 		queries: relationTargets.map((target) =>
 			entryQueries.list(client, { collection: target, draft: true, limit: 200 }),
 		),
+		combine: itemsOfEach,
 	});
 
 	const relationLookup = useMemo(() => {
 		const map: Record<string, Map<string, string>> = {};
 		relationTargets.forEach((target, index) => {
-			const items = relationQueries[index]?.data?.items ?? [];
+			const items = relationItems[index] ?? [];
 			const inner = new Map<string, string>();
 			for (const item of items) {
 				inner.set(item.id, titleOf(item).trim() || item.slug || item.id);
@@ -98,7 +102,7 @@ export function useListData(input: UseListDataInput) {
 			map[target] = inner;
 		});
 		return map;
-	}, [relationQueries, relationTargets]);
+	}, [relationItems, relationTargets]);
 
 	const filterOptions = useMemo(() => {
 		const options: Record<string, FilterOption[]> = {};
@@ -178,6 +182,12 @@ export function useListData(input: UseListDataInput) {
 	);
 	const directFolders = useMemo(() => childFolders(allFolders, currentFolderId), [allFolders, currentFolderId]);
 
+	const folderListing = useMemo<FolderListing>(() => {
+		if (filtering) return NO_LISTING;
+		const parentFolderId = breadcrumbs.at(-2)?.id ?? null;
+		return { inSubfolder: currentFolderId !== null, parentFolderId, folders: directFolders };
+	}, [breadcrumbs, currentFolderId, directFolders, filtering]);
+
 	// 폴더를 아직 모르거나 없는 폴더를 바로잡는 중이면 빈 화면이 잠깐 비치지 않게 불러오는 중으로 둔다.
 	const view = listingView({
 		loading: schemaQuery.isPending || entriesQuery.isPending || foldersQuery.isPending,
@@ -215,11 +225,7 @@ export function useListData(input: UseListDataInput) {
 		allFolders,
 		breadcrumbs,
 		/** 표 · 시트 위에 서는 폴더. 거르는 중에는 없다. */
-		folderListing: {
-			inSubfolder: currentFolderId !== null && !filtering,
-			parentFolderId: breadcrumbs.at(-2)?.id ?? null,
-			folders: filtering ? [] : directFolders,
-		},
+		folderListing,
 		/** 지금 보일 화면. `empty`는 첫 글을 쓰라는 빈 화면, `emptyFolder`는 표 틀과 상위 폴더로를 남긴 빈 안내. */
 		view,
 		/** 선택을 비우고 스크롤을 맨 위로 올리는 범위: 조회 조건 전체(폴더 · 언어 · 검색 · 필터 · 정렬). */

@@ -1,5 +1,6 @@
 import { Checkbox, ContextMenu, Icon, ItemLink, TableCell, TableRow, Thumbnail } from "@monti-cms/ui";
 import { File as FileIcon, Film, Music } from "lucide-react";
+import { memo } from "react";
 import type { MediaItem } from "../../../data/types.ts";
 import { formatBytes, mediaKindLabel } from "../../../entities/media/model/media-file.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -12,7 +13,7 @@ function rowIconOf(mimeType: string) {
 }
 
 /** 미디어 표의 파일 한 줄(행 클릭 열기 · 체크박스 · 미리보기 · 종류 · 크기 · 날짜 · 우클릭/`…` 메뉴). */
-export function MediaFileRow({
+export const MediaTableRow = memo(function MediaTableRow({
 	item,
 	currentFolderId,
 	selected,
@@ -27,7 +28,7 @@ export function MediaFileRow({
 	active: boolean;
 	pending: boolean;
 	fileActions: MediaFileMenuActions;
-	onToggleSelect: (id: string, checked: boolean) => void;
+	onToggleSelect: (id: string, checked: boolean, shiftKey: boolean) => void;
 }) {
 	const m = useMessages();
 	const isImage = item.mime_type.startsWith("image/");
@@ -40,7 +41,7 @@ export function MediaFileRow({
 						<Checkbox
 							checked={selected}
 							aria-label={m.media.select(item.filename)}
-							onCheckedChange={(checked) => onToggleSelect(item.id, Boolean(checked))}
+							onToggle={(checked, { shiftKey }) => onToggleSelect(item.id, checked, shiftKey)}
 						/>
 					</TableCell>
 					<TableCell grow>
@@ -86,4 +87,4 @@ export function MediaFileRow({
 			<MediaFileMenuItems item={item} kind="context" disabled={pending} actions={fileActions} />
 		</ContextMenu>
 	);
-}
+});

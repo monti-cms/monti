@@ -64,6 +64,24 @@ export const States: Story = {
 	},
 };
 
+export const SelectingKeepsMenusQuiet: Story = {
+	name: "회귀: 고르는 동안 모든 카드에 고르기 표시는 보이지만, `…` 단추는 가리킨 카드에만 보인다",
+	render: () => (
+		<div className="w-200">
+			<TileGrid>
+				{card("보도 자료.pdf", { anySelected: true })}
+				{card("고른 파일.pdf", { selected: true, anySelected: true })}
+			</TileGrid>
+		</div>
+	),
+	play: async ({ canvas }) => {
+		const shown = (control: HTMLElement) =>
+			getComputedStyle(control.closest("span[class*=opacity]") as HTMLElement).opacity;
+		await expect(canvas.getAllByRole("checkbox").map(shown)).toEqual(["1", "1"]);
+		await expect(canvas.getAllByRole("button", { name: "더 보기" }).map(shown)).toEqual(["0", "0"]);
+	},
+};
+
 export const FocusRing: Story = {
 	name: "회귀: 카드 제목이 키보드 초점을 받으면 고른 카드도 틀이 초점 고리를 그린다",
 	render: () => (

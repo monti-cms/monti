@@ -87,7 +87,7 @@ export function TableBody(props: Locked<"tbody">) {
 	return (
 		<tbody
 			data-slot="table-body"
-			className="transition-opacity duration-150 before:block before:h-1 before:content-[''] aria-busy:opacity-60 [&>tr:not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):hover>td]:bg-row-hover [&>tr[data-drop-target]>td]:bg-row-selected [&>tr[data-popup-open]>td]:bg-row-hover [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:bg-row-selected [&_:is(a,button,input,[tabindex])]:scroll-mt-11"
+			className="transition-opacity duration-150 before:block before:h-1 before:content-[''] aria-busy:opacity-60 [&>tr:not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):not([data-slot=table-spacer]):hover>td]:bg-row-hover [&>tr[data-drop-target]>td]:bg-row-selected [&>tr[data-popup-open]>td]:bg-row-hover [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:bg-row-selected [&_:is(a,button,input,[tabindex])]:scroll-mt-11"
 			{...props}
 		/>
 	);
@@ -131,6 +131,24 @@ export function TableRow({ selected, dropTarget, dragging, interactive, ...props
 	);
 }
 
+export interface TableSpacerRowProps {
+	/** 그리지 않은 줄들의 높이 합(px). 0 이하면 아무것도 서지 않는다. */
+	height: number;
+	/** 표의 열 수. */
+	colSpan: number;
+}
+
+/** 화면 밖이라 그리지 않은 줄들의 자리를 지키는 빈 줄(가상 스크롤). 화면 읽기에는 없고, 가리켜도 칠해지지 않는다. */
+export function TableSpacerRow({ height, colSpan }: TableSpacerRowProps) {
+	if (height <= 0) return null;
+	return (
+		// biome-ignore lint/a11y/noAriaHiddenOnFocusable: 초점을 받지 않는 빈 줄이다.
+		<tr aria-hidden="true" data-slot="table-spacer">
+			<td colSpan={colSpan} style={{ height, padding: 0, border: 0 }} />
+		</tr>
+	);
+}
+
 interface CellLayout {
 	/** 글자를 칸의 어느 쪽에 붙일지. 수는 `end`. HTML의 낡은 `align` 속성 대신 쓴다. */
 	align?: "start" | "end";
@@ -149,6 +167,10 @@ const cell = ({ align, compact, grow }: CellLayout) =>
 	);
 
 const RESIZE_STEP = 16;
+
+/** 폭을 조절하지 않는 머리 셀 사이의 14px 세로선. 체크 상자나 아이콘만 든 셀(`compact`) 옆에는 서지 않는다. */
+const HEAD_DIVIDER =
+	"[&:not([data-compact]):has(+th:not([data-compact]))]:after:pointer-events-none [&:not([data-compact]):has(+th:not([data-compact]))]:after:absolute [&:not([data-compact]):has(+th:not([data-compact]))]:after:end-0 [&:not([data-compact]):has(+th:not([data-compact]))]:after:top-1/2 [&:not([data-compact]):has(+th:not([data-compact]))]:after:h-3.5 [&:not([data-compact]):has(+th:not([data-compact]))]:after:w-px [&:not([data-compact]):has(+th:not([data-compact]))]:after:-translate-y-1/2 [&:not([data-compact]):has(+th:not([data-compact]))]:after:bg-line";
 
 export interface TableHeadProps extends Omit<Locked<"th">, "align" | "width">, CellLayout {
 	/** 필터·정렬 버튼이 들어가는 머리 칸. 음수 마진 없이 본문 셀과 글자 시작선을 맞추고 hover/focus 잘림을 막는다. */
@@ -239,11 +261,13 @@ export function TableHead({
 		<th
 			ref={headRef}
 			data-slot="table-head"
+			data-compact={compact || undefined}
 			style={widthStyle}
 			className={cn(
 				cell({ align, compact, grow }),
 				interactive && "px-1 first:ps-1 last:pe-1",
 				"relative h-9 font-semibold text-ink-soft text-type-caption",
+				!compact && !onResize && HEAD_DIVIDER,
 			)}
 			{...props}
 		>
@@ -279,7 +303,7 @@ export function TableHead({
 				>
 					<span
 						aria-hidden="true"
-						className="h-4 w-0.5 rounded-full bg-transparent transition-colors group-hover/resize:bg-line-strong group-focus-visible/resize:bg-primary group-data-[resizing]/resize:h-6 group-data-[resizing]/resize:bg-primary"
+						className="h-3.5 w-px rounded-full bg-line transition-[height,width,background-color] group-hover/resize:h-4 group-hover/resize:w-0.5 group-hover/resize:bg-line-strong group-focus-visible/resize:h-5 group-focus-visible/resize:w-0.5 group-focus-visible/resize:bg-primary group-data-[resizing]/resize:h-5 group-data-[resizing]/resize:w-0.5 group-data-[resizing]/resize:bg-primary"
 					/>
 				</button>
 			) : null}

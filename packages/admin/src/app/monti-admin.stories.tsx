@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fireEvent, screen, waitFor, within } from "storybook/test";
-import { scrollToEnd } from "../fixtures/batches.ts";
+import { collectByScrolling, scrollerOf, scrollToEnd } from "../fixtures/batches.ts";
 import { deployPlugin } from "../fixtures/plugins.tsx";
 import { fixturesOf } from "../fixtures/scenarios.ts";
 import { AdminAt, resetStorySearch } from "./admin-story-host.tsx";
@@ -56,11 +56,12 @@ export const ExtremeList: Story = {
 
 		// 맨 위 폴더는 아무리 많아도 표와 시트에 모두 보인다.
 		const rootFolders = fixturesOf("extreme").folders.filter(({ scope, parent_id }) => scope === "posts" && !parent_id);
-		expect(canvasElement.querySelectorAll('tbody a[href*="?folder="]')).toHaveLength(rootFolders.length);
+		expect(await collectByScrolling(canvasElement, 'tbody a[href*="?folder="]')).toHaveLength(rootFolders.length);
 		await userEvent.click(canvas.getByRole("radio", { name: "시트 보기" }));
-		await waitFor(() =>
-			expect(canvasElement.querySelectorAll('[data-slot="folder-tile"]')).toHaveLength(rootFolders.length),
-		);
+		await waitFor(() => {
+			if (!canvasElement.querySelector('[data-slot="folder-tile"]')) throw new Error("시트가 아직 서지 않았다");
+		});
+		expect(await collectByScrolling(canvasElement, '[data-slot="folder-tile"] a')).toHaveLength(rootFolders.length);
 	},
 };
 
@@ -179,8 +180,16 @@ export const RegressionEditorBackRestoresList: Story = {
 	name: "회귀: 거르고 정렬해 이어 불러온 목록에서 글을 열었다가 돌아오면 주소 조건, 불러온 글, 스크롤 자리가 그대로다",
 	args: { hash: "#/c/posts?q=post", scenario: "extreme" },
 	play: async ({ canvas, canvasElement, userEvent }) => {
-		const entryLinks = () => Array.from(canvasElement.querySelectorAll<HTMLElement>('tbody a[href^="#/c/posts/"]'));
-		await waitFor(() => expect(entryLinks()).toHaveLength(50), { timeout: 5000 });
+		// 화면 밖의 줄은 그려지지 않으므로, 불러온 글의 수는 표 몸의 높이(40px 줄)로 세고 줄은 놓인 자리로 찾는다.
+		const body = () => canvasElement.querySelector("tbody") as HTMLElement;
+		const loaded = () => Math.round(body().offsetHeight / 40);
+		const linkAt = (index: number) =>
+			[...body().querySelectorAll<HTMLElement>('a[href^="#/c/posts/"]')].find((link) => {
+				const top =
+					(link.closest("tr") as HTMLElement).getBoundingClientRect().top - body().getBoundingClientRect().top;
+				return Math.round(top / 40) === index;
+			});
+		await waitFor(() => expect(loaded()).toBe(50), { timeout: 5000 });
 		await userEvent.click(canvas.getByRole("button", { name: "상태" }));
 		await userEvent.click(await screen.findByRole("checkbox", { name: "발행됨" }));
 		await userEvent.keyboard("{Escape}");
@@ -190,19 +199,19 @@ export const RegressionEditorBackRestoresList: Story = {
 			if (canvasElement.querySelector("tbody")?.ariaBusy) throw new Error("아직 바꾸는 중이다");
 		});
 		await scrollToEnd();
-		await waitFor(() => expect(entryLinks()).toHaveLength(100), { timeout: 5000 });
+		await waitFor(() => expect(loaded()).toBe(100), { timeout: 5000 });
 
-		const opened = entryLinks()[70] as HTMLElement;
+		// 둘째 묶음의 줄이 보이되, 끝까지 640px 넘게 남아 셋째 묶음을 부르지 않는 자리.
+		scrollerOf(body()).scrollTop = 55 * 40;
+		const opened = await waitFor(() => {
+			const link = linkAt(60);
+			if (!link) throw new Error("아직 그려지지 않았다");
+			return link;
+		});
 		const title = opened.textContent as string;
-		opened.scrollIntoView({ block: "center" });
 		const place = () => {
-			const row = entryLinks()[70];
-			return [
-				window.location.hash,
-				entryLinks().length,
-				row?.textContent,
-				Math.round(row?.getBoundingClientRect().top ?? 0),
-			];
+			const row = linkAt(60);
+			return [window.location.hash, loaded(), row?.textContent, Math.round(row?.getBoundingClientRect().top ?? 0)];
 		};
 		const before = place();
 		await userEvent.click(opened);
@@ -271,7 +280,8 @@ export const RegressionTypingDuringDuplicateAsks: Story = {
 		await canvas.findByText("글을 복제했어요", undefined, { timeout: 3000 });
 		await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeNull());
 		await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "취소" }));
-		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		// 함께 도는 스토리가 긴 목록을 칠하는 동안에는 창이 닫히는 움직임이 1초를 넘긴다.
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull(), { timeout: 5000 });
 		expect([window.location.hash, title.isConnected, title.value]).toEqual([entryHash, true, "초안과 발행본 더"]);
 		await canvas.findByText("저장됨", undefined, { timeout: 8000 });
 

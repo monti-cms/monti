@@ -1,4 +1,5 @@
 import { Checkbox, ContextMenu, ItemLink, LocaleBadge, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
+import { memo } from "react";
 import type { Entry } from "../../../data/types.ts";
 import {
 	ParentFolderRow,
@@ -61,37 +62,33 @@ export function ParentFolderTableRow({
 }
 
 /** 표 상단의 직속 하위 폴더 한 줄(공용 `SharedFolderTableRow` + `@dnd-kit/core` 드래그·드롭). */
-export function FolderTableRow({
+export const FolderTableRow = memo(function FolderTableRow({
 	collection,
-	selectedIds,
 	...row
-}: Omit<SharedFolderTableRowProps, "href" | "selected" | "rowRef" | "dropTarget" | "dragging" | "rowListeners"> & {
+}: Omit<SharedFolderTableRowProps, "href" | "rowRef" | "dropTarget" | "dragging" | "rowListeners"> & {
 	collection: string;
-	selectedIds: ReadonlySet<string>;
 }) {
 	const { folder } = row;
-	const { setNodeRef, listeners, isOver, isDragging } = useFolderDragAndDrop(folder, selectedIds);
+	const { setNodeRef, listeners, isOver, isDragging } = useFolderDragAndDrop(folder);
 	return (
 		<SharedFolderTableRow
 			{...row}
 			href={folderHref(collection, folder.id)}
-			selected={selectedIds.has(folder.id)}
 			rowRef={setNodeRef}
 			dropTarget={isOver}
 			dragging={isDragging}
 			rowListeners={listeners}
 		/>
 	);
-}
+});
 
 /** 표의 글 한 줄(행 전체 클릭 열기 · 체크박스 · 스키마 기반 열 · 미번역 라벨 · 우클릭/`…` 메뉴 · `@dnd-kit/core` 드래그 이동). */
-export function EntryTableRow({
+export const EntryTableRow = memo(function EntryTableRow({
 	collection,
 	entry,
 	visibleColumns,
 	selectedLocale,
 	selected,
-	selectedIds,
 	relationLookup,
 	outdated,
 	actions,
@@ -102,7 +99,7 @@ export function EntryTableRow({
 }) {
 	const m = useMessages();
 	const { rawTitle, displayTitle, status, statusLabel, isFallback, sourceLocale, listeners, setNodeRef, isDragging } =
-		useEntryItemDrag({ entry, selectedLocale, selectedIds });
+		useEntryItemDrag({ entry, selectedLocale });
 
 	return (
 		<ContextMenu
@@ -123,7 +120,7 @@ export function EntryTableRow({
 						<Checkbox
 							checked={selected}
 							aria-label={m.list.select(displayTitle)}
-							onCheckedChange={(checked) => onToggleSelect(entry.id, Boolean(checked))}
+							onToggle={(checked, { shiftKey }) => onToggleSelect(entry.id, checked, shiftKey)}
 						/>
 					</TableCell>
 					{visibleColumns.map((col) => {
@@ -203,4 +200,4 @@ export function EntryTableRow({
 			<EntryMenuItems entry={entry} status={status} kind="context" actions={actions} />
 		</ContextMenu>
 	);
-}
+});

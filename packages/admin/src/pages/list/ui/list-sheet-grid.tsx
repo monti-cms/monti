@@ -1,11 +1,12 @@
 import { ContextMenu, Icon, LocaleBadge, PageCanvas, StatusLine, TileCard, TileGrid } from "@monti-cms/ui";
 import { FileText } from "lucide-react";
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import type { Entry } from "../../../data/types.ts";
 import type { FolderListing } from "../../../entities/folder/model/shelf.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { withOccurrenceKeys } from "../../../shared/lib/occurrence-keys.ts";
+import { VirtualTiles } from "../../../shared/ui/virtual-list.tsx";
 import type { ColumnDef } from "../model/columns.ts";
 import { extractCoverMediaId, extractPreviewLines, isOutdated } from "../model/rows.ts";
 import { type EntryItemProps, useEntryItemDrag } from "./list-dnd.tsx";
@@ -31,7 +32,7 @@ export interface ListSheetGridProps {
 	canvasActions: CanvasMenuActions;
 	folderActions: FolderMenuActions;
 	entryActions: EntryMenuActions;
-	onToggleSelect: (id: string, checked: boolean) => void;
+	onToggleSelect: (id: string, checked: boolean, shiftKey: boolean) => void;
 	onSelectFolder: (folderId: string | null) => void;
 	transitioning?: boolean;
 	/** 필터 결과가 없거나 하위 폴더가 비었을 때 폴더 선반 아래에 표시할 빈 상태 안내. */
@@ -40,14 +41,13 @@ export interface ListSheetGridProps {
 	loadMore?: ReactNode;
 }
 
-function EntrySheetTile({
+const EntrySheetTile = memo(function EntrySheetTile({
 	collection,
 	entry,
 	columns,
 	selectedLocale,
 	selected,
 	anySelected,
-	selectedIds,
 	mediaLookup,
 	outdated,
 	actions,
@@ -59,7 +59,7 @@ function EntrySheetTile({
 }) {
 	const m = useMessages();
 	const { rawTitle, displayTitle, status, statusLabel, isFallback, sourceLocale, listeners, setNodeRef, isDragging } =
-		useEntryItemDrag({ entry, selectedLocale, selectedIds });
+		useEntryItemDrag({ entry, selectedLocale });
 	const coverId = extractCoverMediaId(entry, columns);
 	const coverUrl = coverId ? mediaLookup.get(coverId) : undefined;
 	const previewLines = coverUrl ? [] : extractPreviewLines(entry);
@@ -97,12 +97,12 @@ function EntrySheetTile({
 			selected={selected}
 			anySelected={anySelected}
 			checkboxLabel={m.list.select(displayTitle)}
-			onToggleSelect={(checked) => onToggleSelect(entry.id, checked)}
+			onToggleSelect={(checked, shiftKey) => onToggleSelect(entry.id, checked, shiftKey)}
 			moreMenu={<EntryMoreMenu displayTitle={displayTitle} entry={entry} status={status} actions={actions} size="xs" />}
 			contextMenu={<EntryMenuItems entry={entry} status={status} kind="context" actions={actions} />}
 		/>
 	);
-}
+});
 
 /** 글 시트(그리드) 보기: 공용 폴더 선반 + 공용 `TileGrid`/`TileCard` 문서 격자. */
 export function ListSheetGrid({
@@ -143,14 +143,16 @@ export function ListSheetGrid({
 							collection={collection}
 							listing={folderListing}
 							folderActions={folderActions}
+							selectedIds={selectedIds}
+							onToggleSelect={onToggleSelect}
 							onSelectFolder={onSelectFolder}
 						/>
 
 						{emptyState ? (
 							<div className="flex flex-1 items-center justify-center py-16">{emptyState}</div>
 						) : (
-							<TileGrid>
-								{entries.map((entry) => (
+							<VirtualTiles items={entries} grid={TileGrid} rowPx={210} overscan={4}>
+								{(entry) => (
 									<EntrySheetTile
 										key={entry.id}
 										collection={collection}
@@ -159,14 +161,13 @@ export function ListSheetGrid({
 										selectedLocale={selectedLocale}
 										selected={selectedIds.has(entry.id)}
 										anySelected={anySelected}
-										selectedIds={selectedIds}
 										mediaLookup={mediaLookup}
 										outdated={isOutdated(entry, selectedLocale, outdatedCounts)}
 										actions={entryActions}
 										onToggleSelect={onToggleSelect}
 									/>
-								))}
-							</TileGrid>
+								)}
+							</VirtualTiles>
 						)}
 					</div>
 					{loadMore}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Collection, Entry } from "../../../data/types.ts";
 import { dedupeById } from "../../../entities/folder/model/listing.ts";
-import { headerCheckState } from "../../../entities/folder/model/mixed-selection.ts";
+import { selectRange } from "../../../entities/folder/model/mixed-selection.ts";
 import { idOf } from "../../../fixtures/builders.ts";
 import {
 	defaultColumns,
@@ -226,19 +226,24 @@ describe("pages/list 순수 계산 규칙", () => {
 		expect(filtered.order).toBe("asc");
 	});
 
-	it("ADM-LST-26 선택 집합으로부터 헤더 체크 상태와 일괄 작업 대상을 계산한다", () => {
+	it("ADM-LST-26 Shift 구간 선택과 선택 집합의 일괄 작업 대상을 계산한다", () => {
 		const draft = makeEntry("e-draft", { ko: "draft", en: "draft" });
 		const published = makeEntry("e-pub", { ko: "published", en: "published" });
 		const changed = makeEntry("e-chg", { ko: "changed", en: "changed" });
 		const untranslated = makeEntry("e-untr", { ko: "published" });
 		const all = [draft, published, changed, untranslated];
 
+		const order = ["f1", "e1", "e2", "e3", "e4"];
 		// ADM-LST-26.1
-		expect(headerCheckState(all, new Set())).toBe("none");
+		expect(selectRange(order, new Set(["f1", "e2"]), "e2", "e4", true, true).selectedIds).toEqual(
+			new Set(["f1", "e2", "e3", "e4"]),
+		);
 		// ADM-LST-26.1
-		expect(headerCheckState(all, new Set(["e-draft"]))).toBe("some");
+		expect(selectRange(order, new Set(["e4", "e2"]), "e2", "f1", true, true).selectedIds).toEqual(
+			new Set(["f1", "e1", "e2", "e4"]),
+		);
 		// ADM-LST-26.1
-		expect(headerCheckState(all, new Set(all.map((entry) => entry.id)))).toBe("all");
+		expect(selectRange(order, new Set(order), "e1", "e3", false, true).selectedIds).toEqual(new Set(["f1", "e4"]));
 
 		// ADM-LST-26.2
 		expect(hasPublishedSelection(all, new Set(["e-draft"]))).toBe(false);

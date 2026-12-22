@@ -9,6 +9,7 @@ import { PublishCopyScope, usePublishCopy } from "../../../entities/schema/ui/pu
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { SearchChangeOptions } from "../../../shared/lib/search-change.ts";
 import { useEscapeKey } from "../../../shared/lib/use-escape-key.ts";
+import { useLatestActions } from "../../../shared/lib/use-latest-actions.ts";
 import { useNotice } from "../../../shared/lib/use-notice.ts";
 import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
 import { DataTableActiveFilters } from "../../../shared/ui/data-table.tsx";
@@ -28,9 +29,6 @@ import { type UseListActionsInput, useListActions } from "./use-list-actions.ts"
 import { useListData } from "./use-list-data.ts";
 import { useListScopeGuards } from "./use-list-guards.ts";
 import { useListState } from "./use-list-state.ts";
-
-/** 시트 보기의 폴더 타일에는 체크박스가 없다. */
-const NO_FOLDERS: readonly Folder[] = [];
 
 export interface OpenEntryRequest {
 	id: string;
@@ -91,7 +89,7 @@ function ListPageBody({
 	const { filters } = data;
 	const selection = useMixedSelection({
 		scope: data.selectionScope,
-		folders: state.view === "sheet" ? NO_FOLDERS : data.folderListing.folders,
+		folders: data.folderListing.folders,
 		items: data.entries,
 		transitioning: data.isTransitioning,
 	});
@@ -137,20 +135,20 @@ function ListPageBody({
 		onCreateEntry: handleCreateEntry,
 		onNewFolder: actions.openCreateFolder,
 	};
-	const folderActions = {
+	const folderActions = useLatestActions({
 		onOpenFolder: state.selectFolder,
 		onRenameFolder: actions.folders.openRename,
 		onMoveFolder: actions.openMoveFolder,
 		onTrashFolder: actions.requestTrashFolder,
-	};
-	const entryActions = {
+	});
+	const entryActions = useLatestActions({
 		onOpenEntry: handleOpenEntry,
 		onPublishEntry: actions.publishOne,
 		onUnpublishEntry: actions.unpublishOne,
 		onDuplicateEntry: actions.duplicateOne,
 		onMoveEntry: actions.openMoveEntry,
 		onTrashEntry: actions.requestTrashEntry,
-	};
+	});
 
 	return (
 		<PageShell
@@ -215,8 +213,9 @@ function ListPageBody({
 				</ListEmptyCanvas>
 			) : (
 				<ListDndProvider
+					selectedIds={selectedIds}
 					onDrop={(ids, targetFolderId) => {
-						// 시트 보기의 폴더 타일은 고를 수 없어도 끌 수 있으므로, 고른 것이 아니라 화면에 선 것에서 찾는다.
+						// 고르지 않은 것도 끌 수 있으므로, 고른 것이 아니라 목록에 있는 것에서 찾는다.
 						const dragged = ({ id }: Folder | Entry) => ids.includes(id);
 						const request = moveRequest(data.folderListing.folders.filter(dragged), data.entries.filter(dragged));
 						void actions.move(request, targetFolderId);
@@ -253,7 +252,6 @@ function ListPageBody({
 							selectedLocale={data.locale}
 							isMultilingual={data.isMultilingual}
 							selectedIds={selectedIds}
-							checkState={selection.checkState}
 							sort={filters.sort}
 							order={filters.order}
 							statusFilter={filters.status}
@@ -264,7 +262,6 @@ function ListPageBody({
 							canvasActions={canvasActions}
 							folderActions={folderActions}
 							entryActions={entryActions}
-							onToggleSelectAll={selection.toggleAll}
 							onToggleSelect={selection.toggle}
 							onSort={state.toggleSort}
 							onSortSelect={state.setColumnSort}

@@ -142,7 +142,6 @@ function SaveControl({ status, dirty, isPersisted, actionPending, onSave }: Save
 						variant={saving || dirty ? "secondary" : "quiet"}
 						size="md"
 						iconOnly
-						aria-busy={saving || undefined}
 						disabled={!dirty || actionPending}
 						aria-label={m.save}
 						onClick={onSave}

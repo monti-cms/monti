@@ -302,9 +302,12 @@ export async function chooseMissingLocale(name: string) {
 export async function answerDialog(name: string) {
 	const dialog = await screen.findByRole("alertdialog");
 	await userEvent.click(within(dialog).getByRole("button", { name }));
-	await waitFor(() => {
-		if (screen.queryByRole("alertdialog")) throw new Error("확인 창이 아직 열려 있다");
-	});
+	await waitFor(
+		() => {
+			if (screen.queryByRole("alertdialog")) throw new Error("확인 창이 아직 열려 있다");
+		},
+		{ timeout: 5000 },
+	);
 }
 
 /** 같은 틱에 두 번 누른다. 화면이 다시 그려져 단추가 꺼지기 전이다. */

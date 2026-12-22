@@ -1,6 +1,6 @@
 import { Checkbox, ContextMenu, Icon, ItemLink, TableCell, TableRow } from "@monti-cms/ui";
 import { Folder as FolderIcon, FolderUp } from "lucide-react";
-import type { HTMLAttributes, ReactNode, Ref, SyntheticEvent } from "react";
+import { type HTMLAttributes, memo, type ReactNode, type Ref, type SyntheticEvent } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type FolderMenuActions, FolderMenuItems, FolderMoreMenu } from "./folder-menus.tsx";
@@ -81,7 +81,7 @@ export interface SharedFolderTableRowProps extends FolderColumns {
 	folder: Folder;
 	href: string;
 	selected: boolean;
-	onToggleSelect: (id: string, checked: boolean) => void;
+	onToggleSelect: (id: string, checked: boolean, shiftKey: boolean) => void;
 	actions: FolderMenuActions;
 	rowRef?: Ref<HTMLTableRowElement>;
 	dropTarget?: boolean;
@@ -90,7 +90,7 @@ export interface SharedFolderTableRowProps extends FolderColumns {
 }
 
 /** 표 상단의 직속 하위 폴더 한 줄(체크박스 · 제목 열의 이름 · `…` 및 우클릭 메뉴). */
-export function SharedFolderTableRow({
+export const SharedFolderTableRow = memo(function SharedFolderTableRow({
 	folder,
 	href,
 	columnKeys,
@@ -120,7 +120,7 @@ export function SharedFolderTableRow({
 						<Checkbox
 							checked={selected}
 							aria-label={m.list.select(folder.name)}
-							onCheckedChange={(checked) => onToggleSelect(folder.id, Boolean(checked))}
+							onToggle={(checked, { shiftKey }) => onToggleSelect(folder.id, checked, shiftKey)}
 						/>
 					</TableCell>
 					<FolderCells
@@ -153,4 +153,4 @@ export function SharedFolderTableRow({
 			<FolderMenuItems folder={folder} kind="context" actions={actions} />
 		</ContextMenu>
 	);
-}
+});

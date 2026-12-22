@@ -50,6 +50,8 @@ export {
 	type TableProps,
 	TableRow,
 	type TableRowProps,
+	TableSpacerRow,
+	type TableSpacerRowProps,
 } from "./components/ui/table.tsx";
 export { Tab, TabList, TabPanel, type TabProps, Tabs } from "./components/ui/tabs.tsx";
 export { Textarea, type TextareaProps } from "./components/ui/textarea.tsx";

@@ -10,10 +10,11 @@ import {
 	TileGrid,
 } from "@monti-cms/ui";
 import { ChevronRight, Upload } from "lucide-react";
-import { Fragment, useLayoutEffect, useRef } from "react";
+import { Fragment, useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { Folder, MediaItem } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { HeaderSearchForm } from "../../../shared/ui/header-search-form.tsx";
+import { VirtualTiles } from "../../../shared/ui/virtual-list.tsx";
 import { FolderShelf } from "../../folder/ui/folder-shelf.tsx";
 import { LoadMoreItems } from "../../folder/ui/load-more-items.tsx";
 import { mediaFolderHref, mediaMetaText } from "../model/media-file.ts";
@@ -88,11 +89,19 @@ function PickerUpload({ picker, imageOnly, many }: { picker: Picker } & MediaPic
 	);
 }
 
-function PickerTiles({ picker, many = false }: { picker: Picker; many?: boolean }) {
+function PickerTiles({
+	picker,
+	many = false,
+	viewport,
+}: {
+	picker: Picker;
+	many?: boolean;
+	viewport: HTMLElement | null;
+}) {
 	const pickedIds = new Set(picker.picked.map((item) => item.id));
 	const tiles = (
-		<TileGrid>
-			{picker.items.map((item) => (
+		<VirtualTiles items={picker.items} grid={TileGrid} rowPx={210} overscan={3} viewport={viewport}>
+			{(item) => (
 				<PickTile
 					key={item.id}
 					slot="media-pick-tile"
@@ -102,8 +111,8 @@ function PickerTiles({ picker, many = false }: { picker: Picker; many?: boolean 
 					checked={pickedIds.has(item.id)}
 					pick={many ? { many, onChange: (checked) => picker.pick(item, checked) } : { many, value: item.id }}
 				/>
-			))}
-		</TileGrid>
+			)}
+		</VirtualTiles>
 	);
 	if (many) return tiles;
 	return (
@@ -123,6 +132,12 @@ function PickerBody({ picker, many }: { picker: Picker; many?: boolean }) {
 	const m = useMessages();
 	const { folderId, search, kind } = picker;
 	const top = useRef<HTMLDivElement>(null);
+	// 창 안에서는 `ScrollArea`가 아니라 창의 몸이 스크롤한다.
+	const [viewport, setViewport] = useState<HTMLElement | null>(null);
+	const attach = useCallback((node: HTMLDivElement | null) => {
+		top.current = node;
+		setViewport(node?.closest<HTMLElement>('[data-slot="dialog-body"]') ?? null);
+	}, []);
 	// 보는 자리가 바뀌면 맨 위부터 보인다. 내려간 채로 두면 짧아진 목록의 끝이 보여 다음 묶음을 저절로 부른다.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: 자리가 바뀔 때마다 올린다.
 	useLayoutEffect(() => {
@@ -132,15 +147,16 @@ function PickerBody({ picker, many }: { picker: Picker; many?: boolean }) {
 	if (picker.isLoading) return <output className="text-ink-soft text-type-menu">{m.list.loading}</output>;
 	const filtered = search !== "" || kind !== "all";
 	return (
-		<div ref={top} className="flex min-h-full flex-col gap-4">
+		<div ref={attach} className="flex min-h-full flex-col gap-4">
 			{picker.uploadError ? <Banner tone="error">{picker.uploadError}</Banner> : null}
 			<FolderShelf
 				listing={picker.folderListing}
 				folderHref={mediaFolderHref}
 				actions={{ onOpenFolder: picker.openFolder, onOpenParent: picker.openFolder }}
+				viewport={viewport}
 			/>
 			{picker.items.length > 0 ? (
-				<PickerTiles picker={picker} many={many} />
+				<PickerTiles picker={picker} many={many} viewport={viewport} />
 			) : (
 				<div className="flex flex-1 items-center justify-center py-8">
 					<EmptyState title={filtered ? m.media.noMatch.title : m.media.empty.title} />

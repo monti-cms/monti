@@ -2,13 +2,34 @@ import type { Folder } from "../../../data/types.ts";
 
 // 목록과 미디어의 표에서 폴더와 항목(글 · 파일)을 함께 고른 것.
 
-export type HeaderCheckState = "none" | "some" | "all";
+/** 고른 것들과, 다음 구간 고르기의 기준(마지막으로 Shift 없이 누른 것). */
+export interface RangeSelection {
+	selectedIds: Set<string>;
+	anchorId: string | null;
+}
 
-/** 헤더 전체 선택 체크박스의 상태. `rows`는 지금 화면에 불러온 고를 수 있는 줄(폴더와 항목)이다. */
-export function headerCheckState(rows: readonly { id: string }[], selectedIds: ReadonlySet<string>): HeaderCheckState {
-	const count = rows.filter((row) => selectedIds.has(row.id)).length;
-	if (count === 0) return "none";
-	return count === rows.length ? "all" : "some";
+/**
+ * 체크박스 하나를 누른 결과. Shift를 누른 채면 기준부터 누른 것까지(`orderedIds`의 차례, 어느 쪽이든)를 모두 `checked`로 맞추고 기준은 그대로 둔다.
+ * 기준이 없거나 지금 보이지 않으면 누른 것만 바꾸고, 그것이 새 기준이 된다. 구간 밖에서 고른 것은 남는다.
+ */
+export function selectRange(
+	orderedIds: readonly string[],
+	selectedIds: ReadonlySet<string>,
+	anchorId: string | null,
+	targetId: string,
+	checked: boolean,
+	shiftKey: boolean,
+): { selectedIds: Set<string>; anchorId: string } {
+	const from = shiftKey && anchorId !== null ? orderedIds.indexOf(anchorId) : -1;
+	const to = orderedIds.indexOf(targetId);
+	const ranged = anchorId !== null && from >= 0 && to >= 0;
+	const changed = ranged ? orderedIds.slice(Math.min(from, to), Math.max(from, to) + 1) : [targetId];
+	const next = new Set(selectedIds);
+	for (const id of changed) {
+		if (checked) next.add(id);
+		else next.delete(id);
+	}
+	return { selectedIds: next, anchorId: ranged ? anchorId : targetId };
 }
 
 /** 옮길 폴더와 항목. */

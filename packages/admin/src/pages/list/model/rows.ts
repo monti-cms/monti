@@ -13,8 +13,6 @@ export function toggleStatus(picked: readonly RowStatus[], status: RowStatus): R
 	return ROW_STATUSES.filter((item) => (item === status ? !picked.includes(item) : picked.includes(item)));
 }
 
-/** 헤더 전체 선택 체크박스의 상태. */
-
 /** 선택 언어 기준으로 글 한 편의 행 상태와 원문 대체 여부를 판정한다. */
 export function resolveRowStatus(
 	entry: Entry,

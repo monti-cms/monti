@@ -10,6 +10,8 @@ interface Batch<T> {
 export interface LoadMoreState {
 	/** 남은 묶음이 있는지. */
 	hasMore: boolean;
+	/** 지금까지 불러온 수. */
+	loaded: number;
 	loading: boolean;
 	/** 목록을 다시 읽거나 조건을 바꾸는 중이거나, 다음 묶음을 못 불러와 저절로 부르지 않는다. */
 	paused: boolean;
@@ -40,6 +42,7 @@ export function useBatches<T extends { id: string }>(
 		failed: query.isError && !moreFailed,
 		more: {
 			hasMore: query.hasNextPage,
+			loaded: items.length,
 			loading: query.isFetchingNextPage,
 			paused: query.isFetching || query.isPlaceholderData || moreFailed,
 			failed: moreFailed,

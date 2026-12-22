@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Doc, Folder } from "../../../data/types.ts";
-import { loadMoreArea, scrollToEnd } from "../../../fixtures/batches.ts";
+import { allLoaded, collectByScrolling, loadMoreArea, scrollToEnd } from "../../../fixtures/batches.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { DRAFT_ID, mediaFile } from "./story-fixtures.ts";
 import { chooseFile, EditorHarness, editorScene, isSaved, pick, press, pressSave } from "./story-harness.tsx";
@@ -168,10 +168,10 @@ export const BrowsePicker: Story = {
 			// ADM-BLK-3.1
 			expect(shelf.calls("media.list").at(-1)).toMatchObject({ limit: 60, offset: 60, folder_id: null });
 		});
-		await waitFor(() => {
-			// ADM-BLK-3.2
-			expect([dialog.getAllByRole("radio").length, loadMoreArea()]).toEqual([65, null]);
-		});
+		await allLoaded();
+		const files = await collectByScrolling(document, '[data-slot="media-pick-tile"] label[title]');
+		// ADM-BLK-3.2
+		expect([files.length, loadMoreArea()]).toEqual([65, null]);
 		await userEvent.click(await dialog.findByText("배너"));
 		await dialog.findByText("hero-guide.pdf", { selector: "label" });
 		await userEvent.click(dialog.getByRole("button", { name: "종류" }));

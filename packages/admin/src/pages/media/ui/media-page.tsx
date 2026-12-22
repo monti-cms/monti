@@ -14,6 +14,7 @@ import {
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { SearchChangeOptions } from "../../../shared/lib/search-change.ts";
 import { useEscapeKey } from "../../../shared/lib/use-escape-key.ts";
+import { useLatestActions } from "../../../shared/lib/use-latest-actions.ts";
 import { ScopeScroll } from "../../../shared/ui/scope-scroll.tsx";
 import { MediaDetailPanel, type OpenEntryTarget } from "./media-detail-panel.tsx";
 import { MediaGrid } from "./media-grid.tsx";
@@ -31,9 +32,6 @@ import { useMediaActions } from "./use-media-actions.ts";
 import { type MediaSearchState, useMediaData } from "./use-media-data.ts";
 
 export type { MediaSearchState };
-
-/** 격자 보기의 폴더 타일에는 체크박스가 없다. */
-const NO_FOLDERS: readonly Folder[] = [];
 
 export interface MediaPageProps {
 	folder?: string;
@@ -60,7 +58,7 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 	const data = useMediaData({ folder, file, onSearchChange });
 	const selection = useMixedSelection({
 		scope: data.selectionScope,
-		folders: data.viewPrefs.view === "list" ? data.folderListing.folders : NO_FOLDERS,
+		folders: data.folderListing.folders,
 		items: data.items,
 		transitioning: data.isTransitioning,
 	});
@@ -103,24 +101,19 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 		else handleCloseDetail();
 	});
 
-	const handleToggleSelect = (id: string, checked: boolean) => {
-		if (data.isTransitioning) return;
-		selection.toggle(id, checked);
-	};
-
-	const folderActions = {
+	const folderActions = useLatestActions({
 		onOpenFolder: (folderId: string) => handleSelectFolder(folderId),
 		onOpenParent: handleSelectFolder,
 		onRenameFolder: actions.folders.openRename,
 		onMoveFolder: (target: Folder) => actions.openMove([target], []),
 		onTrashFolder: actions.requestTrashFolder,
-	};
+	});
 
-	const fileActions = {
+	const fileActions = useLatestActions({
 		onOpenFile: handleOpenFile,
 		onMoveFile: (item: MediaItem) => actions.openMove([], [item]),
 		onTrashFile: (item: MediaItem) => actions.requestTrashFile(item.id),
-	};
+	});
 
 	const ready = data.view !== "loading" && data.view !== "error";
 	const emptyState =
@@ -218,7 +211,6 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 							items={data.items}
 							activeFileId={file}
 							selectedIds={selectedIds}
-							checkState={selection.checkState}
 							kind={data.kind}
 							sort={data.sort}
 							order={data.order}
@@ -234,11 +226,7 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 							onSelectSort={data.selectSort}
 							onResizeColumns={data.resizeColumns}
 							onResetColumnWidths={data.resetColumnWidths}
-							onToggleSelect={handleToggleSelect}
-							onToggleSelectAll={(checked) => {
-								if (data.isTransitioning) return;
-								selection.toggleAll(checked);
-							}}
+							onToggleSelect={selection.toggle}
 						/>
 					) : (
 						<MediaGrid
@@ -254,7 +242,7 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 							folderActions={folderActions}
 							fileActions={fileActions}
 							onCreateFolder={actions.openCreateFolder}
-							onToggleSelect={handleToggleSelect}
+							onToggleSelect={selection.toggle}
 						/>
 					)}
 				</PageShell>

@@ -31,6 +31,7 @@ shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품이다.
 - 상자는 16px 정사각형이고 `rounded-mark` 모서리, 1.5px `line-strong` 테두리, 흰 판 바탕이다. 켜지거나 일부만 켜지면 `primary`로 차고 12px 체크 또는 빼기 표시가 선다.
 - `label`을 주면 이름과 한 덩어리가 되어 이름을 눌러도 켜진다(사이 8px). `fullWidth`는 팝오버나 메뉴 줄 전체를 누르는 영역으로 넓힌다.
 - `proposal`을 주면 제안한 상태가 빨갛게 서고 이름 옆에 한 고리, 줄 끝에 `거절 | 수락`이 선다(아래 제안). 오류(`aria-invalid`)면 다른 칸과 같은 오류 모양이다. 꺼진 상자는 `danger-soft`로 차고 테두리가 `danger-line`이 된다. 누르는 영역은 상자 둘레로 6px 더 넓다.
+- `onToggle(checked, { shiftKey })`는 Shift를 누른 채 눌렀는지까지 알린다(표 · 격자의 구간 고르기). 이때 화면의 글자는 골라지지 않는다.
 
 ### ContextMenu · ContextMenuItem · ContextMenuSeparator
 
@@ -166,8 +167,9 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 - 줄 사이에 선도 줄무늬도 없다. 가리킨 줄은 `row-hover`, 고른 줄(`selected`)과 끌어 놓을 줄(`dropTarget`)은 `row-selected`로 칠하고, 이어서 고른 줄은 모서리를 이어 붙인다. 끄는 중인 줄(`dragging`)은 40%로 흐려지고, `TableBody`가 `aria-busy`면 표 전체가 60%로 흐려진다.
 - 머리는 위에 붙어 서고(`sticky`), 흰 판 바탕에 `line` 밑줄, 높이 36px, `caption` 600 흐린 글자다. 머리 밑줄과 첫 줄 사이는 4px 띄운다. 셀은 높이 40px에 좌우 안쪽 여백 12px(첫 셀 앞 · 끝 셀 뒤는 10px)이고, 줄 양 끝 모서리는 `control`이다.
 - 셀 배치는 `align`(`start` · `end`), `compact`(체크 상자나 아이콘만 든 셀), `grow`(남는 폭을 차지하는 제목, 넘치면 말줄임)로 정한다.
-- `layout="fixed"`면 `TableHead`의 `widthPercent`로 폭을 나눈다. `onResize`를 주면 머리 오른쪽에 24px 폭의 열 너비 핸들이 서서 끌거나 ← →(16px씩)로 옆 열과 폭을 나누고, Home이나 두 번 누르기로 기본값으로 돌린다. `interactive`는 필터 · 정렬 버튼이 든 머리 셀이다. 좁으면 버튼이 셀 폭까지 줄며 글자만 말줄임되고, 초점 고리는 잘리지 않는다.
+- `layout="fixed"`면 `TableHead`의 `widthPercent`로 폭을 나눈다. `onResize`를 주면 머리 오른쪽에 24px 폭의 열 너비 핸들이 서서 끌거나 ← →(16px씩)로 옆 열과 폭을 나누고, Home이나 두 번 누르기로 기본값으로 돌린다. 쉴 때는 셀 사이에 14px × 1px `line` 세로선이 서고, 가리키면 `line-strong`, 초점이 닿거나 끌면 `primary`로 굵어진다. `onResize`가 없는 셀 사이에도 같은 선이 서지만, `compact` 셀 옆에는 서지 않는다. `interactive`는 필터 · 정렬 버튼이 든 머리 셀이다. 좁으면 버튼이 셀 폭까지 줄며 글자만 말줄임되고, 초점 고리는 잘리지 않는다.
 - 키보드 초점은 붙어 있는 머리에 가리지 않는다. 줄 안의 링크 · 버튼 · 체크 상자는 위로 44px을 남기고 스크롤된다.
+- `TableSpacerRow`(`height` · `colSpan`)는 가상 스크롤에서 그리지 않은 줄들의 자리를 지키는 빈 줄이다. 가리켜도 칠해지지 않는다. 격자에서는 `VirtualRows`(`before` · `after`)가 같은 일을 한다.
 
 ### Tabs · TabList · Tab · TabPanel
 
