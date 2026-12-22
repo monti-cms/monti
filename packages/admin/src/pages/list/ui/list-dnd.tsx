@@ -22,11 +22,14 @@ import { swallowClickOfThisPress } from "../../../shared/ui/swallow-click.ts";
 import { resolveRowStatus } from "../model/rows.ts";
 import type { EntryMenuActions } from "./list-menus.tsx";
 
-interface EntryDragData {
-	kind: "entry";
+/** 끌고 있는 것. 고른 줄을 끌면 함께 고른 폴더와 글이 모두 따라온다. */
+interface DragData {
+	kind: "entry" | "folder";
 	ids: string[];
 	label: string;
 }
+
+const draggedIds = (id: string, selectedIds: ReadonlySet<string>) => (selectedIds.has(id) ? [...selectedIds] : [id]);
 
 /** 표의 줄과 시트의 타일이 같이 받는 글 한 편. */
 export interface EntryItemProps {
@@ -41,24 +44,14 @@ export interface EntryItemProps {
 	onToggleSelect: (id: string, checked: boolean) => void;
 }
 
-interface FolderDragData {
-	kind: "folder-item";
-	folderId: string;
-	label: string;
-}
-
-type ActiveDragData = EntryDragData | FolderDragData;
-
 interface FolderDropData {
 	kind: "folder";
 	folderId: string | null;
 }
 
-interface ActiveDragState {
-	kind: "entry" | "folder";
-	count: number;
-	label: string;
-}
+/** 폴더를 제 안에 놓을 수는 없다. 화면에는 형제 폴더와 상위 폴더만 서서, 끌고 있는 폴더 자신만 막으면 하위 폴더에도 놓이지 않는다. */
+const canDrop = (drag: DragData | undefined, folderId: string | null) =>
+	drag !== undefined && (folderId === null || !drag.ids.includes(folderId));
 
 const snapOverlayToCursor: Modifier = ({ activatorEvent, draggingNodeRect, transform }) => {
 	if (!draggingNodeRect || !activatorEvent || !("clientX" in activatorEvent) || !("clientY" in activatorEvent)) {
@@ -77,14 +70,13 @@ const snapOverlayToCursor: Modifier = ({ activatorEvent, draggingNodeRect, trans
 /** 목록 표·시트 그리드 공용 `@dnd-kit/core` 컨텍스트와 플로팅 드래그 미리보기. */
 export function ListDndProvider({
 	children,
-	onDropEntriesOnFolder,
-	onDropFolderOnFolder,
+	onDrop,
 }: {
 	children: ReactNode;
-	onDropEntriesOnFolder: (entryIds: string[], folderId: string | null) => void;
-	onDropFolderOnFolder?: (folderId: string, targetParentId: string | null) => void;
+	/** 끌던 폴더와 글을 폴더(`null`은 최상위) 위에 놓았다. */
+	onDrop: (ids: readonly string[], folderId: string | null) => void;
 }) {
-	const [activeDrag, setActiveDrag] = useState<ActiveDragState | null>(null);
+	const [activeDrag, setActiveDrag] = useState<DragData | null>(null);
 	const sensors = useSensors(
 		useSensor(PointerSensor, {
 			activationConstraint: { distance: 6 },
@@ -93,24 +85,15 @@ export function ListDndProvider({
 
 	const handleDragStart = (event: DragStartEvent) => {
 		swallowClickOfThisPress();
-		const data = event.active.data.current as ActiveDragData | undefined;
-		if (data?.kind === "entry") {
-			setActiveDrag({ kind: "entry", count: data.ids.length, label: data.label });
-		} else if (data?.kind === "folder-item") {
-			setActiveDrag({ kind: "folder", count: 1, label: data.label });
-		}
+		setActiveDrag((event.active.data.current as DragData | undefined) ?? null);
 	};
 
 	const handleDragEnd = (event: DragEndEvent) => {
-		const activeData = event.active.data.current as ActiveDragData | undefined;
+		const drag = event.active.data.current as DragData | undefined;
 		const overData = event.over?.data.current as FolderDropData | undefined;
 		setActiveDrag(null);
-		if (overData?.kind !== "folder") return;
-		if (activeData?.kind === "entry" && activeData.ids.length > 0) {
-			onDropEntriesOnFolder(activeData.ids, overData.folderId);
-		} else if (activeData?.kind === "folder-item" && activeData.folderId !== overData.folderId) {
-			onDropFolderOnFolder?.(activeData.folderId, overData.folderId);
-		}
+		if (overData?.kind !== "folder" || !drag || !canDrop(drag, overData.folderId)) return;
+		onDrop(drag.ids, overData.folderId);
 	};
 
 	return (
@@ -128,7 +111,7 @@ export function ListDndProvider({
 						slot="list-drag-overlay"
 						icon={activeDrag.kind === "folder" ? FolderIcon : FileText}
 						label={activeDrag.label}
-						count={activeDrag.count}
+						count={activeDrag.ids.length}
 					/>
 				) : null}
 			</DragOverlay>
@@ -147,18 +130,16 @@ export function folderHref(collection: string, folderId: string | null): string 
 export function useEntryItemDrag({
 	entry,
 	selectedLocale,
-	selected,
 	selectedIds,
-}: Pick<EntryItemProps, "entry" | "selectedLocale" | "selected" | "selectedIds">) {
+}: Pick<EntryItemProps, "entry" | "selectedLocale" | "selectedIds">) {
 	const m = useMessages();
 	const { statusLabels } = usePublishCopy();
 	const rawTitle = titleOf(entry).trim();
 	const displayTitle = rawTitle.length > 0 ? rawTitle : m.list.untitled;
 	const { status, isFallback, sourceLocale } = resolveRowStatus(entry, selectedLocale);
-	const ids = selected && selectedIds.size > 0 ? [...selectedIds] : [entry.id];
 	const { listeners, setNodeRef, isDragging } = useDraggable({
 		id: `entry:${entry.id}`,
-		data: { kind: "entry", ids, label: displayTitle } satisfies EntryDragData,
+		data: { kind: "entry", ids: draggedIds(entry.id, selectedIds), label: displayTitle } satisfies DragData,
 	});
 	const statusLabel = statusLabels[status];
 	return { rawTitle, displayTitle, status, statusLabel, isFallback, sourceLocale, listeners, setNodeRef, isDragging };
@@ -170,9 +151,9 @@ export function useFolderDroppable(dropKey: string, folderId: string | null) {
 	return useDroppable({ id: `folder:${dropKey}`, data });
 }
 
-/** 폴더 행·시트 폴더 타일을 드래그(다른 폴더로 이동)와 드롭(글·폴더 받기) 양쪽에 등록한다. */
-export function useFolderDragAndDrop(folder: Folder) {
-	const dragData: FolderDragData = { kind: "folder-item", folderId: folder.id, label: folder.name };
+/** 폴더 행·시트 폴더 타일을 드래그(다른 폴더로 이동)와 드롭(글·폴더 받기) 양쪽에 등록한다. 폴더 타일은 고를 수 없어 `selectedIds`를 주지 않는다. */
+export function useFolderDragAndDrop(folder: Folder, selectedIds: ReadonlySet<string> = new Set()) {
+	const dragData: DragData = { kind: "folder", ids: draggedIds(folder.id, selectedIds), label: folder.name };
 	const dropData: FolderDropData = { kind: "folder", folderId: folder.id };
 	const {
 		listeners,
@@ -182,7 +163,11 @@ export function useFolderDragAndDrop(folder: Folder) {
 		id: `folder-drag:${folder.id}`,
 		data: dragData,
 	});
-	const { setNodeRef: setDropRef, isOver } = useDroppable({
+	const {
+		setNodeRef: setDropRef,
+		isOver,
+		active,
+	} = useDroppable({
 		id: `folder:${folder.id}`,
 		data: dropData,
 	});
@@ -193,5 +178,6 @@ export function useFolderDragAndDrop(folder: Folder) {
 		},
 		[setDragRef, setDropRef],
 	);
-	return { setNodeRef, listeners, isOver: isOver && !isDragging, isDragging };
+	const droppable = canDrop(active?.data.current as DragData | undefined, folder.id);
+	return { setNodeRef, listeners, isOver: isOver && droppable, isDragging };
 }

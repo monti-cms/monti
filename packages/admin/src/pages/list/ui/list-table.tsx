@@ -13,13 +13,14 @@ import {
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
 import type { Entry } from "../../../data/types.ts";
+import type { HeaderCheckState } from "../../../entities/folder/model/mixed-selection.ts";
 import type { FolderListing } from "../../../entities/folder/model/shelf.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { MIN_COL_PX } from "../../../shared/lib/column-widths.ts";
 import { useResizableColumns } from "../../../shared/ui/data-table.tsx";
 import { type ColumnDef, columnAlign, defaultColumnSize } from "../model/columns.ts";
-import { type HeaderCheckState, isOutdated, type RowStatus } from "../model/rows.ts";
+import { isOutdated, type RowStatus } from "../model/rows.ts";
 import { ColumnFilterPopover } from "./list-column-controls.tsx";
 import { ColumnsSettingsPopover } from "./list-columns-popover.tsx";
 import type { FilterOption } from "./list-filter-options.tsx";
@@ -70,11 +71,11 @@ export interface ListTableProps {
 	loadMore?: ReactNode;
 }
 
-/** 열의 최소 폭(`minPx`)과, 최소 폭의 합도 안 들어가는 좁은 표에서 지킬 폭(`fitPx`: 상태 · 날짜는 값 전체, 제목은 `원문 바뀜` 표시). */
-function columnFloors({ kind }: ColumnDef): { minPx: number; fitPx?: number } {
-	if (kind === "status") return { minPx: 100, fitPx: 92 };
+/** 열의 최소 폭(`minPx`)과, 최소 폭의 합도 안 들어가는 좁은 표에서 지킬 폭(`fitPx`: 상태 · 날짜의 값 전체). 다국어 목록의 상태는 `발행됨 · 원문 바뀜`까지 선다. */
+function columnFloors({ kind }: ColumnDef, isMultilingual: boolean): { minPx: number; fitPx?: number } {
+	if (kind === "status") return isMultilingual ? { minPx: 168, fitPx: 168 } : { minPx: 100, fitPx: 92 };
 	if (kind === "created" || kind === "updated") return { minPx: 92, fitPx: 64 };
-	if (kind === "title") return { minPx: 152, fitPx: 104 };
+	if (kind === "title") return { minPx: 120 };
 	return { minPx: MIN_COL_PX };
 }
 
@@ -122,128 +123,127 @@ export function ListTable({
 		() =>
 			visibleColumns.map((col) => ({
 				id: col.key,
-				defaultSize: defaultColumnSize(col),
-				...columnFloors(col),
+				defaultSize: defaultColumnSize(col, isMultilingual),
+				...columnFloors(col, isMultilingual),
 			})),
-		[visibleColumns],
+		[visibleColumns, isMultilingual],
 	);
-	const { tableWrapRef, getHeadProps } = useResizableColumns({
+	const { tableRef, getHeadProps } = useResizableColumns({
 		columns: resizableColumns,
 		savedWidths: columnWidths,
 		onResize: onResizeColumns,
 		onReset: onResetColumnWidths,
 	});
 
+	const folderColumns = {
+		columnKeys: visibleColumns.map((col) => col.key),
+		titleKey: visibleColumns.find((col) => col.kind === "title")?.key ?? "",
+	};
+
 	return (
 		<ContextMenu
 			trigger={
-				<PageCanvas>
-					<div ref={tableWrapRef} data-slot="list-table-canvas" className="flex min-h-60 flex-1 flex-col">
-						<Table layout="fixed">
-							<TableHeader>
-								<TableRow>
-									<TableHead compact>
-										<Checkbox
-											checked={checkState === "all"}
-											indeterminate={checkState === "some"}
-											disabled={transitioning}
-											aria-label={m.list.selectAll}
-											onCheckedChange={(checked) => onToggleSelectAll(Boolean(checked))}
-										/>
-									</TableHead>
-									{visibleColumns.map((col, index) => {
-										const isSorted = sort === col.key;
-										const align = columnAlign(col);
-										return (
-											<TableHead
-												key={col.key}
-												grow={col.kind === "title"}
-												align={align}
-												interactive={col.filterable || col.sortable}
-												{...getHeadProps(index, m.list.resizeColumn(col.label))}
-												aria-sort={
-													col.sortable
-														? isSorted
-															? order === "asc"
-																? "ascending"
-																: "descending"
-															: "none"
-														: undefined
-												}
-											>
-												{col.filterable ? (
-													<ColumnFilterPopover
-														column={col}
-														isMultilingual={isMultilingual}
-														statusValue={statusFilter}
-														fieldValues={fieldFilters[col.key] ?? []}
-														options={filterOptions[col.key] ?? []}
-														isSorted={isSorted}
-														sortOrder={order}
-														onSortSelect={onSortSelect}
-														onStatusChange={onStatusFilterChange}
-														onFieldChange={onFieldFilterChange}
-													/>
-												) : col.sortable ? (
-													<Button variant="quiet" size="xs" onClick={() => onSort(col.key)}>
-														<span className="min-w-0 truncate">{col.label}</span>
-														{isSorted ? <Icon icon={order === "asc" ? ArrowUp : ArrowDown} size="sm" /> : null}
-													</Button>
-												) : (
-													<span>{col.label}</span>
-												)}
-											</TableHead>
-										);
-									})}
-									<TableHead compact align="end">
-										<ColumnsSettingsPopover
-											ordered={orderedColumns}
-											hidden={hiddenColumns}
-											onToggle={onToggleColumn}
-											onMove={onMoveColumn}
-											onReset={onResetColumns}
-										/>
-									</TableHead>
-								</TableRow>
-							</TableHeader>
-							<TableBody aria-busy={transitioning || undefined} inert={transitioning || undefined}>
-								{folderListing.inSubfolder ? (
-									<ParentFolderTableRow
-										collection={collection}
-										parentFolderId={folderListing.parentFolderId}
-										columnCount={visibleColumns.length}
-										onOpenFolder={onSelectFolder}
+				<PageCanvas data-slot="list-table-canvas">
+					<Table ref={tableRef} layout="fixed" bleed>
+						<TableHeader>
+							<TableRow>
+								<TableHead compact>
+									<Checkbox
+										checked={checkState === "all"}
+										indeterminate={checkState === "some"}
+										disabled={transitioning}
+										aria-label={m.list.selectAll}
+										onCheckedChange={(checked) => onToggleSelectAll(Boolean(checked))}
 									/>
-								) : null}
-								{folderListing.folders.map((folder) => (
-									<FolderTableRow
-										key={folder.id}
-										collection={collection}
-										folder={folder}
-										columnCount={visibleColumns.length}
-										actions={folderActions}
+								</TableHead>
+								{visibleColumns.map((col, index) => {
+									const isSorted = sort === col.key;
+									const align = columnAlign(col);
+									return (
+										<TableHead
+											key={col.key}
+											grow={col.kind === "title"}
+											align={align}
+											interactive={col.filterable || col.sortable}
+											{...getHeadProps(index, m.list.resizeColumn(col.label))}
+											aria-sort={
+												col.sortable ? (isSorted ? (order === "asc" ? "ascending" : "descending") : "none") : undefined
+											}
+										>
+											{col.filterable ? (
+												<ColumnFilterPopover
+													column={col}
+													isMultilingual={isMultilingual}
+													statusValue={statusFilter}
+													fieldValues={fieldFilters[col.key] ?? []}
+													options={filterOptions[col.key] ?? []}
+													isSorted={isSorted}
+													sortOrder={order}
+													onSortSelect={onSortSelect}
+													onStatusChange={onStatusFilterChange}
+													onFieldChange={onFieldFilterChange}
+												/>
+											) : col.sortable ? (
+												<Button variant="quiet" size="xs" onClick={() => onSort(col.key)}>
+													<span className="min-w-0 truncate">{col.label}</span>
+													{isSorted ? <Icon icon={order === "asc" ? ArrowUp : ArrowDown} size="sm" /> : null}
+												</Button>
+											) : (
+												<span>{col.label}</span>
+											)}
+										</TableHead>
+									);
+								})}
+								<TableHead compact align="end">
+									<ColumnsSettingsPopover
+										ordered={orderedColumns}
+										hidden={hiddenColumns}
+										onToggle={onToggleColumn}
+										onMove={onMoveColumn}
+										onReset={onResetColumns}
 									/>
-								))}
-								{entries.map((entry) => (
-									<EntryTableRow
-										key={entry.id}
-										collection={collection}
-										entry={entry}
-										visibleColumns={visibleColumns}
-										selectedLocale={selectedLocale}
-										selected={selectedIds.has(entry.id)}
-										selectedIds={selectedIds}
-										relationLookup={relationLookup}
-										outdated={isOutdated(entry, selectedLocale, outdatedCounts)}
-										actions={entryActions}
-										onToggleSelect={onToggleSelect}
-									/>
-								))}
-							</TableBody>
-						</Table>
-						{emptyState ? <div className="flex flex-1 items-center justify-center py-16">{emptyState}</div> : null}
-						{loadMore}
-					</div>
+								</TableHead>
+							</TableRow>
+						</TableHeader>
+						<TableBody aria-busy={transitioning || undefined} inert={transitioning || undefined}>
+							{folderListing.inSubfolder ? (
+								<ParentFolderTableRow
+									collection={collection}
+									parentFolderId={folderListing.parentFolderId}
+									{...folderColumns}
+									onOpenFolder={onSelectFolder}
+								/>
+							) : null}
+							{folderListing.folders.map((folder) => (
+								<FolderTableRow
+									key={folder.id}
+									collection={collection}
+									folder={folder}
+									{...folderColumns}
+									selectedIds={selectedIds}
+									onToggleSelect={onToggleSelect}
+									actions={folderActions}
+								/>
+							))}
+							{entries.map((entry) => (
+								<EntryTableRow
+									key={entry.id}
+									collection={collection}
+									entry={entry}
+									visibleColumns={visibleColumns}
+									selectedLocale={selectedLocale}
+									selected={selectedIds.has(entry.id)}
+									selectedIds={selectedIds}
+									relationLookup={relationLookup}
+									outdated={isOutdated(entry, selectedLocale, outdatedCounts)}
+									actions={entryActions}
+									onToggleSelect={onToggleSelect}
+								/>
+							))}
+						</TableBody>
+					</Table>
+					{emptyState ? <div className="flex flex-1 items-center justify-center py-16">{emptyState}</div> : null}
+					{loadMore}
 				</PageCanvas>
 			}
 		>

@@ -124,7 +124,6 @@ export const FullWidthList: Story = {
 		await expect(canvas.getByRole("heading", { name: /글/ })).toBeVisible();
 		await expect(canvas.getByText("16편")).toBeVisible();
 		await expect(canvas.getByRole("button", { name: "언어: 한국어" })).toBeVisible();
-		await expect(canvas.getByRole("button", { name: "더 보기" })).toBeVisible();
 	},
 };
 

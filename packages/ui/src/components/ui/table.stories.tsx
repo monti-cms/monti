@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
-import { expect } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 import { Icon } from "../../primitives/icon.tsx";
 import { Button, type ButtonProps } from "./button.tsx";
 import { Checkbox } from "./checkbox.tsx";
 import { Popover } from "./popover.tsx";
+import { ScrollArea } from "./scroll-area.tsx";
 import { Table, TableBody, TableCaption, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "./table.tsx";
 
 const HeadButton = (props: ButtonProps) => (
@@ -181,5 +182,53 @@ export const NarrowHeadButton: Story = {
 		for (let box = button.parentElement; box !== head.parentElement && box; box = box.parentElement) {
 			await expect(getComputedStyle(box).overflow).toBe("visible");
 		}
+	},
+};
+
+/** 쉴 때 밑줄은 열 폭(좌우 24px 안쪽)이고, 위에 붙으면 판의 양 끝까지 닿는다. 열과 줄의 자리는 그대로다. */
+export const BleedHeader: Story = {
+	name: "위에 붙은 머리는 밑줄과 바탕이 판의 양 끝까지 닿는다",
+	render: () => (
+		<div data-monti-surface="block" className="flex h-60 w-160 flex-col bg-block">
+			<ScrollArea layout="page">
+				<p className="flex-none pb-10 text-type-body">글 목록</p>
+				<Table layout="fixed" bleed>
+					<TableHeader>
+						<TableRow>
+							<TableHead>제목</TableHead>
+						</TableRow>
+					</TableHeader>
+					<TableBody>
+						{Array.from({ length: 20 }, (_, index) => `글 ${index + 1}`).map((title) => (
+							<TableRow key={title}>
+								<TableCell>{title}</TableCell>
+							</TableRow>
+						))}
+					</TableBody>
+				</Table>
+			</ScrollArea>
+		</div>
+	),
+	play: async ({ canvas, canvasElement }) => {
+		const viewport = canvasElement.querySelector('[data-slot="scroll-area-viewport"]') as HTMLElement;
+		const head = canvasElement.querySelector("thead") as HTMLElement;
+		const band = () => canvasElement.querySelector('[data-slot="table-stuck-band"] > div');
+		const edges = (element: Element | null) => {
+			const { left, right, top, bottom } = (element as Element).getBoundingClientRect();
+			return { left, right, top, bottom };
+		};
+		const table = canvas.getByRole("table");
+		const widths = () => [table.getBoundingClientRect().width, viewport.clientWidth];
+		await expect(widths()).toEqual([592, 640]);
+		await expect(band()).toBeNull();
+		viewport.scrollTop = 200;
+		await waitFor(() => expect(band()).not.toBeNull());
+		const { left, right } = edges(viewport);
+		const { top, bottom } = edges(head);
+		await expect(edges(band())).toEqual({ left, right, top, bottom });
+		await expect(head.getBoundingClientRect().top).toBe(viewport.getBoundingClientRect().top);
+		await expect(widths()).toEqual([592, 640]);
+		viewport.scrollTop = 0;
+		await waitFor(() => expect(band()).toBeNull());
 	},
 };

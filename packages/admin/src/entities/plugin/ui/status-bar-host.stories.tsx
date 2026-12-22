@@ -8,7 +8,7 @@ import { SETTINGS_PREFIX } from "../../../shared/settings/keys.ts";
 import type { AdminPluginContext } from "../model/types.ts";
 import type { AdminPlugin } from "../plugin.ts";
 import { PluginsProvider } from "./plugins-provider.tsx";
-import { StatusBarScope, useStatusBarContext, useStatusBarSidePanel } from "./status-bar-scope.tsx";
+import { StatusBarScope, useStatusBarContext } from "./status-bar-scope.tsx";
 
 // 앱 공통 상태 줄의 플러그인 단추와 우하단 팝업. 화면 하나를 띄우고, 화면 안 단추로 맥락을 바꿔 본다.
 
@@ -23,7 +23,6 @@ function DemoScreen({ initial }: { initial: keyof typeof CONTEXTS }) {
 	const [context, setContext] = useState<AdminPluginContext>(CONTEXTS[initial]);
 	const [sideOpen, setSideOpen] = useState(false);
 	useStatusBarContext(context);
-	useStatusBarSidePanel(sideOpen);
 	return (
 		<PageShell
 			flushBottom
@@ -173,8 +172,8 @@ export const HidesWhenConditionFails: Story = {
 	},
 };
 
-export const KeyboardReordersAndAvoidsSidePanel: Story = {
-	name: "회귀: Alt+화살표 키로 단추 순서를 바꾸고 오른쪽 보조 패널이 열리면 팝업이 겹치지 않게 비켜 선다",
+export const KeyboardReordersAndCoversSidePanel: Story = {
+	name: "회귀: Alt+화살표 키로 단추 순서를 바꾸고 오른쪽 보조 패널이 열려도 팝업은 제자리에서 그 위에 뜬다",
 	play: async () => {
 		const seo = await statusBar().findByRole("button", { name: "SEO" });
 		seo.focus();
@@ -188,12 +187,14 @@ export const KeyboardReordersAndAvoidsSidePanel: Story = {
 		);
 
 		await openDeploy();
+		const popup = screen.getByRole("region", { name: "배포" });
+		const { right } = popup.getBoundingClientRect();
 		await userEvent.click(screen.getByRole("button", { name: "보조 패널 토글" }));
 		const side = await screen.findByRole("region", { name: "상세 패널" });
-		const popup = screen.getByRole("region", { name: "배포" });
-		await waitFor(() =>
-			expect(popup.getBoundingClientRect().right).toBeLessThanOrEqual(side.getBoundingClientRect().left),
-		);
+		const box = popup.getBoundingClientRect();
+		expect(box.right).toBe(right);
+		expect(side.getBoundingClientRect().left).toBeLessThan(box.right);
+		expect(popup.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))).toBe(true);
 	},
 };
 

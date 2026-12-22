@@ -1,6 +1,7 @@
 import { Checkbox, ContextMenu, PageCanvas, Table, TableBody, TableHead, TableHeader, TableRow } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { MediaItem } from "../../../data/types.ts";
+import type { HeaderCheckState } from "../../../entities/folder/model/mixed-selection.ts";
 import type { FolderListing } from "../../../entities/folder/model/shelf.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import { ParentFolderRow, SharedFolderTableRow } from "../../../entities/folder/ui/folder-table-rows.tsx";
@@ -28,6 +29,8 @@ const MEDIA_RESIZABLE_COLUMNS = [
 	{ id: "created_at", defaultSize: 110, minPx: 92 },
 ] as const;
 
+const FOLDER_COLUMNS = { columnKeys: MEDIA_RESIZABLE_COLUMNS.map(({ id }) => id), titleKey: "filename" };
+
 export interface MediaTableProps {
 	currentFolderId: string | null;
 	/** 상위 폴더로 줄 · 하위 폴더. */
@@ -35,6 +38,7 @@ export interface MediaTableProps {
 	items: readonly MediaItem[];
 	activeFileId?: string;
 	selectedIds: ReadonlySet<string>;
+	checkState: HeaderCheckState;
 	kind: MediaKind | "all";
 	sort: MediaSort;
 	order: MediaOrder;
@@ -62,6 +66,7 @@ export function MediaTable({
 	items,
 	activeFileId,
 	selectedIds,
+	checkState,
 	kind,
 	sort,
 	order,
@@ -81,16 +86,12 @@ export function MediaTable({
 	onToggleSelectAll,
 }: MediaTableProps) {
 	const m = useMessages();
-	const { tableWrapRef, getHeadProps } = useResizableColumns({
+	const { tableRef, getHeadProps } = useResizableColumns({
 		columns: MEDIA_RESIZABLE_COLUMNS,
 		savedWidths: columnWidths,
 		onResize: onResizeColumns,
 		onReset: onResetColumnWidths,
 	});
-
-	const selectedCount = items.filter((item) => selectedIds.has(item.id)).length;
-	const allChecked = items.length > 0 && selectedCount === items.length;
-	const someChecked = selectedCount > 0 && selectedCount < items.length;
 
 	const toggleSort = (target: MediaSort, defaultOrder: MediaOrder) => {
 		onSelectSort(target, sort === target ? (order === "asc" ? "desc" : "asc") : defaultOrder);
@@ -112,106 +113,104 @@ export function MediaTable({
 	return (
 		<ContextMenu
 			trigger={
-				<PageCanvas>
-					<div data-slot="media-list-canvas" className="flex min-h-60 flex-1 flex-col">
-						<DataTableActiveFilters
-							chips={activeChips}
-							clearAllLabel={m.list.filterClear}
-							onClearAll={() => onSelectKind("all")}
-						/>
-						<div ref={tableWrapRef}>
-							<Table layout="fixed">
-								<TableHeader>
-									<TableRow>
-										<TableHead compact>
-											<Checkbox
-												checked={allChecked}
-												indeterminate={someChecked}
-												aria-label={m.media.selectAll}
-												onCheckedChange={(checked) => onToggleSelectAll(Boolean(checked))}
-											/>
-										</TableHead>
-										<TableHead
-											grow
-											interactive
-											{...getHeadProps(0, m.list.resizeColumn(m.media.name))}
-											aria-sort={sort === "filename" ? (order === "asc" ? "ascending" : "descending") : "none"}
-										>
-											<MediaSortColumnButton
-												label={m.media.name}
-												active={sort === "filename"}
-												order={order}
-												onClick={() => toggleSort("filename", "asc")}
-											/>
-										</TableHead>
-										<TableHead interactive {...getHeadProps(1, m.list.resizeColumn(m.media.type))}>
-											<MediaKindColumnFilter kind={kind} onSelectKind={onSelectKind} />
-										</TableHead>
-										<TableHead
-											align="end"
-											interactive
-											{...getHeadProps(2, m.list.resizeColumn(m.media.size))}
-											aria-sort={sort === "size" ? (order === "asc" ? "ascending" : "descending") : "none"}
-										>
-											<MediaSortColumnButton
-												label={m.media.size}
-												active={sort === "size"}
-												order={order}
-												onClick={() => toggleSort("size", "desc")}
-											/>
-										</TableHead>
-										<TableHead
-											align="end"
-											interactive
-											{...getHeadProps(3, m.list.resizeColumn(m.media.created))}
-											aria-sort={sort === "created_at" ? (order === "asc" ? "ascending" : "descending") : "none"}
-										>
-											<MediaSortColumnButton
-												label={m.media.created}
-												active={sort === "created_at"}
-												order={order}
-												onClick={() => toggleSort("created_at", "desc")}
-											/>
-										</TableHead>
-										<TableHead compact />
-									</TableRow>
-								</TableHeader>
-								<TableBody aria-busy={transitioning || undefined} inert={transitioning || undefined}>
-									{folderListing.inSubfolder ? (
-										<ParentFolderRow
-											href={mediaFolderHref(folderListing.parentFolderId)}
-											parentFolderId={folderListing.parentFolderId}
-											columnCount={MEDIA_RESIZABLE_COLUMNS.length}
-											onOpenFolder={folderActions.onOpenParent}
-										/>
-									) : null}
-									{folderListing.folders.map((folder) => (
-										<SharedFolderTableRow
-											key={folder.id}
-											folder={folder}
-											href={mediaFolderHref(folder.id)}
-											columnCount={MEDIA_RESIZABLE_COLUMNS.length}
-											actions={folderActions}
-										/>
-									))}
-									{items.map((item) => (
-										<MediaFileRow
-											key={item.id}
-											item={item}
-											currentFolderId={currentFolderId}
-											selected={selectedIds.has(item.id)}
-											active={activeFileId === item.id}
-											pending={pending}
-											fileActions={fileActions}
-											onToggleSelect={onToggleSelect}
-										/>
-									))}
-								</TableBody>
-							</Table>
-						</div>
-						{emptyState}
-						{loadMore}
-					</div>
+				<PageCanvas data-slot="media-list-canvas">
+					<DataTableActiveFilters
+						chips={activeChips}
+						clearAllLabel={m.list.filterClear}
+						onClearAll={() => onSelectKind("all")}
+					/>
+					<Table ref={tableRef} layout="fixed" bleed>
+						<TableHeader>
+							<TableRow>
+								<TableHead compact>
+									<Checkbox
+										checked={checkState === "all"}
+										indeterminate={checkState === "some"}
+										aria-label={m.media.selectAll}
+										onCheckedChange={(checked) => onToggleSelectAll(Boolean(checked))}
+									/>
+								</TableHead>
+								<TableHead
+									grow
+									interactive
+									{...getHeadProps(0, m.list.resizeColumn(m.media.name))}
+									aria-sort={sort === "filename" ? (order === "asc" ? "ascending" : "descending") : "none"}
+								>
+									<MediaSortColumnButton
+										label={m.media.name}
+										active={sort === "filename"}
+										order={order}
+										onClick={() => toggleSort("filename", "asc")}
+									/>
+								</TableHead>
+								<TableHead interactive {...getHeadProps(1, m.list.resizeColumn(m.media.type))}>
+									<MediaKindColumnFilter kind={kind} onSelectKind={onSelectKind} />
+								</TableHead>
+								<TableHead
+									align="end"
+									interactive
+									{...getHeadProps(2, m.list.resizeColumn(m.media.size))}
+									aria-sort={sort === "size" ? (order === "asc" ? "ascending" : "descending") : "none"}
+								>
+									<MediaSortColumnButton
+										label={m.media.size}
+										active={sort === "size"}
+										order={order}
+										onClick={() => toggleSort("size", "desc")}
+									/>
+								</TableHead>
+								<TableHead
+									align="end"
+									interactive
+									{...getHeadProps(3, m.list.resizeColumn(m.media.created))}
+									aria-sort={sort === "created_at" ? (order === "asc" ? "ascending" : "descending") : "none"}
+								>
+									<MediaSortColumnButton
+										label={m.media.created}
+										active={sort === "created_at"}
+										order={order}
+										onClick={() => toggleSort("created_at", "desc")}
+									/>
+								</TableHead>
+								<TableHead compact />
+							</TableRow>
+						</TableHeader>
+						<TableBody aria-busy={transitioning || undefined} inert={transitioning || undefined}>
+							{folderListing.inSubfolder ? (
+								<ParentFolderRow
+									href={mediaFolderHref(folderListing.parentFolderId)}
+									parentFolderId={folderListing.parentFolderId}
+									{...FOLDER_COLUMNS}
+									onOpenFolder={folderActions.onOpenParent}
+								/>
+							) : null}
+							{folderListing.folders.map((folder) => (
+								<SharedFolderTableRow
+									key={folder.id}
+									folder={folder}
+									href={mediaFolderHref(folder.id)}
+									{...FOLDER_COLUMNS}
+									selected={selectedIds.has(folder.id)}
+									onToggleSelect={onToggleSelect}
+									actions={folderActions}
+								/>
+							))}
+							{items.map((item) => (
+								<MediaFileRow
+									key={item.id}
+									item={item}
+									currentFolderId={currentFolderId}
+									selected={selectedIds.has(item.id)}
+									active={activeFileId === item.id}
+									pending={pending}
+									fileActions={fileActions}
+									onToggleSelect={onToggleSelect}
+								/>
+							))}
+						</TableBody>
+					</Table>
+					{emptyState}
+					{loadMore}
 				</PageCanvas>
 			}
 		>

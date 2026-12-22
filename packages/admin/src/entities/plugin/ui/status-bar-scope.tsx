@@ -17,14 +17,12 @@ import { StatusBarView } from "./status-bar-view.tsx";
 
 /** 화면 하나만 띄운 경우의 상태 줄 · 우하단 창 자리. */
 function StandaloneStatusBar({ children }: { children: ReactNode }) {
-	const { popup, sidePanelOpen, floatingBarOpen } = useStatusBarState();
+	const { popup, floatingBarOpen } = useStatusBarState();
 	return (
 		<div className="@container relative flex h-full min-h-0 min-w-0 flex-1 flex-col">
 			<div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
 			<StatusBarView />
-			<FloatingDock offsetSidePanel={sidePanelOpen} offsetFloatingBar={floatingBarOpen}>
-				{popup === null ? null : <StatusBarFloating />}
-			</FloatingDock>
+			<FloatingDock offsetFloatingBar={floatingBarOpen}>{popup === null ? null : <StatusBarFloating />}</FloatingDock>
 		</div>
 	);
 }
@@ -67,15 +65,6 @@ export function useStatusBarIssues(issues: StatusBarIssues | null) {
 		setIssues(count === undefined || warning === undefined ? null : { count, warning });
 		return () => setIssues(null);
 	}, [setIssues, count, warning]);
-}
-
-/** 오른쪽 보조 상세 패널이 열려 있는지 상태 줄 도크에 알린다. 열려 있으면 우하단 팝업이 옆으로 비켜 선다. */
-export function useStatusBarSidePanel(open: boolean) {
-	const { setSidePanelOpen } = useStatusBarActions();
-	useLayoutEffect(() => {
-		setSidePanelOpen(open);
-		return () => setSidePanelOpen(false);
-	}, [setSidePanelOpen, open]);
 }
 
 /** 일괄 작업 막대가 떠 있는지 상태 줄 도크에 알린다. 떠 있으면 우하단 팝업이 막대 위로 올라선다. */

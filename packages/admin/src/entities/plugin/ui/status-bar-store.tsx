@@ -25,7 +25,6 @@ interface StatusBarState {
 	items: readonly ResolvedStatusBarItem<AdminStatusBarItem>[];
 	issues: StatusBarIssues | null;
 	popup: StatusBarPopup | null;
-	sidePanelOpen: boolean;
 	floatingBarOpen: boolean;
 	startSlot: HTMLElement | null;
 	issuesSlot: HTMLElement | null;
@@ -34,7 +33,6 @@ interface StatusBarState {
 interface StatusBarActions {
 	setContext: (context: AdminPluginContext) => void;
 	setIssues: (issues: StatusBarIssues | null) => void;
-	setSidePanelOpen: (open: boolean) => void;
 	setFloatingBarOpen: (open: boolean) => void;
 	/** 그 창을 열거나(다른 창은 닫힌다) 이미 열려 있으면 닫는다. */
 	toggle: (popup: StatusBarPopup) => void;
@@ -73,7 +71,6 @@ export function StatusBarProvider({ children }: { children: ReactNode }) {
 	const [context, setContext] = useState(OTHER);
 	const [issues, setIssues] = useState<StatusBarIssues | null>(null);
 	const [panel, setPanel] = useState<StatusBarPopup | null>(null);
-	const [sidePanelOpen, setSidePanelOpen] = useState(false);
 	const [floatingBarOpen, setFloatingBarOpen] = useState(false);
 	const [startSlot, setStartSlot] = useState<HTMLElement | null>(null);
 	const [issuesSlot, setIssuesSlot] = useState<HTMLElement | null>(null);
@@ -91,7 +88,6 @@ export function StatusBarProvider({ children }: { children: ReactNode }) {
 		() => ({
 			setContext,
 			setIssues,
-			setSidePanelOpen,
 			setFloatingBarOpen,
 			setStartSlot,
 			setIssuesSlot,
@@ -109,8 +105,8 @@ export function StatusBarProvider({ children }: { children: ReactNode }) {
 	);
 	const popup = monti.open ? "monti" : shown ? panel : null;
 	const state = useMemo(
-		() => ({ context, items, issues, popup, sidePanelOpen, floatingBarOpen, startSlot, issuesSlot }),
-		[context, items, issues, popup, sidePanelOpen, floatingBarOpen, startSlot, issuesSlot],
+		() => ({ context, items, issues, popup, floatingBarOpen, startSlot, issuesSlot }),
+		[context, items, issues, popup, floatingBarOpen, startSlot, issuesSlot],
 	);
 	return (
 		<ActionsContext value={actions}>

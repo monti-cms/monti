@@ -5,7 +5,7 @@ import { expect, fireEvent, fn, mocked, screen, spyOn, userEvent, waitFor, withi
 import type { Entry, Folder, PublicationState, Schema, Template } from "../../../data/types.ts";
 import type { AdminPlugin } from "../../../entities/plugin/plugin.ts";
 import { PluginsProvider } from "../../../entities/plugin/ui/plugins-provider.tsx";
-import { failBatchOnce, scrollToEnd, waitForFailedBatch } from "../../../fixtures/batches.ts";
+import { failBatchOnce, loadMoreArea, scrollToEnd, waitForFailedBatch } from "../../../fixtures/batches.ts";
 import { idOf } from "../../../fixtures/builders.ts";
 import { shortDoc } from "../../../fixtures/docs.ts";
 import { keyboardFocus, OUTLINED, TILE_RINGED, tileKeyboardFocus } from "../../../fixtures/keyboard-focus.ts";
@@ -57,6 +57,9 @@ async function opensTemplateMenu(at: { clientX: number; clientY: number }): Prom
 	return true;
 }
 
+/** dnd-kit은 놓은 뒤 50ms 동안 클릭을 막는다. 끌어 놓기로 끝나는 스토리는 다음 스토리의 첫 클릭이 먹히지 않게 기다린다. */
+const dragSettled = () => new Promise((resolve) => setTimeout(resolve, 60));
+
 function dragRowToFolder(source: HTMLElement, target: HTMLElement) {
 	const fromRect = source.getBoundingClientRect();
 	const toRect = target.getBoundingClientRect();
@@ -75,6 +78,20 @@ function dragRowToFolder(source: HTMLElement, target: HTMLElement) {
 	fireEvent.pointerMove(document, { bubbles: true, isPrimary: true, button: 0, clientX: endX, clientY: endY });
 	fireEvent.pointerUp(document, { bubbles: true, isPrimary: true, button: 0, clientX: endX, clientY: endY });
 }
+
+/** 표에서 이름이 `name`인 줄의 칸을 열 이름으로 찾는다. */
+function cellsOf(canvas: Pick<typeof screen, "getByRole" | "getAllByRole">, name: string): Record<string, HTMLElement> {
+	const row = canvas.getByRole("link", { name }).closest("tr") as HTMLElement;
+	const heads = canvas.getAllByRole("columnheader").map((head) => head.textContent?.trim() ?? "");
+	return Object.fromEntries(
+		within(row)
+			.getAllByRole("cell")
+			.flatMap((cell, index) => (heads[index] ? [[heads[index], cell]] : [])),
+	);
+}
+
+const cellTexts = (canvas: Pick<typeof screen, "getByRole" | "getAllByRole">, name: string) =>
+	Object.fromEntries(Object.entries(cellsOf(canvas, name)).map(([head, cell]) => [head, cell.textContent]));
 
 function makeBlogSchema(locales: string[]): Schema {
 	return {
@@ -306,11 +323,11 @@ export const MultilingualDefault: Story = {
 		const guideRow = canvas.getByRole("link", { name: "안내" }).closest("tr");
 		const newsRow = canvas.getByRole("link", { name: "소식" }).closest("tr");
 		// ADM-LST-1.3
-		expect(guideRow).not.toBeNull();
+		expect(within(guideRow as HTMLElement).getByRole("checkbox", { name: "안내 고르기" })).toBeVisible();
 		// ADM-LST-1.3
-		expect(newsRow).not.toBeNull();
+		expect(within(newsRow as HTMLElement).getByRole("checkbox", { name: "소식 고르기" })).toBeVisible();
 		// ADM-LST-1.3
-		expect(within(guideRow as HTMLElement).queryByRole("checkbox")).toBeNull();
+		expect(cellTexts(canvas, "안내")).toEqual({ 제목: "안내", 상태: "", 태그: "", 시리즈: "", 생성일: "" });
 
 		const headers = canvas.getAllByRole("columnheader").map((el) => el.textContent?.trim() ?? "");
 		// ADM-LST-1.4
@@ -992,7 +1009,8 @@ export const BulkActionsAndSelectAll: Story = {
 		await userEvent.click(canvas.getByRole("checkbox", { name: "초안 1 고르기" }));
 		await userEvent.click(canvas.getByRole("checkbox", { name: "초안 2 고르기" }));
 		await userEvent.click(canvas.getByRole("button", { name: "폴더로 옮기기" }));
-		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "안내" }));
+		const moveDialog = within(await within(document.body).findByRole("dialog"));
+		await userEvent.click(moveDialog.getByRole("button", { name: "안내" }));
 		await waitFor(() => {
 			// ADM-LST-12.3
 			expect(canvas.queryByRole("link", { name: "초안 1" })).toBeNull();
@@ -1021,10 +1039,14 @@ export const BulkActionsAndSelectAll: Story = {
 
 		await userEvent.click(canvas.getByRole("checkbox", { name: "모두 고르기" }));
 		// ADM-LST-12.5
-		expect(canvas.getByText("1개 선택")).toBeVisible();
+		expect(canvas.getByRole("checkbox", { name: "안내 고르기" })).toBeChecked();
+		// ADM-LST-12.5
+		expect(canvas.getByRole("checkbox", { name: "발행 2 고르기" })).toBeChecked();
+		// ADM-LST-12.5
+		expect(canvas.getByText("2개 선택")).toBeVisible();
 		await userEvent.click(canvas.getByRole("button", { name: "고르기 풀기" }));
 		// ADM-LST-12.5
-		expect(canvas.queryByText("1개 선택")).toBeNull();
+		expect(canvas.queryByText("2개 선택")).toBeNull();
 	},
 };
 
@@ -1456,9 +1478,9 @@ export const EmptyFolderKeepsParentRow: Story = {
 	},
 };
 
-/** 첫 묶음(50편)보다 많은 글 65편과 폴더 `안내`. */
-const manyPosts = () => ({
-	folders: [makeFolder("f-guide", "안내")],
+/** 첫 묶음(50편)보다 많은 글 65편과 폴더들(기본은 `안내`). */
+const manyPosts = (folders = [makeFolder("f-guide", "안내")]) => ({
+	folders,
 	entries: [
 		...makeTagAndSeries(),
 		...Array.from({ length: 65 }, (_, i) => makeEntry(`p-${i + 1}`, `글 ${i + 1}`, { hoursAgo: i + 1 })),
@@ -1469,15 +1491,15 @@ const entryLinkCount = (root: HTMLElement) => root.querySelectorAll('tbody a[hre
 let batchClient: MemoryClient | null = null;
 
 export const LoadMoreOnScroll: Story = {
-	name: "ADM-LST-36 남은 글이 있으면 목록 끝까지 스크롤할 때 다음 묶음을 자동으로 이어 불러오고 모두 불러오면 더 보기를 숨긴다",
+	name: "ADM-LST-36 남은 글이 있으면 목록 하단으로 스크롤할 때 다음 묶음을 자동으로 이어 불러온다",
 	render: () => {
 		localStorage.clear();
-		batchClient = createStoryClient(manyPosts);
+		batchClient = createStoryClient(() => manyPosts());
 		spyOn(batchClient.entries, "list");
 		return <ListStoryHarness client={batchClient} />;
 	},
 	play: async ({ canvas, canvasElement }) => {
-		scrollToEnd(await canvas.findByRole("button", { name: "더 보기" }));
+		await scrollToEnd();
 		await waitFor(() => {
 			// ADM-LST-36.1
 			expect(batchClient?.entries.list).toHaveBeenCalledWith(
@@ -1489,7 +1511,7 @@ export const LoadMoreOnScroll: Story = {
 		// ADM-LST-36.3
 		expect(canvas.getByRole("link", { name: "안내" }).closest("tr")).toBeInTheDocument();
 		// ADM-LST-36.4
-		expect(canvas.queryByRole("button", { name: "더 보기" })).toBeNull();
+		expect(loadMoreArea()).toBeNull();
 	},
 };
 
@@ -1497,14 +1519,13 @@ export const LoadMoreKeepsSelection: Story = {
 	name: "ADM-LST-37 전체 선택한 상태에서 다음 묶음을 이어 불러오면 새로 추가된 글은 자동 선택되지 않는다",
 	render: () => {
 		localStorage.clear();
-		return <ListStoryHarness client={createStoryClient(manyPosts)} />;
+		return <ListStoryHarness client={createStoryClient(() => manyPosts([]))} />;
 	},
 	play: async ({ canvas, canvasElement }) => {
-		const more = await canvas.findByRole("button", { name: "더 보기" });
-		const selectAll = canvas.getByRole("checkbox", { name: "모두 고르기" });
+		const selectAll = await canvas.findByRole("checkbox", { name: "모두 고르기" });
 		await userEvent.click(selectAll);
 		await canvas.findByText("50개 선택");
-		scrollToEnd(more);
+		await scrollToEnd();
 		await waitFor(() => {
 			if (entryLinkCount(canvasElement) !== 65) throw new Error("다음 묶음이 아직 오지 않았다");
 		});
@@ -1518,10 +1539,10 @@ export const LoadMoreKeepsSelection: Story = {
 let batchFailureClient: MemoryClient | null = null;
 
 export const LoadMoreFailureWaitsForClick: Story = {
-	name: "ADM-LST-38 다음 묶음 불러오기가 실패하면 자동 재요청을 멈춰 기존 목록을 유지하고 더 보기로 다시 시도한다",
+	name: "ADM-LST-38 다음 묶음 불러오기가 실패하면 자동 재요청을 멈춰 기존 목록을 유지하고 다시 시도로 이어 불러온다",
 	render: () => {
 		localStorage.clear();
-		const client = createStoryClient(manyPosts, { failOn: { "entries.list": failBatchOnce(50) } });
+		const client = createStoryClient(() => manyPosts(), { failOn: { "entries.list": failBatchOnce(50) } });
 		return <ListStoryHarness client={client} />;
 	},
 	play: async ({ canvas, canvasElement }) => {
@@ -1531,9 +1552,9 @@ export const LoadMoreFailureWaitsForClick: Story = {
 		// ADM-LST-38.2
 		expect(alert).toBeVisible();
 		// ADM-LST-38.3
-		expect(canvas.getByRole("button", { name: "더 보기" })).toBeVisible();
+		expect(canvas.getByRole("button", { name: "다시 시도" })).toBeVisible();
 
-		await userEvent.click(canvas.getByRole("button", { name: "더 보기" }));
+		await userEvent.click(canvas.getByRole("button", { name: "다시 시도" }));
 		// ADM-LST-38.4
 		await waitFor(() => expect(entryLinkCount(canvasElement)).toBe(65));
 	},
@@ -1543,7 +1564,7 @@ export const RegressionBatchFailureOutlivesRefetch: Story = {
 	name: "회귀: 다음 묶음을 못 불러온 뒤 앞 묶음만 다시 읽어도, 오류 안내가 남고 저절로 다시 부르지 않는다",
 	render: () => {
 		localStorage.clear();
-		batchFailureClient = createStoryClient(manyPosts, { failOn: { "entries.list": failBatchOnce(50) } });
+		batchFailureClient = createStoryClient(() => manyPosts(), { failOn: { "entries.list": failBatchOnce(50) } });
 		spyOn(batchFailureClient.entries, "list");
 		return <ListStoryHarness client={batchFailureClient} />;
 	},
@@ -1560,7 +1581,7 @@ export const RegressionBatchFailureOutlivesRefetch: Story = {
 		expect([batches(), entryLinkCount(canvasElement)]).toEqual([[0], 50]);
 		expect(canvas.getByRole("alert")).toBeVisible();
 
-		await userEvent.click(canvas.getByRole("button", { name: "더 보기" }));
+		await userEvent.click(canvas.getByRole("button", { name: "다시 시도" }));
 		await waitFor(() => expect(entryLinkCount(canvasElement)).toBe(65));
 		expect(canvas.queryByRole("alert")).toBeNull();
 	},
@@ -1588,8 +1609,8 @@ function createTranslatedClient(outdated: Record<string, { title: string; count:
 	return client;
 }
 
-export const OutdatedBadgeInRow: Story = {
-	name: "ADM-LST-39 원문이 바뀐 번역 글은 발행 상태를 유지한 채 제목 옆에 원문 바뀜 배지를 표시한다",
+export const OutdatedInStatusColumn: Story = {
+	name: "ADM-LST-39 원문이 바뀐 번역 글은 제목이 아닌 상태 열에 발행 상태와 원문 바뀜을 함께 표시한다",
 	render: () => {
 		localStorage.clear();
 		const client = createTranslatedClient({
@@ -1599,27 +1620,30 @@ export const OutdatedBadgeInRow: Story = {
 		return <ListStoryHarness client={client} initialSearch={{ locale: "en" }} />;
 	},
 	play: async ({ canvas }) => {
-		const rowOf = async (name: string) => (await canvas.findByRole("link", { name })).closest("tr") as HTMLElement;
-		const outdated = await rowOf("원문 바뀐 발행 글");
+		await canvas.findByRole("link", { name: "원문 바뀐 발행 글" });
+		const cells = cellsOf(canvas, "원문 바뀐 발행 글");
 		// ADM-LST-39.1
-		expect(await within(outdated).findByText("원문 바뀜")).toBeVisible();
+		expect(await within(cells.상태 as HTMLElement).findByText("원문 바뀜")).toBeVisible();
+		// ADM-LST-39.1
+		expect(within(cells.상태 as HTMLElement).getByText("발행됨")).toBeVisible();
+		// ADM-LST-39.1
+		expect(within(cells.제목 as HTMLElement).queryByText("원문 바뀜")).toBeNull();
+		const latest = canvas.getByRole("link", { name: "최신 발행 글" }).closest("tr") as HTMLElement;
 		// ADM-LST-39.2
-		expect(within(await rowOf("최신 발행 글")).queryByText("원문 바뀜")).toBeNull();
-		// ADM-LST-39.3
-		expect(within(outdated).getByText("발행됨")).toBeVisible();
+		expect(within(latest).queryByText("원문 바뀜")).toBeNull();
 
-		await userEvent.click(within(outdated).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(canvas.getByRole("button", { name: /^원문 바뀐 발행 글.*더보기/ }));
 		const unpublish = await within(document.body).findByRole("menuitem", { name: "발행 취소" });
-		// ADM-LST-39.4
+		// ADM-LST-39.3
 		await waitFor(() => expect(unpublish).toBeVisible());
-		// ADM-LST-39.5
+		// ADM-LST-39.4
 		expect(within(document.body).queryByRole("menuitem", { name: "발행" })).toBeNull();
 		await userEvent.keyboard("{Escape}");
 	},
 };
 
-export const OutdatedBadgeInSheet: Story = {
-	name: "ADM-LST-40 시트 보기에서도 원문이 바뀐 번역 글 타일에 원문 바뀜 배지를 표시한다",
+export const OutdatedInSheetStatusLine: Story = {
+	name: "ADM-LST-40 시트 보기에서도 원문이 바뀐 번역 글 타일의 상태 줄에 원문 바뀜을 함께 표시한다",
 	render: () => {
 		localStorage.clear();
 		localStorage.setItem("monti.admin.listView", JSON.stringify({ view: "sheet" }));
@@ -1630,10 +1654,11 @@ export const OutdatedBadgeInSheet: Story = {
 		return <ListStoryHarness client={client} initialSearch={{ locale: "en" }} />;
 	},
 	play: async ({ canvas }) => {
+		const statusLine = (tile: HTMLElement) => tile.querySelector('[data-slot="status-line"]')?.textContent;
 		const tileOf = async (name: string) =>
 			(await canvas.findByRole("link", { name })).closest('[data-slot="sheet-entry-tile"]') as HTMLElement;
 		// ADM-LST-40.1
-		expect(await within(await tileOf("원문 바뀐 글")).findByText("원문 바뀜")).toBeVisible();
+		await waitFor(async () => expect(statusLine(await tileOf("원문 바뀐 글"))).toMatch(/발행됨.*원문 바뀜/));
 		// ADM-LST-40.2
 		expect(within(await tileOf("최신 글")).queryByText("원문 바뀜")).toBeNull();
 	},
@@ -1736,21 +1761,117 @@ export const FiltersAndSortInAddress: Story = {
 	},
 };
 
-export const RegressionFolderNameStartsAtFirstColumn: Story = {
-	name: "회귀: 폴더 줄은 체크박스 칸에 아이콘을 두고, 이름은 첫 열의 글자와 같은 선에서 시작한다",
+let mixedClient: MemoryClient | null = null;
+
+/** 루트에 폴더 `안내` · `대상`과 초안 글 `첫 글`이 있는 목록. */
+function mixedList() {
+	mixedClient = createStoryClient(() => ({
+		folders: [makeFolder("f-guide", "안내"), makeFolder("f-target", "대상")],
+		entries: [...makeTagAndSeries(), makeEntry("p-first", "첫 글", { locales: { ko: "draft" } })],
+	}));
+	spyOn(mixedClient.folders, "update");
+	spyOn(mixedClient.entries, "update");
+	spyOn(mixedClient.trash, "move");
+	return <ListStoryHarness client={mixedClient} />;
+}
+
+export const MixedFoldersAndEntries: Story = {
+	name: "ADM-LST-45 열 순서를 바꿔도 폴더 이름은 제목 열에만 서고 폴더와 글을 함께 골라 일괄 이동·휴지통 이동을 실행한다",
 	render: () => {
 		localStorage.clear();
-		const client = createStoryClient(() => ({
-			folders: [makeFolder("f-guide", "안내")],
-			entries: [...makeTagAndSeries(), makeEntry("p-1", "루트 글")],
-		}));
-		return <ListStoryHarness client={client} />;
+		localStorage.setItem(
+			"monti.admin.listColumns",
+			JSON.stringify({
+				posts: {
+					order: ["status", "title", "created_at", "tags", "series"],
+					hidden: ["tags", "series", "slug", "summary", "cover", "updated_at"],
+					widths: {},
+				},
+			}),
+		);
+		return mixedList();
 	},
 	play: async ({ canvas }) => {
-		const entry = await canvas.findByRole("link", { name: "루트 글" });
-		const folder = canvas.getByRole("link", { name: "안내" });
-		expect(folder.closest("tr")?.querySelector("td")?.querySelector("svg")).toBeInTheDocument();
-		expect(folder.getBoundingClientRect().left).toBeCloseTo(entry.getBoundingClientRect().left, 0);
+		await canvas.findByRole("link", { name: "첫 글" });
+		const guide = Object.entries(cellTexts(canvas, "안내"));
+		// ADM-LST-45.1
+		expect(guide).toEqual([
+			["상태", ""],
+			["제목", "안내"],
+			["생성일", ""],
+		]);
+
+		await userEvent.click(canvas.getByRole("checkbox", { name: "안내 고르기" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "첫 글 고르기" }));
+		await userEvent.click(canvas.getByRole("button", { name: "폴더로 옮기기" }));
+		const moveDialog = within(await screen.findByRole("dialog"));
+		// ADM-LST-45.2
+		expect(moveDialog.getByRole("button", { name: "안내" })).toBeDisabled();
+		await userEvent.click(moveDialog.getByRole("button", { name: "대상" }));
+		await waitFor(() => {
+			// ADM-LST-45.2
+			expect(mixedClient?.folders.update).toHaveBeenCalledWith({ id: "f-guide", parent_id: "f-target" });
+			// ADM-LST-45.2
+			expect(mixedClient?.entries.update).toHaveBeenCalledWith({ id: "p-first", folder_id: "f-target" });
+		});
+		await waitFor(() => {
+			if (canvas.queryByRole("link", { name: "안내" })) throw new Error("옮긴 폴더가 아직 보인다");
+			if (screen.queryByRole("dialog")) throw new Error("이동 창이 아직 열려 있다");
+		});
+
+		await userEvent.click(canvas.getByRole("checkbox", { name: "대상 고르기" }));
+		await userEvent.click(canvas.getByRole("button", { name: "휴지통으로" }));
+		const confirm = within(await screen.findByRole("alertdialog"));
+		// ADM-LST-45.3
+		expect(mixedClient?.trash.move).not.toHaveBeenCalled();
+		await userEvent.click(confirm.getByRole("button", { name: "휴지통으로" }));
+		// ADM-LST-45.3
+		await waitFor(() => expect(mixedClient?.trash.move).toHaveBeenCalledWith({ id: "f-target" }));
+	},
+};
+
+export const RegressionDragFolderTile: Story = {
+	name: "회귀: 시트 보기에서 폴더 타일을 다른 폴더 타일에 끌어 놓으면 그 폴더가 옮겨진다",
+	render: () => {
+		localStorage.clear();
+		localStorage.setItem("monti.admin.listView", JSON.stringify({ view: "sheet" }));
+		return mixedList();
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "첫 글" });
+		const tileOf = (name: string) =>
+			canvas.getByRole("link", { name }).closest('[data-slot="folder-tile"]') as HTMLElement;
+		dragRowToFolder(tileOf("안내"), tileOf("대상"));
+		await waitFor(() =>
+			expect(mixedClient?.folders.update).toHaveBeenCalledWith({ id: "f-guide", parent_id: "f-target" }),
+		);
+		await dragSettled();
+	},
+};
+
+export const RegressionDragMixedSelection: Story = {
+	name: "회귀: 고른 폴더와 글 가운데 하나를 끌면 함께 옮기고, 고른 폴더 자신에는 놓이지 않는다",
+	render: () => {
+		localStorage.clear();
+		return mixedList();
+	},
+	play: async ({ canvas }) => {
+		const rowOf = (name: string) => canvas.getByRole("link", { name }).closest("tr") as HTMLElement;
+		await canvas.findByRole("link", { name: "첫 글" });
+		await userEvent.click(canvas.getByRole("checkbox", { name: "안내 고르기" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "첫 글 고르기" }));
+		expect(canvas.getByText("2개 선택")).toBeVisible();
+		dragRowToFolder(rowOf("첫 글"), rowOf("안내"));
+		await new Promise((resolve) => setTimeout(resolve, 300));
+		expect(mixedClient?.entries.update).not.toHaveBeenCalled();
+		expect(mixedClient?.folders.update).not.toHaveBeenCalled();
+
+		dragRowToFolder(rowOf("첫 글"), rowOf("대상"));
+		await waitFor(() => {
+			expect(mixedClient?.folders.update).toHaveBeenCalledWith({ id: "f-guide", parent_id: "f-target" });
+			expect(mixedClient?.entries.update).toHaveBeenCalledWith({ id: "p-first", folder_id: "f-target" });
+		});
+		await dragSettled();
 	},
 };
 
@@ -2080,7 +2201,7 @@ export const RegressionNarrowResizeFollowsPointer: Story = {
 		const wideStatus = widthOf("상태");
 
 		frame.style.width = "700px";
-		await waitFor(() => expect(Math.round(widthOf("상태"))).toBe(100));
+		await waitFor(() => expect(Math.round(widthOf("상태"))).toBe(168));
 		const [title, tags] = [widthOf("제목"), widthOf("태그")];
 		const handle = canvas.getByRole("button", { name: "제목 열 너비 조절" });
 		const { x, y } = handle.getBoundingClientRect();

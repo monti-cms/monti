@@ -51,10 +51,12 @@ function blockActions(unit: SourceUnit, t: EditorTranslation, afterBlockId: stri
 /** 원문 블록이 보일 상태: 발행본 보기(읽기 전용)에서는 바뀐 원문도 `미확인`으로 보인다. */
 function unitMark(unit: SourceUnit, t: EditorTranslation): SourceMark {
 	const target = unit.link ?? t.pendingTargetOf(unit.id);
+	const underCursor = target !== undefined && target === t.cursor?.id;
 	return {
 		state: t.readOnly && unit.status === "outdated" ? "unseen" : unit.status,
 		excluded: unit.exclude === true,
-		active: (target !== undefined && target === t.cursor?.id) || t.jump.highlightedId === unit.id,
+		active: underCursor || t.jump.highlightedId === unit.id,
+		activeCell: underCursor ? t.cursor?.cell : undefined,
 		linking: t.linkingSourceId === unit.id,
 	};
 }
@@ -199,7 +201,7 @@ function SourceDocument({ t, source, status, units }: SourceDocumentProps) {
 	});
 	return (
 		<div ref={setRoot}>
-			<DocumentCanvas title={heading} titleGutter={gutter}>
+			<DocumentCanvas gutter="source" title={heading} titleGutter={gutter}>
 				{/* 강조 면(`-z-1`)이 본문 글 뒤, 이 칸 바탕 위에 서도록 따로 쌓는다. */}
 				<div ref={setWrap} className="relative isolate">
 					<BodyEditor doc={source.body ?? EMPTY_DOC} readOnly sourceMarks={sourceMarks} />

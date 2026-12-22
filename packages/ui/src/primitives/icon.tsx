@@ -10,17 +10,20 @@ export function Icon({
 	icon: Glyph,
 	size = "md",
 	soft = false,
+	spin = false,
 }: {
 	icon: LucideIcon;
 	size?: IconSize;
 	/** 옆 글자보다 흐리게(`ink-soft`) 그린다. 버튼 안의 `∨`를 흐리게 할 때 감싸지 않고 이것을 쓴다. */
 	soft?: boolean;
+	/** 저장·불러오기 진행 아이콘 회전. */
+	spin?: boolean;
 }) {
 	return (
 		<Glyph
 			data-slot="icon"
 			data-size={size}
-			className={cn("shrink-0", SIZES[size], soft && "text-ink-soft")}
+			className={cn("shrink-0", SIZES[size], soft && "text-ink-soft", spin && "motion-safe:animate-spin")}
 			strokeWidth={1.75}
 			aria-hidden="true"
 		/>

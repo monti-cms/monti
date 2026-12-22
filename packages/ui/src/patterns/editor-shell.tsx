@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "../lib/utils.ts";
+import { useShellGutter } from "./page-shell.tsx";
 
 // 전체 화면 편집기의 뼈대: 틀(frame) 위 8px 안쪽에 흰 판(`block`)이 서고, 오른쪽에 글 설정 패널, 아래 틀 위에 상태 줄이 선다.
 // 틀 바탕은 `WorkspaceShell` · `body`가 이미 칠하므로 여기서 다시 칠하지 않는다(`PageShell`과 같다).
@@ -18,10 +19,11 @@ export interface EditorShellProps {
 
 /** 편집기 · 편집기의 로딩 · 빈 상태 · 미번역 글이 함께 쓰는 화면 뼈대. */
 export function EditorShell({ children, sidePanel, statusBar, flushBottom = false }: EditorShellProps) {
+	const gutter = useShellGutter();
 	return (
 		<div
 			data-slot="editor-shell"
-			className={cn("flex h-full min-h-0 flex-1 flex-col px-2 pt-2", statusBar || flushBottom ? "pb-0" : "pb-2")}
+			className={cn("flex h-full min-h-0 flex-1 flex-col pt-2", gutter, statusBar || flushBottom ? "pb-0" : "pb-2")}
 		>
 			<div className="@container relative flex min-h-0 min-w-0 flex-1 gap-2">
 				<div

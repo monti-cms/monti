@@ -5,7 +5,7 @@ export function TopbarTitle({ title }: { title: string }) {
 	const m = useMessages();
 	const shown = title || m.list.untitled;
 	return (
-		<span title={shown} className="min-w-0 max-w-72 truncate">
+		<span title={shown} className="block max-w-40 truncate">
 			{shown}
 		</span>
 	);

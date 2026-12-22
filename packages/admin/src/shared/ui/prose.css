@@ -17,7 +17,7 @@
 	flex-direction: column;
 }
 
-/* 제목 바로 밑 첫 블록은 위 여백 없이 제목에서 20px(`DocumentCanvas`의 사이) 떨어진다. */
+/* 제목 바로 밑 첫 블록은 위 여백 없이 제목 밑줄에서 `DocumentCanvas`의 사이만큼만 떨어진다. */
 :is(.ma-editor-canvas .ProseMirror, .ma-reading) > :first-child {
 	margin-top: 0;
 }

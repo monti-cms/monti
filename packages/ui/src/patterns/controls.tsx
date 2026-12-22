@@ -3,10 +3,27 @@ import { focusRing } from "../lib/utils.ts";
 
 // 켜고 끄는 머리 줄 버튼(글 설정 · 서식 막대).
 
+type ControlSize = "xs" | "sm" | "md";
+
+const SIZING: Record<ControlSize, { icon: string; text: string }> = {
+	xs: {
+		icon: "size-6 justify-center rounded-control [&_svg]:size-3.5",
+		text: "h-6 rounded-control px-label-2 text-type-caption [&_svg]:size-3.5",
+	},
+	sm: {
+		icon: "size-7 justify-center rounded-control [&_svg]:size-3.5",
+		text: "h-7 rounded-control px-label-2.5 text-type-label [&_svg]:size-3.5",
+	},
+	md: {
+		icon: "size-8 justify-center rounded-control [&_svg]:size-4",
+		text: "h-8 rounded-control px-label-3 text-type-control [&_svg]:size-4",
+	},
+};
+
 export interface ToggleButtonProps extends Omit<ComponentProps<"button">, "className" | "style" | "type"> {
 	pressed: boolean;
-	/** 버튼 크기. 기본 `"md"`(32px), `"sm"`(28px 서식 막대 등). */
-	size?: "sm" | "md";
+	/** 버튼 크기. 기본 `"md"`(32px), `"sm"`(28px 서식 막대 등), `"xs"`(24px 원문 칸 머리 줄). */
+	size?: ControlSize;
 	/** 아이콘만 넣을 때 정사각형으로 맞춘다. */
 	iconOnly?: boolean;
 }
@@ -15,14 +32,7 @@ export interface ToggleButtonProps extends Omit<ComponentProps<"button">, "class
  * 켜고 끄는 버튼(`글 설정` · 서식 막대). 꺼져 있을 때는 투명 바탕(hover에만 배경), 켜지면 selected 바탕과 ink 아이콘으로 선다.
  */
 export function ToggleButton({ pressed, size = "md", iconOnly = false, children, ...props }: ToggleButtonProps) {
-	const sizing =
-		size === "sm"
-			? iconOnly
-				? "size-7 justify-center rounded-control [&_svg]:size-3.5"
-				: "h-7 rounded-control px-label-2.5 text-type-label [&_svg]:size-3.5"
-			: iconOnly
-				? "size-8 justify-center rounded-control [&_svg]:size-4"
-				: "h-8 rounded-control px-label-3 text-type-control [&_svg]:size-4";
+	const sizing = SIZING[size][iconOnly ? "icon" : "text"];
 	return (
 		<button
 			type="button"

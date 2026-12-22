@@ -1,21 +1,20 @@
 import { Button, Icon, PageShell, Toast } from "@monti-cms/ui";
 import { RotateCcw } from "lucide-react";
-import { useCallback, useMemo, useRef } from "react";
-import { descendantFolderIds } from "../../../entities/folder/model/tree.ts";
+import { useCallback, useRef } from "react";
+import type { Folder, MediaItem } from "../../../data/types.ts";
 import { LoadMoreItems } from "../../../entities/folder/ui/load-more-items.tsx";
+import { MixedBulkBar } from "../../../entities/folder/ui/mixed-bulk-bar.tsx";
+import { useMixedSelection } from "../../../entities/folder/ui/use-mixed-selection.ts";
 import { MediaLoadError } from "../../../entities/media/ui/media-load-error.tsx";
 import {
 	StatusBarScope,
 	useStatusBarContext,
 	useStatusBarFloatingBar,
-	useStatusBarSidePanel,
 } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { SearchChangeOptions } from "../../../shared/lib/search-change.ts";
 import { useEscapeKey } from "../../../shared/lib/use-escape-key.ts";
-import { useScopedSelection } from "../../../shared/lib/use-scoped-selection.ts";
 import { ScopeScroll } from "../../../shared/ui/scope-scroll.tsx";
-import { MediaBulkBar } from "./media-bars.tsx";
 import { MediaDetailPanel, type OpenEntryTarget } from "./media-detail-panel.tsx";
 import { MediaGrid } from "./media-grid.tsx";
 import { MediaHeader } from "./media-header.tsx";
@@ -32,6 +31,9 @@ import { useMediaActions } from "./use-media-actions.ts";
 import { type MediaSearchState, useMediaData } from "./use-media-data.ts";
 
 export type { MediaSearchState };
+
+/** 격자 보기의 폴더 타일에는 체크박스가 없다. */
+const NO_FOLDERS: readonly Folder[] = [];
 
 export interface MediaPageProps {
 	folder?: string;
@@ -56,21 +58,18 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 	latestSearchRef.current = { folder, file };
 
 	const data = useMediaData({ folder, file, onSearchChange });
-	const visibleIds = useMemo(() => data.items.map((item) => item.id), [data.items]);
-	const { selectedIds: effectiveSelectedIds, setSelectedIds } = useScopedSelection(
-		data.selectionScope,
-		visibleIds,
-		data.isTransitioning,
-	);
-	const clearSelection = useCallback(() => setSelectedIds(new Set()), [setSelectedIds]);
+	const selection = useMixedSelection({
+		scope: data.selectionScope,
+		folders: data.viewPrefs.view === "list" ? data.folderListing.folders : NO_FOLDERS,
+		items: data.items,
+		transitioning: data.isTransitioning,
+	});
+	const { selectedIds, selected } = selection;
 
-	const handleSelectFolder = useCallback(
-		(nextFolderId: string | null) => {
-			setSelectedIds(new Set());
-			onSearchChange({ folder: nextFolderId ?? undefined, file: latestSearchRef.current.file });
-		},
-		[onSearchChange, setSelectedIds],
-	);
+	const handleSelectFolder = (nextFolderId: string | null) => {
+		selection.clear();
+		onSearchChange({ folder: nextFolderId ?? undefined, file: latestSearchRef.current.file });
+	};
 
 	const handleCloseDetail = useCallback(() => {
 		onSearchChange({ folder: latestSearchRef.current.folder, file: undefined });
@@ -94,45 +93,33 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 
 	const actions = useMediaActions({
 		currentFolderId: data.currentFolderId,
-		onClearSelection: clearSelection,
-		onSetSelectedIds: (ids) => setSelectedIds(new Set(ids)),
+		onDeselect: selection.deselect,
 		onFilesTrashed: handleFilesTrashed,
 	});
 
 	// Escape: 다중 선택 해제 → 상세 패널 닫기 순서(ADM-MED-28)
-	useEscapeKey(effectiveSelectedIds.size > 0 || Boolean(file), () => {
-		if (effectiveSelectedIds.size > 0) clearSelection();
+	useEscapeKey(selectedIds.size > 0 || Boolean(file), () => {
+		if (selectedIds.size > 0) selection.clear();
 		else handleCloseDetail();
 	});
 
-	const disabledMoveFolderIds = useMemo(
-		() =>
-			actions.moveTarget?.kind === "folder" ? descendantFolderIds(data.folders, actions.moveTarget.id) : undefined,
-		[actions.moveTarget, data.folders],
-	);
-
 	const handleToggleSelect = (id: string, checked: boolean) => {
 		if (data.isTransitioning) return;
-		setSelectedIds((prev) => {
-			const next = new Set(prev);
-			if (checked) next.add(id);
-			else next.delete(id);
-			return next;
-		});
+		selection.toggle(id, checked);
 	};
 
 	const folderActions = {
 		onOpenFolder: (folderId: string) => handleSelectFolder(folderId),
 		onOpenParent: handleSelectFolder,
 		onRenameFolder: actions.folders.openRename,
-		onMoveFolder: actions.openMoveFolder,
+		onMoveFolder: (target: Folder) => actions.openMove([target], []),
 		onTrashFolder: actions.requestTrashFolder,
 	};
 
 	const fileActions = {
 		onOpenFile: handleOpenFile,
-		onMoveFile: (item: (typeof data.items)[number]) => actions.openMoveFile(item.id, item.folder_id),
-		onTrashFile: (item: (typeof data.items)[number]) => actions.requestTrashFile(item.id),
+		onMoveFile: (item: MediaItem) => actions.openMove([], [item]),
+		onTrashFile: (item: MediaItem) => actions.requestTrashFile(item.id),
 	};
 
 	const ready = data.view !== "loading" && data.view !== "error";
@@ -163,8 +150,7 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 		) : undefined;
 
 	useStatusBarContext({ screen: "media" });
-	useStatusBarSidePanel(Boolean(sidePanel));
-	useStatusBarFloatingBar(effectiveSelectedIds.size > 0);
+	useStatusBarFloatingBar(selectedIds.size > 0);
 
 	return (
 		<>
@@ -194,15 +180,13 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 					}
 					flushBottom
 					floatingBar={
-						effectiveSelectedIds.size > 0 ? (
-							<MediaBulkBar
-								count={effectiveSelectedIds.size}
+						selectedIds.size > 0 ? (
+							<MixedBulkBar
+								count={selectedIds.size}
 								pending={actions.pending}
-								folders={data.folders}
-								selectedIds={[...effectiveSelectedIds]}
-								onClear={clearSelection}
-								onBulkMove={actions.handleBulkMove}
-								onBulkTrash={actions.requestBulkTrash}
+								onClear={selection.clear}
+								onBulkMove={() => actions.openMove(selected.folders, selected.items)}
+								onBulkTrash={() => void actions.requestBulkTrash(selected.folders, selected.items)}
 							/>
 						) : undefined
 					}
@@ -233,7 +217,8 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 							folderListing={data.folderListing}
 							items={data.items}
 							activeFileId={file}
-							selectedIds={effectiveSelectedIds}
+							selectedIds={selectedIds}
+							checkState={selection.checkState}
 							kind={data.kind}
 							sort={data.sort}
 							order={data.order}
@@ -252,7 +237,7 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 							onToggleSelect={handleToggleSelect}
 							onToggleSelectAll={(checked) => {
 								if (data.isTransitioning) return;
-								setSelectedIds(checked ? new Set(data.items.map((item) => item.id)) : new Set());
+								selection.toggleAll(checked);
 							}}
 						/>
 					) : (
@@ -261,7 +246,7 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 							folderListing={data.folderListing}
 							items={data.items}
 							activeFileId={file}
-							selectedIds={effectiveSelectedIds}
+							selectedIds={selectedIds}
 							pending={actions.pending}
 							transitioning={data.isTransitioning}
 							emptyState={emptyState}
@@ -279,8 +264,7 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 				folders={data.folders}
 				pending={actions.pending}
 				folderActions={actions.folders}
-				moveTarget={actions.moveTarget}
-				disabledMoveFolderIds={disabledMoveFolderIds}
+				moving={actions.moving}
 				trashConfirm={actions.trashConfirm}
 				onCloseMoveDialog={actions.closeMoveDialog}
 				onSelectMoveFolder={actions.handleMoveSelect}

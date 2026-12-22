@@ -197,3 +197,16 @@ export const SizeLg: Story = {
 		await expect(screen.getByRole("radio", { name: "둑길 2.jpg" })).toBeChecked();
 	},
 };
+
+/** 대화창 제목 안의 경로 단추는 화면 제목 크기(20px)가 아니라 대화창 제목 크기를 따른다. */
+export const CrumbInTitle: Story = {
+	name: "제목 안의 경로 · 글자 크기가 같다",
+	parameters: { docs: { story: { inline: false, iframeHeight: 640 } } },
+	render: () => <MediaPickerDialogDemo />,
+	play: async ({ userEvent }) => {
+		await userEvent.click(await screen.findByRole("button", { name: "표지" }));
+		const crumb = await screen.findByRole("button", { name: "이미지 고르기" });
+		const title = crumb.closest('[data-slot="dialog-title"]') as HTMLElement;
+		await expect(getComputedStyle(crumb).fontSize).toBe(getComputedStyle(title).fontSize);
+	},
+};

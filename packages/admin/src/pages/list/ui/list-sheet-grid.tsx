@@ -1,4 +1,4 @@
-import { Badge, ContextMenu, Icon, LocaleBadge, PageCanvas, StatusGlyph, TileCard, TileGrid } from "@monti-cms/ui";
+import { ContextMenu, Icon, LocaleBadge, PageCanvas, StatusLine, TileCard, TileGrid } from "@monti-cms/ui";
 import { FileText } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Entry } from "../../../data/types.ts";
@@ -59,7 +59,7 @@ function EntrySheetTile({
 }) {
 	const m = useMessages();
 	const { rawTitle, displayTitle, status, statusLabel, isFallback, sourceLocale, listeners, setNodeRef, isDragging } =
-		useEntryItemDrag({ entry, selectedLocale, selected, selectedIds });
+		useEntryItemDrag({ entry, selectedLocale, selectedIds });
 	const coverId = extractCoverMediaId(entry, columns);
 	const coverUrl = coverId ? mediaLookup.get(coverId) : undefined;
 	const previewLines = coverUrl ? [] : extractPreviewLines(entry);
@@ -90,21 +90,10 @@ function EntrySheetTile({
 			}
 			title={displayTitle}
 			titleTone={rawTitle.length === 0 || isFallback ? "soft" : "ink"}
-			titleBadge={
-				isFallback ? (
-					<LocaleBadge code={sourceLocale} />
-				) : outdated ? (
-					<Badge tone="warning">{m.list.outdated}</Badge>
-				) : undefined
-			}
+			titleBadge={isFallback ? <LocaleBadge code={sourceLocale} /> : undefined}
 			href={`#/c/${encodeURIComponent(collection)}/${encodeURIComponent(entry.id)}`}
 			onOpen={() => actions.onOpenEntry(entry)}
-			meta={
-				<span className="flex items-center gap-1.5 text-ink-soft text-type-caption">
-					<StatusGlyph status={status} />
-					<span className="truncate">{statusLabel}</span>
-				</span>
-			}
+			meta={<StatusLine status={status} label={statusLabel} note={outdated ? m.list.outdated : undefined} />}
 			selected={selected}
 			anySelected={anySelected}
 			checkboxLabel={m.list.select(displayTitle)}

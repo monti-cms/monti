@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Doc, Folder } from "../../../data/types.ts";
-import { scrollToEnd } from "../../../fixtures/batches.ts";
+import { loadMoreArea, scrollToEnd } from "../../../fixtures/batches.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { DRAFT_ID, mediaFile } from "./story-fixtures.ts";
 import { chooseFile, EditorHarness, editorScene, isSaved, pick, press, pressSave } from "./story-harness.tsx";
@@ -163,17 +163,14 @@ export const BrowsePicker: Story = {
 		await press("미디어 선택");
 		const dialog = within(await screen.findByRole("dialog"));
 		await dialog.findByText("bulk-0.png", { selector: "label" });
-		scrollToEnd(await dialog.findByRole("button", { name: "더 보기" }));
+		await scrollToEnd();
 		await waitFor(() => {
 			// ADM-BLK-3.1
 			expect(shelf.calls("media.list").at(-1)).toMatchObject({ limit: 60, offset: 60, folder_id: null });
 		});
 		await waitFor(() => {
 			// ADM-BLK-3.2
-			expect([dialog.getAllByRole("radio").length, dialog.queryByRole("button", { name: "더 보기" })]).toEqual([
-				65,
-				null,
-			]);
+			expect([dialog.getAllByRole("radio").length, loadMoreArea()]).toEqual([65, null]);
 		});
 		await userEvent.click(await dialog.findByText("배너"));
 		await dialog.findByText("hero-guide.pdf", { selector: "label" });

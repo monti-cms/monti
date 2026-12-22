@@ -9,7 +9,6 @@ import {
 	StatusBarIssuesContent,
 	useStatusBarContext,
 	useStatusBarIssues,
-	useStatusBarSidePanel,
 } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { buildEditorIssues, type EditorIssue, type EditorIssues } from "../model/editor-issues.ts";
@@ -25,7 +24,6 @@ interface UseEditorStatusBarInput {
 	collection: string;
 	id: string;
 	locale?: string;
-	sidePanelOpen?: boolean;
 }
 
 /** 지금 글의 맥락. 글을 읽는 동안이나 미번역 화면에서는 주소의 글 · 언어만 알린다. */
@@ -44,10 +42,9 @@ function editorContext({ ctrl, collection, id, locale }: UseEditorStatusBarInput
 
 /** 맥락을 알리고, 초안을 고치는 동안 플러그인 진단과 번역 확인을 모아 `확인할 일` 단추를 세운다. 발행본 보기에서는 없다. */
 export function useEditorStatusBar(input: UseEditorStatusBarInput): EditorIssues {
-	const { ctrl, translation, collection, sidePanelOpen = false } = input;
+	const { ctrl, translation, collection } = input;
 	const plugins = usePlugins();
 	useStatusBarContext(editorContext(input));
-	useStatusBarSidePanel(sidePanelOpen);
 	const { state, data, session, isPublishedView } = ctrl;
 	const editing = Boolean(session && state && data.collection) && !isPublishedView;
 	const entry = state?.entry;

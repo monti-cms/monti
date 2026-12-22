@@ -1,7 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
-import type { Folder } from "../../../data/types.ts";
+import type { Folder, MediaItem } from "../../../data/types.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
+import { type MoveRequest, moveRequest } from "../../../entities/folder/model/mixed-selection.ts";
 import { useFolderActions } from "../../../entities/folder/ui/use-folder-actions.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
 import { replaceMediaFile, uploadEach, uploadMediaFile } from "../../../entities/media/api/upload.ts";
@@ -13,8 +14,7 @@ import { useMediaTrash } from "./use-media-trash.ts";
 
 export interface UseMediaActionsInput {
 	currentFolderId: string | null;
-	onClearSelection: () => void;
-	onSetSelectedIds: (ids: readonly string[]) => void;
+	onDeselect: (ids: readonly string[]) => void;
 	onFilesTrashed: (ids: readonly string[]) => void;
 }
 
@@ -22,12 +22,7 @@ export interface UseMediaActionsInput {
  * 미디어 화면의 쓰기 작업(폴더·업로드·수정·교체·휴지통·되돌리기)과 중복 클릭 차단.
  * 짧은 쓰기는 `writeLock` 하나를 같이 쓰고, 업로드는 `uploadLock`을 따로 써서 업로드 중에도 다른 작업을 할 수 있다.
  */
-export function useMediaActions({
-	currentFolderId,
-	onClearSelection,
-	onSetSelectedIds,
-	onFilesTrashed,
-}: UseMediaActionsInput) {
+export function useMediaActions({ currentFolderId, onDeselect, onFilesTrashed }: UseMediaActionsInput) {
 	const client = useAdminClient();
 	const transport = useUploadTransport();
 	const queryClient = useQueryClient();
@@ -38,16 +33,24 @@ export function useMediaActions({
 	const notice = useNotice<readonly string[]>({ plainMs: 4500, undoMs: 4500 });
 	const { run: runGuarded } = writeLock;
 	const { show: showToast, showAfterUndo } = notice;
-	const [moveTarget, setMoveTarget] = useState<{ kind: "folder" | "file"; id: string; folderId: string | null } | null>(
-		null,
-	);
+	const [moving, setMoving] = useState<MoveRequest | null>(null);
 	const invalidateAll = useCallback(async () => {
 		await Promise.all([
 			queryClient.invalidateQueries({ queryKey: mediaQueries.all }),
 			queryClient.invalidateQueries({ queryKey: folderQueries.list(client, "media").queryKey }),
 		]);
 	}, [client, queryClient]);
-	const folders = useFolderActions({ scope: "media", lock: writeLock, notify: showToast, invalidate: invalidateAll });
+	const folders = useFolderActions({
+		scope: "media",
+		lock: writeLock,
+		notify: showToast,
+		invalidate: invalidateAll,
+		items: {
+			move: ([first = "", ...rest], folder_id) =>
+				client.media.update(rest.length === 0 ? { id: first, folder_id } : { ids: [first, ...rest], folder_id }),
+			movedMessage: m.media.moved,
+		},
+	});
 
 	const trash = useMediaTrash({
 		notice: notice.notice,
@@ -55,30 +58,17 @@ export function useMediaActions({
 		invalidateAll,
 		showToast,
 		trashFolder: folders.trash,
-		onSetSelectedIds,
+		onDeselect,
 		onFilesTrashed,
 	});
 
-	const handleMoveSelect = useCallback(
-		async (targetFolderId: string | null) => {
-			if (!moveTarget) return;
-			if (moveTarget.kind === "folder") {
-				if (await folders.move(moveTarget.id, targetFolderId)) setMoveTarget(null);
-				return;
-			}
-			await runGuarded(async () => {
-				try {
-					await client.media.update({ id: moveTarget.id, folder_id: targetFolderId });
-					showToast(m.media.moved);
-					setMoveTarget(null);
-					await invalidateAll();
-				} catch (error) {
-					showToast(errorMessage(m, error));
-				}
-			});
-		},
-		[client, folders.move, invalidateAll, m, moveTarget, runGuarded, showToast],
-	);
+	const handleMoveSelect = async (targetFolderId: string | null) => {
+		if (!moving) return;
+		await folders.move(moving, targetFolderId, (ids) => {
+			setMoving(null);
+			onDeselect(ids);
+		});
+	};
 
 	const handleUploadFiles = useCallback(
 		async (files: readonly File[]) => {
@@ -134,39 +124,20 @@ export function useMediaActions({
 		[client, invalidateAll, m, runGuarded, showToast, transport],
 	);
 
-	const handleBulkMove = useCallback(
-		async (ids: readonly string[], folderId: string | null) => {
-			if (ids.length === 0) return;
-			await runGuarded(async () => {
-				try {
-					await client.media.update({ ids: [...ids], folder_id: folderId });
-					onClearSelection();
-					await invalidateAll();
-					showToast(m.media.moved);
-				} catch (error) {
-					showToast(errorMessage(m, error));
-				}
-			});
-		},
-		[client, invalidateAll, m, onClearSelection, runGuarded, showToast],
-	);
-
 	return {
 		pending: writeLock.pending,
 		uploadPending: uploadLock.pending,
 		notice: notice.notice,
 		folders,
-		moveTarget,
+		moving,
 		...trash,
 		// 창을 연 순간의 폴더에 만든다.
 		openCreateFolder: () => folders.openCreate(currentFolderId),
-		openMoveFolder: (folder: Folder) => setMoveTarget({ kind: "folder", id: folder.id, folderId: folder.parent_id }),
-		openMoveFile: (id: string, folderId: string | null) => setMoveTarget({ kind: "file", id, folderId }),
-		closeMoveDialog: () => setMoveTarget(null),
+		openMove: (picked: readonly Folder[], files: readonly MediaItem[]) => setMoving(moveRequest(picked, files)),
+		closeMoveDialog: () => setMoving(null),
 		handleMoveSelect,
 		handleUploadFiles,
 		handleRenameFile,
 		handleReplaceFile,
-		handleBulkMove,
 	};
 }

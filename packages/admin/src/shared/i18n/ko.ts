@@ -127,6 +127,9 @@ export interface Messages {
 			move: string;
 			toTrash: string;
 			clear: string;
+			moved: (count: number) => string;
+			trashed: (count: number) => string;
+			trashTitle: (count: number) => string;
 		};
 		sortAsc: string;
 		sortDesc: string;
@@ -274,8 +277,9 @@ export interface Messages {
 				source: string;
 				align: string;
 			};
-			/** 상단바의 원문 칸 토글 이름(`원문 · 한국어`). */
+			/** 원문 칸 머리 줄의 언어이자 닫힌 원문 칸을 여는 단추 이름(`원문 · 한국어`). */
 			sourceLabel: (locale: string) => string;
+			closeSource: string;
 			/** `확인할 일` 창의 번역 항목: 갈래 이름과 본문 블록 줄의 이름. */
 			issues: { outdated: string; unseen: string; removed: string; body: string };
 			block: {
@@ -451,8 +455,6 @@ export interface Messages {
 		uploadError: (filename: string) => string;
 		uploadPartialError: (succeeded: number, failedNames: readonly string[]) => string;
 		loadErrorTitle: string;
-		bulkSelectedCount: (count: number) => string;
-		filesTrashed: (count: number) => string;
 		newFolder: string;
 		selectAll: string;
 		select: (name: string) => string;
@@ -745,6 +747,9 @@ export const ko: Messages = {
 			move: "폴더로 옮기기",
 			toTrash: "휴지통으로",
 			clear: "고르기 풀기",
+			moved: (count) => `${count}개를 옮겼어요`,
+			trashed: (count) => `${count}개를 휴지통으로 옮겼어요`,
+			trashTitle: (count) => `${count}개를 휴지통으로 옮길까요?`,
 		},
 		sortAsc: "오름차순 정렬",
 		sortDesc: "내림차순 정렬",
@@ -897,6 +902,7 @@ export const ko: Messages = {
 				align: "행 맞춤",
 			},
 			sourceLabel: (locale) => `원문 · ${locale}`,
+			closeSource: "원문 닫기",
 			issues: { outdated: "원문 바뀜", unseen: "미확인", removed: "원문 삭제", body: "본문" },
 			block: {
 				unseen: "미확인",
@@ -1065,8 +1071,6 @@ export const ko: Messages = {
 				? `${succeeded}개를 올렸고 ${failedNames.join(", ")} 파일을 올리지 못했어요`
 				: `${failedNames.join(", ")} 파일을 올리지 못했어요`,
 		loadErrorTitle: "미디어를 불러오지 못했어요",
-		bulkSelectedCount: (count) => `${count}개 선택`,
-		filesTrashed: (count) => `${count}개를 휴지통으로 옮겼어요`,
 		newFolder: "새 폴더",
 		selectAll: "모두 고르기",
 		select: (name) => `${name} 고르기`,

@@ -14,6 +14,7 @@ import {
 import { AiChatPanel } from "./ai-chat-panel.tsx";
 import { Anchored } from "./anchored.tsx";
 import { Dialog } from "./dialog.tsx";
+import { EditorShell } from "./editor-shell.tsx";
 import { FloatingPanel } from "./floating-panel.tsx";
 import { PageShell, WorkspaceShell } from "./page-shell.tsx";
 import { Sidebar } from "./sidebar.tsx";
@@ -283,11 +284,10 @@ export const MontiWindow: Story = {
 	},
 };
 
-export const FloatingBesideSidePanel: Story = {
-	name: "회귀: 뜨는 창은 작업 칸이 768px 이상일 때만 오른쪽 패널 옆으로 비켜 서고, 좁아도 사이드바를 덮지 않는다",
+export const FloatingOverSidePanel: Story = {
+	name: "회귀: 뜨는 창은 오른쪽 패널이 열려 있어도 같은 자리에서 그 위에 뜨고, 좁아도 사이드바를 덮지 않는다",
 	args: {
 		sidebar: <Sidebar siteName="Monti">{null}</Sidebar>,
-		offsetSidePanel: true,
 		children: (
 			<PageShell
 				sidePanel={
@@ -307,11 +307,43 @@ export const FloatingBesideSidePanel: Story = {
 		const shell = canvasElement.querySelector('[data-slot="workspace-shell"]') as HTMLElement;
 		shell.style.width = "1008px";
 		await expect(box("workspace-main").width).toBe(768);
-		await expect(box("workspace-floating").right).toBeLessThanOrEqual(box("page-shell-side-panel").left);
-		await expect(box("workspace-floating").left).toBeGreaterThanOrEqual(box("sidebar").right);
-
-		shell.style.width = "1004px";
 		await expect(box("workspace-main").right - box("workspace-floating").right).toBe(20);
 		await expect(box("workspace-floating").left).toBeGreaterThanOrEqual(box("sidebar").right);
+	},
+};
+
+/** 사이드바의 글 끝에서 흰 판까지의 거리는 사이드바의 오른쪽 여백(12px)뿐이다. 목록 틀과 편집기 틀이 같다. */
+export const SidebarGutter: Story = {
+	name: "회귀: 사이드바 옆의 판은 왼쪽 여백을 겹쳐 두지 않고, 사이드바가 없으면 좌우 8px을 둔다",
+	args: { children: null },
+	render: () => (
+		<>
+			{["with", "without"].map((name) => (
+				<div key={name} data-testid={name}>
+					<WorkspaceShell sidebar={name === "with" ? <Sidebar siteName="Monti">{null}</Sidebar> : undefined}>
+						<PageShell>{null}</PageShell>
+						<EditorShell>{null}</EditorShell>
+					</WorkspaceShell>
+				</div>
+			))}
+		</>
+	),
+	play: async ({ canvas }) => {
+		const gaps = (testId: string) => {
+			const root = canvas.getByTestId(testId);
+			const main = (root.querySelector('[data-slot="workspace-main"]') as HTMLElement).getBoundingClientRect();
+			return ["page-shell-main", "editor-shell-main"].map((name) => {
+				const box = (root.querySelector(`[data-slot="${name}"]`) as HTMLElement).getBoundingClientRect();
+				return [box.left - main.left, main.right - box.right];
+			});
+		};
+		await expect(gaps("with")).toEqual([
+			[0, 8],
+			[0, 8],
+		]);
+		await expect(gaps("without")).toEqual([
+			[8, 8],
+			[8, 8],
+		]);
 	},
 };

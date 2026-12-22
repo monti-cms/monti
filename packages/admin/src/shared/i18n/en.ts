@@ -151,6 +151,9 @@ export const en: Messages = {
 			move: "Move to folder",
 			toTrash: "Move to trash",
 			clear: "Clear selection",
+			moved: (count) => `Moved ${count} items`,
+			trashed: (count) => `Moved ${count} to trash`,
+			trashTitle: (count) => `Move ${count} items to trash?`,
 		},
 		sortAsc: "Sort ascending",
 		sortDesc: "Sort descending",
@@ -303,6 +306,7 @@ export const en: Messages = {
 				align: "Align rows",
 			},
 			sourceLabel: (locale) => `Source · ${locale}`,
+			closeSource: "Close source",
 			issues: { outdated: "Source changed", unseen: "Unchecked", removed: "Source removed", body: "Body" },
 			block: {
 				unseen: "Unchecked",
@@ -472,8 +476,6 @@ export const en: Messages = {
 				? `Uploaded ${succeeded}; failed to upload ${failedNames.join(", ")}`
 				: `Failed to upload ${failedNames.join(", ")}`,
 		loadErrorTitle: "Failed to load media",
-		bulkSelectedCount: (count) => `${count} selected`,
-		filesTrashed: (count) => `Moved ${count} to trash`,
 		newFolder: "New folder",
 		selectAll: "Select all",
 		select: (name) => `Select ${name}`,

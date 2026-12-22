@@ -10,7 +10,7 @@ import type { EditorToast } from "./notice-text.ts";
 import { EntryMetadataForm } from "./settings-panel.tsx";
 import { PlainSource } from "./source-content.tsx";
 import { TopbarTitle } from "./topbar-title.tsx";
-import { SourceFrame, SourceToggle } from "./translation-frame.tsx";
+import { SourceFrame, SourceHeader, SourceOpenButton, useSourcePane } from "./translation-frame.tsx";
 import { useAddLocale } from "./use-add-locale.ts";
 
 interface UntranslatedProps {
@@ -44,13 +44,14 @@ function useStartTranslation({ source, locale, siteLocales, titleKey, pushToast 
 	};
 }
 
-/** 번역이 없는 언어로 연 글: 왼쪽에 원문, 오른쪽에 `번역 시작하기`, 상단바에 원문 칸 토글, 하단 상태 줄에 언어 메뉴. */
+/** 번역이 없는 언어로 연 글: 왼쪽에 원문, 오른쪽에 `번역 시작하기`, 하단 상태 줄에 언어 메뉴. */
 export function UntranslatedEntry(props: UntranslatedProps) {
 	const m = useMessages();
 	const { translation: t } = m.editor;
 	const { title, known, start, pending, add } = useStartTranslation(props);
 	const [open, setOpen] = useState(true);
 	const { source, locale, siteLocales, onBack, onOpenEntry } = props;
+	const pane = useSourcePane(source.source_locale, setOpen);
 	const openLocale = (next: string) => onOpenEntry({ id: source.id, locale: next });
 	return (
 		<EditorShell flushBottom>
@@ -68,9 +69,13 @@ export function UntranslatedEntry(props: UntranslatedProps) {
 				onBack={onBack}
 				backLabel={m.editor.back}
 				title={<TopbarTitle title={title} />}
-				actions={<SourceToggle sourceLocale={source.source_locale} open={open} onOpenChange={setOpen} />}
+				actions={open ? undefined : <SourceOpenButton {...pane.openProps} />}
 			/>
-			<SourceFrame source={<PlainSource title={title} body={source.body} />} open={open}>
+			<SourceFrame
+				source={<PlainSource title={title} body={source.body} />}
+				header={<SourceHeader {...pane.closeProps} />}
+				open={open}
+			>
 				<div className="flex flex-1 items-center justify-center p-8">
 					<EmptyState title={known ? t.startTitle(localeName(locale, locale)) : t.unknownLocale} action={start} />
 				</div>

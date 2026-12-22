@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Collection, Entry } from "../../../data/types.ts";
 import { dedupeById } from "../../../entities/folder/model/listing.ts";
+import { headerCheckState } from "../../../entities/folder/model/mixed-selection.ts";
 import { idOf } from "../../../fixtures/builders.ts";
 import {
 	defaultColumns,
@@ -11,14 +12,7 @@ import {
 	toggleColumn,
 } from "./columns.ts";
 import { buildListQuery, normalizeSearch } from "./query.ts";
-import {
-	hasPublishedSelection,
-	headerCheckState,
-	publishableIds,
-	resolveRowStatus,
-	summarizeValues,
-	unpublishableIds,
-} from "./rows.ts";
+import { hasPublishedSelection, publishableIds, resolveRowStatus, summarizeValues, unpublishableIds } from "./rows.ts";
 
 const LABELS = { status: "상태", title: "제목", slug: "주소", created: "생성일", updated: "수정일" };
 

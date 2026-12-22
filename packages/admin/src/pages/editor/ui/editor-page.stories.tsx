@@ -1297,6 +1297,19 @@ export const DeduplicateInFlightCreate: Story = {
 	},
 };
 
+export const RegressionLongTopbarTitle: Story = {
+	name: "회귀: 긴 글 제목은 상단바에서 160px까지만 서고 전체 제목은 말풍선으로 읽는다",
+	render: () => <EditorHarness client={seedFixtures()} collection="posts" id={DRAFT_ID} autosaveDelayMs={60_000} />,
+	play: async ({ canvas, canvasElement }) => {
+		const long = "상단바를 넘칠 만큼 아주 길게 지은 글 제목은 말줄임으로 줄어든다";
+		const title = await canvas.findByRole("textbox", { name: "제목" });
+		await userEvent.clear(title);
+		await userEvent.type(title, long);
+		const shown = canvasElement.querySelector('[data-slot="editor-topbar-title"] > span') as HTMLElement;
+		expect([shown.title, shown.getBoundingClientRect().width]).toEqual([long, 160]);
+	},
+};
+
 export const SerializeSequentialSaves: Story = {
 	name: "ADM-EDT-29 저장이 진행되는 동안 다시 저장해도 직전 응답 기준으로 차례대로 저장한다",
 	render: () => {

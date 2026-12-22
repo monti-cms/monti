@@ -7,5 +7,5 @@ export type PageCanvasProps = Omit<ComponentProps<"div">, "className" | "style">
  * 덮어, 내용이 화면을 꽉 채워도 누를 빈 곳이 남는다. 여백은 `PageShell` 본문 칸(`width="full"`)의 `px-6 pb-6`이다.
  */
 export function PageCanvas(props: PageCanvasProps) {
-	return <div data-slot="page-canvas" {...props} className="-mx-6 -mb-6 flex flex-1 flex-col px-6 pb-6" />;
+	return <div data-slot="page-canvas" {...props} className="-mx-6 -mb-6 flex min-h-60 flex-1 flex-col px-6 pb-6" />;
 }

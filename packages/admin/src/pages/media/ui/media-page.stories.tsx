@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { expect, fireEvent, fn, spyOn, userEvent, waitFor, within } from "storybook/test";
 import type { Entry, Folder, MediaDetail, MediaListInput } from "../../../data/types.ts";
-import { failBatchOnce, scrollToEnd, waitForFailedBatch } from "../../../fixtures/batches.ts";
+import { failBatchOnce, loadMoreArea, scrollToEnd, waitForFailedBatch } from "../../../fixtures/batches.ts";
 import { shortDoc } from "../../../fixtures/docs.ts";
 import { keyboardFocus, OUTLINED } from "../../../fixtures/keyboard-focus.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
@@ -815,8 +815,8 @@ export const BulkMoveAndTrash: Story = {
 		expect(canvas.getByText("2개 선택")).toBeInTheDocument();
 		const toolbar = canvas.getByRole("toolbar", { name: "일괄 작업" });
 		await userEvent.click(within(toolbar).getByRole("button", { name: "폴더로 옮기기" }));
-		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "표지" }));
-		await waitForMenuClosed();
+		const moveDialog = within(await within(document.body).findByRole("dialog"));
+		await userEvent.click(moveDialog.getByRole("button", { name: "표지" }));
 		await waitFor(() => {
 			// ADM-MED-15.2
 			expect(bulkMoveSpy).toHaveBeenCalledWith({ ids: ["m-1", "m-2"], folder_id: "f-cover" });
@@ -836,6 +836,48 @@ export const BulkMoveAndTrash: Story = {
 			// ADM-MED-15.3
 			expect(canvas.queryByRole("link", { name: "a.png" })).not.toBeInTheDocument();
 		});
+	},
+};
+
+let mixedClient: MemoryClient | null = null;
+
+export const RegressionMixedFoldersAndFiles: Story = {
+	name: "회귀: 목록 보기에서 폴더와 파일을 함께 골라 옮기고, 폴더가 있으면 물은 뒤 휴지통으로 보낸다",
+	render: () => {
+		resetMediaPrefs();
+		mixedClient = createStoryClient(() => ({
+			folders: [makeMediaFolder("f-cover", "표지"), makeMediaFolder("f-target", "대상")],
+			media: [makeMedia("m-1", "a.png"), makeMedia("m-2", "b.png")],
+		}));
+		spyOn(mixedClient.folders, "update");
+		spyOn(mixedClient.media, "update");
+		spyOn(mixedClient.trash, "move");
+		return <MediaStoryHarness client={mixedClient} />;
+	},
+	play: async ({ canvas }) => {
+		await userEvent.click(await canvas.findByRole("radio", { name: "목록으로 보기" }));
+		await userEvent.click(await canvas.findByRole("checkbox", { name: "모두 고르기" }));
+		expect(canvas.getByText("4개 선택")).toBeVisible();
+		await userEvent.click(canvas.getByRole("checkbox", { name: "대상 고르기" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "b.png 고르기" }));
+
+		await userEvent.click(canvas.getByRole("button", { name: "폴더로 옮기기" }));
+		const dialog = within(await within(document.body).findByRole("dialog"));
+		expect(dialog.getByRole("button", { name: "표지" })).toBeDisabled();
+		await userEvent.click(dialog.getByRole("button", { name: "대상" }));
+		await waitFor(() => expect(canvas.queryByRole("link", { name: "표지" })).toBeNull());
+		expect(mixedClient?.folders.update).toHaveBeenCalledWith({ id: "f-cover", parent_id: "f-target" });
+		expect(mixedClient?.media.update).toHaveBeenCalledWith({ id: "m-1", folder_id: "f-target" });
+
+		await userEvent.click(canvas.getByRole("checkbox", { name: "대상 고르기" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "b.png 고르기" }));
+		await userEvent.click(canvas.getByRole("button", { name: "휴지통으로" }));
+		const confirm = within(await within(document.body).findByRole("alertdialog"));
+		expect(mixedClient?.trash.move).not.toHaveBeenCalled();
+		await userEvent.click(confirm.getByRole("button", { name: "휴지통으로" }));
+		await waitFor(() => expect(canvas.queryByRole("link", { name: "b.png" })).toBeNull());
+		expect(mixedClient?.trash.move).toHaveBeenCalledWith({ id: "f-target" });
+		expect(mixedClient?.trash.move).toHaveBeenCalledWith({ id: "m-2" });
 	},
 };
 
@@ -943,7 +985,7 @@ const fileTileCount = (root: HTMLElement) => root.querySelectorAll('[data-slot="
 let batchClient: MemoryClient | null = null;
 
 export const LoadMoreOnScroll: Story = {
-	name: "ADM-MED-37 남은 미디어 파일이 있으면 목록 끝까지 스크롤할 때 다음 묶음을 자동으로 이어 불러오고 모두 불러오면 더 보기를 숨긴다",
+	name: "ADM-MED-37 남은 미디어 파일이 있으면 목록 하단으로 스크롤할 때 다음 묶음을 자동으로 이어 불러온다",
 	render: () => {
 		resetMediaPrefs();
 		batchClient = createStoryClient(manyMedia);
@@ -951,7 +993,7 @@ export const LoadMoreOnScroll: Story = {
 		return <MediaStoryHarness client={batchClient} />;
 	},
 	play: async ({ canvas, canvasElement }) => {
-		scrollToEnd(await canvas.findByRole("button", { name: "더 보기" }));
+		await scrollToEnd();
 		await waitFor(() => {
 			// ADM-MED-37.1
 			expect(batchClient?.media.list).toHaveBeenCalledWith(expect.objectContaining({ limit: 60, offset: 60 }));
@@ -961,12 +1003,12 @@ export const LoadMoreOnScroll: Story = {
 		// ADM-MED-37.3
 		expect(canvas.getByRole("link", { name: "표지" }).closest('[data-slot="folder-tile"]')).toBeInTheDocument();
 		// ADM-MED-37.4
-		expect(canvas.queryByRole("button", { name: "더 보기" })).toBeNull();
+		expect(loadMoreArea()).toBeNull();
 	},
 };
 
 export const LoadMoreFailureWaitsForClick: Story = {
-	name: "ADM-MED-38 미디어 다음 묶음 불러오기가 실패하면 자동 재요청을 멈춰 기존 파일을 유지하고 더 보기로 다시 시도한다",
+	name: "ADM-MED-38 미디어 다음 묶음 불러오기가 실패하면 자동 재요청을 멈춰 기존 파일을 유지하고 다시 시도로 이어 불러온다",
 	render: () => {
 		resetMediaPrefs();
 		const client = createStoryClient(manyMedia, { failOn: { "media.list": failBatchOnce(60) } });
@@ -979,9 +1021,9 @@ export const LoadMoreFailureWaitsForClick: Story = {
 		// ADM-MED-38.2
 		expect(alert).toBeVisible();
 		// ADM-MED-38.3
-		expect(canvas.getByRole("button", { name: "더 보기" })).toBeVisible();
+		expect(canvas.getByRole("button", { name: "다시 시도" })).toBeVisible();
 
-		await userEvent.click(canvas.getByRole("button", { name: "더 보기" }));
+		await userEvent.click(canvas.getByRole("button", { name: "다시 시도" }));
 		// ADM-MED-38.4
 		await waitFor(() => expect(fileTileCount(canvasElement)).toBe(75));
 	},
@@ -1002,7 +1044,7 @@ export const RegressionSortClearsSelection: Story = {
 		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "크기 · 큰 순" }));
 		// 타일이 많아 소프트웨어로 그리는 시험용 브라우저에서는 메뉴가 닫히는 움직임이 1초를 넘긴다.
 		await waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull(), { timeout: 5000 });
-		scrollToEnd(await canvas.findByRole("button", { name: "더 보기" }));
+		await scrollToEnd();
 		await waitFor(() => expect(fileTileCount(canvasElement)).toBe(75));
 		expect(checked()).toBe(0);
 	},

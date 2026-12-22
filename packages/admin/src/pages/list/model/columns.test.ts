@@ -82,8 +82,11 @@ describe("목록 열 만들기", () => {
 			.map((col) => col.key);
 		expect(right).toEqual(["views", "day", "created_at", "updated_at"]);
 		expect(columnAlign(column("title"))).toBe("start");
-		const sizes = ["title", "status", "created_at", "updated_at", "views"].map((key) => defaultColumnSize(column(key)));
+		const sizes = ["title", "status", "created_at", "updated_at", "views"].map((key) =>
+			defaultColumnSize(column(key), false),
+		);
 		expect(sizes).toEqual([540, 120, 120, 120, 200]);
+		expect(defaultColumnSize(column("status"), true)).toBe(180);
 	});
 });
 

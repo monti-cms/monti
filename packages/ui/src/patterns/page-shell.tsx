@@ -1,7 +1,16 @@
-import { type ComponentProps, type ReactNode, useState } from "react";
+import { type ComponentProps, createContext, type ReactNode, useContext, useState } from "react";
 import { ScrollArea } from "../components/ui/scroll-area.tsx";
 import { OverlayHostProvider } from "../lib/overlay-host.tsx";
 import { cn, focusRing } from "../lib/utils.ts";
+
+/** `WorkspaceShell`에 사이드바가 서 있는지. 사이드바가 제 오른쪽 여백(12px)을 이미 두므로 그 옆의 판은 왼쪽 여백을 겹쳐 두지 않는다. */
+const WorkspaceSidebarContext = createContext(false);
+
+/** 틀 안 판의 좌우 바깥 여백. 왼쪽에 사이드바가 있으면 왼쪽을 비우지 않는다. `PageShell`과 `EditorShell`이 함께 쓴다. */
+export function useShellGutter(sidebar = false) {
+	const hasWorkspaceSidebar = useContext(WorkspaceSidebarContext);
+	return sidebar || hasWorkspaceSidebar ? "ps-0 pe-2" : "ps-2 pe-2";
+}
 
 export interface WorkspaceShellProps {
 	/** 왼쪽 사이드바. 뜨는 창은 그 오른쪽 작업 칸 안에만 서서 사이드바를 덮지 않는다. */
@@ -13,8 +22,6 @@ export interface WorkspaceShellProps {
 	 * 칸은 `min(640px, 100% - 5.5rem)` 높이이고 창은 그 바닥에 붙는다: `FloatingPanel`의 `fill`은 칸을 다 채우고, `auto`는 내용 높이로 선다.
 	 */
 	floatingPanel?: ReactNode;
-	/** 오른쪽 보조 상세 패널(340px)이 열려 있으면 뜨는 창을 그 왼쪽 옆으로 비켜 세운다. */
-	offsetSidePanel?: boolean;
 	/** 본문 하단에 일괄 작업 막대가 떠 있으면 뜨는 창을 그 위로 올린다. */
 	offsetFloatingBar?: boolean;
 }
@@ -24,13 +31,7 @@ export interface WorkspaceShellProps {
  * 열려 있을 때 작업 칸 오른쪽 아래에 떠 있는 창(Monti 창 · 상태 줄 팝업) 하나가 뜬다.
  * 안에서 쓰는 z-index를 스스로 가둔다(`isolate`). 그래야 `body`에 붙는 메뉴와 그 투명 막이 늘 화면 위에 선다.
  */
-export function WorkspaceShell({
-	sidebar,
-	children,
-	floatingPanel,
-	offsetSidePanel = false,
-	offsetFloatingBar = false,
-}: WorkspaceShellProps) {
+export function WorkspaceShell({ sidebar, children, floatingPanel, offsetFloatingBar = false }: WorkspaceShellProps) {
 	const [overlays, setOverlays] = useState<HTMLElement | null>(null);
 	return (
 		<div
@@ -41,12 +42,10 @@ export function WorkspaceShell({
 			<OverlayHostProvider workspaceLayer={overlays}>
 				{sidebar}
 				<div data-slot="workspace-main" className="@container relative flex min-h-0 min-w-0 flex-1 flex-col">
-					{children}
+					<WorkspaceSidebarContext value={Boolean(sidebar)}>{children}</WorkspaceSidebarContext>
 					{/* 편집기의 서식 막대 · 슬래시 메뉴 · 링크 카드가 서는 층. 화면 위, Monti 창 아래다. */}
 					<div ref={setOverlays} data-slot="workspace-overlays" className="pointer-events-none absolute inset-0 z-20" />
-					<FloatingDock offsetSidePanel={offsetSidePanel} offsetFloatingBar={offsetFloatingBar}>
-						{floatingPanel}
-					</FloatingDock>
+					<FloatingDock offsetFloatingBar={offsetFloatingBar}>{floatingPanel}</FloatingDock>
 				</div>
 			</OverlayHostProvider>
 		</div>
@@ -56,27 +55,23 @@ export function WorkspaceShell({
 export interface FloatingDockProps {
 	/** 오른쪽 아래에 뜨는 창 하나(`FloatingPanel` · `AiChatPanel`). 없으면 자리도 서지 않는다. */
 	children?: ReactNode;
-	/** 오른쪽 보조 상세 패널(340px)이 열려 있으면 그 왼쪽 옆(`360px`)으로 비켜 세운다. 두 창이 나란히 못 서는 좁은 칸(768px 미만)에서는 그대로 둔다. */
-	offsetSidePanel?: boolean;
 	/** 일괄 작업 막대(`BulkActionBar`)가 떠 있으면 그 8px 위로 올린다. */
 	offsetFloatingBar?: boolean;
 }
 
 /**
  * 가장 가까운 `@container relative` 조상의 오른쪽 아래, 바닥의 40px 상태 줄 바로 위에 뜨는 창 자리. `WorkspaceShell`이 쓰고,
- * 앱 틀 없이 화면 하나만 띄울 때도 같은 자리를 세운다. 칸은 `min(640px, 100% - 5.5rem)` 높이이고 창은 그 바닥에 붙는다.
+ * 앱 틀 없이 화면 하나만 띄울 때도 같은 자리를 세운다. 오른쪽 패널이 열려 있어도 자리를 옮기지 않고 그 위에 뜬다. 칸은 `min(640px, 100% - 5.5rem)` 높이이고 창은 그 바닥에 붙는다.
  */
-export function FloatingDock({ children, offsetSidePanel = false, offsetFloatingBar = false }: FloatingDockProps) {
+export function FloatingDock({ children, offsetFloatingBar = false }: FloatingDockProps) {
 	if (!children) return null;
 	return (
 		<div
 			data-slot="workspace-floating"
-			data-offset-side-panel={offsetSidePanel || undefined}
 			data-offset-floating-bar={offsetFloatingBar || undefined}
 			className={cn(
-				"pointer-events-none absolute z-40 flex max-w-[calc(100%-2.5rem)] flex-col justify-end duration-150 ease-out *:pointer-events-auto motion-safe:transition-[bottom,height]",
+				"pointer-events-none absolute end-5 z-40 flex max-w-[calc(100%-2.5rem)] flex-col justify-end duration-150 ease-out *:pointer-events-auto motion-safe:transition-[bottom,height]",
 				offsetFloatingBar ? "bottom-27 h-[min(640px,calc(100%-9.5rem))]" : "bottom-11 h-[min(640px,calc(100%-5.5rem))]",
-				offsetSidePanel ? "@3xl:end-90 end-5" : "end-5",
 			)}
 		>
 			{children}
@@ -124,15 +119,12 @@ export function PageShell({
 	sidePanel,
 	flushBottom = false,
 }: PageShellProps) {
+	const gutter = useShellGutter(Boolean(sidebar));
 	return (
 		<div data-slot="page-shell" data-width={width} className="isolate flex h-full min-h-0 flex-1">
 			{sidebar}
 			<div
-				className={cn(
-					"flex min-h-0 min-w-0 flex-1 flex-col pe-2 pt-2",
-					statusBar || flushBottom ? "pb-0" : "pb-2",
-					sidebar ? "ps-0" : "ps-2",
-				)}
+				className={cn("flex min-h-0 min-w-0 flex-1 flex-col pt-2", statusBar || flushBottom ? "pb-0" : "pb-2", gutter)}
 			>
 				<div className="relative flex min-h-0 min-w-0 flex-1 gap-2">
 					<main
@@ -200,7 +192,7 @@ export interface HeaderCrumbButtonProps extends Omit<ComponentProps<"button">, "
 	flushStart?: boolean;
 }
 
-/** `PageHeader` 안의 브레드크럼 상위 항목·현재 제목 드롭다운 버튼: 제목과 같은 크기(`text-type-title`)로 균형을 맞춘다. */
+/** `PageHeader` 안의 브레드크럼 상위 항목·현재 제목 드롭다운 버튼: 제목과 같은 크기(`text-type-title`)로 균형을 맞춘다. 대화창 제목(`DialogTitle`) 안에서는 그 크기(`text-type-heading`)를 따른다. */
 export function HeaderCrumbButton({
 	type = "button",
 	variant = "crumb",
@@ -214,7 +206,7 @@ export function HeaderCrumbButton({
 			data-slot="header-crumb-button"
 			data-variant={variant}
 			className={cn(
-				"inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center rounded-control text-type-title outline-none",
+				"inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center rounded-control in-data-[slot=dialog-title]:text-type-heading text-type-title outline-none",
 				variant === "title"
 					? "gap-1 px-0 font-bold text-ink transition-colors hover:text-ink-soft"
 					: cn(

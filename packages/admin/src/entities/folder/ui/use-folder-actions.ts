@@ -4,7 +4,9 @@ import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { Messages } from "../../../shared/i18n/ko.ts";
+import { runPerEntry } from "../../../shared/lib/run-per-entry.ts";
 import type { WriteLock } from "../../../shared/lib/use-write-lock.ts";
+import type { MoveRequest } from "../model/mixed-selection.ts";
 import type { FolderDialogState } from "./folder-dialogs.tsx";
 
 export interface FolderActionDeps {
@@ -16,6 +18,13 @@ export interface FolderActionDeps {
 	notify: (message: string, undo?: string[]) => void;
 	/** 폴더가 바뀐 뒤 다시 읽을 것들. */
 	invalidate: () => Promise<unknown>;
+	/** 폴더와 함께 옮기는 항목(글 · 파일). */
+	items: {
+		/** 항목들을 한 번에 옮긴다. */
+		move: (ids: readonly string[], folderId: string | null) => Promise<unknown>;
+		/** 항목만 옮겼을 때의 알림. */
+		movedMessage: string;
+	};
 }
 
 /** 폴더 작업 오류 문구. 이름이 겹친 충돌은 공용 충돌 문구 대신 폴더 전용 문구를 쓴다. */
@@ -25,8 +34,8 @@ function folderError(m: Messages, error: unknown): string {
 		: errorMessage(m, error);
 }
 
-/** 목록과 미디어가 같이 쓰는 폴더 작업: 만들기 · 이름 바꾸기 창, 옮기기, 휴지통. */
-export function useFolderActions({ scope, lock, notify, invalidate }: FolderActionDeps) {
+/** 목록과 미디어가 같이 쓰는 폴더 작업: 만들기 · 이름 바꾸기 창, 폴더와 항목 옮기기, 휴지통. */
+export function useFolderActions({ scope, lock, notify, invalidate, items }: FolderActionDeps) {
 	const client = useAdminClient();
 	const m = useMessages();
 	const [dialog, setDialog] = useState<FolderDialogState | null>(null);
@@ -55,25 +64,29 @@ export function useFolderActions({ scope, lock, notify, invalidate }: FolderActi
 		[client, dialog, invalidate, lock, m, notify, scope],
 	);
 
-	/** 폴더를 다른 상위 폴더로 옮긴다. 옮겼으면 `true`. 실패하면 알림으로 이유를 보인다. */
-	const move = useCallback(
-		async (id: string, parentId: string | null) => {
-			if (id === parentId) return false;
-			let moved = false;
-			await lock.run(async () => {
-				try {
-					await client.folders.update({ id, parent_id: parentId });
-					moved = true;
-					await invalidate();
-					notify(m.list.folderMoved);
-				} catch (caught) {
-					notify(folderError(m, caught));
-				}
-			});
-			return moved;
-		},
-		[client, invalidate, lock, m, notify],
-	);
+	/**
+	 * 폴더와 항목을 `target`으로 옮긴다. 폴더는 하나씩, 항목은 한 번에 보낸다. 하나라도 옮겼으면 다시 읽기 전에 옮긴 id들을 `onMoved`로
+	 * 알리고, 모두 실패하면 이유만 알린다.
+	 */
+	const move = async (request: MoveRequest, target: string | null, onMoved: (ids: readonly string[]) => void) => {
+		const { folderIds, itemIds } = request;
+		await lock.run(async () => {
+			const byFolder = await runPerEntry(folderIds, (id) => client.folders.update({ id, parent_id: target }));
+			// 항목은 요청 하나라 모두 되거나 모두 안 된다.
+			const byItems = await runPerEntry(itemIds.length > 0 ? ["items"] : [], () => items.move(itemIds, target));
+			const moved = [...byFolder.succeeded, ...(byItems.ok > 0 ? itemIds : [])];
+			if (moved.length === 0) {
+				notify(folderError(m, byFolder.firstError ?? byItems.firstError));
+				return;
+			}
+			onMoved(moved);
+			await invalidate();
+			const failed = folderIds.length + itemIds.length - moved.length;
+			if (failed > 0) notify(m.list.bulkSummary(moved.length, failed));
+			else if (folderIds.length === 0) notify(items.movedMessage);
+			else notify(moved.length === 1 ? m.list.folderMoved : m.list.bulk.moved(moved.length));
+		});
+	};
 
 	/** 폴더를 휴지통으로 보낸다(잠금은 확인창이 이미 얻었다). 보냈으면 `true`. */
 	const trash = useCallback(

@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { cn } from "../lib/utils.ts";
 import { Icon } from "./icon.tsx";
 
-// 글이 아닌 원문 값의 비교와 미리보기. 면 상자 · 줄 이름 · 테두리 · 선 · 화살표 없이 카드 판 위에 바로 선다(`SourceDiff`와 같은 색).
+// 글이 아닌 원문 값의 비교와 미리보기. 줄 이름 · 테두리 · 선 · 화살표 없이 원문 카드의 `fill` 우물 안에 선다(`SourceDiff`와 같은 색).
 // 지운 값은 옅은 위험 면(`danger-soft`)에 취소선, 더한 값은 `fill-hover` 면에 굵은 본 글자다. 그대로인 값은 흐리게 물러난다.
 // 이전과 지금을 두 줄로 나누지 않고 한 묶음에 섞는다(Monti 제안의 `MultiSelect` · `FileRow`와 같은 문법).
 
@@ -54,9 +54,9 @@ function mergeChanges<T extends { key: string }>(before: readonly T[], after: re
 const CHIP = "inline-flex min-h-6.5 min-w-0 max-w-full items-center rounded-mark px-2 py-0.5 text-type-caption";
 const CHIP_LOOK: Record<Tone, string> = {
 	/** 미리보기의 값. */
-	plain: "bg-fill text-ink",
+	plain: "bg-popover text-ink",
 	/** 남은 값. 바뀐 값이 먼저 보이게 흐리다. */
-	kept: "bg-fill text-ink-soft opacity-60",
+	kept: "bg-popover text-ink-soft opacity-60",
 	removed: "bg-danger-soft text-danger line-through",
 	added: "bg-fill-hover font-semibold text-ink",
 };
@@ -65,7 +65,7 @@ function changeOf(tone: Tone) {
 	return tone === "removed" || tone === "added" ? tone : undefined;
 }
 
-/** 칩 묶음. 판 위에 바로 6px 사이로 줄을 바꿔 쌓인다. 없으면 `없음` 글이 선다. */
+/** 칩 묶음. 6px 사이로 줄을 바꿔 쌓인다. 없으면 `없음` 글이 선다. */
 function ChipCloud({
 	slot,
 	items,
@@ -110,7 +110,7 @@ export interface SourceDiffValueProps {
 	numeric?: boolean;
 }
 
-/** 값 하나의 비교. 판 위 한 줄에 지운 값과 더한 값을 나란히 둔다. */
+/** 값 하나의 비교. 한 줄에 지운 값과 더한 값을 나란히 둔다. */
 export function SourceDiffValue({ before, after, numeric = false }: SourceDiffValueProps) {
 	return (
 		<div
@@ -164,7 +164,7 @@ function MediaLine({ item, tone }: { item: SourceMediaItem; tone: Tone }) {
 	);
 }
 
-/** 미디어 줄들. 판 위에 바로 8px 사이로 쌓인다. 없으면 `없음` 글이 선다. */
+/** 미디어 줄들. 8px 사이로 쌓인다. 없으면 `없음` 글이 선다. */
 function MediaStack({
 	slot,
 	items,
@@ -202,7 +202,7 @@ export interface SourceTagsProps {
 	empty?: ReactNode;
 }
 
-/** 확인하지 않은 칸의 원문 태그 · 참조 미리보기. 카드 판 위에 바로 `fill` 면 칩으로 선다. */
+/** 확인하지 않은 칸의 원문 태그 · 참조 미리보기. 우물 위에 판과 같은 바탕(`popover`)의 칩으로 선다. */
 export function SourceTags({ items, empty = "없음" }: SourceTagsProps) {
 	return <ChipCloud slot="source-tags" empty={empty} items={items.map((item) => ({ item, tone: "plain" }))} />;
 }
@@ -213,7 +213,7 @@ export interface SourceMediaProps {
 	empty?: ReactNode;
 }
 
-/** 확인하지 않은 칸의 원문 미디어 미리보기. 카드 판 위에 바로 그림과 이름 줄로 선다. */
+/** 확인하지 않은 칸의 원문 미디어 미리보기. 그림과 이름 줄로 선다. */
 export function SourceMedia({ items, empty = "없음" }: SourceMediaProps) {
 	return <MediaStack slot="source-media-list" empty={empty} items={items.map((item) => ({ item, tone: "plain" }))} />;
 }

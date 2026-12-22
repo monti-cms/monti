@@ -1,7 +1,11 @@
-import { Badge, Checkbox, ContextMenu, ItemLink, LocaleBadge, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
-import type { Entry, Folder } from "../../../data/types.ts";
-import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
-import { ParentFolderRow, SharedFolderTableRow } from "../../../entities/folder/ui/folder-table-rows.tsx";
+import { Checkbox, ContextMenu, ItemLink, LocaleBadge, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
+import type { Entry } from "../../../data/types.ts";
+import {
+	ParentFolderRow,
+	type ParentFolderRowProps,
+	SharedFolderTableRow,
+	type SharedFolderTableRowProps,
+} from "../../../entities/folder/ui/folder-table-rows.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type ColumnDef, columnAlign } from "../model/columns.ts";
 import { summarizeValues } from "../model/rows.ts";
@@ -43,22 +47,13 @@ function formatFieldValue(
 /** 하위 폴더 진입 시 표 최상단에 서는 상위 폴더 이동 행(공용 `ParentFolderRow` + `@dnd-kit/core` 드롭 대상). */
 export function ParentFolderTableRow({
 	collection,
-	parentFolderId,
-	columnCount,
-	onOpenFolder,
-}: {
-	collection: string;
-	parentFolderId: string | null;
-	columnCount: number;
-	onOpenFolder: (folderId: string | null) => void;
-}) {
-	const { setNodeRef, isOver } = useFolderDroppable("__parent__", parentFolderId);
+	...row
+}: Omit<ParentFolderRowProps, "href" | "rowRef" | "dropTarget"> & { collection: string }) {
+	const { setNodeRef, isOver } = useFolderDroppable("__parent__", row.parentFolderId);
 	return (
 		<ParentFolderRow
-			href={folderHref(collection, parentFolderId)}
-			parentFolderId={parentFolderId}
-			columnCount={columnCount}
-			onOpenFolder={onOpenFolder}
+			{...row}
+			href={folderHref(collection, row.parentFolderId)}
 			rowRef={setNodeRef}
 			dropTarget={isOver}
 		/>
@@ -68,22 +63,19 @@ export function ParentFolderTableRow({
 /** 표 상단의 직속 하위 폴더 한 줄(공용 `SharedFolderTableRow` + `@dnd-kit/core` 드래그·드롭). */
 export function FolderTableRow({
 	collection,
-	folder,
-	columnCount,
-	actions,
-}: {
+	selectedIds,
+	...row
+}: Omit<SharedFolderTableRowProps, "href" | "selected" | "rowRef" | "dropTarget" | "dragging" | "rowListeners"> & {
 	collection: string;
-	folder: Folder;
-	columnCount: number;
-	actions: FolderMenuActions;
+	selectedIds: ReadonlySet<string>;
 }) {
-	const { setNodeRef, listeners, isOver, isDragging } = useFolderDragAndDrop(folder);
+	const { folder } = row;
+	const { setNodeRef, listeners, isOver, isDragging } = useFolderDragAndDrop(folder, selectedIds);
 	return (
 		<SharedFolderTableRow
-			folder={folder}
+			{...row}
 			href={folderHref(collection, folder.id)}
-			columnCount={columnCount}
-			actions={actions}
+			selected={selectedIds.has(folder.id)}
 			rowRef={setNodeRef}
 			dropTarget={isOver}
 			dragging={isDragging}
@@ -110,7 +102,7 @@ export function EntryTableRow({
 }) {
 	const m = useMessages();
 	const { rawTitle, displayTitle, status, statusLabel, isFallback, sourceLocale, listeners, setNodeRef, isDragging } =
-		useEntryItemDrag({ entry, selectedLocale, selected, selectedIds });
+		useEntryItemDrag({ entry, selectedLocale, selectedIds });
 
 	return (
 		<ContextMenu
@@ -138,7 +130,7 @@ export function EntryTableRow({
 						if (col.kind === "status") {
 							return (
 								<TableCell key={col.key}>
-									<StatusDot status={status} label={statusLabel} />
+									<StatusDot status={status} label={statusLabel} note={outdated ? m.list.outdated : undefined} />
 								</TableCell>
 							);
 						}
@@ -161,7 +153,6 @@ export function EntryTableRow({
 											{displayTitle}
 										</ItemLink>
 										{isFallback ? <LocaleBadge code={sourceLocale} /> : null}
-										{outdated ? <Badge tone="warning">{m.list.outdated}</Badge> : null}
 									</span>
 								</TableCell>
 							);

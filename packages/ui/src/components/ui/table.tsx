@@ -1,5 +1,6 @@
-import { type ComponentProps, type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
+import { type ComponentProps, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
+import { useScrollViewport } from "./scroll-area.tsx";
 
 // shadcn/ui(base-nova) table. 줄 구분선도 줄무늬도 없이 호버 채움 · 고른 줄 채움(row-* 토큰)으로 줄을 나눈다.
 // `layout="fixed"`와 `TableHead`의 `widthPercent` · `onResize`로 전체 폭 100%를 유지한 채 인접 열 폭을 조절한다.
@@ -9,15 +10,29 @@ type Locked<T extends keyof React.JSX.IntrinsicElements> = Omit<ComponentProps<T
 export interface TableProps extends Locked<"table"> {
 	/** 열 너비 계산 방식. `"fixed"`는 표 전체 폭 100% 안에서 비율(`widthPercent`)대로 열을 나눈다. */
 	layout?: "auto" | "fixed";
+	/** 화면 본문(좌우 여백 24px)에 바로 서는 표. 열과 줄은 여백 안에 그대로 두고, 위에 붙은 머리의 바탕과 밑줄만 판의 좌우 끝까지 잇는다. */
+	bleed?: boolean;
 }
 
 /** 표. */
-export function Table({ layout = "auto", ...props }: TableProps) {
+export function Table({ layout = "auto", bleed = false, ...props }: TableProps) {
+	const { sentinelRef, stuck } = useStuckHeader(bleed);
 	return (
 		<div
 			data-slot="table-container"
-			className={cn("relative w-full", layout === "fixed" ? "overflow-x-clip" : "overflow-x-auto")}
+			className={cn(
+				"relative",
+				bleed ? "-mx-6 px-6" : "w-full",
+				layout === "fixed" ? "overflow-x-clip" : "overflow-x-auto",
+			)}
 		>
+			{bleed ? <div ref={sentinelRef} aria-hidden="true" data-slot="table-sentinel" className="h-0" /> : null}
+			{/* 붙은 머리(36px) 뒤에서 좌우 여백까지 덮는 바탕과 밑줄. 높이 0인 칸에 띄워 줄을 밀지 않는다. */}
+			{stuck ? (
+				<div aria-hidden="true" data-slot="table-stuck-band" className="sticky top-0 z-10 -mx-6 h-0">
+					<div className="absolute inset-x-0 top-0 h-9 border-line border-b bg-block" />
+				</div>
+			) : null}
 			<table
 				data-slot="table"
 				data-layout={layout}
@@ -31,6 +46,29 @@ export function Table({ layout = "auto", ...props }: TableProps) {
 	);
 }
 
+/** 머리가 스크롤 칸의 맨 위에 붙었는지. 표 바로 위의 높이 0인 표식이 스크롤 칸 위로 지나가면 붙은 것이다. */
+function useStuckHeader(enabled: boolean) {
+	const sentinelRef = useRef<HTMLDivElement>(null);
+	const viewport = useScrollViewport();
+	const [stuck, setStuck] = useState(false);
+	useEffect(() => {
+		const sentinel = sentinelRef.current;
+		if (!enabled || !sentinel || !viewport) return;
+		const observer = new IntersectionObserver(
+			([entry]) => {
+				if (!entry) return;
+				// 표가 아직 화면 아래에 있을 때도 보이지 않으므로, 위로 지나간 것만 붙은 것으로 본다.
+				setStuck(!entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0));
+			},
+			{ root: viewport },
+		);
+		observer.observe(sentinel);
+		return () => observer.disconnect();
+	}, [enabled, viewport]);
+	return { sentinelRef, stuck };
+}
+
+/** 표의 머리. 스크롤하면 위에 붙는다. */
 export function TableHeader(props: Locked<"thead">) {
 	return (
 		<thead

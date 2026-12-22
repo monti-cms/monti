@@ -38,8 +38,8 @@ type Story = StoryObj<typeof EditorHarness>;
 
 const quote = (id: string, ...children: Block[]): Block => ({ id, type: "quote", children });
 const FRAME = { name: /^언어: / };
-/** 상단바의 원문 칸 토글(`원문 · 한국어`). 열고 닫아도 이름이 같고 눌림 상태만 바뀐다. */
-const SOURCE_TOGGLE = { name: /^원문 · / };
+/** 닫힌 원문 칸을 여는 상단바 단추(`원문 · 한국어`). */
+const OPEN_SOURCE = { name: /^원문 · / };
 const inStatusBar = (element: HTMLElement | null) => element?.closest('[data-slot="status-bar"]') != null;
 const inTopbar = (element: HTMLElement | null) => element?.closest('[data-slot="editor-topbar"]') != null;
 
@@ -80,7 +80,7 @@ export const SourceEntryHasOnlyLocaleMenu: Story = {
 	play: async ({ canvas }) => {
 		await loadedTitle("안녕");
 		const translating = () => [
-			canvas.queryByRole("button", SOURCE_TOGGLE),
+			canvas.queryByRole("button", OPEN_SOURCE),
 			canvas.queryByRole("button", { name: /^확인할 일/ }),
 			canvas.queryByRole("complementary", { name: "원문" }),
 		];
@@ -154,22 +154,21 @@ export const SourceAndTranslationSideBySide: Story = {
 		const body = await findBody(canvasElement);
 		await putCaret(body.querySelector("p"));
 		await userEvent.keyboard(" typed");
-		const toggle = canvas.getByRole("button", SOURCE_TOGGLE);
-		await userEvent.click(toggle);
-		await waitFor(() => {
-			if (canvas.queryByRole("complementary", { name: "원문" })) throw new Error("원문 칸이 아직 열려 있다");
-		});
-		const closedPressed = toggle.getAttribute("aria-pressed");
-		await userEvent.click(toggle);
+		const openWhileShown = canvas.queryByRole("button", OPEN_SOURCE);
+		await closeSourcePane();
+		const open = canvas.getByRole("button", OPEN_SOURCE);
+		const openPlace = [inTopbar(open), open === document.activeElement];
+		await userEvent.click(open);
 		await sourceBlock("바뀐 원문 문단");
 		// ADM-TRN-2.4
 		expect([
-			inTopbar(toggle),
-			[closedPressed, toggle.getAttribute("aria-pressed")],
+			openWhileShown,
+			openPlace,
+			canvas.getByRole("button", { name: "원문 닫기" }) === document.activeElement,
 			(await findBody(canvasElement)) === body,
 			body.textContent,
 			canvas.getByRole("button", { name: "되돌리기" }).matches(":disabled"),
-		]).toEqual([true, ["false", "true"], true, "First paragraph typed", false]);
+		]).toEqual([null, [true, true], true, true, "First paragraph typed", false]);
 
 		const divider = () => canvas.findByRole("separator", { name: "원문 칸 너비 조절" });
 		const widthOf = (element: HTMLElement) => Number(element.getAttribute("aria-valuenow"));
@@ -597,7 +596,7 @@ const jumping = translationScene({
 
 /** 원문 칸을 닫는다. */
 async function closeSourcePane() {
-	await userEvent.click(await screen.findByRole("button", SOURCE_TOGGLE));
+	await userEvent.click(await screen.findByRole("button", { name: "원문 닫기" }));
 	await waitFor(() => {
 		if (screen.queryByRole("complementary", { name: "원문" })) throw new Error("원문 칸이 아직 열려 있다");
 	});
@@ -914,5 +913,40 @@ export const UndoOverwrite: Story = {
 		);
 		// ADM-TRN-44.3
 		await waitFor(async () => expect((await sourceBlock("새 원문")).ariaLabel).toBe("미확인"));
+	},
+};
+
+const table = (id: string, ...rows: string[][]): Block => ({
+	id,
+	type: "table",
+	attrs: { rows: rows.map((cells) => cells.map((cell) => [{ type: "text", text: cell }])) },
+});
+const tableKo = { ...KO, blocks: [table("ko-t", ["가", "나"], ["다", "라"])] };
+const tables = translationScene({
+	locale: "en",
+	seed: (fixtures) =>
+		addPost(fixtures, {
+			ko: tableKo,
+			en: { ...EN, blocks: [table("en-t", ["A", "B"], ["C", "D"])] },
+			seen: seenOf(tableKo, { "ko-t": { link: "en-t" } }),
+		}),
+});
+
+export const ActiveTableCell: Story = {
+	name: "ADM-TRN-45 연결된 번역 표의 특정 셀에 커서를 두면 원문 표 전체가 아니라 대응하는 셀만 강조한다",
+	render: tables.render,
+	play: async ({ canvasElement }) => {
+		await loadedTitle("Hello");
+		const body = await findBody(canvasElement);
+		const pane = await sourcePane();
+		const activeCells = () =>
+			Array.from(pane.querySelectorAll("[data-source-active-cell]"), (cell) => cell.textContent?.trim());
+		await putCaret(within(body).getByText("C"));
+		// ADM-TRN-45.1
+		await waitFor(() => expect(activeCells()).toContain("다"));
+		// ADM-TRN-45.2
+		expect(activeCells()).toEqual(["다"]);
+		// ADM-TRN-45.1
+		expect(pane.querySelector("[data-source-active]")).toBeNull();
 	},
 };

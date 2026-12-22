@@ -10,7 +10,7 @@ import { SOURCE_CARD, SourceCardSections, SourceCardText } from "./source-card.t
 // 번역 칸의 원문 상태 단추. 칸 이름 바로 뒤(`Field`의 `source`, `Switch`의 `source`)에 작은 글자 단추로 선다.
 // 확인한 칸(`seen`)에는 부르는 쪽이 그리지 않는다. 컨트롤 아래에 원문 값을 미리 보이지 않는다(칸과 같은 모양이 겹치므로).
 // `바뀜`(`outdated`)이나 `미확인`(`unseen`)을 누르면 `SourceMargin`의 `바뀜` 카드와 같은 떠 있는 카드가 칸 옆에 열려 비교 · 원문과 `확인`을 보인다.
-// 카드는 머리(칸 이름 · 상태 · `×`) | 스크롤하는 몸 | 바닥(`extra` · `확인`) 세 구역이고, 선 없이 여백으로만 나뉜다.
+// 카드는 머리(칸 이름 · 상태 · `×`) | 원문 값이 담긴 `fill` 우물 | 바닥(`extra` · `확인`) 세 구역이다.
 // 카드가 열린 채 같은 칸의 입력칸을 눌러 타이핑해도 카드가 닫히지 않는다.
 
 export interface FieldSourceLabels {
@@ -35,7 +35,7 @@ export interface FieldSourceProps {
 	children?: ReactNode;
 	/**
 	 * `unseen` 카드에 보일 펼친 모습(`SourceTags` · `SourceMedia`). 주면 `children` 대신 보인다.
-	 * 글(문자열 · 숫자)은 `children`처럼 본 글자로, 그 밖의 것은 제 모양 그대로 카드 판 위에 선다.
+	 * 글(문자열 · 숫자)은 `children`처럼 본 글자로, 그 밖의 것은 제 모양 그대로 우물 안에 선다.
 	 */
 	detail?: ReactNode;
 	/** 원문이 바뀐 칸의 비교(SourceDiff). 주면 `outdated` 카드 안에 보인다. */
@@ -166,7 +166,7 @@ export function FieldSource({
 	const outdated = state === "outdated";
 	const text = outdated ? changed : unseen;
 	const body = detail ?? children;
-	// 글은 본 글자(SourceCardText)로 감싸고, 칩 · 미디어 미리보기처럼 제 모양이 있는 것은 판 위에 그대로 둔다.
+	// 글은 본 글자(SourceCardText)로 감싸고, 칩 · 미디어 미리보기처럼 제 모양이 있는 것은 그대로 둔다.
 	const plain = typeof body === "string" || typeof body === "number" || detail == null;
 
 	return (

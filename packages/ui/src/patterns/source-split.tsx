@@ -3,8 +3,8 @@ import { ScrollArea } from "../foundation.ts";
 import { useDragSize } from "../lib/use-drag-size.ts";
 import { focusRing } from "../lib/utils.ts";
 
-// 편집 판 안을 원문 칸과 번역 칸으로 나누는 틀. 머리 줄은 없다: 두 칸이 판의 맨 위에서 바로 시작한다.
-// 원문 칸을 여닫는 단추 · 행 맞춤은 부르는 쪽 상단바에, 언어 메뉴 · 바로 가기는 하단 상태 줄에 둔다.
+// 편집 판 안을 원문 칸과 번역 칸으로 나누는 틀. 원문 칸에만 36px 머리 줄(`sourceHeader`)이 서서 원문 언어와 칸을 다루는 단추를 담는다.
+// 닫힌 원문 칸을 여는 단추는 부르는 쪽 상단바에, 언어 메뉴 · 바로 가기는 하단 상태 줄에 둔다.
 // 두 칸은 같은 `block` 바탕을 쓰고, 사이의 1px `line` 경계선으로만 나뉜다.
 // `floatingBar`(잇는 중 안내 같은 ModeBar)는 두 칸을 밀지 않고 판 아래 가운데에 뜬다.
 // 두 칸은 여백을 두지 않는다: 양쪽 모두 안에 `DocumentCanvas`를 세워 같은 여백 · 같은 글 폭을 쓴다.
@@ -22,6 +22,8 @@ export interface SourceSplitProps {
 	open: boolean;
 	/** 읽기 전용 원문(`DocumentCanvas`에 세운 원문 글). 없으면(원문 언어로 볼 때) 원문 칸이 서지 않는다. */
 	source?: ReactNode;
+	/** 원문 칸 맨 위에 붙어 서는 머리 줄(왼쪽 원문 언어, 오른쪽 `행 맞춤` · 닫기). 두 칸을 함께 스크롤해도 위에 남는다. */
+	sourceHeader?: ReactNode;
 	/** 판 아래 가운데에 뜨는 막대(ModeBar — 블록 잇는 중 안내). 두 칸을 밀지 않고 경계 손잡이 위에 뜬다. */
 	floatingBar?: ReactNode;
 	/** 원문 칸이 차지하는 몫(0~1). 주면 바깥이 정하고, 없으면 `defaultRatio`에서 시작해 스스로 기억한다. */
@@ -54,6 +56,7 @@ function paneBounds(width: number) {
 export function SourceSplit({
 	open,
 	source,
+	sourceHeader,
 	floatingBar,
 	ratio: ratioProp,
 	defaultRatio = 0.5,
@@ -102,6 +105,14 @@ export function SourceSplit({
 									: "flex h-full w-(--monti-split) min-w-0 flex-none flex-col"
 							}
 						>
+							{sourceHeader ? (
+								<div
+									data-slot="source-split-header"
+									className="sticky top-0 z-10 flex h-9 flex-none items-center justify-between gap-2 border-line-soft border-b bg-block px-4 text-ink-soft text-type-label"
+								>
+									{sourceHeader}
+								</div>
+							) : null}
 							{/* 스크롤 막대는 경계선에서 5px 떨어져 선다. 경계 손잡이(선에서 4px까지)와 겹치지 않는다. */}
 							{/* 여백과 글 폭은 칸 안의 `DocumentCanvas`가 정해, 번역 칸과 같은 자리에 글이 선다. */}
 							<ScrollArea scroll={!shared} corner="none">

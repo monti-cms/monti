@@ -295,6 +295,14 @@
 	}
 }
 
+/* 이어진 번역 표에서 커서가 있는 셀과 같은 자리의 원문 셀. 확인해서 흐려진 표 안에서도 이 셀의 글은 또렷하다. */
+.ma-editor-canvas .ProseMirror td[data-source-active-cell] {
+	background: var(--monti-fill);
+	outline: 1.5px solid var(--monti-line-strong);
+	outline-offset: -1.5px;
+	color: var(--monti-ink);
+}
+
 /*
  * 원문 칸의 이어진 블록(`data-source-active`, 잇는 중이 아닐 때)과 번역 칸 연결 모드에서 마우스를 올린 블록은 진한 테두리와 `fill`
  * 바탕(표는 안쪽 표가, 코드는 머리 줄 아래 코드가 바탕), 그림은 둘레 안쪽 2px 진한 선이다. 원문 삭제 블록의 오류 상자와 오류 파일

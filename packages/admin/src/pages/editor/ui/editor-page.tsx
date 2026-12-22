@@ -17,7 +17,7 @@ import { EditorLocaleMenu } from "./locale-switcher.tsx";
 import { type EditorToast, useEditorToast } from "./notice-text.ts";
 import { SettingsPanel } from "./settings-panel.tsx";
 import { TranslationDialogs } from "./translation-dialogs.tsx";
-import { TranslationFrame, TranslationViewToggles } from "./translation-frame.tsx";
+import { SourceHeader, SourceOpenButton, TranslationFrame, useSourcePane } from "./translation-frame.tsx";
 import { UntranslatedEntry } from "./untranslated-entry.tsx";
 import { useEditorController } from "./use-editor-controller.ts";
 import { useSessionKey } from "./use-editor-session.ts";
@@ -30,7 +30,7 @@ export interface EditorPageProps {
 	locale?: string;
 	template?: string;
 	folder?: string;
-	/** 자동 저장 디바운스 대기 시간(ms). 기본 1200ms. */
+	/** 자동 저장 디바운스 대기 시간(ms). 기본 3500ms. */
 	autosaveDelayMs?: number;
 	onBack: () => void;
 	onOpenEntry: (next: { id: string; locale?: string; replace?: boolean }) => void;
@@ -99,7 +99,7 @@ function EditorScreen({
 	locale,
 	template,
 	folder,
-	autosaveDelayMs = 1200,
+	autosaveDelayMs = 3500,
 	onBack,
 	onOpenEntry,
 	onPreview,
@@ -134,16 +134,9 @@ function EditorScreen({
 	});
 	const translation = useEditorTranslation({ ctrl, openSettings, onOpenEntry, pushToast, bodyEditorRef });
 	const { data, session, state, version, setVersion, isPublishedView } = ctrl;
-	const hasSettingsPanel =
-		Boolean(session && state && data.collection) && settingsOpen && !(isPublishedView && data.isPublishedError);
-	const issues = useEditorStatusBar({
-		ctrl,
-		translation,
-		collection: collectionKey,
-		id,
-		locale,
-		sidePanelOpen: hasSettingsPanel,
-	});
+	const issues = useEditorStatusBar({ ctrl, translation, collection: collectionKey, id, locale });
+	const { isTranslation, jump } = translation;
+	const pane = useSourcePane(translation.entry?.source_locale ?? "", jump.setPaneOpen);
 
 	if (!session || !state || !data.collection) {
 		if (data.untranslatedSource && locale !== undefined) {
@@ -165,23 +158,12 @@ function EditorScreen({
 	}
 
 	const currentTitle = String(state.draft.fields[data.titleKey] ?? "");
-	const sourceFields = translation.isTranslation && !isPublishedView ? translation.source?.fields : undefined;
+	const sourceFields = isTranslation && !isPublishedView ? translation.source?.fields : undefined;
 	const sourceTitle = String(sourceFields?.[data.titleKey] ?? "");
 	const isPersisted = state.entry.id !== NEW_ENTRY;
 	const panelSource = isPublishedView && data.publishedEntry ? data.publishedEntry : state.draft;
 
-	const rowAligned = translation.isTranslation && translation.jump.paneOpen && sourceAligned;
-	// 번역 글의 원문 칸 · 행 맞춤 토글은 상단바의 `글 설정` 앞에 선다. 원문 글에는 없다.
-	const viewControls =
-		translation.isTranslation && translation.entry ? (
-			<TranslationViewToggles
-				sourceLocale={translation.entry.source_locale}
-				open={translation.jump.paneOpen}
-				onOpenChange={translation.jump.setPaneOpen}
-				aligned={sourceAligned}
-				onAlignedChange={setSourceAligned}
-			/>
-		) : undefined;
+	const rowAligned = isTranslation && jump.paneOpen && sourceAligned;
 
 	function closeSettingsAndRestoreFocus() {
 		setSettingsOpen(false);
@@ -219,7 +201,7 @@ function EditorScreen({
 					settingsOpen={settingsOpen}
 					hasPreview={Boolean(onPreview)}
 					settingsButtonRef={settingsButtonRef}
-					viewControls={viewControls}
+					sourceControl={isTranslation && !jump.paneOpen ? <SourceOpenButton {...pane.openProps} /> : undefined}
 					onBack={ctrl.requestBack}
 					onSave={() => void session.save()}
 					onUndo={() => bodyEditorRef.current?.undo()}
@@ -229,7 +211,13 @@ function EditorScreen({
 					onToggleSettings={() => setSettingsOpen((prev) => !prev)}
 					{...ctrl.publishProps}
 				/>
-				<TranslationFrame translation={translation} aligned={sourceAligned}>
+				<TranslationFrame
+					translation={translation}
+					aligned={sourceAligned}
+					header={
+						<SourceHeader {...pane.closeProps} align={{ aligned: sourceAligned, onAlignedChange: setSourceAligned }} />
+					}
+				>
 					<ScrollArea scroll={!rowAligned} corner="none">
 						{isPublishedView ? (
 							<PublishedEntryView

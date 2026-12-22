@@ -189,7 +189,7 @@ export const RegressionEditorBackRestoresList: Story = {
 			if (!/status=.*sort=title/.test(window.location.hash)) throw new Error("조건이 아직 주소에 없다");
 			if (canvasElement.querySelector("tbody")?.ariaBusy) throw new Error("아직 바꾸는 중이다");
 		});
-		scrollToEnd(await canvas.findByRole("button", { name: "더 보기" }));
+		await scrollToEnd();
 		await waitFor(() => expect(entryLinks()).toHaveLength(100), { timeout: 5000 });
 
 		const opened = entryLinks()[70] as HTMLElement;
@@ -248,8 +248,8 @@ export const RegressionNewEntryLeaveAsksOnce: Story = {
 		await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "나가기" }));
 		await waitFor(() => expect(canvas.getByRole("heading", { name: /^미디어/ })).toBeVisible(), { timeout: 5000 });
 
-		// 자동 저장(1200ms)이 돌 만큼 기다린 뒤 그 글을 다시 열어, 나가기로 버린 수정이 저장되지 않았는지 본다.
-		await new Promise((resolve) => setTimeout(resolve, 1500));
+		// 자동 저장(3500ms)이 돌 만큼 기다린 뒤 그 글을 다시 열어, 나가기로 버린 수정이 저장되지 않았는지 본다.
+		await new Promise((resolve) => setTimeout(resolve, 4000));
 		window.location.hash = entryHash;
 		await waitFor(async () => expect((await title()).value).toBe("회귀 새 글"), { timeout: 5000 });
 	},
@@ -273,7 +273,7 @@ export const RegressionTypingDuringDuplicateAsks: Story = {
 		await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "취소" }));
 		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 		expect([window.location.hash, title.isConnected, title.value]).toEqual([entryHash, true, "초안과 발행본 더"]);
-		await canvas.findByText("저장됨", undefined, { timeout: 5000 });
+		await canvas.findByText("저장됨", undefined, { timeout: 8000 });
 
 		// 고친 것이 없으면 묻지 않고 복제본으로 간다.
 		await duplicate();

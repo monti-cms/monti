@@ -14,7 +14,6 @@ export function toggleStatus(picked: readonly RowStatus[], status: RowStatus): R
 }
 
 /** 헤더 전체 선택 체크박스의 상태. */
-export type HeaderCheckState = "none" | "some" | "all";
 
 /** 선택 언어 기준으로 글 한 편의 행 상태와 원문 대체 여부를 판정한다. */
 export function resolveRowStatus(
@@ -77,18 +76,6 @@ export function extractCoverMediaId(entry: Entry, columns: readonly ColumnDef[])
 	if (!preferred) return undefined;
 	const raw = entry.fields[preferred.key];
 	return typeof raw === "string" && raw.trim().length > 0 ? raw : undefined;
-}
-
-/** 현재 페이지 글 기준 헤더 체크박스 상태(`none` · `some` · `all`)를 계산한다. */
-export function headerCheckState(entries: readonly Entry[], selectedIds: ReadonlySet<string>): HeaderCheckState {
-	if (entries.length === 0) return "none";
-	let count = 0;
-	for (const entry of entries) {
-		if (selectedIds.has(entry.id)) count += 1;
-	}
-	if (count === 0) return "none";
-	if (count === entries.length) return "all";
-	return "some";
 }
 
 /** 선택된 글 중 어느 언어라도 발행본이 있는 글이 포함되었는지 판정한다. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Folder } from "../../../data/types.ts";
-import { descendantFolderIds, flattenFolderTree, folderPath } from "./tree.ts";
+import { collectSelfAndDescendantIds, flattenFolderTree, folderPath } from "./tree.ts";
 
 const folder = (id: string, parent_id: string | null, scope = "posts"): Folder => ({
 	id,
@@ -21,8 +21,10 @@ describe("폴더 트리", () => {
 
 describe("폴더 옮기기 창의 트리", () => {
 	it("옮길 폴더 자신과 모든 하위 폴더를 막는다(목록에서 하위가 먼저 나와도)", () => {
-		expect(descendantFolderIds(folders.toReversed(), "a")).toEqual(new Set(["a", "a-1", "a-1-x"]));
-		expect(descendantFolderIds(folders, "b")).toEqual(new Set(["b"]));
+		expect(collectSelfAndDescendantIds(folders.toReversed(), ["a"])).toEqual(new Set(["a", "a-1", "a-1-x"]));
+		expect(collectSelfAndDescendantIds(folders, ["b"])).toEqual(new Set(["b"]));
+		expect(collectSelfAndDescendantIds(folders, ["a-1", "b"])).toEqual(new Set(["a-1", "a-1-x", "b"]));
+		expect(collectSelfAndDescendantIds(folders, [])).toEqual(new Set());
 	});
 
 	it("부모 바로 아래에 하위 폴더를 깊이와 부모 이름을 붙여 펼친다", () => {
@@ -39,6 +41,6 @@ describe("폴더 옮기기 창의 트리", () => {
 		const orphan = folder("o", "없음");
 		const loop = [folder("x", "y"), folder("y", "x")];
 		expect(flattenFolderTree([orphan, ...loop])).toEqual([orphan, ...loop].map((item) => ({ folder: item, depth: 0 })));
-		expect(descendantFolderIds(loop, "x")).toEqual(new Set(["x", "y"]));
+		expect(collectSelfAndDescendantIds(loop, ["x"])).toEqual(new Set(["x", "y"]));
 	});
 });

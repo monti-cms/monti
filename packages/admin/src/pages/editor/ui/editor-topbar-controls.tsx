@@ -1,5 +1,6 @@
 import {
 	Button,
+	Divider,
 	EditorTopbar,
 	Icon,
 	MenuItem,
@@ -9,7 +10,7 @@ import {
 	ToggleButton,
 	Tooltip,
 } from "@monti-cms/ui";
-import { Check, Eye, PanelRight, Redo2, Undo2 } from "lucide-react";
+import { Check, Eye, LoaderCircle, PanelRight, Redo2, Save, Undo2 } from "lucide-react";
 import type { ReactNode, RefObject } from "react";
 import type { PublicationState } from "../../../data/types.ts";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
@@ -114,19 +115,60 @@ function HistoryButtons({ history, onUndo, onRedo }: { history: BodyHistory; onU
 	);
 }
 
+type SaveStatus = "saving" | "unsaved" | "saved";
+
+interface SaveControlProps {
+	status: SaveStatus;
+	dirty: boolean;
+	isPersisted: boolean;
+	actionPending: boolean;
+	onSave: () => void;
+}
+
+/**
+ * 저장 상태를 겸하는 `저장` 단추 하나: 고친 것이 있으면 누를 수 있는 저장 아이콘, 저장하는 동안은 도는 표시, 저장할 것이 없으면 체크다.
+ * 상태가 바뀌면 화면 낭독기에도 알린다. 누를 수 없는 동안에도 말풍선으로 상태를 읽을 수 있게 단추를 감싼 칸이 가리킴을 받는다.
+ */
+function SaveControl({ status, dirty, isPersisted, actionPending, onSave }: SaveControlProps) {
+	const { editor: m } = useMessages();
+	const saving = status === "saving";
+	const settled = isPersisted ? m.savedShort : null;
+	const label = saving ? m.saving : status === "unsaved" ? m.unsavedShort : settled;
+	return (
+		<>
+			<Tooltip label={saving ? m.saving : dirty ? m.save : (label ?? m.save)}>
+				<span className="inline-flex">
+					<Button
+						variant={saving || dirty ? "secondary" : "quiet"}
+						size="md"
+						iconOnly
+						aria-busy={saving || undefined}
+						disabled={!dirty || actionPending}
+						aria-label={m.save}
+						onClick={onSave}
+					>
+						<Icon icon={saving ? LoaderCircle : dirty ? Save : Check} spin={saving} />
+					</Button>
+				</span>
+			</Tooltip>
+			<output className="sr-only">{label}</output>
+		</>
+	);
+}
+
 export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "onViewPublished"> {
 	title: string;
 	publishedAt: Date | null;
 	version: "draft" | "published";
-	saveStatus: "saving" | "unsaved" | "saved";
-	/** 저장하지 않은 변경이 있는지. 저장하는 동안 더 고치면 이어서 저장할 수 있게 `저장`은 이것만 본다. */
+	saveStatus: SaveStatus;
+	/** 저장하지 않은 변경이 있는지. */
 	dirty: boolean;
 	history: BodyHistory;
 	settingsOpen: boolean;
 	hasPreview: boolean;
 	settingsButtonRef: RefObject<HTMLButtonElement | null>;
-	/** `글 설정` 바로 앞에 서는 보기 토글(번역 글의 행 맞춤 · 원문 칸). 초안 편집과 발행본 보기 모두에 선다. */
-	viewControls?: ReactNode;
+	/** 닫힌 원문 칸을 여는 단추(번역 글). 초안 편집과 발행본 보기 모두에 선다. */
+	sourceControl?: ReactNode;
 	onBack: () => void;
 	onSave: () => void;
 	onUndo: () => void;
@@ -138,8 +180,8 @@ export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "on
 
 /**
  * 편집기 상단바.
- * - 초안 편집: 왼쪽에 사이드바 토글 · `< 글 목록` · 제목 · 상태 알약(`초안`/`발행됨`/`바뀜`) 1개, 오른쪽에 되돌리기 · 다시 실행 · 저장 상태 · 미리보기 · (번역 글이면) 행 맞춤 · 원문 칸 · 글 설정 · 발행 분할 버튼.
- * - 발행본 보기: 전용 읽기 헤더로 전환해 `< 초안으로` · 제목 · 발행 시각 · (번역 글이면) 행 맞춤 · 원문 칸 · 글 설정 · `이 버전으로 되돌리기` · `초안으로 돌아가기`만 표시한다.
+ * - 초안 편집: 왼쪽에 사이드바 토글 · `< 글 목록` · 제목 · 상태 알약(`초안`/`발행됨`/`바뀜`) 1개, 오른쪽에 되돌리기 · 다시 실행 · 구분선 · 저장(상태 겸용) · (닫혔으면) 원문 칸 열기 · 미리보기 · 글 설정 · 발행 분할 버튼.
+ * - 발행본 보기: 전용 읽기 헤더로 전환해 `< 초안으로` · 제목 · 발행 시각 · (닫혔으면) 원문 칸 열기 · 글 설정 · `이 버전으로 되돌리기` · `초안으로 돌아가기`만 표시한다.
  */
 export function EditorHeaderBar({
 	title,
@@ -155,7 +197,7 @@ export function EditorHeaderBar({
 	actionPending,
 	hasPreview,
 	settingsButtonRef,
-	viewControls,
+	sourceControl,
 	onBack,
 	onSave,
 	onUndo,
@@ -191,7 +233,7 @@ export function EditorHeaderBar({
 			<EditorTopbar
 				onBack={() => onVersionChange("draft")}
 				backLabel={m.editor.backToDraft}
-				title={<span className="truncate">{title || m.list.untitled}</span>}
+				title={<TopbarTitle title={title} />}
 				meta={
 					<span className="text-ink-soft text-type-label tabular-nums">
 						{publishedAt ? copy.publishedAt(m.format.date(publishedAt)) : copy.publishedVersion}
@@ -199,7 +241,7 @@ export function EditorHeaderBar({
 				}
 				actions={
 					<>
-						{viewControls}
+						{sourceControl}
 						{settingsButton}
 						<Button variant="secondary" size="md" disabled={actionPending} onClick={onRequestRevert}>
 							{m.editor.revertToThis}
@@ -213,26 +255,20 @@ export function EditorHeaderBar({
 		);
 	}
 
-	const saveLabel =
-		saveStatus === "saving"
-			? m.editor.saving
-			: saveStatus === "unsaved"
-				? m.editor.unsavedShort
-				: isPersisted
-					? m.editor.savedShort
-					: null;
-
 	const actionsNode = (
 		<>
 			<span className="contents @max-2xl:hidden">
 				<HistoryButtons history={history} onUndo={onUndo} onRedo={onRedo} />
+				<Divider orientation="vertical" />
 			</span>
-			{saveLabel ? (
-				<output className="inline-flex @max-2xl:hidden items-center gap-1 text-ink-soft text-type-label">
-					{saveStatus === "saved" && isPersisted ? <Icon icon={Check} size="sm" /> : null}
-					{saveLabel}
-				</output>
-			) : null}
+			<SaveControl
+				status={saveStatus}
+				dirty={dirty}
+				isPersisted={isPersisted}
+				actionPending={actionPending}
+				onSave={onSave}
+			/>
+			{sourceControl}
 			{hasPreview ? (
 				<Button
 					variant="quiet"
@@ -245,11 +281,7 @@ export function EditorHeaderBar({
 					<Icon icon={Eye} />
 				</Button>
 			) : null}
-			{viewControls}
 			{settingsButton}
-			<Button variant="secondary" size="md" disabled={!dirty || actionPending} onClick={onSave}>
-				{m.editor.save}
-			</Button>
 			<PublishSplitControl
 				status={status}
 				hasPublished={hasPublished}

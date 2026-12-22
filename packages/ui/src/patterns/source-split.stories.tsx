@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Columns2, Link2, PanelRight, Rows2 } from "lucide-react";
+import { Languages, Link2, PanelRight, Rows2, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { expect, fn, waitFor } from "storybook/test";
-import { Icon, ScrollArea, Textarea, Tooltip } from "../foundation.ts";
+import { Button, Icon, ScrollArea, Textarea, Tooltip } from "../foundation.ts";
 import { FreshSourcePane, MixedSourcePane, ProseFace } from "../stories/translation-demo.tsx";
 import { ToggleButton } from "./controls.tsx";
 import { DocumentCanvas } from "./document-canvas.tsx";
@@ -45,7 +45,7 @@ function TargetPane({ scroll = true }: { scroll?: boolean }) {
 	);
 }
 
-/** 흰 판 안의 SourceSplit과 번역 도구. 원문 보기 · 행 맞춤은 상단바의 `글 설정` 앞에, 언어 메뉴 · 바로 가기는 판 아래 상태 줄에 선다. 도구는 부르는 쪽이 둔다. */
+/** 흰 판 안의 SourceSplit과 번역 도구. 행 맞춤 · 닫기는 원문 칸의 머리 줄에, 닫힌 칸을 여는 단추는 상단바의 `글 설정` 앞에 선다. 도구는 부르는 쪽이 둔다. */
 function Demo({
 	initialOpen = true,
 	initialAligned = false,
@@ -73,18 +73,11 @@ function Demo({
 					title="Adding an API key"
 					actions={
 						<>
-							{source != null && open ? (
-								<Tooltip label="행 맞춤">
-									<ToggleButton iconOnly pressed={aligned} aria-label="행 맞춤" onClick={() => setAligned(!aligned)}>
-										<Icon icon={Rows2} />
-									</ToggleButton>
-								</Tooltip>
-							) : null}
-							{source != null ? (
-								<Tooltip label="원문 보기">
-									<ToggleButton iconOnly pressed={open} aria-label="원문 보기" onClick={() => setOpen(!open)}>
-										<Icon icon={Columns2} />
-									</ToggleButton>
+							{source != null && !open ? (
+								<Tooltip label="원문 · 한국어">
+									<Button variant="quiet" iconOnly aria-label="원문 · 한국어" onClick={() => setOpen(true)}>
+										<Icon icon={Languages} />
+									</Button>
 								</Tooltip>
 							) : null}
 							<ToggleButton iconOnly pressed={false} aria-label="글 설정">
@@ -94,7 +87,33 @@ function Demo({
 					}
 				/>
 				<div className="flex min-h-0 flex-1">
-					<SourceSplit open={open} aligned={aligned} source={source} floatingBar={floatingBar}>
+					<SourceSplit
+						open={open}
+						aligned={aligned}
+						source={source}
+						sourceHeader={
+							<>
+								<span className="min-w-0 truncate">원문 · 한국어</span>
+								<span className="flex flex-none items-center gap-1">
+									<Tooltip label="행 맞춤">
+										<ToggleButton
+											size="xs"
+											iconOnly
+											pressed={aligned}
+											aria-label="행 맞춤"
+											onClick={() => setAligned(!aligned)}
+										>
+											<Icon icon={Rows2} size="sm" />
+										</ToggleButton>
+									</Tooltip>
+									<Button variant="quiet" size="xs" iconOnly aria-label="원문 닫기" onClick={() => setOpen(false)}>
+										<Icon icon={X} size="sm" />
+									</Button>
+								</span>
+							</>
+						}
+						floatingBar={floatingBar}
+					>
 						<TargetPane scroll={!shared} />
 					</SourceSplit>
 				</div>
@@ -136,13 +155,17 @@ type Story = StoryObj<typeof meta>;
 
 const slot = (root: HTMLElement, name: string) => root.querySelector(`[data-slot="${name}"]`) as HTMLElement;
 
-/** 머리 줄이 없다: 원문 칸과 번역 칸 모두 판의 맨 위에서 시작한다. */
+/** 원문 칸에만 36px 머리 줄이 선다. 두 칸 모두 판의 맨 위에서 시작하고, 원문 글은 머리 줄 아래에서 스크롤한다. */
 export const Mixed: Story = {
 	name: "열림 · 번역하던 글",
 	play: async ({ canvasElement }) => {
 		const top = slot(canvasElement, "source-split").getBoundingClientRect().top;
 		await expect(slot(canvasElement, "source-split-source").getBoundingClientRect().top).toBe(top);
 		await expect(slot(canvasElement, "source-split-target").getBoundingClientRect().top).toBe(top);
+		const header = slot(canvasElement, "source-split-header").getBoundingClientRect();
+		await expect([header.top - top, header.height]).toEqual([0, 36]);
+		const viewport = slot(canvasElement, "source-split-source").querySelector('[data-slot="scroll-area-viewport"]');
+		await expect(viewport?.getBoundingClientRect().top).toBe(header.bottom);
 	},
 };
 
@@ -151,24 +174,18 @@ export const Fresh: Story = {
 	render: () => <Demo source={<FreshSourcePane />} outdated={0} unseen={5} />,
 };
 
-/** 두 칸은 같은 `DocumentCanvas`라, 반으로 나누면 제목과 본문이 칸 안의 같은 자리 · 같은 폭에 선다. */
-export const Symmetric: Story = {
-	name: "두 칸 같은 틀 · 같은 자리",
+/** 좁은 칸에서 번역 글은 좌우 56px로 칸 가운데에 서고, 원문 글은 왼쪽에 상태 · 단추 자리(96px)를 비운다. */
+export const Gutters: Story = {
+	name: "두 칸의 여백 · 번역은 가운데, 원문은 상태 자리",
 	play: async ({ canvasElement }) => {
-		const [source, target] = ["source-split-source", "source-split-target"].map((name) => slot(canvasElement, name));
-		const titleOf = (pane: HTMLElement) =>
-			(pane.querySelector('[data-slot="document-canvas-title"]') as HTMLElement).getBoundingClientRect();
-		const [left, right] = [source, target].map((pane) => pane?.getBoundingClientRect()) as [DOMRect, DOMRect];
-		await expect(left.width).toBe(right.width);
-		const [sourceTitle, targetTitle] = [titleOf(source as HTMLElement), titleOf(target as HTMLElement)];
-		await expect(sourceTitle.left - left.left).toBe(targetTitle.left - right.left);
-		await expect(sourceTitle.top).toBe(targetTitle.top);
-		await expect(sourceTitle.width).toBe(targetTitle.width);
-		// 강조 면은 글 뒤에 깔려 글을 밀지 않는다: 원문 제목 · 첫 문단 글과 번역 제목 · 첫 문단 글이 칸 안의 같은 자리에 선다.
-		const textLeft = (pane: HTMLElement, selector: string) =>
-			(pane.querySelector(selector) as HTMLElement).getBoundingClientRect().left - pane.getBoundingClientRect().left;
-		await expect(textLeft(source as HTMLElement, "h1")).toBe(textLeft(target as HTMLElement, "textarea"));
-		await expect(textLeft(source as HTMLElement, "p")).toBe(textLeft(target as HTMLElement, "p"));
+		const gutters = (name: string) => {
+			const pane = slot(canvasElement, name);
+			const title = (pane.querySelector('[data-slot="document-canvas-title"]') as HTMLElement).getBoundingClientRect();
+			const box = pane.getBoundingClientRect();
+			return [title.left - box.left, box.right - title.right];
+		};
+		await expect(gutters("source-split-target")).toEqual([56, 56]);
+		await expect(gutters("source-split-source")).toEqual([96, 32]);
 	},
 };
 
@@ -220,8 +237,9 @@ export const Closed: Story = {
 	name: "닫힘",
 	render: () => <Demo initialOpen={false} />,
 	play: async ({ canvas }) => {
-		await expect(canvas.getByRole("button", { name: "원문 보기" })).toHaveAttribute("aria-pressed", "false");
+		await expect(canvas.getByRole("button", { name: "원문 · 한국어" })).toBeVisible();
 		await expect(canvas.queryByRole("complementary", { name: "원문" })).toBeNull();
+		await expect(canvas.queryByRole("button", { name: "행 맞춤" })).toBeNull();
 		await expect(canvas.queryByRole("separator")).toBeNull();
 	},
 };
@@ -283,10 +301,9 @@ export const KeepsEditor: Story = {
 	play: async ({ canvas, userEvent }) => {
 		const title = canvas.getByRole("textbox", { name: "제목" });
 		await userEvent.type(title, " today");
-		const toggle = canvas.getByRole("button", { name: "원문 보기" });
-		await userEvent.click(toggle);
+		await userEvent.click(canvas.getByRole("button", { name: "원문 닫기" }));
 		await expect(canvas.queryByRole("complementary", { name: "원문" })).toBeNull();
-		await userEvent.click(toggle);
+		await userEvent.click(canvas.getByRole("button", { name: "원문 · 한국어" }));
 		await expect(canvas.getByRole("complementary", { name: "원문" })).toBeVisible();
 		await expect(canvas.getByRole("textbox", { name: "제목" })).toBe(title);
 		await expect(title).toHaveValue("Adding an API key today");
@@ -341,5 +358,30 @@ export const AlignedToggle: Story = {
 		await userEvent.click(toggle);
 		await expect(toggle).toHaveAttribute("aria-pressed", "true");
 		await expect(canvas.getByRole("textbox", { name: "제목" })).toBe(title);
+	},
+};
+
+/** 두 칸이 함께 스크롤해도 머리 줄은 판 맨 위에 남아, 언제든 행 맞춤을 끄거나 원문 칸을 닫을 수 있다. */
+export const AlignedHeaderStays: Story = {
+	name: "행 맞춤 · 스크롤해도 머리 줄이 위에 남음",
+	render: () => (
+		<Demo
+			initialAligned
+			source={
+				<>
+					<MixedSourcePane />
+					<FreshSourcePane />
+				</>
+			}
+		/>
+	),
+	play: async ({ canvasElement }) => {
+		const split = slot(canvasElement, "source-split");
+		const viewport = slot(split, "scroll-area-viewport");
+		viewport.scrollTop = 200;
+		await waitFor(() => expect(viewport.scrollTop).toBe(200));
+		await expect(slot(split, "source-split-header").getBoundingClientRect().top).toBe(
+			split.getBoundingClientRect().top,
+		);
 	},
 };

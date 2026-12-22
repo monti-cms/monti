@@ -114,6 +114,6 @@ export {
 	StatusDot,
 	type StatusDotProps,
 	type StatusDotValue,
-	StatusGlyph,
+	StatusLine,
 } from "./primitives/status-dot.tsx";
 export { Thumbnail, type ThumbnailProps } from "./primitives/thumbnail.tsx";

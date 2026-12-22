@@ -4,7 +4,6 @@ import type { ColumnDef } from "./columns.ts";
 import {
 	extractCoverMediaId,
 	extractPreviewLines,
-	headerCheckState,
 	isOutdated,
 	publishableIds,
 	ROW_STATUSES,
@@ -91,8 +90,7 @@ describe("시트 타일의 미리보기", () => {
 });
 
 describe("목록 행의 경계", () => {
-	it("글이 없는 쪽에서는 전체 선택이 켜지지 않고, 고르지 않은 글은 발행 대상이 아니다", () => {
-		expect(headerCheckState([], new Set())).toBe("none");
+	it("고르지 않은 글은 발행 대상이 아니다", () => {
 		expect(publishableIds([entry({})], new Set(["다른 글"]), "ko")).toEqual([]);
 	});
 

@@ -17,7 +17,7 @@ export function Divider({ orientation = "horizontal" }: DividerProps) {
 		<Separator
 			data-slot="divider"
 			orientation={orientation}
-			className={orientation === "vertical" ? "mx-1 h-4.5 self-center bg-line" : undefined}
+			className={orientation === "vertical" ? "mx-1 h-4.5 bg-line data-[orientation=vertical]:self-center" : undefined}
 		/>
 	);
 }

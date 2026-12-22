@@ -7,7 +7,7 @@ import { POPUP_POSITIONER } from "../lib/popup.ts";
 
 // 번역 칸에서 이어 둔 원문 블록이 지워진 번역 블록의 `원문 삭제` 단추와 그 단추가 여는 카드.
 // 카드는 FieldSource · SourceMargin의 원문 카드와 같은 판과 세 구역(머리 · 몸 · 바닥)이다.
-// 지워진 이전 원문은 따로 상자 없이 판 위에 `danger` 글자의 취소선으로 서고, 번역을 남길지 지울지 고르게 한다.
+// 지워진 이전 원문은 우물 안에 `danger` 글자의 취소선으로 서고, 번역을 남길지 지울지 고르게 한다.
 
 export interface RemovedSourcePopoverLabels {
 	/** 여는 단추 글. 기본 `원문 삭제`. */

@@ -41,7 +41,7 @@ export function DataTableActiveFilters({ chips, clearAllLabel, onClearAll }: Dat
 	);
 }
 
-/** 고정 표 래퍼 너비에서 고정 소형 열 폭(`fixedColsPx`)을 뺀 가용 폭을 추적한다. */
+/** 고정 표 너비에서 고정 소형 열 폭(`fixedColsPx`)을 뺀 가용 폭을 추적한다. */
 function useTableAvailableWidth(ref: RefObject<HTMLElement | null>, fixedColsPx = 80): number | undefined {
 	const [availablePx, setAvailablePx] = useState<number | undefined>(undefined);
 	useEffect(() => {
@@ -77,12 +77,12 @@ export function useResizableColumns({
 	onReset: () => void;
 	fixedColsPx?: number;
 }) {
-	const tableWrapRef = useRef<HTMLDivElement>(null);
+	const tableRef = useRef<HTMLTableElement>(null);
 	const startRef = useRef<Readonly<Record<string, number>> | null>(null);
 	const draftRef = useRef<Readonly<Record<string, number>> | null>(null);
 	const [draft, setDraft] = useState<Readonly<Record<string, number>> | null>(null);
 	const saved = useMemo(() => sanitizeColumnSizing(savedWidths), [savedWidths]);
-	const availablePx = useTableAvailableWidth(tableWrapRef, fixedColsPx);
+	const availablePx = useTableAvailableWidth(tableRef, fixedColsPx);
 	const weights = useMemo(() => {
 		const base: Record<string, number> = { ...saved };
 		for (const col of columns) base[col.id] = saved[col.id] ?? col.defaultSize;
@@ -125,5 +125,5 @@ export function useResizableColumns({
 		};
 	};
 
-	return { tableWrapRef, getHeadProps };
+	return { tableRef, getHeadProps };
 }

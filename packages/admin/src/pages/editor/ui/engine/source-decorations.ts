@@ -2,6 +2,7 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { Extension } from "@tiptap/react";
+import type { CellPosition } from "./use-cursor-block.ts";
 
 // 읽기 전용 원문 칸의 블록에 확인 상태와 강조를 `data-source-*`로 붙인다. 모양은 `editor.css`가 맡는다.
 
@@ -10,6 +11,8 @@ export interface SourceMark {
 	state: "unseen" | "seen" | "outdated";
 	excluded?: boolean;
 	active?: boolean;
+	/** 이어진 번역 표에서 커서가 있는 셀의 자리. 원문 표에 같은 자리가 있으면 표 대신 그 셀만 강조한다. */
+	activeCell?: CellPosition;
 	linking?: boolean;
 }
 
@@ -30,12 +33,32 @@ function attrsOf(mark: SourceMark): Record<string, string> {
 	return attrs;
 }
 
+/** 표에서 `cell` 자리 셀의 시작과 끝. 원문 표가 더 작아 그 자리가 없으면 `null`이다. */
+function findCell(table: ProseMirrorNode, tablePos: number, { row, col }: CellPosition) {
+	const rowNode = table.maybeChild(row);
+	const cellNode = rowNode?.maybeChild(col);
+	if (!rowNode || !cellNode) return null;
+	let pos = tablePos + 1;
+	for (let index = 0; index < row; index++) pos += table.child(index).nodeSize;
+	pos += 1;
+	for (let index = 0; index < col; index++) pos += rowNode.child(index).nodeSize;
+	return { pos, end: pos + cellNode.nodeSize };
+}
+
+function activeCellOf(node: ProseMirrorNode, pos: number, { active, linking, activeCell }: SourceMark) {
+	if (node.type.name !== "table" || !active || linking || !activeCell) return null;
+	return findCell(node, pos, activeCell);
+}
+
 function decorate(doc: ProseMirrorNode, marks: SourceMarks): DecorationSet {
 	if (marks.size === 0) return DecorationSet.empty;
 	const found: Decoration[] = [];
 	doc.descendants((node, pos) => {
 		const mark = marks.get(node.attrs.blockId);
-		if (mark) found.push(Decoration.node(pos, pos + node.nodeSize, attrsOf(mark)));
+		if (!mark) return;
+		const cell = activeCellOf(node, pos, mark);
+		found.push(Decoration.node(pos, pos + node.nodeSize, attrsOf(cell ? { ...mark, active: false } : mark)));
+		if (cell) found.push(Decoration.node(cell.pos, cell.end, { "data-source-active-cell": "" }));
 	});
 	return DecorationSet.create(doc, found);
 }

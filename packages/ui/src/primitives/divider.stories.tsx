@@ -37,6 +37,11 @@ export const Vertical: Story = {
 	play: async ({ canvasElement }) => {
 		const line = canvasElement.querySelector<HTMLElement>('[data-slot="divider"]');
 		await expect([line?.offsetWidth, line?.offsetHeight]).toEqual([1, 18]);
+		const middle = (element: Element | null | undefined) => {
+			const { top = 0, height = 0 } = element?.getBoundingClientRect() ?? {};
+			return top + height / 2;
+		};
+		await expect(middle(line)).toBe(middle(line?.parentElement));
 	},
 };
 

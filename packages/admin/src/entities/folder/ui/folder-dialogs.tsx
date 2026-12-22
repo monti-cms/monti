@@ -1,10 +1,16 @@
-import { Branch, Button, Dialog, Field, Icon, Input, Menu, MenuItem, MenuSeparator, PopoverItem } from "@monti-cms/ui";
-import { Check, ChevronDown, Folder as FolderIcon, FolderRoot } from "lucide-react";
+import { Branch, Button, Dialog, Field, Icon, Input, MenuItem, MenuSeparator, PopoverItem } from "@monti-cms/ui";
+import { Check, Folder as FolderIcon, FolderRoot } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useId, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { isComposingKey } from "../../../shared/lib/keyboard.ts";
-import { FOLDER_TREE_OFFSET, type FolderTreeRow as FolderTreeRowData, flattenFolderTree } from "../model/tree.ts";
+import type { MoveRequest } from "../model/mixed-selection.ts";
+import {
+	collectSelfAndDescendantIds,
+	FOLDER_TREE_OFFSET,
+	type FolderTreeRow as FolderTreeRowData,
+	flattenFolderTree,
+} from "../model/tree.ts";
 
 /** 열린 폴더 창. 새 폴더는 창을 연 순간의 상위 폴더를 담는다. */
 export type FolderDialogState = { mode: "create"; parentId: string | null } | { mode: "rename"; folder: Folder };
@@ -188,56 +194,23 @@ export function FolderTreeMenuItems({ folders, selectedFolderId, onSelect }: Fol
 	);
 }
 
-export function BulkMoveFolderMenu({
-	folders,
-	pending,
-	onSelect,
-}: {
-	folders: readonly Folder[];
-	pending: boolean;
-	onSelect: (folderId: string | null) => void;
-}) {
-	const m = useMessages();
-	return (
-		<Menu
-			trigger={
-				<Button variant="quiet" size="md" disabled={pending}>
-					<span>{m.list.bulk.move}</span>
-					<Icon icon={ChevronDown} size="sm" />
-				</Button>
-			}
-		>
-			<FolderTreeMenuItems folders={folders} onSelect={onSelect} />
-		</Menu>
-	);
-}
-
 export interface MoveFolderDialogProps {
-	open: boolean;
 	folders: readonly Folder[];
-	currentFolderId: string | null;
-	/** 선택할 수 없는 폴더 id 집합(폴더 이동 시 자기 자신 및 하위 폴더). */
-	disabledFolderIds?: ReadonlySet<string>;
+	/** 옮길 것과, 그것이 지금 있는 폴더. 지금 있는 폴더 · 옮길 폴더 자신 · 그 하위 폴더는 고를 수 없다. 없으면 창을 닫는다. */
+	request: MoveRequest | null;
 	pending: boolean;
 	onClose: () => void;
 	onSelect: (folderId: string | null) => void;
 }
 
-/** 단건 항목 · 폴더의 이동 대상 선택 공통 대화상자. */
-export function MoveFolderDialog({
-	open,
-	folders,
-	currentFolderId,
-	disabledFolderIds,
-	pending,
-	onClose,
-	onSelect,
-}: MoveFolderDialogProps) {
+/** 항목 · 폴더의 이동 대상을 고르는 공통 대화상자(단건 · 일괄). */
+export function MoveFolderDialog({ folders, request, pending, onClose, onSelect }: MoveFolderDialogProps) {
 	const m = useMessages();
+	const blockedIds = collectSelfAndDescendantIds(folders, request?.folderIds ?? []);
 	const orderedFolders = flattenFolderTree(folders);
 	return (
 		<Dialog
-			open={open}
+			open={request !== null}
 			onOpenChange={(next) => {
 				if (!next && !pending) onClose();
 			}}
@@ -249,15 +222,14 @@ export function MoveFolderDialog({
 			}
 		>
 			<div className="flex flex-col gap-0.5">
-				<PopoverItem disabled={pending || currentFolderId === null} onClick={() => onSelect(null)}>
+				<PopoverItem disabled={pending || request?.from === null} onClick={() => onSelect(null)}>
 					<span className="shrink-0 text-ink-soft">
 						<Icon icon={FolderRoot} size="sm" />
 					</span>
 					<span className="min-w-0 flex-1 truncate">{m.list.folderRoot}</span>
 				</PopoverItem>
 				{orderedFolders.map((row) => {
-					const isDisabled =
-						pending || currentFolderId === row.folder.id || Boolean(disabledFolderIds?.has(row.folder.id));
+					const isDisabled = pending || request?.from === row.folder.id || blockedIds.has(row.folder.id);
 					return (
 						<PopoverItem key={row.folder.id} disabled={isDisabled} onClick={() => onSelect(row.folder.id)}>
 							<FolderTreeLabel row={row} fill />

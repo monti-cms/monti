@@ -1,10 +1,18 @@
-import { screen } from "storybook/test";
+import { screen, waitFor } from "storybook/test";
 
 // 이어 불러오기 스토리의 도우미.
 
-/** 스토리에서 `inside`를 담은 스크롤 칸(표 · 미디어 화면의 본문, 창의 몸)을 끝까지 내린다. */
-export function scrollToEnd(inside: HTMLElement): HTMLElement {
-	let scroller = inside.parentElement;
+/** 화면의 이어 불러오기 영역. 남은 것이 없으면 `null`이다. */
+export const loadMoreArea = () => document.querySelector<HTMLElement>('[data-slot="load-more"]');
+
+/** 스토리에서 이어 불러오기 영역이 선 스크롤 칸(표 · 미디어 화면의 본문, 창의 몸)을 끝까지 내린다. */
+export async function scrollToEnd(): Promise<HTMLElement> {
+	const area = await waitFor(() => {
+		const found = loadMoreArea();
+		if (!found) throw new Error("이어 불러오기 영역이 없다");
+		return found;
+	});
+	let scroller = area.parentElement;
 	while (scroller && !/auto|scroll/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
 	if (!scroller) throw new Error("스크롤 칸이 없다");
 	scroller.scrollTop = scroller.scrollHeight;
@@ -23,7 +31,7 @@ export function failBatchOnce(offset: number) {
 
 /** 끝까지 내려 다음 묶음을 실패시키고, 저절로 다시 불렀다면 두 번째 호출이 성공했을 만큼 기다린 뒤 오류 알림을 돌려준다. */
 export async function waitForFailedBatch(): Promise<HTMLElement> {
-	scrollToEnd(await screen.findByRole("button", { name: "더 보기" }));
+	await scrollToEnd();
 	const alert = await screen.findByRole("alert");
 	await new Promise((resolve) => setTimeout(resolve, 300));
 	return alert;

@@ -44,7 +44,7 @@ const slot = (root: ParentNode, name: string) => root.querySelector(`[data-slot=
 const rail = (root: ParentNode) => slot(root, "document-canvas").firstElementChild as HTMLElement;
 const column = (root: ParentNode) => slot(root, "document-canvas-title").parentElement as HTMLElement;
 
-/** 칸이 54rem(864px)보다 좁으면 위아래 48 · 왼쪽 96(여백 자리) · 오른쪽 24px(스크롤 막대 비킴)이고, 제목과 본문은 20px 사이로 쌓인다. */
+/** 칸이 54rem(864px)보다 좁으면 위아래 48 · 좌우 56px이라 글이 칸 가운데에 서고, 제목 아래에 옅은 선이 서서 본문과 나뉜다. */
 export const Default: Story = {
 	name: "기본 · 좁은 칸 (640px)",
 	play: async ({ canvasElement }) => {
@@ -52,15 +52,28 @@ export const Default: Story = {
 		await expect([style.paddingTop, style.paddingBottom, style.paddingLeft, style.paddingRight]).toEqual([
 			"48px",
 			"48px",
-			"96px",
-			"24px",
+			"56px",
+			"56px",
 		]);
-		await expect(column(canvasElement).getBoundingClientRect().width).toBe(640 - 96 - 24);
-		await expect(getComputedStyle(column(canvasElement)).rowGap).toBe("20px");
+		await expect(column(canvasElement).getBoundingClientRect().width).toBe(640 - 56 - 56);
+		await expect(getComputedStyle(slot(canvasElement, "document-canvas-title")).borderBottomWidth).toBe("1px");
 		const title = slot(canvasElement, "document-canvas-title").getBoundingClientRect();
 		const body = (column(canvasElement).lastElementChild as HTMLElement).getBoundingClientRect();
 		await expect(body.left).toBe(title.left);
 		await expect(body.width).toBe(title.width);
+	},
+};
+
+/** 원문 칸은 왼쪽 96px에 원문 상태 · 단추를 세운다. */
+export const SourceGutter: Story = {
+	name: "원문 칸 여백 · 좁은 칸 (640px)",
+	args: { gutter: "source", titleGutter: <SourceMargin state="unseen" onConfirm={fn()} /> },
+	play: async ({ canvasElement }) => {
+		const style = getComputedStyle(rail(canvasElement));
+		await expect([style.paddingLeft, style.paddingRight]).toEqual(["96px", "32px"]);
+		const canvasBox = slot(canvasElement, "document-canvas").getBoundingClientRect();
+		const gutter = slot(canvasElement, "document-canvas-title-gutter").getBoundingClientRect();
+		await expect(gutter.left).toBeGreaterThanOrEqual(canvasBox.left);
 	},
 };
 
@@ -124,6 +137,7 @@ export const WithBanner: Story = {
  */
 export const TitleGutter: Story = {
 	name: "제목 여백 · 자리를 밀지 않음",
+	args: { gutter: "source" },
 	render: (args) => (
 		<>
 			<div data-testid="with">

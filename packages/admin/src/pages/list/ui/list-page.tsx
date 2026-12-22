@@ -1,7 +1,9 @@
 import { PageShell } from "@monti-cms/ui";
 import type { ReactNode } from "react";
-import type { Entry } from "../../../data/types.ts";
+import type { Entry, Folder } from "../../../data/types.ts";
+import { moveRequest } from "../../../entities/folder/model/mixed-selection.ts";
 import { LoadMoreItems } from "../../../entities/folder/ui/load-more-items.tsx";
+import { useMixedSelection } from "../../../entities/folder/ui/use-mixed-selection.ts";
 import { StatusBarScope, useStatusBarFloatingBar } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { PublishCopyScope, usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -12,13 +14,7 @@ import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
 import { DataTableActiveFilters } from "../../../shared/ui/data-table.tsx";
 import { ScopeScroll } from "../../../shared/ui/scope-scroll.tsx";
 import type { ListSearch } from "../model/query.ts";
-import {
-	hasPublishedSelection,
-	headerCheckState,
-	publishableIds,
-	resolveRowStatus,
-	unpublishableIds,
-} from "../model/rows.ts";
+import { publishableIds, resolveRowStatus, unpublishableIds } from "../model/rows.ts";
 import { ListBulkBar, ListStatusBar } from "./list-bars.tsx";
 import { buildActiveFilterChips } from "./list-column-controls.tsx";
 import { ListDndProvider } from "./list-dnd.tsx";
@@ -30,8 +26,11 @@ import { ListTable } from "./list-table.tsx";
 import { ListToast } from "./list-toast.tsx";
 import { type UseListActionsInput, useListActions } from "./use-list-actions.ts";
 import { useListData } from "./use-list-data.ts";
-import { useListScopeGuards, useListSelection } from "./use-list-guards.ts";
+import { useListScopeGuards } from "./use-list-guards.ts";
 import { useListState } from "./use-list-state.ts";
+
+/** 시트 보기의 폴더 타일에는 체크박스가 없다. */
+const NO_FOLDERS: readonly Folder[] = [];
 
 export interface OpenEntryRequest {
 	id: string;
@@ -90,19 +89,25 @@ function ListPageBody({
 	const state = useListState({ collection, search, onSearchChange });
 	const data = useListData({ collection, place: state.place, savedCols: state.savedCols });
 	const { filters } = data;
-	const selection = useListSelection(data);
+	const selection = useMixedSelection({
+		scope: data.selectionScope,
+		folders: state.view === "sheet" ? NO_FOLDERS : data.folderListing.folders,
+		items: data.entries,
+		transitioning: data.isTransitioning,
+	});
+	const { selectedIds, selected } = selection;
 	const actions = useListActions({
 		collection,
 		folderId: data.currentFolderId,
 		selectedLocale: data.locale,
 		...writes,
 		onClearSelection: selection.clear,
-		onDeselectId: (id) => selection.toggle(id, false),
+		onDeselect: selection.deselect,
 	});
 
 	useListScopeGuards(data, state);
 	// 열린 창이나 메뉴가 없을 때 Escape 키로 선택을 해제한다(`ADM-LST-21.3`).
-	useEscapeKey(selection.selectedIds.size > 0, selection.clear);
+	useEscapeKey(selectedIds.size > 0, selection.clear);
 
 	const handleOpenEntry = (entry: Entry) => {
 		const { isFallback } = resolveRowStatus(entry, data.locale);
@@ -111,8 +116,7 @@ function ListPageBody({
 	const handleCreateEntry = (templateId?: string) =>
 		onCreateEntry?.({ collection, locale: data.locale, folderId: data.currentFolderId, templateId });
 
-	const effectiveSelectedIds = selection.selectedIds;
-	useStatusBarFloatingBar(effectiveSelectedIds.size > 0);
+	useStatusBarFloatingBar(selectedIds.size > 0);
 	const ready = data.view !== "loading" && data.view !== "error";
 	const emptyState = listEmptyNotice(data.view, state.clearAllFilters);
 	const loadMore = <LoadMoreItems more={data.more} />;
@@ -168,20 +172,17 @@ function ListPageBody({
 			}
 			flushBottom
 			floatingBar={
-				effectiveSelectedIds.size > 0 ? (
+				selectedIds.size > 0 ? (
 					<ListBulkBar
-						count={effectiveSelectedIds.size}
+						count={selectedIds.size}
 						pending={actions.pending}
-						folders={data.allFolders}
-						allIds={[...effectiveSelectedIds]}
-						publishIds={publishableIds(data.entries, effectiveSelectedIds, data.locale)}
-						unpublishIds={unpublishableIds(data.entries, effectiveSelectedIds, data.locale)}
-						hasPublished={hasPublishedSelection(data.entries, effectiveSelectedIds)}
+						publishIds={publishableIds(data.entries, selectedIds, data.locale)}
+						unpublishIds={unpublishableIds(data.entries, selectedIds, data.locale)}
 						onClear={selection.clear}
-						onBulkMove={actions.moveEntries}
+						onBulkMove={() => actions.openMoveSelection(selected)}
 						onBulkPublish={actions.bulkPublish}
 						onBulkUnpublish={actions.bulkUnpublish}
-						onBulkTrash={actions.requestTrashBulk}
+						onBulkTrash={() => actions.requestTrashSelection(selected)}
 					/>
 				) : undefined
 			}
@@ -214,11 +215,11 @@ function ListPageBody({
 				</ListEmptyCanvas>
 			) : (
 				<ListDndProvider
-					onDropEntriesOnFolder={(entryIds, targetFolderId) => {
-						void actions.moveEntries(entryIds, targetFolderId);
-					}}
-					onDropFolderOnFolder={(folderId, targetParentId) => {
-						void actions.moveFolderToParent(folderId, targetParentId);
+					onDrop={(ids, targetFolderId) => {
+						// 시트 보기의 폴더 타일은 고를 수 없어도 끌 수 있으므로, 고른 것이 아니라 화면에 선 것에서 찾는다.
+						const dragged = ({ id }: Folder | Entry) => ids.includes(id);
+						const request = moveRequest(data.folderListing.folders.filter(dragged), data.entries.filter(dragged));
+						void actions.move(request, targetFolderId);
 					}}
 				>
 					{state.view === "sheet" ? (
@@ -228,7 +229,7 @@ function ListPageBody({
 							entries={data.entries}
 							columns={data.columns}
 							selectedLocale={data.locale}
-							selectedIds={effectiveSelectedIds}
+							selectedIds={selectedIds}
 							mediaLookup={data.mediaLookup}
 							outdatedCounts={data.outdatedCounts}
 							canvasActions={canvasActions}
@@ -251,8 +252,8 @@ function ListPageBody({
 							entries={data.entries}
 							selectedLocale={data.locale}
 							isMultilingual={data.isMultilingual}
-							selectedIds={effectiveSelectedIds}
-							checkState={headerCheckState(data.entries, effectiveSelectedIds)}
+							selectedIds={selectedIds}
+							checkState={selection.checkState}
 							sort={filters.sort}
 							order={filters.order}
 							statusFilter={filters.status}
@@ -289,7 +290,6 @@ function ListPageBody({
 				locales={data.locales}
 				locale={data.locale}
 				onSelectLocale={state.selectLocale}
-				sidePanelOpen={Boolean(sidePanel)}
 			/>
 		</PageShell>
 	);
