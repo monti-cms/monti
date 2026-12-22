@@ -1,14 +1,9 @@
 import { Checkbox, ContextMenu, PageCanvas, Table, TableBody, TableHead, TableHeader, TableRow } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { MediaItem } from "../../../data/types.ts";
+import type { FolderListing } from "../../../entities/folder/model/shelf.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
-import {
-	type FolderTableColumnSlot,
-	FolderToggleRow,
-	ParentFolderRow,
-	SharedFolderTableRow,
-} from "../../../entities/folder/ui/folder-table-rows.tsx";
-import type { FolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
+import { ParentFolderRow, SharedFolderTableRow } from "../../../entities/folder/ui/folder-table-rows.tsx";
 import {
 	type MediaKind,
 	type MediaOrder,
@@ -26,13 +21,6 @@ import {
 } from "./media-menus.tsx";
 import { MediaFileRow } from "./media-table-row.tsx";
 
-const MEDIA_TABLE_COLUMNS: readonly FolderTableColumnSlot[] = [
-	{ key: "filename", grow: true },
-	{ key: "kind" },
-	{ key: "size" },
-	{ key: "created_at" },
-];
-
 const MEDIA_RESIZABLE_COLUMNS = [
 	{ id: "filename", defaultSize: 420, minPx: 140 },
 	{ id: "kind", defaultSize: 120, minPx: 96 },
@@ -42,7 +30,7 @@ const MEDIA_RESIZABLE_COLUMNS = [
 
 export interface MediaTableProps {
 	currentFolderId: string | null;
-	/** 상위 폴더로 줄 · 보이는 하위 폴더 · 접기 토글. */
+	/** 상위 폴더로 줄 · 하위 폴더. */
 	folderListing: FolderListing;
 	items: readonly MediaItem[];
 	activeFileId?: string;
@@ -54,6 +42,8 @@ export interface MediaTableProps {
 	pending?: boolean;
 	transitioning?: boolean;
 	emptyState?: ReactNode;
+	/** 표 끝의 이어 불러오기. */
+	loadMore?: ReactNode;
 	folderActions: FolderMenuActions & { onOpenParent: (folderId: string | null) => void };
 	fileActions: MediaFileMenuActions;
 	onCreateFolder: () => void;
@@ -79,6 +69,7 @@ export function MediaTable({
 	pending = false,
 	transitioning = false,
 	emptyState,
+	loadMore,
 	folderActions,
 	fileActions,
 	onCreateFolder,
@@ -122,7 +113,7 @@ export function MediaTable({
 		<ContextMenu
 			trigger={
 				<PageCanvas>
-					<div data-slot="media-list-canvas" className="flex min-h-60 flex-1 flex-col pt-1">
+					<div data-slot="media-list-canvas" className="flex min-h-60 flex-1 flex-col">
 						<DataTableActiveFilters
 							chips={activeChips}
 							clearAllLabel={m.list.filterClear}
@@ -190,8 +181,7 @@ export function MediaTable({
 										<ParentFolderRow
 											href={mediaFolderHref(folderListing.parentFolderId)}
 											parentFolderId={folderListing.parentFolderId}
-											columns={MEDIA_TABLE_COLUMNS}
-											nameColIndex={0}
+											columnCount={MEDIA_RESIZABLE_COLUMNS.length}
 											onOpenFolder={folderActions.onOpenParent}
 										/>
 									) : null}
@@ -200,14 +190,10 @@ export function MediaTable({
 											key={folder.id}
 											folder={folder}
 											href={mediaFolderHref(folder.id)}
-											columns={MEDIA_TABLE_COLUMNS}
-											nameColIndex={0}
+											columnCount={MEDIA_RESIZABLE_COLUMNS.length}
 											actions={folderActions}
 										/>
 									))}
-									{folderListing.toggle ? (
-										<FolderToggleRow toggle={folderListing.toggle} columns={MEDIA_TABLE_COLUMNS} nameColIndex={0} />
-									) : null}
 									{items.map((item) => (
 										<MediaFileRow
 											key={item.id}
@@ -224,6 +210,7 @@ export function MediaTable({
 							</Table>
 						</div>
 						{emptyState}
+						{loadMore}
 					</div>
 				</PageCanvas>
 			}

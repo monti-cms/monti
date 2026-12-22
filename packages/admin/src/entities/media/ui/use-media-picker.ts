@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import type { MediaItem } from "../../../data/types.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
@@ -7,9 +7,10 @@ import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
 import { folderQueries } from "../../folder/api/queries.ts";
 import { childFolders } from "../../folder/model/shelf.ts";
 import { folderPath } from "../../folder/model/tree.ts";
+import { useBatches } from "../../folder/ui/use-batches.ts";
 import { mediaQueries } from "../api/queries.ts";
 import { uploadEach } from "../api/upload.ts";
-import { buildMediaListInput, clampMediaPage, type MediaKind, type MediaPageSize } from "../model/media-file.ts";
+import { buildMediaListInput, type MediaKind } from "../model/media-file.ts";
 import { useMediaLibrary } from "./media-library.tsx";
 
 export interface MediaPickerMode {
@@ -19,60 +20,47 @@ export interface MediaPickerMode {
 	many?: boolean;
 }
 
-/** 피커가 보고 있는 자리: 폴더 · 검색어 · 종류 · 쪽. 자리를 바꾸면 첫 쪽으로 돌아간다. */
+/** 피커가 보고 있는 자리: 폴더 · 검색어 · 종류. */
 function usePickerPlace(imageOnly: boolean) {
 	const client = useAdminClient();
 	const [folderId, setFolderId] = useState<string | null>(null);
 	const [search, setSearch] = useState("");
 	const [kind, setKind] = useState<MediaKind | "all">(imageOnly ? "image" : "all");
-	const [page, setPage] = useState(1);
-	const [pageSize, setPageSize] = useState<MediaPageSize>(24);
 	const folders = useQuery(folderQueries.list(client, "media"));
-	const list = useQuery({
-		...mediaQueries.list(
-			client,
-			buildMediaListInput({ folderId, search, kind, sort: "created_at", order: "desc", page, pageSize }),
-		),
+	const list = useInfiniteQuery({
+		...mediaQueries.batches(client, buildMediaListInput({ folderId, search, kind, sort: "created_at", order: "desc" })),
 		placeholderData: keepPreviousData,
 	});
-	const fromFirstPage =
-		<T>(set: (next: T) => void) =>
-		(next: T) => {
-			set(next);
-			setPage(1);
-		};
+	const { items, failed, more } = useBatches(list);
 	const allFolders = folders.data ?? [];
-	const browsing = search === "" && page === 1;
+	const browsing = search === "";
 	return {
 		folderId,
 		search,
 		kind,
-		pageSize,
 		breadcrumbs: folderId ? folderPath(allFolders, folderId) : [],
-		folders: browsing ? childFolders(allFolders, folderId) : [],
-		showParent: browsing && folderId !== null,
-		parentFolderId: allFolders.find((folder) => folder.id === folderId)?.parent_id ?? null,
-		items: list.data?.items ?? [],
-		paging: clampMediaPage(list.data?.total ?? 0, page, pageSize),
+		folderListing: {
+			inSubfolder: browsing && folderId !== null,
+			parentFolderId: allFolders.find((folder) => folder.id === folderId)?.parent_id ?? null,
+			folders: browsing ? childFolders(allFolders, folderId) : [],
+		},
+		items,
+		more,
 		isLoading: list.isPending,
-		isError: list.isError || folders.isError,
+		isError: failed || folders.isError,
 		retry: () => {
-			if (list.isError) void list.refetch();
+			if (failed) void list.refetch();
 			if (folders.isError) void folders.refetch();
 		},
 		openFolder: (next: string | null) => {
 			setFolderId(next);
 			setSearch("");
-			setPage(1);
 		},
-		submitSearch: fromFirstPage(setSearch),
-		selectKind: fromFirstPage(setKind),
-		selectPageSize: fromFirstPage(setPageSize),
-		setPage,
-		/** 방금 올린 파일이 보이는 자리로 간다: 지금 폴더의 첫 쪽, 검색과 종류 필터 없이. */
+		submitSearch: setSearch,
+		selectKind: setKind,
+		/** 방금 올린 파일이 보이는 자리로 간다: 지금 폴더에서 검색과 종류 필터 없이. */
 		showUploaded: () => {
 			setSearch("");
-			setPage(1);
 			if (!imageOnly) setKind("all");
 		},
 	};

@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, spyOn, userEvent, waitFor, within } from "storybook/test";
 import type { Entry, Folder, MediaDetail, MediaListInput } from "../../../data/types.ts";
+import { failBatchOnce, scrollToEnd, waitForFailedBatch } from "../../../fixtures/batches.ts";
 import { shortDoc } from "../../../fixtures/docs.ts";
 import { keyboardFocus, OUTLINED } from "../../../fixtures/keyboard-focus.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
@@ -207,7 +208,7 @@ function resetMediaPrefs() {
 }
 
 export const DefaultGrid: Story = {
-	name: "ADM-MED-1 기본 미디어 화면에서 직속 폴더와 파일 그리드, 쪽당 파일 수를 보여 준다",
+	name: "ADM-MED-1 기본 미디어 화면에서 직속 폴더와 파일 그리드를 보여 준다",
 	render: () => {
 		resetMediaPrefs();
 		const client = createStoryClient(() => ({
@@ -244,13 +245,9 @@ export const DefaultGrid: Story = {
 		// ADM-MED-1.3
 		expect(canvas.getByText("CSV · 8 B")).toBeInTheDocument();
 		// ADM-MED-1.4
-		expect(canvas.getByText("24개씩")).toBeInTheDocument();
-		// ADM-MED-1.4
-		expect(canvas.getByText("1 / 1")).toBeInTheDocument();
-		// ADM-MED-1.4
-		expect(canvas.getByRole("button", { name: "이전 쪽" })).toBeDisabled();
-		// ADM-MED-1.4
-		expect(canvas.getByRole("button", { name: "다음 쪽" })).toBeDisabled();
+		expect(canvas.queryByRole("button", { name: /페이지당 파일 수|개씩/ })).toBeNull();
+		// ADM-MED-1.5
+		expect(canvas.queryByRole("button", { name: /이전 쪽|다음 쪽/ })).toBeNull();
 	},
 };
 
@@ -526,52 +523,26 @@ export const SortFiles: Story = {
 	},
 };
 
-export const PaginationAndViewPrefs: Story = {
-	name: "ADM-MED-9 페이지 이동·페이지 크기 변경과 그리드/목록 보기 전환을 브라우저에 기억한다",
+export const ViewPrefs: Story = {
+	name: "ADM-MED-9 그리드와 목록 보기 전환을 브라우저에 기억한다",
 	render: () => {
 		resetMediaPrefs();
 		const client = createStoryClient(() => ({
 			folders: [makeMediaFolder("f-cover", "표지")],
-			media: Array.from({ length: 30 }, (_, index) =>
-				makeMedia(`m-${index + 1}`, `file-${String(index + 1).padStart(2, "0")}.png`, { hoursAgo: index + 1 }),
-			),
+			media: [makeMedia("m-1", "file-1.png", { hoursAgo: 1 }), makeMedia("m-2", "file-2.png", { hoursAgo: 2 })],
 		}));
 		return <MediaStoryHarness client={client} />;
 	},
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await canvas.findByText("1 / 2");
-		await userEvent.click(canvas.getByRole("button", { name: "다음 쪽" }));
-		await waitFor(() => {
-			// ADM-MED-9.1
-			expect(canvas.getByText("2 / 2")).toBeInTheDocument();
-			// ADM-MED-9.1
-			expect(canvas.queryByRole("link", { name: "표지" })).not.toBeInTheDocument();
-		});
-		await userEvent.click(canvas.getByRole("button", { name: /^페이지당 파일 수/ }));
-		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "48개씩" }));
-		await waitForMenuClosed();
-		await waitFor(() => {
-			// ADM-MED-9.2
-			expect(canvas.getByRole("link", { name: "file-01.png" })).toBeInTheDocument();
-			// ADM-MED-9.2
-			expect(canvas.getByRole("link", { name: "file-30.png" })).toBeInTheDocument();
-			// ADM-MED-9.2
-			expect(canvas.getByText("1 / 1")).toBeInTheDocument();
-			// ADM-MED-9.2
-			expect(canvas.getByRole("button", { name: "이전 쪽" })).toBeDisabled();
-			// ADM-MED-9.2
-			expect(canvas.getByRole("button", { name: "다음 쪽" })).toBeDisabled();
-			// ADM-MED-9.2
-			expect(JSON.parse(localStorage.getItem("monti.admin.mediaView") ?? "{}")).toMatchObject({ pageSize: 48 });
-		});
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "file-1.png" });
 		await userEvent.click(canvas.getByRole("radio", { name: "목록으로 보기" }));
-		await waitFor(() => {
-			// ADM-MED-9.3
-			expect(canvas.getByRole("table")).toBeInTheDocument();
-			// ADM-MED-9.3
-			expect(JSON.parse(localStorage.getItem("monti.admin.mediaView") ?? "{}")).toMatchObject({ view: "list" });
-		});
+		const table = await canvas.findByRole("table");
+		// ADM-MED-9.1
+		expect(within(table).getByRole("link", { name: "file-1.png" })).toBeVisible();
+		// ADM-MED-9.2
+		expect(within(table).getAllByRole("row")[1]).toHaveTextContent("표지");
+		// ADM-MED-9.3
+		expect(JSON.parse(localStorage.getItem("monti.admin.mediaView") ?? "{}")).toMatchObject({ view: "list" });
 	},
 };
 
@@ -962,42 +933,57 @@ export const EmptyMediaFolder: Story = {
 	},
 };
 
-export const ManyMediaFoldersCollapse: Story = {
-	name: "ADM-MED-36 미디어 폴더가 많으면 앞의 몇 개만 보이고 모두 보기와 접기로 펼치고 접는다",
+/** 첫 묶음(60개)보다 많은 파일 75개와 폴더 `표지`. */
+const manyMedia = () => ({
+	folders: [makeMediaFolder("f-cover", "표지")],
+	media: Array.from({ length: 75 }, (_, i) => makeMedia(`m-${i + 1}`, `file-${i + 1}.png`, { hoursAgo: i + 1 })),
+});
+const fileTileCount = (root: HTMLElement) => root.querySelectorAll('[data-slot="media-file-tile"]').length;
+
+let batchClient: MemoryClient | null = null;
+
+export const LoadMoreOnScroll: Story = {
+	name: "ADM-MED-37 남은 미디어 파일이 있으면 목록 끝까지 스크롤할 때 다음 묶음을 자동으로 이어 불러오고 모두 불러오면 더 보기를 숨긴다",
 	render: () => {
 		resetMediaPrefs();
-		const client = createStoryClient(() => ({
-			folders: Array.from({ length: 10 }, (_, i) => makeMediaFolder(`f-${10 - i}`, `폴더 ${10 - i}`)),
-			media: [makeMedia("m-root", "root.png")],
-		}));
+		batchClient = createStoryClient(manyMedia);
+		spyOn(batchClient.media, "list");
+		return <MediaStoryHarness client={batchClient} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		scrollToEnd(await canvas.findByRole("button", { name: "더 보기" }));
+		await waitFor(() => {
+			// ADM-MED-37.1
+			expect(batchClient?.media.list).toHaveBeenCalledWith(expect.objectContaining({ limit: 60, offset: 60 }));
+		});
+		// ADM-MED-37.2
+		await waitFor(() => expect(fileTileCount(canvasElement)).toBe(75));
+		// ADM-MED-37.3
+		expect(canvas.getByRole("link", { name: "표지" }).closest('[data-slot="folder-tile"]')).toBeInTheDocument();
+		// ADM-MED-37.4
+		expect(canvas.queryByRole("button", { name: "더 보기" })).toBeNull();
+	},
+};
+
+export const LoadMoreFailureWaitsForClick: Story = {
+	name: "ADM-MED-38 미디어 다음 묶음 불러오기가 실패하면 자동 재요청을 멈춰 기존 파일을 유지하고 더 보기로 다시 시도한다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(manyMedia, { failOn: { "media.list": failBatchOnce(60) } });
 		return <MediaStoryHarness client={client} />;
 	},
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		const shown = () => canvas.getAllByRole("link", { name: /^폴더 \d+$/ }).map((link) => link.textContent);
-		const first = (count: number) => Array.from({ length: count }, (_, i) => `폴더 ${i + 1}`);
-		const showAll = () => userEvent.click(canvas.getByRole("button", { name: "폴더 10개 모두 보기" }));
-		const showFewer = () => userEvent.click(canvas.getByRole("button", { name: "접기" }));
-		await canvas.findByRole("link", { name: "root.png" });
+	play: async ({ canvas, canvasElement }) => {
+		const alert = await waitForFailedBatch();
+		// ADM-MED-38.1
+		expect(fileTileCount(canvasElement)).toBe(60);
+		// ADM-MED-38.2
+		expect(alert).toBeVisible();
+		// ADM-MED-38.3
+		expect(canvas.getByRole("button", { name: "더 보기" })).toBeVisible();
 
-		// ADM-MED-36.1
-		expect(shown()).toEqual(first(7));
-		await showAll();
-		// ADM-MED-36.1
-		await waitFor(() => expect(shown()).toHaveLength(10));
-		await showFewer();
-		// ADM-MED-36.1
-		await waitFor(() => expect(shown()).toEqual(first(7)));
-
-		await userEvent.click(canvas.getByRole("radio", { name: "목록으로 보기" }));
-		// ADM-MED-36.2
-		await waitFor(() => expect(shown()).toEqual(first(5)));
-		await showAll();
-		// ADM-MED-36.2
-		await waitFor(() => expect(shown()).toHaveLength(10));
-		await showFewer();
-		// ADM-MED-36.2
-		await waitFor(() => expect(shown()).toEqual(first(5)));
+		await userEvent.click(canvas.getByRole("button", { name: "더 보기" }));
+		// ADM-MED-38.4
+		await waitFor(() => expect(fileTileCount(canvasElement)).toBe(75));
 	},
 };
 

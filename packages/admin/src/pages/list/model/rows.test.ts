@@ -5,6 +5,7 @@ import {
 	extractCoverMediaId,
 	extractPreviewLines,
 	headerCheckState,
+	isOutdated,
 	publishableIds,
 	ROW_STATUSES,
 	summarizeValues,
@@ -97,5 +98,15 @@ describe("목록 행의 경계", () => {
 
 	it("값이 여럿인 칸은 빈 값을 세지 않는다", () => {
 		expect(summarizeValues([" 리뷰 ", " ", "", "번역"])).toBe("리뷰, 번역");
+	});
+
+	it("원문 바뀜 판정은 번역본이 있고 원문 언어가 아니며 바뀐 수가 양수일 때만 참이다", () => {
+		const multi: Entry = { ...entry({}), locales: { ko: "published", en: "published" } };
+		const counts = new Map([["e-1", 2]]);
+		expect(isOutdated(multi, "en", counts)).toBe(true);
+		expect(isOutdated(multi, "en", new Map([["e-1", 0]]))).toBe(false);
+		expect(isOutdated(multi, "en")).toBe(false);
+		expect(isOutdated(multi, "ko", counts)).toBe(false);
+		expect(isOutdated(multi, "ja", counts)).toBe(false);
 	});
 });

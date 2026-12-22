@@ -73,9 +73,6 @@ export interface Messages {
 		noTemplates: string;
 		newFolder: string;
 		parentFolder: string;
-		/** 접힌 폴더를 모두 펼치는 토글(`폴더 12개 모두 보기`). 수는 모든 하위 폴더다. */
-		showAllFolders: (count: number) => string;
-		collapseFolders: string;
 		duplicate: string;
 		undo: string;
 		askAi: string;
@@ -137,11 +134,11 @@ export interface Messages {
 		searchScopeAll: string;
 		empty: { title: string; description: string };
 		noMatch: { title: string; description: string; clear: string };
-		/** 쪽당 글 수 고르기 단추의 이름. */
-		pageSize: string;
-		perPage: (size: number) => string;
-		previous: string;
-		next: string;
+		/** 목록 끝의 이어 불러오기 단추(미디어와 피커도 쓴다). */
+		loadMore: string;
+		loadMoreError: string;
+		/** 원문이 바뀐 번역 글의 제목 옆 배지. */
+		outdated: string;
 		viewMode: string;
 		viewList: string;
 		viewSheet: string;
@@ -451,8 +448,6 @@ export interface Messages {
 		fileSection: string;
 		infoSection: string;
 		templateLabel: string;
-		pageSize: string;
-		perPage: (size: number) => string;
 		uploadError: (filename: string) => string;
 		uploadPartialError: (succeeded: number, failedNames: readonly string[]) => string;
 		loadErrorTitle: string;
@@ -700,8 +695,6 @@ export const ko: Messages = {
 		noTemplates: "템플릿이 없어요",
 		newFolder: "새 폴더",
 		parentFolder: "상위 폴더로",
-		showAllFolders: (count) => `폴더 ${count}개 모두 보기`,
-		collapseFolders: "접기",
 		duplicate: "복제",
 		undo: "되돌리기",
 		askAi: "AI에게 요청",
@@ -737,7 +730,7 @@ export const ko: Messages = {
 		moveColumnDown: (label) => `${label} 열 뒤로`,
 		untitled: "제목 없음",
 		noSlug: "주소 없음",
-		selectAll: "이 쪽 모두 고르기",
+		selectAll: "모두 고르기",
 		select: (title) => `${title} 고르기`,
 		more: "더보기",
 		open: "열기",
@@ -759,10 +752,9 @@ export const ko: Messages = {
 		searchScopeAll: "전체에서 검색",
 		empty: { title: "아직 글이 없어요", description: "첫 글을 쓰면 여기에 모여요." },
 		noMatch: { title: "맞는 글이 없어요", description: "찾는 말이나 상태를 바꿔 보세요.", clear: "필터 지우기" },
-		pageSize: "한 쪽에 보일 수",
-		perPage: (size) => `${size}개씩`,
-		previous: "이전 쪽",
-		next: "다음 쪽",
+		loadMore: "더 보기",
+		loadMoreError: "더 불러오지 못했어요",
+		outdated: "원문 바뀜",
 		viewMode: "보기 방식",
 		viewList: "목록 보기",
 		viewSheet: "시트 보기",
@@ -1067,8 +1059,6 @@ export const ko: Messages = {
 		fileSection: "파일",
 		infoSection: "정보",
 		templateLabel: "템플릿",
-		pageSize: "페이지당 파일 수",
-		perPage: (size) => `${size}개씩`,
 		uploadError: (filename) => `${filename} 파일을 올리지 못했어요`,
 		uploadPartialError: (succeeded, failedNames) =>
 			succeeded > 0

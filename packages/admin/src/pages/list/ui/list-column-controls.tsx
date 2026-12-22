@@ -104,14 +104,16 @@ export function ColumnFilterPopover({
 	};
 
 	return (
-		<div className="inline-flex max-w-full items-center">
+		<div className="inline-flex min-w-0 max-w-full items-center">
 			<Popover
 				open={open}
 				onOpenChange={setOpen}
 				align="start"
 				trigger={
 					<Button variant="quiet" size="xs">
-						<span className={activeCount > 0 || isSorted ? "text-ink" : undefined}>{column.label}</span>
+						<span className={activeCount > 0 || isSorted ? "min-w-0 truncate text-ink" : "min-w-0 truncate"}>
+							{column.label}
+						</span>
 						{isSorted ? <Icon icon={sortOrder === "asc" ? ArrowUp : ArrowDown} size="sm" /> : null}
 						{activeCount > 0 ? <CountBadge>{activeCount}</CountBadge> : null}
 						<Icon icon={ChevronDown} size="sm" />

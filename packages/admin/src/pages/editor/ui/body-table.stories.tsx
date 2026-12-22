@@ -7,6 +7,7 @@ import {
 	EditorHarness,
 	EMPTY_PARAGRAPH,
 	findBody,
+	focusReturns,
 	menuClosed,
 	press,
 	putCaret,
@@ -123,6 +124,7 @@ export const HeaderAndWidths: Story = {
 		await putCaret(body.querySelector("td"));
 		await press("표 메뉴");
 		await userEvent.click(await screen.findByRole("menuitemcheckbox", { name: "머리글 행" }));
+		await focusReturns(body);
 		const border = await screen.findByRole("slider", { name: "1열 너비" });
 		border.focus();
 		await userEvent.keyboard("{ArrowRight}{ArrowRight}");

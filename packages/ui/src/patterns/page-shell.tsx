@@ -131,7 +131,9 @@ export function PageShell({
 									data-slot="page-shell-body"
 									// "full"은 좌우 여백까지 본문 칸에 담아 `PageCanvas`가 여백을 덮을 수 있다. 내용의 자리는 같다.
 									className={cn(
-										"flex min-w-0 flex-1 flex-col pb-6",
+										"flex min-w-0 flex-1 flex-col",
+										// 끝까지 내리면 본문의 마지막 버튼이 떠 있는 막대(아래 16 + 높이 44px)에 가리지 않는다.
+										floatingBar ? "pb-20" : "pb-6",
 										width === "content" ? "max-w-160 gap-8 pt-4" : "-mx-6 px-6",
 									)}
 								>

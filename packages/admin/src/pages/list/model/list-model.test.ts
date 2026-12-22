@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Collection, Entry } from "../../../data/types.ts";
+import { dedupeById } from "../../../entities/folder/model/listing.ts";
 import {
 	defaultColumns,
 	deriveColumns,
@@ -8,7 +9,7 @@ import {
 	moveColumn,
 	toggleColumn,
 } from "./columns.ts";
-import { buildListQuery, clampPagination, normalizeSearch } from "./query.ts";
+import { buildListQuery, normalizeSearch } from "./query.ts";
 import {
 	hasPublishedSelection,
 	headerCheckState,
@@ -83,7 +84,7 @@ describe("pages/list 순수 계산 규칙", () => {
 		const customAll = deriveColumns(CUSTOM_SCHEMA, LABELS);
 
 		// ADM-LST-22.1
-		expect(postsDefault.map((col) => col.key)).toEqual(["status", "title", "tags", "series", "created_at"]);
+		expect(postsDefault.map((col) => col.key)).toEqual(["title", "status", "tags", "series", "created_at"]);
 		// ADM-LST-22.1
 		expect(postsAll.find((col) => col.key === "locales")).toBeUndefined();
 		// ADM-LST-22.1
@@ -103,7 +104,7 @@ describe("pages/list 순수 계산 규칙", () => {
 		expect(postsDefault.find((col) => col.key === "series")).toMatchObject({ filterable: true, sortable: false });
 
 		// ADM-LST-22.3
-		expect(tagsDefault.map((col) => col.key)).toEqual(["status", "name", "slug", "created_at"]);
+		expect(tagsDefault.map((col) => col.key)).toEqual(["name", "status", "slug", "created_at"]);
 		// ADM-LST-22.3
 		expect(tagsDefault.find((col) => col.key === "slug")).toMatchObject({ sortable: true });
 
@@ -126,25 +127,25 @@ describe("pages/list 순수 계산 규칙", () => {
 	it("ADM-LST-23 저장된 열 설정을 스키마 변경과 합쳐 보이는 열 순서와 숨김을 계산한다", () => {
 		const columns = defaultColumns(deriveColumns(POSTS_SCHEMA, LABELS));
 		const saved = {
-			order: ["obsolete", "status", "title", "tags", "created_at"],
+			order: ["obsolete", "title", "status", "tags", "created_at"],
 			hidden: ["title", "tags"],
 			widths: {},
 		};
 		const merged = mergeColumnPrefs(columns, saved);
 
 		// ADM-LST-23.1
-		expect(merged.ordered.map((col) => col.key)).toEqual(["status", "title", "tags", "created_at", "series"]);
+		expect(merged.ordered.map((col) => col.key)).toEqual(["title", "status", "tags", "created_at", "series"]);
 
 		// ADM-LST-23.2
-		expect(merged.visible.map((col) => col.key)).toEqual(["status", "title", "created_at", "series"]);
+		expect(merged.visible.map((col) => col.key)).toEqual(["title", "status", "created_at", "series"]);
 		// ADM-LST-23.2
 		expect(toggleColumn(columns, saved, "title")).toBe(saved);
 
 		const moved = moveColumn(columns, EMPTY_COLUMN_PREFS, "series", -1);
 		// ADM-LST-23.3
-		expect(moved.order).toEqual(["status", "title", "series", "tags", "created_at"]);
+		expect(moved.order).toEqual(["title", "status", "series", "tags", "created_at"]);
 		// ADM-LST-23.3
-		expect(moveColumn(columns, EMPTY_COLUMN_PREFS, "status", -1)).toBe(EMPTY_COLUMN_PREFS);
+		expect(moveColumn(columns, EMPTY_COLUMN_PREFS, "title", -1)).toBe(EMPTY_COLUMN_PREFS);
 		// ADM-LST-23.3
 		expect(moveColumn(columns, EMPTY_COLUMN_PREFS, "created_at", 1)).toBe(EMPTY_COLUMN_PREFS);
 	});
@@ -181,13 +182,13 @@ describe("pages/list 순수 계산 규칙", () => {
 			columns,
 			sort: "created_at",
 			order: "desc" as const,
-			page: 2,
-			pageSize: 25,
 		};
 
 		const rootQuery = buildListQuery(base);
 		// ADM-LST-25.1
-		expect(rootQuery).toMatchObject({ draft: true, limit: 25, offset: 25 });
+		expect(rootQuery).toMatchObject({ draft: true, limit: 50, offset: 0 });
+		// ADM-LST-25.1
+		expect(buildListQuery({ ...base, limit: 20, offset: 40 })).toMatchObject({ draft: true, limit: 20, offset: 40 });
 
 		// ADM-LST-25.2
 		expect(rootQuery.fallback).toBe(true);
@@ -258,19 +259,46 @@ describe("pages/list 순수 계산 규칙", () => {
 		expect(unpublishableIds(all, new Set(all.map((entry) => entry.id)), "en")).toEqual(["e-pub", "e-chg"]);
 	});
 
-	it("ADM-LST-27 범위 밖 페이지와 공백·길이 초과 검색어를 안전하게 정규화한다", () => {
+	it("ADM-LST-27 공백 검색어와 길이 초과 검색어를 안전하게 정규화한다", () => {
 		// ADM-LST-27.1
-		expect(clampPagination(40, 0, 25)).toEqual({ page: 1, totalPages: 2, from: 1, to: 25 });
-		// ADM-LST-27.1
-		expect(clampPagination(40, 99, 25)).toEqual({ page: 2, totalPages: 2, from: 26, to: 40 });
-		// ADM-LST-27.1
-		expect(clampPagination(0, 3, 25)).toEqual({ page: 1, totalPages: 1, from: 0, to: 0 });
-
-		// ADM-LST-27.2
 		expect(normalizeSearch("   ")).toBeUndefined();
 
 		const longText = "a".repeat(205);
-		// ADM-LST-27.3
-		expect(normalizeSearch(longText)).toHaveLength(200);
+		// ADM-LST-27.2
+		expect(normalizeSearch(longText)).toBe("a".repeat(200));
+	});
+
+	it("ADM-LST-43 이어 불러온 묶음을 합칠 때 이미 있는 항목 ID는 중복 없이 한 번만 남긴다", () => {
+		const [first, second, third, fourth] = ["첫 글", "둘째 글", "셋째 글", "넷째 글"].map((id) =>
+			makeEntry(id, { ko: "draft" }),
+		) as [Entry, Entry, Entry, Entry];
+		// ADM-LST-43.1
+		expect(dedupeById([first, second, third, { ...third }, fourth])).toEqual([first, second, third, fourth]);
+	});
+
+	it("ADM-LST-44 주소에서 들어온 허용되지 않은 필터와 정렬 값은 core가 거절하지 않도록 걸러 내고 기본 정렬로 보정한다", () => {
+		const untrusted = {
+			collection: "posts",
+			locale: "ko",
+			isMultilingual: false,
+			folderId: null,
+			status: ["untranslated", "draft"] as const,
+			fieldFilters: { unknown: ["x"], title: ["안녕"], cover: ["m1"], tags: [] },
+			columns: deriveColumns(POSTS_SCHEMA, LABELS),
+			sort: "tags",
+			order: "asc" as const,
+		};
+		const query = buildListQuery(untrusted);
+
+		// ADM-LST-44.1
+		expect(query).toMatchObject({ sort: "created_at", order: "desc" });
+		// ADM-LST-44.1
+		expect(buildListQuery({ ...untrusted, sort: "unknown" })).toMatchObject({ sort: "created_at", order: "desc" });
+
+		// ADM-LST-44.2
+		expect("where" in query).toBe(false);
+
+		// ADM-LST-44.3
+		expect(query.publication).toEqual(["draft"]);
 	});
 });

@@ -6,7 +6,7 @@ afterEach(() => localStorage.clear());
 describe("개인 설정", () => {
 	it("저장한 것이 없으면 기본값이다", () => {
 		expect(readPref("language")).toBe("ko");
-		expect(readPref("listView")).toEqual({ pageSize: 25, mediaLayout: "grid" });
+		expect(readPref("listView")).toEqual({ view: "list" });
 		expect(readPref("recentModels")).toEqual([]);
 		expect(readPref("showPet")).toBe(true);
 	});
@@ -20,16 +20,20 @@ describe("개인 설정", () => {
 	});
 
 	it("monti.admin. 앞머리로 저장하고 다시 읽는다", () => {
-		writePref("listView", { pageSize: 100, mediaLayout: "list" });
-		expect(localStorage.getItem("monti.admin.listView")).toBe('{"pageSize":100,"mediaLayout":"list"}');
-		expect(readPref("listView")).toEqual({ pageSize: 100, mediaLayout: "list" });
+		writePref("listView", { view: "sheet" });
+		expect(localStorage.getItem("monti.admin.listView")).toBe('{"view":"sheet"}');
+		expect(readPref("listView")).toEqual({ view: "sheet" });
 	});
 
 	it("깨진 JSON이나 모양이 틀린 값은 기본값으로 읽는다", () => {
 		localStorage.setItem("monti.admin.language", "{broken");
 		localStorage.setItem("monti.admin.screenMode", JSON.stringify("blue"));
-		localStorage.setItem("monti.admin.listView", JSON.stringify({ pageSize: 7, mediaLayout: "grid" }));
-		expect([readPref("language"), readPref("screenMode"), readPref("listView").pageSize]).toEqual(["ko", "system", 25]);
+		localStorage.setItem("monti.admin.listView", JSON.stringify({ view: "tiles" }));
+		expect([readPref("language"), readPref("screenMode"), readPref("listView")]).toEqual([
+			"ko",
+			"system",
+			{ view: "list" },
+		]);
 	});
 
 	it("틀린 값은 저장하지 않는다", () => {

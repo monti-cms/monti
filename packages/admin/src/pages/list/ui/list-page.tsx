@@ -1,8 +1,7 @@
 import { PageShell } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { Entry } from "../../../data/types.ts";
-import { FOLDER_LIMIT } from "../../../entities/folder/model/shelf.ts";
-import { useFolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
+import { LoadMoreItems } from "../../../entities/folder/ui/load-more-items.tsx";
 import { StatusBarScope } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { PublishCopyScope, usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -11,6 +10,8 @@ import { useEscapeKey } from "../../../shared/lib/use-escape-key.ts";
 import { useNotice } from "../../../shared/lib/use-notice.ts";
 import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
 import { DataTableActiveFilters } from "../../../shared/ui/data-table.tsx";
+import { ScopeScroll } from "../../../shared/ui/scope-scroll.tsx";
+import type { ListSearch } from "../model/query.ts";
 import {
 	hasPublishedSelection,
 	headerCheckState,
@@ -30,7 +31,7 @@ import { ListToast } from "./list-toast.tsx";
 import { type UseListActionsInput, useListActions } from "./use-list-actions.ts";
 import { useListData } from "./use-list-data.ts";
 import { useListScopeGuards, useListSelection } from "./use-list-guards.ts";
-import { type ListSearchPatch, useListState } from "./use-list-state.ts";
+import { useListState } from "./use-list-state.ts";
 
 export interface OpenEntryRequest {
 	id: string;
@@ -45,21 +46,18 @@ export interface CreateEntryRequest {
 	templateId?: string;
 }
 
-export interface ListPageProps {
+/** 목록의 조건(폴더 · 검색 · 필터 · 정렬 · 언어)은 모두 주소에서 받는다. */
+export interface ListPageProps extends ListSearch {
 	collection: string;
-	folder?: string;
-	q?: string;
-	page?: number;
-	locale?: string;
 	sidePanel?: ReactNode;
-	onSearchChange: (next: ListSearchPatch, options?: SearchChangeOptions) => void;
+	onSearchChange: (next: ListSearch, options?: SearchChangeOptions) => void;
 	onOpenEntry?: (req: OpenEntryRequest) => void;
 	onCreateEntry?: (req: CreateEntryRequest) => void;
 }
 
 /**
- * 컬렉션 목록 화면(`#/c/:collection`). 컬렉션이 바뀌면 통째로 다시 그려 필터·정렬·선택을 비운다(`ADM-LST-30`). 잠금과 알림은 바깥에 두어 남긴다.
- * 언어 메뉴 · 쪽 이동은 앱 공통 상태 줄에 선다(앱 틀 밖이면 화면 아래에 따로 선다).
+ * 컬렉션 목록 화면(`#/c/:collection`). 컬렉션이 바뀌면 통째로 다시 그려 선택과 열린 창을 비운다(`ADM-LST-30`). 잠금과 알림은 바깥에 두어 남긴다.
+ * 언어 메뉴는 앱 공통 상태 줄에 선다(앱 틀 밖이면 화면 아래에 따로 선다).
  */
 export function ListPage(props: ListPageProps) {
 	return (
@@ -80,32 +78,18 @@ function ListPageWrites(props: ListPageProps) {
 /** 표/시트 보기, 폴더 탐색, 다국어, 필터, 열 설정, 단건·일괄 액션을 통합한다. */
 function ListPageBody({
 	collection,
-	folder,
-	q,
-	page,
-	locale,
 	sidePanel,
 	onSearchChange,
 	onOpenEntry,
 	onCreateEntry,
 	writes,
+	...search
 }: ListPageProps & { writes: Pick<UseListActionsInput, "lock" | "notice"> }) {
 	const m = useMessages();
 	const copy = usePublishCopy();
-	const state = useListState({ collection, folder, q, page, locale, onSearchChange });
-	const data = useListData({
-		collection,
-		folder: state.activeFolder,
-		selectedLocale: state.selectedLocale,
-		search: state.activeQ,
-		statusFilter: state.statusFilter,
-		fieldFilters: state.fieldFilters,
-		sort: state.sort,
-		order: state.order,
-		page: state.activePage,
-		pageSize: state.pageSize,
-		savedCols: state.savedCols,
-	});
+	const state = useListState({ collection, search, onSearchChange });
+	const data = useListData({ collection, place: state.place, savedCols: state.savedCols });
+	const { filters } = data;
 	const selection = useListSelection(data);
 	const actions = useListActions({
 		collection,
@@ -128,20 +112,13 @@ function ListPageBody({
 		onCreateEntry?.({ collection, locale: data.locale, folderId: data.currentFolderId, templateId });
 
 	const effectiveSelectedIds = selection.selectedIds;
-	const folderListing = useFolderListing({
-		scopeId: data.currentFolderId,
-		inSubfolder: data.currentFolderId !== null && !data.filtering,
-		parentFolderId: data.breadcrumbs.at(-2)?.id ?? null,
-		children: data.childFolders,
-		limit: state.view === "sheet" ? FOLDER_LIMIT.shelf : FOLDER_LIMIT.table,
-		keepId: actions.folders.keepId,
-	});
 	const ready = data.view !== "loading" && data.view !== "error";
 	const emptyState = listEmptyNotice(data.view, state.clearAllFilters);
+	const loadMore = <LoadMoreItems more={data.more} />;
 	const activeFilterChips = buildActiveFilterChips({
 		columns: data.orderedColumns,
-		statusFilter: state.statusFilter,
-		fieldFilters: state.fieldFilters,
+		statusFilter: filters.status,
+		fieldFilters: filters.fieldFilters,
 		filterOptions: data.filterOptions,
 		statusLabels: copy.statusLabels,
 		filterRemoveLabel: m.list.filterRemove,
@@ -180,7 +157,7 @@ function ListPageBody({
 					currentFolderId={data.currentFolderId}
 					breadcrumbs={data.breadcrumbs}
 					view={state.view}
-					searchQuery={state.activeQ ?? ""}
+					searchQuery={state.place.q ?? ""}
 					count={data.entriesReady || data.isTransitioning ? data.total : undefined}
 					onSelectFolder={state.selectFolder}
 					onSelectView={state.setView}
@@ -221,6 +198,7 @@ function ListPageBody({
 					onClearAll={state.clearAllFilters}
 				/>
 			) : null}
+			{ready ? <ScopeScroll scope={data.selectionScope} /> : null}
 			{data.view === "loading" ? (
 				<ListLoading />
 			) : data.view === "error" ? (
@@ -245,12 +223,13 @@ function ListPageBody({
 					{state.view === "sheet" ? (
 						<ListSheetGrid
 							collection={collection}
-							folderListing={folderListing}
+							folderListing={data.folderListing}
 							entries={data.entries}
 							columns={data.columns}
 							selectedLocale={data.locale}
 							selectedIds={effectiveSelectedIds}
 							mediaLookup={data.mediaLookup}
+							outdatedCounts={data.outdatedCounts}
 							canvasActions={canvasActions}
 							folderActions={folderActions}
 							entryActions={entryActions}
@@ -258,6 +237,7 @@ function ListPageBody({
 							onSelectFolder={state.selectFolder}
 							transitioning={data.isTransitioning}
 							emptyState={emptyState}
+							loadMore={loadMore}
 						/>
 					) : (
 						<ListTable
@@ -266,18 +246,19 @@ function ListPageBody({
 							visibleColumns={data.visibleColumns}
 							hiddenColumns={data.hiddenColumns}
 							columnWidths={state.savedCols?.widths}
-							folderListing={folderListing}
+							folderListing={data.folderListing}
 							entries={data.entries}
 							selectedLocale={data.locale}
 							isMultilingual={data.isMultilingual}
 							selectedIds={effectiveSelectedIds}
 							checkState={headerCheckState(data.entries, effectiveSelectedIds)}
-							sort={state.sort}
-							order={state.order}
-							statusFilter={state.statusFilter}
-							fieldFilters={state.fieldFilters}
+							sort={filters.sort}
+							order={filters.order}
+							statusFilter={filters.status}
+							fieldFilters={filters.fieldFilters}
 							filterOptions={data.filterOptions}
 							relationLookup={data.relationLookup}
+							outdatedCounts={data.outdatedCounts}
 							canvasActions={canvasActions}
 							folderActions={folderActions}
 							entryActions={entryActions}
@@ -295,6 +276,7 @@ function ListPageBody({
 							onSelectFolder={state.selectFolder}
 							transitioning={data.isTransitioning}
 							emptyState={emptyState}
+							loadMore={loadMore}
 						/>
 					)}
 				</ListDndProvider>
@@ -307,17 +289,6 @@ function ListPageBody({
 				locale={data.locale}
 				onSelectLocale={state.selectLocale}
 				sidePanelOpen={Boolean(sidePanel)}
-				pager={
-					ready
-						? {
-								page: data.pagination.page,
-								totalPages: data.pagination.totalPages,
-								pageSize: state.pageSize,
-								onPageChange: state.setPage,
-								onPageSizeChange: state.setPageSize,
-							}
-						: undefined
-				}
 			/>
 		</PageShell>
 	);

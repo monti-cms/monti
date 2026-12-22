@@ -1,16 +1,20 @@
 import { Button, Icon, PageShell, Toast } from "@monti-cms/ui";
 import { RotateCcw } from "lucide-react";
 import { useCallback, useMemo, useRef } from "react";
-import { FOLDER_LIMIT } from "../../../entities/folder/model/shelf.ts";
 import { descendantFolderIds } from "../../../entities/folder/model/tree.ts";
-import { useFolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
+import { LoadMoreItems } from "../../../entities/folder/ui/load-more-items.tsx";
 import { MediaLoadError } from "../../../entities/media/ui/media-load-error.tsx";
-import { StatusBarScope } from "../../../entities/plugin/ui/status-bar-scope.tsx";
+import {
+	StatusBarScope,
+	useStatusBarContext,
+	useStatusBarSidePanel,
+} from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { SearchChangeOptions } from "../../../shared/lib/search-change.ts";
 import { useEscapeKey } from "../../../shared/lib/use-escape-key.ts";
 import { useScopedSelection } from "../../../shared/lib/use-scoped-selection.ts";
-import { MediaBulkBar, MediaStatusBar } from "./media-bars.tsx";
+import { ScopeScroll } from "../../../shared/ui/scope-scroll.tsx";
+import { MediaBulkBar } from "./media-bars.tsx";
 import { MediaDetailPanel, type OpenEntryTarget } from "./media-detail-panel.tsx";
 import { MediaGrid } from "./media-grid.tsx";
 import { MediaHeader } from "./media-header.tsx";
@@ -35,7 +39,7 @@ export interface MediaPageProps {
 	onOpenEntry?: (target: OpenEntryTarget) => void;
 }
 
-/** 미디어 라이브러리 화면(`#/media?folder&file`). 쪽 이동은 앱 공통 상태 줄에 선다(앱 틀 밖이면 화면 아래에 따로 선다). */
+/** 미디어 라이브러리 화면(`#/media?folder&file`). */
 export function MediaPage(props: MediaPageProps) {
 	return (
 		<StatusBarScope>
@@ -62,10 +66,9 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 	const handleSelectFolder = useCallback(
 		(nextFolderId: string | null) => {
 			setSelectedIds(new Set());
-			data.setPage(1);
 			onSearchChange({ folder: nextFolderId ?? undefined, file: latestSearchRef.current.file });
 		},
-		[data.setPage, onSearchChange, setSelectedIds],
+		[onSearchChange, setSelectedIds],
 	);
 
 	const handleCloseDetail = useCallback(() => {
@@ -131,14 +134,6 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 		onTrashFile: (item: (typeof data.items)[number]) => actions.requestTrashFile(item.id),
 	};
 
-	const folderListing = useFolderListing({
-		scopeId: data.currentFolderId,
-		inSubfolder: data.showFolderShelf && Boolean(folder),
-		parentFolderId: data.parentFolderId,
-		children: data.visibleFolders,
-		limit: data.viewPrefs.view === "list" ? FOLDER_LIMIT.table : FOLDER_LIMIT.shelf,
-		keepId: actions.folders.keepId,
-	});
 	const ready = data.view !== "loading" && data.view !== "error";
 	const emptyState =
 		data.view === "noMatch" ? (
@@ -146,6 +141,8 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 		) : data.view === "emptyFolder" ? (
 			<MediaEmptyFolderState />
 		) : undefined;
+
+	const loadMore = <LoadMoreItems more={data.more} />;
 
 	// 패널 마운트는 URL 선택(`file`)에 묶어 파일 전환 시 언마운트·깜빡임을 없앤다.
 	const sidePanel =
@@ -163,6 +160,9 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 				onOpenEntry={onOpenEntry}
 			/>
 		) : undefined;
+
+	useStatusBarContext({ screen: "media" });
+	useStatusBarSidePanel(Boolean(sidePanel));
 
 	return (
 		<>
@@ -218,6 +218,7 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 						) : undefined
 					}
 				>
+					{ready ? <ScopeScroll scope={data.scrollScope} /> : null}
 					{data.view === "loading" ? (
 						<MediaLoadingState />
 					) : data.view === "error" ? (
@@ -227,7 +228,7 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 					) : data.viewPrefs.view === "list" ? (
 						<MediaTable
 							currentFolderId={data.currentFolderId}
-							folderListing={folderListing}
+							folderListing={data.folderListing}
 							items={data.items}
 							activeFileId={file}
 							selectedIds={effectiveSelectedIds}
@@ -238,6 +239,7 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 							pending={actions.pending}
 							transitioning={data.isTransitioning}
 							emptyState={emptyState}
+							loadMore={loadMore}
 							folderActions={folderActions}
 							fileActions={fileActions}
 							onCreateFolder={actions.openCreateFolder}
@@ -254,13 +256,14 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 					) : (
 						<MediaGrid
 							currentFolderId={data.currentFolderId}
-							folderListing={folderListing}
+							folderListing={data.folderListing}
 							items={data.items}
 							activeFileId={file}
 							selectedIds={effectiveSelectedIds}
 							pending={actions.pending}
 							transitioning={data.isTransitioning}
 							emptyState={emptyState}
+							loadMore={loadMore}
 							folderActions={folderActions}
 							fileActions={fileActions}
 							onCreateFolder={actions.openCreateFolder}
@@ -268,20 +271,6 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 						/>
 					)}
 				</PageShell>
-				<MediaStatusBar
-					sidePanelOpen={Boolean(sidePanel)}
-					pager={
-						ready
-							? {
-									page: data.paging.page,
-									totalPages: data.paging.totalPages,
-									pageSize: data.viewPrefs.pageSize,
-									onPageChange: data.setPage,
-									onPageSizeChange: data.selectPageSize,
-								}
-							: undefined
-					}
-				/>
 			</MediaDropZone>
 
 			<MediaDialogs

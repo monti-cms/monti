@@ -20,11 +20,25 @@ import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { swallowClickOfThisPress } from "../../../shared/ui/swallow-click.ts";
 import { resolveRowStatus } from "../model/rows.ts";
+import type { EntryMenuActions } from "./list-menus.tsx";
 
 interface EntryDragData {
 	kind: "entry";
 	ids: string[];
 	label: string;
+}
+
+/** 표의 줄과 시트의 타일이 같이 받는 글 한 편. */
+export interface EntryItemProps {
+	collection: string;
+	entry: Entry;
+	selectedLocale: string;
+	selected: boolean;
+	selectedIds: ReadonlySet<string>;
+	/** 원문이 바뀐 번역인지. */
+	outdated: boolean;
+	actions: EntryMenuActions;
+	onToggleSelect: (id: string, checked: boolean) => void;
 }
 
 interface FolderDragData {
@@ -135,12 +149,7 @@ export function useEntryItemDrag({
 	selectedLocale,
 	selected,
 	selectedIds,
-}: {
-	entry: Entry;
-	selectedLocale: string;
-	selected: boolean;
-	selectedIds: ReadonlySet<string>;
-}) {
+}: Pick<EntryItemProps, "entry" | "selectedLocale" | "selected" | "selectedIds">) {
 	const m = useMessages();
 	const { statusLabels } = usePublishCopy();
 	const rawTitle = titleOf(entry).trim();

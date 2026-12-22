@@ -1,9 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { createRootRoute, createRoute, createRouter, Outlet, redirect } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, Outlet, redirect, useLocation } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { schemaQueries } from "../entities/schema/api/queries.ts";
 import { EditorPage, EntrySideEditor } from "../pages/editor/index.ts";
-import { ListPage } from "../pages/list/index.ts";
+import { ListPage, type ListSearch } from "../pages/list/index.ts";
 import { MediaPage } from "../pages/media/index.ts";
 import { useAdminClient } from "../shared/api/provider.tsx";
 import { AdminFrame } from "./admin-frame.tsx";
@@ -51,9 +51,16 @@ const collectionsIndex = createRoute({
 	},
 });
 
+/** 목록에서 연 글은 돌아갈 목록 조건을 주소가 아니라 기록(history state)에 갖고 다닌다. 주소를 나눠도 남의 필터가 따라가지 않는다. */
+interface EditorOrigin {
+	listSearch?: ListSearch;
+}
+
 function CollectionListRoute() {
 	const { collection } = collectionRoute.useParams();
 	const search = collectionRoute.useSearch();
+	const { entry: openEntry, ...listConditions } = search;
+	const origin = { listSearch: listConditions };
 	const navigate = collectionRoute.useNavigate();
 	const client = useAdminClient();
 	const schema = useQuery(schemaQueries.get(client));
@@ -70,30 +77,19 @@ function CollectionListRoute() {
 	return (
 		<ListPage
 			collection={collection}
-			folder={search.folder}
-			q={search.q}
-			page={search.page}
-			locale={search.locale}
+			{...listConditions}
 			sidePanel={
-				isFieldOnly && search.entry ? (
+				isFieldOnly && openEntry ? (
 					<EntrySideEditor
 						collection={collection}
-						id={search.entry}
+						id={openEntry}
 						locale={search.locale}
 						folder={search.folder}
 						leaveGuard={navGuard.guard}
-						onClose={() =>
-							navigate({ search: { folder: search.folder, q: search.q, page: search.page, locale: search.locale } })
-						}
+						onClose={() => navigate({ search: listConditions })}
 						onOpenEntry={({ id: nextId, locale: nextLocale, replace }) =>
 							navigate({
-								search: {
-									folder: search.folder,
-									q: search.q,
-									page: search.page,
-									entry: nextId,
-									locale: nextLocale ?? search.locale,
-								},
+								search: { ...search, entry: nextId, locale: nextLocale ?? search.locale },
 								replace,
 								// `replace`는 새 글의 첫 저장과 번역 언어를 지운 뒤에만 쓴다. 이어지는 같은 세션이나 이미 버린 세션의 주소 교체라 묻지 않는다.
 								ignoreBlocker: replace,
@@ -104,24 +100,23 @@ function CollectionListRoute() {
 			}
 			onSearchChange={(next, options) =>
 				navigate({
-					search: { ...next, entry: search.entry },
+					search: { ...next, entry: openEntry },
 					replace: options?.replace,
 				})
 			}
 			onOpenEntry={({ id, locale }) =>
 				isFieldOnly
-					? navigate({ search: { folder: search.folder, q: search.q, page: search.page, entry: id, locale } })
-					: navigate({ to: "/c/$collection/$id", params: { collection, id }, search: { locale } })
+					? navigate({ search: { ...search, entry: id, locale } })
+					: navigate({ to: "/c/$collection/$id", params: { collection, id }, search: { locale }, state: origin })
 			}
 			onCreateEntry={({ locale, folderId, templateId }) =>
 				isFieldOnly
-					? navigate({
-							search: { folder: folderId ?? search.folder, q: search.q, page: search.page, entry: "new", locale },
-						})
+					? navigate({ search: { ...search, folder: folderId ?? search.folder, entry: "new", locale } })
 					: navigate({
 							to: "/c/$collection/$id",
 							params: { collection, id: "new" },
 							search: { locale, folder: folderId ?? undefined, template: templateId },
+							state: origin,
 						})
 			}
 		/>
@@ -144,6 +139,7 @@ function EntryEditorRoute() {
 	const collectionSchema = schema.data?.collections[collection];
 	const isFieldOnly = collectionSchema !== undefined && !collectionSchema.body;
 	const navGuard = useUnsavedRouteGuard();
+	const listSearch = useLocation({ select: ({ state }) => state.listSearch });
 
 	useEffect(() => {
 		if (!isFieldOnly) return;
@@ -167,12 +163,20 @@ function EntryEditorRoute() {
 			template={search.template}
 			folder={search.folder}
 			leaveGuard={navGuard.guard}
-			onBack={() => navigate({ to: "/c/$collection", params: { collection }, search: { locale: search.locale } })}
+			onBack={() =>
+				navigate({
+					to: "/c/$collection",
+					params: { collection },
+					// 떠나온 목록의 조건 그대로 돌아간다. 주소로 바로 열었으면 돌아갈 조건이 없어 보던 언어만 잇는다.
+					search: listSearch ?? { locale: search.locale },
+				})
+			}
 			onOpenEntry={({ id: nextId, locale: nextLocale, replace }) =>
 				navigate({
 					to: "/c/$collection/$id",
 					params: { collection, id: nextId },
 					search: { locale: nextLocale },
+					state: { listSearch },
 					replace,
 					// `replace`는 새 글의 첫 저장과 번역 언어를 지운 뒤에만 쓴다. 이어지는 같은 세션이나 이미 버린 세션의 주소 교체라 묻지 않는다.
 					ignoreBlocker: replace,
@@ -290,4 +294,5 @@ declare module "@tanstack/react-router" {
 	interface Register {
 		router: ReturnType<typeof createAdminRouter>;
 	}
+	interface HistoryState extends EditorOrigin {}
 }

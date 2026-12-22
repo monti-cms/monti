@@ -28,6 +28,16 @@ export function resolveRowStatus(
 	return { status: "untranslated", isFallback: true, sourceLocale: entry.source_locale };
 }
 
+/** 선택 언어의 번역이 원문보다 낡았는지. 원문 언어로 보는 글과 원문으로 대신 보이는 글은 아니다. */
+export function isOutdated(
+	entry: Entry,
+	selectedLocale: string,
+	outdatedCounts?: ReadonlyMap<string, number>,
+): boolean {
+	const { isFallback, sourceLocale } = resolveRowStatus(entry, selectedLocale);
+	return !isFallback && selectedLocale !== sourceLocale && (outdatedCounts?.get(entry.id) ?? 0) > 0;
+}
+
 /** 다건 관계·선택지 값을 최대 `maxVisible`(기본 2)개까지 쉼표로 잇고 남는 개수는 `+N`으로 줄인다. */
 export function summarizeValues(values: readonly string[], maxVisible = 2): string {
 	const cleaned = values.map((v) => v.trim()).filter((v) => v.length > 0);

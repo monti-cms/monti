@@ -915,6 +915,8 @@ export const AlignedScrollStaysPut: Story = {
 		await waitFor(() => expect(lastTarget()?.textContent).toContain("!"));
 		expect(Math.abs(vp.scrollTop - beforeType)).toBeLessThan(80);
 
+		// 커서를 둘 때 맨 위로 갔다가 글자를 치며 돌아온다. 돌아온 자리는 다음 프레임의 scroll 이벤트로 기억되므로 그 뒤에 끈다.
+		await new Promise(requestAnimationFrame);
 		const toggle = canvas.getByRole("button", { name: "행 맞춤" });
 		await userEvent.click(toggle);
 		const splitTargetVp = canvasElement.querySelector<HTMLElement>(

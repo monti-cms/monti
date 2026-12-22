@@ -151,8 +151,8 @@ export function deriveColumns(collection: Collection, labels: ColumnLabels): Col
 		defaultVisible: true,
 	};
 	return [
-		{ key: "status", label: labels.status, kind: "status", sortable: false, filterable: true, defaultVisible: true },
 		titleCol,
+		{ key: "status", label: labels.status, kind: "status", sortable: false, filterable: true, defaultVisible: true },
 		...visibleExtras,
 		...trailingSystemColumns(labels, slugDefaultVisible, optionalExtras),
 	];

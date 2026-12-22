@@ -1,4 +1,4 @@
-import { BulkActionBar, Button, Divider, Icon, LocaleMenu, Pager } from "@monti-cms/ui";
+import { BulkActionBar, Button, Divider, Icon, LocaleMenu } from "@monti-cms/ui";
 import { Trash2 } from "lucide-react";
 import type { Folder } from "../../../data/types.ts";
 import { BulkMoveFolderMenu } from "../../../entities/folder/ui/folder-dialogs.tsx";
@@ -11,35 +11,6 @@ import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { localeName } from "../../../shared/i18n/format.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 
-const PAGE_SIZES = [25, 50, 100] as const;
-
-interface ListPagerProps {
-	page: number;
-	totalPages: number;
-	pageSize: 25 | 50 | 100;
-	onPageChange: (nextPage: number) => void;
-	onPageSizeChange: (nextSize: 25 | 50 | 100) => void;
-}
-
-/** 상태 줄 왼쪽의 목록 쪽 이동과 쪽당 글 수. */
-function ListPager({ page, totalPages, pageSize, onPageChange, onPageSizeChange }: ListPagerProps) {
-	const m = useMessages();
-	return (
-		<Pager
-			page={page}
-			totalPages={totalPages}
-			previousLabel={m.list.previous}
-			nextLabel={m.list.next}
-			onPageChange={onPageChange}
-			pageSize={pageSize}
-			pageSizes={PAGE_SIZES}
-			pageSizeLabel={m.list.pageSize}
-			formatPageSize={m.list.perPage}
-			onPageSizeChange={onPageSizeChange}
-		/>
-	);
-}
-
 export interface ListStatusBarProps {
 	collection: string;
 	/** 사이트 언어. 둘 이상일 때만 언어 메뉴가 선다. */
@@ -49,26 +20,22 @@ export interface ListStatusBarProps {
 	onSelectLocale: (locale: string) => void;
 	/** 오른쪽 상세 패널이 열려 있는지. */
 	sidePanelOpen?: boolean;
-	/** 쪽 정보. 목록을 읽는 동안에는 없다. */
-	pager?: ListPagerProps;
 }
 
-/** 앱 공통 상태 줄에 목록의 맥락을 알리고, 왼쪽에 언어 메뉴 · 세로 구분선 · 쪽 이동을 꽂는다. */
+/** 앱 공통 상태 줄에 목록의 맥락을 알리고, 다국어 사이트면 왼쪽에 언어 메뉴를 꽂는다. */
 export function ListStatusBar({
 	collection,
 	locales,
 	locale,
 	onSelectLocale,
 	sidePanelOpen = false,
-	pager,
 }: ListStatusBarProps) {
 	const m = useMessages();
 	useStatusBarContext({ screen: "list", collection, locale });
 	useStatusBarSidePanel(sidePanelOpen);
-	const multilingual = locales.length > 1;
 	return (
 		<StatusBarStart>
-			{multilingual ? (
+			{locales.length > 1 ? (
 				<LocaleMenu
 					scope="site"
 					locales={locales.map((code) => ({ code, name: localeName(code, code) }))}
@@ -77,8 +44,6 @@ export function ListStatusBar({
 					labels={m.editor.translation.menu}
 				/>
 			) : null}
-			{multilingual && pager ? <Divider orientation="vertical" /> : null}
-			{pager ? <ListPager {...pager} /> : null}
 		</StatusBarStart>
 	);
 }

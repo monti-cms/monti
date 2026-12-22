@@ -2,20 +2,7 @@ import { BulkActionBar, Button, Divider, Icon } from "@monti-cms/ui";
 import { Trash2 } from "lucide-react";
 import type { Folder } from "../../../data/types.ts";
 import { BulkMoveFolderMenu } from "../../../entities/folder/ui/folder-dialogs.tsx";
-import { MediaPager, type MediaPagerProps } from "../../../entities/media/ui/media-pager.tsx";
-import {
-	StatusBarStart,
-	useStatusBarContext,
-	useStatusBarSidePanel,
-} from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-
-/** 앱 공통 상태 줄에 미디어 화면임을 알리고, 왼쪽에 쪽 이동을 꽂는다. 파일을 읽는 동안에는 쪽 이동이 없다. */
-export function MediaStatusBar({ pager, sidePanelOpen = false }: { pager?: MediaPagerProps; sidePanelOpen?: boolean }) {
-	useStatusBarContext({ screen: "media" });
-	useStatusBarSidePanel(sidePanelOpen);
-	return <StatusBarStart>{pager ? <MediaPager {...pager} /> : null}</StatusBarStart>;
-}
 
 export interface MediaBulkBarProps {
 	count: number;

@@ -41,3 +41,16 @@ export function listingView(state: ListingState): ListingView {
 	if (state.transitioning || state.itemCount > 0 || state.total > 0 || state.childFolderCount > 0) return "items";
 	return state.inFolder ? "emptyFolder" : "empty";
 }
+
+/** 이어 붙인 묶음에서 같은 id는 처음 나온 것만 남긴다. 읽는 사이에 글이 늘거나 자리가 밀리면 다음 묶음에 같은 것이 또 온다. */
+export function dedupeById<T extends { id: string }>(items: readonly T[]): T[] {
+	const seen = new Set<string>();
+	return items.filter(({ id }) => !seen.has(id) && seen.add(id));
+}
+
+/** 다음 묶음이 시작할 자리(지금까지 읽은 수). 다 읽었거나 빈 묶음이 왔으면 더 읽을 것이 없다. */
+export function nextOffset(batches: readonly { items: readonly unknown[]; total: number }[]): number | undefined {
+	const last = batches.at(-1);
+	const loaded = batches.reduce((sum, batch) => sum + batch.items.length, 0);
+	return last && last.items.length > 0 && loaded < last.total ? loaded : undefined;
+}

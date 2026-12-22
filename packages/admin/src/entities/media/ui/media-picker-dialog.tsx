@@ -10,17 +10,15 @@ import {
 	TileGrid,
 } from "@monti-cms/ui";
 import { ChevronRight, Upload } from "lucide-react";
-import { Fragment, useRef } from "react";
+import { Fragment, useLayoutEffect, useRef } from "react";
 import type { Folder, MediaItem } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { HeaderSearchForm } from "../../../shared/ui/header-search-form.tsx";
-import { FOLDER_LIMIT } from "../../folder/model/shelf.ts";
 import { FolderShelf } from "../../folder/ui/folder-shelf.tsx";
-import { useFolderListing } from "../../folder/ui/use-folder-collapse.ts";
+import { LoadMoreItems } from "../../folder/ui/load-more-items.tsx";
 import { mediaFolderHref, mediaMetaText } from "../model/media-file.ts";
 import { MediaKindMenu } from "./media-kind-menu.tsx";
 import { MediaLoadError } from "./media-load-error.tsx";
-import { MediaPager } from "./media-pager.tsx";
 import { MediaThumb } from "./media-thumb.tsx";
 import { type MediaPickerMode, useMediaPicker } from "./use-media-picker.ts";
 
@@ -122,21 +120,21 @@ function PickerTiles({ picker, many = false }: { picker: Picker; many?: boolean 
 
 function PickerBody({ picker, many }: { picker: Picker; many?: boolean }) {
 	const m = useMessages();
-	const listing = useFolderListing({
-		scopeId: picker.folderId,
-		inSubfolder: picker.showParent,
-		parentFolderId: picker.parentFolderId,
-		children: picker.folders,
-		limit: FOLDER_LIMIT.shelf,
-	});
+	const { folderId, search, kind } = picker;
+	const top = useRef<HTMLDivElement>(null);
+	// 보는 자리가 바뀌면 맨 위부터 보인다. 내려간 채로 두면 짧아진 목록의 끝이 보여 다음 묶음을 저절로 부른다.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: 자리가 바뀔 때마다 올린다.
+	useLayoutEffect(() => {
+		top.current?.scrollIntoView({ block: "start" });
+	}, [folderId, search, kind]);
 	if (picker.isError) return <MediaLoadError onRetry={picker.retry} />;
 	if (picker.isLoading) return <output className="text-ink-soft text-type-menu">{m.list.loading}</output>;
-	const filtered = picker.search !== "" || picker.kind !== "all";
+	const filtered = search !== "" || kind !== "all";
 	return (
-		<div className="flex min-h-full flex-col gap-4">
+		<div ref={top} className="flex min-h-full flex-col gap-4">
 			{picker.uploadError ? <Banner tone="error">{picker.uploadError}</Banner> : null}
 			<FolderShelf
-				listing={listing}
+				listing={picker.folderListing}
 				folderHref={mediaFolderHref}
 				actions={{ onOpenFolder: picker.openFolder, onOpenParent: picker.openFolder }}
 			/>
@@ -147,6 +145,7 @@ function PickerBody({ picker, many }: { picker: Picker; many?: boolean }) {
 					<EmptyState title={filtered ? m.media.noMatch.title : m.media.empty.title} />
 				</div>
 			)}
+			<LoadMoreItems more={picker.more} />
 		</div>
 	);
 }
@@ -184,16 +183,6 @@ export function MediaPickerDialog({ imageOnly = false, many = false, onClose, on
 			}
 			actions={
 				<>
-					<div className="me-auto">
-						<MediaPager
-							size="sm"
-							page={picker.paging.page}
-							totalPages={picker.paging.totalPages}
-							pageSize={picker.pageSize}
-							onPageChange={picker.setPage}
-							onPageSizeChange={picker.selectPageSize}
-						/>
-					</div>
 					<Button variant="quiet" size="sm" onClick={onClose}>
 						{m.cancel}
 					</Button>

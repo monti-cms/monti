@@ -55,7 +55,14 @@ export { Tab, TabList, TabPanel, type TabProps, Tabs } from "./components/ui/tab
 export { Textarea, type TextareaProps } from "./components/ui/textarea.tsx";
 export { Tooltip, type TooltipProps, TooltipProvider } from "./components/ui/tooltip.tsx";
 export { ActionInput, type ActionInputProps } from "./primitives/action-input.tsx";
-export { CountBadge, type CountBadgeProps, FieldAffix, type FieldAffixProps } from "./primitives/badge.tsx";
+export {
+	Badge,
+	type BadgeProps,
+	CountBadge,
+	type CountBadgeProps,
+	FieldAffix,
+	type FieldAffixProps,
+} from "./primitives/badge.tsx";
 export {
 	type BrandSize,
 	MontiEyes,

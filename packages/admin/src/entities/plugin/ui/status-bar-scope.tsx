@@ -76,7 +76,7 @@ export function useStatusBarSidePanel(open: boolean) {
 	}, [setSidePanelOpen, open]);
 }
 
-/** 상태 줄 왼쪽 묶음(언어 메뉴 · 쪽 정보)에 꽂는다. */
+/** 상태 줄 왼쪽 묶음(언어 메뉴)에 꽂는다. */
 export function StatusBarStart({ children }: { children: ReactNode }) {
 	const { startSlot } = useStatusBarState();
 	return startSlot ? createPortal(children, startSlot) : null;

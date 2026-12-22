@@ -1,9 +1,9 @@
 import { ContextMenu, PageCanvas, TileCard, TileGrid } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { MediaItem } from "../../../data/types.ts";
+import type { FolderListing } from "../../../entities/folder/model/shelf.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import { FolderShelf } from "../../../entities/folder/ui/folder-shelf.tsx";
-import type { FolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
 import { mediaFolderHref, mediaMetaText } from "../../../entities/media/model/media-file.ts";
 import { MediaThumb } from "../../../entities/media/ui/media-thumb.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -25,6 +25,8 @@ export interface MediaGridProps {
 	transitioning?: boolean;
 	/** 필터 결과가 없거나 하위 폴더가 비었을 때 폴더 선반 아래에 표시할 빈 상태 안내. */
 	emptyState?: ReactNode;
+	/** 격자 끝의 이어 불러오기. */
+	loadMore?: ReactNode;
 	folderActions: FolderMenuActions & { onOpenParent: (folderId: string | null) => void };
 	fileActions: MediaFileMenuActions;
 	onCreateFolder: () => void;
@@ -41,6 +43,7 @@ export function MediaGrid({
 	pending = false,
 	transitioning = false,
 	emptyState,
+	loadMore,
 	folderActions,
 	fileActions,
 	onCreateFolder,
@@ -96,6 +99,7 @@ export function MediaGrid({
 							</TileGrid>
 						)}
 					</div>
+					{loadMore}
 				</PageCanvas>
 			}
 		>

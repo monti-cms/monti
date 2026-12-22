@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Folder } from "../../../data/types.ts";
-import { folderPlace, type ListingState, listingView } from "./listing.ts";
+import { folderPlace, type ListingState, listingView, nextOffset } from "./listing.ts";
 
 const folder = (id: string): Folder => ({ id, scope: "media", name: id, parent_id: null, created_at: new Date(0) });
 
@@ -51,5 +51,19 @@ describe("listingView", () => {
 		expect(listingView({ ...base, childFolderCount: 1 })).toBe("items");
 		expect(listingView({ ...base, total: 2 })).toBe("items");
 		expect(listingView({ ...base, transitioning: true })).toBe("items");
+	});
+});
+
+describe("nextOffset", () => {
+	const batch = (count: number, total: number) => ({ items: Array.from({ length: count }, () => ({})), total });
+
+	it("남은 항목이 있으면 지금까지 읽은 수에서 이어 읽고, 다 읽었으면 멈춘다", () => {
+		expect(nextOffset([batch(50, 65)])).toBe(50);
+		expect(nextOffset([batch(50, 65), batch(15, 65)])).toBeUndefined();
+		expect(nextOffset([batch(0, 0)])).toBeUndefined();
+	});
+
+	it("빈 묶음이 오면 전체 수가 더 크더라도 더 읽지 않는다", () => {
+		expect(nextOffset([batch(50, 65), batch(0, 65)])).toBeUndefined();
 	});
 });

@@ -22,7 +22,7 @@ describe("말 한 벌", () => {
 					: [key],
 			);
 		expect(keys(en)).toEqual(keys(ko));
-		expect(ko.list.perPage(25)).toBe("25개씩");
+		expect(ko.media.count(1000)).toBe("1,000개");
 		expect(localeName("ko", "ko")).toBe("한국어");
 	});
 });

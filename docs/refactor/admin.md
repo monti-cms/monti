@@ -4,7 +4,7 @@
 
 ## 1. core에서 받는 일
 
-- 목록의 열 너비·숨김·순서·페이지 크기·보기 방식, 최근 본 항목, 접힘 상태, 안내 닫기, 관리자 표시 언어 등 개인 UI 상태는 브라우저 `localStorage`에서 관리한다. `list.savePrefs`, `admin.setPreference`와 이를 위한 서버 저장을 복원하지 않는다.
+- 목록의 열 너비·숨김·순서·보기 방식, 최근 본 항목, 안내 닫기, 관리자 표시 언어 등 개인 UI 상태는 브라우저 `localStorage`에서 관리한다. `list.savePrefs`, `admin.setPreference`와 이를 위한 서버 저장을 복원하지 않는다.
 - 관리자 표시 언어는 admin·Next 연결 쪽의 브라우저 설정으로 관리한다. core의 `MontiConfig.language`와 사이트 공통 표시 언어 설정은 제거한다(2026-11-18, 소유자와 정함). 미설정 시 선택할 기본 언어와 `localStorage` 키는 이 패키지의 테스트 계획 전에 정한다. 콘텐츠 언어 목록인 `schema.locales`와 연결하거나 중복 저장하지 않는다.
 - 공통 사이트 설정·컬렉션·필드 라벨과 배치는 core가 읽는 `monti.config.ts`·`monti.schema.ts`의 값이다. 개인 보기 상태와 섞어 저장하지 않는다.
 - `kind: "screen"`으로 정의하던 `screen.openEntry`, `list.show`, `list.select`는 화면과 AI가 주고받는 UI 도구로 옮긴다. DB Operation으로 만들지 않는다.
@@ -116,7 +116,7 @@ packages/admin/src/
 
 무거운 브라우저 조작(복잡한 드래그앤드롭 포인터 경로 시뮬레이션, 하드코딩된 `setTimeout` 대기)을 자동 테스트로 억지 구현하지 않고, 검증 대상에 따라 4곳으로 명확히 나눈다. `happy-dom`과 `renderToStaticMarkup` 문자열 테스트는 완전히 제거했다.
 
-1. **복잡한 로직 · 상태 전이 → `**/model/**` 순수 Node `unit` 테스트 (`pnpm test`)**: 열 순서 변경 계산, 페이지 클램핑, 발행 검증, 충돌 diff, 블록 트리 분할/병합, 잠금 규칙은 React/DOM 없이 순수 함수로 빼서 빠르게 검증한다.
+1. **복잡한 로직 · 상태 전이 → `**/model/**` 순수 Node `unit` 테스트 (`pnpm test`)**: 열 순서 변경 계산, 이어 불러오기 묶음 병합·오프셋 계산, 발행 검증, 충돌 diff, 블록 트리 분할/병합, 잠금 규칙은 React/DOM 없이 순수 함수로 빼서 빠르게 검증한다.
 2. **브라우저 필수 동작 · 접근성 → Storybook 브라우저 스토리 테스트 (`pnpm test:stories`, `@storybook/addon-vitest` + `@storybook/addon-a11y` + Playwright Chromium)**: 실제 렌더 크래시, axe 접근성, 팝오버/모달 열림·ESC 닫힘·포커스 이동 등 짧고 결정적인 `play`만 검증한다. 브라우저 API 도우미(`localStorage`, `matchMedia`)는 `*.browser.test.ts`로 실제 Chromium에서 실행한다. 작업 중에는 `npx storybook tools test run --changed`로 변경 영향 스토리만 돌리고, 전체는 CI의 `stories` job이 돌린다(5.3). 시험 페이지는 웹 글꼴(Pretendard)이 실리지 않으면 멈춘다.
 3. **실서버 통합 흐름 → Playwright E2E (실제 HTTP/AI 서버 연동 시 추가)**: 로그인 · 저장 · 발행 · 새로고침 · 휴지통 복원 · AI 승인 등 핵심 골든 패스 5~10개만 실제 서버+DB 위에서 검증한다.
 4. **시각 완성도 · 촉감 · 드래그 실사용감 · 상식적 UX → 실제 브라우저 눈 검수 (`chrome-devtools-mcp` / `ui-review` + 오너 확인)**: 자동 테스트 코드로 억지 구현하지 않는다.

@@ -1,7 +1,7 @@
 import type { Folder } from "../../../data/types.ts";
+import type { FolderListing } from "../../../entities/folder/model/shelf.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import { FolderShelfGrid, FolderTile, ParentFolderTile } from "../../../entities/folder/ui/folder-shelf.tsx";
-import type { FolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
 import { folderHref, useFolderDragAndDrop, useFolderDroppable } from "./list-dnd.tsx";
 
 function DroppableParentTile({
@@ -60,10 +60,10 @@ export function ListSheetFolderShelf({
 	folderActions: FolderMenuActions;
 	onSelectFolder: (folderId: string | null) => void;
 }) {
-	const { inSubfolder, parentFolderId, folders, toggle } = listing;
+	const { inSubfolder, parentFolderId, folders } = listing;
 	if (!inSubfolder && folders.length === 0) return null;
 	return (
-		<FolderShelfGrid toggle={toggle}>
+		<FolderShelfGrid>
 			{inSubfolder ? (
 				<DroppableParentTile collection={collection} parentFolderId={parentFolderId} onSelectFolder={onSelectFolder} />
 			) : null}

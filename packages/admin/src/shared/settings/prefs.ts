@@ -25,23 +25,18 @@ const PREFS = {
 	language: { schema: z.enum(["ko", "en"]), fallback: "ko" },
 	/** 화면 모드(사이드바 바닥). */
 	screenMode: { schema: z.enum(["system", "light", "dark"]), fallback: "system" },
-	/** 목록 보기: 한 쪽의 행 수, 목록/시트 보기, 미디어를 격자나 목록으로. */
+	/** 글 목록 보기: 목록/시트. */
 	listView: {
-		schema: z.object({
-			pageSize: z.union([z.literal(25), z.literal(50), z.literal(100)]),
-			mediaLayout: z.enum(["grid", "list"]),
-			view: z.enum(["list", "sheet"]).optional(),
-		}),
-		fallback: { pageSize: 25, mediaLayout: "grid" },
+		schema: z.object({ view: z.enum(["list", "sheet"]) }),
+		fallback: { view: "list" },
 	},
-	/** 미디어 보기: 그리드/목록 보기, 한 쪽의 파일 수, 목록 표 열 너비. */
+	/** 미디어 보기: 그리드/목록 보기, 목록 표 열 너비. */
 	mediaView: {
 		schema: z.object({
 			view: z.enum(["grid", "list"]),
-			pageSize: z.union([z.literal(24), z.literal(48), z.literal(96)]),
 			columnWidths: z.record(z.string().min(1), z.number().finite().min(5).max(10000)).optional(),
 		}),
-		fallback: { view: "grid", pageSize: 24 },
+		fallback: { view: "grid" },
 	},
 	/** 컬렉션별 목록 열 설정(차례 · 숨김 · 너비). */
 	listColumns: {

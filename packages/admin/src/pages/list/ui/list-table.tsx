@@ -13,14 +13,13 @@ import {
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
 import type { Entry } from "../../../data/types.ts";
+import type { FolderListing } from "../../../entities/folder/model/shelf.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
-import { FolderToggleRow } from "../../../entities/folder/ui/folder-table-rows.tsx";
-import type { FolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { MIN_COL_PX } from "../../../shared/lib/column-widths.ts";
 import { useResizableColumns } from "../../../shared/ui/data-table.tsx";
 import { type ColumnDef, columnAlign, defaultColumnSize } from "../model/columns.ts";
-import type { HeaderCheckState, RowStatus } from "../model/rows.ts";
+import { type HeaderCheckState, isOutdated, type RowStatus } from "../model/rows.ts";
 import { ColumnFilterPopover } from "./list-column-controls.tsx";
 import { ColumnsSettingsPopover } from "./list-columns-popover.tsx";
 import type { FilterOption } from "./list-filter-options.tsx";
@@ -33,7 +32,7 @@ export interface ListTableProps {
 	visibleColumns: readonly ColumnDef[];
 	hiddenColumns: ReadonlySet<string>;
 	columnWidths?: Readonly<Record<string, number>>;
-	/** 상위 폴더로 줄 · 보이는 하위 폴더 · 접기 토글. */
+	/** 상위 폴더로 줄 · 하위 폴더. */
 	folderListing: FolderListing;
 	entries: readonly Entry[];
 	selectedLocale: string;
@@ -46,6 +45,8 @@ export interface ListTableProps {
 	fieldFilters: Record<string, readonly string[]>;
 	filterOptions: Record<string, readonly FilterOption[]>;
 	relationLookup: Record<string, ReadonlyMap<string, string>>;
+	/** 글마다 원문이 바뀐 항목 수. 아직 모르거나 못 읽었으면 없다. */
+	outdatedCounts?: ReadonlyMap<string, number>;
 	canvasActions: CanvasMenuActions;
 	folderActions: FolderMenuActions;
 	entryActions: EntryMenuActions;
@@ -65,12 +66,14 @@ export interface ListTableProps {
 	transitioning?: boolean;
 	/** 필터 결과가 없거나 하위 폴더가 비었을 때 표 머리(`<thead>`)와 폴더 줄은 유지한 채 아래쪽에 표시할 빈 상태 안내. */
 	emptyState?: ReactNode;
+	/** 표 끝의 이어 불러오기. */
+	loadMore?: ReactNode;
 }
 
 function minWidthForColumn(col?: ColumnDef): number {
 	if (col?.kind === "status") return 100;
 	if (col?.kind === "created" || col?.kind === "updated") return 92;
-	if (col?.kind === "title") return 120;
+	if (col?.kind === "title") return 152;
 	return MIN_COL_PX;
 }
 
@@ -93,6 +96,7 @@ export function ListTable({
 	fieldFilters,
 	filterOptions,
 	relationLookup,
+	outdatedCounts,
 	canvasActions,
 	folderActions,
 	entryActions,
@@ -110,6 +114,7 @@ export function ListTable({
 	onSelectFolder,
 	transitioning = false,
 	emptyState,
+	loadMore,
 }: ListTableProps) {
 	const m = useMessages();
 	const resizableColumns = useMemo(
@@ -127,10 +132,6 @@ export function ListTable({
 		onResize: onResizeColumns,
 		onReset: onResetColumnWidths,
 	});
-	const titleColIndex = Math.max(
-		0,
-		visibleColumns.findIndex((col) => col.kind === "title"),
-	);
 
 	return (
 		<ContextMenu
@@ -184,7 +185,7 @@ export function ListTable({
 													/>
 												) : col.sortable ? (
 													<Button variant="quiet" size="xs" onClick={() => onSort(col.key)}>
-														<span>{col.label}</span>
+														<span className="min-w-0 truncate">{col.label}</span>
 														{isSorted ? <Icon icon={order === "asc" ? ArrowUp : ArrowDown} size="sm" /> : null}
 													</Button>
 												) : (
@@ -209,8 +210,7 @@ export function ListTable({
 									<ParentFolderTableRow
 										collection={collection}
 										parentFolderId={folderListing.parentFolderId}
-										visibleColumns={visibleColumns}
-										titleColIndex={titleColIndex}
+										columnCount={visibleColumns.length}
 										onOpenFolder={onSelectFolder}
 									/>
 								) : null}
@@ -219,18 +219,10 @@ export function ListTable({
 										key={folder.id}
 										collection={collection}
 										folder={folder}
-										visibleColumns={visibleColumns}
-										titleColIndex={titleColIndex}
+										columnCount={visibleColumns.length}
 										actions={folderActions}
 									/>
 								))}
-								{folderListing.toggle ? (
-									<FolderToggleRow
-										toggle={folderListing.toggle}
-										columns={visibleColumns.map((col) => ({ key: col.key, grow: col.kind === "title" }))}
-										nameColIndex={titleColIndex}
-									/>
-								) : null}
 								{entries.map((entry) => (
 									<EntryTableRow
 										key={entry.id}
@@ -241,6 +233,7 @@ export function ListTable({
 										selected={selectedIds.has(entry.id)}
 										selectedIds={selectedIds}
 										relationLookup={relationLookup}
+										outdated={isOutdated(entry, selectedLocale, outdatedCounts)}
 										actions={entryActions}
 										onToggleSelect={onToggleSelect}
 									/>
@@ -248,6 +241,7 @@ export function ListTable({
 							</TableBody>
 						</Table>
 						{emptyState ? <div className="flex flex-1 items-center justify-center py-16">{emptyState}</div> : null}
+						{loadMore}
 					</div>
 				</PageCanvas>
 			}

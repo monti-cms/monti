@@ -29,8 +29,6 @@ function folderError(m: Messages, error: unknown): string {
 export function useFolderActions({ scope, lock, notify, invalidate }: FolderActionDeps) {
 	const client = useAdminClient();
 	const m = useMessages();
-	// 방금 만들거나 이름을 바꾼 폴더: 폴더가 접혀 있어도 보이게 한다.
-	const [keepId, setKeepId] = useState<string | null>(null);
 	const [dialog, setDialog] = useState<FolderDialogState | null>(null);
 	const [error, setError] = useState<string | null>(null);
 
@@ -45,11 +43,8 @@ export function useFolderActions({ scope, lock, notify, invalidate }: FolderActi
 			lock.run(async () => {
 				if (!dialog) return;
 				try {
-					const saved =
-						dialog.mode === "create"
-							? await client.folders.create({ scope, name, parent_id: dialog.parentId })
-							: await client.folders.update({ id: dialog.folder.id, name });
-					setKeepId(saved.id);
+					if (dialog.mode === "create") await client.folders.create({ scope, name, parent_id: dialog.parentId });
+					else await client.folders.update({ id: dialog.folder.id, name });
 					await invalidate();
 					setDialog(null);
 					notify(dialog.mode === "create" ? m.list.folderCreated : m.list.folderRenamed);
@@ -97,7 +92,6 @@ export function useFolderActions({ scope, lock, notify, invalidate }: FolderActi
 	);
 
 	return {
-		keepId,
 		dialog,
 		error,
 		openCreate: (parentId: string | null) => openDialog({ mode: "create", parentId }),

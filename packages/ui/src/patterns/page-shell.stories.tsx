@@ -160,9 +160,12 @@ export const WithFloatingBarAndInspector: Story = {
 			</FloatingPanel>
 		),
 	},
-	play: async ({ canvas }) => {
+	play: async ({ canvas, canvasElement }) => {
 		await expect(canvas.getByRole("toolbar", { name: "일괄 작업" })).toBeVisible();
 		await expect(canvas.getByRole("heading", { name: "상세" })).toBeVisible();
+		// 떠 있는 막대(아래 16 + 높이 44px)가 본문의 끝을 가리지 않는다.
+		const body = canvasElement.querySelector('[data-slot="page-shell-body"]') as HTMLElement;
+		await expect(getComputedStyle(body).paddingBottom).toBe("80px");
 	},
 };
 

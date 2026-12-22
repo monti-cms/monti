@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fireEvent, screen, waitFor, within } from "storybook/test";
+import { scrollToEnd } from "../fixtures/batches.ts";
 import { deployPlugin } from "../fixtures/plugins.tsx";
+import { fixturesOf } from "../fixtures/scenarios.ts";
 import { AdminAt, resetStorySearch } from "./admin-story-host.tsx";
 
 const meta = {
@@ -52,11 +54,13 @@ export const ExtremeList: Story = {
 		await userEvent.keyboard("{Escape}");
 		await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
 
-		// 폴더가 많으면 시트에서는 앞의 7개만 보이고, 모두 보기로 펼친다.
+		// 맨 위 폴더는 아무리 많아도 표와 시트에 모두 보인다.
+		const rootFolders = fixturesOf("extreme").folders.filter(({ scope, parent_id }) => scope === "posts" && !parent_id);
+		expect(canvasElement.querySelectorAll('tbody a[href*="?folder="]')).toHaveLength(rootFolders.length);
 		await userEvent.click(canvas.getByRole("radio", { name: "시트 보기" }));
-		await waitFor(() => expect(canvasElement.querySelectorAll('[data-slot="folder-tile"]').length).toBe(7));
-		await userEvent.click(canvas.getByRole("button", { name: /^폴더 \d+개 모두 보기$/ }));
-		await waitFor(() => expect(canvasElement.querySelectorAll('[data-slot="folder-tile"]').length).toBeGreaterThan(70));
+		await waitFor(() =>
+			expect(canvasElement.querySelectorAll('[data-slot="folder-tile"]')).toHaveLength(rootFolders.length),
+		);
 	},
 };
 
@@ -120,14 +124,6 @@ async function backReturnsToMedia(canvas: { getByRole: typeof screen.getByRole }
 	await waitFor(() => expect(canvas.getByRole("heading", { name: /^미디어/ })).toBeVisible(), { timeout: 5000 });
 }
 
-export const RegressionBackAfterPageCorrection: Story = {
-	name: "회귀: 없는 쪽 번호로 들어가 바로잡힌 목록에서 뒤로 가면 앞 화면으로 돌아간다",
-	args: { hash: "#/media" },
-	play: async ({ canvas }) => {
-		await backReturnsToMedia(canvas, "#/c/posts?page=99");
-	},
-};
-
 export const RegressionBackAfterFolderCorrection: Story = {
 	name: "회귀: 없는 폴더로 들어가 바로잡힌 목록에서 뒤로 가면 앞 화면으로 돌아간다",
 	args: { hash: "#/media" },
@@ -152,18 +148,17 @@ export const RegressionBackToCollectionKeepsFolder: Story = {
 };
 
 export const RegressionSwitchCollectionStartsFresh: Story = {
-	name: "회귀: 폴더와 검색어, 2쪽이 걸린 글 목록에서 사이드바로 다른 컬렉션에 가면 맨 위 폴더의 1쪽을 빈 검색창으로 연다",
+	name: "회귀: 폴더와 검색어, 정렬이 걸린 글 목록에서 사이드바로 다른 컬렉션에 가면 맨 위 폴더를 빈 검색창과 기본 정렬로 연다",
 	args: {
-		hash: "#/c/posts?folder=00000002-0000-4000-8000-000000000007&q=post&page=2",
+		hash: "#/c/posts?folder=00000002-0000-4000-8000-000000000007&q=post&sort=title&order=asc",
 		scenario: "extreme",
 		// 없는 폴더를 화면이 바로잡기 전에, 사이드바가 연 주소를 먼저 본다.
 		delay: 200,
 	},
 	play: async ({ canvas, canvasElement, args, userEvent }) => {
 		const search = () => canvas.getByPlaceholderText<HTMLInputElement>("검색");
-		await canvas.findByText(/^2 \/ \d+$/, undefined, { timeout: 5000 });
 		// 폴더와 검색어가 함께 걸렸을 때만 나오는 안내다.
-		await canvas.findByText(/전체에서 검색/);
+		await canvas.findByText(/전체에서 검색/, undefined, { timeout: 5000 });
 		await waitFor(() => {
 			if (search().value !== "post" || window.location.hash !== args.hash) throw new Error("조건이 다 걸리지 않았다");
 		});
@@ -176,7 +171,62 @@ export const RegressionSwitchCollectionStartsFresh: Story = {
 		});
 		expect(window.location.hash).toBe("#/c/tags");
 		await waitFor(() => expect(canvas.getByRole("heading", { name: /^태그.*250/ })).toBeVisible(), { timeout: 5000 });
-		expect([search().value, canvas.getByText(/^\d+ \/ \d+$/).textContent]).toEqual(["", "1 / 10"]);
+		expect([search().value, canvas.getByRole("columnheader", { name: /생성일/ }).ariaSort]).toEqual(["", "descending"]);
+	},
+};
+
+export const RegressionEditorBackRestoresList: Story = {
+	name: "회귀: 거르고 정렬해 이어 불러온 목록에서 글을 열었다가 돌아오면 주소 조건, 불러온 글, 스크롤 자리가 그대로다",
+	args: { hash: "#/c/posts?q=post", scenario: "extreme" },
+	play: async ({ canvas, canvasElement, userEvent }) => {
+		const entryLinks = () => Array.from(canvasElement.querySelectorAll<HTMLElement>('tbody a[href^="#/c/posts/"]'));
+		await waitFor(() => expect(entryLinks()).toHaveLength(50), { timeout: 5000 });
+		await userEvent.click(canvas.getByRole("button", { name: "상태" }));
+		await userEvent.click(await screen.findByRole("checkbox", { name: "발행됨" }));
+		await userEvent.keyboard("{Escape}");
+		await userEvent.click(canvas.getByRole("button", { name: "제목" }));
+		await waitFor(() => {
+			if (!/status=.*sort=title/.test(window.location.hash)) throw new Error("조건이 아직 주소에 없다");
+			if (canvasElement.querySelector("tbody")?.ariaBusy) throw new Error("아직 바꾸는 중이다");
+		});
+		scrollToEnd(await canvas.findByRole("button", { name: "더 보기" }));
+		await waitFor(() => expect(entryLinks()).toHaveLength(100), { timeout: 5000 });
+
+		const opened = entryLinks()[70] as HTMLElement;
+		const title = opened.textContent as string;
+		opened.scrollIntoView({ block: "center" });
+		const place = () => {
+			const row = entryLinks()[70];
+			return [
+				window.location.hash,
+				entryLinks().length,
+				row?.textContent,
+				Math.round(row?.getBoundingClientRect().top ?? 0),
+			];
+		};
+		const before = place();
+		await userEvent.click(opened);
+		await waitFor(() => expect(canvas.getByRole<HTMLTextAreaElement>("textbox", { name: "제목" }).value).toBe(title), {
+			timeout: 5000,
+		});
+		await userEvent.click(canvas.getByRole("button", { name: "글 목록" }));
+		await waitFor(() => expect(place()).toEqual(before), { timeout: 5000 });
+		expect(canvas.getByRole("button", { name: "상태 필터 지우기" })).toBeInTheDocument();
+	},
+};
+
+export const RegressionSidePanelKeepsListSearch: Story = {
+	name: "회귀: 정렬한 태그 목록에서 태그를 옆 패널로 열고 닫아도 주소의 정렬이 남는다",
+	args: { hash: "#/c/tags?sort=name&order=asc" },
+	play: async ({ canvas, canvasElement, userEvent }) => {
+		await waitFor(() => expect(canvasElement.querySelector('tbody a[href^="#/c/tags/"]')).toBeVisible(), {
+			timeout: 5000,
+		});
+		await userEvent.click(canvasElement.querySelector('tbody a[href^="#/c/tags/"]') as HTMLElement);
+		await canvas.findByRole("textbox", { name: "이름" }, { timeout: 5000 });
+		expect(window.location.hash).toContain("sort=name&order=asc");
+		await userEvent.click(canvas.getByRole("button", { name: "상세 닫기" }));
+		await waitFor(() => expect(window.location.hash).toBe("#/c/tags?sort=name&order=asc&locale=ko"));
 	},
 };
 

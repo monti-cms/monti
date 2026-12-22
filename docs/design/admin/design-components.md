@@ -162,8 +162,8 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 
 목록 화면의 표다. 스토리: `table.stories.tsx`.
 
-- 줄 사이 선이 없다. 짝수 줄은 `row-stripe`, 가리킨 줄은 `row-hover`, 고른 줄(`selected`)과 끌어 놓을 줄(`dropTarget`)은 `row-selected`로 칠하고, 이어서 고른 줄은 모서리를 이어 붙인다. 끄는 중인 줄(`dragging`)은 40%로 흐려지고, `TableBody`가 `aria-busy`면 표 전체가 60%로 흐려진다.
-- 머리는 위에 붙어 서고(`sticky`), 흰 판 바탕에 `line` 밑줄, 높이 36px, `caption` 600 흐린 글자다. 셀은 높이 40px에 좌우 안쪽 여백 12px(첫 셀 앞 · 끝 셀 뒤는 10px)이고, 줄 양 끝 모서리는 `control`이다.
+- 줄 사이에 선도 줄무늬도 없다. 가리킨 줄은 `row-hover`, 고른 줄(`selected`)과 끌어 놓을 줄(`dropTarget`)은 `row-selected`로 칠하고, 이어서 고른 줄은 모서리를 이어 붙인다. 끄는 중인 줄(`dragging`)은 40%로 흐려지고, `TableBody`가 `aria-busy`면 표 전체가 60%로 흐려진다.
+- 머리는 위에 붙어 서고(`sticky`), 흰 판 바탕에 `line` 밑줄, 높이 36px, `caption` 600 흐린 글자다. 머리 밑줄과 첫 줄 사이는 4px 띄운다. 셀은 높이 40px에 좌우 안쪽 여백 12px(첫 셀 앞 · 끝 셀 뒤는 10px)이고, 줄 양 끝 모서리는 `control`이다.
 - 셀 배치는 `align`(`start` · `end`), `compact`(체크 상자나 아이콘만 든 셀), `grow`(남는 폭을 차지하는 제목, 넘치면 말줄임)로 정한다.
 - `layout="fixed"`면 `TableHead`의 `widthPercent`로 폭을 나눈다. `onResize`를 주면 머리 오른쪽에 24px 폭의 열 너비 핸들이 서서 끌거나 ← →(16px씩)로 옆 열과 폭을 나누고, Home이나 두 번 누르기로 기본값으로 돌린다. `interactive`는 필터 · 정렬 버튼이 든 머리 셀이다.
 
@@ -216,6 +216,13 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 ### Icon
 
 Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20px)로 그린다. 늘 장식(`aria-hidden`)이다. `soft`면 옆 글자보다 흐린 `ink-soft`로 그린다. 스토리: `icon.stories.tsx`.
+
+### Badge · CountBadge · FieldAffix
+
+이름 옆의 작은 표시다. 스토리: `badge.stories.tsx`.
+
+- `Badge`는 한두 낱말의 상태 말(`원문 바뀜`)이다. `fill` 바탕에 `control` 모서리, `caption` 500 글자, 좌우 안쪽 여백 6px이고 좁은 자리에서도 줄지 않는다. `tone="warning"`이면 글자가 `status-changed`, 기본은 흐린 글자다.
+- `CountBadge`는 참 원 모양의 개수, `FieldAffix`는 입력칸 옆에 같은 높이(32px)로 붙는 고정 글자(`.png`)다.
 
 ### LocaleBadge
 
@@ -296,7 +303,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 - 왼쪽에 `sidebar`, 가운데에 흰 판(`block`, `rounded-block`, 그림자 없음, 틀과 8px 사이), 판 아래 틀 위에 `statusBar`가 선다. 판 안은 ScrollArea(`layout="page"`)이고 `header` · `tabs` · 본문이 차례로 쌓인다.
 - `width`는 `full`(목록 · 미디어 · 휴지통)과 `content`(설정 · 도구, 왼쪽 정렬 최대 640px, 구역 사이 32px)다.
-- `floatingBar`(BulkActionBar)는 판 아래 가운데에서 16px 위에 뜬다. `toast`는 그 위에 뜨고, 막대가 있으면 72px, 없으면 16px 위에 선다. `sidePanel`은 판 오른쪽에 서고, 좁은 창에서는 판 위로 겹친다.
+- `floatingBar`(BulkActionBar)는 판 아래 가운데에서 16px 위에 뜨고, 떠 있는 동안 본문 아래 여백이 24px에서 80px로 늘어 마지막 줄을 가리지 않는다. `toast`는 그 위에 뜨고, 막대가 있으면 72px, 없으면 16px 위에 선다. `sidePanel`은 판 오른쪽에 서고, 좁은 창에서는 판 위로 겹친다.
 
 #### PageHeader · HeaderCrumbButton
 
@@ -380,6 +387,14 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 - 최소 높이 48px, 모서리 `rounded-around-2`, 안쪽 여백은 아이콘 쪽 14 · 글자 쪽 16px(버튼이 있으면 뒤 10px), 사이 8px이고, 글자는 `control` 단계 600, 앞에 16px 아이콘이 선다.
 - `tone="info"`는 `fill` 바탕에 흐린 `Info` 아이콘이고 `role="status"`로 알린다. `tone="error"`는 `danger-soft` 바탕 + `danger-line` 테두리에 빨간 글자와 `CircleAlert` 아이콘이고 `role="alert"`로 알린다.
+
+#### LoadMore
+
+목록 끝에서 다음 묶음을 이어 부른다. 스토리: `load-more.stories.tsx`.
+
+- 가운데에 28px `secondary` 버튼(`더 보기`)이 위아래 16px 여백으로 선다. 버튼이 화면에 들어오면 저절로 부르고, 눌러도 부른다. 부르는 동안(`loading`)은 버튼이 꺼진 채 도는 표시를 보인다.
+- `error`를 주면 버튼 위 12px에 오류 띠(`Banner`)가 서고, 버튼을 눌러야 다시 부른다. `paused`면 저절로 부르지 않고 누를 수만 있다.
+- 남은 것이 없으면 쓰는 쪽이 세우지 않는다.
 
 #### BulkActionBar
 

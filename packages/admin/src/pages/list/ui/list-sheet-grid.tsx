@@ -1,14 +1,14 @@
-import { ContextMenu, Icon, LocaleBadge, PageCanvas, StatusGlyph, TileCard, TileGrid } from "@monti-cms/ui";
+import { Badge, ContextMenu, Icon, LocaleBadge, PageCanvas, StatusGlyph, TileCard, TileGrid } from "@monti-cms/ui";
 import { FileText } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Entry } from "../../../data/types.ts";
+import type { FolderListing } from "../../../entities/folder/model/shelf.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
-import type { FolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { withOccurrenceKeys } from "../../../shared/lib/occurrence-keys.ts";
 import type { ColumnDef } from "../model/columns.ts";
-import { extractCoverMediaId, extractPreviewLines } from "../model/rows.ts";
-import { useEntryItemDrag } from "./list-dnd.tsx";
+import { extractCoverMediaId, extractPreviewLines, isOutdated } from "../model/rows.ts";
+import { type EntryItemProps, useEntryItemDrag } from "./list-dnd.tsx";
 import {
 	CanvasContextItems,
 	type CanvasMenuActions,
@@ -26,6 +26,8 @@ export interface ListSheetGridProps {
 	selectedLocale: string;
 	selectedIds: ReadonlySet<string>;
 	mediaLookup: ReadonlyMap<string, string>;
+	/** 글마다 원문이 바뀐 항목 수. 아직 모르거나 못 읽었으면 없다. */
+	outdatedCounts?: ReadonlyMap<string, number>;
 	canvasActions: CanvasMenuActions;
 	folderActions: FolderMenuActions;
 	entryActions: EntryMenuActions;
@@ -34,6 +36,8 @@ export interface ListSheetGridProps {
 	transitioning?: boolean;
 	/** 필터 결과가 없거나 하위 폴더가 비었을 때 폴더 선반 아래에 표시할 빈 상태 안내. */
 	emptyState?: ReactNode;
+	/** 격자 끝의 이어 불러오기. */
+	loadMore?: ReactNode;
 }
 
 function EntrySheetTile({
@@ -45,19 +49,13 @@ function EntrySheetTile({
 	anySelected,
 	selectedIds,
 	mediaLookup,
+	outdated,
 	actions,
 	onToggleSelect,
-}: {
-	collection: string;
-	entry: Entry;
+}: EntryItemProps & {
 	columns: readonly ColumnDef[];
-	selectedLocale: string;
-	selected: boolean;
 	anySelected: boolean;
-	selectedIds: ReadonlySet<string>;
 	mediaLookup: ReadonlyMap<string, string>;
-	actions: EntryMenuActions;
-	onToggleSelect: (id: string, checked: boolean) => void;
 }) {
 	const m = useMessages();
 	const { rawTitle, displayTitle, status, statusLabel, isFallback, sourceLocale, listeners, setNodeRef, isDragging } =
@@ -92,7 +90,13 @@ function EntrySheetTile({
 			}
 			title={displayTitle}
 			titleTone={rawTitle.length === 0 || isFallback ? "soft" : "ink"}
-			titleBadge={isFallback ? <LocaleBadge code={sourceLocale} /> : undefined}
+			titleBadge={
+				isFallback ? (
+					<LocaleBadge code={sourceLocale} />
+				) : outdated ? (
+					<Badge tone="warning">{m.list.outdated}</Badge>
+				) : undefined
+			}
 			href={`#/c/${encodeURIComponent(collection)}/${encodeURIComponent(entry.id)}`}
 			onOpen={() => actions.onOpenEntry(entry)}
 			meta={
@@ -120,6 +124,7 @@ export function ListSheetGrid({
 	selectedLocale,
 	selectedIds,
 	mediaLookup,
+	outdatedCounts,
 	canvasActions,
 	folderActions,
 	entryActions,
@@ -127,6 +132,7 @@ export function ListSheetGrid({
 	onSelectFolder,
 	transitioning = false,
 	emptyState,
+	loadMore,
 }: ListSheetGridProps) {
 	const anySelected = selectedIds.size > 0;
 
@@ -166,6 +172,7 @@ export function ListSheetGrid({
 										anySelected={anySelected}
 										selectedIds={selectedIds}
 										mediaLookup={mediaLookup}
+										outdated={isOutdated(entry, selectedLocale, outdatedCounts)}
 										actions={entryActions}
 										onToggleSelect={onToggleSelect}
 									/>
@@ -173,6 +180,7 @@ export function ListSheetGrid({
 							</TileGrid>
 						)}
 					</div>
+					{loadMore}
 				</PageCanvas>
 			}
 		>

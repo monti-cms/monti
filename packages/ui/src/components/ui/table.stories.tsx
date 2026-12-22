@@ -49,6 +49,46 @@ export const Default: Story = {
 			</TableFooter>
 		</Table>
 	),
+	play: async ({ canvas, canvasElement }) => {
+		const cells = POSTS.map((post) => canvas.getByText(post.title).closest("td") as HTMLElement);
+		// 짝수 줄도 다른 줄과 같은 바탕이다.
+		await expect(new Set(cells.map((cell) => getComputedStyle(cell).backgroundColor)).size).toBe(1);
+		// 머리 밑줄과 첫 줄 사이가 떨어져, 가리킨 첫 줄의 채움이 밑줄에 붙지 않는다.
+		const head = canvasElement.querySelector("thead") as HTMLElement;
+		await expect((cells[0]?.getBoundingClientRect().top ?? 0) - head.getBoundingClientRect().bottom).toBe(4);
+	},
+};
+
+export const StickyHeader: Story = {
+	name: "머리가 붙은 채 스크롤",
+	render: () => (
+		<div data-testid="scroller" className="h-40 overflow-y-auto">
+			<Table layout="fixed">
+				<TableHeader>
+					<TableRow>
+						<TableHead grow>제목</TableHead>
+					</TableRow>
+				</TableHeader>
+				<TableBody>
+					{Array.from({ length: 12 }, (_, index) => `글 ${index + 1}`).map((title) => (
+						<TableRow key={title}>
+							<TableCell grow>{title}</TableCell>
+						</TableRow>
+					))}
+				</TableBody>
+			</Table>
+		</div>
+	),
+	play: async ({ canvas, canvasElement }) => {
+		const scroller = canvas.getByTestId("scroller");
+		scroller.scrollTop = 100;
+		const head = canvasElement.querySelector("th") as HTMLElement;
+		// 지나가는 줄이 머리 뒤로 비치지 않는다.
+		const alpha = Number(/\/ ([\d.]+)\)$/.exec(getComputedStyle(head).backgroundColor)?.[1] ?? 1);
+		await expect([head.getBoundingClientRect().top - scroller.getBoundingClientRect().top, alpha]).toEqual([0, 1]);
+		const { left, width, top, height } = head.getBoundingClientRect();
+		await expect(document.elementFromPoint(left + width / 2, top + height - 2)?.closest("thead")).not.toBeNull();
+	},
 };
 
 function SelectableTable() {

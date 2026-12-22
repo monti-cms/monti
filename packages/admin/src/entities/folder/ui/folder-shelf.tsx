@@ -3,9 +3,8 @@ import { Folder as FolderIcon, FolderUp } from "lucide-react";
 import type { HTMLAttributes, ReactNode, Ref } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { FolderCollapseButton } from "./folder-collapse-toggle.tsx";
+import type { FolderListing } from "../model/shelf.ts";
 import { type FolderMenuActions, FolderMenuItems, FolderMoreMenu } from "./folder-menus.tsx";
-import type { FolderCollapseToggleState, FolderListing } from "./use-folder-collapse.ts";
 
 /** 끌어 옮기는 화면(글 목록)이 타일에 다는 것: 끌기 · 놓기 대상 등록과 그 상태. */
 interface TileDrag {
@@ -91,19 +90,14 @@ export function FolderTile({
 	);
 }
 
-/** 그리드 · 시트 · 피커 공용 폴더 선반 격자. 접을 폴더가 있으면 마지막 칸에 `모두 보기`/`접기`가 선다. */
-export function FolderShelfGrid({ toggle, children }: { toggle?: FolderCollapseToggleState; children: ReactNode }) {
+/** 그리드 · 시트 · 피커 공용 폴더 선반 격자. */
+export function FolderShelfGrid({ children }: { children: ReactNode }) {
 	return (
 		<div
 			data-slot="folder-shelf"
 			className="grid grid-cols-[repeat(auto-fill,minmax(184px,1fr))] content-start gap-x-4 gap-y-2.5"
 		>
 			{children}
-			{toggle ? (
-				<div data-slot="folder-shelf-toggle" className="flex h-11 min-w-0 items-center">
-					<FolderCollapseButton toggle={toggle} />
-				</div>
-			) : null}
 		</div>
 	);
 }
@@ -116,12 +110,12 @@ export interface FolderShelfProps {
 	menuActions?: FolderMenuActions;
 }
 
-/** 그리드 보기 1쪽 상단의 직속 하위 폴더 선반(상위 폴더 타일 + 폴더 타일 + 접기 토글). */
+/** 그리드 보기 위쪽의 직속 하위 폴더 선반(상위 폴더 타일 + 폴더 타일). */
 export function FolderShelf({ listing, folderHref, actions, menuActions }: FolderShelfProps) {
-	const { inSubfolder, parentFolderId, folders, toggle } = listing;
+	const { inSubfolder, parentFolderId, folders } = listing;
 	if (!inSubfolder && folders.length === 0) return null;
 	return (
-		<FolderShelfGrid toggle={toggle}>
+		<FolderShelfGrid>
 			{inSubfolder ? (
 				<ParentFolderTile href={folderHref(parentFolderId)} onOpen={() => actions.onOpenParent(parentFolderId)} />
 			) : null}

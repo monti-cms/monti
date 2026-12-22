@@ -3,20 +3,15 @@ import { Folder as FolderIcon, FolderUp } from "lucide-react";
 import type { HTMLAttributes, Ref } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { FolderCollapseButton } from "./folder-collapse-toggle.tsx";
 import { type FolderMenuActions, FolderMenuItems, FolderMoreMenu } from "./folder-menus.tsx";
-import type { FolderCollapseToggleState } from "./use-folder-collapse.ts";
 
-export interface FolderTableColumnSlot {
-	key: string;
-	grow?: boolean;
-}
+// 폴더 줄은 체크박스 칸에 아이콘을 두고, 이름이 보이는 열 전체를 한 칸으로 차지한다.
 
 export interface ParentFolderRowProps {
 	href: string;
 	parentFolderId: string | null;
-	columns: readonly FolderTableColumnSlot[];
-	nameColIndex: number;
+	/** 체크박스 칸과 메뉴 칸 사이의 열 수. */
+	columnCount: number;
 	onOpenFolder: (folderId: string | null) => void;
 	rowRef?: Ref<HTMLTableRowElement>;
 	dropTarget?: boolean;
@@ -26,8 +21,7 @@ export interface ParentFolderRowProps {
 export function ParentFolderRow({
 	href,
 	parentFolderId,
-	columns,
-	nameColIndex,
+	columnCount,
 	onOpenFolder,
 	rowRef,
 	dropTarget,
@@ -35,26 +29,23 @@ export function ParentFolderRow({
 	const m = useMessages();
 	return (
 		<TableRow ref={rowRef} interactive dropTarget={dropTarget} onClick={() => onOpenFolder(parentFolderId)}>
-			<TableCell compact />
-			{columns.map((col, idx) => (
-				<TableCell key={col.key} grow={col.grow}>
-					{idx === nameColIndex ? (
-						<ItemLink
-							tone="nav"
-							icon={<Icon icon={FolderUp} size="sm" />}
-							href={href}
-							draggable={false}
-							onClick={(event) => {
-								event.preventDefault();
-								event.stopPropagation();
-								onOpenFolder(parentFolderId);
-							}}
-						>
-							{m.list.parentFolder}
-						</ItemLink>
-					) : null}
-				</TableCell>
-			))}
+			<TableCell compact>
+				<Icon icon={FolderUp} size="sm" soft />
+			</TableCell>
+			<TableCell colSpan={columnCount} grow>
+				<ItemLink
+					tone="nav"
+					href={href}
+					draggable={false}
+					onClick={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						onOpenFolder(parentFolderId);
+					}}
+				>
+					{m.list.parentFolder}
+				</ItemLink>
+			</TableCell>
 			<TableCell compact align="end" />
 		</TableRow>
 	);
@@ -63,8 +54,8 @@ export function ParentFolderRow({
 export interface SharedFolderTableRowProps {
 	folder: Folder;
 	href: string;
-	columns: readonly FolderTableColumnSlot[];
-	nameColIndex: number;
+	/** 체크박스 칸과 메뉴 칸 사이의 열 수. */
+	columnCount: number;
 	actions: FolderMenuActions;
 	rowRef?: Ref<HTMLTableRowElement>;
 	dropTarget?: boolean;
@@ -72,12 +63,11 @@ export interface SharedFolderTableRowProps {
 	rowListeners?: HTMLAttributes<HTMLTableRowElement>;
 }
 
-/** 표 상단의 직속 하위 폴더 한 줄(체크박스 없음 · 이름/제목 열 정렬 · `…` 및 우클릭 메뉴 통일). */
+/** 표 상단의 직속 하위 폴더 한 줄(체크박스 없음 · `…` 및 우클릭 메뉴 통일). */
 export function SharedFolderTableRow({
 	folder,
 	href,
-	columns,
-	nameColIndex,
+	columnCount,
 	actions,
 	rowRef,
 	dropTarget,
@@ -95,26 +85,23 @@ export function SharedFolderTableRow({
 					onClick={() => actions.onOpenFolder(folder.id)}
 					{...rowListeners}
 				>
-					<TableCell compact />
-					{columns.map((col, idx) => (
-						<TableCell key={col.key} grow={col.grow}>
-							{idx === nameColIndex ? (
-								<ItemLink
-									icon={<Icon icon={FolderIcon} size="sm" />}
-									href={href}
-									draggable={false}
-									title={folder.name}
-									onClick={(event) => {
-										event.preventDefault();
-										event.stopPropagation();
-										actions.onOpenFolder(folder.id);
-									}}
-								>
-									{folder.name}
-								</ItemLink>
-							) : null}
-						</TableCell>
-					))}
+					<TableCell compact>
+						<Icon icon={FolderIcon} size="sm" soft />
+					</TableCell>
+					<TableCell colSpan={columnCount} grow>
+						<ItemLink
+							href={href}
+							draggable={false}
+							title={folder.name}
+							onClick={(event) => {
+								event.preventDefault();
+								event.stopPropagation();
+								actions.onOpenFolder(folder.id);
+							}}
+						>
+							{folder.name}
+						</ItemLink>
+					</TableCell>
 					<TableCell
 						compact
 						align="end"
@@ -128,28 +115,5 @@ export function SharedFolderTableRow({
 		>
 			<FolderMenuItems folder={folder} kind="context" actions={actions} />
 		</ContextMenu>
-	);
-}
-
-/** 접힌 폴더 행 아래의 `모두 보기`/`접기` 줄(이름/제목 열에 정렬). */
-export function FolderToggleRow({
-	toggle,
-	columns,
-	nameColIndex,
-}: {
-	toggle: FolderCollapseToggleState;
-	columns: readonly FolderTableColumnSlot[];
-	nameColIndex: number;
-}) {
-	return (
-		<TableRow data-slot="folder-toggle-row">
-			<TableCell compact />
-			{columns.map((col, idx) => (
-				<TableCell key={col.key} grow={col.grow}>
-					{idx === nameColIndex ? <FolderCollapseButton toggle={toggle} /> : null}
-				</TableCell>
-			))}
-			<TableCell compact align="end" />
-		</TableRow>
 	);
 }

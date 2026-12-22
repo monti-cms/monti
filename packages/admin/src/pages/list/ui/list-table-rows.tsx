@@ -1,12 +1,18 @@
-import { Checkbox, ContextMenu, ItemLink, LocaleBadge, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
+import { Badge, Checkbox, ContextMenu, ItemLink, LocaleBadge, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
 import type { Entry, Folder } from "../../../data/types.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import { ParentFolderRow, SharedFolderTableRow } from "../../../entities/folder/ui/folder-table-rows.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type ColumnDef, columnAlign } from "../model/columns.ts";
 import { summarizeValues } from "../model/rows.ts";
-import { folderHref, useEntryItemDrag, useFolderDragAndDrop, useFolderDroppable } from "./list-dnd.tsx";
-import { type EntryMenuActions, EntryMenuItems, EntryMoreMenu } from "./list-menus.tsx";
+import {
+	type EntryItemProps,
+	folderHref,
+	useEntryItemDrag,
+	useFolderDragAndDrop,
+	useFolderDroppable,
+} from "./list-dnd.tsx";
+import { EntryMenuItems, EntryMoreMenu } from "./list-menus.tsx";
 
 function formatFieldValue(
 	entry: Entry,
@@ -38,14 +44,12 @@ function formatFieldValue(
 export function ParentFolderTableRow({
 	collection,
 	parentFolderId,
-	visibleColumns,
-	titleColIndex,
+	columnCount,
 	onOpenFolder,
 }: {
 	collection: string;
 	parentFolderId: string | null;
-	visibleColumns: readonly ColumnDef[];
-	titleColIndex: number;
+	columnCount: number;
 	onOpenFolder: (folderId: string | null) => void;
 }) {
 	const { setNodeRef, isOver } = useFolderDroppable("__parent__", parentFolderId);
@@ -53,8 +57,7 @@ export function ParentFolderTableRow({
 		<ParentFolderRow
 			href={folderHref(collection, parentFolderId)}
 			parentFolderId={parentFolderId}
-			columns={visibleColumns.map((col) => ({ key: col.key, grow: col.kind === "title" }))}
-			nameColIndex={titleColIndex}
+			columnCount={columnCount}
 			onOpenFolder={onOpenFolder}
 			rowRef={setNodeRef}
 			dropTarget={isOver}
@@ -66,14 +69,12 @@ export function ParentFolderTableRow({
 export function FolderTableRow({
 	collection,
 	folder,
-	visibleColumns,
-	titleColIndex,
+	columnCount,
 	actions,
 }: {
 	collection: string;
 	folder: Folder;
-	visibleColumns: readonly ColumnDef[];
-	titleColIndex: number;
+	columnCount: number;
 	actions: FolderMenuActions;
 }) {
 	const { setNodeRef, listeners, isOver, isDragging } = useFolderDragAndDrop(folder);
@@ -81,8 +82,7 @@ export function FolderTableRow({
 		<SharedFolderTableRow
 			folder={folder}
 			href={folderHref(collection, folder.id)}
-			columns={visibleColumns.map((col) => ({ key: col.key, grow: col.kind === "title" }))}
-			nameColIndex={titleColIndex}
+			columnCount={columnCount}
 			actions={actions}
 			rowRef={setNodeRef}
 			dropTarget={isOver}
@@ -101,18 +101,12 @@ export function EntryTableRow({
 	selected,
 	selectedIds,
 	relationLookup,
+	outdated,
 	actions,
 	onToggleSelect,
-}: {
-	collection: string;
-	entry: Entry;
+}: EntryItemProps & {
 	visibleColumns: readonly ColumnDef[];
-	selectedLocale: string;
-	selected: boolean;
-	selectedIds: ReadonlySet<string>;
 	relationLookup: Record<string, ReadonlyMap<string, string>>;
-	actions: EntryMenuActions;
-	onToggleSelect: (id: string, checked: boolean) => void;
 }) {
 	const m = useMessages();
 	const { rawTitle, displayTitle, status, statusLabel, isFallback, sourceLocale, listeners, setNodeRef, isDragging } =
@@ -167,6 +161,7 @@ export function EntryTableRow({
 											{displayTitle}
 										</ItemLink>
 										{isFallback ? <LocaleBadge code={sourceLocale} /> : null}
+										{outdated ? <Badge tone="warning">{m.list.outdated}</Badge> : null}
 									</span>
 								</TableCell>
 							);
