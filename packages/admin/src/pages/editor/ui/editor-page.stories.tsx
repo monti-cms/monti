@@ -163,7 +163,8 @@ export const DebouncedAutosave: Story = {
 	render: () => {
 		const { client, updates } = spyUpdates();
 		(globalThis as Record<string, unknown>).__edt3 = updates;
-		return <EditorHarness client={client} collection="posts" id={DRAFT_ID} autosaveDelayMs={120} />;
+		// 느린 CI에서도 글자를 치는 사이나 `저장 안 됨`을 보기 전에 자동 저장이 돌지 않을 만큼 길게 둔다.
+		return <EditorHarness client={client} collection="posts" id={DRAFT_ID} autosaveDelayMs={1000} />;
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
@@ -1285,16 +1286,34 @@ export const RejectUnsafeLinkHref: Story = {
 export const DeduplicateInFlightCreate: Story = {
 	name: "ADM-EDT-28 새 글 생성이 진행 중일 때 다시 저장해도 중복 생성하지 않는다",
 	render: () => {
-		const recorder = recordCalls(seedFixtures(undefined, { delayMs: { "entries.create": 120 } }));
-		(globalThis as Record<string, unknown>).__edt28 = recorder;
+		const base = seedFixtures();
+		// 두 번째로 누를 때까지 첫 생성이 끝나지 않게 붙잡아 둔다.
+		let finishCreate = () => {};
+		const held = new Promise<void>((resolve) => {
+			finishCreate = resolve;
+		});
+		const recorder = recordCalls({
+			...base,
+			entries: {
+				...base.entries,
+				create: async (input) => {
+					await held;
+					return base.entries.create(input);
+				},
+			},
+		});
+		(globalThis as Record<string, unknown>).__edt28 = { ...recorder, finishCreate };
 		return <EditorHarness client={recorder.client} collection="posts" id="new" autosaveDelayMs={60_000} />;
 	},
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
-		const { calls } = (globalThis as Record<string, unknown>).__edt28 as Recorder;
+		const { calls, finishCreate } = (globalThis as Record<string, unknown>).__edt28 as Recorder & {
+			finishCreate: () => void;
+		};
 		await userEvent.type(await canvas.findByRole("textbox", { name: "제목" }), "중복 생성 테스트");
 		await pressSave(canvasElement);
 		await pressSave(canvasElement);
+		finishCreate();
 		await waitFor(() => {
 			// ADM-EDT-28.2
 			expect(canvas.getByText("저장됨")).toBeTruthy();
