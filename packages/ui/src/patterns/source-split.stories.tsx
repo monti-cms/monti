@@ -96,7 +96,6 @@ function Demo({
 			>
 				<EditorTopbar
 					onBack={fn()}
-					title="Adding an API key"
 					meta={<StatusDot status={status} />}
 					actions={
 						<>
@@ -463,7 +462,7 @@ export const HeaderOnItsOwn: Story = {
 
 const box = (root: HTMLElement, name: string) => slot(root, name).getBoundingClientRect();
 
-/** 원문 칸이 가장 좁으면(240px) 글 제목이 설 자리가 없어 숨고, 원문 언어가 말줄임해 왼쪽 묶음과 겹치지 않는다. */
+/** 원문 칸이 가장 좁으면(240px) 원문 언어가 말줄임해 왼쪽 묶음과 겹치지 않는다. */
 export const NarrowSourceCorners: Story = {
 	name: "가장 좁은 원문 칸 · 모서리끼리 겹치지 않음",
 	render: () => <Demo ratio={0} status="published" />,
@@ -492,7 +491,6 @@ export const NarrowSourceCorners: Story = {
 		slot(slot(canvasElement, "source-split-target"), "scroll-area-viewport").scrollTop = 1000;
 		await waitFor(() => expect(slot(canvasElement, "editor-topbar")).toHaveAttribute("data-floating"));
 		await apart();
-		await expect(slot(canvasElement, "editor-topbar-title")).toBeNull();
 		await headerAtCorner(canvasElement);
 		// 넓혔다 다시 좁혀도 같다.
 		divider.focus();

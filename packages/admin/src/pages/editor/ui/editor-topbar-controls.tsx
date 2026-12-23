@@ -16,7 +16,6 @@ import type { PublicationState } from "../../../data/types.ts";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { BodyHistory } from "./body-editor.tsx";
-import { TopbarTitle } from "./topbar-title.tsx";
 
 export interface PublishSplitControlProps {
 	status: PublicationState;
@@ -156,7 +155,6 @@ function SaveControl({ status, dirty, isPersisted, actionPending, onSave }: Save
 }
 
 export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "onViewPublished"> {
-	title: string;
 	publishedAt: Date | null;
 	version: "draft" | "published";
 	saveStatus: SaveStatus;
@@ -178,12 +176,11 @@ export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "on
 }
 
 /**
- * 편집 판 좌상단 · 우상단의 모서리 막대. 제목은 본문 제목이 화면 위로 지나갔을 때만 드러난다(`EditorTopbar`).
- * - 초안 편집: 왼쪽에 `< 글 목록` · 제목 · 상태 알약(`초안`/`발행됨`/`바뀜`) 1개, 오른쪽에 되돌리기 · 다시 실행 · 구분선 · 저장(상태 겸용) · (닫혔으면) 원문 칸 열기 · 미리보기 · 글 설정 · 발행 분할 버튼.
- * - 발행본 보기: 전용 읽기 막대로 전환해 `< 초안으로` · 제목 · 발행 시각 · (닫혔으면) 원문 칸 열기 · 글 설정 · `이 버전으로 되돌리기` · `초안으로 돌아가기`만 표시한다.
+ * 편집 판 좌상단 · 우상단의 모서리 막대(`EditorTopbar`). 글 제목은 본문에만 둔다.
+ * - 초안 편집: 왼쪽에 `< 글 목록` · 상태 알약(`초안`/`발행됨`/`바뀜`) 1개, 오른쪽에 되돌리기 · 다시 실행 · 구분선 · 저장(상태 겸용) · (닫혔으면) 원문 칸 열기 · 미리보기 · 글 설정 · 발행 분할 버튼.
+ * - 발행본 보기: 전용 읽기 막대로 전환해 `< 초안으로` · 발행 시각 · (닫혔으면) 원문 칸 열기 · 글 설정 · `이 버전으로 되돌리기` · `초안으로 돌아가기`만 표시한다.
  */
 export function EditorHeaderBar({
-	title,
 	publishedAt,
 	status,
 	hasPublished,
@@ -232,7 +229,6 @@ export function EditorHeaderBar({
 			<EditorTopbar
 				onBack={() => onVersionChange("draft")}
 				backLabel={m.editor.backToDraft}
-				title={<TopbarTitle title={title} />}
 				meta={
 					<span className="truncate text-ink-soft text-type-label tabular-nums">
 						{publishedAt ? copy.publishedAt(m.format.date(publishedAt)) : copy.publishedVersion}
@@ -301,7 +297,6 @@ export function EditorHeaderBar({
 		<EditorTopbar
 			onBack={onBack}
 			backLabel={m.editor.back}
-			title={<TopbarTitle title={title} />}
 			meta={<StatusDot status={status} label={copy.statusLabels[status]} />}
 			actions={actionsNode}
 		/>

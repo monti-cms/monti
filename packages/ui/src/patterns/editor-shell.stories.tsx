@@ -61,7 +61,7 @@ export const WithPanelAndStatusBar: Story = {
 	},
 };
 
-/** 본문은 판 맨 위부터 서고, 제목이 막대 위로 지나가면 좌상단에 글 제목이 드러난다. 두 묶음 사이의 글은 그대로 눌린다. */
+/** 본문은 판 맨 위부터 서고, 스크롤하면 두 묶음이 캡슐로 떠오른다. 묶음 사이의 글은 그대로 눌린다. */
 export const CornersOverCanvas: Story = {
 	name: "본문 위에 뜨는 모서리 · 스크롤에 따라 바뀜",
 	args: {
@@ -69,7 +69,6 @@ export const CornersOverCanvas: Story = {
 			<>
 				<EditorTopbar
 					onBack={fn()}
-					title="API 키 넣기"
 					meta={<StatusDot status="draft" />}
 					actions={<Button variant="brand">발행하기</Button>}
 				/>
@@ -93,17 +92,15 @@ export const CornersOverCanvas: Story = {
 		const slot = (name: string) => canvasElement.querySelector<HTMLElement>(`[data-slot="${name}"]`);
 		const main = slot("editor-shell-main") as HTMLElement;
 		const viewport = slot("scroll-area-viewport") as HTMLElement;
-		const state = () => [slot("editor-topbar")?.hasAttribute("data-floating"), slot("editor-topbar-title") !== null];
+		const floating = () => slot("editor-topbar")?.hasAttribute("data-floating");
 		await expect(viewport.getBoundingClientRect().top).toBe(main.getBoundingClientRect().top);
-		await waitFor(() => expect(state()).toEqual([false, false]));
-		viewport.scrollTop = 4;
-		await waitFor(() => expect(state()).toEqual([true, false]));
+		await waitFor(() => expect(floating()).toBe(false));
 		viewport.scrollTop = 200;
-		await waitFor(() => expect(state()).toEqual([true, true]));
+		await waitFor(() => expect(floating()).toBe(true));
 		const { left, width, top } = main.getBoundingClientRect();
 		const under = document.elementFromPoint(left + width / 2, top + 28);
 		await expect(viewport.contains(under)).toBe(true);
 		viewport.scrollTop = 0;
-		await waitFor(() => expect(state()).toEqual([false, false]));
+		await waitFor(() => expect(floating()).toBe(false));
 	},
 };

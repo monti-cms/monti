@@ -9,7 +9,6 @@ import { LocaleSwitcher } from "./locale-switcher.tsx";
 import type { EditorToast } from "./notice-text.ts";
 import { EntryMetadataForm } from "./settings-panel.tsx";
 import { PlainSource } from "./source-content.tsx";
-import { TopbarTitle } from "./topbar-title.tsx";
 import { SourceFrame, SourceHeader, SourceOpenButton, useSourcePane } from "./translation-frame.tsx";
 import { useAddLocale } from "./use-add-locale.ts";
 
@@ -68,7 +67,6 @@ export function UntranslatedEntry(props: UntranslatedProps) {
 			<EditorTopbar
 				onBack={onBack}
 				backLabel={m.editor.back}
-				title={<TopbarTitle title={title} />}
 				actions={open ? undefined : <SourceOpenButton {...pane.openProps} />}
 			/>
 			<SourceFrame

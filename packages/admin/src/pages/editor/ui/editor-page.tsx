@@ -191,7 +191,6 @@ function EditorScreen({
 				}
 			>
 				<EditorHeaderBar
-					title={currentTitle}
 					publishedAt={data.publishedEntry?.published_at ?? state.entry.published_at}
 					isPersisted={isPersisted}
 					version={version}

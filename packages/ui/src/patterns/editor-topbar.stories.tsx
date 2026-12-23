@@ -13,7 +13,6 @@ const meta = {
 	parameters: { layout: "fullscreen" },
 	args: {
 		onBack: fn(),
-		title: "API 키 넣기",
 		meta: <StatusDot status="changed" />,
 		actions: (
 			<>
@@ -43,7 +42,7 @@ const clusters = (root: HTMLElement) =>
 	);
 
 export const Default: Story = {
-	name: "기본",
+	name: "기본 · 돌아가기와 상태",
 	play: async ({ args, canvas, canvasElement, userEvent }) => {
 		// 맨 위에서는 바탕과 그림자 없이 평평하다.
 		await expect(bar(canvasElement)).not.toHaveAttribute("data-floating");
@@ -57,11 +56,6 @@ export const Default: Story = {
 	},
 };
 
-export const TitleOnly: Story = {
-	name: "제목만",
-	args: { onBack: undefined, meta: undefined, actions: undefined },
-};
-
 /** 초안 편집: 되돌리기 · 다시 실행은 저장 시각 바로 뒤, 할 일 버튼들보다 앞에 붙어 선다. 할 것이 없으면 흐려진다. */
 function DraftTopbar() {
 	const [step, setStep] = useState(1);
@@ -72,7 +66,6 @@ function DraftTopbar() {
 	return (
 		<EditorTopbar
 			onBack={() => {}}
-			title="API 키 넣기"
 			meta={<StatusDot status="draft" />}
 			actions={
 				<>
@@ -117,10 +110,10 @@ export const DraftUndoRedo: Story = {
 	},
 };
 
-/** 좁은 줄: 할 일 버튼이 자리를 다 가져가도 제목은 48px 아래로 줄지 않는다. */
+/** 좁은 줄: 할 일 버튼이 자리를 다 가져가면 긴 발행 시각이 말줄임해 겹치지 않는다. */
 export const Narrow: Story = {
-	name: "좁은 줄 · 제목 지킴",
-	args: { title: "API 키를 만들고 서버의 환경 변수에 넣는 방법" },
+	name: "좁은 줄",
+	args: { meta: <span className="truncate text-ink-soft text-type-label">2026년 12월 23일 오전 11:31 발행</span> },
 	decorators: [
 		(Story) => (
 			<div className="w-100">
@@ -129,11 +122,11 @@ export const Narrow: Story = {
 		),
 	],
 	play: async ({ canvas, canvasElement }) => {
-		const title = canvas.getByRole("heading", { name: "API 키를 만들고 서버의 환경 변수에 넣는 방법" });
-		await expect(title.getBoundingClientRect().width).toBeGreaterThanOrEqual(48);
+		const text = canvas.getByText("2026년 12월 23일 오전 11:31 발행");
+		await expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
 		const [start, actions] = clusters(canvasElement) as [HTMLElement, HTMLElement];
-		const last = start.lastElementChild?.lastElementChild as HTMLElement;
-		await expect(last.getBoundingClientRect().right).toBeLessThanOrEqual(actions.getBoundingClientRect().left);
+		await expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(start.getBoundingClientRect().right - 12);
+		await expect(start.getBoundingClientRect().right).toBeLessThanOrEqual(actions.getBoundingClientRect().left);
 	},
 };
 
@@ -182,21 +175,10 @@ export const FloatingDark: Story = {
 	play: floatingPlay,
 };
 
-/** 본문 제목이 보이는 동안: 제목 없이 돌아가기와 상태만 선다. */
-export const TitleHidden: Story = {
-	name: "제목 숨김",
-	args: { titleHidden: true },
-	play: async ({ canvas }) => {
-		await expect(canvas.queryByRole("heading")).toBeNull();
-		await expect(canvas.getByRole("button", { name: "글 목록" })).toBeVisible();
-		await expect(canvas.getByText("바뀜")).toBeVisible();
-	},
-};
-
 /** 돌아가기 버튼만 남으면 사방 4px인 40px 정사각이다. */
 export const BackOnly: Story = {
 	name: "돌아가기만 · 40px 정사각",
-	args: { title: undefined, meta: undefined, actions: undefined, floating: true },
+	args: { meta: undefined, actions: undefined, floating: true },
 	play: async ({ canvasElement }) => {
 		const { width, height } = (clusters(canvasElement)[0] as HTMLElement).getBoundingClientRect();
 		await expect([width, height]).toEqual([40, 40]);

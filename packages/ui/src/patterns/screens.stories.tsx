@@ -1018,7 +1018,6 @@ function EditorScreen() {
 			>
 				<EditorTopbar
 					onBack={() => {}}
-					title="API 키 넣기"
 					meta={<StatusDot status="changed" />}
 					actions={
 						<>

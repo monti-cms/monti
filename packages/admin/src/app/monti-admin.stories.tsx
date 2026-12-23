@@ -74,7 +74,7 @@ export const ExtremeEditor: Story = {
 		await canvas.findByRole("textbox", { name: "본문" }, { timeout: 5000 });
 		// 모든 블록을 편집기가 다룬다(원형 보존 블록으로 떨어지지 않는다).
 		expect(canvasElement.querySelector(".ProseMirror [data-monti-raw-block]")).toBeNull();
-		// 긴 제목은 상단바를 밀어내지 않는다.
+		// 극단 데이터에서도 발행 버튼은 화면 안에 선다.
 		expect(inViewport(canvas.getByRole("button", { name: "발행하기" }))).toBe(true);
 
 		await userEvent.click(canvas.getByRole("button", { name: "글 설정" }));
