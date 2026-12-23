@@ -52,14 +52,16 @@ export const OpenExistingEntry: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await waitFor(() => {
-			// 상단에 글 제목도 폴더 경로(`안내`)도 없다.
+			// 상단에 글 제목도 폴더 경로(`안내`)도 상태도 없다. 상태는 하단 상태 줄에 선다.
 			const bar = canvasElement.querySelector<HTMLElement>('[data-slot="editor-topbar"]') as HTMLElement;
+			const statusBar = canvasElement.querySelector<HTMLElement>('[data-slot="status-bar"]') as HTMLElement;
 			// ADM-EDT-1.1
 			expect(
 				Boolean(within(bar).getByRole("button", { name: "글 목록" })) &&
 					!bar.textContent?.includes("고친 제목") &&
 					!bar.textContent?.includes("안내") &&
-					Boolean(within(bar).getByText("바뀜")) &&
+					!bar.textContent?.includes("바뀜") &&
+					Boolean(within(statusBar).getByText("바뀜")) &&
 					Boolean(within(bar).getByText("저장됨")) &&
 					Boolean(within(bar).getByRole("button", { name: "변경 발행" })),
 			).toBe(true);
@@ -1332,7 +1334,7 @@ export const FloatingCornersDismissTools: Story = {
 			if (!bar.hasAttribute("data-floating")) throw new Error("상단 막대가 아직 떠오르지 않았다");
 		});
 		if (toolbar() === null) throw new Error("누르기 전에 서식 막대가 닫혔다");
-		fireEvent.pointerDown(within(bar).getByText("초안"));
+		fireEvent.pointerDown(bar.querySelector('[data-slot="editor-topbar-actions"]') as HTMLElement);
 		await waitFor(() => expect(toolbar()).toBeNull());
 	},
 };

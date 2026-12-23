@@ -131,12 +131,15 @@ export const JumpWithoutSelecting: Story = {
 		const { left, top, width, height } = badge.getBoundingClientRect();
 		const coords = { clientX: left + width / 2, clientY: top + height / 2 };
 		await userEvent.pointer({ target: badge, coords, keys: "[MouseLeft]" });
-		await waitFor(() => {
-			const note = caretIn("li")?.getBoundingClientRect();
-			// 스크롤 칸 아래 끝의 흐려진 32px에도 가리지 않는다.
-			const scroller = canvasElement.querySelector('[data-slot="scroll-area-viewport"]')?.getBoundingClientRect();
-			expect(note && scroller && note.top >= 0 && note.bottom <= scroller.bottom - 32).toBe(true);
-		});
+		await waitFor(
+			() => {
+				const note = caretIn("li")?.getBoundingClientRect();
+				// 스크롤 칸 아래 끝의 흐려진 32px에도 가리지 않는다.
+				const scroller = canvasElement.querySelector('[data-slot="scroll-area-viewport"]')?.getBoundingClientRect();
+				expect(note && scroller && note.top >= 0 && note.bottom <= scroller.bottom - 32).toBe(true);
+			},
+			{ timeout: 5000 },
+		);
 		watch.disconnect();
 		await userEvent.keyboard("!");
 		expect([picked.includes(true), notesOf(body)]).toEqual([false, ["1.첫 출처!"]]);

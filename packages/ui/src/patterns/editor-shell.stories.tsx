@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn, waitFor } from "storybook/test";
-import { Button, ScrollArea, StatusDot } from "../foundation.ts";
+import { Button, ScrollArea } from "../foundation.ts";
 import { PARAGRAPHS } from "../stories/translation-demo.tsx";
 import { DocumentCanvas } from "./document-canvas.tsx";
 import { EditorShell } from "./editor-shell.tsx";
@@ -67,11 +67,7 @@ export const CornersOverCanvas: Story = {
 	args: {
 		children: (
 			<>
-				<EditorTopbar
-					onBack={fn()}
-					meta={<StatusDot status="draft" />}
-					actions={<Button variant="brand">발행하기</Button>}
-				/>
+				<EditorTopbar onBack={fn()} actions={<Button variant="brand">발행하기</Button>} />
 				<ScrollArea corner="none">
 					<DocumentCanvas title={<h1 className="text-ink text-type-prose-h1">API 키 넣기</h1>}>
 						<div className="flex flex-col gap-4 text-ink text-type-body">

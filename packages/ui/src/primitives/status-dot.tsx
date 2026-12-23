@@ -58,13 +58,16 @@ function StatusContent({ status, label = STATUS_LABELS[status], note }: StatusDo
 	);
 }
 
-/** 글의 발행 상태를 점 모양과 색으로 알린다(글자는 회색). 발행됨(초록 점) · 바뀜(주황 점) · 초안(빈 원) · 미번역(가로선). */
+/**
+ * 글의 발행 상태를 점 모양과 색으로 알린다(글자는 회색). 발행됨(초록 점) · 바뀜(주황 점) · 초안(빈 원) · 미번역(가로선).
+ * 상태 줄 왼쪽에서는 좌우 6px로 언어 메뉴 옆에 붙고, 맨 앞에 서면 언어 메뉴의 글자 자리(10px)에 맞춘다.
+ */
 export function StatusDot(props: StatusDotProps) {
 	return (
 		<span
 			data-slot="status"
 			data-status={props.status}
-			className="inline-flex h-5 max-w-full items-center gap-1.5 whitespace-nowrap rounded-control ps-2 pe-2.5 text-ink-soft text-type-label"
+			className="inline-flex h-5 max-w-full items-center gap-1.5 whitespace-nowrap rounded-control in-data-[slot=status-bar-start]:px-1.5 ps-2 pe-2.5 text-ink-soft text-type-label in-data-[slot=status-bar-start]:first:ps-2.5"
 		>
 			<StatusContent {...props} />
 		</span>

@@ -6,8 +6,6 @@ import { createContext, type RefObject, useContext, useLayoutEffect, useRef, use
 export interface EditorCorners {
 	/** 판 안의 어느 스크롤 칸이든 맨 위에서 내려왔는지. 막대가 캡슐로 떠오른다. */
 	floating: boolean;
-	/** 왼쪽 묶음이 원문 머리 · 오른쪽 묶음에 닿지 않는 가장 넓은 폭(px). */
-	startMax: number | undefined;
 	/** 원문 머리가 비켜 설 폭(px): 왼쪽 묶음이 차지한 만큼. */
 	sourceStart: number;
 	/** 원문 머리가 비켜 설 폭(px): 오른쪽 묶음이 원문 칸 안으로 들어온 만큼. */
@@ -16,15 +14,12 @@ export interface EditorCorners {
 
 const REST: EditorCorners = {
 	floating: false,
-	startMax: undefined,
 	sourceStart: 0,
 	sourceEnd: 0,
 };
 
 /** 판 끝에서 막대까지, 그리고 막대끼리의 사이(px). */
 const GAP = 8;
-/** 원문 머리가 다 줄었을 때의 폭(px): 28px 단추 둘과 여백. */
-const SOURCE_HEADER_MIN = 80;
 /** 원문 머리와 분할선 사이(px, `pe-2.5`). */
 const DIVIDER_GAP = 10;
 
@@ -48,10 +43,8 @@ function measure(main: HTMLElement): EditorCorners {
 	const actionsLeft = actions ? actions.getBoundingClientRect().left - box.left : box.width;
 	const divider = source ? source.getBoundingClientRect().right - box.left : 0;
 	const headerRight = Math.min(divider - DIVIDER_GAP, actionsLeft - GAP);
-	const startEnd = (source ? headerRight - SOURCE_HEADER_MIN : actionsLeft) - GAP;
 	return {
 		floating: isScrolled(main),
-		startMax: Math.max(0, startEnd - GAP),
 		sourceStart: source && start ? start.getBoundingClientRect().right - box.left : 0,
 		sourceEnd: source ? divider - DIVIDER_GAP - headerRight : 0,
 	};
@@ -97,7 +90,7 @@ export function useMeasuredCorners(): [RefObject<HTMLDivElement | null>, EditorC
 			for (const element of watched) if (!next.some((part) => part === element)) resize.unobserve(element);
 			for (const element of next) if (!watched.includes(element)) resize.observe(element);
 			watched = next;
-			// 막대의 폭은 제 글(상태 · 발행 시각 · 단추 이름)이 바뀔 때만 달라진다. 여기서 정한 상태로 폭이 바뀌는 것이라 크기로 지켜보면
+			// 막대의 폭은 안의 단추나 그 이름이 바뀔 때만 달라진다. 여기서 정한 상태로 폭이 바뀌는 것이라 크기로 지켜보면
 			// 다른 `ResizeObserver`가 도는 중에 다시 바뀌어 브라우저가 오류를 낸다.
 			const header = slot(main, "editor-topbar");
 			if (header && header !== bar) mutation.observe(header, { childList: true, subtree: true, characterData: true });

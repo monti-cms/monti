@@ -1014,11 +1014,15 @@ function EditorScreen() {
 		<Workspace ai={ai}>
 			<EditorShell
 				sidePanel={settings ? <SettingsPanel proposals={proposals} onClose={() => setSettings(false)} /> : null}
-				statusBar={<StatusBar assistant={<Launcher ai={ai} badgeCount={proposals.left.length} />} />}
+				statusBar={
+					<StatusBar
+						start={<StatusDot status="changed" />}
+						assistant={<Launcher ai={ai} badgeCount={proposals.left.length} />}
+					/>
+				}
 			>
 				<EditorTopbar
 					onBack={() => {}}
-					meta={<StatusDot status="changed" />}
 					actions={
 						<>
 							<span className="me-1 text-ink-soft text-type-caption">저장됨</span>

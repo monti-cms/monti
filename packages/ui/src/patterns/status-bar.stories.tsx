@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Rocket } from "lucide-react";
 import { expect, fn } from "storybook/test";
+import { StatusDot } from "../primitives/status-dot.tsx";
 import { LocaleMenu } from "./locale-menu.tsx";
 import { MontiLauncher } from "./monti-launcher.tsx";
 import { StatusBar, StatusBarButton } from "./status-bar.tsx";
@@ -25,6 +26,34 @@ export const Default: Story = {
 		const bar = canvasElement.querySelector('[data-slot="status-bar"]') as HTMLElement;
 		await expect(bar.offsetHeight).toBe(40);
 		await expect(canvas.getByRole("button", { name: "언어: 한국어" })).toBeVisible();
+	},
+};
+
+/** 언어 메뉴 옆에서는 6px만 두고, 언어 메뉴가 없으면 그 글자 자리(10px)에서 시작한다. */
+export const WithStatus: Story = {
+	name: "왼쪽 발행 상태 · 언어 메뉴 옆과 혼자",
+	render: (args) => (
+		<>
+			<StatusBar
+				start={
+					<>
+						{args.start}
+						<StatusDot status="changed" />
+					</>
+				}
+			/>
+			<StatusBar start={<StatusDot status="draft" />} />
+		</>
+	),
+	play: async ({ canvasElement }) => {
+		const paddings = [...canvasElement.querySelectorAll('[data-slot="status"]')].map((status) => {
+			const { paddingInlineStart, paddingInlineEnd } = getComputedStyle(status);
+			return [paddingInlineStart, paddingInlineEnd];
+		});
+		await expect(paddings).toEqual([
+			["6px", "6px"],
+			["10px", "6px"],
+		]);
 	},
 };
 

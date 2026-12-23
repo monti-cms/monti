@@ -76,7 +76,7 @@ export function useStatusBarFloatingBar(open: boolean) {
 	}, [setFloatingBarOpen, open]);
 }
 
-/** 상태 줄 왼쪽 묶음(언어 메뉴)에 꽂는다. */
+/** 상태 줄 왼쪽 묶음(언어 메뉴 · 편집 중인 글의 발행 상태)에 꽂는다. */
 export function StatusBarStart({ children }: { children: ReactNode }) {
 	const { startSlot } = useStatusBarState();
 	return startSlot ? createPortal(children, startSlot) : null;

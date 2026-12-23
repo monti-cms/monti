@@ -6,7 +6,6 @@ import {
 	MenuItem,
 	MenuSeparator,
 	SplitButton,
-	StatusDot,
 	ToggleButton,
 	Tooltip,
 } from "@monti-cms/ui";
@@ -155,7 +154,6 @@ function SaveControl({ status, dirty, isPersisted, actionPending, onSave }: Save
 }
 
 export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "onViewPublished"> {
-	publishedAt: Date | null;
 	version: "draft" | "published";
 	saveStatus: SaveStatus;
 	/** 저장하지 않은 변경이 있는지. */
@@ -176,12 +174,11 @@ export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "on
 }
 
 /**
- * 편집 판 좌상단 · 우상단의 모서리 막대(`EditorTopbar`). 글 제목은 본문에만 둔다.
- * - 초안 편집: 왼쪽에 `< 글 목록` · 상태 알약(`초안`/`발행됨`/`바뀜`) 1개, 오른쪽에 되돌리기 · 다시 실행 · 구분선 · 저장(상태 겸용) · (닫혔으면) 원문 칸 열기 · 미리보기 · 글 설정 · 발행 분할 버튼.
- * - 발행본 보기: 전용 읽기 막대로 전환해 `< 초안으로` · 발행 시각 · (닫혔으면) 원문 칸 열기 · 글 설정 · `이 버전으로 되돌리기` · `초안으로 돌아가기`만 표시한다.
+ * 편집 판 좌상단 · 우상단의 모서리 막대(`EditorTopbar`). 글 제목은 본문에만, 발행 상태 · 발행 시각은 하단 상태 줄에 둔다.
+ * - 초안 편집: 왼쪽에 `< 글 목록`, 오른쪽에 되돌리기 · 다시 실행 · 구분선 · 저장(상태 겸용) · (닫혔으면) 원문 칸 열기 · 미리보기 · 글 설정 · 발행 분할 버튼.
+ * - 발행본 보기: 전용 읽기 막대로 전환해 `< 초안으로` · (닫혔으면) 원문 칸 열기 · 글 설정 · `이 버전으로 되돌리기` · `초안으로 돌아가기`만 표시한다.
  */
 export function EditorHeaderBar({
-	publishedAt,
 	status,
 	hasPublished,
 	isPersisted,
@@ -209,7 +206,6 @@ export function EditorHeaderBar({
 	onRequestTrash,
 }: EditorHeaderBarProps) {
 	const m = useMessages();
-	const copy = usePublishCopy();
 	const isPublishedView = version === "published";
 	const settingsButton = (
 		<ToggleButton
@@ -229,11 +225,6 @@ export function EditorHeaderBar({
 			<EditorTopbar
 				onBack={() => onVersionChange("draft")}
 				backLabel={m.editor.backToDraft}
-				meta={
-					<span className="truncate text-ink-soft text-type-label tabular-nums">
-						{publishedAt ? copy.publishedAt(m.format.date(publishedAt)) : copy.publishedVersion}
-					</span>
-				}
 				actions={
 					<>
 						{sourceControl}
@@ -293,12 +284,5 @@ export function EditorHeaderBar({
 		</>
 	);
 
-	return (
-		<EditorTopbar
-			onBack={onBack}
-			backLabel={m.editor.back}
-			meta={<StatusDot status={status} label={copy.statusLabels[status]} />}
-			actions={actionsNode}
-		/>
-	);
+	return <EditorTopbar onBack={onBack} backLabel={m.editor.back} actions={actionsNode} />;
 }

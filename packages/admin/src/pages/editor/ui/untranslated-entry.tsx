@@ -43,9 +43,10 @@ function useStartTranslation({ source, locale, siteLocales, titleKey, pushToast 
 	};
 }
 
-/** 번역이 없는 언어로 연 글: 왼쪽에 원문, 오른쪽에 `번역 시작하기`, 하단 상태 줄에 언어 메뉴. */
+/** 번역이 없는 언어로 연 글: 왼쪽에 원문, 오른쪽에 `번역 시작하기`, 하단 상태 줄에 언어 메뉴와 `미번역` 상태. */
 export function UntranslatedEntry(props: UntranslatedProps) {
 	const m = useMessages();
+	const copy = usePublishCopy();
 	const { translation: t } = m.editor;
 	const { title, known, start, pending, add } = useStartTranslation(props);
 	const [open, setOpen] = useState(true);
@@ -63,6 +64,7 @@ export function UntranslatedEntry(props: UntranslatedProps) {
 					onOpen={openLocale}
 					onAdd={(next) => void add(next, next === locale ? {} : { added: () => openLocale(next) })}
 				/>
+				{known ? <StatusDot status="untranslated" label={copy.statusLabels.untranslated} /> : null}
 			</StatusBarStart>
 			<EditorTopbar
 				onBack={onBack}

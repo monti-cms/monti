@@ -45,7 +45,7 @@ export interface SessionNotice {
 }
 
 export interface SessionState {
-	/** 서버가 마지막으로 돌려준 글. 새 글은 id가 `"new"`다. 상태 알약과 `expected_updated_at`이 여기서 나온다. */
+	/** 서버가 마지막으로 돌려준 글. 새 글은 id가 `"new"`다. 발행 상태와 `expected_updated_at`이 여기서 나온다. */
 	entry: Entry;
 	/** 서버가 받아들인 초안. 응답에서 다시 만들지 않고 보낸 초안을 그대로 둔다(서버가 날짜 모양을 바꿔 돌려줘도 고친 것으로 보지 않게). */
 	saved: EditorDraft;

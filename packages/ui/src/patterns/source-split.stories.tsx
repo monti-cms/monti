@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Languages, Link2, PanelRight, Rows2, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { expect, fn, waitFor } from "storybook/test";
-import { Button, Icon, ScrollArea, StatusDot, type StatusDotValue, Textarea, Tooltip } from "../foundation.ts";
+import { Button, Icon, ScrollArea, StatusDot, Textarea, Tooltip } from "../foundation.ts";
 import { FreshSourcePane, MixedSourcePane, ProseFace } from "../stories/translation-demo.tsx";
 import { ToggleButton } from "./controls.tsx";
 import { DocumentCanvas } from "./document-canvas.tsx";
@@ -56,7 +56,6 @@ function Demo({
 	unseen = 1,
 	floatingBar,
 	ratio,
-	status = "draft",
 	extraActions,
 }: {
 	initialOpen?: boolean;
@@ -68,8 +67,6 @@ function Demo({
 	floatingBar?: ReactNode;
 	/** 처음 원문 칸의 몫. */
 	ratio?: number;
-	/** 상단 막대의 글 상태. */
-	status?: StatusDotValue;
 	/** 상단 막대 오른쪽 묶음 앞에 더 둘 것. */
 	extraActions?: ReactNode;
 }) {
@@ -81,7 +78,12 @@ function Demo({
 			<EditorShell
 				statusBar={
 					<StatusBar
-						start={<LocaleMenu locales={LOCALES} value={locale} sourceLocale="ko" onValueChange={fn()} onAdd={fn()} />}
+						start={
+							<>
+								<LocaleMenu locales={LOCALES} value={locale} sourceLocale="ko" onValueChange={fn()} onAdd={fn()} />
+								<StatusDot status="draft" />
+							</>
+						}
 						plugins={
 							outdated + unseen > 0 ? (
 								<StatusBarButton
@@ -96,7 +98,6 @@ function Demo({
 			>
 				<EditorTopbar
 					onBack={fn()}
-					meta={<StatusDot status={status} />}
 					actions={
 						<>
 							{extraActions}
@@ -462,10 +463,10 @@ export const HeaderOnItsOwn: Story = {
 
 const box = (root: HTMLElement, name: string) => slot(root, name).getBoundingClientRect();
 
-/** 원문 칸이 가장 좁으면(240px) 원문 언어가 말줄임해 왼쪽 묶음과 겹치지 않는다. */
+/** 원문 칸이 가장 좁으면(240px) 원문 머리가 돌아가기 버튼과 겹치지 않는다. */
 export const NarrowSourceCorners: Story = {
 	name: "가장 좁은 원문 칸 · 모서리끼리 겹치지 않음",
-	render: () => <Demo ratio={0} status="published" />,
+	render: () => <Demo ratio={0} />,
 	decorators: [
 		(Story) => (
 			<div className="flex h-80 w-240">
@@ -475,17 +476,12 @@ export const NarrowSourceCorners: Story = {
 	],
 	play: async ({ canvas, canvasElement, userEvent }) => {
 		const divider = canvas.getByRole("separator", { name: "원문 칸 너비 조절" });
-		/** 묶음 상자가 아니라 그 안의 글(상태)이 끝나는 곳부터 원문 머리까지. 글이 묶음 밖으로 넘치면 여기서 드러난다. */
-		const gaps = () => {
-			const start = box(canvasElement, "editor-topbar-start");
-			const text = canvas.getByText("발행됨").getBoundingClientRect();
-			return [start.right - text.right, box(canvasElement, "source-split-header").left - start.right];
-		};
+		/** 돌아가기 버튼은 40px 정사각을 지키고, 원문 머리와 떨어져 있다. */
 		const apart = () =>
 			waitFor(() => {
-				const [inside = 0, between = 0] = gaps();
-				expect(inside).toBeGreaterThanOrEqual(12);
-				expect(between).toBeGreaterThanOrEqual(7);
+				const start = box(canvasElement, "editor-topbar-start");
+				expect([start.width, start.height]).toEqual([40, 40]);
+				expect(box(canvasElement, "source-split-header").left - start.right).toBeGreaterThanOrEqual(7);
 			});
 		await waitFor(() => expect(Math.round(box(canvasElement, "source-split-source").width)).toBe(240));
 		slot(slot(canvasElement, "source-split-target"), "scroll-area-viewport").scrollTop = 1000;

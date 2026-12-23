@@ -4,11 +4,11 @@ import { Icon } from "../foundation.ts";
 import { countLabel } from "../lib/translation.ts";
 import { focusRing } from "../lib/utils.ts";
 
-// Linear의 아래 도구 줄처럼 흰 판 밖 회색 틀 위에 서는 40px 줄. 왼쪽은 지금 화면의 언어 메뉴,
+// Linear의 아래 도구 줄처럼 흰 판 밖 회색 틀 위에 서는 40px 줄. 왼쪽은 지금 화면의 언어 메뉴와 편집 중인 글의 발행 상태,
 // 오른쪽은 팝업을 여는 단추들과 맨 끝 Monti 버튼. 항목은 32px.
 
 export interface StatusBarProps {
-	/** 왼쪽 묶음: 지금 화면의 언어 메뉴(`LocaleMenu`). */
+	/** 왼쪽 묶음: 지금 화면의 언어 메뉴(`LocaleMenu`)와 편집 중인 글의 발행 상태(`StatusDot`). */
 	start?: ReactNode;
 	/** 오른쪽 묶음: 팝업을 여는 상태 줄 단추들(`StatusBarButton`). */
 	plugins?: ReactNode;
@@ -16,7 +16,7 @@ export interface StatusBarProps {
 	assistant?: ReactNode;
 }
 
-/** 흰 판 아래 틀 위 상태 줄. 왼쪽 언어 메뉴, 오른쪽 상태 줄 단추 · 세로 구분선 · Monti 버튼. */
+/** 흰 판 아래 틀 위 상태 줄. 왼쪽 언어 메뉴 · 발행 상태, 오른쪽 상태 줄 단추 · 세로 구분선 · Monti 버튼. */
 export function StatusBar({ start, plugins, assistant }: StatusBarProps) {
 	return (
 		<div

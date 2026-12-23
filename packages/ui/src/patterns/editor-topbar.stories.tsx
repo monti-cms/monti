@@ -3,7 +3,7 @@ import { Eye, PanelRight, Redo2, Undo2 } from "lucide-react";
 import { useState } from "react";
 import { expect, fn } from "storybook/test";
 import { Tooltip } from "../components/ui/tooltip.tsx";
-import { Button, Divider, Icon, StatusDot } from "../foundation.ts";
+import { Button, Divider, Icon } from "../foundation.ts";
 import { ToggleButton } from "./controls.tsx";
 import { EditorTopbar } from "./editor-topbar.tsx";
 
@@ -13,7 +13,6 @@ const meta = {
 	parameters: { layout: "fullscreen" },
 	args: {
 		onBack: fn(),
-		meta: <StatusDot status="changed" />,
 		actions: (
 			<>
 				<Button variant="quiet" size="sm">
@@ -42,7 +41,7 @@ const clusters = (root: HTMLElement) =>
 	);
 
 export const Default: Story = {
-	name: "기본 · 돌아가기와 상태",
+	name: "기본 · 돌아가기와 할 일 버튼",
 	play: async ({ args, canvas, canvasElement, userEvent }) => {
 		// 맨 위에서는 바탕과 그림자 없이 평평하다.
 		await expect(bar(canvasElement)).not.toHaveAttribute("data-floating");
@@ -66,7 +65,6 @@ function DraftTopbar() {
 	return (
 		<EditorTopbar
 			onBack={() => {}}
-			meta={<StatusDot status="draft" />}
 			actions={
 				<>
 					<span className="me-1 text-ink-soft text-type-caption">저장됨</span>
@@ -107,26 +105,6 @@ export const DraftUndoRedo: Story = {
 		await userEvent.click(undo);
 		await expect(undo).toBeDisabled();
 		await expect(redo).toBeEnabled();
-	},
-};
-
-/** 좁은 줄: 할 일 버튼이 자리를 다 가져가면 긴 발행 시각이 말줄임해 겹치지 않는다. */
-export const Narrow: Story = {
-	name: "좁은 줄",
-	args: { meta: <span className="truncate text-ink-soft text-type-label">2026년 12월 23일 오전 11:31 발행</span> },
-	decorators: [
-		(Story) => (
-			<div className="w-100">
-				<Story />
-			</div>
-		),
-	],
-	play: async ({ canvas, canvasElement }) => {
-		const text = canvas.getByText("2026년 12월 23일 오전 11:31 발행");
-		await expect(text.scrollWidth).toBeGreaterThan(text.clientWidth);
-		const [start, actions] = clusters(canvasElement) as [HTMLElement, HTMLElement];
-		await expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(start.getBoundingClientRect().right - 12);
-		await expect(start.getBoundingClientRect().right).toBeLessThanOrEqual(actions.getBoundingClientRect().left);
 	},
 };
 
@@ -175,12 +153,23 @@ export const FloatingDark: Story = {
 	play: floatingPlay,
 };
 
-/** 돌아가기 버튼만 남으면 사방 4px인 40px 정사각이다. */
+/** 왼쪽 묶음은 32px 버튼에 사방 4px을 둔 40px 정사각이다. */
 export const BackOnly: Story = {
 	name: "돌아가기만 · 40px 정사각",
-	args: { meta: undefined, actions: undefined, floating: true },
+	args: { actions: undefined, floating: true },
 	play: async ({ canvasElement }) => {
 		const { width, height } = (clusters(canvasElement)[0] as HTMLElement).getBoundingClientRect();
 		await expect([width, height]).toEqual([40, 40]);
+	},
+};
+
+/** 돌아갈 곳이 없으면 왼쪽 묶음을 두지 않고, 할 일 버튼들은 그대로 오른쪽 끝에 선다. */
+export const ActionsOnly: Story = {
+	name: "오른쪽 단추만",
+	args: { onBack: undefined },
+	play: async ({ canvasElement }) => {
+		const [start, actions] = clusters(canvasElement) as [HTMLElement | null, HTMLElement];
+		await expect(start).toBeNull();
+		await expect(bar(canvasElement).getBoundingClientRect().right - actions.getBoundingClientRect().right).toBe(8);
 	},
 };
