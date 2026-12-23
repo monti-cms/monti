@@ -176,7 +176,7 @@ export const UndoSlotCopy: Story = {
 
 const discarding = translationScene({
 	locale: "en",
-	delayMs: { "translationStatus.update": 1500 },
+	delayMs: { "translationStatus.update": 3000 },
 	seed: (fixtures) =>
 		addPost(fixtures, {
 			ko: copyKo,
@@ -196,7 +196,7 @@ export const DiscardDropsQueuedConfirmation: Story = {
 		await userEvent.click(within(await openCard()).getByRole("button", { name: "원문으로 덮어쓰기" }));
 		await waitFor(() => expect(confirms()).toHaveLength(1));
 		await putCaret(body.querySelector("pre code"));
-		await userEvent.keyboard("{Control>}z{/Control}{Meta>}z{/Meta}");
+		await userEvent.keyboard(/Mac|iPhone|iPad/i.test(navigator.platform) ? "{Meta>}z{/Meta}" : "{Control>}z{/Control}");
 		await waitFor(() => expect(body.querySelector("pre")).toHaveTextContent("const v = 1;"));
 		await userEvent.type(title, " discarded");
 		await chooseLocale(/한국어/);
@@ -204,7 +204,7 @@ export const DiscardDropsQueuedConfirmation: Story = {
 		await loadedTitle("안녕");
 		// 앞 확인의 답이 나간 뒤에 와야, 줄에 선 확인이 버린 글을 저장하려 드는지 볼 수 있다.
 		expect(confirms()[0]?.done).toBe(false);
-		await waitFor(() => expect(confirms()[0]?.done).toBe(true), { timeout: 3000 });
+		await waitFor(() => expect(confirms()[0]?.done).toBe(true), { timeout: 5000 });
 		await new Promise((resolve) => setTimeout(resolve, 50));
 		expect([discarding.calls("entries.update").length, confirms().length]).toEqual([1, 1]);
 	},
