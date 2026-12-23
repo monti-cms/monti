@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { expect, fireEvent, fn, mocked, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { configure, expect, fireEvent, fn, mocked, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 import type { Entry, Folder, PublicationState, Schema, Template } from "../../../data/types.ts";
 import type { AdminPlugin } from "../../../entities/plugin/plugin.ts";
 import { PluginsProvider } from "../../../entities/plugin/ui/plugins-provider.tsx";
@@ -30,6 +30,9 @@ import { AdminClientProvider } from "../../../shared/api/provider.tsx";
 import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
 import type { ListSearch } from "../model/query.ts";
 import { type CreateEntryRequest, ListPage, type OpenEntryRequest } from "./list-page.tsx";
+
+// `findBy*`와 `waitFor`가 기다리는 최대 시간. 기본값 1초는 느린 CI에서 팝오버가 다 닫히기 전에 끝난다(편집 화면은 `story-harness.tsx`).
+configure({ asyncUtilTimeout: 5000 });
 
 const BASE_TIME = Date.UTC(2026, 11, 10, 9, 0);
 /** 관계 필드와 그 필터가 가리키는 글의 id. 실제처럼 UUID여야 필터로 쓸 수 있다. */

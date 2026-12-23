@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { expect, fireEvent, fn, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { configure, expect, fireEvent, fn, spyOn, userEvent, waitFor, within } from "storybook/test";
 import type { Entry, Folder, MediaDetail, MediaListInput } from "../../../data/types.ts";
 import {
 	allLoaded,
@@ -27,6 +27,9 @@ import type { UploadTransport } from "../../../shared/api/upload-transport.ts";
 import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
 import type { OpenEntryTarget } from "./media-detail-panel.tsx";
 import { MediaPage, type MediaSearchState } from "./media-page.tsx";
+
+// `findBy*`와 `waitFor`가 기다리는 최대 시간. 기본값 1초는 느린 CI에서 팝오버가 다 닫히기 전에 끝난다(편집 화면은 `story-harness.tsx`).
+configure({ asyncUtilTimeout: 5000 });
 
 const BASE_TIME = Date.UTC(2026, 11, 10, 9, 0);
 const TINY_PNG_DATA_URL =

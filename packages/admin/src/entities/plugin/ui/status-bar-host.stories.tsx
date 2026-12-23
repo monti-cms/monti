@@ -1,7 +1,7 @@
 import { Button, FloatingPanel, PageHeader, PageShell } from "@monti-cms/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
+import { configure, expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
 import { deployPlugin, mdxPlugin, seoPlugin } from "../../../fixtures/plugins.tsx";
 import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
 import { SETTINGS_PREFIX } from "../../../shared/settings/keys.ts";
@@ -11,6 +11,9 @@ import { PluginsProvider } from "./plugins-provider.tsx";
 import { StatusBarScope, useStatusBarContext } from "./status-bar-scope.tsx";
 
 // 앱 공통 상태 줄의 플러그인 단추와 우하단 팝업. 화면 하나를 띄우고, 화면 안 단추로 맥락을 바꿔 본다.
+
+// `findBy*`와 `waitFor`가 기다리는 최대 시간. 기본값 1초는 느린 CI에서 팝오버가 다 닫히기 전에 끝난다(편집 화면은 `story-harness.tsx`).
+configure({ asyncUtilTimeout: 5000 });
 
 const CONTEXTS = {
 	posts: { screen: "list", collection: "posts" },

@@ -1,10 +1,14 @@
 import type { Meta } from "@storybook/react-vite";
 import { useEffect, useRef } from "react";
+import { configure } from "storybook/test";
 import type { AdminPlugin } from "../entities/plugin/plugin.ts";
 import type { Scenario } from "../fixtures/scenarios.ts";
 import type { Language } from "../shared/i18n/i18n.tsx";
 import { writePref } from "../shared/settings/prefs.ts";
 import { MontiAdmin } from "./monti-admin.tsx";
+
+// `findBy*`와 `waitFor`가 기다리는 최대 시간. 기본값 1초는 느린 CI에서 팝오버가 다 닫히기 전에 끝난다(편집 화면은 `story-harness.tsx`).
+configure({ asyncUtilTimeout: 5000 });
 
 export interface AdminAtProps {
 	hash: string;
