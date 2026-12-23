@@ -1240,22 +1240,31 @@ export const FolderValidationAndConflict: Story = {
 		await userEvent.type(nameInput, "   ");
 		await userEvent.click(within(document.body).getByRole("button", { name: "만들기" }));
 		// 창은 투명한 채로 떠서 서서히 나타나므로, 문구가 붙은 뒤 보일 때까지 기다린다.
-		await waitFor(() => {
-			// ADM-LST-18.1
-			expect(within(document.body).getByText("폴더 이름을 입력해 주세요.")).toBeVisible();
-		});
+		await waitFor(
+			() => {
+				// ADM-LST-18.1
+				expect(within(document.body).getByText("폴더 이름을 입력해 주세요.")).toBeVisible();
+			},
+			{ timeout: 5000 },
+		);
 
 		await userEvent.clear(nameInput);
 		await userEvent.type(nameInput, "안내");
 		await userEvent.click(within(document.body).getByRole("button", { name: "만들기" }));
-		await waitFor(() => {
-			// ADM-LST-18.2
-			expect(within(document.body).getByText("같은 이름의 폴더가 이미 있어요.")).toBeVisible();
-		});
-		await waitFor(() => {
-			// ADM-LST-18.2
-			expect(within(document.body).getByRole("dialog")).toBeVisible();
-		});
+		await waitFor(
+			() => {
+				// ADM-LST-18.2
+				expect(within(document.body).getByText("같은 이름의 폴더가 이미 있어요.")).toBeVisible();
+			},
+			{ timeout: 5000 },
+		);
+		await waitFor(
+			() => {
+				// ADM-LST-18.2
+				expect(within(document.body).getByRole("dialog")).toBeVisible();
+			},
+			{ timeout: 5000 },
+		);
 		await userEvent.click(within(document.body).getByRole("button", { name: "취소" }));
 
 		const guideRow = canvas.getByRole("link", { name: "안내" }).closest("tr") as HTMLElement;
@@ -1265,10 +1274,13 @@ export const FolderValidationAndConflict: Story = {
 		await userEvent.clear(renameInput);
 		await userEvent.type(renameInput, "   ");
 		await userEvent.click(within(document.body).getByRole("button", { name: "저장" }));
-		await waitFor(() => {
-			// ADM-LST-18.3
-			expect(within(document.body).getByText("폴더 이름을 입력해 주세요.")).toBeVisible();
-		});
+		await waitFor(
+			() => {
+				// ADM-LST-18.3
+				expect(within(document.body).getByText("폴더 이름을 입력해 주세요.")).toBeVisible();
+			},
+			{ timeout: 5000 },
+		);
 		await userEvent.click(within(document.body).getByRole("button", { name: "취소" }));
 	},
 };

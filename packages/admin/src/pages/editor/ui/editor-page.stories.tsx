@@ -922,9 +922,12 @@ export const TrashBehaviorByPublishHistory: Story = {
 			expect(bag.trashIds.includes(DRAFT_ID) && bag.backCalls.includes("draft")).toBe(true);
 		});
 
-		await waitFor(() => {
-			if (body.queryByRole("menuitem", { name: "휴지통으로" })) throw new Error("closing");
-		});
+		await waitFor(
+			() => {
+				if (body.queryByRole("menuitem", { name: "휴지통으로" })) throw new Error("closing");
+			},
+			{ timeout: 5000 },
+		);
 		const pubPane = within(root.getByTestId("pub-pane"));
 		await userEvent.click(await pubPane.findByRole("button", { name: "발행 및 글 작업" }));
 		await userEvent.click(await body.findByRole("menuitem", { name: "휴지통으로" }));

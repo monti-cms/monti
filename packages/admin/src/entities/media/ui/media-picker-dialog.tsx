@@ -139,10 +139,13 @@ function PickerBody({ picker, many }: { picker: Picker; many?: boolean }) {
 		setViewport(node?.closest<HTMLElement>('[data-slot="dialog-body"]') ?? null);
 	}, []);
 	// 보는 자리가 바뀌면 맨 위부터 보인다. 내려간 채로 두면 짧아진 목록의 끝이 보여 다음 묶음을 저절로 부른다.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: 자리가 바뀔 때마다 올린다.
+	const resetKey = `${folderId ?? ""}\0${search}\0${kind}`;
+	const prevResetKey = useRef(resetKey);
 	useLayoutEffect(() => {
+		if (prevResetKey.current === resetKey) return;
+		prevResetKey.current = resetKey;
 		top.current?.scrollIntoView({ block: "start" });
-	}, [folderId, search, kind]);
+	}, [resetKey]);
 	if (picker.isError) return <MediaLoadError onRetry={picker.retry} />;
 	if (picker.isLoading) return <output className="text-ink-soft text-type-menu">{m.list.loading}</output>;
 	const filtered = search !== "" || kind !== "all";

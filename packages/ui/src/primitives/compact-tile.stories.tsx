@@ -88,15 +88,15 @@ function shownOpacity(control: HTMLElement, root: HTMLElement) {
 function SelectableTile() {
 	const [selected, setSelected] = useState(false);
 	return (
-		// biome-ignore lint/a11y/noStaticElementInteractions: 누름이 타일 밖으로 번지는지 보는 자리다.
-		// biome-ignore lint/a11y/useKeyWithClickEvents: 위와 같다.
-		<div className="mt-10 w-60" onPointerDown={pressed} onClick={pressed}>
+		<div className="mt-10 w-60">
 			<CompactTile
 				icon={<Icon icon={Folder} size="sm" />}
 				selected={selected}
 				anySelected={selected}
 				checkboxLabel="보도 자료 고르기"
 				onToggleSelect={setSelected}
+				onPointerDown={pressed}
+				onClick={pressed}
 			>
 				<ItemLink fit="cover" tone="medium" href="#/c/posts?folder=a">
 					보도 자료

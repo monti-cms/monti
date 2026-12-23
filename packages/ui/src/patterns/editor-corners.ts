@@ -50,9 +50,12 @@ function measure(main: HTMLElement): EditorCorners {
 	};
 }
 
+/** 잰 값이 그대로인지 비교한다. */
+const sameCorners = (a: EditorCorners, b: EditorCorners) =>
+	(Object.keys(b) as (keyof EditorCorners)[]).every((key) => b[key] === a[key]);
+
 /** 잰 값이 그대로면 앞의 것을 돌려주어 다시 그리지 않는다. */
-const settle = (next: EditorCorners) => (previous: EditorCorners) =>
-	(Object.keys(next) as (keyof EditorCorners)[]).every((key) => next[key] === previous[key]) ? previous : next;
+const settle = (next: EditorCorners) => (previous: EditorCorners) => (sameCorners(previous, next) ? previous : next);
 
 /** `EditorShell`의 흰 판(`ref`)을 지켜보며 모서리 막대들의 상태를 잰다. */
 export function useMeasuredCorners(): [RefObject<HTMLDivElement | null>, EditorCorners] {
@@ -60,9 +63,10 @@ export function useMeasuredCorners(): [RefObject<HTMLDivElement | null>, EditorC
 	const [corners, setCorners] = useState(REST);
 
 	// 처음 그릴 때와, 잰 값대로 막대가 바뀐 직후에 화면에 보이기 전에 다시 잰다.
-	// biome-ignore lint/correctness/useExhaustiveDependencies: `corners`가 바뀌면 막대의 폭이 바뀌어 다시 재야 한다.
 	useLayoutEffect(() => {
-		if (ref.current) setCorners(settle(measure(ref.current)));
+		if (!ref.current) return;
+		const next = measure(ref.current);
+		if (!sameCorners(corners, next)) setCorners(next);
 	}, [corners]);
 
 	useLayoutEffect(() => {

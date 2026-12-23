@@ -162,7 +162,7 @@ export const UndoSlotCopy: Story = {
 		await waitFor(() => expect(updates().length).toBe(1));
 		const id = blockIdOf(slot());
 		await userEvent.click(slot() as HTMLElement);
-		await userEvent.keyboard("{Control>}z{/Control}{Meta>}z{/Meta}");
+		await userEvent.keyboard(/Mac|iPhone|iPad/i.test(navigator.platform) ? "{Meta>}z{/Meta}" : "{Control>}z{/Control}");
 		await waitFor(() =>
 			expect(updates()).toEqual([
 				{ id: POST_ID, locale: "en", blocks: { "ko-1": { link: id } } },

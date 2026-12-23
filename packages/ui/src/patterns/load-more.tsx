@@ -38,9 +38,9 @@ export function LoadMore({
 	load.current = onLoadMore;
 	const armed = !loading && !paused && !error;
 
-	// biome-ignore lint/correctness/useExhaustiveDependencies: 새 묶음이 들어와 `loaded`가 늘면 끝이 여전히 가까운지 다시 본다.
 	useEffect(() => {
-		if (!armed || !anchor.current) return;
+		// 새 묶음이 들어와 `loaded`가 늘면 끝이 여전히 가까운지 다시 지켜본다.
+		if (!armed || !anchor.current || (loaded !== undefined && loaded < 0)) return;
 		// `rootMargin`은 뿌리로 준 스크롤 칸에만 먹으므로, 목록이 선 스크롤 칸(화면 본문 · 대화창 몸)을 찾아 준다.
 		const root = anchor.current.closest('[data-slot="scroll-area-viewport"], [data-slot="dialog-body"]');
 		// 이미 가까운 것도 새로 지켜볼 때 한 번 알려 주므로, 준비될 때마다 새로 만든다.

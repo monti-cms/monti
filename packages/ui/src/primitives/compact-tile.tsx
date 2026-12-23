@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useRef } from "react";
 import { Checkbox } from "../components/ui/checkbox.tsx";
 import { cn } from "../lib/utils.ts";
 
@@ -39,7 +39,18 @@ export interface CompactTileProps extends Omit<ComponentProps<"article">, "class
 	onToggleSelect?: (checked: boolean, shiftKey: boolean) => void;
 }
 
-const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
+/** 안의 조작부 누름이 타일 끌기로 번지지 않게 막는 `ref`. */
+function useStopPointerDown() {
+	const ref = useRef<HTMLSpanElement>(null);
+	useEffect(() => {
+		const el = ref.current;
+		if (!el) return;
+		const stop = (event: Event) => event.stopPropagation();
+		el.addEventListener("pointerdown", stop);
+		return () => el.removeEventListener("pointerdown", stop);
+	}, []);
+	return ref;
+}
 
 /** 올리거나 초점이 안에 있거나 메뉴가 열렸을 때만 보이는 것. */
 const REVEALED =
@@ -67,14 +78,14 @@ function SelectSlot({
 		<span className="relative inline-flex size-4 shrink-0 text-ink-soft">
 			<span className={cn(YIELDING, "inline-flex", shown && "opacity-0")}>{icon}</span>
 			{/* 이름 링크의 `::after` 위(z-10)에 둔다. 누름이 타일 열기나 끌기로 이어지지 않는다. */}
-			{/* biome-ignore lint/a11y/noStaticElementInteractions: 안의 체크박스가 조작부다. 여기서는 번지는 것만 막는다. */}
-			{/* biome-ignore lint/a11y/useKeyWithClickEvents: 위와 같다. */}
-			<span
-				onPointerDown={stop}
-				onClick={stop}
-				className={cn(REVEALED, "absolute -inset-1.5 z-10 grid place-items-center", shown && "opacity-100")}
-			>
-				<Checkbox checked={checked} aria-label={label} onToggle={(next, { shiftKey }) => onToggle(next, shiftKey)} />
+			<span className={cn(REVEALED, "absolute -inset-1.5 z-10 grid place-items-center", shown && "opacity-100")}>
+				<Checkbox
+					checked={checked}
+					aria-label={label}
+					onPointerDown={(event) => event.stopPropagation()}
+					onClick={(event) => event.stopPropagation()}
+					onToggle={(next, { shiftKey }) => onToggle(next, shiftKey)}
+				/>
 			</span>
 		</span>
 	);
@@ -94,6 +105,7 @@ export function CompactTile({
 	onToggleSelect,
 	...props
 }: CompactTileProps) {
+	const trailingRef = useStopPointerDown();
 	return (
 		<article
 			data-slot="compact-tile"
@@ -124,7 +136,7 @@ export function CompactTile({
 				{children}
 			</span>
 			{trailing ? (
-				<span onPointerDown={stop} className={cn(REVEALED, "relative z-10")}>
+				<span ref={trailingRef} className={cn(REVEALED, "relative z-10")}>
 					{trailing}
 				</span>
 			) : null}

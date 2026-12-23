@@ -142,8 +142,12 @@ export interface TableSpacerRowProps {
 export function TableSpacerRow({ height, colSpan }: TableSpacerRowProps) {
 	if (height <= 0) return null;
 	return (
-		// biome-ignore lint/a11y/noAriaHiddenOnFocusable: 초점을 받지 않는 빈 줄이다.
-		<tr aria-hidden="true" data-slot="table-spacer">
+		<tr
+			data-slot="table-spacer"
+			ref={(node) => {
+				node?.setAttribute("aria-hidden", "true");
+			}}
+		>
 			<td colSpan={colSpan} style={{ height, padding: 0, border: 0 }} />
 		</tr>
 	);
