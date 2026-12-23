@@ -342,7 +342,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 #### EditorTopbar
 
-편집 화면 맨 위 줄이다. 높이 52px, 흰 판 바탕, 선 없음, 좌우 안쪽 여백은 32px 버튼의 위아래와 같은 10px다. 왼쪽에 돌아가기 버튼(`ChevronLeft` 32px 투명 아이콘 버튼, 이름 `글 목록`), 제목(`body` 600, 말줄임), `meta`(상태와 판)가 서고 오른쪽 끝에 `actions`가 8px 사이로 선다. 줄은 컨테이너(`@container`)라 안의 것이 줄 폭에 따라 모양을 바꿀 수 있고, 좁아져도 제목은 48px 아래로 줄지 않는다. 스토리: `editor-topbar.stories.tsx`.
+편집 화면(`EditorShell`) 판의 좌상단 · 우상단 모서리 위에 떠서 서는 막대다. 가로 띠로 본문을 잘라먹지 않고 가운데를 비워 두어(`pointer-events-none`) 도화지가 흰 판 맨 위(`top: 0`)까지 올라온다. 판 가장자리에서 8px 안쪽에 `rounded-around-1`(안쪽 32px 컨트롤 + 사방 4px 여백) 묶음 둘이 서며, 왼쪽 묶음에는 돌아가기 버튼(`ChevronLeft` 32px 투명 아이콘 버튼, 이름 `글 목록`) · 제목(`body` 600, 말줄임) · `meta`(상태와 판), 오른쪽 묶음에는 `actions`가 선다. 스크롤 맨 위에서는 바탕과 그림자 없이 평평하게 놓이고, 안쪽 스크롤이 내려가면 불투명 캡슐(`popover` 바탕 + `shadow-float`, `data-monti-surface="popover"`)로 떠오른다. `EditorShell` 안에서는 본문 도화지의 제목(`document-canvas-title`)이 보이는 동안 좌상단 제목을 숨겨 중복을 피하고, 본문 제목이 막대 위로 지나갔을 때만 드러낸다(`floating` · `titleHidden` prop으로 단독 제어 가능). 막대는 컨테이너(`@container`)라 안의 것이 폭에 따라 모양을 바꿀 수 있고, 좁아져도 드러난 제목은 48px 아래로 줄지 않는다. 스토리: `editor-topbar.stories.tsx`.
 
 #### FloatingPanel
 
@@ -533,7 +533,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 편집 판 안을 원문 칸과 번역 칸으로 나누는 틀이다. 스토리: `source-split.stories.tsx`.
 
-- 머리 줄이 없다. 원문 칸과 번역 칸이 모두 판의 맨 위에서 바로 시작한다. 원문 칸을 여닫는 단추와 행 맞춤 토글은 부르는 쪽이 편집 화면 상단바(`EditorTopbar`)의 `글 설정` 앞에 아이콘 `ToggleButton`으로 두고, 언어 메뉴와 `"확인할 일 N"` 팝업 단추는 하단 상태 줄(`StatusBar`)에 둔다. 부품은 `open` · `aligned`만 받는다.
+- 전폭 머리 줄 없이 원문 칸과 번역 칸이 모두 판의 맨 위(`top: 0`)에서 바로 시작하고 세로 경계선도 판 전체 높이를 잇는다. `sourceHeader`를 주면 원문 칸 우상단 모서리(분할선 왼쪽 10px)에 `EditorTopbar`와 같은 규칙의 모서리 캡슐(스크롤 맨 위에서는 평평하고, 스크롤되면 `popover` 바탕 + `shadow-float`)로 떠서 원문 언어 · 행 맞춤 토글 · 닫기 단추를 담는다. 닫힌 원문 칸을 여는 단추는 편집 화면 `EditorTopbar`에, 언어 메뉴와 `"확인할 일 N"` 팝업 단추는 하단 상태 줄(`StatusBar`)에 둔다.
 - 원문 칸(`aside`, 이름 `원문`)은 따로 바탕이나 면(`data-monti-surface`)을 두지 않고 번역 칸과 같은 `block` 판 위에 선다. 두 칸은 경계선 하나로만 나뉜다.
 - `source`가 없으면(원문 언어로 볼 때) `open`이어도 원문 칸과 경계가 서지 않는다.
 - `floatingBar`(잇는 중 안내 같은 `ModeBar`)를 주면 두 칸을 밀지 않고 판 아래 가운데에서 16px 위에 뜬다(`PageShell`의 `floatingBar`와 같은 자리, 8px 아래에서 떠오르며 나타남). 막대는 경계 손잡이 위에 뜨고, 둘레의 빈 곳은 손잡이를 그대로 누를 수 있다.
