@@ -296,13 +296,16 @@ export const DragStillScrolls: Story = {
 	render: longBody.render,
 	play: async ({ canvasElement }) => {
 		const { body, scroller, edge } = await scrolledBody(canvasElement);
-		const word = wordBox(body, "문단 5");
+		// 끌어 닿을 곳이 줄 사이 틈이 되지 않게, 한 줄을 아래 끝에 걸친다.
+		scroller.scrollTop += wordBox(body, "끝줄낱말").top - (edge - 6);
+		const start = scroller.scrollTop;
+		const word = wordBox(body, "문단 25");
 		const from = { clientX: word.left + 2, clientY: word.top + word.height / 2 };
 		fireEvent.mouseDown(document.elementFromPoint(from.clientX, from.clientY) ?? body, { ...from, buttons: 1 });
 		const to = { clientX: word.right, clientY: edge - 4 };
 		fireEvent.mouseMove(document.elementFromPoint(to.clientX, to.clientY) ?? body, { ...to, buttons: 1 });
 		const scrolled = scroller.scrollTop;
 		fireEvent.mouseUp(document, to);
-		expect(scrolled).toBeGreaterThan(0);
+		expect(scrolled).toBeGreaterThan(start);
 	},
 };

@@ -30,7 +30,7 @@ export function PublishedEntryView({ titleKey, publishedEntry, isLoading, isErro
 	const m = useMessages();
 	if (isError) {
 		return (
-			<div className="flex flex-col items-center gap-3 py-12">
+			<div className="flex flex-col items-center gap-3 py-16">
 				<p className="m-0 text-ink-soft text-type-body">{m.editor.loadErrorTitle}</p>
 				<Button variant="primary" size="md" onClick={onRetry}>
 					{m.list.retry}
@@ -39,7 +39,7 @@ export function PublishedEntryView({ titleKey, publishedEntry, isLoading, isErro
 		);
 	}
 	if (isLoading || !publishedEntry) {
-		return <output className="py-12 text-center text-ink-soft text-type-body">{m.list.loading}</output>;
+		return <output className="py-16 text-center text-ink-soft text-type-body">{m.list.loading}</output>;
 	}
 	return (
 		<DocumentCanvas

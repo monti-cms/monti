@@ -2,6 +2,7 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { type EditorState, NodeSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { useEffect } from "react";
+import { FLOATING } from "./use-dismiss.ts";
 
 /** 표에서 셀의 자리. 행과 그 행 안의 셀을 0부터 센다. */
 export interface CellPosition {
@@ -22,9 +23,8 @@ const PREVIEW_LENGTH = 24;
 
 const CONTAINERS = new Set(["blockquote", "bulletList", "orderedList", "taskList", "listItem", "taskItem"]);
 
-/** 초점이 이리로 옮겨 가도 커서 블록을 잊지 않는 곳: 원문 칸, 번역 도구가 선 하단 상태 줄, 상단바의 원문 칸 열기 단추(`data-keep-cursor`), 본문이나 원문 칸이 띄운 것. */
-const KEEPS_CURSOR =
-	'[data-slot="source-split-source"], [data-slot="status-bar"], [data-keep-cursor], [data-slot="anchored"], [data-monti-surface="popover"]';
+/** 초점이 이리로 옮겨 가도 커서 블록을 잊지 않는 곳: 원문 칸과 그 머리, 번역 도구가 선 하단 상태 줄, 상단 막대의 원문 칸 열기 단추(`data-keep-cursor`), 본문이나 원문 칸이 띄운 것. */
+const KEEPS_CURSOR = `[data-slot="source-split-source"], [data-slot="source-split-header"], [data-slot="status-bar"], [data-keep-cursor], ${FLOATING}`;
 
 const PRESSES = ["pointerdown", "mousedown"] as const;
 const RELEASES = ["pointerup", "pointercancel", "mouseup"] as const;

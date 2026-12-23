@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn } from "storybook/test";
+import { expect, fn, waitFor } from "storybook/test";
+import { Button, ScrollArea, StatusDot } from "../foundation.ts";
+import { PARAGRAPHS } from "../stories/translation-demo.tsx";
+import { DocumentCanvas } from "./document-canvas.tsx";
 import { EditorShell } from "./editor-shell.tsx";
 import { EditorTopbar } from "./editor-topbar.tsx";
 import { FloatingPanel } from "./floating-panel.tsx";
@@ -55,5 +58,52 @@ export const WithPanelAndStatusBar: Story = {
 		await expect(canvas.getByText("한국어")).toBeVisible();
 		// 넉넉한 폭에서는 패널이 판 옆에 서서 판을 민다.
 		await expect(panel?.getBoundingClientRect().left).toBeGreaterThanOrEqual(main?.getBoundingClientRect().right ?? 0);
+	},
+};
+
+/** 본문은 판 맨 위부터 서고, 제목이 막대 위로 지나가면 좌상단에 글 제목이 드러난다. 두 묶음 사이의 글은 그대로 눌린다. */
+export const CornersOverCanvas: Story = {
+	name: "본문 위에 뜨는 모서리 · 스크롤에 따라 바뀜",
+	args: {
+		children: (
+			<>
+				<EditorTopbar
+					onBack={fn()}
+					title="API 키 넣기"
+					meta={<StatusDot status="draft" />}
+					actions={<Button variant="brand">발행하기</Button>}
+				/>
+				<ScrollArea corner="none">
+					<DocumentCanvas title={<h1 className="text-ink text-type-prose-h1">API 키 넣기</h1>}>
+						<div className="flex flex-col gap-4 text-ink text-type-body">
+							{["첫째", "둘째", "셋째", "넷째", "다섯째"].flatMap((part) =>
+								PARAGRAPHS.map((text) => (
+									<p key={`${part}${text}`}>
+										{part}: {text}
+									</p>
+								)),
+							)}
+						</div>
+					</DocumentCanvas>
+				</ScrollArea>
+			</>
+		),
+	},
+	play: async ({ canvasElement }) => {
+		const slot = (name: string) => canvasElement.querySelector<HTMLElement>(`[data-slot="${name}"]`);
+		const main = slot("editor-shell-main") as HTMLElement;
+		const viewport = slot("scroll-area-viewport") as HTMLElement;
+		const state = () => [slot("editor-topbar")?.hasAttribute("data-floating"), slot("editor-topbar-title") !== null];
+		await expect(viewport.getBoundingClientRect().top).toBe(main.getBoundingClientRect().top);
+		await waitFor(() => expect(state()).toEqual([false, false]));
+		viewport.scrollTop = 4;
+		await waitFor(() => expect(state()).toEqual([true, false]));
+		viewport.scrollTop = 200;
+		await waitFor(() => expect(state()).toEqual([true, true]));
+		const { left, width, top } = main.getBoundingClientRect();
+		const under = document.elementFromPoint(left + width / 2, top + 28);
+		await expect(viewport.contains(under)).toBe(true);
+		viewport.scrollTop = 0;
+		await waitFor(() => expect(state()).toEqual([false, false]));
 	},
 };

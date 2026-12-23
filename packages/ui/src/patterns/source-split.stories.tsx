@@ -2,10 +2,11 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Languages, Link2, PanelRight, Rows2, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { expect, fn, waitFor } from "storybook/test";
-import { Button, Icon, ScrollArea, Textarea, Tooltip } from "../foundation.ts";
+import { Button, Icon, ScrollArea, StatusDot, type StatusDotValue, Textarea, Tooltip } from "../foundation.ts";
 import { FreshSourcePane, MixedSourcePane, ProseFace } from "../stories/translation-demo.tsx";
 import { ToggleButton } from "./controls.tsx";
 import { DocumentCanvas } from "./document-canvas.tsx";
+import { EditorShell } from "./editor-shell.tsx";
 import { EditorTopbar } from "./editor-topbar.tsx";
 import { LocaleMenu, type LocaleMenuItem } from "./locale-menu.tsx";
 import { ModeBar } from "./mode-bar.tsx";
@@ -45,7 +46,7 @@ function TargetPane({ scroll = true }: { scroll?: boolean }) {
 	);
 }
 
-/** 흰 판 안의 SourceSplit과 번역 도구. 행 맞춤 · 닫기는 원문 칸의 머리 줄에, 닫힌 칸을 여는 단추는 상단바의 `글 설정` 앞에 선다. 도구는 부르는 쪽이 둔다. */
+/** 편집 화면 틀 안의 SourceSplit과 번역 도구. 행 맞춤 · 닫기는 원문 칸 모서리의 원문 머리에, 닫힌 칸을 여는 단추는 상단 막대의 `글 설정` 앞에 선다. 도구는 부르는 쪽이 둔다. */
 function Demo({
 	initialOpen = true,
 	initialAligned = false,
@@ -54,6 +55,9 @@ function Demo({
 	outdated = 2,
 	unseen = 1,
 	floatingBar,
+	ratio,
+	status = "draft",
+	extraActions,
 }: {
 	initialOpen?: boolean;
 	initialAligned?: boolean;
@@ -62,17 +66,41 @@ function Demo({
 	outdated?: number;
 	unseen?: number;
 	floatingBar?: ReactNode;
+	/** 처음 원문 칸의 몫. */
+	ratio?: number;
+	/** 상단 막대의 글 상태. */
+	status?: StatusDotValue;
+	/** 상단 막대 오른쪽 묶음 앞에 더 둘 것. */
+	extraActions?: ReactNode;
 }) {
 	const [open, setOpen] = useState(initialOpen);
 	const [aligned, setAligned] = useState(initialAligned);
 	const shared = open && source != null && aligned;
 	return (
-		<div className="flex size-full min-h-0 flex-col gap-2 bg-frame p-2">
-			<div data-monti-surface="block" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-block bg-block">
+		<div className="flex size-full bg-frame">
+			<EditorShell
+				statusBar={
+					<StatusBar
+						start={<LocaleMenu locales={LOCALES} value={locale} sourceLocale="ko" onValueChange={fn()} onAdd={fn()} />}
+						plugins={
+							outdated + unseen > 0 ? (
+								<StatusBarButton
+									label="확인할 일"
+									badgeCount={outdated + unseen}
+									badgeTone={outdated > 0 ? "warning" : "neutral"}
+								/>
+							) : undefined
+						}
+					/>
+				}
+			>
 				<EditorTopbar
+					onBack={fn()}
 					title="Adding an API key"
+					meta={<StatusDot status={status} />}
 					actions={
 						<>
+							{extraActions}
 							{source != null && !open ? (
 								<Tooltip label="원문 · 한국어">
 									<Button variant="quiet" iconOnly aria-label="원문 · 한국어" onClick={() => setOpen(true)}>
@@ -90,6 +118,7 @@ function Demo({
 					<SourceSplit
 						open={open}
 						aligned={aligned}
+						defaultRatio={ratio}
 						source={source}
 						sourceHeader={
 							<>
@@ -97,7 +126,7 @@ function Demo({
 								<span className="flex flex-none items-center gap-1">
 									<Tooltip label="행 맞춤">
 										<ToggleButton
-											size="xs"
+											size="sm"
 											iconOnly
 											pressed={aligned}
 											aria-label="행 맞춤"
@@ -106,7 +135,7 @@ function Demo({
 											<Icon icon={Rows2} size="sm" />
 										</ToggleButton>
 									</Tooltip>
-									<Button variant="quiet" size="xs" iconOnly aria-label="원문 닫기" onClick={() => setOpen(false)}>
+									<Button variant="quiet" size="sm" iconOnly aria-label="원문 닫기" onClick={() => setOpen(false)}>
 										<Icon icon={X} size="sm" />
 									</Button>
 								</span>
@@ -117,19 +146,7 @@ function Demo({
 						<TargetPane scroll={!shared} />
 					</SourceSplit>
 				</div>
-			</div>
-			<StatusBar
-				start={<LocaleMenu locales={LOCALES} value={locale} sourceLocale="ko" onValueChange={fn()} onAdd={fn()} />}
-				plugins={
-					outdated + unseen > 0 ? (
-						<StatusBarButton
-							label="확인할 일"
-							badgeCount={outdated + unseen}
-							badgeTone={outdated > 0 ? "warning" : "neutral"}
-						/>
-					) : undefined
-				}
-			/>
+			</EditorShell>
 		</div>
 	);
 }
@@ -155,17 +172,42 @@ type Story = StoryObj<typeof meta>;
 
 const slot = (root: HTMLElement, name: string) => root.querySelector(`[data-slot="${name}"]`) as HTMLElement;
 
-/** 원문 칸에만 36px 머리 줄이 선다. 두 칸 모두 판의 맨 위에서 시작하고, 원문 글은 머리 줄 아래에서 스크롤한다. */
+/** 원문 스크롤 칸이 판의 맨 위에서 시작하고, 원문 머리는 분할선 왼쪽 10px · 위 10px 모서리(세로 중심 y=28px로 상단 막대와 일치)에 뜬다. */
+async function headerAtCorner(canvasElement: HTMLElement) {
+	const top = slot(canvasElement, "source-split").getBoundingClientRect().top;
+	const pane = slot(canvasElement, "source-split-source").getBoundingClientRect();
+	const header = slot(canvasElement, "source-split-header").getBoundingClientRect();
+	await expect([header.top - top, header.height]).toEqual([10, 36]);
+	await expect(Math.round(pane.right - header.right)).toBe(10);
+}
+
+/** 두 칸과 경계선, 그 안의 스크롤 칸이 모두 판의 맨 위에서 시작하고, 원문 머리만 원문 칸 우상단 모서리에 뜬다. 스크롤하면 캡슐이 된다. */
 export const Mixed: Story = {
 	name: "열림 · 번역하던 글",
+	render: () => (
+		<Demo
+			source={
+				<>
+					<MixedSourcePane />
+					<FreshSourcePane />
+				</>
+			}
+		/>
+	),
 	play: async ({ canvasElement }) => {
 		const top = slot(canvasElement, "source-split").getBoundingClientRect().top;
 		await expect(slot(canvasElement, "source-split-source").getBoundingClientRect().top).toBe(top);
 		await expect(slot(canvasElement, "source-split-target").getBoundingClientRect().top).toBe(top);
-		const header = slot(canvasElement, "source-split-header").getBoundingClientRect();
-		await expect([header.top - top, header.height]).toEqual([0, 36]);
-		const viewport = slot(canvasElement, "source-split-source").querySelector('[data-slot="scroll-area-viewport"]');
-		await expect(viewport?.getBoundingClientRect().top).toBe(header.bottom);
+		await expect(slot(canvasElement, "source-split-divider").getBoundingClientRect().top).toBe(top);
+		const viewport = slot(slot(canvasElement, "source-split-source"), "scroll-area-viewport");
+		await expect(viewport.getBoundingClientRect().top).toBe(top);
+		await headerAtCorner(canvasElement);
+		await expect(slot(canvasElement, "source-split-header")).not.toHaveAttribute("data-floating");
+		viewport.scrollTop = 40;
+		await waitFor(() => expect(slot(canvasElement, "source-split-header")).toHaveAttribute("data-floating"));
+		await headerAtCorner(canvasElement);
+		viewport.scrollTop = 0;
+		await waitFor(() => expect(slot(canvasElement, "source-split-header")).not.toHaveAttribute("data-floating"));
 	},
 };
 
@@ -361,9 +403,9 @@ export const AlignedToggle: Story = {
 	},
 };
 
-/** 두 칸이 함께 스크롤해도 머리 줄은 판 맨 위에 남아, 언제든 행 맞춤을 끄거나 원문 칸을 닫을 수 있다. */
+/** 두 칸이 함께 스크롤해도 원문 머리는 원문 칸 모서리에 남아, 언제든 행 맞춤을 끄거나 원문 칸을 닫을 수 있다. */
 export const AlignedHeaderStays: Story = {
-	name: "행 맞춤 · 스크롤해도 머리 줄이 위에 남음",
+	name: "행 맞춤 · 스크롤해도 원문 머리가 모서리에 남음",
 	render: () => (
 		<Demo
 			initialAligned
@@ -378,10 +420,110 @@ export const AlignedHeaderStays: Story = {
 	play: async ({ canvasElement }) => {
 		const split = slot(canvasElement, "source-split");
 		const viewport = slot(split, "scroll-area-viewport");
-		viewport.scrollTop = 200;
-		await waitFor(() => expect(viewport.scrollTop).toBe(200));
-		await expect(slot(split, "source-split-header").getBoundingClientRect().top).toBe(
+		await expect(slot(split, "source-split-source").getBoundingClientRect().top).toBe(
 			split.getBoundingClientRect().top,
+		);
+		await expect(viewport.getBoundingClientRect().top).toBe(split.getBoundingClientRect().top);
+		await expect(slot(split, "source-split-header")).not.toHaveAttribute("data-floating");
+		viewport.scrollTop = 200;
+		await waitFor(() => expect(slot(split, "source-split-header")).toHaveAttribute("data-floating"));
+		await headerAtCorner(canvasElement);
+	},
+};
+
+/** `EditorShell` 밖에 따로 세워도 원문 칸을 스크롤하면 원문 머리가 캡슐로 떠오른다. */
+export const HeaderOnItsOwn: Story = {
+	name: "틀 밖 · 원문 머리가 스스로 떠오름",
+	render: () => (
+		<div data-monti-surface="block" className="flex h-80 w-200 bg-block">
+			<SourceSplit
+				open
+				source={<MixedSourcePane />}
+				sourceHeader={
+					<>
+						<span className="min-w-0 truncate">원문 · 한국어</span>
+						<Button variant="quiet" size="sm" iconOnly aria-label="원문 닫기">
+							<Icon icon={X} size="sm" />
+						</Button>
+					</>
+				}
+			>
+				<TargetPane />
+			</SourceSplit>
+		</div>
+	),
+	play: async ({ canvasElement }) => {
+		const header = slot(canvasElement, "source-split-header");
+		await headerAtCorner(canvasElement);
+		await expect(header).not.toHaveAttribute("data-floating");
+		slot(slot(canvasElement, "source-split-source"), "scroll-area-viewport").scrollTop = 40;
+		await waitFor(() => expect(header).toHaveAttribute("data-floating"));
+	},
+};
+
+const box = (root: HTMLElement, name: string) => slot(root, name).getBoundingClientRect();
+
+/** 원문 칸이 가장 좁으면(240px) 글 제목이 설 자리가 없어 숨고, 원문 언어가 말줄임해 왼쪽 묶음과 겹치지 않는다. */
+export const NarrowSourceCorners: Story = {
+	name: "가장 좁은 원문 칸 · 모서리끼리 겹치지 않음",
+	render: () => <Demo ratio={0} status="published" />,
+	decorators: [
+		(Story) => (
+			<div className="flex h-80 w-240">
+				<Story />
+			</div>
+		),
+	],
+	play: async ({ canvas, canvasElement, userEvent }) => {
+		const divider = canvas.getByRole("separator", { name: "원문 칸 너비 조절" });
+		/** 묶음 상자가 아니라 그 안의 글(상태)이 끝나는 곳부터 원문 머리까지. 글이 묶음 밖으로 넘치면 여기서 드러난다. */
+		const gaps = () => {
+			const start = box(canvasElement, "editor-topbar-start");
+			const text = canvas.getByText("발행됨").getBoundingClientRect();
+			return [start.right - text.right, box(canvasElement, "source-split-header").left - start.right];
+		};
+		const apart = () =>
+			waitFor(() => {
+				const [inside = 0, between = 0] = gaps();
+				expect(inside).toBeGreaterThanOrEqual(12);
+				expect(between).toBeGreaterThanOrEqual(7);
+			});
+		await waitFor(() => expect(Math.round(box(canvasElement, "source-split-source").width)).toBe(240));
+		slot(slot(canvasElement, "source-split-target"), "scroll-area-viewport").scrollTop = 1000;
+		await waitFor(() => expect(slot(canvasElement, "editor-topbar")).toHaveAttribute("data-floating"));
+		await apart();
+		await expect(slot(canvasElement, "editor-topbar-title")).toBeNull();
+		await headerAtCorner(canvasElement);
+		// 넓혔다 다시 좁혀도 같다.
+		divider.focus();
+		await userEvent.keyboard("{End}");
+		await waitFor(() => expect(box(canvasElement, "source-split-source").width).toBeGreaterThan(600));
+		await userEvent.keyboard("{Home}");
+		await waitFor(() => expect(Math.round(box(canvasElement, "source-split-source").width)).toBe(240));
+		await apart();
+	},
+};
+
+/** 번역 칸이 좁아 오른쪽 묶음이 원문 칸 위까지 오면, 원문 머리가 그 왼쪽으로 비켜 선다. */
+export const NarrowTargetCorners: Story = {
+	name: "가장 좁은 번역 칸 · 모서리끼리 겹치지 않음",
+	render: () => (
+		<Demo
+			ratio={1}
+			extraActions={
+				<>
+					<Button variant="secondary">이 버전으로 되돌리기</Button>
+					<Button variant="quiet">초안으로 돌아가기</Button>
+				</>
+			}
+		/>
+	),
+	play: async ({ canvasElement }) => {
+		await waitFor(() => expect(Math.round(box(canvasElement, "source-split-target").width)).toBe(240));
+		await waitFor(() =>
+			expect(
+				box(canvasElement, "editor-topbar-actions").left - box(canvasElement, "source-split-header").right,
+			).toBeGreaterThanOrEqual(7),
 		);
 	},
 };

@@ -10,8 +10,8 @@ import { useRowAlign } from "./use-row-align.ts";
 import { useSplitRatio } from "./use-split-ratio.ts";
 
 /**
- * 원문 칸을 여닫는 두 단추(상단바의 열기, 원문 칸 머리 줄의 닫기)에 줄 것. 여닫으면 누른 단추가 사라지므로 초점을 맞은편 단추로 옮긴다.
- * 두 단추와 머리 줄은 눌러도 본문의 커서 블록 표시를 지운다고 보지 않는다(`data-keep-cursor`).
+ * 원문 칸을 여닫는 두 단추(상단 막대의 열기, 원문 머리의 닫기)에 줄 것. 여닫으면 누른 단추가 사라지므로 초점을 맞은편 단추로 옮긴다.
+ * 두 단추는 눌러도 본문의 커서 블록 표시를 지운다고 보지 않는다(`data-keep-cursor`).
  */
 export function useSourcePane(sourceLocale: string, setOpen: (open: boolean) => void) {
 	const openRef = useRef<HTMLButtonElement>(null);
@@ -28,7 +28,7 @@ export function useSourcePane(sourceLocale: string, setOpen: (open: boolean) => 
 
 type SourcePaneControls = ReturnType<typeof useSourcePane>;
 
-/** 닫힌 원문 칸을 여는 상단바 단추. */
+/** 닫힌 원문 칸을 여는 상단 막대 단추. */
 export function SourceOpenButton({ sourceLocale, ref, onClick }: SourcePaneControls["openProps"]) {
 	const { translation: t } = useMessages().editor;
 	const label = t.sourceLabel(localeName(sourceLocale, sourceLocale));
@@ -51,7 +51,7 @@ function AlignToggle({ aligned, onAlignedChange }: RowAlign) {
 	return (
 		<Tooltip label={t.split.align}>
 			<ToggleButton
-				size="xs"
+				size="sm"
 				iconOnly
 				pressed={aligned}
 				aria-label={t.split.align}
@@ -64,7 +64,7 @@ function AlignToggle({ aligned, onAlignedChange }: RowAlign) {
 	);
 }
 
-/** 원문 칸 머리 줄: 왼쪽에 원문 언어, 오른쪽에 `행 맞춤`(맞출 번역 본문이 있을 때)과 닫기. */
+/** 원문 칸 우상단 모서리에 뜨는 원문 머리: 원문 언어 · `행 맞춤`(맞출 번역 본문이 있을 때) · 닫기. */
 export function SourceHeader({
 	sourceLocale,
 	closeRef,
@@ -81,7 +81,7 @@ export function SourceHeader({
 					<Button
 						ref={closeRef}
 						variant="quiet"
-						size="xs"
+						size="sm"
 						iconOnly
 						aria-label={t.closeSource}
 						data-keep-cursor=""
@@ -105,7 +105,7 @@ export function SourceFrame({
 	children,
 }: {
 	source: ReactNode;
-	/** 원문 칸 머리 줄(`SourceHeader`). */
+	/** 원문 머리(`SourceHeader`). */
 	header?: ReactNode;
 	open: boolean;
 	aligned?: boolean;
@@ -135,7 +135,7 @@ export function SourceFrame({
 
 /**
  * 편집 화면의 번역 틀: 원문 언어 글은 판을 나누지 않아 세로 공간을 다 쓰고, 번역 언어일 때만 원문 칸과 판 아래의 클릭 연결 안내 막대를 띄운다.
- * `행 맞춤` · 닫기는 원문 칸 머리 줄에, 닫힌 칸을 여는 단추는 상단바에, 언어 메뉴 · `확인할 일`은 하단 상태 줄에 선다. 막대는 글쇠를 받지 않는다. `Esc`는 `useEditorTranslation`이 받는다.
+ * `행 맞춤` · 닫기는 원문 칸 모서리의 원문 머리에, 닫힌 칸을 여는 단추는 상단 막대에, 언어 메뉴 · `확인할 일`은 하단 상태 줄에 선다. 막대는 글쇠를 받지 않는다. `Esc`는 `useEditorTranslation`이 받는다.
  */
 export function TranslationFrame({
 	translation,

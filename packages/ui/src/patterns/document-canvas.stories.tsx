@@ -44,13 +44,13 @@ const slot = (root: ParentNode, name: string) => root.querySelector(`[data-slot=
 const rail = (root: ParentNode) => slot(root, "document-canvas").firstElementChild as HTMLElement;
 const column = (root: ParentNode) => slot(root, "document-canvas-title").parentElement as HTMLElement;
 
-/** 칸이 54rem(864px)보다 좁으면 위아래 48 · 좌우 56px이라 글이 칸 가운데에 서고, 제목 아래에 옅은 선이 서서 본문과 나뉜다. */
+/** 칸이 54rem(864px)보다 좁으면 위 64 · 아래 48 · 좌우 56px이라 글이 칸 가운데에 서고, 제목 아래에 옅은 선이 서서 본문과 나뉜다. */
 export const Default: Story = {
 	name: "기본 · 좁은 칸 (640px)",
 	play: async ({ canvasElement }) => {
 		const style = getComputedStyle(rail(canvasElement));
 		await expect([style.paddingTop, style.paddingBottom, style.paddingLeft, style.paddingRight]).toEqual([
-			"48px",
+			"64px",
 			"48px",
 			"56px",
 			"56px",

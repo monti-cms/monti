@@ -7,7 +7,7 @@ import { cn } from "../lib/utils.ts";
 // - `handle`(편집기 · 읽기): 좌우 56px. 편집기의 `[+][⋮⋮]` 손잡이가 왼쪽 여백 안에 서고, 글이 칸 가운데에 온다.
 // - `source`(원문 칸): 왼쪽 96px · 오른쪽 32px. 원문 상태 · 단추(`SourceMargin` 76px + 사이 10px + 바깥 10px)가 왼쪽 여백에 선다.
 // 칸이 본문 폭 + 양쪽 96px(54rem)보다 넓으면 둘 다 좌우 96px이다.
-// 위아래는 48px이다. `SourceSplit`이 아래에 막대(`floatingBar`, 바닥 16px + 높이 44px)를 띄우는 동안은 아래만 80px로 늘려,
+// 위는 64px이라 맨 위에서 모서리 막대(`EditorTopbar`, 바깥 8px + 높이 40px) 아래로 16px 떨어져 제목이 선다. 아래는 48px이고, `SourceSplit`이 아래에 막대(`floatingBar`, 바닥 16px + 높이 44px)를 띄우는 동안은 80px로 늘려,
 // 맨 아래까지 내려도 마지막 블록이 막대에 가리지 않는다.
 
 const GUTTER = {
@@ -33,7 +33,7 @@ export function DocumentCanvas({ gutter = "handle", banner, title, titleGutter, 
 	return (
 		<div data-slot="document-canvas" className="@container flex justify-center">
 			<div
-				className={cn("flex w-full min-w-0 justify-center pt-12 in-data-[floating-bar]:pb-20 pb-12", GUTTER[gutter])}
+				className={cn("flex w-full min-w-0 justify-center pt-16 in-data-[floating-bar]:pb-20 pb-12", GUTTER[gutter])}
 			>
 				<div className="flex w-full min-w-0 max-w-2xl flex-col gap-5">
 					{banner}

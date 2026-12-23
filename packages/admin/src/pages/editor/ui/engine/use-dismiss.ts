@@ -4,8 +4,12 @@ import { isComposingKey } from "../../../../shared/lib/keyboard.ts";
 import { useEscapeKey } from "../../../../shared/lib/use-escape-key.ts";
 import { useCanvas } from "./body-host.tsx";
 
-/** 본문에서 띄운 것들이 서는 자리. 본문 밖에 그려지지만 본문을 벗어난 것으로 보지 않는다. */
-const FLOATING = '[data-slot="anchored"], [data-monti-surface="popover"]';
+/**
+ * 본문에서 띄운 것들이 서는 자리. 본문 밖에 그려지지만 본문을 벗어난 것으로 보지 않는다. 판 모서리의 상단 막대와 원문 머리도 스크롤하면
+ * 떠 있는 판(`popover`)이 되지만 본문이 띄운 것이 아니므로 뺀다.
+ */
+export const FLOATING =
+	'[data-slot="anchored"], [data-monti-surface="popover"]:not([data-slot^="editor-topbar"], [data-slot="source-split-header"])';
 
 export const isFloating = (target: EventTarget | null) =>
 	target instanceof Element && target.closest(FLOATING) !== null;

@@ -23,8 +23,10 @@ import {
 	TEMPLATE_ID,
 } from "./story-fixtures.ts";
 import {
+	bodyScene,
 	EditorHarness,
 	EditorProviders,
+	findBody,
 	isSaved,
 	pressSave,
 	SideEditorHarness,
@@ -50,16 +52,16 @@ export const OpenExistingEntry: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await waitFor(() => {
-			// 상단바에는 제목만 있고 폴더 경로(`안내`)는 없다.
+			// 본문 제목이 보이는 맨 위에서는 상단에 글 제목도 폴더 경로(`안내`)도 없다.
 			const bar = canvasElement.querySelector<HTMLElement>('[data-slot="editor-topbar"]') as HTMLElement;
 			// ADM-EDT-1.1
 			expect(
-				Boolean(canvas.getByRole("button", { name: "글 목록" })) &&
-					Boolean(within(bar).getByText("고친 제목")) &&
+				Boolean(within(bar).getByRole("button", { name: "글 목록" })) &&
+					!bar.textContent?.includes("고친 제목") &&
 					!bar.textContent?.includes("안내") &&
-					Boolean(canvas.getByText("바뀜")) &&
-					Boolean(canvas.getByText("저장됨")) &&
-					Boolean(canvas.getByRole("button", { name: "변경 발행" })),
+					Boolean(within(bar).getByText("바뀜")) &&
+					Boolean(within(bar).getByText("저장됨")) &&
+					Boolean(within(bar).getByRole("button", { name: "변경 발행" })),
 			).toBe(true);
 		});
 		// ADM-EDT-1.2
@@ -1297,16 +1299,81 @@ export const DeduplicateInFlightCreate: Story = {
 	},
 };
 
+/** 스크롤할 만큼 긴 본문을 가진 저장된 초안. */
+const longPost = bodyScene(
+	Array.from({ length: 40 }, (_, index) => ({
+		id: `p-${index}`,
+		type: "paragraph",
+		content: [{ type: "text", text: `문단 ${index}` }],
+	})),
+);
+
+/** 본문 스크롤 칸을 `top`까지 스크롤한다. */
+function scrollCanvas(canvasElement: HTMLElement, top: number) {
+	const viewport = canvasElement.querySelector(".ProseMirror")?.closest('[data-slot="scroll-area-viewport"]');
+	if (!viewport) throw new Error("본문 스크롤 칸이 없다");
+	viewport.scrollTop = top;
+}
+
 export const RegressionLongTopbarTitle: Story = {
 	name: "회귀: 긴 글 제목은 상단바에서 160px까지만 서고 전체 제목은 말풍선으로 읽는다",
-	render: () => <EditorHarness client={seedFixtures()} collection="posts" id={DRAFT_ID} autosaveDelayMs={60_000} />,
+	render: longPost.render,
 	play: async ({ canvas, canvasElement }) => {
 		const long = "상단바를 넘칠 만큼 아주 길게 지은 글 제목은 말줄임으로 줄어든다";
 		const title = await canvas.findByRole("textbox", { name: "제목" });
 		await userEvent.clear(title);
 		await userEvent.type(title, long);
-		const shown = canvasElement.querySelector('[data-slot="editor-topbar-title"] > span') as HTMLElement;
-		expect([shown.title, shown.getBoundingClientRect().width]).toEqual([long, 160]);
+		scrollCanvas(canvasElement, 400);
+		await waitFor(() => {
+			const shown = canvasElement.querySelector('[data-slot="editor-topbar-title"] > span') as HTMLElement;
+			expect([shown?.title, shown?.getBoundingClientRect().width]).toEqual([long, 160]);
+		});
+	},
+};
+
+export const FloatingCornersDismissTools: Story = {
+	name: "회귀: 떠 있는 상단 막대를 누르면 평평할 때처럼 글자 서식 막대가 닫힌다",
+	render: longPost.render,
+	play: async ({ canvasElement }) => {
+		await findBody(canvasElement);
+		const bar = canvasElement.querySelector<HTMLElement>('[data-slot="editor-topbar"]') as HTMLElement;
+		const toolbar = () => screen.queryByRole("toolbar", { name: "글자 서식" });
+		// 본문에 초점을 주면 맨 위로 스크롤되므로, 글을 고른 뒤에 내린다.
+		selectTextInEditor(canvasElement, "문단 15");
+		await waitFor(() => {
+			if (toolbar() === null) throw new Error("서식 막대가 아직 뜨지 않았다");
+		});
+		scrollCanvas(canvasElement, 400);
+		await waitFor(() => {
+			if (!bar.hasAttribute("data-floating")) throw new Error("상단 막대가 아직 떠오르지 않았다");
+		});
+		if (toolbar() === null) throw new Error("누르기 전에 서식 막대가 닫혔다");
+		fireEvent.pointerDown(within(bar).getByText("초안"));
+		await waitFor(() => expect(toolbar()).toBeNull());
+	},
+};
+
+export const CornersFloatOverScrolledBody: Story = {
+	name: "ADM-EDT-45 본문을 스크롤해 제목이 화면 위로 지나가면 상단 모서리 막대가 떠 있는 캡슐로 전환되고 말줄임된 글 제목을 드러낸다",
+	render: longPost.render,
+	play: async ({ canvasElement }) => {
+		await findBody(canvasElement);
+		const bar = () => canvasElement.querySelector<HTMLElement>('[data-slot="editor-topbar"]');
+		const title = () => canvasElement.querySelector('[data-slot="editor-topbar-title"]')?.textContent;
+		scrollCanvas(canvasElement, 400);
+		await waitFor(() => {
+			// ADM-EDT-45.1
+			expect(bar()?.hasAttribute("data-floating")).toBe(true);
+		});
+		await waitFor(() => {
+			// ADM-EDT-45.2
+			expect(title()).toBe("초안 글");
+		});
+		scrollCanvas(canvasElement, 0);
+		await waitFor(() => {
+			// ADM-EDT-45.3
+			expect([bar()?.hasAttribute("data-floating"), title()]).toEqual([false, undefined]);
+		});
 	},
 };
 

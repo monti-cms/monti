@@ -11,13 +11,17 @@ export interface DividerProps {
 	orientation?: "horizontal" | "vertical";
 }
 
-/** 구역 구분선. 원자 부품 `Separator`(1px `line-soft`)를 쓰고, 세로 막대 구분선만 18px 높이 · 진한 `line`으로 바꾼다. 위아래(좌우) 간격은 감싼 칸의 `gap`이 정한다. */
+/** 구역 구분선. 원자 부품 `Separator`(1px `line-soft`)를 쓰고, 세로 막대 구분선만 18px 높이 · 진한 `line`으로 바꾼다. 어두운 화면의 떠 있는 판(`popover`)은 `line`과 같은 색이라 거기서만 `line-soft`로 선다. 위아래(좌우) 간격은 감싼 칸의 `gap`이 정한다. */
 export function Divider({ orientation = "horizontal" }: DividerProps) {
 	return (
 		<Separator
 			data-slot="divider"
 			orientation={orientation}
-			className={orientation === "vertical" ? "mx-1 h-4.5 bg-line data-[orientation=vertical]:self-center" : undefined}
+			className={
+				orientation === "vertical"
+					? "mx-1 h-4.5 bg-line data-[orientation=vertical]:self-center in-data-[monti-surface=popover]:dark:bg-line-soft"
+					: undefined
+			}
 		/>
 	);
 }

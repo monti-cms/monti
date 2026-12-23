@@ -1,10 +1,12 @@
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { ScrollArea } from "../foundation.ts";
 import { useDragSize } from "../lib/use-drag-size.ts";
-import { focusRing } from "../lib/utils.ts";
+import { cn, focusRing } from "../lib/utils.ts";
+import { CORNER_CAPSULE, cornerSurface, isScrolled, useEditorCorners } from "./editor-corners.ts";
 
-// 편집 판 안을 원문 칸과 번역 칸으로 나누는 틀. 원문 칸에만 36px 머리 줄(`sourceHeader`)이 서서 원문 언어와 칸을 다루는 단추를 담는다.
-// 닫힌 원문 칸을 여는 단추는 부르는 쪽 상단바에, 언어 메뉴 · 바로 가기는 하단 상태 줄에 둔다.
+// 편집 판 안을 원문 칸과 번역 칸으로 나누는 틀. 두 칸과 경계선이 모두 판의 맨 위에서 시작하고, `sourceHeader`(원문 언어와 칸을 다루는
+// 단추)는 원문 칸 우상단 모서리에 `EditorTopbar`와 같은 캡슐로 겹쳐 선다.
+// 닫힌 원문 칸을 여는 단추는 부르는 쪽 상단 막대에, 언어 메뉴 · 바로 가기는 하단 상태 줄에 둔다.
 // 두 칸은 같은 `block` 바탕을 쓰고, 사이의 1px `line` 경계선으로만 나뉜다.
 // `floatingBar`(잇는 중 안내 같은 ModeBar)는 두 칸을 밀지 않고 판 아래 가운데에 뜬다.
 // 두 칸은 여백을 두지 않는다: 양쪽 모두 안에 `DocumentCanvas`를 세워 같은 여백 · 같은 글 폭을 쓴다.
@@ -22,7 +24,7 @@ export interface SourceSplitProps {
 	open: boolean;
 	/** 읽기 전용 원문(`DocumentCanvas`에 세운 원문 글). 없으면(원문 언어로 볼 때) 원문 칸이 서지 않는다. */
 	source?: ReactNode;
-	/** 원문 칸 맨 위에 붙어 서는 머리 줄(왼쪽 원문 언어, 오른쪽 `행 맞춤` · 닫기). 두 칸을 함께 스크롤해도 위에 남는다. */
+	/** 원문 칸 우상단 모서리의 캡슐에 담을 것(원문 언어, `행 맞춤` · 닫기 28px 단추). 어느 칸을 스크롤해도 그 자리에 남는다. */
 	sourceHeader?: ReactNode;
 	/** 판 아래 가운데에 뜨는 막대(ModeBar — 블록 잇는 중 안내). 두 칸을 밀지 않고 경계 손잡이 위에 뜬다. */
 	floatingBar?: ReactNode;
@@ -89,6 +91,12 @@ export function SourceSplit({
 			style={split}
 			className="relative flex size-full min-h-0 min-w-0 flex-col font-sans text-ink"
 		>
+			{/* 단추가 두 칸의 글보다 앞이라, 글쇠로도 상단 막대 다음에 닿는다. */}
+			{shown && sourceHeader ? (
+				<SourceHeaderCapsule split={box} shared={shared}>
+					{sourceHeader}
+				</SourceHeaderCapsule>
+			) : null}
 			{/* 바깥 ScrollArea는 shared일 때만 켜져, 행 맞춤을 껐다 켜도 children이 새로 마운트되지 않는다. */}
 			<ScrollArea scroll={shared} corner="none">
 				<div
@@ -105,14 +113,6 @@ export function SourceSplit({
 									: "flex h-full w-(--monti-split) min-w-0 flex-none flex-col"
 							}
 						>
-							{sourceHeader ? (
-								<div
-									data-slot="source-split-header"
-									className="sticky top-0 z-10 flex h-9 flex-none items-center justify-between gap-2 border-line-soft border-b bg-block px-4 text-ink-soft text-type-label"
-								>
-									{sourceHeader}
-								</div>
-							) : null}
 							{/* 스크롤 막대는 경계선에서 5px 떨어져 선다. 경계 손잡이(선에서 4px까지)와 겹치지 않는다. */}
 							{/* 여백과 글 폭은 칸 안의 `DocumentCanvas`가 정해, 번역 칸과 같은 자리에 글이 선다. */}
 							<ScrollArea scroll={!shared} corner="none">
@@ -151,6 +151,55 @@ export function SourceSplit({
 			)}
 		</div>
 	);
+}
+
+/**
+ * 원문 칸 우상단 모서리에 뜬 머리. 분할선에서 10px 떨어지고, `EditorShell` 안에서 칸이 좁아지면 상단 막대의 두 묶음을 비켜 서며
+ * 원문 언어를 말줄임한다. 둘레의 빈 곳은 아래의 글을 그대로 누를 수 있다.
+ */
+function SourceHeaderCapsule({
+	split,
+	shared,
+	children,
+}: {
+	split: HTMLElement | null;
+	shared: boolean;
+	children: ReactNode;
+}) {
+	const corners = useEditorCorners();
+	// `EditorShell`은 판 안의 모든 스크롤 칸을 보므로, 그 밖에 따로 세웠을 때만 스스로 본다.
+	const scrolled = useSourceScrolled(corners ? null : split, shared);
+	const { sourceStart: start, sourceEnd: end } = corners ?? { sourceStart: 0, sourceEnd: 0 };
+	return (
+		<div
+			style={{ left: start, width: `calc(var(--monti-split) - ${start + end}px)` }}
+			className="pointer-events-none absolute top-0 z-20 flex justify-end p-2 pe-2.5 pt-2.5"
+		>
+			<div
+				data-slot="source-split-header"
+				{...cornerSurface(corners?.floating ?? scrolled)}
+				className={cn(CORNER_CAPSULE, "min-w-0 max-w-full gap-1 ps-3 text-ink-soft text-type-label")}
+			>
+				{children}
+			</div>
+		</div>
+	);
+}
+
+/** 원문이 스크롤되는 칸(함께 스크롤하면 바깥 칸, 아니면 원문 칸)이 맨 위에서 내려왔는지. */
+function useSourceScrolled(split: HTMLElement | null, shared: boolean) {
+	const [scrolled, setScrolled] = useState(false);
+	useEffect(() => {
+		if (!split) return;
+		const read = () => {
+			const root = shared ? split : split.querySelector('[data-slot="source-split-source"]');
+			setScrolled(root !== null && isScrolled(root));
+		};
+		read();
+		split.addEventListener("scroll", read, { capture: true, passive: true });
+		return () => split.removeEventListener("scroll", read, { capture: true });
+	}, [split, shared]);
+	return scrolled;
 }
 
 /** 판의 폭. 처음 재기 전에는 0이다. */

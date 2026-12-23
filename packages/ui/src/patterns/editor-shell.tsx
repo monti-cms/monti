@@ -1,13 +1,15 @@
 import type { ReactNode } from "react";
 import { cn } from "../lib/utils.ts";
+import { EditorCornersContext, useMeasuredCorners } from "./editor-corners.ts";
 import { useShellGutter } from "./page-shell.tsx";
 
 // 전체 화면 편집기의 뼈대: 틀(frame) 위 8px 안쪽에 흰 판(`block`)이 서고, 오른쪽에 글 설정 패널, 아래 틀 위에 상태 줄이 선다.
 // 틀 바탕은 `WorkspaceShell` · `body`가 이미 칠하므로 여기서 다시 칠하지 않는다(`PageShell`과 같다).
+// 본문(도화지 · 원문 칸)은 판 맨 위부터 전체 높이를 쓰고, 상단 막대와 원문 머리는 판 모서리에 겹쳐 선다(`editor-corners.ts`).
 // 판 줄이 `5xl`(1024px)보다 좁아지면 패널은 판을 밀지 않고 판 위 오른쪽에 떠서 선다(떠 있는 판의 모서리 · 그림자).
 
 export interface EditorShellProps {
-	/** 흰 판 안: 상단바(`EditorTopbar`)와 본문(도화지 · 원문 칸 · 빈 상태). */
+	/** 흰 판 안: 모서리 막대(`EditorTopbar`)와 본문(도화지 · 원문 칸 · 빈 상태). */
 	children: ReactNode;
 	/** 판 오른쪽 패널(글 설정 `FloatingPanel`). */
 	sidePanel?: ReactNode;
@@ -20,6 +22,7 @@ export interface EditorShellProps {
 /** 편집기 · 편집기의 로딩 · 빈 상태 · 미번역 글이 함께 쓰는 화면 뼈대. */
 export function EditorShell({ children, sidePanel, statusBar, flushBottom = false }: EditorShellProps) {
 	const gutter = useShellGutter();
+	const [main, corners] = useMeasuredCorners();
 	return (
 		<div
 			data-slot="editor-shell"
@@ -27,11 +30,12 @@ export function EditorShell({ children, sidePanel, statusBar, flushBottom = fals
 		>
 			<div className="@container relative flex min-h-0 min-w-0 flex-1 gap-2">
 				<div
+					ref={main}
 					data-slot="editor-shell-main"
 					data-monti-surface="block"
-					className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-block bg-block"
+					className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-block bg-block"
 				>
-					{children}
+					<EditorCornersContext value={corners}>{children}</EditorCornersContext>
 				</div>
 				{sidePanel ? (
 					<div
