@@ -1,7 +1,5 @@
-import { PopupList, PopupListItem } from "@monti-cms/ui";
-import { useMemo } from "react";
-import type { Block } from "../../../data/types.ts";
-import { blockText, collectBlockTexts } from "../../../entities/entry/model/blocks.ts";
+import { PopupList, PopupListItem, PopupListSeparator } from "@monti-cms/ui";
+import { Fragment, useMemo } from "react";
 import { collectPluginDiagnostics } from "../../../entities/plugin/model/diagnostics.ts";
 import type { AdminPluginContext } from "../../../entities/plugin/model/types.ts";
 import { usePlugins } from "../../../entities/plugin/ui/plugins-provider.tsx";
@@ -11,8 +9,8 @@ import {
 	useStatusBarIssues,
 } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { buildEditorIssues, type EditorIssue, type EditorIssues } from "../model/editor-issues.ts";
-import { blocksById } from "../model/translation-model.ts";
+import { describeBodyBlock, placedBlocks } from "../model/body-block-label.ts";
+import { buildEditorIssues, type EditorIssue, type EditorIssues, issueGroup } from "../model/editor-issues.ts";
 import type { useEditorController } from "./use-editor-controller.ts";
 import type { EditorTranslation } from "./use-editor-translation.ts";
 
@@ -77,37 +75,15 @@ export function useEditorStatusBar(input: UseEditorStatusBarInput): EditorIssues
 	return issues;
 }
 
-/** 본문 블록의 짧은 설명: 글자가 있으면 그 글자를, 이미지·파일·표처럼 글자가 없으면 블록 종류 이름을 돌려준다. */
-function blockDetail(
-	block: Block,
-	items: ReturnType<typeof useMessages>["editor"]["slash"]["items"],
-): string | undefined {
-	const text = blockText(block).trim() || collectBlockTexts(block.children ?? [])[0];
-	if (text) return text;
-	const labels: Record<string, string | undefined> = {
-		image: items.image,
-		file: items.file,
-		table: items.table,
-		codeBlock: items.codeBlock,
-		divider: items.divider,
-		quote: items.quote,
-		bulletList: items.bulletList,
-		orderedList: items.orderedList,
-		checklist: items.checklist,
-		footnote: items.footnote,
-		footnoteDef: items.footnote,
-		heading: items.h1,
-		paragraph: items.paragraph,
-	};
-	return labels[block.type];
-}
+/** 번역 상태마다 갈래 이름의 결. 원문이 사라진 것은 `RemovedSourcePopover`와 같은 빨강이다. */
+const STATE_TONE = { outdated: "warning", removed: "danger", unseen: "neutral" } as const;
 
 /** `확인할 일` 한 줄의 이름 · 갈래 · 설명. */
 function useIssueRow(translation: EditorTranslation) {
 	const m = useMessages();
 	const t = m.editor.translation.issues;
-	const slashItems = m.editor.slash.items;
-	const sourceBlocks = useMemo(() => blocksById(translation.source?.body?.blocks ?? []), [translation.source]);
+	const names = { body: t.body, heading: m.editor.toolbar.heading, items: m.editor.slash.items };
+	const sourceBlocks = useMemo(() => placedBlocks(translation.source?.body?.blocks ?? []), [translation.source]);
 	const fieldLabel = (key: string) => translation.fields[key]?.label ?? key;
 	return (issue: EditorIssue) => {
 		if (issue.kind === "diagnostic") {
@@ -115,19 +91,18 @@ function useIssueRow(translation: EditorTranslation) {
 			return { label, detail, tone: tone ?? "neutral" };
 		}
 		const { target, state } = issue;
+		const status = { tag: t[state], tone: STATE_TONE[state] };
+		if (target.kind === "title" || target.kind === "field") return { label: fieldLabel(target.key), ...status };
 		const removed = translation.status?.removed_blocks.find((item) => item.id === target.key)?.seen_value;
-		const block = target.kind === "removed" ? removed : sourceBlocks.get(target.key);
-		const inBody = target.kind === "block" || target.kind === "removed";
-		return {
-			label: inBody ? t.body : fieldLabel(target.key),
-			tag: t[state],
-			tone: state === "unseen" ? ("neutral" as const) : ("warning" as const),
-			detail: inBody && block ? blockDetail(block, slashItems) : undefined,
-		};
+		const placed = target.kind === "removed" ? removed && { block: removed } : sourceBlocks.get(target.key);
+		return { ...(placed ? describeBodyBlock(placed, names) : { label: t.body }), ...status };
 	};
 }
 
-/** 열린 `확인할 일` 창의 목록. 줄을 고르면 창은 그대로 두고 그 자리로 옮겨 간다. */
+const issueKey = (issue: EditorIssue) =>
+	issue.kind === "diagnostic" ? issue.diagnostic.key : `${issue.state}:${issue.target.kind}:${issue.target.key}`;
+
+/** 열린 `확인할 일` 창의 목록. 갈래가 바뀌는 곳에 가로 선을 긋는다. 줄을 고르면 창은 그대로 두고 그 자리로 옮겨 간다. */
 export function EditorIssuesList({ issues, translation }: { issues: EditorIssues; translation: EditorTranslation }) {
 	const m = useMessages();
 	const rowOf = useIssueRow(translation);
@@ -138,17 +113,15 @@ export function EditorIssuesList({ issues, translation }: { issues: EditorIssues
 	return (
 		<StatusBarIssuesContent>
 			<PopupList label={m.statusBar.issues}>
-				{issues.items.map((issue) => (
-					<PopupListItem
-						key={
-							issue.kind === "diagnostic"
-								? issue.diagnostic.key
-								: `${issue.state}:${issue.target.kind}:${issue.target.key}`
-						}
-						{...rowOf(issue)}
-						onClick={() => select(issue)}
-					/>
-				))}
+				{issues.items.map((issue, index) => {
+					const before = issues.items[index - 1];
+					return (
+						<Fragment key={issueKey(issue)}>
+							{before && issueGroup(before) !== issueGroup(issue) ? <PopupListSeparator /> : null}
+							<PopupListItem {...rowOf(issue)} onClick={() => select(issue)} />
+						</Fragment>
+					);
+				})}
 			</PopupList>
 		</StatusBarIssuesContent>
 	);

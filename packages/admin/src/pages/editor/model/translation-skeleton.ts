@@ -42,14 +42,14 @@ interface Build {
 }
 
 /** 글 조각들의 맨 글. 줄바꿈은 줄바꿈으로, 각주 표시 같은 나머지는 뺀다. */
-const plainText = (inlines: readonly (Inline | null)[]): string =>
+export const plainText = (inlines: readonly (Inline | null)[]): string =>
 	inlines.map((inline) => (inline?.type === "text" ? inline.text : inline?.type === "hardBreak" ? "\n" : "")).join("");
 
 /** 표의 줄들. 모양이 어긋난 줄이나 칸은 빈 칸으로 본다. */
-const rowsOf = (block: Block): unknown[][] =>
+export const rowsOf = (block: Block): unknown[][] =>
 	Array.isArray(block.attrs?.rows) ? block.attrs.rows.map((row: unknown) => (Array.isArray(row) ? row : [])) : [];
 
-const cellText = (cell: unknown): string => (Array.isArray(cell) ? plainText(cell as (Inline | null)[]) : "");
+export const cellText = (cell: unknown): string => (Array.isArray(cell) ? plainText(cell as (Inline | null)[]) : "");
 
 /** 원문 블록과 겹치지 않는 새 `id`를 내는 함수. */
 function idIssuer(source: Doc, makeId: () => string): () => string {

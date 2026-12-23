@@ -138,6 +138,7 @@ export {
 	PopupListItem,
 	type PopupListItemProps,
 	type PopupListProps,
+	PopupListSeparator,
 } from "./patterns/popup-list.tsx";
 export {
 	type ProposalActionLabel,

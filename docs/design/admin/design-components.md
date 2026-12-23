@@ -354,6 +354,15 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - 본문은 `scroll="auto"`면 좌우 20 · 위아래 16px 안쪽 여백을 두고 제 안에서 스크롤한다. `scroll="none"`이면 여백 없이, 대화 칸처럼 스스로 스크롤하는 내용이 본문을 채운다.
 - `footer`는 `inset`에서 `line-soft` 윗선과 12px 안쪽 여백을 두고, `floating`에서는 선 없이 좌우 · 아래 12px를 둔다.
 
+#### PopupList · PopupListItem · PopupListSeparator
+
+떠 있는 창(`FloatingPanel surface="floating"`) 안에서 눌러 고르는 줄 목록이다. `"확인할 일"` 팝업이 쓴다. 스토리: `popup-list.stories.tsx`.
+
+- 줄은 최소 36px, `control` 모서리, 안쪽 여백 좌우 10 · 위아래 8px의 `state-layer` 단추다. 목록이 좌우로 10px 내어 서서 줄의 글자가 창 제목과 같은 세로줄에서 시작한다.
+- 줄은 두 칸이다. 왼쪽 칸에는 이름(`label` 600)과 선택적인 흐린 `caption` 설명(`detail`)이 위아래로 서고 둘 다 한 줄로 줄인다. 오른쪽 칸에는 갈래 이름(`tag`, `caption` 600)만 선다. 두 칸 사이는 16px이고, 긴 설명도 오른쪽 칸 아래로 들어가지 않는다.
+- 갈래 이름의 결(`tone`)은 `neutral` 흐린 글자(`미확인`), `warning` `status-changed`(`원문 바뀜`), `danger` 빨강(`원문 삭제`)이다.
+- `PopupListSeparator`는 갈래가 다른 줄 묶음 사이의 1px `line` 가로 선(위아래 6 · 좌우 10px)이다. 창이 틀 바탕이라 `line-soft`는 보이지 않는다.
+
 ### 입력과 표시
 
 #### SearchInput

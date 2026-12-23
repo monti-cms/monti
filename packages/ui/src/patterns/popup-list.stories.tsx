@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
 import { FloatingPanel } from "./floating-panel.tsx";
-import { PopupList, PopupListItem } from "./popup-list.tsx";
+import { PopupList, PopupListItem, PopupListSeparator } from "./popup-list.tsx";
 
 const onSelect = fn();
 
@@ -46,5 +46,51 @@ export const Default: Story = {
 		await userEvent.click(canvas.getByRole("button", { name: /^본문/ }));
 		await expect(onSelect).toHaveBeenCalledWith("block");
 		await expect(list.querySelectorAll('[data-slot="popup-list-item"]')).toHaveLength(3);
+	},
+};
+
+const LONG_WORD =
+	"WithoutAnySpacesSoItCannotBeBrokenAtAWordBoundaryAndKeepsRunningFarPastTheRightEdgeOfTheFloatingPanel";
+const LONG_URL = "https://example.dev/a-very-long-path-without-any-break/that-keeps-going/until-it-overflows-the-panel";
+
+export const LongTextStaysInLeftColumn: Story = {
+	name: "긴 글 · 이름과 설명은 왼쪽 칸 안에서 줄고 갈래 이름의 칸을 침범하지 않는다",
+	render: (args) => (
+		<FloatingPanel surface="floating" height="auto" title="확인할 일" onClose={fn()}>
+			<PopupList label={args.label}>
+				<PopupListItem label={LONG_WORD} tag="원문 바뀜" tone="warning" detail={LONG_WORD} />
+				<PopupListItem label="본문 · 할 일 목록" tag="원문 바뀜" tone="warning" detail={LONG_URL} />
+				<PopupListSeparator />
+				<PopupListItem
+					label="본문"
+					tag="원문 삭제"
+					tone="danger"
+					detail="예전 원문에 있었지만 지금은 삭제된 문단이라 번역을 남길지 지울지 골라야 합니다."
+				/>
+				<PopupListSeparator />
+				<PopupListItem label="본문 · 이미지" tag="미확인" />
+			</PopupList>
+		</FloatingPanel>
+	),
+	play: async ({ canvas, canvasElement }) => {
+		const list = canvas.getByRole("list", { name: "확인할 일" });
+		const details = [...list.querySelectorAll<HTMLElement>('[data-slot="popup-list-item-detail"]')];
+		await expect(details).toHaveLength(3);
+		for (const detail of details) {
+			const tag = detail.closest("button")?.querySelector('[data-slot="popup-list-item-tag"]') as HTMLElement;
+			await expect(detail.scrollWidth).toBeGreaterThan(detail.clientWidth);
+			await expect(detail.getBoundingClientRect().right).toBeLessThanOrEqual(tag.getBoundingClientRect().left - 12);
+		}
+
+		const title = canvas.getByRole("heading", { name: "확인할 일" });
+		const main = list.querySelector('[data-slot="popup-list-item-main"]') as HTMLElement;
+		await expect(main.getBoundingClientRect().left).toBe(title.getBoundingClientRect().left);
+
+		const [separator] = canvas.getAllByRole("separator");
+		await expect(separator?.tagName).toBe("LI");
+		const panel = canvasElement.querySelector('[data-slot="floating-panel"]') as HTMLElement;
+		await expect(getComputedStyle(separator as HTMLElement).backgroundColor).not.toBe(
+			getComputedStyle(panel).backgroundColor,
+		);
 	},
 };

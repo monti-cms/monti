@@ -1,3 +1,4 @@
+import { Separator } from "@base-ui/react/separator";
 import type { ComponentProps, ReactNode } from "react";
 import { focusRing } from "../lib/utils.ts";
 
@@ -9,10 +10,10 @@ export interface PopupListProps {
 	children: ReactNode;
 }
 
-/** 줄 목록. 창 본문의 안쪽 여백까지 줄의 채움이 닿도록 좌우로 8px 내어 선다. */
+/** 줄 목록. 줄의 안쪽 여백(10px)만큼 좌우로 내어 서서, 줄의 글자가 창 제목과 같은 세로줄에서 시작한다. */
 export function PopupList({ label, children }: PopupListProps) {
 	return (
-		<ul data-slot="popup-list" aria-label={label} className="m-0 -mx-2 flex list-none flex-col gap-0.5 p-0">
+		<ul data-slot="popup-list" aria-label={label} className="m-0 -mx-2.5 flex list-none flex-col gap-0.5 p-0">
 			{children}
 		</ul>
 	);
@@ -21,21 +22,25 @@ export function PopupList({ label, children }: PopupListProps) {
 const TAG_TONE = {
 	neutral: "text-ink-soft",
 	warning: "text-status-changed",
+	danger: "text-danger",
 } as const;
 
 export interface PopupListItemProps
 	extends Omit<ComponentProps<"button">, "className" | "style" | "type" | "children"> {
 	/** 줄 이름(무엇인지). 한 줄로 줄인다. */
 	label: ReactNode;
-	/** 이름 오른쪽의 짧은 갈래 이름(`원문 바뀜` · `미확인`). */
+	/** 오른쪽 칸의 짧은 갈래 이름(`원문 바뀜` · `미확인`). */
 	tag?: ReactNode;
-	/** 갈래 이름의 결. `warning`은 원문 바뀜 색이다. */
+	/** 갈래 이름의 결. `warning`은 원문 바뀜 색, `danger`는 원문 삭제처럼 사라진 것의 빨강이다. */
 	tone?: keyof typeof TAG_TONE;
 	/** 이름 아래 흐린 한 줄 설명. */
 	detail?: ReactNode;
 }
 
-/** 목록 한 줄: 올리거나 누르면 채움(`state-layer`)이 서는 단추. 이름 · 갈래 이름이 한 줄에, 설명이 그 아래에 선다. */
+/**
+ * 목록 한 줄: 올리거나 누르면 채움(`state-layer`)이 서는 단추. 왼쪽 칸에 이름과 설명이 위아래로, 오른쪽 칸에 갈래 이름만 선다.
+ * 이름과 설명은 왼쪽 칸 안에서 한 줄로 줄어 오른쪽 칸을 침범하지 않는다.
+ */
 export function PopupListItem({ label, tag, tone = "neutral", detail, ...rest }: PopupListItemProps) {
 	return (
 		<li className="flex">
@@ -43,18 +48,30 @@ export function PopupListItem({ label, tag, tone = "neutral", detail, ...rest }:
 				{...rest}
 				type="button"
 				data-slot="popup-list-item"
-				className={`state-layer flex min-h-8 w-full min-w-0 cursor-pointer flex-col justify-center gap-0.5 rounded-control border-0 bg-transparent px-2 py-1.5 text-start font-sans text-ink outline-none ${focusRing}`}
+				className={`state-layer flex min-h-9 w-full min-w-0 cursor-pointer items-center justify-between gap-4 rounded-control border-0 bg-transparent px-2.5 py-2 text-start font-sans text-ink outline-none ${focusRing}`}
 			>
-				<span className="flex w-full min-w-0 items-baseline gap-2">
-					<span className="min-w-0 flex-1 truncate font-medium text-type-label">{label}</span>
-					{tag === undefined ? null : (
-						<span className={`flex-none font-semibold text-type-caption ${TAG_TONE[tone]}`}>{tag}</span>
+				<span data-slot="popup-list-item-main" className="flex min-w-0 flex-1 flex-col gap-0.5">
+					<span className="truncate font-semibold text-type-label">{label}</span>
+					{detail === undefined ? null : (
+						<span data-slot="popup-list-item-detail" className="truncate text-ink-soft text-type-caption">
+							{detail}
+						</span>
 					)}
 				</span>
-				{detail === undefined ? null : (
-					<span className="w-full min-w-0 truncate text-ink-soft text-type-caption">{detail}</span>
+				{tag === undefined ? null : (
+					<span
+						data-slot="popup-list-item-tag"
+						className={`flex-none whitespace-nowrap font-semibold text-type-caption ${TAG_TONE[tone]}`}
+					>
+						{tag}
+					</span>
 				)}
 			</button>
 		</li>
 	);
+}
+
+/** 갈래가 다른 줄 묶음 사이의 가로 선. 틀 바탕의 떠 있는 창에서도 보이도록 `line-soft`가 아니라 `line`으로 긋는다. */
+export function PopupListSeparator() {
+	return <Separator render={<li />} data-slot="popup-list-separator" className="mx-2.5 my-1.5 h-px bg-line" />;
 }

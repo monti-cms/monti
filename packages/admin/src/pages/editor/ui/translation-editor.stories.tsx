@@ -3,7 +3,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Block } from "../../../data/types.ts";
 import { seoPlugin, summaryCheckPlugin } from "../../../fixtures/plugins.tsx";
 import { openStatusPopup } from "../../../fixtures/status-bar.ts";
-import { DRAFT_ID, makeBaseSchema } from "./story-fixtures.ts";
+import { COVER_ID, DRAFT_ID, makeBaseSchema } from "./story-fixtures.ts";
 import { EditorHarness, findBody, line, press, pressSave, putCaret } from "./story-harness.tsx";
 import {
 	addPost,
@@ -948,5 +948,73 @@ export const ActiveTableCell: Story = {
 		expect(activeCells()).toEqual(["다"]);
 		// ADM-TRN-45.1
 		expect(pane.querySelector("[data-source-active]")).toBeNull();
+	},
+};
+
+const LONG_TOKEN = "WithoutAnySpacesSoItCannotBeBrokenAtAWordBoundary".repeat(3);
+const groupedKo = {
+	...KO,
+	blocks: [
+		line("ko-long", LONG_TOKEN),
+		quote("ko-q", line("ko-q-1", `인용 https://example.dev/${LONG_TOKEN}`)),
+		{ id: "ko-img", type: "image", attrs: { mediaId: COVER_ID } },
+	],
+};
+const grouped = translationScene({
+	locale: "en",
+	plugins: [summaryCheckPlugin],
+	seed: (fixtures) =>
+		addPost(fixtures, {
+			ko: groupedKo,
+			en: { ...EN, blocks: [line("en-1", "First paragraph"), line("en-gone", "Orphan")] },
+			seen: seenOf(groupedKo, {
+				"ko-long": { link: "en-1", was: line("ko-long", "옛 원문") },
+				"ko-gone": { link: "en-gone", was: line("ko-gone", `삭제된 원문 ${LONG_TOKEN}`) },
+			}),
+		}),
+});
+
+/** `확인할 일` 목록의 한 줄: 이름 · 설명 · 갈래 이름의 요소. */
+const issueParts = (row: Element) => ({
+	label: row.querySelector('[data-slot="popup-list-item-main"]')?.firstElementChild,
+	detail: row.querySelector('[data-slot="popup-list-item-detail"]'),
+	tag: row.querySelector<HTMLElement>('[data-slot="popup-list-item-tag"]'),
+});
+
+export const IssueRowsKeepStatusColumn: Story = {
+	name: "회귀: 확인할 일의 긴 본문 글은 오른쪽 상태 칸을 침범하지 않고, 상태마다 선으로 나뉘며, 글 없는 이미지는 이름만 한 줄로 선다",
+	render: grouped.render,
+	play: async () => {
+		await loadedTitle("Hello");
+		const popup = await openStatusPopup("확인할 일");
+		const list = within(popup).getByRole("list", { name: "확인할 일" });
+		await within(list).findByRole("button", { name: /^본문 · 이미지/ });
+		const rows = [...list.querySelectorAll('[data-slot="popup-list-item"], [data-slot="popup-list-separator"]')];
+		const read = rows.map((row) => {
+			if (row.matches('[data-slot="popup-list-separator"]')) return "선";
+			const { label, detail, tag } = issueParts(row);
+			return [label?.textContent, detail?.textContent, tag?.textContent];
+		});
+		expect(read).toEqual([
+			["본문", LONG_TOKEN, "원문 바뀜"],
+			"선",
+			["본문", `삭제된 원문 ${LONG_TOKEN}`, "원문 삭제"],
+			"선",
+			["본문 · 인용", `인용 https://example.dev/${LONG_TOKEN}`, "미확인"],
+			["본문 · 이미지", undefined, "미확인"],
+			"선",
+			["요약이 비어 있어요", undefined, undefined],
+		]);
+
+		const pairs = rows.map(issueParts).flatMap(({ detail, tag }) => (detail && tag ? [{ detail, tag }] : []));
+		expect(pairs.every(({ detail }) => detail.scrollWidth > detail.clientWidth)).toBe(true);
+		for (const { detail, tag } of pairs) {
+			expect(detail.getBoundingClientRect().right).toBeLessThan(tag.getBoundingClientRect().left);
+		}
+
+		const toneOf = (name: string) => getComputedStyle(within(list).getAllByText(name)[0] as HTMLElement).color;
+		const danger = getComputedStyle(await screen.findByRole("button", { name: "원문 삭제" })).color;
+		expect(toneOf("원문 삭제")).toBe(danger);
+		expect(new Set(["원문 바뀜", "원문 삭제", "미확인"].map(toneOf)).size).toBe(3);
 	},
 };

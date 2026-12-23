@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TranslationStatus } from "../../../data/types.ts";
 import type { CollectedDiagnostic } from "../../../entities/plugin/model/diagnostics.ts";
-import { buildEditorIssues } from "./editor-issues.ts";
+import { buildEditorIssues, issueGroup } from "./editor-issues.ts";
 
 const statusOf = (
 	fields: TranslationStatus["fields"],
@@ -76,5 +76,22 @@ describe("확인할 일", () => {
 	it("원문 삭제 블록 하나만 있어도 경고 표시를 켠다", () => {
 		const status = statusOf({}, [], [{ id: "gone", link: "en-9", seen_value: { id: "gone", type: "paragraph" } }]);
 		expect(buildEditorIssues({ status, titleKey: "title", diagnostics: [] }).hasWarning).toBe(true);
+	});
+
+	it("번역 상태마다 한 묶음, 플러그인 진단은 경고 여부와 상관없이 한 묶음이다", () => {
+		const status = statusOf(
+			{ title: { status: "outdated" }, summary: { status: "unseen" } },
+			[{ id: "b-outdated", status: "outdated" }],
+			[{ id: "gone", link: "en-9", seen_value: { id: "gone", type: "paragraph" } }],
+		);
+		const diagnostics = [diagnostic("neutral"), diagnostic("warning")];
+		expect(buildEditorIssues({ status, titleKey: "title", diagnostics }).items.map(issueGroup)).toEqual([
+			"translation:outdated",
+			"translation:outdated",
+			"translation:removed",
+			"translation:unseen",
+			"diagnostic",
+			"diagnostic",
+		]);
 	});
 });

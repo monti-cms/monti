@@ -14,6 +14,10 @@ export type EditorIssue =
 	| { kind: "translation"; state: "outdated" | "removed" | "unseen"; target: JumpTarget }
 	| { kind: "diagnostic"; diagnostic: CollectedDiagnostic };
 
+/** `확인할 일`에서 가로 선으로 나누는 묶음의 이름: 번역 상태마다 하나, 플러그인 진단은 모두 하나다. */
+export const issueGroup = (issue: EditorIssue): string =>
+	issue.kind === "diagnostic" ? issue.kind : `${issue.kind}:${issue.state}`;
+
 export interface EditorIssues {
 	items: EditorIssue[];
 	/** 원문 바뀜 · 원문 삭제 · 경고 진단이 하나라도 있는지. */
