@@ -6,15 +6,15 @@ import { Button } from "./button.tsx";
 import { ScrollArea } from "./scroll-area.tsx";
 
 // 번역의 원문 카드(FieldSource의 카드 · SourceMargin의 `바뀜` 카드 · RemovedSourcePopover)가 함께 쓰는 판과 세 구역. index.ts로 내보내지 않는다.
-// 머리(이름 · 상태 · `×`) | 스크롤하는 몸 | 바닥(덧붙는 단추 · `확인`)을 선 없이 12px 여백으로만 나눈다. 판에도 테두리가 없다.
-// 몸 안에 따로 채운 면을 두지 않는다. 글 · 비교 · 칩이 모두 판 위에 바로 서서 사방 16px 여백을 같이 쓴다(Monti의 제안 카드와 같은 문법).
-// 판은 위아래 16px만 비우고, 좌우 16px은 세 구역이 저마다 둔다. 그래서 몸의 스크롤 막대가 글 위가 아니라 판의 오른쪽 끝에 선다.
+// 머리(이름 · 상태 · `×`) | 원문 값이 담긴 우물 | 바닥(덧붙는 단추 · `확인`)을 10px 사이로 쌓는다. 판에는 테두리가 없다.
+// 몸은 판의 좌우 12px 안쪽에 선 `fill` 우물이다. 옅은 테두리와 바탕이 원문 값을 카드의 말 · 단추와 갈라, 어디까지가 원문인지 바로 보인다.
+// 긴 비교는 우물 안에서 스크롤한다. 머리와 바닥의 좌우 여백은 16px이다.
 
-/** 카드 판. 떠 있는 판(`popover`)이고 폭 352px, 위아래 안쪽 여백 16px이다(좌우 16px은 `SourceCardSections`가 둔다). */
+/** 카드 판. 떠 있는 판(`popover`)이고 폭 352px, 위아래 안쪽 여백 12px이다(좌우 여백은 `SourceCardSections`가 둔다). */
 export const SOURCE_CARD =
-	"data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 flex max-h-(--available-height) w-88 max-w-(--available-width) origin-(--transform-origin) flex-col gap-3 overflow-hidden rounded-around-3 bg-popover py-4 font-sans text-ink shadow-float outline-hidden duration-100 ease-out data-closed:animate-out data-open:animate-in motion-reduce:animate-none";
+	"data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 flex max-h-(--available-height) w-88 max-w-(--available-width) origin-(--transform-origin) flex-col gap-2.5 overflow-hidden rounded-around-3 bg-popover py-3 font-sans text-ink shadow-float outline-hidden duration-100 ease-out data-closed:animate-out data-open:animate-in motion-reduce:animate-none";
 
-/** 몸에 원문 글을 그대로 보일 때. 면 없이 판 위에 바로 선다. */
+/** 몸에 원문 글을 그대로 보일 때. */
 export function SourceCardText({ children }: { children: ReactNode }) {
 	return <div className="wrap-anywhere text-ink text-type-body">{children}</div>;
 }
@@ -86,15 +86,18 @@ export function SourceCardSections({
 				</span>
 			</div>
 			{children == null ? null : (
-				// 스크롤 칸은 판의 좌우 끝까지 닿고 글만 16px 안에 둔다. 떠 있는 막대는 판의 오른쪽 끝에서 5px 떨어져 서서 글을 덮지 않는다.
-				// 몸은 448px까지 자라고, 판이 화면 끝에 닿으면 더 줄어든다.
-				<div data-slot={bodySlot} className="wrap-anywhere flex max-h-112 min-h-0 flex-col">
-					<ScrollArea corner="mark">
-						<div className="flex min-w-0 flex-col px-4">{children}</div>
+				// 스크롤 칸은 우물의 테두리까지 닿고 글만 안쪽 여백을 둔다. 떠 있는 막대가 글을 덮지 않는다.
+				// 우물은 448px까지 자라고, 판이 화면 끝에 닿으면 더 줄어든다.
+				<div
+					data-slot={bodySlot}
+					className="wrap-anywhere mx-3 flex max-h-112 min-h-0 flex-col overflow-hidden rounded-control border border-line-soft bg-fill"
+				>
+					<ScrollArea corner="none">
+						<div className="flex min-w-0 flex-col px-3 py-2.5">{children}</div>
 					</ScrollArea>
 				</div>
 			)}
-			<div className="flex flex-none items-center justify-end gap-1.5 px-4 pt-0.5">{footer}</div>
+			<div className="flex flex-none items-center justify-end gap-1.5 px-4">{footer}</div>
 		</>
 	);
 }

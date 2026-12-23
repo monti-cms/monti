@@ -1,13 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ko } from "../../../shared/i18n/ko.ts";
-import {
-	buildMediaListInput,
-	formatBytes,
-	MEDIA_PAGE_SIZES,
-	mediaFolderHref,
-	mediaKindLabel,
-	mediaMetaText,
-} from "./media-file.ts";
+import { formatBytes, mediaFolderHref, mediaKindLabel, mediaMetaText } from "./media-file.ts";
 import { MEDIA_KIND_OPTIONS, mediaKindOptionLabel } from "./media-kind.ts";
 
 describe("파일 표시", () => {
@@ -45,18 +38,11 @@ describe("파일 표시", () => {
 });
 
 describe("미디어 목록 조건", () => {
-	it("쪽 번호가 1 이상의 정수가 아니면 첫 쪽을 읽는다", () => {
-		const offset = (page: number) =>
-			buildMediaListInput({ folderId: null, search: "", kind: "all", sort: "size", order: "asc", page, pageSize: 24 })
-				.offset;
-		expect([0, -1, 1.5, Number.NaN, 1, 2].map(offset)).toEqual([0, 0, 0, 0, 0, 24]);
-	});
-
 	it("폴더 주소는 폴더 id를 안전하게 적고, 맨 위는 조건 없는 주소다", () => {
 		expect([mediaFolderHref("a&b"), mediaFolderHref(null)]).toEqual(["#/media?folder=a%26b", "#/media"]);
 	});
 
-	it("종류 필터와 쪽 크기의 선택지가 정한 차례로 나온다", () => {
+	it("종류 필터의 선택지가 정한 차례로 나온다", () => {
 		expect(MEDIA_KIND_OPTIONS.map((kind) => [kind, mediaKindOptionLabel(ko, kind)])).toEqual([
 			["all", ko.media.kindAll],
 			["image", ko.media.kindImage],
@@ -64,6 +50,5 @@ describe("미디어 목록 조건", () => {
 			["audio", ko.media.kindAudio],
 			["file", ko.media.kindFile],
 		]);
-		expect(MEDIA_PAGE_SIZES).toEqual([24, 48, 96]);
 	});
 });

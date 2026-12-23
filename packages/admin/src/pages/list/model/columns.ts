@@ -151,8 +151,8 @@ export function deriveColumns(collection: Collection, labels: ColumnLabels): Col
 		defaultVisible: true,
 	};
 	return [
-		{ key: "status", label: labels.status, kind: "status", sortable: false, filterable: true, defaultVisible: true },
 		titleCol,
+		{ key: "status", label: labels.status, kind: "status", sortable: false, filterable: true, defaultVisible: true },
 		...visibleExtras,
 		...trailingSystemColumns(labels, slugDefaultVisible, optionalExtras),
 	];
@@ -226,9 +226,10 @@ export function moveColumn(
 	return { order: next, hidden: [...merged.hidden], widths: { ...prefs.widths } };
 }
 
-/** 열의 기본 비중. 저장된 비중이 없으면 이 값으로 표의 폭을 나눈다. */
-export function defaultColumnSize(col: ColumnDef): number {
+/** 열의 기본 비중. 저장된 비중이 없으면 이 값으로 표의 폭을 나눈다. 다국어 목록의 상태 열은 `원문 바뀜`이 덧붙어 넓다. */
+export function defaultColumnSize(col: ColumnDef, isMultilingual: boolean): number {
 	if (col.kind === "title") return 540;
+	if (col.kind === "status" && isMultilingual) return 180;
 	if (col.kind === "status" || col.kind === "created" || col.kind === "updated") return 120;
 	return 200;
 }

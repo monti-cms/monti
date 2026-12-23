@@ -1,0 +1,77 @@
+import { Separator } from "@base-ui/react/separator";
+import type { ComponentProps, ReactNode } from "react";
+import { focusRing } from "../lib/utils.ts";
+
+// 떠 있는 창(상태 줄 팝업 등) 안의 고를 수 있는 줄 목록. 줄을 누르면 부르는 쪽이 대상으로 옮겨 가고, 창은 그대로 남는다.
+
+export interface PopupListProps {
+	/** 목록의 접근성 이름. */
+	label: string;
+	children: ReactNode;
+}
+
+/** 줄 목록. 줄의 안쪽 여백(10px)만큼 좌우로 내어 서서, 줄의 글자가 창 제목과 같은 세로줄에서 시작한다. */
+export function PopupList({ label, children }: PopupListProps) {
+	return (
+		<ul data-slot="popup-list" aria-label={label} className="m-0 -mx-2.5 flex list-none flex-col gap-0.5 p-0">
+			{children}
+		</ul>
+	);
+}
+
+const TAG_TONE = {
+	neutral: "text-ink-soft",
+	warning: "text-status-changed",
+	danger: "text-danger",
+} as const;
+
+export interface PopupListItemProps
+	extends Omit<ComponentProps<"button">, "className" | "style" | "type" | "children"> {
+	/** 줄 이름(무엇인지). 한 줄로 줄인다. */
+	label: ReactNode;
+	/** 오른쪽 칸의 짧은 갈래 이름(`원문 바뀜` · `미확인`). */
+	tag?: ReactNode;
+	/** 갈래 이름의 결. `warning`은 원문 바뀜 색, `danger`는 원문 삭제처럼 사라진 것의 빨강이다. */
+	tone?: keyof typeof TAG_TONE;
+	/** 이름 아래 흐린 한 줄 설명. */
+	detail?: ReactNode;
+}
+
+/**
+ * 목록 한 줄: 올리거나 누르면 채움(`state-layer`)이 서는 단추. 왼쪽 칸에 이름과 설명이 위아래로, 오른쪽 칸에 갈래 이름만 선다.
+ * 이름과 설명은 왼쪽 칸 안에서 한 줄로 줄어 오른쪽 칸을 침범하지 않는다.
+ */
+export function PopupListItem({ label, tag, tone = "neutral", detail, ...rest }: PopupListItemProps) {
+	return (
+		<li className="flex">
+			<button
+				{...rest}
+				type="button"
+				data-slot="popup-list-item"
+				className={`state-layer flex min-h-9 w-full min-w-0 cursor-pointer items-center justify-between gap-4 rounded-control border-0 bg-transparent px-2.5 py-2 text-start font-sans text-ink outline-none ${focusRing}`}
+			>
+				<span data-slot="popup-list-item-main" className="flex min-w-0 flex-1 flex-col gap-0.5">
+					<span className="truncate font-semibold text-type-label">{label}</span>
+					{detail === undefined ? null : (
+						<span data-slot="popup-list-item-detail" className="truncate text-ink-soft text-type-caption">
+							{detail}
+						</span>
+					)}
+				</span>
+				{tag === undefined ? null : (
+					<span
+						data-slot="popup-list-item-tag"
+						className={`flex-none whitespace-nowrap font-semibold text-type-caption ${TAG_TONE[tone]}`}
+					>
+						{tag}
+					</span>
+				)}
+			</button>
+		</li>
+	);
+}
+
+/** 갈래가 다른 줄 묶음 사이의 가로 선. 틀 바탕의 떠 있는 창에서도 보이도록 `line-soft`가 아니라 `line`으로 긋는다. */
+export function PopupListSeparator() {
+	return <Separator render={<li />} data-slot="popup-list-separator" className="mx-2.5 my-1.5 h-px bg-line" />;
+}

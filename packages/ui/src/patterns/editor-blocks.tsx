@@ -17,10 +17,30 @@ export interface FileBlockCardProps {
 	tone?: "danger";
 	/** 끝에 서는 작은 버튼(올리지 못한 파일의 `다시 시도` · `빼기`, 올리는 중의 `올리기 취소`). `Button size="sm"`. */
 	action?: ReactNode;
+	/** 읽기 전용 본문에서 카드를 눌러 받을 파일 주소. 주면 카드 전체가 새 탭으로 여는 받기 링크가 된다. 안전한 주소인지는 쓰는 쪽이 먼저 검사한다. */
+	href?: string;
+	/** 받을 때의 파일 이름. 없으면 주소의 이름을 쓴다. */
+	downloadName?: string;
 }
 
 /** 본문 속 파일 한 줄. 고르기와 막대는 `BlockBox corner="control"`이 맡는다. */
-export function FileBlockCard({ name, meta, icon, tone, action }: FileBlockCardProps) {
+export function FileBlockCard({ href, downloadName, ...card }: FileBlockCardProps) {
+	if (!href) return <FileCardFace {...card} />;
+	return (
+		<a
+			href={href}
+			target="_blank"
+			rel="noopener noreferrer"
+			download={downloadName ?? true}
+			data-slot="file-block-link"
+			className={cn("not-prose block rounded-control text-inherit no-underline outline-none", focusRing)}
+		>
+			<FileCardFace {...card} />
+		</a>
+	);
+}
+
+function FileCardFace({ name, meta, icon, tone, action }: Omit<FileBlockCardProps, "href" | "downloadName">) {
 	const danger = tone === "danger";
 	return (
 		<div
@@ -77,6 +97,19 @@ export interface LinkCardProps {
 	/** 읽기 전용이면 수정 · 빼기만 감추고 열기 · 복사는 그대로 둔다. */
 	readOnly?: boolean;
 	labels?: Partial<LinkCardLabels>;
+}
+
+/** 본문 위에 떠서 서는 작은 판(링크 고치기 입력 등). `Anchored` 안에 담는다. 떠 있는 판의 바탕 · 그림자에 8px 안쪽 여백. */
+export function FloatingCard({ children }: { children: ReactNode }) {
+	return (
+		<div
+			data-slot="floating-card"
+			data-monti-surface="popover"
+			className="rounded-around-2 bg-popover p-2 shadow-float"
+		>
+			{children}
+		</div>
+	);
 }
 
 /** 커서가 링크 위에 있을 때 뜨는 작은 카드. `Anchored place="below-start"`에 담는다. */

@@ -17,7 +17,7 @@
 	flex-direction: column;
 }
 
-/* 제목 바로 밑 첫 블록은 위 여백 없이 제목에서 20px(`DocumentCanvas`의 사이) 떨어진다. */
+/* 제목 바로 밑 첫 블록은 위 여백 없이 제목 밑줄에서 `DocumentCanvas`의 사이만큼만 떨어진다. */
 :is(.ma-editor-canvas .ProseMirror, .ma-reading) > :first-child {
 	margin-top: 0;
 }
@@ -68,8 +68,8 @@
 	font-weight: var(--monti-text-prose-h3-weight);
 }
 
-/* 링크는 둘레 글의 색을 물려받는다: 인용 안에서는 흐린 글, `원문 삭제` 카드에서는 `danger` 글이다. */
-:is(.ma-editor-canvas .ProseMirror, .ma-reading) a {
+/* 링크는 둘레 글의 색을 물려받는다: 인용 안에서는 흐린 글, `원문 삭제` 카드에서는 `danger` 글이다. 글이 아니라 카드인 링크(`not-prose`)는 뺀다. */
+:is(.ma-editor-canvas .ProseMirror, .ma-reading) a:not(.not-prose) {
 	color: inherit;
 	text-decoration: underline;
 	text-underline-offset: 2px;

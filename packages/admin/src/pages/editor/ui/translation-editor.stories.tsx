@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Block } from "../../../data/types.ts";
-import { DRAFT_ID } from "./story-fixtures.ts";
+import { seoPlugin, summaryCheckPlugin } from "../../../fixtures/plugins.tsx";
+import { openStatusPopup } from "../../../fixtures/status-bar.ts";
+import { COVER_ID, DRAFT_ID, makeBaseSchema } from "./story-fixtures.ts";
 import { EditorHarness, findBody, line, press, pressSave, putCaret } from "./story-harness.tsx";
 import {
 	addPost,
@@ -36,8 +38,8 @@ type Story = StoryObj<typeof EditorHarness>;
 
 const quote = (id: string, ...children: Block[]): Block => ({ id, type: "quote", children });
 const FRAME = { name: /^언어: / };
-/** 상단바의 원문 칸 토글(`원문 · 한국어`). 열고 닫아도 이름이 같고 눌림 상태만 바뀐다. */
-const SOURCE_TOGGLE = { name: /^원문 · / };
+/** 닫힌 원문 칸을 여는 상단바 단추(`원문 · 한국어`). */
+const OPEN_SOURCE = { name: /^원문 · / };
 const inStatusBar = (element: HTMLElement | null) => element?.closest('[data-slot="status-bar"]') != null;
 const inTopbar = (element: HTMLElement | null) => element?.closest('[data-slot="editor-topbar"]') != null;
 
@@ -45,6 +47,12 @@ const inTopbar = (element: HTMLElement | null) => element?.closest('[data-slot="
 const labelBeside = (trigger: HTMLElement) =>
 	trigger.closest('[data-slot="field-source-slot"]')?.parentElement?.querySelector('[data-slot="field-label"]')
 		?.textContent;
+
+/** 상세 패널 푸터 공개 분할 단추의 메뉴에서 차례로 고른다(`언어 추가` → `日本語`처럼). */
+async function chooseInPublishMenu(...names: string[]) {
+	await userEvent.click(await screen.findByRole("button", { name: "공개 및 항목 작업" }));
+	for (const name of names) await userEvent.click(await screen.findByRole("menuitem", { name }));
+}
 
 /** 칸 옆에 열린 원문 카드. */
 const fieldSourceCard = () =>
@@ -72,8 +80,8 @@ export const SourceEntryHasOnlyLocaleMenu: Story = {
 	play: async ({ canvas }) => {
 		await loadedTitle("안녕");
 		const translating = () => [
-			canvas.queryByRole("button", SOURCE_TOGGLE),
-			canvas.queryByRole("button", { name: /으로 이동/ }),
+			canvas.queryByRole("button", OPEN_SOURCE),
+			canvas.queryByRole("button", { name: /^확인할 일/ }),
 			canvas.queryByRole("complementary", { name: "원문" }),
 		];
 		const menuButton = canvas.queryByRole("button", FRAME);
@@ -136,35 +144,31 @@ export const SourceAndTranslationSideBySide: Story = {
 
 		const pane = await sourcePane();
 		const blocks = within(pane).getAllByRole("group");
-		const jump = (name: string) => {
-			const button = canvas.getByRole("button", { name });
-			return inStatusBar(button) ? button.textContent : null;
-		};
+		const issues = await canvas.findByRole("button", { name: /^확인할 일/ });
 		// ADM-TRN-2.3
 		expect({
 			contents: blocks.map((block) => sourceProseFor(pane, block)?.textContent),
-			jumps: [jump("다음 원문 바뀜으로 이동 (1곳)"), jump("다음 확인 안 한 곳으로 이동 (2곳)")],
-		}).toEqual({ contents: ["안녕", "바뀐 원문 문단", "인용 안 원문"], jumps: ["바뀜 1", "미확인 2"] });
+			issues: [inStatusBar(issues), issues.querySelector('[data-slot="status-bar-button-badge"]')?.textContent],
+		}).toEqual({ contents: ["안녕", "바뀐 원문 문단", "인용 안 원문"], issues: [true, "3"] });
 
 		const body = await findBody(canvasElement);
 		await putCaret(body.querySelector("p"));
 		await userEvent.keyboard(" typed");
-		const toggle = canvas.getByRole("button", SOURCE_TOGGLE);
-		await userEvent.click(toggle);
-		await waitFor(() => {
-			if (canvas.queryByRole("complementary", { name: "원문" })) throw new Error("원문 칸이 아직 열려 있다");
-		});
-		const closedPressed = toggle.getAttribute("aria-pressed");
-		await userEvent.click(toggle);
+		const openWhileShown = canvas.queryByRole("button", OPEN_SOURCE);
+		await closeSourcePane();
+		const open = canvas.getByRole("button", OPEN_SOURCE);
+		const openPlace = [inTopbar(open), open === document.activeElement];
+		await userEvent.click(open);
 		await sourceBlock("바뀐 원문 문단");
 		// ADM-TRN-2.4
 		expect([
-			inTopbar(toggle),
-			[closedPressed, toggle.getAttribute("aria-pressed")],
+			openWhileShown,
+			openPlace,
+			canvas.getByRole("button", { name: "원문 닫기" }) === document.activeElement,
 			(await findBody(canvasElement)) === body,
 			body.textContent,
 			canvas.getByRole("button", { name: "되돌리기" }).matches(":disabled"),
-		]).toEqual([true, ["false", "true"], true, "First paragraph typed", false]);
+		]).toEqual([null, [true, true], true, true, "First paragraph typed", false]);
 
 		const divider = () => canvas.findByRole("separator", { name: "원문 칸 너비 조절" });
 		const widthOf = (element: HTMLElement) => Number(element.getAttribute("aria-valuenow"));
@@ -590,78 +594,177 @@ const jumping = translationScene({
 	},
 });
 
-export const JumpThroughPending: Story = {
-	name: "ADM-TRN-12 머리 줄의 바뀜·미확인 바로 가기를 누르면 원문 블록과 글 설정 필드를 차례로 이동한다",
+/** 원문 칸을 닫는다. */
+async function closeSourcePane() {
+	await userEvent.click(await screen.findByRole("button", { name: "원문 닫기" }));
+	await waitFor(() => {
+		if (screen.queryByRole("complementary", { name: "원문" })) throw new Error("원문 칸이 아직 열려 있다");
+	});
+}
+
+export const JumpFromIssues: Story = {
+	name: "ADM-TRN-12 확인할 일 팝업에서 원문 블록 항목을 고르면 팝업을 유지한 채 원문 칸의 해당 블록을 연다",
 	render: jumping.render,
 	play: async ({ canvas }) => {
-		await userEvent.click(await canvas.findByRole("button", SOURCE_TOGGLE));
-		await press("다음 원문 바뀜으로 이동 (2곳)");
+		await loadedTitle("Hello");
+		await closeSourcePane();
+		const popup = await openStatusPopup("확인할 일");
+		await userEvent.click(within(popup).getByRole("button", { name: /^본문.*원문 바뀜/ }));
 		const card = await openCard();
 		// ADM-TRN-12.1
-		expect([(await sourceBlock("바뀐 원문")).ariaLabel, card.textContent?.includes("옛")]).toEqual(["원문 바뀜", true]);
-
-		await press("다음 원문 바뀜으로 이동 (2곳)");
-		const panel = await canvas.findByRole("region", { name: "글 설정" });
-		const fieldCard = await fieldSourceCard();
-		const summaryField = panel.querySelector<HTMLElement>('[data-field-key="summary"]');
-		const shown = () => {
-			const area = panel.getBoundingClientRect();
-			const { top, bottom } = summaryField?.getBoundingClientRect() ?? { top: -1, bottom: Number.POSITIVE_INFINITY };
-			return top >= area.top && bottom <= area.bottom;
-		};
+		expect(screen.queryByRole("region", { name: "확인할 일" })).toBe(popup);
 		// ADM-TRN-12.2
-		expect([shown(), fieldCard.textContent?.includes("옛")]).toEqual([true, true]);
-
-		await press("다음 확인 안 한 곳으로 이동 (1곳)");
-		const pane = (await sourcePane()).getBoundingClientRect();
-		const arrived = async () => {
-			const block = await sourceBlock("마지막 원문");
-			const { top, bottom } = block.getBoundingClientRect();
-			return [top >= pane.top && bottom <= pane.bottom, block.hasAttribute("data-active")];
-		};
+		expect(canvas.queryByRole("complementary", { name: "원문" })).not.toBeNull();
 		// ADM-TRN-12.3
-		await waitFor(async () => expect(await arrived()).toEqual([true, true]));
+		expect([(await sourceBlock("바뀐 원문")).ariaLabel, card.textContent?.includes("옛")]).toEqual(["원문 바뀜", true]);
 	},
 };
+
+export const JumpToSettingsFromIssues: Story = {
+	name: "ADM-TRN-33 확인할 일 팝업에서 글 설정 원문 항목을 고르면 닫혀 있던 글 설정 패널과 비교 카드를 연다",
+	render: jumping.render,
+	play: async ({ canvas }) => {
+		await loadedTitle("Hello");
+		const closed = canvas.queryByRole("region", { name: "글 설정" });
+		const popup = await openStatusPopup("확인할 일");
+		await userEvent.click(within(popup).getByRole("button", { name: /^요약/ }));
+		const panel = await canvas.findByRole("region", { name: "글 설정" });
+		// ADM-TRN-33.1
+		expect([closed, panel.isConnected]).toEqual([null, true]);
+		// ADM-TRN-33.2
+		expect((await fieldSourceCard()).textContent?.includes("옛")).toBe(true);
+	},
+};
+
+const withSeo = translationScene({ plugins: [seoPlugin], seed: (fixtures) => addPost(fixtures, { ko: KO }) });
+
+export const PluginSeesDraft: Story = {
+	name: "ADM-TRN-34 편집 화면에서 연 플러그인 팝업은 수정 중인 초안 값을 실시간으로 받는다",
+	render: withSeo.render,
+	play: async () => {
+		const title = await loadedTitle("안녕");
+		const popup = await openStatusPopup("SEO");
+		await userEvent.clear(title);
+		await userEvent.type(title, "새 제목");
+		// ADM-TRN-34.1
+		await waitFor(() => expect(within(popup).getByText("제목: 새 제목")).toBeVisible());
+	},
+};
+
+const withDiagnostic = translationScene({
+	plugins: [summaryCheckPlugin],
+	seed: (fixtures) => addPost(fixtures, { ko: KO }),
+});
+
+export const DiagnosticFocusesField: Story = {
+	name: "ADM-TRN-35 플러그인이 내보낸 글쓰기 진단은 확인할 일 팝업에 합류하고 누르면 대상 필드로 초점을 옮긴다",
+	render: withDiagnostic.render,
+	play: async ({ canvas }) => {
+		await loadedTitle("안녕");
+		const closed = canvas.queryByRole("region", { name: "글 설정" });
+		const popup = await openStatusPopup("확인할 일");
+		await userEvent.click(within(popup).getByRole("button", { name: /요약이 비어 있어요/ }));
+		const panel = await canvas.findByRole("region", { name: "글 설정" });
+		// ADM-TRN-35.1
+		expect([closed, panel.isConnected]).toEqual([null, true]);
+		// ADM-TRN-35.2
+		await waitFor(() => expect(document.activeElement).toBe(within(panel).getByRole("textbox", { name: "요약" })));
+	},
+};
+
+/** `ko` 원문과 `en` 번역이 있는 본문 없는 항목. */
+const designTag = (fixtures: Parameters<typeof addPost>[0]) =>
+	addPost(fixtures, {
+		collection: "tags",
+		ko: { slug: "design", fields: { name: "디자인" } },
+		en: { slug: "design", fields: { name: "Design" } },
+	});
 
 const side = translationScene({
 	side: true,
 	site: ["ko", "en", "ja"],
 	locale: "en",
-	seed: (fixtures) =>
-		addPost(fixtures, {
-			collection: "tags",
-			ko: { slug: "design", fields: { name: "디자인" } },
-			en: { slug: "design", fields: { name: "Design" } },
-		}),
+	seed: designTag,
+});
+
+const sideTwo = translationScene({
+	side: true,
+	locale: "en",
+	seed: designTag,
 });
 
 export const SidePanelTranslation: Story = {
-	name: "ADM-TRN-13 본문이 없는 컬렉션의 오른쪽 상세 패널에서 언어를 관리하고 필드 원문을 확인한다",
-	render: side.render,
+	name: "ADM-TRN-13 본문이 없는 컬렉션의 상세 패널은 별도 언어 선택기와 상단 요약 없이 필드 옆 배지로 원문을 확인한다",
+	render: sideTwo.render,
 	play: async ({ canvas }) => {
 		const unseen = await canvas.findByRole("button", { name: "이름 미확인" });
-		const shown = [
-			canvas.getByRole("button", FRAME).textContent,
-			canvas.getByRole("button", { name: "다음 확인 안 한 곳으로 이동 (1곳)" }).textContent,
-			labelBeside(unseen),
-		];
-		await userEvent.click(unseen);
-		const card = await fieldSourceCard();
-		const cardText = card.textContent?.includes("디자인");
-		await userEvent.click(within(card).getByRole("button", { name: "확인" }));
 		// ADM-TRN-13.1
+		expect(canvas.queryByRole("button", FRAME)).toBeNull();
+		// ADM-TRN-13.2
+		expect(canvas.queryByRole("button", { name: /으로 이동|^확인할 일/ })).toBeNull();
+
+		await userEvent.click(unseen);
+		await userEvent.click(within(await fieldSourceCard()).getByRole("button", { name: "확인" }));
+		// ADM-TRN-13.3
 		await waitFor(() =>
-			expect([shown, cardText, side.calls("translationStatus.update")]).toEqual([
-				["English", "미확인 1", "이름"],
-				true,
-				[{ id: POST_ID, locale: "en", fields: { name: true } }],
+			expect(sideTwo.calls("translationStatus.update")).toEqual([
+				{ id: POST_ID, locale: "en", fields: { name: true } },
 			]),
 		);
+	},
+};
 
-		await chooseLocale(/한국어/);
-		// ADM-TRN-13.2
-		await waitFor(() => expect(side.opened()).toEqual([{ id: POST_ID, locale: "ko" }]));
+export const SidePanelAddLocale: Story = {
+	name: "ADM-TRN-36 본문이 없는 컬렉션의 상세 패널은 푸터 공개 메뉴에서 없는 언어를 추가한다",
+	render: side.render,
+	play: async ({ canvas }) => {
+		await canvas.findByRole("textbox", { name: "이름" });
+		await chooseInPublishMenu("언어 추가", "日本語");
+		// ADM-TRN-36.1
+		await waitFor(() => expect(side.calls("entries.addLocale")).toEqual([{ id: POST_ID, locale: "ja" }]));
+		// ADM-TRN-36.2
+		await waitFor(() => expect(side.opened()).toEqual([{ id: POST_ID, locale: "ja" }]));
+	},
+};
+
+export const SidePanelSetSource: Story = {
+	name: "ADM-TRN-37 본문이 없는 컬렉션의 상세 패널은 푸터 공개 메뉴에서 확인 창을 거쳐 원문 언어를 바꾼다",
+	render: sideTwo.render,
+	play: async ({ canvas }) => {
+		await canvas.findByRole("textbox", { name: "이름" });
+		await chooseInPublishMenu("원문 언어로 바꾸기");
+		await answerDialog("원문 언어로 바꾸기");
+		// ADM-TRN-37.1
+		await waitFor(() => expect(sideTwo.calls("entries.setSourceLocale")).toEqual([{ id: POST_ID, locale: "en" }]));
+	},
+};
+
+export const SidePanelRemoveLocale: Story = {
+	name: "ADM-TRN-38 본문이 없는 컬렉션의 상세 패널은 푸터 공개 메뉴에서 확인 창을 거쳐 현재 번역 언어를 지운다",
+	render: sideTwo.render,
+	play: async ({ canvas }) => {
+		await canvas.findByRole("textbox", { name: "이름" });
+		await chooseInPublishMenu("이 언어 지우기");
+		await answerDialog("지우기");
+		// ADM-TRN-38.1
+		await waitFor(() => expect(sideTwo.calls("entries.removeLocale")).toEqual([{ id: POST_ID, locale: "en" }]));
+		// ADM-TRN-38.2
+		await waitFor(() => expect(sideTwo.opened()).toEqual([{ id: POST_ID, locale: "ko", replace: true }]));
+	},
+};
+
+export const SidePanelAddLocaleGuard: Story = {
+	name: "ADM-TRN-39 본문이 없는 컬렉션의 상세 패널에서 저장하지 않은 채 언어를 추가하려 하면 이탈 확인을 거친다",
+	render: side.render,
+	play: async ({ canvas }) => {
+		const name = await canvas.findByRole<HTMLInputElement>("textbox", { name: "이름" });
+		await userEvent.type(name, " edited");
+		await chooseInPublishMenu("언어 추가", "日本語");
+		await answerDialog("취소");
+		// ADM-TRN-39.1
+		expect(side.calls("entries.addLocale")).toEqual([]);
+		// ADM-TRN-39.2
+		expect(name.value).toBe("Design edited");
 	},
 };
 
@@ -671,24 +774,247 @@ const sideStart = translationScene({
 	seed: (fixtures) => addPost(fixtures, { collection: "tags", ko: { slug: "design", fields: { name: "디자인" } } }),
 });
 
-export const SidePanelStart: Story = {
-	name: "ADM-TRN-14 본문이 없는 컬렉션의 미번역 항목을 상세 패널로 열면 원문 값과 번역 시작 안내가 보이고 버튼으로 번역을 시작한다",
+/** 상세 패널의 머리 줄. */
+const sidePanelHeader = async () => {
+	const heading = await screen.findByRole("heading", { name: "디자인" });
+	return within(heading.closest('[data-slot="floating-panel-header"]') as HTMLElement);
+};
+
+export const SidePanelUntranslated: Story = {
+	name: "ADM-TRN-14 본문이 없는 컬렉션의 미번역 항목을 상세 패널로 열면 비활성 입력 폼에 원문 주소와 원문 플레이스홀더를 보여 준다",
 	render: sideStart.render,
 	play: async ({ canvas }) => {
 		const start = await canvas.findByRole("button", { name: "번역 시작하기" });
+		const footer = within(start.closest('[data-slot="floating-panel-footer"]') as HTMLElement);
 		// ADM-TRN-14.1
-		expect([sideStart.calls("entries.addLocale"), canvas.queryByRole("heading", { name: "디자인" }) !== null]).toEqual([
-			[],
-			true,
+		expect(sideStart.calls("entries.addLocale")).toEqual([]);
+		// ADM-TRN-14.2
+		expect(canvas.getByRole("heading", { name: "디자인" })).toBeVisible();
+		// ADM-TRN-14.3
+		expect((await sidePanelHeader()).getByText("미번역")).toBeVisible();
+		const slug = canvas.getByRole<HTMLInputElement>("textbox", { name: "주소" });
+		// ADM-TRN-14.4
+		expect([slug.disabled, slug.value]).toEqual([true, "design"]);
+		const name = canvas.getByRole<HTMLInputElement>("textbox", { name: "이름" });
+		// ADM-TRN-14.5
+		expect([name.disabled, name.value, name.placeholder]).toEqual([true, "", "디자인"]);
+		// ADM-TRN-14.6
+		expect(footer.getByText("원문 · 한국어")).toBeVisible();
+		// ADM-TRN-14.7
+		expect(footer.getByRole("button", { name: "번역 시작하기" })).toBeVisible();
+	},
+};
+
+export const SidePanelStart: Story = {
+	name: "ADM-TRN-41 본문이 없는 컬렉션의 미번역 상세 패널에서 번역을 시작하면 빈 텍스트 칸과 헤더에 원문 플레이스홀더를 유지한다",
+	render: sideStart.render,
+	play: async ({ canvas }) => {
+		await userEvent.click(await canvas.findByRole("button", { name: "번역 시작하기" }));
+		// ADM-TRN-41.1
+		await waitFor(() => expect(sideStart.calls("entries.addLocale")).toEqual([{ id: POST_ID, locale: "en" }]));
+		const name = () => canvas.getByRole<HTMLInputElement>("textbox", { name: "이름" });
+		// ADM-TRN-41.2
+		await waitFor(() => expect([name().disabled, name().value]).toEqual([false, ""]));
+		// ADM-TRN-41.3
+		await waitFor(() => expect(name().placeholder).toBe("디자인"));
+		// ADM-TRN-41.4
+		expect(canvas.getByRole("heading", { name: "디자인" })).toBeVisible();
+	},
+};
+
+const emptyTitle = translationScene({
+	locale: "en",
+	seed: (fixtures) => addPost(fixtures, { ko: KO, en: { ...EN, fields: { title: "" } } }),
+});
+
+export const EmptyTitleShowsSourceTitle: Story = {
+	name: "ADM-TRN-42 번역 글의 제목이 비어 있으면 본문 제목 입력칸에 원문 제목을 플레이스홀더로 보여 준다",
+	render: emptyTitle.render,
+	play: async () => {
+		const title = await loadedTitle("");
+		// ADM-TRN-42.1
+		expect(title.value).toBe("");
+		// ADM-TRN-42.2
+		await waitFor(() => expect(title.placeholder).toBe("안녕"));
+	},
+};
+
+const branchFields = { url: { type: "text" as const, label: "주소 링크" } };
+const conditional = translationScene({
+	locale: "en",
+	seed: (fixtures) => {
+		fixtures.schema = {
+			...makeBaseSchema({
+				from: {
+					type: "conditional",
+					label: "출처",
+					options: { web: { fields: branchFields }, book: { fields: branchFields } },
+				},
+			}),
+			locales: ["ko", "en"],
+		};
+		addPost(fixtures, {
+			ko: { ...KO, fields: { ...KO.fields, from: { option: "web", fields: { url: "https://example.dev" } } } },
+			en: { ...EN, fields: { ...EN.fields, from: { option: "web", fields: {} } } },
+		});
+	},
+});
+
+export const ConditionalSourcePlaceholder: Story = {
+	name: "회귀: 조건부 필드의 빈 하위 칸은 원문과 같은 선택지일 때만 원문 값을 자리 표시로 보인다",
+	render: conditional.render,
+	play: async ({ canvas }) => {
+		await userEvent.click(await canvas.findByRole("button", { name: "글 설정" }));
+		const url = () => canvas.findByRole<HTMLInputElement>("textbox", { name: "주소 링크" });
+		await waitFor(async () => expect((await url()).placeholder).toBe("https://example.dev"));
+		await userEvent.click(canvas.getByRole("combobox", { name: "출처" }));
+		await userEvent.click(await screen.findByRole("option", { name: "book" }));
+		await waitFor(async () => expect((await url()).placeholder).toBe(""));
+	},
+};
+
+const overwriteKo = { ...KO, blocks: [line("ko-1", "새 원문")] };
+const overwritten = translationScene({
+	locale: "en",
+	seed: (fixtures) =>
+		addPost(fixtures, {
+			ko: overwriteKo,
+			en: { ...EN, blocks: [line("en-1", "Old")] },
+			seen: seenOf(overwriteKo, { "ko-1": { link: "en-1", was: line("ko-1", "옛 원문") } }),
+		}),
+});
+
+export const UndoOverwrite: Story = {
+	name: "ADM-TRN-44 원문으로 덮어쓴 직후 되돌리기를 실행하면 번역 본문과 확인 상태를 미확인으로 되돌린다",
+	render: overwritten.render,
+	play: async ({ canvas, canvasElement }) => {
+		await loadedTitle("Hello");
+		const body = await findBody(canvasElement);
+		const paragraph = () => body.querySelector('[data-block-id="en-1"]')?.textContent;
+		await pressInCard("새 원문", "원문으로 덮어쓰기");
+		await waitFor(async () => {
+			const seen = [paragraph(), (await sourceBlock("새 원문")).ariaLabel];
+			if (seen.join() !== "새 원문,확인함") throw new Error(`아직 덮어쓰지 않았다: ${seen}`);
+		});
+		const before = overwritten.log().length;
+
+		await userEvent.click(canvas.getByRole("button", { name: "되돌리기" }));
+		// ADM-TRN-44.1
+		await waitFor(() => expect(paragraph()).toBe("Old"));
+		// ADM-TRN-44.2
+		await waitFor(() =>
+			expect(
+				overwritten
+					.log()
+					.slice(before)
+					.filter(({ op }) => op === "entries.update" || op === "translationStatus.update")
+					.map(({ op, input }) => (op === "entries.update" ? op : input)),
+			).toEqual(["entries.update", { id: POST_ID, locale: "en", blocks: { "ko-1": null } }]),
+		);
+		// ADM-TRN-44.3
+		await waitFor(async () => expect((await sourceBlock("새 원문")).ariaLabel).toBe("미확인"));
+	},
+};
+
+const table = (id: string, ...rows: string[][]): Block => ({
+	id,
+	type: "table",
+	attrs: { rows: rows.map((cells) => cells.map((cell) => [{ type: "text", text: cell }])) },
+});
+const tableKo = { ...KO, blocks: [table("ko-t", ["가", "나"], ["다", "라"])] };
+const tables = translationScene({
+	locale: "en",
+	seed: (fixtures) =>
+		addPost(fixtures, {
+			ko: tableKo,
+			en: { ...EN, blocks: [table("en-t", ["A", "B"], ["C", "D"])] },
+			seen: seenOf(tableKo, { "ko-t": { link: "en-t" } }),
+		}),
+});
+
+export const ActiveTableCell: Story = {
+	name: "ADM-TRN-45 연결된 번역 표의 특정 셀에 커서를 두면 원문 표 전체가 아니라 대응하는 셀만 강조한다",
+	render: tables.render,
+	play: async ({ canvasElement }) => {
+		await loadedTitle("Hello");
+		const body = await findBody(canvasElement);
+		const pane = await sourcePane();
+		const activeCells = () =>
+			Array.from(pane.querySelectorAll("[data-source-active-cell]"), (cell) => cell.textContent?.trim());
+		await putCaret(within(body).getByText("C"));
+		// ADM-TRN-45.1
+		await waitFor(() => expect(activeCells()).toContain("다"));
+		// ADM-TRN-45.2
+		expect(activeCells()).toEqual(["다"]);
+		// ADM-TRN-45.1
+		expect(pane.querySelector("[data-source-active]")).toBeNull();
+	},
+};
+
+const LONG_TOKEN = "WithoutAnySpacesSoItCannotBeBrokenAtAWordBoundary".repeat(3);
+const groupedKo = {
+	...KO,
+	blocks: [
+		line("ko-long", LONG_TOKEN),
+		quote("ko-q", line("ko-q-1", `인용 https://example.dev/${LONG_TOKEN}`)),
+		{ id: "ko-img", type: "image", attrs: { mediaId: COVER_ID } },
+	],
+};
+const grouped = translationScene({
+	locale: "en",
+	plugins: [summaryCheckPlugin],
+	seed: (fixtures) =>
+		addPost(fixtures, {
+			ko: groupedKo,
+			en: { ...EN, blocks: [line("en-1", "First paragraph"), line("en-gone", "Orphan")] },
+			seen: seenOf(groupedKo, {
+				"ko-long": { link: "en-1", was: line("ko-long", "옛 원문") },
+				"ko-gone": { link: "en-gone", was: line("ko-gone", `삭제된 원문 ${LONG_TOKEN}`) },
+			}),
+		}),
+});
+
+/** `확인할 일` 목록의 한 줄: 이름 · 설명 · 갈래 이름의 요소. */
+const issueParts = (row: Element) => ({
+	label: row.querySelector('[data-slot="popup-list-item-main"]')?.firstElementChild,
+	detail: row.querySelector('[data-slot="popup-list-item-detail"]'),
+	tag: row.querySelector<HTMLElement>('[data-slot="popup-list-item-tag"]'),
+});
+
+export const IssueRowsKeepStatusColumn: Story = {
+	name: "회귀: 확인할 일의 긴 본문 글은 오른쪽 상태 칸을 침범하지 않고, 상태마다 선으로 나뉘며, 글 없는 이미지는 이름만 한 줄로 선다",
+	render: grouped.render,
+	play: async () => {
+		await loadedTitle("Hello");
+		const popup = await openStatusPopup("확인할 일");
+		const list = within(popup).getByRole("list", { name: "확인할 일" });
+		await within(list).findByRole("button", { name: /^본문 · 이미지/ });
+		const rows = [...list.querySelectorAll('[data-slot="popup-list-item"], [data-slot="popup-list-separator"]')];
+		const read = rows.map((row) => {
+			if (row.matches('[data-slot="popup-list-separator"]')) return "선";
+			const { label, detail, tag } = issueParts(row);
+			return [label?.textContent, detail?.textContent, tag?.textContent];
+		});
+		expect(read).toEqual([
+			["본문", LONG_TOKEN, "원문 바뀜"],
+			"선",
+			["본문", `삭제된 원문 ${LONG_TOKEN}`, "원문 삭제"],
+			"선",
+			["본문 · 인용", `인용 https://example.dev/${LONG_TOKEN}`, "미확인"],
+			["본문 · 이미지", undefined, "미확인"],
+			"선",
+			["요약이 비어 있어요", undefined, undefined],
 		]);
 
-		await userEvent.click(start);
-		const name = await canvas.findByRole<HTMLInputElement>("textbox", { name: "이름" });
-		// ADM-TRN-14.2
-		expect([sideStart.calls("entries.addLocale"), name.value, canvas.getByRole("button", FRAME).textContent]).toEqual([
-			[{ id: POST_ID, locale: "en" }],
-			"",
-			"English",
-		]);
+		const pairs = rows.map(issueParts).flatMap(({ detail, tag }) => (detail && tag ? [{ detail, tag }] : []));
+		expect(pairs.every(({ detail }) => detail.scrollWidth > detail.clientWidth)).toBe(true);
+		for (const { detail, tag } of pairs) {
+			expect(detail.getBoundingClientRect().right).toBeLessThan(tag.getBoundingClientRect().left);
+		}
+
+		const toneOf = (name: string) => getComputedStyle(within(list).getAllByText(name)[0] as HTMLElement).color;
+		const danger = getComputedStyle(await screen.findByRole("button", { name: "원문 삭제" })).color;
+		expect(toneOf("원문 삭제")).toBe(danger);
+		expect(new Set(["원문 바뀜", "원문 삭제", "미확인"].map(toneOf)).size).toBe(3);
 	},
 };

@@ -3,18 +3,18 @@ import { Check } from "lucide-react";
 import type { Entry } from "../../../data/types.ts";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { MediaWorkspace } from "../../../entities/media/ui/media-workspace.tsx";
+import { PublishCopyScope, usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { isDirty, saveStatus } from "../model/editor-session.ts";
 import { EditorDialogs, EditorToastView } from "./editor-states.tsx";
 import { PublishSplitControl } from "./editor-topbar-controls.tsx";
 import { fieldSourceNote } from "./field-source-note.tsx";
 import type { LeaveGuard } from "./leave-guard.ts";
-import { EditorLocaleMenu } from "./locale-switcher.tsx";
+import { SideLocaleMenuItems } from "./locale-switcher.tsx";
 import { type EditorToast, useEditorToast } from "./notice-text.ts";
 import { EntryMetadataForm } from "./settings-panel.tsx";
 import { SourceLoadError } from "./source-content.tsx";
 import { TranslationDialogs } from "./translation-dialogs.tsx";
-import { TranslationJumps } from "./translation-frame.tsx";
 import { UntranslatedSidePanel } from "./untranslated-entry.tsx";
 import { useEditorController } from "./use-editor-controller.ts";
 import { useSessionKey } from "./use-editor-session.ts";
@@ -43,7 +43,9 @@ export function EntrySideEditor(props: EntrySideEditorProps) {
 	});
 	return (
 		<MediaWorkspace>
-			<SideEditor key={key} {...props} adopt={adopt} pushToast={pushToast} />
+			<PublishCopyScope collection={props.collection}>
+				<SideEditor key={key} {...props} adopt={adopt} pushToast={pushToast} />
+			</PublishCopyScope>
 			<EditorToastView toast={toast} />
 		</MediaWorkspace>
 	);
@@ -68,6 +70,7 @@ function SideEditor({
 	pushToast,
 }: SideEditorProps) {
 	const m = useMessages();
+	const copy = usePublishCopy();
 	const ctrl = useEditorController({
 		collectionKey,
 		id,
@@ -85,7 +88,7 @@ function SideEditor({
 	const { data, session, state, setVersion, isPublishedView } = ctrl;
 
 	if (!session || !state || !data.collection) {
-		if (data.untranslatedSource && locale !== undefined) {
+		if (data.untranslatedSource && data.collection && locale !== undefined) {
 			return (
 				<UntranslatedSidePanel
 					source={data.untranslatedSource}
@@ -123,7 +126,10 @@ function SideEditor({
 		);
 	}
 
-	const currentTitle = String(state.draft.fields[data.titleKey] ?? "") || m.list.untitled;
+	// 원문은 번역 작업본을 고칠 때만 자리 표시로 비친다. 공개본 보기와 원문 글에는 없다.
+	const sourceFields = translation.isTranslation && !isPublishedView ? translation.source?.fields : undefined;
+	const currentTitle =
+		String(state.draft.fields[data.titleKey] ?? "") || String(sourceFields?.[data.titleKey] ?? "") || m.list.untitled;
 	const isPersisted = state.entry.id !== NEW_ENTRY;
 	const status = saveStatus(state);
 	const saveLabel =
@@ -146,13 +152,12 @@ function SideEditor({
 				onClose={ctrl.requestBack}
 				headerActions={
 					<div className="flex items-center gap-1.5">
-						{translation.entry ? <EditorLocaleMenu translation={translation} /> : null}
 						{isPublishedView ? (
 							<span className="pe-1 text-ink-soft text-type-caption tabular-nums">
-								{publishedAt ? m.editor.publishedAtMeta(m.format.date(publishedAt)) : m.editor.version.published}
+								{publishedAt ? copy.publishedAt(m.format.date(publishedAt)) : copy.publishedVersion}
 							</span>
 						) : (
-							<StatusDot status={ctrl.publishProps.status} label={m.list.statusLabels[ctrl.publishProps.status]} />
+							<StatusDot status={ctrl.publishProps.status} label={copy.statusLabels[ctrl.publishProps.status]} />
 						)}
 					</div>
 				}
@@ -189,6 +194,7 @@ function SideEditor({
 								<PublishSplitControl
 									isPersisted={isPersisted}
 									onViewPublished={() => setVersion("published")}
+									localeItems={translation.entry ? <SideLocaleMenuItems translation={translation} /> : undefined}
 									{...ctrl.publishProps}
 								/>
 							</div>
@@ -207,13 +213,13 @@ function SideEditor({
 					<output className="block py-8 text-center text-ink-soft text-type-body">{m.list.loading}</output>
 				) : (
 					<div className="flex flex-col gap-4">
-						{translation.isTranslation && !isPublishedView ? <TranslationJumps translation={translation} /> : null}
 						{translation.failed && !isPublishedView ? <SourceLoadError onRetry={translation.retry} /> : null}
 						<EntryMetadataForm
 							collection={data.collection}
 							slug={formSource.slug}
 							fields={formSource.fields}
 							renderSource={(key, label) => fieldSourceNote(translation, key, label)}
+							sourceValues={sourceFields}
 							{...ctrl.formProps}
 						/>
 					</div>

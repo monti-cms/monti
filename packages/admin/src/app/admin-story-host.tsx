@@ -1,9 +1,14 @@
 import type { Meta } from "@storybook/react-vite";
 import { useEffect, useRef } from "react";
+import { configure } from "storybook/test";
+import type { AdminPlugin } from "../entities/plugin/plugin.ts";
 import type { Scenario } from "../fixtures/scenarios.ts";
 import type { Language } from "../shared/i18n/i18n.tsx";
 import { writePref } from "../shared/settings/prefs.ts";
 import { MontiAdmin } from "./monti-admin.tsx";
+
+// `findBy*`와 `waitFor`가 기다리는 최대 시간. 기본값 1초는 느린 CI에서 팝오버가 다 닫히기 전에 끝난다(편집 화면은 `story-harness.tsx`).
+configure({ asyncUtilTimeout: 5000 });
 
 export interface AdminAtProps {
 	hash: string;
@@ -11,6 +16,7 @@ export interface AdminAtProps {
 	delay?: number;
 	theme?: "light" | "dark";
 	language?: Language;
+	plugins?: readonly AdminPlugin[];
 }
 
 /** Storybook 도구 막대의 테마 · 언어를 `MontiAdmin` 개인 설정으로 넘길 때 쓰는 값. */
@@ -36,7 +42,7 @@ export const catalogDefaults = {
 } satisfies Omit<Meta<typeof AdminAt>, "title">;
 
 /** 지정한 해시와 시나리오로 전체 `<MontiAdmin />`을 띄우는 스토리 호스트. */
-export function AdminAt({ hash, scenario, delay, theme, language }: AdminAtProps) {
+export function AdminAt({ hash, scenario, delay, theme, language, plugins }: AdminAtProps) {
 	const mountKey = `${scenario ?? "default"}:${delay ?? 0}:${hash}`;
 	const initialized = useRef<string | null>(null);
 
@@ -63,5 +69,5 @@ export function AdminAt({ hash, scenario, delay, theme, language }: AdminAtProps
 		if (language) writePref("language", language);
 	}, [language]);
 
-	return <MontiAdmin key={mountKey} />;
+	return <MontiAdmin key={mountKey} plugins={plugins} />;
 }

@@ -62,6 +62,8 @@ export interface EditorSession extends SessionTasks {
 	discard: () => void;
 	/** `나가기`를 골랐지만 떠나지 못했다(갈 곳을 만들지 못함). 버린 것을 되돌리고 자동 저장을 다시 건다. */
 	keep: () => void;
+	/** `나가기`로 버렸는가. 버린 글은 이미 줄에 서 있던 일도 저장하지 않는다. */
+	isDiscarded: () => boolean;
 	/** 지금 나가면 잃는 것이 있는가. 떠났거나 버린 세션이면 거짓. */
 	losesWork: () => boolean;
 	edit: (update: (draft: EditorDraft) => EditorDraft) => void;
@@ -174,6 +176,8 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 
 	async function ensureSaved(): Promise<Entry | null> {
 		const step = saveStep(state, "action");
+		// 줄에 선 발행 · 복제 · 미리보기도 버린 글을 저장하지 않는다. 저장할 것이 없으면 그대로 이어 간다.
+		if (discarded && step === "send") return null;
 		return step === "send" ? sendSave() : step === "clean" ? state.entry : null;
 	}
 
@@ -187,8 +191,8 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		const waiting = { reason: reason as SaveReason, promise: Promise.resolve<Entry | null>(null) };
 		waiting.promise = enqueue("save", async () => {
 			waitingSave = null;
-			// 사용자가 누르지 않은 자동 저장은 떠났거나 버린 세션에서 보내지 않는다.
-			if (waiting.reason === "auto" && (!attached || discarded)) return null;
+			// 버린 글은 어떤 까닭으로도 저장하지 않고, 사용자가 누르지 않은 자동 저장은 떠난 세션에서도 보내지 않는다.
+			if (discarded || (waiting.reason === "auto" && !attached)) return null;
 			const step = saveStep(state, waiting.reason);
 			return step === "send" ? sendSave() : step === "clean" ? state.entry : null;
 		});
@@ -240,6 +244,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 			discarded = false;
 			schedule();
 		},
+		isDiscarded: () => discarded,
 		losesWork: () => attached && !discarded && losesWork(state),
 		edit: (change) => {
 			discarded = false;

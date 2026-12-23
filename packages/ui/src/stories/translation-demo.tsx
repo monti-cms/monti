@@ -81,6 +81,7 @@ function SourcePane({ title, rows }: { title: "unseen" | "seen"; rows: Row[] }) 
 	const [titleHovered, setTitleHovered] = useState(false);
 	return (
 		<DocumentCanvas
+			gutter="source"
 			title={
 				<h1
 					className="relative isolate break-keep text-type-prose-h1"

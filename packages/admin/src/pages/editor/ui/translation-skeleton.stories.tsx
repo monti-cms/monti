@@ -4,6 +4,8 @@ import type { Block } from "../../../data/types.ts";
 import { EditorHarness, findBody, line, pressSave, putCaret } from "./story-harness.tsx";
 import {
 	addPost,
+	answerDialog,
+	chooseLocale,
 	loadedTitle,
 	openCard,
 	POST_ID,
@@ -138,5 +140,72 @@ export const CopySourceBlock: Story = {
 				"확인함",
 			]),
 		);
+	},
+};
+
+const undoing = translationScene({
+	locale: "en",
+	delayMs: { "translationStatus.update": 400 },
+	seed: (fixtures) => addPost(fixtures, { ko: { ...startKo, blocks: [line("ko-1", "원문 첫 문단")] } }),
+});
+
+export const UndoSlotCopy: Story = {
+	name: "회귀: 빈 번역 자리에 원문을 그대로 넣고 확인을 적는 중에 되돌리면, 확인을 지우고 원문 플레이스홀더가 돌아온다",
+	render: undoing.render,
+	play: async ({ canvas, canvasElement }) => {
+		await userEvent.click(await canvas.findByRole("button", { name: "번역 시작하기" }));
+		const body = await findBody(canvasElement);
+		const slot = () => body.querySelector<HTMLElement>("p");
+		await waitFor(() => expect(slot()?.dataset.sourcePlaceholder).toBe("원문 첫 문단"));
+		await pressInBlock("원문 첫 문단", "원문 그대로 넣기");
+		const updates = () => undoing.calls("translationStatus.update");
+		await waitFor(() => expect(updates().length).toBe(1));
+		const id = blockIdOf(slot());
+		await userEvent.click(slot() as HTMLElement);
+		await userEvent.keyboard(/Mac|iPhone|iPad/i.test(navigator.platform) ? "{Meta>}z{/Meta}" : "{Control>}z{/Control}");
+		await waitFor(() =>
+			expect(updates()).toEqual([
+				{ id: POST_ID, locale: "en", blocks: { "ko-1": { link: id } } },
+				{ id: POST_ID, locale: "en", blocks: { "ko-1": null } },
+			]),
+		);
+		await waitFor(() => expect([slot()?.textContent, slot()?.dataset.sourcePlaceholder]).toEqual(["", "원문 첫 문단"]));
+		expect((await sourceBlock("원문 첫 문단")).ariaLabel).toBe("미확인");
+	},
+};
+
+const discarding = translationScene({
+	locale: "en",
+	delayMs: { "translationStatus.update": 3000 },
+	seed: (fixtures) =>
+		addPost(fixtures, {
+			ko: copyKo,
+			en: copyEn,
+			seen: seenOf(copyKo, { "ko-code": { link: "en-code", was: line("ko-code", "const v = 1;", "codeBlock") } }),
+		}),
+});
+
+export const DiscardDropsQueuedConfirmation: Story = {
+	name: "회귀: 덮어쓴 것을 되돌려 확인이 줄에 서 있어도, 고친 글을 버리고 나가면 버린 글도 그 확인도 서버로 보내지 않는다",
+	render: discarding.render,
+	play: async ({ canvasElement }) => {
+		const title = await loadedTitle("Hello");
+		const body = await findBody(canvasElement);
+		const confirms = () => discarding.log().filter(({ op }) => op === "translationStatus.update");
+		await pressInBlock("const v = 2;", "바뀜");
+		await userEvent.click(within(await openCard()).getByRole("button", { name: "원문으로 덮어쓰기" }));
+		await waitFor(() => expect(confirms()).toHaveLength(1));
+		await putCaret(body.querySelector("pre code"));
+		await userEvent.keyboard(/Mac|iPhone|iPad/i.test(navigator.platform) ? "{Meta>}z{/Meta}" : "{Control>}z{/Control}");
+		await waitFor(() => expect(body.querySelector("pre")).toHaveTextContent("const v = 1;"));
+		await userEvent.type(title, " discarded");
+		await chooseLocale(/한국어/);
+		await answerDialog("나가기");
+		await loadedTitle("안녕");
+		// 앞 확인의 답이 나간 뒤에 와야, 줄에 선 확인이 버린 글을 저장하려 드는지 볼 수 있다.
+		expect(confirms()[0]?.done).toBe(false);
+		await waitFor(() => expect(confirms()[0]?.done).toBe(true), { timeout: 5000 });
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect([discarding.calls("entries.update").length, confirms().length]).toEqual([1, 1]);
 	},
 };

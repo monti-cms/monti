@@ -28,8 +28,8 @@ export function HeaderSearchForm({ value, placeholder, ariaLabel, clearLabel, on
 			event.preventDefault();
 			return;
 		}
-		// 지울 것이 없으면 Escape를 감싼 화면(대화상자 · 상세 패널)에 넘긴다.
-		if (event.key !== "Escape" || (draft === "" && value === "")) return;
+		// 떠 있는 창이 먼저 쓴 Escape는 받지 않고, 지울 것이 없으면 감싼 화면(대화상자 · 상세 패널)에 넘긴다.
+		if (event.key !== "Escape" || event.defaultPrevented || (draft === "" && value === "")) return;
 		event.stopPropagation();
 		setDraft("");
 		if (value.length > 0) onSubmit("");
@@ -38,6 +38,7 @@ export function HeaderSearchForm({ value, placeholder, ariaLabel, clearLabel, on
 	return (
 		<form onSubmit={handleSubmit} onKeyDown={handleKeyDown} className="w-56 min-w-40 max-w-full shrink">
 			<SearchInput
+				name="q"
 				size="md"
 				maxLength={200}
 				value={draft}

@@ -4,12 +4,20 @@ import { z } from "zod";
 
 const optional = <T extends z.ZodType>(schema: T) => schema.optional().catch(undefined);
 
-/** `#/c/:collection?folder&q&page&entry&locale` */
+const picked = z.array(z.string().min(1)).readonly();
+
+/** `#/c/:collection?folder&q&status&where&sort&order&entry&locale`. 없는 상태 · 열은 목록 화면이 스키마를 보고 거른다. */
 export const listSearch = z.object({
 	/** 폴더 id. 없으면 최상위. */
 	folder: optional(z.string().min(1)),
 	q: optional(z.string().min(1).max(200)),
-	page: optional(z.coerce.number().int().min(1)),
+	/** 함께 고른 상태들. */
+	status: optional(picked),
+	/** 열마다 고른 값들. */
+	where: optional(z.record(z.string().min(1), picked)),
+	/** 정렬한 열과 방향. 없으면 만든 때 내림차순. */
+	sort: optional(z.string().min(1)),
+	order: optional(z.enum(["asc", "desc"])),
 	/** `body: false` 컬렉션의 오른쪽 상세 패널에서 연 항목 id(`"new"` 포함). */
 	entry: optional(z.string().min(1)),
 	locale: optional(z.string().min(1)),

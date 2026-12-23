@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Folder } from "../../../data/types.ts";
-import { childFolders, collapseFolders } from "./shelf.ts";
+import { childFolders, listingRows, NO_LISTING } from "./shelf.ts";
 
 const folder = (id: string, name: string, parent_id: string | null = null): Folder => ({
 	id,
@@ -9,9 +9,6 @@ const folder = (id: string, name: string, parent_id: string | null = null): Fold
 	parent_id,
 	created_at: new Date(0),
 });
-
-const many = (count: number) =>
-	Array.from({ length: count }, (_, index) => folder(`f${index + 1}`, `폴더 ${index + 1}`));
 
 describe("폴더 선반", () => {
 	it("직속 하위 폴더만 이름순으로, 숫자는 크기대로 돌려준다", () => {
@@ -26,29 +23,14 @@ describe("폴더 선반", () => {
 		expect(childFolders(folders, "b").map((item) => item.id)).toEqual(["x"]);
 	});
 
-	it("한도보다 많으면 앞의 한도만큼 보이고 토글이 필요하다", () => {
-		const result = collapseFolders(many(10), 5, false);
-		expect(result.shown.map((item) => item.id)).toEqual(["f1", "f2", "f3", "f4", "f5"]);
-		expect(result.toggle).toBe(true);
-	});
-
-	it("펼치면 모두 보이고 토글은 남는다", () => {
-		const result = collapseFolders(many(10), 5, true);
-		expect(result.shown).toHaveLength(10);
-		expect(result.toggle).toBe(true);
-	});
-
-	it("하나만 숨게 되면 접지 않고 토글도 없다", () => {
-		expect(collapseFolders(many(6), 5, false)).toEqual({ shown: many(6), toggle: false });
-		expect(collapseFolders(many(5), 5, false)).toEqual({ shown: many(5), toggle: false });
-	});
-
-	it("방금 만들거나 이름을 바꾼 폴더는 접혀 있어도 제자리에 보인다", () => {
-		const result = collapseFolders(many(10), 5, false, "f8");
-		expect(result.shown.map((item) => item.id)).toEqual(["f1", "f2", "f3", "f4", "f5", "f8"]);
-	});
-
-	it("남겨 둔 폴더 때문에 하나만 숨게 되어도 접지 않는다", () => {
-		expect(collapseFolders(many(7), 5, false, "f7")).toEqual({ shown: many(7), toggle: false });
+	it("폴더 묶음과 항목을 상위 폴더로 · 하위 폴더 · 항목 차례로 잇는다", () => {
+		const sub = folder("f1", "소식");
+		expect(listingRows({ inSubfolder: true, parentFolderId: "root", folders: [sub] }, ["p1", "p2"])).toEqual([
+			{ kind: "parent", parentFolderId: "root" },
+			{ kind: "folder", folder: sub },
+			{ kind: "item", item: "p1" },
+			{ kind: "item", item: "p2" },
+		]);
+		expect(listingRows(NO_LISTING, ["p1"])).toEqual([{ kind: "item", item: "p1" }]);
 	});
 });

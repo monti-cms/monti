@@ -1,8 +1,9 @@
 // 편집 화면 스토리가 함께 쓰는 틀과 조작. 화면 코드는 이 파일을 가져오지 않는다.
 
+import { WorkspaceShell } from "@monti-cms/ui";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
-import { fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { configure, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Block, Doc } from "../../../data/types.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import type { AdminClient } from "../../../shared/api/client.ts";
@@ -13,6 +14,10 @@ import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
 import { EditorPage, type EditorPageProps } from "./editor-page.tsx";
 import { EntrySideEditor, type EntrySideEditorProps } from "./entry-side-editor.tsx";
 import { DRAFT_ID, ENTRY_ID, recordCalls, seedFixtures } from "./story-fixtures.ts";
+
+// 편집 화면 스토리의 `findBy*`와 `waitFor`가 기다리는 최대 시간. 기본값 1초는 느린 CI에서 메뉴나 창을 찾기 전에 끝난다.
+// 조건이 맞으면 바로 넘어가므로 통과하는 스토리는 느려지지 않는다. 시험 하나의 제한(15초)보다 짧아야 무엇을 못 찾았는지가 오류에 남는다.
+configure({ asyncUtilTimeout: 5000 });
 
 export function EditorHarness({
 	client,
@@ -203,9 +208,11 @@ export function SideEditorHarness({
 		<I18nProvider language="ko">
 			<QueryClientProvider client={queryClient}>
 				<AdminClientProvider client={client} transport={memoryTransport}>
-					<div className="flex h-screen justify-end bg-frame p-2">
-						<EntrySideEditor {...props} onClose={props.onClose ?? fn()} onOpenEntry={props.onOpenEntry ?? fn()} />
-					</div>
+					<WorkspaceShell>
+						<div className="flex h-full justify-end p-2">
+							<EntrySideEditor {...props} onClose={props.onClose ?? fn()} onOpenEntry={props.onOpenEntry ?? fn()} />
+						</div>
+					</WorkspaceShell>
 				</AdminClientProvider>
 			</QueryClientProvider>
 		</I18nProvider>

@@ -8,6 +8,8 @@ export {
 	BlockBox,
 	type BlockBoxProps,
 	type BlockCorner,
+	BlockImage,
+	type BlockImageProps,
 	type BlockWidth,
 	ResizeCorner,
 	type ResizeCornerProps,
@@ -62,6 +64,7 @@ export {
 	type CommandListItemProps,
 	type CommandListProps,
 } from "./patterns/command-list.tsx";
+export { CompareRow, type CompareRowProps } from "./patterns/compare-row.tsx";
 export {
 	ToggleButton,
 	type ToggleButtonProps,
@@ -69,12 +72,20 @@ export {
 export { ConfirmDialog, type ConfirmDialogProps, Dialog, type DialogProps } from "./patterns/dialog.tsx";
 export { DocumentCanvas, type DocumentCanvasProps } from "./patterns/document-canvas.tsx";
 export {
+	DragPreview,
+	type DragPreviewProps,
+	FileDropOverlay,
+	type FileDropOverlayProps,
+} from "./patterns/drag-feedback.tsx";
+export {
 	FileBlockCard,
 	type FileBlockCardProps,
+	FloatingCard,
 	LinkCard,
 	type LinkCardLabels,
 	type LinkCardProps,
 } from "./patterns/editor-blocks.tsx";
+export { EditorShell, type EditorShellProps } from "./patterns/editor-shell.tsx";
 export { EditorTopbar, type EditorTopbarProps } from "./patterns/editor-topbar.tsx";
 export { EmptyState, type EmptyStateProps } from "./patterns/empty-state.tsx";
 export {
@@ -91,6 +102,7 @@ export {
 	FootnoteList,
 	type FootnoteListProps,
 } from "./patterns/footnote-list.tsx";
+export { LoadMore, type LoadMoreProps } from "./patterns/load-more.tsx";
 export {
 	LocaleMenu,
 	type LocaleMenuItem,
@@ -108,6 +120,8 @@ export {
 export { MontiLauncher, type MontiLauncherProps } from "./patterns/monti-launcher.tsx";
 export { PageCanvas, type PageCanvasProps } from "./patterns/page-canvas.tsx";
 export {
+	FloatingDock,
+	type FloatingDockProps,
 	HeaderCrumbButton,
 	type HeaderCrumbButtonProps,
 	PageHeader,
@@ -119,6 +133,13 @@ export {
 	WorkspaceShell,
 	type WorkspaceShellProps,
 } from "./patterns/page-shell.tsx";
+export {
+	PopupList,
+	PopupListItem,
+	type PopupListItemProps,
+	type PopupListProps,
+	PopupListSeparator,
+} from "./patterns/popup-list.tsx";
 export {
 	type ProposalActionLabel,
 	ProposalCard,
@@ -146,8 +167,21 @@ export {
 	sourceStateLabel,
 	type TranslationState,
 } from "./patterns/source-margin.tsx";
+export {
+	LinkTargetBadge,
+	SourceFace,
+	type SourceFaceProps,
+	SourceGutterSlot,
+	type SourceGutterSlotProps,
+	SourceTitleHighlight,
+} from "./patterns/source-marks.tsx";
 export { SourceSplit, type SourceSplitLabels, type SourceSplitProps } from "./patterns/source-split.tsx";
-export { Pager, type PagerProps, StatusBar, type StatusBarProps } from "./patterns/status-bar.tsx";
+export {
+	StatusBar,
+	StatusBarButton,
+	type StatusBarButtonProps,
+	type StatusBarProps,
+} from "./patterns/status-bar.tsx";
 export {
 	SuggestedText,
 	type SuggestedTextProps,
@@ -162,6 +196,7 @@ export {
 	TableGrip,
 	type TableGripProps,
 } from "./patterns/table-grips.tsx";
+export { PickTile, type PickTileProps, TileCard, type TileCardProps, TileGrid } from "./patterns/tile-grid.tsx";
 export { Toast, type ToastProps } from "./patterns/toast.tsx";
 export {
 	ToolApprovalCard,
@@ -180,9 +215,5 @@ export {
 	type TraceStatus,
 	TraceTitle,
 } from "./patterns/trace.tsx";
-export {
-	TranslationSummary,
-	type TranslationSummaryLabels,
-	type TranslationSummaryProps,
-} from "./patterns/translation-summary.tsx";
 export { UploadingImage, type UploadingImageProps } from "./patterns/uploading-image.tsx";
+export { VirtualRows, type VirtualRowsProps } from "./patterns/virtual-rows.tsx";

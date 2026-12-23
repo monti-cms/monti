@@ -6,9 +6,8 @@ export type MediaKind = NonNullable<MediaListInput["kind"]>;
 export type MediaSort = NonNullable<MediaListInput["sort"]>;
 export type MediaOrder = NonNullable<MediaListInput["order"]>;
 
-export type MediaPageSize = 24 | 48 | 96;
-
-export const MEDIA_PAGE_SIZES: readonly MediaPageSize[] = [24, 48, 96];
+/** 한 번에 이어 불러오는 파일 수. */
+const BATCH_SIZE = 60;
 
 const MIME_SUBTYPE_LABELS: Record<string, string> = {
 	jpeg: "JPG",
@@ -71,19 +70,18 @@ export interface MediaListQueryParams {
 	kind: MediaKind | "all";
 	sort: MediaSort;
 	order: MediaOrder;
-	page: number;
-	pageSize: number;
+	limit?: number;
+	offset?: number;
 }
 
 /** 화면 상태에서 core `media.list` 입력 파라미터를 조립한다. */
 export function buildMediaListInput(params: MediaListQueryParams): MediaListInput {
 	const trimmed = params.search.trim().slice(0, MAX_SEARCH_LENGTH);
-	const safePage = Number.isInteger(params.page) && params.page >= 1 ? params.page : 1;
 	const input: MediaListInput = {
 		sort: params.sort,
 		order: params.order,
-		limit: params.pageSize,
-		offset: (safePage - 1) * params.pageSize,
+		limit: params.limit ?? BATCH_SIZE,
+		offset: params.offset ?? 0,
 	};
 	if (trimmed.length > 0) {
 		input.search = trimmed;
@@ -94,22 +92,6 @@ export function buildMediaListInput(params: MediaListQueryParams): MediaListInpu
 		input.kind = params.kind;
 	}
 	return input;
-}
-
-/** 전체 파일 수와 페이지 크기에 맞춰 범위 밖 페이지와 표시 범위(`from` · `to`)를 보정한다. */
-export function clampMediaPage(
-	total: number,
-	page: number,
-	pageSize: number,
-): { page: number; totalPages: number; from: number; to: number } {
-	if (total <= 0) {
-		return { page: 1, totalPages: 1, from: 0, to: 0 };
-	}
-	const totalPages = Math.max(1, Math.ceil(total / pageSize));
-	const safePage = Math.min(totalPages, Math.max(1, Number.isFinite(page) ? Math.floor(page) : 1));
-	const from = (safePage - 1) * pageSize + 1;
-	const to = Math.min(total, safePage * pageSize);
-	return { page: safePage, totalPages, from, to };
 }
 
 /** 미디어 화면에서 이 폴더를 여는 주소. */

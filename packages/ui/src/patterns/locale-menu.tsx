@@ -35,7 +35,8 @@ export interface LocaleMenuProps {
 	locales: readonly LocaleMenuItem[];
 	/** 지금 보는 언어. 미번역으로 열었다면 이 글에 없는 언어일 수 있다. */
 	value: string;
-	sourceLocale: string;
+	/** 이 글의 원문 언어(`entry`에서만 쓴다). */
+	sourceLocale?: string;
 	onValueChange: (code: string) => void;
 	/** 없는 언어를 고르면 부른다. 없으면 `언어 추가`를 두지 않는다(휴지통 글). */
 	onAdd?: (code: string) => void;
@@ -43,7 +44,12 @@ export interface LocaleMenuProps {
 	onSetSource?: () => void;
 	/** 조건은 위와 같다. 빨간 항목이다. */
 	onRemove?: () => void;
-	/** `quiet`(기본)는 편집 화면 하단 상태 줄의 진한 글자 단추, `secondary`는 목록 머리의 채운 단추다. */
+	/**
+	 * 무엇의 언어인지. `entry`(기본)는 이 글의 언어: 글에 있는 언어만 발행 상태 점과 함께 고르는 줄로 선다.
+	 * `site`는 목록이 볼 언어: 사이트의 모든 언어가 상태 점 없이 고르는 줄로 서고 관리 항목은 없다.
+	 */
+	scope?: "entry" | "site";
+	/** `quiet`(기본)는 상태 줄의 진한 글자 단추, `secondary`는 채운 단추다. */
 	variant?: "quiet" | "secondary";
 	size?: "sm" | "md";
 	disabled?: boolean;
@@ -59,6 +65,7 @@ export function LocaleMenu({
 	onAdd,
 	onSetSource,
 	onRemove,
+	scope = "entry",
 	variant = "quiet",
 	size = "sm",
 	disabled = false,
@@ -71,11 +78,13 @@ export function LocaleMenu({
 		setSource = "원문 언어로 바꾸기",
 		remove = "이 언어 지우기",
 	} = labels ?? {};
-	const present = locales.filter((locale) => locale.status !== undefined);
-	const missing = locales.filter((locale) => locale.status === undefined);
+	const site = scope === "site";
+	const present = site ? locales : locales.filter((locale) => locale.status !== undefined);
+	const missing = site ? [] : locales.filter((locale) => locale.status === undefined);
 	const current = locales.find((locale) => locale.code === value);
 	const name = current?.name ?? value;
-	const manageable = value !== sourceLocale && current?.status !== undefined && Boolean(onSetSource || onRemove);
+	const manageable =
+		!site && value !== sourceLocale && current?.status !== undefined && Boolean(onSetSource || onRemove);
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger
@@ -85,7 +94,7 @@ export function LocaleMenu({
 						data-slot="locale-menu"
 						aria-label={`${trigger}: ${name}`}
 						disabled={disabled}
-						className={cn(buttonVariants({ variant, size }), variant === "quiet" && "text-ink")}
+						className={cn(buttonVariants({ variant, size }), variant === "quiet" && "h-8 text-ink text-type-label")}
 					>
 						{name}
 						{variant === "secondary" ? <Icon icon={ChevronDown} soft /> : null}
@@ -95,7 +104,12 @@ export function LocaleMenu({
 			<DropdownMenuContent align="start">
 				<MenuPrimitive.RadioGroup value={value} onValueChange={(code: string) => onValueChange(code)}>
 					{present.map((locale) => (
-						<LocaleRow key={locale.code} locale={locale} sourceLabel={locale.code === sourceLocale ? source : null} />
+						<LocaleRow
+							key={locale.code}
+							locale={locale}
+							sourceLabel={!site && locale.code === sourceLocale ? source : null}
+							statusSlot={!site}
+						/>
 					))}
 				</MenuPrimitive.RadioGroup>
 				{onAdd && missing.length > 0 ? (
@@ -130,18 +144,29 @@ export function LocaleMenu({
  * 언어 한 줄: 앞의 발행 상태 점(12px), 이름, 이름 뒤의 원문 표시나 원문 바뀜 개수, 오른쪽 끝의 지금 언어 체크.
  * 오른쪽 끝에는 체크만 단독으로 서서 다른 메뉴(`Select` · `ModelMenu`)와 같은 자리 규칙을 따른다. 상태 이름은 화면 읽기용으로만 붙는다.
  */
-function LocaleRow({ locale, sourceLabel }: { locale: LocaleMenuItem; sourceLabel: string | null }) {
+function LocaleRow({
+	locale,
+	sourceLabel,
+	statusSlot,
+}: {
+	locale: LocaleMenuItem;
+	sourceLabel: string | null;
+	/** 앞의 발행 상태 점 자리. 사이트 언어(`site`)에는 없다. */
+	statusSlot: boolean;
+}) {
 	const outdated = locale.outdated ?? 0;
 	return (
 		<MenuPrimitive.RadioItem value={locale.code} closeOnClick data-slot="locale-menu-item" className={MENU_ITEM}>
-			<span data-slot="locale-menu-status" className="flex w-3 flex-none items-center justify-center">
-				{locale.status ? (
-					<>
-						<StatusGlyph status={locale.status} />
-						<span className="sr-only">{STATUS_LABELS[locale.status]}</span>
-					</>
-				) : null}
-			</span>
+			{statusSlot ? (
+				<span data-slot="locale-menu-status" className="flex w-3 flex-none items-center justify-center">
+					{locale.status ? (
+						<>
+							<StatusGlyph status={locale.status} />
+							<span className="sr-only">{STATUS_LABELS[locale.status]}</span>
+						</>
+					) : null}
+				</span>
+			) : null}
 			<span data-slot="locale-menu-name" className="min-w-0 truncate">
 				{locale.name}
 			</span>

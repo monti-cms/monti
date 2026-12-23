@@ -1,5 +1,14 @@
-import { DocumentCanvas, SourceDiff, SourceMargin, type SourceMarginProps, sourceStateLabel } from "@monti-cms/ui";
-import { type CSSProperties, Fragment, useMemo, useState } from "react";
+import {
+	DocumentCanvas,
+	SourceDiff,
+	SourceFace,
+	SourceGutterSlot,
+	SourceMargin,
+	type SourceMarginProps,
+	SourceTitleHighlight,
+	sourceStateLabel,
+} from "@monti-cms/ui";
+import { Fragment, useMemo, useState } from "react";
 import type { Doc, Entry, TranslationStatus } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { TITLE_ALIGN_KEY } from "../model/row-align.ts";
@@ -11,7 +20,7 @@ import type { SourceMark } from "./engine/source-decorations.ts";
 import { PlainSource, SourceChange, SourceLoadError } from "./source-content.tsx";
 import type { EditorTranslation } from "./use-editor-translation.ts";
 import { useSourceHover } from "./use-source-hover.ts";
-import { type UnitBox, type UnitFace, useUnitBoxes } from "./use-unit-boxes.ts";
+import { type UnitBox, useUnitBoxes } from "./use-unit-boxes.ts";
 
 // 원문 칸: 번역 편집기와 같은 도화지(`DocumentCanvas`)와 본문 렌더러(`BodyEditor readOnly`)로 원문 전체를 그리고, 서버가 준
 // 원문 블록마다 왼쪽 여백에 상태 · 단추(`SourceMargin`)를 블록 첫 줄에 맞춰 세운다. 블록의 흐림 · 강조 면은 본문 렌더러가 그린다.
@@ -42,35 +51,14 @@ function blockActions(unit: SourceUnit, t: EditorTranslation, afterBlockId: stri
 /** 원문 블록이 보일 상태: 발행본 보기(읽기 전용)에서는 바뀐 원문도 `미확인`으로 보인다. */
 function unitMark(unit: SourceUnit, t: EditorTranslation): SourceMark {
 	const target = unit.link ?? t.pendingTargetOf(unit.id);
+	const underCursor = target !== undefined && target === t.cursor?.id;
 	return {
 		state: t.readOnly && unit.status === "outdated" ? "unseen" : unit.status,
 		excluded: unit.exclude === true,
-		active: (target !== undefined && target === t.cursor?.id) || t.jump.highlightedId === unit.id,
+		active: underCursor || t.jump.highlightedId === unit.id,
+		activeCell: underCursor ? t.cursor?.cell : undefined,
 		linking: t.linkingSourceId === unit.id,
 	};
-}
-
-/**
- * 글 블록 뒤에 까는 강조 면: 커서가 있는 번역 블록과 이어진 원문은 옅은 면, 잇는 중은 고른 면과 1px `primary` 테두리.
- * 본문 렌더러 밖의 따로 선 면이라 블록 자리 · 크기와 칸의 스크롤 폭이 바뀌지 않는다. 제 상자가 있는 블록(코드 · 파일 · 그림 · 표 ·
- * 원문 그대로 블록)은 면 없이 제 상자가 바뀐다(`editor.css`).
- */
-function SourceFace({ face, linking }: { face: UnitFace; linking: boolean }) {
-	const look = linking ? "border border-primary bg-selected" : "bg-fill";
-	return (
-		<div
-			aria-hidden="true"
-			style={
-				{
-					"--face-y": `${face.top}px`,
-					"--face-x": `${face.left}px`,
-					"--face-w": `${face.width}px`,
-					"--face-h": `${face.height}px`,
-				} as CSSProperties
-			}
-			className={`pointer-events-none absolute start-(--face-x) top-(--face-y) -z-1 h-(--face-h) w-(--face-w) rounded-control ${look}`}
-		/>
-	);
 }
 
 interface SourceGutterRailProps {
@@ -101,18 +89,23 @@ function SourceGutterRail({ units, marks, boxes, hoveredId, t, after }: SourceGu
 		return (
 			<Fragment key={unit.id}>
 				{box.face && (mark.active || mark.linking) ? (
-					<SourceFace face={box.face} linking={Boolean(mark.linking)} />
+					<SourceFace
+						top={box.face.top}
+						left={box.face.left}
+						width={box.face.width}
+						height={box.face.height}
+						linking={Boolean(mark.linking)}
+					/>
 				) : null}
-				<fieldset
+				<SourceGutterSlot
 					ref={card.ref}
+					place={{ top: box.top, height: box.height }}
 					aria-label={sourceStateLabel(mark.state, Boolean(unit.exclude), shown)}
 					data-slot="source-block"
 					data-source-id={unit.id}
 					data-state={mark.state}
 					data-active={mark.active || undefined}
 					data-excluded={(mark.state === "seen" && unit.exclude) || undefined}
-					style={{ "--source-y": `${box.top}px`, "--source-h": `${box.height}px` } as CSSProperties}
-					className="absolute end-full top-(--source-y) m-0 flex h-(--source-h) w-21.5 items-center justify-end border-0 p-0 pe-2.5"
 				>
 					<SourceMargin
 						state={mark.state}
@@ -128,7 +121,7 @@ function SourceGutterRail({ units, marks, boxes, hoveredId, t, after }: SourceGu
 						labels={{ ...shown, copy: linked ? labels.overwrite : labels.copy }}
 						{...(t.readOnly ? {} : blockActions(unit, t, after.get(unit.id)))}
 					/>
-				</fieldset>
+				</SourceGutterSlot>
 			</Fragment>
 		);
 	});
@@ -155,24 +148,18 @@ function useSourceTitle(source: Entry, status: TranslationStatus, t: EditorTrans
 			data-source-active={active || undefined}
 			className="ma-source-title relative isolate m-0 break-keep text-type-prose-h1"
 		>
-			{active ? (
-				<span
-					aria-hidden="true"
-					className="pointer-events-none absolute -inset-x-2.5 -inset-y-1.5 -z-1 rounded-control bg-fill"
-				/>
-			) : null}
+			{active ? <SourceTitleHighlight /> : null}
 			{title || m.list.untitled}
 		</h1>
 	);
 	const gutter = (
-		<fieldset
+		<SourceGutterSlot
 			ref={card.ref}
 			aria-label={sourceStateLabel(state, false, shown)}
 			data-slot="source-block"
 			data-source-id={t.titleKey}
 			data-state={state}
 			data-active={active || undefined}
-			className="m-0 h-full border-0 p-0"
 		>
 			<SourceMargin
 				state={state}
@@ -184,7 +171,7 @@ function useSourceTitle(source: Entry, status: TranslationStatus, t: EditorTrans
 				labels={shown}
 				onConfirm={t.readOnly || !field ? undefined : () => t.confirmField(t.titleKey)}
 			/>
-		</fieldset>
+		</SourceGutterSlot>
 	);
 	return { heading, gutter };
 }
@@ -214,7 +201,7 @@ function SourceDocument({ t, source, status, units }: SourceDocumentProps) {
 	});
 	return (
 		<div ref={setRoot}>
-			<DocumentCanvas title={heading} titleGutter={gutter}>
+			<DocumentCanvas gutter="source" title={heading} titleGutter={gutter}>
 				{/* 강조 면(`-z-1`)이 본문 글 뒤, 이 칸 바탕 위에 서도록 따로 쌓는다. */}
 				<div ref={setWrap} className="relative isolate">
 					<BodyEditor doc={source.body ?? EMPTY_DOC} readOnly sourceMarks={sourceMarks} />

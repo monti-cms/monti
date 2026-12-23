@@ -49,7 +49,6 @@ export const SHEET_MODES: Record<string, SheetMode> = {
 	"editor-topbar": STACK,
 	"source-split": STACK,
 	"source-margin": { kind: "both", stack: true, height: "h-80", open: ["OutdatedOpen"] },
-	"translation-summary": SURFACES,
 	"source-diff": SURFACES,
 	"field-source": SURFACES,
 	"removed-source-popover": { kind: "overlay", height: "h-80" },
@@ -64,4 +63,7 @@ export const SHEET_MODES: Record<string, SheetMode> = {
 	"model-menu": { kind: "overlay", height: "h-112", wide: true },
 	"locale-menu": { kind: "overlay", height: "h-112", wide: true },
 	"page-shell": { kind: "page", height: "h-160" },
+	"editor-shell": { kind: "page", height: "h-160" },
+	"tile-grid": STACK,
+	"source-marks": STACK,
 };

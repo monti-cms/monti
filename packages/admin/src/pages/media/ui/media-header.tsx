@@ -128,6 +128,7 @@ export function MediaHeader({
 					<input
 						ref={fileInputRef}
 						type="file"
+						name="files"
 						multiple
 						tabIndex={-1}
 						aria-hidden="true"

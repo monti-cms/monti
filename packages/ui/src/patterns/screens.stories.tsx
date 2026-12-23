@@ -38,6 +38,7 @@ import {
 	MontiMotion,
 	MultiSelect,
 	type Proposal,
+	ScrollArea,
 	Select,
 	SplitButton,
 	StatusDot,
@@ -58,11 +59,15 @@ import { focusRing } from "../lib/utils.ts";
 import { DEMO_SUMMARY, DemoBulkActions, DemoChatInput, DemoConversation, DemoSidebar } from "../stories/demo.tsx";
 import { AiChatPanel } from "./ai-chat-panel.tsx";
 import { BulkActionBar } from "./bulk-action-bar.tsx";
+import { DocumentCanvas } from "./document-canvas.tsx";
+import { EditorShell } from "./editor-shell.tsx";
 import { EditorTopbar } from "./editor-topbar.tsx";
 import { FloatingPanel } from "./floating-panel.tsx";
+import { LoadMore } from "./load-more.tsx";
+import { LocaleMenu } from "./locale-menu.tsx";
 import { MontiLauncher } from "./monti-launcher.tsx";
 import { PageHeader, PageSection, PageShell, WorkspaceShell } from "./page-shell.tsx";
-import { Pager, StatusBar } from "./status-bar.tsx";
+import { StatusBar } from "./status-bar.tsx";
 import { SuggestedText, SuggestionCard } from "./suggestion.tsx";
 
 // 시안(목록 · 설정 · 편집)을 부품만으로 다시 세운 화면 미리보기. 다홍과 중립색의 실제 균형을 밝은/어두운 테마에서 본다.
@@ -312,7 +317,9 @@ function PostRow({ row, picked, onPick }: { row: Row; picked: boolean; onPick: (
 
 /** 화면 바깥 틀: 왼쪽 작업 칸(목록 · 설정 · 편집)과, 열려 있으면 오른쪽 끝에 붙는 Monti AI 칸. */
 function Workspace({ ai, children }: { ai: { open: boolean; close: () => void }; children: ReactNode }) {
-	return <WorkspaceShell aiPanel={ai.open ? <DemoAiPanel onClose={ai.close} /> : undefined}>{children}</WorkspaceShell>;
+	return (
+		<WorkspaceShell floatingPanel={ai.open ? <DemoAiPanel onClose={ai.close} /> : undefined}>{children}</WorkspaceShell>
+	);
 }
 
 /** 오른쪽 아래에 뜨는 컴팩트 Monti AI 플로팅 채팅 창. */
@@ -568,20 +575,6 @@ function ListScreen() {
 										</MenuItem>
 									))}
 								</Menu>
-								<Menu
-									trigger={
-										<Button variant="secondary" aria-label="콘텐츠 언어">
-											{LOCALE_LABELS[locale]}
-											<Icon icon={ChevronDown} size="sm" />
-										</Button>
-									}
-								>
-									{Object.entries(LOCALE_LABELS).map(([code, label]) => (
-										<MenuItem key={code} onClick={() => setLocale(code)}>
-											{label}
-										</MenuItem>
-									))}
-								</Menu>
 								<fieldset
 									aria-label="보기 방식"
 									className={`m-0 inline-flex h-7.5 items-center gap-0.5 border-0 p-0.5 ${PILL_SURFACE}`}
@@ -665,17 +658,11 @@ function ListScreen() {
 				statusBar={
 					<StatusBar
 						start={
-							<Pager
-								page={1}
-								totalPages={6}
-								previousLabel="이전 쪽"
-								nextLabel="다음 쪽"
-								onPageChange={() => {}}
-								pageSize={25}
-								pageSizes={[25, 50, 100]}
-								pageSizeLabel="한 쪽에 보일 수"
-								formatPageSize={(size) => `${size}개씩`}
-								onPageSizeChange={() => {}}
+							<LocaleMenu
+								scope="site"
+								locales={Object.entries(LOCALE_LABELS).map(([code, name]) => ({ code, name }))}
+								value={locale}
+								onValueChange={setLocale}
 							/>
 						}
 						plugins={<span>배포 완료 · 3분 전</span>}
@@ -777,6 +764,7 @@ function ListScreen() {
 						</TableBody>
 					</Table>
 				)}
+				<LoadMore label="더 보기" paused onLoadMore={() => {}} />
 			</PageShell>
 		</Workspace>
 	);
@@ -956,33 +944,35 @@ function SettingsPanel({ proposals, onClose }: { proposals: DemoProposals; onClo
 function EditorCanvas({ proposals }: { proposals: DemoProposals }) {
 	const body = proposals.proposal("body");
 	return (
-		<main className="min-w-0 flex-1 overflow-y-auto">
-			<article className="mx-auto flex max-w-170 flex-col gap-5 px-8 py-8 text-type-body leading-relaxed">
-				<h1 className="m-0 font-bold text-type-title">API 키 넣기</h1>
-				<p className="m-0 text-ink-soft">API 키를 만들고 사이트에 넣는 길을 차례로 적는다.</p>
-				<h2 className="m-0 text-type-heading">키 만들기</h2>
-				<div ref={proposals.anchors.body}>
-					설정의 관리자 탭에서{" "}
-					{body?.onOpen ? (
-						<SuggestedText number={1} before="키를" text="새 키를" active={body.open} onOpen={body.onOpen} />
-					) : proposals.answers.body === "accepted" ? (
-						"새 키를"
-					) : (
-						"키를"
-					)}{" "}
-					만든다. 키 이름은 쓰는 곳을 알아볼 수 있게 짓는다. 만든 키는 이 화면을 닫으면 다시 볼 수 없으니, 바로 사이트의
-					환경 변수에 넣어 둔다.
+		<ScrollArea corner="none">
+			<DocumentCanvas title={<h1 className="m-0 text-type-prose-h1">API 키 넣기</h1>}>
+				<div className="flex flex-col gap-5 text-type-body leading-relaxed">
+					<p className="m-0 text-ink-soft">API 키를 만들고 사이트에 넣는 길을 차례로 적는다.</p>
+					<h2 className="m-0 text-type-heading">키 만들기</h2>
+					<div ref={proposals.anchors.body}>
+						설정의 관리자 탭에서{" "}
+						{body?.onOpen ? (
+							<SuggestedText number={1} before="키를" text="새 키를" active={body.open} onOpen={body.onOpen} />
+						) : proposals.answers.body === "accepted" ? (
+							"새 키를"
+						) : (
+							"키를"
+						)}{" "}
+						만든다. 키 이름은 쓰는 곳을 알아볼 수 있게 짓는다. 만든 키는 이 화면을 닫으면 다시 볼 수 없으니, 바로
+						사이트의 환경 변수에 넣어 둔다.
+					</div>
+					<p className="m-0">
+						키는 쓰기 권한까지 가진다. 저장소에 올리지 않고, 새어 나갔다고 생각되면 곧바로 지우고 새로 만든다.
+					</p>
+					<h2 className="m-0 text-type-heading">사이트에 넣기</h2>
+					<p className="m-0">
+						환경 변수 이름은{" "}
+						<code className="rounded-mark bg-fill px-1 font-mono text-type-control">MONTI_API_KEY</code>
+						이다. 배포한 뒤에는 사이트를 다시 시작해야 새 키를 읽는다.
+					</p>
 				</div>
-				<p className="m-0">
-					키는 쓰기 권한까지 가진다. 저장소에 올리지 않고, 새어 나갔다고 생각되면 곧바로 지우고 새로 만든다.
-				</p>
-				<h2 className="m-0 text-type-heading">사이트에 넣기</h2>
-				<p className="m-0">
-					환경 변수 이름은 <code className="rounded-mark bg-fill px-1 font-mono text-type-control">MONTI_API_KEY</code>
-					이다. 배포한 뒤에는 사이트를 다시 시작해야 새 키를 읽는다.
-				</p>
-			</article>
-		</main>
+			</DocumentCanvas>
+		</ScrollArea>
 	);
 }
 
@@ -1022,63 +1012,58 @@ function EditorScreen() {
 	});
 	return (
 		<Workspace ai={ai}>
-			<div className="flex min-h-0 flex-1 flex-col px-2 pt-2">
-				<div className="flex min-h-0 flex-1 gap-2">
-					<div
-						data-monti-surface="block"
-						className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-block bg-block"
-					>
-						<EditorTopbar
-							onBack={() => {}}
-							title="API 키 넣기"
-							meta={<StatusDot status="changed" />}
-							actions={
-								<>
-									<span className="me-1 text-ink-soft text-type-caption">저장됨</span>
-									<Tooltip label="미리보기">
-										<Button variant="secondary" iconOnly aria-label="미리보기">
-											<Icon icon={Eye} />
-										</Button>
-									</Tooltip>
-									<PanelToggle label="글 설정" pressed={settings} onClick={() => setSettings((on) => !on)}>
-										<Icon icon={PanelRight} />
-									</PanelToggle>
-									<SplitButton
-										menuLabel="발행 방법 더 보기"
-										menu={
-											<>
-												<MenuItem>초안 되돌리기</MenuItem>
-												<MenuItem>충돌 비교 보기</MenuItem>
-											</>
-										}
-									>
-										발행하기
-									</SplitButton>
-								</>
-							}
-						/>
-						<div className="flex min-h-0 flex-1 overflow-hidden">
-							<EditorCanvas proposals={proposals} />
-						</div>
-					</div>
-					{settings ? <SettingsPanel proposals={proposals} onClose={() => setSettings(false)} /> : null}
-				</div>
-				<StatusBar assistant={<Launcher ai={ai} badgeCount={proposals.left.length} />} />
-				<SuggestionCard
-					open={proposals.open && (settings || proposals.at === "body")}
-					onOpenChange={proposals.setOpen}
-					anchor={proposals.anchors[proposals.at]}
-					side={proposals.at === "body" ? "bottom" : "left"}
-					proposalId={proposals.at}
-					index={proposals.left.indexOf(proposals.at) + 1}
-					total={proposals.left.length}
-					onPrevious={() => proposals.step(-1)}
-					onNext={() => proposals.step(1)}
-					onReject={() => proposals.answer(proposals.at, "rejected")}
-					onAccept={() => proposals.answer(proposals.at, "accepted")}
-					onFollowUp={() => {}}
+			<EditorShell
+				sidePanel={settings ? <SettingsPanel proposals={proposals} onClose={() => setSettings(false)} /> : null}
+				statusBar={
+					<StatusBar
+						start={<StatusDot status="changed" />}
+						assistant={<Launcher ai={ai} badgeCount={proposals.left.length} />}
+					/>
+				}
+			>
+				<EditorTopbar
+					onBack={() => {}}
+					actions={
+						<>
+							<span className="me-1 text-ink-soft text-type-caption">저장됨</span>
+							<Tooltip label="미리보기">
+								<Button variant="secondary" iconOnly aria-label="미리보기">
+									<Icon icon={Eye} />
+								</Button>
+							</Tooltip>
+							<PanelToggle label="글 설정" pressed={settings} onClick={() => setSettings((on) => !on)}>
+								<Icon icon={PanelRight} />
+							</PanelToggle>
+							<SplitButton
+								menuLabel="발행 방법 더 보기"
+								menu={
+									<>
+										<MenuItem>초안 되돌리기</MenuItem>
+										<MenuItem>충돌 비교 보기</MenuItem>
+									</>
+								}
+							>
+								발행하기
+							</SplitButton>
+						</>
+					}
 				/>
-			</div>
+				<EditorCanvas proposals={proposals} />
+			</EditorShell>
+			<SuggestionCard
+				open={proposals.open && (settings || proposals.at === "body")}
+				onOpenChange={proposals.setOpen}
+				anchor={proposals.anchors[proposals.at]}
+				side={proposals.at === "body" ? "bottom" : "left"}
+				proposalId={proposals.at}
+				index={proposals.left.indexOf(proposals.at) + 1}
+				total={proposals.left.length}
+				onPrevious={() => proposals.step(-1)}
+				onNext={() => proposals.step(1)}
+				onReject={() => proposals.answer(proposals.at, "rejected")}
+				onAccept={() => proposals.answer(proposals.at, "accepted")}
+				onFollowUp={() => {}}
+			/>
 		</Workspace>
 	);
 }

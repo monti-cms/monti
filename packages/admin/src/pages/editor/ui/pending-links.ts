@@ -48,6 +48,17 @@ const getPendingLinks = (id: string, locale: string): PendingLinks => read(keyOf
 export const setPendingLinks = (id: string, locale: string, links: PendingLinks): void =>
 	write(keyOf(id, locale), links);
 
+/** 번역 블록 `targetId`의 쌍을 지우고 지운 것을 돌려준다. 없으면 `undefined`다. */
+export function takePendingTarget(id: string, locale: string, targetId: string): PendingLinks[string] | undefined {
+	const taken = getPendingLinks(id, locale)[targetId];
+	removePendingTargets(id, locale, [targetId]);
+	return taken;
+}
+
+/** 지웠던 쌍을 다시 넣는다. */
+export const restorePendingLinks = (id: string, locale: string, links: PendingLinks): void =>
+	setPendingLinks(id, locale, { ...getPendingLinks(id, locale), ...links });
+
 /** 번역 블록 `targetIds`의 쌍을 지운다. 지울 것이 없으면 아무것도 알리지 않는다. */
 export function removePendingTargets(id: string, locale: string, targetIds: readonly string[]): void {
 	const links = getPendingLinks(id, locale);

@@ -1,4 +1,4 @@
-import { Button, Icon, Popover, PopoverItem } from "@monti-cms/ui";
+import { Button, CountBadge, Divider, Icon, Popover, PopoverItem } from "@monti-cms/ui";
 import { ArrowDown, ArrowUp, Check, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -104,40 +104,41 @@ export function ColumnFilterPopover({
 	};
 
 	return (
-		<div className="inline-flex max-w-full items-center">
+		<div className="inline-flex min-w-0 max-w-full items-center">
 			<Popover
 				open={open}
 				onOpenChange={setOpen}
 				align="start"
 				trigger={
 					<Button variant="quiet" size="xs">
-						<span className={activeCount > 0 || isSorted ? "text-ink" : undefined}>{column.label}</span>
+						<span className={activeCount > 0 || isSorted ? "min-w-0 truncate text-ink" : "min-w-0 truncate"}>
+							{column.label}
+						</span>
 						{isSorted ? <Icon icon={sortOrder === "asc" ? ArrowUp : ArrowDown} size="sm" /> : null}
-						{activeCount > 0 ? (
-							<span className="rounded-full bg-fill px-1.5 font-semibold text-ink text-type-caption tabular-nums">
-								{activeCount}
-							</span>
-						) : null}
+						{activeCount > 0 ? <CountBadge>{activeCount}</CountBadge> : null}
 						<Icon icon={ChevronDown} size="sm" />
 					</Button>
 				}
 			>
 				{showSort ? (
-					<div className="flex flex-col gap-0.5 border-line-soft border-b pb-1.5">
-						<PopoverItem selected={isSorted && sortOrder === "asc"} onClick={() => pickSort("asc")}>
-							<Icon icon={ArrowUp} size="sm" />
-							<span className="flex-1 text-start">{m.list.sortAsc}</span>
-							<span className="inline-flex w-4 shrink-0 justify-end">
-								{isSorted && sortOrder === "asc" ? <Icon icon={Check} size="sm" /> : null}
-							</span>
-						</PopoverItem>
-						<PopoverItem selected={isSorted && sortOrder === "desc"} onClick={() => pickSort("desc")}>
-							<Icon icon={ArrowDown} size="sm" />
-							<span className="flex-1 text-start">{m.list.sortDesc}</span>
-							<span className="inline-flex w-4 shrink-0 justify-end">
-								{isSorted && sortOrder === "desc" ? <Icon icon={Check} size="sm" /> : null}
-							</span>
-						</PopoverItem>
+					<div className="flex flex-col gap-1.5">
+						<div className="flex flex-col gap-0.5">
+							<PopoverItem selected={isSorted && sortOrder === "asc"} onClick={() => pickSort("asc")}>
+								<Icon icon={ArrowUp} size="sm" />
+								<span className="flex-1 text-start">{m.list.sortAsc}</span>
+								<span className="inline-flex w-4 shrink-0 justify-end">
+									{isSorted && sortOrder === "asc" ? <Icon icon={Check} size="sm" /> : null}
+								</span>
+							</PopoverItem>
+							<PopoverItem selected={isSorted && sortOrder === "desc"} onClick={() => pickSort("desc")}>
+								<Icon icon={ArrowDown} size="sm" />
+								<span className="flex-1 text-start">{m.list.sortDesc}</span>
+								<span className="inline-flex w-4 shrink-0 justify-end">
+									{isSorted && sortOrder === "desc" ? <Icon icon={Check} size="sm" /> : null}
+								</span>
+							</PopoverItem>
+						</div>
+						<Divider />
 					</div>
 				) : null}
 				{isStatus ? (

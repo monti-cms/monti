@@ -1,4 +1,4 @@
-import { focusRing, Icon } from "@monti-cms/ui";
+import { Icon, ItemLink, Skeleton } from "@monti-cms/ui";
 import { useQueries } from "@tanstack/react-query";
 import { FileText } from "lucide-react";
 import { useMemo } from "react";
@@ -56,7 +56,9 @@ export function MediaDetailUsesSection({
 						if (query?.isPending) {
 							return (
 								<li key={`entry:${use.source_id}`} className="flex h-7 items-center px-2">
-									<span className="h-3.5 w-36 animate-pulse rounded-mark bg-fill" />
+									<span className="w-36">
+										<Skeleton corner="mark" height="text" motion="pulse" />
+									</span>
 								</li>
 							);
 						}
@@ -73,7 +75,10 @@ export function MediaDetailUsesSection({
 						return (
 							<li key={`entry:${use.source_id}`} className="min-w-0">
 								{canOpen && entry ? (
-									<a
+									<ItemLink
+										fit="row"
+										tone={rawTitle ? "medium" : "soft"}
+										icon={<Icon icon={FileText} size="sm" />}
 										href={href}
 										title={title}
 										onClick={(event) => {
@@ -84,15 +89,9 @@ export function MediaDetailUsesSection({
 												locale: entry.source_locale,
 											});
 										}}
-										className={`state-layer flex h-7 w-full min-w-0 items-center gap-2 rounded-control px-2 text-type-label no-underline outline-none ${focusRing} ${
-											rawTitle ? "font-medium text-ink" : "font-normal text-ink-soft"
-										}`}
 									>
-										<span className="shrink-0 text-ink-soft">
-											<Icon icon={FileText} size="sm" />
-										</span>
-										<span className="min-w-0 flex-1 truncate">{title}</span>
-									</a>
+										{title}
+									</ItemLink>
 								) : (
 									<span
 										title={title}

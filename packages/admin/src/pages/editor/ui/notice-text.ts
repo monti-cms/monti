@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Collection } from "../../../data/types.ts";
 import { errorMessage } from "../../../shared/i18n/i18n.tsx";
-import type { Messages } from "../../../shared/i18n/ko.ts";
+import type { Messages, PublishCopy } from "../../../shared/i18n/ko.ts";
 import type { ConditionalFieldValue, EditorDraft } from "../model/editor-model.ts";
 import type { SessionNotice } from "../model/editor-session.ts";
 
@@ -28,19 +28,20 @@ function labelForMissing(collection: Collection, draft: EditorDraft, path: strin
 /** 세션의 알림을 토스트 말로 바꾼다. */
 export function noticeText(
 	m: Messages,
+	copy: PublishCopy,
 	notice: SessionNotice,
 	collection: Collection,
 	draft: EditorDraft,
 ): Omit<EditorToast, "id"> {
 	switch (notice.kind) {
 		case "published":
-			return { message: m.editor.published, tone: "neutral" };
+			return { message: copy.published, tone: "neutral" };
 		case "unpublished":
-			return { message: m.list.unpublished, tone: "neutral" };
+			return { message: copy.unpublished, tone: "neutral" };
 		case "reverted":
-			return { message: m.editor.revertedPublished, tone: "neutral" };
+			return { message: copy.reverted, tone: "neutral" };
 		case "duplicated":
-			return { message: m.editor.more.duplicated, tone: "neutral" };
+			return { message: copy.duplicated, tone: "neutral" };
 		case "resolved":
 			return { message: m.editor.conflict.resolved, tone: "neutral" };
 		case "slugTaken":
@@ -49,7 +50,7 @@ export function noticeText(
 			return { message: m.editor.upload.wait, tone: "danger" };
 		case "missing": {
 			const labels = (notice.keys ?? []).map((key) => labelForMissing(collection, draft, key, m.editor.panel.slug));
-			return { message: m.editor.validationMissing(labels.join(", ")), tone: "danger" };
+			return { message: copy.missing(labels.join(", ")), tone: "danger" };
 		}
 		case "error":
 			return { message: errorMessage(m, notice.error), tone: "danger" };

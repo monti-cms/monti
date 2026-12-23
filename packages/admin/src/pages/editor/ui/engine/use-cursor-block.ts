@@ -2,21 +2,29 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { type EditorState, NodeSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { useEffect } from "react";
+import { FLOATING } from "./use-dismiss.ts";
+
+/** 표에서 셀의 자리. 행과 그 행 안의 셀을 0부터 센다. */
+export interface CellPosition {
+	row: number;
+	col: number;
+}
 
 /** 커서가 놓인 번역 블록. 원문 블록을 이을 대상이다. */
 export interface CursorBlock {
 	id: string;
 	/** 블록의 앞 글. 글이 없는 블록(그림 · 구분선)이면 빈 글자다. */
 	preview: string;
+	/** 표 안이면 커서가 있는 셀의 자리. */
+	cell?: CellPosition;
 }
 
 const PREVIEW_LENGTH = 24;
 
 const CONTAINERS = new Set(["blockquote", "bulletList", "orderedList", "taskList", "listItem", "taskItem"]);
 
-/** 초점이 이리로 옮겨 가도 커서 블록을 잊지 않는 곳: 원문 칸, 번역 도구가 선 하단 상태 줄, 상단바의 원문 칸 · 행 맞춤 토글(`data-keep-cursor`), 본문이나 원문 칸이 띄운 것. */
-const KEEPS_CURSOR =
-	'[data-slot="source-split-source"], [data-slot="status-bar"], [data-keep-cursor], [data-slot="anchored"], [data-monti-surface="popover"]';
+/** 초점이 이리로 옮겨 가도 커서 블록을 잊지 않는 곳: 원문 칸과 그 머리, 번역 도구가 선 하단 상태 줄, 상단 막대의 원문 칸 열기 단추(`data-keep-cursor`), 본문이나 원문 칸이 띄운 것. */
+const KEEPS_CURSOR = `[data-slot="source-split-source"], [data-slot="source-split-header"], [data-slot="status-bar"], [data-keep-cursor], ${FLOATING}`;
 
 const PRESSES = ["pointerdown", "mousedown"] as const;
 const RELEASES = ["pointerup", "pointercancel", "mouseup"] as const;
@@ -36,16 +44,23 @@ function cursorNode({ selection }: EditorState): ProseMirrorNode | null {
 	return null;
 }
 
+function cursorCell({ selection: { $from } }: EditorState): CellPosition | undefined {
+	for (let depth = $from.depth - 1; depth > 0; depth--) {
+		if ($from.node(depth).type.name === "table") return { row: $from.index(depth), col: $from.index(depth + 1) };
+	}
+	return undefined;
+}
+
 function cursorBlock(state: EditorState): CursorBlock | null {
 	const node = cursorNode(state);
 	if (node === null) return null;
 	const text = node.textContent.trim();
 	const preview = text.length > PREVIEW_LENGTH ? `${text.slice(0, PREVIEW_LENGTH).trimEnd()}…` : text;
-	return { id: String(node.attrs.blockId), preview };
+	return { id: String(node.attrs.blockId), preview, cell: cursorCell(state) };
 }
 
 /**
- * 커서가 있는 블록이 바뀔 때마다 알린다. 본문에 초점이 없으면 `null`이지만, 원문 칸에서 `연결`을 누르러 간 동안에는 그대로 둔다.
+ * 커서가 있는 블록이나 표의 셀이 바뀔 때마다 알린다. 본문에 초점이 없으면 `null`이지만, 원문 칸에서 `연결`을 누르러 간 동안에는 그대로 둔다.
  */
 export function useCursorBlock(
 	editor: Editor | null,
@@ -57,7 +72,7 @@ export function useCursorBlock(
 		let last = "";
 		const report = () => {
 			const next = within ? cursorBlock(editor.state) : null;
-			const key = next ? `${next.id} ${next.preview}` : "";
+			const key = next ? `${next.id} ${next.cell?.row}:${next.cell?.col} ${next.preview}` : "";
 			if (key === last) return;
 			last = key;
 			onChange(next);

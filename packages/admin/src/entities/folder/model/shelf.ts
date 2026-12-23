@@ -1,9 +1,6 @@
 import type { Folder } from "../../../data/types.ts";
 
-// 목록 · 미디어 · 미디어 피커가 1쪽 위에 보이는 직속 하위 폴더의 차례와 접기.
-
-/** 접을 때 보이는 폴더 수: 표는 5줄, 선반(그리드 · 시트 · 피커)은 7칸. */
-export const FOLDER_LIMIT = { table: 5, shelf: 7 } as const;
+// 목록 · 미디어 · 미디어 피커가 항목 위에 보이는 직속 하위 폴더.
 
 /** 한 폴더의 직속 하위 폴더를 이름순(숫자는 크기대로)으로. */
 export function childFolders(folders: readonly Folder[], parentId: string | null): Folder[] {
@@ -12,23 +9,28 @@ export function childFolders(folders: readonly Folder[], parentId: string | null
 		.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
 
-export interface CollapsedFolders {
-	shown: Folder[];
-	/** `모두 보기`/`접기` 토글이 필요한지. */
-	toggle: boolean;
+/** 표 · 선반 위에 서는 폴더 묶음: 상위 폴더로 항목과 직속 하위 폴더 전부. */
+export interface FolderListing {
+	inSubfolder: boolean;
+	parentFolderId: string | null;
+	folders: readonly Folder[];
 }
 
-/**
- * 앞의 `limit`개만 보이고 나머지는 접는다. 하나만 숨게 되면 토글이 그 자리를 차지하므로 접지 않는다.
- * `keepId`(방금 만들거나 이름을 바꾼 폴더)는 접혀 있어도 보인다.
- */
-export function collapseFolders(
-	folders: readonly Folder[],
-	limit: number,
-	expanded: boolean,
-	keepId?: string | null,
-): CollapsedFolders {
-	const shown = folders.filter((folder, index) => index < limit || folder.id === keepId);
-	if (folders.length - shown.length <= 1) return { shown: [...folders], toggle: false };
-	return { shown: expanded ? [...folders] : shown, toggle: true };
+/** 거르는 중의 폴더 묶음: 아무 폴더도 서지 않는다. */
+export const NO_LISTING: FolderListing = { inSubfolder: false, parentFolderId: null, folders: [] };
+
+/** 표의 한 줄: 상위 폴더로 · 하위 폴더 · 항목(글이나 파일). */
+export type ListingRow<Item> =
+	| { kind: "parent"; parentFolderId: string | null }
+	| { kind: "folder"; folder: Folder }
+	| { kind: "item"; item: Item };
+
+/** 폴더 묶음과 항목을 보이는 차례대로 한 줄로 잇는다. */
+export function listingRows<Item>(listing: FolderListing, items: readonly Item[]): ListingRow<Item>[] {
+	const { inSubfolder, parentFolderId, folders } = listing;
+	return [
+		...(inSubfolder ? [{ kind: "parent" as const, parentFolderId }] : []),
+		...folders.map((folder) => ({ kind: "folder" as const, folder })),
+		...items.map((item) => ({ kind: "item" as const, item })),
+	];
 }

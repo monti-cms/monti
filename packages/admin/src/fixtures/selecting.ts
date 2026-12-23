@@ -1,0 +1,33 @@
+import { type UserEventObject, waitFor } from "storybook/test";
+
+// 고르기 스토리의 도우미.
+
+/** Shift를 누른 채 한 번 누른다. 누른 뒤에는 바로 뗀다. */
+export async function shiftClick(user: UserEventObject, target: Element) {
+	await user.keyboard("{Shift>}");
+	await user.click(target);
+	await user.keyboard("{/Shift}");
+}
+
+/** `act`가 `root` 안에서 고친 것 가운데 `own` 안의 것이 있었는지(`inside`)와, `own` 밖에서 고친 것들. */
+export async function mutatedOutside(root: HTMLElement, own: HTMLElement, act: () => Promise<void>) {
+	// 앞서 누른 체크 표시가 나타나는 움직임이 끝난 뒤부터 본다.
+	await waitFor(() => {
+		if (root.querySelector("[data-starting-style]")) throw new Error("앞의 움직임이 아직 끝나지 않았다");
+	});
+	const records: MutationRecord[] = [];
+	const observer = new MutationObserver((list) => records.push(...list));
+	observer.observe(root, { subtree: true, attributes: true, childList: true, characterData: true });
+	await act();
+	await new Promise((resolve) => setTimeout(resolve, 300));
+	records.push(...observer.takeRecords());
+	observer.disconnect();
+	const outside = records.filter(({ target }) => !own.contains(target));
+	return {
+		inside: records.length > outside.length,
+		outside: outside.map(({ target, type, attributeName }) => {
+			const label = target instanceof Element ? target.outerHTML.slice(0, 80) : target.textContent;
+			return `${type} ${attributeName ?? ""} ${label}`;
+		}),
+	};
+}

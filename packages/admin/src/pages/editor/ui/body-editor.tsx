@@ -26,6 +26,7 @@ import { type UploadTracker, useBodyUploads } from "./engine/use-body-uploads.ts
 import { type CursorBlock, useCursorBlock } from "./engine/use-cursor-block.ts";
 import { escapeFromBody, useOutsidePress } from "./engine/use-dismiss.ts";
 import { useFloatingTools } from "./engine/use-floating-tools.ts";
+import { useOverwriteUndo } from "./engine/use-overwrite-undo.ts";
 import { useSlashMenu } from "./engine/use-slash-menu.ts";
 import { useWriteBelow } from "./engine/use-write-below.ts";
 import { FormattingToolbar } from "./formatting-toolbar.tsx";
@@ -38,8 +39,8 @@ export interface BodyEditorHandle {
 	undo: () => void;
 	redo: () => void;
 	deleteBlock: (blockId: string) => boolean;
-	/** 원문 블록을 그대로 넣거나 이어진 번역 블록을 덮어쓰고, 그 번역 블록 `id`를 돌려준다. */
-	putSourceBlock: (input: PutSource) => string | null;
+	/** 원문 블록을 그대로 넣거나 번역 블록을 덮어쓰고, 그 번역 블록 `id`를 돌려준다. 덮어쓴 것을 되돌리면 `onUndone`을 부른다. */
+	putSourceBlock: (input: PutSource, onUndone: () => void) => string | null;
 }
 
 /** 본문에서 되돌리거나 다시 실행할 것이 있는지. */
@@ -81,8 +82,8 @@ export interface BodyEditorProps {
 	sourceMarks?: ReadonlyMap<string, SourceMark>;
 }
 
-/** 커서가 스크롤 칸 위 · 아래 끝에서 이만큼(px) 안쪽에 남게 스크롤한다. */
-const CARET_ROOM = { top: 12, right: 0, bottom: 16, left: 0 };
+/** 커서가 스크롤 칸 위 · 아래 끝에서 이만큼(px) 안쪽에 남게 스크롤한다. 위 48px은 떠 있는 모서리 막대가 덮으므로 그 8px 아래다. */
+const CARET_ROOM = { top: 56, right: 0, bottom: 16, left: 0 };
 
 /** 되돌리기 이력이 생기거나 비는 때만 알린다. */
 function useHistoryReport(editor: Editor | null, onChange: BodyEditorProps["onHistoryChange"]) {
@@ -158,7 +159,7 @@ export function BodyEditor({
 		editorProps: {
 			...pasting,
 			scrollThreshold: CARET_ROOM,
-			scrollMargin: { top: 5, right: 5, bottom: CARET_ROOM.bottom, left: 5 },
+			scrollMargin: { top: CARET_ROOM.top, right: 5, bottom: CARET_ROOM.bottom, left: 5 },
 			attributes: readOnly ? {} : { role: "textbox", "aria-multiline": "true", "aria-label": m.editor.body },
 			handleKeyDown: (_view, event) => slash.handleKeyDown(editor, event) || escapeFromBody(editor, event),
 		},
@@ -174,6 +175,7 @@ export function BodyEditor({
 	useCursorBlock(editor, onCursorChange);
 	useTranslationMarks(editor, readOnly, removedBlocks, placeholders, sourceMarks);
 	useReadOnlyDoc(editor, readOnly, doc);
+	const onOverwriteUndone = useOverwriteUndo(editor);
 	useImperativeHandle(
 		handleRef,
 		() => ({
@@ -198,9 +200,13 @@ export function BodyEditor({
 					return true;
 				});
 			},
-			putSourceBlock: (input: PutSource) => (editor ? putSourceBlock(editor, input) : null),
+			putSourceBlock: (input: PutSource, onUndone: () => void) => {
+				const put = editor ? putSourceBlock(editor, input) : null;
+				if (put !== null && put === input.targetId) onOverwriteUndone(onUndone);
+				return put;
+			},
 		}),
-		[editor],
+		[editor, onOverwriteUndone],
 	);
 	const { tool, close: closeTool } = useFloatingTools(editor, readOnly);
 	useOutsidePress(editor?.view.dom ?? null, slash.command !== null, slash.close);

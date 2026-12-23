@@ -1,15 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Block, Doc, Field, TranslationStatus } from "../../../data/types.ts";
-import { type SourceValueWords, sourceValueText } from "./source-value.ts";
-import {
-	blockIdSet,
-	localeItems,
-	nextJump,
-	parseSplitRatio,
-	sourceUnits,
-	translationCounts,
-	withConfirmed,
-} from "./translation-model.ts";
+import { type SourceValueWords, sourceBranchValues, sourcePlaceholders, sourceValueText } from "./source-value.ts";
+import { blockIdSet, localeItems, parseSplitRatio, sourceUnits, withConfirmed } from "./translation-model.ts";
 
 const line = (id: string, text: string): Block => ({ id, type: "paragraph", content: [{ type: "text", text }] });
 
@@ -73,51 +65,6 @@ const statusOf = (
 	fields,
 	blocks,
 	removed_blocks,
-});
-
-describe("남은 일과 바로 가기", () => {
-	const pending = statusOf(
-		{ summary: { status: "unseen" }, title: { status: "outdated" }, tags: { status: "outdated" } },
-		[
-			{ id: "b-seen", status: "seen" },
-			{ id: "b-outdated", status: "outdated" },
-			{ id: "b-unseen", status: "unseen" },
-		],
-	);
-
-	it("ADM-TRN-26 번역 상태에서 바뀜·미확인 개수와 바로 가기 순환 대상을 계산한다", () => {
-		// ADM-TRN-26.1
-		expect(translationCounts(pending)).toEqual({ outdated: 3, unseen: 2 });
-
-		const first = nextJump(pending, "title", "outdated", null);
-		const second = nextJump(pending, "title", "outdated", first);
-		const third = nextJump(pending, "title", "outdated", second);
-		// ADM-TRN-26.2
-		expect([first, second, third, nextJump(pending, "title", "outdated", third)]).toEqual([
-			{ kind: "title", key: "title" },
-			{ kind: "block", key: "b-outdated" },
-			{ kind: "field", key: "tags" },
-			{ kind: "title", key: "title" },
-		]);
-
-		const done = statusOf({ title: { status: "seen" } }, [{ id: "b-seen", status: "seen" }]);
-		// ADM-TRN-26.3
-		expect([nextJump(done, "title", "outdated", null), nextJump(done, "title", "unseen", first)]).toEqual([null, null]);
-	});
-
-	it("방금 간 곳을 확인해 남은 일에서 빠져도 그 다음 자리로 이어 간다", () => {
-		const after = { kind: "block", key: "b-seen" } as const;
-		expect(nextJump(pending, "title", "unseen", after)).toEqual({ kind: "block", key: "b-unseen" });
-	});
-	it("원문 삭제된 번역 블록은 바뀜으로 세고 본문 블록 다음, 글 설정 필드 앞에 들른다", () => {
-		const orphan = { id: "gone", link: "en-9", seen_value: line("gone", "사라진 원문") };
-		const withRemoved = statusOf(pending.fields, pending.blocks, [orphan]);
-		const after = { kind: "block", key: "b-outdated" } as const;
-		expect([translationCounts(withRemoved).outdated, nextJump(withRemoved, "title", "outdated", after)]).toEqual([
-			4,
-			{ kind: "removed", key: "gone" },
-		]);
-	});
 });
 
 describe("확인한 항목 반영", () => {
@@ -243,6 +190,27 @@ describe("원문 필드 값의 글", () => {
 	});
 	it("조건부 값에 안쪽 칸이 빠져 있으면 고른 선택지만 쓴다", () => {
 		expect(read(conditional, { option: "link" })).toBe("link");
+	});
+	it("원문 플레이스홀더는 비어 있지 않은 text 필드만 골라낸다", () => {
+		const schema: Record<string, Field> = {
+			name: { type: "text" },
+			empty: { type: "text" },
+			numType: { type: "number" },
+			nonStr: { type: "text" },
+		};
+		expect(sourcePlaceholders(schema, { name: "디자인", empty: "", numType: "12", nonStr: 42 })).toEqual({
+			name: "디자인",
+		});
+		expect(sourcePlaceholders(schema, undefined)).toEqual({});
+	});
+	it("회귀: 조건부 필드의 하위 원문 값은 같은 선택지를 골랐을 때만 나온다", () => {
+		const source = { option: "link", fields: { url: "/a" } };
+		expect([
+			sourceBranchValues(source, "link"),
+			sourceBranchValues(source, "file"),
+			sourceBranchValues(undefined, "link"),
+			sourceBranchValues(null, "link"),
+		]).toEqual([{ url: "/a" }, undefined, undefined, undefined]);
 	});
 });
 

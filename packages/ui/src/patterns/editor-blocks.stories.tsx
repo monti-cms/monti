@@ -2,6 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, waitFor, within } from "storybook/test";
 import { hitSize } from "../stories/editor-demo.tsx";
 import { MediaDemo, MediaStates, ReadOnlyImage } from "../stories/media-demo.tsx";
+import { BlockImage } from "./block-box.tsx";
+import { FileBlockCard, FloatingCard } from "./editor-blocks.tsx";
 
 const meta = {
 	title: "Editor/MediaBlocks",
@@ -96,5 +98,31 @@ export const MediaAndFileBlocks: Story = {
 		);
 		await userEvent.click(canvas.getByRole("img", { name: "해 뜨는 강가" }));
 		await expect(canvas.getByRole("toolbar", { name: "이미지" })).toBeVisible();
+	},
+};
+
+export const DownloadAndFloating: Story = {
+	name: "읽기 전용 파일 받기 · 떠 있는 작은 판 · 그림",
+	render: () => (
+		<div className="flex w-120 flex-col gap-4">
+			<FileBlockCard
+				name="보고서.pdf"
+				meta="PDF · 2.3 MB"
+				href="https://example.com/report.pdf"
+				downloadName="보고서.pdf"
+			/>
+			<FloatingCard>
+				<span className="text-type-body">링크 고치기</span>
+			</FloatingCard>
+			<BlockImage src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="" />
+		</div>
+	),
+	play: async ({ canvas, userEvent }) => {
+		const link = canvas.getByRole("link", { name: /보고서\.pdf/ });
+		await expect([link.getAttribute("download"), link.getAttribute("target")]).toEqual(["보고서.pdf", "_blank"]);
+		await userEvent.keyboard("{Shift}");
+		link.focus();
+		await expect(getComputedStyle(link).outlineStyle).toBe("solid");
+		await expect(canvas.getByText("링크 고치기").closest('[data-monti-surface="popover"]')).not.toBeNull();
 	},
 };

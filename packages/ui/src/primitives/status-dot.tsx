@@ -11,6 +11,8 @@ export interface StatusDotProps {
 	status: StatusDotValue;
 	/** 점 옆 단어. 없으면 상태 이름(초안·바뀜·발행됨·미번역)을 쓴다. */
 	label?: ReactNode;
+	/** 상태와 함께 알릴 한마디(`원문 바뀜`). 상태 이름 뒤에 가운뎃점을 두고 주황 글자로 잇는다. 자리가 모자라면 이 말만 말줄임한다. */
+	note?: ReactNode;
 }
 
 const GLYPH =
@@ -39,16 +41,48 @@ export function StatusGlyph({ status }: { status: StatusDotValue }) {
 	);
 }
 
-/** 글의 발행 상태를 점 모양과 색으로 알린다(글자는 회색). 발행됨(초록 점) · 바뀜(주황 점) · 초안(빈 원) · 미번역(가로선). */
-export function StatusDot({ status, label = STATUS_LABELS[status] }: StatusDotProps) {
+function StatusContent({ status, label = STATUS_LABELS[status], note }: StatusDotProps) {
+	return (
+		<>
+			<StatusGlyph status={status} />
+			<span className="flex-none">{label}</span>
+			{note ? (
+				<>
+					<span aria-hidden="true" className="text-ink-soft">
+						·
+					</span>
+					<span className="min-w-0 truncate font-semibold text-status-changed">{note}</span>
+				</>
+			) : null}
+		</>
+	);
+}
+
+/**
+ * 글의 발행 상태를 점 모양과 색으로 알린다(글자는 회색). 발행됨(초록 점) · 바뀜(주황 점) · 초안(빈 원) · 미번역(가로선).
+ * 상태 줄 왼쪽에서는 좌우 6px로 언어 메뉴 옆에 붙고, 맨 앞에 서면 언어 메뉴의 글자 자리(10px)에 맞춘다.
+ */
+export function StatusDot(props: StatusDotProps) {
 	return (
 		<span
 			data-slot="status"
-			data-status={status}
-			className="inline-flex h-5 items-center gap-1.5 rounded-control ps-2 pe-2.5 text-ink-soft text-type-label"
+			data-status={props.status}
+			className="inline-flex h-5 max-w-full items-center gap-1.5 whitespace-nowrap rounded-control in-data-[slot=status-bar-start]:px-1.5 ps-2 pe-2.5 text-ink-soft text-type-label in-data-[slot=status-bar-start]:first:ps-2.5"
 		>
-			<StatusGlyph status={status} />
-			{label}
+			<StatusContent {...props} />
+		</span>
+	);
+}
+
+/** 카드 제목 아래의 상태 한 줄. `StatusDot`과 같은 표시를 여백 없이 작은 글자로 세운다. */
+export function StatusLine(props: StatusDotProps) {
+	return (
+		<span
+			data-slot="status-line"
+			data-status={props.status}
+			className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-ink-soft text-type-caption"
+		>
+			<StatusContent {...props} />
 		</span>
 	);
 }

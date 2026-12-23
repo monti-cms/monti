@@ -4,7 +4,7 @@
 
 모든 공개 부품은 `className`과 `style`을 받지 않는다. 모양은 `variant` · `size` 같은 prop으로만 고른다.
 
-이 문서의 px 값은 Tailwind 간격 단계(1 = 4px)를 옮긴 것이다. "안쪽 여백"은 padding, "사이"는 gap이다. 모서리 이름(`control`, `rounded-around-N`)은 [design.md의 모서리](design.md#모서리)를 따른다. 꺼진 부품은 어디서나 40% 흐려진다. 키보드 초점은 버튼과 컨트롤이 `focusRing`(1px `focus` 외곽선 + 3px 옅은 헤일로)으로, 입력칸이 `fieldFocus`(1px `focus` 테두리 + 같은 헤일로, 면은 쉴 때 색 그대로)로 그린다.
+이 문서의 px 값은 Tailwind 간격 단계(1 = 4px)를 옮긴 것이다. "안쪽 여백"은 padding, "사이"는 gap이다. 모서리 이름(`control`, `rounded-around-N`)은 [design.md의 모서리](design.md#모서리)를 따른다. 꺼진 버튼 · 컨트롤은 40%로 흐려진다. 꺼진 글 칸(Input · Textarea)은 값을 읽어야 하므로 흐리지 않고, 면을 `fill` 60%로 낮추고 글자를 `ink-soft`로 쓴다(두 화면 모두 대비 4.5 이상). 라벨은 그대로 둔다. 키보드 초점은 버튼과 컨트롤이 `focusRing`(1px `focus` 외곽선 + 3px 옅은 헤일로)으로, 입력칸이 `fieldFocus`(1px `focus` 테두리 + 같은 헤일로, 면은 쉴 때 색 그대로)로 그린다.
 
 ---
 
@@ -31,6 +31,7 @@ shadcn/ui(base-nova, Base UI) 원본을 Monti 토큰으로 옮긴 부품이다.
 - 상자는 16px 정사각형이고 `rounded-mark` 모서리, 1.5px `line-strong` 테두리, 흰 판 바탕이다. 켜지거나 일부만 켜지면 `primary`로 차고 12px 체크 또는 빼기 표시가 선다.
 - `label`을 주면 이름과 한 덩어리가 되어 이름을 눌러도 켜진다(사이 8px). `fullWidth`는 팝오버나 메뉴 줄 전체를 누르는 영역으로 넓힌다.
 - `proposal`을 주면 제안한 상태가 빨갛게 서고 이름 옆에 한 고리, 줄 끝에 `거절 | 수락`이 선다(아래 제안). 오류(`aria-invalid`)면 다른 칸과 같은 오류 모양이다. 꺼진 상자는 `danger-soft`로 차고 테두리가 `danger-line`이 된다. 누르는 영역은 상자 둘레로 6px 더 넓다.
+- `onToggle(checked, { shiftKey })`는 Shift를 누른 채 눌렀는지까지 알린다(표 · 격자의 구간 고르기). 이때 화면의 글자는 골라지지 않는다.
 
 ### ContextMenu · ContextMenuItem · ContextMenuSeparator
 
@@ -64,6 +65,7 @@ Monti의 제안이 걸린 칸의 표시다. Monti가 손끝으로 그은 한 고
 - `proposal`을 주면 이름 오른쪽 4px에 한 고리(AiMark), 줄 끝에 `거절 | 수락`이 선다. 고리는 칸의 이름이 아니라 설명으로 읽힌다. `proposal.onOpen`을 주면 고리가 제안 창을 여는 24px 버튼(`요약 제안 보기`)이 된다. 올리면 회색 면 없이 고리가 0.45초 동안 처음부터 다시 그어진다.
 - 안에는 Input, Textarea, Select, MultiSelect, SecretInput을 넣는다.
 - `source`(번역 칸의 `FieldSource`)를 주면 이름 줄에서 이름과 고리 바로 뒤에 선다. 이름(`label`) 밖이라 눌러도 칸에 초점이 가지 않는다. 이름 줄은 `[이름] [고리] [바뀜] … [거절 | 수락] [trail]` 차례이고, 단추(20px `2xs`)가 서도 줄 높이는 16px 그대로다. `trail`에 버튼을 두면 `2xs`로 둔다. 좁으면 이름만 말줄임되고 나머지는 한 줄에 그대로 선다.
+- 안에 버튼이나 미디어 줄만 있으면 `htmlLabel={false}`를 준다. 모양은 같고, 가리킬 칸이 없는 `<label>` 대신 `<span>`으로 선다.
 - `MultiSelect`의 입력칸은 고른 값이 있으면 폭 없는 커서 자리이고, 첫 글자를 치면 늘어난다. 칩이 줄을 꽉 채워도 빈 줄이 생기지 않는다.
 - 칸 끝에 서는 아이콘(Select · 태그 칸의 `∨`, 날짜 칸의 달력, 비밀 값 칸의 눈, 검색 칸의 `×`)은 모두 흐린 `ink-soft`이고, 아이콘의 가운데가 칸 끝에서 16px(`sm`은 14px)에 선다.
 
@@ -162,10 +164,12 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 
 목록 화면의 표다. 스토리: `table.stories.tsx`.
 
-- 줄 사이 선이 없다. 짝수 줄은 `row-stripe`, 가리킨 줄은 `row-hover`, 고른 줄(`selected`)과 끌어 놓을 줄(`dropTarget`)은 `row-selected`로 칠하고, 이어서 고른 줄은 모서리를 이어 붙인다. 끄는 중인 줄(`dragging`)은 40%로 흐려지고, `TableBody`가 `aria-busy`면 표 전체가 60%로 흐려진다.
-- 머리는 위에 붙어 서고(`sticky`), 흰 판 바탕에 `line` 밑줄, 높이 36px, `caption` 600 흐린 글자다. 셀은 높이 40px에 좌우 안쪽 여백 12px(첫 셀 앞 · 끝 셀 뒤는 10px)이고, 줄 양 끝 모서리는 `control`이다.
+- 줄 사이에 선도 줄무늬도 없다. 가리킨 줄은 `row-hover`, 고른 줄(`selected`)과 끌어 놓을 줄(`dropTarget`)은 `row-selected`로 칠하고, 이어서 고른 줄은 모서리를 이어 붙인다. 끄는 중인 줄(`dragging`)은 40%로 흐려지고, `TableBody`가 `aria-busy`면 표 전체가 60%로 흐려진다.
+- 머리는 위에 붙어 서고(`sticky`), 흰 판 바탕에 `line` 밑줄, 높이 36px, `caption` 600 흐린 글자다. 머리 밑줄과 첫 줄 사이는 4px 띄운다. 셀은 높이 40px에 좌우 안쪽 여백 12px(첫 셀 앞 · 끝 셀 뒤는 10px)이고, 줄 양 끝 모서리는 `control`이다.
 - 셀 배치는 `align`(`start` · `end`), `compact`(체크 상자나 아이콘만 든 셀), `grow`(남는 폭을 차지하는 제목, 넘치면 말줄임)로 정한다.
-- `layout="fixed"`면 `TableHead`의 `widthPercent`로 폭을 나눈다. `onResize`를 주면 머리 오른쪽에 24px 폭의 열 너비 핸들이 서서 끌거나 ← →(16px씩)로 옆 열과 폭을 나누고, Home이나 두 번 누르기로 기본값으로 돌린다. `interactive`는 필터 · 정렬 버튼이 든 머리 셀이다.
+- `layout="fixed"`면 `TableHead`의 `widthPercent`로 폭을 나눈다. `onResize`를 주면 머리 오른쪽에 24px 폭의 열 너비 핸들이 서서 끌거나 ← →(16px씩)로 옆 열과 폭을 나누고, Home이나 두 번 누르기로 기본값으로 돌린다. 쉴 때는 셀 사이에 14px × 1px `line` 세로선이 서고, 가리키면 `line-strong`, 초점이 닿거나 끌면 `primary`로 굵어진다. `onResize`가 없는 셀 사이에도 같은 선이 서지만, `compact` 셀 옆에는 서지 않는다. `interactive`는 필터 · 정렬 버튼이 든 머리 셀이다. 좁으면 버튼이 셀 폭까지 줄며 글자만 말줄임되고, 초점 고리는 잘리지 않는다.
+- 키보드 초점은 붙어 있는 머리에 가리지 않는다. 줄 안의 링크 · 버튼 · 체크 상자는 위로 44px을 남기고 스크롤된다.
+- `TableSpacerRow`(`height` · `colSpan`)는 가상 스크롤에서 그리지 않은 줄들의 자리를 지키는 빈 줄이다. 가리켜도 칠해지지 않는다. 격자에서는 `VirtualRows`(`before` · `after`)가 같은 일을 한다.
 
 ### Tabs · TabList · Tab · TabPanel
 
@@ -217,6 +221,13 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 
 Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20px)로 그린다. 늘 장식(`aria-hidden`)이다. `soft`면 옆 글자보다 흐린 `ink-soft`로 그린다. 스토리: `icon.stories.tsx`.
 
+### Badge · CountBadge · FieldAffix
+
+이름 옆의 작은 표시다. 스토리: `badge.stories.tsx`.
+
+- `Badge`는 한두 낱말의 상태 말(`원문 바뀜`)이다. `fill` 바탕에 `control` 모서리, `caption` 500 글자, 좌우 안쪽 여백 6px이고 좁은 자리에서도 줄지 않는다. `tone="warning"`이면 글자가 `status-changed`, 기본은 흐린 글자다.
+- `CountBadge`는 참 원 모양의 개수, `FieldAffix`는 입력칸 옆에 같은 높이(32px)로 붙는 고정 글자(`.png`)다.
+
 ### LocaleBadge
 
 번역이 없는 글의 제목 옆에서 원문 언어를 알리는 코드(`KO`)다. 대문자 고정폭 `caption`의 흐린 글자이고, `fill` 바탕에 `control` 모서리다. 스토리: `locale-badge.stories.tsx`.
@@ -235,7 +246,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 - `SecretInput`과 같은 `InputGroup`이다: 바깥 칸이 `fill` 면과 초점 고리(`fieldGroupFocus`)를 맡고, 버튼은 24px `quiet` 아이콘 버튼으로 아이콘 가운데가 칸 오른쪽 끝에서 16px에 선다. 크기 · 오류 · 꺼짐은 Input과 같다.
 - `action`은 `{ icon, label, onClick, disabled? }`다. `label`이 버튼의 접근성 이름이자 가리키면 뜨는 말풍선이다.
-- `ref`는 안의 `<input>`을 가리킨다(`select()` 등). 버튼만 꺼지면(`action.disabled`) 버튼만 40%로 흐려지고 칸은 그대로 쓸 수 있다. 칸이 꺼지면 바깥 칸만 흐려진다.
+- `ref`는 안의 `<input>`을 가리킨다(`select()` 등). 버튼만 꺼지면(`action.disabled`) 버튼만 40%로 흐려지고 칸은 그대로 쓸 수 있다. 칸이 꺼지면 칸은 Input과 같은 모양이 되고 안의 버튼은 40%로 흐려진 채 눌리지 않는다.
 
 ### SecretInput
 
@@ -288,7 +299,11 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 #### WorkspaceShell
 
-관리 화면의 맨 바깥 틀이다. 화면 높이 전체를 `frame` 바탕(`data-monti-surface="frame"`)으로 채운다. `aiPanel`을 주면 오른쪽 아래(끝에서 20px, 아래에서 44px, 높이 최대 640px)에 Monti 창을 띄우고, 화면을 옮겨도 창은 같은 자리에 남는다. 스토리: `screens.stories.tsx`.
+관리 화면의 맨 바깥 틀이다. 화면 높이 전체를 `frame` 바탕(`data-monti-surface="frame"`)으로 채운다. 왼쪽에 `sidebar`, 오른쪽에 작업 칸(본문과 상태 줄)이 선다. 스토리: `workspace-shell.stories.tsx`, `screens.stories.tsx`.
+
+- `floatingPanel`(Monti 창 · 상태 줄 팝업)은 작업 칸 안 오른쪽 아래(끝에서 20px, 아래에서 44px, 높이 최대 640px)에 하나만 뜨고, 화면을 옮겨도 같은 자리에 남는다. 작업 칸 안에만 서므로 좁은 창에서도 사이드바를 덮지 않는다.
+- `offsetSidePanel`이면 오른쪽 상세 패널(340px)의 왼쪽 옆(끝에서 360px)으로 비켜 선다. 창 너비가 아니라 작업 칸의 너비를 보며, 두 창이 나란히 못 서는 768px 미만에서는 비키지 않는다.
+- `offsetFloatingBar`면 일괄 작업 막대(BulkActionBar)의 8px 위(아래에서 108px)로 올라선다. 움직임 줄이기 설정에서는 바로 옮긴다.
 
 #### PageShell
 
@@ -296,13 +311,13 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 - 왼쪽에 `sidebar`, 가운데에 흰 판(`block`, `rounded-block`, 그림자 없음, 틀과 8px 사이), 판 아래 틀 위에 `statusBar`가 선다. 판 안은 ScrollArea(`layout="page"`)이고 `header` · `tabs` · 본문이 차례로 쌓인다.
 - `width`는 `full`(목록 · 미디어 · 휴지통)과 `content`(설정 · 도구, 왼쪽 정렬 최대 640px, 구역 사이 32px)다.
-- `floatingBar`(BulkActionBar)는 판 아래 가운데에서 16px 위에 뜬다. `toast`는 그 위에 뜨고, 막대가 있으면 72px, 없으면 16px 위에 선다. `sidePanel`은 판 오른쪽에 서고, 좁은 창에서는 판 위로 겹친다.
+- `floatingBar`(BulkActionBar)는 판 아래 가운데에서 16px 위에 뜨고, 떠 있는 동안 본문 아래 여백이 24px에서 80px로 늘어 마지막 줄을 가리지 않는다. `toast`는 그 위에 뜨고, 막대가 있으면 72px, 없으면 16px 위에 선다. `sidePanel`은 판 오른쪽에 서고, 좁은 창에서는 판 위로 겹친다.
 
 #### PageHeader · HeaderCrumbButton
 
 화면 맨 위 한 줄이다. 구분선 없이 여백과 글자 위계로 본문과 나눈다. 스토리: `page-shell.stories.tsx`(HeaderCrumbButton은 따로 스토리가 없다).
 
-- `title`은 `title` 단계로 서고, `meta`는 제목 옆 흐린 `heading` 500 숫자다. `leading`은 언어 선택 같은 보조 제어, `actions`는 오른쪽 도구와 주 버튼이다. 좁아지면 줄을 바꾼다.
+- `title`은 `title` 단계로 서고, `meta`는 제목 옆 흐린 `heading` 500 숫자다. `actions`는 오른쪽 도구와 주 버튼이다. 좁아지면 줄을 바꾼다.
 - `HeaderCrumbButton`은 머리 안 브레드크럼 버튼이고 높이 28px, `title` 단계다. `variant="crumb"`은 상위 경로(흐린 600 글자, 가리키면 `state-layer`), `variant="title"`은 지금 제목이나 폴더 드롭다운(굵은 본 글자, 바탕 없음)이다. `flushStart`는 맨 앞 안쪽 여백을 없애 본문 시작선과 맞춘다.
 
 #### PageSection
@@ -317,16 +332,17 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - 본문의 묶음 사이는 20px다. `footer`는 맨 아래에 서고, 마지막 항목이 오른쪽 상태 줄과 같은 높이에 온다. 화면 모드 전환은 설정 화면이 생기기 전까지 이 `footer`에 둔다.
 - `SidebarItem`은 높이 32px, `control` 모서리, 좌우 안쪽 여백 10px, 14px 아이콘, `menu` 단계 500 흐린 글자다. 지금 보는 항목(`active`)은 `selected` 바탕에 600 본 글자로 서고 `aria-current="page"`를 단다. `count`는 흐린 `caption` 숫자다. 사이드바가 접히면 가리킬 때 이름과 개수가 오른쪽 툴팁으로 뜬다. `SidebarGroup`은 항목을 2px 사이로 쌓는다.
 
-#### StatusBar · Pager
+#### StatusBar · StatusBarButton
 
-흰 판 아래 틀 위에 서는 40px 상태 줄이다. 스토리: `page-shell.stories.tsx`.
+흰 판 아래 틀 위에 앱 공통으로 서는 40px 상태 줄과 규격화된 팝업 런처 단추다. 스토리: `status-bar.stories.tsx`, `page-shell.stories.tsx`.
 
-- 왼쪽에 `start`(쪽 정보), 오른쪽에 `plugins`(플러그인 상태), 1×16px `line` 세로 구분선, `assistant`(MontiLauncher)가 선다. 글자는 흐린 `label` 단계이고 숫자는 `tabular-nums`다.
-- `Pager`는 `‹ 1 / 6 ›`(32px 투명 아이콘 버튼)과 쪽당 개수 메뉴(`25개씩 ∨`)다. 한 쪽뿐이거나 결과가 없어도 `‹ 1 / 1 ›`이 꺼진 채 선다.
+- 왼쪽 묶음(`start`)에는 다국어 콘텐츠 언어 메뉴(`LocaleMenu`)와 편집 화면의 현재 글 발행 상태(`StatusDot` 또는 발행 시각)가 서고, 오른쪽 묶음(`plugins`)에는 플러그인 단추들(`StatusBarButton`, 좌우로 끌어 놓아 순서를 바꿀 수 있으며 브라우저에 기억됨), `"확인할 일 N"` 단추(`StatusBarButton`), 그리고 앞 항목이 있을 때 1×16px `line` 세로 구분선 뒤 맨 오른쪽 끝 `assistant`(`MontiLauncher`)가 고정으로 선다. 글자는 흐린 `label` 단계다. 쪽 번호는 두지 않는다. 긴 목록은 본문 끝의 `LoadMore`(`더 보기`)로 이어 부른다.
+- `StatusBarButton`은 `MontiLauncher`와 같은 32px(`h-8`) 투명 바탕 `state-layer` 단추다: 선택적 14px 아이콘, 줄바꿈 없는 이름, 선택적 개수/경고 배지가 나란히 서고 팝업이 열려 있는 동안(`active`) `selected` 바탕과 `aria-pressed="true"`를 단다.
+- 상태 줄 단추가 여는 팝업은 우하단 상태 줄 바로 위(`bottom-11`)에 `FloatingPanel surface="floating"` 틀 하나로 통일한다(한 번에 하나만 열리며, 오른쪽 상세 패널과 일괄 작업 막대를 비켜 서는 규칙은 WorkspaceShell을 따른다. 내용이 짧으면 내용 높이에 맞춰 아담하게 서고 길면 최대 `min(640px, calc(100% - 5.5rem))` 안에서 스크롤한다).
 
 #### EditorTopbar
 
-편집 화면 맨 위 줄이다. 높이 52px, 흰 판 바탕, 선 없음, 좌우 안쪽 여백은 32px 버튼의 위아래와 같은 10px다. 왼쪽에 돌아가기 버튼(`ChevronLeft` 32px 투명 아이콘 버튼, 이름 `글 목록`), 제목(`body` 600, 말줄임), `meta`(상태와 판)가 서고 오른쪽 끝에 `actions`가 8px 사이로 선다. 줄은 컨테이너(`@container`)라 안의 것이 줄 폭에 따라 모양을 바꿀 수 있고, 좁아져도 제목은 48px 아래로 줄지 않는다. 스토리: `editor-topbar.stories.tsx`.
+편집 화면(`EditorShell`) 판의 좌상단 · 우상단 모서리 위에 떠서 서는 막대다. 가로 띠로 본문을 잘라먹지 않고 가운데를 비워 두어(`pointer-events-none`) 도화지가 흰 판 맨 위(`top: 0`)까지 올라온다. 판 가장자리에서 8px 안쪽에 `rounded-around-1`(안쪽 32px 컨트롤 + 사방 4px 여백) 묶음 둘이 서며, 왼쪽 묶음에는 돌아가기 버튼(`ChevronLeft` 32px 투명 아이콘 버튼, 이름 `글 목록`) 하나만 40×40 정사각으로 서고(글 제목은 본문에, 발행 상태·발행 시각은 하단 `StatusBar` 왼쪽에 둔다) 오른쪽 묶음에는 `actions`가 선다. 스크롤 맨 위에서는 바탕과 그림자 없이 평평하게 놓이고, 안쪽 스크롤이 내려가면 불투명 캡슐(`popover` 바탕 + `shadow-float`, `data-monti-surface="popover"`)로 떠오른다(`floating` prop으로 단독 제어 가능). 막대는 컨테이너(`@container`)라 안의 것이 폭에 따라 모양을 바꿀 수 있다. 스토리: `editor-topbar.stories.tsx`.
 
 #### FloatingPanel
 
@@ -337,6 +353,15 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - 머리 줄은 높이 52px에 `line` 밑줄이 있고, 안쪽 여백은 앞 20 · 뒤 12px다. 제목은 `heading`이고, 그 뒤에 `headerActions`와 닫기 버튼(28px 투명 아이콘 버튼)이 선다.
 - 본문은 `scroll="auto"`면 좌우 20 · 위아래 16px 안쪽 여백을 두고 제 안에서 스크롤한다. `scroll="none"`이면 여백 없이, 대화 칸처럼 스스로 스크롤하는 내용이 본문을 채운다.
 - `footer`는 `inset`에서 `line-soft` 윗선과 12px 안쪽 여백을 두고, `floating`에서는 선 없이 좌우 · 아래 12px를 둔다.
+
+#### PopupList · PopupListItem · PopupListSeparator
+
+떠 있는 창(`FloatingPanel surface="floating"`) 안에서 눌러 고르는 줄 목록이다. `"확인할 일"` 팝업이 쓴다. 스토리: `popup-list.stories.tsx`.
+
+- 줄은 최소 36px, `control` 모서리, 안쪽 여백 좌우 10 · 위아래 8px의 `state-layer` 단추다. 목록이 좌우로 10px 내어 서서 줄의 글자가 창 제목과 같은 세로줄에서 시작한다.
+- 줄은 두 칸이다. 왼쪽 칸에는 이름(`label` 600)과 선택적인 흐린 `caption` 설명(`detail`)이 위아래로 서고 둘 다 한 줄로 줄인다. 오른쪽 칸에는 갈래 이름(`tag`, `caption` 600)만 선다. 두 칸 사이는 16px이고, 긴 설명도 오른쪽 칸 아래로 들어가지 않는다.
+- 갈래 이름의 결(`tone`)은 `neutral` 흐린 글자(`미확인`), `warning` `status-changed`(`원문 바뀜`), `danger` 빨강(`원문 삭제`)이다.
+- `PopupListSeparator`는 갈래가 다른 줄 묶음 사이의 1px `line` 가로 선(위아래 6 · 좌우 10px)이다. 창이 틀 바탕이라 `line-soft`는 보이지 않는다.
 
 ### 입력과 표시
 
@@ -379,6 +404,14 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - 최소 높이 48px, 모서리 `rounded-around-2`, 안쪽 여백은 아이콘 쪽 14 · 글자 쪽 16px(버튼이 있으면 뒤 10px), 사이 8px이고, 글자는 `control` 단계 600, 앞에 16px 아이콘이 선다.
 - `tone="info"`는 `fill` 바탕에 흐린 `Info` 아이콘이고 `role="status"`로 알린다. `tone="error"`는 `danger-soft` 바탕 + `danger-line` 테두리에 빨간 글자와 `CircleAlert` 아이콘이고 `role="alert"`로 알린다.
 
+#### LoadMore
+
+목록 끝에서 다음 묶음을 이어 부른다. 스토리: `load-more.stories.tsx`.
+
+- 가운데에 28px `secondary` 버튼(`더 보기`)이 위아래 16px 여백으로 선다. 버튼이 화면에 들어오면 저절로 부르고, 눌러도 부른다. 부르는 동안(`loading`)은 버튼이 꺼진 채 도는 표시를 보인다.
+- `error`를 주면 버튼 위 12px에 오류 띠(`Banner`)가 서고, 버튼을 눌러야 다시 부른다. `paused`면 저절로 부르지 않고 누를 수만 있다.
+- 남은 것이 없으면 쓰는 쪽이 세우지 않는다.
+
 #### BulkActionBar
 
 목록에서 고른 항목에 한꺼번에 할 일을 모은 막대다. 스토리: `bulk-action-bar.stories.tsx`.
@@ -418,7 +451,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 글 한 편을 그리는 공용 도화지다. 편집기, 원문 칸, 읽기 화면이 모두 이 틀 하나로 같은 여백과 같은 본문 폭을 쓰므로, 원문 칸과 번역 칸을 나란히 두어도 글이 칸 안의 같은 자리에 선다. 스토리: `document-canvas.stories.tsx`.
 
 - 자리는 위에서부터 `banner`(원문 조회 실패 `다시 시도` 같은 알림), `title`(편집기는 `Textarea variant="title"`, 읽기와 원문은 `<h1>`), `children`(본문 렌더러 `BodyEditor`와 그 여백 오버레이)이고, 서로 20px씩 떨어진다. 세 자리 모두 최대 672px(`max-w-2xl`) 폭에 선다.
-- 여백은 위아래 48px, 왼쪽 96px, 오른쪽 24px이다. 왼쪽 96px은 여백에 서는 것들의 자리다. 원문 상태와 단추(`SourceMargin` 76px과 글 사이 10px, 바깥 10px)나 편집기의 `[+][⋮⋮]` 손잡이가 본문 폭과 자리를 밀지 않고 그 안에 선다. 오른쪽 24px은 칸 끝에서 5px 떨어진 4px 스크롤 막대를 비킨다.
+- 여백은 위 64px(판 모서리에 뜬 막대의 아래 끝 48px에서 16px 아래), 아래 48px, 왼쪽 96px, 오른쪽 24px이다. 왼쪽 96px은 여백에 서는 것들의 자리다. 원문 상태와 단추(`SourceMargin` 76px과 글 사이 10px, 바깥 10px)나 편집기의 `[+][⋮⋮]` 손잡이가 본문 폭과 자리를 밀지 않고 그 안에 선다. 오른쪽 24px은 칸 끝에서 5px 떨어진 4px 스크롤 막대를 비킨다.
 - 틀은 컨테이너(`@container`)라 칸의 폭으로 판단한다. 칸이 본문 폭과 양쪽 96px을 다 담는 864px(54rem) 이상이면 좌우 여백이 96px로 같아지고 글이 가운데에 선다.
 - `titleGutter`를 주면 제목 왼쪽 10px, 제목 첫 줄(`text-type-prose-h1`의 한 줄 40px)의 가운데에 선다. 있든 없든 제목과 본문의 자리와 폭은 같다.
 
@@ -474,6 +507,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 - 높이 48px, `control` 모서리, `line` 테두리, 흰 판 바탕이다. 앞에 흐린 아이콘, 이름(`body`, 말줄임), 끝에 종류와 크기(`PDF · 2.3 MB`, 흐린 `caption`)가 선다. 이름이 길어도 종류와 크기는 줄이지 않는다.
 - `tone="danger"`는 파일을 찾을 수 없거나 올리지 못한 때다. 다른 오류와 같은 `danger-soft` 면 + `danger-line` 테두리에 아이콘과 까닭이 빨갛다. `action`에는 `다시 시도`(`sm`) 버튼 하나를 둔다.
+- `href`를 주면 카드 전체가 받기 링크다. 본문 안에서도 밑줄이 붙지 않고, 키보드 초점은 `focusRing`이 카드 둘레에 선다.
 
 #### LinkCard
 
@@ -499,7 +533,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 이 글의 언어를 바꾸고, 없는 언어를 더하고, 지금 언어를 관리하는 메뉴 단추다. 스토리: `locale-menu.stories.tsx`.
 
-- 단추는 언어 이름이다. `variant`는 `quiet`(기본, 바탕 없이 본 글자 600, 편집 화면 하단 상태 줄, `∨` 없음)와 `secondary`(목록 머리, 이름 뒤에 흐린 16px `∨`)이고, `size`는 `sm`(기본) · `md`다. 접근성 이름은 `언어: English`다.
+- 단추는 언어 이름이다. `variant`는 `quiet`(기본, 바탕 없이 본 글자 600, 목록 · 편집 화면 하단 상태 줄, `∨` 없음)와 `secondary`(이름 뒤에 흐린 16px `∨`)이고, `size`는 `sm`(기본) · `md`다. 접근성 이름은 `언어: English`다.
 - 메뉴는 이 글에 있는 언어를 먼저 하나만 고르는 줄로 적는다. 줄마다 앞의 발행 상태 점(12px 자리, `StatusDot`의 점 모양만, 상태 이름은 화면 읽기용으로만), 이름, 이름 바로 뒤의 `원문`(바탕 없는 흐린 `caption`)이나 원문 바뀜 개수(`status-changed` `caption` 600, `tabular-nums`, 99를 넘으면 `99+`)가 서고, 오른쪽 끝에는 지금 언어의 체크(`aria-checked`)만 단독으로 선다.
 - 그 아래 구분선과 `언어 추가 ›`(없는 언어가 있고 `onAdd`가 있을 때), 다시 구분선과 `원문 언어로 바꾸기` · 빨간 `이 언어 지우기`(지금 언어가 원문이 아니고 이 글에 있으며 콜백이 있을 때)가 선다. 확인 창은 부르는 쪽이 띄운다.
 - 미번역으로 열었으면 체크가 없고 관리 항목도 없다. 단일 언어 사이트에서는 부르는 쪽이 그리지 않는다.
@@ -508,7 +542,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 편집 판 안을 원문 칸과 번역 칸으로 나누는 틀이다. 스토리: `source-split.stories.tsx`.
 
-- 머리 줄이 없다. 원문 칸과 번역 칸이 모두 판의 맨 위에서 바로 시작한다. 원문 칸을 여닫는 단추와 행 맞춤 토글은 부르는 쪽이 편집 화면 상단바(`EditorTopbar`)의 `글 설정` 앞에 아이콘 `ToggleButton`으로 두고, 언어 메뉴와 `TranslationSummary`는 하단 상태 줄(`StatusBar`)에 둔다. 부품은 `open` · `aligned`만 받는다.
+- 전폭 머리 줄 없이 원문 칸과 번역 칸이 모두 판의 맨 위(`top: 0`)에서 바로 시작하고 세로 경계선도 판 전체 높이를 잇는다. `sourceHeader`를 주면 원문 칸 우상단 모서리(분할선 왼쪽 10px)에 `EditorTopbar`와 같은 규칙의 모서리 캡슐(스크롤 맨 위에서는 평평하고, 스크롤되면 `popover` 바탕 + `shadow-float`)로 떠서 원문 언어 · 행 맞춤 토글 · 닫기 단추를 담는다. 닫힌 원문 칸을 여는 단추는 편집 화면 `EditorTopbar`에, 언어 메뉴와 `"확인할 일 N"` 팝업 단추는 하단 상태 줄(`StatusBar`)에 둔다.
 - 원문 칸(`aside`, 이름 `원문`)은 따로 바탕이나 면(`data-monti-surface`)을 두지 않고 번역 칸과 같은 `block` 판 위에 선다. 두 칸은 경계선 하나로만 나뉜다.
 - `source`가 없으면(원문 언어로 볼 때) `open`이어도 원문 칸과 경계가 서지 않는다.
 - `floatingBar`(잇는 중 안내 같은 `ModeBar`)를 주면 두 칸을 밀지 않고 판 아래 가운데에서 16px 위에 뜬다(`PageShell`의 `floatingBar`와 같은 자리, 8px 아래에서 떠오르며 나타남). 막대는 경계 손잡이 위에 뜨고, 둘레의 빈 곳은 손잡이를 그대로 누를 수 있다.
@@ -543,13 +577,6 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - 머리: `danger` `control` 600 제목 `연결했던 원문이 삭제되었어요`(카드의 이름)와 끝의 `×`(`닫기`, 24px `quiet`). `×`는 아무것도 고르지 않고 닫는다.
 - 몸: 지워진 이전 원문이 상자 · 면 · 테두리 · 줄 이름 없이 판 위에 `danger` `body` 글자의 취소선으로 선다. 넘치면 원문 카드처럼 448px까지 자라고 제 안에서 스크롤한다.
 - 바닥: 오른쪽 끝에 `번역 유지`(`secondary` `sm`)와 `번역 삭제`(`danger` `sm`)가 이 차례로 서고, 열리면 초점은 `×`나 `번역 삭제`가 아니라 `번역 유지`에 선다. 어느 쪽을 눌러도 콜백을 부르고 닫힌다. `open` · `defaultOpen` · `onOpenChange`로 바깥이 정할 수도 있다.
-
-#### TranslationSummary
-
-번역 글의 편집 화면 하단 상태 줄에 서는 바로 가기다. 스토리: `translation-summary.stories.tsx`.
-
-- 남은 일이 있을 때만 바탕 없는 24px 단추로 선다. `바뀜 3`은 `status-changed` 600 글자, `미확인 5`는 흐린 이름에 본 글자 600 개수다. 막대나 점은 없다. 개수는 `tabular-nums`, 99를 넘으면 `99+`다. 0인 쪽은 서지 않고, 둘 다 0이면 아무것도 그리지 않는다.
-- 접근성 이름은 `다음 원문 바뀜으로 이동 (3곳)` · `다음 확인 안 한 곳으로 이동 (5곳)`이다. 원문 칸을 열고 그곳으로 가는 일은 부르는 쪽이 한다.
 
 ### Monti
 

@@ -1,4 +1,4 @@
-import { Button, DocumentCanvas, SourceDiff } from "@monti-cms/ui";
+import { Banner, Button, DocumentCanvas, SourceDiff } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { Block, Doc } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -36,12 +36,14 @@ export function SourceChange({ before, after }: { before: Block; after: Block })
 export function SourceLoadError({ onRetry }: { onRetry: () => void }) {
 	const m = useMessages();
 	return (
-		<div role="alert" className="flex items-center justify-between gap-3 rounded-control bg-fill py-2 ps-3 pe-2">
-			<p className="m-0 text-ink-soft text-type-menu">{m.editor.translation.loadErrorTitle}</p>
-			<Button variant="secondary" size="sm" onClick={onRetry}>
-				{m.list.retry}
-			</Button>
-		</div>
+		<Banner tone="error">
+			<div className="flex items-center justify-between gap-3">
+				<span>{m.editor.translation.loadErrorTitle}</span>
+				<Button variant="secondary" size="sm" onClick={onRetry}>
+					{m.list.retry}
+				</Button>
+			</div>
+		</Banner>
 	);
 }
 

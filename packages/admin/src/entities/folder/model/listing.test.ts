@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Folder } from "../../../data/types.ts";
-import { folderPlace, type ListingState, listingView } from "./listing.ts";
+import { type BatchesNow, folderPlace, type ListingState, listingView, moreFailure, nextOffset } from "./listing.ts";
 
 const folder = (id: string): Folder => ({ id, scope: "media", name: id, parent_id: null, created_at: new Date(0) });
 
@@ -51,5 +51,45 @@ describe("listingView", () => {
 		expect(listingView({ ...base, childFolderCount: 1 })).toBe("items");
 		expect(listingView({ ...base, total: 2 })).toBe("items");
 		expect(listingView({ ...base, transitioning: true })).toBe("items");
+	});
+});
+
+describe("nextOffset", () => {
+	const batch = (count: number, total: number) => ({ items: Array.from({ length: count }, () => ({})), total });
+
+	it("남은 항목이 있으면 지금까지 읽은 수에서 이어 읽고, 다 읽었으면 멈춘다", () => {
+		expect(nextOffset([batch(50, 65)])).toBe(50);
+		expect(nextOffset([batch(50, 65), batch(15, 65)])).toBeUndefined();
+		expect(nextOffset([batch(0, 0)])).toBeUndefined();
+	});
+
+	it("빈 묶음이 오면 전체 수가 더 크더라도 더 읽지 않는다", () => {
+		expect(nextOffset([batch(50, 65), batch(0, 65)])).toBeUndefined();
+	});
+});
+
+describe("moreFailure", () => {
+	const error = new Error("다음 묶음 실패");
+	const failedNow: BatchesNow = { scope: "글", pages: 1, hasMore: true, error, nextFailed: true };
+	const held = { scope: "글", pages: 1, error };
+	const quiet: BatchesNow = { ...failedNow, error: null, nextFailed: false };
+
+	it("회귀: 다음 묶음의 실패는 앞 묶음을 다시 읽는 동안에도, 다시 읽기에 성공한 뒤에도 남는다", () => {
+		expect(moreFailure(null, failedNow)).toEqual(held);
+		expect(moreFailure(held, { ...quiet, error })).toBe(held);
+		expect(moreFailure(held, quiet)).toBe(held);
+	});
+
+	it("회귀: 다음 묶음이 왔거나, 더 없거나, 다른 목록으로 바뀌었거나, 목록 자체를 다시 못 읽었으면 풀린다", () => {
+		const cleared: Partial<BatchesNow>[] = [
+			{ pages: 2 },
+			{ hasMore: false },
+			{ scope: "다른 목록" },
+			{ pages: undefined },
+			{ error: new Error("다시 읽기 실패") },
+		];
+		expect(cleared.map((change) => moreFailure(held, { ...quiet, ...change }))).toEqual(cleared.map(() => null));
+		expect(moreFailure(null, { ...failedNow, pages: undefined })).toBeNull();
+		expect(moreFailure(null, quiet)).toBeNull();
 	});
 });

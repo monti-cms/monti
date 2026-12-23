@@ -6,9 +6,9 @@ import { Button, Icon, Input, Radio, RadioGroup } from "../foundation.ts";
 import { focusRing } from "../lib/utils.ts";
 import { Dialog } from "./dialog.tsx";
 import { EmptyState } from "./empty-state.tsx";
+import { LoadMore } from "./load-more.tsx";
 import { HeaderCrumbButton } from "./page-shell.tsx";
 import { SearchInput } from "./search-input.tsx";
-import { Pager } from "./status-bar.tsx";
 
 const meta = {
 	title: "Components/Overlays/Dialog",
@@ -107,21 +107,6 @@ function MediaPickerDialogDemo() {
 			}
 			actions={
 				<>
-					<div className="me-auto">
-						<Pager
-							size="sm"
-							page={1}
-							totalPages={2}
-							previousLabel="이전 쪽"
-							nextLabel="다음 쪽"
-							onPageChange={fn()}
-							pageSize={24}
-							pageSizes={[24, 48]}
-							pageSizeLabel="한 쪽에 보일 수"
-							formatPageSize={(size) => `${size}개씩`}
-							onPageSizeChange={fn()}
-						/>
-					</div>
 					<Button variant="quiet" size="sm">
 						취소
 					</Button>
@@ -183,6 +168,7 @@ function MediaPickerDialogDemo() {
 						</div>
 					</RadioGroup>
 				)}
+				<LoadMore label="더 보기" paused onLoadMore={fn()} />
 			</div>
 		</Dialog>
 	);
@@ -209,5 +195,18 @@ export const SizeLg: Story = {
 		await expect(footer.getBoundingClientRect().bottom).toBeCloseTo(dialog.getBoundingClientRect().bottom, 1);
 		await userEvent.click(screen.getByRole("radio", { name: "둑길 2.jpg" }));
 		await expect(screen.getByRole("radio", { name: "둑길 2.jpg" })).toBeChecked();
+	},
+};
+
+/** 대화창 제목 안의 경로 단추는 화면 제목 크기(20px)가 아니라 대화창 제목 크기를 따른다. */
+export const CrumbInTitle: Story = {
+	name: "제목 안의 경로 · 글자 크기가 같다",
+	parameters: { docs: { story: { inline: false, iframeHeight: 640 } } },
+	render: () => <MediaPickerDialogDemo />,
+	play: async ({ userEvent }) => {
+		await userEvent.click(await screen.findByRole("button", { name: "표지" }));
+		const crumb = await screen.findByRole("button", { name: "이미지 고르기" });
+		const title = crumb.closest('[data-slot="dialog-title"]') as HTMLElement;
+		await expect(getComputedStyle(crumb).fontSize).toBe(getComputedStyle(title).fontSize);
 	},
 };

@@ -2,14 +2,14 @@ import {
 	Button,
 	ConfirmDialog,
 	DocumentCanvas,
+	EditorShell,
 	EditorTopbar,
 	EmptyState,
 	MontiMotion,
-	StatusBar,
 	Toast,
 } from "@monti-cms/ui";
-import type { ReactNode } from "react";
 import type { Collection, Entry } from "../../../data/types.ts";
+import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { ConflictState } from "../model/editor-session.ts";
 import { TITLE_ALIGN_KEY } from "../model/row-align.ts";
@@ -30,7 +30,7 @@ export function PublishedEntryView({ titleKey, publishedEntry, isLoading, isErro
 	const m = useMessages();
 	if (isError) {
 		return (
-			<div className="flex flex-col items-center gap-3 py-12">
+			<div className="flex flex-col items-center gap-3 py-16">
 				<p className="m-0 text-ink-soft text-type-body">{m.editor.loadErrorTitle}</p>
 				<Button variant="primary" size="md" onClick={onRetry}>
 					{m.list.retry}
@@ -39,7 +39,7 @@ export function PublishedEntryView({ titleKey, publishedEntry, isLoading, isErro
 		);
 	}
 	if (isLoading || !publishedEntry) {
-		return <output className="py-12 text-center text-ink-soft text-type-body">{m.list.loading}</output>;
+		return <output className="py-16 text-center text-ink-soft text-type-body">{m.list.loading}</output>;
 	}
 	return (
 		<DocumentCanvas
@@ -65,47 +65,42 @@ export function PublishedEntryView({ titleKey, publishedEntry, isLoading, isErro
 /** 로딩 · 없는 글 · 조회 실패 화면. */
 export function EditorFallbackState({
 	kind,
-	aiLauncher,
 	onBack,
 	onRetry,
 }: {
 	kind: "loading" | "notFound" | "error";
-	aiLauncher?: ReactNode;
 	onBack: () => void;
 	onRetry: () => void;
 }) {
 	const m = useMessages();
 	return (
-		<div className={`flex h-full min-h-0 flex-1 flex-col bg-frame px-2 pt-2 ${aiLauncher ? "pb-0" : "pb-2"}`}>
-			<div data-monti-surface="block" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-block bg-block">
-				<EditorTopbar onBack={onBack} backLabel={m.editor.back} />
-				{kind === "loading" ? (
-					<output className="flex flex-1 items-center justify-center text-ink-soft text-type-body">
-						{m.list.loading}
-					</output>
-				) : (
-					<div className="flex flex-1 items-center justify-center p-8">
-						<EmptyState
-							illustration={<MontiMotion state={kind === "notFound" ? "dizzy" : "problem"} size="xl" />}
-							title={kind === "notFound" ? m.editor.notFoundTitle : m.editor.loadErrorTitle}
-							description={kind === "notFound" ? m.editor.notFoundDescription : undefined}
-							action={
-								kind === "notFound" ? (
-									<Button variant="primary" size="md" onClick={onBack}>
-										{m.editor.back}
-									</Button>
-								) : (
-									<Button variant="primary" size="md" onClick={onRetry}>
-										{m.list.retry}
-									</Button>
-								)
-							}
-						/>
-					</div>
-				)}
-			</div>
-			{aiLauncher ? <StatusBar assistant={aiLauncher} /> : null}
-		</div>
+		<EditorShell flushBottom>
+			<EditorTopbar onBack={onBack} backLabel={m.editor.back} />
+			{kind === "loading" ? (
+				<output className="flex flex-1 items-center justify-center text-ink-soft text-type-body">
+					{m.list.loading}
+				</output>
+			) : (
+				<div className="flex flex-1 items-center justify-center p-8">
+					<EmptyState
+						illustration={<MontiMotion state={kind === "notFound" ? "dizzy" : "problem"} size="xl" />}
+						title={kind === "notFound" ? m.editor.notFoundTitle : m.editor.loadErrorTitle}
+						description={kind === "notFound" ? m.editor.notFoundDescription : undefined}
+						action={
+							kind === "notFound" ? (
+								<Button variant="primary" size="md" onClick={onBack}>
+									{m.editor.back}
+								</Button>
+							) : (
+								<Button variant="primary" size="md" onClick={onRetry}>
+									{m.list.retry}
+								</Button>
+							)
+						}
+					/>
+				</div>
+			)}
+		</EditorShell>
 	);
 }
 
@@ -156,6 +151,7 @@ export function EditorDialogs({
 	onConfirmTrash,
 }: EditorDialogsProps) {
 	const m = useMessages();
+	const copy = usePublishCopy();
 	return (
 		<>
 			<ConflictDialog
@@ -184,9 +180,9 @@ export function EditorDialogs({
 				onOpenChange={(open) => {
 					if (!actionPending) onUnpublishOpenChange(open);
 				}}
-				title={m.editor.more.unpublishTitle}
-				description={m.editor.more.unpublishNote}
-				confirmLabel={m.editor.more.unpublish}
+				title={copy.unpublishTitle}
+				description={copy.unpublishNote}
+				confirmLabel={copy.unpublish}
 				cancelLabel={m.cancel}
 				danger
 				onConfirm={onConfirmUnpublish}
@@ -197,9 +193,9 @@ export function EditorDialogs({
 				onOpenChange={(open) => {
 					if (!actionPending) onRevertOpenChange(open);
 				}}
-				title={m.editor.revertPublishedTitle}
-				description={m.editor.revertPublishedNote}
-				confirmLabel={m.editor.revertPublished}
+				title={copy.revertTitle}
+				description={copy.revertNote}
+				confirmLabel={copy.revert}
 				cancelLabel={m.cancel}
 				danger
 				onConfirm={onConfirmRevert}
@@ -210,9 +206,9 @@ export function EditorDialogs({
 				onOpenChange={(open) => {
 					if (!actionPending) onTrashOpenChange(open);
 				}}
-				title={m.editor.more.trashTitle}
-				description={m.list.trashPublishedNote}
-				confirmLabel={m.editor.more.toTrash}
+				title={copy.trashTitle}
+				description={copy.trashPublishedNote}
+				confirmLabel={m.editor.toTrash}
 				cancelLabel={m.cancel}
 				danger
 				onConfirm={onConfirmTrash}

@@ -1,4 +1,17 @@
-import { Button, Field, FloatingPanel, Icon, Input, Menu, MenuItem, MenuSeparator } from "@monti-cms/ui";
+import {
+	Button,
+	Divider,
+	Field,
+	FieldAffix,
+	FloatingPanel,
+	Icon,
+	Input,
+	Menu,
+	MenuItem,
+	MenuSeparator,
+	Skeleton,
+	Thumbnail,
+} from "@monti-cms/ui";
 import { File as FileIcon, Film, MoreHorizontal, Music, RefreshCw, Trash2 } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { MediaDetail } from "../../../data/types.ts";
@@ -69,7 +82,7 @@ function MediaNameField({
 	};
 
 	const handleNameKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-		if (isComposingKey(event)) return;
+		if (isComposingKey(event) || event.defaultPrevented) return;
 		if (event.key === "Enter") {
 			event.preventDefault();
 			skipBlurRef.current = true;
@@ -96,14 +109,7 @@ function MediaNameField({
 					onBlur={handleNameBlur}
 					onKeyDown={handleNameKeyDown}
 				/>
-				{ext ? (
-					<span
-						data-slot="media-filename-ext"
-						className="inline-flex h-8 shrink-0 items-center rounded-control bg-fill px-2.5 font-mono text-ink-soft text-type-caption"
-					>
-						{ext}
-					</span>
-				) : null}
+				{ext ? <FieldAffix slot="media-filename-ext">{ext}</FieldAffix> : null}
 			</div>
 		</Field>
 	);
@@ -151,9 +157,13 @@ export function MediaDetailPanel({
 		return (
 			<FloatingPanel width="md" title={m.list.loading} closeLabel={m.media.closeDetail} onClose={onClose}>
 				<div className="flex flex-col gap-4">
-					<div className="h-44 w-full animate-pulse rounded-control bg-fill" />
-					<div className="h-8 w-full animate-pulse rounded-control bg-fill" />
-					<div className="h-8 w-2/3 animate-pulse rounded-control bg-fill" />
+					<div className="h-44">
+						<Skeleton corner="control" motion="pulse" />
+					</div>
+					<Skeleton corner="control" height="control" motion="pulse" />
+					<div className="w-2/3">
+						<Skeleton corner="control" height="control" motion="pulse" />
+					</div>
 				</div>
 			</FloatingPanel>
 		);
@@ -177,6 +187,7 @@ export function MediaDetailPanel({
 					<input
 						ref={replaceInputRef}
 						type="file"
+						name="file"
 						tabIndex={-1}
 						aria-hidden="true"
 						aria-label={m.media.replace}
@@ -209,22 +220,25 @@ export function MediaDetailPanel({
 			}
 		>
 			<div className="flex flex-col gap-5">
-				<div className="flex h-44 w-full items-center justify-center overflow-hidden rounded-control bg-fill">
-					{isImage ? (
-						<img src={detail.url} alt={detail.filename} className="h-full w-full object-cover" />
-					) : (
-						<div className="flex flex-col items-center gap-2 text-ink-soft">
-							<Icon icon={NonImageIcon} size="lg" />
-							<span className="font-mono text-type-caption">{mediaKindLabel(detail.mime_type)}</span>
-						</div>
-					)}
+				<div className="h-44 w-full">
+					<Thumbnail size="preview">
+						{isImage ? (
+							<img src={detail.url} alt={detail.filename} className="h-full w-full object-cover" />
+						) : (
+							<span className="flex flex-col items-center gap-2">
+								<Icon icon={NonImageIcon} size="lg" />
+								<span className="font-mono text-type-caption">{mediaKindLabel(detail.mime_type)}</span>
+							</span>
+						)}
+					</Thumbnail>
 				</div>
 
-				<section className="flex flex-col gap-3 border-line-soft border-b pb-5">
+				<section className="flex flex-col gap-3">
 					<MediaNameField key={detail.id} detail={detail} pending={pending} onRename={onRename} />
 				</section>
+				<Divider />
 
-				<section className="flex flex-col gap-2 border-line-soft border-b pb-5">
+				<section className="flex flex-col gap-2">
 					<h3 className="m-0 font-bold text-ink text-type-label">{m.media.infoSection}</h3>
 					<dl className="m-0 flex flex-col gap-2 text-type-menu">
 						<div className="flex items-center gap-3">
@@ -241,6 +255,7 @@ export function MediaDetailPanel({
 						</div>
 					</dl>
 				</section>
+				<Divider />
 
 				<MediaDetailUsesSection uses={detail.uses} loading={usesLoading} onOpenEntry={onOpenEntry} />
 			</div>

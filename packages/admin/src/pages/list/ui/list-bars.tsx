@@ -1,85 +1,73 @@
-import { BulkActionBar, Button, Icon, Pager } from "@monti-cms/ui";
-import { Trash2 } from "lucide-react";
-import type { Folder } from "../../../data/types.ts";
-import { BulkMoveFolderMenu } from "../../../entities/folder/ui/folder-dialogs.tsx";
+import { Button, LocaleMenu } from "@monti-cms/ui";
+import { MixedBulkBar } from "../../../entities/folder/ui/mixed-bulk-bar.tsx";
+import { StatusBarStart, useStatusBarContext } from "../../../entities/plugin/ui/status-bar-scope.tsx";
+import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
+import { localeName } from "../../../shared/i18n/format.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 
-const PAGE_SIZES = [25, 50, 100] as const;
-
-export interface ListPagerProps {
-	page: number;
-	totalPages: number;
-	pageSize: 25 | 50 | 100;
-	onPageChange: (nextPage: number) => void;
-	onPageSizeChange: (nextSize: 25 | 50 | 100) => void;
+export interface ListStatusBarProps {
+	collection: string;
+	/** 사이트 언어. 둘 이상일 때만 언어 메뉴가 선다. */
+	locales: readonly string[];
+	/** 목록이 보는 언어. */
+	locale: string;
+	onSelectLocale: (locale: string) => void;
 }
 
-/** 상태 줄 왼쪽의 목록 쪽 이동과 쪽당 글 수. */
-export function ListPager({ page, totalPages, pageSize, onPageChange, onPageSizeChange }: ListPagerProps) {
+/** 앱 공통 상태 줄에 목록의 맥락을 알리고, 다국어 사이트면 왼쪽에 언어 메뉴를 꽂는다. */
+export function ListStatusBar({ collection, locales, locale, onSelectLocale }: ListStatusBarProps) {
 	const m = useMessages();
+	useStatusBarContext({ screen: "list", collection, locale });
 	return (
-		<Pager
-			page={page}
-			totalPages={totalPages}
-			previousLabel={m.list.previous}
-			nextLabel={m.list.next}
-			onPageChange={onPageChange}
-			pageSize={pageSize}
-			pageSizes={PAGE_SIZES}
-			pageSizeLabel={m.list.pageSize}
-			formatPageSize={m.list.perPage}
-			onPageSizeChange={onPageSizeChange}
-		/>
+		<StatusBarStart>
+			{locales.length > 1 ? (
+				<LocaleMenu
+					scope="site"
+					locales={locales.map((code) => ({ code, name: localeName(code, code) }))}
+					value={locale}
+					onValueChange={onSelectLocale}
+					labels={m.editor.translation.menu}
+				/>
+			) : null}
+		</StatusBarStart>
 	);
 }
 
 export interface ListBulkBarProps {
 	count: number;
 	pending: boolean;
-	folders: readonly Folder[];
-	allIds: string[];
+	/** 고른 글 가운데 발행할 수 있는 것. 폴더는 들어가지 않는다. */
 	publishIds: string[];
 	unpublishIds: string[];
-	hasPublished: boolean;
 	onClear: () => void;
-	onBulkMove: (ids: string[], folderId: string | null) => void;
+	onBulkMove: () => void;
 	onBulkPublish: (ids: string[]) => void;
 	onBulkUnpublish: (ids: string[]) => void;
-	onBulkTrash: (ids: string[], hasPublished: boolean) => void;
+	onBulkTrash: () => void;
 }
 
 /** 하단 중앙 플로팅 일괄 작업 막대. */
 export function ListBulkBar({
 	count,
 	pending,
-	folders,
-	allIds,
 	publishIds,
 	unpublishIds,
-	hasPublished,
 	onClear,
 	onBulkMove,
 	onBulkPublish,
 	onBulkUnpublish,
 	onBulkTrash,
 }: ListBulkBarProps) {
-	const m = useMessages();
+	const copy = usePublishCopy();
 	return (
-		<BulkActionBar
-			count={count}
-			label={m.list.bulk.toolbarLabel}
-			selectedLabel={m.list.bulk.selectedCount(count)}
-			clearLabel={m.list.bulk.clear}
-			onClear={onClear}
-		>
-			<BulkMoveFolderMenu folders={folders} pending={pending} onSelect={(folderId) => onBulkMove(allIds, folderId)} />
+		<MixedBulkBar count={count} pending={pending} onClear={onClear} onBulkMove={onBulkMove} onBulkTrash={onBulkTrash}>
 			<Button
 				variant="quiet"
 				size="md"
 				disabled={pending || publishIds.length === 0}
 				onClick={() => onBulkPublish(publishIds)}
 			>
-				{m.list.bulk.publish}
+				{copy.publish}
 			</Button>
 			<Button
 				variant="quiet"
@@ -87,13 +75,8 @@ export function ListBulkBar({
 				disabled={pending || unpublishIds.length === 0}
 				onClick={() => onBulkUnpublish(unpublishIds)}
 			>
-				{m.list.bulk.unpublish}
+				{copy.unpublish}
 			</Button>
-			<span aria-hidden="true" className="mx-1 h-4.5 w-px bg-line" />
-			<Button variant="danger" size="md" disabled={pending} onClick={() => onBulkTrash(allIds, hasPublished)}>
-				<Icon icon={Trash2} size="sm" />
-				{m.list.bulk.toTrash}
-			</Button>
-		</BulkActionBar>
+		</MixedBulkBar>
 	);
 }

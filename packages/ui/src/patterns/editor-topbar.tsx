@@ -1,51 +1,50 @@
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button, Icon } from "../foundation.ts";
+import { cn } from "../lib/utils.ts";
+import { CORNER_CAPSULE, cornerSurface, useEditorCorners } from "./editor-corners.ts";
 
 export interface EditorTopbarProps {
 	/** 목록으로 돌아가는 버튼을 눌렀을 때. 없으면 버튼을 두지 않는다. */
 	onBack?: () => void;
-	/** 돌아가는 버튼의 글자(`글 목록`). */
+	/** 돌아가는 버튼의 이름(`글 목록`). 화면에는 아이콘만 보인다. */
 	backLabel?: string;
-	title?: ReactNode;
-	/** 제목 옆 칸: 상태·판 통합 선택 등. */
-	meta?: ReactNode;
 	/** 오른쪽 끝: 저장 시각 · 미리보기 · 글 설정 · 발행하기. */
 	actions?: ReactNode;
+	/** 묶음을 떠 있는 캡슐로 띄울지. 없으면 `EditorShell` 안에서는 본문 스크롤을 따르고, 밖에서는 띄우지 않는다. */
+	floating?: boolean;
 }
 
 /**
- * 편집 화면 맨 위 줄. 선 없이 본문 바탕 위에 서고, 왼쪽에 `< 글 목록` · 제목 · 판, 오른쪽 끝에 할 일 버튼들이 선다.
- * 줄이 컨테이너(`@container`)라 안의 할 일 버튼이 줄 폭에 따라 줄어들 수 있고, 좁아져도 제목은 48px 아래로 줄지 않는다.
+ * 편집 판의 좌상단(`<` 돌아가기 버튼 하나)과 우상단(할 일 버튼들) 모서리에 서는 두 묶음. `EditorShell` 안에서는 본문 위에 겹쳐
+ * 서고, 가운데는 비어 있어 아래의 글을 그대로 누르고 고를 수 있다. 밖에 따로 세우면 제 높이를 가진 한 줄이다.
+ * 줄이 컨테이너(`@container`)라 안의 할 일 버튼이 줄 폭에 따라 줄어들 수 있다.
  */
-export function EditorTopbar({ onBack, backLabel = "글 목록", title, meta, actions }: EditorTopbarProps) {
+export function EditorTopbar({ onBack, backLabel = "글 목록", actions, floating }: EditorTopbarProps) {
+	const corners = useEditorCorners();
+	const isFloating = floating ?? corners?.floating ?? false;
+	const surface = cornerSurface(isFloating);
 	return (
 		<header
 			data-slot="editor-topbar"
-			className="@container flex h-13 flex-none items-center gap-2.5 bg-block px-2.5 font-sans text-ink"
+			data-floating={isFloating || undefined}
+			className={cn(
+				"@container flex items-start gap-2 p-2 font-sans text-ink",
+				onBack ? "justify-between" : "justify-end",
+				corners ? "pointer-events-none absolute inset-x-0 top-0 z-20" : "relative w-full",
+			)}
 		>
 			{onBack ? (
-				<Button variant="quiet" size="md" iconOnly aria-label={backLabel} onClick={onBack}>
-					<Icon icon={ChevronLeft} />
-				</Button>
-			) : null}
-			{title === undefined ? null : (
-				<h1 data-slot="editor-topbar-title" className="m-0 min-w-12 truncate font-semibold text-type-body">
-					{title}
-				</h1>
-			)}
-			{meta ? (
-				<div data-slot="editor-topbar-meta" className="flex flex-none items-center">
-					{meta}
+				<div data-slot="editor-topbar-start" {...surface} className={cn(CORNER_CAPSULE, "flex-none")}>
+					<Button variant="quiet" size="md" iconOnly aria-label={backLabel} onClick={onBack}>
+						<Icon icon={ChevronLeft} />
+					</Button>
 				</div>
 			) : null}
 			{actions ? (
-				<>
-					<div className="min-w-0 flex-1" />
-					<div data-slot="editor-topbar-actions" className="flex flex-none items-center gap-2">
-						{actions}
-					</div>
-				</>
+				<div data-slot="editor-topbar-actions" {...surface} className={cn(CORNER_CAPSULE, "flex-none gap-1.5")}>
+					{actions}
+				</div>
 			) : null}
 		</header>
 	);

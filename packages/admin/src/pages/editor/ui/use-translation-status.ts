@@ -16,6 +16,14 @@ interface UseTranslationStatusInput {
 	pushToast: (toast: Omit<EditorToast, "id">) => void;
 }
 
+/** 보낼 원문 확인 하나. */
+interface Confirmation {
+	change: StatusChange;
+	saveFirst: boolean;
+	/** 적혔는지 알린다. */
+	settle: (written: boolean) => void;
+}
+
 /** 번역 글의 원문과 확인 상태를 읽고, 확인한 것을 하나씩 적는다. 어느 쪽을 읽지 못해도 번역 편집은 막지 않는다. */
 export function useTranslationStatus({ translation, session, pushToast }: UseTranslationStatusInput) {
 	const client = useAdminClient();
@@ -27,33 +35,59 @@ export function useTranslationStatus({ translation, session, pushToast }: UseTra
 	const sourceOptions = entryQueries.detail(client, id, source_locale);
 	const sourceQuery = useQuery({ ...sourceOptions, enabled, retry: false });
 	const statusQuery = useQuery({ ...statusOptions, enabled, retry: false });
-	// 같은 항목을 연달아 두 번 누르면 state가 바뀌기 전이라 ref로 막는다. 다른 항목은 바로 받는다.
-	const inFlight = useRef(new Set<string>());
+	// 항목마다 보내는 중인 확인과 그다음에 보낼 확인. 연달아 누르면 state가 바뀌기 전이라 ref로 둔다. 다른 항목은 바로 받는다.
+	const lanes = useRef(new Map<string, [Confirmation, Confirmation?]>());
 
-	/** 원문과 확인 상태를 다시 읽는다. 확인은 서버의 지금 원문에 적히므로, 보고 있던 원문이 옛것일 수 있다. */
+	/** 원문과 확인 상태, 목록의 `원문 바뀜` 표시를 다시 읽는다. 확인은 서버의 지금 원문에 적히므로, 보고 있던 원문이 옛것일 수 있다. */
 	const reread = () => {
 		for (const { queryKey } of [sourceOptions, statusOptions, entryQueries.translationCounts(client, id)]) {
 			void queryClient.invalidateQueries({ queryKey, exact: true });
 		}
+		void queryClient.invalidateQueries({ queryKey: [...entryQueries.all, "outdatedCounts"] });
 	};
 
-	/** 원문 확인 하나를 적는다. `saveFirst`면 저장하지 않은 번역을 먼저 저장하고, 저장하지 못하면 적지 않는다. */
-	async function confirm(key: string, change: StatusChange, { saveFirst = false } = {}): Promise<void> {
-		if (!session || inFlight.current.has(key)) return;
-		inFlight.current.add(key);
+	/** 확인 하나를 보내고 적혔는지 돌려준다. 줄에 서 있는 동안 글을 버리고 나갔으면 저장도 확인도 보내지 않는다. */
+	async function send({ change, saveFirst }: Confirmation): Promise<boolean> {
+		if (!session || session.isDiscarded()) return false;
 		try {
-			if (saveFirst && isDirty(session.getState()) && !(await session.save())) return;
+			if (saveFirst && isDirty(session.getState()) && !(await session.save())) return false;
 			const answer = await client.translationStatus.update({ id, locale, ...change });
 			// 이 확인보다 먼저 떠난 조회가 나중에 와서 덮지 않게 하고, 다시 읽어 서버와 맞춘다.
 			await queryClient.cancelQueries({ queryKey: statusOptions.queryKey });
 			queryClient.setQueryData(statusOptions.queryKey, (held) => held && withConfirmed(held, answer, change));
 			reread();
+			return true;
 		} catch (error) {
 			reread();
 			pushToast({ message: errorMessage(m, error), tone: "danger" });
-		} finally {
-			inFlight.current.delete(key);
+			return false;
 		}
+	}
+
+	/**
+	 * 원문 확인 하나를 적는다. `saveFirst`면 저장하지 않은 번역을 먼저 저장하고, 저장하지 못하면 적지 않는다. 같은 항목을 보내는 중이면
+	 * 똑같은 확인은 버리고, 다른 확인은 마지막 것 하나만 이어서 보낸다. 적혔는지를 돌려준다.
+	 */
+	const confirm = (key: string, change: StatusChange, { saveFirst = false } = {}) =>
+		new Promise<boolean>((settle) => {
+			const next: Confirmation = { change, saveFirst, settle };
+			const lane = lanes.current.get(key);
+			if (!lane) return void drain(key, next);
+			const latest = lane[1] ?? lane[0];
+			if (JSON.stringify(latest.change) === JSON.stringify(change)) return settle(false);
+			lane[1]?.settle(false);
+			lane[1] = next;
+		});
+
+	async function drain(key: string, first: Confirmation) {
+		let current: Confirmation | undefined = first;
+		while (current) {
+			const lane: [Confirmation, Confirmation?] = [current];
+			lanes.current.set(key, lane);
+			current.settle(await send(current));
+			current = lane[1];
+		}
+		lanes.current.delete(key);
 	}
 
 	return {
@@ -65,13 +99,13 @@ export function useTranslationStatus({ translation, session, pushToast }: UseTra
 			if (statusQuery.isLoadingError) void statusQuery.refetch();
 		},
 		confirmField: (key: string) => void confirm(`field:${key}`, { fields: { [key]: true } }),
-		/** 블록의 기록을 바꾼다. `null`이면 기록을 지운다. `saveFirst`가 참이면 초안을 먼저 저장한다. */
+		/** 블록의 기록을 바꾸고 적혔는지 돌려준다. `null`이면 기록을 지운다. `saveFirst`가 참이면 초안을 먼저 저장한다. */
 		confirmBlock: (
 			blockId: string,
 			record: { link: string } | { exclude: true } | null,
 			options?: { saveFirst?: boolean },
 		) =>
-			void confirm(
+			confirm(
 				`block:${blockId}`,
 				{ blocks: { [blockId]: record } },
 				{ saveFirst: options?.saveFirst ?? (record !== null && "link" in record) },

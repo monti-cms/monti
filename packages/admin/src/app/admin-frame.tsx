@@ -1,11 +1,11 @@
 import {
 	Icon,
 	MontiEyes,
-	MontiLauncher,
 	SegmentedControl,
 	Sidebar,
 	SidebarGroup,
 	SidebarItem,
+	Skeleton,
 	WorkspaceShell,
 } from "@monti-cms/ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
@@ -22,32 +22,21 @@ import {
 	Trash2,
 	Wrench,
 } from "lucide-react";
-import { createContext, type ReactNode, useContext, useEffect } from "react";
-import { useAiDock } from "../entities/ai/api/ai-dock.tsx";
+import { type ReactNode, useEffect } from "react";
 import { entryQueries } from "../entities/entry/api/queries.ts";
 import { mediaQueries } from "../entities/media/api/queries.ts";
+import { StatusBarFloating } from "../entities/plugin/ui/status-bar-floating.tsx";
+import { StatusBarProvider, useStatusBarState } from "../entities/plugin/ui/status-bar-store.tsx";
+import { StatusBarView } from "../entities/plugin/ui/status-bar-view.tsx";
 import { configQueries, schemaQueries } from "../entities/schema/api/queries.ts";
 import { useAdminClient } from "../shared/api/provider.tsx";
 import { useMessages } from "../shared/i18n/i18n.tsx";
 import { usePref } from "../shared/settings/prefs.ts";
 
 // 앱 최상위 틀(`WorkspaceShell` + `Sidebar`). 사이드바는 접으면 아이콘 줄로 남는다.
-// 흰 판 아래 틀 위 유틸 바에 서는 `MontiLauncher`를 컨텍스트로 제공한다.
+// 화면 아래 공통 상태 줄과 우하단 창은 여기 하나만 서서, 화면을 옮겨도 열린 팝업이 남는다.
 
 const COLLECTION_ICONS = { tags: Tag } as const;
-
-export interface FrameControls {
-	/** 상태 줄(`StatusBar.assistant`)에 놓을 `MontiLauncher` 버튼. */
-	aiLauncher: ReactNode;
-}
-
-const FrameControlsContext = createContext<FrameControls | null>(null);
-
-export function useFrameControls(): FrameControls {
-	const value = useContext(FrameControlsContext);
-	if (value === null) throw new Error("useFrameControls는 AdminFrame 안에서만 호출할 수 있다");
-	return value;
-}
 
 function useActive(): string {
 	const { pathname } = useLocation();
@@ -85,10 +74,9 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 			brand={<MontiEyes size="sm" />}
 			siteName={
 				config.isLoading ? (
-					<span
-						aria-hidden="true"
-						className="inline-block h-4 w-24 animate-delayed-reveal rounded-mark bg-fill align-middle"
-					/>
+					<span className="inline-flex w-24 align-middle">
+						<Skeleton corner="mark" height="line" motion="delayed" />
+					</span>
 				) : (
 					(config.data?.name ?? "Monti")
 				)
@@ -134,10 +122,14 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 				{schema.isLoading && collections.length === 0 ? (
 					<>
 						<li aria-hidden="true" className="flex h-8 animate-delayed-reveal items-center px-2.5">
-							<span className="h-3.5 w-full max-w-16 rounded-mark bg-fill" />
+							<span className="w-full max-w-16">
+								<Skeleton corner="mark" height="text" />
+							</span>
 						</li>
 						<li aria-hidden="true" className="flex h-8 animate-delayed-reveal items-center px-2.5">
-							<span className="h-3.5 w-full max-w-12 rounded-mark bg-fill" />
+							<span className="w-full max-w-12">
+								<Skeleton corner="mark" height="text" />
+							</span>
 						</li>
 					</>
 				) : (
@@ -177,8 +169,16 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 }
 
 export function AdminFrame({ children }: { children: ReactNode }) {
+	return (
+		<StatusBarProvider>
+			<FrameShell>{children}</FrameShell>
+		</StatusBarProvider>
+	);
+}
+
+function FrameShell({ children }: { children: ReactNode }) {
 	const [collapsed, setCollapsed] = usePref("sidebarCollapsed");
-	const ai = useAiDock();
+	const { popup, floatingBarOpen } = useStatusBarState();
 
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
@@ -191,16 +191,14 @@ export function AdminFrame({ children }: { children: ReactNode }) {
 		return () => window.removeEventListener("keydown", onKeyDown);
 	}, [collapsed, setCollapsed]);
 
-	const aiLauncher = <MontiLauncher active={ai.open} badgeCount={ai.pending} onClick={ai.toggle} />;
-
 	return (
-		<FrameControlsContext.Provider value={{ aiLauncher }}>
-			<WorkspaceShell>
-				<div className="flex h-full min-h-0 flex-1">
-					<AdminSidebar collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} />
-					<div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
-				</div>
-			</WorkspaceShell>
-		</FrameControlsContext.Provider>
+		<WorkspaceShell
+			sidebar={<AdminSidebar collapsed={collapsed} onToggle={() => setCollapsed(!collapsed)} />}
+			offsetFloatingBar={floatingBarOpen}
+			floatingPanel={popup === null ? undefined : <StatusBarFloating />}
+		>
+			<div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+			<StatusBarView />
+		</WorkspaceShell>
 	);
 }

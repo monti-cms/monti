@@ -11,9 +11,13 @@ import {
 	ScrollArea,
 	Select,
 } from "../foundation.ts";
+import { AiChatPanel } from "./ai-chat-panel.tsx";
 import { Anchored } from "./anchored.tsx";
 import { Dialog } from "./dialog.tsx";
+import { EditorShell } from "./editor-shell.tsx";
+import { FloatingPanel } from "./floating-panel.tsx";
 import { PageShell, WorkspaceShell } from "./page-shell.tsx";
+import { Sidebar } from "./sidebar.tsx";
 import { TableAddStrip } from "./table-grips.tsx";
 
 // 화면과 떠 있는 판의 쌓임. 누르기는 그 자리에 실제로 있는 요소(`elementFromPoint`)에 보내, 막이 화면을 덮는지까지 본다.
@@ -47,11 +51,11 @@ async function pressAt(element: Element, keys: "[MouseLeft]" | "[MouseRight]" = 
 
 const menuClosed = () => waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
 
-function SizeMenu(props: Partial<MenuProps>) {
+function SortMenu(props: Partial<MenuProps>) {
 	return (
-		<Menu trigger={<Button>25개씩</Button>} {...props}>
-			<MenuItem>25개씩</MenuItem>
-			<MenuItem>50개씩</MenuItem>
+		<Menu trigger={<Button>정렬</Button>} {...props}>
+			<MenuItem>최신순</MenuItem>
+			<MenuItem>이름순</MenuItem>
 		</Menu>
 	);
 }
@@ -74,7 +78,7 @@ export const MenusOverPage: Story = {
 						<Folder name="가이드" />
 						<Folder name="소식" />
 					</div>
-					<SizeMenu align="end" />
+					<SortMenu align="end" />
 				</div>
 			</PageShell>
 		),
@@ -82,7 +86,7 @@ export const MenusOverPage: Story = {
 	play: async ({ canvas }) => {
 		const guide = canvas.getByRole("button", { name: "가이드" });
 		const news = canvas.getByRole("button", { name: "소식" });
-		await userEvent.click(canvas.getByRole("button", { name: "25개씩" }));
+		await userEvent.click(canvas.getByRole("button", { name: "정렬" }));
 		const menu = await screen.findByRole("menu");
 		await waitFor(() => expect(menu).toContainElement(hitAt(menu) as HTMLElement));
 		await pressAt(news);
@@ -110,7 +114,7 @@ export const MenusInDialog: Story = {
 					title="미디어 고르기"
 					headerActions={
 						<>
-							<SizeMenu align="end" />
+							<SortMenu align="end" />
 							<Select
 								size="sm"
 								aria-label="종류"
@@ -131,7 +135,7 @@ export const MenusInDialog: Story = {
 		const choose = screen.getByRole("button", { name: "선택" });
 		await waitFor(() => expect(hitAt(choose)).toBe(choose));
 
-		await userEvent.click(screen.getByRole("button", { name: "25개씩" }));
+		await userEvent.click(screen.getByRole("button", { name: "정렬" }));
 		const menu = await screen.findByRole("menu");
 		await waitFor(() => expect(menu).toContainElement(hitAt(menu) as HTMLElement));
 		await pressAt(choose);
@@ -217,5 +221,129 @@ export const ToolFirstFrame: Story = {
 		await new Promise((done) => setTimeout(done, 100));
 		watch.disconnect();
 		await expect([...seen]).toEqual([placed]);
+	},
+};
+
+/** 떠 있는 칸(`workspace-floating`)과 그 안 창의 높이. */
+function floatingHeights(canvasElement: HTMLElement) {
+	const slot = canvasElement.querySelector('[data-slot="workspace-floating"]') as HTMLElement;
+	const panel = slot.querySelector('[data-slot="floating-panel"]') as HTMLElement;
+	return { slot: slot.getBoundingClientRect(), panel: panel.getBoundingClientRect() };
+}
+
+export const ShortPopup: Story = {
+	name: "회귀: 짧은 팝업은 내용 높이로 서고 상태 줄 바로 위 바닥에 붙는다",
+	args: {
+		children: <PageShell>{null}</PageShell>,
+		floatingPanel: (
+			<FloatingPanel surface="floating" height="auto" title="배포" onClose={fn()}>
+				<p className="m-0 text-type-body">마지막 배포 · 3분 전</p>
+			</FloatingPanel>
+		),
+	},
+	play: async ({ canvasElement }) => {
+		const { slot, panel } = floatingHeights(canvasElement);
+		await expect(panel.height).toBeLessThan(200);
+		await expect(panel.bottom).toBe(slot.bottom);
+	},
+};
+
+export const LongPopup: Story = {
+	name: "회귀: 긴 팝업은 칸 높이에서 멈추고 본문이 제 안에서 스크롤한다",
+	args: {
+		children: <PageShell>{null}</PageShell>,
+		floatingPanel: (
+			<FloatingPanel surface="floating" height="auto" title="배포" onClose={fn()}>
+				{Array.from({ length: 60 }, (_, index) => `배포 기록 ${index + 1}`).map((line) => (
+					<p key={line} className="m-0 text-type-body">
+						{line}
+					</p>
+				))}
+			</FloatingPanel>
+		),
+	},
+	play: async ({ canvasElement }) => {
+		const { slot, panel } = floatingHeights(canvasElement);
+		await expect(panel.height).toBe(slot.height);
+		const viewport = canvasElement.querySelector(
+			'[data-slot="workspace-floating"] [data-slot="scroll-area-viewport"]',
+		) as HTMLElement;
+		await expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight);
+	},
+};
+
+export const MontiWindow: Story = {
+	name: "회귀: Monti 창은 내용과 상관없이 칸 높이를 다 채운다",
+	args: {
+		children: <PageShell>{null}</PageShell>,
+		floatingPanel: <AiChatPanel empty onClose={fn()} />,
+	},
+	play: async ({ canvasElement }) => {
+		const { slot, panel } = floatingHeights(canvasElement);
+		await expect(panel.height).toBe(slot.height);
+	},
+};
+
+export const FloatingOverSidePanel: Story = {
+	name: "회귀: 뜨는 창은 오른쪽 패널이 열려 있어도 같은 자리에서 그 위에 뜨고, 좁아도 사이드바를 덮지 않는다",
+	args: {
+		sidebar: <Sidebar siteName="Monti">{null}</Sidebar>,
+		children: (
+			<PageShell
+				sidePanel={
+					<FloatingPanel title="상세" onClose={fn()}>
+						{null}
+					</FloatingPanel>
+				}
+			>
+				{null}
+			</PageShell>
+		),
+		floatingPanel: <AiChatPanel empty onClose={fn()} />,
+	},
+	play: async ({ canvasElement }) => {
+		const box = (slot: string) =>
+			(canvasElement.querySelector(`[data-slot="${slot}"]`) as HTMLElement).getBoundingClientRect();
+		const shell = canvasElement.querySelector('[data-slot="workspace-shell"]') as HTMLElement;
+		shell.style.width = "1008px";
+		await expect(box("workspace-main").width).toBe(768);
+		await expect(box("workspace-main").right - box("workspace-floating").right).toBe(20);
+		await expect(box("workspace-floating").left).toBeGreaterThanOrEqual(box("sidebar").right);
+	},
+};
+
+/** 사이드바의 글 끝에서 흰 판까지의 거리는 사이드바의 오른쪽 여백(12px)뿐이다. 목록 틀과 편집기 틀이 같다. */
+export const SidebarGutter: Story = {
+	name: "회귀: 사이드바 옆의 판은 왼쪽 여백을 겹쳐 두지 않고, 사이드바가 없으면 좌우 8px을 둔다",
+	args: { children: null },
+	render: () => (
+		<>
+			{["with", "without"].map((name) => (
+				<div key={name} data-testid={name}>
+					<WorkspaceShell sidebar={name === "with" ? <Sidebar siteName="Monti">{null}</Sidebar> : undefined}>
+						<PageShell>{null}</PageShell>
+						<EditorShell>{null}</EditorShell>
+					</WorkspaceShell>
+				</div>
+			))}
+		</>
+	),
+	play: async ({ canvas }) => {
+		const gaps = (testId: string) => {
+			const root = canvas.getByTestId(testId);
+			const main = (root.querySelector('[data-slot="workspace-main"]') as HTMLElement).getBoundingClientRect();
+			return ["page-shell-main", "editor-shell-main"].map((name) => {
+				const box = (root.querySelector(`[data-slot="${name}"]`) as HTMLElement).getBoundingClientRect();
+				return [box.left - main.left, main.right - box.right];
+			});
+		};
+		await expect(gaps("with")).toEqual([
+			[0, 8],
+			[0, 8],
+		]);
+		await expect(gaps("without")).toEqual([
+			[8, 8],
+			[8, 8],
+		]);
 	},
 };

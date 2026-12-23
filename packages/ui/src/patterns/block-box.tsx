@@ -146,3 +146,16 @@ export function BlockBarPlace({ placement = "inset-top-right", align = "right", 
 		</div>
 	);
 }
+
+export interface BlockImageProps {
+	src: string;
+	/** 대체 텍스트. 꾸밈 그림이면 빈 글자. */
+	alt: string;
+}
+
+/** 본문 그림 블록의 그림. `BlockBox corner="block"` 안을 폭 가득 채우고 같은 모서리로 잘린다. 본문 끌기와 섞이지 않게 그림 끌기는 막는다. */
+export function BlockImage({ src, alt }: BlockImageProps) {
+	return (
+		<img data-slot="block-image" src={src} alt={alt} draggable={false} className="block h-auto w-full rounded-block" />
+	);
+}

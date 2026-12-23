@@ -47,6 +47,10 @@ export const fieldFocus =
 export const fieldInvalid =
 	"aria-invalid:tone-danger aria-invalid:text-danger aria-invalid:not-focus-visible:border-danger-line";
 
+/** 꺼진 글 칸. 고칠 수 없어도 값은 읽어야 하므로 흐리지 않고, 면을 낮추고 글자를 `ink-soft`로 쓴다(어두운 떠 있는 판에서도 대비 4.5 이상). */
+export const fieldDisabled =
+	"disabled:cursor-not-allowed disabled:bg-fill/60 disabled:text-ink-soft dark:disabled:placeholder:text-ink-soft";
+
 /** 입력칸 묶음(`InputGroup` · 태그 칸)의 오류. 안의 칸이 오류이면 바깥 상자가 `fieldInvalid`와 같은 면 · 테두리 · 글자색이 된다(글자색에서 `state-layer`의 색이 나온다). */
 export const fieldGroupInvalid =
 	"has-aria-invalid:tone-danger has-aria-invalid:text-danger has-aria-invalid:not-has-focus-visible:border-danger-line";

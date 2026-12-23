@@ -24,6 +24,8 @@ export interface SettingsPanelProps {
 	onFieldChange: (key: string, value: unknown) => void;
 	/** 번역 글에서 칸 이름 옆에 설 원문 상태 단추. */
 	renderSource?: (key: string, label: string) => ReactNode;
+	/** 번역 글의 원문 값. 빈 글자 칸에 자리 표시로 보인다. */
+	sourceValues?: Record<string, unknown>;
 	onClose?: () => void;
 }
 
@@ -44,6 +46,7 @@ export function EntryMetadataForm({
 	onSlugChange,
 	onFieldChange,
 	renderSource,
+	sourceValues,
 }: Omit<SettingsPanelProps, "onClose" | "loading">) {
 	const m = useMessages();
 	const resolvedSlugError = slugError ?? (missingKeys.includes("slug") ? m.editor.panel.slug : undefined);
@@ -69,6 +72,7 @@ export function EntryMetadataForm({
 				onCreateRelation={onCreateRelation}
 				onChange={onFieldChange}
 				renderSource={renderSource}
+				sourceValues={sourceValues}
 			/>
 		</div>
 	);

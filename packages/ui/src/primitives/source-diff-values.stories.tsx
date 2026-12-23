@@ -23,8 +23,10 @@ const meta = {
 	},
 	decorators: [
 		(Story) => (
-			<div data-monti-surface="popover" className="w-88 rounded-around-3 bg-popover p-4 shadow-float">
-				<Story />
+			<div data-monti-surface="popover" className="w-88 rounded-around-3 bg-popover p-3 shadow-float">
+				<div className="rounded-control border border-line-soft bg-fill px-3 py-2.5">
+					<Story />
+				</div>
 			</div>
 		),
 	],
@@ -33,7 +35,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** 태그 비교: 한 칩 묶음에 남은 값 · 지운 값 · 더한 값을 섞는다. 면 상자 · 줄 이름 · 테두리 · `+` `−`가 없다. */
+/** 태그 비교: 한 칩 묶음에 남은 값 · 지운 값 · 더한 값을 섞는다. 줄 이름 · 테두리 · `+` `−`가 없다. */
 export const Tags: Story = {
 	name: "태그 · 한 묶음",
 	play: async ({ canvas, canvasElement }) => {
@@ -60,7 +62,7 @@ export const TagsEmpty: Story = {
 	},
 };
 
-/** 값 하나(참/거짓 · 선택 · 날짜 · 숫자): 면 · 화살표 없이 판 위 한 줄에 지운 값과 더한 값. */
+/** 값 하나(참/거짓 · 선택 · 날짜 · 숫자): 화살표 없이 한 줄에 지운 값과 더한 값. */
 export const Value: Story = {
 	name: "값 하나",
 	render: () => (
@@ -81,7 +83,7 @@ export const Value: Story = {
 	},
 };
 
-/** 미디어 비교: 판 위 한 줄 묶음에 지운 것은 흐린 그림과 취소선, 더한 것은 굵은 이름. */
+/** 미디어 비교: 한 줄 묶음에 지운 것은 흐린 그림과 취소선, 더한 것은 굵은 이름. */
 export const Media: Story = {
 	name: "미디어",
 	render: () => (
@@ -104,7 +106,7 @@ export const Media: Story = {
 	},
 };
 
-/** 확인하지 않은 칸의 미리보기: 판 위에 바로 채운 면 칩과 미디어 줄. */
+/** 확인하지 않은 칸의 미리보기: 칩과 미디어 줄. */
 export const Previews: Story = {
 	name: "미리보기 · 칩과 미디어",
 	render: () => (

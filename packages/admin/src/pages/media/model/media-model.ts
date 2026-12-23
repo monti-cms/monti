@@ -1,16 +1,13 @@
 import type { MediaDetail } from "../../../data/types.ts";
-import type { MediaPageSize } from "../../../entities/media/model/media-file.ts";
 
 export type MediaViewMode = "grid" | "list";
 
 export interface MediaViewPrefs {
 	view: MediaViewMode;
-	pageSize: MediaPageSize;
 }
 
 const DEFAULT_MEDIA_VIEW_PREFS: MediaViewPrefs = {
 	view: "grid",
-	pageSize: 24,
 };
 
 /** 마지막 점 기준으로 파일 이름과 확장자(`.png`)를 분리한다. 확장자가 없거나 점으로 시작하면 전체가 `stem`이다. */
@@ -29,10 +26,6 @@ export function joinFilename(stem: string, ext: string): string | null {
 	return `${trimmed}${ext}`;
 }
 
-function isMediaPageSize(value: unknown): value is MediaPageSize {
-	return value === 24 || value === 48 || value === 96;
-}
-
 /** 저장된 미디어 보기 설정을 안전하게 해석한다. 손상되었거나 알 수 없는 값은 기본값으로 되돌린다. */
 export function parseMediaViewPrefs(raw: unknown): MediaViewPrefs {
 	let data: unknown = raw;
@@ -47,9 +40,8 @@ export function parseMediaViewPrefs(raw: unknown): MediaViewPrefs {
 		return { ...DEFAULT_MEDIA_VIEW_PREFS };
 	}
 	const record = data as Record<string, unknown>;
-	const view: MediaViewMode = record.view === "list" || record.view === "grid" ? record.view : "grid";
-	const pageSize: MediaPageSize = isMediaPageSize(record.pageSize) ? record.pageSize : 24;
-	return { view, pageSize };
+	const view: MediaViewMode = record.view === "list" ? "list" : "grid";
+	return { view };
 }
 
 export interface UniqueMediaUse {

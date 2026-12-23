@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
-import type { Folder } from "../../../data/types.ts";
+import type { Folder, MediaItem } from "../../../data/types.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -9,8 +9,10 @@ import type { Notice } from "../../../shared/lib/use-notice.ts";
 import { dedupeMediaUses } from "../model/media-model.ts";
 
 export interface MediaTrashConfirmState {
-	kind: "folder" | "file" | "files";
+	/** `mixed`는 폴더와 파일을 함께(또는 폴더 여럿을) 보낸다. */
+	kind: "folder" | "file" | "files" | "mixed";
 	ids: string[];
+	/** 파일을 쓰는 곳의 수. */
 	useCount?: number;
 }
 
@@ -21,7 +23,8 @@ export interface UseMediaTrashInput {
 	showToast: (message: string, undo?: readonly string[]) => void;
 	/** 공용 폴더 작업의 휴지통(잠금 없이 실행). 보냈으면 `true`. */
 	trashFolder: (id: string) => Promise<boolean>;
-	onSetSelectedIds: (ids: readonly string[]) => void;
+	/** 휴지통으로 보낸 것을 선택에서 뺀다. 보내지 못한 것은 골라진 채 남는다. */
+	onDeselect: (ids: readonly string[]) => void;
 	/** 휴지통으로 보낸 파일들. 열린 파일이 있으면 상세를 닫는다. 폴더를 보낸 뒤 그 안에 있었으면 없는 폴더를 바로잡는 쪽이 최상위로 옮긴다. */
 	onFilesTrashed: (ids: readonly string[]) => void;
 }
@@ -33,7 +36,7 @@ export function useMediaTrash({
 	invalidateAll,
 	showToast,
 	trashFolder,
-	onSetSelectedIds,
+	onDeselect,
 	onFilesTrashed,
 }: UseMediaTrashInput) {
 	const client = useAdminClient();
@@ -42,19 +45,19 @@ export function useMediaTrash({
 	const [trashConfirm, setTrashConfirm] = useState<MediaTrashConfirmState | null>(null);
 
 	const executeTrashIds = useCallback(
-		async (ids: readonly string[], kind: "file" | "files") => {
+		async (ids: readonly string[]) => {
 			const { ok, fail, succeeded, firstError } = await runPerEntry(ids, (id) => client.trash.move({ id }));
 			if (ok > 0) {
 				onFilesTrashed(succeeded);
-				if (kind === "files") onSetSelectedIds(ids.filter((id) => !succeeded.includes(id)));
+				onDeselect(succeeded);
 				await invalidateAll();
-				const message = fail > 0 ? m.list.bulkSummary(ok, fail) : ok === 1 ? m.media.removed : m.media.filesTrashed(ok);
+				const message = fail > 0 ? m.list.bulkSummary(ok, fail) : ok === 1 ? m.media.removed : m.list.bulk.trashed(ok);
 				showToast(message, succeeded);
 			} else {
 				showToast(errorMessage(m, firstError));
 			}
 		},
-		[client, invalidateAll, m, onFilesTrashed, onSetSelectedIds, showToast],
+		[client, invalidateAll, m, onDeselect, onFilesTrashed, showToast],
 	);
 
 	const requestTrashFile = useCallback(
@@ -67,34 +70,10 @@ export function useMediaTrash({
 						setTrashConfirm({ kind: "file", ids: [id], useCount: uniqueCount });
 						return;
 					}
-					await executeTrashIds([id], "file");
+					await executeTrashIds([id]);
 				} catch (error) {
 					showToast(errorMessage(m, error));
 				}
-			});
-		},
-		[client, executeTrashIds, m, runGuarded, showToast],
-	);
-
-	const requestBulkTrash = useCallback(
-		async (ids: readonly string[]) => {
-			if (ids.length === 0) return;
-			await runGuarded(async () => {
-				let totalUses = 0;
-				try {
-					const details = await Promise.all(ids.map((id) => client.media.get({ id })));
-					for (const detail of details) {
-						totalUses += dedupeMediaUses(detail.uses).length;
-					}
-				} catch (error) {
-					showToast(errorMessage(m, error));
-					return;
-				}
-				if (totalUses > 0) {
-					setTrashConfirm({ kind: "files", ids: [...ids], useCount: totalUses });
-					return;
-				}
-				await executeTrashIds(ids, "files");
 			});
 		},
 		[client, executeTrashIds, m, runGuarded, showToast],
@@ -104,19 +83,42 @@ export function useMediaTrash({
 		setTrashConfirm({ kind: "folder", ids: [folder.id] });
 	}, []);
 
+	/** 폴더가 있거나 쓰는 곳이 있는 파일이 있으면 먼저 묻는다. */
+	const requestBulkTrash = useCallback(
+		async (folders: readonly Folder[], files: readonly MediaItem[]) => {
+			const ids = [...folders, ...files].map(({ id }) => id);
+			const [folder] = folders;
+			if (folder && ids.length === 1) {
+				requestTrashFolder(folder);
+				return;
+			}
+			await runGuarded(async () => {
+				try {
+					const details = await Promise.all(files.map(({ id }) => client.media.get({ id })));
+					const useCount = details.reduce((count, { uses }) => count + dedupeMediaUses(uses).length, 0);
+					if (folder) setTrashConfirm({ kind: "mixed", ids, useCount });
+					else if (useCount > 0) setTrashConfirm({ kind: "files", ids, useCount });
+					else await executeTrashIds(ids);
+				} catch (error) {
+					showToast(errorMessage(m, error));
+				}
+			});
+		},
+		[client, executeTrashIds, m, requestTrashFolder, runGuarded, showToast],
+	);
+
 	const confirmTrash = useCallback(async () => {
 		if (!trashConfirm) return;
 		const current = trashConfirm;
 		await runGuarded(async () => {
 			setTrashConfirm(null);
 			if (current.kind !== "folder") {
-				await executeTrashIds(current.ids, current.kind);
+				await executeTrashIds(current.ids);
 				return;
 			}
-			const id = current.ids[0] ?? "";
-			await trashFolder(id);
+			if (await trashFolder(current.ids[0] ?? "")) onDeselect(current.ids);
 		});
-	}, [executeTrashIds, runGuarded, trashConfirm, trashFolder]);
+	}, [executeTrashIds, onDeselect, runGuarded, trashConfirm, trashFolder]);
 
 	const handleUndoTrash = useCallback(async () => {
 		const ids = notice?.undo;

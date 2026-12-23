@@ -16,10 +16,10 @@ export interface ScrollAreaProps {
 	 */
 	scroll?: boolean;
 	/**
-	 * 판을 자르는 모서리. 기본 `block`. 안의 `mark` 모서리 표시 · 칩 · 그림이 가장자리에 바로 붙으면(원문 카드의 몸) `mark`다.
-	 * 이미 잘린 틀 안의 평평한 칸(`SourceSplit`의 두 칸)은 `none`으로 모서리를 깎지 않는다.
+	 * 판을 자르는 모서리. 기본 `block`.
+	 * 이미 잘린 틀 안의 칸(`SourceSplit`의 두 칸 · 원문 카드의 우물)은 `none`으로 모서리를 깎지 않는다.
 	 */
-	corner?: "block" | "mark" | "none";
+	corner?: "block" | "none";
 }
 
 /**
@@ -50,7 +50,6 @@ export function ScrollArea({
 				scroll
 					? cn(
 							"relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ring-focus/40 ring-inset has-[>:focus-visible]:ring-2",
-							corner === "mark" && "rounded-mark",
 							corner === "block" && "rounded-block",
 						)
 					: "relative flex min-h-0 min-w-0 flex-auto flex-col"

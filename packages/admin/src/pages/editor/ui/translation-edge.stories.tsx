@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Block } from "../../../data/types.ts";
+import { openStatusPopup } from "../../../fixtures/status-bar.ts";
 import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
 import { EditorPage } from "./editor-page.tsx";
 import { COVER_ID, seedFixtures, TAG_ID } from "./story-fixtures.ts";
@@ -300,7 +301,7 @@ export const PublishedViewReadsSource: Story = {
 		await press("글 설정");
 		const tools = () => [
 			canvas.queryAllByRole("button", { name: /^(연결|번역 안 함|확인)/ }).length > 0,
-			canvas.queryByRole("button", { name: /으로 이동/ }) !== null,
+			canvas.queryByRole("button", { name: /^확인할 일/ }) !== null,
 			canvas.queryByRole("button", { name: "요약 미확인" }) !== null,
 		];
 		await canvas.findByRole("button", { name: "요약 미확인" });
@@ -680,6 +681,9 @@ export const ListMarkersAndFiles: Story = {
 	},
 };
 
+const openIssues = () => openStatusPopup("확인할 일");
+const issueRow = (popup: HTMLElement, name: RegExp) => within(popup).getByRole("button", { name });
+
 const tagged = { ...KO, fields: { ...KO.fields, tags: [TAG_ID] }, blocks: [] };
 const filled = translationScene({
 	locale: "en",
@@ -695,7 +699,8 @@ export const JumpToFilledTags: Story = {
 	name: "회귀: 이미 고른 값이 있는 태그로 바로 가면 값을 지우는 단추가 아니라 입력 칸에 초점이 간다",
 	render: filled.render,
 	play: async ({ canvas }) => {
-		await press("다음 확인 안 한 곳으로 이동 (1곳)");
+		await loadedTitle("Hello");
+		await userEvent.click(issueRow(await openIssues(), /^태그/));
 		await waitFor(() => expect(canvas.getByRole("combobox", { name: "태그" })).toHaveFocus());
 	},
 };
@@ -910,6 +915,8 @@ export const AlignedScrollStaysPut: Story = {
 		await waitFor(() => expect(lastTarget()?.textContent).toContain("!"));
 		expect(Math.abs(vp.scrollTop - beforeType)).toBeLessThan(80);
 
+		// 커서를 둘 때 맨 위로 갔다가 글자를 치며 돌아온다. 돌아온 자리는 다음 프레임의 scroll 이벤트로 기억되므로 그 뒤에 끈다.
+		await new Promise(requestAnimationFrame);
 		const toggle = canvas.getByRole("button", { name: "행 맞춤" });
 		await userEvent.click(toggle);
 		const splitTargetVp = canvasElement.querySelector<HTMLElement>(
@@ -1062,43 +1069,68 @@ const cyclingScene = translationScene({
 });
 
 export const JumpKeepsShortcutFocus: Story = {
-	name: "회귀: 바로 가기 단추에서 Enter를 거듭 눌러도 초점이 단추에 남고, 원문 삭제 카드나 원문 블록의 단추로 옮겨 가지 않는다",
+	name: "회귀: 확인할 일 줄에서 Enter를 눌러도 초점이 그 줄에 남고, 원문 삭제 카드나 원문 블록의 단추로 옮겨 가지 않는다",
 	render: cyclingScene.render,
 	play: async () => {
 		const removedCard = () => screen.queryByRole("dialog", { name: "연결했던 원문이 삭제되었어요" });
-		/** 단추에 초점을 두고 `Enter`를 누른 뒤, 화면이 다 옮겨 간 다음에도 초점이 그 단추에 남는지 본다. */
-		const enterOn = async (name: string, arrived: () => Promise<void> | void) => {
-			const button = await screen.findByRole("button", { name });
+		/** 줄에 초점을 두고 `Enter`를 누른 뒤, 화면이 다 옮겨 간 다음에도 초점이 그 줄에 남는지 본다. */
+		const enterOn = async (name: RegExp, arrived: () => Promise<void> | void) => {
+			const button = issueRow(await openIssues(), name);
 			button.focus();
 			await userEvent.keyboard("{Enter}");
 			await waitFor(arrived);
 			await new Promise((done) => setTimeout(done, 300));
 			expect(document.activeElement).toBe(button);
 		};
-		const outdated = "다음 원문 바뀜으로 이동 (2곳)";
 		await sourceBlock("바뀐 원문");
 		await screen.findByRole("button", { name: "원문 삭제" });
 
-		await enterOn(outdated, async () => expect((await openCard()).textContent).toContain("옛"));
-		await enterOn(outdated, () => {
+		await enterOn(/원문 바뀜/, async () => expect((await openCard()).textContent).toContain("옛"));
+		await enterOn(/원문 삭제/, () => {
 			expect(removedCard()).not.toBeNull();
 			expect(document.querySelector('[data-slot="source-block-card"]')).toBeNull();
 		});
 		expect(screen.getByRole("button", { name: "번역 유지" })).not.toHaveFocus();
-		await enterOn(outdated, async () => {
+		await enterOn(/원문 바뀜/, async () => {
 			expect((await openCard()).textContent).toContain("옛");
 			expect(removedCard()).toBeNull();
 		});
 
-		const unseen = "다음 확인 안 한 곳으로 이동 (2곳)";
 		/** 강조된 원문 블록은 숨던 단추(`번역 안 함`)도 드러난다. */
 		const highlighted = async (content: string) => {
 			const block = await sourceBlock(content);
 			expect(block).toHaveAttribute("data-active", "true");
 			expect(getComputedStyle(within(block).getByRole("button", { name: "번역 안 함" })).opacity).toBe("1");
 		};
-		await enterOn(unseen, () => highlighted("미확인 하나"));
-		await enterOn(unseen, () => highlighted("미확인 둘"));
+		await enterOn(/미확인 하나/, () => highlighted("미확인 하나"));
+		await enterOn(/미확인 둘/, () => highlighted("미확인 둘"));
 		expect([cyclingScene.calls("entries.update"), cyclingScene.calls("translationStatus.update")]).toEqual([[], []]);
+	},
+};
+
+const coverKo = { ...KO, fields: { ...KO.fields, cover: COVER_ID } };
+const coverChanged = translationScene({
+	locale: "en",
+	seed: (fixtures) =>
+		addPost(fixtures, {
+			ko: coverKo,
+			en: { ...EN, fields: { title: "Hello", cover: COVER_ID } },
+			seen: seenOf(coverKo, {}, { fieldsWas: { cover: OTHER_ID } }),
+		}),
+});
+
+export const JumpToChosenMediaFocusesChange: Story = {
+	name: "ADM-TRN-43 확인할 일 팝업에서 이미지가 선택된 미디어 필드로 이동하면 바꾸기 단추로 초점을 옮긴다",
+	render: coverChanged.render,
+	play: async ({ canvas }) => {
+		await loadedTitle("Hello");
+		const closed = canvas.queryByRole("region", { name: "글 설정" });
+		const popup = await openStatusPopup("확인할 일");
+		await userEvent.click(await within(popup).findByRole("button", { name: /대표 이미지/ }));
+		const panel = await canvas.findByRole("region", { name: "글 설정" });
+		// ADM-TRN-43.1
+		expect([closed, panel.isConnected]).toEqual([null, true]);
+		// ADM-TRN-43.2
+		await waitFor(() => expect(within(panel).getByRole("button", { name: "바꾸기" })).toHaveFocus());
 	},
 };

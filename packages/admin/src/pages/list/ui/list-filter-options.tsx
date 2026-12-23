@@ -1,6 +1,7 @@
-import { Button, Checkbox, Icon, PopoverItem, SearchInput, StatusDot } from "@monti-cms/ui";
+import { Button, Checkbox, Divider, Icon, PopoverItem, PopoverRow, SearchInput, StatusDot } from "@monti-cms/ui";
 import { Check } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { ROW_STATUSES, type RowStatus, toggleStatus } from "../model/rows.ts";
 
@@ -14,19 +15,22 @@ const SEARCHABLE_OPTION_COUNT = 8;
 
 function CheckRow({ label, checked, onToggle }: { label: ReactNode; checked: boolean; onToggle: () => void }) {
 	return (
-		<div className="state-layer flex h-8.5 shrink-0 items-center rounded-control">
+		<PopoverRow>
 			<Checkbox fullWidth label={label} checked={checked} onCheckedChange={onToggle} />
-		</div>
+		</PopoverRow>
 	);
 }
 
 function ResetRow({ onReset }: { onReset: () => void }) {
 	const m = useMessages();
 	return (
-		<div className="mt-1 flex shrink-0 justify-end border-line-soft border-t pt-1.5">
-			<Button variant="quiet" size="xs" onClick={onReset}>
-				{m.list.resetColumns}
-			</Button>
+		<div className="mt-1 flex shrink-0 flex-col gap-1.5">
+			<Divider />
+			<div className="flex justify-end">
+				<Button variant="quiet" size="xs" onClick={onReset}>
+					{m.list.resetColumns}
+				</Button>
+			</div>
 		</div>
 	);
 }
@@ -43,14 +47,14 @@ export function StatusFilterOptions({
 	onChange: (next: RowStatus[]) => void;
 	onReset: () => void;
 }) {
-	const m = useMessages();
+	const copy = usePublishCopy();
 	const states = ROW_STATUSES.filter((state) => isMultilingual || state !== "untranslated");
 	return (
 		<div className="flex flex-col gap-0.5">
 			{states.map((state) => (
 				<CheckRow
 					key={state}
-					label={<StatusDot status={state} label={m.list.statusLabels[state]} />}
+					label={<StatusDot status={state} label={copy.statusLabels[state]} />}
 					checked={value.includes(state)}
 					onToggle={() => onChange(toggleStatus(value, state))}
 				/>

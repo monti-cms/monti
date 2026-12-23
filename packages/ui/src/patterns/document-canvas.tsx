@@ -1,14 +1,23 @@
 import type { ReactNode } from "react";
+import { cn } from "../lib/utils.ts";
 
-// 글 한 편을 그리는 공용 도화지. 편집기 · 원문 칸 · 읽기 화면이 모두 이 틀 하나로 위아래 여백, 왼쪽 여백, 오른쪽 여백,
-// 본문 폭(`max-w-2xl`, 672px), 제목과 본문 사이(20px)를 같이 쓴다. 두 칸(원문 | 번역)으로 나눠도 양쪽이 같은 틀이라 글이 같은 자리에 선다.
-// 왼쪽 96px(`ps-24`)은 여백에 서는 것들의 자리다: 원문 상태 · 단추(`SourceMargin` 76px + 사이 10px + 바깥 10px)나
-// 편집기의 `[+][⋮⋮]` 손잡이가 본문 폭과 자리를 밀지 않고 그 안에 선다.
-// 오른쪽 24px(`pe-6`)은 칸 끝에서 5px 떨어진 4px 스크롤 막대를 비킨다. 칸이 본문 폭 + 양쪽 96px(54rem)보다 넓으면 좌우 96px로 같아진다.
-// 위아래는 48px이다. `SourceSplit`이 아래에 막대(`floatingBar`, 바닥 16px + 높이 44px)를 띄우는 동안은 아래만 80px로 늘려,
+// 글 한 편을 그리는 공용 도화지. 편집기 · 원문 칸 · 읽기 화면이 모두 이 틀 하나로 위아래 여백, 좌우 여백,
+// 본문 폭(`max-w-2xl`, 672px), 제목과 본문을 나누는 옅은 선을 같이 쓴다.
+// 좁은 칸의 좌우 여백은 왼쪽 여백에 무엇이 서는지(`gutter`)로 정한다:
+// - `handle`(편집기 · 읽기): 좌우 56px. 편집기의 `[+][⋮⋮]` 손잡이가 왼쪽 여백 안에 서고, 글이 칸 가운데에 온다.
+// - `source`(원문 칸): 왼쪽 96px · 오른쪽 32px. 원문 상태 · 단추(`SourceMargin` 76px + 사이 10px + 바깥 10px)가 왼쪽 여백에 선다.
+// 칸이 본문 폭 + 양쪽 96px(54rem)보다 넓으면 둘 다 좌우 96px이다.
+// 위는 64px이라 맨 위에서 모서리 막대(`EditorTopbar`, 바깥 8px + 높이 40px) 아래로 16px 떨어져 제목이 선다. 아래는 48px이고, `SourceSplit`이 아래에 막대(`floatingBar`, 바닥 16px + 높이 44px)를 띄우는 동안은 80px로 늘려,
 // 맨 아래까지 내려도 마지막 블록이 막대에 가리지 않는다.
 
+const GUTTER = {
+	handle: "px-14 @[54rem]:px-24",
+	source: "ps-24 pe-8 @[54rem]:px-24",
+} as const;
+
 export interface DocumentCanvasProps {
+	/** 좁은 칸에서 왼쪽 여백에 서는 것: 편집기 손잡이(`handle`, 기본)나 원문 상태 · 단추(`source`). */
+	gutter?: keyof typeof GUTTER;
 	/** 제목 위에 놓이는 알림(원문 조회 실패 `다시 시도` 등). */
 	banner?: ReactNode;
 	/** 제목 자리(편집기는 `Textarea variant="title"`, 읽기·원문은 `<h1>`). */
@@ -20,13 +29,15 @@ export interface DocumentCanvasProps {
 }
 
 /** 알림 · 제목 · 본문을 672px 본문 폭에 세로로 쌓는다. 제목 여백(`titleGutter`)은 제목 첫 줄(40px) 가운데, 제목 왼쪽 10px에 선다. */
-export function DocumentCanvas({ banner, title, titleGutter, children }: DocumentCanvasProps) {
+export function DocumentCanvas({ gutter = "handle", banner, title, titleGutter, children }: DocumentCanvasProps) {
 	return (
 		<div data-slot="document-canvas" className="@container flex justify-center">
-			<div className="flex w-full min-w-0 justify-center @[54rem]:px-24 ps-24 pe-6 pt-12 in-data-[floating-bar]:pb-20 pb-12">
+			<div
+				className={cn("flex w-full min-w-0 justify-center pt-16 in-data-[floating-bar]:pb-20 pb-12", GUTTER[gutter])}
+			>
 				<div className="flex w-full min-w-0 max-w-2xl flex-col gap-5">
 					{banner}
-					<div data-slot="document-canvas-title" className="group/title relative">
+					<div data-slot="document-canvas-title" className="group/title relative mb-2 border-line-soft border-b pb-5">
 						{titleGutter ? (
 							// 40px은 `text-type-prose-h1`의 한 줄 높이라, 여백의 단추가 제목 첫 줄 가운데에 선다.
 							<div

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Block } from "../../../data/types.ts";
+import { keyboardFocus, OUTLINED } from "../../../fixtures/keyboard-focus.ts";
 import { ENTRY_ID, mediaFile } from "./story-fixtures.ts";
 import {
 	bodyScene,
@@ -86,6 +87,18 @@ const writesIn = (root: HTMLElement) =>
 			.queryAllByRole(role, { name: WRITES })
 			.map((each) => each.ariaLabel ?? each.textContent),
 	);
+
+export const PublishedFileLink: Story = {
+	name: "회귀: 발행본의 파일 카드는 본문 링크의 밑줄이 붙지 않고 키보드 초점 고리를 그린다",
+	render: published.render,
+	play: async ({ canvasElement }) => {
+		await press("발행 및 글 작업");
+		await userEvent.click(await screen.findByRole("menuitem", { name: "발행본 보기" }));
+		const card = await within(canvasElement).findByRole("link", { name: /guide\.pdf/ });
+		expect(getComputedStyle(card).textDecorationLine).toBe("none");
+		expect(await keyboardFocus(card)).toEqual(OUTLINED);
+	},
+};
 
 export const ReadPublished: Story = {
 	name: "ADM-BLK-25 발행본 읽기 전용 보기에서는 쓰기 컨트롤을 숨기되 대체 텍스트 읽기와 각주 이동은 유지한다",

@@ -1,11 +1,20 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { expect, fireEvent, fn, userEvent, waitFor, within } from "storybook/test";
+import { configure, expect, fireEvent, fn, spyOn, userEvent, waitFor, within } from "storybook/test";
 import type { Entry, Folder, MediaDetail, MediaListInput } from "../../../data/types.ts";
+import {
+	allLoaded,
+	collectByScrolling,
+	failBatchOnce,
+	loadMoreArea,
+	scrollToEnd,
+	waitForFailedBatch,
+} from "../../../fixtures/batches.ts";
 import { shortDoc } from "../../../fixtures/docs.ts";
 import { keyboardFocus, OUTLINED } from "../../../fixtures/keyboard-focus.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
+import { shiftClick } from "../../../fixtures/selecting.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import {
 	createMemoryClient,
@@ -18,6 +27,9 @@ import type { UploadTransport } from "../../../shared/api/upload-transport.ts";
 import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
 import type { OpenEntryTarget } from "./media-detail-panel.tsx";
 import { MediaPage, type MediaSearchState } from "./media-page.tsx";
+
+// `findBy*`와 `waitFor`가 기다리는 최대 시간. 기본값 1초는 느린 CI에서 팝오버가 다 닫히기 전에 끝난다(편집 화면은 `story-harness.tsx`).
+configure({ asyncUtilTimeout: 5000 });
 
 const BASE_TIME = Date.UTC(2026, 11, 10, 9, 0);
 const TINY_PNG_DATA_URL =
@@ -207,7 +219,7 @@ function resetMediaPrefs() {
 }
 
 export const DefaultGrid: Story = {
-	name: "ADM-MED-1 기본 미디어 화면에서 직속 폴더와 파일 그리드, 쪽당 파일 수를 보여 준다",
+	name: "ADM-MED-1 기본 미디어 화면에서 직속 폴더와 파일 그리드를 보여 준다",
 	render: () => {
 		resetMediaPrefs();
 		const client = createStoryClient(() => ({
@@ -244,13 +256,9 @@ export const DefaultGrid: Story = {
 		// ADM-MED-1.3
 		expect(canvas.getByText("CSV · 8 B")).toBeInTheDocument();
 		// ADM-MED-1.4
-		expect(canvas.getByText("24개씩")).toBeInTheDocument();
-		// ADM-MED-1.4
-		expect(canvas.getByText("1 / 1")).toBeInTheDocument();
-		// ADM-MED-1.4
-		expect(canvas.getByRole("button", { name: "이전 쪽" })).toBeDisabled();
-		// ADM-MED-1.4
-		expect(canvas.getByRole("button", { name: "다음 쪽" })).toBeDisabled();
+		expect(canvas.queryByRole("button", { name: /페이지당 파일 수|개씩/ })).toBeNull();
+		// ADM-MED-1.5
+		expect(canvas.queryByRole("button", { name: /이전 쪽|다음 쪽/ })).toBeNull();
 	},
 };
 
@@ -526,52 +534,26 @@ export const SortFiles: Story = {
 	},
 };
 
-export const PaginationAndViewPrefs: Story = {
-	name: "ADM-MED-9 페이지 이동·페이지 크기 변경과 그리드/목록 보기 전환을 브라우저에 기억한다",
+export const ViewPrefs: Story = {
+	name: "ADM-MED-9 그리드와 목록 보기 전환을 브라우저에 기억한다",
 	render: () => {
 		resetMediaPrefs();
 		const client = createStoryClient(() => ({
 			folders: [makeMediaFolder("f-cover", "표지")],
-			media: Array.from({ length: 30 }, (_, index) =>
-				makeMedia(`m-${index + 1}`, `file-${String(index + 1).padStart(2, "0")}.png`, { hoursAgo: index + 1 }),
-			),
+			media: [makeMedia("m-1", "file-1.png", { hoursAgo: 1 }), makeMedia("m-2", "file-2.png", { hoursAgo: 2 })],
 		}));
 		return <MediaStoryHarness client={client} />;
 	},
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		await canvas.findByText("1 / 2");
-		await userEvent.click(canvas.getByRole("button", { name: "다음 쪽" }));
-		await waitFor(() => {
-			// ADM-MED-9.1
-			expect(canvas.getByText("2 / 2")).toBeInTheDocument();
-			// ADM-MED-9.1
-			expect(canvas.queryByRole("link", { name: "표지" })).not.toBeInTheDocument();
-		});
-		await userEvent.click(canvas.getByRole("button", { name: /^페이지당 파일 수/ }));
-		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "48개씩" }));
-		await waitForMenuClosed();
-		await waitFor(() => {
-			// ADM-MED-9.2
-			expect(canvas.getByRole("link", { name: "file-01.png" })).toBeInTheDocument();
-			// ADM-MED-9.2
-			expect(canvas.getByRole("link", { name: "file-30.png" })).toBeInTheDocument();
-			// ADM-MED-9.2
-			expect(canvas.getByText("1 / 1")).toBeInTheDocument();
-			// ADM-MED-9.2
-			expect(canvas.getByRole("button", { name: "이전 쪽" })).toBeDisabled();
-			// ADM-MED-9.2
-			expect(canvas.getByRole("button", { name: "다음 쪽" })).toBeDisabled();
-			// ADM-MED-9.2
-			expect(JSON.parse(localStorage.getItem("monti.admin.mediaView") ?? "{}")).toMatchObject({ pageSize: 48 });
-		});
+	play: async ({ canvas }) => {
+		await canvas.findByRole("link", { name: "file-1.png" });
 		await userEvent.click(canvas.getByRole("radio", { name: "목록으로 보기" }));
-		await waitFor(() => {
-			// ADM-MED-9.3
-			expect(canvas.getByRole("table")).toBeInTheDocument();
-			// ADM-MED-9.3
-			expect(JSON.parse(localStorage.getItem("monti.admin.mediaView") ?? "{}")).toMatchObject({ view: "list" });
-		});
+		const table = await canvas.findByRole("table");
+		// ADM-MED-9.1
+		expect(within(table).getByRole("link", { name: "file-1.png" })).toBeVisible();
+		// ADM-MED-9.2
+		expect(within(table).getAllByRole("row")[1]).toHaveTextContent("표지");
+		// ADM-MED-9.3
+		expect(JSON.parse(localStorage.getItem("monti.admin.mediaView") ?? "{}")).toMatchObject({ view: "list" });
 	},
 };
 
@@ -844,8 +826,8 @@ export const BulkMoveAndTrash: Story = {
 		expect(canvas.getByText("2개 선택")).toBeInTheDocument();
 		const toolbar = canvas.getByRole("toolbar", { name: "일괄 작업" });
 		await userEvent.click(within(toolbar).getByRole("button", { name: "폴더로 옮기기" }));
-		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "표지" }));
-		await waitForMenuClosed();
+		const moveDialog = within(await within(document.body).findByRole("dialog"));
+		await userEvent.click(moveDialog.getByRole("button", { name: "표지" }));
 		await waitFor(() => {
 			// ADM-MED-15.2
 			expect(bulkMoveSpy).toHaveBeenCalledWith({ ids: ["m-1", "m-2"], folder_id: "f-cover" });
@@ -865,6 +847,50 @@ export const BulkMoveAndTrash: Story = {
 			// ADM-MED-15.3
 			expect(canvas.queryByRole("link", { name: "a.png" })).not.toBeInTheDocument();
 		});
+	},
+};
+
+let mixedClient: MemoryClient | null = null;
+
+export const RegressionMixedFoldersAndFiles: Story = {
+	name: "회귀: 목록 보기에서 폴더와 파일을 함께 골라 옮기고, 폴더가 있으면 물은 뒤 휴지통으로 보낸다",
+	render: () => {
+		resetMediaPrefs();
+		mixedClient = createStoryClient(() => ({
+			folders: [makeMediaFolder("f-cover", "표지"), makeMediaFolder("f-target", "대상")],
+			media: [makeMedia("m-1", "a.png"), makeMedia("m-2", "b.png")],
+		}));
+		spyOn(mixedClient.folders, "update");
+		spyOn(mixedClient.media, "update");
+		spyOn(mixedClient.trash, "move");
+		return <MediaStoryHarness client={mixedClient} />;
+	},
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(await canvas.findByRole("radio", { name: "목록으로 보기" }));
+		const [first, ...others] = await canvas.findAllByRole("checkbox", { name: /고르기$/ });
+		await userEvent.click(first as HTMLElement);
+		await shiftClick(userEvent, others.at(-1) as HTMLElement);
+		expect(canvas.getByText("4개 선택")).toBeVisible();
+		await userEvent.click(canvas.getByRole("checkbox", { name: "대상 고르기" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "b.png 고르기" }));
+
+		await userEvent.click(canvas.getByRole("button", { name: "폴더로 옮기기" }));
+		const dialog = within(await within(document.body).findByRole("dialog"));
+		expect(dialog.getByRole("button", { name: "표지" })).toBeDisabled();
+		await userEvent.click(dialog.getByRole("button", { name: "대상" }));
+		await waitFor(() => expect(canvas.queryByRole("link", { name: "표지" })).toBeNull());
+		expect(mixedClient?.folders.update).toHaveBeenCalledWith({ id: "f-cover", parent_id: "f-target" });
+		expect(mixedClient?.media.update).toHaveBeenCalledWith({ id: "m-1", folder_id: "f-target" });
+
+		await userEvent.click(canvas.getByRole("checkbox", { name: "대상 고르기" }));
+		await userEvent.click(canvas.getByRole("checkbox", { name: "b.png 고르기" }));
+		await userEvent.click(canvas.getByRole("button", { name: "휴지통으로" }));
+		const confirm = within(await within(document.body).findByRole("alertdialog"));
+		expect(mixedClient?.trash.move).not.toHaveBeenCalled();
+		await userEvent.click(confirm.getByRole("button", { name: "휴지통으로" }));
+		await waitFor(() => expect(canvas.queryByRole("link", { name: "b.png" })).toBeNull());
+		expect(mixedClient?.trash.move).toHaveBeenCalledWith({ id: "f-target" });
+		expect(mixedClient?.trash.move).toHaveBeenCalledWith({ id: "m-2" });
 	},
 };
 
@@ -962,42 +988,122 @@ export const EmptyMediaFolder: Story = {
 	},
 };
 
-export const ManyMediaFoldersCollapse: Story = {
-	name: "ADM-MED-36 미디어 폴더가 많으면 앞의 몇 개만 보이고 모두 보기와 접기로 펼치고 접는다",
+let gridRangeClient: MemoryClient | null = null;
+
+export const GridFolderAndFileRange: Story = {
+	name: "ADM-MED-39 미디어 그리드 보기에서도 폴더 타일과 파일을 Shift 구간 선택으로 함께 골라 일괄 이동한다",
 	render: () => {
 		resetMediaPrefs();
-		const client = createStoryClient(() => ({
-			folders: Array.from({ length: 10 }, (_, i) => makeMediaFolder(`f-${10 - i}`, `폴더 ${10 - i}`)),
-			media: [makeMedia("m-root", "root.png")],
+		gridRangeClient = createStoryClient(() => ({
+			folders: [makeMediaFolder("f-docs", "문서"), makeMediaFolder("f-cover", "표지")],
+			media: [makeMedia("m-1", "hero.png")],
 		}));
+		spyOn(gridRangeClient.folders, "update");
+		spyOn(gridRangeClient.media, "update");
+		return <MediaStoryHarness client={gridRangeClient} />;
+	},
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(await canvas.findByRole("checkbox", { name: "표지 고르기" }));
+		await shiftClick(userEvent, canvas.getByRole("checkbox", { name: "hero.png 고르기" }));
+		const bar = within(await canvas.findByRole("toolbar", { name: "일괄 작업" }));
+		// ADM-MED-39.1
+		expect(bar.getByText("2개 선택")).toBeVisible();
+
+		await userEvent.click(bar.getByRole("button", { name: "폴더로 옮기기" }));
+		const dialog = within(await within(document.body).findByRole("dialog"));
+		// ADM-MED-39.2
+		expect(dialog.getByRole("button", { name: "표지" })).toBeDisabled();
+
+		await userEvent.click(dialog.getByRole("button", { name: "문서" }));
+		await waitFor(() => {
+			// ADM-MED-39.3
+			expect(canvas.queryByText(/개 선택$/)).toBeNull();
+		});
+		// ADM-MED-39.3
+		expect(gridRangeClient?.folders.update).toHaveBeenCalledWith({ id: "f-cover", parent_id: "f-docs" });
+		// ADM-MED-39.3
+		expect(gridRangeClient?.media.update).toHaveBeenCalledWith({ id: "m-1", folder_id: "f-docs" });
+	},
+};
+
+/** 첫 묶음(60개)보다 많은 파일 75개와 폴더 `표지`. */
+const manyMedia = () => ({
+	folders: [makeMediaFolder("f-cover", "표지")],
+	media: Array.from({ length: 75 }, (_, i) => makeMedia(`m-${i + 1}`, `file-${i + 1}.png`, { hoursAgo: i + 1 })),
+});
+/** 격자에 있는 파일의 수. 화면 밖의 타일은 그려지지 않아, 처음부터 끝까지 내려 보며 센다. */
+const fileTileCount = async (root: HTMLElement) =>
+	(await collectByScrolling(root, '[data-slot="media-file-tile"] a')).length;
+
+let batchClient: MemoryClient | null = null;
+
+export const LoadMoreOnScroll: Story = {
+	name: "ADM-MED-37 남은 미디어 파일이 있으면 목록 하단으로 스크롤할 때 다음 묶음을 자동으로 이어 불러온다",
+	render: () => {
+		resetMediaPrefs();
+		batchClient = createStoryClient(manyMedia);
+		spyOn(batchClient.media, "list");
+		return <MediaStoryHarness client={batchClient} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await scrollToEnd();
+		await waitFor(() => {
+			// ADM-MED-37.1
+			expect(batchClient?.media.list).toHaveBeenCalledWith(expect.objectContaining({ limit: 60, offset: 60 }));
+		});
+		await allLoaded();
+		// ADM-MED-37.2
+		expect(await fileTileCount(canvasElement)).toBe(75);
+		// ADM-MED-37.3
+		expect(canvas.getByRole("link", { name: "표지" }).closest('[data-slot="folder-tile"]')).toBeInTheDocument();
+		// ADM-MED-37.4
+		expect(loadMoreArea()).toBeNull();
+	},
+};
+
+export const LoadMoreFailureWaitsForClick: Story = {
+	name: "ADM-MED-38 미디어 다음 묶음 불러오기가 실패하면 자동 재요청을 멈춰 기존 파일을 유지하고 다시 시도로 이어 불러온다",
+	render: () => {
+		resetMediaPrefs();
+		const client = createStoryClient(manyMedia, { failOn: { "media.list": failBatchOnce(60) } });
 		return <MediaStoryHarness client={client} />;
 	},
-	play: async ({ canvasElement }) => {
-		const canvas = within(canvasElement);
-		const shown = () => canvas.getAllByRole("link", { name: /^폴더 \d+$/ }).map((link) => link.textContent);
-		const first = (count: number) => Array.from({ length: count }, (_, i) => `폴더 ${i + 1}`);
-		const showAll = () => userEvent.click(canvas.getByRole("button", { name: "폴더 10개 모두 보기" }));
-		const showFewer = () => userEvent.click(canvas.getByRole("button", { name: "접기" }));
-		await canvas.findByRole("link", { name: "root.png" });
+	play: async ({ canvas, canvasElement }) => {
+		const alert = await waitForFailedBatch();
+		// ADM-MED-38.1
+		expect(await fileTileCount(canvasElement)).toBe(60);
+		// ADM-MED-38.2
+		expect(alert).toBeVisible();
+		const retry = canvas.getByRole("button", { name: "다시 시도" });
+		// ADM-MED-38.3
+		expect(retry).toBeVisible();
 
-		// ADM-MED-36.1
-		expect(shown()).toEqual(first(7));
-		await showAll();
-		// ADM-MED-36.1
-		await waitFor(() => expect(shown()).toHaveLength(10));
-		await showFewer();
-		// ADM-MED-36.1
-		await waitFor(() => expect(shown()).toEqual(first(7)));
+		await userEvent.click(retry);
+		await allLoaded();
+		// ADM-MED-38.4
+		expect(await fileTileCount(canvasElement)).toBe(75);
+	},
+};
 
-		await userEvent.click(canvas.getByRole("radio", { name: "목록으로 보기" }));
-		// ADM-MED-36.2
-		await waitFor(() => expect(shown()).toEqual(first(5)));
-		await showAll();
-		// ADM-MED-36.2
-		await waitFor(() => expect(shown()).toHaveLength(10));
-		await showFewer();
-		// ADM-MED-36.2
-		await waitFor(() => expect(shown()).toEqual(first(5)));
+export const RegressionSortClearsSelection: Story = {
+	name: "회귀: 파일을 고른 뒤 정렬을 바꾸면 고른 것이 풀리고, 그 파일이 다시 보여도 저절로 골라지지 않는다",
+	render: () => {
+		resetMediaPrefs();
+		return <MediaStoryHarness client={createStoryClient(manyMedia)} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const tile = (await canvas.findByRole("link", { name: "file-1.png" })).closest("article") as HTMLElement;
+		await userEvent.click(within(tile).getByRole("checkbox"));
+		// 화면 밖의 타일은 그려지지 않으므로, 불러온 파일 전체를 세는 일괄 작업 막대로 본다.
+		await canvas.findByText("1개 선택");
+		await userEvent.click(canvas.getByRole("button", { name: "정렬 기준" }));
+		await userEvent.click(await within(document.body).findByRole("menuitem", { name: "크기 · 큰 순" }));
+		// 타일이 많아 소프트웨어로 그리는 시험용 브라우저에서는 메뉴가 닫히는 움직임이 1초를 넘긴다.
+		await waitFor(() => expect(document.querySelector('[role="menu"]')).toBeNull(), { timeout: 5000 });
+		await scrollToEnd();
+		await allLoaded();
+		expect(await fileTileCount(canvasElement)).toBe(75);
+		expect(canvas.queryByText(/개 선택$/)).toBeNull();
 	},
 };
 

@@ -1,12 +1,23 @@
-import { Checkbox, ContextMenu, focusRing, LocaleBadge, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
-import type { Entry, Folder } from "../../../data/types.ts";
-import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
-import { ParentFolderRow, SharedFolderTableRow } from "../../../entities/folder/ui/folder-table-rows.tsx";
+import { Checkbox, ContextMenu, ItemLink, LocaleBadge, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
+import { memo } from "react";
+import type { Entry } from "../../../data/types.ts";
+import {
+	ParentFolderRow,
+	type ParentFolderRowProps,
+	SharedFolderTableRow,
+	type SharedFolderTableRowProps,
+} from "../../../entities/folder/ui/folder-table-rows.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type ColumnDef, columnAlign } from "../model/columns.ts";
 import { summarizeValues } from "../model/rows.ts";
-import { folderHref, useEntryItemDrag, useFolderDragAndDrop, useFolderDroppable } from "./list-dnd.tsx";
-import { type EntryMenuActions, EntryMenuItems, EntryMoreMenu } from "./list-menus.tsx";
+import {
+	type EntryItemProps,
+	folderHref,
+	useEntryItemDrag,
+	useFolderDragAndDrop,
+	useFolderDroppable,
+} from "./list-dnd.tsx";
+import { EntryMenuItems, EntryMoreMenu } from "./list-menus.tsx";
 
 function formatFieldValue(
 	entry: Entry,
@@ -37,25 +48,13 @@ function formatFieldValue(
 /** 하위 폴더 진입 시 표 최상단에 서는 상위 폴더 이동 행(공용 `ParentFolderRow` + `@dnd-kit/core` 드롭 대상). */
 export function ParentFolderTableRow({
 	collection,
-	parentFolderId,
-	visibleColumns,
-	titleColIndex,
-	onOpenFolder,
-}: {
-	collection: string;
-	parentFolderId: string | null;
-	visibleColumns: readonly ColumnDef[];
-	titleColIndex: number;
-	onOpenFolder: (folderId: string | null) => void;
-}) {
-	const { setNodeRef, isOver } = useFolderDroppable("__parent__", parentFolderId);
+	...row
+}: Omit<ParentFolderRowProps, "href" | "rowRef" | "dropTarget"> & { collection: string }) {
+	const { setNodeRef, isOver } = useFolderDroppable("__parent__", row.parentFolderId);
 	return (
 		<ParentFolderRow
-			href={folderHref(collection, parentFolderId)}
-			parentFolderId={parentFolderId}
-			columns={visibleColumns.map((col) => ({ key: col.key, grow: col.kind === "title" }))}
-			nameColIndex={titleColIndex}
-			onOpenFolder={onOpenFolder}
+			{...row}
+			href={folderHref(collection, row.parentFolderId)}
 			rowRef={setNodeRef}
 			dropTarget={isOver}
 		/>
@@ -63,60 +62,44 @@ export function ParentFolderTableRow({
 }
 
 /** 표 상단의 직속 하위 폴더 한 줄(공용 `SharedFolderTableRow` + `@dnd-kit/core` 드래그·드롭). */
-export function FolderTableRow({
+export const FolderTableRow = memo(function FolderTableRow({
 	collection,
-	folder,
-	visibleColumns,
-	titleColIndex,
-	actions,
-}: {
+	...row
+}: Omit<SharedFolderTableRowProps, "href" | "rowRef" | "dropTarget" | "dragging" | "rowListeners"> & {
 	collection: string;
-	folder: Folder;
-	visibleColumns: readonly ColumnDef[];
-	titleColIndex: number;
-	actions: FolderMenuActions;
 }) {
+	const { folder } = row;
 	const { setNodeRef, listeners, isOver, isDragging } = useFolderDragAndDrop(folder);
 	return (
 		<SharedFolderTableRow
-			folder={folder}
+			{...row}
 			href={folderHref(collection, folder.id)}
-			columns={visibleColumns.map((col) => ({ key: col.key, grow: col.kind === "title" }))}
-			nameColIndex={titleColIndex}
-			actions={actions}
 			rowRef={setNodeRef}
 			dropTarget={isOver}
 			dragging={isDragging}
 			rowListeners={listeners}
 		/>
 	);
-}
+});
 
 /** 표의 글 한 줄(행 전체 클릭 열기 · 체크박스 · 스키마 기반 열 · 미번역 라벨 · 우클릭/`…` 메뉴 · `@dnd-kit/core` 드래그 이동). */
-export function EntryTableRow({
+export const EntryTableRow = memo(function EntryTableRow({
 	collection,
 	entry,
 	visibleColumns,
 	selectedLocale,
 	selected,
-	selectedIds,
 	relationLookup,
+	outdated,
 	actions,
 	onToggleSelect,
-}: {
-	collection: string;
-	entry: Entry;
+}: EntryItemProps & {
 	visibleColumns: readonly ColumnDef[];
-	selectedLocale: string;
-	selected: boolean;
-	selectedIds: ReadonlySet<string>;
 	relationLookup: Record<string, ReadonlyMap<string, string>>;
-	actions: EntryMenuActions;
-	onToggleSelect: (id: string, checked: boolean) => void;
 }) {
 	const m = useMessages();
-	const { rawTitle, displayTitle, status, isFallback, sourceLocale, listeners, setNodeRef, isDragging } =
-		useEntryItemDrag({ entry, selectedLocale, selected, selectedIds, untitled: m.list.untitled });
+	const { rawTitle, displayTitle, status, statusLabel, isFallback, sourceLocale, listeners, setNodeRef, isDragging } =
+		useEntryItemDrag({ entry, selectedLocale });
 
 	return (
 		<ContextMenu
@@ -137,14 +120,14 @@ export function EntryTableRow({
 						<Checkbox
 							checked={selected}
 							aria-label={m.list.select(displayTitle)}
-							onCheckedChange={(checked) => onToggleSelect(entry.id, Boolean(checked))}
+							onToggle={(checked, { shiftKey }) => onToggleSelect(entry.id, checked, shiftKey)}
 						/>
 					</TableCell>
 					{visibleColumns.map((col) => {
 						if (col.kind === "status") {
 							return (
 								<TableCell key={col.key}>
-									<StatusDot status={status} label={m.list.statusLabels[status]} />
+									<StatusDot status={status} label={statusLabel} note={outdated ? m.list.outdated : undefined} />
 								</TableCell>
 							);
 						}
@@ -153,7 +136,8 @@ export function EntryTableRow({
 							return (
 								<TableCell key={col.key} grow>
 									<span className="flex min-w-0 items-center gap-2">
-										<a
+										<ItemLink
+											tone={isUntitled || isFallback ? "soft" : "strong"}
 											href={`#/c/${encodeURIComponent(collection)}/${encodeURIComponent(entry.id)}`}
 											draggable={false}
 											title={displayTitle}
@@ -162,16 +146,9 @@ export function EntryTableRow({
 												event.stopPropagation();
 												actions.onOpenEntry(entry);
 											}}
-											className={
-												isUntitled || isFallback
-													? `inline-flex min-h-6 min-w-6 max-w-full items-center rounded-mark font-normal text-ink-soft no-underline outline-none ${focusRing}`
-													: `inline-flex min-h-6 min-w-6 max-w-full items-center rounded-mark font-semibold text-ink no-underline outline-none ${focusRing}`
-											}
 										>
-											<span className="truncate" title={displayTitle}>
-												{displayTitle}
-											</span>
-										</a>
+											{displayTitle}
+										</ItemLink>
 										{isFallback ? <LocaleBadge code={sourceLocale} /> : null}
 									</span>
 								</TableCell>
@@ -223,4 +200,4 @@ export function EntryTableRow({
 			<EntryMenuItems entry={entry} status={status} kind="context" actions={actions} />
 		</ContextMenu>
 	);
-}
+});

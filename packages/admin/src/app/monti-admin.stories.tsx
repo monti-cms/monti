@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fireEvent, screen, waitFor, within } from "storybook/test";
+import { collectByScrolling, scrollerOf, scrollToEnd } from "../fixtures/batches.ts";
+import { deployPlugin } from "../fixtures/plugins.tsx";
+import { fixturesOf } from "../fixtures/scenarios.ts";
 import { AdminAt, resetStorySearch } from "./admin-story-host.tsx";
 
 const meta = {
@@ -51,11 +54,14 @@ export const ExtremeList: Story = {
 		await userEvent.keyboard("{Escape}");
 		await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
 
-		// 폴더가 많으면 시트에서는 앞의 7개만 보이고, 모두 보기로 펼친다.
+		// 맨 위 폴더는 아무리 많아도 표와 시트에 모두 보인다.
+		const rootFolders = fixturesOf("extreme").folders.filter(({ scope, parent_id }) => scope === "posts" && !parent_id);
+		expect(await collectByScrolling(canvasElement, 'tbody a[href*="?folder="]')).toHaveLength(rootFolders.length);
 		await userEvent.click(canvas.getByRole("radio", { name: "시트 보기" }));
-		await waitFor(() => expect(canvasElement.querySelectorAll('[data-slot="folder-tile"]').length).toBe(7));
-		await userEvent.click(canvas.getByRole("button", { name: /^폴더 \d+개 모두 보기$/ }));
-		await waitFor(() => expect(canvasElement.querySelectorAll('[data-slot="folder-tile"]').length).toBeGreaterThan(70));
+		await waitFor(() => {
+			if (!canvasElement.querySelector('[data-slot="folder-tile"]')) throw new Error("시트가 아직 서지 않았다");
+		});
+		expect(await collectByScrolling(canvasElement, '[data-slot="folder-tile"] a')).toHaveLength(rootFolders.length);
 	},
 };
 
@@ -68,7 +74,7 @@ export const ExtremeEditor: Story = {
 		await canvas.findByRole("textbox", { name: "본문" }, { timeout: 5000 });
 		// 모든 블록을 편집기가 다룬다(원형 보존 블록으로 떨어지지 않는다).
 		expect(canvasElement.querySelector(".ProseMirror [data-monti-raw-block]")).toBeNull();
-		// 긴 제목은 상단바를 밀어내지 않는다.
+		// 극단 데이터에서도 발행 버튼은 화면 안에 선다.
 		expect(inViewport(canvas.getByRole("button", { name: "발행하기" }))).toBe(true);
 
 		await userEvent.click(canvas.getByRole("button", { name: "글 설정" }));
@@ -97,8 +103,7 @@ export const ExtremeTranslation: Story = {
 		const source = await canvas.findByRole("complementary", { name: "원문" });
 		await waitFor(() => expect(within(source).getAllByRole("button", { name: "바뀜" }).length).toBeGreaterThan(0));
 		expect(canvas.getByRole("button", { name: "원문 삭제" })).toBeVisible();
-		expect(canvas.getByRole("button", { name: /^다음 원문 바뀜으로 이동/ })).toBeVisible();
-		expect(canvas.getByRole("button", { name: /^다음 확인 안 한 곳으로 이동/ })).toBeVisible();
+		expect(canvas.getByRole("button", { name: /^확인할 일/ })).toBeVisible();
 		await userEvent.click(canvas.getByRole("button", { name: "글 설정" }));
 		const panel = await canvas.findByRole("region", { name: "글 설정" });
 		await waitFor(() =>
@@ -119,14 +124,6 @@ async function backReturnsToMedia(canvas: { getByRole: typeof screen.getByRole }
 	window.history.back();
 	await waitFor(() => expect(canvas.getByRole("heading", { name: /^미디어/ })).toBeVisible(), { timeout: 5000 });
 }
-
-export const RegressionBackAfterPageCorrection: Story = {
-	name: "회귀: 없는 쪽 번호로 들어가 바로잡힌 목록에서 뒤로 가면 앞 화면으로 돌아간다",
-	args: { hash: "#/media" },
-	play: async ({ canvas }) => {
-		await backReturnsToMedia(canvas, "#/c/posts?page=99");
-	},
-};
 
 export const RegressionBackAfterFolderCorrection: Story = {
 	name: "회귀: 없는 폴더로 들어가 바로잡힌 목록에서 뒤로 가면 앞 화면으로 돌아간다",
@@ -152,18 +149,17 @@ export const RegressionBackToCollectionKeepsFolder: Story = {
 };
 
 export const RegressionSwitchCollectionStartsFresh: Story = {
-	name: "회귀: 폴더와 검색어, 2쪽이 걸린 글 목록에서 사이드바로 다른 컬렉션에 가면 맨 위 폴더의 1쪽을 빈 검색창으로 연다",
+	name: "회귀: 폴더와 검색어, 정렬이 걸린 글 목록에서 사이드바로 다른 컬렉션에 가면 맨 위 폴더를 빈 검색창과 기본 정렬로 연다",
 	args: {
-		hash: "#/c/posts?folder=00000002-0000-4000-8000-000000000007&q=post&page=2",
+		hash: "#/c/posts?folder=00000002-0000-4000-8000-000000000007&q=post&sort=title&order=asc",
 		scenario: "extreme",
 		// 없는 폴더를 화면이 바로잡기 전에, 사이드바가 연 주소를 먼저 본다.
 		delay: 200,
 	},
 	play: async ({ canvas, canvasElement, args, userEvent }) => {
 		const search = () => canvas.getByPlaceholderText<HTMLInputElement>("검색");
-		await canvas.findByText(/^2 \/ \d+$/, undefined, { timeout: 5000 });
 		// 폴더와 검색어가 함께 걸렸을 때만 나오는 안내다.
-		await canvas.findByText(/전체에서 검색/);
+		await canvas.findByText(/전체에서 검색/, undefined, { timeout: 5000 });
 		await waitFor(() => {
 			if (search().value !== "post" || window.location.hash !== args.hash) throw new Error("조건이 다 걸리지 않았다");
 		});
@@ -176,7 +172,70 @@ export const RegressionSwitchCollectionStartsFresh: Story = {
 		});
 		expect(window.location.hash).toBe("#/c/tags");
 		await waitFor(() => expect(canvas.getByRole("heading", { name: /^태그.*250/ })).toBeVisible(), { timeout: 5000 });
-		expect([search().value, canvas.getByText(/^\d+ \/ \d+$/).textContent]).toEqual(["", "1 / 10"]);
+		expect([search().value, canvas.getByRole("columnheader", { name: /생성일/ }).ariaSort]).toEqual(["", "descending"]);
+	},
+};
+
+export const RegressionEditorBackRestoresList: Story = {
+	name: "회귀: 거르고 정렬해 이어 불러온 목록에서 글을 열었다가 돌아오면 주소 조건, 불러온 글, 스크롤 자리가 그대로다",
+	args: { hash: "#/c/posts?q=post", scenario: "extreme" },
+	play: async ({ canvas, canvasElement, userEvent }) => {
+		// 화면 밖의 줄은 그려지지 않으므로, 불러온 글의 수는 표 몸의 높이(40px 줄)로 세고 줄은 놓인 자리로 찾는다.
+		const body = () => canvasElement.querySelector("tbody") as HTMLElement;
+		const loaded = () => Math.round(body().offsetHeight / 40);
+		const linkAt = (index: number) =>
+			[...body().querySelectorAll<HTMLElement>('a[href^="#/c/posts/"]')].find((link) => {
+				const top =
+					(link.closest("tr") as HTMLElement).getBoundingClientRect().top - body().getBoundingClientRect().top;
+				return Math.round(top / 40) === index;
+			});
+		await waitFor(() => expect(loaded()).toBe(50), { timeout: 5000 });
+		await userEvent.click(canvas.getByRole("button", { name: "상태" }));
+		await userEvent.click(await screen.findByRole("checkbox", { name: "발행됨" }));
+		await userEvent.keyboard("{Escape}");
+		await userEvent.click(canvas.getByRole("button", { name: "제목" }));
+		await waitFor(() => {
+			if (!/status=.*sort=title/.test(window.location.hash)) throw new Error("조건이 아직 주소에 없다");
+			if (canvasElement.querySelector("tbody")?.ariaBusy) throw new Error("아직 바꾸는 중이다");
+		});
+		await scrollToEnd();
+		await waitFor(() => expect(loaded()).toBe(100), { timeout: 5000 });
+
+		// 둘째 묶음의 줄이 보이되, 끝까지 640px 넘게 남아 셋째 묶음을 부르지 않는 자리.
+		scrollerOf(body()).scrollTop = 55 * 40;
+		const opened = await waitFor(() => {
+			const link = linkAt(60);
+			if (!link) throw new Error("아직 그려지지 않았다");
+			return link;
+		});
+		const title = opened.textContent as string;
+		const place = () => {
+			const row = linkAt(60);
+			return [window.location.hash, loaded(), row?.textContent, Math.round(row?.getBoundingClientRect().top ?? 0)];
+		};
+		const before = place();
+		await userEvent.click(opened);
+		await waitFor(() => expect(canvas.getByRole<HTMLTextAreaElement>("textbox", { name: "제목" }).value).toBe(title), {
+			timeout: 5000,
+		});
+		await userEvent.click(canvas.getByRole("button", { name: "글 목록" }));
+		await waitFor(() => expect(place()).toEqual(before), { timeout: 5000 });
+		expect(canvas.getByRole("button", { name: "상태 필터 지우기" })).toBeInTheDocument();
+	},
+};
+
+export const RegressionSidePanelKeepsListSearch: Story = {
+	name: "회귀: 정렬한 태그 목록에서 태그를 옆 패널로 열고 닫아도 주소의 정렬이 남는다",
+	args: { hash: "#/c/tags?sort=name&order=asc" },
+	play: async ({ canvas, canvasElement, userEvent }) => {
+		await waitFor(() => expect(canvasElement.querySelector('tbody a[href^="#/c/tags/"]')).toBeVisible(), {
+			timeout: 5000,
+		});
+		await userEvent.click(canvasElement.querySelector('tbody a[href^="#/c/tags/"]') as HTMLElement);
+		await canvas.findByRole("textbox", { name: "이름" }, { timeout: 5000 });
+		expect(window.location.hash).toContain("sort=name&order=asc");
+		await userEvent.click(canvas.getByRole("button", { name: "상세 닫기" }));
+		await waitFor(() => expect(window.location.hash).toBe("#/c/tags?sort=name&order=asc&locale=ko"));
 	},
 };
 
@@ -198,8 +257,8 @@ export const RegressionNewEntryLeaveAsksOnce: Story = {
 		await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "나가기" }));
 		await waitFor(() => expect(canvas.getByRole("heading", { name: /^미디어/ })).toBeVisible(), { timeout: 5000 });
 
-		// 자동 저장(1200ms)이 돌 만큼 기다린 뒤 그 글을 다시 열어, 나가기로 버린 수정이 저장되지 않았는지 본다.
-		await new Promise((resolve) => setTimeout(resolve, 1500));
+		// 자동 저장(3500ms)이 돌 만큼 기다린 뒤 그 글을 다시 열어, 나가기로 버린 수정이 저장되지 않았는지 본다.
+		await new Promise((resolve) => setTimeout(resolve, 4000));
 		window.location.hash = entryHash;
 		await waitFor(async () => expect((await title()).value).toBe("회귀 새 글"), { timeout: 5000 });
 	},
@@ -221,9 +280,10 @@ export const RegressionTypingDuringDuplicateAsks: Story = {
 		await canvas.findByText("글을 복제했어요", undefined, { timeout: 3000 });
 		await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeNull());
 		await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "취소" }));
-		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+		// 함께 도는 스토리가 긴 목록을 칠하는 동안에는 창이 닫히는 움직임이 1초를 넘긴다.
+		await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull(), { timeout: 5000 });
 		expect([window.location.hash, title.isConnected, title.value]).toEqual([entryHash, true, "초안과 발행본 더"]);
-		await canvas.findByText("저장됨", undefined, { timeout: 5000 });
+		await canvas.findByText("저장됨", undefined, { timeout: 8000 });
 
 		// 고친 것이 없으면 묻지 않고 복제본으로 간다.
 		await duplicate();
@@ -238,8 +298,8 @@ export const RegressionUnpublishUsesLocaleAtOpen: Story = {
 	play: async ({ canvas, userEvent }) => {
 		await canvas.findByRole("link", { name: "초안과 발행본" }, { timeout: 5000 });
 		window.location.hash = "#/c/posts?locale=en";
-		await waitFor(() => expect(canvas.getByRole("button", { name: "콘텐츠 언어" })).toHaveTextContent("English"));
-		const row = () => canvas.getByRole("link", { name: "초안과 발행본" }).closest("tr") as HTMLElement;
+		await waitFor(() => expect(canvas.getByRole("button", { name: /^언어: / })).toHaveTextContent("English"));
+		const row = () => canvas.getByRole("link", { name: "Drafts and published versions" }).closest("tr") as HTMLElement;
 		await waitFor(() => expect(within(row()).getByText("발행됨")).toBeVisible());
 		await userEvent.click(within(row()).getByRole("button", { name: /더보기/ }));
 		await userEvent.click(await screen.findByRole("menuitem", { name: "발행 취소" }));
@@ -249,13 +309,13 @@ export const RegressionUnpublishUsesLocaleAtOpen: Story = {
 		await waitFor(() => expect(window.location.hash).toBe("#/c/posts"));
 		// 창이 떠 있으면 뒤쪽 화면은 보조 기술에서 가려지므로 숨은 것까지 찾는다.
 		await waitFor(() =>
-			expect(canvas.getByRole("button", { name: "콘텐츠 언어", hidden: true })).toHaveTextContent("한국어"),
+			expect(canvas.getByRole("button", { name: /^언어: /, hidden: true })).toHaveTextContent("한국어"),
 		);
 		await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "발행 취소" }));
 		await waitFor(() => expect(screen.queryByText("발행을 취소할까요?")).toBeNull());
 
 		window.history.forward();
-		await waitFor(() => expect(canvas.getByRole("button", { name: "콘텐츠 언어" })).toHaveTextContent("English"));
+		await waitFor(() => expect(canvas.getByRole("button", { name: /^언어: / })).toHaveTextContent("English"));
 		await waitFor(() => expect(within(row()).queryByText("발행됨")).toBeNull());
 	},
 };
@@ -282,5 +342,69 @@ export const RegressionNewFolderUsesFolderAtOpen: Story = {
 		window.history.forward();
 		await waitFor(() => expect(window.location.hash).toContain("folder="));
 		await waitFor(() => expect(canvas.queryByRole("link", { name: "창을 연 폴더" })).not.toBeNull());
+	},
+};
+
+export const PluginPopupAcrossScreens: Story = {
+	name: "회귀: 목록에서 연 플러그인 팝업은 글을 열어 화면이 바뀌어도 닫히지 않고 입력한 메모를 지닌다",
+	args: { hash: "#/c/posts", plugins: [deployPlugin] },
+	play: async ({ canvas, userEvent }) => {
+		const bar = () => canvas.getByRole("button", { name: /^배포/ }).closest('[data-slot="status-bar"]') as HTMLElement;
+		await waitFor(() => expect(canvas.getByRole("link", { name: "초안과 발행본" })).toBeVisible());
+		await userEvent.click(within(bar()).getByRole("button", { name: /^배포/ }));
+		const popup = await screen.findByRole("region", { name: "배포" });
+		await userEvent.type(within(popup).getByRole("textbox", { name: "메모" }), "오늘 배포");
+		await userEvent.click(canvas.getByRole("link", { name: "초안과 발행본" }));
+		await canvas.findByRole("textbox", { name: "본문" }, { timeout: 5000 });
+		await waitFor(() => expect(within(popup).getByText("화면: editor")).toBeVisible());
+		expect([
+			screen.getByRole("region", { name: "배포" }),
+			within(popup).getByRole<HTMLInputElement>("textbox", { name: "메모" }).value,
+		]).toEqual([popup, "오늘 배포"]);
+	},
+};
+
+export const RegressionEscapeClosesOneLayer: Story = {
+	name: "회귀: 글을 고른 채 배포 팝업을 열고 Escape를 누르면 팝업만 닫히고, 한 번 더 눌러야 고른 것이 풀린다",
+	args: { hash: "#/c/posts", plugins: [deployPlugin] },
+	play: async ({ canvas, userEvent }) => {
+		const row = (await canvas.findByRole("link", { name: "초안과 발행본" }, { timeout: 5000 })).closest(
+			"tr",
+		) as HTMLElement;
+		await userEvent.click(within(row).getByRole("checkbox"));
+		await userEvent.click(canvas.getByRole("button", { name: /^배포/ }));
+		await screen.findByRole("region", { name: "배포" });
+
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("region", { name: "배포" })).toBeNull());
+		expect(within(row).getByRole("checkbox")).toBeChecked();
+
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(within(row).getByRole("checkbox")).not.toBeChecked());
+	},
+};
+
+export const RegressionPopupClearsBars: Story = {
+	name: "회귀: 900×800에서 글을 고른 채 배포 팝업을 열어도 사이드바와 일괄 작업 막대를 가리지 않는다",
+	args: { hash: "#/c/posts", plugins: [deployPlugin] },
+	globals: { viewport: { value: "narrow" } },
+	parameters: { viewport: { options: { narrow: { name: "900×800", styles: { width: "900px", height: "800px" } } } } },
+	play: async ({ canvas, canvasElement, userEvent }) => {
+		await userEvent.click(await canvas.findByRole("button", { name: /^배포/ }, { timeout: 5000 }));
+		await screen.findByRole("region", { name: "배포" });
+		const box = (slot: string) => {
+			const element = canvasElement.querySelector(`[data-slot="${slot}"]`) as HTMLElement;
+			return element.getBoundingClientRect();
+		};
+		const statusBarTop = box("status-bar").top;
+		await waitFor(() => expect(statusBarTop - box("workspace-floating").bottom).toBe(4));
+
+		const row = canvas.getByRole("link", { name: "초안과 발행본" }).closest("tr") as HTMLElement;
+		await userEvent.click(within(row).getByRole("checkbox"));
+		await waitFor(() => expect(box("bulk-action-bar").top - box("workspace-floating").bottom).toBe(8));
+		expect(box("workspace-floating").left).toBeGreaterThanOrEqual(box("sidebar").right);
+
+		await userEvent.click(within(row).getByRole("checkbox"));
+		await waitFor(() => expect(statusBarTop - box("workspace-floating").bottom).toBe(4));
 	},
 };

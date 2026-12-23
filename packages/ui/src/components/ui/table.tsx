@@ -1,7 +1,8 @@
-import { type ComponentProps, type KeyboardEvent, type PointerEvent, useRef, useState } from "react";
+import { type ComponentProps, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
 import { cn, focusRing } from "../../lib/utils.ts";
+import { useScrollViewport } from "./scroll-area.tsx";
 
-// shadcn/ui(base-nova) table. 줄 구분선 없이 줄무늬 · 호버 채움 · 고른 줄 채움(row-* 토큰)으로 줄을 나눈다.
+// shadcn/ui(base-nova) table. 줄 구분선도 줄무늬도 없이 호버 채움 · 고른 줄 채움(row-* 토큰)으로 줄을 나눈다.
 // `layout="fixed"`와 `TableHead`의 `widthPercent` · `onResize`로 전체 폭 100%를 유지한 채 인접 열 폭을 조절한다.
 
 type Locked<T extends keyof React.JSX.IntrinsicElements> = Omit<ComponentProps<T>, "className" | "style">;
@@ -9,15 +10,29 @@ type Locked<T extends keyof React.JSX.IntrinsicElements> = Omit<ComponentProps<T
 export interface TableProps extends Locked<"table"> {
 	/** 열 너비 계산 방식. `"fixed"`는 표 전체 폭 100% 안에서 비율(`widthPercent`)대로 열을 나눈다. */
 	layout?: "auto" | "fixed";
+	/** 화면 본문(좌우 여백 24px)에 바로 서는 표. 열과 줄은 여백 안에 그대로 두고, 위에 붙은 머리의 바탕과 밑줄만 판의 좌우 끝까지 잇는다. */
+	bleed?: boolean;
 }
 
 /** 표. */
-export function Table({ layout = "auto", ...props }: TableProps) {
+export function Table({ layout = "auto", bleed = false, ...props }: TableProps) {
+	const { sentinelRef, stuck } = useStuckHeader(bleed);
 	return (
 		<div
 			data-slot="table-container"
-			className={cn("relative w-full", layout === "fixed" ? "overflow-x-clip" : "overflow-x-auto")}
+			className={cn(
+				"relative",
+				bleed ? "-mx-6 px-6" : "w-full",
+				layout === "fixed" ? "overflow-x-clip" : "overflow-x-auto",
+			)}
 		>
+			{bleed ? <div ref={sentinelRef} aria-hidden="true" data-slot="table-sentinel" className="h-0" /> : null}
+			{/* 붙은 머리(36px) 뒤에서 좌우 여백까지 덮는 바탕과 밑줄. 높이 0인 칸에 띄워 줄을 밀지 않는다. */}
+			{stuck ? (
+				<div aria-hidden="true" data-slot="table-stuck-band" className="sticky top-0 z-10 -mx-6 h-0">
+					<div className="absolute inset-x-0 top-0 h-9 border-line border-b bg-block" />
+				</div>
+			) : null}
 			<table
 				data-slot="table"
 				data-layout={layout}
@@ -31,6 +46,29 @@ export function Table({ layout = "auto", ...props }: TableProps) {
 	);
 }
 
+/** 머리가 스크롤 칸의 맨 위에 붙었는지. 표 바로 위의 높이 0인 표식이 스크롤 칸 위로 지나가면 붙은 것이다. */
+function useStuckHeader(enabled: boolean) {
+	const sentinelRef = useRef<HTMLDivElement>(null);
+	const viewport = useScrollViewport();
+	const [stuck, setStuck] = useState(false);
+	useEffect(() => {
+		const sentinel = sentinelRef.current;
+		if (!enabled || !sentinel || !viewport) return;
+		const observer = new IntersectionObserver(
+			([entry]) => {
+				if (!entry) return;
+				// 표가 아직 화면 아래에 있을 때도 보이지 않으므로, 위로 지나간 것만 붙은 것으로 본다.
+				setStuck(!entry.isIntersecting && entry.boundingClientRect.top < (entry.rootBounds?.top ?? 0));
+			},
+			{ root: viewport },
+		);
+		observer.observe(sentinel);
+		return () => observer.disconnect();
+	}, [enabled, viewport]);
+	return { sentinelRef, stuck };
+}
+
+/** 표의 머리. 스크롤하면 위에 붙는다. */
 export function TableHeader(props: Locked<"thead">) {
 	return (
 		<thead
@@ -41,11 +79,15 @@ export function TableHeader(props: Locked<"thead">) {
 	);
 }
 
+/**
+ * 표의 몸. 머리 밑줄과 첫 줄 사이를 4px 띄워, 첫 줄의 채움이 밑줄에 붙지 않게 한다.
+ * 키보드로 거슬러 올라가 초점을 받은 것은 붙어 있는 머리(36px) 아래로 8px 내려와 가리지 않는다. 브라우저는 초점을 받은 요소의 여백만 보므로 줄이 아니라 그 요소에 단다.
+ */
 export function TableBody(props: Locked<"tbody">) {
 	return (
 		<tbody
 			data-slot="table-body"
-			className="transition-opacity duration-150 aria-busy:opacity-60 [&>tr:not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):hover>td]:bg-row-hover [&>tr:nth-child(even):not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):not(:hover)>td]:bg-row-stripe [&>tr[data-drop-target]>td]:bg-row-selected [&>tr[data-popup-open]>td]:bg-row-hover [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:bg-row-selected"
+			className="transition-opacity duration-150 before:block before:h-1 before:content-[''] aria-busy:opacity-60 [&>tr:not([data-state=selected]):not([data-popup-open]):not([data-drop-target]):not([data-slot=table-spacer]):hover>td]:bg-row-hover [&>tr[data-drop-target]>td]:bg-row-selected [&>tr[data-popup-open]>td]:bg-row-hover [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-ss-none [&>tr[data-state=selected]+tr[data-state=selected]>td]:rounded-se-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-ee-none [&>tr[data-state=selected]:has(+tr[data-state=selected])>td]:rounded-es-none [&>tr[data-state=selected]>td]:bg-row-selected [&_:is(a,button,input,[tabindex])]:scroll-mt-11"
 			{...props}
 		/>
 	);
@@ -72,7 +114,7 @@ export interface TableRowProps extends Locked<"tr"> {
 	interactive?: boolean;
 }
 
-/** 표의 한 줄. 구분선 없이 줄무늬 · 호버 · 고른 줄 채움으로 구분한다. */
+/** 표의 한 줄. 구분선 없이 호버 · 고른 줄 채움으로 구분한다. */
 export function TableRow({ selected, dropTarget, dragging, interactive, ...props }: TableRowProps) {
 	return (
 		<tr
@@ -86,6 +128,28 @@ export function TableRow({ selected, dropTarget, dragging, interactive, ...props
 			)}
 			{...props}
 		/>
+	);
+}
+
+export interface TableSpacerRowProps {
+	/** 그리지 않은 줄들의 높이 합(px). 0 이하면 아무것도 서지 않는다. */
+	height: number;
+	/** 표의 열 수. */
+	colSpan: number;
+}
+
+/** 화면 밖이라 그리지 않은 줄들의 자리를 지키는 빈 줄(가상 스크롤). 화면 읽기에는 없고, 가리켜도 칠해지지 않는다. */
+export function TableSpacerRow({ height, colSpan }: TableSpacerRowProps) {
+	if (height <= 0) return null;
+	return (
+		<tr
+			data-slot="table-spacer"
+			ref={(node) => {
+				node?.setAttribute("aria-hidden", "true");
+			}}
+		>
+			<td colSpan={colSpan} style={{ height, padding: 0, border: 0 }} />
+		</tr>
 	);
 }
 
@@ -107,6 +171,10 @@ const cell = ({ align, compact, grow }: CellLayout) =>
 	);
 
 const RESIZE_STEP = 16;
+
+/** 폭을 조절하지 않는 머리 셀 사이의 14px 세로선. 체크 상자나 아이콘만 든 셀(`compact`) 옆에는 서지 않는다. */
+const HEAD_DIVIDER =
+	"[&:not([data-compact]):has(+th:not([data-compact]))]:after:pointer-events-none [&:not([data-compact]):has(+th:not([data-compact]))]:after:absolute [&:not([data-compact]):has(+th:not([data-compact]))]:after:end-0 [&:not([data-compact]):has(+th:not([data-compact]))]:after:top-1/2 [&:not([data-compact]):has(+th:not([data-compact]))]:after:h-3.5 [&:not([data-compact]):has(+th:not([data-compact]))]:after:w-px [&:not([data-compact]):has(+th:not([data-compact]))]:after:-translate-y-1/2 [&:not([data-compact]):has(+th:not([data-compact]))]:after:bg-line";
 
 export interface TableHeadProps extends Omit<Locked<"th">, "align" | "width">, CellLayout {
 	/** 필터·정렬 버튼이 들어가는 머리 칸. 음수 마진 없이 본문 셀과 글자 시작선을 맞추고 hover/focus 잘림을 막는다. */
@@ -197,18 +265,22 @@ export function TableHead({
 		<th
 			ref={headRef}
 			data-slot="table-head"
+			data-compact={compact || undefined}
 			style={widthStyle}
 			className={cn(
 				cell({ align, compact, grow }),
 				interactive && "px-1 first:ps-1 last:pe-1",
 				"relative h-9 font-semibold text-ink-soft text-type-caption",
+				!compact && !onResize && HEAD_DIVIDER,
 			)}
 			{...props}
 		>
 			{compact ? (
 				children
 			) : interactive ? (
-				<span className="relative z-20 inline-flex max-w-full items-center">{children}</span>
+				<span className="relative z-20 inline-flex max-w-full items-center [&_button]:min-w-0 [&_button]:max-w-full [&_button]:shrink">
+					{children}
+				</span>
 			) : (
 				<span className="block truncate">{children}</span>
 			)}
@@ -235,7 +307,7 @@ export function TableHead({
 				>
 					<span
 						aria-hidden="true"
-						className="h-4 w-0.5 rounded-full bg-transparent transition-colors group-hover/resize:bg-line-strong group-focus-visible/resize:bg-primary group-data-[resizing]/resize:h-6 group-data-[resizing]/resize:bg-primary"
+						className="h-3.5 w-px rounded-full bg-line transition-[height,width,background-color] group-hover/resize:h-4 group-hover/resize:w-0.5 group-hover/resize:bg-line-strong group-focus-visible/resize:h-5 group-focus-visible/resize:w-0.5 group-focus-visible/resize:bg-primary group-data-[resizing]/resize:h-5 group-data-[resizing]/resize:w-0.5 group-data-[resizing]/resize:bg-primary"
 					/>
 				</button>
 			) : null}

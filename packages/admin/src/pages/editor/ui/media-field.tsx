@@ -95,7 +95,7 @@ export function MediaField({ label, error, value, many = false, disabled = false
 			</Button>
 		) : undefined;
 	return (
-		<Field label={label} error={error} trail={add} source={source}>
+		<Field label={label} htmlLabel={false} error={error} trail={add} source={source}>
 			{isEmpty ? (
 				<FileSlot
 					label={disabled ? m.editor.panel.noMedia : m.editor.panel.pickMedia}

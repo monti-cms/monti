@@ -1,7 +1,13 @@
+import { memo } from "react";
 import type { Folder } from "../../../data/types.ts";
+import type { FolderListing } from "../../../entities/folder/model/shelf.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
-import { FolderShelfGrid, FolderTile, ParentFolderTile } from "../../../entities/folder/ui/folder-shelf.tsx";
-import type { FolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
+import {
+	FolderShelfTiles,
+	FolderTile,
+	type FolderTileSelect,
+	ParentFolderTile,
+} from "../../../entities/folder/ui/folder-shelf.tsx";
 import { folderHref, useFolderDragAndDrop, useFolderDroppable } from "./list-dnd.tsx";
 
 function DroppableParentTile({
@@ -24,52 +30,65 @@ function DroppableParentTile({
 	);
 }
 
-function DraggableFolderTile({
+const DraggableFolderTile = memo(function DraggableFolderTile({
 	collection,
 	folder,
 	actions,
+	...select
 }: {
 	collection: string;
 	folder: Folder;
 	actions: FolderMenuActions;
-}) {
+} & FolderTileSelect) {
 	const { setNodeRef, listeners, isOver, isDragging } = useFolderDragAndDrop(folder);
 	return (
 		<FolderTile
 			folder={folder}
 			href={folderHref(collection, folder.id)}
-			onOpen={() => actions.onOpenFolder(folder.id)}
+			onOpen={actions.onOpenFolder}
 			menuActions={actions}
+			{...select}
 			tileRef={setNodeRef}
 			listeners={listeners}
 			dropTarget={isOver}
 			dragging={isDragging}
 		/>
 	);
-}
+});
 
 /** 글 시트 보기 상단의 공용 폴더 선반에 `@dnd-kit` 끌기 · 놓기를 단다. */
 export function ListSheetFolderShelf({
 	collection,
 	listing,
 	folderActions,
+	selectedIds,
+	onToggleSelect,
 	onSelectFolder,
 }: {
 	collection: string;
 	listing: FolderListing;
 	folderActions: FolderMenuActions;
+	selectedIds: ReadonlySet<string>;
+	onToggleSelect: FolderTileSelect["onToggleSelect"];
 	onSelectFolder: (folderId: string | null) => void;
 }) {
-	const { inSubfolder, parentFolderId, folders, toggle } = listing;
-	if (!inSubfolder && folders.length === 0) return null;
 	return (
-		<FolderShelfGrid toggle={toggle}>
-			{inSubfolder ? (
+		<FolderShelfTiles
+			listing={listing}
+			renderParent={(parentFolderId) => (
 				<DroppableParentTile collection={collection} parentFolderId={parentFolderId} onSelectFolder={onSelectFolder} />
-			) : null}
-			{folders.map((folder) => (
-				<DraggableFolderTile key={folder.id} collection={collection} folder={folder} actions={folderActions} />
-			))}
-		</FolderShelfGrid>
+			)}
+			renderFolder={(folder) => (
+				<DraggableFolderTile
+					key={folder.id}
+					collection={collection}
+					folder={folder}
+					actions={folderActions}
+					selected={selectedIds.has(folder.id)}
+					anySelected={selectedIds.size > 0}
+					onToggleSelect={onToggleSelect}
+				/>
+			)}
+		/>
 	);
 }

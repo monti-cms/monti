@@ -4,7 +4,7 @@
 
 ## 1. core에서 받는 일
 
-- 목록의 열 너비·숨김·순서·페이지 크기·보기 방식, 최근 본 항목, 접힘 상태, 안내 닫기, 관리자 표시 언어 등 개인 UI 상태는 브라우저 `localStorage`에서 관리한다. `list.savePrefs`, `admin.setPreference`와 이를 위한 서버 저장을 복원하지 않는다.
+- 목록의 열 너비·숨김·순서·보기 방식, 최근 본 항목, 안내 닫기, 관리자 표시 언어 등 개인 UI 상태는 브라우저 `localStorage`에서 관리한다. `list.savePrefs`, `admin.setPreference`와 이를 위한 서버 저장을 복원하지 않는다.
 - 관리자 표시 언어는 admin·Next 연결 쪽의 브라우저 설정으로 관리한다. core의 `MontiConfig.language`와 사이트 공통 표시 언어 설정은 제거한다(2026-11-18, 소유자와 정함). 미설정 시 선택할 기본 언어와 `localStorage` 키는 이 패키지의 테스트 계획 전에 정한다. 콘텐츠 언어 목록인 `schema.locales`와 연결하거나 중복 저장하지 않는다.
 - 공통 사이트 설정·컬렉션·필드 라벨과 배치는 core가 읽는 `monti.config.ts`·`monti.schema.ts`의 값이다. 개인 보기 상태와 섞어 저장하지 않는다.
 - `kind: "screen"`으로 정의하던 `screen.openEntry`, `list.show`, `list.select`는 화면과 AI가 주고받는 UI 도구로 옮긴다. DB Operation으로 만들지 않는다.
@@ -41,7 +41,15 @@
 ## 4. 이 패키지의 테스트 계획 전에 정할 것
 
 - `localStorage` 키와 수명, 화면 도구와 AI의 연결 계약.
-- `AdminPlugin`의 실제 화면 확장 계약과 진단 표시 방식.
+- `AdminPlugin`(`defineAdminPlugin`)과 하단 `StatusBar` 표준 계약(2026-12-22 합의):
+  - `AdminFrame`(`StatusBarHost`)이 앱 전체에서 하단 40px `StatusBar`와 우하단 플로팅 팝업 자리(`FloatingPanel surface="floating"`, 내용 맞춤 높이 최대 640px)를 단일 인스턴스로 소유해 화면(목록 ↔ 편집기 ↔ 미디어)을 옮겨도 상태바와 열려 있는 플러그인 팝업(`Monti` 창 포함)이 끊기지 않는다(`src/app/monti-admin.stories.tsx` 회귀 스토리로 실제 라우트 이동 유지를 검증하고, 단독 페이지 스토리에서는 페이지 셸이 폴백 호스트를 감싼다).
+  - 하단바의 모든 팝업 단추(`StatusBarButton` · `MontiLauncher`)는 동일한 32px 규격 모양(`[아이콘 + 이름 + 선택적 배지]`, 활성 시 `bg-selected`)을 쓰며 한 번에 팝업 하나만 열린다(다른 단추를 누르면 그 팝업으로 전환되고, 현 화면에서 숨겨지는 항목의 열린 팝업은 자동 닫힘).
+  - `@monti-cms/admin` 루트 엔트리에서 `defineAdminPlugin`과 관련 타입을 export하고 `<MontiAdmin plugins={...} />`로 주입한다:
+    - `AdminPlugin`: `{ name: string; statusBar?: readonly AdminStatusBarItem[]; diagnoseEntry?: (ctx: AdminDiagnoseContext) => readonly AdminDiagnostic[] }`.
+    - `AdminStatusBarItem`: `{ id: string; icon?: LucideIcon; label: string | ((ctx: AdminPluginContext) => string); badgeCount?: number | ((ctx: AdminPluginContext) => number | undefined); when?: (ctx: AdminPluginContext) => boolean; Popup: ComponentType<AdminPluginPopupProps> }` (기본 순서는 `plugins` 등록 순서를 따르며, 상태 줄의 플러그인 단추 구간에서 좌우 드래그 앤 드롭으로 순서를 바꾸면 `localStorage`의 `monti.admin.statusBarTools`(`{ order, hidden }`)에 기억해 추후 설정 화면과 같은 키를 공유한다).
+    - `AdminPluginContext`: `{ screen: "list" | "editor" | "media" | "other"; collection?: string; entryId?: string; locale?: string; draft?: { slug: string | null; fields: Record<string, unknown>; body?: Doc } }`, `AdminPluginPopupProps`: `{ context: AdminPluginContext; onClose: () => void }`.
+    - `AdminDiagnoseContext`: `{ collection: string; collectionSchema: CollectionSchema; entryId: string; locale: string; sourceLocale: string; slug: string | null; fields: Record<string, unknown>; body?: Doc }` (초안 편집 중에만 호출), `AdminDiagnostic`: `{ id: string; label: string; detail?: string; tone?: "neutral" | "warning"; target?: { kind: "field" | "block"; id: string } }`.
+    - 고유 키는 `${plugin.name}:${item.id}`이며 중복 `plugin.name`·중복 `item.id`는 먼저 등록한 항목만 유지하고, `when`·`label`·`badgeCount`·`diagnoseEntry` 동기 예외는 격리해 해당 항목만 건너뛴다. 에디터 필드·사이드 패널·도구/설정 탭 슬롯은 해당 화면 단계에서 확장한다.
 - REST 클라이언트·이벤트 알림의 연결, 외부 변환기·렌더러의 소비 경로.
 
 화면의 상세 동작은 이관 기록만으로 구현하지 않고 관리자 설계 문서와 소유자 검토를 거쳐 정한다.
@@ -99,7 +107,7 @@ packages/admin/src/
 
 - **파일 길이 상한**: 프론트엔드는 한 파일 안에 하위 컴포넌트를 여러 개 쌓아 함수 길이 제한을 우회하기 쉽다. Biome `nursery/noExcessiveLinesPerFile`(`maxLines: 300`, `skipBlankLines: true`)를 `ui/src/**`와 `admin`의 전체 계층(`src/shared/**`, `src/entities/**`, `src/pages/**`, `src/app/**`)에 `error`로 적용한다(`*.stories.*`, `*.test.*`, `i18n/**`, `fixtures/**`, JSON 에셋 제외).
 - **`model/` 함수 길이 상한**: 서버와 동일하게 모든 `admin/src/**/model/**`에 Biome `complexity/noExcessiveLinesPerFunction`(`maxLines: 30`, `skipBlankLines: true`)을 적용한다.
-- **정적 디자인 린트 (`agent-guard/design-lint.mjs`)**: `theme.css`가 Tailwind 기본 팔레트·모서리·그림자를 꺼도 생값으로 우회할 수 있으므로, `packages/admin/src/` 전체에서 ① 토큰 영역 Tailwind 임의 값(`bg-[#...]`, `p-[13px]`, `text-[13px]`, `rounded-[...]`, `shadow-[...]`, `z-[...]`), ② JSX `style={{ ... }}`의 `var(--monti-*)` 외 생값, ③ 생 HTML `<button>`·`<input>`(`type="file"` 제외)·`<select>`·`<textarea>`, ④ CSS 생 색상을 AST와 CSS 스캔으로 차단한다. 또 `packages/admin/src`와 `packages/ui`(`src` · `styles` · `.storybook`, 스토리 포함) 전체의 글자를 그대로 훑어 ⑤ 지운 토큰 이름(옛 모서리 단계 `rounded-xs`…`rounded-4xl`과 `--monti-radius-*`, `--monti-gray-*` · `--monti-rose-*`, 그림자 `shadow-1` · `shadow-2` · `shadow-card`, `primary-soft*`, `status-*-bg`, `surface-0/1/2/subtle`, `data-monti-level`, 색 이름 `label` · `muted` · `border` · `divider` · `control-ring` · `segment-active`)이 되살아나지 못하게 한다. 감싸는 면이 안쪽 크기 + 여백 규칙(`rounded-around-*` · `rounded-inside-*`) 대신 손으로 고른 모서리(`rounded-control` 등)를 쓰는지는 이 린트가 알아내지 못한다.
+- **정적 디자인 린트 (`agent-guard/design-lint.mjs`)**: `packages/admin/src/` 전체에서 ① 직접 페인팅 유틸리티(`bg-*`, `border*`, `rounded*`, `ring*`/`inset-ring*`, `divide-*`, `outline*`, `shadow*`, `backdrop-blur*`, `state-layer`, 색상 투명도 `/NN`, `leading-*`, `tracking-*`, 생 글자 크기 `text-xs`…`text-9xl`, 변수 추출 우회 포함)와 `data-monti-surface` 선언·새 CSS 파일 생성을 전면 차단해 모든 시각 표면을 `@monti-cms/ui` 부품으로 강제하고, ② 토큰 영역 Tailwind 임의 값(`p-[13px]`, `text-[13px]`, `z-[...]`), ③ JSX `style={{ ... }}`의 페인팅 속성 및 `var(--monti-*)` 외 생값, ④ 생 HTML `<button>`·`<input>`(`type="file"` 제외)·`<select>`·`<textarea>`, ⑤ CSS 생 색상을 AST와 CSS 스캔으로 차단한다. 또 `packages/admin/src`와 `packages/ui`(`src` · `styles` · `.storybook`, 스토리 포함) 전체의 글자를 그대로 훑어 ⑥ 지운 토큰 이름(옛 모서리 단계 `rounded-xs`…`rounded-4xl`과 `--monti-radius-*`, `--monti-gray-*` · `--monti-rose-*`, 그림자 `shadow-1` · `shadow-2` · `shadow-card`, `primary-soft*`, `status-*-bg`, `surface-0/1/2/subtle`, `data-monti-level`, 색 이름 `label` · `muted` · `border` · `divider` · `control-ring` · `segment-active`)이 되살아나지 못하게 한다. 감싸는 면이 안쪽 크기 + 여백 규칙(`rounded-around-*` · `rounded-inside-*`) 대신 손으로 고른 모서리(`rounded-control` 등)를 쓰는지는 이 린트가 알아내지 못한다.
 - **런타임 레이아웃 린트 (`packages/admin/.storybook/layout-lint.ts`)**: `pnpm test:stories` 실행 시 모든 `admin` 스토리 종료 직후 실제 Chromium DOM에서 가로 넘침(말줄임표·의도적 스크롤·미세 코너 배지 제외), 세로 잘림, 뷰포트 이탈, 4px 그리드 이탈(`@monti-cms/ui` 내부 `[data-slot]`만 2px·동심원 광학 보정 허용, 테두리 있는 부품은 1px 테두리 + 여백으로 셈), 최소 클릭 영역(`< 24px`, `::after` · `[data-slot="touch-target"]` 투명 히트 영역 포함 측정), 여러 줄 행간 비율, 글꼴 패밀리·크기 난립, `console.error` 발생을 자동 차단한다.
 - **CI의 스토리 검사**: `.github/workflows/ci.yml`의 `stories` job이 `ui` · `admin` · `render`, 의존성 파일, `.github/`가 바뀐 push에서 `ui`와 `admin`의 `pnpm test:stories`를 돌린다. 갈래 push는 `dev`와 갈라진 곳부터 본다. 실패한 스토리의 스크린샷(`.vitest/attachments/failure-screenshots/`)은 job 산출물로 남는다.
 - **계층별 테스트 lint 잠금**: `packages/ui/biome.json`과 `packages/admin/biome.json`의 `style/noRestrictedImports`로 모든 테스트·스토리에서 `react-dom/server`, `react-dom/client`, `happy-dom`, `jsdom`, `@testing-library/react` `import`를 차단한다. 또한 `knip`과 Vitest `unit` 프로젝트는 `.test.ts`만 허용해 뷰 폴더에 `.test.tsx` 단위 테스트를 만드는 것을 거절한다.
@@ -108,7 +116,7 @@ packages/admin/src/
 
 무거운 브라우저 조작(복잡한 드래그앤드롭 포인터 경로 시뮬레이션, 하드코딩된 `setTimeout` 대기)을 자동 테스트로 억지 구현하지 않고, 검증 대상에 따라 4곳으로 명확히 나눈다. `happy-dom`과 `renderToStaticMarkup` 문자열 테스트는 완전히 제거했다.
 
-1. **복잡한 로직 · 상태 전이 → `**/model/**` 순수 Node `unit` 테스트 (`pnpm test`)**: 열 순서 변경 계산, 페이지 클램핑, 발행 검증, 충돌 diff, 블록 트리 분할/병합, 잠금 규칙은 React/DOM 없이 순수 함수로 빼서 빠르게 검증한다.
+1. **복잡한 로직 · 상태 전이 → `**/model/**` 순수 Node `unit` 테스트 (`pnpm test`)**: 열 순서 변경 계산, 이어 불러오기 묶음 병합·오프셋 계산, 발행 검증, 충돌 diff, 블록 트리 분할/병합, 잠금 규칙은 React/DOM 없이 순수 함수로 빼서 빠르게 검증한다.
 2. **브라우저 필수 동작 · 접근성 → Storybook 브라우저 스토리 테스트 (`pnpm test:stories`, `@storybook/addon-vitest` + `@storybook/addon-a11y` + Playwright Chromium)**: 실제 렌더 크래시, axe 접근성, 팝오버/모달 열림·ESC 닫힘·포커스 이동 등 짧고 결정적인 `play`만 검증한다. 브라우저 API 도우미(`localStorage`, `matchMedia`)는 `*.browser.test.ts`로 실제 Chromium에서 실행한다. 작업 중에는 `npx storybook tools test run --changed`로 변경 영향 스토리만 돌리고, 전체는 CI의 `stories` job이 돌린다(5.3). 시험 페이지는 웹 글꼴(Pretendard)이 실리지 않으면 멈춘다.
 3. **실서버 통합 흐름 → Playwright E2E (실제 HTTP/AI 서버 연동 시 추가)**: 로그인 · 저장 · 발행 · 새로고침 · 휴지통 복원 · AI 승인 등 핵심 골든 패스 5~10개만 실제 서버+DB 위에서 검증한다.
 4. **시각 완성도 · 촉감 · 드래그 실사용감 · 상식적 UX → 실제 브라우저 눈 검수 (`chrome-devtools-mcp` / `ui-review` + 오너 확인)**: 자동 테스트 코드로 억지 구현하지 않는다.

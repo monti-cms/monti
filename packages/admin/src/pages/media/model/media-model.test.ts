@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
 	buildMediaListInput,
-	clampMediaPage,
 	formatBytes,
 	mediaKindLabel,
 	mediaMetaText,
@@ -53,8 +52,6 @@ describe("pages/media 순수 계산 규칙", () => {
 				kind: "all",
 				sort: "created_at",
 				order: "desc",
-				page: 1,
-				pageSize: 24,
 			}),
 			buildMediaListInput({
 				folderId: "folder-1",
@@ -62,12 +59,10 @@ describe("pages/media 순수 계산 규칙", () => {
 				kind: "image",
 				sort: "created_at",
 				order: "desc",
-				page: 1,
-				pageSize: 24,
 			}),
 		]).toEqual([
-			{ folder_id: null, sort: "created_at", order: "desc", limit: 24, offset: 0 },
-			{ folder_id: "folder-1", kind: "image", sort: "created_at", order: "desc", limit: 24, offset: 0 },
+			{ folder_id: null, sort: "created_at", order: "desc", limit: 60, offset: 0 },
+			{ folder_id: "folder-1", kind: "image", sort: "created_at", order: "desc", limit: 60, offset: 0 },
 		]);
 		const longQuery = `${"a".repeat(205)}`;
 		const withSearch = buildMediaListInput({
@@ -76,8 +71,6 @@ describe("pages/media 순수 계산 규칙", () => {
 			kind: "all",
 			sort: "filename",
 			order: "asc",
-			page: 1,
-			pageSize: 24,
 		});
 		const blankSearch = buildMediaListInput({
 			folderId: "folder-1",
@@ -85,8 +78,6 @@ describe("pages/media 순수 계산 규칙", () => {
 			kind: "all",
 			sort: "filename",
 			order: "asc",
-			page: 1,
-			pageSize: 24,
 		});
 		// ADM-MED-32.2
 		expect([
@@ -103,48 +94,33 @@ describe("pages/media 순수 계산 규칙", () => {
 				kind: "all",
 				sort: "size",
 				order: "desc",
-				page: 3,
-				pageSize: 48,
+				limit: 20,
+				offset: 40,
 			}),
 		).toEqual({
 			folder_id: null,
 			sort: "size",
 			order: "desc",
-			limit: 48,
-			offset: 96,
+			limit: 20,
+			offset: 40,
 		});
-	});
-
-	it("ADM-MED-33 범위 밖 페이지와 빈 결과의 표시 범위를 안전하게 보정한다", () => {
-		// ADM-MED-33.1
-		expect(clampMediaPage(0, 1, 24)).toEqual({ page: 1, totalPages: 1, from: 0, to: 0 });
-		// ADM-MED-33.2
-		expect([clampMediaPage(30, 0, 24), clampMediaPage(30, 9, 24)]).toEqual([
-			{ page: 1, totalPages: 2, from: 1, to: 24 },
-			{ page: 2, totalPages: 2, from: 25, to: 30 },
-		]);
 	});
 
 	it("ADM-MED-34 손상되거나 알 수 없는 미디어 보기 설정은 기본값으로 되돌린다", () => {
 		// ADM-MED-34.1
 		expect([
 			parseMediaViewPrefs("{broken"),
-			parseMediaViewPrefs({ view: "unknown", pageSize: 10 }),
+			parseMediaViewPrefs({ view: "unknown" }),
 			parseMediaViewPrefs(null),
-		]).toEqual([
-			{ view: "grid", pageSize: 24 },
-			{ view: "grid", pageSize: 24 },
-			{ view: "grid", pageSize: 24 },
-		]);
+		]).toEqual([{ view: "grid" }, { view: "grid" }, { view: "grid" }]);
 	});
 });
 
 describe("미디어 화면의 저장된 설정과 쓰는 곳", () => {
-	it("저장한 보기 설정은 글자로 읽어도 그대로 되살리고, 알 수 없는 칸만 기본값으로 되돌린다", () => {
-		const sizes = [24, 48, 96].map((pageSize) => ({ view: "list", pageSize }));
-		expect(sizes.map((prefs) => parseMediaViewPrefs(JSON.stringify(prefs)))).toEqual(sizes);
-		expect(parseMediaViewPrefs({ view: "list", pageSize: 25 })).toEqual({ view: "list", pageSize: 24 });
-		expect(parseMediaViewPrefs("7")).toEqual({ view: "grid", pageSize: 24 });
+	it("저장한 보기 설정은 글자로 읽어도 그대로 되살리고, 객체가 아닌 값은 기본값으로 되돌린다", () => {
+		const saved = [{ view: "list" }, { view: "grid" }];
+		expect(saved.map((prefs) => parseMediaViewPrefs(JSON.stringify(prefs)))).toEqual(saved);
+		expect(parseMediaViewPrefs("7")).toEqual({ view: "grid" });
 	});
 
 	it("점으로 끝나는 이름은 확장자가 없는 것으로 본다", () => {

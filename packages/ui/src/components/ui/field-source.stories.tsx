@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { expect, fn, screen, waitFor, within } from "storybook/test";
+import { FileRow } from "../../primitives/file-row.tsx";
 import { SourceDiff } from "../../primitives/source-diff.tsx";
 import { SourceDiffTags, SourceTags } from "../../primitives/source-diff-values.tsx";
 import { Button } from "./button.tsx";
@@ -70,17 +71,21 @@ export const Outdated: Story = {
 	args: { state: "outdated", children: "API 키를 만들고 안전하게 넣는 방법.", diff: DIFF },
 	play: async ({ args, canvas, userEvent }) => {
 		await userEvent.click(canvas.getByRole("button", { name: "요약 바뀜" }));
-		// 카드 머리에 칸 이름과 상태가 서고, 몸에는 줄 이름 없이 한 문단 비교가 판 위에 바로 선다.
+		// 카드 머리에 칸 이름과 상태가 서고, 몸의 우물에는 줄 이름 없이 한 문단 비교가 선다.
 		const card = await screen.findByRole("dialog", { name: "요약 원문이 바뀌었어요" });
 		await waitFor(() => expect(card).toBeVisible());
 		await expect(within(card).getByText("만들고").tagName).toBe("DEL");
 		await expect(card).not.toHaveTextContent("이전 원문");
-		// 판은 위아래 16px만 비우고, 좌우 16px은 세 구역이 저마다 둔다(스크롤 막대가 글이 아니라 판 끝에 서도록).
+		// 판은 위아래 12px만 비우고, 좌우 여백은 세 구역이 저마다 둔다.
 		const { paddingTop, paddingRight, paddingBottom, paddingLeft } = getComputedStyle(card);
-		await expect([paddingTop, paddingRight, paddingBottom, paddingLeft]).toEqual(["16px", "0px", "16px", "0px"]);
+		await expect([paddingTop, paddingRight, paddingBottom, paddingLeft]).toEqual(["12px", "0px", "12px", "0px"]);
 		const box = card.getBoundingClientRect();
-		const text = (card.querySelector('[data-slot="source-diff"]') as HTMLElement).getBoundingClientRect();
-		await expect([Math.round(text.left - box.left), Math.round(box.right - text.right)]).toEqual([16, 16]);
+		// 원문 값은 판의 좌우 12px 안쪽에 선 우물(다른 바탕 · 테두리)에 담겨 머리 · 바닥과 갈린다.
+		const well = card.querySelector('[data-slot="field-source-diff"]') as HTMLElement;
+		const inset = well.getBoundingClientRect();
+		await expect([Math.round(inset.left - box.left), Math.round(box.right - inset.right)]).toEqual([12, 12]);
+		await expect(getComputedStyle(well).backgroundColor).not.toBe(getComputedStyle(card).backgroundColor);
+		await expect(well).toContainElement(card.querySelector('[data-slot="source-diff"]'));
 		await userEvent.click(screen.getByRole("button", { name: "확인" }));
 		await expect(args.onConfirm).toHaveBeenCalledOnce();
 	},
@@ -115,9 +120,10 @@ export const RichValue: Story = {
 		await userEvent.click(trigger);
 		const card = await screen.findByRole("dialog", { name: "태그" });
 		await expect(card).toHaveTextContent("처음 쓰는 사람");
-		// 칩 미리보기는 제 면이 있어 채운 면에 다시 담기지 않는다(면 안의 면이 아니다).
-		const body = card.querySelector('[data-slot="field-source-diff"] [data-slot="scroll-area-content"]') as HTMLElement;
-		await expect(body.firstElementChild?.firstElementChild).toHaveAttribute("data-slot", "source-tags");
+		// 칩은 우물과 다른 바탕이라 우물 안에서도 하나씩 보인다.
+		const well = card.querySelector('[data-slot="field-source-diff"]') as HTMLElement;
+		const chip = well.querySelector('[data-slot="source-chip"]') as HTMLElement;
+		await expect(getComputedStyle(chip).backgroundColor).not.toBe(getComputedStyle(well).backgroundColor);
 	},
 };
 
@@ -148,25 +154,22 @@ export const OutdatedTags: Story = {
 	},
 };
 
-/** 카드는 테두리 · 나눔 선 없이 여백으로만 머리 · 몸 · 바닥을 나누고, 안의 채운 면이 떠 있는 판에 맞춰진다. */
+/** 판 · 머리 · 바닥에는 선이 없고, 원문 값을 담은 우물에만 옅은 테두리가 선다. */
 export const CardWithoutLines: Story = {
-	name: "선 없는 카드",
+	name: "우물에만 테두리",
 	args: { defaultOpen: true },
 	play: async () => {
 		const card = await screen.findByRole("dialog", { name: "요약" });
 		await waitFor(() => expect(card).toBeVisible());
 		await expect(card).toHaveAttribute("data-monti-surface", "popover");
-		const parts = [card, ...card.children].map((node) => {
-			const style = getComputedStyle(node);
-			return [style.borderTopWidth, style.borderBottomWidth];
-		});
-		await expect(parts.flat().every((width) => width === "0px")).toBe(true);
-		// 닫기 단추는 판의 16px 위 여백에 서고, `×` 그림의 오른쪽 끝이 `확인`과 같은 16px 줄에 맞는다.
+		const borders = [card, ...card.children].map((node) => getComputedStyle(node).borderTopWidth);
+		await expect(borders).toEqual(["0px", "0px", "1px", "0px"]);
+		// 닫기 단추는 판의 12px 위 여백에 서고, `×` 그림의 오른쪽 끝이 `확인`과 같은 16px 줄에 맞는다.
 		const close = screen.getByRole("button", { name: "닫기" });
 		const glyph = (close.querySelector("svg") as SVGElement).getBoundingClientRect();
 		const confirm = screen.getByRole("button", { name: "확인" }).getBoundingClientRect();
 		const box = card.getBoundingClientRect();
-		await expect(Math.round(close.getBoundingClientRect().top - box.top)).toBe(16);
+		await expect(Math.round(close.getBoundingClientRect().top - box.top)).toBe(12);
 		await expect([Math.round(box.right - glyph.right), Math.round(box.right - confirm.right)]).toEqual([16, 16]);
 	},
 };
@@ -191,9 +194,9 @@ export const LongSource: Story = {
 	},
 };
 
-/** 몸이 넘치면 제 안에서 스크롤하고, 스크롤 막대는 글을 덮지 않고 판의 오른쪽 끝에서 5px 떨어져 선다. */
+/** 몸이 넘치면 제 안에서 스크롤하고, 스크롤 막대는 글을 덮지 않고 우물의 테두리에서 5px 떨어져 선다. */
 export const OverflowScrollbar: Story = {
-	name: "넘치는 원문 · 스크롤 막대는 판 끝에",
+	name: "넘치는 원문 · 스크롤 막대는 우물 끝에",
 	args: {
 		defaultOpen: true,
 		children: Array.from(
@@ -209,11 +212,11 @@ export const OverflowScrollbar: Story = {
 		const thumb = () => card.querySelector('[data-slot="scroll-area-thumb"]')?.getBoundingClientRect();
 		// 카드는 95%에서 커지며 열린다. 다 열린 뒤에 잰다.
 		await waitFor(() => expect(thumb()?.width).toBe(4));
-		const box = card.getBoundingClientRect();
+		const box = viewport.getBoundingClientRect();
 		await expect(Math.round(box.right - (thumb()?.right ?? 0))).toBe(5);
 		const text = card.querySelector('[data-slot="scroll-area-content"]')?.firstElementChild
 			?.firstElementChild as HTMLElement;
-		await expect(Math.round(box.right - text.getBoundingClientRect().right)).toBe(16);
+		await expect(Math.round(box.right - text.getBoundingClientRect().right)).toBe(12);
 	},
 };
 
@@ -275,6 +278,34 @@ export const ConfirmFocusesControl: Story = {
 		await screen.findByRole("dialog", { name: "요약" });
 		await userEvent.click(screen.getByRole("button", { name: "확인" }));
 		await waitFor(() => expect(canvas.getByRole("textbox", { name: "요약" })).toHaveFocus());
+	},
+};
+
+/** 파일을 여럿 두는 칸: 확인하면 파일 줄의 `빼기`가 아니라 이름 줄 끝의 `추가`로 간다. */
+export const ConfirmFocusesTrail: Story = {
+	name: "확인 뒤 이름 줄 끝 단추로",
+	render: (args) => (
+		<Field
+			label="사진"
+			trail={
+				<Button variant="quiet" size="2xs">
+					추가
+				</Button>
+			}
+			source={
+				<FieldSource state="unseen" name="사진" cardSide="bottom" onConfirm={args.onConfirm}>
+					원문
+				</FieldSource>
+			}
+		>
+			<FileRow name="cover.png" onRemove={fn()} removeLabel="cover.png 빼기" />
+		</Field>
+	),
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "사진 미확인" }));
+		await screen.findByRole("dialog", { name: "사진" });
+		await userEvent.click(screen.getByRole("button", { name: "확인" }));
+		await waitFor(() => expect(canvas.getByRole("button", { name: "추가" })).toHaveFocus());
 	},
 };
 

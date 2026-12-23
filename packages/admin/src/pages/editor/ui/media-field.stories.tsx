@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Doc, Folder } from "../../../data/types.ts";
+import { allLoaded, collectByScrolling, loadMoreArea, scrollToEnd } from "../../../fixtures/batches.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { DRAFT_ID, mediaFile } from "./story-fixtures.ts";
 import { chooseFile, EditorHarness, editorScene, isSaved, pick, press, pressSave } from "./story-harness.tsx";
@@ -141,7 +142,7 @@ export const FocusAfterPick: Story = {
 
 const shelf = editorScene(
 	emptyCover([
-		...Array.from({ length: 30 }, (_, index) => mediaFile(`bulk-${index}`, `bulk-${index}.png`, "image/png")),
+		...Array.from({ length: 65 }, (_, index) => mediaFile(`bulk-${index}`, `bulk-${index}.png`, "image/png")),
 		mediaFile("hero", "hero-banner.png", "image/png", BANNER_ID),
 		mediaFile("guide", "hero-guide.pdf", "application/pdf", BANNER_ID),
 	]),
@@ -155,26 +156,29 @@ async function search(text: string) {
 }
 
 export const BrowsePicker: Story = {
-	name: "ADM-BLK-3 미디어 피커에서 폴더 이동, 종류 필터, 검색, 페이지 이동과 빈 상태를 확인한다",
+	name: "ADM-BLK-3 미디어 피커에서 이어 불러오기, 폴더 이동, 종류 필터, 검색과 빈 상태를 확인한다",
 	render: shelf.render,
 	play: async ({ canvasElement }) => {
 		const panel = await openSettings(canvasElement);
 		await press("미디어 선택");
 		const dialog = within(await screen.findByRole("dialog"));
 		await dialog.findByText("bulk-0.png", { selector: "label" });
-		await press("다음 쪽");
+		await scrollToEnd();
 		await waitFor(() => {
 			// ADM-BLK-3.1
-			expect(shelf.calls("media.list").at(-1)).toMatchObject({ offset: 24, folder_id: null });
+			expect(shelf.calls("media.list").at(-1)).toMatchObject({ limit: 60, offset: 60, folder_id: null });
 		});
-		await press("이전 쪽");
+		await allLoaded();
+		const files = await collectByScrolling(document, '[data-slot="media-pick-tile"] label[title]');
+		// ADM-BLK-3.2
+		expect([files.length, loadMoreArea()]).toEqual([65, null]);
 		await userEvent.click(await dialog.findByText("배너"));
 		await dialog.findByText("hero-guide.pdf", { selector: "label" });
 		await userEvent.click(dialog.getByRole("button", { name: "종류" }));
 		await userEvent.click(await screen.findByRole("menuitem", { name: "이미지" }));
 		await search("없는파일");
 		await waitFor(() => {
-			// ADM-BLK-3.2
+			// ADM-BLK-3.3
 			expect([
 				dialog.getByRole("heading", { name: /배너/ }).textContent,
 				dialog.queryByText("맞는 파일이 없어요") !== null,
@@ -183,7 +187,7 @@ export const BrowsePicker: Story = {
 		await search("hero");
 		await pick("hero-banner.png");
 		await waitFor(() => {
-			// ADM-BLK-3.3
+			// ADM-BLK-3.4
 			expect(panel.queryByText("hero-banner.png")).not.toBeNull();
 		});
 	},
@@ -253,7 +257,7 @@ const failing = editorScene(emptyCover([mediaFile("m-1", "cover-1.png", "image/p
 	failOn: {
 		// 피커의 목록만 처음 한 번 실패한다. 화면이 미리 읽는 목록(200건)은 그대로 둔다.
 		"media.list": (input) =>
-			(input as { limit?: number }).limit === 24 && pickerFails-- > 0 ? "INTERNAL_ERROR" : undefined,
+			(input as { limit?: number }).limit === 60 && pickerFails-- > 0 ? "INTERNAL_ERROR" : undefined,
 	},
 });
 

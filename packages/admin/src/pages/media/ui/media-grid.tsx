@@ -1,13 +1,13 @@
-import { ContextMenu, PageCanvas } from "@monti-cms/ui";
-import type { ReactNode } from "react";
+import { ContextMenu, PageCanvas, TileCard, TileGrid } from "@monti-cms/ui";
+import { memo, type ReactNode } from "react";
 import type { MediaItem } from "../../../data/types.ts";
+import type { FolderListing } from "../../../entities/folder/model/shelf.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import { FolderShelf } from "../../../entities/folder/ui/folder-shelf.tsx";
-import type { FolderListing } from "../../../entities/folder/ui/use-folder-collapse.ts";
 import { mediaFolderHref, mediaMetaText } from "../../../entities/media/model/media-file.ts";
 import { MediaThumb } from "../../../entities/media/ui/media-thumb.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { TileCard, TileGrid } from "../../../shared/ui/tile-grid.tsx";
+import { VirtualTiles } from "../../../shared/ui/virtual-list.tsx";
 import {
 	MediaCanvasMenuItems,
 	type MediaFileMenuActions,
@@ -26,11 +26,51 @@ export interface MediaGridProps {
 	transitioning?: boolean;
 	/** 필터 결과가 없거나 하위 폴더가 비었을 때 폴더 선반 아래에 표시할 빈 상태 안내. */
 	emptyState?: ReactNode;
+	/** 격자 끝의 이어 불러오기. */
+	loadMore?: ReactNode;
 	folderActions: FolderMenuActions & { onOpenParent: (folderId: string | null) => void };
 	fileActions: MediaFileMenuActions;
 	onCreateFolder: () => void;
-	onToggleSelect: (id: string, checked: boolean) => void;
+	onToggleSelect: (id: string, checked: boolean, shiftKey: boolean) => void;
 }
+
+/** 그리드의 파일 하나. */
+const MediaFileTile = memo(function MediaFileTile({
+	item,
+	currentFolderId,
+	selected,
+	anySelected,
+	active,
+	pending,
+	fileActions,
+	onToggleSelect,
+}: Pick<MediaGridProps, "currentFolderId" | "fileActions" | "onToggleSelect"> & {
+	item: MediaItem;
+	selected: boolean;
+	anySelected: boolean;
+	active: boolean;
+	pending: boolean;
+}) {
+	const m = useMessages();
+	return (
+		<TileCard
+			slot="media-file-tile"
+			surface="fill"
+			preview={<MediaThumb item={item} />}
+			title={item.filename}
+			href={mediaFileHref(currentFolderId, item.id)}
+			onOpen={() => fileActions.onOpenFile(item.id)}
+			meta={<span className="truncate text-ink-soft text-type-caption tabular-nums">{mediaMetaText(item)}</span>}
+			selected={selected}
+			active={active}
+			anySelected={anySelected}
+			checkboxLabel={m.media.select(item.filename)}
+			onToggleSelect={(checked, shiftKey) => onToggleSelect(item.id, checked, shiftKey)}
+			moreMenu={<MediaFileMoreMenu item={item} actions={fileActions} disabled={pending} size="xs" />}
+			contextMenu={<MediaFileMenuItems item={item} kind="context" disabled={pending} actions={fileActions} />}
+		/>
+	);
+});
 
 /** 미디어 그리드 보기: 공용 상단 폴더 선반 + 공용 `TileGrid`/`TileCard` 파일 격자. */
 export function MediaGrid({
@@ -42,12 +82,12 @@ export function MediaGrid({
 	pending = false,
 	transitioning = false,
 	emptyState,
+	loadMore,
 	folderActions,
 	fileActions,
 	onCreateFolder,
 	onToggleSelect,
 }: MediaGridProps) {
-	const m = useMessages();
 	const anySelected = selectedIds.size > 0;
 
 	return (
@@ -65,38 +105,28 @@ export function MediaGrid({
 							folderHref={mediaFolderHref}
 							actions={folderActions}
 							menuActions={folderActions}
+							selection={{ selectedIds, onToggleSelect }}
 						/>
 
 						{emptyState ?? (
-							<TileGrid>
-								{items.map((item) => (
-									<TileCard
+							<VirtualTiles items={items} grid={TileGrid} rowPx={210} overscan={4}>
+								{(item) => (
+									<MediaFileTile
 										key={item.id}
-										slot="media-file-tile"
-										surface="fill"
-										preview={<MediaThumb item={item} />}
-										title={item.filename}
-										href={mediaFileHref(currentFolderId, item.id)}
-										onOpen={() => fileActions.onOpenFile(item.id)}
-										meta={
-											<span className="truncate text-ink-soft text-type-caption tabular-nums">
-												{mediaMetaText(item)}
-											</span>
-										}
+										item={item}
+										currentFolderId={currentFolderId}
 										selected={selectedIds.has(item.id)}
-										active={activeFileId === item.id}
 										anySelected={anySelected}
-										checkboxLabel={m.media.select(item.filename)}
-										onToggleSelect={(checked) => onToggleSelect(item.id, checked)}
-										moreMenu={<MediaFileMoreMenu item={item} actions={fileActions} disabled={pending} size="xs" />}
-										contextMenu={
-											<MediaFileMenuItems item={item} kind="context" disabled={pending} actions={fileActions} />
-										}
+										active={activeFileId === item.id}
+										pending={pending}
+										fileActions={fileActions}
+										onToggleSelect={onToggleSelect}
 									/>
-								))}
-							</TileGrid>
+								)}
+							</VirtualTiles>
 						)}
 					</div>
+					{loadMore}
 				</PageCanvas>
 			}
 		>

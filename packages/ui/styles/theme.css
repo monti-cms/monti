@@ -63,7 +63,6 @@
 
 	/* 3층 Component — 부품 전용 예외 색 */
 	/* 표 */
-	--color-row-stripe: var(--monti-row-stripe);
 	--color-row-hover: var(--monti-row-hover);
 	--color-row-selected: var(--monti-row-selected);
 	/* 스위치 */
@@ -202,7 +201,6 @@
 :where(:root) {
 	/* sand(색상 85, 채도 0.008): 밝은 화면의 바탕 */
 	--monti-sand-100: oklch(1 0 0);
-	--monti-sand-98: oklch(0.98 0.0025 85);
 	--monti-sand-96: oklch(0.96 0.005 85);
 	--monti-sand-92: oklch(0.92 0.008 85);
 	--monti-sand-88: oklch(0.88 0.008 85);
@@ -261,7 +259,7 @@
  * 바탕 규칙: 흰 판(block)이 0칸이고, 나머지 바탕과 상태는 '흰 판 + n칸'에 놓인다. 한 칸은 밝게 4, 어둡게 5(밝기 x 100)다.
  * 밝게는 어두워지는 쪽, 어둡게는 밝아지는 쪽으로 센다. 떠 있는 판은 밝게 0칸(그림자로 뜬다), 어둡게 2칸이다.
  *   틀(frame) 1칸 · 놓인 판 위의 칸(fill) 그 판 + 1칸 · 칸보다 한 단계 짙은 면(fill-hover, 스위치 · 조절 홈) 그 판 + 2칸
- *   고른 것(selected) 틀 + 1칸 · 선(line) 2칸 · 흐린 선(line-soft) 1칸 · 표 마우스 올림(row-hover) 2칸 · 표 줄무늬 밝기 2
+ *   고른 것(selected) 틀 + 1칸 · 선(line) 2칸 · 흐린 선(line-soft) 1칸 · 표 마우스 올림(row-hover) 2칸
  * 마우스 올림 · 누름은 색이 아니라 바탕 위에 덮는 반투명한 색이다(아래 `state-layer`). 표 줄만 제 색(row-hover)을 쓴다.
  * 글자 규칙: 흐린 글자(ink-soft)는 가만히 있는 모든 칸 위에서 대비 4.5 이상, 진한 선(line-strong)은 흰 판 위에서 3 이상.
  * 이 규칙은 scripts/check-colors.mjs가 검사한다.
@@ -466,7 +464,6 @@
 :where(:root),
 :where(.dark, [data-theme="dark"]) [data-monti-inverse] {
 	/* 표 */
-	--monti-row-stripe: var(--monti-sand-98);
 	--monti-row-hover: var(--monti-sand-92);
 	--monti-row-selected: var(--monti-cream-96);
 	/* 스위치 */
@@ -483,7 +480,6 @@
 :where(.dark, [data-theme="dark"]),
 :where([data-monti-inverse]) {
 	/* 표 */
-	--monti-row-stripe: var(--monti-navy-26);
 	--monti-row-hover: var(--monti-navy-34);
 	--monti-row-selected: var(--monti-indigo-37);
 	/* 스위치 */

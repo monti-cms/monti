@@ -1,34 +1,30 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import type { EntryListInput } from "../../../data/types.ts";
+import type { EntryList, EntryListInput } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
 import { folderPlace, listingView } from "../../../entities/folder/model/listing.ts";
-import { childFolders } from "../../../entities/folder/model/shelf.ts";
+import { childFolders, type FolderListing, NO_LISTING } from "../../../entities/folder/model/shelf.ts";
 import { folderPath } from "../../../entities/folder/model/tree.ts";
+import { useBatches } from "../../../entities/folder/ui/use-batches.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
 import { schemaQueries, templateQueries } from "../../../entities/schema/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type ColumnPrefs, deriveColumns, mergeColumnPrefs } from "../model/columns.ts";
-import { buildListQuery, clampPagination, hasActiveFilters } from "../model/query.ts";
-import type { RowStatus } from "../model/rows.ts";
+import { buildListQuery, hasActiveFilters, type ListPlace, pickListFilters } from "../model/query.ts";
 import type { FilterOption } from "./list-filter-options.tsx";
 
 export interface UseListDataInput {
 	collection: string;
-	folder?: string;
-	selectedLocale?: string;
-	search?: string;
-	statusFilter: readonly RowStatus[];
-	fieldFilters: Record<string, readonly string[]>;
-	sort: string;
-	order: "asc" | "desc";
-	page: number;
-	pageSize: number;
+	/** 주소가 가리키는 자리. */
+	place: ListPlace;
 	savedCols?: ColumnPrefs;
 }
+
+/** 관계 대상마다 불러온 글들. 밖에 두어, 내용이 그대로면 결과의 정체도 그대로다. */
+const itemsOfEach = (results: readonly { data?: EntryList }[]) => results.map(({ data }) => data?.items);
 
 /** 목록 화면에 필요한 스키마·폴더·템플릿·관계 선택지·글 조회를 한데 묶는다. */
 export function useListData(input: UseListDataInput) {
@@ -42,8 +38,8 @@ export function useListData(input: UseListDataInput) {
 	const schema = schemaQuery.data;
 	const locales = schema?.locales ?? ["ko"];
 	const isMultilingual = locales.length > 1;
-	const locale =
-		input.selectedLocale && locales.includes(input.selectedLocale) ? input.selectedLocale : (locales[0] ?? "ko");
+	const { place } = input;
+	const locale = place.locale && locales.includes(place.locale) ? place.locale : (locales[0] ?? "ko");
 	const colSchema = schema?.collections[input.collection];
 	const collectionLabel = colSchema?.label ?? input.collection;
 
@@ -88,16 +84,17 @@ export function useListData(input: UseListDataInput) {
 		return map;
 	}, [mediaQuery.data?.items]);
 
-	const relationQueries = useQueries({
+	const relationItems = useQueries({
 		queries: relationTargets.map((target) =>
 			entryQueries.list(client, { collection: target, draft: true, limit: 200 }),
 		),
+		combine: itemsOfEach,
 	});
 
 	const relationLookup = useMemo(() => {
 		const map: Record<string, Map<string, string>> = {};
 		relationTargets.forEach((target, index) => {
-			const items = relationQueries[index]?.data?.items ?? [];
+			const items = relationItems[index] ?? [];
 			const inner = new Map<string, string>();
 			for (const item of items) {
 				inner.set(item.id, titleOf(item).trim() || item.slug || item.id);
@@ -105,7 +102,7 @@ export function useListData(input: UseListDataInput) {
 			map[target] = inner;
 		});
 		return map;
-	}, [relationQueries, relationTargets]);
+	}, [relationItems, relationTargets]);
 
 	const filterOptions = useMemo(() => {
 		const options: Record<string, FilterOption[]> = {};
@@ -126,47 +123,31 @@ export function useListData(input: UseListDataInput) {
 		return options;
 	}, [columns, m.list.booleanNo, m.list.booleanYes, relationLookup]);
 
-	const currentFolderId = input.folder ?? null;
-	const filtering = hasActiveFilters({
-		search: input.search,
-		status: input.statusFilter,
-		fieldFilters: input.fieldFilters,
+	const currentFolderId = place.folder;
+	const search = place.q ?? undefined;
+	const filters = pickListFilters(
+		{
+			status: place.status,
+			fieldFilters: place.where,
+			sort: place.sort?.key ?? "created_at",
+			order: place.sort?.order ?? "desc",
+		},
+		columns,
+		isMultilingual,
+	);
+	const filtering = hasActiveFilters({ search, ...filters });
+	const listQueryInput = buildListQuery({
+		collection: input.collection,
+		locale,
+		isMultilingual,
+		folderId: currentFolderId,
+		search,
+		columns,
+		...filters,
 	});
 
-	const listQueryInput = useMemo(
-		() =>
-			buildListQuery({
-				collection: input.collection,
-				locale,
-				isMultilingual,
-				folderId: currentFolderId,
-				search: input.search,
-				status: input.statusFilter,
-				fieldFilters: input.fieldFilters,
-				columns,
-				sort: input.sort,
-				order: input.order,
-				page: input.page,
-				pageSize: input.pageSize,
-			}),
-		[
-			columns,
-			currentFolderId,
-			input.collection,
-			input.fieldFilters,
-			input.order,
-			input.page,
-			input.pageSize,
-			input.search,
-			input.sort,
-			input.statusFilter,
-			isMultilingual,
-			locale,
-		],
-	);
-
-	const entriesQuery = useQuery({
-		...entryQueries.list(client, listQueryInput),
+	const entriesQuery = useInfiniteQuery({
+		...entryQueries.batches(client, listQueryInput),
 		enabled: schemaQuery.isSuccess,
 		placeholderData: (prev, prevQuery) => {
 			const prevInput = prevQuery?.queryKey[2] as EntryListInput | undefined;
@@ -179,22 +160,39 @@ export function useListData(input: UseListDataInput) {
 			return sameScope ? prev : undefined;
 		},
 	});
-	const entries = entriesQuery.data?.items ?? [];
-	const total = entriesQuery.data?.total ?? 0;
-	const pagination = clampPagination(total, input.page, input.pageSize);
+	const scope = JSON.stringify(listQueryInput);
+	const { items: entries, total, failed: entriesFailed, more } = useBatches(entriesQuery, scope);
+	// 배지에만 쓰므로, 아직 오지 않았거나 못 읽어도 목록은 그대로 선다.
+	const outdatedQuery = useQuery({
+		...entryQueries.outdatedCounts(client, input.collection, locale),
+		enabled: schemaQuery.isSuccess && isMultilingual,
+	});
 
 	const allFolders = foldersQuery.data ?? [];
 	// 다시 불러오는 중에는 판단하지 않는다. 다른 탭에서 막 만든 폴더를 낡은 캐시로 없다고 보지 않게 한다.
-	const place = folderPlace(currentFolderId, foldersQuery.isSuccess ? allFolders : undefined, foldersQuery.isFetching);
-	const folderMissing = place === "missing";
-	const breadcrumbs = useMemo(() => folderPath(allFolders, input.folder), [allFolders, input.folder]);
+	const folderState = folderPlace(
+		currentFolderId,
+		foldersQuery.isSuccess ? allFolders : undefined,
+		foldersQuery.isFetching,
+	);
+	const folderMissing = folderState === "missing";
+	const breadcrumbs = useMemo(
+		() => folderPath(allFolders, currentFolderId ?? undefined),
+		[allFolders, currentFolderId],
+	);
 	const directFolders = useMemo(() => childFolders(allFolders, currentFolderId), [allFolders, currentFolderId]);
+
+	const folderListing = useMemo<FolderListing>(() => {
+		if (filtering) return NO_LISTING;
+		const parentFolderId = breadcrumbs.at(-2)?.id ?? null;
+		return { inSubfolder: currentFolderId !== null, parentFolderId, folders: directFolders };
+	}, [breadcrumbs, currentFolderId, directFolders, filtering]);
 
 	// 폴더를 아직 모르거나 없는 폴더를 바로잡는 중이면 빈 화면이 잠깐 비치지 않게 불러오는 중으로 둔다.
 	const view = listingView({
 		loading: schemaQuery.isPending || entriesQuery.isPending || foldersQuery.isPending,
-		failed: schemaQuery.isError || foldersQuery.isError || entriesQuery.isError,
-		correcting: place === "missing" || place === "unknown",
+		failed: schemaQuery.isError || foldersQuery.isError || entriesFailed,
+		correcting: folderMissing || folderState === "unknown",
 		transitioning: entriesQuery.isPlaceholderData,
 		filtering,
 		inFolder: currentFolderId !== null,
@@ -214,28 +212,32 @@ export function useListData(input: UseListDataInput) {
 		hiddenColumns,
 		relationLookup,
 		mediaLookup,
+		outdatedCounts: outdatedQuery.data,
 		filterOptions,
+		/** 주소의 필터와 정렬 가운데 이 목록에서 쓸 수 있는 것. */
+		filters,
 		currentFolderId,
 		folderMissing,
-		filtering,
 		entries,
 		total,
-		pagination,
+		/** 다음 묶음 이어 불러오기. */
+		more,
 		allFolders,
 		breadcrumbs,
-		childFolders: !filtering && pagination.page === 1 ? directFolders : [],
+		/** 표 · 시트 위에 서는 폴더. 거르는 중에는 없다. */
+		folderListing,
 		/** 지금 보일 화면. `empty`는 첫 글을 쓰라는 빈 화면, `emptyFolder`는 표 틀과 상위 폴더로를 남긴 빈 안내. */
 		view,
-		/** 선택을 비우는 범위: 조회 입력 전체(폴더 · 언어 · 검색 · 쪽 · 쪽 크기 · 필터 · 정렬). */
-		selectionScope: JSON.stringify(listQueryInput),
+		/** 선택을 비우고 스크롤을 맨 위로 올리는 범위: 조회 조건 전체(폴더 · 언어 · 검색 · 필터 · 정렬). */
+		selectionScope: scope,
 		templates: templatesQuery.data ?? [],
 		schemaReady: schemaQuery.isSuccess,
-		entriesReady: entriesQuery.isSuccess && !entriesQuery.isPlaceholderData,
+		entriesReady: entriesQuery.data !== undefined && !entriesQuery.isPlaceholderData,
 		isTransitioning: entriesQuery.isPlaceholderData,
 		refetchEntries: () => {
 			if (schemaQuery.isError) void schemaQuery.refetch();
 			if (foldersQuery.isError) void foldersQuery.refetch();
-			if (entriesQuery.isError || (!schemaQuery.isError && !foldersQuery.isError)) void entriesQuery.refetch();
+			if (entriesFailed || (!schemaQuery.isError && !foldersQuery.isError)) void entriesQuery.refetch();
 		},
 	};
 }

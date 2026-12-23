@@ -23,9 +23,9 @@ export interface FolderTreeRow {
 	parentName?: string;
 }
 
-/** 폴더 자기 자신과 모든 하위 폴더 id 집합(순환 이동 방지용). */
-export function descendantFolderIds(folders: readonly Folder[], rootId: string): Set<string> {
-	const blocked = new Set<string>([rootId]);
+/** `rootIds`의 폴더들과 그 모든 하위 폴더의 id(제 안으로 옮기지 못하게 막는 데 쓴다). */
+export function collectSelfAndDescendantIds(folders: readonly Folder[], rootIds: readonly string[]): Set<string> {
+	const blocked = new Set<string>(rootIds);
 	let grew = true;
 	while (grew) {
 		grew = false;

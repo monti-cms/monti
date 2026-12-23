@@ -1,13 +1,11 @@
-import { ContextMenu, focusRing, Icon } from "@monti-cms/ui";
+import { CompactTile, ContextMenu, Icon, ItemLink } from "@monti-cms/ui";
 import { Folder as FolderIcon, FolderUp } from "lucide-react";
-import type { HTMLAttributes, ReactNode, Ref } from "react";
+import { Fragment, type HTMLAttributes, memo, type ReactNode, type Ref } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { FolderCollapseButton } from "./folder-collapse-toggle.tsx";
+import { VirtualTiles } from "../../../shared/ui/virtual-list.tsx";
+import { type FolderListing, listingRows } from "../model/shelf.ts";
 import { type FolderMenuActions, FolderMenuItems, FolderMoreMenu } from "./folder-menus.tsx";
-import type { FolderCollapseToggleState, FolderListing } from "./use-folder-collapse.ts";
-
-const LINK = `rounded-mark font-medium text-type-menu no-underline outline-none after:absolute after:inset-0 ${focusRing}`;
 
 /** 끌어 옮기는 화면(글 목록)이 타일에 다는 것: 끌기 · 놓기 대상 등록과 그 상태. */
 interface TileDrag {
@@ -15,6 +13,14 @@ interface TileDrag {
 	listeners?: HTMLAttributes<HTMLElement>;
 	dropTarget?: boolean;
 	dragging?: boolean;
+}
+
+/** 타일을 고르는 화면(글 시트 · 미디어 그리드)이 주는 것. */
+export interface FolderTileSelect {
+	selected: boolean;
+	/** 하나라도 골랐는지. */
+	anySelected: boolean;
+	onToggleSelect: (id: string, checked: boolean, shiftKey: boolean) => void;
 }
 
 /** 선반 맨 앞의 상위 폴더 타일(점선). 글 목록에서는 놓기 대상이다. */
@@ -26,75 +32,78 @@ export function ParentFolderTile({
 }: { href: string; onOpen: () => void } & Pick<TileDrag, "tileRef" | "dropTarget">) {
 	const m = useMessages();
 	return (
-		<article
+		<CompactTile
 			ref={tileRef}
 			data-slot="folder-parent-tile"
-			data-drop-target={dropTarget || undefined}
-			className="state-layer relative flex h-11 w-full min-w-0 items-center gap-2.5 rounded-control border border-line border-dashed bg-transparent px-3.5 text-ink-soft hover:border-line-strong hover:text-ink data-[drop-target]:border-focus data-[drop-target]:border-solid data-[drop-target]:bg-selected"
+			variant="dashed"
+			dropTarget={dropTarget}
+			icon={<Icon icon={FolderUp} size="sm" />}
 		>
-			<Icon icon={FolderUp} size="sm" />
-			<a
+			<ItemLink
+				fit="cover"
+				tone="nav"
 				href={href}
 				draggable={false}
 				onClick={(event) => {
 					event.preventDefault();
 					onOpen();
 				}}
-				className={`text-current ${LINK}`}
 			>
 				{m.list.parentFolder}
-			</a>
-		</article>
+			</ItemLink>
+		</CompactTile>
 	);
 }
 
-/** 폴더 타일 하나. 메뉴 동작이 있으면 `…` 버튼과 우클릭 메뉴가 붙고, 없으면(미디어 피커) 열기만 한다. */
-export function FolderTile({
+/** 폴더 타일 하나. 메뉴 동작이 있으면 `…` 버튼과 우클릭 메뉴가, `onToggleSelect`가 있으면 고르기 상자가 붙는다. 미디어 피커에서는 열기만 한다. */
+export const FolderTile = memo(function FolderTile({
 	folder,
 	href,
 	onOpen,
 	menuActions,
+	selected,
+	anySelected,
+	onToggleSelect,
 	tileRef,
 	listeners,
 	dropTarget,
 	dragging,
-}: { folder: Folder; href: string; onOpen: () => void; menuActions?: FolderMenuActions } & TileDrag) {
+}: {
+	folder: Folder;
+	href: string;
+	onOpen: (folderId: string) => void;
+	menuActions?: FolderMenuActions;
+} & Partial<FolderTileSelect> &
+	TileDrag) {
+	const m = useMessages();
 	const tile = (
-		<article
+		<CompactTile
 			ref={tileRef}
 			data-slot="folder-tile"
-			data-drop-target={dropTarget || undefined}
-			data-dragging={dragging || undefined}
-			className="group/tile state-layer relative flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-control border border-line bg-fill ps-3.5 pe-2 transition-[--state-layer,border-color,background-color,box-shadow,opacity] duration-150 data-[drop-target]:border-focus data-[popup-open]:border-primary data-[drop-target]:bg-selected data-[popup-open]:bg-selected data-[dragging]:opacity-40 data-[popup-open]:ring-2 data-[popup-open]:ring-primary/20"
+			dropTarget={dropTarget}
+			dragging={dragging}
+			icon={<Icon icon={FolderIcon} size="sm" />}
+			selected={selected}
+			anySelected={anySelected}
+			checkboxLabel={m.list.select(folder.name)}
+			onToggleSelect={onToggleSelect ? (checked, shiftKey) => onToggleSelect(folder.id, checked, shiftKey) : undefined}
+			trailing={menuActions ? <FolderMoreMenu folder={folder} actions={menuActions} /> : undefined}
 			{...listeners}
 		>
-			<span className="flex min-w-0 items-center gap-2.5">
-				<span className="shrink-0 text-ink-soft">
-					<Icon icon={FolderIcon} size="sm" />
-				</span>
-				<a
-					href={href}
-					draggable={false}
-					onClick={(event) => {
-						event.preventDefault();
-						onOpen();
-					}}
-					title={folder.name}
-					className={`truncate text-ink after:z-0 ${LINK}`}
-				>
-					{folder.name}
-				</a>
-			</span>
-			{menuActions ? (
-				// `…`를 누르는 것이 끌기로 시작하지 않게 누름을 여기서 멈춘다.
-				<span
-					onPointerDown={(event) => event.stopPropagation()}
-					className="relative z-10 opacity-0 transition-opacity duration-150 group-focus-within/tile:opacity-100 group-hover/tile:opacity-100 group-data-[popup-open]/tile:opacity-100"
-				>
-					<FolderMoreMenu folder={folder} actions={menuActions} />
-				</span>
-			) : null}
-		</article>
+			<ItemLink
+				fit="cover"
+				tone="medium"
+				href={href}
+				draggable={false}
+				onClick={(event) => {
+					event.preventDefault();
+					onOpen(folder.id);
+				}}
+				title={folder.name}
+			>
+				{folder.name}
+			</ItemLink>
+		</CompactTile>
 	);
 	if (!menuActions) return tile;
 	return (
@@ -102,22 +111,58 @@ export function FolderTile({
 			<FolderMenuItems folder={folder} kind="context" actions={menuActions} />
 		</ContextMenu>
 	);
-}
+});
 
-/** 그리드 · 시트 · 피커 공용 폴더 선반 격자. 접을 폴더가 있으면 마지막 칸에 `모두 보기`/`접기`가 선다. */
-export function FolderShelfGrid({ toggle, children }: { toggle?: FolderCollapseToggleState; children: ReactNode }) {
+/** 그리드 · 시트 · 피커 공용 폴더 선반 격자. */
+function FolderShelfGrid({ ref, children }: { ref?: Ref<HTMLDivElement>; children: ReactNode }) {
 	return (
 		<div
+			ref={ref}
 			data-slot="folder-shelf"
 			className="grid grid-cols-[repeat(auto-fill,minmax(184px,1fr))] content-start gap-x-4 gap-y-2.5"
 		>
 			{children}
-			{toggle ? (
-				<div data-slot="folder-shelf-toggle" className="flex h-11 min-w-0 items-center">
-					<FolderCollapseButton toggle={toggle} />
-				</div>
-			) : null}
 		</div>
+	);
+}
+
+/** 이보다 많은 폴더는 화면 언저리의 것만 그린다. */
+const SHELF_ALL_DRAWN = 24;
+
+/** 상위 폴더 타일과 폴더 타일을 놓는 선반. 폴더가 없으면 서지 않는다. */
+export function FolderShelfTiles({
+	listing,
+	viewport,
+	renderParent,
+	renderFolder,
+}: {
+	listing: FolderListing;
+	/** `ScrollArea`가 아닌 스크롤 칸(대화창의 몸). */
+	viewport?: HTMLElement | null;
+	renderParent: (parentFolderId: string | null) => ReactNode;
+	/** 폴더 타일 하나. `key`를 단다. */
+	renderFolder: (folder: Folder) => ReactNode;
+}) {
+	const { inSubfolder, parentFolderId, folders } = listing;
+	if (!inSubfolder && folders.length === 0) return null;
+	if (folders.length <= SHELF_ALL_DRAWN) {
+		return (
+			<FolderShelfGrid>
+				{inSubfolder ? renderParent(parentFolderId) : null}
+				{folders.map(renderFolder)}
+			</FolderShelfGrid>
+		);
+	}
+	return (
+		<VirtualTiles items={listingRows(listing, [])} grid={FolderShelfGrid} rowPx={54} overscan={4} viewport={viewport}>
+			{(row) =>
+				row.kind === "folder" ? (
+					renderFolder(row.folder)
+				) : (
+					<Fragment key="parent">{renderParent(parentFolderId)}</Fragment>
+				)
+			}
+		</VirtualTiles>
 	);
 }
 
@@ -127,26 +172,33 @@ export interface FolderShelfProps {
 	actions: { onOpenFolder: (folderId: string) => void; onOpenParent: (folderId: string | null) => void };
 	/** 폴더를 고치고 지우는 메뉴. 없으면(미디어 피커) 폴더를 열기만 한다. */
 	menuActions?: FolderMenuActions;
+	/** 폴더를 고르는 화면이면 고른 것과 고르기. */
+	selection?: Pick<FolderTileSelect, "onToggleSelect"> & { selectedIds: ReadonlySet<string> };
+	/** `ScrollArea`가 아닌 스크롤 칸(대화창의 몸). */
+	viewport?: HTMLElement | null;
 }
 
-/** 그리드 보기 1쪽 상단의 직속 하위 폴더 선반(상위 폴더 타일 + 폴더 타일 + 접기 토글). */
-export function FolderShelf({ listing, folderHref, actions, menuActions }: FolderShelfProps) {
-	const { inSubfolder, parentFolderId, folders, toggle } = listing;
-	if (!inSubfolder && folders.length === 0) return null;
+/** 그리드 보기 위쪽의 직속 하위 폴더 선반(상위 폴더 타일 + 폴더 타일). */
+export function FolderShelf({ listing, folderHref, actions, menuActions, selection, viewport }: FolderShelfProps) {
 	return (
-		<FolderShelfGrid toggle={toggle}>
-			{inSubfolder ? (
+		<FolderShelfTiles
+			listing={listing}
+			viewport={viewport}
+			renderParent={(parentFolderId) => (
 				<ParentFolderTile href={folderHref(parentFolderId)} onOpen={() => actions.onOpenParent(parentFolderId)} />
-			) : null}
-			{folders.map((folder) => (
+			)}
+			renderFolder={(folder) => (
 				<FolderTile
 					key={folder.id}
 					folder={folder}
 					href={folderHref(folder.id)}
-					onOpen={() => actions.onOpenFolder(folder.id)}
+					onOpen={actions.onOpenFolder}
 					menuActions={menuActions}
+					selected={selection?.selectedIds.has(folder.id)}
+					anySelected={selection && selection.selectedIds.size > 0}
+					onToggleSelect={selection?.onToggleSelect}
 				/>
-			))}
-		</FolderShelfGrid>
+			)}
+		/>
 	);
 }

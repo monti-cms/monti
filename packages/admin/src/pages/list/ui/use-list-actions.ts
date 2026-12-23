@@ -4,12 +4,15 @@ import type { Entry, Folder } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { entryHasPublished } from "../../../entities/entry/model/entry.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
+import { type MoveRequest, moveRequest } from "../../../entities/folder/model/mixed-selection.ts";
 import { useFolderActions } from "../../../entities/folder/ui/use-folder-actions.ts";
+import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { runPerEntry } from "../../../shared/lib/run-per-entry.ts";
 import type { NoticeState } from "../../../shared/lib/use-notice.ts";
 import type { WriteLock } from "../../../shared/lib/use-write-lock.ts";
+import { hasPublishedSelection } from "../model/rows.ts";
 import type { TrashConfirmState, UnpublishConfirmState } from "./list-dialogs.tsx";
 
 /** 목록 화면의 알림. 되돌리기 값은 휴지통으로 보낸 id들이다. */
@@ -23,7 +26,13 @@ export interface UseListActionsInput {
 	lock: WriteLock;
 	notice: ListNotice;
 	onClearSelection: () => void;
-	onDeselectId: (id: string) => void;
+	onDeselect: (ids: readonly string[]) => void;
+}
+
+/** 목록에서 고른 폴더와 글. */
+export interface ListSelection {
+	folders: readonly Folder[];
+	items: readonly Entry[];
 }
 
 export type ListActions = ReturnType<typeof useListActions>;
@@ -36,16 +45,16 @@ export function useListActions({
 	lock,
 	notice,
 	onClearSelection,
-	onDeselectId,
+	onDeselect,
 }: UseListActionsInput) {
 	const client = useAdminClient();
 	const queryClient = useQueryClient();
 	const m = useMessages();
+	const copy = usePublishCopy();
 	const { run: runLocked } = lock;
 	const { show: showToast } = notice;
 
-	const [moveEntry, setMoveEntry] = useState<Entry | null>(null);
-	const [moveFolder, setMoveFolder] = useState<Folder | null>(null);
+	const [moving, setMoving] = useState<MoveRequest | null>(null);
 	const [trashConfirm, setTrashConfirm] = useState<TrashConfirmState | null>(null);
 	const [unpublishConfirm, setUnpublishConfirm] = useState<UnpublishConfirmState | null>(null);
 
@@ -61,7 +70,17 @@ export function useListActions({
 		() => Promise.all([invalidateFolders(), invalidateEntries()]),
 		[invalidateEntries, invalidateFolders],
 	);
-	const folders = useFolderActions({ scope: collection, lock, notify: showToast, invalidate: invalidateAll });
+	const folders = useFolderActions({
+		scope: collection,
+		lock,
+		notify: showToast,
+		invalidate: invalidateAll,
+		items: {
+			move: ([first = "", ...rest], folder_id) =>
+				client.entries.update(rest.length === 0 ? { id: first, folder_id } : { ids: [first, ...rest], folder_id }),
+			movedMessage: m.list.moved,
+		},
+	});
 
 	// 잠금 없이 실행하는 본문들. 잠금은 바깥에서 한 번만 얻는다(잠금은 다시 들어갈 수 없다).
 	const single = useCallback(
@@ -83,21 +102,23 @@ export function useListActions({
 		[runLocked, single],
 	);
 
-	const trashEntries = useCallback(
-		async (ids: string[]) => {
+	/** `withFolders`면 편 수가 아니라 개수로 알린다. */
+	const trashMany = useCallback(
+		async (ids: readonly string[], withFolders: boolean) => {
 			const { ok, fail, succeeded } = await runPerEntry(ids, (id) => client.trash.move({ id }));
-			await invalidateEntries();
+			await (withFolders ? invalidateAll() : invalidateEntries());
 			onClearSelection();
 			const undo = succeeded.length > 0 ? succeeded : undefined;
-			showToast(fail > 0 ? m.list.bulkSummary(ok, fail) : m.list.trashed(ok), undo);
+			const done = withFolders ? m.list.bulk.trashed(ok) : m.list.trashed(ok);
+			showToast(fail > 0 ? m.list.bulkSummary(ok, fail) : done, undo);
 		},
-		[client, invalidateEntries, m, onClearSelection, showToast],
+		[client, invalidateAll, invalidateEntries, m, onClearSelection, showToast],
 	);
 	const executeTrashEntries = useCallback(
-		async (ids: string[]) => {
-			await runLocked(() => trashEntries(ids));
+		async (ids: readonly string[]) => {
+			await runLocked(() => trashMany(ids, false));
 		},
-		[runLocked, trashEntries],
+		[runLocked, trashMany],
 	);
 
 	// 잠금을 얻은 다음에 창을 닫는다. 잠겨 있으면 창이 열린 채 남는다.
@@ -106,10 +127,10 @@ export function useListActions({
 		if (!target) return;
 		await runLocked(async () => {
 			setTrashConfirm(null);
-			if (target.kind === "folder") await folders.trash(target.ids[0] ?? "");
-			else await trashEntries(target.ids);
+			if (target.kind !== "folder") await trashMany(target.ids, target.kind === "mixed");
+			else if (await folders.trash(target.ids[0] ?? "")) onDeselect(target.ids);
 		});
-	}, [folders.trash, runLocked, trashConfirm, trashEntries]);
+	}, [folders.trash, onDeselect, runLocked, trashConfirm, trashMany]);
 
 	const undoTrash = useCallback(async () => {
 		const ids = notice.notice?.undo;
@@ -138,9 +159,12 @@ export function useListActions({
 		[bulk, runLocked],
 	);
 
-	const moveFolderToParent = async (id: string, parentId: string | null) => {
-		if (await folders.move(id, parentId)) setMoveFolder(null);
-	};
+	const move = (request: MoveRequest, targetFolderId: string | null) =>
+		folders.move(request, targetFolderId, (ids) => {
+			setMoving(null);
+			onDeselect(ids);
+		});
+	const requestTrashFolder = (folder: Folder) => setTrashConfirm({ kind: "folder", ids: [folder.id] });
 
 	// 창을 연 순간의 언어로 보낸다. 잠금을 얻은 다음에 창을 닫는다.
 	const confirmUnpublish = useCallback(async () => {
@@ -150,87 +174,56 @@ export function useListActions({
 		await runLocked(async () => {
 			setUnpublishConfirm(null);
 			if (target.bulk) {
-				await bulk(target.ids, (id) => client.entries.unpublish({ id, locale }), m.list.unpublished);
+				await bulk(target.ids, (id) => client.entries.unpublish({ id, locale }), copy.unpublished);
 				return;
 			}
 			const id = target.ids[0] ?? "";
-			await single(() => client.entries.unpublish({ id, locale }).then(() => {}), m.list.unpublished);
+			await single(() => client.entries.unpublish({ id, locale }).then(() => {}), copy.unpublished);
 		});
-	}, [bulk, client, m.list.unpublished, runLocked, single, unpublishConfirm]);
-
-	const moveEntries = (ids: string[], targetFolderId: string | null) => {
-		if (ids.length === 0) return Promise.resolve();
-		const [first] = ids;
-		return runSingle(async () => {
-			if (ids.length === 1 && first) await client.entries.update({ id: first, folder_id: targetFolderId });
-			else await client.entries.update({ ids, folder_id: targetFolderId });
-			onClearSelection();
-		}, m.list.moved);
-	};
+	}, [bulk, client, copy.unpublished, runLocked, single, unpublishConfirm]);
 
 	return {
 		pending: lock.pending,
 		folders,
-		moveEntry,
-		moveFolder,
+		moving,
 		trashConfirm,
 		unpublishConfirm,
 		// 창을 연 순간의 폴더에 만든다.
 		openCreateFolder: () => folders.openCreate(folderId),
-		openMoveEntry: (entry: Entry) => {
-			setMoveFolder(null);
-			setMoveEntry(entry);
-		},
-		openMoveFolder: (folder: Folder) => {
-			setMoveEntry(null);
-			setMoveFolder(folder);
-		},
-		closeMoveDialog: () => {
-			setMoveEntry(null);
-			setMoveFolder(null);
-		},
-		moveSingleToFolder: async (targetFolderId: string | null) => {
-			if (moveFolder) {
-				await moveFolderToParent(moveFolder.id, targetFolderId);
-				return;
-			}
-			if (!moveEntry) return;
-			const movedId = moveEntry.id;
-			await runSingle(async () => {
-				await client.entries.update({ id: movedId, folder_id: targetFolderId });
-				onDeselectId(movedId);
-				setMoveEntry(null);
-			}, m.list.moved);
-		},
-		moveFolderToParent,
+		openMoveEntry: (entry: Entry) => setMoving(moveRequest([], [entry])),
+		openMoveFolder: (folder: Folder) => setMoving(moveRequest([folder], [])),
+		openMoveSelection: (picked: ListSelection) => setMoving(moveRequest(picked.folders, picked.items)),
+		closeMoveDialog: () => setMoving(null),
+		move,
 		publishOne: (entry: Entry) =>
-			runSingle(
-				() => client.entries.publish({ id: entry.id, locale: selectedLocale }).then(() => {}),
-				m.list.published,
-			),
+			runSingle(() => client.entries.publish({ id: entry.id, locale: selectedLocale }).then(() => {}), copy.published),
 		unpublishOne: (entry: Entry) => setUnpublishConfirm({ ids: [entry.id], bulk: false, locale: selectedLocale }),
 		duplicateOne: (entry: Entry) =>
-			runSingle(() => client.entries.duplicate({ id: entry.id }).then(() => {}), m.list.duplicated),
+			runSingle(() => client.entries.duplicate({ id: entry.id }).then(() => {}), copy.duplicated),
 		requestTrashEntry: (entry: Entry) => {
 			if (entryHasPublished(entry)) setTrashConfirm({ kind: "entry", ids: [entry.id] });
 			else void executeTrashEntries([entry.id]);
 		},
-		requestTrashBulk: (ids: string[], hasPublished: boolean) => {
-			if (ids.length === 0) return;
-			if (hasPublished) setTrashConfirm({ kind: "entries", ids });
+		/** 폴더가 있거나 발행된 글이 있으면 먼저 묻는다. */
+		requestTrashSelection: ({ folders: pickedFolders, items }: ListSelection) => {
+			const ids = [...pickedFolders, ...items].map(({ id }) => id);
+			const hasPublished = hasPublishedSelection(items, new Set(ids));
+			const [folder] = pickedFolders;
+			if (folder && ids.length === 1) requestTrashFolder(folder);
+			else if (folder) setTrashConfirm({ kind: "mixed", ids, hasPublished });
+			else if (hasPublished) setTrashConfirm({ kind: "entries", ids });
 			else void executeTrashEntries(ids);
 		},
-		requestTrashFolder: (folder: Folder) => setTrashConfirm({ kind: "folder", ids: [folder.id] }),
+		requestTrashFolder,
 		closeTrashConfirm: () => setTrashConfirm(null),
 		confirmTrash,
 		closeUnpublishConfirm: () => setUnpublishConfirm(null),
 		confirmUnpublish,
 		undoTrash,
 		bulkPublish: (ids: string[]) =>
-			runBulk(ids, (id) => client.entries.publish({ id, locale: selectedLocale }), m.list.published),
+			runBulk(ids, (id) => client.entries.publish({ id, locale: selectedLocale }), copy.published),
 		bulkUnpublish: (ids: string[]) => {
 			if (ids.length > 0) setUnpublishConfirm({ ids, bulk: true, locale: selectedLocale });
 		},
-		moveEntries,
 	};
 }

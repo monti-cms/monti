@@ -1,4 +1,4 @@
-import { Button, Checkbox, Icon, Popover } from "@monti-cms/ui";
+import { Button, Checkbox, Divider, Icon, Popover, PopoverRow } from "@monti-cms/ui";
 import { ArrowDown, ArrowUp, SlidersHorizontal } from "lucide-react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { ColumnDef } from "../model/columns.ts";
@@ -26,7 +26,7 @@ export function ColumnsSettingsPopover({ ordered, hidden, onToggle, onMove, onRe
 		>
 			<div className="flex flex-col gap-0.5">
 				{ordered.map((col, index) => (
-					<div key={col.key} className="state-layer flex h-8.5 items-center justify-between gap-1 rounded-control pe-1">
+					<PopoverRow key={col.key}>
 						<Checkbox
 							fullWidth
 							label={col.label}
@@ -34,7 +34,7 @@ export function ColumnsSettingsPopover({ ordered, hidden, onToggle, onMove, onRe
 							disabled={Boolean(col.required)}
 							onCheckedChange={() => onToggle(col.key)}
 						/>
-						<div className="flex items-center gap-0.5">
+						<div className="flex items-center gap-0.5 pe-1">
 							<Button
 								variant="quiet"
 								size="xs"
@@ -56,12 +56,15 @@ export function ColumnsSettingsPopover({ ordered, hidden, onToggle, onMove, onRe
 								<Icon icon={ArrowDown} size="sm" />
 							</Button>
 						</div>
-					</div>
+					</PopoverRow>
 				))}
-				<div className="flex justify-end border-line-soft border-t pt-2">
-					<Button variant="quiet" size="sm" onClick={onReset}>
-						{m.list.resetColumns}
-					</Button>
+				<div className="flex flex-col gap-2">
+					<Divider />
+					<div className="flex justify-end">
+						<Button variant="quiet" size="sm" onClick={onReset}>
+							{m.list.resetColumns}
+						</Button>
+					</div>
 				</div>
 			</div>
 		</Popover>

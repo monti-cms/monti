@@ -40,9 +40,9 @@ export const Default: Story = {
 	},
 };
 
-/** 지워진 원문은 따로 상자나 줄 이름 없이 판 위에 빨간 취소선 글자로 선다. */
+/** 지워진 원문은 줄 이름 없이 카드의 우물 안에 빨간 취소선 글자로 선다. 글자에는 따로 상자를 두지 않는다. */
 export const RemovedText: Story = {
-	name: "지워진 원문 · 상자 없음",
+	name: "지워진 원문 · 우물 안 취소선",
 	args: { defaultOpen: true },
 	play: async () => {
 		const dialog = await screen.findByRole("dialog", { name: "연결했던 원문이 삭제되었어요" });
@@ -54,7 +54,7 @@ export const RemovedText: Story = {
 		await expect(style.backgroundColor).toBe("rgba(0, 0, 0, 0)");
 		// 카드는 95%에서 커지며 열린다. 다 열린 뒤에 잰다.
 		await waitFor(() =>
-			expect(Math.round(text.getBoundingClientRect().left - dialog.getBoundingClientRect().left)).toBe(16),
+			expect(Math.round(text.getBoundingClientRect().left - dialog.getBoundingClientRect().left)).toBe(25),
 		);
 	},
 };

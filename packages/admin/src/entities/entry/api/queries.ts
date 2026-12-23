@@ -1,6 +1,7 @@
-import { queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import type { EntryListInput } from "../../../data/types.ts";
 import type { AdminClient } from "../../../shared/api/client.ts";
+import { nextOffset } from "../../folder/model/listing.ts";
 
 // 글의 쿼리 키와 읽기. 키는 `["entries", ...]`로 시작하므로 `entryQueries.all`로 한 번에 무효로 할 수 있다.
 // 원문을 고치면 번역 상태도 바뀌므로 번역 상태의 키도 그 아래에 둔다.
@@ -12,6 +13,16 @@ export const entryQueries = {
 		queryOptions({
 			queryKey: [...entryQueries.all, "list", input] as const,
 			queryFn: () => client.entries.list(input),
+		}),
+	/** 조건에 맞는 글을 `limit`개씩 이어 읽은 묶음들. */
+	batches: (client: AdminClient, input: EntryListInput) =>
+		infiniteQueryOptions({
+			queryKey: [...entryQueries.all, "batches", input] as const,
+			queryFn: ({ pageParam }) => client.entries.list({ ...input, offset: pageParam }),
+			initialPageParam: 0,
+			getNextPageParam: (_last, batches) => nextOffset(batches),
+			// 글을 한참(기본 5분 넘게) 고치고 돌아와도 이어 불러온 데까지 그대로 보인다.
+			gcTime: 60 * 60 * 1000,
 		}),
 	/** 편집할 글 하나의 작업본. */
 	detail: (client: AdminClient, id: string, locale?: string) =>
@@ -42,6 +53,14 @@ export const entryQueries = {
 		queryOptions({
 			queryKey: [...entryQueries.all, "translationCounts", id] as const,
 			queryFn: () => client.translationStatus.list({ id }),
+		}),
+	/** 한 컬렉션에서 번역 언어 하나의 글마다 원문이 바뀐 항목 수. */
+	outdatedCounts: (client: AdminClient, collection: string, locale: string) =>
+		queryOptions({
+			queryKey: [...entryQueries.all, "outdatedCounts", collection, locale] as const,
+			queryFn: () => client.translationStatus.list({ collection, locale }),
+			select: (rows) => new Map(rows.map((row) => [row.id, row.outdated_count])),
+			retry: false,
 		}),
 	/** 새 글 시작용 템플릿 단건. */
 	template: (client: AdminClient, id: string) =>

@@ -1,11 +1,11 @@
 // 관리자 앱(`packages/admin/src`)의 정적 디자인 린트.
 //
-// Tailwind v4 `theme.css`가 기본 팔레트·모서리·그림자를 꺼도, 임의 값(`[...]`), JSX 인라인 `style`, 생 HTML 컨트롤,
-// CSS 생 색상으로 토큰 체계를 우회할 수 있다. 이 가드는 AST와 CSS 스캔으로 그 우회를 막는다.
-// 지운 토큰 이름(옛 모서리 단계 · 회색 줄 · 그림자 · primary-soft · status-*-bg 등)은 admin과 ui 전체(스토리 · theme.css 포함)의
-// 글자를 그대로 훑어 되살아나지 못하게 한다.
-// 흐림 · 그림자 · 떠 있는 판의 z-index도 같은 곳을 훑어, 공용 유틸리티(`theme.css`)와 DOM 순서를 우회하지 못하게 한다.
-// 원본(Base) 토큰(`--monti-sand-96`, `--monti-navy-94`, `--monti-font-size-14` 등)은 `theme.css` 바깥에서 직접 쓰지 못하게 막는다.
+// `packages/admin/src`에서는 배경(`bg-*`) · 테두리(`border*`) · 모서리(`rounded*`) · 고리(`ring*`) · 그림자(`shadow*`) ·
+// 상태 막(`state-layer`) · 흐림(`backdrop-blur*`) · 색상 투명도(`/NN`) · 줄 높이(`leading-*`) · 자간(`tracking-*`) 등
+// 직접 페인팅 유틸리티와 `data-monti-surface`, 페인팅 인라인 `style`, 임의 CSS 파일 추가를 전면 차단해
+// 모든 시각 부품을 `@monti-cms/ui`로 강제한다.
+// 또한 임의 값(`[...]`), 생 HTML 컨트롤, CSS 생 색상, 지운 토큰 이름, 원본(Base) 토큰 외부 참조,
+// 제멋대로 만든 그라데이션 · 마스크 · 그림자와 떠 있는 판의 z-index도 함께 차단한다.
 //
 //   checkDesignLint(root) → 위반 메시지 목록(빈 배열이면 통과).
 
@@ -58,6 +58,10 @@ const REMOVED_TOKENS = [
 		/--monti-(?:label|muted|border|divider|control-ring|segment-active|brand-eye|danger-hover)(?![\w-])/g,
 		"`--monti-ink-soft` · `--monti-line` · `--monti-line-soft` · `--monti-line-strong` · `--monti-selected`",
 	],
+	[
+		/(?<![\w-])(?:bg|text|border|ring|fill)-row-stripe(?![\w-])|--(?:color|monti)-row-stripe(?![\w-])/g,
+		"줄무늬 없음(가리킨 줄은 `row-hover`, 고른 줄은 `row-selected`)",
+	],
 ];
 
 // 원본(Base) 토큰: `theme.css` 안에서만 참조하고 화면·부품 코드에서 직접 쓰지 못하게 차단한다.
@@ -102,6 +106,24 @@ const PORTAL_Z = /(?<![\w-])z-(?:40|50)(?![\w-])/g;
 const BLOCKED_ARBITRARY_PREFIX =
 	/^-?(?:bg|text|border(?:-[trblxyse])?|ring(?:-offset)?|outline|fill|stroke|from|via|to|decoration|accent|caret|divide|placeholder|rounded(?:-[trblse]{1,2})?|z|leading|tracking|font|p[trblxyse]?|m[trblxyse]?|gap(?:-[xy])?|space-[xy])-\[(.+)\]$/;
 
+// `packages/admin/src`에서 전면 차단할 직접 페인팅 · 타이포 덮어쓰기 유틸리티.
+// 모든 시각 표면(배경 · 테두리 · 모서리 · 고리 · 구분선 · 그림자 · 상태 막 · 흐림)과 행간/자간은 `@monti-cms/ui` 부품이 소유한다.
+// `border-width`는 `getComputedStyle` CSS 속성 이름(`title-caret.ts`)이므로 제외한다.
+const ADMIN_PAINTING_CLASS =
+	/^(?:bg-.+|border(?:-(?!width$)[\w-[\]()/%.]+)?|rounded(?:-[\w-[\]()/%.]+)?|(?:inset-)?ring(?:-[\w-[\]()/%.]+)?|divide-[\w-[\]()/%.]+|outline(?:-[\w-[\]()/%.]+)?|shadow(?:-[\w-[\]()/%.]+)?|backdrop-blur(?:-[\w-[\]()/%.]+)?|state-layer|leading-[\w-[\]()/%.]+|tracking-[\w-[\]()/%.]+|text-(?:xs|sm|base|lg|xl|[2-9]xl))$/;
+const ADMIN_COLOR_OPACITY = new RegExp(`^${COLOR_PREFIX}-[\\w-]+\\/(?:\\d+%?|\\[.+\\])$`);
+const ADMIN_I18N_PREFIX = "packages/admin/src/shared/i18n/";
+
+// `packages/admin/src`에서 허용하는 정적 CSS 파일(엔트리 `@import` + 본문 문서 `.ProseMirror`/`.ma-reading` 타이포 전용).
+// 일반 화면 UI의 페인팅을 새 CSS 파일로 빼서 우회하지 못하게 고정한다.
+const ALLOWED_ADMIN_CSS_FILES = new Set([
+	"packages/admin/src/styles.css",
+	"packages/admin/src/shared/ui/prose.css",
+	"packages/admin/src/shared/ui/reading.css",
+	"packages/admin/src/pages/editor/ui/editor.css",
+]);
+const ADMIN_ENTRY_CSS = "packages/admin/src/styles.css";
+
 // 한글 조합 검사(`isComposing || keyCode === 229`)는 `shared/lib/keyboard.ts`의 `isComposingKey` 하나만 둔다.
 // 이 검사는 사본을 잡을 뿐, 조합 검사를 빠뜨린 처리기는 잡지 못한다.
 const COMPOSING_COPY = /keyCode\s*===?\s*229/;
@@ -125,20 +147,59 @@ const RAW_COLOR_VALUE =
 	/(?:^|[^a-zA-Z0-9_-])(?:#[0-9a-fA-F]{3,8}\b|(?:rgba?|hsla?|oklch|oklab|hwb|lab|lch|color-mix)\s*\()/i;
 const MONTI_VAR_ONLY = /^(?:[a-z-]+:)?var\(\s*--monti-[a-z0-9-]+\s*\)$/;
 
-// JSX `style={{ ... }}`에서 생 리터럴을 금지할 디자인 토큰 속성.
-const BLOCKED_STYLE_PROPS = new Set([
-	"color",
+// `packages/admin/src` 인라인 `style` · `el.style`에서 `var(--monti-*)`나 `0`/`none`으로도 우회할 수 없는 직접 페인팅 속성.
+const ADMIN_PAINTING_STYLE_PROPS = new Set([
 	"background",
 	"backgroundColor",
+	"border",
+	"borderTop",
+	"borderRight",
+	"borderBottom",
+	"borderLeft",
+	"borderInline",
+	"borderInlineStart",
+	"borderInlineEnd",
+	"borderBlock",
+	"borderBlockStart",
+	"borderBlockEnd",
+	"borderWidth",
+	"borderTopWidth",
+	"borderRightWidth",
+	"borderBottomWidth",
+	"borderLeftWidth",
+	"borderStyle",
 	"borderColor",
 	"borderTopColor",
 	"borderRightColor",
 	"borderBottomColor",
 	"borderLeftColor",
+	"borderRadius",
+	"borderTopLeftRadius",
+	"borderTopRightRadius",
+	"borderBottomLeftRadius",
+	"borderBottomRightRadius",
+	"borderStartStartRadius",
+	"borderStartEndRadius",
+	"borderEndStartRadius",
+	"borderEndEndRadius",
+	"boxShadow",
+	"outline",
 	"outlineColor",
+	"outlineWidth",
+	"outlineStyle",
+	"outlineOffset",
+	"backdropFilter",
+	"WebkitBackdropFilter",
+	"lineHeight",
+	"letterSpacing",
+]);
+
+// JSX `style={{ ... }}`에서 생 리터럴을 금지할 디자인 토큰 속성.
+const BLOCKED_STYLE_PROPS = new Set([
+	...ADMIN_PAINTING_STYLE_PROPS,
+	"color",
 	"fill",
 	"stroke",
-	"boxShadow",
 	"margin",
 	"marginTop",
 	"marginRight",
@@ -167,9 +228,6 @@ const BLOCKED_STYLE_PROPS = new Set([
 	"fontFamily",
 	"fontSize",
 	"fontWeight",
-	"lineHeight",
-	"letterSpacing",
-	"borderRadius",
 	"zIndex",
 ]);
 
@@ -215,7 +273,7 @@ function walkFiles(dir, predicate, results = []) {
 
 /**
  * Tailwind 변형 접두사(`hover:`, `dark:`, `data-[state=open]:`, `[&>svg]:` 등)를 떼고
- * 본체 유틸리티만 돌려준다. 괄호 안의 콜론(`bg-[color:var(...)]`)은 자르지 않는다.
+ * `!` 표시도 뗀 본체 유틸리티만 돌려준다. 괄호 안의 콜론(`bg-[color:var(...)]`)은 자르지 않는다.
  */
 function stripVariants(token) {
 	let depth = 0;
@@ -227,42 +285,93 @@ function stripVariants(token) {
 		else if (ch === ":" && depth === 0) lastColon = i;
 	}
 	const base = lastColon >= 0 ? token.slice(lastColon + 1) : token;
-	return base.startsWith("!") ? base.slice(1) : base;
+	// `!` 표시는 앞(`!p-4`)과 뒤(`p-4!`) 어디에나 올 수 있다.
+	return base.replace(/^!/, "").replace(/!$/, "");
 }
 
 function isMontiVar(value) {
 	return MONTI_VAR_ONLY.test(value.trim());
 }
 
-/** className 문자열에서 디자인 토큰을 우회하는 Tailwind 임의 값과 음수 마진을 찾는다. */
-function checkClassString(text, relative, line, problems) {
+function isAlreadyReportedElsewhere(rawToken, base) {
+	for (const [pattern] of REMOVED_TOKENS) {
+		pattern.lastIndex = 0;
+		if (pattern.test(rawToken) || pattern.test(base)) return true;
+	}
+	BASE_TOKEN.lastIndex = 0;
+	if (BASE_TOKEN.test(rawToken) || BASE_TOKEN.test(base)) return true;
+	for (const [pattern] of VISUAL_EFFECTS) {
+		pattern.lastIndex = 0;
+		if (pattern.test(rawToken) || pattern.test(base)) return true;
+	}
+	return false;
+}
+
+/** 임의 속성 `[속성:값]`을 나눈다. 선택자(`[data-state=open]`)처럼 속성이 아닌 것은 `undefined`다. */
+function arbitraryProperty(base) {
+	const match = /^\[(-{0,2}[a-z][\w-]*):(.*)\]$/is.exec(base);
+	if (!match) return undefined;
+	const [, prop, rest] = match;
+	// Tailwind는 임의 값의 `_`를 띄어쓰기로 읽는다. CSS 속성 이름은 대소문자를 가리지 않는다.
+	return { prop: prop.startsWith("--") ? prop : prop.toLowerCase(), value: rest.replaceAll("_", " ").trim() };
+}
+
+/** 임의 속성은 인라인 `style`과 같은 규칙을 받는다: 페인팅 속성은 값과 상관없이, 토큰 속성은 토큰이 아닌 값이면 막는다. */
+function arbitraryPropertyProblem({ prop, value }) {
+	if (!prop.startsWith("--")) {
+		const name = kebabToCamel(prop);
+		if (ADMIN_PAINTING_STYLE_PROPS.has(name) || name === "cssText") {
+			return "은 페인팅 속성이라 `packages/admin/src`에서 직접 쓰지 마세요. 시각 부품은 `@monti-cms/ui`에 구현하세요.";
+		}
+		if (BLOCKED_STYLE_PROPS.has(name) && !ALLOWED_STYLE_KEYWORDS.has(value.toLowerCase()) && !isMontiVar(value)) {
+			return "은 디자인 토큰 우회입니다. `theme.css` 토큰 또는 표준 Tailwind 스케일을 사용하세요.";
+		}
+	}
+	return RAW_COLOR_VALUE.test(value) ? "의 생 색상을 금지합니다. `theme.css`의 Monti 토큰을 사용하세요." : undefined;
+}
+
+/** 문자열 토큰에서 직접 페인팅 유틸리티, 색상 투명도(`/NN`), 디자인 토큰 우회 임의 값, 음수 마진을 찾는다. */
+function checkClassString(text, relative, line, inClassAttr, problems) {
 	for (const rawToken of text.split(/\s+/)) {
 		if (!rawToken) continue;
 		const base = stripVariants(rawToken);
-		if (NEGATIVE_MARGIN.test(base)) {
+		if (inClassAttr && NEGATIVE_MARGIN.test(base)) {
 			problems.push(
 				`${relative}:${line}: 음수 마진 \`${rawToken}\`을 금지합니다. \`overflow-hidden\` 경계에서 잘림을 유발하므로 부모 패딩·갭으로 정렬하세요.`,
 			);
 			continue;
 		}
-		if (!rawToken.includes("[")) continue;
-		// arbitrary property `[color:#fff]`
-		if (base.startsWith("[") && base.endsWith("]")) {
-			const inner = base.slice(1, -1);
-			if (RAW_COLOR_VALUE.test(inner)) {
-				problems.push(
-					`${relative}:${line}: Tailwind 임의 색상 \`${rawToken}\`을 금지합니다. \`theme.css\`의 Monti 토큰을 사용하세요.`,
-				);
-			}
+		if (isAlreadyReportedElsewhere(rawToken, base)) continue;
+		// 클래스를 상수에 담아 우회하지 못하게, 속성 이름을 아는 임의 속성은 className 밖의 문자열에서도 본다.
+		const property = arbitraryProperty(base);
+		if (property) {
+			const problem = arbitraryPropertyProblem(property);
+			if (problem) problems.push(`${relative}:${line}: Tailwind 임의 속성 \`${rawToken}\`${problem}`);
 			continue;
 		}
-		const match = BLOCKED_ARBITRARY_PREFIX.exec(base);
-		if (!match) continue;
-		const value = match[1];
-		if (isMontiVar(value)) continue;
-		problems.push(
-			`${relative}:${line}: Tailwind 임의 값 \`${rawToken}\`은 디자인 토큰 우회입니다. \`theme.css\` 토큰 또는 표준 Tailwind 스케일을 사용하세요.`,
-		);
+		if (inClassAttr && rawToken.includes("[")) {
+			const match = BLOCKED_ARBITRARY_PREFIX.exec(base);
+			if (match && !ADMIN_PAINTING_CLASS.test(base)) {
+				const value = match[1];
+				if (!isMontiVar(value)) {
+					problems.push(
+						`${relative}:${line}: Tailwind 임의 값 \`${rawToken}\`은 디자인 토큰 우회입니다. \`theme.css\` 토큰 또는 표준 Tailwind 스케일을 사용하세요.`,
+					);
+				}
+				continue;
+			}
+		}
+		if (ADMIN_COLOR_OPACITY.test(base)) {
+			problems.push(
+				`${relative}:${line}: 색상 투명도 유틸리티 \`${rawToken}\`을 \`packages/admin/src\`에서 직접 쓰지 마세요. 시각 부품은 \`@monti-cms/ui\`에 구현하세요.`,
+			);
+			continue;
+		}
+		if (ADMIN_PAINTING_CLASS.test(base)) {
+			problems.push(
+				`${relative}:${line}: 시각 유틸리티 \`${rawToken}\`을 \`packages/admin/src\`에서 직접 쓰지 마세요. 시각 부품은 \`@monti-cms/ui\`에 구현하세요.`,
+			);
+		}
 	}
 }
 
@@ -325,6 +434,17 @@ function checkStyleValueExpr(ts, propName, valueExpr, sourceFile, relative, line
 				`${relative}:${line}: 인라인 style \`${propName}\`에 생 색상 \`"${raw.trim()}"\`을 금지합니다. \`var(--monti-*)\`를 사용하세요.`,
 			);
 		}
+		return;
+	}
+
+	if (ADMIN_PAINTING_STYLE_PROPS.has(propName)) {
+		const shown =
+			ts.isStringLiteral(init) || ts.isNoSubstitutionTemplateLiteral(init)
+				? `"${init.text.trim()}"`
+				: init.getText(sourceFile);
+		problems.push(
+			`${relative}:${line}: 인라인 style 페인팅 속성 \`${propName}: ${shown}\`을 \`packages/admin/src\`에서 직접 쓰지 마세요. 시각 부품은 \`@monti-cms/ui\`에 구현하세요.`,
+		);
 		return;
 	}
 
@@ -418,7 +538,9 @@ function checkTsFile(ts, file, root, problems) {
 	const kind = file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
 	const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
 
+	const isI18nFile = relative.startsWith(ADMIN_I18N_PREFIX);
 	const visit = (node) => {
+		if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) return;
 		if (
 			ts.isStringLiteral(node) ||
 			ts.isNoSubstitutionTemplateLiteral(node) ||
@@ -426,9 +548,15 @@ function checkTsFile(ts, file, root, problems) {
 			ts.isTemplateMiddle(node) ||
 			ts.isTemplateTail(node)
 		) {
-			if (isClassContext(ts, node)) {
+			const isPropKey = ts.isPropertyAssignment(node.parent) && node.parent.name === node;
+			const isDataAttr =
+				ts.isJsxAttribute(node.parent) &&
+				ts.isIdentifier(node.parent.name) &&
+				node.parent.name.text.startsWith("data-");
+			const inClassAttr = isClassContext(ts, node);
+			if (inClassAttr || (!isI18nFile && !isPropKey && !isDataAttr)) {
 				const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
-				checkClassString(node.text, relative, line, problems);
+				checkClassString(node.text, relative, line, inClassAttr, problems);
 			}
 		}
 
@@ -525,6 +653,14 @@ function checkTsFile(ts, file, root, problems) {
 		}
 
 		if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+			for (const prop of node.attributes.properties) {
+				if (ts.isJsxAttribute(prop) && ts.isIdentifier(prop.name) && prop.name.text === "data-monti-surface") {
+					const line = sourceFile.getLineAndCharacterOfPosition(prop.getStart(sourceFile)).line + 1;
+					problems.push(
+						`${relative}:${line}: \`data-monti-surface\`는 \`@monti-cms/ui\`의 바탕 부품(Shell · Popover · Dialog 등)에서만 선언하세요.`,
+					);
+				}
+			}
 			const tag = ts.isIdentifier(node.tagName) ? node.tagName.text : "";
 			if (tag.toLowerCase() === "style") {
 				const line = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
@@ -547,9 +683,24 @@ function checkTsFile(ts, file, root, problems) {
 
 function checkCssFile(file, root, problems) {
 	const relative = path.relative(root, file).split(path.sep).join("/");
+	if (!ALLOWED_ADMIN_CSS_FILES.has(relative)) {
+		problems.push(
+			`${relative}:1: \`packages/admin/src\`에 새 CSS 파일을 추가하지 마세요. 시각 부품은 \`@monti-cms/ui\`에 구현하세요.`,
+		);
+		return;
+	}
 	// 주석 내용은 같은 줄 수를 유지하며 지워 줄 번호가 어긋나지 않게 한다.
 	const stripped = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, (match) => match.replace(/[^\n]/g, " "));
 	const lines = stripped.split("\n");
+	if (relative === ADMIN_ENTRY_CSS) {
+		for (let i = 0; i < lines.length; i++) {
+			const trimmed = lines[i].trim();
+			if (!trimmed || trimmed.startsWith("@import ") || trimmed.startsWith("@source ")) continue;
+			problems.push(
+				`${relative}:${i + 1}: \`styles.css\`에는 \`@import\`와 \`@source\`만 둘 수 있습니다. 시각 부품은 \`@monti-cms/ui\`에 구현하세요.`,
+			);
+		}
+	}
 	for (let i = 0; i < lines.length; i++) {
 		const line = lines[i];
 		if (!RAW_COLOR_VALUE.test(line)) continue;

@@ -1,17 +1,16 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import type { MediaDetail, MediaListInput } from "../../../data/types.ts";
 import { folderQueries } from "../../../entities/folder/api/queries.ts";
 import { folderPlace, listingView } from "../../../entities/folder/model/listing.ts";
-import { childFolders } from "../../../entities/folder/model/shelf.ts";
+import { childFolders, type FolderListing, NO_LISTING } from "../../../entities/folder/model/shelf.ts";
 import { folderPath } from "../../../entities/folder/model/tree.ts";
+import { useBatches } from "../../../entities/folder/ui/use-batches.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
 import {
 	buildMediaListInput,
-	clampMediaPage,
 	type MediaKind,
 	type MediaOrder,
-	type MediaPageSize,
 	type MediaSort,
 } from "../../../entities/media/model/media-file.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
@@ -31,7 +30,7 @@ export interface UseMediaDataInput {
 	onSearchChange: (next: MediaSearchState, options?: SearchChangeOptions) => void;
 }
 
-/** 미디어 목록 · 폴더 · 상세 조회, 필터·정렬·페이지 상태, 주소 복구 훅. */
+/** 미디어 목록 · 폴더 · 상세 조회, 필터·정렬 상태, 주소 복구 훅. */
 export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput) {
 	const client = useAdminClient();
 	const [viewPrefs, setViewPrefs] = usePref("mediaView");
@@ -39,33 +38,14 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 	const [kind, setKind] = useState<MediaKind | "all">("all");
 	const [sort, setSort] = useState<MediaSort>("created_at");
 	const [order, setOrder] = useState<MediaOrder>("desc");
-	const [page, setPage] = useState(1);
-	// 폴더 전환 시 페이지 초기화(ADM-MED-27). 그리는 도중에 맞춰 첫 그림부터 1쪽이다.
-	const [pageFolder, setPageFolder] = useState(folder);
-	if (pageFolder !== folder) {
-		setPageFolder(folder);
-		setPage(1);
-	}
 
 	const currentFolderId = folder ?? null;
 	const foldersQuery = useQuery(folderQueries.list(client, "media"));
 	const folders = foldersQuery.data ?? [];
 
-	const listInput = useMemo(
-		() =>
-			buildMediaListInput({
-				folderId: currentFolderId,
-				search: searchQuery,
-				kind,
-				sort,
-				order,
-				page,
-				pageSize: viewPrefs.pageSize,
-			}),
-		[currentFolderId, kind, order, page, searchQuery, sort, viewPrefs.pageSize],
-	);
-	const mediaQuery = useQuery({
-		...mediaQueries.list(client, listInput),
+	const listInput = buildMediaListInput({ folderId: currentFolderId, search: searchQuery, kind, sort, order });
+	const mediaQuery = useInfiniteQuery({
+		...mediaQueries.batches(client, listInput),
 		placeholderData: (prev, prevQuery) => {
 			const prevInput = prevQuery?.queryKey[2] as MediaListInput | undefined;
 			if (!prevInput) return undefined;
@@ -73,7 +53,8 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 			return sameScope ? prev : undefined;
 		},
 	});
-	const items = mediaQuery.data?.items ?? [];
+	const scope = JSON.stringify(listInput);
+	const { items, total, failed: mediaFailed, more } = useBatches(mediaQuery, scope);
 	// 목록에 이미 있는 파일은 `media.get` 도착 전에도 그 기본 정보로 패널을 바로 채운다(쓰는 곳은 도착 뒤에).
 	const listedDetail = useMemo<MediaDetail | undefined>(() => {
 		const listed = items.find((item) => item.id === file);
@@ -105,29 +86,23 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 		onSearchChange({ folder, file: undefined }, { replace: true });
 	}, [file, folder, isDetailNotFound, onSearchChange]);
 
-	const total = mediaQuery.data?.total ?? 0;
-	const paging = clampMediaPage(total, page, viewPrefs.pageSize);
 	const isTransitioning = mediaQuery.isPlaceholderData;
 
 	// 상세를 못 읽었을 때도 패널 제목은 목록의 파일 이름으로 남긴다.
 	const activeDetail = detailQuery.data ?? (detailQuery.isError ? listedDetail : undefined);
 
-	// 마지막 페이지의 파일을 모두 옮기거나 지웠을 때 실제 페이지 상태도 유효 쪽으로 보정한다.
-	useEffect(() => {
-		if (!mediaQuery.isSuccess) return;
-		if (paging.page !== page) setPage(paging.page);
-	}, [mediaQuery.isSuccess, page, paging.page]);
-
 	const breadcrumbs = useMemo(() => folderPath(folders, folder), [folders, folder]);
-	const parentFolderId = breadcrumbs.length >= 2 ? (breadcrumbs.at(-2)?.id ?? null) : null;
 	const directFolders = useMemo(() => childFolders(folders, currentFolderId), [currentFolderId, folders]);
 
 	const hasFilters = searchQuery.trim().length > 0 || kind !== "all";
-	const showFolderShelf = paging.page === 1 && !hasFilters;
-	const visibleFolders = showFolderShelf ? directFolders : [];
+	const folderListing = useMemo<FolderListing>(() => {
+		if (hasFilters) return NO_LISTING;
+		const parentFolderId = breadcrumbs.at(-2)?.id ?? null;
+		return { inSubfolder: currentFolderId !== null, parentFolderId, folders: directFolders };
+	}, [breadcrumbs, currentFolderId, directFolders, hasFilters]);
 	const view = listingView({
 		loading: mediaQuery.isPending || foldersQuery.isPending,
-		failed: mediaQuery.isError || foldersQuery.isError,
+		failed: mediaFailed || foldersQuery.isError,
 		correcting: place === "missing" || place === "unknown",
 		transitioning: isTransitioning,
 		filtering: hasFilters,
@@ -137,67 +112,51 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 		childFolderCount: directFolders.length,
 	});
 	const refetchAll = () => {
-		if (mediaQuery.isError || !foldersQuery.isError) void mediaQuery.refetch();
+		if (mediaFailed || !foldersQuery.isError) void mediaQuery.refetch();
 		if (foldersQuery.isError) void foldersQuery.refetch();
 	};
 
-	const selectKind = (next: MediaKind | "all") => {
-		setKind(next);
-		setPage(1);
-	};
 	const selectSort = (nextSort: MediaSort, nextOrder: MediaOrder) => {
 		setSort(nextSort);
 		setOrder(nextOrder);
-		setPage(1);
-	};
-	const submitSearch = (next: string) => {
-		setSearchQuery(next);
-		setPage(1);
 	};
 	const clearFilters = () => {
 		setSearchQuery("");
 		setKind("all");
-		setPage(1);
 	};
 	const selectView = (view: MediaViewMode) => setViewPrefs({ ...viewPrefs, view });
-	const selectPageSize = (pageSize: MediaPageSize) => {
-		setViewPrefs({ ...viewPrefs, pageSize });
-		setPage(1);
-	};
 	const resizeColumns = (columnWidths: Record<string, number>) => setViewPrefs({ ...viewPrefs, columnWidths });
 	const resetColumnWidths = () => setViewPrefs({ ...viewPrefs, columnWidths: undefined });
 
 	return {
 		viewPrefs,
 		selectView,
-		selectPageSize,
 		resizeColumns,
 		resetColumnWidths,
 		searchQuery,
-		submitSearch,
+		submitSearch: setSearchQuery,
 		kind,
-		selectKind,
+		selectKind: setKind,
 		sort,
 		order,
 		selectSort,
 		clearFilters,
-		setPage,
 		currentFolderId,
 		folders,
 		detailQuery,
 		items,
 		total,
-		paging,
+		/** 다음 묶음 이어 불러오기. */
+		more,
 		isTransitioning,
 		activeDetail,
 		breadcrumbs,
-		parentFolderId,
-		showFolderShelf,
-		visibleFolders,
+		/** 표 · 격자 위에 서는 폴더. 거르는 중에는 없다. */
+		folderListing,
 		isDetailNotFound,
 		view,
-		/** 선택을 비우는 범위: 정렬을 뺀 폴더 · 쪽 · 검색 · 종류 · 쪽 크기. */
-		selectionScope: `${folder ?? ""}\0${page}\0${searchQuery}\0${kind}\0${viewPrefs.pageSize}`,
+		/** 선택을 비우고 스크롤을 맨 위로 올리는 범위: 조회 조건 전체(폴더 · 검색 · 종류 · 정렬). */
+		selectionScope: scope,
 		refetchAll,
 	};
 }

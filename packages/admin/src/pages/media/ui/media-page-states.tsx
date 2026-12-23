@@ -1,11 +1,13 @@
-import { Button, ContextMenu, EmptyState, Icon, PageCanvas } from "@monti-cms/ui";
+import { Button, ContextMenu, EmptyState, FileDropOverlay, Icon, PageCanvas, Skeleton } from "@monti-cms/ui";
 import { Upload } from "lucide-react";
 import { type DragEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import type { Folder } from "../../../data/types.ts";
+import type { MoveRequest } from "../../../entities/folder/model/mixed-selection.ts";
 import { FolderDialog, MoveFolderDialog } from "../../../entities/folder/ui/folder-dialogs.tsx";
 import { FolderTrashConfirm } from "../../../entities/folder/ui/folder-trash-confirm.tsx";
 import type { FolderActions } from "../../../entities/folder/ui/use-folder-actions.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import type { Messages } from "../../../shared/i18n/ko.ts";
 import { MediaCanvasMenuItems } from "./media-menus.tsx";
 import type { MediaTrashConfirmState } from "./use-media-trash.ts";
 
@@ -21,7 +23,9 @@ export function MediaLoadingState() {
 			<span>{m.list.loading}</span>
 			<div className="grid grid-cols-[repeat(auto-fill,minmax(184px,1fr))] gap-4">
 				{["s1", "s2", "s3", "s4"].map((key) => (
-					<div key={key} className="h-36 animate-pulse rounded-block bg-fill" />
+					<div key={key} className="h-36">
+						<Skeleton corner="block" motion="pulse" />
+					</div>
 				))}
 			</div>
 		</output>
@@ -46,6 +50,7 @@ export function MediaEmptyState({
 						<input
 							ref={emptyUploadRef}
 							type="file"
+							name="files"
 							multiple
 							tabIndex={-1}
 							aria-hidden="true"
@@ -180,17 +185,22 @@ export function MediaDropZone({
 			className="relative flex h-full min-h-0 w-full flex-1 flex-col"
 		>
 			{children}
-			{dragOver ? (
-				<div
-					data-slot="media-drop-overlay"
-					className="pointer-events-none absolute inset-2 z-50 flex flex-col items-center justify-center gap-2 rounded-block border-2 border-focus border-dashed bg-selected/90 text-ink backdrop-blur-xs"
-				>
-					<Icon icon={Upload} size="lg" />
-					<span className="font-semibold text-type-menu">{m.media.dropHint}</span>
-				</div>
-			) : null}
+			{dragOver ? <FileDropOverlay label={m.media.dropHint} /> : null}
 		</section>
 	);
+}
+
+/** 휴지통 확인창의 문구. 폴더와 쓰는 곳이 있는 파일을 함께 보내면 두 결과를 모두 알린다. */
+function trashCopy({ list, media }: Messages, state: MediaTrashConfirmState | null) {
+	const useCount = state?.useCount ?? 0;
+	if (state?.kind === "folder") return { title: list.trashFolderTitle, description: list.trashFolderNote };
+	if (state?.kind === "mixed") {
+		return {
+			title: list.bulk.trashTitle(state.ids.length),
+			description: useCount > 0 ? `${list.trashFolderNote} ${media.deleteUsedNote(useCount)}` : list.trashFolderNote,
+		};
+	}
+	return { title: media.deleteUsedTitle, description: media.deleteUsedNote(useCount) };
 }
 
 /** 미디어 화면 대화상자 묶음(폴더 생성·이름 변경 / 이동 / 휴지통 확인). */
@@ -198,8 +208,7 @@ export function MediaDialogs({
 	folders,
 	pending,
 	folderActions,
-	moveTarget,
-	disabledMoveFolderIds,
+	moving,
 	trashConfirm,
 	onCloseMoveDialog,
 	onSelectMoveFolder,
@@ -209,8 +218,7 @@ export function MediaDialogs({
 	folders: readonly Folder[];
 	pending: boolean;
 	folderActions: FolderActions;
-	moveTarget: { kind: "folder" | "file"; id: string; folderId: string | null } | null;
-	disabledMoveFolderIds?: ReadonlySet<string>;
+	moving: MoveRequest | null;
 	trashConfirm: MediaTrashConfirmState | null;
 	onCloseMoveDialog: () => void;
 	onSelectMoveFolder: (folderId: string | null) => void;
@@ -229,20 +237,15 @@ export function MediaDialogs({
 				onClearError={folderActions.clearError}
 			/>
 			<MoveFolderDialog
-				open={moveTarget !== null}
 				folders={folders}
-				currentFolderId={moveTarget?.folderId ?? null}
-				disabledFolderIds={disabledMoveFolderIds}
+				request={moving}
 				pending={pending}
 				onClose={onCloseMoveDialog}
 				onSelect={onSelectMoveFolder}
 			/>
 			<FolderTrashConfirm
 				open={trashConfirm !== null}
-				title={trashConfirm?.kind === "folder" ? m.list.trashFolderTitle : m.media.deleteUsedTitle}
-				description={
-					trashConfirm?.kind === "folder" ? m.list.trashFolderNote : m.media.deleteUsedNote(trashConfirm?.useCount ?? 1)
-				}
+				{...trashCopy(m, trashConfirm)}
 				onClose={onCloseTrashConfirm}
 				onConfirm={onConfirmTrash}
 			/>

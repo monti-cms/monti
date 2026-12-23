@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { StatusDot } from "./status-dot.tsx";
+import { expect } from "storybook/test";
+import { StatusDot, StatusLine } from "./status-dot.tsx";
 
 const meta = {
 	title: "Components/Display/StatusDot",
@@ -22,4 +23,19 @@ export const Statuses: Story = {
 			<StatusDot status="untranslated" />
 		</div>
 	),
+};
+
+export const WithNote: Story = {
+	name: "덧붙인 말 · 표 칸과 카드 줄",
+	render: () => (
+		<div className="flex flex-col items-start gap-4">
+			<StatusDot status="published" note="원문 바뀜" />
+			<StatusLine status="published" note="원문 바뀜" />
+			<StatusLine status="draft" />
+		</div>
+	),
+	play: async ({ canvas }) => {
+		await expect(canvas.getAllByText("원문 바뀜")).toHaveLength(2);
+		await expect(canvas.getAllByText("·")).toHaveLength(2);
+	},
 };

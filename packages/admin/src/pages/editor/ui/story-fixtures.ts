@@ -259,6 +259,7 @@ export function recordCalls(client: AdminClient) {
 			create: recorded("entries", "create"),
 			update: recorded("entries", "update"),
 			publish: recorded("entries", "publish"),
+			unpublish: recorded("entries", "unpublish"),
 			duplicate: recorded("entries", "duplicate"),
 		},
 		media: {

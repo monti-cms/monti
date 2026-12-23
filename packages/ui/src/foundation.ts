@@ -25,7 +25,13 @@ export { FieldSource, type FieldSourceLabels, type FieldSourceProps } from "./co
 export { type FieldSize, Input, type InputProps } from "./components/ui/input.tsx";
 export { Kbd } from "./components/ui/kbd.tsx";
 export { MultiSelect, type MultiSelectProps } from "./components/ui/multi-select.tsx";
-export { Popover, PopoverItem, type PopoverItemProps, type PopoverProps } from "./components/ui/popover.tsx";
+export {
+	Popover,
+	PopoverItem,
+	type PopoverItemProps,
+	type PopoverProps,
+	PopoverRow,
+} from "./components/ui/popover.tsx";
 export { DiffAdded, DiffRemoved, type Proposal } from "./components/ui/proposal.tsx";
 export { Radio, RadioGroup, type RadioProps } from "./components/ui/radio-group.tsx";
 export { ScrollArea, type ScrollAreaProps, useScrollViewport } from "./components/ui/scroll-area.tsx";
@@ -44,13 +50,21 @@ export {
 	type TableProps,
 	TableRow,
 	type TableRowProps,
+	TableSpacerRow,
+	type TableSpacerRowProps,
 } from "./components/ui/table.tsx";
 export { Tab, TabList, TabPanel, type TabProps, Tabs } from "./components/ui/tabs.tsx";
 export { Textarea, type TextareaProps } from "./components/ui/textarea.tsx";
 export { Tooltip, type TooltipProps, TooltipProvider } from "./components/ui/tooltip.tsx";
-/** 키보드 초점 고리. 앱의 라우터 링크처럼 ui가 그릴 수 없는 요소에 같은 초점 모양을 줄 때만 쓴다. */
-export { focusRing } from "./lib/utils.ts";
 export { ActionInput, type ActionInputProps } from "./primitives/action-input.tsx";
+export {
+	Badge,
+	type BadgeProps,
+	CountBadge,
+	type CountBadgeProps,
+	FieldAffix,
+	type FieldAffixProps,
+} from "./primitives/badge.tsx";
 export {
 	type BrandSize,
 	MontiEyes,
@@ -61,8 +75,11 @@ export {
 	type MontiLogoProps,
 } from "./primitives/brand.tsx";
 export { Chip, type ChipProps } from "./primitives/chip.tsx";
+export { CompactTile, type CompactTileProps } from "./primitives/compact-tile.tsx";
+export { Branch, type BranchProps, Divider, type DividerProps } from "./primitives/divider.tsx";
 export { FileRow, type FileRowProps, FileSlot, type FileSlotProps } from "./primitives/file-row.tsx";
 export { Icon, type IconSize } from "./primitives/icon.tsx";
+export { ItemLink, type ItemLinkProps } from "./primitives/item-link.tsx";
 export { LocaleBadge, type LocaleBadgeProps } from "./primitives/locale-badge.tsx";
 export {
 	MontiMotion,
@@ -77,6 +94,7 @@ export {
 	type SegmentedControlProps,
 	type SegmentedOption,
 } from "./primitives/segmented-control.tsx";
+export { Skeleton, type SkeletonProps } from "./primitives/skeleton.tsx";
 export { SourceDiff, type SourceDiffPart, type SourceDiffProps } from "./primitives/source-diff.tsx";
 export {
 	type SourceDiffItem,
@@ -93,4 +111,11 @@ export {
 	type SourceTagsProps,
 } from "./primitives/source-diff-values.tsx";
 export { SplitButton, type SplitButtonProps } from "./primitives/split-button.tsx";
-export { type PublishStatus, StatusDot, type StatusDotProps, type StatusDotValue } from "./primitives/status-dot.tsx";
+export {
+	type PublishStatus,
+	StatusDot,
+	type StatusDotProps,
+	type StatusDotValue,
+	StatusLine,
+} from "./primitives/status-dot.tsx";
+export { Thumbnail, type ThumbnailProps } from "./primitives/thumbnail.tsx";
