@@ -533,6 +533,7 @@ export const RegressionSideEditorSearchAfterDeclinedExpiry: Story = {
 		await settleUi();
 
 		expect(sideSearchHarness.history.location.pathname).toBe("/c/tags");
+		expect(decodeURIComponent(sideSearchHarness.history.location.search)).toContain("q=안내");
 		expect(screen.queryByRole("heading", { name: "저장하지 않고 나갈까요?" })).toBeNull();
 		expect(canvas.getByRole("textbox", { name: "이름" })).toBeVisible();
 		expect(canvas.getByRole("textbox", { name: "이름" })).toHaveValue("안내 편집중");
