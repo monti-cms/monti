@@ -189,7 +189,7 @@ export function SignInPage({ next, onSignedIn }: SignInPageProps) {
 						}}
 					/>
 				</Field>
-				<Button variant="primary" type="submit" loading={submitting}>
+				<Button variant="brand" type="submit" loading={submitting}>
 					{t.signIn.submit}
 				</Button>
 			</form>

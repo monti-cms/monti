@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 import { MontiSignInMascot } from "./monti-sign-in-mascot.tsx";
 
 const meta = {
@@ -17,6 +17,7 @@ type Story = StoryObj<typeof meta>;
 export const Idle: Story = {
 	name: "기본",
 	play: async ({ canvasElement }) => {
+		await waitFor(() => expect(canvasElement.querySelector("[data-id='body']")).not.toBeNull());
 		await expect(canvasElement.querySelector("[data-slot='monti-sign-in-mascot']")).toBeVisible();
 	},
 };
@@ -24,14 +25,29 @@ export const Idle: Story = {
 export const Closed: Story = {
 	name: "비밀번호 가림 · 눈 감음",
 	args: { look: { kind: "closed" } },
+	play: async ({ canvasElement }) => {
+		await waitFor(() => expect(canvasElement.querySelector("[data-id='pupilL']")?.getAttribute("opacity")).toBe("0"));
+		await expect(canvasElement.querySelector("[data-id='pupilR']")?.getAttribute("opacity")).toBe("0");
+	},
 };
 
 export const Peek: Story = {
 	name: "비밀번호 보기 · 오른눈 살짝 뜨기",
 	args: { look: { kind: "peek", x: 300, y: 260 } },
+	play: async ({ canvasElement }) => {
+		await waitFor(() => expect(canvasElement.querySelector("[data-id='pupilL']")?.getAttribute("opacity")).toBe("0"));
+		await waitFor(() =>
+			expect(Number(canvasElement.querySelector("[data-id='pupilR']")?.getAttribute("opacity") ?? "0")).toBeGreaterThan(
+				0,
+			),
+		);
+	},
 };
 
 export const Failed: Story = {
 	name: "실패 · 철푸덕",
 	args: { outcome: { kind: "failed", id: 1 } },
+	play: async ({ canvasElement }) => {
+		await waitFor(() => expect(canvasElement.querySelector("[data-id='body']")?.getAttribute("d")).toBeTruthy());
+	},
 };

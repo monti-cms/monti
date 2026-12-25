@@ -17,6 +17,23 @@ export interface MontiSignInMascotProps {
 	outcome: MontiSignInOutcome;
 }
 
+function applyLook(actor: LoginMontiActor, look: MontiSignInLook) {
+	if (look.kind === "closed") {
+		actor.cover(true);
+		actor.peek(false);
+	} else if (look.kind === "peek") {
+		actor.cover(true);
+		actor.peek(true);
+		actor.lookAt(look.x, look.y);
+	} else if (look.kind === "follow") {
+		actor.cover(false);
+		actor.lookAt(look.x, look.y);
+	} else {
+		actor.cover(false);
+		actor.rest();
+	}
+}
+
 /**
  * 로그인 카드 상단 가장자리(`y=787`)에 발을 딛고 앉아 포인터·입력·실패에 반응하는 전신 Monti.
  * 공식 `monti_brand` Motion 1.14 인터랙티브 엔진을 사용하며, 움직임 줄이기(`prefers-reduced-motion: reduce`)를 따른다.
@@ -26,8 +43,10 @@ export function MontiSignInMascot({ look, outcome }: MontiSignInMascotProps) {
 	const groupRef = useRef<SVGGElement>(null);
 	const actorRef = useRef<LoginMontiActor | null>(null);
 	const lookRef = useRef(look);
+	const outcomeRef = useRef(outcome);
 	const lastFailedIdRef = useRef(-1);
 	lookRef.current = look;
+	outcomeRef.current = outcome;
 
 	useEffect(() => {
 		if (reduced === null) return;
@@ -35,6 +54,11 @@ export function MontiSignInMascot({ look, outcome }: MontiSignInMascotProps) {
 		if (!group) return;
 		const actor = attachLoginMonti(group, reduced);
 		actorRef.current = actor;
+		applyLook(actor, lookRef.current);
+		if (outcomeRef.current?.kind === "failed") {
+			lastFailedIdRef.current = outcomeRef.current.id;
+			actor.fail();
+		}
 
 		const onPointerMove = (event: PointerEvent) => {
 			if (lookRef.current.kind === "idle") actor.lookAt(event.clientX, event.clientY);
@@ -55,21 +79,7 @@ export function MontiSignInMascot({ look, outcome }: MontiSignInMascotProps) {
 
 	useEffect(() => {
 		const actor = actorRef.current;
-		if (!actor) return;
-		if (look.kind === "closed") {
-			actor.cover(true);
-			actor.peek(false);
-		} else if (look.kind === "peek") {
-			actor.cover(true);
-			actor.peek(true);
-			actor.lookAt(look.x, look.y);
-		} else if (look.kind === "follow") {
-			actor.cover(false);
-			actor.lookAt(look.x, look.y);
-		} else {
-			actor.cover(false);
-			actor.rest();
-		}
+		if (actor) applyLook(actor, look);
 	}, [look]);
 
 	useEffect(() => {

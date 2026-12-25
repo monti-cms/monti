@@ -190,12 +190,12 @@ export function attachLoginMonti(group: SVGGElement, reduced: boolean): LoginMon
 			repaintReduced();
 		},
 		fail() {
-			change("fail");
+			change("melt");
 			repaintReduced();
 		},
 		recover() {
-			if (current === "puddle" || current === "melt" || current === "fail") {
-				change("recover");
+			if (current === "puddle" || current === "melt") {
+				change(reduced ? "idle" : "recover");
 				repaintReduced();
 			}
 		},

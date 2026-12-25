@@ -35,7 +35,7 @@ export const Default: Story = {
 				<Field label="비밀번호">
 					<SecretInput />
 				</Field>
-				<Button variant="primary" type="submit">
+				<Button variant="brand" type="submit">
 					로그인
 				</Button>
 			</form>
@@ -60,7 +60,7 @@ export const WithError: Story = {
 				<Field label="비밀번호">
 					<SecretInput />
 				</Field>
-				<Button variant="primary" type="submit">
+				<Button variant="brand" type="submit">
 					로그인
 				</Button>
 			</form>

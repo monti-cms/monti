@@ -21,7 +21,7 @@ export function AuthShell({ perch, title, pending = false, children }: AuthShell
 		<div
 			data-slot="auth-shell"
 			data-monti-surface="frame"
-			className="flex h-full min-h-0 w-full flex-1 flex-col overflow-y-auto bg-frame px-6 pt-12 pb-6 font-sans text-ink sm:pt-24"
+			className="flex h-full min-h-0 w-full flex-1 flex-col overflow-y-auto bg-frame px-6 pt-12 pb-6 font-sans text-ink sm:pt-20"
 		>
 			{pending ? null : (
 				<div data-slot="auth-shell-stack" className="mx-auto flex w-full max-w-96 flex-col items-center">

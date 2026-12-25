@@ -28,6 +28,7 @@ interface StoryState {
 	cachedStateAtNav?: QueryState<unknown, Error>;
 	cachedSessionAtNav?: unknown;
 	releaseCreate?: () => void;
+	releaseStaleGet?: () => void;
 }
 
 let activeState: StoryState | null = null;
@@ -355,15 +356,19 @@ export const InvalidatesFailedQueriesAndCancelsStaleRefetch: Story = {
 			const s = createSpyState();
 			const origGet = s.client.session.get;
 			let getCalls = 0;
+			let releaseStale: (() => void) | undefined;
 			s.client.session.get = async (input) => {
 				getCalls += 1;
 				if (getCalls === 2) {
-					// 제출 전에 시작된 낡은 재조회가 null을 늦게 돌려주는 상황을 만든다.
-					await new Promise((resolve) => setTimeout(resolve, 120));
+					// 제출 전에 시작된 낡은 재조회가 create 이후에 null을 돌려주는 경합을 만든다.
+					await new Promise<void>((resolve) => {
+						releaseStale = resolve;
+					});
 					return { admin: null };
 				}
 				return origGet(input);
 			};
+			Object.defineProperty(s, "releaseStaleGet", { get: () => releaseStale });
 			return s;
 		});
 		return (
@@ -381,10 +386,16 @@ export const InvalidatesFailedQueriesAndCancelsStaleRefetch: Story = {
 	},
 	play: async ({ canvas }) => {
 		const s = requireState();
-		await canvas.findByLabelText("이메일");
-		// 제출 직전 탭 복귀 재조회를 일으킨다.
+		const emailInput = await canvas.findByLabelText("이메일");
+		const passwordInput = canvas.getByLabelText("비밀번호");
+		await userEvent.type(emailInput, s.client.getSnapshot().admin.email);
+		await userEvent.type(passwordInput, "pw");
+		// 제출 직전 탭 복귀 재조회를 일으키고 응답을 붙잡아 둔 채 로그인한다.
 		void s.queryClient.refetchQueries({ queryKey: sessionQueries.all });
-		await submitCredentials(canvas, s.client.getSnapshot().admin.email, "pw");
+		await waitUntil(() => Boolean(s.releaseStaleGet), "낡은 재조회 시작 대기");
+		await userEvent.click(canvas.getByRole("button", { name: "로그인" }));
+		await waitUntil(() => s.createCalls.length === 1, "로그인 요청 대기");
+		s.releaseStaleGet?.();
 		await waitUntil(() => s.navCalls.length > 0, "이동 대기");
 
 		expect((s.cachedSessionAtNav as { admin: { email: string } | null } | undefined)?.admin?.email).toBe(
@@ -408,6 +419,10 @@ export const RedirectsAfterFailedSubmitWhenOtherTabSignedIn: Story = {
 		await submitCredentials(canvas, admin.email, "pw");
 		await waitUntil(() => Boolean(s.releaseCreate), "제출 진행 대기");
 		s.queryClient.setQueryData(sessionQueries.current(s.client).queryKey, { admin });
+		// 제출이 끝나기 전까지는 폼이 유지되고 조기 이동하지 않아야 한다.
+		await new Promise((resolve) => setTimeout(resolve, 40));
+		expect(s.navCalls).toHaveLength(0);
+		expect(canvas.getByRole("button", { name: "로그인" })).toBeVisible();
 		s.releaseCreate?.();
 		await waitUntil(() => s.navCalls.length > 0, "제출 종료 후 자동 이동 대기");
 		expect(s.navCalls).toEqual([["/media", { replace: true }]]);

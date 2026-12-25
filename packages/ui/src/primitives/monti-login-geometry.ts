@@ -21,18 +21,16 @@ const pulse = (t: number, at: number, width: number) => Math.exp(-(((t - at) / w
 const damp = (t: number, w: number, k: number) => (t <= 0 ? 0 : Math.sin(w * t) * Math.exp(-k * t));
 const blink = (t: number, a: number, f = 1) => windowed((t - a) / f, 0, 0.107, 0.142, 0.301);
 
-export type LoginClip = "idle" | "fail" | "melt" | "puddle" | "recover";
+export type LoginClip = "idle" | "melt" | "puddle" | "recover";
 
 export const LOGIN_DURATIONS: Record<LoginClip, number> = {
 	idle: 5.6,
-	fail: 4.2,
 	melt: 1.6,
 	puddle: 3.4,
 	recover: 1.4,
 };
 export const LOGIN_STILL_TIMES: Record<LoginClip, number> = {
 	idle: 0,
-	fail: 1.74,
 	melt: 1.55,
 	puddle: 0.31,
 	recover: 0.64,
