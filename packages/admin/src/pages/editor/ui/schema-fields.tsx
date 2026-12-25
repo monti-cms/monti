@@ -1,6 +1,6 @@
 import { Branch, Field, Input, Select, Switch } from "@monti-cms/ui";
 import type { ReactNode } from "react";
-import type { Entry, Field as FieldSchema } from "../../../data/types.ts";
+import type { Entry, Field as FieldSchema, Schema } from "../../../data/types.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type ConditionalFieldValue, changeConditionalOption } from "../model/editor-model.ts";
@@ -11,6 +11,7 @@ import { MediaField } from "./media-field.tsx";
 
 /** 모든 칸이 함께 쓰는 값. 조건부 필드는 안쪽 칸에도 그대로 넘긴다. */
 interface SharedFieldProps {
+	schema?: Schema;
 	missingKeys?: readonly string[];
 	disabled?: boolean;
 	relationsByCollection: Record<string, readonly Entry[]>;
@@ -160,7 +161,7 @@ function SchemaField({
 					many={field.many}
 					choices={(relationsByCollection[field.to] ?? []).map((entry) => ({
 						value: entry.id,
-						label: titleOf(entry) || m.list.untitled,
+						label: titleOf(entry, shared.schema) || m.list.untitled,
 					}))}
 					creating={shared.creatingRelation}
 					onCreateOption={

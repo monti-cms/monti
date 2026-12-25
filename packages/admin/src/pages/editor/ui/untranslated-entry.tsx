@@ -1,6 +1,6 @@
 import { Button, EditorShell, EditorTopbar, EmptyState, FloatingPanel, StatusDot } from "@monti-cms/ui";
 import { useState } from "react";
-import type { Collection, Entry } from "../../../data/types.ts";
+import type { Collection, Entry, Schema } from "../../../data/types.ts";
 import { StatusBarStart } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { localeName } from "../../../shared/i18n/format.ts";
@@ -91,10 +91,15 @@ const ignore = () => undefined;
  * 않는다: 글자 칸은 원문을 자리 표시로, 나머지 칸은 원문 값으로 채운다. 언어 전환은 목록 상태 줄의 언어 메뉴가 맡는다.
  */
 export function UntranslatedSidePanel({
+	schema,
 	collection,
 	relationsByCollection,
 	...props
-}: UntranslatedProps & { collection: Collection; relationsByCollection: Record<string, readonly Entry[]> }) {
+}: UntranslatedProps & {
+	schema?: Schema;
+	collection: Collection;
+	relationsByCollection: Record<string, readonly Entry[]>;
+}) {
 	const m = useMessages();
 	const copy = usePublishCopy();
 	const { translation: t } = m.editor;
@@ -120,6 +125,7 @@ export function UntranslatedSidePanel({
 			}
 		>
 			<EntryMetadataForm
+				schema={schema}
 				collection={collection}
 				slug={source.slug}
 				fields={values}

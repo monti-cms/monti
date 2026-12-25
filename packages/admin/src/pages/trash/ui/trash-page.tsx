@@ -115,6 +115,7 @@ function TrashPageBody() {
 					<BulkContextMenuProvider menu={bulkContextMenu}>
 						<TrashTable
 							items={data.visibleItems}
+							schema={data.schema}
 							selectedIds={selectedIds}
 							kind={data.kind}
 							sort={data.sort}

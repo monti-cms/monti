@@ -196,6 +196,7 @@ export function useEditorController({
 	const edit = (update: (draft: EditorDraft) => EditorDraft) => session?.edit(update);
 
 	const formProps = {
+		schema: data.schema,
 		titleKey: data.titleKey,
 		missingKeys: isPublishedView ? [] : (state?.missing ?? []),
 		slugError: !isPublishedView && state?.slugTaken ? m.editor.validationSlugDuplicate : null,

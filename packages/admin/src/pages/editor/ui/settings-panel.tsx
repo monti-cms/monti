@@ -1,11 +1,12 @@
 import { FloatingPanel } from "@monti-cms/ui";
 import type { ReactNode } from "react";
-import type { Collection, Entry } from "../../../data/types.ts";
+import type { Collection, Entry, Schema } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { SchemaFields } from "./schema-fields.tsx";
 import { SlugField } from "./slug-field.tsx";
 
 export interface SettingsPanelProps {
+	schema?: Schema;
 	collection: Collection;
 	slug: string | null;
 	fields: Record<string, unknown>;
@@ -31,6 +32,7 @@ export interface SettingsPanelProps {
 
 /** 슬러그 · 컬렉션 스키마 필드 묶음 (`글 설정` 패널과 `body: false` 상세 패널 공용). */
 export function EntryMetadataForm({
+	schema,
 	collection,
 	slug,
 	fields,
@@ -61,6 +63,7 @@ export function EntryMetadataForm({
 				onChange={onSlugChange}
 			/>
 			<SchemaFields
+				schema={schema}
 				fields={collection.fields}
 				values={fields}
 				omitKey={omitFieldKey}

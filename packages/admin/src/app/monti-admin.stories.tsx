@@ -426,7 +426,7 @@ export const RegressionTrashSidebarSync: Story = {
 
 		await userEvent.click(trashNav());
 		await waitFor(() => expect(canvas.getByRole("heading", { name: /^휴지통.*4개/ })).toBeVisible(), { timeout: 5000 });
-		await userEvent.click(canvas.getByRole("button", { name: /post-.* 더보기/ }));
+		await userEvent.click(canvas.getByRole("button", { name: "초안과 발행본 더보기" }));
 		await userEvent.click(await screen.findByRole("menuitem", { name: "복원" }));
 		await waitFor(() => expect(trashNav()).toHaveTextContent("휴지통3"));
 	},

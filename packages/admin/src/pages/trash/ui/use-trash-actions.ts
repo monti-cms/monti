@@ -11,7 +11,7 @@ import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { runPerEntry } from "../../../shared/lib/run-per-entry.ts";
 import { useNotice } from "../../../shared/lib/use-notice.ts";
 import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
-import { orderForRestore } from "../model/trash-model.ts";
+import { mayRestoreEntries, orderForRestore } from "../model/trash-model.ts";
 
 export type TrashConfirmState =
 	| { kind: "single"; item: TrashItem }
@@ -79,13 +79,13 @@ export function useTrashActions({ onDeselect, onClearSelection }: UseTrashAction
 					notice.show(m.list.bulkSummary(ok, fail));
 					return;
 				}
-				const firstKind = byId.get(succeeded[0] ?? "")?.kind;
+				const first = byId.get(succeeded[0] ?? "");
 				const hasEntryOrFolder = succeeded.some((id) => {
-					const kind = byId.get(id)?.kind;
-					return kind === "entry" || kind === "folder";
+					const restored = byId.get(id);
+					return restored !== undefined && mayRestoreEntries(restored);
 				});
-				if (ok === 1 && firstKind === "entry") notice.show(m.trash.restoredEntry);
-				else if (ok === 1 && firstKind === "folder") notice.show(m.trash.restoredFolder);
+				if (ok === 1 && first?.kind === "entry") notice.show(m.trash.restoredEntry);
+				else if (ok === 1 && first?.kind === "folder" && first.scope !== "media") notice.show(m.trash.restoredFolder);
 				else notice.show(hasEntryOrFolder ? m.trash.restoredWithEntries(ok) : m.trash.restored(ok));
 			});
 		},

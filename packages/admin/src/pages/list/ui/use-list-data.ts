@@ -97,12 +97,12 @@ export function useListData(input: UseListDataInput) {
 			const items = relationItems[index] ?? [];
 			const inner = new Map<string, string>();
 			for (const item of items) {
-				inner.set(item.id, titleOf(item).trim() || item.slug || item.id);
+				inner.set(item.id, titleOf(item, schema).trim() || item.slug || item.id);
 			}
 			map[target] = inner;
 		});
 		return map;
-	}, [relationItems, relationTargets]);
+	}, [relationItems, relationTargets, schema]);
 
 	const filterOptions = useMemo(() => {
 		const options: Record<string, FilterOption[]> = {};
@@ -202,6 +202,7 @@ export function useListData(input: UseListDataInput) {
 	});
 
 	return {
+		schema,
 		locales,
 		isMultilingual,
 		locale,

@@ -141,6 +141,7 @@ export function useEditorTranslation({
 
 	return {
 		...confirmation,
+		schema: data.schema,
 		entry,
 		isTranslation: translation !== null,
 		siteLocales,

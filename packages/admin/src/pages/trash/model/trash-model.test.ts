@@ -1,9 +1,20 @@
 import { describe, expect, it } from "vitest";
 import type { TrashItem } from "../../../data/types.ts";
-import { filterTrashItems, orderForRestore, sortTrashItems } from "./trash-model.ts";
+import { filterTrashItems, mayRestoreEntries, orderForRestore, sortTrashItems } from "./trash-model.ts";
 
-function item(id: string, kind: TrashItem["kind"], name: string | null, iso: string): TrashItem {
-	return { id, kind, name, trashed_at: new Date(iso) };
+function item(id: string, kind: TrashItem["kind"], name: string | null, iso: string, scope?: string): TrashItem {
+	const trashed_at = new Date(iso);
+	if (kind === "entry") return { id, kind, scope: scope ?? "posts", name, trashed_at };
+	if (kind === "folder") return { id, kind, scope: scope ?? "posts", name: name ?? "", trashed_at };
+	return {
+		id,
+		kind,
+		scope: "media",
+		name: name ?? "",
+		mime_type: "image/png",
+		url: "/fixture-media/picture-1.svg",
+		trashed_at,
+	};
 }
 
 describe("trash-model", () => {
@@ -78,5 +89,11 @@ describe("trash-model", () => {
 		expect(orderForRestore([f1, a]).map(({ id }) => id)).toEqual(["f1", "a"]);
 		expect(orderForRestore([f1, f2]).map(({ id }) => id)).toEqual(["f1", "f2"]);
 		expect(orderForRestore([a, m1]).map(({ id }) => id)).toEqual(["a", "m1"]);
+		expect([
+			mayRestoreEntries(item("e", "entry", "글", "2026-12-10T00:00:00Z", "posts")),
+			mayRestoreEntries(item("fp", "folder", "글 폴더", "2026-12-10T00:00:00Z", "posts")),
+			mayRestoreEntries(item("fm", "folder", "미디어 폴더", "2026-12-10T00:00:00Z", "media")),
+			mayRestoreEntries(item("m", "media", "a.png", "2026-12-10T00:00:00Z")),
+		]).toEqual([true, true, false, false]);
 	});
 });

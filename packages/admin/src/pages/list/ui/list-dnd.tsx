@@ -14,7 +14,7 @@ import {
 import { DragPreview } from "@monti-cms/ui";
 import { FileText, Folder as FolderIcon } from "lucide-react";
 import { createContext, type ReactNode, useCallback, useContext, useRef, useState } from "react";
-import type { Entry, Folder } from "../../../data/types.ts";
+import type { Entry, Folder, Schema } from "../../../data/types.ts";
 import { titleOf } from "../../../entities/entry/model/entry.ts";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -44,6 +44,7 @@ const POINTER_OPTIONS = { activationConstraint: { distance: 6 } };
 export interface EntryItemProps {
 	collection: string;
 	entry: Entry;
+	schema?: Schema;
 	selectedLocale: string;
 	selected: boolean;
 	/** 원문이 바뀐 번역인지. */
@@ -144,10 +145,14 @@ export function folderHref(collection: string, folderId: string | null): string 
 }
 
 /** 글 행·시트 타일 공용 상태(제목·상태와 그 이름·`@dnd-kit/core` 드래그 훅)를 묶는다. */
-export function useEntryItemDrag({ entry, selectedLocale }: Pick<EntryItemProps, "entry" | "selectedLocale">) {
+export function useEntryItemDrag({
+	entry,
+	schema,
+	selectedLocale,
+}: Pick<EntryItemProps, "entry" | "schema" | "selectedLocale">) {
 	const m = useMessages();
 	const { statusLabels } = usePublishCopy();
-	const rawTitle = titleOf(entry).trim();
+	const rawTitle = titleOf(entry, schema).trim();
 	const displayTitle = rawTitle.length > 0 ? rawTitle : m.list.untitled;
 	const { status, isFallback, sourceLocale } = resolveRowStatus(entry, selectedLocale);
 	const { listeners, setNodeRef, isDragging } = useDraggable({

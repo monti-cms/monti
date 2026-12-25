@@ -62,7 +62,7 @@ function FieldSourceValue({
 		missingEntry: t.missingEntry,
 		missingMedia: m.media.missing,
 		date: t.dateTime,
-		entryTitles: new Map(entries.map((entry) => [entry.id, titleOf(entry) || m.list.untitled])),
+		entryTitles: new Map(entries.map((entry) => [entry.id, titleOf(entry, translation.schema) || m.list.untitled])),
 		mediaNames,
 	};
 	const rich = buildRichFieldSource({

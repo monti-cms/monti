@@ -242,6 +242,7 @@ function ListPageBody({
 						{state.view === "sheet" ? (
 							<ListSheetGrid
 								collection={collection}
+								schema={data.schema}
 								folderListing={data.folderListing}
 								entries={data.entries}
 								columns={data.columns}
@@ -261,6 +262,7 @@ function ListPageBody({
 						) : (
 							<ListTable
 								collection={collection}
+								schema={data.schema}
 								orderedColumns={data.orderedColumns}
 								visibleColumns={data.visibleColumns}
 								hiddenColumns={data.hiddenColumns}

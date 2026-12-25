@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
-import { configure, expect, fireEvent, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
+import { configure, expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
 import type { TrashItem } from "../../../data/types.ts";
 import { shiftClick } from "../../../fixtures/selecting.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
@@ -19,8 +19,25 @@ configure({ asyncUtilTimeout: 5000 });
 
 const BASE_TIME = Date.UTC(2026, 11, 20, 9, 0);
 
-function makeTrashItem(id: string, kind: TrashItem["kind"], name: string | null, hoursAgo: number): TrashItem {
-	return { id, kind, name, trashed_at: new Date(BASE_TIME - hoursAgo * 3_600_000) };
+function makeTrashItem(
+	id: string,
+	kind: TrashItem["kind"],
+	name: string | null,
+	hoursAgo: number,
+	extra?: { scope?: string; mime_type?: string; url?: string | null },
+): TrashItem {
+	const trashed_at = new Date(BASE_TIME - hoursAgo * 3_600_000);
+	if (kind === "entry") return { id, kind, scope: extra?.scope ?? "posts", name, trashed_at };
+	if (kind === "folder") return { id, kind, scope: extra?.scope ?? "posts", name: name ?? "", trashed_at };
+	return {
+		id,
+		kind,
+		scope: "media",
+		name: name ?? "",
+		mime_type: extra?.mime_type ?? "image/png",
+		url: extra && "url" in extra ? (extra.url ?? null) : "/fixture-media/picture-1.svg",
+		trashed_at,
+	};
 }
 
 function createTrashClient(items: readonly TrashItem[], options: MemoryClientOptions = {}): MemoryClient {
@@ -105,24 +122,29 @@ async function waitUntil(check: () => boolean, message: string): Promise<void> {
 }
 
 export const DefaultTrashList: Story = {
-	name: "ADM-TRH-1 기본 휴지통 화면에서 지운 글·폴더·파일을 최근에 지운 순서대로 보여 준다",
+	name: "ADM-TRH-1 기본 휴지통 화면에서 지운 글·폴더·미디어를 최근에 지운 순서대로 보여 준다",
 	render: () => {
 		const client = createTrashClient([
-			makeTrashItem("t-entry-named", "entry", "old-notice", 1),
-			makeTrashItem("t-folder", "folder", "임시 폴더", 4),
-			makeTrashItem("t-entry-null", "entry", null, 8),
-			makeTrashItem("t-media", "media", "banner-wide.png", 12),
+			makeTrashItem("t-entry-named", "entry", "old-notice", 1, { scope: "posts" }),
+			makeTrashItem("t-tag", "entry", "출시 소식", 2, { scope: "tags" }),
+			makeTrashItem("t-folder-posts", "folder", "임시 폴더", 4, { scope: "posts" }),
+			makeTrashItem("t-folder-media", "folder", "배너 모음", 6, { scope: "media" }),
+			makeTrashItem("t-entry-null", "entry", null, 8, { scope: "posts" }),
+			makeTrashItem("t-media", "media", "banner-wide.png", 12, {
+				mime_type: "image/png",
+				url: "/fixture-media/picture-1.svg",
+			}),
 		]);
 		return <TrashStoryHost client={client} />;
 	},
 	play: async ({ canvas, canvasElement }) => {
-		await waitUntil(() => rowTexts(canvasElement).length === 4, "4개 항목이 아직 안 뜸");
+		await waitUntil(() => rowTexts(canvasElement).length === 6, "6개 항목이 아직 안 뜸");
 		// ADM-TRH-1.1
 		expect([
 			canvas.getByRole("heading", { name: /^휴지통/ }).textContent,
 			canvas.getByRole("searchbox", { name: "이름으로 찾기" }).isConnected,
 			canvas.getByRole("button", { name: "휴지통 비우기" }).hasAttribute("disabled"),
-		]).toEqual(["휴지통4개", true, false]);
+		]).toEqual(["휴지통6개", true, false]);
 		// ADM-TRH-1.2
 		expect(
 			Array.from(canvasElement.querySelectorAll("tbody tr:not([data-slot='table-spacer'])")).map((row) => {
@@ -131,13 +153,16 @@ export const DefaultTrashList: Story = {
 					cells[1]?.textContent?.trim(),
 					cells[2]?.textContent?.trim(),
 					/^\d{1,2}\.\s?\d{2}$/.test(cells[3]?.textContent?.trim() ?? ""),
+					cells[1]?.querySelector("img")?.getAttribute("src") ?? null,
 				];
 			}),
 		).toEqual([
-			["old-notice", "글", true],
-			["임시 폴더", "폴더", true],
-			["이름 없음", "글", true],
-			["banner-wide.png", "파일", true],
+			["old-notice", "글", true, null],
+			["출시 소식", "태그", true, null],
+			["임시 폴더", "글 폴더", true, null],
+			["배너 모음", "미디어 폴더", true, null],
+			["이름 없음", "글", true, null],
+			["banner-wide.png", "PNG 이미지", true, "/fixture-media/picture-1.svg"],
 		]);
 		// ADM-TRH-1.3
 		expect(canvas.getByText("이름 없음")).toBeVisible();
@@ -149,13 +174,13 @@ export const KindFilterAndChip: Story = {
 	render: () => <TrashStoryHost client={createTrashClient(threeKinds())} />,
 	play: async ({ canvas, canvasElement }) => {
 		await waitUntil(() => rowTexts(canvasElement).length === 3, "3개 항목이 아직 안 뜸");
-		await selectKindFilter(canvas, "파일");
+		await selectKindFilter(canvas, "미디어");
 		// ADM-TRH-2.1
 		await waitFor(() =>
 			expect([
 				rowTexts(canvasElement),
 				canvas.getByRole("heading", { name: /^휴지통/ }).textContent,
-				canvasElement.querySelector('[data-slot="data-table-active-filters"]')?.textContent?.includes("종류·파일"),
+				canvasElement.querySelector('[data-slot="data-table-active-filters"]')?.textContent?.includes("종류·미디어"),
 			]).toEqual([["banner-wide.png"], "휴지통1개", true]),
 		);
 		await userEvent.click(canvas.getByRole("button", { name: "종류 필터 지우기" }));
@@ -234,30 +259,39 @@ export const SortColumns: Story = {
 	},
 };
 
-let restoreSingleClient: MemoryClient | null = null;
+let restoreSingleCalls: unknown[] = [];
 export const RestoreSingleItem: Story = {
 	name: "ADM-TRH-5 항목 메뉴에서 단건 항목을 확인 없이 바로 복원한다",
 	render: () => {
-		restoreSingleClient = createTrashClient([
-			makeTrashItem("t-entry", "entry", "old-notice", 1),
-			makeTrashItem("t-media", "media", "banner-wide.png", 2),
+		restoreSingleCalls = [];
+		const client = createTrashClient([
+			makeTrashItem("t-entry", "entry", "old-notice", 1, { scope: "posts" }),
+			makeTrashItem("t-media-folder", "folder", "배너 모음", 2, { scope: "media" }),
 		]);
-		spyOn(restoreSingleClient.trash, "restore");
-		return <TrashStoryHost client={restoreSingleClient} />;
+		const origRestore = client.trash.restore;
+		client.trash.restore = async (input) => {
+			restoreSingleCalls.push(input);
+			return origRestore(input);
+		};
+		return <TrashStoryHost client={client} />;
 	},
 	play: async ({ canvas, canvasElement }) => {
 		await waitUntil(() => rowTexts(canvasElement).length === 2, "2개 항목이 아직 안 뜸");
 		await userEvent.click(canvas.getByRole("button", { name: "old-notice 더보기" }));
 		await userEvent.click(await screen.findByRole("menuitem", { name: "복원" }));
+		await waitUntil(() => rowTexts(canvasElement).length === 1, "글 복원 대기");
+		const entryToastShown = canvas.getByText("글을 초안으로 복원했어요").isConnected;
+		await userEvent.click(canvas.getByRole("button", { name: "배너 모음 더보기" }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "복원" }));
+		await waitUntil(() => canvas.queryByText("휴지통이 비었어요") !== null, "미디어 폴더 복원 대기");
 		// ADM-TRH-5.1
-		await waitFor(() => expect(restoreSingleClient?.trash.restore).toHaveBeenCalledWith({ id: "t-entry" }));
+		expect(restoreSingleCalls).toEqual([{ id: "t-entry" }, { id: "t-media-folder" }]);
 		// ADM-TRH-5.2
-		await waitFor(() =>
-			expect([rowTexts(canvasElement), canvas.getByText("글을 초안으로 복원했어요").isConnected]).toEqual([
-				["banner-wide.png"],
-				true,
-			]),
-		);
+		expect([
+			entryToastShown,
+			canvas.getByText("1개를 복원했어요").isConnected,
+			canvas.queryByText(/초안으로 돌아가요/),
+		]).toEqual([true, true, null]);
 	},
 };
 
@@ -391,8 +425,8 @@ export const EmptyAllTrash: Story = {
 	},
 	play: async ({ canvas, canvasElement }) => {
 		await waitUntil(() => rowTexts(canvasElement).length === 3, "3개 항목이 아직 안 뜸");
-		await selectKindFilter(canvas, "파일");
-		await waitUntil(() => rowTexts(canvasElement).length === 1, "파일 필터 대기");
+		await selectKindFilter(canvas, "미디어");
+		await waitUntil(() => rowTexts(canvasElement).length === 1, "미디어 필터 대기");
 
 		await userEvent.click(canvas.getByRole("button", { name: "휴지통 비우기" }));
 		const dialog = await screen.findByRole("alertdialog");
@@ -605,8 +639,8 @@ export const FilterChangeClearsSelection: Story = {
 		await waitUntil(() => rowTexts(canvasElement).length === 2, "2개 항목이 아직 안 뜸");
 		await userEvent.click(canvas.getByRole("checkbox", { name: "old-notice 고르기" }));
 		await canvas.findByRole("toolbar", { name: "일괄 작업" });
-		await selectKindFilter(canvas, "파일");
-		await waitUntil(() => rowTexts(canvasElement).length === 1, "파일 필터 대기");
+		await selectKindFilter(canvas, "미디어");
+		await waitUntil(() => rowTexts(canvasElement).length === 1, "미디어 필터 대기");
 		const closedOnFilter = canvas.queryByRole("toolbar", { name: "일괄 작업" }) === null;
 		await selectKindFilter(canvas, "모두");
 		await waitUntil(() => rowTexts(canvasElement).length === 2, "전체 복구 대기");

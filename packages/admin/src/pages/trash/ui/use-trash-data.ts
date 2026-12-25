@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import { listingView } from "../../../entities/folder/model/listing.ts";
+import { schemaQueries } from "../../../entities/schema/api/queries.ts";
 import { trashQueries } from "../../../entities/trash/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { usePref } from "../../../shared/settings/prefs.ts";
@@ -21,6 +22,7 @@ export function useTrashData() {
 	const [sort, setSort] = useState<TrashSortKey>("trashed_at");
 	const [order, setOrder] = useState<TrashSortOrder>("desc");
 
+	const schemaQuery = useQuery(schemaQueries.get(client));
 	const listQuery = useQuery(trashQueries.list(client));
 	const allItems = listQuery.data ?? [];
 	const isFiltered = kind !== "all" || searchQuery.trim().length > 0;
@@ -31,7 +33,7 @@ export function useTrashData() {
 	);
 
 	const view = listingView({
-		loading: listQuery.isLoading,
+		loading: listQuery.isLoading || schemaQuery.isLoading,
 		failed: listQuery.isError,
 		correcting: false,
 		transitioning: false,
@@ -63,6 +65,7 @@ export function useTrashData() {
 	);
 
 	return {
+		schema: schemaQuery.data,
 		allItems,
 		visibleItems,
 		totalCount: allItems.length,

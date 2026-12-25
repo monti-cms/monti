@@ -87,6 +87,7 @@ export const FolderTableRow = memo(function FolderTableRow({
 export const EntryTableRow = memo(function EntryTableRow({
 	collection,
 	entry,
+	schema,
 	visibleColumns,
 	selectedLocale,
 	selected,
@@ -100,7 +101,7 @@ export const EntryTableRow = memo(function EntryTableRow({
 }) {
 	const m = useMessages();
 	const { rawTitle, displayTitle, status, statusLabel, isFallback, sourceLocale, listeners, setNodeRef, isDragging } =
-		useEntryItemDrag({ entry, selectedLocale });
+		useEntryItemDrag({ entry, schema, selectedLocale });
 
 	return (
 		<ContextMenu

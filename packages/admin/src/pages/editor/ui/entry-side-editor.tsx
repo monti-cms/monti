@@ -91,6 +91,7 @@ function SideEditor({
 		if (data.untranslatedSource && data.collection && locale !== undefined) {
 			return (
 				<UntranslatedSidePanel
+					schema={data.schema}
 					source={data.untranslatedSource}
 					collection={data.collection}
 					relationsByCollection={data.relationsByCollection}

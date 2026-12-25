@@ -571,6 +571,8 @@ export interface Messages {
 		empty: string;
 		columns: { name: string; kind: string; trashed: string };
 		kinds: { entry: string; folder: string; media: string };
+		collectionFolder: (label: string) => string;
+		mediaFolder: string;
 		untitled: string;
 		select: (name: string) => string;
 		more: (name: string) => string;
@@ -1220,7 +1222,9 @@ export const ko: Messages = {
 		kindAll: "모두",
 		empty: "휴지통 비우기",
 		columns: { name: "이름", kind: "종류", trashed: "지운 날" },
-		kinds: { entry: "글", folder: "폴더", media: "파일" },
+		kinds: { entry: "글", folder: "폴더", media: "미디어" },
+		collectionFolder: (label: string) => `${label} 폴더`,
+		mediaFolder: "미디어 폴더",
 		untitled: "이름 없음",
 		select: (name) => `${name} 고르기`,
 		more: (name) => `${name} 더보기`,
@@ -1244,7 +1248,7 @@ export const ko: Messages = {
 		emptied: "휴지통을 비웠어요",
 		deleteMissingError: "이미 사라진 항목이 있어 삭제하지 않았어요.",
 		loadErrorTitle: "휴지통을 불러오지 못했어요",
-		blank: { title: "휴지통이 비었어요", description: "지운 글, 폴더, 파일이 여기에 모여요." },
+		blank: { title: "휴지통이 비었어요", description: "지운 글, 폴더, 미디어가 여기에 모여요." },
 		noMatch: { title: "맞는 항목이 없어요", description: "찾는 말이나 종류를 바꿔 보세요.", clear: "필터 지우기" },
 	},
 	statusBar: {

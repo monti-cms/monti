@@ -54,3 +54,8 @@ export function orderForRestore(items: readonly TrashItem[]): TrashItem[] {
 		return Number(b.kind === "folder") - Number(a.kind === "folder");
 	});
 }
+
+/** 복원할 때 발행 글이 초안으로 돌아올 수 있는 항목인지 판정한다(글 또는 미디어가 아닌 컬렉션 폴더). */
+export function mayRestoreEntries(item: TrashItem): boolean {
+	return item.kind === "entry" || (item.kind === "folder" && item.scope !== "media");
+}

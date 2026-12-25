@@ -8,11 +8,14 @@ import {
 	TableHead,
 	TableHeader,
 	TableRow,
+	Thumbnail,
 } from "@monti-cms/ui";
-import { File as FileIcon, FileText, Folder } from "lucide-react";
+import { File as FileIcon, FileText, Film, Folder, Image as ImageIcon, Music, Tag } from "lucide-react";
 import { memo, type ReactNode } from "react";
-import type { TrashItem } from "../../../data/types.ts";
+import type { Schema, TrashItem } from "../../../data/types.ts";
+import { mediaKindLabel } from "../../../entities/media/model/media-file.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import type { Messages } from "../../../shared/i18n/ko.ts";
 import { RowContextMenu } from "../../../shared/ui/bulk-context-menu.tsx";
 import {
 	type ActiveFilterChip,
@@ -31,25 +34,54 @@ import {
 } from "./trash-menus.tsx";
 
 const TRASH_RESIZABLE_COLUMNS = [
-	{ id: "name", defaultSize: 480, minPx: 160 },
-	{ id: "kind", defaultSize: 120, minPx: 96 },
+	{ id: "name", defaultSize: 460, minPx: 160 },
+	{ id: "kind", defaultSize: 140, minPx: 112 },
 	{ id: "trashed_at", defaultSize: 130, minPx: 96 },
 ] as const;
 
-const KIND_ICONS = {
-	entry: FileText,
-	folder: Folder,
-	media: FileIcon,
-} as const;
+function trashRowIcon(item: TrashItem) {
+	if (item.kind === "folder") return Folder;
+	if (item.kind === "entry") return item.scope === "tags" ? Tag : FileText;
+	if (item.mime_type.startsWith("image/")) return ImageIcon;
+	if (item.mime_type.startsWith("video/")) return Film;
+	if (item.mime_type.startsWith("audio/")) return Music;
+	return FileIcon;
+}
+
+function TrashRowThumbnail({ item }: { item: TrashItem }) {
+	if (item.kind === "media" && item.mime_type.startsWith("image/") && item.url !== null) {
+		return (
+			<Thumbnail>
+				<img src={item.url} alt="" loading="lazy" className="h-full w-full object-cover" />
+			</Thumbnail>
+		);
+	}
+	return (
+		<Thumbnail>
+			<Icon icon={trashRowIcon(item)} size="sm" />
+		</Thumbnail>
+	);
+}
+
+function trashKindCellLabel(m: Messages, item: TrashItem, schema?: Schema): string {
+	if (item.kind === "media") return mediaKindLabel(item.mime_type);
+	if (item.kind === "folder") {
+		if (item.scope === "media") return m.trash.mediaFolder;
+		return m.trash.collectionFolder(schema?.collections[item.scope]?.label ?? item.scope);
+	}
+	return schema?.collections[item.scope]?.label ?? item.scope;
+}
 
 const TrashTableRow = memo(function TrashTableRow({
 	item,
+	schema,
 	selected,
 	pending,
 	actions,
 	onToggleSelect,
 }: {
 	item: TrashItem;
+	schema?: Schema;
 	selected: boolean;
 	pending: boolean;
 	actions: TrashRowMenuActions;
@@ -73,7 +105,7 @@ const TrashTableRow = memo(function TrashTableRow({
 					</TableCell>
 					<TableCell grow>
 						<span className="flex min-w-0 items-center gap-2.5">
-							<Icon icon={KIND_ICONS[item.kind]} size="sm" soft />
+							<TrashRowThumbnail item={item} />
 							<span
 								className={hasName ? "min-w-0 truncate font-semibold" : "min-w-0 truncate text-ink-soft"}
 								title={label}
@@ -83,7 +115,7 @@ const TrashTableRow = memo(function TrashTableRow({
 						</span>
 					</TableCell>
 					<TableCell>
-						<span className="text-ink-soft">{m.trash.kinds[item.kind]}</span>
+						<span className="text-ink-soft">{trashKindCellLabel(m, item, schema)}</span>
 					</TableCell>
 					<TableCell align="end">
 						<span className="text-ink-soft tabular-nums">{m.format.date(item.trashed_at)}</span>
@@ -104,6 +136,7 @@ const TrashTableRow = memo(function TrashTableRow({
 
 export interface TrashTableProps {
 	items: readonly TrashItem[];
+	schema?: Schema;
 	selectedIds: ReadonlySet<string>;
 	kind: TrashKindFilter;
 	sort: TrashSortKey;
@@ -122,6 +155,7 @@ export interface TrashTableProps {
 /** 휴지통 목록 표: 열 리사이즈 · 종류 필터 · 정렬 · 가상 스크롤 · 우클릭/더보기 메뉴. */
 export function TrashTable({
 	items,
+	schema,
 	selectedIds,
 	kind,
 	sort,
@@ -209,6 +243,7 @@ export function TrashTable({
 						<TrashTableRow
 							key={item.id}
 							item={item}
+							schema={schema}
 							selected={selectedIds.has(item.id)}
 							pending={pending}
 							actions={rowActions}
