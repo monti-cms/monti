@@ -94,6 +94,7 @@ export function attachLoginMonti(group: SVGGElement, reduced: boolean): LoginMon
 	let raf = 0;
 	let close = false;
 	let peeking = false;
+	let reading = false;
 	let look: Point2 | null = null;
 	let p = loginState("idle", 0);
 	let from = p;
@@ -124,7 +125,7 @@ export function attachLoginMonti(group: SVGGElement, reduced: boolean): LoginMon
 		if (current === "idle") {
 			if (look) {
 				goal.x = look[0];
-				goal.y = look[1];
+				goal.y = close ? Math.min(1, look[1]) : look[1];
 			}
 			if (close) {
 				goal.close = 1;
@@ -132,6 +133,11 @@ export function attachLoginMonti(group: SVGGElement, reduced: boolean): LoginMon
 				goal.sh -= peeking ? 0.034 : 0.063;
 				goal.tilt = peeking ? 0.06 : 0;
 				goal.sway += peeking ? 20 : 0;
+			} else if (reading && look) {
+				// 입력칸을 내려다볼 때 몸과 고개도 아래·커서 쪽으로 살짝 숙여 시선 방향을 분명히 한다.
+				goal.sh -= 0.04;
+				goal.sway += 22 * look[0];
+				goal.tilt -= 0.035 * look[0];
 			}
 		}
 
@@ -183,14 +189,17 @@ export function attachLoginMonti(group: SVGGElement, reduced: boolean): LoginMon
 			const ctm = group.getScreenCTM();
 			if (!ctm) return;
 			const pt = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse());
+			reading = false;
 			look = [Math.tanh((pt.x - 558) / 315), Math.tanh((pt.y - 428) / 362)];
 			repaintReduced();
 		},
 		lookAtRatio(ratio) {
-			look = [mix(-0.92, 0.92, clamp(ratio)), 1];
+			reading = true;
+			look = [mix(-0.92, 0.92, clamp(ratio)), 1.35];
 			repaintReduced();
 		},
 		rest() {
+			reading = false;
 			look = null;
 			repaintReduced();
 		},

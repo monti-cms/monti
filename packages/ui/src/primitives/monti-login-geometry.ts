@@ -221,8 +221,11 @@ function faceParts(p: LoginState): Pick<PartsMap, "whiteL" | "pupilL" | "whiteR"
 	const buildEye = (side: -1 | 1) => {
 		const c = clamp(p.close - (side > 0 ? p.peek * 0.53 : 0));
 		const h = 1 + (sh + 0.55 * lag + tilt * 0.35 * side);
+		const gx = clamp(x, -1, 1);
+		const gy = clamp(y, -1, 1 + 0.35 * (1 - c));
+		const peerDown = Math.max(0, gy - 0.64) * (1 - c) * (1 - m);
 		let cx = 558 + side * (133 + 5 * m) * (1 - 0.45 * sh) + sway * 0.76 - 10 * m;
-		let cy = FLOOR_Y - (FLOOR_Y - (427 + side * 6 + 202 * m)) * (h - 0.34 * side * lag) + 9 * sad;
+		let cy = FLOOR_Y - (FLOOR_Y - (427 + side * 6 + 202 * m)) * (h - 0.34 * side * lag) + 9 * sad + 26 * peerDown;
 		let w = (1 + wide - 0.055 * sh) * (1 - 0.08 * m);
 		let sy = (1 + wide + 0.39 * sh) * (1 - 0.27 * m);
 		let theta = 0.058 * side - tilt * 0.95 - 0.19 * side * sad * (1 - c);
@@ -245,8 +248,6 @@ function faceParts(p: LoginState): Pick<PartsMap, "whiteL" | "pupilL" | "whiteR"
 				return local(lx, ly);
 			}),
 		);
-		const gx = clamp(x, -1, 1);
-		const gy = clamp(y, -1, 1);
 		const [px, py] = local(41 * gx * (1 - 0.55 * c), (37 * gy * (1 - 0.46 * sad) + 17 * sad) * (1 - c) + 18 * c);
 		const pupil = ellipse(
 			px,
