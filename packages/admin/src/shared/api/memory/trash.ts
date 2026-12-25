@@ -36,13 +36,39 @@ function withTogether(state: Fixtures, items: readonly TrashItem[]): Set<string>
 	return new Set(items.flatMap((item) => (item.kind === "folder" ? [...treeIds(shelf, item.id)] : [item.id])));
 }
 
-/** 지금 있는 항목 `id`의 종류와 이름. 없으면 `NOT_FOUND`. */
-function activeItem(state: Fixtures, id: string): Pick<TrashItem, "kind" | "name"> {
+/** 컬렉션 스키마의 대표 `text` 필드(`title` → `name` → 첫 `text` 필드)의 비어 있지 않은 값, 없으면 `slug`. */
+function entryTrashName(schema: Fixtures["schema"], entry: Fixtures["entries"][number]): string | null {
+	const fields = schema.collections[entry.collection]?.fields ?? {};
+	const key =
+		fields.title?.type === "text"
+			? "title"
+			: fields.name?.type === "text"
+				? "name"
+				: Object.entries(fields).find(([, field]) => field.type === "text")?.[0];
+	const raw = key === undefined ? undefined : entry.fields[key];
+	return typeof raw === "string" && raw !== "" ? raw : entry.slug;
+}
+
+/** 지금 있는 항목 `id`로 휴지통 줄 하나를 만든다. 없으면 `NOT_FOUND`. */
+function activeItem(state: Fixtures, id: string, trashed_at: Date): TrashItem {
 	const entry = state.entries.find((candidate) => candidate.id === id);
-	if (entry !== undefined) return { kind: "entry", name: entry.slug };
+	if (entry !== undefined) {
+		return { kind: "entry", id, scope: entry.collection, name: entryTrashName(state.schema, entry), trashed_at };
+	}
 	const file = state.media.find((candidate) => candidate.id === id);
-	if (file !== undefined) return { kind: "media", name: file.filename };
-	return { kind: "folder", name: found(state.folders, id, "항목").name };
+	if (file !== undefined) {
+		return {
+			kind: "media",
+			id,
+			scope: "media",
+			name: file.filename,
+			mime_type: file.mime_type,
+			url: file.url,
+			trashed_at,
+		};
+	}
+	const folder = found(state.folders, id, "항목");
+	return { kind: "folder", id, scope: folder.scope, name: folder.name, trashed_at };
 }
 
 /** `items`를 `ids`에 든 것과 나머지로 나눈다. */
@@ -81,7 +107,7 @@ const refOf = ({ kind, id }: TrashItem) => ({ kind, id });
 
 export const trash: Handlers<"trash"> = {
 	move: (state, input) => {
-		const item: TrashItem = { id: input.id, ...activeItem(state, input.id), trashed_at: new Date() };
+		const item = activeItem(state, input.id, new Date());
 		const ids = item.kind === "folder" ? treeIds(state, item.id) : new Set([item.id]);
 		const entries = split(state.entries, ids);
 		const media = split(state.media, ids);

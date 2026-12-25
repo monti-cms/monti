@@ -82,7 +82,7 @@ afterEach(async () => {
 
 interface EntrySeed {
 	collection?: string;
-	slug?: string;
+	slug?: string | null;
 	folder_id?: string;
 	fields?: Record<string, unknown>;
 	mediaId?: string;
@@ -97,7 +97,7 @@ async function createEntry(seed: EntrySeed = {}) {
 	return montiOf().entries.create({
 		collection: seed.collection ?? POSTS,
 		locale: "ko",
-		slug: seed.slug ?? `entry-${randomUUID()}`,
+		slug: seed.slug === undefined ? `entry-${randomUUID()}` : seed.slug,
 		folder_id: seed.folder_id,
 		fields: seed.fields ?? { title: "제목" },
 		...body,
@@ -346,7 +346,15 @@ it("TRH-MOVE-8 폴더를 휴지통에 보내는 동안 그 폴더에 새 글을 
 });
 
 it("TRH-READ-1 휴지통의 글·폴더·미디어만 최근에 버린 것부터 돌려준다", async () => {
-	const entry = await createEntry();
+	const entry = await createEntry({ fields: { title: "발행 제목" } });
+	await montiOf().entries.publish({ id: entry.id });
+	await montiOf().entries.addLocale({
+		id: entry.id,
+		locale: "en",
+		slug: "en-slug",
+		fields: { title: "English Title" },
+	});
+	await montiOf().entries.update({ id: entry.id, fields: { title: "초안 제목" } });
 	const folder = await createFolder(POSTS, null, "Trashed");
 	const item = await createMedia(null, "photo.png");
 	await createEntry();
@@ -363,9 +371,29 @@ it("TRH-READ-1 휴지통의 글·폴더·미디어만 최근에 버린 것부터
 	// TRH-READ-1.3
 	expect([...list].sort(byId)).toEqual(
 		[
-			{ kind: "entry", id: entry.id, name: entry.slug, trashed_at: (await entryRow(entry.id))?.trashed_at },
-			{ kind: "folder", id: folder.id, name: "Trashed", trashed_at: (await folderRow(folder.id))?.trashed_at },
-			{ kind: "media", id: item.id, name: "photo.png", trashed_at: (await mediaRow(item.id))?.trashed_at },
+			{
+				kind: "entry",
+				id: entry.id,
+				scope: POSTS,
+				name: "초안 제목",
+				trashed_at: (await entryRow(entry.id))?.trashed_at,
+			},
+			{
+				kind: "folder",
+				id: folder.id,
+				scope: POSTS,
+				name: "Trashed",
+				trashed_at: (await folderRow(folder.id))?.trashed_at,
+			},
+			{
+				kind: "media",
+				id: item.id,
+				scope: "media",
+				name: "photo.png",
+				mime_type: "image/png",
+				url: storage.url(item.key),
+				trashed_at: (await mediaRow(item.id))?.trashed_at,
+			},
 		].sort(byId),
 	);
 });
@@ -388,7 +416,7 @@ it("TRH-READ-2 폴더와 함께 들어간 항목은 목록에 따로 나오지 �
 });
 
 it("TRH-READ-3 휴지통의 항목 하나를 조회한다", async () => {
-	const entry = await createEntry();
+	const entry = await createEntry({ fields: { title: "휴지통 글" } });
 	await moveToTrash(entry.id);
 
 	const output = await montiOf().trash.get({ id: entry.id });
@@ -397,7 +425,8 @@ it("TRH-READ-3 휴지통의 항목 하나를 조회한다", async () => {
 	expect(output).toEqual({
 		kind: "entry",
 		id: entry.id,
-		name: entry.slug,
+		scope: POSTS,
+		name: "휴지통 글",
 		trashed_at: (await entryRow(entry.id))?.trashed_at,
 	});
 });
@@ -407,6 +436,130 @@ it("TRH-READ-4 휴지통에 있지 않은 항목은 휴지통에서 조회할 �
 
 	// TRH-READ-4.1
 	await expect(montiOf().trash.get({ id: entry.id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+});
+
+it("TRH-READ-5 글의 이름은 스키마의 제목·이름·첫 텍스트 필드 순으로 고른다", async () => {
+	const schema: Schema = {
+		locales: ["ko"],
+		collections: {
+			articles: { fields: { name: { type: "text" }, title: { type: "text" } } },
+			labels: { fields: { title: { type: "number" }, note: { type: "text" }, name: { type: "text" } } },
+			cards: { fields: { name: { type: "number" }, headline: { type: "text" }, sub: { type: "text" } } },
+		},
+	};
+	await syncSchemaTables(db, schema);
+	const monti = createMonti(db, { entries, folders, media, trash }, [], {
+		schema,
+		config: { name: "Monti Blog", dev: false, storage },
+		schemaFile: "unused-schema-file",
+		configFile: "unused-config-file",
+	});
+	const article = await monti.entries.create({
+		collection: "articles",
+		locale: "ko",
+		slug: null,
+		fields: { name: "보조 이름", title: "대표 제목" },
+	});
+	const label = await monti.entries.create({
+		collection: "labels",
+		locale: "ko",
+		slug: null,
+		fields: { title: 1, name: "태그 이름", note: "메모" },
+	});
+	const card = await monti.entries.create({
+		collection: "cards",
+		locale: "ko",
+		slug: null,
+		fields: { name: 2, headline: "카드 머릿말", sub: "부제" },
+	});
+	await monti.trash.move({ id: article.id });
+	await monti.trash.move({ id: label.id });
+	await monti.trash.move({ id: card.id });
+
+	const list = await monti.trash.list();
+
+	// TRH-READ-5.1
+	expect(list.map(({ id, scope, name }) => ({ id, scope, name })).sort(byId)).toEqual(
+		[
+			{ id: article.id, scope: "articles", name: "대표 제목" },
+			{ id: label.id, scope: "labels", name: "태그 이름" },
+			{ id: card.id, scope: "cards", name: "카드 머릿말" },
+		].sort(byId),
+	);
+});
+
+it("TRH-READ-6 글의 대표 텍스트 필드가 비어 있거나 없으면 슬러그를 이름으로 쓴다", async () => {
+	const schema: Schema = {
+		locales: ["ko"],
+		collections: {
+			posts: { fields: { title: { type: "text" } } },
+			metrics: {
+				fields: {
+					count: { type: "number" },
+					kind: { type: "conditional", options: { a: { fields: { label: { type: "text" } } } } },
+				},
+			},
+		},
+	};
+	await syncSchemaTables(db, schema);
+	const monti = createMonti(db, { entries, folders, media, trash }, [], {
+		schema,
+		config: { name: "Monti Blog", dev: false, storage },
+		schemaFile: "unused-schema-file",
+		configFile: "unused-config-file",
+	});
+	const emptyTitle = await monti.entries.create({
+		collection: "posts",
+		locale: "ko",
+		slug: "empty-title-slug",
+		fields: { title: "" },
+	});
+	const noText = await monti.entries.create({
+		collection: "metrics",
+		locale: "ko",
+		slug: "metric-slug",
+		fields: { count: 10, kind: { option: "a", fields: { label: "하위" } } },
+	});
+	await monti.trash.move({ id: emptyTitle.id });
+	await monti.trash.move({ id: noText.id });
+
+	const list = await monti.trash.list();
+
+	// TRH-READ-6.1
+	expect(list.map(({ id, scope, name }) => ({ id, scope, name })).sort(byId)).toEqual(
+		[
+			{ id: emptyTitle.id, scope: "posts", name: "empty-title-slug" },
+			{ id: noText.id, scope: "metrics", name: "metric-slug" },
+		].sort(byId),
+	);
+});
+
+it("TRH-READ-7 저장소 설정이 없으면 휴지통 미디어의 파일 주소가 비어 있다", async () => {
+	const item = await createMedia(null, "photo.png");
+	await moveToTrash(item.id);
+
+	const output = await montiOf(false).trash.get({ id: item.id });
+
+	// TRH-READ-7.1
+	expect(output).toEqual({
+		kind: "media",
+		id: item.id,
+		scope: "media",
+		name: "photo.png",
+		mime_type: "image/png",
+		url: null,
+		trashed_at: (await mediaRow(item.id))?.trashed_at,
+	});
+});
+
+it("TRH-READ-8 글의 대표 텍스트 필드와 슬러그가 모두 없으면 이름이 비어 있다", async () => {
+	const entry = await createEntry({ slug: null, fields: {} });
+	await moveToTrash(entry.id);
+
+	const output = await montiOf().trash.get({ id: entry.id });
+
+	// TRH-READ-8.1
+	expect({ scope: output.scope, name: output.name }).toEqual({ scope: POSTS, name: null });
 });
 
 it("TRH-RST-1 글을 되살리면 발행본은 비워지고 초안 상태로 돌아온다", async () => {

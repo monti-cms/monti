@@ -5,7 +5,7 @@
 | 액션 | 하는 일 | 주요 거절 |
 |---|---|---|
 | `trash.move` | 활성 글·폴더(하위 항목 동시 이동, 먼저 따로 버린 하위 항목 시각 보존, 폴더 이동 중 들어온 새 항목의 활성 잔존 방지)·미디어를 휴지통으로 보내고 DB 참조·`media_uses`는 복원을 위해 유지한다 | 이미 휴지통·미존재 `NOT_FOUND` |
-| `trash.list` · `get` | 폴더와 함께 들어간 항목을 묶어 최신순으로 조회(`kind`, `id`, `name`, `trashed_at`) | 휴지통 항목 아님 `NOT_FOUND` |
+| `trash.list` · `get` | 폴더와 함께 들어간 항목을 묶어 최신순으로 조회(`kind`, `id`, `scope`, `name`, `trashed_at`; 미디어는 `mime_type`·`url` 포함, 글 이름은 원문 작업본 대표 `text` 필드 우선→`slug`) | 휴지통 항목 아님 `NOT_FOUND` |
 | `trash.restore` | 휴지통 항목 복원(글은 발행본 삭제 후 초안 복귀, 동시 복원 시 1건만 성공, 휴지통 상위 폴더 재생성/재사용 및 동시 복원 시 대체 폴더 공유, 이름·슬러그 충돌 시 `-2` 부여) | 휴지통 항목 아님 `NOT_FOUND` |
 | `trash.delete` | `{ id }`·`{ ids }`·`{ before }`·`{ all: true }` 영구 삭제(외래 키·사용처 정리, 미디어 파일 키는 `loose_files` 즉시 등록, 영구 삭제와 복원이 겹쳐도 되살아난 활성 항목 보호) | 대상 중 비휴지통 항목 포함 시 전체 롤백 `NOT_FOUND` |
 
@@ -111,12 +111,12 @@
 <details>
 <summary><strong><code>TRH-READ-1</code></strong> 휴지통의 글·폴더·미디어만 최근에 버린 것부터 돌려준다</summary>
 
-- **전제**: 서로 다른 시각에 휴지통에 들어간 글, 폴더, 미디어가 하나씩 있고 활성 글도 하나 있다
+- **전제**: 서로 다른 시각에 휴지통에 들어간 글(원문 `ko`를 발행한 뒤 원문 작업본 제목을 바꾸고 `en` 번역본도 추가한 글), 폴더, 미디어가 하나씩 있고 활성 글도 하나 있다
 - **행동**: 입력 없이 `trash.list`를 실행한다
 - **결과**:
   - `TRH-READ-1.1` 휴지통의 글, 폴더, 미디어 세 항목만 돌려주고 활성 글은 돌려주지 않는다
   - `TRH-READ-1.2` 가장 최근에 버린 항목부터 순서대로이다
-  - `TRH-READ-1.3` 각 항목이 `kind`, `id`, `name`, `trashed_at`을 가진다(`name`은 글은 원문 언어 작업본의 `slug`, 폴더는 `name`, 미디어는 `filename`)
+  - `TRH-READ-1.3` 각 항목이 `kind`, `id`, `scope`, `name`, `trashed_at`을 가지고(글은 컬렉션 키와 원문 언어 작업본의 대표 `text` 필드 값, 폴더는 `folders.scope`와 `name`, 미디어는 `"media"`와 `filename`), 미디어만 `mime_type`과 `url`(`storage.url(key)`)을 함께 가진다
 
 </details>
 
@@ -136,7 +136,37 @@
 - **전제**: 휴지통에 글이 하나 있다
 - **행동**: 해당 글의 `id`로 `trash.get`을 실행한다
 - **결과**:
-  - `TRH-READ-3.1` 반환값의 `kind`가 `"entry"`, `id`가 그 글의 `id`, `name`이 원문 언어 작업본의 `slug`, `trashed_at`이 `<collection>`의 `trashed_at`이다
+  - `TRH-READ-3.1` 반환값의 `kind`가 `"entry"`, `id`가 그 글의 `id`, `scope`가 컬렉션 키, `name`이 원문 언어 작업본의 대표 `text` 필드 값, `trashed_at`이 `<collection>`의 `trashed_at`이다
+
+</details>
+
+<details>
+<summary><strong><code>TRH-READ-5</code></strong> 글의 이름은 스키마의 제목·이름·첫 텍스트 필드 순으로 고른다</summary>
+
+- **전제**: 서로 다른 컬렉션에 `slug`가 `null`인 휴지통 글이 하나씩 있다(`title`과 `name`이 모두 `text`인 컬렉션, `title`이 `number`이고 `name`이 `text`인 컬렉션, `name`이 `number`이고 `headline`이 첫 최상위 `text` 필드인 컬렉션)
+- **행동**: 입력 없이 `trash.list`를 실행한다
+- **결과**:
+  - `TRH-READ-5.1` 각 글의 `name`이 차례대로 `title`, `name`, `headline`의 원문 언어 작업본 값이고 `scope`가 각 컬렉션 키이다
+
+</details>
+
+<details>
+<summary><strong><code>TRH-READ-6</code></strong> 글의 대표 텍스트 필드가 비어 있거나 없으면 슬러그를 이름으로 쓴다</summary>
+
+- **전제**: 휴지통에 글 둘이 있다(대표 `text` 필드가 빈 문자열 `""`이고 `slug`가 있는 글, 최상위 `text` 필드가 없는 컬렉션의 `slug`가 있는 글)
+- **행동**: 입력 없이 `trash.list`를 실행한다
+- **결과**:
+  - `TRH-READ-6.1` 두 글의 `name`이 모두 원문 언어 작업본의 `slug`이고 `scope`가 각 컬렉션 키이다
+
+</details>
+
+<details>
+<summary><strong><code>TRH-READ-8</code></strong> 글의 대표 텍스트 필드와 슬러그가 모두 없으면 이름이 비어 있다</summary>
+
+- **전제**: 휴지통에 대표 `text` 필드와 `slug`가 모두 없는 글이 하나 있다
+- **행동**: 해당 글의 `id`로 `trash.get`을 실행한다
+- **결과**:
+  - `TRH-READ-8.1` 반환값의 `name`이 `null`이고 `scope`가 컬렉션 키이다
 
 </details>
 
@@ -149,6 +179,16 @@
 - **행동**: 해당 글의 `id`로 `trash.get`을 실행한다
 - **결과**:
   - `TRH-READ-4.1` `NOT_FOUND` 오류를 던진다
+
+</details>
+
+<details>
+<summary><strong><code>TRH-READ-7</code></strong> 저장소 설정이 없으면 휴지통 미디어의 파일 주소가 비어 있다</summary>
+
+- **전제**: `storage`가 설정된 상태에서 등록해 휴지통에 보낸 미디어가 하나 있고, 이후 `storage` 설정을 뺀 엔진이 있다
+- **행동**: 해당 미디어의 `id`로 `trash.get`을 실행한다
+- **결과**:
+  - `TRH-READ-7.1` 반환값이 `kind: "media"`, `scope: "media"`, `name`이 `filename`, `mime_type`이 `media.mime_type`, `url: null`, `trashed_at`이 `media`의 `trashed_at`이다
 
 </details>
 

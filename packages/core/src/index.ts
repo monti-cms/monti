@@ -82,6 +82,7 @@ export type { MediaItem } from "./resources/media/queries";
 export { planSchemaDiff } from "./resources/schema/schema-diff";
 export type { SchemaSnapshot } from "./resources/schema/snapshot";
 export { snapshotOf } from "./resources/schema/snapshot";
+export type { TrashItem } from "./resources/trash/items";
 export type { Block, BlockDefinition, Doc, DocIssue, MarkDefinition, ValidateDocOptions } from "./rich-text/types";
 export { validateDoc } from "./rich-text/validate-doc";
 

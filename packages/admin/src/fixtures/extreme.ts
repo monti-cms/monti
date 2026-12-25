@@ -1,4 +1,4 @@
-import type { Block, Entry, Field, Folder, MediaDetail, Schema, Template } from "../data/types.ts";
+import type { Block, Entry, Field, Folder, MediaDetail, Schema, Template, TrashItem } from "../data/types.ts";
 import {
 	before,
 	entry,
@@ -206,6 +206,33 @@ function postLocales(index: number): Entry["locales"] {
 	return { ko: state, ...(index % 4 === 0 ? { en: "draft" as const } : {}) };
 }
 
+function extremeTrashItem(index: number): TrashItem {
+	const id = idOf(7, index + 1);
+	const trashed_at = before(index * 1.3);
+	if (index % 3 === 0) {
+		return {
+			kind: "entry",
+			id,
+			scope: index % 2 === 0 ? "posts" : "tags",
+			name: index % 10 === 0 ? null : `trashed-${index + 1}`,
+			trashed_at,
+		};
+	}
+	if (index % 3 === 1) {
+		return { kind: "folder", id, scope: index % 2 === 0 ? "posts" : "media", name: `trashed-${index + 1}`, trashed_at };
+	}
+	const isImage = index % 6 === 2;
+	return {
+		kind: "media",
+		id,
+		scope: "media",
+		name: isImage ? `trashed-${index + 1}.jpg` : `trashed-${index + 1}.pdf`,
+		mime_type: isImage ? "image/jpeg" : "application/pdf",
+		url: `/fixture-media/${isImage ? `picture-${(index % 4) + 1}.svg` : "file.svg"}`,
+		trashed_at,
+	};
+}
+
 /**
  * 극단 사례(plan §3.4): 언어 18개, 컬렉션 16개, 태그 250개, 글 폴더 100개(깊이 6) · 미디어 폴더 20개(깊이 2), 글 1,000개(한 폴더에
  * 80개), 템플릿 30개, 큰 · 긴 이름 미디어, 키 30개, 휴지통 500개. 글 폴더 · 미디어 폴더 · 템플릿 하나씩은 이름이 200자다.
@@ -257,13 +284,14 @@ export function extremeFixtures(): Fixtures {
 		folders: [...extremeFolders(), ...extremeMediaFolders()],
 		media: extremeMedia,
 		trash: [
-			{ kind: "entry", id: TRASHED_TAG.id, name: TRASHED_TAG.slug, trashed_at: before(0) },
-			...Array.from({ length: 499 }, (_, index) => ({
-				kind: (["entry", "folder", "media"] as const)[index % 3],
-				id: idOf(7, index + 1),
-				name: index % 10 === 0 ? null : `trashed-${index + 1}`,
-				trashed_at: before(index * 1.3),
-			})),
+			{
+				kind: "entry",
+				id: TRASHED_TAG.id,
+				scope: TRASHED_TAG.collection,
+				name: String(TRASHED_TAG.fields.name),
+				trashed_at: before(0),
+			},
+			...Array.from({ length: 499 }, (_, index) => extremeTrashItem(index)),
 		],
 		trashedMedia: [],
 		trashedEntries: [TRASHED_TAG],

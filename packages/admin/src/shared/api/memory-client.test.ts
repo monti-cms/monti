@@ -472,7 +472,12 @@ describe("폴더 · 미디어 · 휴지통", () => {
 		const post = aPost();
 		expect(await client.trash.move({ id: post.id })).toEqual({ kind: "entry", id: post.id });
 		expect(await codeOf(client.entries.get({ id: post.id }))).toBe("NOT_FOUND");
-		expect((await client.trash.get({ id: post.id })).name).toBe(post.slug);
+		expect(await client.trash.get({ id: post.id })).toMatchObject({
+			kind: "entry",
+			id: post.id,
+			scope: post.collection,
+			name: post.fields.title,
+		});
 		await client.trash.restore({ id: post.id });
 		const restored = await client.entries.get({ id: post.id });
 		expect(Object.values(restored.locales).every((state) => state === "draft")).toBe(true);
@@ -500,8 +505,46 @@ describe("폴더 · 미디어 · 휴지통", () => {
 		if (file === undefined || folder === undefined) throw new Error("기본 시나리오에 파일과 폴더가 있어야 한다");
 		expect(await client.trash.move({ id: file.id })).toEqual({ kind: "media", id: file.id });
 		expect(await client.trash.move({ id: folder.id })).toEqual({ kind: "folder", id: folder.id });
+		expect(await client.trash.get({ id: file.id })).toMatchObject({
+			kind: "media",
+			id: file.id,
+			scope: "media",
+			name: file.filename,
+			mime_type: file.mime_type,
+			url: file.url,
+		});
+		expect(await client.trash.get({ id: folder.id })).toMatchObject({
+			kind: "folder",
+			id: folder.id,
+			scope: folder.scope,
+			name: folder.name,
+		});
 		expect(client.getSnapshot().trashedMedia[0]).toEqual(file);
 		expect(client.getSnapshot().folders.some((item) => item.id === folder.id)).toBe(false);
+	});
+
+	it("휴지통 글의 이름은 대표 텍스트 필드(name 포함)를 쓰고 비어 있으면 슬러그·null로 폴백한다", async () => {
+		const client = createMemoryClient();
+		const tag = client.getSnapshot().entries.find((entry) => entry.collection === "tags");
+		if (tag === undefined) throw new Error("기본 시나리오에 태그가 있어야 한다");
+		const emptyTitle = await client.entries.create({
+			collection: "posts",
+			locale: "ko",
+			slug: "fallback-slug",
+			fields: { title: "" },
+		});
+		const blank = await client.entries.create({
+			collection: "posts",
+			locale: "ko",
+			slug: null,
+			fields: {},
+		});
+		await client.trash.move({ id: tag.id });
+		await client.trash.move({ id: emptyTitle.id });
+		await client.trash.move({ id: blank.id });
+		expect(await client.trash.get({ id: tag.id })).toMatchObject({ scope: "tags", name: tag.fields.name });
+		expect(await client.trash.get({ id: emptyTitle.id })).toMatchObject({ scope: "posts", name: "fallback-slug" });
+		expect(await client.trash.get({ id: blank.id })).toMatchObject({ scope: "posts", name: null });
 	});
 });
 
