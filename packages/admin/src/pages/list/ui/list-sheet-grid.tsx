@@ -1,11 +1,12 @@
 import { ContextMenu, Icon, LocaleBadge, PageCanvas, StatusLine, TileCard, TileGrid } from "@monti-cms/ui";
 import { FileText } from "lucide-react";
 import { memo, type ReactNode } from "react";
-import type { Entry } from "../../../data/types.ts";
+import type { Entry, Schema } from "../../../data/types.ts";
 import type { FolderListing } from "../../../entities/folder/model/shelf.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { withOccurrenceKeys } from "../../../shared/lib/occurrence-keys.ts";
+import { RowContextMenu } from "../../../shared/ui/bulk-context-menu.tsx";
 import { VirtualTiles } from "../../../shared/ui/virtual-list.tsx";
 import type { ColumnDef } from "../model/columns.ts";
 import { extractCoverMediaId, extractPreviewLines, isOutdated } from "../model/rows.ts";
@@ -21,6 +22,7 @@ import { ListSheetFolderShelf } from "./list-sheet-folders.tsx";
 
 export interface ListSheetGridProps {
 	collection: string;
+	schema?: Schema;
 	folderListing: FolderListing;
 	entries: readonly Entry[];
 	columns: readonly ColumnDef[];
@@ -44,6 +46,7 @@ export interface ListSheetGridProps {
 const EntrySheetTile = memo(function EntrySheetTile({
 	collection,
 	entry,
+	schema,
 	columns,
 	selectedLocale,
 	selected,
@@ -59,7 +62,7 @@ const EntrySheetTile = memo(function EntrySheetTile({
 }) {
 	const m = useMessages();
 	const { rawTitle, displayTitle, status, statusLabel, isFallback, sourceLocale, listeners, setNodeRef, isDragging } =
-		useEntryItemDrag({ entry, selectedLocale });
+		useEntryItemDrag({ entry, schema, selectedLocale });
 	const coverId = extractCoverMediaId(entry, columns);
 	const coverUrl = coverId ? mediaLookup.get(coverId) : undefined;
 	const previewLines = coverUrl ? [] : extractPreviewLines(entry);
@@ -99,7 +102,12 @@ const EntrySheetTile = memo(function EntrySheetTile({
 			checkboxLabel={m.list.select(displayTitle)}
 			onToggleSelect={(checked, shiftKey) => onToggleSelect(entry.id, checked, shiftKey)}
 			moreMenu={<EntryMoreMenu displayTitle={displayTitle} entry={entry} status={status} actions={actions} size="xs" />}
-			contextMenu={<EntryMenuItems entry={entry} status={status} kind="context" actions={actions} />}
+			contextMenu={
+				<RowContextMenu
+					selected={selected}
+					single={<EntryMenuItems entry={entry} status={status} kind="context" actions={actions} />}
+				/>
+			}
 		/>
 	);
 });
@@ -107,6 +115,7 @@ const EntrySheetTile = memo(function EntrySheetTile({
 /** 글 시트(그리드) 보기: 공용 폴더 선반 + 공용 `TileGrid`/`TileCard` 문서 격자. */
 export function ListSheetGrid({
 	collection,
+	schema,
 	folderListing,
 	entries,
 	columns,
@@ -157,6 +166,7 @@ export function ListSheetGrid({
 										key={entry.id}
 										collection={collection}
 										entry={entry}
+										schema={schema}
 										columns={columns}
 										selectedLocale={selectedLocale}
 										selected={selectedIds.has(entry.id)}

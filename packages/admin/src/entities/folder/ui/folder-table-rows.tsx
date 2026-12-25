@@ -3,6 +3,12 @@ import { Folder as FolderIcon, FolderUp } from "lucide-react";
 import { type HTMLAttributes, memo, type ReactNode, type Ref, type SyntheticEvent } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { RowContextMenu } from "../../../shared/ui/bulk-context-menu.tsx";
+import {
+	handleSelectableLinkClick,
+	handleSelectableRowClick,
+	preventShiftTextSelect,
+} from "../../../shared/ui/row-select.ts";
 import { type FolderMenuActions, FolderMenuItems, FolderMoreMenu } from "./folder-menus.tsx";
 
 // 폴더 줄은 글 · 파일 줄과 같은 열을 쓴다: 체크박스 칸, 제목 열에만 아이콘과 이름, 나머지 열은 빈칸, 끝에 메뉴 칸.
@@ -104,6 +110,7 @@ export const SharedFolderTableRow = memo(function SharedFolderTableRow({
 	rowListeners,
 }: SharedFolderTableRowProps) {
 	const m = useMessages();
+	const toggle = (checked: boolean, shiftKey: boolean) => onToggleSelect(folder.id, checked, shiftKey);
 	return (
 		<ContextMenu
 			trigger={
@@ -113,14 +120,15 @@ export const SharedFolderTableRow = memo(function SharedFolderTableRow({
 					selected={selected}
 					dropTarget={dropTarget}
 					dragging={dragging}
-					onClick={() => actions.onOpenFolder(folder.id)}
+					onMouseDown={preventShiftTextSelect}
+					onClick={(event) => handleSelectableRowClick(event, selected, toggle, () => actions.onOpenFolder(folder.id))}
 					{...rowListeners}
 				>
 					<TableCell compact onClick={stop} onPointerDown={stop}>
 						<Checkbox
 							checked={selected}
 							aria-label={m.list.select(folder.name)}
-							onToggle={(checked, { shiftKey }) => onToggleSelect(folder.id, checked, shiftKey)}
+							onToggle={(c, { shiftKey }) => toggle(c, shiftKey)}
 						/>
 					</TableCell>
 					<FolderCells
@@ -133,11 +141,9 @@ export const SharedFolderTableRow = memo(function SharedFolderTableRow({
 									href={href}
 									draggable={false}
 									title={folder.name}
-									onClick={(event) => {
-										event.preventDefault();
-										event.stopPropagation();
-										actions.onOpenFolder(folder.id);
-									}}
+									onClick={(event) =>
+										handleSelectableLinkClick(event, selected, toggle, () => actions.onOpenFolder(folder.id))
+									}
 								>
 									{folder.name}
 								</ItemLink>
@@ -150,7 +156,10 @@ export const SharedFolderTableRow = memo(function SharedFolderTableRow({
 				</TableRow>
 			}
 		>
-			<FolderMenuItems folder={folder} kind="context" actions={actions} />
+			<RowContextMenu
+				selected={selected}
+				single={<FolderMenuItems folder={folder} kind="context" actions={actions} />}
+			/>
 		</ContextMenu>
 	);
 });

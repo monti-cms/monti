@@ -3,8 +3,14 @@ import { useEffect, useRef } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { Notice } from "../../../shared/lib/use-notice.ts";
 
+export interface ListUndo {
+	ids: readonly string[];
+	/** 발행된 글이나 폴더를 휴지통으로 보냈으면 되돌릴 때 발행본이 비워지고 초안으로 돌아간다(`TRH-RST-1`). */
+	toDraft: boolean;
+}
+
 export interface ListToastProps {
-	notice: Notice<string[]>;
+	notice: Notice<ListUndo>;
 	pending: boolean;
 	onUndo: () => Promise<void>;
 }
@@ -15,7 +21,7 @@ export function ListToast({ notice, pending, onUndo }: ListToastProps) {
 	const undoBtnRef = useRef<HTMLButtonElement>(null);
 
 	// 되돌리기 가능한 휴지통 토스트가 떠 있을 때 ⌘Z/Ctrl+Z로 즉시 복원하고, 행 소실로 body에 떨어진 포커스를 되돌리기 버튼으로 옮긴다.
-	const hasUndo = Boolean(notice.undo && notice.undo.length > 0);
+	const hasUndo = Boolean(notice.undo && notice.undo.ids.length > 0);
 	useEffect(() => {
 		if (!hasUndo) return;
 		const raf = requestAnimationFrame(() => {

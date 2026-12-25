@@ -1,4 +1,5 @@
-import { Button, Chip } from "@monti-cms/ui";
+import { Button, Chip, Icon, Popover, PopoverItem } from "@monti-cms/ui";
+import { ArrowDown, ArrowUp, Check, ChevronDown } from "lucide-react";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import {
 	columnPercents,
@@ -38,6 +39,76 @@ export function DataTableActiveFilters({ chips, clearAllLabel, onClearAll }: Dat
 				{clearAllLabel}
 			</Button>
 		</div>
+	);
+}
+
+/** 표 열 헤더의 단일 정렬 토글 버튼(미디어 · 휴지통 공용). */
+export function SortColumnButton({
+	label,
+	active,
+	order,
+	onClick,
+}: {
+	label: string;
+	active: boolean;
+	order: "asc" | "desc";
+	onClick: () => void;
+}) {
+	return (
+		<Button variant="quiet" size="xs" onClick={onClick}>
+			<span className={active ? "font-semibold text-ink" : undefined}>{label}</span>
+			{active ? <Icon icon={order === "asc" ? ArrowUp : ArrowDown} size="sm" /> : null}
+		</Button>
+	);
+}
+
+/** 표 열 헤더의 단일 선택 필터 팝오버(미디어 · 휴지통 `종류` 열 공용). */
+export function SelectColumnFilter<T extends string>({
+	label,
+	ariaLabel,
+	value,
+	active,
+	options,
+	onSelect,
+}: {
+	label: string;
+	ariaLabel: string;
+	value: T;
+	active: boolean;
+	options: readonly { value: T; label: string }[];
+	onSelect: (value: T) => void;
+}) {
+	const [open, setOpen] = useState(false);
+	return (
+		<Popover
+			open={open}
+			onOpenChange={setOpen}
+			align="start"
+			trigger={
+				<Button variant="quiet" size="xs" aria-label={ariaLabel}>
+					<span className={active ? "font-semibold text-primary" : undefined}>{label}</span>
+					<Icon icon={ChevronDown} size="sm" />
+				</Button>
+			}
+		>
+			<div className="flex min-w-36 flex-col gap-0.5">
+				{options.map((option) => (
+					<PopoverItem
+						key={option.value}
+						selected={value === option.value}
+						onClick={() => {
+							onSelect(option.value);
+							setOpen(false);
+						}}
+					>
+						<span className="flex-1">{option.label}</span>
+						<span className="inline-flex w-4 shrink-0 justify-end">
+							{value === option.value ? <Icon icon={Check} size="sm" /> : null}
+						</span>
+					</PopoverItem>
+				))}
+			</div>
+		</Popover>
 	);
 }
 

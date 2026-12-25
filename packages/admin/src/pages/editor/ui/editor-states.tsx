@@ -6,9 +6,11 @@ import {
 	EditorTopbar,
 	EmptyState,
 	MontiMotion,
+	StatusLine,
 	Toast,
 } from "@monti-cms/ui";
-import type { Collection, Entry } from "../../../data/types.ts";
+import type { ReactNode } from "react";
+import type { Collection, Entry, PublicationState } from "../../../data/types.ts";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { ConflictState } from "../model/editor-session.ts";
@@ -17,8 +19,54 @@ import { BodyEditor } from "./body-editor.tsx";
 import { ConflictDialog } from "./conflict-dialog.tsx";
 import type { EditorToast } from "./notice-text.ts";
 
+/** 도화지 제목 바로 위의 조용한 메타 줄(발행 상태 · 발행 시각). */
+export function EntryStatusMeta({
+	status,
+	publishedAt,
+	isPublishedView,
+}: {
+	status: PublicationState;
+	publishedAt: Date | null;
+	isPublishedView: boolean;
+}) {
+	const m = useMessages();
+	const copy = usePublishCopy();
+	if (isPublishedView) {
+		return (
+			<StatusLine
+				status="published"
+				label={
+					<span className="tabular-nums">
+						{publishedAt ? copy.publishedAt(m.format.date(publishedAt)) : copy.publishedVersion}
+					</span>
+				}
+			/>
+		);
+	}
+	const dateText =
+		publishedAt === null
+			? null
+			: status === "published"
+				? m.format.date(publishedAt)
+				: status === "changed"
+					? copy.publishedAt(m.format.date(publishedAt))
+					: null;
+	return (
+		<>
+			<StatusLine status={status} label={copy.statusLabels[status]} />
+			{dateText ? (
+				<>
+					<span aria-hidden="true">·</span>
+					<span className="tabular-nums">{dateText}</span>
+				</>
+			) : null}
+		</>
+	);
+}
+
 export interface PublishedEntryViewProps {
 	titleKey: string;
+	meta?: ReactNode;
 	publishedEntry: Entry | undefined;
 	isLoading: boolean;
 	isError: boolean;
@@ -26,7 +74,14 @@ export interface PublishedEntryViewProps {
 }
 
 /** 발행본 읽기 전용 화면(로딩·오류·본문 읽기). 본문은 편집기와 같은 도화지(`DocumentCanvas`)에 선다. */
-export function PublishedEntryView({ titleKey, publishedEntry, isLoading, isError, onRetry }: PublishedEntryViewProps) {
+export function PublishedEntryView({
+	titleKey,
+	meta,
+	publishedEntry,
+	isLoading,
+	isError,
+	onRetry,
+}: PublishedEntryViewProps) {
 	const m = useMessages();
 	if (isError) {
 		return (
@@ -43,6 +98,7 @@ export function PublishedEntryView({ titleKey, publishedEntry, isLoading, isErro
 	}
 	return (
 		<DocumentCanvas
+			meta={meta}
 			title={
 				<h1 data-align-key={TITLE_ALIGN_KEY} className="m-0 break-keep text-ink text-type-prose-h1">
 					{String(publishedEntry.fields[titleKey] ?? "") || m.list.untitled}

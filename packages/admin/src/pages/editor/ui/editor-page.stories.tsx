@@ -52,16 +52,16 @@ export const OpenExistingEntry: Story = {
 	play: async ({ canvasElement }) => {
 		const canvas = within(canvasElement);
 		await waitFor(() => {
-			// 상단에 글 제목도 폴더 경로(`안내`)도 상태도 없다. 상태는 하단 상태 줄에 선다.
+			// 상단에 글 제목도 폴더 경로(`안내`)도 상태도 없다. 상태는 도화지 제목 바로 위에 선다.
 			const bar = canvasElement.querySelector<HTMLElement>('[data-slot="editor-topbar"]') as HTMLElement;
-			const statusBar = canvasElement.querySelector<HTMLElement>('[data-slot="status-bar"]') as HTMLElement;
+			const meta = canvasElement.querySelector<HTMLElement>('[data-slot="document-canvas-meta"]') as HTMLElement;
 			// ADM-EDT-1.1
 			expect(
 				Boolean(within(bar).getByRole("button", { name: "글 목록" })) &&
 					!bar.textContent?.includes("고친 제목") &&
 					!bar.textContent?.includes("안내") &&
 					!bar.textContent?.includes("바뀜") &&
-					Boolean(within(statusBar).getByText("바뀜")) &&
+					Boolean(within(meta).getByText("바뀜")) &&
 					Boolean(within(bar).getByText("저장됨")) &&
 					Boolean(within(bar).getByRole("button", { name: "변경 발행" })),
 			).toBe(true);
@@ -1447,7 +1447,9 @@ export const PublishPendingDisablesSplitButton: Story = {
 		});
 		await waitFor(() => {
 			// ADM-EDT-30.2
-			expect(!publishBtn.hasAttribute("disabled") && Boolean(canvas.getByText("발행됨"))).toBe(true);
+			expect(
+				!menuBtn.hasAttribute("disabled") && publishBtn.hasAttribute("disabled") && Boolean(canvas.getByText("발행됨")),
+			).toBe(true);
 		});
 	},
 };

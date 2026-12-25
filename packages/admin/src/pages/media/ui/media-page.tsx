@@ -3,7 +3,7 @@ import { RotateCcw } from "lucide-react";
 import { useCallback, useRef } from "react";
 import type { Folder, MediaItem } from "../../../data/types.ts";
 import { LoadMoreItems } from "../../../entities/folder/ui/load-more-items.tsx";
-import { MixedBulkBar } from "../../../entities/folder/ui/mixed-bulk-bar.tsx";
+import { MixedBulkBar, MixedBulkContextMenu } from "../../../entities/folder/ui/mixed-bulk-bar.tsx";
 import { useMixedSelection } from "../../../entities/folder/ui/use-mixed-selection.ts";
 import { MediaLoadError } from "../../../entities/media/ui/media-load-error.tsx";
 import {
@@ -15,6 +15,7 @@ import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { SearchChangeOptions } from "../../../shared/lib/search-change.ts";
 import { useEscapeKey } from "../../../shared/lib/use-escape-key.ts";
 import { useLatestActions } from "../../../shared/lib/use-latest-actions.ts";
+import { BulkContextMenuProvider } from "../../../shared/ui/bulk-context-menu.tsx";
 import { ScopeScroll } from "../../../shared/ui/scope-scroll.tsx";
 import { MediaDetailPanel, type OpenEntryTarget } from "./media-detail-panel.tsx";
 import { MediaGrid } from "./media-grid.tsx";
@@ -124,6 +125,15 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 		) : undefined;
 
 	const loadMore = <LoadMoreItems more={data.more} />;
+	const bulkContextMenu =
+		selectedIds.size > 1 ? (
+			<MixedBulkContextMenu
+				count={selectedIds.size}
+				pending={actions.pending}
+				onBulkMove={() => actions.openMove(selected.folders, selected.items)}
+				onBulkTrash={() => void actions.requestBulkTrash(selected.folders, selected.items)}
+			/>
+		) : undefined;
 
 	// 패널 마운트는 URL 선택(`file`)에 묶어 파일 전환 시 언마운트·깜빡임을 없앤다.
 	const sidePanel =
@@ -204,46 +214,50 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 						<MediaLoadError onRetry={data.refetchAll} />
 					) : data.view === "empty" ? (
 						<MediaEmptyState onUploadFiles={actions.handleUploadFiles} onCreateFolder={actions.openCreateFolder} />
-					) : data.viewPrefs.view === "list" ? (
-						<MediaTable
-							currentFolderId={data.currentFolderId}
-							folderListing={data.folderListing}
-							items={data.items}
-							activeFileId={file}
-							selectedIds={selectedIds}
-							kind={data.kind}
-							sort={data.sort}
-							order={data.order}
-							columnWidths={data.viewPrefs.columnWidths}
-							pending={actions.pending}
-							transitioning={data.isTransitioning}
-							emptyState={emptyState}
-							loadMore={loadMore}
-							folderActions={folderActions}
-							fileActions={fileActions}
-							onCreateFolder={actions.openCreateFolder}
-							onSelectKind={data.selectKind}
-							onSelectSort={data.selectSort}
-							onResizeColumns={data.resizeColumns}
-							onResetColumnWidths={data.resetColumnWidths}
-							onToggleSelect={selection.toggle}
-						/>
 					) : (
-						<MediaGrid
-							currentFolderId={data.currentFolderId}
-							folderListing={data.folderListing}
-							items={data.items}
-							activeFileId={file}
-							selectedIds={selectedIds}
-							pending={actions.pending}
-							transitioning={data.isTransitioning}
-							emptyState={emptyState}
-							loadMore={loadMore}
-							folderActions={folderActions}
-							fileActions={fileActions}
-							onCreateFolder={actions.openCreateFolder}
-							onToggleSelect={selection.toggle}
-						/>
+						<BulkContextMenuProvider menu={bulkContextMenu}>
+							{data.viewPrefs.view === "list" ? (
+								<MediaTable
+									currentFolderId={data.currentFolderId}
+									folderListing={data.folderListing}
+									items={data.items}
+									activeFileId={file}
+									selectedIds={selectedIds}
+									kind={data.kind}
+									sort={data.sort}
+									order={data.order}
+									columnWidths={data.viewPrefs.columnWidths}
+									pending={actions.pending}
+									transitioning={data.isTransitioning}
+									emptyState={emptyState}
+									loadMore={loadMore}
+									folderActions={folderActions}
+									fileActions={fileActions}
+									onCreateFolder={actions.openCreateFolder}
+									onSelectKind={data.selectKind}
+									onSelectSort={data.selectSort}
+									onResizeColumns={data.resizeColumns}
+									onResetColumnWidths={data.resetColumnWidths}
+									onToggleSelect={selection.toggle}
+								/>
+							) : (
+								<MediaGrid
+									currentFolderId={data.currentFolderId}
+									folderListing={data.folderListing}
+									items={data.items}
+									activeFileId={file}
+									selectedIds={selectedIds}
+									pending={actions.pending}
+									transitioning={data.isTransitioning}
+									emptyState={emptyState}
+									loadMore={loadMore}
+									folderActions={folderActions}
+									fileActions={fileActions}
+									onCreateFolder={actions.openCreateFolder}
+									onToggleSelect={selection.toggle}
+								/>
+							)}
+						</BulkContextMenuProvider>
 					)}
 				</PageShell>
 			</MediaDropZone>

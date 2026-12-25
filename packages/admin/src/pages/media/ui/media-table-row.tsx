@@ -4,6 +4,12 @@ import { memo } from "react";
 import type { MediaItem } from "../../../data/types.ts";
 import { formatBytes, mediaKindLabel } from "../../../entities/media/model/media-file.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { RowContextMenu } from "../../../shared/ui/bulk-context-menu.tsx";
+import {
+	handleSelectableLinkClick,
+	handleSelectableRowClick,
+	preventShiftTextSelect,
+} from "../../../shared/ui/row-select.ts";
 import { type MediaFileMenuActions, MediaFileMenuItems, MediaFileMoreMenu, mediaFileHref } from "./media-menus.tsx";
 
 function rowIconOf(mimeType: string) {
@@ -33,15 +39,21 @@ export const MediaTableRow = memo(function MediaTableRow({
 	const m = useMessages();
 	const isImage = item.mime_type.startsWith("image/");
 	const FallbackIcon = rowIconOf(item.mime_type);
+	const toggle = (checked: boolean, shiftKey: boolean) => onToggleSelect(item.id, checked, shiftKey);
 	return (
 		<ContextMenu
 			trigger={
-				<TableRow selected={selected || active} interactive onClick={() => fileActions.onOpenFile(item.id)}>
+				<TableRow
+					selected={selected || active}
+					interactive
+					onMouseDown={preventShiftTextSelect}
+					onClick={(event) => handleSelectableRowClick(event, selected, toggle, () => fileActions.onOpenFile(item.id))}
+				>
 					<TableCell compact onClick={(event) => event.stopPropagation()}>
 						<Checkbox
 							checked={selected}
 							aria-label={m.media.select(item.filename)}
-							onToggle={(checked, { shiftKey }) => onToggleSelect(item.id, checked, shiftKey)}
+							onToggle={(checked, { shiftKey }) => toggle(checked, shiftKey)}
 						/>
 					</TableCell>
 					<TableCell grow>
@@ -55,14 +67,9 @@ export const MediaTableRow = memo(function MediaTableRow({
 							</Thumbnail>
 							<ItemLink
 								href={mediaFileHref(currentFolderId, item.id)}
-								onClick={(event) => {
-									event.stopPropagation();
-									if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
-										return;
-									}
-									event.preventDefault();
-									fileActions.onOpenFile(item.id);
-								}}
+								onClick={(event) =>
+									handleSelectableLinkClick(event, selected, toggle, () => fileActions.onOpenFile(item.id))
+								}
 								title={item.filename}
 							>
 								{item.filename}
@@ -84,7 +91,10 @@ export const MediaTableRow = memo(function MediaTableRow({
 				</TableRow>
 			}
 		>
-			<MediaFileMenuItems item={item} kind="context" disabled={pending} actions={fileActions} />
+			<RowContextMenu
+				selected={selected}
+				single={<MediaFileMenuItems item={item} kind="context" disabled={pending} actions={fileActions} />}
+			/>
 		</ContextMenu>
 	);
 });

@@ -127,8 +127,17 @@ export function TileCard({
 								href={href}
 								draggable={false}
 								title={title}
+								onMouseDown={(event) => {
+									if (event.shiftKey) event.preventDefault();
+								}}
 								onClick={(event) => {
-									if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+									if (event.shiftKey) {
+										event.preventDefault();
+										window.getSelection()?.removeAllRanges();
+										onToggleSelect(!selected, true);
+										return;
+									}
+									if (event.metaKey || event.ctrlKey || event.altKey || event.button !== 0) return;
 									event.preventDefault();
 									onOpen();
 								}}

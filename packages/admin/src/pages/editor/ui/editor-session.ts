@@ -1,6 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { Collection, Entry } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
+import { trashQueries } from "../../../entities/trash/api/queries.ts";
 import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
 import type { EditorDraft } from "../model/editor-model.ts";
 import {
@@ -100,6 +101,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		if (attached) handlers.current.openSettings();
 	};
 	const invalidate = () => void queryClient.invalidateQueries({ queryKey: entryQueries.all });
+	const invalidateTrash = () => void queryClient.invalidateQueries({ queryKey: trashQueries.all });
 	const forgetLocale = (id: string, locale: string) =>
 		queryClient.removeQueries({ queryKey: entryQueries.detail(client, id, locale).queryKey, exact: true });
 	const clearTimer = () => {
@@ -214,6 +216,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		notify,
 		openSettings,
 		invalidate,
+		invalidateTrash,
 		forgetLocale,
 		enqueue,
 		ensureSaved,

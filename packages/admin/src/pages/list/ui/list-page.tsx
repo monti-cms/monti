@@ -12,11 +12,12 @@ import { useEscapeKey } from "../../../shared/lib/use-escape-key.ts";
 import { useLatestActions } from "../../../shared/lib/use-latest-actions.ts";
 import { useNotice } from "../../../shared/lib/use-notice.ts";
 import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
+import { BulkContextMenuProvider } from "../../../shared/ui/bulk-context-menu.tsx";
 import { DataTableActiveFilters } from "../../../shared/ui/data-table.tsx";
 import { ScopeScroll } from "../../../shared/ui/scope-scroll.tsx";
 import type { ListSearch } from "../model/query.ts";
 import { publishableIds, resolveRowStatus, unpublishableIds } from "../model/rows.ts";
-import { ListBulkBar, ListStatusBar } from "./list-bars.tsx";
+import { ListBulkBar, ListBulkContextMenu, ListStatusBar } from "./list-bars.tsx";
 import { buildActiveFilterChips } from "./list-column-controls.tsx";
 import { ListDndProvider } from "./list-dnd.tsx";
 import { ListHeader } from "./list-header.tsx";
@@ -24,7 +25,7 @@ import { ListPageDialogs } from "./list-page-dialogs.tsx";
 import { ListSheetGrid } from "./list-sheet-grid.tsx";
 import { ListEmptyCanvas, ListEmptyCollection, ListLoadError, ListLoading, listEmptyNotice } from "./list-states.tsx";
 import { ListTable } from "./list-table.tsx";
-import { ListToast } from "./list-toast.tsx";
+import { ListToast, type ListUndo } from "./list-toast.tsx";
 import { type UseListActionsInput, useListActions } from "./use-list-actions.ts";
 import { useListData } from "./use-list-data.ts";
 import { useListScopeGuards } from "./use-list-guards.ts";
@@ -68,7 +69,7 @@ export function ListPage(props: ListPageProps) {
 
 function ListPageWrites(props: ListPageProps) {
 	const lock = useWriteLock();
-	const notice = useNotice<string[]>({ plainMs: 3500, undoMs: 6000 });
+	const notice = useNotice<ListUndo>({ plainMs: 3500, undoMs: 6000 });
 	return <ListPageBody key={props.collection} {...props} writes={{ lock, notice }} />;
 }
 
@@ -150,6 +151,22 @@ function ListPageBody({
 		onTrashEntry: actions.requestTrashEntry,
 	});
 
+	const publishIds = publishableIds(data.entries, selectedIds, data.locale);
+	const unpublishIds = unpublishableIds(data.entries, selectedIds, data.locale);
+	const bulkContextMenu =
+		selectedIds.size > 1 ? (
+			<ListBulkContextMenu
+				count={selectedIds.size}
+				pending={actions.pending}
+				publishIds={publishIds}
+				unpublishIds={unpublishIds}
+				onBulkMove={() => actions.openMoveSelection(selected)}
+				onBulkPublish={actions.bulkPublish}
+				onBulkUnpublish={actions.bulkUnpublish}
+				onBulkTrash={() => actions.requestTrashSelection(selected)}
+			/>
+		) : undefined;
+
 	return (
 		<PageShell
 			header={
@@ -174,8 +191,8 @@ function ListPageBody({
 					<ListBulkBar
 						count={selectedIds.size}
 						pending={actions.pending}
-						publishIds={publishableIds(data.entries, selectedIds, data.locale)}
-						unpublishIds={unpublishableIds(data.entries, selectedIds, data.locale)}
+						publishIds={publishIds}
+						unpublishIds={unpublishIds}
 						onClear={selection.clear}
 						onBulkMove={() => actions.openMoveSelection(selected)}
 						onBulkPublish={actions.bulkPublish}
@@ -221,63 +238,67 @@ function ListPageBody({
 						void actions.move(request, targetFolderId);
 					}}
 				>
-					{state.view === "sheet" ? (
-						<ListSheetGrid
-							collection={collection}
-							folderListing={data.folderListing}
-							entries={data.entries}
-							columns={data.columns}
-							selectedLocale={data.locale}
-							selectedIds={selectedIds}
-							mediaLookup={data.mediaLookup}
-							outdatedCounts={data.outdatedCounts}
-							canvasActions={canvasActions}
-							folderActions={folderActions}
-							entryActions={entryActions}
-							onToggleSelect={selection.toggle}
-							onSelectFolder={state.selectFolder}
-							transitioning={data.isTransitioning}
-							emptyState={emptyState}
-							loadMore={loadMore}
-						/>
-					) : (
-						<ListTable
-							collection={collection}
-							orderedColumns={data.orderedColumns}
-							visibleColumns={data.visibleColumns}
-							hiddenColumns={data.hiddenColumns}
-							columnWidths={state.savedCols?.widths}
-							folderListing={data.folderListing}
-							entries={data.entries}
-							selectedLocale={data.locale}
-							isMultilingual={data.isMultilingual}
-							selectedIds={selectedIds}
-							sort={filters.sort}
-							order={filters.order}
-							statusFilter={filters.status}
-							fieldFilters={filters.fieldFilters}
-							filterOptions={data.filterOptions}
-							relationLookup={data.relationLookup}
-							outdatedCounts={data.outdatedCounts}
-							canvasActions={canvasActions}
-							folderActions={folderActions}
-							entryActions={entryActions}
-							onToggleSelect={selection.toggle}
-							onSort={state.toggleSort}
-							onSortSelect={state.setColumnSort}
-							onStatusFilterChange={state.setStatusFilter}
-							onFieldFilterChange={state.setFieldFilter}
-							onToggleColumn={(key) => state.toggleColumn(data.columns, key)}
-							onMoveColumn={(key, direction) => state.moveColumn(data.columns, key, direction)}
-							onResizeColumns={(widths) => state.setColumnWidths(data.columns, widths)}
-							onResetColumnWidths={state.resetColumnWidths}
-							onResetColumns={state.resetColumns}
-							onSelectFolder={state.selectFolder}
-							transitioning={data.isTransitioning}
-							emptyState={emptyState}
-							loadMore={loadMore}
-						/>
-					)}
+					<BulkContextMenuProvider menu={bulkContextMenu}>
+						{state.view === "sheet" ? (
+							<ListSheetGrid
+								collection={collection}
+								schema={data.schema}
+								folderListing={data.folderListing}
+								entries={data.entries}
+								columns={data.columns}
+								selectedLocale={data.locale}
+								selectedIds={selectedIds}
+								mediaLookup={data.mediaLookup}
+								outdatedCounts={data.outdatedCounts}
+								canvasActions={canvasActions}
+								folderActions={folderActions}
+								entryActions={entryActions}
+								onToggleSelect={selection.toggle}
+								onSelectFolder={state.selectFolder}
+								transitioning={data.isTransitioning}
+								emptyState={emptyState}
+								loadMore={loadMore}
+							/>
+						) : (
+							<ListTable
+								collection={collection}
+								schema={data.schema}
+								orderedColumns={data.orderedColumns}
+								visibleColumns={data.visibleColumns}
+								hiddenColumns={data.hiddenColumns}
+								columnWidths={state.savedCols?.widths}
+								folderListing={data.folderListing}
+								entries={data.entries}
+								selectedLocale={data.locale}
+								isMultilingual={data.isMultilingual}
+								selectedIds={selectedIds}
+								sort={filters.sort}
+								order={filters.order}
+								statusFilter={filters.status}
+								fieldFilters={filters.fieldFilters}
+								filterOptions={data.filterOptions}
+								relationLookup={data.relationLookup}
+								outdatedCounts={data.outdatedCounts}
+								canvasActions={canvasActions}
+								folderActions={folderActions}
+								entryActions={entryActions}
+								onToggleSelect={selection.toggle}
+								onSort={state.toggleSort}
+								onSortSelect={state.setColumnSort}
+								onStatusFilterChange={state.setStatusFilter}
+								onFieldFilterChange={state.setFieldFilter}
+								onToggleColumn={(key) => state.toggleColumn(data.columns, key)}
+								onMoveColumn={(key, direction) => state.moveColumn(data.columns, key, direction)}
+								onResizeColumns={(widths) => state.setColumnWidths(data.columns, widths)}
+								onResetColumnWidths={state.resetColumnWidths}
+								onResetColumns={state.resetColumns}
+								onSelectFolder={state.selectFolder}
+								transitioning={data.isTransitioning}
+								emptyState={emptyState}
+								loadMore={loadMore}
+							/>
+						)}
+					</BulkContextMenuProvider>
 				</ListDndProvider>
 			)}
 

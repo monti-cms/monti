@@ -7,6 +7,7 @@ import { folderQueries } from "../../../entities/folder/api/queries.ts";
 import { type MoveRequest, moveRequest } from "../../../entities/folder/model/mixed-selection.ts";
 import { useFolderActions } from "../../../entities/folder/ui/use-folder-actions.ts";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
+import { trashQueries } from "../../../entities/trash/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { runPerEntry } from "../../../shared/lib/run-per-entry.ts";
@@ -14,9 +15,10 @@ import type { NoticeState } from "../../../shared/lib/use-notice.ts";
 import type { WriteLock } from "../../../shared/lib/use-write-lock.ts";
 import { hasPublishedSelection } from "../model/rows.ts";
 import type { TrashConfirmState, UnpublishConfirmState } from "./list-dialogs.tsx";
+import type { ListUndo } from "./list-toast.tsx";
 
-/** 목록 화면의 알림. 되돌리기 값은 휴지통으로 보낸 id들이다. */
-type ListNotice = NoticeState<string[]>;
+/** 목록 화면의 알림. 되돌리기 값은 휴지통으로 보낸 id들과 초안 복귀 안내 여부다. */
+type ListNotice = NoticeState<ListUndo>;
 
 export interface UseListActionsInput {
 	collection: string;
@@ -66,14 +68,22 @@ export function useListActions({
 		() => queryClient.invalidateQueries({ queryKey: folderQueries.all }),
 		[queryClient],
 	);
+	const invalidateTrash = useCallback(
+		() => queryClient.invalidateQueries({ queryKey: trashQueries.all }),
+		[queryClient],
+	);
 	const invalidateAll = useCallback(
-		() => Promise.all([invalidateFolders(), invalidateEntries()]),
-		[invalidateEntries, invalidateFolders],
+		() => Promise.all([invalidateFolders(), invalidateEntries(), invalidateTrash()]),
+		[invalidateEntries, invalidateFolders, invalidateTrash],
+	);
+	const notifyFolder = useCallback(
+		(message: string, undo?: string[]) => showToast(message, undo ? { ids: undo, toDraft: true } : undefined),
+		[showToast],
 	);
 	const folders = useFolderActions({
 		scope: collection,
 		lock,
-		notify: showToast,
+		notify: notifyFolder,
 		invalidate: invalidateAll,
 		items: {
 			move: ([first = "", ...rest], folder_id) =>
@@ -102,21 +112,21 @@ export function useListActions({
 		[runLocked, single],
 	);
 
-	/** `withFolders`면 편 수가 아니라 개수로 알린다. */
+	/** `withFolders`면 편 수가 아니라 개수로 알린다. `toDraft`면 되돌릴 때 발행 글이 초안으로 돌아감을 알린다. */
 	const trashMany = useCallback(
-		async (ids: readonly string[], withFolders: boolean) => {
+		async (ids: readonly string[], withFolders: boolean, toDraft: boolean) => {
 			const { ok, fail, succeeded } = await runPerEntry(ids, (id) => client.trash.move({ id }));
-			await (withFolders ? invalidateAll() : invalidateEntries());
+			await (withFolders ? invalidateAll() : Promise.all([invalidateEntries(), invalidateTrash()]));
 			onClearSelection();
-			const undo = succeeded.length > 0 ? succeeded : undefined;
+			const undo = succeeded.length > 0 ? { ids: succeeded, toDraft: withFolders || toDraft } : undefined;
 			const done = withFolders ? m.list.bulk.trashed(ok) : m.list.trashed(ok);
 			showToast(fail > 0 ? m.list.bulkSummary(ok, fail) : done, undo);
 		},
-		[client, invalidateAll, invalidateEntries, m, onClearSelection, showToast],
+		[client, invalidateAll, invalidateEntries, invalidateTrash, m, onClearSelection, showToast],
 	);
 	const executeTrashEntries = useCallback(
 		async (ids: readonly string[]) => {
-			await runLocked(() => trashMany(ids, false));
+			await runLocked(() => trashMany(ids, false, false));
 		},
 		[runLocked, trashMany],
 	);
@@ -127,18 +137,18 @@ export function useListActions({
 		if (!target) return;
 		await runLocked(async () => {
 			setTrashConfirm(null);
-			if (target.kind !== "folder") await trashMany(target.ids, target.kind === "mixed");
+			if (target.kind !== "folder") await trashMany(target.ids, target.kind === "mixed", true);
 			else if (await folders.trash(target.ids[0] ?? "")) onDeselect(target.ids);
 		});
 	}, [folders.trash, onDeselect, runLocked, trashConfirm, trashMany]);
 
 	const undoTrash = useCallback(async () => {
-		const ids = notice.notice?.undo;
-		if (!ids || ids.length === 0) return;
+		const undo = notice.notice?.undo;
+		if (!undo || undo.ids.length === 0) return;
 		await runLocked(async () => {
-			const { ok, fail } = await runPerEntry(ids, (id) => client.trash.restore({ id }));
+			const { ok, fail } = await runPerEntry(undo.ids, (id) => client.trash.restore({ id }));
 			await invalidateAll();
-			showToast(fail > 0 ? m.list.bulkSummary(ok, fail) : m.list.restored);
+			showToast(fail > 0 ? m.list.bulkSummary(ok, fail) : undo.toDraft ? m.list.restoredAsDraft : m.list.restored);
 		});
 	}, [client, invalidateAll, m, notice.notice, runLocked, showToast]);
 

@@ -26,6 +26,7 @@ export interface SessionCore {
 	notify: (notice: SessionNotice) => void;
 	openSettings: () => void;
 	invalidate: () => void;
+	invalidateTrash: () => void;
 	/** 지운 언어의 작업본을 조회 캐시에서 버린다. 다시 열었을 때 지운 글이 보이지 않게 한다. */
 	forgetLocale: (id: string, locale: string) => void;
 	/** 일 하나를 줄 끝에 세운다. 떠난 뒤 끝난 일의 결과와 실패는 부른 화면에 돌려주지 않는다(`null`). */
@@ -139,6 +140,7 @@ export function sessionTasks(core: SessionCore) {
 		const done = await core.enqueue("trash", async () => {
 			await client.trash.move({ id: core.state().entry.id });
 			core.invalidate();
+			core.invalidateTrash();
 			core.discard();
 			return true;
 		});

@@ -5,6 +5,7 @@ import { schemaQueries } from "../entities/schema/api/queries.ts";
 import { EditorPage, EntrySideEditor } from "../pages/editor/index.ts";
 import { ListPage, type ListSearch } from "../pages/list/index.ts";
 import { MediaPage } from "../pages/media/index.ts";
+import { TrashPage } from "../pages/trash/index.ts";
 import { useAdminClient } from "../shared/api/provider.tsx";
 import { AdminFrame } from "./admin-frame.tsx";
 import { createAdminHashHistory } from "./admin-hash-history.ts";
@@ -218,7 +219,7 @@ const media = createRoute({
 const trash = createRoute({
 	getParentRoute: () => frame,
 	path: "trash",
-	component: () => <PagePlaceholder title="휴지통" />,
+	component: TrashPage,
 });
 
 const agent = createRoute({

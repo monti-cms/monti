@@ -6,6 +6,7 @@ import { type MoveRequest, moveRequest } from "../../../entities/folder/model/mi
 import { useFolderActions } from "../../../entities/folder/ui/use-folder-actions.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
 import { replaceMediaFile, uploadEach, uploadMediaFile } from "../../../entities/media/api/upload.ts";
+import { trashQueries } from "../../../entities/trash/api/queries.ts";
 import { useAdminClient, useUploadTransport } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useNotice } from "../../../shared/lib/use-notice.ts";
@@ -38,6 +39,7 @@ export function useMediaActions({ currentFolderId, onDeselect, onFilesTrashed }:
 		await Promise.all([
 			queryClient.invalidateQueries({ queryKey: mediaQueries.all }),
 			queryClient.invalidateQueries({ queryKey: folderQueries.list(client, "media").queryKey }),
+			queryClient.invalidateQueries({ queryKey: trashQueries.all }),
 		]);
 	}, [client, queryClient]);
 	const folders = useFolderActions({

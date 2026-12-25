@@ -1,6 +1,6 @@
 import { Button, EditorShell, EditorTopbar, EmptyState, FloatingPanel, StatusDot } from "@monti-cms/ui";
 import { useState } from "react";
-import type { Collection, Entry } from "../../../data/types.ts";
+import type { Collection, Entry, Schema } from "../../../data/types.ts";
 import { StatusBarStart } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { localeName } from "../../../shared/i18n/format.ts";
@@ -43,10 +43,9 @@ function useStartTranslation({ source, locale, siteLocales, titleKey, pushToast 
 	};
 }
 
-/** 번역이 없는 언어로 연 글: 왼쪽에 원문, 오른쪽에 `번역 시작하기`, 하단 상태 줄에 언어 메뉴와 `미번역` 상태. */
+/** 번역이 없는 언어로 연 글: 왼쪽에 원문, 오른쪽에 `번역 시작하기`, 하단 상태 줄에 언어 메뉴. */
 export function UntranslatedEntry(props: UntranslatedProps) {
 	const m = useMessages();
-	const copy = usePublishCopy();
 	const { translation: t } = m.editor;
 	const { title, known, start, pending, add } = useStartTranslation(props);
 	const [open, setOpen] = useState(true);
@@ -64,7 +63,6 @@ export function UntranslatedEntry(props: UntranslatedProps) {
 					onOpen={openLocale}
 					onAdd={(next) => void add(next, next === locale ? {} : { added: () => openLocale(next) })}
 				/>
-				{known ? <StatusDot status="untranslated" label={copy.statusLabels.untranslated} /> : null}
 			</StatusBarStart>
 			<EditorTopbar
 				onBack={onBack}
@@ -91,10 +89,15 @@ const ignore = () => undefined;
  * 않는다: 글자 칸은 원문을 자리 표시로, 나머지 칸은 원문 값으로 채운다. 언어 전환은 목록 상태 줄의 언어 메뉴가 맡는다.
  */
 export function UntranslatedSidePanel({
+	schema,
 	collection,
 	relationsByCollection,
 	...props
-}: UntranslatedProps & { collection: Collection; relationsByCollection: Record<string, readonly Entry[]> }) {
+}: UntranslatedProps & {
+	schema?: Schema;
+	collection: Collection;
+	relationsByCollection: Record<string, readonly Entry[]>;
+}) {
 	const m = useMessages();
 	const copy = usePublishCopy();
 	const { translation: t } = m.editor;
@@ -120,6 +123,7 @@ export function UntranslatedSidePanel({
 			}
 		>
 			<EntryMetadataForm
+				schema={schema}
 				collection={collection}
 				slug={source.slug}
 				fields={values}

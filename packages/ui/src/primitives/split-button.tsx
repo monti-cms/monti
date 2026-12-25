@@ -16,22 +16,33 @@ export interface SplitButtonProps {
 	/** 버튼 높이 단계. 기본은 md(32px)다. */
 	size?: Exclude<ControlSize, "2xs" | "xs">;
 	disabled?: boolean;
+	/** 왼쪽 기본 실행만 비활성화하고 오른쪽 메뉴 단추는 열어 둔다(예: 이미 발행돼 반영할 변경이 없는 글). */
+	primaryDisabled?: boolean;
 }
 
 /**
  * 기본 실행과 다른 방법 메뉴를 한 덩어리로 묶은 브랜드 버튼(`발행하기 | ∨`).
  */
-export function SplitButton({ children, onClick, menu, menuLabel, size = "md", disabled }: SplitButtonProps) {
+export function SplitButton({
+	children,
+	onClick,
+	menu,
+	menuLabel,
+	size = "md",
+	disabled,
+	primaryDisabled,
+}: SplitButtonProps) {
+	const variant = primaryDisabled ? "secondary" : "brand";
 	return (
 		<ButtonGroup className="rounded-control">
-			<Button variant="brand" size={size} onClick={onClick} disabled={disabled}>
+			<Button variant={variant} size={size} onClick={onClick} disabled={disabled || primaryDisabled}>
 				{children}
 			</Button>
-			<ButtonGroupSeparator />
+			<ButtonGroupSeparator className={primaryDisabled ? "bg-line" : undefined} />
 			<DropdownMenu>
 				<DropdownMenuTrigger
 					disabled={disabled}
-					render={<Button variant="brand" size={size} iconOnly aria-label={menuLabel} />}
+					render={<Button variant={variant} size={size} iconOnly aria-label={menuLabel} />}
 				>
 					<Icon icon={ChevronDown} />
 				</DropdownMenuTrigger>

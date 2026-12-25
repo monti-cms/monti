@@ -8,6 +8,12 @@ import {
 	type SharedFolderTableRowProps,
 } from "../../../entities/folder/ui/folder-table-rows.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { RowContextMenu } from "../../../shared/ui/bulk-context-menu.tsx";
+import {
+	handleSelectableLinkClick,
+	handleSelectableRowClick,
+	preventShiftTextSelect,
+} from "../../../shared/ui/row-select.ts";
 import { type ColumnDef, columnAlign } from "../model/columns.ts";
 import { summarizeValues } from "../model/rows.ts";
 import {
@@ -86,6 +92,7 @@ export const FolderTableRow = memo(function FolderTableRow({
 export const EntryTableRow = memo(function EntryTableRow({
 	collection,
 	entry,
+	schema,
 	visibleColumns,
 	selectedLocale,
 	selected,
@@ -99,7 +106,8 @@ export const EntryTableRow = memo(function EntryTableRow({
 }) {
 	const m = useMessages();
 	const { rawTitle, displayTitle, status, statusLabel, isFallback, sourceLocale, listeners, setNodeRef, isDragging } =
-		useEntryItemDrag({ entry, selectedLocale });
+		useEntryItemDrag({ entry, schema, selectedLocale });
+	const toggle = (checked: boolean, shiftKey: boolean) => onToggleSelect(entry.id, checked, shiftKey);
 
 	return (
 		<ContextMenu
@@ -109,7 +117,8 @@ export const EntryTableRow = memo(function EntryTableRow({
 					interactive
 					selected={selected}
 					dragging={isDragging}
-					onClick={() => actions.onOpenEntry(entry)}
+					onMouseDown={preventShiftTextSelect}
+					onClick={(event) => handleSelectableRowClick(event, selected, toggle, () => actions.onOpenEntry(entry))}
 					{...listeners}
 				>
 					<TableCell
@@ -120,7 +129,7 @@ export const EntryTableRow = memo(function EntryTableRow({
 						<Checkbox
 							checked={selected}
 							aria-label={m.list.select(displayTitle)}
-							onToggle={(checked, { shiftKey }) => onToggleSelect(entry.id, checked, shiftKey)}
+							onToggle={(checked, { shiftKey }) => toggle(checked, shiftKey)}
 						/>
 					</TableCell>
 					{visibleColumns.map((col) => {
@@ -141,11 +150,9 @@ export const EntryTableRow = memo(function EntryTableRow({
 											href={`#/c/${encodeURIComponent(collection)}/${encodeURIComponent(entry.id)}`}
 											draggable={false}
 											title={displayTitle}
-											onClick={(event) => {
-												event.preventDefault();
-												event.stopPropagation();
-												actions.onOpenEntry(entry);
-											}}
+											onClick={(event) =>
+												handleSelectableLinkClick(event, selected, toggle, () => actions.onOpenEntry(entry))
+											}
 										>
 											{displayTitle}
 										</ItemLink>
@@ -197,7 +204,10 @@ export const EntryTableRow = memo(function EntryTableRow({
 				</TableRow>
 			}
 		>
-			<EntryMenuItems entry={entry} status={status} kind="context" actions={actions} />
+			<RowContextMenu
+				selected={selected}
+				single={<EntryMenuItems entry={entry} status={status} kind="context" actions={actions} />}
+			/>
 		</ContextMenu>
 	);
 });

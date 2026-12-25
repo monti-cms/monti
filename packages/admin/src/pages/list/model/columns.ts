@@ -1,4 +1,5 @@
 import type { Collection, Field } from "../../../data/types.ts";
+import { representativeTextFieldKey } from "../../../shared/lib/entry-title.ts";
 
 /** 목록 표의 열 종류. */
 type ColumnKind = "status" | "title" | "slug" | "created" | "updated" | "field";
@@ -43,12 +44,6 @@ export function columnAlign(col: ColumnDef): "start" | "end" {
 
 /** 빈 열 설정 기본값. */
 export const EMPTY_COLUMN_PREFS: ColumnPrefs = { order: [], hidden: [], widths: {} };
-
-function resolveTitleKey(fields: Record<string, Field>): string {
-	if ("title" in fields) return "title";
-	if ("name" in fields) return "name";
-	return "title";
-}
 
 function fieldToColumn(key: string, field: Field): ColumnDef | null {
 	if (field.type === "conditional") return null;
@@ -129,8 +124,8 @@ function trailingSystemColumns(
  */
 export function deriveColumns(collection: Collection, labels: ColumnLabels): ColumnDef[] {
 	const fields = collection.fields ?? {};
-	const titleKey = resolveTitleKey(fields);
-	const titleField = fields[titleKey];
+	const titleKey = representativeTextFieldKey(fields);
+	const titleField = titleKey ? fields[titleKey] : undefined;
 	const extraCols: ColumnDef[] = [];
 	for (const [key, field] of Object.entries(fields)) {
 		if (key === titleKey) continue;
@@ -141,11 +136,11 @@ export function deriveColumns(collection: Collection, labels: ColumnLabels): Col
 	const optionalExtras = extraCols.filter((col) => !col.defaultVisible);
 	const slugDefaultVisible = !collection.body && visibleExtras.length === 0;
 	const titleCol: ColumnDef = {
-		key: titleKey,
+		key: titleKey ?? ("title" in fields ? "__title__" : "title"),
 		label: titleField?.label ?? labels.title,
 		kind: "title",
 		fieldType: titleField?.type ?? "text",
-		sortable: true,
+		sortable: titleKey !== undefined,
 		filterable: false,
 		required: true,
 		defaultVisible: true,

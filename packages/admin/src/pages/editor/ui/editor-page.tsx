@@ -1,15 +1,20 @@
-import { EditorShell, ScrollArea, StatusDot } from "@monti-cms/ui";
+import { EditorShell, ScrollArea } from "@monti-cms/ui";
 import { type Dispatch, type SetStateAction, useRef, useState } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { MediaWorkspace } from "../../../entities/media/ui/media-workspace.tsx";
 import { StatusBarScope, StatusBarStart } from "../../../entities/plugin/ui/status-bar-scope.tsx";
-import { PublishCopyScope, usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
-import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { PublishCopyScope } from "../../../entities/schema/ui/publish-copy.tsx";
 import { isDirty, saveStatus } from "../model/editor-session.ts";
 import type { BodyEditorHandle, BodyHistory } from "./body-editor.tsx";
 import { EditorCanvas } from "./editor-canvas.tsx";
-import { EditorDialogs, EditorFallbackState, EditorToastView, PublishedEntryView } from "./editor-states.tsx";
+import {
+	EditorDialogs,
+	EditorFallbackState,
+	EditorToastView,
+	EntryStatusMeta,
+	PublishedEntryView,
+} from "./editor-states.tsx";
 import { EditorIssuesList, useEditorStatusBar } from "./editor-status-bar.tsx";
 import { EditorHeaderBar } from "./editor-topbar-controls.tsx";
 import { fieldSourceNote } from "./field-source-note.tsx";
@@ -93,17 +98,6 @@ interface EditorScreenProps extends EditorPageProps {
 	setSourceAligned: (next: boolean) => void;
 }
 
-/** 발행본 보기의 발행 시각. 상태 줄 왼쪽에서 초안의 상태 표시(`StatusDot`)와 같은 자리에 선다. */
-function PublishedAtText({ publishedAt }: { publishedAt: Date | null }) {
-	const m = useMessages();
-	const copy = usePublishCopy();
-	return (
-		<span className="truncate px-1.5 tabular-nums first:ps-2.5">
-			{publishedAt ? copy.publishedAt(m.format.date(publishedAt)) : copy.publishedVersion}
-		</span>
-	);
-}
-
 /** 글 하나를 여는 안쪽. 세션 키가 바뀌면 새로 마운트된다. */
 function EditorScreen({
 	collection: collectionKey,
@@ -123,7 +117,6 @@ function EditorScreen({
 	sourceAligned,
 	setSourceAligned,
 }: EditorScreenProps) {
-	const copy = usePublishCopy();
 	const [history, setHistory] = useState<BodyHistory>({ canUndo: false, canRedo: false });
 	const bodyEditorRef = useRef<BodyEditorHandle | null>(null);
 	const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -175,6 +168,13 @@ function EditorScreen({
 	const sourceTitle = String(sourceFields?.[data.titleKey] ?? "");
 	const isPersisted = state.entry.id !== NEW_ENTRY;
 	const panelSource = isPublishedView && data.publishedEntry ? data.publishedEntry : state.draft;
+	const statusMeta = (
+		<EntryStatusMeta
+			status={ctrl.publishProps.status}
+			publishedAt={data.publishedEntry?.published_at ?? state.entry.published_at}
+			isPublishedView={isPublishedView}
+		/>
+	);
 
 	const rowAligned = isTranslation && jump.paneOpen && sourceAligned;
 
@@ -233,6 +233,7 @@ function EditorScreen({
 						{isPublishedView ? (
 							<PublishedEntryView
 								titleKey={data.titleKey}
+								meta={statusMeta}
 								publishedEntry={data.publishedEntry}
 								isLoading={data.isPublishedLoading}
 								isError={data.isPublishedError}
@@ -241,6 +242,7 @@ function EditorScreen({
 						) : (
 							<EditorCanvas
 								title={currentTitle}
+								meta={statusMeta}
 								titlePlaceholder={sourceTitle || undefined}
 								autoFocus={id === NEW_ENTRY || startedFromUntranslatedRef.current}
 								doc={state.draft.body}
@@ -278,15 +280,12 @@ function EditorScreen({
 			</EditorShell>
 			<EditorDialogs {...ctrl.dialogProps} />
 			<TranslationDialogs translation={translation} />
-			{/* 상태 줄 왼쪽: (다국어 저장된 글이면) 언어 메뉴와 그 옆의 발행 상태 · 발행 시각. */}
-			<StatusBarStart>
-				{translation.entry ? <EditorLocaleMenu translation={translation} /> : null}
-				{isPublishedView ? (
-					<PublishedAtText publishedAt={data.publishedEntry?.published_at ?? state.entry.published_at} />
-				) : (
-					<StatusDot status={ctrl.publishProps.status} label={copy.statusLabels[ctrl.publishProps.status]} />
-				)}
-			</StatusBarStart>
+			{/* 상태 줄 왼쪽: 다국어 저장된 글일 때 언어 메뉴만 둔다. */}
+			{translation.entry ? (
+				<StatusBarStart>
+					<EditorLocaleMenu translation={translation} />
+				</StatusBarStart>
+			) : null}
 			<EditorIssuesList issues={issues} translation={translation} />
 		</>
 	);

@@ -206,7 +206,7 @@ function postLocales(index: number): Entry["locales"] {
 	return { ko: state, ...(index % 4 === 0 ? { en: "draft" as const } : {}) };
 }
 
-function extremeTrashItem(index: number): TrashItem {
+function extremeTrashItem(index: number, longFile: string): TrashItem {
 	const id = idOf(7, index + 1);
 	const trashed_at = before(index * 1.3);
 	if (index % 3 === 0) {
@@ -219,15 +219,21 @@ function extremeTrashItem(index: number): TrashItem {
 		};
 	}
 	if (index % 3 === 1) {
-		return { kind: "folder", id, scope: index % 2 === 0 ? "posts" : "media", name: `trashed-${index + 1}`, trashed_at };
+		return {
+			kind: "folder",
+			id,
+			scope: index % 2 === 0 ? "posts" : "media",
+			name: index === 1 ? longName("휴지통 폴더") : `trashed-${index + 1}`,
+			trashed_at,
+		};
 	}
 	const isImage = index % 6 === 2;
 	return {
 		kind: "media",
 		id,
 		scope: "media",
-		name: isImage ? `trashed-${index + 1}.jpg` : `trashed-${index + 1}.pdf`,
-		mime_type: isImage ? "image/jpeg" : "application/pdf",
+		name: index === 2 ? longFile : isImage ? `trashed-${index + 1}.jpg` : `trashed-${index + 1}.pdf`,
+		mime_type: index === 2 ? "image/png" : isImage ? "image/jpeg" : "application/pdf",
 		url: `/fixture-media/${isImage ? `picture-${(index % 4) + 1}.svg` : "file.svg"}`,
 		trashed_at,
 	};
@@ -291,7 +297,7 @@ export function extremeFixtures(): Fixtures {
 				name: String(TRASHED_TAG.fields.name),
 				trashed_at: before(0),
 			},
-			...Array.from({ length: 499 }, (_, index) => extremeTrashItem(index)),
+			...Array.from({ length: 499 }, (_, index) => extremeTrashItem(index, longFile)),
 		],
 		trashedMedia: [],
 		trashedEntries: [TRASHED_TAG],

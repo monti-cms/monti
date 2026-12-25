@@ -2778,3 +2778,33 @@ export const TagUnpublishAsksFirst: Story = {
 		await waitFor(() => expect(within(row).getByText("초안")).toBeVisible());
 	},
 };
+
+export const RegressionBulkContextMenuAndDraftUndo: Story = {
+	name: "회귀: 행 Shift+클릭으로 열지 않고 다중 선택해 우클릭으로 휴지통에 보내고 발행 글 되돌리기 시 초안 복귀를 알린다",
+	render: () => {
+		localStorage.clear();
+		const client = createStoryClient(() => ({
+			entries: [
+				...makeTagAndSeries(),
+				makeEntry("p-pub", "발행 글", { locales: { ko: "published" }, hoursAgo: 1 }),
+				makeEntry("p-draft", "초안 글", { locales: { ko: "draft" }, hoursAgo: 2 }),
+				makeEntry("p-keep", "남길 글", { locales: { ko: "draft" }, hoursAgo: 3 }),
+			],
+		}));
+		return <ListStoryHarness client={client} />;
+	},
+	play: async ({ canvas, userEvent: user }) => {
+		const pubLink = await canvas.findByRole("link", { name: "발행 글" });
+		await user.click(canvas.getByRole("checkbox", { name: "발행 글 고르기" }));
+		await shiftClick(user, canvas.getByRole("link", { name: "초안 글" }));
+		fireEvent.contextMenu(pubLink.closest("tr") as HTMLElement);
+		await user.click(await screen.findByRole("menuitem", { name: "2개 휴지통으로" }));
+		const dialog = await screen.findByRole("alertdialog");
+		await user.click(within(dialog).getByRole("button", { name: "휴지통으로" }));
+		await waitFor(() => expect(canvas.queryByRole("link", { name: "초안 글" })).toBeNull());
+		expect(canvas.getByRole("link", { name: "남길 글" })).toBeVisible();
+
+		await user.click(await canvas.findByRole("button", { name: "되돌리기" }));
+		await waitFor(() => expect(canvas.getByText("되돌렸어요 (발행된 글은 초안으로 돌아가요)")).toBeVisible());
+	},
+};

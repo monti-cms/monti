@@ -1,55 +1,16 @@
-import {
-	Button,
-	ContextMenuItem,
-	ContextMenuSeparator,
-	Icon,
-	Menu,
-	MenuItem,
-	MenuSeparator,
-	Popover,
-	PopoverItem,
-} from "@monti-cms/ui";
-import {
-	ArrowDown,
-	ArrowUp,
-	ArrowUpRight,
-	Check,
-	ChevronDown,
-	FolderInput,
-	FolderPlus,
-	MoreHorizontal,
-	Trash2,
-} from "lucide-react";
-import { useState } from "react";
+import { Button, ContextMenuItem, ContextMenuSeparator, Icon, Menu, MenuItem, MenuSeparator } from "@monti-cms/ui";
+import { ArrowUpRight, FolderInput, FolderPlus, MoreHorizontal, Trash2 } from "lucide-react";
 import type { MediaItem } from "../../../data/types.ts";
-import type { MediaKind, MediaOrder } from "../../../entities/media/model/media-file.ts";
+import type { MediaKind } from "../../../entities/media/model/media-file.ts";
 import { MEDIA_KIND_OPTIONS, mediaKindOptionLabel } from "../../../entities/media/model/media-kind.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { SelectColumnFilter } from "../../../shared/ui/data-table.tsx";
 
 export function mediaFileHref(folderId: string | null, fileId: string): string {
 	const params = new URLSearchParams();
 	if (folderId) params.set("folder", folderId);
 	params.set("file", fileId);
 	return `#/media?${params.toString()}`;
-}
-
-export function MediaSortColumnButton({
-	label,
-	active,
-	order,
-	onClick,
-}: {
-	label: string;
-	active: boolean;
-	order: MediaOrder;
-	onClick: () => void;
-}) {
-	return (
-		<Button variant="quiet" size="xs" onClick={onClick}>
-			<span className={active ? "font-semibold text-ink" : undefined}>{label}</span>
-			{active ? <Icon icon={order === "asc" ? ArrowUp : ArrowDown} size="sm" /> : null}
-		</Button>
-	);
 }
 
 /** 미디어 표 `종류` 열 헤더 필터 팝오버. */
@@ -61,37 +22,15 @@ export function MediaKindColumnFilter({
 	onSelectKind: (kind: MediaKind | "all") => void;
 }) {
 	const m = useMessages();
-	const [open, setOpen] = useState(false);
 	return (
-		<Popover
-			open={open}
-			onOpenChange={setOpen}
-			align="start"
-			trigger={
-				<Button variant="quiet" size="xs" aria-label={m.media.kindFilter}>
-					<span className={kind !== "all" ? "font-semibold text-primary" : undefined}>{m.media.type}</span>
-					<Icon icon={ChevronDown} size="sm" />
-				</Button>
-			}
-		>
-			<div className="flex min-w-36 flex-col gap-0.5">
-				{MEDIA_KIND_OPTIONS.map((option) => (
-					<PopoverItem
-						key={option}
-						selected={kind === option}
-						onClick={() => {
-							onSelectKind(option);
-							setOpen(false);
-						}}
-					>
-						<span className="flex-1">{mediaKindOptionLabel(m, option)}</span>
-						<span className="inline-flex w-4 shrink-0 justify-end">
-							{kind === option ? <Icon icon={Check} size="sm" /> : null}
-						</span>
-					</PopoverItem>
-				))}
-			</div>
-		</Popover>
+		<SelectColumnFilter
+			label={m.media.type}
+			ariaLabel={m.media.kindFilter}
+			value={kind}
+			active={kind !== "all"}
+			options={MEDIA_KIND_OPTIONS.map((option) => ({ value: option, label: mediaKindOptionLabel(m, option) }))}
+			onSelect={onSelectKind}
+		/>
 	);
 }
 

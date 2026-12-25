@@ -65,15 +65,44 @@ describe("목록 열 만들기", () => {
 		expect(fixed.map((col) => col.key)).toEqual(["status", "author", "badges", "cover"]);
 	});
 
-	it("제목 칸이 없는 컬렉션은 고정 이름의 제목 열을 쓰고, 본문이 있으면 주소 열을 숨긴 채 시작한다", () => {
+	it("제목 칸이 없는 컬렉션은 고정 이름의 비정렬 제목 열을 쓰고, 비-text title·name을 건너뛰어 첫 text 필드를 제목 열로 고른다", () => {
 		const [title, , slug] = deriveColumns({ label: "글", body: true, fields: {} }, LABELS);
-		expect(title).toMatchObject({ key: "title", label: "제목", fieldType: "text", required: true });
+		expect(title).toMatchObject({ key: "title", label: "제목", fieldType: "text", sortable: false, required: true });
 		expect(slug).toMatchObject({ key: "slug", defaultVisible: false });
 		const both = {
 			name: { type: "text", label: "이름" },
 			title: { type: "text", label: "글 제목" },
 		} as Collection["fields"];
-		expect(deriveColumns({ label: "글", fields: both }, LABELS)[0]?.key).toBe("title");
+		expect(deriveColumns({ label: "글", fields: both }, LABELS)[0]).toMatchObject({ key: "title", sortable: true });
+		const fallback = {
+			title: { type: "number", label: "번호" },
+			headline: { type: "text", label: "머리기사" },
+		} as Collection["fields"];
+		const fallbackCols = deriveColumns({ label: "기사", fields: fallback }, LABELS);
+		expect(fallbackCols[0]).toMatchObject({ key: "headline", label: "머리기사", kind: "title", sortable: true });
+		expect(fallbackCols.some((col) => col.key === "title" && col.fieldType === "number")).toBe(true);
+
+		const numTitleOnly = deriveColumns(
+			{ label: "번호", fields: { title: { type: "number", label: "번호" } } as Collection["fields"] },
+			LABELS,
+		);
+		expect(numTitleOnly[0]).toMatchObject({ key: "__title__", kind: "title", sortable: false });
+		expect(numTitleOnly.some((col) => col.key === "title" && col.fieldType === "number" && col.sortable)).toBe(true);
+
+		const selectNameOnly = deriveColumns(
+			{
+				label: "분류",
+				fields: { name: { type: "select", options: ["a"], label: "분류" } } as Collection["fields"],
+			},
+			LABELS,
+		);
+		expect(selectNameOnly[0]).toMatchObject({ key: "title", kind: "title", sortable: false });
+
+		const countOnly = deriveColumns(
+			{ label: "지표", fields: { count: { type: "number", label: "수" } } as Collection["fields"] },
+			LABELS,
+		);
+		expect(countOnly[0]).toMatchObject({ key: "title", kind: "title", sortable: false });
 	});
 
 	it("수와 날짜만 오른쪽으로 맞추고, 제목은 넓게 상태와 날짜는 좁게 시작한다", () => {

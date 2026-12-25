@@ -91,6 +91,7 @@ function SideEditor({
 		if (data.untranslatedSource && data.collection && locale !== undefined) {
 			return (
 				<UntranslatedSidePanel
+					schema={data.schema}
 					source={data.untranslatedSource}
 					collection={data.collection}
 					relationsByCollection={data.relationsByCollection}
@@ -193,6 +194,7 @@ function SideEditor({
 								</Button>
 								<PublishSplitControl
 									isPersisted={isPersisted}
+									dirty={isDirty(state)}
 									onViewPublished={() => setVersion("published")}
 									localeItems={translation.entry ? <SideLocaleMenuItems translation={translation} /> : undefined}
 									{...ctrl.publishProps}

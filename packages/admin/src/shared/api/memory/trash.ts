@@ -1,5 +1,6 @@
 import type { TrashItem } from "../../../data/types.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
+import { representativeTextValue } from "../../lib/entry-title.ts";
 import { found, type Handlers } from "./store.ts";
 
 // `trash`의 메모리 작업. 휴지통으로 옮긴 항목의 원래 모습은 `trashed*`에 두어 복원할 때 돌려 놓는다. 폴더는 안의 항목을
@@ -38,15 +39,8 @@ function withTogether(state: Fixtures, items: readonly TrashItem[]): Set<string>
 
 /** 컬렉션 스키마의 대표 `text` 필드(`title` → `name` → 첫 `text` 필드)의 비어 있지 않은 값, 없으면 `slug`. */
 function entryTrashName(schema: Fixtures["schema"], entry: Fixtures["entries"][number]): string | null {
-	const fields = schema.collections[entry.collection]?.fields ?? {};
-	const key =
-		fields.title?.type === "text"
-			? "title"
-			: fields.name?.type === "text"
-				? "name"
-				: Object.entries(fields).find(([, field]) => field.type === "text")?.[0];
-	const raw = key === undefined ? undefined : entry.fields[key];
-	return typeof raw === "string" && raw !== "" ? raw : entry.slug;
+	const text = representativeTextValue(entry.fields, schema.collections[entry.collection]?.fields);
+	return text !== "" ? text : entry.slug;
 }
 
 /** 지금 있는 항목 `id`로 휴지통 줄 하나를 만든다. 없으면 `NOT_FOUND`. */
@@ -135,8 +129,11 @@ export const trash: Handlers<"trash"> = {
 			const item = found(state.trash, input.id, "휴지통 항목");
 			return { out: refOf(item), next: takenOut(state, [item], false) };
 		}
+		if ("ids" in input) {
+			const picked = [...new Set(input.ids)].map((id) => found(state.trash, id, "휴지통 항목"));
+			return { out: picked.map(refOf), next: takenOut(state, picked, false) };
+		}
 		const picked = state.trash.filter((item) => {
-			if ("ids" in input) return input.ids.includes(item.id);
 			if ("before" in input) return item.trashed_at < new Date(input.before);
 			return true;
 		});

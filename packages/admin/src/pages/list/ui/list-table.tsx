@@ -1,7 +1,7 @@
 import { Button, ContextMenu, Icon, PageCanvas, Table, TableHead, TableHeader, TableRow } from "@monti-cms/ui";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { type ReactNode, useMemo } from "react";
-import type { Entry } from "../../../data/types.ts";
+import type { Entry, Schema } from "../../../data/types.ts";
 import { type FolderListing, listingRows } from "../../../entities/folder/model/shelf.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -18,6 +18,7 @@ import { EntryTableRow, FolderTableRow, ParentFolderTableRow } from "./list-tabl
 
 export interface ListTableProps {
 	collection: string;
+	schema?: Schema;
 	orderedColumns: readonly ColumnDef[];
 	visibleColumns: readonly ColumnDef[];
 	hiddenColumns: ReadonlySet<string>;
@@ -69,6 +70,7 @@ function columnFloors({ kind }: ColumnDef, isMultilingual: boolean): { minPx: nu
 /** 목록 표: 열 리사이즈 · 정렬 · 필터 · 폴더/상위 폴더 행 · 우클릭 메뉴를 통합한다. */
 export function ListTable({
 	collection,
+	schema,
 	orderedColumns,
 	visibleColumns,
 	hiddenColumns,
@@ -211,6 +213,7 @@ export function ListTable({
 										key={row.item.id}
 										collection={collection}
 										entry={row.item}
+										schema={schema}
 										visibleColumns={visibleColumns}
 										selectedLocale={selectedLocale}
 										selected={selectedIds.has(row.item.id)}
