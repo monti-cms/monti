@@ -191,7 +191,7 @@ export function SignInPage({ next, onSignedIn }: SignInPageProps) {
 						}}
 					/>
 				</Field>
-				<div className="flex flex-col pt-1">
+				<div className="flex flex-col pt-2">
 					<Button variant="brand" type="submit" loading={submitting}>
 						{t.signIn.submit}
 					</Button>
