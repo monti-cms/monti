@@ -17,15 +17,3 @@ export function PagePlaceholder({ title }: { title: string }) {
 		</PageShell>
 	);
 }
-
-export function StandalonePlaceholder({ title }: { title: string }) {
-	return (
-		<div className="flex flex-1 items-center justify-center py-20">
-			<EmptyState
-				illustration={<MontiMotion state="puddle" size="xl" />}
-				title={title}
-				description="곧 만나볼 수 있어요."
-			/>
-		</div>
-	);
-}

@@ -28,6 +28,8 @@ type FailRule = AdminErrorCode | AdminClientError | ((input: unknown) => AdminEr
 
 export interface MemoryClientOptions {
 	scenario?: Scenario;
+	/** 처음부터 로그인된 상태로 시작할지(기본 `true`). */
+	signedIn?: boolean;
 	/** 모든 작업 또는 작업별 응답 지연(ms). 0이면 바로 답한다. */
 	delayMs?: number | Partial<Record<AdminOperationKey, number>>;
 	/** 이 작업들은 상태를 바꾸지 않고 지정한 오류로 실패한다. */
@@ -73,7 +75,7 @@ export function createMemoryClient(options: MemoryClientOptions = {}): MemoryCli
 		keys,
 		templates,
 		translationStatus,
-		session: sessionHandlers(),
+		session: sessionHandlers(options.signedIn),
 	};
 	const run = async (key: AdminOperationKey, handler: AnyHandler, args: unknown[]) => {
 		const ms = delayOf(options.delayMs, key);

@@ -19,11 +19,16 @@ function delayOf(search: string): number {
 	return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
-/** 데모 데이터 한 벌: 주소의 `?scenario=` · `?delay=`로 고른 메모리 클라이언트와 그 대본, 그리고 쿼리 캐시. */
+/** 주소의 `?signedOut=1`: 로그아웃 상태로 데모를 시작한다(로그인 화면 확인용). */
+function signedOutOf(search: string): boolean {
+	return new URLSearchParams(search).get("signedOut") === "1";
+}
+
+/** 데모 데이터 한 벌: 주소의 `?scenario=` · `?delay=` · `?signedOut=`로 고른 메모리 클라이언트와 그 대본, 그리고 쿼리 캐시. */
 function createDemo(search: string) {
 	const scenario = scenarioOf(search);
 	return {
-		client: createMemoryClient({ scenario, delayMs: delayOf(search) }),
+		client: createMemoryClient({ scenario, delayMs: delayOf(search), signedIn: !signedOutOf(search) }),
 		script: conversationOf(scenario),
 		queryClient: createAdminQueryClient(),
 	};

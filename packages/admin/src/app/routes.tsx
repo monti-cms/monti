@@ -1,16 +1,25 @@
 import { useQuery } from "@tanstack/react-query";
-import { createRootRoute, createRoute, createRouter, Outlet, redirect, useLocation } from "@tanstack/react-router";
+import {
+	createRootRoute,
+	createRoute,
+	createRouter,
+	Outlet,
+	redirect,
+	useLocation,
+	useRouter,
+} from "@tanstack/react-router";
 import { useEffect } from "react";
 import { schemaQueries } from "../entities/schema/api/queries.ts";
 import { EditorPage, EntrySideEditor } from "../pages/editor/index.ts";
 import { ListPage, type ListSearch } from "../pages/list/index.ts";
 import { MediaPage } from "../pages/media/index.ts";
+import { SignInPage } from "../pages/sign-in/index.ts";
 import { TrashPage } from "../pages/trash/index.ts";
 import { useAdminClient } from "../shared/api/provider.tsx";
 import { AdminFrame } from "./admin-frame.tsx";
 import { createAdminHashHistory } from "./admin-hash-history.ts";
-import { PagePlaceholder, StandalonePlaceholder } from "./page-placeholders.tsx";
-import { entrySearch, listSearch, mediaSearch, SETTINGS_TABS, TOOLS_TABS, tabOf } from "./search.ts";
+import { PagePlaceholder } from "./page-placeholders.tsx";
+import { entrySearch, listSearch, mediaSearch, SETTINGS_TABS, signInSearch, TOOLS_TABS, tabOf } from "./search.ts";
 import { useUnsavedRouteGuard } from "./unsaved-route-guard.tsx";
 
 // 해시 주소의 화면들. 각 화면은 `docs/acceptance/admin/` 승인 후 `src/pages/<name>/`에서 새로 구현해 연결한다.
@@ -263,10 +272,17 @@ const tools = createRoute({
 	component: () => <PagePlaceholder title="도구" />,
 });
 
+function SignInRoute() {
+	const search = signIn.useSearch();
+	const router = useRouter();
+	return <SignInPage next={search.next} onSignedIn={(to, options) => void router.navigate({ href: to, ...options })} />;
+}
+
 const signIn = createRoute({
 	getParentRoute: () => root,
 	path: "sign-in",
-	component: () => <StandalonePlaceholder title="로그인" />,
+	validateSearch: signInSearch,
+	component: SignInRoute,
 });
 
 const routeTree = root.addChildren([

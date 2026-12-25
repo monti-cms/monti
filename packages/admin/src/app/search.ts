@@ -36,6 +36,11 @@ export const mediaSearch = z.object({
 	file: optional(z.string().min(1)),
 });
 
+/** `#/sign-in?next=/c/posts` */
+export const signInSearch = z.object({
+	next: optional(z.string().min(1)),
+});
+
 /** 설정 탭. */
 export const SETTINGS_TABS = ["site", "languages", "collections", "admin"] as const;
 

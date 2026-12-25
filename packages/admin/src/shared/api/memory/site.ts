@@ -87,13 +87,13 @@ export const templates: Handlers<"templates"> = {
 	},
 };
 
-/** 로그인 상태(데모는 로그인한 채 시작한다). `session.create`는 픽스처 관리자의 이메일이면 비밀번호를 보지 않고 들인다. */
-export function sessionHandlers(): Handlers<"session"> {
-	let signedIn = true;
+/** 로그인 상태(데모는 기본으로 로그인한 채 시작한다). `session.create`는 픽스처 관리자의 이메일과 비어 있지 않은 비밀번호를 들인다. */
+export function sessionHandlers(initialSignedIn = true): Handlers<"session"> {
+	let signedIn = initialSignedIn;
 	return {
 		get: (state) => ({ out: { admin: signedIn ? state.admin : null } }),
 		create: (state, input) => {
-			if (input.email !== state.admin.email)
+			if (input.email !== state.admin.email || input.password === "")
 				throw new AdminClientError("UNAUTHORIZED", "이메일이나 비밀번호가 맞지 않다");
 			signedIn = true;
 			return { out: { token: crypto.randomUUID() } };
