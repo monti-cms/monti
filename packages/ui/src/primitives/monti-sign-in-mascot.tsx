@@ -5,9 +5,9 @@ import { attachLoginMonti, type LoginMontiActor } from "./monti-login-engine.ts"
 /** 로그인 폼 입력에 따른 Monti의 시선·눈 상태. */
 export type MontiSignInLook =
 	| { kind: "idle" }
-	| { kind: "follow"; x: number; y: number }
+	| { kind: "follow"; ratio: number }
 	| { kind: "closed" }
-	| { kind: "peek"; x: number; y: number };
+	| { kind: "peek"; ratio: number };
 
 /** 제출 실패 반응. `failed.id`를 올려 연속 실패에도 철푸덕을 다시 재생한다. */
 export type MontiSignInOutcome = { kind: "failed"; id: number } | null;
@@ -24,10 +24,10 @@ function applyLook(actor: LoginMontiActor, look: MontiSignInLook) {
 	} else if (look.kind === "peek") {
 		actor.cover(true);
 		actor.peek(true);
-		actor.lookAt(look.x, look.y);
+		actor.lookAtRatio(look.ratio);
 	} else if (look.kind === "follow") {
 		actor.cover(false);
-		actor.lookAt(look.x, look.y);
+		actor.lookAtRatio(look.ratio);
 	} else {
 		actor.cover(false);
 		actor.rest();

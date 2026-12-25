@@ -18,6 +18,7 @@ const meta = {
 	args: {
 		perch: <MontiSignInMascot look={{ kind: "idle" }} outcome={null} />,
 		title: "Monti",
+		footer: "monti v0.2.0",
 	},
 } satisfies Meta<typeof AuthShell>;
 export default meta;

@@ -1,6 +1,7 @@
 import { AuthShell, Banner, Button, Field, Input, MontiSignInMascot, SecretInput } from "@monti-cms/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import pkg from "../../../../package.json";
 import { sessionQueries } from "../../../entities/session/api/queries.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
@@ -123,6 +124,7 @@ export function SignInPage({ next, onSignedIn }: SignInPageProps) {
 		<AuthShell
 			perch={<MontiSignInMascot look={monti.look} outcome={monti.outcome} />}
 			title="Monti"
+			footer={`monti v${pkg.version}`}
 			pending={hidingForm}
 		>
 			<form
@@ -189,9 +191,11 @@ export function SignInPage({ next, onSignedIn }: SignInPageProps) {
 						}}
 					/>
 				</Field>
-				<Button variant="brand" type="submit" loading={submitting}>
-					{t.signIn.submit}
-				</Button>
+				<div className="flex flex-col pt-1">
+					<Button variant="brand" type="submit" loading={submitting}>
+						{t.signIn.submit}
+					</Button>
+				</div>
 			</form>
 		</AuthShell>
 	);

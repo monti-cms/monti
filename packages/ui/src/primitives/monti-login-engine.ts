@@ -45,6 +45,7 @@ export interface LoginMontiActor {
 	cover: (on: boolean) => void;
 	peek: (on: boolean) => void;
 	lookAt: (clientX: number, clientY: number) => void;
+	lookAtRatio: (ratio: number) => void;
 	rest: () => void;
 	fail: () => void;
 	recover: () => void;
@@ -183,6 +184,10 @@ export function attachLoginMonti(group: SVGGElement, reduced: boolean): LoginMon
 			if (!ctm) return;
 			const pt = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse());
 			look = [Math.tanh((pt.x - 558) / 315), Math.tanh((pt.y - 428) / 362)];
+			repaintReduced();
+		},
+		lookAtRatio(ratio) {
+			look = [mix(-0.92, 0.92, clamp(ratio)), 1];
 			repaintReduced();
 		},
 		rest() {

@@ -33,7 +33,7 @@ export const Closed: Story = {
 
 export const Peek: Story = {
 	name: "비밀번호 보기 · 오른눈 살짝 뜨기",
-	args: { look: { kind: "peek", x: 300, y: 260 } },
+	args: { look: { kind: "peek", ratio: 0.65 } },
 	play: async ({ canvasElement }) => {
 		await waitFor(() => expect(canvasElement.querySelector("[data-id='pupilL']")?.getAttribute("opacity")).toBe("0"));
 		await waitFor(() =>

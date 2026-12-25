@@ -11,9 +11,9 @@ function getMeasureContext(): CanvasRenderingContext2D | null {
 	return measureCtx;
 }
 
-/** 입력칸 안 커서(또는 글 끝)의 화면 좌표(`clientX`, `clientY`). `type="email"`은 `selectionStart`가 null이라 글 끝을 따른다. */
-function caretPoint(input: HTMLInputElement | null): { x: number; y: number } {
-	if (!input) return { x: 0, y: 0 };
+/** 입력칸 안 커서(또는 글 끝)의 가로 비율(0..1). `type="email"`은 `selectionStart`가 null이라 글 끝을 따른다. */
+function caretRatio(input: HTMLInputElement | null): number {
+	if (!input) return 0;
 	const end = input.selectionStart ?? input.value.length;
 	let prefix = input.value.slice(0, end);
 	if (input.type === "password") prefix = "•".repeat(prefix.length);
@@ -24,10 +24,10 @@ function caretPoint(input: HTMLInputElement | null): { x: number; y: number } {
 		ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
 		textWidth = ctx.measureText(prefix).width;
 	}
-	const rect = input.getBoundingClientRect();
 	const padLeft = Number.parseFloat(style.paddingLeft) || 12;
-	const offset = Math.min(rect.width - 12, Math.max(12, textWidth + padLeft - input.scrollLeft));
-	return { x: rect.left + offset, y: rect.top + rect.height / 2 };
+	const padRight = Number.parseFloat(style.paddingRight) || 12;
+	const innerWidth = Math.max(1, input.clientWidth - padLeft - padRight);
+	return Math.min(1, Math.max(0, (textWidth - input.scrollLeft) / innerWidth));
 }
 
 export function useSignInMonti(submitting: boolean) {
@@ -41,30 +41,21 @@ export function useSignInMonti(submitting: boolean) {
 
 	const trackEmail = useCallback((input: HTMLInputElement | null) => {
 		focusFieldRef.current = "email";
-		const { x, y } = caretPoint(input);
-		setLook({ kind: "follow", x, y });
+		setLook({ kind: "follow", ratio: caretRatio(input) });
 	}, []);
 
 	const trackPassword = useCallback((input: HTMLInputElement | null) => {
 		focusFieldRef.current = "password";
-		if (passwordShownRef.current) {
-			const { x, y } = caretPoint(input);
-			setLook({ kind: "peek", x, y });
-		} else {
-			setLook({ kind: "closed" });
-		}
+		if (passwordShownRef.current) setLook({ kind: "peek", ratio: caretRatio(input) });
+		else setLook({ kind: "closed" });
 	}, []);
 
 	const setPasswordShown = useCallback((shown: boolean, input: HTMLInputElement | null) => {
 		passwordShownRef.current = shown;
 		if (focusFieldRef.current !== "password" && !shown) return;
 		focusFieldRef.current = "password";
-		if (shown) {
-			const { x, y } = caretPoint(input);
-			setLook({ kind: "peek", x, y });
-		} else {
-			setLook({ kind: "closed" });
-		}
+		if (shown) setLook({ kind: "peek", ratio: caretRatio(input) });
+		else setLook({ kind: "closed" });
 	}, []);
 
 	const blurField = useCallback(() => {
