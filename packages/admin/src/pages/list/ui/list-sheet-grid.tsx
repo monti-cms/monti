@@ -6,6 +6,7 @@ import type { FolderListing } from "../../../entities/folder/model/shelf.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { withOccurrenceKeys } from "../../../shared/lib/occurrence-keys.ts";
+import { RowContextMenu } from "../../../shared/ui/bulk-context-menu.tsx";
 import { VirtualTiles } from "../../../shared/ui/virtual-list.tsx";
 import type { ColumnDef } from "../model/columns.ts";
 import { extractCoverMediaId, extractPreviewLines, isOutdated } from "../model/rows.ts";
@@ -99,7 +100,12 @@ const EntrySheetTile = memo(function EntrySheetTile({
 			checkboxLabel={m.list.select(displayTitle)}
 			onToggleSelect={(checked, shiftKey) => onToggleSelect(entry.id, checked, shiftKey)}
 			moreMenu={<EntryMoreMenu displayTitle={displayTitle} entry={entry} status={status} actions={actions} size="xs" />}
-			contextMenu={<EntryMenuItems entry={entry} status={status} kind="context" actions={actions} />}
+			contextMenu={
+				<RowContextMenu
+					selected={selected}
+					single={<EntryMenuItems entry={entry} status={status} kind="context" actions={actions} />}
+				/>
+			}
 		/>
 	);
 });

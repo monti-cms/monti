@@ -38,6 +38,13 @@ const PREFS = {
 		}),
 		fallback: { view: "grid" },
 	},
+	/** 휴지통 표 열 너비. */
+	trashView: {
+		schema: z.object({
+			columnWidths: z.record(z.string().min(1), z.number().finite().min(5).max(10000)).optional(),
+		}),
+		fallback: {},
+	},
 	/** 컬렉션별 목록 열 설정(차례 · 숨김 · 너비). */
 	listColumns: {
 		schema: z.record(z.string().min(1), collectionColumns),

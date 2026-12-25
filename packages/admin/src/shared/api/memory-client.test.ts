@@ -490,6 +490,8 @@ describe("폴더 · 미디어 · 휴지통", () => {
 		const [first, second] = items;
 		if (first === undefined || second === undefined) throw new Error("기본 시나리오의 휴지통에 둘 이상 있어야 한다");
 		expect(await client.trash.delete({ id: first.id })).toEqual({ kind: first.kind, id: first.id });
+		expect(await codeOf(client.trash.delete({ ids: [second.id, "없음"] }))).toBe("NOT_FOUND");
+		expect((await client.trash.list({})).some((item) => item.id === second.id)).toBe(true);
 		expect(await client.trash.delete({ ids: [second.id] })).toEqual([{ kind: second.kind, id: second.id }]);
 		const oldest = Math.min(...items.map((item) => item.trashed_at.getTime()));
 		expect(await client.trash.delete({ before: new Date(oldest).toISOString() })).toEqual([]);

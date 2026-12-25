@@ -583,7 +583,7 @@ describe("글 작업의 요청과 결과", () => {
 			{ id: "e-1" },
 			false,
 		]);
-		expect(trashing.invalidate).toHaveBeenCalledTimes(1);
+		expect(trashing.invalidate.mock.calls.map(([arg]) => arg?.queryKey)).toEqual([["entries"], ["trash"]]);
 	});
 
 	it("회귀: 서버가 거절한 작업은 `false`로 끝나 오류를 알리고, 줄이 비어 다음 작업을 받는다", async () => {

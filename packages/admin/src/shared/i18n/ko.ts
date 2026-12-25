@@ -96,6 +96,7 @@ export interface Messages {
 		trashFolderNote: string;
 		folderTrashed: string;
 		restored: string;
+		restoredAsDraft: string;
 		filterAll: string;
 		filterClear: string;
 		filterRemove: (label: string) => string;
@@ -124,7 +125,9 @@ export interface Messages {
 			toolbarLabel: string;
 			selectedCount: (count: number) => string;
 			move: string;
+			moveCount: (count: number) => string;
 			toTrash: string;
+			toTrashCount: (count: number) => string;
 			clear: string;
 			moved: (count: number) => string;
 			trashed: (count: number) => string;
@@ -563,26 +566,35 @@ export interface Messages {
 	trash: {
 		count: (count: number) => string;
 		search: string;
+		kindFilter: string;
 		kindAll: string;
 		empty: string;
-		columns: { name: string; kind: string; expires: string; trashed: string };
-		daysLeft: (days: number) => string;
-		openRestored: string;
-		previewClose: string;
+		columns: { name: string; kind: string; trashed: string };
 		kinds: { entry: string; folder: string; media: string };
 		untitled: string;
 		select: (name: string) => string;
 		more: (name: string) => string;
 		restore: string;
+		restoreCount: (count: number) => string;
 		remove: string;
+		removeCount: (count: number) => string;
+		removeSingleTitle: (name: string) => string;
 		removeTitle: (count: number) => string;
 		removeNote: string;
+		removeFolderNote: string;
 		emptyTitle: string;
 		emptyNote: (count: number) => string;
+		emptyFolderNote: (count: number) => string;
+		restoredEntry: string;
+		restoredFolder: string;
 		restored: (count: number) => string;
+		restoredWithEntries: (count: number) => string;
 		removed: (count: number) => string;
 		emptied: string;
+		deleteMissingError: string;
+		loadErrorTitle: string;
 		blank: { title: string; description: string };
+		noMatch: { title: string; description: string; clear: string };
 	};
 	/** core의 실패 코드(`MontiError.code`)를 화면의 말로. 코드가 없는 실패(연결 끊김)는 `unknown`. */
 	/** 앱 공통 상태 줄과 그 단추가 여는 우하단 창. */
@@ -717,6 +729,7 @@ export const ko: Messages = {
 		trashFolderNote: "폴더와 안의 항목이 휴지통으로 옮겨져요.",
 		folderTrashed: "폴더를 휴지통으로 옮겼어요",
 		restored: "되돌렸어요",
+		restoredAsDraft: "되돌렸어요 (발행된 글은 초안으로 돌아가요)",
 		filterAll: "모두",
 		filterClear: "모두 지우기",
 		filterRemove: (label) => `${label} 필터 지우기`,
@@ -741,7 +754,9 @@ export const ko: Messages = {
 			toolbarLabel: "일괄 작업",
 			selectedCount: (count) => `${count}개 선택`,
 			move: "폴더로 옮기기",
+			moveCount: (count) => `${count.toLocaleString("ko")}개 폴더로 옮기기`,
 			toTrash: "휴지통으로",
+			toTrashCount: (count) => `${count.toLocaleString("ko")}개 휴지통으로`,
 			clear: "고르기 풀기",
 			moved: (count) => `${count}개를 옮겼어요`,
 			trashed: (count) => `${count}개를 휴지통으로 옮겼어요`,
@@ -1201,26 +1216,36 @@ export const ko: Messages = {
 	trash: {
 		count: (count) => `${count.toLocaleString("ko")}개`,
 		search: "이름으로 찾기",
-		kindAll: "모든 종류",
+		kindFilter: "종류",
+		kindAll: "모두",
 		empty: "휴지통 비우기",
-		columns: { name: "이름", kind: "종류", expires: "남은 기간", trashed: "지운 날" },
-		daysLeft: (days) => (days <= 0 ? "곧 삭제" : days === 1 ? "1일 남음" : `${days}일 남음`),
-		openRestored: "열기",
-		previewClose: "미리보기 닫기",
+		columns: { name: "이름", kind: "종류", trashed: "지운 날" },
 		kinds: { entry: "글", folder: "폴더", media: "파일" },
 		untitled: "이름 없음",
 		select: (name) => `${name} 고르기`,
-		more: (name) => `${name} 더 보기`,
+		more: (name) => `${name} 더보기`,
 		restore: "복원",
+		restoreCount: (count) => `${count.toLocaleString("ko")}개 복원`,
 		remove: "영구 삭제",
-		removeTitle: (count) => `${count}개를 영구 삭제할까요?`,
+		removeCount: (count) => `${count.toLocaleString("ko")}개 영구 삭제`,
+		removeSingleTitle: (name) => `«${name}» 항목을 영구 삭제할까요?`,
+		removeTitle: (count) => `${count.toLocaleString("ko")}개를 영구 삭제할까요?`,
 		removeNote: "영구 삭제하면 복원할 수 없어요.",
+		removeFolderNote: "폴더와 함께 버린 항목도 영구 삭제되며 복원할 수 없어요.",
 		emptyTitle: "휴지통을 비울까요?",
 		emptyNote: (count) => `${count.toLocaleString("ko")}개를 모두 영구 삭제해요. 복원할 수 없어요.`,
-		restored: (count) => `${count}개를 복원했어요`,
-		removed: (count) => `${count}개를 영구 삭제했어요`,
+		emptyFolderNote: (count) =>
+			`${count.toLocaleString("ko")}개(폴더와 함께 버린 항목 포함)를 모두 영구 삭제해요. 복원할 수 없어요.`,
+		restoredEntry: "글을 초안으로 복원했어요",
+		restoredFolder: "폴더를 복원했어요 (안의 글은 초안으로 돌아가요)",
+		restored: (count) => `${count.toLocaleString("ko")}개를 복원했어요`,
+		restoredWithEntries: (count) => `${count.toLocaleString("ko")}개를 복원했어요 (글은 초안으로 돌아가요)`,
+		removed: (count) => `${count.toLocaleString("ko")}개를 영구 삭제했어요`,
 		emptied: "휴지통을 비웠어요",
-		blank: { title: "휴지통이 비었어요", description: "지운 글과 파일이 여기에 모여요." },
+		deleteMissingError: "이미 사라진 항목이 있어 삭제하지 않았어요.",
+		loadErrorTitle: "휴지통을 불러오지 못했어요",
+		blank: { title: "휴지통이 비었어요", description: "지운 글, 폴더, 파일이 여기에 모여요." },
+		noMatch: { title: "맞는 항목이 없어요", description: "찾는 말이나 종류를 바꿔 보세요.", clear: "필터 지우기" },
 	},
 	statusBar: {
 		issues: "확인할 일",

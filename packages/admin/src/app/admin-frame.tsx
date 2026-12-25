@@ -29,6 +29,7 @@ import { StatusBarFloating } from "../entities/plugin/ui/status-bar-floating.tsx
 import { StatusBarProvider, useStatusBarState } from "../entities/plugin/ui/status-bar-store.tsx";
 import { StatusBarView } from "../entities/plugin/ui/status-bar-view.tsx";
 import { configQueries, schemaQueries } from "../entities/schema/api/queries.ts";
+import { trashQueries } from "../entities/trash/api/queries.ts";
 import { useAdminClient } from "../shared/api/provider.tsx";
 import { useMessages } from "../shared/i18n/i18n.tsx";
 import { usePref } from "../shared/settings/prefs.ts";
@@ -52,9 +53,12 @@ function useMenuCounts(collections: readonly string[]) {
 		queries: collections.map((collection) => entryQueries.list(client, { collection, draft: true, limit: 1 })),
 	});
 	const media = useQuery(mediaQueries.list(client, { limit: 1 }));
+	const trash = useQuery(trashQueries.list(client));
+	const trashCount = trash.data?.length;
 	return {
 		collection: (index: number) => entries[index]?.data?.total,
 		media: media.data?.total,
+		trash: trashCount && trashCount > 0 ? trashCount : undefined,
 	};
 }
 
@@ -104,7 +108,12 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 						</div>
 					)}
 					<SidebarGroup>
-						<SidebarItem icon={Trash2} active={active === "trash"} onClick={() => navigate({ to: "/trash" })}>
+						<SidebarItem
+							icon={Trash2}
+							count={counts.trash}
+							active={active === "trash"}
+							onClick={() => navigate({ to: "/trash" })}
+						>
 							{m.nav.trash}
 						</SidebarItem>
 						<SidebarItem

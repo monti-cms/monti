@@ -3,6 +3,7 @@ import { Folder as FolderIcon, FolderUp } from "lucide-react";
 import { Fragment, type HTMLAttributes, memo, type ReactNode, type Ref } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { RowContextMenu } from "../../../shared/ui/bulk-context-menu.tsx";
 import { VirtualTiles } from "../../../shared/ui/virtual-list.tsx";
 import { type FolderListing, listingRows } from "../model/shelf.ts";
 import { type FolderMenuActions, FolderMenuItems, FolderMoreMenu } from "./folder-menus.tsx";
@@ -108,7 +109,10 @@ export const FolderTile = memo(function FolderTile({
 	if (!menuActions) return tile;
 	return (
 		<ContextMenu trigger={tile}>
-			<FolderMenuItems folder={folder} kind="context" actions={menuActions} />
+			<RowContextMenu
+				selected={Boolean(selected)}
+				single={<FolderMenuItems folder={folder} kind="context" actions={menuActions} />}
+			/>
 		</ContextMenu>
 	);
 });

@@ -7,6 +7,7 @@ import { FolderShelf } from "../../../entities/folder/ui/folder-shelf.tsx";
 import { mediaFolderHref, mediaMetaText } from "../../../entities/media/model/media-file.ts";
 import { MediaThumb } from "../../../entities/media/ui/media-thumb.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { RowContextMenu } from "../../../shared/ui/bulk-context-menu.tsx";
 import { VirtualTiles } from "../../../shared/ui/virtual-list.tsx";
 import {
 	MediaCanvasMenuItems,
@@ -67,7 +68,12 @@ const MediaFileTile = memo(function MediaFileTile({
 			checkboxLabel={m.media.select(item.filename)}
 			onToggleSelect={(checked, shiftKey) => onToggleSelect(item.id, checked, shiftKey)}
 			moreMenu={<MediaFileMoreMenu item={item} actions={fileActions} disabled={pending} size="xs" />}
-			contextMenu={<MediaFileMenuItems item={item} kind="context" disabled={pending} actions={fileActions} />}
+			contextMenu={
+				<RowContextMenu
+					selected={selected}
+					single={<MediaFileMenuItems item={item} kind="context" disabled={pending} actions={fileActions} />}
+				/>
+			}
 		/>
 	);
 });

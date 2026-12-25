@@ -408,3 +408,26 @@ export const RegressionPopupClearsBars: Story = {
 		await waitFor(() => expect(statusBarTop - box("workspace-floating").bottom).toBe(4));
 	},
 };
+
+export const RegressionTrashSidebarSync: Story = {
+	name: "회귀: 목록에서 글을 휴지통으로 보내면 사이드바 개수가 늘고, 휴지통에서 복원하면 다시 줄어든다",
+	args: { hash: "#/c/posts" },
+	play: async ({ canvas, canvasElement, userEvent }) => {
+		const sidebar = canvasElement.querySelector<HTMLElement>('[data-slot="sidebar"]');
+		if (!sidebar) throw new Error("사이드바가 없다");
+		const trashNav = () => within(sidebar).getByRole("button", { name: /^휴지통/ });
+		await waitFor(() => expect(trashNav()).toHaveTextContent("휴지통3"), { timeout: 5000 });
+		const row = (await canvas.findByRole("link", { name: "초안과 발행본" })).closest("tr") as HTMLElement;
+		await userEvent.click(within(row).getByRole("button", { name: /더보기/ }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "휴지통으로" }));
+		const dialog = await screen.findByRole("alertdialog");
+		await userEvent.click(within(dialog).getByRole("button", { name: "휴지통으로" }));
+		await waitFor(() => expect(trashNav()).toHaveTextContent("휴지통4"));
+
+		await userEvent.click(trashNav());
+		await waitFor(() => expect(canvas.getByRole("heading", { name: /^휴지통.*4개/ })).toBeVisible(), { timeout: 5000 });
+		await userEvent.click(canvas.getByRole("button", { name: /post-.* 더보기/ }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "복원" }));
+		await waitFor(() => expect(trashNav()).toHaveTextContent("휴지통3"));
+	},
+};

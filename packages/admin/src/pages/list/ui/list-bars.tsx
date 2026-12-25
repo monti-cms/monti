@@ -1,5 +1,6 @@
-import { Button, LocaleMenu } from "@monti-cms/ui";
-import { MixedBulkBar } from "../../../entities/folder/ui/mixed-bulk-bar.tsx";
+import { Button, ContextMenuItem, Icon, LocaleMenu } from "@monti-cms/ui";
+import { RotateCcw, Upload } from "lucide-react";
+import { MixedBulkBar, MixedBulkContextMenu } from "../../../entities/folder/ui/mixed-bulk-bar.tsx";
 import { StatusBarStart, useStatusBarContext } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { localeName } from "../../../shared/i18n/format.ts";
@@ -78,5 +79,35 @@ export function ListBulkBar({
 				{copy.unpublish}
 			</Button>
 		</MixedBulkBar>
+	);
+}
+
+/** 둘 이상 고른 상태에서 선택된 행·타일을 우클릭할 때 여는 목록 일괄 컨텍스트 메뉴. */
+export function ListBulkContextMenu({
+	count,
+	pending,
+	publishIds,
+	unpublishIds,
+	onBulkMove,
+	onBulkPublish,
+	onBulkUnpublish,
+	onBulkTrash,
+}: Omit<ListBulkBarProps, "onClear">) {
+	const copy = usePublishCopy();
+	return (
+		<MixedBulkContextMenu count={count} pending={pending} onBulkMove={onBulkMove} onBulkTrash={onBulkTrash}>
+			{publishIds.length > 0 ? (
+				<ContextMenuItem disabled={pending} onClick={() => onBulkPublish(publishIds)}>
+					<Icon icon={Upload} size="sm" />
+					<span>{copy.publish}</span>
+				</ContextMenuItem>
+			) : null}
+			{unpublishIds.length > 0 ? (
+				<ContextMenuItem disabled={pending} onClick={() => onBulkUnpublish(unpublishIds)}>
+					<Icon icon={RotateCcw} size="sm" />
+					<span>{copy.unpublish}</span>
+				</ContextMenuItem>
+			) : null}
+		</MixedBulkContextMenu>
 	);
 }

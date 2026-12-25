@@ -135,8 +135,11 @@ export const trash: Handlers<"trash"> = {
 			const item = found(state.trash, input.id, "휴지통 항목");
 			return { out: refOf(item), next: takenOut(state, [item], false) };
 		}
+		if ("ids" in input) {
+			const picked = [...new Set(input.ids)].map((id) => found(state.trash, id, "휴지통 항목"));
+			return { out: picked.map(refOf), next: takenOut(state, picked, false) };
+		}
 		const picked = state.trash.filter((item) => {
-			if ("ids" in input) return input.ids.includes(item.id);
 			if ("before" in input) return item.trashed_at < new Date(input.before);
 			return true;
 		});

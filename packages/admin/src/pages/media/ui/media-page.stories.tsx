@@ -1872,3 +1872,29 @@ export const RegressionComposingEnterDoesNotSubmit: Story = {
 		expect(composingSpy.mock.calls.filter(([input]) => "name" in input)).toEqual([]);
 	},
 };
+
+export const RegressionMediaBulkContextMenu: Story = {
+	name: "회귀: 미디어 표에서 Shift 다중 선택 후 선택된 행을 우클릭하면 선택 전체를 휴지통으로 보낸다",
+	render: () => {
+		resetMediaPrefs();
+		localStorage.setItem("monti.admin.mediaView", JSON.stringify({ view: "list" }));
+		const client = createStoryClient(() => ({
+			media: [
+				makeMedia("m-1", "one.png", { hoursAgo: 1 }),
+				makeMedia("m-2", "two.png", { hoursAgo: 2 }),
+				makeMedia("m-3", "three.png", { hoursAgo: 3 }),
+			],
+		}));
+		return <MediaStoryHarness client={client} />;
+	},
+	play: async ({ canvasElement, userEvent: user }) => {
+		const canvas = within(canvasElement);
+		const firstLink = await canvas.findByRole("link", { name: "one.png" });
+		await user.click(canvas.getByRole("checkbox", { name: "one.png 고르기" }));
+		await shiftClick(user, canvas.getByRole("checkbox", { name: "two.png 고르기" }));
+		fireEvent.contextMenu(firstLink.closest("tr") as HTMLElement);
+		await user.click(await within(document.body).findByRole("menuitem", { name: "2개 휴지통으로" }));
+		await waitFor(() => expect(canvas.queryByRole("link", { name: "two.png" })).toBeNull());
+		expect(canvas.getByRole("link", { name: "three.png" })).toBeVisible();
+	},
+};

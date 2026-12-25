@@ -4,6 +4,7 @@ import { memo } from "react";
 import type { MediaItem } from "../../../data/types.ts";
 import { formatBytes, mediaKindLabel } from "../../../entities/media/model/media-file.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { RowContextMenu } from "../../../shared/ui/bulk-context-menu.tsx";
 import { type MediaFileMenuActions, MediaFileMenuItems, MediaFileMoreMenu, mediaFileHref } from "./media-menus.tsx";
 
 function rowIconOf(mimeType: string) {
@@ -84,7 +85,10 @@ export const MediaTableRow = memo(function MediaTableRow({
 				</TableRow>
 			}
 		>
-			<MediaFileMenuItems item={item} kind="context" disabled={pending} actions={fileActions} />
+			<RowContextMenu
+				selected={selected}
+				single={<MediaFileMenuItems item={item} kind="context" disabled={pending} actions={fileActions} />}
+			/>
 		</ContextMenu>
 	);
 });

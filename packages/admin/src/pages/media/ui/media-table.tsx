@@ -12,14 +12,14 @@ import {
 } from "../../../entities/media/model/media-file.ts";
 import { mediaKindOptionLabel } from "../../../entities/media/model/media-kind.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { type ActiveFilterChip, DataTableActiveFilters, useResizableColumns } from "../../../shared/ui/data-table.tsx";
-import { VirtualTableBody } from "../../../shared/ui/virtual-list.tsx";
 import {
-	MediaCanvasMenuItems,
-	type MediaFileMenuActions,
-	MediaKindColumnFilter,
-	MediaSortColumnButton,
-} from "./media-menus.tsx";
+	type ActiveFilterChip,
+	DataTableActiveFilters,
+	SortColumnButton,
+	useResizableColumns,
+} from "../../../shared/ui/data-table.tsx";
+import { VirtualTableBody } from "../../../shared/ui/virtual-list.tsx";
+import { MediaCanvasMenuItems, type MediaFileMenuActions, MediaKindColumnFilter } from "./media-menus.tsx";
 import { MediaTableRow } from "./media-table-row.tsx";
 
 const MEDIA_RESIZABLE_COLUMNS = [
@@ -127,7 +127,7 @@ export function MediaTable({
 									{...getHeadProps(0, m.list.resizeColumn(m.media.name))}
 									aria-sort={sort === "filename" ? (order === "asc" ? "ascending" : "descending") : "none"}
 								>
-									<MediaSortColumnButton
+									<SortColumnButton
 										label={m.media.name}
 										active={sort === "filename"}
 										order={order}
@@ -143,7 +143,7 @@ export function MediaTable({
 									{...getHeadProps(2, m.list.resizeColumn(m.media.size))}
 									aria-sort={sort === "size" ? (order === "asc" ? "ascending" : "descending") : "none"}
 								>
-									<MediaSortColumnButton
+									<SortColumnButton
 										label={m.media.size}
 										active={sort === "size"}
 										order={order}
@@ -156,7 +156,7 @@ export function MediaTable({
 									{...getHeadProps(3, m.list.resizeColumn(m.media.created))}
 									aria-sort={sort === "created_at" ? (order === "asc" ? "ascending" : "descending") : "none"}
 								>
-									<MediaSortColumnButton
+									<SortColumnButton
 										label={m.media.created}
 										active={sort === "created_at"}
 										order={order}

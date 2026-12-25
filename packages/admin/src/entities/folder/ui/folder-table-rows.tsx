@@ -3,6 +3,7 @@ import { Folder as FolderIcon, FolderUp } from "lucide-react";
 import { type HTMLAttributes, memo, type ReactNode, type Ref, type SyntheticEvent } from "react";
 import type { Folder } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { RowContextMenu } from "../../../shared/ui/bulk-context-menu.tsx";
 import { type FolderMenuActions, FolderMenuItems, FolderMoreMenu } from "./folder-menus.tsx";
 
 // 폴더 줄은 글 · 파일 줄과 같은 열을 쓴다: 체크박스 칸, 제목 열에만 아이콘과 이름, 나머지 열은 빈칸, 끝에 메뉴 칸.
@@ -150,7 +151,10 @@ export const SharedFolderTableRow = memo(function SharedFolderTableRow({
 				</TableRow>
 			}
 		>
-			<FolderMenuItems folder={folder} kind="context" actions={actions} />
+			<RowContextMenu
+				selected={selected}
+				single={<FolderMenuItems folder={folder} kind="context" actions={actions} />}
+			/>
 		</ContextMenu>
 	);
 });

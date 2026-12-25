@@ -8,6 +8,7 @@ import {
 	type SharedFolderTableRowProps,
 } from "../../../entities/folder/ui/folder-table-rows.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { RowContextMenu } from "../../../shared/ui/bulk-context-menu.tsx";
 import { type ColumnDef, columnAlign } from "../model/columns.ts";
 import { summarizeValues } from "../model/rows.ts";
 import {
@@ -197,7 +198,10 @@ export const EntryTableRow = memo(function EntryTableRow({
 				</TableRow>
 			}
 		>
-			<EntryMenuItems entry={entry} status={status} kind="context" actions={actions} />
+			<RowContextMenu
+				selected={selected}
+				single={<EntryMenuItems entry={entry} status={status} kind="context" actions={actions} />}
+			/>
 		</ContextMenu>
 	);
 });
