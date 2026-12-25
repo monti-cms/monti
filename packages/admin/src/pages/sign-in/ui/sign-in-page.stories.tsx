@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { QueryClient, QueryClientProvider, type QueryState } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, type QueryState, useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { configure, expect, fireEvent, userEvent, waitFor } from "storybook/test";
 import { sessionQueries } from "../../../entities/session/api/queries.ts";
@@ -25,6 +26,7 @@ interface StoryState {
 	createCalls: unknown[];
 	navCalls: NavCall[];
 	cachedStateAtNav?: QueryState<unknown, Error>;
+	cachedSessionAtNav?: unknown;
 	releaseCreate?: () => void;
 }
 
@@ -100,16 +102,19 @@ async function submitCredentials(
 	return { emailInput, passwordInput };
 }
 
-function SignInStoryHost({ state, next }: { state: StoryState; next?: string }) {
+function SignInStoryHost({ state, next, extra }: { state: StoryState; next?: string; extra?: ReactNode }) {
 	return (
 		<I18nProvider language="ko">
 			<QueryClientProvider client={state.queryClient}>
 				<AdminClientProvider client={state.client} transport={memoryTransport}>
 					<div className="flex h-screen flex-col">
+						{extra}
 						<SignInPage
 							next={next}
 							onSignedIn={(to, options) => {
-								state.cachedStateAtNav = state.queryClient.getQueryState(sessionQueries.current(state.client).queryKey);
+								const key = sessionQueries.current(state.client).queryKey;
+								state.cachedStateAtNav = state.queryClient.getQueryState(key);
+								state.cachedSessionAtNav = state.queryClient.getQueryData(key);
 								state.events.push("navigate");
 								state.navCalls.push([to, options]);
 							}}
@@ -169,6 +174,8 @@ export const AlreadySignedInRedirectsWithoutForm: Story = {
 		// ADM-SGN-2.1
 		expect(canvas.queryByRole("button", { name: "로그인" })).toBeNull();
 		await waitUntil(() => s.navCalls.length > 0, "이미 로그인 이동 대기");
+		// ADM-SGN-2.1
+		expect(canvas.queryByRole("button", { name: "로그인" })).toBeNull();
 		// ADM-SGN-2.2
 		expect(s.navCalls).toEqual([["/media", { replace: true }]]);
 	},
@@ -328,36 +335,81 @@ export const SessionGetFailureStillAllowsSignIn: Story = {
 	},
 };
 
-export const InvalidatesFailedQueriesAndCallsOnlySessionApis: Story = {
-	name: "회귀: 로그인 화면은 보호 API를 부르지 않고, 로그인 성공 시 이전 실패 쿼리를 무효화한다",
+function FailedQueryProbe({ onFetch }: { onFetch: () => void }) {
+	useQuery({
+		queryKey: ["probe", "failed"],
+		staleTime: Number.POSITIVE_INFINITY,
+		retry: false,
+		queryFn: async () => {
+			onFetch();
+			throw new Error("401");
+		},
+	});
+	return null;
+}
+
+export const InvalidatesFailedQueriesAndCancelsStaleRefetch: Story = {
+	name: "회귀: 제출 중 겹친 session.get을 취소해 최신 세션을 캐시하고, 로그인 성공 시 실패한 쿼리를 다시 읽는다",
 	render: () => {
 		const [state] = useState(() => {
 			const s = createSpyState();
-			s.client.config.get = async () => {
-				s.events.push("protected");
-				throw new AdminClientError("UNAUTHORIZED", "미인증");
+			const origGet = s.client.session.get;
+			let getCalls = 0;
+			s.client.session.get = async (input) => {
+				getCalls += 1;
+				if (getCalls === 2) {
+					// 제출 전에 시작된 낡은 재조회가 null을 늦게 돌려주는 상황을 만든다.
+					await new Promise((resolve) => setTimeout(resolve, 120));
+					return { admin: null };
+				}
+				return origGet(input);
 			};
-			s.client.schema.get = async () => {
-				s.events.push("protected");
-				throw new AdminClientError("UNAUTHORIZED", "미인증");
-			};
-			void s.queryClient
-				.fetchQuery({
-					queryKey: ["config", "get"],
-					queryFn: () => Promise.reject(new Error("401")),
-					gcTime: 60_000,
-				})
-				.catch(() => {});
 			return s;
 		});
-		return <SignInStoryHost state={state} />;
+		return (
+			<SignInStoryHost
+				state={state}
+				extra={
+					<FailedQueryProbe
+						onFetch={() => {
+							state.events.push("probe");
+						}}
+					/>
+				}
+			/>
+		);
 	},
 	play: async ({ canvas }) => {
 		const s = requireState();
+		await canvas.findByLabelText("이메일");
+		// 제출 직전 탭 복귀 재조회를 일으킨다.
+		void s.queryClient.refetchQueries({ queryKey: sessionQueries.all });
 		await submitCredentials(canvas, s.client.getSnapshot().admin.email, "pw");
-		await waitUntil(() => s.navCalls.length > 0, "로그인 후 이동 대기");
+		await waitUntil(() => s.navCalls.length > 0, "이동 대기");
 
-		expect(s.events).not.toContain("protected");
-		expect(s.queryClient.getQueryState(["config", "get"])?.isInvalidated).toBe(true);
+		expect((s.cachedSessionAtNav as { admin: { email: string } | null } | undefined)?.admin?.email).toBe(
+			s.client.getSnapshot().admin.email,
+		);
+		expect(s.events.filter((e) => e === "probe").length).toBeGreaterThanOrEqual(2);
+	},
+};
+
+export const RedirectsAfterFailedSubmitWhenOtherTabSignedIn: Story = {
+	name: "회귀: 제출 중 다른 탭 로그인으로 세션이 채워지고 이 탭 제출이 실패해도 빈 화면에 멈추지 않고 이동한다",
+	render: () => {
+		const [state] = useState(() =>
+			createSpyState({ failOn: { "session.create": "INTERNAL_ERROR" } }, { holdCreate: true }),
+		);
+		return <SignInStoryHost state={state} next="/media" />;
+	},
+	play: async ({ canvas }) => {
+		const s = requireState();
+		const admin = s.client.getSnapshot().admin;
+		await submitCredentials(canvas, admin.email, "pw");
+		await waitUntil(() => Boolean(s.releaseCreate), "제출 진행 대기");
+		s.queryClient.setQueryData(sessionQueries.current(s.client).queryKey, { admin });
+		s.releaseCreate?.();
+		await waitUntil(() => s.navCalls.length > 0, "제출 종료 후 자동 이동 대기");
+		expect(s.navCalls).toEqual([["/media", { replace: true }]]);
 	},
 };

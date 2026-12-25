@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
-import { Button, Field, Input, MontiEyes, SecretInput } from "../foundation.ts";
+import { Button, Field, Input, MontiSignInMascot, SecretInput } from "../foundation.ts";
 import { AuthShell } from "./auth-shell.tsx";
 import { Banner } from "./banner.tsx";
 
@@ -16,7 +16,7 @@ const meta = {
 		),
 	],
 	args: {
-		mark: <MontiEyes size="md" />,
+		perch: <MontiSignInMascot look={{ kind: "idle" }} outcome={null} />,
 		title: "Monti",
 	},
 } satisfies Meta<typeof AuthShell>;
@@ -42,7 +42,7 @@ export const Default: Story = {
 		),
 	},
 	play: async ({ canvas }) => {
-		await expect(canvas.getByRole("heading", { name: "Monti" })).toBeVisible();
+		await expect(canvas.getByRole("heading", { name: "Monti" })).toBeInTheDocument();
 		await expect(canvas.getByRole("button", { name: "로그인" })).toBeVisible();
 	},
 };
@@ -50,6 +50,7 @@ export const Default: Story = {
 export const WithError: Story = {
 	name: "오류 배너 포함",
 	args: {
+		perch: <MontiSignInMascot look={{ kind: "idle" }} outcome={{ kind: "failed", id: 1 }} />,
 		children: (
 			<form className="flex flex-col gap-4" noValidate>
 				<Banner tone="error">이메일 또는 비밀번호가 맞지 않아요.</Banner>

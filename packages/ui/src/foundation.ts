@@ -88,6 +88,12 @@ export {
 	ThinkingIndicator,
 	type ThinkingIndicatorProps,
 } from "./primitives/monti-motion.tsx";
+export {
+	type MontiSignInLook,
+	MontiSignInMascot,
+	type MontiSignInMascotProps,
+	type MontiSignInOutcome,
+} from "./primitives/monti-sign-in-mascot.tsx";
 export { SecretInput, type SecretInputProps } from "./primitives/secret-input.tsx";
 export {
 	SegmentedControl,
