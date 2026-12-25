@@ -11,7 +11,7 @@
 > - **미인증 진입점 경계 (`HTTP-HDL-2`, `HTTP-HDL-3`, `HTTP-HDL-15`)**: 로그인 화면은 미인증 상태에서 열리므로 보호된 엔드포인트(`config.get`, `schema.get`, `entries.list` 등)를 호출하지 않는다. 사용하는 API는 `session.get({ token: "" })`과 `session.create({ email, password })`뿐이다. HTTP의 `session.create`는 `{ ok: true }`만 돌려주므로 반환값을 쓰지 않는다.
 > - **최초 관리자 생성 제외**: `AdminClient`가 `admin` 리소스를 제외하고 있으므로 이 화면에 회원가입·초기 계정 생성 폼을 두지 않는다.
 > - **입력 · 제출 계약**: 이메일은 앞뒤 공백만 정리하고 대소문자를 바꾸지 않으며, core `admin.create`와 같은 `z.email()` 기준으로 검증한다. 비밀번호는 공백도 유효한 문자로 보아 자르지 않고 원문 그대로 전송한다. 제출은 `Enter` 키와 `로그인` 버튼 클릭 모두 지원하며, 로그인 성공 후 `session.get`을 다시 조회(재조회 실패 시 옛 `null` 세션 캐시를 제거)하고 로그인 전에 실패한 쿼리를 무효화한 뒤 `replace: true`로 이동한다.
-> - **보호 경로 가드 분리**: 로그인하지 않은 사용자를 보호 화면에서 `#/sign-in?next=...`로 보내는 `AdminFrame` 가드와 로그아웃 시 세션 캐시 정리는 별도 `docs/acceptance/admin/app.md` 슬라이스에서 다룬다.
+> - **보호 경로 가드**: 로그인하지 않은 사용자를 보호 화면에서 `#/sign-in?next=...`로 보내는 `AdminFrame` 가드와 로그아웃 시 세션 캐시 정리는 [`docs/acceptance/admin/app.md`](../app.md)에서 다룬다.
 > - **시각 · 촉감 검증**: 여백·크기·색·모션 감각은 이 문서에 적지 않고 [`docs/refactor/admin.md`](../../../refactor/admin.md) 6절의 브라우저 3단계 검수와 오너 `agentation` 리뷰에서 확인한다.
 
 ---
@@ -148,10 +148,10 @@
 <details>
 <summary><strong><code>ADM-SGN-10</code></strong> <code>[unit]</code> 로그인 후 복귀 주소 정규화가 안전한 내부 경로만 허용하고 외부 주소나 루프 경로는 기본 경로로 바꾼다</summary>
 
-- **전제**: 안전한 내부 경로(`"/c/posts?folder=1"`, `"/trash"`)와 위험·비정상 주소(`undefined`, `""`, `"https://evil.dev"`, `"//evil.dev"`, `"/\\evil.dev"`, `"javascript:alert(1)"`, `"/a\nb"`, `"/%E0%A4%A"`, `"/sign-in"`, `"/sign-in/"`, `"/Sign-In"`, `"/%73ign-in"`, `"/sign-in#x"`, `"/sign-in?next=/c/posts"`)가 있다
+- **전제**: 안전한 내부 경로(`"/c/posts?folder=1"`, `"/trash"`)와 위험·비정상 주소(`undefined`, `""`, `"https://evil.dev"`, `"//evil.dev"`, `"/\\evil.dev"`, `"javascript:alert(1)"`, `"/a\nb"`, `"/%E0%A4%A"`, `"/sign-in"`, `"/sign-in/"`, `"/Sign-In"`, `"/%73ign-in"`, `"/sign-in#x"`, `"/sign-in?next=/c/posts"`, `"/./sign-in"`, `"/c/../sign-in"`, `"/%2e/sign-in"`)가 있다
 - **행동**: 각 주소에 `safeNextPath`를 호출한다
 - **결과**:
   - `ADM-SGN-10.1` 안전한 내부 경로는 그대로 돌려준다
-  - `ADM-SGN-10.2` `/` 하나로 시작하지 않거나 제어 문자·디코딩 불가능한 문자열을 포함하거나 디코딩한 첫 구간이 대소문자 구분 없이 `sign-in`인 주소는 모두 `"/"`로 돌려준다
+  - `ADM-SGN-10.2` `/` 하나로 시작하지 않거나 제어 문자·디코딩 불가능한 문자열·`.`/`..` 경로 구간을 포함하거나 디코딩한 첫 구간이 대소문자 구분 없이 `sign-in`인 주소는 모두 `"/"`로 돌려준다
 
 </details>
