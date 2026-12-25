@@ -9,10 +9,10 @@ if (first === undefined || second === undefined) throw new Error("기본 시나�
 
 describe("글 한 편", () => {
 	it("제목은 스키마가 없으면 title·name 문자열을, 스키마가 있으면 대표 text 필드 값을 읽는다", () => {
-		expect(titleOf({ ...first, fields: { title: "제목", name: "이름" } })).toBe("제목");
-		expect(titleOf({ ...first, fields: { name: "이름" } })).toBe("이름");
-		expect(titleOf({ ...first, fields: { title: 42, name: "이름" } })).toBe("이름");
-		expect(titleOf({ ...first, fields: {} })).toBe("");
+		expect(titleOf({ ...first, fields: { title: "제목", name: "이름" } }, undefined)).toBe("제목");
+		expect(titleOf({ ...first, fields: { name: "이름" } }, undefined)).toBe("이름");
+		expect(titleOf({ ...first, fields: { title: 42, name: "이름" } }, undefined)).toBe("이름");
+		expect(titleOf({ ...first, fields: {} }, undefined)).toBe("");
 		const custom = {
 			locales: ["ko"],
 			collections: {

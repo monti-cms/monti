@@ -1,9 +1,11 @@
 import { Icon, ItemLink, Skeleton } from "@monti-cms/ui";
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { FileText } from "lucide-react";
 import { useMemo } from "react";
 import type { MediaDetail } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
+import { titleOf } from "../../../entities/entry/model/entry.ts";
+import { schemaQueries } from "../../../entities/schema/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { dedupeMediaUses } from "../model/media-model.ts";
@@ -26,6 +28,7 @@ export function MediaDetailUsesSection({
 }) {
 	const m = useMessages();
 	const client = useAdminClient();
+	const schemaQuery = useQuery(schemaQueries.get(client));
 
 	const uniqueUses = useMemo(() => dedupeMediaUses(uses), [uses]);
 	const entryUses = useMemo(() => uniqueUses.filter((use) => use.source_kind === "entry"), [uniqueUses]);
@@ -62,11 +65,7 @@ export function MediaDetailUsesSection({
 								</li>
 							);
 						}
-						const rawTitle =
-							(typeof entry?.fields.title === "string" && entry.fields.title.trim()) ||
-							(typeof entry?.fields.name === "string" && entry.fields.name.trim()) ||
-							entry?.slug ||
-							"";
+						const rawTitle = entry ? titleOf(entry, schemaQuery.data).trim() || entry.slug || "" : "";
 						const title = rawTitle || m.list.untitled;
 						const canOpen = Boolean(entry && onOpenEntry);
 						const href = entry

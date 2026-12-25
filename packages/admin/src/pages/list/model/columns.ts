@@ -140,7 +140,7 @@ export function deriveColumns(collection: Collection, labels: ColumnLabels): Col
 		label: titleField?.label ?? labels.title,
 		kind: "title",
 		fieldType: titleField?.type ?? "text",
-		sortable: true,
+		sortable: titleKey !== undefined,
 		filterable: false,
 		required: true,
 		defaultVisible: true,

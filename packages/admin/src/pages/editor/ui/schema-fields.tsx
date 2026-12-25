@@ -161,7 +161,7 @@ function SchemaField({
 					many={field.many}
 					choices={(relationsByCollection[field.to] ?? []).map((entry) => ({
 						value: entry.id,
-						label: titleOf(entry, shared.schema) || m.list.untitled,
+						label: titleOf(entry, shared.schema).trim() || entry.slug || m.list.untitled,
 					}))}
 					creating={shared.creatingRelation}
 					onCreateOption={

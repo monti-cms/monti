@@ -8,7 +8,7 @@ import { representativeTextFieldKey, representativeTextValue } from "../../../sh
 export const NEW_ENTRY = "new";
 
 /** 글의 보이는 제목: 스키마가 있으면 대표 `text` 필드(`title` → `name` → 첫 `text` 필드) 값, 없으면 `title`·`name` 문자열. 빈 글자면 빈 글자. */
-export function titleOf(entry: Entry, schema?: Schema): string {
+export function titleOf(entry: Entry, schema: Schema | undefined): string {
 	if (schema !== undefined) {
 		return representativeTextValue(entry.fields, schema.collections[entry.collection]?.fields);
 	}

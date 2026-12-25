@@ -140,7 +140,7 @@ function confirmCopy({ trash }: Messages, state: TrashConfirmState | null, total
 	};
 }
 
-/** 영구 삭제 · 휴지통 비우기 확인 대화창. 닫히는 애니메이션 동안 직전 문구를 유지한다. */
+/** 영구 삭제 · 휴지통 비우기 확인 대화창. 열려 있는 동안 최신 문구를 계산하고, 닫히는 애니메이션 동안은 직전 문구를 고정한다. */
 export function TrashConfirmDialog({
 	state,
 	totalCount,
@@ -155,10 +155,9 @@ export function TrashConfirmDialog({
 	onConfirm: () => void;
 }) {
 	const m = useMessages();
-	const lastStateRef = useRef<TrashConfirmState | null>(null);
-	if (state !== null) lastStateRef.current = state;
-	const shown = state ?? lastStateRef.current;
-	const copy = confirmCopy(m, shown, totalCount, hasAnyFolder);
+	const lastCopyRef = useRef(confirmCopy(m, state, totalCount, hasAnyFolder));
+	if (state !== null) lastCopyRef.current = confirmCopy(m, state, totalCount, hasAnyFolder);
+	const copy = lastCopyRef.current;
 	return (
 		<ConfirmDialog
 			open={state !== null}

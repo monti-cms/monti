@@ -690,3 +690,43 @@ export const RegressionBulkContextMenu: Story = {
 		await waitFor(() => expect(rowTexts(canvasElement)).toEqual(["banner-wide.png"]));
 	},
 };
+
+export const RegressionMediaFallbackAndSelectionReset: Story = {
+	name: "회귀: url이 없는 이미지와 비이미지 미디어는 아이콘으로 표시되고 검색·정렬 변경 시 선택이 초기화된다",
+	render: () => {
+		const client = createTrashClient([
+			makeTrashItem("t-img-nourl", "media", "missing-storage.png", 1, { mime_type: "image/png", url: null }),
+			makeTrashItem("t-pdf", "media", "report.pdf", 2, {
+				mime_type: "application/pdf",
+				url: "/fixture-media/file.svg",
+			}),
+		]);
+		return <TrashStoryHost client={client} />;
+	},
+	play: async ({ canvas, canvasElement, userEvent: user }) => {
+		await waitUntil(() => rowTexts(canvasElement).length === 2, "2개 항목이 아직 안 뜸");
+		const rows = Array.from(canvasElement.querySelectorAll("tbody tr:not([data-slot='table-spacer'])"));
+		expect(
+			rows.map((row) => {
+				const cells = row.querySelectorAll("td");
+				return [cells[1]?.textContent?.trim(), cells[2]?.textContent?.trim(), cells[1]?.querySelector("img") !== null];
+			}),
+		).toEqual([
+			["missing-storage.png", "PNG 이미지", false],
+			["report.pdf", "PDF 파일", false],
+		]);
+
+		// 정렬 변경 시 선택 초기화
+		await user.click(canvas.getByRole("checkbox", { name: "missing-storage.png 고르기" }));
+		await canvas.findByRole("toolbar", { name: "일괄 작업" });
+		await user.click(canvas.getByRole("button", { name: "이름" }));
+		await waitFor(() => expect(canvas.queryByRole("toolbar", { name: "일괄 작업" })).toBeNull());
+
+		// 검색 변경 시 선택 초기화
+		await user.click(canvas.getByRole("checkbox", { name: "report.pdf 고르기" }));
+		await canvas.findByRole("toolbar", { name: "일괄 작업" });
+		const search = canvas.getByRole("searchbox", { name: "이름으로 찾기" });
+		await user.type(search, "report{Enter}");
+		await waitFor(() => expect(canvas.queryByRole("toolbar", { name: "일괄 작업" })).toBeNull());
+	},
+};
