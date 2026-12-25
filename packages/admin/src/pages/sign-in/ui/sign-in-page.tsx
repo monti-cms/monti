@@ -2,7 +2,7 @@ import { AuthShell, Banner, Button, Field, Input, MontiSignInMascot, SecretInput
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import pkg from "../../../../package.json";
-import { sessionQueries } from "../../../entities/session/api/queries.ts";
+import { clearProtectedQueries, sessionQueries } from "../../../entities/session/api/queries.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -58,7 +58,8 @@ export function SignInPage({ next, onSignedIn }: SignInPageProps) {
 	useEffect(() => {
 		if (submitting) return;
 		if (sessionQuery.data?.admin) navigateOnce();
-	}, [navigateOnce, sessionQuery.data?.admin, submitting]);
+		else if (sessionQuery.data?.admin === null) clearProtectedQueries(queryClient);
+	}, [navigateOnce, queryClient, sessionQuery.data?.admin, submitting]);
 
 	useEffect(() => {
 		if (submitting || !focusPasswordRef.current) return;

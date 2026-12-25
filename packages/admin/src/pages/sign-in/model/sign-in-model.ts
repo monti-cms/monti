@@ -32,10 +32,11 @@ function hasControlChar(value: string): boolean {
 
 /**
  * 로그인 후 복귀 주소 정규화.
- * `/` 하나로 시작하고 디코딩 가능한 문자열이며 제어 문자가 없고, 디코딩한 첫 경로 구간이 대소문자 구분 없이 `sign-in`이 아닌 내부 경로만 허용한다.
+ * `/` 하나로 시작하고 디코딩 가능한 문자열이며 제어 문자·경로 내 `\`·`.`/`..` 구간이 없고,
+ * 디코딩한 첫 경로 구간이 대소문자 구분 없이 `sign-in`이 아닌 내부 경로만 허용한다.
  */
 export function safeNextPath(next: string | undefined): string {
-	if (!next?.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/";
+	if (!next?.startsWith("/") || next.startsWith("//")) return "/";
 	let decoded: string;
 	try {
 		decoded = decodeURIComponent(next);
@@ -44,7 +45,16 @@ export function safeNextPath(next: string | undefined): string {
 	}
 	if (hasControlChar(decoded)) return "/";
 	const rawPathname = next.split(/[?#]/, 1)[0];
-	const firstSegment = decodeURIComponent(rawPathname.slice(1).split("/", 1)[0]).toLowerCase();
+	if (decodeURIComponent(rawPathname).includes("\\")) return "/";
+	const segments = rawPathname.slice(1).split("/");
+	if (
+		segments.some((segment) => {
+			const value = decodeURIComponent(segment);
+			return value === "." || value === "..";
+		})
+	)
+		return "/";
+	const firstSegment = decodeURIComponent(segments[0]).toLowerCase();
 	if (firstSegment === "sign-in") return "/";
 	return next;
 }

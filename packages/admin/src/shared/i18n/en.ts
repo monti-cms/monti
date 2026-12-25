@@ -27,6 +27,7 @@ export const en: Messages = {
 		credentials: "The email or password is wrong.",
 		locked: "Try again in a minute.",
 		other: "Could not sign in. Try again.",
+		sessionLoadError: "Could not verify your session",
 	},
 	publishCopy: {
 		post: {

@@ -61,6 +61,7 @@ export interface Messages {
 		credentials: string;
 		locked: string;
 		other: string;
+		sessionLoadError: string;
 	};
 	publishCopy: { post: PublishCopy; item: PublishCopy };
 	list: {
@@ -643,6 +644,7 @@ export const ko: Messages = {
 		credentials: "이메일 또는 비밀번호가 맞지 않아요.",
 		locked: "1분 뒤에 다시 시도해 주세요.",
 		other: "로그인하지 못했어요. 다시 시도해 주세요.",
+		sessionLoadError: "세션을 확인하지 못했어요",
 	},
 	publishCopy: {
 		post: {

@@ -33,6 +33,8 @@ describe("sign-in-model", () => {
 		// ADM-SGN-10.1
 		expect(safeNextPath("/c/posts?folder=1")).toBe("/c/posts?folder=1");
 		// ADM-SGN-10.1
+		expect(safeNextPath("/c/posts?q=../a")).toBe("/c/posts?q=../a");
+		// ADM-SGN-10.1
 		expect(safeNextPath("/trash")).toBe("/trash");
 		// ADM-SGN-10.1
 		expect(safeNextPath("/sign-in-help")).toBe("/sign-in-help");
@@ -56,6 +58,11 @@ describe("sign-in-model", () => {
 			"/%73ign-in",
 			"/sign-in#x",
 			"/sign-in?next=/c/posts",
+			"/./sign-in",
+			"/c/../sign-in",
+			"/%2e/sign-in",
+			"/c\\..\\sign-in",
+			"/c/%5c../sign-in",
 		];
 		for (const candidate of rejected) {
 			// ADM-SGN-10.2

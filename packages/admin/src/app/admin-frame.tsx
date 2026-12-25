@@ -33,6 +33,7 @@ import { trashQueries } from "../entities/trash/api/queries.ts";
 import { useAdminClient } from "../shared/api/provider.tsx";
 import { useMessages } from "../shared/i18n/i18n.tsx";
 import { usePref } from "../shared/settings/prefs.ts";
+import { SessionGuard } from "./session-guard.tsx";
 
 // 앱 최상위 틀(`WorkspaceShell` + `Sidebar`). 사이드바는 접으면 아이콘 줄로 남는다.
 // 화면 아래 공통 상태 줄과 우하단 창은 여기 하나만 서서, 화면을 옮겨도 열린 팝업이 남는다.
@@ -179,9 +180,11 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 
 export function AdminFrame({ children }: { children: ReactNode }) {
 	return (
-		<StatusBarProvider>
-			<FrameShell>{children}</FrameShell>
-		</StatusBarProvider>
+		<SessionGuard>
+			<StatusBarProvider>
+				<FrameShell>{children}</FrameShell>
+			</StatusBarProvider>
+		</SessionGuard>
 	);
 }
 

@@ -4,6 +4,7 @@ import {
 	createRoute,
 	createRouter,
 	Outlet,
+	type RouterHistory,
 	redirect,
 	useLocation,
 	useRouter,
@@ -303,8 +304,8 @@ const routeTree = root.addChildren([
 ]);
 
 /** 해시 주소(`#/c/posts`)로 움직이는 라우터: 관리자가 놓인 페이지의 경로는 그대로다. */
-export function createAdminRouter() {
-	return createRouter({ routeTree, history: createAdminHashHistory() });
+export function createAdminRouter(history?: RouterHistory) {
+	return createRouter({ routeTree, history: history ?? createAdminHashHistory() });
 }
 
 declare module "@tanstack/react-router" {
