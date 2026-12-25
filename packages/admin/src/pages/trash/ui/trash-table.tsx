@@ -13,7 +13,6 @@ import {
 import { File as FileIcon, FileText, Film, Folder, Image as ImageIcon, Music, Tag } from "lucide-react";
 import { memo, type ReactNode } from "react";
 import type { Schema, TrashItem } from "../../../data/types.ts";
-import { mediaKindLabel } from "../../../entities/media/model/media-file.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { Messages } from "../../../shared/i18n/ko.ts";
 import { RowContextMenu } from "../../../shared/ui/bulk-context-menu.tsx";
@@ -64,7 +63,7 @@ function TrashRowThumbnail({ item }: { item: TrashItem }) {
 }
 
 function trashKindCellLabel(m: Messages, item: TrashItem, schema?: Schema): string {
-	if (item.kind === "media") return mediaKindLabel(item.mime_type);
+	if (item.kind === "media") return m.trash.kinds.media;
 	if (item.kind === "folder") {
 		if (item.scope === "media") return m.trash.mediaFolder;
 		return m.trash.collectionFolder(schema?.collections[item.scope]?.label ?? item.scope);

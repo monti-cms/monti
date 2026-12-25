@@ -162,7 +162,7 @@ export const DefaultTrashList: Story = {
 			["임시 폴더", "글 폴더", true, null],
 			["배너 모음", "미디어 폴더", true, null],
 			["이름 없음", "글", true, null],
-			["banner-wide.png", "PNG 이미지", true, "/fixture-media/picture-1.svg"],
+			["banner-wide.png", "미디어", true, "/fixture-media/picture-1.svg"],
 		]);
 		// ADM-TRH-1.3
 		expect(canvas.getByText("이름 없음")).toBeVisible();
@@ -712,8 +712,8 @@ export const RegressionMediaFallbackAndSelectionReset: Story = {
 				return [cells[1]?.textContent?.trim(), cells[2]?.textContent?.trim(), cells[1]?.querySelector("img") !== null];
 			}),
 		).toEqual([
-			["missing-storage.png", "PNG 이미지", false],
-			["report.pdf", "PDF 파일", false],
+			["missing-storage.png", "미디어", false],
+			["report.pdf", "미디어", false],
 		]);
 
 		// 정렬 변경 시 선택 초기화
