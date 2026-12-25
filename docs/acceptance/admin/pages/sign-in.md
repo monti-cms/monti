@@ -4,7 +4,7 @@
 
 | 영역 | 하는 일 | 주요 경계 · 거절 |
 |---|---|---|
-| 로그인 폼 · 세션 확인 | 사이드바와 하단 상태 줄 없는 독립 화면(`AuthShell`)에 Monti 마크, 이메일·비밀번호 입력(`SecretInput`), `로그인` 주 버튼(`primary`)을 보여 준다. 제출 시 `session.create({ email, password })`로 로그인하고 `session.get`을 다시 조회해 세션 캐시를 갱신한 뒤 안전한 복귀 주소(`?next` 또는 `"/"`)로 이동한다(`replace: true`). 이미 로그인된 세션이면 폼을 보이지 않고 바로 복귀 주소로 이동한다 | 빈 값·`z.email()` 형식 오류 시 요청 전 입력 칸 오류 표시, `session.get` 조회 실패 시에도 폼 유지, 외부 URL·프로토콜 상대(`//`, `/\`)·제어 문자·잘못된 인코딩·`/sign-in` 변형 경로는 `"/"`로 정규화 |
+| 로그인 폼 · 세션 확인 | 사이드바와 하단 상태 줄 없는 독립 화면(`AuthShell`)에 Monti 마크, 이메일·비밀번호 입력(`SecretInput`), `로그인` 버튼(`brand`)을 보여 준다. 제출 시 `session.create({ email, password })`로 로그인하고 `session.get`을 다시 조회해 세션 캐시를 갱신한 뒤 안전한 복귀 주소(`?next` 또는 `"/"`)로 이동한다(`replace: true`). 이미 로그인된 세션이면 폼을 보이지 않고 바로 복귀 주소로 이동한다 | 빈 값·`z.email()` 형식 오류 시 요청 전 입력 칸 오류 표시, `session.get` 조회 실패 시에도 폼 유지, 외부 URL·프로토콜 상대(`//`, `/\`)·제어 문자·잘못된 인코딩·`/sign-in` 변형 경로는 `"/"`로 정규화 |
 | 오류 안내 · 중복 제출 차단 | `UNAUTHORIZED` 자격 증명 실패와 기타 서버·네트워크 오류를 구분해 `role="alert"`로 안내하고, 제출 진행 중에는 입력칸과 버튼을 비활성화해 중복 요청을 막는다 | 서버 내부 오류 원문 비노출, 자격 증명 실패 시 입력한 이메일 유지 및 비밀번호 칸 초점 복구 |
 
 > **공통 계약**:
@@ -18,8 +18,8 @@
 
 ## 화면 구성
 
-- **독립 레이아웃 (`AuthShell`, `@monti-cms/ui` 새 패턴)**: 따뜻한 회색 틀(`frame`) 한가운데에 그림자 없는 둥근 흰 판(`block`)을 올린다.
-- **카드 내용**: 카드 윗면에 전신 Monti(`MontiSignInMascot`)가 앉고, 제목(`Monti`)은 화면 읽기 프로그램에만 읽히는 `<h1>`로 둔다. 카드 안에는 `<form noValidate>` 안에 서버 오류 안내(`Banner tone="error"`, 오류 시에만 표시), `이메일` 입력칸(`type="email"`, `autoComplete="username"`), `비밀번호` 입력칸(`SecretInput`, `autoComplete="current-password"`), 전체 너비 `로그인` 주 버튼(`variant="primary"`, 제출 중 `loading`)을 배치한다.
+- **독립 레이아웃 (`AuthShell`, `@monti-cms/ui` 새 패턴)**: 따뜻한 회색 틀(`frame`) 위에 위쪽 기준으로 그림자 없는 둥근 흰 판(`block`)을 올린다.
+- **카드 내용**: 카드 윗면에 전신 Monti(`MontiSignInMascot`)가 앉고, 제목(`Monti`)은 화면 읽기 프로그램에만 읽히는 `<h1>`로 둔다. 카드 안에는 `<form noValidate>` 안에 서버 오류 안내(`Banner tone="error"`, 오류 시에만 표시), `이메일` 입력칸(`type="email"`, `autoComplete="username"`), `비밀번호` 입력칸(`SecretInput`, `autoComplete="current-password"`), 전체 너비 `로그인` 버튼(`variant="brand"`, 제출 중 `loading`)을 배치한다.
 
 ---
 
