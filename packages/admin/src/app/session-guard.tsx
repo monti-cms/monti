@@ -7,6 +7,14 @@ import { useAdminClient } from "../shared/api/provider.tsx";
 import { useMessages } from "../shared/i18n/i18n.tsx";
 import { signInNextOf } from "./auth-next.ts";
 
+/** 편집 화면(사이드 패널 포함)의 정체성 키. 목록 검색·정렬·필터처럼 편집기가 유지되는 쿼리 변경은 같은 키로 본다. */
+function editorScopeOf(pathname: string, search: Record<string, unknown>): string {
+	const entry = typeof search.entry === "string" ? search.entry : "";
+	const locale = typeof search.locale === "string" ? search.locale : "";
+	const folder = entry === "new" && typeof search.folder === "string" ? search.folder : "";
+	return `${pathname}|${entry}|${locale}|${folder}`;
+}
+
 /**
  * 보호 화면(`AdminFrame`)의 진입·수명 인증 가드.
  * - 초기 `session.get`이 관리자 세션을 돌려주기 전에는 자식을 마운트하지 않아 보호 API 호출을 막는다.
@@ -23,30 +31,31 @@ export function SessionGuard({ children }: { children: ReactNode }) {
 	const [authenticated, setAuthenticated] = useState(() => sessionQuery.data?.admin != null);
 	if (!authenticated && sessionQuery.data?.admin != null) setAuthenticated(true);
 
-	const expiredAtHrefRef = useRef<string | null>(null);
-	const redirectedHrefRef = useRef<string | null>(null);
+	const expiredScopeRef = useRef<string | null>(null);
+	const redirectedScopeRef = useRef<string | null>(null);
 	const isExpired = sessionQuery.data?.admin === null;
+	const scope = editorScopeOf(location.pathname, location.search as Record<string, unknown>);
 
-	if (authenticated && isExpired && expiredAtHrefRef.current === null) {
-		expiredAtHrefRef.current = location.href;
+	if (authenticated && isExpired && expiredScopeRef.current === null) {
+		expiredScopeRef.current = scope;
 	}
 	if (!isExpired) {
-		expiredAtHrefRef.current = null;
-		redirectedHrefRef.current = null;
+		expiredScopeRef.current = null;
+		redirectedScopeRef.current = null;
 	}
 
 	useEffect(() => {
 		if (!isExpired) return;
 		// 이미 로그인 화면으로 전환 중인 렌더에서는 `next` 쿼리를 덮어쓰지 않는다.
 		if (location.pathname.toLowerCase().replace(/\/+$/, "") === "/sign-in") return;
-		if (redirectedHrefRef.current === location.href) return;
-		redirectedHrefRef.current = location.href;
+		if (redirectedScopeRef.current === scope) return;
+		redirectedScopeRef.current = scope;
 		const next = signInNextOf(location.href);
 		void navigate({ to: "/sign-in", search: next ? { next } : {}, replace: true });
-	}, [isExpired, location.href, location.pathname, navigate]);
+	}, [isExpired, location.href, location.pathname, navigate, scope]);
 
 	if (authenticated) {
-		if (isExpired && expiredAtHrefRef.current !== location.href) {
+		if (isExpired && expiredScopeRef.current !== scope) {
 			return (
 				<AuthShell title="Monti" pending>
 					{null}

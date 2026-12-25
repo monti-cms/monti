@@ -13,7 +13,10 @@ import { MontiAdminApp } from "./monti-admin.tsx";
 configure({ asyncUtilTimeout: 5000 });
 
 const POST_FIRST = idOf(1, 1);
+const TAG_FIRST = idOf(1, 2001);
 const MEDIA_FOLDER = idOf(2, 4);
+
+const settleUi = () => new Promise<void>((resolve) => setTimeout(resolve, 200));
 
 interface Deferred<T> {
 	promise: Promise<T>;
@@ -284,14 +287,18 @@ export const UnsavedExpiryCancelThenExitViaSidebar: Story = {
 			expect(screen.queryByRole("heading", { name: "저장하지 않고 나갈까요?" })).toBeNull();
 		});
 		// ADM-APP-4.2
-		expect(titleInput).toHaveValue("블로그를 다시 만든 이유 수정중");
+		expect(canvas.getByRole("textbox", { name: "제목" })).toBeVisible();
+		// ADM-APP-4.2
+		expect(canvas.getByRole("textbox", { name: "제목" })).toHaveValue("블로그를 다시 만든 이유 수정중");
 
 		await cancelExpiryHarness.queryClient.refetchQueries({ queryKey: sessionQueries.all });
+		await settleUi();
 		// ADM-APP-4.2
 		expect(screen.queryByRole("heading", { name: "저장하지 않고 나갈까요?" })).toBeNull();
 
 		await userEvent.click(canvas.getByRole("button", { name: /^미디어/ }));
 		await screen.findByRole("heading", { name: "저장하지 않고 나갈까요?" });
+		const callsBeforeLeave = cancelExpiryHarness.protectedCalls.length;
 		await userEvent.click(screen.getByRole("button", { name: "나가기" }));
 
 		await waitFor(() => {
@@ -300,6 +307,8 @@ export const UnsavedExpiryCancelThenExitViaSidebar: Story = {
 		});
 		// ADM-APP-4.3
 		expect(canvas.getByLabelText("이메일")).toBeVisible();
+		// ADM-APP-4.3
+		expect(cancelExpiryHarness.protectedCalls.slice(callsBeforeLeave)).not.toContain("media.list");
 	},
 };
 
@@ -389,13 +398,20 @@ export const BackgroundSessionErrorKeepsWorkspaceOpen: Story = {
 
 		bgErrorHarness.setSessionMode("error");
 		await bgErrorHarness.queryClient.refetchQueries({ queryKey: sessionQueries.all });
+		await waitFor(() => {
+			// ADM-APP-7.1
+			expect(bgErrorHarness.queryClient.getQueryState(sessionQueries.currentKey)?.status).toBe("error");
+		});
+		await settleUi();
 
 		// ADM-APP-7.1
 		expect(bgErrorHarness.history.location.pathname).toBe(`/c/posts/${POST_FIRST}`);
 		// ADM-APP-7.1
 		expect(canvas.queryByText("세션을 확인하지 못했어요")).toBeNull();
 		// ADM-APP-7.1
-		expect((titleInput as HTMLInputElement).value).toContain("유지됨");
+		expect(canvas.getByRole("textbox", { name: "제목" })).toBeVisible();
+		// ADM-APP-7.1
+		expect(canvas.getByRole("textbox", { name: "제목" })).toHaveValue("블로그를 다시 만든 이유 유지됨");
 	},
 };
 
@@ -484,5 +500,41 @@ export const SignOutFailureKeepsSessionAndWorkspace: Story = {
 				.getAll()
 				.some((query) => query.queryKey[0] !== sessionQueries.all[0]),
 		).toBe(true);
+	},
+};
+
+let sideSearchHarness: GuardHarness;
+
+export const RegressionSideEditorSearchAfterDeclinedExpiry: Story = {
+	name: "회귀: 사이드 편집기에서 만료 확인을 취소한 뒤 목록을 검색해도 편집기와 미저장 내용이 사라지지 않는다",
+	args: { harness: undefined as unknown as GuardHarness },
+	render: () => {
+		sideSearchHarness = createGuardHarness({
+			initialPath: `/c/tags?entry=${TAG_FIRST}`,
+			signedIn: true,
+		});
+		sideSearchHarness.holdEntriesUpdate();
+		return <GuardScene harness={sideSearchHarness} />;
+	},
+	play: async ({ canvas }) => {
+		const nameInput = await canvas.findByRole("textbox", { name: "이름" });
+		await userEvent.type(nameInput, " 편집중");
+
+		sideSearchHarness.setSessionMode("null");
+		await sideSearchHarness.queryClient.invalidateQueries({ queryKey: sessionQueries.all });
+
+		const dialogHeading = await screen.findByRole("heading", { name: "저장하지 않고 나갈까요?" });
+		await waitFor(() => expect(dialogHeading).toBeVisible());
+		await userEvent.click(screen.getByRole("button", { name: "취소" }));
+		await waitFor(() => expect(screen.queryByRole("heading", { name: "저장하지 않고 나갈까요?" })).toBeNull());
+
+		const searchInput = canvas.getByRole("searchbox");
+		await userEvent.type(searchInput, "안내{Enter}");
+		await settleUi();
+
+		expect(sideSearchHarness.history.location.pathname).toBe("/c/tags");
+		expect(screen.queryByRole("heading", { name: "저장하지 않고 나갈까요?" })).toBeNull();
+		expect(canvas.getByRole("textbox", { name: "이름" })).toBeVisible();
+		expect(canvas.getByRole("textbox", { name: "이름" })).toHaveValue("안내 편집중");
 	},
 };
