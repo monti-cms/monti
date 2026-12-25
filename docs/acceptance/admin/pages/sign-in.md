@@ -19,7 +19,7 @@
 ## 화면 구성
 
 - **독립 레이아웃 (`AuthShell`, `@monti-cms/ui` 새 패턴)**: 따뜻한 회색 틀(`frame`) 한가운데에 그림자 없는 둥근 흰 판(`block`)을 올린다.
-- **카드 내용**: 상단에 `MontiEyes` 마크와 제목(`Monti`), 그 아래에 `<form noValidate>` 안에 서버 오류 안내(`Banner tone="error"`, 오류 시에만 표시), `이메일` 입력칸(`type="email"`, `autoComplete="username"`), `비밀번호` 입력칸(`SecretInput`, `autoComplete="current-password"`), 전체 너비 `로그인` 주 버튼(`variant="primary"`, 제출 중 `loading`)을 배치한다.
+- **카드 내용**: 카드 윗면에 전신 Monti(`MontiSignInMascot`)가 앉고, 제목(`Monti`)은 화면 읽기 프로그램에만 읽히는 `<h1>`로 둔다. 카드 안에는 `<form noValidate>` 안에 서버 오류 안내(`Banner tone="error"`, 오류 시에만 표시), `이메일` 입력칸(`type="email"`, `autoComplete="username"`), `비밀번호` 입력칸(`SecretInput`, `autoComplete="current-password"`), 전체 너비 `로그인` 주 버튼(`variant="primary"`, 제출 중 `loading`)을 배치한다.
 
 ---
 
