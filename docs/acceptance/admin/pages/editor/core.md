@@ -11,7 +11,7 @@
 > **공통 계약**:
 > - **순수 에디터 범위 (AI · 커스텀 단축키 제외)**: AI 도크·제안 카드·인라인 diff와 커스텀 키보드 단축키(`Cmd/Ctrl+S` 등)는 이 문서에 포함하지 않는다. 저장은 자동 저장과 상단바 `저장` 버튼으로 수행한다. 미디어 피커와 이미지·표·각주 편집은 [`blocks.md`](blocks.md), 블록 핸들·슬래시·서식·되돌리기는 `interaction.md`, 다국어 번역·원문 비교는 `translation.md`에서 다룬다.
 > - **core `entries` 계약 일치**:
->   - **제목 필드**: 컬렉션의 제목은 `titleFieldKey`(스키마에 `title`이 있으면 `fields.title`, 없으면 `fields.name`)에 저장한다.
+>   - **제목 필드**: 컬렉션의 제목은 `titleFieldKey`(스키마에서 `type === "text"`인 `title` → `name` → 첫 최상위 `text` 필드 순으로 고르며, 모두 없으면 `"title"`)에 저장한다.
 >   - **기존 글 열기**: `entries.get({ id, locale, draft: true })`로 작업본을 조회한다. `발행본` 판으로 전환할 때만 `entries.get({ id, locale, draft: false })`를 읽기 전용으로 조회한다.
 >   - **새 글(`id === "new"`)**: 초기 언어는 `?locale`(없으면 `schema.locales[0]`)이며 원문 언어가 된다. `?template`이 있으면 `templates.get` 본문으로 시작하고 `?folder`를 초기 폴더로 둔다. 첫 저장(자동 저장·`저장` 버튼·발행·복제 직전 저장)에서 `entries.create({ collection, locale, slug, folder_id, fields, body })`를 호출해 실제 `id`를 발급받고 주소(`#/c/:collection/:id`, `replace: true`)를 교체한다.
 >   - **저장 직렬화**: 저장은 한 번에 하나씩만 실행한다. 저장 중 새 변경이 들어오면 진행 중인 저장이 끝난 뒤 최신 `updated_at`을 `expected_updated_at`으로 담아 한 번만 이어서 저장한다(`body: false` 컬렉션은 `body` 생략). 기존 글 저장(`entries.update`)은 `folder_id`를 보내지 않는다(폴더 이동은 목록 화면에서만 수행).
