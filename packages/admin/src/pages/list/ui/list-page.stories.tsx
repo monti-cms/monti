@@ -2780,7 +2780,7 @@ export const TagUnpublishAsksFirst: Story = {
 };
 
 export const RegressionBulkContextMenuAndDraftUndo: Story = {
-	name: "회귀: Shift 다중 선택 후 선택된 행을 우클릭하면 선택 전체를 휴지통으로 보내고 발행 글 되돌리기 시 초안 복귀를 알린다",
+	name: "회귀: 행 Shift+클릭으로 열지 않고 다중 선택해 우클릭으로 휴지통에 보내고 발행 글 되돌리기 시 초안 복귀를 알린다",
 	render: () => {
 		localStorage.clear();
 		const client = createStoryClient(() => ({
@@ -2796,7 +2796,7 @@ export const RegressionBulkContextMenuAndDraftUndo: Story = {
 	play: async ({ canvas, userEvent: user }) => {
 		const pubLink = await canvas.findByRole("link", { name: "발행 글" });
 		await user.click(canvas.getByRole("checkbox", { name: "발행 글 고르기" }));
-		await shiftClick(user, canvas.getByRole("checkbox", { name: "초안 글 고르기" }));
+		await shiftClick(user, canvas.getByRole("link", { name: "초안 글" }));
 		fireEvent.contextMenu(pubLink.closest("tr") as HTMLElement);
 		await user.click(await screen.findByRole("menuitem", { name: "2개 휴지통으로" }));
 		const dialog = await screen.findByRole("alertdialog");

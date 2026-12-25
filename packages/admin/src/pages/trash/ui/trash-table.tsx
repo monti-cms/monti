@@ -22,6 +22,7 @@ import {
 	SortColumnButton,
 	useResizableColumns,
 } from "../../../shared/ui/data-table.tsx";
+import { preventShiftTextSelect } from "../../../shared/ui/row-select.ts";
 import { VirtualTableBody } from "../../../shared/ui/virtual-list.tsx";
 import type { TrashKindFilter, TrashSortKey, TrashSortOrder } from "../model/trash-model.ts";
 import {
@@ -94,8 +95,19 @@ const TrashTableRow = memo(function TrashTableRow({
 	return (
 		<ContextMenu
 			trigger={
-				<TableRow selected={selected}>
-					<TableCell compact>
+				<TableRow
+					interactive
+					selected={selected}
+					onMouseDown={preventShiftTextSelect}
+					onClick={(event) => {
+						if (event.shiftKey) {
+							event.preventDefault();
+							window.getSelection()?.removeAllRanges();
+						}
+						onToggleSelect(item.id, !selected, event.shiftKey);
+					}}
+				>
+					<TableCell compact onClick={(event) => event.stopPropagation()}>
 						<Checkbox
 							checked={selected}
 							aria-label={m.trash.select(label)}
@@ -119,7 +131,7 @@ const TrashTableRow = memo(function TrashTableRow({
 					<TableCell align="end">
 						<span className="text-ink-soft tabular-nums">{m.format.date(item.trashed_at)}</span>
 					</TableCell>
-					<TableCell compact align="end">
+					<TableCell compact align="end" onClick={(event) => event.stopPropagation()}>
 						<TrashRowMoreMenu item={item} label={label} actions={actions} disabled={pending} />
 					</TableCell>
 				</TableRow>

@@ -1874,7 +1874,7 @@ export const RegressionComposingEnterDoesNotSubmit: Story = {
 };
 
 export const RegressionMediaBulkContextMenu: Story = {
-	name: "회귀: 미디어 표에서 Shift 다중 선택 후 선택된 행을 우클릭하면 선택 전체를 휴지통으로 보낸다",
+	name: "회귀: 미디어 표에서 행 Shift+클릭으로 상세를 열지 않고 다중 선택해 우클릭으로 휴지통에 보낸다",
 	render: () => {
 		resetMediaPrefs();
 		localStorage.setItem("monti.admin.mediaView", JSON.stringify({ view: "list" }));
@@ -1891,7 +1891,8 @@ export const RegressionMediaBulkContextMenu: Story = {
 		const canvas = within(canvasElement);
 		const firstLink = await canvas.findByRole("link", { name: "one.png" });
 		await user.click(canvas.getByRole("checkbox", { name: "one.png 고르기" }));
-		await shiftClick(user, canvas.getByRole("checkbox", { name: "two.png 고르기" }));
+		await shiftClick(user, canvas.getByRole("link", { name: "two.png" }));
+		expect(canvas.queryByRole("button", { name: "상세 닫기" })).toBeNull();
 		fireEvent.contextMenu(firstLink.closest("tr") as HTMLElement);
 		await user.click(await within(document.body).findByRole("menuitem", { name: "2개 휴지통으로" }));
 		await waitFor(() => expect(canvas.queryByRole("link", { name: "two.png" })).toBeNull());

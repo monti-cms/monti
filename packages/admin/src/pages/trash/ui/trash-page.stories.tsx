@@ -670,12 +670,12 @@ export const EscapeClearsSelection: Story = {
 };
 
 export const RegressionBulkContextMenu: Story = {
-	name: "회귀: Shift 다중 선택 후 선택된 행을 우클릭하면 선택 전체에 일괄 메뉴가 동작하고 미선택 행은 단건만 동작한다",
+	name: "회귀: 휴지통 행 클릭·Shift+클릭으로 다중 선택 후 선택된 행을 우클릭하면 일괄 메뉴가 동작하고 미선택 행은 단건만 동작한다",
 	render: () => <TrashStoryHost client={createTrashClient(threeKinds())} />,
 	play: async ({ canvas, canvasElement, userEvent: user }) => {
 		await waitUntil(() => rowTexts(canvasElement).length === 3, "3개 항목이 아직 안 뜸");
-		await user.click(canvas.getByRole("checkbox", { name: "임시 폴더 고르기" }));
-		await shiftClick(user, canvas.getByRole("checkbox", { name: "old-notice 고르기" }));
+		await user.click(canvas.getByText("임시 폴더"));
+		await shiftClick(user, canvas.getByText("old-notice"));
 		// 미선택 행 우클릭: 단건 메뉴
 		fireEvent.contextMenu(canvas.getByText("banner-wide.png").closest("tr") as HTMLElement);
 		await waitFor(() => expect(screen.getByRole("menuitem", { name: "영구 삭제" })).toBeVisible());
