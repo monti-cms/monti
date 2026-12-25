@@ -106,6 +106,7 @@ function defaultFixtures(): Fixtures {
 		};
 	}
 	const english = demoTranslationData({ clean: posts[15], outdated: posts[18] });
+	const trashedBanner = media(901, "banner-wide.png", "image/png", 312_400, 170);
 	return {
 		siteName: "Monti 블로그",
 		siteRules: RULES,
@@ -115,12 +116,20 @@ function defaultFixtures(): Fixtures {
 		folders,
 		media: files,
 		trash: [
-			{ kind: "entry", id: idOf(1, 901), name: "old-notice", trashed_at: before(30) },
-			{ kind: "entry", id: idOf(1, 902), name: null, trashed_at: before(100) },
-			{ kind: "media", id: idOf(3, 901), name: "banner-wide.png", trashed_at: before(170) },
+			{ kind: "entry", id: idOf(1, 901), scope: "posts", name: "old-notice", trashed_at: before(30) },
+			{ kind: "entry", id: idOf(1, 902), scope: "posts", name: null, trashed_at: before(100) },
+			{
+				kind: "media",
+				id: trashedBanner.id,
+				scope: "media",
+				name: trashedBanner.filename,
+				mime_type: trashedBanner.mime_type,
+				url: trashedBanner.url,
+				trashed_at: before(170),
+			},
 		],
 		// 휴지통 줄의 원래 모습: 복원하면 돌아간다.
-		trashedMedia: [media(901, "banner-wide.png", "image/png", 312_400, 170)],
+		trashedMedia: [trashedBanner],
 		trashedEntries: [
 			entry({
 				n: 901,

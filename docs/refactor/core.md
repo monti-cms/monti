@@ -394,6 +394,7 @@ erDiagram
 ### 6.4 참조, 휴지통, 영구 삭제
 
 - **휴지통 이동 (`trash.move`)**: 글·미디어·폴더는 `trashed_at`에 시각을 기록해 휴지통으로 보낸다. 폴더를 휴지통에 보내면 그 안의 활성 하위 폴더·글·미디어가 같은 `trashed_at`을 받고, 휴지통 목록에서는 그 폴더 한 줄로 묶어 보여 준다.
+- **휴지통 조회 (`trash.list` · `trash.get`)**: `kind`별 판별 유니온(`TrashItem`)을 최근 버린 순으로 돌려준다. 모든 항목은 `kind`, `id`, `scope`(글은 컬렉션 키, 폴더는 `folders.scope`, 미디어는 `"media"`), `name`, `trashed_at`을 가진다. 글의 `name`은 원문 언어(`source_locale`) 작업본에서 컬렉션 스키마의 대표 최상위 `text` 필드(`title` → `name` → 스키마 첫 최상위 `text` 필드)의 비어 있지 않은 값(`NULLIF(..., '')`)을 우선 쓰고, 비어 있거나 해당 필드가 없으면 `slug`(둘 다 없으면 `null`)를 돌려준다. 폴더의 `name`은 `folders.name`, 미디어의 `name`은 `media.filename`이며 미디어 항목은 `mime_type`과 `url`(`ctx.storage?.url(media.key) ?? null`)을 함께 가진다.
 - **휴지통 항목을 가리키는 참조**: 참조된 글이나 미디어가 휴지통에 들어가도 나중에 복원할 수 있도록 DB의 참조 값은 그대로 남겨 둔다.
   - **발행본 조회 (`draft` 생략/`false`, 기본값)**: 홈페이지에 노출되는 발행본을 조회(`entries.get`·`list`)할 때는 참조 대상이 휴지통에 들어가 있으면 `fields`에서 빈칸(단일 참조는 생략, 다중 참조는 목록에서 제외)으로 걸러 돌려준다(본문 `body` 블록 트리는 그대로 돌려준다).
   - **초안 조회 (`draft: true`)**: 편집자가 작업하는 초안을 조회할 때는 참조 대상이 휴지통에 들어가 있더라도 DB에 저장된 참조 ID를 숨기지 않고 그대로 돌려주어, 편집기에서 휴지통 항목임을 표시하고 다른 필드를 수정·저장할 때 기존 연결이 유실되지 않게 한다.
@@ -510,6 +511,7 @@ packages/core/src/
 | 2026-12-13 | 다국어 글 조회·사본 선택 계약 정리: `entries.get`·`entries.list`의 사본 선택 입력을 `status?: "published" \| "draft"`에서 `draft?: boolean`(기본 `false`, DB `<collection>_data.status` 열 유지)으로 바꿔 `publication` 필터와의 어휘 충돌을 해소한다. `entries.list`에 `fallback?: boolean`과 `publication`의 `"untranslated"` 값을 추가해 특정 언어 조회 시 미번역 글도 원문(`source_locale`) 행으로 함께 조회·검색·정렬·필터할 수 있게 한다(`locale` 없음·미등록 `locale`·`fallback` 없는 `"untranslated"`는 `BAD_REQUEST`, 공개 조회에서 미발행 초안 비노출 유지). `Entry.locales`는 존재하는 언어만 `PublicationState` 3종으로 유지한다 (소유자 승인 2026-12-13) |
 | 2026-12-15 | 타입 안정성 강화: `Migration["up"]`의 `Kysely<any>`를 `QueryExecutorProvider` 기반 `MigrationDb`(`schema`·`introspection`·`executeQuery`만 노출)로 교체·export하고, `rich-text`의 deprecated `z.ZodTypeAny`를 `z.ZodType`으로 정리하며, 루트 `biome.json`에서 `suspicious.noExplicitAny`를 `"error"`로 강제한다 (소유자 승인 2026-12-15) |
 | 2026-12-21 | 번역 상태의 블록 삭제 처리: 연결한 번역 블록이 번역 본문에서 지워진 원문 블록은 `outdated` 대신 기록이 없는 것처럼 `unseen`으로 돌려준다. 원문 본문에서 지워졌지만 연결한 번역 블록이 남아 있고 지금의 원문 블록이 그 번역 블록을 연결하지 않은 기록은 `translationStatus.get`의 `removed_blocks`(`{ id, link, seen_value }[]`)로 돌려주고 `list`의 `outdated_count`에 더한다. `translationStatus.update`는 그 기록을 `null`로 지울 수 있고(요청 전 기록 기준이라 같은 요청의 연결이 먼저 지워도 거절하지 않는다), 남은 번역 블록을 다른 원문 블록과 연결하면 그 기록을 함께 지운다 (소유자 승인) |
+| 2026-12-25 | 휴지통 항목(`TrashItem`) 확장: `trash.list`·`trash.get` 반환을 `kind`별 판별 유니온으로 확장하고 모든 항목에 `scope`(글은 컬렉션 키, 폴더는 `folders.scope`, 미디어는 `"media"`)를 노출한다. 글의 `name`은 원문 언어 작업본의 대표 최상위 `text` 필드(`title` → `name` → 스키마 첫 최상위 `text` 필드, 빈 문자열 `""`은 비어 있음으로 처리)를 우선 쓰고 없으면 `slug`로 폴백한다. 미디어 항목에는 `mime_type`과 `url`(`ctx.storage?.url(key) ?? null`)을 추가한다 (소유자 승인 2026-12-25) |
 
 ## 11. 정하지 않은 것
 

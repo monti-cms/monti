@@ -1,15 +1,21 @@
 import { sql } from "kysely";
 import { MontiError } from "../../engine/errors";
-import type { ReadContext } from "../../engine/types";
+import type { CollectionSchema, ReadContext, StorageAdapter } from "../../engine/types";
 import { tablesOf } from "../entries/tables";
 
 /** 휴지통 동작이 돌려주는 휴지통의 글·폴더·미디어. */
-export interface TrashItem {
-	kind: "entry" | "folder" | "media";
-	id: string;
-	name: string | null;
-	trashed_at: Date;
-}
+export type TrashItem =
+	| { kind: "entry"; id: string; scope: string; name: string | null; trashed_at: Date }
+	| { kind: "folder"; id: string; scope: string; name: string; trashed_at: Date }
+	| {
+			kind: "media";
+			id: string;
+			scope: "media";
+			name: string;
+			mime_type: string;
+			url: string | null;
+			trashed_at: Date;
+	  };
 
 export type TrashRef = Pick<TrashItem, "kind" | "id">;
 
@@ -18,14 +24,36 @@ export interface TrashTarget extends TrashRef {
 	scope: string;
 }
 
-/** 항목 한 행과, 상위 폴더와 같은 `trashed_at`으로 함께 휴지통에 들어갔는지. */
-interface ItemRow extends TrashTarget {
-	name: string | null;
+/** 동작이 대상을 찾을 때 쓰는 최소 행: `<collection>_data`의 필드 열에 닿지 않는다. */
+interface TargetRow extends TrashTarget {
 	trashed_at: Date | null;
 	together: boolean;
 }
 
-const SHOWN = ["item.kind", "item.id", "item.name", "item.trashed_at"] as const;
+/** `list`·`get`이 DB에서 읽어 `TrashItem`으로 바꾸기 전의 행(활성·휴지통 모두). */
+interface ItemRow extends TargetRow {
+	name: string | null;
+	mime_type: string | null;
+	media_key: string | null;
+}
+
+/** `list`·`get`이 휴지통에서 읽어 `TrashItem`으로 바꾸기 전의 행. */
+interface ShownRow extends TrashTarget {
+	name: string | null;
+	mime_type: string | null;
+	media_key: string | null;
+	trashed_at: Date;
+}
+
+const SHOWN = [
+	"item.kind",
+	"item.id",
+	"item.scope",
+	"item.name",
+	"item.mime_type",
+	"item.media_key",
+	"item.trashed_at",
+] as const;
 
 const TARGET = ["item.kind", "item.id", "item.scope"] as const;
 
@@ -37,6 +65,10 @@ function scopeOf(scope: string) {
 	return sql<string>`${scope}::text`.as("scope");
 }
 
+function emptyText(alias: "mime_type" | "media_key") {
+	return sql<string | null>`null::text`.as(alias);
+}
+
 /** `parent`로 붙인 상위 폴더의 `trashed_at`이 `table` 행의 `trashed_at`과 같은지. */
 function together(table: string) {
 	return sql<boolean>`${sql.ref("parent.trashed_at")} is not distinct from ${sql.ref(`${table}.trashed_at`)}`.as(
@@ -44,7 +76,49 @@ function together(table: string) {
 	);
 }
 
-/** 컬렉션 `name`의 글들: 원문 언어 작업본의 `slug`가 이름이다. */
+/** 컬렉션에서 글 대표 이름으로 쓸 최상위 `text` 필드 열 이름(`title` → `name` → 첫 `text` 필드). */
+function titleColumn(collection: CollectionSchema): string | undefined {
+	if (collection.fields.title?.type === "text") return "title";
+	if (collection.fields.name?.type === "text") return "name";
+	for (const [key, field] of Object.entries(collection.fields)) {
+		if (field.type === "text") return key;
+	}
+	return undefined;
+}
+
+/** 글의 이름 식: 대표 최상위 `text` 필드의 비어 있지 않은 값, 없으면 원문 언어 작업본의 `slug`. */
+function entryName(collection: CollectionSchema) {
+	const column = titleColumn(collection);
+	if (column === undefined) return sql<string | null>`d.slug`.as("name");
+	return sql<string | null>`coalesce(nullif(${sql.ref(`d.${column}`)}, ''), d.slug)`.as("name");
+}
+
+/** 대상 조회용 컬렉션 `name`의 글 행: `<collection>`만 읽어 스키마 필드 열에 의존하지 않는다. */
+function entryTargetRows(ctx: ReadContext, name: string) {
+	return tablesOf(ctx.db)
+		.selectFrom(`${name} as e`)
+		.leftJoin("folders as parent", "parent.id", "e.folder_id")
+		.select([kindOf("entry"), "e.id", scopeOf(name), "e.trashed_at", together("e")])
+		.$castTo<TargetRow>();
+}
+
+function folderTargetRows(ctx: ReadContext) {
+	return ctx.db
+		.selectFrom("folders")
+		.leftJoin("folders as parent", "parent.id", "folders.parent_id")
+		.select([kindOf("folder"), "folders.id", "folders.scope", "folders.trashed_at", together("folders")])
+		.$castTo<TargetRow>();
+}
+
+function mediaTargetRows(ctx: ReadContext) {
+	return ctx.db
+		.selectFrom("media")
+		.leftJoin("folders as parent", "parent.id", "media.folder_id")
+		.select([kindOf("media"), "media.id", scopeOf("media"), "media.trashed_at", together("media")])
+		.$castTo<TargetRow>();
+}
+
+/** 컬렉션 `name`의 글들: 원문 언어 작업본의 대표 `text` 필드 값(비어 있으면 `slug`)이 이름이다. */
 function entryRows(ctx: ReadContext, name: string) {
 	return tablesOf(ctx.db)
 		.selectFrom(`${name} as e`)
@@ -52,7 +126,16 @@ function entryRows(ctx: ReadContext, name: string) {
 			join.onRef("d.entry_id", "=", "e.id").onRef("d.locale", "=", "e.source_locale").on("d.status", "=", "draft"),
 		)
 		.leftJoin("folders as parent", "parent.id", "e.folder_id")
-		.select([kindOf("entry"), "e.id", scopeOf(name), "d.slug as name", "e.trashed_at", together("e")])
+		.select([
+			kindOf("entry"),
+			"e.id",
+			scopeOf(name),
+			entryName(ctx.schema.collections[name]),
+			emptyText("mime_type"),
+			emptyText("media_key"),
+			"e.trashed_at",
+			together("e"),
+		])
 		.$castTo<ItemRow>();
 }
 
@@ -60,8 +143,16 @@ function folderRows(ctx: ReadContext) {
 	return ctx.db
 		.selectFrom("folders")
 		.leftJoin("folders as parent", "parent.id", "folders.parent_id")
-		.select([kindOf("folder"), "folders.id", "folders.scope", "folders.name", "folders.trashed_at"])
-		.select(together("folders"))
+		.select([
+			kindOf("folder"),
+			"folders.id",
+			"folders.scope",
+			"folders.name",
+			emptyText("mime_type"),
+			emptyText("media_key"),
+			"folders.trashed_at",
+			together("folders"),
+		])
 		.$castTo<ItemRow>();
 }
 
@@ -70,45 +161,79 @@ function mediaRows(ctx: ReadContext) {
 	return ctx.db
 		.selectFrom("media")
 		.leftJoin("folders as parent", "parent.id", "media.folder_id")
-		.select([kindOf("media"), "media.id", scopeOf("media"), "media.filename as name", "media.trashed_at"])
-		.select(together("media"))
+		.select([
+			kindOf("media"),
+			"media.id",
+			scopeOf("media"),
+			"media.filename as name",
+			"media.mime_type",
+			"media.key as media_key",
+			"media.trashed_at",
+			together("media"),
+		])
 		.$castTo<ItemRow>();
 }
 
-/** 활성이든 휴지통이든 모든 글·폴더·미디어를 `item` 테이블로. 글은 스키마의 컬렉션마다 모은다. */
-function allItems(ctx: ReadContext) {
-	let rows = folderRows(ctx).unionAll(mediaRows(ctx));
-	for (const name of Object.keys(ctx.schema.collections)) rows = rows.unionAll(entryRows(ctx, name));
+/** DB 행을 `kind`별 `TrashItem`으로 바꾼다. */
+function itemOf(row: ShownRow, storage: StorageAdapter | undefined): TrashItem {
+	if (row.kind === "media") {
+		return {
+			kind: "media",
+			id: row.id,
+			scope: row.scope as "media",
+			name: row.name as string,
+			mime_type: row.mime_type as string,
+			url: storage === undefined ? null : storage.url(row.media_key as string),
+			trashed_at: row.trashed_at,
+		};
+	}
+	if (row.kind === "folder") {
+		return { kind: "folder", id: row.id, scope: row.scope, name: row.name as string, trashed_at: row.trashed_at };
+	}
+	return { kind: "entry", id: row.id, scope: row.scope, name: row.name, trashed_at: row.trashed_at };
+}
+
+/** 대상 조회용 전체 항목(`move`·`restore`·`delete`): 컬렉션 데이터 열을 읽지 않는다. */
+function allTargets(ctx: ReadContext) {
+	let rows = folderTargetRows(ctx).unionAll(mediaTargetRows(ctx));
+	for (const name of Object.keys(ctx.schema.collections)) rows = rows.unionAll(entryTargetRows(ctx, name));
 	return ctx.db.selectFrom(rows.as("item"));
 }
 
-/** 휴지통 항목: `trashed_at`이 있는 것. */
-function trashed(ctx: ReadContext) {
-	return allItems(ctx).where("item.trashed_at", "is not", null);
+/** 조회용 휴지통 항목(`list`·`get`): 이름과 미디어 메타를 함께 읽는다. */
+function trashedItems(ctx: ReadContext) {
+	let rows = folderRows(ctx).unionAll(mediaRows(ctx));
+	for (const name of Object.keys(ctx.schema.collections)) rows = rows.unionAll(entryRows(ctx, name));
+	return ctx.db.selectFrom(rows.as("item")).where("item.trashed_at", "is not", null);
+}
+
+/** 휴지통 대상: `trashed_at`이 있는 것. */
+function trashedTargets(ctx: ReadContext) {
+	return allTargets(ctx).where("item.trashed_at", "is not", null);
 }
 
 /** 자기 줄이 있는 휴지통 항목: 상위 폴더와 함께 들어간 것을 뺀 나머지. */
 export function listedTargets(ctx: ReadContext) {
-	return trashed(ctx).where("item.together", "=", false).select(TARGET);
+	return trashedTargets(ctx).where("item.together", "=", false).select(TARGET);
 }
 
 /** 휴지통 항목 `id`. 휴지통 항목이 아니면(없거나 활성이면) 거절한다. */
 export async function findItem(ctx: ReadContext, id: string): Promise<TrashItem> {
-	const item = await trashed(ctx).select(SHOWN).where("item.id", "=", id).$castTo<TrashItem>().executeTakeFirst();
-	if (item === undefined) throw new MontiError("NOT_FOUND", "이 id의 휴지통 항목이 없다");
-	return item;
+	const row = await trashedItems(ctx).select(SHOWN).where("item.id", "=", id).$castTo<ShownRow>().executeTakeFirst();
+	if (row === undefined) throw new MontiError("NOT_FOUND", "이 id의 휴지통 항목이 없다");
+	return itemOf(row, ctx.storage);
 }
 
 /** 휴지통 항목 `id`와 그 `scope`. 휴지통 항목이 아니면 거절한다. */
 export async function findTarget(ctx: ReadContext, id: string): Promise<TrashTarget> {
-	const target = await trashed(ctx).select(TARGET).where("item.id", "=", id).executeTakeFirst();
+	const target = await trashedTargets(ctx).select(TARGET).where("item.id", "=", id).executeTakeFirst();
 	if (target === undefined) throw new MontiError("NOT_FOUND", "이 id의 휴지통 항목이 없다");
 	return target;
 }
 
 /** 활성 항목 `id`와 그 `scope`. 활성 항목이 아니면(없거나 휴지통에 있으면) 거절한다. */
 export async function findActive(ctx: ReadContext, id: string): Promise<TrashTarget> {
-	const target = await allItems(ctx)
+	const target = await allTargets(ctx)
 		.select(TARGET)
 		.where("item.id", "=", id)
 		.where("item.trashed_at", "is", null)
@@ -119,10 +244,11 @@ export async function findActive(ctx: ReadContext, id: string): Promise<TrashTar
 
 /** 자기 줄이 있는 휴지통 항목들: 최근에 버린 것부터. */
 export async function listItems(ctx: ReadContext): Promise<TrashItem[]> {
-	return trashed(ctx)
+	const rows = await trashedItems(ctx)
 		.where("item.together", "=", false)
 		.select(SHOWN)
 		.orderBy("item.trashed_at", "desc")
-		.$castTo<TrashItem>()
+		.$castTo<ShownRow>()
 		.execute();
+	return rows.map((row) => itemOf(row, ctx.storage));
 }
