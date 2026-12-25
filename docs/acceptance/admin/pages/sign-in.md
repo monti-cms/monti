@@ -148,10 +148,10 @@
 <details>
 <summary><strong><code>ADM-SGN-10</code></strong> <code>[unit]</code> 로그인 후 복귀 주소 정규화가 안전한 내부 경로만 허용하고 외부 주소나 루프 경로는 기본 경로로 바꾼다</summary>
 
-- **전제**: 안전한 내부 경로(`"/c/posts?folder=1"`, `"/trash"`)와 위험·비정상 주소(`undefined`, `""`, `"https://evil.dev"`, `"//evil.dev"`, `"/\\evil.dev"`, `"javascript:alert(1)"`, `"/a\nb"`, `"/%E0%A4%A"`, `"/sign-in"`, `"/sign-in/"`, `"/Sign-In"`, `"/%73ign-in"`, `"/sign-in#x"`, `"/sign-in?next=/c/posts"`, `"/./sign-in"`, `"/c/../sign-in"`, `"/%2e/sign-in"`)가 있다
+- **전제**: 안전한 내부 경로(`"/c/posts?folder=1"`, `"/c/posts?q=../a"`, `"/trash"`)와 위험·비정상 주소(`undefined`, `""`, `"https://evil.dev"`, `"//evil.dev"`, `"/\\evil.dev"`, `"javascript:alert(1)"`, `"/a\nb"`, `"/%E0%A4%A"`, `"/sign-in"`, `"/sign-in/"`, `"/Sign-In"`, `"/%73ign-in"`, `"/sign-in#x"`, `"/sign-in?next=/c/posts"`, `"/./sign-in"`, `"/c/../sign-in"`, `"/%2e/sign-in"`, `"/c\\..\\sign-in"`)가 있다
 - **행동**: 각 주소에 `safeNextPath`를 호출한다
 - **결과**:
-  - `ADM-SGN-10.1` 안전한 내부 경로는 그대로 돌려준다
-  - `ADM-SGN-10.2` `/` 하나로 시작하지 않거나 제어 문자·디코딩 불가능한 문자열·`.`/`..` 경로 구간을 포함하거나 디코딩한 첫 구간이 대소문자 구분 없이 `sign-in`인 주소는 모두 `"/"`로 돌려준다
+  - `ADM-SGN-10.1` 안전한 내부 경로(쿼리 안의 `..` 포함)는 그대로 돌려준다
+  - `ADM-SGN-10.2` `/` 하나로 시작하지 않거나 제어 문자·디코딩 불가능한 문자열을 포함하거나, 경로에 `\` 또는 `.`/`..` 구간을 포함하거나, 디코딩한 첫 구간이 대소문자 구분 없이 `sign-in`인 주소는 모두 `"/"`로 돌려준다
 
 </details>
