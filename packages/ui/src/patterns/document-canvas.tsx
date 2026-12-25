@@ -20,6 +20,8 @@ export interface DocumentCanvasProps {
 	gutter?: keyof typeof GUTTER;
 	/** 제목 위에 놓이는 알림(원문 조회 실패 `다시 시도` 등). */
 	banner?: ReactNode;
+	/** 제목 바로 위에 서는 조용한 메타 줄(발행 상태 · 발행 시각 등). 제목 첫 줄 여백(`titleGutter`)은 제목 자체에 맞춰진다. */
+	meta?: ReactNode;
 	/** 제목 자리(편집기는 `Textarea variant="title"`, 읽기·원문은 `<h1>`). */
 	title: ReactNode;
 	/** 제목 첫 줄 왼쪽 여백에 서는 상태·단추(`SourceMargin` 등). 본문 폭과 자리를 밀지 않는다. */
@@ -28,26 +30,40 @@ export interface DocumentCanvasProps {
 	children?: ReactNode;
 }
 
-/** 알림 · 제목 · 본문을 672px 본문 폭에 세로로 쌓는다. 제목 여백(`titleGutter`)은 제목 첫 줄(40px) 가운데, 제목 왼쪽 10px에 선다. */
-export function DocumentCanvas({ gutter = "handle", banner, title, titleGutter, children }: DocumentCanvasProps) {
+/** 알림 · 메타 · 제목 · 본문을 672px 본문 폭에 세로로 쌓는다. 제목 여백(`titleGutter`)은 제목 첫 줄(40px) 가운데, 제목 왼쪽 10px에 선다. */
+export function DocumentCanvas({ gutter = "handle", banner, meta, title, titleGutter, children }: DocumentCanvasProps) {
 	return (
 		<div data-slot="document-canvas" className="@container flex justify-center">
 			<div
-				className={cn("flex w-full min-w-0 justify-center pt-16 in-data-[floating-bar]:pb-20 pb-12", GUTTER[gutter])}
+				className={cn(
+					"flex w-full min-w-0 justify-center in-data-[floating-bar]:pb-20 pb-12",
+					meta ? "pt-14" : "pt-16",
+					GUTTER[gutter],
+				)}
 			>
 				<div className="flex w-full min-w-0 max-w-2xl flex-col gap-5">
 					{banner}
 					<div data-slot="document-canvas-title" className="group/title relative mb-2 border-line-soft border-b pb-5">
-						{titleGutter ? (
-							// 40px은 `text-type-prose-h1`의 한 줄 높이라, 여백의 단추가 제목 첫 줄 가운데에 선다.
+						{meta ? (
 							<div
-								data-slot="document-canvas-title-gutter"
-								className="absolute end-full top-0 me-2.5 flex h-10 items-center justify-end"
+								data-slot="document-canvas-meta"
+								className="mb-1.5 flex items-center gap-1.5 text-ink-soft text-type-caption"
 							>
-								{titleGutter}
+								{meta}
 							</div>
 						) : null}
-						{title}
+						<div className="relative">
+							{titleGutter ? (
+								// 40px은 `text-type-prose-h1`의 한 줄 높이라, 여백의 단추가 제목 첫 줄 가운데에 선다.
+								<div
+									data-slot="document-canvas-title-gutter"
+									className="absolute end-full top-0 me-2.5 flex h-10 items-center justify-end"
+								>
+									{titleGutter}
+								</div>
+							) : null}
+							{title}
+						</div>
 					</div>
 					{children}
 				</div>

@@ -194,6 +194,7 @@ function SideEditor({
 								</Button>
 								<PublishSplitControl
 									isPersisted={isPersisted}
+									dirty={isDirty(state)}
 									onViewPublished={() => setVersion("published")}
 									localeItems={translation.entry ? <SideLocaleMenuItems translation={translation} /> : undefined}
 									{...ctrl.publishProps}

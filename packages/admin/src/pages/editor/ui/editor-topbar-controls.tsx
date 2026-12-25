@@ -20,6 +20,8 @@ export interface PublishSplitControlProps {
 	status: PublicationState;
 	hasPublished: boolean;
 	isPersisted: boolean;
+	/** 저장하지 않은 변경이 있는지. 이미 `published`이고 미저장 변경도 없으면 주 버튼만 비활성화한다. */
+	dirty?: boolean;
 	actionPending: boolean;
 	onViewPublished?: () => void;
 	onPublish: () => void;
@@ -38,6 +40,7 @@ export function PublishSplitControl({
 	status,
 	hasPublished,
 	isPersisted,
+	dirty = false,
 	actionPending,
 	onViewPublished,
 	onPublish,
@@ -54,6 +57,7 @@ export function PublishSplitControl({
 		<SplitButton
 			size="md"
 			disabled={actionPending}
+			primaryDisabled={status === "published" && !dirty}
 			menuLabel={copy.menu}
 			onClick={onPublish}
 			menu={
@@ -174,7 +178,7 @@ export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "on
 }
 
 /**
- * 편집 판 좌상단 · 우상단의 모서리 막대(`EditorTopbar`). 글 제목은 본문에만, 발행 상태 · 발행 시각은 하단 상태 줄에 둔다.
+ * 편집 판 좌상단 · 우상단의 모서리 막대(`EditorTopbar`). 글 제목과 발행 상태 · 발행 시각은 본문 도화지에 둔다.
  * - 초안 편집: 왼쪽에 `< 글 목록`, 오른쪽에 되돌리기 · 다시 실행 · 구분선 · 저장(상태 겸용) · (닫혔으면) 원문 칸 열기 · 미리보기 · 글 설정 · 발행 분할 버튼.
  * - 발행본 보기: 전용 읽기 막대로 전환해 `< 초안으로` · (닫혔으면) 원문 칸 열기 · 글 설정 · `이 버전으로 되돌리기` · `초안으로 돌아가기`만 표시한다.
  */
@@ -272,6 +276,7 @@ export function EditorHeaderBar({
 				status={status}
 				hasPublished={hasPublished}
 				isPersisted={isPersisted}
+				dirty={dirty}
 				actionPending={actionPending}
 				onViewPublished={() => onVersionChange("published")}
 				onPublish={onPublish}

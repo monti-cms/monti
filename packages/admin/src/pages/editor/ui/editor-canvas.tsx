@@ -1,4 +1,5 @@
 import { DocumentCanvas, Textarea } from "@monti-cms/ui";
+import type { ReactNode } from "react";
 import type { Doc } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { isComposingKey } from "../../../shared/lib/keyboard.ts";
@@ -25,6 +26,8 @@ interface EditorCanvasProps
 		| "placeholders"
 	> {
 	title: string;
+	/** 제목 바로 위에 서는 조용한 메타 줄(발행 상태 · 발행 시각). */
+	meta?: ReactNode;
 	/** 번역 글의 원문 제목. 제목이 비어 있는 동안 자리 표시로 보인다. */
 	titlePlaceholder?: string;
 	autoFocus: boolean;
@@ -39,6 +42,7 @@ interface EditorCanvasProps
 /** 글을 쓰는 자리: 제목과 본문. */
 export function EditorCanvas({
 	title,
+	meta,
 	titlePlaceholder,
 	autoFocus,
 	doc,
@@ -74,7 +78,7 @@ export function EditorCanvas({
 		</div>
 	);
 	return (
-		<DocumentCanvas title={titleField}>
+		<DocumentCanvas meta={meta} title={titleField}>
 			<BodyEditor
 				// 글을 새로 불러오면(최신본 · 발행본으로 되돌리기) 되돌리기 이력까지 새로 시작한다.
 				key={docVersion}
