@@ -163,10 +163,14 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const waitTranslationReady: Story["play"] = async ({ canvas }) => {
-	await canvas.findByRole("textbox", { name: "본문" }, { timeout: 5000 });
-	await canvas.findByRole("complementary", { name: "원문" });
-};
+async function findTranslationPanes(canvas: {
+	findByRole: (role: string, options: { name: string }, wait?: { timeout: number }) => Promise<HTMLElement>;
+}) {
+	return [
+		await canvas.findByRole("textbox", { name: "본문" }, { timeout: 5000 }),
+		await canvas.findByRole("complementary", { name: "원문" }),
+	] as const;
+}
 
 export const NormalAllStates: Story = {
 	name: "일반 데이터 · 5종 상태 한눈에 보기 (확인함 · 바뀜 · 원문 삭제 · 번역 안 함 · 미확인)",
@@ -183,14 +187,18 @@ export const ExtremeAllStates: Story = {
 	name: "극단 데이터 · 모든 블록과 5종 상태 · 18개 언어",
 	args: { hash: `#/c/posts/${POST_FIRST}?locale=en`, scenario: "extreme" },
 	parameters: { layoutLint: { maxFontSizes: 8 } },
-	play: waitTranslationReady,
+	play: async ({ canvas }) => {
+		const [body, source] = await findTranslationPanes(canvas);
+		await expect(body).toBeVisible();
+		await expect(source).toBeVisible();
+	},
 };
 
 export const UntranslatedEntry: Story = {
 	name: "번역 없는 글 · 번역 시작하기",
 	args: { hash: `#/c/posts/${POST_FIRST}?locale=en` },
 	play: async ({ canvas }) => {
-		await canvas.findByRole("button", { name: "번역 시작하기" }, { timeout: 5000 });
+		await expect(await canvas.findByRole("button", { name: "번역 시작하기" }, { timeout: 5000 })).toBeVisible();
 	},
 };
 
@@ -198,14 +206,17 @@ export const PublishedTranslation: Story = {
 	name: "발행된 번역 · 리치 본문",
 	args: { hash: `#/c/posts/${POST_RICH}?locale=en` },
 	parameters: { layoutLint: { maxFontSizes: 8 } },
-	play: waitTranslationReady,
+	play: async ({ canvas }) => {
+		const [body] = await findTranslationPanes(canvas);
+		await expect(body).toBeVisible();
+	},
 };
 
 export const SidePanelTranslated: Story = {
 	name: "사이드 패널 번역 · 태그 (본문 없음)",
 	args: { hash: `#/c/tags?locale=en&entry=${TAG_TRANSLATED}` },
 	play: async ({ canvas }) => {
-		await canvas.findByRole("textbox", { name: "이름" }, { timeout: 5000 });
+		await expect(await canvas.findByRole("textbox", { name: "이름" }, { timeout: 5000 })).toBeVisible();
 	},
 };
 
@@ -213,6 +224,6 @@ export const SidePanelUntranslated: Story = {
 	name: "사이드 패널 · 번역 없는 태그",
 	args: { hash: `#/c/tags?locale=en&entry=${TAG_UNTRANSLATED}` },
 	play: async ({ canvas }) => {
-		await canvas.findByRole("button", { name: "번역 시작하기" }, { timeout: 5000 });
+		await expect(await canvas.findByRole("button", { name: "번역 시작하기" }, { timeout: 5000 })).toBeVisible();
 	},
 };

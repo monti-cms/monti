@@ -23,7 +23,7 @@ export function fullBox(state: MontiFullState, size: BrandSize) {
 	return { width: Math.round(w * scale * 10) / 10, height: Math.round(h * scale * 10) / 10 };
 }
 
-const FILL: Record<MontiStillPart[0], string> = {
+export const MONTI_FILL: Record<MontiStillPart[0], string> = {
 	body: "var(--monti-brand)",
 	tip: "var(--monti-brand-tip)",
 	line: "none",
@@ -36,7 +36,7 @@ function Parts({ parts }: { parts: readonly MontiStillPart[] }) {
 		role === "line" ? (
 			<path key={d} d={d} fill="none" stroke="var(--monti-brand-tip)" strokeWidth={14} strokeLinecap="round" />
 		) : (
-			<path key={d} d={d} fill={FILL[role]} />
+			<path key={d} d={d} fill={MONTI_FILL[role]} />
 		),
 	);
 }

@@ -1,6 +1,7 @@
 export * from "./foundation.ts";
 export { AiChatPanel, type AiChatPanelProps, type AiChatSuggestion } from "./patterns/ai-chat-panel.tsx";
 export { type Anchor, Anchored, type AnchoredPlace, type AnchoredProps, type Spot } from "./patterns/anchored.tsx";
+export { AuthShell, type AuthShellProps } from "./patterns/auth-shell.tsx";
 export { Banner, type BannerProps } from "./patterns/banner.tsx";
 export {
 	BlockBarPlace,

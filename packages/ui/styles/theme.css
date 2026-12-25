@@ -413,6 +413,7 @@
 	--monti-on-primary: var(--monti-navy-26);
 	/* 짙은 바탕에서 가라앉지 않게 밝은 화면보다 밝고 연하다. */
 	--monti-brand: var(--monti-red-65);
+	--monti-brand-tip: var(--monti-sand-96);
 	--monti-danger: var(--monti-brick-77);
 	--monti-danger-soft: var(--monti-brick-32);
 	--monti-danger-line: var(--monti-brick-44);

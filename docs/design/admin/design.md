@@ -2,7 +2,7 @@
 
 > UI 작업 전 이 문서를 먼저 읽는다. 부품은 [design-components.md](design-components.md), 원칙과 Do/Don't는 [design-guidelines.md](design-guidelines.md)를 본다.
 
-Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)을 그림자 없이 올리는 데스크톱 우선 디자인이다. 주 버튼은 먹색(ink)이고, 빨강(brand)은 `새 글` · `발행하기`, 마스코트, Monti의 제안에만 쓴다. 토큰의 단일 원본은 [theme.css](../../../packages/ui/styles/theme.css)다. 이 문서는 그 파일을 사람이 읽기 쉽게 옮긴 것이므로, 값이 다르면 `theme.css`가 맞다.
+Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)을 그림자 없이 올리는 데스크톱 우선 디자인이다. 주 버튼은 먹색(ink)이고, 빨강(brand)은 화면의 최상위 핵심 CTA(`로그인` · `새 글` · `발행하기`), 마스코트, Monti의 제안에만 쓴다. 토큰의 단일 원본은 [theme.css](../../../packages/ui/styles/theme.css)다. 이 문서는 그 파일을 사람이 읽기 쉽게 옮긴 것이므로, 값이 다르면 `theme.css`가 맞다.
 
 ---
 
@@ -73,9 +73,9 @@ Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)�
 | `primary` | `navy-26` | `navy-94` | 주 버튼, 켜진 체크칸 · 스위치 · 라디오 |
 | `on-primary` | `sand-100` | `navy-26` | 주 버튼 위 글자 |
 | `focus` | `navy-26` | `navy-94` | 키보드 초점 고리(ink와 같은 색) |
-| `brand` | `red-64` | `red-65` | `새 글` · `발행하기` 버튼, 마스코트 몸, Monti 버튼 개수 배지, Monti의 제안(한 고리, 제안한 상태로 선 컨트롤). 밝은 화면은 Monti 그림 원본의 빨강이고, 어두운 화면은 짙은 바탕에 가라앉지 않게 더 밝고 연하다. 흰 글자의 대비가 4.5에 못 미치며(3 이상), 이 색에만 허용한다 |
+| `brand` | `red-64` | `red-65` | 화면의 최상위 핵심 CTA(`로그인` · `새 글` · `발행하기`) 버튼, 마스코트 몸, Monti 버튼 개수 배지, Monti의 제안(한 고리, 제안한 상태로 선 컨트롤). 밝은 화면은 Monti 그림 원본의 빨강이고, 어두운 화면은 짙은 바탕에 가라앉지 않게 더 밝고 연하다. 흰 글자의 대비가 4.5에 못 미치며(3 이상), 이 색에만 허용한다 |
 | `on-brand` | `sand-100` | `sand-100` | 브랜드 버튼 위 글자 |
-| `brand-tip` | `navy-26` | `navy-26` | 마스코트 연필 끝 |
+| `brand-tip` | `navy-26` | `sand-96` | 마스코트 연필 끝(어두운 화면은 짙은 바탕에 묻히지 않게 따뜻한 크림색) |
 | `tonal` / `on-tonal` / `on-tonal-soft` | `stone-84` / `stone-40` / `stone-50` | `navy-50` / `navy-94` / `slate-77` | 바탕보다 한 단계 짙은 면(생각 깊이 막대의 찬 홈)과 그 위의 점 |
 | `danger` | `brick-50` | `brick-77` | 위험 버튼 글자, 오류 글자 |
 | `danger-soft` | `brick-96` | `brick-32` | 오류 상태의 면(밝게는 틀과 같은 밝기) |

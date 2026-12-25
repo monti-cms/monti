@@ -115,21 +115,17 @@ export const ExtremeTranslation: Story = {
 	},
 };
 
-/** 미디어에서 바로잡힐 목록 주소로 간 뒤 뒤로 가면 미디어로 돌아온다(보정은 기록을 덮는다). */
-async function backReturnsToMedia(canvas: { getByRole: typeof screen.getByRole }, listHash: string) {
-	await waitFor(() => expect(canvas.getByRole("heading", { name: /^미디어/ })).toBeVisible(), { timeout: 5000 });
-	window.location.hash = listHash;
-	await waitFor(() => expect(canvas.getByRole("heading", { name: /^글/ })).toBeVisible(), { timeout: 5000 });
-	await waitFor(() => expect(window.location.hash).not.toBe(listHash));
-	window.history.back();
-	await waitFor(() => expect(canvas.getByRole("heading", { name: /^미디어/ })).toBeVisible(), { timeout: 5000 });
-}
-
 export const RegressionBackAfterFolderCorrection: Story = {
 	name: "회귀: 없는 폴더로 들어가 바로잡힌 목록에서 뒤로 가면 앞 화면으로 돌아간다",
 	args: { hash: "#/media" },
 	play: async ({ canvas }) => {
-		await backReturnsToMedia(canvas, "#/c/posts?folder=missing-folder");
+		const listHash = "#/c/posts?folder=missing-folder";
+		await waitFor(() => expect(canvas.getByRole("heading", { name: /^미디어/ })).toBeVisible(), { timeout: 5000 });
+		window.location.hash = listHash;
+		await waitFor(() => expect(canvas.getByRole("heading", { name: /^글/ })).toBeVisible(), { timeout: 5000 });
+		await waitFor(() => expect(window.location.hash).not.toBe(listHash));
+		window.history.back();
+		await waitFor(() => expect(canvas.getByRole("heading", { name: /^미디어/ })).toBeVisible(), { timeout: 5000 });
 	},
 };
 

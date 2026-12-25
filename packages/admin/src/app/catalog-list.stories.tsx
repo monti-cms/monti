@@ -41,6 +41,6 @@ export const TagSidePanel: Story = {
 	name: "태그 목록 · 사이드 패널 편집 (본문 없음)",
 	args: { hash: `#/c/tags?entry=${TAG_FIRST}` },
 	play: async ({ canvas }) => {
-		await canvas.findByRole("textbox", { name: "이름" }, { timeout: 5000 });
+		await expect(await canvas.findByRole("textbox", { name: "이름" }, { timeout: 5000 })).toBeVisible();
 	},
 };

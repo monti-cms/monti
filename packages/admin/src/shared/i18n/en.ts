@@ -22,9 +22,12 @@ export const en: Messages = {
 		email: "Email",
 		password: "Password",
 		submit: "Sign in",
+		required: "Please fill this in.",
+		invalidEmail: "Enter a valid email address.",
 		credentials: "The email or password is wrong.",
 		locked: "Try again in a minute.",
 		other: "Could not sign in. Try again.",
+		sessionLoadError: "Could not verify your session",
 	},
 	publishCopy: {
 		post: {

@@ -14,6 +14,7 @@ export interface AdminAtProps {
 	hash: string;
 	scenario?: Scenario;
 	delay?: number;
+	signedOut?: boolean;
 	theme?: "light" | "dark";
 	language?: Language;
 	plugins?: readonly AdminPlugin[];
@@ -42,8 +43,8 @@ export const catalogDefaults = {
 } satisfies Omit<Meta<typeof AdminAt>, "title">;
 
 /** 지정한 해시와 시나리오로 전체 `<MontiAdmin />`을 띄우는 스토리 호스트. */
-export function AdminAt({ hash, scenario, delay, theme, language, plugins }: AdminAtProps) {
-	const mountKey = `${scenario ?? "default"}:${delay ?? 0}:${hash}`;
+export function AdminAt({ hash, scenario, delay, signedOut, theme, language, plugins }: AdminAtProps) {
+	const mountKey = `${scenario ?? "default"}:${delay ?? 0}:${signedOut ? "out" : "in"}:${hash}`;
 	const initialized = useRef<string | null>(null);
 
 	if (initialized.current !== mountKey) {
@@ -56,6 +57,8 @@ export function AdminAt({ hash, scenario, delay, theme, language, plugins }: Adm
 		else search.delete("scenario");
 		if (delay) search.set("delay", String(delay));
 		else search.delete("delay");
+		if (signedOut) search.set("signedOut", "1");
+		else search.delete("signedOut");
 		const nextQuery = search.toString();
 		window.history.replaceState(null, "", nextQuery ? `?${nextQuery}` : window.location.pathname);
 		window.location.hash = hash;
