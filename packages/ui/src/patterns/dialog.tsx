@@ -19,6 +19,9 @@ const HEADER_END = "flex flex-none items-center gap-2";
 const TITLE = "min-w-0 flex-1 truncate text-type-heading";
 const DESCRIPTION = "text-ink-soft text-type-menu";
 const FOOTER = "flex justify-end gap-2 pt-1";
+/** `danger` 확인 창은 취소·확인 모두 투명 텍스트 버튼이라 버튼 안쪽 상·하 여백을 감안해 간격과 바닥 여백을 보정한다. */
+const DANGER_CONTENT = "gap-3 pb-4";
+const DANGER_FOOTER = "pt-0";
 
 /** 넓은 대화상자: 높이를 592px(미디어 격자 두 줄 반)로 고정해 찾은 개수가 달라져도 창이 출렁이지 않는다. 내용은 버튼 줄 위 선까지 스크롤된다. */
 const WIDE_CONTENT = "h-148 max-h-[calc(100%-2rem)] sm:max-w-[min(54rem,calc(100%-2rem))]";
@@ -149,7 +152,7 @@ export function ConfirmDialog({
 					role="alertdialog"
 					data-slot="alert-dialog-content"
 					data-monti-surface="popover"
-					className={CONTENT}
+					className={cn(CONTENT, danger && DANGER_CONTENT)}
 				>
 					<div data-slot="alert-dialog-header" className={HEADER}>
 						<DialogPrimitive.Title data-slot="alert-dialog-title" className={TITLE}>
@@ -161,7 +164,7 @@ export function ConfirmDialog({
 							</DialogPrimitive.Description>
 						) : null}
 					</div>
-					<div data-slot="alert-dialog-footer" className={FOOTER}>
+					<div data-slot="alert-dialog-footer" className={cn(FOOTER, danger && DANGER_FOOTER)}>
 						<DialogPrimitive.Close data-slot="alert-dialog-cancel" render={<Button variant="quiet" />}>
 							{cancelLabel}
 						</DialogPrimitive.Close>
