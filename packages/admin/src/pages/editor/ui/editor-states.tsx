@@ -26,7 +26,7 @@ export function EntryStatusMeta({
 	isPublishedView,
 }: {
 	status: PublicationState;
-	publishedAt: Date | null;
+	publishedAt: string | null;
 	isPublishedView: boolean;
 }) {
 	const m = useMessages();
@@ -109,7 +109,7 @@ export function PublishedEntryView({
 				<BodyEditor
 					// 본문 편집기는 처음 받은 문서만 그린다. 보는 동안 다른 곳(Monti · 다른 탭)에서 다시 발행해 발행본이 바뀌면 새로 연다.
 					// 발행본은 발행할 때의 작업본 `updated_at`을 물려받으므로(core `publishEntry`), 내용이 바뀐 발행이면 이 값도 바뀐다.
-					key={publishedEntry.updated_at.getTime()}
+					key={publishedEntry.updated_at}
 					doc={publishedEntry.body}
 					readOnly
 				/>

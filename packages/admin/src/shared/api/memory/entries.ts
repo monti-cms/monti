@@ -1,4 +1,4 @@
-import type { Doc, Entry, In } from "../../../data/types.ts";
+import type { Doc, CoreEntry as Entry, In } from "../../../data/types.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { AdminClientError } from "../client.ts";
 import {
@@ -133,20 +133,9 @@ function replacedReferences(state: Fixtures, input: In<"entries", "replaceRefere
 export const entries: Handlers<"entries"> = {
 	list: (state, input) => ({ out: listEntries(state, input) }),
 	get: (state, input) => {
-		const copyOf = (entry: Entry, locale: string) =>
-			input.draft === false ? publishedOf(state, entry, locale) : draftOf(state, entry, locale);
-		if ("id" in input) {
-			const entry = found(state.entries, input.id, "글");
-			return { out: copyOf(entry, input.locale ?? entry.source_locale) };
-		}
-		const { collection, locale, slug } = input;
-		const copy = state.entries
-			.filter((entry) => entry.collection === collection && Object.hasOwn(entry.locales, locale))
-			.filter((entry) => input.draft !== false || isLive(entry, locale))
-			.map((entry) => copyOf(entry, locale))
-			.find((item) => item.slug === slug);
-		if (copy === undefined) throw new AdminClientError("NOT_FOUND", `글이 없다: ${slug}`);
-		return { out: copy };
+		const entry = found(state.entries, input.id, "글");
+		const locale = input.locale ?? entry.source_locale;
+		return { out: input.draft === false ? publishedOf(state, entry, locale) : draftOf(state, entry, locale) };
 	},
 	create: created,
 	update: (state, input) => {

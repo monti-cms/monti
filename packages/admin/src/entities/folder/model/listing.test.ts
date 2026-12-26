@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import type { Folder } from "../../../data/types.ts";
 import { type BatchesNow, folderPlace, type ListingState, listingView, moreFailure, nextOffset } from "./listing.ts";
 
-const folder = (id: string): Folder => ({ id, scope: "media", name: id, parent_id: null, created_at: new Date(0) });
+const folder = (id: string): Folder => ({
+	id,
+	scope: "media",
+	name: id,
+	parent_id: null,
+	created_at: new Date(0).toISOString(),
+});
 
 describe("folderPlace", () => {
 	it("회귀: 폴더가 없으면 최상위, 목록에 있으면 있음, 없으면 없음이다", () => {

@@ -2,7 +2,12 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { configure, expect, fireEvent, fn, spyOn, userEvent, waitFor, within } from "storybook/test";
-import type { Entry, Folder, MediaDetail, MediaListInput } from "../../../data/types.ts";
+import type {
+	CoreEntry as Entry,
+	CoreFolder as Folder,
+	CoreMediaDetail as MediaDetail,
+	MediaListInput,
+} from "../../../data/types.ts";
 import {
 	allLoaded,
 	collectByScrolling,

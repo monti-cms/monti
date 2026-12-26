@@ -1,4 +1,13 @@
-import type { Block, Entry, Field, Folder, MediaDetail, Schema, Template, TrashItem } from "../data/types.ts";
+import type {
+	Block,
+	CoreEntry as Entry,
+	Field,
+	CoreFolder as Folder,
+	CoreMediaDetail as MediaDetail,
+	Schema,
+	CoreTemplate as Template,
+	CoreTrashItem as TrashItem,
+} from "../data/types.ts";
 import {
 	before,
 	entry,

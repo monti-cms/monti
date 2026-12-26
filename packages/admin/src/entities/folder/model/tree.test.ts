@@ -7,7 +7,7 @@ const folder = (id: string, parent_id: string | null, scope = "posts"): Folder =
 	scope,
 	name: id,
 	parent_id,
-	created_at: new Date(0),
+	created_at: new Date(0).toISOString(),
 });
 
 const folders = [folder("a", null), folder("a-1", "a"), folder("a-1-x", "a-1"), folder("b", null)];

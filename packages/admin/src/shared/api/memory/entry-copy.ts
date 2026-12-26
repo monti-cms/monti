@@ -1,4 +1,4 @@
-import type { Entry } from "../../../data/types.ts";
+import type { CoreEntry as Entry } from "../../../data/types.ts";
 import type { EntryCopy, PublishedSnapshot } from "../../../fixtures/builders.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { AdminClientError } from "../client.ts";

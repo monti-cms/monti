@@ -139,7 +139,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 	}
 
 	/** `CONFLICT`면 다시 읽어 주소 중복과 동시 수정을 가른다(AC 공통 계약). */
-	async function rejected(error: unknown, expected: Date | null): Promise<null> {
+	async function rejected(error: unknown, expected: string | null): Promise<null> {
 		if (!(error instanceof AdminClientError) || error.code !== "CONFLICT") {
 			notify({ kind: "error", error });
 			return null;
@@ -156,7 +156,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		return null;
 	}
 
-	async function sendSave(expected?: Date): Promise<Entry | null> {
+	async function sendSave(expected?: string): Promise<Entry | null> {
 		const sent = state.draft;
 		const request = saveRequest(state, collectionKey, hasBody, expected);
 		update(sendStarted);

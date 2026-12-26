@@ -33,7 +33,7 @@ export interface SessionCore {
 	enqueue: <T>(kind: TaskKind, run: () => Promise<T>) => Promise<T | null>;
 	/** 작업 앞의 저장. `null`이면 작업을 거기서 끝낸다(충돌 창이 열려 있거나, 저장이 거절 · 실패했다). */
 	ensureSaved: () => Promise<Entry | null>;
-	sendSave: (expected?: Date) => Promise<Entry | null>;
+	sendSave: (expected?: string) => Promise<Entry | null>;
 	clearTimer: () => void;
 	/** 보낼 것이 있으면 자동 저장을 다시 건다. 이미 보낸 초안이면 걸지 않는다. */
 	schedule: () => void;
@@ -109,7 +109,7 @@ export function sessionTasks(core: SessionCore) {
 				slug: published.slug,
 				fields: published.fields,
 				...(hasBody ? { body: published.body } : {}),
-				expected_updated_at: latestDraft.updated_at.toISOString(),
+				expected_updated_at: latestDraft.updated_at,
 			});
 			if (Array.isArray(result)) return false;
 			core.clearTimer();

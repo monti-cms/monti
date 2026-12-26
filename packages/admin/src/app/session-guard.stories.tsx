@@ -88,17 +88,17 @@ function createGuardHarness(options: {
 		trash: spyResource("trash", base.trash),
 		translationStatus: spyResource("translationStatus", base.translationStatus),
 		session: {
-			get: async (input) => {
+			get: async () => {
 				sessionGets += 1;
 				if (options.sessionGate && sessionGets === 1) await options.sessionGate;
 				if (sessionMode === "error") throw new AdminClientError("INTERNAL_ERROR", "session down");
 				if (sessionMode === "null") return { admin: null };
-				return base.session.get(input);
+				return base.session.get();
 			},
 			create: (input) => base.session.create(input),
-			delete: (input) => {
+			delete: () => {
 				if (deleteFails) return Promise.reject(new AdminClientError("INTERNAL_ERROR", "delete failed"));
-				return base.session.delete(input);
+				return base.session.delete();
 			},
 		},
 	};
@@ -431,9 +431,9 @@ export const SignOutClearsCacheAndRedirectsWithoutRefetch: Story = {
 		await canvas.findByRole("heading", { name: /^글/ });
 		let deleteCalled = false;
 		const origDelete = signOutHarness.client.session.delete;
-		signOutHarness.client.session.delete = (input) => {
+		signOutHarness.client.session.delete = () => {
 			deleteCalled = true;
-			return origDelete(input);
+			return origDelete();
 		};
 		const callsBeforeSignOut = signOutHarness.protectedCalls.length;
 

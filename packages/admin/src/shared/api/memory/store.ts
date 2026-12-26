@@ -1,6 +1,6 @@
-import type { Core } from "../../../data/types.ts";
+import type { Action, CoreOut } from "../../../data/types.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
-import { AdminClientError } from "../client.ts";
+import { type AdminClient, AdminClientError } from "../client.ts";
 
 // 메모리 어댑터의 바탕: 픽스처 한 벌을 쥔 저장소와, 작업 하나를 순수 함수로 적는 틀.
 
@@ -35,10 +35,17 @@ export interface Step<O> {
 	next?: Fixtures;
 }
 
-type Handler<F> = F extends (...args: infer P) => Promise<infer O> ? (state: Fixtures, ...args: P) => Step<O> : never;
+type Handler<R extends keyof AdminClient, A extends keyof AdminClient[R]> = AdminClient[R][A] extends (
+	...args: infer P
+) => Promise<unknown>
+	? (
+			state: Fixtures,
+			...args: P
+		) => Step<[R, A] extends ["session", "create"] ? { ok: true } : CoreOut<R, A & Action<R>>>
+	: never;
 
-/** 리소스 `R`의 작업마다, 지금 픽스처와 입력을 받아 결과를 내는 순수 함수. */
-export type Handlers<R extends keyof Core> = { [A in keyof Core[R]]: Handler<Core[R][A]> };
+/** 리소스 `R`의 작업마다, 지금 픽스처와 입력을 받아 결과를 내는 순수 함수. 입력은 HTTP 규약을 따르고 결과는 core 원본(`Date` 유지)이다. */
+export type Handlers<R extends keyof AdminClient> = { [A in keyof AdminClient[R]]: Handler<R, A> };
 
 /** id로 찾는다. 없으면 core처럼 `NOT_FOUND`. */
 export function found<T extends { id: string }>(items: readonly T[], id: string, what: string): T {

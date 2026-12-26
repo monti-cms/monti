@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { fixturesOf } from "../../../fixtures/scenarios.ts";
+import type { Entry, Jsonified } from "../../../data/types.ts";
+import { type Fixtures, fixturesOf } from "../../../fixtures/scenarios.ts";
 import { blankEntry, entryHasPublished, NEW_ENTRY, titleFieldKey, titleOf } from "./entry.ts";
 
-const fixtures = fixturesOf("default");
-const posts = fixtures.entries.filter((entry) => entry.collection === "posts");
+const fixtures = JSON.parse(JSON.stringify(fixturesOf("default"))) as Jsonified<Fixtures>;
+const posts: Entry[] = fixtures.entries.filter((entry) => entry.collection === "posts");
 const [first, second] = posts;
 if (first === undefined || second === undefined) throw new Error("기본 시나리오에 글이 두 편 이상 있어야 한다");
 

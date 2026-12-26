@@ -1,4 +1,4 @@
-import type { Block, Entry } from "../data/types.ts";
+import type { Block, CoreEntry as Entry } from "../data/types.ts";
 import type { EntryCopy, TranslationSeen } from "./builders.ts";
 import { changedCopy, para } from "./docs.ts";
 

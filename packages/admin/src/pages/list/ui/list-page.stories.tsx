@@ -2,7 +2,13 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { configure, expect, fireEvent, fn, mocked, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
-import type { Entry, Folder, PublicationState, Schema, Template } from "../../../data/types.ts";
+import type {
+	CoreEntry as Entry,
+	CoreFolder as Folder,
+	PublicationState,
+	Schema,
+	CoreTemplate as Template,
+} from "../../../data/types.ts";
 import type { AdminPlugin } from "../../../entities/plugin/plugin.ts";
 import { PluginsProvider } from "../../../entities/plugin/ui/plugins-provider.tsx";
 import {

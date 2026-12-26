@@ -1,4 +1,4 @@
-import type { Entry, EntryList, EntryListInput } from "../../../data/types.ts";
+import type { CoreEntry as Entry, CoreEntryList as EntryList, EntryListInput } from "../../../data/types.ts";
 import { filterEntries } from "../../../fixtures/query.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { draftOf } from "./entry-copy.ts";

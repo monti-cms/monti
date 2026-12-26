@@ -1,4 +1,4 @@
-import type { Block, Entry, Field } from "../../../data/types.ts";
+import type { Block, CoreEntry as Entry, Field } from "../../../data/types.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { AdminClientError } from "../client.ts";
 import { draftOf, isLive, snapshotOf } from "./entry-copy.ts";

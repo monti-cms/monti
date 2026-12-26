@@ -1,4 +1,9 @@
-import type { ApiKey, Doc, MediaDetail, Template } from "../../../data/types.ts";
+import type {
+	CoreApiKey as ApiKey,
+	Doc,
+	CoreMediaDetail as MediaDetail,
+	CoreTemplate as Template,
+} from "../../../data/types.ts";
 import { AdminClientError } from "../client.ts";
 import { found, type Handlers, replaced } from "./store.ts";
 
@@ -96,7 +101,7 @@ export function sessionHandlers(initialSignedIn = true): Handlers<"session"> {
 			if (input.email !== state.admin.email || input.password === "")
 				throw new AdminClientError("UNAUTHORIZED", "이메일이나 비밀번호가 맞지 않다");
 			signedIn = true;
-			return { out: { token: crypto.randomUUID() } };
+			return { out: { ok: true } };
 		},
 		delete: () => {
 			signedIn = false;

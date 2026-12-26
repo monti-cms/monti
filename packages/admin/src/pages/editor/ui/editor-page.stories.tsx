@@ -1401,7 +1401,7 @@ export const SerializeSequentialSaves: Story = {
 					calls.push(record);
 					await new Promise((resolve) => setTimeout(resolve, 100));
 					const result = await base.entries.update(input);
-					if (!Array.isArray(result)) record.returnedIso = result.updated_at.toISOString();
+					if (!Array.isArray(result)) record.returnedIso = result.updated_at;
 					active -= 1;
 					return result;
 				},

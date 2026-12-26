@@ -29,7 +29,7 @@ export function titleFieldKey(source: { schema: Schema }, collection: string): s
 
 /** 아직 저장하지 않은 새 글: `locale`의 초안. 그 컬렉션의 템플릿이면 본문을, 폴더가 있으면 자리를 그대로 시작한다. */
 export function blankEntry(collection: string, locale: string, template?: Template, folderId?: string): Entry {
-	const now = new Date();
+	const now = new Date().toISOString();
 	return {
 		id: NEW_ENTRY,
 		collection,
