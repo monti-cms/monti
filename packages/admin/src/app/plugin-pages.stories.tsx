@@ -1114,21 +1114,27 @@ export const RegressionLanguageUpdatePreservesServerAddedCollection: Story = {
 	},
 };
 
+function createDeferredForbiddenLocaleClient(onRelease: (release: () => void) => void) {
+	const gate = createPendingGate();
+	onRelease(gate.release);
+	const base = createMemoryClient({ dev: true });
+	base.updateSnapshot((prev) => ({ ...prev, schema: { ...prev.schema, locales: ["ko", "en"] } }));
+	base.schema.update = async () => {
+		await gate.wait();
+		throw new AdminClientError("FORBIDDEN", "권한 없음");
+	};
+	return base;
+}
+
 let regTabFailRelease: (() => void) | null = null;
 export const RegressionLanguageFailureToastAfterTabSwitch: Story = {
 	name: "회귀: 언어 저장 중 다른 설정 탭을 다녀온 뒤 서버가 거절하면 오류 토스트를 표시한다",
 	render: () => {
-		const [client] = useState(() => {
-			const gate = createPendingGate();
-			regTabFailRelease = gate.release;
-			const base = createMemoryClient({ dev: true });
-			base.updateSnapshot((prev) => ({ ...prev, schema: { ...prev.schema, locales: ["ko", "en"] } }));
-			base.schema.update = async () => {
-				await gate.wait();
-				throw new AdminClientError("FORBIDDEN", "권한 없음");
-			};
-			return base;
-		});
+		const [client] = useState(() =>
+			createDeferredForbiddenLocaleClient((release) => {
+				regTabFailRelease = release;
+			}),
+		);
 		return <PluginAppHost initialEntries={["/settings/languages"]} plugins={[]} client={client} />;
 	},
 	play: async ({ canvas }) => {
@@ -1139,6 +1145,77 @@ export const RegressionLanguageFailureToastAfterTabSwitch: Story = {
 		await userEvent.click(canvas.getByRole("tab", { name: "언어" }));
 		await canvas.findByRole("button", { name: "언어 추가" });
 		regTabFailRelease?.();
+		expect(await canvas.findByText("이 일을 할 권한이 없어요.")).toBeVisible();
+	},
+};
+
+let regPluginTabFailRelease: (() => void) | null = null;
+export const RegressionLanguageFailureToastAfterPluginTabSwitch: Story = {
+	name: "회귀: 언어 저장 중 플러그인 설정 탭을 다녀온 뒤 서버가 거절해도 오류 토스트가 표시된다",
+	render: () => {
+		const [plugin] = useState(() =>
+			defineAdminPlugin({
+				name: "search",
+				settingsTabs: [{ id: "index", label: "검색", Component: () => <p className="m-0">검색 설정</p> }],
+			}),
+		);
+		const [client] = useState(() =>
+			createDeferredForbiddenLocaleClient((release) => {
+				regPluginTabFailRelease = release;
+			}),
+		);
+		return <PluginAppHost initialEntries={["/settings/languages"]} plugins={[plugin]} client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await userEvent.type(await canvas.findByRole("textbox", { name: "새 언어 코드" }), "ja");
+		await userEvent.click(canvas.getByRole("button", { name: "언어 추가" }));
+		await userEvent.click(canvas.getByRole("tab", { name: "검색" }));
+		await canvas.findByText("검색 설정");
+		await userEvent.click(canvas.getByRole("tab", { name: "언어" }));
+		await canvas.findByRole("button", { name: "언어 추가" });
+		regPluginTabFailRelease?.();
+		expect(await canvas.findByText("이 일을 할 권한이 없어요.")).toBeVisible();
+	},
+};
+
+let regLeaveSiteFailRelease: (() => void) | null = null;
+export const RegressionSiteSaveLeaveToSidebarShowsToast: Story = {
+	name: "회귀: 사이트 이름 저장 중 사이드바로 다른 화면에 나가도 이탈 확인 없이 이동하고 실패 시 토스트를 표시한다",
+	render: () => {
+		const [client] = useState(() => {
+			const gate = createPendingGate();
+			regLeaveSiteFailRelease = gate.release;
+			const base = createMemoryClient({ dev: true });
+			base.config.update = async () => {
+				await gate.wait();
+				throw new AdminClientError("FORBIDDEN", "권한 없음");
+			};
+			return base;
+		});
+		return (
+			<PluginAppHost
+				initialEntries={["/settings/site"]}
+				plugins={[]}
+				client={client}
+				onHistory={(history) => {
+					(window as unknown as { __regLeaveSiteHistory?: RouterHistory }).__regLeaveSiteHistory = history;
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		const input = await canvas.findByRole("textbox", { name: "사이트 이름" });
+		await userEvent.clear(input);
+		await userEvent.type(input, "바뀐 사이트");
+		await userEvent.click(canvas.getByRole("button", { name: "저장" }));
+		await userEvent.click(sidebar().getByRole("button", { name: /^미디어/ }));
+		await waitFor(() =>
+			expect(
+				(window as unknown as { __regLeaveSiteHistory?: RouterHistory }).__regLeaveSiteHistory?.location.pathname,
+			).toBe("/media"),
+		);
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		regLeaveSiteFailRelease?.();
 		expect(await canvas.findByText("이 일을 할 권한이 없어요.")).toBeVisible();
 	},
 };

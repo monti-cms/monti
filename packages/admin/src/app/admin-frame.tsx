@@ -1,4 +1,4 @@
-import { MontiEyes, Sidebar, SidebarGroup, SidebarItem, Skeleton, WorkspaceShell } from "@monti-cms/ui";
+import { MontiEyes, Sidebar, SidebarGroup, SidebarItem, Skeleton, Toast, WorkspaceShell } from "@monti-cms/ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { FileText, Image, MessageSquare, Puzzle, SlidersHorizontal, Tag, Trash2, Wrench } from "lucide-react";
@@ -17,6 +17,7 @@ import { configQueries, schemaQueries } from "../entities/schema/api/queries.ts"
 import { trashQueries } from "../entities/trash/api/queries.ts";
 import { useAdminClient } from "../shared/api/provider.tsx";
 import { useMessages } from "../shared/i18n/i18n.tsx";
+import { AppNoticeProvider, useAppNoticeValue } from "../shared/lib/app-notice.tsx";
 import { usePref } from "../shared/settings/prefs.ts";
 import { SessionGuard } from "./session-guard.tsx";
 
@@ -219,9 +220,11 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 export function AdminFrame({ children }: { children: ReactNode }) {
 	return (
 		<SessionGuard>
-			<StatusBarProvider>
-				<FrameShell>{children}</FrameShell>
-			</StatusBarProvider>
+			<AppNoticeProvider>
+				<StatusBarProvider>
+					<FrameShell>{children}</FrameShell>
+				</StatusBarProvider>
+			</AppNoticeProvider>
 		</SessionGuard>
 	);
 }
@@ -229,6 +232,7 @@ export function AdminFrame({ children }: { children: ReactNode }) {
 function FrameShell({ children }: { children: ReactNode }) {
 	const [collapsed, setCollapsed] = usePref("sidebarCollapsed");
 	const { popup, floatingBarOpen } = useStatusBarState();
+	const appNotice = useAppNoticeValue();
 
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
@@ -247,7 +251,23 @@ function FrameShell({ children }: { children: ReactNode }) {
 			offsetFloatingBar={floatingBarOpen}
 			floatingPanel={popup === null ? undefined : <StatusBarFloating />}
 		>
-			<div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+			<div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+				{children}
+				{appNotice ? (
+					<div
+						data-slot="app-frame-toast"
+						className={
+							floatingBarOpen
+								? "pointer-events-none absolute inset-x-4 bottom-18 z-40 flex justify-center *:pointer-events-auto"
+								: "pointer-events-none absolute inset-x-4 bottom-4 z-40 flex justify-center *:pointer-events-auto"
+						}
+					>
+						<Toast>
+							<span>{appNotice.message}</span>
+						</Toast>
+					</div>
+				) : null}
+			</div>
 			<StatusBarView />
 		</WorkspaceShell>
 	);

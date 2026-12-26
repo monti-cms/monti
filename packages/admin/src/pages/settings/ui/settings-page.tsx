@@ -5,6 +5,7 @@ import { findActivePluginTab, PluginTabbedShell, PluginTabView } from "../../../
 import { usePlugins } from "../../../entities/plugin/ui/plugins-provider.tsx";
 import { StatusBarScope, useStatusBarContext } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { useOptionalAppNotice } from "../../../shared/lib/app-notice.tsx";
 import type { LeaveGuard } from "../../../shared/lib/leave-guard.ts";
 import { useNotice } from "../../../shared/lib/use-notice.ts";
 import { AdminTab } from "./admin-tab.tsx";
@@ -37,6 +38,7 @@ function SettingsPageBody({ activeTab, onSelectTab, leaveGuard }: SettingsPagePr
 	const m = useMessages();
 	const plugins = usePlugins();
 	const pluginTabs = useMemo(() => resolvePluginSettingsTabs(plugins), [plugins]);
+	const appNotice = useOptionalAppNotice();
 	const notice = useNotice({ plainMs: 3500, undoMs: 5000 });
 
 	useStatusBarContext({ screen: "other" });
@@ -67,7 +69,8 @@ function SettingsPageBody({ activeTab, onSelectTab, leaveGuard }: SettingsPagePr
 		};
 	}, []);
 	const notify = (message: string) => {
-		if (mountedRef.current) notice.show(message);
+		if (appNotice) appNotice.show(message);
+		else if (mountedRef.current) notice.show(message);
 	};
 
 	return (
