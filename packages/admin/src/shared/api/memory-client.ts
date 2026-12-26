@@ -35,6 +35,8 @@ type MemoryOperationKey = AdminOperationKey | (string & {});
 
 export interface MemoryClientOptions {
 	scenario?: Scenario;
+	/** 개발 서버 여부(`config.dev`). 생략하면 픽스처 기본값(`true`)을 쓴다. */
+	dev?: boolean;
 	/** 처음부터 로그인된 상태로 시작할지(기본 `true`). */
 	signedIn?: boolean;
 	/** 모든 작업 또는 작업별 응답 지연(ms). 0이면 바로 답한다. */
@@ -178,7 +180,9 @@ function buildRegistry(
 }
 
 export function createMemoryClient(options: MemoryClientOptions = {}): MemoryClient {
-	const store = createFixtureStore(structuredClone(fixturesOf(options.scenario ?? "default")));
+	const initial = structuredClone(fixturesOf(options.scenario ?? "default"));
+	if (options.dev !== undefined) initial.dev = options.dev;
+	const store = createFixtureStore(initial);
 	const builtin: { [R in keyof AdminClient]: Handlers<R> } = {
 		entries,
 		folders,

@@ -80,7 +80,10 @@ export function StatusBarProvider({ children }: { children: ReactNode }) {
 	const [startSlot, setStartSlot] = useState<HTMLElement | null>(null);
 	const [issuesSlot, setIssuesSlot] = useState<HTMLElement | null>(null);
 	const monti = useMontiOpen();
-	const items = useMemo(() => resolveStatusBarItems(plugins, context, prefs.order), [plugins, context, prefs.order]);
+	const items = useMemo(
+		() => resolveStatusBarItems(plugins, context, prefs.order, prefs.hidden),
+		[plugins, context, prefs.hidden, prefs.order],
+	);
 	const shown = stillShown(panel?.popup ?? null, items, issues);
 
 	// Monti 창이 열리면(⌘J 포함) 다른 창을 닫는다. 숨은 항목의 창도 닫아 다시 보여도 저절로 열리지 않게 한다.

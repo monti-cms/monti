@@ -2,10 +2,11 @@ import { AuthShell, Banner, Button, Field, Input, MontiSignInMascot, SecretInput
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import pkg from "../../../../package.json";
-import { clearProtectedQueries, sessionQueries } from "../../../entities/session/api/queries.ts";
+import { bumpSessionEpoch, clearProtectedQueries, sessionQueries } from "../../../entities/session/api/queries.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { useOptionalAppNotice } from "../../../shared/lib/app-notice.tsx";
 import { type EmailFieldError, type PasswordFieldError, safeNextPath, validateSignIn } from "../model/sign-in-model.ts";
 import { useSignInMonti } from "./use-sign-in-monti.ts";
 
@@ -21,6 +22,10 @@ export function SignInPage({ next, onSignedIn }: SignInPageProps) {
 	const client = useAdminClient();
 	const queryClient = useQueryClient();
 	const t = useMessages();
+	const appNotice = useOptionalAppNotice();
+	useEffect(() => {
+		appNotice?.dismiss();
+	}, [appNotice]);
 	const target = safeNextPath(next);
 
 	const sessionQuery = useQuery(sessionQueries.current(client));
@@ -90,6 +95,7 @@ export function SignInPage({ next, onSignedIn }: SignInPageProps) {
 
 		try {
 			await client.session.create({ email: checked.email, password: checked.password });
+			bumpSessionEpoch(queryClient);
 			// 제출 전에 시작된 탭 복귀 재조회가 낡은 null을 덮어쓰지 않도록 취소한 뒤 최신 세션을 읽는다.
 			await queryClient.cancelQueries({ queryKey: sessionQueries.all });
 			const refreshed = await queryClient.fetchQuery({ ...sessionQueries.current(client), staleTime: 0 }).then(

@@ -5,13 +5,13 @@
 | 기능 | 하는 일 | 주요 경계 · 거절 |
 |---|---|---|
 | 상태 줄 단추 · 팝업 · 드래그 정렬 | 등록한 플러그인의 상태 줄 단추를 세우고(`useBadge`로 동적 배지 표시), 좌우 드래그 앤 드롭으로 바꾼 순서를 `localStorage`(`monti.admin.statusBarTools`)에 기억하며, 단추를 누르면 우하단 팝업(`FloatingPanel surface="floating"`)을 열어 `AdminPluginApi`와 화면 맥락을 전달하고 화면 맥락이 바뀌어도 열린 팝업의 입력 상태와 새 맥락을 유지한다 | 한 번에 팝업 하나만 열림(다른 상태 줄 단추·`Monti` 클릭 시 기존 팝업 닫힘), 닫기 단추·`Escape`로 닫힘, `when(context)`가 거짓이 되면 단추 숨김 및 열린 팝업 자동 닫힘, `useBadge` 오류 시 배지만 숨기고 단추·팝업 유지, 팝업 본문 오류 시 해당 팝업 안에만 오류 안내(`화면을 열지 못했어요`)와 `다시 시도` 표시 |
-| 순수 항목 해석 · 순서 계산 · 글쓰기 진단 수집 | `resolveStatusBarItems`로 저장된 순서와 화면 조건을 합쳐 표시할 상태 줄 항목을 추리고, `reorderStatusBarKeys`로 드래그 이동 후의 새 키 순서를 계산하며, `resolvePluginPages`로 사이드바 플러그인 페이지를, `resolvePluginToolsTabs`로 도구 화면 플러그인 탭을 추리고, `collectPluginDiagnostics`로 각 플러그인의 `diagnoseEntry` 결과를 등록 순서대로 수집한다 | 사라진 플러그인 저장 키 자동 제외 및 새 플러그인 뒤쪽 추가, 같은 위치·없는 키 이동 시 기존 순서 유지, `when` · `label` · `diagnoseEntry` 예외 격리, 중복 플러그인 이름·중복 항목/페이지/도구 탭 `id` 선행 항목 우선 유지, 경로 세그먼트로 안전하지 않은 이름·`id`와 내장 도구 탭 예약 이름(`keys`·`templates`) 제외 |
+| 순수 항목 해석 · 순서 계산 · 글쓰기 진단 수집 | `resolveStatusBarItems`로 저장된 순서·숨김 목록과 화면 조건을 합쳐 표시할 상태 줄 항목을 추리고, `reorderStatusBarKeys`로 드래그 이동 후의 새 키 순서를 계산하며, `resolvePluginPages`로 사이드바 플러그인 페이지를, `resolvePluginToolsTabs`로 도구 화면 플러그인 탭을, `resolvePluginSettingsTabs`로 설정 화면 플러그인 탭을 추리고, `collectPluginDiagnostics`로 각 플러그인의 `diagnoseEntry` 결과를 등록 순서대로 수집한다 | 사라진 플러그인 저장 키 자동 제외 및 새 플러그인 뒤쪽 추가, 숨김 목록(`hidden`)에 포함된 항목 제외, 같은 위치·없는 키 이동 시 기존 순서 유지, `when` · `label` · `diagnoseEntry` 예외 격리, 중복 플러그인 이름·중복 항목/페이지/도구 탭/설정 탭 `id` 선행 항목 우선 유지, 경로 세그먼트로 안전하지 않은 이름·`id`와 내장 도구 탭(`keys`·`templates`)·내장 설정 탭(`site`·`languages`·`collections`·`admin`) 예약 이름 제외 |
 | 플러그인 데이터 API (`AdminPluginApi`) | `api.resource<T>(name)`로 코어·플러그인 리소스 작업을 `Jsonified` 응답과 선택적 호출 옵션(`dryRun`·`signal`)으로 호출하고, `api.invalidate(...scopes)`로 관련 쿼리 캐시를 무효화한다 | `"session"`·`"admin"` 리소스 접근 `FORBIDDEN` 거절, 잘못된 리소스·액션 이름(`""`·`"."`·`".."`·`"/"` 등) `BAD_REQUEST` 거절, 프로토타입·예약 속성(`then`·`toJSON`·`toString`·`valueOf`·`constructor`·`__proto__`·`symbol`) 조회 시 `undefined` 반환 및 하위 호출 차단, `invalidate`에서 `"session"`·빈 범위(`""`·`[]`) 무시 및 지정 외 쿼리 유지, 쓰기 `dryRun`은 상태 미변경·읽기 `dryRun`은 `BAD_REQUEST` 거절, 오류 정규화(`AdminErrorCode` 유지·그 외 코드와 코드 없는 오류는 `INTERNAL_ERROR`·취소 오류는 동일 객체 그대로 전파) |
 
 > **공통 계약**:
 > - **배지 훅 통일 (`useBadge`)**: 상태 줄 단추(`useBadge(api, context)`)와 사이드바 페이지(`useBadge(api)`)는 모두 React 훅 기반 `useBadge`로 동적 배지를 계산한다(기존 정적 `badgeCount` 제거, `0` 이하와 `undefined`는 숨김). 각 배지는 독립 `PluginErrorBoundary` 안에서 렌더해 예외가 나도 단추·메뉴·팝업은 유지하고 배지만 숨긴다.
 > - **팝업·페이지 오류 격리 (`PluginErrorBoundary`)**: 플러그인 팝업과 페이지 본문은 각각 `PluginErrorBoundary`로 감싸, 플러그인 코드가 렌더 오류를 던져도 관리자 틀과 다른 플러그인에 영향을 주지 않고 해당 영역 안에만 오류 안내(`화면을 열지 못했어요`)와 `다시 시도` 버튼을 표시한다.
-> - **호출 경계 및 시험 실행**: `AdminCall` 단일 계층이 메모리 어댑터와 HTTP 어댑터의 호출·`dryRun`(쓰기 작업 전용)·`signal` 취소·오류 정규화(`AdminClientError`, 취소 오류는 원형 전파)·보호 호출 `UNAUTHORIZED` 감지를 공통으로 처리한다. `toolsTabs` 슬롯(`#/tools/$plugin/$tab`)은 `pages`와 같은 경로 안전성(제어 문자·단독 UTF-16 대리 문자 포함)·중복 제거 규칙에 더해 대소문자를 구분하지 않고 내장 도구 경로(`keys`·`templates`)와 겹치는 플러그인 이름을 제외한다. 페이지와 도구 탭 모두 콜론(`:`) 충돌을 피하기 위해 인코딩된 경로 쌍(`routeKey`)을 식별·오류 경계 키로 사용한다.
+> - **호출 경계 및 시험 실행**: `AdminCall` 단일 계층이 메모리 어댑터와 HTTP 어댑터의 호출·`dryRun`(쓰기 작업 전용)·`signal` 취소·오류 정규화(`AdminClientError`, 취소 오류는 원형 전파)·보호 호출 `UNAUTHORIZED` 감지를 공통으로 처리한다. `toolsTabs` 슬롯(`#/tools/$plugin/$tab`)과 `settingsTabs` 슬롯(`#/settings/$plugin/$tab`)은 `pages`와 같은 경로 안전성(제어 문자·단독 UTF-16 대리 문자 포함)·중복 제거 규칙에 더해 대소문자를 구분하지 않고 각각의 내장 경로(`keys`·`templates`, `site`·`languages`·`collections`·`admin`)와 겹치는 플러그인 이름을 제외한다. 페이지·도구 탭·설정 탭 모두 콜론(`:`) 충돌을 피하기 위해 인코딩된 경로 쌍(`routeKey`)을 식별·오류 경계 키로 사용한다.
 
 ---
 
@@ -194,6 +194,27 @@
 </details>
 
 <details>
+<summary><strong><code>ADM-PLG-29</code></strong> <code>[unit]</code> 등록된 플러그인의 설정 탭을 등록 순서대로 추리고 겹치는 항목은 먼저 등록한 것만 남긴다</summary>
+
+- **전제**: 같은 설정 탭 `id: "index"`를 서로 다른 라벨(`"검색 1"`, `"검색 2"`)로 두 번 가진 첫 번째 `"search"` 플러그인, 설정 탭 `id: "rules"`를 가진 `"seo"` 플러그인, 그리고 같은 이름 `"search"`로 별도 탭 `id: "extra"`를 가진 두 번째 플러그인이 있다
+- **행동**: `resolvePluginSettingsTabs(plugins)`를 호출한다
+- **결과**:
+  - `ADM-PLG-29.1` 첫 번째 `"search"`의 `"검색 1"`(`search:index`)과 `"seo"`의 `seo:rules`만 등록 순서대로 반환된다
+  - `ADM-PLG-29.2` 중복 `"search"` 플러그인의 `search:extra`는 제외된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-31</code></strong> <code>[unit]</code> 사용자가 숨긴 상태 줄 항목은 화면 조건이 참이어도 상태 줄에서 제외된다</summary>
+
+- **전제**: 상태 줄 항목 `배포`(`deploy:main`), `SEO`(`seo:main`), `통계`(`stats:main`)를 등록한 플러그인들과 숨김 목록 `["seo:main", "gone:old"]`가 있다
+- **행동**: `resolveStatusBarItems(plugins, context, [], ["seo:main", "gone:old"])`를 호출한다
+- **결과**:
+  - `ADM-PLG-31.1` 숨겨진 `"seo:main"`을 제외한 `["deploy:main", "stats:main"]`만 반환된다
+
+</details>
+
+<details>
 <summary><strong><code>ADM-PLG-18</code></strong> <code>[unit]</code> 플러그인이 서버 작업을 호출할 때 입력과 시험 실행·취소 옵션이 그대로 전달된다</summary>
 
 - **전제**: 호출 인자를 기록하고 고정 결과를 돌려주는 `AdminCall`로 만든 `AdminPluginApi`와 `AbortController`가 있다
@@ -333,5 +354,15 @@
 - **행동**: `resolvePluginToolsTabs(plugins)`를 호출한다
 - **결과**:
   - `ADM-PLG-28.1` 안전하지 않거나 내장 이름과 겹치는 도구 탭은 모두 제외되고 정상 도구 탭 1개만 반환된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-30</code></strong> <code>[unit]</code> 주소에 쓸 수 없거나 내장 설정 이름과 겹치는 플러그인 설정 탭은 제외된다</summary>
+
+- **전제**: 플러그인 이름 또는 탭 `id`에 빈 문자열·슬래시(`/`)·역슬래시(`\`)·공백·제어 문자·`.`·`..`·단독 UTF-16 대리 문자가 들어 있는 항목들, 내장 설정 이름과 대소문자 무시로 겹치는 플러그인(`"site"`, `"Site"`, `"languages"`, `"collections"`, `"admin"`, `"ADMIN"`)의 설정 탭들, 그리고 정상 설정 탭 1개가 함께 등록되어 있다
+- **행동**: `resolvePluginSettingsTabs(plugins)`를 호출한다
+- **결과**:
+  - `ADM-PLG-30.1` 안전하지 않거나 내장 이름과 겹치는 설정 탭은 모두 제외되고 정상 설정 탭 1개만 반환된다
 
 </details>

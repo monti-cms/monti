@@ -77,7 +77,7 @@ describe("응답 지연과 일부러 낸 오류", () => {
 		expect(done).not.toHaveBeenCalled();
 		await vi.advanceTimersByTimeAsync(1);
 		await call;
-		expect(done).toHaveBeenCalledWith({ name: fixturesOf("default").siteName });
+		expect(done).toHaveBeenCalledWith({ name: fixturesOf("default").siteName, dev: true });
 	});
 
 	it("failOn에 고른 작업은 그 코드의 오류로 실패하고 상태를 바꾸지 않는다", async () => {

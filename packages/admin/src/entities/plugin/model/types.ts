@@ -79,10 +79,12 @@ export interface PluginSpec<
 	I extends StatusBarItemSpec = StatusBarItemSpec,
 	P extends PluginPageSpec = PluginPageSpec,
 	T extends PluginPageSpec = PluginPageSpec,
+	S extends PluginPageSpec = PluginPageSpec,
 > {
 	name: string;
 	statusBar?: readonly I[];
 	pages?: readonly P[];
 	toolsTabs?: readonly T[];
+	settingsTabs?: readonly S[];
 	diagnoseEntry?: (context: AdminDiagnoseContext) => readonly AdminDiagnostic[];
 }

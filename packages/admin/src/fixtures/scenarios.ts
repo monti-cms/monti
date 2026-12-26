@@ -109,6 +109,7 @@ function defaultFixtures(): Fixtures {
 	const trashedBanner = media(901, "banner-wide.png", "image/png", 312_400, 170);
 	return {
 		siteName: "Monti 블로그",
+		dev: true,
 		siteRules: RULES,
 		admin: { id: idOf(9, 1), email: "admin@example.dev" },
 		schema: schemaOf(DEFAULT_LOCALES),
@@ -175,6 +176,7 @@ function defaultFixtures(): Fixtures {
 function emptyFixtures(): Fixtures {
 	return {
 		siteName: "Monti 블로그",
+		dev: true,
 		siteRules: { voice: "", localeInUrl: "translated" },
 		admin: { id: idOf(9, 1), email: "admin@example.dev" },
 		schema: schemaOf(DEFAULT_LOCALES),

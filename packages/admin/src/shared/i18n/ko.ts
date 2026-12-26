@@ -471,54 +471,72 @@ export interface Messages {
 	};
 	settings: {
 		tabs: { site: string; languages: string; collections: string; admin: string };
-		dirty: (count: number) => string;
 		revert: string;
 		save: string;
 		saved: string;
+		loadErrorTitle: string;
+		devOnlyNote: string;
 		site: {
 			nameTitle: string;
 			name: string;
-			voiceTitle: string;
-			voice: string;
-			urlTitle: string;
-			localeInUrl: string;
-			never: string;
-			translated: string;
-			always: string;
+			namePlaceholder: string;
+			nameRequired: string;
 		};
-		review: { title: string; description: string; confirm: string };
 		languages: {
 			title: string;
 			source: string;
-			done: (done: number, total: number) => string;
 			more: (name: string) => string;
 			up: string;
 			down: string;
 			makeSource: string;
+			makeSourceTitle: (name: string) => string;
+			makeSourceNote: string;
+			makeSourceConfirm: string;
 			remove: (name: string) => string;
+			removeTitle: (name: string) => string;
+			removeNote: string;
+			removeConfirm: string;
 			add: string;
+			codeLabel: string;
+			codePlaceholder: string;
+			codeEmpty: string;
+			codeInvalid: string;
+			codeDuplicate: string;
 		};
 		collections: {
 			fields: (count: number) => string;
 			body: string;
-			columns: { label: string; key: string; type: string; required: string };
-			types: Record<string, string>;
+			fieldOnly: string;
+			columns: { label: string; key: string; type: string; rules: string };
+			required: string;
+			maxChars: (max: number) => string;
+			many: string;
+			relationTo: (target: string, many: boolean) => string;
+			emptyBranch: string;
+			empty: { title: string; description: string };
+			types: {
+				text: string;
+				number: string;
+				boolean: string;
+				date: string;
+				select: string;
+				media: string;
+				relation: string;
+				conditional: string;
+			};
 		};
 		admin: {
 			screen: string;
 			language: string;
-			pet: string;
-			toolsTitle: string;
-			toolsDescription: string;
-			formatBarTab: string;
-			blockMenuTab: string;
-			resetTools: string;
-			visibleCount: (count: number) => string;
-			previewTitle: string;
-			previewFormatHint: string;
-			previewSlashHint: string;
+			languages: { ko: string; en: string };
+			statusBarTitle: string;
+			statusBarDescription: string;
+			moveUp: (label: string) => string;
+			moveDown: (label: string) => string;
 			toggleTool: (label: string) => string;
+			resetTools: string;
 			account: string;
+			signedInAs: string;
 			signOut: string;
 		};
 	};
@@ -1136,68 +1154,73 @@ export const ko: Messages = {
 	},
 	settings: {
 		tabs: { site: "사이트", languages: "언어", collections: "컬렉션", admin: "관리자" },
-		dirty: (count) => `변경 사항 ${count}`,
-		revert: "모두 되돌리기",
-		save: "저장하고 적용",
+		revert: "되돌리기",
+		save: "저장",
 		saved: "설정을 저장했어요",
+		loadErrorTitle: "설정을 불러오지 못했어요",
+		devOnlyNote: "개발 서버에서만 수정할 수 있어요.",
 		site: {
-			nameTitle: "이름",
+			nameTitle: "기본 정보",
 			name: "사이트 이름",
-			voiceTitle: "글 쓰는 방식",
-			voice: "말투와 규칙",
-			urlTitle: "공개 주소",
-			localeInUrl: "주소에 언어 표시",
-			never: "안 함",
-			translated: "번역만",
-			always: "항상",
-		},
-		review: {
-			title: "구조 변경을 적용할까요?",
-			description: "언어나 공개 주소 규칙을 바꾸면 기존 번역과 링크에 영향을 줘요.",
-			confirm: "변경 적용",
+			namePlaceholder: "사이트 이름 입력",
+			nameRequired: "사이트 이름을 입력해 주세요.",
 		},
 		languages: {
 			title: "콘텐츠 언어",
 			source: "원문",
-			done: (done, total) => `번역 ${done} / ${total}`,
 			more: (name) => `${name} 더 보기`,
 			up: "위로",
 			down: "아래로",
 			makeSource: "원문으로 정하기",
+			makeSourceTitle: (name) => `«${name}» 언어를 원문으로 정할까요?`,
+			makeSourceNote: "새 글을 만들 때 이 언어가 기본 언어로 선택돼요. 기존 글의 원문 언어는 그대로 유지돼요.",
+			makeSourceConfirm: "원문으로 정하기",
 			remove: (name) => `${name} 빼기`,
+			removeTitle: (name) => `«${name}» 언어를 목록에서 뺄까요?`,
+			removeNote:
+				"언어 목록에서 제외되며 편집기와 목록의 언어 선택에서 보이지 않아요. 이미 저장된 번역 글은 지워지지 않아요.",
+			removeConfirm: "빼기",
 			add: "언어 추가",
+			codeLabel: "새 언어 코드",
+			codePlaceholder: "예: ja, fr, en-US",
+			codeEmpty: "언어 코드를 입력해 주세요.",
+			codeInvalid: "공백이나 슬래시, 제어 문자는 쓸 수 없어요.",
+			codeDuplicate: "이미 등록된 언어예요.",
 		},
 		collections: {
-			fields: (count) => `칸 ${count}개`,
+			fields: (count) => `필드 ${count}개`,
 			body: "본문",
-			columns: { label: "이름", key: "키", type: "종류", required: "필수" },
+			fieldOnly: "필드 전용",
+			columns: { label: "이름", key: "키", type: "종류", rules: "규칙 · 옵션" },
+			required: "필수",
+			maxChars: (max) => `최대 ${max}자`,
+			many: "여러 개",
+			relationTo: (target, many) => (many ? `→ ${target} (여러 개)` : `→ ${target}`),
+			emptyBranch: "하위 필드 없음",
+			empty: { title: "등록된 컬렉션이 없어요", description: "스키마에 컬렉션을 추가하면 여기에 모여요." },
 			types: {
-				text: "글자",
+				text: "텍스트",
 				number: "숫자",
-				boolean: "켜고 끄기",
+				boolean: "토글",
 				date: "날짜",
-				select: "고르기",
-				media: "파일",
-				relation: "연결",
-				richtext: "서식 글",
-				conditional: "조건",
+				select: "선택",
+				media: "미디어",
+				relation: "관계",
+				conditional: "조건부",
 			},
 		},
 		admin: {
 			screen: "화면",
 			language: "화면 언어",
-			pet: "Monti 펫",
-			toolsTitle: "편집기 도구",
-			toolsDescription: "글자 서식 막대와 / 블록 메뉴의 순서와 보이기. 이 브라우저에만 적용돼요.",
-			formatBarTab: "서식 막대",
-			blockMenuTab: "/ 블록 메뉴",
-			resetTools: "기본값으로 되돌리기",
-			visibleCount: (count) => `보이는 항목 · ${count}`,
-			previewTitle: "미리보기",
-			previewFormatHint: "글자를 고르면 뜨는 막대",
-			previewSlashHint: "/ 를 치면 뜨는 메뉴",
+			languages: { ko: "한국어", en: "English" },
+			statusBarTitle: "상태 줄 도구",
+			statusBarDescription: "하단 상태 줄에 표시할 플러그인 단추의 순서와 보이기 설정이에요. 이 브라우저에만 적용돼요.",
+			moveUp: (label) => `${label} 위로`,
+			moveDown: (label) => `${label} 아래로`,
 			toggleTool: (label) => `${label} 보이기`,
+			resetTools: "기본값으로 되돌리기",
 			account: "계정",
+			signedInAs: "로그인한 계정",
 			signOut: "로그아웃",
 		},
 	},
