@@ -169,20 +169,49 @@ function hasRelationTargets(collections: Collections): boolean {
 	);
 }
 
+/** C0(U+0000~U+001F)와 DEL·C1(U+007F~U+009F) 제어 문자 코드인지. */
+function isControlCode(code: number): boolean {
+	return code <= 0x1f || (code >= 0x7f && code <= 0x9f);
+}
+
+/** 언어 코드가 비어 있지 않고 공백·제어 문자·`/`·`\`가 없는지. */
+function isValidLocale(code: string): boolean {
+	if (code.length === 0 || /\s/.test(code) || code.includes("/") || code.includes("\\")) return false;
+	return [...code].every((character) => !isControlCode(character.codePointAt(0) as number));
+}
+
+/** 언어 목록에 대소문자만 다른 중복 코드가 없는지. */
+function hasUniqueLocales(locales: string[]): boolean {
+	return new Set(locales.map((code) => code.toLowerCase())).size === locales.length;
+}
+
+/** 언어 목록 규칙: 1개 이상이고, 각 코드에 공백·제어 문자·`/`·`\`가 없으며, 대소문자 무시 중복이 없다. */
+export const localesShape = z
+	.array(
+		z.string().refine(isValidLocale, {
+			message: "언어 코드는 비어 있을 수 없고 공백·제어 문자·슬래시·역슬래시를 쓸 수 없습니다",
+		}),
+	)
+	.min(1, { message: "언어 목록에는 최소 하나의 언어 코드가 있어야 합니다" })
+	.refine(hasUniqueLocales, { message: "언어 목록에 대소문자만 다른 중복 코드가 있습니다" });
+
+/** 컬렉션 목록 규칙: 정의된 8종 필드, 예약어·금지 기호·식별자 한도·관계 대상 검증. */
+export const collectionsShape = z
+	.record(z.string(), collection)
+	.refine(hasCollectionKeys, {
+		message: "코어 기본 테이블 이름이나 _data·_rels로 끝나는 이름은 컬렉션 이름으로 쓸 수 없습니다",
+	})
+	.refine(hasAllowedKeys, { message: "키는 비어 있을 수 없고 큰따옴표, 점, 연속 밑줄을 쓸 수 없습니다" })
+	.refine(fitsIdentifiers, { message: "키나 만들어질 테이블·열 이름이 UTF-8 63바이트를 넘습니다" })
+	.refine(hasRelationTargets, { message: "관계 필드의 `to`가 스키마에 없는 컬렉션입니다" });
+
 /**
- * 사용자 스키마가 가져야 할 모양: 필드는 정의된 8종이고, 컬렉션 키는 예약어가 아니며, 키에 금지된 문자열이 없고, 키와
- * 만들어질 테이블·열 이름은 식별자 한도 안이며, 관계 필드는 같은 스키마의 컬렉션을 가리킨다.
+ * 사용자 스키마가 가져야 할 모양: 언어 목록이 올바르고, 필드는 정의된 8종이며, 컬렉션 키는 예약어가 아니고, 키에 금지된
+ * 문자열이 없고, 키와 만들어질 테이블·열 이름은 식별자 한도 안이며, 관계 필드는 같은 스키마의 컬렉션을 가리킨다.
  */
-export const schemaShape: z.ZodType<Schema> = z.object({
-	locales: z.array(z.string()),
-	collections: z
-		.record(z.string(), collection)
-		.refine(hasCollectionKeys, {
-			message: "코어 기본 테이블 이름이나 _data·_rels로 끝나는 이름은 컬렉션 이름으로 쓸 수 없습니다",
-		})
-		.refine(hasAllowedKeys, { message: "키는 비어 있을 수 없고 큰따옴표, 점, 연속 밑줄을 쓸 수 없습니다" })
-		.refine(fitsIdentifiers, { message: "키나 만들어질 테이블·열 이름이 UTF-8 63바이트를 넘습니다" })
-		.refine(hasRelationTargets, { message: "관계 필드의 `to`가 스키마에 없는 컬렉션입니다" }),
+const schemaShape: z.ZodType<Schema> = z.object({
+	locales: localesShape,
+	collections: collectionsShape,
 });
 
 /** `schemaShape`로 검사해 모르는 키를 뺀 스키마를 돌려준다. 올바르지 않으면 `BAD_REQUEST`로 거절한다. */

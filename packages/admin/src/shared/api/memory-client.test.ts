@@ -658,6 +658,20 @@ describe("설정 · 키 · 템플릿 · 로그인", () => {
 		expect((await client.schema.get({})).locales).toEqual(["ko"]);
 	});
 
+	it("스키마는 부분 수정·기준 스키마 충돌(CONFLICT)·잘못된 언어 목록(BAD_REQUEST)을 core 규칙대로 처리한다", async () => {
+		const client = createMemoryClient();
+		const initial = await client.schema.get({});
+		const updated = await client.schema.update({ locales: ["ko", "zh-Hans"], expected: { locales: initial.locales } });
+		expect(updated).toEqual({ locales: ["ko", "zh-Hans"], collections: initial.collections });
+		expect(await codeOf(client.schema.update({ locales: ["ko"], expected: { locales: initial.locales } }))).toBe(
+			"CONFLICT",
+		);
+		expect(await codeOf(client.schema.update({ locales: [] }))).toBe("BAD_REQUEST");
+		expect(await codeOf(client.schema.update({ locales: ["ko", "KO"] }))).toBe("BAD_REQUEST");
+		expect(await codeOf(client.schema.update({ locales: ["ko/kr"] }))).toBe("BAD_REQUEST");
+		expect((await client.schema.get({})).locales).toEqual(["ko", "zh-Hans"]);
+	});
+
 	it("로그인은 픽스처 관리자의 이메일만 들이고, 로그아웃하면 관리자가 없다", async () => {
 		const client = createMemoryClient();
 		const admin = client.getSnapshot().admin;
