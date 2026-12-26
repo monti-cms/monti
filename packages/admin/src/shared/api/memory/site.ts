@@ -3,6 +3,7 @@ import type {
 	CoreApiKey as ApiKey,
 	Doc,
 	CoreMediaDetail as MediaDetail,
+	Schema,
 	CoreTemplate as Template,
 } from "../../../data/types.ts";
 import { AdminClientError } from "../client.ts";
@@ -10,13 +11,71 @@ import { found, type Handlers, replaced } from "./store.ts";
 
 const isoTimestamp = z.iso.datetime({ offset: true });
 
+function isControlCode(code: number): boolean {
+	return code <= 0x1f || (code >= 0x7f && code <= 0x9f);
+}
+
+function isValidLocale(code: string): boolean {
+	if (code.length === 0 || /\s/.test(code) || code.includes("/") || code.includes("\\")) return false;
+	return [...code].every((character) => !isControlCode(character.codePointAt(0) as number));
+}
+
+function rejectInvalidLocales(locales: readonly string[]): void {
+	if (locales.length === 0 || !locales.every(isValidLocale)) {
+		throw new AdminClientError("BAD_REQUEST", "올바른 언어 목록이 아니다");
+	}
+	if (new Set(locales.map((code) => code.toLowerCase())).size !== locales.length) {
+		throw new AdminClientError("BAD_REQUEST", "언어 목록에 대소문자만 다른 중복 코드가 있다");
+	}
+}
+
+function canonical(value: unknown): string {
+	if (Array.isArray(value)) return `[${value.map(canonical).join(",")}]`;
+	if (typeof value === "object" && value !== null) {
+		const entries = Object.entries(value)
+			.filter(([, item]) => item !== undefined)
+			.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+			.map(([key, item]) => `${JSON.stringify(key)}:${canonical(item)}`);
+		return `{${entries.join(",")}}`;
+	}
+	return JSON.stringify(value);
+}
+
+function rejectStaleSchema(
+	expected: { locales?: readonly string[]; collections?: Schema["collections"] } | undefined,
+	current: Schema,
+): void {
+	if (expected === undefined) return;
+	if (expected.locales === undefined && expected.collections === undefined) {
+		throw new AdminClientError("BAD_REQUEST", "기준 스키마에는 locales 또는 collections 중 하나 이상이 있어야 한다");
+	}
+	if (expected.locales !== undefined) rejectInvalidLocales(expected.locales);
+	if (expected.locales !== undefined && canonical(expected.locales) !== canonical(current.locales)) {
+		throw new AdminClientError("CONFLICT", "읽어 둔 뒤 다른 수정이 먼저 저장되었다");
+	}
+	if (expected.collections !== undefined && canonical(expected.collections) !== canonical(current.collections)) {
+		throw new AdminClientError("CONFLICT", "읽어 둔 뒤 다른 수정이 먼저 저장되었다");
+	}
+}
+
 // `schema` · `config` · `keys` · `templates` · `session`의 메모리 작업.
 // 키의 비밀값은 저장하지 않고 끝 네 자리만 남긴다(core도 원문을 돌려주지 않는다). 흉내 내지 않는 것: `keys.check`는 서비스에
 // 묻지 않고 늘 통과한다.
 
 export const schema: Handlers<"schema"> = {
 	get: (state) => ({ out: state.schema }),
-	update: (state, input) => ({ out: input, next: { ...state, schema: input } }),
+	update: (state, input) => {
+		if (input.locales === undefined && input.collections === undefined) {
+			throw new AdminClientError("BAD_REQUEST", "locales 또는 collections 중 하나 이상을 지정해야 한다");
+		}
+		if (input.locales !== undefined) rejectInvalidLocales(input.locales);
+		rejectStaleSchema(input.expected, state.schema);
+		const nextSchema: Schema = structuredClone({
+			locales: input.locales ?? state.schema.locales,
+			collections: input.collections ?? state.schema.collections,
+		});
+		return { out: nextSchema, next: { ...state, schema: nextSchema } };
+	},
 };
 
 export const config: Handlers<"config"> = {

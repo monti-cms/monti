@@ -15,7 +15,7 @@ import {
 	testServer,
 } from "./__test__/database";
 import { createMemoryStorage } from "./__test__/memory-storage";
-import { holdingAfter, overlap } from "./__test__/race";
+import { codeOf, holdingAfter, overlap } from "./__test__/race";
 import { initial } from "./db/migrations/0001-initial";
 import type { Database, Migration, MigrationDb } from "./db/types";
 import { createMonti } from "./engine/engine";
@@ -611,6 +611,25 @@ it("START-23 플러그인의 이벤트 구독에는 저장된 키의 원문을 �
 	expect({ created, called: pluginMonti !== null }).toEqual({ created: true, called: true });
 	// START-23.2
 	expect(pluginMonti === null ? null : "withStoredKey" in pluginMonti).toBe(false);
+});
+
+it("START-24 언어 목록이 비어 있거나 잘못된 언어 코드가 들어 있는 스키마로는 시작하거나 마이그레이션할 수 없다", async () => {
+	const invalid = [[], [""], ["ko kr"], ["ko\u0000"], ["ko/kr"], ["ko\\kr"], ["en-US", "en-us"]];
+	const config: MontiConfig = { name: "Monti Blog" };
+
+	const results: { start: string | null; migrate: string | null }[] = [];
+	for (const locales of invalid) {
+		const bad: Schema = { locales, collections: {} };
+		results.push({
+			start: conflictCode(() => startMonti({ db, schema: bad, config, schemaFile, configFile })),
+			migrate: await codeOf(migrateMonti({ db, schema: bad, config })),
+		});
+	}
+
+	// START-24.1
+	expect(results).toEqual(invalid.map(() => ({ start: "BAD_REQUEST", migrate: "BAD_REQUEST" })));
+	// START-24.2
+	expect(await tableExists(testDb.db, "migrations")).toBe(false);
 });
 
 /** `fn`이 던진 `MontiError`의 `code`, 던지지 않으면 `null`. */
