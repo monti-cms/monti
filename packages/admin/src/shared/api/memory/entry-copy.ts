@@ -49,7 +49,7 @@ export function withCopy(
 	locale: string,
 	copy: Partial<EntryCopy>,
 	shared: Partial<Pick<Entry, "folder_id" | "locales">> = {},
-): Required<Step<Entry>> {
+): Required<Pick<Step<Entry>, "out" | "next">> {
 	const isSource = locale === entry.source_locale;
 	const written = { ...entry, ...shared, ...(isSource ? copy : {}) };
 	const drafts = translationsOf(state, entry);

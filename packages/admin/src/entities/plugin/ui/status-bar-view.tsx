@@ -17,19 +17,27 @@ import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { usePref } from "../../../shared/settings/prefs.ts";
 import { swallowClickOfThisPress } from "../../../shared/ui/swallow-click.ts";
 import { useOptionalAiDock } from "../../ai/api/ai-dock.tsx";
+import { usePluginApi } from "../api/plugin-api.ts";
 import { type ResolvedStatusBarItem, reorderStatusBarKeys } from "../model/status-bar.ts";
 import type { AdminStatusBarItem } from "../plugin.ts";
+import { PluginErrorBoundary } from "./plugin-error-boundary.tsx";
 import { useStatusBarActions, useStatusBarState } from "./status-bar-store.tsx";
 
 // 앱 공통 상태 줄: 왼쪽은 지금 화면이 꽂은 언어 메뉴와 발행 상태, 오른쪽은 끌어 놓아 차례를 바꾸는 플러그인 단추,
 // 편집 화면의 `확인할 일`, 맨 끝의 Monti 단추.
 
-/** 끌어 옮길 수 있는 플러그인 단추. 같은 단추가 다른 단추를 놓을 자리도 되며 Alt+화살표 키로도 옮긴다. */
-function PluginButton({
+function positiveBadge(value: number | undefined): number | undefined {
+	return value !== undefined && value > 0 ? value : undefined;
+}
+
+/** 끌어 옮길 수 있는 플러그인 단추의 기본 렌더. 배지 숫자는 상위에서 격리해 받는다. */
+function PluginButtonBase({
 	resolved,
+	badgeCount,
 	onStepMove,
 }: {
 	resolved: ResolvedStatusBarItem<AdminStatusBarItem>;
+	badgeCount?: number;
 	onStepMove: (key: string, delta: -1 | 1) => void;
 }) {
 	const { popup } = useStatusBarState();
@@ -51,12 +59,52 @@ function PluginButton({
 			{...drag.listeners}
 			icon={resolved.item.icon}
 			label={resolved.label}
-			badgeCount={resolved.badgeCount}
+			badgeCount={positiveBadge(badgeCount)}
 			active={popup === `plugin:${resolved.key}`}
 			dragging={drag.isDragging}
 			onKeyDown={handleKeyDown}
 			onClick={() => toggle(`plugin:${resolved.key}`)}
 		/>
+	);
+}
+
+function PluginButtonWithBadge({
+	resolved,
+	onStepMove,
+}: {
+	resolved: ResolvedStatusBarItem<AdminStatusBarItem>;
+	onStepMove: (key: string, delta: -1 | 1) => void;
+}) {
+	const api = usePluginApi();
+	const { context } = useStatusBarState();
+	const badgeCount = resolved.item.useBadge?.(api, context);
+	return <PluginButtonBase resolved={resolved} badgeCount={badgeCount} onStepMove={onStepMove} />;
+}
+
+/** 플러그인 단추 하나. `useBadge`에서 오류가 나도 단추와 팝업은 유지하고 배지만 숨긴다. */
+function PluginButton({
+	resolved,
+	onStepMove,
+}: {
+	resolved: ResolvedStatusBarItem<AdminStatusBarItem>;
+	onStepMove: (key: string, delta: -1 | 1) => void;
+}) {
+	if (resolved.item.useBadge === undefined) {
+		return <PluginButtonBase resolved={resolved} onStepMove={onStepMove} />;
+	}
+	return (
+		<PluginErrorBoundary fallback={<PluginButtonBase resolved={resolved} onStepMove={onStepMove} />}>
+			<PluginButtonWithBadge resolved={resolved} onStepMove={onStepMove} />
+		</PluginErrorBoundary>
+	);
+}
+
+function DragOverlayWithBadge({ resolved }: { resolved: ResolvedStatusBarItem<AdminStatusBarItem> }) {
+	const api = usePluginApi();
+	const { context } = useStatusBarState();
+	const badgeCount = resolved.item.useBadge?.(api, context);
+	return (
+		<StatusBarButton icon={resolved.item.icon} label={resolved.label} badgeCount={positiveBadge(badgeCount)} active />
 	);
 }
 
@@ -117,12 +165,15 @@ function PluginButtons() {
 			))}
 			<DragOverlay dropAnimation={null}>
 				{activeDrag ? (
-					<StatusBarButton
-						icon={activeDrag.item.icon}
-						label={activeDrag.label}
-						badgeCount={activeDrag.badgeCount}
-						active
-					/>
+					activeDrag.item.useBadge === undefined ? (
+						<StatusBarButton icon={activeDrag.item.icon} label={activeDrag.label} active />
+					) : (
+						<PluginErrorBoundary
+							fallback={<StatusBarButton icon={activeDrag.item.icon} label={activeDrag.label} active />}
+						>
+							<DragOverlayWithBadge resolved={activeDrag} />
+						</PluginErrorBoundary>
+					)
 				) : null}
 			</DragOverlay>
 		</DndContext>

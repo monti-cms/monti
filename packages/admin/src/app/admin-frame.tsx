@@ -16,15 +16,21 @@ import {
 	MessageSquare,
 	Monitor,
 	Moon,
+	Puzzle,
 	SlidersHorizontal,
 	Sun,
 	Tag,
 	Trash2,
 	Wrench,
 } from "lucide-react";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useMemo } from "react";
 import { entryQueries } from "../entities/entry/api/queries.ts";
 import { mediaQueries } from "../entities/media/api/queries.ts";
+import { usePluginApi } from "../entities/plugin/api/plugin-api.ts";
+import { type ResolvedPluginPage, resolvePluginPages } from "../entities/plugin/model/pages.ts";
+import type { AdminPluginPage } from "../entities/plugin/plugin.ts";
+import { PluginErrorBoundary } from "../entities/plugin/ui/plugin-error-boundary.tsx";
+import { usePlugins } from "../entities/plugin/ui/plugins-provider.tsx";
 import { StatusBarFloating } from "../entities/plugin/ui/status-bar-floating.tsx";
 import { StatusBarProvider, useStatusBarState } from "../entities/plugin/ui/status-bar-store.tsx";
 import { StatusBarView } from "../entities/plugin/ui/status-bar-view.tsx";
@@ -42,9 +48,57 @@ const COLLECTION_ICONS = { tags: Tag } as const;
 
 function useActive(): string {
 	const { pathname } = useLocation();
-	const [first, second] = pathname.split("/").filter(Boolean);
+	const [first, second, third] = pathname.split("/").filter(Boolean);
 	if (first === "c" && second !== undefined) return decodeURIComponent(second);
+	if (first === "p" && second !== undefined && third !== undefined) {
+		return `p:${decodeURIComponent(second)}:${decodeURIComponent(third)}`;
+	}
 	return first ?? "";
+}
+
+function SidebarPluginItemWithBadge({
+	resolved,
+	active,
+	onClick,
+}: {
+	resolved: ResolvedPluginPage<AdminPluginPage>;
+	active: boolean;
+	onClick: () => void;
+}) {
+	const api = usePluginApi();
+	const badge = resolved.page.useBadge?.(api);
+	return (
+		<SidebarItem
+			icon={resolved.page.icon ?? Puzzle}
+			count={badge !== undefined && badge > 0 ? badge : undefined}
+			active={active}
+			onClick={onClick}
+		>
+			{resolved.label}
+		</SidebarItem>
+	);
+}
+
+function SidebarPluginItem({
+	resolved,
+	active,
+	onClick,
+}: {
+	resolved: ResolvedPluginPage<AdminPluginPage>;
+	active: boolean;
+	onClick: () => void;
+}) {
+	const plain = (
+		<SidebarItem icon={resolved.page.icon ?? Puzzle} active={active} onClick={onClick}>
+			{resolved.label}
+		</SidebarItem>
+	);
+	if (resolved.page.useBadge === undefined) return plain;
+	return (
+		<PluginErrorBoundary fallback={plain}>
+			<SidebarPluginItemWithBadge resolved={resolved} active={active} onClick={onClick} />
+		</PluginErrorBoundary>
+	);
 }
 
 /** 메뉴 옆 개수: 컬렉션마다 모든 폴더의 글 수(초안 포함, 목록과 같게), 미디어 파일 수. 목록 조회의 `total`만 읽는다. */
@@ -70,6 +124,8 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 	const m = useMessages();
 	const navigate = useNavigate();
 	const active = useActive();
+	const plugins = usePlugins();
+	const pluginPages = useMemo(() => resolvePluginPages(plugins), [plugins]);
 	const [screenMode, setScreenMode] = usePref("screenMode");
 	const collections = Object.entries(schema.data?.collections ?? {});
 	const counts = useMenuCounts(collections.map(([name]) => name));
@@ -174,6 +230,20 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 					{m.nav.tools}
 				</SidebarItem>
 			</SidebarGroup>
+			{pluginPages.length > 0 ? (
+				<SidebarGroup>
+					{pluginPages.map((resolved) => (
+						<SidebarPluginItem
+							key={resolved.key}
+							resolved={resolved}
+							active={active === `p:${resolved.key}`}
+							onClick={() =>
+								navigate({ to: "/p/$plugin/$page", params: { plugin: resolved.plugin, page: resolved.id } })
+							}
+						/>
+					))}
+				</SidebarGroup>
+			) : null}
 		</Sidebar>
 	);
 }

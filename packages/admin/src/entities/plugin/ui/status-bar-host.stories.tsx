@@ -1,12 +1,16 @@
 import { Button, FloatingPanel, PageHeader, PageShell } from "@monti-cms/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { Inbox, Rocket } from "lucide-react";
 import { useState } from "react";
 import { configure, expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
 import { deployPlugin, mdxPlugin, seoPlugin } from "../../../fixtures/plugins.tsx";
+import { createMemoryClient, type MemoryClient, memoryTransport } from "../../../shared/api/memory-client.ts";
+import { AdminClientProvider, createAdminQueryClient } from "../../../shared/api/provider.tsx";
 import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
 import { SETTINGS_PREFIX } from "../../../shared/settings/keys.ts";
 import type { AdminPluginContext } from "../model/types.ts";
-import type { AdminPlugin } from "../plugin.ts";
+import { type AdminPlugin, type AdminPluginPopupProps, defineAdminPlugin } from "../plugin.ts";
 import { PluginsProvider } from "./plugins-provider.tsx";
 import { StatusBarScope, useStatusBarContext } from "./status-bar-scope.tsx";
 
@@ -20,6 +24,20 @@ const CONTEXTS = {
 	tags: { screen: "list", collection: "tags" },
 	editor: { screen: "editor", collection: "posts", entryId: "e1" },
 } satisfies Record<string, AdminPluginContext>;
+
+/** 예상한 경계 오류만 조용히 걸러내고 그 밖의 오류는 `console.error`로 남겨 실패시킨다. */
+function ignoreCaughtError(expectedMessage: string) {
+	return {
+		react: {
+			rootOptions: {
+				onCaughtError(error: unknown) {
+					if (error instanceof Error && error.message === expectedMessage) return;
+					console.error(error);
+				},
+			},
+		},
+	};
+}
 
 /** 맥락과 오른쪽 보조 패널을 단추로 바꾸는 화면 하나. */
 function DemoScreen({ initial }: { initial: keyof typeof CONTEXTS }) {
@@ -50,20 +68,28 @@ function DemoScreen({ initial }: { initial: keyof typeof CONTEXTS }) {
 function HostDemo({
 	plugins,
 	initial = "posts",
+	client: providedClient,
 }: {
 	plugins: readonly AdminPlugin[];
 	initial?: keyof typeof CONTEXTS;
+	client?: MemoryClient;
 }) {
+	const [client] = useState(() => providedClient ?? createMemoryClient());
+	const [queryClient] = useState(() => createAdminQueryClient());
 	return (
-		<I18nProvider language="ko">
-			<PluginsProvider plugins={plugins}>
-				<div className="flex h-screen flex-col">
-					<StatusBarScope>
-						<DemoScreen initial={initial} />
-					</StatusBarScope>
-				</div>
-			</PluginsProvider>
-		</I18nProvider>
+		<QueryClientProvider client={queryClient}>
+			<AdminClientProvider client={client} transport={memoryTransport}>
+				<I18nProvider language="ko">
+					<PluginsProvider plugins={plugins}>
+						<div className="flex h-screen flex-col">
+							<StatusBarScope>
+								<DemoScreen initial={initial} />
+							</StatusBarScope>
+						</div>
+					</PluginsProvider>
+				</I18nProvider>
+			</AdminClientProvider>
+		</QueryClientProvider>
 	);
 }
 
@@ -202,7 +228,7 @@ export const KeyboardReordersAndCoversSidePanel: Story = {
 };
 
 /** `source`를 끌어 `target` 한가운데에 놓는다. 6px 넘게 움직여야 끌기가 시작된다. */
-function dragOnto(source: HTMLElement, target: HTMLElement) {
+async function dragOnto(source: HTMLElement, target: HTMLElement) {
 	const from = source.getBoundingClientRect();
 	const to = target.getBoundingClientRect();
 	const start = { clientX: from.left + from.width / 2, clientY: from.top + from.height / 2 };
@@ -212,13 +238,32 @@ function dragOnto(source: HTMLElement, target: HTMLElement) {
 	fireEvent.pointerMove(document, { ...pointer, clientX: start.clientX - 10, clientY: start.clientY });
 	fireEvent.pointerMove(document, { ...pointer, ...end });
 	fireEvent.pointerUp(document, { ...pointer, ...end });
+	// `@dnd-kit`이 드래그 종료 뒤 document 캡처에서 click을 막는 정리 타이머와 `swallowClickOfThisPress`가 다음 스토리로 새지 않게 해제까지 기다린다.
+	const probe = document.createElement("span");
+	document.body.append(probe);
+	try {
+		await waitFor(() => {
+			let passed = false;
+			probe.addEventListener(
+				"click",
+				() => {
+					passed = true;
+				},
+				{ once: true },
+			);
+			probe.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 }));
+			if (!passed) throw new Error("drag click guard active");
+		});
+	} finally {
+		probe.remove();
+	}
 }
 
 export const DragReorders: Story = {
 	name: "ADM-PLG-12 상태 줄의 플러그인 단추를 끌어 놓으면 순서가 바뀌고 브라우저에 저장된다",
 	play: async () => {
 		const seo = await statusBar().findByRole("button", { name: "SEO" });
-		dragOnto(seo, deployButton());
+		await dragOnto(seo, deployButton());
 		const order = () =>
 			statusBar()
 				.getAllByRole("button")
@@ -230,5 +275,135 @@ export const DragReorders: Story = {
 			"seo:main",
 			"deploy:main",
 		]);
+	},
+};
+
+interface InboxApi {
+	list(): Promise<{ unread: number }>;
+	markRead(): Promise<{ unread: number }>;
+}
+
+function InboxPopup({ api }: AdminPluginPopupProps) {
+	return (
+		<Button
+			variant="primary"
+			onClick={async () => {
+				await api.resource<InboxApi>("inbox").markRead();
+				await api.invalidate("inbox");
+			}}
+		>
+			읽음 처리
+		</Button>
+	);
+}
+
+const inboxStatusPlugin = defineAdminPlugin({
+	name: "inbox",
+	statusBar: [
+		{
+			id: "main",
+			icon: Inbox,
+			label: "받은함",
+			useBadge(api) {
+				const query = useQuery({
+					queryKey: ["inbox", "list"],
+					queryFn: () => api.resource<InboxApi>("inbox").list(),
+				});
+				return query.data?.unread;
+			},
+			Popup: InboxPopup,
+		},
+	],
+});
+
+export const BadgeReadsAndInvalidates: Story = {
+	name: "ADM-PLG-14 상태 줄 배지가 서버 데이터를 보여 주고 팝업에서 바꾼 내용이 배지에 바로 반영된다",
+	render: () => {
+		let unread = 2;
+		const client = createMemoryClient({
+			pluginHandlers: {
+				inbox: {
+					list: () => ({ out: { unread } }),
+					markRead: () => {
+						unread = Math.max(0, unread - 1);
+						return { out: { unread } };
+					},
+				},
+			},
+		});
+		return <HostDemo plugins={[inboxStatusPlugin]} client={client} />;
+	},
+	play: async () => {
+		const inboxButton = () => statusBar().getByRole("button", { name: /^받은함/ });
+		// ADM-PLG-14.1
+		await waitFor(() => expect(inboxButton().textContent).toBe("받은함2"));
+		await userEvent.click(inboxButton());
+		const popup = await screen.findByRole("region", { name: "받은함" });
+		await userEvent.click(within(popup).getByRole("button", { name: "읽음 처리" }));
+		// ADM-PLG-14.2
+		await waitFor(() => expect(inboxButton().textContent).toBe("받은함1"));
+	},
+};
+
+const brokenBadgePlugin = defineAdminPlugin({
+	name: "deploy",
+	statusBar: [
+		{
+			id: "main",
+			icon: Rocket,
+			label: "배포",
+			useBadge() {
+				throw new Error("EXPECTED_BADGE_ERROR");
+			},
+			Popup: () => <p className="m-0">배포 본문</p>,
+		},
+	],
+});
+
+export const IsolatesBadgeError: Story = {
+	name: "ADM-PLG-15 상태 줄 배지를 불러오다 오류가 나도 단추와 팝업은 그대로 열린다",
+	parameters: ignoreCaughtError("EXPECTED_BADGE_ERROR"),
+	args: { plugins: [brokenBadgePlugin, seoPlugin] },
+	play: async () => {
+		const button = await statusBar().findByRole("button", { name: "배포" });
+		// ADM-PLG-15.1
+		expect(button.textContent).toBe("배포");
+		// ADM-PLG-15.2
+		expect(statusBar().getByRole("button", { name: "SEO" })).toBeVisible();
+		await userEvent.click(button);
+		// ADM-PLG-15.3
+		expect(await screen.findByText("배포 본문")).toBeVisible();
+	},
+};
+
+let popupRecovered = false;
+function RecoverablePopup() {
+	if (!popupRecovered) throw new Error("EXPECTED_POPUP_ERROR");
+	return <p className="m-0">복구된 배포 본문</p>;
+}
+
+const recoverablePopupPlugin = defineAdminPlugin({
+	name: "deploy",
+	statusBar: [{ id: "main", icon: Rocket, label: "배포", Popup: RecoverablePopup }],
+});
+
+export const IsolatesPopupErrorAndRecovers: Story = {
+	name: "ADM-PLG-16 플러그인 팝업 본문에서 오류가 나면 그 팝업 안에만 오류 안내를 보여 주고 다시 시도로 복구한다",
+	parameters: ignoreCaughtError("EXPECTED_POPUP_ERROR"),
+	render: () => {
+		popupRecovered = false;
+		return <HostDemo plugins={[recoverablePopupPlugin, seoPlugin]} />;
+	},
+	play: async () => {
+		await openDeploy();
+		// ADM-PLG-16.1
+		expect(statusBar().getByRole("button", { name: "SEO" })).toBeVisible();
+		const popup = within(deployPopup() as HTMLElement);
+		// ADM-PLG-16.2
+		expect(popup.getByText("화면을 열지 못했어요")).toBeVisible();
+		popupRecovered = true;
+		await userEvent.click(popup.getByRole("button", { name: "다시 시도" }));
+		// ADM-PLG-16.3
+		expect(await popup.findByText("복구된 배포 본문")).toBeVisible();
 	},
 };

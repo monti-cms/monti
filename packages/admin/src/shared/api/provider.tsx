@@ -1,19 +1,25 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useMemo, useRef } from "react";
+import { type AdminCall, adminCallOf, normalizeAdminError, observeAdminCall } from "./call.ts";
 import { type AdminClient, AdminClientError } from "./client.ts";
 import type { UploadTransport } from "./upload-transport.ts";
 
-// 앱이 화면에 클라이언트와 파일 전송기를 건네는 자리. 화면은 `useAdminClient`로 받은 클라이언트를 쿼리(`@tanstack/react-query`)에
-// 넘긴다. 화면은 지금이 데모인지 실제 서버인지 모른다.
+// 앱이 화면에 클라이언트·통합 호출기(`AdminCall`)·파일 전송기를 건네는 자리. 화면은 `useAdminClient`로,
+// 플러그인 API는 `useAdminCall`로 같은 어댑터와 `UNAUTHORIZED` 감지를 공유한다.
 
-const AdminClientContext = createContext<{ client: AdminClient; transport: UploadTransport } | null>(null);
+interface AdminClientContextValue {
+	client: AdminClient;
+	call: AdminCall;
+	transport: UploadTransport;
+}
 
-/** `session`을 제외한 보호 API 호출에서 `UNAUTHORIZED` 오류를 감지하면 콜백을 알리는 얇은 래퍼. */
-function withUnauthorizedObserver(client: AdminClient, onUnauthorized: () => void): AdminClient {
+const AdminClientContext = createContext<AdminClientContextValue | null>(null);
+
+/** `session`을 제외한 보호 API 호출에서 오류를 정규화하고 `UNAUTHORIZED`를 감지하면 콜백을 알리는 얇은 래퍼. */
+function withUnauthorizedObserver(client: AdminClient, onUnauthorized?: () => void): AdminClient {
 	const cache = new Map<PropertyKey, unknown>();
 	return new Proxy(client, {
 		get(target, prop, receiver) {
-			if (prop === "session") return Reflect.get(target, prop, receiver);
 			if (cache.has(prop)) return cache.get(prop);
 			const resource = Reflect.get(target, prop, receiver);
 			if (typeof resource !== "object" || resource === null) return resource;
@@ -22,8 +28,11 @@ function withUnauthorizedObserver(client: AdminClient, onUnauthorized: () => voi
 					const fn = Reflect.get(resTarget, method, resReceiver);
 					if (typeof fn !== "function") return fn;
 					return (...args: unknown[]) =>
-						Promise.resolve((fn as (...a: unknown[]) => unknown).apply(resTarget, args)).catch((error: unknown) => {
-							if (error instanceof AdminClientError && error.code === "UNAUTHORIZED") onUnauthorized();
+						Promise.resolve((fn as (...a: unknown[]) => unknown).apply(resTarget, args)).catch((raw: unknown) => {
+							const error = normalizeAdminError(raw);
+							if (prop !== "session" && error instanceof AdminClientError && error.code === "UNAUTHORIZED") {
+								onUnauthorized?.();
+							}
 							throw error;
 						});
 				},
@@ -54,13 +63,15 @@ export function AdminClientProvider({
 	const onUnauthorizedRef = useRef(onUnauthorized);
 	onUnauthorizedRef.current = onUnauthorized;
 	const observeUnauthorized = onUnauthorized !== undefined;
-	const value = useMemo(
-		() => ({
-			client: observeUnauthorized ? withUnauthorizedObserver(client, () => onUnauthorizedRef.current?.()) : client,
+	const value = useMemo<AdminClientContextValue>(() => {
+		const rawCall = adminCallOf(client);
+		const onAuthError = observeUnauthorized ? () => onUnauthorizedRef.current?.() : undefined;
+		return {
+			client: observeUnauthorized ? withUnauthorizedObserver(client, onAuthError) : client,
+			call: observeAdminCall(rawCall, onAuthError),
 			transport,
-		}),
-		[client, observeUnauthorized, transport],
-	);
+		};
+	}, [client, observeUnauthorized, transport]);
 	return <AdminClientContext value={value}>{children}</AdminClientContext>;
 }
 
@@ -73,6 +84,11 @@ function useAdminContext() {
 /** 화면이 쓰는 비동기 클라이언트. `AdminClientProvider` 안에서만 쓴다. */
 export function useAdminClient(): AdminClient {
 	return useAdminContext().client;
+}
+
+/** 공급자 밖(단독 상태 줄 스토리 등)에서는 `null`을 돌려주는 선택적 호출 계층 조회. */
+export function useOptionalAdminCall(): AdminCall | null {
+	return useContext(AdminClientContext)?.call ?? null;
 }
 
 /** 클라이언트와 함께 건넨 파일 전송기. `AdminClientProvider` 안에서만 쓴다. */

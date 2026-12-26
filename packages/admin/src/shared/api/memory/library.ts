@@ -103,7 +103,6 @@ export function mediaHandlers(uploads: Uploads): Handlers<"media"> {
 		create: (state, input) => {
 			const upload = uploadOf(state, uploads, input.key);
 			rejectFolder(state, input.folder_id, "media");
-			uploads.delete(input.key);
 			const now = new Date();
 			const file: MediaDetail = {
 				id: crypto.randomUUID(),
@@ -116,7 +115,13 @@ export function mediaHandlers(uploads: Uploads): Handlers<"media"> {
 				updated_at: now,
 				uses: [],
 			};
-			return { out: file, next: { ...state, media: [file, ...state.media] } };
+			return {
+				out: file,
+				next: { ...state, media: [file, ...state.media] },
+				commit: () => {
+					uploads.delete(input.key);
+				},
+			};
 		},
 		list: (state, input) => {
 			const search = input?.search?.toLowerCase();
@@ -141,9 +146,14 @@ export function mediaHandlers(uploads: Uploads): Handlers<"media"> {
 			const { folder_id, filename, width, height, key = file.key } = input;
 			rejectFolder(state, folder_id, "media");
 			const upload = key === file.key ? {} : uploadOf(state, uploads, key);
-			uploads.delete(key);
 			const next = changed(file, { folder_id, filename, width, height, ...upload });
-			return { out: next, next: { ...state, media: replaced(state.media, input.id, () => next) } };
+			return {
+				out: next,
+				next: { ...state, media: replaced(state.media, input.id, () => next) },
+				commit: () => {
+					if (key !== file.key) uploads.delete(key);
+				},
+			};
 		},
 	};
 }

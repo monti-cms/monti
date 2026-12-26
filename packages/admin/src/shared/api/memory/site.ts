@@ -100,12 +100,18 @@ export function sessionHandlers(initialSignedIn = true): Handlers<"session"> {
 		create: (state, input) => {
 			if (input.email !== state.admin.email || input.password === "")
 				throw new AdminClientError("UNAUTHORIZED", "이메일이나 비밀번호가 맞지 않다");
-			signedIn = true;
-			return { out: { ok: true } };
+			return {
+				out: { ok: true },
+				commit: () => {
+					signedIn = true;
+				},
+			};
 		},
-		delete: () => {
-			signedIn = false;
-			return { out: undefined };
-		},
+		delete: () => ({
+			out: undefined,
+			commit: () => {
+				signedIn = false;
+			},
+		}),
 	};
 }

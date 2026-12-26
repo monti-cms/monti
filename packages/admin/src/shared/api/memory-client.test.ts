@@ -1107,3 +1107,84 @@ describe("HTTP 계약 일치 · 응답 JSON 직렬화", () => {
 		expect(client.getSnapshot()).toBe(before);
 	});
 });
+
+describe("AdminCall · 플러그인 핸들러 · dryRun · signal", () => {
+	it("플러그인 핸들러를 새 리소스와 기존 코어 리소스 모두에 액션 단위로 병합하고 중복 등록은 CONFLICT로 거절한다", async () => {
+		const client = createMemoryClient({
+			pluginHandlers: {
+				inbox: {
+					list: () => ({ out: [{ id: "m1", read: false }] }),
+					archive: (_state, input) => ({ out: { archived: (input as { id: string }).id } }),
+				},
+				entries: {
+					customAction: (_state, input) => ({ out: { ok: true, input } }),
+				},
+			},
+		});
+		expect(await client.call({ resource: "inbox", action: "list" })).toEqual([{ id: "m1", read: false }]);
+		expect(await client.call({ resource: "entries", action: "customAction" }, { tag: "x" })).toEqual({
+			ok: true,
+			input: { tag: "x" },
+		});
+		expect(() =>
+			createMemoryClient({
+				pluginHandlers: {
+					entries: {
+						list: () => ({ out: [] }),
+					},
+				},
+			}),
+		).toThrow(AdminClientError);
+	});
+
+	it("dryRun은 쓰기 작업의 저장소·업로드 티켓·세션 상태를 모두 격리하고 읽기·외부 효과 작업은 BAD_REQUEST로 거절한다", async () => {
+		const client = createMemoryClient();
+		const before = client.getSnapshot();
+		const ticket = await client.media.startUpload({ mime_type: "image/png", size: 120 });
+		const dryMedia = await client.call(
+			{ resource: "media", action: "create" },
+			{ key: ticket.key, filename: "dry.png" },
+			{ dryRun: true },
+		);
+		expect(dryMedia).toMatchObject({ key: ticket.key, filename: "dry.png" });
+		expect(client.getSnapshot()).toBe(before);
+		// 시험 실행이 업로드 티켓을 소비하지 않아 실제 등록이 그대로 성공한다.
+		const created = await client.media.create({ key: ticket.key, filename: "dry.png" });
+		expect(created.key).toBe(ticket.key);
+
+		// 세션 쓰기 시험 실행도 signedIn 상태를 바꾸지 않는다.
+		await client.call({ resource: "session", action: "delete" }, undefined, { dryRun: true });
+		expect((await client.session.get()).admin).not.toBeNull();
+
+		// 읽기 및 외부 효과 작업의 dryRun은 거절한다.
+		expect(await codeOf(client.call({ resource: "entries", action: "list" }, {}, { dryRun: true }))).toBe(
+			"BAD_REQUEST",
+		);
+		expect(
+			await codeOf(
+				client.call(
+					{ resource: "media", action: "startUpload" },
+					{ filename: "a.png", mime_type: "image/png", size: 10 },
+					{ dryRun: true },
+				),
+			),
+		).toBe("BAD_REQUEST");
+	});
+
+	it("signal이 지연 중 취소되면 즉시 취소 오류를 던지고 저장소를 바꾸지 않는다", async () => {
+		vi.useFakeTimers();
+		const client = createMemoryClient({ delayMs: 200 });
+		const before = client.getSnapshot();
+		const controller = new AbortController();
+		const reason = new DOMException("사용자 취소", "AbortError");
+		const pending = client.call(
+			{ resource: "entries", action: "create" },
+			{ collection: "posts", locale: "ko", fields: { title: "취소됨" } },
+			{ signal: controller.signal },
+		);
+		vi.advanceTimersByTime(50);
+		controller.abort(reason);
+		await expect(pending).rejects.toBe(reason);
+		expect(client.getSnapshot()).toBe(before);
+	});
+});
