@@ -5,29 +5,20 @@ import { BarChart3, Inbox, Puzzle } from "lucide-react";
 import { useState } from "react";
 import { configure, expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { type AdminPlugin, type AdminPluginPageProps, defineAdminPlugin } from "../entities/plugin/plugin.ts";
+import { idOf } from "../fixtures/builders.ts";
 import { conversationOf } from "../fixtures/conversation.ts";
 import { mdxPlugin } from "../fixtures/plugins.tsx";
+import { createPendingGate, ignoreCaughtError } from "../fixtures/story-helpers.ts";
 import { AdminClientError } from "../shared/api/client.ts";
 import { createMemoryClient, type MemoryClient } from "../shared/api/memory-client.ts";
 import { createAdminQueryClient } from "../shared/api/provider.tsx";
 import { MontiAdminApp } from "./monti-admin.tsx";
 
-// `app/` 플러그인 페이지 라우팅 · 사이드바 · 오류 격리 · 인증 만료 스토리 (`ADM-APP-11`~`16`).
+// `app/` 플러그인 페이지 · 도구 탭 · 템플릿 편집기 라우팅 스토리 (`ADM-APP-11`~`23`).
 
 configure({ asyncUtilTimeout: 5000 });
 
-function ignoreCaughtError(...expectedMessages: string[]) {
-	return {
-		react: {
-			rootOptions: {
-				onCaughtError(error: unknown) {
-					if (error instanceof Error && expectedMessages.includes(error.message)) return;
-					console.error(error);
-				},
-			},
-		},
-	};
-}
+const TEMPLATE_FIRST = idOf(5, 1);
 
 interface HostProps {
 	initialEntries: string[];
@@ -375,5 +366,337 @@ export const HandlesMalformedPercentEncodedPath: Story = {
 	play: async () => {
 		expect(await screen.findByText("페이지를 찾을 수 없어요")).toBeVisible();
 		expect(sidebar().getByRole("button", { name: /^미디어/ })).toBeVisible();
+	},
+};
+
+function ToolsExportTrigger({ api }: AdminPluginPageProps) {
+	return (
+		<Button
+			variant="primary"
+			onClick={() => {
+				void api
+					.resource<{ export: (input: object) => Promise<unknown> }>("data")
+					.export({})
+					.catch(() => undefined);
+			}}
+		>
+			내보내기 실행
+		</Button>
+	);
+}
+
+export const AdmApp17: Story = {
+	name: "ADM-APP-17 도구 화면의 플러그인 도구 탭을 누르면 해당 주소로 이동하고 사이드바 도구 메뉴가 활성 상태로 유지된다",
+	render: () => {
+		const [plugin] = useState(() =>
+			defineAdminPlugin({
+				name: "transfer",
+				toolsTabs: [{ id: "data", label: "데이터", Component: () => <p className="m-0">데이터 플러그인 본문</p> }],
+			}),
+		);
+		return (
+			<PluginAppHost
+				initialEntries={["/tools/keys"]}
+				plugins={[plugin]}
+				onHistory={(history) => {
+					(window as unknown as { __app17History?: RouterHistory }).__app17History = history;
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		const dataTab = await canvas.findByRole("tab", { name: "데이터" });
+		await userEvent.click(dataTab);
+		await waitFor(() => {
+			// ADM-APP-17.1
+			expect((window as unknown as { __app17History?: RouterHistory }).__app17History?.location.pathname).toBe(
+				"/tools/transfer/data",
+			);
+		});
+		// ADM-APP-17.2
+		expect(await canvas.findByText("데이터 플러그인 본문")).toBeVisible();
+		// ADM-APP-17.3
+		expect(sidebar().getByRole("button", { name: "도구" })).toHaveAttribute("aria-current", "page");
+	},
+};
+
+export const AdmApp18: Story = {
+	name: "ADM-APP-18 오류가 난 플러그인 도구 탭에서 다른 플러그인 도구 탭으로 옮기면 새 탭이 정상 표시된다",
+	parameters: ignoreCaughtError("broken-app-tools-tab"),
+	render: () => {
+		const [plugins] = useState(() => [
+			defineAdminPlugin({
+				name: "broken",
+				toolsTabs: [
+					{
+						id: "tab",
+						label: "고장 탭",
+						Component: () => {
+							throw new Error("broken-app-tools-tab");
+						},
+					},
+				],
+			}),
+			defineAdminPlugin({
+				name: "other",
+				toolsTabs: [{ id: "tab", label: "정상 탭", Component: () => <p className="m-0">정상 도구 탭 본문</p> }],
+			}),
+		]);
+		return <PluginAppHost initialEntries={["/tools/broken/tab"]} plugins={plugins} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByText("화면을 열지 못했어요");
+		await userEvent.click(canvas.getByRole("tab", { name: "정상 탭" }));
+		await waitFor(() => {
+			// ADM-APP-18.1
+			expect(canvas.queryByText("화면을 열지 못했어요")).toBeNull();
+		});
+		// ADM-APP-18.2
+		expect(await canvas.findByText("정상 도구 탭 본문")).toBeVisible();
+	},
+};
+
+export const AdmApp19: Story = {
+	name: "ADM-APP-19 플러그인 도구 탭에서 로그인이 만료되면 현재 도구 탭 주소를 담아 로그인 화면으로 이동한다",
+	render: () => {
+		const [state] = useState(() => {
+			let sessionGets = 0;
+			let expired = false;
+			const client = createMemoryClient({
+				pluginHandlers: {
+					data: {
+						export: {
+							kind: "read",
+							handle: () => {
+								expired = true;
+								throw new AdminClientError("UNAUTHORIZED", "expired");
+							},
+						},
+					},
+				},
+			});
+			const origSessionGet = client.session.get;
+			client.session.get = async () => {
+				sessionGets += 1;
+				if (expired) return { admin: null };
+				return origSessionGet();
+			};
+			const plugin = defineAdminPlugin({
+				name: "transfer",
+				toolsTabs: [{ id: "data", label: "데이터", Component: ToolsExportTrigger }],
+			});
+			return { client, plugin, getSessionGets: () => sessionGets };
+		});
+		(window as unknown as { __app19SessionGets?: () => number }).__app19SessionGets = state.getSessionGets;
+		return (
+			<PluginAppHost
+				initialEntries={["/tools/transfer/data"]}
+				plugins={[state.plugin]}
+				client={state.client}
+				onHistory={(history) => {
+					(window as unknown as { __app19History?: RouterHistory }).__app19History = history;
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		const btn = await canvas.findByRole("button", { name: "내보내기 실행" });
+		const beforeGets = (window as unknown as { __app19SessionGets?: () => number }).__app19SessionGets?.() ?? 0;
+		await userEvent.click(btn);
+		await waitFor(() => {
+			// ADM-APP-19.1
+			expect((window as unknown as { __app19SessionGets?: () => number }).__app19SessionGets?.()).toBeGreaterThan(
+				beforeGets,
+			);
+		});
+		await waitFor(() => {
+			const loc = (window as unknown as { __app19History?: RouterHistory }).__app19History?.location;
+			// ADM-APP-19.2
+			expect(loc?.pathname).toBe("/sign-in");
+			// ADM-APP-19.2
+			expect(new URLSearchParams(loc?.search).get("next")).toBe("/tools/transfer/data");
+		});
+	},
+};
+
+export const AdmApp20: Story = {
+	name: "ADM-APP-20 도구 화면의 템플릿 목록에서 기존 템플릿 편집 화면을 연다",
+	render: () => (
+		<PluginAppHost
+			initialEntries={["/tools/templates"]}
+			plugins={[]}
+			onHistory={(history) => {
+				(window as unknown as { __app20History?: RouterHistory }).__app20History = history;
+			}}
+		/>
+	),
+	play: async ({ canvas }) => {
+		await canvas.findByText("공지 틀");
+		await userEvent.click(canvas.getByRole("button", { name: "공지 틀 더 보기" }));
+		await userEvent.click(await screen.findByRole("menuitem", { name: "편집" }));
+		await waitFor(() => {
+			// ADM-APP-20.1
+			expect((window as unknown as { __app20History?: RouterHistory }).__app20History?.location.pathname).toBe(
+				`/tools/templates/${TEMPLATE_FIRST}`,
+			);
+		});
+		// ADM-APP-20.2
+		expect(await canvas.findByRole("textbox", { name: "제목" })).toHaveValue("공지 틀");
+	},
+};
+
+export const AdmApp21: Story = {
+	name: "ADM-APP-21 도구 기본 주소나 알 수 없는 1단 도구 주소로 들어가면 API 키 탭으로 이동한다",
+	render: () => (
+		<PluginAppHost
+			initialEntries={["/tools/unknown"]}
+			plugins={[]}
+			onHistory={(history) => {
+				(window as unknown as { __app21History?: RouterHistory }).__app21History = history;
+			}}
+		/>
+	),
+	play: async ({ canvas }) => {
+		const keysTab = await canvas.findByRole("tab", { name: "API 키" });
+		// ADM-APP-21.1
+		expect((window as unknown as { __app21History?: RouterHistory }).__app21History?.location.pathname).toBe(
+			"/tools/keys",
+		);
+		// ADM-APP-21.2
+		expect(keysTab).toHaveAttribute("aria-selected", "true");
+	},
+};
+
+export const AdmApp22: Story = {
+	name: "ADM-APP-22 없는 플러그인 도구 탭으로 이동하면 도구 탭 줄을 유지한 채 안내 문구를 보여 주고 편집기 상태 줄 도구를 숨긴다",
+	render: () => (
+		<PluginAppHost
+			initialEntries={[`/c/posts/${idOf(1, 1)}`]}
+			plugins={[mdxPlugin]}
+			onHistory={(history) => {
+				(window as unknown as { __app22History?: RouterHistory }).__app22History = history;
+			}}
+		/>
+	),
+	play: async ({ canvas }) => {
+		await canvas.findByRole("textbox", { name: "본문" });
+		await statusBar().findByRole("button", { name: "MDX" });
+		(window as unknown as { __app22History?: RouterHistory }).__app22History?.push("/tools/missing/tab");
+		// ADM-APP-22.1
+		expect(await canvas.findByRole("tab", { name: "API 키" })).toBeVisible();
+		// ADM-APP-22.1
+		expect(canvas.getByRole("tab", { name: "템플릿" })).toBeVisible();
+		// ADM-APP-22.2
+		expect(await canvas.findByText("페이지를 찾을 수 없어요")).toBeVisible();
+		await waitFor(() => {
+			// ADM-APP-22.3
+			expect(statusBar().queryByRole("button", { name: "MDX" })).toBeNull();
+		});
+	},
+};
+
+export const AdmApp23: Story = {
+	name: "ADM-APP-23 템플릿 편집 화면에서 저장하지 않은 변경이 있을 때 사이드바로 다른 화면에 가려 하면 확인 창이 뜬다",
+	render: () => (
+		<PluginAppHost
+			initialEntries={[`/tools/templates/${TEMPLATE_FIRST}`]}
+			plugins={[]}
+			onHistory={(history) => {
+				(window as unknown as { __app23History?: RouterHistory }).__app23History = history;
+			}}
+		/>
+	),
+	play: async ({ canvas }) => {
+		const title = await canvas.findByRole("textbox", { name: "제목" });
+		await userEvent.type(title, " 미저장");
+		await userEvent.click(sidebar().getByRole("button", { name: /^미디어/ }));
+		await waitFor(() => {
+			// ADM-APP-23.1
+			expect(screen.getByRole("alertdialog")).toBeVisible();
+		});
+		// ADM-APP-23.2
+		expect((window as unknown as { __app23History?: RouterHistory }).__app23History?.location.pathname).toBe(
+			`/tools/templates/${TEMPLATE_FIRST}`,
+		);
+	},
+};
+
+function createGatedTemplateCreateClient() {
+	const gate = createPendingGate();
+	const client = createMemoryClient();
+	const origCreate = client.templates.create;
+	client.templates.create = async (input) => {
+		await gate.wait();
+		return origCreate(input);
+	};
+	return { client, release: gate.release };
+}
+
+export const RegressionCreateTemplateKeepsToastAndMidFlightEdits: Story = {
+	name: "회귀: 새 템플릿을 저장해 주소가 교체돼도 완료 토스트와 저장 중 입력한 초안이 유지된다",
+	render: () => {
+		const [state] = useState(createGatedTemplateCreateClient);
+		(window as unknown as { __appRegCreate?: () => void }).__appRegCreate = state.release;
+		return (
+			<PluginAppHost
+				initialEntries={["/tools/templates/new"]}
+				plugins={[]}
+				client={state.client}
+				onHistory={(history) => {
+					(window as unknown as { __appRegHistory?: RouterHistory }).__appRegHistory = history;
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		const title = await canvas.findByRole("textbox", { name: "제목" });
+		await userEvent.type(title, "새 공지 틀");
+		await userEvent.click(canvas.getByRole("button", { name: "저장" }));
+		await waitFor(() => expect(canvas.getByRole("button", { name: "저장" })).toBeDisabled());
+		await userEvent.type(title, " 이어쓰기");
+		(window as unknown as { __appRegCreate?: () => void }).__appRegCreate?.();
+		await waitFor(() => {
+			const pathname = (window as unknown as { __appRegHistory?: RouterHistory }).__appRegHistory?.location.pathname;
+			expect(pathname).toMatch(/^\/tools\/templates\/(?!new$).+/);
+		});
+		expect(await canvas.findByText("템플릿을 만들었어요")).toBeVisible();
+		expect(canvas.getByRole("textbox", { name: "제목" })).toHaveValue("새 공지 틀 이어쓰기");
+	},
+};
+
+export const RegressionLateCreateDoesNotClobberNextTemplate: Story = {
+	name: "회귀: 새 템플릿 저장 중 나가서 다른 템플릿을 편집할 때 늦은 생성 응답이 주소를 덮어쓰지 않는다",
+	render: () => {
+		const [state] = useState(createGatedTemplateCreateClient);
+		(window as unknown as { __appRegLateRelease?: () => void }).__appRegLateRelease = state.release;
+		return (
+			<PluginAppHost
+				initialEntries={["/tools/templates/new"]}
+				plugins={[]}
+				client={state.client}
+				onHistory={(history) => {
+					(window as unknown as { __appRegLateHistory?: RouterHistory }).__appRegLateHistory = history;
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		const title = await canvas.findByRole("textbox", { name: "제목" });
+		await userEvent.type(title, "늦게 끝날 틀");
+		await userEvent.click(canvas.getByRole("button", { name: "저장" }));
+		await waitFor(() => expect(canvas.getByRole("button", { name: "저장" })).toBeDisabled());
+		await userEvent.click(canvas.getByRole("button", { name: "목록으로" }));
+		const dialog = await screen.findByRole("alertdialog");
+		await userEvent.click(within(dialog).getByRole("button", { name: "나가기" }));
+		await canvas.findByText("공지 틀");
+		await userEvent.click(canvas.getByText("공지 틀").closest("tr") as HTMLElement);
+		const secondTitle = await canvas.findByRole("textbox", { name: "제목" });
+		await userEvent.type(secondTitle, " 편집 중");
+		(window as unknown as { __appRegLateRelease?: () => void }).__appRegLateRelease?.();
+		await new Promise((resolve) => setTimeout(resolve, 150));
+		expect((window as unknown as { __appRegLateHistory?: RouterHistory }).__appRegLateHistory?.location.pathname).toBe(
+			`/tools/templates/${TEMPLATE_FIRST}`,
+		);
+		expect(canvas.getByRole("textbox", { name: "제목" })).toHaveValue("공지 틀 편집 중");
 	},
 };

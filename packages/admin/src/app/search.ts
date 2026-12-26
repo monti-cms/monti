@@ -44,8 +44,8 @@ export const signInSearch = z.object({
 /** 설정 탭. */
 export const SETTINGS_TABS = ["site", "languages", "collections", "admin"] as const;
 
-/** 도구 탭. */
-export const TOOLS_TABS = ["keys", "templates", "data"] as const;
+/** 도구 내장 탭. */
+export const TOOLS_TABS = ["keys", "templates"] as const;
 
 /** 주소의 탭 이름. 모르는 탭이면 없는 것으로. */
 export const tabOf = <T extends string>(tabs: readonly T[], value: string): T | undefined =>

@@ -53,10 +53,17 @@ export interface AdminPluginPage extends PluginPageSpec {
 	Component: ComponentType<AdminPluginPageProps>;
 }
 
+/** 도구 화면 탭 줄에 서고 `#/tools/<플러그인>/<탭>`으로 열리는 플러그인 도구 탭 하나. */
+export interface AdminPluginToolsTab extends PluginPageSpec {
+	icon?: LucideIcon;
+	Component: ComponentType<AdminPluginPageProps>;
+}
+
 /** 화면 확장 플러그인. `name`이 겹치면 먼저 등록한 것만 쓴다. */
-export interface AdminPlugin extends PluginSpec<AdminStatusBarItem, AdminPluginPage> {
+export interface AdminPlugin extends PluginSpec<AdminStatusBarItem, AdminPluginPage, AdminPluginToolsTab> {
 	name: string;
 	pages?: readonly AdminPluginPage[];
+	toolsTabs?: readonly AdminPluginToolsTab[];
 	statusBar?: readonly AdminStatusBarItem[];
 	diagnoseEntry?: (context: AdminDiagnoseContext) => readonly AdminDiagnostic[];
 }

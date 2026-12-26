@@ -83,7 +83,7 @@ export function validateForPublish(collection: Collection, draft: EditorDraft): 
 }
 
 /** 두 값을 JSON 정규화로 비교한다(키 순서 무관). */
-function canonicalEqual(a: unknown, b: unknown): boolean {
+export function canonicalEqual(a: unknown, b: unknown): boolean {
 	return stableStringify(a) === stableStringify(b);
 }
 

@@ -9,6 +9,7 @@ export {
 	type AdminPluginPage,
 	type AdminPluginPageProps,
 	type AdminPluginPopupProps,
+	type AdminPluginToolsTab,
 	type AdminStatusBarItem,
 	defineAdminPlugin,
 	type PluginCallOptions,

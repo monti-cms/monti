@@ -21,7 +21,8 @@ import { AdminFrame } from "./admin-frame.tsx";
 import { createAdminHashHistory } from "./admin-hash-history.ts";
 import { PagePlaceholder } from "./page-placeholders.tsx";
 import { PluginNotFoundView, PluginPageView } from "./plugin-page-route.tsx";
-import { entrySearch, listSearch, mediaSearch, SETTINGS_TABS, signInSearch, TOOLS_TABS, tabOf } from "./search.ts";
+import { entrySearch, listSearch, mediaSearch, SETTINGS_TABS, signInSearch, tabOf } from "./search.ts";
+import { createToolsRoutes } from "./tools-routes.tsx";
 import { useUnsavedRouteGuard } from "./unsaved-route-guard.tsx";
 
 // 해시 주소의 화면들. 각 화면은 `docs/acceptance/admin/` 승인 후 `src/pages/<name>/`에서 새로 구현해 연결한다.
@@ -265,22 +266,7 @@ const settings = createRoute({
 	component: () => <PagePlaceholder title="설정" />,
 });
 
-const toolsIndex = createRoute({
-	getParentRoute: () => frame,
-	path: "tools",
-	beforeLoad: () => {
-		throw redirect({ to: "/tools/$tab", params: { tab: "keys" } });
-	},
-});
-
-const tools = createRoute({
-	getParentRoute: () => frame,
-	path: "tools/$tab",
-	beforeLoad: ({ params }) => {
-		if (tabOf(TOOLS_TABS, params.tab) === undefined) throw redirect({ to: "/tools/$tab", params: { tab: "keys" } });
-	},
-	component: () => <PagePlaceholder title="도구" />,
-});
+const toolsRoutes = createToolsRoutes(frame);
 
 function PluginPageRoute() {
 	const { plugin, page } = pluginPageRoute.useParams();
@@ -325,8 +311,7 @@ const routeTree = root.addChildren([
 		trash,
 		settingsIndex,
 		settings,
-		toolsIndex,
-		tools,
+		...toolsRoutes,
 		pluginPageRoute,
 		pluginFallbackRoute,
 	]),

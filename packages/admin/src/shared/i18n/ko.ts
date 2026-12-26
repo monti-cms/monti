@@ -525,8 +525,17 @@ export interface Messages {
 	keys: {
 		count: (count: number) => string;
 		create: string;
+		createTitle: string;
+		editTitle: string;
 		columns: { name: string; service: string; key: string; created: string };
 		more: (name: string) => string;
+		check: string;
+		checking: string;
+		checkOk: string;
+		checkBadRequest: string;
+		checkNotFound: string;
+		checkStoredNotFound: string;
+		checkError: string;
 		edit: string;
 		updated: string;
 		remove: string;
@@ -534,37 +543,52 @@ export interface Messages {
 		removeNote: string;
 		removed: string;
 		added: string;
+		duplicateError: string;
+		loadErrorTitle: string;
 		form: {
 			service: string;
-			serviceSearch: string;
+			servicePlaceholder: string;
 			customService: string;
-			baseUrl: string;
-			baseUrlPlaceholder: string;
+			customServicePlaceholder: string;
 			name: string;
+			namePlaceholder: string;
 			secret: string;
+			secretPlaceholder: string;
+			secretEditPlaceholder: string;
 			submit: string;
+			save: string;
 			required: string;
 		};
 		empty: { title: string; description: string };
 	};
 	tools: {
-		tabs: { keys: string; templates: string; data: string };
-		data: { title: string; description: string; includeMedia: string; exportButton: string; exported: string };
+		tabs: { keys: string; templates: string };
 	};
 	templates: {
+		count: (count: number) => string;
+		search: string;
+		collectionFilter: string;
+		collectionAll: string;
 		create: string;
-		createTitle: string;
 		edit: string;
-		editTitle: string;
+		backToList: string;
 		columns: { name: string; collection: string; updated: string };
-		form: { name: string; collection: string; body: string; save: string };
+		form: { name: string; namePlaceholder: string; collection: string; save: string; nameRequired: string };
 		created: string;
 		saved: string;
+		duplicateError: string;
 		more: (name: string) => string;
 		remove: string;
 		removeTitle: (name: string) => string;
+		removeNote: string;
 		removed: string;
+		loadErrorTitle: string;
+		notFoundTitle: string;
+		notFoundDescription: string;
+		noBodyCollectionsTitle: string;
+		noBodyCollectionsDescription: string;
 		empty: { title: string; description: string };
+		noMatch: { title: string; description: string; clear: string };
 	};
 	trash: {
 		count: (count: number) => string;
@@ -1179,53 +1203,81 @@ export const ko: Messages = {
 	},
 	keys: {
 		count: (count) => `${count.toLocaleString("ko")}개`,
-		create: "키 추가",
-		columns: { name: "이름", service: "서비스", key: "키", created: "넣은 날" },
+		create: "새 키",
+		createTitle: "새 API 키",
+		editTitle: "API 키 수정",
+		columns: { name: "이름", service: "서비스", key: "키", created: "등록일" },
 		more: (name) => `${name} 더 보기`,
-		edit: "키 바꾸기",
-		updated: "키를 바꿨어요",
-		remove: "지우기",
-		removeTitle: (name) => `«${name}» 키를 지울까요?`,
-		removeNote: "이 키를 쓰던 AI 기능이 멈춰요.",
-		removed: "키를 지웠어요",
-		added: "키를 넣었어요",
+		check: "연결 확인",
+		checking: "확인 중…",
+		checkOk: "연결을 확인했어요",
+		checkBadRequest: "키를 확인하지 못했어요. 키 값이나 서버 설정을 확인해 주세요.",
+		checkNotFound: "이 서비스의 연결을 확인할 수 없어요.",
+		checkStoredNotFound: "키를 찾을 수 없거나 이 서비스의 연결을 확인할 수 없어요.",
+		checkError: "연결을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.",
+		edit: "수정",
+		updated: "키를 수정했어요",
+		remove: "삭제",
+		removeTitle: (name) => `«${name}» 키를 삭제할까요?`,
+		removeNote: "이 키를 쓰는 기능이 멈출 수 있어요.",
+		removed: "키를 삭제했어요",
+		added: "키를 추가했어요",
+		duplicateError: "같은 이름의 키가 이미 있어요.",
+		loadErrorTitle: "API 키 목록을 불러오지 못했어요",
 		form: {
 			service: "서비스",
-			serviceSearch: "서비스 찾기",
-			customService: "OpenAI 호환 직접 입력",
-			baseUrl: "호환 주소 (Base URL)",
-			baseUrlPlaceholder: "https://api.example.com/v1",
+			servicePlaceholder: "서비스 선택",
+			customService: "직접 입력",
+			customServicePlaceholder: "예: openai",
 			name: "이름",
-			secret: "키",
-			submit: "넣기",
+			namePlaceholder: "예: 작업용 OpenAI",
+			secret: "비밀 키",
+			secretPlaceholder: "비밀 키 입력",
+			secretEditPlaceholder: "바꿀 때만 입력",
+			submit: "추가",
+			save: "저장",
 			required: "채워 주세요.",
 		},
-		empty: { title: "아직 API 키가 없어요", description: "AI 서비스의 키를 넣으면 여기에 모여요." },
+		empty: { title: "아직 API 키가 없어요", description: "외부 서비스 키를 추가하면 여기에 모여요." },
 	},
 	tools: {
-		tabs: { keys: "API 키", templates: "템플릿", data: "데이터" },
-		data: {
-			title: "데이터 백업",
-			description: "글, 폴더, 템플릿, 설정을 JSON 백업 파일로 내려받아요.",
-			includeMedia: "미디어 목록 포함",
-			exportButton: "백업 받기",
-			exported: "백업 파일을 내려받았어요",
-		},
+		tabs: { keys: "API 키", templates: "템플릿" },
 	},
 	templates: {
+		count: (count) => `${count.toLocaleString("ko")}개`,
+		search: "이름으로 찾기",
+		collectionFilter: "컬렉션",
+		collectionAll: "모두",
 		create: "새 템플릿",
-		createTitle: "새 템플릿 만들기",
-		edit: "고치기",
-		editTitle: "템플릿 고치기",
-		columns: { name: "이름", collection: "컬렉션", updated: "고친 날" },
-		form: { name: "이름", collection: "컬렉션", body: "기본 본문", save: "저장" },
+		edit: "편집",
+		backToList: "목록으로",
+		columns: { name: "이름", collection: "컬렉션", updated: "수정일" },
+		form: {
+			name: "이름",
+			namePlaceholder: "템플릿 이름",
+			collection: "컬렉션",
+			save: "저장",
+			nameRequired: "이름을 입력해 주세요.",
+		},
 		created: "템플릿을 만들었어요",
 		saved: "템플릿을 저장했어요",
+		duplicateError: "같은 컬렉션에 같은 이름의 템플릿이 이미 있어요.",
 		more: (name) => `${name} 더 보기`,
-		remove: "지우기",
-		removeTitle: (name) => `«${name}» 템플릿을 지울까요?`,
-		removed: "템플릿을 지웠어요",
-		empty: { title: "아직 템플릿이 없어요", description: "새 글을 시작할 본문을 모아 둬요." },
+		remove: "삭제",
+		removeTitle: (name) => `«${name}» 템플릿을 삭제할까요?`,
+		removeNote: "휴지통을 거치지 않고 즉시 삭제되며 복원할 수 없어요.",
+		removed: "템플릿을 삭제했어요",
+		loadErrorTitle: "템플릿을 불러오지 못했어요",
+		notFoundTitle: "템플릿을 찾을 수 없어요",
+		notFoundDescription: "삭제되었거나 잘못된 주소예요.",
+		noBodyCollectionsTitle: "템플릿을 만들 수 있는 컬렉션이 없어요",
+		noBodyCollectionsDescription: "본문이 있는 컬렉션이 있어야 템플릿을 만들 수 있어요.",
+		empty: { title: "아직 템플릿이 없어요", description: "새 글을 시작할 본문 틀을 만들어 두세요." },
+		noMatch: {
+			title: "맞는 템플릿이 없어요",
+			description: "검색어나 컬렉션 필터를 바꿔 보세요.",
+			clear: "필터 지우기",
+		},
 	},
 	trash: {
 		count: (count) => `${count.toLocaleString("ko")}개`,
