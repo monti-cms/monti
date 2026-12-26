@@ -434,7 +434,7 @@ export const AdmTls17: Story = {
 		const [client] = useState(() => {
 			const base = createKeysClient([makeKey("k-1", "openai", "작업용 OpenAI", "a1F9", 1)]);
 			base.keys.create = async () => {
-				throw new AdminClientError("CONFLICT", "duplicate");
+				throw new AdminClientError("CONFLICT", "duplicate sk-secret-do-not-leak");
 			};
 			return base;
 		});
@@ -501,7 +501,7 @@ export const AdmTls19: Story = {
 		const [client] = useState(() => {
 			const base = createKeysClient([]);
 			base.keys.check = async () => {
-				throw new AdminClientError("BAD_REQUEST", "rejected");
+				throw new AdminClientError("BAD_REQUEST", "rejected sk-bad-secret-9999");
 			};
 			return base;
 		});

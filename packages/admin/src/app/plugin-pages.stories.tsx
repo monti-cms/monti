@@ -620,3 +620,46 @@ export const AdmApp23: Story = {
 		);
 	},
 };
+
+export const RegressionCreateTemplateKeepsToastAndMidFlightEdits: Story = {
+	name: "회귀: 새 템플릿을 저장해 주소가 교체돼도 완료 토스트와 저장 중 입력한 초안이 유지된다",
+	render: () => {
+		const [state] = useState(() => {
+			let release: (() => void) | null = null;
+			const client = createMemoryClient();
+			const origCreate = client.templates.create;
+			client.templates.create = async (input) => {
+				await new Promise<void>((resolve) => {
+					release = resolve;
+				});
+				return origCreate(input);
+			};
+			return { client, release: () => release?.() };
+		});
+		(window as unknown as { __appRegCreate?: () => void }).__appRegCreate = state.release;
+		return (
+			<PluginAppHost
+				initialEntries={["/tools/templates/new"]}
+				plugins={[]}
+				client={state.client}
+				onHistory={(history) => {
+					(window as unknown as { __appRegHistory?: RouterHistory }).__appRegHistory = history;
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		const title = await canvas.findByRole("textbox", { name: "제목" });
+		await userEvent.type(title, "새 공지 틀");
+		await userEvent.click(canvas.getByRole("button", { name: "저장" }));
+		await waitFor(() => expect(canvas.getByRole("button", { name: "저장" })).toBeDisabled());
+		await userEvent.type(title, " 이어쓰기");
+		(window as unknown as { __appRegCreate?: () => void }).__appRegCreate?.();
+		await waitFor(() => {
+			const pathname = (window as unknown as { __appRegHistory?: RouterHistory }).__appRegHistory?.location.pathname;
+			expect(pathname).toMatch(/^\/tools\/templates\/(?!new$).+/);
+		});
+		expect(await canvas.findByText("템플릿을 만들었어요")).toBeVisible();
+		expect(canvas.getByRole("textbox", { name: "제목" })).toHaveValue("새 공지 틀 이어쓰기");
+	},
+};

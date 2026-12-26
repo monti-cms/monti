@@ -15,7 +15,7 @@ import {
 } from "@monti-cms/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Ellipsis, Redo2, Save, Undo2 } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { Schema, Template } from "../../../data/types.ts";
 import { MediaWorkspace } from "../../../entities/media/ui/media-workspace.tsx";
 import { StatusBarScope, useStatusBarContext } from "../../../entities/plugin/ui/status-bar-scope.tsx";
@@ -23,6 +23,7 @@ import { schemaQueries, templateQueries } from "../../../entities/schema/api/que
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { useNotice } from "../../../shared/lib/use-notice.ts";
 import { NEW_TEMPLATE, templateBodyCollections } from "../model/template-editor-model.ts";
 import type { BodyEditorHandle, BodyHistory } from "./body-editor.tsx";
 import { EditorCanvas } from "./editor-canvas.tsx";
@@ -37,37 +38,72 @@ export interface TemplateEditorPageProps {
 	leaveGuard?: LeaveGuard;
 }
 
+/** 새 템플릿이 저장되어 주소가 `new → <id>`로 바뀔 때 편집기 세션을 언마운트하지 않고 이어 간다. */
+function useTemplateSessionKey(id: string) {
+	const state = useRef({ seq: 0, key: `${id}:0`, trackedId: id, adoptedId: null as string | null });
+	if (id !== state.current.trackedId) {
+		if (id === state.current.adoptedId) {
+			state.current.trackedId = id;
+			state.current.adoptedId = null;
+		} else {
+			const seq = state.current.seq + 1;
+			state.current = { seq, key: `${id}:${seq}`, trackedId: id, adoptedId: null };
+		}
+	}
+	const adopt = useCallback((nextId: string) => {
+		state.current.adoptedId = nextId;
+	}, []);
+	return { key: state.current.key, adopt };
+}
+
 /** 전체 화면 템플릿 편집기(`#/tools/templates/new` · `#/tools/templates/$id`). */
 export function TemplateEditorPage(props: TemplateEditorPageProps) {
+	const notice = useNotice({ plainMs: 3500, undoMs: 5000 });
+	const { key, adopt } = useTemplateSessionKey(props.id);
 	return (
 		<StatusBarScope>
 			<MediaWorkspace>
-				<TemplateEditorLoader key={props.id} {...props} />
+				<TemplateEditorLoader key={key} {...props} onAdopt={adopt} onNotify={notice.show} />
+				{notice.notice ? (
+					<div className="pointer-events-none fixed inset-x-0 bottom-14 z-40 flex justify-center">
+						<Toast>
+							<span>{notice.notice.message}</span>
+						</Toast>
+					</div>
+				) : null}
 			</MediaWorkspace>
 		</StatusBarScope>
 	);
 }
 
-function TemplateEditorLoader(props: TemplateEditorPageProps) {
+interface TemplateEditorLoaderProps extends TemplateEditorPageProps {
+	onAdopt: (id: string) => void;
+	onNotify: (message: string) => void;
+}
+
+function TemplateEditorLoader(props: TemplateEditorLoaderProps) {
 	const client = useAdminClient();
-	const isNew = props.id === NEW_TEMPLATE;
+	const isNewSession = useRef(props.id === NEW_TEMPLATE).current;
 	useStatusBarContext({ screen: "other" });
 
 	const schemaQuery = useQuery(schemaQueries.get(client));
 	const templateQuery = useQuery({
 		...templateQueries.get(client, props.id),
-		enabled: !isNew,
+		enabled: !isNewSession,
 		retry: false,
 	});
 	const bodyCollections = useMemo(() => templateBodyCollections(schemaQuery.data), [schemaQuery.data]);
 
-	if (schemaQuery.isPending || (!isNew && templateQuery.isPending)) {
-		return <TemplateFallbackState kind="loading" onBack={props.onBack} onRetry={() => void templateQuery.refetch()} />;
+	if (schemaQuery.data === undefined) {
+		return (
+			<TemplateFallbackState
+				kind={schemaQuery.isError ? "error" : "loading"}
+				onBack={props.onBack}
+				onRetry={() => void schemaQuery.refetch()}
+			/>
+		);
 	}
-	if (schemaQuery.isError) {
-		return <TemplateFallbackState kind="error" onBack={props.onBack} onRetry={() => void schemaQuery.refetch()} />;
-	}
-	if (isNew) {
+	if (isNewSession) {
 		if (bodyCollections.length === 0) {
 			return <TemplateFallbackState kind="noBodyCollections" onBack={props.onBack} onRetry={() => undefined} />;
 		}
@@ -80,17 +116,20 @@ function TemplateEditorLoader(props: TemplateEditorPageProps) {
 			/>
 		);
 	}
-	if (templateQuery.isError || templateQuery.data === undefined) {
-		const notFound =
-			templateQuery.error instanceof AdminClientError &&
-			(templateQuery.error.code === "NOT_FOUND" || templateQuery.error.code === "BAD_REQUEST");
-		return (
-			<TemplateFallbackState
-				kind={notFound ? "notFound" : "error"}
-				onBack={props.onBack}
-				onRetry={() => void templateQuery.refetch()}
-			/>
-		);
+	if (templateQuery.data === undefined) {
+		if (templateQuery.isError) {
+			const notFound =
+				templateQuery.error instanceof AdminClientError &&
+				(templateQuery.error.code === "NOT_FOUND" || templateQuery.error.code === "BAD_REQUEST");
+			return (
+				<TemplateFallbackState
+					kind={notFound ? "notFound" : "error"}
+					onBack={props.onBack}
+					onRetry={() => void templateQuery.refetch()}
+				/>
+			);
+		}
+		return <TemplateFallbackState kind="loading" onBack={props.onBack} onRetry={() => void templateQuery.refetch()} />;
 	}
 	return (
 		<TemplateEditorView
@@ -102,7 +141,7 @@ function TemplateEditorLoader(props: TemplateEditorPageProps) {
 	);
 }
 
-interface TemplateEditorViewProps extends TemplateEditorPageProps {
+interface TemplateEditorViewProps extends TemplateEditorLoaderProps {
 	schema: Schema;
 	bodyCollections: readonly string[];
 	initialTemplate: Template | null;
@@ -114,12 +153,22 @@ function TemplateEditorView({
 	initialTemplate,
 	onBack,
 	onOpenTemplate,
+	onAdopt,
+	onNotify,
 	leaveGuard,
 }: TemplateEditorViewProps) {
 	const m = useMessages();
 	const handleRef = useRef<BodyEditorHandle | null>(null);
 	const [history, setHistory] = useState<BodyHistory>({ canUndo: false, canRedo: false });
-	const editor = useTemplateEditor({ bodyCollections, initialTemplate, onBack, onOpenTemplate, leaveGuard });
+	const editor = useTemplateEditor({
+		bodyCollections,
+		initialTemplate,
+		onBack,
+		onOpenTemplate,
+		onAdopt,
+		onNotify,
+		leaveGuard,
+	});
 
 	const collectionOptions = bodyCollections.map((key) => ({
 		value: key,
@@ -230,13 +279,6 @@ function TemplateEditorView({
 						/>
 					</div>
 				</ScrollArea>
-				{editor.notice ? (
-					<div className="pointer-events-none fixed inset-x-0 bottom-14 z-40 flex justify-center">
-						<Toast>
-							<span>{editor.notice.message}</span>
-						</Toast>
-					</div>
-				) : null}
 			</EditorShell>
 			<TemplateConflictDialog
 				open={editor.conflictLatest !== null}

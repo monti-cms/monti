@@ -7,7 +7,6 @@ import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import { isComposingKey } from "../../../shared/lib/keyboard.ts";
-import { useNotice } from "../../../shared/lib/use-notice.ts";
 import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
 import {
 	blankTemplateDoc,
@@ -23,6 +22,8 @@ export interface UseTemplateEditorInput {
 	initialTemplate: Template | null;
 	onBack: () => void;
 	onOpenTemplate: (next: { id: string; replace?: boolean }) => void;
+	onAdopt: (id: string) => void;
+	onNotify: (message: string) => void;
 	leaveGuard?: LeaveGuard;
 }
 
@@ -32,13 +33,14 @@ export function useTemplateEditor({
 	initialTemplate,
 	onBack,
 	onOpenTemplate,
+	onAdopt,
+	onNotify,
 	leaveGuard,
 }: UseTemplateEditorInput) {
 	const client = useAdminClient();
 	const queryClient = useQueryClient();
 	const m = useMessages();
 	const lock = useWriteLock();
-	const notice = useNotice({ plainMs: 3500, undoMs: 5000 });
 
 	const [persisted, setPersisted] = useState<Template | null>(initialTemplate);
 	const [collection, setCollection] = useState<string>(initialTemplate?.collection ?? bodyCollections[0] ?? "");
@@ -53,6 +55,11 @@ export function useTemplateEditor({
 	const [conflictLatest, setConflictLatest] = useState<Template | null>(null);
 	const [deleteOpen, setDeleteOpen] = useState(false);
 	const [leaveOpen, setLeaveOpen] = useState(false);
+
+	const nameRef = useRef(name);
+	nameRef.current = name;
+	const contentRef = useRef(content);
+	contentRef.current = content;
 
 	const dirty = useMemo(() => isTemplateDirty(base, { name, content }), [base, content, name]);
 	const dirtyRef = useRef(dirty);
@@ -94,24 +101,33 @@ export function useTemplateEditor({
 		[queryClient],
 	);
 
+	const applySaved = useCallback((saved: Template, sentName: string) => {
+		const nextBase: TemplateDraft = { name: saved.name, content: structuredClone(saved.content) };
+		setPersisted(saved);
+		setBase(nextBase);
+		const liveName = nameRef.current === sentName ? saved.name : nameRef.current;
+		if (nameRef.current === sentName) setName(saved.name);
+		dirtyRef.current = isTemplateDirty(nextBase, { name: liveName, content: contentRef.current });
+	}, []);
+
 	const saveWithExpected = useCallback(
 		async (overrideExpected?: string) => {
-			const trimmed = name.trim();
+			const sentName = nameRef.current;
+			const trimmed = sentName.trim();
 			if (trimmed.length === 0) {
 				setNameError(m.templates.form.nameRequired);
 				return;
 			}
+			const sentContent = structuredClone(contentRef.current);
 			setNameError(null);
 			await lock.run(async () => {
 				try {
 					if (persisted === null) {
-						const created = await client.templates.create({ collection, name: trimmed, content });
-						setPersisted(created);
-						setBase({ name: created.name, content: structuredClone(created.content) });
-						setName(created.name);
-						dirtyRef.current = false;
+						const created = await client.templates.create({ collection, name: trimmed, content: sentContent });
+						applySaved(created, sentName);
+						onAdopt(created.id);
 						await invalidateRelated();
-						notice.show(m.templates.created);
+						onNotify(m.templates.created);
 						onOpenTemplate({ id: created.id, replace: true });
 						return;
 					}
@@ -119,16 +135,13 @@ export function useTemplateEditor({
 					const updated = await client.templates.update({
 						id: persisted.id,
 						name: trimmed,
-						content,
+						content: sentContent,
 						expected_updated_at: expected,
 					});
-					setPersisted(updated);
-					setBase({ name: updated.name, content: structuredClone(updated.content) });
-					setName(updated.name);
+					applySaved(updated, sentName);
 					setConflictLatest(null);
-					dirtyRef.current = false;
 					await invalidateRelated();
-					notice.show(m.templates.saved);
+					onNotify(m.templates.saved);
 				} catch (error) {
 					if (error instanceof AdminClientError && error.code === "CONFLICT") {
 						if (persisted === null) {
@@ -138,7 +151,7 @@ export function useTemplateEditor({
 						const expected = overrideExpected ?? persisted.updated_at;
 						const latest = await client.templates.get({ id: persisted.id }).catch(() => null);
 						if (latest === null) {
-							notice.show(m.errors.CONFLICT);
+							onNotify(m.errors.CONFLICT);
 							return;
 						}
 						if (templateConflictKind(expected, latest) === "duplicate") {
@@ -149,11 +162,22 @@ export function useTemplateEditor({
 						}
 						return;
 					}
-					notice.show(errorMessage(m, error));
+					onNotify(errorMessage(m, error));
 				}
 			});
 		},
-		[client.templates, collection, content, invalidateRelated, lock, m, name, notice, onOpenTemplate, persisted],
+		[
+			applySaved,
+			client.templates,
+			collection,
+			invalidateRelated,
+			lock,
+			m,
+			onAdopt,
+			onNotify,
+			onOpenTemplate,
+			persisted,
+		],
 	);
 
 	useEffect(() => {
@@ -190,7 +214,7 @@ export function useTemplateEditor({
 				onBack();
 			} catch (error) {
 				setDeleteOpen(false);
-				notice.show(errorMessage(m, error));
+				onNotify(errorMessage(m, error));
 			}
 		});
 	};
@@ -204,7 +228,7 @@ export function useTemplateEditor({
 		setDocVersion((v) => v + 1);
 		setConflictLatest(null);
 		dirtyRef.current = false;
-		notice.show(m.editor.conflict.resolved);
+		onNotify(m.editor.conflict.resolved);
 	};
 
 	const conflictDiff = useMemo(
@@ -227,7 +251,6 @@ export function useTemplateEditor({
 		dirty,
 		pending: lock.pending,
 		nameError,
-		notice: notice.notice,
 		conflictLatest,
 		conflictDiff,
 		closeConflict: () => {

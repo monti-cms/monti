@@ -161,7 +161,14 @@ export function KeysTab({ dialogState, onDialogChange, onNotify }: KeysTabProps)
 				onCreate={handleCreate}
 				onUpdate={handleUpdate}
 				onCheck={async (input) => {
-					await client.keys.check(input);
+					try {
+						await client.keys.check(input);
+					} catch (error) {
+						if ("id" in input && error instanceof AdminClientError && error.code === "NOT_FOUND") {
+							await invalidateKeys();
+						}
+						throw error;
+					}
 				}}
 			/>
 			<ConfirmDialog

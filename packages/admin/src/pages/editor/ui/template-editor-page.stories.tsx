@@ -422,11 +422,18 @@ export const AdmTpl10: Story = {
 		const title = await canvas.findByRole("textbox", { name: "제목" });
 		await userEvent.clear(title);
 		await userEvent.type(title, "리뷰 틀");
+		const body = await canvas.findByRole("textbox", { name: "본문" });
+		await userEvent.click(body);
+		await userEvent.type(body, " 추가 초안");
 		await userEvent.click(canvas.getByRole("button", { name: "저장" }));
 		// ADM-TPL-10.1
 		expect(await canvas.findByText("같은 컬렉션에 같은 이름의 템플릿이 이미 있어요.")).toBeVisible();
+		// ADM-TPL-10.1
+		expect(screen.queryByRole("dialog")).toBeNull();
 		// ADM-TPL-10.2
 		expect(title).toHaveValue("리뷰 틀");
+		// ADM-TPL-10.2
+		expect(body.textContent).toContain("추가 초안");
 	},
 };
 
@@ -562,5 +569,55 @@ export const AdmTpl16: Story = {
 		expect((window as unknown as { __tpl16Backs?: () => number }).__tpl16Backs?.()).toBe(0);
 		// ADM-TPL-16.2
 		expect(canvas.getByRole("textbox", { name: "제목" })).toBeVisible();
+	},
+};
+
+export const RegressionMidFlightAndBackgroundError: Story = {
+	name: "회귀: 저장 중 이어서 입력한 초안과 백그라운드 재조회 실패에서도 편집 내용이 유지된다",
+	render: () => {
+		const [state] = useState(() => {
+			const gate = createPendingGate();
+			let failNextGet = false;
+			const client = createTemplateStoryClient([existingTemplate()]);
+			const origGet = client.templates.get;
+			client.templates.get = async (input) => {
+				if (failNextGet) throw new AdminClientError("INTERNAL_ERROR", "bg-fail");
+				return origGet(input);
+			};
+			const origUpdate = client.templates.update;
+			client.templates.update = async (input) => {
+				await gate.wait();
+				return origUpdate(input);
+			};
+			const tracker = createInvalidationTracker(["dummy"], null);
+			return {
+				client,
+				queryClient: tracker.queryClient,
+				release: gate.release,
+				enableBgFail: () => {
+					failNextGet = true;
+				},
+			};
+		});
+		(window as unknown as { __tplReg?: typeof state }).__tplReg = state;
+		return <TemplateEditorHost id={EXISTING_ID} client={state.client} queryClient={state.queryClient} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const title = await canvas.findByRole("textbox", { name: "제목" });
+		await userEvent.clear(title);
+		await userEvent.type(title, "1차 저장");
+		fireEvent.click(canvas.getByRole("button", { name: "저장" }));
+		await waitFor(() => expect(canvas.getByRole("button", { name: "저장" })).toBeDisabled());
+		await userEvent.type(title, " + 추가입력");
+		const reg = (
+			window as unknown as { __tplReg?: { release: () => void; enableBgFail: () => void; queryClient: QueryClient } }
+		).__tplReg;
+		reg?.release();
+		await canvas.findByText("템플릿을 저장했어요");
+		expect(title).toHaveValue("1차 저장 + 추가입력");
+		expect(canvasElement.querySelector('[data-slot="template-save-status"]')?.textContent).toBe("저장 안 됨");
+		reg?.enableBgFail();
+		await reg?.queryClient.refetchQueries({ queryKey: templateQueries.all });
+		expect(canvas.getByRole("textbox", { name: "제목" })).toHaveValue("1차 저장 + 추가입력");
 	},
 };

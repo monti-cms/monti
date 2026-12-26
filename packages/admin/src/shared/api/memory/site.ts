@@ -91,11 +91,12 @@ export const templates: Handlers<"templates"> = {
 			throw new AdminClientError("BAD_REQUEST", "템플릿 이름은 비어 있을 수 없다");
 		}
 		const template = found(state.templates, input.id, "템플릿");
-		if (
-			input.expected_updated_at !== undefined &&
-			new Date(input.expected_updated_at).getTime() !== template.updated_at.getTime()
-		) {
-			throw new AdminClientError("CONFLICT", "읽어 둔 뒤 다른 수정이 먼저 저장되었다");
+		if (input.expected_updated_at !== undefined) {
+			const expectedMs = new Date(input.expected_updated_at).getTime();
+			if (Number.isNaN(expectedMs)) throw new AdminClientError("BAD_REQUEST", "올바른 시각 형식이 아니다");
+			if (expectedMs !== template.updated_at.getTime()) {
+				throw new AdminClientError("CONFLICT", "읽어 둔 뒤 다른 수정이 먼저 저장되었다");
+			}
 		}
 		const nextName = input.name ?? template.name;
 		if (

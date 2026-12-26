@@ -102,7 +102,7 @@ describe("도구 화면 순수 계산", () => {
 		});
 		const editWithoutSecret = validateKeyForm("edit", { service: "", name: " 바꾼 이름 ", secret: "   " });
 		// ADM-TLS-31.3
-		expect(editWithoutSecret.ok && editWithoutSecret.mode === "edit" && "secret" in editWithoutSecret.data).toBe(false);
+		expect(editWithoutSecret).toStrictEqual({ ok: true, mode: "edit", data: { name: "바꾼 이름" } });
 		// ADM-TLS-31.4
 		expect(validateKeyForm("edit", { service: "", name: " 바꾼 이름 ", secret: " sk-9999 " })).toEqual({
 			ok: true,

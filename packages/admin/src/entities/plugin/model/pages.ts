@@ -21,7 +21,7 @@ const RESERVED_TOOL_PLUGINS = new Set(["keys", "templates"]);
 function hasControlChar(segment: string): boolean {
 	for (let i = 0; i < segment.length; i += 1) {
 		const code = segment.charCodeAt(i);
-		if (code <= 0x1f || code === 0x7f) return true;
+		if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) return true;
 	}
 	return false;
 }
