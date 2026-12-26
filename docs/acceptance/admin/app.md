@@ -6,15 +6,15 @@
 |---|---|---|
 | 초기 진입 가드 | 보호 화면(`AdminFrame`) 진입 시 `session.get()`을 먼저 확인하고, 관리자 세션이 확인된 뒤에만 사이드바와 화면 본문을 연다. 미인증(`{ admin: null }`)이면 현재 경로와 쿼리를 `next`에 담아 `#/sign-in`으로 이동(`replace: true`)한다 | 확인 완료 전 `session.get` 외 어떤 보호 API도 미호출, 초기 `session.get` 오류 시 로그인 화면으로 보내지 않고 `AuthShell` 안에 오류 안내와 `다시 시도` 제공 |
 | 세션 만료 · 로그아웃 | 인증된 상태에서 보호 API(플러그인 API 포함)가 `UNAUTHORIZED`로 실패하면 `session.get`을 다시 조회한다. 세션이 `{ admin: null }`로 만료되면 로그인 화면으로 이동하되 편집기의 미저장 변경 이탈 확인 창을 존중한다. 로그아웃(`signOut`)은 `session.delete` 성공 뒤 보호 화면이 내려간 다음 보호 쿼리 캐시를 지운다 | 만료 시 이동이 확정될 때까지 보호 화면 언마운트 금지, 미저장 확인 창 취소 후 중복 재이동 차단 및 다른 화면 이동 시 로그인으로 전환, 백그라운드 `session.get` 재조회 실패 시 작업 화면 유지, `session.delete` 실패 시 캐시·화면 유지, 로그아웃 후 보호 API 재호출 없음 |
-| 플러그인 페이지 · 도구 탭 라우팅 | 등록된 플러그인의 `pages`를 사이드바에 등록 순서대로 표시하고(`useBadge` 동적 배지 포함) 클릭 시 `#/p/$plugin/$page`에서 열며, 도구 화면은 `#/tools/keys` · `#/tools/templates`와 플러그인 `toolsTabs`(`#/tools/$plugin/$tab`)를 탭 줄에 표시하고 템플릿 편집기는 `#/tools/templates/new` · `#/tools/templates/$id`에 연결한다 | 사이드바 활성 키를 `p:<routeKey>`와 `tools`로 구분, `#/tools`와 알 수 없는 1단 도구 주소는 `#/tools/keys`로 이동, 알 수 없는 플러그인 페이지·도구 탭·추가 세그먼트·잘못 인코딩된 경로는 크래시 없이 안내 문구(`페이지를 찾을 수 없어요`) 표시 및 상태 줄 맥락 `{ screen: "other" }` 초기화, 오류 난 플러그인 페이지·도구 탭에서 다른 항목으로 이동 시 오류 경계 초기화, 템플릿 편집기 미저장 이탈 보호, 플러그인 도구 탭 인증 만료 시 현재 경로를 `next`에 담아 로그인 이동 |
+| 플러그인 페이지 · 도구 · 설정 라우팅 | 등록된 플러그인의 `pages`를 사이드바에 등록 순서대로 표시하고(`useBadge` 동적 배지 포함) 클릭 시 `#/p/$plugin/$page`에서 열며, 도구 화면은 `#/tools/keys` · `#/tools/templates`와 플러그인 `toolsTabs`(`#/tools/$plugin/$tab`)를, 설정 화면은 `#/settings/site` · `#/settings/languages` · `#/settings/collections` · `#/settings/admin`과 플러그인 `settingsTabs`(`#/settings/$plugin/$tab`)를 탭 줄에 표시하고 템플릿 편집기는 `#/tools/templates/new` · `#/tools/templates/$id`에 연결한다 | 사이드바 활성 키를 `p:<routeKey>` · `tools` · `settings`로 구분, 사이드바 하단 임시 화면 모드 전환 제거, 사이트 이름 저장 시 사이드바 이름 즉시 갱신, `#/tools`와 알 수 없는 1단 도구 주소는 `#/tools/keys`로 이동, `#/settings`와 알 수 없는 1단 설정 주소는 `#/settings/site`로 이동, 알 수 없는 플러그인 페이지·도구 탭·설정 탭·3단 이상 추가 세그먼트·잘못 인코딩된 경로는 크래시 없이 안내 문구(`페이지를 찾을 수 없어요`) 표시 및 상태 줄 맥락 `{ screen: "other" }` 초기화, 콜론 키가 겹치는 플러그인 탭 포함 오류 경계 분리 및 초기화, 템플릿 편집기 및 설정 사이트 탭 미저장 이탈 보호, 플러그인 도구 탭 인증 만료 시 현재 경로를 `next`에 담아 로그인 이동, 설정 > 관리자 탭 로그아웃 시 진행 중 보호 조회와 겹쳐도 `/sign-in` 이동 및 보호 캐시 정리·보호 API 재호출 없음 |
 
 > **공통 계약**:
 > - **보호 API 차단 경계 (`HTTP-HDL-2`)**: 초기 진입에서 `session.get`이 관리자 세션을 돌려주기 전까지는 `FrameShell`·`AdminSidebar`·자식 라우트를 마운트하지 않는다. 확인 중에는 바탕 틀(`AuthShell pending`)만 표시하고, 초기 조회 실패 시에는 `AuthShell` 안에 오류 안내와 `다시 시도` 버튼을 표시한다.
 > - **인증 이후 화면 유지**: 한 번 관리자 세션이 확인되어 보호 화면이 열린 뒤에는, 백그라운드 `session.get` 재조회가 실패하거나 `{ admin: null }`로 만료되어도 실제 라우트 이동이 확정될 때까지 보호 화면(편집기 포함)을 언마운트하지 않는다.
 > - **보호 API `UNAUTHORIZED` 감지**: `AdminFrame`이 마운트된 동안 코어 클라이언트와 `AdminPluginApi`를 포함한 보호 호출이 `UNAUTHORIZED`로 실패하면(`session` 리소스 제외) `session.get`을 무효화해 만료 여부를 즉시 확인한다.
-> - **로그아웃 계약**: 로그아웃 UI 버튼은 추후 `설정 > 관리자` 화면에서 배치한다. `entities/session`의 `signOut(client, queryClient)`는 `session.delete` 성공 뒤 진행 중인 쿼리를 취소하고 세션 캐시를 `{ admin: null }`로 바꾼다. 다른 보호 쿼리 캐시는 보호 화면이 내려간 뒤(활성 옵저버가 없는 시점) 제거해 불필요한 보호 API 재호출을 막는다. `session.delete`가 실패하면 세션 캐시와 보호 캐시를 건드리지 않는다.
+> - **로그아웃 계약**: `설정 > 관리자` 탭의 `로그아웃` 버튼이 `entities/session`의 `signOut(client, queryClient)`를 호출한다. `signOut`은 `session.delete` 성공 뒤 진행 중인 쿼리를 취소하고 세션 캐시를 `{ admin: null }`로 바꾼다. 다른 보호 쿼리 캐시는 보호 화면이 내려간 뒤(활성 옵저버가 없는 시점) 제거해 불필요한 보호 API 재호출을 막는다. `session.delete`가 실패하면 세션 캐시와 보호 캐시를 건드리지 않는다.
 > - **복귀 주소 생성**: `signInNextOf`는 `safeNextPath`와 같은 규칙을 공유하며, 결과가 `"/"`이면 `undefined`를 돌려 `next`를 생략한다.
-> - **플러그인 페이지 · 도구 탭 경로와 맥락**: 플러그인 페이지는 `#/p/$plugin/$page`, 도구 화면은 `#/tools/keys` · `#/tools/templates` · `#/tools/$plugin/$tab` 아래에 마운트된다. `#/tools`와 등록되지 않은 1단 도구 주소(`#/tools/unknown`)는 `#/tools/keys`로 이동하고, 등록되지 않은 2단 플러그인 도구 탭(`#/tools/unknown/tab`)은 도구 탭 줄을 유지한 채 `페이지를 찾을 수 없어요`를 표시하며, 3단 이상 추가 세그먼트나 잘못된 `%` 인코딩 경로는 루트 안내 화면(`페이지를 찾을 수 없어요`)으로 처리한다. 유효한 경로와 등록되지 않은 경로 모두 `useStatusBarContext({ screen: "other" })`를 설정해 직전 화면(예: 편집기)의 맥락이 남지 않게 한다. 템플릿 편집기는 `#/tools/templates/new`(인코딩된 `%6Eew` 포함)와 `#/tools/templates/$id`로 연결하며 저장하지 않은 변경 이탈 보호(`useUnsavedRouteGuard`)를 공유한다.
+> - **플러그인 페이지 · 도구 · 설정 경로와 맥락**: 플러그인 페이지는 `#/p/$plugin/$page`, 도구 화면은 `#/tools/keys` · `#/tools/templates` · `#/tools/$plugin/$tab`, 설정 화면은 `#/settings/site` · `#/settings/languages` · `#/settings/collections` · `#/settings/admin` · `#/settings/$plugin/$tab` 아래에 마운트된다. `#/tools`와 등록되지 않은 1단 도구 주소(`#/tools/unknown`)는 `#/tools/keys`로, `#/settings`와 등록되지 않은 1단 설정 주소(`#/settings/unknown`)는 `#/settings/site`로 이동한다. 등록되지 않은 2단 플러그인 도구 탭(`#/tools/unknown/tab`)과 설정 탭(`#/settings/unknown/tab`)은 각 화면의 탭 줄을 유지한 채 `페이지를 찾을 수 없어요`를 표시하며, 3단 이상 추가 세그먼트나 잘못된 `%` 인코딩 경로는 루트 안내 화면(`페이지를 찾을 수 없어요`)으로 처리한다. 유효한 경로와 등록되지 않은 경로 모두 `useStatusBarContext({ screen: "other" })`를 설정해 직전 화면(예: 편집기)의 맥락이 남지 않게 한다. 템플릿 편집기(`#/tools/templates/new`, 인코딩된 `%6Eew` 포함, `#/tools/templates/$id`)와 설정 화면(`#/settings/$tab`)은 저장하지 않은 변경 이탈 보호(`useUnsavedRouteGuard`)를 공유한다.
 
 ---
 
@@ -271,6 +271,98 @@
 - **결과**:
   - `ADM-APP-23.1` 나가기 확인 대화창이 표시된다
   - `ADM-APP-23.2` 주소가 `/tools/templates/<id>`에 그대로 머문다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-24</code></strong> <code>[story]</code> 설정 기본 주소나 알 수 없는 1단 설정 주소로 들어가면 사이트 탭으로 이동하고 사이드바에는 화면 모드 전환이 없다</summary>
+
+- **전제**: 인증된 앱이 준비되어 있다
+- **행동**: `#/settings`로 진입한 뒤 `#/settings/unknown` 주소로 이동한다
+- **결과**:
+  - `ADM-APP-24.1` `#/settings` 진입 시 `/settings/site`로 이동한다
+  - `ADM-APP-24.2` `#/settings/unknown` 이동 시 `/settings/site`로 이동하고 `사이트` 탭이 활성 상태로 표시된다
+  - `ADM-APP-24.3` 사이드바 하단에 임시 화면 모드 전환 컨트롤이 표시되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-25</code></strong> <code>[story]</code> 설정 화면의 플러그인 설정 탭을 누르면 해당 주소로 이동하고 사이드바 설정 메뉴가 활성 상태로 유지된다</summary>
+
+- **전제**: 인증된 앱에 `search:index` 설정 탭 플러그인이 등록되어 있고 설정 화면(`#/settings/site`)이 열려 있다
+- **행동**: 설정 탭 줄에서 `검색` 탭을 클릭한다
+- **결과**:
+  - `ADM-APP-25.1` 주소가 `/settings/search/index`로 바뀐다
+  - `ADM-APP-25.2` `검색` 플러그인 탭의 본문이 표시된다
+  - `ADM-APP-25.3` 사이드바에서 `설정` 메뉴가 활성 상태(`aria-current="page"`)를 유지한다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-26</code></strong> <code>[story]</code> 오류가 난 플러그인 설정 탭에서 콜론 키가 겹치는 다른 플러그인 설정 탭으로 옮기면 새 탭이 정상 표시된다</summary>
+
+- **전제**: 인증된 앱에 오류를 던지는 설정 탭(`a:b`의 `c`)과 정상 설정 탭(`a`의 `b:c`)이 등록되어 있고 `#/settings/a%3Ab/c`가 열려 오류 안내가 표시된 상태다
+- **행동**: 설정 탭 줄에서 `a`의 `b:c` 탭을 클릭한다
+- **결과**:
+  - `ADM-APP-26.1` 이전 오류 안내(`화면을 열지 못했어요`)가 사라진다
+  - `ADM-APP-26.2` `a`의 `b:c` 탭의 정상 본문이 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-27</code></strong> <code>[story]</code> 없는 플러그인 설정 탭으로 이동하면 설정 탭 줄을 유지한 채 안내 문구를 보여 주고 편집기 상태 줄 도구를 숨긴다</summary>
+
+- **전제**: 인증된 앱에 편집기 전용 상태 줄 항목이 등록되어 있고 글 편집 화면이 열려 있다
+- **행동**: 등록되지 않은 플러그인 설정 탭 경로(`#/settings/missing/tab`)로 이동한다
+- **결과**:
+  - `ADM-APP-27.1` 설정 화면의 상단 탭 줄(`사이트` · `언어` · `컬렉션` · `관리자`)이 유지된다
+  - `ADM-APP-27.2` 본문에 `페이지를 찾을 수 없어요` 안내가 표시된다
+  - `ADM-APP-27.3` 편집기 전용 상태 줄 단추가 숨겨진다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-30</code></strong> <code>[story]</code> 3단 이상 설정 주소나 잘못 인코딩된 설정 주소로 들어가면 크래시 없이 페이지를 찾을 수 없어요 안내를 표시한다</summary>
+
+- **전제**: 인증된 앱에 `search:index` 설정 탭 플러그인이 등록되어 있다
+- **행동**: `#/settings/search/index/extra`로 이동한 뒤 `#/settings/%E0%A4%A/tab`으로 이동한다
+- **결과**:
+  - `ADM-APP-30.1` 3단 추가 세그먼트 경로에서 `페이지를 찾을 수 없어요` 안내가 표시된다
+  - `ADM-APP-30.2` 잘못 인코딩된 경로에서도 크래시 없이 `페이지를 찾을 수 없어요` 안내가 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-31</code></strong> <code>[story]</code> 설정 사이트 탭에서 사이트 이름을 저장하면 사이드바의 사이트 이름도 함께 바뀐다</summary>
+
+- **전제**: 사이트 이름이 `"Monti 블로그"`인 인증된 개발 서버(`dev: true`) 앱에서 `#/settings/site` 화면이 열려 있다
+- **행동**: 사이트 이름을 `"Monti 저널"`로 수정하고 `저장` 버튼을 클릭한다
+- **결과**:
+  - `ADM-APP-31.1` 사이드바 상단에 표시된 사이트 이름이 `"Monti 저널"`로 바뀐다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-28</code></strong> <code>[story]</code> 설정 화면의 관리자 탭에서 로그아웃을 누르면 진행 중인 보호 조회가 늦게 돌아와도 로그인 화면으로 이동하고 보호 캐시가 비워진다</summary>
+
+- **전제**: 인증된 앱에서 `#/settings/admin` 화면이 열려 있고 보호 쿼리 캐시에 사이트 설정과 스키마가 채워져 있으며, 진행 중인 `config.get` 재조회가 응답 보류 상태다
+- **행동**: `로그아웃` 버튼을 클릭한 뒤 보류 중이던 `config.get` 응답을 완료한다
+- **결과**:
+  - `ADM-APP-28.1` 주소가 `/sign-in`으로 이동한다
+  - `ADM-APP-28.2` 세션 캐시가 `{ admin: null }`이 된다
+  - `ADM-APP-28.3` 보류 중이던 보호 조회가 끝나도 보호 쿼리 캐시가 비어 있다
+  - `ADM-APP-28.4` 로그아웃 이후 추가 보호 API가 호출되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-29</code></strong> <code>[story]</code> 사이트 탭에서 저장하지 않은 사이트 이름 변경이 있을 때 사이드바로 다른 화면에 가려 하면 확인 창이 뜬다</summary>
+
+- **전제**: 인증된 개발 서버(`dev: true`) 앱에서 `#/settings/site` 화면을 열어 사이트 이름을 수정해 저장하지 않은 상태다
+- **행동**: 사이드바에서 `미디어` 항목을 클릭한다
+- **결과**:
+  - `ADM-APP-29.1` 나가기 확인 대화창이 표시된다
+  - `ADM-APP-29.2` 주소가 `/settings/site`에 그대로 머문다
 
 </details>
 
