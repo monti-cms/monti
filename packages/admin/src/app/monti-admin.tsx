@@ -12,6 +12,7 @@ import type { AdminClient } from "../shared/api/client.ts";
 import { createMemoryClient, memoryTransport } from "../shared/api/memory-client.ts";
 import { AdminClientProvider, createAdminQueryClient } from "../shared/api/provider.tsx";
 import { I18nProvider } from "../shared/i18n/i18n.tsx";
+import { AppNoticeProvider } from "../shared/lib/app-notice.tsx";
 import { usePref } from "../shared/settings/prefs.ts";
 import { createAdminRouter } from "./routes.tsx";
 
@@ -93,7 +94,9 @@ export function MontiAdminApp({ client, queryClient, script, history, plugins = 
 					<TooltipProvider>
 						<AiDockProvider script={script}>
 							<PluginsProvider plugins={plugins}>
-								<RouterProvider router={router} />
+								<AppNoticeProvider>
+									<RouterProvider router={router} />
+								</AppNoticeProvider>
 							</PluginsProvider>
 						</AiDockProvider>
 					</TooltipProvider>

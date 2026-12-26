@@ -1219,3 +1219,44 @@ export const RegressionSiteSaveLeaveToSidebarShowsToast: Story = {
 		expect(await canvas.findByText("이 일을 할 권한이 없어요.")).toBeVisible();
 	},
 };
+
+let regNotFoundSaveRelease: (() => void) | null = null;
+export const RegressionSiteSaveBackToNotFoundShowsToast: Story = {
+	name: "회귀: 사이트 이름 저장 중 오류 안내 화면으로 돌아가도 성공 토스트와 변경된 이름이 표시된다",
+	render: () => {
+		const [client] = useState(() => {
+			const gate = createPendingGate();
+			regNotFoundSaveRelease = gate.release;
+			const base = createMemoryClient({ dev: true });
+			const origUpdate = base.config.update;
+			base.config.update = async (input) => {
+				await gate.wait();
+				return origUpdate(input);
+			};
+			return base;
+		});
+		return (
+			<PluginAppHost
+				initialEntries={["/settings/search/index/extra"]}
+				plugins={[]}
+				client={client}
+				onHistory={(history) => {
+					(window as unknown as { __regNotFoundHistory?: RouterHistory }).__regNotFoundHistory = history;
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByText("페이지를 찾을 수 없어요");
+		await userEvent.click(sidebar().getByRole("button", { name: /^설정/ }));
+		const input = await canvas.findByRole("textbox", { name: "사이트 이름" });
+		await userEvent.clear(input);
+		await userEvent.type(input, "Monti 프레스");
+		await userEvent.click(canvas.getByRole("button", { name: "저장" }));
+		(window as unknown as { __regNotFoundHistory?: RouterHistory }).__regNotFoundHistory?.back();
+		await canvas.findByText("페이지를 찾을 수 없어요");
+		regNotFoundSaveRelease?.();
+		expect(await canvas.findByText("설정을 저장했어요")).toBeVisible();
+		await waitFor(() => expect(sidebar().getByText("Monti 프레스")).toBeVisible());
+	},
+};

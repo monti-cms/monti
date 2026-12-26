@@ -6,6 +6,7 @@ import { bumpSessionEpoch, clearProtectedQueries, sessionQueries } from "../../.
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { useOptionalAppNotice } from "../../../shared/lib/app-notice.tsx";
 import { type EmailFieldError, type PasswordFieldError, safeNextPath, validateSignIn } from "../model/sign-in-model.ts";
 import { useSignInMonti } from "./use-sign-in-monti.ts";
 
@@ -21,6 +22,10 @@ export function SignInPage({ next, onSignedIn }: SignInPageProps) {
 	const client = useAdminClient();
 	const queryClient = useQueryClient();
 	const t = useMessages();
+	const appNotice = useOptionalAppNotice();
+	useEffect(() => {
+		appNotice?.dismiss();
+	}, [appNotice]);
 	const target = safeNextPath(next);
 
 	const sessionQuery = useQuery(sessionQueries.current(client));

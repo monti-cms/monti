@@ -17,7 +17,7 @@ import { configQueries, schemaQueries } from "../entities/schema/api/queries.ts"
 import { trashQueries } from "../entities/trash/api/queries.ts";
 import { useAdminClient } from "../shared/api/provider.tsx";
 import { useMessages } from "../shared/i18n/i18n.tsx";
-import { AppNoticeProvider, useAppNoticeValue } from "../shared/lib/app-notice.tsx";
+import { AppNoticeProvider, useAppNoticeValue, useOptionalAppNotice } from "../shared/lib/app-notice.tsx";
 import { usePref } from "../shared/settings/prefs.ts";
 import { SessionGuard } from "./session-guard.tsx";
 
@@ -218,15 +218,13 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 }
 
 export function AdminFrame({ children }: { children: ReactNode }) {
-	return (
-		<SessionGuard>
-			<AppNoticeProvider>
-				<StatusBarProvider>
-					<FrameShell>{children}</FrameShell>
-				</StatusBarProvider>
-			</AppNoticeProvider>
-		</SessionGuard>
+	const hasAppNotice = useOptionalAppNotice() !== null;
+	const inner = (
+		<StatusBarProvider>
+			<FrameShell>{children}</FrameShell>
+		</StatusBarProvider>
 	);
+	return <SessionGuard>{hasAppNotice ? inner : <AppNoticeProvider>{inner}</AppNoticeProvider>}</SessionGuard>;
 }
 
 function FrameShell({ children }: { children: ReactNode }) {
@@ -258,8 +256,8 @@ function FrameShell({ children }: { children: ReactNode }) {
 						data-slot="app-frame-toast"
 						className={
 							floatingBarOpen
-								? "pointer-events-none absolute inset-x-4 bottom-18 z-40 flex justify-center *:pointer-events-auto"
-								: "pointer-events-none absolute inset-x-4 bottom-4 z-40 flex justify-center *:pointer-events-auto"
+								? "motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 bottom-18 z-40 flex justify-center transition-[bottom] duration-150 ease-out *:pointer-events-auto motion-safe:animate-in motion-reduce:transition-none"
+								: "motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 bottom-4 z-40 flex justify-center transition-[bottom] duration-150 ease-out *:pointer-events-auto motion-safe:animate-in motion-reduce:transition-none"
 						}
 					>
 						<Toast>
