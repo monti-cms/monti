@@ -131,10 +131,12 @@ export function useTemplateEditor({
 				try {
 					if (persisted === null) {
 						const created = await client.templates.create({ collection, name: trimmed, content: sentContent });
+						if (mountedRef.current) {
+							applySaved(created, sentName);
+							onAdopt(created.id);
+						}
 						await invalidateRelated();
 						if (!mountedRef.current) return;
-						applySaved(created, sentName);
-						onAdopt(created.id);
 						onNotify(m.templates.created);
 						onOpenTemplate({ id: created.id, replace: true });
 						return;
@@ -146,10 +148,12 @@ export function useTemplateEditor({
 						content: sentContent,
 						expected_updated_at: expected,
 					});
+					if (mountedRef.current) {
+						applySaved(updated, sentName);
+						setConflictLatest(null);
+					}
 					await invalidateRelated();
 					if (!mountedRef.current) return;
-					applySaved(updated, sentName);
-					setConflictLatest(null);
 					onNotify(m.templates.saved);
 				} catch (error) {
 					if (!mountedRef.current) return;
