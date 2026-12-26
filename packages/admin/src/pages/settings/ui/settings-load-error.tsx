@@ -1,5 +1,24 @@
 import { Button, EmptyState, MontiMotion } from "@monti-cms/ui";
-import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import type { QueryClient } from "@tanstack/react-query";
+import { isSameActiveSession } from "../../../entities/session/api/queries.ts";
+import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
+import type { Messages } from "../../../shared/i18n/ko.ts";
+
+/** 설정 쓰기 실패를 같은 세션 안에서만 보고한다. 탭이 아직 열려 있으면 배너로, 떠난 뒤면 상위 토스트로 알린다. */
+export function reportSettingsWriteError(options: {
+	queryClient: QueryClient;
+	epochAtStart: number;
+	mounted: boolean;
+	error: unknown;
+	messages: Messages;
+	onBanner: (message: string) => void;
+	onNotify: (message: string) => void;
+}): void {
+	if (!isSameActiveSession(options.queryClient, options.epochAtStart)) return;
+	const message = errorMessage(options.messages, options.error);
+	if (options.mounted) options.onBanner(message);
+	else options.onNotify(message);
+}
 
 export interface SettingsLoadErrorProps {
 	onRetry: () => void;

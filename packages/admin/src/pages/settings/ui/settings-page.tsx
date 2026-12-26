@@ -1,5 +1,5 @@
 import { PageHeader } from "@monti-cms/ui";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { resolvePluginSettingsTabs } from "../../../entities/plugin/model/pages.ts";
 import { findActivePluginTab, PluginTabbedShell, PluginTabView } from "../../../entities/plugin/ui/plugin-tab-view.tsx";
 import { usePlugins } from "../../../entities/plugin/ui/plugins-provider.tsx";
@@ -59,7 +59,16 @@ function SettingsPageBody({ activeTab, onSelectTab, leaveGuard }: SettingsPagePr
 			? "content"
 			: "full";
 
-	const notify = (message: string) => notice.show(message);
+	const mountedRef = useRef(true);
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+		};
+	}, []);
+	const notify = (message: string) => {
+		if (mountedRef.current) notice.show(message);
+	};
 
 	return (
 		<PluginTabbedShell

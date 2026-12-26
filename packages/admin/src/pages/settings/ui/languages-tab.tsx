@@ -19,13 +19,18 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { configQueries, schemaQueries } from "../../../entities/schema/api/queries.ts";
 import { isSameActiveSession, sessionEpochOf } from "../../../entities/session/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
-import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
+import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useScopedWriteLock } from "../../../shared/lib/use-write-lock.ts";
+import { usePref } from "../../../shared/settings/prefs.ts";
 import { addLocale, makeSourceLocale, moveLocale, removeLocale, validateNewLocale } from "../model/settings-model.ts";
-import { SettingsLoadError } from "./settings-load-error.tsx";
+import { reportSettingsWriteError, SettingsLoadError } from "./settings-load-error.tsx";
 
 export interface LanguagesTabProps {
 	onNotify: (message: string) => void;
+}
+
+function sameLocales(a: readonly string[], b: readonly string[]): boolean {
+	return a.length === b.length && a.every((code, index) => code === b[index]);
 }
 
 function localeDisplayName(code: string, uiLocale: string): string | null {
@@ -54,6 +59,7 @@ export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 
 	const schemaQuery = useQuery(schemaQueries.get(client));
 	const configQuery = useQuery(configQueries.get(client));
+	const [uiLocale] = usePref("language");
 	const [newCode, setNewCode] = useState("");
 	const [codeError, setCodeError] = useState<string | null>(null);
 	const [serverError, setServerError] = useState<string | null>(null);
@@ -74,22 +80,38 @@ export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 	const schema = schemaQuery.data;
 	const locales = schema.locales;
 	const isDev = configQuery.data?.dev === true;
-	const uiLocale = m.settings.tabs.site === "사이트" ? "ko" : "en";
+	const configLoadError = configQuery.data === undefined && configQuery.isError;
 
-	const commitLocales = (nextLocales: string[], onSuccess?: () => void) => {
-		setServerError(null);
+	const commitLocales = (transform: (latestLocales: readonly string[]) => string[], onSuccess?: () => void) => {
+		if (!isDev) return;
 		const epochAtStart = sessionEpochOf(queryClient);
 		void lock.run(async () => {
+			if (mountedRef.current) setServerError(null);
 			try {
-				const updated = await client.schema.update({ ...schema, locales: nextLocales });
+				const latest = await client.schema.get();
+				if (!isSameActiveSession(queryClient, epochAtStart)) return;
+				const nextLocales = transform(latest.locales);
+				if (sameLocales(latest.locales, nextLocales)) {
+					queryClient.setQueryData(schemaQueries.get(client).queryKey, latest);
+					if (mountedRef.current) onSuccess?.();
+					return;
+				}
+				const updated = await client.schema.update({ ...latest, locales: nextLocales });
 				if (!isSameActiveSession(queryClient, epochAtStart)) return;
 				queryClient.setQueryData(schemaQueries.get(client).queryKey, updated);
 				await queryClient.invalidateQueries({ queryKey: schemaQueries.all });
-				if (!mountedRef.current) return;
-				onSuccess?.();
+				if (mountedRef.current) onSuccess?.();
 				onNotify(m.settings.saved);
 			} catch (error) {
-				if (mountedRef.current) setServerError(errorMessage(m, error));
+				reportSettingsWriteError({
+					queryClient,
+					epochAtStart,
+					mounted: mountedRef.current,
+					error,
+					messages: m,
+					onBanner: setServerError,
+					onNotify,
+				});
 			}
 		});
 	};
@@ -109,12 +131,28 @@ export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 			return;
 		}
 		setCodeError(null);
-		commitLocales(addLocale(locales, checked.code), () => setNewCode(""));
+		commitLocales(
+			(latestLocales) => {
+				const rechecked = validateNewLocale(checked.code, latestLocales);
+				return rechecked.ok ? addLocale(latestLocales, rechecked.code) : [...latestLocales];
+			},
+			() => setNewCode(""),
+		);
 	};
 
 	return (
 		<>
 			<PageSection title={m.settings.languages.title}>
+				{configLoadError ? (
+					<Banner tone="error">
+						<div className="flex items-center justify-between gap-2">
+							<span>{m.settings.loadErrorTitle}</span>
+							<Button variant="quiet" size="xs" onClick={() => void configQuery.refetch()}>
+								{m.list.retry}
+							</Button>
+						</div>
+					</Banner>
+				) : null}
 				{serverError ? <Banner tone="error">{serverError}</Banner> : null}
 				<div className="flex flex-col">
 					{locales.map((code, index) => {
@@ -150,13 +188,13 @@ export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 										>
 											<MenuItem
 												disabled={lock.pending || index <= 1}
-												onClick={() => commitLocales(moveLocale(locales, code, -1))}
+												onClick={() => commitLocales((latest) => moveLocale(latest, code, -1))}
 											>
 												{m.settings.languages.up}
 											</MenuItem>
 											<MenuItem
 												disabled={lock.pending || isSource || index >= locales.length - 1}
-												onClick={() => commitLocales(moveLocale(locales, code, 1))}
+												onClick={() => commitLocales((latest) => moveLocale(latest, code, 1))}
 											>
 												{m.settings.languages.down}
 											</MenuItem>
@@ -168,7 +206,7 @@ export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 											<MenuSeparator />
 											<MenuItem
 												danger
-												disabled={lock.pending || locales.length <= 1}
+												disabled={lock.pending || isSource || locales.length <= 1}
 												onClick={() => setRemoveConfirm(code)}
 											>
 												{m.settings.languages.remove(code)}
@@ -219,7 +257,7 @@ export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 				onConfirm={() => {
 					const target = sourceConfirm;
 					setSourceConfirm(null);
-					if (target) commitLocales(makeSourceLocale(locales, target));
+					if (target) commitLocales((latest) => makeSourceLocale(latest, target));
 				}}
 			/>
 
@@ -236,7 +274,7 @@ export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 				onConfirm={() => {
 					const target = removeConfirm;
 					setRemoveConfirm(null);
-					if (target) commitLocales(removeLocale(locales, target));
+					if (target) commitLocales((latest) => removeLocale(latest, target));
 				}}
 			/>
 		</>

@@ -1160,7 +1160,7 @@ export const ko: Messages = {
 		loadErrorTitle: "설정을 불러오지 못했어요",
 		devOnlyNote: "개발 서버에서만 수정할 수 있어요.",
 		site: {
-			nameTitle: "사이트 이름",
+			nameTitle: "기본 정보",
 			name: "사이트 이름",
 			namePlaceholder: "사이트 이름 입력",
 			nameRequired: "사이트 이름을 입력해 주세요.",
@@ -1177,7 +1177,8 @@ export const ko: Messages = {
 			makeSourceConfirm: "원문으로 정하기",
 			remove: (name) => `${name} 빼기`,
 			removeTitle: (name) => `«${name}» 언어를 목록에서 뺄까요?`,
-			removeNote: "언어 목록에서 제외되며 편집기와 목록의 언어 선택에서 보이지 않아요.",
+			removeNote:
+				"언어 목록에서 제외되며 편집기와 목록의 언어 선택에서 보이지 않아요. 이미 저장된 번역 글은 지워지지 않아요.",
 			removeConfirm: "빼기",
 			add: "언어 추가",
 			codeLabel: "새 언어 코드",

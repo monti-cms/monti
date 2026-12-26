@@ -4,10 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { configQueries } from "../../../entities/schema/api/queries.ts";
 import { isSameActiveSession, sessionEpochOf } from "../../../entities/session/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
-import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
+import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { LeaveCheck, LeaveGuard } from "../../../shared/lib/leave-guard.ts";
 import { useScopedWriteLock } from "../../../shared/lib/use-write-lock.ts";
-import { SettingsLoadError } from "./settings-load-error.tsx";
+import { reportSettingsWriteError, SettingsLoadError } from "./settings-load-error.tsx";
 
 export interface SiteTabProps {
 	onNotify: (message: string) => void;
@@ -39,8 +39,8 @@ export function SiteTab({ onNotify, leaveGuard }: SiteTabProps) {
 
 	const prevSavedRef = useRef(savedName);
 	const dirty = isDev && configQuery.data !== undefined && draft !== savedName;
-	const dirtyRef = useRef(dirty);
-	dirtyRef.current = dirty;
+	const dirtyRef = useRef(dirty && !lock.pending);
+	dirtyRef.current = dirty && !lock.pending;
 
 	useEffect(() => {
 		if (prevSavedRef.current === savedName) return;
@@ -95,10 +95,12 @@ export function SiteTab({ onNotify, leaveGuard }: SiteTabProps) {
 			setNameError(m.settings.site.nameRequired);
 			return;
 		}
-		setNameError(null);
-		setServerError(null);
 		const epochAtStart = sessionEpochOf(queryClient);
 		void lock.run(async () => {
+			if (mountedRef.current) {
+				setNameError(null);
+				setServerError(null);
+			}
 			try {
 				await client.config.update({ name: trimmed });
 				if (!isSameActiveSession(queryClient, epochAtStart)) return;
@@ -111,9 +113,17 @@ export function SiteTab({ onNotify, leaveGuard }: SiteTabProps) {
 					prev ? { ...prev, name: trimmed } : prev,
 				);
 				await queryClient.invalidateQueries({ queryKey: configQueries.all });
-				if (mountedRef.current) onNotify(m.settings.saved);
+				onNotify(m.settings.saved);
 			} catch (error) {
-				if (mountedRef.current) setServerError(errorMessage(m, error));
+				reportSettingsWriteError({
+					queryClient,
+					epochAtStart,
+					mounted: mountedRef.current,
+					error,
+					messages: m,
+					onBanner: setServerError,
+					onNotify,
+				});
 			}
 		});
 	};

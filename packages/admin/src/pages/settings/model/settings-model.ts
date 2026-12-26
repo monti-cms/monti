@@ -81,9 +81,9 @@ export function makeSourceLocale(locales: readonly string[], code: string): stri
 	return [code, ...locales.filter((item) => item !== code)];
 }
 
-/** 언어를 제외한 새 배열을 돌려준다. 언어가 1개 이하면 기존 목록을 유지한다. */
+/** 언어를 제외한 새 배열을 돌려준다. 언어가 1개 이하이거나 첫 번째 원문 언어면 기존 목록을 유지한다. */
 export function removeLocale(locales: readonly string[], code: string): string[] {
-	if (locales.length <= 1 || !locales.includes(code)) return [...locales];
+	if (locales.length <= 1 || locales[0] === code || !locales.includes(code)) return [...locales];
 	return locales.filter((item) => item !== code);
 }
 

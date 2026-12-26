@@ -503,7 +503,7 @@ export const en: Messages = {
 		loadErrorTitle: "Could not load settings",
 		devOnlyNote: "Editable on the development server only.",
 		site: {
-			nameTitle: "Site name",
+			nameTitle: "General",
 			name: "Site name",
 			namePlaceholder: "Enter site name",
 			nameRequired: "Enter a site name.",
@@ -520,7 +520,8 @@ export const en: Messages = {
 			makeSourceConfirm: "Make source",
 			remove: (name) => `Remove ${name}`,
 			removeTitle: (name) => `Remove “${name}” from languages?`,
-			removeNote: "This language will be hidden from the editor and list language selectors.",
+			removeNote:
+				"This language will be hidden from the editor and list language selectors. Existing translated entries are not deleted.",
 			removeConfirm: "Remove",
 			add: "Add language",
 			codeLabel: "New language code",

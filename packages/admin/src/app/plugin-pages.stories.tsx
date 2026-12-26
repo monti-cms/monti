@@ -850,10 +850,16 @@ export const AdmApp30: Story = {
 	play: async ({ canvas }) => {
 		// ADM-APP-30.1
 		expect(await canvas.findByText("페이지를 찾을 수 없어요")).toBeVisible();
-		(window as unknown as { __app30History?: RouterHistory }).__app30History?.push("/settings/%E0%A4%A/tab");
+		const history = (window as unknown as { __app30History?: RouterHistory }).__app30History;
+		history?.push("/settings/search/index");
+		await canvas.findByText("검색 설정");
+		history?.push("/settings/%E0%A4%A/tab");
 		await waitFor(() => {
 			// ADM-APP-30.2
-			expect(canvas.getByText("페이지를 찾을 수 없어요")).toBeVisible();
+			expect([canvas.queryByText("검색 설정"), canvas.getByText("페이지를 찾을 수 없어요").textContent]).toEqual([
+				null,
+				"페이지를 찾을 수 없어요",
+			]);
 		});
 	},
 };
@@ -898,6 +904,11 @@ export const AdmApp28: Story = {
 				if (app28TrackProtected) app28ProtectedAfterSignOut.push("schema.get");
 				return origSchemaGet(input);
 			};
+			const origSessionDelete = base.session.delete;
+			base.session.delete = async () => {
+				await origSessionDelete();
+				app28TrackProtected = true;
+			};
 			(window as unknown as { __app28ArmHold?: () => void }).__app28ArmHold = () => {
 				holdNextConfig = true;
 			};
@@ -930,7 +941,6 @@ export const AdmApp28: Story = {
 				"/sign-in",
 			),
 		);
-		app28TrackProtected = true;
 		app28ReleaseConfig?.();
 		await pendingRefetch?.catch(() => undefined);
 		await new Promise((resolve) => setTimeout(resolve, 50));
@@ -1070,5 +1080,65 @@ export const RegressionLateLanguageWriteAfterSignOutDoesNotResurrectCache: Story
 				.filter((query) => query.queryKey[0] !== "session") ?? [];
 		expect(nonSessionQueries).toEqual([]);
 		expect(regLateWriteSchemaGetAfterSignOut).toBe(0);
+	},
+};
+
+let regPreserveServerCollection: ReturnType<typeof createMemoryClient> | null = null;
+export const RegressionLanguageUpdatePreservesServerAddedCollection: Story = {
+	name: "회귀: 언어 탭을 연 뒤 서버에 추가된 컬렉션이 있어도 언어 변경 시 최신 스키마와 합쳐 컬렉션을 보존한다",
+	render: () => {
+		const [client] = useState(() => {
+			const base = createMemoryClient({ dev: true });
+			base.updateSnapshot((prev) => ({ ...prev, schema: { ...prev.schema, locales: ["ko", "en"] } }));
+			regPreserveServerCollection = base;
+			return base;
+		});
+		return <PluginAppHost initialEntries={["/settings/languages"]} plugins={[]} client={client} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByRole("button", { name: "ko 더 보기" });
+		regPreserveServerCollection?.updateSnapshot((prev) => ({
+			...prev,
+			schema: {
+				...prev.schema,
+				collections: {
+					...prev.schema.collections,
+					products: { label: "상품", body: false, fields: { name: { type: "text", label: "상품명" } } },
+				},
+			},
+		}));
+		await userEvent.type(canvas.getByRole("textbox", { name: "새 언어 코드" }), "ja");
+		await userEvent.click(canvas.getByRole("button", { name: "언어 추가" }));
+		await waitFor(() => expect(canvasElement.querySelector('[data-locale="ja"]')).not.toBeNull());
+		expect(Object.keys(regPreserveServerCollection?.getSnapshot().schema.collections ?? {})).toContain("products");
+	},
+};
+
+let regTabFailRelease: (() => void) | null = null;
+export const RegressionLanguageFailureToastAfterTabSwitch: Story = {
+	name: "회귀: 언어 저장 중 다른 설정 탭을 다녀온 뒤 서버가 거절하면 오류 토스트를 표시한다",
+	render: () => {
+		const [client] = useState(() => {
+			const gate = createPendingGate();
+			regTabFailRelease = gate.release;
+			const base = createMemoryClient({ dev: true });
+			base.updateSnapshot((prev) => ({ ...prev, schema: { ...prev.schema, locales: ["ko", "en"] } }));
+			base.schema.update = async () => {
+				await gate.wait();
+				throw new AdminClientError("FORBIDDEN", "권한 없음");
+			};
+			return base;
+		});
+		return <PluginAppHost initialEntries={["/settings/languages"]} plugins={[]} client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await userEvent.type(await canvas.findByRole("textbox", { name: "새 언어 코드" }), "ja");
+		await userEvent.click(canvas.getByRole("button", { name: "언어 추가" }));
+		await userEvent.click(canvas.getByRole("tab", { name: "사이트" }));
+		await canvas.findByRole("textbox", { name: "사이트 이름" });
+		await userEvent.click(canvas.getByRole("tab", { name: "언어" }));
+		await canvas.findByRole("button", { name: "언어 추가" });
+		regTabFailRelease?.();
+		expect(await canvas.findByText("이 일을 할 권한이 없어요.")).toBeVisible();
 	},
 };

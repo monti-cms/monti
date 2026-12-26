@@ -62,7 +62,12 @@ export const AdmSet35: Story = {
 		// ADM-SET-35.1
 		await waitFor(() => expect(JSON.parse(localStorage.getItem(`${SETTINGS_PREFIX}language`) ?? "null")).toBe("en"));
 		// ADM-SET-35.2
-		expect(await canvas.findByRole("heading", { name: "Settings" })).toBeVisible();
+		await waitFor(() =>
+			expect([
+				canvas.getByRole("heading", { name: "Settings" }).textContent,
+				canvas.getAllByRole("tab").map((tab) => tab.textContent?.trim()),
+			]).toEqual(["Settings", ["Site", "Languages", "Collections", "Admin"]]),
+		);
 	},
 };
 

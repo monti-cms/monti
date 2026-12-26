@@ -18,9 +18,14 @@ export const sessionQueries = {
 		}),
 };
 
-/** 현재 `QueryClient`의 세션 세대 번호. 로그아웃이 성공할 때마다 증가한다. */
+/** 현재 `QueryClient`의 세션 세대 번호. 로그아웃이나 새 로그인으로 세션이 바뀔 때마다 증가한다. */
 export function sessionEpochOf(queryClient: QueryClient): number {
 	return sessionEpochs.get(queryClient) ?? 0;
+}
+
+/** 세션 세대 번호를 올려 이전 세션에서 시작한 늦은 쓰기 응답이 캐시를 덮어쓰지 못하게 한다. */
+export function bumpSessionEpoch(queryClient: QueryClient): void {
+	sessionEpochs.set(queryClient, sessionEpochOf(queryClient) + 1);
 }
 
 /** 쓰기 시작 시점의 로그인 세션이 아직 유효한지 판별한다. 로그아웃·세션 만료 뒤 도착한 늦은 응답의 캐시 오염을 막는다. */
@@ -36,7 +41,7 @@ export function isSameActiveSession(queryClient: QueryClient, epochAtStart: numb
  */
 export async function signOut(client: AdminClient, queryClient: QueryClient): Promise<void> {
 	await client.session.delete();
-	sessionEpochs.set(queryClient, sessionEpochOf(queryClient) + 1);
+	bumpSessionEpoch(queryClient);
 	await queryClient.cancelQueries();
 	queryClient.setQueryData(SESSION_CURRENT, { admin: null });
 }

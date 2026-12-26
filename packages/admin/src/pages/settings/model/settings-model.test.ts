@@ -108,6 +108,7 @@ describe("설정 언어 목록 계산", () => {
 		]);
 		expect(makeSourceLocale(["ko", "en"], "ko")).toEqual(["ko", "en"]);
 		expect(makeSourceLocale(["ko", "en"], "missing")).toEqual(["ko", "en"]);
+		expect(removeLocale(["ko", "en"], "ko")).toEqual(["ko", "en"]);
 		expect(removeLocale(["ko", "en"], "missing")).toEqual(["ko", "en"]);
 	});
 });

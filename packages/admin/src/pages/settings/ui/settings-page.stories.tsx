@@ -450,11 +450,14 @@ export const AdmSet11: Story = {
 	},
 	play: async ({ canvas }) => {
 		await canvas.findByText("블로그에 발행하는 글과 연재물");
-		const tableText = canvas.getByRole("table").textContent ?? "";
+		const table = canvas.getByRole("table");
+		const tableText = table.textContent ?? "";
+		const requiredCount = within(table).getAllByText("필수").length;
 		// ADM-SET-11.1
 		expect([
 			canvas.getByText("본문").textContent,
 			canvas.getByText("필드 8개").textContent,
+			requiredCount,
 			tableText.includes("텍스트") &&
 				tableText.includes("숫자") &&
 				tableText.includes("토글") &&
@@ -469,7 +472,7 @@ export const AdmSet11: Story = {
 				tableText.includes("대표 이미지") &&
 				tableText.includes("인용문") &&
 				tableText.includes("하위 필드 없음"),
-		]).toEqual(["본문", "필드 8개", true, true]);
+		]).toEqual(["본문", "필드 8개", 3, true, true]);
 
 		await userEvent.click(canvas.getByRole("button", { name: /^태그/ }));
 		await waitFor(() => {

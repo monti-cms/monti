@@ -153,7 +153,12 @@ export function AdminTab({ onNotify }: AdminTabProps) {
 						))}
 					</div>
 					<div>
-						<Button variant="quiet" size="sm" onClick={() => setStatusBarPrefs({ order: [], hidden: [] })}>
+						<Button
+							variant="quiet"
+							size="sm"
+							disabled={statusBarPrefs.order.length === 0 && statusBarPrefs.hidden.length === 0}
+							onClick={() => setStatusBarPrefs({ order: [], hidden: [] })}
+						>
 							{m.settings.admin.resetTools}
 						</Button>
 					</div>
