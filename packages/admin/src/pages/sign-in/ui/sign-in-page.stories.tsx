@@ -65,10 +65,10 @@ function createSpyState(options: MemoryClientOptions = {}, extra?: { holdCreate?
 		}
 		return origCreate(input);
 	};
-	client.session.get = async (input) => {
+	client.session.get = async () => {
 		getCount += 1;
 		if (extra?.delaySecondGet && getCount > 1) await new Promise((resolve) => setTimeout(resolve, 40));
-		const res = await origGet(input);
+		const res = await origGet();
 		events.push("get");
 		return res;
 	};
@@ -357,7 +357,7 @@ export const InvalidatesFailedQueriesAndCancelsStaleRefetch: Story = {
 			const origGet = s.client.session.get;
 			let getCalls = 0;
 			let releaseStale: (() => void) | undefined;
-			s.client.session.get = async (input) => {
+			s.client.session.get = async () => {
 				getCalls += 1;
 				if (getCalls === 2) {
 					// 제출 전에 시작된 낡은 재조회가 create 이후에 null을 돌려주는 경합을 만든다.
@@ -366,7 +366,7 @@ export const InvalidatesFailedQueriesAndCancelsStaleRefetch: Story = {
 					});
 					return { admin: null };
 				}
-				return origGet(input);
+				return origGet();
 			};
 			Object.defineProperty(s, "releaseStaleGet", { get: () => releaseStale });
 			return s;

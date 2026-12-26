@@ -1,16 +1,22 @@
-import type { Core, ErrorCode } from "../../data/types.ts";
+import type { Core, ErrorCode, Jsonified } from "../../data/types.ts";
 
 // 화면이 데이터를 받는 비동기 계약. 지금은 메모리 픽스처 어댑터(`memory-client.ts`)가 채우고, 서버가 오면
-// `@monti-cms/http/client`가 같은 자리에 끼운다. 모양은 core의 `Monti`에서 뽑으므로 손으로 옮겨 적은 타입이 없다.
+// `@monti-cms/http/client`가 같은 자리에 끼운다. 모양은 core의 `Monti`에서 뽑고 HTTP JSON·쿠키 규약에 맞춘다.
 
 /** 화면이 부르는 리소스. 관리자 계정 만들기(`admin`)는 설치 때만 쓰므로 뺀다. */
 type ClientResource = Exclude<keyof Core, "admin">;
 
-/** core 작업 하나를 같은 입력 · 결과의 비동기 호출로. 생략할 수 있는 입력은 그대로 생략할 수 있다. */
-type Call<F> = F extends (...args: infer P) => Promise<infer O> ? (...args: P) => Promise<O> : never;
+/** HTTP 쿠키·REST 규약에 맞춘 호출 시그니처(응답은 `Jsonified`, `session.get`/`delete`는 무인자, `session.create`는 `{ ok: true }`). */
+type ClientCall<R, A, F> = F extends (...args: infer P) => Promise<infer O>
+	? [R, A] extends ["session", "get" | "delete"]
+		? () => Promise<Jsonified<O>>
+		: [R, A] extends ["session", "create"]
+			? (...args: P) => Promise<{ ok: true }>
+			: (...args: P) => Promise<Jsonified<O>>
+	: never;
 
 /** 화면이 쓰는 비동기 클라이언트: 리소스마다 core와 같은 이름의 작업. */
-export type AdminClient = { [R in ClientResource]: { [A in keyof Core[R]]: Call<Core[R][A]> } };
+export type AdminClient = { [R in ClientResource]: { [A in keyof Core[R]]: ClientCall<R, A, Core[R][A]> } };
 
 /** 작업 하나의 이름(`"entries.update"`). 오류를 일부러 낼 작업을 고를 때 쓴다. */
 export type AdminOperationKey = { [R in ClientResource]: `${R}.${keyof Core[R] & string}` }[ClientResource];

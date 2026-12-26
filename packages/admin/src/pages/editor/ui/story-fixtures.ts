@@ -1,6 +1,12 @@
 // 편집 화면 스토리가 함께 쓰는 글과 메모리 클라이언트. 화면 코드는 이 파일을 가져오지 않는다.
 
-import type { Doc, Folder, MediaDetail, Schema, Template } from "../../../data/types.ts";
+import type {
+	Doc,
+	CoreFolder as Folder,
+	CoreMediaDetail as MediaDetail,
+	Schema,
+	CoreTemplate as Template,
+} from "../../../data/types.ts";
 import { shortDoc } from "../../../fixtures/docs.ts";
 import { type Fixtures, fixturesOf } from "../../../fixtures/scenarios.ts";
 import type { AdminClient } from "../../../shared/api/client.ts";

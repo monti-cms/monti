@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState } from "react";
 import { configure, expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
-import type { TrashItem } from "../../../data/types.ts";
+import type { CoreTrashItem as TrashItem } from "../../../data/types.ts";
 import { shiftClick } from "../../../fixtures/selecting.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import {

@@ -1,4 +1,4 @@
-import type { TrashItem } from "../../../data/types.ts";
+import type { CoreTrashItem as TrashItem } from "../../../data/types.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { representativeTextValue } from "../../lib/entry-title.ts";
 import { found, type Handlers } from "./store.ts";

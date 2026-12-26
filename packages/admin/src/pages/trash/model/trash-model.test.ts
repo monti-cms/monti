@@ -3,7 +3,7 @@ import type { TrashItem } from "../../../data/types.ts";
 import { filterTrashItems, mayRestoreEntries, orderForRestore, sortTrashItems } from "./trash-model.ts";
 
 function item(id: string, kind: TrashItem["kind"], name: string | null, iso: string, scope?: string): TrashItem {
-	const trashed_at = new Date(iso);
+	const trashed_at = iso;
 	if (kind === "entry") return { id, kind, scope: scope ?? "posts", name, trashed_at };
 	if (kind === "folder") return { id, kind, scope: scope ?? "posts", name: name ?? "", trashed_at };
 	return {

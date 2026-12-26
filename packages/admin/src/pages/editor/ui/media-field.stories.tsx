@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
-import type { Doc, Folder } from "../../../data/types.ts";
+import type { Doc, CoreFolder as Folder } from "../../../data/types.ts";
 import { allLoaded, collectByScrolling, loadMoreArea, scrollToEnd } from "../../../fixtures/batches.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { DRAFT_ID, mediaFile } from "./story-fixtures.ts";

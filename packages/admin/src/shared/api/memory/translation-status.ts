@@ -1,5 +1,11 @@
 import { hashKey } from "@tanstack/react-query";
-import type { Block, Doc, Entry, In, TranslationStatus } from "../../../data/types.ts";
+import type {
+	Block,
+	Doc,
+	CoreEntry as Entry,
+	In,
+	CoreTranslationStatus as TranslationStatus,
+} from "../../../data/types.ts";
 import type { TranslationSeen } from "../../../fixtures/builders.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { AdminClientError } from "../client.ts";

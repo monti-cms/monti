@@ -5,7 +5,12 @@ const HOUR = 60 * MINUTE;
 
 describe("값을 화면의 말로", () => {
 	it("날짜는 달과 날을 두 자리로 적고 끝의 점을 뺀다", () => {
-		expect([shortDate(new Date(2026, 0, 5), "ko"), shortDate(new Date(2026, 0, 5), "en")]).toEqual(["01. 05", "01/05"]);
+		const date = new Date(2026, 0, 5);
+		expect([shortDate(date, "ko"), shortDate(date, "en"), shortDate(date.toISOString(), "ko")]).toEqual([
+			"01. 05",
+			"01/05",
+			"01. 05",
+		]);
 	});
 
 	it("파일 크기는 1024마다 단위를 올리고, 기가바이트에서 멈추며, 소수는 한 자리까지 적는다", () => {

@@ -203,7 +203,7 @@ describe("글", () => {
 		const updated = await client.entries.update({ id: post.id, slug: "new-slug" });
 		if (Array.isArray(updated)) throw new Error("글 하나를 고치면 글 하나가 돌아와야 한다");
 		expect(updated).toMatchObject({ slug: "new-slug", fields: post.fields, folder_id: post.folder_id });
-		expect(updated.updated_at.getTime()).toBeGreaterThanOrEqual(post.updated_at.getTime());
+		expect(Date.parse(updated.updated_at)).toBeGreaterThanOrEqual(post.updated_at.getTime());
 	});
 
 	it("여러 글을 한 폴더로 옮긴다", async () => {
@@ -227,7 +227,7 @@ describe("글", () => {
 		const post = aPost();
 		const published = await client.entries.publish({ id: post.id, published_at: "2026-12-01T00:00:00.000Z" });
 		expect(published.locales[post.source_locale]).toBe("published");
-		expect(published.published_at?.toISOString()).toBe("2026-12-01T00:00:00.000Z");
+		expect(published.published_at).toBe("2026-12-01T00:00:00.000Z");
 		const drafted = await client.entries.unpublish({ id: post.id });
 		expect(drafted).toMatchObject({ published_at: null, locales: { [post.source_locale]: "draft" } });
 	});
@@ -425,7 +425,8 @@ describe("폴더 · 미디어 · 휴지통", () => {
 		const client = createMemoryClient();
 		const file = client.getSnapshot().media[0];
 		if (file === undefined) throw new Error("기본 시나리오에 파일이 있어야 한다");
-		const { id, filename, folder_id, updated_at } = file;
+		const { id, filename, folder_id } = file;
+		const updated_at = file.updated_at.toISOString();
 		expect(await client.media.update({ id, filename, folder_id })).toMatchObject({ updated_at });
 		expect(await client.media.update({ ids: [id], folder_id })).toMatchObject([{ updated_at }]);
 		expect(await client.media.update({ ids: [id], folder_id: null })).not.toMatchObject([{ updated_at }]);
@@ -493,7 +494,7 @@ describe("폴더 · 미디어 · 휴지통", () => {
 		expect(await codeOf(client.trash.delete({ ids: [second.id, "없음"] }))).toBe("NOT_FOUND");
 		expect((await client.trash.list({})).some((item) => item.id === second.id)).toBe(true);
 		expect(await client.trash.delete({ ids: [second.id] })).toEqual([{ kind: second.kind, id: second.id }]);
-		const oldest = Math.min(...items.map((item) => item.trashed_at.getTime()));
+		const oldest = Math.min(...items.map((item) => Date.parse(item.trashed_at)));
 		expect(await client.trash.delete({ before: new Date(oldest).toISOString() })).toEqual([]);
 		await client.trash.delete({ all: true });
 		expect(await client.trash.list({})).toEqual([]);
@@ -664,12 +665,12 @@ describe("설정 · 키 · 템플릿 · 로그인", () => {
 	it("로그인은 픽스처 관리자의 이메일만 들이고, 로그아웃하면 관리자가 없다", async () => {
 		const client = createMemoryClient();
 		const admin = client.getSnapshot().admin;
-		expect(await client.session.get({ token: "" })).toEqual({ admin });
-		await client.session.delete({ token: "" });
-		expect(await client.session.get({ token: "" })).toEqual({ admin: null });
+		expect(await client.session.get()).toEqual({ admin });
+		await client.session.delete();
+		expect(await client.session.get()).toEqual({ admin: null });
 		expect(await codeOf(client.session.create({ email: "other@example.dev", password: "x" }))).toBe("UNAUTHORIZED");
-		await client.session.create({ email: admin.email, password: "아무거나" });
-		expect(await client.session.get({ token: "" })).toEqual({ admin });
+		expect(await client.session.create({ email: admin.email, password: "아무거나" })).toEqual({ ok: true });
+		expect(await client.session.get()).toEqual({ admin });
 	});
 });
 
@@ -728,14 +729,14 @@ describe("언어마다의 작업본", () => {
 		const source = await draft();
 		const edited = one(await client.entries.update({ id, locale: "en", slug: "edited", fields: { title: "Edited" } }));
 		expect(edited).toMatchObject({ locale: "en", slug: "edited", fields: { title: "Edited" }, body: en.body });
-		expect(edited.updated_at.getTime()).toBeGreaterThan(en.updated_at.getTime());
+		expect(Date.parse(edited.updated_at)).toBeGreaterThan(Date.parse(en.updated_at));
 		expect(await draft("en")).toEqual(edited);
 		expect(await draft()).toEqual(source);
 	});
 
 	it("동시 수정은 고치는 언어의 고친 시각으로 가린다", async () => {
 		const { client, id, en } = await translatedPost();
-		const expected_updated_at = en.updated_at.toISOString();
+		const expected_updated_at = en.updated_at;
 		await client.entries.update({ id, slug: "source-2" });
 		const update = { id, locale: "en", fields: { title: "Edited" }, expected_updated_at };
 		expect(one(await client.entries.update(update)).fields.title).toBe("Edited");
@@ -770,7 +771,7 @@ describe("언어마다의 작업본", () => {
 			locale: "en",
 			fields: { title: "English" },
 			slug: post.slug,
-			updated_at: post.updated_at,
+			updated_at: post.updated_at.toISOString(),
 		});
 	});
 

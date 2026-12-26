@@ -27,7 +27,8 @@ import {
 	uploadStarted,
 } from "./editor-session.ts";
 
-const AT = new Date(Date.UTC(2026, 11, 10, 9, 0));
+const AT_MS = Date.UTC(2026, 11, 10, 9, 0);
+const AT = new Date(AT_MS).toISOString();
 const COLLECTION: Collection = { label: "글", body: false, fields: { title: { type: "text", label: "제목" } } };
 
 function entry(change: Partial<Entry> = {}): Entry {
@@ -68,7 +69,12 @@ describe("편집 세션 규칙", () => {
 
 	it("충돌 창이 열려 있으면 자동 저장과 작업 앞의 저장은 보내지 않는다", () => {
 		const open = retitled(openSession(entry(), false), "새 제목");
-		const conflicted = staleConflict(open, entry({ updated_at: new Date(AT.getTime() + 5_000) }), COLLECTION, false);
+		const conflicted = staleConflict(
+			open,
+			entry({ updated_at: new Date(AT_MS + 5_000).toISOString() }),
+			COLLECTION,
+			false,
+		);
 		expect({ auto: saveStep(conflicted, "auto"), action: saveStep(conflicted, "action") }).toEqual({
 			auto: "blocked",
 			action: "blocked",
@@ -86,10 +92,10 @@ describe("편집 세션 규칙", () => {
 	});
 
 	it("CONFLICT 뒤 다시 읽은 작업본의 시각이 보낸 값과 같으면 주소 중복, 다르면 동시 수정이다", () => {
-		expect([conflictKind(AT, entry()), conflictKind(AT, entry({ updated_at: new Date(AT.getTime() + 1) }))]).toEqual([
-			"slug",
-			"stale",
-		]);
+		expect([
+			conflictKind(AT, entry()),
+			conflictKind(AT, entry({ updated_at: new Date(AT_MS + 1).toISOString() })),
+		]).toEqual(["slug", "stale"]);
 	});
 
 	it("회귀: 주소 중복으로 거절된 초안을 다시 보내 저장되면 주소 중복 표시를 지운다", () => {
@@ -173,7 +179,7 @@ describe("편집 세션 상태", () => {
 	});
 
 	it("최신본으로 바꾸면 초안 · 충돌 · 주소 중복 · 빠진 칸이 모두 처음으로 돌아가고 본문 편집기를 새로 연다", () => {
-		const latest = entry({ fields: { title: "다른 곳" }, updated_at: new Date(AT.getTime() + 5_000) });
+		const latest = entry({ fields: { title: "다른 곳" }, updated_at: new Date(AT_MS + 5_000).toISOString() });
 		const tangled = staleConflict(
 			missingFound(slugRejected(sendStarted(retitled(start, "내 글"))), ["title"]),
 			latest,
@@ -205,10 +211,10 @@ describe("편집 세션 상태", () => {
 			create: { ...draft, collection: "posts", folder_id: "f-1", body },
 		});
 		const saved = openSession(entry({ body }), true);
-		const later = new Date(AT.getTime() + 5_000);
+		const later = new Date(AT_MS + 5_000).toISOString();
 		expect([saveRequest(saved, "posts", true), saveRequest(saved, "posts", false, later)]).toEqual([
-			{ update: { ...draft, id: "e-1", body, expected_updated_at: AT.toISOString() } },
-			{ update: { ...draft, id: "e-1", expected_updated_at: later.toISOString() } },
+			{ update: { ...draft, id: "e-1", body, expected_updated_at: AT } },
+			{ update: { ...draft, id: "e-1", expected_updated_at: later } },
 		]);
 	});
 

@@ -1,4 +1,4 @@
-import type { Doc, Entry, In } from "../../../data/types.ts";
+import type { Doc, CoreEntry as Entry, In } from "../../../data/types.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { AdminClientError } from "../client.ts";
 import {

@@ -7,7 +7,7 @@ const folder = (id: string, name: string, parent_id: string | null = null): Fold
 	scope: "posts",
 	name,
 	parent_id,
-	created_at: new Date(0),
+	created_at: new Date(0).toISOString(),
 });
 
 describe("폴더 선반", () => {

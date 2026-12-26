@@ -8,7 +8,7 @@
 | 오류 안내 · 중복 제출 차단 | `UNAUTHORIZED` 자격 증명 실패와 기타 서버·네트워크 오류를 구분해 `role="alert"`로 안내하고, 제출 진행 중에는 입력칸과 버튼을 비활성화해 중복 요청을 막는다 | 서버 내부 오류 원문 비노출, 자격 증명 실패 시 입력한 이메일 유지 및 비밀번호 칸 초점 복구 |
 
 > **공통 계약**:
-> - **미인증 진입점 경계 (`HTTP-HDL-2`, `HTTP-HDL-3`, `HTTP-HDL-15`)**: 로그인 화면은 미인증 상태에서 열리므로 보호된 엔드포인트(`config.get`, `schema.get`, `entries.list` 등)를 호출하지 않는다. 사용하는 API는 `session.get({ token: "" })`과 `session.create({ email, password })`뿐이다. HTTP의 `session.create`는 `{ ok: true }`만 돌려주므로 반환값을 쓰지 않는다.
+> - **미인증 진입점 경계 (`HTTP-HDL-2`, `HTTP-HDL-3`, `HTTP-HDL-15`)**: 로그인 화면은 미인증 상태에서 열리므로 보호된 엔드포인트(`config.get`, `schema.get`, `entries.list` 등)를 호출하지 않는다. 사용하는 API는 `session.get()`과 `session.create({ email, password })`뿐이다. HTTP의 `session.create`는 `{ ok: true }`만 돌려주므로 반환값을 쓰지 않는다.
 > - **최초 관리자 생성 제외**: `AdminClient`가 `admin` 리소스를 제외하고 있으므로 이 화면에 회원가입·초기 계정 생성 폼을 두지 않는다.
 > - **입력 · 제출 계약**: 이메일은 앞뒤 공백만 정리하고 대소문자를 바꾸지 않으며, core `admin.create`와 같은 `z.email()` 기준으로 검증한다. 비밀번호는 공백도 유효한 문자로 보아 자르지 않고 원문 그대로 전송한다. 제출은 `Enter` 키와 `로그인` 버튼 클릭 모두 지원하며, 로그인 성공 후 `session.get`을 다시 조회(재조회 실패 시 옛 `null` 세션 캐시를 제거)하고 로그인 전에 실패한 쿼리를 무효화한 뒤 `replace: true`로 이동한다.
 > - **보호 경로 가드**: 로그인하지 않은 사용자를 보호 화면에서 `#/sign-in?next=...`로 보내는 `AdminFrame` 가드와 로그아웃 시 세션 캐시 정리는 [`docs/acceptance/admin/app.md`](../app.md)에서 다룬다.

@@ -114,7 +114,7 @@ export function saveStep(s: SessionState, reason: SaveReason): "clean" | "send" 
 export type SaveRequest = { create: In<"entries", "create"> } | { update: In<"entries", "update"> };
 
 /** 지금 초안을 보낼 입력. 새 글은 만들고, 있는 글은 `expected`(없으면 마지막 응답의 `updated_at`)로 고친다. */
-export function saveRequest(s: SessionState, collectionKey: string, hasBody: boolean, expected?: Date): SaveRequest {
+export function saveRequest(s: SessionState, collectionKey: string, hasBody: boolean, expected?: string): SaveRequest {
 	const { entry, draft } = s;
 	const body = hasBody ? { body: draft.body } : {};
 	if (isNewEntry(s)) {
@@ -129,7 +129,7 @@ export function saveRequest(s: SessionState, collectionKey: string, hasBody: boo
 			},
 		};
 	}
-	const expected_updated_at = (expected ?? entry.updated_at).toISOString();
+	const expected_updated_at = expected ?? entry.updated_at;
 	return {
 		update: {
 			id: entry.id,
@@ -152,8 +152,8 @@ export function afterSave(s: SessionState, sent: EditorDraft, entry: Entry): Ses
 }
 
 /** `CONFLICT` 뒤 다시 읽은 작업본의 `updated_at`이 보낸 값과 같으면 주소 중복, 다르면 동시 수정이다. */
-export function conflictKind(expected: Date, latest: Entry): "slug" | "stale" {
-	return latest.updated_at.getTime() === expected.getTime() ? "slug" : "stale";
+export function conflictKind(expected: string, latest: Entry): "slug" | "stale" {
+	return Date.parse(latest.updated_at) === Date.parse(expected) ? "slug" : "stale";
 }
 
 export function staleConflict(s: SessionState, latest: Entry, collection: Collection, hasBody: boolean): SessionState {

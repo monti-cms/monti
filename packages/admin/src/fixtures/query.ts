@@ -1,4 +1,4 @@
-import type { Block, Collection, Entry, Field, PublicationState, Schema } from "../data/types.ts";
+import type { Block, Collection, CoreEntry as Entry, Field, PublicationState, Schema } from "../data/types.ts";
 
 // 데모용 질의 도우미: core `entries.list`와 같이 슬러그 · 스키마 `text` 필드 · 본문 블록(`type: "text"` 무공백 결합)에서 검색한다.
 

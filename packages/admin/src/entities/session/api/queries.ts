@@ -13,7 +13,7 @@ export const sessionQueries = {
 	current: (client: AdminClient) =>
 		queryOptions({
 			queryKey: SESSION_CURRENT,
-			queryFn: () => client.session.get({ token: "" }),
+			queryFn: () => client.session.get(),
 		}),
 };
 
@@ -22,7 +22,7 @@ export const sessionQueries = {
  * 보호 쿼리 캐시는 보호 화면이 내려가 옵저버가 없는 시점에 `clearProtectedQueries`로 제거해 불필요한 재호출을 막는다.
  */
 export async function signOut(client: AdminClient, queryClient: QueryClient): Promise<void> {
-	await client.session.delete({ token: "" });
+	await client.session.delete();
 	await queryClient.cancelQueries();
 	queryClient.setQueryData(SESSION_CURRENT, { admin: null });
 }

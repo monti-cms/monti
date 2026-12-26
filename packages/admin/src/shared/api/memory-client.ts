@@ -50,6 +50,12 @@ export const memoryTransport: UploadTransport = async (_ticket, _file, onProgres
 
 type AnyHandler = (state: Fixtures, ...args: unknown[]) => Step<unknown>;
 
+/** HTTP JSON 직렬화와 동일하게 `Date`를 ISO 문자열로 바꾸고 객체를 복사해 내부 상태 변이를 막는다. */
+function toJsonValue(value: unknown): unknown {
+	if (value === undefined) return undefined;
+	return JSON.parse(JSON.stringify(value));
+}
+
 /** 네트워크 지연 흉내. */
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -86,7 +92,7 @@ export function createMemoryClient(options: MemoryClientOptions = {}): MemoryCli
 		const step = handler(store.getSnapshot(), ...args);
 		const next = step.next;
 		if (next !== undefined) store.update(() => next);
-		return step.out;
+		return toJsonValue(step.out);
 	};
 	const client = Object.fromEntries(
 		Object.entries(resources).map(([resource, actions]) => [

@@ -29,7 +29,7 @@ describe("sessionQueries", () => {
 
 		await signOut(client, queryClient);
 		expect(queryClient.getQueryData(sessionQueries.currentKey)).toEqual({ admin: null });
-		expect((await client.session.get({ token: "" })).admin).toBeNull();
+		expect((await client.session.get()).admin).toBeNull();
 
 		clearProtectedQueries(queryClient);
 		expect(queryClient.getQueryData(sessionQueries.currentKey)).toEqual({ admin: null });

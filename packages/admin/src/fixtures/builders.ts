@@ -1,14 +1,14 @@
 import type {
-	ApiKey,
+	CoreApiKey as ApiKey,
 	Block,
 	Doc,
-	Entry,
-	Folder,
-	MediaDetail,
+	CoreEntry as Entry,
+	CoreFolder as Folder,
+	CoreMediaDetail as MediaDetail,
 	PublicationState,
 	Schema,
-	Template,
-	TrashItem,
+	CoreTemplate as Template,
+	CoreTrashItem as TrashItem,
 } from "../data/types.ts";
 
 // 데모 데이터의 모양과, 시나리오마다 함께 쓰는 재료(글 · 폴더 · 파일 · 키 하나를 만드는 함수).

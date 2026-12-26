@@ -27,7 +27,7 @@ async function saveSkeleton({ client, entry }: StartInput, body: NonNullable<Ent
 	const save = async (skipMedia: boolean) => {
 		const skeleton = buildTranslationSkeleton(body, { skipMedia });
 		const { id, locale } = entry;
-		const expected_updated_at = entry.updated_at.toISOString();
+		const expected_updated_at = entry.updated_at;
 		const saved = await client.entries.update({ id, locale, body: skeleton.doc, expected_updated_at });
 		return { skeleton, saved: singleEntry(saved, entry) };
 	};

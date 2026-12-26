@@ -1,6 +1,6 @@
 import type { Core } from "../../../data/types.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
-import { AdminClientError } from "../client.ts";
+import { type AdminClient, AdminClientError } from "../client.ts";
 
 // 메모리 어댑터의 바탕: 픽스처 한 벌을 쥔 저장소와, 작업 하나를 순수 함수로 적는 틀.
 
@@ -37,8 +37,10 @@ export interface Step<O> {
 
 type Handler<F> = F extends (...args: infer P) => Promise<infer O> ? (state: Fixtures, ...args: P) => Step<O> : never;
 
-/** 리소스 `R`의 작업마다, 지금 픽스처와 입력을 받아 결과를 내는 순수 함수. */
-export type Handlers<R extends keyof Core> = { [A in keyof Core[R]]: Handler<Core[R][A]> };
+/** 리소스 `R`의 작업마다, 지금 픽스처와 입력을 받아 결과를 내는 순수 함수. `session`은 HTTP 쿠키 규약을 따른다. */
+export type Handlers<R extends keyof AdminClient> = R extends "session"
+	? { [A in keyof AdminClient["session"]]: Handler<AdminClient["session"][A]> }
+	: { [A in keyof Core[R]]: Handler<Core[R][A]> };
 
 /** id로 찾는다. 없으면 core처럼 `NOT_FOUND`. */
 export function found<T extends { id: string }>(items: readonly T[], id: string, what: string): T {

@@ -1,12 +1,14 @@
 // 값을 화면의 말로: 날짜와 파일 크기. 말 한 벌(`ko.ts` · `en.ts`)이 제 언어로 부른다.
 
+const asDate = (value: string | Date): Date => (value instanceof Date ? value : new Date(value));
+
 /** 목록 · 편집의 날짜(`12. 10`). */
-export const shortDate = (date: Date, language: string): string =>
-	new Intl.DateTimeFormat(language, { month: "2-digit", day: "2-digit" }).format(date).replace(/\.$/, "");
+export const shortDate = (date: string | Date, language: string): string =>
+	new Intl.DateTimeFormat(language, { month: "2-digit", day: "2-digit" }).format(asDate(date)).replace(/\.$/, "");
 
 /** 원문 날짜 필드의 값(`2026. 12. 10. 오후 6:00`): 연도와 시각까지 적는다. */
-export const dateTime = (date: Date, language: string): string =>
-	new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }).format(date);
+export const dateTime = (date: string | Date, language: string): string =>
+	new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }).format(asDate(date));
 
 const UNITS = ["byte", "kilobyte", "megabyte", "gigabyte"] as const;
 

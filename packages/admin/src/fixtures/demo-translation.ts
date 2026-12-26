@@ -1,4 +1,4 @@
-import type { Entry } from "../data/types.ts";
+import type { CoreEntry as Entry } from "../data/types.ts";
 import type { Fixtures, TranslationSeen } from "./builders.ts";
 import { changedCopy, para } from "./docs.ts";
 

@@ -55,7 +55,7 @@ const CUSTOM_SCHEMA: Collection = {
 };
 
 function makeEntry(id: string, locales: Entry["locales"], sourceLocale = "ko"): Entry {
-	const now = new Date("2026-12-11T00:00:00Z");
+	const now = "2026-12-11T00:00:00.000Z";
 	return {
 		id,
 		collection: "posts",

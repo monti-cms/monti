@@ -50,7 +50,7 @@ export interface Messages {
 	theme: { label: string; system: string; light: string; dark: string };
 	pages: { media: string };
 	/** 값을 이 언어의 말로. */
-	format: { date: (date: Date) => string; size: (bytes: number) => string };
+	format: { date: (date: string | Date) => string; size: (bytes: number) => string };
 	cancel: string;
 	signIn: {
 		email: string;
@@ -327,7 +327,7 @@ export interface Messages {
 			/** 빈 원문 값. */
 			emptyValue: string;
 			missingEntry: string;
-			dateTime: (date: Date) => string;
+			dateTime: (date: string | Date) => string;
 		};
 		/** 글자를 고르면 뜨는 서식 막대. */
 		toolbar: {

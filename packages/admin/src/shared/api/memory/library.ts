@@ -1,4 +1,4 @@
-import type { Folder, MediaDetail, MediaListInput } from "../../../data/types.ts";
+import type { CoreFolder as Folder, CoreMediaDetail as MediaDetail, MediaListInput } from "../../../data/types.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { AdminClientError } from "../client.ts";
 import { byId, found, type Handlers, paged, rejectFolder, replaced } from "./store.ts";

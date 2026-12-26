@@ -38,7 +38,7 @@ function compareByName(a: TrashItem, b: TrashItem, order: TrashSortOrder): numbe
 export function sortTrashItems(items: readonly TrashItem[], sort: TrashSortKey, order: TrashSortOrder): TrashItem[] {
 	return [...items].sort((a, b) => {
 		if (sort === "name") return compareByName(a, b, order);
-		const diff = a.trashed_at.getTime() - b.trashed_at.getTime();
+		const diff = Date.parse(a.trashed_at) - Date.parse(b.trashed_at);
 		return order === "asc" ? diff : -diff;
 	});
 }
@@ -49,7 +49,7 @@ export function sortTrashItems(items: readonly TrashItem[], sort: TrashSortKey, 
  */
 export function orderForRestore(items: readonly TrashItem[]): TrashItem[] {
 	return [...items].sort((a, b) => {
-		const diff = b.trashed_at.getTime() - a.trashed_at.getTime();
+		const diff = Date.parse(b.trashed_at) - Date.parse(a.trashed_at);
 		if (diff !== 0) return diff;
 		return Number(b.kind === "folder") - Number(a.kind === "folder");
 	});
