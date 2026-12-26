@@ -5,7 +5,7 @@
 | 액션 | 하는 일 | 주요 거절 |
 |---|---|---|
 | `schema.get` | 현재 스키마(`ctx.schema`)의 독립 사본을 돌려준다 | 없음 |
-| `schema.update` | 개발 서버(`dev: true`)에서 스키마·컬렉션 테이블·열·타입 변환·미디어 사용처를 동기화하고 파일에 반영한다(동시 저장 안전, 롤백·`dryRun`·파일 쓰기 실패 시 원복) | 운영 서버 `FORBIDDEN`, 미지원 필드·빈 키·예약어·금지 기호(`"`,`.`,`__`)·63바이트 초과·없는 `relation.to` `BAD_REQUEST` |
+| `schema.update` | 개발 서버(`dev: true`)에서 전체 또는 일부(`locales`·`collections`) 스키마·컬렉션 테이블·열·타입 변환·미디어 사용처를 동기화하고 파일에 반영한다(선택 `expected` 일치 확인, 동시 저장 안전, 롤백·`dryRun`·파일 쓰기 실패 시 원복) | 운영 서버 `FORBIDDEN`, 기준 스키마 불일치 `CONFLICT`, 빈 입력·빈 `expected`·잘못된 `locales`(빈 목록·공백·제어 문자·`/`·`\`·대소문자 무시 중복)·미지원 필드·빈 키·예약어·금지 기호(`"`,`.`,`__`)·63바이트 초과·없는 `relation.to` `BAD_REQUEST` |
 | `config.get` | 현재 사이트 설정(`ctx.config`)의 독립 사본을 돌려준다 | 없음 |
 | `config.update` | 개발 서버에서 사이트 `name`을 변경하고 `monti.config.ts`의 사이트 이름 자리만 기록한다(동시 저장 안전, 롤백·`dryRun` 시 원복) | 운영 서버 `FORBIDDEN`, 빈 `name`·글자 그대로 적히지 않은 사이트 이름 `BAD_REQUEST` |
 
@@ -143,6 +143,53 @@
 - **결과**:
   - `SCH-UPD-17.1` 기존 글 조회 결과에서 `contributors` 필드가 비어 있다
   - `SCH-UPD-17.2` 기존 글의 다른 필드를 수정하고 발행할 수 있다
+
+</details>
+
+<details>
+<summary><strong><code>SCH-UPD-22</code></strong> 언어 목록만 넘겨 스키마를 수정하면 기존 컬렉션과 테이블은 그대로 유지된다</summary>
+
+- **전제**: `config.dev`가 `true`이고 `["ko"]` 언어와 `posts` 컬렉션이 적용된 초기 스키마 파일과 `posts` 글이 한 건 있다
+- **행동**: `collections`를 생략하고 `locales: ["ko", "en"]`만 넣어 `schema.update`를 실행한다
+- **결과**:
+  - `SCH-UPD-22.1` 반환값의 `locales`가 `["ko", "en"]`이고 `collections`는 원래 `posts` 그대로이다
+  - `SCH-UPD-22.2` `schema.get`과 스키마 파일에서 읽은 값이 반환값과 같다
+  - `SCH-UPD-22.3` `posts_data` 테이블의 기존 글 행이 그대로 남아 있다
+
+</details>
+
+<details>
+<summary><strong><code>SCH-UPD-23</code></strong> 컬렉션만 넘겨 스키마를 수정하면 기존 언어 목록은 그대로 유지된다</summary>
+
+- **전제**: `config.dev`가 `true`이고 `["ko", "en"]` 언어와 `posts` 컬렉션이 적용된 초기 스키마 파일이 있다
+- **행동**: `locales`를 생략하고 `posts`와 새 `tags` 컬렉션을 담은 `collections`만 넣어 `schema.update`를 실행한다
+- **결과**:
+  - `SCH-UPD-23.1` 반환값의 `locales`가 `["ko", "en"]` 그대로이고 `collections`에 `posts`와 `tags`가 모두 있다
+  - `SCH-UPD-23.2` `schema.get`과 스키마 파일에서 읽은 값이 반환값과 같다
+  - `SCH-UPD-23.3` DB에 `tags`와 `tags_data` 테이블이 만들어져 있다
+
+</details>
+
+<details>
+<summary><strong><code>SCH-UPD-24</code></strong> 언어 목록만 바꾸는 수정과 컬렉션만 바꾸는 수정이 동시에 겹쳐도 두 변경이 모두 남는다</summary>
+
+- **전제**: `config.dev`가 `true`이고 `["ko"]` 언어와 `posts` 컬렉션이 적용된 초기 스키마 파일이 있다
+- **행동**: `expected`에 `{ locales: ["ko"] }`를 넣어 `locales: ["ko", "en"]`만 바꾸는 `schema.update`와, `expected`에 기존 `collections`를 넣어 `posts`에 `tags`를 추가한 `collections`만 바꾸는 `schema.update`를, 첫 번째 수정이 커밋되기 전에 두 번째 수정이 진입하도록 동시에 실행한다
+- **결과**:
+  - `SCH-UPD-24.1` 두 호출 모두 오류 없이 끝난다
+  - `SCH-UPD-24.2` `schema.get`의 `locales`가 `["ko", "en"]`이고 `collections`에 `posts`와 `tags`가 모두 있다
+  - `SCH-UPD-24.3` 스키마 파일에서 읽은 값이 `schema.get`과 같고 DB에 `posts`와 `tags` 테이블이 모두 있다
+
+</details>
+
+<details>
+<summary><strong><code>SCH-UPD-25</code></strong> 읽어 둔 기준 스키마가 현재와 같으면 변경을 저장한다</summary>
+
+- **전제**: `config.dev`가 `true`이고 `["ko"]` 언어와 `title` 필드(`{ type: "text", required: true }`)가 있는 `posts` 컬렉션이 적용된 초기 스키마 파일이 있다
+- **행동**: `title` 필드의 속성 순서를 `{ required: true, type: "text" }`로 달리 적은 현재 스키마를 `expected`로 넘기며 `locales: ["ko", "en"]`으로 `schema.update`를 실행한다
+- **결과**:
+  - `SCH-UPD-25.1` 반환값에 `expected` 속성이 없고 `locales`가 `["ko", "en"]`, `collections`가 원래 `posts` 그대로이다
+  - `SCH-UPD-25.2` `schema.get`과 스키마 파일에서 읽은 값이 반환값과 같다
 
 </details>
 
@@ -286,6 +333,74 @@
   - `SCH-UPD-21.1` 오류가 던져진다
   - `SCH-UPD-21.2` `schema.get`이 원래 스키마 그대로이다
   - `SCH-UPD-21.3` DB에 `posts` 테이블이 없다
+
+</details>
+
+<details>
+<summary><strong><code>SCH-UPD-26</code></strong> 내가 읽어 둔 뒤 다른 곳에서 컬렉션이 이미 바뀐 스키마는 덮어쓸 수 없다</summary>
+
+- **전제**: `config.dev`가 `true`이고 `["ko"]` 언어와 `posts` 컬렉션이 적용된 초기 스키마를 읽어 둔 뒤, 다른 호출이 `tags` 컬렉션을 추가해 저장했다
+- **행동**: 처음 읽어 둔 스키마를 `expected`로, `posts`만 담은 `collections`로 `schema.update`를 실행한다
+- **결과**:
+  - `SCH-UPD-26.1` `CONFLICT` 오류를 던진다
+  - `SCH-UPD-26.2` `schema.get`과 스키마 파일에 `tags` 컬렉션이 그대로 남아 있다
+  - `SCH-UPD-26.3` DB에 `tags` 테이블이 그대로 남아 있다
+
+</details>
+
+<details>
+<summary><strong><code>SCH-UPD-27</code></strong> 내가 읽어 둔 뒤 다른 곳에서 언어 목록이나 순서가 바뀐 스키마는 덮어쓸 수 없다</summary>
+
+- **전제**: `config.dev`가 `true`이고 `["ko", "en"]` 언어가 적용된 초기 스키마를 읽어 둔 뒤, 다른 호출이 언어 목록을 `["en", "ko"]`로 순서를 바꿔 저장했다
+- **행동**: `expected`에 `{ locales: ["ko", "en"] }`를, 새 `locales`에 `["ko", "en", "ja"]`를 넣어 `schema.update`를 실행한다
+- **결과**:
+  - `SCH-UPD-27.1` `CONFLICT` 오류를 던진다
+  - `SCH-UPD-27.2` `schema.get`과 스키마 파일의 `locales`가 `["en", "ko"]` 그대로이다
+
+</details>
+
+<details>
+<summary><strong><code>SCH-UPD-28</code></strong> 같은 기준 스키마로 동시에 두 번 수정하면 한 건만 성공하고 나머지는 거절된다</summary>
+
+- **전제**: `config.dev`가 `true`이고 `["ko"]` 언어와 `posts` 컬렉션이 적용된 초기 스키마 파일이 있다
+- **행동**: 같은 `expected`(초기 스키마)와 서로 다른 새 `locales`(`["ko", "en"]`, `["ko", "ja"]`)로 `schema.update` 두 건을, 첫 번째 수정이 커밋되기 전에 두 번째 수정이 진입하도록 동시에 실행한다
+- **결과**:
+  - `SCH-UPD-28.1` 한 건은 성공하고 나머지 한 건은 `CONFLICT` 오류를 던진다
+  - `SCH-UPD-28.2` `schema.get`과 스키마 파일에서 읽은 값이 성공한 호출의 결과와 같다
+
+</details>
+
+<details>
+<summary><strong><code>SCH-UPD-29</code></strong> 바꿀 내용이나 기준 스키마가 비어 있으면 스키마를 수정할 수 없다</summary>
+
+- **전제**: `config.dev`가 `true`이고 초기 스키마 파일이 있다
+- **행동**: `locales`와 `collections`가 모두 없는 `{}`와, `expected`가 빈 객체 `{}`인 `{ locales: ["ko", "en"], expected: {} }`로 `schema.update`를 실행한다
+- **결과**:
+  - `SCH-UPD-29.1` 두 호출 모두 `BAD_REQUEST` 오류를 던진다
+  - `SCH-UPD-29.2` `schema.get`과 스키마 파일이 원래 스키마 그대로이다
+
+</details>
+
+<details>
+<summary><strong><code>SCH-UPD-30</code></strong> 언어 목록을 비우거나 허용되지 않는 문자가 든 언어 코드는 저장할 수 없다</summary>
+
+- **전제**: `config.dev`가 `true`이고 초기 스키마 파일이 있다
+- **행동**: 빈 배열 `[]`, 빈 문자열 `[""]`, 공백만 있는 `["   "]`, 공백이 섞인 `["ko kr"]`, 제어 문자가 든 `["ko\u0000"]`·`["ko\u001f"]`·`["ko\u007f"]`·`["ko\u009f"]`, `/`·`\`가 든 `["ko/kr"]`·`["ko\\kr"]`을 `locales`로 넣어 `schema.update`를 실행한다
+- **결과**:
+  - `SCH-UPD-30.1` 모든 호출이 `BAD_REQUEST` 오류를 던진다
+  - `SCH-UPD-30.2` `schema.get`과 스키마 파일이 원래 스키마 그대로이다
+
+</details>
+
+<details>
+<summary><strong><code>SCH-UPD-31</code></strong> 대소문자만 다른 중복 언어 코드는 저장할 수 없고 유효한 대소문자 표기는 그대로 유지된다</summary>
+
+- **전제**: `config.dev`가 `true`이고 초기 스키마 파일이 있다
+- **행동**: 유효한 대소문자 혼합 목록 `["ko", "zh-Hans", "pt-BR"]`로 `schema.update`를 실행한 뒤, 중복된 `["ko", "ko"]`와 대소문자만 다른 `["en-US", "en-us"]`로 `schema.update`를 실행한다
+- **결과**:
+  - `SCH-UPD-31.1` 유효한 `["ko", "zh-Hans", "pt-BR"]` 호출은 대소문자를 바꾸지 않고 그대로 반환하고 저장한다
+  - `SCH-UPD-31.2` 중복된 `locales` 호출은 모두 `BAD_REQUEST` 오류를 던진다
+  - `SCH-UPD-31.3` 거절된 뒤 `schema.get`과 스키마 파일의 `locales`가 `["ko", "zh-Hans", "pt-BR"]` 그대로이다
 
 </details>
 

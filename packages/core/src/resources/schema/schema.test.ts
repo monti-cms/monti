@@ -708,3 +708,219 @@ it("SCH-UPD-21 스키마 파일에 쓸 수 없으면 DB 테이블과 현재 스�
 	// SCH-UPD-21.3
 	expect(await tableExists(testDb.db, "posts")).toBe(false);
 });
+
+it("SCH-UPD-22 언어 목록만 넘겨 스키마를 수정하면 기존 컬렉션과 테이블은 그대로 유지된다", async () => {
+	const monti = await montiOf(true, original);
+	const post = await monti.entries.create({ collection: "posts", locale: "ko", fields: { title: "첫 글" } });
+	const expected = { locales: ["ko", "en"], collections: original.collections };
+
+	const output = await monti.schema.update({ locales: ["ko", "en"] });
+	const { rows } = await sql<{ entry_id: string; title: string }>`
+		select entry_id, title from posts_data
+	`.execute(db);
+
+	// SCH-UPD-22.1
+	expect(output).toEqual(expected);
+	// SCH-UPD-22.2
+	expect({ current: await monti.schema.get({}), file: await schemaInFile() }).toEqual({
+		current: output,
+		file: output,
+	});
+	// SCH-UPD-22.3
+	expect(rows).toEqual([{ entry_id: post.id, title: "첫 글" }]);
+});
+
+it("SCH-UPD-23 컬렉션만 넘겨 스키마를 수정하면 기존 언어 목록은 그대로 유지된다", async () => {
+	const base: Schema = { locales: ["ko", "en"], collections: original.collections };
+	const monti = await montiOf(true, base);
+	const collections = { ...original.collections, tags: { fields: { name: { type: "text" as const } } } };
+
+	const output = await monti.schema.update({ collections });
+
+	// SCH-UPD-23.1
+	expect(output).toEqual({ locales: ["ko", "en"], collections });
+	// SCH-UPD-23.2
+	expect({ current: await monti.schema.get({}), file: await schemaInFile() }).toEqual({
+		current: output,
+		file: output,
+	});
+	// SCH-UPD-23.3
+	expect(await tablesExisting(["tags", "tags_data"])).toEqual(["tags", "tags_data"]);
+});
+
+it("SCH-UPD-24 언어 목록만 바꾸는 수정과 컬렉션만 바꾸는 수정이 동시에 겹쳐도 두 변경이 모두 남는다", async () => {
+	const monti = await montiOf(true, original);
+	const collections = { ...original.collections, tags: { fields: { name: { type: "text" as const } } } };
+
+	const runs = await overlap(
+		db,
+		(hold) =>
+			monti.transaction(async (tx) => {
+				await tx.schema.update({ locales: ["ko", "en"], expected: { locales: ["ko"] } });
+				await hold();
+			}),
+		() => monti.schema.update({ collections, expected: { collections: original.collections } }),
+	);
+	const current = await monti.schema.get({});
+
+	// SCH-UPD-24.1
+	expect(runs.map((run) => run.code)).toEqual([null, null]);
+	// SCH-UPD-24.2
+	expect(current).toEqual({ locales: ["ko", "en"], collections });
+	// SCH-UPD-24.3
+	expect({ file: await schemaInFile(), tables: await tablesExisting(["posts", "tags"]) }).toEqual({
+		file: current,
+		tables: ["posts", "tags"],
+	});
+});
+
+it("SCH-UPD-25 읽어 둔 기준 스키마가 현재와 같으면 변경을 저장한다", async () => {
+	const base: Schema = {
+		locales: ["ko"],
+		collections: { posts: { fields: { title: { type: "text", required: true } } } },
+	};
+	const monti = await montiOf(true, base);
+	const reorderedExpected: Schema = {
+		locales: ["ko"],
+		collections: { posts: { fields: { title: { required: true, type: "text" } } } },
+	};
+
+	const output = await monti.schema.update({ locales: ["ko", "en"], expected: reorderedExpected });
+
+	// SCH-UPD-25.1
+	expect({ hasExpected: "expected" in output, output }).toEqual({
+		hasExpected: false,
+		output: { locales: ["ko", "en"], collections: base.collections },
+	});
+	// SCH-UPD-25.2
+	expect({ current: await monti.schema.get({}), file: await schemaInFile() }).toEqual({
+		current: output,
+		file: output,
+	});
+});
+
+it("SCH-UPD-26 내가 읽어 둔 뒤 다른 곳에서 컬렉션이 이미 바뀐 스키마는 덮어쓸 수 없다", async () => {
+	const monti = await montiOf(true, original);
+	const read = await monti.schema.get({});
+	const withTags: Schema = {
+		locales: ["ko"],
+		collections: { ...original.collections, tags: { fields: { name: { type: "text" } } } },
+	};
+	await monti.schema.update(withTags);
+
+	const stale = monti.schema.update({ collections: original.collections, expected: read });
+
+	// SCH-UPD-26.1
+	await expect(stale).rejects.toMatchObject({ code: "CONFLICT" });
+	// SCH-UPD-26.2
+	expect({ current: await monti.schema.get({}), file: await schemaInFile() }).toEqual({
+		current: withTags,
+		file: withTags,
+	});
+	// SCH-UPD-26.3
+	expect(await tableExists(testDb.db, "tags")).toBe(true);
+});
+
+it("SCH-UPD-27 내가 읽어 둔 뒤 다른 곳에서 언어 목록이나 순서가 바뀐 스키마는 덮어쓸 수 없다", async () => {
+	const base: Schema = { locales: ["ko", "en"], collections: original.collections };
+	const monti = await montiOf(true, base);
+	await monti.schema.update({ locales: ["en", "ko"] });
+
+	const stale = monti.schema.update({ locales: ["ko", "en", "ja"], expected: { locales: ["ko", "en"] } });
+
+	// SCH-UPD-27.1
+	await expect(stale).rejects.toMatchObject({ code: "CONFLICT" });
+	// SCH-UPD-27.2
+	expect({ current: (await monti.schema.get({})).locales, file: (await schemaInFile()).locales }).toEqual({
+		current: ["en", "ko"],
+		file: ["en", "ko"],
+	});
+});
+
+it("SCH-UPD-28 같은 기준 스키마로 동시에 두 번 수정하면 한 건만 성공하고 나머지는 거절된다", async () => {
+	const monti = await montiOf(true, original);
+
+	const runs = await overlap(
+		db,
+		(hold) =>
+			monti.transaction(async (tx) => {
+				const out = await tx.schema.update({ locales: ["ko", "en"], expected: original });
+				await hold();
+				return out;
+			}),
+		() => monti.schema.update({ locales: ["ko", "ja"], expected: original }),
+	);
+	const winner = runs.find((run) => run.code === null)?.value;
+
+	// SCH-UPD-28.1
+	expect(runs.map((run) => run.code).sort()).toEqual(["CONFLICT", null].sort());
+	// SCH-UPD-28.2
+	expect({ current: await monti.schema.get({}), file: await schemaInFile() }).toEqual({
+		current: winner,
+		file: winner,
+	});
+});
+
+it("SCH-UPD-29 바꿀 내용이나 기준 스키마가 비어 있으면 스키마를 수정할 수 없다", async () => {
+	const monti = await montiOf(true, original);
+	const emptyUpdate = JSON.parse("{}");
+	const emptyExpected = JSON.parse(JSON.stringify({ ...original, locales: ["ko", "en"], expected: {} }));
+
+	const codes = [await codeOf(monti.schema.update(emptyUpdate)), await codeOf(monti.schema.update(emptyExpected))];
+
+	// SCH-UPD-29.1
+	expect(codes).toEqual(["BAD_REQUEST", "BAD_REQUEST"]);
+	// SCH-UPD-29.2
+	expect({ current: await monti.schema.get({}), file: await schemaInFile() }).toEqual({
+		current: original,
+		file: original,
+	});
+});
+
+it("SCH-UPD-30 언어 목록을 비우거나 허용되지 않는 문자가 든 언어 코드는 저장할 수 없다", async () => {
+	const monti = await montiOf(true, original);
+	const invalid = [
+		[],
+		[""],
+		["   "],
+		["ko kr"],
+		["ko\u0000"],
+		["ko\u001f"],
+		["ko\u007f"],
+		["ko\u009f"],
+		["ko/kr"],
+		["ko\\kr"],
+	];
+
+	const codes: (string | null)[] = [];
+	for (const locales of invalid) codes.push(await codeOf(monti.schema.update({ locales })));
+
+	// SCH-UPD-30.1
+	expect(codes).toEqual(invalid.map(() => "BAD_REQUEST"));
+	// SCH-UPD-30.2
+	expect({ current: await monti.schema.get({}), file: await schemaInFile() }).toEqual({
+		current: original,
+		file: original,
+	});
+});
+
+it("SCH-UPD-31 대소문자만 다른 중복 언어 코드는 저장할 수 없고 유효한 대소문자 표기는 그대로 유지된다", async () => {
+	const monti = await montiOf(true, original);
+	const mixed = ["ko", "zh-Hans", "pt-BR"];
+
+	const saved = await monti.schema.update({ locales: mixed });
+	const codes = [
+		await codeOf(monti.schema.update({ locales: ["ko", "ko"] })),
+		await codeOf(monti.schema.update({ locales: ["en-US", "en-us"] })),
+	];
+
+	// SCH-UPD-31.1
+	expect(saved.locales).toEqual(mixed);
+	// SCH-UPD-31.2
+	expect(codes).toEqual(["BAD_REQUEST", "BAD_REQUEST"]);
+	// SCH-UPD-31.3
+	expect({ current: (await monti.schema.get({})).locales, file: (await schemaInFile()).locales }).toEqual({
+		current: mixed,
+		file: mixed,
+	});
+});

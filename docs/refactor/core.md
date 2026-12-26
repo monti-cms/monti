@@ -118,7 +118,7 @@ export interface ReadContext<R extends ResourceTree = CoreResources> {
 export interface WriteContext<R extends ResourceTree = CoreResources> extends ReadContext<R> {
   db: Transaction<Database>;
   core: MontiTransactionClient<R>; // 코어 기본 리소스의 읽기·쓰기 작업(같은 trx·stage·이벤트 큐 공유, 플러그인·effect 제외)
-  setSchema: (schema: Schema) => Promise<Schema>;                  // 개발 서버가 아니면 FORBIDDEN. 차례를 받은 뒤의 이전 스키마를 돌려준다
+  setSchema: (change: (previous: Schema) => Schema) => Promise<{ previous: Schema; next: Schema }>; // 개발 서버가 아니면 FORBIDDEN. 잠금 획득 뒤 최신 이전 스키마로 다음 스키마를 계산한다
   setConfig: (config: Pick<MontiConfig, "name">) => Promise<void>; // 개발 서버가 아니면 FORBIDDEN
 }
 
@@ -196,7 +196,7 @@ export interface MontiConfig {
 ## 4. 컨텍스트와 설정
 
 - **개발 서버 판정**: `config.dev === true`일 때만 개발 서버다. 코어는 환경 변수를 직접 읽지 않는다.
-- **스키마·설정 수정**: `schema.update`와 `config.update`는 개발 서버에서만 허용되며 운영 서버에서는 `FORBIDDEN`이다. `schema.get`·`config.get`은 내부 상태를 밖에서 고칠 수 없도록 독립 사본을 돌려준다. `schema.update`·`config.update`는 동시 호출을 직렬화하고, 파일 쓰기 가능 여부를 커밋 전에 검증·임시 준비한 뒤 원자적으로 교체해 파일 쓰기에 실패하면 DB 변경과 공유 상태도 남기지 않는다. 롤백이나 `dryRun`이면 버린다.
+- **스키마·설정 수정**: `schema.update`와 `config.update`는 개발 서버에서만 허용되며 운영 서버에서는 `FORBIDDEN`이다. `schema.get`·`config.get`은 내부 상태를 밖에서 고칠 수 없도록 독립 사본을 돌려준다. `schema.update`·`config.update`는 동시 호출을 직렬화하고, 파일 쓰기 가능 여부를 커밋 전에 검증·임시 준비한 뒤 원자적으로 교체해 파일 쓰기에 실패하면 DB 변경과 공유 상태도 남기지 않는다. 롤백이나 `dryRun`이면 버린다. `schema.update`는 `locales`와 `collections` 중 일부만 넘기는 부분 수정(생략한 영역은 잠금 획득 후 최신 스키마를 유지)과 선택적 기준 스키마 `expected`(`locales`·`collections` 중 하나 이상)를 지원해, 잠금 획득 직후 현재 스키마와 다르면 `CONFLICT`로 거절한다(`locales`는 순서·대소문자까지, `collections`는 객체 키 순서와 `undefined` 속성을 무시한 정규화 비교). `locales`·`collections`가 모두 비었거나 `expected`가 빈 객체 `{}`이면 `BAD_REQUEST`다.
 - **저장소(`storage`)**: 선택 설정이다. `storage`가 없을 때 `media` 리소스를 호출하면 `BAD_REQUEST`로 거절한다.
 - **암호화 비밀값(`secret`)**: `MontiConfig`(`ctx.config`)에 두지 않고 `startMonti({ ..., secret })` 시작 옵션으로만 받아 `keys` 리소스 클로저에 격리해 전달한다. `secret`이 없으면 키 생성(`keys.create`), 새 비밀값이 포함된 키 수정(`keys.update`), 저장된 키 ID로 실행하는 연결 확인(`keys.check({ id })`), 저장된 키를 꺼내 쓰는 `monti.withStoredKey`만 `BAD_REQUEST`로 거절하고 나머지 코어는 정상 동작한다.
 
@@ -345,6 +345,7 @@ erDiagram
 
 ### 6.1 8종 필드의 DB 매핑 규칙
 
+- **언어 목록(`locales`) 검증**: `locales`는 1개 이상의 문자열 배열이어야 한다. 빈 문자열, 공백 문자(`/\s/`), C0/C1 제어 문자(`U+0000`~`U+001F`, `U+007F`~`U+009F`), `/`·`\`를 포함한 코드와 대소문자 무시 중복(`code.toLowerCase()` 기준)은 `BAD_REQUEST`로 거절한다. 유효한 대소문자 표기(`"zh-Hans"`, `"pt-BR"` 등)는 변환하지 않고 그대로 유지한다. 이 규칙은 스키마 로드(`startMonti`·`migrateMonti`·`snapshotOf`·`planSchemaDiff`)와 `schema.update`에 동일하게 적용한다.
 - **예약어·식별자·관계 대상 차단**: 고정 테이블 이름(`templates`, `folders`, `media`, `media_uses`, `loose_files`, `admin`, `session`, `api_keys`, `migrations`)과 `_data`, `_rels`로 끝나는 이름은 컬렉션 키로 쓸 수 없다. 데이터 테이블의 고정 열 이름(`entry_id`, `locale`, `status`, `slug`, `published_at`, `created_at`, `updated_at`, `translation_seen`, `body`)은 필드(하위 필드 포함) 이름으로 쓸 수 없다. 빈 문자열(`""`)은 컬렉션·필드·분기 키로 쓸 수 없고, 컬렉션 키·필드 키·조건부 분기 이름에는 큰따옴표(`"`), 점(`.`), 연속 밑줄(`__`)을 쓸 수 없으며, 모든 키와 만들어질 테이블·열 이름(`<collection>_data`, `<collection>_rels`, `<field>__<option>__<subfield>`, `<to>_id`)은 PostgreSQL 식별자 한도(UTF-8 63바이트)를 넘을 수 없다. 모든 `relation` 필드(조건부 하위 포함)의 `to`는 같은 스키마의 `collections`에 존재하는 키여야 한다.
 - **단일 값 필드 (`<collection>_data` 컬럼)**
   - `text` → `text`
@@ -512,6 +513,7 @@ packages/core/src/
 | 2026-12-15 | 타입 안정성 강화: `Migration["up"]`의 `Kysely<any>`를 `QueryExecutorProvider` 기반 `MigrationDb`(`schema`·`introspection`·`executeQuery`만 노출)로 교체·export하고, `rich-text`의 deprecated `z.ZodTypeAny`를 `z.ZodType`으로 정리하며, 루트 `biome.json`에서 `suspicious.noExplicitAny`를 `"error"`로 강제한다 (소유자 승인 2026-12-15) |
 | 2026-12-21 | 번역 상태의 블록 삭제 처리: 연결한 번역 블록이 번역 본문에서 지워진 원문 블록은 `outdated` 대신 기록이 없는 것처럼 `unseen`으로 돌려준다. 원문 본문에서 지워졌지만 연결한 번역 블록이 남아 있고 지금의 원문 블록이 그 번역 블록을 연결하지 않은 기록은 `translationStatus.get`의 `removed_blocks`(`{ id, link, seen_value }[]`)로 돌려주고 `list`의 `outdated_count`에 더한다. `translationStatus.update`는 그 기록을 `null`로 지울 수 있고(요청 전 기록 기준이라 같은 요청의 연결이 먼저 지워도 거절하지 않는다), 남은 번역 블록을 다른 원문 블록과 연결하면 그 기록을 함께 지운다 (소유자 승인) |
 | 2026-12-25 | 휴지통 항목(`TrashItem`) 확장: `trash.list`·`trash.get` 반환을 `kind`별 판별 유니온으로 확장하고 모든 항목에 `scope`(글은 컬렉션 키, 폴더는 `folders.scope`, 미디어는 `"media"`)를 노출한다. 글의 `name`은 원문 언어 작업본의 대표 최상위 `text` 필드(`title` → `name` → 스키마 첫 최상위 `text` 필드, 빈 문자열 `""`은 비어 있음으로 처리)를 우선 쓰고 없으면 `slug`로 폴백한다. 미디어 항목에는 `mime_type`과 `url`(`ctx.storage?.url(key) ?? null`)을 추가한다 (소유자 승인 2026-12-25) |
+| 2026-12-27 | `schema` 쓰기 동시성 보호 및 `locales` 서버 검증 강화: `schema.update` 단일 액션에서 부분 수정(`locales?`, `collections?`, 최소 하나 필수)과 선택적 기준 스키마 `expected`(`locales?`, `collections?`, 최소 하나 필수)를 지원해 잠금 획득 직후 최신 스키마와 비교(`CONFLICT`)·병합한다(`WriteContext.setSchema`는 잠금 뒤 `previous`를 받아 다음 스키마를 계산). `locales`는 빈 배열, 빈 문자열·공백 문자, C0/C1 제어 문자, `/`·`\`, 대소문자 무시 중복을 스키마 로드와 `schema.update` 모두에서 `BAD_REQUEST`로 거절하고 유효한 대소문자 표기는 보존한다 (소유자 승인 2026-12-27) |
 
 ## 11. 정하지 않은 것
 

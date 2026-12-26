@@ -135,10 +135,10 @@ export interface WriteContext<R extends ResourceTree = Record<never, never>> ext
 	/** 코어 기본 리소스의 읽기·쓰기 작업(같은 트랜잭션·단계·이벤트 큐 공유, 플러그인·외부 효과 제외). */
 	core: MontiReadClient<R> & MontiTransactionClient<R>;
 	/**
-	 * 트랜잭션의 스키마 사본을 바꾸고, 차례를 받은 뒤의 이전 스키마를 돌려준다. 다른 스키마·설정 변경과 차례를 지키며, 커밋
-	 * 뒤 공유 상태와 파일에 반영된다. 받은 스키마는 사본으로 담는다.
+	 * 잠금 차례를 받은 뒤 최신 이전 스키마로 다음 스키마를 계산해 트랜잭션 사본을 바꾼다. 다른 스키마·설정 변경과 차례를
+	 * 지키며, 커밋 뒤 공유 상태와 파일에 반영된다. 계산된 스키마는 사본으로 담는다.
 	 */
-	setSchema: (schema: Schema) => Promise<Schema>;
+	setSchema: (change: (previous: Schema) => Schema) => Promise<{ previous: Schema; next: Schema }>;
 	/** 트랜잭션의 사이트 이름 사본을 바꾼다. 다른 스키마·설정 변경과 차례를 지키며, 커밋 뒤 공유 상태와 파일에 반영된다. */
 	setConfig: (config: Pick<MontiConfig, "name">) => Promise<void>;
 }

@@ -233,3 +233,14 @@
   - `START-23.2` 플러그인의 `onEvent`가 받은 `monti`에 `withStoredKey`가 없다
 
 </details>
+
+<details>
+<summary><strong><code>START-24</code></strong> 언어 목록이 비어 있거나 잘못된 언어 코드가 들어 있는 스키마로는 시작하거나 마이그레이션할 수 없다</summary>
+
+- **전제**: 비어 있는 DB와, `locales`가 비어 있거나 공백·제어 문자·`/`·`\`·대소문자 무시 중복이 들어 있는 스키마가 있다
+- **행동**: 각 스키마로 `startMonti`와 `migrateMonti`를 실행한다
+- **결과**:
+  - `START-24.1` `startMonti`와 `migrateMonti` 호출 모두 `BAD_REQUEST` 오류를 던진다
+  - `START-24.2` DB에 `migrations` 테이블이 만들어지지 않는다
+
+</details>

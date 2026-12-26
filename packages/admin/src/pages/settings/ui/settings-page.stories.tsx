@@ -6,6 +6,7 @@ import type { Schema } from "../../../data/types.ts";
 import { type AdminPluginPageProps, defineAdminPlugin } from "../../../entities/plugin/plugin.ts";
 import { configQueries } from "../../../entities/schema/api/queries.ts";
 import { createPendingGate, createStoryQueryClient, ignoreCaughtError } from "../../../fixtures/story-helpers.ts";
+import type { AdminClient } from "../../../shared/api/client.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { createMemoryClient } from "../../../shared/api/memory-client.ts";
 import { SettingsStoryHost } from "./settings-story-host.tsx";
@@ -75,9 +76,11 @@ function createConfigSpyClient(onCall: (input: { name?: string }) => Promise<voi
 	return base;
 }
 
+type SchemaUpdateCall = Parameters<AdminClient["schema"]["update"]>[0];
+
 function createSchemaSpyClient(
 	base: ReturnType<typeof createMemoryClient>,
-	onCall: (input: Schema) => Promise<void> | void,
+	onCall: (input: SchemaUpdateCall) => Promise<void> | void,
 ) {
 	const origUpdate = base.schema.update;
 	base.schema.update = async (input) => {
@@ -232,7 +235,7 @@ export const AdmSet4: Story = {
 	},
 };
 
-let set5SchemaCalls: Schema[] = [];
+let set5SchemaCalls: SchemaUpdateCall[] = [];
 let set5OriginalCollections: Schema["collections"] = {};
 export const AdmSet5: Story = {
 	name: "ADM-SET-5 언어 탭에서 콘텐츠 언어 목록과 원문 라벨을 보여 주고 개발 서버에서 새 언어를 추가한다",
@@ -266,7 +269,7 @@ export const AdmSet5: Story = {
 	},
 };
 
-let set6SchemaCalls: Schema[] = [];
+let set6SchemaCalls: SchemaUpdateCall[] = [];
 let set6OriginalCollections: Schema["collections"] = {};
 export const AdmSet6: Story = {
 	name: "ADM-SET-6 개발 서버의 언어 탭에서 보조 언어 순서를 옮겨 저장하고 첫 번째 원문 언어 자리는 고정한다",
@@ -299,7 +302,7 @@ export const AdmSet6: Story = {
 	},
 };
 
-let set7SchemaCalls: Schema[] = [];
+let set7SchemaCalls: SchemaUpdateCall[] = [];
 let set7OriginalCollections: Schema["collections"] = {};
 export const AdmSet7: Story = {
 	name: "ADM-SET-7 개발 서버의 언어 탭에서 원문으로 정하기 확인 대화창에서 승인하면 첫 번째 언어로 옮긴다",
@@ -386,7 +389,7 @@ export const AdmSet8: Story = {
 	},
 };
 
-let set9SchemaCalls: Schema[] = [];
+let set9SchemaCalls: SchemaUpdateCall[] = [];
 let set9OriginalCollections: Schema["collections"] = {};
 export const AdmSet9: Story = {
 	name: "ADM-SET-9 개발 서버의 언어 탭에서 언어 빼기 확인 대화창에서 승인하면 해당 언어가 제외된다",

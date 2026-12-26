@@ -90,18 +90,22 @@ interface StageCopy {
 }
 
 /**
- * 단계의 `setSchema`: 잠금을 잡은 뒤의 이전 스키마를 돌려준다. 이 단계가 아직 바꾸지 않았으면 단계를 만들 때 본 사본은
- * 앞선 단계의 커밋 전일 수 있으므로 공유 스키마를 본다. 받은 스키마는 사본으로 담아, 호출자가 고쳐도 엔진이 바뀌지 않는다.
+ * 단계의 `setSchema`: 잠금을 잡은 뒤의 최신 이전 스키마를 `change`에 넘겨 다음 스키마를 계산한다. 이 단계가 아직 바꾸지
+ * 않았으면 단계를 만들 때 본 사본은 앞선 단계의 커밋 전일 수 있으므로 공유 스키마를 본다. 계산된 스키마는 사본으로 담아,
+ * 호출자가 고쳐도 엔진이 바뀌지 않는다. `change`가 던지면 사본과 파일 변경을 건드리지 않는다.
  */
 function schemaSetter(shared: MontiState, copy: StageCopy, files: ReturnType<typeof fileChanges>, lock: ChangeLock) {
-	return async function setSchema(db: Transaction<Database>, schema: Schema): Promise<Schema> {
+	return async function setSchema(
+		db: Transaction<Database>,
+		change: (previous: Schema) => Schema,
+	): Promise<{ previous: Schema; next: Schema }> {
 		allowChanges(copy.config);
 		await lock.hold(db);
 		const previous = copy.schemaSet ? copy.schema : shared.schema;
-		const stored = structuredClone(schema);
+		const stored = structuredClone(change(previous));
 		Object.assign(copy, { schema: stored, schemaSet: true });
 		files.add(schemaChange(shared, stored));
-		return previous;
+		return { previous, next: stored };
 	};
 }
 
