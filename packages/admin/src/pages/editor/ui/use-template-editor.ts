@@ -60,6 +60,13 @@ export function useTemplateEditor({
 	nameRef.current = name;
 	const contentRef = useRef(content);
 	contentRef.current = content;
+	const mountedRef = useRef(true);
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+		};
+	}, []);
 
 	const dirty = useMemo(() => isTemplateDirty(base, { name, content }), [base, content, name]);
 	const dirtyRef = useRef(dirty);
@@ -124,9 +131,10 @@ export function useTemplateEditor({
 				try {
 					if (persisted === null) {
 						const created = await client.templates.create({ collection, name: trimmed, content: sentContent });
+						await invalidateRelated();
+						if (!mountedRef.current) return;
 						applySaved(created, sentName);
 						onAdopt(created.id);
-						await invalidateRelated();
 						onNotify(m.templates.created);
 						onOpenTemplate({ id: created.id, replace: true });
 						return;
@@ -138,11 +146,13 @@ export function useTemplateEditor({
 						content: sentContent,
 						expected_updated_at: expected,
 					});
+					await invalidateRelated();
+					if (!mountedRef.current) return;
 					applySaved(updated, sentName);
 					setConflictLatest(null);
-					await invalidateRelated();
 					onNotify(m.templates.saved);
 				} catch (error) {
+					if (!mountedRef.current) return;
 					if (error instanceof AdminClientError && error.code === "CONFLICT") {
 						if (persisted === null) {
 							setNameError(m.templates.duplicateError);
@@ -150,6 +160,7 @@ export function useTemplateEditor({
 						}
 						const expected = overrideExpected ?? persisted.updated_at;
 						const latest = await client.templates.get({ id: persisted.id }).catch(() => null);
+						if (!mountedRef.current) return;
 						if (latest === null) {
 							onNotify(m.errors.CONFLICT);
 							return;
@@ -208,11 +219,13 @@ export function useTemplateEditor({
 		void lock.run(async () => {
 			try {
 				await client.templates.delete({ id });
+				await invalidateRelated();
+				if (!mountedRef.current) return;
 				setDeleteOpen(false);
 				dirtyRef.current = false;
-				await invalidateRelated();
 				onBack();
 			} catch (error) {
+				if (!mountedRef.current) return;
 				setDeleteOpen(false);
 				onNotify(errorMessage(m, error));
 			}

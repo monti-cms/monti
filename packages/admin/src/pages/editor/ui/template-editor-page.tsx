@@ -84,6 +84,7 @@ interface TemplateEditorLoaderProps extends TemplateEditorPageProps {
 function TemplateEditorLoader(props: TemplateEditorLoaderProps) {
 	const client = useAdminClient();
 	const isNewSession = useRef(props.id === NEW_TEMPLATE).current;
+	const [adopted, setAdopted] = useState(false);
 	useStatusBarContext({ screen: "other" });
 
 	const schemaQuery = useQuery(schemaQueries.get(client));
@@ -93,6 +94,13 @@ function TemplateEditorLoader(props: TemplateEditorLoaderProps) {
 		retry: false,
 	});
 	const bodyCollections = useMemo(() => templateBodyCollections(schemaQuery.data), [schemaQuery.data]);
+	const handleAdopt = useCallback(
+		(nextId: string) => {
+			setAdopted(true);
+			props.onAdopt(nextId);
+		},
+		[props.onAdopt],
+	);
 
 	if (schemaQuery.data === undefined) {
 		return (
@@ -104,12 +112,13 @@ function TemplateEditorLoader(props: TemplateEditorLoaderProps) {
 		);
 	}
 	if (isNewSession) {
-		if (bodyCollections.length === 0) {
+		if (!adopted && bodyCollections.length === 0) {
 			return <TemplateFallbackState kind="noBodyCollections" onBack={props.onBack} onRetry={() => undefined} />;
 		}
 		return (
 			<TemplateEditorView
 				{...props}
+				onAdopt={handleAdopt}
 				schema={schemaQuery.data}
 				bodyCollections={bodyCollections}
 				initialTemplate={null}

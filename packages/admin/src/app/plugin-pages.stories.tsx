@@ -8,7 +8,7 @@ import { type AdminPlugin, type AdminPluginPageProps, defineAdminPlugin } from "
 import { idOf } from "../fixtures/builders.ts";
 import { conversationOf } from "../fixtures/conversation.ts";
 import { mdxPlugin } from "../fixtures/plugins.tsx";
-import { ignoreCaughtError } from "../fixtures/story-helpers.ts";
+import { createPendingGate, ignoreCaughtError } from "../fixtures/story-helpers.ts";
 import { AdminClientError } from "../shared/api/client.ts";
 import { createMemoryClient, type MemoryClient } from "../shared/api/memory-client.ts";
 import { createAdminQueryClient } from "../shared/api/provider.tsx";
@@ -621,21 +621,21 @@ export const AdmApp23: Story = {
 	},
 };
 
+function createGatedTemplateCreateClient() {
+	const gate = createPendingGate();
+	const client = createMemoryClient();
+	const origCreate = client.templates.create;
+	client.templates.create = async (input) => {
+		await gate.wait();
+		return origCreate(input);
+	};
+	return { client, release: gate.release };
+}
+
 export const RegressionCreateTemplateKeepsToastAndMidFlightEdits: Story = {
 	name: "회귀: 새 템플릿을 저장해 주소가 교체돼도 완료 토스트와 저장 중 입력한 초안이 유지된다",
 	render: () => {
-		const [state] = useState(() => {
-			let release: (() => void) | null = null;
-			const client = createMemoryClient();
-			const origCreate = client.templates.create;
-			client.templates.create = async (input) => {
-				await new Promise<void>((resolve) => {
-					release = resolve;
-				});
-				return origCreate(input);
-			};
-			return { client, release: () => release?.() };
-		});
+		const [state] = useState(createGatedTemplateCreateClient);
 		(window as unknown as { __appRegCreate?: () => void }).__appRegCreate = state.release;
 		return (
 			<PluginAppHost
@@ -661,5 +661,42 @@ export const RegressionCreateTemplateKeepsToastAndMidFlightEdits: Story = {
 		});
 		expect(await canvas.findByText("템플릿을 만들었어요")).toBeVisible();
 		expect(canvas.getByRole("textbox", { name: "제목" })).toHaveValue("새 공지 틀 이어쓰기");
+	},
+};
+
+export const RegressionLateCreateDoesNotClobberNextTemplate: Story = {
+	name: "회귀: 새 템플릿 저장 중 나가서 다른 템플릿을 편집할 때 늦은 생성 응답이 주소를 덮어쓰지 않는다",
+	render: () => {
+		const [state] = useState(createGatedTemplateCreateClient);
+		(window as unknown as { __appRegLateRelease?: () => void }).__appRegLateRelease = state.release;
+		return (
+			<PluginAppHost
+				initialEntries={["/tools/templates/new"]}
+				plugins={[]}
+				client={state.client}
+				onHistory={(history) => {
+					(window as unknown as { __appRegLateHistory?: RouterHistory }).__appRegLateHistory = history;
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		const title = await canvas.findByRole("textbox", { name: "제목" });
+		await userEvent.type(title, "늦게 끝날 틀");
+		await userEvent.click(canvas.getByRole("button", { name: "저장" }));
+		await waitFor(() => expect(canvas.getByRole("button", { name: "저장" })).toBeDisabled());
+		await userEvent.click(canvas.getByRole("button", { name: "목록으로" }));
+		const dialog = await screen.findByRole("alertdialog");
+		await userEvent.click(within(dialog).getByRole("button", { name: "나가기" }));
+		await canvas.findByText("공지 틀");
+		await userEvent.click(canvas.getByText("공지 틀").closest("tr") as HTMLElement);
+		const secondTitle = await canvas.findByRole("textbox", { name: "제목" });
+		await userEvent.type(secondTitle, " 편집 중");
+		(window as unknown as { __appRegLateRelease?: () => void }).__appRegLateRelease?.();
+		await new Promise((resolve) => setTimeout(resolve, 150));
+		expect((window as unknown as { __appRegLateHistory?: RouterHistory }).__appRegLateHistory?.location.pathname).toBe(
+			`/tools/templates/${TEMPLATE_FIRST}`,
+		);
+		expect(canvas.getByRole("textbox", { name: "제목" })).toHaveValue("공지 틀 편집 중");
 	},
 };

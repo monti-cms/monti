@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type {
 	CoreApiKey as ApiKey,
 	Doc,
@@ -6,6 +7,8 @@ import type {
 } from "../../../data/types.ts";
 import { AdminClientError } from "../client.ts";
 import { found, type Handlers, replaced } from "./store.ts";
+
+const isoTimestamp = z.iso.datetime({ offset: true });
 
 // `schema` · `config` · `keys` · `templates` · `session`의 메모리 작업.
 // 키의 비밀값은 저장하지 않고 끝 네 자리만 남긴다(core도 원문을 돌려주지 않는다). 흉내 내지 않는 것: `keys.check`는 서비스에
@@ -92,9 +95,10 @@ export const templates: Handlers<"templates"> = {
 		}
 		const template = found(state.templates, input.id, "템플릿");
 		if (input.expected_updated_at !== undefined) {
-			const expectedMs = new Date(input.expected_updated_at).getTime();
-			if (Number.isNaN(expectedMs)) throw new AdminClientError("BAD_REQUEST", "올바른 시각 형식이 아니다");
-			if (expectedMs !== template.updated_at.getTime()) {
+			if (!isoTimestamp.safeParse(input.expected_updated_at).success) {
+				throw new AdminClientError("BAD_REQUEST", "올바른 ISO 8601 시각 형식이 아니다");
+			}
+			if (new Date(input.expected_updated_at).getTime() !== template.updated_at.getTime()) {
 				throw new AdminClientError("CONFLICT", "읽어 둔 뒤 다른 수정이 먼저 저장되었다");
 			}
 		}
