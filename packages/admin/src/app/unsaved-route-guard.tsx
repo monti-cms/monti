@@ -1,6 +1,6 @@
 import { useBlocker } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import type { LeaveCheck, LeaveGuard } from "../pages/editor/index.ts";
+import type { LeaveCheck, LeaveGuard } from "../shared/lib/leave-guard.ts";
 
 interface RouteLocationLike {
 	pathname: string;

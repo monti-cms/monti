@@ -59,11 +59,19 @@ export interface AdminPluginToolsTab extends PluginPageSpec {
 	Component: ComponentType<AdminPluginPageProps>;
 }
 
+/** 설정 화면 탭 줄에 서고 `#/settings/<플러그인>/<탭>`으로 열리는 플러그인 설정 탭 하나. */
+export interface AdminPluginSettingsTab extends PluginPageSpec {
+	icon?: LucideIcon;
+	Component: ComponentType<AdminPluginPageProps>;
+}
+
 /** 화면 확장 플러그인. `name`이 겹치면 먼저 등록한 것만 쓴다. */
-export interface AdminPlugin extends PluginSpec<AdminStatusBarItem, AdminPluginPage, AdminPluginToolsTab> {
+export interface AdminPlugin
+	extends PluginSpec<AdminStatusBarItem, AdminPluginPage, AdminPluginToolsTab, AdminPluginSettingsTab> {
 	name: string;
 	pages?: readonly AdminPluginPage[];
 	toolsTabs?: readonly AdminPluginToolsTab[];
+	settingsTabs?: readonly AdminPluginSettingsTab[];
 	statusBar?: readonly AdminStatusBarItem[];
 	diagnoseEntry?: (context: AdminDiagnoseContext) => readonly AdminDiagnostic[];
 }

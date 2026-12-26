@@ -1,28 +1,7 @@
-import {
-	Icon,
-	MontiEyes,
-	SegmentedControl,
-	Sidebar,
-	SidebarGroup,
-	SidebarItem,
-	Skeleton,
-	WorkspaceShell,
-} from "@monti-cms/ui";
+import { MontiEyes, Sidebar, SidebarGroup, SidebarItem, Skeleton, Toast, WorkspaceShell } from "@monti-cms/ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import {
-	FileText,
-	Image,
-	MessageSquare,
-	Monitor,
-	Moon,
-	Puzzle,
-	SlidersHorizontal,
-	Sun,
-	Tag,
-	Trash2,
-	Wrench,
-} from "lucide-react";
+import { FileText, Image, MessageSquare, Puzzle, SlidersHorizontal, Tag, Trash2, Wrench } from "lucide-react";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { entryQueries } from "../entities/entry/api/queries.ts";
 import { mediaQueries } from "../entities/media/api/queries.ts";
@@ -38,6 +17,7 @@ import { configQueries, schemaQueries } from "../entities/schema/api/queries.ts"
 import { trashQueries } from "../entities/trash/api/queries.ts";
 import { useAdminClient } from "../shared/api/provider.tsx";
 import { useMessages } from "../shared/i18n/i18n.tsx";
+import { AppNoticeProvider, useAppNoticeValue, useOptionalAppNotice } from "../shared/lib/app-notice.tsx";
 import { usePref } from "../shared/settings/prefs.ts";
 import { SessionGuard } from "./session-guard.tsx";
 
@@ -135,7 +115,6 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 	const active = useActive();
 	const plugins = usePlugins();
 	const pluginPages = useMemo(() => resolvePluginPages(plugins), [plugins]);
-	const [screenMode, setScreenMode] = usePref("screenMode");
 	const collections = Object.entries(schema.data?.collections ?? {});
 	const counts = useMenuCounts(collections.map(([name]) => name));
 
@@ -155,42 +134,23 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 			onToggle={onToggle}
 			toggleLabel={collapsed ? m.nav.openSidebar : m.nav.closeSidebar}
 			footer={
-				<>
-					{/* 화면 모드는 설정 화면이 생기면 그리로 옮긴다. */}
-					{collapsed ? null : (
-						<div className="px-1">
-							<SegmentedControl
-								iconOnly
-								fullWidth
-								aria-label={m.theme.label}
-								value={screenMode}
-								onValueChange={(value) => setScreenMode(value as typeof screenMode)}
-								options={[
-									{ value: "system", label: <Icon icon={Monitor} size="sm" />, ariaLabel: m.theme.system },
-									{ value: "light", label: <Icon icon={Sun} size="sm" />, ariaLabel: m.theme.light },
-									{ value: "dark", label: <Icon icon={Moon} size="sm" />, ariaLabel: m.theme.dark },
-								]}
-							/>
-						</div>
-					)}
-					<SidebarGroup>
-						<SidebarItem
-							icon={Trash2}
-							count={counts.trash}
-							active={active === "trash"}
-							onClick={() => navigate({ to: "/trash" })}
-						>
-							{m.nav.trash}
-						</SidebarItem>
-						<SidebarItem
-							icon={SlidersHorizontal}
-							active={active === "settings"}
-							onClick={() => navigate({ to: "/settings/$tab", params: { tab: "site" } })}
-						>
-							{m.nav.settings}
-						</SidebarItem>
-					</SidebarGroup>
-				</>
+				<SidebarGroup>
+					<SidebarItem
+						icon={Trash2}
+						count={counts.trash}
+						active={active === "trash"}
+						onClick={() => navigate({ to: "/trash" })}
+					>
+						{m.nav.trash}
+					</SidebarItem>
+					<SidebarItem
+						icon={SlidersHorizontal}
+						active={active === "settings"}
+						onClick={() => navigate({ to: "/settings/$tab", params: { tab: "site" } })}
+					>
+						{m.nav.settings}
+					</SidebarItem>
+				</SidebarGroup>
 			}
 		>
 			<SidebarGroup>
@@ -258,18 +218,19 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 }
 
 export function AdminFrame({ children }: { children: ReactNode }) {
-	return (
-		<SessionGuard>
-			<StatusBarProvider>
-				<FrameShell>{children}</FrameShell>
-			</StatusBarProvider>
-		</SessionGuard>
+	const hasAppNotice = useOptionalAppNotice() !== null;
+	const inner = (
+		<StatusBarProvider>
+			<FrameShell>{children}</FrameShell>
+		</StatusBarProvider>
 	);
+	return <SessionGuard>{hasAppNotice ? inner : <AppNoticeProvider>{inner}</AppNoticeProvider>}</SessionGuard>;
 }
 
 function FrameShell({ children }: { children: ReactNode }) {
 	const [collapsed, setCollapsed] = usePref("sidebarCollapsed");
 	const { popup, floatingBarOpen } = useStatusBarState();
+	const appNotice = useAppNoticeValue();
 
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
@@ -288,7 +249,23 @@ function FrameShell({ children }: { children: ReactNode }) {
 			offsetFloatingBar={floatingBarOpen}
 			floatingPanel={popup === null ? undefined : <StatusBarFloating />}
 		>
-			<div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+			<div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+				{children}
+				{appNotice ? (
+					<div
+						data-slot="app-frame-toast"
+						className={
+							floatingBarOpen
+								? "motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 bottom-18 z-40 flex justify-center transition-[bottom] duration-150 ease-out *:pointer-events-auto motion-safe:animate-in motion-reduce:transition-none"
+								: "motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 bottom-4 z-40 flex justify-center transition-[bottom] duration-150 ease-out *:pointer-events-auto motion-safe:animate-in motion-reduce:transition-none"
+						}
+					>
+						<Toast>
+							<span>{appNotice.message}</span>
+						</Toast>
+					</div>
+				) : null}
+			</div>
 			<StatusBarView />
 		</WorkspaceShell>
 	);

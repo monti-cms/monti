@@ -1,6 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { resolvePluginPages, resolvePluginToolsTabs } from "./pages.ts";
+import { resolvePluginPages, resolvePluginSettingsTabs, resolvePluginToolsTabs } from "./pages.ts";
 import type { PluginSpec } from "./types.ts";
+
+const UNSAFE_SEGMENTS = [
+	"",
+	"a/b",
+	"a\\b",
+	"a b",
+	"ctrl\x1fseg",
+	"del\x7fseg",
+	"c1\u0085seg",
+	"c1\u009fseg",
+	".",
+	"..",
+	"bad\uD800seg",
+];
 
 describe("사이드바 플러그인 페이지", () => {
 	it("ADM-PLG-17 등록된 플러그인의 사이드바 페이지를 등록 순서대로 추리고 겹치는 항목은 먼저 등록한 것만 남긴다", () => {
@@ -103,35 +117,14 @@ describe("도구 화면 플러그인 탭", () => {
 
 	it("ADM-PLG-28 주소에 쓸 수 없거나 내장 도구 이름과 겹치는 플러그인 도구 탭은 제외된다", () => {
 		const plugins: PluginSpec[] = [
-			{ name: "", toolsTabs: [{ id: "ok", label: "빈 플러그인" }] },
-			{ name: "@monti-cms/transfer", toolsTabs: [{ id: "data", label: "슬래시 플러그인" }] },
-			{ name: "bad\\name", toolsTabs: [{ id: "data", label: "역슬래시 플러그인" }] },
-			{ name: "has space", toolsTabs: [{ id: "data", label: "공백 플러그인" }] },
-			{ name: "ctrl\x00name", toolsTabs: [{ id: "data", label: "제어문자 플러그인" }] },
-			{ name: "c1\u0085plugin", toolsTabs: [{ id: "data", label: "C1 플러그인" }] },
-			{ name: ".", toolsTabs: [{ id: "data", label: "점 플러그인" }] },
-			{ name: "..", toolsTabs: [{ id: "data", label: "두점 플러그인" }] },
-			{ name: "bad\uD800plugin", toolsTabs: [{ id: "data", label: "대리문자 플러그인" }] },
-			{ name: "keys", toolsTabs: [{ id: "extra", label: "소문자 keys" }] },
-			{ name: "Keys", toolsTabs: [{ id: "extra", label: "대문자 Keys" }] },
-			{ name: "templates", toolsTabs: [{ id: "extra", label: "소문자 templates" }] },
-			{ name: "Templates", toolsTabs: [{ id: "extra", label: "대문자 Templates" }] },
+			...UNSAFE_SEGMENTS.map((name) => ({ name, toolsTabs: [{ id: "data", label: "불량 플러그인" }] })),
+			...["keys", "Keys", "templates", "Templates"].map((name) => ({
+				name,
+				toolsTabs: [{ id: "extra", label: "예약 이름" }],
+			})),
 			{
 				name: "transfer",
-				toolsTabs: [
-					{ id: "", label: "빈 탭" },
-					{ id: "a/b", label: "슬래시 탭" },
-					{ id: "a\\b", label: "역슬래시 탭" },
-					{ id: "a b", label: "공백 탭" },
-					{ id: "ctrl\x1ftab", label: "제어문자 탭" },
-					{ id: "del\x7ftab", label: "DEL 제어문자 탭" },
-					{ id: "c1\u0085tab", label: "C1 NEL 탭" },
-					{ id: "c1\u009ftab", label: "C1 APC 탭" },
-					{ id: ".", label: "점 탭" },
-					{ id: "..", label: "두점 탭" },
-					{ id: "bad\uD800tab", label: "대리문자 탭" },
-					{ id: "data", label: "정상 도구 탭" },
-				],
+				toolsTabs: [...UNSAFE_SEGMENTS.map((id) => ({ id, label: "불량 탭" })), { id: "data", label: "정상 도구 탭" }],
 			},
 		];
 		// ADM-PLG-28.1
@@ -152,5 +145,50 @@ describe("도구 화면 플러그인 탭", () => {
 			["alpha:b", "c"],
 		]);
 		expect(resolved[0]?.routeKey).not.toBe(resolved[1]?.routeKey);
+	});
+});
+
+describe("설정 화면 플러그인 탭", () => {
+	it("ADM-PLG-29 등록된 플러그인의 설정 탭을 등록 순서대로 추리고 겹치는 항목은 먼저 등록한 것만 남긴다", () => {
+		const plugins: PluginSpec[] = [
+			{
+				name: "search",
+				settingsTabs: [
+					{ id: "index", label: "검색 1" },
+					{ id: "index", label: "검색 2" },
+				],
+			},
+			{ name: "seo", settingsTabs: [{ id: "rules", label: "SEO 규칙" }] },
+			{ name: "search", settingsTabs: [{ id: "extra", label: "추가 탭" }] },
+		];
+		const resolved = resolvePluginSettingsTabs(plugins);
+		// ADM-PLG-29.1
+		expect(resolved.map(({ key, label }) => [key, label])).toEqual([
+			["search:index", "검색 1"],
+			["seo:rules", "SEO 규칙"],
+		]);
+		// ADM-PLG-29.2
+		expect(resolved.some((item) => item.key === "search:extra")).toBe(false);
+	});
+
+	it("ADM-PLG-30 주소에 쓸 수 없거나 내장 설정 이름과 겹치는 플러그인 설정 탭은 제외된다", () => {
+		const plugins: PluginSpec[] = [
+			...UNSAFE_SEGMENTS.map((name) => ({ name, settingsTabs: [{ id: "index", label: "불량 플러그인" }] })),
+			...["site", "Site", "languages", "collections", "admin", "ADMIN"].map((name) => ({
+				name,
+				settingsTabs: [{ id: "extra", label: "예약 이름" }],
+			})),
+			{
+				name: "search",
+				settingsTabs: [
+					...UNSAFE_SEGMENTS.map((id) => ({ id, label: "불량 탭" })),
+					{ id: "index", label: "정상 설정 탭" },
+				],
+			},
+		];
+		// ADM-PLG-30.1
+		expect(resolvePluginSettingsTabs(plugins).map(({ key, label }) => [key, label])).toEqual([
+			["search:index", "정상 설정 탭"],
+		]);
 	});
 });

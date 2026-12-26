@@ -38,16 +38,19 @@ function inSavedOrder<T extends { key: string }>(items: readonly T[], savedOrder
 	return [...saved, ...byKey.values()];
 }
 
-/** 플러그인들이 등록한 항목을 지금 맥락으로 풀어, 저장된 차례 → 나머지 등록 차례로 놓는다. */
+/** 플러그인들이 등록한 항목을 지금 맥락으로 풀어, 숨김 목록을 제외하고 저장된 차례 → 나머지 등록 차례로 놓는다. */
 export function resolveStatusBarItems<I extends StatusBarItemSpec>(
 	plugins: readonly PluginSpec<I>[],
 	context: AdminPluginContext,
 	savedOrder: readonly string[] = [],
+	savedHidden: readonly string[] = [],
 ): ResolvedStatusBarItem<I>[] {
+	const hidden = new Set(savedHidden);
 	const entries = firstOfEach(plugins, (plugin) => plugin.name).flatMap((plugin) =>
 		(plugin.statusBar ?? []).map((item) => ({ plugin: plugin.name, item, key: `${plugin.name}:${item.id}` })),
 	);
-	const resolved = firstOfEach(entries, (entry) => entry.key).flatMap(({ plugin, item }) => {
+	const resolved = firstOfEach(entries, (entry) => entry.key).flatMap(({ plugin, item, key }) => {
+		if (hidden.has(key)) return [];
 		const found = resolveItem(plugin, item, context);
 		return found === null ? [] : [found];
 	});

@@ -42,6 +42,8 @@ export interface TranslationSeen {
 /** 화면 하나가 받는 데모 데이터 전부. 글은 작업본(원문 언어)이고 `locales`가 언어별 상태다. */
 export interface Fixtures {
 	siteName: string;
+	/** 개발 서버 여부(`config.dev`). `true`일 때만 `config.update`·`schema.update`를 허용한다. */
+	dev: boolean;
 	/** 사이트 설정의 말투와 규칙 · 주소의 언어 표시. core의 `config`에는 아직 없는 값이라 데모에서만 쥔다. */
 	siteRules: SiteRules;
 	admin: { id: string; email: string };
