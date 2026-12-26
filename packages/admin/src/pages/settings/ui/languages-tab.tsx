@@ -15,11 +15,12 @@ import {
 } from "@monti-cms/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ellipsis, Plus } from "lucide-react";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { configQueries, schemaQueries } from "../../../entities/schema/api/queries.ts";
+import { isSameActiveSession, sessionEpochOf } from "../../../entities/session/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
-import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
+import { useScopedWriteLock } from "../../../shared/lib/use-write-lock.ts";
 import { addLocale, makeSourceLocale, moveLocale, removeLocale, validateNewLocale } from "../model/settings-model.ts";
 import { SettingsLoadError } from "./settings-load-error.tsx";
 
@@ -42,7 +43,14 @@ export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 	const client = useAdminClient();
 	const queryClient = useQueryClient();
 	const m = useMessages();
-	const lock = useWriteLock();
+	const lock = useScopedWriteLock(queryClient, "settings.schema");
+	const mountedRef = useRef(true);
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+		};
+	}, []);
 
 	const schemaQuery = useQuery(schemaQueries.get(client));
 	const configQuery = useQuery(configQueries.get(client));
@@ -70,15 +78,18 @@ export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 
 	const commitLocales = (nextLocales: string[], onSuccess?: () => void) => {
 		setServerError(null);
+		const epochAtStart = sessionEpochOf(queryClient);
 		void lock.run(async () => {
 			try {
 				const updated = await client.schema.update({ ...schema, locales: nextLocales });
+				if (!isSameActiveSession(queryClient, epochAtStart)) return;
 				queryClient.setQueryData(schemaQueries.get(client).queryKey, updated);
 				await queryClient.invalidateQueries({ queryKey: schemaQueries.all });
+				if (!mountedRef.current) return;
 				onSuccess?.();
 				onNotify(m.settings.saved);
 			} catch (error) {
-				setServerError(errorMessage(m, error));
+				if (mountedRef.current) setServerError(errorMessage(m, error));
 			}
 		});
 	};
@@ -191,9 +202,9 @@ export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 							</div>
 						</Field>
 					</form>
-				) : (
+				) : configQuery.data?.dev === false ? (
 					<p className="m-0 text-ink-soft text-type-caption">{m.settings.devOnlyNote}</p>
-				)}
+				) : null}
 			</PageSection>
 
 			<ConfirmDialog

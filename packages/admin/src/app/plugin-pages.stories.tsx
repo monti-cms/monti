@@ -973,3 +973,102 @@ export const AdmApp29: Story = {
 		);
 	},
 };
+
+let regLangLockCalls = 0;
+let regLangLockRelease: (() => void) | null = null;
+export const RegressionLanguageLockSurvivesTabSwitch: Story = {
+	name: "회귀: 언어 저장 중 다른 설정 탭을 다녀와도 쓰기 잠금이 유지되어 중복 요청으로 변경이 유실되지 않는다",
+	render: () => {
+		const [client] = useState(() => {
+			regLangLockCalls = 0;
+			const gate = createPendingGate();
+			regLangLockRelease = gate.release;
+			const base = createMemoryClient({ dev: true });
+			base.updateSnapshot((prev) => ({ ...prev, schema: { ...prev.schema, locales: ["ko", "en"] } }));
+			const origUpdate = base.schema.update;
+			base.schema.update = async (input) => {
+				regLangLockCalls += 1;
+				await gate.wait();
+				return origUpdate(input);
+			};
+			return base;
+		});
+		return <PluginAppHost initialEntries={["/settings/languages"]} plugins={[]} client={client} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await userEvent.type(await canvas.findByRole("textbox", { name: "새 언어 코드" }), "ja");
+		await userEvent.click(canvas.getByRole("button", { name: "언어 추가" }));
+		await userEvent.click(canvas.getByRole("tab", { name: "사이트" }));
+		await canvas.findByRole("textbox", { name: "사이트 이름" });
+		await userEvent.click(canvas.getByRole("tab", { name: "언어" }));
+		const addButton = await canvas.findByRole("button", { name: "언어 추가" });
+		expect(addButton).toBeDisabled();
+		expect(canvas.getByRole("textbox", { name: "새 언어 코드" })).toBeDisabled();
+		regLangLockRelease?.();
+		await waitFor(() => expect(canvasElement.querySelector('[data-locale="ja"]')).not.toBeNull());
+		expect(regLangLockCalls).toBe(1);
+	},
+};
+
+let regLateWriteRelease: (() => void) | null = null;
+let regLateWriteSchemaGetAfterSignOut = 0;
+let regLateWriteTrack = false;
+export const RegressionLateLanguageWriteAfterSignOutDoesNotResurrectCache: Story = {
+	name: "회귀: 로그아웃 뒤 늦게 도착한 언어 저장 응답이 비워진 스키마 캐시를 되살리지 않는다",
+	render: () => {
+		const [client] = useState(() => {
+			regLateWriteSchemaGetAfterSignOut = 0;
+			regLateWriteTrack = false;
+			const gate = createPendingGate();
+			regLateWriteRelease = gate.release;
+			const base = createMemoryClient({ dev: true });
+			base.updateSnapshot((prev) => ({ ...prev, schema: { ...prev.schema, locales: ["ko", "en"] } }));
+			const origUpdate = base.schema.update;
+			base.schema.update = async (input) => {
+				await gate.wait();
+				return origUpdate(input);
+			};
+			const origGet = base.schema.get;
+			base.schema.get = async (input) => {
+				if (regLateWriteTrack) regLateWriteSchemaGetAfterSignOut += 1;
+				return origGet(input);
+			};
+			return base;
+		});
+		return (
+			<PluginAppHost
+				initialEntries={["/settings/languages"]}
+				plugins={[]}
+				client={client}
+				onHistory={(history) => {
+					(window as unknown as { __regLateHistory?: RouterHistory }).__regLateHistory = history;
+				}}
+				onQueryClient={(queryClient) => {
+					(window as unknown as { __regLateQueryClient?: QueryClient }).__regLateQueryClient = queryClient;
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		const queryClient = (window as unknown as { __regLateQueryClient?: QueryClient }).__regLateQueryClient;
+		await userEvent.type(await canvas.findByRole("textbox", { name: "새 언어 코드" }), "ja");
+		await userEvent.click(canvas.getByRole("button", { name: "언어 추가" }));
+		await userEvent.click(canvas.getByRole("tab", { name: "관리자" }));
+		await userEvent.click(await canvas.findByRole("button", { name: "로그아웃" }));
+		await waitFor(() =>
+			expect((window as unknown as { __regLateHistory?: RouterHistory }).__regLateHistory?.location.pathname).toBe(
+				"/sign-in",
+			),
+		);
+		regLateWriteTrack = true;
+		regLateWriteRelease?.();
+		await new Promise((resolve) => setTimeout(resolve, 60));
+		const nonSessionQueries =
+			queryClient
+				?.getQueryCache()
+				.getAll()
+				.filter((query) => query.queryKey[0] !== "session") ?? [];
+		expect(nonSessionQueries).toEqual([]);
+		expect(regLateWriteSchemaGetAfterSignOut).toBe(0);
+	},
+};

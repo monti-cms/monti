@@ -2,10 +2,11 @@ import { Banner, Button, ConfirmDialog, Field, Input, PageSection, Skeleton } fr
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { configQueries } from "../../../entities/schema/api/queries.ts";
+import { isSameActiveSession, sessionEpochOf } from "../../../entities/session/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { LeaveCheck, LeaveGuard } from "../../../shared/lib/leave-guard.ts";
-import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
+import { useScopedWriteLock } from "../../../shared/lib/use-write-lock.ts";
 import { SettingsLoadError } from "./settings-load-error.tsx";
 
 export interface SiteTabProps {
@@ -18,7 +19,14 @@ export function SiteTab({ onNotify, leaveGuard }: SiteTabProps) {
 	const client = useAdminClient();
 	const queryClient = useQueryClient();
 	const m = useMessages();
-	const lock = useWriteLock();
+	const lock = useScopedWriteLock(queryClient, "settings.config");
+	const mountedRef = useRef(true);
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+		};
+	}, []);
 	const configQuery = useQuery(configQueries.get(client));
 
 	const savedName = configQuery.data?.name ?? "";
@@ -89,19 +97,23 @@ export function SiteTab({ onNotify, leaveGuard }: SiteTabProps) {
 		}
 		setNameError(null);
 		setServerError(null);
+		const epochAtStart = sessionEpochOf(queryClient);
 		void lock.run(async () => {
 			try {
 				await client.config.update({ name: trimmed });
-				prevSavedRef.current = trimmed;
-				setDraft(trimmed);
-				dirtyRef.current = false;
+				if (!isSameActiveSession(queryClient, epochAtStart)) return;
+				if (mountedRef.current) {
+					prevSavedRef.current = trimmed;
+					setDraft(trimmed);
+					dirtyRef.current = false;
+				}
 				queryClient.setQueryData(configQueries.get(client).queryKey, (prev) =>
 					prev ? { ...prev, name: trimmed } : prev,
 				);
 				await queryClient.invalidateQueries({ queryKey: configQueries.all });
-				onNotify(m.settings.saved);
+				if (mountedRef.current) onNotify(m.settings.saved);
 			} catch (error) {
-				setServerError(errorMessage(m, error));
+				if (mountedRef.current) setServerError(errorMessage(m, error));
 			}
 		});
 	};

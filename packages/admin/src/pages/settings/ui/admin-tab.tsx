@@ -6,7 +6,7 @@ import { usePlugins } from "../../../entities/plugin/ui/plugins-provider.tsx";
 import { sessionQueries, signOut } from "../../../entities/session/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
-import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
+import { useScopedWriteLock } from "../../../shared/lib/use-write-lock.ts";
 import { usePref } from "../../../shared/settings/prefs.ts";
 import { listAdminStatusBarTools, moveStatusBarTool, toggleStatusBarTool } from "../model/settings-model.ts";
 
@@ -20,7 +20,7 @@ export function AdminTab({ onNotify }: AdminTabProps) {
 	const queryClient = useQueryClient();
 	const m = useMessages();
 	const plugins = usePlugins();
-	const lock = useWriteLock();
+	const lock = useScopedWriteLock(queryClient, "settings.signOut");
 
 	const [screenMode, setScreenMode] = usePref("screenMode");
 	const [language, setLanguage] = usePref("language");

@@ -5,6 +5,7 @@ import type { AdminClient } from "../../../shared/api/client.ts";
 
 const SESSION_ALL = ["session"] as const;
 const SESSION_CURRENT = [...SESSION_ALL, "current"] as const;
+const sessionEpochs = new WeakMap<QueryClient, number>();
 
 export const sessionQueries = {
 	all: SESSION_ALL,
@@ -17,12 +18,25 @@ export const sessionQueries = {
 		}),
 };
 
+/** 현재 `QueryClient`의 세션 세대 번호. 로그아웃이 성공할 때마다 증가한다. */
+export function sessionEpochOf(queryClient: QueryClient): number {
+	return sessionEpochs.get(queryClient) ?? 0;
+}
+
+/** 쓰기 시작 시점의 로그인 세션이 아직 유효한지 판별한다. 로그아웃·세션 만료 뒤 도착한 늦은 응답의 캐시 오염을 막는다. */
+export function isSameActiveSession(queryClient: QueryClient, epochAtStart: number): boolean {
+	if (sessionEpochOf(queryClient) !== epochAtStart) return false;
+	const current = queryClient.getQueryData<{ admin: unknown }>(SESSION_CURRENT);
+	return current === undefined || current.admin !== null;
+}
+
 /**
- * 로그아웃한다. `session.delete`가 성공하면 진행 중인 쿼리를 취소하고 세션 캐시를 `{ admin: null }`로 바꾼다.
+ * 로그아웃한다. `session.delete`가 성공하면 세대 번호를 올리고 진행 중인 쿼리를 취소한 뒤 세션 캐시를 `{ admin: null }`로 바꾼다.
  * 보호 쿼리 캐시는 보호 화면이 내려가 옵저버가 없는 시점에 `clearProtectedQueries`로 제거해 불필요한 재호출을 막는다.
  */
 export async function signOut(client: AdminClient, queryClient: QueryClient): Promise<void> {
 	await client.session.delete();
+	sessionEpochs.set(queryClient, sessionEpochOf(queryClient) + 1);
 	await queryClient.cancelQueries();
 	queryClient.setQueryData(SESSION_CURRENT, { admin: null });
 }
