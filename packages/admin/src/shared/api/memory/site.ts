@@ -24,6 +24,12 @@ export const config: Handlers<"config"> = {
 export const keys: Handlers<"keys"> = {
 	list: (state) => ({ out: state.keys }),
 	create: (state, input) => {
+		if (input.service.length === 0 || input.name.length === 0 || input.secret.length === 0) {
+			throw new AdminClientError("BAD_REQUEST", "서비스·이름·비밀값은 비어 있을 수 없다");
+		}
+		if (state.keys.some((item) => item.name === input.name)) {
+			throw new AdminClientError("CONFLICT", `같은 이름의 키가 이미 있다: ${input.name}`);
+		}
 		const key: ApiKey = {
 			id: crypto.randomUUID(),
 			service: input.service,
@@ -34,7 +40,13 @@ export const keys: Handlers<"keys"> = {
 		return { out: key, next: { ...state, keys: [key, ...state.keys] } };
 	},
 	update: (state, input) => {
+		if (input.name.length === 0 || input.secret === "") {
+			throw new AdminClientError("BAD_REQUEST", "이름과 비밀값은 비어 있을 수 없다");
+		}
 		const key = found(state.keys, input.id, "키");
+		if (state.keys.some((item) => item.id !== input.id && item.name === input.name)) {
+			throw new AdminClientError("CONFLICT", `같은 이름의 키가 이미 있다: ${input.name}`);
+		}
 		const next = { ...key, name: input.name, last4: input.secret?.slice(-4) ?? key.last4 };
 		return { out: next, next: { ...state, keys: replaced(state.keys, input.id, () => next) } };
 	},
@@ -54,6 +66,15 @@ export const templates: Handlers<"templates"> = {
 	}),
 	get: (state, input) => ({ out: found(state.templates, input.id, "템플릿") }),
 	create: (state, input) => {
+		if (!Object.hasOwn(state.schema.collections, input.collection)) {
+			throw new AdminClientError("BAD_REQUEST", `"${input.collection}" 컬렉션이 없다`);
+		}
+		if (input.name.length === 0) {
+			throw new AdminClientError("BAD_REQUEST", "템플릿 이름은 비어 있을 수 없다");
+		}
+		if (state.templates.some((item) => item.collection === input.collection && item.name === input.name)) {
+			throw new AdminClientError("CONFLICT", `같은 이름의 템플릿이 이미 있다: ${input.name}`);
+		}
 		const now = new Date();
 		const template: Template = {
 			id: crypto.randomUUID(),
@@ -66,12 +87,29 @@ export const templates: Handlers<"templates"> = {
 		return { out: template, next: { ...state, templates: [template, ...state.templates] } };
 	},
 	update: (state, input) => {
+		if (input.name === "") {
+			throw new AdminClientError("BAD_REQUEST", "템플릿 이름은 비어 있을 수 없다");
+		}
 		const template = found(state.templates, input.id, "템플릿");
+		if (
+			input.expected_updated_at !== undefined &&
+			new Date(input.expected_updated_at).getTime() !== template.updated_at.getTime()
+		) {
+			throw new AdminClientError("CONFLICT", "읽어 둔 뒤 다른 수정이 먼저 저장되었다");
+		}
+		const nextName = input.name ?? template.name;
+		if (
+			state.templates.some(
+				(item) => item.id !== template.id && item.collection === template.collection && item.name === nextName,
+			)
+		) {
+			throw new AdminClientError("CONFLICT", `같은 이름의 템플릿이 이미 있다: ${nextName}`);
+		}
 		const next = {
 			...template,
-			name: input.name ?? template.name,
+			name: nextName,
 			content: input.content === undefined ? template.content : (input.content as Doc),
-			updated_at: new Date(),
+			updated_at: new Date(Math.max(Date.now(), template.updated_at.getTime() + 1)),
 		};
 		return { out: next, next: { ...state, templates: replaced(state.templates, input.id, () => next) } };
 	},

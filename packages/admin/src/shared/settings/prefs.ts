@@ -45,6 +45,14 @@ const PREFS = {
 		}),
 		fallback: {},
 	},
+	/** 도구 화면 표 열 너비(API 키 · 템플릿). */
+	toolsView: {
+		schema: z.object({
+			keysColumnWidths: z.record(z.string().min(1), z.number().finite().min(5).max(10000)).optional(),
+			templatesColumnWidths: z.record(z.string().min(1), z.number().finite().min(5).max(10000)).optional(),
+		}),
+		fallback: {},
+	},
 	/** 컬렉션별 목록 열 설정(차례 · 숨김 · 너비). */
 	listColumns: {
 		schema: z.record(z.string().min(1), collectionColumns),

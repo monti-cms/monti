@@ -17,6 +17,13 @@ export const configQueries = {
 		queryOptions({ queryKey: [...configQueries.all, "get"] as const, queryFn: () => client.config.get({}) }),
 };
 
+export const keyQueries = {
+	all: ["keys"] as const,
+	/** 저장된 API 키 목록(원문 비밀값 제외). */
+	list: (client: AdminClient) =>
+		queryOptions({ queryKey: [...keyQueries.all, "list"] as const, queryFn: () => client.keys.list({}) }),
+};
+
 export const templateQueries = {
 	all: ["templates"] as const,
 	/** 템플릿 전부, `collection`을 주면 그 컬렉션의 것만. */
@@ -24,5 +31,11 @@ export const templateQueries = {
 		queryOptions({
 			queryKey: [...templateQueries.all, "list", collection ?? null] as const,
 			queryFn: () => client.templates.list(collection === undefined ? {} : { collection }),
+		}),
+	/** 템플릿 단건 조회. */
+	get: (client: AdminClient, id: string) =>
+		queryOptions({
+			queryKey: [...templateQueries.all, "get", id] as const,
+			queryFn: () => client.templates.get({ id }),
 		}),
 };

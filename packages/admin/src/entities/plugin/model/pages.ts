@@ -16,15 +16,25 @@ export interface ResolvedPluginPage<P extends PluginPageSpec> {
 }
 
 const UNSAFE_SEGMENT = /[/\\\s]/;
+const RESERVED_TOOL_PLUGINS = new Set(["keys", "templates"]);
+
+function hasControlChar(segment: string): boolean {
+	for (let i = 0; i < segment.length; i += 1) {
+		const code = segment.charCodeAt(i);
+		if (code <= 0x1f || code === 0x7f) return true;
+	}
+	return false;
+}
 
 /** 두 경로 세그먼트를 충돌 없이 구분하는 인코딩 키. `/`는 세그먼트에서 금지되므로 단사 매핑이다. */
 export function pluginPageRouteKey(plugin: string, id: string): string {
 	return `${encodeURIComponent(plugin)}/${encodeURIComponent(id)}`;
 }
 
-/** 경로 세그먼트로 안전하게 쓸 수 있는지 검사한다. 빈 값·`.`·`..`·슬래시·역슬래시·공백·인코딩 불가 문자를 거절한다. */
+/** 경로 세그먼트로 안전하게 쓸 수 있는지 검사한다. 빈 값·`.`·`..`·슬래시·역슬래시·공백·제어 문자·인코딩 불가 문자를 거절한다. */
 function isSafePathSegment(segment: string): boolean {
-	if (segment.length === 0 || segment === "." || segment === ".." || UNSAFE_SEGMENT.test(segment)) return false;
+	if (segment.length === 0 || segment === "." || segment === "..") return false;
+	if (UNSAFE_SEGMENT.test(segment) || hasControlChar(segment)) return false;
 	try {
 		encodeURIComponent(segment);
 		return true;
@@ -33,13 +43,14 @@ function isSafePathSegment(segment: string): boolean {
 	}
 }
 
-/** 등록된 플러그인들의 사이드바 페이지를 등록 순서대로 추린다. 중복 플러그인·중복 페이지 id는 먼저 등록한 것만 남긴다. */
-export function resolvePluginPages<P extends PluginPageSpec>(
-	plugins: readonly PluginSpec<StatusBarItemSpec, P>[],
+function resolveEntries<P extends PluginPageSpec>(
+	plugins: readonly PluginSpec<StatusBarItemSpec, PluginPageSpec, PluginPageSpec>[],
+	pick: (plugin: PluginSpec<StatusBarItemSpec, PluginPageSpec, PluginPageSpec>) => readonly P[] | undefined,
+	allowPlugin: (name: string) => boolean,
 ): ResolvedPluginPage<P>[] {
 	const entries = firstOfEach(plugins, (plugin) => plugin.name).flatMap((plugin) => {
-		if (!isSafePathSegment(plugin.name)) return [];
-		return (plugin.pages ?? []).flatMap((page) =>
+		if (!isSafePathSegment(plugin.name) || !allowPlugin(plugin.name)) return [];
+		return (pick(plugin) ?? []).flatMap((page) =>
 			isSafePathSegment(page.id)
 				? [
 						{
@@ -55,4 +66,26 @@ export function resolvePluginPages<P extends PluginPageSpec>(
 		);
 	});
 	return firstOfEach(entries, (entry) => entry.routeKey);
+}
+
+/** 등록된 플러그인들의 사이드바 페이지를 등록 순서대로 추린다. 중복 플러그인·중복 페이지 id는 먼저 등록한 것만 남긴다. */
+export function resolvePluginPages<P extends PluginPageSpec>(
+	plugins: readonly PluginSpec<StatusBarItemSpec, P, PluginPageSpec>[],
+): ResolvedPluginPage<P>[] {
+	return resolveEntries(
+		plugins,
+		(plugin) => plugin.pages as readonly P[] | undefined,
+		() => true,
+	);
+}
+
+/** 등록된 플러그인들의 도구 탭을 등록 순서대로 추린다. 내장 도구 이름(`keys` · `templates`, 대소문자 무시)과 안전하지 않은 경로는 제외한다. */
+export function resolvePluginToolsTabs<T extends PluginPageSpec>(
+	plugins: readonly PluginSpec<StatusBarItemSpec, PluginPageSpec, T>[],
+): ResolvedPluginPage<T>[] {
+	return resolveEntries(
+		plugins,
+		(plugin) => plugin.toolsTabs as readonly T[] | undefined,
+		(name) => !RESERVED_TOOL_PLUGINS.has(name.toLowerCase()),
+	);
 }
