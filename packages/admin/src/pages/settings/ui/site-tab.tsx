@@ -113,6 +113,7 @@ export function SiteTab({ onNotify, leaveGuard }: SiteTabProps) {
 					prev ? { ...prev, name: trimmed } : prev,
 				);
 				await queryClient.invalidateQueries({ queryKey: configQueries.all });
+				if (!isSameActiveSession(queryClient, epochAtStart)) return;
 				onNotify(m.settings.saved);
 			} catch (error) {
 				reportSettingsWriteError({

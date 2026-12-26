@@ -100,6 +100,7 @@ export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 				if (!isSameActiveSession(queryClient, epochAtStart)) return;
 				queryClient.setQueryData(schemaQueries.get(client).queryKey, updated);
 				await queryClient.invalidateQueries({ queryKey: schemaQueries.all });
+				if (!isSameActiveSession(queryClient, epochAtStart)) return;
 				if (mountedRef.current) onSuccess?.();
 				onNotify(m.settings.saved);
 			} catch (error) {
