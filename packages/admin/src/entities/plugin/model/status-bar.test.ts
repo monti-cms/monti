@@ -26,11 +26,10 @@ describe("상태 줄 항목", () => {
 		expect(keys).toEqual(["seo:main", "deploy:main", "stats:main"]);
 	});
 
-	it("ADM-PLG-9 상태 줄 항목의 조건이나 라벨·배지 계산에서 오류가 나면 그 항목만 건너뛴다", () => {
+	it("ADM-PLG-9 상태 줄 항목의 조건이나 라벨 계산에서 오류가 나면 그 항목만 건너뛴다", () => {
 		const plugins = [
 			plugin("when", [{ id: "main", label: "조건", when: fail }]),
 			plugin("label", [{ id: "main", label: fail }]),
-			plugin("badge", [{ id: "main", label: "배지", badgeCount: fail }]),
 			plugin("ok", [{ id: "main", label: "정상" }]),
 		];
 		// ADM-PLG-9.1
@@ -51,23 +50,19 @@ describe("상태 줄 항목", () => {
 		]);
 	});
 
-	it("라벨과 배지 함수는 지금 맥락으로 계산하고, 조건이 참인 항목은 남긴다", () => {
+	it("라벨 함수는 지금 맥락으로 계산하고 조건이 참인 항목은 남긴다", () => {
 		const plugins: PluginSpec[] = [
 			{ name: "diag-only" },
 			plugin("deploy", [
 				{
 					id: "main",
 					label: (ctx) => `배포 ${ctx.collection}`,
-					badgeCount: (ctx) => (ctx.locale === "ko" ? 2 : undefined),
 					when: (ctx) => ctx.screen === "list",
 				},
 			]),
-			plugin("seo", [{ id: "main", label: "SEO", badgeCount: 5 }]),
+			plugin("seo", [{ id: "main", label: "SEO" }]),
 		];
-		expect(resolveStatusBarItems(plugins, context).map(({ label, badgeCount }) => [label, badgeCount])).toEqual([
-			["배포 posts", 2],
-			["SEO", 5],
-		]);
+		expect(resolveStatusBarItems(plugins, context).map(({ label }) => label)).toEqual(["배포 posts", "SEO"]);
 	});
 });
 

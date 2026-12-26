@@ -1,4 +1,5 @@
 import { type Fixtures, fixturesOf, type Scenario } from "../../fixtures/scenarios.ts";
+import type { AdminCall, AdminCallOptions, AdminCallTarget } from "./call.ts";
 import { type AdminClient, AdminClientError, type AdminErrorCode, type AdminOperationKey } from "./client.ts";
 import { entries } from "./memory/entries.ts";
 import { folders, mediaHandlers } from "./memory/library.ts";
@@ -8,36 +9,45 @@ import { translationStatus } from "./memory/translation-status.ts";
 import { trash } from "./memory/trash.ts";
 import type { UploadTransport } from "./upload-transport.ts";
 
-// 서버 없이 화면을 돌리는 메모리 어댑터: 고른 시나리오의 픽스처를 한 벌 복사해 쥐고, `AdminClient`의 작업을 그 위에서 푼다.
-// 시나리오의 원본(`fixturesOf`)은 고치지 않는다. 응답 지연(`delayMs`)과 일부러 낼 오류(`failOn`)를 고를 수 있다.
-//
-// core의 거절 규칙을 따르되, 아래는 다르다.
-// - 픽스처의 글이 `locales`에만 적고 작업본(`translations`)을 두지 않은 번역 언어는 원문의 값을 보인다. 그 글을 처음 고칠 때
-//   그때의 원문 값으로 작업본을 만든다.
-// - `entries.get` · `list`는 `draft`를 생략하면 작업본의 값을 돌려준다. `get`은 `draft: false`를 줄 때만 발행본을 읽는다.
-//   `publish`도 발행본이 아니라 작업본을 돌려준다.
-// - 참조를 바꿀 때(`replaceReferences`) 최상위 관계 필드의 작업본만 고치고, 발행본과 휴지통의 글은 그대로 둔다.
-// - 글과 템플릿을 저장하거나 글을 영구 삭제해도 파일의 쓰는 곳(`uses`)을 다시 세지 않는다.
-// - 글을 저장할 때 필드 값 · 본문 · 가리키는 대상과 넣는 폴더를 검사하지 않는다. 발행할 때만 빈 칸과 대상을 본다.
-// - 되살린 항목의 원래 폴더가 없거나 이름 · 주소가 겹쳐도 폴더를 새로 만들거나 번호를 붙이지 않는다.
-// - 폴더 목록은 만든 차례로 준다(core는 순서를 정하지 않는다).
-// - 픽스처의 휴지통 줄에는 원래 모습(`trashed*`)이 없는 것이 있다. 그런 줄은 되살려도 돌아오는 것이 없다.
+// 서버 없이 화면을 돌리는 메모리 어댑터: 고른 시나리오의 픽스처를 한 벌 복사해 쥐고, `AdminCall`과 `AdminClient`의 작업을
+// 그 위에서 푼다. 시나리오의 원본(`fixturesOf`)은 고치지 않는다. 응답 지연(`delayMs`), 일부러 낼 오류(`failOn`),
+// 플러그인 작업(`pluginHandlers`)을 고를 수 있다.
 
 /** 작업 실패 설정: 고정 오류 코드·객체이거나, 입력을 보고 호출마다 실패 여부를 결정하는 함수. */
 type FailRule = AdminErrorCode | AdminClientError | ((input: unknown) => AdminErrorCode | AdminClientError | undefined);
+
+/** 작업 종류: `dryRun`은 `"write"`에만 허용된다(HTTP `parseInput` 규약과 일치). */
+type MemoryOperationKind = "read" | "write" | "effect";
+
+type AnyHandler = (state: Fixtures, ...args: unknown[]) => Step<unknown>;
+
+/** 테스트·데모에서 메모리 어댑터에 덧붙이는 플러그인 작업 정의. 작업 종류(`kind`)를 명시한다. */
+interface MemoryPluginHandler {
+	kind: MemoryOperationKind;
+	handle: (state: Fixtures, input: unknown) => Step<unknown>;
+}
+
+/** 리소스별 플러그인 핸들러 모음. 기존 코어 리소스에 새 액션을 덧붙일 수 있고 중복 등록은 `CONFLICT`로 거절한다. */
+type MemoryPluginHandlers = Record<string, Record<string, MemoryPluginHandler>>;
+
+/** 메모리 작업 키: 코어 작업 키와 플러그인 작업 키(`<리소스>.<액션>`). */
+type MemoryOperationKey = AdminOperationKey | (string & {});
 
 export interface MemoryClientOptions {
 	scenario?: Scenario;
 	/** 처음부터 로그인된 상태로 시작할지(기본 `true`). */
 	signedIn?: boolean;
 	/** 모든 작업 또는 작업별 응답 지연(ms). 0이면 바로 답한다. */
-	delayMs?: number | Partial<Record<AdminOperationKey, number>>;
+	delayMs?: number | Partial<Record<MemoryOperationKey, number>>;
 	/** 이 작업들은 상태를 바꾸지 않고 지정한 오류로 실패한다. */
-	failOn?: Partial<Record<AdminOperationKey, FailRule>>;
+	failOn?: Partial<Record<MemoryOperationKey, FailRule>>;
+	/** 플러그인이 확장하는 리소스·액션 핸들러. */
+	pluginHandlers?: MemoryPluginHandlers;
 }
 
-/** 메모리 클라이언트: `AdminClient` 구현과 메모리 저장소 스냅샷 조회/구독 도우미. */
+/** 메모리 클라이언트: `AdminClient` 구현, 통합 `AdminCall`, 메모리 저장소 스냅샷 조회/구독 도우미. */
 export type MemoryClient = AdminClient & {
+	call: AdminCall;
 	getSnapshot: () => Fixtures;
 	updateSnapshot: (change: (prev: Fixtures) => Fixtures) => void;
 	subscribe: (listener: () => void) => () => void;
@@ -48,7 +58,36 @@ export const memoryTransport: UploadTransport = async (_ticket, _file, onProgres
 	onProgress?.(100);
 };
 
-type AnyHandler = (state: Fixtures, ...args: unknown[]) => Step<unknown>;
+interface RegisteredHandler {
+	kind: MemoryOperationKind;
+	handle: AnyHandler;
+}
+
+/** 모든 내장 작업의 코어 기준 `kind` 표. 새 코어 작업이 생기면 컴파일 오류로 누락을 막는다. */
+const BUILTIN_KINDS: { [R in keyof AdminClient]: { [A in keyof AdminClient[R]]: MemoryOperationKind } } = {
+	entries: {
+		list: "read",
+		get: "read",
+		create: "write",
+		update: "write",
+		publish: "write",
+		unpublish: "write",
+		duplicate: "write",
+		replaceReferences: "write",
+		addLocale: "write",
+		removeLocale: "write",
+		setSourceLocale: "write",
+	},
+	folders: { list: "read", create: "write", update: "write" },
+	media: { startUpload: "effect", create: "write", list: "read", get: "read", update: "write" },
+	trash: { move: "write", list: "read", get: "read", restore: "write", delete: "write" },
+	schema: { get: "read", update: "write" },
+	config: { get: "read", update: "write" },
+	keys: { list: "read", create: "write", update: "write", delete: "write", check: "read" },
+	templates: { list: "read", get: "read", create: "write", update: "write", delete: "write" },
+	translationStatus: { get: "read", list: "read", update: "write" },
+	session: { get: "read", create: "write", delete: "write" },
+};
 
 function isTracked(target: unknown, originals: unknown[], holders: unknown[]): boolean {
 	return target !== null && typeof target === "object" && (originals.includes(target) || holders.includes(target));
@@ -73,22 +112,74 @@ function toJsonValue(value: unknown): unknown {
 	return serialized === undefined ? undefined : JSON.parse(serialized);
 }
 
-/** 네트워크 지연 흉내. */
-const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
-function delayOf(delayMs: MemoryClientOptions["delayMs"], key: AdminOperationKey): number {
-	if (typeof delayMs === "number") return delayMs;
-	return delayMs?.[key] ?? 0;
+function abortReasonOf(signal: AbortSignal): unknown {
+	return signal.reason !== undefined ? signal.reason : new DOMException("요청이 취소됐다", "AbortError");
 }
 
-function resolveFailure(rule: FailRule | undefined, args: unknown[]): AdminErrorCode | AdminClientError | undefined {
-	if (typeof rule === "function") return rule(args[0]);
-	return rule;
+/** 네트워크 지연 흉내. 대기 중 `signal`이 취소되면 타이머를 정리하고 즉시 취소 오류로 거절한다. */
+function wait(ms: number, signal?: AbortSignal): Promise<void> {
+	return new Promise<void>((resolve, reject) => {
+		if (signal?.aborted) {
+			reject(abortReasonOf(signal));
+			return;
+		}
+		const onAbort = () => {
+			clearTimeout(timer);
+			reject(abortReasonOf(signal as AbortSignal));
+		};
+		const timer = setTimeout(() => {
+			signal?.removeEventListener("abort", onAbort);
+			resolve();
+		}, ms);
+		signal?.addEventListener("abort", onAbort, { once: true });
+	});
+}
+
+function delayOf(delayMs: MemoryClientOptions["delayMs"], key: string): number {
+	if (typeof delayMs === "number") return delayMs;
+	if (delayMs === undefined || !Object.hasOwn(delayMs, key)) return 0;
+	return delayMs[key] ?? 0;
+}
+
+function resolveFailure(failOn: MemoryClientOptions["failOn"], key: string, input: unknown) {
+	if (failOn === undefined || !Object.hasOwn(failOn, key)) return undefined;
+	const rule = failOn[key];
+	return typeof rule === "function" ? rule(input) : rule;
+}
+
+function buildRegistry(
+	builtin: { [R in keyof AdminClient]: Handlers<R> },
+	pluginHandlers?: MemoryPluginHandlers,
+): Map<string, Map<string, RegisteredHandler>> {
+	const registry = new Map<string, Map<string, RegisteredHandler>>();
+	for (const [resource, actions] of Object.entries(builtin)) {
+		const kinds = BUILTIN_KINDS[resource as keyof AdminClient] as Record<string, MemoryOperationKind>;
+		const map = new Map<string, RegisteredHandler>();
+		for (const [action, handle] of Object.entries(actions as Record<string, AnyHandler>)) {
+			map.set(action, { kind: kinds[action], handle });
+		}
+		registry.set(resource, map);
+	}
+	if (pluginHandlers === undefined) return registry;
+	for (const [resource, actions] of Object.entries(pluginHandlers)) {
+		let map = registry.get(resource);
+		if (map === undefined) {
+			map = new Map();
+			registry.set(resource, map);
+		}
+		for (const [action, entry] of Object.entries(actions)) {
+			if (map.has(action)) {
+				throw new AdminClientError("CONFLICT", `이미 등록된 작업이다: ${resource}.${action}`);
+			}
+			map.set(action, { kind: entry.kind, handle: entry.handle });
+		}
+	}
+	return registry;
 }
 
 export function createMemoryClient(options: MemoryClientOptions = {}): MemoryClient {
 	const store = createFixtureStore(structuredClone(fixturesOf(options.scenario ?? "default")));
-	const resources: { [R in keyof AdminClient]: Handlers<R> } = {
+	const builtin: { [R in keyof AdminClient]: Handlers<R> } = {
 		entries,
 		folders,
 		media: mediaHandlers(new Map()),
@@ -100,28 +191,50 @@ export function createMemoryClient(options: MemoryClientOptions = {}): MemoryCli
 		translationStatus,
 		session: sessionHandlers(options.signedIn),
 	};
-	const run = async (key: AdminOperationKey, handler: AnyHandler, args: unknown[]) => {
+	const registry = buildRegistry(builtin, options.pluginHandlers);
+
+	const call: AdminCall = async (
+		{ resource, action }: AdminCallTarget,
+		input?: unknown,
+		callOptions?: AdminCallOptions,
+	) => {
+		const dryRun = callOptions?.dryRun === true;
+		const signal = callOptions?.signal;
+		const registered = registry.get(resource)?.get(action);
+		if (registered === undefined) throw new AdminClientError("NOT_FOUND", `알 수 없는 작업이다: ${resource}.${action}`);
+		if (dryRun && registered.kind !== "write") {
+			throw new AdminClientError("BAD_REQUEST", `쓰기 작업만 시험 실행할 수 있다: ${resource}.${action}`);
+		}
+		if (signal?.aborted) throw abortReasonOf(signal);
+		const key = `${resource}.${action}`;
 		const ms = delayOf(options.delayMs, key);
-		if (ms > 0) await wait(ms);
-		const failure = resolveFailure(options.failOn?.[key], args);
+		if (ms > 0) await wait(ms, signal);
+		if (signal?.aborted) throw abortReasonOf(signal);
+		const failure = resolveFailure(options.failOn, key, input);
 		if (failure instanceof AdminClientError) throw failure;
 		if (failure !== undefined) throw new AdminClientError(failure, `${key} 작업을 일부러 실패시켰다`);
-		const step = handler(store.getSnapshot(), ...args);
+		if (signal?.aborted) throw abortReasonOf(signal);
+		const snapshot = dryRun ? structuredClone(store.getSnapshot()) : store.getSnapshot();
+		const step = registered.handle(snapshot, input);
 		const out = toJsonValue(step.out);
-		const next = step.next;
-		if (next !== undefined) store.update(() => next);
+		if (signal?.aborted) throw abortReasonOf(signal);
+		if (!dryRun) {
+			step.commit?.();
+			if (step.next !== undefined) store.update(() => step.next as Fixtures);
+		}
 		return out;
 	};
+
 	const client = Object.fromEntries(
-		Object.entries(resources).map(([resource, actions]) => [
+		Object.entries(builtin).map(([resource, actions]) => [
 			resource,
 			Object.fromEntries(
-				Object.entries(actions as Record<string, AnyHandler>).map(([action, handler]) => [
+				Object.keys(actions as Record<string, AnyHandler>).map((action) => [
 					action,
-					(...args: unknown[]) => run(`${resource}.${action}` as AdminOperationKey, handler, args),
+					(input?: unknown, callOptions?: AdminCallOptions) => call({ resource, action }, input, callOptions),
 				]),
 			),
 		]),
 	) as unknown as AdminClient;
-	return { ...client, getSnapshot: store.getSnapshot, updateSnapshot: store.update, subscribe: store.subscribe };
+	return { ...client, call, getSnapshot: store.getSnapshot, updateSnapshot: store.update, subscribe: store.subscribe };
 }

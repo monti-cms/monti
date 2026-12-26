@@ -20,6 +20,7 @@ import { useAdminClient } from "../shared/api/provider.tsx";
 import { AdminFrame } from "./admin-frame.tsx";
 import { createAdminHashHistory } from "./admin-hash-history.ts";
 import { PagePlaceholder } from "./page-placeholders.tsx";
+import { PluginNotFoundView, PluginPageView } from "./plugin-page-route.tsx";
 import { entrySearch, listSearch, mediaSearch, SETTINGS_TABS, signInSearch, TOOLS_TABS, tabOf } from "./search.ts";
 import { useUnsavedRouteGuard } from "./unsaved-route-guard.tsx";
 
@@ -43,7 +44,15 @@ function FrameLayout() {
 	);
 }
 
-const root = createRootRoute({ component: RootLayout });
+function RootNotFound() {
+	return (
+		<AdminFrame>
+			<PluginNotFoundView />
+		</AdminFrame>
+	);
+}
+
+const root = createRootRoute({ component: RootLayout, notFoundComponent: RootNotFound });
 const frame = createRoute({ getParentRoute: () => root, id: "frame", component: FrameLayout });
 
 const home = createRoute({
@@ -273,6 +282,24 @@ const tools = createRoute({
 	component: () => <PagePlaceholder title="도구" />,
 });
 
+function PluginPageRoute() {
+	const { plugin, page } = pluginPageRoute.useParams();
+	return <PluginPageView plugin={plugin} page={page} />;
+}
+
+const pluginPageRoute = createRoute({
+	getParentRoute: () => frame,
+	path: "p/$plugin/$page",
+	component: PluginPageRoute,
+	errorComponent: PluginNotFoundView,
+});
+
+const pluginFallbackRoute = createRoute({
+	getParentRoute: () => frame,
+	path: "p/$",
+	component: PluginNotFoundView,
+});
+
 function SignInRoute() {
 	const search = signIn.useSearch();
 	const router = useRouter();
@@ -300,6 +327,8 @@ const routeTree = root.addChildren([
 		settings,
 		toolsIndex,
 		tools,
+		pluginPageRoute,
+		pluginFallbackRoute,
 	]),
 ]);
 

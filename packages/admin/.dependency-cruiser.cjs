@@ -7,14 +7,20 @@ module.exports = {
 		{
 			name: "only-known-packages",
 			comment:
-				"The admin depends on ui, core, render only among the Monti packages (no next, cli, storage, transfer, blocks, mdx, seo).",
+				"The admin allows only @monti-cms/(core|ui|render) in runtime code; plugin server packages and other @monti-cms/* packages are forbidden.",
 			severity: "error",
-			from: {},
+			from: { pathNot: "(?<!\\.browser)\\.test\\.ts$" },
 			to: {
-				path: [
-					"node_modules/@monti-cms/(next|cli|storage-s3|transfer|blocks|mdx|seo)/",
-					"^(\\.\\./)+(next|cli|storage-s3|transfer|blocks|mdx|seo)/",
-				],
+				path: ["(^|/)node_modules/@monti-cms/(?!(?:core|ui|render)/)", "^\\.\\./(?!src/|core/|ui/|render/)"],
+			},
+		},
+		{
+			name: "only-known-packages-tests",
+			comment: "Node unit tests in admin may additionally import @monti-cms/http for client type parity.",
+			severity: "error",
+			from: { path: "(?<!\\.browser)\\.test\\.ts$" },
+			to: {
+				path: ["(^|/)node_modules/@monti-cms/(?!(?:core|ui|render|http)/)", "^\\.\\./(?!src/|core/|ui/|render/|http/)"],
 			},
 		},
 		{

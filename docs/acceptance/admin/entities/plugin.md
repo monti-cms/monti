@@ -4,8 +4,14 @@
 
 | 기능 | 하는 일 | 주요 경계 · 거절 |
 |---|---|---|
-| 상태 줄 단추 · 팝업 · 드래그 정렬 | 등록한 플러그인의 상태 줄 단추를 세우고, 좌우 드래그 앤 드롭으로 바꾼 순서를 `localStorage`(`monti.admin.statusBarTools`)에 기억하며, 단추를 누르면 우하단 팝업(`FloatingPanel surface="floating"`)을 열어 화면 맥락이 바뀌어도 열린 팝업의 입력 상태와 새 맥락을 유지한다 | 한 번에 팝업 하나만 열림(다른 상태 줄 단추·`Monti` 클릭 시 기존 팝업 닫힘), 닫기 단추·`Escape`로 닫힘, `when(context)`가 거짓이 되면 단추 숨김 및 열린 팝업 자동 닫힘 |
-| 순수 항목 해석 · 순서 계산 · 글쓰기 진단 수집 | `resolveStatusBarItems`로 저장된 순서와 화면 조건을 합쳐 표시할 상태 줄 항목을 추리고, `reorderStatusBarKeys`로 드래그 이동 후의 새 키 순서를 계산하며, `collectPluginDiagnostics`로 각 플러그인의 `diagnoseEntry` 결과를 등록 순서대로 수집한다 | 사라진 플러그인 저장 키 자동 제외 및 새 플러그인 뒤쪽 추가, 같은 위치·없는 키 이동 시 기존 순서 유지, `when` · `label` · `badgeCount` · `diagnoseEntry` 예외 격리, 중복 플러그인 이름·중복 항목 `id` 선행 항목 우선 유지 |
+| 상태 줄 단추 · 팝업 · 드래그 정렬 | 등록한 플러그인의 상태 줄 단추를 세우고(`useBadge`로 동적 배지 표시), 좌우 드래그 앤 드롭으로 바꾼 순서를 `localStorage`(`monti.admin.statusBarTools`)에 기억하며, 단추를 누르면 우하단 팝업(`FloatingPanel surface="floating"`)을 열어 `AdminPluginApi`와 화면 맥락을 전달하고 화면 맥락이 바뀌어도 열린 팝업의 입력 상태와 새 맥락을 유지한다 | 한 번에 팝업 하나만 열림(다른 상태 줄 단추·`Monti` 클릭 시 기존 팝업 닫힘), 닫기 단추·`Escape`로 닫힘, `when(context)`가 거짓이 되면 단추 숨김 및 열린 팝업 자동 닫힘, `useBadge` 오류 시 배지만 숨기고 단추·팝업 유지, 팝업 본문 오류 시 해당 팝업 안에만 오류 안내(`화면을 열지 못했어요`)와 `다시 시도` 표시 |
+| 순수 항목 해석 · 순서 계산 · 글쓰기 진단 수집 | `resolveStatusBarItems`로 저장된 순서와 화면 조건을 합쳐 표시할 상태 줄 항목을 추리고, `reorderStatusBarKeys`로 드래그 이동 후의 새 키 순서를 계산하며, `resolvePluginPages`로 사이드바 플러그인 페이지를 추리고, `collectPluginDiagnostics`로 각 플러그인의 `diagnoseEntry` 결과를 등록 순서대로 수집한다 | 사라진 플러그인 저장 키 자동 제외 및 새 플러그인 뒤쪽 추가, 같은 위치·없는 키 이동 시 기존 순서 유지, `when` · `label` · `diagnoseEntry` 예외 격리, 중복 플러그인 이름·중복 항목/페이지 `id` 선행 항목 우선 유지, 경로 세그먼트로 안전하지 않은 플러그인 이름·페이지 `id` 제외 |
+| 플러그인 데이터 API (`AdminPluginApi`) | `api.resource<T>(name)`로 코어·플러그인 리소스 작업을 `Jsonified` 응답과 선택적 호출 옵션(`dryRun`·`signal`)으로 호출하고, `api.invalidate(...scopes)`로 관련 쿼리 캐시를 무효화한다 | `"session"`·`"admin"` 리소스 접근 `FORBIDDEN` 거절, 잘못된 리소스·액션 이름(`""`·`"."`·`".."`·`"/"` 등) `BAD_REQUEST` 거절, 프로토타입·예약 속성(`then`·`toJSON`·`toString`·`valueOf`·`constructor`·`__proto__`·`symbol`) 조회 시 `undefined` 반환 및 하위 호출 차단, `invalidate`에서 `"session"`·빈 범위(`""`·`[]`) 무시 및 지정 외 쿼리 유지, 쓰기 `dryRun`은 상태 미변경·읽기 `dryRun`은 `BAD_REQUEST` 거절, 오류 정규화(`AdminErrorCode` 유지·그 외 코드와 코드 없는 오류는 `INTERNAL_ERROR`·취소 오류는 동일 객체 그대로 전파) |
+
+> **공통 계약**:
+> - **배지 훅 통일 (`useBadge`)**: 상태 줄 단추(`useBadge(api, context)`)와 사이드바 페이지(`useBadge(api)`)는 모두 React 훅 기반 `useBadge`로 동적 배지를 계산한다(기존 정적 `badgeCount` 제거, `0` 이하와 `undefined`는 숨김). 각 배지는 독립 `PluginErrorBoundary` 안에서 렌더해 예외가 나도 단추·메뉴·팝업은 유지하고 배지만 숨긴다.
+> - **팝업·페이지 오류 격리 (`PluginErrorBoundary`)**: 플러그인 팝업과 페이지 본문은 각각 `PluginErrorBoundary`로 감싸, 플러그인 코드가 렌더 오류를 던져도 관리자 틀과 다른 플러그인에 영향을 주지 않고 해당 영역 안에만 오류 안내(`화면을 열지 못했어요`)와 `다시 시도` 버튼을 표시한다.
+> - **호출 경계 및 시험 실행**: `AdminCall` 단일 계층이 메모리 어댑터와 HTTP 어댑터의 호출·`dryRun`(쓰기 작업 전용)·`signal` 취소·오류 정규화(`AdminClientError`, 취소 오류는 원형 전파)·보호 호출 `UNAUTHORIZED` 감지를 공통으로 처리한다. `toolsTabs` 슬롯은 추후 `도구` 화면 단계에서 확장한다.
 
 ---
 
@@ -16,10 +22,10 @@
 <details>
 <summary><strong><code>ADM-PLG-1</code></strong> <code>[story]</code> 상태 줄에 등록한 플러그인 단추를 누르면 우하단에 해당 팝업을 연다</summary>
 
-- **전제**: 상태 줄에 `배포`(배지 `2`)와 `SEO` 단추를 순서대로 등록한 두 플러그인이 있다
+- **전제**: 상태 줄에 `배포`(`useBadge`가 `2` 반환)와 `SEO`(`useBadge`가 `0` 반환) 단추를 순서대로 등록한 두 플러그인이 있다
 - **행동**: 상태 줄의 `배포` 단추를 클릭한다
 - **결과**:
-  - `ADM-PLG-1.1` 상태 줄 오른쪽(`Monti` 앞)에 `배포` 단추(배지 `2`)와 `SEO` 단추가 등록 순서대로 표시된다
+  - `ADM-PLG-1.1` 상태 줄 오른쪽(`Monti` 앞)에 `배포` 단추(배지 `2`)와 배지 없는 `SEO` 단추가 등록 순서대로 표시된다
   - `ADM-PLG-1.2` `배포` 단추의 `aria-pressed`가 `"true"`가 된다
   - `ADM-PLG-1.3` 우하단에 `배포` 팝업이 열린다
 
@@ -70,6 +76,17 @@
 
 </details>
 
+<details>
+<summary><strong><code>ADM-PLG-14</code></strong> <code>[story]</code> 상태 줄 배지가 서버 데이터를 보여 주고 팝업에서 바꾼 내용이 배지에 바로 반영된다</summary>
+
+- **전제**: `inbox` 리소스(`list` · `markRead`)를 등록한 메모리 클라이언트에 읽지 않은 항목이 2건 있고, `useBadge`가 `useQuery`로 `["inbox", "list"]` 키에서 `api.resource("inbox").list()`를 조회해 읽지 않은 건수를 돌려주며 팝업에서 `markRead` 호출 뒤 `api.invalidate("inbox")`를 실행하는 상태 줄 플러그인이 등록되어 있다
+- **행동**: 상태 줄 단추에 배지 `2`가 표시된 것을 확인한 뒤 단추를 눌러 팝업을 열고 `읽음 처리` 단추를 클릭한다
+- **결과**:
+  - `ADM-PLG-14.1` 처음에 상태 줄 단추에 배지 `2`가 표시된다
+  - `ADM-PLG-14.2` `읽음 처리`를 누르면 `api.invalidate`로 캐시가 갱신되어 상태 줄 단추의 배지가 `1`로 바뀐다
+
+</details>
+
 ### 경계 · 방어 검증
 
 <details>
@@ -91,6 +108,30 @@
 - **결과**:
   - `ADM-PLG-6.1` 상태 줄에서 `MDX` 단추가 사라진다
   - `ADM-PLG-6.2` 열려 있던 `MDX` 팝업이 닫힌다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-15</code></strong> <code>[story]</code> 상태 줄 배지를 불러오다 오류가 나도 단추와 팝업은 그대로 열린다</summary>
+
+- **전제**: `useBadge` 훅에서 오류를 던지는 `배포` 상태 줄 항목과 정상 `SEO` 항목이 함께 등록되어 있다
+- **행동**: 상태 줄의 `배포` 단추를 클릭한다
+- **결과**:
+  - `ADM-PLG-15.1` 상태 줄에 배지 없는 `배포` 단추가 표시된다
+  - `ADM-PLG-15.2` 상태 줄에 `SEO` 단추가 그대로 표시된다
+  - `ADM-PLG-15.3` `배포` 팝업이 정상적으로 열린다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-16</code></strong> <code>[story]</code> 플러그인 팝업 본문에서 오류가 나면 그 팝업 안에만 오류 안내를 보여 주고 다시 시도로 복구한다</summary>
+
+- **전제**: 첫 렌더에서 오류를 던지고 복구 플래그가 켜지면 정상 본문을 그리는 `배포` 팝업과 정상 `SEO` 플러그인이 함께 등록되어 있다
+- **행동**: `배포` 단추를 클릭해 오류 안내를 확인한 뒤 복구 플래그를 켜고 팝업 안 `다시 시도` 단추를 클릭한다
+- **결과**:
+  - `ADM-PLG-16.1` 상태 줄의 `SEO` 단추가 그대로 유지된다
+  - `ADM-PLG-16.2` `배포` 팝업 안에 오류 안내(`화면을 열지 못했어요`)가 표시된다
+  - `ADM-PLG-16.3` `다시 시도`를 누르면 `배포` 팝업의 정상 본문이 표시된다
 
 </details>
 
@@ -131,12 +172,57 @@
 
 </details>
 
+<details>
+<summary><strong><code>ADM-PLG-17</code></strong> <code>[unit]</code> 등록된 플러그인의 사이드바 페이지를 등록 순서대로 추리고 겹치는 항목은 먼저 등록한 것만 남긴다</summary>
+
+- **전제**: 같은 페이지 `id: "list"`를 두 번 가진 첫 번째 `"inbox"` 플러그인, 페이지 `id: "overview"`를 가진 `"analytics"` 플러그인, 그리고 같은 이름 `"inbox"`로 등록된 두 번째 플러그인이 있다
+- **행동**: `resolvePluginPages(plugins)`를 호출한다
+- **결과**:
+  - `ADM-PLG-17.1` 첫 번째 `"inbox"`의 첫 `"inbox:list"`와 `"analytics:overview"`만 등록 순서대로 반환된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-18</code></strong> <code>[unit]</code> 플러그인이 서버 작업을 호출할 때 입력과 시험 실행·취소 옵션이 그대로 전달된다</summary>
+
+- **전제**: 호출 인자를 기록하고 고정 결과를 돌려주는 `AdminCall`로 만든 `AdminPluginApi`와 `AbortController`가 있다
+- **행동**: `api.resource("inbox").archive({ id: "m1" }, { dryRun: true, signal })`를 호출한다
+- **결과**:
+  - `ADM-PLG-18.1` 하위 `AdminCall`이 `{ resource: "inbox", action: "archive" }`, `{ id: "m1" }`, `{ dryRun: true, signal }`으로 1회 호출된다
+  - `ADM-PLG-18.2` 하위 `AdminCall`의 반환값이 그대로 돌아온다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-19</code></strong> <code>[unit]</code> 플러그인이 화면 캐시를 새로 고칠 때 지정한 범위만 갱신되고 세션과 다른 범위는 건드리지 않는다</summary>
+
+- **전제**: `["entries", "list"]`, `["inbox", "list"]`, `["media", "list"]`, `["session", "current"]` 쿼리가 캐시에 채워진 `QueryClient`로 만든 `AdminPluginApi`가 있다
+- **행동**: `api.invalidate("entries", ["inbox", "list"], "session", ["session", "current"], "", [])`를 호출한다
+- **결과**:
+  - `ADM-PLG-19.1` `["entries", "list"]` 쿼리가 무효화된다
+  - `ADM-PLG-19.2` `["inbox", "list"]` 쿼리가 무효화된다
+  - `ADM-PLG-19.3` `["session", "current"]` 쿼리는 무효화되지 않는다
+  - `ADM-PLG-19.4` 지정하지 않은 `["media", "list"]` 쿼리는 무효화되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-25</code></strong> <code>[unit]</code> 플러그인이 쓰기 작업을 시험 실행하면 결과만 돌려주고 저장된 데이터를 바꾸지 않는다</summary>
+
+- **전제**: 메모리 클라이언트에 연결된 `AdminPluginApi`와 초기 글 목록 스냅샷이 있다
+- **행동**: `api.resource("entries").create({ collection: "posts", locale: "ko", fields: { title: "시험 글" } }, { dryRun: true })`를 호출한다
+- **결과**:
+  - `ADM-PLG-25.1` `collection: "posts"`, `fields.title: "시험 글"`을 담은 생성 결과가 반환된다
+  - `ADM-PLG-25.2` 메모리 저장소 스냅샷은 호출 전과 그대로 유지된다
+
+</details>
+
 ### 경계 · 방어 검증
 
 <details>
-<summary><strong><code>ADM-PLG-9</code></strong> <code>[unit]</code> 상태 줄 항목의 조건이나 라벨·배지 계산에서 오류가 나면 그 항목만 건너뛴다</summary>
+<summary><strong><code>ADM-PLG-9</code></strong> <code>[unit]</code> 상태 줄 항목의 조건이나 라벨 계산에서 오류가 나면 그 항목만 건너뛴다</summary>
 
-- **전제**: `when`에서 오류를 던지는 항목, `label` 함수에서 오류를 던지는 항목, `badgeCount` 함수에서 오류를 던지는 항목, 정상 항목 1개가 함께 등록되어 있다
+- **전제**: `when`에서 오류를 던지는 항목, `label` 함수에서 오류를 던지는 항목, 정상 항목 1개가 함께 등록되어 있다
 - **행동**: `resolveStatusBarItems(plugins, context)`를 호출한다
 - **결과**:
   - `ADM-PLG-9.1` 예외를 던지지 않고 정상 항목 1개만 반환한다
@@ -160,5 +246,71 @@
 - **행동**: `resolveStatusBarItems(plugins, context)`를 호출한다
 - **결과**:
   - `ADM-PLG-11.1` 첫 번째 `"alpha"` 플러그인의 첫 `"alpha:dup"` 항목 하나만 반환된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-20</code></strong> <code>[unit]</code> 주소에 쓸 수 없는 이름의 플러그인 페이지는 메뉴에서 제외된다</summary>
+
+- **전제**: 빈 문자열, 슬래시(`/`), 역슬래시(`\`), 공백이 들어 있거나 값이 `.` 또는 `..`인 플러그인 이름 또는 페이지 `id`를 가진 항목들과 정상 페이지 1개가 함께 등록되어 있다
+- **행동**: `resolvePluginPages(plugins)`를 호출한다
+- **결과**:
+  - `ADM-PLG-20.1` 안전하지 않은 페이지는 모두 제외되고 정상 페이지 1개만 반환된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-21</code></strong> <code>[unit]</code> 플러그인은 세션과 관리자 계정 리소스에 접근할 수 없다</summary>
+
+- **전제**: 호출 횟수를 세는 `AdminCall`로 만든 `AdminPluginApi`가 있다
+- **행동**: `api.resource("session")`과 `api.resource("admin")`을 호출한다
+- **결과**:
+  - `ADM-PLG-21.1` 두 호출 모두 `FORBIDDEN` `AdminClientError`를 던진다
+  - `ADM-PLG-21.2` 하위 `AdminCall`은 0회 호출된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-22</code></strong> <code>[unit]</code> 플러그인은 어떤 연결 방식에서도 같은 모양의 오류를 받고 취소 오류는 그대로 전달된다</summary>
+
+- **전제**: 정규화 계층 아래 원시 `AdminCall`이 각각 `AdminErrorCode`에 속한 코드(`code: "CONFLICT"`), `AdminErrorCode` 밖의 코드(`code: "METHOD_NOT_ALLOWED"`), 코드 없는 네트워크 오류(`TypeError`), 그리고 `AbortController.abort(reason)`으로 만든 취소 오류를 던지는 `AdminPluginApi`가 있다
+- **행동**: 각 오류 조건에서 `api.resource("inbox").archive({ id: "m1" }, { signal })`를 호출한다
+- **결과**:
+  - `ADM-PLG-22.1` `AdminErrorCode`에 속한 코드(`"CONFLICT"`)는 같은 코드의 `AdminClientError`로 거절된다
+  - `ADM-PLG-22.2` `AdminErrorCode` 밖의 코드와 코드 없는 오류는 `INTERNAL_ERROR` `AdminClientError`로 거절된다
+  - `ADM-PLG-22.3` 취소 오류는 `AdminClientError`로 감싸지 않고 원래 취소 오류 객체 그대로 거절된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-23</code></strong> <code>[unit]</code> 플러그인은 비어 있거나 슬래시·`.`·`..` 같은 잘못된 이름의 작업을 호출할 수 없다</summary>
+
+- **전제**: 호출 횟수를 세는 `AdminCall`로 만든 `AdminPluginApi`가 있다
+- **행동**: `api.resource`에 `""`, `"."`, `".."`, `"a/b"`, `"__proto__"`를 넘기고, 정상 리소스 Proxy에서 `""`, `"."`, `".."`, `"a/b"` 액션을 호출한다
+- **결과**:
+  - `ADM-PLG-23.1` 잘못된 리소스 이름은 모두 `BAD_REQUEST` `AdminClientError`를 던진다
+  - `ADM-PLG-23.2` 잘못된 액션 호출은 모두 `BAD_REQUEST` `AdminClientError`로 거절된다
+  - `ADM-PLG-23.3` 하위 `AdminCall`은 0회 호출된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-24</code></strong> <code>[unit]</code> 플러그인 리소스 객체에서 Promise나 객체 기본 속성을 읽어도 서버 호출로 이어지지 않는다</summary>
+
+- **전제**: 호출 횟수를 세는 `AdminCall`로 만든 `AdminPluginApi`가 있다
+- **행동**: `api.resource("inbox")`에서 `"then"`, `"catch"`, `"finally"`, `"toJSON"`, `"toString"`, `"valueOf"`, `"constructor"`, `"__proto__"`, `"prototype"`, `Symbol.toStringTag`를 읽는다
+- **결과**:
+  - `ADM-PLG-24.1` 모든 속성 조회가 `undefined`를 돌려준다
+  - `ADM-PLG-24.2` 하위 `AdminCall`은 0회 호출된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-26</code></strong> <code>[unit]</code> 플러그인은 읽기 작업을 시험 실행할 수 없다</summary>
+
+- **전제**: 메모리 클라이언트에 연결된 `AdminPluginApi`가 있다
+- **행동**: `api.resource("entries").list({ collection: "posts" }, { dryRun: true })`를 호출한다
+- **결과**:
+  - `ADM-PLG-26.1` `BAD_REQUEST` `AdminClientError`로 거절된다
 
 </details>

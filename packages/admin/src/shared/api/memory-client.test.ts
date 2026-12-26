@@ -3,6 +3,7 @@ import type { HttpClient } from "@monti-cms/http/client";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { Block, Entry, In } from "../../data/types.ts";
 import { fixturesOf } from "../../fixtures/scenarios.ts";
+import { adminCallOf, observeAdminCall } from "./call.ts";
 import { type AdminClient, AdminClientError } from "./client.ts";
 import { createMemoryClient } from "./memory-client.ts";
 
@@ -1105,5 +1106,188 @@ describe("HTTP 계약 일치 · 응답 JSON 직렬화", () => {
 			"직렬화 실패",
 		);
 		expect(client.getSnapshot()).toBe(before);
+	});
+});
+
+describe("AdminCall · 플러그인 핸들러 · dryRun · signal", () => {
+	it("플러그인 핸들러를 새 리소스와 기존 코어 리소스 모두에 액션 단위로 병합하고 중복 등록은 CONFLICT로 거절한다", async () => {
+		const client = createMemoryClient({
+			pluginHandlers: {
+				inbox: {
+					list: { kind: "read", handle: () => ({ out: [{ id: "m1", read: false }] }) },
+					archive: { kind: "write", handle: (_state, input) => ({ out: { archived: (input as { id: string }).id } }) },
+				},
+				entries: {
+					customAction: { kind: "write", handle: (_state, input) => ({ out: { ok: true, input } }) },
+				},
+			},
+		});
+		expect(await client.call({ resource: "inbox", action: "list" })).toEqual([{ id: "m1", read: false }]);
+		expect(await client.call({ resource: "entries", action: "customAction" }, { tag: "x" })).toEqual({
+			ok: true,
+			input: { tag: "x" },
+		});
+		expect(() =>
+			createMemoryClient({
+				pluginHandlers: {
+					entries: {
+						list: { kind: "read", handle: () => ({ out: [] }) },
+					},
+				},
+			}),
+		).toThrow(AdminClientError);
+	});
+
+	it("dryRun은 쓰기 작업의 저장소·업로드 티켓·세션·인플레이스 변이를 격리하고 읽기·외부 효과·미지원 클라이언트는 거절한다", async () => {
+		const client = createMemoryClient({
+			delayMs: { "entries.create": 50 },
+			pluginHandlers: {
+				inbox: {
+					mutateInPlace: {
+						kind: "write",
+						handle: (state) => {
+							state.siteName = "변조됨";
+							return { out: { ok: true } };
+						},
+					},
+				},
+			},
+		});
+		const before = structuredClone(client.getSnapshot());
+		const ticket = await client.media.startUpload({ mime_type: "image/png", size: 120 });
+		const dryMedia = await client.call(
+			{ resource: "media", action: "create" },
+			{ key: ticket.key, filename: "dry.png" },
+			{ dryRun: true },
+		);
+		expect(dryMedia).toMatchObject({ key: ticket.key, filename: "dry.png" });
+		expect(client.getSnapshot()).toEqual(before);
+
+		// 핸들러가 state를 제자리 변경해도 dryRun은 실제 저장소를 건드리지 않는다.
+		await client.call({ resource: "inbox", action: "mutateInPlace" }, undefined, { dryRun: true });
+		expect(client.getSnapshot().siteName).toBe(before.siteName);
+
+		// 지연 중 옵션 객체의 dryRun을 false로 바꿔도 시작 시점 옵션으로 격리된다.
+		vi.useFakeTimers();
+		const mutableOpts = { dryRun: true };
+		const pendingCreate = client.call(
+			{ resource: "entries", action: "create" },
+			{ collection: "posts", locale: "ko", fields: { title: "지연 시험" } },
+			mutableOpts,
+		);
+		mutableOpts.dryRun = false;
+		await vi.advanceTimersByTimeAsync(60);
+		await pendingCreate;
+		expect(client.getSnapshot().entries.length).toBe(before.entries.length);
+		vi.useRealTimers();
+
+		// 시험 실행이 업로드 티켓을 소비하지 않아 실제 등록이 그대로 성공한다.
+		const created = await client.media.create({ key: ticket.key, filename: "dry.png" });
+		expect(created.key).toBe(ticket.key);
+
+		// 세션 쓰기 시험 실행도 signedIn 상태를 바꾸지 않는다.
+		await client.call({ resource: "session", action: "delete" }, undefined, { dryRun: true });
+		expect((await client.session.get()).admin).not.toBeNull();
+
+		// 읽기(`entries.list`, `keys.check`) 및 외부 효과(`media.startUpload`)의 dryRun은 거절한다.
+		expect(await codeOf(client.call({ resource: "entries", action: "list" }, {}, { dryRun: true }))).toBe(
+			"BAD_REQUEST",
+		);
+		expect(
+			await codeOf(
+				client.call({ resource: "keys", action: "check" }, { service: "openai", secret: "k" }, { dryRun: true }),
+			),
+		).toBe("BAD_REQUEST");
+		expect(
+			await codeOf(
+				client.call(
+					{ resource: "media", action: "startUpload" },
+					{ mime_type: "image/png", size: 10 },
+					{ dryRun: true },
+				),
+			),
+		).toBe("BAD_REQUEST");
+
+		// `.call`이 없는 일반 AdminClient 어댑터에서는 dryRun을 실행 전에 거절한다.
+		const { call: _omitted, ...plainClient } = client;
+		expect(
+			await codeOf(adminCallOf(plainClient)({ resource: "config", action: "update" }, { name: "x" }, { dryRun: true })),
+		).toBe("BAD_REQUEST");
+	});
+
+	it("signal 취소는 지연 중·failOn 중·abort(null) 모두 저장소를 바꾸지 않고 UNAUTHORIZED 사유여도 세션 만료로 오인하지 않는다", async () => {
+		vi.useFakeTimers();
+		const client = createMemoryClient({ delayMs: 200 });
+		const before = client.getSnapshot();
+		const controller = new AbortController();
+		const reason = new DOMException("사용자 취소", "AbortError");
+		const pending = client.call(
+			{ resource: "entries", action: "create" },
+			{ collection: "posts", locale: "ko", fields: { title: "취소됨" } },
+			{ signal: controller.signal },
+		);
+		vi.advanceTimersByTime(50);
+		controller.abort(reason);
+		await expect(pending).rejects.toBe(reason);
+		expect(client.getSnapshot()).toBe(before);
+		vi.useRealTimers();
+
+		// abort(null)과 abort(NaN)도 원래 사유를 잃지 않고 그대로 던진다.
+		const nullController = new AbortController();
+		nullController.abort(null);
+		await expect(
+			client.call({ resource: "entries", action: "list" }, {}, { signal: nullController.signal }),
+		).rejects.toBe(null);
+
+		const nanController = new AbortController();
+		nanController.abort(Number.NaN);
+		const nanObserved = observeAdminCall(async () => {
+			throw Number.NaN;
+		});
+		const nanCaught = await nanObserved({ resource: "inbox", action: "list" }, undefined, {
+			signal: nanController.signal,
+		}).catch((error: unknown) => error);
+		expect(Object.is(nanCaught, Number.NaN)).toBe(true);
+
+		// `.call` 없는 fallback 클라이언트도 이미 취소된 신호면 실제 쓰기를 실행하지 않고 즉시 거절한다.
+		const { call: _omittedCall, ...plainForAbort } = client;
+		const beforeAbort = client.getSnapshot();
+		await expect(
+			adminCallOf(plainForAbort)(
+				{ resource: "config", action: "update" },
+				{ name: "실행 금지" },
+				{ signal: nullController.signal },
+			),
+		).rejects.toBe(null);
+		expect(client.getSnapshot()).toBe(beforeAbort);
+
+		// failOn에서 신호를 취소하면 커밋하지 않는다.
+		const midController = new AbortController();
+		const midClient = createMemoryClient({
+			failOn: {
+				"config.update": () => {
+					midController.abort(reason);
+					return undefined;
+				},
+			},
+		});
+		const midBefore = midClient.getSnapshot();
+		await expect(
+			midClient.call({ resource: "config", action: "update" }, { name: "안 됨" }, { signal: midController.signal }),
+		).rejects.toBe(reason);
+		expect(midClient.getSnapshot()).toBe(midBefore);
+
+		// 취소 사유가 UNAUTHORIZED AdminClientError여도 onUnauthorized를 호출하지 않는다.
+		const onUnauthorized = vi.fn();
+		const authAbort = new AbortController();
+		const authReason = new AdminClientError("UNAUTHORIZED", "취소 사유");
+		authAbort.abort(authReason);
+		const observed = observeAdminCall(async () => {
+			throw authReason;
+		}, onUnauthorized);
+		await expect(observed({ resource: "inbox", action: "list" }, undefined, { signal: authAbort.signal })).rejects.toBe(
+			authReason,
+		);
+		expect(onUnauthorized).not.toHaveBeenCalled();
 	});
 });

@@ -1,6 +1,8 @@
 import { AiChatPanel, FloatingPanel } from "@monti-cms/ui";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useEscapeKey } from "../../../shared/lib/use-escape-key.ts";
+import { usePluginApi } from "../api/plugin-api.ts";
+import { PluginErrorBoundary } from "./plugin-error-boundary.tsx";
 import { useStatusBarActions, useStatusBarState } from "./status-bar-store.tsx";
 
 // 상태 줄 단추가 연 우하단 창 하나: Monti 창, 확인할 일, 플러그인 팝업.
@@ -25,8 +27,9 @@ function useEscapeToClose(active: boolean, close: () => void) {
 /** 열린 창. 아무것도 열려 있지 않으면 `null`이다. 플러그인 팝업은 맥락이 바뀌어도 새로 마운트되지 않는다. */
 export function StatusBarFloating() {
 	const m = useMessages();
-	const { popup, items, context, issues } = useStatusBarState();
-	const { toggle, close, setIssuesSlot } = useStatusBarActions();
+	const api = usePluginApi();
+	const { popup, popupSeq, items, context, issues } = useStatusBarState();
+	const { toggle, close, closeIf, setIssuesSlot } = useStatusBarActions();
 	useEscapeToClose(popup !== null, close);
 	if (popup === "monti") {
 		const { title, emptyTitle, emptyDescription } = m.statusBar.assistant;
@@ -56,6 +59,8 @@ export function StatusBarFloating() {
 	const open = items.find((item) => `plugin:${item.key}` === popup);
 	if (!open) return null;
 	const { Popup } = open.item;
+	const target = `plugin:${open.key}` as const;
+	const closeOwn = () => closeIf(target, popupSeq);
 	return (
 		<FloatingPanel
 			key={open.key}
@@ -63,9 +68,11 @@ export function StatusBarFloating() {
 			height="auto"
 			title={open.label}
 			closeLabel={m.statusBar.close}
-			onClose={close}
+			onClose={closeOwn}
 		>
-			<Popup context={context} onClose={close} />
+			<PluginErrorBoundary key={open.key}>
+				<Popup context={context} api={api} onClose={closeOwn} />
+			</PluginErrorBoundary>
 		</FloatingPanel>
 	);
 }

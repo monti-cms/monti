@@ -29,10 +29,11 @@ export function createFixtureStore(initial: Fixtures): FixtureStore {
 	};
 }
 
-/** 작업 하나의 결과: 돌려줄 값과, 바뀐 픽스처(읽기는 없다). */
+/** 작업 하나의 결과: 돌려줄 값과, 바뀐 픽스처(읽기는 없다), 그리고 시험 실행(`dryRun`)이 아닐 때만 실행할 커밋 훅. */
 export interface Step<O> {
 	out: O;
 	next?: Fixtures;
+	commit?: () => void;
 }
 
 type Handler<R extends keyof AdminClient, A extends keyof AdminClient[R]> = AdminClient[R][A] extends (

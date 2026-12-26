@@ -666,6 +666,11 @@ export const en: Messages = {
 			cancelled: (name) => `Cancelled moving ${name}.`,
 		},
 	},
+	plugin: {
+		notFoundTitle: "Page not found",
+		errorTitle: "Could not open this view",
+		retry: "Try again",
+	},
 	errors: {
 		BAD_REQUEST: "The values sent do not fit.",
 		UNAUTHORIZED: "Sign in first.",

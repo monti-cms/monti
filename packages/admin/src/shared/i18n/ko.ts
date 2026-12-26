@@ -615,6 +615,12 @@ export interface Messages {
 			cancelled: (name: string) => string;
 		};
 	};
+	/** 플러그인 페이지·팝업의 오류 격리와 없는 페이지 안내. */
+	plugin: {
+		notFoundTitle: string;
+		errorTitle: string;
+		retry: string;
+	};
 	errors: Record<ErrorCode | "unknown", string>;
 }
 
@@ -1268,6 +1274,11 @@ export const ko: Messages = {
 			dropped: (active, over) => `${active} 단추를 ${over} 자리로 옮겼어요.`,
 			cancelled: (name) => `${name} 단추 옮기기를 취소했어요.`,
 		},
+	},
+	plugin: {
+		notFoundTitle: "페이지를 찾을 수 없어요",
+		errorTitle: "화면을 열지 못했어요",
+		retry: "다시 시도",
 	},
 	errors: {
 		BAD_REQUEST: "보낸 값이 맞지 않아요.",

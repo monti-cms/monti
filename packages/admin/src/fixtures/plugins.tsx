@@ -29,12 +29,12 @@ function PlainPopup({ context }: AdminPluginPopupProps) {
 
 export const deployPlugin = defineAdminPlugin({
 	name: "deploy",
-	statusBar: [{ id: "main", icon: Rocket, label: "배포", badgeCount: 2, Popup: DeployPopup }],
+	statusBar: [{ id: "main", icon: Rocket, label: "배포", useBadge: () => 2, Popup: DeployPopup }],
 });
 
 export const seoPlugin = defineAdminPlugin({
 	name: "seo",
-	statusBar: [{ id: "main", icon: Search, label: "SEO", Popup: SeoPopup }],
+	statusBar: [{ id: "main", icon: Search, label: "SEO", useBadge: () => 0, Popup: SeoPopup }],
 });
 
 export const mdxPlugin = defineAdminPlugin({

@@ -1,18 +1,20 @@
-# `app/` (앱 인증 가드 · 세션 수명) 인수 조건
+# `app/` (앱 인증 가드 · 세션 수명 · 플러그인 페이지 라우팅) 인수 조건
 
-[`docs/refactor/admin.md`](../../refactor/admin.md) 5절, [`docs/acceptance/admin/pages/sign-in.md`](pages/sign-in.md), [`docs/acceptance/http/handler.md`](../http/handler.md), [`docs/acceptance/admin/README.md`](README.md)를 바탕으로 정한 `AdminFrame` 세션 가드와 로그아웃 캐시 정리의 인수 조건이다.
+[`docs/refactor/admin.md`](../../refactor/admin.md) 4~5절, [`docs/acceptance/admin/pages/sign-in.md`](pages/sign-in.md), [`docs/acceptance/admin/entities/plugin.md`](entities/plugin.md), [`docs/acceptance/http/handler.md`](../http/handler.md), [`docs/acceptance/admin/README.md`](README.md)를 바탕으로 정한 `AdminFrame` 세션 가드, 로그아웃 캐시 정리, 플러그인 페이지 라우팅의 인수 조건이다.
 
 | 영역 | 하는 일 | 주요 경계 · 거절 |
 |---|---|---|
 | 초기 진입 가드 | 보호 화면(`AdminFrame`) 진입 시 `session.get()`을 먼저 확인하고, 관리자 세션이 확인된 뒤에만 사이드바와 화면 본문을 연다. 미인증(`{ admin: null }`)이면 현재 경로와 쿼리를 `next`에 담아 `#/sign-in`으로 이동(`replace: true`)한다 | 확인 완료 전 `session.get` 외 어떤 보호 API도 미호출, 초기 `session.get` 오류 시 로그인 화면으로 보내지 않고 `AuthShell` 안에 오류 안내와 `다시 시도` 제공 |
-| 세션 만료 · 로그아웃 | 인증된 상태에서 보호 API가 `UNAUTHORIZED`로 실패하면 `session.get`을 다시 조회한다. 세션이 `{ admin: null }`로 만료되면 로그인 화면으로 이동하되 편집기의 미저장 변경 이탈 확인 창을 존중한다. 로그아웃(`signOut`)은 `session.delete` 성공 뒤 보호 화면이 내려간 다음 보호 쿼리 캐시를 지운다 | 만료 시 이동이 확정될 때까지 보호 화면 언마운트 금지, 미저장 확인 창 취소 후 중복 재이동 차단 및 다른 화면 이동 시 로그인으로 전환, 백그라운드 `session.get` 재조회 실패 시 작업 화면 유지, `session.delete` 실패 시 캐시·화면 유지, 로그아웃 후 보호 API 재호출 없음 |
+| 세션 만료 · 로그아웃 | 인증된 상태에서 보호 API(플러그인 API 포함)가 `UNAUTHORIZED`로 실패하면 `session.get`을 다시 조회한다. 세션이 `{ admin: null }`로 만료되면 로그인 화면으로 이동하되 편집기의 미저장 변경 이탈 확인 창을 존중한다. 로그아웃(`signOut`)은 `session.delete` 성공 뒤 보호 화면이 내려간 다음 보호 쿼리 캐시를 지운다 | 만료 시 이동이 확정될 때까지 보호 화면 언마운트 금지, 미저장 확인 창 취소 후 중복 재이동 차단 및 다른 화면 이동 시 로그인으로 전환, 백그라운드 `session.get` 재조회 실패 시 작업 화면 유지, `session.delete` 실패 시 캐시·화면 유지, 로그아웃 후 보호 API 재호출 없음 |
+| 플러그인 페이지 라우팅 | 등록된 플러그인의 `pages`를 사이드바에 등록 순서대로 표시하고(`useBadge` 동적 배지 포함), 클릭 시 `#/p/$plugin/$page` 경로에서 플러그인 본문을 연다 | 사이드바 활성 키를 `p:<plugin>:<page>`로 구분, 알 수 없는 플러그인 경로 진입 시 크래시 없이 안내 화면(`페이지를 찾을 수 없어요`) 표시 및 상태 줄 맥락 `{ screen: "other" }` 초기화, 페이지 배지·본문 오류 시 앱 틀 유지 및 본문 `다시 시도` 복구, 오류 난 플러그인 페이지에서 다른 플러그인 페이지로 이동 시 오류 경계 초기화 |
 
 > **공통 계약**:
 > - **보호 API 차단 경계 (`HTTP-HDL-2`)**: 초기 진입에서 `session.get`이 관리자 세션을 돌려주기 전까지는 `FrameShell`·`AdminSidebar`·자식 라우트를 마운트하지 않는다. 확인 중에는 바탕 틀(`AuthShell pending`)만 표시하고, 초기 조회 실패 시에는 `AuthShell` 안에 오류 안내와 `다시 시도` 버튼을 표시한다.
 > - **인증 이후 화면 유지**: 한 번 관리자 세션이 확인되어 보호 화면이 열린 뒤에는, 백그라운드 `session.get` 재조회가 실패하거나 `{ admin: null }`로 만료되어도 실제 라우트 이동이 확정될 때까지 보호 화면(편집기 포함)을 언마운트하지 않는다.
-> - **보호 API `UNAUTHORIZED` 감지**: `AdminFrame`이 마운트된 동안 쿼리나 뮤테이션이 `AdminClientError(code === "UNAUTHORIZED")`로 실패하면(`session.get` 자체 제외) `session.get`을 무효화해 만료 여부를 즉시 확인한다.
+> - **보호 API `UNAUTHORIZED` 감지**: `AdminFrame`이 마운트된 동안 코어 클라이언트와 `AdminPluginApi`를 포함한 보호 호출이 `UNAUTHORIZED`로 실패하면(`session` 리소스 제외) `session.get`을 무효화해 만료 여부를 즉시 확인한다.
 > - **로그아웃 계약**: 로그아웃 UI 버튼은 추후 `설정 > 관리자` 화면에서 배치한다. `entities/session`의 `signOut(client, queryClient)`는 `session.delete` 성공 뒤 진행 중인 쿼리를 취소하고 세션 캐시를 `{ admin: null }`로 바꾼다. 다른 보호 쿼리 캐시는 보호 화면이 내려간 뒤(활성 옵저버가 없는 시점) 제거해 불필요한 보호 API 재호출을 막는다. `session.delete`가 실패하면 세션 캐시와 보호 캐시를 건드리지 않는다.
 > - **복귀 주소 생성**: `signInNextOf`는 `safeNextPath`와 같은 규칙을 공유하며, 결과가 `"/"`이면 `undefined`를 돌려 `next`를 생략한다.
+> - **플러그인 페이지 경로와 맥락**: 플러그인 페이지는 `#/p/$plugin/$page` 아래에 마운트되며, 유효한 페이지와 등록되지 않은 경로 모두 `useStatusBarContext({ screen: "other" })`를 설정해 직전 화면(예: 편집기)의 맥락이 남지 않게 한다. `toolsTabs` 라우팅(`#/tools/$plugin/$tab`)은 추후 `도구` 화면 단계에서 추가한다.
 
 ---
 
@@ -39,6 +41,21 @@
 - **결과**:
   - `ADM-APP-2.1` `session.get` 외 보호 API를 호출하지 않고 `#/sign-in`으로 이동하며 복귀 주소 `next`에 원래 경로와 폴더 쿼리가 담긴다
   - `ADM-APP-2.2` 로그인에 성공하면 원래 요청한 미디어 폴더 화면이 그대로 열린다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-11</code></strong> <code>[story]</code> 사이드바의 플러그인 페이지를 누르면 해당 화면이 열리고 사이드바 항목이 활성화된다</summary>
+
+- **전제**: 인증된 앱에 사이드바 페이지 `받은함`(`inbox:list`, `useBadge`로 `3` 반환)을 가진 첫 번째 플러그인, `통계`(`analytics:overview`, `useBadge`로 `0` 반환)를 가진 두 번째 플러그인, 그리고 `screen === "editor"`일 때만 보이는 상태 줄 항목이 순서대로 등록되어 있다
+- **행동**: 글 편집 화면에서 사이드바의 `받은함` 항목을 클릭한다
+- **결과**:
+  - `ADM-APP-11.1` 사이드바에 `받은함` 항목이 `통계` 항목보다 앞에 표시된다
+  - `ADM-APP-11.2` `받은함`에는 배지 `3`이 표시되고 `0`을 반환한 `통계`에는 배지가 표시되지 않는다
+  - `ADM-APP-11.3` 주소가 `/p/inbox/list`로 바뀐다
+  - `ADM-APP-11.4` `받은함` 페이지 본문이 표시된다
+  - `ADM-APP-11.5` 사이드바에서 `받은함` 항목만 활성 상태(`aria-current="page"`)가 된다
+  - `ADM-APP-11.6` 편집기 전용 상태 줄 단추가 숨겨진다
 
 </details>
 
@@ -117,6 +134,64 @@
 - **행동**: `signOut`을 실행한다
 - **결과**:
   - `ADM-APP-9.1` 세션 캐시와 보호 쿼리 캐시가 유지되고 로그인 화면으로 이동하지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-12</code></strong> <code>[story]</code> 없는 플러그인 주소로 들어가면 안내 화면을 보여 주고 이전 화면의 상태 줄 도구를 숨긴다</summary>
+
+- **전제**: 인증된 앱에 편집기 전용 상태 줄 항목이 등록되어 있고 글 편집 화면이 열려 있다
+- **행동**: 등록되지 않은 플러그인 경로(`#/p/unknown/missing`)로 이동한다
+- **결과**:
+  - `ADM-APP-12.1` 사이드바를 포함한 앱 틀이 유지된다
+  - `ADM-APP-12.2` 본문에 안내 문구(`페이지를 찾을 수 없어요`)가 표시된다
+  - `ADM-APP-12.3` 편집기 전용 상태 줄 단추가 숨겨진다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-13</code></strong> <code>[story]</code> 플러그인 페이지의 배지나 본문에서 오류가 나도 다른 메뉴는 유지되고 다시 시도로 복구된다</summary>
+
+- **전제**: 인증된 앱에 `useBadge`에서 오류를 던지고 본문도 첫 렌더에서 오류를 던지다 복구 플래그가 켜지면 정상 내용을 그리는 플러그인 페이지(`broken:view`)가 등록되어 있다
+- **행동**: 사이드바에서 해당 플러그인 항목을 클릭해 오류 안내를 확인한 뒤 복구 플래그를 켜고 `다시 시도` 단추를 클릭한다
+- **결과**:
+  - `ADM-APP-13.1` 사이드바에 배지 없이 해당 항목이 표시된다
+  - `ADM-APP-13.2` 사이드바의 다른 메뉴들이 정상 유지된다
+  - `ADM-APP-13.3` 페이지 본문 영역에 오류 안내(`화면을 열지 못했어요`)가 표시된다
+  - `ADM-APP-13.4` `다시 시도`를 누르면 페이지의 정상 본문이 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-14</code></strong> <code>[story]</code> 플러그인 화면을 쓰다 로그인이 만료되면 로그인 화면으로 이동한다</summary>
+
+- **전제**: 인증된 상태로 `inbox:list` 플러그인 페이지를 열어 두고, 서버 세션이 만료되어 `inbox.list`가 `UNAUTHORIZED`를 돌려주고 이후 `session.get`은 `{ admin: null }`을 돌려준다
+- **행동**: 플러그인 페이지에서 `api.resource("inbox").list()` 호출을 실행한다
+- **결과**:
+  - `ADM-APP-14.1` `session.get`을 다시 조회한다
+  - `ADM-APP-14.2` 현재 플러그인 페이지 경로(`/p/inbox/list`)를 `next`에 담아 로그인 화면으로 이동한다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-15</code></strong> <code>[story]</code> 오류가 난 플러그인 페이지에서 같은 플러그인의 다른 페이지로 옮기면 새 페이지가 정상 표시된다</summary>
+
+- **전제**: 인증된 앱에 같은 `broken` 플러그인의 오류 페이지(`broken:view`)와 정상 페이지(`broken:ok`)가 등록되어 있고 `broken:view` 페이지가 열려 오류 안내가 표시된 상태다
+- **행동**: 사이드바에서 `broken:ok` 항목을 클릭한다
+- **결과**:
+  - `ADM-APP-15.1` 이전 오류 안내(`화면을 열지 못했어요`)가 사라진다
+  - `ADM-APP-15.2` `broken:ok`의 정상 본문이 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-16</code></strong> <code>[story]</code> 오류가 난 플러그인 페이지에서 같은 페이지 ID를 쓰는 다른 플러그인으로 옮기면 새 페이지가 정상 표시된다</summary>
+
+- **전제**: 인증된 앱에 오류 페이지(`broken:view`)와 같은 페이지 `id`를 쓰는 다른 플러그인의 정상 페이지(`other:view`)가 등록되어 있고 `broken:view` 페이지가 열려 오류 안내가 표시된 상태다
+- **행동**: 사이드바에서 `other:view` 항목을 클릭한다
+- **결과**:
+  - `ADM-APP-16.1` 이전 오류 안내(`화면을 열지 못했어요`)가 사라진다
+  - `ADM-APP-16.2` `other:view`의 정상 본문이 표시된다
 
 </details>
 

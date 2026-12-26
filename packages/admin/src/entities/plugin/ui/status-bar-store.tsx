@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { usePref } from "../../../shared/settings/prefs.ts";
 import { useOptionalAiDock } from "../../ai/api/ai-dock.tsx";
 import { type ResolvedStatusBarItem, resolveStatusBarItems } from "../model/status-bar.ts";
@@ -25,6 +25,8 @@ interface StatusBarState {
 	items: readonly ResolvedStatusBarItem<AdminStatusBarItem>[];
 	issues: StatusBarIssues | null;
 	popup: StatusBarPopup | null;
+	/** 현재 열린 팝업 인스턴스의 순번(같은 항목을 닫았다 다시 열 때 이전 인스턴스와 구분한다). */
+	popupSeq: number;
 	floatingBarOpen: boolean;
 	startSlot: HTMLElement | null;
 	issuesSlot: HTMLElement | null;
@@ -37,6 +39,8 @@ interface StatusBarActions {
 	/** 그 창을 열거나(다른 창은 닫힌다) 이미 열려 있으면 닫는다. */
 	toggle: (popup: StatusBarPopup) => void;
 	close: () => void;
+	/** 지정한 팝업 인스턴스(키·순번)가 지금 열려 있을 때만 닫는다. */
+	closeIf: (popup: StatusBarPopup, seq: number) => void;
 	setStartSlot: (element: HTMLElement | null) => void;
 	setIssuesSlot: (element: HTMLElement | null) => void;
 }
@@ -70,13 +74,14 @@ export function StatusBarProvider({ children }: { children: ReactNode }) {
 	const [prefs] = usePref("statusBarTools");
 	const [context, setContext] = useState(OTHER);
 	const [issues, setIssues] = useState<StatusBarIssues | null>(null);
-	const [panel, setPanel] = useState<StatusBarPopup | null>(null);
+	const [panel, setPanel] = useState<{ popup: StatusBarPopup; seq: number } | null>(null);
+	const nextSeqRef = useRef(1);
 	const [floatingBarOpen, setFloatingBarOpen] = useState(false);
 	const [startSlot, setStartSlot] = useState<HTMLElement | null>(null);
 	const [issuesSlot, setIssuesSlot] = useState<HTMLElement | null>(null);
 	const monti = useMontiOpen();
 	const items = useMemo(() => resolveStatusBarItems(plugins, context, prefs.order), [plugins, context, prefs.order]);
-	const shown = stillShown(panel, items, issues);
+	const shown = stillShown(panel?.popup ?? null, items, issues);
 
 	// Monti 창이 열리면(⌘J 포함) 다른 창을 닫는다. 숨은 항목의 창도 닫아 다시 보여도 저절로 열리지 않게 한다.
 	useEffect(() => {
@@ -94,19 +99,24 @@ export function StatusBarProvider({ children }: { children: ReactNode }) {
 			toggle: (popup) => {
 				if (popup === "monti") return toggleMonti();
 				closeMonti();
-				setPanel((open) => (open === popup ? null : popup));
+				setPanel((open) => (open?.popup === popup ? null : { popup, seq: nextSeqRef.current++ }));
 			},
 			close: () => {
 				closeMonti();
 				setPanel(null);
 			},
+			closeIf: (target, seq) => {
+				if (target === "monti") closeMonti();
+				else setPanel((open) => (open?.popup === target && open.seq === seq ? null : open));
+			},
 		}),
 		[toggleMonti, closeMonti],
 	);
-	const popup = monti.open ? "monti" : shown ? panel : null;
+	const popup = monti.open ? "monti" : shown ? (panel?.popup ?? null) : null;
+	const popupSeq = monti.open ? 0 : (panel?.seq ?? 0);
 	const state = useMemo(
-		() => ({ context, items, issues, popup, floatingBarOpen, startSlot, issuesSlot }),
-		[context, items, issues, popup, floatingBarOpen, startSlot, issuesSlot],
+		() => ({ context, items, issues, popup, popupSeq, floatingBarOpen, startSlot, issuesSlot }),
+		[context, items, issues, popup, popupSeq, floatingBarOpen, startSlot, issuesSlot],
 	);
 	return (
 		<ActionsContext value={actions}>

@@ -9,10 +9,9 @@ export interface ResolvedStatusBarItem<I extends StatusBarItemSpec> {
 	plugin: string;
 	item: I;
 	label: string;
-	badgeCount: number | undefined;
 }
 
-/** 지금 맥락으로 항목 하나를 푼다. 숨길 항목이거나 조건 · 라벨 · 배지 계산이 오류를 내면 `null`이다. */
+/** 지금 맥락으로 항목 하나를 푼다. 숨길 항목이거나 조건 · 라벨 계산이 오류를 내면 `null`이다. */
 function resolveItem<I extends StatusBarItemSpec>(
 	plugin: string,
 	item: I,
@@ -21,8 +20,7 @@ function resolveItem<I extends StatusBarItemSpec>(
 	try {
 		if (item.when && !item.when(context)) return null;
 		const label = typeof item.label === "function" ? item.label(context) : item.label;
-		const badgeCount = typeof item.badgeCount === "function" ? item.badgeCount(context) : item.badgeCount;
-		return { key: `${plugin}:${item.id}`, plugin, item, label, badgeCount };
+		return { key: `${plugin}:${item.id}`, plugin, item, label };
 	} catch {
 		return null;
 	}
