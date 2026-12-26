@@ -37,6 +37,8 @@ interface StatusBarActions {
 	/** 그 창을 열거나(다른 창은 닫힌다) 이미 열려 있으면 닫는다. */
 	toggle: (popup: StatusBarPopup) => void;
 	close: () => void;
+	/** 지정한 팝업이 지금 열려 있을 때만 닫는다(언마운트된 옛 팝업의 비동기 닫기가 새 팝업을 닫지 않게 한다). */
+	closeIf: (popup: StatusBarPopup) => void;
 	setStartSlot: (element: HTMLElement | null) => void;
 	setIssuesSlot: (element: HTMLElement | null) => void;
 }
@@ -99,6 +101,10 @@ export function StatusBarProvider({ children }: { children: ReactNode }) {
 			close: () => {
 				closeMonti();
 				setPanel(null);
+			},
+			closeIf: (target) => {
+				if (target === "monti") closeMonti();
+				else setPanel((open) => (open === target ? null : open));
 			},
 		}),
 		[toggleMonti, closeMonti],

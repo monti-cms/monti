@@ -35,14 +35,17 @@ export function isValidPluginActionName(name: string): boolean {
 	return !RESERVED_PROPS.has(name) && VALID_IDENTIFIER.test(name);
 }
 
-/** `api.invalidate` 범위를 쿼리 키 배열로 정규화한다. `"session"`과 빈 범위(`""`, `[]`)는 `null`로 무시한다. */
+/**
+ * `api.invalidate` 범위를 새 쿼리 키 배열로 정규화한다. `"session"`과 빈 범위(`""`, `[]`)는 `null`로 무시한다.
+ * 배열 첫 요소를 한 번만 읽어 새 배열로 복사하므로 getter/Proxy로 검사 시점과 매칭 시점의 값을 바꿀 수 없다.
+ */
 export function invalidateKeyOf(scope: PluginInvalidateScope): readonly unknown[] | null {
 	if (typeof scope === "string") {
 		if (scope === "" || scope === "session") return null;
 		return [scope];
 	}
-	if (!Array.isArray(scope) || scope.length === 0) return null;
-	const head = scope[0];
+	if (!Array.isArray(scope)) return null;
+	const head: unknown = scope[0];
 	if (typeof head !== "string" || head === "" || head === "session") return null;
-	return scope;
+	return [head, ...scope.slice(1)];
 }

@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useMemo, useRef } from "react";
-import { type AdminCall, adminCallOf, normalizeAdminError, observeAdminCall } from "./call.ts";
+import { type AdminCall, adminCallOf, isAbortError, normalizeAdminError, observeAdminCall } from "./call.ts";
 import { type AdminClient, AdminClientError } from "./client.ts";
 import type { UploadTransport } from "./upload-transport.ts";
 
@@ -28,13 +28,16 @@ function withUnauthorizedObserver(client: AdminClient, onUnauthorized?: () => vo
 					const fn = Reflect.get(resTarget, method, resReceiver);
 					if (typeof fn !== "function") return fn;
 					return (...args: unknown[]) =>
-						Promise.resolve((fn as (...a: unknown[]) => unknown).apply(resTarget, args)).catch((raw: unknown) => {
-							const error = normalizeAdminError(raw);
-							if (prop !== "session" && error instanceof AdminClientError && error.code === "UNAUTHORIZED") {
-								onUnauthorized?.();
-							}
-							throw error;
-						});
+						Promise.resolve()
+							.then(() => (fn as (...a: unknown[]) => unknown).apply(resTarget, args))
+							.catch((raw: unknown) => {
+								if (isAbortError(raw)) throw raw;
+								const error = normalizeAdminError(raw);
+								if (prop !== "session" && error instanceof AdminClientError && error.code === "UNAUTHORIZED") {
+									onUnauthorized?.();
+								}
+								throw error;
+							});
 				},
 			});
 			cache.set(prop, wrapped);

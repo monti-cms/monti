@@ -12,7 +12,7 @@ import {
 } from "@dnd-kit/core";
 import { MontiLauncher, StatusBar, StatusBarButton } from "@monti-cms/ui";
 import { ListChecks } from "lucide-react";
-import { type KeyboardEvent, useState } from "react";
+import { type KeyboardEvent, type MutableRefObject, useRef, useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { usePref } from "../../../shared/settings/prefs.ts";
 import { swallowClickOfThisPress } from "../../../shared/ui/swallow-click.ts";
@@ -28,6 +28,16 @@ import { useStatusBarActions, useStatusBarState } from "./status-bar-store.tsx";
 
 function positiveBadge(value: number | undefined): number | undefined {
 	return value !== undefined && value > 0 ? value : undefined;
+}
+
+const hookIds = new WeakMap<object, number>();
+let nextHookId = 1;
+function badgeBoundaryKey(fn: object): number {
+	const existing = hookIds.get(fn);
+	if (existing !== undefined) return existing;
+	const id = nextHookId++;
+	hookIds.set(fn, id);
+	return id;
 }
 
 /** 끌어 옮길 수 있는 플러그인 단추의 기본 렌더. 배지 숫자는 상위에서 격리해 받는다. */
@@ -71,13 +81,16 @@ function PluginButtonBase({
 function PluginButtonWithBadge({
 	resolved,
 	onStepMove,
+	badgesRef,
 }: {
 	resolved: ResolvedStatusBarItem<AdminStatusBarItem>;
 	onStepMove: (key: string, delta: -1 | 1) => void;
+	badgesRef: MutableRefObject<Map<string, number | undefined>>;
 }) {
 	const api = usePluginApi();
 	const { context } = useStatusBarState();
 	const badgeCount = resolved.item.useBadge?.(api, context);
+	badgesRef.current.set(resolved.key, badgeCount);
 	return <PluginButtonBase resolved={resolved} badgeCount={badgeCount} onStepMove={onStepMove} />;
 }
 
@@ -85,26 +98,23 @@ function PluginButtonWithBadge({
 function PluginButton({
 	resolved,
 	onStepMove,
+	badgesRef,
 }: {
 	resolved: ResolvedStatusBarItem<AdminStatusBarItem>;
 	onStepMove: (key: string, delta: -1 | 1) => void;
+	badgesRef: MutableRefObject<Map<string, number | undefined>>;
 }) {
 	if (resolved.item.useBadge === undefined) {
+		badgesRef.current.delete(resolved.key);
 		return <PluginButtonBase resolved={resolved} onStepMove={onStepMove} />;
 	}
 	return (
-		<PluginErrorBoundary fallback={<PluginButtonBase resolved={resolved} onStepMove={onStepMove} />}>
-			<PluginButtonWithBadge resolved={resolved} onStepMove={onStepMove} />
+		<PluginErrorBoundary
+			key={badgeBoundaryKey(resolved.item.useBadge)}
+			fallback={<PluginButtonBase resolved={resolved} onStepMove={onStepMove} />}
+		>
+			<PluginButtonWithBadge resolved={resolved} onStepMove={onStepMove} badgesRef={badgesRef} />
 		</PluginErrorBoundary>
-	);
-}
-
-function DragOverlayWithBadge({ resolved }: { resolved: ResolvedStatusBarItem<AdminStatusBarItem> }) {
-	const api = usePluginApi();
-	const { context } = useStatusBarState();
-	const badgeCount = resolved.item.useBadge?.(api, context);
-	return (
-		<StatusBarButton icon={resolved.item.icon} label={resolved.label} badgeCount={positiveBadge(badgeCount)} active />
 	);
 }
 
@@ -114,6 +124,7 @@ function PluginButtons() {
 	const { items } = useStatusBarState();
 	const [prefs, setPrefs] = usePref("statusBarTools");
 	const [draggingKey, setDraggingKey] = useState<string | null>(null);
+	const badgesRef = useRef(new Map<string, number | undefined>());
 	// 보통의 누름은 바로 단추를 누른 것이고, 6px 넘게 움직여야 끌기가 시작된다.
 	const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
 	const labelOf = (id: string | number) => items.find((item) => item.key === String(id))?.label ?? String(id);
@@ -161,19 +172,16 @@ function PluginButtons() {
 			onDragEnd={handleDragEnd}
 		>
 			{items.map((resolved) => (
-				<PluginButton key={resolved.key} resolved={resolved} onStepMove={handleStepMove} />
+				<PluginButton key={resolved.key} resolved={resolved} onStepMove={handleStepMove} badgesRef={badgesRef} />
 			))}
 			<DragOverlay dropAnimation={null}>
 				{activeDrag ? (
-					activeDrag.item.useBadge === undefined ? (
-						<StatusBarButton icon={activeDrag.item.icon} label={activeDrag.label} active />
-					) : (
-						<PluginErrorBoundary
-							fallback={<StatusBarButton icon={activeDrag.item.icon} label={activeDrag.label} active />}
-						>
-							<DragOverlayWithBadge resolved={activeDrag} />
-						</PluginErrorBoundary>
-					)
+					<StatusBarButton
+						icon={activeDrag.item.icon}
+						label={activeDrag.label}
+						badgeCount={positiveBadge(badgesRef.current.get(activeDrag.key))}
+						active
+					/>
 				) : null}
 			</DragOverlay>
 		</DndContext>

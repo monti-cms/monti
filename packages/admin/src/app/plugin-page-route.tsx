@@ -11,8 +11,19 @@ import { useMessages } from "../shared/i18n/i18n.tsx";
 
 const OTHER_CONTEXT = { screen: "other" } as const;
 
-export function PluginPageView({ plugin, page }: { plugin: string; page: string }) {
+export function PluginNotFoundView() {
 	const m = useMessages();
+	useStatusBarContext(OTHER_CONTEXT);
+	return (
+		<PageShell flushBottom>
+			<div className="flex flex-1 items-center justify-center">
+				<EmptyState illustration={<MontiMotion state="dizzy" size="xl" />} title={m.plugin.notFoundTitle} />
+			</div>
+		</PageShell>
+	);
+}
+
+export function PluginPageView({ plugin, page }: { plugin: string; page: string }) {
 	const plugins = usePlugins();
 	const api = usePluginApi();
 	useStatusBarContext(OTHER_CONTEXT);
@@ -20,18 +31,10 @@ export function PluginPageView({ plugin, page }: { plugin: string; page: string 
 		() => resolvePluginPages(plugins).find((item) => item.plugin === plugin && item.id === page),
 		[plugins, plugin, page],
 	);
-	if (resolved === undefined) {
-		return (
-			<PageShell flushBottom>
-				<div className="flex flex-1 items-center justify-center">
-					<EmptyState illustration={<MontiMotion state="dizzy" size="xl" />} title={m.plugin.notFoundTitle} />
-				</div>
-			</PageShell>
-		);
-	}
+	if (resolved === undefined) return <PluginNotFoundView />;
 	const { Component } = resolved.page;
 	return (
-		<PluginErrorBoundary key={resolved.key} fullPage>
+		<PluginErrorBoundary key={resolved.routeKey} fullPage>
 			<Component api={api} />
 		</PluginErrorBoundary>
 	);

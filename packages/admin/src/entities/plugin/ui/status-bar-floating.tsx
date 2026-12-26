@@ -29,7 +29,7 @@ export function StatusBarFloating() {
 	const m = useMessages();
 	const api = usePluginApi();
 	const { popup, items, context, issues } = useStatusBarState();
-	const { toggle, close, setIssuesSlot } = useStatusBarActions();
+	const { toggle, close, closeIf, setIssuesSlot } = useStatusBarActions();
 	useEscapeToClose(popup !== null, close);
 	if (popup === "monti") {
 		const { title, emptyTitle, emptyDescription } = m.statusBar.assistant;
@@ -59,6 +59,8 @@ export function StatusBarFloating() {
 	const open = items.find((item) => `plugin:${item.key}` === popup);
 	if (!open) return null;
 	const { Popup } = open.item;
+	const target = `plugin:${open.key}` as const;
+	const closeOwn = () => closeIf(target);
 	return (
 		<FloatingPanel
 			key={open.key}
@@ -66,10 +68,10 @@ export function StatusBarFloating() {
 			height="auto"
 			title={open.label}
 			closeLabel={m.statusBar.close}
-			onClose={close}
+			onClose={closeOwn}
 		>
 			<PluginErrorBoundary key={open.key}>
-				<Popup context={context} api={api} onClose={close} />
+				<Popup context={context} api={api} onClose={closeOwn} />
 			</PluginErrorBoundary>
 		</FloatingPanel>
 	);

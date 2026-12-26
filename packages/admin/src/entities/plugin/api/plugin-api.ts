@@ -49,7 +49,14 @@ export function createPluginApi(call: AdminCall, queryClient: QueryClient): Admi
 				const key = invalidateKeyOf(scope);
 				return key === null ? [] : [key];
 			});
-			await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+			await Promise.all(
+				keys.map((queryKey) =>
+					queryClient.invalidateQueries({
+						queryKey,
+						predicate: (query) => query.queryKey[0] !== "session",
+					}),
+				),
+			);
 		},
 	};
 }

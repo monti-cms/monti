@@ -48,4 +48,18 @@ describe("사이드바 플러그인 페이지", () => {
 			["seo.tools:audit", "정상 페이지"],
 		]);
 	});
+
+	it("페이지가 없는 플러그인을 건너뛰고 콜론이 포함된 서로 다른 플러그인·페이지 쌍을 충돌 없이 구분한다", () => {
+		const plugins: PluginSpec[] = [
+			{ name: "status-only" },
+			{ name: "release", pages: [{ id: "qa:today", label: "오늘 QA" }] },
+			{ name: "release:qa", pages: [{ id: "today", label: "QA 오늘" }] },
+		];
+		const resolved = resolvePluginPages(plugins);
+		expect(resolved.map(({ plugin, id }) => [plugin, id])).toEqual([
+			["release", "qa:today"],
+			["release:qa", "today"],
+		]);
+		expect(resolved[0]?.routeKey).not.toBe(resolved[1]?.routeKey);
+	});
 });

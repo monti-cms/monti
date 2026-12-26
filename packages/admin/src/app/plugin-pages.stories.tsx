@@ -165,10 +165,10 @@ export const UnknownPluginPageFallback: Story = {
 	play: async () => {
 		await statusBar().findByRole("button", { name: "MDX" });
 		app12History?.push("/p/unknown/missing");
-		// ADM-APP-12.1
-		expect(sidebar().getByRole("button", { name: /^미디어/ })).toBeVisible();
 		// ADM-APP-12.2
 		expect(await screen.findByText("페이지를 찾을 수 없어요")).toBeVisible();
+		// ADM-APP-12.1
+		expect(sidebar().getByRole("button", { name: /^미디어/ })).toBeVisible();
 		// ADM-APP-12.3
 		await waitFor(() => expect(statusBar().queryByRole("button", { name: "MDX" })).toBeNull());
 	},
@@ -208,13 +208,13 @@ export const IsolatesPageErrorsAndRecovers: Story = {
 	},
 	play: async () => {
 		const brokenButton = await sidebar().findByRole("button", { name: "오류 페이지" });
-		// ADM-APP-13.1
-		expect(brokenButton.textContent).toBe("오류 페이지");
-		// ADM-APP-13.2
-		expect(sidebar().getByRole("button", { name: /^미디어/ })).toBeVisible();
 		await userEvent.click(brokenButton);
 		// ADM-APP-13.3
 		expect(await screen.findByText("화면을 열지 못했어요")).toBeVisible();
+		// ADM-APP-13.1
+		expect(sidebar().getByRole("button", { name: "오류 페이지" }).textContent).toBe("오류 페이지");
+		// ADM-APP-13.2
+		expect(sidebar().getByRole("button", { name: /^미디어/ })).toBeVisible();
 		pageRecovered = true;
 		await userEvent.click(screen.getByRole("button", { name: "다시 시도" }));
 		// ADM-APP-13.4
@@ -258,9 +258,12 @@ export const RedirectsOnPluginUnauthorized: Story = {
 		const client = createMemoryClient({
 			pluginHandlers: {
 				inbox: {
-					list: () => {
-						expired = true;
-						throw new AdminClientError("UNAUTHORIZED", "세션 만료");
+					list: {
+						kind: "read",
+						handle: () => {
+							expired = true;
+							throw new AdminClientError("UNAUTHORIZED", "세션 만료");
+						},
 					},
 				},
 			},
@@ -363,5 +366,14 @@ export const ResetsBoundaryAcrossSamePageId: Story = {
 		await waitFor(() => expect(screen.queryByText("화면을 열지 못했어요")).toBeNull());
 		// ADM-APP-16.2
 		expect(await screen.findByText("다른 플러그인 정상 본문")).toBeVisible();
+	},
+};
+
+export const HandlesMalformedPercentEncodedPath: Story = {
+	name: "회귀: 잘못 인코딩된 플러그인 경로로 들어가도 URIError로 깨지지 않고 안내 화면을 보여 준다",
+	render: () => <PluginAppHost initialEntries={["/p/%E0%A4%A/x"]} plugins={[inboxPlugin]} />,
+	play: async () => {
+		expect(await screen.findByText("페이지를 찾을 수 없어요")).toBeVisible();
+		expect(sidebar().getByRole("button", { name: /^미디어/ })).toBeVisible();
 	},
 };

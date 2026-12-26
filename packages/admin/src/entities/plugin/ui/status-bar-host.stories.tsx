@@ -323,10 +323,18 @@ export const BadgeReadsAndInvalidates: Story = {
 		const client = createMemoryClient({
 			pluginHandlers: {
 				inbox: {
-					list: () => ({ out: { unread } }),
-					markRead: () => {
-						unread = Math.max(0, unread - 1);
-						return { out: { unread } };
+					list: { kind: "read", handle: () => ({ out: { unread } }) },
+					markRead: {
+						kind: "write",
+						handle: () => {
+							const nextUnread = Math.max(0, unread - 1);
+							return {
+								out: { unread: nextUnread },
+								commit: () => {
+									unread = nextUnread;
+								},
+							};
+						},
 					},
 				},
 			},

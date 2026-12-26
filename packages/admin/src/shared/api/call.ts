@@ -29,7 +29,7 @@ const ADMIN_ERROR_CODES = new Set<AdminErrorCode>([
 	"INTERNAL_ERROR",
 ]);
 
-function isAbortError(error: unknown, signal?: AbortSignal): boolean {
+export function isAbortError(error: unknown, signal?: AbortSignal): boolean {
 	if (signal?.aborted && error === signal.reason) return true;
 	if (typeof DOMException !== "undefined" && error instanceof DOMException && error.name === "AbortError") return true;
 	return error instanceof Error && error.name === "AbortError";
@@ -42,12 +42,12 @@ function isAdminErrorCode(code: unknown): code is AdminErrorCode {
 /**
  * 어댑터가 던진 오류를 `AdminClientError`로 정규화한다.
  * - 취소 오류(`AbortError` 또는 `signal.reason`)는 감싸지 않고 같은 객체 그대로 돌려준다.
- * - 이미 `AdminClientError`이거나 `AdminErrorCode`를 가진 오류 객체는 그 코드를 유지한다.
+ * - `AdminErrorCode`를 가진 `AdminClientError`나 일반 오류 객체는 그 코드를 유지한다.
  * - 그 밖의 코드나 코드가 없는 오류는 `INTERNAL_ERROR` `AdminClientError`로 바꾼다.
  */
 export function normalizeAdminError(error: unknown, signal?: AbortSignal): unknown {
 	if (isAbortError(error, signal)) return error;
-	if (error instanceof AdminClientError) return error;
+	if (error instanceof AdminClientError && isAdminErrorCode(error.code)) return error;
 	const candidate = error !== null && typeof error === "object" ? (error as Record<string, unknown>) : null;
 	const message =
 		candidate !== null && typeof candidate.message === "string" && candidate.message.length > 0
@@ -64,10 +64,12 @@ export function normalizeAdminError(error: unknown, signal?: AbortSignal): unkno
 /** `AdminCall`에 오류 정규화와 보호 호출(`session` 제외)의 `UNAUTHORIZED` 감지를 한 번에 감싼다. */
 export function observeAdminCall(call: AdminCall, onUnauthorized?: () => void): AdminCall {
 	return async (target, input, options) => {
+		const signal = options?.signal;
 		try {
 			return await call(target, input, options);
 		} catch (raw) {
-			const error = normalizeAdminError(raw, options?.signal);
+			if (isAbortError(raw, signal)) throw raw;
+			const error = normalizeAdminError(raw, signal);
 			if (target.resource !== "session" && error instanceof AdminClientError && error.code === "UNAUTHORIZED") {
 				onUnauthorized?.();
 			}
@@ -81,6 +83,9 @@ export function adminCallOf(client: AdminClient): AdminCall {
 	const direct = (client as { call?: unknown }).call;
 	if (typeof direct === "function") return direct as AdminCall;
 	return async ({ resource, action }, input, options) => {
+		if (options?.dryRun === true) {
+			throw new AdminClientError("BAD_REQUEST", "이 클라이언트는 시험 실행(dryRun)을 지원하지 않는다");
+		}
 		if (!Object.hasOwn(client, resource)) {
 			throw new AdminClientError("NOT_FOUND", `알 수 없는 리소스다: ${resource}`);
 		}
@@ -92,7 +97,7 @@ export function adminCallOf(client: AdminClient): AdminCall {
 		if (typeof fn !== "function") {
 			throw new AdminClientError("NOT_FOUND", `알 수 없는 작업이다: ${resource}.${action}`);
 		}
-		const args = options === undefined ? (input === undefined ? [] : [input]) : [input, options];
+		const args = input === undefined ? [] : [input];
 		return (fn as (...a: unknown[]) => Promise<unknown>).apply(group, args);
 	};
 }

@@ -61,7 +61,7 @@ describe("플러그인 데이터 API", () => {
 
 	it("ADM-PLG-25 플러그인이 쓰기 작업을 시험 실행하면 결과만 돌려주고 저장된 데이터를 바꾸지 않는다", async () => {
 		const memory = createMemoryClient();
-		const before = memory.getSnapshot();
+		const beforeClone = structuredClone(memory.getSnapshot());
 		const api = createPluginApi(memory.call, new QueryClient());
 		const created = await api
 			.resource<EntriesSubset>("entries")
@@ -69,7 +69,7 @@ describe("플러그인 데이터 API", () => {
 		// ADM-PLG-25.1
 		expect(created).toMatchObject({ collection: "posts", fields: { title: "시험 글" } });
 		// ADM-PLG-25.2
-		expect(memory.getSnapshot()).toBe(before);
+		expect(memory.getSnapshot()).toEqual(beforeClone);
 	});
 
 	it("ADM-PLG-21 플러그인은 세션과 관리자 계정 리소스에 접근할 수 없다", () => {
@@ -182,5 +182,28 @@ describe("플러그인 데이터 API", () => {
 			.catch((caught: unknown) => caught);
 		// ADM-PLG-26.1
 		expect(error instanceof AdminClientError && error.code === "BAD_REQUEST").toBe(true);
+	});
+
+	it("회귀: invalidate 첫 요소가 getter여도 세션 쿼리를 무효화하지 못하고 미등록 AdminClientError 코드는 INTERNAL_ERROR로 정규화된다", async () => {
+		const queryClient = new QueryClient();
+		queryClient.setQueryData(["session", "current"], { admin: { id: "a1" } });
+		let reads = 0;
+		const tricky = [] as unknown[];
+		Object.defineProperty(tricky, 0, {
+			enumerable: true,
+			get: () => (reads++ === 0 ? "entries" : "session"),
+		});
+		tricky.length = 1;
+		const api = createPluginApi(async () => {
+			throw new AdminClientError("BOGUS_CODE" as never, "알 수 없는 코드");
+		}, queryClient);
+		await api.invalidate(tricky as never);
+		expect(queryClient.getQueryState(["session", "current"])?.isInvalidated).toBe(false);
+
+		const caught = await api
+			.resource<InboxServerResource>("inbox")
+			.archive({ id: "m1" })
+			.catch((error: unknown) => error);
+		expect(caught instanceof AdminClientError && caught.code === "INTERNAL_ERROR").toBe(true);
 	});
 });

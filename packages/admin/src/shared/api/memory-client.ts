@@ -21,10 +21,11 @@ type MemoryOperationKind = "read" | "write" | "effect";
 
 type AnyHandler = (state: Fixtures, ...args: unknown[]) => Step<unknown>;
 
-/** 테스트·데모에서 메모리 어댑터에 덧붙이는 플러그인 작업 정의. */
-type MemoryPluginHandler =
-	| ((state: Fixtures, input: unknown) => Step<unknown>)
-	| { kind?: MemoryOperationKind; handle: (state: Fixtures, input: unknown) => Step<unknown> };
+/** 테스트·데모에서 메모리 어댑터에 덧붙이는 플러그인 작업 정의. 작업 종류(`kind`)를 명시한다. */
+interface MemoryPluginHandler {
+	kind: MemoryOperationKind;
+	handle: (state: Fixtures, input: unknown) => Step<unknown>;
+}
 
 /** 리소스별 플러그인 핸들러 모음. 기존 코어 리소스에 새 액션을 덧붙일 수 있고 중복 등록은 `CONFLICT`로 거절한다. */
 type MemoryPluginHandlers = Record<string, Record<string, MemoryPluginHandler>>;
@@ -62,32 +63,31 @@ interface RegisteredHandler {
 	handle: AnyHandler;
 }
 
-const READ_OPERATIONS = new Set([
-	"entries.list",
-	"entries.get",
-	"folders.list",
-	"media.list",
-	"media.get",
-	"trash.list",
-	"trash.get",
-	"schema.get",
-	"config.get",
-	"keys.list",
-	"templates.list",
-	"templates.get",
-	"translationStatus.list",
-	"translationStatus.get",
-	"session.get",
-]);
-
-const EFFECT_OPERATIONS = new Set(["media.startUpload"]);
-
-function builtinKindOf(resource: string, action: string): MemoryOperationKind {
-	const key = `${resource}.${action}`;
-	if (READ_OPERATIONS.has(key)) return "read";
-	if (EFFECT_OPERATIONS.has(key)) return "effect";
-	return "write";
-}
+/** 모든 내장 작업의 코어 기준 `kind` 표. 새 코어 작업이 생기면 컴파일 오류로 누락을 막는다. */
+const BUILTIN_KINDS: { [R in keyof AdminClient]: { [A in keyof AdminClient[R]]: MemoryOperationKind } } = {
+	entries: {
+		list: "read",
+		get: "read",
+		create: "write",
+		update: "write",
+		publish: "write",
+		unpublish: "write",
+		duplicate: "write",
+		replaceReferences: "write",
+		addLocale: "write",
+		removeLocale: "write",
+		setSourceLocale: "write",
+	},
+	folders: { list: "read", create: "write", update: "write" },
+	media: { startUpload: "effect", create: "write", list: "read", get: "read", update: "write" },
+	trash: { move: "write", list: "read", get: "read", restore: "write", delete: "write" },
+	schema: { get: "read", update: "write" },
+	config: { get: "read", update: "write" },
+	keys: { list: "read", create: "write", update: "write", delete: "write", check: "read" },
+	templates: { list: "read", get: "read", create: "write", update: "write", delete: "write" },
+	translationStatus: { get: "read", list: "read", update: "write" },
+	session: { get: "read", create: "write", delete: "write" },
+};
 
 function isTracked(target: unknown, originals: unknown[], holders: unknown[]): boolean {
 	return target !== null && typeof target === "object" && (originals.includes(target) || holders.includes(target));
@@ -113,7 +113,7 @@ function toJsonValue(value: unknown): unknown {
 }
 
 function abortReasonOf(signal: AbortSignal): unknown {
-	return signal.reason ?? new DOMException("요청이 취소됐다", "AbortError");
+	return signal.reason !== undefined ? signal.reason : new DOMException("요청이 취소됐다", "AbortError");
 }
 
 /** 네트워크 지연 흉내. 대기 중 `signal`이 취소되면 타이머를 정리하고 즉시 취소 오류로 거절한다. */
@@ -153,9 +153,10 @@ function buildRegistry(
 ): Map<string, Map<string, RegisteredHandler>> {
 	const registry = new Map<string, Map<string, RegisteredHandler>>();
 	for (const [resource, actions] of Object.entries(builtin)) {
+		const kinds = BUILTIN_KINDS[resource as keyof AdminClient] as Record<string, MemoryOperationKind>;
 		const map = new Map<string, RegisteredHandler>();
 		for (const [action, handle] of Object.entries(actions as Record<string, AnyHandler>)) {
-			map.set(action, { kind: builtinKindOf(resource, action), handle });
+			map.set(action, { kind: kinds[action], handle });
 		}
 		registry.set(resource, map);
 	}
@@ -170,10 +171,7 @@ function buildRegistry(
 			if (map.has(action)) {
 				throw new AdminClientError("CONFLICT", `이미 등록된 작업이다: ${resource}.${action}`);
 			}
-			const handle = typeof entry === "function" ? entry : entry.handle;
-			const defaultKind: MemoryOperationKind = action === "list" || action === "get" ? "read" : "write";
-			const kind = typeof entry === "function" ? defaultKind : (entry.kind ?? defaultKind);
-			map.set(action, { kind, handle });
+			map.set(action, { kind: entry.kind, handle: entry.handle });
 		}
 	}
 	return registry;
@@ -200,12 +198,13 @@ export function createMemoryClient(options: MemoryClientOptions = {}): MemoryCli
 		input?: unknown,
 		callOptions?: AdminCallOptions,
 	) => {
+		const dryRun = callOptions?.dryRun === true;
+		const signal = callOptions?.signal;
 		const registered = registry.get(resource)?.get(action);
 		if (registered === undefined) throw new AdminClientError("NOT_FOUND", `알 수 없는 작업이다: ${resource}.${action}`);
-		if (callOptions?.dryRun === true && registered.kind !== "write") {
+		if (dryRun && registered.kind !== "write") {
 			throw new AdminClientError("BAD_REQUEST", `쓰기 작업만 시험 실행할 수 있다: ${resource}.${action}`);
 		}
-		const signal = callOptions?.signal;
 		if (signal?.aborted) throw abortReasonOf(signal);
 		const key = `${resource}.${action}`;
 		const ms = delayOf(options.delayMs, key);
@@ -214,9 +213,12 @@ export function createMemoryClient(options: MemoryClientOptions = {}): MemoryCli
 		const failure = resolveFailure(options.failOn, key, input);
 		if (failure instanceof AdminClientError) throw failure;
 		if (failure !== undefined) throw new AdminClientError(failure, `${key} 작업을 일부러 실패시켰다`);
-		const step = registered.handle(store.getSnapshot(), input);
+		if (signal?.aborted) throw abortReasonOf(signal);
+		const snapshot = dryRun ? structuredClone(store.getSnapshot()) : store.getSnapshot();
+		const step = registered.handle(snapshot, input);
 		const out = toJsonValue(step.out);
-		if (!callOptions?.dryRun) {
+		if (signal?.aborted) throw abortReasonOf(signal);
+		if (!dryRun) {
 			step.commit?.();
 			if (step.next !== undefined) store.update(() => step.next as Fixtures);
 		}

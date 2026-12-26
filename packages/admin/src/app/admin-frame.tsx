@@ -27,7 +27,7 @@ import { type ReactNode, useEffect, useMemo } from "react";
 import { entryQueries } from "../entities/entry/api/queries.ts";
 import { mediaQueries } from "../entities/media/api/queries.ts";
 import { usePluginApi } from "../entities/plugin/api/plugin-api.ts";
-import { type ResolvedPluginPage, resolvePluginPages } from "../entities/plugin/model/pages.ts";
+import { pluginPageRouteKey, type ResolvedPluginPage, resolvePluginPages } from "../entities/plugin/model/pages.ts";
 import type { AdminPluginPage } from "../entities/plugin/plugin.ts";
 import { PluginErrorBoundary } from "../entities/plugin/ui/plugin-error-boundary.tsx";
 import { usePlugins } from "../entities/plugin/ui/plugins-provider.tsx";
@@ -46,12 +46,20 @@ import { SessionGuard } from "./session-guard.tsx";
 
 const COLLECTION_ICONS = { tags: Tag } as const;
 
+function safeDecode(segment: string): string {
+	try {
+		return decodeURIComponent(segment);
+	} catch {
+		return segment;
+	}
+}
+
 function useActive(): string {
 	const { pathname } = useLocation();
 	const [first, second, third] = pathname.split("/").filter(Boolean);
-	if (first === "c" && second !== undefined) return decodeURIComponent(second);
+	if (first === "c" && second !== undefined) return safeDecode(second);
 	if (first === "p" && second !== undefined && third !== undefined) {
-		return `p:${decodeURIComponent(second)}:${decodeURIComponent(third)}`;
+		return `p:${pluginPageRouteKey(safeDecode(second), safeDecode(third))}`;
 	}
 	return first ?? "";
 }
@@ -234,9 +242,9 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 				<SidebarGroup>
 					{pluginPages.map((resolved) => (
 						<SidebarPluginItem
-							key={resolved.key}
+							key={resolved.routeKey}
 							resolved={resolved}
-							active={active === `p:${resolved.key}`}
+							active={active === `p:${resolved.routeKey}`}
 							onClick={() =>
 								navigate({ to: "/p/$plugin/$page", params: { plugin: resolved.plugin, page: resolved.id } })
 							}
