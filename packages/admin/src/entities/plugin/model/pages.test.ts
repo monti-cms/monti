@@ -62,4 +62,18 @@ describe("사이드바 플러그인 페이지", () => {
 		]);
 		expect(resolved[0]?.routeKey).not.toBe(resolved[1]?.routeKey);
 	});
+
+	it("단독 UTF-16 surrogate처럼 인코딩할 수 없는 페이지 ID만 제외하고 정상 페이지는 유지한다", () => {
+		const plugins: PluginSpec[] = [
+			{
+				name: "mixed",
+				pages: [
+					{ id: "bad\uD800id", label: "깨진 ID" },
+					{ id: "ok", label: "정상" },
+				],
+			},
+			{ name: "bad\uD800plugin", pages: [{ id: "ok", label: "깨진 플러그인" }] },
+		];
+		expect(resolvePluginPages(plugins).map(({ key, label }) => [key, label])).toEqual([["mixed:ok", "정상"]]);
+	});
 });

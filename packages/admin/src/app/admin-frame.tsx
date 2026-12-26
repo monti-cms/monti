@@ -56,9 +56,10 @@ function safeDecode(segment: string): string {
 
 function useActive(): string {
 	const { pathname } = useLocation();
-	const [first, second, third] = pathname.split("/").filter(Boolean);
+	const segments = pathname.split("/").filter(Boolean);
+	const [first, second, third] = segments;
 	if (first === "c" && second !== undefined) return safeDecode(second);
-	if (first === "p" && second !== undefined && third !== undefined) {
+	if (first === "p" && segments.length === 3 && second !== undefined && third !== undefined) {
 		return `p:${pluginPageRouteKey(safeDecode(second), safeDecode(third))}`;
 	}
 	return first ?? "";

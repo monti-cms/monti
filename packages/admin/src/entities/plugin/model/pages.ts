@@ -22,10 +22,15 @@ export function pluginPageRouteKey(plugin: string, id: string): string {
 	return `${encodeURIComponent(plugin)}/${encodeURIComponent(id)}`;
 }
 
-/** 경로 세그먼트로 안전하게 쓸 수 있는지 검사한다. 빈 값·`.`·`..`·슬래시·역슬래시·공백을 거절한다. */
+/** 경로 세그먼트로 안전하게 쓸 수 있는지 검사한다. 빈 값·`.`·`..`·슬래시·역슬래시·공백·인코딩 불가 문자를 거절한다. */
 function isSafePathSegment(segment: string): boolean {
-	if (segment.length === 0 || segment === "." || segment === "..") return false;
-	return !UNSAFE_SEGMENT.test(segment);
+	if (segment.length === 0 || segment === "." || segment === ".." || UNSAFE_SEGMENT.test(segment)) return false;
+	try {
+		encodeURIComponent(segment);
+		return true;
+	} catch {
+		return false;
+	}
 }
 
 /** 등록된 플러그인들의 사이드바 페이지를 등록 순서대로 추린다. 중복 플러그인·중복 페이지 id는 먼저 등록한 것만 남긴다. */

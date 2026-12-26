@@ -1232,12 +1232,34 @@ describe("AdminCall · 플러그인 핸들러 · dryRun · signal", () => {
 		expect(client.getSnapshot()).toBe(before);
 		vi.useRealTimers();
 
-		// abort(null)도 null 사유를 잃지 않고 그대로 던진다.
+		// abort(null)과 abort(NaN)도 원래 사유를 잃지 않고 그대로 던진다.
 		const nullController = new AbortController();
 		nullController.abort(null);
 		await expect(
 			client.call({ resource: "entries", action: "list" }, {}, { signal: nullController.signal }),
 		).rejects.toBe(null);
+
+		const nanController = new AbortController();
+		nanController.abort(Number.NaN);
+		const nanObserved = observeAdminCall(async () => {
+			throw Number.NaN;
+		});
+		const nanCaught = await nanObserved({ resource: "inbox", action: "list" }, undefined, {
+			signal: nanController.signal,
+		}).catch((error: unknown) => error);
+		expect(Object.is(nanCaught, Number.NaN)).toBe(true);
+
+		// `.call` 없는 fallback 클라이언트도 이미 취소된 신호면 실제 쓰기를 실행하지 않고 즉시 거절한다.
+		const { call: _omittedCall, ...plainForAbort } = client;
+		const beforeAbort = client.getSnapshot();
+		await expect(
+			adminCallOf(plainForAbort)(
+				{ resource: "config", action: "update" },
+				{ name: "실행 금지" },
+				{ signal: nullController.signal },
+			),
+		).rejects.toBe(null);
+		expect(client.getSnapshot()).toBe(beforeAbort);
 
 		// failOn에서 신호를 취소하면 커밋하지 않는다.
 		const midController = new AbortController();

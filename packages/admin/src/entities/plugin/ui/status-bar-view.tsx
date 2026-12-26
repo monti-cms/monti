@@ -94,6 +94,19 @@ function PluginButtonWithBadge({
 	return <PluginButtonBase resolved={resolved} badgeCount={badgeCount} onStepMove={onStepMove} />;
 }
 
+function PluginButtonFallback({
+	resolved,
+	onStepMove,
+	badgesRef,
+}: {
+	resolved: ResolvedStatusBarItem<AdminStatusBarItem>;
+	onStepMove: (key: string, delta: -1 | 1) => void;
+	badgesRef: MutableRefObject<Map<string, number | undefined>>;
+}) {
+	badgesRef.current.delete(resolved.key);
+	return <PluginButtonBase resolved={resolved} onStepMove={onStepMove} />;
+}
+
 /** 플러그인 단추 하나. `useBadge`에서 오류가 나도 단추와 팝업은 유지하고 배지만 숨긴다. */
 function PluginButton({
 	resolved,
@@ -111,7 +124,7 @@ function PluginButton({
 	return (
 		<PluginErrorBoundary
 			key={badgeBoundaryKey(resolved.item.useBadge)}
-			fallback={<PluginButtonBase resolved={resolved} onStepMove={onStepMove} />}
+			fallback={<PluginButtonFallback resolved={resolved} onStepMove={onStepMove} badgesRef={badgesRef} />}
 		>
 			<PluginButtonWithBadge resolved={resolved} onStepMove={onStepMove} badgesRef={badgesRef} />
 		</PluginErrorBoundary>

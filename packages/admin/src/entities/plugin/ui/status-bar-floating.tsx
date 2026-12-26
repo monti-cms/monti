@@ -28,7 +28,7 @@ function useEscapeToClose(active: boolean, close: () => void) {
 export function StatusBarFloating() {
 	const m = useMessages();
 	const api = usePluginApi();
-	const { popup, items, context, issues } = useStatusBarState();
+	const { popup, popupSeq, items, context, issues } = useStatusBarState();
 	const { toggle, close, closeIf, setIssuesSlot } = useStatusBarActions();
 	useEscapeToClose(popup !== null, close);
 	if (popup === "monti") {
@@ -60,7 +60,7 @@ export function StatusBarFloating() {
 	if (!open) return null;
 	const { Popup } = open.item;
 	const target = `plugin:${open.key}` as const;
-	const closeOwn = () => closeIf(target);
+	const closeOwn = () => closeIf(target, popupSeq);
 	return (
 		<FloatingPanel
 			key={open.key}
