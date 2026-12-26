@@ -50,10 +50,27 @@ export const memoryTransport: UploadTransport = async (_ticket, _file, onProgres
 
 type AnyHandler = (state: Fixtures, ...args: unknown[]) => Step<unknown>;
 
-/** HTTP JSON 직렬화와 동일하게 `Date`를 ISO 문자열로 바꾸고 객체를 복사해 내부 상태 변이를 막는다. */
+function isTracked(target: unknown, originals: unknown[], holders: unknown[]): boolean {
+	return target !== null && typeof target === "object" && (originals.includes(target) || holders.includes(target));
+}
+
+/** HTTP `safeJson`과 같은 규칙으로 `Date` · `bigint`를 문자열로 바꾸고 순환 참조를 끊은 JSON 복사본을 만든다. */
 function toJsonValue(value: unknown): unknown {
 	if (value === undefined) return undefined;
-	return JSON.parse(JSON.stringify(value));
+	const holders: unknown[] = [];
+	const originals: unknown[] = [];
+	const serialized = JSON.stringify(value, function replace(this: Record<string, unknown>, key: string, next: unknown) {
+		const depth = holders.lastIndexOf(this) + 1;
+		holders.length = depth;
+		originals.length = depth;
+		const original = this[key];
+		if (isTracked(original, originals, holders) || isTracked(next, originals, holders)) return undefined;
+		const safe = typeof next === "bigint" ? next.toString() : next;
+		holders.push(safe);
+		originals.push(original);
+		return safe;
+	});
+	return serialized === undefined ? undefined : JSON.parse(serialized);
 }
 
 /** 네트워크 지연 흉내. */
@@ -90,9 +107,10 @@ export function createMemoryClient(options: MemoryClientOptions = {}): MemoryCli
 		if (failure instanceof AdminClientError) throw failure;
 		if (failure !== undefined) throw new AdminClientError(failure, `${key} 작업을 일부러 실패시켰다`);
 		const step = handler(store.getSnapshot(), ...args);
+		const out = toJsonValue(step.out);
 		const next = step.next;
 		if (next !== undefined) store.update(() => next);
-		return toJsonValue(step.out);
+		return out;
 	};
 	const client = Object.fromEntries(
 		Object.entries(resources).map(([resource, actions]) => [

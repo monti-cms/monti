@@ -6,13 +6,15 @@ import type { Core, ErrorCode, Jsonified } from "../../data/types.ts";
 /** 화면이 부르는 리소스. 관리자 계정 만들기(`admin`)는 설치 때만 쓰므로 뺀다. */
 type ClientResource = Exclude<keyof Core, "admin">;
 
-/** HTTP 쿠키·REST 규약에 맞춘 호출 시그니처(응답은 `Jsonified`, `session.get`/`delete`는 무인자, `session.create`는 `{ ok: true }`). */
+/** HTTP 쿠키·REST 규약에 맞춘 호출 시그니처(응답은 `Jsonified`, `session.get`/`delete`는 무인자, `session.create`는 `{ ok: true }`, `entries.get`은 `id` 분기). */
 type ClientCall<R, A, F> = F extends (...args: infer P) => Promise<infer O>
 	? [R, A] extends ["session", "get" | "delete"]
 		? () => Promise<Jsonified<O>>
 		: [R, A] extends ["session", "create"]
 			? (...args: P) => Promise<{ ok: true }>
-			: (...args: P) => Promise<Jsonified<O>>
+			: [R, A] extends ["entries", "get"]
+				? (input: Extract<P[0], { id: string }>) => Promise<Jsonified<O>>
+				: (...args: P) => Promise<Jsonified<O>>
 	: never;
 
 /** 화면이 쓰는 비동기 클라이언트: 리소스마다 core와 같은 이름의 작업. */

@@ -1,7 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Monti } from "@monti-cms/core";
+import type { HttpClient } from "@monti-cms/http/client";
+import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { Block, Entry, In } from "../../data/types.ts";
 import { fixturesOf } from "../../fixtures/scenarios.ts";
-import { AdminClientError } from "./client.ts";
+import { type AdminClient, AdminClientError } from "./client.ts";
 import { createMemoryClient } from "./memory-client.ts";
 
 const posts = () => fixturesOf("default").entries.filter((entry) => entry.collection === "posts");
@@ -188,13 +190,6 @@ describe("글", () => {
 			limit: 5,
 		});
 		expect(asc.items[0] && asc.items[1] && asc.items[0].updated_at <= asc.items[1].updated_at).toBe(true);
-	});
-
-	it("주소로도 읽는다", async () => {
-		const client = createMemoryClient();
-		const post = posts().find((entry) => entry.slug !== null) ?? aPost();
-		const found = await client.entries.get({ collection: "posts", locale: post.locale, slug: post.slug ?? "" });
-		expect(found.id).toBe(post.id);
 	});
 
 	it("고치면 준 값만 바뀌고 고친 시각이 뒤로 간다", async () => {
@@ -718,8 +713,6 @@ describe("언어마다의 작업본", () => {
 		});
 		expect(await codeOf(draft("de"))).toBe("NOT_FOUND");
 		expect(await codeOf(client.entries.update({ id, locale: "de", slug: "x" }))).toBe("NOT_FOUND");
-		expect((await client.entries.get({ collection: "posts", locale: "en", slug: "english" })).id).toBe(id);
-		expect(await codeOf(client.entries.get({ collection: "posts", locale: "ko", slug: "english" }))).toBe("NOT_FOUND");
 	});
 
 	it("한 언어를 고쳐도 다른 언어의 작업본은 그대로다", async () => {
@@ -1076,6 +1069,41 @@ describe("번역 상태", () => {
 		for (const change of changes) {
 			expect(await codeOf(client.translationStatus.update({ id, locale: "en", ...change }))).toBe("BAD_REQUEST");
 		}
+		expect(client.getSnapshot()).toBe(before);
+	});
+});
+
+describe("HTTP 계약 일치 · 응답 JSON 직렬화", () => {
+	it("HttpClient<Monti>는 AdminClient 계약에 그대로 대입된다", () => {
+		expectTypeOf<HttpClient<Monti>>().toExtend<AdminClient>();
+	});
+
+	it("중첩 bigint는 문자열로 바꾸고 순환 참조는 끊어 직렬화한다", async () => {
+		const client = createMemoryClient();
+		const post = aPost();
+		const shared = { tag: "공유" };
+		const cyclic: Record<string, unknown> = { count: 42n, a: shared, b: shared };
+		cyclic.self = cyclic;
+		const updated = await client.entries.update({
+			id: post.id,
+			fields: { ...post.fields, extra: cyclic },
+		});
+		if (Array.isArray(updated)) throw new Error("글 하나를 고치면 글 하나가 돌아와야 한다");
+		expect(updated.fields.extra).toEqual({ count: "42", a: { tag: "공유" }, b: { tag: "공유" } });
+	});
+
+	it("응답 직렬화가 실패하면 메모리 저장소 상태를 바꾸지 않는다", async () => {
+		const client = createMemoryClient();
+		const post = aPost();
+		const before = client.getSnapshot();
+		const bad = {
+			toJSON() {
+				throw new Error("직렬화 실패");
+			},
+		};
+		await expect(client.entries.update({ id: post.id, fields: { ...post.fields, bad } })).rejects.toThrow(
+			"직렬화 실패",
+		);
 		expect(client.getSnapshot()).toBe(before);
 	});
 });
