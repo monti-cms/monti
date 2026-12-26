@@ -9,7 +9,10 @@ describe("스키마 · 설정 · 템플릿 쿼리", () => {
 		const client = createMemoryClient();
 		const queryClient = createAdminQueryClient();
 		expect(await queryClient.fetchQuery(schemaQueries.get(client))).toEqual(fixturesOf("default").schema);
-		expect(await queryClient.fetchQuery(configQueries.get(client))).toEqual({ name: fixturesOf("default").siteName });
+		expect(await queryClient.fetchQuery(configQueries.get(client))).toEqual({
+			name: fixturesOf("default").siteName,
+			dev: true,
+		});
 	});
 
 	it("템플릿은 전부, 또는 컬렉션 하나의 것만 서로 다른 키로 읽는다", async () => {
@@ -29,6 +32,6 @@ describe("스키마 · 설정 · 템플릿 쿼리", () => {
 		await queryClient.fetchQuery(configQueries.get(client));
 		await client.config.update({ name: "새 사이트" });
 		await queryClient.invalidateQueries({ queryKey: configQueries.all });
-		expect(await queryClient.fetchQuery(configQueries.get(client))).toEqual({ name: "새 사이트" });
+		expect(await queryClient.fetchQuery(configQueries.get(client))).toEqual({ name: "새 사이트", dev: true });
 	});
 });

@@ -21,7 +21,8 @@ import { AdminFrame } from "./admin-frame.tsx";
 import { createAdminHashHistory } from "./admin-hash-history.ts";
 import { PagePlaceholder } from "./page-placeholders.tsx";
 import { PluginNotFoundView, PluginPageView } from "./plugin-page-route.tsx";
-import { entrySearch, listSearch, mediaSearch, SETTINGS_TABS, signInSearch, tabOf } from "./search.ts";
+import { entrySearch, listSearch, mediaSearch, signInSearch } from "./search.ts";
+import { createSettingsRoutes } from "./settings-routes.tsx";
 import { createToolsRoutes } from "./tools-routes.tsx";
 import { useUnsavedRouteGuard } from "./unsaved-route-guard.tsx";
 
@@ -248,23 +249,7 @@ const agent = createRoute({
 	component: () => <PagePlaceholder title="에이전트" />,
 });
 
-const settingsIndex = createRoute({
-	getParentRoute: () => frame,
-	path: "settings",
-	beforeLoad: () => {
-		throw redirect({ to: "/settings/$tab", params: { tab: "site" } });
-	},
-});
-
-const settings = createRoute({
-	getParentRoute: () => frame,
-	path: "settings/$tab",
-	beforeLoad: ({ params }) => {
-		if (tabOf(SETTINGS_TABS, params.tab) === undefined)
-			throw redirect({ to: "/settings/$tab", params: { tab: "site" } });
-	},
-	component: () => <PagePlaceholder title="설정" />,
-});
+const settingsRoutes = createSettingsRoutes(frame);
 
 const toolsRoutes = createToolsRoutes(frame);
 
@@ -309,8 +294,7 @@ const routeTree = root.addChildren([
 		media,
 		agent,
 		trash,
-		settingsIndex,
-		settings,
+		...settingsRoutes,
 		...toolsRoutes,
 		pluginPageRoute,
 		pluginFallbackRoute,

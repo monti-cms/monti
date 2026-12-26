@@ -1,8 +1,9 @@
-import { Button, Icon, PageHeader, PageShell, Tab, TabList, Tabs, Toast } from "@monti-cms/ui";
+import { Button, Icon, PageHeader } from "@monti-cms/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
-import { pluginPageRouteKey, resolvePluginToolsTabs } from "../../../entities/plugin/model/pages.ts";
+import { resolvePluginToolsTabs } from "../../../entities/plugin/model/pages.ts";
+import { findActivePluginTab, PluginTabbedShell, PluginTabView } from "../../../entities/plugin/ui/plugin-tab-view.tsx";
 import { usePlugins } from "../../../entities/plugin/ui/plugins-provider.tsx";
 import { StatusBarScope, useStatusBarContext } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { keyQueries, schemaQueries, templateQueries } from "../../../entities/schema/api/queries.ts";
@@ -13,7 +14,6 @@ import { HeaderSearchForm } from "../../../shared/ui/header-search-form.tsx";
 import { bodyCollectionsOf, filterAndSortTemplates } from "../model/tools-model.ts";
 import type { KeyDialogState } from "./key-dialog.tsx";
 import { KeysTab } from "./keys-tab.tsx";
-import { PluginToolsTabView } from "./plugin-tools-tab.tsx";
 import { TemplatesTab } from "./templates-tab.tsx";
 
 export type BuiltinToolsTab = "keys" | "templates";
@@ -27,20 +27,6 @@ export interface ToolsPageProps {
 	onSelectTab: (next: ToolsActiveTab) => void;
 	onCreateTemplate: () => void;
 	onEditTemplate: (id: string) => void;
-}
-
-function safePluginRouteKey(plugin: string, tab: string): string | null {
-	try {
-		return pluginPageRouteKey(plugin, tab);
-	} catch {
-		return null;
-	}
-}
-
-function tabValueOf(activeTab: ToolsActiveTab): string {
-	if (activeTab.kind === "builtin") return `builtin:${activeTab.tab}`;
-	const key = safePluginRouteKey(activeTab.plugin, activeTab.tab);
-	return key === null ? "plugin:invalid" : `plugin:${key}`;
 }
 
 /** 도구 화면(`#/tools/keys` · `#/tools/templates` · `#/tools/$plugin/$tab`). */
@@ -90,12 +76,15 @@ function ToolsPageBody({ activeTab, onSelectTab, onCreateTemplate, onEditTemplat
 		[schemaQuery.data, templateCollection, templateSearch, templatesQuery.data],
 	);
 
-	const activePluginTab = useMemo(() => {
-		if (activeTab.kind !== "plugin") return undefined;
-		const key = safePluginRouteKey(activeTab.plugin, activeTab.tab);
-		if (key === null) return undefined;
-		return pluginTabs.find((item) => item.routeKey === key);
-	}, [activeTab, pluginTabs]);
+	const activePluginTab = useMemo(() => findActivePluginTab(activeTab, pluginTabs), [activeTab, pluginTabs]);
+	const builtinTabs = useMemo(
+		() =>
+			[
+				{ id: "keys", label: m.tools.tabs.keys },
+				{ id: "templates", label: m.tools.tabs.templates },
+			] as const,
+		[m.tools.tabs],
+	);
 
 	const meta =
 		activeTab.kind === "builtin" && activeTab.tab === "keys"
@@ -130,43 +119,17 @@ function ToolsPageBody({ activeTab, onSelectTab, onCreateTemplate, onEditTemplat
 			</div>
 		) : undefined;
 
-	const handleTabChange = (value: unknown) => {
-		if (value === "builtin:keys") onSelectTab({ kind: "builtin", tab: "keys" });
-		else if (value === "builtin:templates") onSelectTab({ kind: "builtin", tab: "templates" });
-		else if (typeof value === "string" && value.startsWith("plugin:")) {
-			const routeKey = value.slice("plugin:".length);
-			const target = pluginTabs.find((item) => item.routeKey === routeKey);
-			if (target !== undefined) onSelectTab({ kind: "plugin", plugin: target.plugin, tab: target.id });
-		}
-	};
-
 	const notify = (message: string) => notice.show(message);
 
 	return (
-		<PageShell
+		<PluginTabbedShell
 			width="full"
-			flushBottom
 			header={<PageHeader title={m.nav.tools} meta={meta} actions={headerActions} />}
-			tabs={
-				<Tabs value={tabValueOf(activeTab)} onValueChange={handleTabChange}>
-					<TabList>
-						<Tab value="builtin:keys">{m.tools.tabs.keys}</Tab>
-						<Tab value="builtin:templates">{m.tools.tabs.templates}</Tab>
-						{pluginTabs.map((item) => (
-							<Tab key={item.routeKey} value={`plugin:${item.routeKey}`}>
-								{item.label}
-							</Tab>
-						))}
-					</TabList>
-				</Tabs>
-			}
-			toast={
-				notice.notice ? (
-					<Toast>
-						<span>{notice.notice.message}</span>
-					</Toast>
-				) : undefined
-			}
+			activeTab={activeTab}
+			builtinTabs={builtinTabs}
+			pluginTabs={pluginTabs}
+			onSelectTab={onSelectTab}
+			noticeMessage={notice.notice?.message}
 		>
 			{activeTab.kind === "builtin" && activeTab.tab === "keys" ? (
 				<KeysTab dialogState={keyDialog} onDialogChange={setKeyDialog} onNotify={notify} />
@@ -184,8 +147,8 @@ function ToolsPageBody({ activeTab, onSelectTab, onCreateTemplate, onEditTemplat
 					onNotify={notify}
 				/>
 			) : (
-				<PluginToolsTabView resolved={activePluginTab} />
+				<PluginTabView resolved={activePluginTab} />
 			)}
-		</PageShell>
+		</PluginTabbedShell>
 	);
 }

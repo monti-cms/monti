@@ -292,6 +292,7 @@ export function extremeFixtures(): Fixtures {
 	const { translations, translationSeen } = extremeTranslationData(posts[0]);
 	return {
 		siteName: "아주 긴 이름의 사이트라서 사이드바 머리에서 잘리는 Monti 블로그",
+		dev: true,
 		siteRules: { voice: "아주 긴 규칙입니다. ".repeat(30), localeInUrl: "always" },
 		admin: { id: idOf(9, 1), email: "a-very-long-administrator-address@example-company-domain.dev" },
 		schema: extremeSchema(),

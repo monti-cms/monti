@@ -1,28 +1,7 @@
-import {
-	Icon,
-	MontiEyes,
-	SegmentedControl,
-	Sidebar,
-	SidebarGroup,
-	SidebarItem,
-	Skeleton,
-	WorkspaceShell,
-} from "@monti-cms/ui";
+import { MontiEyes, Sidebar, SidebarGroup, SidebarItem, Skeleton, WorkspaceShell } from "@monti-cms/ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import {
-	FileText,
-	Image,
-	MessageSquare,
-	Monitor,
-	Moon,
-	Puzzle,
-	SlidersHorizontal,
-	Sun,
-	Tag,
-	Trash2,
-	Wrench,
-} from "lucide-react";
+import { FileText, Image, MessageSquare, Puzzle, SlidersHorizontal, Tag, Trash2, Wrench } from "lucide-react";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { entryQueries } from "../entities/entry/api/queries.ts";
 import { mediaQueries } from "../entities/media/api/queries.ts";
@@ -135,7 +114,6 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 	const active = useActive();
 	const plugins = usePlugins();
 	const pluginPages = useMemo(() => resolvePluginPages(plugins), [plugins]);
-	const [screenMode, setScreenMode] = usePref("screenMode");
 	const collections = Object.entries(schema.data?.collections ?? {});
 	const counts = useMenuCounts(collections.map(([name]) => name));
 
@@ -155,42 +133,23 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 			onToggle={onToggle}
 			toggleLabel={collapsed ? m.nav.openSidebar : m.nav.closeSidebar}
 			footer={
-				<>
-					{/* 화면 모드는 설정 화면이 생기면 그리로 옮긴다. */}
-					{collapsed ? null : (
-						<div className="px-1">
-							<SegmentedControl
-								iconOnly
-								fullWidth
-								aria-label={m.theme.label}
-								value={screenMode}
-								onValueChange={(value) => setScreenMode(value as typeof screenMode)}
-								options={[
-									{ value: "system", label: <Icon icon={Monitor} size="sm" />, ariaLabel: m.theme.system },
-									{ value: "light", label: <Icon icon={Sun} size="sm" />, ariaLabel: m.theme.light },
-									{ value: "dark", label: <Icon icon={Moon} size="sm" />, ariaLabel: m.theme.dark },
-								]}
-							/>
-						</div>
-					)}
-					<SidebarGroup>
-						<SidebarItem
-							icon={Trash2}
-							count={counts.trash}
-							active={active === "trash"}
-							onClick={() => navigate({ to: "/trash" })}
-						>
-							{m.nav.trash}
-						</SidebarItem>
-						<SidebarItem
-							icon={SlidersHorizontal}
-							active={active === "settings"}
-							onClick={() => navigate({ to: "/settings/$tab", params: { tab: "site" } })}
-						>
-							{m.nav.settings}
-						</SidebarItem>
-					</SidebarGroup>
-				</>
+				<SidebarGroup>
+					<SidebarItem
+						icon={Trash2}
+						count={counts.trash}
+						active={active === "trash"}
+						onClick={() => navigate({ to: "/trash" })}
+					>
+						{m.nav.trash}
+					</SidebarItem>
+					<SidebarItem
+						icon={SlidersHorizontal}
+						active={active === "settings"}
+						onClick={() => navigate({ to: "/settings/$tab", params: { tab: "site" } })}
+					>
+						{m.nav.settings}
+					</SidebarItem>
+				</SidebarGroup>
 			}
 		>
 			<SidebarGroup>

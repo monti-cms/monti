@@ -26,11 +26,21 @@ function signedOutOf(search: string): boolean {
 	return new URLSearchParams(search).get("signedOut") === "1";
 }
 
-/** 데모 데이터 한 벌: 주소의 `?scenario=` · `?delay=` · `?signedOut=`로 고른 메모리 클라이언트와 그 대본, 그리고 쿼리 캐시. */
+/** 주소의 `?dev=0`: 운영 서버(읽기 전용 설정) 모드로 데모를 시작한다. */
+function devModeOf(search: string): boolean {
+	return new URLSearchParams(search).get("dev") !== "0";
+}
+
+/** 데모 데이터 한 벌: 주소의 `?scenario=` · `?delay=` · `?signedOut=` · `?dev=`로 고른 메모리 클라이언트와 그 대본, 그리고 쿼리 캐시. */
 function createDemo(search: string) {
 	const scenario = scenarioOf(search);
 	return {
-		client: createMemoryClient({ scenario, delayMs: delayOf(search), signedIn: !signedOutOf(search) }),
+		client: createMemoryClient({
+			scenario,
+			dev: devModeOf(search),
+			delayMs: delayOf(search),
+			signedIn: !signedOutOf(search),
+		}),
 		script: conversationOf(scenario),
 		queryClient: createAdminQueryClient(),
 	};

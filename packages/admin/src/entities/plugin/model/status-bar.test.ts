@@ -5,8 +5,8 @@ import type { AdminPluginContext, PluginSpec } from "./types.ts";
 const context: AdminPluginContext = { screen: "list", collection: "posts", locale: "ko" };
 
 const plugin = (name: string, items: PluginSpec["statusBar"]): PluginSpec => ({ name, statusBar: items });
-const keysOf = (plugins: readonly PluginSpec[], savedOrder?: readonly string[]) =>
-	resolveStatusBarItems(plugins, context, savedOrder).map((item) => item.key);
+const keysOf = (plugins: readonly PluginSpec[], savedOrder?: readonly string[], savedHidden?: readonly string[]) =>
+	resolveStatusBarItems(plugins, context, savedOrder, savedHidden).map((item) => item.key);
 const fail = (): never => {
 	throw new Error("플러그인 오류");
 };
@@ -24,6 +24,16 @@ describe("상태 줄 항목", () => {
 		expect(keys.filter((key) => key === "removed:old" || key === "mdx:main")).toEqual([]);
 		// ADM-PLG-7.2
 		expect(keys).toEqual(["seo:main", "deploy:main", "stats:main"]);
+	});
+
+	it("ADM-PLG-31 사용자가 숨긴 상태 줄 항목은 화면 조건이 참이어도 상태 줄에서 제외된다", () => {
+		const plugins = [
+			plugin("deploy", [{ id: "main", label: "배포" }]),
+			plugin("seo", [{ id: "main", label: "SEO" }]),
+			plugin("stats", [{ id: "main", label: "통계" }]),
+		];
+		// ADM-PLG-31.1
+		expect(keysOf(plugins, [], ["seo:main", "gone:old"])).toEqual(["deploy:main", "stats:main"]);
 	});
 
 	it("ADM-PLG-9 상태 줄 항목의 조건이나 라벨 계산에서 오류가 나면 그 항목만 건너뛴다", () => {

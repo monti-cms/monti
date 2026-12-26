@@ -1,10 +1,13 @@
 import { Button, PageHeader, PageShell } from "@monti-cms/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, type RouterHistory } from "@tanstack/react-router";
 import { BarChart3, Inbox, Puzzle } from "lucide-react";
 import { useState } from "react";
 import { configure, expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { type AdminPlugin, type AdminPluginPageProps, defineAdminPlugin } from "../entities/plugin/plugin.ts";
+import { configQueries } from "../entities/schema/api/queries.ts";
+import { sessionQueries } from "../entities/session/api/queries.ts";
 import { idOf } from "../fixtures/builders.ts";
 import { conversationOf } from "../fixtures/conversation.ts";
 import { mdxPlugin } from "../fixtures/plugins.tsx";
@@ -25,16 +28,19 @@ interface HostProps {
 	plugins: readonly AdminPlugin[];
 	client?: MemoryClient;
 	onHistory?: (history: RouterHistory) => void;
+	onQueryClient?: (queryClient: QueryClient) => void;
 }
 
-function PluginAppHost({ initialEntries, plugins, client: providedClient, onHistory }: HostProps) {
+function PluginAppHost({ initialEntries, plugins, client: providedClient, onHistory, onQueryClient }: HostProps) {
 	const [state] = useState(() => {
 		const history = createMemoryHistory({ initialEntries });
+		const queryClient = createAdminQueryClient();
 		onHistory?.(history);
+		onQueryClient?.(queryClient);
 		return {
 			history,
 			client: providedClient ?? createMemoryClient(),
-			queryClient: createAdminQueryClient(),
+			queryClient,
 			script: conversationOf("default"),
 		};
 	});
@@ -698,5 +704,272 @@ export const RegressionLateCreateDoesNotClobberNextTemplate: Story = {
 			`/tools/templates/${TEMPLATE_FIRST}`,
 		);
 		expect(canvas.getByRole("textbox", { name: "제목" })).toHaveValue("공지 틀 편집 중");
+	},
+};
+
+export const AdmApp24: Story = {
+	name: "ADM-APP-24 설정 기본 주소나 알 수 없는 1단 설정 주소로 들어가면 사이트 탭으로 이동하고 사이드바에는 화면 모드 전환이 없다",
+	render: () => (
+		<PluginAppHost
+			initialEntries={["/settings"]}
+			plugins={[]}
+			onHistory={(history) => {
+				(window as unknown as { __app24History?: RouterHistory }).__app24History = history;
+			}}
+		/>
+	),
+	play: async ({ canvas }) => {
+		const getHistory = () => (window as unknown as { __app24History?: RouterHistory }).__app24History;
+		// ADM-APP-24.1
+		await waitFor(() => expect(getHistory()?.location.pathname).toBe("/settings/site"));
+		getHistory()?.push("/settings/unknown");
+		await waitFor(() => {
+			// ADM-APP-24.2
+			expect([
+				getHistory()?.location.pathname,
+				canvas.getByRole("tab", { name: "사이트" }).getAttribute("aria-selected"),
+			]).toEqual(["/settings/site", "true"]);
+		});
+		// ADM-APP-24.3
+		expect(sidebar().queryByRole("radiogroup", { name: "화면 모드" })).toBeNull();
+	},
+};
+
+export const AdmApp25: Story = {
+	name: "ADM-APP-25 설정 화면의 플러그인 설정 탭을 누르면 해당 주소로 이동하고 사이드바 설정 메뉴가 활성 상태로 유지된다",
+	render: () => {
+		const [plugin] = useState(() =>
+			defineAdminPlugin({
+				name: "search",
+				settingsTabs: [{ id: "index", label: "검색", Component: () => <p className="m-0">검색 설정 본문</p> }],
+			}),
+		);
+		return (
+			<PluginAppHost
+				initialEntries={["/settings/site"]}
+				plugins={[plugin]}
+				onHistory={(history) => {
+					(window as unknown as { __app25History?: RouterHistory }).__app25History = history;
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		const searchTab = await canvas.findByRole("tab", { name: "검색" });
+		await userEvent.click(searchTab);
+		// ADM-APP-25.1
+		await waitFor(() =>
+			expect((window as unknown as { __app25History?: RouterHistory }).__app25History?.location.pathname).toBe(
+				"/settings/search/index",
+			),
+		);
+		// ADM-APP-25.2
+		expect(await canvas.findByText("검색 설정 본문")).toBeVisible();
+		// ADM-APP-25.3
+		expect(sidebar().getByRole("button", { name: "설정" })).toHaveAttribute("aria-current", "page");
+	},
+};
+
+export const AdmApp26: Story = {
+	name: "ADM-APP-26 오류가 난 플러그인 설정 탭에서 콜론 키가 겹치는 다른 플러그인 설정 탭으로 옮기면 새 탭이 정상 표시된다",
+	parameters: ignoreCaughtError("EXPECTED_ALWAYS_BROKEN"),
+	render: () => {
+		const [plugins] = useState(() => [
+			defineAdminPlugin({
+				name: "a:b",
+				settingsTabs: [{ id: "c", label: "깨진 탭", Component: AlwaysBrokenPage }],
+			}),
+			defineAdminPlugin({
+				name: "a",
+				settingsTabs: [
+					{ id: "b:c", label: "정상 콜론 탭", Component: () => <p className="m-0">콜론 충돌 없는 본문</p> },
+				],
+			}),
+		]);
+		return <PluginAppHost initialEntries={["/settings/a%3Ab/c"]} plugins={plugins} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByText("화면을 열지 못했어요");
+		await userEvent.click(canvas.getByRole("tab", { name: "정상 콜론 탭" }));
+		// ADM-APP-26.1
+		await waitFor(() => expect(canvas.queryByText("화면을 열지 못했어요")).toBeNull());
+		// ADM-APP-26.2
+		expect(await canvas.findByText("콜론 충돌 없는 본문")).toBeVisible();
+	},
+};
+
+export const AdmApp27: Story = {
+	name: "ADM-APP-27 없는 플러그인 설정 탭으로 이동하면 설정 탭 줄을 유지한 채 안내 문구를 보여 주고 편집기 상태 줄 도구를 숨긴다",
+	render: () => (
+		<PluginAppHost
+			initialEntries={[`/c/posts/${FIRST_POST_ID}`]}
+			plugins={[mdxPlugin]}
+			onHistory={(history) => {
+				(window as unknown as { __app27History?: RouterHistory }).__app27History = history;
+			}}
+		/>
+	),
+	play: async ({ canvas }) => {
+		await statusBar().findByRole("button", { name: "MDX" });
+		(window as unknown as { __app27History?: RouterHistory }).__app27History?.push("/settings/missing/tab");
+		// ADM-APP-27.1
+		await waitFor(() =>
+			expect(canvas.getAllByRole("tab").map((tab) => tab.textContent?.trim())).toEqual([
+				"사이트",
+				"언어",
+				"컬렉션",
+				"관리자",
+			]),
+		);
+		// ADM-APP-27.2
+		expect(await canvas.findByText("페이지를 찾을 수 없어요")).toBeVisible();
+		// ADM-APP-27.3
+		await waitFor(() => expect(statusBar().queryByRole("button", { name: "MDX" })).toBeNull());
+	},
+};
+
+export const AdmApp30: Story = {
+	name: "ADM-APP-30 3단 이상 설정 주소나 잘못 인코딩된 설정 주소로 들어가면 크래시 없이 페이지를 찾을 수 없어요 안내를 표시한다",
+	render: () => {
+		const [plugin] = useState(() =>
+			defineAdminPlugin({
+				name: "search",
+				settingsTabs: [{ id: "index", label: "검색", Component: () => <p className="m-0">검색 설정</p> }],
+			}),
+		);
+		return (
+			<PluginAppHost
+				initialEntries={["/settings/search/index/extra"]}
+				plugins={[plugin]}
+				onHistory={(history) => {
+					(window as unknown as { __app30History?: RouterHistory }).__app30History = history;
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		// ADM-APP-30.1
+		expect(await canvas.findByText("페이지를 찾을 수 없어요")).toBeVisible();
+		(window as unknown as { __app30History?: RouterHistory }).__app30History?.push("/settings/%E0%A4%A/tab");
+		await waitFor(() => {
+			// ADM-APP-30.2
+			expect(canvas.getByText("페이지를 찾을 수 없어요")).toBeVisible();
+		});
+	},
+};
+
+export const AdmApp31: Story = {
+	name: "ADM-APP-31 설정 사이트 탭에서 사이트 이름을 저장하면 사이드바의 사이트 이름도 함께 바뀐다",
+	render: () => <PluginAppHost initialEntries={["/settings/site"]} plugins={[]} />,
+	play: async ({ canvas }) => {
+		const input = await canvas.findByRole("textbox", { name: "사이트 이름" });
+		await userEvent.clear(input);
+		await userEvent.type(input, "Monti 저널");
+		await userEvent.click(canvas.getByRole("button", { name: "저장" }));
+		// ADM-APP-31.1
+		await waitFor(() => expect(sidebar().getByText("Monti 저널")).toBeVisible());
+	},
+};
+
+let app28ReleaseConfig: (() => void) | null = null;
+let app28ProtectedAfterSignOut: string[] = [];
+let app28TrackProtected = false;
+export const AdmApp28: Story = {
+	name: "ADM-APP-28 설정 화면의 관리자 탭에서 로그아웃을 누르면 진행 중인 보호 조회가 늦게 돌아와도 로그인 화면으로 이동하고 보호 캐시가 비워진다",
+	render: () => {
+		const [client] = useState(() => {
+			app28ProtectedAfterSignOut = [];
+			app28TrackProtected = false;
+			let holdNextConfig = false;
+			const gate = createPendingGate();
+			app28ReleaseConfig = gate.release;
+			const base = createMemoryClient();
+			const origConfigGet = base.config.get;
+			base.config.get = async (input) => {
+				if (app28TrackProtected) app28ProtectedAfterSignOut.push("config.get");
+				if (holdNextConfig) {
+					holdNextConfig = false;
+					await gate.wait();
+				}
+				return origConfigGet(input);
+			};
+			const origSchemaGet = base.schema.get;
+			base.schema.get = async (input) => {
+				if (app28TrackProtected) app28ProtectedAfterSignOut.push("schema.get");
+				return origSchemaGet(input);
+			};
+			(window as unknown as { __app28ArmHold?: () => void }).__app28ArmHold = () => {
+				holdNextConfig = true;
+			};
+			return base;
+		});
+		return (
+			<PluginAppHost
+				initialEntries={["/settings/admin"]}
+				plugins={[]}
+				client={client}
+				onHistory={(history) => {
+					(window as unknown as { __app28History?: RouterHistory }).__app28History = history;
+				}}
+				onQueryClient={(queryClient) => {
+					(window as unknown as { __app28QueryClient?: QueryClient }).__app28QueryClient = queryClient;
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		const queryClient = (window as unknown as { __app28QueryClient?: QueryClient }).__app28QueryClient;
+		await canvas.findByText("admin@example.dev");
+		await sidebar().findByText("Monti 블로그");
+		(window as unknown as { __app28ArmHold?: () => void }).__app28ArmHold?.();
+		const pendingRefetch = queryClient?.refetchQueries({ queryKey: configQueries.all });
+		await userEvent.click(canvas.getByRole("button", { name: "로그아웃" }));
+		// ADM-APP-28.1
+		await waitFor(() =>
+			expect((window as unknown as { __app28History?: RouterHistory }).__app28History?.location.pathname).toBe(
+				"/sign-in",
+			),
+		);
+		app28TrackProtected = true;
+		app28ReleaseConfig?.();
+		await pendingRefetch?.catch(() => undefined);
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		// ADM-APP-28.2
+		expect(queryClient?.getQueryData(sessionQueries.currentKey)).toEqual({ admin: null });
+		const remainingProtected =
+			queryClient
+				?.getQueryCache()
+				.getAll()
+				.filter((query) => query.queryKey[0] !== "session") ?? [];
+		// ADM-APP-28.3
+		expect(remainingProtected).toEqual([]);
+		// ADM-APP-28.4
+		expect(app28ProtectedAfterSignOut).toEqual([]);
+	},
+};
+
+export const AdmApp29: Story = {
+	name: "ADM-APP-29 사이트 탭에서 저장하지 않은 사이트 이름 변경이 있을 때 사이드바로 다른 화면에 가려 하면 확인 창이 뜬다",
+	render: () => (
+		<PluginAppHost
+			initialEntries={["/settings/site"]}
+			plugins={[]}
+			onHistory={(history) => {
+				(window as unknown as { __app29History?: RouterHistory }).__app29History = history;
+			}}
+		/>
+	),
+	play: async ({ canvas }) => {
+		const input = await canvas.findByRole("textbox", { name: "사이트 이름" });
+		await userEvent.clear(input);
+		await userEvent.type(input, "저장 안 한 사이트");
+		await userEvent.click(sidebar().getByRole("button", { name: /^미디어/ }));
+		const dialog = await screen.findByRole("alertdialog");
+		// ADM-APP-29.1
+		await waitFor(() => expect(dialog).toBeVisible());
+		// ADM-APP-29.2
+		expect((window as unknown as { __app29History?: RouterHistory }).__app29History?.location.pathname).toBe(
+			"/settings/site",
+		);
 	},
 };

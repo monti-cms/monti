@@ -17,6 +17,7 @@ export interface ResolvedPluginPage<P extends PluginPageSpec> {
 
 const UNSAFE_SEGMENT = /[/\\\s]/;
 const RESERVED_TOOL_PLUGINS = new Set(["keys", "templates"]);
+const RESERVED_SETTINGS_PLUGINS = new Set(["site", "languages", "collections", "admin"]);
 
 function hasControlChar(segment: string): boolean {
 	for (let i = 0; i < segment.length; i += 1) {
@@ -44,8 +45,10 @@ function isSafePathSegment(segment: string): boolean {
 }
 
 function resolveEntries<P extends PluginPageSpec>(
-	plugins: readonly PluginSpec<StatusBarItemSpec, PluginPageSpec, PluginPageSpec>[],
-	pick: (plugin: PluginSpec<StatusBarItemSpec, PluginPageSpec, PluginPageSpec>) => readonly P[] | undefined,
+	plugins: readonly PluginSpec<StatusBarItemSpec, PluginPageSpec, PluginPageSpec, PluginPageSpec>[],
+	pick: (
+		plugin: PluginSpec<StatusBarItemSpec, PluginPageSpec, PluginPageSpec, PluginPageSpec>,
+	) => readonly P[] | undefined,
 	allowPlugin: (name: string) => boolean,
 ): ResolvedPluginPage<P>[] {
 	const entries = firstOfEach(plugins, (plugin) => plugin.name).flatMap((plugin) => {
@@ -81,11 +84,22 @@ export function resolvePluginPages<P extends PluginPageSpec>(
 
 /** 등록된 플러그인들의 도구 탭을 등록 순서대로 추린다. 내장 도구 이름(`keys` · `templates`, 대소문자 무시)과 안전하지 않은 경로는 제외한다. */
 export function resolvePluginToolsTabs<T extends PluginPageSpec>(
-	plugins: readonly PluginSpec<StatusBarItemSpec, PluginPageSpec, T>[],
+	plugins: readonly PluginSpec<StatusBarItemSpec, PluginPageSpec, T, PluginPageSpec>[],
 ): ResolvedPluginPage<T>[] {
 	return resolveEntries(
 		plugins,
 		(plugin) => plugin.toolsTabs as readonly T[] | undefined,
 		(name) => !RESERVED_TOOL_PLUGINS.has(name.toLowerCase()),
+	);
+}
+
+/** 등록된 플러그인들의 설정 탭을 등록 순서대로 추린다. 내장 설정 이름(`site` · `languages` · `collections` · `admin`, 대소문자 무시)과 안전하지 않은 경로는 제외한다. */
+export function resolvePluginSettingsTabs<S extends PluginPageSpec>(
+	plugins: readonly PluginSpec<StatusBarItemSpec, PluginPageSpec, PluginPageSpec, S>[],
+): ResolvedPluginPage<S>[] {
+	return resolveEntries(
+		plugins,
+		(plugin) => plugin.settingsTabs as readonly S[] | undefined,
+		(name) => !RESERVED_SETTINGS_PLUGINS.has(name.toLowerCase()),
 	);
 }

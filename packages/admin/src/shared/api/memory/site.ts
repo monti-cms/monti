@@ -14,14 +14,27 @@ const isoTimestamp = z.iso.datetime({ offset: true });
 // 키의 비밀값은 저장하지 않고 끝 네 자리만 남긴다(core도 원문을 돌려주지 않는다). 흉내 내지 않는 것: `keys.check`는 서비스에
 // 묻지 않고 늘 통과한다.
 
+function requireDev(state: { dev: boolean }): void {
+	if (!state.dev) throw new AdminClientError("FORBIDDEN", "개발 서버에서만 설정과 스키마를 바꿀 수 있다");
+}
+
 export const schema: Handlers<"schema"> = {
 	get: (state) => ({ out: state.schema }),
-	update: (state, input) => ({ out: input, next: { ...state, schema: input } }),
+	update: (state, input) => {
+		requireDev(state);
+		return { out: input, next: { ...state, schema: input } };
+	},
 };
 
 export const config: Handlers<"config"> = {
-	get: (state) => ({ out: { name: state.siteName } }),
-	update: (state, input) => ({ out: { name: input.name }, next: { ...state, siteName: input.name } }),
+	get: (state) => ({ out: { name: state.siteName, dev: state.dev } }),
+	update: (state, input) => {
+		requireDev(state);
+		if (input.name.length === 0) {
+			throw new AdminClientError("BAD_REQUEST", "사이트 이름은 비어 있을 수 없다");
+		}
+		return { out: { name: input.name }, next: { ...state, siteName: input.name } };
+	},
 };
 
 export const keys: Handlers<"keys"> = {
