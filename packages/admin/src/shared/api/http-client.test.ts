@@ -361,6 +361,35 @@ describe("createHttpAdminClient 오류 정규화", () => {
 });
 
 describe("createHttpAdminClient 서버 내부 오류", () => {
+	it("회귀: 서버가 JSON으로 쓴 메시지는 HTTP 클라이언트가 지어내는 문구와 같아도 그대로 유지한다", async () => {
+		const message = "HTTP 502 오류가 발생했다";
+		const { client } = clientWith(failing(502, { code: "INTERNAL_ERROR", message }));
+		const error = await adminFailureOf(client.config.get({}));
+		expect([error.code, error.message, error.details]).toEqual(["INTERNAL_ERROR", message, undefined]);
+	});
+
+	it("회귀: 오류 응답의 본문을 읽는 사이 취소하면 원래 취소 사유로 실패한다", async () => {
+		const reason = { kind: "그만두기" };
+		const controller = new AbortController();
+		const { client } = clientWith(() => {
+			const response = new Response("<html>secret-stack</html>", { status: 502 });
+			vi.spyOn(response, "text").mockImplementation(async () => {
+				controller.abort(reason);
+				return "<html>secret-stack</html>";
+			});
+			return response;
+		});
+		const work = client.call({ resource: "entries", action: "list" }, {}, { signal: controller.signal });
+		expect(await failureOf(work)).toBe(reason);
+	});
+
+	it("회귀: 도메인 코드에 대응하는 상태의 HTML 응답은 그 코드로 실패하고 원문을 노출하지 않는다", async () => {
+		const { client } = clientWith(() => new Response("<html>secret-stack</html>", { status: 401 }));
+		const error = await adminFailureOf(client.trash.list({}));
+		expect(error.code).toBe("UNAUTHORIZED");
+		expect(error.message).not.toContain("secret-stack");
+	});
+
 	it("회귀: 서버가 JSON으로 답한 내부 오류는 서버의 메시지와 상세 정보를 유지한다", async () => {
 		const { client } = clientWith(
 			failing(500, { code: "INTERNAL_ERROR", message: "서버 내부 오류가 발생했다", details: { id: "r-1" } }),

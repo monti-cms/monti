@@ -37,24 +37,53 @@ function isCallable(name: string): boolean {
 	return !PATH_NAMES.has(name) && !RESERVED_NAMES.has(name);
 }
 
-/** JSON이 아닌 응답(프록시의 HTML 오류 페이지 등)을 받은 HTTP 클라이언트가 상태 코드로 지어낸 오류인지. 서버가 쓴 말이 아니다. */
-function isMadeUpError({ status, code, message, details }: HttpClientError): boolean {
-	return code === "INTERNAL_ERROR" && details === undefined && message === `HTTP ${status} 오류가 발생했다`;
+/** 본문이 JSON이 아니어도 상태만으로 화면이 쓰는 오류 코드가 정해지는 응답. */
+const DOMAIN_STATUSES = new Set([400, 401, 403, 404, 409]);
+
+/** 원문에 비밀값이 섞일 수 있는 오류 대신 화면에 주는 오류. */
+function hiddenError(): AdminClientError {
+	return new AdminClientError("INTERNAL_ERROR", "요청을 처리하지 못했어요");
+}
+
+/** 서버의 오류 규약(`{ error: { code, message } }`)대로 쓴 본문인지. */
+function isErrorBody(text: string): boolean {
+	try {
+		const { code, message } = JSON.parse(text).error;
+		return typeof code === "string" && typeof message === "string";
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * 오류 응답을 HTTP 클라이언트에 넘기기 전에 거른다. 클라이언트는 JSON이 아닌 응답(프록시의 HTML 오류 페이지 등)에도 상태 코드로 메시지를
+ * 지어내므로, 서버가 쓴 메시지와 헷갈리지 않게 여기서 가른다. 성공 응답의 본문은 읽지 않는다.
+ */
+function screened(custom: HttpClientOptions["fetch"]): NonNullable<HttpClientOptions["fetch"]> {
+	return async (input, init) => {
+		const send = custom ?? globalThis.fetch;
+		const response = await send(input, init);
+		if (response.ok) return response;
+		const text = await response.text();
+		if (!isErrorBody(text) && !DOMAIN_STATUSES.has(response.status)) throw hiddenError();
+		const { status, statusText, headers } = response;
+		return new Response(text, { status, statusText, headers });
+	};
 }
 
 /** 화면이 받을 오류. 허용한 코드의 서버 오류만 내용을 옮기고, 나머지는 원문에 비밀값이 섞일 수 있어 고정 문구만 남긴다. */
 function adminErrorOf(raw: unknown, signal?: AbortSignal): unknown {
 	if (signal?.aborted) return abortReasonOf(signal);
 	if (isAbortError(raw, signal)) return raw;
-	if (raw instanceof HttpClientError && isAdminErrorCode(raw.code) && !isMadeUpError(raw)) {
+	if (raw instanceof HttpClientError && isAdminErrorCode(raw.code)) {
 		return new AdminClientError(raw.code, raw.message, raw.details);
 	}
-	return new AdminClientError("INTERNAL_ERROR", "요청을 처리하지 못했어요");
+	return hiddenError();
 }
 
 function connect(options: HttpAdminClientOptions) {
 	try {
-		return createHttpClient(options);
+		return createHttpClient({ ...options, fetch: screened(options.fetch) });
 	} catch (raw) {
 		throw adminErrorOf(raw);
 	}
