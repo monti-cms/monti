@@ -1,5 +1,6 @@
 import type { Collection, Doc, Entry, Field } from "../../../data/types.ts";
 import { collectBlockTexts } from "../../../entities/entry/model/blocks.ts";
+import { canonicalEqual } from "../../../shared/lib/canonical-equal.ts";
 
 /** 편집 화면이 쥐고 있는 작업본 스냅샷. */
 export interface EditorDraft {
@@ -80,23 +81,6 @@ export function validateForPublish(collection: Collection, draft: EditorDraft): 
 	if (draft.slug === null || draft.slug.trim() === "") missing.push("slug");
 	missing.push(...collectMissingFields(collection.fields, draft.fields));
 	return missing;
-}
-
-/** 두 값을 JSON 정규화로 비교한다(키 순서 무관). */
-export function canonicalEqual(a: unknown, b: unknown): boolean {
-	return stableStringify(a) === stableStringify(b);
-}
-
-/** 객체 키를 정렬해 결정적 문자열로 만든다. */
-function stableStringify(value: unknown): string {
-	if (value === undefined) return "undefined";
-	if (value === null || typeof value !== "object") return JSON.stringify(value);
-	if (value instanceof Date) return JSON.stringify(value.toISOString());
-	if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
-	const entries = Object.entries(value as Record<string, unknown>)
-		.filter(([, item]) => item !== undefined)
-		.sort(([ka], [kb]) => ka.localeCompare(kb));
-	return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`).join(",")}}`;
 }
 
 /** 기준 스냅샷과 현재 편집 상태가 달라졌는지 판정한다. */

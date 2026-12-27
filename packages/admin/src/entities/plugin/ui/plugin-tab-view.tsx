@@ -42,6 +42,7 @@ export function PluginTabbedShell<T extends string, P extends PluginPageSpec>({
 	pluginTabs,
 	onSelectTab,
 	noticeMessage,
+	sidePanel,
 	children,
 }: {
 	width: "content" | "full";
@@ -51,12 +52,15 @@ export function PluginTabbedShell<T extends string, P extends PluginPageSpec>({
 	pluginTabs: readonly ResolvedPluginPage<P>[];
 	onSelectTab: (next: PageTabSelection<T>) => void;
 	noticeMessage: string | undefined;
+	/** 본문 오른쪽에 서는 패널. */
+	sidePanel?: ReactNode;
 	children: ReactNode;
 }) {
 	return (
 		<PageShell
 			width={width}
 			flushBottom
+			sidePanel={sidePanel}
 			header={header}
 			tabs={
 				<PluginTabsBar

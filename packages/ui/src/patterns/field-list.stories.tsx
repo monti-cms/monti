@@ -1,0 +1,172 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Ellipsis, Plus } from "lucide-react";
+import { useState } from "react";
+import { expect, fn, screen } from "storybook/test";
+import { Button, Icon, Menu, MenuItem } from "../foundation.ts";
+import {
+	FieldBranch,
+	FieldBranches,
+	FieldBranchToggle,
+	FieldList,
+	FieldListItem,
+	FieldRow,
+	RowGrip,
+} from "./field-list.tsx";
+
+const meta = {
+	title: "Components/Data/FieldList",
+	component: FieldRow,
+	decorators: [
+		(Story) => (
+			<div data-monti-surface="block" className="max-w-160 bg-block p-6">
+				<Story />
+			</div>
+		),
+	],
+	args: { name: "제목", type: "텍스트", required: "필수", label: "제목, 텍스트, 필수", onOpen: fn() },
+} satisfies Meta<typeof FieldRow>;
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+function moreMenu(name: string) {
+	return (
+		<Menu
+			align="end"
+			trigger={
+				<Button variant="quiet" size="xs" iconOnly aria-label={`${name} 더 보기`}>
+					<Icon icon={Ellipsis} size="sm" />
+				</Button>
+			}
+		>
+			<MenuItem>위로</MenuItem>
+		</Menu>
+	);
+}
+
+const editing = (name: string) => ({ grip: <RowGrip label={`${name} 순서 바꾸기`} />, menu: moreMenu(name) });
+
+const leftOf = (element: Element) => element.getBoundingClientRect().left;
+
+export const Default: Story = {
+	name: "기본 · 손잡이와 …는 가리킬 때 나타난다",
+	render: (args) => (
+		<FieldList>
+			<FieldListItem>
+				<FieldRow {...args} {...editing("제목")} />
+			</FieldListItem>
+			<FieldListItem>
+				<FieldRow {...args} name="분류" type="선택" required={undefined} label="분류, 선택" current />
+			</FieldListItem>
+		</FieldList>
+	),
+	play: async ({ args, canvas, userEvent }) => {
+		const more = canvas.getByRole("button", { name: "제목 더 보기" });
+		const slot = more.parentElement as HTMLElement;
+		const revealed = () => getComputedStyle(slot).opacity;
+		await expect(revealed()).toBe("0");
+		more.focus();
+		await expect(revealed()).toBe("1");
+		await userEvent.click(more);
+		await screen.findByRole("menuitem", { name: "위로" });
+		await expect(revealed()).toBe("1");
+		await userEvent.keyboard("{Escape}");
+		await userEvent.click(canvas.getByRole("button", { name: "제목, 텍스트, 필수" }));
+		await expect(args.onOpen).toHaveBeenCalledOnce();
+		await expect(canvas.getByRole("button", { name: "분류, 선택" })).toHaveAttribute("aria-current", "true");
+	},
+};
+
+export const Conditional: Story = {
+	name: "조건부 · 분기를 펼치면 글자가 24px씩 들어간다",
+	render: (args) => {
+		const [expanded, setExpanded] = useState(false);
+		return (
+			<FieldList>
+				<FieldListItem>
+					<FieldRow
+						{...args}
+						{...editing("히어로")}
+						name="히어로"
+						type="조건부"
+						label="히어로, 조건부, 필수"
+						selected={!expanded}
+						toggle={
+							<FieldBranchToggle
+								unit="분기"
+								count={2}
+								expanded={expanded}
+								label={expanded ? "히어로 분기 2개 접기" : "히어로 분기 2개 펼치기"}
+								onClick={() => setExpanded(!expanded)}
+							/>
+						}
+					/>
+					{expanded ? (
+						<FieldBranches>
+							<FieldBranch
+								name="영상"
+								after="일 때"
+								action={
+									<Button variant="quiet" size="xs" aria-label="영상일 때 필드 추가">
+										<Icon icon={Plus} size="sm" />
+										필드 추가
+									</Button>
+								}
+							>
+								<FieldListItem>
+									<FieldRow {...args} {...editing("주소")} name="주소" label="주소, 텍스트, 필수" />
+								</FieldListItem>
+							</FieldBranch>
+							<FieldBranch
+								name="매체 없음"
+								after="일 때"
+								action={<span className="text-ink-soft text-type-caption">비어 있음</span>}
+							/>
+						</FieldBranches>
+					) : null}
+				</FieldListItem>
+			</FieldList>
+		);
+	},
+	play: async ({ canvas, userEvent }) => {
+		const parent = leftOf(canvas.getByText("히어로"));
+		await userEvent.click(canvas.getByRole("button", { name: "히어로 분기 2개 펼치기" }));
+		const branch = leftOf(canvas.getByRole("heading", { name: "영상일 때" }));
+		const child = leftOf(canvas.getByText("주소"));
+		await expect([branch - parent, child - branch]).toEqual([24, 24]);
+	},
+};
+
+export const Moving: Story = {
+	name: "끌어 옮기는 중 · 흐린 자리와 놓을 자리 선",
+	render: (args) => (
+		<FieldList>
+			<FieldListItem dragging>
+				<FieldRow {...args} />
+			</FieldListItem>
+			<FieldListItem drop="after">
+				<FieldRow {...args} name="분류" label="분류, 텍스트, 필수" />
+			</FieldListItem>
+		</FieldList>
+	),
+	play: async ({ canvasElement }) => {
+		await expect(canvasElement.querySelector('[data-slot="drop-mark"]')).toHaveAttribute("data-edge", "after");
+	},
+};
+
+export const Narrow: Story = {
+	name: "좁은 칸 · 긴 이름은 줄이고 종류는 남긴다",
+	render: (args) => (
+		<div className="w-72">
+			<FieldList>
+				<FieldListItem>
+					<FieldRow {...args} name="검색 결과와 공유 카드에 함께 쓰는 아주 긴 제목" />
+				</FieldListItem>
+			</FieldList>
+		</div>
+	),
+	play: async ({ canvasElement }) => {
+		const row = canvasElement.querySelector('[data-slot="field-row"]') as HTMLElement;
+		await expect(row.scrollWidth).toBeLessThanOrEqual(row.offsetWidth);
+	},
+};

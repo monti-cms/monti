@@ -1,0 +1,71 @@
+import { screen, userEvent, waitFor, within } from "storybook/test";
+
+// 여러 화면의 스토리가 `play`에서 함께 쓰는 손동작과, 설정 > 컬렉션의 필드 목록을 읽는 방법.
+
+export type Canvas = ReturnType<typeof within>;
+
+/** `check`가 참이 될 때까지 기다린다. */
+export const until = (check: () => boolean, what: string) =>
+	waitFor(() => {
+		if (!check()) throw new Error(`기다리던 일이 일어나지 않았다: ${what}`);
+	});
+
+/** 필드 목록에서 이름으로 찾은 줄의 버튼. */
+export const findRow = (canvas: Canvas, name: string) =>
+	canvas.findByRole("button", { name: new RegExp(`^${name}, `) });
+export const queryRow = (canvas: Canvas, name: string) =>
+	canvas.queryByRole("button", { name: new RegExp(`^${name}, `) });
+
+/** 보이는 필드 줄의 이름 · 종류 · 필수를 위에서부터 읽는다. */
+export const rowLabels = (canvas: Canvas) =>
+	canvas.queryAllByRole("button", { name: /^[^,]+, / }).map((row: HTMLElement) => row.getAttribute("aria-label"));
+
+/** 펼쳐진 조건부 필드의 분기 제목들. */
+export const branchNames = (canvas: Canvas) =>
+	canvas
+		.queryAllByRole("heading", { name: /일 때$/ })
+		.map((heading: HTMLElement) => heading.getAttribute("aria-label"));
+
+/** 필드를 눌러 오른쪽 패널을 연다. */
+export async function openField(canvas: Canvas, name: string) {
+	await userEvent.click(await findRow(canvas, name));
+	return findPanel(canvas, name);
+}
+
+export const findPanel = async (canvas: Canvas, name: string) => within(await canvas.findByRole("region", { name }));
+
+export async function fill(scope: Canvas, name: string, value: string) {
+	const input = await scope.findByRole("textbox", { name });
+	await userEvent.clear(input);
+	await userEvent.type(input, value);
+	return input;
+}
+
+export async function press(scope: Canvas, name: string) {
+	await userEvent.click(await scope.findByRole("button", { name }));
+}
+
+/** 열리는 중인 메뉴는 잠깐 포인터를 받지 않는다. 받을 때까지 다시 누른다. */
+const clickWhenOpen = (role: "menuitem" | "option", name: string) =>
+	waitFor(() => userEvent.click(screen.getByRole(role, { name })));
+
+export async function chooseMenu(scope: Canvas, name: string, item: string) {
+	await press(scope, `${name} 더 보기`);
+	await clickWhenOpen("menuitem", item);
+}
+
+/** 선택 칸을 열어 하나를 고르고, 골라 볼 수 있던 이름들을 돌려준다. */
+export async function chooseOption(scope: Canvas, name: string, option: string) {
+	await userEvent.click(await scope.findByRole("combobox", { name }));
+	await screen.findByRole("option", { name: option });
+	const names = screen.getAllByRole("option").map((item) => item.textContent);
+	await clickWhenOpen("option", option);
+	return names;
+}
+
+export const findDialog = async () => within(await screen.findByRole("alertdialog"));
+
+/** 확인 창에서 `name`을 누르고 창이 닫힐 때까지 기다린다. */
+export async function answerDialog(name: string) {
+	await press(await findDialog(), name);
+}

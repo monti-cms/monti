@@ -1,0 +1,350 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { createMemoryHistory, type RouterHistory } from "@tanstack/react-router";
+import { useState } from "react";
+import { configure, expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { sessionQueries } from "../entities/session/api/queries.ts";
+import { conversationOf } from "../fixtures/conversation.ts";
+import {
+	createSchemaRig,
+	HERO,
+	KIND,
+	postsOf,
+	type SchemaRig,
+	type SchemaRigOptions,
+	TAGS,
+	TITLE,
+} from "../fixtures/schema-rig.ts";
+import {
+	answerDialog,
+	type Canvas,
+	fill,
+	findDialog,
+	findPanel,
+	findRow,
+	press,
+	rowLabels,
+	until,
+} from "../fixtures/story-actions.ts";
+import type { AdminClient } from "../shared/api/client.ts";
+import { createAdminHashHistory } from "./admin-hash-history.ts";
+import { MontiAdminApp } from "./monti-admin.tsx";
+import { createAdminRouter } from "./routes.tsx";
+
+// 설정 > 컬렉션의 주소, 기본 주소의 첫 컬렉션 이동, 사이드바와의 연결 (`ADM-APP-32..46`).
+
+configure({ asyncUtilTimeout: 5000 });
+
+const meta = {
+	title: "Tests/App/SettingsCollections",
+	parameters: { layout: "fullscreen" },
+	beforeEach: () => {
+		localStorage.clear();
+	},
+} satisfies Meta;
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+interface AppRig extends SchemaRig {
+	history: RouterHistory;
+	/** `session`을 뺀 모든 작업의 호출 이름. */
+	protectedCalls: string[];
+}
+
+let app: AppRig;
+
+function recordCalls(client: AdminClient, calls: string[]) {
+	const { session: _session, ...resources } = client;
+	for (const [resource, actions] of Object.entries(resources)) {
+		if (typeof actions !== "object") continue;
+		for (const [action, run] of Object.entries(actions as Record<string, (...args: unknown[]) => unknown>)) {
+			Object.assign(actions, {
+				[action]: (...args: unknown[]) => {
+					calls.push(`${resource}.${action}`);
+					return run(...args);
+				},
+			});
+		}
+	}
+}
+
+function AppStory({ path, options }: { path: string; options: SchemaRigOptions }) {
+	const [own] = useState((): AppRig => {
+		const rig = createSchemaRig(options);
+		const protectedCalls: string[] = [];
+		recordCalls(rig.client, protectedCalls);
+		return { ...rig, protectedCalls, history: createMemoryHistory({ initialEntries: [path] }) };
+	});
+	app = own;
+	return (
+		<MontiAdminApp
+			client={own.client}
+			queryClient={own.queryClient}
+			script={conversationOf("default")}
+			history={own.history}
+		/>
+	);
+}
+
+const POSTS = postsOf({ title: TITLE, kind: KIND, hero: HERO });
+const POSTS_AND_TAGS = { posts: POSTS, tags: TAGS };
+const POSTS_ROWS = ["제목, 텍스트, 필수", "갈래, 선택", "머리, 조건부"];
+
+/** 앱을 `path`에서 여는 스토리의 `render`. */
+const appAt =
+	(path: string, options: Partial<SchemaRigOptions> = {}) =>
+	() => <AppStory path={path} options={{ collections: POSTS_AND_TAGS, ...options }} />;
+
+const href = () => app.history.location.href;
+const waitForHref = (expected: string) => until(() => href() === expected, `주소 ${expected}`);
+const sidebar = () => within(document.querySelector('[data-slot="sidebar"]') as HTMLElement);
+/** 사이드바 항목의 이름. 옆에 붙는 글 수는 뺀다. */
+const sidebarNames = () =>
+	sidebar()
+		.getAllByRole("button")
+		.map((item: HTMLElement) => item.textContent?.replace(/\d+$/, ""));
+
+/** 화면에 없어야 하는 것들 가운데 보이는 것. */
+const visibleOf = (canvas: Canvas, ...targets: ["region" | "textbox" | "button" | "radio", RegExp][]) =>
+	targets.flatMap(([role, name]) => canvas.queryAllByRole(role, { name }).map((item: HTMLElement) => item.outerHTML));
+
+export const AdmApp32: Story = {
+	name: "ADM-APP-32 설정 컬렉션 기본 주소로 들어가면 첫 컬렉션이 열리고 설정 메뉴가 활성 상태가 된다",
+	render: appAt("/settings/collections"),
+	play: async ({ canvas }) => {
+		await findRow(canvas, "제목");
+		// ADM-APP-32.1
+		await waitFor(() => expect(href()).toBe("/settings/collections/posts"));
+		// ADM-APP-32.2
+		expect(canvas.getByRole("tab", { name: "컬렉션" })).toHaveAttribute("aria-selected", "true");
+		// ADM-APP-32.2
+		expect(sidebar().getByRole("button", { name: "설정" })).toHaveAttribute("aria-current", "page");
+	},
+};
+
+export const AdmApp36: Story = {
+	name: "ADM-APP-36 조건부 하위 필드 주소로 바로 들어가면 해당 조건부가 자동으로 펼쳐지고 오른쪽 패널이 열린다",
+	render: appAt("/settings/collections/posts?field=hero.%EC%98%81%EC%83%81.url"),
+	play: async ({ canvas }) => {
+		// ADM-APP-36.1
+		expect(await findRow(canvas, "주소")).toBeVisible();
+		const panel = await findPanel(canvas, "주소");
+		// ADM-APP-36.2
+		expect(panel.getByText("url")).toBeVisible();
+	},
+};
+
+export const AdmApp37: Story = {
+	name: "ADM-APP-37 없는 컬렉션 주소로 들어가면 첫 번째 컬렉션으로 이동한다",
+	render: appAt("/settings/collections/missing"),
+	play: async ({ canvas }) => {
+		// ADM-APP-37.1
+		await waitFor(() => expect(app && href()).toBe("/settings/collections/posts"));
+		// ADM-APP-37.2
+		await waitFor(() => expect(rowLabels(canvas)).toEqual(POSTS_ROWS));
+	},
+};
+
+export const AdmApp41: Story = {
+	name: "ADM-APP-41 없는 필드 쿼리로 들어가면 패널 없이 컬렉션 필드 목록을 연다",
+	render: appAt("/settings/collections/posts?field=missing"),
+	play: async ({ canvas }) => {
+		await canvas.findByRole("button", { name: "필드 추가" });
+		// ADM-APP-41.1
+		expect([rowLabels(canvas), visibleOf(canvas, ["button", /^닫기$/], ["textbox", /^이름$/])]).toEqual([
+			POSTS_ROWS,
+			[],
+		]);
+	},
+};
+
+export const AdmApp46: Story = {
+	name: "ADM-APP-46 잘못된 컬렉션 검색값으로 들어가면 오류 없이 컬렉션 필드 목록을 연다",
+	render: appAt("/settings/collections/posts?view=invalid&new=unknown"),
+	play: async ({ canvas }) => {
+		await canvas.findByRole("button", { name: "필드 추가" });
+		// ADM-APP-46.1
+		expect([
+			rowLabels(canvas),
+			canvas.getByRole("radio", { name: "필드" }).getAttribute("aria-checked"),
+			visibleOf(canvas, ["button", /^닫기$/], ["textbox", /^이름$/]),
+		]).toEqual([POSTS_ROWS, "true", []]);
+	},
+};
+
+export const AdmApp42: Story = {
+	name: "ADM-APP-42 운영 서버에서 컬렉션 생성 주소로 직접 들어가도 생성 폼을 열지 않고 읽기 전용 목록을 표시한다",
+	render: appAt("/settings/collections?new=collection", { dev: false }),
+	play: async ({ canvas }) => {
+		await findRow(canvas, "제목");
+		// ADM-APP-42.1
+		expect(visibleOf(canvas, ["button", /^만들기$/], ["textbox", /^(이름|키)$/])).toEqual([]);
+		// ADM-APP-42.2
+		expect([rowLabels(canvas), visibleOf(canvas, ["button", /필드 추가|새 컬렉션|더 보기/])]).toEqual([POSTS_ROWS, []]);
+	},
+};
+
+export const AdmApp45: Story = {
+	name: "ADM-APP-45 운영 서버에서 새 필드 생성 주소로 직접 들어가도 생성 패널을 열지 않고 읽기 전용 목록을 표시한다",
+	render: appAt("/settings/collections/posts?new=field", { dev: false }),
+	play: async ({ canvas }) => {
+		await canvas.findByText("개발 서버에서만 수정할 수 있어요.");
+		// ADM-APP-45.1
+		expect(visibleOf(canvas, ["region", /새 필드/], ["textbox", /^(이름|키)$/])).toEqual([]);
+		// ADM-APP-45.2
+		expect([rowLabels(canvas), visibleOf(canvas, ["button", /필드 추가|새 컬렉션|더 보기/])]).toEqual([POSTS_ROWS, []]);
+	},
+};
+
+export const AdmApp43: Story = {
+	name: "ADM-APP-43 인코딩된 예약 컬렉션 주소로 들어가면 크래시 없이 페이지를 찾을 수 없어요 안내를 표시한다",
+	render: appAt("/settings/%63ollections/posts"),
+	play: async ({ canvas }) => {
+		const notice = await canvas.findByText("페이지를 찾을 수 없어요");
+		// ADM-APP-43.1
+		expect([
+			notice.checkVisibility(),
+			canvas.getAllByRole("tab").map((tab: HTMLElement) => tab.textContent),
+			rowLabels(canvas),
+		]).toEqual([true, ["사이트", "언어", "컬렉션", "관리자"], []]);
+	},
+};
+
+export const AdmApp33: Story = {
+	name: "ADM-APP-33 설정 컬렉션에서 새 컬렉션을 만들면 사이드바에 즉시 추가된다",
+	render: appAt("/settings/collections/posts"),
+	play: async ({ canvas }) => {
+		await press(canvas, "새 컬렉션");
+		await fill(canvas, "이름", "공지");
+		await fill(canvas, "키", "notices");
+		await press(canvas, "만들기");
+		// ADM-APP-33.1
+		await waitFor(() => expect(sidebarNames()).toContain("공지"));
+		// ADM-APP-33.2
+		await waitFor(() => expect(href()).toBe("/settings/collections/notices"));
+	},
+};
+
+export const AdmApp38: Story = {
+	name: "ADM-APP-38 설정 컬렉션에서 컬렉션을 삭제하면 사이드바에서 즉시 사라진다",
+	render: appAt("/settings/collections/tags?view=info"),
+	play: async ({ canvas }) => {
+		await press(canvas, "삭제");
+		await answerDialog("삭제");
+		await waitForHref("/settings/collections/posts");
+		// ADM-APP-38.1
+		expect([sidebarNames().includes("글"), sidebarNames().includes("태그")]).toEqual([true, false]);
+		// ADM-APP-38.2
+		expect(href()).toBe("/settings/collections/posts");
+	},
+};
+
+export const AdmApp34: Story = {
+	name: "ADM-APP-34 기본 주소로 들어가면 인증 확인 뒤 스키마의 첫 번째 컬렉션으로 이동한다",
+	render: appAt("/", {
+		collections: { articles: { ...POSTS, label: "아티클" }, guides: { ...TAGS, label: "안내서" } },
+	}),
+	play: async ({ canvas }) => {
+		await canvas.findByRole("heading", { name: /^아티클/ });
+		// ADM-APP-34.1
+		expect(app.history.location.pathname).toBe("/c/articles");
+	},
+};
+
+export const AdmApp39: Story = {
+	name: "ADM-APP-39 컬렉션이 비어 있는 인증 스키마에서 기본 주소로 들어가면 설정 컬렉션으로 이동한다",
+	render: appAt("/", { collections: {} }),
+	play: async ({ canvas }) => {
+		await canvas.findByText("등록된 컬렉션이 없어요");
+		// ADM-APP-39.1
+		expect(href()).toBe("/settings/collections");
+	},
+};
+
+export const AdmApp44: Story = {
+	name: "ADM-APP-44 미인증 상태에서 기본 주소로 들어가면 스키마를 조회하지 않고 로그인 화면으로 이동한다",
+	render: appAt("/", { signedIn: false }),
+	play: async ({ canvas }) => {
+		await canvas.findByRole("button", { name: "로그인" });
+		// ADM-APP-44.2
+		expect(app.history.location.pathname).toBe("/sign-in");
+		// ADM-APP-44.1
+		expect(app.getCount()).toBe(0);
+	},
+};
+
+const editTitle = appAt("/settings/collections/posts?field=title");
+
+export const AdmApp35: Story = {
+	name: "ADM-APP-35 설정 컬렉션에서 저장하지 않은 변경이 있을 때 사이드바로 이탈하려 하면 확인 창이 뜨고 주소가 유지된다",
+	render: editTitle,
+	play: async ({ canvas }) => {
+		await fill(await findPanel(canvas, "제목"), "이름", "수정 중");
+		await userEvent.click(sidebar().getByRole("button", { name: /^미디어/ }));
+		const dialog = await findDialog();
+		// ADM-APP-35.1
+		await waitFor(() => expect(dialog.getByRole("button", { name: "나가기" })).toBeVisible());
+		// ADM-APP-35.2
+		expect(href()).toBe("/settings/collections/posts?field=title");
+	},
+};
+
+export const AdmApp40: Story = {
+	name: "ADM-APP-40 설정 컬렉션 편집 중 세션이 만료되어 확인 창을 취소한 뒤 다른 필드로 옮기면 로그인 화면으로 이동한다",
+	render: editTitle,
+	play: async ({ canvas }) => {
+		await fill(await findPanel(canvas, "제목"), "이름", "수정 중");
+		await app.client.session.delete();
+		await app.queryClient.invalidateQueries({ queryKey: sessionQueries.all });
+		await answerDialog("취소");
+		await until(() => screen.queryByRole("alertdialog") === null, "확인 창 닫힘");
+
+		await userEvent.click(await findRow(canvas, "갈래"));
+		const before = app.protectedCalls.length;
+		await answerDialog("나가기");
+		await canvas.findByRole("button", { name: "로그인" });
+		const { pathname, search } = app.history.location;
+		// ADM-APP-40.1
+		expect([pathname, new URLSearchParams(search).get("next")]).toEqual([
+			"/sign-in",
+			"/settings/collections/posts?field=kind",
+		]);
+		await new Promise((resolve) => setTimeout(resolve, 200));
+		// ADM-APP-40.2
+		expect(app.protectedCalls.slice(before)).toEqual([]);
+	},
+};
+
+/** 실제 주소창의 해시로 만든 라우터가 고른 라우트. 만들다 멈추면 던진 오류를 그대로 던진다. */
+function routeAt(hash: string) {
+	window.history.replaceState(window.history.state, "", hash);
+	const router = createAdminRouter(createAdminHashHistory());
+	const match = router.matchRoutes(router.latestLocation).at(-1);
+	return [router.latestLocation.pathname, match?.fullPath];
+}
+
+export const RegressionMalformedHash: Story = {
+	name: "회귀: 잘못된 해시로 시작해도 라우터가 멈추지 않고 예약 주소는 대소문자와 관계없이 컬렉션 화면으로 열리지 않는다",
+	beforeEach: () => {
+		const { href } = window.location;
+		return () => window.history.replaceState(null, "", href);
+	},
+	render: () => <></>,
+	play: () => {
+		expect(["#//", "#//media", "#/..//", "#\\", "#\\media", "#/\\media"].map(routeAt)).toEqual([
+			["/", "/"],
+			["/media", "/media"],
+			["/", "/"],
+			["/", "/"],
+			["/media", "/media"],
+			["/media", "/media"],
+		]);
+		const reserved = [
+			"#/SETTINGS/%63ollections/posts",
+			"#/settings/%43OLLECTIONS/posts",
+			"#/%73ettings/%63ollections/posts",
+		];
+		expect(reserved.map((hash) => routeAt(hash)[1])).toEqual(Array(3).fill("/settings/$plugin/$tab"));
+		expect(routeAt("#/SETTINGS/COLLECTIONS/posts")[1]).toBe("/settings/collections/$collection");
+	},
+};
