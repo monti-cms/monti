@@ -7,7 +7,7 @@ module.exports = {
 		{
 			name: "only-known-packages",
 			comment:
-				"The admin allows only @monti-cms/(core|ui|render|http) in runtime code; plugin server packages and other @monti-cms/* packages are forbidden.",
+				"admin 런타임은 @monti-cms/(core|ui|render|http)만 허용한다. 플러그인 서버 패키지와 그 밖의 @monti-cms/* 패키지는 금지한다.",
 			severity: "error",
 			from: { pathNot: "(?<!\\.browser)\\.test\\.ts$" },
 			to: {
