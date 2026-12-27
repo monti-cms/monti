@@ -5,9 +5,13 @@ import type { AdminClient } from "../../../shared/api/client.ts";
 
 export const schemaQueries = {
 	all: ["schema"] as const,
-	/** 컬렉션 · 필드 · 콘텐츠 언어. */
+	/** 컬렉션 · 필드 · 콘텐츠 언어. 객체 키 순서(필드 순서)가 재조회 시 유지되도록 `structuralSharing`을 끈다. */
 	get: (client: AdminClient) =>
-		queryOptions({ queryKey: [...schemaQueries.all, "get"] as const, queryFn: () => client.schema.get({}) }),
+		queryOptions({
+			queryKey: [...schemaQueries.all, "get"] as const,
+			queryFn: () => client.schema.get({}),
+			structuralSharing: false,
+		}),
 };
 
 export const configQueries = {

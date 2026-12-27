@@ -1260,3 +1260,171 @@ export const RegressionSiteSaveBackToNotFoundShowsToast: Story = {
 		await waitFor(() => expect(sidebar().getByText("Monti 프레스")).toBeVisible());
 	},
 };
+
+export const AdmApp32: Story = {
+	name: "ADM-APP-32 설정 컬렉션 탭에서 새 컬렉션을 추가하면 사이드바 컬렉션 목록에 즉시 나타난다",
+	render: () => <PluginAppHost initialEntries={["/settings/collections"]} plugins={[]} />,
+	play: async ({ canvas }) => {
+		await userEvent.click(await canvas.findByRole("button", { name: "컬렉션 추가" }));
+		const dialog = await screen.findByRole("dialog");
+		await userEvent.type(within(dialog).getByRole("textbox", { name: "컬렉션 키" }), "notes");
+		await userEvent.type(within(dialog).getByRole("textbox", { name: "이름" }), "메모");
+		await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
+		// ADM-APP-32.1
+		expect(await sidebar().findByRole("button", { name: /^메모/ })).toBeVisible();
+	},
+};
+
+export const AdmApp34: Story = {
+	name: "ADM-APP-34 설정 컬렉션 탭에서 컬렉션을 삭제하면 사이드바 컬렉션 목록에서 즉시 사라진다",
+	render: () => {
+		const [client] = useState(() => {
+			const base = createMemoryClient({ dev: true });
+			base.updateSnapshot((prev) => ({
+				...prev,
+				schema: {
+					...prev.schema,
+					collections: {
+						...prev.schema.collections,
+						notes: { label: "메모", body: false, fields: { memo: { type: "text", label: "내용" } } },
+					},
+				},
+			}));
+			return base;
+		});
+		return <PluginAppHost initialEntries={["/settings/collections"]} plugins={[]} client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await sidebar().findByRole("button", { name: /^메모/ });
+		const main = within(canvas.getByRole("main"));
+		await userEvent.click(await main.findByRole("button", { name: /^메모/ }));
+		await userEvent.click(main.getByRole("button", { name: "삭제" }));
+		const dialog = await screen.findByRole("alertdialog");
+		await userEvent.click(within(dialog).getByRole("button", { name: "삭제" }));
+		// ADM-APP-34.1
+		await waitFor(() => expect(sidebar().queryByRole("button", { name: /^메모/ })).toBeNull());
+	},
+};
+
+function createPendingCollectionClient(options?: { expireSession?: () => boolean }) {
+	const gate = createPendingGate();
+	const state = { track: false, protectedCalls: 0 };
+	const base = createMemoryClient({ dev: true });
+	if (options?.expireSession) {
+		const isExpired = options.expireSession;
+		const origSessionGet = base.session.get;
+		base.session.get = async () => (isExpired() ? { admin: null } : origSessionGet());
+	}
+	const origUpdate = base.schema.update;
+	base.schema.update = async (input) => {
+		await gate.wait();
+		return origUpdate(input);
+	};
+	const origSchemaGet = base.schema.get;
+	base.schema.get = async (input) => {
+		if (state.track) state.protectedCalls += 1;
+		return origSchemaGet(input);
+	};
+	const origConfigGet = base.config.get;
+	base.config.get = async (input) => {
+		if (state.track) state.protectedCalls += 1;
+		return origConfigGet(input);
+	};
+	return { client: base, release: gate.release, state };
+}
+
+function nonSessionQueriesOf(queryClient: QueryClient | undefined) {
+	return (
+		queryClient
+			?.getQueryCache()
+			.getAll()
+			.filter((query) => query.queryKey[0] !== "session") ?? []
+	);
+}
+
+async function submitNotesCollection(canvas: ReturnType<typeof within>) {
+	await userEvent.click(await canvas.findByRole("button", { name: "컬렉션 추가" }));
+	const dialog = await screen.findByRole("dialog");
+	await userEvent.type(within(dialog).getByRole("textbox", { name: "컬렉션 키" }), "notes");
+	await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
+	return dialog;
+}
+
+let app33Handle: ReturnType<typeof createPendingCollectionClient> | null = null;
+export const AdmApp33: Story = {
+	name: "ADM-APP-33 스키마 변경 응답이 보류 중인 상태에서 로그아웃하면 늦은 쓰기 응답이 보호 캐시를 되살리거나 저장 완료 토스트를 띄우지 않는다",
+	render: () => {
+		const [handle] = useState(() => {
+			const next = createPendingCollectionClient();
+			app33Handle = next;
+			return next;
+		});
+		return (
+			<PluginAppHost
+				initialEntries={["/settings/collections"]}
+				plugins={[]}
+				client={handle.client}
+				onQueryClient={(queryClient) => {
+					(window as unknown as { __app33QueryClient?: QueryClient }).__app33QueryClient = queryClient;
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		const queryClient = (window as unknown as { __app33QueryClient?: QueryClient }).__app33QueryClient;
+		const dialog = await submitNotesCollection(canvas);
+		await userEvent.click(within(dialog).getByRole("button", { name: "취소" }));
+		await userEvent.click(canvas.getByRole("tab", { name: "관리자" }));
+		await userEvent.click(await canvas.findByRole("button", { name: "로그아웃" }));
+		await canvas.findByRole("button", { name: "로그인" });
+		if (app33Handle) app33Handle.state.track = true;
+		app33Handle?.release();
+		await new Promise((resolve) => setTimeout(resolve, 60));
+		// ADM-APP-33.1
+		expect(nonSessionQueriesOf(queryClient)).toEqual([]);
+		// ADM-APP-33.2
+		expect(screen.queryByText("설정을 저장했어요")).toBeNull();
+		// ADM-APP-33.3
+		expect(app33Handle?.state.protectedCalls).toBe(0);
+	},
+};
+
+let app35Handle: ReturnType<typeof createPendingCollectionClient> | null = null;
+let app35Expired = false;
+export const AdmApp35: Story = {
+	name: "ADM-APP-35 스키마 변경 응답이 보류 중인 상태에서 세션이 만료되면 늦은 쓰기 응답이 보호 캐시를 되살리거나 저장 완료 토스트를 띄우지 않는다",
+	render: () => {
+		const [handle] = useState(() => {
+			app35Expired = false;
+			const next = createPendingCollectionClient({ expireSession: () => app35Expired });
+			app35Handle = next;
+			return next;
+		});
+		return (
+			<PluginAppHost
+				initialEntries={["/settings/collections"]}
+				plugins={[]}
+				client={handle.client}
+				onQueryClient={(queryClient) => {
+					(window as unknown as { __app35QueryClient?: QueryClient }).__app35QueryClient = queryClient;
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		const queryClient = (window as unknown as { __app35QueryClient?: QueryClient }).__app35QueryClient;
+		await submitNotesCollection(canvas);
+		app35Expired = true;
+		await queryClient?.refetchQueries({ queryKey: sessionQueries.currentKey });
+		await canvas.findByRole("button", { name: "로그인" });
+		if (app35Handle) app35Handle.state.track = true;
+		app35Handle?.release();
+		await new Promise((resolve) => setTimeout(resolve, 60));
+		// ADM-APP-35.1
+		expect(nonSessionQueriesOf(queryClient)).toEqual([]);
+		// ADM-APP-35.2
+		expect(screen.queryByText("설정을 저장했어요")).toBeNull();
+		// ADM-APP-35.3
+		expect(app35Handle?.state.protectedCalls).toBe(0);
+	},
+};

@@ -88,7 +88,7 @@ function SettingsPageBody({ activeTab, onSelectTab, leaveGuard }: SettingsPagePr
 			) : activeTab.kind === "builtin" && activeTab.tab === "languages" ? (
 				<LanguagesTab onNotify={notify} />
 			) : activeTab.kind === "builtin" && activeTab.tab === "collections" ? (
-				<CollectionsTab />
+				<CollectionsTab onNotify={notify} />
 			) : activeTab.kind === "builtin" && activeTab.tab === "admin" ? (
 				<AdminTab onNotify={notify} />
 			) : (

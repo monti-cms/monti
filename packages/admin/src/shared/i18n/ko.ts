@@ -524,6 +524,79 @@ export interface Messages {
 				relation: string;
 				conditional: string;
 			};
+			addCollection: string;
+			editCollection: string;
+			deleteCollection: string;
+			addField: string;
+			addSubfield: string;
+			editField: string;
+			deleteField: string;
+			fieldMore: (name: string) => string;
+			submitAdd: string;
+			submitSave: string;
+			collectionDialog: {
+				createTitle: string;
+				editTitle: string;
+				keyLabel: string;
+				keyPlaceholder: string;
+				nameLabel: string;
+				namePlaceholder: string;
+				descriptionLabel: string;
+				descriptionPlaceholder: string;
+				bodyLabel: string;
+				bodyOffTitle: (name: string) => string;
+				bodyOffNote: string;
+				bodyOffConfirm: string;
+			};
+			fieldDialog: {
+				createTitle: string;
+				editTitle: string;
+				createSubTitle: string;
+				editSubTitle: string;
+				branchLabel: string;
+				typeLabel: string;
+				keyLabel: string;
+				keyPlaceholder: string;
+				nameLabel: string;
+				namePlaceholder: string;
+				descriptionLabel: string;
+				descriptionPlaceholder: string;
+				requiredLabel: string;
+				maxLabel: string;
+				maxPlaceholder: string;
+				optionsLabel: string;
+				optionsPlaceholder: string;
+				manyLabel: string;
+				relationToLabel: string;
+				branchesLabel: string;
+				branchesPlaceholder: string;
+				removeBranchTitle: string;
+				removeBranchNote: (names: string) => string;
+				removeBranchConfirm: string;
+			};
+			confirmDeleteCollectionTitle: (name: string) => string;
+			confirmDeleteCollectionNote: string;
+			confirmDeleteFieldTitle: (name: string) => string;
+			confirmDeleteFieldNote: string;
+			referencedBy: (names: string) => string;
+			errors: {
+				keyEmpty: string;
+				keyForbidden: string;
+				keyReserved: string;
+				keyInteger: string;
+				keyDuplicate: string;
+				keyTooLong: string;
+				branchEmpty: string;
+				branchForbidden: string;
+				branchDuplicate: string;
+				branchTooLong: string;
+				invalidMax: string;
+				emptyOptions: string;
+				blankOption: string;
+				duplicateOption: string;
+				missingRelation: string;
+				emptyBranches: string;
+			};
 		};
 		admin: {
 			screen: string;
@@ -1207,6 +1280,80 @@ export const ko: Messages = {
 				media: "미디어",
 				relation: "관계",
 				conditional: "조건부",
+			},
+			addCollection: "컬렉션 추가",
+			editCollection: "수정",
+			deleteCollection: "삭제",
+			addField: "필드 추가",
+			addSubfield: "하위 필드 추가",
+			editField: "수정",
+			deleteField: "삭제",
+			fieldMore: (name) => `${name} 더 보기`,
+			submitAdd: "추가",
+			submitSave: "저장",
+			collectionDialog: {
+				createTitle: "컬렉션 추가",
+				editTitle: "컬렉션 수정",
+				keyLabel: "컬렉션 키",
+				keyPlaceholder: "예: posts, notes",
+				nameLabel: "이름",
+				namePlaceholder: "예: 글, 메모",
+				descriptionLabel: "설명",
+				descriptionPlaceholder: "이 컬렉션의 용도",
+				bodyLabel: "본문 사용",
+				bodyOffTitle: (name) => `«${name}» 컬렉션의 본문 사용을 끌까요?`,
+				bodyOffNote: "본문 사용을 끄면 이 컬렉션의 기존 글에 저장된 본문 데이터가 모두 삭제돼요.",
+				bodyOffConfirm: "본문 끄기",
+			},
+			fieldDialog: {
+				createTitle: "필드 추가",
+				editTitle: "필드 수정",
+				createSubTitle: "하위 필드 추가",
+				editSubTitle: "하위 필드 수정",
+				branchLabel: "분기",
+				typeLabel: "종류",
+				keyLabel: "필드 키",
+				keyPlaceholder: "예: title, category",
+				nameLabel: "이름",
+				namePlaceholder: "예: 제목, 분류",
+				descriptionLabel: "설명",
+				descriptionPlaceholder: "편집기에 표시할 안내",
+				requiredLabel: "필수 입력",
+				maxLabel: "최대 글자 수",
+				maxPlaceholder: "비워 두면 제한 없음",
+				optionsLabel: "선택지 (쉼표 또는 줄바꿈 구분)",
+				optionsPlaceholder: "예: 안내, 소식",
+				manyLabel: "여러 개 허용",
+				relationToLabel: "대상 컬렉션",
+				branchesLabel: "분기 목록 (쉼표 또는 줄바꿈 구분)",
+				branchesPlaceholder: "예: image, quote",
+				removeBranchTitle: "조건부 분기를 삭제할까요?",
+				removeBranchNote: (names) =>
+					`«${names}» 분기의 하위 필드와 데이터가 삭제되며, 이 분기를 쓰던 기존 글의 발행이 거절될 수 있어요.`,
+				removeBranchConfirm: "분기 삭제",
+			},
+			confirmDeleteCollectionTitle: (name) => `«${name}» 컬렉션을 삭제할까요?`,
+			confirmDeleteCollectionNote: "컬렉션과 그 안에 저장된 모든 글이 영구적으로 삭제되며 되돌릴 수 없어요.",
+			confirmDeleteFieldTitle: (name) => `«${name}» 필드를 삭제할까요?`,
+			confirmDeleteFieldNote: "기존 글에 저장된 이 필드의 데이터가 모두 삭제되며 되돌릴 수 없어요.",
+			referencedBy: (names) => `다른 컬렉션(${names})의 관계 필드가 참조하고 있어 삭제할 수 없어요.`,
+			errors: {
+				keyEmpty: "키를 입력해 주세요.",
+				keyForbidden: '큰따옴표("), 점(.), 연속 밑줄(__)은 쓸 수 없어요.',
+				keyReserved: "시스템 예약어는 키로 쓸 수 없어요.",
+				keyInteger: "숫자만으로 된 키는 쓸 수 없어요.",
+				keyDuplicate: "이미 같은 키가 있어요.",
+				keyTooLong: "키가 너무 길어요(UTF-8 63바이트 한도 초과).",
+				branchEmpty: "분기 이름을 입력해 주세요.",
+				branchForbidden: '분기 이름에 큰따옴표("), 점(.), 연속 밑줄(__)은 쓸 수 없어요.',
+				branchDuplicate: "같은 이름의 분기가 중복되어 있어요.",
+				branchTooLong: "분기 이름이나 하위 열 이름이 너무 길어요(63바이트 한도 초과).",
+				invalidMax: "최대 글자 수는 1 이상의 정수여야 해요.",
+				emptyOptions: "선택지를 하나 이상 입력해 주세요.",
+				blankOption: "비어 있는 선택지가 있어요.",
+				duplicateOption: "중복된 선택지가 있어요.",
+				missingRelation: "대상 컬렉션을 선택해 주세요.",
+				emptyBranches: "분기를 하나 이상 입력해 주세요.",
 			},
 		},
 		admin: {

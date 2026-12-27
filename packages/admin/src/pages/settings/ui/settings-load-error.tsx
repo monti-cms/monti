@@ -1,8 +1,90 @@
-import { Button, EmptyState, MontiMotion } from "@monti-cms/ui";
+import { Banner, Button, Dialog, EmptyState, MontiMotion } from "@monti-cms/ui";
 import type { QueryClient } from "@tanstack/react-query";
+import { type ReactNode, useEffect, useRef } from "react";
 import { isSameActiveSession } from "../../../entities/session/api/queries.ts";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { Messages } from "../../../shared/i18n/ko.ts";
+
+/** 컴포넌트 마운트 여부를 추적하는 Ref 훅. 비동기 저장 응답 후 닫힌 화면 갱신을 막는 데 쓴다. */
+export function useMountedRef() {
+	const mountedRef = useRef(true);
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+		};
+	}, []);
+	return mountedRef;
+}
+
+/** 컬렉션 · 필드 추가/수정 대화창의 공통 틀(취소/저장 버튼 줄과 submit 폼). */
+export function SchemaEditDialog({
+	open,
+	title,
+	submitLabel,
+	pending,
+	submitError,
+	onClose,
+	onSubmit,
+	children,
+}: {
+	open: boolean;
+	title: string;
+	submitLabel: string;
+	pending: boolean;
+	submitError: string | null;
+	onClose: () => void;
+	onSubmit: () => void;
+	children: ReactNode;
+}) {
+	const m = useMessages();
+	return (
+		<Dialog
+			open={open}
+			onOpenChange={(next) => {
+				if (!next) onClose();
+			}}
+			title={title}
+			actions={
+				<>
+					<Button variant="quiet" size="md" onClick={onClose}>
+						{m.cancel}
+					</Button>
+					<Button variant="primary" size="md" disabled={pending} onClick={onSubmit}>
+						{submitLabel}
+					</Button>
+				</>
+			}
+		>
+			<form
+				noValidate
+				className="flex flex-col gap-3.5 overflow-y-auto"
+				onSubmit={(event) => {
+					event.preventDefault();
+					onSubmit();
+				}}
+			>
+				{submitError ? <Banner tone="error">{submitError}</Banner> : null}
+				{children}
+			</form>
+		</Dialog>
+	);
+}
+
+/** `config.get` 초기 조회가 실패했을 때 읽기 전용 화면 상단에 표시하는 재시도 배너. */
+export function ConfigLoadErrorBanner({ onRetry }: { onRetry: () => void }) {
+	const m = useMessages();
+	return (
+		<Banner tone="error">
+			<div className="flex items-center justify-between gap-2">
+				<span>{m.settings.loadErrorTitle}</span>
+				<Button variant="quiet" size="xs" onClick={onRetry}>
+					{m.list.retry}
+				</Button>
+			</div>
+		</Banner>
+	);
+}
 
 /** 설정 쓰기 실패를 같은 세션 안에서만 보고한다. 탭이 아직 열려 있으면 배너로, 떠난 뒤면 상위 토스트로 알린다. */
 export function reportSettingsWriteError(options: {
