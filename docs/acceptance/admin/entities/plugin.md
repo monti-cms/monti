@@ -87,6 +87,27 @@
 
 </details>
 
+<details>
+<summary><strong><code>ADM-PLG-34</code></strong> <code>[story]</code> 플러그인 팝업은 관리자 표시 언어를 따른다</summary>
+
+- **전제**: `I18nProvider`의 표시 언어가 `"en"`이고 팝업 안에 `api.language`를 표시하는 상태 줄 플러그인이 등록되어 있다
+- **행동**: 상태 줄 단추를 눌러 팝업을 연다
+- **결과**:
+  - `ADM-PLG-34.1` 팝업에 현재 관리자 표시 언어 `"en"`이 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-32</code></strong> <code>[story]</code> 편집기 전체 화면 모드 플러그인은 상태 줄 단추와 배지로 표시되고 누르면 활성 상태가 전환된다</summary>
+
+- **전제**: `editorViews` 항목 `이력`(`revisions:history`, `useBadge`로 `3` 반환, `when`이 편집 화면에서만 참)을 가진 플러그인이 등록되어 있다
+- **행동**: 편집 화면 맥락에서 상태 줄의 `이력` 단추를 클릭한 뒤 다시 한 번 클릭한다
+- **결과**:
+  - `ADM-PLG-32.1` 상태 줄에 배지 `3`이 붙은 `이력` 단추가 표시된다
+  - `ADM-PLG-32.2` 첫 클릭 시 `aria-pressed`가 `"true"`가 되고 두 번째 클릭 시 `"false"`로 돌아온다
+
+</details>
+
 ### 경계 · 방어 검증
 
 <details>
@@ -364,5 +385,15 @@
 - **행동**: `resolvePluginSettingsTabs(plugins)`를 호출한다
 - **결과**:
   - `ADM-PLG-30.1` 안전하지 않거나 내장 이름과 겹치는 설정 탭은 모두 제외되고 정상 설정 탭 1개만 반환된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-33</code></strong> <code>[unit]</code> 등록된 플러그인의 편집기 전체 화면 모드를 조건과 중복 제거를 거쳐 추린다</summary>
+
+- **전제**: `when`이 참인 항목, `when`이 거짓인 항목, `when`에서 오류를 던지는 항목, 그리고 같은 `id`로 중복 등록된 항목이 주어져 있다
+- **행동**: `resolveEditorViews(plugins, context)`를 호출한다
+- **결과**:
+  - `ADM-PLG-33.1` 예외를 던지지 않고 조건이 참인 첫 번째 정상 항목 1개만 반환한다
 
 </details>

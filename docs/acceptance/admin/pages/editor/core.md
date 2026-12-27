@@ -308,6 +308,62 @@
 </details>
 
 <details>
+<summary><strong><code>ADM-EDT-46</code></strong> <code>[story]</code> 편집 화면의 상태 줄 플러그인은 열린 글의 스키마와 서버 상태와 미저장 여부를 받는다</summary>
+
+- **전제**: 발행된 `posts` 글이 편집 화면에 열려 있고, `context.collectionSchema`, `context.entry`, `context.isDirty`를 표시하는 상태 줄 플러그인이 등록되어 있다
+- **행동**: 상태 줄 플러그인 팝업을 연 뒤 제목 입력칸에 글자를 입력한다
+- **결과**:
+  - `ADM-EDT-46.1` 팝업에 열린 컬렉션의 `collectionSchema`가 전달된다
+  - `ADM-EDT-46.2` 팝업에 열린 글의 `entry.updated_at`, `entry.published_at`, `entry.locales`가 전달된다
+  - `ADM-EDT-46.3` 제목을 고치기 전에는 `isDirty`가 `false`이고 고친 뒤에는 `true`가 된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-47</code></strong> <code>[story]</code> 상태 줄 플러그인이 편집 중인 글을 교체하면 초안 보기로 돌아오며 새 내용이 즉시 반영된다</summary>
+
+- **전제**: 발행된 `posts` 글이 편집 화면의 `발행본` 보기에 열려 있고, 버튼 클릭 시 `api.replaceEntry`로 현재 글·언어의 새 제목과 슬러그를 돌려주는 상태 줄 플러그인이 등록되어 있다
+- **행동**: 상태 줄 플러그인 팝업을 열어 글 교체 버튼을 클릭한다
+- **결과**:
+  - `ADM-EDT-47.1` 편집 화면이 `초안` 보기로 돌아온다
+  - `ADM-EDT-47.2` 제목 입력칸이 교체된 제목으로 바뀐다
+  - `ADM-EDT-47.3` 상단 저장 상태가 `저장됨`이 된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-48</code></strong> <code>[story]</code> 상태 줄 플러그인이 다른 글이나 다른 언어를 돌려주면 열려 있는 편집기 내용은 바뀌지 않는다</summary>
+
+- **전제**: 저장된 `posts` 글이 편집 화면에 열려 있고, 버튼 클릭 시 `api.replaceEntry`에서 다른 글 ID의 글을 돌려주는 상태 줄 플러그인이 등록되어 있다
+- **행동**: 상태 줄 플러그인 팝업을 열어 글 교체 버튼을 클릭한다
+- **결과**:
+  - `ADM-EDT-48.1` 열려 있는 편집기의 제목 입력칸이 원래 제목 그대로 유지된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-49</code></strong> <code>[story]</code> 편집기 저장이 진행 중일 때 플러그인이 글 교체를 요청하면 저장이 끝난 뒤 최신 시점으로 이어서 실행된다</summary>
+
+- **전제**: 저장된 `posts` 글이 편집 화면에 열려 있고, 첫 번째 `entries.update` 요청이 수동으로 완료될 때까지 보류되며, 플러그인은 `api.replaceEntry(write)` 안에서 `expectedUpdatedAt`을 받아 새 제목으로 교체된 글을 돌려준다
+- **행동**: 제목을 고쳐 저장을 시작한 직후(저장이 끝나기 전에) 플러그인의 글 교체 버튼을 클릭한 뒤 보류된 저장을 완료한다
+- **결과**:
+  - `ADM-EDT-49.1` 진행 중이던 저장이 완료되기 전에는 플러그인의 쓰기 콜백이 실행되지 않는다
+  - `ADM-EDT-49.2` 저장이 완료된 뒤 쓰기 콜백이 저장 후 새 `updated_at`을 받아 실행되고 편집기 제목이 교체된 제목으로 반영된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-EDT-50</code></strong> <code>[story]</code> 편집기 상단 메뉴에서 플러그인 전체 화면 모드를 열고 초안으로 돌아올 수 있다</summary>
+
+- **전제**: 저장된 `posts` 글이 편집 화면에 열려 있고, `editorViews` 항목 `발행 이력`을 가진 플러그인이 등록되어 있다
+- **행동**: 상단 `발행 및 글 작업` 메뉴에서 `발행 이력`을 클릭한 뒤, 열린 전체 화면 모드 안에서 `초안으로 돌아가기` 버튼을 클릭한다
+- **결과**:
+  - `ADM-EDT-50.1` `발행 이력`을 클릭하면 플러그인의 전체 화면 모드가 표시된다
+  - `ADM-EDT-50.2` `초안으로 돌아가기`를 클릭하면 원래 초안 편집 화면으로 돌아온다
+
+</details>
+
+<details>
 <summary><strong><code>ADM-EDT-41</code></strong> <code>[unit]</code> 제목을 주소로 바꾸는 함수가 한글 로마자 변환과 영문·숫자·하이픈 정규화를 수행한다</summary>
 
 - **전제**: 한글 제목(`"제주 여행"`), 영문·기호 혼합 제목(`"Hello, Monti CMS 2026!"`), 기호·공백뿐인 제목(`"   ---   "`)이 있다

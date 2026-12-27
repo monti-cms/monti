@@ -90,18 +90,30 @@ export interface ReadingDocProps {
 	heading?: RenderComponents["heading"];
 	/** 코드 블록을 다르게 그릴 때(편집 화면의 고칠 수 있는 코드). */
 	codeBlock?: RenderComponents["codeBlock"];
+	/** 더하거나 다르게 그릴 블록 · 마크(비교 표시 등). 모듈 밖에서 한 번 만든 것을 준다. */
+	components?: RenderComponents;
 }
 
 /** 읽기 전용 본문(미리보기, 휴지통 · 비교의 본문): render가 그리고 관리자 토큰으로 읽기 타이포를 입힌다. */
-export function ReadingDoc({ doc, media, idPrefix, backLabel, paragraph, heading, codeBlock }: ReadingDocProps) {
+export function ReadingDoc({
+	doc,
+	media,
+	idPrefix,
+	backLabel,
+	paragraph,
+	heading,
+	codeBlock,
+	components: extra,
+}: ReadingDocProps) {
 	const components = useMemo(
 		() => ({
 			...adminComponents,
 			...(paragraph ? { paragraph } : {}),
 			...(heading ? { heading } : {}),
 			...(codeBlock ? { codeBlock } : {}),
+			...extra,
 		}),
-		[paragraph, heading, codeBlock],
+		[paragraph, heading, codeBlock, extra],
 	);
 	return (
 		<div className="ma-reading">

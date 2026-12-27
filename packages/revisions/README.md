@@ -1,6 +1,6 @@
 # `@monti-cms/revisions`
 
-Publication revision history server plugin for Monti.
+Publication revision history plugin for Monti: a server plugin and an admin screen (`./admin`).
 
 Registers the dedicated PostgreSQL `revisions` schema migration (`0001-initial`), automatic `onEvent` snapshot recording & cleanup, and four standard Monti Operations (`revisions.list`, `revisions.get`, `revisions.delete`, `revisions.restore`). Once registered, `@monti-cms/cli`, `@monti-cms/http`, `@monti-cms/ai`, `monti.dryRun`, and `monti.spec()` expose the same operations automatically.
 
@@ -55,6 +55,26 @@ const { entry, revision, warnings } = await rev.restore({
 await rev.delete({ id: detail.id });
 ```
 
+### 3. Add the history screen to the admin
+
+Pass the default export of `@monti-cms/revisions/admin` to `<MontiAdmin />` and load its styles after the admin's.
+
+```tsx
+import { MontiAdmin } from "@monti-cms/admin";
+import revisionsAdmin from "@monti-cms/revisions/admin";
+
+export const Admin = () => <MontiAdmin plugins={[revisionsAdmin]} />;
+```
+
+```css
+@import "@monti-cms/admin/styles.css";
+@import "@monti-cms/revisions/admin.css";
+```
+
+In the editor of a saved entry, the `이력` button in the status bar (with the number of revisions) or `발행 이력` in the publish menu opens a full-canvas history mode: read any revision as a document, switch between inline changes against the current draft and the original, restore it into the draft, or delete it.
+
+`pnpm --filter @monti-cms/revisions dev` runs the screen on in-memory data (`?scenario=default|extreme|empty`), without a server.
+
 ## Behavior
 
 - **When revisions are recorded**: Every committed `entries.publish` records a sequential per-`(entry_id, locale)` snapshot (`version = 1, 2, ...`). Draft edits (`entries.update`), unpublishing (`entries.unpublish`), reference replacement (`entries.replaceReferences`), and entries published before plugin installation do not create revisions.
@@ -66,3 +86,4 @@ await rev.delete({ id: detail.id });
 
 - `revisions(options?)`: Core server plugin (`name: "@monti-cms/revisions"`).
 - `revisionsOf(monti | tx)`: Type-safe accessor for `list`, `get`, `delete`, and `restore` (`delete` and `restore` only inside `monti.dryRun`).
+- `@monti-cms/revisions/admin` (default export `revisionsAdmin`) and `@monti-cms/revisions/admin.css`: Admin UI plugin and its styles. Needs the optional peers `@monti-cms/admin`, `@monti-cms/ui`, `@tanstack/react-query`, `lucide-react`, `react`, and `react-dom`.

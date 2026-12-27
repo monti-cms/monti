@@ -2,8 +2,8 @@ import { Banner, Button, DocumentCanvas, SourceDiff } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { Block, Doc } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { diffWords } from "../../../shared/lib/text-diff.ts";
 import { comparableText } from "../model/source-doc.ts";
-import { diffWords } from "../model/text-diff.ts";
 import { BodyEditor, SourceBlockPreview } from "./body-editor.tsx";
 
 /**

@@ -1,13 +1,13 @@
 # `@monti-cms/revisions` 개발 기준
 
-이 문서는 `@monti-cms/revisions`(`packages/revisions`)를 개발할 때 따르는 유일한 기준이다. 코어의 계약(`Operation`, `Plugin`, `ctx.core`, `onEvent`, `flushEvents`, `transaction`, `dryRun`, `validateDoc`, `MigrationDb`, `MontiError`)은 [core.md](core.md)를 따른다. 어드민 에디터 이력 패널 UI는 추후 `@monti-cms/admin`([admin.md](admin.md))에서 연결하며 이 문서는 서버 플러그인만 다룬다.
+이 문서는 `@monti-cms/revisions`(`packages/revisions`)를 개발할 때 따르는 유일한 기준이다. 코어의 계약(`Operation`, `Plugin`, `ctx.core`, `onEvent`, `flushEvents`, `transaction`, `dryRun`, `validateDoc`, `MigrationDb`, `MontiError`)은 [core.md](core.md)를, 어드민 화면 확장 계약(`defineAdminPlugin`, `AdminPluginApi`, `AdminPluginContext`, `StatusBar`)은 [admin.md](admin.md)를 따른다.
 
 ## 1. 경계와 원칙
 
-판단 기준은 하나다. **"글의 발행 시점 스냅샷 이력을 기록·조회·삭제·복원하는 최소 서버 플러그인을 만드는 데 필요한가?"**
+판단 기준은 하나다. **"글의 발행 시점 스냅샷 이력을 기록·조회·삭제·복원하는 최소 서버 플러그인과, 이를 편집기 상태 줄에 연결하는 어드민 플러그인 UI를 만드는 데 필요한가?"**
 
 **`revisions`가 하는 일**
-- **코어 서버 플러그인 (`revisions(options?)`)**:
+- **코어 서버 플러그인 (`revisions(options?)`, `.`)**:
   - `monti.config.ts`에 `plugins: [revisions()]` 한 줄로 전용 PostgreSQL `revisions` 스키마 마이그레이션(`0001-initial`), 이벤트 기반 자동 기록·정리(`onEvent`), 그리고 Operation 4종(`revisions.list`, `revisions.get`, `revisions.delete`, `revisions.restore`)을 엔진에 등록한다.
   - 추가 배선 없이 `@monti-cms/cli`, `@monti-cms/http`, `@monti-cms/ai`, `monti.spec()`에서 모두 같은 파이프라인으로 동작한다.
 - **발행 이력 자동 기록·정리 (`onEvent`)**:
@@ -20,9 +20,11 @@
   - `revisions.delete` (`defineWrite`): 단건 이력을 삭제한다.
   - `revisions.restore` (`defineWrite`): 선택한 이력의 스냅샷을 현재 스키마·활성 참조·본문·슬러그에 맞춰 안전하게 보정한 뒤 `ctx.core.entries.update`로 작업본에만 복원하고 경고 목록(`warnings`)을 돌려준다.
 - **타입 안전 헬퍼 (`revisionsOf`)**: `monti`, `monti.transaction`의 `tx`, `monti.dryRun`의 `tx`에서 `revisions` 리소스 클라이언트를 타입 안전하게 꺼낸다.
+- **어드민 UI 플러그인 (`./admin` · `./admin.css`)**:
+  - 서버 코드를 브라우저 번들에 섞지 않도록 분리된 `./admin` 서브패스(`export default revisionsAdmin`)에서 `defineAdminPlugin({ name: "revisions", editorViews: [...] })`를 제공한다.
+  - 편집기 상단 `발행 및 글 작업` 메뉴(`발행 이력`)와 하단 상태 줄 단추(`이력` + 개수 배지)에서 진입하는 **전체 화면 이력 모드(`EditorShell`)**를 제공한다: 왼쪽 `DocumentCanvas`에서 선택한 버전을 실제 문서 타이포와 인라인 `SourceDiff`(`변경 표시` ↔ `원본 보기`)로 읽고 복원(`dryRun` 사전 경고 + `expected_updated_at` 직렬 복원)·삭제하며, 오른쪽 전체 높이 `FloatingPanel surface="inset"`에서 이력 목록을 1클릭으로 탐색한다.
 
 **`revisions`가 하지 않는 일**
-- 어드민 에디터 이력 패널·버전 비교(diff) UI(`@monti-cms/admin`).
 - 초안 저장(`entries.update`)마다 이력 생성(발행 시점 스냅샷만 기록한다).
 - 플러그인 설치 전 이미 발행되어 있던 글의 소급 이력 생성(설치 이후 다음 `entries.publish`부터 기록한다).
 - `entries.replaceReferences` 실행 시 별도 이력 생성(기존 발행 이력은 발행 당시 스냅샷을 그대로 보존한다).
@@ -270,23 +272,58 @@ packages/revisions/src/
 │   ├── reconcile.ts                복원 시 스키마·참조·본문 보정
 │   └── restore.ts                  `revisions.restore`
 ├── plugin.ts                       층 4: `revisions(options?)` 조립·옵션 검증 + `revisionsOf`
-└── index.ts                        공개 출구
+├── index.ts                        서버 공개 출구 (`.`)
+└── admin/                          어드민 UI 서브패스 (`./admin` · `./admin.css`, 서버 런타임과 완전 격리)
+    ├── index.ts                    어드민 공개 출구 (`export default revisionsAdmin` 단일 export)
+    ├── styles.css                  `@source ".";` (`./admin.css`)
+    ├── messages.ts                 `ko` · `en` 문구 사전
+    ├── model/                      순수 TS 계산 (React · DOM · UI import 금지, 함수 30줄 상한, Stryker 대상)
+    │   ├── guard.ts                표시 조건(`canShowRevisions`), 페이지네이션(`nextRevisionOffset`), 덮어쓰기 여부(`hasUnpublishedDraft`)
+    │   ├── diff.ts                 스냅샷 ↔ 현재 초안 슬러그·필드·본문 비교(`diffRevision`)
+    │   └── format.ts               버전·필드 값·복원 경고(`formatRestoreWarning`, 스키마 라벨 사용·내부 `reason` 숨김) 포맷
+    ├── ui/                         `@monti-cms/ui` 조합 화면 (파일 300줄 상한, 직접 페인팅 금지)
+    │   └── (화면 · 데이터 훅 · 표시 보조 파일 자유 구성)
+    └── plugin.tsx                  `defineAdminPlugin({ name: "revisions", editorViews: [...] })`
 ```
 
-- **단방향 의존**: `types.ts` → `db/` → `events/` · `operations/`(서로 독립) → `plugin.ts` → `index.ts`.
-- **프레임워크 비의존**: `next`, `react`, `@monti-cms/admin`, `@monti-cms/ui`를 import하지 않는다.
+- **단방향 의존**:
+  - 서버: `types.ts` → `db/` → `events/` · `operations/`(서로 독립) → `plugin.ts` → `index.ts`. 서버 코드는 `src/admin/`과 웹 프레임워크·UI 패키지를 import하지 않는다.
+  - 어드민 UI: `src/types.ts`(타입만) → `src/admin/model/`(순수 TS) · `src/admin/messages.ts` → `src/admin/ui/` → `src/admin/plugin.tsx` → `src/admin/index.ts`. `src/admin/`은 서버 런타임 파일(`db/`, `events/`, `operations/`, `plugin.ts`, `index.ts`)과 `kysely`·`pg`·`next`·`@base-ui/react`를 import하지 않는다.
 - **환경 변수**: 프로덕션 코드는 `process.env`를 읽지 않는다(`env.d.ts`는 테스트 DB용 `TEST_DATABASE_URL`만 선언).
 
-## 7. 작업 단계
+## 7. 어드민 UI (`@monti-cms/revisions/admin`)
+
+[admin.md](admin.md) 4절의 플러그인 패키징 계약에 따라 `@monti-cms/revisions`가 `./admin` 서브패스(`export default revisionsAdmin`)와 `./admin.css`(`@source ".";`)를 함께 제공한다.
+
+- **진입점과 배지 (`editorViews`)**:
+  - `AdminPlugin.name`은 `"revisions"`, `editorViews` 항목 `id`는 `"history"`, `label`은 `"이력"`, `menuLabel`은 `"발행 이력"`이다.
+  - `when(ctx)`는 저장된 글의 편집 화면(`ctx.screen === "editor"`, `ctx.entryId`가 비어 있지 않고 `"new"`가 아니며 `ctx.locale`이 있음)에서만 참을 돌려준다.
+  - 편집기 상단 `발행 및 글 작업` 메뉴의 `발행 이력`과 하단 상태 줄의 `이력` 단추 양쪽에서 같은 전체 화면 이력 모드를 열고 닫는다.
+  - `useBadge(api, ctx)`와 이력 화면은 같은 무한 쿼리 훅(`queryKey: ["revisions", "list", entryId, locale]`)을 공유해 캐시 모양 충돌을 막고, 배지는 첫 묶음의 `total`을 읽는다(`0` 이하는 숨김).
+  - 코어의 `onEvent`는 `entries.publish` 응답 뒤에 비동기로 이력을 기록하므로, `ctx.entry`의 발행 상태가 `"published"`로 바뀌거나 `published_at`이 바뀌면 맨 위 이력의 `version`이 바뀔 때까지 짧게(최대 5회) 목록을 다시 조회한다.
+- **전체 화면 이력 모드 (편집기 안 전용 보기)**:
+  - 작은 팝업·모달 대신 편집기 전체 화면을 쓰는 이력 보기로 구성한다. `@monti-cms/ui` 부품만 조합해 Monti 어드민의 편집기 문법과 자연스럽게 어우러지게 설계한다.
+  - 최신순 이력 목록(`revisions.list`, `order: "desc"`, `limit: 20`, 페이지네이션, 로딩·빈 상태·조회 오류 재시도, 각 줄의 시각은 `created_at`)에서 최신 이력이 자동 선택되고, 다른 이력을 고르면 문서 보기가 즉시 전환된다.
+  - 선택된 이력에 대해 `revisions.get({ id })`와 `revisions.restore({ id, expected_updated_at: context.entry?.updated_at }, { dryRun: true })`를 함께 호출한다(`dryRun` 쿼리 키에 `updated_at` 포함).
+  - 문서 보기에서는 `변경 표시`(현재 초안과의 차이 강조, 변경 없음 시 안내)와 `원본 보기`(스냅샷 그대로 읽기)를 전환할 수 있다. 평소 읽기 화면에는 안내 상자를 띄우지 않는다(조회·`dryRun`·실행 오류만 표시).
+  - `dryRun`이 실패하면 문서 내용은 유지한 채 오류를 안내하고 복원을 막는다(`CONFLICT`는 글을 다시 열어 확인하도록 안내, 그 외는 다시 시도 제공).
+  - `이 버전으로 복원`은 확인 창을 거쳐 미발행 작업본 덮어쓰기 안내(`hasUnpublishedDraft`)와 `dryRun` 보정 경고(`RestoreWarning[]`, 스키마 라벨 사용·내부 `reason` 숨김)를 복원 직전에 보여 주고, 확정 시 `api.replaceEntry(async (expectedUpdatedAt) => ...)` 안에서 `revisions.restore`를 실행해 초안으로 돌아간다. 실패 시 모드를 유지하고 초안을 건드리지 않는다.
+  - `이력 삭제`는 확인 창 뒤 `revisions.delete({ id })`를 호출하고 `["revisions"]` 캐시를 무효화해 목록을 갱신한다.
+  - 복원·삭제 진행 중 중복 실행을 막고, `entryId`나 `locale`이 바뀌면 이전 선택과 확인 창을 초기화한다.
+
+## 8. 작업 단계
 
 0. **선행 변경 (완료)**: `@monti-cms/core`에 `monti.flushEvents()` 추가, `@monti-cms/cli`의 `withMonti` 종료 전 `flushEvents()` 대기, 형제 패키지 타입(`http`, `ai`)·문서·AC·테스트 동기화.
-1. **패키지 기반 세팅**: `docs/refactor/revisions.md`, `packages/revisions` 설정 파일, `commitlint.config.mjs` `"revisions"` 스코프, 루트 `package.json` 스크립트 연결.
-2. **1단계 (`storage-and-events`)**: `docs/acceptance/revisions/storage-and-events.md` 승인 → `0001-initial` 마이그레이션, `onEvent` 직렬 큐·발행 기록·`maxPerLocale`·`onError` 격리·삭제/스키마 정리 구현·테스트.
-3. **2단계 (`operations`)**: `docs/acceptance/revisions/operations.md` 승인 → `revisions.list`, `revisions.get`, `revisions.delete`, `revisionsOf`, `spec` 호환 구현·테스트.
-4. **3단계 (`restore` + 마무리)**: `docs/acceptance/revisions/restore.md` 승인 → `revisions.restore`(스키마·참조·본문·슬러그 보정·`dryRun`·낙관적 잠금) 구현·테스트, 통합 테스트, `README.md`·`README.ko.md`, Stryker 마무리.
+1. **패키지 기반 세팅 (완료)**: `docs/refactor/revisions.md`, `packages/revisions` 설정 파일, `commitlint.config.mjs` `"revisions"` 스코프, 루트 `package.json` 스크립트 연결.
+2. **1단계 (`storage-and-events`, 완료)**: `docs/acceptance/revisions/storage-and-events.md` 승인 → `0001-initial` 마이그레이션, `onEvent` 직렬 큐·발행 기록·`maxPerLocale`·`onError` 격리·삭제/스키마 정리 구현·테스트.
+3. **2단계 (`operations`, 완료)**: `docs/acceptance/revisions/operations.md` 승인 → `revisions.list`, `revisions.get`, `revisions.delete`, `revisionsOf`, `spec` 호환 구현·테스트.
+4. **3단계 (`restore` + 마무리, 완료)**: `docs/acceptance/revisions/restore.md` 승인 → `revisions.restore`(스키마·참조·본문·슬러그 보정·`dryRun`·낙관적 잠금) 구현·테스트, 통합 테스트, `README.md`·`README.ko.md`, Stryker 마무리.
+5. **4단계 선행 (PM 설정 · 가드)**: `packages/revisions/{package.json,tsconfig.json,biome.json,.dependency-cruiser.cjs,knip.jsonc,.jscpd.json,vitest.config.ts,stryker.config.mjs}`, `agent-guard/design-lint.mjs`, 루트 `package.json`, `.github/workflows/ci.yml`에 `src/admin/` 격리·브라우저 테스트(`unit`/`browser` 분리)·디자인 린트·CI `stories` 매트릭스 연결. (`agent-guard/fence.mjs`는 admin 외 패키지에서 `*.test.*`만 1:1 매칭하므로 UI AC는 `src/admin/ui/*.browser.test.tsx`로 검증한다.)
+6. **4단계 (`admin` UI 구현 · 검수)**: `@monti-cms/admin` 플러그인 계약 보강(`ADM-PLG-32`~`34`, `ADM-EDT-46`~`50`)과 `docs/acceptance/revisions/admin.md`(`REV-ADM-1`~`24`) 승인·커밋 → `./admin` · `./admin.css` 구현, 단위·Stryker·Chromium 브라우저 테스트, `README.md`·`README.ko.md` `./admin` 사용법 반영, 데모 미리보기(`packages/revisions/dev/`) 기반 브라우저 3단계 검수 및 오너 `agentation` 마감.
 
-## 8. 정하지 않은 것 (추후 확장)
+## 9. 정하지 않은 것 (추후 확장)
 
-- 어드민 에디터 이력 패널 및 필드/본문 diff 뷰(`@monti-cms/admin`).
 - 초안 자동 저장 이력이나 수동 스냅샷(태그/메모) 생성.
 - 이력 보관 기간(TTL) 기반 만료 정리.
+- 두 과거 버전 간(v1 ↔ v2) 직접 비교.
+- 비교 창에서 관계·미디어 필드 UUID를 글 제목·파일명으로 치환 표시(충돌 비교 창과 함께 추후 정리).

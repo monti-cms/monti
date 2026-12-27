@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reorderStatusBarKeys, resolveStatusBarItems } from "./status-bar.ts";
+import { reorderStatusBarKeys, resolveEditorViews, resolveStatusBarItems } from "./status-bar.ts";
 import type { AdminPluginContext, PluginSpec } from "./types.ts";
 
 const context: AdminPluginContext = { screen: "list", collection: "posts", locale: "ko" };
@@ -73,6 +73,59 @@ describe("상태 줄 항목", () => {
 			plugin("seo", [{ id: "main", label: "SEO" }]),
 		];
 		expect(resolveStatusBarItems(plugins, context).map(({ label }) => label)).toEqual(["배포 posts", "SEO"]);
+	});
+});
+
+describe("편집기 전체 화면 모드", () => {
+	const editor: AdminPluginContext = { screen: "editor", collection: "posts", entryId: "e1", locale: "ko" };
+
+	it("ADM-PLG-33 등록된 플러그인의 편집기 전체 화면 모드를 조건과 중복 제거를 거쳐 추린다", () => {
+		const plugins: PluginSpec[] = [
+			{
+				name: "revisions",
+				editorViews: [
+					{ id: "broken", label: "오류", when: fail },
+					{ id: "hidden", label: "숨김", when: () => false },
+					{ id: "history", label: "이력", when: (ctx) => ctx.screen === "editor" },
+					{ id: "history", label: "겹친 이력" },
+				],
+			},
+		];
+		// ADM-PLG-33.1
+		expect(resolveEditorViews(plugins, editor).map(({ key, label }) => [key, label])).toEqual([
+			["revisions:history", "이력"],
+		]);
+	});
+
+	it("메뉴 이름이 없으면 단추 이름을 쓰고 편집 화면 밖에서는 아무것도 내놓지 않는다", () => {
+		const plugins: PluginSpec[] = [
+			{ name: "plain" },
+			{
+				name: "views",
+				editorViews: [
+					{ id: "a", label: (ctx) => `보기 ${ctx.entryId}` },
+					{ id: "b", label: "이력", menuLabel: "발행 이력" },
+				],
+			},
+		];
+		expect(resolveEditorViews(plugins, editor).map(({ menuLabel }) => menuLabel)).toEqual(["보기 e1", "발행 이력"]);
+		expect(resolveEditorViews(plugins, context)).toEqual([]);
+	});
+
+	it("상태 줄에는 플러그인마다 팝업 단추 뒤에 전체 화면 모드 단추가 서고 저장된 차례와 숨김을 함께 따른다", () => {
+		const plugins: PluginSpec[] = [
+			{
+				name: "revisions",
+				statusBar: [{ id: "main", label: "팝업" }],
+				editorViews: [{ id: "history", label: "이력" }],
+			},
+			plugin("seo", [{ id: "main", label: "SEO" }]),
+		];
+		const keys = (order?: string[], hidden?: string[]) =>
+			resolveStatusBarItems(plugins, editor, order, hidden).map(({ key }) => key);
+		expect(keys()).toEqual(["revisions:main", "revisions:history", "seo:main"]);
+		expect(keys(["seo:main", "revisions:history"], ["revisions:main"])).toEqual(["seo:main", "revisions:history"]);
+		expect(keysOf(plugins)).toEqual(["revisions:main", "seo:main"]);
 	});
 });
 

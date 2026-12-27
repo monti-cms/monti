@@ -1,6 +1,6 @@
 import type { Field } from "../../../data/types.ts";
+import { registeredStatusBarItems } from "../../../entities/plugin/model/status-bar.ts";
 import type { PluginSpec, StatusBarItemSpec } from "../../../entities/plugin/model/types.ts";
-import { firstOfEach } from "../../../entities/plugin/model/unique.ts";
 
 // 설정 화면의 순수 계산 규칙: 언어 코드 검사·목록 편집, 상태 줄 도구 개인 설정, 스키마 필드 읽기 요약.
 
@@ -102,18 +102,13 @@ export function listAdminStatusBarTools(
 	prefs: StatusBarToolPrefs,
 ): AdminStatusBarTool[] {
 	const hidden = new Set(prefs.hidden);
-	const unique = firstOfEach(
-		firstOfEach(plugins, (plugin) => plugin.name).flatMap((plugin) =>
-			(plugin.statusBar ?? []).map((item) => ({
-				key: `${plugin.name}:${item.id}`,
-				plugin: plugin.name,
-				id: item.id,
-				label: staticToolLabel(item),
-				visible: !hidden.has(`${plugin.name}:${item.id}`),
-			})),
-		),
-		(entry) => entry.key,
-	);
+	const unique = registeredStatusBarItems(plugins).map(({ key, plugin, item }) => ({
+		key,
+		plugin,
+		id: item.id,
+		label: staticToolLabel(item),
+		visible: !hidden.has(key),
+	}));
 	const byKey = new Map(unique.map((item) => [item.key, item]));
 	const ordered = prefs.order.flatMap((key) => {
 		const hit = byKey.get(key);

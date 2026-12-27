@@ -14,14 +14,20 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-const ADMIN_SRC = "packages/admin/src";
+const ADMIN_SRC_DIRS = ["packages/admin/src", "packages/revisions/src/admin"];
 const TS_FILE = /\.(?:ts|tsx)$/;
 const IGNORED_PATH = /(?:^|\/)fixtures\/|\.(?:test|spec|browser\.test|stories)\.(?:ts|tsx)$/;
 
 const CLASS_HELPER_CALLS = new Set(["cn", "clsx", "twMerge", "cva"]);
 
 // 지운 토큰 이름을 찾는 곳: 클래스 문자열이 상수 · 주석 · CSS 어디에 있든 글자 그대로 훑는다.
-const REMOVED_TOKEN_DIRS = ["packages/admin/src", "packages/ui/src", "packages/ui/styles", "packages/ui/.storybook"];
+const REMOVED_TOKEN_DIRS = [
+	"packages/admin/src",
+	"packages/revisions/src/admin",
+	"packages/ui/src",
+	"packages/ui/styles",
+	"packages/ui/.storybook",
+];
 const REMOVED_TOKEN_FILE = /\.(?:ts|tsx|css|mdx)$/;
 const COLOR_PREFIX =
 	"(?:text|bg|border(?:-[trblxyse])?|ring(?:-offset)?|inset-ring|fill|stroke|decoration|outline|divide|caret|from|via|to|accent|placeholder)";
@@ -121,8 +127,9 @@ const ALLOWED_ADMIN_CSS_FILES = new Set([
 	"packages/admin/src/shared/ui/prose.css",
 	"packages/admin/src/shared/ui/reading.css",
 	"packages/admin/src/pages/editor/ui/editor.css",
+	"packages/revisions/src/admin/styles.css",
 ]);
-const ADMIN_ENTRY_CSS = "packages/admin/src/styles.css";
+const ADMIN_ENTRY_CSS_FILES = new Set(["packages/admin/src/styles.css", "packages/revisions/src/admin/styles.css"]);
 
 // 한글 조합 검사(`isComposing || keyCode === 229`)는 `shared/lib/keyboard.ts`의 `isComposingKey` 하나만 둔다.
 // 이 검사는 사본을 잡을 뿐, 조합 검사를 빠뜨린 처리기는 잡지 못한다.
@@ -692,7 +699,7 @@ function checkCssFile(file, root, problems) {
 	// 주석 내용은 같은 줄 수를 유지하며 지워 줄 번호가 어긋나지 않게 한다.
 	const stripped = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, (match) => match.replace(/[^\n]/g, " "));
 	const lines = stripped.split("\n");
-	if (relative === ADMIN_ENTRY_CSS) {
+	if (ADMIN_ENTRY_CSS_FILES.has(relative)) {
 		for (let i = 0; i < lines.length; i++) {
 			const trimmed = lines[i].trim();
 			if (!trimmed || trimmed.startsWith("@import ") || trimmed.startsWith("@source ")) continue;
@@ -778,26 +785,30 @@ function checkVisualEffects(root, problems) {
 	}
 }
 
-/** `packages/admin/src`의 정적 디자인 린트와 admin · ui의 지운 토큰 · 원본 토큰 · 흐림 · 그림자 검사를 실행해 위반 목록을 돌려준다. */
+/** `packages/admin/src`와 플러그인 어드민 UI의 정적 디자인 린트와 지운 토큰 · 원본 토큰 · 흐림 · 그림자 검사를 실행해 위반 목록을 돌려준다. */
 export function checkDesignLint(root) {
-	const adminDir = path.join(root, ADMIN_SRC);
 	const problems = [];
 	checkRemovedTokens(root, problems);
 	checkBaseTokens(root, problems);
 	checkVisualEffects(root, problems);
-	if (!existsSync(adminDir)) return problems;
 
-	const tsFiles = walkFiles(adminDir, (full) => {
-		const rel = path.relative(adminDir, full).split(path.sep).join("/");
-		return TS_FILE.test(rel) && !IGNORED_PATH.test(rel);
-	});
-	if (tsFiles.length > 0) {
-		const ts = loadTypeScript(root);
-		for (const file of tsFiles) checkTsFile(ts, file, root, problems);
+	let ts;
+	for (const relDir of ADMIN_SRC_DIRS) {
+		const dir = path.join(root, relDir);
+		if (!existsSync(dir)) continue;
+
+		const tsFiles = walkFiles(dir, (full) => {
+			const rel = path.relative(dir, full).split(path.sep).join("/");
+			return TS_FILE.test(rel) && !IGNORED_PATH.test(rel);
+		});
+		if (tsFiles.length > 0) {
+			ts ??= loadTypeScript(root);
+			for (const file of tsFiles) checkTsFile(ts, file, root, problems);
+		}
+
+		const cssFiles = walkFiles(dir, (full) => full.endsWith(".css"));
+		for (const file of cssFiles) checkCssFile(file, root, problems);
 	}
-
-	const cssFiles = walkFiles(adminDir, (full) => full.endsWith(".css"));
-	for (const file of cssFiles) checkCssFile(file, root, problems);
 
 	return problems;
 }

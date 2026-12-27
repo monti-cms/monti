@@ -1,4 +1,4 @@
-import type { Collection, Doc, Jsonified } from "../../../data/types.ts";
+import type { Collection, Doc, Entry, Jsonified } from "../../../data/types.ts";
 
 // 화면 확장 플러그인이 받는 순수 데이터: 지금 화면의 맥락, 글쓰기 진단이 받는 초안, 진단 결과, 플러그인 API 계약.
 
@@ -6,8 +6,14 @@ import type { Collection, Doc, Jsonified } from "../../../data/types.ts";
 export interface AdminPluginContext {
 	screen: "list" | "editor" | "media" | "other";
 	collection?: string;
+	/** 편집 화면에 열린 컬렉션의 스키마. */
+	collectionSchema?: Collection;
 	entryId?: string;
 	locale?: string;
+	/** 편집 화면에 열린 글의 마지막 서버 상태(발행 상태 · `updated_at` · `published_at`). */
+	entry?: Entry;
+	/** 편집 화면에 열린 글에 저장하지 않은 변경이 있는지. */
+	isDirty?: boolean;
 	/** 편집 화면에서 글을 연 동안의 지금 초안(저장 전 값 포함). */
 	draft?: { slug: string | null; fields: Record<string, unknown>; body?: Doc };
 }
@@ -55,10 +61,20 @@ export type PluginResource<T extends object> = {
 	[A in keyof T]: PluginMethod<T[A]>;
 };
 
+/** 편집 중인 글을 서버에서 바꾸는 쓰기. 앞선 저장이 끝난 뒤의 `updated_at`을 받아 바뀐 글을 돌려준다. */
+export type PluginEntryWrite = (expectedUpdatedAt: string) => Promise<Entry>;
+
 /** 플러그인 팝업·페이지·`useBadge` 훅에 전달하는 데이터 API. */
 export interface AdminPluginApi {
+	/** 관리자 표시 언어. */
+	language: "ko" | "en";
 	resource<T extends object = Record<string, (input?: unknown) => Promise<unknown>>>(name: string): PluginResource<T>;
 	invalidate(...scopes: readonly PluginInvalidateScope[]): Promise<void>;
+	/**
+	 * 편집 중인 글을 `write`가 돌려준 글로 통째로 바꾸고 초안 편집으로 돌아간다. `write`는 편집 세션의 쓰기 줄에 서서 앞선
+	 * 저장 뒤에 실행된다. 실패하거나 다른 글 · 다른 언어를 돌려주면 편집기를 그대로 두고 거절한다.
+	 */
+	replaceEntry(write: PluginEntryWrite): Promise<Entry>;
 }
 
 /** 상태 줄 단추 항목에서 순수 계산이 읽는 부분. 아이콘·배지 훅·팝업은 화면 쪽(`../plugin.ts`)이 더한다. */
@@ -66,6 +82,12 @@ export interface StatusBarItemSpec {
 	id: string;
 	label: string | ((context: AdminPluginContext) => string);
 	when?: (context: AdminPluginContext) => boolean;
+}
+
+/** 편집기 전체 화면 모드에서 순수 계산이 읽는 부분. */
+export interface EditorViewSpec extends StatusBarItemSpec {
+	/** `발행 및 글 작업` 메뉴에 적는 이름. 없으면 `label`을 쓴다. */
+	menuLabel?: string;
 }
 
 /** 사이드바 플러그인 페이지에서 순수 계산이 읽는 부분. */
@@ -80,11 +102,13 @@ export interface PluginSpec<
 	P extends PluginPageSpec = PluginPageSpec,
 	T extends PluginPageSpec = PluginPageSpec,
 	S extends PluginPageSpec = PluginPageSpec,
+	V extends EditorViewSpec = EditorViewSpec,
 > {
 	name: string;
 	statusBar?: readonly I[];
 	pages?: readonly P[];
 	toolsTabs?: readonly T[];
 	settingsTabs?: readonly S[];
+	editorViews?: readonly V[];
 	diagnoseEntry?: (context: AdminDiagnoseContext) => readonly AdminDiagnostic[];
 }

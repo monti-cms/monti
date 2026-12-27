@@ -56,3 +56,33 @@ export const Danger: Story = {
 		await expect(args.onConfirm).not.toHaveBeenCalled();
 	},
 };
+
+export const WithBody: Story = {
+	name: "덧붙인 내용",
+	args: {
+		title: "v3으로 복원할까요?",
+		description: "발행하지 않은 작업본을 덮어써요.",
+		confirmLabel: "복원",
+		children: (
+			<ul className="m-0 flex flex-col gap-1 ps-4 text-ink text-type-menu">
+				<li>삭제된 필드(legacy)는 복원하지 않아요.</li>
+				<li>이전 주소가 이미 쓰이고 있어 현재 주소를 유지해요.</li>
+			</ul>
+		),
+	},
+	play: async () => {
+		const list = await screen.findByRole("list");
+		await waitFor(() => expect(list).toBeVisible());
+	},
+};
+
+export const Pending: Story = {
+	name: "진행 중 · 두 버튼을 막고 닫히지 않는다",
+	args: { pending: true },
+	play: async ({ args }) => {
+		await expect(await screen.findByRole("button", { name: "취소" })).toBeDisabled();
+		await expect(screen.getByRole("button", { name: "발행하기" })).toBeDisabled();
+		await userEvent.keyboard("{Escape}");
+		await expect(args.onOpenChange).not.toHaveBeenCalled();
+	},
+};

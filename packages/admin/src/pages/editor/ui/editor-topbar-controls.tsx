@@ -31,8 +31,8 @@ export interface PublishSplitControlProps {
 	onRequestRevert: () => void;
 	onDuplicate: () => void;
 	onRequestTrash: () => void;
-	/** 보조 메뉴의 `복제` 앞, 구분선 사이에 서는 묶음(상세 패널의 이 항목 언어 관리). */
-	localeItems?: ReactNode;
+	/** 보조 메뉴의 `복제` 앞, 구분선 사이에 서는 묶음(상세 패널의 이 항목 언어 관리, 편집 화면의 플러그인 전체 화면 모드). */
+	extraItems?: ReactNode;
 }
 
 /** 발행 · 변경 발행 분할 버튼과 보조 메뉴(`현재 시각으로 다시 발행` · `발행본 보기` · `발행본으로 되돌리기` · `발행 취소` · `복제` · `휴지통으로`). */
@@ -49,7 +49,7 @@ export function PublishSplitControl({
 	onRequestRevert,
 	onDuplicate,
 	onRequestTrash,
-	localeItems,
+	extraItems,
 }: PublishSplitControlProps) {
 	const m = useMessages();
 	const copy = usePublishCopy();
@@ -69,7 +69,7 @@ export function PublishSplitControl({
 					{status === "changed" ? <MenuItem onClick={onRequestRevert}>{copy.revert}</MenuItem> : null}
 					{hasPublished ? <MenuItem onClick={onUnpublish}>{copy.unpublish}</MenuItem> : null}
 					{hasPublished ? <MenuSeparator /> : null}
-					{localeItems}
+					{extraItems}
 					<MenuItem onClick={onDuplicate}>{copy.duplicate}</MenuItem>
 					{isPersisted ? (
 						<MenuItem danger onClick={onRequestTrash}>
@@ -208,6 +208,7 @@ export function EditorHeaderBar({
 	onRequestRevert,
 	onDuplicate,
 	onRequestTrash,
+	extraItems,
 }: EditorHeaderBarProps) {
 	const m = useMessages();
 	const isPublishedView = version === "published";
@@ -285,6 +286,7 @@ export function EditorHeaderBar({
 				onRequestRevert={onRequestRevert}
 				onDuplicate={onDuplicate}
 				onRequestTrash={onRequestTrash}
+				extraItems={extraItems}
 			/>
 		</>
 	);

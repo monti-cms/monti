@@ -13,6 +13,8 @@ export interface EditorShellProps {
 	children: ReactNode;
 	/** 판 오른쪽 패널(글 설정 `FloatingPanel`). */
 	sidePanel?: ReactNode;
+	/** 좁아져도 패널이 판 위에 뜨지 않고 늘 판 옆에 선다(더 좁아지면 줄의 3분의 1까지 줄어든다). 패널에서 고른 것을 판에 펼쳐 둘 다 봐야 하는 화면(발행 이력)에 쓴다. */
+	sidePanelBeside?: boolean;
 	/** 판 아래 틀 위의 상태 줄(`StatusBar`). 없으면 판이 아래 8px 여백까지 내려온다. */
 	statusBar?: ReactNode;
 	/** 판 아래 여백을 두지 않는다. 상태 줄을 이 틀 밖(바로 아래)에 따로 세울 때 쓴다. */
@@ -20,7 +22,13 @@ export interface EditorShellProps {
 }
 
 /** 편집기 · 편집기의 로딩 · 빈 상태 · 미번역 글이 함께 쓰는 화면 뼈대. */
-export function EditorShell({ children, sidePanel, statusBar, flushBottom = false }: EditorShellProps) {
+export function EditorShell({
+	children,
+	sidePanel,
+	sidePanelBeside = false,
+	statusBar,
+	flushBottom = false,
+}: EditorShellProps) {
 	const gutter = useShellGutter();
 	const [main, corners] = useMeasuredCorners();
 	return (
@@ -40,7 +48,12 @@ export function EditorShell({ children, sidePanel, statusBar, flushBottom = fals
 				{sidePanel ? (
 					<div
 						data-slot="editor-shell-side-panel"
-						className="@max-5xl:absolute @max-5xl:inset-y-0 @max-5xl:end-0 @max-5xl:z-30 flex @max-5xl:max-w-[calc(100%-1rem)] flex-none @max-5xl:rounded-block @max-5xl:shadow-float"
+						className={cn(
+							"flex flex-none",
+							sidePanelBeside
+								? "@max-3xl:max-w-1/3"
+								: "@max-5xl:absolute @max-5xl:inset-y-0 @max-5xl:end-0 @max-5xl:z-30 @max-5xl:max-w-[calc(100%-1rem)] @max-5xl:rounded-block @max-5xl:shadow-float",
+						)}
 					>
 						{sidePanel}
 					</div>

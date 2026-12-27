@@ -10,8 +10,8 @@ import {
 } from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import type { Field, MediaItem } from "../../../data/types.ts";
+import { diffWords } from "../../../shared/lib/text-diff.ts";
 import { type SourceValueWords, sourceValueText } from "../model/source-value.ts";
-import { diffWords } from "../model/text-diff.ts";
 
 // 필드 타입별 원문 카드의 몸(전문) · 바뀜 비교를 `@monti-cms/ui`의 원문 비교 부품에 잇는다(태그 · 미디어 · 값 하나 · 텍스트).
 

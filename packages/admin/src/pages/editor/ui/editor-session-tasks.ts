@@ -1,5 +1,6 @@
 import type { Collection, Entry } from "../../../data/types.ts";
-import type { AdminClient } from "../../../shared/api/client.ts";
+import type { PluginEntryWrite } from "../../../entities/plugin/model/types.ts";
+import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
 import { validateForPublish } from "../model/editor-model.ts";
 import {
 	conflictClosed,
@@ -13,7 +14,8 @@ import {
 	type TaskKind,
 } from "../model/editor-session.ts";
 
-// 편집 세션의 글 작업: 발행 · 발행 취소 · 되돌리기 · 복제 · 휴지통 · 미리보기 · 원문 언어 바꾸기 · 언어 지우기 · 충돌 선택.
+// 편집 세션의 글 작업: 발행 · 발행 취소 · 되돌리기 · 복제 · 휴지통 · 미리보기 · 원문 언어 바꾸기 · 언어 지우기 ·
+// 플러그인의 글 바꾸기 · 충돌 선택.
 // 모두 세션의 줄에 서고, 차례가 왔을 때 세션의 지금 상태를 읽는다.
 
 /** 작업이 쓰는 세션 안쪽(`editor-session.ts`가 만든다). */
@@ -29,6 +31,8 @@ export interface SessionCore {
 	invalidateTrash: () => void;
 	/** 지운 언어의 작업본을 조회 캐시에서 버린다. 다시 열었을 때 지운 글이 보이지 않게 한다. */
 	forgetLocale: (id: string, locale: string) => void;
+	/** 일 하나를 줄 끝에 세우고 결과와 실패를 그대로 돌려준다. */
+	inLine: <T>(kind: TaskKind, run: () => Promise<T>) => Promise<T>;
 	/** 일 하나를 줄 끝에 세운다. 떠난 뒤 끝난 일의 결과와 실패는 부른 화면에 돌려주지 않는다(`null`). */
 	enqueue: <T>(kind: TaskKind, run: () => Promise<T>) => Promise<T | null>;
 	/** 작업 앞의 저장. `null`이면 작업을 거기서 끝낸다(충돌 창이 열려 있거나, 저장이 거절 · 실패했다). */
@@ -179,6 +183,26 @@ export function sessionTasks(core: SessionCore) {
 		});
 	}
 
+	/**
+	 * 플러그인의 쓰기를 줄에 세우고, 돌려받은 글로 초안을 통째로 바꾼다. 앞선 저장이 끝난 뒤의 `updated_at`을 건넨다. 실패는
+	 * 알림으로 띄우지 않고 부른 플러그인에 그대로 돌려준다. 다른 글이나 다른 언어가 오면 초안을 건드리지 않고 거절한다.
+	 */
+	async function replaceEntry(write: PluginEntryWrite): Promise<Entry> {
+		if (!persisted())
+			throw new AdminClientError("BAD_REQUEST", "새 글이거나 다른 작업이 진행 중이면 글을 바꿀 수 없다");
+		return core.inLine("replaceEntry", async () => {
+			const { id, locale, updated_at } = core.state().entry;
+			const next = await write(updated_at);
+			if (next.id !== id || next.locale !== locale) {
+				throw new AdminClientError("BAD_REQUEST", "편집 중인 글과 언어의 결과가 아니면 바꿀 수 없다");
+			}
+			core.clearTimer();
+			core.update((s) => replaced(s, next, hasBody));
+			core.invalidate();
+			return next;
+		});
+	}
+
 	/** 차례가 오면 저장하고, 미리 볼 글을 돌려준다. */
 	async function preview(): Promise<Entry | null> {
 		if (busy()) return null;
@@ -223,6 +247,7 @@ export function sessionTasks(core: SessionCore) {
 		preview,
 		setSourceLocale,
 		removeLocale,
+		replaceEntry,
 		loadLatest,
 		keepMine,
 		closeConflict,

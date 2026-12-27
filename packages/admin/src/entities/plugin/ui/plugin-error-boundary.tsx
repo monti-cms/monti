@@ -36,10 +36,12 @@ export interface PluginErrorBoundaryProps {
 	fallback?: ReactNode;
 	/** 전체 페이지 영역이면 오류 안내를 `PageShell` 캔버스 안에 감싼다. */
 	fullPage?: boolean;
+	/** `다시 시도` 옆에 두는, 이 영역을 떠나는 단추. */
+	exit?: ReactNode;
 }
 
 /** 플러그인 렌더 오류를 잡아 기본 오류 안내(`화면을 열지 못했어요` + `다시 시도`) 또는 지정한 `fallback`으로 격리한다. */
-export function PluginErrorBoundary({ children, fallback, fullPage }: PluginErrorBoundaryProps) {
+export function PluginErrorBoundary({ children, fallback, fullPage, exit }: PluginErrorBoundaryProps) {
 	const m = useMessages();
 	return (
 		<ErrorBoundaryInner
@@ -50,9 +52,12 @@ export function PluginErrorBoundary({ children, fallback, fullPage }: PluginErro
 						<EmptyState
 							title={m.plugin.errorTitle}
 							action={
-								<Button variant="primary" onClick={reset}>
-									{m.plugin.retry}
-								</Button>
+								<>
+									<Button variant="primary" onClick={reset}>
+										{m.plugin.retry}
+									</Button>
+									{exit}
+								</>
 							}
 						/>
 					</div>

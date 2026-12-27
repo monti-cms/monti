@@ -60,7 +60,7 @@ export function FloatingPanel({
 			data-monti-surface={surface === "floating" ? "frame" : "block"}
 			data-height={height}
 			aria-labelledby={title === undefined ? undefined : titleId}
-			className={`flex flex-none flex-col overflow-hidden font-sans text-ink ${height === "fill" ? "h-full" : "max-h-full"} ${frame} ${WIDTH[width]}`}
+			className={`flex max-w-full flex-none flex-col overflow-hidden font-sans text-ink ${height === "fill" ? "h-full" : "max-h-full"} ${frame} ${WIDTH[width]}`}
 		>
 			{hasHeader ? (
 				<div
