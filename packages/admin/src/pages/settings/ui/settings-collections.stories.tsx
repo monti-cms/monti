@@ -1266,6 +1266,31 @@ export const AdmSet73: Story = {
 	},
 };
 
+function patchServerPostField(
+	client: ReturnType<typeof createMemoryClient> | null,
+	fieldKey: string,
+	update: (
+		field: Schema["collections"][string]["fields"][string] | undefined,
+	) => Schema["collections"][string]["fields"][string],
+) {
+	client?.updateSnapshot((prev) => ({
+		...prev,
+		schema: {
+			...prev.schema,
+			collections: {
+				...prev.schema.collections,
+				posts: {
+					...prev.schema.collections.posts,
+					fields: {
+						...prev.schema.collections.posts.fields,
+						[fieldKey]: update(prev.schema.collections.posts.fields[fieldKey]),
+					},
+				},
+			},
+		},
+	}));
+}
+
 let regFieldConflictCalls: SchemaUpdateCall[] = [];
 let regFieldConflictClient: ReturnType<typeof createMemoryClient> | null = null;
 export const RegressionFieldConflictRetryPreservesServerOptionsAndBranches: Story = {
@@ -1321,32 +1346,11 @@ export const RegressionFieldConflictRetryPreservesServerOptionsAndBranches: Stor
 
 		await openRowMenu(canvas, "hero", "수정");
 		const heroDialog = await screen.findByRole("dialog");
-		regFieldConflictClient?.updateSnapshot((prev) => {
-			const hero = prev.schema.collections.posts.fields.hero;
-			if (hero?.type !== "conditional") return prev;
-			return {
-				...prev,
-				schema: {
-					...prev.schema,
-					collections: {
-						...prev.schema.collections,
-						posts: {
-							...prev.schema.collections.posts,
-							fields: {
-								...prev.schema.collections.posts.fields,
-								hero: {
-									...hero,
-									options: {
-										...hero.options,
-										video: { fields: { url: { type: "text", label: "영상" } } },
-									},
-								},
-							},
-						},
-					},
-				},
-			};
-		});
+		patchServerPostField(regFieldConflictClient, "hero", (hero) =>
+			hero?.type === "conditional"
+				? { ...hero, options: { ...hero.options, video: { fields: { url: { type: "text", label: "영상" } } } } }
+				: { type: "text" },
+		);
 		const heroName = within(heroDialog).getByRole("textbox", { name: "이름" });
 		await userEvent.clear(heroName);
 		await userEvent.type(heroName, "메인 히어로");
@@ -1447,5 +1451,99 @@ export const RegressionUntouchedKeyAndCommaOptionsPreserved: Story = {
 			const field = regUntouchedCalls[1]?.collections?.posts?.fields.publisher;
 			expect(field?.type === "select" ? field.options : []).toEqual(["Editorial, Inc.", "Other"]);
 		});
+	},
+};
+
+let regV2Calls: SchemaUpdateCall[] = [];
+let regV2Client: ReturnType<typeof createMemoryClient> | null = null;
+export const RegressionBranchDeltaManyChangeAndEmptyOptions: Story = {
+	name: "회귀: 분기 추가 충돌 시 서버 분기를 보존하고 many 생략→true 변경과 빈 선택지·빈 분기를 거절한다",
+	render: () => {
+		regV2Calls = [];
+		return (
+			<CollectionsSpyHost
+				schema={() => ({
+					locales: ["ko"],
+					collections: {
+						posts: {
+							label: "글",
+							fields: {
+								hero: { type: "conditional", label: "히어로", options: { image: { fields: {} } } },
+								kind: { type: "select", label: "분류", options: ["a", "b"] },
+								emptySel: { type: "select", label: "빈 선택", options: [] },
+								emptyCond: { type: "conditional", label: "빈 조건", options: {} },
+							},
+						},
+					},
+				})}
+				onClient={(next) => {
+					regV2Client = next;
+				}}
+				onUpdate={(input) => {
+					regV2Calls.push(input);
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		// 1) 분기 추가 충돌 시 서버에서 추가된 video 분기를 삭제 확인 없이 보존
+		await openRowMenu(canvas, "hero", "수정");
+		const heroDialog = await screen.findByRole("dialog");
+		patchServerPostField(regV2Client, "hero", (hero) =>
+			hero?.type === "conditional"
+				? { ...hero, options: { ...hero.options, video: { fields: {} } } }
+				: { type: "text" },
+		);
+		const branchesInput = within(heroDialog).getByRole("textbox", { name: /분기 목록/ });
+		await userEvent.clear(branchesInput);
+		await userEvent.type(branchesInput, "image, quote");
+		await userEvent.click(within(heroDialog).getByRole("button", { name: "저장" }));
+		await within(heroDialog).findByText(/그사이 다른 곳에서 먼저 저장했어요/);
+		await userEvent.click(within(heroDialog).getByRole("button", { name: "저장" }));
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		await waitFor(() => {
+			const updated = regV2Calls[1]?.collections?.posts?.fields.hero;
+			expect(updated?.type === "conditional" ? Object.keys(updated.options) : []).toEqual(["image", "video", "quote"]);
+		});
+
+		// 2) many 생략 -> many: true 구조 변경 시 재시도 차단
+		await openRowMenu(canvas, "kind", "수정");
+		const kindDialog = await screen.findByRole("dialog");
+		regV2Client?.updateSnapshot((prev) => ({
+			...prev,
+			schema: {
+				...prev.schema,
+				collections: {
+					...prev.schema.collections,
+					posts: {
+						...prev.schema.collections.posts,
+						fields: {
+							...prev.schema.collections.posts.fields,
+							kind: { type: "select", label: "분류", options: ["a", "b"], many: true },
+						},
+					},
+				},
+			},
+		}));
+		const kindName = within(kindDialog).getByRole("textbox", { name: "이름" });
+		await userEvent.clear(kindName);
+		await userEvent.type(kindName, "새 분류");
+		await userEvent.click(within(kindDialog).getByRole("button", { name: "저장" }));
+		await within(kindDialog).findByText(/그사이 다른 곳에서 먼저 저장했어요/);
+		await userEvent.click(within(kindDialog).getByRole("button", { name: "저장" }));
+		expect(await within(kindDialog).findByText(/편집하던 대상이 삭제되었거나 구조가 바뀌었어요/)).toBeVisible();
+		await userEvent.click(within(kindDialog).getByRole("button", { name: "취소" }));
+
+		// 3) 기존 빈 선택지 / 빈 분기에서 이름만 고쳐도 정책 위반으로 거절
+		await openRowMenu(canvas, "emptySel", "수정");
+		const emptySelDialog = await screen.findByRole("dialog");
+		await userEvent.click(within(emptySelDialog).getByRole("button", { name: "저장" }));
+		expect(await within(emptySelDialog).findByText(/선택지를 하나 이상 입력해 주세요/)).toBeVisible();
+		await userEvent.click(within(emptySelDialog).getByRole("button", { name: "취소" }));
+
+		await openRowMenu(canvas, "emptyCond", "수정");
+		const emptyCondDialog = await screen.findByRole("dialog");
+		await userEvent.click(within(emptyCondDialog).getByRole("button", { name: "저장" }));
+		expect(await within(emptyCondDialog).findByText(/분기를 하나 이상 입력해 주세요/)).toBeVisible();
 	},
 };

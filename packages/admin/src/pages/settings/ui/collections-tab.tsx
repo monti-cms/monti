@@ -1,4 +1,4 @@
-import { Button, EmptyState, Icon, MontiMotion, PageCanvas, Skeleton } from "@monti-cms/ui";
+import { Banner, Button, EmptyState, Icon, MontiMotion, PageCanvas, Skeleton } from "@monti-cms/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -175,6 +175,7 @@ export function CollectionsTab({ onNotify }: CollectionsTabProps) {
 		return (
 			<>
 				{configLoadError ? <ConfigLoadErrorBanner onRetry={() => void configQuery.refetch()} /> : null}
+				{bannerError ? <Banner tone="error">{bannerError}</Banner> : null}
 				<PageCanvas>
 					<div className="flex min-h-60 flex-1 items-center justify-center py-20">
 						<EmptyState

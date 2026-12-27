@@ -126,9 +126,13 @@ function optionalText(raw: string): string | undefined {
 	return trimmed.length > 0 ? trimmed : undefined;
 }
 
+function fieldMany(field: FieldSpec): boolean {
+	return field.type === "select" || field.type === "media" || field.type === "relation" ? field.many === true : false;
+}
+
 function sameFieldStructure(a: FieldSpec, b: FieldSpec): boolean {
 	if (a.type !== b.type) return false;
-	if ("many" in a && "many" in b && (a.many === true) !== (b.many === true)) return false;
+	if (fieldMany(a) !== fieldMany(b)) return false;
 	if (a.type === "relation" && b.type === "relation" && a.to !== b.to) return false;
 	return true;
 }
@@ -209,6 +213,8 @@ export function buildValidatedField(
 	}
 	if (draft.type === "select") {
 		if (latest?.type === "select" && initialDraft && draft.optionsText === initialDraft.optionsText) {
+			const checked = validateFieldOptions({ type: "select", options: latest.options }, colKeys);
+			if (!checked.ok) return { ok: false, detailError: optionError(m, checked.reason) };
 			return {
 				ok: true,
 				targetKey,
@@ -235,6 +241,8 @@ export function buildValidatedField(
 	}
 	if (draft.type === "conditional") {
 		if (latest?.type === "conditional" && initialDraft && draft.branchesText === initialDraft.branchesText) {
+			const optCheck = validateFieldOptions({ type: "conditional", branches: Object.keys(latest.options) }, colKeys);
+			if (!optCheck.ok) return { ok: false, detailError: optionError(m, optCheck.reason) };
 			return {
 				ok: true,
 				targetKey,
@@ -253,12 +261,25 @@ export function buildValidatedField(
 			if (!bCheck.ok) return { ok: false, detailError: optionError(m, bCheck.reason) };
 			seen.push(bCheck.name);
 		}
-		const removedBranches = Object.keys(latestBranches).filter((name) => !seen.includes(name));
+		const initialNames =
+			state.kind === "edit" && state.initial.type === "conditional" ? Object.keys(state.initial.options) : [];
+		const userRemoved = new Set(initialNames.filter((name) => !seen.includes(name)));
+		const latestNames = Object.keys(latestBranches);
+		const finalNames =
+			latest?.type === "conditional"
+				? [
+						...latestNames.filter((name) => !userRemoved.has(name)),
+						...seen.filter((name) => !latestNames.includes(name)),
+					]
+				: seen;
+		const finalCheck = validateFieldOptions({ type: "conditional", branches: finalNames }, colKeys);
+		if (!finalCheck.ok) return { ok: false, detailError: optionError(m, finalCheck.reason) };
+		const removedBranches = latestNames.filter((name) => !finalNames.includes(name));
 		return {
 			ok: true,
 			targetKey,
 			removedBranches,
-			field: { ...meta, type: "conditional", options: syncConditionalBranches(latestBranches, seen) },
+			field: { ...meta, type: "conditional", options: syncConditionalBranches(latestBranches, finalNames) },
 		};
 	}
 	return { ok: true, targetKey, removedBranches: [], field: { ...meta, type: draft.type } };

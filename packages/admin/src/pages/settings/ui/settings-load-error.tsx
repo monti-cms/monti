@@ -8,7 +8,7 @@ import { type AdminClient, AdminClientError } from "../../../shared/api/client.t
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { Messages } from "../../../shared/i18n/ko.ts";
 
-/** `CONFLICT` 오류일 때 같은 세션 안에서 최신 스키마를 직접 다시 읽어 캐시에 반영한다(진행 중이던 이전 `schema.get` 재사용 방지). */
+/** `CONFLICT` 오류일 때 진행 중이던 이전 `schema.get`을 취소한 뒤 공유 쿼리로 최신 스키마를 다시 읽는다. */
 export async function refreshSchemaOnConflict(
 	client: AdminClient,
 	queryClient: QueryClient,
@@ -17,9 +17,11 @@ export async function refreshSchemaOnConflict(
 ): Promise<Schema | null> {
 	if (!(error instanceof AdminClientError) || error.code !== "CONFLICT") return null;
 	if (!isSameActiveSession(queryClient, epochAtStart)) return null;
-	const fresh = await client.schema.get({}).catch(() => null);
+	const query = schemaQueries.get(client);
+	await queryClient.cancelQueries({ queryKey: query.queryKey });
+	if (!isSameActiveSession(queryClient, epochAtStart)) return null;
+	const fresh = await queryClient.fetchQuery({ ...query, staleTime: 0 }).catch(() => null);
 	if (!fresh || !isSameActiveSession(queryClient, epochAtStart)) return null;
-	queryClient.setQueryData(schemaQueries.get(client).queryKey, fresh);
 	return fresh;
 }
 
