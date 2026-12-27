@@ -158,7 +158,8 @@ export function PluginTabView({ resolved }: PluginTabViewProps) {
 	const TabComponent = resolved.page.Component;
 	return (
 		<PluginErrorBoundary key={resolved.routeKey}>
-			<div className="pt-4">
+			{/* 탭이 본문에 남은 높이를 이어받아, 탭 안의 빈 상태가 `flex-1`로 화면 가운데에 선다. */}
+			<div className="flex flex-1 flex-col pt-4">
 				<TabComponent api={api} />
 			</div>
 		</PluginErrorBoundary>
