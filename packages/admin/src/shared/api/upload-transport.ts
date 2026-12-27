@@ -1,4 +1,5 @@
 import type { Out } from "../../data/types.ts";
+import { hasHiddenCharacters, isSameOriginPath } from "../lib/same-origin-path.ts";
 import { abortReasonOf } from "./call.ts";
 
 // 파일 바이트를 보내는 일은 서버마다 다르다. 그래서 앱이 클라이언트와 함께 전송기를 건넨다(`AdminClientProvider`).
@@ -27,14 +28,12 @@ function pageOrigin(): string {
 	return origin !== undefined && /^https?:/.test(origin) ? origin : FALLBACK_ORIGIN;
 }
 
-/**
- * 파일을 보내도 되는 주소인지. `http(s)://` 절대 주소와, 풀었을 때 이 페이지의 출처에 남는 `/...`만 받는다. `//host`와 `/\host`는
- * `/`로 시작해도 다른 출처로 풀린다.
- */
+/** 파일을 보내도 되는 주소인지. `http(s)://` 절대 주소와, `XMLHttpRequest`가 풀어도 이 페이지의 출처에 남는 `/...`만 받는다. */
 function isUploadUrl(url: string): boolean {
-	const base = pageOrigin();
-	if (!URL.canParse(url, base)) return false;
-	return url.startsWith("/") ? new URL(url, base).origin === base : /^https?:\/\//i.test(url);
+	if (hasHiddenCharacters(url)) return false;
+	if (/^https?:\/\//i.test(url)) return URL.canParse(url);
+	const origin = pageOrigin();
+	return isSameOriginPath(url, origin, globalThis.document?.baseURI || origin);
 }
 
 /**

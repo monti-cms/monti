@@ -27,8 +27,8 @@ const RESOURCES: Record<keyof AdminClient, true> = {
 	session: true,
 };
 
-/** HTTP 클라이언트의 Proxy가 작업으로 보지 않는 속성. Promise · 직렬화 · 문자열 변환이 찾는다. */
-const RESERVED_NAMES = new Set(["then", "toJSON", "toString", "valueOf"]);
+/** 리소스나 작업으로 부를 수 없는 이름. Promise · 직렬화 · 문자열 변환이 찾는 속성과, 시험 실행의 자리(`dryRun`)다. */
+const RESERVED_NAMES = new Set(["dryRun", "then", "toJSON", "toString", "valueOf"]);
 
 /** 주소의 한 칸이 되지 못하는 이름. `.`과 `..`은 다른 경로로 풀린다. */
 const PATH_NAMES = new Set(["", ".", ".."]);
@@ -37,11 +37,16 @@ function isCallable(name: string): boolean {
 	return !PATH_NAMES.has(name) && !RESERVED_NAMES.has(name);
 }
 
+/** JSON이 아닌 응답(프록시의 HTML 오류 페이지 등)을 받은 HTTP 클라이언트가 상태 코드로 지어낸 오류인지. 서버가 쓴 말이 아니다. */
+function isMadeUpError({ status, code, message, details }: HttpClientError): boolean {
+	return code === "INTERNAL_ERROR" && details === undefined && message === `HTTP ${status} 오류가 발생했다`;
+}
+
 /** 화면이 받을 오류. 허용한 코드의 서버 오류만 내용을 옮기고, 나머지는 원문에 비밀값이 섞일 수 있어 고정 문구만 남긴다. */
 function adminErrorOf(raw: unknown, signal?: AbortSignal): unknown {
 	if (signal?.aborted) return abortReasonOf(signal);
 	if (isAbortError(raw, signal)) return raw;
-	if (raw instanceof HttpClientError && isAdminErrorCode(raw.code)) {
+	if (raw instanceof HttpClientError && isAdminErrorCode(raw.code) && !isMadeUpError(raw)) {
 		return new AdminClientError(raw.code, raw.message, raw.details);
 	}
 	return new AdminClientError("INTERNAL_ERROR", "요청을 처리하지 못했어요");
@@ -72,12 +77,15 @@ export function createHttpAdminClient(options: HttpAdminClientOptions = {}): Htt
 	const trial = http.dryRun as unknown as HttpResources;
 
 	const call: AdminCall = async ({ resource, action }, input, { signal, dryRun } = {}) => {
-		if (!isCallable(resource) || !isCallable(action) || resource === "dryRun") {
+		if (!isCallable(resource) || !isCallable(action)) {
 			throw new AdminClientError("BAD_REQUEST", "부를 수 없는 리소스나 작업 이름이다");
 		}
 		if (signal?.aborted) throw abortReasonOf(signal);
 		try {
-			return await (dryRun === true ? trial : live)[resource][action](input, { signal });
+			const out = await (dryRun === true ? trial : live)[resource][action](input, { signal });
+			// 신호를 보지 않는 `fetch`는 끊긴 뒤에도 답을 준다. 그만둔 호출이 성공으로 끝나지 않게 한다.
+			if (signal?.aborted) throw abortReasonOf(signal);
+			return out;
 		} catch (raw) {
 			throw adminErrorOf(raw, signal);
 		}

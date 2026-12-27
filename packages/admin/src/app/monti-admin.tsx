@@ -2,7 +2,7 @@ import type { HttpClientOptions, HttpFetch } from "@monti-cms/http/client";
 import { TooltipProvider } from "@monti-cms/ui";
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type RouterHistory, RouterProvider } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { AdminPlugin } from "../entities/plugin/plugin.ts";
 import { PluginsProvider } from "../entities/plugin/ui/plugins-provider.tsx";
 import { sessionQueries } from "../entities/session/api/queries.ts";
@@ -90,17 +90,23 @@ export function MontiAdminApp({
 	);
 }
 
-/** 처음 만든 클라이언트와 전송기가 늘 마지막에 받은 콜백을 쓰게 한다. 콜백이 바뀌어도 클라이언트의 정체는 그대로다. */
+/**
+ * 처음 만든 클라이언트와 전송기가 늘 마지막에 받은 콜백을 쓰게 한다. 콜백이 바뀌어도 클라이언트의 정체는 그대로다. 연결이 닫힌 뒤에는
+ * 아무것도 보내지 않는다. 화면이 내려가도 올리기처럼 이어지던 흐름이 이전 서버를 계속 부르지 않게 한다.
+ */
 function createSession(
 	baseUrl: string,
 	credentials: RequestInit["credentials"],
 	latest: { readonly current: Pick<MontiAdminProps, "fetch" | "headers" | "transport"> },
+	closed: { readonly current: boolean },
 ) {
+	const refuse = () => Promise.reject(new DOMException("연결이 닫혔어요", "AbortError"));
 	const options: HttpClientOptions = {
 		baseUrl,
 		credentials,
 		// 브라우저의 `fetch`는 다른 객체의 메서드로 부르면 거절하므로 꺼내서 부른다.
 		fetch: (input, init) => {
+			if (closed.current) return refuse();
 			const send = latest.current.fetch ?? globalThis.fetch;
 			return send(input, init);
 		},
@@ -110,6 +116,7 @@ function createSession(
 		},
 	};
 	const transport: UploadTransport = (ticket, file, onProgress, signal) => {
+		if (closed.current) return refuse();
 		const send = latest.current.transport ?? putFile;
 		return send(ticket, file, onProgress, signal);
 	};
@@ -122,12 +129,21 @@ interface AdminSessionProps extends MontiAdminProps {
 	history: RouterHistory;
 }
 
-/** 한 서버 · 한 쿠키 정책과의 연결. 클라이언트와 쿼리 캐시를 쥐고, 내려갈 때 진행 중인 조회와 캐시를 함께 버린다. */
+/** 한 서버 · 한 쿠키 정책과의 연결. 클라이언트와 쿼리 캐시를 쥐고, 내려갈 때 더 보내지 않고 진행 중인 조회와 캐시를 함께 버린다. */
 function AdminSession({ baseUrl, credentials, fetch, headers, transport, history, plugins }: AdminSessionProps) {
 	const latest = useRef({ fetch, headers, transport });
 	latest.current = { fetch, headers, transport };
-	const [session] = useState(() => createSession(baseUrl, credentials, latest));
+	const closed = useRef(false);
+	const [session] = useState(() => createSession(baseUrl, credentials, latest, closed));
 	const { queryClient } = session;
+	// `StrictMode`는 정리한 뒤 같은 연결을 다시 세우므로 본문에서 다시 연다. 아래 화면들이 부르기 전에 열리고, 내려가는 즉시 닫히도록
+	// 레이아웃 단계에서 한다.
+	useLayoutEffect(() => {
+		closed.current = false;
+		return () => {
+			closed.current = true;
+		};
+	}, []);
 	useEffect(
 		() => () => {
 			void queryClient.cancelQueries();

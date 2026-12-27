@@ -32,9 +32,9 @@ export const Admin = () => <MontiAdmin baseUrl="/cms/api" />;
 
 A new `fetch`, `headers`, `transport` or `plugins` applies from the next request without signing in again or resetting the screen. A new `baseUrl` or `credentials` is another server: the admin drops the old screens and cache and checks the session again.
 
-`createHttpAdminClient(options)` gives the same client outside the screens. It rejects with `AdminClientError` and never puts the raw text of an unexpected error in the message.
+`createHttpAdminClient(options)` gives the same client outside the screens. It rejects with `AdminClientError` and never puts the raw text of an unexpected error in the message. A call stopped by its `AbortSignal` rejects with the original abort reason instead, not wrapped in `AdminClientError`.
 
-The demo app (`pnpm dev`) and the catalog stories run on fixtures in memory instead (`MontiAdminDemo`). `?api=<url>` connects the demo app to a running server.
+The demo app (`pnpm dev`) and the catalog stories run on fixtures in memory instead (`MontiAdminDemo`). `?api=<path>` connects the demo app to a server on the same origin; any other value is ignored.
 
 ## Layout
 

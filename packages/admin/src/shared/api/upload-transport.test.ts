@@ -22,6 +22,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	xhr.restore();
+	vi.unstubAllGlobals();
 });
 
 /** 지금까지 만든 유일한 가짜 요청. */
@@ -187,6 +188,45 @@ describe("putFile 경계 · 방어 검증", () => {
 		controller.abort();
 		// ADM-API-40.2
 		expect(sentXhr().abortCalls).toBe(0);
+	});
+
+	it("회귀: 같은 호스트를 가리켜도 `//`나 `/\\`로 시작하는 업로드 주소는 요청을 열지 않고 거절한다", async () => {
+		const urls = ["//monti.invalid/k?sig=secret-sig", "/\\monti.invalid/k?sig=secret-sig"];
+		const messages = await Promise.all(urls.map((url) => messageOf(putFile(ticketOf(url), aFile()))));
+		expect(messages.join()).not.toMatch(/secret-sig|monti\.invalid/);
+		expect(xhr.sent).toHaveLength(0);
+	});
+
+	it("회귀: 앞뒤 공백이나 탭 · 줄바꿈이 섞인 업로드 주소는 요청을 열지 않고 거절한다", async () => {
+		const urls = [
+			" https://store.dev/k",
+			"https://store.dev/k ",
+			"/up\tloads/k",
+			"/\n/evil.example/k",
+			"https://store.dev/\u0000k",
+		];
+		const messages = await Promise.all(urls.map((url) => messageOf(putFile(ticketOf(url), aFile()))));
+		expect(new Set(messages).size).toBe(1);
+		expect(xhr.sent).toHaveLength(0);
+	});
+
+	it("회귀: 문서의 기준 주소가 다른 출처면 상대 업로드 주소를 열지 않고 거절한다", async () => {
+		vi.stubGlobal("document", { baseURI: "https://other.example/" });
+		expect(await messageOf(putFile(ticketOf("/uploads/k-1"), aFile()))).not.toContain("other.example");
+		expect(xhr.sent).toHaveLength(0);
+	});
+
+	it("회귀: 취소 사유가 null이어도 시작 전이든 전송 중이든 null 그대로 실패한다", async () => {
+		const early = new AbortController();
+		early.abort(null);
+		expect(await failureOf(putFile(SIGNED_TICKET, aFile(), undefined, early.signal))).toBeNull();
+		expect(xhr.sent).toHaveLength(0);
+
+		const late = new AbortController();
+		const done = failureOf(putFile(SIGNED_TICKET, aFile(), undefined, late.signal));
+		late.abort(null);
+		expect(await done).toBeNull();
+		expect(sentXhr().abortCalls).toBe(1);
 	});
 
 	it("회귀: 요청을 준비하다 브라우저가 던진 오류에 헤더 값이 들어 있어도 드러내지 않는다", async () => {

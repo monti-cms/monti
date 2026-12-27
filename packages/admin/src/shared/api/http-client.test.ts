@@ -293,6 +293,8 @@ describe("createHttpAdminClient 오류 정규화", () => {
 		expect(error.code).toBe("INTERNAL_ERROR");
 		// ADM-API-10.2
 		expect(error.message).not.toMatch(/secret-stack|<html>|sk-live-secret/);
+		// ADM-API-10.2
+		expect(error.message).toBe(SAFE_MESSAGE);
 		// ADM-API-10.3
 		expect(error.details).toBeUndefined();
 		// ADM-API-10.4
@@ -358,7 +360,31 @@ describe("createHttpAdminClient 오류 정규화", () => {
 	});
 });
 
+describe("createHttpAdminClient 서버 내부 오류", () => {
+	it("회귀: 서버가 JSON으로 답한 내부 오류는 서버의 메시지와 상세 정보를 유지한다", async () => {
+		const { client } = clientWith(
+			failing(500, { code: "INTERNAL_ERROR", message: "서버 내부 오류가 발생했다", details: { id: "r-1" } }),
+		);
+		const { code, message, details } = await adminFailureOf(client.config.get({}));
+		expect({ code, message, details }).toEqual({
+			code: "INTERNAL_ERROR",
+			message: "서버 내부 오류가 발생했다",
+			details: { id: "r-1" },
+		});
+	});
+});
+
 describe("createHttpAdminClient 취소 신호", () => {
+	it("회귀: fetch가 취소를 무시하고 정상 응답을 돌려줘도 null 사유로 실패한다", async () => {
+		const controller = new AbortController();
+		const { client } = clientWith(() => {
+			controller.abort(null);
+			return Response.json({ items: [], total: 0 });
+		});
+		const work = client.call({ resource: "entries", action: "list" }, {}, { signal: controller.signal });
+		expect(await failureOf(work)).toBeNull();
+	});
+
 	it("ADM-API-14 이미 취소된 신호로 호출하면 네트워크 요청을 보내지 않고 원래 취소 사유로 실패한다", async () => {
 		const { client, requests } = clientWith(ok({}));
 		const reason = { kind: "그만두기" };
@@ -453,7 +479,7 @@ describe("createHttpAdminClient 이름 검증 · 노출 범위", () => {
 
 	it("회귀: 비어 있거나 경로 탐색 · 예약 이름이면 리소스든 액션이든 네트워크 요청 없이 거절한다", async () => {
 		const { client, requests } = clientWith(ok({}));
-		const names = ["", ".", "..", "then", "toJSON", "toString", "valueOf"];
+		const names = ["", ".", "..", "then", "toJSON", "toString", "valueOf", "dryRun"];
 		const targets = names.flatMap((name) => [
 			{ resource: name, action: "list" },
 			{ resource: "inbox", action: name },

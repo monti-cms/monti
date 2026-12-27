@@ -6,7 +6,7 @@ import { createMemoryClient, type MemoryClient } from "../shared/api/memory-clie
 
 interface StoryRequest {
 	method: string;
-	/** 서버 주소를 뗀 경로(`/entries`). */
+	/** 서버 주소를 뗀 경로(`/entries`). 이 서버의 주소가 아니면 받은 경로 전체다. */
 	path: string;
 	query: URLSearchParams;
 	credentials: RequestInit["credentials"];
@@ -83,17 +83,17 @@ export function createStoryServer(basePath = "/api", client = createMemoryClient
 
 	const fetch: HttpFetch = async (input, init = {}) => {
 		const url = new URL(String(input), "https://story.invalid");
-		if (!url.pathname.startsWith(`${basePath}/`))
-			return errorJson("NOT_FOUND", `이 서버의 주소가 아니다: ${url.pathname}`);
+		const isOwn = url.pathname.startsWith(`${basePath}/`);
 		const request: StoryRequest = {
 			method: init.method ?? "GET",
-			path: url.pathname.slice(basePath.length),
+			path: isOwn ? url.pathname.slice(basePath.length) : url.pathname,
 			query: url.searchParams,
 			credentials: init.credentials,
 			headers: new Headers(init.headers),
 			body: typeof init.body === "string" ? JSON.parse(init.body) : undefined,
 		};
 		requests.push(request);
+		if (!isOwn) return errorJson("NOT_FOUND", `이 서버의 주소가 아니다: ${url.pathname}`);
 		pending += 1;
 		try {
 			return await respond(request);

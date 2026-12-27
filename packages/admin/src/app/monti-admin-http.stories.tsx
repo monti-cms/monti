@@ -290,6 +290,8 @@ export const KeepsSessionWhenCallbacksChange: Story = {
 		expect([before52.sent(SESSION).length, after.sent(SESSION).length]).toEqual([1, 0]);
 		// ADM-APP-52.2
 		expect(link.isConnected).toBe(true);
+		// ADM-APP-52.2
+		expect(link).toBeVisible();
 		// ADM-APP-52.3
 		expect(newTool).toBeVisible();
 
@@ -443,6 +445,37 @@ export const IsolatesPreviousCredentials: Story = {
 /** 쿠키 정책마다 다른 세션으로 답하는 서버 하나. */
 const fetchByCredentials: NonNullable<MontiAdminProps["fetch"]> = (input, init) =>
 	(init?.credentials === "include" ? include : sameOrigin).fetch(input, init);
+
+let closing: ReturnType<typeof createUploadServer>;
+let opening: StoryServer;
+let finishTransfer: () => void;
+export const RegressionClosedConnectionSendsNothing: Story = {
+	name: "회귀: 파일을 보내는 중에 서버 주소가 바뀌면, 전송이 끝나도 이전 서버에 파일을 등록하지 않는다",
+	beforeEach: openAt("#/media"),
+	render: () => {
+		closing = createUploadServer();
+		opening = createStoryServer("/site-b/api");
+		const transfer = new Promise<void>((resolve) => {
+			finishTransfer = resolve;
+		});
+		return <AdminHost initial={{ fetch: closing.server.fetch, transport: () => transfer }} />;
+	},
+	play: async ({ canvasElement }) => {
+		const { server, tickets } = closing;
+		await uploadPdf(canvasElement);
+		await waitUntil(() => tickets.length === 1 && server.pending() === 0, "업로드가 아직 시작되지 않았다");
+		await settle();
+		const releaseSession = opening.hold(SESSION);
+		const sentBefore = server.requests.length;
+		rerender({ baseUrl: "/site-b/api", fetch: opening.fetch });
+		await waitUntil(() => opening.requests.length > 0, "새 서버를 아직 부르지 않았다");
+		finishTransfer();
+		await settle();
+		expect([requestLines(server, sentBefore), requestLines(opening)]).toEqual([[], ["GET /session"]]);
+		releaseSession();
+		expect(await screen.findByRole("heading", { name: /^미디어/ })).toBeVisible();
+	},
+};
 
 let strictA: StoryServer;
 let strictB: StoryServer;
