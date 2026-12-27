@@ -1,15 +1,31 @@
 import { type QueryExecutorProvider, sql } from "kysely";
 import { lockSchemaChanges } from "../../db/locks";
-import type { Schema } from "../../engine/types";
+import type { Schema, WriteContext } from "../../engine/types";
 import { snapshotInDatabase } from "./database-catalog";
-import { planSchemaDiff } from "./schema-diff";
+import { referenceChanges } from "./reference-changes";
+import { cleanupAfterSync, cleanupBeforeSync } from "./schema-cleanup";
+import { planTableChanges } from "./schema-diff";
 
-/**
- * DB의 컬렉션별 테이블(`<collection>`, `<collection>_data`, `<collection>_rels`)을 `schema`에 맞춘다. DB에 있는 테이블의
- * 스냅샷과 `schema`의 차이를 마이그레이션 CLI와 같은 `planSchemaDiff`로 계획해 그 문장들을 차례로 실행한다. 동시에 맞추는
- * 트랜잭션은 잠금으로 하나씩 차례를 지켜, 앞선 쪽이 커밋한 테이블을 보고 계획한다.
- */
-export async function syncSchemaTables(db: QueryExecutorProvider, schema: Schema): Promise<void> {
+/** 앞선 트랜잭션이 커밋한 테이블을 기준으로 변경을 계획한다. */
+async function planSync(db: QueryExecutorProvider, schema: Schema) {
 	await lockSchemaChanges(db);
-	for (const statement of planSchemaDiff(await snapshotInDatabase(db), schema)) await sql.raw(statement).execute(db);
+	return planTableChanges(await snapshotInDatabase(db), schema);
+}
+
+async function executeStatements(db: QueryExecutorProvider, statements: string[]): Promise<void> {
+	for (const statement of statements) await sql.raw(statement).execute(db);
+}
+
+/** 개발 서버를 시작할 때 마이그레이션 CLI와 같은 규칙으로 컬렉션 테이블을 맞춘다. */
+export async function syncSchemaTables(db: QueryExecutorProvider, schema: Schema): Promise<void> {
+	const { statements } = await planSync(db, schema);
+	await executeStatements(db, statements);
+}
+
+/** `schema.update` 트랜잭션에서 테이블 변경 전후로 없어진 참조와 컬렉션의 데이터를 정리한다. */
+export async function applySchemaUpdate(db: WriteContext["db"], previous: Schema, next: Schema): Promise<void> {
+	const { dropped, statements } = await planSync(db, next);
+	await cleanupBeforeSync(db, referenceChanges(previous, next), dropped);
+	await executeStatements(db, statements);
+	await cleanupAfterSync(db, dropped);
 }

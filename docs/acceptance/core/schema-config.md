@@ -5,7 +5,7 @@
 | 액션 | 하는 일 | 주요 거절 |
 |---|---|---|
 | `schema.get` | 현재 스키마(`ctx.schema`)의 독립 사본을 돌려준다 | 없음 |
-| `schema.update` | 개발 서버(`dev: true`)에서 전체 또는 일부(`locales`·`collections`) 스키마·컬렉션 테이블·열·타입 변환·미디어 사용처를 동기화하고 파일에 반영한다(선택 `expected` 일치 확인, 동시 저장 안전, 롤백·`dryRun`·파일 쓰기 실패 시 원복) | 운영 서버 `FORBIDDEN`, 기준 스키마 불일치 `CONFLICT`, 빈 입력·빈 `expected`·잘못된 `locales`(빈 목록·공백·제어 문자·`/`·`\`·대소문자 무시 중복)·미지원 필드·빈 키·예약어·금지 기호(`"`,`.`,`__`)·63바이트 초과·없는 `relation.to` `BAD_REQUEST` |
+| `schema.update` | 개발 서버(`dev: true`)에서 전체 또는 일부(`locales`·`collections`) 스키마·컬렉션 테이블·열·타입 변환을 동기화하고, 없어진 미디어 자리의 `media_uses`와 삭제된 컬렉션의 `templates`·`folders`·`media_uses`를 정리한 뒤 파일에 반영한다(선택 `expected` 일치·키 순서 확인, 동시 저장 안전, 롤백·`dryRun`·파일 쓰기 실패 시 원복) | 운영 서버 `FORBIDDEN`, 기준 스키마·키 순서 불일치 `CONFLICT`, 빈 입력·빈 `expected`·잘못된 `locales`(빈 목록·공백·제어 문자·`/`·`\`·대소문자 무시 중복)·미지원 필드·빈 키·예약어(`entry`·코어 기본 테이블)·금지 기호(`"`,`.`,`__`)·63바이트 초과·없는 `relation.to` `BAD_REQUEST` |
 | `config.get` | 현재 사이트 설정(`ctx.config`)의 독립 사본을 돌려준다 | 없음 |
 | `config.update` | 개발 서버에서 사이트 `name`을 변경하고 `monti.config.ts`의 사이트 이름 자리만 기록한다(동시 저장 안전, 롤백·`dryRun` 시 원복) | 운영 서버 `FORBIDDEN`, 빈 `name`·글자 그대로 적히지 않은 사이트 이름 `BAD_REQUEST` |
 
@@ -125,13 +125,16 @@
 </details>
 
 <details>
-<summary><strong><code>SCH-UPD-8</code></strong> 스키마에서 컬렉션을 지우면 그 컬렉션의 테이블들이 모두 삭제된다</summary>
+<summary><strong><code>SCH-UPD-8</code></strong> 스키마에서 컬렉션을 지우면 그 컬렉션의 테이블·템플릿·폴더와 관련 미디어 사용처가 모두 삭제되고 다른 컬렉션·미디어의 데이터는 남는다</summary>
 
-- **전제**: `config.dev`가 `true`이고 `posts` 컬렉션이 적용되어 `posts`, `posts_data`, `posts_rels` 테이블이 있으며, 미디어 필드에 미디어를 넣은 `posts` 글이 있다
-- **행동**: `posts` 컬렉션을 제거한 스키마로 `schema.update`를 실행한다
+- **전제**: `config.dev`가 `true`이고 `storage`가 설정되어 있으며 `posts`·`tags` 컬렉션이 적용되어 있다. `posts`에는 부모·자식 관계의 활성 폴더 2개, 휴지통 폴더 1개, 자식 폴더에 소속되어 미디어 필드에 글의 미디어를 넣은 글 1건, 본문에 템플릿의 미디어를 넣은 템플릿 1건이 있다. `tags`에는 본문에 다른 미디어를 넣은 템플릿 1건과 폴더 1개가 있고, `media`에도 폴더 1개가 있다
+- **행동**: `posts`만 제거하고 `tags`는 남긴 스키마로 `schema.update`를 실행한다
 - **결과**:
   - `SCH-UPD-8.1` DB에 `posts`, `posts_data`, `posts_rels` 테이블이 없다
-  - `SCH-UPD-8.2` 그 미디어의 `media.get` 결과 `uses`에 지운 컬렉션의 글이 없다
+  - `SCH-UPD-8.2` 글의 미디어의 `media.get` 결과 `uses`가 비어 있다
+  - `SCH-UPD-8.3` 템플릿의 미디어의 `media.get` 결과 `uses`가 비어 있다
+  - `SCH-UPD-8.4` `templates` 테이블에 `collection = "posts"` 행이 없고, `collection = "tags"` 템플릿과 그 미디어의 `media.get` 결과 `uses`는 남아 있다
+  - `SCH-UPD-8.5` `folders` 테이블에 `scope = "posts"` 행이 없고, `scope = "tags"` 폴더와 `scope = "media"` 폴더는 남아 있다
 
 </details>
 
@@ -143,6 +146,7 @@
 - **결과**:
   - `SCH-UPD-17.1` 기존 글 조회 결과에서 `contributors` 필드가 비어 있다
   - `SCH-UPD-17.2` 기존 글의 다른 필드를 수정하고 발행할 수 있다
+  - `SCH-UPD-17.3` `schema.update` 직후 `posts_rels` 테이블에 `contributors` 경로의 행이 없다
 
 </details>
 
@@ -186,7 +190,7 @@
 <summary><strong><code>SCH-UPD-25</code></strong> 읽어 둔 기준 스키마가 현재와 같으면 변경을 저장한다</summary>
 
 - **전제**: `config.dev`가 `true`이고 `["ko"]` 언어와 `title` 필드(`{ type: "text", required: true }`)가 있는 `posts` 컬렉션이 적용된 초기 스키마 파일이 있다
-- **행동**: `title` 필드의 속성 순서를 `{ required: true, type: "text" }`로 달리 적은 현재 스키마를 `expected`로 넘기며 `locales: ["ko", "en"]`으로 `schema.update`를 실행한다
+- **행동**: `title` 필드의 속성 순서를 달리하고 `label: undefined`를 포함한 `{ required: true, label: undefined, type: "text" }`로 적은 현재 스키마를 `expected`로 넘기며 `locales: ["ko", "en"]`으로 `schema.update`를 실행한다
 - **결과**:
   - `SCH-UPD-25.1` 반환값에 `expected` 속성이 없고 `locales`가 `["ko", "en"]`, `collections`가 원래 `posts` 그대로이다
   - `SCH-UPD-25.2` `schema.get`과 스키마 파일에서 읽은 값이 반환값과 같다
@@ -244,13 +248,13 @@
 </details>
 
 <details>
-<summary><strong><code>SCH-UPD-13</code></strong> 코어 기본 테이블 이름이나 `_data`·`_rels`로 끝나는 이름은 컬렉션 이름으로 쓸 수 없다</summary>
+<summary><strong><code>SCH-UPD-13</code></strong> 예약된 이름이나 `_data`·`_rels`로 끝나는 이름은 컬렉션 이름으로 쓸 수 없다</summary>
 
 - **전제**: `config.dev`가 `true`이고 초기 스키마 파일이 있다
-- **행동**: 그런 이름을 컬렉션 키로 가진 스키마로 `schema.update`를 실행한다
+- **행동**: `"entry"`, 코어 기본 테이블 이름, `_data`·`_rels`로 끝나는 이름을 컬렉션 키로 가진 스키마로 각각 `schema.update`를 실행한다
 - **결과**:
-  - `SCH-UPD-13.1` `BAD_REQUEST` 오류를 던진다
-  - `SCH-UPD-13.2` `schema.get`을 실행하면 원래 스키마 그대로이다
+  - `SCH-UPD-13.1` 모두 `BAD_REQUEST` 오류를 던진다
+  - `SCH-UPD-13.2` `schema.get`과 스키마 파일에서 읽은 값이 원래 스키마 그대로이다
 
 </details>
 
@@ -325,6 +329,17 @@
 </details>
 
 <details>
+<summary><strong><code>SCH-UPD-32</code></strong> 미디어 필드·조건부 분기·본문이 없어지거나 미디어가 아니게 되면 그 자리의 미디어 사용처만 정리된다</summary>
+
+- **전제**: `config.dev`가 `true`이고 `storage`가 설정되어 있으며 `body: true`인 `posts`·`notes` 컬렉션이 적용되어 있다. `posts`에는 단건 `media` 필드 `cover`·`hero`·`banner`·`gallery`, 다건 `media` 필드 `attachments`, `image`(단건 `media` 하위 필드 `asset`)와 `plain`(`text` 하위 필드 `note`) 두 분기를 둔 조건부 필드 `promo`가 있고, `posts` 글 1건이 이 여섯 필드와 `body` 모두에 같은 미디어를 참조한다. 같은 미디어를 참조하는 `posts` 템플릿 1건과, `hero`(단건 `media`)·`body`에 같은 미디어를 참조하는 `notes` 글 1건도 있다
+- **행동**: `posts`에서 `body`를 `false`로 바꾸고 `hero`와 `promo`의 `image` 분기를 제거하고 `banner`를 `text`로, `gallery`를 다건 `media`(`many: true`)로, `attachments`를 `notes`를 가리키는 다건 `relation`(`many: true`)으로 바꾸며 `cover`·`promo.plain`·`notes`는 유지한 스키마로 `schema.update`를 실행한다
+- **결과**:
+  - `SCH-UPD-32.1` `media.get`의 `uses`에 `posts` 글의 `cover` 경로, `posts` 템플릿의 `content` 경로, `notes` 글의 `hero`·`body` 경로만 남아 있다
+  - `SCH-UPD-32.2` `posts_rels` 테이블에 `attachments` 경로의 행이 없다
+
+</details>
+
+<details>
 <summary><strong><code>SCH-UPD-21</code></strong> 스키마 파일에 쓸 수 없으면 DB 테이블과 현재 스키마를 바꾸지 않고 실패한다</summary>
 
 - **전제**: `config.dev`가 `true`이고 정상 초기 스키마 파일로 엔진이 생성된 뒤, 해당 스키마 파일 경로가 쓸 수 없는 상태(예: 쓰기 권한 제거 또는 디렉터리로 교체)가 되었다
@@ -339,11 +354,11 @@
 <details>
 <summary><strong><code>SCH-UPD-26</code></strong> 내가 읽어 둔 뒤 다른 곳에서 컬렉션이 이미 바뀐 스키마는 덮어쓸 수 없다</summary>
 
-- **전제**: `config.dev`가 `true`이고 `["ko"]` 언어와 `posts` 컬렉션이 적용된 초기 스키마를 읽어 둔 뒤, 다른 호출이 `tags` 컬렉션을 추가해 저장했다
-- **행동**: 처음 읽어 둔 스키마를 `expected`로, `posts`만 담은 `collections`로 `schema.update`를 실행한다
+- **전제**: `config.dev`가 `true`이고 `["ko"]` 언어와 `title`(`{ type: "text", max: 10 }`) 필드가 있는 `posts` 컬렉션이 적용된 초기 스키마를 읽어 둔 뒤, 다른 호출이 먼저 `title.max`를 `20`으로 바꾸고 이어서 `tags` 컬렉션을 추가해 저장했다
+- **행동**: `title.max`가 바뀐 직후와 `tags`가 추가된 직후에 각각 직전에 읽어 둔 스키마를 `expected`로 넣어 `schema.update`를 실행한다
 - **결과**:
-  - `SCH-UPD-26.1` `CONFLICT` 오류를 던진다
-  - `SCH-UPD-26.2` `schema.get`과 스키마 파일에 `tags` 컬렉션이 그대로 남아 있다
+  - `SCH-UPD-26.1` 두 호출 모두 `CONFLICT` 오류를 던진다
+  - `SCH-UPD-26.2` 거절된 뒤 `schema.get`과 스키마 파일에 먼저 저장된 `title.max`와 `tags` 컬렉션이 그대로 남아 있다
   - `SCH-UPD-26.3` DB에 `tags` 테이블이 그대로 남아 있다
 
 </details>
@@ -401,6 +416,17 @@
   - `SCH-UPD-31.1` 유효한 `["ko", "zh-Hans", "pt-BR"]` 호출은 대소문자를 바꾸지 않고 그대로 반환하고 저장한다
   - `SCH-UPD-31.2` 중복된 `locales` 호출은 모두 `BAD_REQUEST` 오류를 던진다
   - `SCH-UPD-31.3` 거절된 뒤 `schema.get`과 스키마 파일의 `locales`가 `["ko", "zh-Hans", "pt-BR"]` 그대로이다
+
+</details>
+
+<details>
+<summary><strong><code>SCH-UPD-33</code></strong> 내가 읽어 둔 뒤 다른 곳에서 컬렉션·필드·분기·하위 필드 순서가 바뀐 스키마는 덮어쓸 수 없다</summary>
+
+- **전제**: `config.dev`가 `true`이고 `posts`·`tags` 컬렉션, `posts`의 `title`·`summary` 필드, `a`·`b` 분기와 각 분기에 `x`·`y` 하위 필드를 둔 조건부 필드가 적용된 초기 스키마를 읽어 두었다
+- **행동**: 다른 호출이 ① 컬렉션 순서(`tags`, `posts`), ② `posts` 필드 순서(`summary`, `title`), ③ 조건부 분기 순서(`b`, `a`), ④ 분기 하위 필드 순서(`y`, `x`)를 각각 바꿔 저장할 때마다, 직전 순서의 스키마를 `expected`로 넣어 `schema.update`를 실행한다
+- **결과**:
+  - `SCH-UPD-33.1` 네 호출 모두 `CONFLICT` 오류를 던진다
+  - `SCH-UPD-33.2` 각 거절 뒤 `schema.get`과 스키마 파일의 키 순서가 먼저 저장된 순서와 같다
 
 </details>
 

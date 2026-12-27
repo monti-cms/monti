@@ -14,7 +14,10 @@ import { createMonti } from "../../engine/engine";
 import { fixedDataColumns } from "../../engine/schema-file";
 import type { CollectionSchema, Schema } from "../../engine/types";
 import { entries } from "../entries/entries";
+import { folders } from "../folders/folders";
 import { media } from "../media/media";
+import { templates } from "../templates/templates";
+import { trash } from "../trash/trash";
 import { schema } from "./schema";
 import { syncSchemaTables } from "./sync-tables";
 
@@ -80,9 +83,9 @@ async function montiOf(dev: boolean, applied: Schema = original) {
 	});
 }
 
-/** 앱이 가져오는 방식대로 읽은 스키마 파일의 값. 테스트마다 행동 뒤에 한 번만 가져온다. */
+/** 같은 파일을 여러 번 저장해도 직전 모듈을 재사용하지 않고 매번 다시 읽는다. */
 async function schemaInFile(): Promise<Schema> {
-	const module: { default: Schema } = await import(schemaFile);
+	const module: { default: Schema } = await import(`${schemaFile}?read=${randomUUID()}`);
 	return module.default;
 }
 
@@ -397,31 +400,65 @@ it("SCH-UPD-7 필드의 종류나 관계 대상을 바꾸면 데이터 테이블
 async function montiWithMedia(applied: Schema) {
 	await writeFile(schemaFile, `export default ${JSON.stringify(applied)};\n`);
 	await syncSchemaTables(db, applied);
-	const monti = createMonti(db, { schema, entries, media }, [], {
+	const monti = createMonti(db, { schema, entries, media, templates, folders, trash }, [], {
 		schema: applied,
 		config: { name: "Monti Blog", dev: true, storage: createMemoryStorage() },
 		schemaFile,
 		configFile,
 	});
+	return { monti, mediaId: await seedMedia() };
+}
+
+async function seedMedia() {
 	const mediaId = randomUUID();
 	await db
 		.insertInto("media")
 		.values({ id: mediaId, key: mediaId, filename: "a.png", mime_type: "image/png", size: 1 })
 		.execute();
-	return { monti, mediaId };
+	return mediaId;
 }
 
-it("SCH-UPD-8 스키마에서 컬렉션을 지우면 그 컬렉션의 테이블들이 모두 삭제된다", async () => {
-	const { monti, mediaId } = await montiWithMedia(withCollections({ posts: { fields: { cover: { type: "media" } } } }));
-	await monti.entries.create({ collection: "posts", locale: "ko", fields: { cover: mediaId } });
+function imageDoc(mediaId: string) {
+	return { blocks: [{ id: "i1", type: "image", attrs: { mediaId } }] };
+}
 
-	await monti.schema.update(empty);
-	const { uses } = await monti.media.get({ id: mediaId });
+it("SCH-UPD-8 스키마에서 컬렉션을 지우면 그 컬렉션의 테이블·템플릿·폴더와 관련 미디어 사용처가 모두 삭제되고 다른 컬렉션·미디어의 데이터는 남는다", async () => {
+	const tags = { fields: {} };
+	const { monti, mediaId } = await montiWithMedia(
+		withCollections({ posts: { fields: { cover: { type: "media" } } }, tags }),
+	);
+	const parent = await monti.folders.create({ scope: "posts", name: "부모" });
+	const child = await monti.folders.create({ scope: "posts", name: "자식", parent_id: parent.id });
+	const discarded = await monti.folders.create({ scope: "posts", name: "삭제할 폴더" });
+	await monti.trash.move({ id: discarded.id });
+	await monti.entries.create({ collection: "posts", locale: "ko", folder_id: child.id, fields: { cover: mediaId } });
+	const templateMedia = await seedMedia();
+	const tagMedia = await seedMedia();
+	await monti.templates.create({ collection: "posts", name: "글", content: imageDoc(templateMedia) });
+	const tagTemplate = await monti.templates.create({ collection: "tags", name: "태그", content: imageDoc(tagMedia) });
+	const tagFolder = await monti.folders.create({ scope: "tags", name: "태그" });
+	const mediaFolder = await monti.folders.create({ scope: "media", name: "미디어" });
+
+	await monti.schema.update(withCollections({ tags }));
+	const templateRows = await db.selectFrom("templates").select(["collection", "id"]).execute();
+	const folderRows = await db.selectFrom("folders").select(["scope", "id"]).orderBy("scope").execute();
 
 	// SCH-UPD-8.1
 	expect(await tablesExisting(["posts", "posts_data", "posts_rels"])).toEqual([]);
 	// SCH-UPD-8.2
-	expect(uses).toEqual([]);
+	expect((await monti.media.get({ id: mediaId })).uses).toEqual([]);
+	// SCH-UPD-8.3
+	expect((await monti.media.get({ id: templateMedia })).uses).toEqual([]);
+	// SCH-UPD-8.4
+	expect({ templates: templateRows, uses: (await monti.media.get({ id: tagMedia })).uses }).toEqual({
+		templates: [{ collection: "tags", id: tagTemplate.id }],
+		uses: [{ source_kind: "template", source_id: tagTemplate.id, field_path: "content" }],
+	});
+	// SCH-UPD-8.5
+	expect(folderRows).toEqual([
+		{ scope: "media", id: mediaFolder.id },
+		{ scope: "tags", id: tagFolder.id },
+	]);
 });
 
 /** `authors`·`members`와, 다건 `relation` 필드 `contributors`가 `to` 컬렉션을 가리키는 `posts`가 있는 스키마. */
@@ -444,6 +481,11 @@ it("SCH-UPD-17 값이 들어 있는 다건 관계 필드의 대상을 바꿔도 
 	});
 
 	await monti.schema.update(withContributors("members"));
+	const { rows } = await sql`select path from posts_rels where path = 'contributors'`.execute(db);
+
+	// SCH-UPD-17.3
+	expect(rows).toEqual([]);
+
 	const draft = await monti.entries.get({ id: post.id, draft: true });
 
 	// SCH-UPD-17.1
@@ -514,9 +556,10 @@ it("SCH-UPD-12 지원하지 않는 필드 종류가 들어 있으면 스키마�
 	expect(await schemaInFile()).toEqual(original);
 });
 
-it("SCH-UPD-13 코어 기본 테이블 이름이나 `_data`·`_rels`로 끝나는 이름은 컬렉션 이름으로 쓸 수 없다", async () => {
+it("SCH-UPD-13 예약된 이름이나 `_data`·`_rels`로 끝나는 이름은 컬렉션 이름으로 쓸 수 없다", async () => {
 	const monti = await montiOf(true);
 	const reserved = [
+		"entry",
 		"templates",
 		"folders",
 		"media",
@@ -536,7 +579,10 @@ it("SCH-UPD-13 코어 기본 테이블 이름이나 `_data`·`_rels`로 끝나�
 	// SCH-UPD-13.1
 	expect(codes).toEqual(reserved.map(() => "BAD_REQUEST"));
 	// SCH-UPD-13.2
-	expect(await monti.schema.get({})).toEqual(original);
+	expect({ current: await monti.schema.get({}), file: await schemaInFile() }).toEqual({
+		current: original,
+		file: original,
+	});
 });
 
 it("SCH-UPD-14 데이터 테이블의 고정 열 이름은 컬렉션의 필드 이름으로 쓸 수 없다", async () => {
@@ -782,7 +828,7 @@ it("SCH-UPD-25 읽어 둔 기준 스키마가 현재와 같으면 변경을 저�
 	const monti = await montiOf(true, base);
 	const reorderedExpected: Schema = {
 		locales: ["ko"],
-		collections: { posts: { fields: { title: { required: true, type: "text" } } } },
+		collections: { posts: { fields: { title: { required: true, label: undefined, type: "text" } } } },
 	};
 
 	const output = await monti.schema.update({ locales: ["ko", "en"], expected: reorderedExpected });
@@ -800,23 +846,27 @@ it("SCH-UPD-25 읽어 둔 기준 스키마가 현재와 같으면 변경을 저�
 });
 
 it("SCH-UPD-26 내가 읽어 둔 뒤 다른 곳에서 컬렉션이 이미 바뀐 스키마는 덮어쓸 수 없다", async () => {
-	const monti = await montiOf(true, original);
-	const read = await monti.schema.get({});
-	const withTags: Schema = {
-		locales: ["ko"],
-		collections: { ...original.collections, tags: { fields: { name: { type: "text" } } } },
-	};
-	await monti.schema.update(withTags);
-
-	const stale = monti.schema.update({ collections: original.collections, expected: read });
+	const withMax = (max: number) => withCollections({ posts: { fields: { title: { type: "text", max } } } });
+	const monti = await montiOf(true, withMax(10));
+	const longer = withMax(20);
+	const withTags = withCollections({ ...longer.collections, tags: { fields: { name: { type: "text" } } } });
+	const codes = [];
+	const saved = [];
+	for (const next of [longer, withTags]) {
+		const expected = await monti.schema.get({});
+		await monti.schema.update(next);
+		const stale = monti.schema.update({ collections: expected.collections, expected });
+		codes.push(await codeOf(stale));
+		saved.push({ current: await monti.schema.get({}), file: await schemaInFile() });
+	}
 
 	// SCH-UPD-26.1
-	await expect(stale).rejects.toMatchObject({ code: "CONFLICT" });
+	expect(codes).toEqual(["CONFLICT", "CONFLICT"]);
 	// SCH-UPD-26.2
-	expect({ current: await monti.schema.get({}), file: await schemaInFile() }).toEqual({
-		current: withTags,
-		file: withTags,
-	});
+	expect(saved).toEqual([
+		{ current: longer, file: longer },
+		{ current: withTags, file: withTags },
+	]);
 	// SCH-UPD-26.3
 	expect(await tableExists(testDb.db, "tags")).toBe(true);
 });
@@ -923,4 +973,123 @@ it("SCH-UPD-31 대소문자만 다른 중복 언어 코드는 저장할 수 없�
 		current: mixed,
 		file: mixed,
 	});
+});
+
+it("SCH-UPD-32 미디어 필드·조건부 분기·본문이 없어지거나 미디어가 아니게 되면 그 자리의 미디어 사용처만 정리된다", async () => {
+	const single = { type: "media" as const };
+	const plain = { fields: { note: { type: "text" as const } } };
+	const notes = { body: true, fields: { hero: single } };
+	const { monti, mediaId } = await montiWithMedia(
+		withCollections({
+			posts: {
+				body: true,
+				fields: {
+					cover: single,
+					hero: single,
+					banner: single,
+					gallery: single,
+					attachments: { type: "media", many: true },
+					promo: { type: "conditional", options: { image: { fields: { asset: single } }, plain } },
+				},
+			},
+			notes,
+		}),
+	);
+	const body = imageDoc(mediaId);
+	const post = await monti.entries.create({
+		collection: "posts",
+		locale: "ko",
+		fields: {
+			cover: mediaId,
+			hero: mediaId,
+			banner: mediaId,
+			gallery: mediaId,
+			attachments: [mediaId],
+			promo: { option: "image", fields: { asset: mediaId } },
+		},
+		body,
+	});
+	const template = await monti.templates.create({ collection: "posts", name: "글", content: body });
+	const note = await monti.entries.create({ collection: "notes", locale: "ko", fields: { hero: mediaId }, body });
+
+	await monti.schema.update(
+		withCollections({
+			posts: {
+				body: false,
+				fields: {
+					cover: single,
+					banner: { type: "text" },
+					gallery: { type: "media", many: true },
+					attachments: { type: "relation", to: "notes", many: true },
+					promo: { type: "conditional", options: { plain } },
+				},
+			},
+			notes,
+		}),
+	);
+	const { uses } = await monti.media.get({ id: mediaId });
+	const { rows } = await sql`select path from posts_rels where path = 'attachments'`.execute(db);
+	const sorted = (items: typeof uses) =>
+		items.toSorted(
+			(a, b) =>
+				a.source_kind.localeCompare(b.source_kind) ||
+				a.source_id.localeCompare(b.source_id) ||
+				a.field_path.localeCompare(b.field_path),
+		);
+
+	// SCH-UPD-32.1
+	expect(sorted(uses)).toEqual(
+		sorted([
+			{ source_kind: "entry", source_id: post.id, field_path: "cover" },
+			{ source_kind: "template", source_id: template.id, field_path: "content" },
+			{ source_kind: "entry", source_id: note.id, field_path: "hero" },
+			{ source_kind: "entry", source_id: note.id, field_path: "body" },
+		]),
+	);
+	// SCH-UPD-32.2
+	expect(rows).toEqual([]);
+});
+
+/** 직전 단계에서 컬렉션, 필드, 분기, 하위 필드 중 한 곳의 순서만 뒤집는다. */
+function schemaAtStep(step: number): Schema {
+	const text = { type: "text" as const };
+	const subfields = step < 4 ? { x: text, y: text } : { y: text, x: text };
+	const branch = { fields: subfields };
+	const options = step < 3 ? { a: branch, b: branch } : { b: branch, a: branch };
+	const fields = step < 2 ? { title: text, summary: text } : { summary: text, title: text };
+	const posts = { fields: { ...fields, layout: { type: "conditional" as const, options } } };
+	const tags = { fields: {} };
+	return withCollections(step < 1 ? { posts, tags } : { tags, posts });
+}
+
+function keyOrder({ collections }: Schema) {
+	const { fields } = collections.posts;
+	const { layout } = fields;
+	const options = layout.type === "conditional" ? layout.options : {};
+	return {
+		collections: Object.keys(collections),
+		fields: Object.keys(fields),
+		branches: Object.keys(options),
+		subfields: Object.values(options).map((branch) => Object.keys(branch.fields)),
+	};
+}
+
+it("SCH-UPD-33 내가 읽어 둔 뒤 다른 곳에서 컬렉션·필드·분기·하위 필드 순서가 바뀐 스키마는 덮어쓸 수 없다", async () => {
+	const monti = await montiOf(true, schemaAtStep(0));
+	let previous = await monti.schema.get({});
+	const winners = [1, 2, 3, 4].map(schemaAtStep);
+	const codes = [];
+	const orders = [];
+	for (const winner of winners) {
+		await monti.schema.update(winner);
+		const stale = monti.schema.update({ collections: previous.collections, expected: previous });
+		codes.push(await codeOf(stale));
+		orders.push({ current: keyOrder(await monti.schema.get({})), file: keyOrder(await schemaInFile()) });
+		previous = winner;
+	}
+
+	// SCH-UPD-33.1
+	expect(codes).toEqual(["CONFLICT", "CONFLICT", "CONFLICT", "CONFLICT"]);
+	// SCH-UPD-33.2
+	expect(orders).toEqual(winners.map((winner) => ({ current: keyOrder(winner), file: keyOrder(winner) })));
 });
