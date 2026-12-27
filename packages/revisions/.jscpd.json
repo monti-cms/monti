@@ -1,6 +1,6 @@
 {
-	"format": ["typescript"],
-	"ignore": ["**/*.test.ts", "**/__test__/**", "**/types.ts"],
+	"format": ["typescript", "tsx"],
+	"ignore": ["**/*.test.ts", "**/*.test.tsx", "**/__test__/**", "**/types.ts", "**/messages.ts"],
 	"minLines": 8,
 	"minTokens": 60,
 	"threshold": 0,

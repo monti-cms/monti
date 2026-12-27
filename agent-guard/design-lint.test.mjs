@@ -538,4 +538,24 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 		});
 		assert.deepEqual(checkDesignLint(root), []);
 	});
+
+	it("packages/revisions/src/admin에서도 직접 페인팅과 styles.css 규칙 위반을 차단한다", () => {
+		const clean = createFixture({
+			"packages/revisions/src/admin/styles.css": `@source ".";\n`,
+			"packages/revisions/src/admin/ui/view.tsx": `export const V = () => <div className="flex gap-2 text-ink text-type-menu" />;`,
+		});
+		assert.deepEqual(checkDesignLint(clean), []);
+
+		const dirty = createFixture({
+			"packages/revisions/src/admin/styles.css": `@source ".";\n.bad { padding: 4px; }\n`,
+			"packages/revisions/src/admin/ui/view.tsx": `export const V = () => <button className="bg-fill rounded-control">x</button>;`,
+		});
+		const problems = checkDesignLint(dirty);
+		for (const expected of ["styles.css:2", "bg-fill", "rounded-control", "<button>"]) {
+			assert.ok(
+				problems.some((p) => p.includes(expected)),
+				`기대한 위반(${expected})이 없습니다:\n${problems.join("\n")}`,
+			);
+		}
+	});
 });
