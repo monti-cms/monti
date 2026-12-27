@@ -94,3 +94,24 @@ export const LongTextStaysInLeftColumn: Story = {
 		);
 	},
 };
+
+export const Selected: Story = {
+	name: "고른 줄 · 옆에 펼쳐 둔 줄을 짚어 둔다",
+	render: () => (
+		<FloatingPanel title="발행 이력" width="sm">
+			<PopupList label="발행 이력">
+				<PopupListItem label="12월 27일 오후 6:00" tag="최신" detail="v3 · hello" />
+				<PopupListItem label="12월 20일 오전 9:12" detail="v2 · hello" selected />
+				<PopupListItem label="12월 1일 오전 9:00" detail="v1 · old-hello" />
+			</PopupList>
+		</FloatingPanel>
+	),
+	play: async ({ canvas }) => {
+		const [latest, selected] = canvas.getAllByRole("button");
+		await expect(selected).toHaveAttribute("aria-current", "true");
+		await expect(latest).not.toHaveAttribute("aria-current");
+		await expect(getComputedStyle(selected as HTMLElement).backgroundColor).not.toBe(
+			getComputedStyle(latest as HTMLElement).backgroundColor,
+		);
+	},
+};

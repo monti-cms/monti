@@ -61,6 +61,30 @@ export const WithPanelAndStatusBar: Story = {
 	},
 };
 
+export const PanelStaysBeside: Story = {
+	name: "좁아도 판 옆에 서는 패널",
+	args: {
+		sidePanelBeside: true,
+		sidePanel: (
+			<FloatingPanel width="sm" title="발행 이력">
+				<span className="text-type-body">목록</span>
+			</FloatingPanel>
+		),
+	},
+	decorators: [
+		(Story) => (
+			<div className="flex h-160 w-200">
+				<Story />
+			</div>
+		),
+	],
+	play: async ({ canvasElement }) => {
+		const main = canvasElement.querySelector<HTMLElement>('[data-slot="editor-shell-main"]');
+		const panel = canvasElement.querySelector<HTMLElement>('[data-slot="editor-shell-side-panel"]');
+		await expect(panel?.getBoundingClientRect().left).toBeGreaterThanOrEqual(main?.getBoundingClientRect().right ?? 0);
+	},
+};
+
 /** 본문은 판 맨 위부터 서고, 스크롤하면 두 묶음이 캡슐로 떠오른다. 묶음 사이의 글은 그대로 눌린다. */
 export const CornersOverCanvas: Story = {
 	name: "본문 위에 뜨는 모서리 · 스크롤에 따라 바뀜",

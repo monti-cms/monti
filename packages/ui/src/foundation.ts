@@ -101,7 +101,13 @@ export {
 	type SegmentedOption,
 } from "./primitives/segmented-control.tsx";
 export { Skeleton, type SkeletonProps } from "./primitives/skeleton.tsx";
-export { SourceDiff, type SourceDiffPart, type SourceDiffProps } from "./primitives/source-diff.tsx";
+export {
+	SourceDiff,
+	SourceDiffMark,
+	type SourceDiffMarkProps,
+	type SourceDiffPart,
+	type SourceDiffProps,
+} from "./primitives/source-diff.tsx";
 export {
 	type SourceDiffItem,
 	SourceDiffMedia,

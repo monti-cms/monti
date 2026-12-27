@@ -266,6 +266,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - 면 · 테두리 · 나눔 선 · 줄 이름 없이 카드 판 위에 바로 선다(Monti 제안 비교와 같은 문법). 일부만 바뀌면 한 문단(`body`) 안에 그대로인 글, 지운 글, 더한 글을 차례대로 섞는다.
 - 지운 글은 `<del>`이고 `danger-soft` 면(`mark` 모서리, 좌우 4px)에 `danger` 글자와 취소선이며 테두리가 없다. 더한 글은 `<ins>`이고 `fill-hover` 면(`mark` 모서리, 좌우 4px)에 굵은 본 글자이며 밑줄이 없다. 줄을 넘기면 면이 줄마다 닫힌다(`box-decoration-clone`).
 - 남는 글 없이 통째로 바뀐 비교(`removed`와 `added`만 있을 때)는 한 문단에 섞으면 두 글이 뒤엉키므로, 위 문단에 지운 글(`danger` 취소선, 면 없음), 6px 아래 문단에 새 글(굵은 본 글자, 면 없음)을 쌓는다.
+- `SourceDiffMark`는 지운 조각이나 더한 조각 하나다. 글자 크기를 스스로 정하지 않아 제목 · 본문처럼 다른 글 속에 그대로 섞는다.
 - Monti의 제안 표시(`DiffAdded` · `DiffRemoved`, `ai-*` 색)와 섞지 않는다.
 
 ### SourceDiffTags · SourceDiffValue · SourceDiffMedia · SourceTags · SourceMedia
@@ -344,6 +345,8 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 편집 화면(`EditorShell`) 판의 좌상단 · 우상단 모서리 위에 떠서 서는 막대다. 가로 띠로 본문을 잘라먹지 않고 가운데를 비워 두어(`pointer-events-none`) 도화지가 흰 판 맨 위(`top: 0`)까지 올라온다. 판 가장자리에서 8px 안쪽에 `rounded-around-1`(안쪽 32px 컨트롤 + 사방 4px 여백) 묶음 둘이 서며, 왼쪽 묶음에는 돌아가기 버튼(`ChevronLeft` 32px 투명 아이콘 버튼, 이름 `글 목록`) 하나만 40×40 정사각으로 서고(글 제목은 본문에, 발행 상태·발행 시각은 하단 `StatusBar` 왼쪽에 둔다) 오른쪽 묶음에는 `actions`가 선다. 스크롤 맨 위에서는 바탕과 그림자 없이 평평하게 놓이고, 안쪽 스크롤이 내려가면 불투명 캡슐(`popover` 바탕 + `shadow-float`, `data-monti-surface="popover"`)로 떠오른다(`floating` prop으로 단독 제어 가능). 막대는 컨테이너(`@container`)라 안의 것이 폭에 따라 모양을 바꿀 수 있다. 스토리: `editor-topbar.stories.tsx`.
 
+`EditorShell`의 `sidePanel`은 판 줄이 1024px보다 좁아지면 판 위로 겹쳐 뜬다. 패널에서 고른 것을 판에 펼쳐 둘을 함께 봐야 하는 화면(발행 이력)은 `sidePanelBeside`로 늘 판 옆에 세운다(판 줄이 768px보다 좁아지면 줄의 3분의 1까지 줄어든다). 스토리: `editor-shell.stories.tsx`.
+
 #### FloatingPanel
 
 편집 · 미디어 화면 옆에 서는 둥근 패널이다. 스토리: `floating-panel.stories.tsx`.
@@ -356,11 +359,12 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 #### PopupList · PopupListItem · PopupListSeparator
 
-떠 있는 창(`FloatingPanel surface="floating"`) 안에서 눌러 고르는 줄 목록이다. `"확인할 일"` 팝업이 쓴다. 스토리: `popup-list.stories.tsx`.
+떠 있는 창(`FloatingPanel surface="floating"`) 이나 옆 패널 안에서 눌러 고르는 줄 목록이다. `"확인할 일"` 팝업과 발행 이력 목록이 쓴다. 스토리: `popup-list.stories.tsx`.
 
 - 줄은 최소 36px, `control` 모서리, 안쪽 여백 좌우 10 · 위아래 8px의 `state-layer` 단추다. 목록이 좌우로 10px 내어 서서 줄의 글자가 창 제목과 같은 세로줄에서 시작한다.
 - 줄은 두 칸이다. 왼쪽 칸에는 이름(`label` 600)과 선택적인 흐린 `caption` 설명(`detail`)이 위아래로 서고 둘 다 한 줄로 줄인다. 오른쪽 칸에는 갈래 이름(`tag`, `caption` 600)만 선다. 두 칸 사이는 16px이고, 긴 설명도 오른쪽 칸 아래로 들어가지 않는다.
 - 갈래 이름의 결(`tone`)은 `neutral` 흐린 글자(`미확인`), `warning` `status-changed`(`원문 바뀜`), `danger` 빨강(`원문 삭제`)이다.
+- `selected`는 옆에 내용을 펼쳐 둔 지금 줄이다. `selected` 바탕으로 서고 `aria-current`로 알린다.
 - `PopupListSeparator`는 갈래가 다른 줄 묶음 사이의 1px `line` 가로 선(위아래 6 · 좌우 10px)이다. 창이 틀 바탕이라 `line-soft`는 보이지 않는다.
 
 ### 입력과 표시
@@ -395,7 +399,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - 떠 있는 판이고 `rounded-block` 모서리, 안쪽 여백 20px, 폭 최대 384px, 사이 16px, `shadow-float`이며 뒤에 `overlay` 막이 깔린다. 제목은 한 줄 `heading`, 설명은 흐린 `menu`다. 본문은 넘치면 제 안에서 스크롤하고, `actions`는 오른쪽 아래에 8px 사이로 선다.
 - `Dialog`의 제목 줄(최소 32px) 오른쪽 끝에는 닫기 버튼(28px 투명 아이콘 버튼, 이름 `닫기`)이 늘 서고, 그 왼쪽에 `headerActions`(검색칸 · `올리기`)가 8px 사이로 선다.
 - `Dialog`의 `size`는 `md`(기본, 폭 384px)와 `lg`다. `lg`는 미디어 고르기처럼 격자를 담는 자리이고 폭 864 · 높이 592px로 고정되어, 찾은 개수가 달라져도 창 크기가 그대로다. 버튼 줄 위에 판 끝까지 닿는 `line` 윗선이 서고 본문은 그 선까지 스크롤된다. 창이 작으면 둘레에 16px를 남기고 줄어든다.
-- `Dialog`는 닫기 버튼 · Escape · 바깥 클릭으로 닫힌다. `ConfirmDialog`는 바깥을 눌러도 닫히지 않고 `취소`(투명 버튼)와 확인으로만 끝난다. 확인 버튼은 `primary`이고, `danger`면 빨간 글자 버튼이다.
+- `Dialog`는 닫기 버튼 · Escape · 바깥 클릭으로 닫힌다. `ConfirmDialog`는 바깥을 눌러도 닫히지 않고 `취소`(투명 버튼)와 확인으로만 끝난다. 확인 버튼은 `primary`이고, `danger`면 빨간 글자 버튼이다. 설명 아래에 `children`으로 목록이나 실패한 까닭을 덧붙일 수 있고, 넘치면 그 칸만 스크롤된다. `pending`이면 확인 버튼이 도는 표시로 바뀌고 두 버튼과 Escape가 모두 막힌다.
 
 #### Banner
 

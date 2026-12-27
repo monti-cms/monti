@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "../lib/utils.ts";
 
 // 확인한 뒤 원문 글이 어떻게 바뀌었는지 보인다. 줄 이름 없이 원문 카드의 `fill` 우물 안에 선다.
 // 일부만 바뀌면 한 문단 안에 그대로인 글, 지운 글(옅은 위험 면에 취소선), 더한 글(`fill-hover` 면에 굵은 본 글자)을 섞는다.
@@ -27,6 +28,26 @@ function isWholeReplacement(parts: readonly SourceDiffPart[]) {
 	return removed && added;
 }
 
+const MARK = {
+	removed: "bg-danger-soft text-danger line-through",
+	added: "bg-fill-hover font-semibold text-ink no-underline",
+} as const;
+
+export interface SourceDiffMarkProps {
+	change: "added" | "removed";
+	children: ReactNode;
+}
+
+/** 글 속의 지운 조각이나 더한 조각 하나. 글자 크기는 놓인 글을 따라, 제목과 본문 안에도 그대로 섞인다. */
+export function SourceDiffMark({ change, children }: SourceDiffMarkProps) {
+	const Tag = change === "removed" ? "del" : "ins";
+	return (
+		<Tag data-slot={`source-diff-${change}`} className={cn("rounded-mark box-decoration-clone px-1", MARK[change])}>
+			{children}
+		</Tag>
+	);
+}
+
 /** 한 문단에 섞은 조각들. */
 function inlinePieces(parts: readonly SourceDiffPart[]) {
 	const pieces: ReactNode[] = [];
@@ -35,25 +56,11 @@ function inlinePieces(parts: readonly SourceDiffPart[]) {
 		const key = `${offset}-${change ?? "same"}`;
 		offset += text.length;
 		if (text === "") continue;
-		if (change === "removed") {
+		if (change) {
 			pieces.push(
-				<del
-					key={key}
-					data-slot="source-diff-removed"
-					className="rounded-mark bg-danger-soft box-decoration-clone px-1 text-danger line-through"
-				>
+				<SourceDiffMark key={key} change={change}>
 					{text}
-				</del>,
-			);
-		} else if (change === "added") {
-			pieces.push(
-				<ins
-					key={key}
-					data-slot="source-diff-added"
-					className="rounded-mark bg-fill-hover box-decoration-clone px-1 font-semibold text-ink no-underline"
-				>
-					{text}
-				</ins>,
+				</SourceDiffMark>,
 			);
 		} else {
 			pieces.push(text);

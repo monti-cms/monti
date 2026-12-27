@@ -2,7 +2,7 @@ import { Separator } from "@base-ui/react/separator";
 import type { ComponentProps, ReactNode } from "react";
 import { focusRing } from "../lib/utils.ts";
 
-// 떠 있는 창(상태 줄 팝업 등) 안의 고를 수 있는 줄 목록. 줄을 누르면 부르는 쪽이 대상으로 옮겨 가고, 창은 그대로 남는다.
+// 창과 옆 패널(상태 줄 팝업 · 발행 이력 등) 안의 고를 수 있는 줄 목록. 줄을 누르면 부르는 쪽이 대상으로 옮겨 가고, 창은 그대로 남는다.
 
 export interface PopupListProps {
 	/** 목록의 접근성 이름. */
@@ -35,20 +35,23 @@ export interface PopupListItemProps
 	tone?: keyof typeof TAG_TONE;
 	/** 이름 아래 흐린 한 줄 설명. */
 	detail?: ReactNode;
+	/** 지금 보고 있는 줄. 옆에 그 내용을 펼쳐 두는 목록에서 쓴다. */
+	selected?: boolean;
 }
 
 /**
  * 목록 한 줄: 올리거나 누르면 채움(`state-layer`)이 서는 단추. 왼쪽 칸에 이름과 설명이 위아래로, 오른쪽 칸에 갈래 이름만 선다.
  * 이름과 설명은 왼쪽 칸 안에서 한 줄로 줄어 오른쪽 칸을 침범하지 않는다.
  */
-export function PopupListItem({ label, tag, tone = "neutral", detail, ...rest }: PopupListItemProps) {
+export function PopupListItem({ label, tag, tone = "neutral", detail, selected, ...rest }: PopupListItemProps) {
 	return (
 		<li className="flex">
 			<button
 				{...rest}
 				type="button"
 				data-slot="popup-list-item"
-				className={`state-layer flex min-h-9 w-full min-w-0 cursor-pointer items-center justify-between gap-4 rounded-control border-0 bg-transparent px-2.5 py-2 text-start font-sans text-ink outline-none ${focusRing}`}
+				aria-current={selected || undefined}
+				className={`state-layer flex min-h-9 w-full min-w-0 cursor-pointer items-center justify-between gap-4 rounded-control border-0 bg-transparent px-2.5 py-2 text-start font-sans text-ink outline-none aria-current:bg-selected ${focusRing}`}
 			>
 				<span data-slot="popup-list-item-main" className="flex min-w-0 flex-1 flex-col gap-0.5">
 					<span className="truncate font-semibold text-type-label">{label}</span>

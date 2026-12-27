@@ -121,7 +121,11 @@ export interface ConfirmDialogProps extends Pick<DialogProps, "open" | "onOpenCh
 	cancelLabel?: string;
 	/** 지우기처럼 되돌리기 어려운 확인이면 위험 색 버튼이 된다. */
 	danger?: boolean;
+	/** 확인한 일이 진행 중이다. 두 버튼을 모두 막고 Escape로도 닫히지 않는다. */
+	pending?: boolean;
 	onConfirm: () => void;
+	/** 설명 아래의 덧붙일 내용(함께 달라지는 것의 목록, 실패한 까닭). 길면 제 안에서 스크롤한다. */
+	children?: ReactNode;
 }
 
 /** 할 일을 한 번 더 묻는 확인 창. 바깥을 눌러도 닫히지 않고, 취소나 확인으로만 끝난다. */
@@ -133,7 +137,9 @@ export function ConfirmDialog({
 	confirmLabel,
 	cancelLabel = "취소",
 	danger,
+	pending = false,
 	onConfirm,
+	children,
 }: ConfirmDialogProps) {
 	const host = useOverlayHost();
 	// AlertDialog = Dialog + 늘 modal · 바깥 클릭으로 닫히지 않음 · alertdialog 역할(Base UI useRenderDialogRoot).
@@ -144,7 +150,9 @@ export function ConfirmDialog({
 			open={open}
 			modal={!host.open}
 			disablePointerDismissal
-			onOpenChange={(next) => onOpenChange?.(next)}
+			onOpenChange={(next) => {
+				if (!pending) onOpenChange?.(next);
+			}}
 		>
 			<DialogPrimitive.Portal data-slot="alert-dialog-portal" container={host.container}>
 				<DialogPrimitive.Backdrop data-slot="alert-dialog-overlay" forceRender={host.open} className={OVERLAY} />
@@ -164,11 +172,25 @@ export function ConfirmDialog({
 							</DialogPrimitive.Description>
 						) : null}
 					</div>
+					{children ? (
+						<div data-slot="alert-dialog-body" className="-m-1 min-h-0 flex-1 overflow-y-auto p-1">
+							{children}
+						</div>
+					) : null}
 					<div data-slot="alert-dialog-footer" className={cn(FOOTER, danger && DANGER_FOOTER)}>
-						<DialogPrimitive.Close data-slot="alert-dialog-cancel" render={<Button variant="quiet" />}>
+						<DialogPrimitive.Close
+							data-slot="alert-dialog-cancel"
+							disabled={pending}
+							render={<Button variant="quiet" disabled={pending} />}
+						>
 							{cancelLabel}
 						</DialogPrimitive.Close>
-						<Button data-slot="alert-dialog-action" variant={danger ? "danger" : "primary"} onClick={onConfirm}>
+						<Button
+							data-slot="alert-dialog-action"
+							variant={danger ? "danger" : "primary"}
+							loading={pending}
+							onClick={onConfirm}
+						>
 							{confirmLabel}
 						</Button>
 					</div>
