@@ -59,6 +59,26 @@
 
 </details>
 
+<details>
+<summary><strong><code>ADM-APP-32</code></strong> <code>[story]</code> 설정 컬렉션 탭에서 새 컬렉션을 추가하면 사이드바 컬렉션 목록에 즉시 나타난다</summary>
+
+- **전제**: 인증된 개발 서버(`dev: true`) 앱에서 `#/settings/collections` 화면이 열려 있다
+- **행동**: 키 `"notes"`, 이름 `"메모"` 컬렉션을 추가한다
+- **결과**:
+  - `ADM-APP-32.1` 사이드바 메뉴에 `메모` 항목이 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-34</code></strong> <code>[story]</code> 설정 컬렉션 탭에서 컬렉션을 삭제하면 사이드바 컬렉션 목록에서 즉시 사라진다</summary>
+
+- **전제**: 참조되지 않는 `notes`(`메모`) 컬렉션이 있는 인증된 개발 서버(`dev: true`) 앱에서 `#/settings/collections` 화면이 열려 있다
+- **행동**: `메모` 컬렉션을 선택하고 삭제 확인 대화창에서 승인한다
+- **결과**:
+  - `ADM-APP-34.1` 사이드바 메뉴에서 `메모` 항목이 사라진다
+
+</details>
+
 ### 경계 · 방어 검증
 
 <details>
@@ -339,6 +359,30 @@
 - **행동**: 사이트 이름을 `"Monti 저널"`로 수정하고 `저장` 버튼을 클릭한다
 - **결과**:
   - `ADM-APP-31.1` 사이드바 상단에 표시된 사이트 이름이 `"Monti 저널"`로 바뀐다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-33</code></strong> <code>[story]</code> 스키마 변경 응답이 보류 중인 상태에서 로그아웃하면 늦은 쓰기 응답이 보호 캐시를 되살리거나 저장 완료 토스트를 띄우지 않는다</summary>
+
+- **전제**: `schema.update` 응답이 보류되는 인증된 개발 서버(`dev: true`) 앱에서 `#/settings/collections` 화면이 열려 있다
+- **행동**: 새 컬렉션 `"notes"` 추가를 제출한 뒤 응답이 보류 중인 동안 `관리자` 탭에서 `로그아웃`을 누르고 로그인 화면 도착 뒤 보류 중이던 `schema.update` 응답을 완료한다
+- **결과**:
+  - `ADM-APP-33.1` 보호 쿼리 캐시(세션 제외)가 비어 있는 상태를 유지한다
+  - `ADM-APP-33.2` 저장 완료 토스트가 표시되지 않는다
+  - `ADM-APP-33.3` 로그아웃 이후 추가 보호 API가 호출되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-35</code></strong> <code>[story]</code> 스키마 변경 응답이 보류 중인 상태에서 세션이 만료되면 늦은 쓰기 응답이 보호 캐시를 되살리거나 저장 완료 토스트를 띄우지 않는다</summary>
+
+- **전제**: `schema.update` 응답이 보류되는 인증된 개발 서버(`dev: true`) 앱에서 `#/settings/collections` 화면이 열려 있고 이후 `session.get`이 `{ admin: null }`을 돌려준다
+- **행동**: 새 컬렉션 `"notes"` 추가를 제출한 뒤 세션 쿼리를 다시 조회해 로그인 화면으로 이동한 다음 보류 중이던 `schema.update` 응답을 완료한다
+- **결과**:
+  - `ADM-APP-35.1` 보호 쿼리 캐시(세션 제외)가 비어 있는 상태를 유지한다
+  - `ADM-APP-35.2` 저장 완료 토스트가 표시되지 않는다
+  - `ADM-APP-35.3` 세션 만료 이동 이후 추가 보호 API가 호출되지 않는다
 
 </details>
 
