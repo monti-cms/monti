@@ -10,7 +10,7 @@ import {
 	usesOfCollection,
 } from "./schema-edit.ts";
 import { validateBranchName, validateCollectionKey, validateFieldKey } from "./schema-keys.ts";
-import { deletedBranches, isDeletionWidened, mergeFieldEdit } from "./schema-merge.ts";
+import { deletedBranches, isDeletionWidened, mergeFieldEdit, withLatestOrder } from "./schema-merge.ts";
 import { planCollectionEdit, planFieldEdit } from "./schema-save.ts";
 
 const text = (label?: string): Field => ({ type: "text", ...(label && { label }) });
@@ -215,6 +215,18 @@ describe("컬렉션 맵 편집", () => {
 });
 
 describe("충돌 뒤 병합", () => {
+	it("회귀: 저장할 바탕은 키 순서만 다르면 지금 맵이고 값이 하나라도 다르면 저장 기준 그대로다", () => {
+		const heroWith = (fields: Branches[string]["fields"]) => postsWith({ hero: conditional({ image: { fields } }) });
+		const expected = postsWith({ title: text("제목"), kind: text() });
+		const moved = postsWith({ kind: text(), title: text("제목") });
+		const edited = postsWith({ kind: text(), title: text("동료 제목") });
+		const nested = heroWith({ file: { type: "media" }, note: { type: "text" } });
+		const nestedMoved = heroWith({ note: { type: "text" }, file: { type: "media" } });
+		expect(withLatestOrder(expected, moved)).toBe(moved);
+		expect(withLatestOrder(expected, edited)).toBe(expected);
+		expect(withLatestOrder(nested, nestedMoved)).toBe(nestedMoved);
+	});
+
 	const hero = { collection: "posts", path: "hero" };
 	const title = { collection: "posts", path: "title" };
 

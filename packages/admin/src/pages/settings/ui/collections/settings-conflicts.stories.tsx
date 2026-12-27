@@ -3,7 +3,7 @@ import { configure, expect, screen, waitFor } from "storybook/test";
 import type { Schema } from "../../../../data/types.ts";
 import { schemaQueries } from "../../../../entities/schema/api/queries.ts";
 import { bumpSessionEpoch, sessionQueries, signOut } from "../../../../entities/session/api/queries.ts";
-import { KIND, postsOf, TAGS, TITLE } from "../../../../fixtures/schema-rig.ts";
+import { HERO, KIND, postsOf, TAGS, TITLE } from "../../../../fixtures/schema-rig.ts";
 import {
 	answerDialog,
 	branchNames,
@@ -258,6 +258,45 @@ export const RegressionMoveThenServerEdit: Story = {
 			expect(rig().saved().collections.posts?.fields).toEqual({ kind: theirs, title: { ...TITLE, label: "내 제목" } }),
 		);
 		expect(fieldOrders().at(-1)).toEqual(["kind", "title"]);
+	},
+};
+
+/** 다른 곳에서 필드 순서만 바꾼 스키마가 화면에 들어온다. */
+async function reorderElsewhere(fields: Collections[string]["fields"]) {
+	rig().editServer(() => ({ posts: postsOf(fields) }));
+	await refreshSchema();
+}
+
+export const RegressionReorderThenSaveInfo: Story = {
+	name: "회귀: 컬렉션 기본 보기를 고치는 중에 바뀐 필드 순서는 이름을 저장한 뒤에도 유지된다",
+	render: collectionsAt(
+		{ collection: "posts", view: "info" },
+		{ collections: { posts: postsOf({ title: TITLE, kind: KIND }) } },
+	),
+	play: async ({ canvas }) => {
+		await fill(canvas, "이름", "새 글");
+		await reorderElsewhere({ kind: KIND, title: TITLE });
+		await press(canvas, "저장");
+		await waitFor(() => expect(rig().saved().collections.posts?.label).toBe("새 글"));
+		expect(fieldOrders()).toEqual(Array(2).fill(["kind", "title"]));
+		expect(rig().updates[0]?.expected).toEqual({ collections: rig().start.collections });
+	},
+};
+
+export const RegressionReorderThenRemove: Story = {
+	name: "회귀: 삭제 확인 창이 열린 동안 바뀐 필드 순서는 다른 필드를 지운 뒤에도 유지된다",
+	render: collectionsAt(
+		{ collection: "posts" },
+		{ collections: { posts: postsOf({ title: TITLE, kind: KIND, hero: HERO }) } },
+	),
+	play: async ({ canvas }) => {
+		await chooseMenu(canvas, "머리", "삭제");
+		await findDialog();
+		await reorderElsewhere({ kind: KIND, title: TITLE, hero: HERO });
+		await answerDialog("삭제");
+		await waitFor(() => expect(rig().saved().collections.posts?.fields).not.toHaveProperty("hero"));
+		expect(fieldOrders()).toEqual(Array(2).fill(["kind", "title"]));
+		expect(rig().updates[0]?.expected).toEqual({ collections: rig().start.collections });
 	},
 };
 
