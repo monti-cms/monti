@@ -279,6 +279,10 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - `SourceDiffMedia`: 미디어 줄 하나의 묶음이고 줄은 8px 사이로 쌓인다. 줄마다 32px 그림(`mark` 모서리, 그림이 없으면 파일 아이콘)과 한 줄로 말줄임한 이름이 선다. 지운 것은 그림 40%에 `danger` 취소선 이름, 더한 것은 굵은 본 글자 이름, 남은 것은 흐린 글자 이름이다.
 - `SourceTags` · `SourceMedia`(`미확인` 카드의 `detail`): 따로 안쪽 여백 없이 판 위에 `fill` 면 칩 · 32px 그림과 이름 줄로 원문 값을 보인다.
 
+### ButtonLink
+
+버튼 모양의 링크다. 빈 상태에서 다른 화면으로 보낼 때처럼 누르면 주소가 바뀌는 일에 쓰고, 그 자리에서 하는 일은 `Button`을 쓴다. 모양(`variant` · `size`)은 `Button`과 같다. 스토리: `button-link.stories.tsx`.
+
 ### SplitButton
 
 기본 실행과 다른 방법 메뉴를 한 덩어리로 묶은 브랜드 버튼(`발행하기 | ∨`)이다. 스토리: `split-button.stories.tsx`.
