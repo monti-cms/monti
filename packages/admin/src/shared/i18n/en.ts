@@ -7,7 +7,6 @@ const agoEn = (ms: number): string => (ms < MINUTE ? "just now" : elapsed(ms, "e
 export const en: Messages = {
 	nav: {
 		media: "Media",
-		agent: "Agent",
 		trash: "Trash",
 		tools: "Tools",
 		settings: "Settings",
@@ -767,7 +766,6 @@ export const en: Messages = {
 	statusBar: {
 		issues: "To check",
 		close: "Close",
-		assistant: { title: "New chat", emptyTitle: "Hello", emptyDescription: "How can I help?" },
 		drag: {
 			instructions: "Use Alt and Left or Right Arrow to reorder status bar buttons.",
 			pickedUp: (name) => `Picked up ${name}.`,

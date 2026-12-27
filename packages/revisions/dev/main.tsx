@@ -1,7 +1,6 @@
 import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { MontiAdminApp } from "../../admin/src/app/monti-admin.tsx";
-import { conversationOf } from "../../admin/src/fixtures/conversation.ts";
 import { scenarioOf } from "../../admin/src/fixtures/scenarios.ts";
 import { loadFonts } from "../../admin/src/fonts.ts";
 import { createAdminQueryClient } from "../../admin/src/shared/api/provider.tsx";
@@ -23,12 +22,7 @@ const root = document.getElementById("root");
 if (root === null) throw new Error("#root가 없다");
 createRoot(root).render(
 	<StrictMode>
-		<MontiAdminApp
-			client={client}
-			queryClient={queryClient}
-			script={conversationOf(scenario)}
-			plugins={[revisionsAdmin]}
-		/>
+		<MontiAdminApp client={client} queryClient={queryClient} plugins={[revisionsAdmin]} />
 		{DevFeedback !== null && (
 			<Suspense fallback={null}>
 				<DevFeedback endpoint="http://localhost:4747" useHashLocation appName="Monti Revisions" />

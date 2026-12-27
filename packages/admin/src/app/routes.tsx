@@ -19,7 +19,6 @@ import { useAdminClient } from "../shared/api/provider.tsx";
 import { AdminFrame } from "./admin-frame.tsx";
 import { createAdminHashHistory } from "./admin-hash-history.ts";
 import { FirstCollectionRedirect } from "./first-collection-redirect.tsx";
-import { PagePlaceholder } from "./page-placeholders.tsx";
 import { PluginNotFoundView, PluginPageView } from "./plugin-page-route.tsx";
 import { entrySearch, listSearch, mediaSearch, signInSearch } from "./search.ts";
 import { createSettingsRoutes, keepReservedSettingsSegment } from "./settings-routes.tsx";
@@ -239,12 +238,6 @@ const trash = createRoute({
 	component: TrashPage,
 });
 
-const agent = createRoute({
-	getParentRoute: () => frame,
-	path: "agent",
-	component: () => <PagePlaceholder title="에이전트" />,
-});
-
 const settingsRoutes = createSettingsRoutes(frame);
 
 const toolsRoutes = createToolsRoutes(frame);
@@ -288,7 +281,6 @@ const routeTree = root.addChildren([
 		collectionRoute,
 		entry,
 		media,
-		agent,
 		trash,
 		...settingsRoutes,
 		...toolsRoutes,

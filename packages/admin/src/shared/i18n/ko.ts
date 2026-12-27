@@ -49,7 +49,6 @@ export interface DragMessages {
 export interface Messages {
 	nav: {
 		media: string;
-		agent: string;
 		trash: string;
 		tools: string;
 		settings: string;
@@ -703,7 +702,6 @@ export interface Messages {
 	statusBar: {
 		issues: string;
 		close: string;
-		assistant: { title: string; emptyTitle: string; emptyDescription: string };
 		drag: DragMessages;
 	};
 	/** 플러그인 페이지·팝업의 오류 격리와 없는 페이지 안내. */
@@ -721,7 +719,6 @@ const agoKo = (ms: number): string => (ms < MINUTE ? "방금" : elapsed(ms, "ko"
 export const ko: Messages = {
 	nav: {
 		media: "미디어",
-		agent: "에이전트",
 		trash: "휴지통",
 		tools: "도구",
 		settings: "설정",
@@ -1465,7 +1462,6 @@ export const ko: Messages = {
 	statusBar: {
 		issues: "확인할 일",
 		close: "닫기",
-		assistant: { title: "새 대화", emptyTitle: "안녕하세요", emptyDescription: "무엇을 도와드릴까요?" },
 		drag: {
 			instructions: "Alt 키와 좌우 화살표 키로 상태 줄 단추 순서를 바꿀 수 있어요.",
 			pickedUp: (name) => `${name} 단추를 집었어요.`,

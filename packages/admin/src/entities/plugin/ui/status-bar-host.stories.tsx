@@ -125,7 +125,7 @@ export const OpensPopup: Story = {
 			.getAllByRole("button")
 			.map((button) => button.getAttribute("aria-label") ?? button.textContent);
 		// ADM-PLG-1.1
-		expect(names).toEqual(["배포2", "SEO", "Monti"]);
+		expect(names).toEqual(["배포2", "SEO"]);
 		// ADM-PLG-1.2
 		expect(deployButton()).toHaveAttribute("aria-pressed", "true");
 		// ADM-PLG-1.3
@@ -135,16 +135,15 @@ export const OpensPopup: Story = {
 
 export const OnePopupAtATime: Story = {
 	name: "ADM-PLG-2 다른 상태 줄 단추를 누르면 열려 있던 팝업을 닫고 새 팝업만 연다",
-	args: { plugins: [deployPlugin] },
 	play: async () => {
 		await openDeploy();
-		await userEvent.click(statusBar().getByRole("button", { name: "Monti" }));
+		await userEvent.click(statusBar().getByRole("button", { name: "SEO" }));
 		// ADM-PLG-2.1
 		await waitFor(() => expect(deployPopup()).toBeNull());
 		// ADM-PLG-2.2
 		expect(deployButton()).toHaveAttribute("aria-pressed", "false");
 		// ADM-PLG-2.3
-		expect(screen.getByRole("region", { name: "새 대화" })).toBeVisible();
+		expect(screen.getByRole("region", { name: "SEO" })).toBeVisible();
 	},
 };
 
@@ -214,7 +213,7 @@ export const KeyboardReordersAndCoversSidePanel: Story = {
 				statusBar()
 					.getAllByRole("button")
 					.map((button) => button.textContent),
-			).toEqual(["SEO", "배포2", "Monti"]),
+			).toEqual(["SEO", "배포2"]),
 		);
 
 		await openDeploy();
@@ -271,7 +270,7 @@ export const DragReorders: Story = {
 				.getAllByRole("button")
 				.map((button) => button.textContent);
 		// ADM-PLG-12.1
-		await waitFor(() => expect(order()).toEqual(["SEO", "배포2", "Monti"]));
+		await waitFor(() => expect(order()).toEqual(["SEO", "배포2"]));
 		// ADM-PLG-12.2
 		expect(JSON.parse(localStorage.getItem(`${SETTINGS_PREFIX}statusBarTools`) ?? "{}").order).toEqual([
 			"seo:main",

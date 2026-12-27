@@ -12,11 +12,11 @@ pnpm --filter @monti-cms/admin test
 
 ## 구성
 
-- `src/app/`: 해시 라우터(`#/c/:collection?folder&q&page`, `#/c/:collection/:id?locale&template`, `#/media?folder&file`, `#/trash`, `#/tools/:tab`, `#/settings/:tab`, `#/sign-in`. 검색 값은 zod로 검사하고 틀린 값은 버린다), React Query 기반 최소 사이드바 틀(`AdminFrame`), 그리고 쿼리 캐시 · 데이터 클라이언트(데모 앱은 `?scenario=`, `?delay=<ms>`) · AI 칸 상태 · 말 · 툴팁을 잇는 `MontiAdmin`.
+- `src/app/`: 해시 라우터(`#/c/:collection?folder&q&page`, `#/c/:collection/:id?locale&template`, `#/media?folder&file`, `#/trash`, `#/tools/:tab`, `#/settings/:tab`, `#/sign-in`. 검색 값은 zod로 검사하고 틀린 값은 버린다), React Query 기반 최소 사이드바 틀(`AdminFrame`), 그리고 쿼리 캐시 · 데이터 클라이언트(데모 앱은 `?scenario=`, `?delay=<ms>`) · 말 · 툴팁을 잇는 `MontiAdmin`.
 - `src/pages/`: `docs/acceptance/admin/pages/<name>.md` 승인 후 백지에서 차례로 구현하는 화면 슬라이스(레거시 `src/screens/`는 제거 완료).
-- `src/fixtures/`: 시나리오(`default`, `extreme`, `empty`, 데모 앱은 `?scenario=`)별 데모 데이터와 도우미(`query.ts`, `docs.ts`, `conversation.ts`).
+- `src/fixtures/`: 시나리오(`default`, `extreme`, `empty`, 데모 앱은 `?scenario=`)별 데모 데이터와 도우미(`query.ts`, `docs.ts`).
 - `src/shared/`: 도메인을 모르는 0층. `api/`는 비동기 `AdminClient` 계약(core의 `Monti`에서 뽑는다), 메모리 픽스처 클라이언트(`createMemoryClient`, `scenario` · `delayMs` · `failOn`), 그리고 `AdminClientProvider`다. `i18n/`은 한국어 · 영어 말, 서식(`format.ts`, `localeName`), core 실패 코드 메시지다. `settings/`는 `localStorage`의 `monti.admin.` 아래 개인 UI 설정이고 읽고 쓸 때 검사한다. `ui/`는 `ReadingDoc`(`@monti-cms/render`로 본문을 그리고 읽기 타이포를 입힌다)이다.
-- `src/entities/`: 1층 도메인 슬라이스(`entry`, `folder`, `media`, `schema`, `ai`). `model/`은 순수 TypeScript(글 제목 · 상태 · 발행 검증, 블록 트리 편집, 폴더 트리, 미디어 사용처, AI 칸 상태 전이)이고, `api/`는 `@tanstack/react-query` 키 · `queryOptions`와 `AiDockProvider`(⌘J · Ctrl+J로 여닫는다)다.
+- `src/entities/`: 1층 도메인 슬라이스(`entry`, `folder`, `media`, `plugin`, `schema`, `session`, `trash`). `model/`은 순수 TypeScript(글 제목 · 상태 · 발행 검증, 블록 트리 편집, 폴더 트리, 미디어 사용처)이고, `api/`는 `@tanstack/react-query` 키 · `queryOptions`다.
 
 ## 인수 조건
 

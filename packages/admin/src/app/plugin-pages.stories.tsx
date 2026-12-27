@@ -9,7 +9,6 @@ import { type AdminPlugin, type AdminPluginPageProps, defineAdminPlugin } from "
 import { configQueries } from "../entities/schema/api/queries.ts";
 import { sessionQueries } from "../entities/session/api/queries.ts";
 import { idOf } from "../fixtures/builders.ts";
-import { conversationOf } from "../fixtures/conversation.ts";
 import { mdxPlugin } from "../fixtures/plugins.tsx";
 import { createPendingGate, ignoreCaughtError } from "../fixtures/story-helpers.ts";
 import { AdminClientError } from "../shared/api/client.ts";
@@ -41,17 +40,10 @@ function PluginAppHost({ initialEntries, plugins, client: providedClient, onHist
 			history,
 			client: providedClient ?? createMemoryClient(),
 			queryClient,
-			script: conversationOf("default"),
 		};
 	});
 	return (
-		<MontiAdminApp
-			client={state.client}
-			queryClient={state.queryClient}
-			script={state.script}
-			history={state.history}
-			plugins={plugins}
-		/>
+		<MontiAdminApp client={state.client} queryClient={state.queryClient} history={state.history} plugins={plugins} />
 	);
 }
 
