@@ -165,15 +165,13 @@ export function SuggestionCard({
 							</Button>
 						</header>
 						{children || busy ? (
-							// 대화는 Monti 창과 같은 자리에 선다: 창 끝에서 16px.
+							// 대화는 Monti 창과 같은 자리에 선다: 창 끝에서 12px.
 							<div className="-mx-3 flex max-h-80 min-h-0 flex-col">
 								<ChatThread label="이 제안의 대화" anchorId={anchorId}>
 									{children}
 									{busy ? (
 										<ChatItem messageId="suggestion-thinking">
-											<div className="px-1">
-												<ThinkingIndicator label="생각하는 중" />
-											</div>
+											<ThinkingIndicator label="생각하는 중" />
 										</ChatItem>
 									) : null}
 								</ChatThread>

@@ -5,6 +5,7 @@ import { isComposingKey } from "../lib/keyboard.ts";
 
 // shadcn/ui(base-nova) input-group으로 지은 보내기 칸(AI Elements의 Prompt Input). 바깥 묶음 하나가 채운 면과 초점 고리를 맡고,
 // 안의 글 칸과 보내기 버튼은 고리를 따로 그리지 않아 고리가 겹치지 않는다(InputGroup과 같은 방식).
+// 틀 바탕(Monti 창)에서는 흰 면으로, 흰 판(에이전트 페이지)에서는 가는 선으로 자리를 드러낸다(CodeBlock과 같은 선).
 // 도구 칸(toolbar)에 놓인 버튼은 제 고리를 그리므로, 바깥 고리는 글 칸이나 보내기 버튼에 초점이 있을 때만 선다.
 
 /** 바깥 고리가 서는 때: 글 칸이나 보내기 · 멈추기 버튼에 키보드 초점이 있을 때. */
@@ -43,6 +44,8 @@ export interface ChatInputProps {
 	 */
 	context?: ReactNode;
 	disabled?: boolean;
+	/** 글은 계속 쓸 수 있지만 지금은 보낼 수 없을 때(앞선 요청을 준비하거나 확인하는 짧은 동안). 초점과 쓰던 글이 그대로 남는다. */
+	submitDisabled?: boolean;
 	submitLabel?: string;
 	stopLabel?: string;
 }
@@ -66,6 +69,7 @@ export function ChatInput({
 	model,
 	context,
 	disabled = false,
+	submitDisabled = false,
 	submitLabel = "보내기",
 	stopLabel = "멈추기",
 }: ChatInputProps) {
@@ -80,7 +84,7 @@ export function ChatInput({
 	};
 
 	const submit = () => {
-		if (empty || disabled || (streaming && !allowQueue)) return;
+		if (empty || disabled || submitDisabled || (streaming && !allowQueue)) return;
 		onSubmit(text);
 		if (!controlled) setOwn("");
 	};
@@ -104,7 +108,7 @@ export function ChatInput({
 				data-slot="input-group"
 				data-disabled={disabled || undefined}
 				data-monti-surface="block"
-				className={`group/input-group relative flex w-full min-w-0 flex-col rounded-around-2.5 border border-transparent bg-block transition-colors data-disabled:opacity-40 ${GROUP_RING}`}
+				className={`group/input-group relative flex w-full min-w-0 flex-col rounded-around-2.5 border in-data-[monti-surface=block]:not-has-[:is([data-slot=input-group-control],[data-slot=input-group-button]):focus-visible]:border-line not-in-data-[monti-surface=block]:border-transparent bg-block transition-colors data-disabled:opacity-40 ${GROUP_RING}`}
 			>
 				{attachments ? (
 					<div
@@ -172,7 +176,7 @@ export function ChatInput({
 							type="submit"
 							data-slot="input-group-button"
 							aria-label={submitLabel}
-							disabled={empty || disabled}
+							disabled={empty || disabled || submitDisabled}
 							className={`${GROUP_BUTTON} bg-primary text-on-primary`}
 						>
 							<Icon icon={ArrowUp} />

@@ -793,6 +793,9 @@ importers:
       lucide-react:
         specifier: ^1.90.0
         version: 1.90.0(@types/react@19.3.0)(react@19.2.3)
+      marked:
+        specifier: ^16.4.2
+        version: 16.4.2
       tw-animate-css:
         specifier: ^1.4.0
         version: 1.4.0

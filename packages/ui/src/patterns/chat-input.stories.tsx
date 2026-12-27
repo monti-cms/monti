@@ -131,3 +131,16 @@ export const WithFiles: Story = {
 };
 
 export const Disabled: Story = { name: "꺼짐", args: { disabled: true } };
+
+/** 앞선 요청을 준비하는 동안: 글은 쓸 수 있지만 Enter로도 버튼으로도 보내지 않는다. */
+export const SubmitDisabled: Story = {
+	name: "보내기만 꺼짐",
+	args: { submitDisabled: true },
+	play: async ({ args, canvas, userEvent }) => {
+		const input = canvas.getByRole("textbox", { name: "메시지" });
+		await userEvent.type(input, "이어서 부탁해{Enter}");
+		await expect(input).toHaveValue("이어서 부탁해");
+		await expect(canvas.getByRole("button", { name: "보내기" })).toBeDisabled();
+		await expect(args.onSubmit).not.toHaveBeenCalled();
+	},
+};

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { expect, fn, waitFor } from "storybook/test";
 import { Button, ThinkingIndicator } from "../foundation.ts";
 import { DemoConversation } from "../stories/demo.tsx";
+import { ChatInput } from "./chat-input.tsx";
 import { ChatAttachment, ChatItem, ChatMarker, ChatMessage, ChatQueued, ChatThread } from "./chat-thread.tsx";
 
 const meta = {
@@ -70,6 +71,36 @@ export const Thread: Story = {
 			<DemoConversation />
 		</ChatThread>
 	),
+};
+
+/** 넓은 화면의 대화: 글이 가운데 한 단에 서고, 아래 보내기 칸(620px 단)과 양 끝이 같다. */
+export const Column: Story = {
+	name: "가운데 한 단",
+	parameters: { layout: "fullscreen" },
+	decorators: [
+		(Story) => (
+			<div className="flex h-120 w-225 flex-col bg-frame">
+				<Story />
+			</div>
+		),
+	],
+	render: () => (
+		<>
+			<div className="min-h-0 flex-1">
+				<ChatThread column anchorId="m1">
+					<DemoConversation />
+				</ChatThread>
+			</div>
+			<div className="mx-auto w-full max-w-155">
+				<ChatInput onSubmit={fn()} />
+			</div>
+		</>
+	),
+	play: async ({ canvasElement }) => {
+		const box = (slot: string) => canvasElement.querySelector(`[data-slot="${slot}"]`)?.getBoundingClientRect();
+		await expect(box("message")?.left).toBe(box("input-group")?.left);
+		await expect(box("message")?.right).toBe(box("input-group")?.right);
+	},
 };
 
 type Line = { id: string; from: "user" | "assistant" | "thinking"; text: string };

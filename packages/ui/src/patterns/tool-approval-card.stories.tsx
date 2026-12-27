@@ -89,3 +89,25 @@ export const Rejected: Story = {
 		children: undefined,
 	},
 };
+
+/** 답을 보내는 중: 두 버튼이 모두 잠겨 두 번 답하거나 반대로 답할 수 없다. */
+export const Submitting: Story = {
+	name: "답을 보내는 중",
+	args: { disabled: true },
+	play: async ({ canvas }) => {
+		await expect(canvas.getByRole("button", { name: "승인" })).toBeDisabled();
+		await expect(canvas.getByRole("button", { name: "거절" })).toBeDisabled();
+	},
+};
+
+/** 여러 요청을 함께 답할 때: 고른 답이 표시된 채 나머지를 기다리고, 보내기 전에는 바꿀 수 있다. */
+export const Chosen: Story = {
+	name: "골라 둔 답",
+	args: { choice: "rejected", aside: "남은 요청에도 답하면 보내요" },
+	play: async ({ args, canvas, userEvent }) => {
+		await expect(canvas.getByRole("button", { name: "거절" })).toHaveAttribute("aria-pressed", "true");
+		await expect(canvas.getByRole("button", { name: "승인" })).toHaveAttribute("aria-pressed", "false");
+		await userEvent.click(canvas.getByRole("button", { name: "승인" }));
+		await expect(args.onApprove).toHaveBeenCalledOnce();
+	},
+};

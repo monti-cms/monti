@@ -37,6 +37,8 @@ const config: StorybookConfig = {
 					"AIChatPanel",
 					"ChatInput",
 					"ChatThread",
+					"ChatMarkdown",
+					"ConversationList",
 					"ModelMenu",
 					"MontiLauncher",
 					"Trace",

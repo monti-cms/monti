@@ -1,6 +1,6 @@
 import { History, Maximize2, Plus } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button, Icon, MontiMotion, ThinkingIndicator } from "../foundation.ts";
+import { Button, Icon, MontiMotion, ScrollArea, ThinkingIndicator } from "../foundation.ts";
 import { focusRing } from "../lib/utils.ts";
 import { ChatItem, ChatThread } from "./chat-thread.tsx";
 import { FloatingPanel } from "./floating-panel.tsx";
@@ -16,11 +16,14 @@ export interface AiChatPanelProps {
 	/** 지난 대화 목록을 열 때. 주면 머리 줄 오른쪽 맨 앞에 기록 버튼이 선다. */
 	onHistory?: () => void;
 	historyLabel?: string;
+	/** 지난 대화 목록을 보고 있으면 기록 버튼이 눌린 채 선다. */
+	historyOpen?: boolean;
 	/** 새 대화를 시작할 때. 주면 기록 다음에 + 버튼이 선다. */
 	onNewChat?: () => void;
 	newChatLabel?: string;
 	/** 닫기 버튼을 눌렀을 때. 없으면 버튼을 두지 않는다. */
 	onClose?: () => void;
+	closeLabel?: string;
 	/** 이 대화를 에이전트 페이지에서 크게 볼 때. 주면 닫기 버튼 앞에 크게 보기(⤢) 버튼이 선다. */
 	onExpand?: () => void;
 	expandLabel?: string;
@@ -30,6 +33,7 @@ export interface AiChatPanelProps {
 	emptyDescription?: ReactNode;
 	/** 빈 대화의 첫 질문 제안. 누르면 그 말을 보내는 것은 `onSelect`가 맡는다. */
 	suggestions?: readonly AiChatSuggestion[];
+	suggestionsLabel?: string;
 	/** AI가 답을 만드는 중이면 대화 끝에 생각하는 알약이 선다. */
 	thinking?: boolean;
 	thinkingLabel?: ReactNode;
@@ -37,6 +41,11 @@ export interface AiChatPanelProps {
 	footer?: ReactNode;
 	/** 붙잡이 글의 id: 지금 차례를 연 사람의 글. 답이 흘러드는 동안 이 글이 화면에 머문다(`ChatThread`). */
 	anchorId?: string;
+	/** 대화 대신 본문을 채우는 것: 지난 대화 목록 · 불러오는 중 · 불러오지 못한 안내. 글은 창 제목과 같은 세로줄(20px)에 선다. */
+	view?: ReactNode;
+	/** 대화 칸의 이름(화면 읽기 프로그램)과, 아래로 멀어졌을 때 뜨는 버튼의 이름. */
+	threadLabel?: string;
+	latestLabel?: string;
 	/** 대화 글들(`ChatItem`). 대화 칸이 이들을 감싸 스크롤한다. */
 	children?: ReactNode;
 }
@@ -51,26 +60,39 @@ export function AiChatPanel({
 	title = "새 대화",
 	onHistory,
 	historyLabel = "지난 대화",
+	historyOpen,
 	onNewChat,
 	newChatLabel = "새 대화",
 	onClose,
+	closeLabel,
 	onExpand,
 	expandLabel = "크게 보기",
 	empty = false,
 	emptyTitle = "안녕하세요",
 	emptyDescription = "무엇을 도와드릴까요?",
 	suggestions,
+	suggestionsLabel = "이렇게 물어보세요",
 	thinking = false,
 	thinkingLabel = "생각하는 중…",
 	footer,
 	anchorId,
+	view,
+	threadLabel,
+	latestLabel,
 	children,
 }: AiChatPanelProps) {
 	const actions =
 		onHistory || onNewChat || onExpand ? (
 			<>
 				{onHistory ? (
-					<Button variant="quiet" size="sm" iconOnly aria-label={historyLabel} onClick={onHistory}>
+					<Button
+						variant={historyOpen ? "secondary" : "quiet"}
+						size="sm"
+						iconOnly
+						aria-label={historyLabel}
+						aria-pressed={historyOpen}
+						onClick={onHistory}
+					>
 						<Icon icon={History} size="sm" />
 					</Button>
 				) : null}
@@ -91,12 +113,19 @@ export function AiChatPanel({
 			title={title}
 			headerActions={actions}
 			onClose={onClose}
+			closeLabel={closeLabel}
 			footer={footer}
 			width="md"
 			scroll="none"
 			surface="floating"
 		>
-			{empty ? (
+			{view ? (
+				<ScrollArea>
+					<div data-slot="ai-chat-view" className="px-5 py-4">
+						{view}
+					</div>
+				</ScrollArea>
+			) : empty ? (
 				<div data-slot="ai-chat-empty" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
 					<div className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center">
 						<MontiMotion variant="logo" state="idle" size="lg" />
@@ -105,7 +134,7 @@ export function AiChatPanel({
 						{suggestions && suggestions.length > 0 ? (
 							<ul
 								data-slot="ai-chat-suggestions"
-								aria-label="이렇게 물어보세요"
+								aria-label={suggestionsLabel}
 								className="m-0 mt-6 flex w-full min-w-0 list-none flex-wrap justify-center gap-2 p-0"
 							>
 								{suggestions.map((suggestion) => (
@@ -124,14 +153,12 @@ export function AiChatPanel({
 					</div>
 				</div>
 			) : (
-				<ChatThread anchorId={anchorId}>
+				<ChatThread anchorId={anchorId} label={threadLabel} latestLabel={latestLabel}>
 					{children}
 					{thinking ? (
 						<ChatItem messageId="monti-thinking">
-							{/* AI 답의 글과 한 일(Trace)처럼 4px 들여 선다: 첫 일을 시작하면 이 칩이 그 자리에서 일의 줄로 바뀐다. */}
-							<div className="px-1">
-								<ThinkingIndicator label={thinkingLabel} />
-							</div>
+							{/* 한 일(Trace)과 같은 세로줄에 선다: 첫 일을 시작하면 이 칩이 그 자리에서 일의 줄로 바뀐다. */}
+							<ThinkingIndicator label={thinkingLabel} />
 						</ChatItem>
 					) : null}
 				</ChatThread>

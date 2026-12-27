@@ -1,7 +1,7 @@
 import { Collapsible } from "@base-ui/react/collapsible";
 import { ArrowUpRight, Check, ChevronDown, X } from "lucide-react";
 import { type ReactNode, useId } from "react";
-import { Button, Icon, MontiEyes } from "../foundation.ts";
+import { Button, type ButtonVariant, Icon, MontiEyes } from "../foundation.ts";
 import { focusRing } from "../lib/utils.ts";
 
 // AI 승인 상자(docs/refactor/admin.md 2장): 만들기 · 발행 · 지우기처럼 한 번에 실행할 일 하나를 대화 안에서 승인하거나 거절한다.
@@ -33,6 +33,10 @@ export interface ToolApprovalCardProps {
 	/** 답한 뒤 줄 끝의 말. */
 	approvedLabel?: string;
 	rejectedLabel?: string;
+	/** 버튼을 잠근다: 답을 보내는 중이거나, 아직 물어볼 때가 아닐 때. */
+	disabled?: boolean;
+	/** 답을 골랐지만 다른 요청의 답을 함께 보내려고 기다리는 중. 고른 버튼이 눌린 채 서고, 보내기 전까지 바꿀 수 있다. */
+	choice?: "approved" | "rejected";
 	/** 지우기처럼 무거운 일이면 승인 버튼이 danger(빨간 글자)로 선다. */
 	danger?: boolean;
 	onApprove?: () => void;
@@ -50,6 +54,8 @@ export function ToolApprovalCard({
 	rejectLabel = "거절",
 	approvedLabel = "승인함",
 	rejectedLabel = "거절함",
+	disabled = false,
+	choice,
 	danger = false,
 	onApprove,
 	onReject,
@@ -78,6 +84,7 @@ export function ToolApprovalCard({
 				aria-labelledby={titleId}
 				data-slot="tool-approval"
 				data-status={status}
+				data-choice={choice}
 				data-monti-surface="block"
 				className={CARD}
 			>
@@ -87,12 +94,17 @@ export function ToolApprovalCard({
 				</div>
 				{body}
 				<Footer aside={aside}>
-					<Button variant="quiet" size="sm" onClick={onReject}>
+					<AnswerButton variant="quiet" picked={choice && choice === "rejected"} disabled={disabled} onClick={onReject}>
 						{rejectLabel}
-					</Button>
-					<Button variant={danger ? "danger" : "primary"} size="sm" onClick={onApprove}>
+					</AnswerButton>
+					<AnswerButton
+						variant={danger ? "danger" : "primary"}
+						picked={choice && choice === "approved"}
+						disabled={disabled}
+						onClick={onApprove}
+					>
 						{approveLabel}
-					</Button>
+					</AnswerButton>
 				</Footer>
 			</section>
 		);
@@ -140,8 +152,9 @@ export function ToolApprovalCard({
  */
 const END_WITH_OPEN = "pe-2.5";
 
-/** 흰 판 하나(모서리 = 버튼 모서리 + 12px). 안의 줄이 판 끝까지 닿도록 여백은 칸마다 따로 준다. 초점 고리가 잘리지 않게 넘침을 자르지 않는다. */
-const CARD = "flex flex-col rounded-around-3 bg-block text-ink";
+/** 흰 판 하나(모서리 = 버튼 모서리 + 12px). 흰 판 위(에이전트 페이지)에 놓이면 가는 선을 두른다. 안의 줄이 판 끝까지 닿도록 여백은 칸마다 따로 준다. 초점 고리가 잘리지 않게 넘침을 자르지 않는다. */
+const CARD =
+	"flex flex-col rounded-around-3 bg-block text-ink in-data-[monti-surface=block]:border in-data-[monti-surface=block]:border-line";
 
 function Head({
 	titleId,
@@ -162,6 +175,29 @@ function Head({
 				{target ? <span className="ms-2 font-semibold">{target}</span> : null}
 			</span>
 		</>
+	);
+}
+
+/** 답 버튼 하나. 답을 고른 뒤(`picked`가 참 · 거짓)에는 고른 쪽만 면과 체크 표시로 서고, 다른 쪽은 글자만 남는다. */
+function AnswerButton({
+	variant,
+	picked,
+	disabled,
+	onClick,
+	children,
+}: {
+	variant: ButtonVariant;
+	picked?: boolean;
+	disabled: boolean;
+	onClick?: () => void;
+	children: ReactNode;
+}) {
+	const look = picked === undefined ? variant : picked ? "secondary" : "quiet";
+	return (
+		<Button variant={look} size="sm" aria-pressed={picked} disabled={disabled} onClick={onClick}>
+			{picked ? <Icon icon={Check} size="sm" /> : null}
+			{children}
+		</Button>
 	);
 }
 

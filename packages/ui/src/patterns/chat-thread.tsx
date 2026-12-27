@@ -19,6 +19,13 @@ export interface ChatThreadProps {
 	 * 하나뿐이라, 생각하는 줄이 답으로 바뀌는 것처럼 줄 수가 같은 바뀜에도 지난 질문으로 건너뛰지 않는다.
 	 */
 	anchorId?: string;
+	/**
+	 * `true`면 글들이 넓은 칸 가운데의 한 단(글 줄 폭 620px)에 선다(에이전트 페이지). 스크롤 막대는 칸 끝에 남는다.
+	 * 기본은 좁은 창처럼 칸을 다 채운다.
+	 */
+	column?: boolean;
+	/** 아래로 멀어졌을 때 뜨는 버튼의 이름. */
+	latestLabel?: string;
 	/** `ChatItem`들. 칸의 직접 자식은 모두 ChatItem이어야 스크롤이 재고 붙잡을 수 있다. */
 	children: ReactNode;
 }
@@ -26,12 +33,17 @@ export interface ChatThreadProps {
 /** 대화 칸이 정한 붙잡이 글의 id. */
 const AnchorContext = createContext<string | undefined>(undefined);
 
-/** 대화 칸. 놓인 칸을 다 채우고 제 안에서 스크롤하며, 아래로 멀어지면 `최신 메시지로` 버튼이 뜬다. */
+/**
+ * 대화 칸. 좌우 여백 8px과 `ChatItem`의 4px이 더해져 글 · 카드 · 한 일이 모두 칸 끝에서 12px 줄에 선다. 보내기 칸(`FloatingPanel`
+ * 바닥의 `px-3`)과 같은 줄이다. 놓인 칸을 다 채우고 제 안에서 스크롤하며, 아래로 멀어지면 `최신 메시지로` 버튼이 뜬다.
+ */
 export function ChatThread({
 	autoScroll = true,
 	defaultScrollPosition = "end",
 	label = "대화",
 	anchorId,
+	column = false,
+	latestLabel = "최신 메시지로",
 	children,
 }: ChatThreadProps) {
 	return (
@@ -44,11 +56,13 @@ export function ChatThread({
 					<MessageScroller.Viewport
 						data-slot="message-scroller-viewport"
 						aria-label={label}
-						className="size-full min-h-0 min-w-0 overflow-y-auto overscroll-contain outline-none contain-content [scrollbar-width:thin] data-pending-scroll:invisible"
+						data-column={column || undefined}
+						className="size-full min-h-0 min-w-0 overflow-y-auto overscroll-contain outline-none contain-content [scrollbar-width:thin] data-pending-scroll:invisible data-column:[scrollbar-gutter:stable_both-edges]"
 					>
 						<MessageScroller.Content
 							data-slot="message-scroller-content"
-							className="flex h-max min-h-full flex-col gap-4 p-3"
+							data-column={column || undefined}
+							className="flex h-max min-h-full flex-col gap-4 px-2 py-3 data-column:mx-auto data-column:max-w-161"
 						>
 							{children}
 						</MessageScroller.Content>
@@ -59,7 +73,7 @@ export function ChatThread({
 						className={`state-layer absolute start-1/2 bottom-4 inline-flex size-8 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full border border-line bg-block text-ink outline-none transition-[--state-layer,translate,scale,opacity] duration-200 data-[active=false]:pointer-events-none data-[active=false]:translate-y-full data-[active=true]:translate-y-0 data-[active=false]:scale-95 data-[active=true]:scale-100 data-[active=false]:opacity-0 data-[active=true]:opacity-100 rtl:translate-x-1/2 ${focusRing}`}
 					>
 						<Icon icon={ArrowDown} />
-						<span className="sr-only">최신 메시지로</span>
+						<span className="sr-only">{latestLabel}</span>
 					</MessageScroller.Button>
 				</MessageScroller.Root>
 			</MessageScroller.Provider>
@@ -101,7 +115,8 @@ export interface ChatMessageProps {
 	before?: ReactNode;
 	/** 글 아래 칸: 코드(CodeBlock) · 승인 요청(ToolApprovalCard). */
 	after?: ReactNode;
-	children: ReactNode;
+	/** 글. 한 일이나 승인 요청만 있는 차례면 비운다. */
+	children?: ReactNode;
 }
 
 /**
@@ -119,18 +134,20 @@ export function ChatMessage({ from, before, after, children }: ChatMessageProps)
 			className="group/message flex w-full min-w-0 flex-col gap-2.5 text-ink text-type-body data-[align=end]:items-end"
 		>
 			{before ? (
-				<div data-slot="message-before" className="flex w-full min-w-0 flex-col px-1">
+				<div data-slot="message-before" className="flex w-full min-w-0 flex-col">
 					{before}
 				</div>
 			) : null}
-			<div
-				data-slot="bubble"
-				data-align={align}
-				data-monti-inverse={from === "user" ? "" : undefined}
-				className={`wrap-break-word flex min-w-0 flex-col gap-3 leading-relaxed ${BUBBLE[from]}`}
-			>
-				{children}
-			</div>
+			{children ? (
+				<div
+					data-slot="bubble"
+					data-align={align}
+					data-monti-inverse={from === "user" ? "" : undefined}
+					className={`wrap-break-word flex min-w-0 flex-col gap-3 leading-relaxed ${BUBBLE[from]}`}
+				>
+					{children}
+				</div>
+			) : null}
 			{after ? (
 				<div data-slot="message-after" className="flex w-full min-w-0 flex-col gap-2.5">
 					{after}
@@ -176,10 +193,10 @@ export function ChatQueued({ children, onCancel, label = "대기 중", cancelLab
 	);
 }
 
-/** 사람의 글만 말풍선이다. AI의 답은 판 없이 4px만 들여 쓴다. */
+/** 사람의 글만 말풍선이다. AI의 답은 판 없이, 승인 요청 · 한 일과 같은 세로줄에 선다. */
 const BUBBLE = {
 	user: "w-fit max-w-[80%] overflow-hidden rounded-block bg-block px-3.5 py-2",
-	assistant: "w-full px-1",
+	assistant: "w-full",
 } as const;
 
 const MARKER = {
