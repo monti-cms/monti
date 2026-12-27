@@ -4,7 +4,7 @@
 
 | 기능 | 하는 일 | 주요 경계 · 거절 |
 |---|---|---|
-| 상태 줄 단추 · 팝업 · 드래그 정렬 | 등록한 플러그인의 상태 줄 단추를 세우고(`useBadge`로 동적 배지 표시), 좌우 드래그 앤 드롭으로 바꾼 순서를 `localStorage`(`monti.admin.statusBarTools`)에 기억하며, 단추를 누르면 우하단 팝업(`FloatingPanel surface="floating"`)을 열어 `AdminPluginApi`와 화면 맥락을 전달하고 화면 맥락이 바뀌어도 열린 팝업의 입력 상태와 새 맥락을 유지한다 | 한 번에 팝업 하나만 열림(다른 상태 줄 단추·`Monti` 클릭 시 기존 팝업 닫힘), 닫기 단추·`Escape`로 닫힘, `when(context)`가 거짓이 되면 단추 숨김 및 열린 팝업 자동 닫힘, `useBadge` 오류 시 배지만 숨기고 단추·팝업 유지, 팝업 본문 오류 시 해당 팝업 안에만 오류 안내(`화면을 열지 못했어요`)와 `다시 시도` 표시 |
+| 상태 줄 단추 · 팝업 · 드래그 정렬 | 등록한 플러그인의 상태 줄 단추를 세우고(`useBadge`로 동적 배지 표시), 좌우 드래그 앤 드롭으로 바꾼 순서를 `localStorage`(`monti.admin.statusBarTools`)에 기억하며, 단추를 누르면 우하단 팝업(`FloatingPanel surface="floating"`)을 열어 `AdminPluginApi`와 화면 맥락을 전달하고 화면 맥락이 바뀌어도 열린 팝업의 입력 상태와 새 맥락을 유지한다 | 한 번에 팝업 하나만 열림(다른 상태 줄 단추 클릭 시 기존 팝업 닫힘), 닫기 단추·`Escape`로 닫힘, `when(context)`가 거짓이 되면 단추 숨김 및 열린 팝업 자동 닫힘, `useBadge` 오류 시 배지만 숨기고 단추·팝업 유지, 팝업 본문 오류 시 해당 팝업 안에만 오류 안내(`화면을 열지 못했어요`)와 `다시 시도` 표시 |
 | 순수 항목 해석 · 순서 계산 · 글쓰기 진단 수집 | `resolveStatusBarItems`로 저장된 순서·숨김 목록과 화면 조건을 합쳐 표시할 상태 줄 항목을 추리고, `reorderStatusBarKeys`로 드래그 이동 후의 새 키 순서를 계산하며, `resolvePluginPages`로 사이드바 플러그인 페이지를, `resolvePluginToolsTabs`로 도구 화면 플러그인 탭을, `resolvePluginSettingsTabs`로 설정 화면 플러그인 탭을 추리고, `collectPluginDiagnostics`로 각 플러그인의 `diagnoseEntry` 결과를 등록 순서대로 수집한다 | 사라진 플러그인 저장 키 자동 제외 및 새 플러그인 뒤쪽 추가, 숨김 목록(`hidden`)에 포함된 항목 제외, 같은 위치·없는 키 이동 시 기존 순서 유지, `when` · `label` · `diagnoseEntry` 예외 격리, 중복 플러그인 이름·중복 항목/페이지/도구 탭/설정 탭 `id` 선행 항목 우선 유지, 경로 세그먼트로 안전하지 않은 이름·`id`와 내장 도구 탭(`keys`·`templates`)·내장 설정 탭(`site`·`languages`·`collections`·`admin`) 예약 이름 제외 |
 | 플러그인 데이터 API (`AdminPluginApi`) | `api.resource<T>(name)`로 코어·플러그인 리소스 작업을 `Jsonified` 응답과 선택적 호출 옵션(`dryRun`·`signal`)으로 호출하고, `api.invalidate(...scopes)`로 관련 쿼리 캐시를 무효화한다 | `"session"`·`"admin"` 리소스 접근 `FORBIDDEN` 거절, 잘못된 리소스·액션 이름(`""`·`"."`·`".."`·`"/"` 등) `BAD_REQUEST` 거절, 프로토타입·예약 속성(`then`·`toJSON`·`toString`·`valueOf`·`constructor`·`__proto__`·`symbol`) 조회 시 `undefined` 반환 및 하위 호출 차단, `invalidate`에서 `"session"`·빈 범위(`""`·`[]`) 무시 및 지정 외 쿼리 유지, 쓰기 `dryRun`은 상태 미변경·읽기 `dryRun`은 `BAD_REQUEST` 거절, 오류 정규화(`AdminErrorCode` 유지·그 외 코드와 코드 없는 오류는 `INTERNAL_ERROR`·취소 오류는 동일 객체 그대로 전파) |
 
@@ -25,7 +25,7 @@
 - **전제**: 상태 줄에 `배포`(`useBadge`가 `2` 반환)와 `SEO`(`useBadge`가 `0` 반환) 단추를 순서대로 등록한 두 플러그인이 있다
 - **행동**: 상태 줄의 `배포` 단추를 클릭한다
 - **결과**:
-  - `ADM-PLG-1.1` 상태 줄 오른쪽(`Monti` 앞)에 `배포` 단추(배지 `2`)와 배지 없는 `SEO` 단추가 등록 순서대로 표시된다
+  - `ADM-PLG-1.1` 상태 줄 오른쪽에 `배포` 단추(배지 `2`)와 배지 없는 `SEO` 단추가 등록 순서대로 표시된다
   - `ADM-PLG-1.2` `배포` 단추의 `aria-pressed`가 `"true"`가 된다
   - `ADM-PLG-1.3` 우하단에 `배포` 팝업이 열린다
 
@@ -34,12 +34,12 @@
 <details>
 <summary><strong><code>ADM-PLG-2</code></strong> <code>[story]</code> 다른 상태 줄 단추를 누르면 열려 있던 팝업을 닫고 새 팝업만 연다</summary>
 
-- **전제**: 상태 줄에 `배포` 플러그인 단추와 `Monti` 단추가 있고 `배포` 팝업이 열려 있다
-- **행동**: 상태 줄의 `Monti` 단추를 클릭한다
+- **전제**: 상태 줄에 `배포`와 `SEO` 플러그인 단추가 있고 `배포` 팝업이 열려 있다
+- **행동**: 상태 줄의 `SEO` 단추를 클릭한다
 - **결과**:
   - `ADM-PLG-2.1` `배포` 팝업이 닫힌다
   - `ADM-PLG-2.2` `배포` 단추의 `aria-pressed`가 `"false"`가 된다
-  - `ADM-PLG-2.3` `Monti` 창이 열린다
+  - `ADM-PLG-2.3` `SEO` 팝업이 열린다
 
 </details>
 
