@@ -58,7 +58,6 @@ type FieldOptionsError =
 
 export type FieldOptionsCheckInput =
 	| { type: "text"; max?: number }
-	| { type: "number" | "boolean" | "date" | "media" }
 	| { type: "select"; options: readonly string[] }
 	| { type: "relation"; to: string }
 	| { type: "conditional"; branches: readonly string[] };

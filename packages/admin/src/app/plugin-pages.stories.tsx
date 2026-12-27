@@ -1308,6 +1308,14 @@ export const AdmApp34: Story = {
 
 function createPendingCollectionClient(options?: { expireSession?: () => boolean }) {
 	const gate = createPendingGate();
+	let markStarted: (() => void) | null = null;
+	let markSettled: (() => void) | null = null;
+	const started = new Promise<void>((resolve) => {
+		markStarted = resolve;
+	});
+	const settled = new Promise<void>((resolve) => {
+		markSettled = resolve;
+	});
 	const state = { track: false, protectedCalls: 0 };
 	const base = createMemoryClient({ dev: true });
 	if (options?.expireSession) {
@@ -1317,8 +1325,13 @@ function createPendingCollectionClient(options?: { expireSession?: () => boolean
 	}
 	const origUpdate = base.schema.update;
 	base.schema.update = async (input) => {
-		await gate.wait();
-		return origUpdate(input);
+		markStarted?.();
+		try {
+			await gate.wait();
+			return await origUpdate(input);
+		} finally {
+			markSettled?.();
+		}
 	};
 	const origSchemaGet = base.schema.get;
 	base.schema.get = async (input) => {
@@ -1330,7 +1343,13 @@ function createPendingCollectionClient(options?: { expireSession?: () => boolean
 		if (state.track) state.protectedCalls += 1;
 		return origConfigGet(input);
 	};
-	return { client: base, release: gate.release, state };
+	return {
+		client: base,
+		release: gate.release,
+		waitStarted: () => started,
+		waitSettled: () => settled,
+		state,
+	};
 }
 
 function nonSessionQueriesOf(queryClient: QueryClient | undefined) {
@@ -1373,13 +1392,15 @@ export const AdmApp33: Story = {
 	play: async ({ canvas }) => {
 		const queryClient = (window as unknown as { __app33QueryClient?: QueryClient }).__app33QueryClient;
 		const dialog = await submitNotesCollection(canvas);
+		await app33Handle?.waitStarted();
 		await userEvent.click(within(dialog).getByRole("button", { name: "취소" }));
 		await userEvent.click(canvas.getByRole("tab", { name: "관리자" }));
 		await userEvent.click(await canvas.findByRole("button", { name: "로그아웃" }));
 		await canvas.findByRole("button", { name: "로그인" });
 		if (app33Handle) app33Handle.state.track = true;
 		app33Handle?.release();
-		await new Promise((resolve) => setTimeout(resolve, 60));
+		await app33Handle?.waitSettled();
+		await new Promise((resolve) => setTimeout(resolve, 40));
 		// ADM-APP-33.1
 		expect(nonSessionQueriesOf(queryClient)).toEqual([]);
 		// ADM-APP-33.2
@@ -1414,12 +1435,14 @@ export const AdmApp35: Story = {
 	play: async ({ canvas }) => {
 		const queryClient = (window as unknown as { __app35QueryClient?: QueryClient }).__app35QueryClient;
 		await submitNotesCollection(canvas);
+		await app35Handle?.waitStarted();
 		app35Expired = true;
 		await queryClient?.refetchQueries({ queryKey: sessionQueries.currentKey });
 		await canvas.findByRole("button", { name: "로그인" });
 		if (app35Handle) app35Handle.state.track = true;
 		app35Handle?.release();
-		await new Promise((resolve) => setTimeout(resolve, 60));
+		await app35Handle?.waitSettled();
+		await new Promise((resolve) => setTimeout(resolve, 40));
 		// ADM-APP-35.1
 		expect(nonSessionQueriesOf(queryClient)).toEqual([]);
 		// ADM-APP-35.2

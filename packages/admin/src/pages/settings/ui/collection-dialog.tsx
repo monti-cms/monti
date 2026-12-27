@@ -91,7 +91,15 @@ export function CollectionDialog({ state, pending, onClose, onCommit }: Collecti
 			});
 		} else {
 			targetKey = state.key;
-			const current = base[targetKey] ?? state.initial;
+			if (!Object.hasOwn(base, targetKey)) {
+				setSubmitError(m.settings.collections.errors.targetChanged);
+				return;
+			}
+			const current = base[targetKey];
+			if (!current) {
+				setSubmitError(m.settings.collections.errors.targetChanged);
+				return;
+			}
 			const initialLabel = state.initial.label ?? "";
 			const initialDescription = state.initial.description ?? "";
 			const initialBody = state.initial.body === true;
@@ -120,6 +128,9 @@ export function CollectionDialog({ state, pending, onClose, onCommit }: Collecti
 				setKeyError(keyErrorMessage(m, checked.reason));
 				return;
 			}
+		} else if (!Object.hasOwn(state.baseCollections, state.key)) {
+			setSubmitError(m.settings.collections.errors.targetChanged);
+			return;
 		} else if ((state.baseCollections[state.key]?.body ?? state.initial.body) === true && !body) {
 			setBodyOffConfirm(true);
 			return;

@@ -301,11 +301,11 @@ export const AdmSet6: Story = {
 			expect(set6SchemaCalls).toEqual([{ locales: ["ko", "ja", "en"], expected: { locales: ["ko", "en", "ja"] } }]),
 		);
 		await waitFor(() => {
-			const order = [...canvasElement.querySelectorAll('[data-slot="settings-locale-row"]')].map((el) =>
-				el.getAttribute("data-locale"),
-			);
+			const rows = [...canvasElement.querySelectorAll('[data-slot="settings-locale-row"]')];
+			const order = rows.map((el) => el.getAttribute("data-locale"));
+			const koSource = rows[0] ? within(rows[0] as HTMLElement).queryByText("원문")?.textContent : null;
 			// ADM-SET-6.2
-			expect(order).toEqual(["ko", "ja", "en"]);
+			expect([order, koSource]).toEqual([["ko", "ja", "en"], "원문"]);
 		});
 	},
 };

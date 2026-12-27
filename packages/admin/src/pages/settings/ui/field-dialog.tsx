@@ -8,12 +8,14 @@ import {
 	upsertField,
 	type ValueField,
 } from "../model/schema-edit-model.ts";
+import { FieldTypeSpecificInputs } from "./field-dialog-fields.tsx";
 import {
 	buildValidatedField,
+	draftFromState,
+	EMPTY_FIELD_DRAFT,
 	type FieldDialogState,
 	type FieldFormDraft,
-	FieldTypeSpecificInputs,
-} from "./field-dialog-fields.tsx";
+} from "./field-dialog-validation.ts";
 import { SchemaEditDialog } from "./settings-load-error.tsx";
 
 export type { FieldDialogState };
@@ -37,45 +39,6 @@ interface FieldDialogProps {
 	onCommit: (nextCollections: Schema["collections"], expectedCollections: Schema["collections"]) => Promise<void>;
 }
 
-const EMPTY_DRAFT: FieldFormDraft = {
-	branch: "",
-	type: "text",
-	key: "",
-	label: "",
-	description: "",
-	required: false,
-	maxText: "",
-	optionsText: "",
-	many: false,
-	relationTo: "",
-	branchesText: "",
-};
-
-function draftFromState(current: NonNullable<FieldDialogState>): FieldFormDraft {
-	const colKeys = Object.keys(current.baseCollections);
-	if (current.kind === "create" || current.kind === "createSub") {
-		return {
-			...EMPTY_DRAFT,
-			branch: current.kind === "createSub" ? (current.branches[0] ?? "") : "",
-			relationTo: colKeys[0] ?? "",
-		};
-	}
-	const init = current.initial;
-	return {
-		branch: current.kind === "editSub" ? current.branch : "",
-		type: init.type,
-		key: current.kind === "editSub" ? current.subKey : current.fieldKey,
-		label: init.label ?? "",
-		description: init.description ?? "",
-		required: init.required === true,
-		maxText: init.type === "text" && init.max !== undefined ? String(init.max) : "",
-		optionsText: init.type === "select" ? init.options.join(", ") : "",
-		many: init.type === "select" || init.type === "media" || init.type === "relation" ? init.many === true : false,
-		relationTo: init.type === "relation" ? init.to : (colKeys[0] ?? ""),
-		branchesText: init.type === "conditional" ? Object.keys(init.options).join(", ") : "",
-	};
-}
-
 /** 최상위 필드 및 조건부 하위 필드 추가·수정 대화창. 수정 시 키·종류·`many`·`relation.to`는 고정하고 분기 제거는 확인을 거친다. */
 export function FieldDialog({ state, pending, onClose, onCommit }: FieldDialogProps) {
 	const m = useMessages();
@@ -84,7 +47,7 @@ export function FieldDialog({ state, pending, onClose, onCommit }: FieldDialogPr
 	const isEdit = state?.kind === "edit" || state?.kind === "editSub";
 	const isSub = state?.kind === "createSub" || state?.kind === "editSub";
 
-	const [draft, setDraft] = useState<FieldFormDraft>(EMPTY_DRAFT);
+	const [draft, setDraft] = useState<FieldFormDraft>(EMPTY_FIELD_DRAFT);
 	const [keyError, setKeyError] = useState<string | null>(null);
 	const [detailError, setDetailError] = useState<string | null>(null);
 	const [submitError, setSubmitError] = useState<string | null>(null);
@@ -110,17 +73,32 @@ export function FieldDialog({ state, pending, onClose, onCommit }: FieldDialogPr
 	const runCommit = async (built: { field: FieldSpec; targetKey: string }) => {
 		if (state === null || pending) return;
 		const base = state.baseCollections;
-		const col = base[state.collectionKey];
-		if (!col) return;
+		const col = Object.hasOwn(base, state.collectionKey) ? base[state.collectionKey] : undefined;
+		if (!col) {
+			setSubmitError(m.settings.collections.errors.targetChanged);
+			return;
+		}
 		const nextCol =
 			state.kind === "createSub" || state.kind === "editSub"
-				? upsertConditionalSubfield(col, state.fieldKey, draft.branch, built.targetKey, built.field as ValueField)
+				? upsertConditionalSubfield(
+						col,
+						state.fieldKey,
+						state.kind === "editSub" ? state.branch : draft.branch,
+						built.targetKey,
+						built.field as ValueField,
+					)
 				: upsertField(col, built.targetKey, built.field);
 		try {
 			await onCommit(upsertCollection(base, state.collectionKey, nextCol), base);
 		} catch (error) {
 			setSubmitError(errorMessage(m, error));
 		}
+	};
+
+	const applyValidationErrors = (built: { keyError?: string; detailError?: string; submitError?: string }) => {
+		if (built.keyError) setKeyError(built.keyError);
+		if (built.detailError) setDetailError(built.detailError);
+		if (built.submitError) setSubmitError(built.submitError);
 	};
 
 	const handleSubmit = () => {
@@ -130,8 +108,7 @@ export function FieldDialog({ state, pending, onClose, onCommit }: FieldDialogPr
 		setSubmitError(null);
 		const built = buildValidatedField(state, draft, m);
 		if (!built.ok) {
-			if (built.keyError) setKeyError(built.keyError);
-			if (built.detailError) setDetailError(built.detailError);
+			applyValidationErrors(built);
 			return;
 		}
 		if (built.removedBranches.length > 0) {
@@ -153,7 +130,14 @@ export function FieldDialog({ state, pending, onClose, onCommit }: FieldDialogPr
 		value,
 		label: m.settings.collections.types[value],
 	}));
-	const branchOptions = state?.kind === "createSub" ? state.branches.map((name) => ({ value: name, label: name })) : [];
+	const latestBranches =
+		state?.kind === "createSub"
+			? (() => {
+					const parent = state.baseCollections[state.collectionKey]?.fields[state.fieldKey];
+					return parent?.type === "conditional" ? Object.keys(parent.options) : state.branches;
+				})()
+			: [];
+	const branchOptions = latestBranches.map((name) => ({ value: name, label: name }));
 
 	return (
 		<>
@@ -262,6 +246,7 @@ export function FieldDialog({ state, pending, onClose, onCommit }: FieldDialogPr
 					if (state === null) return;
 					const built = buildValidatedField(state, draft, m);
 					if (built.ok) void runCommit(built);
+					else applyValidationErrors(built);
 				}}
 			/>
 		</>

@@ -596,6 +596,7 @@ export interface Messages {
 				duplicateOption: string;
 				missingRelation: string;
 				emptyBranches: string;
+				targetChanged: string;
 			};
 		};
 		admin: {
@@ -1354,6 +1355,7 @@ export const ko: Messages = {
 				duplicateOption: "중복된 선택지가 있어요.",
 				missingRelation: "대상 컬렉션을 선택해 주세요.",
 				emptyBranches: "분기를 하나 이상 입력해 주세요.",
+				targetChanged: "편집하던 대상이 삭제되었거나 구조가 바뀌었어요. 창을 닫고 다시 확인해 주세요.",
 			},
 		},
 		admin: {

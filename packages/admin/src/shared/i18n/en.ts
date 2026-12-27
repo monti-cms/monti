@@ -624,6 +624,7 @@ export const en: Messages = {
 				duplicateOption: "Duplicate options are not allowed.",
 				missingRelation: "Select a target collection.",
 				emptyBranches: "Enter at least one branch.",
+				targetChanged: "The item you were editing was deleted or changed. Close the dialog and check again.",
 			},
 		},
 		admin: {

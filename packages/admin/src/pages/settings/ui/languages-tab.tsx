@@ -15,10 +15,9 @@ import {
 } from "@monti-cms/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ellipsis, Plus } from "lucide-react";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { configQueries, schemaQueries } from "../../../entities/schema/api/queries.ts";
 import { isSameActiveSession, sessionEpochOf } from "../../../entities/session/api/queries.ts";
-import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useScopedWriteLock } from "../../../shared/lib/use-write-lock.ts";
@@ -26,6 +25,7 @@ import { usePref } from "../../../shared/settings/prefs.ts";
 import { addLocale, makeSourceLocale, moveLocale, removeLocale, validateNewLocale } from "../model/settings-model.ts";
 import {
 	ConfigLoadErrorBanner,
+	refreshSchemaOnConflict,
 	reportSettingsWriteError,
 	SettingsLoadError,
 	useMountedRef,
@@ -54,17 +54,24 @@ export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 	const client = useAdminClient();
 	const queryClient = useQueryClient();
 	const m = useMessages();
-	const lock = useScopedWriteLock(queryClient, "settings.schema");
+	const lock = useScopedWriteLock(queryClient, `settings.schema:${sessionEpochOf(queryClient)}`);
 	const mountedRef = useMountedRef();
 
 	const schemaQuery = useQuery(schemaQueries.get(client));
 	const configQuery = useQuery(configQueries.get(client));
+	const isDev = configQuery.data?.dev === true;
 	const [uiLocale] = usePref("language");
 	const [newCode, setNewCode] = useState("");
 	const [codeError, setCodeError] = useState<string | null>(null);
 	const [serverError, setServerError] = useState<string | null>(null);
 	const [sourceConfirm, setSourceConfirm] = useState<{ code: string; baseLocales: string[] } | null>(null);
 	const [removeConfirm, setRemoveConfirm] = useState<{ code: string; baseLocales: string[] } | null>(null);
+
+	useEffect(() => {
+		if (isDev) return;
+		setSourceConfirm(null);
+		setRemoveConfirm(null);
+	}, [isDev]);
 
 	if (schemaQuery.data === undefined) {
 		if (schemaQuery.isError) {
@@ -79,7 +86,6 @@ export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 
 	const schema = schemaQuery.data;
 	const locales = schema.locales;
-	const isDev = configQuery.data?.dev === true;
 	const configLoadError = configQuery.data === undefined && configQuery.isError;
 
 	const commitLocales = (nextLocales: string[], onSuccess?: () => void, expectedLocales?: readonly string[]) => {
@@ -101,13 +107,7 @@ export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 				if (mountedRef.current) onSuccess?.();
 				onNotify(m.settings.saved);
 			} catch (error) {
-				if (
-					error instanceof AdminClientError &&
-					error.code === "CONFLICT" &&
-					isSameActiveSession(queryClient, epochAtStart)
-				) {
-					void queryClient.invalidateQueries({ queryKey: schemaQueries.all });
-				}
+				await refreshSchemaOnConflict(client, queryClient, epochAtStart, error);
 				reportSettingsWriteError({
 					queryClient,
 					epochAtStart,

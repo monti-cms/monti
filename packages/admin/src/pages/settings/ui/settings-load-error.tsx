@@ -1,9 +1,27 @@
 import { Banner, Button, Dialog, EmptyState, MontiMotion } from "@monti-cms/ui";
 import type { QueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef } from "react";
+import type { Schema } from "../../../data/types.ts";
+import { schemaQueries } from "../../../entities/schema/api/queries.ts";
 import { isSameActiveSession } from "../../../entities/session/api/queries.ts";
+import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { Messages } from "../../../shared/i18n/ko.ts";
+
+/** `CONFLICT` 오류일 때 같은 세션 안에서 최신 스키마를 직접 다시 읽어 캐시에 반영한다(진행 중이던 이전 `schema.get` 재사용 방지). */
+export async function refreshSchemaOnConflict(
+	client: AdminClient,
+	queryClient: QueryClient,
+	epochAtStart: number,
+	error: unknown,
+): Promise<Schema | null> {
+	if (!(error instanceof AdminClientError) || error.code !== "CONFLICT") return null;
+	if (!isSameActiveSession(queryClient, epochAtStart)) return null;
+	const fresh = await client.schema.get({}).catch(() => null);
+	if (!fresh || !isSameActiveSession(queryClient, epochAtStart)) return null;
+	queryClient.setQueryData(schemaQueries.get(client).queryKey, fresh);
+	return fresh;
+}
 
 /** 컴포넌트 마운트 여부를 추적하는 Ref 훅. 비동기 저장 응답 후 닫힌 화면 갱신을 막는 데 쓴다. */
 export function useMountedRef() {

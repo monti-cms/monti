@@ -1,11 +1,10 @@
 import { Button, EmptyState, Icon, MontiMotion, PageCanvas, Skeleton } from "@monti-cms/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Schema } from "../../../data/types.ts";
 import { configQueries, schemaQueries } from "../../../entities/schema/api/queries.ts";
 import { isSameActiveSession, sessionEpochOf } from "../../../entities/session/api/queries.ts";
-import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useScopedWriteLock } from "../../../shared/lib/use-write-lock.ts";
@@ -23,6 +22,7 @@ import { CollectionsFieldTable } from "./collections-table.tsx";
 import { FieldDialog, type FieldDialogState } from "./field-dialog.tsx";
 import {
 	ConfigLoadErrorBanner,
+	refreshSchemaOnConflict,
 	reportSettingsWriteError,
 	SettingsLoadError,
 	useMountedRef,
@@ -37,7 +37,7 @@ export function CollectionsTab({ onNotify }: CollectionsTabProps) {
 	const client = useAdminClient();
 	const queryClient = useQueryClient();
 	const m = useMessages();
-	const lock = useScopedWriteLock(queryClient, "settings.schema");
+	const lock = useScopedWriteLock(queryClient, `settings.schema:${sessionEpochOf(queryClient)}`);
 	const mountedRef = useMountedRef();
 	const nextOpenId = useRef(1);
 
@@ -53,6 +53,13 @@ export function CollectionsTab({ onNotify }: CollectionsTabProps) {
 	const [deleteConfirm, setDeleteConfirm] = useState<DeleteConfirmState>(null);
 	const openDialogRef = useRef<"collection" | "field" | null>(null);
 	openDialogRef.current = collectionDialog ? "collection" : fieldDialog ? "field" : null;
+
+	useEffect(() => {
+		if (isDev) return;
+		setCollectionDialog(null);
+		setFieldDialog(null);
+		setDeleteConfirm(null);
+	}, [isDev]);
 
 	const collections = useMemo(() => Object.entries(schemaQuery.data?.collections ?? {}), [schemaQuery.data]);
 	const activeEntry = useMemo(() => {
@@ -90,16 +97,10 @@ export function CollectionsTab({ onNotify }: CollectionsTabProps) {
 				onNotify(m.settings.saved);
 			} catch (error) {
 				caught = error;
-				if (
-					error instanceof AdminClientError &&
-					error.code === "CONFLICT" &&
-					isSameActiveSession(queryClient, epochAtStart)
-				) {
-					const fresh = await queryClient.fetchQuery({ ...schemaQueries.get(client), staleTime: 0 }).catch(() => null);
-					if (fresh && mountedRef.current) {
-						setCollectionDialog((prev) => (prev ? { ...prev, baseCollections: fresh.collections } : null));
-						setFieldDialog((prev) => (prev ? { ...prev, baseCollections: fresh.collections } : null));
-					}
+				const fresh = await refreshSchemaOnConflict(client, queryClient, epochAtStart, error);
+				if (fresh && mountedRef.current) {
+					setCollectionDialog((prev) => (prev ? { ...prev, baseCollections: fresh.collections } : null));
+					setFieldDialog((prev) => (prev ? { ...prev, baseCollections: fresh.collections } : null));
 				}
 				const handledInOpenDialog =
 					options?.rethrow === true && mountedRef.current && openDialogRef.current === options.closeDialog;

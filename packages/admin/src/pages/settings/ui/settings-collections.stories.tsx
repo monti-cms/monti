@@ -82,8 +82,9 @@ function createDevSchemaClient(
 	if (onGet) {
 		const origGet = client.schema.get;
 		client.schema.get = async (input) => {
+			const res = await origGet(input);
 			onGet();
-			return origGet(input);
+			return res;
 		};
 	}
 	return client;
@@ -155,6 +156,13 @@ async function fillBasicField(canvas: ReturnType<typeof within>, typeLabel: stri
 
 function rowKeysOf(table: HTMLElement): string[] {
 	return [...table.querySelectorAll("tbody tr td:nth-child(2)")].map((cell) => cell.textContent?.trim() ?? "");
+}
+
+function rowTextForKey(table: HTMLElement, key: string): string {
+	const row = [...table.querySelectorAll("tbody tr")].find(
+		(tr) => tr.querySelector("td:nth-child(2)")?.textContent?.trim() === key,
+	);
+	return row?.textContent ?? "";
 }
 
 let set45Calls: SchemaUpdateCall[] = [];
@@ -432,7 +440,7 @@ export const AdmSet49: Story = {
 		await waitFor(() =>
 			expect([
 				set49Calls[0]?.collections?.posts?.fields.category,
-				set49Calls[0]?.expected?.collections?.posts?.fields.category,
+				Object.keys(set49Calls[0]?.expected?.collections?.posts?.fields ?? {}),
 			]).toEqual([
 				{
 					type: "select",
@@ -442,13 +450,18 @@ export const AdmSet49: Story = {
 					options: ["소식", "안내"],
 					many: true,
 				},
-				undefined,
+				["title", "summary", "tags"],
 			]),
 		);
 		await waitFor(() => {
-			const text = canvas.getByRole("table").textContent ?? "";
+			const rowText = rowTextForKey(canvas.getByRole("table"), "category");
 			// ADM-SET-49.2
-			expect(text.includes("분류") && text.includes("category") && text.includes("소식, 안내 (여러 개)")).toBe(true);
+			expect(
+				rowText.includes("분류") &&
+					rowText.includes("선택") &&
+					rowText.includes("필수") &&
+					rowText.includes("소식, 안내 (여러 개)"),
+			).toBe(true);
 		});
 		// ADM-SET-49.3
 		expect(await canvas.findByText("설정을 저장했어요")).toBeVisible();
@@ -672,13 +685,19 @@ export const AdmSet54: Story = {
 		await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
 		// ADM-SET-54.1
 		await waitFor(() =>
-			expect(set54Calls[0]?.collections?.posts?.fields.hero).toEqual({
-				type: "conditional",
-				label: "히어로",
-				description: undefined,
-				required: undefined,
-				options: { image: { fields: {} }, quote: { fields: {} } },
-			}),
+			expect([
+				set54Calls[0]?.collections?.posts?.fields.hero,
+				Object.keys(set54Calls[0]?.expected?.collections?.posts?.fields ?? {}),
+			]).toEqual([
+				{
+					type: "conditional",
+					label: "히어로",
+					description: undefined,
+					required: undefined,
+					options: { image: { fields: {} }, quote: { fields: {} } },
+				},
+				["title", "summary", "tags"],
+			]),
 		);
 		await waitFor(() => {
 			const text = canvas.getByRole("table").textContent ?? "";
@@ -714,8 +733,12 @@ export const AdmSet71: Story = {
 		await userEvent.click(within(confirm).getByRole("button", { name: "분기 삭제" }));
 		await waitFor(() => {
 			const hero = set71Calls[0]?.collections?.posts?.fields.hero;
+			const expectedHero = set71Calls[0]?.expected?.collections?.posts?.fields.hero;
 			// ADM-SET-71.2
-			expect(hero?.type === "conditional" ? Object.keys(hero.options) : []).toEqual(["image"]);
+			expect([
+				hero?.type === "conditional" ? Object.keys(hero.options) : [],
+				expectedHero?.type === "conditional" ? Object.keys(expectedHero.options) : [],
+			]).toEqual([["image"], ["image", "quote"]]);
 		});
 		await waitFor(() => {
 			const text = canvas.getByRole("table").textContent ?? "";
@@ -782,19 +805,26 @@ export const AdmSet55: Story = {
 		await userEvent.click(within(dialog).getByRole("button", { name: "추가" }));
 		await waitFor(() => {
 			const hero = set55Calls[0]?.collections?.posts?.fields.hero;
+			const expectedHero = set55Calls[0]?.expected?.collections?.posts?.fields.hero;
 			// ADM-SET-55.2
-			expect(hero?.type === "conditional" ? hero.options.image?.fields.cover : null).toEqual({
-				type: "media",
-				label: "대표 이미지",
-				description: undefined,
-				required: true,
-				many: undefined,
-			});
+			expect([
+				hero?.type === "conditional" ? hero.options.image?.fields.cover : null,
+				expectedHero?.type === "conditional" ? Object.keys(expectedHero.options.image?.fields ?? {}) : null,
+			]).toEqual([
+				{
+					type: "media",
+					label: "대표 이미지",
+					description: undefined,
+					required: true,
+					many: undefined,
+				},
+				[],
+			]);
 		});
 		await waitFor(() => {
-			const text = canvas.getByRole("table").textContent ?? "";
+			const rowText = rowTextForKey(canvas.getByRole("table"), "cover");
 			// ADM-SET-55.3
-			expect(text.includes("대표 이미지") && text.includes("cover")).toBe(true);
+			expect(rowText.includes("대표 이미지") && rowText.includes("미디어") && rowText.includes("필수")).toBe(true);
 		});
 	},
 };
@@ -832,17 +862,27 @@ export const AdmSet75: Story = {
 		await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
 		await waitFor(() => {
 			const hero = set75Calls[0]?.collections?.posts?.fields.hero;
+			const expectedHero = set75Calls[0]?.expected?.collections?.posts?.fields.hero;
 			// ADM-SET-75.2
-			expect(hero?.type === "conditional" ? hero.options.image?.fields.cover : null).toEqual({
-				type: "media",
-				label: "커버 사진",
-				description: undefined,
-				required: true,
-				many: undefined,
-			});
+			expect([
+				hero?.type === "conditional" ? hero.options.image?.fields.cover : null,
+				expectedHero?.type === "conditional" ? expectedHero.options.image?.fields.cover : null,
+			]).toEqual([
+				{
+					type: "media",
+					label: "커버 사진",
+					description: undefined,
+					required: true,
+					many: undefined,
+				},
+				{ type: "media", label: "대표 이미지" },
+			]);
 		});
-		// ADM-SET-75.3
-		await waitFor(() => expect(canvas.getByRole("table").textContent).toContain("커버 사진"));
+		await waitFor(() => {
+			const rowText = rowTextForKey(canvas.getByRole("table"), "cover");
+			// ADM-SET-75.3
+			expect(rowText.includes("커버 사진") && rowText.includes("필수")).toBe(true);
+		});
 	},
 };
 
@@ -870,10 +910,14 @@ export const AdmSet76: Story = {
 		await openRowMenu(canvas, "caption", "위로");
 		await waitFor(() => {
 			const hero = set76Calls[0]?.collections?.posts?.fields.hero;
+			const expectedHero = set76Calls[0]?.expected?.collections?.posts?.fields.hero;
 			// ADM-SET-76.1
-			expect(hero?.type === "conditional" ? Object.keys(hero.options.image?.fields ?? {}) : []).toEqual([
-				"caption",
-				"cover",
+			expect([
+				hero?.type === "conditional" ? Object.keys(hero.options.image?.fields ?? {}) : [],
+				expectedHero?.type === "conditional" ? Object.keys(expectedHero.options.image?.fields ?? {}) : [],
+			]).toEqual([
+				["caption", "cover"],
+				["cover", "caption"],
 			]);
 		});
 		await waitFor(() => {
@@ -907,8 +951,12 @@ export const AdmSet56: Story = {
 		await userEvent.click(within(confirm).getByRole("button", { name: "삭제" }));
 		await waitFor(() => {
 			const hero = set56Calls[0]?.collections?.posts?.fields.hero;
+			const expectedHero = set56Calls[0]?.expected?.collections?.posts?.fields.hero;
 			// ADM-SET-56.2
-			expect(hero?.type === "conditional" ? Object.keys(hero.options.image?.fields ?? {}) : ["x"]).toEqual([]);
+			expect([
+				hero?.type === "conditional" ? Object.keys(hero.options.image?.fields ?? {}) : ["x"],
+				expectedHero?.type === "conditional" ? Object.keys(expectedHero.options.image?.fields ?? {}) : [],
+			]).toEqual([[], ["cover"]]);
 		});
 		await waitFor(() => {
 			const text = canvas.getByRole("table").textContent ?? "";
@@ -1215,5 +1263,189 @@ export const AdmSet73: Story = {
 		// ADM-SET-73.2
 		expect(set73Calls).toBe(1);
 		set73Release?.();
+	},
+};
+
+let regFieldConflictCalls: SchemaUpdateCall[] = [];
+let regFieldConflictClient: ReturnType<typeof createMemoryClient> | null = null;
+export const RegressionFieldConflictRetryPreservesServerOptionsAndBranches: Story = {
+	name: "회귀: 필드 수정 충돌 후 재시도 시 다른 관리자가 바꾼 max와 새로 추가한 조건부 분기를 보존한다",
+	render: () => {
+		regFieldConflictCalls = [];
+		return (
+			<CollectionsSpyHost
+				schema={() => conditionalHeroSchema()}
+				onClient={(next) => {
+					regFieldConflictClient = next;
+				}}
+				onUpdate={(input) => {
+					regFieldConflictCalls.push(input);
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		await openRowMenu(canvas, "title", "수정");
+		const dialog = await screen.findByRole("dialog");
+		regFieldConflictClient?.updateSnapshot((prev) => ({
+			...prev,
+			schema: {
+				...prev.schema,
+				collections: {
+					...prev.schema.collections,
+					posts: {
+						...prev.schema.collections.posts,
+						fields: {
+							...prev.schema.collections.posts.fields,
+							title: { type: "text", label: "제목", required: true, max: 200 },
+						},
+					},
+				},
+			},
+		}));
+		const nameInput = within(dialog).getByRole("textbox", { name: "이름" });
+		await userEvent.clear(nameInput);
+		await userEvent.type(nameInput, "새 제목");
+		await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+		await within(dialog).findByText(/그사이 다른 곳에서 먼저 저장했어요/);
+		await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+		await waitFor(() =>
+			expect(regFieldConflictCalls[1]?.collections?.posts?.fields.title).toEqual({
+				type: "text",
+				label: "새 제목",
+				description: undefined,
+				required: true,
+				max: 200,
+			}),
+		);
+
+		await openRowMenu(canvas, "hero", "수정");
+		const heroDialog = await screen.findByRole("dialog");
+		regFieldConflictClient?.updateSnapshot((prev) => {
+			const hero = prev.schema.collections.posts.fields.hero;
+			if (hero?.type !== "conditional") return prev;
+			return {
+				...prev,
+				schema: {
+					...prev.schema,
+					collections: {
+						...prev.schema.collections,
+						posts: {
+							...prev.schema.collections.posts,
+							fields: {
+								...prev.schema.collections.posts.fields,
+								hero: {
+									...hero,
+									options: {
+										...hero.options,
+										video: { fields: { url: { type: "text", label: "영상" } } },
+									},
+								},
+							},
+						},
+					},
+				},
+			};
+		});
+		const heroName = within(heroDialog).getByRole("textbox", { name: "이름" });
+		await userEvent.clear(heroName);
+		await userEvent.type(heroName, "메인 히어로");
+		await userEvent.click(within(heroDialog).getByRole("button", { name: "저장" }));
+		await within(heroDialog).findByText(/그사이 다른 곳에서 먼저 저장했어요/);
+		await userEvent.click(within(heroDialog).getByRole("button", { name: "저장" }));
+		await waitFor(() => {
+			const updatedHero = regFieldConflictCalls[3]?.collections?.posts?.fields.hero;
+			expect(updatedHero?.type === "conditional" ? Object.keys(updatedHero.options) : []).toEqual([
+				"image",
+				"quote",
+				"video",
+			]);
+		});
+	},
+};
+
+let regDeletedCalls = 0;
+let regDeletedClient: ReturnType<typeof createMemoryClient> | null = null;
+export const RegressionDeletedTargetBlockedOnRetry: Story = {
+	name: "회귀: 충돌 후 이미 삭제된 컬렉션이나 필드를 다시 저장하면 재생성하지 않고 오류 안내로 차단한다",
+	render: () => {
+		regDeletedCalls = 0;
+		return (
+			<CollectionsSpyHost
+				schema={notesSchema}
+				onClient={(next) => {
+					regDeletedClient = next;
+				}}
+				onUpdate={() => {
+					regDeletedCalls += 1;
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		await userEvent.click(await canvas.findByRole("button", { name: /^메모/ }));
+		await userEvent.click(canvas.getByRole("button", { name: "수정" }));
+		const dialog = await screen.findByRole("dialog");
+		regDeletedClient?.updateSnapshot((prev) => {
+			const { notes: _removed, ...rest } = prev.schema.collections;
+			return { ...prev, schema: { ...prev.schema, collections: rest } };
+		});
+		const nameInput = within(dialog).getByRole("textbox", { name: "이름" });
+		await userEvent.clear(nameInput);
+		await userEvent.type(nameInput, "부활 금지");
+		await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+		await within(dialog).findByText(/그사이 다른 곳에서 먼저 저장했어요/);
+		await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
+		expect(await within(dialog).findByText(/편집하던 대상이 삭제되었거나 구조가 바뀌었어요/)).toBeVisible();
+		expect(regDeletedCalls).toBe(1);
+	},
+};
+
+let regUntouchedCalls: SchemaUpdateCall[] = [];
+export const RegressionUntouchedKeyAndCommaOptionsPreserved: Story = {
+	name: "회귀: 공백이 든 기존 필드 키와 쉼표 포함 선택지는 이름만 수정할 때 원본 그대로 보존된다",
+	render: () => {
+		regUntouchedCalls = [];
+		return (
+			<CollectionsSpyHost
+				schema={() => ({
+					locales: ["ko"],
+					collections: {
+						posts: {
+							label: "글",
+							fields: {
+								" title ": { type: "text", label: "공백 제목" },
+								publisher: { type: "select", label: "출판사", options: ["Editorial, Inc.", "Other"] },
+							},
+						},
+					},
+				})}
+				onUpdate={(input) => {
+					regUntouchedCalls.push(input);
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		await openRowMenu(canvas, "title", "수정");
+		const titleDialog = await screen.findByRole("dialog");
+		const titleName = within(titleDialog).getByRole("textbox", { name: "이름" });
+		await userEvent.clear(titleName);
+		await userEvent.type(titleName, "수정 제목");
+		await userEvent.click(within(titleDialog).getByRole("button", { name: "저장" }));
+		await waitFor(() =>
+			expect(Object.keys(regUntouchedCalls[0]?.collections?.posts?.fields ?? {})).toEqual([" title ", "publisher"]),
+		);
+
+		await openRowMenu(canvas, "publisher", "수정");
+		const pubDialog = await screen.findByRole("dialog");
+		const pubName = within(pubDialog).getByRole("textbox", { name: "이름" });
+		await userEvent.clear(pubName);
+		await userEvent.type(pubName, "발행처");
+		await userEvent.click(within(pubDialog).getByRole("button", { name: "저장" }));
+		await waitFor(() => {
+			const field = regUntouchedCalls[1]?.collections?.posts?.fields.publisher;
+			expect(field?.type === "select" ? field.options : []).toEqual(["Editorial, Inc.", "Other"]);
+		});
 	},
 };
