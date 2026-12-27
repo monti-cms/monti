@@ -1,5 +1,7 @@
-import { Entry, entryMetadata, localeOf } from "@/site/pages";
+import { localeOf } from "@/site/locales";
+import { Article, entryMetadata } from "@/site/pages";
 
+// 빌드할 때는 만들지 않고, 처음 열 때 만들어 다음 발행까지 저장해 둔다.
 export const generateStaticParams = async () => [];
 
 export async function generateMetadata({ params }: { params: Promise<{ locale: string; slug: string }> }) {
@@ -9,5 +11,5 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 
 export default async function Page({ params }: { params: Promise<{ locale: string; slug: string }> }) {
 	const { locale, slug } = await params;
-	return <Entry collection="memo" slug={slug} locale={localeOf(locale)} />;
+	return <Article collection="memo" slug={slug} locale={localeOf(locale)} />;
 }

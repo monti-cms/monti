@@ -1,68 +1,65 @@
-import { CodeTools, homePath, languageLinks, PreviewBar } from "@monti-cms/next";
+import { PreviewBar } from "@monti-cms/admin/next";
 import type { ReactNode } from "react";
-import "@monti-cms/core/render.css";
-import type { SiteTranslation } from "@monti-cms/core";
 import "../app/site.css";
-import { reader } from "@/lib/monti";
-import { NotFoundTop } from "./not-found-top";
+import config from "@/monti.config";
+import { languageLinks, locales, pathIn, sourceLocale } from "./locales";
+import { PickLocale } from "./not-found";
 import { Top } from "./top";
+import { wordsOf } from "./words";
 
-/**
- * The document of every page of the site, in one language: the document's language, the site's styles (under `.site`, so they do not reach
- * the admin's page) and the preview's line. The admin's page has a frame of its own.
- */
+/** 두 언어 묶음(`app/(site)`, `app/[locale]`)의 레이아웃이 함께 쓰는 메타데이터. 상대 주소는 `SITE_URL`로 온전해진다. */
+export const siteMetadata = {
+	title: { default: config.name, template: `%s · ${config.name}` },
+	metadataBase: new URL(process.env.SITE_URL || "http://localhost:3000"),
+};
+
+/** 사이트 페이지의 문서. 초안 미리보기 중이면 끝내는 막대가 아래에 뜬다. 관리자의 문서는 따로 있다(`app/admin/layout.tsx`). */
 export function SiteFrame({ lang, children }: { lang: string; children: ReactNode }) {
+	const words = wordsOf(lang);
 	return (
 		<html lang={lang}>
-			<body>
+			<body className="site">
 				{children}
-				{/* One line while a preview is open, with the way out of it. */}
-				<PreviewBar labels={{ preview: "미리보기", exit: "끝내기" }} />
-				{/* The code blocks' copy button, folded words and code links. */}
-				<CodeTools labels={{ back: "글로 돌아가기" }} />
+				<PreviewBar apiPath="/admin/api" labels={{ preview: words.preview, exit: words.exitPreview }} />
 			</body>
 		</html>
 	);
 }
 
-/**
- * A page of the site: the top line, then what the page shows. The page draws the top line, not the layout: only the page knows which entry
- * it shows, and each language's link goes to that entry in that language (`translations`), or to the language's first page when it is not
- * there in it.
- */
+/** 머리줄과 내용. 어느 글인지는 페이지만 알아서, 언어 전환이 있는 머리줄은 레이아웃이 아니라 페이지가 그린다. */
 export function SitePage({
 	locale,
-	path,
-	translations,
+	paths,
 	children,
 }: {
 	locale: string;
-	/** The page's own address, where its own language's link goes. */
-	path?: string | null;
-	translations?: SiteTranslation[];
+	/** 이 페이지의 언어별 주소. */
+	paths: Record<string, string>;
 	children: ReactNode;
 }) {
-	const locales = reader.locales();
 	return (
-		<div className="site">
-			<Top home={homePath(locales, locale)} links={languageLinks(locales, { locale, path, translations })} />
+		<>
+			<Top home={pathIn(locale, "")} label={wordsOf(locale).languages} links={languageLinks(locale, paths)} />
 			<main>{children}</main>
-		</div>
+		</>
 	);
 }
 
-/** The page of an address with nothing at it (`not-found.tsx`): the same top line, so a visitor can go on from there. */
-export function NotFound() {
-	const locales = reader.locales();
+function notFoundIn(locale: string): ReactNode {
 	return (
-		<div className="site">
-			<NotFoundTop
-				source={locales.source}
-				homes={locales.list.map(({ code, name }) => ({ locale: code, name, href: homePath(locales, code) }))}
-			/>
-			<main>
-				<h1>페이지를 찾을 수 없습니다</h1>
-			</main>
-		</div>
+		<SitePage locale={locale} paths={{}}>
+			<h1>{wordsOf(locale).notFound}</h1>
+		</SitePage>
+	);
+}
+
+/** 없는 주소의 페이지(`not-found.tsx`). 머리줄이 있어 첫 페이지로 갈 수 있다. */
+export function NotFound() {
+	const translated = locales.filter((locale) => locale !== sourceLocale);
+	return (
+		<PickLocale
+			source={notFoundIn(sourceLocale)}
+			pages={Object.fromEntries(translated.map((locale) => [locale, notFoundIn(locale)]))}
+		/>
 	);
 }

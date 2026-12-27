@@ -1,20 +1,21 @@
-import { existsSync } from "node:fs";
-import { codeHighlighter } from "@monti-cms/core/code";
-import { openSite, refreshSite } from "@monti-cms/next";
+import path from "node:path";
+import { attachNextRevalidation } from "@monti-cms/admin/next";
+import { startMonti } from "@monti-cms/core";
 import config from "../monti.config";
+import { db } from "./db";
+import { schema } from "./schema";
 
-// For the repo's flow tests only: while the file `MONTI_REFRESH_DOWN` names is there, refreshing the site's cached pages fails, as it does
-// when the cache cannot be reached, and the delivery is sent again later. A site of your own leaves this out: `openSite(config)` is all of it.
-const down = process.env.MONTI_REFRESH_DOWN;
-const refresh = down
-	? () => {
-			if (existsSync(down)) throw new Error("The site's cache is down.");
-			refreshSite();
-		}
-	: undefined;
+/** 사이트의 Monti. 관리자 API와 페이지가 함께 쓴다. */
+export const monti = startMonti({
+	db,
+	schema,
+	config,
+	schemaFile: path.resolve("monti.schema.ts"),
+	configFile: path.resolve("monti.config.ts"),
+	secret: process.env.MONTI_SECRET || undefined,
+});
 
-// The site's Monti (the admin API runs on it) and the reader its pages read published entries with.
-export const { monti, reader } = openSite(config, { refresh });
-
-// The code blocks' colours: the site's themes and languages, opened once (doc 17). Pages wait for it and hand it to `renderDocument`.
-export const code = codeHighlighter(config.codeBlock);
+// 발행처럼 방문자에게 보이는 쓰기가 끝나면 저장해 둔 페이지를 다시 그리게 한다.
+attachNextRevalidation(monti, {
+	onError: (error, event) => console.error("페이지를 새로 고치지 못했다:", event.operation, error),
+});

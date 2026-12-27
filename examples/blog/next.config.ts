@@ -1,15 +1,18 @@
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
-	// Inside the Monti repo the packages are TypeScript sources; a site that installs them from npm needs none of this line.
-	transpilePackages: ["@monti-cms/core", "@monti-cms/admin", "@monti-cms/ui", "@monti-cms/next", "@monti-cms/ai"],
-	// The database driver and the config loader run as they are on the server.
-	serverExternalPackages: ["pg", "jiti"],
-	// The dev server's pages run in the browser only for the hosts Next knows: `localhost`, and here this machine's other name. A site opened
-	// in development by a LAN address or a tunnel names that host here too, or the admin (drawn in the browser) stays blank.
+	// Monti의 패키지는 TypeScript 소스 그대로라 Next.js가 함께 변환한다.
+	transpilePackages: [
+		"@monti-cms/admin",
+		"@monti-cms/core",
+		"@monti-cms/http",
+		"@monti-cms/render",
+		"@monti-cms/revisions",
+		"@monti-cms/transfer",
+		"@monti-cms/ui",
+	],
+	// 개발 서버를 `localhost` 대신 이 주소로 열어도 관리자가 뜬다.
 	allowedDevOrigins: ["127.0.0.1"],
-	// Two servers of this one folder (the repo's flow tests run a site with a storage and one without) each keep their own build.
-	distDir: process.env.NEXT_DIST_DIR || ".next",
 };
 
 export default config;

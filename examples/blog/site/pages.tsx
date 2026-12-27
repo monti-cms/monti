@@ -1,135 +1,148 @@
-import type { SiteTranslation } from "@monti-cms/core";
-import { type CreateElement, renderDocument, tocOf } from "@monti-cms/core/render";
-import { entryPage, homePath, pageMetadata } from "@monti-cms/next";
+import type { Entry as MontiEntry } from "@monti-cms/core";
+import { MontiDoc, tocOf } from "@monti-cms/render";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { createElement, type ElementType, type ReactNode } from "react";
-import { code, reader } from "@/lib/monti";
-import { blocks, marks } from "../monti/blocks/index";
+import config from "@/monti.config";
+import {
+	allPosts,
+	type Collection,
+	categoryOf,
+	entryAt,
+	entryPath,
+	entryPaths,
+	latestPosts,
+	mediaIn,
+	mediaOf,
+	textOf,
+} from "./content";
 import { SitePage } from "./frame";
+import { locales, pathIn, sourceLocale } from "./locales";
+import { wordsOf } from "./words";
 
-// The pages of the site, each for one language. The routes under `app/(site)` hand them the language of their address: none for Korean (the
-// source language), `/en` and `/ja` for the translations.
+// 사이트의 페이지. 언어 하나를 받아 그린다. 원문은 `app/(site)`가, 번역은 `app/[locale]`이 그 언어로 부른다.
 
-/** React's `createElement` in the shape Monti's drawing asks for: Monti knows no framework. */
-const h: CreateElement<ReactNode> = (type, props, ...children) =>
-	createElement(type as ElementType, props, ...(children as ReactNode[]));
+/** 첫 페이지에 보이는 글의 수. */
+const LATEST = 5;
 
-/** The language of an address, or not found when the site has no such language. A page without one is in the source language. */
-export function localeOf(code?: string): string {
-	const { source, list } = reader.locales();
-	if (code === undefined) return source;
-	// The source language has no prefix: `/ko/posts/…` is no address of this site.
-	if (code === source || !list.some((locale) => locale.code === code)) notFound();
-	return code;
+/** 날짜를 읽는 시간대. 페이지는 서버에서 미리 그리므로 방문자의 시간대 대신 블로그가 있는 곳의 날짜로 적는다. */
+const TIME_ZONE = "Asia/Seoul";
+
+/** 글이 아닌 페이지(첫 페이지 `""`, 글 목록 `"/posts"`)의 언어별 주소. */
+function listPaths(path: "" | "/posts"): Record<string, string> {
+	return Object.fromEntries(locales.map((locale) => [locale, pathIn(locale, path)]));
 }
 
-/**
- * The language a layout draws its document in. A layout refuses no address: Next cannot draw the site's own "not found" page for what a
- * layout refuses, so the page under it does (`localeOf`), and an address in no language of the site is drawn in the source language.
- */
-export function frameLocale(code?: string): string {
-	const { source, list } = reader.locales();
-	return code !== undefined && list.some((locale) => locale.code === code) ? code : source;
+/** 이 페이지의 대표 주소와, 다른 언어에 같은 페이지가 있으면 그 주소들. */
+function addressesOf(locale: string, paths: Record<string, string>): Metadata["alternates"] {
+	const languages = { ...paths, ...(paths[sourceLocale] ? { "x-default": paths[sourceLocale] } : {}) };
+	return { canonical: paths[locale], languages: Object.keys(paths).length > 1 ? languages : undefined };
 }
 
-/** A slug as it is in the address: Next hands a non-ASCII segment over still encoded, and a broken escape is no slug. */
-function decoded(slug: string): string {
-	try {
-		return decodeURIComponent(slug);
-	} catch {
-		return slug;
-	}
+/** 첫 페이지와 글 목록의 메타데이터. 첫 페이지의 제목은 사이트 이름뿐이다. */
+export function listMetadata(locale: string, path: "" | "/posts"): Metadata {
+	const title = path === "" ? { absolute: config.name } : wordsOf(locale).posts;
+	return { title, alternates: addressesOf(locale, listPaths(path)) };
 }
 
-/** A page that is no entry's (the first page, the list of posts), in a language: `under` is its address after the language. */
-function listPage(locale: string, under: "" | "/posts"): { path: string; translations: SiteTranslation[] } {
-	const locales = reader.locales();
-	const at = (code: string) =>
-		under && homePath(locales, code) === "/" ? under : `${homePath(locales, code)}${under}`;
+/** 글 페이지의 메타데이터: 제목, 요약, 표지, 언어별 주소. */
+export async function entryMetadata(collection: Collection, slug: string, locale: string): Promise<Metadata> {
+	const entry = await entryAt(collection, slug, locale);
+	if (entry === null) return {};
+	const cover = await mediaOf(entry.fields.cover);
+	const title = textOf(entry, "title") ?? wordsOf(locale).untitled;
+	const description = textOf(entry, "summary");
 	return {
-		path: at(locale),
-		// The same page in the other languages, where it has an address of its own: with no language in any address (`prefix: "never"`)
-		// every language's page is this one address, and there is no other to name or to switch to.
-		translations: locales.list
-			.filter(({ code }) => code !== locale && at(code) !== at(locale))
-			.map(({ code }) => ({ locale: code, path: at(code) })),
+		title,
+		description,
+		alternates: addressesOf(locale, await entryPaths(entry)),
+		openGraph: { title, description, images: cover ? [cover.url] : undefined },
 	};
 }
 
-/** The search and share values of the first page (`""`) and of the list of posts: its own address, and the same page in each other language. */
-export function listMetadata(locale: string, under: "" | "/posts"): Metadata {
-	const meta = pageMetadata({ title: under ? "글" : "Monti 블로그", locale, ...listPage(locale, under) });
-	// The first page is the site's name alone, not "name · name" (the layout's title template).
-	return under ? meta : { ...meta, title: { absolute: "Monti 블로그" } };
+/** 발행한 날. 아직 발행하지 않은 글(미리보기에서만 보인다)은 초안이라고 적는다. */
+function PublishedDate({ entry, locale }: { entry: MontiEntry; locale: string }) {
+	const date = entry.published_at;
+	if (date === null) return <span>{wordsOf(locale).draft}</span>;
+	const text = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: TIME_ZONE }).format(date);
+	return <time dateTime={date.toISOString()}>{text}</time>;
 }
 
-/** An entry's page's search and share values: its title, a post's summary, its own address, and its pages in the other languages. */
-export async function entryMetadata(
-	collection: "post" | "memo" | "category",
-	slug: string,
-	locale: string,
-): Promise<Metadata> {
-	const found = await reader.entry({ collection, slug: decoded(slug), locale });
-	if (!found || !("entry" in found)) return {};
-	const { entry } = found;
-	const summary = entry.values.summary;
-	return pageMetadata({
-		title: entry.title,
-		...(typeof summary === "string" && summary.trim() !== "" ? { description: summary } : {}),
-		locale,
-		path: entry.path,
-		translations: entry.translations,
-	});
+/** 글의 제목. 주소가 있으면 그리로 가는 링크다. */
+function TitleLink({ entry, locale }: { entry: MontiEntry; locale: string }) {
+	const title = textOf(entry, "title") ?? wordsOf(locale).untitled;
+	const path = entryPath(entry);
+	return path === null ? title : <Link href={path}>{title}</Link>;
 }
 
-const day = (date: Date | null, locale: string) =>
-	date ? new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" }).format(date) : "";
-
-/** The first page: the newest posts. */
-export async function Home({ locale }: { locale: string }) {
-	const { entries } = await reader.page({ collection: "post", locale, limit: 5 });
+function PostList({ posts, locale }: { posts: MontiEntry[]; locale: string }) {
+	if (posts.length === 0) return <p>{wordsOf(locale).noPosts}</p>;
 	return (
-		<SitePage locale={locale} {...listPage(locale, "")}>
-			<h1>Monti 블로그</h1>
-			<PostRows entries={entries} locale={locale} />
-			<p>
-				<Link href={listPage(locale, "/posts").path}>모든 글</Link>
-			</p>
-		</SitePage>
-	);
-}
-
-/** What an entry with no title is called. */
-const UNTITLED = "제목 없음";
-
-function PostRows({ entries, locale }: { entries: Awaited<ReturnType<typeof reader.entries>>; locale: string }) {
-	if (entries.length === 0) return <p>아직 글이 없습니다.</p>;
-	return (
-		<ul className="rows">
-			{entries.map((entry) => (
-				<li key={entry.id}>
-					{entry.path ? <Link href={entry.path}>{entry.title || UNTITLED}</Link> : entry.title || UNTITLED}
-					<time>{day(entry.publishedAt, locale)}</time>
+		<ul className="posts">
+			{posts.map((post) => (
+				<li key={post.id}>
+					<TitleLink entry={post} locale={locale} />
+					<PublishedDate entry={post} locale={locale} />
 				</li>
 			))}
 		</ul>
 	);
 }
 
-/** Every post, newest first. */
-export async function Posts({ locale }: { locale: string }) {
+/** 첫 페이지: 가장 새로운 글들. */
+export async function Home({ locale }: { locale: string }) {
 	return (
-		<SitePage locale={locale} {...listPage(locale, "/posts")}>
-			<h1>글</h1>
-			<PostRows entries={await reader.entries({ collection: "post", locale })} locale={locale} />
+		<SitePage locale={locale} paths={listPaths("")}>
+			<h1>{config.name}</h1>
+			<PostList posts={await latestPosts(locale, LATEST)} locale={locale} />
+			<p>
+				<Link href={pathIn(locale, "/posts")}>{wordsOf(locale).allPosts}</Link>
+			</p>
 		</SitePage>
 	);
 }
 
-/** A post or a note: its title, its table of contents when it has headings, and its body. */
-export async function Entry({
+/** 모든 글. */
+export async function Posts({ locale }: { locale: string }) {
+	return (
+		<SitePage locale={locale} paths={listPaths("/posts")}>
+			<h1>{wordsOf(locale).posts}</h1>
+			<PostList posts={await allPosts(locale)} locale={locale} />
+		</SitePage>
+	);
+}
+
+/** 카테고리와 그 안의 글들. */
+export async function Category({ slug, locale }: { slug: string; locale: string }) {
+	const category = await entryAt("category", slug, locale);
+	if (category === null) notFound();
+	return (
+		<SitePage locale={locale} paths={await entryPaths(category)}>
+			<h1>{textOf(category, "title") ?? wordsOf(locale).untitled}</h1>
+			<PostList posts={await allPosts(locale, category)} locale={locale} />
+		</SitePage>
+	);
+}
+
+/** 본문의 제목들로 만든 목차. 제목이 없으면 그리지 않는다. */
+function Toc({ doc, label }: { doc: NonNullable<MontiEntry["body"]>; label: string }) {
+	const items = tocOf(doc);
+	if (items.length === 0) return null;
+	return (
+		<nav className="toc" aria-label={label}>
+			<ol>
+				{items.map((item) => (
+					<li key={item.id} data-level={item.level}>
+						<a href={`#${item.id}`}>{item.text}</a>
+					</li>
+				))}
+			</ol>
+		</nav>
+	);
+}
+
+/** 글이나 메모 하나: 제목, 날짜와 카테고리, 표지, 목차, 본문. */
+export async function Article({
 	collection,
 	slug,
 	locale,
@@ -138,64 +151,38 @@ export async function Entry({
 	slug: string;
 	locale: string;
 }) {
-	// Not found when there is none, on to the new address when this is an old one, the working copy while its preview is open.
-	const entry = await entryPage(reader, { collection, slug, locale });
-	const toc = entry.doc ? tocOf(entry.doc) : [];
-	const category = entry.relations?.category;
+	const entry = await entryAt(collection, slug, locale);
+	if (entry === null) notFound();
+	const words = wordsOf(locale);
+	const category = await categoryOf(entry);
+	const cover = await mediaOf(entry.fields.cover);
 	return (
-		<SitePage locale={locale} path={entry.path} translations={entry.translations}>
+		<SitePage locale={locale} paths={await entryPaths(entry)}>
 			<article>
-				<h1>{entry.title || UNTITLED}</h1>
+				<h1>{textOf(entry, "title") ?? words.untitled}</h1>
 				<p className="meta">
-					<time>{day(entry.publishedAt, locale)}</time>
-					{category && !Array.isArray(category) ? (
-						// In the category's own language: one with no page in this language is shown from the source language, and its page is there.
-						<Link
-							href={`${category.locale === reader.locales().source ? "" : `/${category.locale}`}/categories/${category.slug}`}
-						>
-							{category.title || UNTITLED}
-						</Link>
-					) : null}
+					<PublishedDate entry={entry} locale={locale} />
+					{category && <TitleLink entry={category} locale={locale} />}
 				</p>
-				{toc.length > 0 ? (
-					<nav aria-label="목차" className="toc">
-						<ol>
-							{toc.map((item) => (
-								<li key={item.id} data-depth={item.depth}>
-									<a href={`#${item.id}`}>{item.text}</a>
-								</li>
-							))}
-						</ol>
-					</nav>
-				) : null}
-				{entry.doc
-					? renderDocument(entry.doc, {
-							blocks,
-							marks,
-							createElement: h,
-							media: entry.media,
-							entryPath: entry.entryPath,
-							code: await code,
-							// The blocks' own words (a callout's kind, "Show more") and the code block's in the entry's language.
-							locale,
-						})
-					: null}
+				{cover?.mime_type.startsWith("image/") && (
+					// biome-ignore lint/performance/noImgElement: 픽셀 크기를 모르는 이미지도 있어 `next/image`를 쓸 수 없다
+					<img
+						className="cover"
+						src={cover.url}
+						alt=""
+						width={cover.width ?? undefined}
+						height={cover.height ?? undefined}
+					/>
+				)}
+				{entry.body && (
+					<>
+						<Toc doc={entry.body} label={words.toc} />
+						<div className="body">
+							<MontiDoc doc={entry.body} media={await mediaIn(entry.body)} footnoteBackLabel={words.footnoteBack} />
+						</div>
+					</>
+				)}
 			</article>
-		</SitePage>
-	);
-}
-
-/** A category: its name and the posts in it. */
-export async function Category({ slug, locale }: { slug: string; locale: string }) {
-	const category = await entryPage(reader, { collection: "category", slug, locale });
-	const posts = (await reader.entries({ collection: "post", locale })).filter((post) => {
-		const of = post.relations?.category;
-		return of && !Array.isArray(of) && of.id === category.id;
-	});
-	return (
-		<SitePage locale={locale} path={category.path} translations={category.translations}>
-			<h1>{category.title || UNTITLED}</h1>
-			<PostRows entries={posts} locale={locale} />
 		</SitePage>
 	);
 }
