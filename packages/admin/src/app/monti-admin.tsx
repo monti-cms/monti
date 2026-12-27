@@ -2,7 +2,7 @@ import type { HttpClientOptions, HttpFetch } from "@monti-cms/http/client";
 import { TooltipProvider } from "@monti-cms/ui";
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type RouterHistory, RouterProvider } from "@tanstack/react-router";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { AdminPlugin } from "../entities/plugin/plugin.ts";
 import { PluginsProvider } from "../entities/plugin/ui/plugins-provider.tsx";
 import { sessionQueries } from "../entities/session/api/queries.ts";
@@ -154,11 +154,16 @@ function AdminSession({ baseUrl, credentials, fetch, headers, transport, history
 	return <MontiAdminApp {...session} history={history} plugins={plugins} />;
 }
 
-/**
- * 관리자 앱 한 벌: 해시 라우터, 말, 개인 설정, 서버 HTTP API에 붙는 데이터 클라이언트와 쿼리 캐시. 사이트(예: `@monti-cms/next`)는
- * 이것 하나를 페이지에 놓는다. 서버 주소나 쿠키 정책이 바뀌면 `key`로 연결을 통째로 새로 만든다.
- */
-export function MontiAdmin({ baseUrl = "/api", credentials = "same-origin", ...callbacks }: MontiAdminProps) {
+/** 서버 렌더와 하이드레이션의 첫 렌더에서만 `false`다. 처음부터 브라우저에서 그리면 바로 `true`다. */
+const useInBrowser = () =>
+	useSyncExternalStore(
+		() => () => {},
+		() => true,
+		() => false,
+	);
+
+/** 브라우저의 주소에 붙은 히스토리 하나로 연결을 연다. 서버 주소나 쿠키 정책이 바뀌면 `key`로 연결을 통째로 새로 만든다. */
+function BrowserAdmin({ baseUrl = "/api", credentials = "same-origin", ...callbacks }: MontiAdminProps) {
 	const [history] = useState(createAdminHashHistory);
 	return (
 		<AdminSession
@@ -169,4 +174,12 @@ export function MontiAdmin({ baseUrl = "/api", credentials = "same-origin", ...c
 			{...callbacks}
 		/>
 	);
+}
+
+/**
+ * 관리자 앱 한 벌: 해시 라우터, 말, 개인 설정, 서버 HTTP API에 붙는 데이터 클라이언트와 쿼리 캐시. 사이트(예:
+ * `@monti-cms/admin/next`)는 이것 하나를 페이지에 놓는다. 주소와 저장소를 읽는 화면이라 서버에서는 아무것도 그리지 않는다.
+ */
+export function MontiAdmin(props: MontiAdminProps) {
+	return useInBrowser() ? <BrowserAdmin {...props} /> : null;
 }
