@@ -14,6 +14,7 @@ export type TaskKind =
 	| "trash"
 	| "preview"
 	| "setSourceLocale"
+	| "replaceEntry"
 	| "removeLocale";
 
 /** 동시 수정 충돌: 다시 읽은 최신본과 내 수정본의 비교. */
@@ -165,7 +166,7 @@ export function staleConflict(s: SessionState, latest: Entry, collection: Collec
 
 export const slugRejected = (s: SessionState): SessionState => ({ ...s, slugTaken: true });
 
-/** 최신본 불러오기 · 발행본으로 되돌리기: 초안을 그 글로 통째로 바꾸고 충돌 창을 닫는다. */
+/** 최신본 불러오기 · 발행본으로 되돌리기 · 플러그인의 글 바꾸기: 초안을 그 글로 통째로 바꾸고 충돌 창을 닫는다. */
 export function replaced(s: SessionState, entry: Entry, hasBody: boolean): SessionState {
 	const saved = draftFromEntry(entry, hasBody);
 	return {

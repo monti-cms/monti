@@ -40,7 +40,7 @@ export function StatusBarScope({ children }: { children: ReactNode }) {
 /** 지금 화면의 맥락을 상태 줄 플러그인에 알린다. 초안은 고칠 때마다 새 값이 간다. */
 export function useStatusBarContext(context: AdminPluginContext) {
 	const { setContext } = useStatusBarActions();
-	const { screen, collection, entryId, locale, draft } = context;
+	const { screen, collection, collectionSchema, entryId, locale, entry, isDirty, draft } = context;
 	const slug = draft?.slug;
 	const fields = draft?.fields;
 	const body = draft?.body;
@@ -49,11 +49,14 @@ export function useStatusBarContext(context: AdminPluginContext) {
 		setContext({
 			screen,
 			collection,
+			collectionSchema,
 			entryId,
 			locale,
+			entry,
+			isDirty,
 			...(hasDraft ? { draft: { slug: slug ?? null, fields: fields ?? {}, body } } : {}),
 		});
-	}, [setContext, screen, collection, entryId, locale, hasDraft, slug, fields, body]);
+	}, [setContext, screen, collection, collectionSchema, entryId, locale, entry, isDirty, hasDraft, slug, fields, body]);
 }
 
 /** 편집 화면의 확인할 일 수를 상태 줄에 알린다. `null`이거나 화면이 떠나면 단추와 열린 창이 사라진다. */

@@ -18,10 +18,9 @@ import { usePref } from "../../../shared/settings/prefs.ts";
 import { swallowClickOfThisPress } from "../../../shared/ui/swallow-click.ts";
 import { useOptionalAiDock } from "../../ai/api/ai-dock.tsx";
 import { usePluginApi } from "../api/plugin-api.ts";
-import { type ResolvedStatusBarItem, reorderStatusBarKeys } from "../model/status-bar.ts";
-import type { AdminStatusBarItem } from "../plugin.ts";
+import { reorderStatusBarKeys } from "../model/status-bar.ts";
 import { PluginErrorBoundary } from "./plugin-error-boundary.tsx";
-import { useStatusBarActions, useStatusBarState } from "./status-bar-store.tsx";
+import { type StatusBarTool, useStatusBarActions, useStatusBarState } from "./status-bar-store.tsx";
 
 // 앱 공통 상태 줄: 왼쪽은 지금 화면이 꽂은 언어 메뉴와 발행 상태, 오른쪽은 끌어 놓아 차례를 바꾸는 플러그인 단추,
 // 편집 화면의 `확인할 일`, 맨 끝의 Monti 단추.
@@ -46,12 +45,13 @@ function PluginButtonBase({
 	badgeCount,
 	onStepMove,
 }: {
-	resolved: ResolvedStatusBarItem<AdminStatusBarItem>;
+	resolved: StatusBarTool;
 	badgeCount?: number;
 	onStepMove: (key: string, delta: -1 | 1) => void;
 }) {
-	const { popup } = useStatusBarState();
-	const { toggle } = useStatusBarActions();
+	const { popup, editorView } = useStatusBarState();
+	const { toggle, toggleEditorView } = useStatusBarActions();
+	const isView = "Component" in resolved.item;
 	const drag = useDraggable({ id: resolved.key });
 	const drop = useDroppable({ id: resolved.key });
 	const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -70,10 +70,10 @@ function PluginButtonBase({
 			icon={resolved.item.icon}
 			label={resolved.label}
 			badgeCount={positiveBadge(badgeCount)}
-			active={popup === `plugin:${resolved.key}`}
+			active={isView ? editorView?.key === resolved.key : popup === `plugin:${resolved.key}`}
 			dragging={drag.isDragging}
 			onKeyDown={handleKeyDown}
-			onClick={() => toggle(`plugin:${resolved.key}`)}
+			onClick={() => (isView ? toggleEditorView(resolved.key) : toggle(`plugin:${resolved.key}`))}
 		/>
 	);
 }
@@ -83,7 +83,7 @@ function PluginButtonWithBadge({
 	onStepMove,
 	badgesRef,
 }: {
-	resolved: ResolvedStatusBarItem<AdminStatusBarItem>;
+	resolved: StatusBarTool;
 	onStepMove: (key: string, delta: -1 | 1) => void;
 	badgesRef: MutableRefObject<Map<string, number | undefined>>;
 }) {
@@ -99,7 +99,7 @@ function PluginButtonFallback({
 	onStepMove,
 	badgesRef,
 }: {
-	resolved: ResolvedStatusBarItem<AdminStatusBarItem>;
+	resolved: StatusBarTool;
 	onStepMove: (key: string, delta: -1 | 1) => void;
 	badgesRef: MutableRefObject<Map<string, number | undefined>>;
 }) {
@@ -113,7 +113,7 @@ function PluginButton({
 	onStepMove,
 	badgesRef,
 }: {
-	resolved: ResolvedStatusBarItem<AdminStatusBarItem>;
+	resolved: StatusBarTool;
 	onStepMove: (key: string, delta: -1 | 1) => void;
 	badgesRef: MutableRefObject<Map<string, number | undefined>>;
 }) {

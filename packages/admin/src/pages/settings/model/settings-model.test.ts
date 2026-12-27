@@ -142,6 +142,23 @@ describe("상태 줄 도구 개인 설정 계산", () => {
 		expect(toggled.hidden).toEqual([]);
 	});
 
+	it("편집기 전체 화면 모드 단추도 상태 줄 도구로 함께 정리한다", () => {
+		const withView: PluginSpec[] = [
+			{
+				name: "revisions",
+				statusBar: [{ id: "main", label: "팝업" }],
+				editorViews: [{ id: "history", label: "이력" }],
+			},
+			{ name: "seo", editorViews: [{ id: "main", label: "SEO" }] },
+		];
+		const list = listAdminStatusBarTools(withView, { order: ["seo:main"], hidden: ["revisions:history"] });
+		expect(list.map(({ key, label, visible }) => [key, label, visible])).toEqual([
+			["seo:main", "SEO", true],
+			["revisions:main", "팝업", true],
+			["revisions:history", "이력", false],
+		]);
+	});
+
 	it("회귀: 함수형·오류 상태 줄 라벨, 상태 줄 없는 플러그인, 범위 밖 이동과 중복 숨김을 안전하게 처리한다", () => {
 		const mixed: PluginSpec[] = [
 			{ name: "empty" },

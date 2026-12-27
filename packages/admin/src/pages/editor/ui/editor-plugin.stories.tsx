@@ -1,0 +1,231 @@
+// 플러그인이 편집 중인 글에 닿는 길: 상태 줄 맥락, `api.replaceEntry`, 편집기 전체 화면 모드.
+
+import { Button } from "@monti-cms/ui";
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import type { Entry } from "../../../data/types.ts";
+import {
+	type AdminPlugin,
+	type AdminPluginPopupProps,
+	defineAdminPlugin,
+	type PluginEntryWrite,
+} from "../../../entities/plugin/plugin.ts";
+import { PluginsProvider } from "../../../entities/plugin/ui/plugins-provider.tsx";
+import type { AdminClient } from "../../../shared/api/client.ts";
+import { BASE_TIME, ENTRY_ID, PUBLISHED_ID, seedFixtures } from "./story-fixtures.ts";
+import { EditorHarness, isSaved, press, pressSave } from "./story-harness.tsx";
+
+const meta: Meta<typeof EditorHarness> = {
+	title: "Tests/Editor/Plugin",
+	component: EditorHarness,
+	parameters: { layout: "fullscreen" },
+	beforeEach: () => localStorage.clear(),
+};
+
+export default meta;
+type Story = StoryObj<typeof EditorHarness>;
+
+const editor =
+	(plugins: readonly AdminPlugin[], id: string, makeClient: () => AdminClient = seedFixtures) =>
+	() => (
+		<PluginsProvider plugins={plugins}>
+			<EditorHarness client={makeClient()} collection="posts" id={id} autosaveDelayMs={600_000} />
+		</PluginsProvider>
+	);
+
+const titleBox = () => screen.findByRole<HTMLTextAreaElement>("textbox", { name: "제목" });
+const openPopup = async (name: string) => {
+	await press(name);
+	return within(await screen.findByRole("region", { name }));
+};
+
+const contextPlugin = defineAdminPlugin({
+	name: "context",
+	statusBar: [
+		{
+			id: "main",
+			label: "맥락",
+			Popup: ({ context: { collectionSchema, entry, isDirty } }) => (
+				<ul>
+					<li>스키마: {Object.keys(collectionSchema?.fields ?? {}).join(",")}</li>
+					<li>고친 시각: {entry?.updated_at}</li>
+					<li>발행 시각: {entry?.published_at}</li>
+					<li>상태: {JSON.stringify(entry?.locales)}</li>
+					<li>미저장: {String(isDirty)}</li>
+				</ul>
+			),
+		},
+	],
+});
+
+export const ContextReachesPlugin: Story = {
+	name: "ADM-EDT-46 편집 화면의 상태 줄 플러그인은 열린 글의 스키마와 서버 상태와 미저장 여부를 받는다",
+	render: editor([contextPlugin], PUBLISHED_ID),
+	play: async () => {
+		const title = await titleBox();
+		const popup = await openPopup("맥락");
+		const at = new Date(BASE_TIME).toISOString();
+		// ADM-EDT-46.1
+		expect(popup.getByText(/^스키마: title,summary/)).toBeVisible();
+		// ADM-EDT-46.2
+		expect(popup.getByText(`고친 시각: ${at}`)).toBeVisible();
+		// ADM-EDT-46.2
+		expect(popup.getByText(`발행 시각: ${at}`)).toBeVisible();
+		// ADM-EDT-46.2
+		expect(popup.getByText('상태: {"ko":"published"}')).toBeVisible();
+		// ADM-EDT-46.3
+		expect(popup.getByText("미저장: false")).toBeVisible();
+		await userEvent.type(title, "!");
+		// ADM-EDT-46.3
+		expect(await popup.findByText("미저장: true")).toBeVisible();
+	},
+};
+
+/** 단추를 누르면 `write`로 글을 바꾸는 플러그인. 거절되면 그 까닭을 팝업에 적는다. */
+function replacePlugin(write: (entry: Entry, expectedUpdatedAt: string) => ReturnType<PluginEntryWrite>) {
+	function ReplacePopup({ context, api }: AdminPluginPopupProps) {
+		return (
+			<Button
+				onClick={(event) => {
+					const note = event.currentTarget;
+					void api
+						.replaceEntry((expected) => write(context.entry as Entry, expected))
+						.catch(() => note.setAttribute("aria-description", "거절됨"));
+				}}
+			>
+				글 바꾸기
+			</Button>
+		);
+	}
+	return defineAdminPlugin({ name: "replace", statusBar: [{ id: "main", label: "바꾸기", Popup: ReplacePopup }] });
+}
+
+const replacedEntry = (entry: Entry): Entry => ({
+	...entry,
+	slug: "replaced-slug",
+	fields: { ...entry.fields, title: "플러그인이 바꾼 제목" },
+	updated_at: new Date(BASE_TIME + 60_000).toISOString(),
+});
+
+export const ReplaceReturnsToDraft: Story = {
+	name: "ADM-EDT-47 상태 줄 플러그인이 편집 중인 글을 교체하면 초안 보기로 돌아오며 새 내용이 즉시 반영된다",
+	render: editor([replacePlugin(async (entry) => replacedEntry(entry))], ENTRY_ID),
+	play: async ({ canvasElement }) => {
+		await titleBox();
+		await press("발행 및 글 작업");
+		await userEvent.click(await screen.findByRole("menuitem", { name: "발행본 보기" }));
+		await screen.findByRole("button", { name: "이 버전으로 되돌리기" });
+		await (await openPopup("바꾸기")).findByRole("button", { name: "글 바꾸기" });
+		await press("글 바꾸기");
+		const title = await titleBox();
+		// ADM-EDT-47.1
+		expect(screen.queryByRole("button", { name: "이 버전으로 되돌리기" })).toBeNull();
+		// ADM-EDT-47.2
+		await waitFor(() => expect(title).toHaveValue("플러그인이 바꾼 제목"));
+		// ADM-EDT-47.3
+		expect(isSaved(canvasElement)).toBe(true);
+	},
+};
+
+export const OtherEntryIsRefused: Story = {
+	name: "ADM-EDT-48 상태 줄 플러그인이 다른 글이나 다른 언어를 돌려주면 열려 있는 편집기 내용은 바뀌지 않는다",
+	render: editor([replacePlugin(async (entry) => ({ ...replacedEntry(entry), id: PUBLISHED_ID }))], ENTRY_ID),
+	play: async () => {
+		const title = await titleBox();
+		const popup = await openPopup("바꾸기");
+		await userEvent.click(popup.getByRole("button", { name: "글 바꾸기" }));
+		await waitFor(() => {
+			if (!popup.getByRole("button", { name: "글 바꾸기" }).hasAttribute("aria-description"))
+				throw new Error("아직 거절되지 않았다");
+		});
+		// ADM-EDT-48.1
+		expect(title).toHaveValue("고친 제목");
+	},
+};
+
+const serial = (() => {
+	const seen: { expected: string[]; saved: string | null; release: () => void } = {
+		expected: [],
+		saved: null,
+		release: () => undefined,
+	};
+	const plugin = replacePlugin(async (entry, expected) => {
+		seen.expected.push(expected);
+		return replacedEntry(entry);
+	});
+	const makeClient = (): AdminClient => {
+		const base = seedFixtures();
+		const held = new Promise<void>((resolve) => {
+			seen.release = resolve;
+		});
+		seen.expected = [];
+		return {
+			...base,
+			entries: {
+				...base.entries,
+				update: async (input) => {
+					await held;
+					const saved = await base.entries.update(input);
+					seen.saved = Array.isArray(saved) ? null : saved.updated_at;
+					return saved;
+				},
+			},
+		};
+	};
+	return { seen, render: editor([plugin], ENTRY_ID, makeClient) };
+})();
+
+export const ReplaceWaitsForSave: Story = {
+	name: "ADM-EDT-49 편집기 저장이 진행 중일 때 플러그인이 글 교체를 요청하면 저장이 끝난 뒤 최신 시점으로 이어서 실행된다",
+	render: serial.render,
+	play: async ({ canvasElement }) => {
+		const title = await titleBox();
+		await userEvent.type(title, "!");
+		await pressSave(canvasElement);
+		const popup = await openPopup("바꾸기");
+		await userEvent.click(popup.getByRole("button", { name: "글 바꾸기" }));
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		// ADM-EDT-49.1
+		expect(serial.seen.expected).toEqual([]);
+		serial.seen.release();
+		// ADM-EDT-49.2
+		await waitFor(() => expect(title).toHaveValue("플러그인이 바꾼 제목"));
+		// ADM-EDT-49.2
+		expect(serial.seen.expected).toEqual([serial.seen.saved]);
+	},
+};
+
+const historyPlugin = defineAdminPlugin({
+	name: "history",
+	editorViews: [
+		{
+			id: "main",
+			label: "이력",
+			menuLabel: "발행 이력",
+			Component: ({ onClose }) => (
+				<section aria-label="이력 화면">
+					<Button onClick={onClose}>초안으로 돌아가기</Button>
+				</section>
+			),
+		},
+	],
+});
+
+export const OpensEditorViewFromMenu: Story = {
+	name: "ADM-EDT-50 편집기 상단 메뉴에서 플러그인 전체 화면 모드를 열고 초안으로 돌아올 수 있다",
+	render: editor([historyPlugin], ENTRY_ID),
+	play: async () => {
+		const title = await titleBox();
+		await press("발행 및 글 작업");
+		await userEvent.click(await screen.findByRole("menuitem", { name: "발행 이력" }));
+		// ADM-EDT-50.1
+		expect(await screen.findByRole("region", { name: "이력 화면" })).toBeVisible();
+		// ADM-EDT-50.1
+		expect(title).not.toBeVisible();
+		await press("초안으로 돌아가기");
+		// ADM-EDT-50.2
+		expect(screen.queryByRole("region", { name: "이력 화면" })).toBeNull();
+		// ADM-EDT-50.2
+		expect(title).toBeVisible();
+	},
+};

@@ -5,7 +5,9 @@ import type {
 	AdminDiagnostic,
 	AdminPluginApi,
 	AdminPluginContext,
+	EditorViewSpec,
 	PluginCallOptions,
+	PluginEntryWrite,
 	PluginInvalidateScope,
 	PluginPageSpec,
 	PluginResource,
@@ -21,6 +23,7 @@ export type {
 	AdminPluginApi,
 	AdminPluginContext,
 	PluginCallOptions,
+	PluginEntryWrite,
 	PluginInvalidateScope,
 	PluginResource,
 };
@@ -65,14 +68,39 @@ export interface AdminPluginSettingsTab extends PluginPageSpec {
 	Component: ComponentType<AdminPluginPageProps>;
 }
 
+/** 편집기 전체 화면 모드가 받는 것: 편집 화면의 맥락, 데이터 API, 초안 편집으로 돌아가기. */
+export interface AdminPluginEditorViewProps {
+	context: AdminPluginContext;
+	api: AdminPluginApi;
+	onClose: () => void;
+}
+
+/**
+ * 편집기를 통째로 쓰는 전체 화면 모드 하나. `발행 및 글 작업` 메뉴와 상태 줄 단추에서 연다. 열려 있는 동안 자동 저장을 멈추고,
+ * `api.replaceEntry`가 끝나거나 `onClose`를 부르면 초안 편집으로 돌아간다. 화면 틀(`EditorShell` · `EditorTopbar`)은 직접 세운다.
+ */
+export interface AdminPluginEditorView extends EditorViewSpec {
+	icon?: LucideIcon;
+	/** React 훅으로 배지 숫자를 계산한다. `0` 이하와 `undefined`는 숨긴다. */
+	useBadge?: (api: AdminPluginApi, context: AdminPluginContext) => number | undefined;
+	Component: ComponentType<AdminPluginEditorViewProps>;
+}
+
 /** 화면 확장 플러그인. `name`이 겹치면 먼저 등록한 것만 쓴다. */
 export interface AdminPlugin
-	extends PluginSpec<AdminStatusBarItem, AdminPluginPage, AdminPluginToolsTab, AdminPluginSettingsTab> {
+	extends PluginSpec<
+		AdminStatusBarItem,
+		AdminPluginPage,
+		AdminPluginToolsTab,
+		AdminPluginSettingsTab,
+		AdminPluginEditorView
+	> {
 	name: string;
 	pages?: readonly AdminPluginPage[];
 	toolsTabs?: readonly AdminPluginToolsTab[];
 	settingsTabs?: readonly AdminPluginSettingsTab[];
 	statusBar?: readonly AdminStatusBarItem[];
+	editorViews?: readonly AdminPluginEditorView[];
 	diagnoseEntry?: (context: AdminDiagnoseContext) => readonly AdminDiagnostic[];
 }
 

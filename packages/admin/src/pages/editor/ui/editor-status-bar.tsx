@@ -1,4 +1,4 @@
-import { PopupList, PopupListItem, PopupListSeparator } from "@monti-cms/ui";
+import { MenuItem, MenuSeparator, PopupList, PopupListItem, PopupListSeparator } from "@monti-cms/ui";
 import { Fragment, useMemo } from "react";
 import { collectPluginDiagnostics } from "../../../entities/plugin/model/diagnostics.ts";
 import type { AdminPluginContext } from "../../../entities/plugin/model/types.ts";
@@ -8,11 +8,14 @@ import {
 	useStatusBarContext,
 	useStatusBarIssues,
 } from "../../../entities/plugin/ui/status-bar-scope.tsx";
+import { useStatusBarActions, useStatusBarState } from "../../../entities/plugin/ui/status-bar-store.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { describeBodyBlock, placedBlocks } from "../model/body-block-label.ts";
 import { buildEditorIssues, type EditorIssue, type EditorIssues, issueGroup } from "../model/editor-issues.ts";
+import { isDirty, isNewEntry } from "../model/editor-session.ts";
 import type { useEditorController } from "./use-editor-controller.ts";
 import type { EditorTranslation } from "./use-editor-translation.ts";
+import { usePluginEntry } from "./use-plugin-entry.ts";
 
 // 편집 화면이 앱 공통 상태 줄에 알리는 것: 지금 글의 맥락(고치는 초안 포함)과 `확인할 일`(번역 확인 + 플러그인 진단).
 
@@ -32,19 +35,24 @@ function editorContext({ ctrl, collection, id, locale }: UseEditorStatusBarInput
 	return {
 		screen: "editor",
 		collection,
+		collectionSchema: ctrl.data.collection,
 		entryId: state.entry.id,
 		locale: state.entry.locale,
+		entry: isNewEntry(state) ? undefined : state.entry,
+		isDirty: isDirty(state),
 		draft: { slug, fields, body },
 	};
 }
 
-/** 맥락을 알리고, 초안을 고치는 동안 플러그인 진단과 번역 확인을 모아 `확인할 일` 단추를 세운다. 발행본 보기에서는 없다. */
+/** 맥락을 알리고, 초안을 고치는 동안 플러그인 진단과 번역 확인을 모아 `확인할 일` 단추를 세운다. 발행본 보기와 플러그인의 전체 화면 모드에서는 없다. */
 export function useEditorStatusBar(input: UseEditorStatusBarInput): EditorIssues {
 	const { ctrl, translation, collection } = input;
 	const plugins = usePlugins();
 	useStatusBarContext(editorContext(input));
 	const { state, data, session, isPublishedView } = ctrl;
-	const editing = Boolean(session && state && data.collection) && !isPublishedView;
+	const { editorView } = useStatusBarState();
+	usePluginEntry(session, ctrl.showDraft);
+	const editing = Boolean(session && state && data.collection) && !isPublishedView && editorView === null;
 	const entry = state?.entry;
 	const draft = state?.draft;
 	const schema = data.collection;
@@ -73,6 +81,23 @@ export function useEditorStatusBar(input: UseEditorStatusBarInput): EditorIssues
 		editing && issues.items.length > 0 ? { count: issues.items.length, warning: issues.hasWarning } : null,
 	);
 	return issues;
+}
+
+/** `발행 및 글 작업` 메뉴에서 여는 플러그인의 전체 화면 모드들. */
+export function EditorViewItems() {
+	const { editorViews } = useStatusBarState();
+	const { toggleEditorView } = useStatusBarActions();
+	if (editorViews.length === 0) return null;
+	return (
+		<>
+			{editorViews.map((view) => (
+				<MenuItem key={view.key} onClick={() => toggleEditorView(view.key)}>
+					{view.menuLabel}
+				</MenuItem>
+			))}
+			<MenuSeparator />
+		</>
+	);
 }
 
 /** 번역 상태마다 갈래 이름의 결. 원문이 사라진 것은 `RemovedSourcePopover`와 같은 빨강이다. */

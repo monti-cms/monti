@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Block } from "../../../data/types.ts";
+import { diffWords } from "../../../shared/lib/text-diff.ts";
 import { comparableText } from "./source-doc.ts";
 import { mediaIdsInValue } from "./source-value.ts";
-import { diffWords } from "./text-diff.ts";
 
 const text = (value: string) => ({ type: "text" as const, text: value });
 

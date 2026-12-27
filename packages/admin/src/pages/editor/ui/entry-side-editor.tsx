@@ -196,7 +196,7 @@ function SideEditor({
 									isPersisted={isPersisted}
 									dirty={isDirty(state)}
 									onViewPublished={() => setVersion("published")}
-									localeItems={translation.entry ? <SideLocaleMenuItems translation={translation} /> : undefined}
+									extraItems={translation.entry ? <SideLocaleMenuItems translation={translation} /> : undefined}
 									{...ctrl.publishProps}
 								/>
 							</div>

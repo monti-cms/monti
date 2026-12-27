@@ -57,7 +57,7 @@ export function StatusBarFloating() {
 		);
 	}
 	const open = items.find((item) => `plugin:${item.key}` === popup);
-	if (!open) return null;
+	if (!open || !("Popup" in open.item)) return null;
 	const { Popup } = open.item;
 	const target = `plugin:${open.key}` as const;
 	const closeOwn = () => closeIf(target, popupSeq);

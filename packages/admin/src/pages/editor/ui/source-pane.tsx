@@ -11,9 +11,9 @@ import {
 import { Fragment, useMemo, useState } from "react";
 import type { Doc, Entry, TranslationStatus } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { diffWords } from "../../../shared/lib/text-diff.ts";
 import { TITLE_ALIGN_KEY } from "../model/row-align.ts";
 import { insertAfter } from "../model/source-copy.ts";
-import { diffWords } from "../model/text-diff.ts";
 import { type SourceUnit, sourceUnits } from "../model/translation-model.ts";
 import { BodyEditor } from "./body-editor.tsx";
 import type { SourceMark } from "./engine/source-decorations.ts";

@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { type AdminCall, observeAdminCall } from "../../../shared/api/call.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { useOptionalAdminCall } from "../../../shared/api/provider.tsx";
+import { useLanguage } from "../../../shared/i18n/i18n.tsx";
 import {
 	checkPluginResourceName,
 	invalidateKeyOf,
@@ -10,6 +11,7 @@ import {
 	isValidPluginActionName,
 } from "../model/api-guard.ts";
 import type { AdminPluginApi, PluginCallOptions, PluginInvalidateScope, PluginResource } from "../model/types.ts";
+import { rejectReplaceEntry, useEntryReplacer } from "./entry-replacer.tsx";
 
 // 플러그인 UI에 건네는 안전한 데이터 API: 인증 리소스·잘못된 이름·예약 속성을 차단하고 오류를 정규화한다.
 
@@ -17,10 +19,19 @@ const NO_CALL: AdminCall = async ({ resource, action }) => {
 	throw new AdminClientError("NOT_FOUND", `클라이언트 없이 작업을 호출할 수 없다: ${resource}.${action}`);
 };
 
-/** `AdminCall`과 `QueryClient`로 플러그인용 `AdminPluginApi`를 만든다. */
-export function createPluginApi(call: AdminCall, queryClient: QueryClient): AdminPluginApi {
+/** `AdminCall`과 `QueryClient`로 플러그인용 `AdminPluginApi`를 만든다. 화면 쪽 값(표시 언어 · 열린 편집기)은 따로 준다. */
+export function createPluginApi(
+	call: AdminCall,
+	queryClient: QueryClient,
+	{
+		language = "ko",
+		replaceEntry = rejectReplaceEntry,
+	}: Partial<Pick<AdminPluginApi, "language" | "replaceEntry">> = {},
+): AdminPluginApi {
 	const safeCall = observeAdminCall(call);
 	return {
+		language,
+		replaceEntry,
 		resource<T extends object = Record<string, (input?: unknown) => Promise<unknown>>>(
 			name: string,
 		): PluginResource<T> {
@@ -65,5 +76,14 @@ export function createPluginApi(call: AdminCall, queryClient: QueryClient): Admi
 export function usePluginApi(): AdminPluginApi {
 	const call = useOptionalAdminCall() ?? NO_CALL;
 	const queryClient = useQueryClient();
-	return useMemo(() => createPluginApi(call, queryClient), [call, queryClient]);
+	const language = useLanguage();
+	const replacer = useEntryReplacer();
+	return useMemo(
+		() =>
+			createPluginApi(call, queryClient, {
+				language,
+				replaceEntry: (write) => (replacer?.current ?? rejectReplaceEntry)(write),
+			}),
+		[call, queryClient, language, replacer],
+	);
 }

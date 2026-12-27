@@ -213,6 +213,7 @@ export function useEditorController({
 	return {
 		version,
 		setVersion,
+		showDraft,
 		isPublishedView,
 		data,
 		session,

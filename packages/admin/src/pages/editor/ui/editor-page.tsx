@@ -3,6 +3,7 @@ import { type Dispatch, type SetStateAction, useRef, useState } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { MediaWorkspace } from "../../../entities/media/ui/media-workspace.tsx";
+import { EditorViewHost } from "../../../entities/plugin/ui/editor-view-host.tsx";
 import { StatusBarScope, StatusBarStart } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { PublishCopyScope } from "../../../entities/schema/ui/publish-copy.tsx";
 import { isDirty, saveStatus } from "../model/editor-session.ts";
@@ -15,7 +16,7 @@ import {
 	EntryStatusMeta,
 	PublishedEntryView,
 } from "./editor-states.tsx";
-import { EditorIssuesList, useEditorStatusBar } from "./editor-status-bar.tsx";
+import { EditorIssuesList, EditorViewItems, useEditorStatusBar } from "./editor-status-bar.tsx";
 import { EditorHeaderBar } from "./editor-topbar-controls.tsx";
 import { fieldSourceNote } from "./field-source-note.tsx";
 import type { LeaveGuard } from "./leave-guard.ts";
@@ -74,16 +75,18 @@ function EditorPageBody(props: EditorPageProps) {
 	});
 	return (
 		<MediaWorkspace>
-			<EditorScreen
-				key={key}
-				{...props}
-				adopt={adopt}
-				pushToast={pushToast}
-				settingsOpen={settingsOpen}
-				setSettingsOpen={setSettingsOpen}
-				sourceAligned={sourceAligned}
-				setSourceAligned={setSourceAligned}
-			/>
+			<EditorViewHost>
+				<EditorScreen
+					key={key}
+					{...props}
+					adopt={adopt}
+					pushToast={pushToast}
+					settingsOpen={settingsOpen}
+					setSettingsOpen={setSettingsOpen}
+					sourceAligned={sourceAligned}
+					setSourceAligned={setSourceAligned}
+				/>
+			</EditorViewHost>
 			<EditorToastView toast={toast} />
 		</MediaWorkspace>
 	);
@@ -220,6 +223,7 @@ function EditorScreen({
 					onVersionChange={setVersion}
 					onPreview={() => void ctrl.preview()}
 					onToggleSettings={() => setSettingsOpen((prev) => !prev)}
+					extraItems={isPersisted ? <EditorViewItems /> : undefined}
 					{...ctrl.publishProps}
 				/>
 				<TranslationFrame

@@ -117,11 +117,15 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		}, autosaveDelayMs);
 	};
 
-	function enqueue<T>(kind: TaskKind, run: () => Promise<T>): Promise<T | null> {
+	function inLine<T>(kind: TaskKind, run: () => Promise<T>): Promise<T> {
 		update((s) => queued(s, kind));
 		const done = line.then(run).finally(() => update((s) => finished(s, kind)));
 		line = done.catch(() => undefined);
-		return done.then(
+		return done;
+	}
+
+	function enqueue<T>(kind: TaskKind, run: () => Promise<T>): Promise<T | null> {
+		return inLine(kind, run).then(
 			(value) => (attached ? value : null),
 			(error: unknown) => {
 				notify({ kind: "error", error });
@@ -218,6 +222,7 @@ export function createEditorSession(input: EditorSessionInput): EditorSession {
 		invalidate,
 		invalidateTrash,
 		forgetLocale,
+		inLine,
 		enqueue,
 		ensureSaved,
 		sendSave,

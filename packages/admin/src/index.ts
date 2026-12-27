@@ -6,6 +6,8 @@ export {
 	type AdminPlugin,
 	type AdminPluginApi,
 	type AdminPluginContext,
+	type AdminPluginEditorView,
+	type AdminPluginEditorViewProps,
 	type AdminPluginPage,
 	type AdminPluginPageProps,
 	type AdminPluginPopupProps,
@@ -14,6 +16,11 @@ export {
 	type AdminStatusBarItem,
 	defineAdminPlugin,
 	type PluginCallOptions,
+	type PluginEntryWrite,
 	type PluginInvalidateScope,
 	type PluginResource,
 } from "./entities/plugin/plugin.ts";
+// 플러그인 화면이 관리자와 같은 제목 · 본문 모양으로 글을 읽고 두 글을 견주는 부품.
+export { representativeTextFieldKey } from "./shared/lib/entry-title.ts";
+export { diffWords } from "./shared/lib/text-diff.ts";
+export { ReadingDoc, type ReadingDocProps } from "./shared/ui/reading-doc.tsx";

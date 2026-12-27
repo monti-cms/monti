@@ -1,7 +1,7 @@
 import { Button, FloatingPanel, PageHeader, PageShell } from "@monti-cms/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { Inbox, Rocket } from "lucide-react";
+import { History, Inbox, Languages, Rocket } from "lucide-react";
 import { useState } from "react";
 import { configure, expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
 import { deployPlugin, mdxPlugin, seoPlugin } from "../../../fixtures/plugins.tsx";
@@ -69,17 +69,19 @@ function HostDemo({
 	plugins,
 	initial = "posts",
 	client: providedClient,
+	language = "ko",
 }: {
 	plugins: readonly AdminPlugin[];
 	initial?: keyof typeof CONTEXTS;
 	client?: MemoryClient;
+	language?: "ko" | "en";
 }) {
 	const [client] = useState(() => providedClient ?? createMemoryClient());
 	const [queryClient] = useState(() => createAdminQueryClient());
 	return (
 		<QueryClientProvider client={queryClient}>
 			<AdminClientProvider client={client} transport={memoryTransport}>
-				<I18nProvider language="ko">
+				<I18nProvider language={language}>
 					<PluginsProvider plugins={plugins}>
 						<div className="flex h-screen flex-col">
 							<StatusBarScope>
@@ -413,5 +415,53 @@ export const IsolatesPopupErrorAndRecovers: Story = {
 		await userEvent.click(popup.getByRole("button", { name: "다시 시도" }));
 		// ADM-PLG-16.3
 		expect(await popup.findByText("복구된 배포 본문")).toBeVisible();
+	},
+};
+
+const languagePlugin = defineAdminPlugin({
+	name: "language",
+	statusBar: [
+		{ id: "main", icon: Languages, label: "Language", Popup: ({ api }) => <p className="m-0">언어: {api.language}</p> },
+	],
+});
+
+export const PopupFollowsLanguage: Story = {
+	name: "ADM-PLG-34 플러그인 팝업은 관리자 표시 언어를 따른다",
+	args: { plugins: [languagePlugin], language: "en" },
+	play: async () => {
+		await userEvent.click(await statusBar().findByRole("button", { name: "Language" }));
+		const popup = within(await screen.findByRole("region", { name: "Language" }));
+		// ADM-PLG-34.1
+		expect(popup.getByText("언어: en")).toBeVisible();
+	},
+};
+
+const historyPlugin = defineAdminPlugin({
+	name: "revisions",
+	editorViews: [
+		{
+			id: "history",
+			icon: History,
+			label: "이력",
+			useBadge: () => 3,
+			when: (context) => context.screen === "editor",
+			Component: () => <p className="m-0">이력 화면</p>,
+		},
+	],
+});
+
+export const EditorViewToggles: Story = {
+	name: "ADM-PLG-32 편집기 전체 화면 모드 플러그인은 상태 줄 단추와 배지로 표시되고 누르면 활성 상태가 전환된다",
+	args: { plugins: [historyPlugin], initial: "editor" },
+	play: async () => {
+		const button = await statusBar().findByRole("button", { name: /^이력/ });
+		// ADM-PLG-32.1
+		expect(button).toHaveTextContent("이력3");
+		await userEvent.click(button);
+		// ADM-PLG-32.2
+		expect(button).toHaveAttribute("aria-pressed", "true");
+		await userEvent.click(button);
+		// ADM-PLG-32.2
+		expect(button).toHaveAttribute("aria-pressed", "false");
 	},
 };

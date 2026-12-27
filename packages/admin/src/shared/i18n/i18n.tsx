@@ -6,14 +6,16 @@ import { ko, type Messages } from "./ko.ts";
 export type Language = "ko" | "en";
 
 const DICTIONARIES: Record<Language, Messages> = { ko, en };
-const MessagesContext = createContext<Messages>(ko);
+const LanguageContext = createContext<Language>("ko");
 
 /** 관리자 말 한 벌을 아래에 준다. 말은 개인 설정의 관리자 언어다. */
 export function I18nProvider({ language, children }: { language: Language; children: ReactNode }) {
-	return <MessagesContext value={DICTIONARIES[language]}>{children}</MessagesContext>;
+	return <LanguageContext value={language}>{children}</LanguageContext>;
 }
 
-export const useMessages = (): Messages => useContext(MessagesContext);
+export const useLanguage = (): Language => useContext(LanguageContext);
+
+export const useMessages = (): Messages => DICTIONARIES[useLanguage()];
 
 /** 실패의 말: core의 `code`가 있으면 그 말, 없으면(연결 끊김 등) `unknown`. */
 export function errorMessage(messages: Messages, error: unknown): string {
