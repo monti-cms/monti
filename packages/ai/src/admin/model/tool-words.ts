@@ -26,7 +26,7 @@ export function englishWords([base, doing, did]: readonly [string, string, strin
 
 /** `~하다`로 만들 수 없는 말. */
 const koreanMove = (noun: string, particle: string, to: string): ToolWords => ({
-	title: `${noun} ${to} 보내기`,
+	title: `${to} 보내기`,
 	question: `${to} 보낼까요?`,
 	running: `${noun}${particle} ${to} 보내고 있어요`,
 	done: `${noun}${particle} ${to} 보냈어요`,

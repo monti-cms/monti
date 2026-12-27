@@ -40,17 +40,16 @@ function useApproval(part: ToolPart) {
 	return {
 		words: describeToolCall(tool, api.language),
 		target: details.target ?? created ?? (found || undefined),
-		collection: schema?.label,
 		href: details.ids.length === 1 ? first?.href : undefined,
 		rows,
 	};
 }
 
-/** 쓰기 도구 하나의 승인 상자. 무엇을 할지 묻고, 대상 이름과 바뀌는 값만 보인다. */
+/** 쓰기 도구 하나의 승인 상자. 무엇을 할지 묻고, 대상 이름과 바뀌는 값만 보인다. 답한 뒤에는 물음 대신 한 일의 이름이 선다. */
 export function ApprovalCard({ part }: { part: ToolPart }) {
 	const { store, api, m } = useAi();
 	const { run, decisions, activeId, deletingId } = useChatState(store);
-	const { words, target, collection, href, rows } = useApproval(part);
+	const { words, target, href, rows } = useApproval(part);
 	const id = part.approval?.id ?? "";
 	const decided = decisions[id];
 	const status = statusOf(part, run !== null && decided !== undefined);
@@ -58,9 +57,9 @@ export function ApprovalCard({ part }: { part: ToolPart }) {
 	const answer = (approved: boolean) => void store.decide(id, approved, api.invalidate);
 	return (
 		<ToolApprovalCard
-			title={words.question}
+			title={status === "pending" ? words.question : words.title}
 			target={target}
-			aside={waiting ? m.waitingOthers : collection}
+			aside={waiting ? m.waitingOthers : undefined}
 			status={status}
 			choice={decided === undefined ? undefined : decided ? "approved" : "rejected"}
 			disabled={run !== null || (activeId !== null && activeId === deletingId)}
