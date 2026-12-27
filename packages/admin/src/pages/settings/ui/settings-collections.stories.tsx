@@ -1000,7 +1000,7 @@ export const AdmSet58: Story = {
 		await userEvent.type(nameInput, "아티클");
 		await userEvent.click(within(dialog).getByRole("button", { name: "저장" }));
 		// ADM-SET-58.2
-		expect(await within(dialog).findByText(/그사이 다른 곳에서 먼저 저장했어요/)).toBeVisible();
+		await waitFor(() => expect(within(dialog).getByText(/그사이 다른 곳에서 먼저 저장했어요/)).toBeVisible());
 		// ADM-SET-58.1
 		expect([set58Calls.length, set58Calls[0]?.expected?.collections?.posts?.description]).toEqual([1, "초기 설명"]);
 		// ADM-SET-58.3
@@ -1265,6 +1265,14 @@ export const AdmSet73: Story = {
 		set73Release?.();
 	},
 };
+
+async function findVisibleDialog(): Promise<HTMLElement> {
+	const dialog = await screen.findByRole("dialog");
+	await waitFor(() => {
+		if (getComputedStyle(dialog).opacity === "0") throw new Error("대화창 열림 대기 중");
+	});
+	return dialog;
+}
 
 async function waitForDialogClosed() {
 	await waitFor(() => {
@@ -1550,15 +1558,15 @@ export const RegressionBranchDeltaManyChangeAndEmptyOptions: Story = {
 
 		// 3) 기존 빈 선택지 / 빈 분기에서 이름만 고쳐도 정책 위반으로 거절
 		await openRowMenu(canvas, "emptySel", "수정");
-		const emptySelDialog = await screen.findByRole("dialog");
+		const emptySelDialog = await findVisibleDialog();
 		await userEvent.click(within(emptySelDialog).getByRole("button", { name: "저장" }));
-		expect(await within(emptySelDialog).findByText(/선택지를 하나 이상 입력해 주세요/)).toBeVisible();
+		await waitFor(() => expect(within(emptySelDialog).getByText(/선택지를 하나 이상 입력해 주세요/)).toBeVisible());
 		await closeDialogAndWait(emptySelDialog);
 
 		await openRowMenu(canvas, "emptyCond", "수정");
-		const emptyCondDialog = await screen.findByRole("dialog");
+		const emptyCondDialog = await findVisibleDialog();
 		await userEvent.click(within(emptyCondDialog).getByRole("button", { name: "저장" }));
-		expect(await within(emptyCondDialog).findByText(/분기를 하나 이상 입력해 주세요/)).toBeVisible();
+		await waitFor(() => expect(within(emptyCondDialog).getByText(/분기를 하나 이상 입력해 주세요/)).toBeVisible());
 		await closeDialogAndWait(emptyCondDialog);
 
 		// 4) 다른 세션이 삭제한 분기는 추가 재시도에서 되살아나지 않음
