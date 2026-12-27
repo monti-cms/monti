@@ -36,6 +36,66 @@ export const Admin = () => <MontiAdmin baseUrl="/cms/api" />;
 
 데모 앱(`pnpm dev`)과 카탈로그 스토리는 서버 대신 메모리의 데모 데이터로 돈다(`MontiAdminDemo`). 데모 앱에 `?api=<경로>`를 붙이면 같은 출처의 서버에 연결한다. 그 밖의 값은 무시한다.
 
+## Next.js (`@monti-cms/admin/next`)
+
+App Router 사이트의 서버 쪽 연결. Next.js 16.4.6 이상(`>=16.4.6`)이 필요하다. 16.0은 아래의 두 번 재검증이 한 요청에서 일어나면 두 번째를 빠뜨린다. 서버 파일에서만 가져온다.
+
+```tsx
+// lib/monti.ts: `monti`는 `startMonti`가 돌려준 것
+import { attachNextRevalidation } from "@monti-cms/admin/next";
+attachNextRevalidation(monti);
+
+// app/api/[...path]/route.ts
+import { adminRoute } from "@monti-cms/admin/next";
+export const { GET, POST, PATCH, DELETE } = adminRoute(monti);
+
+// app/admin/page.tsx
+import "@monti-cms/admin/styles.css";
+import { AdminPage } from "@monti-cms/admin/next";
+export default function Page() {
+	return <AdminPage baseUrl="/api" />;
+}
+
+// app/layout.tsx
+import { PreviewBar } from "@monti-cms/admin/next";
+export default function Layout({ children }: { children: React.ReactNode }) {
+	return (
+		<html lang="ko" suppressHydrationWarning>
+			<body>
+				{children}
+				<PreviewBar />
+			</body>
+		</html>
+	);
+}
+
+// 공개 페이지
+const entry = await monti.entries.get({ id, locale, draft: await isDraftPreview(monti) });
+```
+
+루트 레이아웃의 `<html>`에는 `suppressHydrationWarning`을 둔다. `<AdminPage>`의 화면 모드 스크립트가 하이드레이션 전에 `<html>`의 `data-theme`과 `color-scheme`을 바꾸므로, 없으면 React가 서버의 HTML과 다르다고 경고한다. 이 설정은 그 요소 하나의 속성에만 적용된다.
+
+| 내보내는 것 | |
+|---|---|
+| `adminRoute(monti, { basePath?, cookie? })` | HTTP API(`@monti-cms/http`, 옵션도 같다)에 두 주소를 더한다. `GET <basePath>/preview?path=/posts/a`는 로그인된 관리자에게 초안 모드를 켜고 `path`로 보내고, `GET <basePath>/preview/exit`는 끈다. 사이트를 떠나는 경로와 다른 사이트에서 온 요청은 거절한다 |
+| `isDraftPreview(monti, { cookieName? })` | 이 요청에 초안을 보여도 되는지. 초안 모드가 켜져 있고 **관리자 세션도** 유효해야 한다. 초안 모드가 꺼져 있으면 쿠키를 읽지 않아 페이지가 정적으로 남는다. `adminRoute`에 `cookie.name`을 줬으면 같은 이름을 준다 |
+| `<PreviewBar apiPath? labels? />` | 초안 모드가 켜져 있는 동안 종료 링크가 있는 막대와 `noindex`를 그린다. `apiPath`(기본 `"/api"`)는 `adminRoute`가 놓인 경로다 |
+| `attachNextRevalidation(monti, { refresh?, settleMs?, onError? })` | 방문자에게 보이는 쓰기 뒤에 사이트 전체를 바로 한 번, `settleMs`(기본 `2000`, `0`이면 한 번만) 뒤에 한 번 더 재검증한다. `refresh(event)`를 주면 그것이 대신하고 모든 이벤트를 받는다. 실패는 `onError`로만 알리므로, 주지 않으면 조용히 지나간다. 구독을 해제하는 함수를 돌려준다 |
+| `refreshSite({ settleMs? })` | 같은 두 번의 재검증을 직접 부른다 |
+| `<AdminPage baseUrl? credentials? />` | `noindex`와 화면 모드 스크립트를 붙인 관리자. 스타일은 가져오지 않는다. `@monti-cms/admin/styles.css`(Tailwind CSS v4 소스라 사이트에 `@tailwindcss/postcss`가 있어야 한다)를 관리자 페이지에서만 가져온다 |
+
+플러그인에는 함수가 들어 있어 서버 컴포넌트가 넘길 수 없다. 클라이언트 컴포넌트에서 연결해 `children`으로 넣는다.
+
+```tsx
+// app/admin/admin.tsx
+"use client";
+import { MontiAdmin } from "@monti-cms/admin";
+export const Admin = () => <MontiAdmin baseUrl="/api" plugins={plugins} />;
+
+// app/admin/page.tsx
+<AdminPage><Admin /></AdminPage>
+```
+
 ## 구성
 
 - `src/app/`: 해시 라우터(`#/c/:collection?folder&q&page`, `#/c/:collection/:id?locale&template`, `#/media?folder&file`, `#/trash`, `#/tools/:tab`, `#/settings/:tab`, `#/sign-in`. 검색 값은 zod로 검사하고 틀린 값은 버린다), React Query 기반 최소 사이드바 틀(`AdminFrame`), 그리고 HTTP 클라이언트 · 쿼리 캐시 · 말 · 툴팁을 잇는 `MontiAdmin`. `MontiAdminDemo`는 메모리 클라이언트를 대신 잇는다(`?scenario=`, `?delay=<ms>`, `?signedOut=1`, `?dev=0`). 공개 진입점은 데모와 fixture에 닿지 않는다(`.dependency-cruiser.cjs`의 `public-entry-no-demo-code`).

@@ -7,6 +7,7 @@
 	"type": "module",
 	"exports": {
 		".": "./src/index.ts",
+		"./preview-bar": "./src/patterns/preview-bar.tsx",
 		"./theme.css": "./styles/theme.css"
 	},
 	"scripts": {

@@ -96,7 +96,8 @@ function changed(file: MediaDetail, change: Partial<MediaDetail>): MediaDetail {
 export function mediaHandlers(uploads: Uploads): Handlers<"media"> {
 	return {
 		startUpload: (_state, input) => {
-			const key = crypto.randomUUID();
+			// Next.js의 전역 타입이 `randomUUID()`의 반환 타입을 `string`으로 넓히므로 core의 티켓 키 모양으로 되돌린다.
+			const key = crypto.randomUUID() as `${string}-${string}-${string}-${string}-${string}`;
 			uploads.set(key, { mime: input.mime_type, size: input.size });
 			return { out: { key, url: `memory://upload/${key}`, headers: {} } };
 		},

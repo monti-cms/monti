@@ -11,6 +11,8 @@ Monti 통합 디자인 시스템: Tailwind v4 단일 테마 토큰(밝은·어�
 - `src/primitives/`: Monti 기초 부품(`SplitButton`, `SecretInput`, `ActionInput`, `SegmentedControl`, `Chip`, `FileRow`, `StatusDot`, `Icon`, `MontiLogo`, `MontiEyes`, `MontiMotion`, `ThinkingIndicator`).
 - `src/patterns/`: 어드민 조합 부품(`Dialog`, `ConfirmDialog`, `Tooltip`, `Banner`, `EmptyState`, `Toast`, `Sidebar`, `SearchInput`, `BulkActionBar`, `LocaleBadge`, `FloatingPanel`, `EditorTopbar`, `AiChatPanel`, `ChatThread`, `ChatInput`, `Trace`, `CodeBlock`, `ToolApprovalCard`, `ProposalCard`, `SuggestionCard`, `SuggestedText`, `MontiLauncher`, `ToggleButton`).
 
+`@monti-cms/ui/preview-bar`는 공개 사이트용 별도 진입점이다. `PreviewBanner`는 서버 컴포넌트에서 쓸 수 있는 막대로, 스타일을 인라인으로 갖고 있어 테마도 Tailwind도 필요 없다.
+
 공개 부품은 외부 `className` · `style`을 받지 않으며, 모양은 `variant` · `size` 등 의미 속성으로만 고른다.
 
 ```css

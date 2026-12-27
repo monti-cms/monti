@@ -106,7 +106,7 @@ async function bodyInput(request: Request, query: URLSearchParams): Promise<Reco
 async function readBody(request: Request): Promise<string> {
 	const reader = request.body?.getReader();
 	if (reader === undefined) return "";
-	const chunks: Uint8Array[] = [];
+	const chunks: Uint8Array<ArrayBuffer>[] = [];
 	let size = 0;
 	try {
 		for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {

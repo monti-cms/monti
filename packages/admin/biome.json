@@ -17,6 +17,7 @@
 				"src/entities/**",
 				"src/pages/**",
 				"src/app/**",
+				"src/next/**",
 				"!**/*.stories.tsx",
 				"!**/*.test.{ts,tsx}",
 				"!src/shared/i18n/**"

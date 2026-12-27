@@ -11,6 +11,8 @@ The design system is excluded from `docs/acceptance` (owner decision).
 - `src/primitives/`: Monti-specific primitives (`SplitButton`, `SecretInput`, `ActionInput`, `SegmentedControl`, `Chip`, `FileRow`, `StatusDot`, `Icon`, `MontiLogo`, `MontiEyes`, `MontiMotion`, `ThinkingIndicator`).
 - `src/patterns/`: composed admin components (`Dialog`, `ConfirmDialog`, `Tooltip`, `Banner`, `EmptyState`, `Toast`, `Sidebar`, `SearchInput`, `BulkActionBar`, `LocaleBadge`, `FloatingPanel`, `EditorTopbar`, `AiChatPanel`, `ChatThread`, `ChatInput`, `Trace`, `CodeBlock`, `ToolApprovalCard`, `ProposalCard`, `SuggestionCard`, `SuggestedText`, `MontiLauncher`, `ToggleButton`).
 
+`@monti-cms/ui/preview-bar` is a separate entry for public sites: `PreviewBanner`, a server-safe bar with its own inline styles that needs neither the theme nor Tailwind.
+
 Public exports never accept external `className` or `style` props; appearance is selected via semantic `variant` and `size` props.
 
 ```css

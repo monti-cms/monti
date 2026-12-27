@@ -26,9 +26,9 @@ module.exports = {
 		{
 			name: "http-client-only",
 			comment:
-				"런타임 코드는 `@monti-cms/http/client`(src/client.ts, src/client/)만 가져온다. 서버 입구(루트, handler/, routing/, protocol/)는 브라우저 번들에 넣지 않는다.",
+				"브라우저 런타임 코드(`src/next/admin-client.tsx` 포함)는 `@monti-cms/http/client`(src/client.ts, src/client/)만 가져온다. 서버 입구(루트, handler/, routing/, protocol/)는 `src/next/` 서버 모듈과 Node 단위 테스트에서만 허용한다.",
 			severity: "error",
-			from: { pathNot: "(?<!\\.browser)\\.test\\.ts$" },
+			from: { pathNot: "(?<!\\.browser)\\.test\\.ts$|^src/next/(?!admin-client\\.tsx$)" },
 			to: {
 				path: [
 					"(^|/)node_modules/@monti-cms/http/(?!src/client(?:\\.ts$|/))",
@@ -37,11 +37,58 @@ module.exports = {
 			},
 		},
 		{
+			name: "no-next-in-browser-code",
+			comment:
+				"브라우저 관리자 코드(`src/index.ts`, `src/app/`, `src/pages/`, `src/entities/`, `src/shared/`)는 `src/next/`와 `next/*`를 가져오지 않는다.",
+			severity: "error",
+			from: { pathNot: "^src/next/" },
+			to: {
+				path: ["^src/next/", "(^|/)node_modules/next(/|$)"],
+			},
+		},
+		{
+			name: "next-client-no-server-code",
+			comment:
+				"클라이언트 래퍼(`src/next/admin-client.tsx`)는 직접이든 거쳐서든 `src/next/` 서버 모듈, `next/*`, `@monti-cms/http` 서버 입구에 닿지 않는다.",
+			severity: "error",
+			from: { path: "^src/next/admin-client\\.tsx$" },
+			to: {
+				path: [
+					"^src/next/(?!admin-client\\.tsx$)",
+					"(^|/)node_modules/next(/|$)",
+					"(^|/)node_modules/@monti-cms/http/(?!src/client(?:\\.ts$|/))",
+					"^(\\.\\./)+http/(?!src/client(?:\\.ts$|/))",
+				],
+				reachable: true,
+			},
+		},
+		{
+			name: "next-no-admin-css",
+			comment: "`src/next/`는 `src/styles.css`를 암묵적으로 가져오지 않는다(API 라우트와 공개 페이지의 CSS 유입 방지).",
+			severity: "error",
+			from: { path: "^src/next/" },
+			to: {
+				path: "^src/styles\\.css$",
+				reachable: true,
+			},
+		},
+		{
+			name: "next-server-no-admin-app",
+			comment:
+				"`src/next/`의 서버 전용 모듈(`route.ts`, `preview.ts`, `preview-bar.tsx`, `revalidation.ts`)은 관리자 화면 앱(`src/app/`, `src/pages/`, `src/entities/`)에 닿지 않는다.",
+			severity: "error",
+			from: { path: "^src/next/(?!admin-page\\.tsx$|admin-client\\.tsx$|index\\.ts$).*", pathNot: "\\.test\\.ts$" },
+			to: {
+				path: "^src/(app|pages|entities)/",
+				reachable: true,
+			},
+		},
+		{
 			name: "public-entry-no-demo-code",
 			comment:
-				"공개 진입점(`src/index.ts`, `src/app/monti-admin.tsx`)은 직접이든 거쳐서든 픽스처 · 메모리 클라이언트 · 데모 앱에 닿지 않는다.",
+				"공개 진입점(`src/index.ts`, `src/app/monti-admin.tsx`, `src/next/index.ts`, `src/next/admin-page.tsx`)은 직접이든 거쳐서든 픽스처 · 메모리 클라이언트 · 데모 앱에 닿지 않는다.",
 			severity: "error",
-			from: { path: "^src/(index\\.ts|app/monti-admin\\.tsx)$" },
+			from: { path: "^src/(index\\.ts|app/monti-admin\\.tsx|next/(index\\.ts|admin-page\\.tsx))$" },
 			to: {
 				path: "^src/(fixtures/|shared/api/memory(/|-client\\.ts$)|app/monti-admin-demo\\.tsx$)",
 				reachable: true,
