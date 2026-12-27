@@ -7,36 +7,72 @@
 			"correctness": {
 				"noUnusedVariables": "error",
 				"noUnusedImports": "error"
-			},
-			"style": {
-				"noRestrictedImports": {
-					"level": "error",
-					"options": {
-						"patterns": [
-							{
-								"group": [
-									"next",
-									"next/**",
-									"react",
-									"react/**",
-									"react-dom",
-									"react-dom/**",
-									"@monti-cms/admin",
-									"@monti-cms/admin/**",
-									"@monti-cms/ui",
-									"@monti-cms/ui/**"
-								],
-								"message": "@monti-cms/ai is framework-agnostic and knows no web framework or UI package."
-							}
-						]
-					}
-				}
 			}
 		}
 	},
 	"overrides": [
 		{
-			"includes": ["src/**", "!**/*.test.{ts,mts,cts,tsx}", "!**/__test__/**"],
+			"includes": ["src/**", "!src/admin/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"next",
+											"next/**",
+											"react",
+											"react/**",
+											"react-dom",
+											"react-dom/**",
+											"@monti-cms/admin",
+											"@monti-cms/admin/**",
+											"@monti-cms/ui",
+											"@monti-cms/ui/**"
+										],
+										"message": "@monti-cms/ai server and client code is framework-agnostic and knows no web framework or UI package."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/admin/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"next",
+											"next/**",
+											"@base-ui/react",
+											"@base-ui/react/**",
+											"kysely",
+											"pg",
+											"@ai-sdk/**",
+											"@openrouter/**"
+										],
+										"message": "@monti-cms/ai/admin composes @monti-cms/ui and @monti-cms/admin only; no server DB, provider SDK, or raw headless UI imports."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/**", "!src/admin/**", "!**/*.test.{ts,mts,cts,tsx}", "!**/__test__/**"],
 			"plugins": [
 				"../../biome-plugins/no-inline-function-in-object.grit",
 				"../../biome-plugins/no-double-assertion.grit",
@@ -49,6 +85,39 @@
 							"level": "error",
 							"options": {
 								"maxLines": 30,
+								"skipBlankLines": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/admin/model/**", "!**/*.test.{ts,mts,cts,tsx}"],
+			"plugins": ["../../biome-plugins/no-double-assertion.grit"],
+			"linter": {
+				"rules": {
+					"complexity": {
+						"noExcessiveLinesPerFunction": {
+							"level": "error",
+							"options": {
+								"maxLines": 30,
+								"skipBlankLines": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/admin/**", "!**/*.test.{ts,mts,cts,tsx}", "!src/admin/messages.ts"],
+			"linter": {
+				"rules": {
+					"nursery": {
+						"noExcessiveLinesPerFile": {
+							"level": "error",
+							"options": {
+								"maxLines": 300,
 								"skipBlankLines": true
 							}
 						}
