@@ -24,8 +24,8 @@ function isAllowedName(name: string): boolean {
 }
 
 /**
- * 이전 스냅샷이 SQL에 넣어도 되는 이름만 가졌는지: 모든 이름이 허용되고, 컬렉션 키가 코어 고정 테이블이나 `_data`·`_rels`로
- * 끝나는 이름이 아니다. 고친 스냅샷으로 `drop table "admin"` 같은 문장을 만들지 않기 위해서다.
+ * 이전 스냅샷의 식별자를 검사하고 컬렉션 키에서 `entry`, 코어 고정 테이블 이름, `_data`·`_rels`로 끝나는 이름을 제외한다.
+ * 고친 스냅샷으로 `drop table "admin"` 같은 문장을 만들지 않기 위해서다.
  */
 function isAllowedSnapshot(prev: SchemaSnapshot): boolean {
 	return namesOf(prev).every(isAllowedName) && Object.keys(prev.collections).every(isCollectionKey);
@@ -36,12 +36,10 @@ function collectionDiff(key: string, prev: CollectionSnapshot, next: CollectionS
 }
 
 /**
- * `prev` 스냅샷대로 만들어진 DB를 `next` 스키마에 맞추는 PostgreSQL DDL 문장들. 사라진 컬렉션의 테이블을 먼저 지우고,
- * 새 컬렉션의 테이블을 모두 만든 뒤에 열을 맞춘다: 관계 필드의 외래 키가 다른 컬렉션 테이블을 가리킬 수 있어야 하기
- * 때문이다. 개발 서버의 스키마 동기화와 마이그레이션 CLI가 이 규칙을 함께 쓴다. 바뀐 것이 없으면 빈 배열이다. 이전
- * 스냅샷의 이름이 SQL에 넣을 수 없거나 컬렉션 키로 쓸 수 없는 이름이면 `BAD_REQUEST`로 거절한다.
+ * 삭제할 컬렉션과 테이블 변경 문장을 같은 스냅샷에서 구한다. 사라진 컬렉션을 지우고 새 컬렉션의 테이블을 모두 만든 뒤
+ * 열을 맞춰야 관계 필드의 외래 키가 다른 컬렉션 테이블을 가리킬 수 있다.
  */
-export function planSchemaDiff(prev: SchemaSnapshot, next: Schema): string[] {
+export function planTableChanges(prev: SchemaSnapshot, next: Schema): { dropped: string[]; statements: string[] } {
 	if (!isAllowedSnapshot(prev)) {
 		throw new MontiError("BAD_REQUEST", "이전 스냅샷에 SQL 식별자나 컬렉션 키로 쓸 수 없는 이름이 있다");
 	}
@@ -49,9 +47,15 @@ export function planSchemaDiff(prev: SchemaSnapshot, next: Schema): string[] {
 	const after = new Map(Object.entries(snapshotOf(next).collections));
 	const dropped = [...before.keys()].filter((key) => !after.has(key));
 	const created = [...after.keys()].filter((key) => !before.has(key));
-	return [
+	const statements = [
 		...dropped.map(dropStatement),
 		...created.flatMap(createStatements),
 		...[...after].flatMap(([key, tables]) => collectionDiff(key, before.get(key) ?? noColumns, tables)),
 	];
+	return { dropped, statements };
+}
+
+/** 마이그레이션 CLI가 쓰는 PostgreSQL DDL 문장들. 이전 스냅샷의 식별자가 잘못되면 `BAD_REQUEST`로 거절한다. */
+export function planSchemaDiff(prev: SchemaSnapshot, next: Schema): string[] {
+	return planTableChanges(prev, next).statements;
 }

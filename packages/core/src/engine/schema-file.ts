@@ -64,8 +64,10 @@ const collection = z.object({
 	),
 });
 
-/** 코어 고정 테이블 이름. 컬렉션 테이블 이름과 겹치면 안 된다. */
+/** 컬렉션 키로 쓸 수 없는 예약어와 코어 고정 테이블 이름. */
 const reservedKeys = [
+	// `entry`를 가리키는 다건 관계의 대상 열이 `<collection>_rels`의 고정 열 `entry_id`와 겹친다.
+	"entry",
 	"templates",
 	"folders",
 	"media",
@@ -77,7 +79,7 @@ const reservedKeys = [
 	"migrations",
 ];
 
-/** 고정 테이블 이름도, `_data`·`_rels`로 끝나는 이름도 아닌 컬렉션 키인지. */
+/** `entry`와 고정 테이블 이름을 피하고 `_data`·`_rels`로 끝나지 않는 컬렉션 키인지. */
 export function isCollectionKey(key: string): boolean {
 	return !reservedKeys.includes(key) && !key.endsWith("_data") && !key.endsWith("_rels");
 }
@@ -199,7 +201,7 @@ export const localesShape = z
 export const collectionsShape = z
 	.record(z.string(), collection)
 	.refine(hasCollectionKeys, {
-		message: "코어 기본 테이블 이름이나 _data·_rels로 끝나는 이름은 컬렉션 이름으로 쓸 수 없습니다",
+		message: "entry, 코어 고정 테이블 이름, _data·_rels로 끝나는 이름은 컬렉션 이름으로 쓸 수 없습니다",
 	})
 	.refine(hasAllowedKeys, { message: "키는 비어 있을 수 없고 큰따옴표, 점, 연속 밑줄을 쓸 수 없습니다" })
 	.refine(fitsIdentifiers, { message: "키나 만들어질 테이블·열 이름이 UTF-8 63바이트를 넘습니다" })
