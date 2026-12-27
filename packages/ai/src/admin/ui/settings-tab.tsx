@@ -47,7 +47,8 @@ function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly Store
 	const dirty = keyId !== saved.keyId || model !== saved.model;
 	const complete = keyId === null || model !== null;
 
-	function change(next: AiSettings): void {
+	/** 고른 값을 바꾼다. `null`이면 고친 것을 버리고 저장된 값을 따른다. */
+	function change(next: AiSettings | null): void {
 		setDraft(next);
 		setStatus({ saving: false, saved: false, error: null });
 	}
@@ -105,7 +106,7 @@ function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly Store
 					<Button type="submit" variant="brand" disabled={!dirty || !complete || status.saving}>
 						{m.settings.save}
 					</Button>
-					<Button variant="quiet" disabled={!dirty || status.saving} onClick={() => change(saved)}>
+					<Button variant="quiet" disabled={!dirty || status.saving} onClick={() => change(null)}>
 						{m.settings.revert}
 					</Button>
 					<span role="status" className="text-ink-soft text-type-label">

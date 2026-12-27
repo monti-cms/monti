@@ -49,7 +49,7 @@ function useApproval(part: ToolPart) {
 /** 쓰기 도구 하나의 승인 상자. 무엇을 할지 묻고, 대상 이름과 바뀌는 값만 보인다. */
 export function ApprovalCard({ part }: { part: ToolPart }) {
 	const { store, api, m } = useAi();
-	const { run, decisions } = useChatState(store);
+	const { run, decisions, activeId, deletingId } = useChatState(store);
 	const { words, target, collection, href, rows } = useApproval(part);
 	const id = part.approval?.id ?? "";
 	const decided = decisions[id];
@@ -63,7 +63,7 @@ export function ApprovalCard({ part }: { part: ToolPart }) {
 			aside={waiting ? m.waitingOthers : collection}
 			status={status}
 			choice={decided === undefined ? undefined : decided ? "approved" : "rejected"}
-			disabled={run !== null}
+			disabled={run !== null || (activeId !== null && activeId === deletingId)}
 			danger={words.danger}
 			onOpen={
 				href === undefined

@@ -118,7 +118,7 @@ export function createChatStore(client: AiClient): ChatStore {
 	async function create(text: string, signal: AbortSignal): Promise<string | null> {
 		set({ run: "creating" });
 		try {
-			const created = await client.conversations.create({ title: deriveConversationTitle(text) });
+			const created = await client.conversations.create({ title: deriveConversationTitle(text) }, { signal });
 			list.add(created);
 			if (signal.aborted) return null;
 			set({ activeId: created.id });
@@ -146,9 +146,9 @@ export function createChatStore(client: AiClient): ChatStore {
 	}
 
 	async function decide(approvalId: string, approved: boolean, invalidate: Invalidate): Promise<void> {
-		const { activeId, run, thread } = state;
+		const { activeId, deletingId, run, thread } = state;
 		const pending = pendingApprovals(thread.messages).map((part) => part.approval.id);
-		if (activeId === null || run !== null || !pending.includes(approvalId)) return;
+		if (activeId === null || activeId === deletingId || run !== null || !pending.includes(approvalId)) return;
 		const decisions: Decisions = { ...state.decisions, [approvalId]: approved };
 		set({ decisions, runError: null });
 		if (pending.some((id) => decisions[id] === undefined)) return;
