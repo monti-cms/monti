@@ -319,7 +319,7 @@ packages/revisions/src/
 3. **2단계 (`operations`, 완료)**: `docs/acceptance/revisions/operations.md` 승인 → `revisions.list`, `revisions.get`, `revisions.delete`, `revisionsOf`, `spec` 호환 구현·테스트.
 4. **3단계 (`restore` + 마무리, 완료)**: `docs/acceptance/revisions/restore.md` 승인 → `revisions.restore`(스키마·참조·본문·슬러그 보정·`dryRun`·낙관적 잠금) 구현·테스트, 통합 테스트, `README.md`·`README.ko.md`, Stryker 마무리.
 5. **4단계 선행 (PM 설정 · 가드)**: `packages/revisions/{package.json,tsconfig.json,biome.json,.dependency-cruiser.cjs,knip.jsonc,.jscpd.json,vitest.config.ts,stryker.config.mjs}`, `agent-guard/design-lint.mjs`, 루트 `package.json`, `.github/workflows/ci.yml`에 `src/admin/` 격리·브라우저 테스트(`unit`/`browser` 분리)·디자인 린트·CI `stories` 매트릭스 연결. (`agent-guard/fence.mjs`는 admin 외 패키지에서 `*.test.*`만 1:1 매칭하므로 UI AC는 `src/admin/ui/*.browser.test.tsx`로 검증한다.)
-6. **4단계 (`admin` UI 구현 · 검수)**: `@monti-cms/admin` 플러그인 계약 보강(`ADM-PLG-31`~`33`, `ADM-EDT-46`~`50`)과 `docs/acceptance/revisions/admin.md`(`REV-ADM-1`~`24`) 승인·커밋 → `./admin` · `./admin.css` 구현, 단위·Stryker·Chromium 브라우저 테스트, `README.md`·`README.ko.md` `./admin` 사용법 반영, 데모 미리보기(`packages/revisions/dev/`) 기반 브라우저 3단계 검수 및 오너 `agentation` 마감.
+6. **4단계 (`admin` UI 구현 · 검수)**: `@monti-cms/admin` 플러그인 계약 보강(`ADM-PLG-32`~`34`, `ADM-EDT-46`~`50`)과 `docs/acceptance/revisions/admin.md`(`REV-ADM-1`~`24`) 승인·커밋 → `./admin` · `./admin.css` 구현, 단위·Stryker·Chromium 브라우저 테스트, `README.md`·`README.ko.md` `./admin` 사용법 반영, 데모 미리보기(`packages/revisions/dev/`) 기반 브라우저 3단계 검수 및 오너 `agentation` 마감.
 
 ## 9. 정하지 않은 것 (추후 확장)
 

@@ -88,12 +88,12 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-PLG-31</code></strong> <code>[story]</code> 플러그인 팝업은 관리자 표시 언어를 따른다</summary>
+<summary><strong><code>ADM-PLG-34</code></strong> <code>[story]</code> 플러그인 팝업은 관리자 표시 언어를 따른다</summary>
 
 - **전제**: `I18nProvider`의 표시 언어가 `"en"`이고 팝업 안에 `api.language`를 표시하는 상태 줄 플러그인이 등록되어 있다
 - **행동**: 상태 줄 단추를 눌러 팝업을 연다
 - **결과**:
-  - `ADM-PLG-31.1` 팝업에 현재 관리자 표시 언어 `"en"`이 표시된다
+  - `ADM-PLG-34.1` 팝업에 현재 관리자 표시 언어 `"en"`이 표시된다
 
 </details>
 
