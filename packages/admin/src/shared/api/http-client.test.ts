@@ -373,9 +373,9 @@ describe("createHttpAdminClient 서버 내부 오류", () => {
 		const controller = new AbortController();
 		const { client } = clientWith(() => {
 			const response = new Response("<html>secret-stack</html>", { status: 502 });
-			vi.spyOn(response, "text").mockImplementation(async () => {
+			vi.spyOn(response, "arrayBuffer").mockImplementation(async () => {
 				controller.abort(reason);
-				return "<html>secret-stack</html>";
+				return new ArrayBuffer(0);
 			});
 			return response;
 		});
@@ -388,6 +388,15 @@ describe("createHttpAdminClient 서버 내부 오류", () => {
 		const error = await adminFailureOf(client.trash.list({}));
 		expect(error.code).toBe("UNAUTHORIZED");
 		expect(error.message).not.toContain("secret-stack");
+	});
+
+	it("회귀: 본문 앞에 BOM이 겹쳐 JSON이 아닌 401 응답은 본문에 적힌 코드로 둔갑하지 않는다", async () => {
+		const bom = [0xef, 0xbb, 0xbf];
+		const json = new TextEncoder().encode('{"error":{"code":"CONFLICT","message":"spoofed"}}');
+		const { client } = clientWith(() => new Response(new Uint8Array([...bom, ...bom, ...json]), { status: 401 }));
+		const error = await adminFailureOf(client.trash.list({}));
+		expect(error.code).toBe("UNAUTHORIZED");
+		expect(error.message).not.toContain("spoofed");
 	});
 
 	it("회귀: 서버가 JSON으로 답한 내부 오류는 서버의 메시지와 상세 정보를 유지한다", async () => {

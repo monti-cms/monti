@@ -64,10 +64,13 @@ function screened(custom: HttpClientOptions["fetch"]): NonNullable<HttpClientOpt
 		const send = custom ?? globalThis.fetch;
 		const response = await send(input, init);
 		if (response.ok) return response;
-		const text = await response.text();
-		if (!isErrorBody(text) && !DOMAIN_STATUSES.has(response.status)) throw hiddenError();
+		// `text()`는 실행 환경에 따라 BOM을 두 개까지 벗겨, JSON이 아닌 본문도 JSON으로 읽힌다. 하나만 벗기도록 직접 푼다.
+		const text = new TextDecoder().decode(await response.arrayBuffer());
+		const isWritten = isErrorBody(text);
+		if (!isWritten && !DOMAIN_STATUSES.has(response.status)) throw hiddenError();
 		const { status, statusText, headers } = response;
-		return new Response(text, { status, statusText, headers });
+		// 규약대로 쓰지 않은 본문은 비워 넘긴다. 클라이언트가 다시 읽으며 남은 BOM을 벗기면 다른 오류 코드로 읽힌다.
+		return new Response(isWritten ? text : "", { status, statusText, headers });
 	};
 }
 
