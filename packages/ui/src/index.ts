@@ -70,6 +70,16 @@ export {
 	ToggleButton,
 	type ToggleButtonProps,
 } from "./patterns/controls.tsx";
+export {
+	DetailItem,
+	type DetailItemProps,
+	DetailList,
+	type DetailListProps,
+	SectionStack,
+	type SectionStackProps,
+	StackSection,
+	type StackSectionProps,
+} from "./patterns/detail-list.tsx";
 export { ConfirmDialog, type ConfirmDialogProps, Dialog, type DialogProps } from "./patterns/dialog.tsx";
 export { DocumentCanvas, type DocumentCanvasProps } from "./patterns/document-canvas.tsx";
 export {
@@ -89,6 +99,21 @@ export {
 export { EditorShell, type EditorShellProps } from "./patterns/editor-shell.tsx";
 export { EditorTopbar, type EditorTopbarProps } from "./patterns/editor-topbar.tsx";
 export { EmptyState, type EmptyStateProps } from "./patterns/empty-state.tsx";
+export {
+	type DropEdge,
+	FieldBranch,
+	FieldBranches,
+	type FieldBranchProps,
+	FieldBranchToggle,
+	type FieldBranchToggleProps,
+	FieldList,
+	FieldListItem,
+	type FieldListItemProps,
+	FieldRow,
+	type FieldRowProps,
+	RowGrip,
+	type RowGripProps,
+} from "./patterns/field-list.tsx";
 export {
 	FloatingBar,
 	FloatingBarButton,
@@ -119,6 +144,14 @@ export {
 	type ModelMenuThinking,
 } from "./patterns/model-menu.tsx";
 export { MontiLauncher, type MontiLauncherProps } from "./patterns/monti-launcher.tsx";
+export {
+	OptionAdd,
+	type OptionAddProps,
+	OptionList,
+	type OptionListProps,
+	OptionRow,
+	type OptionRowProps,
+} from "./patterns/option-list.tsx";
 export { PageCanvas, type PageCanvasProps } from "./patterns/page-canvas.tsx";
 export {
 	FloatingDock,
@@ -189,6 +222,12 @@ export {
 	SuggestionCard,
 	type SuggestionCardProps,
 } from "./patterns/suggestion.tsx";
+export {
+	SwitchBar,
+	SwitchBarItem,
+	type SwitchBarItemProps,
+	type SwitchBarProps,
+} from "./patterns/switch-bar.tsx";
 export {
 	TableAddStrip,
 	type TableAddStripProps,

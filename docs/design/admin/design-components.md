@@ -390,6 +390,45 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - 글자 하나만 주면 고정폭으로 보이고, 가리키거나 초점이 들어올 때 오른쪽 위에 복사 버튼이 뜬다(터치 화면은 늘 보인다). 복사하면 2초 동안 체크로 바뀌고 `복사했어요`를 알린다.
 - `CodeBlockContent`는 `wrap`, `lineNumbers`, `startLine`, `maxHeight`(`sm` 256 · `md` 384px)를 받는다. `CodeBlockLine`의 `variant`는 `added`(초록 글자, 앞에 `+`), `removed`(`danger-soft` 바탕에 빨간 글자, 앞에 `−`), `highlighted`(`selected` 바탕)다.
 
+### 구조 편집
+
+설정 > 컬렉션처럼 스키마의 구조를 보고 고치는 화면이 쓴다. 글자는 상자 선(24px)에서 13px 들어간 한 선에 서고, 한 단계 들어갈 때마다 24px씩 물러난다.
+
+#### SwitchBar · SwitchBarItem
+
+탭 아래에서 볼 대상(컬렉션)을 고르는 줄이다. 지금 보는 항목은 바탕 없이 굵은 글자로만 서서 위의 `Tabs`와 겹쳐 보이지 않는다. 스토리: `switch-bar.stories.tsx`.
+
+- `label`이 `nav`의 이름이 되고, 지금 보는 항목은 `aria-current`를 단다.
+- `end`는 오른쪽 끝에 서는 것(`기본 | 필드`를 고르는 `SegmentedControl`)이다.
+
+#### FieldList · FieldListItem · FieldRow · RowGrip
+
+필드 한 줄씩의 목록이다. 줄 전체가 필드를 여는 버튼이고 오른쪽에 `필수`와 종류가 선다. 스토리: `field-list.stories.tsx`.
+
+- 손잡이(`RowGrip`)와 `…` 메뉴는 보통 때 숨고, 줄에 마우스를 올리거나 초점이 들어오거나 메뉴가 열려 있을 때 보인다. 마우스를 올릴 수 없는 화면에서는 늘 보인다.
+- `RowGrip`은 줄 왼쪽 여백(`place="gutter"`)이나 줄 안(`place="inline"`)에 선다. 끌기와 화살표 키 처리는 부르는 쪽이 넘긴다.
+- `FieldListItem`의 `drop`은 끌어 온 것이 놓일 자리를 위나 아래의 선으로 보여 준다.
+
+#### FieldBranchToggle · FieldBranches · FieldBranch
+
+조건부 필드의 분기다. 줄의 `분기 2 ›`를 누르면 아래에 2px 세로선과 함께 `영상일 때` 같은 제목과 하위 필드가 들여 선다. 스토리: `field-list.stories.tsx`.
+
+- `FieldBranch`의 `action`은 제목 옆에 서는 것(`+ 필드 추가`나 `비어 있음`)이다.
+
+#### OptionList · OptionRow · OptionAdd
+
+패널 안에서 선택지나 분기의 이름을 옮기고 빼고 더하는 목록이다. 스토리: `option-list.stories.tsx`.
+
+- 하나 남은 이름처럼 뺄 수 없으면 `fixed`로 `×`를 끈다.
+- `footer`에는 `OptionAdd`나, 누른 뒤의 입력칸이 선다.
+
+#### DetailList · DetailItem · SectionStack · StackSection
+
+읽기 전용 값의 `이름 — 값` 목록과, 가는 선으로 나눈 구역이다. 스토리: `detail-list.stories.tsx`.
+
+- 키처럼 그대로 옮겨 적는 값은 `mono`로 쓴다.
+- `SectionStack`은 `FloatingPanel` 본문(`fit="panel"`)이나 화면 본문(`fit="page"`)의 폭에 맞춘다.
+
 ### 떠 있는 것과 알림
 
 #### Dialog · ConfirmDialog

@@ -1,0 +1,85 @@
+import type { ReactNode } from "react";
+import { cn } from "../lib/utils.ts";
+
+// 읽기만 하는 값과, 그 값 · 입력칸을 묶는 구역.
+
+export interface DetailListProps {
+	/** `DetailItem`들. */
+	children: ReactNode;
+}
+
+/** 이름과 값이 나란히 선 읽기 전용 목록. */
+export function DetailList({ children }: DetailListProps) {
+	return (
+		<dl data-slot="detail-list" className="m-0 flex flex-col gap-2">
+			{children}
+		</dl>
+	);
+}
+
+export interface DetailItemProps {
+	label: ReactNode;
+	/** 키처럼 그대로 옮겨 적는 값은 고정폭 글자로 쓴다. */
+	mono?: boolean;
+	children: ReactNode;
+}
+
+/** 읽기 전용 값 한 줄. 이름 칸은 64px이고, 긴 값은 줄을 바꾼다. */
+export function DetailItem({ label, mono = false, children }: DetailItemProps) {
+	return (
+		<div data-slot="detail-item" className="flex gap-3">
+			<dt className="w-16 flex-none font-medium text-ink-soft text-type-label leading-5">{label}</dt>
+			<dd
+				className={cn(
+					"wrap-anywhere m-0 min-w-0 text-ink",
+					mono ? "font-mono text-type-label leading-5" : "text-type-control",
+				)}
+			>
+				{children}
+			</dd>
+		</div>
+	);
+}
+
+export interface SectionStackProps {
+	/** `panel`(기본)은 `FloatingPanel` 본문을 끝에서 끝까지 채우고, `page`는 화면 본문의 폭에 맞춘다. */
+	fit?: "panel" | "page";
+	/** `StackSection`들. */
+	children: ReactNode;
+}
+
+/** 가는 선으로 나뉜 구역들. 있을 때만 서는 구역은 넣지 않으면 선도 함께 사라진다. */
+export function SectionStack({ fit = "panel", children }: SectionStackProps) {
+	return (
+		<div
+			data-slot="section-stack"
+			className={cn(
+				"group/stack flex flex-col divide-y divide-line",
+				fit === "panel" ? "-mx-5 -my-4 *:px-5 *:py-4" : "*:py-5 *:first:pt-2",
+			)}
+		>
+			{children}
+		</div>
+	);
+}
+
+export interface StackSectionProps {
+	/** 구역 제목. 입력칸이 제 이름을 달고 있으면 두지 않는다. */
+	title?: ReactNode;
+	/** `row`는 제목을 왼쪽, 내용을 오른쪽 끝에 둔 한 줄이다. */
+	layout?: "column" | "row";
+	children: ReactNode;
+}
+
+/** `SectionStack`의 구역 하나. 안의 것은 16px 사이로 쌓인다. */
+export function StackSection({ title, layout = "column", children }: StackSectionProps) {
+	return (
+		<section
+			data-slot="stack-section"
+			className={cn("flex", layout === "row" ? "min-h-8 items-center justify-between gap-3" : "flex-col gap-4")}
+		>
+			{title === undefined ? null : <h3 className="m-0 flex-none font-bold text-ink text-type-label">{title}</h3>}
+			{children}
+		</section>
+	);
+}
