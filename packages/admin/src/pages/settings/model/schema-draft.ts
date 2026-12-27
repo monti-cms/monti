@@ -74,23 +74,24 @@ export function isChanged<D extends CollectionDraft | FieldDraft>(draft: D, save
 	return comparable(draft) !== comparable(saved);
 }
 
-/** 이름 · 설명처럼 비우면 적지 않는 값. */
-function textMeta({ label, description }: { label: string; description: string }) {
-	const trimmed = { label: label.trim(), description: description.trim() };
-	return {
-		...(trimmed.label && { label: trimmed.label }),
-		...(trimmed.description && { description: trimmed.description }),
-	};
+type TextMeta = Pick<Field, "label" | "description">;
+
+/** 이름 · 설명처럼 비우면 적지 않는 값. 손대지 않은 값은 다듬지 않고 저장된 그대로 둬야 고친 것으로 세지 않는다. */
+function textMeta(draft: Required<TextMeta>, saved: TextMeta = {}): TextMeta {
+	const settle = (name: keyof TextMeta) => (draft[name] === saved[name] ? draft[name] : draft[name].trim());
+	const [label, description] = [settle("label"), settle("description")];
+	return { ...(label && { label }), ...(description && { description }) };
 }
 
-export function collectionFromDraft(draft: CollectionDraft, fields: Collection["fields"]): Collection {
-	return { ...textMeta(draft), ...(draft.body && { body: true }), fields };
+/** 초안을 스키마 컬렉션으로 바꾼다. `saved`를 주면 필드를 이어받는다. */
+export function collectionFromDraft(draft: CollectionDraft, saved?: Collection): Collection {
+	return { ...textMeta(draft, saved), ...(draft.body && { body: true }), fields: saved?.fields ?? {} };
 }
 
 /** 초안을 스키마 필드로 바꾼다. `saved`를 주면 이름이 같은 분기의 하위 필드를 이어받는다. */
 export function fieldFromDraft(draft: FieldDraft, saved?: Field): Field {
 	const { type } = draft;
-	const meta = { ...textMeta(draft), ...(draft.required && { required: true }) };
+	const meta = { ...textMeta(draft, saved), ...(draft.required && { required: true }) };
 	const many = draft.many && { many: true };
 	if (type === "text") return { ...meta, type, ...(draft.max.trim() && { max: Number(draft.max) }) };
 	if (type === "select") return { ...meta, type, ...many, options: [...draft.options] };
@@ -101,6 +102,10 @@ export function fieldFromDraft(draft: FieldDraft, saved?: Field): Field {
 	const options = draft.options.map((name) => [name, Object.hasOwn(branches, name) ? branches[name] : { fields: {} }]);
 	return { ...meta, type, options: Object.fromEntries(options) };
 }
+
+/** 1 이상이고 숫자로 바꿔도 값이 달라지지 않는 정수인지. */
+const isMaxLength = (written: string): boolean =>
+	/^\d+$/.test(written) && Number(written) >= 1 && Number.isSafeInteger(Number(written));
 
 type FieldOptionsProblem = "max" | "noOptions" | "noBranches" | "target";
 
@@ -117,7 +122,7 @@ export function validateFieldOptions(
 	collectionKeys: readonly string[],
 ): { ok: true } | { ok: false; reason: FieldOptionsProblem } {
 	const written = String(max).trim();
-	if (type === "text" && written !== "" && !/^0*[1-9]\d*$/.test(written)) return { ok: false, reason: "max" };
+	if (type === "text" && written !== "" && !isMaxLength(written)) return { ok: false, reason: "max" };
 	if (type === "select" && Object.keys(options).length === 0) return { ok: false, reason: "noOptions" };
 	if (type === "conditional" && Object.keys(options).length === 0) return { ok: false, reason: "noBranches" };
 	if (type === "relation" && !collectionKeys.includes(to)) return { ok: false, reason: "target" };

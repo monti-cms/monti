@@ -8,6 +8,7 @@ import {
 	Skeleton,
 	SwitchBar,
 	SwitchBarItem,
+	Tooltip,
 } from "@monti-cms/ui";
 import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
@@ -125,9 +126,11 @@ function CollectionsView({
 					))}
 					{isCreating ? <SwitchBarItem active>{t.create}</SwitchBarItem> : null}
 					{isDev && !isCreating ? (
-						<Button variant="quiet" size="sm" iconOnly aria-label={t.create} title={t.create} onClick={create}>
-							<Icon icon={Plus} size="sm" />
-						</Button>
+						<Tooltip label={t.create}>
+							<Button variant="quiet" size="sm" iconOnly aria-label={t.create} onClick={create}>
+								<Icon icon={Plus} size="sm" />
+							</Button>
+						</Tooltip>
 					) : null}
 				</SwitchBar>
 			) : null}

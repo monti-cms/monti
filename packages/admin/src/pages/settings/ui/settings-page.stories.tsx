@@ -263,8 +263,9 @@ export const AdmSet6: Story = {
 			const order = [...canvasElement.querySelectorAll('[data-slot="settings-locale-row"]')].map((el) =>
 				el.getAttribute("data-locale"),
 			);
+			const source = canvas.getByText("원문").closest('[data-slot="settings-locale-row"]');
 			// ADM-SET-6.2
-			expect(order).toEqual(["ko", "ja", "en"]);
+			expect([order, source?.getAttribute("data-locale")]).toEqual([["ko", "ja", "en"], "ko"]);
 		});
 	},
 };

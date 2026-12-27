@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Field } from "../../../data/types.ts";
-import { fieldDraftOf, fieldFromDraft, validateFieldOptions } from "./schema-draft.ts";
+import { collectionDraftOf, fieldDraftOf, fieldFromDraft, validateFieldOptions } from "./schema-draft.ts";
 import {
 	type Collections,
 	moveBranch,
@@ -11,6 +11,7 @@ import {
 } from "./schema-edit.ts";
 import { validateBranchName, validateCollectionKey, validateFieldKey } from "./schema-keys.ts";
 import { deletedBranches, isDeletionWidened, mergeFieldEdit } from "./schema-merge.ts";
+import { planCollectionEdit, planFieldEdit } from "./schema-save.ts";
 
 const text = (label?: string): Field => ({ type: "text", ...(label && { label }) });
 
@@ -97,6 +98,16 @@ describe("필드 옵션 검사", () => {
 		expect(results).toEqual(Array.from({ length: 4 }, () => ({ ok: false, reason: "max" })));
 	});
 
+	it("회귀: 숫자로 바꾸면 값이 달라지는 큰 최대 글자는 거절하고 안전한 정수까지는 받는다", () => {
+		const accepts = (max: string) => validateFieldOptions({ type: "text", max }, keys).ok;
+		expect(["9".repeat(310), "9007199254740992", "9007199254740991", "1"].map(accepts)).toEqual([
+			false,
+			false,
+			true,
+			true,
+		]);
+	});
+
 	it("ADM-SET-98 선택 필드의 선택지 목록이 비어 있으면 거절한다", () => {
 		// ADM-SET-98.1
 		expect(validateFieldOptions({ type: "select", options: [] }, keys)).toEqual({ ok: false, reason: "noOptions" });
@@ -141,8 +152,8 @@ describe("컬렉션 맵 편집", () => {
 	const withHero = () =>
 		postsWith({
 			hero: conditional({
-				영상: { fields: { url: { type: "text" }, source: { type: "text" } } },
-				그림: { fields: { file: { type: "media" } } },
+				영상: { fields: { url: { type: "text", label: "주소", max: 200 }, source: { type: "text", label: "출처" } } },
+				그림: { fields: { file: { type: "media", label: "파일", required: true } } },
 			}),
 		});
 
@@ -150,14 +161,20 @@ describe("컬렉션 맵 편집", () => {
 		const collections = withHero();
 		const next = moveBranch(collections, { collection: "posts", field: "hero", branch: "그림" }, -1);
 		// ADM-SET-94.1
-		expect(branchesOf(next.posts?.fields.hero)).toEqual([
-			["그림", ["file"]],
-			["영상", ["url", "source"]],
+		expect([branchesOf(next.posts?.fields.hero), next]).toEqual([
+			[
+				["그림", ["file"]],
+				["영상", ["url", "source"]],
+			],
+			withHero(),
 		]);
 		// ADM-SET-94.2
-		expect(branchesOf(collections.posts?.fields.hero)).toEqual([
-			["영상", ["url", "source"]],
-			["그림", ["file"]],
+		expect([branchesOf(collections.posts?.fields.hero), collections]).toEqual([
+			[
+				["영상", ["url", "source"]],
+				["그림", ["file"]],
+			],
+			withHero(),
 		]);
 	});
 
@@ -199,15 +216,34 @@ describe("컬렉션 맵 편집", () => {
 
 describe("충돌 뒤 병합", () => {
 	const hero = { collection: "posts", path: "hero" };
+	const title = { collection: "posts", path: "title" };
+
+	it("회귀: 최대 글자만 고친 필드의 병합은 앞뒤 공백이 있는 저장된 이름 · 설명을 고친 것으로 세지 않는다", () => {
+		const base: Field = { type: "text", label: "  제목  ", description: " 설명 ", max: 80 };
+		const written = { ...fieldDraftOf("title", base), max: "40" };
+		const theirs: Field = { ...base, label: "동료 제목", description: "동료 설명" };
+		const planOn = (latest: Field) =>
+			planFieldEdit(postsWith({ title: latest }), title, { base, written, confirmed: [] });
+		expect([planOn(theirs), planOn(base)]).toEqual([
+			{ kind: "save", collections: postsWith({ title: { ...theirs, max: 40 } }) },
+			{ kind: "save", collections: postsWith({ title: { ...base, max: 40 } }) },
+		]);
+	});
+
+	it("회귀: 설명만 고친 컬렉션의 병합은 앞뒤 공백이 있는 저장된 이름을 고친 것으로 세지 않는다", () => {
+		const base = { label: "  글  ", body: true, fields: { title: text() } };
+		const written = { ...collectionDraftOf("posts", base), description: "  기술 글  " };
+		const latest = { posts: { ...base, label: "동료 글" } };
+		expect(planCollectionEdit(latest, "posts", { base, written, bodyConfirmed: false })).toEqual({
+			kind: "save",
+			collections: { posts: { ...base, label: "동료 글", description: "기술 글" } },
+		});
+	});
 
 	it("ADM-SET-76 충돌 뒤 텍스트 필드 수정 병합은 바꾼 이름만 적용하고 서버의 최대 글자 변경을 보존한다", () => {
 		const base: Field = { type: "text", label: "제목", max: 80 };
 		const latest = postsWith({ title: { ...base, max: 200 } });
-		const merged = mergeFieldEdit(
-			latest,
-			{ collection: "posts", path: "title" },
-			{ base, mine: renamed(base, "글 제목") },
-		);
+		const merged = mergeFieldEdit(latest, title, { base, mine: renamed(base, "글 제목") });
 		// ADM-SET-76.1
 		expect(merged).toMatchObject({ ok: true, field: { type: "text", label: "글 제목", max: 200 } });
 	});
@@ -215,10 +251,11 @@ describe("충돌 뒤 병합", () => {
 	it("ADM-SET-96 충돌 뒤 조건부 분기 병합은 분기 증감과 상대 순서를 반영하고 서버의 삭제·선추가 분기와 하위 필드를 보존한다", () => {
 		const base = conditional(emptyBranches("image", "banner", "video"));
 		const mine = conditional(emptyBranches("banner", "image", "video", "quote"));
+		const quote: Branches[string] = { fields: { text: { type: "text", label: "인용문", max: 200 } } };
 		const latest = postsWith({
 			hero: conditional({
 				...emptyBranches("image", "banner", "embed"),
-				quote: { fields: { text: { type: "text" } } },
+				quote,
 			}),
 		});
 		const merged = mergeFieldEdit(latest, hero, { base, mine });
@@ -226,7 +263,7 @@ describe("충돌 뒤 병합", () => {
 		// ADM-SET-96.1
 		expect(branches.map(([name]) => name)).toEqual(["banner", "image", "embed", "quote"]);
 		// ADM-SET-96.2
-		expect(branches.at(-1)).toEqual(["quote", ["text"]]);
+		expect(merged.ok && merged.field.type === "conditional" && merged.field.options.quote).toEqual(quote);
 	});
 
 	it("ADM-SET-88 충돌 뒤 수정 병합은 고정 구조의 여러 개 속성이 바뀐 필드를 거절한다", () => {

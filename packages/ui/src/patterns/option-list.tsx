@@ -1,6 +1,6 @@
 import { Plus, X } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import { Icon } from "../foundation.ts";
+import { Icon, Tooltip } from "../foundation.ts";
 import { cn, focusRing } from "../lib/utils.ts";
 import { type DropEdge, DropMark } from "./field-list.tsx";
 
@@ -57,18 +57,20 @@ export function OptionRow(props: OptionRowProps) {
 		>
 			{grip}
 			<span className="min-w-0 flex-1 truncate">{name}</span>
-			<button
-				type="button"
-				aria-label={removeLabel}
-				disabled={fixed}
-				onClick={onRemove}
-				className={cn(
-					"relative flex h-6 w-3.5 flex-none cursor-pointer items-center justify-center rounded-mark border-0 bg-transparent p-0 text-ink-soft outline-none transition-colors after:absolute after:-inset-y-1 after:-start-3 after:end-0 hover:text-ink disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none",
-					focusRing,
-				)}
-			>
-				<Icon icon={X} size="sm" />
-			</button>
+			<Tooltip label={removeLabel}>
+				<button
+					type="button"
+					aria-label={removeLabel}
+					disabled={fixed}
+					onClick={onRemove}
+					className={cn(
+						"relative flex h-6 w-3.5 flex-none cursor-pointer items-center justify-center rounded-mark border-0 bg-transparent p-0 text-ink-soft outline-none transition-colors after:absolute after:-inset-y-1 after:-start-3 after:end-0 hover:text-ink disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none",
+						focusRing,
+					)}
+				>
+					<Icon icon={X} size="sm" />
+				</button>
+			</Tooltip>
 			{drop ? <DropMark edge={drop} /> : null}
 		</li>
 	);

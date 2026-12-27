@@ -8,6 +8,7 @@ import {
 	answerDialog,
 	branchNames,
 	type Canvas,
+	chooseMenu,
 	fill,
 	findDialog,
 	openField,
@@ -50,11 +51,15 @@ const heroStory = collectionsAt(
 );
 const LATEST = { posts: heroOf({ image: IMAGE, embed: EMBED }) };
 
+/** 창으로 돌아왔을 때처럼, 저장하기 전에 서버의 최신 스키마가 화면에 먼저 들어온다. */
+const refreshSchema = () => rig().queryClient.refetchQueries({ queryKey: schemaQueries.all });
+
 /** `hero` 이름과 분기를 고치는 사이 서버에서 `video`가 `embed`로 바뀌어, 저장이 충돌한 상태까지 간다. */
-async function conflictOnHero(canvas: Canvas) {
+async function conflictOnHero(canvas: Canvas, beforeSave?: () => Promise<void>) {
 	const panel = await openField(canvas, "머리");
-	rig().editServer(() => LATEST);
 	await fill(panel, "이름", "히어로");
+	rig().editServer(() => LATEST);
+	await beforeSave?.();
 	await press(panel, "분기 추가");
 	await fill(panel, "분기 이름", "quote");
 	await press(panel, "추가");
@@ -67,7 +72,7 @@ export const AdmSet68: Story = {
 	name: "ADM-SET-68 필드 수정 중 충돌이 나면 자동 재시도 없이 최신 스키마를 불러오고 초안과 충돌 안내를 유지한다",
 	render: heroStory,
 	play: async ({ canvas }) => {
-		const panel = await conflictOnHero(canvas);
+		const panel = await conflictOnHero(canvas, refreshSchema);
 		// ADM-SET-68.3
 		await waitFor(() => expect(branchNames(canvas)).toEqual(["image일 때", "embed일 때"]));
 		const { queryClient, client, start, updates } = rig();
@@ -153,6 +158,7 @@ export const AdmSet70: Story = {
 		await findDialog();
 		const topic = { type: "relation", label: "주제", to: "tags" } as const;
 		rig().editServer((map) => ({ ...map, posts: postsOf({ title: TITLE, topic }) }));
+		await refreshSchema();
 		await answerDialog("삭제");
 		// ADM-SET-70.2
 		expect(await canvas.findByText(CONFLICT)).toBeVisible();
@@ -163,6 +169,28 @@ export const AdmSet70: Story = {
 		]).toEqual([true, null]);
 		// ADM-SET-70.1
 		expect(rig().updates).toStrictEqual([collectionsUpdate(({ tags: _tags, ...rest }) => rest)]);
+	},
+};
+
+export const RegressionMoveKeepsDraftBase: Story = {
+	name: "회귀: 필드를 고치는 중에 다른 필드를 옮겨 저장해도 초안의 저장 기준은 고치기 시작한 때로 남아 다른 수정을 덮지 않는다",
+	render: collectionsAt({ collection: "posts" }, { collections: { posts: postsOf({ title: TITLE, kind: KIND }) } }),
+	play: async ({ canvas }) => {
+		const panel = await openField(canvas, "제목");
+		await fill(panel, "이름", "내 제목");
+		const theirs = { ...TITLE, label: "동료 제목" };
+		rig().editServer(() => ({ posts: postsOf({ title: theirs, kind: KIND }) }));
+		await refreshSchema();
+		await chooseMenu(canvas, "갈래", "위로");
+		await canvas.findByText(SAVED);
+		await press(panel, "저장");
+		await expect(await panel.findByText(CONFLICT)).toBeVisible();
+		const { updates, saved, start } = rig();
+		expect([updates.length, updates[1]?.expected, saved().collections.posts?.fields.title]).toEqual([
+			2,
+			{ collections: start.collections },
+			theirs,
+		]);
 	},
 };
 

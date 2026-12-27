@@ -104,10 +104,13 @@ export function withField(collections: Collections, place: FieldPlace, field: Fi
 function moveInGroup(collections: Collections, place: FieldPlace, delta: number): Collections {
 	const { group, key } = splitPlace(place);
 	const fields = fieldsAt(collections, group) ?? {};
-	return withFields(collections, group, pickInOrder(fields, moveName(Object.keys(fields), key, delta)));
+	const names = Object.keys(fields);
+	const moved = moveName(names, key, delta);
+	if (moved.every((name, index) => name === names[index])) return collections;
+	return withFields(collections, group, pickInOrder(fields, moved));
 }
 
-/** 최상위 필드의 순서를 `delta`칸 옮긴 새 컬렉션 맵. */
+/** 최상위 필드의 순서를 `delta`칸 옮긴 새 컬렉션 맵. 끝에 닿아 차례가 그대로면 원본을 돌려준다. */
 export function moveField(
 	collections: Collections,
 	at: { collection: string; field: string },

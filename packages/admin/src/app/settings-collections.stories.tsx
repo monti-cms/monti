@@ -26,7 +26,9 @@ import {
 	until,
 } from "../fixtures/story-actions.ts";
 import type { AdminClient } from "../shared/api/client.ts";
+import { createAdminHashHistory } from "./admin-hash-history.ts";
 import { MontiAdminApp } from "./monti-admin.tsx";
+import { createAdminRouter } from "./routes.tsx";
 
 // 설정 > 컬렉션의 주소, 기본 주소의 첫 컬렉션 이동, 사이드바와의 연결 (`ADM-APP-32..46`).
 
@@ -310,5 +312,36 @@ export const AdmApp40: Story = {
 		await new Promise((resolve) => setTimeout(resolve, 200));
 		// ADM-APP-40.2
 		expect(app.protectedCalls.slice(before)).toEqual([]);
+	},
+};
+
+/** 실제 주소창의 해시로 만든 라우터가 고른 라우트. 만들다 멈추면 던진 오류를 그대로 던진다. */
+function routeAt(hash: string) {
+	window.history.replaceState(window.history.state, "", hash);
+	const router = createAdminRouter(createAdminHashHistory());
+	const match = router.matchRoutes(router.latestLocation).at(-1);
+	return [router.latestLocation.pathname, match?.fullPath];
+}
+
+export const RegressionMalformedHash: Story = {
+	name: "회귀: 잘못된 해시로 시작해도 라우터가 멈추지 않고 예약 주소는 대소문자와 관계없이 컬렉션 화면으로 열리지 않는다",
+	beforeEach: () => {
+		const { href } = window.location;
+		return () => window.history.replaceState(null, "", href);
+	},
+	render: () => <></>,
+	play: () => {
+		expect(["#//", "#//media", "#/..//"].map(routeAt)).toEqual([
+			["/", "/"],
+			["/media", "/media"],
+			["/", "/"],
+		]);
+		const reserved = [
+			"#/SETTINGS/%63ollections/posts",
+			"#/settings/%43OLLECTIONS/posts",
+			"#/%73ettings/%63ollections/posts",
+		];
+		expect(reserved.map((hash) => routeAt(hash)[1])).toEqual(Array(3).fill("/settings/$plugin/$tab"));
+		expect(routeAt("#/SETTINGS/COLLECTIONS/posts")[1]).toBe("/settings/collections/$collection");
 	},
 };

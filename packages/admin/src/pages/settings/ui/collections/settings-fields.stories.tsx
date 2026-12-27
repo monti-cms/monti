@@ -459,3 +459,20 @@ export const RegressionDragRow: Story = {
 		expect([rig().updates.length, canvas.queryByRole("region")]).toEqual([1, null]);
 	},
 };
+
+export const RegressionMoveAtEdge: Story = {
+	name: "회귀: 첫 필드에서 위로, 마지막 필드에서 아래로 화살표를 눌러도 순서가 그대로면 저장하지 않는다",
+	render: posts,
+	play: async ({ canvas }) => {
+		(await canvas.findByRole("button", { name: "제목 순서 바꾸기" })).focus();
+		await userEvent.keyboard("{ArrowUp}");
+		canvas.getByRole("button", { name: "머리 순서 바꾸기" }).focus();
+		await userEvent.keyboard("{ArrowDown}");
+		canvas.getByRole("button", { name: "갈래 순서 바꾸기" }).focus();
+		await userEvent.keyboard("{ArrowUp}");
+		await until(() => rig().updates.length > 0, "가운데 필드의 이동");
+		expect(rig().updates.map(({ collections }) => Object.keys(collections?.posts?.fields ?? {}))).toEqual([
+			["kind", "title", "hero"],
+		]);
+	},
+};

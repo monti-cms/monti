@@ -107,19 +107,23 @@ export function createSettingsRoutes<Parent extends AnyRoute>(parent: Parent) {
 	] as const;
 }
 
+const decodedOf = (segment: string): string => {
+	try {
+		return decodeURIComponent(segment);
+	} catch {
+		return segment;
+	}
+};
+
 /**
- * 라우터는 주소를 풀어서 견주므로 `/settings/%63ollections/posts`도 컬렉션 라우트로 읽는다. 플러그인 이름 자리에 적힌
- * `collections`는 등록될 수 없는 이름이라, 한 번 더 감싸 컬렉션 화면이 아니라 플러그인 탭으로 보낸다.
+ * 라우터는 주소를 풀고 대소문자를 가리지 않고 견주므로 `/settings/%63ollections/posts`도 컬렉션 라우트로 읽는다. 플러그인 이름
+ * 자리에 적힌 `collections`는 등록될 수 없는 이름이라, 한 번 더 감싸 컬렉션 화면이 아니라 플러그인 탭으로 보낸다.
  */
 export function keepReservedSettingsSegment(url: URL): URL {
-	const [, root, segment, ...rest] = url.pathname.split("/");
-	if (root !== "settings" || segment === undefined || segment === "collections" || rest.length === 0) return url;
-	if (!/^(?:%[0-9a-f]{2}|[a-z])+$/i.test(segment)) return url;
-	try {
-		if (decodeURIComponent(segment) !== "collections") return url;
-	} catch {
-		return url;
-	}
+	const [, root = "", segment = "", ...rest] = url.pathname.split("/");
+	const isReserved = (name: string) => name.toLowerCase() === "collections";
+	if (rest.length === 0 || decodedOf(root).toLowerCase() !== "settings") return url;
+	if (isReserved(segment) || !isReserved(decodedOf(segment))) return url;
 	url.pathname = ["", root, encodeURIComponent(segment), ...rest].join("/");
 	return url;
 }

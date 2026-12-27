@@ -8,7 +8,8 @@ export function createAdminHashHistory() {
 	return createBrowserHistory({
 		parseLocation: () => {
 			const raw = window.location.hash.startsWith("#") ? window.location.hash.slice(1) : "/";
-			const href = raw.startsWith("/") ? raw : `/${raw}`;
+			// `//`로 시작하면 라우터가 주소가 아니라 다른 사이트의 이름으로 읽어 처음부터 멈춘다. 앞의 `/`는 늘 하나로 둔다.
+			const href = `/${raw.replace(/^[/\\]+/, "")}`;
 			const queryIndex = href.indexOf("?");
 			const pathname = queryIndex === -1 ? href : href.slice(0, queryIndex) || "/";
 			const search = queryIndex === -1 ? "" : href.slice(queryIndex);

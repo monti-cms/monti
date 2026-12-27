@@ -13,8 +13,6 @@ export interface CollectionsEditing {
 	collections: Collections;
 	pending: boolean;
 	write: ReturnType<typeof useSchemaWrite>["write"];
-	/** 줄 옮기기 · 삭제처럼 폼 밖에서 이 화면이 마지막으로 저장한 맵. */
-	ownWrite: Collections | null;
 	onDirtyChange: (dirty: boolean) => void;
 	/** 폼이 닫힌 뒤에 돌아온 오류를 화면 위에 띄운다. */
 	onLateError: (message: string | null) => void;
@@ -27,7 +25,10 @@ type Asking = Extract<SavePlan, { kind: "confirmBranches" | "confirmBody" }>;
 interface Edit<D> {
 	/** 고치기 시작할 때의 맵. 무엇을 바꿨는지 여기에 견준다. */
 	base: Collections;
-	/** 저장할 때 `expected`로 보낼 맵. 충돌하면 다시 읽은 최신 맵으로 바뀐다. */
+	/**
+	 * 저장할 때 `expected`로 보낼 맵. 이 초안의 저장이 충돌했을 때만 다시 읽은 최신 맵으로 바뀐다. 줄 옮기기처럼 폼 밖에서
+	 * 저장한 결과로 바꾸면, 그사이 들어온 다른 사람의 수정을 충돌 없이 덮는다.
+	 */
 	expected: Collections;
 	written: D;
 	/** 지워도 된다고 답한 것. 충돌 뒤 범위가 넓어지면 다시 묻는다. */
@@ -52,7 +53,7 @@ const problemsLeft = (errors: DraftErrors, patch: object): DraftErrors => {
  * 저장 기준(`expected`)으로 쓴다. 충돌하면 초안을 둔 채 기준만 최신으로 바꾸고, 사용자가 다시 저장할 때 새로 검사한다.
  */
 export function useSchemaEditor<D extends CollectionDraft | FieldDraft>(
-	{ collections, pending, write, ownWrite, onDirtyChange, onLateError }: CollectionsEditing,
+	{ collections, pending, write, onDirtyChange, onLateError }: CollectionsEditing,
 	{ read, plan, onSaved }: EditorRules<D>,
 ) {
 	const m = useMessages();
@@ -63,13 +64,6 @@ export function useSchemaEditor<D extends CollectionDraft | FieldDraft>(
 	const [errors, setErrors] = useState<DraftErrors>({});
 	const [message, setMessage] = useState<string | null>(null);
 	const [asking, setAsking] = useState<Asking | null>(null);
-
-	// 화면이 스스로 저장한 줄 옮기기 · 삭제는 충돌이 아니다. 저장 기준을 그 결과로 옮긴다.
-	const [seenWrite, setSeenWrite] = useState(ownWrite);
-	if (seenWrite !== ownWrite) {
-		setSeenWrite(ownWrite);
-		if (edit && ownWrite) setEdit({ ...edit, expected: ownWrite });
-	}
 
 	const savedIn = (map: Collections) => (read(map) ?? opened) as D;
 	const saved = savedIn(edit?.base ?? collections);

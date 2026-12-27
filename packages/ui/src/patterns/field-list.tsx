@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight, GripVertical } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
-import { Icon } from "../foundation.ts";
+import { Icon, Tooltip } from "../foundation.ts";
 import { cn, focusRing } from "../lib/utils.ts";
 
 // 컬렉션의 필드 줄들. 상자는 감싼 칸의 왼쪽 선에, 글자는 13px(테두리 1 + 12) 안에 선다. 조건부 필드의 분기와 하위 필드는
@@ -208,20 +208,22 @@ export interface RowGripProps extends Omit<ComponentProps<"button">, "className"
 /** 끌어서 차례를 바꾸는 손잡이. `ref`와 버튼 속성을 그대로 넘겨 끌어 옮기기(`@dnd-kit`)의 손잡이로 쓴다. */
 export function RowGrip({ label, place = "gutter", ...rest }: RowGripProps) {
 	return (
-		<button
-			{...rest}
-			type="button"
-			data-slot="row-grip"
-			aria-label={label}
-			className={cn(
-				"relative flex h-6 flex-none cursor-grab touch-none items-center justify-center border-0 bg-transparent p-0 text-ink-soft outline-none transition-colors hover:text-ink active:cursor-grabbing motion-reduce:transition-none",
-				focusRing,
-				place === "gutter"
-					? "w-6 rounded-control"
-					: "w-2.5 rounded-mark after:absolute after:-inset-x-2 after:-inset-y-1",
-			)}
-		>
-			<Icon icon={GripVertical} size="sm" />
-		</button>
+		<Tooltip label={label}>
+			<button
+				{...rest}
+				type="button"
+				data-slot="row-grip"
+				aria-label={label}
+				className={cn(
+					"relative flex h-6 flex-none cursor-grab touch-none items-center justify-center border-0 bg-transparent p-0 text-ink-soft outline-none transition-colors hover:text-ink active:cursor-grabbing motion-reduce:transition-none",
+					focusRing,
+					place === "gutter"
+						? "w-6 rounded-control"
+						: "w-2.5 rounded-mark after:absolute after:-inset-x-2 after:-inset-y-1",
+				)}
+			>
+				<Icon icon={GripVertical} size="sm" />
+			</button>
+		</Tooltip>
 	);
 }

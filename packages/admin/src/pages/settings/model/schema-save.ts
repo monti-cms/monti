@@ -104,7 +104,7 @@ export function planFieldEdit(
 export function planCollectionCreate(latest: Collections, draft: CollectionDraft): SavePlan {
 	const key = validateCollectionKey(draft.key, latest);
 	if (!key.ok) return { kind: "invalid", errors: { key: key.reason } };
-	return { kind: "save", collections: withCollection(latest, key.key, collectionFromDraft(draft, {})) };
+	return { kind: "save", collections: withCollection(latest, key.key, collectionFromDraft(draft)) };
 }
 
 /** 컬렉션의 이름 · 설명 · 본문 사용 저장. */
@@ -115,7 +115,7 @@ export function planCollectionEdit(
 ): SavePlan {
 	const current = Object.hasOwn(latest, key) ? latest[key] : undefined;
 	if (current === undefined) return { kind: "rejected", reason: "missing" };
-	const next = mergeCollectionEdit(current, { base, mine: collectionFromDraft(written, base.fields) });
+	const next = mergeCollectionEdit(current, { base, mine: collectionFromDraft(written, base) });
 	if (current.body === true && next.body !== true && !bodyConfirmed) return { kind: "confirmBody" };
 	return { kind: "save", collections: withCollection(latest, key, next) };
 }

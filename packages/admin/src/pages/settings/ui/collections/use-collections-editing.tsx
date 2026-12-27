@@ -56,26 +56,17 @@ export function useCollectionsEditing({
 	const t = m.settings.collections;
 	const { pending, write } = useSchemaWrite(onNotify);
 	const [message, setMessage] = useState<string | null>(null);
-	const [ownWrite, setOwnWrite] = useState<Collections | null>(null);
 	const [removal, setRemoval] = useState<Removal | null>(null);
 
 	const commit = (from: Collections, next: Collections, onSaved?: (updated: Schema) => void) =>
-		write(
-			{ collections: next, expected: { collections: from } },
-			{
-				onSaved: (updated) => {
-					setOwnWrite(updated.collections);
-					onSaved?.(updated);
-				},
-				onError: setMessage,
-			},
-		);
+		write({ collections: next, expected: { collections: from } }, { onSaved, onError: setMessage });
 
 	const actions: FieldActions = {
 		pending,
 		onMove: (path, delta) => {
 			if (pending || screen.kind !== "fields") return;
-			commit(collections, movePath(collections, screen.collection, path, delta));
+			const next = movePath(collections, screen.collection, path, delta);
+			if (next !== collections) commit(collections, next);
 		},
 		onRemove: (path) => {
 			if (pending || screen.kind !== "fields") return;
@@ -101,7 +92,6 @@ export function useCollectionsEditing({
 		collections,
 		pending,
 		write,
-		ownWrite,
 		onDirtyChange,
 		onLateError: setMessage,
 	};
