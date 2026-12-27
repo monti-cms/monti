@@ -659,7 +659,7 @@ Monti 창이다. `FloatingPanel`(`floating`, `md`) 위에 머리 줄, 대화 칸
 AI의 답에 든 마크다운을 그린다. `ChatMessage` 안에 둔다. 스토리: `chat-markdown.stories.tsx`.
 
 - 제목은 `heading-lg` · `heading` 두 단계, 목록 · 인용 · 표 · 코드(CodeBlock) · 굵게 · 기울임 · 취소선 · 링크를 그린다. 글이 흘러드는 중이라 덜 닫힌 서식도 그대로 그린다.
-- HTML을 만들어 넣지 않는다. 답에 든 HTML은 쓴 글자 그대로 보이고, 그림은 불러오지 않고 링크로만 남으며, `http(s)` · `mailto` · `#` · `/` 밖의 주소는 링크가 되지 않는다.
+- HTML을 만들어 넣지 않는다. 답에 든 HTML은 쓴 글자 그대로 보이고, 그림은 불러오지 않고 링크로만 남으며, `http(s)` · `mailto` · `#` · `/` 밖의 주소는 링크가 되지 않는다. 링크 속 링크나 그림은 바깥 링크 하나로 그린다.
 
 #### ConversationList · ConversationListItem
 

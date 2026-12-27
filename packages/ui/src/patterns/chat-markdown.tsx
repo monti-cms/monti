@@ -1,5 +1,5 @@
 import { lexer, type Token, type Tokens } from "marked";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode, useContext } from "react";
 import { cn, focusRing } from "../lib/utils.ts";
 import { CodeBlock, CodeBlockActions, CodeBlockContent, CodeBlockCopyButton } from "./code-block.tsx";
 
@@ -114,18 +114,24 @@ function Heading({ token }: { token: Tokens.Heading }) {
 }
 
 function List({ token, labels }: { token: Tokens.List; labels: CopyLabels }) {
-	const items = withOffsets(token.items).map(({ at, token: item }) => (
-		<li key={at} className="ps-0.5 [&>*+*]:mt-1">
-			{item.task ? <span aria-hidden="true">{item.checked ? "☑ " : "☐ "}</span> : null}
-			{withOffsets(item.tokens).map(({ at: childAt, token: child }) =>
-				child.type === "text" ? (
-					<Inline key={childAt} tokens={(child as Tokens.Text).tokens ?? [child]} />
-				) : (
-					<Block key={childAt} token={child as MarkedToken} labels={labels} />
-				),
-			)}
-		</li>
-	));
+	const items = withOffsets(token.items).map(({ at, token: item }) => {
+		const check = item.task ? <span aria-hidden="true">{item.checked ? "☑ " : "☐ "}</span> : null;
+		return (
+			<li key={at} className="ps-0.5 [&>*+*]:mt-1 [&>p+p]:mt-2">
+				{item.tokens[0]?.type === "text" ? null : check}
+				{withOffsets(item.tokens).map(({ at: childAt, token: child }) =>
+					child.type === "text" ? (
+						<p key={childAt} className="m-0">
+							{childAt === 0 ? check : null}
+							<Inline tokens={(child as Tokens.Text).tokens ?? [child]} />
+						</p>
+					) : (
+						<Block key={childAt} token={child as MarkedToken} labels={labels} />
+					),
+				)}
+			</li>
+		);
+	});
 	const look = "m-0 flex min-w-0 flex-col gap-1 ps-5";
 	return token.ordered ? (
 		<ol start={token.start === "" ? undefined : token.start} className={`${look} list-decimal`}>
@@ -219,8 +225,12 @@ function Mark({ token }: { token: MarkedToken }): ReactNode {
 /** 열어도 되는 주소: `http(s):` · `mailto:` · 이 관리자 안의 `#...` · 이 사이트의 `/...`. 그 밖의 주소(`javascript:` 등)는 링크로 만들지 않는다. */
 const SAFE_HREF = /^(?:https?:\/\/|mailto:|#|\/(?![/\\]))[^\p{Cc}]*$/iu;
 
+/** 이미 링크 안인지. 링크 속 링크는 HTML이 허용하지 않으므로 안쪽 것은 글자만 남긴다. */
+const InsideLink = createContext(false);
+
 function Link({ href, children }: { href: string; children: ReactNode }) {
-	if (!SAFE_HREF.test(href)) return <span>{children}</span>;
+	const nested = useContext(InsideLink);
+	if (nested || !SAFE_HREF.test(href)) return <span>{children}</span>;
 	const inside = href.startsWith("#");
 	return (
 		<a
@@ -229,7 +239,7 @@ function Link({ href, children }: { href: string; children: ReactNode }) {
 			rel={inside ? undefined : "noopener noreferrer"}
 			className={cn("rounded-mark text-ink underline underline-offset-2", focusRing)}
 		>
-			{children}
+			<InsideLink value={true}>{children}</InsideLink>
 		</a>
 	);
 }

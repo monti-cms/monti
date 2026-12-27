@@ -62,6 +62,38 @@ export const Unsafe: Story = {
 	},
 };
 
+/** 링크 속 그림과 링크 속 링크는 바깥 링크 하나로만 남는다. 바깥 주소가 위험하면 안쪽 링크가 남는다. */
+export const NestedLinks: Story = {
+	name: "회귀: 링크 속 링크는 하나로 그린다",
+	args: {
+		children: [
+			"[![표지](https://a.example/1.png)](https://b.example)",
+			"[바깥 [안쪽](https://a.example) **굵게**](https://b.example)",
+			"[위험 [안전](https://a.example)](javascript:alert(1))",
+		].join("\n\n"),
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await expect(canvasElement.querySelector("a a")).toBeNull();
+		await expect(canvas.getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+			["표지", "https://b.example"],
+			["바깥 안쪽 굵게", "https://b.example"],
+			["안전", "https://a.example"],
+		]);
+	},
+};
+
+/** 한 항목에 문단이 여럿이면 문단 사이를 띄운다. 할 일 표시는 첫 문단과 같은 줄에 선다. */
+export const LooseList: Story = {
+	name: "회귀: 목록 항목의 여러 문단",
+	args: { children: "- 첫 문단\n\n  둘째 문단\n\n- [x] 할 일\n\n  덧붙임" },
+	play: async ({ canvas }) => {
+		const box = (text: string | RegExp) => canvas.getByText(text).getBoundingClientRect();
+		await expect(box("둘째 문단").top - box("첫 문단").bottom).toBe(8);
+		await expect(box("덧붙임").top - box("할 일").bottom).toBe(8);
+		await expect(canvas.getByText("할 일")).toHaveTextContent("☑ 할 일");
+	},
+};
+
 /** 흘러드는 중이라 코드 울타리가 아직 닫히지 않은 글. */
 export const Streaming: Story = {
 	name: "흘러드는 중",
