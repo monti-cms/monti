@@ -1266,6 +1266,17 @@ export const AdmSet73: Story = {
 	},
 };
 
+async function waitForDialogClosed() {
+	await waitFor(() => {
+		if (screen.queryByRole("dialog") !== null) throw new Error("dialog still open");
+	});
+}
+
+async function closeDialogAndWait(dialog: HTMLElement) {
+	await userEvent.click(within(dialog).getByRole("button", { name: "취소" }));
+	await waitForDialogClosed();
+}
+
 function patchServerPostField(
 	client: ReturnType<typeof createMemoryClient> | null,
 	fieldKey: string,
@@ -1343,6 +1354,7 @@ export const RegressionFieldConflictRetryPreservesServerOptionsAndBranches: Stor
 				max: 200,
 			}),
 		);
+		await waitForDialogClosed();
 
 		await openRowMenu(canvas, "hero", "수정");
 		const heroDialog = await screen.findByRole("dialog");
@@ -1440,6 +1452,7 @@ export const RegressionUntouchedKeyAndCommaOptionsPreserved: Story = {
 		await waitFor(() =>
 			expect(Object.keys(regUntouchedCalls[0]?.collections?.posts?.fields ?? {})).toEqual([" title ", "publisher"]),
 		);
+		await waitForDialogClosed();
 
 		await openRowMenu(canvas, "publisher", "수정");
 		const pubDialog = await screen.findByRole("dialog");
@@ -1505,6 +1518,7 @@ export const RegressionBranchDeltaManyChangeAndEmptyOptions: Story = {
 			const updated = regV2Calls[1]?.collections?.posts?.fields.hero;
 			expect(updated?.type === "conditional" ? Object.keys(updated.options) : []).toEqual(["image", "video", "quote"]);
 		});
+		await waitForDialogClosed();
 
 		// 2) many 생략 -> many: true 구조 변경 시 재시도 차단
 		await openRowMenu(canvas, "kind", "수정");
@@ -1532,20 +1546,20 @@ export const RegressionBranchDeltaManyChangeAndEmptyOptions: Story = {
 		await within(kindDialog).findByText(/그사이 다른 곳에서 먼저 저장했어요/);
 		await userEvent.click(within(kindDialog).getByRole("button", { name: "저장" }));
 		expect(await within(kindDialog).findByText(/편집하던 대상이 삭제되었거나 구조가 바뀌었어요/)).toBeVisible();
-		await userEvent.click(within(kindDialog).getByRole("button", { name: "취소" }));
+		await closeDialogAndWait(kindDialog);
 
 		// 3) 기존 빈 선택지 / 빈 분기에서 이름만 고쳐도 정책 위반으로 거절
 		await openRowMenu(canvas, "emptySel", "수정");
 		const emptySelDialog = await screen.findByRole("dialog");
 		await userEvent.click(within(emptySelDialog).getByRole("button", { name: "저장" }));
 		expect(await within(emptySelDialog).findByText(/선택지를 하나 이상 입력해 주세요/)).toBeVisible();
-		await userEvent.click(within(emptySelDialog).getByRole("button", { name: "취소" }));
+		await closeDialogAndWait(emptySelDialog);
 
 		await openRowMenu(canvas, "emptyCond", "수정");
 		const emptyCondDialog = await screen.findByRole("dialog");
 		await userEvent.click(within(emptyCondDialog).getByRole("button", { name: "저장" }));
 		expect(await within(emptyCondDialog).findByText(/분기를 하나 이상 입력해 주세요/)).toBeVisible();
-		await userEvent.click(within(emptyCondDialog).getByRole("button", { name: "취소" }));
+		await closeDialogAndWait(emptyCondDialog);
 
 		// 4) 다른 세션이 삭제한 분기는 추가 재시도에서 되살아나지 않음
 		await openRowMenu(canvas, "hero", "수정");
@@ -1565,6 +1579,7 @@ export const RegressionBranchDeltaManyChangeAndEmptyOptions: Story = {
 			const updated = regV2Calls.at(-1)?.collections?.posts?.fields.hero;
 			expect(updated?.type === "conditional" ? Object.keys(updated.options) : []).toEqual(["image", "quote", "audio"]);
 		});
+		await waitForDialogClosed();
 
 		// 5) 마지막 컬렉션이 동시에 삭제되어 빈 상태가 되어도 편집 대화창의 초안과 충돌 안내가 유지됨
 		await userEvent.click(canvas.getByRole("button", { name: "수정" }));
