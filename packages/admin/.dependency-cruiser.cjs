@@ -1,4 +1,4 @@
-// Import rules of `@monti-cms/admin`: admin -> ui, core (types and the client shape only), render.
+// Import rules of `@monti-cms/admin`: admin -> ui, core (types and the client shape only), http (client entry only), render.
 // Internal FSD Lite layers (0 -> 3): shared <- entities <- pages <- app (unidirectional; **/model/** is pure TS).
 
 module.exports = {
@@ -7,11 +7,11 @@ module.exports = {
 		{
 			name: "only-known-packages",
 			comment:
-				"The admin allows only @monti-cms/(core|ui|render) in runtime code; plugin server packages and other @monti-cms/* packages are forbidden.",
+				"admin 런타임은 @monti-cms/(core|ui|render|http)만 허용한다. 플러그인 서버 패키지와 그 밖의 @monti-cms/* 패키지는 금지한다.",
 			severity: "error",
 			from: { pathNot: "(?<!\\.browser)\\.test\\.ts$" },
 			to: {
-				path: ["(^|/)node_modules/@monti-cms/(?!(?:core|ui|render)/)", "^\\.\\./(?!src/|core/|ui/|render/)"],
+				path: ["(^|/)node_modules/@monti-cms/(?!(?:core|ui|render|http)/)", "^\\.\\./(?!src/|core/|ui/|render/|http/)"],
 			},
 		},
 		{
@@ -21,6 +21,30 @@ module.exports = {
 			from: { path: "(?<!\\.browser)\\.test\\.ts$" },
 			to: {
 				path: ["(^|/)node_modules/@monti-cms/(?!(?:core|ui|render|http)/)", "^\\.\\./(?!src/|core/|ui/|render/|http/)"],
+			},
+		},
+		{
+			name: "http-client-only",
+			comment:
+				"런타임 코드는 `@monti-cms/http/client`(src/client.ts, src/client/)만 가져온다. 서버 입구(루트, handler/, routing/, protocol/)는 브라우저 번들에 넣지 않는다.",
+			severity: "error",
+			from: { pathNot: "(?<!\\.browser)\\.test\\.ts$" },
+			to: {
+				path: [
+					"(^|/)node_modules/@monti-cms/http/(?!src/client(?:\\.ts$|/))",
+					"^(\\.\\./)+http/(?!src/client(?:\\.ts$|/))",
+				],
+			},
+		},
+		{
+			name: "public-entry-no-demo-code",
+			comment:
+				"공개 진입점(`src/index.ts`, `src/app/monti-admin.tsx`)은 직접이든 거쳐서든 픽스처 · 메모리 클라이언트 · 데모 앱에 닿지 않는다.",
+			severity: "error",
+			from: { path: "^src/(index\\.ts|app/monti-admin\\.tsx)$" },
+			to: {
+				path: "^src/(fixtures/|shared/api/memory(/|-client\\.ts$)|app/monti-admin-demo\\.tsx$)",
+				reachable: true,
 			},
 		},
 		{

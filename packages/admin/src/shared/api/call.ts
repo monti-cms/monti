@@ -35,7 +35,12 @@ export function isAbortError(error: unknown, signal?: AbortSignal): boolean {
 	return error instanceof Error && error.name === "AbortError";
 }
 
-function isAdminErrorCode(code: unknown): code is AdminErrorCode {
+/** 끊긴 신호의 사유. `abort(null)`의 `null`도 사유이므로 그대로 돌려주고, 사유가 없을 때만 `AbortError`를 만든다. */
+export function abortReasonOf(signal: AbortSignal): unknown {
+	return signal.reason !== undefined ? signal.reason : new DOMException("요청이 취소됐다", "AbortError");
+}
+
+export function isAdminErrorCode(code: unknown): code is AdminErrorCode {
 	return typeof code === "string" && ADMIN_ERROR_CODES.has(code as AdminErrorCode);
 }
 
@@ -86,11 +91,7 @@ export function adminCallOf(client: AdminClient): AdminCall {
 		if (options?.dryRun === true) {
 			throw new AdminClientError("BAD_REQUEST", "이 클라이언트는 시험 실행(dryRun)을 지원하지 않는다");
 		}
-		if (options?.signal?.aborted) {
-			throw options.signal.reason !== undefined
-				? options.signal.reason
-				: new DOMException("요청이 취소됐다", "AbortError");
-		}
+		if (options?.signal?.aborted) throw abortReasonOf(options.signal);
 		if (!Object.hasOwn(client, resource)) {
 			throw new AdminClientError("NOT_FOUND", `알 수 없는 리소스다: ${resource}`);
 		}

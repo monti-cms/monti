@@ -7,6 +7,7 @@
 | 초기 진입 가드 | 보호 화면(`AdminFrame`) 진입 시 `session.get()`을 먼저 확인하고, 관리자 세션이 확인된 뒤에만 사이드바와 화면 본문을 연다. 미인증(`{ admin: null }`)이면 현재 경로와 쿼리를 `next`에 담아 `#/sign-in`으로 이동(`replace: true`)한다 | 확인 완료 전 `session.get` 외 어떤 보호 API도 미호출, 초기 `session.get` 오류 시 로그인 화면으로 보내지 않고 `AuthShell` 안에 오류 안내와 `다시 시도` 제공 |
 | 세션 만료 · 로그아웃 | 인증된 상태에서 보호 API(플러그인 API 포함)가 `UNAUTHORIZED`로 실패하면 `session.get`을 다시 조회한다. 세션이 `{ admin: null }`로 만료되면 로그인 화면으로 이동하되 편집기의 미저장 변경 이탈 확인 창을 존중한다. 로그아웃(`signOut`)은 `session.delete` 성공 뒤 보호 화면이 내려간 다음 보호 쿼리 캐시를 지운다 | 만료 시 이동이 확정될 때까지 보호 화면 언마운트 금지, 미저장 확인 창 취소 후 중복 재이동 차단 및 다른 화면 이동 시 로그인으로 전환, 백그라운드 `session.get` 재조회 실패 시 작업 화면 유지, `session.delete` 실패 시 캐시·화면 유지, 로그아웃 후 보호 API 재호출 없음 |
 | 플러그인 페이지 · 도구 · 설정 라우팅 | 등록된 플러그인의 `pages`를 사이드바에 등록 순서대로 표시하고(`useBadge` 동적 배지 포함) 클릭 시 `#/p/$plugin/$page`에서 열며, 도구 화면은 `#/tools/keys` · `#/tools/templates`와 플러그인 `toolsTabs`(`#/tools/$plugin/$tab`)를, 설정 화면은 `#/settings/site` · `#/settings/languages` · `#/settings/collections`(`?new=collection`) · `#/settings/collections/$collection`(`?view=info`, `?field=...`, `?new=field&in=...`) · `#/settings/admin`과 플러그인 `settingsTabs`(`#/settings/$plugin/$tab`)를 탭 줄에 표시하고 템플릿 편집기는 `#/tools/templates/new` · `#/tools/templates/$id`에 연결한다 | 사이드바 활성 키를 `p:<routeKey>` · `tools` · `settings`로 구분, 사이드바 하단 임시 화면 모드 전환 제거, 사이트 이름 및 컬렉션 변경 시 사이드바 즉시 갱신, `#/`와 `#/c`는 인증 확인 뒤 스키마의 첫 컬렉션(없으면 `#/settings/collections`)으로 이동, `#/tools`와 알 수 없는 1단 도구 주소는 `#/tools/keys`로 이동, `#/settings`와 알 수 없는 1단 설정 주소는 `#/settings/site`로 이동, `#/settings/collections`는 첫 컬렉션(`/settings/collections/$collection`)으로 이동(없는 컬렉션은 첫 컬렉션으로, 없는 필드·잘못된 검색값·운영 서버 생성 주소는 편집/생성 패널 없이 목록 표시), 인코딩된 `/settings/%63ollections/posts` 포함 알 수 없는 플러그인 페이지·도구 탭·설정 탭·3단 이상 추가 세그먼트·잘못 인코딩된 경로는 크래시 없이 안내 문구(`페이지를 찾을 수 없어요`) 표시 및 상태 줄 맥락 `{ screen: "other" }` 초기화, 콜론 키가 겹치는 플러그인 탭 포함 오류 경계 분리 및 초기화, 템플릿 편집기 및 설정 사이트·컬렉션 탭 미저장 이탈 보호 및 세션 만료 범위 확장(`view`·`field`·`new`·`in`), 플러그인 도구 탭 인증 만료 시 현재 경로를 `next`에 담아 로그인 이동, 설정 > 관리자 탭 로그아웃 시 진행 중 보호 조회와 겹쳐도 `/sign-in` 이동 및 보호 캐시 정리·보호 API 재호출 없음 |
+| HTTP 서버 연결 (`MontiAdmin`) | 공개 `<MontiAdmin />` 진입점은 별도 주소가 없으면 기본 `/api` 경로의 HTTP 어댑터(`createHttpAdminClient`)와 기본 `PUT` 파일 전송기(`putFile`)로 실제 서버에 연결한다. `baseUrl`·`credentials`·`headers`·`fetch`·`transport`·`plugins`를 받아 코어·플러그인 API와 미디어 업로드를 처리한다 | 기본 쿠키 정책 `"same-origin"` 적용, 지정한 `baseUrl`·`credentials`·`headers`로 코어·플러그인 요청 전달, 지정한 `baseUrl`의 보호 HTTP 요청 `401` 시 해당 주소의 `session` 재조회 후 로그인 이동, `transport` 미지정 시 `putFile`·지정 시 주입 전송기 사용, 동일 연결 설정에서 콜백 참조 변경 시 재인증·화면 초기화 금지, `baseUrl`·`credentials` 변경 시 이전 서버 캐시·늦은 응답 격리, 공개 진입점의 데모 코드 미포함(`.dependency-cruiser.cjs` 강제) |
 
 > **공통 계약**:
 > - **보호 API 차단 경계 (`HTTP-HDL-2`)**: 초기 진입에서 `session.get`이 관리자 세션을 돌려주기 전까지는 `FrameShell`·`AdminSidebar`·자식 라우트를 마운트하지 않는다. 확인 중에는 바탕 틀(`AuthShell pending`)만 표시하고, 초기 조회 실패 시에는 `AuthShell` 안에 오류 안내와 `다시 시도` 버튼을 표시한다.
@@ -15,6 +16,7 @@
 > - **로그아웃 계약**: `설정 > 관리자` 탭의 `로그아웃` 버튼이 `entities/session`의 `signOut(client, queryClient)`를 호출한다. `signOut`은 `session.delete` 성공 뒤 진행 중인 쿼리를 취소하고 세션 캐시를 `{ admin: null }`로 바꾼다. 다른 보호 쿼리 캐시는 보호 화면이 내려간 뒤(활성 옵저버가 없는 시점) 제거해 불필요한 보호 API 재호출을 막는다. `session.delete`가 실패하면 세션 캐시와 보호 캐시를 건드리지 않는다.
 > - **복귀 주소 생성**: `signInNextOf`는 `safeNextPath`와 같은 규칙을 공유하며, 결과가 `"/"`이면 `undefined`를 돌려 `next`를 생략한다.
 > - **플러그인 페이지 · 도구 · 설정 경로와 맥락**: 플러그인 페이지는 `#/p/$plugin/$page`, 도구 화면은 `#/tools/keys` · `#/tools/templates` · `#/tools/$plugin/$tab`, 설정 화면은 `#/settings/site` · `#/settings/languages` · `#/settings/collections` · `#/settings/collections/$collection` · `#/settings/admin` · `#/settings/$plugin/$tab` 아래에 마운트된다. `#/`와 `#/c`는 `SessionGuard`의 인증 확인이 끝난 뒤에만 `schema.get`을 조회해 스키마의 첫 번째 컬렉션(`/c/$collection`)으로 이동하며, 스키마에 컬렉션이 하나도 없으면 `#/settings/collections`로 이동한다(미인증 상태에서는 `schema.get`을 호출하지 않는다). `#/tools`와 등록되지 않은 1단 도구 주소(`#/tools/unknown`)는 `#/tools/keys`로, `#/settings`와 등록되지 않은 1단 설정 주소(`#/settings/unknown`)는 `#/settings/site`로 이동한다. `#/settings/collections`는 첫 번째 컬렉션(`/settings/collections/$collection`)으로 이동하며, 개발 서버의 `?new=collection`이거나 스키마에 컬렉션이 없으면 그대로 표시한다. `collections`는 플러그인 예약 이름이므로 `settings/collections/$collection`은 정적 경로로 매칭되고, 인코딩된 `/settings/%63ollections/posts`처럼 플러그인 경로로 해석되는 주소는 미등록 플러그인 탭(`페이지를 찾을 수 없어요`)으로 처리한다. `collections/$collection`은 `view=info`, `field=<path>`, `new=field`(+ `in=<parent>.<branch>`) 검색 파라미터를 받으며, 알 수 없는 컬렉션은 첫 번째 컬렉션(없으면 빈 안내)으로 이동하고, 알 수 없는 `field`·잘못된 파라미터·운영 서버에서의 생성 파라미터(`?new=collection`, `?new=field`)는 생성/편집 패널을 열지 않고 목록을 표시한다. 등록되지 않은 2단 플러그인 도구 탭(`#/tools/unknown/tab`)과 설정 탭(`#/settings/unknown/tab`)은 각 화면의 탭 줄을 유지한 채 `페이지를 찾을 수 없어요`를 표시하며, 3단 이상 추가 세그먼트나 잘못된 `%` 인코딩 경로(`/settings/collections/%E0%A4%A` 포함)는 루트 안내 화면(`페이지를 찾을 수 없어요`)으로 처리한다. 유효한 경로와 등록되지 않은 경로 모두 `useStatusBarContext({ screen: "other" })`를 설정해 직전 화면(예: 편집기)의 맥락이 남지 않게 한다. 템플릿 편집기(`#/tools/templates/new`, 인코딩된 `%6Eew` 포함, `#/tools/templates/$id`)와 설정 화면(`#/settings/$tab`, `#/settings/collections/$collection`)은 저장하지 않은 변경 이탈 보호(`useUnsavedRouteGuard`)를 공유하며, `SessionGuard`의 `editorScopeOf`는 `view` · `field` · `new` · `in`도 포함해 세션 만료 뒤 다른 필드·보기로 옮길 때 보호 API를 더 호출하지 않고 현재 경로를 `next`에 담아 로그인 화면으로 보낸다.
+> - **실제 HTTP 진입점 (`MontiAdmin`)**: 공개 `<MontiAdmin />`은 기본적으로 `createHttpAdminClient({ baseUrl, fetch, credentials, headers })`와 `transport ?? putFile`을 사용해 실제 HTTP 서버와 통신한다. `src/index.ts`와 `src/app/monti-admin.tsx`는 직접·간접 의존을 포함해 `src/fixtures/`·`src/shared/api/memory-client.ts`·`src/app/monti-admin-demo.tsx`에 도달하지 않으며 이를 `.dependency-cruiser.cjs`(`reachable` 규칙)로 강제한다. 로컬 데모(`pnpm --filter @monti-cms/admin dev`)와 카탈로그 스토리는 내부 `MontiAdminDemo`를 사용한다. 동일한 `baseUrl`·`credentials`에서 `fetch`·`headers`·`transport`·`plugins`의 새 참조로 다시 렌더링되어도 클라이언트·쿼리 캐시·화면을 초기화하지 않고 다음 요청부터 최신 콜백을 사용한다. 반면 `baseUrl`이나 `credentials`가 바뀌면 새 클라이언트와 새 쿼리 캐시로 즉시 전환해 이전 서버의 화면·캐시와 진행 중이던 늦은 응답이 새 화면에 섞이지 않게 한다.
 
 ---
 
@@ -56,6 +58,57 @@
   - `ADM-APP-11.4` `받은함` 페이지 본문이 표시된다
   - `ADM-APP-11.5` 사이드바에서 `받은함` 항목만 활성 상태(`aria-current="page"`)가 된다
   - `ADM-APP-11.6` 편집기 전용 상태 줄 단추가 숨겨진다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-47</code></strong> <code>[story]</code> 별도 서버 주소 없이 관리자 앱을 열면 기본 API 주소로 세션을 확인하고 글 목록을 연다</summary>
+
+- **전제**: `/api` 경로 요청에 응답하는 커스텀 `fetch`와 인증된 세션·`posts` 스키마·글 목록 응답이 준비되어 있다
+- **행동**: `baseUrl`을 지정하지 않고 `fetch`만 넘긴 `<MontiAdmin />`을 `#/c/posts`에서 마운트한다
+- **결과**:
+  - `ADM-APP-47.1` `GET /api/session`이 `credentials: "same-origin"`으로 호출된다
+  - `ADM-APP-47.2` `GET /api/entries`가 호출된다
+  - `ADM-APP-47.3` 글 목록의 글 제목이 화면에 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-48</code></strong> <code>[story]</code> 관리자 앱에 서버 주소와 쿠키 정책, 헤더, 플러그인을 넘기면 코어와 플러그인 API에 모두 적용된다</summary>
+
+- **전제**: `/cms/api` 경로 요청의 `credentials`와 헤더를 기록해 응답하는 커스텀 `fetch`와, 페이지에서 `api.resource("inbox").list()`를 조회해 결과를 그리는 플러그인이 준비되어 있다
+- **행동**: `baseUrl="/cms/api"`, `credentials="include"`, `headers={async () => ({ "X-App": "monti" })}`, `fetch`, `plugins`를 넘긴 `<MontiAdmin />`을 `#/p/inbox/list`에서 마운트한다
+- **결과**:
+  - `ADM-APP-48.1` `GET /cms/api/session`이 `credentials: "include"`와 `x-app: monti` 헤더로 호출된다
+  - `ADM-APP-48.2` `GET /cms/api/inbox`가 `credentials: "include"`와 `x-app: monti` 헤더로 호출된다
+  - `ADM-APP-48.3` 플러그인 페이지에 서버가 돌려준 항목이 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-50</code></strong> <code>[story]</code> 관리자 앱에서 미디어를 올리면 업로드 주소를 발급받아 기본 파일 전송기로 보낸 뒤 등록한다</summary>
+
+- **전제**: `/api` 요청에 응답하는 커스텀 `fetch`와 `XMLHttpRequest` 호출을 기록하고 완료 시점을 제어하는 가짜 구현이 준비되어 있고, `transport`를 따로 넘기지 않은 `<MontiAdmin />`이 `#/media`에서 인증 상태로 열려 있다
+- **행동**: 미디어 화면에서 파일 하나를 선택해 업로드하고, XHR 완료 전 `POST /api/media` 호출 여부를 확인한 뒤 XHR을 `204`로 완료시킨다
+- **결과**:
+  - `ADM-APP-50.1` `POST /api/media/startUpload`가 호출된다
+  - `ADM-APP-50.2` XHR 전송이 끝나기 전에는 `POST /api/media`가 호출되지 않는다
+  - `ADM-APP-50.3` 기본 전송기(`putFile`)가 발급받은 URL과 헤더로 `XMLHttpRequest` `PUT` 요청을 보낸다
+  - `ADM-APP-50.4` XHR 완료 뒤 `POST /api/media`가 발급받은 `key`를 담아 호출된다
+  - `ADM-APP-50.5` 등록된 파일이 화면 목록에 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-51</code></strong> <code>[story]</code> 관리자 앱에 파일 전송기를 직접 넘기면 기본 XHR 대신 주입한 전송기로 미디어를 올린다</summary>
+
+- **전제**: `/api` 요청에 응답하는 커스텀 `fetch`, 생성 횟수를 기록하는 `XMLHttpRequest` 가짜 구현, 호출 인자를 기록하는 커스텀 `transport`가 준비되어 있고 `<MontiAdmin fetch={fetch} transport={transport} />`가 `#/media`에서 인증 상태로 열려 있다
+- **행동**: 미디어 화면에서 파일 하나를 선택해 업로드한다
+- **결과**:
+  - `ADM-APP-51.1` `XMLHttpRequest`가 생성되지 않는다
+  - `ADM-APP-51.2` 주입한 `transport`가 발급받은 티켓과 파일로 호출된다
+  - `ADM-APP-51.3` `POST /api/media`가 발급받은 `key`를 담아 호출된다
+  - `ADM-APP-51.4` 등록된 파일이 화면 목록에 표시된다
 
 </details>
 
@@ -523,6 +576,72 @@
 - **결과**:
   - `ADM-APP-40.1` 이동 대상 경로(`/settings/collections/posts?field=kind`)를 `next`에 담아 `/sign-in`으로 이동한다
   - `ADM-APP-40.2` 필드 이동을 승인한 시점부터 추가 보호 API가 호출되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-49</code></strong> <code>[story]</code> 지정한 서버 주소의 HTTP 보호 요청이 인증 오류로 실패하면 그 주소의 세션을 다시 확인해 로그인 화면으로 이동한다</summary>
+
+- **전제**: `baseUrl="/cms/api"`로 마운트한 인증된 `<MontiAdmin />`이 `#/trash`를 열어 둔 뒤, 다음 보호 HTTP 요청이 `401` `{ error: { code: "UNAUTHORIZED", message: "로그인이 필요해요" } }`를 돌려주고 이후 `GET /cms/api/session`은 `{ admin: null }`을 돌려준다
+- **행동**: 휴지통 화면에서 항목 삭제를 확인해 보호 HTTP 요청을 실행한다
+- **결과**:
+  - `ADM-APP-49.1` 보호 요청의 `401` 실패 뒤 `GET /cms/api/session`이 다시 호출된다
+  - `ADM-APP-49.2` 원래 경로(`/trash`)를 `next`에 담아 `#/sign-in`으로 이동한다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-52</code></strong> <code>[story]</code> 같은 서버 주소와 쿠키 정책에서 콜백과 플러그인만 바뀌어 다시 렌더링되어도 재인증이나 화면 초기화 없이 새 값을 반영한다</summary>
+
+- **전제**: `baseUrl="/api"`와 `credentials="same-origin"`으로 마운트한 `<MontiAdmin />`이 `#/c/posts`에서 인증 완료 뒤 글 목록을 표시하고 있다
+- **행동**: 같은 `baseUrl`·`credentials`를 유지한 채 새로운 `fetch`, `headers`(`X-Next: v2`), 그리고 사이드바 페이지 `새 도구`가 포함된 `plugins`로 다시 렌더링한 뒤 사이드바에서 `미디어` 화면으로 이동한다
+- **결과**:
+  - `ADM-APP-52.1` 다시 렌더링한 시점에 `GET /api/session`이 추가로 호출되지 않는다
+  - `ADM-APP-52.2` 열려 있던 글 목록 화면이 그대로 유지된다
+  - `ADM-APP-52.3` 사이드바에 새 플러그인 페이지 `새 도구`가 표시된다
+  - `ADM-APP-52.4` 이후 `미디어` 이동으로 발생한 요청이 새 `fetch`와 `x-next: v2` 헤더로 전달된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-55</code></strong> <code>[story]</code> 같은 서버 주소와 쿠키 정책에서 파일 전송기만 바뀌어 다시 렌더링되면 재인증 없이 다음 업로드부터 새 전송기를 쓴다</summary>
+
+- **전제**: `baseUrl="/api"`, `credentials="same-origin"`, 첫 번째 `transport`로 마운트한 `<MontiAdmin />`이 `#/media`에서 인증 완료 상태로 열려 있다
+- **행동**: 같은 `baseUrl`·`credentials`를 유지한 채 두 번째 `transport`를 넘겨 다시 렌더링한 뒤 파일 하나를 업로드한다
+- **결과**:
+  - `ADM-APP-55.1` 다시 렌더링한 시점에 `GET /api/session`이 추가로 호출되지 않는다
+  - `ADM-APP-55.2` 첫 번째 `transport`는 호출되지 않는다
+  - `ADM-APP-55.3` 두 번째 `transport`가 발급받은 티켓과 파일로 호출된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-53</code></strong> <code>[story]</code> 서버 주소가 바뀌면 새 세션 확인 전 이전 화면과 보호 호출을 차단하고 뒤늦게 도착한 이전 응답이 새 화면에 섞이지 않는다</summary>
+
+- **전제**: `baseUrl="/site-a/api"`로 마운트한 `<MontiAdmin />`이 `site-a` 글 목록을 표시하고 있고, `site-a`의 보류 중인 목록 응답이 남아 있으며 `site-b`의 `GET /site-b/api/session`과 `GET /site-b/api/entries`는 처음에 보류 상태다
+- **행동**: `baseUrl`을 `"/site-b/api"`로 바꿔 다시 렌더링해 세션 보류 중 화면과 호출 내역을 확인한 뒤, `site-b`의 세션 응답만 먼저 완료해 목록 보류 중 이전 글 비노출을 확인하고, 이어서 `site-b`의 목록 응답과 보류 중이던 `site-a`의 늦은 응답을 차례로 완료한다
+- **결과**:
+  - `ADM-APP-53.1` `site-b` 세션 확인이 끝나기 전에는 `site-a`의 글 목록이 화면에 표시되지 않는다
+  - `ADM-APP-53.2` `site-b` 세션 확인이 끝나기 전에는 이전 주소(`/site-a/api`)와 새 주소(`/site-b/api`) 모두에서 `GET /site-b/api/session` 외 어떤 새 보호 API도 호출되지 않는다
+  - `ADM-APP-53.3` 새 주소의 `GET /site-b/api/session`이 호출된다
+  - `ADM-APP-53.4` `site-b` 세션 확인 직후 `GET /site-b/api/entries`가 보류된 상태에서도 `site-a`의 글이 표시되지 않는다
+  - `ADM-APP-53.5` 새 주소의 `GET /site-b/api/entries`가 호출된다
+  - `ADM-APP-53.6` `site-a`의 늦은 응답이 도착한 뒤에도 화면에는 `site-b`의 글만 표시되고 `site-a`의 글은 표시되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-54</code></strong> <code>[story]</code> 쿠키 정책이 바뀌면 새 세션 확인 전 이전 화면과 보호 호출을 차단하고 뒤늦게 도착한 이전 응답이 새 화면에 섞이지 않는다</summary>
+
+- **전제**: `baseUrl="/api"`와 `credentials="same-origin"`으로 마운트한 `<MontiAdmin />`이 `#/c/posts`에서 첫 번째 세션의 글 목록을 표시하고 있고, `same-origin`으로 시작한 보류 중인 목록 응답이 남아 있으며 `credentials: "include"`의 `GET /api/session`과 `GET /api/entries`는 처음에 보류 상태다
+- **행동**: 같은 `baseUrl`에서 `credentials`를 `"include"`로 바꿔 다시 렌더링해 세션 보류 중 화면과 호출 내역을 확인한 뒤, `include`의 세션 응답만 먼저 완료해 목록 보류 중 이전 글 비노출을 확인하고, 이어서 `include`의 목록 응답과 보류 중이던 이전 응답을 차례로 완료한다
+- **결과**:
+  - `ADM-APP-54.1` 새 세션 확인이 끝나기 전에는 이전 세션의 글 목록이 화면에 표시되지 않는다
+  - `ADM-APP-54.2` 새 세션 확인이 끝나기 전에는 이전 쿠키 정책(`"same-origin"`)과 새 쿠키 정책(`"include"`) 모두에서 `GET /api/session` 외 어떤 새 보호 API도 호출되지 않는다
+  - `ADM-APP-54.3` `GET /api/session`이 `credentials: "include"`로 호출된다
+  - `ADM-APP-54.4` 새 세션 확인 직후 `GET /api/entries`가 보류된 상태에서도 이전 세션의 글이 표시되지 않는다
+  - `ADM-APP-54.5` `GET /api/entries`가 `credentials: "include"`로 호출된다
+  - `ADM-APP-54.6` 이전 세션의 늦은 응답이 도착한 뒤에도 화면에는 새 세션의 글만 표시되고 이전 세션의 글은 표시되지 않는다
 
 </details>
 

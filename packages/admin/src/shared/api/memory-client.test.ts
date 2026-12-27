@@ -1088,11 +1088,10 @@ describe("번역 상태", () => {
 	});
 });
 
-describe("HTTP 계약 일치 · 응답 JSON 직렬화", () => {
-	it("HttpClient<Monti>는 AdminClient 계약에 그대로 대입된다", () => {
-		expectTypeOf<HttpClient<Monti>>().toExtend<AdminClient>();
-	});
+// 실행할 것이 없는 타입 검사다. `HttpClient<Monti>`가 `AdminClient`에 대입되지 않으면 `tsc`가 여기서 멈춘다.
+expectTypeOf<HttpClient<Monti>>().toExtend<AdminClient>();
 
+describe("응답 JSON 직렬화", () => {
 	it("중첩 bigint는 문자열로 바꾸고 순환 참조는 끊어 직렬화한다", async () => {
 		const client = createMemoryClient();
 		const post = aPost();
