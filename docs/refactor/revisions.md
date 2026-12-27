@@ -303,7 +303,7 @@ packages/revisions/src/
   - 코어의 `onEvent`는 `entries.publish` 응답 뒤에 비동기로 이력을 기록하므로, `ctx.entry`의 발행 상태가 `"published"`로 바뀌거나 `published_at`이 바뀌면 맨 위 이력의 `version`이 바뀔 때까지 짧게(최대 5회) 목록을 다시 조회한다.
 - **전체 화면 이력 모드 (편집기 안 전용 보기)**:
   - 작은 팝업·모달 대신 편집기 전체 화면을 쓰는 이력 보기로 구성한다. `@monti-cms/ui` 부품만 조합해 Monti 어드민의 편집기 문법과 자연스럽게 어우러지게 설계한다.
-  - 최신순 이력 목록(`revisions.list`, `order: "desc"`, `limit: 20`, 페이지네이션, 로딩·빈 상태·조회 오류 재시도)에서 최신 이력이 자동 선택되고, 다른 이력을 고르면 문서 보기가 즉시 전환된다.
+  - 최신순 이력 목록(`revisions.list`, `order: "desc"`, `limit: 20`, 페이지네이션, 로딩·빈 상태·조회 오류 재시도, 각 줄의 시각은 `created_at`)에서 최신 이력이 자동 선택되고, 다른 이력을 고르면 문서 보기가 즉시 전환된다.
   - 선택된 이력에 대해 `revisions.get({ id })`와 `revisions.restore({ id, expected_updated_at: context.entry?.updated_at }, { dryRun: true })`를 함께 호출한다(`dryRun` 쿼리 키에 `updated_at` 포함).
   - 문서 보기에서는 `변경 표시`(현재 초안과의 차이 강조, 변경 없음 시 안내)와 `원본 보기`(스냅샷 그대로 읽기)를 전환할 수 있다. 평소 읽기 화면에는 안내 상자를 띄우지 않는다(조회·`dryRun`·실행 오류만 표시).
   - `dryRun`이 실패하면 문서 내용은 유지한 채 오류를 안내하고 복원을 막는다(`CONFLICT`는 글을 다시 열어 확인하도록 안내, 그 외는 다시 시도 제공).

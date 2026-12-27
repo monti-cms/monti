@@ -1,6 +1,6 @@
 # `@monti-cms/revisions`
 
-Monti의 글 발행 이력 서버 플러그인 패키지입니다.
+Monti의 글 발행 이력 플러그인 패키지입니다. 서버 플러그인과 관리자 화면(`./admin`)을 함께 제공합니다.
 
 전용 PostgreSQL `revisions` 스키마 마이그레이션(`0001-initial`), `onEvent` 기반 자동 스냅샷 기록·정리, 그리고 표준 Monti Operation 4종(`revisions.list`, `revisions.get`, `revisions.delete`, `revisions.restore`)을 등록합니다. 플러그인을 등록하면 별도 배선 없이 `@monti-cms/cli`, `@monti-cms/http`, `@monti-cms/ai`, `monti.dryRun`, `monti.spec()`에서 같은 작업이 자동으로 동작합니다.
 
@@ -55,6 +55,26 @@ const { entry, revision, warnings } = await rev.restore({
 await rev.delete({ id: detail.id });
 ```
 
+### 3. 관리자에 이력 화면 추가
+
+`@monti-cms/revisions/admin`의 기본 내보내기를 `<MontiAdmin />`에 건네고, 관리자 스타일 뒤에 이 패키지의 스타일을 불러옵니다.
+
+```tsx
+import { MontiAdmin } from "@monti-cms/admin";
+import revisionsAdmin from "@monti-cms/revisions/admin";
+
+export const Admin = () => <MontiAdmin plugins={[revisionsAdmin]} />;
+```
+
+```css
+@import "@monti-cms/admin/styles.css";
+@import "@monti-cms/revisions/admin.css";
+```
+
+저장된 글의 편집기에서 상태 줄의 `이력` 단추(이력 개수 표시)나 발행 메뉴의 `발행 이력`을 누르면 전체 화면 이력 모드가 열립니다. 이력을 문서 그대로 읽고, 현재 작업본과 달라진 곳과 원본을 오가며 보고, 작업본으로 복원하거나 삭제할 수 있습니다.
+
+`pnpm --filter @monti-cms/revisions dev`는 서버 없이 메모리 데이터로 이 화면을 띄웁니다(`?scenario=default|extreme|empty`).
+
 ## 동작 규칙
 
 - **기록 시점**: 커밋된 `entries.publish`마다 `(entry_id, locale)`별 스냅샷을 순차 버전 번호(`1, 2, ...`)로 기록합니다. 초안 수정(`entries.update`), 발행 취소(`entries.unpublish`), 참조 교체(`entries.replaceReferences`), 플러그인 설치 전 기존 발행본은 새 이력을 만들지 않습니다.
@@ -66,3 +86,4 @@ await rev.delete({ id: detail.id });
 
 - `revisions(options?)`: 코어 서버 플러그인(`name: "@monti-cms/revisions"`).
 - `revisionsOf(monti | tx)`: `list`, `get`, `delete`, `restore`를 타입 안전하게 꺼내는 보조 함수(`monti.dryRun`에서는 `delete`·`restore`만 노출).
+- `@monti-cms/revisions/admin`(기본 내보내기 `revisionsAdmin`), `@monti-cms/revisions/admin.css`: 관리자 UI 플러그인과 스타일. 선택 peer 의존성 `@monti-cms/admin`, `@monti-cms/ui`, `@tanstack/react-query`, `lucide-react`, `react`, `react-dom`이 필요합니다.
