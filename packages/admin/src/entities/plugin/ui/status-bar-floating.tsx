@@ -1,4 +1,5 @@
 import { FloatingPanel } from "@monti-cms/ui";
+import type { ReactNode } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useEscapeKey } from "../../../shared/lib/use-escape-key.ts";
 import { usePluginApi } from "../api/plugin-api.ts";
@@ -49,7 +50,7 @@ export function StatusBarFloating() {
 	const { Popup } = open.item;
 	const target = `plugin:${open.key}` as const;
 	const closeOwn = () => closeIf(target, popupSeq);
-	return (
+	const panel = (content: ReactNode) => (
 		<FloatingPanel
 			key={open.key}
 			surface="floating"
@@ -58,9 +59,14 @@ export function StatusBarFloating() {
 			closeLabel={m.statusBar.close}
 			onClose={closeOwn}
 		>
-			<PluginErrorBoundary key={open.key}>
-				<Popup context={context} api={api} onClose={closeOwn} />
-			</PluginErrorBoundary>
+			{content}
 		</FloatingPanel>
 	);
+	const ownsFrame = open.item.frame === "none";
+	const popupBody = (
+		<PluginErrorBoundary key={open.key} wrapError={ownsFrame ? panel : undefined}>
+			<Popup context={context} api={api} onClose={closeOwn} />
+		</PluginErrorBoundary>
+	);
+	return ownsFrame ? popupBody : panel(popupBody);
 }

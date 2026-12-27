@@ -1,4 +1,4 @@
-import { Button, FloatingPanel, PageHeader, PageShell } from "@monti-cms/ui";
+import { AiChatPanel, Button, FloatingPanel, PageHeader, PageShell } from "@monti-cms/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { History, Inbox, Languages, Rocket } from "lucide-react";
@@ -428,6 +428,46 @@ export const IsolatesPopupErrorAndRecovers: Story = {
 		await userEvent.click(popup.getByRole("button", { name: "다시 시도" }));
 		// ADM-PLG-16.3
 		expect(await popup.findByText("복구된 배포 본문")).toBeVisible();
+	},
+};
+
+const ownFramePlugin = defineAdminPlugin({
+	name: "assistant",
+	statusBar: [
+		{
+			id: "main",
+			icon: Rocket,
+			label: "도우미",
+			frame: "none",
+			Popup: ({ onClose }: AdminPluginPopupProps) => {
+				if (!popupRecovered) throw new Error("EXPECTED_POPUP_ERROR");
+				return <AiChatPanel title="새 대화" empty onClose={onClose} />;
+			},
+		},
+	],
+});
+
+export const PopupDrawsItsOwnFrame: Story = {
+	name: "회귀: 제 창을 직접 그리는 팝업은 창 하나로 열리고, 오류가 나도 닫을 수 있는 창에 안내를 보여 준다",
+	parameters: ignoreCaughtError("EXPECTED_POPUP_ERROR"),
+	render: () => {
+		popupRecovered = false;
+		return <HostDemo plugins={[ownFramePlugin]} />;
+	},
+	play: async () => {
+		const button = await statusBar().findByRole("button", { name: "도우미" });
+		const panels = () => document.querySelectorAll('[data-slot="workspace-floating"] [data-slot="floating-panel"]');
+		await userEvent.click(button);
+		const failed = within(await screen.findByRole("region", { name: "도우미" }));
+		expect(failed.getByText("화면을 열지 못했어요")).toBeVisible();
+		expect(failed.getByRole("button", { name: "닫기" })).toBeVisible();
+		popupRecovered = true;
+		await userEvent.click(failed.getByRole("button", { name: "다시 시도" }));
+		const popup = within(await screen.findByRole("region", { name: "새 대화" }));
+		expect(panels()).toHaveLength(1);
+		await userEvent.click(popup.getByRole("button", { name: "닫기" }));
+		await waitFor(() => expect(panels()).toHaveLength(0));
+		expect(button).toHaveAttribute("aria-pressed", "false");
 	},
 };
 

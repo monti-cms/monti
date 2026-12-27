@@ -45,6 +45,11 @@ export interface AdminStatusBarItem extends StatusBarItemSpec {
 	icon?: LucideIcon;
 	/** React 훅으로 배지 숫자를 계산한다. `0` 이하와 `undefined`는 숨긴다. */
 	useBadge?: (api: AdminPluginApi, context: AdminPluginContext) => number | undefined;
+	/**
+	 * 팝업의 창을 누가 그리는지. `panel`(기본)은 호스트가 이름과 닫기 단추가 있는 창에 `Popup`을 담는다. `none`은 `Popup`이
+	 * 제 창을 통째로 그린다: 머리 줄 단추나 바닥 칸이 있는 창(`AiChatPanel`)에 쓰고, 닫기 단추는 `onClose`를 불러 직접 둔다.
+	 */
+	frame?: "panel" | "none";
 	Popup: ComponentType<AdminPluginPopupProps>;
 }
 
