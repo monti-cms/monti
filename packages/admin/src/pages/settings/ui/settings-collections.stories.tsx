@@ -598,7 +598,7 @@ export const AdmSet51: Story = {
 			]),
 		);
 		await waitFor(() => {
-			if (set51Gets < 2) throw new Error("waiting for refetch");
+			if (set51Gets < 2) throw new Error("재조회 대기 중");
 		});
 		// ADM-SET-51.2
 		expect(rowKeysOf(canvas.getByRole("table"))).toEqual(["summary", "title", "tags"]);
@@ -921,7 +921,7 @@ export const AdmSet76: Story = {
 			]);
 		});
 		await waitFor(() => {
-			if (set76Gets < 2) throw new Error("waiting for refetch");
+			if (set76Gets < 2) throw new Error("재조회 대기 중");
 		});
 		const keys = rowKeysOf(canvas.getByRole("table"));
 		// ADM-SET-76.2
@@ -1268,7 +1268,7 @@ export const AdmSet73: Story = {
 
 async function waitForDialogClosed() {
 	await waitFor(() => {
-		if (screen.queryByRole("dialog") !== null) throw new Error("dialog still open");
+		if (screen.queryByRole("dialog") !== null) throw new Error("대화창이 아직 열려 있음");
 	});
 }
 
