@@ -123,15 +123,14 @@ export const OpensPopup: Story = {
 		await openDeploy();
 		const slot = (name: string) => document.querySelector(`[data-slot="${name}"]`) as HTMLElement;
 		const bar = slot("status-bar").getBoundingClientRect();
-		const end = slot("status-bar-end");
-		const buttons = within(end).getAllByRole("button");
+		const buttons = within(slot("status-bar-end")).getAllByRole("button");
 		const badges = buttons.map((button) => button.querySelector('[data-slot="status-bar-button-badge"]')?.textContent);
 		// ADM-PLG-1.1
 		expect(buttons.map((button) => button.textContent)).toEqual(["배포2", "SEO"]);
 		// ADM-PLG-1.1
 		expect(badges).toEqual(["2", undefined]);
 		// ADM-PLG-1.1
-		expect(end.getBoundingClientRect().right).toBe(bar.right);
+		expect(buttons.at(-1)?.getBoundingClientRect().right).toBe(bar.right);
 		// ADM-PLG-1.2
 		expect(deployButton()).toHaveAttribute("aria-pressed", "true");
 		const popup = within(slot("workspace-floating")).getByRole("region", { name: "배포" });
