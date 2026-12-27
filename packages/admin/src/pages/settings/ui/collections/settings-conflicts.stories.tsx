@@ -11,9 +11,11 @@ import {
 	chooseMenu,
 	fill,
 	findDialog,
+	findPanel,
 	openField,
 	press,
 	queryRow,
+	rowLabels,
 	until,
 } from "../../../../fixtures/story-actions.ts";
 import { createPendingGate } from "../../../../fixtures/story-helpers.ts";
@@ -191,6 +193,71 @@ export const RegressionMoveKeepsDraftBase: Story = {
 			{ collections: start.collections },
 			theirs,
 		]);
+	},
+};
+
+const titleAndKind = collectionsAt(
+	{ collection: "posts" },
+	{ collections: { posts: postsOf({ title: TITLE, kind: KIND }) } },
+);
+
+/** `갈래`를 맨 위로 옮기고, 화면이 저장된 순서를 받을 때까지 기다린다. */
+async function moveKindUp(canvas: Canvas) {
+	await chooseMenu(canvas, "갈래", "위로");
+	await until(() => rowLabels(canvas)[0]?.startsWith("갈래, ") === true, "옮긴 순서가 목록에 보인다");
+}
+
+/** 저장마다 보낸 `posts`의 필드 순서와, 마지막으로 서버에 남은 순서. */
+const fieldOrders = () =>
+	[...rig().updates, rig().saved()].map(({ collections }) => Object.keys(collections?.posts?.fields ?? {}));
+
+export const RegressionMoveThenSaveDraft: Story = {
+	name: "회귀: 필드를 고치는 중에 옮겨 저장한 다른 필드의 순서는 초안을 저장한 뒤에도 유지된다",
+	render: titleAndKind,
+	play: async ({ canvas }) => {
+		const panel = await openField(canvas, "제목");
+		await fill(panel, "이름", "내 제목");
+		await moveKindUp(canvas);
+		await press(panel, "저장");
+		await waitFor(() => expect(rig().saved().collections.posts?.fields.title?.label).toBe("내 제목"));
+		const moved = ["kind", "title"];
+		expect(fieldOrders()).toEqual([moved, moved, moved]);
+		expect(rig().updates[1]?.expected).toEqual({ collections: rig().start.collections });
+	},
+};
+
+export const RegressionMoveThenCreateField: Story = {
+	name: "회귀: 새 필드를 적는 중에 옮겨 저장한 필드의 순서는 새 필드를 추가한 뒤에도 유지된다",
+	render: titleAndKind,
+	play: async ({ canvas }) => {
+		await press(canvas, "필드 추가");
+		const panel = await findPanel(canvas, "새 필드");
+		await fill(panel, "키", "summary");
+		await moveKindUp(canvas);
+		await press(panel, "추가");
+		await waitFor(() => expect(rig().saved().collections.posts?.fields).toHaveProperty("summary"));
+		const added = ["kind", "title", "summary"];
+		expect(fieldOrders()).toEqual([["kind", "title"], added, added]);
+	},
+};
+
+export const RegressionMoveThenServerEdit: Story = {
+	name: "회귀: 옮겨 저장한 뒤 다른 사람이 값을 바꾸면 순서가 달라졌어도 초안 저장은 충돌하고 그 값이 남는다",
+	render: titleAndKind,
+	play: async ({ canvas }) => {
+		const panel = await openField(canvas, "제목");
+		await fill(panel, "이름", "내 제목");
+		await moveKindUp(canvas);
+		const theirs = { ...KIND, label: "동료 갈래" };
+		rig().editServer(() => ({ posts: postsOf({ kind: theirs, title: TITLE }) }));
+		await press(panel, "저장");
+		await expect(await panel.findByText(CONFLICT)).toBeVisible();
+		expect(rig().saved().collections.posts?.fields).toEqual({ kind: theirs, title: TITLE });
+		await press(panel, "저장");
+		await waitFor(() =>
+			expect(rig().saved().collections.posts?.fields).toEqual({ kind: theirs, title: { ...TITLE, label: "내 제목" } }),
+		);
+		expect(fieldOrders().at(-1)).toEqual(["kind", "title"]);
 	},
 };
 

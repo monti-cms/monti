@@ -1,6 +1,6 @@
 import type { Doc, Schema, Template } from "../../../data/types.ts";
 import { collectBlockTexts } from "../../../entities/entry/model/blocks.ts";
-import { canonicalEqual } from "./editor-model.ts";
+import { canonicalEqual } from "../../../shared/lib/canonical-equal.ts";
 
 // 템플릿 편집기의 순수 상태 비교 · 충돌 판별 · 빈 본문 생성.
 

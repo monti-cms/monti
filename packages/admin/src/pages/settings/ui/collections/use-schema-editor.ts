@@ -3,6 +3,7 @@ import type { Schema } from "../../../../data/types.ts";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
 import { type CollectionDraft, type FieldDraft, isChanged } from "../../model/schema-draft.ts";
 import type { Collections } from "../../model/schema-edit.ts";
+import { withLatestOrder } from "../../model/schema-merge.ts";
 import type { DraftErrors, SavePlan } from "../../model/schema-save.ts";
 import { useMountedRef } from "../use-mounted-ref.ts";
 import type { useSchemaWrite } from "../use-schema-write.ts";
@@ -38,6 +39,7 @@ interface Edit<D> {
 interface EditorRules<D> {
 	/** 맵에서 이 폼의 저장된 값을 읽는다. 사라졌으면 `undefined`. */
 	read: (collections: Collections) => D | undefined;
+	/** 저장할 맵을 만든다. 받는 `expected`는 지금 화면과 값이 같으면 지금 화면의 키 순서를 따른다. */
 	plan: (edit: Edit<D>, confirmed: Asking | null) => SavePlan;
 	onSaved?: (updated: Schema, written: D) => void;
 }
@@ -105,7 +107,7 @@ export function useSchemaEditor<D extends CollectionDraft | FieldDraft>(
 
 	const save = (confirmed: Asking | null) => {
 		if (edit === null || pending) return;
-		const next = plan(edit, confirmed);
+		const next = plan({ ...edit, expected: withLatestOrder(edit.expected, collections) }, confirmed);
 		setErrors(next.kind === "invalid" ? next.errors : {});
 		setMessage(next.kind === "rejected" ? m.settings.collections.problems[next.reason] : null);
 		setAsking(next.kind === "confirmBranches" || next.kind === "confirmBody" ? next : null);

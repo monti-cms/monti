@@ -11,6 +11,7 @@ import {
 	removeCollection,
 	removeField,
 } from "../../model/schema-edit.ts";
+import { withLatestOrder } from "../../model/schema-merge.ts";
 import { useSchemaWrite } from "../use-schema-write.ts";
 import type { FieldActions } from "./field-outline.tsx";
 import type { CollectionsEditing } from "./use-schema-editor.ts";
@@ -77,13 +78,14 @@ export function useCollectionsEditing({
 	};
 
 	const remove = ({ collections: from, collection, field }: Removal) => {
+		const latest = withLatestOrder(from, collections);
 		if (field !== undefined) {
-			commit(from, removeField(from, { collection, path: field }), () => {
+			commit(from, removeField(latest, { collection, path: field }), () => {
 				if (isInside(screen, field)) onNavigate({ collection }, { replace: true, force: true });
 			});
 			return;
 		}
-		commit(from, removeCollection(from, collection), (updated) =>
+		commit(from, removeCollection(latest, collection), (updated) =>
 			onNavigate({ collection: Object.keys(updated.collections)[0] }, { replace: true, force: true }),
 		);
 	};

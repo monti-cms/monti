@@ -331,10 +331,13 @@ export const RegressionMalformedHash: Story = {
 	},
 	render: () => <></>,
 	play: () => {
-		expect(["#//", "#//media", "#/..//"].map(routeAt)).toEqual([
+		expect(["#//", "#//media", "#/..//", "#\\", "#\\media", "#/\\media"].map(routeAt)).toEqual([
 			["/", "/"],
 			["/media", "/media"],
 			["/", "/"],
+			["/", "/"],
+			["/media", "/media"],
+			["/media", "/media"],
 		]);
 		const reserved = [
 			"#/SETTINGS/%63ollections/posts",
