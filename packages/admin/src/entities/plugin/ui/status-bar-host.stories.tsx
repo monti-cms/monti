@@ -121,30 +121,43 @@ export const OpensPopup: Story = {
 	name: "ADM-PLG-1 상태 줄에 등록한 플러그인 단추를 누르면 우하단에 해당 팝업을 연다",
 	play: async () => {
 		await openDeploy();
-		const names = statusBar()
-			.getAllByRole("button")
-			.map((button) => button.getAttribute("aria-label") ?? button.textContent);
+		const slot = (name: string) => document.querySelector(`[data-slot="${name}"]`) as HTMLElement;
+		const bar = slot("status-bar").getBoundingClientRect();
+		const buttons = within(slot("status-bar-end")).getAllByRole("button");
+		const badges = buttons.map((button) => button.querySelector('[data-slot="status-bar-button-badge"]')?.textContent);
 		// ADM-PLG-1.1
-		expect(names).toEqual(["배포2", "SEO", "Monti"]);
+		expect(buttons.map((button) => button.textContent)).toEqual(["배포2", "SEO"]);
+		// ADM-PLG-1.1
+		expect(badges).toEqual(["2", undefined]);
+		// ADM-PLG-1.1
+		expect(buttons.at(-1)?.getBoundingClientRect().right).toBe(bar.right);
 		// ADM-PLG-1.2
 		expect(deployButton()).toHaveAttribute("aria-pressed", "true");
+		const popup = within(slot("workspace-floating")).getByRole("region", { name: "배포" });
 		// ADM-PLG-1.3
-		expect(deployPopup()).toBeVisible();
+		expect(popup).toBeVisible();
+		// ADM-PLG-1.3
+		expect(popup).toHaveAttribute("data-surface", "floating");
+		const gaps = () => {
+			const box = popup.getBoundingClientRect();
+			return { right: slot("status-bar-host").getBoundingClientRect().right - box.right, bottom: bar.top - box.bottom };
+		};
+		// ADM-PLG-1.3
+		await waitFor(() => expect(gaps()).toEqual({ right: 20, bottom: 4 }));
 	},
 };
 
 export const OnePopupAtATime: Story = {
 	name: "ADM-PLG-2 다른 상태 줄 단추를 누르면 열려 있던 팝업을 닫고 새 팝업만 연다",
-	args: { plugins: [deployPlugin] },
 	play: async () => {
 		await openDeploy();
-		await userEvent.click(statusBar().getByRole("button", { name: "Monti" }));
+		await userEvent.click(statusBar().getByRole("button", { name: "SEO" }));
 		// ADM-PLG-2.1
 		await waitFor(() => expect(deployPopup()).toBeNull());
 		// ADM-PLG-2.2
 		expect(deployButton()).toHaveAttribute("aria-pressed", "false");
 		// ADM-PLG-2.3
-		expect(screen.getByRole("region", { name: "새 대화" })).toBeVisible();
+		expect(screen.getByRole("region", { name: "SEO" })).toBeVisible();
 	},
 };
 
@@ -214,7 +227,7 @@ export const KeyboardReordersAndCoversSidePanel: Story = {
 				statusBar()
 					.getAllByRole("button")
 					.map((button) => button.textContent),
-			).toEqual(["SEO", "배포2", "Monti"]),
+			).toEqual(["SEO", "배포2"]),
 		);
 
 		await openDeploy();
@@ -271,7 +284,7 @@ export const DragReorders: Story = {
 				.getAllByRole("button")
 				.map((button) => button.textContent);
 		// ADM-PLG-12.1
-		await waitFor(() => expect(order()).toEqual(["SEO", "배포2", "Monti"]));
+		await waitFor(() => expect(order()).toEqual(["SEO", "배포2"]));
 		// ADM-PLG-12.2
 		expect(JSON.parse(localStorage.getItem(`${SETTINGS_PREFIX}statusBarTools`) ?? "{}").order).toEqual([
 			"seo:main",

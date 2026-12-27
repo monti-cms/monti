@@ -12,11 +12,11 @@ A site mounts `<MontiAdmin />` (from `@monti-cms/admin`) with `@monti-cms/admin/
 
 ## Layout
 
-- `src/app/`: the hash router (`#/c/:collection?folder&q&page`, `#/c/:collection/:id?locale&template`, `#/media?folder&file`, `#/trash`, `#/tools/:tab`, `#/settings/:tab`, `#/sign-in`; search values checked with zod, wrong values dropped), the minimal React Query `AdminFrame` sidebar shell, and `MontiAdmin`, which wires the query cache, the data client (`?scenario=`, `?delay=<ms>` in the demo app), the AI dock state, language and tooltips.
+- `src/app/`: the hash router (`#/c/:collection?folder&q&page`, `#/c/:collection/:id?locale&template`, `#/media?folder&file`, `#/trash`, `#/tools/:tab`, `#/settings/:tab`, `#/sign-in`; search values checked with zod, wrong values dropped), the minimal React Query `AdminFrame` sidebar shell, and `MontiAdmin`, which wires the query cache, the data client (`?scenario=`, `?delay=<ms>` in the demo app), language and tooltips.
 - `src/pages/`: screen slices built fresh one by one after owner approval of `docs/acceptance/admin/pages/<name>.md` (legacy `src/screens/` has been removed).
-- `src/fixtures/`: demo data per scenario (`default`, `extreme`, `empty`; `?scenario=` in the demo app) and helpers (`query.ts`, `docs.ts`, `conversation.ts`).
+- `src/fixtures/`: demo data per scenario (`default`, `extreme`, `empty`; `?scenario=` in the demo app) and helpers (`query.ts`, `docs.ts`).
 - `src/shared/`: domain-free layer 0. `api/` holds the async `AdminClient` contract (derived from core's `Monti`), the in-memory fixture client (`createMemoryClient` with `scenario`, `delayMs`, `failOn`), and `AdminClientProvider`. `i18n/` holds Korean and English strings, formatters (`format.ts`, `localeName`), and core error codes as messages. `settings/` keeps personal UI preferences in `localStorage` under `monti.admin.`, validated on read and write. `ui/` holds `ReadingDoc` (rendered by `@monti-cms/render` with the reading typography).
-- `src/entities/`: layer 1 domain slices (`entry`, `folder`, `media`, `schema`, `ai`). `model/` is pure TypeScript (entry title/status/publish checks, block tree edits, folder trees, media uses, AI dock state transitions); `api/` holds the `@tanstack/react-query` keys and `queryOptions`, and the `AiDockProvider` (toggled with ⌘J / Ctrl+J).
+- `src/entities/`: layer 1 domain slices (`entry`, `folder`, `media`, `plugin`, `schema`, `session`, `trash`). `model/` is pure TypeScript (entry title/status/publish checks, block tree edits, folder trees, media uses); `api/` holds the `@tanstack/react-query` keys and `queryOptions`.
 
 ## Acceptance conditions
 

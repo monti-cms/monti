@@ -3,7 +3,6 @@ import { createMemoryHistory, type RouterHistory } from "@tanstack/react-router"
 import { useState } from "react";
 import { configure, expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { sessionQueries } from "../entities/session/api/queries.ts";
-import { conversationOf } from "../fixtures/conversation.ts";
 import {
 	createSchemaRig,
 	HERO,
@@ -76,14 +75,7 @@ function AppStory({ path, options }: { path: string; options: SchemaRigOptions }
 		return { ...rig, protectedCalls, history: createMemoryHistory({ initialEntries: [path] }) };
 	});
 	app = own;
-	return (
-		<MontiAdminApp
-			client={own.client}
-			queryClient={own.queryClient}
-			script={conversationOf("default")}
-			history={own.history}
-		/>
-	);
+	return <MontiAdminApp client={own.client} queryClient={own.queryClient} history={own.history} />;
 }
 
 const POSTS = postsOf({ title: TITLE, kind: KIND, hero: HERO });

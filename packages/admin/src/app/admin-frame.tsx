@@ -1,7 +1,7 @@
 import { MontiEyes, Sidebar, SidebarGroup, SidebarItem, Skeleton, Toast, WorkspaceShell } from "@monti-cms/ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { FileText, Image, MessageSquare, Puzzle, SlidersHorizontal, Tag, Trash2, Wrench } from "lucide-react";
+import { FileText, Image, Puzzle, SlidersHorizontal, Tag, Trash2, Wrench } from "lucide-react";
 import { type ReactNode, useEffect, useMemo } from "react";
 import { entryQueries } from "../entities/entry/api/queries.ts";
 import { mediaQueries } from "../entities/media/api/queries.ts";
@@ -187,9 +187,6 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 					onClick={() => navigate({ to: "/media", search: {} })}
 				>
 					{m.nav.media}
-				</SidebarItem>
-				<SidebarItem icon={MessageSquare} active={active === "agent"} onClick={() => navigate({ to: "/agent" })}>
-					{m.nav.agent}
 				</SidebarItem>
 				<SidebarItem
 					icon={Wrench}

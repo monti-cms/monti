@@ -20,7 +20,7 @@
 - 별도 `proposals` 테이블, `dryRun` 미리보기, 자체 커스텀 스트림 이벤트 포맷, 코어 데이터 검증 중복 구현.
 - `ai.key_models` 모델 목록 DB 캐시 테이블, 다중 서버 분산 락(단일 관리자·단일 서버 프로세스 기준), 코어 작업별 수동 설명 사전 하드코딩.
 - 서버 환경 변수(`OPENAI_API_KEY`, `OPENAI_BASE_URL` 등) 암묵 조회(`agent-guard`의 `process.env` 접근 차단 및 명시적 공식 `baseURL`·`apiKey` 전달로 방지).
-- 관리자 화면·에디터 UI 렌더링(`@monti-cms/admin`).
+- 관리자 앱 코어 뼈대 렌더링(`@monti-cms/admin`). 단, AI 전용 관리자 UI(`에이전트` 페이지 · 하단 `Monti` 팝업 · `설정 > AI` 탭 · 편집기 제안 공급)는 `@monti-cms/revisions/admin`과 동일하게 추후 `@monti-cms/ai/admin`(`defineAdminPlugin`) 서브패스로 분리 제공한다(2026-12-27 합의).
 
 ## 2. 공개 API
 
@@ -353,6 +353,8 @@ packages/ai/src/
 
 ## 8. 정하지 않은 것 (추후 필요 시)
 
+- `@monti-cms/ai/admin` 서브패스(`defineAdminPlugin`) 구현 및 관리자 호스트 확장 슬롯(화면 이동 `openEntry`/`openList`, 편집기 인플레이스 제안 슬롯, 상태 줄 고정 옵션) 연결.
+- 주도적 봇·외부 트리거(웹훅·크론·API 키 인증, 연결 독립 백그라운드 실행 상태, 도구별 자동 승인 정책).
 - 관리자 화면 전용 클라이언트 도구(`screen.*`, `list.*`) 연동.
 - 로컬 개발용 ACP 에이전트 어댑터(`@monti-cms/ai-acp` 등)의 `UIMessageChunk` SSE 연동.
 - 모델 목록 캐싱, 도구 결과 크기 상한, 토큰 사용량·예산 추적.

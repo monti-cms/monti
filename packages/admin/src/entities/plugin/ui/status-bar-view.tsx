@@ -10,20 +10,19 @@ import {
 	useSensor,
 	useSensors,
 } from "@dnd-kit/core";
-import { MontiLauncher, StatusBar, StatusBarButton } from "@monti-cms/ui";
+import { StatusBar, StatusBarButton } from "@monti-cms/ui";
 import { ListChecks } from "lucide-react";
 import { type KeyboardEvent, type MutableRefObject, useRef, useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { usePref } from "../../../shared/settings/prefs.ts";
 import { swallowClickOfThisPress } from "../../../shared/ui/swallow-click.ts";
-import { useOptionalAiDock } from "../../ai/api/ai-dock.tsx";
 import { usePluginApi } from "../api/plugin-api.ts";
 import { reorderStatusBarKeys } from "../model/status-bar.ts";
 import { PluginErrorBoundary } from "./plugin-error-boundary.tsx";
 import { type StatusBarTool, useStatusBarActions, useStatusBarState } from "./status-bar-store.tsx";
 
-// 앱 공통 상태 줄: 왼쪽은 지금 화면이 꽂은 언어 메뉴와 발행 상태, 오른쪽은 끌어 놓아 차례를 바꾸는 플러그인 단추,
-// 편집 화면의 `확인할 일`, 맨 끝의 Monti 단추.
+// 앱 공통 상태 줄: 왼쪽은 지금 화면이 꽂은 언어 메뉴와 발행 상태, 오른쪽은 끌어 놓아 차례를 바꾸는 플러그인 단추와
+// 편집 화면의 `확인할 일`.
 
 function positiveBadge(value: number | undefined): number | undefined {
 	return value !== undefined && value > 0 ? value : undefined;
@@ -204,7 +203,6 @@ function PluginButtons() {
 /** 흰 판 아래 틀 위 상태 줄. 화면을 옮겨도 같은 자리에 하나만 선다. */
 export function StatusBarView() {
 	const m = useMessages();
-	const ai = useOptionalAiDock();
 	const { items, issues, popup } = useStatusBarState();
 	const { toggle, setStartSlot } = useStatusBarActions();
 	const hasButtons = items.length > 0 || issues !== null;
@@ -228,9 +226,6 @@ export function StatusBarView() {
 							)}
 						</>
 					) : undefined
-				}
-				assistant={
-					<MontiLauncher active={popup === "monti"} badgeCount={ai?.pending} onClick={() => toggle("monti")} />
 				}
 			/>
 		</div>

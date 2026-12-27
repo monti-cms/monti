@@ -4,7 +4,6 @@ import { createMemoryHistory, type RouterHistory } from "@tanstack/react-router"
 import { configure, expect, screen, userEvent, waitFor } from "storybook/test";
 import { sessionQueries, signOut } from "../entities/session/api/queries.ts";
 import { idOf } from "../fixtures/builders.ts";
-import { conversationOf } from "../fixtures/conversation.ts";
 import { type AdminClient, AdminClientError } from "../shared/api/client.ts";
 import { createMemoryClient } from "../shared/api/memory-client.ts";
 import { createAdminQueryClient } from "../shared/api/provider.tsx";
@@ -128,14 +127,7 @@ function createGuardHarness(options: {
 }
 
 function GuardScene({ harness }: { harness: GuardHarness }) {
-	return (
-		<MontiAdminApp
-			client={harness.client}
-			queryClient={harness.queryClient}
-			script={conversationOf("default")}
-			history={harness.history}
-		/>
-	);
+	return <MontiAdminApp client={harness.client} queryClient={harness.queryClient} history={harness.history} />;
 }
 
 const meta = {

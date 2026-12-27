@@ -12,8 +12,9 @@
 - 맞춤법·문장 길이·금지어 등 글쓰기 보조 진단은 에디터와 화면 확장에서 담당한다. 필수값·참조·본문 구조처럼 저장·발행의 데이터 무결성 검증은 core Operation에 남는다. 화면 진단으로 서버 검증을 대신하지 않는다.
 - `MontiError.code`와 `details`를 화면 언어에 맞는 메시지로 표시한다. HTTP 상태 응답은 [http.md](http.md)의 책임이다.
 
-## 2. AI 도구 승인과 실행 취소
+## 2. AI 도구 승인과 실행 취소 (플러그인 분리, 2026-12-27 합의)
 
+- **AI UI의 `@monti-cms/ai/admin` 플러그인 분리 (소유자, 2026-12-27 합의)**: 서버에서 `@monti-cms/ai`가 `plugins: [ai()]` 선택 플러그인인 것과 대칭되도록, AI 관리자 화면(`에이전트` 페이지 · 하단 상태 줄 `Monti` 팝업 · `설정 > AI` 탭 · 편집기 인플레이스 수정 제안 공급)도 `@monti-cms/ai/admin`(`defineAdminPlugin`) 플러그인으로 분리한다. `@monti-cms/admin` 본체는 순수 CMS 화면과 `AdminPlugin` 호스트만 담당하며 하드코딩된 `/agent` 경로·사이드바 `에이전트` 항목·하단 `MontiLauncher`·임시 `entities/ai` 스텁을 두지 않는다(`@monti-cms/ui`의 AI·제안 UI 부품은 `@monti-cms/ai/admin`과 다른 플러그인이 공유하도록 그대로 유지한다).
 - AI 쓰기 실행 승인은 [ai.md](ai.md)의 AI SDK v7 표준 `toolApproval` 흐름을 따른다. 별도 서버 `proposals` 테이블이나 상시 제안함·독립 일괄 검토 화면은 두지 않는다.
 - **새 글 생성 · 발행 · 삭제 · 폴더 이동(`entries_move`) 등 일반 쓰기·외부 효과 작업**: 채팅 안에서는 제안 하나에 승인 카드 하나를 두고 카드에서 바로 승인·거절한다. 대기 중인 승인이 남은 상태에서 새 메시지를 보내면 기존 승인 요청은 자동으로 거절된다(소유자, 2026-12-14).
 - **기존 글 내용 수정 제안(글 설정 필드·슬러그·본문, 소유자 2026-12-15 합의)**:
@@ -44,8 +45,8 @@
 - `AdminPlugin`(`defineAdminPlugin`)과 플러그인 UI 확장 · 하단 `StatusBar` 표준 계약(2026-12-22 합의, 2026-12-26 확장):
   - **패키징과 무설정 연결**: 서버 코드를 admin 브라우저 번들에 넣지 않도록 각 플러그인 패키지는 `./admin` 서브패스(`export default defineAdminPlugin(...)`)와 선택적 `./admin.css`(`@source`)를 내보낸다. 사용자는 `monti.config.ts`에 플러그인을 한 번만 등록하고, 추후 `@monti-cms/admin/next`(`withMonti` / `monti prepare`)가 `.monti/admin-plugins.ts` · `.css`를 생성해 `<MontiAdmin plugins={adminPlugins} />`에 넘긴다. `<MontiAdmin>`은 순수 `plugins` prop 호스트를 유지한다. `AdminPlugin.name`은 패키지 스코프(`@monti-cms/...`)가 아니라 `"inbox"` · `"seo"` 같은 짧은 경로 안전 식별자를 쓰며, 플러그인 UI 패키지는 관리자와 같은 `@tanstack/react-query` 인스턴스(`peerDependencies`)를 공유하고 쿼리 키의 첫 세그먼트를 리소스 이름(예: `["inbox", "list"]`)으로 맞춘다.
   - **`AdminCall` 단일 호출 계층과 `AdminPluginApi`**: 메모리 어댑터(`memoryCall`)와 추후 HTTP 어댑터(`httpCall`)가 동일한 `AdminCall` 인터페이스(`(target, input?, options?: { signal?, dryRun? }) => Promise<unknown>`)를 구현하며, 응답은 HTTP JSON 규약(`Jsonified`)을 따르고 공통 정규화 계층이 `AdminErrorCode`(`BAD_REQUEST`·`UNAUTHORIZED`·`FORBIDDEN`·`NOT_FOUND`·`CONFLICT`·`INTERNAL_ERROR`)만 보존하고 나머지 오류는 `INTERNAL_ERROR` `AdminClientError`로 바꾸며 취소 오류는 원래 객체 그대로 전파한다. 보호 호출 `UNAUTHORIZED` 감지도 같은 계층에서 공유한다. 플러그인은 `api.language`(`"ko" | "en"`), `api.resource<T>(name)`(인증 리소스 `"session"`·`"admin"`은 `FORBIDDEN`, 잘못된 이름·`.`·`..`은 `BAD_REQUEST`, 프로토타입/예약 속성 조회는 `undefined`), `api.invalidate(...scopes)`(`"session"`·빈 범위 무시), 그리고 편집 화면에 글이 열려 있을 때 편집 세션의 단일 쓰기 줄 안에서 초안을 교체하는 `api.replaceEntry(write)`를 통해 서버·편집기와 통신한다.
-  - `AdminFrame`(`StatusBarHost`)이 앱 전체에서 하단 40px `StatusBar`와 우하단 플로팅 팝업 자리(`FloatingPanel surface="floating"`, 내용 맞춤 높이 최대 640px)를 단일 인스턴스로 소유해 화면(목록 ↔ 편집기 ↔ 미디어 ↔ 플러그인 페이지)을 옮겨도 상태바와 열려 있는 플러그인 팝업(`Monti` 창 포함)이 끊기지 않는다.
-  - 하단바의 모든 팝업 단추(`StatusBarButton` · `MontiLauncher`)는 동일한 32px 규격 모양(`[아이콘 + 이름 + 선택적 배지]`, 활성 시 `bg-selected`)을 쓰며 한 번에 팝업 하나만 열린다(다른 단추를 누르면 그 팝업으로 전환되고, 현 화면에서 숨겨지는 항목의 열린 팝업은 자동 닫힘).
+  - `AdminFrame`(`StatusBarHost`)이 앱 전체에서 하단 40px `StatusBar`와 우하단 플로팅 팝업 자리(`FloatingPanel surface="floating"`, 내용 맞춤 높이 최대 640px)를 단일 인스턴스로 소유해 화면(목록 ↔ 편집기 ↔ 미디어 ↔ 플러그인 페이지)을 옮겨도 상태바와 열려 있는 플러그인 팝업이 끊기지 않는다.
+  - 하단바의 모든 팝업 단추(`StatusBarButton`)는 동일한 32px 규격 모양(`[아이콘 + 이름 + 선택적 배지]`, 활성 시 `bg-selected`)을 쓰며 한 번에 팝업 하나만 열린다(다른 단추를 누르면 그 팝업으로 전환되고, 현 화면에서 숨겨지는 항목의 열린 팝업은 자동 닫힘). AI 상태 줄 단추(`Monti`)도 `@monti-cms/ai/admin` 플러그인이 등록한다.
   - `@monti-cms/admin` 루트 엔트리에서 `defineAdminPlugin`과 관련 타입을 export하고 `<MontiAdmin plugins={...} />`로 주입한다:
     - `AdminPlugin`: `{ name: string; pages?: readonly AdminPluginPage[]; toolsTabs?: readonly AdminPluginToolsTab[]; settingsTabs?: readonly AdminPluginSettingsTab[]; statusBar?: readonly AdminStatusBarItem[]; editorViews?: readonly AdminPluginEditorView[]; diagnoseEntry?: (ctx: AdminDiagnoseContext) => readonly AdminDiagnostic[] }`.
     - `AdminPluginPage`: `{ id: string; label: string; icon?: LucideIcon; useBadge?: (api: AdminPluginApi) => number | undefined; Component: ComponentType<AdminPluginPageProps> }` (사이드바에 등록 순서대로 표시되며 `#/p/$plugin/$page`에 마운트된다. 등록되지 않은 경로는 오류 안내 화면을 보이고 상태 줄 맥락을 `{ screen: "other" }`로 초기화한다).
@@ -88,12 +89,12 @@
 
 ```text
 packages/admin/src/
-├─ shared/       [0층 · 가장 아래] 도메인 모르는 공통 기반 (HTTP/AI 클라이언트 · 픽스처 어댑터, i18n, localStorage prefs, toast, 단축키, reading-doc)
-├─ entities/     [1층] 여러 화면이 함께 쓰는 도메인 슬라이스 (entry, folder, media, schema, ai)
+├─ shared/       [0층 · 가장 아래] 도메인 모르는 공통 기반 (HTTP 클라이언트 · 픽스처 어댑터, i18n, localStorage prefs, toast, 단축키, reading-doc)
+├─ entities/     [1층] 여러 화면이 함께 쓰는 도메인 슬라이스 (entry, folder, media, plugin, schema, session, trash)
 │   └─ <entity>/
 │       ├─ model/      순수 TypeScript 로직 (React · DOM · @monti-cms/ui import 금지)
 │       └─ api/        @tanstack/react-query 훅 · 쿼리 키
-├─ pages/        [2층] 화면별 슬라이스 (list, editor, media, ai-dock, trash, tools, settings, sign-in)
+├─ pages/        [2층] 화면별 슬라이스 (list, editor, media, trash, tools, settings, sign-in)
 │   └─ <page>/
 │       ├─ model/      이 화면 전용 순수 TypeScript 로직 (React · DOM · @monti-cms/ui import 금지)
 │       └─ ui/         얇은 화면 뷰 컴포넌트 (파일당 300줄 상한; 저수준 DOM/Selection 엔진은 별도 모듈로 격리)
@@ -107,7 +108,7 @@ packages/admin/src/
   4. `@monti-cms/core`는 타입으로만 가져온다(`core-is-types-only`). Node에서 도는 단위 테스트(`*.test.ts`)는 브라우저 번들에 들어가지 않으므로 이 규칙에서 빠지고, `*.browser.test.ts`는 묶인다.
   5. 모든 패키지의 규칙은 루트 `dependency-cruiser.base.cjs`를 `extends`한다. 이 공통 설정은 작업 공간 패키지를 `exports`로 풀고 경로를 `node_modules/@monti-cms/<이름>/…`로 남긴다. 풀지 못한 `import`는 어느 규칙에도 걸리지 않으므로 그 자체를 오류(`no-unresolvable-imports`)로 본다.
 - **서버 상태 관리**: `@tanstack/react-query`를 표준으로 사용해 목록 · 편집기 · 미디어 · 사이드바 개수의 로딩 · 오류 · 재시도 · 캐시 무효화를 `useEffect` 없이 처리한다.
-- **어댑터 일원화**: 화면은 지금이 데모 픽스처인지 실제 서버인지 모른다. `shared/`의 동일한 비동기 클라이언트 계약 아래 메모리 픽스처 어댑터와 실제 `@monti-cms/http/client` · `@monti-cms/ai/client`를 교체해 끼운다.
+- **어댑터 일원화**: 화면은 지금이 데모 픽스처인지 실제 서버인지 모른다. `shared/`의 동일한 비동기 클라이언트 계약 아래 메모리 픽스처 어댑터와 실제 `@monti-cms/http/client`를 교체해 끼운다.
 - **이관 단계**: `src/shared/` · `src/entities/` 기반 구축과 레거시 `src/screens/**` · `useFixtures` 임시 브리지 제거를 완료했다. 앞으로 모든 화면은 `docs/acceptance/admin/`에 AC를 먼저 합의해 잠근 뒤 `src/pages/<name>/`에 백지에서 구현한다.
 
 ### 5.3 기계적 가드 (파일 길이 · 함수 길이 · 테스트 경계)
