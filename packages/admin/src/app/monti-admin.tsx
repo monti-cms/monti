@@ -1,47 +1,20 @@
+import type { HttpClientOptions, HttpFetch } from "@monti-cms/http/client";
 import { TooltipProvider } from "@monti-cms/ui";
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type RouterHistory, RouterProvider } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AdminPlugin } from "../entities/plugin/plugin.ts";
 import { PluginsProvider } from "../entities/plugin/ui/plugins-provider.tsx";
 import { sessionQueries } from "../entities/session/api/queries.ts";
-import { scenarioOf } from "../fixtures/scenarios.ts";
 import type { AdminClient } from "../shared/api/client.ts";
-import { createMemoryClient, memoryTransport } from "../shared/api/memory-client.ts";
+import { createHttpAdminClient } from "../shared/api/http-client.ts";
 import { AdminClientProvider, createAdminQueryClient } from "../shared/api/provider.tsx";
+import { putFile, type UploadTransport } from "../shared/api/upload-transport.ts";
 import { I18nProvider } from "../shared/i18n/i18n.tsx";
 import { AppNoticeProvider } from "../shared/lib/app-notice.tsx";
 import { usePref } from "../shared/settings/prefs.ts";
+import { createAdminHashHistory } from "./admin-hash-history.ts";
 import { createAdminRouter } from "./routes.tsx";
-
-/** 주소의 `?delay=<ms>`: 메모리 클라이언트의 응답 지연. 없거나 숫자가 아니면 0. */
-function delayOf(search: string): number {
-	const value = Number(new URLSearchParams(search).get("delay"));
-	return Number.isFinite(value) && value > 0 ? value : 0;
-}
-
-/** 주소의 `?signedOut=1`: 로그아웃 상태로 데모를 시작한다(로그인 화면 확인용). */
-function signedOutOf(search: string): boolean {
-	return new URLSearchParams(search).get("signedOut") === "1";
-}
-
-/** 주소의 `?dev=0`: 운영 서버(읽기 전용 설정) 모드로 데모를 시작한다. */
-function devModeOf(search: string): boolean {
-	return new URLSearchParams(search).get("dev") !== "0";
-}
-
-/** 데모 데이터 한 벌: 주소의 `?scenario=` · `?delay=` · `?signedOut=` · `?dev=`로 고른 메모리 클라이언트와 쿼리 캐시. */
-function createDemo(search: string) {
-	return {
-		client: createMemoryClient({
-			scenario: scenarioOf(search),
-			dev: devModeOf(search),
-			delayMs: delayOf(search),
-			signedIn: !signedOutOf(search),
-		}),
-		queryClient: createAdminQueryClient(),
-	};
-}
 
 /** 화면 모드를 html의 `data-theme`에 건다(시스템이면 시스템의 모드를 따른다). */
 function useScreenMode(mode: "system" | "light" | "dark") {
@@ -59,6 +32,16 @@ function useScreenMode(mode: "system" | "light" | "dark") {
 }
 
 export interface MontiAdminProps {
+	/** 서버 API의 주소(기본 `"/api"`). 바뀌면 새 서버의 세션부터 다시 확인하고, 이전 서버의 화면과 캐시는 버린다. */
+	baseUrl?: string;
+	/** 요청을 보낼 `fetch`(기본: 브라우저의 `fetch`). 바꿔 넘기면 다음 요청부터 쓴다. */
+	fetch?: HttpFetch;
+	/** 쿠키 전송 정책(기본 `"same-origin"`). 바뀌면 `baseUrl`이 바뀐 것과 같다. */
+	credentials?: RequestInit["credentials"];
+	/** 모든 요청에 붙일 헤더나, 요청마다 헤더를 만드는 함수. 바꿔 넘기면 다음 요청부터 쓴다. */
+	headers?: HttpClientOptions["headers"];
+	/** 업로드 주소로 파일을 보내는 함수(기본 `putFile`). 바꿔 넘기면 다음 업로드부터 쓴다. */
+	transport?: UploadTransport;
 	/** 상태 줄 단추 · 팝업과 글쓰기 진단을 더하는 화면 확장 플러그인. */
 	plugins?: readonly AdminPlugin[];
 }
@@ -68,12 +51,20 @@ const NO_PLUGINS: readonly AdminPlugin[] = [];
 export interface MontiAdminAppProps {
 	client: AdminClient;
 	queryClient: QueryClient;
+	/** 파일 전송기(기본 `putFile`). 메모리 클라이언트에는 `memoryTransport`를 함께 넘긴다. */
+	transport?: UploadTransport;
 	history?: RouterHistory;
 	plugins?: readonly AdminPlugin[];
 }
 
-/** 클라이언트·쿼리 캐시·히스토리를 주입받아 전체 관리자 앱을 마운트한다(`MontiAdmin`과 앱 통합 스토리가 함께 쓴다). */
-export function MontiAdminApp({ client, queryClient, history, plugins = NO_PLUGINS }: MontiAdminAppProps) {
+/** 클라이언트·쿼리 캐시·히스토리를 주입받아 전체 관리자 앱을 마운트한다(`MontiAdmin`, 데모, 앱 통합 스토리가 함께 쓴다). */
+export function MontiAdminApp({
+	client,
+	queryClient,
+	transport = putFile,
+	history,
+	plugins = NO_PLUGINS,
+}: MontiAdminAppProps) {
 	const [router] = useState(() => createAdminRouter(history));
 	const [language] = usePref("language");
 	const [screenMode] = usePref("screenMode");
@@ -84,7 +75,7 @@ export function MontiAdminApp({ client, queryClient, history, plugins = NO_PLUGI
 	}, [queryClient]);
 	return (
 		<QueryClientProvider client={queryClient}>
-			<AdminClientProvider client={client} transport={memoryTransport} onUnauthorized={handleUnauthorized}>
+			<AdminClientProvider client={client} transport={transport} onUnauthorized={handleUnauthorized}>
 				<I18nProvider language={language}>
 					<TooltipProvider>
 						<PluginsProvider plugins={plugins}>
@@ -99,12 +90,67 @@ export function MontiAdminApp({ client, queryClient, history, plugins = NO_PLUGI
 	);
 }
 
+/** 처음 만든 클라이언트와 전송기가 늘 마지막에 받은 콜백을 쓰게 한다. 콜백이 바뀌어도 클라이언트의 정체는 그대로다. */
+function createSession(
+	baseUrl: string,
+	credentials: RequestInit["credentials"],
+	latest: { readonly current: Pick<MontiAdminProps, "fetch" | "headers" | "transport"> },
+) {
+	const options: HttpClientOptions = {
+		baseUrl,
+		credentials,
+		// 브라우저의 `fetch`는 다른 객체의 메서드로 부르면 거절하므로 꺼내서 부른다.
+		fetch: (input, init) => {
+			const send = latest.current.fetch ?? globalThis.fetch;
+			return send(input, init);
+		},
+		headers: () => {
+			const { headers = {} } = latest.current;
+			return typeof headers === "function" ? headers() : headers;
+		},
+	};
+	const transport: UploadTransport = (ticket, file, onProgress, signal) => {
+		const send = latest.current.transport ?? putFile;
+		return send(ticket, file, onProgress, signal);
+	};
+	return { client: createHttpAdminClient(options), queryClient: createAdminQueryClient(), transport };
+}
+
+interface AdminSessionProps extends MontiAdminProps {
+	baseUrl: string;
+	credentials: RequestInit["credentials"];
+	history: RouterHistory;
+}
+
+/** 한 서버 · 한 쿠키 정책과의 연결. 클라이언트와 쿼리 캐시를 쥐고, 내려갈 때 진행 중인 조회와 캐시를 함께 버린다. */
+function AdminSession({ baseUrl, credentials, fetch, headers, transport, history, plugins }: AdminSessionProps) {
+	const latest = useRef({ fetch, headers, transport });
+	latest.current = { fetch, headers, transport };
+	const [session] = useState(() => createSession(baseUrl, credentials, latest));
+	const { queryClient } = session;
+	useEffect(
+		() => () => {
+			void queryClient.cancelQueries();
+			queryClient.clear();
+		},
+		[queryClient],
+	);
+	return <MontiAdminApp {...session} history={history} plugins={plugins} />;
+}
+
 /**
- * 관리자 앱 한 벌(데모): 해시 라우터, 말, 개인 설정, 데이터 클라이언트와 쿼리 캐시. 데이터는 주소의
- * `?scenario=default|extreme|empty`로 고른 메모리 픽스처이고, `?delay=<ms>`로 응답을 늦출 수 있다. 사이트(예: `@monti-cms/next`)는
- * 이것 하나를 페이지에 놓는다.
+ * 관리자 앱 한 벌: 해시 라우터, 말, 개인 설정, 서버 HTTP API에 붙는 데이터 클라이언트와 쿼리 캐시. 사이트(예: `@monti-cms/next`)는
+ * 이것 하나를 페이지에 놓는다. 서버 주소나 쿠키 정책이 바뀌면 `key`로 연결을 통째로 새로 만든다.
  */
-export function MontiAdmin({ plugins = NO_PLUGINS }: MontiAdminProps) {
-	const [demo] = useState(() => createDemo(window.location.search));
-	return <MontiAdminApp client={demo.client} queryClient={demo.queryClient} plugins={plugins} />;
+export function MontiAdmin({ baseUrl = "/api", credentials = "same-origin", ...callbacks }: MontiAdminProps) {
+	const [history] = useState(createAdminHashHistory);
+	return (
+		<AdminSession
+			key={`${credentials} ${baseUrl}`}
+			baseUrl={baseUrl}
+			credentials={credentials}
+			history={history}
+			{...callbacks}
+		/>
+	);
 }

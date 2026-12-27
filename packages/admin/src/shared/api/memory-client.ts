@@ -1,5 +1,5 @@
 import { type Fixtures, fixturesOf, type Scenario } from "../../fixtures/scenarios.ts";
-import type { AdminCall, AdminCallOptions, AdminCallTarget } from "./call.ts";
+import { type AdminCall, type AdminCallOptions, type AdminCallTarget, abortReasonOf } from "./call.ts";
 import { type AdminClient, AdminClientError, type AdminErrorCode, type AdminOperationKey } from "./client.ts";
 import { entries } from "./memory/entries.ts";
 import { folders, mediaHandlers } from "./memory/library.ts";
@@ -112,10 +112,6 @@ function toJsonValue(value: unknown): unknown {
 		return safe;
 	});
 	return serialized === undefined ? undefined : JSON.parse(serialized);
-}
-
-function abortReasonOf(signal: AbortSignal): unknown {
-	return signal.reason !== undefined ? signal.reason : new DOMException("요청이 취소됐다", "AbortError");
 }
 
 /** 네트워크 지연 흉내. 대기 중 `signal`이 취소되면 타이머를 정리하고 즉시 취소 오류로 거절한다. */

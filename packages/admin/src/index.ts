@@ -20,6 +20,13 @@ export {
 	type PluginInvalidateScope,
 	type PluginResource,
 } from "./entities/plugin/plugin.ts";
+// 서버에 직접 붙거나 파일 전송기를 바꿔 끼우는 데 쓰는 것. `<MontiAdmin />`은 이것들을 기본으로 쓴다.
+export {
+	createHttpAdminClient,
+	type HttpAdminClient,
+	type HttpAdminClientOptions,
+} from "./shared/api/http-client.ts";
+export { putFile, type UploadTransport } from "./shared/api/upload-transport.ts";
 // 플러그인 화면이 관리자와 같은 제목 · 본문 모양으로 글을 읽고 두 글을 견주는 부품.
 export { representativeTextFieldKey } from "./shared/lib/entry-title.ts";
 export { diffWords } from "./shared/lib/text-diff.ts";

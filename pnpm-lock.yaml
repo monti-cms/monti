@@ -216,6 +216,9 @@ importers:
       '@monti-cms/core':
         specifier: workspace:*
         version: link:../core
+      '@monti-cms/http':
+        specifier: workspace:*
+        version: link:../http
       '@monti-cms/render':
         specifier: workspace:*
         version: link:../render
@@ -256,9 +259,6 @@ importers:
       '@fontsource/ibm-plex-mono':
         specifier: ^5.3.0
         version: 5.3.0
-      '@monti-cms/http':
-        specifier: workspace:*
-        version: link:../http
       '@storybook/addon-a11y':
         specifier: 11.0.5
         version: 11.0.5(storybook@11.0.5(@types/react@19.3.0)(react@19.2.3))

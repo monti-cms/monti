@@ -1,7 +1,7 @@
 import type { Core, ErrorCode, Jsonified } from "../../data/types.ts";
 
-// 화면이 데이터를 받는 비동기 계약. 지금은 메모리 픽스처 어댑터(`memory-client.ts`)가 채우고, 서버가 오면
-// `@monti-cms/http/client`가 같은 자리에 끼운다. 모양은 core의 `Monti`에서 뽑고 HTTP JSON·쿠키 규약에 맞춘다.
+// 화면이 데이터를 받는 비동기 계약. 실제 서버는 HTTP 어댑터(`http-client.ts`)가, 데모와 스토리는
+// 메모리 픽스처 어댑터(`memory-client.ts`)가 채운다. 모양은 core의 `Monti`에서 뽑고 HTTP JSON·쿠키 규약에 맞춘다.
 
 /** 화면이 부르는 리소스. 관리자 계정 만들기(`admin`)는 설치 때만 쓰므로 뺀다. */
 type ClientResource = Exclude<keyof Core, "admin">;
