@@ -60,12 +60,12 @@ Monti 관리자 UI는 따뜻한 회색 틀(frame) 위에 둥근 흰 판(block)�
 | 토큰 | 밝게 | 어둡게 | 쓰임 |
 |---|---|---|---|
 | `frame` | `sand-96` | `navy-29` | 앱 틀. 사이드바와 상태 줄이 놓인다 |
-| `block` | `sand-100` | `navy-24` | 틀 위의 흰 판(본문, 글 설정 패널, 승인 상자) |
+| `block` | `sand-100` | `navy-24` | 틀 위의 흰 판(본문, 글 설정 패널, Monti 창 안의 승인 상자 · 보내기 칸) |
 | `popover` | `sand-100` | `navy-34` | 떠 있는 판(메뉴, 팝오버, 대화상자, 알림) |
 | `ink` | `navy-26` | `navy-94` | 본 글자 |
 | `ink-soft` | `slate-48` | `slate-77` | 흐린 글자, 아이콘 기본 색, placeholder |
 | `line` | `sand-92` | `navy-34` | 선, 표 머리 밑줄, 패널 머리 밑줄 |
-| `line-soft` | `sand-96` | `navy-29` | 메뉴 구분선, 승인 상자 안 줄 |
+| `line-soft` | `sand-96` | `navy-29` | 메뉴 구분선, 흰 판인 승인 상자 안 줄 |
 | `line-strong` | `slate-65` | `slate-65` | 체크칸 · 라디오 테두리처럼 글자 아닌 것과, 지우자고 해 취소선을 그은 글에만(소유자: "텍스트를 좀 더 연하게") |
 | `selected` | `sand-92` | `navy-34` | 고른 것(사이드바 항목, 눌린 토글, Monti 버튼이 열렸을 때) |
 | `fill` | `sand-92` | `navy-34` | 채운 면(입력칸, 보조 버튼, 칩)의 바탕. 아래 표처럼 놓인 바탕을 따른다 |
@@ -129,6 +129,8 @@ Semantic으로 표현할 수 없는 소수의 예외만 둔다. 새 항목을 �
 | `block` | `sand-96` / `sand-92` | `navy-29` / `navy-34` |
 | `popover` | `sand-96` / `sand-92` | `navy-39` / `navy-44` |
 | `frame` (흰 판 안에 다시 놓인 틀: Monti 창, 본문 제안 창) | `sand-92` / `sand-88` | `navy-34` / `navy-39` |
+
+승인 상자와 보내기 칸은 두 바탕에 모두 놓이므로 놓인 바탕과 한 단계 다른 면으로 선다. 틀 위에서는 흰 판(`block`), 흰 판 위에서는 채운 면(`fill`)이다. 흰 판 위의 `fill`은 틀과 같은 밝기라, 그 안에는 `data-monti-surface="frame"`을 달아 칩 · 버튼이 한 단계 더 짙게 서고, 안의 줄도 `line-soft` 대신 `line`을 쓴다. CSS는 어느 바탕 위인지에 따라 속성을 바꿀 수 없어, 바탕을 그리는 판(`PageShell` · `EditorShell` · `FloatingPanel` · `SuggestionCard`)이 같은 값을 `SurfaceProvider`(`packages/ui/src/lib/surface.tsx`)로도 알린다.
 
 ### 뒤집힌 판 (`data-monti-inverse`)
 

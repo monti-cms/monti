@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
+import { BlockGround, expectRaisedOnBlock } from "../stories/block-ground.tsx";
 import { ToolApprovalCard } from "./tool-approval-card.tsx";
 
 const meta = {
@@ -111,3 +112,24 @@ export const Chosen: Story = {
 		await expect(args.onApprove).toHaveBeenCalledOnce();
 	},
 };
+
+/** 흰 판(에이전트 페이지) 위: 테두리 없이 한 단계 다른 채운 면으로 서고, 가는 줄과 고른 버튼은 그보다 한 단계 더 짙다. */
+export const OnBlock: Story = {
+	name: "흰 판 위",
+	args: { choice: "rejected" },
+	globals: { theme: "light" },
+	decorators: [
+		(Story) => (
+			<BlockGround>
+				<Story />
+			</BlockGround>
+		),
+	],
+	play: ({ canvasElement }) =>
+		expectRaisedOnBlock(canvasElement, "[data-slot=tool-approval]", {
+			fills: ["[aria-pressed=true]"],
+			lines: ["[data-slot=tool-approval-content]", "[data-slot=tool-approval-actions]"],
+		}),
+};
+
+export const OnBlockDark: Story = { ...OnBlock, name: "흰 판 위 · 어둡게", globals: { theme: "dark" } };

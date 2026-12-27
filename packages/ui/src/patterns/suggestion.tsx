@@ -4,6 +4,7 @@ import { type ReactNode, type RefObject, useId, useState } from "react";
 import { Button, DiffRemoved, Icon, MontiEyes, ThinkingIndicator } from "../foundation.ts";
 import { isComposingKey } from "../lib/keyboard.ts";
 import { useOverlayHost } from "../lib/overlay-host.tsx";
+import { SurfaceProvider } from "../lib/surface.tsx";
 import { fieldGroupFocus, firstClick, focusRing } from "../lib/utils.ts";
 import { ChatItem, ChatThread } from "./chat-thread.tsx";
 
@@ -168,7 +169,7 @@ export function SuggestionCard({
 							// 대화는 Monti 창과 같은 자리에 선다: 창 끝에서 12px.
 							<div className="-mx-3 flex max-h-80 min-h-0 flex-col">
 								<ChatThread label="이 제안의 대화" anchorId={anchorId}>
-									{children}
+									<SurfaceProvider value="frame">{children}</SurfaceProvider>
 									{busy ? (
 										<ChatItem messageId="suggestion-thinking">
 											<ThinkingIndicator label="생각하는 중" />

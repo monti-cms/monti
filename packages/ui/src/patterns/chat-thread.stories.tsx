@@ -3,6 +3,7 @@ import { History, Image } from "lucide-react";
 import { useState } from "react";
 import { expect, fn, waitFor } from "storybook/test";
 import { Button, ThinkingIndicator } from "../foundation.ts";
+import { SurfaceProvider } from "../lib/surface.tsx";
 import { DemoConversation } from "../stories/demo.tsx";
 import { ChatInput } from "./chat-input.tsx";
 import { ChatAttachment, ChatItem, ChatMarker, ChatMessage, ChatQueued, ChatThread } from "./chat-thread.tsx";
@@ -79,9 +80,11 @@ export const Column: Story = {
 	parameters: { layout: "fullscreen" },
 	decorators: [
 		(Story) => (
-			<div className="flex h-120 w-225 flex-col bg-frame">
-				<Story />
-			</div>
+			<SurfaceProvider value="block">
+				<div data-monti-surface="block" className="flex h-120 w-225 flex-col bg-block">
+					<Story />
+				</div>
+			</SurfaceProvider>
 		),
 	],
 	render: () => (

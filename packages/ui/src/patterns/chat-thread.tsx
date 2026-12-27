@@ -122,7 +122,7 @@ export interface ChatMessageProps {
 /**
  * 대화 글 한 편. 얼굴 · 이름 없이 선다. 사람의 글은 뒤집힌 판(inverse) 말풍선으로 오른쪽에,
  * AI의 답은 판 없이 창 바탕에 글로만 서고, 위에 한 일이, 아래에 코드 · 승인 요청이 선다.
- * 대화 속 흰 판은 승인 요청만 쓴다: 흰 판이 보이면 내가 정할 것이 있다는 뜻이다.
+ * 대화 속 판은 승인 요청만 쓴다: 판이 보이면 내가 정할 것이 있다는 뜻이다.
  */
 export function ChatMessage({ from, before, after, children }: ChatMessageProps) {
 	const align = from === "user" ? "end" : "start";
