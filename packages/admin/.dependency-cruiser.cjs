@@ -26,9 +26,9 @@ module.exports = {
 		{
 			name: "http-client-only",
 			comment:
-				"브라우저 런타임 코드는 `@monti-cms/http/client`(src/client.ts, src/client/)만 가져온다. 서버 입구(루트, handler/, routing/, protocol/)는 `src/next/`와 Node 단위 테스트에서만 허용한다.",
+				"브라우저 런타임 코드(`src/next/admin-client.tsx` 포함)는 `@monti-cms/http/client`(src/client.ts, src/client/)만 가져온다. 서버 입구(루트, handler/, routing/, protocol/)는 `src/next/` 서버 모듈과 Node 단위 테스트에서만 허용한다.",
 			severity: "error",
-			from: { pathNot: "(?<!\\.browser)\\.test\\.ts$|^src/next/" },
+			from: { pathNot: "(?<!\\.browser)\\.test\\.ts$|^src/next/(?!admin-client\\.tsx$)" },
 			to: {
 				path: [
 					"(^|/)node_modules/@monti-cms/http/(?!src/client(?:\\.ts$|/))",
@@ -44,6 +44,22 @@ module.exports = {
 			from: { pathNot: "^src/next/" },
 			to: {
 				path: ["^src/next/", "(^|/)node_modules/next(/|$)"],
+			},
+		},
+		{
+			name: "next-client-no-server-code",
+			comment:
+				"클라이언트 래퍼(`src/next/admin-client.tsx`)는 직접이든 거쳐서든 `src/next/` 서버 모듈, `next/*`, `@monti-cms/http` 서버 입구에 닿지 않는다.",
+			severity: "error",
+			from: { path: "^src/next/admin-client\\.tsx$" },
+			to: {
+				path: [
+					"^src/next/(?!admin-client\\.tsx$)",
+					"(^|/)node_modules/next(/|$)",
+					"(^|/)node_modules/@monti-cms/http/(?!src/client(?:\\.ts$|/))",
+					"^(\\.\\./)+http/(?!src/client(?:\\.ts$|/))",
+				],
+				reachable: true,
 			},
 		},
 		{
