@@ -45,9 +45,13 @@ export async function press(scope: Canvas, name: string) {
 	await userEvent.click(await scope.findByRole("button", { name }));
 }
 
+/** 열리는 중인 메뉴는 잠깐 포인터를 받지 않는다. 받을 때까지 다시 누른다. */
+const clickWhenOpen = (role: "menuitem" | "option", name: string) =>
+	waitFor(() => userEvent.click(screen.getByRole(role, { name })));
+
 export async function chooseMenu(scope: Canvas, name: string, item: string) {
 	await press(scope, `${name} 더 보기`);
-	await userEvent.click(await screen.findByRole("menuitem", { name: item }));
+	await clickWhenOpen("menuitem", item);
 }
 
 /** 선택 칸을 열어 하나를 고르고, 골라 볼 수 있던 이름들을 돌려준다. */
@@ -55,7 +59,7 @@ export async function chooseOption(scope: Canvas, name: string, option: string) 
 	await userEvent.click(await scope.findByRole("combobox", { name }));
 	await screen.findByRole("option", { name: option });
 	const names = screen.getAllByRole("option").map((item) => item.textContent);
-	await userEvent.click(screen.getByRole("option", { name: option }));
+	await clickWhenOpen("option", option);
 	return names;
 }
 

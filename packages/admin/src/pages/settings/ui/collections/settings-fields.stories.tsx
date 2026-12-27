@@ -45,7 +45,8 @@ const posts = collectionsAt(
 const newField = collectionsAt({ collection: "posts", new: "field" }, { collections: { posts: postsOf({}) } });
 
 /** 저장한 뒤 스키마를 다시 읽어 올 때까지 기다린다. */
-const waitForReload = () => until(() => rig().getCount() > 1, "schema.get 재조회");
+const waitForReload = () =>
+	until(() => rig().getCount() > 1 && rig().queryClient.isFetching() === 0, "schema.get 재조회");
 
 const savedFields = () => rig().saved().collections.posts?.fields ?? {};
 
