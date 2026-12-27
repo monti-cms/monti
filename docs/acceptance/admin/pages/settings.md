@@ -6,19 +6,21 @@
 |---|---|---|
 | 탭 · 플러그인 설정 탭 | 상단 `설정` 헤더와 탭 줄(`사이트` · `언어` · `컬렉션` · `관리자` · 등록된 플러그인 `settingsTabs`)을 표시하고, 플러그인 설정 탭에 `AdminPluginApi`를 전달한다 | 등록되지 않은 플러그인 설정 탭이면 탭 줄을 유지한 채 `페이지를 찾을 수 없어요` 표시, 플러그인 설정 탭 본문 오류 시 다른 탭 유지 및 `다시 시도` 복구 |
 | 사이트 (`site`) | `config.get`으로 현재 사이트 이름을 표시하고, 개발 서버(`config.dev === true`)에서 사이트 이름 수정 · `되돌리기` · `저장`(`config.update`)을 제공한다 | 운영 서버(`config.dev !== true`)에서는 읽기 전용으로 표시하고 수정 컨트롤 미표시, `config.get` 응답의 내부 설정(`plugins` 등) 미노출, 빈/공백 이름 저장 거절, 서버 거절(`FORBIDDEN` 등) 시 입력값 유지 및 오류 안내, 저장 진행 중 중복 클릭 및 `되돌리기` 차단, 초기 조회 실패 시 오류 안내 및 `다시 시도` 복구, 백그라운드 재조회 실패 시 입력 중인 초안 유지, 미저장 변경 시 이탈 보호(`leaveGuard`) 연동 |
-| 언어 (`languages`) | `schema.get`으로 콘텐츠 언어 목록과 첫 번째 언어(새 글의 기본 언어)의 `원문` 라벨을 보여 주고, 개발 서버(`config.dev === true`)에서 언어 추가 · 보조 언어 순서 변경(`위로` · `아래로`) · `원문으로 정하기` · `빼기`(`schema.update`, 기존 `collections` 보존)를 각 동작마다 즉시 적용한다 | 운영 서버(`config.dev !== true`)에서는 읽기 전용으로 표시하고 추가·편집 메뉴 미표시, 첫 번째 언어(`원문`)는 순서 이동에서 고정하고 `원문으로 정하기`·`빼기` 모두 확인 대화창 필수(취소 시 미호출), 빈 값·잘못된 문자·대소문자 무시 중복 코드 추가 거절(관리자 입력 규칙), 마지막 1개 언어 빼기 불가, 쓰기 진행 중 다른 변경 차단 및 서버 거절 시 목록·입력 유지, 초기 조회 실패 시 오류 안내 및 `다시 시도` 복구 |
-| 컬렉션 (`collections`) | `schema.get`으로 스키마의 모든 컬렉션(이름 · 키 · 설명 · `본문` 라벨 · 필드 수)과 8종 필드 표(이름 · 키 · 종류 · 필수 · 세부 옵션 · 조건부 분기 하위 필드)를 개발·운영 서버 모두에서 읽기 전용으로 표시한다 | 등록된 컬렉션이 없으면 빈 상태 안내 표시, 초기 조회 실패 시 오류 안내 및 `다시 시도` 복구(개발 서버 시각 스키마 편집 UI는 후속 범위로 분리) |
+| 언어 (`languages`) | `schema.get`으로 콘텐츠 언어 목록과 첫 번째 언어(새 글의 기본 언어)의 `원문` 라벨을 보여 주고, 개발 서버(`config.dev === true`)에서 언어 추가 · 보조 언어 순서 변경(`위로` · `아래로`) · `원문으로 정하기` · `빼기`(`schema.update`, `locales`와 `expected: { locales }`만 전송)를 각 동작마다 즉시 적용한다 | 운영 서버(`config.dev !== true`)에서는 읽기 전용으로 표시하고 추가·편집 메뉴 미표시, 첫 번째 언어(`원문`)는 순서 이동에서 고정하고 `원문으로 정하기`·`빼기` 모두 확인 대화창 필수(취소 시 미호출), 빈 값·잘못된 문자·대소문자 무시 중복 코드 추가 거절(관리자 입력 규칙), 마지막 1개 언어 빼기 불가, 다른 수정이 먼저 저장되어 `CONFLICT`가 나면 자동 재시도 없이 최신 스키마를 다시 불러오고 충돌 안내 표시, 쓰기 진행 중 다른 변경 차단 및 서버 거절 시 목록·입력 유지, 초기 조회 실패 시 오류 안내 및 `다시 시도` 복구 |
+| 컬렉션 (`collections`) | `schema.get`으로 컬렉션 막대(`기본 \| 필드` 전환)와 8종 필드 목록(조건부 기본 접힘 · 펼침 시 분기별 하위 필드 표시) · 오른쪽 상세 패널을 보여 주고, 개발 서버(`config.dev === true`)에서 컬렉션 생성·기본 정보 수정·삭제(`쓰는 곳` 역참조 이동 포함), 8종 필드 생성·수정·순서 변경·삭제, 조건부 분기 추가·순서 변경·삭제 및 하위 필드 편집(`schema.update`, `collections`와 `expected: { collections }`만 전송)을 제공한다 | 운영 서버(`config.dev !== true`)에서는 읽기 전용으로 표시하고 편집·추가·순서·삭제 컨트롤 미표시(필드 클릭 시 읽기 전용 패널 · 생성 주소 진입 시 읽기 전용 유지), `기본`의 키와 필드 수정 패널의 `key`·`type`·`relation.to`·`many`는 생성 후 고정, 실제 데이터가 지워지는 4종(컬렉션 삭제 · 필드 삭제 · 분기 삭제 · 본문 끄기)만 확인 대화창 필수(취소 시 미호출), 다른 컬렉션이 참조 중인 컬렉션 삭제 차단, 마지막 분기·선택지 제거 및 조건부 중첩 차단, 잘못된 키·예약어·중복·식별자 바이트 초과·빈 선택지/분기·없는 관계 대상·잘못된 `max` 거절(관리자 입력 규칙), `CONFLICT` 시 자동 재시도 없이 최신 스키마를 불러오고 초안 유지(다시 저장 시 키 중복·삭제 범위·고정 구조 재검증 후 변경분과 분기 순서 변경만 병합 · 삭제 범위 확대 시 재확인), 미저장 변경 시 이탈 확인 창, 쓰기 중 중복 요청 및 `되돌리기` 차단, 세션 변경 뒤 늦은 저장 응답의 캐시·토스트 차단, `config.get`/`schema.get` 초기 조회 실패 복구 및 편집 중 백그라운드 재조회 실패 시 초안 유지, 빈 스키마 시 안내 및 개발 서버 바로 만들기 |
 | 관리자 (`admin`) | 이 브라우저의 개인 설정(`화면 모드` · `화면 언어` · 등록된 `상태 줄 도구`의 순서/보이기/초기화)을 `localStorage`에 즉시 반영하고 실제 테마·언어·상태 줄에 연동하며, 현재 로그인 계정 이메일과 `로그아웃`(`session.delete`)을 제공한다 | `화면 모드` 변경 시 `data-theme` 즉시 반영, `화면 언어` 변경 시 라벨 즉시 전환, `상태 줄 도구`(`monti.admin.statusBarTools`) 순서 변경·숨김 시 실제 상태 줄과 열린 팝업(숨길 때 닫힘, 다시 켤 때 닫힘 유지) 즉시 반영, 로그아웃 실패 시 오류 안내와 현재 화면 유지, 로그아웃 진행 중 중복 클릭 차단 |
 
 > **공통 계약**:
 > - **탭과 주소**: 내장 탭은 `site`(`사이트`), `languages`(`언어`), `collections`(`컬렉션`), `admin`(`관리자`) 넷이다. 플러그인 설정 탭은 `AdminPlugin.settingsTabs`(`#/settings/$plugin/$tab`)로 내장 탭 뒤에 등록 순서대로 붙는다. 탭 식별과 오류 경계 키에는 인코딩된 경로 쌍(`routeKey`)을 써서 콜론(`:`)이 포함된 이름끼리도 충돌하지 않는다.
-> - **개발 서버 판정 (`config.dev === true`)**: 사이트 이름 수정(`config.update`)과 언어 구성 수정(`schema.update`)은 코어의 `config.get()`이 돌려준 `dev === true`일 때만 편집 컨트롤을 연다. 운영 서버(`dev !== true`)에서는 같은 화면이 읽기 전용으로 유지되고 편집 컨트롤만 사라진다. `config.get()` 응답에 내부 설정(`storage`·`plugins` 등)이 포함되어 있어도 UI에는 `name`만 표시한다(HTTP 응답 자체에서 내부 속성을 제거하는 변경은 이 PR 범위 밖이다).
-> - **언어 변경 규칙과 확인 대화창**: 코어의 `schema.locales` 첫 번째 언어는 새 글의 기본 언어다(기존 글의 `source_locale`은 글별로 유지된다). 코어 `schemaShape`는 `locales`를 문자열 배열로만 검사하므로 빈 값·제어 문자·공백·슬래시·역슬래시·대소문자 무시 중복·마지막 1개 언어 제거 차단은 관리자 입력 규칙으로 `schema.update` 호출 전에 거절한다. 첫 번째 언어(`원문`)는 `위로`·`아래로` 이동 대상에서 고정해 첫 자리가 바뀌는 경로를 `원문으로 정하기` 하나로 통일하고, `원문으로 정하기`(새 글 기본 언어 변경 안내)와 `빼기`(언어 목록 제외 안내)는 반드시 확인 대화창을 거친다. 모든 언어 변경은 `schema.update`에 기존 `collections`를 그대로 담아 즉시 저장한다.
-> - **라벨 어휘**: `원문`과 `본문`은 일반 라벨(`Badge` 등)로 표시하고 `StatusDot`은 발행 상태 3종(`초안` · `발행됨` · `바뀜`)에만 쓴다.
-> - **백그라운드 재조회 보존**: `config.get`이나 `schema.get`의 초기 로딩(`data === undefined`)이 실패했을 때만 오류 안내와 `다시 시도`를 표시한다. 이미 데이터가 로드된 뒤의 백그라운드 재조회 실패로는 화면을 언마운트하거나 입력 중인 초안을 지우지 않는다.
-> - **캐시 무효화와 쓰기 잠금**: `config.update` 성공 뒤 `config` 쿼리를 무효화해 사이드바 사이트 이름을 함께 갱신하고, `schema.update` 성공 뒤 `schema` 쿼리를 무효화한다. 모든 서버 쓰기(`config.update` · `schema.update` · `session.delete`)는 쓰기 잠금(`useWriteLock`)으로 진행 중 중복 클릭과 `되돌리기`·다른 변경을 막는다.
+> - **개발 서버 판정 (`config.dev === true`)**: 사이트 이름 수정(`config.update`), 언어 구성 수정(`schema.update`), 컬렉션·필드·분기 수정(`schema.update`)은 코어의 `config.get()`이 돌려준 `dev === true`일 때만 편집 컨트롤을 연다. 운영 서버(`dev !== true`)에서는 같은 화면이 읽기 전용으로 유지되고 편집 컨트롤만 사라진다. `config.get()` 응답에 내부 설정(`storage`·`plugins` 등)이 포함되어 있어도 UI에는 `name`만 표시한다(HTTP 응답 자체에서 내부 속성을 제거하는 변경은 이 PR 범위 밖이다).
+> - **언어 변경 규칙과 확인 대화창**: 코어의 `schema.locales` 첫 번째 언어는 새 글의 기본 언어다(기존 글의 `source_locale`은 글별로 유지된다). 코어 검증과 맞춰 빈 값·제어 문자·공백·슬래시·역슬래시·대소문자 무시 중복·마지막 1개 언어 제거 차단은 `schema.update` 호출 전에 거절한다. 첫 번째 언어(`원문`)는 `위로`·`아래로` 이동 대상에서 고정해 첫 자리가 바뀌는 경로를 `원문으로 정하기` 하나로 통일하고, `원문으로 정하기`(새 글 기본 언어 변경 안내)와 `빼기`(언어 목록 제외 안내)는 반드시 확인 대화창을 거친다. 모든 언어 변경은 `schema.update({ locales, expected: { locales } })`로 보내어 서버의 `collections`를 건드리지 않는다.
+> - **컬렉션 · 필드 편집과 낙관적 잠금 (`expected`)**: 컬렉션 탭의 모든 쓰기는 `locales` 없이 `schema.update({ collections, expected: { collections } })`로 보내어 서버의 `locales`를 보존하며, `expected.collections`는 저장 직전에 다시 읽은 값이 아니라 사용자가 편집을 시작하거나 삭제 확인 창을 열었을 때의 기준 스키마를 보낸다. 서버가 `CONFLICT`를 돌려주면 자동 재제출 없이 진행 중 `schema.get`을 취소하고 최신 스키마를 다시 불러온 뒤 충돌 안내를 표시한다(언어 탭은 최신 목록을 반영, 컬렉션·필드 편집은 초안을 유지). 사용자가 다시 저장을 누르면 최신 스키마 위에 자신이 변경한 속성, 분기 추가·삭제분, 사용자가 바꾼 분기 순서(최신 분기 집합 기준 상대 순서 + 서버 신규 분기 보존)만 병합해 다른 관리자의 변경을 보존한다(사용자가 추가하려는 이름과 같은 분기가 서버에 먼저 추가됐으면 기존 분기의 하위 필드를 덮어쓰지 않고 보존한다). 단, 재저장 직전 최신 스키마를 기준으로 (1) 새로 만들려는 컬렉션·필드 키가 이미 생겼으면 중복 오류로 거절하고, (2) 편집 대상이나 상위 분기가 삭제되었거나 고정 속성(`type`·`relation.to`·`many`)이 바뀌었으면 저장을 거절하며, (3) 삭제하려는 분기에 그 사이 하위 필드가 추가되는 등 삭제 범위가 달라졌으면 바로 저장하지 않고 최신 삭제 범위로 확인 대화창을 다시 띄운다. 삭제 확인 창을 연 뒤 충돌이 나면 삭제를 자동 재시도하지 않고 최신 스키마를 반영한다. 코어의 `expected.collections` 비교는 객체 키 순서를 무시하므로, 필드·분기 순서만 바뀐 동시 수정은 충돌로 잡히지 않지만 글 데이터 손실이 없으므로 허용된 한계로 둔다. 필드·분기 순서 변경이 `schema.get` 재조회 뒤에도 유지되도록 `schemaQueries.get`은 객체 키 순서를 보존한다(`structuralSharing: false`).
+> - **코어 검증과 관리자 입력 규칙 구분**: 코어 `schema-file.ts`는 빈 문자열·`"`·`.`·`__`·예약 컬렉션/필드 키·63바이트 식별자 한도(합성 열 이름 포함)·존재하지 않는 `relation.to`를 거절하지만, 숫자만 있는 키·빈 선택지/분기 목록·`0` 이하 또는 소수 `max`는 허용한다. 관리자는 객체 키 순서 안정성과 편집 안전을 위해 새로 입력하거나 수정 저장할 때 숫자만 있는 키·빈 선택지/분기 목록·`1` 미만 또는 정수가 아닌 `max`도 관리자 입력 규칙으로 거절하며, 기존 스키마에 빈 선택지·빈 분기가 들어 있어 다른 속성만 바꿔 저장하려 할 때도 유효한 선택지·분기를 채우도록 거절한다.
+> - **컬렉션 확인 대화창과 고정 속성**: 실제 글 데이터가 지워지는 4종(**컬렉션 삭제 · 필드 삭제 · 분기 삭제 · 본문 끄기**)만 확인 대화창을 거친다(취소 시 쓰기 없음). `선택`의 선택지 빼기와 `텍스트`의 최대 글자 줄이기는 확인 대화창 없이 바로 저장한다. 컬렉션 `키`와 필드의 `key`·`type`·`relation.to`·`many`는 생성 시에만 설정하고 수정 시에는 읽기 전용으로 고정한다. 조건부 분기 추가·순서·삭제는 조건부 필드의 오른쪽 패널에서 편집해 `저장`으로 한 번에 반영하며, 조건부 필드 안의 하위 필드에는 `conditional` 종류를 둘 수 없다(1 depth 고정). `+ 선택지 추가`/`+ 분기 추가` 입력칸에 적어 두고 추가 버튼을 누르지 않은 값도 `저장` 시 함께 검증·반영한다.
+> - **라벨 어휘**: `원문`은 일반 라벨(`Badge` 등)로 표시하고 `StatusDot`은 발행 상태 3종(`초안` · `발행됨` · `바뀜`)에만 쓴다.
+> - **백그라운드 재조회 보존**: `config.get`이나 `schema.get`의 초기 로딩(`data === undefined`)이 실패했을 때만 오류 안내와 `다시 시도`를 표시한다. 컬렉션 탭에서 `schema.get`은 성공하고 `config.get`만 실패하면 스키마를 읽기 전용으로 유지한 채 오류 안내와 `다시 시도`를 표시한다. 이미 데이터가 로드된 뒤의 백그라운드 재조회 실패로는 화면을 언마운트하거나 입력 중인 초안을 지우지 않는다.
+> - **캐시 무효화와 쓰기 잠금**: `config.update` 성공 뒤 `config` 쿼리를 무효화해 사이드바 사이트 이름을 함께 갱신하고, `schema.update` 성공 뒤 `schema` 쿼리를 무효화해 사이드바 컬렉션 목록까지 함께 갱신한다. 모든 서버 쓰기(`config.update` · `schema.update` · `session.delete`)는 세션 단위 쓰기 잠금(`useScopedWriteLock`)으로 진행 중 중복 클릭과 `되돌리기`·다른 변경을 막고, 세션이 바뀐 뒤 늦게 도착한 응답으로는 캐시 갱신이나 토스트를 실행하지 않는다.
 > - **개인 설정 경계 (`localStorage`)**: `화면 모드`(`monti.admin.screenMode`), `화면 언어`(`monti.admin.language`), `상태 줄 도구`(`monti.admin.statusBarTools`)는 서버 API를 호출하지 않고 브라우저 `localStorage`에만 저장한다. 화면 모드 전환은 사이드바 하단 임시 컨트롤에서 `설정 > 관리자`로 옮긴다.
-> - **컬렉션 시각 편집 분리**: 이 단계의 `컬렉션` 탭은 현재 스키마 전체(8종 필드와 조건부 분기 하위 필드 포함)를 개발·운영 서버 모두에서 읽기 전용으로 확인하는 범위까지 담당하며, 개발 서버의 컬렉션·필드 생성/수정/삭제 UI는 별도 후속 슬라이스로 나눈다.
 > - **시각 · 촉감 검증**: 여백·크기·색·모션 감각은 이 문서에 적지 않고 [`docs/refactor/admin.md`](../../../refactor/admin.md) 6절의 브라우저 3단계 검수와 오너 `agentation` 리뷰에서 확인한다.
 
 ---
@@ -26,7 +28,8 @@
 ## 화면 구성
 
 - **메인 영역 (`PageShell`, `flushBottom`)**:
-  - **폭 (`width`)**: `사이트` · `언어` · `관리자` 탭은 `"content"`(좌측 정렬 최대 640px `PageSection` 묶음), `컬렉션` · 플러그인 설정 탭은 `"full"`.
+  - **폭 (`width`)**: `사이트` · `언어` · `컬렉션` · `관리자` 탭은 `"content"`(좌측 정렬 최대 640px), 플러그인 설정 탭은 `"full"`.
+  - **오른쪽 패널 (`sidePanel`)**: `컬렉션` 탭에서 필드 선택 · 새 필드 생성 시 `FloatingPanel`을 연다(`기본` 보기와 `새 컬렉션`은 메인 영역에 인라인 표시).
   - **상단 헤더 (`PageHeader`)**: 왼쪽 `설정` 제목.
   - **탭 줄 (`Tabs` · `TabList`)**: `사이트` · `언어` · `컬렉션` · `관리자` 뒤에 등록된 플러그인 `settingsTabs`를 등록 순서대로 배치한다.
   - **본문**: 선택된 탭의 내용 또는 `PluginErrorBoundary`로 감싼 플러그인 설정 탭 본문.
@@ -93,9 +96,10 @@
 - **행동**: 새 언어 입력칸에 `" ja "`를 입력하고 `언어 추가`를 제출한다
 - **결과**:
   - `ADM-SET-5.1` 첫 번째 언어(`ko`)에 `원문` 라벨이 표시된다
-  - `ADM-SET-5.2` `schema.update`가 기존 `collections`를 그대로 유지한 채 `locales: ["ko", "en", "ja"]`를 담아 호출된다
+  - `ADM-SET-5.2` `schema.update`가 `collections` 없이 `locales: ["ko", "en", "ja"]`와 기준 `expected: { locales: ["ko", "en"] }`만 담아 호출된다
   - `ADM-SET-5.3` 목록에 `ja` 언어가 추가된다
   - `ADM-SET-5.4` 설정 저장 완료 토스트가 표시된다
+  - `ADM-SET-5.5` 저장 뒤 스키마의 기존 `collections`가 그대로 유지된다
 
 </details>
 
@@ -105,7 +109,7 @@
 - **전제**: 콘텐츠 언어가 `["ko", "en", "ja"]`인 개발 서버(`dev: true`)의 `언어` 탭이 열려 있다
 - **행동**: 세 번째 언어(`ja`)의 `…` 메뉴에서 `위로`를 클릭한다
 - **결과**:
-  - `ADM-SET-6.1` `schema.update`가 기존 `collections`를 유지한 채 `locales: ["ko", "ja", "en"]`을 담아 호출된다
+  - `ADM-SET-6.1` `schema.update`가 `collections` 없이 `locales: ["ko", "ja", "en"]`과 기준 `expected: { locales: ["ko", "en", "ja"] }`만 담아 호출된다
   - `ADM-SET-6.2` 목록에서 `ja`가 `en`보다 앞에 표시되고 `ko`가 첫 번째(`원문`)를 유지한다
 
 </details>
@@ -117,7 +121,7 @@
 - **행동**: 두 번째 언어(`en`)의 `…` 메뉴에서 `원문으로 정하기`를 누르고 확인 대화창에서 승인한다
 - **결과**:
   - `ADM-SET-7.1` 확인 대화창에 새 글 기본 언어 변경 안내가 표시되고 승인 전에는 `schema.update`가 호출되지 않는다
-  - `ADM-SET-7.2` 승인하면 `schema.update`가 기존 `collections`를 유지한 채 `locales: ["en", "ko"]`를 담아 호출된다
+  - `ADM-SET-7.2` 승인하면 `schema.update`가 `collections` 없이 `locales: ["en", "ko"]`와 기준 `expected: { locales: ["ko", "en"] }`만 담아 호출된다
   - `ADM-SET-7.3` `en`이 첫 번째 언어(`원문`)로 표시된다
 
 </details>
@@ -150,7 +154,7 @@
 - **전제**: 콘텐츠 언어가 `["ko", "en"]`인 개발 서버(`dev: true`)의 `언어` 탭이 열려 있다
 - **행동**: 두 번째 언어(`en`)의 `…` 메뉴에서 빼기를 누른 뒤 확인 대화창에서 승인한다
 - **결과**:
-  - `ADM-SET-9.1` `schema.update`가 기존 `collections`를 유지한 채 `locales: ["ko"]`를 담아 호출된다
+  - `ADM-SET-9.1` `schema.update`가 `collections` 없이 `locales: ["ko"]`와 기준 `expected: { locales: ["ko", "en"] }`만 담아 호출된다
   - `ADM-SET-9.2` 목록에서 `en`이 사라지고 `ko`만 남는다
 
 </details>
@@ -167,14 +171,264 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-SET-11</code></strong> <code>[story]</code> 컬렉션 탭에서 컬렉션을 전환하며 8종 필드 표와 조건부 하위 필드를 개발 서버에서도 읽기 전용으로 표시한다</summary>
+<summary><strong><code>ADM-SET-11</code></strong> <code>[story]</code> 운영 서버의 컬렉션 탭에서는 8종 필드와 조건부 하위 필드가 읽기 전용으로 표시되고 편집 컨트롤이 나타나지 않는다</summary>
 
-- **전제**: 개발 서버(`dev: true`) 스키마에 설명과 본문이 있는 컬렉션(`posts`, `text`·`number`·`boolean`·`date`·`select`·`media`·`relation`·`conditional` 8종 필드와 조건부 분기 하위 필드·빈 분기 포함)과 본문이 없는 컬렉션(`tags`)이 정의되어 있다
-- **행동**: 설정 화면의 `컬렉션` 탭을 열어 첫 번째 컬렉션(`posts`)을 확인한 뒤 컬렉션 전환에서 `tags`를 선택한다
+- **전제**: 운영 서버(`dev: false`) 스키마에 설명과 본문이 있는 컬렉션(`posts`, `text`·`number`·`boolean`·`date`·`select`·`media`·`relation`·`conditional` 8종 필드와 조건부 분기 하위 필드·빈 분기 포함)이 정의되어 있다
+- **행동**: 설정 화면의 `컬렉션` 탭에서 `posts`를 열어 조건부 필드를 펼치고 필드를 클릭해 상세 패널을 확인한다
 - **결과**:
-  - `ADM-SET-11.1` `posts` 선택 시 이름·키·설명·`본문` 라벨·필드 수가 표시되고, 8종 필드의 이름·키·종류·필수 표시와 세부 옵션(최대 길이·선택지·복수 허용·관계 대상 컬렉션·조건부 분기 하위 필드 및 빈 분기)이 한 표에 표시된다
-  - `ADM-SET-11.2` `tags`로 전환하면 `본문` 라벨 없이 `tags`의 필드 표가 표시된다
-  - `ADM-SET-11.3` 개발 서버에서도 컬렉션·필드 편집 입력칸이나 저장 버튼이 표시되지 않는다
+  - `ADM-SET-11.1` `posts` 필드 목록에 8종 필드의 이름·필수·종류가 표시된다
+  - `ADM-SET-11.2` 조건부 필드는 처음 접혀 있다가 펼치면 분기별 하위 필드와 빈 분기 안내(`비어 있음`)가 표시된다
+  - `ADM-SET-11.3` 필드를 클릭하면 오른쪽 상세 패널에 읽기 전용 정보(필수·세부 옵션·분기 요약·키·종류·대상·여러 개)가 표시되고 수정 입력칸과 저장 버튼이 없다
+  - `ADM-SET-11.4` 새 컬렉션 `+`, 필드 추가, 순서 변경, 삭제 컨트롤이 표시되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-77</code></strong> <code>[story]</code> 운영 서버의 컬렉션 기본 보기는 읽기 전용으로 표시되고 수정·삭제 컨트롤이 나타나지 않는다</summary>
+
+- **전제**: 운영 서버(`dev: false`) 스키마에 본문이 있는 `posts`(설명 `"블로그"`) 컬렉션이 정의되어 있다
+- **행동**: `posts`의 `기본` 보기를 연다
+- **결과**:
+  - `ADM-SET-77.1` 이름·키·설명·본문 사용 여부가 읽기 전용으로 표시된다
+  - `ADM-SET-77.2` 이름 입력칸과 `저장` 버튼과 컬렉션 삭제 버튼이 표시되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-90</code></strong> <code>[story]</code> 운영 서버의 컬렉션 탭에서 다른 컬렉션을 선택하면 해당 컬렉션의 필드가 읽기 전용으로 표시된다</summary>
+
+- **전제**: 운영 서버(`dev: false`) 스키마에 `posts`와 본문이 없는 `tags` 컬렉션이 정의되어 있다
+- **행동**: `posts`가 열린 상태에서 컬렉션 막대의 `tags`를 클릭한다
+- **결과**:
+  - `ADM-SET-90.1` `tags`의 필드 목록이 표시된다
+  - `ADM-SET-90.2` 필드 추가와 편집 컨트롤이 표시되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-45</code></strong> <code>[story]</code> 개발 서버에서 새 컬렉션을 만들어 저장하면 컬렉션 목록에 추가되고 해당 컬렉션이 열린다</summary>
+
+- **전제**: 콘텐츠 언어 `["ko", "en"]`과 기존 컬렉션(`posts`)이 있는 개발 서버(`dev: true`)의 `컬렉션` 탭이 열려 있다
+- **행동**: 컬렉션 막대의 `+` 버튼을 눌러 이름 `"공지"`, 키 `"notices"`, 설명 `"안내 글"`, 본문 사용을 설정하고 `만들기`를 클릭한다
+- **결과**:
+  - `ADM-SET-45.1` `schema.update`가 `locales` 없이 새 컬렉션 `notices`가 포함된 `collections`와 기준 `expected.collections`만 담아 호출된다
+  - `ADM-SET-45.2` 컬렉션 막대에 `공지`가 추가되고 활성 컬렉션이 `notices`로 전환된다
+  - `ADM-SET-45.3` 설정 저장 완료 토스트가 표시된다
+  - `ADM-SET-45.4` 저장 뒤 스키마의 기존 `locales`가 그대로 유지된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-46</code></strong> <code>[story]</code> 개발 서버의 컬렉션 기본 보기에서 이름과 설명을 고쳐 저장하면 반영되고 키는 고정된다</summary>
+
+- **전제**: 컬렉션 `posts`(이름 `"글"`, 설명 `"블로그"`, 본문 켜짐)가 있는 개발 서버(`dev: true`)의 `컬렉션` 탭에서 `기본` 보기가 열려 있다
+- **행동**: 이름을 `"아티클"`, 설명을 `"기술 글"`로 바꾸고 `저장` 버튼을 클릭한다
+- **결과**:
+  - `ADM-SET-46.1` 컬렉션 키(`posts`)는 읽기 전용으로 표시되고 수정 입력칸이 없다
+  - `ADM-SET-46.2` `schema.update`가 `locales` 없이 `posts`의 `label: "아티클"`, `description: "기술 글"`, `body: true`와 기준 `expected.collections`를 담아 호출된다
+  - `ADM-SET-46.3` 컬렉션 막대의 이름이 `아티클`로 바뀌고 `저장` 버튼이 비활성화된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-47</code></strong> <code>[story]</code> 개발 서버의 컬렉션 기본 보기에서 변경 내용을 되돌리면 저장된 값으로 돌아간다</summary>
+
+- **전제**: 컬렉션 `posts`(이름 `"글"`)가 있는 개발 서버(`dev: true`)의 `기본` 보기에서 이름을 `"임시 이름"`으로 바꾼 상태다
+- **행동**: `되돌리기` 버튼을 클릭한다
+- **결과**:
+  - `ADM-SET-47.1` `schema.update`가 호출되지 않는다
+  - `ADM-SET-47.2` 이름 입력칸이 `"글"`로 돌아간다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-48</code></strong> <code>[story]</code> 컬렉션의 본문 사용을 끌 때 확인 대화창에서 취소하면 본문 설정이 유지된다</summary>
+
+- **전제**: 본문이 켜진(`body: true`) 컬렉션 `posts`의 `기본` 보기가 개발 서버(`dev: true`)에서 열려 있다
+- **행동**: `본문 사용` 스위치를 끄고 `저장`을 누른 뒤 확인 대화창에서 `취소`를 클릭한다
+- **결과**:
+  - `ADM-SET-48.1` 본문 삭제 경고 확인 대화창이 표시된다
+  - `ADM-SET-48.2` `schema.update`가 호출되지 않는다
+  - `ADM-SET-48.3` 스키마의 `posts.body`가 `true`로 유지된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-49</code></strong> <code>[story]</code> 컬렉션의 본문 사용을 끌 때 확인 대화창에서 승인하면 본문이 꺼진다</summary>
+
+- **전제**: 본문이 켜진(`body: true`) 컬렉션 `posts`의 `기본` 보기가 개발 서버(`dev: true`)에서 열려 있다
+- **행동**: `본문 사용` 스위치를 끄고 `저장`을 누른 뒤 확인 대화창에서 승인한다
+- **결과**:
+  - `ADM-SET-49.1` `schema.update`가 `locales` 없이 `posts.body`가 꺼진 `collections`와 기준 `expected.collections`를 담아 호출된다
+  - `ADM-SET-49.2` 저장 후 `본문 사용` 스위치가 꺼진 상태로 유지된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-50</code></strong> <code>[story]</code> 다른 컬렉션에서 쓰지 않는 컬렉션은 삭제 확인 대화창에서 취소하면 그대로 남는다</summary>
+
+- **전제**: 다른 컬렉션의 관계 필드가 가리키지 않는 `tags` 컬렉션의 `기본` 보기가 개발 서버(`dev: true`)에서 열려 있다
+- **행동**: 컬렉션 삭제 버튼을 누른 뒤 확인 대화창에서 `취소`를 클릭한다
+- **결과**:
+  - `ADM-SET-50.1` `schema.update`가 호출되지 않는다
+  - `ADM-SET-50.2` 컬렉션 막대에 `tags`가 그대로 남아 있다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-51</code></strong> <code>[story]</code> 다른 컬렉션에서 쓰지 않는 컬렉션은 삭제 확인 대화창에서 승인하면 스키마에서 제거된다</summary>
+
+- **전제**: `posts`와 참조되지 않는 `tags` 컬렉션이 있는 개발 서버(`dev: true`)에서 `tags`의 `기본` 보기가 열려 있다
+- **행동**: 컬렉션 삭제 버튼을 누른 뒤 확인 대화창에서 승인한다
+- **결과**:
+  - `ADM-SET-51.1` `schema.update`가 `locales` 없이 `tags`가 제외된 `collections`와 기준 `expected.collections`를 담아 호출된다
+  - `ADM-SET-51.2` 컬렉션 막대에서 `tags`가 사라지고 남은 컬렉션(`posts`)으로 전환된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-52</code></strong> <code>[story]</code> 개발 서버에서 새 필드를 추가하면 종류별 옵션과 설명이 저장되고 목록과 상세 패널에 나타난다</summary>
+
+- **전제**: 컬렉션 `posts`와 `authors`가 있는 개발 서버(`dev: true`)의 `컬렉션` 탭이 열려 있다
+- **행동**: `+ 필드 추가`를 눌러 종류 `선택`, 이름 `"카테고리"`, 키 `"category"`, 설명 `"글 분류"`, 필수 켜기, 선택지 `"공지"`·`"소식"`, `여러 개` 켜기를 입력하고 `추가`를 클릭한다
+- **결과**:
+  - `ADM-SET-52.1` `schema.update`가 `locales` 없이 `posts.fields.category`에 `{ type: "select", label: "카테고리", description: "글 분류", required: true, many: true, options: ["공지", "소식"] }`이 담긴 `collections`와 기준 `expected.collections`로 호출된다
+  - `ADM-SET-52.2` 필드 목록에 `카테고리`(`필수` · `선택`)가 추가되고 오른쪽 패널에 새 필드가 열린다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-53</code></strong> <code>[story]</code> 개발 서버에서 기존 선택 필드를 수정해 저장하면 반영되고 고정 속성은 읽기 전용으로 유지된다</summary>
+
+- **전제**: `posts`에 `select` 필드(`kind`, `options: ["공지", "소식", "후기"]`)가 있는 개발 서버(`dev: true`)의 `컬렉션` 탭이 열려 있다
+- **행동**: `kind`를 열어 이름 `"구분"`, 설명 `"말머리"`, 필수 켜기로 바꾸고 선택지 `"후기"`를 뺀 뒤 새 선택지 `"안내"`를 입력(추가 버튼을 누르지 않은 상태)하고 `저장`을 클릭한다
+- **결과**:
+  - `ADM-SET-53.1` 오른쪽 패널 하단에 `키`, `종류`, `여러 개`가 읽기 전용으로 표시되고 수정 컨트롤이 없다
+  - `ADM-SET-53.2` 선택지 빼기에 별도 확인 대화창 없이 `schema.update`가 `locales` 없이 `kind`의 `label: "구분"`, `description: "말머리"`, `required: true`, `options: ["공지", "소식", "안내"]`와 기준 `expected.collections`로 호출된다
+  - `ADM-SET-53.3` 필드 목록에서 이름이 `구분`으로 바뀌고 `필수`가 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-54</code></strong> <code>[story]</code> 개발 서버에서 텍스트 필드의 최대 글자를 줄여 저장하면 확인 대화창 없이 바로 저장된다</summary>
+
+- **전제**: `posts`에 `text` 필드(`title`, `max: 80`)가 있는 개발 서버(`dev: true`)의 `컬렉션` 탭이 열려 있다
+- **행동**: `title`을 열어 `최대 글자`를 `40`으로 바꾸고 `저장`을 클릭한다
+- **결과**:
+  - `ADM-SET-54.1` 확인 대화창 없이 `schema.update`가 `locales` 없이 `title.max: 40`과 기준 `expected.collections`로 호출된다
+  - `ADM-SET-54.2` 저장 후 `최대 글자` 입력칸이 `40`으로 유지된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-78</code></strong> <code>[story]</code> 개발 서버에서 기존 관계 필드를 열면 대상 컬렉션과 여러 개 속성이 읽기 전용으로 고정된다</summary>
+
+- **전제**: `posts`에 `relation` 필드(`author`, `to: "authors"`, `many: false`)가 있는 개발 서버(`dev: true`)의 `컬렉션` 탭이 열려 있다
+- **행동**: `author` 필드를 클릭해 오른쪽 상세 패널을 연다
+- **결과**:
+  - `ADM-SET-78.1` 패널 하단에 `대상`(`authors` 라벨)과 `여러 개`가 읽기 전용으로 표시된다
+  - `ADM-SET-78.2` 대상 컬렉션 선택 드롭다운과 `여러 개` 스위치가 표시되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-55</code></strong> <code>[story]</code> 개발 서버에서 조건부 필드를 펼쳐 분기 아래 하위 필드를 추가하면 조건부 종류는 선택할 수 없고 새 하위 필드가 저장된다</summary>
+
+- **전제**: `posts`에 조건부 필드(`hero`, 분기 `영상` · `그림`)가 있는 개발 서버(`dev: true`)의 `컬렉션` 탭이 열려 있다
+- **행동**: 처음 접혀 있는 `hero`를 펼쳐 `영상일 때` 옆 `+ 필드 추가`를 클릭해 종류 목록을 확인한 뒤, 종류 `텍스트`, 이름 `"자막"`, 키 `"caption"`을 입력해 `추가`를 클릭한다
+- **결과**:
+  - `ADM-SET-55.1` 처음에는 `hero`의 하위 필드가 접혀 있고 펼친 뒤에야 분기별 하위 필드가 표시된다
+  - `ADM-SET-55.2` 하위 필드 종류 선택 목록에 `조건부`가 포함되지 않는다
+  - `ADM-SET-55.3` `schema.update`가 `locales` 없이 `hero.options.영상.fields.caption`이 추가된 `collections`와 기준 `expected.collections`로 호출된다
+  - `ADM-SET-55.4` 목록의 `영상일 때` 아래에 `자막`이 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-56</code></strong> <code>[story]</code> 개발 서버에서 조건부 필드 패널에서 분기 순서를 바꾸고 새 분기를 추가해 저장하면 재조회 뒤에도 순서와 하위 필드가 유지된다</summary>
+
+- **전제**: `posts`에 조건부 필드(`hero`, 분기 `영상`[하위 필드 `url`] · `그림`[하위 필드 `file`])가 있는 개발 서버(`dev: true`)의 `컬렉션` 탭이 열려 있다
+- **행동**: `hero`를 열어 분기 순서를 `그림`이 먼저 오게 바꾸고 새 분기 입력칸에 `"인용"`을 입력(추가 버튼을 누르지 않은 상태)한 뒤 `저장`을 클릭한다
+- **결과**:
+  - `ADM-SET-56.1` `schema.update`가 `locales` 없이 `hero.options`의 분기 키 순서가 `["그림", "영상", "인용"]`이고 `영상`의 `url`과 `그림`의 `file` 하위 필드가 보존된 `collections`와 편집 시작 시점의 `expected.collections`로 호출된다
+  - `ADM-SET-56.2` `schema.get` 재조회 뒤에도 왼쪽 목록의 조건부 분기가 `그림일 때`, `영상일 때`, `인용일 때` 순서로 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-57</code></strong> <code>[story]</code> 조건부 필드 패널에서 분기를 빼고 저장할 때 확인 대화창에서 취소하면 분기가 유지된다</summary>
+
+- **전제**: `posts`에 조건부 필드(`hero`, 분기 `영상`[하위 필드 `url`] · `그림`)가 있는 개발 서버(`dev: true`)의 `컬렉션` 탭이 열려 있다
+- **행동**: `hero` 패널에서 `영상` 분기를 빼고 `저장`을 누른 뒤 확인 대화창에서 `취소`를 클릭한다
+- **결과**:
+  - `ADM-SET-57.1` 분기 및 하위 필드 삭제 확인 대화창이 표시된다
+  - `ADM-SET-57.2` `schema.update`가 호출되지 않는다
+  - `ADM-SET-57.3` 왼쪽 목록에 `영상일 때` 분기와 `url`이 그대로 남는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-58</code></strong> <code>[story]</code> 조건부 필드 패널에서 분기를 빼고 저장할 때 확인 대화창에서 승인하면 해당 분기와 하위 필드가 삭제된다</summary>
+
+- **전제**: `posts`에 조건부 필드(`hero`, 분기 `영상`[하위 필드 `url`] · `그림`)가 있는 개발 서버(`dev: true`)의 `컬렉션` 탭이 열려 있다
+- **행동**: `hero` 패널에서 `영상` 분기를 빼고 `저장`을 누른 뒤 확인 대화창에서 승인한다
+- **결과**:
+  - `ADM-SET-58.1` `schema.update`가 `locales` 없이 `hero.options`에서 `영상`이 제외된 `collections`와 편집 시작 시점의 `expected.collections`로 호출된다
+  - `ADM-SET-58.2` 왼쪽 목록에서 `영상일 때` 분기와 `url` 하위 필드가 사라진다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-59</code></strong> <code>[story]</code> 개발 서버에서 최상위 필드 순서를 옮겨 저장하면 스키마 재조회 뒤에도 새 순서가 유지된다</summary>
+
+- **전제**: `posts`에 최상위 필드 `title`, `kind`, `hero`가 순서대로 있는 개발 서버(`dev: true`)의 `컬렉션` 탭이 열려 있다
+- **행동**: `kind`의 `…` 메뉴에서 `위로`를 클릭한다
+- **결과**:
+  - `ADM-SET-59.1` `schema.update`가 `locales` 없이 `posts.fields` 키 순서 `["kind", "title", "hero"]`와 이동 직전 기준 `expected.collections`로 호출된다
+  - `ADM-SET-59.2` `schema.get` 재조회 뒤에도 목록에서 `kind`가 `title`보다 앞에 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-79</code></strong> <code>[story]</code> 개발 서버에서 조건부 하위 필드 순서를 옮겨 저장하면 스키마 재조회 뒤에도 새 순서가 유지된다</summary>
+
+- **전제**: `posts`의 조건부 필드 `hero`의 `영상` 분기에 하위 필드 `url`, `source`가 순서대로 있고 `hero`가 펼쳐진 개발 서버(`dev: true`)의 `컬렉션` 탭이 열려 있다
+- **행동**: `source`의 `…` 메뉴에서 `위로`를 클릭한다
+- **결과**:
+  - `ADM-SET-79.1` `schema.update`가 `locales` 없이 `hero.options.영상.fields` 키 순서 `["source", "url"]`과 이동 직전 기준 `expected.collections`로 호출된다
+  - `ADM-SET-79.2` `schema.get` 재조회 뒤에도 `영상일 때` 아래에서 `source`가 `url`보다 앞에 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-60</code></strong> <code>[story]</code> 개발 서버에서 필드를 삭제할 때 확인 대화창에서 취소하면 필드가 유지된다</summary>
+
+- **전제**: `posts`에 `kind` 필드가 있는 개발 서버(`dev: true`)의 `컬렉션` 탭이 열려 있다
+- **행동**: `kind`의 `…` 메뉴에서 `삭제`를 누른 뒤 확인 대화창에서 `취소`를 클릭한다
+- **결과**:
+  - `ADM-SET-60.1` `schema.update`가 호출되지 않는다
+  - `ADM-SET-60.2` 목록에 `kind`가 그대로 남아 있다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-61</code></strong> <code>[story]</code> 개발 서버에서 필드를 삭제할 때 확인 대화창에서 승인하면 해당 필드가 제거되고 열린 패널이 닫힌다</summary>
+
+- **전제**: `posts`에 `kind` 필드가 열려 있는 개발 서버(`dev: true`)의 `컬렉션` 탭이다
+- **행동**: `kind` 패널 헤더의 `…` 메뉴에서 `삭제`를 누른 뒤 확인 대화창에서 승인한다
+- **결과**:
+  - `ADM-SET-61.1` `schema.update`가 `locales` 없이 `posts.fields`에서 `kind`가 제거된 `collections`와 확인 창을 열었던 기준 `expected.collections`로 호출된다
+  - `ADM-SET-61.2` 목록에서 `kind`가 사라지고 오른쪽 패널이 닫힌다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-62</code></strong> <code>[story]</code> 컬렉션 기본 보기의 쓰는 곳 항목을 누르면 해당 컬렉션의 관계 필드로 이동한다</summary>
+
+- **전제**: `posts`의 `author` 관계 필드가 `authors`를 가리키는 스키마에서 `authors`의 `기본` 보기가 열려 있다
+- **행동**: `쓰는 곳` 구역의 `글 › 작성자` 항목을 클릭한다
+- **결과**:
+  - `ADM-SET-62.1` 활성 컬렉션이 `posts`로 바뀌고 `author` 필드의 오른쪽 상세 패널이 열린다
 
 </details>
 
@@ -372,12 +626,217 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-SET-24</code></strong> <code>[story]</code> 컬렉션 탭에 등록된 컬렉션이 없으면 빈 상태 안내를 표시한다</summary>
+<summary><strong><code>ADM-SET-24</code></strong> <code>[story]</code> 운영 서버의 컬렉션 탭에 등록된 컬렉션이 없으면 빈 상태 안내를 표시하고 만들기 버튼은 보이지 않는다</summary>
 
-- **전제**: `collections`가 빈 객체인 스키마 클라이언트가 준비되어 있다
+- **전제**: `collections`가 빈 객체인 운영 서버(`dev: false`) 클라이언트가 준비되어 있다
 - **행동**: 설정 화면의 `컬렉션` 탭을 연다
 - **결과**:
   - `ADM-SET-24.1` 등록된 컬렉션이 없다는 빈 상태 안내가 표시된다
+  - `ADM-SET-24.2` 새 컬렉션 만들기 버튼이 표시되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-80</code></strong> <code>[story]</code> 개발 서버의 컬렉션 탭에 등록된 컬렉션이 없으면 빈 상태 안내와 새 컬렉션 만들기 버튼을 표시한다</summary>
+
+- **전제**: `collections`가 빈 객체인 개발 서버(`dev: true`) 클라이언트가 준비되어 있다
+- **행동**: 설정 화면의 `컬렉션` 탭을 연다
+- **결과**:
+  - `ADM-SET-80.1` 등록된 컬렉션이 없다는 빈 상태 안내가 표시된다
+  - `ADM-SET-80.2` 새 컬렉션 만들기 버튼이 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-63</code></strong> <code>[story]</code> 다른 컬렉션에서 참조 중인 컬렉션은 기본 보기에서 삭제할 수 없고 사용 중인 컬렉션을 안내한다</summary>
+
+- **전제**: `posts`의 관계 필드가 `authors`를 가리키는 개발 서버(`dev: true`)에서 `authors`의 `기본` 보기가 열려 있다
+- **행동**: `기본` 보기의 컬렉션 삭제 구역을 확인한다
+- **결과**:
+  - `ADM-SET-63.1` 컬렉션 삭제 버튼이 표시되지 않는다
+  - `ADM-SET-63.2` `글`에서 사용 중이라는 안내가 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-64</code></strong> <code>[story]</code> 새 필드 키에 예약어를 입력하면 저장을 거절하고 키 오류를 안내한다</summary>
+
+- **전제**: 개발 서버(`dev: true`)의 `컬렉션` 탭에서 `새 필드` 패널이 열려 있다
+- **행동**: 종류를 `텍스트`로 두고 키에 `"body"`를 입력해 `추가`를 클릭한다
+- **결과**:
+  - `ADM-SET-64.1` `schema.update`가 호출되지 않는다
+  - `ADM-SET-64.2` 키 입력칸에 오류 안내가 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-81</code></strong> <code>[story]</code> 선택지 없이 새 선택 필드를 추가하려 하면 저장을 거절하고 선택지 오류를 안내한다</summary>
+
+- **전제**: 개발 서버(`dev: true`)의 `컬렉션` 탭에서 `새 필드` 패널이 열려 있다
+- **행동**: 종류를 `선택`, 키를 `"category"`로 두고 선택지 없이 `추가`를 클릭한다
+- **결과**:
+  - `ADM-SET-81.1` `schema.update`가 호출되지 않는다
+  - `ADM-SET-81.2` 선택지 영역에 하나 이상 필요하다는 오류 안내가 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-89</code></strong> <code>[story]</code> 선택지가 하나뿐인 기존 선택 필드에서는 마지막 선택지를 뺄 수 없다</summary>
+
+- **전제**: `posts`에 선택지가 1개(`["공지"]`)뿐인 `select` 필드(`kind`)가 있는 개발 서버(`dev: true`)의 `컬렉션` 탭이다
+- **행동**: `kind` 필드를 클릭해 오른쪽 상세 패널을 연다
+- **결과**:
+  - `ADM-SET-89.1` 유일한 선택지(`공지`)의 빼기 버튼이 비활성화되어 있다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-65</code></strong> <code>[story]</code> 저장하지 않은 변경이 있을 때 다른 필드로 옮기려 하면 확인 창이 뜨고 취소하면 초안이 유지된다</summary>
+
+- **전제**: 개발 서버(`dev: true`)의 `컬렉션` 탭에서 `title` 필드를 열어 이름을 `"수정 중"`으로 바꾼 상태다
+- **행동**: 목록에서 `kind` 필드를 클릭한 뒤 이탈 확인 대화창에서 `취소`를 클릭한다
+- **결과**:
+  - `ADM-SET-65.1` 나가기 확인 대화창이 표시된다
+  - `ADM-SET-65.2` `title` 패널이 유지되고 이름 입력칸의 `"수정 중"`이 그대로 남는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-66</code></strong> <code>[story]</code> 저장하지 않은 변경이 있을 때 이탈 확인 창에서 나가기를 누르면 초안이 버려지고 새 필드가 열린다</summary>
+
+- **전제**: 개발 서버(`dev: true`)의 `컬렉션` 탭에서 `title` 필드를 열어 이름을 `"수정 중"`으로 바꾼 상태다
+- **행동**: 목록에서 `kind` 필드를 클릭한 뒤 이탈 확인 대화창에서 `나가기`를 클릭한다
+- **결과**:
+  - `ADM-SET-66.1` `kind` 패널이 열린다
+  - `ADM-SET-66.2` `schema.update`가 호출되지 않는다
+  - `ADM-SET-66.3` 저장된 `title`의 원래 이름이 그대로 유지된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-67</code></strong> <code>[story]</code> 언어 변경 중 다른 수정이 먼저 저장되어 충돌하면 자동 재시도 없이 최신 언어 목록을 반영하고 충돌 안내를 표시한다</summary>
+
+- **전제**: 콘텐츠 언어가 `["ko", "en"]`인 개발 서버(`dev: true`)의 `언어` 탭이 열려 있고, 서버에는 이미 `["ko", "en", "fr"]`이 저장되어 첫 `schema.update`가 `CONFLICT`를 돌려준다
+- **행동**: 새 언어 입력칸에 `"ja"`를 입력하고 `언어 추가`를 제출한다
+- **결과**:
+  - `ADM-SET-67.1` 첫 `schema.update`가 기준 `expected: { locales: ["ko", "en"] }`으로 1회만 호출되고 자동 재시도하지 않는다
+  - `ADM-SET-67.2` 충돌 오류 안내가 표시된다
+  - `ADM-SET-67.3` 최신 언어 목록(`ko`, `en`, `fr`)이 화면에 반영된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-68</code></strong> <code>[story]</code> 필드 수정 중 충돌이 나면 자동 재시도 없이 최신 스키마를 불러오고 초안과 충돌 안내를 유지한다</summary>
+
+- **전제**: `posts`에 조건부 필드 `hero`(분기 `image`, `video`)가 있는 개발 서버(`dev: true`)에서 `hero` 패널을 연 뒤, 서버에서는 다른 관리자가 `video` 분기를 지우고 `embed` 분기를 추가한 상태다
+- **행동**: `hero` 패널에서 이름을 `"히어로"`로 바꾸고 분기 `"quote"`를 추가한 뒤 `저장`을 클릭한다
+- **결과**:
+  - `ADM-SET-68.1` `schema.update`가 편집 시작 시점의 `expected.collections`로 1회 호출되고 `CONFLICT` 뒤 자동 재시도하지 않는다
+  - `ADM-SET-68.2` 충돌 안내가 표시되고 이름 `"히어로"`와 추가한 `"quote"` 초안이 그대로 유지된다
+  - `ADM-SET-68.3` 캐시와 왼쪽 목록에 서버의 최신 분기(`image`, `embed`)가 반영된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-82</code></strong> <code>[story]</code> 충돌 뒤 사용자가 다시 저장하면 다른 관리자의 변경을 보존한 채 내 변경분만 저장한다</summary>
+
+- **전제**: `ADM-SET-68`과 같은 충돌이 발생해 최신 스키마(`hero` 분기 `image`, `embed`)가 반영되었고 패널에 이름 `"히어로"`와 추가한 `"quote"` 초안이 유지된 상태다
+- **행동**: `저장` 버튼을 다시 클릭한다
+- **결과**:
+  - `ADM-SET-82.1` 두 번째 `schema.update`가 최신 기준 `expected.collections`와 서버의 `embed`를 보존하고 서버에서 지운 `video`를 되살리지 않은 분기(`image`, `embed`, `quote`) 및 이름 `"히어로"`로 호출된다
+  - `ADM-SET-82.2` 저장이 완료되고 완료 토스트가 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-69</code></strong> <code>[story]</code> 충돌 뒤 편집하던 필드의 고정 구조가 바뀌었으면 다시 저장할 수 없다</summary>
+
+- **전제**: `posts`의 `kind` 필드(`select`, 단일) 패널을 열어 이름을 `"구분"`으로 바꾼 뒤 첫 저장에서 `CONFLICT`가 발생해 서버의 `kind`가 `many: true`로 바뀐 최신 스키마가 반영된 상태다
+- **행동**: `저장` 버튼을 다시 클릭한다
+- **결과**:
+  - `ADM-SET-69.1` 두 번째 `schema.update`가 호출되지 않는다
+  - `ADM-SET-69.2` 편집 대상 구조가 바뀌어 저장할 수 없다는 안내가 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-83</code></strong> <code>[story]</code> 분기 삭제 충돌 사이 그 분기에 하위 필드가 추가되었으면 바로 저장하지 않고 바뀐 삭제 범위로 다시 확인한다</summary>
+
+- **전제**: `posts`의 조건부 필드 `hero`(빈 분기 `empty`, 분기 `image`) 패널에서 `empty`를 빼고 `저장` 확인 창을 승인했으나, 서버에서 `empty`에 하위 필드 `note`가 먼저 추가되어 `CONFLICT`가 발생하고 최신 스키마가 반영된 상태다
+- **행동**: `저장` 버튼을 다시 클릭한다
+- **결과**:
+  - `ADM-SET-83.1` 두 번째 `schema.update`가 바로 호출되지 않는다
+  - `ADM-SET-83.2` 하위 필드가 함께 지워진다는 확인 대화창이 다시 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-70</code></strong> <code>[story]</code> 컬렉션 삭제 중 다른 관리자가 참조를 추가해 충돌하면 삭제를 중단하고 최신 사용 중 안내를 표시한다</summary>
+
+- **전제**: `tags` 컬렉션의 `기본` 보기에서 삭제 확인 대화창을 연 뒤, 서버에서 `posts`에 `tags`를 가리키는 관계 필드가 추가되어 `schema.update`가 `CONFLICT`를 돌려준다
+- **행동**: 삭제 확인 대화창에서 승인한다
+- **결과**:
+  - `ADM-SET-70.1` `schema.update`가 확인 창을 열었던 기준 `expected.collections`로 1회만 호출되고 자동 재시도하지 않는다
+  - `ADM-SET-70.2` 충돌 안내가 표시된다
+  - `ADM-SET-70.3` 최신 스키마가 반영되어 삭제 버튼 대신 사용 중 안내가 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-71</code></strong> <code>[story]</code> 컬렉션 쓰기가 진행 중일 때 중복 저장과 되돌리기를 막고 서버 거절 시 초안을 유지하며 오류를 안내한다</summary>
+
+- **전제**: `schema.update`가 응답을 보류했다가 `FORBIDDEN`으로 거절하는 개발 서버(`dev: true`)의 `컬렉션` 탭에서 `title` 필드의 이름을 `"새 제목"`으로 바꾼 상태다
+- **행동**: `저장` 버튼을 연속 두 번 클릭한 뒤 실패 응답을 완료한다
+- **결과**:
+  - `ADM-SET-71.1` `schema.update`가 1회만 호출된다
+  - `ADM-SET-71.2` 요청이 진행 중인 동안 `저장`과 `되돌리기` 버튼이 비활성화된다
+  - `ADM-SET-71.3` 거절 뒤 권한 오류 안내가 표시되고 이름 입력칸의 `"새 제목"`이 그대로 유지된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-72</code></strong> <code>[story]</code> 컬렉션 탭에서 설정 조회만 처음 실패하면 스키마를 읽기 전용으로 유지하고 다시 시도로 복구한다</summary>
+
+- **전제**: `schema.get`은 성공하지만 첫 `config.get` 호출이 실패하고 두 번째 호출은 `{ name: "Monti", dev: true }`를 돌려주는 클라이언트로 `컬렉션` 탭을 연다
+- **행동**: 오류 안내의 `다시 시도` 버튼을 클릭한다
+- **결과**:
+  - `ADM-SET-72.1` 재시도 전에는 컬렉션과 필드가 읽기 전용으로 표시되고 오류 안내와 `다시 시도` 버튼이 표시된다
+  - `ADM-SET-72.2` 재시도 성공 후 개발 서버 편집 컨트롤(`+ 필드 추가` 등)이 나타난다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-84</code></strong> <code>[story]</code> 컬렉션 탭에서 최초 스키마 조회가 실패하면 오류 안내를 보여 주고 다시 시도로 복구한다</summary>
+
+- **전제**: 첫 `schema.get` 호출은 실패하고 두 번째 호출은 정상 스키마를 돌려주는 클라이언트로 `컬렉션` 탭을 연다
+- **행동**: 오류 안내의 `다시 시도` 버튼을 클릭한다
+- **결과**:
+  - `ADM-SET-84.1` 재시도 전에는 불러오기 오류 안내와 `다시 시도` 버튼이 표시된다
+  - `ADM-SET-84.2` 재시도 후 컬렉션과 필드 목록이 정상 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-85</code></strong> <code>[story]</code> 필드를 고치는 중 백그라운드 스키마 재조회가 실패해도 입력 중인 초안이 유지된다</summary>
+
+- **전제**: 개발 서버(`dev: true`)의 `컬렉션` 탭에서 `title` 필드를 열어 이름을 `"작성 중인 제목"`으로 수정한 상태이며 이후 `schema.get` 재조회가 오류를 돌려준다
+- **행동**: `schema` 쿼리를 다시 조회한다
+- **결과**:
+  - `ADM-SET-85.1` 초기 불러오기 오류 화면으로 덮이지 않고 오른쪽 편집 패널이 유지된다
+  - `ADM-SET-85.2` 이름 입력칸의 값 `"작성 중인 제목"`이 그대로 남는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-86</code></strong> <code>[story]</code> 컬렉션 저장 응답이 늦게 도착하기 전에 세션이 바뀌면 캐시 갱신과 완료 토스트를 건너뛴다</summary>
+
+- **전제**: `schema.update` 응답이 보류되는 개발 서버(`dev: true`)에서 `title` 필드 이름 저장을 시작한 뒤 세션이 로그아웃·재로그인으로 바뀐 상태다
+- **행동**: 보류 중이던 이전 세션의 `schema.update` 응답을 완료한다
+- **결과**:
+  - `ADM-SET-86.1` 새 세션의 스키마 캐시가 이전 저장 응답으로 덮어쓰이지 않는다
+  - `ADM-SET-86.2` 새 세션의 스키마 쿼리가 무효화되지 않는다
+  - `ADM-SET-86.3` 이전 저장 응답으로 인한 `schema.get` 재조회가 호출되지 않는다
+  - `ADM-SET-86.4` 설정 저장 완료 토스트가 표시되지 않는다
 
 </details>
 
@@ -540,5 +999,210 @@
 - **결과**:
   - `ADM-SET-33.1` 단일 언어 제거는 `["ko"]`를 그대로 돌려준다
   - `ADM-SET-33.2` 첫 언어(`ko`) 아래 이동, 두 번째 언어(`en`)의 첫 자리 침범 이동, 맨 뒤 아래 이동, 없는 언어 이동은 모두 `["ko", "en"]`을 그대로 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-73</code></strong> <code>[unit]</code> 컬렉션 키와 필드 키와 분기 이름이 규칙을 어기면 거절하고 유효한 입력은 공백을 정리한다</summary>
+
+- **전제**: 기존 컬렉션 `posts`(필드 `title`, 조건부 `hero`[분기 `영상`{하위 필드 `url`}])가 있다
+- **행동**: 컬렉션 키(`""`, `"a.b"`, `"a__b"`, `"123"`, `"admin"`, `"posts_data"`, `"posts"`, 59바이트 문자열, `"  notices  "`), 필드 키(`"body"`, `"entry_id"`, `"title"`, `"1"`, `"  summary  "`), 분기 이름(`""`, `"a.b"`, `"영상"`, 하위 필드 `url`과 합쳤을 때 합성 열 이름 `hero__<분기>__url`이 63바이트를 넘는 이름, `"  quote  "`)에 대해 키 검증 함수를 호출한다
+- **결과**:
+  - `ADM-SET-73.1` 규칙을 어긴 컬렉션·필드·분기 입력은 모두 실패 사유를 돌려준다
+  - `ADM-SET-73.2` 유효한 새 키는 앞뒤 공백이 정리된 결과를 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-87</code></strong> <code>[unit]</code> 텍스트 필드의 최대 글자가 1 이상의 정수가 아니면 거절한다</summary>
+
+- **전제**: 컬렉션 키 목록 `["posts", "authors"]`가 있다
+- **행동**: `text` 필드의 `max` 값 `"0"`, `"-5"`, `"1.5"`, `"abc"`에 대해 `validateFieldOptions`를 호출한다
+- **결과**:
+  - `ADM-SET-87.1` 네 입력 모두 실패 사유를 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-98</code></strong> <code>[unit]</code> 선택 필드의 선택지 목록이 비어 있으면 거절한다</summary>
+
+- **전제**: 컬렉션 키 목록 `["posts", "authors"]`가 있다
+- **행동**: `select(options: [])` 입력으로 `validateFieldOptions`를 호출한다
+- **결과**:
+  - `ADM-SET-98.1` 빈 선택지 실패 사유를 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-99</code></strong> <code>[unit]</code> 조건부 필드의 분기 객체가 비어 있으면 거절한다</summary>
+
+- **전제**: 컬렉션 키 목록 `["posts", "authors"]`가 있다
+- **행동**: `conditional(options: {})` 입력으로 `validateFieldOptions`를 호출한다
+- **결과**:
+  - `ADM-SET-99.1` 빈 분기 실패 사유를 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-100</code></strong> <code>[unit]</code> 관계 필드가 존재하지 않는 컬렉션을 가리키면 거절한다</summary>
+
+- **전제**: 컬렉션 키 목록 `["posts", "authors"]`가 있다
+- **행동**: `relation(to: "missing")` 입력으로 `validateFieldOptions`를 호출한다
+- **결과**:
+  - `ADM-SET-100.1` 없는 관계 대상 실패 사유를 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-92</code></strong> <code>[unit]</code> 기존 선택 필드에 선택지가 비어 있으면 이름만 고쳐 저장하려 해도 거절한다</summary>
+
+- **전제**: 기존 `select` 필드(`options: []`)가 있다
+- **행동**: 이름만 수정한 초안에 대해 `validateFieldOptions`를 호출한다
+- **결과**:
+  - `ADM-SET-92.1` 빈 선택지 실패 사유를 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-101</code></strong> <code>[unit]</code> 기존 조건부 필드에 분기가 비어 있으면 이름만 고쳐 저장하려 해도 거절한다</summary>
+
+- **전제**: 기존 `conditional` 필드(`options: {}`)가 있다
+- **행동**: 이름만 수정한 초안에 대해 `validateFieldOptions`를 호출한다
+- **결과**:
+  - `ADM-SET-101.1` 빈 분기 실패 사유를 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-74</code></strong> <code>[unit]</code> 최상위 필드 순서 이동 계산은 원본 스키마를 바꾸지 않고 새 순서의 컬렉션 맵을 돌려준다</summary>
+
+- **전제**: `posts`(최상위 필드 `title`, `kind`, `hero`)가 담긴 컬렉션 맵이 있다
+- **행동**: `kind`를 한 칸 위로 옮기는 `moveField`를 호출한다
+- **결과**:
+  - `ADM-SET-74.1` 반환된 `posts.fields`의 키 순서가 `["kind", "title", "hero"]`이다
+  - `ADM-SET-74.2` 원본 컬렉션 맵은 변경되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-94</code></strong> <code>[unit]</code> 조건부 분기 순서 이동 계산은 원본 스키마를 바꾸지 않고 기존 하위 필드를 보존한다</summary>
+
+- **전제**: `posts`의 조건부 필드 `hero`(분기 `영상`{`url`, `source`}, `그림`{`file`})가 담긴 컬렉션 맵이 있다
+- **행동**: `그림` 분기를 한 칸 위로 옮기는 `moveBranch`를 호출한다
+- **결과**:
+  - `ADM-SET-94.1` 반환된 `hero.options`의 분기 키 순서가 `["그림", "영상"]`이고 `영상`의 `url`·`source`와 `그림`의 `file`이 그대로 유지된다
+  - `ADM-SET-94.2` 원본 컬렉션 맵은 변경되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-95</code></strong> <code>[unit]</code> 조건부 하위 필드 순서 이동 계산은 원본 스키마를 바꾸지 않고 새 순서를 돌려준다</summary>
+
+- **전제**: `posts`의 조건부 필드 `hero`의 `영상` 분기(하위 필드 `url`, `source`)가 담긴 컬렉션 맵이 있다
+- **행동**: `source`를 한 칸 위로 옮기는 `moveSubfield`를 호출한다
+- **결과**:
+  - `ADM-SET-95.1` 반환된 `hero.options.영상.fields`의 키 순서가 `["source", "url"]`이다
+  - `ADM-SET-95.2` 원본 컬렉션 맵은 변경되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-91</code></strong> <code>[unit]</code> 조건부 분기가 하나뿐이면 분기 삭제 계산이 기존 분기를 유지한다</summary>
+
+- **전제**: `posts`의 조건부 필드 `hero`에 분기 `영상` 하나만 있다
+- **행동**: `영상` 분기 삭제 함수를 호출한다
+- **결과**:
+  - `ADM-SET-91.1` 반환된 `hero.options`에 `영상` 분기가 그대로 유지된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-75</code></strong> <code>[unit]</code> 컬렉션 역참조 계산은 최상위 관계 필드와 조건부 하위 관계 필드를 모두 찾아 돌려준다</summary>
+
+- **전제**: `posts`의 최상위 관계 필드 `author`와 `pages`의 조건부 하위 관계 필드 `blocks.card.writer`가 모두 `authors`를 가리키는 컬렉션 맵이 있다
+- **행동**: `authors`에 대해 역참조 계산 함수를 호출한다
+- **결과**:
+  - `ADM-SET-75.1` `posts.author`와 `pages.blocks.card.writer` 두 참조 경로가 모두 반환된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-76</code></strong> <code>[unit]</code> 충돌 뒤 텍스트 필드 수정 병합은 바꾼 이름만 적용하고 서버의 최대 글자 변경을 보존한다</summary>
+
+- **전제**: 최초 기준 `text` 필드(`label: "제목", max: 80`)에서 이름만 `"글 제목"`으로 바꿨고, 최신 스키마에서는 `max`가 `200`으로 바뀌어 있다
+- **행동**: `mergeFieldEdit`를 호출한다
+- **결과**:
+  - `ADM-SET-76.1` 병합 결과의 `label`이 `"글 제목"`이고 `max`가 서버의 `200`을 유지한다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-96</code></strong> <code>[unit]</code> 충돌 뒤 조건부 분기 병합은 분기 증감과 상대 순서를 반영하고 서버의 삭제·선추가 분기와 하위 필드를 보존한다</summary>
+
+- **전제**: 최초 기준 `conditional` 필드(분기 `image`, `banner`, `video`)에서 `banner`를 `image` 앞으로 옮기고 `quote`를 추가했으며, 최신 스키마에서는 `video`가 삭제되고 `embed`와 하위 필드 `text`를 가진 `quote`가 먼저 추가되었다
+- **행동**: `mergeFieldEdit`를 호출한다
+- **결과**:
+  - `ADM-SET-96.1` 병합 결과의 분기 순서가 `["banner", "image", "embed", "quote"]`이고 서버에서 지운 `video`를 되살리지 않는다
+  - `ADM-SET-96.2` 서버에 먼저 추가된 `quote` 분기의 하위 필드 `text`가 덮어쓰이지 않고 그대로 보존된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-88</code></strong> <code>[unit]</code> 충돌 뒤 수정 병합은 고정 구조의 여러 개 속성이 바뀐 필드를 거절한다</summary>
+
+- **전제**: 최초 기준에서는 `many`가 생략된 `select` 필드였으나 최신 스키마에서는 `many: true`로 바뀌어 있다
+- **행동**: 이름만 수정한 초안으로 `mergeFieldEdit`를 호출한다
+- **결과**:
+  - `ADM-SET-88.1` 고정 구조 변경 오류를 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-102</code></strong> <code>[unit]</code> 충돌 뒤 수정 병합은 최신 스키마에서 이미 삭제된 최상위 필드를 거절한다</summary>
+
+- **전제**: 편집하던 최상위 필드가 최신 스키마에서 삭제되어 있다
+- **행동**: `mergeFieldEdit`를 호출한다
+- **결과**:
+  - `ADM-SET-102.1` 대상 없음 오류를 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-103</code></strong> <code>[unit]</code> 충돌 뒤 수정 병합은 상위 조건부 분기가 이미 삭제된 하위 필드를 거절한다</summary>
+
+- **전제**: 하위 필드를 편집하던 상위 조건부 분기(`video`)가 최신 스키마에서 삭제되어 있다
+- **행동**: 해당 하위 필드 경로로 `mergeFieldEdit`를 호출한다
+- **결과**:
+  - `ADM-SET-103.1` 대상 없음 오류를 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-93</code></strong> <code>[unit]</code> 충돌 뒤 컬렉션 생성 키 재검증은 최신 스키마에 이미 선점된 컬렉션 키를 거절한다</summary>
+
+- **전제**: 최신 스키마에 컬렉션 키 `"notices"`가 이미 선점되어 있다
+- **행동**: 최신 스키마 기준으로 `"notices"`에 대해 컬렉션 생성 키 검증을 호출한다
+- **결과**:
+  - `ADM-SET-93.1` 중복 키 오류를 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-104</code></strong> <code>[unit]</code> 충돌 뒤 필드 생성 키 재검증은 최신 스키마에 이미 선점된 필드 키를 거절한다</summary>
+
+- **전제**: 최신 스키마의 `posts` 컬렉션에 필드 키 `"summary"`가 이미 선점되어 있다
+- **행동**: 최신 스키마 기준으로 `"summary"`에 대해 필드 생성 키 검증을 호출한다
+- **결과**:
+  - `ADM-SET-104.1` 중복 키 오류를 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-97</code></strong> <code>[unit]</code> 충돌 뒤 삭제 분기 범위 검증은 그 사이 하위 필드가 추가된 분기의 삭제 범위 확대를 감지한다</summary>
+
+- **전제**: 최초 확인 시점에는 빈 분기였던 `"empty"`를 삭제하려 했으나, 최신 스키마의 `"empty"` 분기에 하위 필드 `"note"`가 추가되어 있다
+- **행동**: 분기 삭제 범위 변경 검증 함수를 호출한다
+- **결과**:
+  - `ADM-SET-97.1` 삭제 범위가 확대되어 재확인이 필요하다는 결과를 돌려준다
 
 </details>
