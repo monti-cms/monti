@@ -3,7 +3,7 @@ export function canonicalEqual(a: unknown, b: unknown): boolean {
 	return stableStringify(a) === stableStringify(b);
 }
 
-/** 객체 키를 정렬해 결정적 문자열로 만든다. */
+/** 객체 키를 코드 단위로 정렬해 결정적 문자열로 만든다. `localeCompare`는 NFC와 NFD로 적은 같은 글자를 같다고 해 순서가 남는다. */
 function stableStringify(value: unknown): string {
 	if (value === undefined) return "undefined";
 	if (value === null || typeof value !== "object") return JSON.stringify(value);
@@ -11,6 +11,6 @@ function stableStringify(value: unknown): string {
 	if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
 	const entries = Object.entries(value as Record<string, unknown>)
 		.filter(([, item]) => item !== undefined)
-		.sort(([ka], [kb]) => ka.localeCompare(kb));
+		.sort(([ka], [kb]) => (ka < kb ? -1 : ka > kb ? 1 : 0));
 	return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`).join(",")}}`;
 }
