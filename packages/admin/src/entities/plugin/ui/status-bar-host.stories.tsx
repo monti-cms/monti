@@ -121,15 +121,30 @@ export const OpensPopup: Story = {
 	name: "ADM-PLG-1 상태 줄에 등록한 플러그인 단추를 누르면 우하단에 해당 팝업을 연다",
 	play: async () => {
 		await openDeploy();
-		const names = statusBar()
-			.getAllByRole("button")
-			.map((button) => button.getAttribute("aria-label") ?? button.textContent);
+		const slot = (name: string) => document.querySelector(`[data-slot="${name}"]`) as HTMLElement;
+		const bar = slot("status-bar").getBoundingClientRect();
+		const end = slot("status-bar-end");
+		const buttons = within(end).getAllByRole("button");
+		const badges = buttons.map((button) => button.querySelector('[data-slot="status-bar-button-badge"]')?.textContent);
 		// ADM-PLG-1.1
-		expect(names).toEqual(["배포2", "SEO"]);
+		expect(buttons.map((button) => button.textContent)).toEqual(["배포2", "SEO"]);
+		// ADM-PLG-1.1
+		expect(badges).toEqual(["2", undefined]);
+		// ADM-PLG-1.1
+		expect(end.getBoundingClientRect().right).toBe(bar.right);
 		// ADM-PLG-1.2
 		expect(deployButton()).toHaveAttribute("aria-pressed", "true");
+		const popup = within(slot("workspace-floating")).getByRole("region", { name: "배포" });
 		// ADM-PLG-1.3
-		expect(deployPopup()).toBeVisible();
+		expect(popup).toBeVisible();
+		// ADM-PLG-1.3
+		expect(popup).toHaveAttribute("data-surface", "floating");
+		const gaps = () => {
+			const box = popup.getBoundingClientRect();
+			return { right: slot("status-bar-host").getBoundingClientRect().right - box.right, bottom: bar.top - box.bottom };
+		};
+		// ADM-PLG-1.3
+		await waitFor(() => expect(gaps()).toEqual({ right: 20, bottom: 4 }));
 	},
 };
 
