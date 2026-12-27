@@ -38,7 +38,7 @@ The demo app (`pnpm dev`) and the catalog stories run on fixtures in memory inst
 
 ## Next.js (`@monti-cms/admin/next`)
 
-Server-side pieces for an App Router site (Next.js 16 or later). Use them from server files only.
+Server-side pieces for an App Router site. Needs Next.js 16.4.6 or later (`>=16.4.6`): 16.0 drops the second of the two revalidations below when both run in one request. Use them from server files only.
 
 ```tsx
 // lib/monti.ts: `monti` is what `startMonti` returned
@@ -56,12 +56,24 @@ export default function Page() {
 	return <AdminPage baseUrl="/api" />;
 }
 
-// app/layout.tsx, inside <body>
-<PreviewBar />
+// app/layout.tsx
+import { PreviewBar } from "@monti-cms/admin/next";
+export default function Layout({ children }: { children: React.ReactNode }) {
+	return (
+		<html lang="en" suppressHydrationWarning>
+			<body>
+				{children}
+				<PreviewBar />
+			</body>
+		</html>
+	);
+}
 
 // a public page
 const entry = await monti.entries.get({ id, locale, draft: await isDraftPreview(monti) });
 ```
+
+`suppressHydrationWarning` belongs on the root layout's `<html>`: the screen mode script of `<AdminPage>` sets `data-theme` and `color-scheme` there before hydration, and React would otherwise warn that the server's HTML differs. It covers the attributes of that one element only.
 
 | Export | |
 |---|---|

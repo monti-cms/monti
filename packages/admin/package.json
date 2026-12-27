@@ -46,7 +46,7 @@
 		"zod": "^4.6.7"
 	},
 	"peerDependencies": {
-		"next": ">=16",
+		"next": ">=16.4.6",
 		"react": ">=19",
 		"react-dom": ">=19"
 	},

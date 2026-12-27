@@ -65,4 +65,12 @@ describe("isDraftPreview 경계 · 방어 검증", () => {
 		// ADM-NXT-36.1
 		await expect(isDraftPreview(monti)).resolves.toBe(false);
 	});
+
+	it("세션 쿠키가 빈 값이면 세션을 조회하지 않고 초안 보기를 차단한다", async () => {
+		openDraft({ monti_session: "" });
+		const { monti, sessionGet } = fakeMonti();
+		const result = await isDraftPreview(monti);
+		expect(result).toBe(false);
+		expect(sessionGet).not.toHaveBeenCalled();
+	});
 });

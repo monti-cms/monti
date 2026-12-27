@@ -14,7 +14,7 @@ export interface DraftPreviewOptions {
 export async function isDraftPreview(monti: Monti, options: DraftPreviewOptions = {}): Promise<boolean> {
 	if (!(await draftMode()).isEnabled) return false;
 	const token = (await cookies()).get(options.cookieName ?? SESSION_COOKIE)?.value;
-	if (token === undefined) return false;
+	if (!token) return false;
 	try {
 		return (await monti.session.get({ token })).admin !== null;
 	} catch {

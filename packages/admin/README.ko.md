@@ -38,7 +38,7 @@ export const Admin = () => <MontiAdmin baseUrl="/cms/api" />;
 
 ## Next.js (`@monti-cms/admin/next`)
 
-App Router 사이트(Next.js 16 이상)의 서버 쪽 연결. 서버 파일에서만 가져온다.
+App Router 사이트의 서버 쪽 연결. Next.js 16.4.6 이상(`>=16.4.6`)이 필요하다. 16.0은 아래의 두 번 재검증이 한 요청에서 일어나면 두 번째를 빠뜨린다. 서버 파일에서만 가져온다.
 
 ```tsx
 // lib/monti.ts: `monti`는 `startMonti`가 돌려준 것
@@ -56,12 +56,24 @@ export default function Page() {
 	return <AdminPage baseUrl="/api" />;
 }
 
-// app/layout.tsx의 <body> 안
-<PreviewBar />
+// app/layout.tsx
+import { PreviewBar } from "@monti-cms/admin/next";
+export default function Layout({ children }: { children: React.ReactNode }) {
+	return (
+		<html lang="ko" suppressHydrationWarning>
+			<body>
+				{children}
+				<PreviewBar />
+			</body>
+		</html>
+	);
+}
 
 // 공개 페이지
 const entry = await monti.entries.get({ id, locale, draft: await isDraftPreview(monti) });
 ```
+
+루트 레이아웃의 `<html>`에는 `suppressHydrationWarning`을 둔다. `<AdminPage>`의 화면 모드 스크립트가 하이드레이션 전에 `<html>`의 `data-theme`과 `color-scheme`을 바꾸므로, 없으면 React가 서버의 HTML과 다르다고 경고한다. 이 설정은 그 요소 하나의 속성에만 적용된다.
 
 | 내보내는 것 | |
 |---|---|
