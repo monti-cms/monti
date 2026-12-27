@@ -1,13 +1,15 @@
-import { Banner, Button, ConfirmDialog, Field, Input, PageSection, Skeleton } from "@monti-cms/ui";
+import { Banner, Button, Field, Input, PageSection, Skeleton } from "@monti-cms/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { configQueries } from "../../../entities/schema/api/queries.ts";
 import { isSameActiveSession, sessionEpochOf } from "../../../entities/session/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import type { LeaveCheck, LeaveGuard } from "../../../shared/lib/leave-guard.ts";
+import type { LeaveGuard } from "../../../shared/lib/leave-guard.ts";
 import { useScopedWriteLock } from "../../../shared/lib/use-write-lock.ts";
 import { reportSettingsWriteError, SettingsLoadError } from "./settings-load-error.tsx";
+import { useLeaveCheck } from "./use-leave-check.tsx";
+import { useMountedRef } from "./use-mounted-ref.ts";
 
 export interface SiteTabProps {
 	onNotify: (message: string) => void;
@@ -20,13 +22,7 @@ export function SiteTab({ onNotify, leaveGuard }: SiteTabProps) {
 	const queryClient = useQueryClient();
 	const m = useMessages();
 	const lock = useScopedWriteLock(queryClient, "settings.config");
-	const mountedRef = useRef(true);
-	useEffect(() => {
-		mountedRef.current = true;
-		return () => {
-			mountedRef.current = false;
-		};
-	}, []);
+	const mountedRef = useMountedRef();
 	const configQuery = useQuery(configQueries.get(client));
 
 	const savedName = configQuery.data?.name ?? "";
@@ -35,12 +31,10 @@ export function SiteTab({ onNotify, leaveGuard }: SiteTabProps) {
 	const [draft, setDraft] = useState(savedName);
 	const [nameError, setNameError] = useState<string | null>(null);
 	const [serverError, setServerError] = useState<string | null>(null);
-	const [leaveOpen, setLeaveOpen] = useState(false);
 
 	const prevSavedRef = useRef(savedName);
 	const dirty = isDev && configQuery.data !== undefined && draft !== savedName;
-	const dirtyRef = useRef(dirty && !lock.pending);
-	dirtyRef.current = dirty && !lock.pending;
+	const leave = useLeaveCheck(leaveGuard, dirty && !lock.pending);
 
 	useEffect(() => {
 		if (prevSavedRef.current === savedName) return;
@@ -48,33 +42,6 @@ export function SiteTab({ onNotify, leaveGuard }: SiteTabProps) {
 		prevSavedRef.current = savedName;
 		if (wasClean) setDraft(savedName);
 	}, [draft, savedName]);
-
-	const leaveWaiting = useRef<{ promise: Promise<boolean>; resolve: (ok: boolean) => void } | null>(null);
-	useEffect(() => () => leaveWaiting.current?.resolve(false), []);
-
-	const confirmLeave = useCallback(() => {
-		if (!dirtyRef.current) return Promise.resolve(true);
-		if (!leaveWaiting.current) {
-			let resolve: (ok: boolean) => void = () => undefined;
-			const promise = new Promise<boolean>((done) => {
-				resolve = done;
-			});
-			leaveWaiting.current = { promise, resolve };
-			setLeaveOpen(true);
-		}
-		return leaveWaiting.current.promise;
-	}, []);
-
-	const answerLeave = (leave: boolean) => {
-		setLeaveOpen(false);
-		if (leave) dirtyRef.current = false;
-		const pending = leaveWaiting.current;
-		leaveWaiting.current = null;
-		pending?.resolve(leave);
-	};
-
-	const leaveCheck = useMemo<LeaveCheck>(() => ({ losesWork: () => dirtyRef.current, confirmLeave }), [confirmLeave]);
-	useEffect(() => (leaveGuard ? leaveGuard.watch(leaveCheck) : undefined), [leaveGuard, leaveCheck]);
 
 	if (configQuery.data === undefined) {
 		if (configQuery.isError) {
@@ -107,7 +74,7 @@ export function SiteTab({ onNotify, leaveGuard }: SiteTabProps) {
 				if (mountedRef.current) {
 					prevSavedRef.current = trimmed;
 					setDraft(trimmed);
-					dirtyRef.current = false;
+					leave.discard();
 				}
 				queryClient.setQueryData(configQueries.get(client).queryKey, (prev) =>
 					prev ? { ...prev, name: trimmed } : prev,
@@ -172,18 +139,7 @@ export function SiteTab({ onNotify, leaveGuard }: SiteTabProps) {
 					</div>
 				)}
 			</PageSection>
-			<ConfirmDialog
-				open={leaveOpen}
-				onOpenChange={(open) => {
-					if (!open) answerLeave(false);
-				}}
-				title={m.editor.leaveTitle}
-				description={m.editor.leaveNote}
-				confirmLabel={m.editor.leaveConfirm}
-				cancelLabel={m.cancel}
-				danger
-				onConfirm={() => answerLeave(true)}
-			/>
+			{leave.dialog}
 		</>
 	);
 }

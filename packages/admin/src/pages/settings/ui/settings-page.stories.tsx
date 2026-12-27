@@ -11,7 +11,8 @@ import { AdminClientError } from "../../../shared/api/client.ts";
 import { createMemoryClient } from "../../../shared/api/memory-client.ts";
 import { SettingsStoryHost } from "./settings-story-host.tsx";
 
-// 설정 화면(사이트 · 언어 · 컬렉션 · 플러그인 설정 탭) 스토리 (`ADM-SET-1..11`, `17..24`, `27..28`, `34`, `36..39`).
+// 설정 화면(사이트 · 언어 · 플러그인 설정 탭) 스토리 (`ADM-SET-1..10`, `17..23`, `27..28`, `34`, `36..39`, `67`).
+// 컬렉션 탭은 `collections/*.stories.tsx`에 있다.
 
 configure({ asyncUtilTimeout: 5000 });
 
@@ -101,45 +102,6 @@ async function openLocaleMenuItem(canvas: ReturnType<typeof within>, locale: str
 	await userEvent.click(await canvas.findByRole("button", { name: `${locale} 더 보기` }));
 	await userEvent.click(await screen.findByRole("menuitem", { name: itemName }));
 }
-
-const ALL_EIGHT_SCHEMA: Schema = {
-	locales: ["ko", "en"],
-	collections: {
-		posts: {
-			label: "글",
-			description: "블로그에 발행하는 글과 연재물",
-			body: true,
-			fields: {
-				title: { type: "text", label: "제목", required: true, max: 80 },
-				views: { type: "number", label: "조회수" },
-				pinned: { type: "boolean", label: "상단 고정" },
-				publishedOn: { type: "date", label: "발행일" },
-				category: { type: "select", label: "카테고리", options: ["안내", "소식"], many: true },
-				gallery: { type: "media", label: "갤러리", many: true },
-				tags: { type: "relation", label: "태그", to: "tags", many: true },
-				hero: {
-					type: "conditional",
-					label: "히어로",
-					required: true,
-					options: {
-						image: {
-							fields: {
-								image: { type: "media", label: "대표 이미지", required: true },
-								align: { type: "select", label: "정렬", options: ["wide", "center"] },
-							},
-						},
-						quote: { fields: { text: { type: "text", label: "인용문", max: 200 } } },
-						video: { fields: {} },
-					},
-				},
-			},
-		},
-		tags: {
-			label: "태그",
-			fields: { name: { type: "text", label: "이름", required: true } },
-		},
-	},
-};
 
 export const AdmSet1: Story = {
 	name: "ADM-SET-1 기본 설정 화면에서 현재 사이트 이름과 내장 탭과 등록된 플러그인 설정 탭을 순서대로 표시하고 내부 설정은 노출하지 않는다",
@@ -236,6 +198,7 @@ export const AdmSet4: Story = {
 };
 
 let set5SchemaCalls: SchemaUpdateCall[] = [];
+let set5Client: ReturnType<typeof createMemoryClient>;
 let set5OriginalCollections: Schema["collections"] = {};
 export const AdmSet5: Story = {
 	name: "ADM-SET-5 언어 탭에서 콘텐츠 언어 목록과 원문 라벨을 보여 주고 개발 서버에서 새 언어를 추가한다",
@@ -246,6 +209,7 @@ export const AdmSet5: Story = {
 				set5SchemaCalls.push(input);
 			});
 			set5OriginalCollections = spied.collections;
+			set5Client = spied.client;
 			return spied.client;
 		});
 		return <SettingsStoryHost initialTab={{ kind: "builtin", tab: "languages" }} client={client} />;
@@ -260,37 +224,40 @@ export const AdmSet5: Story = {
 		await userEvent.click(canvas.getByRole("button", { name: "언어 추가" }));
 		// ADM-SET-5.2
 		await waitFor(() =>
-			expect(set5SchemaCalls).toEqual([{ locales: ["ko", "en", "ja"], collections: set5OriginalCollections }]),
+			expect(set5SchemaCalls).toEqual([{ locales: ["ko", "en", "ja"], expected: { locales: ["ko", "en"] } }]),
 		);
 		// ADM-SET-5.3
 		await waitFor(() => expect(canvasElement.querySelector('[data-locale="ja"]')).not.toBeNull());
 		// ADM-SET-5.4
 		expect(await canvas.findByText("설정을 저장했어요")).toBeVisible();
+		// ADM-SET-5.5
+		expect(set5Client.getSnapshot().schema.collections).toEqual(set5OriginalCollections);
 	},
 };
 
-let set6SchemaCalls: SchemaUpdateCall[] = [];
-let set6OriginalCollections: Schema["collections"] = {};
+let languageCalls: SchemaUpdateCall[] = [];
+
+/** `언어` 탭에서 시작하고 `schema.update`가 받은 입력을 `languageCalls`에 적는 화면. */
+function LanguagesStory({ createClient }: { createClient: () => ReturnType<typeof createMemoryClient> }) {
+	const [client] = useState(() => {
+		languageCalls = [];
+		return createSchemaSpyClient(createClient(), (input) => {
+			languageCalls.push(input);
+		}).client;
+	});
+	return <SettingsStoryHost initialTab={{ kind: "builtin", tab: "languages" }} client={client} />;
+}
+
 export const AdmSet6: Story = {
 	name: "ADM-SET-6 개발 서버의 언어 탭에서 보조 언어 순서를 옮겨 저장하고 첫 번째 원문 언어 자리는 고정한다",
-	render: () => {
-		const [client] = useState(() => {
-			set6SchemaCalls = [];
-			const spied = createSchemaSpyClient(createThreeLocaleClient(), (input) => {
-				set6SchemaCalls.push(input);
-			});
-			set6OriginalCollections = spied.collections;
-			return spied.client;
-		});
-		return <SettingsStoryHost initialTab={{ kind: "builtin", tab: "languages" }} client={client} />;
-	},
+	render: () => <LanguagesStory createClient={createThreeLocaleClient} />,
 	play: async ({ canvas, canvasElement }) => {
 		const jaMore = await canvas.findByRole("button", { name: "ja 더 보기" });
 		await userEvent.click(jaMore);
 		await userEvent.click(await screen.findByRole("menuitem", { name: "위로" }));
 		// ADM-SET-6.1
 		await waitFor(() =>
-			expect(set6SchemaCalls).toEqual([{ locales: ["ko", "ja", "en"], collections: set6OriginalCollections }]),
+			expect(languageCalls).toEqual([{ locales: ["ko", "ja", "en"], expected: { locales: ["ko", "en", "ja"] } }]),
 		);
 		await waitFor(() => {
 			const order = [...canvasElement.querySelectorAll('[data-slot="settings-locale-row"]')].map((el) =>
@@ -302,34 +269,22 @@ export const AdmSet6: Story = {
 	},
 };
 
-let set7SchemaCalls: SchemaUpdateCall[] = [];
-let set7OriginalCollections: Schema["collections"] = {};
 export const AdmSet7: Story = {
 	name: "ADM-SET-7 개발 서버의 언어 탭에서 원문으로 정하기 확인 대화창에서 승인하면 첫 번째 언어로 옮긴다",
-	render: () => {
-		const [client] = useState(() => {
-			set7SchemaCalls = [];
-			const spied = createSchemaSpyClient(createTwoLocaleClient(true), (input) => {
-				set7SchemaCalls.push(input);
-			});
-			set7OriginalCollections = spied.collections;
-			return spied.client;
-		});
-		return <SettingsStoryHost initialTab={{ kind: "builtin", tab: "languages" }} client={client} />;
-	},
+	render: () => <LanguagesStory createClient={createTwoLocaleClient} />,
 	play: async ({ canvas, canvasElement }) => {
 		await openLocaleMenuItem(canvas, "en", "원문으로 정하기");
 		const dialog = await screen.findByRole("alertdialog");
 		await within(dialog).findByRole("button", { name: "원문으로 정하기" });
 		// ADM-SET-7.1
-		expect([within(dialog).getByText(/기본 언어로 선택돼요/).textContent !== "", set7SchemaCalls.length]).toEqual([
+		expect([within(dialog).getByText(/기본 언어로 선택돼요/).textContent !== "", languageCalls.length]).toEqual([
 			true,
 			0,
 		]);
 		await userEvent.click(within(dialog).getByRole("button", { name: "원문으로 정하기" }));
 		// ADM-SET-7.2
 		await waitFor(() =>
-			expect(set7SchemaCalls).toEqual([{ locales: ["en", "ko"], collections: set7OriginalCollections }]),
+			expect(languageCalls).toEqual([{ locales: ["en", "ko"], expected: { locales: ["ko", "en"] } }]),
 		);
 		await waitFor(() => {
 			const first = canvasElement.querySelector('[data-slot="settings-locale-row"]') as HTMLElement;
@@ -389,27 +344,15 @@ export const AdmSet8: Story = {
 	},
 };
 
-let set9SchemaCalls: SchemaUpdateCall[] = [];
-let set9OriginalCollections: Schema["collections"] = {};
 export const AdmSet9: Story = {
 	name: "ADM-SET-9 개발 서버의 언어 탭에서 언어 빼기 확인 대화창에서 승인하면 해당 언어가 제외된다",
-	render: () => {
-		const [client] = useState(() => {
-			set9SchemaCalls = [];
-			const spied = createSchemaSpyClient(createTwoLocaleClient(true), (input) => {
-				set9SchemaCalls.push(input);
-			});
-			set9OriginalCollections = spied.collections;
-			return spied.client;
-		});
-		return <SettingsStoryHost initialTab={{ kind: "builtin", tab: "languages" }} client={client} />;
-	},
+	render: () => <LanguagesStory createClient={createTwoLocaleClient} />,
 	play: async ({ canvas, canvasElement }) => {
 		await openLocaleMenuItem(canvas, "en", "en 빼기");
 		const dialog = await screen.findByRole("alertdialog");
 		await userEvent.click(await within(dialog).findByRole("button", { name: "빼기" }));
 		// ADM-SET-9.1
-		await waitFor(() => expect(set9SchemaCalls).toEqual([{ locales: ["ko"], collections: set9OriginalCollections }]));
+		await waitFor(() => expect(languageCalls).toEqual([{ locales: ["ko"], expected: { locales: ["ko", "en"] } }]));
 		await waitFor(() => {
 			const locales = [...canvasElement.querySelectorAll('[data-slot="settings-locale-row"]')].map((el) =>
 				el.getAttribute("data-locale"),
@@ -417,6 +360,36 @@ export const AdmSet9: Story = {
 			// ADM-SET-9.2
 			expect(locales).toEqual(["ko"]);
 		});
+	},
+};
+
+let set67Calls: SchemaUpdateCall[] = [];
+export const AdmSet67: Story = {
+	name: "ADM-SET-67 언어 변경 중 다른 수정이 먼저 저장되어 충돌하면 자동 재시도 없이 최신 언어 목록을 반영하고 충돌 안내를 표시한다",
+	render: () => {
+		const [client] = useState(() => {
+			set67Calls = [];
+			const base = createTwoLocaleClient(true);
+			return createSchemaSpyClient(base, (input) => {
+				set67Calls.push(input);
+				// 이 저장이 닿기 직전에 다른 창에서 `fr`을 먼저 더했다.
+				base.updateSnapshot((prev) => ({ ...prev, schema: { ...prev.schema, locales: ["ko", "en", "fr"] } }));
+			}).client;
+		});
+		return <SettingsStoryHost initialTab={{ kind: "builtin", tab: "languages" }} client={client} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await userEvent.type(await canvas.findByRole("textbox", { name: "새 언어 코드" }), "ja");
+		await userEvent.click(canvas.getByRole("button", { name: "언어 추가" }));
+		// ADM-SET-67.2
+		expect(await canvas.findByText("그사이 다른 곳에서 먼저 저장했어요.")).toBeVisible();
+		await waitFor(() => {
+			const rows = [...canvasElement.querySelectorAll('[data-slot="settings-locale-row"]')];
+			// ADM-SET-67.3
+			expect(rows.map((row) => row.getAttribute("data-locale"))).toEqual(["ko", "en", "fr"]);
+		});
+		// ADM-SET-67.1
+		expect(set67Calls).toEqual([{ locales: ["ko", "en", "ja"], expected: { locales: ["ko", "en"] } }]);
 	},
 };
 
@@ -438,55 +411,6 @@ export const AdmSet10: Story = {
 			canvas.queryByRole("textbox", { name: "새 언어 코드" }),
 			canvas.queryByRole("button", { name: "en 더 보기" }),
 		]).toEqual([null, null]);
-	},
-};
-
-export const AdmSet11: Story = {
-	name: "ADM-SET-11 컬렉션 탭에서 컬렉션을 전환하며 8종 필드 표와 조건부 하위 필드를 개발 서버에서도 읽기 전용으로 표시한다",
-	render: () => {
-		const [client] = useState(() => {
-			const base = createMemoryClient({ dev: true });
-			base.updateSnapshot((prev) => ({ ...prev, schema: structuredClone(ALL_EIGHT_SCHEMA) }));
-			return base;
-		});
-		return <SettingsStoryHost initialTab={{ kind: "builtin", tab: "collections" }} client={client} />;
-	},
-	play: async ({ canvas }) => {
-		await canvas.findByText("블로그에 발행하는 글과 연재물");
-		const table = canvas.getByRole("table");
-		const tableText = table.textContent ?? "";
-		const requiredCount = within(table).getAllByText("필수").length;
-		// ADM-SET-11.1
-		expect([
-			canvas.getByText("본문").textContent,
-			canvas.getByText("필드 8개").textContent,
-			requiredCount,
-			tableText.includes("텍스트") &&
-				tableText.includes("숫자") &&
-				tableText.includes("토글") &&
-				tableText.includes("날짜") &&
-				tableText.includes("선택") &&
-				tableText.includes("미디어") &&
-				tableText.includes("관계") &&
-				tableText.includes("조건부"),
-			tableText.includes("최대 80자") &&
-				tableText.includes("안내, 소식 (여러 개)") &&
-				tableText.includes("→ 태그 (여러 개)") &&
-				tableText.includes("대표 이미지") &&
-				tableText.includes("인용문") &&
-				tableText.includes("하위 필드 없음"),
-		]).toEqual(["본문", "필드 8개", 3, true, true]);
-
-		await userEvent.click(canvas.getByRole("button", { name: /^태그/ }));
-		await waitFor(() => {
-			// ADM-SET-11.2
-			expect([canvas.queryByText("본문"), canvas.getByRole("table").textContent?.includes("name")]).toEqual([
-				null,
-				true,
-			]);
-		});
-		// ADM-SET-11.3
-		expect([canvas.queryByRole("textbox"), canvas.queryByRole("button", { name: "저장" })]).toEqual([null, null]);
 	},
 };
 
@@ -770,22 +694,6 @@ export const AdmSet39: Story = {
 		await userEvent.click(retry);
 		// ADM-SET-39.2
 		await waitFor(() => expect(canvasElement.querySelector('[data-locale="ko"]')).not.toBeNull());
-	},
-};
-
-export const AdmSet24: Story = {
-	name: "ADM-SET-24 컬렉션 탭에 등록된 컬렉션이 없으면 빈 상태 안내를 표시한다",
-	render: () => {
-		const [client] = useState(() => {
-			const base = createMemoryClient({ dev: true });
-			base.updateSnapshot((prev) => ({ ...prev, schema: { locales: ["ko"], collections: {} } }));
-			return base;
-		});
-		return <SettingsStoryHost initialTab={{ kind: "builtin", tab: "collections" }} client={client} />;
-	},
-	play: async ({ canvas }) => {
-		// ADM-SET-24.1
-		expect(await canvas.findByText("등록된 컬렉션이 없어요")).toBeVisible();
 	},
 };
 

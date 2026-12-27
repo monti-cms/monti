@@ -1,5 +1,5 @@
 import { PageHeader } from "@monti-cms/ui";
-import { useEffect, useMemo, useRef } from "react";
+import { useMemo } from "react";
 import { resolvePluginSettingsTabs } from "../../../entities/plugin/model/pages.ts";
 import { findActivePluginTab, PluginTabbedShell, PluginTabView } from "../../../entities/plugin/ui/plugin-tab-view.tsx";
 import { usePlugins } from "../../../entities/plugin/ui/plugins-provider.tsx";
@@ -8,10 +8,13 @@ import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useOptionalAppNotice } from "../../../shared/lib/app-notice.tsx";
 import type { LeaveGuard } from "../../../shared/lib/leave-guard.ts";
 import { useNotice } from "../../../shared/lib/use-notice.ts";
+import type { CollectionsLocation, NavigateCollections } from "../model/collections-location.ts";
 import { AdminTab } from "./admin-tab.tsx";
-import { CollectionsTab } from "./collections-tab.tsx";
+import { CollectionsTab } from "./collections/collections-tab.tsx";
+import { useSidePanelSlot } from "./collections/side-panel-slot.tsx";
 import { LanguagesTab } from "./languages-tab.tsx";
 import { SiteTab } from "./site-tab.tsx";
+import { useMountedRef } from "./use-mounted-ref.ts";
 
 export type BuiltinSettingsTab = "site" | "languages" | "collections" | "admin";
 
@@ -22,8 +25,13 @@ export type SettingsActiveTab =
 interface SettingsPageProps {
 	activeTab: SettingsActiveTab;
 	onSelectTab: (next: SettingsActiveTab) => void;
+	/** 컬렉션 탭 안의 자리. */
+	collectionsLocation?: CollectionsLocation;
+	onNavigateCollections: NavigateCollections;
 	leaveGuard?: LeaveGuard;
 }
+
+const COLLECTIONS_HOME: CollectionsLocation = {};
 
 /** 설정 화면(`#/settings/$tab` · `#/settings/$plugin/$tab`). */
 export function SettingsPage(props: SettingsPageProps) {
@@ -34,7 +42,13 @@ export function SettingsPage(props: SettingsPageProps) {
 	);
 }
 
-function SettingsPageBody({ activeTab, onSelectTab, leaveGuard }: SettingsPageProps) {
+function SettingsPageBody({
+	activeTab,
+	onSelectTab,
+	collectionsLocation = COLLECTIONS_HOME,
+	onNavigateCollections,
+	leaveGuard,
+}: SettingsPageProps) {
 	const m = useMessages();
 	const plugins = usePlugins();
 	const pluginTabs = useMemo(() => resolvePluginSettingsTabs(plugins), [plugins]);
@@ -55,19 +69,11 @@ function SettingsPageBody({ activeTab, onSelectTab, leaveGuard }: SettingsPagePr
 		[m.settings.tabs],
 	);
 
-	const width =
-		activeTab.kind === "builtin" &&
-		(activeTab.tab === "site" || activeTab.tab === "languages" || activeTab.tab === "admin")
-			? "content"
-			: "full";
+	// 플러그인 탭만 화면 폭을 다 쓴다.
+	const width = activeTab.kind === "builtin" ? "content" : "full";
+	const { sidePanel, slot } = useSidePanelSlot();
 
-	const mountedRef = useRef(true);
-	useEffect(() => {
-		mountedRef.current = true;
-		return () => {
-			mountedRef.current = false;
-		};
-	}, []);
+	const mountedRef = useMountedRef();
 	const notify = (message: string) => {
 		if (appNotice) appNotice.show(message);
 		else if (mountedRef.current) notice.show(message);
@@ -82,13 +88,20 @@ function SettingsPageBody({ activeTab, onSelectTab, leaveGuard }: SettingsPagePr
 			pluginTabs={pluginTabs}
 			onSelectTab={onSelectTab}
 			noticeMessage={notice.notice?.message}
+			sidePanel={sidePanel}
 		>
 			{activeTab.kind === "builtin" && activeTab.tab === "site" ? (
 				<SiteTab onNotify={notify} leaveGuard={leaveGuard} />
 			) : activeTab.kind === "builtin" && activeTab.tab === "languages" ? (
 				<LanguagesTab onNotify={notify} />
 			) : activeTab.kind === "builtin" && activeTab.tab === "collections" ? (
-				<CollectionsTab />
+				<CollectionsTab
+					location={collectionsLocation}
+					onNavigate={onNavigateCollections}
+					onNotify={notify}
+					leaveGuard={leaveGuard}
+					slot={slot}
+				/>
 			) : activeTab.kind === "builtin" && activeTab.tab === "admin" ? (
 				<AdminTab onNotify={notify} />
 			) : (

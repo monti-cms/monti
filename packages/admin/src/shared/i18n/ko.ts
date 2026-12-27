@@ -36,6 +36,15 @@ export interface PublishCopy {
 	removeLocaleNote: string;
 }
 
+/** 끌어서 차례를 바꾸는 목록이 스크린 리더에 읽어 주는 말. */
+export interface DragMessages {
+	instructions: string;
+	pickedUp: (name: string) => string;
+	movedOver: (active: string, over: string) => string;
+	dropped: (active: string, over: string) => string;
+	cancelled: (name: string) => string;
+}
+
 /** 관리자 화면의 말 한 벌. 한국어가 기준이고 영어(`en.ts`)는 같은 모양이다. */
 export interface Messages {
 	nav: {
@@ -504,16 +513,27 @@ export interface Messages {
 			codeDuplicate: string;
 		};
 		collections: {
-			fields: (count: number) => string;
+			nav: string;
+			create: string;
+			createConfirm: string;
+			view: { label: string; info: string; fields: string };
+			label: string;
+			key: string;
+			description: string;
 			body: string;
-			fieldOnly: string;
-			columns: { label: string; key: string; type: string; rules: string };
+			bodyOn: string;
+			bodyOff: string;
 			required: string;
-			maxChars: (max: number) => string;
+			type: string;
+			target: string;
 			many: string;
-			relationTo: (target: string, many: boolean) => string;
-			emptyBranch: string;
+			max: string;
+			maxChars: (max: number) => string;
+			yes: string;
+			no: string;
 			empty: { title: string; description: string };
+			emptyFields: string;
+			emptyBranch: string;
 			types: {
 				text: string;
 				number: string;
@@ -524,6 +544,41 @@ export interface Messages {
 				relation: string;
 				conditional: string;
 			};
+			addField: string;
+			add: string;
+			newField: string;
+			newFieldIn: (branch: string) => string;
+			addFieldIn: (branch: string) => string;
+			when: { before: string; after: string };
+			branches: string;
+			toggleBranches: (field: string, count: number, expanded: boolean) => string;
+			option: { list: string; name: string; add: string };
+			branch: { list: string; name: string; add: string };
+			removeName: (name: string) => string;
+			more: (name: string) => string;
+			reorder: (name: string) => string;
+			up: string;
+			down: string;
+			remove: string;
+			uses: string;
+			removeCollection: string;
+			usedBy: (collections: readonly string[]) => string;
+			problems: {
+				key: Record<"empty" | "characters" | "numeric" | "reserved" | "duplicate" | "tooLong", string>;
+				option: { empty: string; duplicate: string; none: string };
+				branch: { empty: string; none: string };
+				max: string;
+				target: string;
+				missing: string;
+				structure: string;
+			};
+			confirm: {
+				field: { title: (name: string) => string; note: string };
+				collection: { title: (name: string) => string; note: string };
+				body: { title: string; note: string; action: string };
+				branches: { title: (names: readonly string[]) => string; note: (fields: number) => string };
+			};
+			drag: DragMessages;
 		};
 		admin: {
 			screen: string;
@@ -649,13 +704,7 @@ export interface Messages {
 		issues: string;
 		close: string;
 		assistant: { title: string; emptyTitle: string; emptyDescription: string };
-		drag: {
-			instructions: string;
-			pickedUp: (name: string) => string;
-			movedOver: (active: string, over: string) => string;
-			dropped: (active: string, over: string) => string;
-			cancelled: (name: string) => string;
-		};
+		drag: DragMessages;
 	};
 	/** 플러그인 페이지·팝업의 오류 격리와 없는 페이지 안내. */
 	plugin: {
@@ -1188,16 +1237,27 @@ export const ko: Messages = {
 			codeDuplicate: "이미 등록된 언어예요.",
 		},
 		collections: {
-			fields: (count) => `필드 ${count}개`,
-			body: "본문",
-			fieldOnly: "필드 전용",
-			columns: { label: "이름", key: "키", type: "종류", rules: "규칙 · 옵션" },
+			nav: "컬렉션",
+			create: "새 컬렉션",
+			createConfirm: "만들기",
+			view: { label: "보기", info: "기본", fields: "필드" },
+			label: "이름",
+			key: "키",
+			description: "설명",
+			body: "본문 사용",
+			bodyOn: "사용",
+			bodyOff: "사용 안 함",
 			required: "필수",
-			maxChars: (max) => `최대 ${max}자`,
+			type: "종류",
+			target: "대상",
 			many: "여러 개",
-			relationTo: (target, many) => (many ? `→ ${target} (여러 개)` : `→ ${target}`),
-			emptyBranch: "하위 필드 없음",
-			empty: { title: "등록된 컬렉션이 없어요", description: "스키마에 컬렉션을 추가하면 여기에 모여요." },
+			max: "최대 글자",
+			maxChars: (max) => `${max}자`,
+			yes: "예",
+			no: "아니요",
+			empty: { title: "등록된 컬렉션이 없어요", description: "컬렉션을 만들면 여기에 모여요." },
+			emptyFields: "필드가 없어요",
+			emptyBranch: "비어 있음",
 			types: {
 				text: "텍스트",
 				number: "숫자",
@@ -1207,6 +1267,70 @@ export const ko: Messages = {
 				media: "미디어",
 				relation: "관계",
 				conditional: "조건부",
+			},
+			addField: "필드 추가",
+			add: "추가",
+			newField: "새 필드",
+			newFieldIn: (branch) => `${branch}일 때 필드`,
+			addFieldIn: (branch) => `${branch}일 때 필드 추가`,
+			when: { before: "", after: "일 때" },
+			branches: "분기",
+			toggleBranches: (field, count, expanded) => `${field} 분기 ${count}개 ${expanded ? "접기" : "펼치기"}`,
+			option: { list: "선택지", name: "선택지 이름", add: "선택지 추가" },
+			branch: { list: "분기", name: "분기 이름", add: "분기 추가" },
+			removeName: (name) => `${name} 빼기`,
+			more: (name) => `${name} 더 보기`,
+			reorder: (name) => `${name} 순서 바꾸기`,
+			up: "위로",
+			down: "아래로",
+			remove: "삭제",
+			uses: "쓰는 곳",
+			removeCollection: "컬렉션 삭제",
+			usedBy: (collections) => `${collections.join(", ")}에서 사용 중`,
+			problems: {
+				key: {
+					empty: "키를 입력해 주세요",
+					characters: "쓸 수 없는 글자가 있어요",
+					numeric: "숫자만으로는 만들 수 없어요",
+					reserved: "쓸 수 없는 키예요",
+					duplicate: "이미 있는 키예요",
+					tooLong: "키가 너무 길어요",
+				},
+				option: {
+					empty: "선택지를 입력해 주세요",
+					duplicate: "이미 있어요",
+					none: "선택지를 하나 이상 추가해 주세요",
+				},
+				branch: { empty: "분기를 입력해 주세요", none: "분기를 하나 이상 추가해 주세요" },
+				max: "1 이상의 숫자를 입력해 주세요",
+				target: "대상 컬렉션이 없어요",
+				missing: "그사이 삭제되어 저장할 수 없어요",
+				structure: "그사이 구조가 바뀌어 저장할 수 없어요",
+			},
+			confirm: {
+				field: {
+					title: (name) => `«${name}» 필드를 삭제할까요?`,
+					note: "모든 글에서 이 값이 지워지고 되돌릴 수 없어요.",
+				},
+				collection: {
+					title: (name) => `«${name}» 컬렉션을 삭제할까요?`,
+					note: "휴지통의 글까지 지워지고 되돌릴 수 없어요.",
+				},
+				body: { title: "본문을 끌까요?", note: "모든 글의 본문이 지워지고 되돌릴 수 없어요.", action: "끄기" },
+				branches: {
+					title: (names) => `${names.map((name) => `«${name}»`).join(", ")} 분기를 삭제할까요?`,
+					note: (fields) =>
+						fields > 0
+							? `하위 필드 ${fields}개와 저장된 값이 모두 지워지고 되돌릴 수 없어요.`
+							: "이 분기를 고른 글은 다시 골라야 발행할 수 있어요.",
+				},
+			},
+			drag: {
+				instructions: "위아래 화살표 키로 순서를 바꿀 수 있어요.",
+				pickedUp: (name) => `${name}, 집었어요.`,
+				movedOver: (active, over) => `${active}, ${over} 자리 위예요.`,
+				dropped: (active, over) => `${active}, ${over} 자리로 옮겼어요.`,
+				cancelled: (name) => `${name} 옮기기를 취소했어요.`,
 			},
 		},
 		admin: {

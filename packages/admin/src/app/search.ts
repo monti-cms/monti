@@ -41,8 +41,19 @@ export const signInSearch = z.object({
 	next: optional(z.string().min(1)),
 });
 
-/** 설정 탭. */
-export const SETTINGS_TABS = ["site", "languages", "collections", "admin"] as const;
+/** 설정 탭. `컬렉션` 탭은 탭 안의 자리까지 주소에 담아 제 라우트(`settings/collections`)를 따로 갖는다. */
+export const SETTINGS_TABS = ["site", "languages", "admin"] as const;
+
+/** `#/settings/collections/:collection?view&field&new&in`. 필드 · 분기의 자리는 `hero.영상.url`처럼 점으로 잇는다. */
+export const collectionsSearch = z.object({
+	/** `기본` 보기. 없으면 `필드` 보기. */
+	view: optional(z.enum(["info"])),
+	/** 오른쪽 패널에 연 필드. */
+	field: optional(z.string().min(1)),
+	new: optional(z.enum(["collection", "field"])),
+	/** 새 하위 필드를 넣을 분기. */
+	in: optional(z.string().min(1)),
+});
 
 /** 도구 내장 탭. */
 export const TOOLS_TABS = ["keys", "templates"] as const;

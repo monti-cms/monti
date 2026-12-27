@@ -1,4 +1,4 @@
-import { Button, EmptyState, MontiMotion } from "@monti-cms/ui";
+import { Banner, Button, EmptyState, MontiMotion } from "@monti-cms/ui";
 import type { QueryClient } from "@tanstack/react-query";
 import { isSameActiveSession } from "../../../entities/session/api/queries.ts";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
@@ -40,5 +40,20 @@ export function SettingsLoadError({ onRetry }: SettingsLoadErrorProps) {
 				}
 			/>
 		</div>
+	);
+}
+
+/** 스키마는 읽었지만 사이트 설정만 읽지 못해 편집을 열 수 없을 때, 읽기 전용 화면 위에 서는 안내와 다시 시도 버튼. */
+export function ConfigLoadBanner({ onRetry }: SettingsLoadErrorProps) {
+	const m = useMessages();
+	return (
+		<Banner tone="error">
+			<div className="flex items-center justify-between gap-2">
+				<span>{m.settings.loadErrorTitle}</span>
+				<Button variant="quiet" size="xs" onClick={onRetry}>
+					{m.list.retry}
+				</Button>
+			</div>
+		</Banner>
 	);
 }

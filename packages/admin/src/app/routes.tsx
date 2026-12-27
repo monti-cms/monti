@@ -5,7 +5,6 @@ import {
 	createRouter,
 	Outlet,
 	type RouterHistory,
-	redirect,
 	useLocation,
 	useRouter,
 } from "@tanstack/react-router";
@@ -19,10 +18,11 @@ import { TrashPage } from "../pages/trash/index.ts";
 import { useAdminClient } from "../shared/api/provider.tsx";
 import { AdminFrame } from "./admin-frame.tsx";
 import { createAdminHashHistory } from "./admin-hash-history.ts";
+import { FirstCollectionRedirect } from "./first-collection-redirect.tsx";
 import { PagePlaceholder } from "./page-placeholders.tsx";
 import { PluginNotFoundView, PluginPageView } from "./plugin-page-route.tsx";
 import { entrySearch, listSearch, mediaSearch, signInSearch } from "./search.ts";
-import { createSettingsRoutes } from "./settings-routes.tsx";
+import { createSettingsRoutes, keepReservedSettingsSegment } from "./settings-routes.tsx";
 import { createToolsRoutes } from "./tools-routes.tsx";
 import { useUnsavedRouteGuard } from "./unsaved-route-guard.tsx";
 
@@ -60,17 +60,13 @@ const frame = createRoute({ getParentRoute: () => root, id: "frame", component: 
 const home = createRoute({
 	getParentRoute: () => frame,
 	path: "/",
-	beforeLoad: () => {
-		throw redirect({ to: "/c/$collection", params: { collection: "posts" } });
-	},
+	component: FirstCollectionRedirect,
 });
 
 const collectionsIndex = createRoute({
 	getParentRoute: () => frame,
 	path: "c",
-	beforeLoad: () => {
-		throw redirect({ to: "/c/$collection", params: { collection: "posts" } });
-	},
+	component: FirstCollectionRedirect,
 });
 
 /** 목록에서 연 글은 돌아갈 목록 조건을 주소가 아니라 기록(history state)에 갖고 다닌다. 주소를 나눠도 남의 필터가 따라가지 않는다. */
@@ -303,7 +299,13 @@ const routeTree = root.addChildren([
 
 /** 해시 주소(`#/c/posts`)로 움직이는 라우터: 관리자가 놓인 페이지의 경로는 그대로다. */
 export function createAdminRouter(history?: RouterHistory) {
-	return createRouter({ routeTree, history: history ?? createAdminHashHistory() });
+	return createRouter({
+		routeTree,
+		history: history ?? createAdminHashHistory(),
+		rewrite: { input: ({ url }) => keepReservedSettingsSegment(url) },
+		// 남는 세그먼트가 있는 주소는 가까운 부모 화면이 아니라 늘 루트의 안내 화면이 받는다.
+		notFoundMode: "root",
+	});
 }
 
 declare module "@tanstack/react-router" {
