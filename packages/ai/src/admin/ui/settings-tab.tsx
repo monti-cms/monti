@@ -1,9 +1,9 @@
 import {
 	Banner,
 	Button,
+	ButtonLink,
 	EmptyState,
 	Field,
-	ItemLink,
 	MontiMotion,
 	PageSection,
 	Select,
@@ -142,7 +142,11 @@ export function SettingsTab() {
 				<EmptyState
 					illustration={<MontiMotion state="empty" size="lg" />}
 					title={m.settings.noKeysTitle}
-					action={<ItemLink href="#/tools/keys">{m.settings.noKeysLink}</ItemLink>}
+					action={
+						<ButtonLink variant="primary" href="#/tools/keys">
+							{m.settings.noKeysLink}
+						</ButtonLink>
+					}
 				/>
 			</div>
 		);

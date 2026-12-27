@@ -68,7 +68,7 @@ function Conversation() {
 				<EmptyState
 					illustration={<MontiMotion state="empty" size="lg" />}
 					title={m.setupTitle}
-					action={<SettingsLink />}
+					action={<SettingsLink variant="primary" />}
 				/>
 			</div>
 		);

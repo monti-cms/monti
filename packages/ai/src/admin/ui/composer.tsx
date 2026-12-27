@@ -1,13 +1,17 @@
-import { Banner, ChatInput, ItemLink } from "@monti-cms/ui";
+import { Banner, ButtonLink, type ButtonLinkProps, ChatInput } from "@monti-cms/ui";
 import { formatAiError } from "../model/error.ts";
 import { useAi, useChatState } from "./ai-context.tsx";
 import { LoadErrorBanner } from "./load-error.tsx";
 import { chatGateOf, useAiSettings } from "./queries.ts";
 
 /** AI 설정 화면으로 가는 링크. */
-export function SettingsLink() {
+export function SettingsLink(look: Pick<ButtonLinkProps, "variant" | "size">) {
 	const { m } = useAi();
-	return <ItemLink href="#/settings/ai/model">{m.setupLink}</ItemLink>;
+	return (
+		<ButtonLink {...look} href="#/settings/ai/model">
+			{m.setupLink}
+		</ButtonLink>
+	);
 }
 
 /** 대화 아래의 보내기 칸. 보내다 난 오류는 칸 바로 위에, 기본 모델이 없으면 칸 대신 설정 안내가 선다. */
@@ -20,9 +24,9 @@ export function Composer() {
 	if (gate === "unset") {
 		return (
 			<Banner>
-				<div className="flex flex-wrap items-center justify-between gap-x-3">
-					<span>{m.setupTitle}</span>
-					<SettingsLink />
+				<div className="flex items-center justify-between gap-2">
+					<span className="min-w-0">{m.setupTitle}</span>
+					<SettingsLink variant="quiet" size="xs" />
 				</div>
 			</Banner>
 		);
