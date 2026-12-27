@@ -1545,5 +1545,36 @@ export const RegressionBranchDeltaManyChangeAndEmptyOptions: Story = {
 		const emptyCondDialog = await screen.findByRole("dialog");
 		await userEvent.click(within(emptyCondDialog).getByRole("button", { name: "저장" }));
 		expect(await within(emptyCondDialog).findByText(/분기를 하나 이상 입력해 주세요/)).toBeVisible();
+		await userEvent.click(within(emptyCondDialog).getByRole("button", { name: "취소" }));
+
+		// 4) 다른 세션이 삭제한 분기는 추가 재시도에서 되살아나지 않음
+		await openRowMenu(canvas, "hero", "수정");
+		const heroDialog2 = await screen.findByRole("dialog");
+		patchServerPostField(regV2Client, "hero", (hero) => {
+			if (hero?.type !== "conditional") return { type: "text" };
+			const { video: _gone, ...rest } = hero.options;
+			return { ...hero, options: rest };
+		});
+		const branchesInput2 = within(heroDialog2).getByRole("textbox", { name: /분기 목록/ });
+		await userEvent.clear(branchesInput2);
+		await userEvent.type(branchesInput2, "image, video, quote, audio");
+		await userEvent.click(within(heroDialog2).getByRole("button", { name: "저장" }));
+		await within(heroDialog2).findByText(/그사이 다른 곳에서 먼저 저장했어요/);
+		await userEvent.click(within(heroDialog2).getByRole("button", { name: "저장" }));
+		await waitFor(() => {
+			const updated = regV2Calls.at(-1)?.collections?.posts?.fields.hero;
+			expect(updated?.type === "conditional" ? Object.keys(updated.options) : []).toEqual(["image", "quote", "audio"]);
+		});
+
+		// 5) 마지막 컬렉션이 동시에 삭제되어 빈 상태가 되어도 편집 대화창의 초안과 충돌 안내가 유지됨
+		await userEvent.click(canvas.getByRole("button", { name: "수정" }));
+		const lastColDialog = await screen.findByRole("dialog");
+		regV2Client?.updateSnapshot((prev) => ({ ...prev, schema: { ...prev.schema, collections: {} } }));
+		const lastName = within(lastColDialog).getByRole("textbox", { name: "이름" });
+		await userEvent.clear(lastName);
+		await userEvent.type(lastName, "삭제된 마지막 컬렉션");
+		await userEvent.click(within(lastColDialog).getByRole("button", { name: "저장" }));
+		expect(await within(lastColDialog).findByText(/그사이 다른 곳에서 먼저 저장했어요/)).toBeVisible();
+		expect(lastName).toHaveValue("삭제된 마지막 컬렉션");
 	},
 };

@@ -171,8 +171,8 @@ export function CollectionsTab({ onNotify }: CollectionsTabProps) {
 		</>
 	);
 
-	if (activeEntry === null) {
-		return (
+	const content =
+		activeEntry === null ? (
 			<>
 				{configLoadError ? <ConfigLoadErrorBanner onRetry={() => void configQuery.refetch()} /> : null}
 				{bannerError ? <Banner tone="error">{bannerError}</Banner> : null}
@@ -193,104 +193,114 @@ export function CollectionsTab({ onNotify }: CollectionsTabProps) {
 						/>
 					</div>
 				</PageCanvas>
-				{dialogs}
 			</>
+		) : (
+			(() => {
+				const [activeKey, activeCollection] = activeEntry;
+				const baseCollections = schema.collections;
+				const commitActiveCol = (nextCol: typeof activeCollection) =>
+					void commitCollections(upsertCollection(baseCollections, activeKey, nextCol), baseCollections);
+				return (
+					<>
+						<CollectionsHeader
+							collections={collections}
+							activeKey={activeKey}
+							activeCollection={activeCollection}
+							fieldCount={described.length}
+							isDev={isDev}
+							pending={lock.pending}
+							configLoadError={configLoadError}
+							bannerError={bannerError}
+							onRetryConfig={() => void configQuery.refetch()}
+							onSelectCollection={(key) => {
+								setSelectedKey(key);
+								setBannerError(null);
+							}}
+							onCreateCollection={openCreateCollection}
+							onEditCollection={() =>
+								setCollectionDialog({
+									openId: nextOpenId.current++,
+									kind: "edit",
+									key: activeKey,
+									initial: activeCollection,
+									baseCollections,
+								})
+							}
+							onDeleteCollection={() => handleDeleteCollectionClick(activeKey, activeCollection.label ?? activeKey)}
+							onCreateField={() =>
+								setFieldDialog({
+									openId: nextOpenId.current++,
+									kind: "create",
+									collectionKey: activeKey,
+									baseCollections,
+								})
+							}
+						/>
+						<CollectionsFieldTable
+							schema={schema}
+							collection={activeCollection}
+							described={described}
+							isDev={isDev}
+							pending={lock.pending}
+							onEditField={(fieldKey, field) =>
+								setFieldDialog({
+									openId: nextOpenId.current++,
+									kind: "edit",
+									collectionKey: activeKey,
+									fieldKey,
+									initial: field,
+									baseCollections,
+								})
+							}
+							onAddSubfield={(fieldKey, branches) =>
+								setFieldDialog({
+									openId: nextOpenId.current++,
+									kind: "createSub",
+									collectionKey: activeKey,
+									fieldKey,
+									branches,
+									baseCollections,
+								})
+							}
+							onMoveField={(fieldKey, delta) => commitActiveCol(moveField(activeCollection, fieldKey, delta))}
+							onDeleteField={(fieldKey, label) =>
+								setDeleteConfirm({ kind: "field", collectionKey: activeKey, fieldKey, label, baseCollections })
+							}
+							onEditSubfield={(fieldKey, branch, subKey, sub) =>
+								setFieldDialog({
+									openId: nextOpenId.current++,
+									kind: "editSub",
+									collectionKey: activeKey,
+									fieldKey,
+									branch,
+									subKey,
+									initial: sub,
+									baseCollections,
+								})
+							}
+							onMoveSubfield={(fieldKey, branch, subKey, delta) =>
+								commitActiveCol(moveConditionalSubfield(activeCollection, fieldKey, branch, subKey, delta))
+							}
+							onDeleteSubfield={(fieldKey, branch, subKey, label) =>
+								setDeleteConfirm({
+									kind: "subfield",
+									collectionKey: activeKey,
+									fieldKey,
+									branch,
+									subKey,
+									label,
+									baseCollections,
+								})
+							}
+						/>
+					</>
+				);
+			})()
 		);
-	}
-
-	const [activeKey, activeCollection] = activeEntry;
-	const baseCollections = schema.collections;
-	const commitActiveCol = (nextCol: typeof activeCollection) =>
-		void commitCollections(upsertCollection(baseCollections, activeKey, nextCol), baseCollections);
 
 	return (
 		<>
-			<CollectionsHeader
-				collections={collections}
-				activeKey={activeKey}
-				activeCollection={activeCollection}
-				fieldCount={described.length}
-				isDev={isDev}
-				pending={lock.pending}
-				configLoadError={configLoadError}
-				bannerError={bannerError}
-				onRetryConfig={() => void configQuery.refetch()}
-				onSelectCollection={(key) => {
-					setSelectedKey(key);
-					setBannerError(null);
-				}}
-				onCreateCollection={openCreateCollection}
-				onEditCollection={() =>
-					setCollectionDialog({
-						openId: nextOpenId.current++,
-						kind: "edit",
-						key: activeKey,
-						initial: activeCollection,
-						baseCollections,
-					})
-				}
-				onDeleteCollection={() => handleDeleteCollectionClick(activeKey, activeCollection.label ?? activeKey)}
-				onCreateField={() =>
-					setFieldDialog({ openId: nextOpenId.current++, kind: "create", collectionKey: activeKey, baseCollections })
-				}
-			/>
-			<CollectionsFieldTable
-				schema={schema}
-				collection={activeCollection}
-				described={described}
-				isDev={isDev}
-				pending={lock.pending}
-				onEditField={(fieldKey, field) =>
-					setFieldDialog({
-						openId: nextOpenId.current++,
-						kind: "edit",
-						collectionKey: activeKey,
-						fieldKey,
-						initial: field,
-						baseCollections,
-					})
-				}
-				onAddSubfield={(fieldKey, branches) =>
-					setFieldDialog({
-						openId: nextOpenId.current++,
-						kind: "createSub",
-						collectionKey: activeKey,
-						fieldKey,
-						branches,
-						baseCollections,
-					})
-				}
-				onMoveField={(fieldKey, delta) => commitActiveCol(moveField(activeCollection, fieldKey, delta))}
-				onDeleteField={(fieldKey, label) =>
-					setDeleteConfirm({ kind: "field", collectionKey: activeKey, fieldKey, label, baseCollections })
-				}
-				onEditSubfield={(fieldKey, branch, subKey, sub) =>
-					setFieldDialog({
-						openId: nextOpenId.current++,
-						kind: "editSub",
-						collectionKey: activeKey,
-						fieldKey,
-						branch,
-						subKey,
-						initial: sub,
-						baseCollections,
-					})
-				}
-				onMoveSubfield={(fieldKey, branch, subKey, delta) =>
-					commitActiveCol(moveConditionalSubfield(activeCollection, fieldKey, branch, subKey, delta))
-				}
-				onDeleteSubfield={(fieldKey, branch, subKey, label) =>
-					setDeleteConfirm({
-						kind: "subfield",
-						collectionKey: activeKey,
-						fieldKey,
-						branch,
-						subKey,
-						label,
-						baseCollections,
-					})
-				}
-			/>
+			{content}
 			{dialogs}
 		</>
 	);

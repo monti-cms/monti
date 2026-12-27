@@ -265,13 +265,9 @@ export function buildValidatedField(
 			state.kind === "edit" && state.initial.type === "conditional" ? Object.keys(state.initial.options) : [];
 		const userRemoved = new Set(initialNames.filter((name) => !seen.includes(name)));
 		const latestNames = Object.keys(latestBranches);
+		const userAdded = seen.filter((name) => !initialNames.includes(name) && !latestNames.includes(name));
 		const finalNames =
-			latest?.type === "conditional"
-				? [
-						...latestNames.filter((name) => !userRemoved.has(name)),
-						...seen.filter((name) => !latestNames.includes(name)),
-					]
-				: seen;
+			latest?.type === "conditional" ? [...latestNames.filter((name) => !userRemoved.has(name)), ...userAdded] : seen;
 		const finalCheck = validateFieldOptions({ type: "conditional", branches: finalNames }, colKeys);
 		if (!finalCheck.ok) return { ok: false, detailError: optionError(m, finalCheck.reason) };
 		const removedBranches = latestNames.filter((name) => !finalNames.includes(name));
