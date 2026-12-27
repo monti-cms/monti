@@ -1,16 +1,18 @@
 {
 	"compilerOptions": {
 		"target": "ES2022",
-		"lib": ["esnext"],
+		"lib": ["esnext", "dom", "dom.iterable"],
+		"jsx": "react-jsx",
 		"skipLibCheck": true,
 		"strict": true,
 		"noEmit": true,
+		"allowImportingTsExtensions": true,
 		"esModuleInterop": true,
 		"module": "esnext",
 		"moduleResolution": "bundler",
 		"resolveJsonModule": true,
 		"isolatedModules": true,
-		"types": ["node"]
+		"types": ["node", "vite/client"]
 	},
-	"include": ["src", "tests"]
+	"include": ["src", "tests", "dev"]
 }

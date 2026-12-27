@@ -279,6 +279,10 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - `SourceDiffMedia`: 미디어 줄 하나의 묶음이고 줄은 8px 사이로 쌓인다. 줄마다 32px 그림(`mark` 모서리, 그림이 없으면 파일 아이콘)과 한 줄로 말줄임한 이름이 선다. 지운 것은 그림 40%에 `danger` 취소선 이름, 더한 것은 굵은 본 글자 이름, 남은 것은 흐린 글자 이름이다.
 - `SourceTags` · `SourceMedia`(`미확인` 카드의 `detail`): 따로 안쪽 여백 없이 판 위에 `fill` 면 칩 · 32px 그림과 이름 줄로 원문 값을 보인다.
 
+### ButtonLink
+
+버튼 모양의 링크다. 빈 상태에서 다른 화면으로 보낼 때처럼 누르면 주소가 바뀌는 일에 쓰고, 그 자리에서 하는 일은 `Button`을 쓴다. 모양(`variant` · `size`)은 `Button`과 같다. 스토리: `button-link.stories.tsx`.
+
 ### SplitButton
 
 기본 실행과 다른 방법 메뉴를 한 덩어리로 묶은 브랜드 버튼(`발행하기 | ∨`)이다. 스토리: `split-button.stories.tsx`.
@@ -636,24 +640,39 @@ Monti 창이다. `FloatingPanel`(`floating`, `md`) 위에 머리 줄, 대화 칸
 
 - 머리 줄은 아이콘 없이 대화 이름(`새 대화` 또는 주제)만 두고, 오른쪽에 지난 대화 · 새 대화 · 크게 보기 · 닫기(28px 투명 아이콘 버튼)가 선다.
 - `empty`면 가운데에 숨 쉬는 Monti(`MontiMotion` `logo`, `lg`), 인사(`heading`), 설명(흐린 `body`)이 서고, 그 아래 첫 질문 제안 버튼(32px, 흰 판 바탕, `label` 단계)이 선다.
-- `thinking`이면 대화 끝에 ThinkingIndicator가 4px 들여 선다. `footer`에는 ChatInput을 둔다.
+- `thinking`이면 대화 끝에 ThinkingIndicator가 선다. `footer`에는 ChatInput을 둔다. 글 · 한 일 · 승인 상자 · 생각 칩 · 보내기 칸은 모두 창 끝에서 12px인 한 세로줄에 선다.
+- `view`를 주면 대화 대신 그것이 본문을 채운다(지난 대화 목록 · 불러오는 중 · 불러오지 못한 안내, 안쪽 여백 좌우 20 · 위아래 16px). 지난 대화를 보는 동안(`historyOpen`) 지난 대화 버튼이 눌린 채 선다.
 
 #### ChatThread · ChatItem · ChatMessage · ChatQueued · ChatMarker · ChatAttachment
 
 대화 칸과 그 안의 줄들이다. 스토리: `chat-thread.stories.tsx`.
 
-- `ChatThread`는 놓인 자리를 다 채우고 제 안에서 스크롤한다(안쪽 여백 12px, 줄 사이 16px). 새 글을 따라 내려가다 사람이 위로 올려 보면 멈추고, 아래에서 멀어지면 가운데 아래에 32px 둥근 `최신 메시지로` 버튼이 뜬다. 직접 자식은 모두 `ChatItem`이다.
+- `ChatThread`는 놓인 자리를 다 채우고 제 안에서 스크롤한다(안쪽 여백은 `ChatItem`의 4px을 더해 좌우 12px, 줄 사이 16px). 새 글을 따라 내려가다 사람이 위로 올려 보면 멈추고, 아래에서 멀어지면 가운데 아래에 32px 둥근 `최신 메시지로` 버튼이 뜬다. 직접 자식은 모두 `ChatItem`이다. `column`이면 넓은 화면 가운데의 620px 한 단에 선다(에이전트 페이지).
 - `ChatItem`은 한 줄을 감싸고 초점 고리가 잘리지 않게 4px 안쪽 여백을 둔다. `ChatThread`의 `anchorId`에 지금 차례를 연 사람의 글 id 하나를 준다. 답이 흘러드는 동안 그 글이 화면에 머문다. `AiChatPanel`과 `SuggestionCard`는 같은 `anchorId`를 대화 칸에 넘긴다.
-- `ChatMessage`의 `from="user"`는 오른쪽에 서는 뒤집힌 판(먹색) 말풍선이다(최대 폭 80%, `rounded-block`, 안쪽 여백 좌우 14 · 위아래 8px). `from="assistant"`는 말풍선 없이 4px만 들인 글이다. 얼굴과 이름은 없다. `before`에는 AI가 한 일(Trace), `after`에는 코드와 승인 상자가 선다.
+- `ChatMessage`의 `from="user"`는 오른쪽에 서는 뒤집힌 판(먹색) 말풍선이다(최대 폭 80%, `rounded-block`, 안쪽 여백 좌우 14 · 위아래 8px). `from="assistant"`는 말풍선 없이 승인 상자와 같은 세로줄에 서는 글이다. 얼굴과 이름은 없다. `before`에는 AI가 한 일(Trace), `after`에는 코드와 승인 상자가 선다.
 - `ChatQueued`는 AI가 일하는 동안 보낸 글이다. 내 말풍선 아래에 `대기 중`과 보내지 않기 `×`가 붙는다.
 - `ChatMarker`는 대화 사이의 알림 줄(흐린 `label`)이다. `variant`는 `default`, `separator`(양옆 가는 선과 가운데 글), `border`(아래 선)다.
 - `ChatAttachment`는 붙인 파일 한 장이다. 흰 판 바탕, `line` 테두리, 모서리 `rounded-around-1.5`에 32px 아이콘 칸이 선다. `state`는 `idle`(점선 테두리), `uploading` · `processing`(이름이 숨 쉬듯 깜빡임), `error`(다른 오류와 같은 `danger-soft` 면 + `danger-line` 테두리, 아이콘 칸은 흰 판 바탕에 빨간 아이콘, 보조 문구 빨강), `done`이다.
+
+#### ChatMarkdown
+
+AI의 답에 든 마크다운을 그린다. `ChatMessage` 안에 둔다. 스토리: `chat-markdown.stories.tsx`.
+
+- 제목은 `heading-lg` · `heading` 두 단계, 목록 · 인용 · 표 · 코드(CodeBlock) · 굵게 · 기울임 · 취소선 · 링크를 그린다. 글이 흘러드는 중이라 덜 닫힌 서식도 그대로 그린다.
+- HTML을 만들어 넣지 않는다. 답에 든 HTML은 쓴 글자 그대로 보이고, 그림은 불러오지 않고 링크로만 남으며, `http(s)` · `mailto` · `#` · `/` 밖의 주소는 링크가 되지 않는다. 링크 속 링크나 그림은 바깥 링크 하나로 그린다.
+
+#### ConversationList · ConversationListItem
+
+지난 대화 목록이다. 에이전트 페이지의 옆 단과 Monti 창이 같이 쓴다. 스토리: `conversation-list.stories.tsx`.
+
+- 한 줄(36px)에 대화 이름(`label`)과 오른쪽 끝의 흐린 시각(`caption`)이 선다. 지금 연 대화는 `selected` 바탕에 600이다. 목록이 좌우로 10px 나와 서서 글자가 제목과 같은 세로줄에서 시작한다.
+- `onDelete`가 있으면 줄을 가리키거나 키보드 초점이 들어왔을 때만 시각 자리에 지우기 버튼(24px)이 뜨고, 우클릭 메뉴에도 지우기가 선다.
 
 #### ChatInput · ChatPicker
 
 AI에게 보내는 칸과, 그 `+`로 여는 붙일 것 고르기다. 스토리: `chat-input.stories.tsx`.
 
-- `ChatInput`은 흰 판 바탕 묶음이고 모서리는 `rounded-around-2.5`다. 칸은 가리켜도 바뀌지 않고, 안의 버튼만 반응한다. 바깥 초점 고리는 글 칸이나 보내기 버튼에 초점이 있을 때만 서고, 도구 버튼은 제 고리를 그린다.
+- `ChatInput`은 테두리 없는 판 한 장이고 모서리는 `rounded-around-2.5`다. 틀 위(Monti 창)에서는 흰 판(`block`), 흰 판 위(에이전트 페이지)에서는 채운 면(`fill`)이다. 놓인 바탕은 스스로 안다. 칸은 가리켜도 바뀌지 않고, 안의 버튼만 반응한다. 바깥 초점 고리는 글 칸이나 보내기 버튼에 초점이 있을 때만 서고, 도구 버튼은 제 고리를 그린다.
 - 글 칸은 `body` 단계로 최소 44px에서 192px까지 자란다. Enter로 보내고 Shift+Enter로 줄을 바꾼다. 한글처럼 조합 중인 글자의 Enter는 보내지 않는다. 자리 글은 `부탁하기`다.
 - 아래 줄에는 왼쪽에 `toolbar`, 그 오른쪽에 `model`(ModelMenu), 끝에 32px `primary` 보내기 버튼(`ArrowUp`, 빈 글이면 꺼짐)이 선다. `streaming`이면 보내기 자리에 먹색 멈추기 버튼(24px 그림 가운데 12px 네모)이 서고, `allowQueue`면 그 앞에 보내기 버튼이 남아 대기열로 보낸다.
 - 글 칸 위에 `attachments`(ChatAttachment 가로 줄)와 `context`(붙인 것의 Chip, 하나는 144px에서 말줄임)가 선다.
@@ -681,11 +700,12 @@ AI에게 보내는 칸과, 그 `+`로 여는 붙일 것 고르기다. 스토리:
 
 만들기 · 발행 · 지우기처럼 한 번에 실행할 일의 대화 속 승인 상자다. 글의 내용을 고치는 일은 ProposalCard가 맡는다. AI의 요청 하나에 상자 하나이고, 여러 요청을 한 목록으로 묶지 않는다. 스토리: `tool-approval-card.stories.tsx`.
 
-- 흰 판(`block`)이고 모서리는 `rounded-around-3`, 그림자는 없다.
-- 머리 줄(44px)에는 눈(답하기 전에만), 하는 일(`label` 500), 대상(600)이 서고, `onOpen`이 있으면 끝에 `보기 ↗`(24px 투명 버튼)가 서서 대상 글로 간다.
-- 실행할 내용은 `line-soft` 윗선 아래에 좌우 12 · 위아래 10px 안쪽 여백으로 선다. 버튼 줄(52px, `line-soft` 윗선)은 왼쪽에 흐린 `caption` 보조 문구, 오른쪽에 `거절`(투명)과 `승인`(`primary`, 28px)을 둔다. `danger`면 승인이 빨간 글자 버튼이 된다.
+- 테두리와 그림자가 없는 판 한 장이고 모서리는 `rounded-around-3`다. 틀 위(Monti 창)에서는 흰 판(`block`)에 `line-soft` 줄, 흰 판 위(에이전트 페이지)에서는 채운 면(`fill`)에 `line` 줄이다. 놓인 바탕은 스스로 안다.
+- 머리 줄(44px)에는 눈(답하기 전에만)과 물음(`label` 500)만 서고, `onOpen`이 있으면 끝에 `보기 ↗`(24px 투명 버튼)가 서서 대상 글로 간다.
+- 본문은 윗선 아래에 좌우 12 · 위아래 10px 안쪽 여백으로 선다. 맨 위에 대상(`body` 600, 길면 줄을 바꿔 다 보인다), 8px 아래에 언어 · 바뀌는 값 같은 내용(`DetailList`)이 온다. 버튼 줄(52px)은 왼쪽에 흐린 `caption` 덧말, 오른쪽에 `거절`(투명)과 `승인`(`primary`, 28px)을 둔다. `danger`면 승인이 빨간 글자 버튼이 된다. 덧말은 `남은 요청에도 답하면 보내요`처럼 물음과 대상에 없는 말일 때만 두고, 없으면 비운다.
 - 답하기 전에는 눈과 글이 상자 끝에서 12px, 눈이 없는 답한 뒤에는 글이 모두 16px에 선다. 모서리의 버튼은 버튼 상자로 재서 두 변까지 같다: `보기`는 위 · 오른쪽 10px, 버튼 줄 끝은 아래 · 오른쪽 12px, 답한 뒤 누르는 줄은 위 · 왼쪽 6px다.
-- 답한 뒤(`approved` · `rejected`)에는 한 줄로 접힌다(체크 또는 ×, `승인함` · `거절함`, 접기 화살표). 그 줄을 누르면 답한 내용을 다시 펼친다.
+- 답한 뒤(`approved` · `rejected`)에는 한 줄로 접힌다. 물음 대신 한 일의 이름(흐린 `글 발행`)과 대상(600)이 서고 끝에 체크 또는 ×, `승인함` · `거절함`, 접기 화살표가 온다. 한 줄에 다 서지 못하면(Monti 창) 대상이 둘째 줄로 내려간다. 그 줄을 누르면 답한 내용을 다시 펼치고, 대상은 본문 맨 위로 옮겨 선다. 대상도 내용도 덧말도 없으면 펼칠 것이 없어 화살표 없이 글로만 선다.
+- 답을 보내는 중이거나 아직 물어볼 때가 아니면(`disabled`) 두 버튼이 꺼진다. 여러 요청의 답을 함께 보낼 때 먼저 고른 답(`choice`)은 그 버튼이 `fill` 바탕과 체크로 서고, 보내기 전에는 바꿀 수 있다.
 
 #### SuggestedText · SuggestionCard
 

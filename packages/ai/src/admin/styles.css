@@ -1,0 +1,2 @@
+/* 사이트의 관리자 CSS에서 `@monti-cms/admin/styles.css` 뒤에 가져온다. 이 폴더의 클래스 이름을 Tailwind에 알린다. */
+@source ".";

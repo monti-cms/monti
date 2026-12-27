@@ -22,6 +22,8 @@ const ORDER = [
 	"AIChatPanel",
 	"ChatInput",
 	"ChatThread",
+	"ChatMarkdown",
+	"ConversationList",
 	"ModelMenu",
 	"MontiLauncher",
 	"Trace",

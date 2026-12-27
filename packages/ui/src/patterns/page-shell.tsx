@@ -1,6 +1,7 @@
 import { type ComponentProps, createContext, type ReactNode, useContext, useState } from "react";
 import { ScrollArea } from "../components/ui/scroll-area.tsx";
 import { OverlayHostProvider } from "../lib/overlay-host.tsx";
+import { SurfaceProvider } from "../lib/surface.tsx";
 import { cn, focusRing } from "../lib/utils.ts";
 
 /** `WorkspaceShell`에 사이드바가 서 있는지. 사이드바가 제 오른쪽 여백(12px)을 이미 두므로 그 옆의 판은 왼쪽 여백을 겹쳐 두지 않는다. */
@@ -132,43 +133,45 @@ export function PageShell({
 						data-monti-surface="block"
 						className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-block bg-block"
 					>
-						<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-							<ScrollArea layout="page">
-								{header}
-								{tabs}
-								<div
-									data-slot="page-shell-body"
-									// "full"은 좌우 여백까지 본문 칸에 담아 `PageCanvas`가 여백을 덮을 수 있다. 내용의 자리는 같다.
-									className={cn(
-										"flex min-w-0 flex-1 flex-col",
-										// 끝까지 내리면 본문의 마지막 버튼이 떠 있는 막대(아래 16 + 높이 44px)에 가리지 않는다.
-										floatingBar ? "pb-20" : "pb-6",
-										width === "content" ? "max-w-160 gap-8 pt-4" : "-mx-6 px-6",
-									)}
-								>
-									{children}
-								</div>
-							</ScrollArea>
-							{floatingBar ? (
-								<div
-									data-slot="page-shell-floating"
-									className="motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 bottom-4 z-30 flex justify-center duration-150 ease-out *:pointer-events-auto motion-safe:animate-in"
-								>
-									{floatingBar}
-								</div>
-							) : null}
-							{toast ? (
-								<div
-									data-slot="page-shell-toast"
-									className={cn(
-										"motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 z-40 flex justify-center transition-[bottom] duration-150 ease-out *:pointer-events-auto motion-safe:animate-in motion-reduce:transition-none",
-										floatingBar ? "bottom-18" : "bottom-4",
-									)}
-								>
-									{toast}
-								</div>
-							) : null}
-						</div>
+						<SurfaceProvider value="block">
+							<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+								<ScrollArea layout="page">
+									{header}
+									{tabs}
+									<div
+										data-slot="page-shell-body"
+										// "full"은 좌우 여백까지 본문 칸에 담아 `PageCanvas`가 여백을 덮을 수 있다. 내용의 자리는 같다.
+										className={cn(
+											"flex min-w-0 flex-1 flex-col",
+											// 끝까지 내리면 본문의 마지막 버튼이 떠 있는 막대(아래 16 + 높이 44px)에 가리지 않는다.
+											floatingBar ? "pb-20" : "pb-6",
+											width === "content" ? "max-w-160 gap-8 pt-4" : "-mx-6 px-6",
+										)}
+									>
+										{children}
+									</div>
+								</ScrollArea>
+								{floatingBar ? (
+									<div
+										data-slot="page-shell-floating"
+										className="motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 bottom-4 z-30 flex justify-center duration-150 ease-out *:pointer-events-auto motion-safe:animate-in"
+									>
+										{floatingBar}
+									</div>
+								) : null}
+								{toast ? (
+									<div
+										data-slot="page-shell-toast"
+										className={cn(
+											"motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 z-40 flex justify-center transition-[bottom] duration-150 ease-out *:pointer-events-auto motion-safe:animate-in motion-reduce:transition-none",
+											floatingBar ? "bottom-18" : "bottom-4",
+										)}
+									>
+										{toast}
+									</div>
+								) : null}
+							</div>
+						</SurfaceProvider>
 					</main>
 					{sidePanel ? (
 						<div

@@ -4,6 +4,8 @@ When you write code and tests: the acceptance conditions are in `docs/acceptance
 
 When you are the PM drafting acceptance conditions for the owner to approve: follow `docs/acceptance/README.md`. Keep them concise and focused on required domain rules (do not pre-emptively inflate them with speculative edge cases; split large resources into cohesive slices). For any write or public entry point, check the 4 concurrency & security questions there and add only the behavioral contracts that apply under that resource's `경계 · 방어 검증` section.
 
+When delegating implementation as PM, state the goal, locked acceptance conditions, design/Storybook references, and boundaries/constraints—do not micromanage file/class layout or forbid reusing existing components. Let the implementer make technical decisions and report host blockers instead. Never bypass or hand-rebuild an existing `@monti-cms/ui` Storybook pattern to work around a host wrapper: extend the host contract so the reference component is used as designed.
+
 Docs under `docs/`, code comments, test titles and error messages are written in Korean: the owner reads and approves them and writes the code in Korean. Code names, file paths, tokens and commands in them stay as they are in the code. Commit messages and PR titles and descriptions are in English (commitlint enforces it). A `README.md` stays in English with its `README.ko.md` in Korean; when a `README.md` changes, update its `README.ko.md` in the same change. English comments and titles already in the code stay as they are until that code is touched.
 
 Commit messages and PR titles follow Conventional Commits (`type(scope): subject`). The scopes are in `commitlint.config.mjs`; a new package adds its own.

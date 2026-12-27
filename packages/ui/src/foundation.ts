@@ -74,6 +74,7 @@ export {
 	MontiLogo,
 	type MontiLogoProps,
 } from "./primitives/brand.tsx";
+export { ButtonLink, type ButtonLinkProps } from "./primitives/button-link.tsx";
 export { Chip, type ChipProps } from "./primitives/chip.tsx";
 export { CompactTile, type CompactTileProps } from "./primitives/compact-tile.tsx";
 export { Branch, type BranchProps, Divider, type DividerProps } from "./primitives/divider.tsx";

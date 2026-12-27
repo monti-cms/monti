@@ -111,3 +111,37 @@ const storedTransport = new DefaultChatTransport(
 // 에디터 버블용 무상태 임시 채팅 (conversationId 생략)
 const bubbleTransport = new DefaultChatTransport(aiClient.chatTransportOptions());
 ```
+
+## 관리자 화면 (`@monti-cms/ai/admin`)
+
+`@monti-cms/ai/admin`의 기본 내보내기를 `<MontiAdmin />`에 건네고, 관리자 스타일 뒤에 이 패키지의 스타일을 불러옵니다. 서버에는 `@monti-cms/ai/http`가 `/api/ai`에 열려 있어야 합니다.
+
+```tsx
+import { MontiAdmin } from "@monti-cms/admin";
+import aiAdmin from "@monti-cms/ai/admin";
+
+export const Admin = () => <MontiAdmin plugins={[aiAdmin]} />;
+```
+
+```css
+@import "@monti-cms/admin/styles.css";
+@import "@monti-cms/ai/admin.css";
+```
+
+대화 상태 하나를 함께 쓰는 화면 세 개가 더해집니다.
+
+- **`에이전트` 페이지**(`#/p/ai/agent`): AI와 대화하고, 쓰기 작업을 승인하거나 거절하고, 지난 대화를 다시 열거나 삭제합니다.
+- **상태 줄 `Monti` 팝업**: 어느 화면에서든 같은 대화를 이어 갑니다. 답이 흐르는 중에 페이지로 크게 열어도 끊기지 않습니다.
+- **`설정 > AI` 탭**(`#/settings/ai/model`): 사이트의 기본 키와 모델을 고릅니다. 키는 `도구 > API 키`에서 추가합니다.
+
+승인한 쓰기 작업이 끝나면 그 리소스를 보여 주는 관리자 화면이 새로 고쳐집니다. 페이지와 팝업 단추의 배지는 답을 기다리는 승인 요청 수입니다.
+
+서버 주소나 요청 옵션을 바꾸려면 렌더 밖에서 플러그인을 한 번 만듭니다. `createAiClient`와 같은 옵션을 받고, 만들어 둔 클라이언트를 `{ client }`로 넘길 수도 있습니다.
+
+```ts
+import { createAiAdminPlugin } from "@monti-cms/ai/admin";
+
+const aiAdmin = createAiAdminPlugin({ baseUrl: "https://cms.example.com/api/ai", credentials: "include" });
+```
+
+관리자 화면에는 선택 peer 의존성 `@monti-cms/admin`, `@monti-cms/ui`, `@tanstack/react-query`, `lucide-react`, `react`, `react-dom`이 필요합니다. `pnpm --filter @monti-cms/ai dev`는 서버와 AI 공급자 없이 메모리 데이터로 이 화면을 띄웁니다(`?scenario=default|extreme|empty`).

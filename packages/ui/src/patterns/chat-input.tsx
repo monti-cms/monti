@@ -2,9 +2,11 @@ import { ArrowUp } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, type ReactNode, useState } from "react";
 import { Icon } from "../foundation.ts";
 import { isComposingKey } from "../lib/keyboard.ts";
+import { useRaisedSurface } from "../lib/surface.tsx";
 
 // shadcn/ui(base-nova) input-group으로 지은 보내기 칸(AI Elements의 Prompt Input). 바깥 묶음 하나가 채운 면과 초점 고리를 맡고,
 // 안의 글 칸과 보내기 버튼은 고리를 따로 그리지 않아 고리가 겹치지 않는다(InputGroup과 같은 방식).
+// 면은 놓인 바탕과 한 단계 다르다: 틀 바탕(Monti 창)에서는 흰 판, 흰 판(에이전트 페이지)에서는 채운 면이다.
 // 도구 칸(toolbar)에 놓인 버튼은 제 고리를 그리므로, 바깥 고리는 글 칸이나 보내기 버튼에 초점이 있을 때만 선다.
 
 /** 바깥 고리가 서는 때: 글 칸이나 보내기 · 멈추기 버튼에 키보드 초점이 있을 때. */
@@ -43,6 +45,8 @@ export interface ChatInputProps {
 	 */
 	context?: ReactNode;
 	disabled?: boolean;
+	/** 글은 계속 쓸 수 있지만 지금은 보낼 수 없을 때(앞선 요청을 준비하거나 확인하는 짧은 동안). 초점과 쓰던 글이 그대로 남는다. */
+	submitDisabled?: boolean;
 	submitLabel?: string;
 	stopLabel?: string;
 }
@@ -66,9 +70,11 @@ export function ChatInput({
 	model,
 	context,
 	disabled = false,
+	submitDisabled = false,
 	submitLabel = "보내기",
 	stopLabel = "멈추기",
 }: ChatInputProps) {
+	const { face, inner } = useRaisedSurface();
 	const [own, setOwn] = useState(defaultValue);
 	const controlled = value !== undefined;
 	const text = controlled ? value : own;
@@ -80,7 +86,7 @@ export function ChatInput({
 	};
 
 	const submit = () => {
-		if (empty || disabled || (streaming && !allowQueue)) return;
+		if (empty || disabled || submitDisabled || (streaming && !allowQueue)) return;
 		onSubmit(text);
 		if (!controlled) setOwn("");
 	};
@@ -103,81 +109,82 @@ export function ChatInput({
 			<div
 				data-slot="input-group"
 				data-disabled={disabled || undefined}
-				data-monti-surface="block"
-				className={`group/input-group relative flex w-full min-w-0 flex-col rounded-around-2.5 border border-transparent bg-block transition-colors data-disabled:opacity-40 ${GROUP_RING}`}
+				className={`group/input-group relative w-full min-w-0 rounded-around-2.5 border border-transparent ${face} transition-colors data-disabled:opacity-40 ${GROUP_RING}`}
 			>
-				{attachments ? (
-					<div
-						data-slot="chat-input-attachments"
-						className="flex min-w-0 gap-2 overflow-x-auto px-2.5 pt-2.5 [scrollbar-width:none] *:flex-none"
-					>
-						{attachments}
-					</div>
-				) : null}
-				{context ? (
-					<div
-						data-slot="chat-input-context"
-						className="flex min-w-0 flex-wrap items-center gap-1.5 px-2.5 pt-2.5 text-ink-soft text-type-caption *:max-w-36 **:data-[slot=chip-label]:truncate"
-					>
-						{context}
-					</div>
-				) : null}
-				<textarea
-					data-slot="input-group-control"
-					aria-label={label}
-					placeholder={placeholder}
-					value={text}
-					disabled={disabled}
-					rows={1}
-					onChange={(event) => change(event.target.value)}
-					onKeyDown={onKeyDown}
-					className="field-sizing-content max-h-48 min-h-11 w-full min-w-0 resize-none bg-transparent px-3.5 pt-3 pb-1 text-ink text-type-body outline-none placeholder:font-normal placeholder:text-ink-soft disabled:cursor-not-allowed"
-				/>
-				<div
-					data-slot="input-group-addon"
-					data-align="block-end"
-					className="flex w-full items-center gap-2 px-2.5 pt-0.5 pb-2.5"
-				>
-					<div data-slot="chat-input-toolbar" className="flex min-w-0 flex-1 items-center gap-1">
-						{toolbar}
-					</div>
-					{model}
-					{streaming ? (
-						<div className="flex items-center gap-1.5">
-							{allowQueue && !empty && !disabled ? (
-								<button
-									type="submit"
-									data-slot="input-group-button"
-									aria-label={submitLabel}
-									className={`${GROUP_BUTTON} bg-primary text-on-primary`}
-								>
-									<Icon icon={ArrowUp} />
-								</button>
-							) : null}
-							<button
-								type="button"
-								data-slot="input-group-button"
-								aria-label={stopLabel}
-								onClick={onStop}
-								className={`${GROUP_BUTTON} bg-ink text-block`}
-							>
-								{/* 정지 표시: 24px 칸 가운데 12px 네모(시안 10px에서 소유자가 조금 키움). lucide Square는 같은 칸에 18px를 그려 너무 크다. */}
-								<svg viewBox="0 0 24 24" className="size-6" aria-hidden="true">
-									<rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" />
-								</svg>
-							</button>
-						</div>
-					) : (
-						<button
-							type="submit"
-							data-slot="input-group-button"
-							aria-label={submitLabel}
-							disabled={empty || disabled}
-							className={`${GROUP_BUTTON} bg-primary text-on-primary`}
+				<div data-monti-surface={inner} className="flex min-w-0 flex-col">
+					{attachments ? (
+						<div
+							data-slot="chat-input-attachments"
+							className="flex min-w-0 gap-2 overflow-x-auto px-2.5 pt-2.5 [scrollbar-width:none] *:flex-none"
 						>
-							<Icon icon={ArrowUp} />
-						</button>
-					)}
+							{attachments}
+						</div>
+					) : null}
+					{context ? (
+						<div
+							data-slot="chat-input-context"
+							className="flex min-w-0 flex-wrap items-center gap-1.5 px-2.5 pt-2.5 text-ink-soft text-type-caption *:max-w-36 **:data-[slot=chip-label]:truncate"
+						>
+							{context}
+						</div>
+					) : null}
+					<textarea
+						data-slot="input-group-control"
+						aria-label={label}
+						placeholder={placeholder}
+						value={text}
+						disabled={disabled}
+						rows={1}
+						onChange={(event) => change(event.target.value)}
+						onKeyDown={onKeyDown}
+						className="field-sizing-content max-h-48 min-h-11 w-full min-w-0 resize-none bg-transparent px-3.5 pt-3 pb-1 text-ink text-type-body outline-none placeholder:font-normal placeholder:text-ink-soft disabled:cursor-not-allowed"
+					/>
+					<div
+						data-slot="input-group-addon"
+						data-align="block-end"
+						className="flex w-full items-center gap-2 px-2.5 pt-0.5 pb-2.5"
+					>
+						<div data-slot="chat-input-toolbar" className="flex min-w-0 flex-1 items-center gap-1">
+							{toolbar}
+						</div>
+						{model}
+						{streaming ? (
+							<div className="flex items-center gap-1.5">
+								{allowQueue && !empty && !disabled ? (
+									<button
+										type="submit"
+										data-slot="input-group-button"
+										aria-label={submitLabel}
+										className={`${GROUP_BUTTON} bg-primary text-on-primary`}
+									>
+										<Icon icon={ArrowUp} />
+									</button>
+								) : null}
+								<button
+									type="button"
+									data-slot="input-group-button"
+									aria-label={stopLabel}
+									onClick={onStop}
+									className={`${GROUP_BUTTON} bg-ink text-block`}
+								>
+									{/* 정지 표시: 24px 칸 가운데 12px 네모(시안 10px에서 소유자가 조금 키움). lucide Square는 같은 칸에 18px를 그려 너무 크다. */}
+									<svg viewBox="0 0 24 24" className="size-6" aria-hidden="true">
+										<rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" />
+									</svg>
+								</button>
+							</div>
+						) : (
+							<button
+								type="submit"
+								data-slot="input-group-button"
+								aria-label={submitLabel}
+								disabled={empty || disabled || submitDisabled}
+								className={`${GROUP_BUTTON} bg-primary text-on-primary`}
+							>
+								<Icon icon={ArrowUp} />
+							</button>
+						)}
+					</div>
 				</div>
 			</div>
 		</form>

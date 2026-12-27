@@ -24,6 +24,7 @@ export {
 } from "./patterns/block-handle.tsx";
 export { BulkActionBar, type BulkActionBarProps } from "./patterns/bulk-action-bar.tsx";
 export { ChatInput, type ChatInputProps } from "./patterns/chat-input.tsx";
+export { ChatMarkdown, type ChatMarkdownProps } from "./patterns/chat-markdown.tsx";
 export { ChatPicker, type ChatPickerItem, type ChatPickerProps } from "./patterns/chat-picker.tsx";
 export {
 	ChatAttachment,
@@ -70,6 +71,12 @@ export {
 	ToggleButton,
 	type ToggleButtonProps,
 } from "./patterns/controls.tsx";
+export {
+	ConversationList,
+	ConversationListItem,
+	type ConversationListItemProps,
+	type ConversationListProps,
+} from "./patterns/conversation-list.tsx";
 export {
 	DetailItem,
 	type DetailItemProps,

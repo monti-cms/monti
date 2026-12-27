@@ -111,3 +111,37 @@ const storedTransport = new DefaultChatTransport(
 // Stateless editor bubble chat (no conversationId)
 const bubbleTransport = new DefaultChatTransport(aiClient.chatTransportOptions());
 ```
+
+## Admin UI (`@monti-cms/ai/admin`)
+
+Pass the default export of `@monti-cms/ai/admin` to `<MontiAdmin />` and load its styles after the admin's. The server must mount `@monti-cms/ai/http` at `/api/ai`.
+
+```tsx
+import { MontiAdmin } from "@monti-cms/admin";
+import aiAdmin from "@monti-cms/ai/admin";
+
+export const Admin = () => <MontiAdmin plugins={[aiAdmin]} />;
+```
+
+```css
+@import "@monti-cms/admin/styles.css";
+@import "@monti-cms/ai/admin.css";
+```
+
+It adds three screens that share one conversation state:
+
+- **`에이전트` page** (`#/p/ai/agent`): chat with the assistant, approve or reject its write operations, and reopen or delete past chats.
+- **`Monti` status bar popup**: the same conversation on top of any screen. A running answer continues when you expand it to the page.
+- **`설정 > AI` tab** (`#/settings/ai/model`): pick the site default key and model. Keys come from `도구 > API 키`.
+
+When an approved write finishes, the admin screens showing that resource refresh. A badge on the page and the popup button counts the requests waiting for your answer.
+
+For another address or request options, create the plugin once outside of render. It takes the same options as `createAiClient`, or a ready-made client as `{ client }`:
+
+```ts
+import { createAiAdminPlugin } from "@monti-cms/ai/admin";
+
+const aiAdmin = createAiAdminPlugin({ baseUrl: "https://cms.example.com/api/ai", credentials: "include" });
+```
+
+The admin UI needs the optional peers `@monti-cms/admin`, `@monti-cms/ui`, `@tanstack/react-query`, `lucide-react`, `react`, and `react-dom`. `pnpm --filter @monti-cms/ai dev` opens it on in-memory data without a server or an AI provider (`?scenario=default|extreme|empty`).

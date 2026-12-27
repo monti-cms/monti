@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { SurfaceProvider } from "../lib/surface.tsx";
 import { cn } from "../lib/utils.ts";
 import { EditorCornersContext, useMeasuredCorners } from "./editor-corners.ts";
 import { useShellGutter } from "./page-shell.tsx";
@@ -43,7 +44,9 @@ export function EditorShell({
 					data-monti-surface="block"
 					className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-block bg-block"
 				>
-					<EditorCornersContext value={corners}>{children}</EditorCornersContext>
+					<SurfaceProvider value="block">
+						<EditorCornersContext value={corners}>{children}</EditorCornersContext>
+					</SurfaceProvider>
 				</div>
 				{sidePanel ? (
 					<div
