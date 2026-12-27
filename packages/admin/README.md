@@ -36,6 +36,54 @@ A new `fetch`, `headers`, `transport` or `plugins` applies from the next request
 
 The demo app (`pnpm dev`) and the catalog stories run on fixtures in memory instead (`MontiAdminDemo`). `?api=<path>` connects the demo app to a server on the same origin; any other value is ignored.
 
+## Next.js (`@monti-cms/admin/next`)
+
+Server-side pieces for an App Router site (Next.js 16 or later). Use them from server files only.
+
+```tsx
+// lib/monti.ts: `monti` is what `startMonti` returned
+import { attachNextRevalidation } from "@monti-cms/admin/next";
+attachNextRevalidation(monti);
+
+// app/api/[...path]/route.ts
+import { adminRoute } from "@monti-cms/admin/next";
+export const { GET, POST, PATCH, DELETE } = adminRoute(monti);
+
+// app/admin/page.tsx
+import "@monti-cms/admin/styles.css";
+import { AdminPage } from "@monti-cms/admin/next";
+export default function Page() {
+	return <AdminPage baseUrl="/api" />;
+}
+
+// app/layout.tsx, inside <body>
+<PreviewBar />
+
+// a public page
+const entry = await monti.entries.get({ id, locale, draft: await isDraftPreview(monti) });
+```
+
+| Export | |
+|---|---|
+| `adminRoute(monti, { basePath?, cookie? })` | The HTTP API (`@monti-cms/http`, same options) plus two addresses: `GET <basePath>/preview?path=/posts/a` turns draft mode on for a signed-in admin and goes to `path`; `GET <basePath>/preview/exit` turns it off. Paths that leave the site and requests from other sites are refused |
+| `isDraftPreview(monti, { cookieName? })` | Whether this request may see drafts: draft mode is on **and** the admin session is valid. With draft mode off it reads no cookies, so the page stays static. If `adminRoute` got a `cookie.name`, pass the same name |
+| `<PreviewBar apiPath? labels? />` | The bar with the exit link, and `noindex`, while draft mode is on. `apiPath` (default `"/api"`) is where `adminRoute` is |
+| `attachNextRevalidation(monti, { refresh?, settleMs?, onError? })` | Revalidates the whole site after a write visitors can see, at once and again after `settleMs` (default `2000`, `0` for once). `refresh(event)` replaces that and gets every event. Failures go to `onError` only; without it they are silent. Returns the unsubscribe function |
+| `refreshSite({ settleMs? })` | The same two revalidations, called by hand |
+| `<AdminPage baseUrl? credentials? />` | The admin with `noindex` and the screen mode script. It does not import the stylesheet: import `@monti-cms/admin/styles.css` (a Tailwind CSS v4 source, so the site needs `@tailwindcss/postcss`) in the admin page only |
+
+Plugins hold functions, which a server component cannot pass. Wire them in a client component and give it as `children`:
+
+```tsx
+// app/admin/admin.tsx
+"use client";
+import { MontiAdmin } from "@monti-cms/admin";
+export const Admin = () => <MontiAdmin baseUrl="/api" plugins={plugins} />;
+
+// app/admin/page.tsx
+<AdminPage><Admin /></AdminPage>
+```
+
 ## Layout
 
 - `src/app/`: the hash router (`#/c/:collection?folder&q&page`, `#/c/:collection/:id?locale&template`, `#/media?folder&file`, `#/trash`, `#/tools/:tab`, `#/settings/:tab`, `#/sign-in`; search values checked with zod, wrong values dropped), the minimal React Query `AdminFrame` sidebar shell, and `MontiAdmin`, which wires the HTTP client, the query cache, language and tooltips. `MontiAdminDemo` wires the in-memory client instead (`?scenario=`, `?delay=<ms>`, `?signedOut=1`, `?dev=0`); the public entry never reaches it or the fixtures (`public-entry-no-demo-code` in `.dependency-cruiser.cjs`).
