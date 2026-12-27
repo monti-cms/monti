@@ -6,35 +6,68 @@ import { schema } from "@/lib/schema";
 export const locales = schema.locales;
 export const sourceLocale = locales[0];
 
-/** 언어의 이름을 그 언어로: `한국어`, `English`, `日本語`. */
+/**
+ * 언어 코드의 표준 표기(BCP 47): `en_US`는 `en-US`다. 스키마는 표준이 아닌 코드도 받으므로, 언어로 읽을 수 없는 코드는 `undefined`다.
+ * `Intl`과 `lang` · `hreflang` 속성에는 코드 대신 이것을 준다.
+ */
+export function languageTag(locale: string): string | undefined {
+	try {
+		return Intl.getCanonicalLocales(locale.replaceAll("_", "-"))[0];
+	} catch {
+		return undefined;
+	}
+}
+
+/** 언어의 이름을 그 언어로: `한국어`, `English`, `日本語`. 이름을 알 수 없는 코드는 그대로 적는다. */
 function nameOf(locale: string): string {
-	return new Intl.DisplayNames(locale, { type: "language" }).of(locale) ?? locale;
+	const tag = languageTag(locale);
+	if (tag === undefined) return locale;
+	try {
+		return new Intl.DisplayNames(tag, { type: "language" }).of(tag) ?? locale;
+	} catch {
+		// `en-x-blog`처럼 확장이 붙은 표기는 표준이어도 이름을 찾지 못한다.
+		return locale;
+	}
+}
+
+/** 주소에 쓰는 언어 코드. 주소에 쓸 수 없는 글자(`?`, `#`, 한글 등)는 인코딩한다. */
+export function segmentOf(locale: string): string {
+	return encodeURIComponent(locale.toWellFormed());
 }
 
 /** 어떤 언어에서의 주소. `path`는 언어를 뺀 주소(`""`, `"/posts"`)다. */
 export function pathIn(locale: string, path: string): string {
-	const prefix = locale === sourceLocale ? "" : `/${locale}`;
+	const prefix = locale === sourceLocale ? "" : `/${segmentOf(locale)}`;
 	return `${prefix}${path}` || "/";
 }
 
-/** 주소의 언어. 언어가 없으면 원문이고, 사이트에 없는 언어면 404다. 원문은 접두사가 없어 `/ko/…`도 없는 주소다. */
-export function localeOf(code?: string): string {
-	if (code === undefined) return sourceLocale;
-	if (code === sourceLocale || !locales.includes(code)) notFound();
-	return code;
+/**
+ * 주소의 첫 칸이 가리키는 번역의 언어. 같은 주소라도 Next.js가 레이아웃에는 인코딩된 채로, 페이지에는 풀어서 넘기기도 해 둘 다 받는다.
+ * 원문은 접두사가 없어 여기 없다.
+ */
+function translationAt(segment: string): string | undefined {
+	return locales.find((locale) => locale !== sourceLocale && [locale, segmentOf(locale)].includes(segment));
+}
+
+/** 주소의 언어. 언어가 없으면 원문이고, 사이트에 없는 언어면 404다. `/ko/…`처럼 원문의 코드를 붙인 주소도 없는 주소다. */
+export function localeOf(segment?: string): string {
+	if (segment === undefined) return sourceLocale;
+	return translationAt(segment) ?? notFound();
 }
 
 /**
  * 레이아웃이 문서에 적을 언어. 레이아웃이 404를 내면 Next.js가 사이트의 404 페이지를 그리지 못하므로, 없는 언어는 원문으로 그리고
  * 거절은 그 아래 페이지(`localeOf`)에 맡긴다.
  */
-export function frameLocale(code?: string): string {
-	return code !== undefined && locales.includes(code) ? code : sourceLocale;
+export function frameLocale(segment?: string): string {
+	return (segment !== undefined && translationAt(segment)) || sourceLocale;
 }
 
 /** 언어 전환 링크 하나. */
 export interface LanguageLink {
 	locale: string;
+	/** `lang`과 `hreflang`에 적는 표준 표기. */
+	tag: string | undefined;
 	name: string;
 	href: string;
 	current: boolean;
@@ -44,8 +77,9 @@ export interface LanguageLink {
 export function languageLinks(locale: string, paths: Record<string, string>): LanguageLink[] {
 	return locales.map((code) => ({
 		locale: code,
+		tag: languageTag(code),
 		name: nameOf(code),
-		href: paths[code] ?? pathIn(code, ""),
+		href: Object.hasOwn(paths, code) ? paths[code] : pathIn(code, ""),
 		current: code === locale,
 	}));
 }

@@ -60,14 +60,19 @@ to leave the preview. Visitors keep seeing what is published. Publishing refresh
 ## Media files
 
 Files are kept in `.monti/files`. Uploads are JPEG, PNG, WebP, GIF, AVIF, PDF, ZIP, plain text and CSV, up to 10 MiB. The admin gets an upload
-address signed with `MONTI_SECRET` for one file of one type and size, good for 10 minutes; a stored file is never overwritten. Images are shown
-in the page and everything else is a download. SVG and HTML are refused, since they could run scripts on the site.
+address signed with `MONTI_SECRET` for one file of one type and size, good for 10 minutes and for one try. A stored file is never
+overwritten, and the address of a removed one does not work again. Images are shown in the page and everything else is a download. SVG and
+HTML are refused, since they could run scripts on the site.
 
 `pnpm files:clean` removes files nothing uses any more; run it on a schedule. On a host with no lasting disk, or with several servers, use
 [`@monti-cms/storage-s3`](../../packages/storage-s3) in `monti.config.ts` instead.
 
-`pnpm monti data export` writes the content as JSON, without the media files: copy the folder too. The backup and restore with files
-of [`@monti-cms/transfer`](../../packages/transfer) (`exportTo`, `importFrom`) need a storage with full `https://` addresses.
+To back up the site, back up the database (`pg_dump`) and copy the media folder, together: neither is enough without the other.
+
+`pnpm monti data export` writes the content as JSON. It has only the details of the media, so `data import` registers no media and takes
+them out of the entries, even with the folder copied along. `exportTo` and `importFrom` of
+[`@monti-cms/transfer`](../../packages/transfer) carry the files too, but need media and upload addresses that start with `http://` or
+`https://`; this storage gives addresses within the site (`/media/…`), so they do not work with it.
 
 ## Settings
 

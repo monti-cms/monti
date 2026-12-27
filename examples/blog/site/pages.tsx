@@ -17,7 +17,7 @@ import {
 	textOf,
 } from "./content";
 import { SitePage } from "./frame";
-import { locales, pathIn, sourceLocale } from "./locales";
+import { languageTag, locales, pathIn, sourceLocale } from "./locales";
 import { wordsOf } from "./words";
 
 // 사이트의 페이지. 언어 하나를 받아 그린다. 원문은 `app/(site)`가, 번역은 `app/[locale]`이 그 언어로 부른다.
@@ -33,10 +33,16 @@ function listPaths(path: "" | "/posts"): Record<string, string> {
 	return Object.fromEntries(locales.map((locale) => [locale, pathIn(locale, path)]));
 }
 
-/** 이 페이지의 대표 주소와, 다른 언어에 같은 페이지가 있으면 그 주소들. */
+/** 이 페이지의 대표 주소와, 다른 언어에 같은 페이지가 있으면 그 주소들. 표준 표기가 없는 언어는 검색 엔진이 읽지 못해 뺀다. */
 function addressesOf(locale: string, paths: Record<string, string>): Metadata["alternates"] {
-	const languages = { ...paths, ...(paths[sourceLocale] ? { "x-default": paths[sourceLocale] } : {}) };
-	return { canonical: paths[locale], languages: Object.keys(paths).length > 1 ? languages : undefined };
+	const canonical = paths[locale];
+	if (Object.keys(paths).length < 2) return { canonical };
+	const tagged = Object.entries(paths).flatMap(([code, path]) => {
+		const tag = languageTag(code);
+		return tag === undefined ? [] : [[tag, path]];
+	});
+	const source = Object.hasOwn(paths, sourceLocale) ? [["x-default", paths[sourceLocale]]] : [];
+	return { canonical, languages: Object.fromEntries([...tagged, ...source]) };
 }
 
 /** 첫 페이지와 글 목록의 메타데이터. 첫 페이지의 제목은 사이트 이름뿐이다. */
@@ -60,11 +66,13 @@ export async function entryMetadata(collection: Collection, slug: string, locale
 	};
 }
 
-/** 발행한 날. 아직 발행하지 않은 글(미리보기에서만 보인다)은 초안이라고 적는다. */
+/** 발행한 날. 언어로 읽을 수 없는 코드면 사이트의 글(`wordsOf`)처럼 한국어로 적는다. 아직 발행하지 않은 글(미리보기에서만 보인다)은 초안이라고 적는다. */
 function PublishedDate({ entry, locale }: { entry: MontiEntry; locale: string }) {
 	const date = entry.published_at;
 	if (date === null) return <span>{wordsOf(locale).draft}</span>;
-	const text = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: TIME_ZONE }).format(date);
+	const text = new Intl.DateTimeFormat(languageTag(locale) ?? "ko", { dateStyle: "long", timeZone: TIME_ZONE }).format(
+		date,
+	);
 	return <time dateTime={date.toISOString()}>{text}</time>;
 }
 

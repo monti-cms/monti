@@ -14,8 +14,8 @@ export function Top({ home, label, links }: { home: string; label: string; links
 					<Link
 						key={link.locale}
 						href={link.href}
-						hrefLang={link.locale}
-						lang={link.locale}
+						hrefLang={link.tag}
+						lang={link.tag}
 						aria-current={link.current ? "page" : undefined}
 					>
 						{link.name}

@@ -2,7 +2,7 @@ import { PreviewBar } from "@monti-cms/admin/next";
 import type { ReactNode } from "react";
 import "../app/site.css";
 import config from "@/monti.config";
-import { languageLinks, locales, pathIn, sourceLocale } from "./locales";
+import { languageLinks, languageTag, locales, pathIn, segmentOf, sourceLocale } from "./locales";
 import { PickLocale } from "./not-found";
 import { Top } from "./top";
 import { wordsOf } from "./words";
@@ -17,7 +17,7 @@ export const siteMetadata = {
 export function SiteFrame({ lang, children }: { lang: string; children: ReactNode }) {
 	const words = wordsOf(lang);
 	return (
-		<html lang={lang}>
+		<html lang={languageTag(lang)}>
 			<body className="site">
 				{children}
 				<PreviewBar apiPath="/admin/api" labels={{ preview: words.preview, exit: words.exitPreview }} />
@@ -59,7 +59,7 @@ export function NotFound() {
 	return (
 		<PickLocale
 			source={notFoundIn(sourceLocale)}
-			pages={Object.fromEntries(translated.map((locale) => [locale, notFoundIn(locale)]))}
+			pages={Object.fromEntries(translated.map((locale) => [segmentOf(locale), notFoundIn(locale)]))}
 		/>
 	);
 }

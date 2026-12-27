@@ -1,6 +1,6 @@
 import { Readable } from "node:stream";
 import { isAllowedType, isFileKey, isInlineType } from "@/lib/files/policy";
-import { openStored, type StoreFailure, storeUpload } from "@/lib/files/storage";
+import { localFiles, openStored, type StoredFile, type StoreFailure, storeUpload } from "@/lib/files/storage";
 import { verifiedTicket } from "@/lib/files/ticket";
 import config from "@/monti.config";
 
@@ -10,16 +10,20 @@ interface Context {
 	params: Promise<{ key: string }>;
 }
 
-const FAILURES: Record<StoreFailure, number> = { taken: 409, "wrong-size": 400 };
+const FAILURES: Record<StoreFailure, number> = { spent: 409, "wrong-size": 400 };
+
+/** 미디어를 이 폴더에 두는 사이트인지. 저장소를 끄거나 다른 것으로 바꾸면 이 주소는 닫힌다. */
+const isOpen = config.storage === localFiles;
 
 function refuse(status: number): Response {
 	return new Response(null, { status, headers: { "cache-control": "no-store" } });
 }
 
 /** 저장된 형식만 믿는다. 이미지가 아니면 내려받게 하고, 어떤 파일도 이 사이트의 출처로 스크립트를 실행하지 못하게 막는다. */
-function headersOf(mime: string): Record<string, string> {
+function headersOf({ mime, size }: StoredFile): Record<string, string> {
 	return {
 		"content-type": isAllowedType(mime) ? mime : "application/octet-stream",
+		"content-length": String(size),
 		"content-disposition": isInlineType(mime) ? "inline" : "attachment",
 		"content-security-policy": "default-src 'none'; sandbox",
 		"x-content-type-options": "nosniff",
@@ -30,9 +34,9 @@ function headersOf(mime: string): Record<string, string> {
 
 async function serve({ params }: Context, withBody: boolean): Promise<Response> {
 	const { key } = await params;
-	const stored = config.storage !== undefined && isFileKey(key) ? await openStored(key) : null;
+	const stored = isOpen && isFileKey(key) ? await openStored(key) : null;
 	if (stored === null) return refuse(404);
-	const headers = headersOf(stored.mime);
+	const headers = headersOf(stored);
 	if (!withBody) {
 		await stored.handle.close();
 		return new Response(null, { headers });
@@ -51,7 +55,7 @@ export function HEAD(_request: Request, context: Context): Promise<Response> {
 
 export async function PUT(request: Request, { params }: Context): Promise<Response> {
 	const { key } = await params;
-	if (config.storage === undefined || !isFileKey(key)) return refuse(404);
+	if (!isOpen || !isFileKey(key)) return refuse(404);
 	const ticket = verifiedTicket(key, new URL(request.url).searchParams);
 	if (ticket === null) return refuse(403);
 	if (request.headers.get("content-type") !== ticket.mime) return refuse(415);

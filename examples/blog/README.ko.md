@@ -58,15 +58,18 @@ pnpm start
 ## 미디어 파일
 
 파일은 `.monti/files`에 있다. JPEG, PNG, WebP, GIF, AVIF, PDF, ZIP, 일반 텍스트, CSV를 10 MiB까지 받는다. 관리자는 `MONTI_SECRET`으로
-서명된 업로드 주소를 받는다. 주소 하나로 정해진 형식과 크기의 파일 하나만 10분 안에 올릴 수 있고, 저장된 파일은 덮어쓰지 못한다. 이미지는
-페이지에 보이고 나머지는 내려받게 한다. SVG와 HTML은 사이트에서 스크립트를 실행할 수 있어 받지 않는다.
+서명된 업로드 주소를 받는다. 주소 하나로 정해진 형식과 크기의 파일 하나를 10분 안에 한 번만 올릴 수 있다. 저장된 파일은 덮어쓰지
+못하고, 지운 파일은 같은 주소로 다시 올리지 못한다. 이미지는 페이지에 보이고 나머지는 내려받게 한다. SVG와 HTML은 사이트에서
+스크립트를 실행할 수 있어 받지 않는다.
 
 `pnpm files:clean`은 더는 쓰지 않는 파일을 지운다. 주기적으로 실행한다. 디스크가 남지 않는 호스트나 서버가 여럿인 곳에서는
 `monti.config.ts`에서 [`@monti-cms/storage-s3`](../../packages/storage-s3)로 바꾼다.
 
-`pnpm monti data export`는 콘텐츠를 JSON으로 쓰고 미디어 파일은 담지 않는다. 폴더도 함께 복사한다. 파일까지 담는
-[`@monti-cms/transfer`](../../packages/transfer)의 백업과 복원(`exportTo`, `importFrom`)은 `https://`로 시작하는 전체 주소를 주는 저장소가
-있어야 한다.
+사이트를 백업하려면 DB 백업(`pg_dump`)과 미디어 폴더 복사를 함께 한다. 하나만으로는 되살릴 수 없다.
+
+`pnpm monti data export`는 콘텐츠를 JSON으로 쓴다. 미디어는 정보만 담겨, 이 JSON과 폴더를 함께 옮겨도 `data import`는 미디어를 등록하지
+않고 글에서 그 미디어를 뺀다. 파일까지 옮기는 [`@monti-cms/transfer`](../../packages/transfer)의 `exportTo`와 `importFrom`은 미디어와
+업로드의 주소가 `http://`나 `https://`로 시작해야 한다. 이 저장소는 `/media/…`처럼 사이트 안의 주소를 주므로 쓸 수 없다.
 
 ## 설정
 

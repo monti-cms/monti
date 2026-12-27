@@ -19,6 +19,10 @@ export function isFileKey(key: string): boolean {
 	return FILE_KEY.test(key);
 }
 
+export function assertFileKey(key: string): void {
+	if (!isFileKey(key)) throw new MontiError("BAD_REQUEST", "올바른 파일 키가 아니다");
+}
+
 export function isAllowedType(mime: string): boolean {
 	return INLINE_TYPES.has(mime) || DOWNLOAD_TYPES.has(mime);
 }
@@ -30,6 +34,6 @@ export function isInlineType(mime: string): boolean {
 /** 받지 않는 형식이나 크기면 관리자에게 보일 이유와 함께 거절한다. */
 export function assertAcceptable({ mime, size }: { mime: string; size: number }): void {
 	if (!isAllowedType(mime)) throw new MontiError("BAD_REQUEST", `받지 않는 파일 형식이다: ${mime || "알 수 없음"}`);
-	if (size < 1 || size > MAX_FILE_SIZE)
+	if (!Number.isInteger(size) || size < 1 || size > MAX_FILE_SIZE)
 		throw new MontiError("BAD_REQUEST", "파일은 1바이트부터 10 MiB까지 올릴 수 있다");
 }
