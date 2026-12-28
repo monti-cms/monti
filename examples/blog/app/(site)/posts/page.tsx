@@ -1,4 +1,5 @@
-import { listMetadata, localeOf, Posts } from "@/site/pages";
+import { localeOf } from "@/site/locales";
+import { listMetadata, Posts } from "@/site/pages";
 
 export const generateMetadata = () => listMetadata(localeOf(), "/posts");
 

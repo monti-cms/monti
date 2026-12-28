@@ -1,87 +1,202 @@
-/*
- * The example site's looks: enough to read. Every rule sits under `.site` (the site's own layout): a bare `main { … }` would reach the admin's
- * page too, which is a page of this same app. The admin brings its own stylesheet, which touches nothing outside the admin.
- */
+/* 예제 사이트의 모양. 모든 규칙을 사이트의 문서(`.site`) 아래에 두어 관리자에 걸리지 않게 한다. */
 .site {
 	max-width: 680px;
 	margin: 0 auto;
 	padding: 24px 20px 96px;
+	color: #1c1b19;
+	background: #fff;
 	font:
 		17px / 1.75 system-ui,
 		sans-serif;
-	color: #1c1b19;
-}
-.site h1 {
-	font-size: 32px;
-	line-height: 1.3;
-	margin: 0 0 16px;
+	overflow-wrap: break-word;
 }
 .site a {
 	color: inherit;
+	text-underline-offset: 3px;
 }
-.site img {
-	border-radius: 6px;
-}
-.site pre {
-	overflow-x: auto;
-	padding: 12px 16px;
-	border-radius: 6px;
-	background: #f1efe9;
-	font-size: 14px;
-}
-.site table {
-	border-collapse: collapse;
-	width: 100%;
-}
-.site th,
-.site td {
-	border: 1px solid #dcd8cf;
-	padding: 6px 10px;
-	text-align: left;
+.site h1 {
+	margin: 0 0 16px;
+	font-size: 32px;
+	line-height: 1.3;
 }
 .site .top,
-.site .top span {
+.site .top nav,
+.site .meta {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 12px;
+	gap: 4px 12px;
 }
 .site .top {
 	justify-content: space-between;
-	margin-bottom: 32px;
+	margin-bottom: 40px;
 	font-size: 14px;
 }
+.site .top a {
+	text-decoration: none;
+}
+.site .top .name,
 .site .top [aria-current] {
 	font-weight: 600;
 }
-.site .meta {
-	display: flex;
-	gap: 12px;
-	color: #6f6b62;
+.site .meta,
+.site .posts time,
+.site .posts span {
+	color: #6b675e;
 	font-size: 14px;
 }
-.site .rows {
-	list-style: none;
+.site .posts {
+	margin: 0 0 24px;
 	padding: 0;
+	list-style: none;
 }
-.site .rows li {
+.site .posts li {
 	display: flex;
 	justify-content: space-between;
+	align-items: baseline;
 	gap: 16px;
-	padding: 8px 0;
+	padding: 10px 0;
 	border-bottom: 1px solid #eae7e0;
 }
-.site .rows time {
-	color: #6f6b62;
-	font-size: 14px;
-	white-space: nowrap;
+.site .posts time,
+.site .posts span {
+	flex: none;
 }
-.site .toc ol {
-	list-style: none;
+.site .cover {
+	display: block;
+	width: 100%;
+	height: auto;
+	margin: 24px 0;
+	border-radius: 8px;
+}
+.site .toc {
+	margin: 24px 0;
 	padding: 12px 16px;
-	border-radius: 6px;
+	border-radius: 8px;
 	background: #f6f4ee;
 	font-size: 15px;
 }
-.site .toc li[data-depth="1"] {
+.site .toc ol {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.site .toc [data-level="3"] {
 	padding-left: 16px;
+}
+.site .toc [data-level="4"],
+.site .toc [data-level="5"],
+.site .toc [data-level="6"] {
+	padding-left: 32px;
+}
+
+/* 본문: `<MontiDoc />`가 그리는 스타일 없는 HTML. */
+.site .body :is(h1, h2, h3, h4, h5, h6) {
+	margin: 40px 0 12px;
+	line-height: 1.4;
+	scroll-margin-top: 16px;
+}
+.site .body h1 {
+	font-size: 28px;
+}
+.site .body h2 {
+	font-size: 24px;
+}
+.site .body h3 {
+	font-size: 20px;
+}
+.site .body :is(h4, h5, h6) {
+	font-size: 17px;
+}
+.site .body [data-align="center"] {
+	margin-inline: auto;
+	text-align: center;
+}
+.site .body [data-align="right"] {
+	margin-left: auto;
+	text-align: right;
+}
+.site .body figure {
+	margin-block: 24px;
+	margin-left: 0;
+	margin-right: 0;
+}
+.site .body figure[data-align="center"] {
+	margin-inline: auto;
+}
+.site .body figure[data-align="right"] {
+	margin-left: auto;
+}
+.site .body img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	border-radius: 8px;
+}
+.site .body figure[data-align="center"] img {
+	margin-inline: auto;
+}
+.site .body figure[data-align="right"] img {
+	margin-left: auto;
+}
+.site .body figure[style*="width"] img {
+	width: 100%;
+}
+.site .body figcaption {
+	margin-top: 8px;
+	color: #6b675e;
+	font-size: 14px;
+	text-align: center;
+}
+.site .body blockquote {
+	margin: 24px 0;
+	padding-left: 16px;
+	border-left: 3px solid #dcd8cf;
+	color: #55524a;
+}
+.site .body code {
+	padding: 2px 5px;
+	border-radius: 4px;
+	background: #f1efe9;
+	font-size: 0.875em;
+}
+.site .body pre {
+	padding: 12px 16px;
+	border-radius: 8px;
+	background: #f1efe9;
+	overflow-x: auto;
+}
+.site .body pre code {
+	padding: 0;
+	background: none;
+}
+.site .body table {
+	width: 100%;
+	border-collapse: collapse;
+}
+.site .body :is(th, td) {
+	padding: 6px 10px;
+	border: 1px solid #dcd8cf;
+	text-align: left;
+}
+.site .body hr {
+	margin: 32px 0;
+	border: 0;
+	border-top: 1px solid #dcd8cf;
+}
+.site .body [data-monti-checklist] {
+	padding-left: 0;
+	list-style: none;
+}
+.site .body [data-monti-checklist] > li {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+}
+.site .body [data-monti-checklist] > li > p {
+	margin: 0;
+}
+.site .body [data-monti-footnotes] {
+	margin-top: 48px;
+	border-top: 1px solid #dcd8cf;
+	font-size: 14px;
 }

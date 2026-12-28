@@ -1,38 +1,27 @@
-import { defineSchema } from "@monti-cms/core";
+import type { Schema } from "@monti-cms/core";
 
-// The site's structure. The admin's settings write this file on the dev server, so it holds values only, no code.
-export default defineSchema({
-	locales: {
-		source: "ko",
-		list: [
-			{ code: "ko", name: "한국어" },
-			{ code: "en", name: "English" },
-			{ code: "ja", name: "日本語" },
-		],
-		prefix: "exceptSource",
-	},
+// 사이트의 구조: 언어(첫 번째가 원문)와 컬렉션. 개발 서버에서는 관리자의 설정이 이 파일을 고쳐 쓰므로 값만 둔다.
+export default {
+	locales: ["ko", "en", "ja"],
 	collections: {
 		post: {
-			kind: "document",
-			path: "/posts/:slug",
+			label: "글",
+			body: true,
 			fields: {
-				title: { kind: "text", required: true },
-				slug: { kind: "slug", required: true },
-				summary: { kind: "text", max: 120, locale: "perLocale" },
-				subtitle: { kind: "text" },
-				cover: { kind: "media", accept: "image" },
-				category: { kind: "relation", to: "category" },
+				title: { type: "text", label: "제목", required: true },
+				summary: { type: "text", label: "요약", max: 120 },
+				cover: { type: "media", label: "표지" },
+				category: { type: "relation", label: "카테고리", to: "category" },
 			},
 		},
 		memo: {
-			kind: "document",
-			path: "/notes/:slug",
-			fields: { title: { kind: "text", required: true }, slug: { kind: "slug", required: true } },
+			label: "메모",
+			body: true,
+			fields: { title: { type: "text", label: "제목", required: true } },
 		},
 		category: {
-			kind: "item",
-			path: "/categories/:slug",
-			fields: { title: { kind: "text", required: true }, slug: { kind: "slug", required: true } },
+			label: "카테고리",
+			fields: { title: { type: "text", label: "이름", required: true } },
 		},
 	},
-});
+} satisfies Schema;

@@ -1,6 +1,7 @@
-import { Entry, entryMetadata, localeOf } from "@/site/pages";
+import { localeOf } from "@/site/locales";
+import { Article, entryMetadata } from "@/site/pages";
 
-// No page is made at build time; each is made when it is first asked for and kept until something is published.
+// 빌드할 때는 만들지 않고, 처음 열 때 만들어 다음 발행까지 저장해 둔다.
 export const generateStaticParams = async () => [];
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
@@ -8,5 +9,5 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 }
 
 export default async function Page({ params }: { params: Promise<{ slug: string }> }) {
-	return <Entry collection="memo" slug={(await params).slug} locale={localeOf()} />;
+	return <Article collection="memo" slug={(await params).slug} locale={localeOf()} />;
 }

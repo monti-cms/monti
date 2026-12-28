@@ -1,35 +1,85 @@
 # The example blog
 
-A blog on Next.js with Monti mounted on it the way [`@monti-cms/next`](../../packages/next) says: posts (`/posts/:slug`), notes (`/notes/:slug`)
-and categories (`/categories/:slug`), in Korean with English and Japanese translations (`/en/…`, `/ja/…`). The repo's flow tests
-(`pnpm test:e2e`) run on this app, so what is shown here is what is tested.
+A complete CMS site on Next.js with Monti: posts (`/posts/:slug`), notes (`/notes/:slug`) and categories (`/categories/:slug`), in Korean
+with English and Japanese translations (`/en/…`, `/ja/…`). The admin is at `/admin`. All it needs is Node.js 24 and PostgreSQL: media files go
+to a folder on this machine.
 
 ## Run it
 
+On the dev server:
+
 ```sh
-cp .env.example .env.local      # DATABASE_URL (Postgres) and MONTI_SECRET
-pnpm --filter @monti-cms/admin build:styles   # inside this repo only: the admin's stylesheet is a built file
-pnpm db:setup                   # the tables
+createdb monti_blog
+cp .env.example .env.local      # DATABASE_URL, and MONTI_SECRET (openssl rand -hex 32)
 pnpm dev                        # http://localhost:3000, the admin at /admin
+pnpm monti admin create --email you@example.com   # the one admin account; asks for the password
 ```
 
-`pnpm dev` is the dev server: the admin opens without signing in on this machine, and its settings write `monti.schema.ts`.
-`pnpm build && pnpm start` is a live site: it asks to sign in (the first visit makes the admin) and structure is locked. The build draws the
-first page and the list of posts, so it needs the database.
+`pnpm dev` keeps the database's tables in step with `monti.schema.ts` when it starts, and the admin's settings write `monti.schema.ts` and the
+site's name in `monti.config.ts`.
+
+As a live site, on a database of its own:
+
+```sh
+pnpm db:migrate                 # the tables, from migrations/*.sql
+pnpm monti admin create --email you@example.com
+pnpm build                      # draws the first page and the list of posts, so it needs the database
+pnpm start
+```
+
+Create the admin before the site is open to others: until there is one, anyone who reaches the API can create it. The structure is locked on a
+live site.
+
+Use two databases, one for `pnpm dev` and one for the live site. `pnpm dev` changes tables directly, so a migration for the same change fails
+on that database. After changing the structure, run `pnpm db:generate <name>`, commit the new file in `migrations/`, and run `pnpm db:migrate`
+where the site is live.
+
+## Preview a draft
+
+While signed in to the admin, open `/admin/api/preview?path=/posts/<slug>`. The site then shows drafts, only to you, with a bar at the bottom
+to leave the preview. Visitors keep seeing what is published. Publishing refreshes the cached pages.
 
 ## What is where
 
 | File | What it is |
 |---|---|
-| `monti.schema.ts` | The site's structure: collections, fields, public addresses, languages. Values only: the admin writes it back |
-| `monti.config.ts` | How the site runs Monti: the database, the sign-in, where media files go |
-| `lib/monti.ts` | Opens Monti once: `monti` for the admin API, `reader` for the pages |
-| `app/admin/page.tsx` | The admin. The folder's name is its address |
-| `app/admin/api/[...path]/route.ts` | The admin's API, the media files, the preview's on and off |
-| `app/(site)/…` | The site's pages, for Korean; `app/[locale]/…` for the translations |
-| `app/(site)/not-found.tsx`, `app/[locale]/not-found.tsx`, `app/[locale]/[...rest]/page.tsx` | The page of an address with nothing at it, inside the site's frame |
-| `site/pages.tsx` | What those pages draw, and their search and share values (`generateMetadata`) |
-| `site/frame.tsx` | The document, and the top line each page draws: the site's name and its languages, each going to the same post in that language |
-| `app/site.css` | The site's looks, all under `.site` so they do not reach the admin's page |
+| `monti.schema.ts` | The site's structure: languages (the first is the source) and collections. Values only: the admin writes it back |
+| `monti.config.ts` | How the site runs Monti: its name, the media storage, the plugins (publication history, export and import) |
+| `migrations/` | The SQL that makes the collections' tables on a live site |
+| `instrumentation.ts` | Brings the dev database's tables in step when the dev server starts |
+| `lib/monti.ts`, `lib/db.ts` | Monti and the database connection, used by the admin API and the pages; publishing refreshes the pages |
+| `lib/files/` | The local folder storage: which files it takes, the signed upload addresses, reading and writing |
+| `app/media/[key]/route.ts` | Serves the media files, and takes uploads to a signed address |
+| `app/admin/` | The admin with the publication history screen, its styles (Tailwind CSS v4), and its API |
+| `app/(site)/…`, `app/[locale]/…` | The site's pages: Korean, and the translations |
+| `site/content.ts` | What the pages read from Monti: published entries, or drafts in a preview |
+| `site/pages.tsx`, `site/frame.tsx` | What the pages draw, and the document around them |
+| `site/locales.ts`, `site/words.ts` | The languages' addresses, and the site's own words in each language |
+| `app/site.css` | The site's looks, all under `.site` so they do not reach the admin |
 
-`SITE_URL` is where the site is on the web: the addresses a page names whole (its canonical one, the other languages') start with it. Media files go to `.monti/files` on this machine (`MONTI_FILES` moves it); `MONTI_STORAGE=off` runs the site with no storage. `MONTI_WEBHOOK` names an address every event is posted to (a search index, a deploy hook); a delivery that fails is in the admin's activity log, to send again. `MONTI_REFRESH_DOWN` is the flow tests' own: while the file it names is there, refreshing the cached pages fails (`lib/monti.ts`).
+## Media files
+
+Files are kept in `.monti/files`. Uploads are JPEG, PNG, WebP, GIF, AVIF, PDF, ZIP, plain text and CSV, up to 10 MiB. The admin gets an upload
+address signed with `MONTI_SECRET` for one file of one type and size, good for 10 minutes and for one try. A stored file is never
+overwritten, and the address of a removed one does not work again. Images are shown in the page and everything else is a download. SVG and
+HTML are refused, since they could run scripts on the site.
+
+`pnpm files:clean` removes files nothing uses any more; run it on a schedule. On a host with no lasting disk, or with several servers, use
+[`@monti-cms/storage-s3`](../../packages/storage-s3) in `monti.config.ts` instead.
+
+To back up the site, back up the database (`pg_dump`) and copy the media folder, together: neither is enough without the other.
+
+`pnpm monti data export` writes the content as JSON. It has only the details of the media, so `data import` registers no media and takes
+them out of the entries, even with the folder copied along. `exportTo` and `importFrom` of
+[`@monti-cms/transfer`](../../packages/transfer) carry the files too, but need media and upload addresses that start with `http://` or
+`https://`; this storage gives addresses within the site (`/media/…`), so they do not work with it.
+
+## Settings
+
+| Variable | What it does |
+|---|---|
+| `DATABASE_URL` | The PostgreSQL address. Required |
+| `MONTI_SECRET` | At least 32 characters. Signs upload addresses and encrypts stored keys. Without it the site runs, but takes no uploads |
+| `SITE_URL` | Where the site is on the web, for the addresses its pages name whole. With `https`, the sign-in cookie is sent over https only |
+| `MONTI_FILES` | The folder of the media files, `.monti/files` unless given |
+| `MONTI_STORAGE=off` | Runs the site with no storage: the pages draw without media |

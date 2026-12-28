@@ -1,7 +1,11 @@
-import { AdminPage } from "@monti-cms/next/admin";
-import { adminBlocks, adminMarks } from "../../monti/blocks/admin";
+import { AdminPage } from "@monti-cms/admin/next";
+import { Admin } from "./admin";
 
-// The admin. This folder's name is its address: `/admin`.
-export default function Admin() {
-	return <AdminPage blocks={adminBlocks} marks={adminMarks} siteName="Monti 블로그" />;
+// 관리자. 이 폴더의 이름이 주소다: `/admin`.
+export default function Page() {
+	return (
+		<AdminPage>
+			<Admin />
+		</AdminPage>
+	);
 }

@@ -1,0 +1,86 @@
+{
+	"collections": {
+		"post": {
+			"data": [
+				{
+					"name": "body",
+					"type": "jsonb"
+				},
+				{
+					"name": "title",
+					"type": "text"
+				},
+				{
+					"name": "summary",
+					"type": "text"
+				},
+				{
+					"name": "cover",
+					"type": "uuid",
+					"references": {
+						"table": "media",
+						"onDelete": "set null"
+					}
+				},
+				{
+					"name": "category",
+					"type": "uuid",
+					"references": {
+						"table": "category",
+						"onDelete": "set null"
+					}
+				}
+			],
+			"rels": [
+				{
+					"name": "media_id",
+					"type": "uuid",
+					"references": {
+						"table": "media",
+						"onDelete": "cascade"
+					}
+				}
+			]
+		},
+		"memo": {
+			"data": [
+				{
+					"name": "body",
+					"type": "jsonb"
+				},
+				{
+					"name": "title",
+					"type": "text"
+				}
+			],
+			"rels": [
+				{
+					"name": "media_id",
+					"type": "uuid",
+					"references": {
+						"table": "media",
+						"onDelete": "cascade"
+					}
+				}
+			]
+		},
+		"category": {
+			"data": [
+				{
+					"name": "title",
+					"type": "text"
+				}
+			],
+			"rels": [
+				{
+					"name": "media_id",
+					"type": "uuid",
+					"references": {
+						"table": "media",
+						"onDelete": "cascade"
+					}
+				}
+			]
+		}
+	}
+}

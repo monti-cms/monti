@@ -1,18 +1,27 @@
-import type { LanguageLink } from "@monti-cms/next";
 import Link from "next/link";
+import config from "@/monti.config";
+import type { LanguageLink } from "./locales";
 
-/** The line at the top of every page of the site: its name, going to the first page, and its languages. */
-export function Top({ home, links }: { home: string; links: LanguageLink[] }) {
+/** 모든 페이지의 머리줄: 첫 페이지로 가는 사이트 이름과 언어 전환. */
+export function Top({ home, label, links }: { home: string; label: string; links: LanguageLink[] }) {
 	return (
-		<nav className="top" aria-label="사이트">
-			<Link href={home}>Monti 블로그</Link>
-			<span>
+		<header className="top">
+			<Link href={home} className="name">
+				{config.name}
+			</Link>
+			<nav aria-label={label}>
 				{links.map((link) => (
-					<Link key={link.locale} href={link.href} lang={link.locale} aria-current={link.current ? "page" : undefined}>
+					<Link
+						key={link.locale}
+						href={link.href}
+						hrefLang={link.tag}
+						lang={link.tag}
+						aria-current={link.current ? "page" : undefined}
+					>
 						{link.name}
 					</Link>
 				))}
-			</span>
-		</nav>
+			</nav>
+		</header>
 	);
 }

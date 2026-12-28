@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 
-// Every address no other route takes: not found, on the site's own page (`../not-found.tsx`) rather than Next's bare one. With two root
-// layouts there is no `app/not-found.tsx` to do it.
+// 다른 길이 받지 않는 모든 주소. 루트 레이아웃이 여럿이라 `app/not-found.tsx`가 없어서, 사이트의 404 페이지를 여기서 부른다.
 export default function Page() {
 	notFound();
 }
