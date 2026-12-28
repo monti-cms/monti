@@ -56,11 +56,12 @@ type HttpCall<I, O, Optional extends boolean> = Optional extends true
 	: (input: I, options?: HttpCallOptions) => Promise<Jsonified<O>>;
 
 /**
- * 서버 쿠키·REST 규약에 맞춘 코어 5개 호출의 HTTP 타입 보정.
+ * 서버 쿠키·REST·JSON 규약에 맞춘 코어 6개 호출의 HTTP 타입 보정.
  * - `session.get`·`session.delete`: 쿠키로만 토큰을 보내므로 `token` 입력을 막고 빈 입력만 선택으로 받는다.
  * - `session.create`: 토큰 원문 대신 `{ ok: true }`를 반환한다.
  * - `admin.create`: 토큰 원문을 뺀 계정 정보만 반환한다.
  * - `entries.get`: HTTP 경로 규칙에 따라 `:id` 분기만 허용한다.
+ * - `config.get`: 응답에 실리지 않는 `preview`를 뺀다.
  */
 type OperationOverride<R, A, I, O, Optional extends boolean> = [R, A] extends ["session", "get" | "delete"]
 	? HttpCall<Record<string, never>, O, true>
@@ -70,7 +71,9 @@ type OperationOverride<R, A, I, O, Optional extends boolean> = [R, A] extends ["
 			? HttpCall<I, Omit<O, "token">, Optional>
 			: [R, A] extends ["entries", "get"]
 				? HttpCall<[Extract<I, { id: string }>] extends [never] ? I : Extract<I, { id: string }>, O, Optional>
-				: HttpCall<I, O, Optional>;
+				: [R, A] extends ["config", "get"]
+					? HttpCall<I, Omit<O, "preview">, Optional>
+					: HttpCall<I, O, Optional>;
 
 /** Operation 함수 하나를 HTTP 호출 시그니처로 바꾼다. */
 type HttpOperation<R, A, Fn> = Fn extends (...args: infer Args) => Promise<infer O>
