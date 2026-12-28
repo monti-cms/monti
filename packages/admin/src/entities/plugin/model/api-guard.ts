@@ -1,6 +1,7 @@
+import { isSafeInnerPath } from "../../../shared/lib/inner-path.ts";
 import type { PluginInvalidateScope } from "./types.ts";
 
-// 플러그인 API 공개 경계의 순수 검증 규칙: 인증 리소스 차단, 식별자 형식 검사, 예약 속성 차단, 캐시 무효화 범위 정규화.
+// 플러그인 API 공개 경계의 순수 검증 규칙: 인증 리소스 차단, 식별자 형식 검사, 예약 속성 차단, 캐시 무효화 범위 정규화, 이동할 자리 검사.
 
 const FORBIDDEN_RESOURCES = new Set(["session", "admin"]);
 
@@ -48,4 +49,9 @@ export function invalidateKeyOf(scope: PluginInvalidateScope): readonly unknown[
 	const head: unknown = scope[0];
 	if (typeof head !== "string" || head === "" || head === "session") return null;
 	return [head, ...scope.slice(1)];
+}
+
+/** `api.href` · `api.navigate`가 받을 수 있는 관리자 안의 자리인지. */
+export function isPluginDestination(to: string): boolean {
+	return isSafeInnerPath(to) && !to.includes("#");
 }

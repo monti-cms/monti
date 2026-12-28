@@ -53,7 +53,7 @@ export interface AdminStatusBarItem extends StatusBarItemSpec {
 	Popup: ComponentType<AdminPluginPopupProps>;
 }
 
-/** 사이드바에 서고 `#/p/<플러그인>/<페이지>`로 열리는 플러그인 페이지 하나. */
+/** 사이드바에 서고 `/p/<플러그인>/<페이지>`로 열리는 플러그인 페이지 하나. */
 export interface AdminPluginPage extends PluginPageSpec {
 	icon?: LucideIcon;
 	/** React 훅으로 배지 숫자를 계산한다. `0` 이하와 `undefined`는 숨긴다. */
@@ -61,13 +61,13 @@ export interface AdminPluginPage extends PluginPageSpec {
 	Component: ComponentType<AdminPluginPageProps>;
 }
 
-/** 도구 화면 탭 줄에 서고 `#/tools/<플러그인>/<탭>`으로 열리는 플러그인 도구 탭 하나. */
+/** 도구 화면 탭 줄에 서고 `/tools/<플러그인>/<탭>`으로 열리는 플러그인 도구 탭 하나. */
 export interface AdminPluginToolsTab extends PluginPageSpec {
 	icon?: LucideIcon;
 	Component: ComponentType<AdminPluginPageProps>;
 }
 
-/** 설정 화면 탭 줄에 서고 `#/settings/<플러그인>/<탭>`으로 열리는 플러그인 설정 탭 하나. */
+/** 설정 화면 탭 줄에 서고 `/settings/<플러그인>/<탭>`으로 열리는 플러그인 설정 탭 하나. */
 export interface AdminPluginSettingsTab extends PluginPageSpec {
 	icon?: LucideIcon;
 	Component: ComponentType<AdminPluginPageProps>;

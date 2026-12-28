@@ -30,6 +30,7 @@ export function open(plugin: AdminPlugin, view: View, language: AdminPluginApi["
 	const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	const invalidate = vi.fn<AdminPluginApi["invalidate"]>(async () => undefined);
 	const listKeys = vi.fn(async () => [OPENAI_KEY, ANTHROPIC_KEY, GITHUB_KEY]);
+	const navigate = vi.fn<AdminPluginApi["navigate"]>();
 	const missing = async () => {
 		throw new Error("없는 작업이다");
 	};
@@ -37,6 +38,8 @@ export function open(plugin: AdminPlugin, view: View, language: AdminPluginApi["
 		language,
 		invalidate,
 		replaceEntry: missing,
+		href: (to) => `/cms${to}`,
+		navigate,
 		resource: ((name: string) =>
 			name === "keys" ? { list: listKeys } : { get: missing, list: missing }) as unknown as AdminPluginApi["resource"],
 	};
@@ -80,7 +83,7 @@ export function open(plugin: AdminPlugin, view: View, language: AdminPluginApi["
 		container.remove();
 	});
 	show(view);
-	return { badges, invalidate, listKeys, onClose, show };
+	return { badges, invalidate, listKeys, navigate, onClose, show };
 }
 
 /** 이름이 같은 단추. */

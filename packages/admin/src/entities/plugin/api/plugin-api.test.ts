@@ -206,4 +206,43 @@ describe("플러그인 데이터 API", () => {
 			.catch((error: unknown) => error);
 		expect(caught instanceof AdminClientError && caught.code === "INTERNAL_ERROR").toBe(true);
 	});
+
+	it("ADM-PLG-35 AdminPluginApi의 href와 navigate는 안전한 관리자 내부 경로만 현재 라우터 기준으로 변환·이동하고 외부·우회 주소는 차단한다", () => {
+		const navigate = vi.fn();
+		const hrefOf = (to: string) => (to === "/" ? "/admin" : `/admin${to}`);
+		const routed = createPluginApi(vi.fn<AdminCall>(), new QueryClient(), { address: { hrefOf, navigate } });
+		const bare = createPluginApi(vi.fn<AdminCall>(), new QueryClient());
+		const safe = ["/tools/keys", "/c/posts/1?locale=ko&a=1"];
+		const unsafe = [
+			"https://evil.example",
+			"javascript:alert(1)",
+			"//evil.example/x",
+			"/\\evil.example",
+			"",
+			"relative",
+			"/tools/keys#top",
+			"/tools/../admin",
+			"/tools/%2e%2e/keys",
+			"/a\nb",
+		];
+		for (const to of safe) routed.navigate(to, { replace: true });
+		// ADM-PLG-35.1
+		expect(safe.map(routed.href)).toEqual(["/admin/tools/keys", "/admin/c/posts/1?locale=ko&a=1"]);
+		// ADM-PLG-35.1
+		expect(navigate.mock.calls).toEqual(safe.map((to) => [to, { replace: true }]));
+
+		navigate.mockClear();
+		for (const to of unsafe) routed.navigate(to, { replace: true });
+		// ADM-PLG-35.2
+		expect(unsafe.filter((to) => routed.href(to) !== "/admin")).toEqual([]);
+		// ADM-PLG-35.2
+		expect(navigate).not.toHaveBeenCalled();
+
+		// ADM-PLG-35.3
+		expect([bare.href("/tools/keys"), ...new Set(unsafe.map(bare.href))]).toEqual(["/tools/keys", "/"]);
+		// ADM-PLG-35.3
+		expect(() => {
+			for (const to of [...safe, ...unsafe]) bare.navigate(to, { replace: true });
+		}).not.toThrow();
+	});
 });

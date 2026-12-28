@@ -121,6 +121,8 @@ export function openHistory(
 	const api: AdminPluginApi = {
 		language,
 		replaceEntry,
+		href: (to) => to,
+		navigate: () => {},
 		resource: (() => operations) as unknown as AdminPluginApi["resource"],
 		invalidate: async (...scopes) => {
 			await Promise.all(scopes.map((scope) => queryClient.invalidateQueries({ queryKey: [scope].flat() })));
