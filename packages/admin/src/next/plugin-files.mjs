@@ -85,37 +85,42 @@ function hasText(file, text) {
 	}
 }
 
-function removeFile(file) {
-	try {
-		unlinkSync(file);
-	} catch (error) {
-		if (error.code !== "ENOENT") throw error;
-	}
-}
-
-/** 연 파일 `fd`가 지금 `file` 자리에 있는 그 파일인지 본다. 여는 순간에만 폴더가 바뀌었다가 돌아왔으면 다르다. */
-function assertSameFile(fd, file) {
-	const opened = fstatSync(fd, { bigint: true });
+/** 만든 파일 `opened`가 지금도 `file` 자리에 있는지 본다. 폴더가 바뀌었거나, 여는 순간에만 바뀌었다가 돌아왔으면 던진다. */
+function assertInPlace(opened, file, verify) {
+	verify();
 	const now = lstatSync(file, { bigint: true, throwIfNoEntry: false });
 	if (now?.dev !== opened.dev || now.ino !== opened.ino) {
 		throw new Error(`여는 도중 심볼릭 링크나 다른 폴더로 바뀌어 쓰지 않는다: ${file}`);
 	}
 }
 
-/** 새 파일 `file`에 쓰고 `then`을 돌린다. 여는 사이 폴더가 바뀌었으면 글을 쓰지 않는다. 실패하면 방금 만든 그 파일만 지운다. */
+/**
+ * 새 파일 `file`에 쓰고 `then`을 돌린다. 만든 파일이 제자리에 없으면 쓰지도 지우지도 않고 던진다: 그 경로는 이제 남의 파일을 가리킬 수 있다.
+ * 쓰다가 실패했을 때도 제자리에 있는 것을 확인한 뒤에만 지운다.
+ */
 function createFile(file, text, verify, then = () => {}) {
 	const fd = openSync(file, CREATE);
+	const opened = fstatSync(fd, { bigint: true });
+	try {
+		assertInPlace(opened, file, verify);
+	} catch (error) {
+		closeSync(fd);
+		throw error;
+	}
 	try {
 		try {
-			verify();
-			assertSameFile(fd, file);
 			writeFileSync(fd, text);
 		} finally {
 			closeSync(fd);
 		}
 		then();
 	} catch (error) {
-		removeFile(file);
+		try {
+			assertInPlace(opened, file, verify);
+			unlinkSync(file);
+		} catch {
+			// 내 파일인지 알 수 없으면 그대로 둔다. 알릴 것은 처음의 오류다.
+		}
 		throw error;
 	}
 }
