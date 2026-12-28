@@ -12,7 +12,7 @@ import {
 	type StorageAdapter,
 	startMonti,
 } from "@monti-cms/core";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { createTestDatabase } from "../__test__/database";
 import type { HttpHandler, HttpHandlerOptions } from "../protocol/types";
@@ -497,4 +497,19 @@ it("HTTP-HDL-23 허용 크기를 넘는 본문으로는 최초 관리자를 만�
 	expect(response.headers.get("set-cookie")).toBeNull();
 	// HTTP-HDL-23.3
 	expect(await accountRows(db)).toEqual({ admin: 0, session: 0 });
+});
+
+it("HTTP-HDL-24 GET /api/config 응답 직렬화 시 preview에 toJSON 컬렉션 함수가 있어도 콜백을 실행하지 않고 previewCollections를 포함한 JSON을 돌려준다", async () => {
+	const toJSON = vi.fn(() => "/json");
+	const { handler, session } = await setup({ config: { preview: { post: "/posts/:slug", toJSON } } });
+	const response = await send(handler, "GET", "/api/config", { cookie: session });
+	const body = await bodyOf(response);
+	// HTTP-HDL-24.1
+	expect(toJSON).not.toHaveBeenCalled();
+	// HTTP-HDL-24.2
+	expect({ status: response.status, collections: body.previewCollections, preview: "preview" in body }).toEqual({
+		status: 200,
+		collections: ["post", "toJSON"],
+		preview: false,
+	});
 });

@@ -2,14 +2,14 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Kysely } from "kysely";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createTestDatabase, type TestDatabase } from "../../__test__/database";
 import { gate, waitForLockWaits } from "../../__test__/race";
 import { migrate } from "../../db/migrate";
 import { initial } from "../../db/migrations/0001-initial";
 import type { Database } from "../../db/types";
 import { createMonti } from "../../engine/engine";
-import type { MontiConfig } from "../../engine/types";
+import type { MontiConfig, PreviewEntry } from "../../engine/types";
 import { config } from "./config";
 
 let testDb: TestDatabase;
@@ -28,10 +28,10 @@ export default {
 
 const newName = "Monti Journal";
 
-function montiOf(dev: boolean) {
+function montiOf(dev: boolean, preview?: MontiConfig["preview"]) {
 	return createMonti(db, { config }, [], {
 		schema: { locales: ["ko"], collections: {} },
-		config: { name: "Monti Blog", dev },
+		config: { name: "Monti Blog", dev, ...(preview && { preview }) },
 		schemaFile,
 		configFile,
 	});
@@ -77,6 +77,31 @@ it("CFG-GET-2 조회해서 받은 설정을 고쳐도 운영 서버가 개발 �
 	await expect(update).rejects.toMatchObject({ code: "FORBIDDEN" });
 	// CFG-GET-2.2
 	expect((await monti.config.get({})).dev).toBe(false);
+});
+
+it("CFG-GET-3 preview가 설정된 사이트에서는 config.get이 preview 사본과 previewCollections를 함께 돌려주고, JSON 직렬화 결과에서는 preview를 제외해 콜백을 실행하지 않으며, 미설정 사이트에서는 두 키를 생략한다", async () => {
+	const memo = (entry: PreviewEntry) => `/notes/${entry.slug}`;
+	const toJSON = vi.fn(() => "/json");
+	const preview = { post: "/posts/:slug", memo, toJSON, ignored: undefined };
+	const monti = montiOf(false, preview);
+	const received = await monti.config.get({});
+	const json = JSON.parse(JSON.stringify(received));
+	const original = { preview: { ...received.preview }, previewCollections: [...(received.previewCollections ?? [])] };
+	Object.assign(received.preview ?? {}, { post: "/changed" });
+	received.previewCollections?.push("changed");
+	const again = await monti.config.get({});
+	const plain = await montiOf(false).config.get({});
+
+	// CFG-GET-3.1
+	expect(original).toEqual({ preview, previewCollections: ["post", "memo", "toJSON"] });
+	// CFG-GET-3.2
+	expect({ preview: again.preview, previewCollections: again.previewCollections }).toEqual(original);
+	// CFG-GET-3.3
+	expect(["preview" in plain, "previewCollections" in plain]).toEqual([false, false]);
+	// CFG-GET-3.4
+	expect(toJSON).not.toHaveBeenCalled();
+	// CFG-GET-3.4
+	expect(json).toEqual({ name: "Monti Blog", dev: false, previewCollections: ["post", "memo", "toJSON"] });
 });
 
 it("CFG-UPD-1 개발 서버에서 사이트 이름을 바꾸고 설정 파일에 기록한다", async () => {
