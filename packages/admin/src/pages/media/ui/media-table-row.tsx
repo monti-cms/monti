@@ -4,13 +4,14 @@ import { memo } from "react";
 import type { MediaItem } from "../../../data/types.ts";
 import { formatBytes, mediaKindLabel } from "../../../entities/media/model/media-file.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { useHrefOf } from "../../../shared/lib/admin-address.ts";
 import { RowContextMenu } from "../../../shared/ui/bulk-context-menu.tsx";
 import {
 	handleSelectableLinkClick,
 	handleSelectableRowClick,
 	preventShiftTextSelect,
 } from "../../../shared/ui/row-select.ts";
-import { type MediaFileMenuActions, MediaFileMenuItems, MediaFileMoreMenu, mediaFileHref } from "./media-menus.tsx";
+import { type MediaFileMenuActions, MediaFileMenuItems, MediaFileMoreMenu, mediaFilePath } from "./media-menus.tsx";
 
 function rowIconOf(mimeType: string) {
 	if (mimeType.startsWith("video/")) return Film;
@@ -37,6 +38,7 @@ export const MediaTableRow = memo(function MediaTableRow({
 	onToggleSelect: (id: string, checked: boolean, shiftKey: boolean) => void;
 }) {
 	const m = useMessages();
+	const hrefOf = useHrefOf();
 	const isImage = item.mime_type.startsWith("image/");
 	const FallbackIcon = rowIconOf(item.mime_type);
 	const toggle = (checked: boolean, shiftKey: boolean) => onToggleSelect(item.id, checked, shiftKey);
@@ -66,7 +68,7 @@ export const MediaTableRow = memo(function MediaTableRow({
 								)}
 							</Thumbnail>
 							<ItemLink
-								href={mediaFileHref(currentFolderId, item.id)}
+								href={hrefOf(mediaFilePath(currentFolderId, item.id))}
 								onClick={(event) =>
 									handleSelectableLinkClick(event, selected, toggle, () => fileActions.onOpenFile(item.id))
 								}

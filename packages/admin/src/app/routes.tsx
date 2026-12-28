@@ -6,9 +6,8 @@ import {
 	Outlet,
 	type RouterHistory,
 	useLocation,
-	useRouter,
 } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useContext, useEffect } from "react";
 import { schemaQueries } from "../entities/schema/api/queries.ts";
 import { EditorPage, EntrySideEditor } from "../pages/editor/index.ts";
 import { ListPage, type ListSearch } from "../pages/list/index.ts";
@@ -16,8 +15,8 @@ import { MediaPage } from "../pages/media/index.ts";
 import { SignInPage } from "../pages/sign-in/index.ts";
 import { TrashPage } from "../pages/trash/index.ts";
 import { useAdminClient } from "../shared/api/provider.tsx";
+import { AdminAddressContext } from "../shared/lib/admin-address.ts";
 import { AdminFrame } from "./admin-frame.tsx";
-import { createAdminHashHistory } from "./admin-hash-history.ts";
 import { useEntryPreview } from "./entry-preview.ts";
 import { FirstCollectionRedirect } from "./first-collection-redirect.tsx";
 import { PluginNotFoundView, PluginPageView } from "./plugin-page-route.tsx";
@@ -26,7 +25,7 @@ import { createSettingsRoutes, keepReservedSettingsSegment } from "./settings-ro
 import { createToolsRoutes } from "./tools-routes.tsx";
 import { useUnsavedRouteGuard } from "./unsaved-route-guard.tsx";
 
-// 해시 주소의 화면들. 각 화면은 `docs/acceptance/admin/` 승인 후 `src/pages/<name>/`에서 새로 구현해 연결한다.
+// 관리자의 화면들. 경로는 모두 관리자가 놓인 곳을 뺀 라우터 안의 것이다. 각 화면은 `docs/acceptance/admin/` 승인 후 `src/pages/<name>/`에서 새로 구현해 연결한다.
 
 function RootLayout() {
 	return (
@@ -265,8 +264,8 @@ const pluginFallbackRoute = createRoute({
 
 function SignInRoute() {
 	const search = signIn.useSearch();
-	const router = useRouter();
-	return <SignInPage next={search.next} onSignedIn={(to, options) => void router.navigate({ href: to, ...options })} />;
+	const address = useContext(AdminAddressContext);
+	return <SignInPage next={search.next} onSignedIn={(to, options) => address?.navigate(to, options)} />;
 }
 
 const signIn = createRoute({
@@ -292,11 +291,12 @@ const routeTree = root.addChildren([
 	]),
 ]);
 
-/** 해시 주소(`#/c/posts`)로 움직이는 라우터: 관리자가 놓인 페이지의 경로는 그대로다. */
-export function createAdminRouter(history?: RouterHistory) {
+/** `history`의 주소로 움직이는 라우터. `basePath`는 `normalizeAdminBasePath`를 거친, 주소 앞에 떼고 붙일 경로다. */
+export function createAdminRouter(history: RouterHistory, basePath = "") {
 	return createRouter({
 		routeTree,
-		history: history ?? createAdminHashHistory(),
+		history,
+		basepath: basePath || "/",
 		rewrite: { input: ({ url }) => keepReservedSettingsSegment(url) },
 		// 남는 세그먼트가 있는 주소는 가까운 부모 화면이 아니라 늘 루트의 안내 화면이 받는다.
 		notFoundMode: "root",

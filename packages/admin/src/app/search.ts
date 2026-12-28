@@ -6,7 +6,7 @@ const optional = <T extends z.ZodType>(schema: T) => schema.optional().catch(und
 
 const picked = z.array(z.string().min(1)).readonly();
 
-/** `#/c/:collection?folder&q&status&where&sort&order&entry&locale`. 없는 상태 · 열은 목록 화면이 스키마를 보고 거른다. */
+/** `/c/:collection?folder&q&status&where&sort&order&entry&locale`. 없는 상태 · 열은 목록 화면이 스키마를 보고 거른다. */
 export const listSearch = z.object({
 	/** 폴더 id. 없으면 최상위. */
 	folder: optional(z.string().min(1)),
@@ -23,20 +23,20 @@ export const listSearch = z.object({
 	locale: optional(z.string().min(1)),
 });
 
-/** `#/c/:collection/:id?locale&template&folder`. `template`·`folder`는 새 글(`new`)이 시작할 값이다. */
+/** `/c/:collection/:id?locale&template&folder`. `template`·`folder`는 새 글(`new`)이 시작할 값이다. */
 export const entrySearch = z.object({
 	locale: optional(z.string().min(1)),
 	template: optional(z.string().min(1)),
 	folder: optional(z.string().min(1)),
 });
 
-/** `#/media?folder&file` */
+/** `/media?folder&file` */
 export const mediaSearch = z.object({
 	folder: optional(z.string().min(1)),
 	file: optional(z.string().min(1)),
 });
 
-/** `#/sign-in?next=/c/posts` */
+/** `/sign-in?next=/c/posts` */
 export const signInSearch = z.object({
 	next: optional(z.string().min(1)),
 });
@@ -44,7 +44,7 @@ export const signInSearch = z.object({
 /** 설정 탭. `컬렉션` 탭은 탭 안의 자리까지 주소에 담아 제 라우트(`settings/collections`)를 따로 갖는다. */
 export const SETTINGS_TABS = ["site", "languages", "admin"] as const;
 
-/** `#/settings/collections/:collection?view&field&new&in`. 필드 · 분기의 자리는 `hero.영상.url`처럼 점으로 잇는다. */
+/** `/settings/collections/:collection?view&field&new&in`. 필드 · 분기의 자리는 `hero.영상.url`처럼 점으로 잇는다. */
 export const collectionsSearch = z.object({
 	/** `기본` 보기. 없으면 `필드` 보기. */
 	view: optional(z.enum(["info"])),

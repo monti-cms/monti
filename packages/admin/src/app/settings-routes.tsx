@@ -9,7 +9,7 @@ import {
 import { collectionsSearch, SETTINGS_TABS, tabOf } from "./search.ts";
 import { useUnsavedRouteGuard } from "./unsaved-route-guard.tsx";
 
-// `#/settings/*` 라우트 묶음: `SettingsPage`를 라우터 이동 · 미저장 이탈 보호에 연결한다.
+// `/settings/*` 라우트 묶음: `SettingsPage`를 라우터 이동 · 미저장 이탈 보호에 연결한다.
 
 function useSettingsRouteNavigation() {
 	const router = useRouter();
@@ -56,7 +56,7 @@ function SettingsPluginRouteView({ plugin, tab }: { plugin: string; tab: string 
 	return <SettingsPage activeTab={{ kind: "plugin", plugin, tab }} {...nav} />;
 }
 
-/** `#/settings` · `#/settings/$tab` · `#/settings/collections/$collection` · `#/settings/$plugin/$tab` 라우트를 만든다. 3단 이상 추가 세그먼트는 루트 안내 화면으로 보낸다. */
+/** `/settings` · `/settings/$tab` · `/settings/collections/$collection` · `/settings/$plugin/$tab` 라우트를 만든다. 3단 이상 추가 세그먼트는 루트 안내 화면으로 보낸다. */
 export function createSettingsRoutes<Parent extends AnyRoute>(parent: Parent) {
 	const settingsIndex = createRoute({
 		getParentRoute: () => parent,

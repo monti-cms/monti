@@ -4,10 +4,11 @@ import { FileText } from "lucide-react";
 import { useMemo } from "react";
 import type { MediaDetail } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
-import { titleOf } from "../../../entities/entry/model/entry.ts";
+import { entryPath, titleOf } from "../../../entities/entry/model/entry.ts";
 import { schemaQueries } from "../../../entities/schema/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { useHrefOf } from "../../../shared/lib/admin-address.ts";
 import { dedupeMediaUses } from "../model/media-model.ts";
 
 export interface OpenEntryTarget {
@@ -27,6 +28,7 @@ export function MediaDetailUsesSection({
 	onOpenEntry?: (target: OpenEntryTarget) => void;
 }) {
 	const m = useMessages();
+	const hrefOf = useHrefOf();
 	const client = useAdminClient();
 	const schemaQuery = useQuery(schemaQueries.get(client));
 
@@ -68,9 +70,6 @@ export function MediaDetailUsesSection({
 						const rawTitle = entry ? titleOf(entry, schemaQuery.data).trim() || entry.slug || "" : "";
 						const title = rawTitle || m.list.untitled;
 						const canOpen = Boolean(entry && onOpenEntry);
-						const href = entry
-							? `#/c/${encodeURIComponent(entry.collection)}/${encodeURIComponent(entry.id)}`
-							: undefined;
 						return (
 							<li key={`entry:${use.source_id}`} className="min-w-0">
 								{canOpen && entry ? (
@@ -78,7 +77,7 @@ export function MediaDetailUsesSection({
 										fit="row"
 										tone={rawTitle ? "medium" : "soft"}
 										icon={<Icon icon={FileText} size="sm" />}
-										href={href}
+										href={hrefOf(entryPath(entry))}
 										title={title}
 										onClick={(event) => {
 											event.preventDefault();

@@ -1,7 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn, focusRing } from "../lib/utils.ts";
 
-// 목록 · 표 · 타일 항목의 이름 링크. 라우터 주소(`#/...`)를 `href`로 받아 새 탭 열기 · 주소 복사가 되고,
+// 목록 · 표 · 타일 항목의 이름 링크. 앱이 만든 화면 주소를 `href`로 받아 새 탭 열기 · 주소 복사가 되고,
 // 앱 안 이동은 부르는 쪽 `onClick`이 맡는다. 키보드 초점 고리는 ui의 것과 같고, `cover`만 감싼 타일이 대신 그린다(`CompactTile` · `TileCard`).
 
 const FIT = {

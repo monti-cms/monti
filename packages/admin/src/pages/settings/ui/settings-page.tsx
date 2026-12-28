@@ -33,7 +33,7 @@ interface SettingsPageProps {
 
 const COLLECTIONS_HOME: CollectionsLocation = {};
 
-/** 설정 화면(`#/settings/$tab` · `#/settings/$plugin/$tab`). */
+/** 설정 화면(`/settings/$tab` · `/settings/$plugin/$tab`). */
 export function SettingsPage(props: SettingsPageProps) {
 	return (
 		<StatusBarScope>

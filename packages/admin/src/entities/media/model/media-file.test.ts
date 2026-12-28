@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ko } from "../../../shared/i18n/ko.ts";
-import { formatBytes, mediaFolderHref, mediaKindLabel, mediaMetaText } from "./media-file.ts";
+import { formatBytes, mediaFolderPath, mediaKindLabel, mediaMetaText } from "./media-file.ts";
 import { MEDIA_KIND_OPTIONS, mediaKindOptionLabel } from "./media-kind.ts";
 
 describe("파일 표시", () => {
@@ -38,8 +38,8 @@ describe("파일 표시", () => {
 });
 
 describe("미디어 목록 조건", () => {
-	it("폴더 주소는 폴더 id를 안전하게 적고, 맨 위는 조건 없는 주소다", () => {
-		expect([mediaFolderHref("a&b"), mediaFolderHref(null)]).toEqual(["#/media?folder=a%26b", "#/media"]);
+	it("폴더의 자리는 폴더 id를 안전하게 적고, 맨 위는 조건 없는 자리다", () => {
+		expect([mediaFolderPath("a&b"), mediaFolderPath(null)]).toEqual(["/media?folder=a%26b", "/media"]);
 	});
 
 	it("종류 필터의 선택지가 정한 차례로 나온다", () => {

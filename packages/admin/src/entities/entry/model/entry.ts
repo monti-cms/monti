@@ -4,8 +4,13 @@ import { representativeTextFieldKey, representativeTextValue } from "../../../sh
 // 글 한 편을 다루는 순수 함수. 데이터 묶음은 필요한 부분(`schema`)만 받는다:
 // 픽스처 한 벌을 그대로 넘겨도 되고, 쿼리로 받은 값을 모아 넘겨도 된다.
 
-/** 새 글의 편집 주소에 쓰는 id(`#/c/posts/new`). 저장하기 전의 글이다. */
+/** 새 글의 편집 주소에 쓰는 id(`/c/posts/new`). 저장하기 전의 글이다. */
 export const NEW_ENTRY = "new";
+
+/** 글의 편집 화면이 있는 관리자 안의 자리. */
+export function entryPath({ collection, id }: Pick<Entry, "collection" | "id">): string {
+	return `/c/${encodeURIComponent(collection)}/${encodeURIComponent(id)}`;
+}
 
 /** 글의 보이는 제목: 스키마가 있으면 대표 `text` 필드(`title` → `name` → 첫 `text` 필드) 값, 없으면 `title`·`name` 문자열. 빈 글자면 빈 글자. */
 export function titleOf(entry: Entry, schema: Schema | undefined): string {

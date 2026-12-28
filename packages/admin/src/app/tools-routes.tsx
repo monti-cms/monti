@@ -4,7 +4,7 @@ import { type BuiltinToolsTab, type ToolsActiveTab, ToolsPage } from "../pages/t
 import { TOOLS_TABS, tabOf } from "./search.ts";
 import { useUnsavedRouteGuard } from "./unsaved-route-guard.tsx";
 
-// `#/tools/*` 라우트 묶음: `ToolsPage`와 `TemplateEditorPage`를 라우터 이동·이탈 보호에 연결한다.
+// `/tools/*` 라우트 묶음: `ToolsPage`와 `TemplateEditorPage`를 라우터 이동·이탈 보호에 연결한다.
 
 function useToolsRouteNavigation() {
 	const router = useRouter();
@@ -51,7 +51,7 @@ function TemplateEditorRouteView({ id }: { id: string }) {
 	);
 }
 
-/** `#/tools` · `#/tools/$tab` · `#/tools/templates/$id` · `#/tools/$plugin/$tab` 라우트를 만든다. */
+/** `/tools` · `/tools/$tab` · `/tools/templates/$id` · `/tools/$plugin/$tab` 라우트를 만든다. */
 export function createToolsRoutes<Parent extends AnyRoute>(parent: Parent) {
 	const toolsIndex = createRoute({
 		getParentRoute: () => parent,

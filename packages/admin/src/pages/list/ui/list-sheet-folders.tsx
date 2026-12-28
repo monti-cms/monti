@@ -8,7 +8,8 @@ import {
 	type FolderTileSelect,
 	ParentFolderTile,
 } from "../../../entities/folder/ui/folder-shelf.tsx";
-import { folderHref, useFolderDragAndDrop, useFolderDroppable } from "./list-dnd.tsx";
+import { useHrefOf } from "../../../shared/lib/admin-address.ts";
+import { folderPath, useFolderDragAndDrop, useFolderDroppable } from "./list-dnd.tsx";
 
 function DroppableParentTile({
 	collection,
@@ -19,10 +20,11 @@ function DroppableParentTile({
 	parentFolderId: string | null;
 	onSelectFolder: (folderId: string | null) => void;
 }) {
+	const hrefOf = useHrefOf();
 	const { setNodeRef, isOver } = useFolderDroppable("__parent__", parentFolderId);
 	return (
 		<ParentFolderTile
-			href={folderHref(collection, parentFolderId)}
+			href={hrefOf(folderPath(collection, parentFolderId))}
 			onOpen={() => onSelectFolder(parentFolderId)}
 			tileRef={setNodeRef}
 			dropTarget={isOver}
@@ -40,11 +42,12 @@ const DraggableFolderTile = memo(function DraggableFolderTile({
 	folder: Folder;
 	actions: FolderMenuActions;
 } & FolderTileSelect) {
+	const hrefOf = useHrefOf();
 	const { setNodeRef, listeners, isOver, isDragging } = useFolderDragAndDrop(folder);
 	return (
 		<FolderTile
 			folder={folder}
-			href={folderHref(collection, folder.id)}
+			href={hrefOf(folderPath(collection, folder.id))}
 			onOpen={actions.onOpenFolder}
 			menuActions={actions}
 			{...select}

@@ -29,7 +29,7 @@ export interface ToolsPageProps {
 	onEditTemplate: (id: string) => void;
 }
 
-/** 도구 화면(`#/tools/keys` · `#/tools/templates` · `#/tools/$plugin/$tab`). */
+/** 도구 화면(`/tools/keys` · `/tools/templates` · `/tools/$plugin/$tab`). */
 export function ToolsPage(props: ToolsPageProps) {
 	return (
 		<StatusBarScope>

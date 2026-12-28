@@ -26,7 +26,7 @@ import { useTrashData } from "./use-trash-data.ts";
 
 const EMPTY_FOLDERS: readonly Folder[] = [];
 
-/** 휴지통 화면(`#/trash`). */
+/** 휴지통 화면(`/trash`). */
 export function TrashPage() {
 	return (
 		<StatusBarScope>

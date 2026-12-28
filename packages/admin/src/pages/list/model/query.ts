@@ -131,7 +131,7 @@ export interface ListSort {
 
 const DEFAULT_SORT: ListSort = { key: "created_at", order: "desc" };
 
-/** 주소에 적는 목록 조건(`#/c/:collection?folder&q&status&where&sort&order&locale`). 비었거나 기본인 것은 적지 않는다. */
+/** 주소에 적는 목록 조건(`/c/:collection?folder&q&status&where&sort&order&locale`). 비었거나 기본인 것은 적지 않는다. */
 export interface ListSearch {
 	folder?: string;
 	q?: string;

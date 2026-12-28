@@ -137,11 +137,11 @@ export function ListDndProvider({
 	);
 }
 
-/** 폴더 이동 링크 해시 주소를 만든다. */
-export function folderHref(collection: string, folderId: string | null): string {
+/** 목록에서 이 폴더를 여는 관리자 안의 자리. */
+export function folderPath(collection: string, folderId: string | null): string {
 	return folderId
-		? `#/c/${encodeURIComponent(collection)}?folder=${encodeURIComponent(folderId)}`
-		: `#/c/${encodeURIComponent(collection)}`;
+		? `/c/${encodeURIComponent(collection)}?folder=${encodeURIComponent(folderId)}`
+		: `/c/${encodeURIComponent(collection)}`;
 }
 
 /** 글 행·시트 타일 공용 상태(제목·상태와 그 이름·`@dnd-kit/core` 드래그 훅)를 묶는다. */
