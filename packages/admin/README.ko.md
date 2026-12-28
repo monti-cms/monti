@@ -86,7 +86,7 @@ const entry = await monti.entries.get({ id, locale, draft: await isDraftPreview(
 
 ### 미리보기 단추
 
-`monti.config.ts`의 `preview`는 컬렉션마다 초안이 사이트의 어디에 있는지 정한다. 편집기는 그 컬렉션에 미리보기 단추를 보여 주고, `<MontiAdmin />`에는 아무것도 넘기지 않아도 된다. 누르면 초안을 저장한 뒤 `<baseUrl>/preview?id=<id>&locale=<locale>`을 새 탭에서 연다. `baseUrl`은 `adminRoute`가 맡고 있어야 한다.
+`monti.config.ts`의 `preview`는 컬렉션마다 초안이 사이트의 어디에 있는지 정한다. 편집기는 그 컬렉션에 미리보기 단추를 보여 주고, `<MontiAdmin />`에는 아무것도 넘기지 않아도 된다. 누르면 새 탭을 먼저 열고, 초안을 저장한 뒤 그 탭을 `<baseUrl>/preview?id=<id>&locale=<locale>`로 보낸다. 저장하지 못하면 탭을 닫는다. `baseUrl`은 `adminRoute`가 맡고 있어야 한다.
 
 ```ts
 // monti.config.ts

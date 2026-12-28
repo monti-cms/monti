@@ -158,7 +158,7 @@ function EntryEditorRoute() {
 	const isFieldOnly = collectionSchema !== undefined && !collectionSchema.body;
 	const navGuard = useUnsavedRouteGuard();
 	const listSearch = useLocation({ select: ({ state }) => state.listSearch });
-	const openPreview = useEntryPreview(collection);
+	const preview = useEntryPreview(collection);
 
 	useEffect(() => {
 		if (!isFieldOnly) return;
@@ -182,7 +182,7 @@ function EntryEditorRoute() {
 			template={search.template}
 			folder={search.folder}
 			leaveGuard={navGuard.guard}
-			onPreview={openPreview}
+			{...preview}
 			onBack={() =>
 				navigate({
 					to: "/c/$collection",

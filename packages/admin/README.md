@@ -86,7 +86,7 @@ const entry = await monti.entries.get({ id, locale, draft: await isDraftPreview(
 
 ### Preview button
 
-`preview` in `monti.config.ts` says where each collection's drafts are on the site. The editor shows the preview button for those collections, with nothing to pass to `<MontiAdmin />`: it saves the draft, then opens `<baseUrl>/preview?id=<id>&locale=<locale>` in a new tab. `adminRoute` has to serve `baseUrl`.
+`preview` in `monti.config.ts` says where each collection's drafts are on the site. The editor shows the preview button for those collections, with nothing to pass to `<MontiAdmin />`: it opens a new tab, saves the draft, then takes the tab to `<baseUrl>/preview?id=<id>&locale=<locale>`. If the draft cannot be saved, the tab closes. `adminRoute` has to serve `baseUrl`.
 
 ```ts
 // monti.config.ts

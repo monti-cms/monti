@@ -13,6 +13,7 @@ import {
 	renameOnlyPost,
 	type StoryServer,
 } from "../fixtures/story-http-server.ts";
+import { createMemoryClient } from "../shared/api/memory-client.ts";
 import type { UploadTransport } from "../shared/api/upload-transport.ts";
 import { resetStorySearch } from "./admin-story-host.tsx";
 import { MontiAdmin, type MontiAdminProps } from "./monti-admin.tsx";
@@ -359,38 +360,64 @@ function createPreviewServer(basePath: string, extra: object) {
 const titleInput = () => screen.findByRole("textbox", { name: "제목" });
 const previewButton = () => screen.queryByRole("button", { name: "미리보기" });
 
+const PATCH = /^PATCH \/entries\//;
+
+/** `window.open`이 돌려주는 탭. 무엇을 했는지만 적는다. */
+const fakeTab = () => ({ opener: window as Window | null, location: { replace: fn() }, close: fn() });
+
+let failSave = false;
 let preview56: ReturnType<typeof createPreviewServer>;
 export const OpensPreviewFromConfig: Story = {
-	name: "ADM-APP-56 config.get의 previewCollections에 포함된 컬렉션 편집기에서는 미리보기 버튼이 자동으로 표시되어 변경을 저장한 뒤 새 탭으로 <baseUrl>/preview?id=<id>&locale=<locale>을 열고, 포함되지 않은 컬렉션에서는 버튼이 숨겨진다",
+	name: "ADM-APP-56 config.get의 previewCollections에 포함된 컬렉션 편집기에서는 미리보기 버튼이 자동으로 표시되어 클릭 시 탭을 먼저 확보한 뒤 변경 저장 완료 후 <baseUrl>/preview?id=<id>&locale=<locale>로 이동하고, 포함되지 않은 컬렉션에서는 버튼이 숨겨진다",
 	beforeEach: () => {
 		preview56 = createPreviewServer("/cms/api", { previewCollections: ["posts"] });
+		failSave = false;
+		preview56.server.on(PATCH, () => (failSave ? errorJson("INTERNAL_ERROR", "저장하지 못했다") : undefined));
 		window.location.hash = `#/c/posts/${preview56.id}`;
 	},
 	render: () => <AdminHost initial={{ baseUrl: "/cms/api/", fetch: preview56.server.fetch }} />,
 	play: async () => {
 		const { server, id, locale } = preview56;
-		const savedTitle = () => server.client.getSnapshot().entries.find((entry) => entry.id === id)?.fields.title;
-		const titlesAtOpen: unknown[] = [];
+		const tabs: ReturnType<typeof fakeTab>[] = [];
 		const open = spyOn(window, "open").mockImplementation(() => {
-			titlesAtOpen.push(savedTitle());
-			return null;
+			const tab = fakeTab();
+			tabs.push(tab);
+			return tab as unknown as Window;
 		});
+		const saves = () => server.sent(PATCH).length;
 		try {
 			const title = await titleInput();
 			const button = await screen.findByRole("button", { name: "미리보기" });
 			// ADM-APP-56.1
 			expect(button).toBeVisible();
 
-			await userEvent.clear(title);
-			await userEvent.type(title, "고친 제목");
+			const releaseSave = server.hold(PATCH);
+			await userEvent.type(title, " 하나");
 			await userEvent.click(button);
-			await waitUntil(() => open.mock.calls.length > 0, "미리보기를 아직 열지 않았다");
 			// ADM-APP-56.2
-			expect([titlesAtOpen, server.sent(/^PATCH \/entries\//).length > 0]).toEqual([["고친 제목"], true]);
-			// ADM-APP-56.3
-			expect(open.mock.calls).toEqual([
-				[`/cms/api/preview?id=${id}&locale=${locale}`, "_blank", "noopener,noreferrer"],
+			expect([open.mock.calls, tabs[0]?.opener, tabs[0]?.location.replace.mock.calls]).toEqual([
+				[["", "_blank"]],
+				null,
+				[],
 			]);
+			await waitUntil(() => saves() === 1, "저장을 아직 보내지 않았다");
+			releaseSave();
+			await waitUntil(() => tabs[0]?.location.replace.mock.calls.length === 1, "탭이 아직 이동하지 않았다");
+			// ADM-APP-56.2
+			expect([server.pending(), tabs[0]?.location.replace.mock.calls]).toEqual([
+				0,
+				[[`/cms/api/preview?id=${id}&locale=${locale}`]],
+			]);
+
+			failSave = true;
+			await userEvent.type(title, " 둘");
+			await userEvent.click(button);
+			await waitUntil(() => tabs[1]?.close.mock.calls.length === 1, "확보한 탭을 아직 닫지 않았다");
+			// ADM-APP-56.3
+			expect([saves(), tabs[1]?.location.replace.mock.calls]).toEqual([2, []]);
+			failSave = false;
+			await userEvent.click(screen.getByRole("button", { name: "저장" }));
+			await waitUntil(() => saves() === 3 && server.pending() === 0, "남은 변경을 아직 저장하지 않았다");
 		} finally {
 			open.mockRestore();
 		}
@@ -419,6 +446,34 @@ export const HidesPreviewWithoutConfig: Story = {
 		expect(title).toBeVisible();
 		// ADM-APP-59.2
 		expect(previewButton()).toBeNull();
+	},
+};
+
+let noStorage: StoryServer;
+export const RegressionNoStorageReadsNoMedia: Story = {
+	name: "회귀: 저장소가 없는 사이트에서는 글 목록 · 편집기 · 미디어 고르기가 미디어를 조회하지 않는다",
+	beforeEach: openAt("#/c/posts"),
+	render: () => {
+		noStorage = createStoryServer("/api", createMemoryClient({ storage: false }));
+		return <AdminHost initial={{ fetch: noStorage.fetch }} />;
+	},
+	play: async () => {
+		const covered = noStorage.client.getSnapshot().entries.find(({ fields }) => typeof fields.cover === "string");
+		const quiet = async () => {
+			await waitUntil(() => noStorage.pending() === 0, "화면의 요청이 아직 남아 있다");
+			await settle();
+		};
+		await screen.findAllByRole("row");
+		await quiet();
+		window.location.hash = `#/c/posts/${covered?.id}`;
+		await titleInput();
+		await userEvent.click(screen.getByRole("button", { name: "글 설정" }));
+		await userEvent.click(await screen.findByRole("button", { name: "바꾸기" }));
+		const empty = await within(await screen.findByRole("dialog")).findByText("아직 파일이 없어요");
+		// 창이 나타나는 동안에는 아직 비쳐 보인다.
+		await waitFor(() => expect(empty).toBeVisible());
+		await quiet();
+		expect(noStorage.sent(/^GET \/media/)).toEqual([]);
 	},
 };
 

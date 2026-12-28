@@ -23,7 +23,8 @@ export interface UseEditorControllerInput {
 	onBack: () => void;
 	onOpenEntry: (next: { id: string; locale?: string; replace?: boolean }) => void;
 	onOpenSettings: () => void;
-	onPreview?: (entry: Entry) => void;
+	onPreview?: (entry: Entry, tab: Window | null) => void;
+	reservePreviewTab?: () => Window | null;
 	/** 라우터가 이동하기 전에 이 편집기에 나가도 되는지 묻게 등록하는 곳. */
 	leaveGuard?: LeaveGuard;
 	/** 새 글이 첫 저장으로 글이 되었다. 주소가 그 글로 바뀌어도 같은 세션을 잇게 한다. */
@@ -43,6 +44,7 @@ export function useEditorController({
 	onOpenEntry,
 	onOpenSettings,
 	onPreview,
+	reservePreviewTab,
 	leaveGuard,
 	adopt,
 	pushToast,
@@ -174,8 +176,11 @@ export function useEditorController({
 
 	const preview = async () => {
 		if (!onPreview) return;
+		// 저장을 기다린 뒤에 열면 브라우저가 누른 일과 이어 보지 못해 새 탭을 막는다. 누른 자리에서 먼저 연다.
+		const tab = reservePreviewTab?.() ?? null;
 		const ready = await session?.preview();
-		if (ready) onPreview(ready);
+		if (ready) onPreview(ready, tab);
+		else tab?.close();
 	};
 
 	const creatableCollections = useMemo(() => {
