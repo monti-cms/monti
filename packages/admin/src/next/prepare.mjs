@@ -51,7 +51,8 @@ export async function prepare({
 	const having = (subpath, conditions) =>
 		packages.filter(({ dir }) => hasExport(dir, subpath, conditions)).map(({ name }) => name);
 	const plugins = having("./admin", ["import", "default"]);
-	const css = having("./admin.css", ["style", "import", "default"]);
+	// Tailwind가 CSS의 `@import`를 풀 때 보는 조건이다. `import`에만 있는 스타일은 Tailwind가 찾지 못해 빌드가 깨진다.
+	const css = having("./admin.css", ["style", "default"]);
 	await writePluginFiles(root, target, { "admin-plugins.ts": scriptOf(plugins), "admin.css": styleOf(css) });
 	return { outDir: target, plugins, css, installed: packages.map(({ name }) => name) };
 }

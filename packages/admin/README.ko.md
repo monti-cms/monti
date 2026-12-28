@@ -119,7 +119,7 @@ export default {
 
 `cwd`(기본: 작업 폴더)는 `monti.config.ts`가 있는 폴더이고 Next.js 프로젝트의 폴더여야 한다. 설정은 Next.js가 뜰 때 읽으므로 플러그인을 더하거나 빼면 개발 서버를 다시 띄운다. `next start`는 `monti.config.ts`도 `.monti`도 읽지 않는다.
 
-플러그인의 `name`이 설치된 패키지의 npm 이름이고, 그 패키지의 `exports`에 `./admin`(조건 `import`, `default`)이나 `./admin.css`(`style`, `import`, `default`)가 그 이름 그대로 있어야 찾는다. `"./*"` 같은 패턴은 보지 않는다. `./admin`은 플러그인(`defineAdminPlugin`)을 default로 내보낸다.
+플러그인의 `name`이 설치된 패키지의 npm 이름이고, 그 패키지의 `exports`에 `./admin`(조건 `import`, `default`)이나 `./admin.css`(Tailwind가 보는 `style`, `default`)가 그 이름 그대로 있어야 찾는다. `"./*"` 같은 패턴은 보지 않는다. `./admin`은 플러그인(`defineAdminPlugin`)을 default로 내보낸다.
 
 `monti prepare`([`@monti-cms/cli`](../cli))는 Next.js 없이 같은 파일을 만든다. 코드에서는 `prepareAdminPlugins({ cwd?, configFile?, outDir?, loader? })`가 만들고 `{ outDir, plugins, css }`를 돌려준다. 타입에 `next`가 필요 없는 `@monti-cms/admin/next/prepare`에서도 가져올 수 있다. `@monti-cms/admin/base.css`는 관리자 자신의 스타일이고 별칭이 걸리지 않는다.
 

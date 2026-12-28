@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { NextConfig } from "next";
@@ -349,5 +350,89 @@ describe("플러그인 자동 연결 회귀: 잠금과 심볼릭 링크", () => 
 			await prepareAdminPlugins().then(() => process.exit(4), (error) => process.exit(error.message.includes("잠금") ? 5 : 6));`);
 
 		expect({ code, css: importsOf(outDir).css }).toEqual({ code: 5, css: [] });
+	});
+});
+
+describe("플러그인 자동 연결 회귀: exports와 별칭", () => {
+	/** 이 대상을 `subpath`로 내보내는 패키지 하나를 등록했을 때 그 서브패스를 찾았는지. */
+	async function isFound(subpath: "./admin" | "./admin.css", target: unknown): Promise<boolean> {
+		installPlugin(cwd, "one", { [subpath]: target });
+		writeFiles(path.join(cwd, "node_modules/one"), {
+			"sub/index.js": "",
+			"node_modules/dep/admin.js": "",
+		});
+		writeFiles(cwd, { "monti.config.ts": configText(["one"]) });
+		const { plugins, css } = await prepareAdminPlugins({ cwd });
+		return (subpath === "./admin" ? plugins : css).length > 0;
+	}
+
+	it("exports의 배열 대상은 Node처럼 쓸 수 있는 첫 경로를 고른다", async () => {
+		const found = [
+			["./admin.js"],
+			[null, "./admin.js"],
+			["../admin.js", "./admin.js"],
+			[{ require: "./none.js" }, { import: "./admin.js" }],
+			{ import: ["./admin.js"] },
+		];
+		for (const target of found) expect(await isFound("./admin", target), JSON.stringify(target)).toBe(true);
+		const missed = [[], [null], ["./none.js", "./admin.js"], { import: [], default: "./admin.js" }];
+		for (const target of missed) expect(await isFound("./admin", target), JSON.stringify(target)).toBe(false);
+	});
+
+	it("exports의 경로에 `.` · `..` · `node_modules` 칸이 있으면 파일이 있어도 Node처럼 거절한다", async () => {
+		const targets = [
+			"./sub/../admin.js",
+			"././admin.js",
+			"./sub/./index.js",
+			"./node_modules/dep/admin.js",
+			"./sub\\..\\admin.js",
+			"admin.js",
+			{ import: "./sub/../admin.js", default: "./admin.js" },
+		];
+		for (const target of targets) expect(await isFound("./admin", target), JSON.stringify(target)).toBe(false);
+	});
+
+	it("./admin.css는 Tailwind가 찾는 style · default 조건으로만 판별한다", async () => {
+		expect(await isFound("./admin.css", { import: "./admin.css" })).toBe(false);
+		expect(await isFound("./admin.css", { import: "./none.css", style: "./admin.css" })).toBe(true);
+		expect(await isFound("./admin.css", { default: "./admin.css" })).toBe(true);
+	});
+
+	it("사용자의 webpack 별칭이 `$` 정확 일치나 패키지 전체를 가리켜도 두 예약 이름은 Monti의 파일로 풀린다", async () => {
+		writeFiles(cwd, { "monti.config.ts": configText([]), "mine.ts": "", "mine/index.ts": "" });
+		const mine = path.join(cwd, "mine.ts");
+		const reserved = ["@monti-cms/admin/plugins", "@monti-cms/admin/styles.css"];
+		const config = await withMonti(
+			{
+				webpack: (current) => {
+					for (const name of reserved) current.resolve.alias[`${name}$`] = mine;
+					current.resolve.alias["@monti-cms/admin"] = path.join(cwd, "mine");
+					current.resolve.alias["user-alias$"] = mine;
+					return current;
+				},
+			},
+			{ cwd },
+		)("phase-development-server", { defaultConfig: {} });
+		const hooked = config.webpack?.(
+			{ resolve: { alias: {} } },
+			{} as Parameters<NonNullable<NextConfig["webpack"]>>[1],
+		);
+
+		// 별칭의 우선순위는 webpack이 정하므로 Next.js에 든 webpack의 해석기로 푼다.
+		const { webpack } = createRequire(import.meta.url)("next/dist/compiled/webpack/webpack");
+		const compiler = webpack({ context: cwd, entry: "./mine.ts", optimization: { minimize: false } });
+		const resolver = compiler.resolverFactory.get("normal", hooked.resolve);
+		const resolved = (name: string) =>
+			new Promise((resolve, reject) =>
+				resolver.resolve({}, cwd, name, {}, (error: Error | null, file: string) =>
+					error ? reject(error) : resolve(file),
+				),
+			);
+
+		expect(await Promise.all([...reserved, "user-alias"].map(resolved))).toEqual([
+			path.join(cwd, ".monti/admin-plugins.ts"),
+			path.join(cwd, ".monti/admin.css"),
+			mine,
+		]);
 	});
 });

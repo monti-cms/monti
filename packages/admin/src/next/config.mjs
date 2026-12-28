@@ -14,11 +14,14 @@ const MONTI_PACKAGES = ["@monti-cms/admin", "@monti-cms/core", "@monti-cms/http"
 /** 빌드한 사이트를 돌리기만 하는 단계(`next start`). `next/constants`를 불러오지 않으려고 값을 그대로 적는다. */
 const PRODUCTION_SERVER = "phase-production-server";
 
-/** 사용자의 `webpack` 훅을 먼저 돌리고 별칭을 더하는 훅. */
+/**
+ * 사용자의 `webpack` 훅을 먼저 돌리고 별칭을 더하는 훅. webpack은 적힌 순서로 맞는 첫 별칭을 쓰므로, 사용자의 `<이름>$`나 `@monti-cms/admin`
+ * 별칭보다 앞서도록 맨 앞에 적는다. 뒤에 한 번 더 적는 것은 같은 이름의 사용자 별칭을 덮기 위해서다.
+ */
 function webpackHook(userHook, alias) {
 	return (config, context) => {
 		const result = userHook ? userHook(config, context) : config;
-		result.resolve = { ...result.resolve, alias: { ...result.resolve?.alias, ...alias } };
+		result.resolve = { ...result.resolve, alias: { ...alias, ...result.resolve?.alias, ...alias } };
 		return result;
 	};
 }
