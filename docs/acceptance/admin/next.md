@@ -7,7 +7,7 @@
 | 라우트 핸들러 · 미리보기 (`adminRoute`) | `GET`·`POST`·`PATCH`·`DELETE` Next.js Route Handler를 반환해 일반 요청은 `@monti-cms/http`의 `createHttpHandler`로 위임하고, `GET <basePath>/preview`에서 `?path=` 직접 진입 또는 `config.preview` 기반 `?id=&locale=` 진입으로 로그인된 관리자 세션 쿠키를 확인해 `draftMode`를 켜고 이동하며, `GET <basePath>/preview/exit`에서 `draftMode`를 끄고 돌아간다 | 세션 쿠키 미존재·만료·조회 오류 시 `draftMode` 미활성화 및 `401`/`500`(토큰·예외 원문 비노출), 쿠키 값 내부 `=` 보존, 교차 사이트 탐색(`Sec-Fetch-Site: cross-site`)의 `403` 차단, 외부 출처·`//`·`/\`·`/.//`·제어 문자 포함 `path`와 잘못된/혼합된 `id`·`locale`·`path` 쿼리의 `400` 거절(`session.get`·`entries.get`·`enable` 미호출), 글 미존재·`preview` 미설정 컬렉션(프로토타입 키 포함)의 `404`, 잘못된 UUID(`BAD_REQUEST`)·슬러그 누락·점 세그먼트(`.`/`..`)·외부 주소·미리보기 자기참조 경로의 `400`, 조회/콜백 예외의 원문 은닉 `500`, 종료 시 안전하지 않거나 `/preview`·`/preview/exit`를 가리키는 `path`·`Referer`의 `/` 폴백, `/preview`·`/preview/exit`에 들어온 래퍼 처리 비-`GET` 메서드(`HEAD`·`POST`·`PATCH`·`DELETE`)의 `405` + `Allow: GET` 거절, `basePath` 빈 루트(`""`)·루트(`"/"`)·끝 슬래시·접두사만 같은 외부 경로(`/api2/preview`) 경계, 모든 미리보기 응답의 `Cache-Control: no-store`, 잘못된 쿠키 옵션 생성 시 거절 |
 | 초안 판별 · 미리보기 막대 (`isDraftPreview`, `PreviewBar`) | `isDraftPreview`는 `draftMode`와 관리자 세션 쿠키를 함께 검증해 `entries.get`에 넘길 `draft` 불리언을 돌려준다. `PreviewBar`는 `draftMode`가 켜졌을 때 `@monti-cms/ui/preview-bar` 부품으로 검색 차단 메타 태그와 비프리페치 종료 링크 막대를 그린다 | `draftMode` 비활성 시 `cookies()`·`session.get` 미호출(정적/ISR 캐시 보존), 쿠키 미존재·만료·세션 조회 오류 시 `false` 차단(초안 미노출), `PreviewBar`에 외부 출처·`javascript:`·`//`·`/\`·제어 문자·쿼리/해시 포함 `apiPath` 거절, 링크 클릭 전 종료 요청 미발생 |
 | 캐시 재검증 (`refreshSite`, `attachNextRevalidation`) | `refreshSite`는 `revalidatePath("/", "layout")` 즉시 실행과 `after` 지연 정착 재검증을 수행한다. `attachNextRevalidation`은 `monti.onEvent`를 구독해 공개 화면에 영향을 주는 쓰기(발행 글 폴더 이동 포함)와 플러그인 쓰기·비민감 외부 효과에서 캐시를 재검증하고 해제 함수를 돌려준다 | 초안 내용·슬러그만 바꾸는 `entries.update`(`folder_id` 없음)와 관리자 전용 작업 미재검증, `settleMs === 0` 시 지연 생략, 음수·`NaN`·`Infinity` `settleMs` 거절, Next 요청 컨텍스트 밖 `revalidatePath`/`after` 실패 격리 및 커스텀 `refresh` 즉시 폴백, 지연 재검증·동기/비동기 `onError` 예외의 코어 이벤트 흐름 비전파 |
-| 관리자 페이지 (`AdminPage`) | Next.js App Router 페이지(`app/admin/page.tsx`)에 놓을 검색 차단 메타 태그, 첫 그림 전 화면 모드 스크립트(`screenModeScript`), 직렬화 가능한 옵션(`baseUrl`·`credentials`)을 받는 클라이언트 `<MontiAdmin />` 래퍼 또는 클라이언트 `children`(플러그인 주입용)을 렌더링한다 | 함수가 든 `AdminPlugin`을 서버→클라이언트 경계로 넘기지 않고 클라이언트 `children`으로 합성, `AdminPage` 자체가 CSS를 암묵 import하지 않아 `route.ts`·공개 페이지에 관리자 스타일 미유입(`.dependency-cruiser.cjs`로 브라우저 번들↔`src/next/` 격리 및 `src/next/`의 `@monti-cms/http` 허용 강제) |
+| 관리자 페이지 (`AdminPage`) | Next.js App Router 선택적 catch-all 페이지(`app/admin/[[...path]]/page.tsx`)에 놓을 검색 차단 메타 태그, 첫 그림 전 화면 모드 스크립트(`screenModeScript`), 직렬화 가능한 옵션(`baseUrl`·`basePath`·`credentials`)을 받는 클라이언트 `<MontiAdmin />` 래퍼 또는 클라이언트 `children`(플러그인 주입용)을 렌더링한다 | 함수가 든 `AdminPlugin`을 서버→클라이언트 경계로 넘기지 않고 클라이언트 `children`으로 합성, `AdminPage` 자체가 CSS를 암묵 import하지 않아 `route.ts`·공개 페이지에 관리자 스타일 미유입(`.dependency-cruiser.cjs`로 브라우저 번들↔`src/next/` 격리 및 `src/next/`의 `@monti-cms/http` 허용 강제) |
 
 > **공통 계약**:
 > - **번들 격리**: `packages/admin/src/next/`는 Next.js 서버/App Router 전용 서브패스(`@monti-cms/admin/next`)다. 브라우저 관리자 코드(`src/index.ts`, `src/app/`, `src/pages/`, `src/entities/`, `src/shared/`)는 `src/next/`를 import하지 않고, `src/next/`의 서버 모듈(`route.ts`, `preview.ts`, `revalidation.ts`, `preview-bar.tsx`)은 `src/app/`과 `src/styles.css`를 import하지 않는다(`.dependency-cruiser.cjs`로 자동 강제하며, `http-client-only` 규칙에서 `src/next/`의 `@monti-cms/http` 서버 핸들러 import만 예외로 허용한다). `PreviewBar`의 시각 표면은 서버 안전 서브패스 `@monti-cms/ui/preview-bar`가 소유한다.
@@ -15,7 +15,7 @@
 > - **설정 기반 미리보기 (`?id=<id>&locale=<locale>`)**: `config.preview`에서 `Object.hasOwn`으로 조회한 컬렉션 설정이 문자열 패턴이면, 토큰 경계가 일치하는 `:slug`, `:locale`, `:id`만 치환한다(`:id_extra` 같은 부분 일치는 치환하지 않는다). 각 치환값은 `$`·`%`가 치환 문법이나 기존 인코딩으로 오해석되지 않도록 함수 치환자에서 `encodeURIComponent`로 인코딩하며, `.`·`..`처럼 경로 세그먼트 정규화를 유발하는 치환값은 거절한다. 문자열 패턴과 함수 결과 모두 `localPath`와 정규화 후 `<basePath>/preview`·`<basePath>/preview/exit` 비참조 검증을 통과해야 초안 모드를 켜고 `307` 이동한다.
 > - **미리보기 인증과 CSRF 방어**: 별도 서명 토큰 대신 `@monti-cms/http`와 같은 쿠키 파싱 규칙(`=` 포함 값 보존)으로 세션 쿠키(`cookie.name`, 기본 `"monti_session"`)를 읽어 `monti.session.get({ token })`으로 관리자 세션을 검증한다. `Sec-Fetch-Site` 헤더가 `"cross-site"`인 교차 사이트 요청은 `draftMode`를 변경하지 않고 `403`으로 거절한다. 모든 미리보기 응답(성공·오류 포함)은 `Cache-Control: no-store`를 싣고 토큰 원문·내부 예외 원문을 노출하지 않는다.
 > - **재검증 대상과 제외 범위**: 공개 사이트는 발행본 `entries`와 참조된 `media`(`media.update`)를 조회하는 것을 기준으로 한다. 코어에서 민감 작업(`keys.create`·`keys.update`·`keys.check`·`session.*`·`admin.*`·`media.startUpload`)은 이벤트를 발행하지 않는다. 기본 재검증(`refresh` 미지정)은 방문자에게 보이지 않는 관리자 전용 작업(`entries.create` · `folder_id`가 없는 초안 전용 `entries.update` · `entries.duplicate` · `entries.addLocale` · `folders.create` · `folders.update` · `media.create` · `templates.create` · `templates.update` · `templates.delete` · `translationStatus.update` · `keys.delete`)만 건너뛰고, `folder_id`가 포함된 `entries.update`(단건 루트 이동 `folder_id: null`과 다건 이동 포함), 그 밖의 코어 쓰기(`entries.publish`·`unpublish`·`removeLocale`·`setSourceLocale`·`replaceReferences`, `trash.*`, `media.update`, `schema.update`, `config.update`), 그리고 플러그인의 쓰기·비민감 외부 효과 이벤트를 모두 재검증한다. 반면 커스텀 `refresh` 함수를 지정한 경우에는 `monti.onEvent`가 발행한 모든 이벤트를 사전 필터 없이 `refresh(event)`로 전달해 `folders.*`·`media.create` 등 사이트별 확장이 가능하게 한다.
-> - **서버·클라이언트 경계 (`AdminPage`)**: `AdminPage`는 Server Component로서 직렬화 가능한 `baseUrl`·`credentials`만 기본 클라이언트 래퍼(`AdminApp`)에 전달한다. 함수(`Component`·`useBadge`·`diagnoseEntry`)를 포함하는 `AdminPlugin`은 사용자 쪽 `"use client"` 컴포넌트 안에서 `<MontiAdmin plugins={...} />`에 연결해 `<AdminPage>`의 `children`으로 넘긴다.
+> - **서버·클라이언트 경계 (`AdminPage`)**: `AdminPage`는 Next.js `app/admin/[[...path]]/page.tsx`에 마운트하는 Server Component로서 직렬화 가능한 `baseUrl`·`basePath`(기본 `"/admin"`)·`credentials`만 기본 클라이언트 래퍼(`AdminApp`)에 전달한다(`app/admin/api/[...path]/route.ts` 같은 정적 API 라우트는 Next.js 라우트 우선순위에 따라 catch-all 페이지보다 먼저 매칭된다). 함수(`Component`·`useBadge`·`diagnoseEntry`)를 포함하는 `AdminPlugin`은 사용자 쪽 `"use client"` 컴포넌트 안에서 `<MontiAdmin plugins={...} />`에 연결해 `<AdminPage>`의 `children`으로 넘긴다.
 
 ---
 
@@ -824,12 +824,12 @@
 <details>
 <summary><strong><code>ADM-NXT-63</code></strong> <code>[unit]</code> 관리자 페이지는 검색 차단 메타 태그, 첫 그림 전 화면 모드 스크립트, 직렬화 옵션을 받은 기본 클라이언트 앱을 렌더링한다</summary>
 
-- **전제**: `baseUrl="/cms/api"`, `credentials="include"`가 준비되어 있다
-- **행동**: `AdminPage({ baseUrl: "/cms/api", credentials: "include" })`를 호출한다
+- **전제**: `baseUrl="/cms/api"`, `basePath="/cms"`, `credentials="include"`가 준비되어 있다
+- **행동**: `AdminPage({ baseUrl: "/cms/api", basePath: "/cms", credentials: "include" })`를 호출한다
 - **결과**:
   - `ADM-NXT-63.1` 반환 트리에 `name="robots"`, `content="noindex, nofollow"`인 `<meta>` 요소가 포함된다
   - `ADM-NXT-63.2` 반환 트리에서 `screenModeScript()`를 담은 `<script>` 요소가 클라이언트 앱보다 먼저 배치된다
-  - `ADM-NXT-63.3` 반환 트리의 기본 클라이언트 앱 요소가 `{ baseUrl: "/cms/api", credentials: "include" }` props만 정확히 받는다
+  - `ADM-NXT-63.3` 반환 트리의 기본 클라이언트 앱 요소가 `{ baseUrl: "/cms/api", basePath: "/cms", credentials: "include" }` props만 정확히 받는다
 
 </details>
 
@@ -841,5 +841,16 @@
 - **결과**:
   - `ADM-NXT-64.1` 반환 트리에 `name="robots"`, `content="noindex, nofollow"`인 `<meta>` 요소와 `screenModeScript()` `<script>` 요소가 포함된다
   - `ADM-NXT-64.2` 기본 클라이언트 앱 대신 전달한 `customAdmin`이 스크립트 뒤에 그대로 배치된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-NXT-72</code></strong> <code>[unit]</code> Next.js App Router에서 <code>app/admin/[[...path]]/page.tsx</code>와 <code>app/admin/api/[...path]/route.ts</code>를 함께 두면 화면 URL 직접 요청은 관리자 페이지로, <code>/admin/api/session</code>은 API 핸들러로 매칭된다</summary>
+
+- **전제**: 설치된 Next.js App Router 앱에 `app/admin/[[...path]]/page.tsx`(`AdminPage`)와 `app/admin/api/[...path]/route.ts`(`adminRoute(monti, { basePath: "/admin/api" })`)가 함께 배치되어 있다
+- **행동**: `GET /admin`, `GET /admin/media`, `GET /admin/api/session`을 각각 요청한다
+- **결과**:
+  - `ADM-NXT-72.1` `GET /admin`과 `GET /admin/media`는 `200` HTML 응답으로 관리자 페이지(`noindex, nofollow` 메타 태그와 `screenModeScript()` 포함)를 반환한다
+  - `ADM-NXT-72.2` `GET /admin/api/session`은 catch-all 페이지가 아니라 `adminRoute` 핸들러로 매칭되어 `200` JSON 세션 응답을 반환한다
 
 </details>
