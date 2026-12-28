@@ -77,12 +77,29 @@ const entry = await monti.entries.get({ id, locale, draft: await isDraftPreview(
 
 | 내보내는 것 | |
 |---|---|
-| `adminRoute(monti, { basePath?, cookie? })` | HTTP API(`@monti-cms/http`, 옵션도 같다)에 두 주소를 더한다. `GET <basePath>/preview?path=/posts/a`는 로그인된 관리자에게 초안 모드를 켜고 `path`로 보내고, `GET <basePath>/preview/exit`는 끈다. 사이트를 떠나는 경로와 다른 사이트에서 온 요청은 거절한다 |
+| `adminRoute(monti, { basePath?, cookie? })` | HTTP API(`@monti-cms/http`, 옵션도 같다)에 두 주소를 더한다. `GET <basePath>/preview?path=/posts/a`는 로그인된 관리자에게 초안 모드를 켜고 `path`로 보내고, `?id=<id>&locale=<locale>`이면 `monti.config.ts`의 `preview`가 정한 그 글의 주소로 보내고(아래 참고), `GET <basePath>/preview/exit`는 끈다. 사이트를 떠나는 경로와 다른 사이트에서 온 요청은 거절한다 |
 | `isDraftPreview(monti, { cookieName? })` | 이 요청에 초안을 보여도 되는지. 초안 모드가 켜져 있고 **관리자 세션도** 유효해야 한다. 초안 모드가 꺼져 있으면 쿠키를 읽지 않아 페이지가 정적으로 남는다. `adminRoute`에 `cookie.name`을 줬으면 같은 이름을 준다 |
 | `<PreviewBar apiPath? labels? />` | 초안 모드가 켜져 있는 동안 종료 링크가 있는 막대와 `noindex`를 그린다. `apiPath`(기본 `"/api"`)는 `adminRoute`가 놓인 경로다 |
 | `attachNextRevalidation(monti, { refresh?, settleMs?, onError? })` | 방문자에게 보이는 쓰기 뒤에 사이트 전체를 바로 한 번, `settleMs`(기본 `2000`, `0`이면 한 번만) 뒤에 한 번 더 재검증한다. `refresh(event)`를 주면 그것이 대신하고 모든 이벤트를 받는다. 실패는 `onError`로만 알리므로, 주지 않으면 조용히 지나간다. 구독을 해제하는 함수를 돌려준다 |
 | `refreshSite({ settleMs? })` | 같은 두 번의 재검증을 직접 부른다 |
 | `<AdminPage baseUrl? credentials? />` | `noindex`와 화면 모드 스크립트를 붙인 관리자. 스타일은 가져오지 않는다. `@monti-cms/admin/styles.css`(Tailwind CSS v4 소스라 사이트에 `@tailwindcss/postcss`가 있어야 한다)를 관리자 페이지에서만 가져온다 |
+
+### 미리보기 단추
+
+`monti.config.ts`의 `preview`는 컬렉션마다 초안이 사이트의 어디에 있는지 정한다. 편집기는 그 컬렉션에 미리보기 단추를 보여 주고, `<MontiAdmin />`에는 아무것도 넘기지 않아도 된다. 누르면 새 탭을 먼저 열고, 초안을 저장한 뒤 그 탭을 `<baseUrl>/preview?id=<id>&locale=<locale>`로 보낸다. 저장하지 못하면 탭을 닫는다. `baseUrl`은 `adminRoute`가 맡고 있어야 한다.
+
+```ts
+// monti.config.ts
+export default {
+	name: "내 사이트",
+	preview: {
+		post: "/:locale/posts/:slug",
+		memo: (entry) => (entry.slug === null ? null : `/notes/${entry.slug}`),
+	},
+} satisfies MontiConfig;
+```
+
+문자열에서는 `:slug`, `:locale`, `:id`를 글의 값으로 인코딩해 바꾼다. 함수는 초안을 받아 경로를 돌려준다. 아직 주소가 없는 초안(슬러그가 없거나 함수가 아무것도 돌려주지 않음)과 사이트를 떠나는 경로는 거절한다. `monti` 명령은 이 파일을 Next.js 밖에서 불러오므로 여기서 `next/…`를 가져오지 않는다.
 
 플러그인에는 함수가 들어 있어 서버 컴포넌트가 넘길 수 없다. 클라이언트 컴포넌트에서 연결해 `children`으로 넣는다.
 

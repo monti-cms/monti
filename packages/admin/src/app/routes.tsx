@@ -18,6 +18,7 @@ import { TrashPage } from "../pages/trash/index.ts";
 import { useAdminClient } from "../shared/api/provider.tsx";
 import { AdminFrame } from "./admin-frame.tsx";
 import { createAdminHashHistory } from "./admin-hash-history.ts";
+import { useEntryPreview } from "./entry-preview.ts";
 import { FirstCollectionRedirect } from "./first-collection-redirect.tsx";
 import { PluginNotFoundView, PluginPageView } from "./plugin-page-route.tsx";
 import { entrySearch, listSearch, mediaSearch, signInSearch } from "./search.ts";
@@ -157,6 +158,7 @@ function EntryEditorRoute() {
 	const isFieldOnly = collectionSchema !== undefined && !collectionSchema.body;
 	const navGuard = useUnsavedRouteGuard();
 	const listSearch = useLocation({ select: ({ state }) => state.listSearch });
+	const preview = useEntryPreview(collection);
 
 	useEffect(() => {
 		if (!isFieldOnly) return;
@@ -180,6 +182,7 @@ function EntryEditorRoute() {
 			template={search.template}
 			folder={search.folder}
 			leaveGuard={navGuard.guard}
+			{...preview}
 			onBack={() =>
 				navigate({
 					to: "/c/$collection",

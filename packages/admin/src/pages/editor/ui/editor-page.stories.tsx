@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { expect, fireEvent, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, fireEvent, fn, mocked, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Doc, Entry } from "../../../data/types.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
@@ -560,6 +560,75 @@ export const HostBlogPreviewSavesFirst: Story = {
 		});
 		// ADM-EDT-10.2
 		expect(bag.previewEntries[0]?.fields.title).toBe("미리보기 제목");
+	},
+};
+
+let leaving: { tab: { close: () => void }; preview: () => void; leave: () => void; answerSave: () => void };
+export const RegressionLeaveWhilePreviewSaves: Story = {
+	name: "회귀: 미리보기가 저장을 기다리는 동안 편집 화면이 사라지면 확보한 탭을 바로 닫고, 늦게 저장되어도 열지 않는다",
+	render: function Leaving() {
+		const [open, setOpen] = useState(true);
+		const [client] = useState((): AdminClient => {
+			const base = seedFixtures();
+			let answerSave = () => {};
+			const answered = new Promise<void>((resolve) => {
+				answerSave = resolve;
+			});
+			leaving = { tab: { close: fn() }, preview: fn(), leave: () => setOpen(false), answerSave };
+			const update: AdminClient["entries"]["update"] = async (input) => {
+				await answered;
+				return base.entries.update(input);
+			};
+			return { ...base, entries: { ...base.entries, update } };
+		});
+		if (!open) return <p>떠난 화면</p>;
+		return (
+			<EditorHarness
+				client={client}
+				collection="posts"
+				id={DRAFT_ID}
+				autosaveDelayMs={60_000}
+				reservePreviewTab={() => leaving.tab as Window}
+				onPreview={leaving.preview}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		await userEvent.type(await canvas.findByRole("textbox", { name: "제목" }), " 고침");
+		await userEvent.click(canvas.getByRole("button", { name: "미리보기" }));
+		expect(leaving.tab.close).not.toHaveBeenCalled();
+		leaving.leave();
+		await canvas.findByText("떠난 화면");
+		expect(leaving.tab.close).toHaveBeenCalledTimes(1);
+		leaving.answerSave();
+		// 늦은 저장이 탭을 연다면 드러날 만큼 기다린다.
+		await new Promise((resolve) => setTimeout(resolve, 150));
+		expect([mocked(leaving.preview).mock.calls, mocked(leaving.tab.close).mock.calls.length]).toEqual([[], 1]);
+	},
+};
+
+let thrownTab: { close: () => void };
+export const RegressionPreviewCallbackThrows: Story = {
+	name: "회귀: 저장한 글을 여는 함수가 오류를 던지면 확보한 탭을 닫고 오류를 알린다",
+	render: () => {
+		thrownTab = { close: fn() };
+		return (
+			<EditorHarness
+				client={seedFixtures()}
+				collection="posts"
+				id={DRAFT_ID}
+				autosaveDelayMs={60_000}
+				reservePreviewTab={() => thrownTab as Window}
+				onPreview={() => {
+					throw new Error("열지 못했다");
+				}}
+			/>
+		);
+	},
+	play: async ({ canvas }) => {
+		await userEvent.click(await canvas.findByRole("button", { name: "미리보기" }));
+		await waitFor(() => expect(thrownTab.close).toHaveBeenCalledTimes(1));
+		expect(await screen.findByText("서버에 닿지 못했어요. 다시 시도해 주세요.")).toBeInTheDocument();
 	},
 };
 

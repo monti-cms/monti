@@ -23,7 +23,6 @@
 		"@monti-cms/revisions": "workspace:*",
 		"@monti-cms/transfer": "workspace:*",
 		"@monti-cms/ui": "workspace:*",
-		"@next/env": "16.4.6",
 		"@tailwindcss/postcss": "^4.3.3",
 		"@tanstack/react-query": "^5.108.7",
 		"kysely": "^0.29.8",

@@ -472,6 +472,8 @@ export interface Messages {
 		select: (name: string) => string;
 		moved: string;
 		empty: { title: string; description: string };
+		/** 파일 저장소를 설정하지 않은 사이트의 미디어 화면. */
+		noStorage: { title: string; description: string };
 		noMatch: { title: string; description: string; clear: string };
 		missing: string;
 		/** 미디어를 고르는 창. */
@@ -1188,6 +1190,7 @@ export const ko: Messages = {
 		select: (name) => `${name} 고르기`,
 		moved: "폴더를 옮겼어요",
 		empty: { title: "아직 파일이 없어요", description: "올린 파일이 여기에 모여요." },
+		noStorage: { title: "파일 저장소가 설정되지 않았어요", description: "저장소가 있어야 파일을 올릴 수 있어요." },
 		noMatch: { title: "맞는 파일이 없어요", description: "다른 이름이나 종류로 찾아보세요.", clear: "필터 지우기" },
 		missing: "미디어를 찾을 수 없어요",
 		picker: {

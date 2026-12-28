@@ -14,6 +14,7 @@ import { I18nProvider } from "../shared/i18n/i18n.tsx";
 import { AppNoticeProvider } from "../shared/lib/app-notice.tsx";
 import { usePref } from "../shared/settings/prefs.ts";
 import { createAdminHashHistory } from "./admin-hash-history.ts";
+import { ServerUrlContext } from "./entry-preview.ts";
 import { createAdminRouter } from "./routes.tsx";
 
 /** 화면 모드를 html의 `data-theme`에 건다(시스템이면 시스템의 모드를 따른다). */
@@ -55,6 +56,8 @@ export interface MontiAdminAppProps {
 	transport?: UploadTransport;
 	history?: RouterHistory;
 	plugins?: readonly AdminPlugin[];
+	/** 글의 초안 미리보기를 열 서버 API의 주소. 없으면 미리보기 단추가 보이지 않는다. */
+	baseUrl?: string;
 }
 
 /** 클라이언트·쿼리 캐시·히스토리를 주입받아 전체 관리자 앱을 마운트한다(`MontiAdmin`, 데모, 앱 통합 스토리가 함께 쓴다). */
@@ -64,6 +67,7 @@ export function MontiAdminApp({
 	transport = putFile,
 	history,
 	plugins = NO_PLUGINS,
+	baseUrl,
 }: MontiAdminAppProps) {
 	const [router] = useState(() => createAdminRouter(history));
 	const [language] = usePref("language");
@@ -80,7 +84,9 @@ export function MontiAdminApp({
 					<TooltipProvider>
 						<PluginsProvider plugins={plugins}>
 							<AppNoticeProvider>
-								<RouterProvider router={router} />
+								<ServerUrlContext value={baseUrl ?? null}>
+									<RouterProvider router={router} />
+								</ServerUrlContext>
 							</AppNoticeProvider>
 						</PluginsProvider>
 					</TooltipProvider>
@@ -151,7 +157,7 @@ function AdminSession({ baseUrl, credentials, fetch, headers, transport, history
 		},
 		[queryClient],
 	);
-	return <MontiAdminApp {...session} history={history} plugins={plugins} />;
+	return <MontiAdminApp {...session} history={history} plugins={plugins} baseUrl={baseUrl} />;
 }
 
 /** 서버 렌더와 하이드레이션의 첫 렌더에서만 `false`다. 처음부터 브라우저에서 그리면 바로 `true`다. */

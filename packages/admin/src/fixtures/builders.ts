@@ -44,6 +44,8 @@ export interface Fixtures {
 	siteName: string;
 	/** 개발 서버 여부(`config.dev`). `true`일 때만 `config.update`·`schema.update`를 허용한다. */
 	dev: boolean;
+	/** 파일 저장소가 있는 사이트인지(`config.storage`). */
+	storage: boolean;
 	/** 사이트 설정의 말투와 규칙 · 주소의 언어 표시. core의 `config`에는 아직 없는 값이라 데모에서만 쥔다. */
 	siteRules: SiteRules;
 	admin: { id: string; email: string };

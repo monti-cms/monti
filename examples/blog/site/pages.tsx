@@ -4,20 +4,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import config from "@/monti.config";
-import {
-	allPosts,
-	type Collection,
-	categoryOf,
-	entryAt,
-	entryPath,
-	entryPaths,
-	latestPosts,
-	mediaIn,
-	mediaOf,
-	textOf,
-} from "./content";
+import { allPosts, categoryOf, entryAt, entryPaths, latestPosts, mediaIn, mediaOf, textOf } from "./content";
 import { SitePage } from "./frame";
-import { languageTag, locales, pathIn, sourceLocale } from "./locales";
+import { languageTag } from "./locales";
+import { type Collection, entryPath, locales, pathIn, sourceLocale } from "./paths";
 import { wordsOf } from "./words";
 
 // 사이트의 페이지. 언어 하나를 받아 그린다. 원문은 `app/(site)`가, 번역은 `app/[locale]`이 그 언어로 부른다.

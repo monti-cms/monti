@@ -12,6 +12,7 @@ describe("스키마 · 설정 · 템플릿 쿼리", () => {
 		expect(await queryClient.fetchQuery(configQueries.get(client))).toEqual({
 			name: fixturesOf("default").siteName,
 			dev: true,
+			storage: {},
 		});
 	});
 
@@ -32,6 +33,10 @@ describe("스키마 · 설정 · 템플릿 쿼리", () => {
 		await queryClient.fetchQuery(configQueries.get(client));
 		await client.config.update({ name: "새 사이트" });
 		await queryClient.invalidateQueries({ queryKey: configQueries.all });
-		expect(await queryClient.fetchQuery(configQueries.get(client))).toEqual({ name: "새 사이트", dev: true });
+		expect(await queryClient.fetchQuery(configQueries.get(client))).toEqual({
+			name: "새 사이트",
+			dev: true,
+			storage: {},
+		});
 	});
 });

@@ -5,6 +5,7 @@ import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient, useUploadTransport } from "../../../shared/api/provider.tsx";
 import type { UploadProgress } from "../../../shared/api/upload-transport.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { useCanReadMedia } from "../../schema/ui/use-can-read-media.ts";
 import { mediaQueries } from "../api/queries.ts";
 import { uploadMediaFile } from "../api/upload.ts";
 
@@ -15,6 +16,8 @@ interface MediaLibrary {
 	previews: ReadonlyMap<string, string>;
 	/** 목록을 다 읽어, 없는 id를 `media.get`으로 확인해도 되는지. */
 	settled: boolean;
+	/** 저장소가 없는 사이트인지. 미디어를 읽지 않는다. */
+	unavailable: boolean;
 	remember: (items: readonly MediaItem[]) => void;
 	/** 파일을 올리고 등록해 바로 쓸 수 있게 기억한다. `signal`이 끊기면 실패로 끝난다. */
 	upload: (
@@ -55,7 +58,8 @@ export function MediaLibraryProvider({ children }: { children: ReactNode }) {
 	const client = useAdminClient();
 	const transport = useUploadTransport();
 	const queryClient = useQueryClient();
-	const list = useQuery(mediaQueries.list(client, { limit: 200, offset: 0 }));
+	const canRead = useCanReadMedia();
+	const list = useQuery({ ...mediaQueries.list(client, { limit: 200, offset: 0 }), enabled: canRead === true });
 	const [known, setKnown] = useState<ReadonlyMap<string, MediaItem>>(new Map());
 	const { previews, addPreview } = useUploadPreviews();
 
@@ -84,9 +88,10 @@ export function MediaLibraryProvider({ children }: { children: ReactNode }) {
 		[known, list.data?.items],
 	);
 	const settled = !list.isPending;
+	const unavailable = canRead === false;
 	const library = useMemo(
-		() => ({ items, previews, settled, remember, upload }),
-		[items, previews, remember, settled, upload],
+		() => ({ items, previews, settled, unavailable, remember, upload }),
+		[items, previews, remember, settled, unavailable, upload],
 	);
 	return <MediaLibraryContext value={library}>{children}</MediaLibraryContext>;
 }
@@ -101,7 +106,7 @@ export interface MediaRef {
 /** `id`의 미디어를 찾는다. 목록에 없으면 `media.get`으로 확인하고, `NOT_FOUND`일 때만 `missing`이다. */
 export function useMediaRef(id: unknown): MediaRef {
 	const client = useAdminClient();
-	const { items, previews, settled } = useMediaLibrary();
+	const { items, previews, settled, unavailable } = useMediaLibrary();
 	const mediaId = typeof id === "string" && id !== "" ? id : null;
 	const listed = mediaId === null ? undefined : items.get(mediaId);
 	const detail = useQuery({
@@ -112,6 +117,7 @@ export function useMediaRef(id: unknown): MediaRef {
 	if (mediaId === null) return { status: "none" };
 	const item = listed ?? detail.data;
 	if (item) return { status: "found", item, preview: previews.get(mediaId) };
+	if (unavailable) return { status: "error" };
 	if (!detail.error) return { status: "loading" };
 	const gone = detail.error instanceof AdminClientError && detail.error.code === "NOT_FOUND";
 	return { status: gone ? "missing" : "error" };
@@ -121,14 +127,14 @@ export function useMediaRef(id: unknown): MediaRef {
 export function useMediaNames(ids: readonly string[]): ReadonlyMap<string, string> {
 	const client = useAdminClient();
 	const m = useMessages();
-	const { items, settled } = useMediaLibrary();
+	const { items, settled, unavailable } = useMediaLibrary();
 	const unlisted = [...new Set(ids)].filter((id) => !items.has(id));
 	const details = useQueries({
 		queries: unlisted.map((id) => ({ ...mediaQueries.detail(client, id), enabled: settled, retry: false })),
 	});
 	const names = new Map([...items.values()].map((item) => [item.id, item.filename]));
 	unlisted.forEach((id, index) => {
-		const name = details[index]?.isPending ? m.list.loading : details[index]?.data?.filename;
+		const name = details[index]?.isPending && !unavailable ? m.list.loading : details[index]?.data?.filename;
 		if (name !== undefined) names.set(id, name);
 	});
 	return names;

@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useQuery } from "@tanstack/react-query";
 import { Inbox, Puzzle } from "lucide-react";
 import { StrictMode, useState } from "react";
-import { configure, expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { configure, expect, fn, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 import { type AdminPluginPageProps, defineAdminPlugin } from "../entities/plugin/plugin.ts";
 import { installFakeXhr } from "../fixtures/fake-xhr.ts";
 import {
@@ -13,11 +13,12 @@ import {
 	renameOnlyPost,
 	type StoryServer,
 } from "../fixtures/story-http-server.ts";
+import { createMemoryClient } from "../shared/api/memory-client.ts";
 import type { UploadTransport } from "../shared/api/upload-transport.ts";
 import { resetStorySearch } from "./admin-story-host.tsx";
 import { MontiAdmin, type MontiAdminProps } from "./monti-admin.tsx";
 
-// 공개 `<MontiAdmin />`의 HTTP 서버 연결 스토리 (`ADM-APP-47`~`55`). 서버는 `fetch`로 넘긴 가짜다.
+// 공개 `<MontiAdmin />`의 HTTP 서버 연결 스토리 (`ADM-APP-47`~`56`, `59`). 서버는 `fetch`로 넘긴 가짜다.
 
 configure({ asyncUtilTimeout: 5000 });
 
@@ -334,6 +335,170 @@ export const SwapsTransportWithoutReauth: Story = {
 		expect(firstTransport55).not.toHaveBeenCalled();
 		// ADM-APP-55.3
 		expect(secondTransport55.mock.calls.map(([ticket, sent]) => [ticket, sent === file])).toEqual([[tickets[0], true]]);
+	},
+};
+
+/** 제목이 `title`인 글 하나가 컬렉션 `posts`와 `notes`에 하나씩 있는 서버. `config.get`은 `extra`를 더해 답한다. */
+function createPreviewServer(basePath: string, extra: object) {
+	const server = createSinglePostServer(basePath, "처음 제목");
+	server.client.updateSnapshot((prev) => {
+		const [post] = prev.entries;
+		if (!post) return prev;
+		const { posts } = prev.schema.collections;
+		const note = { ...post, id: "note-1", collection: "notes", fields: { ...post.fields, title: "메모 제목" } };
+		return {
+			...prev,
+			schema: { ...prev.schema, collections: { ...prev.schema.collections, notes: { ...posts, label: "메모" } } },
+			entries: [post, note],
+		};
+	});
+	server.on(/^GET \/config$/, async () => Response.json({ ...(await server.client.config.get({})), ...extra }));
+	const { id = "", locale = "" } = server.client.getSnapshot().entries[0] ?? {};
+	return { server, id, locale };
+}
+
+const titleInput = () => screen.findByRole("textbox", { name: "제목" });
+const previewButton = () => screen.queryByRole("button", { name: "미리보기" });
+
+const PATCH = /^PATCH \/entries\//;
+
+/** `window.open`이 돌려주는 탭. 무엇을 했는지만 적는다. */
+const fakeTab = () => ({ opener: window as Window | null, location: { replace: fn() }, close: fn() });
+
+let failSave = false;
+let preview56: ReturnType<typeof createPreviewServer>;
+export const OpensPreviewFromConfig: Story = {
+	name: "ADM-APP-56 config.get의 previewCollections에 포함된 컬렉션 편집기에서는 미리보기 버튼이 자동으로 표시되어 클릭 시 탭을 먼저 확보한 뒤 변경 저장 완료 후 <baseUrl>/preview?id=<id>&locale=<locale>로 이동하고, 포함되지 않은 컬렉션에서는 버튼이 숨겨진다",
+	beforeEach: () => {
+		preview56 = createPreviewServer("/cms/api", { previewCollections: ["posts"] });
+		failSave = false;
+		preview56.server.on(PATCH, () => (failSave ? errorJson("INTERNAL_ERROR", "저장하지 못했다") : undefined));
+		window.location.hash = `#/c/posts/${preview56.id}`;
+	},
+	render: () => <AdminHost initial={{ baseUrl: "/cms/api/", fetch: preview56.server.fetch }} />,
+	play: async () => {
+		const { server, id, locale } = preview56;
+		const tabs: ReturnType<typeof fakeTab>[] = [];
+		const open = spyOn(window, "open").mockImplementation(() => {
+			const tab = fakeTab();
+			tabs.push(tab);
+			return tab as unknown as Window;
+		});
+		const saves = () => server.sent(PATCH).length;
+		try {
+			const title = await titleInput();
+			const button = await screen.findByRole("button", { name: "미리보기" });
+			// ADM-APP-56.1
+			expect(button).toBeVisible();
+
+			const releaseSave = server.hold(PATCH);
+			await userEvent.type(title, " 하나");
+			await userEvent.click(button);
+			// ADM-APP-56.2
+			expect([open.mock.calls, tabs[0]?.opener, tabs[0]?.location.replace.mock.calls]).toEqual([
+				[["", "_blank"]],
+				null,
+				[],
+			]);
+			await waitUntil(() => saves() === 1, "저장을 아직 보내지 않았다");
+			releaseSave();
+			await waitUntil(() => tabs[0]?.location.replace.mock.calls.length === 1, "탭이 아직 이동하지 않았다");
+			// ADM-APP-56.2
+			expect([server.pending(), tabs[0]?.location.replace.mock.calls]).toEqual([
+				0,
+				[[`/cms/api/preview?id=${id}&locale=${locale}`]],
+			]);
+
+			failSave = true;
+			await userEvent.type(title, " 둘");
+			await userEvent.click(button);
+			await waitUntil(() => tabs[1]?.close.mock.calls.length === 1, "확보한 탭을 아직 닫지 않았다");
+			// ADM-APP-56.3
+			expect([saves(), tabs[1]?.location.replace.mock.calls]).toEqual([2, []]);
+			failSave = false;
+			await userEvent.click(screen.getByRole("button", { name: "저장" }));
+			await waitUntil(() => saves() === 3 && server.pending() === 0, "남은 변경을 아직 저장하지 않았다");
+		} finally {
+			open.mockRestore();
+		}
+
+		window.location.hash = "#/c/notes/note-1";
+		await screen.findByDisplayValue("메모 제목");
+		// ADM-APP-56.4
+		expect(previewButton()).toBeNull();
+	},
+};
+
+let previewNew: ReturnType<typeof createPreviewServer>;
+export const RegressionPreviewsNewEntry: Story = {
+	name: "회귀: 새 글에서 미리보기를 누르면 첫 저장으로 주소가 바뀌어도 확보한 탭이 그 글로 이동한다",
+	beforeEach: () => {
+		previewNew = createPreviewServer("/api", { previewCollections: ["posts"] });
+		window.location.hash = "#/c/posts/new";
+	},
+	render: () => <AdminHost initial={{ baseUrl: "/api", fetch: previewNew.server.fetch }} />,
+	play: async () => {
+		const tab = fakeTab();
+		const open = spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+		try {
+			await userEvent.type(await titleInput(), "새로 쓴 글");
+			await userEvent.click(await screen.findByRole("button", { name: "미리보기" }));
+			await waitUntil(() => tab.location.replace.mock.calls.length === 1, "탭이 아직 이동하지 않았다");
+		} finally {
+			open.mockRestore();
+		}
+		const made = previewNew.server.client.getSnapshot().entries.find(({ fields }) => fields.title === "새로 쓴 글");
+		expect(tab.location.replace.mock.calls).toEqual([[`/api/preview?id=${made?.id}&locale=${made?.locale}`]]);
+		expect(tab.close).not.toHaveBeenCalled();
+		await waitFor(() => expect(window.location.hash).toMatch(new RegExp(`^#/c/posts/${made?.id}(\\?|$)`)));
+	},
+};
+
+let preview59: ReturnType<typeof createPreviewServer>;
+export const HidesPreviewWithoutConfig: Story = {
+	name: "ADM-APP-59 config.get 응답에 previewCollections가 없으면 편집기가 정상 열리고 미리보기 버튼은 숨겨진다",
+	beforeEach: () => {
+		preview59 = createPreviewServer("/api", {});
+		window.location.hash = `#/c/posts/${preview59.id}`;
+	},
+	render: () => <AdminHost initial={{ baseUrl: "/api", fetch: preview59.server.fetch }} />,
+	play: async () => {
+		const title = await titleInput();
+		await waitUntil(() => preview59.server.sent(/^GET \/config$/).length > 0, "설정을 아직 읽지 않았다");
+		await waitUntil(() => preview59.server.pending() === 0, "첫 화면의 요청이 아직 남아 있다");
+		await settle();
+		// ADM-APP-59.1
+		expect(title).toBeVisible();
+		// ADM-APP-59.2
+		expect(previewButton()).toBeNull();
+	},
+};
+
+let noStorage: StoryServer;
+export const RegressionNoStorageReadsNoMedia: Story = {
+	name: "회귀: 저장소가 없는 사이트에서는 글 목록 · 편집기 · 미디어 고르기가 미디어를 조회하지 않는다",
+	beforeEach: openAt("#/c/posts"),
+	render: () => {
+		noStorage = createStoryServer("/api", createMemoryClient({ storage: false }));
+		return <AdminHost initial={{ fetch: noStorage.fetch }} />;
+	},
+	play: async () => {
+		const covered = noStorage.client.getSnapshot().entries.find(({ fields }) => typeof fields.cover === "string");
+		const quiet = async () => {
+			await waitUntil(() => noStorage.pending() === 0, "화면의 요청이 아직 남아 있다");
+			await settle();
+		};
+		await screen.findAllByRole("row");
+		await quiet();
+		window.location.hash = `#/c/posts/${covered?.id}`;
+		await titleInput();
+		await userEvent.click(screen.getByRole("button", { name: "글 설정" }));
+		await userEvent.click(await screen.findByRole("button", { name: "바꾸기" }));
+		const empty = await within(await screen.findByRole("dialog")).findByText("아직 파일이 없어요");
+		// 창이 나타나는 동안에는 아직 비쳐 보인다.
+		await waitFor(() => expect(empty).toBeVisible());
+		await quiet();
+		expect(noStorage.sent(/^GET \/media/)).toEqual([]);
 	},
 };
 

@@ -260,3 +260,14 @@
   - `HTTP-HDL-23.3` `admin`과 `session` 테이블이 비어 있다
 
 </details>
+
+<details>
+<summary><strong><code>HTTP-HDL-24</code></strong> <code>GET /api/config</code> 응답 직렬화 시 <code>preview</code>에 <code>toJSON</code> 컬렉션 함수가 있어도 콜백을 실행하지 않고 <code>previewCollections</code>를 포함한 JSON을 돌려준다</summary>
+
+- **전제**: 로그인된 세션과 `preview: { post: "/posts/:slug", toJSON: spyFn }`이 설정된 `monti`로 핸들러가 생성되어 있다
+- **행동**: 세션 쿠키와 함께 `GET /api/config`를 호출한다
+- **결과**:
+  - `HTTP-HDL-24.1` `spyFn`이 호출되지 않는다
+  - `HTTP-HDL-24.2` 응답이 상태 `200`이고 본문 JSON에 `previewCollections: ["post", "toJSON"]`이 포함되며 `preview` 키는 제외된다
+
+</details>

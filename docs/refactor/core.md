@@ -189,6 +189,7 @@ export interface MontiConfig {
   storage?: StorageAdapter;
   blocks?: BlockDefinition[];
   marks?: MarkDefinition[];
+  preview?: Record<string, string | ((entry: PreviewEntry) => string | null | undefined) | undefined>;
   plugins?: Plugin[];
 }
 ```
@@ -197,6 +198,7 @@ export interface MontiConfig {
 
 - **개발 서버 판정**: `config.dev === true`일 때만 개발 서버다. 코어는 환경 변수를 직접 읽지 않는다.
 - **스키마·설정 수정**: `schema.update`와 `config.update`는 개발 서버에서만 허용되며 운영 서버에서는 `FORBIDDEN`이다. `schema.get`·`config.get`은 내부 상태를 밖에서 고칠 수 없도록 독립 사본을 돌려준다. `schema.update`·`config.update`는 동시 호출을 직렬화하고, 파일 쓰기 가능 여부를 커밋 전에 검증·임시 준비한 뒤 원자적으로 교체해 파일 쓰기에 실패하면 DB 변경과 공유 상태도 남기지 않는다. 롤백이나 `dryRun`이면 버린다. `schema.update`는 `locales`와 `collections` 중 일부만 넘기는 부분 수정(생략한 영역은 잠금 획득 후 최신 스키마를 유지)과 선택적 기준 스키마 `expected`(`locales`·`collections` 중 하나 이상)를 지원해, 잠금 획득 직후 현재 스키마와 다르면 `CONFLICT`로 거절한다(`locales`는 순서·대소문자까지, `collections`는 컬렉션·필드·조건부 분기·분기 하위 필드의 키 순서를 보존하고 개별 정의 객체의 속성 순서와 `undefined` 속성은 무시한 정규화 비교). `locales`·`collections`가 모두 비었거나 `expected`가 빈 객체 `{}`이면 `BAD_REQUEST`다.
+- **초안 미리보기 주소(`preview`)**: 선택 설정이다. 컬렉션마다 경로 패턴이나 함수를 정한다. `config.get`은 `preview` 사본과 `previewCollections`(값이 문자열·함수인 컬렉션 이름)를 돌려준다. `preview`는 열거되지 않는 속성이라 JSON 응답에는 `previewCollections`만 나간다. 경로를 풀고 검증하는 일은 `@monti-cms/admin/next`의 `adminRoute`가 맡는다.
 - **저장소(`storage`)**: 선택 설정이다. `storage`가 없을 때 `media` 리소스를 호출하면 `BAD_REQUEST`로 거절한다.
 - **암호화 비밀값(`secret`)**: `MontiConfig`(`ctx.config`)에 두지 않고 `startMonti({ ..., secret })` 시작 옵션으로만 받아 `keys` 리소스 클로저에 격리해 전달한다. `secret`이 없으면 키 생성(`keys.create`), 새 비밀값이 포함된 키 수정(`keys.update`), 저장된 키 ID로 실행하는 연결 확인(`keys.check({ id })`), 저장된 키를 꺼내 쓰는 `monti.withStoredKey`만 `BAD_REQUEST`로 거절하고 나머지 코어는 정상 동작한다.
 

@@ -66,6 +66,8 @@ export type {
 	MontiTransactionClient,
 	MontiWriteClient,
 	OperationSpec,
+	PreviewEntry,
+	PreviewTarget,
 	Schema,
 	StorageAdapter,
 	ValueFieldSchema,

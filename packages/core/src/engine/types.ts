@@ -77,6 +77,20 @@ interface ConditionalFieldSchema extends FieldMeta {
 
 export type FieldSchema = ValueFieldSchema | ConditionalFieldSchema;
 
+/** 미리보기 주소를 정할 때 받는 글의 초안. `Entry` 가운데 주소에 쓰는 값만 적는다. */
+export interface PreviewEntry {
+	id: string;
+	collection: string;
+	locale: string;
+	source_locale: string;
+	slug: string | null;
+	published_at: Date | null;
+	fields: Record<string, unknown>;
+}
+
+/** 글의 미리보기 주소: `:slug` · `:locale` · `:id`가 든 경로(`"/posts/:slug"`)이거나, 초안을 받아 경로를 돌려주는 함수. */
+export type PreviewTarget = string | ((entry: PreviewEntry) => string | null | undefined);
+
 /** The site settings (`monti.config.ts`). */
 export interface MontiConfig<R extends ResourceTree = Record<never, never>> {
 	name: string;
@@ -88,6 +102,8 @@ export interface MontiConfig<R extends ResourceTree = Record<never, never>> {
 	marks?: MarkDefinition[];
 	/** Where the media files live; without it the media resource is refused. */
 	storage?: StorageAdapter;
+	/** 컬렉션마다 초안을 미리 볼 사이트의 주소. 적은 컬렉션만 관리자에 미리보기 단추가 보인다. */
+	preview?: Record<string, PreviewTarget | undefined>;
 	/** The server plugins, in the order their migrations run. */
 	plugins?: Plugin<R>[];
 }

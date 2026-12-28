@@ -4,7 +4,7 @@
 
 | 영역 | 하는 일 | 주요 경계 · 거절 |
 |---|---|---|
-| 라우트 핸들러 · 미리보기 (`adminRoute`) | `GET`·`POST`·`PATCH`·`DELETE` Next.js Route Handler를 반환해 일반 요청은 `@monti-cms/http`의 `createHttpHandler`로 위임하고, `GET <basePath>/preview`에서 로그인된 관리자 세션 쿠키를 확인해 `draftMode`를 켜고 이동하며, `GET <basePath>/preview/exit`에서 `draftMode`를 끄고 돌아간다 | 세션 쿠키 미존재·만료·조회 오류 시 `draftMode` 미활성화 및 `401`/`500`(토큰·예외 원문 비노출), 쿠키 값 내부 `=` 보존, 교차 사이트 탐색(`Sec-Fetch-Site: cross-site`)의 `403` 차단, 외부 출처·`//`·`/\`·`/.//`·제어 문자 포함 `path`의 `400` 거절(`session.get`·`enable` 미호출), 종료 시 안전하지 않거나 `/preview`·`/preview/exit`를 가리키는 `path`·`Referer`의 `/` 폴백, `/preview`·`/preview/exit`에 들어온 래퍼 처리 비-`GET` 메서드(`HEAD`·`POST`·`PATCH`·`DELETE`)의 `405` + `Allow: GET` 거절, `basePath` 빈 루트(`""`)·루트(`"/"`)·끝 슬래시·접두사만 같은 외부 경로(`/api2/preview`) 경계, 모든 미리보기 응답의 `Cache-Control: no-store`, 잘못된 쿠키 옵션 생성 시 거절 |
+| 라우트 핸들러 · 미리보기 (`adminRoute`) | `GET`·`POST`·`PATCH`·`DELETE` Next.js Route Handler를 반환해 일반 요청은 `@monti-cms/http`의 `createHttpHandler`로 위임하고, `GET <basePath>/preview`에서 `?path=` 직접 진입 또는 `config.preview` 기반 `?id=&locale=` 진입으로 로그인된 관리자 세션 쿠키를 확인해 `draftMode`를 켜고 이동하며, `GET <basePath>/preview/exit`에서 `draftMode`를 끄고 돌아간다 | 세션 쿠키 미존재·만료·조회 오류 시 `draftMode` 미활성화 및 `401`/`500`(토큰·예외 원문 비노출), 쿠키 값 내부 `=` 보존, 교차 사이트 탐색(`Sec-Fetch-Site: cross-site`)의 `403` 차단, 외부 출처·`//`·`/\`·`/.//`·제어 문자 포함 `path`와 잘못된/혼합된 `id`·`locale`·`path` 쿼리의 `400` 거절(`session.get`·`entries.get`·`enable` 미호출), 글 미존재·`preview` 미설정 컬렉션(프로토타입 키 포함)의 `404`, 잘못된 UUID(`BAD_REQUEST`)·슬러그 누락·점 세그먼트(`.`/`..`)·외부 주소·미리보기 자기참조 경로의 `400`, 조회/콜백 예외의 원문 은닉 `500`, 종료 시 안전하지 않거나 `/preview`·`/preview/exit`를 가리키는 `path`·`Referer`의 `/` 폴백, `/preview`·`/preview/exit`에 들어온 래퍼 처리 비-`GET` 메서드(`HEAD`·`POST`·`PATCH`·`DELETE`)의 `405` + `Allow: GET` 거절, `basePath` 빈 루트(`""`)·루트(`"/"`)·끝 슬래시·접두사만 같은 외부 경로(`/api2/preview`) 경계, 모든 미리보기 응답의 `Cache-Control: no-store`, 잘못된 쿠키 옵션 생성 시 거절 |
 | 초안 판별 · 미리보기 막대 (`isDraftPreview`, `PreviewBar`) | `isDraftPreview`는 `draftMode`와 관리자 세션 쿠키를 함께 검증해 `entries.get`에 넘길 `draft` 불리언을 돌려준다. `PreviewBar`는 `draftMode`가 켜졌을 때 `@monti-cms/ui/preview-bar` 부품으로 검색 차단 메타 태그와 비프리페치 종료 링크 막대를 그린다 | `draftMode` 비활성 시 `cookies()`·`session.get` 미호출(정적/ISR 캐시 보존), 쿠키 미존재·만료·세션 조회 오류 시 `false` 차단(초안 미노출), `PreviewBar`에 외부 출처·`javascript:`·`//`·`/\`·제어 문자·쿼리/해시 포함 `apiPath` 거절, 링크 클릭 전 종료 요청 미발생 |
 | 캐시 재검증 (`refreshSite`, `attachNextRevalidation`) | `refreshSite`는 `revalidatePath("/", "layout")` 즉시 실행과 `after` 지연 정착 재검증을 수행한다. `attachNextRevalidation`은 `monti.onEvent`를 구독해 공개 화면에 영향을 주는 쓰기(발행 글 폴더 이동 포함)와 플러그인 쓰기·비민감 외부 효과에서 캐시를 재검증하고 해제 함수를 돌려준다 | 초안 내용·슬러그만 바꾸는 `entries.update`(`folder_id` 없음)와 관리자 전용 작업 미재검증, `settleMs === 0` 시 지연 생략, 음수·`NaN`·`Infinity` `settleMs` 거절, Next 요청 컨텍스트 밖 `revalidatePath`/`after` 실패 격리 및 커스텀 `refresh` 즉시 폴백, 지연 재검증·동기/비동기 `onError` 예외의 코어 이벤트 흐름 비전파 |
 | 관리자 페이지 (`AdminPage`) | Next.js App Router 페이지(`app/admin/page.tsx`)에 놓을 검색 차단 메타 태그, 첫 그림 전 화면 모드 스크립트(`screenModeScript`), 직렬화 가능한 옵션(`baseUrl`·`credentials`)을 받는 클라이언트 `<MontiAdmin />` 래퍼 또는 클라이언트 `children`(플러그인 주입용)을 렌더링한다 | 함수가 든 `AdminPlugin`을 서버→클라이언트 경계로 넘기지 않고 클라이언트 `children`으로 합성, `AdminPage` 자체가 CSS를 암묵 import하지 않아 `route.ts`·공개 페이지에 관리자 스타일 미유입(`.dependency-cruiser.cjs`로 브라우저 번들↔`src/next/` 격리 및 `src/next/`의 `@monti-cms/http` 허용 강제) |
@@ -12,6 +12,7 @@
 > **공통 계약**:
 > - **번들 격리**: `packages/admin/src/next/`는 Next.js 서버/App Router 전용 서브패스(`@monti-cms/admin/next`)다. 브라우저 관리자 코드(`src/index.ts`, `src/app/`, `src/pages/`, `src/entities/`, `src/shared/`)는 `src/next/`를 import하지 않고, `src/next/`의 서버 모듈(`route.ts`, `preview.ts`, `revalidation.ts`, `preview-bar.tsx`)은 `src/app/`과 `src/styles.css`를 import하지 않는다(`.dependency-cruiser.cjs`로 자동 강제하며, `http-client-only` 규칙에서 `src/next/`의 `@monti-cms/http` 서버 핸들러 import만 예외로 허용한다). `PreviewBar`의 시각 표면은 서버 안전 서브패스 `@monti-cms/ui/preview-bar`가 소유한다.
 > - **안전한 내부 경로 (`localPath`)**: `/`로 시작하고 `//`·`/\`로 시작하지 않으며 공백·ASCII 제어 문자(`<= 0x20`, `0x7f`)·`\`가 없고, 기준 출처로 해석한 `URL`의 출처가 동일하며 결과 경로도 `//`로 시작하지 않는 경로만 허용한다. `PreviewBar`의 `apiPath`는 이에 더해 `?`와 `#`도 허용하지 않는다.
+> - **설정 기반 미리보기 (`?id=<id>&locale=<locale>`)**: `config.preview`에서 `Object.hasOwn`으로 조회한 컬렉션 설정이 문자열 패턴이면, 토큰 경계가 일치하는 `:slug`, `:locale`, `:id`만 치환한다(`:id_extra` 같은 부분 일치는 치환하지 않는다). 각 치환값은 `$`·`%`가 치환 문법이나 기존 인코딩으로 오해석되지 않도록 함수 치환자에서 `encodeURIComponent`로 인코딩하며, `.`·`..`처럼 경로 세그먼트 정규화를 유발하는 치환값은 거절한다. 문자열 패턴과 함수 결과 모두 `localPath`와 정규화 후 `<basePath>/preview`·`<basePath>/preview/exit` 비참조 검증을 통과해야 초안 모드를 켜고 `307` 이동한다.
 > - **미리보기 인증과 CSRF 방어**: 별도 서명 토큰 대신 `@monti-cms/http`와 같은 쿠키 파싱 규칙(`=` 포함 값 보존)으로 세션 쿠키(`cookie.name`, 기본 `"monti_session"`)를 읽어 `monti.session.get({ token })`으로 관리자 세션을 검증한다. `Sec-Fetch-Site` 헤더가 `"cross-site"`인 교차 사이트 요청은 `draftMode`를 변경하지 않고 `403`으로 거절한다. 모든 미리보기 응답(성공·오류 포함)은 `Cache-Control: no-store`를 싣고 토큰 원문·내부 예외 원문을 노출하지 않는다.
 > - **재검증 대상과 제외 범위**: 공개 사이트는 발행본 `entries`와 참조된 `media`(`media.update`)를 조회하는 것을 기준으로 한다. 코어에서 민감 작업(`keys.create`·`keys.update`·`keys.check`·`session.*`·`admin.*`·`media.startUpload`)은 이벤트를 발행하지 않는다. 기본 재검증(`refresh` 미지정)은 방문자에게 보이지 않는 관리자 전용 작업(`entries.create` · `folder_id`가 없는 초안 전용 `entries.update` · `entries.duplicate` · `entries.addLocale` · `folders.create` · `folders.update` · `media.create` · `templates.create` · `templates.update` · `templates.delete` · `translationStatus.update` · `keys.delete`)만 건너뛰고, `folder_id`가 포함된 `entries.update`(단건 루트 이동 `folder_id: null`과 다건 이동 포함), 그 밖의 코어 쓰기(`entries.publish`·`unpublish`·`removeLocale`·`setSourceLocale`·`replaceReferences`, `trash.*`, `media.update`, `schema.update`, `config.update`), 그리고 플러그인의 쓰기·비민감 외부 효과 이벤트를 모두 재검증한다. 반면 커스텀 `refresh` 함수를 지정한 경우에는 `monti.onEvent`가 발행한 모든 이벤트를 사전 필터 없이 `refresh(event)`로 전달해 `folders.*`·`media.create` 등 사이트별 확장이 가능하게 한다.
 > - **서버·클라이언트 경계 (`AdminPage`)**: `AdminPage`는 Server Component로서 직렬화 가능한 `baseUrl`·`credentials`만 기본 클라이언트 래퍼(`AdminApp`)에 전달한다. 함수(`Component`·`useBadge`·`diagnoseEntry`)를 포함하는 `AdminPlugin`은 사용자 쪽 `"use client"` 컴포넌트 안에서 `<MontiAdmin plugins={...} />`에 연결해 `<AdminPage>`의 `children`으로 넘긴다.
@@ -99,6 +100,30 @@
 - **결과**:
   - `ADM-NXT-7.1` `draftMode().disable()`이 호출된다
   - `ADM-NXT-7.2` 응답 상태가 `307`이고 `location` 헤더가 `"/"`이다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-NXT-65</code></strong> <code>[unit]</code> 로그인된 관리자가 <code>id</code>와 <code>locale</code>로 미리보기에 진입하면 문자열 패턴의 정확한 토큰만 인코딩 치환해 초안 모드를 켜고 이동한다</summary>
+
+- **전제**: 유효한 관리자 세션, `config.preview: { post: "/:locale/posts/:slug/:id_extra/:id" }`, 초안 `{ id: "11111111-1111-4111-8111-111111111111", collection: "post", locale: "en$%20US", slug: "hello-post" }`을 돌려주는 `monti`로 `adminRoute(monti)`를 만들었다
+- **행동**: `Cookie: monti_session=valid-token` 헤더로 `GET https://site.example/api/preview?id=11111111-1111-4111-8111-111111111111&locale=en%24%2520US`를 호출한다
+- **결과**:
+  - `ADM-NXT-65.1` `monti.session.get({ token: "valid-token" })`과 `monti.entries.get({ id: "11111111-1111-4111-8111-111111111111", locale: "en$%20US", draft: true })`가 호출된다
+  - `ADM-NXT-65.2` `draftMode().enable()`이 1회 호출된다
+  - `ADM-NXT-65.3` 응답 상태가 `307`, `location`이 `"/en%24%2520US/posts/hello-post/:id_extra/11111111-1111-4111-8111-111111111111"`, `cache-control`에 `"no-store"`가 포함된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-NXT-66</code></strong> <code>[unit]</code> 컬렉션에 <code>preview</code> 함수가 설정된 경우 초안을 넘겨 반환된 경로로 초안 모드를 켜고 이동한다</summary>
+
+- **전제**: 유효한 관리자 세션, `config.preview: { post: (entry) => \`/posts/\${entry.slug}\` }`, 초안 `{ id: "11111111-1111-4111-8111-111111111111", collection: "post", locale: "ko", slug: "hello" }`을 돌려주는 `monti`로 `adminRoute(monti)`를 만들었다
+- **행동**: `Cookie: monti_session=valid-token` 헤더로 `GET https://site.example/api/preview?id=11111111-1111-4111-8111-111111111111&locale=ko`를 호출한다
+- **결과**:
+  - `ADM-NXT-66.1` `config.preview.post` 함수가 조회한 초안 객체로 호출된다
+  - `ADM-NXT-66.2` `draftMode().enable()`이 1회 호출된다
+  - `ADM-NXT-66.3` 응답 상태가 `307`, `location`이 `"/posts/hello"`, `cache-control`에 `"no-store"`가 포함된다
 
 </details>
 
@@ -360,6 +385,62 @@
 - **행동**: `adminRoute(monti, { cookie: { sameSite: "none", secure: false } })`를 호출한다
 - **결과**:
   - `ADM-NXT-29.1` 쿠키 설정 오류가 즉시 던져진다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-NXT-67</code></strong> <code>[unit]</code> <code>path</code>와 <code>id</code>·<code>locale</code>을 섞어 보내거나 필수 쿼리가 비어 있으면 세션 조회와 초안 모드 활성화 없이 <code>400</code>으로 거절한다</summary>
+
+- **전제**: 유효한 세션을 돌려주는 `monti`로 `adminRoute(monti)`를 만들었다. 유효한 UUID `id = "11111111-1111-4111-8111-111111111111"`을 사용한다
+- **행동**: `?path=/posts/a&id=<id>&locale=ko`, `?path=/posts/a&locale=ko`, `?id=<id>`, `?locale=ko`, `?id=&locale=ko`, `?id=<id>&locale=` 여섯 가지 요청을 각각 호출한다
+- **결과**:
+  - `ADM-NXT-67.1` 여섯 요청 모두 응답 상태가 `400`이고 `cache-control`에 `"no-store"`가 포함된다
+  - `ADM-NXT-67.2` `monti.session.get`, `monti.entries.get`, `draftMode().enable()`이 모두 호출되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-NXT-68</code></strong> <code>[unit]</code> <code>id</code>와 <code>locale</code> 진입 시 세션이 없거나 유효하지 않으면 글 조회나 초안 모드 활성화 없이 <code>401</code>로 거절한다</summary>
+
+- **전제**: `{ admin: null }`을 돌려주는 `monti`로 `adminRoute(monti)`를 만들었다
+- **행동**: 쿠키 없는 요청과 만료 쿠키 요청으로 `GET https://site.example/api/preview?id=11111111-1111-4111-8111-111111111111&locale=ko`를 호출한다
+- **결과**:
+  - `ADM-NXT-68.1` 두 요청 모두 응답 상태가 `401`이고 `cache-control`에 `"no-store"`가 포함된다
+  - `ADM-NXT-68.2` `monti.entries.get`과 `draftMode().enable()`이 호출되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-NXT-69</code></strong> <code>[unit]</code> 글이 없거나 해당 컬렉션에 <code>preview</code>가 설정되지 않았으면 초안 모드를 켜지 않고 <code>404</code>로 거절한다</summary>
+
+- **전제**: 유효한 세션이 있고, ① `entries.get`이 `NOT_FOUND`를 던지는 경우, ② 글 컬렉션이 `preview`에 없는 경우, ③ 글 컬렉션 이름이 `"toString"` 같은 프로토타입 키인 경우를 준비했다
+- **행동**: 세 경우 각각 `GET https://site.example/api/preview?id=<id>&locale=ko`를 호출한다
+- **결과**:
+  - `ADM-NXT-69.1` 세 경우 모두 응답 상태가 `404`이고 `cache-control`에 `"no-store"`가 포함된다
+  - `ADM-NXT-69.2` `draftMode().enable()`이 호출되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-NXT-70</code></strong> <code>[unit]</code> 슬러그 누락·점 세그먼트·빈 결과·외부 주소·미리보기 자기참조 경로는 초안 모드를 켜지 않고 <code>400</code>으로 거절한다</summary>
+
+- **전제**: 유효한 세션이 있고, ① `"/posts/:slug"` 패턴에서 초안 `slug`가 `null`인 경우, ② `"/:locale/posts/:slug"` 패턴에서 `locale`이 `".."` 또는 `"."`인 경우, ③ `preview` 함수가 `null`을 반환한 경우, ④ 함수가 `"https://evil.example/x"`를 반환한 경우, ⑤ 함수가 `"/api/preview?path=/"`, `"/api/preview/exit"`, `"/api//preview/exit"`, 또는 정규화 시 `"/api/preview"`가 되는 `"/x/../api/preview"`를 반환한 경우를 준비했다
+- **행동**: 각 경우마다 `GET https://site.example/api/preview?id=<id>&locale=<locale>`을 호출한다
+- **결과**:
+  - `ADM-NXT-70.1` 모든 경우에서 응답 상태가 `400`이고 `cache-control`에 `"no-store"`가 포함된다
+  - `ADM-NXT-70.2` `draftMode().enable()`이 호출되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-NXT-71</code></strong> <code>[unit]</code> <code>entries.get</code> 조회 오류나 <code>preview</code> 함수 예외가 나면 알맞은 상태 코드로 응답하고 내부 원문을 숨긴 채 초안 모드를 켜지 않는다</summary>
+
+- **전제**: 유효한 세션이 있고, ① `entries.get`이 잘못된 UUID로 `MontiError("BAD_REQUEST", ...)`를 던지는 경우, ② `entries.get`이 `new Error("secret-db-err")`를 던지는 경우, ③ `config.preview.post`가 `new Error("secret-preview-boom")`을 던지는 경우를 준비했다
+- **행동**: 세 경우 각각 `Cookie: monti_session=valid-token` 헤더로 `GET https://site.example/api/preview?id=<id>&locale=ko`를 호출한다
+- **결과**:
+  - `ADM-NXT-71.1` ①은 응답 상태가 `400`이고 `cache-control`에 `"no-store"`가 포함된다
+  - `ADM-NXT-71.2` ②와 ③은 응답 상태가 `500`, 본문에 `"secret-db-err"`·`"secret-preview-boom"`이 포함되지 않으며 `cache-control`에 `"no-store"`가 포함된다
+  - `ADM-NXT-71.3` 세 경우 모두 `draftMode().enable()`이 호출되지 않는다
 
 </details>
 

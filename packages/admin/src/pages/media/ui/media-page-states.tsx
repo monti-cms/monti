@@ -108,6 +108,16 @@ export function MediaEmptyFolderState() {
 	);
 }
 
+/** 파일 저장소를 설정하지 않은 사이트. 파일을 올릴 수도, 읽을 수도 없다. */
+export function MediaNoStorageState() {
+	const m = useMessages();
+	return (
+		<div className="flex flex-1 items-center justify-center py-12">
+			<EmptyState title={m.media.noStorage.title} description={m.media.noStorage.description} />
+		</div>
+	);
+}
+
 /** 파일 드래그 진입 시에만 캔버스 전체에 점선 드롭 오버레이를 띄우는 업로드 영역. */
 export function MediaDropZone({
 	disabled = false,

@@ -42,7 +42,9 @@ export interface EditorPageProps {
 	onBack: () => void;
 	onOpenEntry: (next: { id: string; locale?: string; replace?: boolean }) => void;
 	/** 호스트 블로그의 실제 미리보기 연결. 있을 때만 상단 미리보기 버튼이 보인다. */
-	onPreview?: (entry: Entry) => void;
+	onPreview?: (entry: Entry, tab: Window | null) => void;
+	/** 미리보기 버튼을 누른 자리에서 탭을 먼저 연다. 저장이 끝나면 `onPreview`가 이 탭을 받고, 저장하지 못하면 닫힌다. */
+	reservePreviewTab?: () => Window | null;
 	/** 라우터가 이동하기 전에 이 편집기에 나가도 되는지 묻게 등록하는 곳. */
 	leaveGuard?: LeaveGuard;
 }
@@ -112,6 +114,7 @@ function EditorScreen({
 	onBack,
 	onOpenEntry,
 	onPreview,
+	reservePreviewTab,
 	leaveGuard,
 	adopt,
 	pushToast,
@@ -137,6 +140,7 @@ function EditorScreen({
 		onOpenEntry,
 		onOpenSettings: openSettings,
 		onPreview,
+		reservePreviewTab,
 		leaveGuard,
 		adopt,
 		pushToast,

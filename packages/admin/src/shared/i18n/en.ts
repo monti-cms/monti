@@ -484,6 +484,7 @@ export const en: Messages = {
 		select: (name) => `Select ${name}`,
 		moved: "Moved to folder",
 		empty: { title: "No files yet", description: "Uploaded files gather here." },
+		noStorage: { title: "File storage isn't set up", description: "Files need storage to be uploaded." },
 		noMatch: { title: "No matching files", description: "Try another name or type.", clear: "Clear filters" },
 		missing: "Media not found",
 		picker: {

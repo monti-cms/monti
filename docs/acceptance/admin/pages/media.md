@@ -236,7 +236,7 @@
 <details>
 <summary><strong><code>ADM-MED-17</code></strong> <code>[story]</code> 파일과 폴더가 모두 없으면 빈 화면 안내와 올리기 버튼을 보여 준다</summary>
 
-- **전제**: 미디어 파일과 미디어 폴더가 하나도 없다
+- **전제**: 파일 저장소가 설정되어 있고(`config.get`에 `storage`가 있음) 미디어 파일과 미디어 폴더가 하나도 없다
 - **행동**: 빈 미디어 화면을 연다
 - **결과**:
   - `ADM-MED-17.1` 빈 상태 안내와 `올리기` 주 버튼이 표시된다
@@ -395,6 +395,33 @@
   - `ADM-MED-38.2` 오류 알림이 표시된다
   - `ADM-MED-38.3` `다시 시도` 단추가 표시된다
   - `ADM-MED-38.4` `다시 시도` 클릭 시 나머지 15개가 이어 붙어 총 75개의 파일 타일이 표시된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-MED-40</code></strong> <code>[story]</code> 파일 저장소가 설정되지 않은 사이트에서는 미디어 화면이 장애 오류 대신 저장소 미설정 안내를 보여 주고 업로드·폴더 생성을 비활성화한다</summary>
+
+- **전제**: `config.get`이 처음에는 보류 중이었다가 `storage`가 없는(`undefined`) 성공 응답으로 완료되고, `MediaPage`가 단독으로 마운트된다
+- **행동**: `config.get` 보류 중 화면을 확인한 뒤 응답을 완료하고, 상단 제어 요소를 확인한 다음 빈 영역을 우클릭하고 파일 하나를 화면에 드롭한다
+- **결과**:
+  - `ADM-MED-40.1` `config.get` 대기 중에는 저장소 미설정 안내가 표시되지 않고 로딩 상태가 유지된다
+  - `ADM-MED-40.2` 응답 완료 뒤에는 오류 배너와 `다시 시도` 버튼 대신 파일 저장소가 설정되지 않았다는 안내가 표시된다
+  - `ADM-MED-40.3` `MediaPage`에서 `media.list`가 호출되지 않는다
+  - `ADM-MED-40.4` 상단 `올리기` 버튼이 표시되지 않거나 비활성화된다
+  - `ADM-MED-40.5` 빈 영역을 우클릭해도 `새 폴더` 메뉴가 열리지 않는다
+  - `ADM-MED-40.6` 파일을 화면에 드롭해도 `media.startUpload`가 호출되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-MED-41</code></strong> <code>[story]</code> <code>config.get</code> 조회가 실패하면 저장소 미설정 안내 대신 기존 오류 안내와 다시 시도 버튼을 유지한다</summary>
+
+- **전제**: `config.get`이 첫 호출에서 `INTERNAL_ERROR`로 실패하고, 다음 호출에서는 `storage`가 포함된 정상 설정으로 성공한다
+- **행동**: `MediaPage`를 열어 실패 상태를 확인한 뒤 `다시 시도` 버튼을 클릭한다
+- **결과**:
+  - `ADM-MED-41.1` `config.get` 실패 시 파일 저장소 미설정 안내가 표시되지 않는다
+  - `ADM-MED-41.2` 오류 배너와 `다시 시도` 버튼이 표시된다
+  - `ADM-MED-41.3` `다시 시도` 클릭 시 `config.get`과 `media.list`를 다시 불러 정상 미디어 목록이 표시된다
 
 </details>
 

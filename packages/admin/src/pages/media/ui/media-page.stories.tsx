@@ -1130,6 +1130,126 @@ export const EmptyLibrary: Story = {
 	},
 };
 
+let noStorageClient: MemoryClient;
+let answerConfig: () => void;
+
+export const NoStorageGuidance: Story = {
+	name: "ADM-MED-40 파일 저장소가 설정되지 않은 사이트에서는 미디어 화면이 장애 오류 대신 저장소 미설정 안내를 보여 주고 업로드·폴더 생성을 비활성화한다",
+	render: () => {
+		resetMediaPrefs();
+		noStorageClient = createStoryClient(() => ({}), { storage: false });
+		const { get } = noStorageClient.config;
+		const answered = new Promise<void>((resolve) => {
+			answerConfig = resolve;
+		});
+		noStorageClient.config.get = async (input) => {
+			await answered;
+			return get(input);
+		};
+		spyOn(noStorageClient.media, "list");
+		spyOn(noStorageClient.media, "startUpload");
+		return <MediaStoryHarness client={noStorageClient} />;
+	},
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByText("불러오는 중…");
+		// ADM-MED-40.1
+		expect(canvas.queryByText("파일 저장소가 설정되지 않았어요")).toBeNull();
+		// ADM-MED-40.1
+		expect(canvas.getByText("불러오는 중…")).toBeInTheDocument();
+
+		answerConfig();
+		const notice = await canvas.findByText("파일 저장소가 설정되지 않았어요");
+		// ADM-MED-40.2
+		expect(notice).toBeVisible();
+		// ADM-MED-40.2
+		expect([
+			canvas.queryByText("미디어를 불러오지 못했어요"),
+			canvas.queryByRole("button", { name: "다시 시도" }),
+		]).toEqual([null, null]);
+		// ADM-MED-40.4
+		expect(canvas.queryByRole("button", { name: "올리기" })).toBeNull();
+
+		fireEvent.contextMenu(notice);
+		const zone = canvasElement.querySelector('[data-slot="media-drop-zone"]') as HTMLElement;
+		const dataTransfer = new DataTransfer();
+		dataTransfer.items.add(new File(["png"], "drop.png", { type: "image/png" }));
+		fireEvent.dragEnter(zone, { dataTransfer });
+		fireEvent.drop(zone, { dataTransfer });
+		// 메뉴가 열리거나 요청이 나간다면 드러날 만큼 기다린다.
+		await new Promise((resolve) => setTimeout(resolve, 150));
+		// ADM-MED-40.5
+		expect(within(document.body).queryByRole("menuitem", { name: "새 폴더" })).toBeNull();
+		// ADM-MED-40.6
+		expect(noStorageClient.media.startUpload).not.toHaveBeenCalled();
+		// ADM-MED-40.3
+		expect(noStorageClient.media.list).not.toHaveBeenCalled();
+	},
+};
+
+let answerSlowConfig: () => void;
+
+export const RegressionFolderErrorBeforeConfig: Story = {
+	name: "회귀: 설정을 기다리는 동안 폴더 목록이 먼저 실패해도 저장소가 있는지 알기 전에는 불러오는 중으로 둔다",
+	render: () => {
+		resetMediaPrefs();
+		noStorageClient = createStoryClient(() => ({}), { storage: false, failOn: { "folders.list": "INTERNAL_ERROR" } });
+		const { get } = noStorageClient.config;
+		const answered = new Promise<void>((resolve) => {
+			answerSlowConfig = resolve;
+		});
+		noStorageClient.config.get = async (input) => {
+			await answered;
+			return get(input);
+		};
+		spyOn(noStorageClient.folders, "list");
+		return <MediaStoryHarness client={noStorageClient} />;
+	},
+	play: async ({ canvas }) => {
+		await waitFor(() => expect(noStorageClient.folders.list).toHaveBeenCalled());
+		// 폴더 오류가 화면에 닿는다면 드러날 만큼 기다린다.
+		await new Promise((resolve) => setTimeout(resolve, 150));
+		expect([canvas.queryByText("미디어를 불러오지 못했어요"), canvas.queryByText("불러오는 중…")?.isConnected]).toEqual(
+			[null, true],
+		);
+		answerSlowConfig();
+		expect(await canvas.findByText("파일 저장소가 설정되지 않았어요")).toBeVisible();
+		expect(canvas.queryByText("미디어를 불러오지 못했어요")).toBeNull();
+	},
+};
+
+let configErrorClient: MemoryClient;
+
+export const ConfigErrorAndRetry: Story = {
+	name: "ADM-MED-41 config.get 조회가 실패하면 저장소 미설정 안내 대신 기존 오류 안내와 다시 시도 버튼을 유지한다",
+	render: () => {
+		resetMediaPrefs();
+		let calls = 0;
+		configErrorClient = createStoryClient(() => ({ media: [makeMedia("m-1", "hero.png")] }), {
+			failOn: { "config.get": () => (calls++ === 0 ? "INTERNAL_ERROR" : undefined) },
+		});
+		spyOn(configErrorClient.config, "get");
+		spyOn(configErrorClient.media, "list");
+		return <MediaStoryHarness client={configErrorClient} />;
+	},
+	play: async ({ canvas }) => {
+		const retry = await canvas.findByRole("button", { name: "다시 시도" });
+		// ADM-MED-41.1
+		expect(canvas.queryByText("파일 저장소가 설정되지 않았어요")).toBeNull();
+		// ADM-MED-41.2
+		expect(canvas.getByText("미디어를 불러오지 못했어요")).toBeVisible();
+		// ADM-MED-41.2
+		expect(retry).toBeVisible();
+
+		await userEvent.click(retry);
+		// ADM-MED-41.3
+		expect(await canvas.findByRole("link", { name: "hero.png" })).toBeVisible();
+		// ADM-MED-41.3
+		expect(configErrorClient.config.get).toHaveBeenCalledTimes(2);
+		// ADM-MED-41.3
+		expect(configErrorClient.media.list).toHaveBeenCalled();
+	},
+};
+
 export const NoSearchMatchAndReset: Story = {
 	name: "ADM-MED-18 검색이나 필터 결과가 없으면 결과 없음 안내를 보여 주고 필터 지우기로 복구한다",
 	render: () => {
