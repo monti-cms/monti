@@ -30,9 +30,15 @@ function nameOf(locale: string): string {
 	}
 }
 
-/** 주소에 쓰는 언어 코드. 주소에 쓸 수 없는 글자(`?`, `#`, 한글 등)는 인코딩한다. */
+/** 주소에 그대로 쓰는 언어 코드: `en`, `en_US`처럼 두세 글자의 언어로 시작한다. 그래서 `/posts`나 `/admin` 같은 이 사이트의 길과 겹치지 않는다. */
+const PLAIN_CODE = /^[a-z]{2,3}([-_][a-z0-9]+)*$/i;
+
+/**
+ * 주소의 첫 칸에 쓰는 언어. 그대로 쓸 수 없는 코드(`..`, `posts`, `a?b`)는 `~`와 그 코드의 바이트를 16진수로 적은 것이다(`..`은
+ * `~2e2e`). 어느 쪽이든 브라우저나 Next.js가 바꾸는 글자가 없고, 코드마다 다르다.
+ */
 export function segmentOf(locale: string): string {
-	return encodeURIComponent(locale.toWellFormed());
+	return PLAIN_CODE.test(locale) ? locale : `~${Buffer.from(locale).toString("hex")}`;
 }
 
 /** 어떤 언어에서의 주소. `path`는 언어를 뺀 주소(`""`, `"/posts"`)다. */
@@ -41,12 +47,9 @@ export function pathIn(locale: string, path: string): string {
 	return `${prefix}${path}` || "/";
 }
 
-/**
- * 주소의 첫 칸이 가리키는 번역의 언어. 같은 주소라도 Next.js가 레이아웃에는 인코딩된 채로, 페이지에는 풀어서 넘기기도 해 둘 다 받는다.
- * 원문은 접두사가 없어 여기 없다.
- */
+/** 주소의 첫 칸이 가리키는 번역의 언어. 원문은 접두사가 없어 여기 없다. */
 function translationAt(segment: string): string | undefined {
-	return locales.find((locale) => locale !== sourceLocale && [locale, segmentOf(locale)].includes(segment));
+	return locales.find((locale) => locale !== sourceLocale && segmentOf(locale) === segment);
 }
 
 /** 주소의 언어. 언어가 없으면 원문이고, 사이트에 없는 언어면 404다. `/ko/…`처럼 원문의 코드를 붙인 주소도 없는 주소다. */

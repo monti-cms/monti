@@ -126,7 +126,13 @@ async function ticket(key: string, info: { mime: string; size: number }) {
 	const address = uploadUrl(key, info);
 	await mkdir(rootDir(), { recursive: true });
 	await writeFile(`${file}.type`, info.mime, { flag: "wx" });
-	await writeFile(`${file}.ticket`, "", { flag: "wx" });
+	try {
+		await writeFile(`${file}.ticket`, "", { flag: "wx" });
+	} catch (error) {
+		// 허가 없이 형식만 남기지 않는다.
+		await rm(`${file}.type`, { force: true });
+		throw error;
+	}
 	return { url: address, headers: { "content-type": info.mime } };
 }
 
