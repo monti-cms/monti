@@ -564,30 +564,84 @@ describe("플러그인 자동 연결 회귀: exports와 별칭", () => {
 			{ style: { import: "./none.css" }, default: "./admin.css" },
 			{ style: { default: "./admin" } },
 			{ style: "../admin.css", default: "./admin.css" },
+			"./main",
+			"./bare",
+			"./fallback",
+			"./lost",
+			"./up",
+			"./nested",
+			"./self",
+			"./loop",
+			"./admin.css/none",
 		];
+		const patterns = [
+			{ "./*.css": "./src/*.css" },
+			{ "./*.css": "./src/*" },
+			{ "./*.css": "./src/*/*.css" },
+			{ "./*.css": "./src/*/" },
+			{ "./*.css": "./none/*.css" },
+			{ "./*.css": "./sub/../*.css" },
+			{ "./*.css": { style: "./src/*.css" } },
+			{ "./*.css": { import: "./src/*.css" } },
+			{ "./*.css": [null, "./src/*.css"] },
+			{ "./*.css": null },
+			{ "./*": "./src/*" },
+			{ "./*": "./src/*.css" },
+			{ "./*.js": "./src/*.css" },
+			{ "./a*.c*": "./admin.css" },
+			{ "./admin.css*": "./admin.css" },
+			{ "./*.css": "./src/*.css", "./admin.css": null },
+			{ "./*": "./src/*", "./admin*": null },
+			{ "./*": null, "./*.css": "./src/*.css" },
+			{ "./*.css": null, "./*": "./src/*" },
+			{ "./": "./src/" },
+			{ "./": "./src" },
+			{ "./": null, "./*": "./src/*" },
+			{ "./admin.css": "./admin.css", import: "./index.js" },
+		];
+		const files = {
+			"styles/index.css": "",
+			"sub/index.css": "",
+			"src/admin.css": "",
+			"src/admin/admin.css": "",
+			"main/package.json": '{ "style": "./real" }',
+			"main/real.css": "",
+			"bare/package.json": '{ "style": "real.css" }',
+			"bare/real.css": "",
+			"fallback/package.json": '{ "style": "./none.css" }',
+			"fallback/index.css": "",
+			"lost/package.json": '{ "style": "./none.css" }',
+			"up/package.json": '{ "style": "../admin.css" }',
+			"nested/package.json": '{ "style": "../main/" }',
+			"self/package.json": '{ "style": "." }',
+			"loop/package.json": '{ "style": "../loop" }',
+		};
 		// 해석기가 `package.json`을 기억하므로 대상마다 다른 패키지로 둔다.
-		const cases = targets.map((target, index) => ({ name: `styled-${index}`, target }));
-		for (const { name, target } of cases) {
-			installPlugin(cwd, name, { "./admin.css": target });
-			writeFiles(path.join(cwd, "node_modules", name), { "styles/index.css": "", "sub/index.css": "" });
+		const all: Record<string, unknown>[] = [...targets.map((target) => ({ "./admin.css": target })), ...patterns];
+		const cases = all.map((exported, index) => ({ name: `styled-${index}`, exported }));
+		for (const { name, exported } of cases) {
+			installPlugin(cwd, name, exported);
+			writeFiles(path.join(cwd, "node_modules", name), files);
 		}
 		writeFiles(cwd, { "monti.config.ts": configText(cases.map(({ name }) => name)) });
 
 		const { css } = await prepareAdminPlugins({ cwd });
 		const accepted = [];
-		for (const { name, target } of cases) {
+		for (const { name, exported } of cases) {
 			const isAccepted = await compile(`@import "${name}/admin.css";`, { base: cwd, onDependency: () => {} }).then(
 				() => true,
 				() => false,
 			);
-			accepted.push([JSON.stringify(target), isAccepted]);
+			accepted.push([JSON.stringify(exported), isAccepted]);
 		}
 
-		expect(cases.map(({ name, target }) => [JSON.stringify(target), css.includes(name)])).toEqual(accepted);
+		expect(cases.map(({ name, exported }) => [JSON.stringify(exported), css.includes(name)])).toEqual(accepted);
 		// 견줄 기준인 Tailwind가 실제로 이렇게 답하는지.
 		expect(Object.fromEntries(accepted)).toMatchObject({
-			'[null,"./admin.css"]': false,
-			'{"style":"./admin"}': true,
+			'{"./admin.css":[null,"./admin.css"]}': false,
+			'{"./admin.css":{"style":"./admin"}}': true,
+			'{"./admin.css":"./main"}': true,
+			'{"./*.css":"./src/*.css"}': true,
 		});
 	});
 

@@ -119,7 +119,7 @@ Register a plugin once, in `monti.config.ts`. `withMonti` finds which of those p
 
 `cwd` (default: the working directory) is the folder with `monti.config.ts`; it must be the Next.js project folder. The config is read when Next.js starts, so restart the dev server after adding or removing a plugin. `next start` reads neither `monti.config.ts` nor `.monti`.
 
-A plugin counts when its `name` is the npm name of an installed package whose `exports` has the exact key `./admin` (conditions `import`, `default`) or `./admin.css` (`style`, `default`, the ones Tailwind looks at). Patterns such as `"./*"` are not looked at. `./admin` has the plugin (`defineAdminPlugin`) as its default export.
+A plugin counts when its `name` is the npm name of an installed package whose `exports` has the exact key `./admin` (conditions `import`, `default`; patterns such as `"./*"` are not looked at) or exports `./admin.css` in a way Tailwind finds (conditions `style`, `default`; patterns such as `"./*.css"` count). `./admin` has the plugin (`defineAdminPlugin`) as its default export.
 
 `monti prepare` ([`@monti-cms/cli`](../cli)) writes the same files without Next.js. In code, `prepareAdminPlugins({ cwd?, configFile?, outDir?, loader? })` does it and returns `{ outDir, plugins, css }`; it is also at `@monti-cms/admin/next/prepare`, whose types do not need `next`. `@monti-cms/admin/base.css` is the admin's own stylesheet, never aliased.
 

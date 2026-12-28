@@ -54,15 +54,13 @@ function targetOf(target, conditions) {
 	return undefined;
 }
 
-/** 패키지가 `package.json`의 `exports`에 적은 `subpath`의 대상. */
-function exportOf(packageDir, subpath) {
-	const { exports } = JSON.parse(readFileSync(path.join(packageDir, "package.json"), "utf8"));
-	return Object(exports)[subpath];
+function readManifest(dir) {
+	return Object(JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")));
 }
 
-/** 패키지가 `subpath`(`./admin` 등)를 이 조건들로 내보내고 그 파일이 실제로 있는지. */
+/** 패키지가 `subpath`(`./admin` 등)를 그 이름 그대로 이 조건들로 내보내고 그 파일이 실제로 있는지. */
 export function hasExport(packageDir, subpath, conditions) {
-	const target = targetOf(exportOf(packageDir, subpath), conditions);
+	const target = targetOf(Object(readManifest(packageDir).exports)[subpath], conditions);
 	return typeof target === "string" && isFile(path.join(packageDir, target));
 }
 
@@ -91,14 +89,60 @@ function stylePathsOf(target) {
 	});
 }
 
+/** `exports`의 키 가운데 `subpath`에 맞는 것: 똑같은 키, 없으면 `*` 앞이 가장 긴 패턴(같으면 더 긴 키), 그것도 없으면 `./`. */
+function styleKeyOf(exports, subpath) {
+	const keys = Object.keys(exports);
+	// 잘못된 키가 하나라도 있으면 Tailwind는 통째로 실패한다.
+	if (keys.some((key) => key !== "." && !key.startsWith("./"))) return undefined;
+	const prefixLength = (key) => key.indexOf("*");
+	const [pattern] = keys
+		.filter((key) => {
+			const [prefix, suffix, ...others] = key.split("*");
+			const isPattern = suffix !== undefined && others.length === 0;
+			return isPattern && key.length <= subpath.length && subpath.startsWith(prefix) && subpath.endsWith(suffix);
+		})
+		.sort((a, b) => prefixLength(b) - prefixLength(a) || b.length - a.length);
+	return [subpath, pattern, "./"].find((key) => keys.includes(key));
+}
+
+/** 패턴 `key`에서 `*`가 `subpath`의 어느 글을 가리키는지. */
+function starOf(key, subpath) {
+	const [prefix, suffix] = key.split("*");
+	return subpath.slice(prefix.length, subpath.length - suffix.length);
+}
+
+/** 폴더 `dir`의 대표 스타일이 있는지: `package.json`의 `style`이 가리키는 것, 없으면 `index`. `seen`은 서로 가리키는 폴더를 다시 보지 않게 한다. */
+function hasFolderStyle(dir, seen) {
+	if (isFile(path.join(dir, "package.json")) && !seen.includes(dir)) {
+		const { style } = readManifest(dir);
+		const isUsed = typeof style === "string" && !["", ".", "./"].includes(style);
+		if (isUsed && hasStyleFile(path.join(dir, style), [...seen, dir])) return true;
+	}
+	return ["index", "index.css"].some((name) => isFile(path.join(dir, name)));
+}
+
+/** Tailwind가 `file`에서 스타일을 찾는지: 그 파일, `.css`를 붙인 파일, 폴더의 대표 스타일. `/`로 끝나면 폴더로만 본다. */
+function hasStyleFile(file, seen = []) {
+	const isFolder = file.endsWith(path.sep);
+	if (!isFolder && (isFile(file) || isFile(`${file}.css`))) return true;
+	return hasFolderStyle(path.resolve(file), seen);
+}
+
 /**
  * Tailwind 4.3.3이 이 패키지의 `subpath` 스타일을 찾는지. Tailwind의 해석기(`enhanced-resolve`)는 Node와 다르다: 배열에 글도 객체도 아닌 값이나
- * `/`로 끝나는 경로가 하나라도 있으면 통째로 실패하고, 파일이 없으면 `.css`를 붙인 것과 폴더의 `index.css`를 찾는다.
+ * 키와 맞지 않게 `/`로 끝나는 경로가 하나라도 있으면 통째로 실패하고, 파일이 없으면 확장자와 폴더의 대표 스타일까지 찾는다.
  */
 export function hasStyle(packageDir, subpath) {
-	const paths = stylePathsOf(exportOf(packageDir, subpath));
-	if (paths.some((item) => typeof item !== "string" || item.endsWith("/"))) return false;
-	const target = paths.find(isPackagePath);
-	if (target === undefined) return false;
-	return [target, `${target}.css`, `${target}/index.css`].some((file) => isFile(path.join(packageDir, file)));
+	const exports = Object(readManifest(packageDir).exports);
+	const key = styleKeyOf(exports, subpath);
+	if (key === undefined) return false;
+	const isFolder = key.endsWith("/");
+	const paths = stylePathsOf(exports[key]);
+	if (paths.some((item) => typeof item !== "string" || item.endsWith("/") !== isFolder)) return false;
+	const fill = (item) => {
+		if (isFolder) return item + subpath.slice(key.length);
+		return key.includes("*") ? item.replaceAll("*", () => starOf(key, subpath)) : item;
+	};
+	const target = paths.map(fill).find(isPackagePath);
+	return target !== undefined && hasStyleFile(path.join(packageDir, target));
 }
