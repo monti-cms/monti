@@ -69,4 +69,9 @@ describe("sign-in-model", () => {
 			expect(safeNextPath(candidate)).toBe("/");
 		}
 	});
+
+	it("회귀: 끝에 공백을 붙여 로그인 화면이나 상위 경로를 가리키는 복귀 주소는 기본 경로로 바꾼다", () => {
+		const padded = ["/sign-in ", "/sign-in%20", "/Sign-In ?next=/trash", "/.. ", "/admin/.. "];
+		expect(padded.map(safeNextPath)).toEqual(padded.map(() => "/"));
+	});
 });
