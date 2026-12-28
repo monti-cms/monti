@@ -424,7 +424,7 @@
 <details>
 <summary><strong><code>ADM-NXT-70</code></strong> <code>[unit]</code> 슬러그 누락·점 세그먼트·빈 결과·외부 주소·미리보기 자기참조 경로는 초안 모드를 켜지 않고 <code>400</code>으로 거절한다</summary>
 
-- **전제**: 유효한 세션이 있고, ① `"/posts/:slug"` 패턴에서 초안 `slug`가 `null`인 경우, ② `"/:locale/posts/:slug"` 패턴에서 `locale`이 `".."` 또는 `"."`인 경우, ③ `preview` 함수가 `null`을 반환한 경우, ④ 함수가 `"https://evil.example/x"`를 반환한 경우, ⑤ 함수가 `"/api/preview?path=/"`, `"/api/preview/exit"`, 또는 정규화 시 `"/api/preview"`가 되는 `"/x/../api/preview"`를 반환한 경우를 준비했다
+- **전제**: 유효한 세션이 있고, ① `"/posts/:slug"` 패턴에서 초안 `slug`가 `null`인 경우, ② `"/:locale/posts/:slug"` 패턴에서 `locale`이 `".."` 또는 `"."`인 경우, ③ `preview` 함수가 `null`을 반환한 경우, ④ 함수가 `"https://evil.example/x"`를 반환한 경우, ⑤ 함수가 `"/api/preview?path=/"`, `"/api/preview/exit"`, `"/api//preview/exit"`, 또는 정규화 시 `"/api/preview"`가 되는 `"/x/../api/preview"`를 반환한 경우를 준비했다
 - **행동**: 각 경우마다 `GET https://site.example/api/preview?id=<id>&locale=<locale>`을 호출한다
 - **결과**:
   - `ADM-NXT-70.1` 모든 경우에서 응답 상태가 `400`이고 `cache-control`에 `"no-store"`가 포함된다

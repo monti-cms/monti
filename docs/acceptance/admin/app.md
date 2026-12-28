@@ -646,14 +646,14 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-APP-56</code></strong> <code>[story]</code> <code>config.get</code>의 <code>previewCollections</code>에 포함된 컬렉션 편집기에서는 <code>미리보기</code> 버튼이 자동으로 표시되어 변경을 저장한 뒤 새 탭으로 <code>&lt;baseUrl&gt;/preview?id=&lt;id&gt;&amp;locale=&lt;locale&gt;</code>을 열고, 포함되지 않은 컬렉션에서는 버튼이 숨겨진다</summary>
+<summary><strong><code>ADM-APP-56</code></strong> <code>[story]</code> <code>config.get</code>의 <code>previewCollections</code>에 포함된 컬렉션 편집기에서는 <code>미리보기</code> 버튼이 자동으로 표시되어 클릭 시 탭을 먼저 확보한 뒤 변경 저장 완료 후 <code>&lt;baseUrl&gt;/preview?id=&lt;id&gt;&amp;locale=&lt;locale&gt;</code>로 이동하고, 포함되지 않은 컬렉션에서는 버튼이 숨겨진다</summary>
 
 - **전제**: `config.get` 응답에 `previewCollections: ["posts"]`가 포함되고, `<MontiAdmin baseUrl="/cms/api/" />`가 인증 완료 상태로 `posts` 글 편집 화면(`#/c/posts/<id>`)에 열려 있다. `notes` 컬렉션은 `previewCollections`에 없다
-- **행동**: `posts` 편집 화면에서 제목을 수정해 상단 `미리보기` 버튼을 클릭한 뒤, `notes` 글 편집 화면으로 이동한다
+- **행동**: `posts` 편집 화면에서 제목을 수정해 상단 `미리보기` 버튼을 클릭하고(`PATCH` 응답을 의도적으로 지연한 뒤 완료), 이어서 저장이 실패하는 상태에서 `미리보기`를 한 번 더 클릭한 다음 `notes` 글 편집 화면으로 이동한다
 - **결과**:
   - `ADM-APP-56.1` `posts` 글 편집 화면 상단에 `미리보기` 버튼이 표시된다
-  - `ADM-APP-56.2` `미리보기` 클릭 시 `PATCH /cms/api/entries/:id` 저장이 먼저 완료된다
-  - `ADM-APP-56.3` 저장 완료 뒤 `window.open`이 `"/cms/api/preview?id=<encodedId>&locale=<encodedLocale>"`, `"_blank"`, `"noopener,noreferrer"`로 호출된다
+  - `ADM-APP-56.2` `미리보기` 클릭 직후(`PATCH` 완료 전) `window.open("", "_blank")`으로 탭이 동기 확보되고 `opener`가 `null`로 끊어지며, `PATCH /cms/api/entries/:id` 저장 완료 뒤 그 탭이 `"/cms/api/preview?id=<encodedId>&locale=<encodedLocale>"`로 이동한다
+  - `ADM-APP-56.3` `PATCH` 저장이 실패하면 미리 확보한 탭이 닫히고 미리보기 주소로 이동하지 않는다
   - `ADM-APP-56.4` `previewCollections`에 없는 `notes` 글 편집 화면으로 이동하면 상단 `미리보기` 버튼이 표시되지 않는다
 
 </details>
@@ -701,16 +701,17 @@
 ### 경계 · 방어 검증
 
 <details>
-<summary><strong><code>ADM-APP-57</code></strong> <code>[unit]</code> <code>createAdminHashHistory</code>는 해시 안 경로와 쿼리가 바뀌지 않은 호스트 <code>window.history.replaceState</code> 호출에는 구독자에게 동기 알림을 보내지 않고, 해시 변경과 자체 <code>history.replace</code>는 반영한다</summary>
+<summary><strong><code>ADM-APP-57</code></strong> <code>[unit]</code> <code>createAdminHashHistory</code>는 해시 안 경로와 쿼리가 바뀌지 않은 호스트 <code>window.history.replaceState</code> 호출에는 구독자에게 알림을 보내지 않고, 해시 변경은 커밋 이후 마이크로태스크로 안전하게 반영하며 대기 중인 관리자 이동을 덮어쓰지 않는다</summary>
 
 - **전제**: 현재 주소 해시가 `#/media?folder=a`인 브라우저 창에서 `createAdminHashHistory`를 만들고 구독자 콜백을 등록했다
-- **행동**: ① 같은 전체 URL에서 `window.history.replaceState`로 호스트 상태(`{ host: 1 }`)만 바꾸고, ② 같은 해시(`#/media?folder=a`)를 유지한 채 호스트 쿼리만 바꾸며, ③ 자체 `history.replace("/media?folder=a", { own: 1 })`를 호출하고, ④ `window.history.replaceState`로 해시 쿼리를 `#/media?folder=b`로, 이어서 쿼리를 유지한 채 경로를 `#/trash?folder=b`로 바꾼 뒤, ⑤ `history.destroy()`를 호출하고 다시 `window.history.replaceState`로 해시를 `#/c/posts`로 바꾼다
+- **행동**: ① 같은 전체 URL에서 `window.history.replaceState`로 호스트 상태(`{ host: 1 }`)만 바꾸고, ② 같은 해시(`#/media?folder=a`)를 유지한 채 호스트 쿼리만 바꾸며, ③ 자체 `history.replace("/media?folder=a", { own: 1 })`를 호출하고, ④ `window.history.replaceState`로 해시 쿼리를 `#/media?folder=b`로, 이어서 쿼리를 유지한 채 경로를 `#/trash?folder=b`로 바꾸며, ⑤ 같은 실행 구간에서 `history.replace("/c/posts")` 직후 호스트가 `window.history.replaceState`로 해시를 `#/settings/site`로 바꾼 뒤 마이크로태스크가 모두 끝나기를 기다리고, ⑥ `history.destroy()`를 호출하고 다시 `window.history.replaceState`로 해시를 `#/c/posts`로 바꾼다
 - **결과**:
   - `ADM-APP-57.1` 같은 URL에서 호스트 상태만 바꾼 `window.history.replaceState` 호출은 `window.history.state`를 갱신하되 구독자 콜백을 호출하지 않는다
   - `ADM-APP-57.2` 같은 해시를 유지한 채 호스트 쿼리만 바꾼 `window.history.replaceState` 호출에서도 구독자 콜백이 호출되지 않는다
   - `ADM-APP-57.3` 같은 경로의 자체 `history.replace` 호출은 구독자 콜백에 알림을 전달한다
-  - `ADM-APP-57.4` 해시 쿼리가 `#/media?folder=b`로 바뀐 `window.history.replaceState` 호출에서는 구독자 콜백이 호출되고 현재 위치가 `pathname: "/media"`, `search: "?folder=b"`로 갱신된다
-  - `ADM-APP-57.5` 쿼리를 유지한 채 해시 경로가 `#/trash?folder=b`로 바뀐 `window.history.replaceState` 호출에서는 구독자 콜백이 호출되고 현재 위치가 `pathname: "/trash"`, `search: "?folder=b"`로 갱신된다
-  - `ADM-APP-57.6` `history.destroy()` 호출 뒤에는 `window.history.replaceState`가 원래 함수로 복원되고 이후 호출에는 구독자 콜백이 호출되지 않는다
+  - `ADM-APP-57.4` 해시 쿼리가 `#/media?folder=b`로 바뀐 `window.history.replaceState` 호출에서는 동기 호출이 아닌 마이크로태스크에서 구독자 콜백이 호출되고 현재 위치가 `pathname: "/media"`, `search: "?folder=b"`로 갱신된다
+  - `ADM-APP-57.5` 쿼리를 유지한 채 해시 경로가 `#/trash?folder=b`로 바뀐 `window.history.replaceState` 호출에서는 마이크로태스크에서 구독자 콜백이 호출되고 현재 위치가 `pathname: "/trash"`, `search: "?folder=b"`로 갱신된다
+  - `ADM-APP-57.6` 같은 실행 구간에서 `history.replace("/c/posts")` 직후 호스트가 `#/settings/site`로 바꾼 뒤 마이크로태스크가 끝나면 최종 주소와 현재 위치가 모두 `pathname: "/settings/site"`로 유지된다
+  - `ADM-APP-57.7` `history.destroy()` 호출 뒤에는 `window.history.replaceState`가 원래 함수로 복원되고 이후 호출에는 구독자 콜백이 호출되지 않는다
 
 </details>
