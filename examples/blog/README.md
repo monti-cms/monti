@@ -36,15 +36,16 @@ where the site is live.
 
 ## Preview a draft
 
-While signed in to the admin, open `/admin/api/preview?path=/posts/<slug>`. The site then shows drafts, only to you, with a bar at the bottom
-to leave the preview. Visitors keep seeing what is published. Publishing refreshes the cached pages.
+Press `미리보기` (Preview) in the admin's editor. It saves the draft and opens its page in a new tab. The site then shows drafts, only to you,
+with a bar at the bottom to leave the preview. `preview` in `monti.config.ts` says where each collection's pages are. Categories open in the
+list's side panel, which has no preview button: open `/admin/api/preview?path=/categories/<slug>` for those. Visitors keep seeing what is published. Publishing refreshes the cached pages.
 
 ## What is where
 
 | File | What it is |
 |---|---|
 | `monti.schema.ts` | The site's structure: languages (the first is the source) and collections. Values only: the admin writes it back |
-| `monti.config.ts` | How the site runs Monti: its name, the media storage, the plugins (publication history, export and import) |
+| `monti.config.ts` | How the site runs Monti: its name, the media storage, the preview addresses, the plugins (publication history, export and import) |
 | `migrations/` | The SQL that makes the collections' tables on a live site |
 | `instrumentation.ts` | Brings the dev database's tables in step when the dev server starts |
 | `lib/monti.ts`, `lib/db.ts` | Monti and the database connection, used by the admin API and the pages; publishing refreshes the pages |
@@ -54,7 +55,8 @@ to leave the preview. Visitors keep seeing what is published. Publishing refresh
 | `app/(site)/…`, `app/[locale]/…` | The site's pages: Korean, and the translations |
 | `site/content.ts` | What the pages read from Monti: published entries, or drafts in a preview |
 | `site/pages.tsx`, `site/frame.tsx` | What the pages draw, and the document around them |
-| `site/locales.ts`, `site/words.ts` | The languages' addresses, and the site's own words in each language |
+| `site/paths.ts` | The addresses of entries and languages. `monti.config.ts` reads it outside Next.js too, so it imports nothing from `next` |
+| `site/locales.ts`, `site/words.ts` | The language of an address and the links between languages, and the site's own words in each language |
 | `app/site.css` | The site's looks, all under `.site` so they do not reach the admin |
 
 ## Media files

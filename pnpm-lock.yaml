@@ -121,9 +121,6 @@ importers:
       '@monti-cms/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-      '@next/env':
-        specifier: 16.4.6
-        version: 16.4.6
       '@tailwindcss/postcss':
         specifier: ^4.3.3
         version: 4.3.3

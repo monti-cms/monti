@@ -2,8 +2,9 @@ import { PreviewBar } from "@monti-cms/admin/next";
 import type { ReactNode } from "react";
 import "../app/site.css";
 import config from "@/monti.config";
-import { languageLinks, languageTag, locales, pathIn, segmentOf, sourceLocale } from "./locales";
+import { languageLinks, languageTag } from "./locales";
 import { PickLocale } from "./not-found";
+import { locales, pathIn, segmentOf, sourceLocale } from "./paths";
 import { Top } from "./top";
 import { wordsOf } from "./words";
 

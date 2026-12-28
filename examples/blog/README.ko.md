@@ -34,15 +34,16 @@ pnpm start
 
 ## 초안 미리보기
 
-관리자에 로그인한 채로 `/admin/api/preview?path=/posts/<slug>`를 연다. 그때부터 사이트가 나에게만 초안을 보여 주고, 아래에 미리보기를
-끝내는 막대가 뜬다. 방문자는 그대로 발행된 것을 본다. 발행하면 저장해 둔 페이지가 새로 그려진다.
+관리자의 편집기에서 `미리보기`를 누른다. 초안을 저장하고 그 글의 페이지를 새 탭에서 연다. 그때부터 사이트가 나에게만 초안을 보여 주고,
+아래에 미리보기를 끝내는 막대가 뜬다. 컬렉션마다 페이지가 어디 있는지는 `monti.config.ts`의 `preview`가 정한다. 카테고리는 목록의 옆
+패널에서 열리고 거기에는 미리보기 단추가 없으므로, `/admin/api/preview?path=/categories/<slug>`를 연다. 방문자는 그대로 발행된 것을 본다. 발행하면 저장해 둔 페이지가 새로 그려진다.
 
 ## 어디에 무엇이 있나
 
 | 파일 | 하는 일 |
 |---|---|
 | `monti.schema.ts` | 사이트의 구조: 언어(첫 번째가 원문)와 컬렉션. 값만 있다. 관리자가 이 파일을 고쳐 쓴다 |
-| `monti.config.ts` | 사이트가 Monti를 돌리는 법: 이름, 미디어 저장소, 플러그인(발행 이력, 내보내기와 가져오기) |
+| `monti.config.ts` | 사이트가 Monti를 돌리는 법: 이름, 미디어 저장소, 미리보기 주소, 플러그인(발행 이력, 내보내기와 가져오기) |
 | `migrations/` | 운영 사이트에서 컬렉션의 표를 만드는 SQL |
 | `instrumentation.ts` | 개발 서버가 뜰 때 개발 DB의 표를 맞춘다 |
 | `lib/monti.ts`, `lib/db.ts` | 관리자 API와 페이지가 함께 쓰는 Monti와 DB 연결. 발행하면 페이지를 새로 고친다 |
@@ -52,7 +53,8 @@ pnpm start
 | `app/(site)/…`, `app/[locale]/…` | 사이트의 페이지: 한국어와 번역 |
 | `site/content.ts` | 페이지가 Monti에서 읽는 것: 발행본, 미리보기에서는 초안 |
 | `site/pages.tsx`, `site/frame.tsx` | 페이지가 그리는 것과 그 바깥의 문서 |
-| `site/locales.ts`, `site/words.ts` | 언어별 주소와, 사이트가 쓰는 언어별 글 |
+| `site/paths.ts` | 글과 언어의 주소. `monti.config.ts`가 Next.js 밖에서도 읽으므로 `next`에서 아무것도 가져오지 않는다 |
+| `site/locales.ts`, `site/words.ts` | 주소의 언어와 언어 전환 링크, 사이트가 쓰는 언어별 글 |
 | `app/site.css` | 사이트의 모양. 관리자에 걸리지 않게 모두 `.site` 아래에 있다 |
 
 ## 미디어 파일

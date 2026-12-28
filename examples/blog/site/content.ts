@@ -3,14 +3,9 @@ import type { Block, Doc, Entry, MediaItem } from "@monti-cms/core";
 import { cache } from "react";
 import { monti } from "@/lib/monti";
 import config from "@/monti.config";
-import { locales, pathIn } from "./locales";
+import { type Collection, entryPath, locales } from "./paths";
 
 // 페이지가 Monti에서 읽는 것. 관리자가 초안 미리보기를 켰을 때만 작업본을, 그 밖에는 발행본을 읽는다.
-
-export type Collection = "post" | "memo" | "category";
-
-/** 컬렉션마다 글의 주소가 시작하는 곳. */
-const FOLDERS: Record<Collection, string> = { post: "/posts", memo: "/notes", category: "/categories" };
 
 /** 슬러그에 쓸 수 있는 글자. */
 const SLUG = /^[a-z0-9-]+$/;
@@ -29,12 +24,6 @@ async function orNull<T>(read: Promise<T>): Promise<T | null> {
 		if (Object(error).code === "NOT_FOUND") return null;
 		throw error;
 	}
-}
-
-/** 글의 주소. 슬러그를 아직 정하지 않은 초안은 주소가 없다. */
-export function entryPath(entry: Entry): string | null {
-	const folder = FOLDERS[entry.collection as Collection];
-	return entry.slug === null ? null : pathIn(entry.locale, `${folder}/${entry.slug}`);
 }
 
 /** 글자 필드의 값. 비었으면 `undefined`다. */
