@@ -6,6 +6,7 @@ import { createMemoryClient, memoryTransport } from "../shared/api/memory-client
 import { createAdminQueryClient } from "../shared/api/provider.tsx";
 import { createAdminHashHistory } from "./admin-hash-history.ts";
 import { MontiAdminApp } from "./monti-admin.tsx";
+import { useConnectedHistory } from "./use-connected-history.ts";
 
 // 서버 없이 픽스처로 도는 관리자. 로컬 데모 앱(`src/main.tsx`)과 카탈로그 스토리만 쓰고, 공개 진입점은 가져오지 않는다.
 
@@ -49,7 +50,7 @@ export function MontiAdminDemo({ api, plugins }: { api?: string; plugins?: reado
 			? createDemo(window.location.search)
 			: { client: createHttpAdminClient({ baseUrl: api }), baseUrl: api }),
 		queryClient: createAdminQueryClient(),
-		history: createAdminHashHistory(),
 	}));
-	return <MontiAdminApp {...demo} plugins={plugins} />;
+	const connected = useConnectedHistory(createAdminHashHistory);
+	return connected && <MontiAdminApp key={connected.key} {...demo} history={connected.history} plugins={plugins} />;
 }

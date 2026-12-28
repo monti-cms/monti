@@ -3,8 +3,14 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useQuery } from "@tanstack/react-query";
 import { Inbox, Puzzle } from "lucide-react";
 import { StrictMode, useState } from "react";
+import { flushSync } from "react-dom";
 import { configure, expect, fn, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
-import { type AdminPluginPageProps, type AdminPluginPopupProps, defineAdminPlugin } from "../entities/plugin/plugin.ts";
+import {
+	type AdminPluginApi,
+	type AdminPluginPageProps,
+	type AdminPluginPopupProps,
+	defineAdminPlugin,
+} from "../entities/plugin/plugin.ts";
 import { installFakeXhr } from "../fixtures/fake-xhr.ts";
 import {
 	createSinglePostServer,
@@ -25,13 +31,13 @@ const SESSION = /^GET \/session$/;
 const LIST = /^GET \/entries$/;
 const REGISTER = /^POST \/media$/;
 
-/** 마지막에 그린 관리자의 props를 바꿔 다시 그린다. */
-let rerender: (props: MontiAdminProps) => void;
+/** 마지막에 그린 관리자의 props를 바꿔 다시 그린다. `null`이면 관리자를 내린다. */
+let rerender: (props: MontiAdminProps | null) => void;
 
 function AdminHost({ initial }: { initial: MontiAdminProps }) {
-	const [props, setProps] = useState(initial);
+	const [props, setProps] = useState<MontiAdminProps | null>(initial);
 	rerender = setProps;
-	return <MontiAdmin {...props} />;
+	return props && <MontiAdmin {...props} />;
 }
 
 const meta = {
@@ -850,5 +856,111 @@ export const IsolatesPreviousBasePath: Story = {
 		const post = newPath.client.getSnapshot().entries.find(({ collection }) => collection === "posts");
 		// ADM-APP-63.5
 		expect((await linkTo("새 경로 글"))?.split("?")[0]).toBe(`/cms/c/posts/${post?.id}`);
+	},
+};
+
+/** 창의 기록 함수와, 라우터가 창에 거는 이벤트의 리스너. */
+function watchWindow() {
+	const { pushState, replaceState } = window.history;
+	const events = ["popstate", "beforeunload"];
+	const listeners: unknown[] = [];
+	const add = spyOn(window, "addEventListener");
+	const remove = spyOn(window, "removeEventListener");
+	const addReal = add.getMockImplementation() ?? EventTarget.prototype.addEventListener;
+	const removeReal = remove.getMockImplementation() ?? EventTarget.prototype.removeEventListener;
+	add.mockImplementation((...args: Parameters<typeof addEventListener>) => {
+		if (events.includes(args[0])) listeners.push(args[1]);
+		addReal.apply(window, args);
+	});
+	remove.mockImplementation((...args: Parameters<typeof removeEventListener>) => {
+		const index = listeners.indexOf(args[1]);
+		if (index !== -1) listeners.splice(index, 1);
+		removeReal.apply(window, args);
+	});
+	return {
+		listeners,
+		isUnpatched: () => window.history.pushState === pushState && window.history.replaceState === replaceState,
+		stop: () => {
+			add.mockRestore();
+			remove.mockRestore();
+		},
+	};
+}
+
+let watched: ReturnType<typeof watchWindow>;
+let leaving: StoryServer;
+export const RegressionRestoresWindow: Story = {
+	name: "회귀: StrictMode로 띄우고 연결을 바꿔도 창에는 히스토리 하나만 붙어 있고, 관리자를 내리면 window.history와 리스너가 띄우기 전으로 돌아간다",
+	beforeEach: () => {
+		goTo("/admin/c/posts");
+		watched = watchWindow();
+		return () => watched.stop();
+	},
+	render: () => {
+		leaving = createSinglePostServer("/api", "서버의 글");
+		return (
+			<StrictMode>
+				<AdminHost initial={{ fetch: leaving.fetch }} />
+			</StrictMode>
+		);
+	},
+	play: async () => {
+		await screen.findByRole("link", { name: "서버의 글" });
+		const attached = () => [watched.isUnpatched(), watched.listeners.length];
+		const first = attached();
+		rerender({ credentials: "include", fetch: leaving.fetch });
+		await waitUntil(() => leaving.sent(SESSION).at(-1)?.credentials === "include", "새 연결을 아직 열지 않았다");
+		await screen.findByRole("link", { name: "서버의 글" });
+		expect([first, attached()]).toEqual([
+			[false, 2],
+			[false, 2],
+		]);
+		rerender(null);
+		await waitFor(() => expect(attached()).toEqual([true, 0]));
+	},
+};
+
+let switching: StoryServer;
+let heldApi: AdminPluginApi;
+const holdApiPlugin = defineAdminPlugin({
+	name: "hold",
+	statusBar: [
+		{
+			id: "api",
+			label: "이동",
+			icon: Inbox,
+			Popup: ({ api }: AdminPluginPopupProps) => {
+				heldApi = api;
+				return <p>열림</p>;
+			},
+		},
+	],
+});
+export const RegressionSwitchesBasePathAtOnce: Story = {
+	name: "회귀: 호스트가 주소를 쓰자마자 basePath를 동기로 바꿔도 새 주소에서 시작하고, 이전 연결의 이동은 앞서 예약했든 나중에 불렀든 버려진다",
+	beforeEach: openAt("/admin/c/posts"),
+	render: () => {
+		switching = createSinglePostServer("/api", "서버의 글");
+		return <AdminHost initial={{ fetch: switching.fetch, plugins: [holdApiPlugin] }} />;
+	},
+	play: async () => {
+		const addresses: string[] = [];
+		for (const [from, to] of [
+			["/admin", "/cms"],
+			["/cms", "/admin"],
+		] as const) {
+			await userEvent.click(await screen.findByRole("button", { name: "이동" }));
+			await screen.findByText("열림");
+			const old = heldApi;
+			// 두 번째에는 이전 연결의 이동이 아직 예약된 채로 바꾼다.
+			if (from === "/cms") old.navigate("/trash");
+			goTo(`${to}/c/posts`);
+			flushSync(() => rerender({ basePath: to, fetch: switching.fetch, plugins: [holdApiPlugin] }));
+			old.navigate("/media");
+			await screen.findByRole("link", { name: "서버의 글" });
+			await settle();
+			addresses.push(address());
+		}
+		expect(addresses).toEqual(["/cms/c/posts", "/admin/c/posts"]);
 	},
 };

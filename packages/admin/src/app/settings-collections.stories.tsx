@@ -310,7 +310,9 @@ export const AdmApp40: Story = {
 /** 실제 주소창의 해시로 만든 라우터가 고른 라우트. 만들다 멈추면 던진 오류를 그대로 던진다. */
 function routeAt(hash: string) {
 	window.history.replaceState(window.history.state, "", hash);
-	const router = createAdminRouter(createAdminHashHistory());
+	const history = createAdminHashHistory();
+	const router = createAdminRouter(history);
+	history.destroy();
 	const match = router.matchRoutes(router.latestLocation).at(-1);
 	return [router.latestLocation.pathname, match?.fullPath];
 }

@@ -18,6 +18,7 @@ import { createAdminBrowserHistory, normalizeAdminBasePath } from "./admin-brows
 import { ServerUrlContext } from "./entry-preview.ts";
 import { createRouterAddress } from "./router-address.ts";
 import { createAdminRouter } from "./routes.tsx";
+import { useConnectedHistory } from "./use-connected-history.ts";
 
 /** 화면 모드를 html의 `data-theme`에 건다(시스템이면 시스템의 모드를 따른다). */
 function useScreenMode(mode: "system" | "light" | "dark") {
@@ -143,20 +144,14 @@ interface AdminSessionProps extends MontiAdminProps {
 	baseUrl: string;
 	basePath: string;
 	credentials: RequestInit["credentials"];
-	history: RouterHistory;
 }
 
-/** 한 서버 · 한 쿠키 정책 · 한 경로의 연결. 라우터와 클라이언트, 쿼리 캐시를 쥐고, 내려갈 때 더 보내지 않고 진행 중인 조회와 캐시를 함께 버린다. */
-function AdminSession({
-	baseUrl,
-	basePath,
-	credentials,
-	fetch,
-	headers,
-	transport,
-	history,
-	plugins,
-}: AdminSessionProps) {
+/**
+ * 한 서버 · 한 쿠키 정책 · 한 경로의 연결. 히스토리와 라우터, 클라이언트, 쿼리 캐시를 쥐고, 내려갈 때 더 보내거나 옮기지 않고 진행 중인
+ * 조회와 캐시를 함께 버린다.
+ */
+function AdminSession({ baseUrl, basePath, credentials, fetch, headers, transport, plugins }: AdminSessionProps) {
+	const connected = useConnectedHistory(createAdminBrowserHistory);
 	const latest = useRef({ fetch, headers, transport });
 	latest.current = { fetch, headers, transport };
 	const closed = useRef(false);
@@ -177,7 +172,11 @@ function AdminSession({
 		},
 		[queryClient],
 	);
-	return <MontiAdminApp {...session} history={history} basePath={basePath} plugins={plugins} baseUrl={baseUrl} />;
+	if (connected === null) return null;
+	const { key, history } = connected;
+	return (
+		<MontiAdminApp key={key} {...session} history={history} basePath={basePath} plugins={plugins} baseUrl={baseUrl} />
+	);
 }
 
 /** 서버 렌더와 하이드레이션의 첫 렌더에서만 `false`다. 처음부터 브라우저에서 그리면 바로 `true`다. */
@@ -188,21 +187,19 @@ const useInBrowser = () =>
 		() => false,
 	);
 
-/** 브라우저의 주소에 붙은 히스토리 하나로 연결을 연다. 서버 주소나 관리자의 경로, 쿠키 정책이 바뀌면 `key`로 연결을 통째로 새로 만든다. */
+/** 연결 하나를 연다. 서버 주소나 관리자의 경로, 쿠키 정책이 바뀌면 `key`로 연결을 통째로 새로 만든다. */
 function BrowserAdmin({
 	baseUrl = "/api",
 	basePath,
 	credentials = "same-origin",
 	...callbacks
 }: MontiAdminProps & { basePath: string }) {
-	const [history] = useState(createAdminBrowserHistory);
 	return (
 		<AdminSession
 			key={`${credentials} ${basePath} ${baseUrl}`}
 			baseUrl={baseUrl}
 			basePath={basePath}
 			credentials={credentials}
-			history={history}
 			{...callbacks}
 		/>
 	);

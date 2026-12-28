@@ -101,4 +101,37 @@ describe("createAdminBrowserHistory", () => {
 			beforeDestroy,
 		]);
 	});
+
+	it("회귀: 끝의 공백을 떼면 다른 경로가 되는 basePath는 거절한다", () => {
+		expect(["/admin/.. ", "/.. ", "/admin ", "/admin/%2e%2e%20"].filter((path) => !isRejected(path))).toEqual([]);
+	});
+
+	it("회귀: destroy() 뒤에 늦게 부른 이동은 주소를 바꾸지 않고, 그 위에 호스트가 덮어쓴 함수는 그대로 남아 쓰인다", async () => {
+		window.history.replaceState(null, "", "/admin/media");
+		const originals = [window.history.pushState, window.history.replaceState];
+		const history = createAdminBrowserHistory();
+		const subscriber = vi.fn();
+		history.subscribe(subscriber);
+		const beneath = window.history.replaceState;
+		const hostReplace: History["replaceState"] = (...args) => beneath.apply(window.history, args);
+		window.history.replaceState = hostReplace;
+		history.destroy();
+		expect([window.history.pushState, window.history.replaceState]).toEqual([originals[0], hostReplace]);
+
+		history.push("/admin/trash");
+		history.replace("/admin/trash");
+		history.back();
+		await settle();
+		expect(window.location.pathname).toBe("/admin/media");
+
+		subscriber.mockClear();
+		window.history.replaceState({ host: 1 }, "", "/admin/c/posts");
+		await settle();
+		expect([window.location.pathname, window.history.state, subscriber.mock.calls]).toEqual([
+			"/admin/c/posts",
+			{ host: 1 },
+			[],
+		]);
+		window.history.replaceState = originals[1] as History["replaceState"];
+	});
 });
