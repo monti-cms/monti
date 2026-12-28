@@ -27,7 +27,8 @@ const BUSY_CODES = new Set(["EEXIST", "ENOTEMPTY", "EPERM", "EACCES"]);
 const HOLDER = /^(\d+)-[\da-f-]{36}$/;
 /** 경로의 마지막 칸이 심볼릭 링크면 커널이 열기를 거절하게 하는 값. Windows에는 없다. */
 const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
-const READ = constants.O_RDONLY | NO_FOLLOW;
+/** 이름 있는 파이프를 열어도 멈추지 않는다. */
+const READ = constants.O_RDONLY | NO_FOLLOW | (constants.O_NONBLOCK ?? 0);
 /** 새 파일로만 연다. 그 자리에 무엇이든(링크도) 있으면 열리지 않는다. */
 const CREATE = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | NO_FOLLOW;
 
@@ -67,10 +68,11 @@ function openFolder(cwd, outDir) {
 	return { dir, verify };
 }
 
+/** 파일의 글. 일반 파일이 아니면 `undefined`. */
 function readText(file) {
 	const fd = openSync(file, READ);
 	try {
-		return readFileSync(fd, "utf8");
+		return fstatSync(fd).isFile() ? readFileSync(fd, "utf8") : undefined;
 	} finally {
 		closeSync(fd);
 	}

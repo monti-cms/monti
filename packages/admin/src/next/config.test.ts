@@ -391,6 +391,18 @@ describe("플러그인 자동 연결 회귀: 잠금과 심볼릭 링크", () => 
 		expect({ code, text: writtenOutside() }).toEqual({ code: 5, text: "밖의 파일" });
 	});
 
+	it("출력 파일 자리에 이름 있는 파이프가 있으면 읽다가 멈추지 않고 새 파일로 바꾼다", async () => {
+		const outDir = path.join(cwd, ".monti");
+		mkdirSync(outDir);
+		for (const name of ["admin-plugins.ts", "admin.css"]) execFileSync("mkfifo", [path.join(outDir, name)]);
+
+		// 파이프를 읽으면 프로세스가 통째로 멈추므로 별도 프로세스로 돌린다.
+		const code = await exitCodeOf("await prepareAdminPlugins();", 15_000);
+
+		const areFiles = ["admin-plugins.ts", "admin.css"].map((name) => statSync(path.join(outDir, name)).isFile());
+		expect({ code, areFiles }).toEqual({ code: 0, areFiles: [true, true] });
+	}, 20_000);
+
 	it("임시 파일을 쓴 뒤 이름을 바꾸지 못하면 그 임시 파일을 지우고 거절한다", async () => {
 		const outDir = path.join(cwd, ".monti");
 
@@ -713,19 +725,20 @@ describe("플러그인 자동 연결 회귀: exports와 별칭", () => {
 		});
 	});
 
-	it("스타일 폴더의 package.json이 이름 있는 파이프면 읽다가 멈추지 않고 없는 것으로 본다", async () => {
+	it("스타일 폴더의 package.json이 이름 있는 파이프면 읽다가 멈추지 않고 그 스타일만 뺀다", async () => {
 		installPlugin(cwd, "piped", { "./admin.css": "./styles/admin.css" });
+		installPlugin(cwd, "plain", BOTH);
 		const dir = path.join(cwd, "node_modules/piped/styles");
 		writeFiles(dir, { "admin.css": "" });
 		execFileSync("mkfifo", [path.join(dir, "package.json")]);
-		writeFiles(cwd, { "monti.config.ts": configText(["piped"]) });
+		writeFiles(cwd, { "monti.config.ts": configText(["piped", "plain"]) });
 
-		// 파이프를 읽으면 프로세스가 통째로 멈추므로 별도 프로세스로 돌린다.
+		// Tailwind도 이 파이프를 읽다가 멈추므로 스타일을 적으면 안 된다. 읽으면 프로세스가 통째로 멈추므로 별도 프로세스로 돌린다.
 		const code = await exitCodeOf("await prepareAdminPlugins();", 15_000);
 
 		expect({ code, css: importsOf(path.join(cwd, ".monti")).css }).toEqual({
 			code: 0,
-			css: [BASE_CSS, "piped/admin.css"],
+			css: [BASE_CSS, "plain/admin.css"],
 		});
 	}, 20_000);
 

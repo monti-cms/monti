@@ -116,11 +116,13 @@ function starOf(key, subpath) {
 	return subpath.slice(prefix.length, subpath.length - suffix.length);
 }
 
-/** 폴더 `dir`이나 그 위의 가장 가까운 `package.json`이 있는 폴더와 그 내용. JSON이 아니면 던지고, 읽을 수 없으면 Tailwind처럼 더 위를 본다. */
+/** 폴더 `dir`이나 그 위의 가장 가까운 `package.json`이 있는 폴더와 그 내용. 깨졌으면 던지고, 없거나 볼 수 없으면 Tailwind처럼 더 위를 본다. */
 function nearestManifest(dir) {
 	try {
-		// 이름 있는 파이프 같은 것은 읽으면 멈추므로 일반 파일만 읽는다.
-		if (isFile(path.join(dir, "package.json"))) return { root: dir, manifest: readManifest(dir) };
+		const found = statSync(path.join(dir, "package.json"));
+		if (found.isFile()) return { root: dir, manifest: readManifest(dir) };
+		// 이름 있는 파이프 같은 것은 Tailwind도 읽다가 멈춘다. 깨진 것과 같이 다뤄 이 스타일을 뺀다.
+		if (!found.isDirectory()) throw new SyntaxError(`package.json이 일반 파일이 아니다: ${dir}`);
 	} catch (error) {
 		// 파일 시스템 오류에만 `code`가 있다.
 		if (error.code === undefined) throw error;
