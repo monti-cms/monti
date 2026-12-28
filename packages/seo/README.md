@@ -1,86 +1,156 @@
-# @monti-cms/seo
+# `@monti-cms/seo`
 
 English | [한국어](README.ko.md)
 
-Monti's SEO plugin: search and share fields in a tab of their own, their preview in the editor, and `seoOf` for the site's pages.
+SEO for Monti: ordinary schema fields for search and share values, `seoOf` and `pageMetadata` for the site's pages, and a live preview in the editor (`./admin`).
+
+The root entry is plain TypeScript with no React, Next.js or database dependency. The values live in the collection's own fields, so there is no extra table or migration.
+
+## Usage
+
+### 1. Add the fields
+
+```ts
+// monti.schema.ts
+import type { Schema } from "@monti-cms/core";
+import { seoFields } from "@monti-cms/seo";
+
+export default {
+	locales: ["ko", "en"],
+	collections: {
+		posts: {
+			body: true,
+			fields: {
+				title: { type: "text", required: true },
+				summary: { type: "text" },
+				cover: { type: "media" },
+				...seoFields(),
+			},
+		},
+	},
+} satisfies Schema;
+```
+
+| Field | Type | When empty |
+|---|---|---|
+| `seo_title` | `text` | the `title` field |
+| `seo_description` | `text` | the `summary` field |
+| `seo_image` | `media` (one) | the `cover` field |
+| `seo_canonical` | `text` | the page's own address |
+| `seo_noindex` | `boolean` | shown in search |
+
+The recommended lengths (60 and 160 characters) never block saving; the editor points them out.
+
+### 2. Turn on the editor preview
 
 ```ts
 // monti.config.ts
-import { defineConfig } from "@monti-cms/core";
+import type { MontiConfig } from "@monti-cms/core";
 import { seo } from "@monti-cms/seo";
 
-export default defineConfig({
-	// …
+export default {
+	name: "My Blog",
 	plugins: [seo()],
-});
+} satisfies MontiConfig;
+```
+
+`withMonti` (`@monti-cms/admin/next/config`) and `monti prepare` find `@monti-cms/seo/admin` and `@monti-cms/seo/admin.css` from this registration and connect them. Nothing else is needed.
+
+In the editor of a collection with SEO fields:
+
+- The `SEO` button in the status bar opens a preview of the search result and the share card, drawn from the draft as you type.
+- `확인할 일` (issues) lists a title or description over the recommended length, an invalid `seo_canonical`, and a page hidden from search. These messages are in Korean only.
+
+### 3. Write the page's metadata
+
+```ts
+// app/posts/[slug]/page.tsx
+import { pageMetadata, type SeoImage, seoOf } from "@monti-cms/seo";
+import type { Metadata } from "next";
+
+async function shareImage(id: string | undefined): Promise<SeoImage | null> {
+	if (id === undefined) return null;
+	const { url, width, height } = await monti.media.get({ id });
+	return { src: url, width: width ?? undefined, height: height ?? undefined };
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+	const entry = await findPost((await params).slug);
+	const image = await shareImage(seoOf(entry).imageId);
+	return pageMetadata({
+		...seoOf(entry, { media: () => image }),
+		locale: entry.locale,
+		path: `/posts/${entry.slug}`,
+		translations: [{ locale: "en", path: `/en/posts/${entry.slug}` }],
+	});
+}
+```
+
+`monti` is your site's `startMonti(...)` and `findPost` is your own lookup. The paths become full addresses through the site's `metadataBase`.
+
+## Custom lengths and field names
+
+Give the same options to `seoFields`, `seoOf` and `createSeoAdminPlugin`.
+
+```ts
+// seo-options.ts
+import type { SeoPresetOptions } from "@monti-cms/seo";
+
+export const seoOptions: SeoPresetOptions = {
+	limits: { title: 50, description: 140 },
+	follows: { title: "headline", description: "excerpt", image: "hero" },
+};
+```
+
+The automatic connection uses the defaults, so leave `seo()` out of `monti.config.ts` and register the admin plugin yourself in a client component. It replaces the default app: list every other admin plugin there too.
+
+```tsx
+// app/admin/admin.tsx
+"use client";
+import { MontiAdmin } from "@monti-cms/admin";
+import { createSeoAdminPlugin } from "@monti-cms/seo/admin";
+import { seoOptions } from "../../seo-options";
+
+const plugins = [createSeoAdminPlugin(seoOptions)];
+
+export const Admin = () => <MontiAdmin baseUrl="/admin/api" basePath="/admin" plugins={plugins} />;
 ```
 
 ```tsx
-// app/admin/page.tsx
-import { AdminPage } from "@monti-cms/next/admin";
-import { seoAdmin } from "@monti-cms/seo/admin";
+// app/admin/[[...path]]/page.tsx
+import { AdminPage } from "@monti-cms/admin/next";
+import { Admin } from "../admin";
 
 export default function Page() {
-	return <AdminPage plugins={[seoAdmin]} />;
+	return (
+		<AdminPage>
+			<Admin />
+		</AdminPage>
+	);
 }
 ```
 
-The first is the plugin's server half; the second is its half in the browser (the inputs and the preview). Without the second the fields
-are still there, drawn with their kinds' own inputs, and the preview is not.
-
-## What it adds
-
-A tab "SEO" in the property panel of every document collection. The tab is the plugin's: the settings show it locked, and its fields are
-not written to `monti.schema.ts`. Taking the plugin out takes the tab out; the values stay in the entries.
-
-| Field | Name | What it is |
-|---|---|---|
-| Preview | `seoPreview` | How the entry looks as a search result and as a shared link. It holds no value |
-| SEO title | `seoTitle` | Text, per language. Empty, the site uses the entry's title, and the field says so with its length ("Same as Title · 10/60") |
-| SEO description | `seoDescription` | Text, per language. Empty, the site uses the `summary` field |
-| Share image | `seoImage` | A picture. Empty, the site uses the `cover` field |
-| Hide from search | `seoNoindex` | A switch: `noindex`, or nothing |
-| Canonical address | `seoCanonical` | The address of the page this one repeats |
-
-- The count beside a written title or description turns to a warning past the recommended length (60 and 160). Nothing is refused.
-- The lists can show the SEO title, the SEO description and the share image as columns ("add column"), each filtered by "empty".
-- A field of one of these names in the site's own schema stands in the plugin's place.
-
-## Options
-
-```ts
-seo({
-	collections: ["post"], // the document collections that get the tab; all of them when left out
-	language: "en", // the language of the fields' names; Korean when left out, as the admin is
-	limits: { title: 70, description: 155 }, // the recommended lengths the counts warn past
-	follows: { description: "lead", image: "hero" }, // the site's own fields an empty value falls back to
-});
+```css
+/* the admin's stylesheet */
+@import "@monti-cms/admin/styles.css";
+@import "@monti-cms/seo/admin.css";
 ```
 
-## On the site's pages
+## API
 
-```ts
-import { pageMetadata } from "@monti-cms/next";
-import { seoOf } from "@monti-cms/seo";
+- `seoFields({ language?, limits?, follows? })`: The five fields. `language` (`"ko"` by default, or `"en"`) sets their labels and descriptions. A limit that is not a positive integer throws `MontiError("BAD_REQUEST")`.
+- `seoOf(entry, { follows?, media? })`: `title`, `description`, `imageId`, `image`, `canonical` and `noindex` of an entry. Empty values are left out, except `title` (`""`) and `noindex` (`false`). `media` is a synchronous function or a `Map` from a media id to `{ src, width, height, alt }`; without it only `imageId` is returned.
+- `pageMetadata(page)`: An object assignable to Next.js `Metadata`: title, description, canonical address, `hreflang`, robots, OpenGraph and Twitter card. `hreflang` is left out when the page points to another canonical address, is hidden from search, has no address, or has no translation.
+- `seo()`: The marker plugin for `monti.config.ts`. It adds nothing to the server.
+- `SEO_FIELDS`, `SEO_FOLLOWS`, `SEO_LIMITS`: The field names and the defaults.
+- `@monti-cms/seo/admin`: `createSeoAdminPlugin({ limits?, follows? })`, and a default export made with the defaults. Needs the optional peers `@monti-cms/admin`, `@monti-cms/ui`, `@tanstack/react-query`, `lucide-react`, `react` and `react-dom`.
 
-export async function generateMetadata({ params }) {
-	const found = await reader.entry({ collection: "post", slug: (await params).slug, locale: "en" });
-	if (!found || !("entry" in found)) return {};
-	const { entry } = found;
-	return pageMetadata({ ...seoOf(entry), locale: entry.locale, path: entry.path, translations: entry.translations });
-}
-```
-
-`seoOf(entry, follows?)` gives the title (the entry's own when none was written), and the description, the share image, the canonical
-address when there is one, and `noindex`. Give it the same `follows` as the plugin when the plugin was given any.
-
-On a Next.js site `pageMetadata` (`@monti-cms/next`) makes the page's metadata of them: the canonical address (the page's own when the
-author named none), the entry's pages in the other languages (`hreflang`), `og:title`, `og:url` and the share image. A site on another
-framework writes those tags from the same values.
+Addresses (`canonical`, `path`, image `src`) must be a path starting with a single `/` or an `http(s)` address. Anything else, such as `javascript:`, `data:` or `//host`, is treated as missing.
 
 ## Development
 
 ```sh
 pnpm --filter @monti-cms/seo test
+pnpm --filter @monti-cms/seo test:stories
 pnpm --filter @monti-cms/seo typecheck
 ```

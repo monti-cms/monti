@@ -1,0 +1,137 @@
+{
+	"$schema": "https://biomejs.dev/schemas/2.4.16/schema.json",
+	"root": false,
+	"extends": "//",
+	"linter": {
+		"rules": {
+			"correctness": {
+				"noUnusedVariables": "error",
+				"noUnusedImports": "error"
+			}
+		}
+	},
+	"overrides": [
+		{
+			"includes": ["src/**", "!src/admin/**", "!**/*.test.{ts,mts,cts,tsx}", "!**/__test__/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": [
+											"next",
+											"next/**",
+											"react",
+											"react/**",
+											"react-dom",
+											"react-dom/**",
+											"@monti-cms/admin",
+											"@monti-cms/admin/**",
+											"@monti-cms/ui",
+											"@monti-cms/ui/**",
+											"kysely",
+											"pg"
+										],
+										"message": "@monti-cms/seo root code is framework-, React-, UI-, and DB-agnostic."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/admin/**"],
+			"linter": {
+				"rules": {
+					"style": {
+						"noRestrictedImports": {
+							"level": "error",
+							"options": {
+								"patterns": [
+									{
+										"group": ["next", "next/**", "@base-ui/react", "@base-ui/react/**", "kysely", "pg"],
+										"message": "@monti-cms/seo/admin composes @monti-cms/ui and @monti-cms/admin only; no server DB or raw headless UI imports."
+									}
+								]
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/**", "!src/admin/**", "!**/*.test.{ts,mts,cts,tsx}", "!**/__test__/**"],
+			"plugins": [
+				"../../biome-plugins/no-inline-function-in-object.grit",
+				"../../biome-plugins/no-double-assertion.grit",
+				"../../biome-plugins/require-decipher-auth-tag-length.grit"
+			],
+			"linter": {
+				"rules": {
+					"complexity": {
+						"noExcessiveLinesPerFunction": {
+							"level": "error",
+							"options": {
+								"maxLines": 30,
+								"skipBlankLines": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/admin/model/**", "!**/*.test.{ts,mts,cts,tsx}"],
+			"plugins": ["../../biome-plugins/no-double-assertion.grit"],
+			"linter": {
+				"rules": {
+					"complexity": {
+						"noExcessiveLinesPerFunction": {
+							"level": "error",
+							"options": {
+								"maxLines": 30,
+								"skipBlankLines": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/admin/**", "!**/*.test.{ts,mts,cts,tsx}", "!src/admin/**/messages.ts"],
+			"linter": {
+				"rules": {
+					"nursery": {
+						"noExcessiveLinesPerFile": {
+							"level": "error",
+							"options": {
+								"maxLines": 300,
+								"skipBlankLines": true
+							}
+						}
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/**/*.test.{ts,mts,cts,tsx}", "src/**/__test__/**", "tests/**/*.test.{ts,mts,cts,tsx}"],
+			"linter": {
+				"rules": {
+					"suspicious": {
+						"noFocusedTests": "error",
+						"noSkippedTests": "error"
+					}
+				}
+			}
+		},
+		{
+			"includes": ["src/**/types.{ts,mts,cts,tsx}"],
+			"plugins": ["../../biome-plugins/types-only.grit"]
+		}
+	]
+}
