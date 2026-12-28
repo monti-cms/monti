@@ -6,6 +6,7 @@ dist
 .build-stubs
 .next
 next-env.d.ts
+.monti
 *.tsbuildinfo
 
 # Env files hold secrets: none is committed but the examples (`.env.example`)

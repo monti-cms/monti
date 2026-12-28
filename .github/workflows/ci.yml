@@ -73,6 +73,17 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      # admin의 단위 테스트 하나(ADM-NXT-76)가 띄운 Next.js 사이트를 실제 브라우저로 연다. 아래 stories와 같은 캐시를 쓴다.
+      - id: pw
+        run: echo "version=$(pnpm --filter @monti-cms/admin exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+      - id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium-headless-shell
+      - if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @monti-cms/admin exec playwright install --only-shell chromium
+      - run: pnpm --filter @monti-cms/admin exec playwright install-deps chromium
       - run: pnpm test
         env:
           TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres

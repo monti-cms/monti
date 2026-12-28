@@ -42,6 +42,10 @@ export const Admin = () => <MontiAdmin baseUrl="/cms/api" />;
 App Router 사이트의 서버 쪽 연결. Next.js 16.4.6 이상(`>=16.4.6`)이 필요하다. 16.0은 아래의 두 번 재검증이 한 요청에서 일어나면 두 번째를 빠뜨린다. 서버 파일에서만 가져온다.
 
 ```tsx
+// next.config.ts
+import { withMonti } from "@monti-cms/admin/next/config";
+export default withMonti({ /* 사이트의 Next.js 설정 */ });
+
 // lib/monti.ts: `monti`는 `startMonti`가 돌려준 것
 import { attachNextRevalidation } from "@monti-cms/admin/next";
 attachNextRevalidation(monti);
@@ -50,8 +54,9 @@ attachNextRevalidation(monti);
 import { adminRoute } from "@monti-cms/admin/next";
 export const { GET, POST, PATCH, DELETE } = adminRoute(monti, { basePath: "/admin/api" });
 
+// app/admin/layout.tsx: `import "@monti-cms/admin/styles.css"`는 여기에 두어 공개 페이지에 관리자의 스타일이 섞이지 않게 한다
+
 // app/admin/[[...path]]/page.tsx
-import "@monti-cms/admin/styles.css";
 import { AdminPage } from "@monti-cms/admin/next";
 export default function Page() {
 	return <AdminPage baseUrl="/admin/api" basePath="/admin" />;
@@ -83,7 +88,7 @@ const entry = await monti.entries.get({ id, locale, draft: await isDraftPreview(
 | `<PreviewBar apiPath? labels? />` | 초안 모드가 켜져 있는 동안 종료 링크가 있는 막대와 `noindex`를 그린다. `apiPath`(기본 `"/api"`)는 `adminRoute`가 놓인 경로다 |
 | `attachNextRevalidation(monti, { refresh?, settleMs?, onError? })` | 방문자에게 보이는 쓰기 뒤에 사이트 전체를 바로 한 번, `settleMs`(기본 `2000`, `0`이면 한 번만) 뒤에 한 번 더 재검증한다. `refresh(event)`를 주면 그것이 대신하고 모든 이벤트를 받는다. 실패는 `onError`로만 알리므로, 주지 않으면 조용히 지나간다. 구독을 해제하는 함수를 돌려준다 |
 | `refreshSite({ settleMs? })` | 같은 두 번의 재검증을 직접 부른다 |
-| `<AdminPage baseUrl? basePath? credentials? />` | `noindex`와 화면 모드 스크립트를 붙인 관리자. `/admin/...` 직접 요청을 받도록 `app/admin/[[...path]]/page.tsx`에 놓는다(`app/admin/api/[...path]/route.ts` 같은 정적 라우트가 먼저 매칭된다). 스타일은 가져오지 않는다. `@monti-cms/admin/styles.css`(Tailwind CSS v4 소스라 사이트에 `@tailwindcss/postcss`가 있어야 한다)를 관리자 페이지에서만 가져온다 |
+| `<AdminPage baseUrl? basePath? credentials? />` | `noindex`와 화면 모드 스크립트를 붙인 관리자. `/admin/...` 직접 요청을 받도록 `app/admin/[[...path]]/page.tsx`에 놓는다(`app/admin/api/[...path]/route.ts` 같은 정적 라우트가 먼저 매칭된다). 스타일은 가져오지 않는다. `@monti-cms/admin/styles.css`(Tailwind CSS v4 소스라 사이트에 `@tailwindcss/postcss`가 있어야 한다)를 관리자의 레이아웃에서만 가져온다. 플러그인은 `withMonti`가 찾은 것이다(`withMonti`가 없으면 비어 있다) |
 
 ### 미리보기 단추
 
@@ -102,7 +107,23 @@ export default {
 
 문자열에서는 `:slug`, `:locale`, `:id`를 글의 값으로 인코딩해 바꾼다. 함수는 초안을 받아 경로를 돌려준다. 아직 주소가 없는 초안(슬러그가 없거나 함수가 아무것도 돌려주지 않음)과 사이트를 떠나는 경로는 거절한다. `monti` 명령은 이 파일을 Next.js 밖에서 불러오므로 여기서 `next/…`를 가져오지 않는다.
 
-플러그인에는 함수가 들어 있어 서버 컴포넌트가 넘길 수 없다. 클라이언트 컴포넌트에서 연결해 `children`으로 넣는다.
+### 플러그인 (`@monti-cms/admin/next/config`)
+
+플러그인은 `monti.config.ts`에 한 번만 등록한다. `withMonti`가 그 패키지들 가운데 관리자 화면(`./admin`)과 그 스타일(`./admin.css`)을 내보내는 것을 찾아 `<AdminPage>`와 `@monti-cms/admin/styles.css`에 잇는다. 클라이언트 컴포넌트, 스타일 파일, `transpilePackages` 목록을 손으로 적지 않는다.
+
+`withMonti(config?, { cwd? })`는 `next.config`가 내보낼 수 있는 것, 곧 객체나 함수(비동기도 된다)를 받는다. 사이트의 설정은 그대로 두고 다음을 한다.
+
+- `.monti/admin-plugins.ts`와 `.monti/admin.css`를 만든다. 생성 파일이므로 `.gitignore`에 `.monti`를 넣는다. 내용이 그대로면 다시 쓰지 않는다
+- Turbopack과 webpack 모두에서 `@monti-cms/admin/plugins`와 `@monti-cms/admin/styles.css`를 이 파일로 잇는다. 두 이름은 예약되어 있어, 사이트가 건 별칭이 있어도 바꾼다
+- Monti의 패키지와 설치된 플러그인을 `transpilePackages`에 더한다. `serverExternalPackages`에 있는 것은 뺀다
+
+`cwd`(기본: 작업 폴더)는 `monti.config.ts`가 있는 폴더이고 Next.js 프로젝트의 폴더여야 한다. 설정은 Next.js가 뜰 때 읽으므로 플러그인을 더하거나 빼면 개발 서버를 다시 띄운다. `next start`는 `monti.config.ts`도 `.monti`도 읽지 않는다.
+
+플러그인의 `name`이 설치된 패키지의 npm 이름이고, 그 패키지의 `exports`에 `./admin`이 그 이름 그대로 있거나(조건 `import`, `default`. `"./*"` 같은 패턴은 보지 않는다), `./admin.css`를 Tailwind가 찾을 수 있게 내보내야(조건 `style`, `default`. `"./*.css"` 같은 패턴도 된다) 찾는다. `./admin`은 플러그인(`defineAdminPlugin`)을 default로 내보낸다.
+
+`monti prepare`([`@monti-cms/cli`](../cli))는 Next.js 없이 같은 파일을 만든다. 코드에서는 `prepareAdminPlugins({ cwd?, configFile?, outDir?, loader? })`가 만들고 `{ outDir, plugins, css }`를 돌려준다. 타입에 `next`가 필요 없는 `@monti-cms/admin/next/prepare`에서도 가져올 수 있다. `@monti-cms/admin/base.css`는 관리자 자신의 스타일이고 별칭이 걸리지 않는다.
+
+패키지가 아니거나 옵션을 받는 플러그인처럼 손으로 이어야 하면 클라이언트 컴포넌트를 만들어 `children`으로 넣는다(서버 컴포넌트는 함수를 넘길 수 없다). 기본 앱을 대신하므로 쓸 플러그인을 모두 적는다.
 
 ```tsx
 // app/admin/admin.tsx

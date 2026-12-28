@@ -16,6 +16,7 @@ const commands: Row[] = [
 	["migrate status", "마이그레이션 적용 상태 출력"],
 	["migrate up [--dry-run]", "미적용 마이그레이션을 운영 DB에 적용"],
 	["clean-files", "임시 파일 정리"],
+	["prepare [--out <dir>]", "플러그인의 관리자 화면과 스타일을 잇는 파일 생성 (기본: ./.monti)"],
 ];
 
 const globalOptions: Row[] = [

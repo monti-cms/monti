@@ -30,10 +30,11 @@ const switchOptions = new Map<string, "dryRun" | "help" | "version">([
 	["-v", "version"],
 ]);
 
-/** 내장 명령(`spec`, `migrate`, `clean-files`)이 받는 것: 위치 인자 수(명령 이름 포함)의 상한과 `--dry-run`을 받는지. */
+/** 내장 명령(`spec`, `migrate`, `clean-files`, `prepare`)이 받는 것: 위치 인자 수(명령 이름 포함)의 상한, `--dry-run`을 받는지, 개별 옵션 이름. */
 interface BuiltInArgs {
 	positionals: number;
 	dryRun: boolean;
+	options?: readonly string[];
 }
 
 /**
@@ -88,11 +89,12 @@ function valueAfter(argv: readonly string[], index: number): string | undefined 
 }
 
 /**
- * 내장 명령 `command`가 받지 않는 인자를 DB를 열기 전에 사용법 오류로 거절한다: 작업 입력(`--input`)과 개별 옵션(오타 옵션
- * 포함), `accepted`보다 많은 위치 인자, 받지 않는 `--dry-run`.
+ * 내장 명령 `command`가 받지 않는 인자를 DB를 열기 전에 사용법 오류로 거절한다: 작업 입력(`--input`)과 `accepted`에 없는
+ * 개별 옵션(오타 옵션 포함), `accepted`보다 많은 위치 인자, 받지 않는 `--dry-run`.
  */
 export function rejectUnusedArgs(parsed: ParsedArgs, command: string, accepted: BuiltInArgs): void {
-	const option = parsed.input === undefined ? Object.keys(parsed.flags)[0] : "input";
+	const unknown = Object.keys(parsed.flags).find((name) => !accepted.options?.includes(name));
+	const option = parsed.input === undefined ? unknown : "input";
 	if (option !== undefined) throw new CliUsageError(`${command}에 쓸 수 없는 옵션이다: --${option}`);
 	const extra = parsed.positionals.slice(accepted.positionals);
 	if (extra.length > 0) throw new CliUsageError(`${command} 뒤에 남는 인자가 있다: ${extra.join(" ")}`);

@@ -43,19 +43,25 @@ pnpm start
 | 파일 | 하는 일 |
 |---|---|
 | `monti.schema.ts` | 사이트의 구조: 언어(첫 번째가 원문)와 컬렉션. 값만 있다. 관리자가 이 파일을 고쳐 쓴다 |
-| `monti.config.ts` | 사이트가 Monti를 돌리는 법: 이름, 미디어 저장소, 미리보기 주소, 플러그인(발행 이력, 내보내기와 가져오기) |
+| `monti.config.ts` | 사이트가 Monti를 돌리는 법: 이름, 미디어 저장소, 미리보기 주소, 플러그인(발행 이력, 내보내기와 가져오기). 플러그인의 관리자 화면도 여기서 이어진다 |
+| `next.config.ts` | `withMonti`가 플러그인의 관리자 화면과 스타일을 `.monti/`에 이어 둔다(생성 파일이라 커밋하지 않는다) |
 | `migrations/` | 운영 사이트에서 컬렉션의 표를 만드는 SQL |
 | `instrumentation.ts` | 개발 서버가 뜰 때 개발 DB의 표를 맞춘다 |
 | `lib/monti.ts`, `lib/db.ts` | 관리자 API와 페이지가 함께 쓰는 Monti와 DB 연결. 발행하면 페이지를 새로 고친다 |
 | `lib/files/` | 로컬 폴더 저장소: 받는 파일의 종류, 서명된 업로드 주소, 읽기와 쓰기 |
 | `app/media/[key]/route.ts` | 미디어 파일을 내주고, 서명된 주소로 온 파일을 받는다 |
-| `app/admin/` | 발행 이력 화면을 붙인 관리자(`/admin/…` 주소는 모두 `[[...path]]/`가 받는다)와 그 스타일(Tailwind CSS v4), API(`api/[...path]/`) |
+| `app/admin/` | 관리자(`/admin/…` 주소는 모두 `[[...path]]/`가 받는다)와 그 스타일(Tailwind CSS v4), API(`api/[...path]/`) |
 | `app/(site)/…`, `app/[locale]/…` | 사이트의 페이지: 한국어와 번역 |
 | `site/content.ts` | 페이지가 Monti에서 읽는 것: 발행본, 미리보기에서는 초안 |
 | `site/pages.tsx`, `site/frame.tsx` | 페이지가 그리는 것과 그 바깥의 문서 |
 | `site/paths.ts` | 글과 언어의 주소. `monti.config.ts`가 Next.js 밖에서도 읽으므로 `next`에서 아무것도 가져오지 않는다 |
 | `site/locales.ts`, `site/words.ts` | 주소의 언어와 언어 전환 링크, 사이트가 쓰는 언어별 글 |
 | `app/site.css` | 사이트의 모양. 관리자에 걸리지 않게 모두 `.site` 아래에 있다 |
+
+## 플러그인 더하기
+
+설치하고 `monti.config.ts`의 `plugins`에 넣은 뒤 `pnpm dev`를 다시 띄운다. 관리자 화면과 스타일이 함께 붙고 `app/admin/`은 고치지 않는다.
+`pnpm monti prepare`는 Next.js를 띄우지 않고 같은 `.monti/admin-plugins.ts`와 `.monti/admin.css`를 만들고, 찾은 것을 출력한다.
 
 ## 미디어 파일
 

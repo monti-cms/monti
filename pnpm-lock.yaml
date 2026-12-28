@@ -267,6 +267,9 @@ importers:
       es-hangul:
         specifier: ^2.4.0
         version: 2.4.0
+      jiti:
+        specifier: ^2.7.0
+        version: 2.7.0
       lucide-react:
         specifier: ^1.90.0
         version: 1.90.0(@types/react@19.3.0)(react@19.2.3)
@@ -489,6 +492,9 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
     devDependencies:
+      '@monti-cms/admin':
+        specifier: workspace:*
+        version: link:../admin
       '@monti-cms/core':
         specifier: workspace:*
         version: link:../core

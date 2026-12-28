@@ -7,6 +7,7 @@
 | `monti migrate generate` | DB 연결 없이 스냅샷과 스키마 차이로 SQL 파일을 생성하고, `--dry-run` 시 `{ sql }` JSON을, 변경 없음 시 `stdout` `null`과 `stderr` 안내를 출력한다 | 잘못된 스키마 시 실행 오류(`1`) |
 | `monti migrate up` · `status` | `up`은 대상 DB 정보(비밀번호 제외)를 `stderr`에 출력한 뒤 미적용 SQL을 적용(`--dry-run`은 빈 DB에도 무변경), `status`는 `migrations` 테이블 생성 없이 상태 JSON을 출력하며 `migrate --help`는 전체 도움말을 출력한다 | 개발 설정 `up`·SQL 오류 시 `1` |
 | `monti clean-files` | 만료된 임시 파일을 저장소와 DB에서 제거하고 `stdout`에 `null`을 출력한다 | `storage` 미설정·일부 삭제 실패 시 `1`, `--dry-run` 시 `2` |
+| `monti prepare` | DB 연결 없이 `monti.config.ts`의 플러그인에서 `./admin`·`./admin.css`를 판별해 `.monti/admin-plugins.ts`·`.monti/admin.css`를 생성하고 결과 JSON을 출력한다 | 프로젝트 밖 `--out`·설정 파일 누락 시 `1`, `--dry-run`·값 없는 `--out`·남는 인자 시 `2` |
 | `bin.mjs` | 실제 프로세스 진입점에서 `.env.local`·`.env` 값을 `process.env`에 채우고 단일 `jiti` 로더와 표준 입력(`--input -`) 파이프를 연결해 명령을 실행한다 | 오류 시 `process.exitCode` 반영 |
 
 > **공통 계약**: 어떤 명령이든 오류 출력(`stderr`)에는 `DATABASE_URL`의 연결 비밀번호와 `MONTI_SECRET` 원문이 나오지 않는다(`CLI-TLS-17`).
@@ -231,5 +232,38 @@
 - **결과**:
   - `CLI-TLS-15.1` 반환 종료 코드가 `2`이다
   - `CLI-TLS-15.2` `stderr`에 오류 메시지가 출력되고 `stdout`이 비어 있다
+
+</details>
+
+---
+
+## 4. 플러그인 자동 준비 (`prepare`)
+
+### 핵심 요구사항
+
+<details>
+<summary><strong><code>CLI-TLS-18</code></strong> `monti prepare`는 `DATABASE_URL`이 설정되어 있고 스키마 파일이 없어도 DB를 열지 않고 `monti.config.ts`의 플러그인에서 `.monti/admin-plugins.ts`와 `.monti/admin.css`를 생성해 결과를 JSON으로 출력하며, `next`·React·관리자 화면 모듈을 로드하지 않는다</summary>
+
+- **전제**: `./admin`·`./admin.css`를 내보내는 플러그인과 서버 전용 플러그인이 함께 등록된 `monti.config.ts`만 있고 `monti.schema.ts`는 없는 프로젝트이며, `io.env.DATABASE_URL`에 접속 불가능한 DB 주소가 설정되어 있다
+- **행동**: ① `runCli(["prepare"], io)`와 `runCli(["prepare", "--out", ".custom-monti"], io)`를 각각 실행하고, ② 별도 Node 자식 프로세스로 실제 진입점 `packages/cli/src/bin.mjs prepare`를 실행하며 로드되는 모듈 목록을 감시한다
+- **결과**:
+  - `CLI-TLS-18.1` 두 실행 모두 DB 연결을 시도하지 않고 종료 코드 `0`과 빈 `stderr`로 완료된다
+  - `CLI-TLS-18.2` 기본 실행이 `.monti/admin-plugins.ts`와 `.monti/admin.css`를 생성하고 `stdout` JSON에 `outDir`, `plugins`, `css` 목록이 정확히 담긴다
+  - `CLI-TLS-18.3` `--out .custom-monti` 실행이 `.custom-monti/admin-plugins.ts`와 `.custom-monti/admin.css`를 생성한다
+  - `CLI-TLS-18.4` 실제 CLI 진입점(`bin.mjs prepare`) 실행이 `0`으로 완료되고 `next`, `react`, `@monti-cms/admin` 화면 모듈을 전혀 로드하지 않는다
+
+</details>
+
+### 경계 · 방어 검증
+
+<details>
+<summary><strong><code>CLI-TLS-19</code></strong> `monti prepare`는 잘못된 인자를 설정 로드 전에 거절하고, 프로젝트 밖 `--out`·설정 로드 예외에서는 기존 생성 파일을 보존하며 비밀값을 노출하지 않고, 안전하지 않은 `plugin.name`을 생성 파일에 넣지 않는다</summary>
+
+- **전제**: 기존 `.monti/admin-plugins.ts`·`.monti/admin.css`와 안전하지 않은 `plugin.name`(`"../evil"`, `"foo\"; exit//"`)이 섞인 프로젝트, `monti.config.ts`가 없는 폴더, 그리고 설정 로드 중 `DATABASE_URL` 비밀번호와 `MONTI_SECRET`이 섞인 예외를 던지는 로더가 준비되어 있다
+- **행동**: ① 감시 로더를 끼우고 `prepare --dry-run`, `prepare --out`, `prepare --unknown x`, `prepare extra`를 실행하고, ② `prepare --out ../outside`, 외부 절대 경로, 외부 심볼릭 링크 `--out`을 실행하며, ③ 설정 파일이 없는 폴더와 비밀값이 섞인 예외를 던지는 로더에서 `prepare`를 실행하고, ④ 안전하지 않은 이름이 섞인 프로젝트에서 `prepare`를 실행한다
+- **결과**:
+  - `CLI-TLS-19.1` `--dry-run`, 값 없는 `--out`, 오타 옵션, 남는 인자는 설정 로더를 호출하지 않고 종료 코드 `2`와 빈 `stdout`으로 거절되며 기존 `.monti` 파일이 그대로 보존된다
+  - `CLI-TLS-19.2` 프로젝트 밖 `--out`(상대 이탈·외부 절대 경로·외부 심볼릭 링크), 설정 파일 누락, 설정 로드 예외는 종료 코드 `1`과 빈 `stdout`으로 거절되며 대상 폴더 밖에 파일을 쓰지 않고 기존 `.monti` 파일이 보존되며 `stderr`에 DB 비밀번호와 `MONTI_SECRET` 원문이 노출되지 않는다
+  - `CLI-TLS-19.3` 안전하지 않은 `plugin.name`은 생성된 `admin-plugins.ts`와 `admin.css`에 포함되지 않는다
 
 </details>

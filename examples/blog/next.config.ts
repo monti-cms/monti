@@ -1,18 +1,7 @@
-import type { NextConfig } from "next";
+import { withMonti } from "@monti-cms/admin/next/config";
 
-const config: NextConfig = {
-	// Monti의 패키지는 TypeScript 소스 그대로라 Next.js가 함께 변환한다.
-	transpilePackages: [
-		"@monti-cms/admin",
-		"@monti-cms/core",
-		"@monti-cms/http",
-		"@monti-cms/render",
-		"@monti-cms/revisions",
-		"@monti-cms/transfer",
-		"@monti-cms/ui",
-	],
+// `monti.config.ts`에 등록한 플러그인의 관리자 화면과 스타일을 잇고, Monti의 패키지를 Next.js가 함께 변환하게 한다.
+export default withMonti({
 	// 개발 서버를 `localhost` 대신 이 주소로 열어도 관리자가 뜬다.
 	allowedDevOrigins: ["127.0.0.1"],
-};
-
-export default config;
+});
