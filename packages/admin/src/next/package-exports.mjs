@@ -111,21 +111,26 @@ function starOf(key, subpath) {
 	return subpath.slice(prefix.length, subpath.length - suffix.length);
 }
 
-/** 폴더 `dir`의 대표 스타일이 있는지: `package.json`의 `style`이 가리키는 것, 없으면 `index`. `seen`은 서로 가리키는 폴더를 다시 보지 않게 한다. */
-function hasFolderStyle(dir, seen) {
-	if (isFile(path.join(dir, "package.json")) && !seen.includes(dir)) {
-		const { style } = readManifest(dir);
-		const isUsed = typeof style === "string" && !["", ".", "./"].includes(style);
-		if (isUsed && hasStyleFile(path.join(dir, style), [...seen, dir])) return true;
-	}
-	return ["index", "index.css"].some((name) => isFile(path.join(dir, name)));
+/** 폴더 `dir`의 `package.json`이 `style`로 가리키는 경로. */
+function mainStyleOf(dir) {
+	if (!isFile(path.join(dir, "package.json"))) return undefined;
+	const { style } = readManifest(dir);
+	return typeof style === "string" && !["", ".", "./"].includes(style) ? path.join(dir, style) : undefined;
 }
 
-/** Tailwind가 `file`에서 스타일을 찾는지: 그 파일, `.css`를 붙인 파일, 폴더의 대표 스타일. `/`로 끝나면 폴더로만 본다. */
-function hasStyleFile(file, seen = []) {
-	const isFolder = file.endsWith(path.sep);
-	if (!isFolder && (isFile(file) || isFile(`${file}.css`))) return true;
-	return hasFolderStyle(path.resolve(file), seen);
+/**
+ * Tailwind가 `file`에서 스타일을 찾는지: 그 파일, `.css`를 붙인 파일(`/`로 끝나면 이 둘은 보지 않는다), 폴더의 `style`이 가리키는 것, 끝내 없으면
+ * 거쳐 온 폴더의 `index`. 폴더들이 돌아가며 서로를 가리키면 Tailwind는 `index`가 있어도 실패한다.
+ */
+function hasStyleFile(file) {
+	const folders = [];
+	for (let next = file; next !== undefined; next = mainStyleOf(folders.at(-1))) {
+		if (!next.endsWith(path.sep) && (isFile(next) || isFile(`${next}.css`))) return true;
+		const dir = path.resolve(next);
+		if (folders.includes(dir)) return false;
+		folders.push(dir);
+	}
+	return folders.some((dir) => isFile(path.join(dir, "index")) || isFile(path.join(dir, "index.css")));
 }
 
 /**

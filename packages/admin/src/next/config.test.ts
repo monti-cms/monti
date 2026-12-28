@@ -398,6 +398,27 @@ describe("플러그인 자동 연결 회귀: 잠금과 심볼릭 링크", () => 
 		expect({ code, left: readdirSync(outDir) }).toEqual({ code: 5, left: [] });
 	});
 
+	it("임시 파일을 쓴 뒤 출력 폴더가 바뀌어 실패하면 바뀐 폴더의 같은 이름 파일을 지우지 않는다", async () => {
+		const outDir = path.join(cwd, ".monti");
+
+		const code = await exitCodeOf(`
+			import fs from "node:fs";
+			import path from "node:path";
+			import { syncBuiltinESMExports } from "node:module";
+			const rename = fs.renameSync;
+			fs.renameSync = (from, to) => {
+				if (!String(from).endsWith(".tmp")) return rename(from, to);
+				rename(${JSON.stringify(outDir)}, ${JSON.stringify(path.join(cwd, "moved"))});
+				fs.writeFileSync(path.join(${JSON.stringify(outside)}, path.basename(from)), "밖의 파일");
+				fs.symlinkSync(${JSON.stringify(outside)}, ${JSON.stringify(outDir)}, "dir");
+				throw new Error("이름을 바꾸지 못했다");
+			};
+			syncBuiltinESMExports();
+			await prepareAdminPlugins().then(() => process.exit(4), (error) => process.exit(error.message === "이름을 바꾸지 못했다" ? 5 : 6));`);
+
+		expect({ code, text: writtenOutside() }).toEqual({ code: 5, text: "밖의 파일" });
+	});
+
 	it("임시 파일을 여는 순간에만 출력 폴더가 프로젝트 밖을 가리켰다가 돌아와도 밖에 글을 쓰지 않고 거절한다", async () => {
 		const outDir = path.join(cwd, ".monti");
 
@@ -572,6 +593,9 @@ describe("플러그인 자동 연결 회귀: exports와 별칭", () => {
 			"./nested",
 			"./self",
 			"./loop",
+			"./ping",
+			"./pong",
+			"./again",
 			"./admin.css/none",
 		];
 		const patterns = [
@@ -615,6 +639,11 @@ describe("플러그인 자동 연결 회귀: exports와 별칭", () => {
 			"nested/package.json": '{ "style": "../main/" }',
 			"self/package.json": '{ "style": "." }',
 			"loop/package.json": '{ "style": "../loop" }',
+			"ping/package.json": '{ "style": "../pong" }',
+			"pong/package.json": '{ "style": "../ping" }',
+			"pong/index.css": "",
+			"again/package.json": '{ "style": "../again" }',
+			"again/index.css": "",
 		};
 		// 해석기가 `package.json`을 기억하므로 대상마다 다른 패키지로 둔다.
 		const all: Record<string, unknown>[] = [...targets.map((target) => ({ "./admin.css": target })), ...patterns];
