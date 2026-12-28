@@ -351,6 +351,31 @@ describe("플러그인 자동 연결 회귀: 잠금과 심볼릭 링크", () => 
 		expect({ code, outside: readdirSync(outside) }).toEqual({ code: 5, outside: [] });
 	});
 
+	it("임시 파일을 여는 순간에만 출력 폴더가 프로젝트 밖을 가리켰다가 돌아와도 밖에 글을 쓰지 않고 거절한다", async () => {
+		const outDir = path.join(cwd, ".monti");
+
+		const code = await exitCodeOf(`
+			import fs from "node:fs";
+			import { syncBuiltinESMExports } from "node:module";
+			const open = fs.openSync;
+			let isSwapped = false;
+			fs.openSync = (file, ...rest) => {
+				if (isSwapped || !String(file).endsWith(".tmp")) return open(file, ...rest);
+				isSwapped = true;
+				fs.renameSync(${JSON.stringify(outDir)}, ${JSON.stringify(path.join(cwd, "moved"))});
+				fs.symlinkSync(${JSON.stringify(outside)}, ${JSON.stringify(outDir)}, "dir");
+				const fd = open(file, ...rest);
+				fs.unlinkSync(${JSON.stringify(outDir)});
+				fs.renameSync(${JSON.stringify(path.join(cwd, "moved"))}, ${JSON.stringify(outDir)});
+				return fd;
+			};
+			syncBuiltinESMExports();
+			await prepareAdminPlugins().then(() => process.exit(4), (error) => process.exit(error.message.includes("심볼릭 링크") ? 5 : 6));`);
+
+		const texts = readdirSync(outside).map((name) => textOf(path.join(outside, name)));
+		expect({ code, text: texts.join("") }).toEqual({ code: 5, text: "" });
+	});
+
 	it("정리할 때 내 이름표만 지우고 잠금 폴더들에 든 다른 파일은 남긴다", async () => {
 		const outDir = path.join(cwd, ".monti");
 		const lock = path.join(outDir, LOCK);

@@ -3,6 +3,7 @@ import {
 	closeSync,
 	constants,
 	existsSync,
+	fstatSync,
 	lstatSync,
 	mkdirSync,
 	openSync,
@@ -92,12 +93,22 @@ function removeFile(file) {
 	}
 }
 
+/** 연 파일 `fd`가 지금 `file` 자리에 있는 그 파일인지 본다. 여는 순간에만 폴더가 바뀌었다가 돌아왔으면 다르다. */
+function assertSameFile(fd, file) {
+	const opened = fstatSync(fd, { bigint: true });
+	const now = lstatSync(file, { bigint: true, throwIfNoEntry: false });
+	if (now?.dev !== opened.dev || now.ino !== opened.ino) {
+		throw new Error(`여는 도중 심볼릭 링크나 다른 폴더로 바뀌어 쓰지 않는다: ${file}`);
+	}
+}
+
 /** 새 파일 `file`에 쓰고 `then`을 돌린다. 여는 사이 폴더가 바뀌었으면 글을 쓰지 않는다. 실패하면 방금 만든 그 파일만 지운다. */
 function createFile(file, text, verify, then = () => {}) {
 	const fd = openSync(file, CREATE);
 	try {
 		try {
 			verify();
+			assertSameFile(fd, file);
 			writeFileSync(fd, text);
 		} finally {
 			closeSync(fd);
