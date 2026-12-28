@@ -130,9 +130,9 @@ export const Admin = () => <MontiAdmin plugins={[aiAdmin]} />;
 
 It adds three screens that share one conversation state:
 
-- **`에이전트` page** (`#/p/ai/agent`): chat with the assistant, approve or reject its write operations, and reopen or delete past chats.
+- **`에이전트` page** (`/admin/p/ai/agent`): chat with the assistant, approve or reject its write operations, and reopen or delete past chats.
 - **`Monti` status bar popup**: the same conversation on top of any screen. A running answer continues when you expand it to the page.
-- **`설정 > AI` tab** (`#/settings/ai/model`): pick the site default key and model. Keys come from `도구 > API 키`.
+- **`설정 > AI` tab** (`/admin/settings/ai/model`): pick the site default key and model. Keys come from `도구 > API 키`.
 
 When an approved write finishes, the admin screens showing that resource refresh. A badge on the page and the popup button counts the requests waiting for your answer.
 

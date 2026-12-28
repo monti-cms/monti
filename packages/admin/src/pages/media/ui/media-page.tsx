@@ -42,7 +42,7 @@ export interface MediaPageProps {
 	onOpenEntry?: (target: OpenEntryTarget) => void;
 }
 
-/** 미디어 라이브러리 화면(`#/media?folder&file`). */
+/** 미디어 라이브러리 화면(`/media?folder&file`). */
 export function MediaPage(props: MediaPageProps) {
 	return (
 		<StatusBarScope>

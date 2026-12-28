@@ -24,13 +24,14 @@ export const Admin = () => <MontiAdmin baseUrl="/cms/api" />;
 | Prop | Default | |
 |---|---|---|
 | `baseUrl` | `"/api"` | Address of the API. No `?` or `#` |
+| `basePath` | `"/admin"` | Browser URL prefix for the admin screens (`"/"` mounts at the site root) |
 | `credentials` | `"same-origin"` | Cookie policy of every request |
 | `headers` | none | Headers for every request, or a function (also async) that makes them |
 | `fetch` | the browser's `fetch` | Replaces how requests are sent |
 | `transport` | `putFile` | Replaces how file bytes are sent to the upload address |
 | `plugins` | none | Screen plugins (`defineAdminPlugin`) |
 
-A new `fetch`, `headers`, `transport` or `plugins` applies from the next request without signing in again or resetting the screen. A new `baseUrl` or `credentials` is another server: the admin drops the old screens and cache and checks the session again.
+A new `fetch`, `headers`, `transport` or `plugins` applies from the next request without signing in again or resetting the screen. A new `baseUrl`, `basePath` or `credentials` isolates the previous session and router: the admin drops the old screens and cache and checks the session again.
 
 `createHttpAdminClient(options)` gives the same client outside the screens. It rejects with `AdminClientError` and never puts the raw text of an unexpected error in the message. A call stopped by its `AbortSignal` rejects with the original abort reason instead, not wrapped in `AdminClientError`.
 
@@ -45,15 +46,15 @@ Server-side pieces for an App Router site. Needs Next.js 16.4.6 or later (`>=16.
 import { attachNextRevalidation } from "@monti-cms/admin/next";
 attachNextRevalidation(monti);
 
-// app/api/[...path]/route.ts
+// app/admin/api/[...path]/route.ts
 import { adminRoute } from "@monti-cms/admin/next";
-export const { GET, POST, PATCH, DELETE } = adminRoute(monti);
+export const { GET, POST, PATCH, DELETE } = adminRoute(monti, { basePath: "/admin/api" });
 
-// app/admin/page.tsx
+// app/admin/[[...path]]/page.tsx
 import "@monti-cms/admin/styles.css";
 import { AdminPage } from "@monti-cms/admin/next";
 export default function Page() {
-	return <AdminPage baseUrl="/api" />;
+	return <AdminPage baseUrl="/admin/api" basePath="/admin" />;
 }
 
 // app/layout.tsx
@@ -63,7 +64,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 		<html lang="en" suppressHydrationWarning>
 			<body>
 				{children}
-				<PreviewBar />
+				<PreviewBar apiPath="/admin/api" />
 			</body>
 		</html>
 	);
@@ -82,7 +83,7 @@ const entry = await monti.entries.get({ id, locale, draft: await isDraftPreview(
 | `<PreviewBar apiPath? labels? />` | The bar with the exit link, and `noindex`, while draft mode is on. `apiPath` (default `"/api"`) is where `adminRoute` is |
 | `attachNextRevalidation(monti, { refresh?, settleMs?, onError? })` | Revalidates the whole site after a write visitors can see, at once and again after `settleMs` (default `2000`, `0` for once). `refresh(event)` replaces that and gets every event. Failures go to `onError` only; without it they are silent. Returns the unsubscribe function |
 | `refreshSite({ settleMs? })` | The same two revalidations, called by hand |
-| `<AdminPage baseUrl? credentials? />` | The admin with `noindex` and the screen mode script. It does not import the stylesheet: import `@monti-cms/admin/styles.css` (a Tailwind CSS v4 source, so the site needs `@tailwindcss/postcss`) in the admin page only |
+| `<AdminPage baseUrl? basePath? credentials? />` | The admin with `noindex` and the screen mode script. Mount it in `app/admin/[[...path]]/page.tsx` so direct requests to `/admin/...` render the admin while static routes like `app/admin/api/[...path]/route.ts` still match first. It does not import the stylesheet: import `@monti-cms/admin/styles.css` (a Tailwind CSS v4 source, so the site needs `@tailwindcss/postcss`) in the admin page only |
 
 ### Preview button
 
@@ -107,15 +108,17 @@ Plugins hold functions, which a server component cannot pass. Wire them in a cli
 // app/admin/admin.tsx
 "use client";
 import { MontiAdmin } from "@monti-cms/admin";
-export const Admin = () => <MontiAdmin baseUrl="/api" plugins={plugins} />;
+export const Admin = () => <MontiAdmin baseUrl="/admin/api" basePath="/admin" plugins={plugins} />;
 
-// app/admin/page.tsx
+// app/admin/[[...path]]/page.tsx
 <AdminPage><Admin /></AdminPage>
 ```
 
+A plugin screen gets `api`. It links to another admin screen with `api.href("/tools/keys")` and moves there with `api.navigate("/tools/keys", { replace? })`. Both take the screen's path without `basePath`. An address outside the admin becomes the admin's first screen in `href`, and `navigate` ignores it.
+
 ## Layout
 
-- `src/app/`: the hash router (`#/c/:collection?folder&q&page`, `#/c/:collection/:id?locale&template`, `#/media?folder&file`, `#/trash`, `#/tools/:tab`, `#/settings/:tab`, `#/sign-in`; search values checked with zod, wrong values dropped), the minimal React Query `AdminFrame` sidebar shell, and `MontiAdmin`, which wires the HTTP client, the query cache, language and tooltips. `MontiAdminDemo` wires the in-memory client instead (`?scenario=`, `?delay=<ms>`, `?signedOut=1`, `?dev=0`); the public entry never reaches it or the fixtures (`public-entry-no-demo-code` in `.dependency-cruiser.cjs`).
+- `src/app/`: the router under `basePath` (`/c/:collection?folder&q&page`, `/c/:collection/:id?locale&template`, `/media?folder&file`, `/trash`, `/tools/:tab`, `/settings/:tab`, `/sign-in`; search values checked with zod, wrong values dropped), the minimal React Query `AdminFrame` sidebar shell, and `MontiAdmin`, which wires the HTTP client, the query cache, language and tooltips. `MontiAdminDemo` wires the in-memory client and hash addresses (`#/c/posts`) instead (`?scenario=`, `?delay=<ms>`, `?signedOut=1`, `?dev=0`); the public entry never reaches it or the fixtures (`public-entry-no-demo-code` in `.dependency-cruiser.cjs`).
 - `src/pages/`: screen slices built fresh one by one after owner approval of `docs/acceptance/admin/pages/<name>.md` (legacy `src/screens/` has been removed).
 - `src/fixtures/`: demo data per scenario (`default`, `extreme`, `empty`; `?scenario=` in the demo app) and helpers (`query.ts`, `docs.ts`).
 - `src/shared/`: domain-free layer 0. `api/` holds the async `AdminClient` contract (derived from core's `Monti`), the HTTP adapter (`createHttpAdminClient`), the file transport (`putFile`), the in-memory fixture client (`createMemoryClient` with `scenario`, `delayMs`, `failOn`), and `AdminClientProvider`. `i18n/` holds Korean and English strings, formatters (`format.ts`, `localeName`), and core error codes as messages. `settings/` keeps personal UI preferences in `localStorage` under `monti.admin.`, validated on read and write. `ui/` holds `ReadingDoc` (rendered by `@monti-cms/render` with the reading typography).

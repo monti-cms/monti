@@ -6,11 +6,12 @@ import { MEDIA_KIND_OPTIONS, mediaKindOptionLabel } from "../../../entities/medi
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { SelectColumnFilter } from "../../../shared/ui/data-table.tsx";
 
-export function mediaFileHref(folderId: string | null, fileId: string): string {
+/** 미디어 화면에서 이 폴더의 파일을 여는 관리자 안의 자리. */
+export function mediaFilePath(folderId: string | null, fileId: string): string {
 	const params = new URLSearchParams();
 	if (folderId) params.set("folder", folderId);
 	params.set("file", fileId);
-	return `#/media?${params.toString()}`;
+	return `/media?${params.toString()}`;
 }
 
 /** 미디어 표 `종류` 열 헤더 필터 팝오버. */

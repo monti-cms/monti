@@ -40,7 +40,7 @@ function useApproval(part: ToolPart) {
 	return {
 		words: describeToolCall(tool, api.language),
 		target: details.target ?? created ?? (found || undefined),
-		href: details.ids.length === 1 ? first?.href : undefined,
+		path: details.ids.length === 1 ? first?.path : undefined,
 		rows,
 	};
 }
@@ -49,7 +49,7 @@ function useApproval(part: ToolPart) {
 export function ApprovalCard({ part }: { part: ToolPart }) {
 	const { store, api, m } = useAi();
 	const { run, decisions, activeId, deletingId } = useChatState(store);
-	const { words, target, href, rows } = useApproval(part);
+	const { words, target, path, rows } = useApproval(part);
 	const id = part.approval?.id ?? "";
 	const decided = decisions[id];
 	const status = statusOf(part, run !== null && decided !== undefined);
@@ -64,13 +64,7 @@ export function ApprovalCard({ part }: { part: ToolPart }) {
 			choice={decided === undefined ? undefined : decided ? "approved" : "rejected"}
 			disabled={run !== null || (activeId !== null && activeId === deletingId)}
 			danger={words.danger}
-			onOpen={
-				href === undefined
-					? undefined
-					: () => {
-							window.location.hash = href;
-						}
-			}
+			onOpen={path === undefined ? undefined : () => api.navigate(path)}
 			openLabel={m.approval.open}
 			approveLabel={m.approve}
 			rejectLabel={m.reject}

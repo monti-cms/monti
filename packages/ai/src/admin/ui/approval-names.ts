@@ -10,8 +10,8 @@ type Collections = Record<string, CollectionSchema>;
 interface Found {
 	name: string;
 	collection?: string;
-	/** 대상이 글일 때 편집 화면 주소. */
-	href?: string;
+	/** 대상이 글일 때 편집 화면의 자리. */
+	path?: string;
 }
 
 interface Row {
@@ -37,7 +37,7 @@ async function findEntry(api: AdminPluginApi, id: string, collections: Collectio
 	const collection = entry.collection ?? "";
 	const title = entry.fields?.[representativeTextFieldKey(collections[collection]?.fields) ?? "title"];
 	if (typeof title !== "string") throw new Error("글 제목이 없다");
-	return { name: title, collection, href: `#/c/${encodeURIComponent(collection)}/${encodeURIComponent(id)}` };
+	return { name: title, collection, path: `/c/${encodeURIComponent(collection)}/${encodeURIComponent(id)}` };
 }
 
 async function findFolder(api: AdminPluginApi, id: string, collections: Collections): Promise<Found> {

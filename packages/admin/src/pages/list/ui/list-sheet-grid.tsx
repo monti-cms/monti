@@ -2,9 +2,11 @@ import { ContextMenu, Icon, LocaleBadge, PageCanvas, StatusLine, TileCard, TileG
 import { FileText } from "lucide-react";
 import { memo, type ReactNode } from "react";
 import type { Entry, Schema } from "../../../data/types.ts";
+import { entryPath } from "../../../entities/entry/model/entry.ts";
 import type { FolderListing } from "../../../entities/folder/model/shelf.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { useHrefOf } from "../../../shared/lib/admin-address.ts";
 import { withOccurrenceKeys } from "../../../shared/lib/occurrence-keys.ts";
 import { RowContextMenu } from "../../../shared/ui/bulk-context-menu.tsx";
 import { VirtualTiles } from "../../../shared/ui/virtual-list.tsx";
@@ -61,6 +63,7 @@ const EntrySheetTile = memo(function EntrySheetTile({
 	mediaLookup: ReadonlyMap<string, string>;
 }) {
 	const m = useMessages();
+	const hrefOf = useHrefOf();
 	const { rawTitle, displayTitle, status, statusLabel, isFallback, sourceLocale, listeners, setNodeRef, isDragging } =
 		useEntryItemDrag({ entry, schema, selectedLocale });
 	const coverId = extractCoverMediaId(entry, columns);
@@ -94,7 +97,7 @@ const EntrySheetTile = memo(function EntrySheetTile({
 			title={displayTitle}
 			titleTone={rawTitle.length === 0 || isFallback ? "soft" : "ink"}
 			titleBadge={isFallback ? <LocaleBadge code={sourceLocale} /> : undefined}
-			href={`#/c/${encodeURIComponent(collection)}/${encodeURIComponent(entry.id)}`}
+			href={hrefOf(entryPath(entry))}
 			onOpen={() => actions.onOpenEntry(entry)}
 			meta={<StatusLine status={status} label={statusLabel} note={outdated ? m.list.outdated : undefined} />}
 			selected={selected}

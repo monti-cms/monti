@@ -94,7 +94,7 @@ export function buildMediaListInput(params: MediaListQueryParams): MediaListInpu
 	return input;
 }
 
-/** 미디어 화면에서 이 폴더를 여는 주소. */
-export function mediaFolderHref(folderId: string | null): string {
-	return folderId ? `#/media?folder=${encodeURIComponent(folderId)}` : "#/media";
+/** 미디어 화면에서 이 폴더를 여는 관리자 안의 자리. */
+export function mediaFolderPath(folderId: string | null): string {
+	return folderId ? `/media?folder=${encodeURIComponent(folderId)}` : "/media";
 }

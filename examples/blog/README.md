@@ -51,7 +51,7 @@ list's side panel, which has no preview button: open `/admin/api/preview?path=/c
 | `lib/monti.ts`, `lib/db.ts` | Monti and the database connection, used by the admin API and the pages; publishing refreshes the pages |
 | `lib/files/` | The local folder storage: which files it takes, the signed upload addresses, reading and writing |
 | `app/media/[key]/route.ts` | Serves the media files, and takes uploads to a signed address |
-| `app/admin/` | The admin with the publication history screen, its styles (Tailwind CSS v4), and its API |
+| `app/admin/` | The admin with the publication history screen (`[[...path]]/` answers every `/admin/…` address), its styles (Tailwind CSS v4), and its API (`api/[...path]/`) |
 | `app/(site)/…`, `app/[locale]/…` | The site's pages: Korean, and the translations |
 | `site/content.ts` | What the pages read from Monti: published entries, or drafts in a preview |
 | `site/pages.tsx`, `site/frame.tsx` | What the pages draw, and the document around them |

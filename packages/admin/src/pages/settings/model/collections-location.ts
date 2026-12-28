@@ -1,6 +1,6 @@
 import { type Collections, type FieldGroup, fieldAt, fieldsAt } from "./schema-edit.ts";
 
-// 설정 > 컬렉션의 주소(`#/settings/collections/posts?view&field&new&in`)가 어떤 화면인지 정하는 계산.
+// 설정 > 컬렉션의 주소(`/settings/collections/posts?view&field&new&in`)가 어떤 화면인지 정하는 계산.
 
 /** 주소에 남는 컬렉션 탭의 상태. */
 export interface CollectionsLocation {
@@ -68,9 +68,9 @@ export function resolveCollectionsScreen(location: CollectionsLocation, situatio
 	return { kind: "fields", collection, panel: panelOf(location, collection, situation) };
 }
 
-/** 탭 안의 자리로 가는 해시 주소. */
-export function collectionsHref({ collection, ...search }: CollectionsLocation): string {
-	const path = `#/settings/collections${collection === undefined ? "" : `/${encodeURIComponent(collection)}`}`;
+/** 관리자 안에서 본 탭 안의 자리. */
+export function collectionsPath({ collection, ...search }: CollectionsLocation): string {
+	const path = `/settings/collections${collection === undefined ? "" : `/${encodeURIComponent(collection)}`}`;
 	const query = Object.entries(search).filter(([, value]) => value !== undefined);
 	return query.length === 0 ? path : `${path}?${new URLSearchParams(query as [string, string][])}`;
 }

@@ -17,7 +17,7 @@ interface SignInPageProps {
 	onSignedIn: (to: string, options: { replace: true }) => void;
 }
 
-/** 관리자 로그인 화면(`#/sign-in`). 미인증 상태에서 열리므로 `session.get`과 `session.create`만 호출한다. */
+/** 관리자 로그인 화면(`/sign-in`). 미인증 상태에서 열리므로 `session.get`과 `session.create`만 호출한다. */
 export function SignInPage({ next, onSignedIn }: SignInPageProps) {
 	const client = useAdminClient();
 	const queryClient = useQueryClient();

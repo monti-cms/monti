@@ -13,11 +13,12 @@ import { ChevronRight, Upload } from "lucide-react";
 import { Fragment, useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { Folder, MediaItem } from "../../../data/types.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { useHrefOf } from "../../../shared/lib/admin-address.ts";
 import { HeaderSearchForm } from "../../../shared/ui/header-search-form.tsx";
 import { VirtualTiles } from "../../../shared/ui/virtual-list.tsx";
 import { FolderShelf } from "../../folder/ui/folder-shelf.tsx";
 import { LoadMoreItems } from "../../folder/ui/load-more-items.tsx";
-import { mediaFolderHref, mediaMetaText } from "../model/media-file.ts";
+import { mediaFolderPath, mediaMetaText } from "../model/media-file.ts";
 import { MediaKindMenu } from "./media-kind-menu.tsx";
 import { MediaLoadError } from "./media-load-error.tsx";
 import { MediaThumb } from "./media-thumb.tsx";
@@ -130,6 +131,7 @@ function PickerTiles({
 
 function PickerBody({ picker, many }: { picker: Picker; many?: boolean }) {
 	const m = useMessages();
+	const hrefOf = useHrefOf();
 	const { folderId, search, kind } = picker;
 	const top = useRef<HTMLDivElement>(null);
 	// 창 안에서는 `ScrollArea`가 아니라 창의 몸이 스크롤한다.
@@ -154,7 +156,7 @@ function PickerBody({ picker, many }: { picker: Picker; many?: boolean }) {
 			{picker.uploadError ? <Banner tone="error">{picker.uploadError}</Banner> : null}
 			<FolderShelf
 				listing={picker.folderListing}
-				folderHref={mediaFolderHref}
+				folderHref={(folderId) => hrefOf(mediaFolderPath(folderId))}
 				actions={{ onOpenFolder: picker.openFolder, onOpenParent: picker.openFolder }}
 				viewport={viewport}
 			/>

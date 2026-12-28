@@ -120,7 +120,7 @@ function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly Store
 
 /** `설정 > AI` 탭. */
 export function SettingsTab() {
-	const { m } = useAi();
+	const { api, m } = useAi();
 	const settings = useAiSettings();
 	const keys = useAiKeys();
 	if (settings.data === undefined || keys.data === undefined) {
@@ -144,7 +144,7 @@ export function SettingsTab() {
 					illustration={<MontiMotion state="empty" size="lg" />}
 					title={m.settings.noKeysTitle}
 					action={
-						<ButtonLink variant="primary" href="#/tools/keys">
+						<ButtonLink variant="primary" href={api.href("/tools/keys")}>
 							{m.settings.noKeysLink}
 						</ButtonLink>
 					}

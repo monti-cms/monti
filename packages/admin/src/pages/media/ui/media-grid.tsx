@@ -4,9 +4,10 @@ import type { MediaItem } from "../../../data/types.ts";
 import type { FolderListing } from "../../../entities/folder/model/shelf.ts";
 import type { FolderMenuActions } from "../../../entities/folder/ui/folder-menus.tsx";
 import { FolderShelf } from "../../../entities/folder/ui/folder-shelf.tsx";
-import { mediaFolderHref, mediaMetaText } from "../../../entities/media/model/media-file.ts";
+import { mediaFolderPath, mediaMetaText } from "../../../entities/media/model/media-file.ts";
 import { MediaThumb } from "../../../entities/media/ui/media-thumb.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { useHrefOf } from "../../../shared/lib/admin-address.ts";
 import { RowContextMenu } from "../../../shared/ui/bulk-context-menu.tsx";
 import { VirtualTiles } from "../../../shared/ui/virtual-list.tsx";
 import {
@@ -14,7 +15,7 @@ import {
 	type MediaFileMenuActions,
 	MediaFileMenuItems,
 	MediaFileMoreMenu,
-	mediaFileHref,
+	mediaFilePath,
 } from "./media-menus.tsx";
 
 export interface MediaGridProps {
@@ -53,13 +54,14 @@ const MediaFileTile = memo(function MediaFileTile({
 	pending: boolean;
 }) {
 	const m = useMessages();
+	const hrefOf = useHrefOf();
 	return (
 		<TileCard
 			slot="media-file-tile"
 			surface="fill"
 			preview={<MediaThumb item={item} />}
 			title={item.filename}
-			href={mediaFileHref(currentFolderId, item.id)}
+			href={hrefOf(mediaFilePath(currentFolderId, item.id))}
 			onOpen={() => fileActions.onOpenFile(item.id)}
 			meta={<span className="truncate text-ink-soft text-type-caption tabular-nums">{mediaMetaText(item)}</span>}
 			selected={selected}
@@ -94,6 +96,7 @@ export function MediaGrid({
 	onCreateFolder,
 	onToggleSelect,
 }: MediaGridProps) {
+	const hrefOf = useHrefOf();
 	const anySelected = selectedIds.size > 0;
 
 	return (
@@ -108,7 +111,7 @@ export function MediaGrid({
 					>
 						<FolderShelf
 							listing={folderListing}
-							folderHref={mediaFolderHref}
+							folderHref={(folderId) => hrefOf(mediaFolderPath(folderId))}
 							actions={folderActions}
 							menuActions={folderActions}
 							selection={{ selectedIds, onToggleSelect }}

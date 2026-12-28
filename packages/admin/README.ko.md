@@ -24,13 +24,14 @@ export const Admin = () => <MontiAdmin baseUrl="/cms/api" />;
 | Prop | 기본값 | |
 |---|---|---|
 | `baseUrl` | `"/api"` | API의 주소. `?`와 `#`는 넣을 수 없다 |
+| `basePath` | `"/admin"` | 관리자 화면이 마운트되는 브라우저 경로 접두사(`"/"`이면 사이트 루트) |
 | `credentials` | `"same-origin"` | 모든 요청의 쿠키 정책 |
 | `headers` | 없음 | 모든 요청에 붙일 헤더, 또는 헤더를 만드는 함수(비동기 가능) |
 | `fetch` | 브라우저의 `fetch` | 요청을 보내는 방법을 바꾼다 |
 | `transport` | `putFile` | 업로드 주소로 파일 바이트를 보내는 방법을 바꾼다 |
 | `plugins` | 없음 | 화면 확장 플러그인(`defineAdminPlugin`) |
 
-`fetch`, `headers`, `transport`, `plugins`를 새로 넘기면 다시 로그인하거나 화면을 초기화하지 않고 다음 요청부터 쓴다. `baseUrl`이나 `credentials`가 바뀌면 다른 서버로 보고, 이전 화면과 캐시를 버린 뒤 세션부터 다시 확인한다.
+`fetch`, `headers`, `transport`, `plugins`를 새로 넘기면 다시 로그인하거나 화면을 초기화하지 않고 다음 요청부터 쓴다. `baseUrl`, `basePath`, `credentials`가 바뀌면 이전 세션과 라우터를 격리하고, 이전 화면과 캐시를 버린 뒤 세션부터 다시 확인한다.
 
 `createHttpAdminClient(options)`는 같은 클라이언트를 화면 밖에서 쓰게 해 준다. 실패하면 `AdminClientError`로 거절하고, 예상하지 못한 오류의 원문은 메시지에 싣지 않는다. `AbortSignal`로 취소한 호출은 `AdminClientError`로 감싸지 않고 원래 취소 사유 그대로 거절한다.
 
@@ -45,15 +46,15 @@ App Router 사이트의 서버 쪽 연결. Next.js 16.4.6 이상(`>=16.4.6`)이 
 import { attachNextRevalidation } from "@monti-cms/admin/next";
 attachNextRevalidation(monti);
 
-// app/api/[...path]/route.ts
+// app/admin/api/[...path]/route.ts
 import { adminRoute } from "@monti-cms/admin/next";
-export const { GET, POST, PATCH, DELETE } = adminRoute(monti);
+export const { GET, POST, PATCH, DELETE } = adminRoute(monti, { basePath: "/admin/api" });
 
-// app/admin/page.tsx
+// app/admin/[[...path]]/page.tsx
 import "@monti-cms/admin/styles.css";
 import { AdminPage } from "@monti-cms/admin/next";
 export default function Page() {
-	return <AdminPage baseUrl="/api" />;
+	return <AdminPage baseUrl="/admin/api" basePath="/admin" />;
 }
 
 // app/layout.tsx
@@ -63,7 +64,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 		<html lang="ko" suppressHydrationWarning>
 			<body>
 				{children}
-				<PreviewBar />
+				<PreviewBar apiPath="/admin/api" />
 			</body>
 		</html>
 	);
@@ -82,7 +83,7 @@ const entry = await monti.entries.get({ id, locale, draft: await isDraftPreview(
 | `<PreviewBar apiPath? labels? />` | 초안 모드가 켜져 있는 동안 종료 링크가 있는 막대와 `noindex`를 그린다. `apiPath`(기본 `"/api"`)는 `adminRoute`가 놓인 경로다 |
 | `attachNextRevalidation(monti, { refresh?, settleMs?, onError? })` | 방문자에게 보이는 쓰기 뒤에 사이트 전체를 바로 한 번, `settleMs`(기본 `2000`, `0`이면 한 번만) 뒤에 한 번 더 재검증한다. `refresh(event)`를 주면 그것이 대신하고 모든 이벤트를 받는다. 실패는 `onError`로만 알리므로, 주지 않으면 조용히 지나간다. 구독을 해제하는 함수를 돌려준다 |
 | `refreshSite({ settleMs? })` | 같은 두 번의 재검증을 직접 부른다 |
-| `<AdminPage baseUrl? credentials? />` | `noindex`와 화면 모드 스크립트를 붙인 관리자. 스타일은 가져오지 않는다. `@monti-cms/admin/styles.css`(Tailwind CSS v4 소스라 사이트에 `@tailwindcss/postcss`가 있어야 한다)를 관리자 페이지에서만 가져온다 |
+| `<AdminPage baseUrl? basePath? credentials? />` | `noindex`와 화면 모드 스크립트를 붙인 관리자. `/admin/...` 직접 요청을 받도록 `app/admin/[[...path]]/page.tsx`에 놓는다(`app/admin/api/[...path]/route.ts` 같은 정적 라우트가 먼저 매칭된다). 스타일은 가져오지 않는다. `@monti-cms/admin/styles.css`(Tailwind CSS v4 소스라 사이트에 `@tailwindcss/postcss`가 있어야 한다)를 관리자 페이지에서만 가져온다 |
 
 ### 미리보기 단추
 
@@ -107,15 +108,17 @@ export default {
 // app/admin/admin.tsx
 "use client";
 import { MontiAdmin } from "@monti-cms/admin";
-export const Admin = () => <MontiAdmin baseUrl="/api" plugins={plugins} />;
+export const Admin = () => <MontiAdmin baseUrl="/admin/api" basePath="/admin" plugins={plugins} />;
 
-// app/admin/page.tsx
+// app/admin/[[...path]]/page.tsx
 <AdminPage><Admin /></AdminPage>
 ```
 
+플러그인 화면은 `api`를 받는다. 관리자의 다른 화면으로 가는 링크는 `api.href("/tools/keys")`로 만들고, 바로 옮길 때는 `api.navigate("/tools/keys", { replace? })`를 부른다. 둘 다 `basePath`를 뺀 화면 경로를 받는다. 관리자 밖의 주소를 주면 `href`는 관리자의 첫 화면을 돌려주고 `navigate`는 아무것도 하지 않는다.
+
 ## 구성
 
-- `src/app/`: 해시 라우터(`#/c/:collection?folder&q&page`, `#/c/:collection/:id?locale&template`, `#/media?folder&file`, `#/trash`, `#/tools/:tab`, `#/settings/:tab`, `#/sign-in`. 검색 값은 zod로 검사하고 틀린 값은 버린다), React Query 기반 최소 사이드바 틀(`AdminFrame`), 그리고 HTTP 클라이언트 · 쿼리 캐시 · 말 · 툴팁을 잇는 `MontiAdmin`. `MontiAdminDemo`는 메모리 클라이언트를 대신 잇는다(`?scenario=`, `?delay=<ms>`, `?signedOut=1`, `?dev=0`). 공개 진입점은 데모와 fixture에 닿지 않는다(`.dependency-cruiser.cjs`의 `public-entry-no-demo-code`).
+- `src/app/`: `basePath` 아래에서 도는 라우터(`/c/:collection?folder&q&page`, `/c/:collection/:id?locale&template`, `/media?folder&file`, `/trash`, `/tools/:tab`, `/settings/:tab`, `/sign-in`. 검색 값은 zod로 검사하고 틀린 값은 버린다), React Query 기반 최소 사이드바 틀(`AdminFrame`), 그리고 HTTP 클라이언트 · 쿼리 캐시 · 말 · 툴팁을 잇는 `MontiAdmin`. `MontiAdminDemo`는 메모리 클라이언트와 해시 주소(`#/c/posts`)를 대신 잇는다(`?scenario=`, `?delay=<ms>`, `?signedOut=1`, `?dev=0`). 공개 진입점은 데모와 fixture에 닿지 않는다(`.dependency-cruiser.cjs`의 `public-entry-no-demo-code`).
 - `src/pages/`: `docs/acceptance/admin/pages/<name>.md` 승인 후 백지에서 차례로 구현하는 화면 슬라이스(레거시 `src/screens/`는 제거 완료).
 - `src/fixtures/`: 시나리오(`default`, `extreme`, `empty`, 데모 앱은 `?scenario=`)별 데모 데이터와 도우미(`query.ts`, `docs.ts`).
 - `src/shared/`: 도메인을 모르는 0층. `api/`는 비동기 `AdminClient` 계약(core의 `Monti`에서 뽑는다), HTTP 어댑터(`createHttpAdminClient`), 파일 전송기(`putFile`), 메모리 픽스처 클라이언트(`createMemoryClient`, `scenario` · `delayMs` · `failOn`), 그리고 `AdminClientProvider`다. `i18n/`은 한국어 · 영어 말, 서식(`format.ts`, `localeName`), core 실패 코드 메시지다. `settings/`는 `localStorage`의 `monti.admin.` 아래 개인 UI 설정이고 읽고 쓸 때 검사한다. `ui/`는 `ReadingDoc`(`@monti-cms/render`로 본문을 그리고 읽기 타이포를 입힌다)이다.

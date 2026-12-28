@@ -56,7 +56,7 @@ function useTemplateSessionKey(id: string) {
 	return { key: state.current.key, adopt };
 }
 
-/** 전체 화면 템플릿 편집기(`#/tools/templates/new` · `#/tools/templates/$id`). */
+/** 전체 화면 템플릿 편집기(`/tools/templates/new` · `/tools/templates/$id`). */
 export function TemplateEditorPage(props: TemplateEditorPageProps) {
 	const notice = useNotice({ plainMs: 3500, undoMs: 5000 });
 	const { key, adopt } = useTemplateSessionKey(props.id);

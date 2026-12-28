@@ -1,6 +1,7 @@
 import { Checkbox, ContextMenu, ItemLink, LocaleBadge, StatusDot, TableCell, TableRow } from "@monti-cms/ui";
 import { memo } from "react";
 import type { Entry } from "../../../data/types.ts";
+import { entryPath } from "../../../entities/entry/model/entry.ts";
 import {
 	ParentFolderRow,
 	type ParentFolderRowProps,
@@ -8,6 +9,7 @@ import {
 	type SharedFolderTableRowProps,
 } from "../../../entities/folder/ui/folder-table-rows.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { useHrefOf } from "../../../shared/lib/admin-address.ts";
 import { RowContextMenu } from "../../../shared/ui/bulk-context-menu.tsx";
 import {
 	handleSelectableLinkClick,
@@ -18,7 +20,7 @@ import { type ColumnDef, columnAlign } from "../model/columns.ts";
 import { summarizeValues } from "../model/rows.ts";
 import {
 	type EntryItemProps,
-	folderHref,
+	folderPath,
 	useEntryItemDrag,
 	useFolderDragAndDrop,
 	useFolderDroppable,
@@ -56,11 +58,12 @@ export function ParentFolderTableRow({
 	collection,
 	...row
 }: Omit<ParentFolderRowProps, "href" | "rowRef" | "dropTarget"> & { collection: string }) {
+	const hrefOf = useHrefOf();
 	const { setNodeRef, isOver } = useFolderDroppable("__parent__", row.parentFolderId);
 	return (
 		<ParentFolderRow
 			{...row}
-			href={folderHref(collection, row.parentFolderId)}
+			href={hrefOf(folderPath(collection, row.parentFolderId))}
 			rowRef={setNodeRef}
 			dropTarget={isOver}
 		/>
@@ -75,11 +78,12 @@ export const FolderTableRow = memo(function FolderTableRow({
 	collection: string;
 }) {
 	const { folder } = row;
+	const hrefOf = useHrefOf();
 	const { setNodeRef, listeners, isOver, isDragging } = useFolderDragAndDrop(folder);
 	return (
 		<SharedFolderTableRow
 			{...row}
-			href={folderHref(collection, folder.id)}
+			href={hrefOf(folderPath(collection, folder.id))}
 			rowRef={setNodeRef}
 			dropTarget={isOver}
 			dragging={isDragging}
@@ -105,6 +109,7 @@ export const EntryTableRow = memo(function EntryTableRow({
 	relationLookup: Record<string, ReadonlyMap<string, string>>;
 }) {
 	const m = useMessages();
+	const hrefOf = useHrefOf();
 	const { rawTitle, displayTitle, status, statusLabel, isFallback, sourceLocale, listeners, setNodeRef, isDragging } =
 		useEntryItemDrag({ entry, schema, selectedLocale });
 	const toggle = (checked: boolean, shiftKey: boolean) => onToggleSelect(entry.id, checked, shiftKey);
@@ -147,7 +152,7 @@ export const EntryTableRow = memo(function EntryTableRow({
 									<span className="flex min-w-0 items-center gap-2">
 										<ItemLink
 											tone={isUntitled || isFallback ? "soft" : "strong"}
-											href={`#/c/${encodeURIComponent(collection)}/${encodeURIComponent(entry.id)}`}
+											href={hrefOf(entryPath(entry))}
 											draggable={false}
 											title={displayTitle}
 											onClick={(event) =>

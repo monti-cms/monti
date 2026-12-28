@@ -1,7 +1,6 @@
 import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { demoApiOf } from "./app/demo-api.ts";
-import { MontiAdmin } from "./app/monti-admin.tsx";
 import { MontiAdminDemo } from "./app/monti-admin-demo.tsx";
 import { defineAdminPlugin } from "./entities/plugin/plugin.ts";
 import { deployPlugin, mdxPlugin, seoPlugin } from "./fixtures/plugins.tsx";
@@ -41,7 +40,7 @@ const root = document.getElementById("root");
 if (root === null) throw new Error("#root가 없다");
 createRoot(root).render(
 	<StrictMode>
-		{api === undefined ? <MontiAdminDemo plugins={demoPlugins} /> : <MontiAdmin baseUrl={api} plugins={demoPlugins} />}
+		<MontiAdminDemo api={api} plugins={demoPlugins} />
 		{DevFeedback !== null && (
 			<Suspense fallback={null}>
 				<DevFeedback endpoint="http://localhost:4747" useHashLocation appName="Monti Admin" />

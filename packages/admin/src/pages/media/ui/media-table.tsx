@@ -8,10 +8,11 @@ import {
 	type MediaKind,
 	type MediaOrder,
 	type MediaSort,
-	mediaFolderHref,
+	mediaFolderPath,
 } from "../../../entities/media/model/media-file.ts";
 import { mediaKindOptionLabel } from "../../../entities/media/model/media-kind.ts";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { useHrefOf } from "../../../shared/lib/admin-address.ts";
 import {
 	type ActiveFilterChip,
 	DataTableActiveFilters,
@@ -82,6 +83,7 @@ export function MediaTable({
 	onToggleSelect,
 }: MediaTableProps) {
 	const m = useMessages();
+	const hrefOf = useHrefOf();
 	const { tableRef, getHeadProps } = useResizableColumns({
 		columns: MEDIA_RESIZABLE_COLUMNS,
 		savedWidths: columnWidths,
@@ -171,7 +173,7 @@ export function MediaTable({
 								row.kind === "parent" ? (
 									<ParentFolderRow
 										key="parent"
-										href={mediaFolderHref(row.parentFolderId)}
+										href={hrefOf(mediaFolderPath(row.parentFolderId))}
 										parentFolderId={row.parentFolderId}
 										{...FOLDER_COLUMNS}
 										onOpenFolder={folderActions.onOpenParent}
@@ -180,7 +182,7 @@ export function MediaTable({
 									<SharedFolderTableRow
 										key={row.folder.id}
 										folder={row.folder}
-										href={mediaFolderHref(row.folder.id)}
+										href={hrefOf(mediaFolderPath(row.folder.id))}
 										{...FOLDER_COLUMNS}
 										selected={selectedIds.has(row.folder.id)}
 										onToggleSelect={onToggleSelect}

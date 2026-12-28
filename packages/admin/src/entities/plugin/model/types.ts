@@ -64,7 +64,7 @@ export type PluginResource<T extends object> = {
 /** 편집 중인 글을 서버에서 바꾸는 쓰기. 앞선 저장이 끝난 뒤의 `updated_at`을 받아 바뀐 글을 돌려준다. */
 export type PluginEntryWrite = (expectedUpdatedAt: string) => Promise<Entry>;
 
-/** 플러그인 팝업·페이지·`useBadge` 훅에 전달하는 데이터 API. */
+/** 플러그인 팝업·페이지·`useBadge` 훅에 전달하는 데이터 · 이동 API. */
 export interface AdminPluginApi {
 	/** 관리자 표시 언어. */
 	language: "ko" | "en";
@@ -75,6 +75,13 @@ export interface AdminPluginApi {
 	 * 저장 뒤에 실행된다. 실패하거나 다른 글 · 다른 언어를 돌려주면 편집기를 그대로 두고 거절한다.
 	 */
 	replaceEntry(write: PluginEntryWrite): Promise<Entry>;
+	/**
+	 * 관리자 안의 자리(`"/tools/keys"`, `"/c/posts/1?locale=ko"`)를 `<a href>`에 적을 주소로 바꾼다. 관리자가 놓인 경로를 앞에 붙인다.
+	 * 다른 사이트나 `#`, `..`처럼 안전하지 않은 값이면 관리자의 첫 화면 주소다.
+	 */
+	href(to: string): string;
+	/** 관리자 안의 자리로 옮긴다. 안전하지 않은 값이면 아무것도 하지 않는다. */
+	navigate(to: string, options?: { replace?: boolean }): void;
 }
 
 /** 상태 줄 단추 항목에서 순수 계산이 읽는 부분. 아이콘·배지 훅·팝업은 화면 쪽(`../plugin.ts`)이 더한다. */

@@ -3,7 +3,8 @@ import { ChevronRight } from "lucide-react";
 import type { MouseEvent } from "react";
 import type { Collection } from "../../../../data/types.ts";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
-import { type CollectionsLocation, collectionsHref } from "../../model/collections-location.ts";
+import { useHrefOf } from "../../../../shared/lib/admin-address.ts";
+import { type CollectionsLocation, collectionsPath } from "../../model/collections-location.ts";
 import { type CollectionDraft, collectionDraftOf, EMPTY_COLLECTION_DRAFT } from "../../model/schema-draft.ts";
 import { type Collections, usesOfCollection } from "../../model/schema-edit.ts";
 import { planCollectionCreate, planCollectionEdit } from "../../model/schema-save.ts";
@@ -71,6 +72,7 @@ interface CollectionInfoProps {
 /** `기본` 보기: 컬렉션의 값 · 쓰는 곳 · 삭제. 다른 컬렉션이 가리키면 지울 수 없다. */
 export function CollectionInfo({ collections, collection, editing, onNavigate, onRemove }: CollectionInfoProps) {
 	const m = useMessages().settings.collections;
+	const hrefOf = useHrefOf();
 	const uses = usesOfCollection(collections, collection);
 	const users = [...new Set(uses.filter((use) => use.collection !== collection).map((use) => use.collectionLabel))];
 	const follow = (event: MouseEvent, next: CollectionsLocation) => {
@@ -96,7 +98,7 @@ export function CollectionInfo({ collections, collection, editing, onNavigate, o
 								<li key={`${user}/${path}`} className="flex">
 									<ItemLink
 										tone="medium"
-										href={collectionsHref(next)}
+										href={hrefOf(collectionsPath(next))}
 										aria-label={`${collectionLabel} › ${fieldLabel}`}
 										onClick={(event) => follow(event, next)}
 									>

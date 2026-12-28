@@ -3,7 +3,7 @@ import { firstOfEach } from "./unique.ts";
 
 // 사이드바 플러그인 페이지: 등록 순서 해석, 중복 제거, 경로 세그먼트 안전성 검사.
 
-/** 사이드바와 `#/p/$plugin/$page` 경로에 올릴 플러그인 페이지 하나. */
+/** 사이드바와 `/p/$plugin/$page` 경로에 올릴 플러그인 페이지 하나. */
 export interface ResolvedPluginPage<P extends PluginPageSpec> {
 	/** 표시·식별용 키(`<플러그인 이름>:<페이지 id>`). */
 	key: string;

@@ -149,12 +149,11 @@ test("AI-ADM-29 상태 줄 Monti 팝업은 단일 플로팅 패널로 열리고 
 });
 
 test("AI-ADM-30 상태 줄 Monti 팝업에서 크게 보기를 누르면 에이전트 페이지로 이동하고 팝업을 닫는다", async () => {
-	window.location.hash = "";
-	openHost(pluginOf(fakeAi()));
+	const { navigate } = openHost(pluginOf(fakeAi()));
 	await montiButton().click();
 	await button("크게 보기").click();
 	// AI-ADM-30.1
-	expect(window.location.hash).toBe("#/p/ai/agent");
+	expect(navigate.mock.calls.map(([path]) => path)).toEqual(["/p/ai/agent"]);
 	// AI-ADM-30.2
 	await expect.poll(() => document.querySelector('[data-slot="floating-panel"]')).toBeNull();
 });

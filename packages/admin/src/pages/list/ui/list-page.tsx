@@ -54,7 +54,7 @@ export interface ListPageProps extends ListSearch {
 }
 
 /**
- * 컬렉션 목록 화면(`#/c/:collection`). 컬렉션이 바뀌면 통째로 다시 그려 선택과 열린 창을 비운다(`ADM-LST-30`). 잠금과 알림은 바깥에 두어 남긴다.
+ * 컬렉션 목록 화면(`/c/:collection`). 컬렉션이 바뀌면 통째로 다시 그려 선택과 열린 창을 비운다(`ADM-LST-30`). 잠금과 알림은 바깥에 두어 남긴다.
  * 언어 메뉴는 앱 공통 상태 줄에 선다(앱 틀 밖이면 화면 아래에 따로 선다).
  */
 export function ListPage(props: ListPageProps) {

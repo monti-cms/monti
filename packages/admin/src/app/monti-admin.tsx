@@ -2,7 +2,7 @@ import type { HttpClientOptions, HttpFetch } from "@monti-cms/http/client";
 import { TooltipProvider } from "@monti-cms/ui";
 import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type RouterHistory, RouterProvider } from "@tanstack/react-router";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { AdminPlugin } from "../entities/plugin/plugin.ts";
 import { PluginsProvider } from "../entities/plugin/ui/plugins-provider.tsx";
 import { sessionQueries } from "../entities/session/api/queries.ts";
@@ -11,11 +11,14 @@ import { createHttpAdminClient } from "../shared/api/http-client.ts";
 import { AdminClientProvider, createAdminQueryClient } from "../shared/api/provider.tsx";
 import { putFile, type UploadTransport } from "../shared/api/upload-transport.ts";
 import { I18nProvider } from "../shared/i18n/i18n.tsx";
+import { AdminAddressContext } from "../shared/lib/admin-address.ts";
 import { AppNoticeProvider } from "../shared/lib/app-notice.tsx";
 import { usePref } from "../shared/settings/prefs.ts";
-import { createAdminHashHistory } from "./admin-hash-history.ts";
+import { createAdminBrowserHistory, normalizeAdminBasePath } from "./admin-browser-history.ts";
 import { ServerUrlContext } from "./entry-preview.ts";
+import { createRouterAddress } from "./router-address.ts";
 import { createAdminRouter } from "./routes.tsx";
+import { useConnectedHistory } from "./use-connected-history.ts";
 
 /** 화면 모드를 html의 `data-theme`에 건다(시스템이면 시스템의 모드를 따른다). */
 function useScreenMode(mode: "system" | "light" | "dark") {
@@ -35,6 +38,8 @@ function useScreenMode(mode: "system" | "light" | "dark") {
 export interface MontiAdminProps {
 	/** 서버 API의 주소(기본 `"/api"`). 바뀌면 새 서버의 세션부터 다시 확인하고, 이전 서버의 화면과 캐시는 버린다. */
 	baseUrl?: string;
+	/** 관리자 화면이 놓인 브라우저 경로(기본 `"/admin"`, 사이트 루트는 `"/"`). 바뀌면 `baseUrl`이 바뀐 것과 같다. */
+	basePath?: string;
 	/** 요청을 보낼 `fetch`(기본: 브라우저의 `fetch`). 바꿔 넘기면 다음 요청부터 쓴다. */
 	fetch?: HttpFetch;
 	/** 쿠키 전송 정책(기본 `"same-origin"`). 바뀌면 `baseUrl`이 바뀐 것과 같다. */
@@ -54,7 +59,9 @@ export interface MontiAdminAppProps {
 	queryClient: QueryClient;
 	/** 파일 전송기(기본 `putFile`). 메모리 클라이언트에는 `memoryTransport`를 함께 넘긴다. */
 	transport?: UploadTransport;
-	history?: RouterHistory;
+	history: RouterHistory;
+	/** `history`가 경로로 움직일 때 관리자가 놓인 경로(`normalizeAdminBasePath`의 결과). 없으면 링크를 해시 주소(`#/...`)로 적는다. */
+	basePath?: string;
 	plugins?: readonly AdminPlugin[];
 	/** 글의 초안 미리보기를 열 서버 API의 주소. 없으면 미리보기 단추가 보이지 않는다. */
 	baseUrl?: string;
@@ -66,10 +73,12 @@ export function MontiAdminApp({
 	queryClient,
 	transport = putFile,
 	history,
+	basePath,
 	plugins = NO_PLUGINS,
 	baseUrl,
 }: MontiAdminAppProps) {
-	const [router] = useState(() => createAdminRouter(history));
+	const [router] = useState(() => createAdminRouter(history, basePath));
+	const address = useMemo(() => createRouterAddress(router, basePath), [router, basePath]);
 	const [language] = usePref("language");
 	const [screenMode] = usePref("screenMode");
 	useScreenMode(screenMode);
@@ -85,7 +94,9 @@ export function MontiAdminApp({
 						<PluginsProvider plugins={plugins}>
 							<AppNoticeProvider>
 								<ServerUrlContext value={baseUrl ?? null}>
-									<RouterProvider router={router} />
+									<AdminAddressContext value={address}>
+										<RouterProvider router={router} />
+									</AdminAddressContext>
 								</ServerUrlContext>
 							</AppNoticeProvider>
 						</PluginsProvider>
@@ -131,12 +142,16 @@ function createSession(
 
 interface AdminSessionProps extends MontiAdminProps {
 	baseUrl: string;
+	basePath: string;
 	credentials: RequestInit["credentials"];
-	history: RouterHistory;
 }
 
-/** 한 서버 · 한 쿠키 정책과의 연결. 클라이언트와 쿼리 캐시를 쥐고, 내려갈 때 더 보내지 않고 진행 중인 조회와 캐시를 함께 버린다. */
-function AdminSession({ baseUrl, credentials, fetch, headers, transport, history, plugins }: AdminSessionProps) {
+/**
+ * 한 서버 · 한 쿠키 정책 · 한 경로의 연결. 히스토리와 라우터, 클라이언트, 쿼리 캐시를 쥐고, 내려갈 때 더 보내거나 옮기지 않고 진행 중인
+ * 조회와 캐시를 함께 버린다.
+ */
+function AdminSession({ baseUrl, basePath, credentials, fetch, headers, transport, plugins }: AdminSessionProps) {
+	const connected = useConnectedHistory(createAdminBrowserHistory);
 	const latest = useRef({ fetch, headers, transport });
 	latest.current = { fetch, headers, transport };
 	const closed = useRef(false);
@@ -157,7 +172,11 @@ function AdminSession({ baseUrl, credentials, fetch, headers, transport, history
 		},
 		[queryClient],
 	);
-	return <MontiAdminApp {...session} history={history} plugins={plugins} baseUrl={baseUrl} />;
+	if (connected === null) return null;
+	const { key, history } = connected;
+	return (
+		<MontiAdminApp key={key} {...session} history={history} basePath={basePath} plugins={plugins} baseUrl={baseUrl} />
+	);
 }
 
 /** 서버 렌더와 하이드레이션의 첫 렌더에서만 `false`다. 처음부터 브라우저에서 그리면 바로 `true`다. */
@@ -168,24 +187,29 @@ const useInBrowser = () =>
 		() => false,
 	);
 
-/** 브라우저의 주소에 붙은 히스토리 하나로 연결을 연다. 서버 주소나 쿠키 정책이 바뀌면 `key`로 연결을 통째로 새로 만든다. */
-function BrowserAdmin({ baseUrl = "/api", credentials = "same-origin", ...callbacks }: MontiAdminProps) {
-	const [history] = useState(createAdminHashHistory);
+/** 연결 하나를 연다. 서버 주소나 관리자의 경로, 쿠키 정책이 바뀌면 `key`로 연결을 통째로 새로 만든다. */
+function BrowserAdmin({
+	baseUrl = "/api",
+	basePath,
+	credentials = "same-origin",
+	...callbacks
+}: MontiAdminProps & { basePath: string }) {
 	return (
 		<AdminSession
-			key={`${credentials} ${baseUrl}`}
+			key={`${credentials} ${basePath} ${baseUrl}`}
 			baseUrl={baseUrl}
+			basePath={basePath}
 			credentials={credentials}
-			history={history}
 			{...callbacks}
 		/>
 	);
 }
 
 /**
- * 관리자 앱 한 벌: 해시 라우터, 말, 개인 설정, 서버 HTTP API에 붙는 데이터 클라이언트와 쿼리 캐시. 사이트(예:
+ * 관리자 앱 한 벌: `basePath` 아래의 브라우저 경로로 움직이는 라우터, 말, 개인 설정, 서버 HTTP API에 붙는 데이터 클라이언트와 쿼리 캐시. 사이트(예:
  * `@monti-cms/admin/next`)는 이것 하나를 페이지에 놓는다. 주소와 저장소를 읽는 화면이라 서버에서는 아무것도 그리지 않는다.
  */
-export function MontiAdmin(props: MontiAdminProps) {
-	return useInBrowser() ? <BrowserAdmin {...props} /> : null;
+export function MontiAdmin({ basePath = "/admin", ...props }: MontiAdminProps) {
+	const normalized = normalizeAdminBasePath(basePath);
+	return useInBrowser() ? <BrowserAdmin {...props} basePath={normalized} /> : null;
 }

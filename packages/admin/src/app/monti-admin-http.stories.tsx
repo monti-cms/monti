@@ -3,8 +3,14 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useQuery } from "@tanstack/react-query";
 import { Inbox, Puzzle } from "lucide-react";
 import { StrictMode, useState } from "react";
+import { flushSync } from "react-dom";
 import { configure, expect, fn, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
-import { type AdminPluginPageProps, defineAdminPlugin } from "../entities/plugin/plugin.ts";
+import {
+	type AdminPluginApi,
+	type AdminPluginPageProps,
+	type AdminPluginPopupProps,
+	defineAdminPlugin,
+} from "../entities/plugin/plugin.ts";
 import { installFakeXhr } from "../fixtures/fake-xhr.ts";
 import {
 	createSinglePostServer,
@@ -15,10 +21,9 @@ import {
 } from "../fixtures/story-http-server.ts";
 import { createMemoryClient } from "../shared/api/memory-client.ts";
 import type { UploadTransport } from "../shared/api/upload-transport.ts";
-import { resetStorySearch } from "./admin-story-host.tsx";
 import { MontiAdmin, type MontiAdminProps } from "./monti-admin.tsx";
 
-// 공개 `<MontiAdmin />`의 HTTP 서버 연결 스토리 (`ADM-APP-47`~`56`, `59`). 서버는 `fetch`로 넘긴 가짜다.
+// 공개 `<MontiAdmin />`의 HTTP 서버 연결과 브라우저 경로 스토리 (`ADM-APP-47`~`56`, `59`, `60`, `62`, `63`). 서버는 `fetch`로 넘긴 가짜다.
 
 configure({ asyncUtilTimeout: 5000 });
 
@@ -26,13 +31,13 @@ const SESSION = /^GET \/session$/;
 const LIST = /^GET \/entries$/;
 const REGISTER = /^POST \/media$/;
 
-/** 마지막에 그린 관리자의 props를 바꿔 다시 그린다. */
-let rerender: (props: MontiAdminProps) => void;
+/** 마지막에 그린 관리자의 props를 바꿔 다시 그린다. `null`이면 관리자를 내린다. */
+let rerender: (props: MontiAdminProps | null) => void;
 
 function AdminHost({ initial }: { initial: MontiAdminProps }) {
-	const [props, setProps] = useState(initial);
+	const [props, setProps] = useState<MontiAdminProps | null>(initial);
 	rerender = setProps;
-	return <MontiAdmin {...props} />;
+	return props && <MontiAdmin {...props} />;
 }
 
 const meta = {
@@ -40,17 +45,23 @@ const meta = {
 	parameters: { layout: "fullscreen" },
 	beforeEach: () => {
 		localStorage.clear();
-		return resetStorySearch();
+		// 주소의 경로까지 바꾸므로, 스토리북 화면의 주소를 통째로 되돌린다.
+		const { href } = window.location;
+		return () => goTo(href);
 	},
 } satisfies Meta;
 export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+/** 창의 주소를 바꾼다. */
+const goTo = (path: string) => window.history.replaceState(null, "", path);
+
 /** 이 주소에서 스토리를 연다. */
-const openAt = (hash: string) => () => {
-	window.location.hash = hash;
-};
+const openAt = (path: string) => () => goTo(path);
+
+/** 경로와 쿼리, 해시까지의 주소. */
+const address = () => window.location.href.slice(window.location.origin.length);
 
 /** 조건이 참이 될 때까지 기다린다. */
 async function waitUntil(ready: () => boolean, message: string) {
@@ -68,7 +79,7 @@ const sidebar = () => within(document.querySelector('[data-slot="sidebar"]') as 
 let server47: StoryServer;
 export const DefaultsToApiPath: Story = {
 	name: "ADM-APP-47 별도 서버 주소 없이 관리자 앱을 열면 기본 API 주소로 세션을 확인하고 글 목록을 연다",
-	beforeEach: openAt("#/c/posts"),
+	beforeEach: openAt("/admin/c/posts"),
 	render: () => {
 		server47 = createSinglePostServer("/api", "서버의 글");
 		return <AdminHost initial={{ fetch: server47.fetch }} />;
@@ -108,7 +119,7 @@ const inboxPlugin = defineAdminPlugin({
 let server48: StoryServer;
 export const AppliesConnectionOptionsToPlugins: Story = {
 	name: "ADM-APP-48 관리자 앱에 서버 주소와 쿠키 정책, 헤더, 플러그인을 넘기면 코어와 플러그인 API에 모두 적용된다",
-	beforeEach: openAt("#/p/inbox/list"),
+	beforeEach: openAt("/admin/p/inbox/list"),
 	render: () => {
 		server48 = createStoryServer("/cms/api");
 		server48.on(/^GET \/inbox$/, () => Response.json([{ id: "m-1", title: "서버가 준 문의" }]));
@@ -167,7 +178,7 @@ const registeredKeys = (server: StoryServer) => server.sent(REGISTER).map(({ bod
 let upload50: ReturnType<typeof createUploadServer>;
 export const UploadsWithDefaultTransport: Story = {
 	name: "ADM-APP-50 관리자 앱에서 미디어를 올리면 업로드 주소를 발급받아 기본 파일 전송기로 보낸 뒤 등록한다",
-	beforeEach: openAt("#/media"),
+	beforeEach: openAt("/admin/media"),
 	render: () => {
 		upload50 = createUploadServer();
 		return <AdminHost initial={{ fetch: upload50.server.fetch }} />;
@@ -205,7 +216,7 @@ let upload51: ReturnType<typeof createUploadServer>;
 const transport51 = fn<UploadTransport>();
 export const UploadsWithInjectedTransport: Story = {
 	name: "ADM-APP-51 관리자 앱에 파일 전송기를 직접 넘기면 기본 XHR 대신 주입한 전송기로 미디어를 올린다",
-	beforeEach: openAt("#/media"),
+	beforeEach: openAt("/admin/media"),
 	render: () => {
 		upload51 = createUploadServer();
 		transport51.mockReset().mockResolvedValue(undefined);
@@ -234,7 +245,7 @@ export const UploadsWithInjectedTransport: Story = {
 let server49: StoryServer;
 export const ExpiredSessionReturnsToSignIn: Story = {
 	name: "ADM-APP-49 지정한 서버 주소의 HTTP 보호 요청이 인증 오류로 실패하면 그 주소의 세션을 다시 확인해 로그인 화면으로 이동한다",
-	beforeEach: openAt("#/trash"),
+	beforeEach: openAt("/admin/trash"),
 	render: () => {
 		let expired = false;
 		server49 = createStoryServer("/cms/api");
@@ -255,7 +266,7 @@ export const ExpiredSessionReturnsToSignIn: Story = {
 		// ADM-APP-49.1
 		await waitFor(() => expect(server49.sent(SESSION).length).toBeGreaterThan(before));
 		// ADM-APP-49.2
-		await waitFor(() => expect(window.location.hash).toBe("#/sign-in?next=%2Ftrash"));
+		await waitFor(() => expect(address()).toBe("/admin/sign-in?next=%2Ftrash"));
 		await screen.findByLabelText("이메일");
 	},
 };
@@ -268,7 +279,7 @@ const newToolPlugin = defineAdminPlugin({
 let before52: StoryServer;
 export const KeepsSessionWhenCallbacksChange: Story = {
 	name: "ADM-APP-52 같은 서버 주소와 쿠키 정책에서 콜백과 플러그인만 바뀌어 다시 렌더링되어도 재인증이나 화면 초기화 없이 새 값을 반영한다",
-	beforeEach: openAt("#/c/posts"),
+	beforeEach: openAt("/admin/c/posts"),
 	render: () => {
 		before52 = createSinglePostServer("/api", "서버의 글");
 		return <AdminHost initial={{ baseUrl: "/api", credentials: "same-origin", fetch: before52.fetch }} />;
@@ -314,7 +325,7 @@ const firstTransport55 = fn<UploadTransport>();
 const secondTransport55 = fn<UploadTransport>();
 export const SwapsTransportWithoutReauth: Story = {
 	name: "ADM-APP-55 같은 서버 주소와 쿠키 정책에서 파일 전송기만 바뀌어 다시 렌더링되면 재인증 없이 다음 업로드부터 새 전송기를 쓴다",
-	beforeEach: openAt("#/media"),
+	beforeEach: openAt("/admin/media"),
 	render: () => {
 		upload55 = createUploadServer();
 		firstTransport55.mockReset().mockResolvedValue(undefined);
@@ -373,7 +384,7 @@ export const OpensPreviewFromConfig: Story = {
 		preview56 = createPreviewServer("/cms/api", { previewCollections: ["posts"] });
 		failSave = false;
 		preview56.server.on(PATCH, () => (failSave ? errorJson("INTERNAL_ERROR", "저장하지 못했다") : undefined));
-		window.location.hash = `#/c/posts/${preview56.id}`;
+		goTo(`/admin/c/posts/${preview56.id}`);
 	},
 	render: () => <AdminHost initial={{ baseUrl: "/cms/api/", fetch: preview56.server.fetch }} />,
 	play: async () => {
@@ -422,7 +433,7 @@ export const OpensPreviewFromConfig: Story = {
 			open.mockRestore();
 		}
 
-		window.location.hash = "#/c/notes/note-1";
+		goTo("/admin/c/notes/note-1");
 		await screen.findByDisplayValue("메모 제목");
 		// ADM-APP-56.4
 		expect(previewButton()).toBeNull();
@@ -434,7 +445,7 @@ export const RegressionPreviewsNewEntry: Story = {
 	name: "회귀: 새 글에서 미리보기를 누르면 첫 저장으로 주소가 바뀌어도 확보한 탭이 그 글로 이동한다",
 	beforeEach: () => {
 		previewNew = createPreviewServer("/api", { previewCollections: ["posts"] });
-		window.location.hash = "#/c/posts/new";
+		goTo("/admin/c/posts/new");
 	},
 	render: () => <AdminHost initial={{ baseUrl: "/api", fetch: previewNew.server.fetch }} />,
 	play: async () => {
@@ -450,7 +461,7 @@ export const RegressionPreviewsNewEntry: Story = {
 		const made = previewNew.server.client.getSnapshot().entries.find(({ fields }) => fields.title === "새로 쓴 글");
 		expect(tab.location.replace.mock.calls).toEqual([[`/api/preview?id=${made?.id}&locale=${made?.locale}`]]);
 		expect(tab.close).not.toHaveBeenCalled();
-		await waitFor(() => expect(window.location.hash).toMatch(new RegExp(`^#/c/posts/${made?.id}(\\?|$)`)));
+		await waitFor(() => expect(window.location.pathname).toBe(`/admin/c/posts/${made?.id}`));
 	},
 };
 
@@ -459,7 +470,7 @@ export const HidesPreviewWithoutConfig: Story = {
 	name: "ADM-APP-59 config.get 응답에 previewCollections가 없으면 편집기가 정상 열리고 미리보기 버튼은 숨겨진다",
 	beforeEach: () => {
 		preview59 = createPreviewServer("/api", {});
-		window.location.hash = `#/c/posts/${preview59.id}`;
+		goTo(`/admin/c/posts/${preview59.id}`);
 	},
 	render: () => <AdminHost initial={{ baseUrl: "/api", fetch: preview59.server.fetch }} />,
 	play: async () => {
@@ -477,7 +488,7 @@ export const HidesPreviewWithoutConfig: Story = {
 let noStorage: StoryServer;
 export const RegressionNoStorageReadsNoMedia: Story = {
 	name: "회귀: 저장소가 없는 사이트에서는 글 목록 · 편집기 · 미디어 고르기가 미디어를 조회하지 않는다",
-	beforeEach: openAt("#/c/posts"),
+	beforeEach: openAt("/admin/c/posts"),
 	render: () => {
 		noStorage = createStoryServer("/api", createMemoryClient({ storage: false }));
 		return <AdminHost initial={{ fetch: noStorage.fetch }} />;
@@ -490,7 +501,7 @@ export const RegressionNoStorageReadsNoMedia: Story = {
 		};
 		await screen.findAllByRole("row");
 		await quiet();
-		window.location.hash = `#/c/posts/${covered?.id}`;
+		goTo(`/admin/c/posts/${covered?.id}`);
 		await titleInput();
 		await userEvent.click(screen.getByRole("button", { name: "글 설정" }));
 		await userEvent.click(await screen.findByRole("button", { name: "바꾸기" }));
@@ -529,7 +540,7 @@ let siteA: StoryServer;
 let siteB: StoryServer;
 export const IsolatesPreviousBaseUrl: Story = {
 	name: "ADM-APP-53 서버 주소가 바뀌면 새 세션 확인 전 이전 화면과 보호 호출을 차단하고 뒤늦게 도착한 이전 응답이 새 화면에 섞이지 않는다",
-	beforeEach: openAt("#/c/posts"),
+	beforeEach: openAt("/admin/c/posts"),
 	render: () => {
 		siteA = createSinglePostServer("/site-a/api", "site-a 글");
 		siteB = createSinglePostServer("/site-b/api", "site-b 글");
@@ -570,7 +581,7 @@ let sameOrigin: StoryServer;
 let include: StoryServer;
 export const IsolatesPreviousCredentials: Story = {
 	name: "ADM-APP-54 쿠키 정책이 바뀌면 새 세션 확인 전 이전 화면과 보호 호출을 차단하고 뒤늦게 도착한 이전 응답이 새 화면에 섞이지 않는다",
-	beforeEach: openAt("#/c/posts"),
+	beforeEach: openAt("/admin/c/posts"),
 	render: () => {
 		sameOrigin = createSinglePostServer("/api", "이전 세션 글");
 		include = createSinglePostServer("/api", "새 세션 글");
@@ -616,7 +627,7 @@ let opening: StoryServer;
 let finishTransfer: () => void;
 export const RegressionClosedConnectionSendsNothing: Story = {
 	name: "회귀: 파일을 보내는 중에 서버 주소가 바뀌면, 전송이 끝나도 이전 서버에 파일을 등록하지 않는다",
-	beforeEach: openAt("#/media"),
+	beforeEach: openAt("/admin/media"),
 	render: () => {
 		closing = createUploadServer();
 		opening = createStoryServer("/site-b/api");
@@ -646,7 +657,7 @@ let strictA: StoryServer;
 let strictB: StoryServer;
 export const RegressionStrictMode: Story = {
 	name: "회귀: StrictMode가 정리를 한 번 더 돌려도 글 목록이 서고, 서버 주소를 바꾸면 새 서버의 글로 바뀐다",
-	beforeEach: openAt("#/c/posts"),
+	beforeEach: openAt("/admin/c/posts"),
 	render: () => {
 		strictA = createSinglePostServer("/site-a/api", "site-a 글");
 		strictB = createSinglePostServer("/site-b/api", "site-b 글");
@@ -661,5 +672,295 @@ export const RegressionStrictMode: Story = {
 		rerender({ baseUrl: "/site-b/api", fetch: strictB.fetch });
 		expect(await screen.findByRole("link", { name: "site-b 글" })).toBeVisible();
 		expect(screen.queryByText(/site-a/)).toBeNull();
+	},
+};
+
+/** 다른 화면으로 가는 링크를 상태 줄 창 · 페이지 · 설정 탭에 하나씩 둔 플러그인. */
+const linkedPlugin = defineAdminPlugin({
+	name: "inbox",
+	statusBar: [
+		{
+			id: "summary",
+			label: "문의",
+			icon: Inbox,
+			Popup: ({ api }: AdminPluginPopupProps) => (
+				<>
+					<a href={api.href("/tools/keys")}>창의 키 링크</a>
+					<button type="button" onClick={() => api.navigate("/p/inbox/list")}>
+						받은함 열기
+					</button>
+				</>
+			),
+		},
+	],
+	pages: [
+		{
+			id: "list",
+			label: "받은함",
+			icon: Inbox,
+			Component: ({ api }) => <a href={api.href("/settings/inbox/model")}>페이지의 설정 링크</a>,
+		},
+	],
+	settingsTabs: [
+		{ id: "model", label: "받은함 설정", Component: ({ api }) => <a href={api.href("/tools/keys")}>탭의 키 링크</a> },
+	],
+});
+
+const linkTo = async (name: string) => (await screen.findByRole("link", { name })).getAttribute("href");
+const openPopup = async () => userEvent.click(await screen.findByRole("button", { name: "문의" }));
+
+async function openMedia() {
+	await userEvent.click(await sidebar().findByRole("button", { name: /^미디어/ }));
+	await screen.findByRole("heading", { name: /^미디어/ });
+}
+
+let server60: StoryServer;
+export const MovesByBrowserPath: Story = {
+	name: 'ADM-APP-60 MontiAdmin은 기본 basePath("/admin")와 커스텀·루트 basePath에서 해시 없는 브라우저 경로 라우팅으로 동작하고, 내부 링크와 모든 플러그인 표면(상태 줄·페이지·설정 탭)의 api.href·api.navigate도 경로 형식으로 동작한다',
+	beforeEach: openAt("/admin/c/posts"),
+	render: () => {
+		server60 = createSinglePostServer("/api", "서버의 글");
+		return <AdminHost initial={{ fetch: server60.fetch, plugins: [linkedPlugin] }} />;
+	},
+	play: async () => {
+		const reopen = (path: string, basePath: string) => {
+			goTo(path);
+			rerender({ basePath, fetch: server60.fetch, plugins: [linkedPlugin] });
+		};
+		const { entries, folders } = server60.client.getSnapshot();
+		const post = entries.find(({ collection }) => collection === "posts");
+		const folder = folders.find(({ name }) => name === "표지");
+		const postHref = await linkTo("서버의 글");
+		await openPopup();
+		const popupHref = await linkTo("창의 키 링크");
+		await userEvent.click(screen.getByRole("button", { name: "받은함 열기" }));
+		// ADM-APP-60.3
+		expect(await screen.findByRole("link", { name: "페이지의 설정 링크" })).toBeVisible();
+		// ADM-APP-60.3
+		expect(window.location.pathname).toBe("/admin/p/inbox/list");
+		await openMedia();
+		// ADM-APP-60.1
+		expect([window.location.pathname, window.location.hash]).toEqual(["/admin/media", ""]);
+		// ADM-APP-60.2
+		expect([postHref?.split("?")[0], await linkTo("표지"), popupHref]).toEqual([
+			`/admin/c/posts/${post?.id}`,
+			`/admin/media?folder=${folder?.id}`,
+			"/admin/tools/keys",
+		]);
+
+		reopen("/cms/c/posts", "/cms");
+		await screen.findByRole("link", { name: "서버의 글" });
+		await openMedia();
+		const mediaPath = window.location.pathname;
+		await openPopup();
+		const customPopupHref = await linkTo("창의 키 링크");
+		goTo("/cms/p/inbox/list");
+		const pageHref = await linkTo("페이지의 설정 링크");
+		goTo("/cms/settings/inbox/model");
+		// ADM-APP-60.4
+		expect([mediaPath, customPopupHref, pageHref, await linkTo("탭의 키 링크")]).toEqual([
+			"/cms/media",
+			"/cms/tools/keys",
+			"/cms/settings/inbox/model",
+			"/cms/tools/keys",
+		]);
+
+		reopen("/c/posts", "/");
+		await screen.findByRole("link", { name: "서버의 글" });
+		await openMedia();
+		// ADM-APP-60.5
+		expect(window.location.pathname).toBe("/media");
+	},
+};
+
+let server62: StoryServer;
+export const ReturnsToPathAfterSignIn: Story = {
+	name: "ADM-APP-62 미인증 상태로 브라우저 경로의 보호 화면에 진입하면 라우터 상대 next로 로그인 화면에 갔다가 원래 경로와 폴더로 replace 복귀한다",
+	beforeEach: () => {
+		goTo("/before");
+		window.history.pushState(null, "", "/admin/media?folder=f1");
+	},
+	render: () => {
+		server62 = createStoryServer("/api", createMemoryClient({ signedIn: false }));
+		server62.client.updateSnapshot((prev) => {
+			const old = prev.folders.find(({ name }) => name === "표지")?.id;
+			return {
+				...prev,
+				folders: prev.folders.map((folder) => (folder.id === old ? { ...folder, id: "f1" } : folder)),
+				media: prev.media.map((file) => (file.folder_id === old ? { ...file, folder_id: "f1" } : file)),
+			};
+		});
+		return <AdminHost initial={{ fetch: server62.fetch }} />;
+	},
+	play: async () => {
+		const email = await screen.findByLabelText("이메일");
+		const { pathname, search, hash } = window.location;
+		// ADM-APP-62.1
+		expect([pathname, new URLSearchParams(search).get("next"), hash]).toEqual([
+			"/admin/sign-in",
+			"/media?folder=f1",
+			"",
+		]);
+
+		await userEvent.type(email, "admin@example.dev");
+		await userEvent.type(screen.getByLabelText("비밀번호"), "pw{Enter}");
+		const file = await screen.findByRole("link", { name: "cover-spring.jpg" });
+		// ADM-APP-62.2
+		expect([window.location.pathname, window.location.search]).toEqual(["/admin/media", "?folder=f1"]);
+		// ADM-APP-62.2
+		expect(screen.getByRole("heading", { name: /표지/ })).toBeVisible();
+		// ADM-APP-62.2
+		expect(file).toBeVisible();
+
+		window.history.back();
+		// ADM-APP-62.3
+		await waitFor(() => expect(address()).toBe("/before"));
+	},
+};
+
+let oldPath: StoryServer;
+let newPath: StoryServer;
+export const IsolatesPreviousBasePath: Story = {
+	name: "ADM-APP-63 MontiAdmin의 basePath가 바뀌어 다시 렌더링되면 새 세션 확인 전 이전 화면과 보호 호출을 차단하고 뒤늦은 이전 응답을 격리한 채 새 basePath 기준으로 동작한다",
+	beforeEach: openAt("/admin/c/posts"),
+	render: () => {
+		oldPath = createSinglePostServer("/api", "이전 경로 글");
+		newPath = createSinglePostServer("/api", "새 경로 글");
+		return <AdminHost initial={{ basePath: "/admin", fetch: oldPath.fetch }} />;
+	},
+	play: async () => {
+		const releaseOldList = await holdOldList(oldPath, "이전 경로 글");
+		const releaseSession = newPath.hold(SESSION);
+		const releaseList = newPath.hold(LIST);
+		const sentBefore = oldPath.requests.length;
+		goTo("/cms/c/posts");
+		rerender({ basePath: "/cms", fetch: newPath.fetch });
+		await waitUntil(() => newPath.requests.length > 0, "새 세션을 아직 확인하지 않았다");
+		await settle();
+		// ADM-APP-63.1
+		expect(screen.queryByText(/이전 경로/)).toBeNull();
+		// ADM-APP-63.2
+		expect([requestLines(oldPath, sentBefore), requestLines(newPath)]).toEqual([[], ["GET /session"]]);
+
+		releaseSession();
+		await waitUntil(() => newPath.sent(LIST).length > 0, "새 목록을 아직 읽지 않았다");
+		await settle();
+		// ADM-APP-63.3
+		expect(screen.queryByText(/이전 경로/)).toBeNull();
+
+		releaseList();
+		await screen.findByRole("link", { name: "새 경로 글" });
+		await answerLate(oldPath, releaseOldList, "이전 경로 늦은 글");
+		// ADM-APP-63.4
+		expect([postLink("새 경로 글")?.isConnected, screen.queryByText(/이전 경로/)]).toEqual([true, null]);
+		const post = newPath.client.getSnapshot().entries.find(({ collection }) => collection === "posts");
+		// ADM-APP-63.5
+		expect((await linkTo("새 경로 글"))?.split("?")[0]).toBe(`/cms/c/posts/${post?.id}`);
+	},
+};
+
+/** 창의 기록 함수와, 라우터가 창에 거는 이벤트의 리스너. */
+function watchWindow() {
+	const { pushState, replaceState } = window.history;
+	const events = ["popstate", "beforeunload"];
+	const listeners: unknown[] = [];
+	const add = spyOn(window, "addEventListener");
+	const remove = spyOn(window, "removeEventListener");
+	const addReal = add.getMockImplementation() ?? EventTarget.prototype.addEventListener;
+	const removeReal = remove.getMockImplementation() ?? EventTarget.prototype.removeEventListener;
+	add.mockImplementation((...args: Parameters<typeof addEventListener>) => {
+		if (events.includes(args[0])) listeners.push(args[1]);
+		addReal.apply(window, args);
+	});
+	remove.mockImplementation((...args: Parameters<typeof removeEventListener>) => {
+		const index = listeners.indexOf(args[1]);
+		if (index !== -1) listeners.splice(index, 1);
+		removeReal.apply(window, args);
+	});
+	return {
+		listeners,
+		isUnpatched: () => window.history.pushState === pushState && window.history.replaceState === replaceState,
+		stop: () => {
+			add.mockRestore();
+			remove.mockRestore();
+		},
+	};
+}
+
+let watched: ReturnType<typeof watchWindow>;
+let leaving: StoryServer;
+export const RegressionRestoresWindow: Story = {
+	name: "회귀: StrictMode로 띄우고 연결을 바꿔도 창에는 히스토리 하나만 붙어 있고, 관리자를 내리면 window.history와 리스너가 띄우기 전으로 돌아간다",
+	beforeEach: () => {
+		goTo("/admin/c/posts");
+		watched = watchWindow();
+		return () => watched.stop();
+	},
+	render: () => {
+		leaving = createSinglePostServer("/api", "서버의 글");
+		return (
+			<StrictMode>
+				<AdminHost initial={{ fetch: leaving.fetch }} />
+			</StrictMode>
+		);
+	},
+	play: async () => {
+		await screen.findByRole("link", { name: "서버의 글" });
+		const attached = () => [watched.isUnpatched(), watched.listeners.length];
+		const first = attached();
+		rerender({ credentials: "include", fetch: leaving.fetch });
+		await waitUntil(() => leaving.sent(SESSION).at(-1)?.credentials === "include", "새 연결을 아직 열지 않았다");
+		await screen.findByRole("link", { name: "서버의 글" });
+		expect([first, attached()]).toEqual([
+			[false, 2],
+			[false, 2],
+		]);
+		rerender(null);
+		await waitFor(() => expect(attached()).toEqual([true, 0]));
+	},
+};
+
+let switching: StoryServer;
+let heldApi: AdminPluginApi;
+const holdApiPlugin = defineAdminPlugin({
+	name: "hold",
+	statusBar: [
+		{
+			id: "api",
+			label: "이동",
+			icon: Inbox,
+			Popup: ({ api }: AdminPluginPopupProps) => {
+				heldApi = api;
+				return <p>열림</p>;
+			},
+		},
+	],
+});
+export const RegressionSwitchesBasePathAtOnce: Story = {
+	name: "회귀: 호스트가 주소를 쓰자마자 basePath를 동기로 바꿔도 새 주소에서 시작하고, 이전 연결의 이동은 앞서 예약했든 나중에 불렀든 버려진다",
+	beforeEach: openAt("/admin/c/posts"),
+	render: () => {
+		switching = createSinglePostServer("/api", "서버의 글");
+		return <AdminHost initial={{ fetch: switching.fetch, plugins: [holdApiPlugin] }} />;
+	},
+	play: async () => {
+		const addresses: string[] = [];
+		for (const [from, to] of [
+			["/admin", "/cms"],
+			["/cms", "/admin"],
+		] as const) {
+			await userEvent.click(await screen.findByRole("button", { name: "이동" }));
+			await screen.findByText("열림");
+			const old = heldApi;
+			// 두 번째에는 이전 연결의 이동이 아직 예약된 채로 바꾼다.
+			if (from === "/cms") old.navigate("/trash");
+			goTo(`${to}/c/posts`);
+			flushSync(() => rerender({ basePath: to, fetch: switching.fetch, plugins: [holdApiPlugin] }));
+			old.navigate("/media");
+			await screen.findByRole("link", { name: "서버의 글" });
+			await settle();
+			addresses.push(address());
+		}
+		expect(addresses).toEqual(["/cms/c/posts", "/admin/c/posts"]);
 	},
 };
