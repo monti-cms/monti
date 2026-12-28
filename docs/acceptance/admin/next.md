@@ -7,7 +7,8 @@
 | 라우트 핸들러 · 미리보기 (`adminRoute`) | `GET`·`POST`·`PATCH`·`DELETE` Next.js Route Handler를 반환해 일반 요청은 `@monti-cms/http`의 `createHttpHandler`로 위임하고, `GET <basePath>/preview`에서 `?path=` 직접 진입 또는 `config.preview` 기반 `?id=&locale=` 진입으로 로그인된 관리자 세션 쿠키를 확인해 `draftMode`를 켜고 이동하며, `GET <basePath>/preview/exit`에서 `draftMode`를 끄고 돌아간다 | 세션 쿠키 미존재·만료·조회 오류 시 `draftMode` 미활성화 및 `401`/`500`(토큰·예외 원문 비노출), 쿠키 값 내부 `=` 보존, 교차 사이트 탐색(`Sec-Fetch-Site: cross-site`)의 `403` 차단, 외부 출처·`//`·`/\`·`/.//`·제어 문자 포함 `path`와 잘못된/혼합된 `id`·`locale`·`path` 쿼리의 `400` 거절(`session.get`·`entries.get`·`enable` 미호출), 글 미존재·`preview` 미설정 컬렉션(프로토타입 키 포함)의 `404`, 잘못된 UUID(`BAD_REQUEST`)·슬러그 누락·점 세그먼트(`.`/`..`)·외부 주소·미리보기 자기참조 경로의 `400`, 조회/콜백 예외의 원문 은닉 `500`, 종료 시 안전하지 않거나 `/preview`·`/preview/exit`를 가리키는 `path`·`Referer`의 `/` 폴백, `/preview`·`/preview/exit`에 들어온 래퍼 처리 비-`GET` 메서드(`HEAD`·`POST`·`PATCH`·`DELETE`)의 `405` + `Allow: GET` 거절, `basePath` 빈 루트(`""`)·루트(`"/"`)·끝 슬래시·접두사만 같은 외부 경로(`/api2/preview`) 경계, 모든 미리보기 응답의 `Cache-Control: no-store`, 잘못된 쿠키 옵션 생성 시 거절 |
 | 초안 판별 · 미리보기 막대 (`isDraftPreview`, `PreviewBar`) | `isDraftPreview`는 `draftMode`와 관리자 세션 쿠키를 함께 검증해 `entries.get`에 넘길 `draft` 불리언을 돌려준다. `PreviewBar`는 `draftMode`가 켜졌을 때 `@monti-cms/ui/preview-bar` 부품으로 검색 차단 메타 태그와 비프리페치 종료 링크 막대를 그린다 | `draftMode` 비활성 시 `cookies()`·`session.get` 미호출(정적/ISR 캐시 보존), 쿠키 미존재·만료·세션 조회 오류 시 `false` 차단(초안 미노출), `PreviewBar`에 외부 출처·`javascript:`·`//`·`/\`·제어 문자·쿼리/해시 포함 `apiPath` 거절, 링크 클릭 전 종료 요청 미발생 |
 | 캐시 재검증 (`refreshSite`, `attachNextRevalidation`) | `refreshSite`는 `revalidatePath("/", "layout")` 즉시 실행과 `after` 지연 정착 재검증을 수행한다. `attachNextRevalidation`은 `monti.onEvent`를 구독해 공개 화면에 영향을 주는 쓰기(발행 글 폴더 이동 포함)와 플러그인 쓰기·비민감 외부 효과에서 캐시를 재검증하고 해제 함수를 돌려준다 | 초안 내용·슬러그만 바꾸는 `entries.update`(`folder_id` 없음)와 관리자 전용 작업 미재검증, `settleMs === 0` 시 지연 생략, 음수·`NaN`·`Infinity` `settleMs` 거절, Next 요청 컨텍스트 밖 `revalidatePath`/`after` 실패 격리 및 커스텀 `refresh` 즉시 폴백, 지연 재검증·동기/비동기 `onError` 예외의 코어 이벤트 흐름 비전파 |
-| 관리자 페이지 (`AdminPage`) | Next.js App Router 선택적 catch-all 페이지(`app/admin/[[...path]]/page.tsx`)에 놓을 검색 차단 메타 태그, 첫 그림 전 화면 모드 스크립트(`screenModeScript`), 직렬화 가능한 옵션(`baseUrl`·`basePath`·`credentials`)을 받는 클라이언트 `<MontiAdmin />` 래퍼 또는 클라이언트 `children`(플러그인 주입용)을 렌더링한다 | 함수가 든 `AdminPlugin`을 서버→클라이언트 경계로 넘기지 않고 클라이언트 `children`으로 합성, `AdminPage` 자체가 CSS를 암묵 import하지 않아 `route.ts`·공개 페이지에 관리자 스타일 미유입(`.dependency-cruiser.cjs`로 브라우저 번들↔`src/next/` 격리 및 `src/next/`의 `@monti-cms/http` 허용 강제) |
+| 관리자 페이지 (`AdminPage`) | Next.js App Router 선택적 catch-all 페이지(`app/admin/[[...path]]/page.tsx`)에 놓을 검색 차단 메타 태그, 첫 그림 전 화면 모드 스크립트(`screenModeScript`), 직렬화 가능한 옵션(`baseUrl`·`basePath`·`credentials`)을 받는 클라이언트 `<MontiAdmin />` 래퍼(기본으로 `@monti-cms/admin/plugins` 자동 플러그인 목록 연결) 또는 클라이언트 `children`(커스텀 주입용)을 렌더링한다 | 함수가 든 `AdminPlugin`을 서버→클라이언트 경계로 넘기지 않고 `@monti-cms/admin/plugins` 별칭 또는 클라이언트 `children`으로 합성, `AdminPage` 자체가 CSS를 암묵 import하지 않아 `route.ts`·공개 페이지에 관리자 스타일 미유입(`.dependency-cruiser.cjs`로 브라우저 번들↔`src/next/` 격리 및 `src/next/`의 `@monti-cms/http` 허용 강제) |
+| 플러그인 자동 연결 (`@monti-cms/admin/next/config`: `withMonti`, `prepareAdminPlugins`) | Node에서 직접 로드 가능한 순수 ESM 설정 진입점(`@monti-cms/admin/next/config`, React·TSX·`next/*` 미포함)이 `jiti`로 `monti.config.ts`를 읽어 `./admin`·`./admin.css`를 내보내는 패키지를 판별해 `.monti/admin-plugins.ts`·`.monti/admin.css`를 생성하고, `withMonti`가 `turbopack.resolveAlias`·`webpack` alias(`@monti-cms/admin/plugins`, `@monti-cms/admin/styles.css` → `.monti/*`, 내부 기본 스타일은 비별칭 export `@monti-cms/admin/base.css`)와 `transpilePackages`(`serverExternalPackages` 충돌 제외)를 기존 `NextConfig`에 병합한다 | 안전하지 않은 `plugin.name` 코드 인젝션·경로 이탈·미설치·조건부 `null`·`require` 전용 export 차단, 중복 플러그인 1회 정규화, 프로젝트 밖 `outDir`(상대 `..`·외부 절대 경로·존재/미존재 심볼릭 링크 조상·출력 파일 심볼릭 링크) 거절, 무변경 시 재쓰기 생략(HMR 루프 방지)과 동시 실행 시 JS·CSS 쌍 일관성 보장 |
 
 > **공통 계약**:
 > - **번들 격리**: `packages/admin/src/next/`는 Next.js 서버/App Router 전용 서브패스(`@monti-cms/admin/next`)다. 브라우저 관리자 코드(`src/index.ts`, `src/app/`, `src/pages/`, `src/entities/`, `src/shared/`)는 `src/next/`를 import하지 않고, `src/next/`의 서버 모듈(`route.ts`, `preview.ts`, `revalidation.ts`, `preview-bar.tsx`)은 `src/app/`과 `src/styles.css`를 import하지 않는다(`.dependency-cruiser.cjs`로 자동 강제하며, `http-client-only` 규칙에서 `src/next/`의 `@monti-cms/http` 서버 핸들러 import만 예외로 허용한다). `PreviewBar`의 시각 표면은 서버 안전 서브패스 `@monti-cms/ui/preview-bar`가 소유한다.
@@ -15,7 +16,8 @@
 > - **설정 기반 미리보기 (`?id=<id>&locale=<locale>`)**: `config.preview`에서 `Object.hasOwn`으로 조회한 컬렉션 설정이 문자열 패턴이면, 토큰 경계가 일치하는 `:slug`, `:locale`, `:id`만 치환한다(`:id_extra` 같은 부분 일치는 치환하지 않는다). 각 치환값은 `$`·`%`가 치환 문법이나 기존 인코딩으로 오해석되지 않도록 함수 치환자에서 `encodeURIComponent`로 인코딩하며, `.`·`..`처럼 경로 세그먼트 정규화를 유발하는 치환값은 거절한다. 문자열 패턴과 함수 결과 모두 `localPath`와 정규화 후 `<basePath>/preview`·`<basePath>/preview/exit` 비참조 검증을 통과해야 초안 모드를 켜고 `307` 이동한다.
 > - **미리보기 인증과 CSRF 방어**: 별도 서명 토큰 대신 `@monti-cms/http`와 같은 쿠키 파싱 규칙(`=` 포함 값 보존)으로 세션 쿠키(`cookie.name`, 기본 `"monti_session"`)를 읽어 `monti.session.get({ token })`으로 관리자 세션을 검증한다. `Sec-Fetch-Site` 헤더가 `"cross-site"`인 교차 사이트 요청은 `draftMode`를 변경하지 않고 `403`으로 거절한다. 모든 미리보기 응답(성공·오류 포함)은 `Cache-Control: no-store`를 싣고 토큰 원문·내부 예외 원문을 노출하지 않는다.
 > - **재검증 대상과 제외 범위**: 공개 사이트는 발행본 `entries`와 참조된 `media`(`media.update`)를 조회하는 것을 기준으로 한다. 코어에서 민감 작업(`keys.create`·`keys.update`·`keys.check`·`session.*`·`admin.*`·`media.startUpload`)은 이벤트를 발행하지 않는다. 기본 재검증(`refresh` 미지정)은 방문자에게 보이지 않는 관리자 전용 작업(`entries.create` · `folder_id`가 없는 초안 전용 `entries.update` · `entries.duplicate` · `entries.addLocale` · `folders.create` · `folders.update` · `media.create` · `templates.create` · `templates.update` · `templates.delete` · `translationStatus.update` · `keys.delete`)만 건너뛰고, `folder_id`가 포함된 `entries.update`(단건 루트 이동 `folder_id: null`과 다건 이동 포함), 그 밖의 코어 쓰기(`entries.publish`·`unpublish`·`removeLocale`·`setSourceLocale`·`replaceReferences`, `trash.*`, `media.update`, `schema.update`, `config.update`), 그리고 플러그인의 쓰기·비민감 외부 효과 이벤트를 모두 재검증한다. 반면 커스텀 `refresh` 함수를 지정한 경우에는 `monti.onEvent`가 발행한 모든 이벤트를 사전 필터 없이 `refresh(event)`로 전달해 `folders.*`·`media.create` 등 사이트별 확장이 가능하게 한다.
-> - **서버·클라이언트 경계 (`AdminPage`)**: `AdminPage`는 Next.js `app/admin/[[...path]]/page.tsx`에 마운트하는 Server Component로서 직렬화 가능한 `baseUrl`·`basePath`(기본 `"/admin"`)·`credentials`만 기본 클라이언트 래퍼(`AdminApp`)에 전달한다(`app/admin/api/[...path]/route.ts` 같은 정적 API 라우트는 Next.js 라우트 우선순위에 따라 catch-all 페이지보다 먼저 매칭된다). 함수(`Component`·`useBadge`·`diagnoseEntry`)를 포함하는 `AdminPlugin`은 사용자 쪽 `"use client"` 컴포넌트 안에서 `<MontiAdmin plugins={...} />`에 연결해 `<AdminPage>`의 `children`으로 넘긴다.
+> - **서버·클라이언트 경계 (`AdminPage`)**: `AdminPage`는 Next.js `app/admin/[[...path]]/page.tsx`에 마운트하는 Server Component로서 직렬화 가능한 `baseUrl`·`basePath`(기본 `"/admin"`)·`credentials`만 기본 클라이언트 래퍼(`AdminApp`)에 전달한다(`app/admin/api/[...path]/route.ts` 같은 정적 API 라우트는 Next.js 라우트 우선순위에 따라 catch-all 페이지보다 먼저 매칭된다). `AdminApp`은 `@monti-cms/admin/plugins`(기본 빈 배열 `[]`)를 `<MontiAdmin plugins={adminPlugins} />`에 넘기며, `withMonti`가 이를 `.monti/admin-plugins.ts`로 연결하므로 사용자는 별도 `"use client"` 래퍼 없이 `<AdminPage />`만으로 `monti.config.ts`의 플러그인 UI를 마운트할 수 있다. 커스텀 플러그인 옵션이나 추가 래핑이 필요하면 여전히 `<AdminPage>{children}</AdminPage>`로 대체할 수 있다.
+> - **플러그인 자동 생성 (`@monti-cms/admin/next/config`: `prepareAdminPlugins`, `withMonti`)**: `next.config.mjs`·`next.config.ts`는 Next.js가 앱을 번들링하기 전에 Node에서 직접 실행하므로 `withMonti`와 `prepareAdminPlugins`는 React·TSX·`next/*` 런타임을 전혀 import하지 않는 순수 Node ESM 진입점 `@monti-cms/admin/next/config`(배포된 `node_modules`에서도 Node 타입 스트리핑 없이 로드 가능)으로 제공한다. 내부에서 `jiti`로 `monti.config.ts`를 읽어 `plugins` 배열의 각 `name`이 안전한 npm 패키지 이름(`^(?:@[a-z0-9._-]+\/)?[a-z0-9._-]+$`, 점 세그먼트·제어 문자·따옴표 불가)이고 프로젝트 기준 `node_modules`에서 해석 가능할 때만 해당 패키지의 `package.json` `exports`를 검사한다(`package.json` 자체가 `exports`에 없어도 정상 판별한다). `./admin`은 번들러 ESM 조건(`["import", "default"]`), `./admin.css`는 Tailwind 조건(`["style", "import", "default"]`)으로 판별하며 조건이 `null`로 막히거나 `require` 전용인 서브패스는 제외한다. `@monti-cms/admin/base.css`는 별칭을 타지 않는 실제 패키지 export로 제공하고, `.monti/admin.css`는 `@import "@monti-cms/admin/base.css";` 뒤에 플러그인의 `@import "<pkg>/admin.css";`를 기록한다. `outDir`은 프로젝트 루트(`cwd`) 내부여야 하며(상대 `..`·외부 절대 경로·심볼릭 링크 조상·출력 파일 자체 심볼릭 링크 모두 거절), 내용이 기존 파일과 바이트 단위로 같으면 다시 쓰지 않고 변경 시에는 동시 실행에서도 `admin-plugins.ts`와 `admin.css` 쌍이 같은 설정 스냅샷을 유지하도록 직렬화·원자적 교체한다. `withMonti`는 객체·동기 함수·비동기 함수 `NextConfig`를 모두 받아 기존 사용자 설정을 보존하고(예약 별칭 2건만 Monti 값으로 덮어쓰고 나머지 사용자 별칭은 유지), `serverExternalPackages`에 이미 있는 패키지는 `transpilePackages`에 추가하지 않는다.
 
 ---
 
@@ -852,5 +854,63 @@
 - **결과**:
   - `ADM-NXT-72.1` `GET /admin`과 `GET /admin/media`는 `200` HTML 응답으로 관리자 페이지(`noindex, nofollow` 메타 태그와 `screenModeScript()` 포함)를 반환한다
   - `ADM-NXT-72.2` `GET /admin/api/session`은 catch-all 페이지가 아니라 `adminRoute` 핸들러로 매칭되어 `200` JSON 세션 응답을 반환한다
+
+</details>
+
+---
+
+## 5. 플러그인 자동 연결 (`@monti-cms/admin/next/config`: `prepareAdminPlugins` · `withMonti`, `[unit]`)
+
+### 핵심 요구사항
+
+<details>
+<summary><strong><code>ADM-NXT-73</code></strong> <code>[unit]</code> <code>prepareAdminPlugins</code>는 <code>monti.config.ts</code>의 <code>plugins</code>에서 실제로 해석되는 <code>./admin</code>·<code>./admin.css</code>만 등록 순서대로 찾아 <code>.monti/admin-plugins.ts</code>와 <code>.monti/admin.css</code>를 생성하고, 플러그인이 제거되면 생성 파일에서도 제거한다</summary>
+
+- **전제**: 임시 프로젝트의 `node_modules`에 플러그인 패키지 7종(① `./admin`·`./admin.css` 문자열 export이며 `./package.json` 미노출; ② `./admin`만 ESM 조건부 `{ import: "..." }` export; ③ 서버 전용 `./admin` 없음; ④ `./admin`이 최상위 `null`로 차단됨; ⑤ `./admin`이 `{ import: null, default: "..." }`이고 `./admin.css`가 `{ style: null, default: "..." }`로 선택 조건에서 차단됨; ⑥ `./admin`과 `./admin.css`가 모두 `require` 전용 `{ require: "..." }`; ⑦ `./admin`과 `./admin.css`가 각각 `{ import: "..." }`, `{ style: "..." }`인 패키지)이 설치되어 있고, `monti.config.ts`가 7종을 모두 등록(①은 2회 중복)했다
+- **행동**: ① 첫 설정으로 `prepareAdminPlugins`를 호출해 생성 파일과 모듈의 `adminPlugins` export 구성을 확인한 뒤, ② `monti.config.ts`에서 ①과 ⑦을 제거하고 `prepareAdminPlugins`를 다시 호출한다
+- **결과**:
+  - `ADM-NXT-73.1` 첫 실행에서 `.monti/admin-plugins.ts`에 ①·②·⑦의 default import만 등록 순서대로 1회씩 포함되고 ③·④·⑤·⑥은 제외되며, 해당 순서대로 구성된 `adminPlugins` 배열을 named·default export로 내보낸다
+  - `ADM-NXT-73.2` 첫 실행에서 `.monti/admin.css`에 `@import "@monti-cms/admin/base.css";` 뒤에 ①·⑦의 `@import "<pkg>/admin.css";`만 포함되고 ⑤·⑥의 CSS는 제외된다
+  - `ADM-NXT-73.3` 두 번째 실행에서 ①·⑦이 제거되어 `.monti/admin-plugins.ts`에는 ②만 남고, `.monti/admin.css`에는 `@import "@monti-cms/admin/base.css";`만 남는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-NXT-74</code></strong> <code>[unit]</code> <code>withMonti</code>는 객체·동기 함수·비동기 함수 <code>NextConfig</code>를 보존한 채 <code>.monti</code> 파일을 준비하고 예약 별칭·<code>webpack</code> alias·<code>transpilePackages</code>(<code>serverExternalPackages</code> 제외)를 병합한다</summary>
+
+- **전제**: `./admin`·`./admin.css`를 내보내는 플러그인 2종(`pkg-a`, `pkg-b`)이 등록된 프로젝트와, ① 객체형 `NextConfig`, ② 동기 함수형 `NextConfig`, ③ 기존 `turbopack.resolveAlias`(일반 사용자 별칭과 예약 키 `@monti-cms/admin/plugins` 충돌 포함)·`transpilePackages`·`serverExternalPackages: ["pkg-a"]`(자동 추가 대상인 발견 플러그인)·`webpack` 콜백을 가진 비동기 함수형 `NextConfig`가 준비되어 있다
+- **행동**: 세 형태의 `NextConfig` 각각에 `withMonti(userConfig, { cwd })`를 적용해 `await wrapped("phase-development-server", { defaultConfig: {} })`를 호출하고, 비동기 함수형 결과의 `webpack` 훅도 기존 `resolve.alias`가 있는 설정으로 실행한다
+- **결과**:
+  - `ADM-NXT-74.1` 객체·동기 함수·비동기 함수 `NextConfig` 모두 정상 평가되며 `.monti/admin-plugins.ts`와 `.monti/admin.css`가 생성된다
+  - `ADM-NXT-74.2` `turbopack.resolveAlias`에 기존 일반 사용자 별칭은 유지되면서 두 예약 키 `"@monti-cms/admin/plugins": "./.monti/admin-plugins.ts"`와 `"@monti-cms/admin/styles.css": "./.monti/admin.css"`가 Monti 경로로 설정된다
+  - `ADM-NXT-74.3` 반환된 `webpack` 훅이 사용자 `webpack` 훅을 먼저 실행한 뒤 기존 `resolve.alias`를 유지하며 두 진입점의 절대 경로 alias를 설정한다
+  - `ADM-NXT-74.4` `transpilePackages`에 기존 사용자 항목이 유지되고 `@monti-cms/admin`·`@monti-cms/ui`·`pkg-b`가 중복 없이 포함되되, `serverExternalPackages`에 들어 있는 발견 플러그인 `pkg-a`는 `transpilePackages`에 추가되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-NXT-76</code></strong> <code>[unit]</code> 실제 Next.js App Router 앱에서 <code>@monti-cms/admin/next/config</code>의 <code>withMonti</code>와 <code>&lt;AdminPage /&gt;</code>만 연결하면 Turbopack과 <code>--webpack</code> 모두에서 수동 래퍼·수동 CSS·수동 <code>transpilePackages</code> 없이 플러그인 UI와 스타일이 렌더링되고, 배포 <code>node_modules</code>에서도 Node가 설정 진입점을 직접 로드한다</summary>
+
+- **전제**: Node에서 직접 실행되는 `next.config.mjs`가 `@monti-cms/admin/next/config`의 `withMonti()`만 적용(수동 `transpilePackages` 없음)하고, `postcss.config.mjs`에 `@tailwindcss/postcss`가 설정되어 있으며, `app/api/[...path]/route.ts`가 인증된 관리자 세션·스키마·설정·목록 응답을 돌려주어 `SessionGuard`를 통과시킨다. `monti.config.ts`에는 `node_modules/`에 격리 설치된 플러그인 패키지(앱 코드나 `@monti-cms/admin` 어디에도 등장하지 않는 고유 텍스트와 고유 Tailwind 유틸리티 클래스를 `./admin` 페이지 또는 상태 줄 팝업 컴포넌트에 담고 `./admin.css`에 `@source ".";`만 선언)가 등록되어 있다. `app/admin/layout.tsx`는 `@monti-cms/admin/styles.css`만 import하고 `app/admin/[[...path]]/page.tsx`는 `<AdminPage />`만 렌더링한다(별도 `admin.tsx`·`admin.css` 없음). 또한 심볼릭 링크가 아닌 실제 `node_modules/@monti-cms/admin` 복사본이 준비되어 있다
+- **행동**: ① 기본 Turbopack 서버와 ② `--webpack` 서버에서 각각 실제 브라우저(Playwright Chromium)로 `/admin`에 진입한 뒤 해당 플러그인 페이지로 이동하거나 상태 줄 팝업을 열어 렌더된 DOM과 계산된 CSS 스타일을 확인하고, ③ 별도 Node 자식 프로세스에서 심볼릭 링크가 아닌 실제 `node_modules/@monti-cms/admin` 복사본의 `@monti-cms/admin/next/config` 진입점을 직접 동적 `import`하며 로드된 모듈 목록을 감시한다
+- **결과**:
+  - `ADM-NXT-76.1` 기본 Turbopack에서 `withMonti`가 `.monti/admin-plugins.ts`·`.monti/admin.css`를 생성하고, 브라우저에서 플러그인 페이지(또는 팝업)를 열었을 때 플러그인 UI 요소가 실제로 렌더링되며 플러그인 `./admin.css`의 `@source`로만 발견되는 유틸리티 스타일이 해당 요소의 `getComputedStyle`에 적용된다
+  - `ADM-NXT-76.2` `--webpack` 모드에서도 동일하게 플러그인 UI 요소가 실제로 렌더링되고 플러그인 `./admin.css`의 `@source` 유틸리티 스타일이 해당 요소에 적용된다
+  - `ADM-NXT-76.3` 심볼릭 링크가 아닌 실제 `node_modules/@monti-cms/admin`의 `@monti-cms/admin/next/config` 진입점이 Node의 `node_modules` 타입 스트리핑 없이 직접 로드되어 `withMonti`·`prepareAdminPlugins` 함수를 내보내고, `next`·`react`·관리자 화면 모듈을 전혀 로드하지 않는다
+
+</details>
+
+### 경계 · 방어 검증
+
+<details>
+<summary><strong><code>ADM-NXT-75</code></strong> <code>[unit]</code> <code>prepareAdminPlugins</code>는 안전하지 않은 <code>plugin.name</code> 코드 인젝션을 차단하고, 프로젝트 밖·심볼릭 링크 <code>outDir</code>/출력 파일을 거절하며, 무변경 재쓰기 생략과 별도 프로세스 동시 실행 시 JS·CSS 쌍 일관성을 보장한다</summary>
+
+- **전제**: 정상 플러그인 1개와 인젝션·경로 이탈·미설치 이름(`"../evil"`, `"foo\"; process.exit(1);//"`, `"pkg\n@import 'x'"`, `"inline-local-hook"`)이 섞인 `monti.config.ts`가 있고, 서로 다른 JS(`./admin`)와 서로 다른 CSS(`./admin.css`)를 각각 생성하는 플러그인 A·B를 따로 등록한 두 설정 파일이 준비되어 있다
+- **행동**: ① `prepareAdminPlugins`를 실행해 생성 파일의 `mtime`을 과거 시각으로 바꾼 뒤 같은 설정으로 한 번 더 실행하고, ② `outDir`을 상대 이탈(`"../outside"`), 외부 절대 경로, 외부 심볼릭 링크 폴더, 외부 심볼릭 링크를 조상으로 둔 미생성 하위 경로(`"link-out/nested"`), 그리고 내부 출력 파일(`admin-plugins.ts`)이 외부 심볼릭 링크인 상태로 각각 호출하며, ③ 별도 Node 자식 프로세스 둘이 같은 `outDir`에 대해 설정 A와 설정 B로 `prepareAdminPlugins`를 동시에 실행한다
+- **결과**:
+  - `ADM-NXT-75.1` 생성된 `.monti/admin-plugins.ts`와 `.monti/admin.css`에 인젝션·경로 이탈·미설치 이름이 전혀 포함되지 않고 정상 플러그인만 포함된다
+  - `ADM-NXT-75.2` 동일한 설정으로 두 번째 실행했을 때 두 파일의 `mtime`이 바뀌지 않는다
+  - `ADM-NXT-75.3` 프로젝트 루트를 벗어나는 `outDir`(상대 이탈·외부 절대 경로·심볼릭 링크 폴더·심볼릭 링크 조상)과 외부 심볼릭 링크 출력 파일 모두 대상 밖에 파일을 쓰지 않고 오류를 던진다
+  - `ADM-NXT-75.4` 두 자식 프로세스가 모두 종료 코드 `0`으로 완료되고, 완료 뒤 디스크의 `admin-plugins.ts`와 `admin.css`는 반드시 같은 설정(둘 다 플러그인 A만 또는 둘 다 플러그인 B만)의 쌍으로 일치한다
 
 </details>

@@ -11,6 +11,7 @@
 - **범용 Operation 실행기 (`monti <resource> <action>`)**: `specOf(plugins)`로 DB 연결 없이도 도움말·명세를 보여 주고, 실행 시 코어·플러그인의 모든 Operation을 호출한다. `--input` JSON·단순 스칼라 플래그 파싱, 필수 비밀값 숨김 프롬프트, `--dry-run`, JSON 출력, 종료 코드 매핑을 담당한다.
 - **운영 마이그레이션 도구 (`monti migrate`)**: `core`가 공개하는 `snapshotOf`·`planSchemaDiff`·`migrate`·`coreMigrations`를 그대로 사용해 `migrations/_snapshot.json`(DB 테이블·컬럼 스펙 스냅샷)과 현재 `monti.schema.ts`를 비교해 순수 SQL 마이그레이션 파일(`migrations/0001_<name>.sql`)을 생성하고, 운영 DB에 적용(`up`)하거나 상태(`status`)를 조회한다.
 - **임시 파일 정리 (`monti clean-files`)**: `core`의 `removeLooseFiles({ db, storage })`를 CLI에서 실행한다.
+- **플러그인 자동 준비 (`monti prepare`)**: DB 연결과 `monti.schema.ts` 없이 `monti.config.ts`의 `plugins`에서 `./admin`·`./admin.css`를 내보내는 패키지를 찾아 `.monti/admin-plugins.ts`와 `.monti/admin.css`를 생성한다. `next`나 `@monti-cms/admin` 화면·React 모듈을 로드하지 않는 순수 Node 모듈 경계로 유지하며, `@monti-cms/admin/next/config`의 `prepareAdminPlugins`와 동일한 생성 형식·보안 규칙을 공유한다.
 
 **cli가 하지 않는 일**
 - 도메인 검증·트랜잭션·암호화·스키마 SQL 비교 규칙 재구현(모두 `@monti-cms/core`에 위임한다).
@@ -39,6 +40,7 @@ monti <command> [options]
 | `monti migrate status` | 필요(읽기만) | DB를 변경하지 않고 `migrations` 테이블(`source = "project"`)과 `migrations/*.sql`을 대조해 적용됨/미적용 목록 출력 (테이블이 아직 없으면 전부 미적용) |
 | `monti migrate up [--dry-run]` | 필요 | 운영 설정(`config.dev !== true`)에서 내장 마이그레이션과 미적용 `migrations/*.sql`(`source = "project"`)을 실행 (`--dry-run`이면 미적용 내장·프로젝트 마이그레이션 전체를 한 트랜잭션으로 시험 실행 뒤 롤백해 DB를 전혀 변경하지 않음) |
 | `monti clean-files` | 필요 | `removeLooseFiles({ db, storage })` 실행 (`storage` 미설정 또는 일부 파일 삭제 실패 시 오류 종료) |
+| `monti prepare [--out <dir>]` | **불필요** | `monti.config.ts`의 `plugins`에서 `./admin`·`./admin.css`를 판별해 `.monti/admin-plugins.ts`·`.monti/admin.css` 생성 및 `{ outDir, plugins, css }` JSON 출력 |
 
 ## 3. 프로젝트 부팅과 환경 변수
 
