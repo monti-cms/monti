@@ -1,83 +1,47 @@
-import { definePlugin, type Plugin, type PluginField } from "@monti-cms/core";
-import { type SeoLanguage, seoWords } from "./messages";
-import { SEO_FIELDS, SEO_FOLLOWS, SEO_INPUTS, SEO_LIMITS, SEO_PREVIEW, type SeoFollows } from "./names";
+import { type FieldSchema, MontiError } from "@monti-cms/core";
+import { followsOf, INVALID_LIMITS, limitsOf, SEO_FIELDS } from "./constants.ts";
+import type { SeoFieldsOptions, SeoFollows, SeoLimits } from "./types.ts";
 
-export type SeoOptions = {
-	/** The document collections that get the fields; every document collection when left out. */
-	collections?: readonly string[];
-	/** The language of the fields' names in the admin: Korean unless said otherwise, as the admin is. */
-	language?: SeoLanguage;
-	/** Recommended lengths, for the counts. */
-	limits?: { title?: number; description?: number };
-	follows?: SeoFollows;
-};
+const korean = (limits: SeoLimits, follows: SeoFollows) => ({
+	title: { label: "SEO 제목", description: `비우면 ${follows.title} 필드를 써요. 권장 ${limits.title}자` },
+	description: {
+		label: "SEO 설명",
+		description: `비우면 ${follows.description} 필드를 써요. 권장 ${limits.description}자`,
+	},
+	image: { label: "공유 이미지", description: `비우면 ${follows.image} 필드를 써요` },
+	canonical: { label: "대표 주소", description: "다른 곳에 먼저 실은 글이면 그 주소" },
+	noindex: { label: "검색에서 제외" },
+});
+
+const english = (limits: SeoLimits, follows: SeoFollows): ReturnType<typeof korean> => ({
+	title: {
+		label: "SEO title",
+		description: `Uses the ${follows.title} field when empty. Up to ${limits.title} characters`,
+	},
+	description: {
+		label: "SEO description",
+		description: `Uses the ${follows.description} field when empty. Up to ${limits.description} characters`,
+	},
+	image: { label: "Share image", description: `Uses the ${follows.image} field when empty` },
+	canonical: { label: "Canonical URL", description: "The original address, if first published elsewhere" },
+	noindex: { label: "Hide from search" },
+});
+
+const WORDS = { ko: korean, en: english };
 
 /**
- * The SEO plugin (doc 14): a tab of search and share fields on every document collection, their preview in the editor, a search title and
- * a share image column for the lists. The site's pages read the values with `seoOf`.
- *
- * ```ts
- * // monti.config.ts
- * plugins: [seo()]
- * // app/admin/page.tsx
- * <AdminPage plugins={[seoAdmin]} />
- * ```
+ * 컬렉션의 `fields`에 펼쳐 넣는 SEO 필드 다섯. 권장 길이는 설명에만 적고 저장을 막는 `max`로 걸지 않는다. 권장 길이가 1 이상의
+ * 정수가 아니면 `BAD_REQUEST`로 거절한다.
  */
-export function seo(options: SeoOptions = {}): Plugin {
-	const words = seoWords[options.language ?? "ko"];
-	const limits = { ...SEO_LIMITS, ...options.limits };
-	const follows = { ...SEO_FOLLOWS, ...options.follows };
-	const fields: Record<string, PluginField> = {
-		[SEO_FIELDS.preview]: { kind: "view", view: SEO_PREVIEW, options: { follows } },
-		[SEO_FIELDS.title]: {
-			kind: "text",
-			locale: "perLocale",
-			label: words.title,
-			description: `The page's title in search results and shared links, about ${limits.title} characters. Empty, the entry's title is used.`,
-			input: SEO_INPUTS.title,
-			inputOptions: { limit: limits.title },
-		},
-		[SEO_FIELDS.description]: {
-			kind: "text",
-			multiline: true,
-			locale: "perLocale",
-			label: words.description,
-			description: `One or two sentences under the title in search results, about ${limits.description} characters. Empty, the ${follows.description} field is used.`,
-			input: SEO_INPUTS.description,
-			inputOptions: { limit: limits.description, follows: follows.description },
-		},
-		[SEO_FIELDS.image]: {
-			kind: "media",
-			accept: "image",
-			label: words.image,
-			description: `The picture a shared link shows. Empty, the ${follows.image} field is used.`,
-		},
-		[SEO_FIELDS.noindex]: {
-			kind: "select",
-			options: ["noindex"],
-			label: words.noindex,
-			optionLabels: { noindex: words.hidden },
-			description: "Set to noindex to keep the page out of search engines. Leave empty otherwise.",
-			input: SEO_INPUTS.noindex,
-		},
-		[SEO_FIELDS.canonical]: {
-			kind: "text",
-			// A translation repeats its own original, not its source's.
-			locale: "perLocale",
-			label: words.canonical,
-			description: "The address of the page this one repeats, when it was first published elsewhere. Usually empty.",
-		},
+export function seoFields(options: SeoFieldsOptions = {}): Record<string, FieldSchema> {
+	const limits = limitsOf(options);
+	if (limits === null) throw new MontiError("BAD_REQUEST", INVALID_LIMITS);
+	const words = WORDS[options.language ?? "ko"](limits, followsOf(options));
+	return {
+		[SEO_FIELDS.title]: { type: "text", ...words.title },
+		[SEO_FIELDS.description]: { type: "text", ...words.description },
+		[SEO_FIELDS.image]: { type: "media", ...words.image },
+		[SEO_FIELDS.canonical]: { type: "text", ...words.canonical },
+		[SEO_FIELDS.noindex]: { type: "boolean", ...words.noindex },
 	};
-	return definePlugin({
-		name: "seo",
-		label: "SEO",
-		fields: [
-			{
-				tab: words.tab,
-				...(options.collections ? { collections: options.collections } : {}),
-				fields,
-				columns: [SEO_FIELDS.title, SEO_FIELDS.description, SEO_FIELDS.image],
-			},
-		],
-	});
 }
