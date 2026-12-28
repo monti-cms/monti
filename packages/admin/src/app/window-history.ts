@@ -21,12 +21,14 @@ const beneathOf = new WeakMap<History["pushState"], History["pushState"]>();
 
 /**
  * Next.js는 `pushState.bind(window.history)`로 받아 두었다가 그 새 함수를 되돌려 놓는다. 그러면 우리 것인지 알아볼 수 없어 연결할 때마다
- * 쌓인다. 우리 함수는 `this`를 쓰지 않으므로 묶어도 자기 자신을 준다.
+ * 쌓인다. 우리 함수는 `this`를 쓰지 않으므로 이렇게 묶을 때만 자기 자신을 준다. 다르게 묶으면 표준대로 새 함수를 준다.
  */
 function keepIdentityWhenBound(own: History["pushState"]) {
-	const bind = (self: unknown, ...args: unknown[]) =>
-		args.length === 0 ? own : Reflect.apply(Function.prototype.bind, own, [self, ...args]);
-	Object.defineProperty(own, "bind", { value: bind });
+	function bind(this: unknown, thisArg: unknown, ...args: unknown[]) {
+		if (this === own && thisArg === window.history && args.length === 0) return own;
+		return Function.prototype.bind.call(this as typeof own, thisArg, ...args);
+	}
+	Object.defineProperty(own, "bind", { value: bind, writable: true, configurable: true });
 	return own;
 }
 

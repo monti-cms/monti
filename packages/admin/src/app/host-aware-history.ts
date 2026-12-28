@@ -90,6 +90,8 @@ export function createHostAwareHistory({ read, createHref }: AddressSpace) {
 			if (destroyed) return;
 			// 그사이 라우터가 옮긴 자리가 있으면 먼저 주소에 적는다. 안 그러면 옛 주소를 읽어 그 이동을 되돌린다.
 			history.flush();
+			// 그사이 라우터가 보고 있는 자리로 돌아왔으면 알릴 것이 없다. 자리가 그대로인 호스트의 기록은 상태가 달라도 알리지 않는다.
+			if (readPlace().href === history.location.href) return;
 			// 라우터가 덮어쓴 함수를 부르면 주소를 다시 읽어 구독자에게 알린다. 적을 것은 없다.
 			writeInto(NOWHERE, () => routerHistory.replaceState(null, ""));
 		});

@@ -250,4 +250,42 @@ describe("createAdminBrowserHistory", () => {
 		Object.assign(window.history, { pushState: originals[0], replaceState: originals[1] });
 		expect(rounds).toEqual([1, 2, 3, 4].map((round) => [`/admin/c/round-${round}`, [true, true]]));
 	});
+
+	it("회귀: 호스트가 쓰는 도중에 다른 주소를 거쳐 제자리로 돌아오면 구독자에게 알리지 않는다", async () => {
+		window.history.replaceState(null, "", "/admin/media");
+		const native = window.history.replaceState;
+		window.history.replaceState = (data, unused, url) => {
+			if (data?.roundTrip) window.history.replaceState(null, "", "/admin/trash");
+			native.call(window.history, data, unused, url);
+		};
+		const history = createAdminBrowserHistory();
+		const subscriber = vi.fn();
+		history.subscribe(subscriber);
+		window.history.replaceState({ roundTrip: true }, "", "/admin/media");
+		await settle();
+		const seen = [window.location.pathname, history.location.pathname, subscriber.mock.calls.length];
+		history.destroy();
+		window.history.replaceState = native;
+		expect(seen).toEqual(["/admin/media", "/admin/media", 0]);
+	});
+
+	it("회귀: 덮어쓴 함수의 bind는 window.history에만 묶을 때 자기 자신을 주고, 나머지는 표준대로 새 함수를 준다", () => {
+		const history = createAdminBrowserHistory();
+		const { replaceState } = window.history;
+		const other = function (this: unknown, ...args: unknown[]) {
+			return [this, ...args];
+		};
+		const sameWhenBound = [
+			replaceState.bind(window.history),
+			replaceState.bind(null),
+			replaceState.bind(window.history, { host: 1 }),
+		].map((bound) => bound === replaceState);
+		const borrowed = Reflect.apply(replaceState.bind, other, [window.history, 1]);
+		replaceState.bind(window.history, { host: 2 }, "")("/admin/trash");
+		const written = [window.location.pathname, window.history.state];
+		history.destroy();
+		expect(sameWhenBound).toEqual([true, false, false]);
+		expect(borrowed(2)).toEqual([window.history, 1, 2]);
+		expect(written).toEqual(["/admin/trash", { host: 2 }]);
+	});
 });
