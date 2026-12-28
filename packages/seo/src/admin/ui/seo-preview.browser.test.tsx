@@ -54,13 +54,16 @@ test("SEO-ADM-4 상태 줄을 통해 열린 SEO 팝업은 편집 화면의 실�
 
 test('SEO-ADM-5 공유 이미지 UUID(`seo_image` 또는 폴백 `cover`)가 있으면 `api.resource("media").get({ id }, { signal })`로 이미지를 불러와 공유 카드에 표시하고, 없거나 비이미지·위험 URL이면 `<img>`를 그리지 않는다', async () => {
 	const withSignal = { signal: expect.any(AbortSignal) };
-	const empty = await openPreview(seoAdmin, { title: "이미지 없는 글" });
-	await settle();
-	// SEO-ADM-5.1
-	expect(empty.getMedia).not.toHaveBeenCalled();
-	// SEO-ADM-5.1
-	expect(images()).toEqual([]);
-	empty.close();
+	// 텍스트 필드인 `cover`의 글처럼 UUID가 아닌 값도 이미지가 없는 것이다.
+	for (const fields of [{ title: "이미지 없는 글" }, { seo_image: null, cover: "표지 문구" }]) {
+		const empty = await openPreview(seoAdmin, fields);
+		await settle();
+		// SEO-ADM-5.1
+		expect(empty.getMedia).not.toHaveBeenCalled();
+		// SEO-ADM-5.1
+		expect(images()).toEqual([]);
+		empty.close();
+	}
 
 	const cover = await openPreview(
 		seoAdmin,

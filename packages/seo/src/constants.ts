@@ -49,17 +49,25 @@ export function textOf(fields: Fields, name: string): string | undefined {
 	return text === "" ? undefined : text;
 }
 
+/** 코어의 미디어 작업이 받는 id(`z.uuid()`)와 같은 규격. 브라우저가 함께 쓰는 코드라 `zod`를 가져오지 않고 적는다. */
+const UUID =
+	/^(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|0{8}-0{4}-0{4}-0{4}-0{12}|f{8}-f{4}-f{4}-f{4}-f{12})$/;
+
+/** 미디어 id. 폴백 필드가 텍스트 필드일 수도 있으므로 UUID가 아닌 글자는 없는 것으로 본다. */
+function mediaIdOf(fields: Fields, name: string): string | undefined {
+	const id = textOf(fields, name);
+	return id !== undefined && UUID.test(id) ? id : undefined;
+}
+
 /** 글의 필드에서 바로 읽는 SEO 값: 제목 · 설명 · 이미지 id는 비어 있으면 폴백 필드의 값이다. */
 export function fieldValuesOf(
 	fields: Fields,
 	follows: SeoFollows,
 ): Partial<Pick<SeoValues, "title" | "description" | "imageId" | "canonical">> & Pick<SeoValues, "noindex"> {
-	const read = (name: "title" | "description" | "image") =>
-		textOf(fields, SEO_FIELDS[name]) ?? textOf(fields, follows[name]);
 	return {
-		title: read("title"),
-		description: read("description"),
-		imageId: read("image"),
+		title: textOf(fields, SEO_FIELDS.title) ?? textOf(fields, follows.title),
+		description: textOf(fields, SEO_FIELDS.description) ?? textOf(fields, follows.description),
+		imageId: mediaIdOf(fields, SEO_FIELDS.image) ?? mediaIdOf(fields, follows.image),
 		canonical: safeUrl(ownValue(fields, SEO_FIELDS.canonical)),
 		noindex: ownValue(fields, SEO_FIELDS.noindex) === true,
 	};

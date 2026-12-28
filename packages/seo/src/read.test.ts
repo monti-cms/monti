@@ -57,6 +57,22 @@ it("SEO-3 `seoOf`는 명시적 SEO 필드를 우선 읽고 비어 있으면 `fol
 		image: imageOf(MEDIA_HERO),
 		noindex: false,
 	});
+	const media = vi.fn(imageOf);
+	const notIds = [
+		"표지 문구",
+		"00000000-0000-4000-8000-00000000000",
+		`${MEDIA_COVER}0`,
+		"00000000-0000-9000-8000-000000000002",
+		"00000000-0000-4000-7000-000000000002",
+	];
+	for (const cover of notIds) {
+		// SEO-3.2
+		expect(seoOf({ fields: { cover } }, { media })).toStrictEqual({ title: "", noindex: false });
+	}
+	// SEO-3.2
+	expect(media).not.toHaveBeenCalled();
+	// SEO-3.2
+	expect(seoOf({ fields: { seo_image: "표지 문구", cover: MEDIA_COVER } }).imageId).toBe(MEDIA_COVER);
 	// SEO-3.3
 	expect(seoOf(followed)).toStrictEqual(fallback);
 	// SEO-3.3
