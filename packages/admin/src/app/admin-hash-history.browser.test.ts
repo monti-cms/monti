@@ -1,0 +1,48 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createAdminHashHistory } from "./admin-hash-history.ts";
+
+const initialUrl = window.location.href;
+
+afterEach(() => {
+	window.history.replaceState(null, "", initialUrl);
+});
+
+describe("createAdminHashHistory", () => {
+	it("ADM-APP-57 createAdminHashHistory는 해시 안 경로와 쿼리가 바뀌지 않은 호스트 window.history.replaceState 호출에는 구독자에게 동기 알림을 보내지 않고, 해시 변경과 자체 history.replace는 반영한다", async () => {
+		window.history.replaceState(null, "", "#/media?folder=a");
+		const original = window.history.replaceState;
+		const history = createAdminHashHistory();
+		const subscriber = vi.fn();
+		history.subscribe(subscriber);
+		const place = () => ({ pathname: history.location.pathname, search: history.location.search });
+
+		window.history.replaceState({ host: 1 }, "");
+		// ADM-APP-57.1
+		expect([window.history.state, subscriber.mock.calls.length]).toEqual([{ host: 1 }, 0]);
+
+		window.history.replaceState({ host: 2 }, "", "?host=2#/media?folder=a");
+		// ADM-APP-57.2
+		expect([window.location.search, subscriber.mock.calls.length]).toEqual(["?host=2", 0]);
+
+		history.replace("/media?folder=a", { own: 1 } as object);
+		history.flush();
+		// ADM-APP-57.3
+		expect(subscriber).toHaveBeenCalledTimes(1);
+
+		window.history.replaceState(null, "", "#/media?folder=b");
+		await Promise.resolve();
+		// ADM-APP-57.4
+		expect([subscriber.mock.calls.length, place()]).toEqual([2, { pathname: "/media", search: "?folder=b" }]);
+
+		window.history.replaceState(null, "", "#/trash?folder=b");
+		await Promise.resolve();
+		// ADM-APP-57.5
+		expect([subscriber.mock.calls.length, place()]).toEqual([3, { pathname: "/trash", search: "?folder=b" }]);
+
+		history.destroy();
+		window.history.replaceState(null, "", "#/c/posts");
+		await Promise.resolve();
+		// ADM-APP-57.6
+		expect([window.history.replaceState === original, subscriber.mock.calls.length]).toEqual([true, 3]);
+	});
+});
