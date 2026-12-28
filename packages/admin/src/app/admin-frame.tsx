@@ -90,13 +90,16 @@ function SidebarPluginItem({
 	);
 }
 
-/** 메뉴 옆 개수: 컬렉션마다 모든 폴더의 글 수(초안 포함, 목록과 같게), 미디어 파일 수. 목록 조회의 `total`만 읽는다. */
-function useMenuCounts(collections: readonly string[]) {
+/**
+ * 메뉴 옆 개수: 컬렉션마다 모든 폴더의 글 수(초안 포함, 목록과 같게), 미디어 파일 수. 목록 조회의 `total`만 읽는다. 저장소가 없는
+ * 사이트의 서버는 미디어 조회를 거절하므로, 저장소가 있다고 확인한 뒤에만(`hasStorage`) 읽는다.
+ */
+function useMenuCounts(collections: readonly string[], hasStorage: boolean) {
 	const client = useAdminClient();
 	const entries = useQueries({
 		queries: collections.map((collection) => entryQueries.list(client, { collection, draft: true, limit: 1 })),
 	});
-	const media = useQuery(mediaQueries.list(client, { limit: 1 }));
+	const media = useQuery({ ...mediaQueries.list(client, { limit: 1 }), enabled: hasStorage });
 	const trash = useQuery(trashQueries.list(client));
 	const trashCount = trash.data?.length;
 	return {
@@ -116,7 +119,10 @@ function AdminSidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: (
 	const plugins = usePlugins();
 	const pluginPages = useMemo(() => resolvePluginPages(plugins), [plugins]);
 	const collections = Object.entries(schema.data?.collections ?? {});
-	const counts = useMenuCounts(collections.map(([name]) => name));
+	const counts = useMenuCounts(
+		collections.map(([name]) => name),
+		config.data?.storage !== undefined,
+	);
 
 	return (
 		<Sidebar

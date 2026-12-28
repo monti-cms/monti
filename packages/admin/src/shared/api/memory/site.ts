@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type {
 	CoreApiKey as ApiKey,
+	CoreOut,
 	Doc,
 	CoreMediaDetail as MediaDetail,
 	Schema,
@@ -83,8 +84,13 @@ export const schema: Handlers<"schema"> = {
 	},
 };
 
+/** 저장소가 있다는 표시. 서버의 저장소는 함수뿐이라 HTTP의 JSON에서는 `{}`로 온다. */
+const memoryStorage = {} as NonNullable<CoreOut<"config", "get">["storage"]>;
+
 export const config: Handlers<"config"> = {
-	get: (state) => ({ out: { name: state.siteName, dev: state.dev } }),
+	get: (state) => ({
+		out: { name: state.siteName, dev: state.dev, storage: state.storage ? memoryStorage : undefined },
+	}),
 	update: (state, input) => {
 		requireDev(state);
 		if (input.name.length === 0) {

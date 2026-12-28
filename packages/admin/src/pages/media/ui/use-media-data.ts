@@ -13,6 +13,7 @@ import {
 	type MediaOrder,
 	type MediaSort,
 } from "../../../entities/media/model/media-file.ts";
+import { configQueries } from "../../../entities/schema/api/queries.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import type { SearchChangeOptions } from "../../../shared/lib/search-change.ts";
@@ -33,6 +34,9 @@ export interface UseMediaDataInput {
 /** 미디어 목록 · 폴더 · 상세 조회, 필터·정렬 상태, 주소 복구 훅. */
 export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput) {
 	const client = useAdminClient();
+	// 저장소가 없는 사이트의 서버는 미디어 조회를 거절한다. 저장소가 있다고 확인한 뒤에만 읽는다.
+	const configQuery = useQuery(configQueries.get(client));
+	const hasStorage = configQuery.data?.storage !== undefined;
 	const [viewPrefs, setViewPrefs] = usePref("mediaView");
 	const [searchQuery, setSearchQuery] = useState("");
 	const [kind, setKind] = useState<MediaKind | "all">("all");
@@ -46,6 +50,7 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 	const listInput = buildMediaListInput({ folderId: currentFolderId, search: searchQuery, kind, sort, order });
 	const mediaQuery = useInfiniteQuery({
 		...mediaQueries.batches(client, listInput),
+		enabled: hasStorage,
 		placeholderData: (prev, prevQuery) => {
 			const prevInput = prevQuery?.queryKey[2] as MediaListInput | undefined;
 			if (!prevInput) return undefined;
@@ -62,7 +67,7 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 	}, [file, items]);
 	const detailQuery = useQuery({
 		...mediaQueries.detail(client, file ?? ""),
-		enabled: Boolean(file),
+		enabled: hasStorage && Boolean(file),
 		retry: false,
 		placeholderData: () => listedDetail,
 	});
@@ -94,15 +99,16 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 	const breadcrumbs = useMemo(() => folderPath(folders, folder), [folders, folder]);
 	const directFolders = useMemo(() => childFolders(folders, currentFolderId), [currentFolderId, folders]);
 
+	const configFailed = configQuery.isLoadingError;
 	const hasFilters = searchQuery.trim().length > 0 || kind !== "all";
 	const folderListing = useMemo<FolderListing>(() => {
 		if (hasFilters) return NO_LISTING;
 		const parentFolderId = breadcrumbs.at(-2)?.id ?? null;
 		return { inSubfolder: currentFolderId !== null, parentFolderId, folders: directFolders };
 	}, [breadcrumbs, currentFolderId, directFolders, hasFilters]);
-	const view = listingView({
+	const listed = listingView({
 		loading: mediaQuery.isPending || foldersQuery.isPending,
-		failed: mediaFailed || foldersQuery.isError,
+		failed: configFailed || mediaFailed || foldersQuery.isError,
 		correcting: place === "missing" || place === "unknown",
 		transitioning: isTransitioning,
 		filtering: hasFilters,
@@ -111,8 +117,11 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 		total,
 		childFolderCount: directFolders.length,
 	});
+	const view = configQuery.data !== undefined && !hasStorage ? "noStorage" : listed;
 	const refetchAll = () => {
-		if (mediaFailed || !foldersQuery.isError) void mediaQuery.refetch();
+		// 설정을 읽고 나면 파일 목록은 저절로 읽는다.
+		if (configFailed) void configQuery.refetch();
+		else if (mediaFailed || !foldersQuery.isError) void mediaQuery.refetch();
 		if (foldersQuery.isError) void foldersQuery.refetch();
 	};
 
@@ -155,6 +164,8 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 		folderListing,
 		isDetailNotFound,
 		view,
+		/** 저장소가 있다고 확인했는지. 그 전에는 파일을 올릴 수 없다. */
+		hasStorage,
 		/** 선택을 비우고 스크롤을 맨 위로 올리는 범위: 조회 조건 전체(폴더 · 검색 · 종류 · 정렬). */
 		selectionScope: scope,
 		refetchAll,

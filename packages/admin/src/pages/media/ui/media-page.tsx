@@ -1,4 +1,4 @@
-import { Button, Icon, PageShell, Toast } from "@monti-cms/ui";
+import { Button, Icon, PageHeader, PageShell, Toast } from "@monti-cms/ui";
 import { RotateCcw } from "lucide-react";
 import { useCallback, useRef } from "react";
 import type { Folder, MediaItem } from "../../../data/types.ts";
@@ -27,6 +27,7 @@ import {
 	MediaEmptyState,
 	MediaLoadingState,
 	MediaNoMatchState,
+	MediaNoStorageState,
 } from "./media-page-states.tsx";
 import { MediaTable } from "./media-table.tsx";
 import { useMediaActions } from "./use-media-actions.ts";
@@ -155,9 +156,21 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 	useStatusBarContext({ screen: "media" });
 	useStatusBarFloatingBar(selectedIds.size > 0);
 
+	const uploadDisabled = actions.uploadPending || !data.hasStorage;
+
+	if (data.view === "noStorage") {
+		return (
+			<MediaDropZone disabled onUploadFiles={actions.handleUploadFiles}>
+				<PageShell width="full" header={<PageHeader title={m.pages.media} />} flushBottom>
+					<MediaNoStorageState />
+				</PageShell>
+			</MediaDropZone>
+		);
+	}
+
 	return (
 		<>
-			<MediaDropZone disabled={actions.uploadPending} onUploadFiles={actions.handleUploadFiles}>
+			<MediaDropZone disabled={uploadDisabled} onUploadFiles={actions.handleUploadFiles}>
 				<PageShell
 					width="full"
 					sidePanel={sidePanel}
@@ -172,7 +185,7 @@ function MediaPageBody({ folder, file, onSearchChange, onOpenEntry }: MediaPageP
 							sort={data.sort}
 							order={data.order}
 							view={data.viewPrefs.view}
-							pending={actions.uploadPending}
+							pending={uploadDisabled}
 							onSelectFolder={handleSelectFolder}
 							onSearchSubmit={data.submitSearch}
 							onSelectKind={data.selectKind}

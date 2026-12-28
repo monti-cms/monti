@@ -110,6 +110,7 @@ function defaultFixtures(): Fixtures {
 	return {
 		siteName: "Monti 블로그",
 		dev: true,
+		storage: true,
 		siteRules: RULES,
 		admin: { id: idOf(9, 1), email: "admin@example.dev" },
 		schema: schemaOf(DEFAULT_LOCALES),
@@ -177,6 +178,7 @@ function emptyFixtures(): Fixtures {
 	return {
 		siteName: "Monti 블로그",
 		dev: true,
+		storage: true,
 		siteRules: { voice: "", localeInUrl: "translated" },
 		admin: { id: idOf(9, 1), email: "admin@example.dev" },
 		schema: schemaOf(DEFAULT_LOCALES),
