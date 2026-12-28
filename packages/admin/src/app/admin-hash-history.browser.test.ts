@@ -8,7 +8,7 @@ afterEach(() => {
 });
 
 describe("createAdminHashHistory", () => {
-	it("ADM-APP-57 createAdminHashHistory는 해시 안 경로와 쿼리가 바뀌지 않은 호스트 window.history.replaceState 호출에는 구독자에게 동기 알림을 보내지 않고, 해시 변경과 자체 history.replace는 반영한다", async () => {
+	it("ADM-APP-57 createAdminHashHistory는 해시 안 경로와 쿼리가 바뀌지 않은 호스트 window.history.replaceState 호출에는 구독자에게 알림을 보내지 않고, 해시 변경은 커밋 이후 마이크로태스크로 안전하게 반영하며 대기 중인 관리자 이동을 덮어쓰지 않는다", async () => {
 		window.history.replaceState(null, "", "#/media?folder=a");
 		const original = window.history.replaceState;
 		const history = createAdminHashHistory();
@@ -29,20 +29,60 @@ describe("createAdminHashHistory", () => {
 		// ADM-APP-57.3
 		expect(subscriber).toHaveBeenCalledTimes(1);
 
+		const during: number[] = [];
 		window.history.replaceState(null, "", "#/media?folder=b");
+		during.push(subscriber.mock.calls.length);
 		await Promise.resolve();
 		// ADM-APP-57.4
-		expect([subscriber.mock.calls.length, place()]).toEqual([2, { pathname: "/media", search: "?folder=b" }]);
+		expect([during, subscriber.mock.calls.length, place()]).toEqual([
+			[1],
+			2,
+			{ pathname: "/media", search: "?folder=b" },
+		]);
 
 		window.history.replaceState(null, "", "#/trash?folder=b");
+		during.push(subscriber.mock.calls.length);
 		await Promise.resolve();
 		// ADM-APP-57.5
-		expect([subscriber.mock.calls.length, place()]).toEqual([3, { pathname: "/trash", search: "?folder=b" }]);
+		expect([during, subscriber.mock.calls.length, place()]).toEqual([
+			[1, 2],
+			3,
+			{ pathname: "/trash", search: "?folder=b" },
+		]);
 
+		history.replace("/c/posts");
+		window.history.replaceState(null, "", "#/settings/site");
+		await new Promise((resolve) => setTimeout(resolve));
+		// ADM-APP-57.6
+		expect([window.location.hash, place()]).toEqual(["#/settings/site", { pathname: "/settings/site", search: "" }]);
+
+		const notified = subscriber.mock.calls.length;
 		history.destroy();
 		window.history.replaceState(null, "", "#/c/posts");
 		await Promise.resolve();
-		// ADM-APP-57.6
-		expect([window.history.replaceState === original, subscriber.mock.calls.length]).toEqual([true, 3]);
+		// ADM-APP-57.7
+		expect([window.history.replaceState === original, subscriber.mock.calls.length]).toEqual([true, notified]);
+	});
+
+	it("회귀: 호스트가 덮어쓴 함수로 해시를 바꾸면, 대기 중이던 관리자 이동은 호스트에 알려지지 않는다", async () => {
+		window.history.replaceState(null, "", "#/media");
+		const history = createAdminHashHistory();
+		const beneath = window.history.replaceState;
+		const seen: unknown[] = [];
+		// Next.js처럼 주소를 먼저 받아 적고 아래 함수를 부른다.
+		window.history.replaceState = (data, unused, url) => {
+			seen.push(url);
+			beneath.call(window.history, data, unused, url);
+		};
+		history.push("/c/posts");
+		window.history.replaceState(null, "", "#/settings/site");
+		await new Promise((resolve) => setTimeout(resolve));
+		expect([
+			seen[0],
+			seen.some((url) => String(url).includes("#/c/posts")),
+			window.location.hash,
+			history.location.pathname,
+		]).toEqual(["#/settings/site", false, "#/settings/site", "/settings/site"]);
+		history.destroy();
 	});
 });

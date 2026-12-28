@@ -1,14 +1,20 @@
 import { createBrowserHistory } from "@tanstack/react-router";
 
 /** 해시 안의 주소: 경로와 쿼리. */
-function readHash() {
-	const raw = window.location.hash.startsWith("#") ? window.location.hash.slice(1) : "/";
+function readHash(hash = window.location.hash) {
+	const raw = hash.startsWith("#") ? hash.slice(1) : "/";
 	// `//`로 시작하면 라우터가 주소가 아니라 다른 사이트의 이름으로 읽어 처음부터 멈춘다. 앞의 `/`는 늘 하나로 둔다.
 	const href = `/${raw.replace(/^[/\\]+/, "")}`;
 	const queryIndex = href.indexOf("?");
 	const pathname = queryIndex === -1 ? href : href.slice(0, queryIndex) || "/";
 	const search = queryIndex === -1 ? "" : href.slice(queryIndex);
 	return { href, pathname, search };
+}
+
+/** 이 주소로 고쳐 쓰면 해시 안의 주소가 바뀌는지. 주소를 안 주면 그대로이고, 못 읽는 주소는 브라우저가 거절한다. */
+function changesHash(url: string | URL | null | undefined): boolean {
+	const base = document.baseURI;
+	return url != null && URL.canParse(url, base) && readHash(new URL(url, base).hash).href !== readHash().href;
 }
 
 /**
@@ -20,7 +26,8 @@ function readHash() {
  * 같은 까닭으로 그 자리가 아니라 고치던 일이 끝난 뒤(마이크로태스크)에 알린다.
  */
 export function createAdminHashHistory() {
-	const original = window.history.replaceState;
+	const originalPush = window.history.pushState.bind(window.history);
+	const original = window.history.replaceState.bind(window.history);
 	const history = createBrowserHistory({
 		parseLocation: () => {
 			const state = (window.history.state ?? { __TSR_index: 0, key: "init", __TSR_key: "init" }) as {
@@ -47,11 +54,21 @@ export function createAdminHashHistory() {
 			history.flush();
 			notifying.call(window.history, window.history.state, "");
 		});
-	window.history.replaceState = function replaceState(...args) {
-		const before = readHash().href;
-		original.apply(window.history, args);
-		const ownWrite = history._ignoreSubscribers === true;
-		if (!ownWrite && readHash().href !== before) notifyLater();
+	/**
+	 * 라우터가 아직 주소에 적지 않은 이동을 지금 적는다. 나중에 적히면 호스트가 바꾼 해시를 덮는다. 곧바로 호스트의 주소로 바뀌므로
+	 * 브라우저의 원래 함수로 적는다. Next.js가 덮어쓴 함수로 적으면 Next.js가 이 옛 주소를 새 주소로 알고 되돌려 놓는다.
+	 */
+	const settlePending = () => {
+		const { pushState, replaceState } = window.history;
+		Object.assign(window.history, { pushState: originalPush, replaceState: original });
+		history.flush();
+		Object.assign(window.history, { pushState, replaceState });
+	};
+	window.history.replaceState = function replaceState(data, unused, url) {
+		const moves = !history._ignoreSubscribers && changesHash(url);
+		if (moves) settlePending();
+		original(data, unused, url);
+		if (moves) notifyLater();
 	};
 	return history;
 }
