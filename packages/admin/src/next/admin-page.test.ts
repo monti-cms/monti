@@ -15,7 +15,7 @@ const robots = expect.objectContaining({
 
 describe("AdminPage 핵심 요구사항", () => {
 	it("ADM-NXT-63 관리자 페이지는 검색 차단 메타 태그, 첫 그림 전 화면 모드 스크립트, 직렬화 옵션을 받은 기본 클라이언트 앱을 렌더링한다", () => {
-		const elements = elementsOf(AdminPage({ baseUrl: "/cms/api", credentials: "include" }));
+		const elements = elementsOf(AdminPage({ baseUrl: "/cms/api", basePath: "/cms", credentials: "include" }));
 		const script = elements.findIndex((element) => element.type === "script");
 		const app = elements.findIndex((element) => element.type === AdminApp);
 		// ADM-NXT-63.1
@@ -26,7 +26,7 @@ describe("AdminPage 핵심 요구사항", () => {
 			beforeApp: true,
 		});
 		// ADM-NXT-63.3
-		expect(elements[app]?.props).toStrictEqual({ baseUrl: "/cms/api", credentials: "include" });
+		expect(elements[app]?.props).toStrictEqual({ baseUrl: "/cms/api", basePath: "/cms", credentials: "include" });
 	});
 
 	it("ADM-NXT-64 플러그인을 쓰는 사이트가 클라이언트 자식을 넘기면 기본 앱 대신 그 자식을 메타 태그와 스크립트 뒤에 렌더링한다", () => {
