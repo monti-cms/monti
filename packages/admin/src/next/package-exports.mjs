@@ -8,8 +8,13 @@ export function isPackageName(name) {
 	return typeof name === "string" && PACKAGE_NAME.test(name);
 }
 
+/** 읽을 수 있는 길에 있는 파일인지. 돌고 도는 링크나 권한 때문에 볼 수 없으면 Node와 Tailwind처럼 없는 것으로 본다. */
 function isFile(file) {
-	return statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
+	try {
+		return statSync(file).isFile();
+	} catch {
+		return false;
+	}
 }
 
 /** `from`에서 위로 올라가며 `node_modules`에서 찾은 패키지 폴더. `./package.json`을 내보내지 않는 패키지도 찾도록 파일로 찾는다. */
@@ -111,9 +116,14 @@ function starOf(key, subpath) {
 	return subpath.slice(prefix.length, subpath.length - suffix.length);
 }
 
-/** 폴더 `dir`이나 그 위의 가장 가까운 `package.json`이 있는 폴더와 그 내용. JSON이 아니면 던진다. */
+/** 폴더 `dir`이나 그 위의 가장 가까운 `package.json`이 있는 폴더와 그 내용. JSON이 아니면 던지고, 읽을 수 없으면 Tailwind처럼 더 위를 본다. */
 function nearestManifest(dir) {
-	if (isFile(path.join(dir, "package.json"))) return { root: dir, manifest: readManifest(dir) };
+	try {
+		return { root: dir, manifest: readManifest(dir) };
+	} catch (error) {
+		// 파일 시스템 오류에만 `code`가 있다.
+		if (error.code === undefined) throw error;
+	}
 	const parent = path.dirname(dir);
 	return parent === dir ? undefined : nearestManifest(parent);
 }

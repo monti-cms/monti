@@ -1,6 +1,16 @@
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync } from "node:fs";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	renameSync,
+	rmSync,
+	statSync,
+	symlinkSync,
+	utimesSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -600,6 +610,11 @@ describe("플러그인 자동 연결 회귀: exports와 별칭", () => {
 			"./broken",
 			"./broken/real.css",
 			"./empty",
+			"./looped",
+			"./looped/real.css",
+			"./looped/loop.css",
+			"./locked",
+			"./locked/real.css",
 			"./admin.css/none",
 		];
 		const patterns = [
@@ -655,13 +670,22 @@ describe("플러그인 자동 연결 회귀: exports와 별칭", () => {
 			"broken/real.css": "",
 			"empty/package.json": "null",
 			"empty/index.css": "",
+			"looped/index.css": "",
+			"looped/real.css": "",
+			"locked/package.json": '{ "style": "./none.css" }',
+			"locked/index.css": "",
+			"locked/real.css": "",
 		};
 		// 해석기가 `package.json`을 기억하므로 대상마다 다른 패키지로 둔다.
 		const all: Record<string, unknown>[] = [...targets.map((target) => ({ "./admin.css": target })), ...patterns];
 		const cases = all.map((exported, index) => ({ name: `styled-${index}`, exported }));
 		for (const { name, exported } of cases) {
 			installPlugin(cwd, name, exported);
-			writeFiles(path.join(cwd, "node_modules", name), files);
+			const dir = path.join(cwd, "node_modules", name);
+			writeFiles(dir, files);
+			// 읽으면 `ELOOP`(저 자신을 가리키는 링크)와 `EACCES`(읽을 수 없는 파일)가 난다.
+			for (const file of ["package.json", "loop.css"]) symlinkSync(file, path.join(dir, "looped", file));
+			chmodSync(path.join(dir, "locked/package.json"), 0o000);
 		}
 		writeFiles(cwd, { "monti.config.ts": configText(cases.map(({ name }) => name)) });
 
@@ -683,6 +707,8 @@ describe("플러그인 자동 연결 회귀: exports와 별칭", () => {
 			'{"./admin.css":"./main"}': true,
 			'{"./admin.css":"./same"}': true,
 			'{"./admin.css":"./broken"}': false,
+			'{"./admin.css":"./looped/real.css"}': true,
+			'{"./admin.css":"./locked/real.css"}': true,
 			'{"./*.css":"./src/*.css"}': true,
 		});
 	});
