@@ -134,4 +134,72 @@ describe("createAdminBrowserHistory", () => {
 		]);
 		window.history.replaceState = originals[1] as History["replaceState"];
 	});
+
+	it("회귀: 주소가 바뀌었다는 알림을 받는 중에 연결을 바꿔도, 이전 히스토리의 이동은 새 연결의 주소와 자리를 덮지 않는다", async () => {
+		window.history.replaceState(null, "", "/admin/media");
+		const old = createAdminBrowserHistory();
+		let next: ReturnType<typeof createAdminBrowserHistory> | undefined;
+		old.subscribe(() => {
+			if (next !== undefined) return;
+			old.destroy();
+			next = createAdminBrowserHistory();
+		});
+		window.history.replaceState(null, "", "/cms/c/posts");
+		await settle();
+		old.replace("/admin/trash");
+		old.push("/admin/trash");
+		await settle();
+		const places = [window.location.pathname, next?.location.pathname];
+		next?.destroy();
+		expect(places).toEqual(["/cms/c/posts", "/cms/c/posts"]);
+	});
+
+	it("회귀: 호스트가 이전 관리자의 함수를 받아 두었다가 되돌려도 지금 관리자는 주소를 계속 따라가고, 모두 내려가면 원래 함수로 돌아간다", async () => {
+		window.history.replaceState(null, "", "/admin/media");
+		const originals = [window.history.pushState, window.history.replaceState];
+		const functions = () => [window.history.pushState, window.history.replaceState];
+		const first = createAdminBrowserHistory();
+		const captured = { pushState: window.history.pushState, replaceState: window.history.replaceState };
+		const hostCalls = vi.fn();
+		const hostPatch = {
+			pushState: (...args: Parameters<History["pushState"]>) => {
+				hostCalls(args[2]);
+				captured.pushState.apply(window.history, args);
+			},
+			replaceState: (...args: Parameters<History["replaceState"]>) => {
+				hostCalls(args[2]);
+				captured.replaceState.apply(window.history, args);
+			},
+		};
+		Object.assign(window.history, hostPatch);
+		first.destroy();
+		const afterFirst = functions();
+
+		const second = createAdminBrowserHistory();
+		const subscriber = vi.fn();
+		second.subscribe(subscriber);
+		const moveTo = async (path: string) => {
+			subscriber.mockClear();
+			hostCalls.mockClear();
+			window.history.replaceState(null, "", path);
+			await settle();
+			return [window.location.pathname, second.location.pathname, subscriber.mock.calls.length, hostCalls.mock.calls];
+		};
+		const beforeRestore = await moveTo("/admin/trash");
+		Object.assign(window.history, captured);
+		const afterRestore = await moveTo("/admin/c/posts");
+		window.history.pushState(null, "", "/admin/tools/keys");
+		await settle();
+		const pushed = second.location.pathname;
+		second.destroy();
+
+		// 호스트의 함수가 위에 남아 있으면 건드리지 않는다.
+		expect(afterFirst).toEqual([hostPatch.pushState, hostPatch.replaceState]);
+		expect(beforeRestore).toEqual(["/admin/trash", "/admin/trash", 1, [["/admin/trash"]]]);
+		expect(afterRestore).toEqual(["/admin/c/posts", "/admin/c/posts", 1, []]);
+		expect(pushed).toBe("/admin/tools/keys");
+		expect(functions()).toEqual(originals);
+		window.history.replaceState({ host: 1 }, "", "/admin/media");
+		expect([window.location.pathname, window.history.state]).toEqual(["/admin/media", { host: 1 }]);
+	});
 });
