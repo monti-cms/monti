@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { screenModeScript } from "../screen-mode.ts";
@@ -28,8 +29,8 @@ const monti = {
 export const { GET, POST, PATCH, DELETE } = adminRoute(monti, { basePath: "/admin/api" });`,
 };
 
-let dir: string;
-let server: ChildProcess;
+let dir: string | undefined;
+let server: ChildProcess | undefined;
 let origin: string;
 
 /** 개발 서버가 뜨며 적는 주소. 뜨지 못하고 끝나면 그때까지의 출력을 싣고 실패한다. */
@@ -43,8 +44,20 @@ function originOf(child: ChildProcess): Promise<string> {
 		};
 		child.stdout?.on("data", read);
 		child.stderr?.on("data", read);
+		child.once("error", reject);
 		child.once("exit", () => reject(new Error(`Next.js가 뜨지 못했다: ${output}`)));
 	});
+}
+
+/** 서버를 끝낸다. 스스로 끝나지 않으면 강제로 끝내고, 그래도 끝났다는 소식이 없으면 더 기다리지 않는다. */
+async function stop(child: ChildProcess): Promise<void> {
+	// 시작하지 못했거나 이미 끝났다.
+	if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return;
+	const exited = new Promise((resolve) => child.once("exit", resolve));
+	for (const signal of ["SIGTERM", "SIGKILL"] as const) {
+		child.kill(signal);
+		if (await Promise.race([exited.then(() => true), sleep(5_000, false)])) return;
+	}
 }
 
 beforeAll(async () => {
@@ -63,13 +76,12 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-	if (server.exitCode === null && server.signalCode === null) {
-		const exited = new Promise((resolve) => server.once("exit", resolve));
-		server.kill("SIGTERM");
-		await exited;
+	try {
+		if (server !== undefined) await stop(server);
+	} finally {
+		if (dir !== undefined) rmSync(dir, { recursive: true, force: true });
 	}
-	rmSync(dir, { recursive: true, force: true });
-});
+}, 15_000);
 
 describe("관리자 페이지와 API의 라우트 매칭", () => {
 	it("ADM-NXT-72 Next.js App Router에서 app/admin/[[...path]]/page.tsx와 app/admin/api/[...path]/route.ts를 함께 두면 화면 URL 직접 요청은 관리자 페이지로, /admin/api/session은 API 핸들러로 매칭된다", async () => {
