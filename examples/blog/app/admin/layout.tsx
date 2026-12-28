@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import config from "@/monti.config";
-import "./admin.css";
+import "@monti-cms/admin/styles.css";
 
 export const metadata = { title: `관리자 · ${config.name}` };
 
