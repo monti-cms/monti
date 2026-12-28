@@ -21,9 +21,9 @@ function redirectTo(path: string): Response {
 	return new Response(null, { status: 307, headers: { ...NO_STORE, location: path } });
 }
 
-/** `pathname`이 미리보기 진입(`<base>/preview`)인지 종료(`<base>/preview/exit`)인지. 끝 슬래시 하나는 봐준다. */
+/** `pathname`이 미리보기 진입(`<base>/preview`)인지 종료(`<base>/preview/exit`)인지. Next.js처럼 이어진 슬래시는 하나로, 끝 슬래시는 없는 것으로 본다. */
 function previewAction(pathname: string, base: string): "enter" | "exit" | null {
-	const path = pathname.replace(/\/$/, "");
+	const path = pathname.replace(/\/{2,}/g, "/").replace(/\/$/, "");
 	if (path === `${base}/preview`) return "enter";
 	return path === `${base}/preview/exit` ? "exit" : null;
 }

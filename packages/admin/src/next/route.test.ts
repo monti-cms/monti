@@ -509,12 +509,13 @@ describe("adminRoute 경계 · 방어 검증", () => {
 			"https://evil.example/x",
 			"/api/preview?path=/",
 			"/api/preview/exit",
+			"/api//preview/exit",
 			"/x/../api/preview",
 		].map((path) => previewSite({ post: () => path }, draftOf()));
 		const sites = [slugless, ...dotted, ...returned];
 		const responses = await Promise.all(sites.map(({ handlers }) => handlers.GET(enter(`id=${ID}&locale=ko`))));
 		// ADM-NXT-70.1
-		expect(refusals(responses)).toEqual(Array(8).fill([400, true]));
+		expect(refusals(responses)).toEqual(Array(9).fill([400, true]));
 		// ADM-NXT-70.2
 		expect(draft.enable).not.toHaveBeenCalled();
 	});
