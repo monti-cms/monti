@@ -31,12 +31,19 @@ function previewAction(pathname: string, base: string): "enter" | "exit" | null 
 const badPath = () => refuse(400, "BAD_REQUEST", "미리보기로 열 수 없는 경로다");
 const internalError = () => refuse(500, "INTERNAL_ERROR", "서버 내부 오류가 발생했다");
 
+/** 초안 모드를 바꾼 뒤 보낼 이 사이트의 경로. 안전하지 않거나 미리보기 주소로 되돌아오면 `null`이다. */
+function pagePath(value: string, base: string, url: URL): string | null {
+	const path = localPath(value);
+	return path === null || previewAction(new URL(path, url).pathname, base) !== null ? null : path;
+}
+
 /** 미리보기로 열 것: 경로(`?path=`)이거나 글의 한 언어(`?id=&locale=`). 둘을 섞었거나 빠진 값이 있으면 `null`이다. */
-function previewQuery({ searchParams }: URL): { path: string } | { id: string; locale: string } | null {
+function previewQuery(base: string, url: URL): { path: string } | { id: string; locale: string } | null {
+	const { searchParams } = url;
 	const id = searchParams.get("id");
 	const locale = searchParams.get("locale");
 	if (id === null && locale === null) {
-		const path = localPath(searchParams.get("path") ?? "");
+		const path = pagePath(searchParams.get("path") ?? "", base, url);
 		return path === null ? null : { path };
 	}
 	return id && locale && !searchParams.has("path") ? { id, locale } : null;
@@ -55,8 +62,7 @@ function fillPattern(pattern: string, { id, locale, slug }: PreviewEntry): strin
 
 /** 설정이 정한 글의 주소. 이 사이트의 안전한 경로가 아니거나 미리보기 주소로 되돌아오면 `null`이다. */
 function targetPath(target: PreviewTarget, entry: PreviewEntry, base: string, url: URL): string | null {
-	const path = localPath((typeof target === "string" ? fillPattern(target, entry) : target(entry)) ?? "");
-	return path === null || previewAction(new URL(path, url).pathname, base) !== null ? null : path;
+	return pagePath((typeof target === "string" ? fillPattern(target, entry) : target(entry)) ?? "", base, url);
 }
 
 /** 글을 읽지 못한 까닭의 거절 응답. 오류의 원문은 싣지 않는다. */
@@ -89,7 +95,7 @@ async function enterPreview(
 	request: Request,
 	url: URL,
 ): Promise<Response> {
-	const query = previewQuery(url);
+	const query = previewQuery(base, url);
 	if (query === null) return badPath();
 	const token = readCookie(request.headers.get("cookie"), cookieName);
 	if (token === undefined) return refuse(401, "UNAUTHORIZED", "로그인이 필요하다");
@@ -110,16 +116,14 @@ function refererPath(request: Request, origin: string): string | null {
 	const referer = request.headers.get("referer");
 	if (referer === null || !URL.canParse(referer)) return null;
 	const from = new URL(referer);
-	return from.origin === origin ? localPath(`${from.pathname}${from.search}`) : null;
+	return from.origin === origin ? `${from.pathname}${from.search}` : null;
 }
 
 /** 초안 모드를 끄고 `?path=`로, 없으면 보던 페이지로 돌려보낸다. 안전하지 않거나 미리보기 주소로 되돌아오는 경로는 `/`로 바꾼다. */
 async function exitPreview(base: string, request: Request, url: URL): Promise<Response> {
 	(await draftMode()).disable();
 	const asked = url.searchParams.get("path");
-	const path = asked === null ? refererPath(request, url.origin) : localPath(asked);
-	if (path === null || previewAction(new URL(path, url).pathname, base) !== null) return redirectTo("/");
-	return redirectTo(path);
+	return redirectTo(pagePath(asked ?? refererPath(request, url.origin) ?? "/", base, url) ?? "/");
 }
 
 /**

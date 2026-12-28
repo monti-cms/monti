@@ -520,6 +520,21 @@ describe("adminRoute 경계 · 방어 검증", () => {
 		expect(draft.enable).not.toHaveBeenCalled();
 	});
 
+	it("회귀: 미리보기 주소로 되돌아오는 ?path=는 세션을 확인하지 않고 400으로 거절한다", async () => {
+		const { sessionGet, handlers } = previewSite({}, draftOf());
+		const paths = [
+			"/api/preview",
+			"/api/preview/exit",
+			"/api//preview/exit",
+			"/x/../api/preview?path=/",
+			"/api//preview/",
+		];
+		const responses = await Promise.all(paths.map((path) => handlers.GET(enter(`path=${encodeURIComponent(path)}`))));
+		expect(refusals(responses)).toEqual(Array(paths.length).fill([400, true]));
+		expect(sessionGet).not.toHaveBeenCalled();
+		expect(draft.enable).not.toHaveBeenCalled();
+	});
+
 	it("ADM-NXT-71 entries.get 조회 오류나 preview 함수 예외가 나면 알맞은 상태 코드로 응답하고 내부 원문을 숨긴 채 초안 모드를 켜지 않는다", async () => {
 		const throwing = (error: Error) => () => {
 			throw error;
