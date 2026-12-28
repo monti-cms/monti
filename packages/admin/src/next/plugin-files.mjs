@@ -1,13 +1,17 @@
 import { randomUUID } from "node:crypto";
 import {
+	closeSync,
+	constants,
 	existsSync,
 	lstatSync,
 	mkdirSync,
+	openSync,
 	readdirSync,
 	readFileSync,
+	realpathSync,
 	renameSync,
 	rmdirSync,
-	rmSync,
+	unlinkSync,
 	writeFileSync,
 } from "node:fs";
 import path from "node:path";
@@ -20,42 +24,98 @@ const TIMEOUT_MS = 30_000;
 const BUSY_CODES = new Set(["EEXIST", "ENOTEMPTY", "EPERM", "EACCES"]);
 /** 잠금 주인의 이름표: `<프로세스 번호>-<UUID>`. */
 const HOLDER = /^(\d+)-[\da-f-]{36}$/;
+/** 경로의 마지막 칸이 심볼릭 링크면 커널이 열기를 거절하게 하는 값. Windows에는 없다. */
+const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
+const READ = constants.O_RDONLY | NO_FOLLOW;
+/** 새 파일로만 연다. 그 자리에 무엇이든(링크도) 있으면 열리지 않는다. */
+const CREATE = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | NO_FOLLOW;
 
 function assertNoSymlink(files) {
 	const link = files.find((file) => lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink());
 	if (link !== undefined) throw new Error(`심볼릭 링크를 거쳐서는 쓰지 않는다: ${link}`);
 }
 
-/** `outDir`이 프로젝트 안에 있고, 거기까지의 폴더와 잠금에 심볼릭 링크가 없는지 본다. */
-function assertFolder(cwd, outDir) {
-	const relative = path.relative(cwd, outDir);
+function assertInside(cwd, dir) {
+	const relative = path.relative(cwd, dir);
 	if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
-		throw new Error(`outDir은 프로젝트 안의 폴더여야 한다: ${outDir}`);
+		throw new Error(`outDir은 프로젝트 안의 폴더여야 한다: ${dir}`);
 	}
-	const parts = relative.split(path.sep).filter((part) => part !== "");
-	const folders = parts.map((_part, index) => path.join(cwd, ...parts.slice(0, index + 1)));
-	assertNoSymlink([...folders, path.join(outDir, LOCK_NAME)]);
+	return relative;
+}
+
+/**
+ * `outDir`을 만들고, 링크를 모두 푼 실제 경로와 그 폴더가 그대로인지 보는 `verify`를 돌려준다. Node에는 연 폴더를 기준으로 파일을 여는
+ * `openat`이 없으므로, 뒤로는 이 경로만 쓰고 만지기 직전과 연 직후에 `verify`로 다시 본다.
+ */
+function openFolder(cwd, outDir) {
+	const parts = assertInside(cwd, outDir)
+		.split(path.sep)
+		.filter((part) => part !== "");
+	assertNoSymlink(parts.map((_part, index) => path.join(cwd, ...parts.slice(0, index + 1))));
+	mkdirSync(outDir, { recursive: true });
+	const dir = realpathSync(outDir);
+	assertInside(realpathSync(cwd), dir);
+	const { dev, ino } = lstatSync(dir, { bigint: true });
+	const verify = () => {
+		const now = lstatSync(dir, { bigint: true });
+		if (realpathSync(dir) !== dir || now.dev !== dev || now.ino !== ino) {
+			throw new Error(`쓰는 도중 출력 폴더가 심볼릭 링크나 다른 폴더로 바뀌었다: ${dir}`);
+		}
+		assertNoSymlink([path.join(dir, LOCK_NAME)]);
+	};
+	return { dir, verify };
+}
+
+function readText(file) {
+	const fd = openSync(file, READ);
+	try {
+		return readFileSync(fd, "utf8");
+	} finally {
+		closeSync(fd);
+	}
 }
 
 function hasText(file, text) {
 	try {
-		return readFileSync(file, "utf8") === text;
+		return readText(file) === text;
 	} catch (error) {
 		if (error.code === "ENOENT") return false;
 		throw error;
 	}
 }
 
-/** 읽는 쪽이 쓰다 만 파일을 보지 않도록 옆에 쓰고 이름을 바꾼다. */
-function replaceFile(file, text) {
-	const temporary = `${file}.${randomUUID()}.tmp`;
+function removeFile(file) {
 	try {
-		writeFileSync(temporary, text);
-		renameSync(temporary, file);
+		unlinkSync(file);
 	} catch (error) {
-		rmSync(temporary, { force: true });
+		if (error.code !== "ENOENT") throw error;
+	}
+}
+
+/** 새 파일 `file`에 쓰고 `then`을 돌린다. 여는 사이 폴더가 바뀌었으면 글을 쓰지 않는다. 실패하면 방금 만든 그 파일만 지운다. */
+function createFile(file, text, verify, then = () => {}) {
+	const fd = openSync(file, CREATE);
+	try {
+		try {
+			verify();
+			writeFileSync(fd, text);
+		} finally {
+			closeSync(fd);
+		}
+		then();
+	} catch (error) {
+		removeFile(file);
 		throw error;
 	}
+}
+
+/** 읽는 쪽이 쓰다 만 파일을 보지 않도록 옆에 쓰고 이름을 바꾼다. */
+function replaceFile(file, text, verify) {
+	const temporary = `${file}.${randomUUID()}.tmp`;
+	createFile(temporary, text, verify, () => {
+		verify();
+		renameSync(temporary, file);
+	});
 }
 
 /** 이름표의 주인이 이미 끝난 프로세스인지. 끝났다고 확인된 것만 참이다(이름표가 아니거나 남의 프로세스라 알 수 없으면 거짓). */
@@ -70,13 +130,13 @@ function isDead(holder) {
 	}
 }
 
-/** 잠금에서 `isGone`인 주인의 이름표를 지우고, 주인이 없으면 잠금 폴더도 지운다. 이름표를 콕 집어 지우므로 그새 쥔 새 주인은 건드리지 않는다. */
+/** 잠금에서 `isGone`인 주인의 이름표를 지우고, 비었으면 잠금 폴더도 지운다. 이름표를 콕 집어 지우므로 그새 쥔 새 주인이나 다른 파일은 건드리지 않는다. */
 function clearLock(lock, isGone) {
 	try {
-		for (const holder of readdirSync(lock)) if (isGone(holder)) rmSync(path.join(lock, holder), { force: true });
+		for (const holder of readdirSync(lock)) if (isGone(holder)) unlinkSync(path.join(lock, holder));
 		rmdirSync(lock);
 	} catch (error) {
-		// 주인이 있거나(비어 있지 않음) 그새 사라졌다. 어느 쪽이든 다시 쥐어 본다.
+		// 다른 것이 들어 있거나 그새 사라졌다. 어느 쪽이든 더 할 일이 없다.
 		if (error.code !== "ENOENT" && !BUSY_CODES.has(error.code)) throw error;
 	}
 }
@@ -96,19 +156,20 @@ function tryAcquire(mine, lock) {
  * 여러 프로세스 가운데 하나씩만 `run`을 돌린다. 살아 있는 주인의 잠금은 아무리 오래돼도 빼앗지 않고, 기다리다 안 되면 던진다. 기다리는 사이
  * 폴더가 바뀔 수 있으므로 만지기 직전마다 `verify`로 다시 본다. `run`은 쓰기 직전마다 부를 확인 함수(폴더와 잠금)를 받는다.
  */
-async function withLock(outDir, verify, run) {
-	const lock = path.join(outDir, LOCK_NAME);
+async function withLock({ dir, verify }, run) {
+	const lock = path.join(dir, LOCK_NAME);
 	const holder = `${process.pid}-${randomUUID()}`;
 	const mine = `${lock}.${holder}`;
 	const deadline = Date.now() + TIMEOUT_MS;
 	verify();
 	mkdirSync(mine);
 	try {
-		writeFileSync(path.join(mine, holder), "");
+		createFile(path.join(mine, holder), "", verify);
 		while (!tryAcquire(mine, lock)) {
 			if (Date.now() > deadline) {
 				throw new Error(`다른 프로세스가 잠금을 놓지 않는다. 쓰는 프로세스가 없으면 이 폴더를 지운다: ${lock}`);
 			}
+			verify();
 			clearLock(lock, isDead);
 			await sleep(RETRY_MS);
 			verify();
@@ -118,19 +179,18 @@ async function withLock(outDir, verify, run) {
 			if (!existsSync(path.join(lock, holder))) throw new Error(`쓰는 도중 잠금을 잃었다: ${lock}`);
 		});
 	} finally {
-		release({ verify, mine, lock, holder });
+		release({ verify, folders: [mine, lock], holder });
 	}
 }
 
 /** 내 이름표와 잠금을 치운다. 폴더가 그새 링크로 바뀌었으면 따라가지 않도록 그대로 둔다. */
-function release({ verify, mine, lock, holder }) {
+function release({ verify, folders, holder }) {
 	try {
 		verify();
 	} catch {
 		return;
 	}
-	rmSync(mine, { recursive: true, force: true });
-	clearLock(lock, (name) => name === holder);
+	for (const folder of folders) clearLock(folder, (name) => name === holder);
 }
 
 /**
@@ -138,18 +198,17 @@ function release({ verify, mine, lock, holder }) {
  * 동시에 쓰는 프로세스가 있어도 마지막에 남는 파일들은 한 프로세스가 쓴 것이다.
  */
 export async function writePluginFiles(cwd, outDir, files) {
-	const entries = Object.entries(files).map(([name, text]) => [path.join(outDir, name), text]);
-	const verify = () => assertFolder(cwd, outDir);
+	const folder = openFolder(cwd, outDir);
+	const entries = Object.entries(files).map(([name, text]) => [path.join(folder.dir, name), text]);
 	const verifyFiles = () => assertNoSymlink(entries.map(([file]) => file));
-	verify();
+	folder.verify();
 	verifyFiles();
 	if (entries.every(([file, text]) => hasText(file, text))) return;
-	mkdirSync(outDir, { recursive: true });
-	await withLock(outDir, verify, (verifyOwned) => {
+	await withLock(folder, (verifyOwned) => {
 		for (const [file, text] of entries) {
 			verifyOwned();
 			verifyFiles();
-			if (!hasText(file, text)) replaceFile(file, text);
+			if (!hasText(file, text)) replaceFile(file, text, verifyOwned);
 		}
 	});
 }

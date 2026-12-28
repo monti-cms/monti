@@ -307,6 +307,70 @@ describe("플러그인 자동 연결 회귀: 잠금과 심볼릭 링크", () => 
 		expect({ code, outside: readdirSync(outside) }).toEqual({ code: 5, outside: [] });
 	});
 
+	it("임시 파일 자리에 프로젝트 밖을 가리키는 심볼릭 링크가 미리 있어도 따라가 쓰지 않고 거절한다", async () => {
+		const outDir = path.join(cwd, ".monti");
+		const id = "00000000-0000-4000-8000-000000000000";
+		writeFiles(outside, { "target.ts": "밖의 파일" });
+		mkdirSync(outDir);
+		for (const name of ["admin-plugins.ts", "admin.css"]) {
+			symlinkSync(path.join(outside, "target.ts"), path.join(outDir, `${name}.${id}.tmp`));
+		}
+
+		// 이름을 미리 알 수 있게 UUID를 고정한다.
+		const code = await exitCodeOf(`
+			import crypto from "node:crypto";
+			import { syncBuiltinESMExports } from "node:module";
+			crypto.randomUUID = () => "${id}";
+			syncBuiltinESMExports();
+			await prepareAdminPlugins().then(() => process.exit(4), () => process.exit(5));`);
+
+		expect({ code, text: textOf(path.join(outside, "target.ts")) }).toEqual({ code: 5, text: "밖의 파일" });
+	});
+
+	it("검사를 마치고 임시 파일을 여는 순간 출력 폴더가 프로젝트 밖을 가리키는 심볼릭 링크로 바뀌어도 밖에 아무것도 남기지 않는다", async () => {
+		const outDir = path.join(cwd, ".monti");
+
+		const code = await exitCodeOf(`
+			import fs from "node:fs";
+			import { syncBuiltinESMExports } from "node:module";
+			let isSwapped = false;
+			for (const name of ["openSync", "writeFileSync"]) {
+				const original = fs[name];
+				fs[name] = (file, ...rest) => {
+					if (!isSwapped && String(file).endsWith(".tmp")) {
+						isSwapped = true;
+						fs.renameSync(${JSON.stringify(outDir)}, ${JSON.stringify(path.join(cwd, "moved"))});
+						fs.symlinkSync(${JSON.stringify(outside)}, ${JSON.stringify(outDir)}, "dir");
+					}
+					return original(file, ...rest);
+				};
+			}
+			syncBuiltinESMExports();
+			await prepareAdminPlugins().then(() => process.exit(4), () => process.exit(isSwapped ? 5 : 6));`);
+
+		expect({ code, outside: readdirSync(outside) }).toEqual({ code: 5, outside: [] });
+	});
+
+	it("정리할 때 내 이름표만 지우고 잠금 폴더들에 든 다른 파일은 남긴다", async () => {
+		const outDir = path.join(cwd, ".monti");
+		const lock = path.join(outDir, LOCK);
+		// 잠금 폴더와, 잠금을 쥐기 전에 쓰던 내 폴더 자리에 남의 파일이 생긴다.
+		const add = `
+			const lock = ${JSON.stringify(lock)};
+			const mine = lock + "." + fs.readdirSync(lock)[0];
+			fs.mkdirSync(mine);
+			for (const dir of [lock, mine]) fs.writeFileSync(dir + "/other", "남의 파일");`;
+
+		const code = await exitCodeOf(`${afterFirstWrite(outDir, add)}
+			await prepareAdminPlugins();`);
+
+		const folders = readdirSync(outDir).filter((name) => name.startsWith(LOCK));
+		expect({ code, left: folders.map((name) => readdirSync(path.join(outDir, name))) }).toEqual({
+			code: 0,
+			left: [["other"], ["other"]],
+		});
+	});
+
 	it("살아 있는 프로세스가 첫 파일을 쓴 뒤 오래 멈춰 있어도 잠금을 빼앗지 않아 두 파일이 한 설정의 것이다", async () => {
 		const outDir = path.join(cwd, ".monti");
 
