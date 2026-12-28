@@ -596,6 +596,10 @@ describe("플러그인 자동 연결 회귀: exports와 별칭", () => {
 			"./ping",
 			"./pong",
 			"./again",
+			"./same",
+			"./broken",
+			"./broken/real.css",
+			"./empty",
 			"./admin.css/none",
 		];
 		const patterns = [
@@ -644,6 +648,13 @@ describe("플러그인 자동 연결 회귀: exports와 별칭", () => {
 			"pong/index.css": "",
 			"again/package.json": '{ "style": "../again" }',
 			"again/index.css": "",
+			"same/package.json": '{ "style": "././" }',
+			"same/index.css": "",
+			"broken/package.json": '{ "style": ',
+			"broken/index.css": "",
+			"broken/real.css": "",
+			"empty/package.json": "null",
+			"empty/index.css": "",
 		};
 		// 해석기가 `package.json`을 기억하므로 대상마다 다른 패키지로 둔다.
 		const all: Record<string, unknown>[] = [...targets.map((target) => ({ "./admin.css": target })), ...patterns];
@@ -670,6 +681,8 @@ describe("플러그인 자동 연결 회귀: exports와 별칭", () => {
 			'{"./admin.css":[null,"./admin.css"]}': false,
 			'{"./admin.css":{"style":"./admin"}}': true,
 			'{"./admin.css":"./main"}': true,
+			'{"./admin.css":"./same"}': true,
+			'{"./admin.css":"./broken"}': false,
 			'{"./*.css":"./src/*.css"}': true,
 		});
 	});
