@@ -14,7 +14,12 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-const ADMIN_SRC_DIRS = ["packages/admin/src", "packages/revisions/src/admin", "packages/ai/src/admin"];
+const ADMIN_SRC_DIRS = [
+	"packages/admin/src",
+	"packages/revisions/src/admin",
+	"packages/ai/src/admin",
+	"packages/seo/src/admin",
+];
 const TS_FILE = /\.(?:ts|tsx)$/;
 const IGNORED_PATH = /(?:^|\/)fixtures\/|\.(?:test|spec|browser\.test|stories)\.(?:ts|tsx)$/;
 
@@ -25,6 +30,7 @@ const REMOVED_TOKEN_DIRS = [
 	"packages/admin/src",
 	"packages/revisions/src/admin",
 	"packages/ai/src/admin",
+	"packages/seo/src/admin",
 	"packages/ui/src",
 	"packages/ui/styles",
 	"packages/ui/.storybook",
@@ -130,11 +136,13 @@ const ALLOWED_ADMIN_CSS_FILES = new Set([
 	"packages/admin/src/pages/editor/ui/editor.css",
 	"packages/revisions/src/admin/styles.css",
 	"packages/ai/src/admin/styles.css",
+	"packages/seo/src/admin/styles.css",
 ]);
 const ADMIN_ENTRY_CSS_FILES = new Set([
 	"packages/admin/src/styles.css",
 	"packages/revisions/src/admin/styles.css",
 	"packages/ai/src/admin/styles.css",
+	"packages/seo/src/admin/styles.css",
 ]);
 
 // 한글 조합 검사(`isComposing || keyCode === 229`)는 `shared/lib/keyboard.ts`의 `isComposingKey` 하나만 둔다.
