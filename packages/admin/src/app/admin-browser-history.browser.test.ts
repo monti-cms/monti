@@ -202,4 +202,52 @@ describe("createAdminBrowserHistory", () => {
 		window.history.replaceState({ host: 1 }, "", "/admin/media");
 		expect([window.location.pathname, window.history.state]).toEqual(["/admin/media", { host: 1 }]);
 	});
+
+	it("회귀: 호스트의 replaceState가 안에서 pushState를 불러도, 대기 중이던 관리자 이동이 먼저 적히고 호스트가 쌓은 기록은 그대로 남는다", async () => {
+		window.history.replaceState(null, "", "/admin/media");
+		const native = window.history.replaceState;
+		window.history.replaceState = (data, unused, url) => {
+			if (data?.adds) window.history.pushState({ host: 1 }, "", "/admin/settings/site");
+			else native.call(window.history, data, unused, url);
+		};
+		const history = createAdminBrowserHistory();
+		const subscriber = vi.fn();
+		history.replace("/admin/c/posts");
+		history.subscribe(subscriber);
+		window.history.replaceState({ adds: true }, "");
+		await settle();
+		const pushed = [window.location.pathname, window.history.state, history.location.pathname];
+		const notified = subscriber.mock.calls.length;
+		window.history.back();
+		await vi.waitFor(() => expect(window.location.pathname).not.toBe("/admin/settings/site"));
+		const previous = window.location.pathname;
+		history.destroy();
+		window.history.replaceState = native;
+		expect(pushed).toEqual(["/admin/settings/site", { host: 1 }, "/admin/settings/site"]);
+		expect([notified, previous]).toEqual([1, "/admin/c/posts"]);
+	});
+
+	it("회귀: Next.js처럼 bind한 함수를 되돌려 놓는 호스트와 여러 번 다시 연결해도 window.history에 우리 함수가 쌓이지 않는다", async () => {
+		window.history.replaceState(null, "", "/admin/media");
+		const functions = () => [window.history.pushState, window.history.replaceState];
+		const originals = functions();
+		const rounds = [];
+		for (const round of [1, 2, 3, 4]) {
+			const first = createAdminBrowserHistory();
+			const pushState = window.history.pushState.bind(window.history);
+			const replaceState = window.history.replaceState.bind(window.history);
+			window.history.pushState = (...args) => pushState(...args);
+			window.history.replaceState = (...args) => replaceState(...args);
+			first.destroy();
+			const second = createAdminBrowserHistory();
+			Object.assign(window.history, { pushState, replaceState });
+			window.history.replaceState(null, "", `/admin/c/round-${round}`);
+			await settle();
+			const place = second.location.pathname;
+			second.destroy();
+			rounds.push([place, functions().map((current, index) => current === originals[index])]);
+		}
+		Object.assign(window.history, { pushState: originals[0], replaceState: originals[1] });
+		expect(rounds).toEqual([1, 2, 3, 4].map((round) => [`/admin/c/round-${round}`, [true, true]]));
+	});
 });

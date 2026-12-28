@@ -6,16 +6,29 @@
 export type HistoryWriter = Pick<History, "pushState" | "replaceState">;
 
 interface HistoryConnection {
-	/** 기록을 쓰기 바로 전. `adds`면 새 기록이고, `beneath`는 지금 불린 함수가 덮어쓴 아래의 함수들이다. */
-	beforeWrite(adds: boolean, url: string | URL | null | undefined, beneath: HistoryWriter): void;
-	afterWrite(): void;
+	/**
+	 * 기록을 쓰기 바로 전. `adds`면 새 기록이고, `beneath`는 지금 불린 함수가 덮어쓴 아래의 함수들이다. 호스트의 함수가 쓰는 도중에 다른
+	 * 기록을 또 쓰면 겹쳐서 불린다. 돌려준 값은 짝이 되는 `afterWrite`가 받는다.
+	 */
+	beforeWrite(adds: boolean, url: string | URL | null | undefined, beneath: HistoryWriter): string;
+	/** 쓴 바로 뒤. 쓰는 도중에 붙은 연결은 `before`를 받지 못한다. */
+	afterWrite(before: string | undefined): void;
 }
 
 const connections = new Set<HistoryConnection>();
 /** 우리가 덮어쓴 함수 → 그 아래에 있던 함수. */
 const beneathOf = new WeakMap<History["pushState"], History["pushState"]>();
-/** 우리 함수가 겹쳐 있으면(그 사이에 호스트의 함수가 있으면) 가장 바깥 것만 알린다. */
-let writing = false;
+
+/**
+ * Next.js는 `pushState.bind(window.history)`로 받아 두었다가 그 새 함수를 되돌려 놓는다. 그러면 우리 것인지 알아볼 수 없어 연결할 때마다
+ * 쌓인다. 우리 함수는 `this`를 쓰지 않으므로 묶어도 자기 자신을 준다.
+ */
+function keepIdentityWhenBound(own: History["pushState"]) {
+	const bind = (self: unknown, ...args: unknown[]) =>
+		args.length === 0 ? own : Reflect.apply(Function.prototype.bind, own, [self, ...args]);
+	Object.defineProperty(own, "bind", { value: bind });
+	return own;
+}
 
 function patch() {
 	const { pushState, replaceState } = window.history;
@@ -24,19 +37,13 @@ function patch() {
 		pushState: pushState.bind(window.history),
 		replaceState: replaceState.bind(window.history),
 	};
-	const announce =
-		(write: History["pushState"], adds: boolean): History["pushState"] =>
-		(data, unused, url) => {
-			if (writing) return write(data, unused, url);
-			writing = true;
-			try {
-				for (const connection of connections) connection.beforeWrite(adds, url, beneath);
-				write(data, unused, url);
-				for (const connection of connections) connection.afterWrite();
-			} finally {
-				writing = false;
-			}
-		};
+	const announce = (write: History["pushState"], adds: boolean) =>
+		keepIdentityWhenBound((data, unused, url) => {
+			const before = new Map<HistoryConnection, string>();
+			for (const connection of connections) before.set(connection, connection.beforeWrite(adds, url, beneath));
+			write(data, unused, url);
+			for (const connection of connections) connection.afterWrite(before.get(connection));
+		});
 	window.history.pushState = announce(beneath.pushState, true);
 	window.history.replaceState = announce(beneath.replaceState, false);
 	beneathOf.set(window.history.pushState, pushState);

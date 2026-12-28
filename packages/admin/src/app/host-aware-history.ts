@@ -80,16 +80,21 @@ export function createHostAwareHistory({ read, createHref }: AddressSpace) {
 		},
 		createHref,
 	});
-	const notifyLater = () =>
+	let notifying = false;
+	/** 한 번에 여러 번 쓰여도(호스트의 함수가 우리 함수를 거듭 부를 때) 끝난 자리를 한 번만 알린다. */
+	const notifyLater = () => {
+		if (notifying) return;
+		notifying = true;
 		queueMicrotask(() => {
+			notifying = false;
 			if (destroyed) return;
 			// 그사이 라우터가 옮긴 자리가 있으면 먼저 주소에 적는다. 안 그러면 옛 주소를 읽어 그 이동을 되돌린다.
 			history.flush();
 			// 라우터가 덮어쓴 함수를 부르면 주소를 다시 읽어 구독자에게 알린다. 적을 것은 없다.
 			writeInto(NOWHERE, () => routerHistory.replaceState(null, ""));
 		});
-	/** 마지막으로 확인한 자리. 쓰기 앞뒤로 견줘 호스트가 자리를 바꿨는지 안다. */
-	let known = readPlace().href;
+	};
+	const connectedAt = readPlace().href;
 	const disconnect = connectWindowHistory({
 		/**
 		 * 호스트가 주소를 바꾸거나 기록을 새로 쌓으면 라우터의 대기 중인 이동을 먼저 적는다. 나중에 적히면 호스트가 쓴 것을 덮는다.
@@ -97,13 +102,14 @@ export function createHostAwareHistory({ read, createHref }: AddressSpace) {
 		 * 알고 되돌려 놓는다. 주소를 주지 않았으면 이 이동이 그대로 지금 주소로 남으므로 Next.js도 알게 한다.
 		 */
 		beforeWrite: (adds, url, beneath) => {
-			if (history._ignoreSubscribers) return;
-			if (adds && url == null) history.flush();
-			else if (adds || changesAddress(url)) writeInto(beneath, history.flush);
-			known = readPlace().href;
+			if (!history._ignoreSubscribers) {
+				if (adds && url == null) history.flush();
+				else if (adds || changesAddress(url)) writeInto(beneath, history.flush);
+			}
+			return readPlace().href;
 		},
-		afterWrite: () => {
-			if (!history._ignoreSubscribers && readPlace().href !== known) notifyLater();
+		afterWrite: (before = connectedAt) => {
+			if (!history._ignoreSubscribers && readPlace().href !== before) notifyLater();
 		},
 	});
 	const stopListening = history.destroy;
