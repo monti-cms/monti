@@ -645,6 +645,19 @@
 
 </details>
 
+<details>
+<summary><strong><code>ADM-APP-56</code></strong> <code>[story]</code> <code>MontiAdmin</code>에 <code>onPreview</code>를 넘기면 편집기에서 변경을 저장한 뒤 최신 글로 호출하고, 콜백만 바뀌어 다시 렌더링되어도 재인증이나 화면 초기화 없이 새 콜백을 쓴다</summary>
+
+- **전제**: `baseUrl="/api"`, `credentials="same-origin"`, 첫 번째 `onPreview`로 마운트한 `<MontiAdmin />`이 글 편집 화면(`#/c/posts/<id>`)에서 인증 완료 상태로 열려 있다
+- **행동**: 제목을 수정해 상단 `미리보기` 버튼을 클릭한 뒤, 제목에 미저장 변경을 한 번 더 입력하고 같은 `baseUrl`·`credentials`를 유지한 채 `onPreview`를 두 번째 함수로 바꿔 다시 렌더링해 미저장 입력 유지 여부를 확인한다. 이어 `미리보기` 버튼을 한 번 더 클릭한 다음, `onPreview`를 생략해 다시 렌더링한다
+- **결과**:
+  - `ADM-APP-56.1` 첫 번째 `미리보기` 클릭 시 `PATCH /api/entries/:id` 저장이 끝난 뒤 첫 번째 `onPreview`가 저장된 제목이 담긴 `Entry`로 호출된다
+  - `ADM-APP-56.2` `onPreview`만 두 번째 함수로 바꿔 다시 렌더링해도 `GET /api/session`이 추가로 호출되지 않고 열려 있던 편집 화면과 미저장 제목 변경이 그대로 유지된다
+  - `ADM-APP-56.3` 두 번째 `미리보기` 클릭 시 첫 번째 `onPreview`는 더 호출되지 않고 저장 뒤 두 번째 `onPreview`가 새 제목이 담긴 `Entry`로 호출된다
+  - `ADM-APP-56.4` `onPreview`를 생략해 다시 렌더링하면 `GET /api/session` 추가 호출 없이 편집 화면이 열린 채 상단 `미리보기` 버튼이 숨겨진다
+
+</details>
+
 ---
 
 ## 2. 순수 계산 규칙 (`[unit]`)
@@ -659,5 +672,22 @@
 - **결과**:
   - `ADM-APP-10.1` 안전한 보호 경로와 쿼리는 그대로 돌려준다
   - `ADM-APP-10.2` 기본 경로·로그인 경로·우회 경로는 `undefined`를 돌려준다
+
+</details>
+
+### 경계 · 방어 검증
+
+<details>
+<summary><strong><code>ADM-APP-57</code></strong> <code>[unit]</code> <code>createAdminHashHistory</code>는 해시 안 경로와 쿼리가 바뀌지 않은 호스트 <code>window.history.replaceState</code> 호출에는 구독자에게 동기 알림을 보내지 않고, 해시 변경과 자체 <code>history.replace</code>는 반영한다</summary>
+
+- **전제**: 현재 주소 해시가 `#/media?folder=a`인 브라우저 창에서 `createAdminHashHistory`를 만들고 구독자 콜백을 등록했다
+- **행동**: ① 같은 전체 URL에서 `window.history.replaceState`로 호스트 상태(`{ host: 1 }`)만 바꾸고, ② 같은 해시(`#/media?folder=a`)를 유지한 채 호스트 쿼리만 바꾸며, ③ 자체 `history.replace("/media?folder=a", { own: 1 })`를 호출하고, ④ `window.history.replaceState`로 해시 쿼리를 `#/media?folder=b`로, 이어서 쿼리를 유지한 채 경로를 `#/trash?folder=b`로 바꾼 뒤, ⑤ `history.destroy()`를 호출하고 다시 `window.history.replaceState`로 해시를 `#/c/posts`로 바꾼다
+- **결과**:
+  - `ADM-APP-57.1` 같은 URL에서 호스트 상태만 바꾼 `window.history.replaceState` 호출은 `window.history.state`를 갱신하되 구독자 콜백을 호출하지 않는다
+  - `ADM-APP-57.2` 같은 해시를 유지한 채 호스트 쿼리만 바꾼 `window.history.replaceState` 호출에서도 구독자 콜백이 호출되지 않는다
+  - `ADM-APP-57.3` 같은 경로의 자체 `history.replace` 호출은 구독자 콜백에 알림을 전달한다
+  - `ADM-APP-57.4` 해시 쿼리가 `#/media?folder=b`로 바뀐 `window.history.replaceState` 호출에서는 구독자 콜백이 호출되고 현재 위치가 `pathname: "/media"`, `search: "?folder=b"`로 갱신된다
+  - `ADM-APP-57.5` 쿼리를 유지한 채 해시 경로가 `#/trash?folder=b`로 바뀐 `window.history.replaceState` 호출에서는 구독자 콜백이 호출되고 현재 위치가 `pathname: "/trash"`, `search: "?folder=b"`로 갱신된다
+  - `ADM-APP-57.6` `history.destroy()` 호출 뒤에는 `window.history.replaceState`가 원래 함수로 복원되고 이후 호출에는 구독자 콜백이 호출되지 않는다
 
 </details>
