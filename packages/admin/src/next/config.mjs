@@ -15,13 +15,22 @@ const MONTI_PACKAGES = ["@monti-cms/admin", "@monti-cms/core", "@monti-cms/http"
 const PRODUCTION_SERVER = "phase-production-server";
 
 /**
- * 사용자의 `webpack` 훅을 먼저 돌리고 별칭을 더하는 훅. webpack은 적힌 순서로 맞는 첫 별칭을 쓰므로, 사용자의 `<이름>$`나 `@monti-cms/admin`
- * 별칭보다 앞서도록 맨 앞에 적는다. 뒤에 한 번 더 적는 것은 같은 이름의 사용자 별칭을 덮기 위해서다.
+ * 사용자의 webpack 별칭(객체나 배열, 모양은 그대로 둔다)에 Monti의 것을 더한다. webpack은 적힌 순서로 맞는 첫 별칭을 쓰므로 맨 앞에 적고,
+ * 그 아래 경로의 사용자 별칭을 가리지 않도록 이름이 정확히 같을 때만(`$` · `onlyModule`) 맞게 한다.
  */
-function webpackHook(userHook, alias) {
+function mergeAlias(user, files) {
+	const entries = Object.entries(files);
+	if (Array.isArray(user)) return [...entries.map(([name, alias]) => ({ name, alias, onlyModule: true })), ...user];
+	const exact = Object.fromEntries(entries.map(([name, alias]) => [`${name}$`, alias]));
+	// 뒤에 한 번 더 적는 것은 같은 키의 사용자 별칭을 덮기 위해서다.
+	return { ...exact, ...user, ...exact };
+}
+
+/** 사용자의 `webpack` 훅을 먼저 돌리고 별칭을 더하는 훅. */
+function webpackHook(userHook, files) {
 	return (config, context) => {
 		const result = userHook ? userHook(config, context) : config;
-		result.resolve = { ...result.resolve, alias: { ...alias, ...result.resolve?.alias, ...alias } };
+		result.resolve = { ...result.resolve, alias: mergeAlias(result.resolve?.alias, files) };
 		return result;
 	};
 }

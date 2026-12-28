@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { createJiti } from "jiti";
-import { findPackage, hasExport, isPackageName } from "./package-exports.mjs";
+import { findPackage, hasExport, hasStyle, isPackageName } from "./package-exports.mjs";
 import { writePluginFiles } from "./plugin-files.mjs";
 
 const NOTICE = "`withMonti`와 `monti prepare`가 `monti.config.ts`의 `plugins`로 만든다. 손으로 고치지 않는다.";
@@ -48,11 +48,10 @@ export async function prepare({
 	const names = await pluginNames(path.resolve(root, configFile), loader);
 	// 생성 파일이 가져올 패키지이므로 그 폴더에서 찾는다.
 	const packages = names.map((name) => ({ name, dir: findPackage(name, target) })).filter(({ dir }) => dir);
-	const having = (subpath, conditions) =>
-		packages.filter(({ dir }) => hasExport(dir, subpath, conditions)).map(({ name }) => name);
-	const plugins = having("./admin", ["import", "default"]);
-	// Tailwind가 CSS의 `@import`를 풀 때 보는 조건이다. `import`에만 있는 스타일은 Tailwind가 찾지 못해 빌드가 깨진다.
-	const css = having("./admin.css", ["style", "default"]);
+	const having = (isExported) => packages.filter(({ dir }) => isExported(dir)).map(({ name }) => name);
+	const plugins = having((dir) => hasExport(dir, "./admin", ["import", "default"]));
+	// Tailwind가 찾지 못하는 스타일을 적으면 빌드가 깨진다.
+	const css = having((dir) => hasStyle(dir, "./admin.css"));
 	await writePluginFiles(root, target, { "admin-plugins.ts": scriptOf(plugins), "admin.css": styleOf(css) });
 	return { outDir: target, plugins, css, installed: packages.map(({ name }) => name) };
 }

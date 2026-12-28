@@ -159,8 +159,8 @@ describe("플러그인 자동 연결 핵심 요구사항", () => {
 			alias: {
 				existing: "/existing.ts",
 				"from-hook": "/from-hook.ts",
-				"@monti-cms/admin/plugins": path.join(outDir, "admin-plugins.ts"),
-				"@monti-cms/admin/styles.css": path.join(outDir, "admin.css"),
+				"@monti-cms/admin/plugins$": path.join(outDir, "admin-plugins.ts"),
+				"@monti-cms/admin/styles.css$": path.join(outDir, "admin.css"),
 			},
 		});
 		const packages = config.transpilePackages ?? [];
@@ -456,47 +456,133 @@ describe("플러그인 자동 연결 회귀: exports와 별칭", () => {
 		for (const target of targets) expect(await isFound("./admin", target), JSON.stringify(target)).toBe(false);
 	});
 
-	it("./admin.css는 Tailwind가 찾는 style · default 조건으로만 판별한다", async () => {
-		expect(await isFound("./admin.css", { import: "./admin.css" })).toBe(false);
-		expect(await isFound("./admin.css", { import: "./none.css", style: "./admin.css" })).toBe(true);
-		expect(await isFound("./admin.css", { default: "./admin.css" })).toBe(true);
+	it("./admin.css는 설치된 Tailwind가 찾는 것만 찾는다", async () => {
+		const requireFromVite = createRequire(createRequire(import.meta.url).resolve("@tailwindcss/vite"));
+		const { compile } = requireFromVite("@tailwindcss/node");
+		const targets = [
+			"./admin.css",
+			"./admin",
+			"./styles",
+			"./styles/",
+			"./none",
+			"admin.css",
+			"./sub/../admin.css",
+			"./%2e/admin.css",
+			"./admin.css?raw",
+			"./admin.css#top",
+			null,
+			false,
+			[],
+			["./admin"],
+			[null, "./admin.css"],
+			["./admin.css", null],
+			[false, "./admin.css"],
+			["../admin.css", "./admin.css"],
+			["./none.css", "./admin.css"],
+			[["./admin.css"]],
+			[[], "./admin.css"],
+			[{ style: null }, "./admin.css"],
+			[{ style: [null, "./admin.css"] }, "./admin.css"],
+			{ style: "./admin" },
+			{ import: "./admin.css" },
+			{ import: "./none.css", default: "./admin.css" },
+			{ style: null, default: "./admin.css" },
+			{ style: [null, "./admin.css"] },
+			{ style: [], default: "./admin.css" },
+			{ style: [{ import: "./none.css" }], default: "./admin.css" },
+			{ style: { import: "./none.css" }, default: "./admin.css" },
+			{ style: { default: "./admin" } },
+			{ style: "../admin.css", default: "./admin.css" },
+		];
+		// 해석기가 `package.json`을 기억하므로 대상마다 다른 패키지로 둔다.
+		const cases = targets.map((target, index) => ({ name: `styled-${index}`, target }));
+		for (const { name, target } of cases) {
+			installPlugin(cwd, name, { "./admin.css": target });
+			writeFiles(path.join(cwd, "node_modules", name), { "styles/index.css": "", "sub/index.css": "" });
+		}
+		writeFiles(cwd, { "monti.config.ts": configText(cases.map(({ name }) => name)) });
+
+		const { css } = await prepareAdminPlugins({ cwd });
+		const accepted = [];
+		for (const { name, target } of cases) {
+			const isAccepted = await compile(`@import "${name}/admin.css";`, { base: cwd, onDependency: () => {} }).then(
+				() => true,
+				() => false,
+			);
+			accepted.push([JSON.stringify(target), isAccepted]);
+		}
+
+		expect(cases.map(({ name, target }) => [JSON.stringify(target), css.includes(name)])).toEqual(accepted);
+		// 견줄 기준인 Tailwind가 실제로 이렇게 답하는지.
+		expect(Object.fromEntries(accepted)).toMatchObject({
+			'[null,"./admin.css"]': false,
+			'{"style":"./admin"}': true,
+		});
 	});
 
-	it("사용자의 webpack 별칭이 `$` 정확 일치나 패키지 전체를 가리켜도 두 예약 이름은 Monti의 파일로 풀린다", async () => {
-		writeFiles(cwd, { "monti.config.ts": configText([]), "mine.ts": "", "mine/index.ts": "" });
-		const mine = path.join(cwd, "mine.ts");
-		const reserved = ["@monti-cms/admin/plugins", "@monti-cms/admin/styles.css"];
-		const config = await withMonti(
-			{
-				webpack: (current) => {
-					for (const name of reserved) current.resolve.alias[`${name}$`] = mine;
-					current.resolve.alias["@monti-cms/admin"] = path.join(cwd, "mine");
-					current.resolve.alias["user-alias$"] = mine;
-					return current;
-				},
-			},
-			{ cwd },
-		)("phase-development-server", { defaultConfig: {} });
-		const hooked = config.webpack?.(
-			{ resolve: { alias: {} } },
-			{} as Parameters<NonNullable<NextConfig["webpack"]>>[1],
-		);
-
-		// 별칭의 우선순위는 webpack이 정하므로 Next.js에 든 webpack의 해석기로 푼다.
+	/** 사용자의 webpack 훅이 `alias`를 두었을 때 `withMonti`가 돌려주는 별칭과, Next.js에 든 webpack이 그 별칭으로 `names`를 푼 결과. */
+	async function resolveWith(alias: unknown, names: readonly string[]) {
+		const userHook = (current: { resolve: { alias: unknown } }) => {
+			current.resolve.alias = alias;
+			return current;
+		};
+		const config = await withMonti({ webpack: userHook }, { cwd })("phase-development-server", { defaultConfig: {} });
+		const context = {} as Parameters<NonNullable<NextConfig["webpack"]>>[1];
+		const resolve = config.webpack?.({ resolve: { alias: {} } }, context).resolve;
 		const { webpack } = createRequire(import.meta.url)("next/dist/compiled/webpack/webpack");
-		const compiler = webpack({ context: cwd, entry: "./mine.ts", optimization: { minimize: false } });
-		const resolver = compiler.resolverFactory.get("normal", hooked.resolve);
-		const resolved = (name: string) =>
-			new Promise((resolve, reject) =>
-				resolver.resolve({}, cwd, name, {}, (error: Error | null, file: string) =>
-					error ? reject(error) : resolve(file),
+		// 설정의 모양이 틀리면 여기서 던진다.
+		const compiler = webpack({ context: cwd, entry: "./mine.ts", resolve, optimization: { minimize: false } });
+		const resolver = compiler.resolverFactory.get("normal", resolve);
+		const files = names.map(
+			(name) =>
+				new Promise((done, reject) =>
+					resolver.resolve({}, cwd, name, {}, (error: Error | null, file: string) =>
+						error ? reject(error) : done(path.relative(cwd, file)),
+					),
 				),
-			);
+		);
+		return { alias: resolve.alias, files: await Promise.all(files) };
+	}
 
-		expect(await Promise.all([...reserved, "user-alias"].map(resolved))).toEqual([
-			path.join(cwd, ".monti/admin-plugins.ts"),
-			path.join(cwd, ".monti/admin.css"),
-			mine,
+	const RESERVED = ["@monti-cms/admin/plugins", "@monti-cms/admin/styles.css"];
+	const MADE = [".monti/admin-plugins.ts", ".monti/admin.css"];
+
+	it("webpack 별칭이 객체면 사용자의 `$` · 같은 이름 · 패키지 전체 별칭보다 두 예약 이름이 앞서고, 그 아래 경로의 별칭은 가리지 않는다", async () => {
+		writeFiles(cwd, { "monti.config.ts": configText([]), "mine.ts": "", "extra.ts": "", "mine/index.ts": "" });
+		const mine = path.join(cwd, "mine.ts");
+		const alias = {
+			"@monti-cms/admin": path.join(cwd, "mine"),
+			...Object.fromEntries(RESERVED.map((name) => [`${name}$`, mine])),
+			"@monti-cms/admin/plugins/extra": path.join(cwd, "extra.ts"),
+			"user-alias$": mine,
+		};
+		// `@monti-cms/admin`이 먼저 적혀 있으면 그 아래 경로를 모두 가리므로, 하위 경로는 그것 없이 본다.
+		const { "@monti-cms/admin": _whole, ...narrow } = alias;
+		const plain = Object.fromEntries(RESERVED.map((name) => [name, mine]));
+
+		expect((await resolveWith(alias, [...RESERVED, "user-alias"])).files).toEqual([...MADE, "mine.ts"]);
+		expect((await resolveWith(plain, RESERVED)).files).toEqual(MADE);
+		expect((await resolveWith(narrow, [...RESERVED, "@monti-cms/admin/plugins/extra"])).files).toEqual([
+			...MADE,
+			"extra.ts",
+		]);
+	});
+
+	it("webpack 별칭이 배열이면 배열 그대로 두고 두 예약 이름을 맨 앞에 더한다", async () => {
+		writeFiles(cwd, { "monti.config.ts": configText([]), "mine.ts": "", "extra.ts": "" });
+		const mine = path.join(cwd, "mine.ts");
+		const alias = [
+			...RESERVED.map((name) => ({ name, alias: mine, onlyModule: true })),
+			{ name: "@monti-cms/admin/plugins/extra", alias: path.join(cwd, "extra.ts") },
+			{ name: "user-alias", alias: mine, onlyModule: true },
+		];
+
+		const resolved = await resolveWith(alias, [...RESERVED, "@monti-cms/admin/plugins/extra", "user-alias"]);
+
+		expect(resolved.files).toEqual([...MADE, "extra.ts", "mine.ts"]);
+		expect(resolved.alias).toEqual([
+			...RESERVED.map((name, index) => ({ name, alias: path.join(cwd, MADE[index]), onlyModule: true })),
+			...alias,
 		]);
 	});
 });
