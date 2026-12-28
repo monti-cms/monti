@@ -1,6 +1,8 @@
 import { spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync, symlinkSync, utimesSync } from "node:fs";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import type { NextConfig } from "next";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { configText, importsOf, installPlugin, makeProject, textOf, writeFiles } from "./__test__/plugin-project.ts";
@@ -31,6 +33,38 @@ function exitCodeOf(body: string): Promise<number | null> {
 		child.once("exit", resolve);
 	});
 }
+
+/** 생성 파일 가운데 첫째를 쓴 직후 `then`을 한 번 돌리게 하는, `exitCodeOf`에 넣을 글. `fs`를 쓸 수 있다. */
+function afterFirstWrite(outDir: string, then: string): string {
+	const outputs = ["admin-plugins.ts", "admin.css"].map((name) => path.join(outDir, name));
+	return `
+		import fs from "node:fs";
+		import { syncBuiltinESMExports } from "node:module";
+		const rename = fs.renameSync;
+		let isFirst = true;
+		fs.renameSync = (from, to) => {
+			rename(from, to);
+			if (!isFirst || !${JSON.stringify(outputs)}.includes(to)) return;
+			isFirst = false;
+			${then}
+		};
+		syncBuiltinESMExports();`;
+}
+
+/** 자식 프로세스를 통째로 `ms` 동안 멈추는 글. */
+const pause = (ms: number) => `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ${ms});`;
+
+/** 생성 파일 가운데 하나가 `outDir`에 보일 때까지 기다리는, `exitCodeOf`에 넣을 글. */
+function untilFirstWrite(outDir: string): string {
+	return `
+		import { existsSync } from "node:fs";
+		const outputs = ${JSON.stringify(["admin-plugins.ts", "admin.css"].map((name) => path.join(outDir, name)))};
+		const deadline = Date.now() + 20_000;
+		while (!outputs.some((file) => existsSync(file))) if (Date.now() > deadline) process.exit(3);`;
+}
+
+/** 플러그인 `name` 하나만 등록한 설정이 만드는 한 벌. */
+const pairOf = (name: string) => ({ js: [`${name}/admin`], css: [BASE_CSS, `${name}/admin.css`] });
 
 describe("플러그인 자동 연결 핵심 요구사항", () => {
 	it("ADM-NXT-73 prepareAdminPlugins는 monti.config.ts의 plugins에서 실제로 해석되는 ./admin·./admin.css만 등록 순서대로 찾아 .monti/admin-plugins.ts와 .monti/admin.css를 생성하고, 플러그인이 제거되면 생성 파일에서도 제거한다", async () => {
@@ -187,32 +221,133 @@ describe("플러그인 자동 연결 경계 · 방어 검증", () => {
 
 		// 설정 A의 프로세스는 두 파일 가운데 첫째를 쓴 직후 멈춰 있고, 그 파일이 보이면 설정 B의 프로세스가 같은 폴더에 쓴다.
 		const shared = path.join(cwd, ".shared");
-		const outputs = JSON.stringify(["admin-plugins.ts", "admin.css"].map((name) => path.join(shared, name)));
 		const codes = await Promise.all([
-			exitCodeOf(`
-				import fs from "node:fs";
-				import { syncBuiltinESMExports } from "node:module";
-				const rename = fs.renameSync;
-				let paused = false;
-				fs.renameSync = (from, to) => {
-					rename(from, to);
-					if (paused || !${outputs}.includes(to)) return;
-					paused = true;
-					Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1_000);
-				};
-				syncBuiltinESMExports();
+			exitCodeOf(`${afterFirstWrite(shared, pause(1_000))}
 				await prepareAdminPlugins({ outDir: ".shared", configFile: "a.config.ts" });
-				if (!paused) process.exit(3);`),
-			exitCodeOf(`
-				import { existsSync } from "node:fs";
-				const deadline = Date.now() + 20_000;
-				while (!${outputs}.some((file) => existsSync(file))) if (Date.now() > deadline) process.exit(3);
+				if (isFirst) process.exit(3);`),
+			exitCodeOf(`${untilFirstWrite(shared)}
 				await prepareAdminPlugins({ outDir: ".shared", configFile: "b.config.ts" });`),
 		]);
-		const pairOf = (name: string) => ({ js: [`${name}/admin`], css: [BASE_CSS, `${name}/admin.css`] });
 		// ADM-NXT-75.4
 		expect(codes).toEqual([0, 0]);
 		// ADM-NXT-75.4
 		expect([pairOf("plugin-a"), pairOf("plugin-b")]).toContainEqual(importsOf(shared));
 	}, 60_000);
+});
+
+const LOCK = ".admin-plugins.lock";
+
+describe("플러그인 자동 연결 회귀: 잠금과 심볼릭 링크", () => {
+	beforeEach(() => {
+		for (const name of ["plugin-a", "plugin-b"]) installPlugin(cwd, name, BOTH);
+		writeFiles(cwd, {
+			"monti.config.ts": configText(["plugin-a"]),
+			"a.config.ts": configText(["plugin-a"]),
+			"b.config.ts": configText(["plugin-b"]),
+		});
+	});
+
+	/** 프로젝트 밖에, 오래전 끝난 프로세스의 잠금처럼 보이는 폴더 `name`을 만든다. */
+	async function abandonedLockOutside(name: string): Promise<string> {
+		const child = spawn(process.execPath, ["--eval", ""]);
+		await new Promise((resolve) => child.once("exit", resolve));
+		const holder = path.join(outside, name, `${child.pid}-${randomUUID()}`);
+		writeFiles(outside, { [path.relative(outside, holder)]: "밖의 파일" });
+		const past = new Date("2020-01-01T00:00:00Z");
+		utimesSync(holder, past, past);
+		return holder;
+	}
+
+	/** 거절한 오류의 메시지. 성공하면 빈 글이다. */
+	const messageOf = (run: Promise<unknown>) =>
+		run.then(
+			() => "",
+			(error: Error) => error.message,
+		);
+
+	it("잠금 자리에 프로젝트 밖을 가리키는 심볼릭 링크가 있으면 따라가지 않고 거절해 밖의 파일이 남는다", async () => {
+		const holder = await abandonedLockOutside("target");
+		mkdirSync(path.join(cwd, ".monti"));
+		symlinkSync(path.dirname(holder), path.join(cwd, ".monti", LOCK), "dir");
+
+		const message = await messageOf(prepareAdminPlugins({ cwd }));
+
+		expect(textOf(holder)).toBe("밖의 파일");
+		expect(message).toContain("심볼릭 링크");
+		expect(readdirSync(path.join(cwd, ".monti"))).toEqual([LOCK]);
+	});
+
+	it("잠금을 기다리는 사이 출력 폴더가 프로젝트 밖을 가리키는 심볼릭 링크로 바뀌면 밖을 건드리지 않고 거절한다", async () => {
+		const holder = await abandonedLockOutside(LOCK);
+		const outDir = path.join(cwd, ".monti");
+		// 이 프로세스가 쥔 잠금이라 기다린다.
+		writeFiles(path.join(outDir, LOCK), { [`${process.pid}-${randomUUID()}`]: "" });
+
+		const waiting = messageOf(prepareAdminPlugins({ cwd }));
+		await sleep(200);
+		renameSync(outDir, path.join(cwd, "moved"));
+		symlinkSync(outside, outDir, "dir");
+
+		const message = await waiting;
+
+		expect(textOf(holder)).toBe("밖의 파일");
+		expect(message).toContain("심볼릭 링크");
+		expect(readdirSync(outside)).toEqual([LOCK]);
+	});
+
+	it("첫 파일을 쓴 뒤 출력 폴더가 프로젝트 밖을 가리키는 심볼릭 링크로 바뀌면 나머지를 밖에 쓰지 않고 거절한다", async () => {
+		const outDir = path.join(cwd, ".monti");
+		const swap = `rename(${JSON.stringify(outDir)}, ${JSON.stringify(path.join(cwd, "moved"))});
+			fs.symlinkSync(${JSON.stringify(outside)}, ${JSON.stringify(outDir)}, "dir");`;
+
+		const code = await exitCodeOf(`${afterFirstWrite(outDir, swap)}
+			await prepareAdminPlugins().then(() => process.exit(4), (error) => process.exit(error.message.includes("심볼릭 링크") ? 5 : 6));`);
+
+		expect({ code, outside: readdirSync(outside) }).toEqual({ code: 5, outside: [] });
+	});
+
+	it("살아 있는 프로세스가 첫 파일을 쓴 뒤 오래 멈춰 있어도 잠금을 빼앗지 않아 두 파일이 한 설정의 것이다", async () => {
+		const outDir = path.join(cwd, ".monti");
+
+		const codes = await Promise.all([
+			exitCodeOf(`${afterFirstWrite(outDir, pause(7_000))}
+				await prepareAdminPlugins({ configFile: "a.config.ts" });
+				if (isFirst) process.exit(3);`),
+			exitCodeOf(`${untilFirstWrite(outDir)}
+				await prepareAdminPlugins({ configFile: "b.config.ts" });`),
+		]);
+
+		expect({ codes, made: importsOf(outDir), left: readdirSync(outDir).sort() }).toEqual({
+			codes: [0, 0],
+			made: pairOf("plugin-b"),
+			left: ["admin-plugins.ts", "admin.css"],
+		});
+	}, 40_000);
+
+	it("잠금을 쥔 프로세스가 첫 파일만 쓰고 죽었으면 다음 실행이 그 잠금을 바로 정리하고 두 파일을 쓴다", async () => {
+		const outDir = path.join(cwd, ".monti");
+		await exitCodeOf(`${afterFirstWrite(outDir, `process.kill(process.pid, "SIGKILL"); ${pause(10_000)}`)}
+			await prepareAdminPlugins({ configFile: "a.config.ts" });`);
+		const isHalfWritten = importsOf(outDir).css.length === 0;
+
+		const started = Date.now();
+		await prepareAdminPlugins({ cwd, configFile: "b.config.ts" });
+
+		expect({ isHalfWritten, isPrompt: Date.now() - started < 3_000, made: importsOf(outDir) }).toEqual({
+			isHalfWritten: true,
+			isPrompt: true,
+			made: pairOf("plugin-b"),
+		});
+		expect(existsSync(path.join(outDir, LOCK))).toBe(false);
+	});
+
+	it("쓰는 도중 잠금을 잃으면 다른 프로세스가 쓴 것을 덮지 않고 거절한다", async () => {
+		const outDir = path.join(cwd, ".monti");
+		const lose = `fs.rmSync(${JSON.stringify(path.join(outDir, LOCK))}, { recursive: true });`;
+
+		const code = await exitCodeOf(`${afterFirstWrite(outDir, lose)}
+			await prepareAdminPlugins().then(() => process.exit(4), (error) => process.exit(error.message.includes("잠금") ? 5 : 6));`);
+
+		expect({ code, css: importsOf(outDir).css }).toEqual({ code: 5, css: [] });
+	});
 });
