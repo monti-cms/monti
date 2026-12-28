@@ -49,7 +49,7 @@ pnpm start
 | `lib/monti.ts`, `lib/db.ts` | 관리자 API와 페이지가 함께 쓰는 Monti와 DB 연결. 발행하면 페이지를 새로 고친다 |
 | `lib/files/` | 로컬 폴더 저장소: 받는 파일의 종류, 서명된 업로드 주소, 읽기와 쓰기 |
 | `app/media/[key]/route.ts` | 미디어 파일을 내주고, 서명된 주소로 온 파일을 받는다 |
-| `app/admin/` | 발행 이력 화면을 붙인 관리자와 그 스타일(Tailwind CSS v4), API |
+| `app/admin/` | 발행 이력 화면을 붙인 관리자(`/admin/…` 주소는 모두 `[[...path]]/`가 받는다)와 그 스타일(Tailwind CSS v4), API(`api/[...path]/`) |
 | `app/(site)/…`, `app/[locale]/…` | 사이트의 페이지: 한국어와 번역 |
 | `site/content.ts` | 페이지가 Monti에서 읽는 것: 발행본, 미리보기에서는 초안 |
 | `site/pages.tsx`, `site/frame.tsx` | 페이지가 그리는 것과 그 바깥의 문서 |
