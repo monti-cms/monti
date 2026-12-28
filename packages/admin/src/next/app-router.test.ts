@@ -49,15 +49,31 @@ function originOf(child: ChildProcess): Promise<string> {
 	});
 }
 
-/** 서버를 끝낸다. 스스로 끝나지 않으면 강제로 끝내고, 그래도 끝났다는 소식이 없으면 더 기다리지 않는다. */
-async function stop(child: ChildProcess): Promise<void> {
-	// 시작하지 못했거나 이미 끝났다.
-	if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return;
-	const exited = new Promise((resolve) => child.once("exit", resolve));
-	for (const signal of ["SIGTERM", "SIGKILL"] as const) {
+/** 서버와 그것이 띄운 워커에 함께 신호를 보낸다. Windows에는 프로세스 그룹이 없어 서버에만 보낸다. */
+function signalAll(child: ChildProcess, pid: number, signal: NodeJS.Signals) {
+	if (process.platform === "win32") {
 		child.kill(signal);
-		if (await Promise.race([exited.then(() => true), sleep(5_000, false)])) return;
+		return;
 	}
+	try {
+		process.kill(-pid, signal);
+	} catch (error) {
+		// 그룹에 남은 프로세스가 없다.
+		if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+	}
+}
+
+/** 서버를 끝낸다. 스스로 끝나지 않으면 기다리다 그만두고, 어느 쪽이든 남은 워커까지 강제로 끝낸다. */
+async function stop(child: ChildProcess): Promise<void> {
+	// 시작하지 못했다.
+	if (child.pid === undefined) return;
+	const exited = new Promise((resolve) => child.once("exit", resolve));
+	if (child.exitCode === null && child.signalCode === null) {
+		signalAll(child, child.pid, "SIGTERM");
+		await Promise.race([exited, sleep(5_000)]);
+	}
+	signalAll(child, child.pid, "SIGKILL");
+	if (child.exitCode === null && child.signalCode === null) await Promise.race([exited, sleep(5_000)]);
 }
 
 beforeAll(async () => {
@@ -71,6 +87,8 @@ beforeAll(async () => {
 	server = spawn(process.execPath, [nextBin, "dev", dir, "--hostname", "127.0.0.1", "--port", "0"], {
 		env: { ...process.env, NODE_ENV: "development", NEXT_TELEMETRY_DISABLED: "1" },
 		stdio: ["ignore", "pipe", "pipe"],
+		// 프로세스 그룹을 따로 두어, 끝낼 때 워커까지 한 번에 끝낸다.
+		detached: process.platform !== "win32",
 	});
 	origin = await originOf(server);
 }, 60_000);
