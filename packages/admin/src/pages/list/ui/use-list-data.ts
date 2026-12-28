@@ -10,6 +10,7 @@ import { folderPath } from "../../../entities/folder/model/tree.ts";
 import { useBatches } from "../../../entities/folder/ui/use-batches.ts";
 import { mediaQueries } from "../../../entities/media/api/queries.ts";
 import { schemaQueries, templateQueries } from "../../../entities/schema/api/queries.ts";
+import { useCanReadMedia } from "../../../entities/schema/ui/use-can-read-media.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { type ColumnPrefs, deriveColumns, mergeColumnPrefs } from "../model/columns.ts";
@@ -72,9 +73,10 @@ export function useListData(input: UseListDataInput) {
 	}, [columns]);
 
 	const hasMediaField = useMemo(() => columns.some((col) => col.fieldType === "media"), [columns]);
+	const canReadMedia = useCanReadMedia();
 	const mediaQuery = useQuery({
 		...mediaQueries.list(client, { limit: 200 }),
-		enabled: hasMediaField,
+		enabled: hasMediaField && canReadMedia === true,
 	});
 	const mediaLookup = useMemo(() => {
 		const map = new Map<string, string>();

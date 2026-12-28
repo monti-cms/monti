@@ -8,6 +8,7 @@ import { folderQueries } from "../../folder/api/queries.ts";
 import { childFolders } from "../../folder/model/shelf.ts";
 import { folderPath } from "../../folder/model/tree.ts";
 import { useBatches } from "../../folder/ui/use-batches.ts";
+import { useCanReadMedia } from "../../schema/ui/use-can-read-media.ts";
 import { mediaQueries } from "../api/queries.ts";
 import { uploadEach } from "../api/upload.ts";
 import { buildMediaListInput, type MediaKind } from "../model/media-file.ts";
@@ -28,8 +29,10 @@ function usePickerPlace(imageOnly: boolean) {
 	const [kind, setKind] = useState<MediaKind | "all">(imageOnly ? "image" : "all");
 	const folders = useQuery(folderQueries.list(client, "media"));
 	const listInput = buildMediaListInput({ folderId, search, kind, sort: "created_at", order: "desc" });
+	const canRead = useCanReadMedia();
 	const list = useInfiniteQuery({
 		...mediaQueries.batches(client, listInput),
+		enabled: canRead === true,
 		placeholderData: keepPreviousData,
 	});
 	const { items, failed, more } = useBatches(list, JSON.stringify(listInput));
@@ -47,7 +50,7 @@ function usePickerPlace(imageOnly: boolean) {
 		},
 		items,
 		more,
-		isLoading: list.isPending,
+		isLoading: list.isPending && canRead !== false,
 		isError: failed || folders.isError,
 		retry: () => {
 			if (failed) void list.refetch();

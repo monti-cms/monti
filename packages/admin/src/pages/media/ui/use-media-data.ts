@@ -108,7 +108,8 @@ export function useMediaData({ folder, file, onSearchChange }: UseMediaDataInput
 	}, [breadcrumbs, currentFolderId, directFolders, hasFilters]);
 	const listed = listingView({
 		loading: mediaQuery.isPending || foldersQuery.isPending,
-		failed: configFailed || mediaFailed || foldersQuery.isError,
+		// 저장소가 있는지 알기 전에는 폴더를 못 읽었어도 불러오는 중이다.
+		failed: configFailed || (hasStorage && (mediaFailed || foldersQuery.isError)),
 		correcting: place === "missing" || place === "unknown",
 		transitioning: isTransitioning,
 		filtering: hasFilters,

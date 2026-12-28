@@ -1186,6 +1186,37 @@ export const NoStorageGuidance: Story = {
 	},
 };
 
+let answerSlowConfig: () => void;
+
+export const RegressionFolderErrorBeforeConfig: Story = {
+	name: "회귀: 설정을 기다리는 동안 폴더 목록이 먼저 실패해도 저장소가 있는지 알기 전에는 불러오는 중으로 둔다",
+	render: () => {
+		resetMediaPrefs();
+		noStorageClient = createStoryClient(() => ({}), { storage: false, failOn: { "folders.list": "INTERNAL_ERROR" } });
+		const { get } = noStorageClient.config;
+		const answered = new Promise<void>((resolve) => {
+			answerSlowConfig = resolve;
+		});
+		noStorageClient.config.get = async (input) => {
+			await answered;
+			return get(input);
+		};
+		spyOn(noStorageClient.folders, "list");
+		return <MediaStoryHarness client={noStorageClient} />;
+	},
+	play: async ({ canvas }) => {
+		await waitFor(() => expect(noStorageClient.folders.list).toHaveBeenCalled());
+		// 폴더 오류가 화면에 닿는다면 드러날 만큼 기다린다.
+		await new Promise((resolve) => setTimeout(resolve, 150));
+		expect([canvas.queryByText("미디어를 불러오지 못했어요"), canvas.queryByText("불러오는 중…")?.isConnected]).toEqual(
+			[null, true],
+		);
+		answerSlowConfig();
+		expect(await canvas.findByText("파일 저장소가 설정되지 않았어요")).toBeVisible();
+		expect(canvas.queryByText("미디어를 불러오지 못했어요")).toBeNull();
+	},
+};
+
 let configErrorClient: MemoryClient;
 
 export const ConfigErrorAndRetry: Story = {
