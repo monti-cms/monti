@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { entryHasPublished } from "../../../entities/entry/model/entry.ts";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
-import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { EditorDraft } from "../model/editor-model.ts";
 import { isBusy, isNewEntry } from "../model/editor-session.ts";
+import { createPreviewTabs } from "../model/preview-tabs.ts";
 import type { EditorDialogsProps } from "./editor-states.tsx";
 import type { LeaveGuard } from "./leave-guard.ts";
 import { type EditorToast, noticeText } from "./notice-text.ts";
@@ -174,13 +175,21 @@ export function useEditorController({
 		},
 	};
 
+	const [previewTabs] = useState(createPreviewTabs);
+	useEffect(() => previewTabs.closeAll, [previewTabs]);
 	const preview = async () => {
 		if (!onPreview) return;
 		// 저장을 기다린 뒤에 열면 브라우저가 누른 일과 이어 보지 못해 새 탭을 막는다. 누른 자리에서 먼저 연다.
 		const tab = reservePreviewTab?.() ?? null;
-		const ready = await session?.preview();
-		if (ready) onPreview(ready, tab);
-		else tab?.close();
+		try {
+			await previewTabs.show(
+				tab,
+				async () => session?.preview(),
+				(entry) => onPreview(entry, tab),
+			);
+		} catch (error) {
+			pushToast({ message: errorMessage(m, error), tone: "danger" });
+		}
 	};
 
 	const creatableCollections = useMemo(() => {

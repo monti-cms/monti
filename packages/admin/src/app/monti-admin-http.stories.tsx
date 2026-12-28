@@ -429,6 +429,30 @@ export const OpensPreviewFromConfig: Story = {
 	},
 };
 
+let previewNew: ReturnType<typeof createPreviewServer>;
+export const RegressionPreviewsNewEntry: Story = {
+	name: "회귀: 새 글에서 미리보기를 누르면 첫 저장으로 주소가 바뀌어도 확보한 탭이 그 글로 이동한다",
+	beforeEach: () => {
+		previewNew = createPreviewServer("/api", { previewCollections: ["posts"] });
+		window.location.hash = "#/c/posts/new";
+	},
+	render: () => <AdminHost initial={{ baseUrl: "/api", fetch: previewNew.server.fetch }} />,
+	play: async () => {
+		const tab = fakeTab();
+		const open = spyOn(window, "open").mockReturnValue(tab as unknown as Window);
+		try {
+			await userEvent.type(await titleInput(), "새로 쓴 글");
+			await userEvent.click(await screen.findByRole("button", { name: "미리보기" }));
+			await waitUntil(() => tab.location.replace.mock.calls.length === 1, "탭이 아직 이동하지 않았다");
+		} finally {
+			open.mockRestore();
+		}
+		const made = previewNew.server.client.getSnapshot().entries.find(({ fields }) => fields.title === "새로 쓴 글");
+		expect(tab.location.replace.mock.calls).toEqual([[`/api/preview?id=${made?.id}&locale=${made?.locale}`]]);
+		expect(tab.close).not.toHaveBeenCalled();
+	},
+};
+
 let preview59: ReturnType<typeof createPreviewServer>;
 export const HidesPreviewWithoutConfig: Story = {
 	name: "ADM-APP-59 config.get 응답에 previewCollections가 없으면 편집기가 정상 열리고 미리보기 버튼은 숨겨진다",
