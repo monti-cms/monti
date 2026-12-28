@@ -646,15 +646,26 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-APP-56</code></strong> <code>[story]</code> <code>MontiAdmin</code>에 <code>onPreview</code>를 넘기면 편집기에서 변경을 저장한 뒤 최신 글로 호출하고, 콜백만 바뀌어 다시 렌더링되어도 재인증이나 화면 초기화 없이 새 콜백을 쓴다</summary>
+<summary><strong><code>ADM-APP-56</code></strong> <code>[story]</code> <code>config.get</code>의 <code>previewCollections</code>에 포함된 컬렉션 편집기에서는 <code>미리보기</code> 버튼이 자동으로 표시되어 변경을 저장한 뒤 새 탭으로 <code>&lt;baseUrl&gt;/preview?id=&lt;id&gt;&amp;locale=&lt;locale&gt;</code>을 열고, 포함되지 않은 컬렉션에서는 버튼이 숨겨진다</summary>
 
-- **전제**: `baseUrl="/api"`, `credentials="same-origin"`, 첫 번째 `onPreview`로 마운트한 `<MontiAdmin />`이 글 편집 화면(`#/c/posts/<id>`)에서 인증 완료 상태로 열려 있다
-- **행동**: 제목을 수정해 상단 `미리보기` 버튼을 클릭한 뒤, 제목에 미저장 변경을 한 번 더 입력하고 같은 `baseUrl`·`credentials`를 유지한 채 `onPreview`를 두 번째 함수로 바꿔 다시 렌더링해 미저장 입력 유지 여부를 확인한다. 이어 `미리보기` 버튼을 한 번 더 클릭한 다음, `onPreview`를 생략해 다시 렌더링한다
+- **전제**: `config.get` 응답에 `previewCollections: ["posts"]`가 포함되고, `<MontiAdmin baseUrl="/cms/api/" />`가 인증 완료 상태로 `posts` 글 편집 화면(`#/c/posts/<id>`)에 열려 있다. `notes` 컬렉션은 `previewCollections`에 없다
+- **행동**: `posts` 편집 화면에서 제목을 수정해 상단 `미리보기` 버튼을 클릭한 뒤, `notes` 글 편집 화면으로 이동한다
 - **결과**:
-  - `ADM-APP-56.1` 첫 번째 `미리보기` 클릭 시 `PATCH /api/entries/:id` 저장이 끝난 뒤 첫 번째 `onPreview`가 저장된 제목이 담긴 `Entry`로 호출된다
-  - `ADM-APP-56.2` `onPreview`만 두 번째 함수로 바꿔 다시 렌더링해도 `GET /api/session`이 추가로 호출되지 않고 열려 있던 편집 화면과 미저장 제목 변경이 그대로 유지된다
-  - `ADM-APP-56.3` 두 번째 `미리보기` 클릭 시 첫 번째 `onPreview`는 더 호출되지 않고 저장 뒤 두 번째 `onPreview`가 새 제목이 담긴 `Entry`로 호출된다
-  - `ADM-APP-56.4` `onPreview`를 생략해 다시 렌더링하면 `GET /api/session` 추가 호출 없이 편집 화면이 열린 채 상단 `미리보기` 버튼이 숨겨진다
+  - `ADM-APP-56.1` `posts` 글 편집 화면 상단에 `미리보기` 버튼이 표시된다
+  - `ADM-APP-56.2` `미리보기` 클릭 시 `PATCH /cms/api/entries/:id` 저장이 먼저 완료된다
+  - `ADM-APP-56.3` 저장 완료 뒤 `window.open`이 `"/cms/api/preview?id=<encodedId>&locale=<encodedLocale>"`, `"_blank"`, `"noopener,noreferrer"`로 호출된다
+  - `ADM-APP-56.4` `previewCollections`에 없는 `notes` 글 편집 화면으로 이동하면 상단 `미리보기` 버튼이 표시되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-59</code></strong> <code>[story]</code> <code>config.get</code> 응답에 <code>previewCollections</code>가 없으면 편집기가 정상 열리고 미리보기 버튼은 숨겨진다</summary>
+
+- **전제**: `config.get` 응답에 `previewCollections` 키가 없고, `<MontiAdmin baseUrl="/api" />`가 인증 완료 상태로 `posts` 글 편집 화면(`#/c/posts/<id>`)에 열려 있다
+- **행동**: 편집 화면이 열린 뒤 상단 제어 영역을 확인한다
+- **결과**:
+  - `ADM-APP-59.1` 글 제목 입력칸이 정상적으로 표시된다
+  - `ADM-APP-59.2` 상단 `미리보기` 버튼이 표시되지 않는다
 
 </details>
 
@@ -672,6 +683,18 @@
 - **결과**:
   - `ADM-APP-10.1` 안전한 보호 경로와 쿼리는 그대로 돌려준다
   - `ADM-APP-10.2` 기본 경로·로그인 경로·우회 경로는 `undefined`를 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-APP-58</code></strong> <code>[unit]</code> 미리보기 진입 URL은 <code>baseUrl</code> 끝 슬래시와 빈 루트를 정규화하고 <code>id</code>와 <code>locale</code> 쿼리 값을 인코딩한다</summary>
+
+- **전제**: `baseUrl` 후보(`"/cms/api/"`, `"/api"`, `""`, `"/"`)와 특수 문자가 포함된 `id`(`"id&x=1"`), `locale`(`"한국어&a=b"`)가 있다
+- **행동**: 각 조합으로 미리보기 진입 URL 생성 함수를 호출한다
+- **결과**:
+  - `ADM-APP-58.1` `"/cms/api/"`와 `"/api"`는 각각 `"/cms/api/preview?..."`, `"/api/preview?..."`로 정규화된다
+  - `ADM-APP-58.2` `""`와 `"/"`는 모두 `"/preview?..."`로 정규화된다
+  - `ADM-APP-58.3` `id`와 `locale` 값이 각각 쿼리 파라미터 경계를 깨지 않도록 퍼센트 인코딩된다
 
 </details>
 

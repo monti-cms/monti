@@ -457,6 +457,19 @@
 
 </details>
 
+<details>
+<summary><strong><code>CFG-GET-3</code></strong> <code>preview</code>가 설정된 사이트에서는 <code>config.get</code>이 <code>preview</code> 사본과 <code>previewCollections</code>를 함께 돌려주고, JSON 직렬화 결과에서는 <code>preview</code>를 제외해 콜백을 실행하지 않으며, 미설정 사이트에서는 두 키를 생략한다</summary>
+
+- **전제**: 문자열과 함수가 섞인 `preview`({ `post: "/posts/:slug"`, `memo: (entry) => ...`, `toJSON: spyFn`, `ignored: undefined` })를 가진 엔진과 `preview`가 없는 엔진이 각각 생성되어 있다
+- **행동**: 두 엔진에서 `config.get`을 실행하고, 반환값에 `JSON.stringify`를 실행한 뒤 반환된 `preview` 객체와 `previewCollections` 배열을 변경해 다시 `config.get`을 실행한다
+- **결과**:
+  - `CFG-GET-3.1` `preview`가 있는 엔진은 서버 호출자에게 원래 `preview` 매핑 사본(`toJSON` 포함)과 `previewCollections`(`["post", "memo", "toJSON"]`, 값이 `string`·`function`이 아닌 키 제외)를 돌려준다
+  - `CFG-GET-3.2` 반환된 `preview`나 `previewCollections`를 고친 뒤 다시 `config.get`을 실행해도 원래 설정 그대로이다
+  - `CFG-GET-3.3` `preview`가 없는 엔진은 반환 객체에 `preview`와 `previewCollections` 키가 존재하지 않는다
+  - `CFG-GET-3.4` `JSON.stringify`를 실행해도 `toJSON` 콜백이 호출되지 않고 결과 JSON에 `previewCollections`가 포함되며 `preview` 키는 제외된다
+
+</details>
+
 ## 4. 설정 수정 (`config.update`)
 
 ### 핵심 요구사항
