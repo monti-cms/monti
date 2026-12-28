@@ -450,6 +450,7 @@ export const RegressionPreviewsNewEntry: Story = {
 		const made = previewNew.server.client.getSnapshot().entries.find(({ fields }) => fields.title === "새로 쓴 글");
 		expect(tab.location.replace.mock.calls).toEqual([[`/api/preview?id=${made?.id}&locale=${made?.locale}`]]);
 		expect(tab.close).not.toHaveBeenCalled();
+		await waitFor(() => expect(window.location.hash).toMatch(new RegExp(`^#/c/posts/${made?.id}(\\?|$)`)));
 	},
 };
 

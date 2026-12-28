@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import type { Entry } from "../../../data/types.ts";
 import { entryHasPublished } from "../../../entities/entry/model/entry.ts";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
@@ -176,7 +176,8 @@ export function useEditorController({
 	};
 
 	const [previewTabs] = useState(createPreviewTabs);
-	useEffect(() => previewTabs.closeAll, [previewTabs]);
+	// 화면이 사라지는 그 자리에서 닫는다. `useEffect`의 정리는 그 뒤에 돌아, 사이에 온 저장 응답이 탭을 옮길 수 있다.
+	useLayoutEffect(() => previewTabs.closeAll, [previewTabs]);
 	const preview = async () => {
 		if (!onPreview) return;
 		// 저장을 기다린 뒤에 열면 브라우저가 누른 일과 이어 보지 못해 새 탭을 막는다. 누른 자리에서 먼저 연다.
