@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useQuery } from "@tanstack/react-query";
 import { Inbox, Puzzle } from "lucide-react";
 import { StrictMode, useState } from "react";
-import { configure, expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { configure, expect, fn, screen, spyOn, userEvent, waitFor, within } from "storybook/test";
 import { type AdminPluginPageProps, defineAdminPlugin } from "../entities/plugin/plugin.ts";
 import { installFakeXhr } from "../fixtures/fake-xhr.ts";
 import {
@@ -17,7 +17,7 @@ import type { UploadTransport } from "../shared/api/upload-transport.ts";
 import { resetStorySearch } from "./admin-story-host.tsx";
 import { MontiAdmin, type MontiAdminProps } from "./monti-admin.tsx";
 
-// 공개 `<MontiAdmin />`의 HTTP 서버 연결 스토리 (`ADM-APP-47`~`55`). 서버는 `fetch`로 넘긴 가짜다.
+// 공개 `<MontiAdmin />`의 HTTP 서버 연결 스토리 (`ADM-APP-47`~`56`, `59`). 서버는 `fetch`로 넘긴 가짜다.
 
 configure({ asyncUtilTimeout: 5000 });
 
@@ -334,6 +334,91 @@ export const SwapsTransportWithoutReauth: Story = {
 		expect(firstTransport55).not.toHaveBeenCalled();
 		// ADM-APP-55.3
 		expect(secondTransport55.mock.calls.map(([ticket, sent]) => [ticket, sent === file])).toEqual([[tickets[0], true]]);
+	},
+};
+
+/** 제목이 `title`인 글 하나가 컬렉션 `posts`와 `notes`에 하나씩 있는 서버. `config.get`은 `extra`를 더해 답한다. */
+function createPreviewServer(basePath: string, extra: object) {
+	const server = createSinglePostServer(basePath, "처음 제목");
+	server.client.updateSnapshot((prev) => {
+		const [post] = prev.entries;
+		if (!post) return prev;
+		const { posts } = prev.schema.collections;
+		const note = { ...post, id: "note-1", collection: "notes", fields: { ...post.fields, title: "메모 제목" } };
+		return {
+			...prev,
+			schema: { ...prev.schema, collections: { ...prev.schema.collections, notes: { ...posts, label: "메모" } } },
+			entries: [post, note],
+		};
+	});
+	server.on(/^GET \/config$/, async () => Response.json({ ...(await server.client.config.get({})), ...extra }));
+	const { id = "", locale = "" } = server.client.getSnapshot().entries[0] ?? {};
+	return { server, id, locale };
+}
+
+const titleInput = () => screen.findByRole("textbox", { name: "제목" });
+const previewButton = () => screen.queryByRole("button", { name: "미리보기" });
+
+let preview56: ReturnType<typeof createPreviewServer>;
+export const OpensPreviewFromConfig: Story = {
+	name: "ADM-APP-56 config.get의 previewCollections에 포함된 컬렉션 편집기에서는 미리보기 버튼이 자동으로 표시되어 변경을 저장한 뒤 새 탭으로 <baseUrl>/preview?id=<id>&locale=<locale>을 열고, 포함되지 않은 컬렉션에서는 버튼이 숨겨진다",
+	beforeEach: () => {
+		preview56 = createPreviewServer("/cms/api", { previewCollections: ["posts"] });
+		window.location.hash = `#/c/posts/${preview56.id}`;
+	},
+	render: () => <AdminHost initial={{ baseUrl: "/cms/api/", fetch: preview56.server.fetch }} />,
+	play: async () => {
+		const { server, id, locale } = preview56;
+		const savedTitle = () => server.client.getSnapshot().entries.find((entry) => entry.id === id)?.fields.title;
+		const titlesAtOpen: unknown[] = [];
+		const open = spyOn(window, "open").mockImplementation(() => {
+			titlesAtOpen.push(savedTitle());
+			return null;
+		});
+		try {
+			const title = await titleInput();
+			const button = await screen.findByRole("button", { name: "미리보기" });
+			// ADM-APP-56.1
+			expect(button).toBeVisible();
+
+			await userEvent.clear(title);
+			await userEvent.type(title, "고친 제목");
+			await userEvent.click(button);
+			await waitUntil(() => open.mock.calls.length > 0, "미리보기를 아직 열지 않았다");
+			// ADM-APP-56.2
+			expect([titlesAtOpen, server.sent(/^PATCH \/entries\//).length > 0]).toEqual([["고친 제목"], true]);
+			// ADM-APP-56.3
+			expect(open.mock.calls).toEqual([
+				[`/cms/api/preview?id=${id}&locale=${locale}`, "_blank", "noopener,noreferrer"],
+			]);
+		} finally {
+			open.mockRestore();
+		}
+
+		window.location.hash = "#/c/notes/note-1";
+		await screen.findByDisplayValue("메모 제목");
+		// ADM-APP-56.4
+		expect(previewButton()).toBeNull();
+	},
+};
+
+let preview59: ReturnType<typeof createPreviewServer>;
+export const HidesPreviewWithoutConfig: Story = {
+	name: "ADM-APP-59 config.get 응답에 previewCollections가 없으면 편집기가 정상 열리고 미리보기 버튼은 숨겨진다",
+	beforeEach: () => {
+		preview59 = createPreviewServer("/api", {});
+		window.location.hash = `#/c/posts/${preview59.id}`;
+	},
+	render: () => <AdminHost initial={{ baseUrl: "/api", fetch: preview59.server.fetch }} />,
+	play: async () => {
+		const title = await titleInput();
+		await waitUntil(() => preview59.server.sent(/^GET \/config$/).length > 0, "설정을 아직 읽지 않았다");
+		await waitUntil(() => preview59.server.pending() === 0, "첫 화면의 요청이 아직 남아 있다");
+		await settle();
+		// ADM-APP-59.1
+		expect(title).toBeVisible();
+		// ADM-APP-59.2
+		expect(previewButton()).toBeNull();
 	},
 };
 

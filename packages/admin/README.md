@@ -77,12 +77,29 @@ const entry = await monti.entries.get({ id, locale, draft: await isDraftPreview(
 
 | Export | |
 |---|---|
-| `adminRoute(monti, { basePath?, cookie? })` | The HTTP API (`@monti-cms/http`, same options) plus two addresses: `GET <basePath>/preview?path=/posts/a` turns draft mode on for a signed-in admin and goes to `path`; `GET <basePath>/preview/exit` turns it off. Paths that leave the site and requests from other sites are refused |
+| `adminRoute(monti, { basePath?, cookie? })` | The HTTP API (`@monti-cms/http`, same options) plus two addresses: `GET <basePath>/preview?path=/posts/a` turns draft mode on for a signed-in admin and goes to `path`, and `?id=<id>&locale=<locale>` goes to the entry's address from `preview` in `monti.config.ts` (see below); `GET <basePath>/preview/exit` turns it off. Paths that leave the site and requests from other sites are refused |
 | `isDraftPreview(monti, { cookieName? })` | Whether this request may see drafts: draft mode is on **and** the admin session is valid. With draft mode off it reads no cookies, so the page stays static. If `adminRoute` got a `cookie.name`, pass the same name |
 | `<PreviewBar apiPath? labels? />` | The bar with the exit link, and `noindex`, while draft mode is on. `apiPath` (default `"/api"`) is where `adminRoute` is |
 | `attachNextRevalidation(monti, { refresh?, settleMs?, onError? })` | Revalidates the whole site after a write visitors can see, at once and again after `settleMs` (default `2000`, `0` for once). `refresh(event)` replaces that and gets every event. Failures go to `onError` only; without it they are silent. Returns the unsubscribe function |
 | `refreshSite({ settleMs? })` | The same two revalidations, called by hand |
 | `<AdminPage baseUrl? credentials? />` | The admin with `noindex` and the screen mode script. It does not import the stylesheet: import `@monti-cms/admin/styles.css` (a Tailwind CSS v4 source, so the site needs `@tailwindcss/postcss`) in the admin page only |
+
+### Preview button
+
+`preview` in `monti.config.ts` says where each collection's drafts are on the site. The editor shows the preview button for those collections, with nothing to pass to `<MontiAdmin />`: it saves the draft, then opens `<baseUrl>/preview?id=<id>&locale=<locale>` in a new tab. `adminRoute` has to serve `baseUrl`.
+
+```ts
+// monti.config.ts
+export default {
+	name: "My site",
+	preview: {
+		post: "/:locale/posts/:slug",
+		memo: (entry) => (entry.slug === null ? null : `/notes/${entry.slug}`),
+	},
+} satisfies MontiConfig;
+```
+
+In a string, `:slug`, `:locale` and `:id` are replaced with the entry's encoded values. A function gets the draft and returns the path. A draft with no address yet (no slug, or a function that returned nothing) and a path that leaves the site are refused. The `monti` command loads this file outside Next.js, so import nothing from `next/…` here.
 
 Plugins hold functions, which a server component cannot pass. Wire them in a client component and give it as `children`:
 

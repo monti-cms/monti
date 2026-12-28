@@ -1,5 +1,6 @@
+import { type MontiConfig, MontiError } from "@monti-cms/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fakeMonti, SIGNED_OUT } from "./__test__/fake-monti.ts";
+import { fakeMonti, SIGNED_IN, SIGNED_OUT } from "./__test__/fake-monti.ts";
 import { adminRoute } from "./route.ts";
 
 const draft = vi.hoisted(() => ({ isEnabled: false, enable: vi.fn(), disable: vi.fn() }));
@@ -10,6 +11,25 @@ afterEach(() => {
 });
 
 const statusAndHeader = (response: Response, name: string) => [response.status, response.headers.get(name)];
+
+const ID = "11111111-1111-4111-8111-111111111111";
+
+/** 로그인된 사이트 하나: `preview` 설정과, `entries.get`이 돌려줄 초안(함수면 그것을 부른다). */
+function previewSite(preview: MontiConfig["preview"], entry: object | (() => Promise<unknown>)) {
+	const getEntry = typeof entry === "function" ? (entry as () => Promise<unknown>) : async () => entry;
+	const { monti, ...calls } = fakeMonti(async () => SIGNED_IN, { preview, getEntry });
+	return { handlers: adminRoute(monti), ...calls };
+}
+
+const draftOf = (over: object = {}) => ({ id: ID, collection: "post", locale: "ko", slug: "hello", ...over });
+
+/** 세션 쿠키를 실은 미리보기 진입 요청. */
+const enter = (query: string, cookie = "monti_session=valid-token") =>
+	new Request(`https://site.example/api/preview?${query}`, { headers: { cookie } });
+
+/** 응답마다 상태와, 저장하지 말라는 표시가 있는지. */
+const refusals = (responses: Response[]) =>
+	responses.map(({ status, headers }) => [status, headers.get("cache-control")?.includes("no-store")]);
 
 describe("adminRoute 핵심 요구사항", () => {
 	it("ADM-NXT-1 라우트 핸들러 생성 시 네 가지 HTTP 메서드 핸들러를 반환한다", () => {
@@ -96,6 +116,39 @@ describe("adminRoute 핵심 요구사항", () => {
 		expect(draft.disable).toHaveBeenCalled();
 		// ADM-NXT-7.2
 		expect(statusAndHeader(response, "location")).toEqual([307, "/"]);
+	});
+
+	it("ADM-NXT-65 로그인된 관리자가 id와 locale로 미리보기에 진입하면 문자열 패턴의 정확한 토큰만 인코딩 치환해 초안 모드를 켜고 이동한다", async () => {
+		const { handlers, sessionGet, entriesGet } = previewSite(
+			{ post: "/:locale/posts/:slug/:id_extra/:id" },
+			draftOf({ locale: "en$%20US", slug: "hello-post" }),
+		);
+		const response = await handlers.GET(enter(`id=${ID}&locale=en%24%2520US`));
+		// ADM-NXT-65.1
+		expect([sessionGet.mock.calls, entriesGet.mock.calls]).toEqual([
+			[[{ token: "valid-token" }]],
+			[[{ id: ID, locale: "en$%20US", draft: true }]],
+		]);
+		// ADM-NXT-65.2
+		expect(draft.enable).toHaveBeenCalledOnce();
+		// ADM-NXT-65.3
+		expect(statusAndHeader(response, "location")).toEqual([307, `/en%24%2520US/posts/hello-post/:id_extra/${ID}`]);
+		// ADM-NXT-65.3
+		expect(response.headers.get("cache-control")).toContain("no-store");
+	});
+
+	it("ADM-NXT-66 컬렉션에 preview 함수가 설정된 경우 초안을 넘겨 반환된 경로로 초안 모드를 켜고 이동한다", async () => {
+		const entry = draftOf();
+		const post = vi.fn(({ slug }: { slug: string | null }) => `/posts/${slug}`);
+		const response = await previewSite({ post }, entry).handlers.GET(enter(`id=${ID}&locale=ko`));
+		// ADM-NXT-66.1
+		expect(post).toHaveBeenCalledWith(entry);
+		// ADM-NXT-66.2
+		expect(draft.enable).toHaveBeenCalledOnce();
+		// ADM-NXT-66.3
+		expect(statusAndHeader(response, "location")).toEqual([307, "/posts/hello"]);
+		// ADM-NXT-66.3
+		expect(response.headers.get("cache-control")).toContain("no-store");
 	});
 });
 
@@ -397,5 +450,98 @@ describe("adminRoute 경계 · 방어 검증", () => {
 		const { monti } = fakeMonti();
 		// ADM-NXT-29.1
 		expect(() => adminRoute(monti, { cookie: { sameSite: "none", secure: false } })).toThrow("쿠키 설정이 잘못되었다");
+	});
+
+	it("ADM-NXT-67 path와 id·locale을 섞어 보내거나 필수 쿼리가 비어 있으면 세션 조회와 초안 모드 활성화 없이 400으로 거절한다", async () => {
+		const { handlers, sessionGet, entriesGet } = previewSite({ post: "/posts/:slug" }, draftOf());
+		const queries = [
+			`path=/posts/a&id=${ID}&locale=ko`,
+			"path=/posts/a&locale=ko",
+			`id=${ID}`,
+			"locale=ko",
+			"id=&locale=ko",
+			`id=${ID}&locale=`,
+		];
+		const responses = await Promise.all(queries.map((query) => handlers.GET(enter(query))));
+		// ADM-NXT-67.1
+		expect(refusals(responses)).toEqual(Array(6).fill([400, true]));
+		// ADM-NXT-67.2
+		expect([sessionGet, entriesGet, draft.enable].map(({ mock }) => mock.calls.length)).toEqual([0, 0, 0]);
+	});
+
+	it("ADM-NXT-68 id와 locale 진입 시 세션이 없거나 유효하지 않으면 글 조회나 초안 모드 활성화 없이 401로 거절한다", async () => {
+		const { monti, entriesGet } = fakeMonti(async () => SIGNED_OUT, { preview: { post: "/posts/:slug" } });
+		const { GET } = adminRoute(monti);
+		const responses = [
+			await GET(new Request(`https://site.example/api/preview?id=${ID}&locale=ko`)),
+			await GET(enter(`id=${ID}&locale=ko`, "monti_session=expired")),
+		];
+		// ADM-NXT-68.1
+		expect(refusals(responses)).toEqual([
+			[401, true],
+			[401, true],
+		]);
+		// ADM-NXT-68.2
+		expect([entriesGet, draft.enable].map(({ mock }) => mock.calls.length)).toEqual([0, 0]);
+	});
+
+	it("ADM-NXT-69 글이 없거나 해당 컬렉션에 preview가 설정되지 않았으면 초안 모드를 켜지 않고 404로 거절한다", async () => {
+		const missing = async () => {
+			throw new MontiError("NOT_FOUND", "글이 없다");
+		};
+		const sites = [
+			previewSite({ post: "/posts/:slug" }, missing),
+			previewSite({ memo: "/notes/:slug" }, draftOf()),
+			previewSite({ post: "/posts/:slug" }, draftOf({ collection: "toString" })),
+		];
+		const responses = await Promise.all(sites.map(({ handlers }) => handlers.GET(enter(`id=${ID}&locale=ko`))));
+		// ADM-NXT-69.1
+		expect(refusals(responses)).toEqual(Array(3).fill([404, true]));
+		// ADM-NXT-69.2
+		expect(draft.enable).not.toHaveBeenCalled();
+	});
+
+	it("ADM-NXT-70 슬러그 누락·점 세그먼트·빈 결과·외부 주소·미리보기 자기참조 경로는 초안 모드를 켜지 않고 400으로 거절한다", async () => {
+		const slugless = previewSite({ post: "/posts/:slug" }, draftOf({ slug: null }));
+		const dotted = ["..", "."].map((locale) => previewSite({ post: "/:locale/posts/:slug" }, draftOf({ locale })));
+		const returned = [
+			null,
+			"https://evil.example/x",
+			"/api/preview?path=/",
+			"/api/preview/exit",
+			"/x/../api/preview",
+		].map((path) => previewSite({ post: () => path }, draftOf()));
+		const sites = [slugless, ...dotted, ...returned];
+		const responses = await Promise.all(sites.map(({ handlers }) => handlers.GET(enter(`id=${ID}&locale=ko`))));
+		// ADM-NXT-70.1
+		expect(refusals(responses)).toEqual(Array(8).fill([400, true]));
+		// ADM-NXT-70.2
+		expect(draft.enable).not.toHaveBeenCalled();
+	});
+
+	it("ADM-NXT-71 entries.get 조회 오류나 preview 함수 예외가 나면 알맞은 상태 코드로 응답하고 내부 원문을 숨긴 채 초안 모드를 켜지 않는다", async () => {
+		const throwing = (error: Error) => () => {
+			throw error;
+		};
+		const get = ({ handlers }: ReturnType<typeof previewSite>) => handlers.GET(enter(`id=${ID}&locale=ko`));
+		const badId = await get(
+			previewSite({ post: "/posts/:slug" }, async () => throwing(new MontiError("BAD_REQUEST", "잘못된 id"))()),
+		);
+		const broken = [
+			await get(previewSite({ post: "/posts/:slug" }, async () => throwing(new Error("secret-db-err"))())),
+			await get(previewSite({ post: throwing(new Error("secret-preview-boom")) }, draftOf())),
+		];
+		const bodies = await Promise.all(broken.map((response) => response.text()));
+		// ADM-NXT-71.1
+		expect(refusals([badId])).toEqual([[400, true]]);
+		// ADM-NXT-71.2
+		expect(refusals(broken)).toEqual([
+			[500, true],
+			[500, true],
+		]);
+		// ADM-NXT-71.2
+		expect(bodies.join()).not.toMatch(/secret-db-err|secret-preview-boom/);
+		// ADM-NXT-71.3
+		expect(draft.enable).not.toHaveBeenCalled();
 	});
 });
