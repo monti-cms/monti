@@ -107,7 +107,7 @@ test("AI-ADM-12 등록된 AI 공급자 키가 없으면 키 추가 안내와 API
 	// AI-ADM-12.1
 	await expect.poll(() => page.getByText("등록된 AI 키가 없어요").element()).toBeVisible();
 	// AI-ADM-12.2
-	expect(page.getByRole("link").element()).toHaveAttribute("href", "#/tools/keys");
+	expect(page.getByRole("link").element()).toHaveAttribute("href", "/cms/tools/keys");
 	await settle();
 	// AI-ADM-12.3
 	expect(ai.models).not.toHaveBeenCalled();

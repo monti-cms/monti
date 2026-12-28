@@ -8,12 +8,12 @@ import { ConversationHistory } from "./conversation-history.tsx";
 import { LoadError } from "./load-error.tsx";
 import { useThread } from "./use-thread.ts";
 
-/** `에이전트` 페이지의 주소. */
-const AGENT_HASH = "#/p/ai/agent";
+/** `에이전트` 페이지의 자리. */
+const AGENT_PATH = "/p/ai/agent";
 
 /** 상태 줄 `Monti` 단추가 여는 창. 창 전체를 `AiChatPanel` 하나가 그린다. */
 export function MontiPopup({ onClose }: Pick<AdminPluginPopupProps, "onClose">) {
-	const { store, m } = useAi();
+	const { store, api, m } = useAi();
 	const { status, empty, title, anchorId, thinking } = useThread();
 	const [historyOpen, setHistoryOpen] = useState(false);
 	const startNew = () => {
@@ -21,7 +21,7 @@ export function MontiPopup({ onClose }: Pick<AdminPluginPopupProps, "onClose">) 
 		setHistoryOpen(false);
 	};
 	const expand = () => {
-		window.location.hash = AGENT_HASH;
+		api.navigate(AGENT_PATH);
 		onClose();
 	};
 	let view = historyOpen ? <ConversationHistory onPick={() => setHistoryOpen(false)} /> : undefined;

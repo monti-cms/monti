@@ -6,9 +6,9 @@ import { chatGateOf, useAiSettings } from "./queries.ts";
 
 /** AI 설정 화면으로 가는 링크. */
 export function SettingsLink(look: Pick<ButtonLinkProps, "variant" | "size">) {
-	const { m } = useAi();
+	const { api, m } = useAi();
 	return (
-		<ButtonLink {...look} href="#/settings/ai/model">
+		<ButtonLink {...look} href={api.href("/settings/ai/model")}>
 			{m.setupLink}
 		</ButtonLink>
 	);

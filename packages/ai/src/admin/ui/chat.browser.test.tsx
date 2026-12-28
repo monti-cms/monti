@@ -45,7 +45,7 @@ test("AI-ADM-21 기본 AI 키나 모델이 설정되지 않았으면 대화 입�
 	// AI-ADM-21.1
 	await expect.poll(() => page.getByText("기본 AI 모델을 먼저 골라 주세요").element()).toBeVisible();
 	// AI-ADM-21.2
-	expect(page.getByRole("link").element()).toHaveAttribute("href", "#/settings/ai/model");
+	expect(page.getByRole("link").element()).toHaveAttribute("href", "/cms/settings/ai/model");
 	// AI-ADM-21.3
 	expect(input().elements()).toHaveLength(0);
 });
