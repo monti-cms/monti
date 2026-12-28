@@ -26,7 +26,7 @@ first, from [`docs/refactor/core.md`](docs/refactor/core.md); the other packages
 | [`@monti-cms/ai`](packages/ai) | The assistant: it runs a model over the site's operations and hands back proposals to review |
 | [`@monti-cms/storage-s3`](packages/storage-s3) | Media files in S3 and what speaks its API (Cloudflare R2, MinIO): files go straight from the browser to the bucket |
 | [`@monti-cms/mdx`](packages/mdx) | The MDX plugin: `.md` and `.mdx` files read into the body on import, and "View as MDX" in the editor |
-| [`@monti-cms/seo`](packages/seo) | The SEO plugin: search and share fields in a tab of their own, their preview in the editor, and `seoOf` for the site's pages |
+| [`@monti-cms/seo`](packages/seo) | SEO: a field preset for the schema, `seoOf` and `pageMetadata` for the site's pages, and a live preview in the editor |
 
 [`examples/blog`](examples/blog) is a blog on Next.js with Monti mounted on it; the flow tests (`pnpm test:e2e`) run on it.
 [`examples/showcase`](examples/showcase) uses every feature, with a seed (`pnpm seed`) that fills it and a QA checklist.
