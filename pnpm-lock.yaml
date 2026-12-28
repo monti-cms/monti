@@ -267,6 +267,9 @@ importers:
       es-hangul:
         specifier: ^2.4.0
         version: 2.4.0
+      jiti:
+        specifier: ^2.7.0
+        version: 2.7.0
       lucide-react:
         specifier: ^1.90.0
         version: 1.90.0(@types/react@19.3.0)(react@19.2.3)

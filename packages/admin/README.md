@@ -42,6 +42,10 @@ The demo app (`pnpm dev`) and the catalog stories run on fixtures in memory inst
 Server-side pieces for an App Router site. Needs Next.js 16.4.6 or later (`>=16.4.6`): 16.0 drops the second of the two revalidations below when both run in one request. Use them from server files only.
 
 ```tsx
+// next.config.ts
+import { withMonti } from "@monti-cms/admin/next/config";
+export default withMonti({ /* your Next.js config */ });
+
 // lib/monti.ts: `monti` is what `startMonti` returned
 import { attachNextRevalidation } from "@monti-cms/admin/next";
 attachNextRevalidation(monti);
@@ -50,8 +54,9 @@ attachNextRevalidation(monti);
 import { adminRoute } from "@monti-cms/admin/next";
 export const { GET, POST, PATCH, DELETE } = adminRoute(monti, { basePath: "/admin/api" });
 
+// app/admin/layout.tsx: import "@monti-cms/admin/styles.css" here, so public pages do not get the admin's styles
+
 // app/admin/[[...path]]/page.tsx
-import "@monti-cms/admin/styles.css";
 import { AdminPage } from "@monti-cms/admin/next";
 export default function Page() {
 	return <AdminPage baseUrl="/admin/api" basePath="/admin" />;
@@ -83,7 +88,7 @@ const entry = await monti.entries.get({ id, locale, draft: await isDraftPreview(
 | `<PreviewBar apiPath? labels? />` | The bar with the exit link, and `noindex`, while draft mode is on. `apiPath` (default `"/api"`) is where `adminRoute` is |
 | `attachNextRevalidation(monti, { refresh?, settleMs?, onError? })` | Revalidates the whole site after a write visitors can see, at once and again after `settleMs` (default `2000`, `0` for once). `refresh(event)` replaces that and gets every event. Failures go to `onError` only; without it they are silent. Returns the unsubscribe function |
 | `refreshSite({ settleMs? })` | The same two revalidations, called by hand |
-| `<AdminPage baseUrl? basePath? credentials? />` | The admin with `noindex` and the screen mode script. Mount it in `app/admin/[[...path]]/page.tsx` so direct requests to `/admin/...` render the admin while static routes like `app/admin/api/[...path]/route.ts` still match first. It does not import the stylesheet: import `@monti-cms/admin/styles.css` (a Tailwind CSS v4 source, so the site needs `@tailwindcss/postcss`) in the admin page only |
+| `<AdminPage baseUrl? basePath? credentials? />` | The admin with `noindex` and the screen mode script. Mount it in `app/admin/[[...path]]/page.tsx` so direct requests to `/admin/...` render the admin while static routes like `app/admin/api/[...path]/route.ts` still match first. It does not import the stylesheet: import `@monti-cms/admin/styles.css` (a Tailwind CSS v4 source, so the site needs `@tailwindcss/postcss`) in the admin's layout only. Its plugins are the ones `withMonti` found (none without `withMonti`) |
 
 ### Preview button
 
@@ -102,7 +107,23 @@ export default {
 
 In a string, `:slug`, `:locale` and `:id` are replaced with the entry's encoded values. A function gets the draft and returns the path. A draft with no address yet (no slug, or a function that returned nothing) and a path that leaves the site are refused. The `monti` command loads this file outside Next.js, so import nothing from `next/…` here.
 
-Plugins hold functions, which a server component cannot pass. Wire them in a client component and give it as `children`:
+### Plugins (`@monti-cms/admin/next/config`)
+
+Register a plugin once, in `monti.config.ts`. `withMonti` finds which of those packages export an admin screen (`./admin`) and its styles (`./admin.css`), and connects them to `<AdminPage>` and `@monti-cms/admin/styles.css`. There is no client component, stylesheet or `transpilePackages` list to keep by hand.
+
+`withMonti(config?, { cwd? })` takes what `next.config` may export: an object, or a function (also async). It keeps your settings and:
+
+- writes `.monti/admin-plugins.ts` and `.monti/admin.css`. They are generated: put `.monti` in `.gitignore`. Unchanged files are not rewritten
+- points `@monti-cms/admin/plugins` and `@monti-cms/admin/styles.css` at them, for Turbopack and webpack. These two names are reserved: an alias of your own for them is replaced
+- adds the Monti packages and the installed plugins to `transpilePackages`, except those in `serverExternalPackages`
+
+`cwd` (default: the working directory) is the folder with `monti.config.ts`; it must be the Next.js project folder. The config is read when Next.js starts, so restart the dev server after adding or removing a plugin. `next start` reads neither `monti.config.ts` nor `.monti`.
+
+A plugin counts when its `name` is the npm name of an installed package whose `exports` has the exact key `./admin` (conditions `import`, `default`) or `./admin.css` (`style`, `import`, `default`). Patterns such as `"./*"` are not looked at. `./admin` has the plugin (`defineAdminPlugin`) as its default export.
+
+`monti prepare` ([`@monti-cms/cli`](../cli)) writes the same files without Next.js. In code, `prepareAdminPlugins({ cwd?, configFile?, outDir?, loader? })` does it and returns `{ outDir, plugins, css }`; it is also at `@monti-cms/admin/next/prepare`, whose types do not need `next`. `@monti-cms/admin/base.css` is the admin's own stylesheet, never aliased.
+
+To wire plugins by hand instead, for a plugin that is not a package or one that takes options, use a client component and give it as `children` (a server component cannot pass functions). It replaces the default app, so list every plugin there:
 
 ```tsx
 // app/admin/admin.tsx

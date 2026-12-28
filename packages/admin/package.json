@@ -7,7 +7,11 @@
 	"type": "module",
 	"exports": {
 		".": "./src/index.ts",
+		"./base.css": "./src/styles.css",
 		"./next": "./src/next/index.ts",
+		"./next/config": "./src/next/config.mjs",
+		"./next/prepare": "./src/next/prepare.mjs",
+		"./plugins": "./src/plugins.ts",
 		"./screen-mode": "./src/screen-mode.ts",
 		"./styles.css": "./src/styles.css"
 	},
@@ -42,6 +46,7 @@
 		"@tiptap/react": "^3.35.2",
 		"@tiptap/starter-kit": "^3.35.2",
 		"es-hangul": "^2.4.0",
+		"jiti": "^2.7.0",
 		"lucide-react": "^1.90.0",
 		"zod": "^4.6.7"
 	},
