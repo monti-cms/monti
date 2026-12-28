@@ -34,11 +34,12 @@ function nameOf(locale: string): string {
 const PLAIN_CODE = /^[a-z]{2,3}([-_][a-z0-9]+)*$/i;
 
 /**
- * 주소의 첫 칸에 쓰는 언어. 그대로 쓸 수 없는 코드(`..`, `posts`, `a?b`)는 `~`와 그 코드의 바이트를 16진수로 적은 것이다(`..`은
- * `~2e2e`). 어느 쪽이든 브라우저나 Next.js가 바꾸는 글자가 없고, 코드마다 다르다.
+ * 주소의 첫 칸에 쓰는 언어. 그대로 쓸 수 없는 코드(`..`, `posts`, `a?b`)는 `~`와 그 코드의 UTF-16 바이트를 16진수로 적은 것이다(`..`은
+ * `~2e002e00`). 어느 쪽이든 브라우저나 Next.js가 바꾸는 글자가 없고, 코드마다 다르다. UTF-8은 짝이 없는 서로게이트를 모두 같은 글자로
+ * 바꿔서 쓰지 않는다.
  */
 export function segmentOf(locale: string): string {
-	return PLAIN_CODE.test(locale) ? locale : `~${Buffer.from(locale).toString("hex")}`;
+	return PLAIN_CODE.test(locale) ? locale : `~${Buffer.from(locale, "utf16le").toString("hex")}`;
 }
 
 /** 어떤 언어에서의 주소. `path`는 언어를 뺀 주소(`""`, `"/posts"`)다. */
