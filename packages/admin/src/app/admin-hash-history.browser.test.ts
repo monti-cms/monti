@@ -85,4 +85,33 @@ describe("createAdminHashHistory", () => {
 		]).toEqual(["#/settings/site", false, "#/settings/site", "/settings/site"]);
 		history.destroy();
 	});
+
+	it("회귀: 호스트가 pushState로 주소를 바꾸거나 replaceState로 호스트 쿼리만 바꿔도, 대기 중이던 관리자 이동이 되돌리지 않는다", async () => {
+		window.history.replaceState(null, "", "#/media");
+		const history = createAdminHashHistory();
+		const moveThen = async (write: () => void) => {
+			history.replace("/c/posts");
+			write();
+			await new Promise((resolve) => setTimeout(resolve));
+			return [window.location.search, window.location.hash, history.location.pathname];
+		};
+		const pushed = await moveThen(() => window.history.pushState(null, "", "#/settings/site"));
+		const queried = await moveThen(() => window.history.replaceState(null, "", "?host=2#/settings/site"));
+		expect([pushed.slice(1), queried]).toEqual([
+			["#/settings/site", "/settings/site"],
+			["?host=2", "#/settings/site", "/settings/site"],
+		]);
+		history.destroy();
+	});
+
+	it("회귀: destroy() 전에 대기 중이던 관리자 이동은 그 뒤에 주소를 바꾸지 않는다", async () => {
+		for (const move of ["push", "replace"] as const) {
+			window.history.replaceState(null, "", "#/media");
+			const history = createAdminHashHistory();
+			history[move]("/c/posts");
+			history.destroy();
+			await new Promise((resolve) => setTimeout(resolve));
+			expect(window.location.hash).toBe("#/media");
+		}
+	});
 });
