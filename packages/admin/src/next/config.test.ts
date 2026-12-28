@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import {
 	chmodSync,
@@ -34,11 +34,11 @@ afterEach(() => {
 	for (const dir of [cwd, outside]) rmSync(dir, { recursive: true, force: true });
 });
 
-/** `body`를 돌리는 별도 Node 프로세스의 종료 코드. `prepareAdminPlugins`를 미리 가져와 둔다. */
-function exitCodeOf(body: string): Promise<number | null> {
+/** `body`를 돌리는 별도 Node 프로세스의 종료 코드. `prepareAdminPlugins`를 미리 가져와 둔다. `timeout`(ms)을 넘기면 죽이고 `null`이다. */
+function exitCodeOf(body: string, timeout?: number): Promise<number | null> {
 	const entry = new URL("./config.mjs", import.meta.url).href;
 	const script = `import { prepareAdminPlugins } from ${JSON.stringify(entry)};\n${body}`;
-	const child = spawn(process.execPath, ["--input-type=module", "--eval", script], { cwd, stdio: "inherit" });
+	const child = spawn(process.execPath, ["--input-type=module", "--eval", script], { cwd, stdio: "inherit", timeout });
 	return new Promise((resolve, reject) => {
 		child.once("error", reject);
 		child.once("exit", resolve);
@@ -712,6 +712,22 @@ describe("플러그인 자동 연결 회귀: exports와 별칭", () => {
 			'{"./*.css":"./src/*.css"}': true,
 		});
 	});
+
+	it("스타일 폴더의 package.json이 이름 있는 파이프면 읽다가 멈추지 않고 없는 것으로 본다", async () => {
+		installPlugin(cwd, "piped", { "./admin.css": "./styles/admin.css" });
+		const dir = path.join(cwd, "node_modules/piped/styles");
+		writeFiles(dir, { "admin.css": "" });
+		execFileSync("mkfifo", [path.join(dir, "package.json")]);
+		writeFiles(cwd, { "monti.config.ts": configText(["piped"]) });
+
+		// 파이프를 읽으면 프로세스가 통째로 멈추므로 별도 프로세스로 돌린다.
+		const code = await exitCodeOf("await prepareAdminPlugins();", 15_000);
+
+		expect({ code, css: importsOf(path.join(cwd, ".monti")).css }).toEqual({
+			code: 0,
+			css: [BASE_CSS, "piped/admin.css"],
+		});
+	}, 20_000);
 
 	/** 사용자의 webpack 훅이 `alias`를 두었을 때 `withMonti`가 돌려주는 별칭과, Next.js에 든 webpack이 그 별칭으로 `names`를 푼 결과. */
 	async function resolveWith(alias: unknown, names: readonly string[]) {

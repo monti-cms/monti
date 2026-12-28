@@ -119,7 +119,8 @@ function starOf(key, subpath) {
 /** 폴더 `dir`이나 그 위의 가장 가까운 `package.json`이 있는 폴더와 그 내용. JSON이 아니면 던지고, 읽을 수 없으면 Tailwind처럼 더 위를 본다. */
 function nearestManifest(dir) {
 	try {
-		return { root: dir, manifest: readManifest(dir) };
+		// 이름 있는 파이프 같은 것은 읽으면 멈추므로 일반 파일만 읽는다.
+		if (isFile(path.join(dir, "package.json"))) return { root: dir, manifest: readManifest(dir) };
 	} catch (error) {
 		// 파일 시스템 오류에만 `code`가 있다.
 		if (error.code === undefined) throw error;
