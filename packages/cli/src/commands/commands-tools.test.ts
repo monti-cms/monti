@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
 import { tmpdir, userInfo } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -455,4 +456,234 @@ it("CLI-TLS-17 명령이 실패해도 DB 비밀번호와 서비스 비밀값이 
 	expect(stderr()).not.toContain(password);
 	// CLI-TLS-17.4
 	expect(stderr()).not.toContain(secret);
+});
+
+/** 생성 파일에 적힌 기본 스타일. */
+const baseCss = "@monti-cms/admin/base.css";
+
+/** `cwd`의 `node_modules`에 플러그인 패키지를 설치한다. `hasScreen`이 아니면 서버 전용이다. */
+async function installPlugin(name: string, hasScreen: boolean): Promise<void> {
+	const root = path.join(cwd, "node_modules", name);
+	await mkdir(root, { recursive: true });
+	const screen = hasScreen ? { "./admin": "./admin.js", "./admin.css": "./admin.css" } : {};
+	const files = {
+		"package.json": JSON.stringify({ name, type: "module", exports: { ".": "./index.js", ...screen } }),
+		"index.js": "export default {};\n",
+		"admin.js": "export default {};\n",
+		"admin.css": "",
+	};
+	for (const [file, text] of Object.entries(files)) await writeFile(path.join(root, file), text);
+}
+
+/** `names`를 플러그인으로 등록한 `monti.config.ts`. */
+function pluginConfig(names: readonly string[]): string {
+	return defaultModule({ name: "테스트 사이트", plugins: names.map((name) => ({ name })) });
+}
+
+/** 폴더 `out`에 생성된 두 파일이 가져오는 것. 타입만 가져오는 줄은 뺀다. */
+async function preparedImports(out: string): Promise<{ js: string[]; css: string[] }> {
+	const read = (name: string) => readFile(path.join(cwd, out, name), "utf8").catch(() => "");
+	const js = (await read("admin-plugins.ts")).matchAll(/^import (?!type\b)\w+ from "([^"]*)";$/gm);
+	const css = (await read("admin.css")).matchAll(/^@import "([^"]*)";$/gm);
+	return { js: [...js].map(([, name]) => name), css: [...css].map(([, name]) => name) };
+}
+
+/** 이미 만들어 둔 생성 파일의 글. */
+const oldFiles = { "admin-plugins.ts": "// 옛 플러그인\n", "admin.css": "/* 옛 스타일 */\n" };
+
+/** `cwd`의 `.monti`에 `oldFiles`를 쓴다. */
+async function writeOldFiles(): Promise<void> {
+	await mkdir(path.join(cwd, ".monti"), { recursive: true });
+	for (const [name, text] of Object.entries(oldFiles)) await writeFile(path.join(cwd, ".monti", name), text);
+}
+
+/** `.monti` 폴더의 파일마다 그 글. */
+async function filesInMonti(): Promise<Record<string, string>> {
+	const out = path.join(cwd, ".monti");
+	const names = existsSync(out) ? await readdir(out) : [];
+	const texts = await Promise.all(names.map((name) => readFile(path.join(out, name), "utf8")));
+	return Object.fromEntries(names.map((name, index) => [name, texts[index]]));
+}
+
+/** 받은 연결의 수를 세고 바로 끊는 서버. 답하지 않으므로 DB로 쓸 수 없다. */
+async function countingServer(): Promise<{ url: string; connections: () => number; close: () => Promise<void> }> {
+	let connections = 0;
+	const server = createServer((socket) => {
+		connections += 1;
+		socket.destroy();
+	});
+	await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+	const address = server.address();
+	const port = typeof address === "object" ? address?.port : undefined;
+	return {
+		url: ["postgres", `//127.0.0.1:${port}/none`].join(":"),
+		connections: () => connections,
+		close: () => new Promise((resolve) => server.close(() => resolve())),
+	};
+}
+
+/**
+ * 자식 프로세스에 먼저 넣어, 끝날 때까지 읽은 코드 파일을 `MODULE_LOG`에 한 줄씩 적는 모듈. jiti는 Node의 모듈 로더를 거치지 않고
+ * 파일을 직접 읽으므로, 로더의 훅과 파일 읽기를 함께 지켜본다.
+ */
+const moduleWatcher = `
+import fs from "node:fs";
+import { registerHooks, syncBuiltinESMExports } from "node:module";
+import { fileURLToPath } from "node:url";
+const seen = new Set();
+const real = (file) => { try { return fs.realpathSync(file); } catch { return file; } };
+const note = (file) => {
+	const name = file instanceof URL || String(file).startsWith("file:") ? fileURLToPath(file) : String(file);
+	if (/\\.(?:[cm]?[jt]s|[jt]sx)$/.test(name)) seen.add(real(name));
+};
+registerHooks({ load(url, context, next) { if (url.startsWith("file:")) note(url); return next(url, context); } });
+for (const name of ["readFileSync", "readFile"]) {
+	const original = fs[name];
+	fs[name] = (file, ...rest) => { if (typeof file === "string" || file instanceof URL) note(file); return original(file, ...rest); };
+}
+const readAsync = fs.promises.readFile;
+fs.promises.readFile = (file, ...rest) => { if (typeof file === "string" || file instanceof URL) note(file); return readAsync(file, ...rest); };
+syncBuiltinESMExports();
+const write = fs.writeFileSync;
+process.on("exit", () => write(process.env.MODULE_LOG, [...seen].join("\\n")));
+`;
+
+it("CLI-TLS-18 `monti prepare`는 `DATABASE_URL`이 설정되어 있고 스키마 파일이 없어도 DB를 열지 않고 `monti.config.ts`의 플러그인에서 `.monti/admin-plugins.ts`와 `.monti/admin.css`를 생성해 결과를 JSON으로 출력하며, `next`·React·관리자 화면 모듈을 로드하지 않는다", async () => {
+	await writeProject(cwd, { "monti.config.ts": pluginConfig(["with-screen", "server-only"]) });
+	await rm(path.join(cwd, "monti.schema.ts"));
+	await installPlugin("with-screen", true);
+	await installPlugin("server-only", false);
+	const watcher = path.join(cwd, "watcher.mjs");
+	const log = path.join(cwd, "modules.log");
+	await writeFile(watcher, moduleWatcher);
+	const unreachable = await countingServer();
+	const env = { DATABASE_URL: unreachable.url };
+	const basic = testIo(cwd, { env });
+	const custom = testIo(cwd, { env });
+
+	const codes = [await runCli(["prepare"], basic.io), await runCli(["prepare", "--out", ".custom-monti"], custom.io)];
+	const prepared = { files: Object.keys(await filesInMonti()).sort(), imports: await preparedImports(".monti") };
+	const connections = unreachable.connections();
+	await unreachable.close();
+	const child = spawnSync(process.execPath, ["--import", watcher, binFile, "prepare"], {
+		cwd,
+		env: { ...childEnv(unreachable.url), MODULE_LOG: log },
+		encoding: "utf8",
+	});
+	const loaded = existsSync(log) ? (await readFile(log, "utf8")).split("\n") : [];
+
+	const imports = { js: ["with-screen/admin"], css: [baseCss, "with-screen/admin.css"] };
+	// CLI-TLS-18.1
+	expect({ codes, stderr: [basic.stderr(), custom.stderr()], connections }).toEqual({
+		codes: [0, 0],
+		stderr: ["", ""],
+		connections: 0,
+	});
+	// CLI-TLS-18.2
+	expect(prepared).toEqual({ files: ["admin-plugins.ts", "admin.css"], imports });
+	// CLI-TLS-18.2
+	expect(parseOutput(basic.stdout())).toEqual({
+		outDir: path.join(cwd, ".monti"),
+		plugins: ["with-screen"],
+		css: ["with-screen"],
+	});
+	// CLI-TLS-18.3
+	expect(await preparedImports(".custom-monti")).toEqual(imports);
+	// CLI-TLS-18.4
+	expect({ status: child.status, stderr: child.stderr }).toEqual({ status: 0, stderr: "" });
+	// CLI-TLS-18.4
+	expect(loaded).toContain(path.resolve(path.dirname(binFile), "../../admin/src/next/prepare.mjs"));
+	// CLI-TLS-18.4
+	expect(
+		loaded.filter((file) =>
+			/\/node_modules\/(?:next|react|react-dom)\/|\/packages\/admin\/src\/(?!next\/[\w-]+\.mjs$)/.test(file),
+		),
+	).toEqual([]);
+}, 30_000);
+
+it("CLI-TLS-19 `monti prepare`는 잘못된 인자를 설정 로드 전에 거절하고, 프로젝트 밖 `--out`·설정 로드 예외에서는 기존 생성 파일을 보존하며 비밀값을 노출하지 않고, 안전하지 않은 `plugin.name`을 생성 파일에 넣지 않는다", async () => {
+	const password = ["super", "secret", "pw"].join("-");
+	const secret = ["monti", "raw", "secret", "value"].join("-");
+	const url = new URL(["postgres", "//127.0.0.1:5432/monti"].join(":"));
+	url.username = "admin";
+	url.password = password;
+	const env = { DATABASE_URL: url.href, MONTI_SECRET: secret };
+	await writeProject(cwd, { "monti.config.ts": pluginConfig(["../evil", 'foo"; exit//', "safe-plugin"]) });
+	await installPlugin("safe-plugin", true);
+	// 이름을 그대로 경로에 붙이면 실제로 찾아지는 자리다.
+	await installPlugin("../evil", true);
+	await writeOldFiles();
+	const outside = await mkdtemp(path.join(tmpdir(), "monti-cli-outside-"));
+	await symlink(outside, path.join(cwd, "link-out"), "dir");
+	const empty = path.join(cwd, "empty");
+	await mkdir(empty);
+	const sibling = path.join(path.dirname(cwd), "outside");
+
+	let loads = 0;
+	const misused = [["--dry-run"], ["--out"], ["--unknown", "x"], ["extra"]].map((args) => ({
+		args,
+		run: testIo(cwd, { env }),
+	}));
+	const misusedCodes: number[] = [];
+	for (const { args, run } of misused) {
+		const loader = async () => {
+			loads += 1;
+			return { default: {} };
+		};
+		misusedCodes.push(await runCli(["prepare", ...args], { ...run.io, loader }));
+	}
+	// CLI-TLS-19.1
+	expect({ codes: misusedCodes, loads, stdout: misused.map(({ run }) => run.stdout()) }).toEqual({
+		codes: [2, 2, 2, 2],
+		loads: 0,
+		stdout: ["", "", "", ""],
+	});
+	// CLI-TLS-19.1
+	expect(await filesInMonti()).toEqual(oldFiles);
+
+	const failing = async () => {
+		throw new Error(`연결 진단 실패: ${url.href} / 비밀값 ${secret}`);
+	};
+	const base = testIo(cwd).io;
+	const failures = [
+		{ args: ["--out", "../outside"], loader: base.loader },
+		{ args: ["--out", path.join(outside, "abs")], loader: base.loader },
+		{ args: ["--out", "link-out"], loader: base.loader },
+		{ args: [], loader: base.loader, dir: empty },
+		{ args: [], loader: failing },
+	].map((run) => ({ ...run, out: testIo(run.dir ?? cwd, { env }) }));
+	const failureCodes: number[] = [];
+	for (const { args, loader, out } of failures) {
+		failureCodes.push(await runCli(["prepare", ...args], { ...out.io, loader }));
+	}
+	const written = { sibling: existsSync(sibling), outside: await readdir(outside), empty: await readdir(empty) };
+	await rm(outside, { recursive: true, force: true });
+	const errors = failures.map(({ out }) => out.stderr());
+	// CLI-TLS-19.2
+	expect({ codes: failureCodes, stdout: failures.map(({ out }) => out.stdout()), written }).toEqual({
+		codes: [1, 1, 1, 1, 1],
+		stdout: ["", "", "", "", ""],
+		written: { sibling: false, outside: [], empty: [] },
+	});
+	// CLI-TLS-19.2
+	expect(await filesInMonti()).toEqual(oldFiles);
+	// CLI-TLS-19.2
+	expect(errors).toEqual([
+		expect.stringContaining("outDir"),
+		expect.stringContaining("outDir"),
+		expect.stringContaining("심볼릭 링크"),
+		expect.stringContaining("설정 파일이 없다"),
+		expect.stringContaining("연결 진단 실패"),
+	]);
+	// CLI-TLS-19.2
+	expect(errors.filter((text) => text.includes(password) || text.includes(secret))).toEqual([]);
+
+	await runCli(["prepare"], testIo(cwd, { env }).io);
+	// CLI-TLS-19.3
+	expect(await preparedImports(".monti")).toEqual({
+		js: ["safe-plugin/admin"],
+		css: [baseCss, "safe-plugin/admin.css"],
+	});
+	// CLI-TLS-19.3
+	expect(Object.values(await filesInMonti()).join("\n")).not.toMatch(/evil|exit\/\//);
 });

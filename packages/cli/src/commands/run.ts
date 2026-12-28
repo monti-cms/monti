@@ -7,6 +7,7 @@ import { formatGlobalHelp } from "../parse/help";
 import { cleanFiles } from "./clean-files";
 import { runMigrate } from "./migrate";
 import { printSpec, runOperation } from "./operation";
+import { runPrepare } from "./prepare";
 import type { CliIo, Command } from "./types";
 
 /** 내장 명령. 그 밖의 명령은 `<resource> <action>` 작업이다. */
@@ -14,6 +15,7 @@ const builtIns = new Map<string, Command>([
 	["spec", printSpec],
 	["migrate", runMigrate],
 	["clean-files", cleanFiles],
+	["prepare", runPrepare],
 ]);
 
 /** core의 오류 코드(`ErrorCode`) 전부. */

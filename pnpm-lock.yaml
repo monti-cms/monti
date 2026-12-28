@@ -492,6 +492,9 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
     devDependencies:
+      '@monti-cms/admin':
+        specifier: workspace:*
+        version: link:../admin
       '@monti-cms/core':
         specifier: workspace:*
         version: link:../core
