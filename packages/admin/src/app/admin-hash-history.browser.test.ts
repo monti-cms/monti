@@ -104,6 +104,27 @@ describe("createAdminHashHistory", () => {
 		history.destroy();
 	});
 
+	it("회귀: 호스트가 지금 주소 그대로 pushState를 불러도, 대기 중이던 관리자 이동이 새 기록과 그 상태를 덮지 않는다", async () => {
+		const pushDuringMove = async (url?: string) => {
+			window.history.replaceState(null, "", "#/media");
+			const history = createAdminHashHistory();
+			history.replace("/c/posts");
+			window.history.pushState({ host: 1 }, "", url);
+			await new Promise((resolve) => setTimeout(resolve));
+			const pushed = [window.location.hash, window.history.state, history.location.pathname];
+			history.destroy();
+			const popped = new Promise((resolve) => window.addEventListener("popstate", resolve, { once: true }));
+			window.history.back();
+			await popped;
+			return [...pushed, window.location.hash];
+		};
+		// 주소를 주면 그 주소가, 주지 않으면 관리자가 옮긴 주소가 새 기록이 된다. 바로 앞 기록은 어느 쪽이든 관리자가 옮긴 곳이다.
+		expect([await pushDuringMove("#/media"), await pushDuringMove()]).toEqual([
+			["#/media", { host: 1 }, "/media", "#/c/posts"],
+			["#/c/posts", { host: 1 }, "/c/posts", "#/c/posts"],
+		]);
+	});
+
 	it("회귀: destroy() 전에 대기 중이던 관리자 이동은 그 뒤에 주소를 바꾸지 않는다", async () => {
 		for (const move of ["push", "replace"] as const) {
 			window.history.replaceState(null, "", "#/media");

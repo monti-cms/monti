@@ -64,19 +64,21 @@ export function createAdminHashHistory() {
 			notifying.call(window.history, window.history.state, "");
 		});
 	/**
-	 * 호스트가 주소를 바꾸면 라우터의 대기 중인 이동을 먼저 적는다. 나중에 적히면 호스트의 주소를 덮는다. 곧바로 호스트의 주소로
-	 * 바뀌므로 덮어쓰기 전의 함수로 적는다. Next.js가 덮어쓴 함수로 적으면 Next.js가 이 옛 주소를 새 주소로 알고 되돌려 놓는다.
+	 * 호스트가 주소를 바꾸거나 기록을 새로 쌓으면 라우터의 대기 중인 이동을 먼저 적는다. 나중에 적히면 호스트가 쓴 것을 덮는다.
+	 * 호스트가 준 주소로 곧바로 바뀌면 덮어쓰기 전의 함수로 적는다. Next.js가 덮어쓴 함수로 적으면 Next.js가 이 옛 주소를 새 주소로
+	 * 알고 되돌려 놓는다. 주소를 주지 않았으면 이 이동이 그대로 지금 주소로 남으므로 Next.js도 알게 한다.
 	 */
 	const hostWrite =
-		(write: History["replaceState"]): History["replaceState"] =>
+		(write: History["replaceState"], adds: boolean): History["replaceState"] =>
 		(data, unused, url) => {
 			if (history._ignoreSubscribers) return write(data, unused, url);
-			if (changesAddress(url)) flushWith({ pushState: originalPush, replaceState: original });
+			if (adds && url == null) history.flush();
+			else if (adds || changesAddress(url)) flushWith({ pushState: originalPush, replaceState: original });
 			const before = readHash().href;
 			write(data, unused, url);
 			if (readHash().href !== before) notifyLater();
 		};
-	window.history.pushState = hostWrite(originalPush);
-	window.history.replaceState = hostWrite(original);
+	window.history.pushState = hostWrite(originalPush, true);
+	window.history.replaceState = hostWrite(original, false);
 	return history;
 }
