@@ -742,6 +742,72 @@ describe("플러그인 자동 연결 회귀: exports와 별칭", () => {
 		});
 	}, 20_000);
 
+	it("스타일 폴더의 package.json이 확인한 뒤 읽기 직전에 이름 있는 파이프로 바뀌어도 멈추지 않고 그 스타일만 뺀다", async () => {
+		installPlugin(cwd, "piped", { "./admin.css": "./styles/admin.css" });
+		installPlugin(cwd, "plain", BOTH);
+		const manifest = path.join(cwd, "node_modules/piped/styles/package.json");
+		writeFiles(path.dirname(manifest), { "admin.css": "", "package.json": "{}" });
+		writeFiles(cwd, { "monti.config.ts": configText(["piped", "plain"]) });
+
+		// 상태를 본 직후나 열기 직전 가운데 먼저 오는 때에 바꾼다.
+		const code = await exitCodeOf(
+			`import { execFileSync } from "node:child_process";
+			import fs from "node:fs";
+			import { syncBuiltinESMExports } from "node:module";
+			const manifest = ${JSON.stringify(manifest)};
+			const { openSync, statSync } = fs;
+			let isSwapped = false;
+			const swap = (file) => {
+				if (isSwapped || file !== manifest) return;
+				isSwapped = true;
+				fs.unlinkSync(manifest);
+				execFileSync("mkfifo", [manifest]);
+			};
+			fs.statSync = (file, ...rest) => {
+				const found = statSync(file, ...rest);
+				swap(file);
+				return found;
+			};
+			fs.openSync = (file, ...rest) => {
+				swap(file);
+				return openSync(file, ...rest);
+			};
+			syncBuiltinESMExports();
+			await prepareAdminPlugins();
+			if (!isSwapped) process.exit(3);`,
+			15_000,
+		);
+
+		expect({ code, css: importsOf(path.join(cwd, ".monti")).css }).toEqual({
+			code: 0,
+			css: [BASE_CSS, "plain/admin.css"],
+		});
+	}, 20_000);
+
+	it("스타일 폴더의 package.json이 소켓이면 그 스타일만 뺀다", async () => {
+		installPlugin(cwd, "socket", { "./admin.css": "./styles/admin.css" });
+		installPlugin(cwd, "plain", BOTH);
+		const dir = path.join(cwd, "node_modules/socket/styles");
+		writeFiles(dir, { "admin.css": "" });
+		writeFiles(cwd, { "monti.config.ts": configText(["socket", "plain"]) });
+
+		// 소켓의 경로는 길이가 제한되어 그 폴더에서 이름만으로 만든다.
+		const code = await exitCodeOf(
+			`import { once } from "node:events";
+			import { createServer } from "node:net";
+			process.chdir(${JSON.stringify(dir)});
+			await once(createServer().listen("package.json"), "listening");
+			await prepareAdminPlugins({ cwd: ${JSON.stringify(cwd)} });
+			process.exit(0);`,
+			15_000,
+		);
+
+		expect({ code, css: importsOf(path.join(cwd, ".monti")).css }).toEqual({
+			code: 0,
+			css: [BASE_CSS, "plain/admin.css"],
+		});
+	}, 20_000);
+
 	/** 사용자의 webpack 훅이 `alias`를 두었을 때 `withMonti`가 돌려주는 별칭과, Next.js에 든 webpack이 그 별칭으로 `names`를 푼 결과. */
 	async function resolveWith(alias: unknown, names: readonly string[]) {
 		const userHook = (current: { resolve: { alias: unknown } }) => {

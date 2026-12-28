@@ -1,4 +1,5 @@
-import { readFileSync, statSync } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readFileSync, statSync } from "node:fs";
+import { constants as os } from "node:os";
 import path from "node:path";
 
 const PACKAGE_NAME = /^(?:@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*$/;
@@ -59,8 +60,35 @@ function targetOf(target, conditions) {
 	return undefined;
 }
 
+/** 이름 있는 파이프를 열어도 멈추지 않는다. Windows에는 없는 값이다. */
+const READ = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0);
+/** 소켓처럼 열 수 없는 특수 파일을 열 때의 오류 번호. macOS의 `EOPNOTSUPP`는 Node가 이름을 몰라 `code`로는 알아볼 수 없다. */
+const SPECIAL_ERRNOS = new Set([-os.errno.ENXIO, -os.errno.EOPNOTSUPP]);
+
+function openManifest(file) {
+	try {
+		return openSync(file, READ);
+	} catch (error) {
+		if (SPECIAL_ERRNOS.has(error.errno)) throw new SyntaxError(`일반 파일이 아니다: ${file}`);
+		throw error;
+	}
+}
+
+/**
+ * 폴더 `dir`의 `package.json`의 내용. 깨졌거나 파이프 · 소켓 같은 특수 파일이면 `SyntaxError`를, 없거나 폴더이거나 볼 수 없으면 `code`가 있는 파일
+ * 시스템 오류를 던진다. 확인한 것과 읽는 것이 같은 파일이도록 한 번만 연다.
+ */
 function readManifest(dir) {
-	return JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8"));
+	const file = path.join(dir, "package.json");
+	const fd = openManifest(file);
+	try {
+		const found = fstatSync(fd);
+		if (!found.isFile() && !found.isDirectory()) throw new SyntaxError(`일반 파일이 아니다: ${file}`);
+		// 폴더면 여기서 `EISDIR`이 난다.
+		return JSON.parse(readFileSync(fd, "utf8"));
+	} finally {
+		closeSync(fd);
+	}
 }
 
 /** 패키지가 `subpath`(`./admin` 등)를 그 이름 그대로 이 조건들로 내보내고 그 파일이 실제로 있는지. */
@@ -119,10 +147,7 @@ function starOf(key, subpath) {
 /** 폴더 `dir`이나 그 위의 가장 가까운 `package.json`이 있는 폴더와 그 내용. 깨졌으면 던지고, 없거나 볼 수 없으면 Tailwind처럼 더 위를 본다. */
 function nearestManifest(dir) {
 	try {
-		const found = statSync(path.join(dir, "package.json"));
-		if (found.isFile()) return { root: dir, manifest: readManifest(dir) };
-		// 이름 있는 파이프 같은 것은 Tailwind도 읽다가 멈춘다. 깨진 것과 같이 다뤄 이 스타일을 뺀다.
-		if (!found.isDirectory()) throw new SyntaxError(`package.json이 일반 파일이 아니다: ${dir}`);
+		return { root: dir, manifest: readManifest(dir) };
 	} catch (error) {
 		// 파일 시스템 오류에만 `code`가 있다.
 		if (error.code === undefined) throw error;
