@@ -1,5 +1,5 @@
 import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";
-import { type ReactNode, useState } from "react";
+import { type FocusEvent, type ReactNode, useState } from "react";
 import { OverlayHostProvider, useOverlayHost } from "../../lib/overlay-host.tsx";
 import { cn } from "../../lib/utils.ts";
 
@@ -22,6 +22,32 @@ export interface ScrollAreaProps {
 	corner?: "block" | "none";
 }
 
+/** 스크롤 칸이 초점을 어떻게 받았는지. 받지 않았으면 `null`이다. */
+type FocusOrigin = "keyboard" | "pointer" | null;
+
+/**
+ * 스크롤 칸이 키보드로 초점을 받았는지 지켜본다. 브라우저의 `:focus-visible`은 눌러서 초점을 준 뒤에도 방향키를 누르면 켜져서,
+ * 글을 누르고 방향키로 읽는 동안 칸 전체에 고리가 선다. 그래서 초점을 받는 순간의 것만 본다.
+ */
+function useKeyboardFocus() {
+	const [origin, setOrigin] = useState<FocusOrigin>(null);
+	return [
+		origin === "keyboard",
+		{
+			onFocus: ({ target, currentTarget }: FocusEvent<HTMLElement>) => {
+				if (target !== currentTarget) return;
+				const next = target.matches(":focus-visible") ? "keyboard" : "pointer";
+				setOrigin((previous) => previous ?? next);
+			},
+			// 다른 창으로 갔다 돌아온 것은 초점을 새로 받은 것이 아니므로 처음 것을 지킨다.
+			onBlur: ({ target, currentTarget }: FocusEvent<HTMLElement>) => {
+				if (target === currentTarget && document.activeElement !== target) setOrigin(null);
+			},
+			onPointerDown: () => setOrigin((previous) => previous && "pointer"),
+		},
+	] as const;
+}
+
 /**
  * Base UI ScrollArea 기반 커스텀 오버레이 스크롤 영역.
  * 네이티브 브라우저 스크롤바를 숨기고 플로팅 둥근 스크롤바를 그린다. 스크롤바는 위아래 4px만 비우고 칸 끝까지 닿는다.
@@ -39,6 +65,7 @@ export function ScrollArea({
 	const parentHost = useOverlayHost();
 	const [layer, setLayer] = useState<HTMLElement | null>(null);
 	const [viewport, setViewport] = useState<HTMLElement | null>(null);
+	const [keyboardFocused, focusHandlers] = useKeyboardFocus();
 	const page = layout === "page";
 	return (
 		<ScrollAreaPrimitive.Root
@@ -49,7 +76,8 @@ export function ScrollArea({
 			className={
 				scroll
 					? cn(
-							"relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ring-focus/40 ring-inset has-[>:focus-visible]:ring-2",
+							"relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ring-focus/40 ring-inset",
+							keyboardFocused && "ring-2",
 							corner === "block" && "rounded-block",
 						)
 					: "relative flex min-h-0 min-w-0 flex-auto flex-col"
@@ -57,6 +85,7 @@ export function ScrollArea({
 		>
 			<ScrollAreaPrimitive.Viewport
 				ref={setViewport}
+				{...focusHandlers}
 				data-slot="scroll-area-viewport"
 				style={scroll ? undefined : { overflow: "visible" }}
 				className={

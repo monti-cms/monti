@@ -6,6 +6,8 @@ import { createContext, type RefObject, useContext, useLayoutEffect, useRef, use
 export interface EditorCorners {
 	/** 판 안의 어느 스크롤 칸이든 맨 위에서 내려왔는지. 막대가 캡슐로 떠오른다. */
 	floating: boolean;
+	/** 판이 좁아 글자 달린 단추가 도화지의 글에 닿을 수 있는지. `EditorTopbarButton`이 아이콘만 남긴다. */
+	narrow: boolean;
 	/** 원문 머리가 비켜 설 폭(px): 왼쪽 묶음이 차지한 만큼. */
 	sourceStart: number;
 	/** 원문 머리가 비켜 설 폭(px): 오른쪽 묶음이 원문 칸 안으로 들어온 만큼. */
@@ -14,6 +16,7 @@ export interface EditorCorners {
 
 const REST: EditorCorners = {
 	floating: false,
+	narrow: false,
 	sourceStart: 0,
 	sourceEnd: 0,
 };
@@ -22,6 +25,8 @@ const REST: EditorCorners = {
 const GAP = 8;
 /** 원문 머리와 분할선 사이(px, `pe-2.5`). */
 const DIVIDER_GAP = 10;
+/** 이보다 좁은 판에서는 본문(672px) 옆 여백에 글자 달린 단추가 들어가지 않는다(px, `5xl`). */
+const NARROW = 1024;
 
 const slot = (root: ParentNode, name: string) => root.querySelector<HTMLElement>(`[data-slot="${name}"]`);
 
@@ -45,6 +50,7 @@ function measure(main: HTMLElement): EditorCorners {
 	const headerRight = Math.min(divider - DIVIDER_GAP, actionsLeft - GAP);
 	return {
 		floating: isScrolled(main),
+		narrow: box.width < NARROW,
 		sourceStart: source && start ? start.getBoundingClientRect().right - box.left : 0,
 		sourceEnd: source ? divider - DIVIDER_GAP - headerRight : 0,
 	};
