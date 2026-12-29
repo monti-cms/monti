@@ -14,13 +14,12 @@ interface KeysResource {
 	list(input: object): Promise<StoredKey[]>;
 }
 
-const settingsKey = (id: string) => ["ai", id, "settings"] as const;
+export const settingsKey = (id: string) => ["ai", id, "settings"] as const;
 
 /** 기본 키 · 모델. 설정 탭과 대화 화면이 같은 쿼리를 읽어, 저장하면 대화 화면도 바로 열린다. */
 export function useAiSettings() {
 	const { id, client } = useAi();
-	const query = useQuery({ queryKey: settingsKey(id), queryFn: ({ signal }) => client.settings.get({ signal }) });
-	return { ...query, queryKey: settingsKey(id) };
+	return useQuery({ queryKey: settingsKey(id), queryFn: ({ signal }) => client.settings.get({ signal }) });
 }
 
 /** 저장된 키 가운데 AI 공급자의 것. `keys`로 시작하는 키라 API 키 화면에서 고치면 함께 다시 읽는다. */

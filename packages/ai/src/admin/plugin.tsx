@@ -5,7 +5,6 @@ import { createAiClient } from "../client/client.ts";
 import type { AiClient, AiClientOptions } from "../client/types.ts";
 import { pendingApprovals } from "./model/approvals.ts";
 import { createChatStore } from "./store/chat-store.ts";
-import { createSettingsSaver } from "./store/settings-saver.ts";
 import { AgentPage } from "./ui/agent-page.tsx";
 import { type AiInstance, AiProvider, useChatState } from "./ui/ai-context.tsx";
 import { MontiPopup } from "./ui/monti-popup.tsx";
@@ -24,7 +23,6 @@ export function createAiAdminPlugin(options: AiAdminPluginOptions = {}): AdminPl
 		id: generateId(),
 		client,
 		store: createChatStore(client),
-		settingsSaver: createSettingsSaver(client),
 	};
 
 	/** 열린 대화에서 내 답을 기다리는 승인 요청 수. */

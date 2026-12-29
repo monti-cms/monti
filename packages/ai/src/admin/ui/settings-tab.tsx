@@ -10,14 +10,14 @@ import {
 	type SelectOption,
 	Skeleton,
 } from "@monti-cms/ui";
-import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useEffect, useId, useState, useSyncExternalStore } from "react";
+import { type FormEvent, useId, useState } from "react";
 import type { AiSettings } from "../../run/types.ts";
 import { formatAiError } from "../model/error.ts";
 import { aiKeyLabel } from "../model/keys.ts";
 import { useAi } from "./ai-context.tsx";
 import { LoadError, LoadErrorBanner } from "./load-error.tsx";
 import { type StoredKey, useAiKeys, useAiModels, useAiSettings } from "./queries.ts";
+import { useSettingsSave } from "./use-settings-save.ts";
 
 /** `선택 안 함` 보기의 값. 키 ID는 UUID라 겹치지 않는다. */
 const NONE = "none";
@@ -31,13 +31,10 @@ function modelOptions(models: readonly { id: string; name?: string }[], current:
 
 /** 기본 키 · 모델을 고르고 저장하는 폼. */
 function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly StoredKey[] }) {
-	const { settingsSaver, api, m } = useAi();
+	const { api, m } = useAi();
 	const formId = useId();
-	const queryClient = useQueryClient();
-	const { queryKey } = useAiSettings();
 	const [draft, setDraft] = useState<AiSettings | null>(null);
-	const status = useSyncExternalStore(settingsSaver.subscribe, settingsSaver.getState);
-	useEffect(() => settingsSaver.forgetSaved, [settingsSaver]);
+	const { status, save, clear } = useSettingsSave();
 	const { keyId, model } = draft ?? status.input ?? saved;
 	const models = useAiModels(keyId);
 	const dirty = keyId !== saved.keyId || model !== saved.model;
@@ -46,17 +43,13 @@ function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly Store
 	/** 고른 값을 바꾼다. `null`이면 고친 것을 버리고 저장된 값을 따른다. */
 	function change(next: AiSettings | null): void {
 		setDraft(next);
-		settingsSaver.clear();
+		clear();
 	}
 
-	function save(event: FormEvent): void {
+	function submit(event: FormEvent): void {
 		event.preventDefault();
 		if (status.saving || !dirty || !complete) return;
-		void settingsSaver.save({ keyId, model }, async (next) => {
-			// 저장보다 먼저 떠난 조회가 옛 설정으로 덮지 않게 멈춘다.
-			await queryClient.cancelQueries({ queryKey });
-			queryClient.setQueryData(queryKey, next);
-		});
+		void save({ keyId, model });
 		setDraft(null);
 	}
 
@@ -77,7 +70,7 @@ function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly Store
 				</>
 			}
 		>
-			<form id={formId} className="flex max-w-160 flex-col gap-4" onSubmit={save} noValidate>
+			<form id={formId} className="flex max-w-160 flex-col gap-4" onSubmit={submit} noValidate>
 				{status.error === null ? null : <Banner tone="error">{formatAiError(status.error, api.language)}</Banner>}
 				<Field label={m.settings.key}>
 					<Select

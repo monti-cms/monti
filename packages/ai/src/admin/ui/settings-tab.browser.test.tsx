@@ -36,10 +36,10 @@ const modelsByKey = (ai: FakeAi) =>
 async function choosing() {
 	const ai = fakeAi({ settings: NO_SETTINGS });
 	modelsByKey(ai);
-	const { show } = open(pluginOf(ai), "settings");
+	const { show, endSession } = open(pluginOf(ai), "settings");
 	await pick("AI 키", /Anthropic/);
 	await pick("모델", "Claude Sonnet 4");
-	return Object.assign(ai, { show });
+	return Object.assign(ai, { show, endSession });
 }
 
 /** 고르기 칸에 보이는 값. 끝의 펼침 표시(`▼`)는 뺀다. */
@@ -106,6 +106,36 @@ test("AI-ADM-10 AI 키와 모델을 고르고 구역 우측 상단 저장을 누
 	await settle();
 	// AI-ADM-10.3
 	expect(chosen()).toEqual([expect.stringContaining("Anthropic"), "Claude Sonnet 4"]);
+
+	// 저장하던 세션이 끝나고 새 세션이 시작되면, 앞 세션의 늦은 답은 성공이든 실패든 새 세션의 저장에 섞이지 않는다.
+	ai.getSettings.mockResolvedValue(NO_SETTINGS);
+	for (const answer of [
+		(late: ReturnType<typeof deferred<AiSettings>>) => late.resolve({ keyId: OPENAI, model: "gpt-5" }),
+		(late: ReturnType<typeof deferred<AiSettings>>) => late.reject(failure(500, "INTERNAL_ERROR")),
+	]) {
+		const late = deferred<AiSettings>();
+		ai.update.mockReturnValueOnce(late.promise);
+		await pick("AI 키", /OpenAI/);
+		await pick("모델", "gpt-5");
+		await sectionAction("저장").click();
+		await ai.endSession();
+		ai.show("settings");
+		await pick("AI 키", /Anthropic/);
+		await pick("모델", "Claude Sonnet 4");
+		await sectionAction("저장").click();
+		// AI-ADM-10.1
+		expect(ai.update).toHaveBeenLastCalledWith({ keyId: ANTHROPIC, model: "claude-sonnet-4" });
+		// AI-ADM-10.2
+		await expect.poll(() => page.getByText("저장했어요").element()).toBeVisible();
+		answer(late);
+		await settle();
+		// AI-ADM-10.3
+		expect([
+			...chosen(),
+			sectionAction("저장").element().matches('[data-variant="primary"]:disabled'),
+			page.getByRole("alert").elements().length,
+		]).toEqual([expect.stringContaining("Anthropic"), "Claude Sonnet 4", true, 0]);
+	}
 });
 
 test("AI-ADM-59 설정 AI 탭에서 키와 모델을 바꾼 뒤 구역 우측 상단 되돌리기를 누르면 확인 창 없이 저장된 값으로 즉시 복원된다", async () => {
