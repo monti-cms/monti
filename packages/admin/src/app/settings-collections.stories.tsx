@@ -20,6 +20,7 @@ import {
 	findDialog,
 	findPanel,
 	findRow,
+	headerActions,
 	press,
 	rowLabels,
 	until,
@@ -96,17 +97,20 @@ const sidebarNames = () =>
 		.getAllByRole("button")
 		.map((item: HTMLElement) => item.textContent?.replace(/\d+$/, ""));
 
+/** 지금 켜진 보기(`기본` · `필드`). */
+const viewOf = (canvas: Canvas) => canvas.getByRole("radio", { checked: true }).textContent;
+
 /** 화면에 없어야 하는 것들 가운데 보이는 것. */
 const visibleOf = (canvas: Canvas, ...targets: ["region" | "textbox" | "button" | "radio", RegExp][]) =>
 	targets.flatMap(([role, name]) => canvas.queryAllByRole(role, { name }).map((item: HTMLElement) => item.outerHTML));
 
 export const AdmApp32: Story = {
-	name: "ADM-APP-32 설정 컬렉션 기본 주소로 들어가면 첫 컬렉션이 열리고 설정 메뉴가 활성 상태가 된다",
+	name: "ADM-APP-32 설정 컬렉션 기본 주소로 들어가면 첫 컬렉션의 기본 보기가 열리고 설정 메뉴가 활성 상태가 된다",
 	render: appAt("/settings/collections"),
 	play: async ({ canvas }) => {
-		await findRow(canvas, "제목");
+		await canvas.findByRole("textbox", { name: "이름" });
 		// ADM-APP-32.1
-		await waitFor(() => expect(href()).toBe("/settings/collections/posts"));
+		await waitFor(() => expect([href(), viewOf(canvas)]).toEqual(["/settings/collections/posts", "기본"]));
 		// ADM-APP-32.2
 		expect(canvas.getByRole("tab", { name: "컬렉션" })).toHaveAttribute("aria-selected", "true");
 		// ADM-APP-32.2
@@ -127,13 +131,18 @@ export const AdmApp36: Story = {
 };
 
 export const AdmApp37: Story = {
-	name: "ADM-APP-37 없는 컬렉션 주소로 들어가면 첫 번째 컬렉션으로 이동한다",
+	name: "ADM-APP-37 없는 컬렉션 주소로 들어가면 첫 번째 컬렉션의 기본 보기로 이동한다",
 	render: appAt("/settings/collections/missing"),
 	play: async ({ canvas }) => {
 		// ADM-APP-37.1
 		await waitFor(() => expect(app && href()).toBe("/settings/collections/posts"));
 		// ADM-APP-37.2
-		await waitFor(() => expect(rowLabels(canvas)).toEqual(POSTS_ROWS));
+		await waitFor(() =>
+			expect([viewOf(canvas), canvas.getByRole<HTMLInputElement>("textbox", { name: "이름" }).value]).toEqual([
+				"기본",
+				"글",
+			]),
+		);
 	},
 };
 
@@ -151,28 +160,49 @@ export const AdmApp41: Story = {
 };
 
 export const AdmApp46: Story = {
-	name: "ADM-APP-46 잘못된 컬렉션 검색값으로 들어가면 오류 없이 컬렉션 필드 목록을 연다",
+	name: "ADM-APP-46 잘못된 컬렉션 검색값은 기본 보기로 열고 유효한 필드·생성 쿼리는 필드 보기를 우선하며 패널을 닫아도 필드 보기를 유지한다",
 	render: appAt("/settings/collections/posts?view=invalid&new=unknown"),
 	play: async ({ canvas }) => {
-		await canvas.findByRole("button", { name: "필드 추가" });
+		const name = await canvas.findByRole<HTMLInputElement>("textbox", { name: "이름" });
 		// ADM-APP-46.1
-		expect([
-			rowLabels(canvas),
-			canvas.getByRole("radio", { name: "필드" }).getAttribute("aria-checked"),
-			visibleOf(canvas, ["button", /^닫기$/], ["textbox", /^이름$/]),
-		]).toEqual([POSTS_ROWS, "true", []]);
+		expect([viewOf(canvas), name.value, visibleOf(canvas, ["button", /^닫기$/])]).toEqual(["기본", "글", []]);
+
+		app.history.push("/settings/collections/posts?view=invalid&field=title");
+		await findPanel(canvas, "제목");
+		// ADM-APP-46.2
+		expect([viewOf(canvas), rowLabels(canvas)]).toEqual(["필드", POSTS_ROWS]);
+
+		app.history.push("/settings/collections/posts?view=invalid&new=field");
+		const panel = await findPanel(canvas, "새 필드");
+		const opened = viewOf(canvas);
+		await press(panel, "닫기");
+		await waitForHref("/settings/collections/posts?view=fields");
+		// ADM-APP-46.3
+		await waitFor(() =>
+			expect([opened, viewOf(canvas), rowLabels(canvas), canvas.queryByRole("region")]).toEqual([
+				"필드",
+				"필드",
+				POSTS_ROWS,
+				null,
+			]),
+		);
 	},
 };
 
 export const AdmApp42: Story = {
-	name: "ADM-APP-42 운영 서버에서 컬렉션 생성 주소로 직접 들어가도 생성 폼을 열지 않고 읽기 전용 목록을 표시한다",
+	name: "ADM-APP-42 운영 서버에서 컬렉션 생성 주소로 직접 들어가도 생성 폼을 열지 않고 읽기 전용 기본 보기를 표시한다",
 	render: appAt("/settings/collections?new=collection", { dev: false }),
 	play: async ({ canvas }) => {
-		await findRow(canvas, "제목");
+		await canvas.findByText("읽기 전용");
 		// ADM-APP-42.1
 		expect(visibleOf(canvas, ["button", /^만들기$/], ["textbox", /^(이름|키)$/])).toEqual([]);
 		// ADM-APP-42.2
-		expect([rowLabels(canvas), visibleOf(canvas, ["button", /필드 추가|새 컬렉션|더 보기/])]).toEqual([POSTS_ROWS, []]);
+		expect([
+			viewOf(canvas),
+			headerActions(canvas).getByText("읽기 전용").checkVisibility(),
+			canvas.getByText("posts").checkVisibility(),
+			visibleOf(canvas, ["button", /저장|삭제|새 컬렉션|더 보기/]),
+		]).toEqual(["기본", true, true, []]);
 	},
 };
 
@@ -180,7 +210,7 @@ export const AdmApp45: Story = {
 	name: "ADM-APP-45 운영 서버에서 새 필드 생성 주소로 직접 들어가도 생성 패널을 열지 않고 읽기 전용 목록을 표시한다",
 	render: appAt("/settings/collections/posts?new=field", { dev: false }),
 	play: async ({ canvas }) => {
-		await canvas.findByText("개발 서버에서만 수정할 수 있어요.");
+		await canvas.findByText("읽기 전용");
 		// ADM-APP-45.1
 		expect(visibleOf(canvas, ["region", /새 필드/], ["textbox", /^(이름|키)$/])).toEqual([]);
 		// ADM-APP-45.2
@@ -219,7 +249,7 @@ export const AdmApp33: Story = {
 
 export const AdmApp38: Story = {
 	name: "ADM-APP-38 설정 컬렉션에서 컬렉션을 삭제하면 사이드바에서 즉시 사라진다",
-	render: appAt("/settings/collections/tags?view=info"),
+	render: appAt("/settings/collections/tags"),
 	play: async ({ canvas }) => {
 		await press(canvas, "삭제");
 		await answerDialog("삭제");

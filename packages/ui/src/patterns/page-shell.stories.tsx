@@ -159,11 +159,20 @@ export const WithFloatingBarAndInspector: Story = {
 	},
 };
 
-export const ContentWidthSettings: Story = {
-	name: "설정 좌측 내용폭",
+export const Settings: Story = {
+	name: "설정 · 저장은 머리나 구역 제목의 오른쪽 끝",
 	args: {
-		width: "content",
-		header: <PageHeader title="설정" actions={<Button variant="primary">저장하고 적용</Button>} />,
+		header: (
+			<PageHeader
+				title="설정"
+				actions={
+					<>
+						<Button variant="quiet">되돌리기</Button>
+						<Button variant="primary">저장</Button>
+					</>
+				}
+			/>
+		),
 		statusBar: <StatusBar assistant={<MontiLauncher onClick={fn()} />} />,
 		tabs: (
 			<Tabs defaultValue="site">
@@ -174,6 +183,39 @@ export const ContentWidthSettings: Story = {
 			</Tabs>
 		),
 		children: (
+			<div className="flex max-w-160 flex-col gap-8 pt-4">
+				<Field label="사이트 이름">
+					<Input defaultValue="example.dev" />
+				</Field>
+				<PageSection
+					title="사이트 언어"
+					actions={
+						<Button variant="secondary">
+							<Icon icon={Plus} size="sm" />
+							언어 추가
+						</Button>
+					}
+				>
+					<div className="text-type-control">한국어</div>
+				</PageSection>
+			</div>
+		),
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const title = canvas.getByRole("heading", { name: "사이트 언어" });
+		const actions = canvasElement.querySelector('[data-slot="page-section-actions"]') as HTMLElement;
+		const section = canvasElement.querySelector('[data-slot="page-section"]') as HTMLElement;
+		await expect([getComputedStyle(title).fontSize, getComputedStyle(title).fontWeight]).toEqual(["14px", "700"]);
+		await expect(actions.getBoundingClientRect().right).toBe(section.getBoundingClientRect().right);
+	},
+};
+
+export const ContentWidth: Story = {
+	name: "사이드 패널이 없는 좁은 문서형 화면",
+	args: {
+		width: "content",
+		header: <PageHeader title="안내" />,
+		children: (
 			<PageSection title="이름">
 				<Field label="사이트 이름">
 					<Input defaultValue="example.dev" />
@@ -181,8 +223,9 @@ export const ContentWidthSettings: Story = {
 			</PageSection>
 		),
 	},
-	play: async ({ canvas }) => {
-		await expect(canvas.getByRole("heading", { name: "설정" })).toBeVisible();
+	play: async ({ canvas, canvasElement }) => {
 		await expect(canvas.getByRole("heading", { name: "이름" })).toBeVisible();
+		const body = canvasElement.querySelector('[data-slot="page-shell-body"]') as HTMLElement;
+		await expect(body.offsetWidth).toBeLessThanOrEqual(640);
 	},
 };

@@ -83,7 +83,7 @@ export function FloatingDock({ children, offsetFloatingBar = false }: FloatingDo
 export interface PageShellProps {
 	/** 왼쪽 사이드바(접혔으면 생략). */
 	sidebar?: ReactNode;
-	/** 본문 폭. 목록·미디어·휴지통은 `"full"`, 설정·도구는 `"content"`(좌측 정렬 최대 640px). */
+	/** 본문 폭. 목록·미디어·휴지통·도구·설정은 `"full"`, 사이드 패널이 없는 좁은 문서형 화면은 `"content"`(좌측 정렬 최대 640px). */
 	width?: "full" | "content";
 	/** 흰 판 아래 틀 위 상태 줄(`StatusBar`: 언어 메뉴 · 플러그인 단추 · Monti). */
 	statusBar?: ReactNode;
@@ -235,12 +235,12 @@ export interface PageHeaderProps {
 }
 
 /**
- * 화면 맨 위 1줄 머리: 구분선 없이 여백과 타이포 위계로 본문과 나눈다.
+ * 화면 맨 위 1줄 머리: 구분선 없이 여백과 타이포 위계로 본문과 나눈다. 버튼이 없어도 버튼 한 줄 높이를 지켜 탭을 바꿀 때 본문이 움직이지 않는다.
  */
 export function PageHeader({ title, meta, actions }: PageHeaderProps) {
 	return (
 		<header data-slot="page-header" className="flex flex-wrap items-center justify-between gap-4">
-			<div data-slot="page-header-start" className="flex min-w-44 flex-1 items-center gap-3">
+			<div data-slot="page-header-start" className="flex min-h-8 min-w-44 flex-1 items-center gap-3">
 				<h1
 					data-slot="page-header-title"
 					className="m-0 flex min-w-0 max-w-full items-baseline gap-2.5 text-type-title"
@@ -270,16 +270,30 @@ export function PageHeader({ title, meta, actions }: PageHeaderProps) {
 export interface PageSectionProps {
 	/** 구역 제목(`이름`, `글 쓰는 방식`, `공개 주소` 등). */
 	title: ReactNode;
+	/** 제목 오른쪽 끝에 서는 버튼 · 도구(`+ 언어 추가`, `되돌리기` · `저장`). */
+	actions?: ReactNode;
 	children: ReactNode;
 }
 
 /** 설정 · 도구 화면에서 항목들을 제목과 함께 묶는 세로 구역. */
-export function PageSection({ title, children }: PageSectionProps) {
+export function PageSection({ title, actions, children }: PageSectionProps) {
+	const heading = (
+		<h2 data-slot="page-section-title" className="m-0 min-w-0 text-type-heading">
+			{title}
+		</h2>
+	);
 	return (
 		<section data-slot="page-section" className="flex flex-col gap-3">
-			<h2 data-slot="page-section-title" className="m-0 text-type-heading">
-				{title}
-			</h2>
+			{actions ? (
+				<div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+					{heading}
+					<div data-slot="page-section-actions" className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+						{actions}
+					</div>
+				</div>
+			) : (
+				heading
+			)}
 			{children}
 		</section>
 	);

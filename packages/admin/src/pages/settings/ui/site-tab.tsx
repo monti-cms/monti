@@ -1,23 +1,29 @@
-import { Banner, Button, Field, Input, PageSection, Skeleton } from "@monti-cms/ui";
+import { Banner, DetailItem, DetailList, Field, Input, Skeleton } from "@monti-cms/ui";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { configQueries } from "../../../entities/schema/api/queries.ts";
 import { isSameActiveSession, sessionEpochOf } from "../../../entities/session/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { LeaveGuard } from "../../../shared/lib/leave-guard.ts";
 import { useScopedWriteLock } from "../../../shared/lib/use-write-lock.ts";
+import { SaveActions } from "./form-actions.tsx";
 import { reportSettingsWriteError, SettingsLoadError } from "./settings-load-error.tsx";
+import { SettingsTabBody } from "./settings-tab-body.tsx";
+import { InShell, type ShellSlot } from "./shell-slot.tsx";
 import { useLeaveCheck } from "./use-leave-check.tsx";
 import { useMountedRef } from "./use-mounted-ref.ts";
 
 export interface SiteTabProps {
 	onNotify: (message: string) => void;
 	leaveGuard?: LeaveGuard;
+	/** 화면 머리 오른쪽. 변경 상태와 `되돌리기` · `저장`이 선다. */
+	headerSlot: ShellSlot;
 }
 
 /** 설정 > 사이트 탭. 개발 서버(`config.dev === true`)에서만 사이트 이름 수정·되돌리기·저장·이탈 보호를 연다. */
-export function SiteTab({ onNotify, leaveGuard }: SiteTabProps) {
+export function SiteTab({ onNotify, leaveGuard, headerSlot }: SiteTabProps) {
+	const formId = useId();
 	const client = useAdminClient();
 	const queryClient = useQueryClient();
 	const m = useMessages();
@@ -48,9 +54,9 @@ export function SiteTab({ onNotify, leaveGuard }: SiteTabProps) {
 			return <SettingsLoadError onRetry={() => void configQuery.refetch()} />;
 		}
 		return (
-			<PageSection title={m.settings.site.nameTitle}>
+			<SettingsTabBody>
 				<Skeleton corner="control" height="control" motion="delayed" />
-			</PageSection>
+			</SettingsTabBody>
 		);
 	}
 
@@ -103,43 +109,39 @@ export function SiteTab({ onNotify, leaveGuard }: SiteTabProps) {
 		setServerError(null);
 	};
 
+	if (!isDev) {
+		return (
+			<SettingsTabBody>
+				<DetailList>
+					<DetailItem label={m.settings.site.name}>
+						<span data-slot="settings-site-name-readonly">{savedName}</span>
+					</DetailItem>
+				</DetailList>
+			</SettingsTabBody>
+		);
+	}
+
 	return (
-		<>
-			<PageSection title={m.settings.site.nameTitle}>
-				{isDev ? (
-					<form className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
-						{serverError ? <Banner tone="error">{serverError}</Banner> : null}
-						<Field label={m.settings.site.name} error={nameError ?? undefined}>
-							<Input
-								value={draft}
-								placeholder={m.settings.site.namePlaceholder}
-								disabled={lock.pending}
-								onChange={(event) => {
-									setDraft(event.target.value);
-									setNameError(null);
-									setServerError(null);
-								}}
-							/>
-						</Field>
-						<div className="flex items-center gap-2">
-							<Button type="submit" variant="brand" disabled={!dirty || lock.pending}>
-								{m.settings.save}
-							</Button>
-							<Button type="button" variant="quiet" disabled={!dirty || lock.pending} onClick={handleRevert}>
-								{m.settings.revert}
-							</Button>
-						</div>
-					</form>
-				) : (
-					<div className="flex flex-col gap-1.5">
-						<p data-slot="settings-site-name-readonly" className="m-0 font-medium text-ink text-type-body">
-							{savedName}
-						</p>
-						<p className="m-0 text-ink-soft text-type-caption">{m.settings.devOnlyNote}</p>
-					</div>
-				)}
-			</PageSection>
+		<SettingsTabBody>
+			<InShell slot={headerSlot}>
+				<SaveActions form={formId} dirty={dirty} pending={lock.pending} onRevert={handleRevert} />
+			</InShell>
+			<form id={formId} className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
+				{serverError ? <Banner tone="error">{serverError}</Banner> : null}
+				<Field label={m.settings.site.name} error={nameError ?? undefined}>
+					<Input
+						value={draft}
+						placeholder={m.settings.site.namePlaceholder}
+						disabled={lock.pending}
+						onChange={(event) => {
+							setDraft(event.target.value);
+							setNameError(null);
+							setServerError(null);
+						}}
+					/>
+				</Field>
+			</form>
 			{leave.dialog}
-		</>
+		</SettingsTabBody>
 	);
 }

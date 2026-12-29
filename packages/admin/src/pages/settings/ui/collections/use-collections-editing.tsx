@@ -81,7 +81,7 @@ export function useCollectionsEditing({
 		const latest = withLatestOrder(from, collections);
 		if (field !== undefined) {
 			commit(from, removeField(latest, { collection, path: field }), () => {
-				if (isInside(screen, field)) onNavigate({ collection }, { replace: true, force: true });
+				if (isInside(screen, field)) onNavigate({ collection, view: "fields" }, { replace: true, force: true });
 			});
 			return;
 		}

@@ -24,7 +24,8 @@ import {
 	splitPlace,
 } from "../../model/schema-edit.ts";
 import { planFieldCreate, planFieldEdit } from "../../model/schema-save.ts";
-import { EditorForm, IdentityFields, SaveButtons, SaveConfirm } from "./editor-parts.tsx";
+import { SaveActions } from "../form-actions.tsx";
+import { EditorForm, IdentityFields, SaveConfirm } from "./editor-parts.tsx";
 import { OptionEditor } from "./option-editor.tsx";
 import { type CollectionsEditing, type SchemaEditor, useSchemaEditor } from "./use-schema-editor.ts";
 
@@ -126,7 +127,11 @@ export function FieldEditPanel({ editing, place, menu, onClose }: FieldPanelProp
 			title={field?.label || key}
 			headerActions={menu}
 			onClose={onClose}
-			footer={<SaveButtons editor={editor} form={formId} />}
+			footer={
+				<div className="flex items-center justify-end gap-2 ps-2">
+					<SaveActions form={formId} size="sm" dirty={editor.dirty} pending={editor.pending} onRevert={editor.revert} />
+				</div>
+			}
 		>
 			<SectionStack>
 				<StackSection>
@@ -179,7 +184,7 @@ export function FieldCreatePanel({
 			footer={
 				<div className="flex justify-end">
 					<Button type="submit" form={formId} variant="primary" size="sm" disabled={!dirty || pending}>
-						{m.add}
+						{branchName === undefined ? m.addField : m.addSubfield}
 					</Button>
 				</div>
 			}

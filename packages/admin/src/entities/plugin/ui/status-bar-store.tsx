@@ -80,10 +80,7 @@ export function StatusBarProvider({ children }: { children: ReactNode }) {
 	const [floatingBarOpen, setFloatingBarOpen] = useState(false);
 	const [startSlot, setStartSlot] = useState<HTMLElement | null>(null);
 	const [issuesSlot, setIssuesSlot] = useState<HTMLElement | null>(null);
-	const items = useMemo(
-		() => resolveStatusBarItems(plugins, context, prefs.order, prefs.hidden),
-		[plugins, context, prefs.hidden, prefs.order],
-	);
+	const items = useMemo(() => resolveStatusBarItems(plugins, context, prefs.order), [plugins, context, prefs.order]);
 	const editorViews = useMemo(() => resolveEditorViews(plugins, context), [plugins, context]);
 	const editorView = editorViews.find((view) => view.key === viewKey) ?? null;
 	const shown = stillShown(panel?.popup ?? null, items, issues);

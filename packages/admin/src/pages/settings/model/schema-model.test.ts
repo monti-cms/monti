@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Field } from "../../../data/types.ts";
+import { type CollectionsLocation, collectionsPath, resolveCollectionsScreen } from "./collections-location.ts";
 import { collectionDraftOf, fieldDraftOf, fieldFromDraft, validateFieldOptions } from "./schema-draft.ts";
 import {
 	type Collections,
@@ -9,7 +10,7 @@ import {
 	removeBranch,
 	usesOfCollection,
 } from "./schema-edit.ts";
-import { validateBranchName, validateCollectionKey, validateFieldKey } from "./schema-keys.ts";
+import { suggestSchemaKey, validateBranchName, validateCollectionKey, validateFieldKey } from "./schema-keys.ts";
 import { deletedBranches, isDeletionWidened, mergeFieldEdit, withLatestOrder } from "./schema-merge.ts";
 import { planCollectionEdit, planFieldEdit } from "./schema-save.ts";
 
@@ -86,6 +87,45 @@ describe("스키마 키 검사", () => {
 		const latest = postsWith({ summary: text() });
 		// ADM-SET-104.1
 		expect(validateFieldKey("summary", latest, { collection: "posts" })).toEqual({ ok: false, reason: "duplicate" });
+	});
+});
+
+describe("컬렉션 화면 해석", () => {
+	const collections = { posts: { label: "글", fields: { title: { type: "text", label: "제목" } as Field } } };
+	const screenAt = (location: object) =>
+		resolveCollectionsScreen(location as CollectionsLocation, { collections, dev: true, drafting: false });
+
+	it("ADM-SET-108 컬렉션 화면 해석은 쿼리가 없으면 기본 보기를 열고 필드 관련 쿼리가 있으면 잘못된 view와 섞여도 필드 보기를 우선한다", () => {
+		const collection = "posts";
+		const opened = { kind: "fields", collection, panel: { field: "title" } };
+		const creating = { kind: "fields", collection, panel: { createIn: { collection, branch: undefined } } };
+		// ADM-SET-108.1
+		expect(screenAt({ collection })).toEqual({ kind: "info", collection });
+		// ADM-SET-108.2
+		expect([
+			screenAt({ collection, view: "fields" }),
+			screenAt({ collection, field: "title" }),
+			screenAt({ collection, new: "field" }),
+			screenAt({ collection, view: "invalid", field: "title" }),
+			screenAt({ collection, view: "invalid", new: "field" }),
+			collectionsPath({ collection, view: "fields" }),
+		]).toEqual([
+			{ kind: "fields", collection, panel: undefined },
+			opened,
+			creating,
+			opened,
+			creating,
+			"/settings/collections/posts?view=fields",
+		]);
+	});
+});
+
+describe("스키마 키 제안", () => {
+	it("ADM-SET-109 스키마 키 자동 제안은 영문과 숫자 이름에서 유효한 소문자 스네이크 키를 만들고 만들 수 없는 이름이면 빈 문자열을 돌려준다", () => {
+		// ADM-SET-109.1
+		expect(["Author Name", "Hero-Image 2"].map(suggestSchemaKey)).toEqual(["author_name", "hero_image_2"]);
+		// ADM-SET-109.2
+		expect(["작성자", "1234"].map(suggestSchemaKey)).toEqual(["", ""]);
 	});
 });
 

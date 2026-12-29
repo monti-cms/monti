@@ -3,9 +3,7 @@ import { type QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import type { AdminPlugin } from "../../../entities/plugin/plugin.ts";
 import { PluginsProvider } from "../../../entities/plugin/ui/plugins-provider.tsx";
-import { StatusBarFloating } from "../../../entities/plugin/ui/status-bar-floating.tsx";
-import { StatusBarProvider, useStatusBarState } from "../../../entities/plugin/ui/status-bar-store.tsx";
-import { StatusBarView } from "../../../entities/plugin/ui/status-bar-view.tsx";
+import { StatusBarProvider } from "../../../entities/plugin/ui/status-bar-store.tsx";
 import { createStoryQueryClient } from "../../../fixtures/story-helpers.ts";
 import type { AdminClient } from "../../../shared/api/client.ts";
 import { createMemoryClient, memoryTransport } from "../../../shared/api/memory-client.ts";
@@ -23,7 +21,6 @@ export interface SettingsStoryHostProps {
 	client?: AdminClient;
 	queryClient?: QueryClient;
 	plugins?: readonly AdminPlugin[];
-	withStatusBar?: boolean;
 }
 
 const NO_PLUGINS: readonly AdminPlugin[] = [];
@@ -60,41 +57,25 @@ function useStoryLocation(initialTab: SettingsActiveTab, initialCollections: Col
 function SettingsStoryInner({
 	initialTab,
 	initialCollections,
-	withStatusBar,
 }: {
 	initialTab: SettingsActiveTab;
 	initialCollections?: CollectionsLocation;
-	withStatusBar: boolean;
 }) {
 	const place = useStoryLocation(initialTab, initialCollections);
-	const { popup } = useStatusBarState();
 	return (
-		<div className="relative flex h-dvh flex-col">
-			<div className="flex min-h-0 flex-1 flex-col">
-				<SettingsPage {...place} />
-			</div>
-			{withStatusBar ? (
-				<>
-					{popup === null ? null : (
-						<div className="absolute end-4 bottom-12 z-40">
-							<StatusBarFloating />
-						</div>
-					)}
-					<StatusBarView />
-				</>
-			) : null}
+		<div className="flex h-dvh flex-col">
+			<SettingsPage {...place} />
 		</div>
 	);
 }
 
-/** 설정 화면 스토리 호스트. `screenMode` · `language` 개인 설정과 선택적 공통 상태 줄을 함께 연결한다. */
+/** 설정 화면 스토리 호스트. `screenMode` · `language` 개인 설정을 함께 연결한다. */
 export function SettingsStoryHost({
 	initialTab = { kind: "builtin", tab: "site" },
 	initialCollections,
 	client: providedClient,
 	queryClient: providedQueryClient,
 	plugins = NO_PLUGINS,
-	withStatusBar = false,
 }: SettingsStoryHostProps) {
 	const [client] = useState(() => providedClient ?? createMemoryClient());
 	const [queryClient] = useState(() => providedQueryClient ?? createStoryQueryClient());
@@ -120,11 +101,7 @@ export function SettingsStoryHost({
 					<TooltipProvider>
 						<PluginsProvider plugins={plugins}>
 							<StatusBarProvider>
-								<SettingsStoryInner
-									initialTab={initialTab}
-									initialCollections={initialCollections}
-									withStatusBar={withStatusBar}
-								/>
+								<SettingsStoryInner initialTab={initialTab} initialCollections={initialCollections} />
 							</StatusBarProvider>
 						</PluginsProvider>
 					</TooltipProvider>

@@ -46,8 +46,8 @@ export const SETTINGS_TABS = ["site", "languages", "admin"] as const;
 
 /** `/settings/collections/:collection?view&field&new&in`. 필드 · 분기의 자리는 `hero.영상.url`처럼 점으로 잇는다. */
 export const collectionsSearch = z.object({
-	/** `기본` 보기. 없으면 `필드` 보기. */
-	view: optional(z.enum(["info"])),
+	/** `필드` 보기. 없으면 `기본` 보기. */
+	view: optional(z.enum(["fields"])),
 	/** 오른쪽 패널에 연 필드. */
 	field: optional(z.string().min(1)),
 	new: optional(z.enum(["collection", "field"])),

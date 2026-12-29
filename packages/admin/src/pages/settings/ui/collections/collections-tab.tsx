@@ -10,9 +10,10 @@ import {
 	SwitchBarItem,
 	Tooltip,
 } from "@monti-cms/ui";
-import { useQuery } from "@tanstack/react-query";
+import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { SiteConfig } from "../../../../data/types.ts";
 import { configQueries, schemaQueries } from "../../../../entities/schema/api/queries.ts";
 import { useAdminClient } from "../../../../shared/api/provider.tsx";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
@@ -25,11 +26,11 @@ import {
 } from "../../model/collections-location.ts";
 import type { Collections } from "../../model/schema-edit.ts";
 import { ConfigLoadBanner, SettingsLoadError } from "../settings-load-error.tsx";
+import { InShell, type ShellSlot } from "../shell-slot.tsx";
 import { useLeaveCheck } from "../use-leave-check.tsx";
 import { CollectionCreate, CollectionInfo } from "./collection-info.tsx";
 import { FieldMenu, FieldOutline } from "./field-outline.tsx";
 import { FieldCreatePanel, FieldEditPanel, FieldReadPanel } from "./field-panel.tsx";
-import { SidePanel, type SidePanelSlot } from "./side-panel-slot.tsx";
 import { useCollectionsEditing } from "./use-collections-editing.tsx";
 import { useExpandedFields } from "./use-expanded-fields.ts";
 
@@ -38,17 +39,23 @@ export interface CollectionsTabProps {
 	onNavigate: NavigateCollections;
 	onNotify: (message: string) => void;
 	leaveGuard?: LeaveGuard;
-	slot: SidePanelSlot;
+	/** 화면 오른쪽 패널 자리. */
+	panelSlot: ShellSlot;
+	/** 화면 머리 오른쪽. `기본` 보기와 새 컬렉션의 저장 버튼이 선다. */
+	headerSlot: ShellSlot;
 }
 
 /** 설정 > 컬렉션 탭. 스키마를 처음 읽는 동안과 읽지 못했을 때를 맡고, 읽은 뒤에는 `CollectionsView`가 선다. */
 export function CollectionsTab(props: CollectionsTabProps) {
 	const client = useAdminClient();
 	const schema = useQuery(schemaQueries.get(client));
-	if (schema.data !== undefined) return <CollectionsView {...props} collections={schema.data.collections} />;
+	// 스키마가 온 뒤에 처음 구독하면 이미 실패한 설정 조회가 저절로 다시 나가, `다시 시도` 안내가 뜨지 않는다.
+	const config = useQuery(configQueries.get(client));
+	if (schema.data !== undefined)
+		return <CollectionsView {...props} config={config} collections={schema.data.collections} />;
 	if (schema.isError) return <SettingsLoadError onRetry={() => void schema.refetch()} />;
 	return (
-		<div className="flex flex-col gap-3">
+		<div className="flex flex-col gap-3 pt-4">
 			<Skeleton corner="control" height="control" motion="delayed" />
 			<Skeleton corner="control" height="control" motion="delayed" />
 		</div>
@@ -60,13 +67,13 @@ function CollectionsView({
 	onNavigate,
 	onNotify,
 	leaveGuard,
-	slot,
+	panelSlot,
+	headerSlot,
+	config,
 	collections,
-}: CollectionsTabProps & { collections: Collections }) {
+}: CollectionsTabProps & { config: UseQueryResult<SiteConfig>; collections: Collections }) {
 	const m = useMessages();
 	const t = m.settings.collections;
-	const client = useAdminClient();
-	const config = useQuery(configQueries.get(client));
 	const dev = config.data?.dev;
 	const [drafting, setDrafting] = useState(false);
 	const screen = resolveCollectionsScreen(location, { collections, dev, drafting });
@@ -92,7 +99,7 @@ function CollectionsView({
 	const closeCreate = useCallback(() => onNavigate({ collection: lastSeen.current }), [onNavigate]);
 
 	return (
-		<div className="flex flex-col gap-3">
+		<div className="flex flex-col gap-3 pt-4">
 			{config.data === undefined && config.isError ? <ConfigLoadBanner onRetry={() => void config.refetch()} /> : null}
 			{work.message ? <Banner tone="error">{work.message}</Banner> : null}
 			{Object.keys(collections).length > 0 || isCreating ? (
@@ -108,7 +115,7 @@ function CollectionsView({
 									{ value: "info", label: t.view.info },
 									{ value: "fields", label: t.view.fields },
 								]}
-								onValueChange={(view) => onNavigate({ collection, view: view === "info" ? "info" : undefined })}
+								onValueChange={(view) => onNavigate({ collection, view: view === "fields" ? "fields" : undefined })}
 							/>
 						)
 					}
@@ -118,7 +125,8 @@ function CollectionsView({
 							key={key}
 							active={key === collection}
 							onClick={() => {
-								if (key !== collection) onNavigate({ collection: key, view: location.view });
+								if (key !== collection)
+									onNavigate({ collection: key, view: screen.kind === "fields" ? "fields" : undefined });
 							}}
 						>
 							{label || key}
@@ -151,21 +159,27 @@ function CollectionsView({
 				</div>
 			) : null}
 			{isCreating ? (
-				<CollectionCreate
-					editing={editing}
-					onCancel={closeCreate}
-					onCreated={(key) => onNavigate({ collection: key }, { replace: true, force: true })}
-				/>
+				<div className="max-w-160">
+					<CollectionCreate
+						editing={editing}
+						onCancel={closeCreate}
+						onCreated={(key) => onNavigate({ collection: key }, { replace: true, force: true })}
+						headerSlot={headerSlot}
+					/>
+				</div>
 			) : null}
 			{screen.kind === "info" ? (
-				<CollectionInfo
-					key={screen.collection}
-					collections={collections}
-					collection={screen.collection}
-					editing={isDev ? editing : undefined}
-					onNavigate={onNavigate}
-					onRemove={() => work.askRemoveCollection(screen.collection)}
-				/>
+				<div className="max-w-160">
+					<CollectionInfo
+						key={screen.collection}
+						collections={collections}
+						collection={screen.collection}
+						editing={isDev ? editing : undefined}
+						onNavigate={onNavigate}
+						onRemove={() => work.askRemoveCollection(screen.collection)}
+						headerSlot={headerSlot}
+					/>
+				</div>
 			) : null}
 			{screen.kind === "fields" ? (
 				<FieldsView
@@ -174,11 +188,8 @@ function CollectionsView({
 					collections={collections}
 					work={work}
 					onNavigate={onNavigate}
-					slot={slot}
+					slot={panelSlot}
 				/>
-			) : null}
-			{dev === false && screen.kind !== "empty" ? (
-				<p className="m-0 text-ink-soft text-type-caption">{m.settings.devOnlyNote}</p>
 			) : null}
 			{work.dialog}
 			{leave.dialog}
@@ -200,7 +211,7 @@ function FieldsView({
 	collections: Collections;
 	work: ReturnType<typeof useCollectionsEditing>;
 	onNavigate: NavigateCollections;
-	slot: SidePanelSlot;
+	slot: ShellSlot;
 }) {
 	const openPath = panel && "field" in panel ? panel.field : undefined;
 	const createIn = panel && "createIn" in panel ? panel.createIn : undefined;
@@ -208,7 +219,7 @@ function FieldsView({
 	const expanded = useExpandedFields(collection, openPath ?? createIn?.branch);
 	const actions = isDev ? work.actions : undefined;
 	const place = openPath === undefined ? undefined : { collection, path: openPath };
-	const close = () => onNavigate({ collection });
+	const close = () => onNavigate({ collection, view: "fields" });
 	return (
 		<>
 			<FieldOutline
@@ -223,7 +234,7 @@ function FieldsView({
 				actions={actions}
 			/>
 			{place && actions ? (
-				<SidePanel slot={slot}>
+				<InShell slot={slot}>
 					<FieldEditPanel
 						key={`${collection}/${place.path}`}
 						editing={work.editing}
@@ -231,13 +242,13 @@ function FieldsView({
 						menu={<FieldMenu collections={collections} place={place} actions={actions} />}
 						onClose={close}
 					/>
-				</SidePanel>
+				</InShell>
 			) : place ? (
-				<SidePanel slot={slot}>
+				<InShell slot={slot}>
 					<FieldReadPanel collections={collections} place={place} onClose={close} />
-				</SidePanel>
+				</InShell>
 			) : createIn ? (
-				<SidePanel slot={slot}>
+				<InShell slot={slot}>
 					<FieldCreatePanel
 						key={`${collection}/${createIn.branch ?? ""}`}
 						editing={work.editing}
@@ -245,7 +256,7 @@ function FieldsView({
 						onClose={close}
 						onCreated={(path) => onNavigate({ collection, field: path }, { replace: true, force: true })}
 					/>
-				</SidePanel>
+				</InShell>
 			) : null}
 		</>
 	);

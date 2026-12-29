@@ -78,7 +78,7 @@ export function StackSection({ title, layout = "column", children }: StackSectio
 			data-slot="stack-section"
 			className={cn("flex", layout === "row" ? "min-h-8 items-center justify-between gap-3" : "flex-col gap-4")}
 		>
-			{title === undefined ? null : <h3 className="m-0 flex-none font-bold text-ink text-type-label">{title}</h3>}
+			{title === undefined ? null : <h3 className="m-0 flex-none text-ink text-type-heading">{title}</h3>}
 			{children}
 		</section>
 	);

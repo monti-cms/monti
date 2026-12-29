@@ -81,3 +81,12 @@ export function validateBranchName(
 ): KeyResult {
 	return checkKey(raw, { taken, created: (name) => subfields.map((subfield) => `${field}__${name}__${subfield}`) });
 }
+
+/** 이름에서 만든 키 제안(`Author Name` → `author_name`). 영문자가 없어 만들 수 없으면 빈 문자열이다. */
+export function suggestSchemaKey(name: string): string {
+	const key = name
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, "_")
+		.replace(/^_|_$/g, "");
+	return /[a-z]/.test(key) ? key : "";
+}

@@ -37,7 +37,7 @@ export interface SwitchBarItemProps {
 	children: ReactNode;
 }
 
-/** 전환 줄의 항목 하나. 이름이 200px을 넘으면 끝을 줄인다. */
+/** 전환 줄의 항목 하나. 글자는 위의 탭과 같은 13px이고, 이름이 200px을 넘으면 끝을 줄인다. */
 export function SwitchBarItem({ active = false, onClick, children }: SwitchBarItemProps) {
 	return (
 		<button
@@ -46,7 +46,7 @@ export function SwitchBarItem({ active = false, onClick, children }: SwitchBarIt
 			aria-current={active || undefined}
 			onClick={onClick}
 			className={cn(
-				"inline-flex h-8 max-w-50 cursor-pointer items-center rounded-control border border-transparent bg-transparent px-3 font-medium font-sans text-ink-soft text-type-body outline-none transition-colors hover:text-ink aria-[current=true]:font-bold aria-[current=true]:text-ink motion-reduce:transition-none",
+				"inline-flex h-8 max-w-50 cursor-pointer items-center rounded-control border border-transparent bg-transparent px-3 font-medium font-sans text-ink-soft text-type-control outline-none transition-colors hover:text-ink aria-[current=true]:font-bold aria-[current=true]:text-ink motion-reduce:transition-none",
 				focusRing,
 			)}
 		>

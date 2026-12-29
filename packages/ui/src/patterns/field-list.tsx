@@ -70,6 +70,8 @@ export interface FieldRowProps {
 	onOpen: () => void;
 	/** 왼쪽 여백에 서는 `RowGrip`. 가리키거나 초점이 오면 나타난다. */
 	grip?: ReactNode;
+	/** 이름 바로 뒤에 서는 `Badge`(`글 제목`). 줄을 덮는 버튼 위에 서지만 눌러도 필드가 열린다. */
+	badge?: ReactNode;
 	/** 조건부 필드의 `FieldBranchToggle`. */
 	toggle?: ReactNode;
 	/** `…` 메뉴. 가리키거나 초점이 오면 나타나고, 열려 있는 동안 남는다. */
@@ -78,7 +80,7 @@ export interface FieldRowProps {
 
 /** 필드 한 줄(40px). 이름 · 필수 · 종류만 보이고, 어디를 눌러도 필드가 열린다. */
 export function FieldRow(props: FieldRowProps) {
-	const { name, type, required, label, current = false, selected = current, onOpen, grip, toggle, menu } = props;
+	const { name, type, required, label, current = false, selected = current, onOpen, grip, badge, toggle, menu } = props;
 	return (
 		<div
 			data-slot="field-row"
@@ -101,6 +103,17 @@ export function FieldRow(props: FieldRowProps) {
 				<span aria-hidden="true" className="min-w-0 truncate font-medium">
 					{name}
 				</span>
+				{badge ? (
+					// biome-ignore lint/a11y/noStaticElementInteractions: 키보드로는 줄을 덮는 버튼이 연다.
+					// biome-ignore lint/a11y/useKeyWithClickEvents: 키보드로는 줄을 덮는 버튼이 연다.
+					<span
+						data-slot="field-row-badge"
+						onClick={onOpen}
+						className="pointer-events-auto flex flex-none cursor-pointer"
+					>
+						{badge}
+					</span>
+				) : null}
 				{toggle ? <span className="pointer-events-auto flex flex-none">{toggle}</span> : null}
 			</span>
 			{menu ? <span className={cn("relative flex flex-none", REVEALED)}>{menu}</span> : null}
@@ -170,7 +183,7 @@ export interface FieldBranchProps {
 	name: string;
 	before?: string;
 	after?: string;
-	/** 이름 뒤에 서는 `+ 필드 추가`나 `비어 있음`. */
+	/** 이름 뒤에 서는 `+ 하위 필드 추가`나 `비어 있음`. */
 	action?: ReactNode;
 	/** 하위 필드의 `FieldListItem`들. */
 	children?: ReactNode;
@@ -183,7 +196,7 @@ export function FieldBranch({ name, before, after, action, children }: FieldBran
 			<div className="flex h-8 items-center gap-2 border-transparent border-e @max-sm:ps-4 ps-6 pe-3">
 				<h3
 					aria-label={`${before ?? ""}${name}${after ?? ""}`}
-					className="m-0 flex min-w-0 whitespace-pre font-medium text-ink-soft text-type-label"
+					className="m-0 flex min-w-0 whitespace-pre font-medium text-ink-soft text-type-control"
 				>
 					{before}
 					<b className="min-w-0 truncate font-bold text-ink">{name}</b>

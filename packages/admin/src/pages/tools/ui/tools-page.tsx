@@ -123,7 +123,6 @@ function ToolsPageBody({ activeTab, onSelectTab, onCreateTemplate, onEditTemplat
 
 	return (
 		<PluginTabbedShell
-			width="full"
 			header={<PageHeader title={m.nav.tools} meta={meta} actions={headerActions} />}
 			activeTab={activeTab}
 			builtinTabs={builtinTabs}

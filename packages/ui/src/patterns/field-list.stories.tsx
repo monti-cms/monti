@@ -1,8 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Ellipsis, Plus } from "lucide-react";
 import { useState } from "react";
-import { expect, fn, screen } from "storybook/test";
-import { Button, Icon, Menu, MenuItem } from "../foundation.ts";
+import { expect, fn, screen, waitFor } from "storybook/test";
+import { Badge, Button, Icon, Menu, MenuItem } from "../foundation.ts";
 import {
 	FieldBranch,
 	FieldBranches,
@@ -107,9 +107,9 @@ export const Conditional: Story = {
 								name="영상"
 								after="일 때"
 								action={
-									<Button variant="quiet" size="xs" aria-label="영상일 때 필드 추가">
+									<Button variant="quiet" size="xs" aria-label="영상일 때 하위 필드 추가">
 										<Icon icon={Plus} size="sm" />
-										필드 추가
+										하위 필드 추가
 									</Button>
 								}
 							>
@@ -134,6 +134,27 @@ export const Conditional: Story = {
 		const branch = leftOf(canvas.getByRole("heading", { name: "영상일 때" }));
 		const child = leftOf(canvas.getByText("주소"));
 		await expect([branch - parent, child - branch]).toEqual([24, 24]);
+		const title = canvas.getByRole("heading", { name: "영상일 때" });
+		await expect(getComputedStyle(title).fontSize).toBe(getComputedStyle(canvas.getByText("주소")).fontSize);
+	},
+};
+
+export const WithBadge: Story = {
+	name: "이름 뒤 배지 · 이유는 말풍선, 눌러도 필드가 열린다",
+	render: (args) => (
+		<FieldList>
+			<FieldListItem>
+				<FieldRow {...args} {...editing("제목")} badge={<Badge hint="목록에서 글 이름으로 써요.">글 제목</Badge>} />
+			</FieldListItem>
+		</FieldList>
+	),
+	play: async ({ args, canvas, userEvent }) => {
+		const badge = canvas.getByText("글 제목");
+		await userEvent.hover(badge);
+		const hint = await screen.findByText("목록에서 글 이름으로 써요.");
+		await waitFor(() => expect(hint).toBeVisible());
+		await userEvent.click(badge);
+		await expect(args.onOpen).toHaveBeenCalledOnce();
 	},
 };
 

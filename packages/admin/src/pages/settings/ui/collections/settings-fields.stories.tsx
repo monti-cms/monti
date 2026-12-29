@@ -39,7 +39,7 @@ const AUTHOR = { type: "relation", label: "작성자", to: "authors", many: fals
 const SOURCE = { type: "text", label: "출처" } as const;
 
 const posts = collectionsAt(
-	{ collection: "posts" },
+	{ collection: "posts", view: "fields" },
 	{ collections: { posts: postsOf({ title: TITLE, kind: KIND, hero: HERO }), authors: AUTHORS } },
 );
 const newField = collectionsAt({ collection: "posts", new: "field" }, { collections: { posts: postsOf({}) } });
@@ -64,7 +64,7 @@ export const AdmSet52: Story = {
 		await press(panel, "선택지 추가");
 		await userEvent.type(panel.getByRole("textbox", { name: "선택지 이름" }), "공지{Enter}소식{Enter}");
 		await userEvent.click(panel.getByRole("switch", { name: "여러 개" }));
-		await userEvent.click(panel.getAllByRole("button", { name: "추가" }).at(-1) as HTMLElement);
+		await press(panel, "필드 추가");
 		const category = {
 			type: "select" as const,
 			label: "카테고리",
@@ -140,7 +140,7 @@ export const AdmSet54: Story = {
 export const AdmSet78: Story = {
 	name: "ADM-SET-78 개발 서버에서 기존 관계 필드를 열면 대상 컬렉션과 여러 개 속성이 읽기 전용으로 고정된다",
 	render: collectionsAt(
-		{ collection: "posts" },
+		{ collection: "posts", view: "fields" },
 		{ collections: { posts: postsOf({ author: AUTHOR }), authors: AUTHORS } },
 	),
 	play: async ({ canvas }) => {
@@ -167,14 +167,14 @@ export const AdmSet55: Story = {
 			[null, null],
 			["주소, 텍스트", "파일, 미디어"],
 		]);
-		await press(canvas, "영상일 때 필드 추가");
+		await press(canvas, "영상일 때 하위 필드 추가");
 		const panel = await findPanel(canvas, "영상일 때 필드");
 		const types = await chooseOption(panel, "종류", "텍스트");
 		// ADM-SET-55.2
 		expect(types).toEqual(["텍스트", "숫자", "토글", "날짜", "선택", "미디어", "관계"]);
 		await fill(panel, "이름", "자막");
 		await fill(panel, "키", "caption");
-		await press(panel, "추가");
+		await press(panel, "하위 필드 추가");
 		const fields = { ...HERO.options.영상.fields, caption: { type: "text" as const, label: "자막" } };
 		const hero = { ...HERO, options: { ...HERO.options, 영상: { fields } } };
 		// ADM-SET-55.3
@@ -278,7 +278,10 @@ const HERO_WITH_SOURCE = {
 
 export const AdmSet79: Story = {
 	name: "ADM-SET-79 개발 서버에서 조건부 하위 필드 순서를 옮겨 저장하면 스키마 재조회 뒤에도 새 순서가 유지된다",
-	render: collectionsAt({ collection: "posts" }, { collections: { posts: postsOf({ hero: HERO_WITH_SOURCE }) } }),
+	render: collectionsAt(
+		{ collection: "posts", view: "fields" },
+		{ collections: { posts: postsOf({ hero: HERO_WITH_SOURCE }) } },
+	),
 	play: async ({ canvas }) => {
 		await press(canvas, "머리 분기 2개 펼치기");
 		await chooseMenu(canvas, "출처", "위로");
@@ -310,7 +313,7 @@ export const AdmSet60: Story = {
 };
 
 export const AdmSet61: Story = {
-	name: "ADM-SET-61 개발 서버에서 필드를 삭제할 때 확인 대화창에서 승인하면 해당 필드가 제거되고 열린 패널이 닫힌다",
+	name: "ADM-SET-61 개발 서버에서 필드를 삭제할 때 확인 대화창에서 승인하면 해당 필드가 제거되고 패널이 닫힌 채 필드 보기를 유지한다",
 	render: posts,
 	play: async ({ canvas }) => {
 		const panel = await openField(canvas, "갈래");
@@ -320,7 +323,11 @@ export const AdmSet61: Story = {
 		await waitFor(() => expect(rig().updates).toStrictEqual([fieldsUpdate(({ kind: _kind, ...rest }) => rest)]));
 		await waitFor(() =>
 			// ADM-SET-61.2
-			expect([rowLabels(canvas), canvas.queryByRole("region")]).toEqual([["제목, 텍스트, 필수", "머리, 조건부"], null]),
+			expect([
+				rowLabels(canvas),
+				canvas.queryByRole("region"),
+				canvas.getByRole("radio", { name: "필드" }).getAttribute("aria-checked"),
+			]).toEqual([["제목, 텍스트, 필수", "머리, 조건부"], null, "true"]),
 		);
 	},
 };
@@ -331,7 +338,7 @@ export const AdmSet64: Story = {
 	play: async ({ canvas }) => {
 		const panel = await findPanel(canvas, "새 필드");
 		const key = await fill(panel, "키", "body");
-		await press(panel, "추가");
+		await press(panel, "필드 추가");
 		// ADM-SET-64.2
 		await waitFor(() => expect(key).toHaveAccessibleDescription("쓸 수 없는 키예요"));
 		// ADM-SET-64.1
@@ -346,7 +353,7 @@ export const AdmSet81: Story = {
 		const panel = await findPanel(canvas, "새 필드");
 		await chooseOption(panel, "종류", "선택");
 		await fill(panel, "키", "category");
-		await press(panel, "추가");
+		await press(panel, "필드 추가");
 		// ADM-SET-81.2
 		expect(
 			await within(panel.getByRole("region", { name: "선택지" })).findByText("선택지를 하나 이상 추가해 주세요"),
@@ -359,7 +366,7 @@ export const AdmSet81: Story = {
 export const AdmSet89: Story = {
 	name: "ADM-SET-89 선택지가 하나뿐인 기존 선택 필드에서는 마지막 선택지를 뺄 수 없다",
 	render: collectionsAt(
-		{ collection: "posts" },
+		{ collection: "posts", view: "fields" },
 		{ collections: { posts: postsOf({ kind: { ...KIND, options: ["공지"] } }) } },
 	),
 	play: async ({ canvas }) => {
@@ -409,7 +416,7 @@ export const AdmSet66: Story = {
 export const AdmSet85: Story = {
 	name: "ADM-SET-85 필드를 고치는 중 백그라운드 스키마 재조회가 실패해도 입력 중인 초안이 유지된다",
 	render: collectionsAt(
-		{ collection: "posts" },
+		{ collection: "posts", view: "fields" },
 		{
 			collections: { posts: postsOf({ title: TITLE }) },
 			beforeGet: (count) => {

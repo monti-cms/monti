@@ -1,17 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Field } from "../../../data/types.ts";
-import type { PluginSpec } from "../../../entities/plugin/model/types.ts";
-import {
-	addLocale,
-	describeCollectionFields,
-	listAdminStatusBarTools,
-	makeSourceLocale,
-	moveLocale,
-	moveStatusBarTool,
-	removeLocale,
-	toggleStatusBarTool,
-	validateNewLocale,
-} from "./settings-model.ts";
+import { filterLanguageOptions, localeDisplayName, validateNewLocale } from "./language-options.ts";
+import { addLocale, describeCollectionFields, makeSourceLocale, moveLocale, removeLocale } from "./settings-model.ts";
+
+const valid = (code: string) => JSON.stringify({ ok: true, code });
+const INVALID = JSON.stringify({ ok: false, reason: "invalid" });
 
 describe("설정 언어 목록 계산", () => {
 	it("ADM-SET-29 언어 목록에 새 언어를 추가하면 원본을 바꾸지 않고 끝에 더한 새 목록을 돌려준다", () => {
@@ -50,31 +43,49 @@ describe("설정 언어 목록 계산", () => {
 		expect(locales).toEqual(["ko", "en", "ja"]);
 	});
 
-	it("ADM-SET-32 비어 있거나 공백만 있는 언어 코드는 거절하고 정상 코드는 앞뒤 공백을 정리한다", () => {
+	it("ADM-SET-32 비어 있거나 공백만 있는 언어 코드는 거절하고 정상 BCP-47 코드는 공백 정리와 대소문자 정규화를 적용한다", () => {
 		const existing = ["ko", "en-US"];
 		// ADM-SET-32.1
-		expect([validateNewLocale("", existing), validateNewLocale("   ", existing)]).toEqual([
+		expect(["", "   "].map((raw) => validateNewLocale(raw, existing))).toEqual([
 			{ ok: false, reason: "empty" },
 			{ ok: false, reason: "empty" },
 		]);
 		// ADM-SET-32.2
-		expect(validateNewLocale("  ja  ", existing)).toEqual({ ok: true, code: "ja" });
+		expect(["  ja  ", "  zh-hant-tw  "].map((raw) => validateNewLocale(raw, existing))).toEqual([
+			{ ok: true, code: "ja" },
+			{ ok: true, code: "zh-Hant-TW" },
+		]);
 	});
 
-	it("ADM-SET-44 제어 문자나 공백·슬래시가 든 언어 코드와 대소문자 무시 중복 코드는 거절한다", () => {
-		const existing = ["ko", "en-US"];
+	it("ADM-SET-44 표준 기본 BCP-47 형식이 아닌 언어 코드와 양방향 정규화 중복 코드는 거절하고 기존 비표준 코드에도 깨지지 않는다", () => {
+		const listA = ["ko", "en-US", "he-IL", "ko_KR"];
+		const listB = ["ko", "iw-IL", "ko_KR"];
+		const malformed = [
+			"??",
+			"한국어",
+			"a",
+			"123",
+			"ko_KR",
+			"en-US-u-ca-gregory",
+			"ko-x-custom",
+			"ko\n",
+			"fr / 1",
+			"a\\b",
+		];
 		// ADM-SET-44.1
-		expect([
-			validateNewLocale("ko\n", existing),
-			validateNewLocale("fr / 1", existing),
-			validateNewLocale("a\\b", existing),
-		]).toEqual([
-			{ ok: false, reason: "invalid" },
-			{ ok: false, reason: "invalid" },
-			{ ok: false, reason: "invalid" },
-		]);
+		expect(malformed.filter((raw) => JSON.stringify(validateNewLocale(raw, listA)) !== INVALID)).toEqual([]);
 		// ADM-SET-44.2
-		expect(validateNewLocale("EN-us", existing)).toEqual({ ok: false, reason: "duplicate" });
+		expect([
+			validateNewLocale("EN-us", listA),
+			validateNewLocale("iw-IL", listA),
+			validateNewLocale("he-IL", listB),
+			validateNewLocale("ja", listA),
+		]).toEqual([
+			{ ok: false, reason: "duplicate" },
+			{ ok: false, reason: "duplicate" },
+			{ ok: false, reason: "duplicate" },
+			{ ok: true, code: "ja" },
+		]);
 	});
 
 	it("ADM-SET-33 언어가 하나뿐이면 빼기 요청을 무시하고 첫 언어 이동이나 범위 밖 이동도 기존 목록을 유지한다", () => {
@@ -99,12 +110,10 @@ describe("설정 언어 목록 계산", () => {
 			validateNewLocale("ko\u001f", ["ko"]),
 			validateNewLocale("ko\u007f", ["ko"]),
 			validateNewLocale("ko\u009f", ["ko"]),
-			validateNewLocale("한국어", ["ko"]),
 		]).toEqual([
 			{ ok: false, reason: "invalid" },
 			{ ok: false, reason: "invalid" },
 			{ ok: false, reason: "invalid" },
-			{ ok: true, code: "한국어" },
 		]);
 		expect(makeSourceLocale(["ko", "en"], "ko")).toEqual(["ko", "en"]);
 		expect(makeSourceLocale(["ko", "en"], "missing")).toEqual(["ko", "en"]);
@@ -113,80 +122,26 @@ describe("설정 언어 목록 계산", () => {
 	});
 });
 
-describe("상태 줄 도구 개인 설정 계산", () => {
-	const plugins: PluginSpec[] = [
-		{ name: "deploy", statusBar: [{ id: "main", label: "배포" }] },
-		{ name: "seo", statusBar: [{ id: "main", label: "SEO" }] },
-		{ name: "stats", statusBar: [{ id: "main", label: "통계" }] },
-	];
-
-	it("ADM-SET-30 저장된 순서와 숨김 설정을 합쳐 관리자 탭의 상태 줄 도구 목록을 정리한다", () => {
-		const list = listAdminStatusBarTools(plugins, {
-			order: ["seo:main", "gone:old"],
-			hidden: ["stats:main", "gone:old"],
-		});
-		// ADM-SET-30.1
-		expect(list.map((item) => item.key)).toEqual(["seo:main", "deploy:main", "stats:main"]);
-		// ADM-SET-30.2
-		expect(list.map((item) => item.visible)).toEqual([true, true, false]);
+describe("언어 추가 후보", () => {
+	it("ADM-SET-107 언어 검색 필터는 한국어와 영어 이름과 지역 변형 코드로 후보를 찾고 기존 비표준 코드가 있어도 안전하게 등록된 언어를 제외한다", () => {
+		const existing = ["ko", "en-US", "ko_KR"];
+		const codes = (query: string) => filterLanguageOptions(query, existing, "ko").map(({ code }) => code);
+		// ADM-SET-107.1
+		expect([
+			filterLanguageOptions("일본", existing, "ko"),
+			codes("브라질").includes("pt-BR"),
+			codes("japan").includes("ja"),
+		]).toEqual([[{ code: "ja", name: "일본어" }], true, true]);
+		// ADM-SET-107.2
+		expect(codes("en-us")).toEqual([]);
 	});
 
-	it("ADM-SET-43 상태 줄 도구의 순서를 옮기고 표시를 전환하면 새 개인 설정 객체를 돌려준다", () => {
-		const keys = ["seo:main", "deploy:main", "stats:main"];
-		const prefs = { order: ["seo:main", "deploy:main"], hidden: ["stats:main"] };
-		const moved = moveStatusBarTool(keys, prefs, "deploy:main", -1);
-		const toggled = toggleStatusBarTool(moved, "stats:main", true);
-		// ADM-SET-43.1
-		expect(moved.order).toEqual(["deploy:main", "seo:main", "stats:main"]);
-		// ADM-SET-43.2
-		expect(toggled.hidden).toEqual([]);
-	});
-
-	it("편집기 전체 화면 모드 단추도 상태 줄 도구로 함께 정리한다", () => {
-		const withView: PluginSpec[] = [
-			{
-				name: "revisions",
-				statusBar: [{ id: "main", label: "팝업" }],
-				editorViews: [{ id: "history", label: "이력" }],
-			},
-			{ name: "seo", editorViews: [{ id: "main", label: "SEO" }] },
-		];
-		const list = listAdminStatusBarTools(withView, { order: ["seo:main"], hidden: ["revisions:history"] });
-		expect(list.map(({ key, label, visible }) => [key, label, visible])).toEqual([
-			["seo:main", "SEO", true],
-			["revisions:main", "팝업", true],
-			["revisions:history", "이력", false],
-		]);
-	});
-
-	it("회귀: 함수형·오류 상태 줄 라벨, 상태 줄 없는 플러그인, 범위 밖 이동과 중복 숨김을 안전하게 처리한다", () => {
-		const mixed: PluginSpec[] = [
-			{ name: "empty" },
-			{
-				name: "dyn",
-				statusBar: [
-					{ id: "ok", label: (ctx) => `라벨:${ctx.screen}` },
-					{
-						id: "broken",
-						label: () => {
-							throw new Error("boom");
-						},
-					},
-				],
-			},
-		];
-		const list = listAdminStatusBarTools(mixed, { order: [], hidden: [] });
-		expect(list.map((item) => ({ key: item.key, label: item.label }))).toEqual([
-			{ key: "dyn:ok", label: "라벨:other" },
-			{ key: "dyn:broken", label: "broken" },
-		]);
-		const keys = ["a:1", "b:1"];
-		const basePrefs = { order: ["a:1"], hidden: ["b:1"] };
-		expect(moveStatusBarTool(keys, basePrefs, "a:1", -1)).toEqual(basePrefs);
-		expect(moveStatusBarTool(keys, basePrefs, "b:1", 1)).toEqual(basePrefs);
-		expect(moveStatusBarTool(keys, basePrefs, "missing:1", 1)).toEqual(basePrefs);
-		expect(toggleStatusBarTool(basePrefs, "a:1", false)).toEqual({ order: ["a:1"], hidden: ["b:1", "a:1"] });
-		expect(toggleStatusBarTool(basePrefs, "b:1", false)).toEqual({ order: ["a:1"], hidden: ["b:1"] });
+	it("회귀: 후보는 모두 추가할 수 있는 표준 표기이고 겹치지 않으며 이름이 있다", () => {
+		const options = filterLanguageOptions("", [], "ko");
+		expect(options.filter(({ code }) => JSON.stringify(validateNewLocale(code, [])) !== valid(code))).toEqual([]);
+		expect(new Set(options.map(({ code }) => code)).size).toBe(options.length);
+		expect(options.filter(({ code, name }) => code === name)).toEqual([]);
+		expect(localeDisplayName("ko_KR", "ko")).toBeNull();
 	});
 });
 

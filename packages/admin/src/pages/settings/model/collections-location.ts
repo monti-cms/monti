@@ -5,8 +5,8 @@ import { type Collections, type FieldGroup, fieldAt, fieldsAt } from "./schema-e
 /** 주소에 남는 컬렉션 탭의 상태. */
 export interface CollectionsLocation {
 	collection?: string;
-	/** `기본` 보기. 없으면 `필드` 보기. */
-	view?: "info";
+	/** `필드` 보기. 없으면 `기본` 보기. `field`나 `new=field`가 있으면 이 값과 상관없이 `필드` 보기다. */
+	view?: "fields";
 	/** 오른쪽 패널에 연 필드의 자리(`title`, `hero.영상.url`). */
 	field?: string;
 	/** 만들고 있는 것. */
@@ -64,7 +64,8 @@ export function resolveCollectionsScreen(location: CollectionsLocation, situatio
 	const { collection } = location;
 	const isKnown = collection !== undefined && (drafting || Object.hasOwn(collections, collection));
 	if (!isKnown) return first === undefined ? { kind: "empty" } : { kind: "moveTo", collection: first };
-	if (location.view === "info") return { kind: "info", collection };
+	const isFields = location.view === "fields" || location.field !== undefined || location.new === "field";
+	if (!isFields) return { kind: "info", collection };
 	return { kind: "fields", collection, panel: panelOf(location, collection, situation) };
 }
 

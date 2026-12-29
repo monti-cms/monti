@@ -143,8 +143,8 @@ function PluginButtons() {
 	const commitMove = (activeKey: string, overKey: string) => {
 		const keys = items.map((item) => item.key);
 		const moved = reorderStatusBarKeys(keys, activeKey, overKey);
-		const hidden = prefs.order.filter((key) => !keys.includes(key));
-		setPrefs({ ...prefs, order: [...moved, ...hidden] });
+		const notShown = prefs.order.filter((key) => !keys.includes(key));
+		setPrefs({ order: [...moved, ...notShown] });
 	};
 	const handleStepMove = (key: string, delta: -1 | 1) => {
 		const index = items.findIndex((item) => item.key === key);

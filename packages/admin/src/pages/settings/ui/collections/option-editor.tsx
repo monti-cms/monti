@@ -102,7 +102,7 @@ export function OptionEditor({
 									onKeyDown={handleKeyDown}
 								/>
 								<Button disabled={pending} onClick={add}>
-									{t.add}
+									{t[kind].add}
 								</Button>
 							</div>
 						</Field>

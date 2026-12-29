@@ -30,15 +30,16 @@ export const InPanel: Story = {
 							<Input defaultValue="제목" />
 						</Field>
 					</StackSection>
-					<StackSection>{details}</StackSection>
+					<StackSection title="선택지">{details}</StackSection>
 				</SectionStack>
 			</FloatingPanel>
 		</div>
 	),
-	play: async ({ canvasElement }) => {
+	play: async ({ canvas, canvasElement }) => {
 		const section = canvasElement.querySelector('[data-slot="stack-section"]') as HTMLElement;
 		const panel = canvasElement.querySelector('[data-slot="floating-panel"]') as HTMLElement;
 		await expect(section.offsetWidth).toBe(panel.clientWidth);
+		await expect(getComputedStyle(canvas.getByRole("heading", { name: "선택지" })).fontSize).toBe("14px");
 	},
 };
 
@@ -49,7 +50,6 @@ export const OnPage: Story = {
 		<div data-monti-surface="block" className="max-w-160 bg-block p-6">
 			<SectionStack fit="page">
 				<StackSection>{details}</StackSection>
-				<StackSection title="쓰는 곳">글 › 작성자</StackSection>
 				<StackSection title="컬렉션 삭제" layout="row">
 					<Button variant="danger">삭제</Button>
 				</StackSection>
@@ -57,6 +57,7 @@ export const OnPage: Story = {
 		</div>
 	),
 	play: async ({ canvas }) => {
-		await expect(canvas.getByRole("heading", { name: "쓰는 곳" })).toBeVisible();
+		const title = canvas.getByRole("heading", { name: "컬렉션 삭제" });
+		await expect([getComputedStyle(title).fontSize, getComputedStyle(title).fontWeight]).toEqual(["14px", "700"]);
 	},
 };

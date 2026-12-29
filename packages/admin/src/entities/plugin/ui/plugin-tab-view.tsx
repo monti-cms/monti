@@ -35,7 +35,6 @@ export function findActivePluginTab<T extends string, P extends PluginPageSpec>(
 
 /** 도구·설정 화면의 공통 탭 Shell(내장 탭 + 플러그인 탭 + 공지 토스트). */
 export function PluginTabbedShell<T extends string, P extends PluginPageSpec>({
-	width,
 	header,
 	activeTab,
 	builtinTabs,
@@ -45,7 +44,6 @@ export function PluginTabbedShell<T extends string, P extends PluginPageSpec>({
 	sidePanel,
 	children,
 }: {
-	width: "content" | "full";
 	header: ReactNode;
 	activeTab: PageTabSelection<T>;
 	builtinTabs: readonly BuiltinTabOption<T>[];
@@ -58,7 +56,6 @@ export function PluginTabbedShell<T extends string, P extends PluginPageSpec>({
 }) {
 	return (
 		<PageShell
-			width={width}
 			flushBottom
 			sidePanel={sidePanel}
 			header={header}

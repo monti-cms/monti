@@ -10,6 +10,10 @@ export const until = (check: () => boolean, what: string) =>
 		if (!check()) throw new Error(`기다리던 일이 일어나지 않았다: ${what}`);
 	});
 
+/** 화면 머리 오른쪽(되돌리기 · 저장 · 읽기 전용 배지). */
+export const headerActions = (canvas: Canvas) =>
+	within(canvas.getByRole("banner").querySelector('[data-slot="page-header-actions"]') as HTMLElement);
+
 /** 필드 목록에서 이름으로 찾은 줄의 버튼. */
 export const findRow = (canvas: Canvas, name: string) =>
 	canvas.findByRole("button", { name: new RegExp(`^${name}, `) });
@@ -68,4 +72,17 @@ export const findDialog = async () => within(await screen.findByRole("alertdialo
 /** 확인 창에서 `name`을 누르고 창이 닫힐 때까지 기다린다. */
 export async function answerDialog(name: string) {
 	await press(await findDialog(), name);
+}
+
+/** `언어 추가` 창을 연다. */
+export async function openLanguageAdd(canvas: Canvas) {
+	await press(canvas, "언어 추가");
+	return within(await screen.findByRole("dialog"));
+}
+
+/** `언어 추가`에서 `query`로 찾아 `option`을 고른다. */
+export async function pickLanguage(canvas: Canvas, query: string, option: string) {
+	const popover = await openLanguageAdd(canvas);
+	await userEvent.type(popover.getByRole("searchbox"), query);
+	await press(popover, option);
 }

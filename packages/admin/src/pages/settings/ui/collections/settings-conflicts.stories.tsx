@@ -48,7 +48,7 @@ const heroOf = (options: Extract<Collections[string]["fields"][string], { type: 
 	postsOf({ hero: { type: "conditional", label: "머리", options } });
 
 const heroStory = collectionsAt(
-	{ collection: "posts" },
+	{ collection: "posts", view: "fields" },
 	{ collections: { posts: heroOf({ image: IMAGE, video: VIDEO }) } },
 );
 const LATEST = { posts: heroOf({ image: IMAGE, embed: EMBED }) };
@@ -64,7 +64,7 @@ async function conflictOnHero(canvas: Canvas, beforeSave?: () => Promise<void>) 
 	await beforeSave?.();
 	await press(panel, "분기 추가");
 	await fill(panel, "분기 이름", "quote");
-	await press(panel, "추가");
+	await press(panel, "분기 추가");
 	await press(panel, "저장");
 	await panel.findByText(CONFLICT);
 	return panel;
@@ -109,7 +109,7 @@ export const AdmSet82: Story = {
 
 export const AdmSet69: Story = {
 	name: "ADM-SET-69 충돌 뒤 편집하던 필드의 고정 구조가 바뀌었으면 다시 저장할 수 없다",
-	render: collectionsAt({ collection: "posts" }, { collections: { posts: postsOf({ kind: KIND }) } }),
+	render: collectionsAt({ collection: "posts", view: "fields" }, { collections: { posts: postsOf({ kind: KIND }) } }),
 	play: async ({ canvas }) => {
 		const panel = await openField(canvas, "갈래");
 		await fill(panel, "이름", "구분");
@@ -127,7 +127,7 @@ export const AdmSet69: Story = {
 export const AdmSet83: Story = {
 	name: "ADM-SET-83 분기 삭제 충돌 사이 그 분기에 하위 필드가 추가되었으면 바로 저장하지 않고 바뀐 삭제 범위로 다시 확인한다",
 	render: collectionsAt(
-		{ collection: "posts" },
+		{ collection: "posts", view: "fields" },
 		{ collections: { posts: heroOf({ empty: { fields: {} }, image: IMAGE }) } },
 	),
 	play: async ({ canvas }) => {
@@ -150,11 +150,8 @@ export const AdmSet83: Story = {
 };
 
 export const AdmSet70: Story = {
-	name: "ADM-SET-70 컬렉션 삭제 중 다른 관리자가 참조를 추가해 충돌하면 삭제를 중단하고 최신 사용 중 안내를 표시한다",
-	render: collectionsAt(
-		{ collection: "tags", view: "info" },
-		{ collections: { posts: postsOf({ title: TITLE }), tags: TAGS } },
-	),
+	name: "ADM-SET-70 컬렉션 삭제 중 다른 관리자가 참조를 추가해 충돌하면 삭제를 중단하고 최신 참조 링크를 표시한다",
+	render: collectionsAt({ collection: "tags" }, { collections: { posts: postsOf({ title: TITLE }), tags: TAGS } }),
 	play: async ({ canvas }) => {
 		await press(canvas, "삭제");
 		await findDialog();
@@ -166,7 +163,7 @@ export const AdmSet70: Story = {
 		expect(await canvas.findByText(CONFLICT)).toBeVisible();
 		// ADM-SET-70.3
 		expect([
-			(await canvas.findByText("글에서 사용 중")).checkVisibility(),
+			(await canvas.findByRole("link", { name: "글 › 주제" })).checkVisibility(),
 			canvas.queryByRole("button", { name: "삭제" }),
 		]).toEqual([true, null]);
 		// ADM-SET-70.1
@@ -176,7 +173,10 @@ export const AdmSet70: Story = {
 
 export const RegressionMoveKeepsDraftBase: Story = {
 	name: "회귀: 필드를 고치는 중에 다른 필드를 옮겨 저장해도 초안의 저장 기준은 고치기 시작한 때로 남아 다른 수정을 덮지 않는다",
-	render: collectionsAt({ collection: "posts" }, { collections: { posts: postsOf({ title: TITLE, kind: KIND }) } }),
+	render: collectionsAt(
+		{ collection: "posts", view: "fields" },
+		{ collections: { posts: postsOf({ title: TITLE, kind: KIND }) } },
+	),
 	play: async ({ canvas }) => {
 		const panel = await openField(canvas, "제목");
 		await fill(panel, "이름", "내 제목");
@@ -197,7 +197,7 @@ export const RegressionMoveKeepsDraftBase: Story = {
 };
 
 const titleAndKind = collectionsAt(
-	{ collection: "posts" },
+	{ collection: "posts", view: "fields" },
 	{ collections: { posts: postsOf({ title: TITLE, kind: KIND }) } },
 );
 
@@ -234,7 +234,7 @@ export const RegressionMoveThenCreateField: Story = {
 		const panel = await findPanel(canvas, "새 필드");
 		await fill(panel, "키", "summary");
 		await moveKindUp(canvas);
-		await press(panel, "추가");
+		await press(panel, "필드 추가");
 		await waitFor(() => expect(rig().saved().collections.posts?.fields).toHaveProperty("summary"));
 		const added = ["kind", "title", "summary"];
 		expect(fieldOrders()).toEqual([["kind", "title"], added, added]);
@@ -269,10 +269,7 @@ async function reorderElsewhere(fields: Collections[string]["fields"]) {
 
 export const RegressionReorderThenSaveInfo: Story = {
 	name: "회귀: 컬렉션 기본 보기를 고치는 중에 바뀐 필드 순서는 이름을 저장한 뒤에도 유지된다",
-	render: collectionsAt(
-		{ collection: "posts", view: "info" },
-		{ collections: { posts: postsOf({ title: TITLE, kind: KIND }) } },
-	),
+	render: collectionsAt({ collection: "posts" }, { collections: { posts: postsOf({ title: TITLE, kind: KIND }) } }),
 	play: async ({ canvas }) => {
 		await fill(canvas, "이름", "새 글");
 		await reorderElsewhere({ kind: KIND, title: TITLE });
@@ -286,7 +283,7 @@ export const RegressionReorderThenSaveInfo: Story = {
 export const RegressionReorderThenRemove: Story = {
 	name: "회귀: 삭제 확인 창이 열린 동안 바뀐 필드 순서는 다른 필드를 지운 뒤에도 유지된다",
 	render: collectionsAt(
-		{ collection: "posts" },
+		{ collection: "posts", view: "fields" },
 		{ collections: { posts: postsOf({ title: TITLE, kind: KIND, hero: HERO }) } },
 	),
 	play: async ({ canvas }) => {
@@ -304,7 +301,7 @@ let gate = createPendingGate();
 
 /** 저장이 `gate`에서 멈추는 화면. `reject`면 풀린 뒤 권한 오류로 거절한다. */
 const heldSave = (reject: boolean) =>
-	collectionsAt({ collection: "posts" }, () => {
+	collectionsAt({ collection: "posts", view: "fields" }, () => {
 		gate = createPendingGate();
 		return {
 			collections: { posts: postsOf({ title: TITLE, kind: KIND }) },

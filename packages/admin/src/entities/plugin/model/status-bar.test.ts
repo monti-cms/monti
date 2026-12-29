@@ -5,8 +5,8 @@ import type { AdminPluginContext, PluginSpec } from "./types.ts";
 const context: AdminPluginContext = { screen: "list", collection: "posts", locale: "ko" };
 
 const plugin = (name: string, items: PluginSpec["statusBar"]): PluginSpec => ({ name, statusBar: items });
-const keysOf = (plugins: readonly PluginSpec[], savedOrder?: readonly string[], savedHidden?: readonly string[]) =>
-	resolveStatusBarItems(plugins, context, savedOrder, savedHidden).map((item) => item.key);
+const keysOf = (plugins: readonly PluginSpec[], savedOrder?: readonly string[]) =>
+	resolveStatusBarItems(plugins, context, savedOrder).map((item) => item.key);
 const fail = (): never => {
 	throw new Error("플러그인 오류");
 };
@@ -26,14 +26,14 @@ describe("상태 줄 항목", () => {
 		expect(keys).toEqual(["seo:main", "deploy:main", "stats:main"]);
 	});
 
-	it("ADM-PLG-31 사용자가 숨긴 상태 줄 항목은 화면 조건이 참이어도 상태 줄에서 제외된다", () => {
+	it("ADM-PLG-31 이전 버전이 남긴 숨김 목록이 있어도 상태 줄 항목은 숨기지 않고 드래그 순서만 보존한다", () => {
 		const plugins = [
 			plugin("deploy", [{ id: "main", label: "배포" }]),
 			plugin("seo", [{ id: "main", label: "SEO" }]),
 			plugin("stats", [{ id: "main", label: "통계" }]),
 		];
 		// ADM-PLG-31.1
-		expect(keysOf(plugins, [], ["seo:main", "gone:old"])).toEqual(["deploy:main", "stats:main"]);
+		expect(keysOf(plugins, ["seo:main", "gone:old"])).toEqual(["seo:main", "deploy:main", "stats:main"]);
 	});
 
 	it("ADM-PLG-9 상태 줄 항목의 조건이나 라벨 계산에서 오류가 나면 그 항목만 건너뛴다", () => {
@@ -112,7 +112,7 @@ describe("편집기 전체 화면 모드", () => {
 		expect(resolveEditorViews(plugins, context)).toEqual([]);
 	});
 
-	it("상태 줄에는 플러그인마다 팝업 단추 뒤에 전체 화면 모드 단추가 서고 저장된 차례와 숨김을 함께 따른다", () => {
+	it("상태 줄에는 플러그인마다 팝업 단추 뒤에 전체 화면 모드 단추가 서고 저장된 차례를 따른다", () => {
 		const plugins: PluginSpec[] = [
 			{
 				name: "revisions",
@@ -121,10 +121,9 @@ describe("편집기 전체 화면 모드", () => {
 			},
 			plugin("seo", [{ id: "main", label: "SEO" }]),
 		];
-		const keys = (order?: string[], hidden?: string[]) =>
-			resolveStatusBarItems(plugins, editor, order, hidden).map(({ key }) => key);
+		const keys = (order?: string[]) => resolveStatusBarItems(plugins, editor, order).map(({ key }) => key);
 		expect(keys()).toEqual(["revisions:main", "revisions:history", "seo:main"]);
-		expect(keys(["seo:main", "revisions:history"], ["revisions:main"])).toEqual(["seo:main", "revisions:history"]);
+		expect(keys(["seo:main", "revisions:history"])).toEqual(["seo:main", "revisions:history", "revisions:main"]);
 		expect(keysOf(plugins)).toEqual(["revisions:main", "seo:main"]);
 	});
 });

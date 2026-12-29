@@ -10,6 +10,7 @@ import { configQueries } from "../entities/schema/api/queries.ts";
 import { sessionQueries } from "../entities/session/api/queries.ts";
 import { idOf } from "../fixtures/builders.ts";
 import { mdxPlugin } from "../fixtures/plugins.tsx";
+import { openLanguageAdd, pickLanguage } from "../fixtures/story-actions.ts";
 import { createPendingGate, ignoreCaughtError } from "../fixtures/story-helpers.ts";
 import { AdminClientError } from "../shared/api/client.ts";
 import { createMemoryClient, type MemoryClient } from "../shared/api/memory-client.ts";
@@ -998,14 +999,12 @@ export const RegressionLanguageLockSurvivesTabSwitch: Story = {
 		return <PluginAppHost initialEntries={["/settings/languages"]} plugins={[]} client={client} />;
 	},
 	play: async ({ canvas, canvasElement }) => {
-		await userEvent.type(await canvas.findByRole("textbox", { name: "새 언어 코드" }), "ja");
-		await userEvent.click(canvas.getByRole("button", { name: "언어 추가" }));
+		await pickLanguage(canvas, "일본", "일본어 ja");
 		await userEvent.click(canvas.getByRole("tab", { name: "사이트" }));
 		await canvas.findByRole("textbox", { name: "사이트 이름" });
 		await userEvent.click(canvas.getByRole("tab", { name: "언어" }));
-		const addButton = await canvas.findByRole("button", { name: "언어 추가" });
-		expect(addButton).toBeDisabled();
-		expect(canvas.getByRole("textbox", { name: "새 언어 코드" })).toBeDisabled();
+		const popover = await openLanguageAdd(canvas);
+		expect(popover.getByRole("button", { name: "포르투갈어 pt" })).toBeDisabled();
 		regLangLockRelease?.();
 		await waitFor(() => expect(canvasElement.querySelector('[data-locale="ja"]')).not.toBeNull());
 		expect(regLangLockCalls).toBe(1);
@@ -1053,8 +1052,7 @@ export const RegressionLateLanguageWriteAfterSignOutDoesNotResurrectCache: Story
 	},
 	play: async ({ canvas }) => {
 		const queryClient = (window as unknown as { __regLateQueryClient?: QueryClient }).__regLateQueryClient;
-		await userEvent.type(await canvas.findByRole("textbox", { name: "새 언어 코드" }), "ja");
-		await userEvent.click(canvas.getByRole("button", { name: "언어 추가" }));
+		await pickLanguage(canvas, "일본", "일본어 ja");
 		await userEvent.click(canvas.getByRole("tab", { name: "관리자" }));
 		await userEvent.click(await canvas.findByRole("button", { name: "로그아웃" }));
 		await waitFor(() =>
@@ -1099,8 +1097,7 @@ export const RegressionLanguageUpdatePreservesServerAddedCollection: Story = {
 				},
 			},
 		}));
-		await userEvent.type(canvas.getByRole("textbox", { name: "새 언어 코드" }), "ja");
-		await userEvent.click(canvas.getByRole("button", { name: "언어 추가" }));
+		await pickLanguage(canvas, "일본", "일본어 ja");
 		await waitFor(() => expect(canvasElement.querySelector('[data-locale="ja"]')).not.toBeNull());
 		expect(Object.keys(regPreserveServerCollection?.getSnapshot().schema.collections ?? {})).toContain("products");
 	},
@@ -1130,8 +1127,7 @@ export const RegressionLanguageFailureToastAfterTabSwitch: Story = {
 		return <PluginAppHost initialEntries={["/settings/languages"]} plugins={[]} client={client} />;
 	},
 	play: async ({ canvas }) => {
-		await userEvent.type(await canvas.findByRole("textbox", { name: "새 언어 코드" }), "ja");
-		await userEvent.click(canvas.getByRole("button", { name: "언어 추가" }));
+		await pickLanguage(canvas, "일본", "일본어 ja");
 		await userEvent.click(canvas.getByRole("tab", { name: "사이트" }));
 		await canvas.findByRole("textbox", { name: "사이트 이름" });
 		await userEvent.click(canvas.getByRole("tab", { name: "언어" }));
@@ -1159,8 +1155,7 @@ export const RegressionLanguageFailureToastAfterPluginTabSwitch: Story = {
 		return <PluginAppHost initialEntries={["/settings/languages"]} plugins={[plugin]} client={client} />;
 	},
 	play: async ({ canvas }) => {
-		await userEvent.type(await canvas.findByRole("textbox", { name: "새 언어 코드" }), "ja");
-		await userEvent.click(canvas.getByRole("button", { name: "언어 추가" }));
+		await pickLanguage(canvas, "일본", "일본어 ja");
 		await userEvent.click(canvas.getByRole("tab", { name: "검색" }));
 		await canvas.findByText("검색 설정");
 		await userEvent.click(canvas.getByRole("tab", { name: "언어" }));

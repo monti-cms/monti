@@ -11,7 +11,7 @@ import {
 	Skeleton,
 } from "@monti-cms/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useId, useRef, useState } from "react";
 import type { AiSettings } from "../../run/types.ts";
 import { formatAiError } from "../model/error.ts";
 import { aiKeyLabel } from "../model/keys.ts";
@@ -32,6 +32,7 @@ function modelOptions(models: readonly { id: string; name?: string }[], current:
 /** 기본 키 · 모델을 고르고 저장하는 폼. */
 function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly StoredKey[] }) {
 	const { client, api, m } = useAi();
+	const formId = useId();
 	const queryClient = useQueryClient();
 	const { queryKey } = useAiSettings();
 	const [draft, setDraft] = useState<AiSettings | null>(null);
@@ -71,8 +72,23 @@ function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly Store
 	}
 
 	return (
-		<PageSection title={m.settings.title}>
-			<form className="flex flex-col gap-4" onSubmit={(event) => void save(event)} noValidate>
+		<PageSection
+			title={m.settings.title}
+			actions={
+				<>
+					<span role="status" className="text-ink-soft text-type-caption">
+						{status.saved ? m.settings.saved : null}
+					</span>
+					<Button variant="quiet" disabled={!dirty || status.saving} onClick={() => change(null)}>
+						{m.settings.revert}
+					</Button>
+					<Button type="submit" form={formId} variant="primary" disabled={!dirty || !complete || status.saving}>
+						{m.settings.save}
+					</Button>
+				</>
+			}
+		>
+			<form id={formId} className="flex flex-col gap-4" onSubmit={(event) => void save(event)} noValidate>
 				{status.error === null ? null : <Banner tone="error">{formatAiError(status.error, api.language)}</Banner>}
 				<Field label={m.settings.key}>
 					<Select
@@ -102,17 +118,6 @@ function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly Store
 				{models.isError ? (
 					<LoadErrorBanner title={m.settings.modelsError} onRetry={() => void models.refetch()} />
 				) : null}
-				<div className="flex items-center gap-2">
-					<Button type="submit" variant="brand" disabled={!dirty || !complete || status.saving}>
-						{m.settings.save}
-					</Button>
-					<Button variant="quiet" disabled={!dirty || status.saving} onClick={() => change(null)}>
-						{m.settings.revert}
-					</Button>
-					<span role="status" className="text-ink-soft text-type-label">
-						{status.saved ? m.settings.saved : null}
-					</span>
-				</div>
 			</form>
 		</PageSection>
 	);

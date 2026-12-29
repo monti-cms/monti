@@ -4,9 +4,7 @@ import {
 	Button,
 	ConfirmDialog,
 	Divider,
-	Field,
 	Icon,
-	Input,
 	Menu,
 	MenuItem,
 	MenuSeparator,
@@ -14,14 +12,17 @@ import {
 	Skeleton,
 } from "@monti-cms/ui";
 import { useQuery } from "@tanstack/react-query";
-import { Ellipsis, Plus } from "lucide-react";
+import { Ellipsis } from "lucide-react";
 import { Fragment, useState } from "react";
 import { configQueries, schemaQueries } from "../../../entities/schema/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { usePref } from "../../../shared/settings/prefs.ts";
-import { addLocale, makeSourceLocale, moveLocale, removeLocale, validateNewLocale } from "../model/settings-model.ts";
+import { localeDisplayName } from "../model/language-options.ts";
+import { addLocale, makeSourceLocale, moveLocale, removeLocale } from "../model/settings-model.ts";
+import { LanguageAdd } from "./language-add.tsx";
 import { ConfigLoadBanner, SettingsLoadError } from "./settings-load-error.tsx";
+import { SettingsTabBody } from "./settings-tab-body.tsx";
 import { useSchemaWrite } from "./use-schema-write.ts";
 
 export interface LanguagesTabProps {
@@ -38,16 +39,6 @@ function sameLocales(a: readonly string[], b: readonly string[]): boolean {
 	return a.length === b.length && a.every((code, index) => code === b[index]);
 }
 
-function localeDisplayName(code: string, uiLocale: string): string | null {
-	try {
-		const names = new Intl.DisplayNames([uiLocale], { type: "language" });
-		const label = names.of(code);
-		return label && label.toLowerCase() !== code.toLowerCase() ? label : null;
-	} catch {
-		return null;
-	}
-}
-
 /** 설정 > 언어 탭. 개발 서버(`config.dev === true`)에서만 언어 추가 · 보조 언어 순서 이동 · 원문 지정 · 빼기를 제공한다. */
 export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 	const client = useAdminClient();
@@ -57,8 +48,7 @@ export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 	const schemaQuery = useQuery(schemaQueries.get(client));
 	const configQuery = useQuery(configQueries.get(client));
 	const [uiLocale] = usePref("language");
-	const [newCode, setNewCode] = useState("");
-	const [codeError, setCodeError] = useState<string | null>(null);
+	const [isAdding, setAdding] = useState(false);
 	const [serverError, setServerError] = useState<string | null>(null);
 	const [sourceConfirm, setSourceConfirm] = useState<LocaleConfirm | null>(null);
 	const [removeConfirm, setRemoveConfirm] = useState<LocaleConfirm | null>(null);
@@ -68,9 +58,11 @@ export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 			return <SettingsLoadError onRetry={() => void schemaQuery.refetch()} />;
 		}
 		return (
-			<PageSection title={m.settings.languages.title}>
-				<Skeleton corner="control" height="control" motion="delayed" />
-			</PageSection>
+			<SettingsTabBody>
+				<PageSection title={m.settings.languages.title}>
+					<Skeleton corner="control" height="control" motion="delayed" />
+				</PageSection>
+			</SettingsTabBody>
 		);
 	}
 
@@ -85,29 +77,29 @@ export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 		write({ locales: next, expected: { locales: [...base] } }, { onSaved, onError: setServerError });
 	};
 
-	const handleAdd = (event: React.FormEvent) => {
-		event.preventDefault();
-		if (!isDev || pending) return;
-		const checked = validateNewLocale(newCode, locales);
-		if (!checked.ok) {
-			const message =
-				checked.reason === "empty"
-					? m.settings.languages.codeEmpty
-					: checked.reason === "duplicate"
-						? m.settings.languages.codeDuplicate
-						: m.settings.languages.codeInvalid;
-			setCodeError(message);
-			return;
-		}
-		setCodeError(null);
-		commitLocales(locales, addLocale(locales, checked.code), () => setNewCode(""));
-	};
-
 	return (
-		<>
-			<PageSection title={m.settings.languages.title}>
+		<SettingsTabBody>
+			<PageSection
+				title={m.settings.languages.title}
+				actions={
+					isDev ? (
+						<LanguageAdd
+							locales={locales}
+							uiLocale={uiLocale}
+							pending={pending}
+							serverError={serverError}
+							open={isAdding}
+							onOpenChange={(open) => {
+								setAdding(open);
+								setServerError(null);
+							}}
+							onAdd={(code) => commitLocales(locales, addLocale(locales, code), () => setAdding(false))}
+						/>
+					) : undefined
+				}
+			>
 				{configLoadError ? <ConfigLoadBanner onRetry={() => void configQuery.refetch()} /> : null}
-				{serverError ? <Banner tone="error">{serverError}</Banner> : null}
+				{serverError && !isAdding ? <Banner tone="error">{serverError}</Banner> : null}
 				<div className="flex flex-col">
 					{locales.map((code, index) => {
 						const label = localeDisplayName(code, uiLocale);
@@ -121,7 +113,7 @@ export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 									className="flex min-h-11 items-center justify-between gap-3 py-2"
 								>
 									<div className="flex min-w-0 items-center gap-2">
-										<span className="truncate font-medium text-ink text-type-body">{label ?? code}</span>
+										<span className="truncate font-medium text-ink text-type-control">{label ?? code}</span>
 										<span className="font-mono text-ink-soft text-type-caption">{code}</span>
 										{isSource ? <Badge>{m.settings.languages.source}</Badge> : null}
 									</div>
@@ -172,31 +164,6 @@ export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 						);
 					})}
 				</div>
-
-				{isDev ? (
-					<form className="flex flex-col gap-3 pt-2" onSubmit={handleAdd} noValidate>
-						<Field label={m.settings.languages.codeLabel} error={codeError ?? undefined}>
-							<div className="flex items-center gap-2">
-								<Input
-									value={newCode}
-									placeholder={m.settings.languages.codePlaceholder}
-									disabled={pending}
-									onChange={(event) => {
-										setNewCode(event.target.value);
-										setCodeError(null);
-										setServerError(null);
-									}}
-								/>
-								<Button type="submit" variant="brand" disabled={pending}>
-									<Icon icon={Plus} size="sm" />
-									{m.settings.languages.add}
-								</Button>
-							</div>
-						</Field>
-					</form>
-				) : configQuery.data?.dev === false ? (
-					<p className="m-0 text-ink-soft text-type-caption">{m.settings.devOnlyNote}</p>
-				) : null}
 			</PageSection>
 
 			<ConfirmDialog
@@ -231,6 +198,6 @@ export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 					if (target) commitLocales(target.locales, removeLocale(target.locales, target.code));
 				}}
 			/>
-		</>
+		</SettingsTabBody>
 	);
 }

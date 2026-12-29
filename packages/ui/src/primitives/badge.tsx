@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { Tooltip } from "../components/ui/tooltip.tsx";
+import { cn, focusRing } from "../lib/utils.ts";
 
 // 작은 표시 부품: 짧은 말(`Badge`), 개수 알약(`CountBadge`)과 입력칸 옆에 붙는 고정 글자(`FieldAffix`).
 
@@ -7,19 +9,30 @@ export interface BadgeProps {
 	children: ReactNode;
 	/** `neutral`(기본)은 흐린 글자, `warning`은 손볼 것이 있음을 알리는 색이다. */
 	tone?: "neutral" | "warning";
+	/** 말 앞의 아이콘(`<Icon icon={Lock} size="sm" />`). */
+	icon?: ReactNode;
+	/** 왜 붙었는지 알리는 말풍선. 가리키거나 키보드 초점이 닿으면 열린다. */
+	hint?: string;
 }
 
 /** 이름 옆에 붙는 짧은 말. 좁은 자리에서도 줄지 않고, 옆의 이름이 말줄임된다. */
-export function Badge({ children, tone = "neutral" }: BadgeProps) {
-	return (
+export function Badge({ children, tone = "neutral", icon, hint }: BadgeProps) {
+	const badge = (
 		<span
 			data-slot="badge"
 			data-tone={tone}
-			className="shrink-0 whitespace-nowrap rounded-control bg-fill in-data-[state=selected]:bg-block px-1.5 py-0.5 font-medium text-ink-soft text-type-caption data-[tone=warning]:text-status-changed"
+			aria-description={hint}
+			tabIndex={hint ? 0 : undefined}
+			className={cn(
+				"inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-control bg-fill in-data-[state=selected]:bg-block px-1.5 py-0.5 font-medium text-ink-soft text-type-caption outline-none data-[tone=warning]:text-status-changed",
+				focusRing,
+			)}
 		>
+			{icon}
 			{children}
 		</span>
 	);
+	return hint ? <Tooltip label={hint}>{badge}</Tooltip> : badge;
 }
 
 export interface CountBadgeProps {
