@@ -52,8 +52,8 @@ export const collectionsSearch = z.object({
 	/** 오른쪽 패널에 연 필드. */
 	field: optional(z.string().min(1)),
 	new: optional(z.enum(["collection", "field"])),
-	/** 새 하위 필드를 넣을 분기. */
-	in: optional(z.string().min(1)),
+	/** 새 하위 필드를 넣을 분기. 빈 이름은 없는 분기로 남긴다. 버리면 최상위 필드 만들기가 된다. */
+	in: optional(z.string()),
 });
 
 /** 스키마의 이름을 담는 검색값. */
@@ -69,12 +69,15 @@ function nameOf(raw: string): string {
 	}
 }
 
-/** 주소의 쿼리를 읽는다. 라우터는 값을 JSON으로 읽어 `?field=1e3`이 `1000`이 되므로, 이름은 원문에서 다시 가져온다. */
+/**
+ * 주소의 쿼리를 읽는다. 라우터는 값을 JSON으로 읽어 `?field=1e3`이 `1000`이 되므로, 이름은 원문에서 다시 가져온다. 겹쳐 적은
+ * 이름은 어느 것인지 알 수 없어 빈 이름으로 둔다. 배열로 두면 라우터가 `[1,2]`로 다시 써서 그 이름의 필드가 된다.
+ */
 export function parseAdminSearch(search: string): Record<string, unknown> {
 	const raw = new URLSearchParams(search);
 	const names = NAME_PARAMS.flatMap((param) => {
 		const [value, ...others] = raw.getAll(param);
-		return value === undefined || others.length > 0 ? [] : [[param, nameOf(value)]];
+		return value === undefined ? [] : [[param, others.length > 0 ? "" : nameOf(value)]];
 	});
 	return { ...defaultParseSearch(search), ...Object.fromEntries(names) };
 }

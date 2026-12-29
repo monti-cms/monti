@@ -221,6 +221,36 @@ export const RegressionNumericFieldKeys: Story = {
 	},
 };
 
+const LISTED = postsOf({ "[1,2]": { type: "text", label: "묶음" }, title: TITLE });
+
+export const RegressionRepeatedField: Story = {
+	name: "회귀: 로그인 화면에서 필드를 겹쳐 적은 주소를 열고 로그인해도 [1,2] 필드의 패널이 열리지 않는다",
+	render: appAt("/sign-in", { collections: { posts: LISTED }, signedIn: false }),
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByLabelText("이메일");
+		app.history.push("/settings/collections/posts?field=1&field=2");
+		await until(() => href().startsWith("/sign-in?next="), "로그인 화면의 복귀 주소");
+		await userEvent.type(await canvas.findByLabelText("이메일"), app.client.getSnapshot().admin.email);
+		await userEvent.type(canvas.getByLabelText("비밀번호"), "password");
+		await press(canvas, "로그인");
+		await canvas.findByRole("heading", { name: "글 posts" });
+		expect([viewOf(canvas), canvasElement.querySelector('[data-slot="floating-panel"]')]).toEqual(["기본", null]);
+	},
+};
+
+export const RegressionRepeatedBranch: Story = {
+	name: "회귀: 분기를 겹쳐 적은 만들기 주소는 최상위 필드 만들기를 열지 않고 필드 목록만 보여 준다",
+	render: appAt("/settings/collections/posts?new=field&in=a.x&in=b.y"),
+	play: async ({ canvas, canvasElement }) => {
+		await canvas.findByRole("heading", { name: "글 posts" });
+		expect([viewOf(canvas), rowLabels(canvas), canvasElement.querySelector('[data-slot="floating-panel"]')]).toEqual([
+			"필드",
+			POSTS_ROWS,
+			null,
+		]);
+	},
+};
+
 export const AdmApp42: Story = {
 	name: "ADM-APP-42 운영 서버에서 컬렉션 생성 주소로 직접 들어가도 생성 폼을 열지 않고 읽기 전용 기본 보기를 표시한다",
 	render: appAt("/settings/collections?new=collection", { dev: false }),

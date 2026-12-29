@@ -1,6 +1,6 @@
 import { defaultStringifySearch } from "@tanstack/react-router";
 import { describe, expect, it } from "vitest";
-import { collectionsPath } from "../pages/settings/model/collections-location.ts";
+import { collectionsPath, resolveCollectionsScreen } from "../pages/settings/model/collections-location.ts";
 import { collectionsSearch, parseAdminSearch } from "./search.ts";
 
 /** 라우터가 주소의 쿼리를 읽는 그대로 읽는다. */
@@ -21,6 +21,21 @@ describe("컬렉션 화면의 주소", () => {
 			expect(typed).toEqual({ field: name, in: name });
 			expect(read(defaultStringifySearch(typed))).toEqual(typed);
 		}
-		expect([read("?field="), read("?field=a&field=b")]).toEqual([{}, {}]);
+		expect(read("?field=")).toEqual({});
+	});
+
+	it("회귀: 겹쳐 적은 필드와 분기는 라우터가 주소를 몇 번 다시 써도 이름으로 되살아나지 않는다", () => {
+		const collections = { posts: { fields: { "[1,2]": { type: "text" as const } } } };
+		const screens = ["?field=1&field=2", "?new=field&in=1&in=2", "?new=field&in="].map((typed) => {
+			const once = defaultStringifySearch(parseAdminSearch(typed));
+			const twice = defaultStringifySearch(parseAdminSearch(once));
+			return [typed, once, twice].map((search) =>
+				resolveCollectionsScreen({ collection: "posts", ...read(search) }, { collections, dev: true, drafting: false }),
+			);
+		});
+		const basic = { kind: "info", collection: "posts" };
+		// 넣을 자리가 틀린 만들기는 최상위 필드 만들기가 아니라, 없는 분기처럼 패널 없는 필드 목록이다.
+		const fields = { kind: "fields", collection: "posts", panel: undefined };
+		expect(screens).toEqual([Array(3).fill(basic), Array(3).fill(fields), Array(3).fill(fields)]);
 	});
 });
