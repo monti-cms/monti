@@ -293,6 +293,24 @@ export const DragReorders: Story = {
 	},
 };
 
+export const IgnoresLegacyHidden: Story = {
+	name: "ADM-PLG-36 이전 버전의 숨김 설정이 localStorage에 남아 있어도 모든 상태 줄 단추가 저장된 순서대로 표시된다",
+	beforeEach: () => {
+		localStorage.setItem(
+			`${SETTINGS_PREFIX}statusBarTools`,
+			JSON.stringify({ order: ["seo:main", "deploy:main"], hidden: ["seo:main"] }),
+		);
+	},
+	play: async () => {
+		await statusBar().findByRole("button", { name: /^배포/ });
+		const labels = statusBar()
+			.getAllByRole("button")
+			.map((button) => button.textContent);
+		// ADM-PLG-36.1
+		expect(labels).toEqual(["SEO", "배포2"]);
+	},
+};
+
 interface InboxApi {
 	list(): Promise<{ unread: number }>;
 	markRead(): Promise<{ unread: number }>;

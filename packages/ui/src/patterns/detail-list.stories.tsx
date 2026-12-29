@@ -30,15 +30,37 @@ export const InPanel: Story = {
 							<Input defaultValue="제목" />
 						</Field>
 					</StackSection>
-					<StackSection>{details}</StackSection>
+					<StackSection title="선택지">{details}</StackSection>
 				</SectionStack>
 			</FloatingPanel>
 		</div>
 	),
-	play: async ({ canvasElement }) => {
+	play: async ({ canvas, canvasElement }) => {
 		const section = canvasElement.querySelector('[data-slot="stack-section"]') as HTMLElement;
 		const panel = canvasElement.querySelector('[data-slot="floating-panel"]') as HTMLElement;
 		await expect(section.offsetWidth).toBe(panel.clientWidth);
+		await expect(getComputedStyle(canvas.getByRole("heading", { name: "선택지" })).fontSize).toBe("14px");
+	},
+};
+
+export const PageRows: Story = {
+	name: "화면 본문 · 가는 선으로 나눈 줄",
+	args: { children: null },
+	render: () => (
+		<div data-monti-surface="block" className="max-w-160 bg-block p-6">
+			<DetailList fit="page">
+				<DetailItem label="이름">글</DetailItem>
+				<DetailItem label="키" mono>
+					posts
+				</DetailItem>
+				<DetailItem label="설명">생각을 정리해 두는 글. 짧게 쓰고 자주 고친다.</DetailItem>
+			</DetailList>
+		</div>
+	),
+	play: async ({ canvas, canvasElement }) => {
+		const [first, second] = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="detail-item"]')];
+		await expect(first?.offsetHeight).toBeGreaterThanOrEqual(44);
+		await expect(second?.offsetWidth).toBe(canvas.getByText("글").closest("dl")?.offsetWidth);
 	},
 };
 
@@ -49,7 +71,6 @@ export const OnPage: Story = {
 		<div data-monti-surface="block" className="max-w-160 bg-block p-6">
 			<SectionStack fit="page">
 				<StackSection>{details}</StackSection>
-				<StackSection title="쓰는 곳">글 › 작성자</StackSection>
 				<StackSection title="컬렉션 삭제" layout="row">
 					<Button variant="danger">삭제</Button>
 				</StackSection>
@@ -57,6 +78,7 @@ export const OnPage: Story = {
 		</div>
 	),
 	play: async ({ canvas }) => {
-		await expect(canvas.getByRole("heading", { name: "쓰는 곳" })).toBeVisible();
+		const title = canvas.getByRole("heading", { name: "컬렉션 삭제" });
+		await expect([getComputedStyle(title).fontSize, getComputedStyle(title).fontWeight]).toEqual(["14px", "700"]);
 	},
 };

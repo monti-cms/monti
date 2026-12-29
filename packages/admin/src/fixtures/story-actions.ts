@@ -10,6 +10,39 @@ export const until = (check: () => boolean, what: string) =>
 		if (!check()) throw new Error(`기다리던 일이 일어나지 않았다: ${what}`);
 	});
 
+/** 화면 머리 오른쪽(되돌리기 · 저장). */
+export const headerActions = (canvas: Canvas) =>
+	within(canvas.getByRole("banner").querySelector('[data-slot="page-header-actions"]') as HTMLElement);
+
+/** 화면 머리에 `되돌리기`와 `저장`이 눌리지 않게 서 있고 자물쇠는 없는지. */
+export const isHeaderLocked = (canvas: Canvas) => {
+	const header = headerActions(canvas);
+	const buttons = header.getAllByRole("button");
+	return (
+		buttons.map((button) => button.textContent).join() === "되돌리기,저장" &&
+		buttons.every((button) => button.matches(":disabled") && button.checkVisibility()) &&
+		header.queryByRole("img") === null
+	);
+};
+/** 운영 서버에서 고칠 수 없는 구역의 이름 옆에 서는 자물쇠. 글자는 없고 이름만 `읽기 전용`이다. */
+export const READ_ONLY = { name: "읽기 전용" };
+/** 구역 제목 `name` 옆에 이유를 품은 자물쇠가 서고 `읽기 전용` 글자는 보이지 않는지. */
+export const hasReadOnlyLock = (canvas: Canvas, name: string) => {
+	const lock = within(canvas.getByRole("heading", { name: `${name} 읽기 전용` })).getByRole("img", READ_ONLY);
+	return (
+		lock.checkVisibility() &&
+		lock.getAttribute("aria-description") === "개발 서버에서만 수정할 수 있어요." &&
+		canvas.queryByText("읽기 전용") === null
+	);
+};
+
+/** 자물쇠 `lock`이 `label` 글자의 바로 오른쪽(6px)에, 세로 가운데를 맞춰 서 있는지. */
+export const isLockBeside = (lock: HTMLElement, label: HTMLElement) => {
+	const [icon, name] = [lock.getBoundingClientRect(), label.getBoundingClientRect()];
+	const middleOf = (box: DOMRect) => (box.top + box.bottom) / 2;
+	return Math.abs(icon.left - name.right - 6) < 0.5 && Math.abs(middleOf(icon) - middleOf(name)) <= 1;
+};
+
 /** 필드 목록에서 이름으로 찾은 줄의 버튼. */
 export const findRow = (canvas: Canvas, name: string) =>
 	canvas.findByRole("button", { name: new RegExp(`^${name}, `) });
@@ -63,9 +96,39 @@ export async function chooseOption(scope: Canvas, name: string, option: string) 
 	return names;
 }
 
+/** 화면 머리의 `저장`. 사이트 · 언어 · 컬렉션에서 고친 것을 한 번에 저장한다. */
+export const saveAll = (canvas: Canvas) => press(headerActions(canvas), "저장");
+/** 화면 머리의 `되돌리기`. */
+export const revertAll = (canvas: Canvas) => press(headerActions(canvas), "되돌리기");
+
+/** 설정의 `name` 탭으로 옮긴다. */
+export const openTab = async (canvas: Canvas, name: string) =>
+	userEvent.click(await canvas.findByRole("tab", { name }));
+
 export const findDialog = async () => within(await screen.findByRole("alertdialog"));
 
 /** 확인 창에서 `name`을 누르고 창이 닫힐 때까지 기다린다. */
 export async function answerDialog(name: string) {
 	await press(await findDialog(), name);
+}
+
+/** `저장`을 눌렀다가 확인 창에서 취소하고 `되돌리기`를 누른다. */
+export async function cancelSaveAndRevert(canvas: Canvas) {
+	await saveAll(canvas);
+	await answerDialog("취소");
+	await until(() => screen.queryByRole("alertdialog") === null, "확인 창 닫힘");
+	await revertAll(canvas);
+}
+
+/** `언어 추가` 창을 연다. */
+export async function openLanguageAdd(canvas: Canvas) {
+	await press(canvas, "언어 추가");
+	return within(await screen.findByRole("dialog"));
+}
+
+/** `언어 추가`에서 `query`로 찾아 `option`을 고른다. */
+export async function pickLanguage(canvas: Canvas, query: string, option: string) {
+	const popover = await openLanguageAdd(canvas);
+	await userEvent.type(popover.getByRole("searchbox"), query);
+	await press(popover, option);
 }

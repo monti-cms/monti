@@ -114,7 +114,7 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 
 	it("지운 줄무늬 토큰(`row-stripe`)을 클래스와 CSS 변수 이름으로 다시 쓰지 못한다", () => {
 		const root = createFixture({
-			"packages/ui/src/row.tsx": `export const Row = () => <tr className="bg-row-stripe hover:bg-row-hover" />;`,
+			"packages/ui/src/components/ui/table.tsx": `export const Row = () => <tr className="bg-row-stripe hover:bg-row-hover" />;`,
 			"packages/ui/styles/theme.css":
 				":root { --monti-row-stripe: var(--monti-sand-96); --color-row-stripe: var(--monti-row-stripe); --monti-row-hover: var(--monti-sand-92); }",
 		});
@@ -320,6 +320,20 @@ describe("정적 디자인 린트 (packages/admin/src)", () => {
 			problems.join("\n"),
 		);
 		assert.equal(problems.length, 6, problems.join("\n"));
+	});
+
+	it("3층 부품(Component) 전용 토큰은 담당 부품 파일과 theme.css 밖에서 쓰면 차단한다", () => {
+		const root = createFixture({
+			"packages/ui/src/patterns/field-list.tsx": `export const F = () => <div className="hover:bg-row-hover data-selected:bg-row-selected bg-thumb text-ai-text" />;`,
+			"packages/ui/src/components/ui/table.tsx": `export const T = () => <tr className="hover:bg-row-hover data-[state=selected]:bg-row-selected" />;`,
+			"packages/ui/src/components/ui/switch.tsx": `export const S = () => <span className="bg-thumb" />;`,
+			"packages/ui/src/patterns/suggestion.tsx": `export const G = () => <ins className="bg-ai-soft text-ai-text" />;`,
+			"packages/ui/styles/theme.css": `:root { --monti-row-selected: var(--monti-cream-96); --monti-thumb: #fff; --monti-ai-fill: #fee; }`,
+		});
+		const problems = checkDesignLint(root).filter((p) => p.includes("부품(Component) 전용 토큰"));
+		const tokens = problems.map((p) => p.match(/부품\(Component\) 전용 토큰 `([^`]+)`/)?.[1]).sort();
+		assert.deepEqual(tokens, ["bg-row-hover", "bg-row-selected", "bg-thumb", "text-ai-text"], problems.join("\n"));
+		assert.ok(problems.every((p) => p.startsWith("packages/ui/src/patterns/field-list.tsx:")));
 	});
 
 	it("흐림 · 그림자를 직접 만들면 admin · ui 어디서나 차단하고, 공용 유틸리티와 theme.css는 허용한다", () => {

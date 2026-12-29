@@ -14,14 +14,16 @@ export interface TooltipProps {
 	label: ReactNode;
 	/** 말풍선이 서는 쪽. 기본은 위(`top`), 접힌 사이드바처럼 화면 가장자리에 붙은 요소는 오른쪽(`right`). */
 	side?: "top" | "right";
+	/** 아이콘처럼 스스로 초점을 받지 못하는 요소를 키보드로도 가리킬 수 있게 한다. */
+	focusable?: boolean;
 }
 
 /** 아이콘만 있는 버튼 같은 것에 이름을 보여 주는 짧은 말풍선. 가리키거나 키보드 초점이 닿으면 열린다. */
-export function Tooltip({ children, label, side = "top" }: TooltipProps) {
+export function Tooltip({ children, label, side = "top", focusable = false }: TooltipProps) {
 	const host = useOverlayHost();
 	return (
 		<TooltipPrimitive.Root data-slot="tooltip" open={host.open}>
-			<TooltipPrimitive.Trigger data-slot="tooltip-trigger" render={children} />
+			<TooltipPrimitive.Trigger data-slot="tooltip-trigger" tabIndex={focusable ? 0 : undefined} render={children} />
 			<TooltipPrimitive.Portal container={host.container}>
 				<TooltipPrimitive.Positioner {...POPUP_POSITIONER} side={side} sideOffset={6} className="isolate">
 					<TooltipPrimitive.Popup

@@ -2,10 +2,11 @@ import { type Collections, type FieldGroup, fieldsAt } from "./schema-edit.ts";
 
 // 새 컬렉션 키 · 필드 키 · 분기 이름 검사. 코어(`schema-file.ts`)의 규칙에 관리자 입력 규칙(숫자만 있는 키 거절)을 더했다.
 
-export type KeyProblem = "empty" | "characters" | "numeric" | "reserved" | "duplicate" | "tooLong";
+export type KeyProblem = "empty" | "characters" | "numeric" | "reserved" | "duplicate" | "unsavedRemoval" | "tooLong";
 export type KeyResult = { ok: true; key: string } | { ok: false; reason: KeyProblem };
 
 const RESERVED_COLLECTIONS = [
+	"entry",
 	"templates",
 	"folders",
 	"media",
@@ -38,11 +39,13 @@ const isTooLong = (name: string): boolean => new TextEncoder().encode(name).leng
 interface KeyRules {
 	isReserved?: (key: string) => boolean;
 	taken: readonly string[];
+	/** 저장된 스키마에 남아 있는 이름들. 초안에서 지웠어도 저장하기 전에는 다시 쓸 수 없다. */
+	saved?: readonly string[];
 	/** 이 키로 만들어질 테이블 · 열 이름들. */
 	created: (key: string) => readonly string[];
 }
 
-function checkKey(raw: string, { isReserved, taken, created }: KeyRules): KeyResult {
+function checkKey(raw: string, { isReserved, taken, saved = [], created }: KeyRules): KeyResult {
 	const key = raw.trim();
 	const fail = (reason: KeyProblem): KeyResult => ({ ok: false, reason });
 	if (key === "") return fail("empty");
@@ -51,25 +54,33 @@ function checkKey(raw: string, { isReserved, taken, created }: KeyRules): KeyRes
 	if (/^\d+$/.test(key)) return fail("numeric");
 	if (isReserved?.(key)) return fail("reserved");
 	if (taken.includes(key)) return fail("duplicate");
+	if (saved.includes(key)) return fail("unsavedRemoval");
 	if ([key, ...created(key)].some(isTooLong)) return fail("tooLong");
 	return { ok: true, key };
 }
 
-/** 새 컬렉션 키를 검사한다. */
-export function validateCollectionKey(raw: string, collections: Collections): KeyResult {
+/** 새 컬렉션 키를 검사한다. `saved`는 마지막으로 저장된 스키마다. */
+export function validateCollectionKey(raw: string, collections: Collections, saved: Collections = {}): KeyResult {
 	return checkKey(raw, {
 		isReserved: (key) => RESERVED_COLLECTIONS.includes(key) || TABLE_SUFFIXES.some((suffix) => key.endsWith(suffix)),
 		taken: Object.keys(collections),
+		saved: Object.keys(saved),
 		created: (key) => TABLE_SUFFIXES.map((suffix) => key + suffix),
 	});
 }
 
-/** 새 필드 키를 검사한다. 조건부 하위 필드는 `<필드>__<분기>__<키>` 열 이름 길이까지 본다. */
-export function validateFieldKey(raw: string, collections: Collections, group: FieldGroup): KeyResult {
+/** 새 필드 키를 검사한다. `saved`는 마지막으로 저장된 스키마다. 조건부 하위 필드는 `<필드>__<분기>__<키>` 열 이름 길이까지 본다. */
+export function validateFieldKey(
+	raw: string,
+	collections: Collections,
+	group: FieldGroup,
+	saved: Collections = {},
+): KeyResult {
 	const prefix = group.branch === undefined ? "" : `${group.branch.replace(".", "__")}__`;
 	return checkKey(raw, {
 		isReserved: (key) => RESERVED_FIELDS.includes(key),
 		taken: Object.keys(fieldsAt(collections, group) ?? {}),
+		saved: Object.keys(fieldsAt(saved, group) ?? {}),
 		created: (key) => [prefix + key],
 	});
 }
@@ -80,4 +91,13 @@ export function validateBranchName(
 	{ field, taken, subfields = [] }: { field: string; taken: readonly string[]; subfields?: readonly string[] },
 ): KeyResult {
 	return checkKey(raw, { taken, created: (name) => subfields.map((subfield) => `${field}__${name}__${subfield}`) });
+}
+
+/** 이름에서 만든 키 제안(`Author Name` → `author_name`). 영문자가 없어 만들 수 없으면 빈 문자열이다. */
+export function suggestSchemaKey(name: string): string {
+	const key = name
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, "_")
+		.replace(/^_|_$/g, "");
+	return /[a-z]/.test(key) ? key : "";
 }

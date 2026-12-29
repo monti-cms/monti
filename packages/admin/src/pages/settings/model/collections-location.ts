@@ -5,8 +5,8 @@ import { type Collections, type FieldGroup, fieldAt, fieldsAt } from "./schema-e
 /** 주소에 남는 컬렉션 탭의 상태. */
 export interface CollectionsLocation {
 	collection?: string;
-	/** `기본` 보기. 없으면 `필드` 보기. */
-	view?: "info";
+	/** `필드` 보기. 없으면 `기본` 보기. `field`나 `new=field`가 있으면 이 값과 상관없이 `필드` 보기다. */
+	view?: "fields";
 	/** 오른쪽 패널에 연 필드의 자리(`title`, `hero.영상.url`). */
 	field?: string;
 	/** 만들고 있는 것. */
@@ -48,6 +48,8 @@ function panelOf(
 	{ collections, dev, drafting }: Situation,
 ): { field: string } | { createIn: FieldGroup } | undefined {
 	if (location.new === "field") {
+		// 빈 분기는 어디에 넣을지 알 수 없는 주소라, 앞 화면의 초안이 남아 있어도 만들기를 열지 않는다.
+		if (location.in === "") return undefined;
 		const createIn = { collection, branch: location.in };
 		return dev && (drafting || fieldsAt(collections, createIn)) ? { createIn } : undefined;
 	}
@@ -64,13 +66,38 @@ export function resolveCollectionsScreen(location: CollectionsLocation, situatio
 	const { collection } = location;
 	const isKnown = collection !== undefined && (drafting || Object.hasOwn(collections, collection));
 	if (!isKnown) return first === undefined ? { kind: "empty" } : { kind: "moveTo", collection: first };
-	if (location.view === "info") return { kind: "info", collection };
+	const isFields = location.view === "fields" || location.field !== undefined || location.new === "field";
+	if (!isFields) return { kind: "info", collection };
 	return { kind: "fields", collection, panel: panelOf(location, collection, situation) };
+}
+
+/** 보던 컬렉션 · 필드 · 분기가 `collections`에 없을 때 대신 갈 자리. 그대로 있으면 `undefined`. */
+export function placeLeft(location: CollectionsLocation, collections: Collections): CollectionsLocation | undefined {
+	const { collection, field } = location;
+	if (collection === undefined || location.new === "collection") return undefined;
+	if (!Object.hasOwn(collections, collection)) return { collection: Object.keys(collections)[0] };
+	const isLeft =
+		location.new === "field"
+			? fieldsAt(collections, { collection, branch: location.in }) !== undefined
+			: field === undefined || fieldAt(collections, { collection, path: field }) !== undefined;
+	return isLeft ? undefined : { collection, view: "fields" };
+}
+
+/** 라우터는 주소의 값을 JSON으로 읽는다. `true` · `123`처럼 다른 값으로 읽힐 이름은 라우터가 쓰는 대로 따옴표로 감싼다. */
+function searchValue(value: string): string {
+	try {
+		JSON.parse(value);
+		return JSON.stringify(value);
+	} catch {
+		return value;
+	}
 }
 
 /** 관리자 안에서 본 탭 안의 자리. */
 export function collectionsPath({ collection, ...search }: CollectionsLocation): string {
 	const path = `/settings/collections${collection === undefined ? "" : `/${encodeURIComponent(collection)}`}`;
-	const query = Object.entries(search).filter(([, value]) => value !== undefined);
-	return query.length === 0 ? path : `${path}?${new URLSearchParams(query as [string, string][])}`;
+	const query = Object.entries(search).flatMap(([name, value]) =>
+		value === undefined ? [] : [[name, searchValue(value)]],
+	);
+	return query.length === 0 ? path : `${path}?${new URLSearchParams(query)}`;
 }

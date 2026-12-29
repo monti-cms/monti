@@ -1,4 +1,4 @@
-import { type AnyRoute, createRoute, redirect, useParams, useRouter } from "@tanstack/react-router";
+import { type AnyRoute, createRoute, redirect, useMatches, useRouter } from "@tanstack/react-router";
 import {
 	type BuiltinSettingsTab,
 	type CollectionsLocation,
@@ -31,80 +31,76 @@ function useSettingsRouteNavigation() {
 	};
 }
 
-function SettingsBuiltinRouteView({ tab }: { tab: BuiltinSettingsTab }) {
-	const nav = useSettingsRouteNavigation();
-	const navGuard = useUnsavedRouteGuard();
-	return <SettingsPage activeTab={{ kind: "builtin", tab }} {...nav} leaveGuard={navGuard.guard} />;
+const isSettings = (fullPath: string | undefined): boolean => fullPath?.startsWith("/settings") === true;
+
+/** 주소가 가리키는 설정 탭. */
+function activeTabOf(fullPath: string, params: Record<string, string | undefined>): SettingsActiveTab {
+	const { plugin = "", tab = "" } = params;
+	if (fullPath === "/settings/$plugin/$tab") return { kind: "plugin", plugin, tab };
+	return { kind: "builtin", tab: fullPath === "/settings/$tab" ? (tab as BuiltinSettingsTab) : "collections" };
 }
 
-const COLLECTIONS_TAB: SettingsActiveTab = { kind: "builtin", tab: "collections" };
-
-function SettingsCollectionsRouteView({ location }: { location: CollectionsLocation }) {
+/** 설정의 모든 탭이 함께 쓰는 화면 하나. 탭을 옮겨도 다시 서지 않아 저장하지 않은 초안이 이어진다. */
+function SettingsRouteView() {
 	const nav = useSettingsRouteNavigation();
 	const navGuard = useUnsavedRouteGuard(
 		(current, next) =>
 			next.pathname !== current.pathname ||
 			(["view", "field", "new", "in"] as const).some((name) => next.search[name] !== current.search[name]),
+		(current, next) => isSettings(current.fullPath) && isSettings(next.fullPath),
 	);
+	const { fullPath, params, search } = useMatches({
+		select: (matches) => {
+			const last = matches.at(-1);
+			return { fullPath: last?.fullPath ?? "", params: last?.params ?? {}, search: last?.search ?? {} };
+		},
+	});
+	const activeTab = activeTabOf(fullPath, params);
+	const isCollections = activeTab.kind === "builtin" && activeTab.tab === "collections";
+	const { collection } = params as { collection?: string };
 	return (
-		<SettingsPage activeTab={COLLECTIONS_TAB} {...nav} collectionsLocation={location} leaveGuard={navGuard.guard} />
+		<SettingsPage
+			activeTab={activeTab}
+			{...nav}
+			collectionsLocation={isCollections ? { ...(search as CollectionsLocation), collection } : undefined}
+			leaveGuard={navGuard.guard}
+		/>
 	);
 }
 
-function SettingsPluginRouteView({ plugin, tab }: { plugin: string; tab: string }) {
-	const nav = useSettingsRouteNavigation();
-	return <SettingsPage activeTab={{ kind: "plugin", plugin, tab }} {...nav} />;
-}
-
-/** `/settings` · `/settings/$tab` · `/settings/collections/$collection` · `/settings/$plugin/$tab` 라우트를 만든다. 3단 이상 추가 세그먼트는 루트 안내 화면으로 보낸다. */
+/** `/settings` · `/settings/$tab` · `/settings/collections/$collection` · `/settings/$plugin/$tab` 라우트를 만든다. 화면은 부모 라우트 하나가 그리고 자식은 주소만 나눈다. 3단 이상 추가 세그먼트는 루트 안내 화면으로 보낸다. */
 export function createSettingsRoutes<Parent extends AnyRoute>(parent: Parent) {
+	const settings = createRoute({ getParentRoute: () => parent, path: "settings", component: SettingsRouteView });
 	const settingsIndex = createRoute({
-		getParentRoute: () => parent,
-		path: "settings",
+		getParentRoute: () => settings,
+		path: "/",
 		beforeLoad: () => {
 			throw redirect({ to: "/settings/$tab", params: { tab: "site" } });
 		},
 	});
-	const settings = createRoute({
-		getParentRoute: () => parent,
-		path: "settings/$tab",
+	const settingsTab = createRoute({
+		getParentRoute: () => settings,
+		path: "$tab",
 		beforeLoad: ({ params }) => {
 			if (tabOf(SETTINGS_TABS, params.tab) === undefined) {
 				throw redirect({ to: "/settings/$tab", params: { tab: "site" } });
 			}
 		},
-		component: () => {
-			const { tab } = settings.useParams() as { tab: BuiltinSettingsTab };
-			return <SettingsBuiltinRouteView tab={tab} />;
-		},
 	});
-	// 컬렉션을 바꿔도 화면이 다시 서지 않게, 화면은 부모 라우트 하나가 그리고 자식은 주소만 나눈다.
 	const settingsCollections = createRoute({
-		getParentRoute: () => parent,
-		path: "settings/collections",
+		getParentRoute: () => settings,
+		path: "collections",
 		validateSearch: collectionsSearch,
-		component: () => {
-			const { collection } = useParams({ strict: false }) as { collection?: string };
-			const search = settingsCollections.useSearch() as Omit<CollectionsLocation, "collection">;
-			return <SettingsCollectionsRouteView location={{ ...search, collection }} />;
-		},
 	});
 	const settingsCollectionsIndex = createRoute({ getParentRoute: () => settingsCollections, path: "/" });
 	const settingsCollection = createRoute({ getParentRoute: () => settingsCollections, path: "$collection" });
-	const settingsPluginTab = createRoute({
-		getParentRoute: () => parent,
-		path: "settings/$plugin/$tab",
-		component: () => {
-			const { plugin, tab } = settingsPluginTab.useParams() as { plugin: string; tab: string };
-			return <SettingsPluginRouteView plugin={plugin} tab={tab} />;
-		},
-	});
-	return [
+	const settingsPluginTab = createRoute({ getParentRoute: () => settings, path: "$plugin/$tab" });
+	return settings.addChildren([
 		settingsIndex,
-		settings,
+		settingsTab,
 		settingsCollections.addChildren([settingsCollectionsIndex, settingsCollection]),
 		settingsPluginTab,
-	] as const;
+	]);
 }
 
 const decodedOf = (segment: string): string => {

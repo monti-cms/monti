@@ -221,12 +221,13 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 
 Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20px)로 그린다. 늘 장식(`aria-hidden`)이다. `soft`면 옆 글자보다 흐린 `ink-soft`로 그린다. 스토리: `icon.stories.tsx`.
 
-### Badge · CountBadge · FieldAffix
+### Badge · CountBadge · FieldAffix · IconHint
 
 이름 옆의 작은 표시다. 스토리: `badge.stories.tsx`.
 
 - `Badge`는 한두 낱말의 상태 말(`원문 바뀜`)이다. `fill` 바탕에 `control` 모서리, `caption` 500 글자, 좌우 안쪽 여백 6px이고 좁은 자리에서도 줄지 않는다. `tone="warning"`이면 글자가 `status-changed`, 기본은 흐린 글자다.
 - `CountBadge`는 참 원 모양의 개수, `FieldAffix`는 입력칸 옆에 같은 높이(32px)로 붙는 고정 글자(`.png`)다.
+- `IconHint`는 이름 옆에 글자·바탕 없이 붙는 옅은 12px 상태 아이콘(`Lock` 등)이다. 가리키거나 키보드 초점이 닿으면 `Tooltip`으로 이유를 알리고 접근성 이름(`role="img"`, `aria-label`)을 제공한다.
 
 ### LocaleBadge
 
@@ -315,8 +316,8 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 목록 · 미디어 · 휴지통 · 도구 · 설정 화면의 공통 뼈대다. 스토리: `page-shell.stories.tsx`.
 
 - 왼쪽에 `sidebar`, 가운데에 흰 판(`block`, `rounded-block`, 그림자 없음, 틀과 8px 사이), 판 아래 틀 위에 `statusBar`가 선다. 판 안은 ScrollArea(`layout="page"`)이고 `header` · `tabs` · 본문이 차례로 쌓인다.
-- `width`는 `full`(목록 · 미디어 · 휴지통)과 `content`(설정 · 도구, 왼쪽 정렬 최대 640px, 구역 사이 32px)다.
-- `floatingBar`(BulkActionBar)는 판 아래 가운데에서 16px 위에 뜨고, 떠 있는 동안 본문 아래 여백이 24px에서 80px로 늘어 마지막 줄을 가리지 않는다. `toast`는 그 위에 뜨고, 막대가 있으면 72px, 없으면 16px 위에 선다. `sidePanel`은 판 오른쪽에 서고, 좁은 창에서는 판 위로 겹친다.
+- `width`는 `full`(목록 · 미디어 · 휴지통 · 도구 등 표·격자 화면)과 `content`(설정 등 폼·구조 화면)다. `content` 화면에서도 `PageHeader`(우측 `되돌리기` · `저장` 등)와 탭 줄 · 탭 하단 구분선은 다른 화면(`글` · `미디어` · `도구`)과 똑같이 흰 판 전체 폭(`px-6` 패딩 유지, 음수 마진으로 패딩을 침범하지 않음)을 채워 우측 상단 버튼이 판 오른쪽 끝에 서게 하고, 본문(`page-shell-body`)만 흰 판 왼쪽 기준선 `px-6`에서 시작하는 최대 `880px`(`max-w-220`) 열로 제한한다. 오른쪽 `sidePanel`이 열리면 메인 판의 남는 폭 안에서 헤더·탭·본문이 자연스럽게 맞춰져 `FloatingPanel`과 `8px`(`gap-2`) 간격으로 바로 붙어 선다.
+- `floatingBar`(BulkActionBar)는 판 아래 가운데에서 16px 위에 뜨고, 떠 있는 동안 본문 아래 여백이 24px에서 80px로 늘어 마지막 줄을 가리지 않는다. `toast`는 그 위에 뜨고, 막대가 있으면 72px, 없으면 16px 위에 선다. `sidePanel`은 판 오른쪽에 서고, `1024px` 미만에서는 판 위로 겹쳐 그림자(`shadow-float`)와 둥근 모서리로 구분되며 가려진 본문(`main`)은 `inert`로 초점에서 빠진다. 설정 화면의 기존 필드 편집 패널(`FieldEditPanel`)은 변경을 통합 초안에 실시간 반영하므로 `1024px` 미만에서 패널을 닫아도(`×` · `Escape`) 입력이 그대로 보존되며 닫은 뒤 상단 헤더의 `저장`으로 이어서 저장한다. 닫을 수 없는 옆 패널(`sidePanelBeside`)은 좁은 창에서도 본문 옆에 선다.
 
 #### PageHeader · HeaderCrumbButton
 
@@ -327,7 +328,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 #### PageSection
 
-설정 · 도구 화면에서 항목을 제목(`heading`)과 함께 묶는 세로 구역이다(사이 12px). 스토리: `page-shell.stories.tsx`.
+설정 · 도구 화면에서 항목을 제목(`heading`, 14px Bold)과 함께 묶는 구역이다. 기본 `layout="stack"`은 제목 아래 12px로 본문을 쌓고, `layout="split"`은 `컬렉션` 레일과 같은 왼쪽 `168px` 열에 구역 제목을 두고 오른쪽 열에 컨트롤·목록을 나란히 배치한다(좁은 폭에서는 자연스럽게 위아래로 접히며, 구역 사이는 열 전체 폭의 얇은 가로 구분선으로 나눈다). 구역 안의 목록 행·읽기 전용 값은 `body`(14px)가 아니라 `control`/`menu`(13px)를 써서 구역 제목보다 크지 않게 유지한다. 선택적 `actions`를 넘기면 오른쪽 끝에 버튼·도구(플러그인 설정 탭의 `되돌리기` · `저장` 등)를 배치한다. 스토리: `page-shell.stories.tsx`.
 
 #### Sidebar · SidebarGroup · SidebarItem
 
@@ -357,7 +358,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 - `surface="inset"`(기본)은 흰 판, `rounded-block`, 그림자 없음이고 글 설정과 파일 상세에 쓴다. `surface="floating"`은 틀 바탕, `shadow-float`, 모서리 `rounded-around-5.5`(안쪽 보내기 칸 `rounded-around-2.5` + 여백 12px)이고 Monti 창에 쓴다.
 - `width`는 `sm` 288px과 `md` 340px(글 설정 · 파일 상세 · Monti 창)이다.
-- 머리 줄은 높이 52px에 `line` 밑줄이 있고, 안쪽 여백은 앞 20 · 뒤 12px다. 제목은 `heading`이고, 그 뒤에 `headerActions`와 닫기 버튼(28px 투명 아이콘 버튼)이 선다.
+- 머리 줄은 높이 52px에 `line` 밑줄이 있고, 안쪽 여백은 앞 20 · 뒤 12px다. 제목은 `heading`이고, 그 뒤에 `headerActions`와 닫기 버튼(28px 투명 아이콘 버튼)이 선다. `takesFocus`를 주면 패널이 열릴 때 안으로 초점을 옮기고 닫힐 때 호출 측이 원래 트리거로 되돌릴 수 있다.
 - 본문은 `scroll="auto"`면 좌우 20 · 위아래 16px 안쪽 여백을 두고 제 안에서 스크롤한다. `scroll="none"`이면 여백 없이, 대화 칸처럼 스스로 스크롤하는 내용이 본문을 채운다.
 - `footer`는 `inset`에서 `line-soft` 윗선과 12px 안쪽 여백을 두고, `floating`에서는 선 없이 좌우 · 아래 12px를 둔다.
 
@@ -398,16 +399,20 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 설정 > 컬렉션처럼 스키마의 구조를 보고 고치는 화면이 쓴다. 글자는 상자 선(24px)에서 13px 들어간 한 선에 서고, 한 단계 들어갈 때마다 24px씩 물러난다.
 
+#### RailLayout · RailItem (컬렉션 좌측 레일)
+
+설정 > 컬렉션처럼 대상 목록(왼쪽 `168px` 레일)과 선택된 대상의 상세 영역(오른쪽 `flex-1`)을 나란히 두는 2단 틀이다. 레일에는 `RailItem`(항목 이름 · 선택적 보조 개수 `count` · 활성 상태 `aria-current`)과 하단 `+ 새 컬렉션` 동작이 서고, 오른쪽 상단에는 선택된 컬렉션의 이름·모노 키와 `[기본 | 필드]` 전환이 선다. 폭이 `1024px`보다 좁아지면 레일이 위로 접혀 본문이 전체 폭을 쓴다. 스토리: `rail-layout.stories.tsx`.
+
 #### SwitchBar · SwitchBarItem
 
-탭 아래에서 볼 대상(컬렉션)을 고르는 줄이다. 지금 보는 항목은 바탕 없이 굵은 글자로만 서서 위의 `Tabs`와 겹쳐 보이지 않는다. 스토리: `switch-bar.stories.tsx`.
+탭 아래에서 볼 대상을 가로 한 줄로 고르는 줄이다. 지금 보는 항목은 바탕 없이 굵은 글자로만 서서 위의 `Tabs`와 겹쳐 보이지 않으며, 글자 크기는 부모 `Tab`(`control`, 13px)을 넘지 않는다(`control` 13px). 스토리: `switch-bar.stories.tsx`.
 
 - `label`이 `nav`의 이름이 되고, 지금 보는 항목은 `aria-current`를 단다.
 - `end`는 오른쪽 끝에 서는 것(`기본 | 필드`를 고르는 `SegmentedControl`)이다.
 
 #### FieldList · FieldListItem · FieldRow · RowGrip
 
-필드 한 줄씩의 목록이다. 줄 전체가 필드를 여는 버튼이고 오른쪽에 `필수`와 종류가 선다. 스토리: `field-list.stories.tsx`.
+필드 한 줄씩의 목록이다. 줄 전체가 필드를 여는 버튼이고 이름 뒤에 선택적 모노 `fieldKey` · `badge`(`글 제목` 등)가, 오른쪽에 `필수`와 종류가 선다(폭이 좁아지면 `fieldKey`부터 줄거나 숨는다). 스토리: `field-list.stories.tsx`.
 
 - 손잡이(`RowGrip`)와 `…` 메뉴는 보통 때 숨고, 줄에 마우스를 올리거나 초점이 들어오거나 메뉴가 열려 있을 때 보인다. 마우스를 올릴 수 없는 화면에서는 늘 보인다.
 - `RowGrip`은 줄 왼쪽 여백(`place="gutter"`)이나 줄 안(`place="inline"`)에 선다. 끌기와 화살표 키 처리는 부르는 쪽이 넘긴다.
@@ -415,23 +420,24 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 #### FieldBranchToggle · FieldBranches · FieldBranch
 
-조건부 필드의 분기다. 줄의 `분기 2 ›`를 누르면 아래에 2px 세로선과 함께 `영상일 때` 같은 제목과 하위 필드가 들여 선다. 스토리: `field-list.stories.tsx`.
+조건부 필드의 분기다. 조건부 `FieldRow`의 **행 맨 앞(왼쪽)**에 최소 `28×28px` 클릭 영역을 가진 트리 펼침 화살표(`›` / `⌄`, `FieldBranchToggle`, `aria-expanded`)가 서고, 이름 뒤에는 분기 수(`분기 3`)가 보조 표시로 선다. 화살표를 누르면 아래에 2px 세로선과 함께 `영상일 때` 같은 제목(`control` 13px, 분기명 굵게 — 하위 `FieldRow` 13px보다 작아지지 않는다)과 하위 필드가 들여 선다. 스토리: `field-list.stories.tsx`.
 
-- `FieldBranch`의 `action`은 제목 옆에 서는 것(`+ 필드 추가`나 `비어 있음`)이다.
+- `FieldBranch`의 `action`은 제목 옆에 서는 것(`+ 하위 필드 추가`나 `비어 있음`)이다.
 
 #### OptionList · OptionRow · OptionAdd
 
 패널 안에서 선택지나 분기의 이름을 옮기고 빼고 더하는 목록이다. 스토리: `option-list.stories.tsx`.
 
+- `OptionRow`, `OptionAdd`, 인라인 추가 입력(`Input size="sm"` · `Button size="sm"`)이 모두 **28px(`h-7`)** 높이 리듬을 공유하고, 목록(`<ul>`)과 `footer` 사이에 추가 간격 없이 이어져 첫 항목이 생길 때나 저장·되돌리기 후 입력 칸이 닫힐 때 레이아웃 시프트가 나지 않는다.
 - 하나 남은 이름처럼 뺄 수 없으면 `fixed`로 `×`를 끈다.
-- `footer`에는 `OptionAdd`나, 누른 뒤의 입력칸이 선다.
+- `footer`에는 `OptionAdd`나, 누른 뒤의 `size="sm"` 입력칸이 선다.
 
 #### DetailList · DetailItem · SectionStack · StackSection
 
 읽기 전용 값의 `이름 — 값` 목록과, 가는 선으로 나눈 구역이다. 스토리: `detail-list.stories.tsx`.
 
-- 키처럼 그대로 옮겨 적는 값은 `mono`로 쓴다.
-- `SectionStack`은 `FloatingPanel` 본문(`fit="panel"`)이나 화면 본문(`fit="page"`)의 폭에 맞춘다.
+- 키처럼 그대로 옮겨 적는 값은 `mono`로 쓴다. `DetailList`의 `fit="page"`는 화면 본문의 읽기 전용 항목을 가는 선으로 나눈 44px 줄로 정돈한다(`fit="panel"`은 패널 안의 조밀한 목록).
+- `SectionStack`은 `FloatingPanel` 본문(`fit="panel"`)이나 화면 본문(`fit="page"`)의 폭에 맞추고, `StackSection` 구역 제목은 `design.md` 규칙대로 두 자리 모두 `heading`(14px Bold)을 써서 하위 `control`/`menu`(13px) 항목보다 위계를 유지한다.
 
 ### 떠 있는 것과 알림
 

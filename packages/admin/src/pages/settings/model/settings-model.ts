@@ -1,25 +1,7 @@
 import type { Field } from "../../../data/types.ts";
-import { registeredStatusBarItems } from "../../../entities/plugin/model/status-bar.ts";
-import type { PluginSpec, StatusBarItemSpec } from "../../../entities/plugin/model/types.ts";
+import { sameCodeKey } from "./language-options.ts";
 
-// 설정 화면의 순수 계산 규칙: 언어 코드 검사·목록 편집, 상태 줄 도구 개인 설정, 스키마 필드 읽기 요약.
-
-type LocaleValidationError = "empty" | "invalid" | "duplicate";
-
-export type LocaleValidationResult = { ok: true; code: string } | { ok: false; reason: LocaleValidationError };
-
-export interface StatusBarToolPrefs {
-	order: readonly string[];
-	hidden: readonly string[];
-}
-
-export interface AdminStatusBarTool {
-	key: string;
-	plugin: string;
-	id: string;
-	label: string;
-	visible: boolean;
-}
+// 설정 화면의 순수 계산 규칙: 언어 목록 편집과 스키마 필드 읽기 요약.
 
 interface DescribedFieldBranch {
 	name: string;
@@ -37,27 +19,6 @@ export interface DescribedField {
 	many?: boolean;
 	to?: string;
 	branches?: DescribedFieldBranch[];
-}
-
-const INVALID_LOCALE_CHARS = /[\s/\\]/;
-
-function hasControlChar(value: string): boolean {
-	for (let i = 0; i < value.length; i += 1) {
-		const code = value.charCodeAt(i);
-		if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) return true;
-	}
-	return false;
-}
-
-/** 새 언어 코드를 검사한다. 제어 문자를 먼저 거른 뒤 공백 정리·빈 값·잘못된 문자·대소문자 무시 중복을 판별한다. */
-export function validateNewLocale(raw: string, existing: readonly string[]): LocaleValidationResult {
-	if (hasControlChar(raw)) return { ok: false, reason: "invalid" };
-	const code = raw.trim();
-	if (code.length === 0) return { ok: false, reason: "empty" };
-	if (INVALID_LOCALE_CHARS.test(code)) return { ok: false, reason: "invalid" };
-	const lower = code.toLowerCase();
-	if (existing.some((item) => item.toLowerCase() === lower)) return { ok: false, reason: "duplicate" };
-	return { ok: true, code };
 }
 
 /** 언어 목록 끝에 새 언어를 더한 새 배열을 돌려준다. */
@@ -87,67 +48,39 @@ export function removeLocale(locales: readonly string[], code: string): string[]
 	return locales.filter((item) => item !== code);
 }
 
-function staticToolLabel(item: StatusBarItemSpec): string {
-	if (typeof item.label === "string") return item.label;
-	try {
-		return item.label({ screen: "other" });
-	} catch {
-		return item.id;
-	}
+export interface MergedLocales {
+	locales: string[];
+	/** 서버가 바꾼 원문이 내가 정한 원문이나 내가 뺀 언어와 부딪혀 서버의 것을 남겼는지. */
+	sourceConflict: boolean;
 }
 
-/** 등록된 상태 줄 플러그인 도구를 저장된 순서와 숨김 설정으로 정리한다. 사라진 키는 무시한다. */
-export function listAdminStatusBarTools(
-	plugins: readonly PluginSpec[],
-	prefs: StatusBarToolPrefs,
-): AdminStatusBarTool[] {
-	const hidden = new Set(prefs.hidden);
-	const unique = registeredStatusBarItems(plugins).map(({ key, plugin, item }) => ({
-		key,
-		plugin,
-		id: item.id,
-		label: staticToolLabel(item),
-		visible: !hidden.has(key),
-	}));
-	const byKey = new Map(unique.map((item) => [item.key, item]));
-	const ordered = prefs.order.flatMap((key) => {
-		const hit = byKey.get(key);
-		if (!hit) return [];
-		byKey.delete(key);
-		return [hit];
-	});
-	return [...ordered, ...byKey.values()];
-}
+const isSameCode = (a: string, b: string) => sameCodeKey(a) === sameCodeKey(b);
+const has = (codes: readonly string[], code: string) => codes.some((item) => isSameCode(item, code));
+/** 표기만 다른 같은 언어는 먼저 나온 것 하나만 남긴다. */
+const uniqueCodes = (codes: readonly string[]) =>
+	codes.filter((code, index) => codes.findIndex((item) => isSameCode(item, code)) === index);
 
-/** 관리자 탭의 상태 줄 도구 순서를 한 칸 옮긴 새 개인 설정 객체를 돌려준다. */
-export function moveStatusBarTool(
-	keys: readonly string[],
-	prefs: StatusBarToolPrefs,
-	key: string,
-	delta: -1 | 1,
-): { order: string[]; hidden: string[] } {
-	const index = keys.indexOf(key);
-	const target = index + delta;
-	if (index < 0 || target < 0 || target >= keys.length) {
-		return { order: [...prefs.order], hidden: [...prefs.hidden] };
-	}
-	const next = [...keys];
-	[next[index], next[target]] = [next[target] as string, next[index] as string];
-	return { order: next, hidden: [...prefs.hidden] };
-}
-
-/** 관리자 탭에서 상태 줄 도구 표시 여부를 전환한 새 개인 설정 객체를 돌려준다. */
-export function toggleStatusBarTool(
-	prefs: StatusBarToolPrefs,
-	key: string,
-	visible: boolean,
-): { order: string[]; hidden: string[] } {
-	const hidden = visible
-		? prefs.hidden.filter((item) => item !== key)
-		: prefs.hidden.includes(key)
-			? [...prefs.hidden]
-			: [...prefs.hidden, key];
-	return { order: [...prefs.order], hidden };
+/**
+ * 읽어 둔 뒤 서버가 바뀐 언어 목록에 내 편집을 얹는다. 서버가 뺀 언어는 되살리지 않고, 양쪽이 더한 언어는 모두 남긴다. 원문은 서버가
+ * 바꿨으면 서버의 것을, 아니면 내가 정한 것을 따른다. 보조 언어는 내 순서로 서고 서버가 더한 것이 그 뒤에 선다. 서버에 있는 언어는
+ * 서버에 저장된 표기를 쓴다.
+ */
+export function mergeLocales(
+	latest: readonly string[],
+	{ base, mine }: { base: readonly string[]; mine: readonly string[] },
+): MergedLocales {
+	const [serverSource = "", mySource = "", baseSource = ""] = [latest[0], mine[0], base[0]];
+	const savedAs = (code: string) =>
+		latest.includes(code) ? code : (latest.find((item) => isSameCode(item, code)) ?? code);
+	const isChangedByServer = !isSameCode(serverSource, baseSource);
+	const kept = mine.filter((code) => has(latest, code) || !has(base, code)).map(savedAs);
+	const added = latest.filter((code) => !has(base, code));
+	const source = isChangedByServer || !has(kept, mySource) ? serverSource : savedAs(mySource);
+	const isMoved = !isSameCode(mySource, baseSource) && !isSameCode(mySource, serverSource);
+	return {
+		locales: uniqueCodes([source, ...kept, ...added]),
+		sourceConflict: isChangedByServer && (isMoved || !has(mine, serverSource)),
+	};
 }
 
 function describeField(key: string, field: Field): DescribedField {

@@ -7,11 +7,15 @@ import { useAdminClient } from "../shared/api/provider.tsx";
 import { useMessages } from "../shared/i18n/i18n.tsx";
 import { signInNextOf } from "./auth-next.ts";
 
-/** 바뀌면 다른 편집기가 서는 쿼리: 옆 패널의 글과 언어, 설정 > 컬렉션의 보기 · 필드 · 만들기 · 분기. */
-const EDITOR_SEARCH = ["entry", "locale", "view", "field", "new", "in"];
+/** 바뀌면 다른 편집기가 서는 쿼리: 옆 패널의 글과 언어. */
+const EDITOR_SEARCH = ["entry", "locale"];
 
-/** 편집 화면(사이드 패널 포함)의 정체성 키. 목록 검색·정렬·필터처럼 편집기가 유지되는 쿼리 변경은 같은 키로 본다. */
+/**
+ * 편집 화면(사이드 패널 포함)의 정체성 키. 목록 검색·정렬·필터처럼 편집기가 유지되는 쿼리 변경은 같은 키로 본다. 설정은 탭과 필드를
+ * 오가도 초안 하나가 이어지므로 모든 주소가 같은 키다.
+ */
 function editorScopeOf(pathname: string, search: Record<string, unknown>): string {
+	if (/^\/settings(\/|$)/i.test(pathname)) return "/settings";
 	const read = (name: string) => (typeof search[name] === "string" ? search[name] : "");
 	const folder = search.entry === "new" ? read("folder") : "";
 	return [pathname, ...EDITOR_SEARCH.map(read), folder].join("|");

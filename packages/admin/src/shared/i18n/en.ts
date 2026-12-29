@@ -501,9 +501,43 @@ export const en: Messages = {
 		save: "Save",
 		saved: "Settings saved",
 		loadErrorTitle: "Could not load settings",
+		readOnly: "Read only",
 		devOnlyNote: "Editable on the development server only.",
+		confirm: {
+			title: "Save these changes?",
+			note: "The changes below take effect as soon as you save.",
+			impacts: {
+				source: {
+					title: (name) => `Make “${name}” the source language`,
+					note: () => "New entries will default to this language. Existing entries keep their current source language.",
+				},
+				locale: {
+					title: (name) => `Remove the “${name}” language`,
+					note: () =>
+						"It will be hidden from the editor and list language selectors. Existing translated entries are not deleted.",
+				},
+				collection: {
+					title: (name) => `Delete the “${name}” collection`,
+					note: () => "Its entries, including those in the trash, are erased and can't be restored.",
+				},
+				body: {
+					title: (name) => `Turn off the body of “${name}”`,
+					note: () => "Every entry's body is erased and can't be restored.",
+				},
+				field: {
+					title: (name) => `Delete the “${name}” field`,
+					note: () => "Its value is erased from every entry and can't be restored.",
+				},
+				branch: {
+					title: (name) => `Delete the “${name}” branch`,
+					note: (fields) =>
+						fields > 0
+							? `${fields} ${fields === 1 ? "sub-field" : "sub-fields"} and all saved values are erased and can't be restored.`
+							: "Entries using this branch need a new choice before publishing.",
+				},
+			},
+		},
 		site: {
-			nameTitle: "General",
 			name: "Site name",
 			namePlaceholder: "Enter site name",
 			nameRequired: "Enter a site name.",
@@ -515,20 +549,20 @@ export const en: Messages = {
 			up: "Move up",
 			down: "Move down",
 			makeSource: "Make source",
-			makeSourceTitle: (name) => `Make “${name}” the source language?`,
-			makeSourceNote: "New entries will default to this language. Existing entries keep their current source language.",
-			makeSourceConfirm: "Make source",
+			sourceKept: (name) => `The source stays “${name}”, which was saved first.`,
 			remove: (name) => `Remove ${name}`,
-			removeTitle: (name) => `Remove “${name}” from languages?`,
-			removeNote:
-				"This language will be hidden from the editor and list language selectors. Existing translated entries are not deleted.",
-			removeConfirm: "Remove",
 			add: "Add language",
+			search: "Search by name or code",
+			searchEmpty: "No matching languages",
+			typeCode: "Enter a code",
+			backToSearch: "Search languages",
 			codeLabel: "New language code",
 			codePlaceholder: "e.g. ja, fr, en-US",
-			codeEmpty: "Enter a language code.",
-			codeInvalid: "Spaces, slashes, and control characters are not allowed.",
-			codeDuplicate: "This language is already configured.",
+			codeProblems: {
+				empty: "Enter a language code.",
+				invalid: "This isn't a valid language code.",
+				duplicate: "This language is already configured.",
+			},
 		},
 		collections: {
 			nav: "Collections",
@@ -537,6 +571,7 @@ export const en: Messages = {
 			view: { label: "View", info: "General", fields: "Fields" },
 			label: "Name",
 			key: "Key",
+			keyPlaceholder: "e.g. author_name",
 			description: "Description",
 			body: "Use body",
 			bodyOn: "On",
@@ -563,10 +598,12 @@ export const en: Messages = {
 				conditional: "Conditional",
 			},
 			addField: "Add field",
-			add: "Add",
+			addSubfield: "Add sub-field",
+			titleField: "Entry title",
+			titleFieldNote: "Shown as the title in lists and the editor.",
 			newField: "New field",
 			newFieldIn: (branch) => `Field when ${branch}`,
-			addFieldIn: (branch) => `Add field when ${branch}`,
+			addFieldIn: (branch) => `Add sub-field when ${branch}`,
 			when: { before: "When ", after: "" },
 			branches: "Branches",
 			toggleBranches: (field, count, expanded) =>
@@ -579,9 +616,7 @@ export const en: Messages = {
 			up: "Move up",
 			down: "Move down",
 			remove: "Delete",
-			uses: "Used in",
 			removeCollection: "Delete collection",
-			usedBy: (collections) => `In use by ${collections.join(", ")}`,
 			problems: {
 				key: {
 					empty: "Enter a key",
@@ -589,6 +624,7 @@ export const en: Messages = {
 					numeric: "Can't be numbers only",
 					reserved: "This key can't be used",
 					duplicate: "Already in use",
+					unsavedRemoval: "Save the deletion first to use this key again",
 					tooLong: "Too long",
 				},
 				option: { empty: "Enter an option", duplicate: "Already added", none: "Add at least one option" },
@@ -598,28 +634,9 @@ export const en: Messages = {
 				missing: "It was deleted in the meantime, so it can't be saved",
 				structure: "Its structure changed in the meantime, so it can't be saved",
 			},
-			confirm: {
-				field: {
-					title: (name) => `Delete the “${name}” field?`,
-					note: "Its value is erased from every entry and can't be restored.",
-				},
-				collection: {
-					title: (name) => `Delete the “${name}” collection?`,
-					note: "Its entries, including those in the trash, are erased and can't be restored.",
-				},
-				body: {
-					title: "Turn off the body?",
-					note: "Every entry's body is erased and can't be restored.",
-					action: "Turn off",
-				},
-				branches: {
-					title: (names) =>
-						`Delete the ${names.map((name) => `“${name}”`).join(", ")} ${names.length === 1 ? "branch" : "branches"}?`,
-					note: (fields) =>
-						fields > 0
-							? `${fields} ${fields === 1 ? "sub-field" : "sub-fields"} and all saved values are erased and can't be restored.`
-							: "Entries using this branch need a new choice before publishing.",
-				},
+			finishCreate: {
+				collection: "Create or cancel the new collection first.",
+				field: "Add or cancel the new field first.",
 			},
 			drag: {
 				instructions: "Use the up and down arrow keys to reorder.",
@@ -633,14 +650,7 @@ export const en: Messages = {
 			screen: "Display",
 			language: "Display language",
 			languages: { ko: "한국어", en: "English" },
-			statusBarTitle: "Status bar tools",
-			statusBarDescription: "Order and visibility of plugin buttons in the bottom status bar for this browser.",
-			moveUp: (label) => `Move ${label} up`,
-			moveDown: (label) => `Move ${label} down`,
-			toggleTool: (label) => `Show ${label}`,
-			resetTools: "Reset to defaults",
 			account: "Account",
-			signedInAs: "Signed in as",
 			signOut: "Sign out",
 		},
 	},

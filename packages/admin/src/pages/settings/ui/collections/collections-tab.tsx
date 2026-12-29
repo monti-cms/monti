@@ -1,79 +1,67 @@
 import {
-	Banner,
 	Button,
 	EmptyState,
-	Icon,
 	MontiMotion,
+	PageSection,
+	RailItem,
+	RailLayout,
 	SegmentedControl,
 	Skeleton,
-	SwitchBar,
-	SwitchBarItem,
-	Tooltip,
 } from "@monti-cms/ui";
-import { useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { configQueries, schemaQueries } from "../../../../entities/schema/api/queries.ts";
-import { useAdminClient } from "../../../../shared/api/provider.tsx";
+import { useCallback, useEffect, useRef } from "react";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
-import type { LeaveGuard } from "../../../../shared/lib/leave-guard.ts";
+import type { LeaveCheck } from "../../../../shared/lib/leave-guard.ts";
 import {
 	type CollectionsLocation,
 	type CollectionsScreen,
 	type NavigateCollections,
 	resolveCollectionsScreen,
 } from "../../model/collections-location.ts";
-import type { Collections } from "../../model/schema-edit.ts";
+import { DevOnlyTitle } from "../read-only-badge.tsx";
 import { ConfigLoadBanner, SettingsLoadError } from "../settings-load-error.tsx";
-import { useLeaveCheck } from "../use-leave-check.tsx";
+import { InShell, type ShellSlot } from "../shell-slot.tsx";
+import type { SettingsWork } from "../use-settings-work.ts";
 import { CollectionCreate, CollectionInfo } from "./collection-info.tsx";
-import { FieldMenu, FieldOutline } from "./field-outline.tsx";
+import { type FieldActions, FieldMenu, FieldOutline } from "./field-outline.tsx";
 import { FieldCreatePanel, FieldEditPanel, FieldReadPanel } from "./field-panel.tsx";
-import { SidePanel, type SidePanelSlot } from "./side-panel-slot.tsx";
-import { useCollectionsEditing } from "./use-collections-editing.tsx";
+import { useCollectionActions } from "./use-collection-actions.ts";
 import { useExpandedFields } from "./use-expanded-fields.ts";
+import { useReturnFocus } from "./use-return-focus.ts";
 
 export interface CollectionsTabProps {
 	location: CollectionsLocation;
 	onNavigate: NavigateCollections;
-	onNotify: (message: string) => void;
-	leaveGuard?: LeaveGuard;
-	slot: SidePanelSlot;
+	work: SettingsWork;
+	/** 화면 오른쪽 패널 자리. */
+	panelSlot: ShellSlot;
+	/** 옮기면 잃는 것이 있을 때 먼저 묻는다. */
+	confirmLeave: LeaveCheck["confirmLeave"];
 }
 
 /** 설정 > 컬렉션 탭. 스키마를 처음 읽는 동안과 읽지 못했을 때를 맡고, 읽은 뒤에는 `CollectionsView`가 선다. */
 export function CollectionsTab(props: CollectionsTabProps) {
-	const client = useAdminClient();
-	const schema = useQuery(schemaQueries.get(client));
-	if (schema.data !== undefined) return <CollectionsView {...props} collections={schema.data.collections} />;
+	const { schema } = props.work;
+	if (schema.data !== undefined) return <CollectionsView {...props} />;
 	if (schema.isError) return <SettingsLoadError onRetry={() => void schema.refetch()} />;
 	return (
-		<div className="flex flex-col gap-3">
+		<div className="flex flex-col gap-3 pt-4">
 			<Skeleton corner="control" height="control" motion="delayed" />
 			<Skeleton corner="control" height="control" motion="delayed" />
 		</div>
 	);
 }
 
-function CollectionsView({
-	location,
-	onNavigate,
-	onNotify,
-	leaveGuard,
-	slot,
-	collections,
-}: CollectionsTabProps & { collections: Collections }) {
+function CollectionsView({ location, onNavigate, work, panelSlot, confirmLeave }: CollectionsTabProps) {
 	const m = useMessages();
 	const t = m.settings.collections;
-	const client = useAdminClient();
-	const config = useQuery(configQueries.get(client));
-	const dev = config.data?.dev;
-	const [drafting, setDrafting] = useState(false);
-	const screen = resolveCollectionsScreen(location, { collections, dev, drafting });
-	const work = useCollectionsEditing({ collections, screen, onNavigate, onNotify, onDirtyChange: setDrafting });
-	const { editing } = work;
-	const leave = useLeaveCheck(leaveGuard, drafting && !editing.pending);
-	const isDev = dev === true;
+	const { config, collections, isDev, isReadOnly, creating } = work;
+	const screen = resolveCollectionsScreen(location, {
+		collections,
+		dev: isDev || isReadOnly ? isDev : undefined,
+		drafting: creating !== null,
+	});
+	const actions = useCollectionActions({ work, screen, onNavigate, confirmLeave });
 
 	const moveTo = screen.kind === "moveTo" ? screen.collection : undefined;
 	const navigateRef = useRef(onNavigate);
@@ -92,53 +80,13 @@ function CollectionsView({
 	const closeCreate = useCallback(() => onNavigate({ collection: lastSeen.current }), [onNavigate]);
 
 	return (
-		<div className="flex flex-col gap-3">
+		<div className="flex flex-col gap-3 pt-4">
 			{config.data === undefined && config.isError ? <ConfigLoadBanner onRetry={() => void config.refetch()} /> : null}
-			{work.message ? <Banner tone="error">{work.message}</Banner> : null}
-			{Object.keys(collections).length > 0 || isCreating ? (
-				<SwitchBar
-					label={t.nav}
-					end={
-						collection === undefined ? null : (
-							<SegmentedControl
-								aria-label={t.view.label}
-								fullWidth
-								value={screen.kind === "info" ? "info" : "fields"}
-								options={[
-									{ value: "info", label: t.view.info },
-									{ value: "fields", label: t.view.fields },
-								]}
-								onValueChange={(view) => onNavigate({ collection, view: view === "info" ? "info" : undefined })}
-							/>
-						)
-					}
-				>
-					{Object.entries(collections).map(([key, { label }]) => (
-						<SwitchBarItem
-							key={key}
-							active={key === collection}
-							onClick={() => {
-								if (key !== collection) onNavigate({ collection: key, view: location.view });
-							}}
-						>
-							{label || key}
-						</SwitchBarItem>
-					))}
-					{isCreating ? <SwitchBarItem active>{t.create}</SwitchBarItem> : null}
-					{isDev && !isCreating ? (
-						<Tooltip label={t.create}>
-							<Button variant="quiet" size="sm" iconOnly aria-label={t.create} onClick={create}>
-								<Icon icon={Plus} size="sm" />
-							</Button>
-						</Tooltip>
-					) : null}
-				</SwitchBar>
-			) : null}
 			{screen.kind === "empty" ? (
 				<div className="flex min-h-60 items-center justify-center py-12">
 					<EmptyState
 						illustration={<MontiMotion state="empty" size="lg" />}
-						title={t.empty.title}
+						title={<DevOnlyTitle isReadOnly={isReadOnly}>{t.empty.title}</DevOnlyTitle>}
 						description={isDev ? t.empty.description : undefined}
 						action={
 							isDev ? (
@@ -150,102 +98,165 @@ function CollectionsView({
 					/>
 				</div>
 			) : null}
-			{isCreating ? (
-				<CollectionCreate
-					editing={editing}
-					onCancel={closeCreate}
-					onCreated={(key) => onNavigate({ collection: key }, { replace: true, force: true })}
-				/>
-			) : null}
-			{screen.kind === "info" ? (
-				<CollectionInfo
-					key={screen.collection}
-					collections={collections}
-					collection={screen.collection}
-					editing={isDev ? editing : undefined}
-					onNavigate={onNavigate}
-					onRemove={() => work.askRemoveCollection(screen.collection)}
-				/>
-			) : null}
-			{screen.kind === "fields" ? (
-				<FieldsView
-					screen={screen}
-					isDev={isDev}
-					collections={collections}
-					work={work}
-					onNavigate={onNavigate}
-					slot={slot}
-				/>
-			) : null}
-			{dev === false && screen.kind !== "empty" ? (
-				<p className="m-0 text-ink-soft text-type-caption">{m.settings.devOnlyNote}</p>
-			) : null}
-			{work.dialog}
-			{leave.dialog}
+			{screen.kind === "empty" || (collection === undefined && !isCreating) ? null : (
+				<RailLayout
+					label={t.nav}
+					rail={
+						<>
+							{Object.entries(collections).map(([key, { label, fields }]) => (
+								<RailItem
+									key={key}
+									active={key === collection}
+									count={Object.keys(fields).length}
+									onClick={() => {
+										if (key !== collection)
+											onNavigate({ collection: key, view: screen.kind === "fields" ? "fields" : undefined });
+									}}
+								>
+									{label || key}
+								</RailItem>
+							))}
+							{isDev ? (
+								<RailItem icon={Plus} active={isCreating} onClick={isCreating ? undefined : create}>
+									{t.create}
+								</RailItem>
+							) : null}
+						</>
+					}
+				>
+					{isCreating ? (
+						<PageSection title={t.create}>
+							<CollectionCreate
+								key={work.epoch}
+								work={work}
+								onCancel={closeCreate}
+								onCreated={(key) => onNavigate({ collection: key }, { replace: true, force: true })}
+							/>
+						</PageSection>
+					) : null}
+					{collection === undefined ? null : (
+						<PageSection
+							title={
+								<CollectionTitle
+									name={collections[collection]?.label}
+									collection={collection}
+									isReadOnly={isReadOnly}
+								/>
+							}
+							actions={
+								<SegmentedControl
+									aria-label={t.view.label}
+									value={screen.kind === "info" ? "info" : "fields"}
+									options={[
+										{ value: "info", label: t.view.info },
+										{ value: "fields", label: t.view.fields },
+									]}
+									onValueChange={(view) => onNavigate({ collection, view: view === "fields" ? "fields" : undefined })}
+								/>
+							}
+						>
+							{screen.kind === "info" ? (
+								<CollectionInfo
+									key={collection}
+									work={work}
+									collection={collection}
+									onNavigate={onNavigate}
+									onRemove={() => actions.removeCollection(collection)}
+								/>
+							) : null}
+							{screen.kind === "fields" ? (
+								<FieldsView
+									screen={screen}
+									work={work}
+									actions={isDev ? actions.field : undefined}
+									onNavigate={onNavigate}
+									slot={panelSlot}
+								/>
+							) : null}
+						</PageSection>
+					)}
+				</RailLayout>
+			)}
 		</div>
 	);
 }
 
-/** `필드` 보기: 왼쪽 목록과 오른쪽 패널. */
+/** 고른 컬렉션의 이름과 키. */
+function CollectionTitle({ name, collection, isReadOnly }: { name?: string; collection: string; isReadOnly: boolean }) {
+	return (
+		<DevOnlyTitle isReadOnly={isReadOnly}>
+			<span className="flex min-w-0 items-baseline gap-2">
+				<span className="min-w-0 truncate">{name || collection}</span>
+				<span className="min-w-0 shrink-999 truncate font-mono font-normal text-ink-soft text-type-label">
+					{collection}
+				</span>
+			</span>
+		</DevOnlyTitle>
+	);
+}
+
+/** `필드` 보기: 필드 목록과 오른쪽 패널. */
 function FieldsView({
 	screen: { collection, panel },
-	isDev,
-	collections,
 	work,
+	actions,
 	onNavigate,
 	slot,
 }: {
 	screen: Extract<CollectionsScreen, { kind: "fields" }>;
-	isDev: boolean;
-	collections: Collections;
-	work: ReturnType<typeof useCollectionsEditing>;
+	work: SettingsWork;
+	/** 없으면 읽기 전용이다. */
+	actions?: FieldActions;
 	onNavigate: NavigateCollections;
-	slot: SidePanelSlot;
+	slot: ShellSlot;
 }) {
 	const openPath = panel && "field" in panel ? panel.field : undefined;
 	const createIn = panel && "createIn" in panel ? panel.createIn : undefined;
 	const openField = (openPath ?? createIn?.branch)?.split(".")[0];
 	const expanded = useExpandedFields(collection, openPath ?? createIn?.branch);
-	const actions = isDev ? work.actions : undefined;
+	const { collections } = work;
 	const place = openPath === undefined ? undefined : { collection, path: openPath };
-	const close = () => onNavigate({ collection });
+	const close = () => onNavigate({ collection, view: "fields" });
+	const list = useReturnFocus({ panelKey: panel && JSON.stringify(panel), isShellOpen: slot.open });
 	return (
 		<>
-			<FieldOutline
-				collections={collections}
-				collection={collection}
-				openPath={openPath}
-				openField={openField}
-				isExpanded={expanded.has}
-				onToggle={expanded.toggle}
-				onOpen={(path) => (path === openPath ? expanded.expand(path) : onNavigate({ collection, field: path }))}
-				onCreate={(branch) => onNavigate({ collection, new: "field", in: branch })}
-				actions={actions}
-			/>
+			<div {...list}>
+				<FieldOutline
+					collections={collections}
+					collection={collection}
+					openPath={openPath}
+					openField={openField}
+					isExpanded={expanded.has}
+					onToggle={expanded.toggle}
+					onOpen={(path) => (path === openPath ? expanded.expand(path) : onNavigate({ collection, field: path }))}
+					onCreate={(branch) => onNavigate({ collection, new: "field", in: branch })}
+					actions={actions}
+				/>
+			</div>
 			{place && actions ? (
-				<SidePanel slot={slot}>
+				<InShell slot={slot}>
 					<FieldEditPanel
 						key={`${collection}/${place.path}`}
-						editing={work.editing}
+						work={work}
 						place={place}
 						menu={<FieldMenu collections={collections} place={place} actions={actions} />}
 						onClose={close}
 					/>
-				</SidePanel>
+				</InShell>
 			) : place ? (
-				<SidePanel slot={slot}>
-					<FieldReadPanel collections={collections} place={place} onClose={close} />
-				</SidePanel>
+				<InShell slot={slot}>
+					<FieldReadPanel key={place.path} collections={collections} place={place} onClose={close} />
+				</InShell>
 			) : createIn ? (
-				<SidePanel slot={slot}>
+				<InShell slot={slot}>
 					<FieldCreatePanel
-						key={`${collection}/${createIn.branch ?? ""}`}
-						editing={work.editing}
+						key={`${work.epoch}/${collection}/${createIn.branch ?? ""}`}
+						work={work}
 						group={createIn}
 						onClose={close}
 						onCreated={(path) => onNavigate({ collection, field: path }, { replace: true, force: true })}
 					/>
-				</SidePanel>
+				</InShell>
 			) : null}
 		</>
 	);

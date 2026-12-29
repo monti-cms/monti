@@ -47,7 +47,7 @@ type StatusBarSource<I extends StatusBarItemSpec, V extends EditorViewSpec> = Pl
 >;
 
 /** 플러그인들이 상태 줄에 등록한 단추 전부: 플러그인마다 팝업 단추 뒤에 전체 화면 모드 단추가 선다. 겹친 키는 먼저 등록한 것만 남긴다. */
-export function registeredStatusBarItems<I extends StatusBarItemSpec, V extends EditorViewSpec>(
+function registeredStatusBarItems<I extends StatusBarItemSpec, V extends EditorViewSpec>(
 	plugins: readonly StatusBarSource<I, V>[],
 ): { key: string; plugin: string; item: I | V; isView: boolean }[] {
 	const entries = firstOfEach(plugins, (plugin) => plugin.name).flatMap(
@@ -59,16 +59,14 @@ export function registeredStatusBarItems<I extends StatusBarItemSpec, V extends 
 	return firstOfEach(entries, (entry) => entry.key);
 }
 
-/** 플러그인들이 등록한 항목을 지금 맥락으로 풀어, 숨김 목록을 제외하고 저장된 차례 → 나머지 등록 차례로 놓는다. */
+/** 플러그인들이 등록한 항목을 지금 맥락으로 풀어, 저장된 차례 → 나머지 등록 차례로 놓는다. */
 export function resolveStatusBarItems<I extends StatusBarItemSpec, V extends EditorViewSpec>(
 	plugins: readonly StatusBarSource<I, V>[],
 	context: AdminPluginContext,
 	savedOrder: readonly string[] = [],
-	savedHidden: readonly string[] = [],
 ): ResolvedStatusBarItem<I | V>[] {
-	const hidden = new Set(savedHidden);
-	const resolved = registeredStatusBarItems(plugins).flatMap(({ plugin, item, key, isView }) => {
-		if (hidden.has(key) || (isView && context.screen !== "editor")) return [];
+	const resolved = registeredStatusBarItems(plugins).flatMap(({ plugin, item, isView }) => {
+		if (isView && context.screen !== "editor") return [];
 		const found = resolveItem(plugin, item, context);
 		return found === null ? [] : [found];
 	});
@@ -80,7 +78,7 @@ export interface ResolvedEditorView<V extends EditorViewSpec> extends ResolvedSt
 	menuLabel: string;
 }
 
-/** 편집 화면에서 열 수 있는 전체 화면 모드를 등록 차례로 추린다. 상태 줄에서 숨긴 모드도 메뉴에서는 열 수 있다. */
+/** 편집 화면에서 열 수 있는 전체 화면 모드를 등록 차례로 추린다. */
 export function resolveEditorViews<V extends EditorViewSpec>(
 	plugins: readonly StatusBarSource<StatusBarItemSpec, V>[],
 	context: AdminPluginContext,

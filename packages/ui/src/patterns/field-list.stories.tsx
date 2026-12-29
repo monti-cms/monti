@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Ellipsis, Plus } from "lucide-react";
 import { useState } from "react";
-import { expect, fn, screen } from "storybook/test";
+import { expect, fn, screen, waitFor } from "storybook/test";
 import { Button, Icon, Menu, MenuItem } from "../foundation.ts";
 import {
 	FieldBranch,
@@ -46,6 +46,7 @@ function moreMenu(name: string) {
 
 const editing = (name: string) => ({ grip: <RowGrip label={`${name} 순서 바꾸기`} />, menu: moreMenu(name) });
 
+const rectOf = (element: Element) => element.getBoundingClientRect();
 const leftOf = (element: Element) => element.getBoundingClientRect().left;
 
 export const Default: Story = {
@@ -78,7 +79,7 @@ export const Default: Story = {
 };
 
 export const Conditional: Story = {
-	name: "조건부 · 분기를 펼치면 글자가 24px씩 들어간다",
+	name: "조건부 · 줄 맨 앞의 28px 화살표로 펼치면 글자가 24px씩 들어간다",
 	render: (args) => {
 		const [expanded, setExpanded] = useState(false);
 		return (
@@ -91,10 +92,9 @@ export const Conditional: Story = {
 						type="조건부"
 						label="히어로, 조건부, 필수"
 						selected={!expanded}
+						note="분기 2"
 						toggle={
 							<FieldBranchToggle
-								unit="분기"
-								count={2}
 								expanded={expanded}
 								label={expanded ? "히어로 분기 2개 접기" : "히어로 분기 2개 펼치기"}
 								onClick={() => setExpanded(!expanded)}
@@ -107,9 +107,9 @@ export const Conditional: Story = {
 								name="영상"
 								after="일 때"
 								action={
-									<Button variant="quiet" size="xs" aria-label="영상일 때 필드 추가">
+									<Button variant="quiet" size="xs" aria-label="영상일 때 하위 필드 추가">
 										<Icon icon={Plus} size="sm" />
-										필드 추가
+										하위 필드 추가
 									</Button>
 								}
 							>
@@ -125,15 +125,85 @@ export const Conditional: Story = {
 						</FieldBranches>
 					) : null}
 				</FieldListItem>
+				<FieldListItem>
+					<FieldRow {...args} {...editing("제목")} alignToggle />
+				</FieldListItem>
 			</FieldList>
 		);
 	},
 	play: async ({ canvas, userEvent }) => {
 		const parent = leftOf(canvas.getByText("히어로"));
-		await userEvent.click(canvas.getByRole("button", { name: "히어로 분기 2개 펼치기" }));
+		const toggle = canvas.getByRole("button", { name: "히어로 분기 2개 펼치기" });
+		await expect([rectOf(toggle).width, rectOf(toggle).height, toggle.ariaExpanded]).toEqual([28, 28, "false"]);
+		// 화살표는 이름 앞에, 분기 수는 이름 뒤에 서고, 화살표가 없는 줄의 이름도 같은 선에서 시작한다.
+		await expect(rectOf(toggle).right).toBeLessThanOrEqual(parent);
+		await expect(leftOf(canvas.getByText("분기 2"))).toBeGreaterThan(rectOf(canvas.getByText("히어로")).right);
+		await expect(leftOf(canvas.getByText("제목"))).toBe(parent);
+		await userEvent.click(toggle);
+		await expect(toggle.ariaExpanded).toBe("true");
 		const branch = leftOf(canvas.getByRole("heading", { name: "영상일 때" }));
 		const child = leftOf(canvas.getByText("주소"));
 		await expect([branch - parent, child - branch]).toEqual([24, 24]);
+		const title = canvas.getByRole("heading", { name: "영상일 때" });
+		await expect(getComputedStyle(title).fontSize).toBe(getComputedStyle(canvas.getByText("주소")).fontSize);
+	},
+};
+
+export const WithKey: Story = {
+	name: "이름 뒤 키 · 좁으면 키가 먼저 줄고 숨는다",
+	render: (args) => (
+		<div className="flex flex-col gap-6">
+			{["w-160", "w-100", "w-80"].map((width) => (
+				<div key={width} className={width}>
+					<FieldList>
+						<FieldListItem>
+							<FieldRow
+								{...args}
+								{...editing("대표 이미지")}
+								name="대표 이미지"
+								fieldKey="cover_image_for_social_preview_card"
+							/>
+						</FieldListItem>
+					</FieldList>
+				</div>
+			))}
+		</div>
+	),
+	play: async ({ canvas, canvasElement }) => {
+		const keys = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="field-row-key"]')];
+		const names = canvas.getAllByText("대표 이미지", { selector: "span" });
+		await expect(keys.map((key) => [key.checkVisibility(), key.scrollWidth > key.clientWidth])).toEqual([
+			[true, false],
+			[true, true],
+			[false, false],
+		]);
+		await expect(names.every((name) => name.scrollWidth <= name.clientWidth)).toBe(true);
+	},
+};
+
+export const WithBadge: Story = {
+	name: "이름 뒤 배지 · 이유는 말풍선, 눌러도 필드가 열리고 Tab은 줄 버튼만 받는다",
+	render: (args) => (
+		<FieldList>
+			<FieldListItem>
+				<FieldRow {...args} {...editing("제목")} badge={{ label: "글 제목", hint: "목록에서 글 이름으로 써요." }} />
+			</FieldListItem>
+		</FieldList>
+	),
+	play: async ({ args, canvas, userEvent }) => {
+		const badge = canvas.getByText("글 제목");
+		await userEvent.hover(badge);
+		const hint = await screen.findByText("목록에서 글 이름으로 써요.");
+		await waitFor(() => expect(hint).toBeVisible());
+		await userEvent.click(badge);
+		await expect(args.onOpen).toHaveBeenCalledOnce();
+		const open = canvas.getByRole("button", { name: "제목, 텍스트, 필수" });
+		await expect(open).toHaveFocus();
+		await expect(open).toHaveAccessibleDescription("글 제목. 목록에서 글 이름으로 써요.");
+		await userEvent.tab();
+		await expect(canvas.getByRole("button", { name: "제목 순서 바꾸기" })).toHaveFocus();
+		await userEvent.tab();
+		await expect(canvas.getByRole("button", { name: "제목 더 보기" })).toHaveFocus();
 	},
 };
 

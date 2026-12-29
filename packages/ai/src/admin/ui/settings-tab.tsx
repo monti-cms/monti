@@ -10,14 +10,14 @@ import {
 	type SelectOption,
 	Skeleton,
 } from "@monti-cms/ui";
-import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import type { AiSettings } from "../../run/types.ts";
 import { formatAiError } from "../model/error.ts";
 import { aiKeyLabel } from "../model/keys.ts";
 import { useAi } from "./ai-context.tsx";
 import { LoadError, LoadErrorBanner } from "./load-error.tsx";
 import { type StoredKey, useAiKeys, useAiModels, useAiSettings } from "./queries.ts";
+import { useSettingsSave } from "./use-settings-save.ts";
 
 /** `선택 안 함` 보기의 값. 키 ID는 UUID라 겹치지 않는다. */
 const NONE = "none";
@@ -31,18 +31,11 @@ function modelOptions(models: readonly { id: string; name?: string }[], current:
 
 /** 기본 키 · 모델을 고르고 저장하는 폼. */
 function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly StoredKey[] }) {
-	const { client, api, m } = useAi();
-	const queryClient = useQueryClient();
-	const { queryKey } = useAiSettings();
+	const { api, m } = useAi();
+	const formId = useId();
 	const [draft, setDraft] = useState<AiSettings | null>(null);
-	const [status, setStatus] = useState<{ saving: boolean; saved: boolean; error: unknown }>({
-		saving: false,
-		saved: false,
-		error: null,
-	});
-	/** 다시 그리기 전에 두 번 눌러도 한 번만 저장한다. */
-	const locked = useRef(false);
-	const { keyId, model } = draft ?? saved;
+	const { status, save, clear } = useSettingsSave();
+	const { keyId, model } = draft ?? status.input ?? saved;
 	const models = useAiModels(keyId);
 	const dirty = keyId !== saved.keyId || model !== saved.model;
 	const complete = keyId === null || model !== null;
@@ -50,29 +43,34 @@ function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly Store
 	/** 고른 값을 바꾼다. `null`이면 고친 것을 버리고 저장된 값을 따른다. */
 	function change(next: AiSettings | null): void {
 		setDraft(next);
-		setStatus({ saving: false, saved: false, error: null });
+		clear();
 	}
 
-	async function save(event: FormEvent): Promise<void> {
+	function submit(event: FormEvent): void {
 		event.preventDefault();
-		if (locked.current || !dirty || !complete) return;
-		locked.current = true;
-		setStatus({ saving: true, saved: false, error: null });
-		try {
-			const next = await client.settings.update({ keyId, model });
-			queryClient.setQueryData(queryKey, next);
-			setDraft(null);
-			setStatus({ saving: false, saved: true, error: null });
-		} catch (error) {
-			setStatus({ saving: false, saved: false, error });
-		} finally {
-			locked.current = false;
-		}
+		if (status.saving || !dirty || !complete) return;
+		void save({ keyId, model });
+		setDraft(null);
 	}
 
 	return (
-		<PageSection title={m.settings.title}>
-			<form className="flex flex-col gap-4" onSubmit={(event) => void save(event)} noValidate>
+		<PageSection
+			title={m.settings.title}
+			actions={
+				<>
+					<span role="status" className="text-ink-soft text-type-caption">
+						{status.saved ? m.settings.saved : null}
+					</span>
+					<Button variant="quiet" disabled={!dirty || status.saving} onClick={() => change(null)}>
+						{m.settings.revert}
+					</Button>
+					<Button type="submit" form={formId} variant="primary" disabled={!dirty || !complete || status.saving}>
+						{m.settings.save}
+					</Button>
+				</>
+			}
+		>
+			<form id={formId} className="flex max-w-160 flex-col gap-4" onSubmit={submit} noValidate>
 				{status.error === null ? null : <Banner tone="error">{formatAiError(status.error, api.language)}</Banner>}
 				<Field label={m.settings.key}>
 					<Select
@@ -102,17 +100,6 @@ function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly Store
 				{models.isError ? (
 					<LoadErrorBanner title={m.settings.modelsError} onRetry={() => void models.refetch()} />
 				) : null}
-				<div className="flex items-center gap-2">
-					<Button type="submit" variant="brand" disabled={!dirty || !complete || status.saving}>
-						{m.settings.save}
-					</Button>
-					<Button variant="quiet" disabled={!dirty || status.saving} onClick={() => change(null)}>
-						{m.settings.revert}
-					</Button>
-					<span role="status" className="text-ink-soft text-type-label">
-						{status.saved ? m.settings.saved : null}
-					</span>
-				</div>
 			</form>
 		</PageSection>
 	);
@@ -152,9 +139,5 @@ export function SettingsTab() {
 			</div>
 		);
 	}
-	return (
-		<div className="max-w-160">
-			<SettingsForm saved={settings.data} keys={keys.data} />
-		</div>
-	);
+	return <SettingsForm saved={settings.data} keys={keys.data} />;
 }

@@ -1,15 +1,13 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Rocket, Search } from "lucide-react";
 import { useState } from "react";
-import { configure, expect, userEvent, waitFor, within } from "storybook/test";
-import { defineAdminPlugin } from "../../../entities/plugin/plugin.ts";
+import { configure, expect, userEvent, waitFor } from "storybook/test";
+import { isHeaderLocked, READ_ONLY } from "../../../fixtures/story-actions.ts";
 import { createPendingGate } from "../../../fixtures/story-helpers.ts";
 import { createMemoryClient } from "../../../shared/api/memory-client.ts";
 import { SETTINGS_PREFIX } from "../../../shared/settings/keys.ts";
-import { writePref } from "../../../shared/settings/prefs.ts";
 import { SettingsStoryHost } from "./settings-story-host.tsx";
 
-// 설정 > 관리자 탭(화면 모드 · 화면 언어 · 상태 줄 도구 · 계정 로그아웃) 스토리 (`ADM-SET-12..16`, `25..26`, `35`).
+// 설정 > 관리자 탭(화면 모드 · 화면 언어 · 계정 로그아웃) 스토리 (`ADM-SET-12`, `16`, `25..26`, `35`).
 
 configure({ asyncUtilTimeout: 5000 });
 
@@ -25,24 +23,16 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const statusBarPlugins = [
-	defineAdminPlugin({
-		name: "deploy",
-		statusBar: [{ id: "main", icon: Rocket, label: "배포", Popup: () => <p className="m-0">배포 팝업 내용</p> }],
-	}),
-	defineAdminPlugin({
-		name: "seo",
-		statusBar: [{ id: "main", icon: Search, label: "SEO", Popup: () => <p className="m-0">SEO 팝업 내용</p> }],
-	}),
-];
-
-const statusBar = () => within(document.querySelector('[data-slot="status-bar"]') as HTMLElement);
-
 export const AdmSet12: Story = {
-	name: "ADM-SET-12 관리자 탭에서 화면 모드를 바꾸면 개인 설정에 저장되고 문서 테마에 즉시 적용된다",
-	render: () => <SettingsStoryHost initialTab={{ kind: "builtin", tab: "admin" }} />,
+	name: "ADM-SET-12 관리자 탭에서 화면 모드를 바꾸면 운영 서버에서도 읽기 전용 배지 없이 개인 설정에 저장되고 문서 테마에 즉시 적용된다",
+	render: () => {
+		const [client] = useState(() => createMemoryClient({ dev: false }));
+		return <SettingsStoryHost initialTab={{ kind: "builtin", tab: "admin" }} client={client} />;
+	},
 	play: async ({ canvas }) => {
 		const darkRadio = await canvas.findByRole("radio", { name: "어둡게" });
+		// ADM-SET-12.1
+		expect([isHeaderLocked(canvas), canvas.queryByRole("img", READ_ONLY)]).toEqual([true, null]);
 		await userEvent.click(darkRadio);
 		// ADM-SET-12.1
 		await waitFor(() =>
@@ -68,98 +58,6 @@ export const AdmSet35: Story = {
 				canvas.getAllByRole("tab").map((tab) => tab.textContent?.trim()),
 			]).toEqual(["Settings", ["Site", "Languages", "Collections", "Admin"]]),
 		);
-	},
-};
-
-export const AdmSet13: Story = {
-	name: "ADM-SET-13 관리자 탭에서 상태 줄 도구의 순서를 옮기면 저장값과 실제 상태 줄 단추 순서가 즉시 바뀐다",
-	render: () => (
-		<SettingsStoryHost initialTab={{ kind: "builtin", tab: "admin" }} plugins={statusBarPlugins} withStatusBar />
-	),
-	play: async ({ canvas, canvasElement }) => {
-		const moveUpSeo = await canvas.findByRole("button", { name: "SEO 위로" });
-		await userEvent.click(moveUpSeo);
-		// ADM-SET-13.1
-		await waitFor(() =>
-			expect(JSON.parse(localStorage.getItem(`${SETTINGS_PREFIX}statusBarTools`) ?? "{}").order).toEqual([
-				"seo:main",
-				"deploy:main",
-			]),
-		);
-		const listOrder = [...canvasElement.querySelectorAll('[data-slot="settings-status-bar-tool"]')].map((el) =>
-			el.getAttribute("data-tool-key"),
-		);
-		// ADM-SET-13.2
-		expect(listOrder).toEqual(["seo:main", "deploy:main"]);
-		const barButtons = statusBar()
-			.getAllByRole("button")
-			.map((button) => button.textContent?.trim())
-			.filter((label) => label === "SEO" || label === "배포");
-		// ADM-SET-13.3
-		expect(barButtons).toEqual(["SEO", "배포"]);
-	},
-};
-
-export const AdmSet14: Story = {
-	name: "ADM-SET-14 관리자 탭에서 열린 상태 줄 도구를 숨기면 단추와 열린 팝업이 닫히고 다시 켜도 팝업은 닫혀 있다",
-	render: () => (
-		<SettingsStoryHost initialTab={{ kind: "builtin", tab: "admin" }} plugins={statusBarPlugins} withStatusBar />
-	),
-	play: async ({ canvas }) => {
-		await userEvent.click(await statusBar().findByRole("button", { name: "SEO" }));
-		await canvas.findByText("SEO 팝업 내용");
-		const seoSwitch = canvas.getByRole("switch", { name: "SEO 보이기" });
-		await userEvent.click(seoSwitch);
-		// ADM-SET-14.1
-		await waitFor(() =>
-			expect(JSON.parse(localStorage.getItem(`${SETTINGS_PREFIX}statusBarTools`) ?? "{}").hidden).toEqual(["seo:main"]),
-		);
-		await waitFor(() => {
-			// ADM-SET-14.2
-			expect([statusBar().queryByRole("button", { name: "SEO" }), canvas.queryByText("SEO 팝업 내용")]).toEqual([
-				null,
-				null,
-			]);
-		});
-		await userEvent.click(seoSwitch);
-		await waitFor(() => {
-			// ADM-SET-14.3
-			expect([
-				statusBar().getByRole("button", { name: "SEO" }).textContent?.trim(),
-				canvas.queryByText("SEO 팝업 내용"),
-			]).toEqual(["SEO", null]);
-		});
-	},
-};
-
-export const AdmSet15: Story = {
-	name: "ADM-SET-15 관리자 탭에서 상태 줄 도구 초기화를 누르면 저장된 순서와 숨김 설정이 기본값으로 돌아온다",
-	render: () => {
-		useState(() => {
-			writePref("statusBarTools", { order: ["seo:main", "deploy:main"], hidden: ["seo:main"] });
-		});
-		return (
-			<SettingsStoryHost initialTab={{ kind: "builtin", tab: "admin" }} plugins={statusBarPlugins} withStatusBar />
-		);
-	},
-	play: async ({ canvas }) => {
-		const resetButton = await canvas.findByRole("button", { name: "기본값으로 되돌리기" });
-		await userEvent.click(resetButton);
-		// ADM-SET-15.1
-		await waitFor(() =>
-			expect(JSON.parse(localStorage.getItem(`${SETTINGS_PREFIX}statusBarTools`) ?? "{}")).toEqual({
-				order: [],
-				hidden: [],
-			}),
-		);
-		await waitFor(() => {
-			const barButtons = statusBar()
-				.getAllByRole("button")
-				.map((button) => button.textContent?.trim())
-				.filter((label) => label === "SEO" || label === "배포");
-			// ADM-SET-15.2
-			expect(barButtons).toEqual(["배포", "SEO"]);
-		});
 	},
 };
 
@@ -235,5 +133,32 @@ export const AdmSet26: Story = {
 		expect(set26Calls).toBe(1);
 		set26Release?.();
 		await canvas.findByText("admin@example.dev");
+	},
+};
+
+const LONG_EMAIL = `${"very-long-account-name".repeat(8)}@example.dev`;
+export const RegressionLongEmail: Story = {
+	name: "회귀: 좁은 창에서 긴 계정 이메일은 끝을 줄이고 로그아웃은 줄 안에 온전히 남는다",
+	globals: { viewport: { value: "narrow" } },
+	parameters: { viewport: { options: { narrow: { name: "900×800", styles: { width: "900px", height: "800px" } } } } },
+	render: () => {
+		const [client] = useState(() => {
+			const base = createMemoryClient();
+			const get = base.session.get;
+			base.session.get = async () => {
+				const session = await get();
+				return { ...session, admin: { ...session.admin, email: LONG_EMAIL } } as typeof session;
+			};
+			return base;
+		});
+		return <SettingsStoryHost initialTab={{ kind: "builtin", tab: "admin" }} client={client} />;
+	},
+	play: async ({ canvas }) => {
+		const email = await canvas.findByText(LONG_EMAIL);
+		const row = email.closest('[data-slot="settings-row"]') as HTMLElement;
+		const signOutButton = canvas.getByRole("button", { name: "로그아웃" });
+		expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+		expect(signOutButton.scrollWidth).toBeLessThanOrEqual(signOutButton.clientWidth);
+		expect(signOutButton.getBoundingClientRect().right).toBe(row.getBoundingClientRect().right);
 	},
 };

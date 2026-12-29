@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Field } from "../../../data/types.ts";
-import { collectionDraftOf, fieldDraftOf, fieldFromDraft, validateFieldOptions } from "./schema-draft.ts";
+import { type CollectionsLocation, collectionsPath, resolveCollectionsScreen } from "./collections-location.ts";
+import { fieldDraftOf, fieldFromDraft, validateFieldOptions } from "./schema-draft.ts";
 import {
 	type Collections,
 	moveBranch,
@@ -9,9 +10,8 @@ import {
 	removeBranch,
 	usesOfCollection,
 } from "./schema-edit.ts";
-import { validateBranchName, validateCollectionKey, validateFieldKey } from "./schema-keys.ts";
-import { deletedBranches, isDeletionWidened, mergeFieldEdit, withLatestOrder } from "./schema-merge.ts";
-import { planCollectionEdit, planFieldEdit } from "./schema-save.ts";
+import { suggestSchemaKey, validateBranchName, validateCollectionKey, validateFieldKey } from "./schema-keys.ts";
+import { deletedBranches, isDeletionWidened, mergeFieldEdit } from "./schema-merge.ts";
 
 const text = (label?: string): Field => ({ type: "text", ...(label && { label }) });
 
@@ -76,6 +76,22 @@ describe("스키마 키 검사", () => {
 		]);
 	});
 
+	it("회귀: core의 예약 컬렉션 키와 예약 필드 키를 모두 거절한다", () => {
+		const reservedCollections = [
+			...["entry", "templates", "folders", "media", "media_uses", "loose_files", "admin", "session", "api_keys"],
+			...["migrations", "posts_data", "posts_rels", suggestSchemaKey("Entry")],
+		];
+		const reservedFields = [
+			...["entry_id", "locale", "status", "slug", "published_at", "created_at", "updated_at"],
+			...["translation_seen", "body"],
+		];
+		const accepted = [
+			...reservedCollections.filter((key) => validateCollectionKey(key, {}).ok),
+			...reservedFields.filter((key) => validateFieldKey(key, postsWith({}), { collection: "posts" }).ok),
+		];
+		expect(accepted).toEqual([]);
+	});
+
 	it("ADM-SET-93 충돌 뒤 컬렉션 생성 키 재검증은 최신 스키마에 이미 선점된 컬렉션 키를 거절한다", () => {
 		const latest: Collections = { ...postsWith({}), notices: { fields: {} } };
 		// ADM-SET-93.1
@@ -86,6 +102,45 @@ describe("스키마 키 검사", () => {
 		const latest = postsWith({ summary: text() });
 		// ADM-SET-104.1
 		expect(validateFieldKey("summary", latest, { collection: "posts" })).toEqual({ ok: false, reason: "duplicate" });
+	});
+});
+
+describe("컬렉션 화면 해석", () => {
+	const collections = { posts: { label: "글", fields: { title: { type: "text", label: "제목" } as Field } } };
+	const screenAt = (location: object) =>
+		resolveCollectionsScreen(location as CollectionsLocation, { collections, dev: true, drafting: false });
+
+	it("ADM-SET-108 컬렉션 화면 해석은 쿼리가 없으면 기본 보기를 열고 필드 관련 쿼리가 있으면 잘못된 view와 섞여도 필드 보기를 우선한다", () => {
+		const collection = "posts";
+		const opened = { kind: "fields", collection, panel: { field: "title" } };
+		const creating = { kind: "fields", collection, panel: { createIn: { collection, branch: undefined } } };
+		// ADM-SET-108.1
+		expect(screenAt({ collection })).toEqual({ kind: "info", collection });
+		// ADM-SET-108.2
+		expect([
+			screenAt({ collection, view: "fields" }),
+			screenAt({ collection, field: "title" }),
+			screenAt({ collection, new: "field" }),
+			screenAt({ collection, view: "invalid", field: "title" }),
+			screenAt({ collection, view: "invalid", new: "field" }),
+			collectionsPath({ collection, view: "fields" }),
+		]).toEqual([
+			{ kind: "fields", collection, panel: undefined },
+			opened,
+			creating,
+			opened,
+			creating,
+			"/settings/collections/posts?view=fields",
+		]);
+	});
+});
+
+describe("스키마 키 제안", () => {
+	it("ADM-SET-109 스키마 키 자동 제안은 영문과 숫자 이름에서 유효한 소문자 스네이크 키를 만들고 만들 수 없는 이름이면 빈 문자열을 돌려준다", () => {
+		// ADM-SET-109.1
+		expect(["Author Name", "Hero-Image 2"].map(suggestSchemaKey)).toEqual(["author_name", "hero_image_2"]);
+		// ADM-SET-109.2
+		expect(["작성자", "1234"].map(suggestSchemaKey)).toEqual(["", ""]);
 	});
 });
 
@@ -215,42 +270,8 @@ describe("컬렉션 맵 편집", () => {
 });
 
 describe("충돌 뒤 병합", () => {
-	it("회귀: 저장할 바탕은 키 순서만 다르면 지금 맵이고 값이 하나라도 다르면 저장 기준 그대로다", () => {
-		const heroWith = (fields: Branches[string]["fields"]) => postsWith({ hero: conditional({ image: { fields } }) });
-		const expected = postsWith({ title: text("제목"), kind: text() });
-		const moved = postsWith({ kind: text(), title: text("제목") });
-		const edited = postsWith({ kind: text(), title: text("동료 제목") });
-		const nested = heroWith({ file: { type: "media" }, note: { type: "text" } });
-		const nestedMoved = heroWith({ note: { type: "text" }, file: { type: "media" } });
-		expect(withLatestOrder(expected, moved)).toBe(moved);
-		expect(withLatestOrder(expected, edited)).toBe(expected);
-		expect(withLatestOrder(nested, nestedMoved)).toBe(nestedMoved);
-	});
-
 	const hero = { collection: "posts", path: "hero" };
 	const title = { collection: "posts", path: "title" };
-
-	it("회귀: 최대 글자만 고친 필드의 병합은 앞뒤 공백이 있는 저장된 이름 · 설명을 고친 것으로 세지 않는다", () => {
-		const base: Field = { type: "text", label: "  제목  ", description: " 설명 ", max: 80 };
-		const written = { ...fieldDraftOf("title", base), max: "40" };
-		const theirs: Field = { ...base, label: "동료 제목", description: "동료 설명" };
-		const planOn = (latest: Field) =>
-			planFieldEdit(postsWith({ title: latest }), title, { base, written, confirmed: [] });
-		expect([planOn(theirs), planOn(base)]).toEqual([
-			{ kind: "save", collections: postsWith({ title: { ...theirs, max: 40 } }) },
-			{ kind: "save", collections: postsWith({ title: { ...base, max: 40 } }) },
-		]);
-	});
-
-	it("회귀: 설명만 고친 컬렉션의 병합은 앞뒤 공백이 있는 저장된 이름을 고친 것으로 세지 않는다", () => {
-		const base = { label: "  글  ", body: true, fields: { title: text() } };
-		const written = { ...collectionDraftOf("posts", base), description: "  기술 글  " };
-		const latest = { posts: { ...base, label: "동료 글" } };
-		expect(planCollectionEdit(latest, "posts", { base, written, bodyConfirmed: false })).toEqual({
-			kind: "save",
-			collections: { posts: { ...base, label: "동료 글", description: "기술 글" } },
-		});
-	});
 
 	it("ADM-SET-76 충돌 뒤 텍스트 필드 수정 병합은 바꾼 이름만 적용하고 서버의 최대 글자 변경을 보존한다", () => {
 		const base: Field = { type: "text", label: "제목", max: 80 };

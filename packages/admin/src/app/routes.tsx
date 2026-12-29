@@ -20,7 +20,7 @@ import { AdminFrame } from "./admin-frame.tsx";
 import { useEntryPreview } from "./entry-preview.ts";
 import { FirstCollectionRedirect } from "./first-collection-redirect.tsx";
 import { PluginNotFoundView, PluginPageView } from "./plugin-page-route.tsx";
-import { entrySearch, listSearch, mediaSearch, signInSearch } from "./search.ts";
+import { entrySearch, listSearch, mediaSearch, parseAdminSearch, signInSearch } from "./search.ts";
 import { createSettingsRoutes, keepReservedSettingsSegment } from "./settings-routes.tsx";
 import { createToolsRoutes } from "./tools-routes.tsx";
 import { useUnsavedRouteGuard } from "./unsaved-route-guard.tsx";
@@ -284,7 +284,7 @@ const routeTree = root.addChildren([
 		entry,
 		media,
 		trash,
-		...settingsRoutes,
+		settingsRoutes,
 		...toolsRoutes,
 		pluginPageRoute,
 		pluginFallbackRoute,
@@ -297,6 +297,7 @@ export function createAdminRouter(history: RouterHistory, basePath = "") {
 		routeTree,
 		history,
 		basepath: basePath || "/",
+		parseSearch: parseAdminSearch,
 		rewrite: { input: ({ url }) => keepReservedSettingsSegment(url) },
 		// 남는 세그먼트가 있는 주소는 가까운 부모 화면이 아니라 늘 루트의 안내 화면이 받는다.
 		notFoundMode: "root",

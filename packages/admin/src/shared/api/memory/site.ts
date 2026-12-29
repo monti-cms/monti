@@ -1,8 +1,10 @@
 import { z } from "zod";
 import type {
 	CoreApiKey as ApiKey,
+	Collection,
 	CoreOut,
 	Doc,
+	Field,
 	CoreMediaDetail as MediaDetail,
 	Schema,
 	CoreTemplate as Template,
@@ -42,6 +44,23 @@ function canonical(value: unknown): string {
 	return JSON.stringify(value);
 }
 
+/** 키 순서도 스키마의 일부인 목록을 순서쌍 배열로 바꾼다. `canonical`은 객체의 키 순서를 버리지만 배열의 순서는 지킨다. */
+function ordered<T>(items: Record<string, T>, normalize: (item: T) => unknown): [string, unknown][] {
+	return Object.entries(items).map(([key, item]) => [key, normalize(item)]);
+}
+
+const orderedField = (field: Field): unknown =>
+	field.type === "conditional" ? { ...field, options: ordered(field.options, orderedFields) } : field;
+
+/** 컬렉션 하나나 분기 하나. 그 안 필드의 순서를 지킨다. */
+function orderedFields({ fields, ...rest }: Pick<Collection, "fields">): unknown {
+	return { ...rest, fields: ordered(fields, orderedField) };
+}
+
+/** core와 같이 컬렉션 · 필드 · 분기 · 하위 필드의 순서까지 견준다. 정의 하나 안의 속성 순서는 보지 않는다. */
+const canonicalCollections = (collections: Schema["collections"]): string =>
+	canonical(ordered(collections, orderedFields));
+
 function rejectStaleSchema(
 	expected: { locales?: readonly string[]; collections?: Schema["collections"] } | undefined,
 	current: Schema,
@@ -54,7 +73,10 @@ function rejectStaleSchema(
 	if (expected.locales !== undefined && canonical(expected.locales) !== canonical(current.locales)) {
 		throw new AdminClientError("CONFLICT", "읽어 둔 뒤 다른 수정이 먼저 저장되었다");
 	}
-	if (expected.collections !== undefined && canonical(expected.collections) !== canonical(current.collections)) {
+	if (
+		expected.collections !== undefined &&
+		canonicalCollections(expected.collections) !== canonicalCollections(current.collections)
+	) {
 		throw new AdminClientError("CONFLICT", "읽어 둔 뒤 다른 수정이 먼저 저장되었다");
 	}
 }

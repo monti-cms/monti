@@ -49,6 +49,7 @@ export const Default: Story = {
 	name: "기본",
 	play: async ({ canvas, userEvent }) => {
 		await expect(canvas.getByRole("button", { name: "글" })).toHaveAttribute("aria-current", "true");
+		await expect(getComputedStyle(canvas.getByRole("button", { name: "글" })).fontSize).toBe("13px");
 		await userEvent.click(canvas.getByRole("button", { name: "작성자" }));
 		await expect(pickAuthors).toHaveBeenCalled();
 	},

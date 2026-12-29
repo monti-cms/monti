@@ -1,7 +1,16 @@
-import { type ComponentProps, createContext, type ReactNode, useContext, useState } from "react";
+import {
+	type ComponentProps,
+	createContext,
+	type ReactNode,
+	useContext,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import { ScrollArea } from "../components/ui/scroll-area.tsx";
 import { OverlayHostProvider } from "../lib/overlay-host.tsx";
 import { SurfaceProvider } from "../lib/surface.tsx";
+import { useNarrowWindow } from "../lib/use-narrow-window.ts";
 import { cn, focusRing } from "../lib/utils.ts";
 
 /** `WorkspaceShell`에 사이드바가 서 있는지. 사이드바가 제 오른쪽 여백(12px)을 이미 두므로 그 옆의 판은 왼쪽 여백을 겹쳐 두지 않는다. */
@@ -83,13 +92,13 @@ export function FloatingDock({ children, offsetFloatingBar = false }: FloatingDo
 export interface PageShellProps {
 	/** 왼쪽 사이드바(접혔으면 생략). */
 	sidebar?: ReactNode;
-	/** 본문 폭. 목록·미디어·휴지통은 `"full"`, 설정·도구는 `"content"`(좌측 정렬 최대 640px). */
+	/** 폭. 표 · 격자 화면(목록 · 미디어 · 휴지통 · 도구)은 `"full"`, 폼 · 구조 화면(설정)은 머리 · 탭은 그대로 두고 본문만 왼쪽 기준선에서 시작하는 최대 880px 열로 묶는 `"content"`. */
 	width?: "full" | "content";
 	/** 흰 판 아래 틀 위 상태 줄(`StatusBar`: 언어 메뉴 · 플러그인 단추 · Monti). */
 	statusBar?: ReactNode;
 	/** 맨 위 PageHeader. */
 	header?: ReactNode;
-	/** 머리 바로 아래 탭 줄(설정 · 도구 등). */
+	/** 머리 바로 아래 탭 줄(설정 · 도구 등). `width="content"`면 아래에 판 전체 폭의 가는 선이 선다. */
 	tabs?: ReactNode;
 	/** 본문 콘텐츠(표, 그리드, 설정 섹션 등). */
 	children: ReactNode;
@@ -97,10 +106,27 @@ export interface PageShellProps {
 	floatingBar?: ReactNode;
 	/** 본문 하단 중앙에 잠깐 뜨는 완료·오류 알림(Toast). `floatingBar`와 겹치지 않게 위로 비켜 선다. */
 	toast?: ReactNode;
-	/** 오른쪽 보조 상세 패널(FloatingPanel — 미디어 · 태그 상세 등). */
+	/** 오른쪽 보조 상세 패널(FloatingPanel — 미디어 · 태그 상세 등). 창이 1024px보다 좁으면 판 위에 뜨고, 그동안 가려진 본문은 조작할 수 없다. */
 	sidePanel?: ReactNode;
+	/** 좁아져도 패널이 판 위에 뜨지 않고 늘 판 옆에 선다(줄의 3분의 1까지 줄어든다). 닫을 수 없는 패널(에이전트의 지난 대화)에 쓴다. */
+	sidePanelBeside?: boolean;
 	/** 판 아래 여백을 두지 않는다. 상태 줄을 이 틀 밖(바로 아래)에 따로 세울 때 쓴다. */
 	flushBottom?: boolean;
+}
+
+/** 패널이 본문을 가리는 순간 본문에 있던 초점을 패널로 옮기고, 걷히면 갈 곳 없는 초점을 원래 자리로 되돌린다. */
+function useCoveredFocus(covered: boolean) {
+	const mainRef = useRef<HTMLElement>(null);
+	const panelRef = useRef<HTMLDivElement>(null);
+	useLayoutEffect(() => {
+		const from = document.activeElement;
+		if (!covered || !(from instanceof HTMLElement) || !mainRef.current?.contains(from)) return;
+		panelRef.current?.focus({ preventScroll: true });
+		return () => {
+			if (document.activeElement === document.body) from.focus();
+		};
+	}, [covered]);
+	return { mainRef, panelRef };
 }
 
 /**
@@ -118,9 +144,37 @@ export function PageShell({
 	floatingBar,
 	toast,
 	sidePanel,
+	sidePanelBeside = false,
 	flushBottom = false,
 }: PageShellProps) {
+	const covered = useNarrowWindow() && Boolean(sidePanel) && !sidePanelBeside;
+	const { mainRef, panelRef } = useCoveredFocus(covered);
 	const gutter = useShellGutter(Boolean(sidebar));
+	const content = (
+		<>
+			{header}
+			{tabs && width === "content" ? (
+				<div data-slot="page-shell-tabs" className="border-line border-b pb-3">
+					{tabs}
+				</div>
+			) : (
+				tabs
+			)}
+			<div
+				data-slot="page-shell-body"
+				// 좌우 여백까지 본문 칸에 담아 `PageCanvas`가 여백을 덮을 수 있다. 내용의 자리는 같다.
+				className={cn(
+					"-mx-6 flex min-w-0 flex-1 flex-col px-6",
+					// 내용은 최대 880px(`max-w-220`)이다. 좌우 여백(24px씩)까지 품어 928px로 잰다.
+					width === "content" && "max-w-232",
+					// 끝까지 내리면 본문의 마지막 버튼이 떠 있는 막대(아래 16 + 높이 44px)에 가리지 않는다.
+					floatingBar ? "pb-20" : "pb-6",
+				)}
+			>
+				{children}
+			</div>
+		</>
+	);
 	return (
 		<div data-slot="page-shell" data-width={width} className="isolate flex h-full min-h-0 flex-1">
 			{sidebar}
@@ -128,55 +182,55 @@ export function PageShell({
 				className={cn("flex min-h-0 min-w-0 flex-1 flex-col pt-2", statusBar || flushBottom ? "pb-0" : "pb-2", gutter)}
 			>
 				<div className="relative flex min-h-0 min-w-0 flex-1 gap-2">
-					<main
-						data-slot="page-shell-main"
-						data-monti-surface="block"
-						className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-block bg-block"
-					>
+					{/* 쌓임 순서는 이 칸이 아니라 안의 판(10)과 알림(40)이 갖는다. 그래야 알림이 옆 패널(30) 위에 선다. */}
+					<div className="relative flex min-h-0 min-w-0 flex-1">
+						<main
+							ref={mainRef}
+							inert={covered}
+							data-slot="page-shell-main"
+							data-monti-surface="block"
+							className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-block bg-block"
+						>
+							<SurfaceProvider value="block">
+								<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+									<ScrollArea layout="page">{content}</ScrollArea>
+									{floatingBar ? (
+										<div
+											data-slot="page-shell-floating"
+											className="motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 bottom-4 z-30 flex justify-center duration-150 ease-out *:pointer-events-auto motion-safe:animate-in"
+										>
+											{floatingBar}
+										</div>
+									) : null}
+								</div>
+							</SurfaceProvider>
+						</main>
+						{/* 알림은 `main` 밖에 둔다. 패널이 본문을 가린 동안에도 읽히고 `되돌리기`를 누를 수 있다. */}
 						<SurfaceProvider value="block">
-							<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-								<ScrollArea layout="page">
-									{header}
-									{tabs}
-									<div
-										data-slot="page-shell-body"
-										// "full"은 좌우 여백까지 본문 칸에 담아 `PageCanvas`가 여백을 덮을 수 있다. 내용의 자리는 같다.
-										className={cn(
-											"flex min-w-0 flex-1 flex-col",
-											// 끝까지 내리면 본문의 마지막 버튼이 떠 있는 막대(아래 16 + 높이 44px)에 가리지 않는다.
-											floatingBar ? "pb-20" : "pb-6",
-											width === "content" ? "max-w-160 gap-8 pt-4" : "-mx-6 px-6",
-										)}
-									>
-										{children}
-									</div>
-								</ScrollArea>
-								{floatingBar ? (
-									<div
-										data-slot="page-shell-floating"
-										className="motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 bottom-4 z-30 flex justify-center duration-150 ease-out *:pointer-events-auto motion-safe:animate-in"
-									>
-										{floatingBar}
-									</div>
-								) : null}
-								{toast ? (
-									<div
-										data-slot="page-shell-toast"
-										className={cn(
-											"motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 z-40 flex justify-center transition-[bottom] duration-150 ease-out *:pointer-events-auto motion-safe:animate-in motion-reduce:transition-none",
-											floatingBar ? "bottom-18" : "bottom-4",
-										)}
-									>
-										{toast}
-									</div>
-								) : null}
-							</div>
+							{toast ? (
+								<div
+									data-slot="page-shell-toast"
+									className={cn(
+										"motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 z-40 flex justify-center transition-[bottom] duration-150 ease-out *:pointer-events-auto motion-safe:animate-in motion-reduce:transition-none",
+										floatingBar ? "bottom-18" : "bottom-4",
+									)}
+								>
+									{toast}
+								</div>
+							) : null}
 						</SurfaceProvider>
-					</main>
+					</div>
 					{sidePanel ? (
 						<div
+							ref={panelRef}
+							tabIndex={-1}
 							data-slot="page-shell-side-panel"
-							className="flex flex-none max-lg:absolute max-lg:inset-y-0 max-lg:end-0 max-lg:z-30 max-lg:max-w-[calc(100%-1rem)]"
+							className={cn(
+								"flex flex-none outline-none",
+								sidePanelBeside
+									? "max-lg:max-w-1/3"
+									: "max-lg:absolute max-lg:inset-y-0 max-lg:end-0 max-lg:z-30 max-lg:max-w-[calc(100%-1rem)] max-lg:rounded-block max-lg:shadow-float",
+							)}
 						>
 							{sidePanel}
 						</div>
@@ -235,12 +289,12 @@ export interface PageHeaderProps {
 }
 
 /**
- * 화면 맨 위 1줄 머리: 구분선 없이 여백과 타이포 위계로 본문과 나눈다.
+ * 화면 맨 위 1줄 머리: 구분선 없이 여백과 타이포 위계로 본문과 나눈다. 버튼이 없어도 버튼 한 줄 높이를 지켜 탭을 바꿀 때 본문이 움직이지 않는다.
  */
 export function PageHeader({ title, meta, actions }: PageHeaderProps) {
 	return (
 		<header data-slot="page-header" className="flex flex-wrap items-center justify-between gap-4">
-			<div data-slot="page-header-start" className="flex min-w-44 flex-1 items-center gap-3">
+			<div data-slot="page-header-start" className="flex min-h-8 min-w-44 flex-1 items-center gap-3">
 				<h1
 					data-slot="page-header-title"
 					className="m-0 flex min-w-0 max-w-full items-baseline gap-2.5 text-type-title"
@@ -270,17 +324,75 @@ export function PageHeader({ title, meta, actions }: PageHeaderProps) {
 export interface PageSectionProps {
 	/** 구역 제목(`이름`, `글 쓰는 방식`, `공개 주소` 등). */
 	title: ReactNode;
+	/** 오른쪽 끝에 서는 버튼 · 도구(`+ 언어 추가`, `되돌리기` · `저장`). */
+	actions?: ReactNode;
+	/** `stack`(기본)은 제목 아래에 본문을 쌓고, `split`은 제목을 왼쪽 168px 열에, 본문을 오른쪽 열에 나란히 둔다. */
+	layout?: "stack" | "split";
 	children: ReactNode;
 }
 
-/** 설정 · 도구 화면에서 항목들을 제목과 함께 묶는 세로 구역. */
-export function PageSection({ title, children }: PageSectionProps) {
+/** 설정 · 도구 화면에서 항목들을 제목과 함께 묶는 구역. */
+export function PageSection({ title, actions, layout = "stack", children }: PageSectionProps) {
+	if (layout === "split") {
+		return (
+			<SplitSection title={title} actions={actions}>
+				{children}
+			</SplitSection>
+		);
+	}
+	const heading = (
+		<h2 data-slot="page-section-title" className="m-0 min-w-0 text-type-heading">
+			{title}
+		</h2>
+	);
 	return (
 		<section data-slot="page-section" className="flex flex-col gap-3">
-			<h2 data-slot="page-section-title" className="m-0 text-type-heading">
-				{title}
-			</h2>
+			{actions ? (
+				<div className="flex min-h-8 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+					{heading}
+					<div data-slot="page-section-actions" className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+						{actions}
+					</div>
+				</div>
+			) : (
+				heading
+			)}
 			{children}
+		</section>
+	);
+}
+
+/** 두 열의 폭 · 사이 · 접히는 조건이 `RailLayout`과 같아, 레일이 있는 화면과 같은 세로축에 선다. 제목은 버튼이 있으면 버튼과, 없으면 본문의 첫 글줄과 나란하고, 접히면 `stack`과 같은 모습이다. */
+function SplitSection({ title, actions, children }: Omit<PageSectionProps, "layout">) {
+	return (
+		<section data-slot="page-section" data-layout="split" className="@container">
+			<div
+				className={cn(
+					"grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-3 lg:@md:grid-cols-[auto_minmax(0,1fr)] lg:@md:gap-x-8",
+					!actions && "lg:@md:items-baseline",
+				)}
+			>
+				<h2
+					data-slot="page-section-title"
+					className={cn("m-0 min-w-0 text-type-heading lg:@md:w-42", actions && "self-center")}
+				>
+					{title}
+				</h2>
+				{actions ? (
+					<div
+						data-slot="page-section-actions"
+						className="flex min-h-8 min-w-0 flex-wrap items-center justify-end gap-2"
+					>
+						{actions}
+					</div>
+				) : null}
+				<div
+					data-slot="page-section-body"
+					className="col-span-2 flex min-w-0 flex-col gap-3 lg:@md:col-span-1 lg:@md:col-start-2"
+				>
+					{children}
+				</div>
+			</div>
 		</section>
 	);
 }

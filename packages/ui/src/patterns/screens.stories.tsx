@@ -775,8 +775,8 @@ function SettingsScreen() {
 	return (
 		<Workspace ai={ai}>
 			<PageShell
-				sidebar={<DemoSidebar active="settings" />}
 				width="content"
+				sidebar={<DemoSidebar active="settings" />}
 				header={
 					<PageHeader
 						title="설정"
@@ -802,41 +802,43 @@ function SettingsScreen() {
 					</Tabs>
 				}
 			>
-				<PageSection title="이름">
-					<Field label="사이트 이름" proposal={DEMO_PROPOSAL}>
-						<Input
-							value="example.dev"
-							onChange={() => {}}
-							diff={
-								<>
-									<DiffRemoved>내 블로그</DiffRemoved> <DiffAdded>example.dev</DiffAdded>
-								</>
-							}
-						/>
-					</Field>
-				</PageSection>
-				<PageSection title="글 쓰는 방식">
-					<Field label="말투와 규칙">
-						<Textarea
-							rows={4}
-							defaultValue={
-								"'~다'체로 쓴다. 한 문장은 짧게, 영어 낱말은 꼭 필요할 때만.\n코드 이름과 제품 이름은 옮기지 않고 그대로 둔다."
-							}
-						/>
-					</Field>
-				</PageSection>
-				<PageSection title="공개 주소">
-					<Field label="주소에 언어 표시">
-						<Select
-							aria-label="주소에 언어 표시"
-							defaultValue="translated"
-							options={[
-								{ value: "translated", label: "번역만" },
-								{ value: "always", label: "항상" },
-							]}
-						/>
-					</Field>
-				</PageSection>
+				<div className="flex max-w-160 flex-col gap-8 pt-4">
+					<PageSection title="이름">
+						<Field label="사이트 이름" proposal={DEMO_PROPOSAL}>
+							<Input
+								value="example.dev"
+								onChange={() => {}}
+								diff={
+									<>
+										<DiffRemoved>내 블로그</DiffRemoved> <DiffAdded>example.dev</DiffAdded>
+									</>
+								}
+							/>
+						</Field>
+					</PageSection>
+					<PageSection title="글 쓰는 방식">
+						<Field label="말투와 규칙">
+							<Textarea
+								rows={4}
+								defaultValue={
+									"'~다'체로 쓴다. 한 문장은 짧게, 영어 낱말은 꼭 필요할 때만.\n코드 이름과 제품 이름은 옮기지 않고 그대로 둔다."
+								}
+							/>
+						</Field>
+					</PageSection>
+					<PageSection title="공개 주소">
+						<Field label="주소에 언어 표시">
+							<Select
+								aria-label="주소에 언어 표시"
+								defaultValue="translated"
+								options={[
+									{ value: "translated", label: "번역만" },
+									{ value: "always", label: "항상" },
+								]}
+							/>
+						</Field>
+					</PageSection>
+				</div>
 			</PageShell>
 		</Workspace>
 	);

@@ -4,14 +4,20 @@ import { cn } from "../lib/utils.ts";
 // 읽기만 하는 값과, 그 값 · 입력칸을 묶는 구역.
 
 export interface DetailListProps {
+	/** `panel`(기본)은 촘촘히 쌓고, `page`는 화면 본문의 폭에 가는 선으로 나눈 44px 줄로 편다. */
+	fit?: "panel" | "page";
 	/** `DetailItem`들. */
 	children: ReactNode;
 }
 
 /** 이름과 값이 나란히 선 읽기 전용 목록. */
-export function DetailList({ children }: DetailListProps) {
+export function DetailList({ fit = "panel", children }: DetailListProps) {
 	return (
-		<dl data-slot="detail-list" className="m-0 flex flex-col gap-2">
+		<dl
+			data-slot="detail-list"
+			data-fit={fit}
+			className={cn("group/details m-0 flex flex-col", fit === "panel" ? "gap-2" : "divide-y divide-line")}
+		>
 			{children}
 		</dl>
 	);
@@ -24,11 +30,13 @@ export interface DetailItemProps {
 	children: ReactNode;
 }
 
-/** 읽기 전용 값 한 줄. 이름 칸은 64px이고, 긴 값은 줄을 바꾼다. */
+/** 읽기 전용 값 한 줄. 이름 칸은 64px(화면 본문에서는 128px)이고, 긴 값은 줄을 바꾼다. */
 export function DetailItem({ label, mono = false, children }: DetailItemProps) {
 	return (
-		<div data-slot="detail-item" className="flex gap-3">
-			<dt className="w-16 flex-none font-medium text-ink-soft text-type-label leading-5">{label}</dt>
+		<div data-slot="detail-item" className="flex gap-3 group-data-[fit=page]/details:py-3">
+			<dt className="w-16 flex-none font-medium text-ink-soft text-type-label leading-5 group-data-[fit=page]/details:w-32">
+				{label}
+			</dt>
 			<dd
 				className={cn(
 					"wrap-anywhere m-0 min-w-0 text-ink",
@@ -78,7 +86,7 @@ export function StackSection({ title, layout = "column", children }: StackSectio
 			data-slot="stack-section"
 			className={cn("flex", layout === "row" ? "min-h-8 items-center justify-between gap-3" : "flex-col gap-4")}
 		>
-			{title === undefined ? null : <h3 className="m-0 flex-none font-bold text-ink text-type-label">{title}</h3>}
+			{title === undefined ? null : <h3 className="m-0 flex-none text-ink text-type-heading">{title}</h3>}
 			{children}
 		</section>
 	);

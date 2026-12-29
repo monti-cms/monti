@@ -6,7 +6,7 @@
 |---|---|---|
 | 초기 진입 가드 | 보호 화면(`AdminFrame`) 진입 시 `session.get()`을 먼저 확인하고, 관리자 세션이 확인된 뒤에만 사이드바와 화면 본문을 연다. 미인증(`{ admin: null }`)이면 현재 경로와 쿼리를 `next`에 담아 `/sign-in`으로 이동(`replace: true`)한다 | 확인 완료 전 `session.get` 외 어떤 보호 API도 미호출, 초기 `session.get` 오류 시 로그인 화면으로 보내지 않고 `AuthShell` 안에 오류 안내와 `다시 시도` 제공 |
 | 세션 만료 · 로그아웃 | 인증된 상태에서 보호 API(플러그인 API 포함)가 `UNAUTHORIZED`로 실패하면 `session.get`을 다시 조회한다. 세션이 `{ admin: null }`로 만료되면 로그인 화면으로 이동하되 편집기의 미저장 변경 이탈 확인 창을 존중한다. 로그아웃(`signOut`)은 `session.delete` 성공 뒤 보호 화면이 내려간 다음 보호 쿼리 캐시를 지운다 | 만료 시 이동이 확정될 때까지 보호 화면 언마운트 금지, 미저장 확인 창 취소 후 중복 재이동 차단 및 다른 화면 이동 시 로그인으로 전환, 백그라운드 `session.get` 재조회 실패 시 작업 화면 유지, `session.delete` 실패 시 캐시·화면 유지, 로그아웃 후 보호 API 재호출 없음 |
-| 플러그인 페이지 · 도구 · 설정 라우팅 | 등록된 플러그인의 `pages`를 사이드바에 등록 순서대로 표시하고(`useBadge` 동적 배지 포함) 클릭 시 `/p/$plugin/$page`에서 열며, 도구 화면은 `/tools/keys` · `/tools/templates`와 플러그인 `toolsTabs`(`"/tools/$plugin/$tab"`)를, 설정 화면은 `/settings/site` · `/settings/languages` · `/settings/collections`(`?new=collection`) · `/settings/collections/$collection`(`?view=info`, `?field=...`, `?new=field&in=...`) · `/settings/admin`과 플러그인 `settingsTabs`(`"/settings/$plugin/$tab"`)를 탭 줄에 표시하고 템플릿 편집기는 `/tools/templates/new` · `/tools/templates/$id`에 연결한다 | 사이드바 활성 키를 `p:<routeKey>` · `tools` · `settings`로 구분, 사이드바 하단 임시 화면 모드 전환 제거, 사이트 이름 및 컬렉션 변경 시 사이드바 즉시 갱신, `/`와 `/c`는 인증 확인 뒤 스키마의 첫 컬렉션(없으면 `/settings/collections`)으로 이동, `/tools`와 알 수 없는 1단 도구 주소는 `/tools/keys`로 이동, `/settings`와 알 수 없는 1단 설정 주소는 `/settings/site`로 이동, `/settings/collections`는 첫 컬렉션(`/settings/collections/$collection`)으로 이동(없는 컬렉션은 첫 컬렉션으로, 없는 필드·잘못된 검색값·운영 서버 생성 주소는 편집/생성 패널 없이 목록 표시), 인코딩된 `/settings/%63ollections/posts` 포함 알 수 없는 플러그인 페이지·도구 탭·설정 탭·3단 이상 추가 세그먼트·잘못 인코딩된 경로는 크래시 없이 안내 문구(`페이지를 찾을 수 없어요`) 표시 및 상태 줄 맥락 `{ screen: "other" }` 초기화, 콜론 키가 겹치는 플러그인 탭 포함 오류 경계 분리 및 초기화, 템플릿 편집기 및 설정 사이트·컬렉션 탭 미저장 이탈 보호 및 세션 만료 범위 확장(`view`·`field`·`new`·`in`), 플러그인 도구 탭 인증 만료 시 현재 경로를 `next`에 담아 로그인 이동, 설정 > 관리자 탭 로그아웃 시 진행 중 보호 조회와 겹쳐도 `/sign-in` 이동 및 보호 캐시 정리·보호 API 재호출 없음 |
+| 플러그인 페이지 · 도구 · 설정 라우팅 | 등록된 플러그인의 `pages`를 사이드바에 등록 순서대로 표시하고(`useBadge` 동적 배지 포함) 클릭 시 `/p/$plugin/$page`에서 열며, 도구 화면은 `/tools/keys` · `/tools/templates`와 플러그인 `toolsTabs`(`"/tools/$plugin/$tab"`)를, 설정 화면은 `/settings/site` · `/settings/languages` · `/settings/collections`(`?new=collection`) · `/settings/collections/$collection`(기본 `기본` 보기, `?view=fields`, `?field=...`, `?new=field&in=...`) · `/settings/admin`과 플러그인 `settingsTabs`(`"/settings/$plugin/$tab"`)를 탭 줄에 표시하고 템플릿 편집기는 `/tools/templates/new` · `/tools/templates/$id`에 연결한다 | 사이드바 활성 키를 `p:<routeKey>` · `tools` · `settings`로 구분, 사이드바 하단 임시 화면 모드 전환 제거, 사이트 이름 및 컬렉션 서버 저장 성공 시 사이드바 즉시 갱신, `/`와 `/c`는 인증 확인 뒤 스키마의 첫 컬렉션(없으면 `/settings/collections`)으로 이동, `/tools`와 알 수 없는 1단 도구 주소는 `/tools/keys`로 이동, `/settings`와 알 수 없는 1단 설정 주소는 `/settings/site`로 이동, `/settings/collections`는 첫 컬렉션(`/settings/collections/$collection`)으로 이동해 `기본` 보기를 표시(없는 컬렉션은 첫 컬렉션으로, 없는 필드·운영 서버 생성 주소는 패널 없이 해당 보기 표시, 잘못된 검색값만 있으면 `기본` 보기를 열고 유효한 `field`·`new=field`가 함께 있으면 `필드` 보기를 우선), 인코딩된 `/settings/%63ollections/posts` 포함 알 수 없는 플러그인 페이지·도구 탭·설정 탭·3단 이상 추가 세그먼트·잘못 인코딩된 경로는 크래시 없이 안내 문구(`페이지를 찾을 수 없어요`) 표시 및 상태 줄 맥락 `{ screen: "other" }` 초기화, 콜론 키가 겹치는 플러그인 탭 포함 오류 경계 분리 및 초기화, 템플릿 편집기 및 설정 통합 초안 미저장 이탈 보호(설정 화면 밖 이동 및 세션 만료 시, `view`·`field`·`new`·`in` 보존), 플러그인 도구 탭 인증 만료 시 현재 경로를 `next`에 담아 로그인 이동, 설정 > 관리자 탭 로그아웃 시 진행 중 보호 조회와 겹쳐도 `/sign-in` 이동 및 보호 캐시 정리·보호 API 재호출 없음 |
 | HTTP 서버 연결 · 브라우저 라우팅 (`MontiAdmin`) | 공개 `<MontiAdmin />` 진입점은 별도 주소가 없으면 기본 `/api` 경로의 HTTP 어댑터(`createHttpAdminClient`)와 기본 `PUT` 파일 전송기(`putFile`)로 실제 서버에 연결하고, 기본적으로 `basePath`(기본 `"/admin"`) 아래 브라우저 경로 라우팅(`createAdminBrowserHistory`, 해시 없음)을 사용한다. `baseUrl`·`basePath`·`credentials`·`headers`·`fetch`·`transport`·`plugins`를 받아 코어·플러그인 API와 미디어 업로드를 처리한다(로컬 데모 `MontiAdminDemo`와 카탈로그 스토리는 `createAdminHashHistory`를 명시 주입) | 기본 쿠키 정책 `"same-origin"` 및 기본 경로 `"/admin"` 적용, 지정한 `baseUrl`·`basePath`·`credentials`·`headers`로 코어·플러그인 요청·경로 처리, 지정한 `baseUrl`의 보호 HTTP 요청 `401` 시 해당 주소의 `session` 재조회 후 로그인 이동, `transport` 미지정 시 `putFile`·지정 시 주입 전송기 사용, 동일 연결 설정에서 콜백 참조 변경 시 재인증·화면 초기화 금지, `baseUrl`·`basePath`·`credentials` 변경 시 이전 세션·라우터 격리, 잘못된 `basePath` 거절, 호스트 `replaceState`/`pushState` 커밋 중 경고 차단, 공개 진입점의 데모 코드 미포함(`.dependency-cruiser.cjs` 강제) |
 
 > **공통 계약**:
@@ -15,7 +15,7 @@
 > - **보호 API `UNAUTHORIZED` 감지**: `AdminFrame`이 마운트된 동안 코어 클라이언트와 `AdminPluginApi`를 포함한 보호 호출이 `UNAUTHORIZED`로 실패하면(`session` 리소스 제외) `session.get`을 무효화해 만료 여부를 즉시 확인한다.
 > - **로그아웃 계약**: `설정 > 관리자` 탭의 `로그아웃` 버튼이 `entities/session`의 `signOut(client, queryClient)`를 호출한다. `signOut`은 `session.delete` 성공 뒤 진행 중인 쿼리를 취소하고 세션 캐시를 `{ admin: null }`로 바꾼다. 다른 보호 쿼리 캐시는 보호 화면이 내려간 뒤(활성 옵저버가 없는 시점) 제거해 불필요한 보호 API 재호출을 막는다. `session.delete`가 실패하면 세션 캐시와 보호 캐시를 건드리지 않는다.
 > - **복귀 주소 생성**: `signInNextOf`는 `safeNextPath`와 같은 규칙을 공유하며, 결과가 `"/"`이면 `undefined`를 돌려 `next`를 생략한다.
-> - **플러그인 페이지 · 도구 · 설정 경로와 맥락**: 라우터 상대 경로 기준으로 플러그인 페이지는 `/p/$plugin/$page`, 도구 화면은 `/tools/keys` · `/tools/templates` · `/tools/$plugin/$tab`, 설정 화면은 `/settings/site` · `/settings/languages` · `/settings/collections` · `/settings/collections/$collection` · `/settings/admin` · `/settings/$plugin/$tab` 아래에 마운트된다. `/`와 `/c`는 `SessionGuard`의 인증 확인이 끝난 뒤에만 `schema.get`을 조회해 스키마의 첫 번째 컬렉션(`/c/$collection`)으로 이동하며, 스키마에 컬렉션이 하나도 없으면 `/settings/collections`로 이동한다(미인증 상태에서는 `schema.get`을 호출하지 않는다). `/tools`와 등록되지 않은 1단 도구 주소(`/tools/unknown`)는 `/tools/keys`로, `/settings`와 등록되지 않은 1단 설정 주소(`/settings/unknown`)는 `/settings/site`로 이동한다. `/settings/collections`는 첫 번째 컬렉션(`/settings/collections/$collection`)으로 이동하며, 개발 서버의 `?new=collection`이거나 스키마에 컬렉션이 없으면 그대로 표시한다. `collections`는 플러그인 예약 이름이므로 `settings/collections/$collection`은 정적 경로로 매칭되고, 인코딩된 `/settings/%63ollections/posts`처럼 플러그인 경로로 해석되는 주소는 미등록 플러그인 탭(`페이지를 찾을 수 없어요`)으로 처리한다. `collections/$collection`은 `view=info`, `field=<path>`, `new=field`(+ `in=<parent>.<branch>`) 검색 파라미터를 받으며, 알 수 없는 컬렉션은 첫 번째 컬렉션(없으면 빈 안내)으로 이동하고, 알 수 없는 `field`·잘못된 파라미터·운영 서버에서의 생성 파라미터(`?new=collection`, `?new=field`)는 생성/편집 패널을 열지 않고 목록을 표시한다. 등록되지 않은 2단 플러그인 도구 탭(`/tools/unknown/tab`)과 설정 탭(`/settings/unknown/tab`)은 각 화면의 탭 줄을 유지한 채 `페이지를 찾을 수 없어요`를 표시하며, 3단 이상 추가 세그먼트나 잘못된 `%` 인코딩 경로(`/settings/collections/%E0%A4%A` 포함)는 루트 안내 화면(`페이지를 찾을 수 없어요`)으로 처리한다. 유효한 경로와 등록되지 않은 경로 모두 `useStatusBarContext({ screen: "other" })`를 설정해 직전 화면(예: 편집기)의 맥락이 남지 않게 한다. 템플릿 편집기(`/tools/templates/new`, 인코딩된 `%6Eew` 포함, `/tools/templates/$id`)와 설정 화면(`/settings/$tab`, `/settings/collections/$collection`)은 저장하지 않은 변경 이탈 보호(`useUnsavedRouteGuard`)를 공유하며, `SessionGuard`의 `editorScopeOf`는 `view` · `field` · `new` · `in`도 포함해 세션 만료 뒤 다른 필드·보기로 옮길 때 보호 API를 더 호출하지 않고 현재 경로를 `next`에 담아 로그인 화면으로 보낸다.
+> - **플러그인 페이지 · 도구 · 설정 경로와 맥락**: 라우터 상대 경로 기준으로 플러그인 페이지는 `/p/$plugin/$page`, 도구 화면은 `/tools/keys` · `/tools/templates` · `/tools/$plugin/$tab`, 설정 화면은 `/settings/site` · `/settings/languages` · `/settings/collections` · `/settings/collections/$collection` · `/settings/admin` · `/settings/$plugin/$tab` 아래에 마운트된다. `/`와 `/c`는 `SessionGuard`의 인증 확인이 끝난 뒤에만 `schema.get`을 조회해 스키마의 첫 번째 컬렉션(`/c/$collection`)으로 이동하며, 스키마에 컬렉션이 하나도 없으면 `/settings/collections`로 이동한다(미인증 상태에서는 `schema.get`을 호출하지 않는다). `/tools`와 등록되지 않은 1단 도구 주소(`/tools/unknown`)는 `/tools/keys`로, `/settings`와 등록되지 않은 1단 설정 주소(`/settings/unknown`)는 `/settings/site`로 이동한다. `/settings/collections`는 첫 번째 컬렉션(`/settings/collections/$collection`)으로 이동하며, 개발 서버의 `?new=collection`이거나 스키마에 컬렉션이 없으면 그대로 표시한다. `collections`는 플러그인 예약 이름이므로 `settings/collections/$collection`은 정적 경로로 매칭되고, 인코딩된 `/settings/%63ollections/posts`처럼 플러그인 경로로 해석되는 주소는 미등록 플러그인 탭(`페이지를 찾을 수 없어요`)으로 처리한다. `collections/$collection`은 쿼리가 없으면 `기본` 보기를 열고, `view=fields`, `field=<path>`, `new=field`(+ `in=<parent>.<branch>`) 검색 파라미터를 받으면 `필드` 보기를 연다(유효한 `field`나 `new=field`가 잘못된 `view`와 섞여 있어도 `필드` 보기가 우선한다). 알 수 없는 컬렉션은 첫 번째 컬렉션(없으면 빈 안내)으로 이동하고, 알 수 없는 `field`나 운영 서버의 `?new=field`는 패널 없이 `필드` 목록을, `field`·`new=field` 없이 잘못된 파라미터만 있거나 운영 서버의 `?new=collection`은 생성/편집 패널 없이 `기본` 보기를 표시한다. `필드` 보기에서 패널을 닫거나 열린 필드를 삭제하면 `?view=fields`를 유지해 `기본` 보기로 튀지 않는다. 등록되지 않은 2단 플러그인 도구 탭(`/tools/unknown/tab`)과 설정 탭(`/settings/unknown/tab`)은 각 화면의 탭 줄을 유지한 채 `페이지를 찾을 수 없어요`를 표시하며, 3단 이상 추가 세그먼트나 잘못된 `%` 인코딩 경로(`/settings/collections/%E0%A4%A` 포함)는 루트 안내 화면(`페이지를 찾을 수 없어요`)으로 처리한다. 유효한 경로와 등록되지 않은 경로 모두 `useStatusBarContext({ screen: "other" })`를 설정해 직전 화면(예: 편집기)의 맥락이 남지 않게 한다. 템플릿 편집기(`/tools/templates/new`, 인코딩된 `%6Eew` 포함, `/tools/templates/$id`)와 설정 화면(`/settings/*` 통합 초안)은 저장하지 않은 변경 이탈 보호(`useUnsavedRouteGuard`)를 공유하며, 설정 통합 초안의 세션 만료 보호 범위(`editorScopeOf`)는 `/settings` 전체를 한 작업 범위로 묶어 설정 밖 경로(`/media` 등)로 옮길 때 보호 API를 더 호출하지 않고 이동 대상 경로를 `next`에 담아 로그인 화면으로 보낸다(설정 안에서 아직 초안에 넣지 않은 `새 컬렉션` · `새 필드` 생성 폼을 떠날 때는 별도 이탈 확인이 동작한다).
 > - **실제 HTTP 진입점과 브라우저 경로 라우팅 (`MontiAdmin`)**: 공개 `<MontiAdmin />`은 기본적으로 `createHttpAdminClient({ baseUrl, fetch, credentials, headers })`, `transport ?? putFile`, 그리고 `basePath`(기본 `"/admin"`) 기반의 **브라우저 경로 라우터(`createAdminBrowserHistory`)**를 사용한다(`/admin/c/posts`, `/admin/media`, `/admin/p/ai/agent`, `/admin/sign-in`). `basePath`는 끝 슬래시를 제거하고 `""`·`"/"`는 루트 마운트로 처리하며, 비선행 슬래시·`//`·`\`·`?`·`#`·제어 문자·잘못된 `%` 인코딩·원문 또는 퍼센트 인코딩된 점 세그먼트(`.`/`..`)가 포함되면 생성 시 거절한다. `src/index.ts`와 `src/app/monti-admin.tsx`는 직접·간접 의존을 포함해 `src/fixtures/`·`src/shared/api/memory-client.ts`·`src/app/monti-admin-demo.tsx`에 도달하지 않으며 이를 `.dependency-cruiser.cjs`(`reachable` 규칙)로 강제한다. 로컬 데모(`pnpm --filter @monti-cms/admin dev`)와 카탈로그 스토리는 내부 `MontiAdminDemo`와 `createAdminHashHistory`를 명시적으로 사용해 해시 주소(`#/...`)로 동작한다. 동일한 `baseUrl`·`basePath`·`credentials`에서 `fetch`·`headers`·`transport`·`plugins`의 새 참조로 다시 렌더링되어도 클라이언트·쿼리 캐시·화면을 초기화하지 않고 다음 요청부터 최신 콜백을 사용한다. 반면 `baseUrl`·`basePath`·`credentials`가 바뀌면 새 라우터·클라이언트·쿼리 캐시로 즉시 전환한다.
 
 ---
@@ -420,12 +420,12 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-APP-32</code></strong> <code>[story]</code> 설정 컬렉션 기본 주소로 들어가면 첫 컬렉션이 열리고 설정 메뉴가 활성 상태가 된다</summary>
+<summary><strong><code>ADM-APP-32</code></strong> <code>[story]</code> 설정 컬렉션 기본 주소로 들어가면 첫 컬렉션의 기본 보기가 열리고 설정 메뉴가 활성 상태가 된다</summary>
 
 - **전제**: 인증된 앱 스키마에 `posts`와 `tags` 컬렉션이 순서대로 있다
-- **행동**: `#/settings/collections`로 진입한다
+- **행동**: 라우터 상대 경로 `/settings/collections`로 진입한다
 - **결과**:
-  - `ADM-APP-32.1` 주소가 `/settings/collections/posts`로 이동한다
+  - `ADM-APP-32.1` 주소가 `/settings/collections/posts`로 이동하고 `posts`의 `기본` 보기가 표시된다
   - `ADM-APP-32.2` `컬렉션` 탭과 사이드바의 `설정` 메뉴가 활성 상태(`aria-current="page"`)다
 
 </details>
@@ -442,13 +442,13 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-APP-37</code></strong> <code>[story]</code> 없는 컬렉션 주소로 들어가면 첫 번째 컬렉션으로 이동한다</summary>
+<summary><strong><code>ADM-APP-37</code></strong> <code>[story]</code> 없는 컬렉션 주소로 들어가면 첫 번째 컬렉션의 기본 보기로 이동한다</summary>
 
 - **전제**: 인증된 앱 스키마에 `posts`와 `tags`가 순서대로 있다
-- **행동**: `#/settings/collections/missing`으로 진입한다
+- **행동**: 라우터 상대 경로 `/settings/collections/missing`으로 진입한다
 - **결과**:
   - `ADM-APP-37.1` 주소가 `/settings/collections/posts`로 이동한다
-  - `ADM-APP-37.2` `posts` 필드 목록이 표시된다
+  - `ADM-APP-37.2` `posts`의 `기본` 보기가 표시된다
 
 </details>
 
@@ -463,23 +463,25 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-APP-46</code></strong> <code>[story]</code> 잘못된 컬렉션 검색값으로 들어가면 오류 없이 컬렉션 필드 목록을 연다</summary>
+<summary><strong><code>ADM-APP-46</code></strong> <code>[story]</code> 잘못된 컬렉션 검색값은 기본 보기로 열고 유효한 필드·생성 쿼리는 필드 보기를 우선하며 패널을 닫아도 필드 보기를 유지한다</summary>
 
-- **전제**: 인증된 앱 스키마에 `posts`가 있다
-- **행동**: `#/settings/collections/posts?view=invalid&new=unknown`으로 진입한다
+- **전제**: 인증된 개발 서버(`dev: true`) 앱 스키마에 `posts`(필드 `title` 포함)가 있다
+- **행동**: 라우터 상대 경로 ① `/settings/collections/posts?view=invalid&new=unknown`, ② `/settings/collections/posts?view=invalid&field=title`, ③ `/settings/collections/posts?view=invalid&new=field`를 차례로 연 뒤, ③에서 열린 `새 필드` 패널의 닫기 버튼을 클릭한다
 - **결과**:
-  - `ADM-APP-46.1` 오른쪽 상세 패널과 기본 보기 없이 `posts` 필드 목록이 표시된다
+  - `ADM-APP-46.1` 첫 주소에서는 오른쪽 상세 패널과 오류 없이 `posts`의 `기본` 보기가 표시된다
+  - `ADM-APP-46.2` 두 번째 주소에서는 `field`가 우선해 `필드` 보기와 `title` 상세 패널이 열린다
+  - `ADM-APP-46.3` 세 번째 주소에서는 `new=field`가 우선해 `필드` 보기와 `새 필드` 패널이 열리고, 패널을 닫으면 주소가 `/settings/collections/posts?view=fields`가 되며 `필드` 보기가 유지된다
 
 </details>
 
 <details>
-<summary><strong><code>ADM-APP-42</code></strong> <code>[story]</code> 운영 서버에서 컬렉션 생성 주소로 직접 들어가도 생성 폼을 열지 않고 읽기 전용 목록을 표시한다</summary>
+<summary><strong><code>ADM-APP-42</code></strong> <code>[story]</code> 운영 서버에서 컬렉션 생성 주소로 직접 들어가도 생성 폼을 열지 않고 읽기 전용 기본 보기를 표시한다</summary>
 
 - **전제**: 인증된 운영 서버(`dev: false`) 앱 스키마에 `posts`가 있다
-- **행동**: `#/settings/collections?new=collection`으로 진입한다
+- **행동**: 라우터 상대 경로 `/settings/collections?new=collection`으로 진입한다
 - **결과**:
   - `ADM-APP-42.1` 새 컬렉션 생성 폼이 열리지 않는다
-  - `ADM-APP-42.2` `posts` 컬렉션이 읽기 전용으로 표시된다
+  - `ADM-APP-42.2` `posts`의 `기본` 보기가 읽기 전용으로 표시된다
 
 </details>
 
@@ -505,10 +507,10 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-APP-33</code></strong> <code>[story]</code> 설정 컬렉션에서 새 컬렉션을 만들면 사이드바에 즉시 추가된다</summary>
+<summary><strong><code>ADM-APP-33</code></strong> <code>[story]</code> 설정 컬렉션에서 새 컬렉션을 만들어 저장하면 사이드바에 즉시 추가된다</summary>
 
 - **전제**: 인증된 개발 서버(`dev: true`) 앱의 `#/settings/collections/posts` 화면이 열려 있다
-- **행동**: 새 컬렉션 `notices`(이름 `"공지"`)를 만들어 저장한다
+- **행동**: 새 컬렉션 `notices`(이름 `"공지"`)를 초안에 추가한 뒤 설정 헤더 우측의 `저장` 버튼을 클릭한다
 - **결과**:
   - `ADM-APP-33.1` 사이드바에 `공지` 메뉴가 추가된다
   - `ADM-APP-33.2` 주소가 `/settings/collections/notices`로 바뀐다
@@ -516,10 +518,10 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-APP-38</code></strong> <code>[story]</code> 설정 컬렉션에서 컬렉션을 삭제하면 사이드바에서 즉시 사라진다</summary>
+<summary><strong><code>ADM-APP-38</code></strong> <code>[story]</code> 설정 컬렉션에서 컬렉션을 삭제해 저장하면 사이드바에서 즉시 사라진다</summary>
 
-- **전제**: 인증된 개발 서버(`dev: true`) 앱의 `#/settings/collections/tags?view=info` 화면이 열려 있다
-- **행동**: `tags` 컬렉션 삭제 확인 대화창에서 승인한다
+- **전제**: 인증된 개발 서버(`dev: true`) 앱의 라우터 상대 경로 `/settings/collections/tags`(`기본` 보기) 화면이 열려 있다
+- **행동**: `tags`의 컬렉션 삭제 버튼을 눌러 초안에서 제외한 뒤 설정 헤더 우측의 `저장` 버튼을 누르고 확인 대화창에서 승인한다
 - **결과**:
   - `ADM-APP-38.1` 사이드바에서 `tags` 메뉴가 사라진다
   - `ADM-APP-38.2` 주소가 남은 첫 컬렉션(`/settings/collections/posts`)으로 이동한다
@@ -569,13 +571,13 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-APP-40</code></strong> <code>[story]</code> 설정 컬렉션 편집 중 세션이 만료되어 확인 창을 취소한 뒤 다른 필드로 옮기면 로그인 화면으로 이동한다</summary>
+<summary><strong><code>ADM-APP-40</code></strong> <code>[story]</code> 설정 통합 초안 편집 중 세션이 만료되어 확인 창을 취소한 뒤 다른 화면으로 옮기면 로그인 화면으로 이동한다</summary>
 
 - **전제**: 인증된 개발 서버(`dev: true`) 앱에서 `#/settings/collections/posts?field=title` 화면을 열어 이름을 수정해 저장하지 않은 상태이고, `session.get`이 `{ admin: null }`로 바뀌어 뜬 이탈 확인 창을 취소했다
-- **행동**: 목록에서 `kind` 필드를 클릭해 이탈 확인 창에서 나가기를 승인한다
+- **행동**: 사이드바에서 `미디어` 항목을 클릭해 이탈 확인 창에서 나가기를 승인한다
 - **결과**:
-  - `ADM-APP-40.1` 이동 대상 경로(`/settings/collections/posts?field=kind`)를 `next`에 담아 `/sign-in`으로 이동한다
-  - `ADM-APP-40.2` 필드 이동을 승인한 시점부터 추가 보호 API가 호출되지 않는다
+  - `ADM-APP-40.1` 이동 대상 경로(`/media`)를 `next`에 담아 `/sign-in`으로 이동한다
+  - `ADM-APP-40.2` 이동을 승인한 시점부터 추가 보호 API가 호출되지 않는다
 
 </details>
 

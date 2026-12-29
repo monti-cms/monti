@@ -1,4 +1,14 @@
-import { EmptyState, MontiMotion, PageCanvas, PageShell, Tab, TabList, Tabs, Toast } from "@monti-cms/ui";
+import {
+	EmptyState,
+	MontiMotion,
+	PageCanvas,
+	PageShell,
+	type PageShellProps,
+	Tab,
+	TabList,
+	Tabs,
+	Toast,
+} from "@monti-cms/ui";
 import type { ReactNode } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { usePluginApi } from "../api/plugin-api.ts";
@@ -35,7 +45,6 @@ export function findActivePluginTab<T extends string, P extends PluginPageSpec>(
 
 /** 도구·설정 화면의 공통 탭 Shell(내장 탭 + 플러그인 탭 + 공지 토스트). */
 export function PluginTabbedShell<T extends string, P extends PluginPageSpec>({
-	width,
 	header,
 	activeTab,
 	builtinTabs,
@@ -43,9 +52,9 @@ export function PluginTabbedShell<T extends string, P extends PluginPageSpec>({
 	onSelectTab,
 	noticeMessage,
 	sidePanel,
+	width,
 	children,
 }: {
-	width: "content" | "full";
 	header: ReactNode;
 	activeTab: PageTabSelection<T>;
 	builtinTabs: readonly BuiltinTabOption<T>[];
@@ -54,12 +63,14 @@ export function PluginTabbedShell<T extends string, P extends PluginPageSpec>({
 	noticeMessage: string | undefined;
 	/** 본문 오른쪽에 서는 패널. */
 	sidePanel?: ReactNode;
+	/** 화면의 폭(`PageShell`). 생략하면 폭을 다 쓴다. */
+	width?: PageShellProps["width"];
 	children: ReactNode;
 }) {
 	return (
 		<PageShell
-			width={width}
 			flushBottom
+			width={width}
 			sidePanel={sidePanel}
 			header={header}
 			tabs={

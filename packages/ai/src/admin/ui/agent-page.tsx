@@ -104,6 +104,7 @@ export function AgentPage() {
 					}
 				/>
 			}
+			sidePanelBeside
 			sidePanel={
 				<FloatingPanel title={m.history} width="sm">
 					<ConversationHistory deletable />

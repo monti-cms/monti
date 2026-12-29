@@ -6,6 +6,8 @@ When you are the PM drafting acceptance conditions for the owner to approve: fol
 
 When delegating implementation as PM, state the goal, locked acceptance conditions, design/Storybook references, and boundaries/constraints—do not micromanage file/class layout or forbid reusing existing components. Let the implementer make technical decisions and report host blockers instead. Never bypass or hand-rebuild an existing `@monti-cms/ui` Storybook pattern to work around a host wrapper: extend the host contract so the reference component is used as designed.
 
+Any UI change in `@monti-cms/ui`, `@monti-cms/admin`, or an admin plugin UI must go through the separate-model 3-pass real-browser audit (`docs/refactor/admin.md` §6 and `.agents/skills/admin-ui/SKILL.md`: `1440×900`, `1152×720`, `900×800`, blind task walkthrough, and Spec/UX Defect callouts) before handoff.
+
 Docs under `docs/`, code comments, test titles and error messages are written in Korean: the owner reads and approves them and writes the code in Korean. Code names, file paths, tokens and commands in them stay as they are in the code. Commit messages and PR titles and descriptions are in English (commitlint enforces it). A `README.md` stays in English with its `README.ko.md` in Korean; when a `README.md` changes, update its `README.ko.md` in the same change. English comments and titles already in the code stay as they are until that code is touched.
 
 Commit messages and PR titles follow Conventional Commits (`type(scope): subject`). The scopes are in `commitlint.config.mjs`; a new package adds its own.

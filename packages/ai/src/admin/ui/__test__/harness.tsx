@@ -82,8 +82,15 @@ export function open(plugin: AdminPlugin, view: View, language: AdminPluginApi["
 		root.unmount();
 		container.remove();
 	});
+	/** 세션이 끝난 호스트처럼 보호된 화면을 내리고 그 캐시를 비운다. 다음 세션은 `show`로 시작한다. */
+	const endSession = async () => {
+		root.render(null);
+		await vi.waitUntil(() => container.childElementCount === 0);
+		await settle();
+		queryClient.removeQueries({ type: "inactive", predicate: (query) => query.queryKey[0] !== "session" });
+	};
 	show(view);
-	return { badges, invalidate, listKeys, navigate, onClose, show };
+	return { badges, endSession, invalidate, listKeys, navigate, onClose, queryClient, show };
 }
 
 /** 이름이 같은 단추. */

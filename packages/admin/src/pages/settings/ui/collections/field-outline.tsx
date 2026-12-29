@@ -15,6 +15,7 @@ import {
 import { ArrowDown, ArrowUp, Ellipsis, Plus, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
+import { representativeTextFieldKey } from "../../../../shared/lib/entry-title.ts";
 import { SortableArea, useSortableItem } from "../../../../shared/ui/sortable.tsx";
 import { type Collections, type FieldPlace, fieldAt, fieldsAt, pathIn, splitPlace } from "../../model/schema-edit.ts";
 import { type DescribedField, describeCollectionFields } from "../../model/settings-model.ts";
@@ -88,12 +89,18 @@ function OutlineItem({
 	branch,
 	index,
 	outline,
+	isTitle = false,
+	alignToggle = false,
 	children,
 }: {
 	field: DescribedField;
 	branch?: string;
 	index: number;
 	outline: OutlineContext;
+	/** 목록과 편집기가 글 제목으로 쓰는 필드. */
+	isTitle?: boolean;
+	/** 같은 목록에 펼칠 수 있는 줄이 있어 화살표 자리를 맞추는지. */
+	alignToggle?: boolean;
 	children?: ReactNode;
 }) {
 	const m = useMessages().settings.collections;
@@ -109,6 +116,7 @@ function OutlineItem({
 		<FieldListItem {...item}>
 			<FieldRow
 				name={name}
+				fieldKey={name === field.key ? undefined : field.key}
 				type={m.types[field.type]}
 				required={field.required ? m.required : undefined}
 				label={[name, m.types[field.type], ...(field.required ? [m.required] : [])].join(", ")}
@@ -116,11 +124,12 @@ function OutlineItem({
 				selected={isCurrent || (branch === undefined && !expanded && openField === field.key)}
 				onOpen={() => onOpen(path)}
 				grip={actions && <RowGrip label={m.reorder(name)} onClick={() => onOpen(path)} {...grip} />}
+				badge={isTitle ? { label: m.titleField, hint: m.titleFieldNote } : undefined}
+				note={count === undefined ? undefined : `${m.branches} ${count}`}
+				alignToggle={alignToggle}
 				toggle={
 					count === undefined ? undefined : (
 						<FieldBranchToggle
-							unit={m.branches}
-							count={count}
 							expanded={expanded}
 							label={m.toggleBranches(name, count, expanded)}
 							onClick={() => onToggle(field.key)}
@@ -155,7 +164,7 @@ function Branches({ field, outline }: { field: DescribedField; outline: OutlineC
 									onClick={() => outline.onCreate(branch)}
 								>
 									<Icon icon={Plus} size="sm" />
-									{m.addField}
+									{m.addSubfield}
 								</Button>
 							) : fields.length === 0 ? (
 								<span className="text-ink-soft text-type-caption">{m.emptyBranch}</span>
@@ -176,7 +185,10 @@ function Branches({ field, outline }: { field: DescribedField; outline: OutlineC
 export function FieldOutline(outline: OutlineContext) {
 	const m = useMessages().settings.collections;
 	const { collections, collection, actions, onCreate } = outline;
-	const fields = describeCollectionFields(collections[collection]?.fields ?? {});
+	const saved = collections[collection]?.fields;
+	const fields = describeCollectionFields(saved ?? {});
+	const hasBranches = fields.some(({ branches }) => branches !== undefined);
+	const titleKey = representativeTextFieldKey(saved);
 	const nameOf = (path: string) => fieldAt(collections, { collection, path })?.label || path;
 	return (
 		<div className="flex flex-col items-start">
@@ -187,7 +199,14 @@ export function FieldOutline(outline: OutlineContext) {
 					<SortableArea messages={m.drag} nameOf={nameOf} onMove={actions?.onMove ?? (() => undefined)}>
 						<FieldList>
 							{fields.map((field, index) => (
-								<OutlineItem key={field.key} field={field} index={index} outline={outline}>
+								<OutlineItem
+									key={field.key}
+									field={field}
+									index={index}
+									outline={outline}
+									isTitle={field.key === titleKey}
+									alignToggle={hasBranches}
+								>
 									<Branches field={field} outline={outline} />
 								</OutlineItem>
 							))}

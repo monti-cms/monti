@@ -485,9 +485,18 @@ export interface Messages {
 		save: string;
 		saved: string;
 		loadErrorTitle: string;
+		readOnly: string;
 		devOnlyNote: string;
+		/** 저장하면 지워지거나 크게 달라지는 것을 모아 묻는 창. */
+		confirm: {
+			title: string;
+			note: string;
+			impacts: Record<
+				"source" | "locale" | "collection" | "body" | "field" | "branch",
+				{ title: (name: string) => string; note: (fields: number) => string }
+			>;
+		};
 		site: {
-			nameTitle: string;
 			name: string;
 			namePlaceholder: string;
 			nameRequired: string;
@@ -499,19 +508,17 @@ export interface Messages {
 			up: string;
 			down: string;
 			makeSource: string;
-			makeSourceTitle: (name: string) => string;
-			makeSourceNote: string;
-			makeSourceConfirm: string;
+			/** 충돌 뒤 원문을 서버의 것으로 남겼을 때 오류 뒤에 붙는 말. */
+			sourceKept: (name: string) => string;
 			remove: (name: string) => string;
-			removeTitle: (name: string) => string;
-			removeNote: string;
-			removeConfirm: string;
 			add: string;
+			search: string;
+			searchEmpty: string;
+			typeCode: string;
+			backToSearch: string;
 			codeLabel: string;
 			codePlaceholder: string;
-			codeEmpty: string;
-			codeInvalid: string;
-			codeDuplicate: string;
+			codeProblems: Record<"empty" | "invalid" | "duplicate", string>;
 		};
 		collections: {
 			nav: string;
@@ -520,6 +527,7 @@ export interface Messages {
 			view: { label: string; info: string; fields: string };
 			label: string;
 			key: string;
+			keyPlaceholder: string;
 			description: string;
 			body: string;
 			bodyOn: string;
@@ -546,7 +554,9 @@ export interface Messages {
 				conditional: string;
 			};
 			addField: string;
-			add: string;
+			addSubfield: string;
+			titleField: string;
+			titleFieldNote: string;
 			newField: string;
 			newFieldIn: (branch: string) => string;
 			addFieldIn: (branch: string) => string;
@@ -561,11 +571,12 @@ export interface Messages {
 			up: string;
 			down: string;
 			remove: string;
-			uses: string;
 			removeCollection: string;
-			usedBy: (collections: readonly string[]) => string;
 			problems: {
-				key: Record<"empty" | "characters" | "numeric" | "reserved" | "duplicate" | "tooLong", string>;
+				key: Record<
+					"empty" | "characters" | "numeric" | "reserved" | "duplicate" | "unsavedRemoval" | "tooLong",
+					string
+				>;
 				option: { empty: string; duplicate: string; none: string };
 				branch: { empty: string; none: string };
 				max: string;
@@ -573,26 +584,15 @@ export interface Messages {
 				missing: string;
 				structure: string;
 			};
-			confirm: {
-				field: { title: (name: string) => string; note: string };
-				collection: { title: (name: string) => string; note: string };
-				body: { title: string; note: string; action: string };
-				branches: { title: (names: readonly string[]) => string; note: (fields: number) => string };
-			};
+			/** 새로 만드는 폼을 마치지 않고 저장하려 할 때의 안내. */
+			finishCreate: Record<"collection" | "field", string>;
 			drag: DragMessages;
 		};
 		admin: {
 			screen: string;
 			language: string;
 			languages: { ko: string; en: string };
-			statusBarTitle: string;
-			statusBarDescription: string;
-			moveUp: (label: string) => string;
-			moveDown: (label: string) => string;
-			toggleTool: (label: string) => string;
-			resetTools: string;
 			account: string;
-			signedInAs: string;
 			signOut: string;
 		};
 	};
@@ -1207,9 +1207,42 @@ export const ko: Messages = {
 		save: "저장",
 		saved: "설정을 저장했어요",
 		loadErrorTitle: "설정을 불러오지 못했어요",
+		readOnly: "읽기 전용",
 		devOnlyNote: "개발 서버에서만 수정할 수 있어요.",
+		confirm: {
+			title: "이대로 저장할까요?",
+			note: "저장하면 아래 변경이 바로 적용돼요.",
+			impacts: {
+				source: {
+					title: (name) => `«${name}» 언어를 원문으로 정하기`,
+					note: () => "새 글을 만들 때 이 언어가 기본 언어로 선택돼요. 기존 글의 원문 언어는 그대로 유지돼요.",
+				},
+				locale: {
+					title: (name) => `«${name}» 언어 빼기`,
+					note: () => "편집기와 목록의 언어 선택에서 보이지 않아요. 이미 저장된 번역 글은 지워지지 않아요.",
+				},
+				collection: {
+					title: (name) => `«${name}» 컬렉션 삭제`,
+					note: () => "휴지통의 글까지 지워지고 되돌릴 수 없어요.",
+				},
+				body: {
+					title: (name) => `«${name}» 본문 끄기`,
+					note: () => "모든 글의 본문이 지워지고 되돌릴 수 없어요.",
+				},
+				field: {
+					title: (name) => `«${name}» 필드 삭제`,
+					note: () => "모든 글에서 이 값이 지워지고 되돌릴 수 없어요.",
+				},
+				branch: {
+					title: (name) => `«${name}» 분기 삭제`,
+					note: (fields) =>
+						fields > 0
+							? `하위 필드 ${fields}개와 저장된 값이 모두 지워지고 되돌릴 수 없어요.`
+							: "이 분기를 고른 글은 다시 골라야 발행할 수 있어요.",
+				},
+			},
+		},
 		site: {
-			nameTitle: "기본 정보",
 			name: "사이트 이름",
 			namePlaceholder: "사이트 이름 입력",
 			nameRequired: "사이트 이름을 입력해 주세요.",
@@ -1221,20 +1254,20 @@ export const ko: Messages = {
 			up: "위로",
 			down: "아래로",
 			makeSource: "원문으로 정하기",
-			makeSourceTitle: (name) => `«${name}» 언어를 원문으로 정할까요?`,
-			makeSourceNote: "새 글을 만들 때 이 언어가 기본 언어로 선택돼요. 기존 글의 원문 언어는 그대로 유지돼요.",
-			makeSourceConfirm: "원문으로 정하기",
+			sourceKept: (name) => `원문은 먼저 저장된 «${name}» 그대로 뒀어요.`,
 			remove: (name) => `${name} 빼기`,
-			removeTitle: (name) => `«${name}» 언어를 목록에서 뺄까요?`,
-			removeNote:
-				"언어 목록에서 제외되며 편집기와 목록의 언어 선택에서 보이지 않아요. 이미 저장된 번역 글은 지워지지 않아요.",
-			removeConfirm: "빼기",
 			add: "언어 추가",
+			search: "이름이나 코드로 검색",
+			searchEmpty: "맞는 언어가 없어요",
+			typeCode: "직접 코드 입력",
+			backToSearch: "언어 검색",
 			codeLabel: "새 언어 코드",
 			codePlaceholder: "예: ja, fr, en-US",
-			codeEmpty: "언어 코드를 입력해 주세요.",
-			codeInvalid: "공백이나 슬래시, 제어 문자는 쓸 수 없어요.",
-			codeDuplicate: "이미 등록된 언어예요.",
+			codeProblems: {
+				empty: "언어 코드를 입력해 주세요.",
+				invalid: "올바른 언어 코드 형식이 아니에요.",
+				duplicate: "이미 등록된 언어예요.",
+			},
 		},
 		collections: {
 			nav: "컬렉션",
@@ -1243,6 +1276,7 @@ export const ko: Messages = {
 			view: { label: "보기", info: "기본", fields: "필드" },
 			label: "이름",
 			key: "키",
+			keyPlaceholder: "예: author_name",
 			description: "설명",
 			body: "본문 사용",
 			bodyOn: "사용",
@@ -1269,10 +1303,12 @@ export const ko: Messages = {
 				conditional: "조건부",
 			},
 			addField: "필드 추가",
-			add: "추가",
+			addSubfield: "하위 필드 추가",
+			titleField: "글 제목",
+			titleFieldNote: "글 목록과 편집기에서 제목으로 보여요.",
 			newField: "새 필드",
 			newFieldIn: (branch) => `${branch}일 때 필드`,
-			addFieldIn: (branch) => `${branch}일 때 필드 추가`,
+			addFieldIn: (branch) => `${branch}일 때 하위 필드 추가`,
 			when: { before: "", after: "일 때" },
 			branches: "분기",
 			toggleBranches: (field, count, expanded) => `${field} 분기 ${count}개 ${expanded ? "접기" : "펼치기"}`,
@@ -1284,9 +1320,7 @@ export const ko: Messages = {
 			up: "위로",
 			down: "아래로",
 			remove: "삭제",
-			uses: "쓰는 곳",
 			removeCollection: "컬렉션 삭제",
-			usedBy: (collections) => `${collections.join(", ")}에서 사용 중`,
 			problems: {
 				key: {
 					empty: "키를 입력해 주세요",
@@ -1294,6 +1328,7 @@ export const ko: Messages = {
 					numeric: "숫자만으로는 만들 수 없어요",
 					reserved: "쓸 수 없는 키예요",
 					duplicate: "이미 있는 키예요",
+					unsavedRemoval: "삭제를 먼저 저장해야 다시 쓸 수 있어요",
 					tooLong: "키가 너무 길어요",
 				},
 				option: {
@@ -1307,23 +1342,9 @@ export const ko: Messages = {
 				missing: "그사이 삭제되어 저장할 수 없어요",
 				structure: "그사이 구조가 바뀌어 저장할 수 없어요",
 			},
-			confirm: {
-				field: {
-					title: (name) => `«${name}» 필드를 삭제할까요?`,
-					note: "모든 글에서 이 값이 지워지고 되돌릴 수 없어요.",
-				},
-				collection: {
-					title: (name) => `«${name}» 컬렉션을 삭제할까요?`,
-					note: "휴지통의 글까지 지워지고 되돌릴 수 없어요.",
-				},
-				body: { title: "본문을 끌까요?", note: "모든 글의 본문이 지워지고 되돌릴 수 없어요.", action: "끄기" },
-				branches: {
-					title: (names) => `${names.map((name) => `«${name}»`).join(", ")} 분기를 삭제할까요?`,
-					note: (fields) =>
-						fields > 0
-							? `하위 필드 ${fields}개와 저장된 값이 모두 지워지고 되돌릴 수 없어요.`
-							: "이 분기를 고른 글은 다시 골라야 발행할 수 있어요.",
-				},
+			finishCreate: {
+				collection: "새 컬렉션을 먼저 만들거나 취소해 주세요.",
+				field: "새 필드를 먼저 추가하거나 취소해 주세요.",
 			},
 			drag: {
 				instructions: "위아래 화살표 키로 순서를 바꿀 수 있어요.",
@@ -1337,14 +1358,7 @@ export const ko: Messages = {
 			screen: "화면",
 			language: "화면 언어",
 			languages: { ko: "한국어", en: "English" },
-			statusBarTitle: "상태 줄 도구",
-			statusBarDescription: "하단 상태 줄에 표시할 플러그인 단추의 순서와 보이기 설정이에요. 이 브라우저에만 적용돼요.",
-			moveUp: (label) => `${label} 위로`,
-			moveDown: (label) => `${label} 아래로`,
-			toggleTool: (label) => `${label} 보이기`,
-			resetTools: "기본값으로 되돌리기",
 			account: "계정",
-			signedInAs: "로그인한 계정",
 			signOut: "로그아웃",
 		},
 	},

@@ -7,7 +7,7 @@ import { SortableArea, useSortableItem } from "../../../../shared/ui/sortable.ts
 import { type FieldDraft, takePending } from "../../model/schema-draft.ts";
 import { moveName, removeName } from "../../model/schema-edit.ts";
 import type { DraftErrors } from "../../model/schema-save.ts";
-import type { SchemaEditor } from "./use-schema-editor.ts";
+import type { FormEditor } from "../use-settings-work.ts";
 
 type ListKind = "option" | "branch";
 
@@ -47,21 +47,23 @@ function OptionItem({
 	);
 }
 
-/** 선택지나 분기의 이름 목록: 끌거나 화살표로 옮기고, ×로 빼고, 아래 칸에서 더한다. 저장은 폼이 한다. */
+/** 선택지나 분기의 이름 목록: 끌거나 화살표로 옮기고, ×로 빼고, 아래 칸에서 더한다. */
 export function OptionEditor({
 	kind,
 	keepsLast,
-	editor: { draft, errors, pending, change, report },
+	editor: { draft, round, errors, pending, change, report },
 }: {
 	kind: ListKind;
 	/** 이미 있는 필드라 하나는 남겨야 하는지. */
 	keepsLast: boolean;
-	editor: SchemaEditor<FieldDraft>;
+	editor: FormEditor<FieldDraft>;
 }) {
 	const m = useMessages();
 	const t = m.settings.collections;
 	const names = draft.options;
-	const [adding, setAdding] = useState(false);
+	// 칸을 연 편집이 끝나면(저장 · 되돌리기) 함께 닫힌다.
+	const [addingIn, setAddingIn] = useState<number | null>(null);
+	const adding = addingIn === round;
 	const problem = problemText(errors.options, kind, m);
 	const isAdding = adding || problem !== undefined || draft.pending !== "";
 
@@ -74,7 +76,7 @@ export function OptionEditor({
 		const taken = takePending(draft);
 		if (taken.ok) change({ options: taken.draft.options, pending: "" });
 		else report({ options: taken.reason });
-		setAdding(true);
+		setAddingIn(round);
 	};
 	const handleKeyDown = (event: KeyboardEvent) => {
 		if (event.key !== "Enter" || isComposingKey(event)) return;
@@ -92,6 +94,7 @@ export function OptionEditor({
 						<Field error={problem}>
 							<div className="flex items-center gap-2">
 								<Input
+									size="sm"
 									aria-label={t[kind].name}
 									autoComplete="off"
 									// 방금 누른 `추가` 자리에 선 칸이라 바로 적을 수 있게 한다.
@@ -101,13 +104,13 @@ export function OptionEditor({
 									onChange={(event) => change({ pending: event.target.value })}
 									onKeyDown={handleKeyDown}
 								/>
-								<Button disabled={pending} onClick={add}>
-									{t.add}
+								<Button size="sm" disabled={pending} onClick={add}>
+									{t[kind].add}
 								</Button>
 							</div>
 						</Field>
 					) : (
-						<OptionAdd disabled={pending} onClick={() => setAdding(true)}>
+						<OptionAdd disabled={pending} onClick={() => setAddingIn(round)}>
 							{t[kind].add}
 						</OptionAdd>
 					)
