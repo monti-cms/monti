@@ -22,7 +22,7 @@ export function LanguageAdd({ open, onOpenChange, disabled, ...props }: Language
 	const [typing, setTyping] = useState(false);
 	return (
 		<Popover
-			align="end"
+			align="start"
 			// 찾는 동안은 버튼이 이미 말한 `언어 추가`를 되풀이하지 않는다.
 			title={typing ? m.typeCode : undefined}
 			label={m.add}
@@ -32,7 +32,7 @@ export function LanguageAdd({ open, onOpenChange, disabled, ...props }: Language
 				if (next) setTyping(false);
 			}}
 			trigger={
-				<Button disabled={disabled}>
+				<Button variant="quiet" disabled={disabled}>
 					<Icon icon={Plus} size="sm" />
 					{m.add}
 				</Button>

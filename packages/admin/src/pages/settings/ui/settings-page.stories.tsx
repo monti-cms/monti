@@ -813,3 +813,19 @@ export const RegressionLanguageArrows: Story = {
 		expect(typeCode).toHaveFocus();
 	},
 };
+
+export const RegressionLanguageRows: Story = {
+	name: "회귀: 언어 추가는 언어 목록 바로 아래에 서고 창도 목록을 덮지 않고 그 아래로 열린다",
+	render: () => <SettingsStoryHost initialTab={{ kind: "builtin", tab: "languages" }} />,
+	play: async ({ canvas, canvasElement }) => {
+		const add = await canvas.findByRole("button", { name: "언어 추가" });
+		const rows = [...canvasElement.querySelectorAll('[data-slot="settings-locale-row"]')];
+		const last = rows.at(-1)?.getBoundingClientRect() as DOMRect;
+		const { top, bottom, left } = add.getBoundingClientRect();
+		expect([left, top > last.bottom, top - last.bottom < 12]).toEqual([last.left, true, true]);
+		await openLanguageAdd(canvas);
+		const popover = document.querySelector('[data-slot="popover-content"]') as HTMLElement;
+		await Promise.all(popover.getAnimations().map((animation) => animation.finished));
+		expect(popover.getBoundingClientRect().top).toBeGreaterThanOrEqual(bottom);
+	},
+};

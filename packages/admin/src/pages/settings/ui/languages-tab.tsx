@@ -22,7 +22,7 @@ export function LanguagesTab({ work }: { work: SettingsWork }) {
 		return (
 			<SettingsTabBody>
 				<PageSection layout="split" title={m.title}>
-					<Skeleton corner="control" height="control" motion="delayed" />
+					<Skeleton height="text" motion="delayed" />
 				</PageSection>
 			</SettingsTabBody>
 		);
@@ -30,25 +30,7 @@ export function LanguagesTab({ work }: { work: SettingsWork }) {
 
 	return (
 		<SettingsTabBody>
-			<PageSection
-				layout="split"
-				title={m.title}
-				actions={
-					isDev ? (
-						<LanguageAdd
-							locales={locales}
-							uiLocale={uiLocale}
-							disabled={pending}
-							open={isAdding}
-							onOpenChange={setAdding}
-							onAdd={(code) => {
-								changeLocales((prev) => addLocale(prev, code));
-								setAdding(false);
-							}}
-						/>
-					) : undefined
-				}
-			>
+			<PageSection layout="split" title={m.title}>
 				{config.data === undefined && config.isError ? (
 					<ConfigLoadBanner onRetry={() => void config.refetch()} />
 				) : null}
@@ -61,8 +43,7 @@ export function LanguagesTab({ work }: { work: SettingsWork }) {
 								<div
 									data-slot="settings-locale-row"
 									data-locale={code}
-									// 읽기 전용이면 버튼 줄이 없어 첫 줄이 구역 제목과 나란히 선다.
-									className={`flex items-center justify-between gap-3 ${isDev ? "min-h-11 py-2" : "py-3 first:pt-0"}`}
+									className={`flex items-center justify-between gap-3 first:pt-0 ${isDev ? "py-2.5" : "py-3"}`}
 								>
 									<div className="flex min-w-0 items-center gap-2">
 										<span className="truncate font-medium text-ink text-type-control">
@@ -111,6 +92,24 @@ export function LanguagesTab({ work }: { work: SettingsWork }) {
 							</Fragment>
 						);
 					})}
+					{isDev ? (
+						<>
+							<Divider />
+							<div className="flex pt-2">
+								<LanguageAdd
+									locales={locales}
+									uiLocale={uiLocale}
+									disabled={pending}
+									open={isAdding}
+									onOpenChange={setAdding}
+									onAdd={(code) => {
+										changeLocales((prev) => addLocale(prev, code));
+										setAdding(false);
+									}}
+								/>
+							</div>
+						</>
+					) : null}
 				</div>
 			</PageSection>
 		</SettingsTabBody>

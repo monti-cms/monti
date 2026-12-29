@@ -134,3 +134,30 @@ export const AdmSet26: Story = {
 		await canvas.findByText("admin@example.dev");
 	},
 };
+
+const LONG_EMAIL = `${"very-long-account-name".repeat(8)}@example.dev`;
+export const RegressionLongEmail: Story = {
+	name: "회귀: 좁은 창에서 긴 계정 이메일은 끝을 줄이고 로그아웃은 줄 안에 온전히 남는다",
+	globals: { viewport: { value: "narrow" } },
+	parameters: { viewport: { options: { narrow: { name: "900×800", styles: { width: "900px", height: "800px" } } } } },
+	render: () => {
+		const [client] = useState(() => {
+			const base = createMemoryClient();
+			const get = base.session.get;
+			base.session.get = async () => {
+				const session = await get();
+				return { ...session, admin: { ...session.admin, email: LONG_EMAIL } } as typeof session;
+			};
+			return base;
+		});
+		return <SettingsStoryHost initialTab={{ kind: "builtin", tab: "admin" }} client={client} />;
+	},
+	play: async ({ canvas }) => {
+		const email = await canvas.findByText(LONG_EMAIL);
+		const row = email.closest('[data-slot="settings-row"]') as HTMLElement;
+		const signOutButton = canvas.getByRole("button", { name: "로그아웃" });
+		expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+		expect(signOutButton.scrollWidth).toBeLessThanOrEqual(signOutButton.clientWidth);
+		expect(signOutButton.getBoundingClientRect().right).toBe(row.getBoundingClientRect().right);
+	},
+};

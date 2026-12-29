@@ -15,7 +15,9 @@ export function SiteTab({ work: { config, isDev, pending, siteName, save } }: { 
 		return (
 			<SettingsTabBody>
 				<PageSection layout="split" title={title}>
-					<Skeleton corner="control" height="control" motion="delayed" />
+					<Field label={m.name} htmlLabel={false}>
+						<Skeleton corner="control" height="control" motion="delayed" />
+					</Field>
 				</PageSection>
 			</SettingsTabBody>
 		);
