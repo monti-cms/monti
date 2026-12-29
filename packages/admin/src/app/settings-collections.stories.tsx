@@ -20,10 +20,11 @@ import {
 	findDialog,
 	findPanel,
 	findRow,
-	hasReadOnlyBadge,
+	hasReadOnlyLock,
 	headerActions,
 	isHeaderLocked,
 	press,
+	READ_ONLY,
 	rowLabels,
 	saveAll,
 	until,
@@ -271,13 +272,13 @@ export const AdmApp42: Story = {
 	name: "ADM-APP-42 운영 서버에서 컬렉션 생성 주소로 직접 들어가도 생성 폼을 열지 않고 읽기 전용 기본 보기를 표시한다",
 	render: appAt("/settings/collections?new=collection", { dev: false }),
 	play: async ({ canvas }) => {
-		await canvas.findByText("읽기 전용");
+		await canvas.findByRole("img", READ_ONLY);
 		// ADM-APP-42.1
 		expect(visibleOf(canvas, ["button", /^만들기$/], ["textbox", /^(이름|키)$/])).toEqual([]);
 		// ADM-APP-42.2
 		expect([
 			viewOf(canvas),
-			hasReadOnlyBadge(canvas, "글 posts"),
+			hasReadOnlyLock(canvas, "글 posts"),
 			isHeaderLocked(canvas),
 			visibleOf(canvas, ["button", /삭제|새 컬렉션|더 보기/]),
 			// 늘 서 있는 화면 머리의 `저장` 말고는 본문에도 패널에도 `저장`이 없다.
@@ -292,7 +293,7 @@ export const AdmApp45: Story = {
 	name: "ADM-APP-45 운영 서버에서 새 필드 생성 주소로 직접 들어가도 생성 패널을 열지 않고 읽기 전용 목록을 표시한다",
 	render: appAt("/settings/collections/posts?new=field", { dev: false }),
 	play: async ({ canvas }) => {
-		await canvas.findByText("읽기 전용");
+		await canvas.findByRole("img", READ_ONLY);
 		// ADM-APP-45.1
 		expect(visibleOf(canvas, ["region", /새 필드/], ["textbox", /^(이름|키)$/])).toEqual([]);
 		// ADM-APP-45.2

@@ -11,13 +11,14 @@ import {
 	findDialog,
 	findPanel,
 	findRow,
-	hasReadOnlyBadge,
+	hasReadOnlyLock,
 	headerActions,
-	isBadgeBeside,
 	isHeaderLocked,
+	isLockBeside,
 	openField,
 	press,
 	queryRow,
+	READ_ONLY,
 	rowLabels,
 	saveAll,
 } from "../../../../fixtures/story-actions.ts";
@@ -62,9 +63,9 @@ const MENTORED: Schema["collections"] = {
 const CAPTION = { type: "text", label: "자막" } as const;
 const DEV_ONLY = "개발 서버에서만 수정할 수 있어요.";
 
-/** `글` 컬렉션의 이름 옆에 `읽기 전용` 배지가 서고, 바닥의 안내 문장은 없는지. */
+/** `글` 컬렉션의 이름 옆에 읽기 전용 자물쇠가 서고, 바닥의 안내 문장은 없는지. */
 const isMarkedReadOnly = (canvas: Canvas) =>
-	hasReadOnlyBadge(canvas, "글 posts") && canvas.queryByText(DEV_ONLY) === null;
+	hasReadOnlyLock(canvas, "글 posts") && canvas.queryByText(DEV_ONLY) === null;
 
 const EIGHT_KINDS: Schema["collections"] = {
 	posts: postsOf(
@@ -189,11 +190,12 @@ export const AdmSet24: Story = {
 };
 
 export const RegressionEmptyReadOnly: Story = {
-	name: "회귀: 운영 서버의 빈 컬렉션 화면에도 제목 바로 옆에 읽기 전용 배지가 서고 머리의 되돌리기와 저장은 눌리지 않는다",
+	name: "회귀: 운영 서버의 빈 컬렉션 화면에도 제목 바로 옆에 읽기 전용 자물쇠가 서고 머리의 되돌리기와 저장은 눌리지 않는다",
 	render: collectionsAt({}, { dev: false, collections: {} }),
-	play: async ({ canvas, canvasElement }) => {
-		expect(await canvas.findByText("읽기 전용")).toBeVisible();
-		expect(isBadgeBeside(canvasElement, "등록된 컬렉션이 없어요")).toBe(true);
+	play: async ({ canvas }) => {
+		const lock = await canvas.findByRole("img", READ_ONLY);
+		expect([lock.checkVisibility(), canvas.queryByText("읽기 전용")]).toEqual([true, null]);
+		expect(isLockBeside(lock, canvas.getByText("등록된 컬렉션이 없어요"))).toBe(true);
 		expect(isHeaderLocked(canvas)).toBe(true);
 	},
 };

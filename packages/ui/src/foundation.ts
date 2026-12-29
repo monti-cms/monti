@@ -80,6 +80,7 @@ export { CompactTile, type CompactTileProps } from "./primitives/compact-tile.ts
 export { Branch, type BranchProps, Divider, type DividerProps } from "./primitives/divider.tsx";
 export { FileRow, type FileRowProps, FileSlot, type FileSlotProps } from "./primitives/file-row.tsx";
 export { Icon, type IconSize } from "./primitives/icon.tsx";
+export { IconHint, type IconHintProps } from "./primitives/icon-hint.tsx";
 export { ItemLink, type ItemLinkProps } from "./primitives/item-link.tsx";
 export { LocaleBadge, type LocaleBadgeProps } from "./primitives/locale-badge.tsx";
 export {

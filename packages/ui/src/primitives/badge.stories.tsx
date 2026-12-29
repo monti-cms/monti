@@ -1,8 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Lock } from "lucide-react";
-import { expect, screen, waitFor } from "storybook/test";
+import { expect } from "storybook/test";
 import { Badge, CountBadge, FieldAffix } from "./badge.tsx";
-import { Icon } from "./icon.tsx";
 
 const meta = {
 	title: "Components/Display/Badge",
@@ -47,21 +45,5 @@ export const Label: Story = {
 		const warning = canvas.getByText("원문 바뀜");
 		await expect(warning).toHaveAttribute("data-tone", "warning");
 		await expect(getComputedStyle(warning).color).not.toBe(getComputedStyle(canvas.getByText("기본")).color);
-	},
-};
-
-/** 왜 붙었는지는 말풍선이 알린다. 키보드로도 열린다. */
-export const WithHint: Story = {
-	name: "말 배지 · 아이콘과 이유 말풍선",
-	render: () => (
-		<Badge icon={<Icon icon={Lock} size="sm" />} hint="개발 서버에서만 수정할 수 있어요">
-			읽기 전용
-		</Badge>
-	),
-	play: async ({ canvas, userEvent }) => {
-		await userEvent.tab();
-		await expect(canvas.getByText("읽기 전용")).toHaveFocus();
-		const hint = await screen.findByText("개발 서버에서만 수정할 수 있어요");
-		await waitFor(() => expect(hint).toBeVisible());
 	},
 };

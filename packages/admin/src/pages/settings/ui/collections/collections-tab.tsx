@@ -18,7 +18,7 @@ import {
 	type NavigateCollections,
 	resolveCollectionsScreen,
 } from "../../model/collections-location.ts";
-import { DevOnlyTitle, ReadOnlyBadge } from "../read-only-badge.tsx";
+import { DevOnlyTitle } from "../read-only-badge.tsx";
 import { ConfigLoadBanner, SettingsLoadError } from "../settings-load-error.tsx";
 import { InShell, type ShellSlot } from "../shell-slot.tsx";
 import type { SettingsWork } from "../use-settings-work.ts";
@@ -184,13 +184,14 @@ function CollectionsView({ location, onNavigate, work, panelSlot, confirmLeave }
 /** 고른 컬렉션의 이름과 키. */
 function CollectionTitle({ name, collection, isReadOnly }: { name?: string; collection: string; isReadOnly: boolean }) {
 	return (
-		<span className="flex min-w-0 items-baseline gap-2">
-			<span className="min-w-0 truncate">{name || collection}</span>
-			<span className="min-w-0 shrink-999 truncate font-mono font-normal text-ink-soft text-type-label">
-				{collection}
+		<DevOnlyTitle isReadOnly={isReadOnly}>
+			<span className="flex min-w-0 items-baseline gap-2">
+				<span className="min-w-0 truncate">{name || collection}</span>
+				<span className="min-w-0 shrink-999 truncate font-mono font-normal text-ink-soft text-type-label">
+					{collection}
+				</span>
 			</span>
-			{isReadOnly ? <ReadOnlyBadge /> : null}
-		</span>
+		</DevOnlyTitle>
 	);
 }
 

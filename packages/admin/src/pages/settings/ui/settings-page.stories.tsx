@@ -5,6 +5,7 @@ import { configure, expect, fireEvent, screen, userEvent, waitFor, within } from
 import type { Schema } from "../../../data/types.ts";
 import { type AdminPluginPageProps, defineAdminPlugin } from "../../../entities/plugin/plugin.ts";
 import { configQueries } from "../../../entities/schema/api/queries.ts";
+import { keyboardFocus } from "../../../fixtures/keyboard-focus.ts";
 import {
 	answerDialog,
 	type Canvas,
@@ -12,14 +13,15 @@ import {
 	chooseMenu,
 	fill,
 	findDialog,
-	hasReadOnlyBadge,
+	hasReadOnlyLock,
 	headerActions,
-	isBadgeBeside,
 	isHeaderLocked,
+	isLockBeside,
 	openLanguageAdd,
 	openTab,
 	pickLanguage,
 	press,
+	READ_ONLY,
 	saveAll,
 	until,
 } from "../../../fixtures/story-actions.ts";
@@ -222,11 +224,14 @@ export const AdmSet4: Story = {
 	play: async ({ canvas }) => {
 		const name = await canvas.findByText("Monti 블로그");
 		// ADM-SET-4.1
-		expect([name.checkVisibility(), hasReadOnlyBadge(canvas, "사이트"), canvas.queryByText(DEV_ONLY)]).toEqual([
+		expect([name.checkVisibility(), hasReadOnlyLock(canvas, "사이트"), canvas.queryByText(DEV_ONLY)]).toEqual([
 			true,
 			true,
 			null,
 		]);
+		await userEvent.hover(canvas.getByRole("img", READ_ONLY));
+		// ADM-SET-4.1
+		await waitFor(() => expect(screen.getByText(DEV_ONLY)).toBeVisible());
 		// ADM-SET-4.2
 		expect([canvas.queryByRole("textbox", { name: "사이트 이름" }), isHeaderLocked(canvas)]).toEqual([null, true]);
 	},
@@ -431,10 +436,13 @@ export const AdmSet10: Story = {
 		expect([
 			within(canvasElement.querySelector('[data-locale="ko"]') as HTMLElement).getByText("원문").textContent,
 			canvasElement.querySelector('[data-locale="en"]') !== null,
-			hasReadOnlyBadge(canvas, "콘텐츠 언어"),
+			hasReadOnlyLock(canvas, "콘텐츠 언어"),
 			isHeaderLocked(canvas),
 			canvas.queryByText(DEV_ONLY),
 		]).toEqual(["원문", true, true, true, null]);
+		await keyboardFocus(canvas.getByRole("img", READ_ONLY));
+		// ADM-SET-10.1
+		await waitFor(() => expect(screen.getByText(DEV_ONLY)).toBeVisible());
 		// ADM-SET-10.2
 		expect([
 			canvas.queryByRole("button", { name: "언어 추가" }),
@@ -878,22 +886,58 @@ export const RegressionHeaderWhileLoading: Story = {
 	},
 };
 
-export const RegressionBadgeBaseline: Story = {
-	name: "회귀: 읽기 전용 배지의 글자가 사이트와 콘텐츠 언어와 컬렉션 이름의 글자와 같은 줄에 앉는다",
+const LOCKED_TITLES = {
+	ko: [
+		["사이트", "사이트", "사이트"],
+		["언어", "콘텐츠 언어", "콘텐츠 언어"],
+		["컬렉션", "글 posts", "posts"],
+	],
+	en: [
+		["Site", "Site", "Site"],
+		["Languages", "Content languages", "Content languages"],
+		["Collections", "글 posts", "posts"],
+	],
+} as const;
+
+/** 탭을 돌며 구역 이름마다 [이름, 자물쇠가 바로 옆 가운데에 서는지, 이름의 줄 수]를 잰다. */
+async function measureLocks(canvas: Canvas, language: keyof typeof LOCKED_TITLES, readOnly: string) {
+	const measured = [];
+	for (const [tab, title, label] of LOCKED_TITLES[language]) {
+		await openTab(canvas, tab);
+		const heading = within(await canvas.findByRole("heading", { name: `${title} ${readOnly}` }));
+		const [lock, name] = [heading.getByRole("img", { name: readOnly }), heading.getByText(label)];
+		const lines = name.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(name).lineHeight);
+		measured.push([label, isLockBeside(lock, name), Math.round(lines)]);
+	}
+	return measured;
+}
+
+export const RegressionLockAlignment: Story = {
+	name: "회귀: 읽기 전용 자물쇠가 사이트와 콘텐츠 언어와 컬렉션 이름 바로 옆에 세로 가운데를 맞춰 한 줄로 선다",
 	render: () => {
 		const [client] = useState(() => createMemoryClient({ dev: false }));
 		return <SettingsStoryHost client={client} />;
 	},
 	play: async ({ canvas }) => {
-		const titles = [
-			["사이트", "사이트 읽기 전용", "사이트"],
-			["언어", "콘텐츠 언어 읽기 전용", "콘텐츠 언어"],
-			["컬렉션", "글 posts 읽기 전용", "글"],
-		] as const;
-		for (const [tab, heading, label] of titles) {
-			await openTab(canvas, tab);
-			const title = await canvas.findByRole("heading", { name: heading });
-			expect([label, isBadgeBeside(title, label)]).toEqual([label, true]);
-		}
+		expect(await measureLocks(canvas, "ko", "읽기 전용")).toEqual([
+			["사이트", true, 1],
+			["콘텐츠 언어", true, 1],
+			["posts", true, 1],
+		]);
+	},
+};
+
+export const RegressionLockAlignmentEnglish: Story = {
+	name: "회귀: 영어 화면에서도 읽기 전용 자물쇠가 구역 이름과 한 줄에 선다",
+	beforeEach: () => {
+		localStorage.setItem("monti.admin.language", JSON.stringify("en"));
+	},
+	render: RegressionLockAlignment.render,
+	play: async ({ canvas }) => {
+		expect(await measureLocks(canvas, "en", "Read only")).toEqual([
+			["Site", true, 1],
+			["Content languages", true, 1],
+			["posts", true, 1],
+		]);
 	},
 };

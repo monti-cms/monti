@@ -14,36 +14,33 @@ export const until = (check: () => boolean, what: string) =>
 export const headerActions = (canvas: Canvas) =>
 	within(canvas.getByRole("banner").querySelector('[data-slot="page-header-actions"]') as HTMLElement);
 
-/** 화면 머리에 `되돌리기`와 `저장`이 눌리지 않게 서 있고 배지는 없는지. */
+/** 화면 머리에 `되돌리기`와 `저장`이 눌리지 않게 서 있고 자물쇠는 없는지. */
 export const isHeaderLocked = (canvas: Canvas) => {
 	const header = headerActions(canvas);
 	const buttons = header.getAllByRole("button");
 	return (
 		buttons.map((button) => button.textContent).join() === "되돌리기,저장" &&
 		buttons.every((button) => button.matches(":disabled") && button.checkVisibility()) &&
-		header.queryByText("읽기 전용") === null
+		header.queryByRole("img") === null
 	);
 };
-/** 구역 제목 `name` 바로 옆에 `읽기 전용` 배지가 서 있는지. */
-export const hasReadOnlyBadge = (canvas: Canvas, name: string) =>
-	within(canvas.getByRole("heading", { name: `${name} 읽기 전용` }))
-		.getByText("읽기 전용")
-		.checkVisibility();
+/** 운영 서버에서 고칠 수 없는 구역의 이름 옆에 서는 자물쇠. 글자는 없고 이름만 `읽기 전용`이다. */
+export const READ_ONLY = { name: "읽기 전용" };
+/** 구역 제목 `name` 옆에 이유를 품은 자물쇠가 서고 `읽기 전용` 글자는 보이지 않는지. */
+export const hasReadOnlyLock = (canvas: Canvas, name: string) => {
+	const lock = within(canvas.getByRole("heading", { name: `${name} 읽기 전용` })).getByRole("img", READ_ONLY);
+	return (
+		lock.checkVisibility() &&
+		lock.getAttribute("aria-description") === "개발 서버에서만 수정할 수 있어요." &&
+		canvas.queryByText("읽기 전용") === null
+	);
+};
 
-/** 글자가 앉은 줄(baseline)의 위치. */
-function baselineOf(element: HTMLElement) {
-	const probe = document.createElement("span");
-	probe.style.display = "inline-block";
-	element.append(probe);
-	const { bottom } = probe.getBoundingClientRect();
-	probe.remove();
-	return bottom;
-}
-/** `scope` 안에서 `읽기 전용` 배지가 `label`의 오른쪽에, 같은 글자 줄에 서 있는지. */
-export const isBadgeBeside = (scope: HTMLElement, label: string) => {
-	const [name, badge] = [within(scope).getByText(label), within(scope).getByText("읽기 전용")];
-	const isAfter = badge.getBoundingClientRect().left > name.getBoundingClientRect().right;
-	return isAfter && Math.abs(baselineOf(badge) - baselineOf(name)) < 0.5;
+/** 자물쇠 `lock`이 `label` 글자의 바로 오른쪽(6px)에, 세로 가운데를 맞춰 서 있는지. */
+export const isLockBeside = (lock: HTMLElement, label: HTMLElement) => {
+	const [icon, name] = [lock.getBoundingClientRect(), label.getBoundingClientRect()];
+	const middleOf = (box: DOMRect) => (box.top + box.bottom) / 2;
+	return Math.abs(icon.left - name.right - 6) < 0.5 && Math.abs(middleOf(icon) - middleOf(name)) <= 1;
 };
 
 /** 필드 목록에서 이름으로 찾은 줄의 버튼. */
