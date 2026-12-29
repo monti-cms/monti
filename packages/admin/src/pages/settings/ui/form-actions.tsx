@@ -23,7 +23,7 @@ function FormActions({
 	const m = useMessages();
 	return (
 		<>
-			{dirty ? <span className="me-auto text-ink-soft text-type-caption">{m.editor.unsaved}</span> : null}
+			{dirty ? <span className="grow text-ink-soft text-type-caption">{m.editor.unsaved}</span> : null}
 			{children}
 			<Button type="submit" form={form} variant="primary" size={size} disabled={!dirty || pending}>
 				{submit}
