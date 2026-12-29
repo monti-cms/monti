@@ -46,7 +46,7 @@ Markdown 또는 MDX 문자열을 `{ doc: Doc, frontmatter: Record<string, unknow
 - **프런트매터**: 문서 맨 앞 `---` YAML 프런트매터를 객체로 파싱해 `frontmatter`로 반환한다(없으면 `{}`).
 - **보존 범위**: 순수 Markdown/MDX 변환은 문서의 의미 구조(블록·마크·텍스트·커스텀 블록/마크·미디어 참조·미변환 원문)를 보존한다. 블록 `id`는 읽기 시 결정적·고유한 문자열로 새로 부여하며(각주 블록은 참조 연결 ID 사용), GFM 표에 없는 레이아웃 보조 속성(`header: false`, `colWidths`, 문단 `align`, 이미지 `widthPercent`)은 순수 Markdown 변환 범위에 포함하지 않는다.
 - **보안 · 경계**:
-  - 입력 크기 상한(`options.maxBytes`, 기본 `1_048_576` 바이트 = 1 MiB) 초과, NUL(`\0`) 문자 포함(디코딩된 YAML·JSX 리터럴 문자열·키 포함), 잘못된 YAML 프런트매터, YAML·JSX 리터럴 속성 중첩 깊이 64단계 초과, 본문 블록 32단계 초과 중첩은 `BAD_REQUEST`(`MontiError`)로 거절한다.
+  - 입력 크기 상한(`options.maxBytes`, 기본 `1_048_576` 바이트 = 1 MiB) 초과, NUL(`\0`) 문자 포함(디코딩된 YAML·JSX 리터럴 문자열·키 포함), 잘못된 YAML 프런트매터, YAML·JSX 리터럴 속성 중첩 깊이 64단계 초과, 본문 블록·컨테이너 지시자 32단계 초과 중첩, 문서 전체 표 셀(빈 셀 보완 포함) 1,000,000개 초과는 `BAD_REQUEST`(`MontiError`)로 거절한다.
   - 프런트매터·JSX 속성(블록·인라인 중첩 객체 리터럴 포함)·지시자 속성에서 `__proto__` 키는 항상 `BAD_REQUEST`로 거절한다. 일반 필드명으로 쓰일 수 있는 `constructor` · `prototype` 같은 키는 `Object.prototype`을 오염시키지 않는 안전한 객체 생성으로 보존한다.
   - 안전하지 않은 URL(`javascript:`, `data:`, `vbscript:`, `//host`, 제어 문자 포함)은 본문 문단·표 셀의 `link` 마크와 `image.attrs.src`, `file.attrs.url`(`<File>` 및 `::file` 모두) 어디에도 채택하지 않고 안전하게 제거/평문화한다.
   - 파서 실패 시 던지는 `MontiError` 메시지에는 원본 입력 내용·비밀값·임의 경로를 노출하지 않는다.
