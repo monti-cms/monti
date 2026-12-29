@@ -164,7 +164,7 @@ export const WithFloatingBarAndInspector: Story = {
 };
 
 export const Settings: Story = {
-	name: "설정 · 저장은 머리나 구역 제목의 오른쪽 끝, 첫 탭의 글자는 제목과 같은 선",
+	name: "설정 · 저장은 머리나 구역 제목의 오른쪽 끝, 첫 탭의 왼쪽 끝은 제목과 같은 선",
 	args: {
 		width: "content",
 		header: (
@@ -214,14 +214,9 @@ export const Settings: Story = {
 		const section = canvasElement.querySelector('[data-slot="page-section"]') as HTMLElement;
 		await expect([getComputedStyle(title).fontSize, getComputedStyle(title).fontWeight]).toEqual(["14px", "700"]);
 		await expect(actions.getBoundingClientRect().right).toBe(section.getBoundingClientRect().right);
-		// 첫 탭의 글자는 화면 제목과 같은 선에서 시작하고, 탭 아래 선은 머리와 같은 판 전체 폭이다.
-		const textLeft = (element: Element) => {
-			const range = document.createRange();
-			range.selectNodeContents(element);
-			return range.getBoundingClientRect().left;
-		};
-		await expect(textLeft(canvas.getByRole("tab", { name: "사이트" }))).toBe(
-			textLeft(canvas.getByRole("heading", { name: "설정" })),
+		// 첫 탭의 알약은 왼쪽 여백을 넘지 않고 화면 제목과 같은 선에서 시작하며, 탭 아래 선은 머리와 같은 판 전체 폭이다.
+		await expect(canvas.getByRole("tab", { name: "사이트" }).getBoundingClientRect().left).toBe(
+			canvas.getByRole("heading", { name: "설정" }).getBoundingClientRect().left,
 		);
 		const line = canvasElement.querySelector('[data-slot="page-shell-tabs"]') as HTMLElement;
 		const top = rectOf(canvasElement, "page-header");

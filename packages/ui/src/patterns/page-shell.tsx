@@ -155,8 +155,7 @@ export function PageShell({
 			{header}
 			{tabs && width === "content" ? (
 				<div data-slot="page-shell-tabs" className="border-line border-b pb-3">
-					{/* 탭의 안쪽 여백(테두리 1 + 12px)만큼 당겨 첫 탭의 글자가 화면 제목과 같은 선에서 시작한다. */}
-					<div className="relative -start-3.25">{tabs}</div>
+					{tabs}
 				</div>
 			) : (
 				tabs
