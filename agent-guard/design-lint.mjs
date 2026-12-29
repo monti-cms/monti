@@ -19,6 +19,7 @@ const ADMIN_SRC_DIRS = [
 	"packages/revisions/src/admin",
 	"packages/ai/src/admin",
 	"packages/seo/src/admin",
+	"packages/mdx/src/admin",
 ];
 const TS_FILE = /\.(?:ts|tsx)$/;
 const IGNORED_PATH = /(?:^|\/)fixtures\/|\.(?:test|spec|browser\.test|stories)\.(?:ts|tsx)$/;
@@ -31,6 +32,7 @@ const REMOVED_TOKEN_DIRS = [
 	"packages/revisions/src/admin",
 	"packages/ai/src/admin",
 	"packages/seo/src/admin",
+	"packages/mdx/src/admin",
 	"packages/ui/src",
 	"packages/ui/styles",
 	"packages/ui/.storybook",
@@ -172,12 +174,14 @@ const ALLOWED_ADMIN_CSS_FILES = new Set([
 	"packages/revisions/src/admin/styles.css",
 	"packages/ai/src/admin/styles.css",
 	"packages/seo/src/admin/styles.css",
+	"packages/mdx/src/admin/styles.css",
 ]);
 const ADMIN_ENTRY_CSS_FILES = new Set([
 	"packages/admin/src/styles.css",
 	"packages/revisions/src/admin/styles.css",
 	"packages/ai/src/admin/styles.css",
 	"packages/seo/src/admin/styles.css",
+	"packages/mdx/src/admin/styles.css",
 ]);
 
 // 한글 조합 검사(`isComposing || keyCode === 229`)는 `shared/lib/keyboard.ts`의 `isComposingKey` 하나만 둔다.
