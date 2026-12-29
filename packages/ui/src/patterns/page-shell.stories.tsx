@@ -214,9 +214,7 @@ export const Settings: Story = {
 		const section = canvasElement.querySelector('[data-slot="page-section"]') as HTMLElement;
 		await expect([getComputedStyle(title).fontSize, getComputedStyle(title).fontWeight]).toEqual(["14px", "700"]);
 		await expect(actions.getBoundingClientRect().right).toBe(section.getBoundingClientRect().right);
-		const header = canvasElement.querySelector('[data-slot="page-header-actions"]') as HTMLElement;
-		await expect(actions.getBoundingClientRect().right).toBe(header.getBoundingClientRect().right);
-		// 첫 탭의 글자는 화면 제목과 같은 선에서 시작하고, 탭 아래 선은 머리와 같은 폭이다.
+		// 첫 탭의 글자는 화면 제목과 같은 선에서 시작하고, 탭 아래 선은 머리와 같은 판 전체 폭이다.
 		const textLeft = (element: Element) => {
 			const range = document.createRange();
 			range.selectNodeContents(element);
@@ -236,10 +234,17 @@ export const Settings: Story = {
 };
 
 export const ContentWidth: Story = {
-	name: "폼 · 구조 화면 · 머리와 탭과 본문이 왼쪽 기준선에서 시작하는 최대 880px 열로 묶인다",
+	name: "폼 · 구조 화면 · 머리와 탭 아래 선은 판 전체 폭이고 본문만 왼쪽 기준선에서 시작하는 최대 880px 열이다",
 	args: {
 		width: "content",
-		header: <PageHeader title="안내" />,
+		header: <PageHeader title="안내" actions={<Button variant="primary">저장</Button>} />,
+		tabs: (
+			<Tabs defaultValue="site">
+				<TabList>
+					<Tab value="site">사이트</Tab>
+				</TabList>
+			</Tabs>
+		),
 		children: (
 			<PageSection title="이름">
 				<Field label="사이트 이름">
@@ -251,12 +256,16 @@ export const ContentWidth: Story = {
 	play: async ({ canvas, canvasElement }) => {
 		await expect(canvas.getByRole("heading", { name: "이름" })).toBeVisible();
 		const main = (canvasElement.querySelector('[data-slot="page-shell-main"]') as HTMLElement).getBoundingClientRect();
-		const [header, section] = ["page-header", "page-section"].map((slot) =>
-			(canvasElement.querySelector(`[data-slot="${slot}"]`) as HTMLElement).getBoundingClientRect(),
-		) as [DOMRect, DOMRect];
-		await expect(header.width).toBe(Math.min(880, main.width - 48));
-		await expect(header.left - main.left).toBe(24);
-		await expect([section.left, section.right]).toEqual([header.left, header.right]);
+		const [header, actions, tabs, section] = [
+			"page-header",
+			"page-header-actions",
+			"page-shell-tabs",
+			"page-section",
+		].map((slot) => rectOf(canvasElement, slot)) as [DOMRect, DOMRect, DOMRect, DOMRect];
+		const [left, right] = [main.left + 24, main.right - 24];
+		await expect([header.left, header.right, tabs.left, tabs.right]).toEqual([left, right, left, right]);
+		await expect(actions.right).toBe(right);
+		await expect([section.left, section.width]).toEqual([left, Math.min(880, right - left)]);
 	},
 };
 
@@ -312,8 +321,8 @@ export const SplitSections: Story = {
 			[header.left, 168],
 		]);
 		await expect(bodies.map(({ left, right }) => [left, right])).toEqual([
-			[detail.left, header.right],
-			[detail.left, header.right],
+			[detail.left, detail.right],
+			[detail.left, detail.right],
 		]);
 		// 버튼이 없으면 제목이 본문의 첫 글줄과 나란하다.
 		const [title, label] = ["page-section-title", "field-label"].map((slot) =>
@@ -324,7 +333,7 @@ export const SplitSections: Story = {
 		const [actions] = boxesOf(canvasElement, "page-section-actions") as [DOMRect];
 		const actionTitle = titles[1] as DOMRect;
 		await expect([actions.right, actions.top + actions.height / 2]).toEqual([
-			header.right,
+			detail.right,
 			actionTitle.top + actionTitle.height / 2,
 		]);
 		await expect(bodies[1]?.top).toBe(actions.bottom + 12);

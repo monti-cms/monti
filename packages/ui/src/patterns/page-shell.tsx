@@ -92,13 +92,13 @@ export function FloatingDock({ children, offsetFloatingBar = false }: FloatingDo
 export interface PageShellProps {
 	/** 왼쪽 사이드바(접혔으면 생략). */
 	sidebar?: ReactNode;
-	/** 폭. 표 · 격자 화면(목록 · 미디어 · 휴지통 · 도구)은 `"full"`, 폼 · 구조 화면(설정)은 머리 · 탭 · 본문을 왼쪽 기준선에서 시작하는 최대 880px 열로 묶는 `"content"`. */
+	/** 폭. 표 · 격자 화면(목록 · 미디어 · 휴지통 · 도구)은 `"full"`, 폼 · 구조 화면(설정)은 머리 · 탭은 그대로 두고 본문만 왼쪽 기준선에서 시작하는 최대 880px 열로 묶는 `"content"`. */
 	width?: "full" | "content";
 	/** 흰 판 아래 틀 위 상태 줄(`StatusBar`: 언어 메뉴 · 플러그인 단추 · Monti). */
 	statusBar?: ReactNode;
 	/** 맨 위 PageHeader. */
 	header?: ReactNode;
-	/** 머리 바로 아래 탭 줄(설정 · 도구 등). `width="content"`면 아래에 열 전체 폭의 가는 선이 선다. */
+	/** 머리 바로 아래 탭 줄(설정 · 도구 등). `width="content"`면 아래에 판 전체 폭의 가는 선이 선다. */
 	tabs?: ReactNode;
 	/** 본문 콘텐츠(표, 그리드, 설정 섹션 등). */
 	children: ReactNode;
@@ -166,6 +166,8 @@ export function PageShell({
 				// 좌우 여백까지 본문 칸에 담아 `PageCanvas`가 여백을 덮을 수 있다. 내용의 자리는 같다.
 				className={cn(
 					"-mx-6 flex min-w-0 flex-1 flex-col px-6",
+					// 내용은 최대 880px(`max-w-220`)이다. 좌우 여백(24px씩)까지 품어 928px로 잰다.
+					width === "content" && "max-w-232",
 					// 끝까지 내리면 본문의 마지막 버튼이 떠 있는 막대(아래 16 + 높이 44px)에 가리지 않는다.
 					floatingBar ? "pb-20" : "pb-6",
 				)}
@@ -192,21 +194,7 @@ export function PageShell({
 						>
 							<SurfaceProvider value="block">
 								<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-									<ScrollArea layout="page">
-										{width === "content" ? (
-											// 다른 화면과 같은 왼쪽 기준선에서 시작하는, 내용이 최대 880px(`max-w-220`)인 열이다. 본문 칸이 좌우로 덮는 여백(24px씩)까지 품어 928px로 잰다.
-											<div className="-mx-6 flex flex-1 flex-col">
-												<div
-													data-slot="page-shell-column"
-													className="flex w-full min-w-0 max-w-232 flex-1 flex-col gap-3 px-6"
-												>
-													{content}
-												</div>
-											</div>
-										) : (
-											content
-										)}
-									</ScrollArea>
+									<ScrollArea layout="page">{content}</ScrollArea>
 									{floatingBar ? (
 										<div
 											data-slot="page-shell-floating"
