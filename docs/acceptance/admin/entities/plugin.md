@@ -409,6 +409,17 @@
 </details>
 
 <details>
+<summary><strong><code>ADM-PLG-37</code></strong> <code>[unit]</code> <code>placement: "topbar"</code>인 편집기 전체 화면 모드는 상태 줄 항목에서 제외되고 편집기 모드 목록에 <code>topbar</code>로 포함된다</summary>
+
+- **전제**: `placement: "topbar"`인 `mdx:source`와 `placement`를 생략한 `revisions:history` 두 `editorViews`가 등록되어 있고, `savedOrder`에도 `"mdx:source"`가 들어 있는 편집 화면 맥락이 주어져 있다
+- **행동**: `resolveStatusBarItems(plugins, context, savedOrder)`와 `resolveEditorViews(plugins, context)`를 각각 호출한다
+- **결과**:
+  - `ADM-PLG-37.1` `resolveStatusBarItems`는 `revisions:history`만 반환하고 `mdx:source`는 제외한다
+  - `ADM-PLG-37.2` `resolveEditorViews`는 두 항목을 모두 반환하며 `mdx:source`는 `placement: "topbar"`, `revisions:history`는 `placement: "statusBar"`를 가진다
+
+</details>
+
+<details>
 <summary><strong><code>ADM-PLG-35</code></strong> <code>[unit]</code> <code>AdminPluginApi</code>의 <code>href</code>와 <code>navigate</code>는 안전한 관리자 내부 경로만 현재 라우터 기준으로 변환·이동하고 외부·우회 주소는 차단한다</summary>
 
 - **전제**: ① 라우터 경로 생성기(`to => to === "/" ? "/admin" : "/admin" + to`)와 이동 스파이가 연결된 `AdminPluginApi`와, ② 라우터 옵션을 넘기지 않고 만든 기본 `AdminPluginApi`가 각각 준비되어 있다

@@ -81,12 +81,12 @@ export interface AdminPluginEditorViewProps {
 }
 
 /**
- * 편집기를 통째로 쓰는 전체 화면 모드 하나. `발행 및 글 작업` 메뉴와 상태 줄 단추에서 연다. 열려 있는 동안 자동 저장을 멈추고,
- * `api.replaceEntry`가 끝나거나 `onClose`를 부르면 초안 편집으로 돌아간다. 화면 틀(`EditorShell` · `EditorTopbar`)은 직접 세운다.
+ * 편집기를 통째로 쓰는 전체 화면 모드 하나. `발행 및 글 작업` 메뉴와 상태 줄 단추에서 열고, `placement: "topbar"`면 그 대신 초안
+ * 편집기의 우상단 막대에서 연다. 열려 있는 동안 자동 저장을 멈추고, `api.replaceEntry`가 끝나거나 `onClose`를 부르면 초안 편집으로 돌아간다. 화면 틀(`EditorShell` · `EditorTopbar`)은 직접 세운다.
  */
 export interface AdminPluginEditorView extends EditorViewSpec {
 	icon?: LucideIcon;
-	/** React 훅으로 배지 숫자를 계산한다. `0` 이하와 `undefined`는 숨긴다. */
+	/** React 훅으로 상태 줄 단추의 배지 숫자를 계산한다. `0` 이하와 `undefined`는 숨긴다. 우상단 막대 단추에는 배지가 없다. */
 	useBadge?: (api: AdminPluginApi, context: AdminPluginContext) => number | undefined;
 	Component: ComponentType<AdminPluginEditorViewProps>;
 }

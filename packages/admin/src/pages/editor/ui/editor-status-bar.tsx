@@ -1,4 +1,4 @@
-import { MenuItem, MenuSeparator, PopupList, PopupListItem, PopupListSeparator } from "@monti-cms/ui";
+import { PopupList, PopupListItem, PopupListSeparator } from "@monti-cms/ui";
 import { Fragment, useMemo } from "react";
 import { collectPluginDiagnostics } from "../../../entities/plugin/model/diagnostics.ts";
 import type { AdminPluginContext } from "../../../entities/plugin/model/types.ts";
@@ -8,7 +8,7 @@ import {
 	useStatusBarContext,
 	useStatusBarIssues,
 } from "../../../entities/plugin/ui/status-bar-scope.tsx";
-import { useStatusBarActions, useStatusBarState } from "../../../entities/plugin/ui/status-bar-store.tsx";
+import { useStatusBarState } from "../../../entities/plugin/ui/status-bar-store.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { describeBodyBlock, placedBlocks } from "../model/body-block-label.ts";
 import { buildEditorIssues, type EditorIssue, type EditorIssues, issueGroup } from "../model/editor-issues.ts";
@@ -81,23 +81,6 @@ export function useEditorStatusBar(input: UseEditorStatusBarInput): EditorIssues
 		editing && issues.items.length > 0 ? { count: issues.items.length, warning: issues.hasWarning } : null,
 	);
 	return issues;
-}
-
-/** `발행 및 글 작업` 메뉴에서 여는 플러그인의 전체 화면 모드들. */
-export function EditorViewItems() {
-	const { editorViews } = useStatusBarState();
-	const { toggleEditorView } = useStatusBarActions();
-	if (editorViews.length === 0) return null;
-	return (
-		<>
-			{editorViews.map((view) => (
-				<MenuItem key={view.key} onAfterClose={() => toggleEditorView(view.key)}>
-					{view.menuLabel}
-				</MenuItem>
-			))}
-			<MenuSeparator />
-		</>
-	);
 }
 
 /** 번역 상태마다 갈래 이름의 결. 원문이 사라진 것은 `RemovedSourcePopover`와 같은 빨강이다. */

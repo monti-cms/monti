@@ -75,8 +75,8 @@ export default {
 
 `withMonti` (`@monti-cms/admin/next/config`) and `monti prepare` find `@monti-cms/mdx/admin` and `@monti-cms/mdx/admin.css` from this registration and connect them.
 
-- `MDX로 보기` ("View as MDX") shows the body of the current draft as MDX under the entry's title, unsaved changes included, with a button to copy it. Fields stay in the editor: neither the screen nor the copied text has frontmatter.
-- `확인할 일` (issues) lists every block kept as written. It does not block publishing. These messages and the menu label are in Korean only.
+- `MDX로 보기` ("View as MDX"), a button at the top right of the draft editor, shows the body of the current draft as MDX under the entry's title, unsaved changes included, with a button to copy it. Fields stay in the editor: neither the screen nor the copied text has frontmatter.
+- `확인할 일` (issues) lists every block kept as written. It does not block publishing. These messages and the button label are in Korean only.
 
 To show directives instead of JSX, register `createMdxAdminPlugin({ syntax: "directive" })` from `@monti-cms/mdx/admin` yourself, as in [`@monti-cms/seo`](../seo#custom-lengths-and-field-names).
 

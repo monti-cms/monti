@@ -2,7 +2,7 @@
 
 import { Button } from "@monti-cms/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { History } from "lucide-react";
+import { FileCode2, History } from "lucide-react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Entry } from "../../../data/types.ts";
 import {
@@ -297,5 +297,66 @@ export const EditorViewFocus: Story = {
 		await userEvent.click(tool);
 		expect(screen.queryByRole("region", { name: "이력 화면" })).toBeNull();
 		expect(tool).toHaveFocus();
+	},
+};
+
+const topbarView = defineAdminPlugin({
+	name: "mdx",
+	editorViews: [
+		{
+			id: "source",
+			icon: FileCode2,
+			label: "MDX",
+			menuLabel: "MDX로 보기",
+			placement: "topbar",
+			Component: ({ onClose }) => (
+				<section aria-label="MDX 화면">
+					<Button onClick={onClose}>초안으로 돌아가기</Button>
+				</section>
+			),
+		},
+	],
+});
+
+const revisionsView = defineAdminPlugin({
+	name: "revisions",
+	editorViews: [{ id: "history", icon: History, label: "이력", menuLabel: "발행 이력", Component: () => null }],
+});
+
+export const OpensEditorViewFromTopbar: Story = {
+	name: 'ADM-EDT-51 `placement: "topbar"`인 플러그인 전체 화면 모드는 편집기 우상단 막대에서 열고 닫을 수 있으며 하단 상태 줄과 발행 메뉴에는 중복 표시되지 않는다',
+	render: editor([topbarView, revisionsView], ENTRY_ID),
+	play: async ({ canvasElement }) => {
+		const title = await titleBox();
+		const slot = (name: string) =>
+			within(canvasElement.querySelector<HTMLElement>(`[data-slot="${name}"]`) as HTMLElement);
+		const opener = await slot("editor-topbar-actions").findByRole("button", { name: "MDX로 보기" });
+		// ADM-EDT-51.1
+		expect(opener).toBeVisible();
+		// ADM-EDT-51.1
+		expect(slot("status-bar-host").getByRole("button", { name: "이력" })).toBeVisible();
+		// ADM-EDT-51.1
+		expect(slot("status-bar-host").queryByRole("button", { name: /MDX/ })).toBeNull();
+		await press("발행 및 글 작업");
+		const historyItem = await screen.findByRole("menuitem", { name: "발행 이력" });
+		// ADM-EDT-51.1
+		await waitFor(() => expect(historyItem).toBeVisible());
+		// ADM-EDT-51.1
+		expect(screen.queryByRole("menuitem", { name: /MDX/ })).toBeNull();
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => {
+			if (screen.queryByRole("menu")) throw new Error("메뉴가 아직 닫히지 않았다");
+		});
+		await userEvent.click(opener);
+		// ADM-EDT-51.2
+		expect(await screen.findByRole("region", { name: "MDX 화면" })).toBeVisible();
+		// 초점이 화면 안의 닫기 단추로 옮겨 와 있어야 Enter로 닫힌다.
+		await userEvent.keyboard("{Enter}");
+		// ADM-EDT-51.2
+		await waitFor(() => expect(title).toBeVisible());
+		// ADM-EDT-51.2
+		expect(screen.queryByRole("region", { name: "MDX 화면" })).toBeNull();
+		// ADM-EDT-51.2
+		expect(opener).toHaveFocus();
 	},
 };

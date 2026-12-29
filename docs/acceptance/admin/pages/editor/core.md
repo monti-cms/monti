@@ -364,6 +364,17 @@
 </details>
 
 <details>
+<summary><strong><code>ADM-EDT-51</code></strong> <code>[story]</code> <code>placement: "topbar"</code>인 플러그인 전체 화면 모드는 편집기 우상단 막대에서 열고 닫을 수 있으며 하단 상태 줄과 발행 메뉴에는 중복 표시되지 않는다</summary>
+
+- **전제**: `posts` 편집 화면에 `placement: "topbar"`인 `MDX로 보기`(`mdx:source`) 플러그인과 기본 `placement`인 `발행 이력`(`revisions:history`) 플러그인이 함께 등록되어 있다
+- **행동**: 편집기 우상단 막대와 하단 상태 줄 및 `발행 및 글 작업` 메뉴를 확인한 뒤, 우상단 막대의 `MDX로 보기` 단추를 클릭해 전체 화면 모드를 열고 `초안으로 돌아가기`로 닫는다
+- **결과**:
+  - `ADM-EDT-51.1` `MDX로 보기` 단추는 편집기 우상단 막대에 표시되고 하단 상태 줄과 `발행 및 글 작업` 메뉴에는 나타나지 않는다(`발행 이력`은 기존처럼 하단 상태 줄과 메뉴에 남는다)
+  - `ADM-EDT-51.2` 우상단 `MDX로 보기` 단추를 클릭하면 플러그인 전체 화면 모드가 열리고, 닫으면 초안 편집 화면으로 돌아오며 초점이 우상단 `MDX로 보기` 단추로 복귀한다
+
+</details>
+
+<details>
 <summary><strong><code>ADM-EDT-41</code></strong> <code>[unit]</code> 제목을 주소로 바꾸는 함수가 한글 로마자 변환과 영문·숫자·하이픈 정규화를 수행한다</summary>
 
 - **전제**: 한글 제목(`"제주 여행"`), 영문·기호 혼합 제목(`"Hello, Monti CMS 2026!"`), 기호·공백뿐인 제목(`"   ---   "`)이 있다

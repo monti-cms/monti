@@ -78,7 +78,7 @@ export function StatusBarButton({
 			data-active={active || undefined}
 			data-dragging={dragging || undefined}
 			aria-pressed={active}
-			className={`group/status-btn state-layer inline-flex h-8 flex-none cursor-pointer items-center gap-1.5 rounded-control border-0 bg-transparent px-2 font-sans font-semibold text-ink text-type-label outline-none data-active:bg-selected data-dragging:opacity-40 ${focusRing}`}
+			className={`group/status-btn state-layer inline-flex h-8 flex-none cursor-pointer items-center rounded-control border-0 bg-transparent px-label-2.5 font-sans font-semibold text-ink text-type-label outline-none data-active:bg-selected data-dragging:opacity-40 ${focusRing}`}
 		>
 			{icon ? <Icon icon={icon} size="sm" soft /> : null}
 			<span className="whitespace-nowrap">{label ?? children}</span>

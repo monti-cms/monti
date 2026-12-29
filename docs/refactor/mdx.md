@@ -97,7 +97,7 @@ Markdown 또는 MDX 문자열을 `{ doc: Doc, frontmatter: Record<string, unknow
 
 - **플러그인 이름**: `"mdx"`.
 - **편집기 전체 화면 보기 (`editorViews`)**:
-  - `id: "source"`, 아이콘 `FileCode2`, 상태 줄 라벨 `"MDX"`, 메뉴 라벨 `"MDX로 보기"`(호스트 `EditorViewSpec.menuLabel` 계약이 정적 문자열이므로 한국어 기본값 사용; `MdxView` 내부 제목·복사·닫기·안내 문구는 `api.language` `"ko"` | `"en"`에 따라 전환한다).
+  - `id: "source"`, 아이콘 `FileCode2`, `placement: "topbar"`, 라벨 `"MDX"`, 메뉴·툴팁 라벨 `"MDX로 보기"`(호스트 `EditorViewSpec.menuLabel` 계약이 정적 문자열이므로 한국어 기본값 사용; `MdxView` 내부 복사·닫기·안내 문구는 `api.language` `"ko"` | `"en"`에 따라 전환한다). 하단 상태 줄이나 발행 메뉴가 아니라 초안 편집기 우상단 막대(`미리보기` · `글 설정` 옆)에서 원클릭으로 연다.
   - 표시 조건(`when`): `context.screen === "editor" && context.collectionSchema?.body === true`.
   - 화면 구성: `@monti-cms/ui`의 `EditorShell` + `EditorTopbar`(닫기 단추 → `onClose`, `복사` 단추 → 클립보드 복사 및 상태 피드백) + `DocumentCanvas`(`meta`에 조용한 `"MDX"` 표시, `title`에 실제 글 제목(`representativeTextFieldKey` 기준 초안 제목, 비어 있으면 `"제목 없음"`/`"Untitled"`), 본문 영역에 별도 테두리 박스 없이 `toMdx`로 직렬화한 **본문(`context.draft.body`) MDX 원문만** 표시 — 프런트매터는 편집기 필드에서 관리하므로 본문 보기에 포함하지 않는다). 원문은 Bear·Obsidian처럼 산세리프 본문 위에 마크다운/MDX 기호(`#`, `**`, `*`, `>`, `[](url)`, ```` ``` ````, `<Tag>`, `|`, `[^id]`)를 흐리게 표시하고 제목 크기·굵기·기울임·링크 강조·코드 모노스페이스 등 시각 위계를 입히되 DOM 텍스트는 `toMdx` 원문 그대로 유지해 드래그 복사와 복사 단추가 동일하게 동작한다. 본문이 비어 있거나 직렬화에 실패한 안내는 제목 구분선 아래 남은 판의 세로·가로 가운데에 놓는다. 복사 실패 토스트는 하단 상태 줄과 겹치지 않게 표시한다.
 - **글쓰기 진단 (`diagnoseEntry`)**:

@@ -16,8 +16,9 @@ import {
 	EntryStatusMeta,
 	PublishedEntryView,
 } from "./editor-states.tsx";
-import { EditorIssuesList, EditorViewItems, useEditorStatusBar } from "./editor-status-bar.tsx";
+import { EditorIssuesList, useEditorStatusBar } from "./editor-status-bar.tsx";
 import { EditorHeaderBar } from "./editor-topbar-controls.tsx";
+import { EditorViewButtons, EditorViewItems } from "./editor-view-controls.tsx";
 import { fieldSourceNote } from "./field-source-note.tsx";
 import type { LeaveGuard } from "./leave-guard.ts";
 import { EditorLocaleMenu } from "./locale-switcher.tsx";
@@ -220,6 +221,7 @@ function EditorScreen({
 					hasPreview={Boolean(onPreview)}
 					settingsButtonRef={settingsButtonRef}
 					sourceControl={isTranslation && !jump.paneOpen ? <SourceOpenButton {...pane.openProps} /> : undefined}
+					viewControls={<EditorViewButtons />}
 					onBack={ctrl.requestBack}
 					onSave={() => void session.save()}
 					onUndo={() => bodyEditorRef.current?.undo()}
