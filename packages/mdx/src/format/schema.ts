@@ -1,11 +1,12 @@
 import type { Doc } from "@monti-cms/core";
 import { z } from "zod";
+import { MAX_INTEGER } from "../constants.ts";
 import { isRecord } from "../values.ts";
 
 const uuid = z.uuid();
 const timestamp = z.iso.datetime({ offset: true });
 const state = z.enum(["draft", "published"]);
-const size = z.number().int().min(1).nullable();
+const dimension = z.number().int().min(1).max(MAX_INTEGER).nullable();
 
 const entryFileRef = z.object({
 	collection: z.string().min(1),
@@ -37,9 +38,9 @@ export const mediaSchema = z.array(
 		folder_id: uuid.nullable(),
 		filename: z.string().min(1),
 		mime_type: z.string().min(1),
-		size: z.number().int().min(0).optional(),
-		width: size,
-		height: size,
+		size: z.number().int().min(0).max(MAX_INTEGER).optional(),
+		width: dimension,
+		height: dimension,
 		url: z.string().optional(),
 		file: z.string().optional(),
 	}),

@@ -326,6 +326,11 @@ it("MDX-FMT-7 `maxBytes`를 넘는 파일, 비정상 `maxBytes`·`syntax` 옵션
 	const limited = (store: Files) => rejectionOf(readWith(looseSource(store), mdxFormat({ maxBytes: 256 })));
 	const deepAttribute = (depth: number) =>
 		copyOf("글", block("callout", { attrs: { data: deepObject(depth) }, children: [] }));
+	const withMedia = (size: number, width: number, height: number): TransferBundle => ({
+		...bundleOf(),
+		media: [{ id: MEDIA_ID, folder_id: null, filename: "a.png", mime_type: "image/png", size, width, height }],
+	});
+	const maxInteger = 2_147_483_647;
 	const unwritable = [
 		copyOf("글", block("callout", { attrs: { tone: "a\0b" }, children: [] })),
 		{ slug: null, fields: JSON.parse('{ "__proto__": 1 }') },
@@ -333,7 +338,9 @@ it("MDX-FMT-7 `maxBytes`를 넘는 파일, 비정상 `maxBytes`·`syntax` 옵션
 		{ slug: null, fields: {}, body: nested(34) },
 		// 파일마다는 읽히지만 합친 번들이 64단계를 넘는다.
 		deepAttribute(57),
-	].map((draft) => bundleOf(entryOf({ ko: { draft } })));
+	]
+		.map((draft) => bundleOf(entryOf({ ko: { draft } })))
+		.concat(withMedia(maxInteger + 1, 1, 1), withMedia(1, maxInteger + 1, 1), withMedia(1, 1, maxInteger + 1));
 	const targets = unwritable.map(() => memoryStore());
 	const writes = unwritable.map((bundle, index) =>
 		rejectionOf(mdxFormat().write(bundle, targets[index] ?? memoryStore(), { docOptions: { blocks } })),
@@ -349,13 +356,14 @@ it("MDX-FMT-7 `maxBytes`를 넘는 파일, 비정상 `maxBytes`·`syntax` 옵션
 		errorCodeOf(() => mdxFormat({ maxBytes: 0 })),
 		errorCodeOf(() => mdxFormat({ syntax: "yaml" as "jsx" })),
 	]).toEqual(["BAD_REQUEST", "BAD_REQUEST"]);
-	const atLimit = bundleOf(entryOf({ ko: { draft: deepAttribute(56) } }));
+	const atLimit = [
+		bundleOf(entryOf({ ko: { draft: deepAttribute(56) } })),
+		withMedia(maxInteger, maxInteger, maxInteger),
+	].map((bundle) => rejectionOf(mdxFormat().write(bundle, memoryStore(), { docOptions: { blocks } })));
 	// MDX-FMT-7.1
 	expect(await Promise.all(writes)).toEqual(unwritable.map(() => "BAD_REQUEST"));
 	// MDX-FMT-7.1
-	expect(await rejectionOf(mdxFormat().write(atLimit, memoryStore(), { docOptions: { blocks } }))).toBe(
-		"거절하지 않음",
-	);
+	expect(await Promise.all(atLimit)).toEqual(["거절하지 않음", "거절하지 않음"]);
 	// MDX-FMT-7.2
 	expect(await Promise.all(targets.map((target) => target.list()))).toEqual(unwritable.map(() => []));
 });

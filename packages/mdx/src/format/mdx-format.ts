@@ -7,7 +7,7 @@ import type {
 	TransferSource,
 	TransferTarget,
 } from "@monti-cms/transfer";
-import { DEFAULT_MAX_BYTES } from "../constants.ts";
+import { DEFAULT_MAX_BYTES, MAX_INTEGER } from "../constants.ts";
 import { withMontiError } from "../monti-error.ts";
 import type { MdxFormatOptions } from "../types.ts";
 import { assertSafeValue } from "../values.ts";
@@ -15,13 +15,12 @@ import { assertSyntax } from "../write/write-mdx.ts";
 import { type ReadLimits, readBundle } from "./read-bundle.ts";
 import { INCOMPLETE_MANIFEST, MANIFEST, type RenderedBundle, renderBundle } from "./render-bundle.ts";
 
-const MAX_BYTES_LIMIT = 2_147_483_647;
 const DEFAULT_METADATA_MAX_BYTES = 50 * 1024 * 1024;
 
 function limitsFor(maxBytes: number | undefined): ReadLimits {
 	if (maxBytes === undefined) return { metadata: DEFAULT_METADATA_MAX_BYTES, entry: DEFAULT_MAX_BYTES };
-	if (!Number.isInteger(maxBytes) || maxBytes < 1 || maxBytes > MAX_BYTES_LIMIT) {
-		throw new MontiError("BAD_REQUEST", `maxBytes는 1 이상 ${MAX_BYTES_LIMIT} 이하의 정수여야 한다`);
+	if (!Number.isInteger(maxBytes) || maxBytes < 1 || maxBytes > MAX_INTEGER) {
+		throw new MontiError("BAD_REQUEST", `maxBytes는 1 이상 ${MAX_INTEGER} 이하의 정수여야 한다`);
 	}
 	return { metadata: maxBytes, entry: maxBytes };
 }
