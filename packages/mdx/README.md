@@ -90,7 +90,7 @@ To show directives instead of JSX, register `createMdxAdminPlugin({ syntax: "dir
 - `KEPT`, `KEPT_HTML`: The languages of the kept blocks.
 - `@monti-cms/mdx/admin`: `createMdxAdminPlugin({ syntax? })`, and a default export made with the defaults. Needs the optional peers `@monti-cms/admin`, `@monti-cms/ui`, `lucide-react`, `react` and `react-dom`.
 
-Input that is too large, broken, nested too deeply (32 blocks or directives, 64 levels of values), has more than 1,000,000 table cells once short rows are filled up, or holds a NUL character or a `__proto__` key throws `MontiError("BAD_REQUEST")`. The message never quotes the input. The size limit does not bound the time: thousands of nested lists or quotes in one file can take many seconds, so do not read files from strangers in a request.
+Input that is too large, broken, nested too deeply (32 blocks or directives, 64 levels of values), has more than 1,000,000 table cells once short rows are filled up, or holds a NUL character or a `__proto__` key throws `MontiError("BAD_REQUEST")`. The message never quotes the input. The size limit does not bound the time: thousands of nested lists, quotes or directives in one file can take many seconds, so do not read files from strangers in a request.
 
 ## Development
 

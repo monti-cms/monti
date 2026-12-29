@@ -34,7 +34,8 @@ export function assertSafeLiterals(attribute: Syntax): void {
 		const arrays = place.arrays + (node.type === "ArrayExpression" ? 1 : 0);
 		assertValueDepth(objects, arrays);
 		assertNoNul(textOf(node));
-		const children = Object.values(node).flat().filter(isSyntax);
-		rest.push(...children.map((child) => ({ node: child, objects, arrays })));
+		for (const child of Object.values(node).flat()) {
+			if (isSyntax(child)) rest.push({ node: child, objects, arrays });
+		}
 	}
 }

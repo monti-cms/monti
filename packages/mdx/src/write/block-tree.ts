@@ -50,7 +50,7 @@ function codeTree(block: Block): Content[] {
 
 function tableTree(context: BlockContext, block: Block): Content[] {
 	const rows = (Array.isArray(block.attrs?.rows) ? block.attrs.rows : []) as Inline[][][];
-	const width = Math.max(0, ...rows.map((row) => row.length));
+	const width = rows.reduce((widest, row) => Math.max(widest, row.length), 0);
 	if (width === 0) return [];
 	const children = rows.map((row): TableRow => {
 		const cells = Array.from({ length: width }, (_, index) => inlineTree(context, row[index], true));

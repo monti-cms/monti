@@ -413,6 +413,7 @@ it("MDX-RD-6 입력 크기 상한 초과, NUL 문자, 손상된 YAML 프런트�
 		() => readMarkdown(`---\na: ${JSON.stringify(deepObject(63))}\n---\n`),
 		() => readMarkdown(`${"> ".repeat(31)}글`),
 		() => readMarkdown(`<Callout a={[name, ${JSON.stringify(deepObject(63))}]} />`, { blocks }),
+		() => readMarkdown(`<Callout a={[${"0,".repeat(200_000)}0]} />`, { blocks }),
 		() => readMarkdown(":::a\n".repeat(32)),
 		() => readMarkdown(":::a\n:::\n".repeat(100)),
 		() => readMarkdown("> :::a\n- :::a\n".repeat(100)),

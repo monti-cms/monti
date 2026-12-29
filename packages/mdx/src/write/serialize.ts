@@ -71,7 +71,7 @@ function peekWrapped({ open }: Wrapped): string {
 
 /** 안쪽의 어떤 콜론보다도 긴 울타리. 짧으면 안쪽 줄에서 먼저 닫힌다. */
 function fenceFor(inside: string): string {
-	const longest = Math.max(2, ...(inside.match(/:{3,}/g) ?? []).map(({ length }) => length));
+	const longest = (inside.match(/:{3,}/g) ?? []).reduce((most, { length }) => Math.max(most, length), 2);
 	return ":".repeat(longest + 1);
 }
 
