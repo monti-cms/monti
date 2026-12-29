@@ -65,6 +65,14 @@ test("MDX-ADM-5 복사 단추를 누르면 현재 본문 MDX 문자열을 클립
 	expect(copied.mock.calls).toEqual([[sourceWith("처음 문단", JSX)]]);
 	// MDX-ADM-5.2
 	await expect.poll(() => button("복사했어요").element()).toBeVisible();
+	// 좁은 화면에서는 이름이 툴팁으로 보인다.
+	await page.viewport(900, 800);
+	await button("복사").hover();
+	// MDX-ADM-5.2
+	await expect.poll(() => page.getByText("복사", { exact: true }).element()).toBeVisible();
+	await button("복사").click();
+	// MDX-ADM-5.2
+	await expect.poll(() => page.getByText("복사했어요", { exact: true }).elements().length).toBe(2);
 });
 
 test("MDX-ADM-7 관리자 표시 언어(`api.language`)가 영어이면 MDX 보기 화면의 단추·안내 문구가 영어로 표시된다", async () => {
@@ -83,6 +91,10 @@ test("MDX-ADM-6 본문이 비어 있거나 클립보드 복사가 거절되어�
 	const { move } = openView(mdxAdmin, editorContext({ title: "초안" }));
 	// MDX-ADM-6.1
 	await expect.poll(() => page.getByText("아직 내용이 없어요").element()).toBeVisible();
+	// MDX-ADM-6.1
+	await expect.poll(() => page.getByRole("heading", { name: "초안", exact: true }).element()).toBeVisible();
+	// MDX-ADM-6.1
+	await expect.poll(() => page.getByText("MDX", { exact: true }).element()).toBeVisible();
 	move(post("처음 문단"));
 	await button("복사").click();
 	// MDX-ADM-6.2
