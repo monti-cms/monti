@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { cn, focusRing } from "../lib/utils.ts";
 
-// 탭 안에서 한 단계 더 고르는 줄(설정 > 컬렉션의 `글 | 작성자 | 태그`). 바로 위의 탭과 겹쳐 보이지 않게 면 없이 글자로만 고른 것을 알린다.
+// 탭 안에서 한 단계 더 고르는 줄(`글 | 작성자 | 태그`). 바로 위의 탭과 겹쳐 보이지 않게 면 없이 글자로만 고른 것을 알린다.
 
 export interface SwitchBarProps {
 	/** 고르는 것의 이름(`컬렉션`). */

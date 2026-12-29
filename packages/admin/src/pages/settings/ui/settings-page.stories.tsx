@@ -430,8 +430,10 @@ export const AdmSet67: Story = {
 	},
 	play: async ({ canvas, canvasElement }) => {
 		await pickLanguage(canvas, "일본", "일본어 ja");
-		// ADM-SET-67.2
-		expect(await screen.findByText("그사이 다른 곳에서 먼저 저장했어요.")).toBeVisible();
+		await waitFor(() =>
+			// ADM-SET-67.2
+			expect(screen.getByText("그사이 다른 곳에서 먼저 저장했어요.")).toBeVisible(),
+		);
 		await waitFor(() => {
 			const rows = [...canvasElement.querySelectorAll('[data-slot="settings-locale-row"]')];
 			// ADM-SET-67.3
@@ -608,8 +610,10 @@ export const AdmSet21: Story = {
 		const { popover } = await submitCode(canvas, "EN");
 		// ADM-SET-21.1
 		expect(set21Calls).toBe(0);
-		// ADM-SET-21.2
-		expect(await popover.findByText("이미 등록된 언어예요.")).toBeVisible();
+		await waitFor(() =>
+			// ADM-SET-21.2
+			expect(popover.getByText("이미 등록된 언어예요.")).toBeVisible(),
+		);
 	},
 };
 
@@ -627,13 +631,17 @@ export const AdmSet37: Story = {
 	},
 	play: async ({ canvas }) => {
 		const { popover } = await submitCode(canvas, "??");
-		// ADM-SET-37.2
-		expect(await popover.findByText("올바른 언어 코드 형식이 아니에요.")).toBeVisible();
+		await waitFor(() =>
+			// ADM-SET-37.2
+			expect(popover.getByText("올바른 언어 코드 형식이 아니에요.")).toBeVisible(),
+		);
 		await fill(popover, "새 언어 코드", "fr / 1");
 		await until(() => popover.queryByText("올바른 언어 코드 형식이 아니에요.") === null, "앞 오류 사라짐");
 		await press(popover, "언어 추가");
-		// ADM-SET-37.2
-		expect(await popover.findByText("올바른 언어 코드 형식이 아니에요.")).toBeVisible();
+		await waitFor(() =>
+			// ADM-SET-37.2
+			expect(popover.getByText("올바른 언어 코드 형식이 아니에요.")).toBeVisible(),
+		);
 		// ADM-SET-37.1
 		expect(set37Calls).toBe(0);
 	},
@@ -667,8 +675,10 @@ export const AdmSet38: Story = {
 		// ADM-SET-38.1
 		expect(set38Calls).toBe(1);
 		set38Release?.();
-		// ADM-SET-38.3
-		expect(await screen.findByText("이 일을 할 권한이 없어요.")).toBeVisible();
+		await waitFor(() =>
+			// ADM-SET-38.3
+			expect(screen.getByText("이 일을 할 권한이 없어요.")).toBeVisible(),
+		);
 		const locales = [...canvasElement.querySelectorAll('[data-slot="settings-locale-row"]')].map((el) =>
 			el.getAttribute("data-locale"),
 		);

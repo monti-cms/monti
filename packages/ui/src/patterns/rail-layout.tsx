@@ -14,13 +14,13 @@ export interface RailLayoutProps {
 	children: ReactNode;
 }
 
-/** 왼쪽 168px 레일과 나머지를 채우는 상세. 448px보다 좁으면 레일이 위로 접혀 상세가 전체 폭을 쓴다. */
+/** 왼쪽 168px 레일과 나머지를 채우는 상세. 448px보다 좁거나, 오른쪽 패널이 본문을 덮는 창(1024px 미만, `PageShell`)이면 레일이 위로 접혀 상세가 전체 폭을 쓴다. */
 export function RailLayout({ label, rail, children }: RailLayoutProps) {
 	return (
 		<div data-slot="rail-layout" className="@container">
-			<div className="flex @md:flex-row flex-col @md:gap-8 gap-5">
-				<nav aria-label={label} className="@md:w-42 flex-none">
-					<ul className="m-0 flex list-none @md:flex-col flex-wrap @md:flex-nowrap gap-0.5 p-0">{rail}</ul>
+			<div className="flex flex-col gap-5 lg:@md:flex-row lg:@md:gap-8">
+				<nav aria-label={label} className="flex-none lg:@md:w-42">
+					<ul className="m-0 flex list-none flex-wrap gap-0.5 p-0 lg:@md:flex-col lg:@md:flex-nowrap">{rail}</ul>
 				</nav>
 				<div data-slot="rail-layout-detail" className="min-w-0 flex-1">
 					{children}
