@@ -315,8 +315,8 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 목록 · 미디어 · 휴지통 · 도구 · 설정 화면의 공통 뼈대다. 스토리: `page-shell.stories.tsx`.
 
 - 왼쪽에 `sidebar`, 가운데에 흰 판(`block`, `rounded-block`, 그림자 없음, 틀과 8px 사이), 판 아래 틀 위에 `statusBar`가 선다. 판 안은 ScrollArea(`layout="page"`)이고 `header` · `tabs` · 본문이 차례로 쌓인다.
-- `width`는 `full`(목록 · 미디어 · 휴지통 · 도구 등 표·격자 화면)과 `content`(설정 등 폼·구조 화면, 헤더·탭·본문 전체를 하나의 `880px`(`max-w-220`) 가운데 정렬 열로 묶음)다. `content` 화면에서 오른쪽 `sidePanel`이 열리면 메인 판의 남는 폭 안에서 열이 자연스럽게 맞춰져 `FloatingPanel`과 `8px`(`gap-2`) 간격으로 바로 붙어 선다.
-- `floatingBar`(BulkActionBar)는 판 아래 가운데에서 16px 위에 뜨고, 떠 있는 동안 본문 아래 여백이 24px에서 80px로 늘어 마지막 줄을 가리지 않는다. `toast`는 그 위에 뜨고, 막대가 있으면 72px, 없으면 16px 위에 선다. `sidePanel`은 판 오른쪽에 서고, `1024px` 미만에서는 판 위로 겹쳐 그림자(`shadow-float`)와 둥근 모서리로 구분되며 가려진 본문(`main`)은 `inert`로 초점에서 빠진다. 닫을 수 없는 옆 패널(`sidePanelBeside`)은 좁은 창에서도 본문 옆에 선다.
+- `width`는 `full`(목록 · 미디어 · 휴지통 · 도구 등 표·격자 화면)과 `content`(설정 등 폼·구조 화면, 헤더·탭·본문 전체를 하나의 `880px`(`max-w-220`) 가운데 정렬 열로 묶음)다. `content` 화면의 탭 줄은 첫 탭 글자 시작선을 `PageHeader` 제목 왼쪽 끝과 맞추고 탭 아래에 열 전체 폭(`880px`)의 얇은 가로 구분선을 두어 넓은 모니터에서도 열의 좌우 경계를 또렷하게 잡는다. `content` 화면에서 오른쪽 `sidePanel`이 열리면 메인 판의 남는 폭 안에서 열이 자연스럽게 맞춰져 `FloatingPanel`과 `8px`(`gap-2`) 간격으로 바로 붙어 선다.
+- `floatingBar`(BulkActionBar)는 판 아래 가운데에서 16px 위에 뜨고, 떠 있는 동안 본문 아래 여백이 24px에서 80px로 늘어 마지막 줄을 가리지 않는다. `toast`는 그 위에 뜨고, 막대가 있으면 72px, 없으면 16px 위에 선다. `sidePanel`은 판 오른쪽에 서고, `1024px` 미만에서는 판 위로 겹쳐 그림자(`shadow-float`)와 둥근 모서리로 구분되며 가려진 본문(`main`)은 `inert`로 초점에서 빠진다. 설정 화면의 기존 필드 편집 패널(`FieldEditPanel`)은 변경을 통합 초안에 실시간 반영하므로 `1024px` 미만에서 패널을 닫아도(`×` · `Escape`) 입력이 그대로 보존되며 닫은 뒤 상단 헤더의 `저장`으로 이어서 저장한다. 닫을 수 없는 옆 패널(`sidePanelBeside`)은 좁은 창에서도 본문 옆에 선다.
 
 #### PageHeader · HeaderCrumbButton
 
@@ -419,7 +419,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 #### FieldBranchToggle · FieldBranches · FieldBranch
 
-조건부 필드의 분기다. 줄의 `분기 2 ›`를 누르면 아래에 2px 세로선과 함께 `영상일 때` 같은 제목(`control` 13px, 분기명 굵게 — 하위 `FieldRow` 13px보다 작아지지 않는다)과 하위 필드가 들여 선다. 스토리: `field-list.stories.tsx`.
+조건부 필드의 분기다. 조건부 `FieldRow`의 **행 맨 앞(왼쪽)**에 최소 `28×28px` 클릭 영역을 가진 트리 펼침 화살표(`›` / `⌄`, `FieldBranchToggle`, `aria-expanded`)가 서고, 이름 뒤에는 분기 수(`분기 3`)가 보조 표시로 선다. 화살표를 누르면 아래에 2px 세로선과 함께 `영상일 때` 같은 제목(`control` 13px, 분기명 굵게 — 하위 `FieldRow` 13px보다 작아지지 않는다)과 하위 필드가 들여 선다. 스토리: `field-list.stories.tsx`.
 
 - `FieldBranch`의 `action`은 제목 옆에 서는 것(`+ 하위 필드 추가`나 `비어 있음`)이다.
 
@@ -427,8 +427,9 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 패널 안에서 선택지나 분기의 이름을 옮기고 빼고 더하는 목록이다. 스토리: `option-list.stories.tsx`.
 
+- `OptionRow`, `OptionAdd`, 인라인 추가 입력(`Input size="sm"` · `Button size="sm"`)이 모두 **28px(`h-7`)** 높이 리듬을 공유하고, 목록(`<ul>`)과 `footer` 사이에 추가 간격 없이 이어져 첫 항목이 생길 때나 저장·되돌리기 후 입력 칸이 닫힐 때 레이아웃 시프트가 나지 않는다.
 - 하나 남은 이름처럼 뺄 수 없으면 `fixed`로 `×`를 끈다.
-- `footer`에는 `OptionAdd`나, 누른 뒤의 입력칸이 선다.
+- `footer`에는 `OptionAdd`나, 누른 뒤의 `size="sm"` 입력칸이 선다.
 
 #### DetailList · DetailItem · SectionStack · StackSection
 
