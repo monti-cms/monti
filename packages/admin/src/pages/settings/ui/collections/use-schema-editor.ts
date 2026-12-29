@@ -70,6 +70,7 @@ export function useSchemaEditor<D extends CollectionDraft | FieldDraft>(
 	const [errors, setErrors] = useState<DraftErrors>({});
 	const [message, setMessage] = useState<string | null>(null);
 	const [asking, setAsking] = useState<Asking | null>(null);
+	const [round, setRound] = useState(0);
 
 	const savedIn = (map: Collections) => (read(map) ?? opened) as D;
 	const saved = savedIn(edit?.base ?? collections);
@@ -112,6 +113,7 @@ export function useSchemaEditor<D extends CollectionDraft | FieldDraft>(
 				onSaved: (updated) => {
 					if (!mountedRef.current) return;
 					setEdit(null);
+					setRound((prev) => prev + 1);
 					onSaved?.(updated, current.written);
 				},
 				onConflict: (latest) => setEdit((prev) => prev && { ...prev, expected: latest.collections }),
@@ -133,6 +135,8 @@ export function useSchemaEditor<D extends CollectionDraft | FieldDraft>(
 		formRef,
 		draft,
 		dirty,
+		/** 저장을 마치거나 되돌릴 때마다 오르는 수. 한 번의 편집에만 딸린 화면 상태를 여기에 묶는다. */
+		round,
 		pending,
 		errors,
 		message,
@@ -145,6 +149,7 @@ export function useSchemaEditor<D extends CollectionDraft | FieldDraft>(
 		},
 		revert: () => {
 			setEdit(null);
+			setRound((prev) => prev + 1);
 			setErrors({});
 			setMessage(null);
 		},

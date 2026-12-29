@@ -438,6 +438,51 @@ export const AdmSet85: Story = {
 	},
 };
 
+export const RegressionAddingCloses: Story = {
+	name: "회귀: 새 분기 이름 칸은 이어서 더하거나 저장이 막힌 동안 열려 있고, 되돌리거나 저장하면 닫힌다",
+	render: collectionsAt(
+		{ collection: "posts", view: "fields" },
+		{
+			collections: { posts: postsOf({ hero: HERO }) },
+			beforeUpdate: () => {
+				if (rig().updates.length === 1) throw new AdminClientError("INTERNAL_ERROR", "저장하지 못했다");
+			},
+		},
+	),
+	play: async ({ canvas }) => {
+		const panel = await openField(canvas, "머리");
+		const input = () => panel.queryByRole("textbox", { name: "분기 이름" });
+		const branches = () => panel.getAllByRole("button", { name: /빼기$/ }).map((button) => button.ariaLabel);
+
+		await press(panel, "분기 추가");
+		expect(input()).toHaveFocus();
+		await userEvent.keyboard("인용{Enter}");
+		expect([input(), input()?.matches(":focus")]).toEqual([expect.objectContaining({ value: "" }), true]);
+		await userEvent.keyboard("소리");
+		await press(panel, "분기 추가");
+		expect(input()).toHaveValue("");
+		expect(branches()).toEqual(["영상 빼기", "그림 빼기", "인용 빼기", "소리 빼기"]);
+
+		await press(panel, "되돌리기");
+		expect([input(), branches()]).toEqual([null, ["영상 빼기", "그림 빼기"]]);
+
+		// 이름이 겹쳐 막힌 저장과 서버가 거절한 저장은 칸을 닫지 않는다.
+		await press(panel, "분기 추가");
+		await fill(panel, "분기 이름", "영상");
+		await press(panel, "저장");
+		expect(input()).toBeInvalid();
+		await fill(panel, "분기 이름", "인용{Enter}");
+		await press(panel, "저장");
+		await panel.findByRole("alert");
+		expect(input()).toHaveValue("");
+
+		await press(panel, "저장");
+		await waitFor(() => expect(input()).toBeNull());
+		expect(branches()).toEqual(["영상 빼기", "그림 빼기", "인용 빼기"]);
+		expect(panel.getByRole("button", { name: "분기 추가" })).toBeEnabled();
+	},
+};
+
 /** 손잡이를 눌러 `to` 줄의 아래쪽 절반까지 끌고 놓는다. */
 async function dragBelow(grip: HTMLElement, to: HTMLElement) {
 	const start = grip.getBoundingClientRect();

@@ -51,7 +51,7 @@ function OptionItem({
 export function OptionEditor({
 	kind,
 	keepsLast,
-	editor: { draft, errors, pending, change, report },
+	editor: { draft, round, errors, pending, change, report },
 }: {
 	kind: ListKind;
 	/** 이미 있는 필드라 하나는 남겨야 하는지. */
@@ -61,7 +61,9 @@ export function OptionEditor({
 	const m = useMessages();
 	const t = m.settings.collections;
 	const names = draft.options;
-	const [adding, setAdding] = useState(false);
+	// 칸을 연 편집이 끝나면(저장 · 되돌리기) 함께 닫힌다.
+	const [addingIn, setAddingIn] = useState<number | null>(null);
+	const adding = addingIn === round;
 	const problem = problemText(errors.options, kind, m);
 	const isAdding = adding || problem !== undefined || draft.pending !== "";
 
@@ -74,7 +76,7 @@ export function OptionEditor({
 		const taken = takePending(draft);
 		if (taken.ok) change({ options: taken.draft.options, pending: "" });
 		else report({ options: taken.reason });
-		setAdding(true);
+		setAddingIn(round);
 	};
 	const handleKeyDown = (event: KeyboardEvent) => {
 		if (event.key !== "Enter" || isComposingKey(event)) return;
@@ -107,7 +109,7 @@ export function OptionEditor({
 							</div>
 						</Field>
 					) : (
-						<OptionAdd disabled={pending} onClick={() => setAdding(true)}>
+						<OptionAdd disabled={pending} onClick={() => setAddingIn(round)}>
 							{t[kind].add}
 						</OptionAdd>
 					)
