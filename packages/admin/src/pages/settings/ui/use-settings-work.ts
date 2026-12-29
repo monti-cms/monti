@@ -118,8 +118,8 @@ export function useSettingsWork({ activeTab, location, onSelectTab, onNavigate, 
 	}, []);
 
 	const isDev = config.data?.dev === true;
-	/** 운영 서버로 확인됐는지. 설정을 읽는 동안은 아직 모른다. */
-	const isReadOnly = config.data?.dev === false;
+	/** 운영 서버로 확인됐는지. 설정을 읽는 동안은 아직 모르고, 다 읽은 설정에 `dev`가 없으면 운영 서버다. */
+	const isReadOnly = config.data !== undefined && !isDev;
 	const isDirty = isDraftDirty(state.draft);
 	const savedCollections = schema.data?.collections ?? {};
 	const edit = collectionsEditOf(state.draft, savedCollections);

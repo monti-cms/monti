@@ -1,5 +1,5 @@
 import { Field, Input, PageSection, Skeleton } from "@monti-cms/ui";
-import type { FormEvent } from "react";
+import { type FormEvent, useId } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { DevOnlyTitle } from "./read-only-badge.tsx";
 import { SettingsLoadError } from "./settings-load-error.tsx";
@@ -9,6 +9,7 @@ import type { SettingsWork } from "./use-settings-work.ts";
 /** 설정 > 사이트 탭. 개발 서버(`config.dev === true`)에서만 사이트 이름을 고친다. 구역 제목이 곧 칸의 이름이라 오른쪽에는 이름을 다시 적지 않고, 읽는 동안에도 운영 서버에서도 같은 32px 줄에 선다. */
 export function SiteTab({ work: { config, isDev, isReadOnly, pending, siteName, save } }: { work: SettingsWork }) {
 	const m = useMessages().settings.site;
+	const inputId = useId();
 	const title = <DevOnlyTitle isReadOnly={isReadOnly}>{m.name}</DevOnlyTitle>;
 
 	if (config.data === undefined) {
@@ -42,11 +43,11 @@ export function SiteTab({ work: { config, isDev, isReadOnly, pending, siteName, 
 	};
 	return (
 		<SettingsTabBody>
-			<PageSection layout="split" title={title}>
+			<PageSection layout="split" title={<label htmlFor={inputId}>{m.name}</label>}>
 				<form onSubmit={submit} noValidate>
 					<Field error={siteName.isEmpty ? m.nameRequired : undefined}>
 						<Input
-							aria-label={m.name}
+							id={inputId}
 							value={siteName.value}
 							placeholder={m.namePlaceholder}
 							disabled={pending}

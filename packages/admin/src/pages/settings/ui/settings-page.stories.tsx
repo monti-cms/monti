@@ -912,6 +912,37 @@ export const RegressionSiteNameReadOnly: Story = {
 	},
 };
 
+export const RegressionSiteNameLabel: Story = {
+	name: "회귀: 개발 서버에서 사이트 이름 제목을 누르면 입력칸에 초점이 간다",
+	render: () => <SettingsStoryHost />,
+	play: async ({ canvas }) => {
+		const input = await canvas.findByRole("textbox", { name: "사이트 이름" });
+		await userEvent.click(canvas.getByText("사이트 이름"));
+		expect(input).toHaveFocus();
+	},
+};
+
+export const RegressionDevOmitted: Story = {
+	name: "회귀: 설정에 개발 서버 여부가 없으면 모든 탭을 읽기 전용으로 보여 주고 자물쇠를 세운다",
+	render: () => {
+		const [client] = useState(() => {
+			const base = createMemoryClient({ dev: false });
+			const get = base.config.get;
+			base.config.get = async () => ({ ...(await get()), dev: undefined });
+			return base;
+		});
+		return <SettingsStoryHost initialCollections={{ new: "collection" }} client={client} />;
+	},
+	play: async ({ canvas }) => {
+		for (const [tab, title] of LOCKED_TITLES.ko) {
+			await openTab(canvas, tab);
+			await canvas.findByRole("img", READ_ONLY);
+			expect([title, hasReadOnlyLock(canvas, title), isHeaderLocked(canvas)]).toEqual([title, true, true]);
+			expect(canvas.queryByRole("textbox")).toBeNull();
+		}
+	},
+};
+
 const LOCKED_TITLES = {
 	ko: [
 		["사이트", "사이트 이름", "사이트 이름"],

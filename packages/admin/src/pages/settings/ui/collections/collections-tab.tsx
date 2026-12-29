@@ -58,7 +58,7 @@ function CollectionsView({ location, onNavigate, work, panelSlot, confirmLeave }
 	const { config, collections, isDev, isReadOnly, creating } = work;
 	const screen = resolveCollectionsScreen(location, {
 		collections,
-		dev: config.data?.dev,
+		dev: isDev || isReadOnly ? isDev : undefined,
 		drafting: creating !== null,
 	});
 	const actions = useCollectionActions({ work, screen, onNavigate, confirmLeave });
