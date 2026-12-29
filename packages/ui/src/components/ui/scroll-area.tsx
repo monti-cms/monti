@@ -77,7 +77,7 @@ export function ScrollArea({
 				scroll
 					? cn(
 							"relative isolate flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden ring-focus/40 ring-inset",
-							keyboardFocused && "ring-2",
+							keyboardFocused && "has-[>:focus-visible]:ring-2",
 							corner === "block" && "rounded-block",
 						)
 					: "relative flex min-h-0 min-w-0 flex-auto flex-col"
