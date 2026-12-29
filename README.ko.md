@@ -20,16 +20,20 @@ Monti는 다시 만들고 있습니다. 이전 패키지는 지웠고, 그것이
 | 패키지 | 무엇인가 |
 |---|---|
 | [`@monti-cms/core`](packages/core) | 기능(`defineOperation`), 기능을 돌리는 엔진(버전, 되돌리기 스냅숏, 활동 기록, 전송, 제안), 기능에서 나오는 입구들(관리자 API, 에이전트 도구, CLI) |
+| [`@monti-cms/http`](packages/http) | 프레임워크 무관 HTTP·REST 입구, 세션 쿠키 처리, `MontiError` HTTP 상태 변환 |
+| [`@monti-cms/cli`](packages/cli) | 명령줄 도구(`init`, `doctor`, `migrate` 및 Operation 실행기) |
 | [`@monti-cms/ui`](packages/ui) | 디자인 시스템. 토큰, 관리자 화면을 만드는 부품, 기준 화면 |
-| [`@monti-cms/admin`](packages/admin) | 관리자 화면. 기능으로만 서버에 닿는다 |
-| [`@monti-cms/next`](packages/next) | Next.js 사이트에 Monti 붙이기. 관리자 페이지, 관리자 API 라우트, 초안 모드의 미리보기, 발행할 때의 캐시 갱신 |
+| [`@monti-cms/admin`](packages/admin) | 관리자 화면과 Next.js App Router 연결(`@monti-cms/admin/next`: `AdminPage`, `adminRoute`, `draftMode` 미리보기, 캐시 갱신, `withMonti`) |
+| [`@monti-cms/render`](packages/render) | 문서 순회 및 HTML·React 렌더러 |
+| [`@monti-cms/transfer`](packages/transfer) | 공개 코어 Operation 기반 내보내기·가져오기 묶음 |
+| [`@monti-cms/revisions`](packages/revisions) | 글 리비전 이력, 비교, 복원 |
 | [`@monti-cms/ai`](packages/ai) | 어시스턴트. 사이트의 기능 위에서 모델을 돌리고, 검토할 제안을 돌려준다 |
 | [`@monti-cms/storage-s3`](packages/storage-s3) | S3와 그 API를 말하는 저장소(Cloudflare R2, MinIO)에 미디어 파일을 둡니다. 파일은 브라우저에서 버킷으로 곧장 올라갑니다 |
-| [`@monti-cms/mdx`](packages/mdx) | MDX 플러그인. 가져올 때 `.md`, `.mdx` 파일을 본문으로 읽고, 편집기에 "MDX로 보기"를 더합니다 |
 | [`@monti-cms/seo`](packages/seo) | SEO. 스키마에 펼치는 필드 프리셋, 사이트 페이지의 `seoOf`와 `pageMetadata`, 편집기의 실시간 미리보기 |
+| [`@monti-cms/mdx`](packages/mdx) | Markdown/MDX 변환 플러그인 (리팩토링 대기) |
+| [`@monti-cms/blocks`](packages/blocks) | 블록 전용 정의 및 코드 블록 도구 (리팩토링 대기) |
 
-[`examples/blog`](examples/blog)는 Monti를 붙인 Next.js 블로그다. 흐름 테스트(`pnpm test:e2e`)가 이 앱에서 돈다.
-[`examples/showcase`](examples/showcase)는 모든 기능을 쓰는 앱이다. 씨앗 명령(`pnpm seed`)이 채우고, QA 목록이 있다.
+[`examples/blog`](examples/blog)는 `@monti-cms/admin/next`로 Monti를 붙인 전체 Next.js 블로그 예제다.
 
 ## 릴리스 설치하기
 
@@ -41,15 +45,15 @@ Monti는 다시 만들고 있습니다. 이전 패키지는 지웠고, 그것이
 ```sh
 npm install \
   https://github.com/monti-cms/monti/releases/download/v<버전>/monti-cms-core-<버전>.tgz \
-  https://github.com/monti-cms/monti/releases/download/v<버전>/monti-cms-admin-<버전>.tgz \
-  https://github.com/monti-cms/monti/releases/download/v<버전>/monti-cms-next-<버전>.tgz
+  https://github.com/monti-cms/monti/releases/download/v<버전>/monti-cms-http-<버전>.tgz \
+  https://github.com/monti-cms/monti/releases/download/v<버전>/monti-cms-admin-<버전>.tgz
 npx monti init        # 사이트의 Monti 파일을 쓰고, .env.local에 없는 값을 더하고, 남은 일을 말한다
 npx monti doctor      # 설정 점검: 파일, 환경 값, 데이터베이스, 저장소
 ```
 
 `monti init`은 넷을 묻습니다(관리자 주소, 사이트의 언어, 관리자가 로그인하는 법, 미디어 파일을 둘 곳). 저마다 명령줄 값이 있고,
-`-y`는 기본값을 씁니다. 사이트에 없는 파일만 쓰고 있는 파일은 덮어쓰지 않으므로 다시 돌려도 됩니다. 무엇을 쓰는지는
-[`packages/next`](packages/next)에 있고, [`examples/blog`](examples/blog)는 사이트 하나 전체입니다. 관리자 화면은 이미 만들어진 제
+`-y`는 기본값을 씁니다. 사이트에 없는 파일만 쓰고 있는 파일은 덮어쓰지 않으므로 다시 돌려도 됩니다. Next.js 연결은
+[`@monti-cms/admin/next`](packages/admin/src/next)에 있고, [`examples/blog`](examples/blog)는 사이트 하나 전체입니다. 관리자 화면은 이미 만들어진 제
 스타일시트를 가져옵니다. 그것 때문에 사이트에 Tailwind가 있어야 하지 않습니다.
 
 `monti` 명령은 사이트의 환경 파일을 Next가 읽는 순서로 읽습니다. 환경에 이미 있는 값, 그다음 `.env.<mode>.local`, `.env.local`,

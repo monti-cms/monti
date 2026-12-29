@@ -20,16 +20,20 @@ first, from [`docs/refactor/core.md`](docs/refactor/core.md); the other packages
 | Package | What it is |
 |---|---|
 | [`@monti-cms/core`](packages/core) | Operations (`defineOperation`), the engine that runs them (versions, undo snapshots, the activity log, deliveries, proposals) and the entry points they produce: the admin API, the agent tools and the CLI |
+| [`@monti-cms/http`](packages/http) | Framework-agnostic HTTP/REST entry point, session cookie handling, and `MontiError` status mapping |
+| [`@monti-cms/cli`](packages/cli) | Command-line interface (`init`, `doctor`, `migrate`, and operation runner) |
 | [`@monti-cms/ui`](packages/ui) | The design system: tokens, the components the admin is built from, and the reference screens |
-| [`@monti-cms/admin`](packages/admin) | The admin screens. They reach the server only through operations |
-| [`@monti-cms/next`](packages/next) | Monti on a Next.js site: the admin page, the admin API route, the preview in draft mode, the cache refreshed on publish |
+| [`@monti-cms/admin`](packages/admin) | The admin screens and Next.js App Router integration (`@monti-cms/admin/next`: `AdminPage`, `adminRoute`, `draftMode` preview, cache revalidation, `withMonti`) |
+| [`@monti-cms/render`](packages/render) | Document traversal and HTML/React rendering |
+| [`@monti-cms/transfer`](packages/transfer) | Export and import bundles over public core operations |
+| [`@monti-cms/revisions`](packages/revisions) | Entry revision history, diff, and restore |
 | [`@monti-cms/ai`](packages/ai) | The assistant: it runs a model over the site's operations and hands back proposals to review |
 | [`@monti-cms/storage-s3`](packages/storage-s3) | Media files in S3 and what speaks its API (Cloudflare R2, MinIO): files go straight from the browser to the bucket |
-| [`@monti-cms/mdx`](packages/mdx) | The MDX plugin: `.md` and `.mdx` files read into the body on import, and "View as MDX" in the editor |
 | [`@monti-cms/seo`](packages/seo) | SEO: a field preset for the schema, `seoOf` and `pageMetadata` for the site's pages, and a live preview in the editor |
+| [`@monti-cms/mdx`](packages/mdx) | Markdown/MDX conversion plugin (pending refactor) |
+| [`@monti-cms/blocks`](packages/blocks) | Block-specific definitions and code-block tooling (pending refactor) |
 
-[`examples/blog`](examples/blog) is a blog on Next.js with Monti mounted on it; the flow tests (`pnpm test:e2e`) run on it.
-[`examples/showcase`](examples/showcase) uses every feature, with a seed (`pnpm seed`) that fills it and a QA checklist.
+[`examples/blog`](examples/blog) is a complete Next.js blog with Monti mounted on it via `@monti-cms/admin/next`.
 
 ## Installing a release
 
@@ -41,15 +45,15 @@ Each release's notes give the exact lines. For a Next.js site (App Router, Next 
 ```sh
 npm install \
   https://github.com/monti-cms/monti/releases/download/v<version>/monti-cms-core-<version>.tgz \
-  https://github.com/monti-cms/monti/releases/download/v<version>/monti-cms-admin-<version>.tgz \
-  https://github.com/monti-cms/monti/releases/download/v<version>/monti-cms-next-<version>.tgz
+  https://github.com/monti-cms/monti/releases/download/v<version>/monti-cms-http-<version>.tgz \
+  https://github.com/monti-cms/monti/releases/download/v<version>/monti-cms-admin-<version>.tgz
 npx monti init        # writes the site's Monti files, adds what .env.local lacks, says what is left
 npx monti doctor      # checks the set-up: files, environment, database, storage
 ```
 
 `monti init` asks four things (the admin's address, the site's language, how the admin signs in, where media files go); each has a flag,
-and `-y` takes the defaults. It writes only files the site lacks and never writes over one, so it can be run again. What it writes is in
-[`packages/next`](packages/next), and [`examples/blog`](examples/blog) is a whole site. The admin brings its own stylesheet, already
+and `-y` takes the defaults. It writes only files the site lacks and never writes over one, so it can be run again. The Next.js integration lives in
+[`@monti-cms/admin/next`](packages/admin/src/next), and [`examples/blog`](examples/blog) is a whole site. The admin brings its own stylesheet, already
 built: the site needs no Tailwind for it.
 
 The `monti` command reads the site's env files in the order Next does: what the environment already holds, then `.env.<mode>.local`,
