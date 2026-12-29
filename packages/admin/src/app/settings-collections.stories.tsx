@@ -207,6 +207,20 @@ export const RegressionLiteralFieldKey: Story = {
 	},
 };
 
+const NUMERIC = postsOf({ "1000": { type: "text", label: "천" }, "1e3": { type: "text", label: "지수" } });
+
+export const RegressionNumericFieldKeys: Story = {
+	name: "회귀: 1e3과 1000 필드가 함께 있어도 ?field=1e3은 1e3 필드의 패널을 연다",
+	render: appAt("/settings/collections/posts?field=1e3", { collections: { posts: NUMERIC } }),
+	play: async ({ canvas }) => {
+		const panel = await findPanel(canvas, "지수");
+		expect(panel.getByText("1e3")).toBeVisible();
+		app.history.push("/settings/collections/posts?field=1000");
+		const other = await findPanel(canvas, "천");
+		expect(other.getByText("1000")).toBeVisible();
+	},
+};
+
 export const AdmApp42: Story = {
 	name: "ADM-APP-42 운영 서버에서 컬렉션 생성 주소로 직접 들어가도 생성 폼을 열지 않고 읽기 전용 기본 보기를 표시한다",
 	render: appAt("/settings/collections?new=collection", { dev: false }),

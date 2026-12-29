@@ -1,3 +1,4 @@
+import { defaultParseSearch } from "@tanstack/react-router";
 import { z } from "zod";
 
 // 주소에 남기는 화면 상태. 틀린 값은 버리고(없는 것으로) 화면을 그대로 연다.
@@ -44,22 +45,39 @@ export const signInSearch = z.object({
 /** 설정 탭. `컬렉션` 탭은 탭 안의 자리까지 주소에 담아 제 라우트(`settings/collections`)를 따로 갖는다. */
 export const SETTINGS_TABS = ["site", "languages", "admin"] as const;
 
-/** 필드 · 분기의 자리. 손으로 적은 `?field=true`는 라우터가 참 · 숫자 · `null`로 읽으므로 이름으로 되돌린다. */
-const schemaPath = z.preprocess(
-	(value) => (value === null || typeof value === "boolean" || typeof value === "number" ? String(value) : value),
-	z.string().min(1),
-);
-
 /** `/settings/collections/:collection?view&field&new&in`. 필드 · 분기의 자리는 `hero.영상.url`처럼 점으로 잇는다. */
 export const collectionsSearch = z.object({
 	/** `필드` 보기. 없으면 `기본` 보기. */
 	view: optional(z.enum(["fields"])),
 	/** 오른쪽 패널에 연 필드. */
-	field: optional(schemaPath),
+	field: optional(z.string().min(1)),
 	new: optional(z.enum(["collection", "field"])),
 	/** 새 하위 필드를 넣을 분기. */
-	in: optional(schemaPath),
+	in: optional(z.string().min(1)),
 });
+
+/** 스키마의 이름을 담는 검색값. */
+const NAME_PARAMS = ["field", "in"];
+
+/** 이름을 적힌 그대로 읽는다. 라우터가 `true` · `1e3` 같은 이름에 두른 따옴표만 벗긴다. */
+function nameOf(raw: string): string {
+	if (!raw.startsWith('"')) return raw;
+	try {
+		return JSON.parse(raw);
+	} catch {
+		return raw;
+	}
+}
+
+/** 주소의 쿼리를 읽는다. 라우터는 값을 JSON으로 읽어 `?field=1e3`이 `1000`이 되므로, 이름은 원문에서 다시 가져온다. */
+export function parseAdminSearch(search: string): Record<string, unknown> {
+	const raw = new URLSearchParams(search);
+	const names = NAME_PARAMS.flatMap((param) => {
+		const [value, ...others] = raw.getAll(param);
+		return value === undefined || others.length > 0 ? [] : [[param, nameOf(value)]];
+	});
+	return { ...defaultParseSearch(search), ...Object.fromEntries(names) };
+}
 
 /** 도구 내장 탭. */
 export const TOOLS_TABS = ["keys", "templates"] as const;
