@@ -19,5 +19,5 @@ export const color = Object.freeze({
 		),
 }) satisfies MarkDefinition;
 
-/** 마크 정의 전체. 읽기 전용이라 `monti.config.ts`에는 `[...marks]`로 펼쳐 넘긴다. */
+/** 마크 정의 전체. `monti.config.ts`의 `marks`에 그대로 넘길 수 있다. */
 export const marks = Object.freeze([tooltip, color] as const) satisfies readonly MarkDefinition[];

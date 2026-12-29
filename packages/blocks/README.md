@@ -15,8 +15,8 @@ import { blocks, marks } from "@monti-cms/blocks";
 
 const config = {
 	name: "My Blog",
-	blocks: [...blocks],
-	marks: [...marks],
+	blocks,
+	marks,
 };
 ```
 

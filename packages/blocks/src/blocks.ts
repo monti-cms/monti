@@ -71,7 +71,7 @@ export const chart = Object.freeze({
 	attrs: z.object({ source: z.string() }),
 }) satisfies BlockDefinition;
 
-/** 블록 정의 전체. 읽기 전용이라 `monti.config.ts`에는 `[...blocks]`로 펼쳐 넘긴다. */
+/** 블록 정의 전체. `monti.config.ts`의 `blocks`에 그대로 넘길 수 있다. */
 export const blocks = Object.freeze([
 	callout,
 	tabs,
