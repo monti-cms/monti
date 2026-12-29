@@ -10,9 +10,25 @@ export const until = (check: () => boolean, what: string) =>
 		if (!check()) throw new Error(`기다리던 일이 일어나지 않았다: ${what}`);
 	});
 
-/** 화면 머리 오른쪽(되돌리기 · 저장 · 읽기 전용 배지). */
+/** 화면 머리 오른쪽(되돌리기 · 저장). */
 export const headerActions = (canvas: Canvas) =>
 	within(canvas.getByRole("banner").querySelector('[data-slot="page-header-actions"]') as HTMLElement);
+
+/** 화면 머리에 `되돌리기`와 `저장`이 눌리지 않게 서 있고 배지는 없는지. */
+export const isHeaderLocked = (canvas: Canvas) => {
+	const header = headerActions(canvas);
+	const buttons = header.getAllByRole("button");
+	return (
+		buttons.map((button) => button.textContent).join() === "되돌리기,저장" &&
+		buttons.every((button) => button.matches(":disabled") && button.checkVisibility()) &&
+		header.queryByText("읽기 전용") === null
+	);
+};
+/** 구역 제목 `name` 바로 옆에 `읽기 전용` 배지가 서 있는지. */
+export const hasReadOnlyBadge = (canvas: Canvas, name: string) =>
+	within(canvas.getByRole("heading", { name: `${name} 읽기 전용` }))
+		.getByText("읽기 전용")
+		.checkVisibility();
 
 /** 필드 목록에서 이름으로 찾은 줄의 버튼. */
 export const findRow = (canvas: Canvas, name: string) =>

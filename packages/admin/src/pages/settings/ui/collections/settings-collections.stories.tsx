@@ -11,7 +11,9 @@ import {
 	findDialog,
 	findPanel,
 	findRow,
+	hasReadOnlyBadge,
 	headerActions,
+	isHeaderLocked,
 	openField,
 	press,
 	queryRow,
@@ -59,9 +61,9 @@ const MENTORED: Schema["collections"] = {
 const CAPTION = { type: "text", label: "자막" } as const;
 const DEV_ONLY = "개발 서버에서만 수정할 수 있어요.";
 
-/** 화면 머리에 `읽기 전용` 배지가 서고, 바닥의 안내 문장은 없는지. */
+/** `글` 컬렉션의 이름 옆에 `읽기 전용` 배지가 서고, 바닥의 안내 문장은 없는지. */
 const isMarkedReadOnly = (canvas: Canvas) =>
-	headerActions(canvas).queryByText("읽기 전용")?.checkVisibility() === true && canvas.queryByText(DEV_ONLY) === null;
+	hasReadOnlyBadge(canvas, "글 posts") && canvas.queryByText(DEV_ONLY) === null;
 
 const EIGHT_KINDS: Schema["collections"] = {
 	posts: postsOf(
@@ -80,10 +82,11 @@ const EIGHT_KINDS: Schema["collections"] = {
 	tags: TAGS,
 };
 
-/** 고치는 데 쓰는 버튼들의 이름. 읽기 전용이면 하나도 없다. */
+/** 본문과 패널에서 고치는 데 쓰는 버튼들의 이름. 읽기 전용이면 하나도 없다. 늘 서 있는 화면 머리의 버튼은 세지 않는다. */
 const editControls = (canvas: Canvas) =>
 	canvas
 		.queryAllByRole("button", { name: /새 컬렉션|필드 추가|순서 바꾸기|더 보기|삭제|저장|되돌리기/ })
+		.filter((button: HTMLElement) => button.closest('[data-slot="page-header"]') === null)
 		.map((button: HTMLElement) => button.getAttribute("aria-label") ?? button.textContent);
 
 const barItems = (canvas: Canvas) =>
@@ -111,7 +114,7 @@ export const AdmSet11: Story = {
 			"머리, 조건부, 필수",
 		];
 		// ADM-SET-11.1
-		expect([rowLabels(canvas), isMarkedReadOnly(canvas)]).toEqual([folded, true]);
+		expect([rowLabels(canvas), isMarkedReadOnly(canvas), isHeaderLocked(canvas)]).toEqual([folded, true, true]);
 		await press(canvas, "머리 분기 3개 펼치기");
 		// ADM-SET-11.2
 		expect([rowLabels(canvas), branchNames(canvas), canvas.getAllByText("비어 있음").length]).toEqual([
@@ -156,7 +159,7 @@ export const AdmSet77: Story = {
 			true,
 		]);
 		// ADM-SET-77.2
-		expect([canvas.queryByRole("textbox"), editControls(canvas)]).toEqual([null, []]);
+		expect([canvas.queryByRole("textbox"), editControls(canvas), isHeaderLocked(canvas)]).toEqual([null, [], true]);
 	},
 };
 
@@ -181,6 +184,15 @@ export const AdmSet24: Story = {
 		expect(await canvas.findByText("등록된 컬렉션이 없어요")).toBeVisible();
 		// ADM-SET-24.2
 		expect(canvas.queryByRole("button", { name: "새 컬렉션" })).toBeNull();
+	},
+};
+
+export const RegressionEmptyReadOnly: Story = {
+	name: "회귀: 운영 서버의 빈 컬렉션 화면에도 읽기 전용 배지가 서고 머리의 되돌리기와 저장은 눌리지 않는다",
+	render: collectionsAt({}, { dev: false, collections: {} }),
+	play: async ({ canvas }) => {
+		expect(await canvas.findByText("읽기 전용")).toBeVisible();
+		expect(isHeaderLocked(canvas)).toBe(true);
 	},
 };
 

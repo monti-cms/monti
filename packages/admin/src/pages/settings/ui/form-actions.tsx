@@ -4,17 +4,18 @@ import type { SettingsWork } from "./use-settings-work.ts";
 
 // 화면 머리의 저장 버튼들, 저장하기 전에 묻는 창, 새로 만드는 폼의 버튼들.
 
-/** 통합 초안의 `되돌리기` · `저장`. 탭을 옮겨도 그대로 선다. */
+/** 통합 초안의 `되돌리기` · `저장`. 탭을 옮기거나 설정을 읽는 동안에도 그대로 서고, 개발 서버가 아니면 눌리지 않는다. */
 export function SaveActions({ work }: { work: SettingsWork }) {
 	const m = useMessages();
-	const { isDirty, pending, creating, revert, save } = work;
+	const { isDev, isDirty, pending, creating, revert, save } = work;
+	const isLocked = !isDev || pending;
 	return (
 		<>
 			{isDirty ? <span className="text-ink-soft text-type-caption">{m.editor.unsaved}</span> : null}
-			<Button variant="quiet" disabled={!isDirty || pending} onClick={revert}>
+			<Button variant="quiet" disabled={!isDirty || isLocked} onClick={revert}>
 				{m.settings.revert}
 			</Button>
-			<Button variant="primary" disabled={(!isDirty && creating === null) || pending} onClick={save}>
+			<Button variant="primary" disabled={(!isDirty && creating === null) || isLocked} onClick={save}>
 				{m.settings.save}
 			</Button>
 		</>

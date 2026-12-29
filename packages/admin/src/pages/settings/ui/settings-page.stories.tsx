@@ -12,7 +12,9 @@ import {
 	chooseMenu,
 	fill,
 	findDialog,
+	hasReadOnlyBadge,
 	headerActions,
+	isHeaderLocked,
 	openLanguageAdd,
 	pickLanguage,
 	press,
@@ -218,16 +220,13 @@ export const AdmSet4: Story = {
 	play: async ({ canvas }) => {
 		const name = await canvas.findByText("Monti 블로그");
 		// ADM-SET-4.1
-		expect([
-			name.checkVisibility(),
-			headerActions(canvas).getByText("읽기 전용").checkVisibility(),
-			canvas.queryByText(DEV_ONLY),
-		]).toEqual([true, true, null]);
+		expect([name.checkVisibility(), hasReadOnlyBadge(canvas, "사이트"), canvas.queryByText(DEV_ONLY)]).toEqual([
+			true,
+			true,
+			null,
+		]);
 		// ADM-SET-4.2
-		expect([
-			canvas.queryByRole("textbox", { name: "사이트 이름" }),
-			canvas.queryByRole("button", { name: "저장" }),
-		]).toEqual([null, null]);
+		expect([canvas.queryByRole("textbox", { name: "사이트 이름" }), isHeaderLocked(canvas)]).toEqual([null, true]);
 	},
 };
 
@@ -430,9 +429,10 @@ export const AdmSet10: Story = {
 		expect([
 			within(canvasElement.querySelector('[data-locale="ko"]') as HTMLElement).getByText("원문").textContent,
 			canvasElement.querySelector('[data-locale="en"]') !== null,
-			headerActions(canvas).getByText("읽기 전용").checkVisibility(),
+			hasReadOnlyBadge(canvas, "콘텐츠 언어"),
+			isHeaderLocked(canvas),
 			canvas.queryByText(DEV_ONLY),
-		]).toEqual(["원문", true, true, null]);
+		]).toEqual(["원문", true, true, true, null]);
 		// ADM-SET-10.2
 		expect([
 			canvas.queryByRole("button", { name: "언어 추가" }),
@@ -847,5 +847,31 @@ export const RegressionLanguageEnter: Story = {
 		await until(() => screen.queryByRole("dialog") === null, "언어 추가 창 닫힘");
 		expect(localeRows()).toEqual(["ko", "en", "ja"]);
 		await waitFor(() => expect(canvas.getByRole("button", { name: "언어 추가" })).toHaveFocus());
+	},
+};
+
+let releaseConfig: (() => void) | null = null;
+export const RegressionHeaderWhileLoading: Story = {
+	name: "회귀: 설정을 읽는 동안에도 머리의 되돌리기와 저장이 눌리지 않게 서 있다",
+	render: () => {
+		const [client] = useState(() => {
+			const gate = createPendingGate();
+			releaseConfig = gate.release;
+			const base = createMemoryClient();
+			const get = base.config.get;
+			base.config.get = async () => {
+				await gate.wait();
+				return get();
+			};
+			return base;
+		});
+		return <SettingsStoryHost client={client} />;
+	},
+	play: async ({ canvas }) => {
+		await canvas.findByRole("heading", { name: "사이트" });
+		expect([isHeaderLocked(canvas), canvas.queryByRole("textbox")]).toEqual([true, null]);
+		releaseConfig?.();
+		await canvas.findByRole("textbox", { name: "사이트 이름" });
+		expect(isHeaderLocked(canvas)).toBe(true);
 	},
 };

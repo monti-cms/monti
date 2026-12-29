@@ -18,6 +18,7 @@ import {
 	type NavigateCollections,
 	resolveCollectionsScreen,
 } from "../../model/collections-location.ts";
+import { ReadOnlyBadge } from "../read-only-badge.tsx";
 import { ConfigLoadBanner, SettingsLoadError } from "../settings-load-error.tsx";
 import { InShell, type ShellSlot } from "../shell-slot.tsx";
 import type { SettingsWork } from "../use-settings-work.ts";
@@ -54,7 +55,7 @@ export function CollectionsTab(props: CollectionsTabProps) {
 function CollectionsView({ location, onNavigate, work, panelSlot, confirmLeave }: CollectionsTabProps) {
 	const m = useMessages();
 	const t = m.settings.collections;
-	const { config, collections, isDev, creating } = work;
+	const { config, collections, isDev, isReadOnly, creating } = work;
 	const screen = resolveCollectionsScreen(location, {
 		collections,
 		dev: config.data?.dev,
@@ -86,7 +87,7 @@ function CollectionsView({ location, onNavigate, work, panelSlot, confirmLeave }
 					<EmptyState
 						illustration={<MontiMotion state="empty" size="lg" />}
 						title={t.empty.title}
-						description={isDev ? t.empty.description : undefined}
+						description={isDev ? t.empty.description : isReadOnly ? <ReadOnlyBadge /> : undefined}
 						action={
 							isDev ? (
 								<Button variant="primary" onClick={create}>
@@ -135,7 +136,13 @@ function CollectionsView({ location, onNavigate, work, panelSlot, confirmLeave }
 					) : null}
 					{collection === undefined ? null : (
 						<PageSection
-							title={<CollectionTitle name={collections[collection]?.label} collection={collection} />}
+							title={
+								<CollectionTitle
+									name={collections[collection]?.label}
+									collection={collection}
+									isReadOnly={isReadOnly}
+								/>
+							}
 							actions={
 								<SegmentedControl
 									aria-label={t.view.label}
@@ -175,13 +182,16 @@ function CollectionsView({ location, onNavigate, work, panelSlot, confirmLeave }
 }
 
 /** 고른 컬렉션의 이름과 키. */
-function CollectionTitle({ name, collection }: { name?: string; collection: string }) {
+function CollectionTitle({ name, collection, isReadOnly }: { name?: string; collection: string; isReadOnly: boolean }) {
 	return (
-		<span className="flex min-w-0 items-baseline gap-2">
-			<span className="min-w-0 truncate">{name || collection}</span>
-			<span className="min-w-0 shrink-999 truncate font-mono font-normal text-ink-soft text-type-label">
-				{collection}
+		<span className="flex min-w-0 items-center gap-2">
+			<span className="flex min-w-0 items-baseline gap-2">
+				<span className="min-w-0 truncate">{name || collection}</span>
+				<span className="min-w-0 shrink-999 truncate font-mono font-normal text-ink-soft text-type-label">
+					{collection}
+				</span>
 			</span>
+			{isReadOnly ? <ReadOnlyBadge /> : null}
 		</span>
 	);
 }

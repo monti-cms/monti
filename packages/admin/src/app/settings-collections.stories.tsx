@@ -20,7 +20,9 @@ import {
 	findDialog,
 	findPanel,
 	findRow,
+	hasReadOnlyBadge,
 	headerActions,
+	isHeaderLocked,
 	press,
 	rowLabels,
 	saveAll,
@@ -275,9 +277,9 @@ export const AdmApp42: Story = {
 		// ADM-APP-42.2
 		expect([
 			viewOf(canvas),
-			headerActions(canvas).getByText("읽기 전용").checkVisibility(),
-			canvas.getByRole("heading", { name: "글 posts" }).checkVisibility(),
-			visibleOf(canvas, ["button", /저장|삭제|새 컬렉션|더 보기/]),
+			hasReadOnlyBadge(canvas, "글 posts"),
+			isHeaderLocked(canvas),
+			visibleOf(canvas, ["button", /삭제|새 컬렉션|더 보기/]),
 		]).toEqual(["기본", true, true, []]);
 	},
 };

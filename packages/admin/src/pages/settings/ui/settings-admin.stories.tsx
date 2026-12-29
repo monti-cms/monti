@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { configure, expect, userEvent, waitFor } from "storybook/test";
+import { isHeaderLocked } from "../../../fixtures/story-actions.ts";
 import { createPendingGate } from "../../../fixtures/story-helpers.ts";
 import { createMemoryClient } from "../../../shared/api/memory-client.ts";
 import { SETTINGS_PREFIX } from "../../../shared/settings/keys.ts";
@@ -31,7 +32,7 @@ export const AdmSet12: Story = {
 	play: async ({ canvas }) => {
 		const darkRadio = await canvas.findByRole("radio", { name: "어둡게" });
 		// ADM-SET-12.1
-		expect([canvas.queryByRole("button", { name: "저장" }), canvas.queryByText("읽기 전용")]).toEqual([null, null]);
+		expect([isHeaderLocked(canvas), canvas.queryByText("읽기 전용")]).toEqual([true, null]);
 		await userEvent.click(darkRadio);
 		// ADM-SET-12.1
 		await waitFor(() =>

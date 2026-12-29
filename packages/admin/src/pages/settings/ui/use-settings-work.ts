@@ -118,6 +118,8 @@ export function useSettingsWork({ activeTab, location, onSelectTab, onNavigate, 
 	}, []);
 
 	const isDev = config.data?.dev === true;
+	/** 운영 서버로 확인됐는지. 설정을 읽는 동안은 아직 모른다. */
+	const isReadOnly = config.data?.dev === false;
 	const isDirty = isDraftDirty(state.draft);
 	const savedCollections = schema.data?.collections ?? {};
 	const edit = collectionsEditOf(state.draft, savedCollections);
@@ -203,6 +205,7 @@ export function useSettingsWork({ activeTab, location, onSelectTab, onNavigate, 
 		config,
 		schema,
 		isDev,
+		isReadOnly,
 		isDirty,
 		pending,
 		/** 로그인 세션마다 다른 수. 새로 만드는 폼을 여기에 묶는다. */

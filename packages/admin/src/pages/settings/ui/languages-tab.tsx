@@ -6,6 +6,7 @@ import { usePref } from "../../../shared/settings/prefs.ts";
 import { localeDisplayName } from "../model/language-options.ts";
 import { addLocale, makeSourceLocale, moveLocale, removeLocale } from "../model/settings-model.ts";
 import { LanguageAdd } from "./language-add.tsx";
+import { DevOnlyTitle } from "./read-only-badge.tsx";
 import { ConfigLoadBanner, SettingsLoadError } from "./settings-load-error.tsx";
 import { SettingsTabBody } from "./settings-tab-body.tsx";
 import type { SettingsWork } from "./use-settings-work.ts";
@@ -13,15 +14,16 @@ import type { SettingsWork } from "./use-settings-work.ts";
 /** 설정 > 언어 탭. 개발 서버(`config.dev === true`)에서만 언어 추가 · 보조 언어 순서 이동 · 원문 지정 · 빼기를 제공한다. */
 export function LanguagesTab({ work }: { work: SettingsWork }) {
 	const m = useMessages().settings.languages;
-	const { config, schema, isDev, pending, locales, changeLocales } = work;
+	const { config, schema, isDev, isReadOnly, pending, locales, changeLocales } = work;
 	const [uiLocale] = usePref("language");
+	const title = <DevOnlyTitle isReadOnly={isReadOnly}>{m.title}</DevOnlyTitle>;
 	const [isAdding, setAdding] = useState(false);
 
 	if (schema.data === undefined) {
 		if (schema.isError) return <SettingsLoadError onRetry={() => void schema.refetch()} />;
 		return (
 			<SettingsTabBody>
-				<PageSection layout="split" title={m.title}>
+				<PageSection layout="split" title={title}>
 					<Skeleton height="text" motion="delayed" />
 				</PageSection>
 			</SettingsTabBody>
@@ -30,7 +32,7 @@ export function LanguagesTab({ work }: { work: SettingsWork }) {
 
 	return (
 		<SettingsTabBody>
-			<PageSection layout="split" title={m.title}>
+			<PageSection layout="split" title={title}>
 				{config.data === undefined && config.isError ? (
 					<ConfigLoadBanner onRetry={() => void config.refetch()} />
 				) : null}

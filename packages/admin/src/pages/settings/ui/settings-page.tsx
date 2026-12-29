@@ -1,5 +1,4 @@
-import { Badge, Banner, Icon, PageHeader } from "@monti-cms/ui";
-import { Lock } from "lucide-react";
+import { Banner, PageHeader } from "@monti-cms/ui";
 import { useMemo } from "react";
 import { resolvePluginSettingsTabs } from "../../../entities/plugin/model/pages.ts";
 import { findActivePluginTab, PluginTabbedShell, PluginTabView } from "../../../entities/plugin/ui/plugin-tab-view.tsx";
@@ -83,8 +82,6 @@ function SettingsPageBody({
 	});
 	const leave = useLeaveCheck(leaveGuard, work.losesWork);
 	const isBuiltin = activeTab.kind === "builtin";
-	// 개발 서버에서만 고칠 수 있는 탭들. `관리자`와 플러그인 탭은 운영 서버에서도 고친다.
-	const isReadOnly = isBuiltin && activeTab.tab !== "admin" && work.config.data?.dev === false;
 
 	return (
 		<PluginTabbedShell
@@ -92,15 +89,8 @@ function SettingsPageBody({
 			header={
 				<PageHeader
 					title={m.nav.settings}
-					actions={
-						isReadOnly ? (
-							<Badge icon={<Icon icon={Lock} size="sm" />} hint={m.settings.devOnlyNote}>
-								{m.settings.readOnly}
-							</Badge>
-						) : isBuiltin && work.isDev ? (
-							<SaveActions work={work} />
-						) : undefined
-					}
+					// 플러그인 탭은 제 구역의 저장 버튼을 쓴다.
+					actions={isBuiltin ? <SaveActions work={work} /> : undefined}
 				/>
 			}
 			activeTab={activeTab}

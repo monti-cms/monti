@@ -1,14 +1,15 @@
 import { DetailItem, DetailList, Field, Input, PageSection, Skeleton } from "@monti-cms/ui";
 import type { FormEvent } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { DevOnlyTitle } from "./read-only-badge.tsx";
 import { SettingsLoadError } from "./settings-load-error.tsx";
 import { SettingsTabBody } from "./settings-tab-body.tsx";
 import type { SettingsWork } from "./use-settings-work.ts";
 
 /** 설정 > 사이트 탭. 개발 서버(`config.dev === true`)에서만 사이트 이름을 고친다. */
-export function SiteTab({ work: { config, isDev, pending, siteName, save } }: { work: SettingsWork }) {
+export function SiteTab({ work: { config, isDev, isReadOnly, pending, siteName, save } }: { work: SettingsWork }) {
 	const { site: m, tabs } = useMessages().settings;
-	const title = tabs.site;
+	const title = <DevOnlyTitle isReadOnly={isReadOnly}>{tabs.site}</DevOnlyTitle>;
 
 	if (config.data === undefined) {
 		if (config.isError) return <SettingsLoadError onRetry={() => void config.refetch()} />;
