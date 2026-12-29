@@ -91,7 +91,7 @@ export function EditorViewItems() {
 	return (
 		<>
 			{editorViews.map((view) => (
-				<MenuItem key={view.key} onClick={() => toggleEditorView(view.key)}>
+				<MenuItem key={view.key} onAfterClose={() => toggleEditorView(view.key)}>
 					{view.menuLabel}
 				</MenuItem>
 			))}
