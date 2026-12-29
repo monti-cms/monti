@@ -1,4 +1,4 @@
-import { type Block, type Doc, validateDoc } from "@monti-cms/core";
+import { type Block, type Doc, type MontiConfig, validateDoc } from "@monti-cms/core";
 import { readMarkdown, toMdx } from "@monti-cms/mdx";
 import type { RenderComponentsFor } from "@monti-cms/render";
 import { describe, expect, it } from "vitest";
@@ -245,8 +245,11 @@ type AttrsOf<C> =
 			: never
 		: never;
 
+type ExpectedTone = "note" | "tip" | "info" | "warning" | "danger";
+type ExpectedColor = "gray" | "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "pink";
+
 interface ExpectedAttrs {
-	callout: { tone?: CalloutTone; title?: string };
+	callout: { tone?: ExpectedTone; title?: string };
 	tabs: { defaultValue?: string };
 	tab: { label: string };
 	columns: { widths?: string };
@@ -257,7 +260,7 @@ interface ExpectedAttrs {
 	mermaid: { source: string };
 	chart: { source: string };
 	tooltip: { text: string };
-	color: { color?: ColorName; background?: ColorName };
+	color: { color?: ExpectedColor; background?: ExpectedColor };
 }
 
 describe("렌더러 · MDX 호환", () => {
@@ -318,7 +321,9 @@ describe("렌더러 · MDX 호환", () => {
 			tooltip: ({ attrs }) => attrs.text,
 			color: ({ attrs }) => `${attrs.color}${attrs.background}`,
 		} satisfies Components;
-		// 아래 두 값의 타입은 추론한 타입이 기대와 다르면 `false`가 되어 타입 검사가 실패한다.
+		// 아래 값들의 타입은 추론한 타입이 기대와 다르면 `false`가 되어 타입 검사가 실패한다.
+		const config = { name: "site", blocks, marks } satisfies MontiConfig;
+		const sameExportedTypes: [Equal<CalloutTone, ExpectedTone>, Equal<ColorName, ExpectedColor>] = [true, true];
 		const sameKeys: Equal<RequiredKeys<Components>, keyof ExpectedAttrs> = true;
 		const sameAttrs: { [K in keyof ExpectedAttrs]: Equal<AttrsOf<Components[K]>, ExpectedAttrs[K]> } = {
 			callout: true,
@@ -338,8 +343,16 @@ describe("렌더러 · MDX 호환", () => {
 		const types = [...blocks, ...marks].map(({ type }) => type);
 
 		// BLK-INT-2.1
-		expect({ sameKeys, attrs: Object.keys(sameAttrs), components: Object.keys(components) }).toEqual({
+		expect({
+			sameKeys,
+			sameExportedTypes,
+			configBound: config.blocks === blocks && config.marks === marks,
+			attrs: Object.keys(sameAttrs),
+			components: Object.keys(components),
+		}).toEqual({
 			sameKeys: true,
+			sameExportedTypes: [true, true],
+			configBound: true,
 			attrs: types,
 			components: types,
 		});
@@ -354,6 +367,6 @@ describe("렌더러 · MDX 호환", () => {
 		// BLK-INT-3.1
 		expect(pathsWithin(issues, 0, 1)).toEqual([]);
 		// BLK-INT-3.2
-		expect(pathsWithin(issues, 1, 1)).toEqual(["blocks[1].attrs"]);
+		expect(issues.map((issue) => issue.path)).toEqual(["blocks[1].attrs"]);
 	});
 });

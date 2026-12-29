@@ -187,8 +187,8 @@ export interface MontiConfig {
   name: string;
   dev?: boolean;
   storage?: StorageAdapter;
-  blocks?: BlockDefinition[];
-  marks?: MarkDefinition[];
+  blocks?: readonly BlockDefinition[];
+  marks?: readonly MarkDefinition[];
   preview?: Record<string, string | ((entry: PreviewEntry) => string | null | undefined) | undefined>;
   plugins?: Plugin[];
 }

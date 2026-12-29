@@ -12,12 +12,13 @@ Monti 문서에 더해 쓰는 확장 블록과 마크의 순수 데이터 계약
 
 ```ts
 import { blocks, marks } from "@monti-cms/blocks";
+import type { MontiConfig } from "@monti-cms/core";
 
-const config = {
+export default {
 	name: "내 블로그",
 	blocks,
 	marks,
-};
+} satisfies MontiConfig;
 ```
 
 ### 2. 사이트에서 그리기
@@ -25,16 +26,22 @@ const config = {
 `RenderComponentsFor`는 등록한 블록과 마크마다 컴포넌트를 요구하고 각 `attrs` 타입을 추론합니다:
 
 ```tsx
-import type { blocks, marks } from "@monti-cms/blocks";
+import type { callout, color } from "@monti-cms/blocks";
 import { MontiDoc, type RenderComponentsFor } from "@monti-cms/render";
 
 const components = {
 	callout: ({ attrs, children }) => <aside data-tone={attrs.tone ?? "note"}>{children}</aside>,
-	// ...나머지 블록 9종과 마크 2종
-} satisfies RenderComponentsFor<typeof blocks, typeof marks>;
+	color: ({ attrs, children }) => (
+		<span data-color={attrs.color} data-bg={attrs.background}>
+			{children}
+		</span>
+	),
+} satisfies RenderComponentsFor<readonly [typeof callout], readonly [typeof color]>;
 
 <MontiDoc doc={doc} components={components} />;
 ```
+
+10종 블록과 2종 마크를 모두 등록해 구현할 때는 `RenderComponentsFor<typeof blocks, typeof marks>`를 넘깁니다.
 
 ### 3. 정의 확장
 

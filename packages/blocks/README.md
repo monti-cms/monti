@@ -12,12 +12,13 @@ Import what you need, or the whole `blocks` and `marks`, in `monti.config.ts`:
 
 ```ts
 import { blocks, marks } from "@monti-cms/blocks";
+import type { MontiConfig } from "@monti-cms/core";
 
-const config = {
+export default {
 	name: "My Blog",
 	blocks,
 	marks,
-};
+} satisfies MontiConfig;
 ```
 
 ### 2. Draw them on the site
@@ -25,16 +26,22 @@ const config = {
 `RenderComponentsFor` asks for a component for each registered block and mark, and infers its `attrs`:
 
 ```tsx
-import type { blocks, marks } from "@monti-cms/blocks";
+import type { callout, color } from "@monti-cms/blocks";
 import { MontiDoc, type RenderComponentsFor } from "@monti-cms/render";
 
 const components = {
 	callout: ({ attrs, children }) => <aside data-tone={attrs.tone ?? "note"}>{children}</aside>,
-	// ...the other 9 blocks and 2 marks
-} satisfies RenderComponentsFor<typeof blocks, typeof marks>;
+	color: ({ attrs, children }) => (
+		<span data-color={attrs.color} data-bg={attrs.background}>
+			{children}
+		</span>
+	),
+} satisfies RenderComponentsFor<readonly [typeof callout], readonly [typeof color]>;
 
 <MontiDoc doc={doc} components={components} />;
 ```
+
+Pass `RenderComponentsFor<typeof blocks, typeof marks>` when registering and implementing all 10 blocks and 2 marks.
 
 ### 3. Extend a definition
 
