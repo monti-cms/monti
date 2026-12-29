@@ -20,7 +20,7 @@
 - **전제**: `body: true`인 `posts` 컬렉션 스키마와 `body: false`인 `tags` 컬렉션 스키마가 있다
 - **행동**: 기본 내보내기 플러그인의 `editorViews[0].when`을 ① `posts` 편집 화면(`screen: "editor"`), ② `posts` 목록 화면(`screen: "list"`), ③ `tags` 편집 화면(`screen: "editor"`) 맥락으로 각각 호출하고, `src/admin/index.ts`에서 도달하는 모든 내부 모듈의 전이 런타임 import 그래프를 검사한다
 - **결과**:
-  - `MDX-ADM-1.1` 플러그인의 `name`이 `"mdx"`이고 `editorViews` 1개(`id: "source"`, `label: "MDX"`, `menuLabel: "MDX로 보기"`)와 `diagnoseEntry`를 가진다
+  - `MDX-ADM-1.1` 플러그인의 `name`이 `"mdx"`이고 `editorViews` 1개(`id: "source"`, `label: "MDX"`, `menuLabel: "MDX로 보기"`, `placement: "topbar"`)와 `diagnoseEntry`를 가진다
   - `MDX-ADM-1.2` `when`은 `posts` 편집 화면에서만 `true`를 반환하고 목록 화면과 `tags` 편집 화면에서는 `false`를 반환한다
   - `MDX-ADM-1.3` `./admin` 진입점에서 전이적으로 도달하는 어떤 모듈도 `@monti-cms/core`를 런타임 값으로 import하지 않는다(`import type`만 허용)
 
