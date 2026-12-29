@@ -56,6 +56,8 @@ export {
 	type CodeBlockLineVariant,
 	type CodeBlockProps,
 	CodeBlockTitle,
+	CodeText,
+	type CodeTextProps,
 } from "./patterns/code-block.tsx";
 export {
 	CommandList,

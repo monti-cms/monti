@@ -382,7 +382,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 켜고 끄는 머리 줄 버튼(`글 설정`, 서식 막대)이다. 꺼지면 투명 바탕에 흐린 글자이고 가리키면 `state-layer`가 덮인다. 켜지면 `selected` 바탕에 본 글자로 서고 `aria-pressed`로 알린다. `size`는 `sm` 28 · `md` 32px이고, `iconOnly`면 정사각형이다. 스토리: `controls.stories.tsx`.
 
-#### CodeBlock · CodeBlockHeader · CodeBlockTitle · CodeBlockLanguage · CodeBlockActions · CodeBlockCopyButton · CodeBlockContent · CodeBlockLine
+#### CodeBlock · CodeBlockHeader · CodeBlockTitle · CodeBlockLanguage · CodeBlockActions · CodeBlockCopyButton · CodeBlockContent · CodeBlockLine · CodeText
 
 코드, 도구 출력, 로그, 차이(diff)를 담는다. 손으로 만든 `<pre>` 대신 이것을 쓴다. 스토리: `code-block.stories.tsx`.
 
@@ -394,6 +394,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - `tone="error"`는 실패한 일의 출력이다. 다른 오류와 같은 옅은 빨간 면 + `danger-line` 테두리 + 빨간 글자로 선다.
 - 글자 하나만 주면 고정폭으로 보이고, 가리키거나 초점이 들어올 때 오른쪽 위에 복사 버튼이 뜬다(터치 화면은 늘 보인다). 복사하면 2초 동안 체크로 바뀌고 `복사했어요`를 알린다.
 - `CodeBlockContent`는 `wrap`, `lineNumbers`, `startLine`, `maxHeight`(`sm` 256 · `md` 384px)를 받는다. `CodeBlockLine`의 `variant`는 `added`(초록 글자, 앞에 `+`), `removed`(`danger-soft` 바탕에 빨간 글자, 앞에 `−`), `highlighted`(`selected` 바탕)다.
+- `CodeText`는 상자 없이 흰 판 위에 바로 흐르는 원문이다. 도화지(`DocumentCanvas`)의 본문이 원문 하나뿐인 화면(`MDX로 보기`)에 쓴다. 글 제목과 같은 왼쪽 선에서 시작하고 긴 줄은 접는다. 스크롤과 키보드 초점은 둘러싼 `ScrollArea`가 맡는다.
 
 ### 구조 편집
 
