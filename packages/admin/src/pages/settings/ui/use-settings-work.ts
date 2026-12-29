@@ -5,9 +5,9 @@ import { sessionEpochOf } from "../../../entities/session/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { LeaveScope } from "../../../shared/lib/leave-guard.ts";
-import type { CollectionsLocation, NavigateCollections } from "../model/collections-location.ts";
+import { type CollectionsLocation, type NavigateCollections, placeLeft } from "../model/collections-location.ts";
 import type { CollectionDraft, FieldDraft } from "../model/schema-draft.ts";
-import { type FieldPlace, placeId } from "../model/schema-edit.ts";
+import { type FieldPlace, own, placeId } from "../model/schema-edit.ts";
 import { isDeletionWidened } from "../model/schema-merge.ts";
 import { type DraftErrors, problemsLeft } from "../model/schema-save.ts";
 import {
@@ -136,7 +136,7 @@ export function useSettingsWork({ activeTab, location, onSelectTab, onNavigate, 
 		write: (edit: CollectionsEdit, patch: Partial<D>) => CollectionsEdit,
 	): FormEditor<D> => ({
 		draft,
-		errors: state.errors[id] ?? {},
+		errors: own(state.errors, id) ?? {},
 		pending,
 		attempt: state.attempt,
 		round: state.round,
@@ -145,12 +145,12 @@ export function useSettingsWork({ activeTab, location, onSelectTab, onNavigate, 
 				...prev,
 				...CLEAR,
 				draft: withCollectionsEdit(prev.draft, write(collectionsEditOf(prev.draft, savedCollections), patch)),
-				errors: { ...prev.errors, [id]: problemsLeft(prev.errors[id] ?? {}, patch) },
+				errors: { ...prev.errors, [id]: problemsLeft(own(prev.errors, id) ?? {}, patch) },
 			})),
 		report: (problem) =>
 			update((prev) => ({
 				...prev,
-				errors: { ...prev.errors, [id]: { ...prev.errors[id], ...problem } },
+				errors: { ...prev.errors, [id]: { ...own(prev.errors, id), ...problem } },
 				attempt: prev.attempt + 1,
 			})),
 	});
@@ -158,7 +158,7 @@ export function useSettingsWork({ activeTab, location, onSelectTab, onNavigate, 
 	const showProblem = ({ errors, isNameEmpty }: SettledDraft) => {
 		const opened = tab === "collections" ? openedId(location) : undefined;
 		const place = placeToShow(errors, opened);
-		const isShown = tab === "site" ? isNameEmpty : opened !== undefined && errors[opened] !== undefined;
+		const isShown = tab === "site" ? isNameEmpty : opened !== undefined && own(errors, opened) !== undefined;
 		if (isShown) return;
 		if (isNameEmpty) onSelectTab({ kind: "builtin", tab: "site" });
 		else if (place) onNavigate({ collection: place.collection, field: place.path });
@@ -246,7 +246,11 @@ export function useSettingsWork({ activeTab, location, onSelectTab, onNavigate, 
 		},
 		save,
 		revert: () => {
-			if (!pending) update((prev) => ({ ...START, attempt: prev.attempt, round: prev.round + 1 }));
+			if (pending) return;
+			update((prev) => ({ ...START, attempt: prev.attempt, round: prev.round + 1 }));
+			// 초안에만 있던 곳을 보고 있었으면 적던 새 필드와 함께 떠난다.
+			const next = tab === "collections" ? placeLeft(location, schema.data?.collections ?? {}) : undefined;
+			if (next) onNavigate(next, { replace: true, force: true });
 		},
 		isAsking: state.isAsking,
 		asking: state.asking,

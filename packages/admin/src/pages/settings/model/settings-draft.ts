@@ -103,13 +103,13 @@ function withWritten(edit: CollectionsEdit, id: string, written: Written): Colle
 /** 필드 패널에 보일 값. 필드가 없으면 `undefined`. */
 export function fieldWrittenAt(edit: CollectionsEdit, place: FieldPlace): FieldDraft | undefined {
 	const field = fieldAt(edit.mine, place);
-	return field && { ...fieldDraftOf(splitPlace(place).key, field), ...edit.written[placeId(place)] };
+	return field && { ...fieldDraftOf(splitPlace(place).key, field), ...own(edit.written, placeId(place)) };
 }
 
 /** `기본` 보기에 보일 값. 컬렉션이 없으면 `undefined`. */
 export function collectionWrittenAt(edit: CollectionsEdit, key: string): CollectionDraft | undefined {
 	const collection = own(edit.mine, key);
-	return collection && { ...collectionDraftOf(key, collection), ...edit.written[key] };
+	return collection && { ...collectionDraftOf(key, collection), ...own(edit.written, key) };
 }
 
 /** 이어받을 값: 손대지 않은 이름 · 설명은 저장된 그대로, 뺐다가 다시 넣은 저장된 분기는 하위 필드까지. */
@@ -147,7 +147,7 @@ export function writeCollection(edit: CollectionsEdit, key: string, draft: Colle
 /** 필드를 뺀다. 서버에 같은 키가 먼저 생겨 막힌 새 필드면 내 것만 버리고 서버의 것을 남긴다. */
 export function dropField(edit: CollectionsEdit, place: FieldPlace): CollectionsEdit {
 	const theirs = fieldAt(edit.base, place);
-	if (edit.problems[placeId(place)] !== "duplicate" || theirs === undefined)
+	if (own(edit.problems, placeId(place)) !== "duplicate" || theirs === undefined)
 		return { ...edit, mine: removeField(edit.mine, place) };
 	const { [placeId(place)]: _solved, ...problems } = edit.problems;
 	return { ...edit, mine: withField(edit.mine, place, theirs), problems };
@@ -156,7 +156,7 @@ export function dropField(edit: CollectionsEdit, place: FieldPlace): Collections
 /** 컬렉션을 뺀다. 서버에 같은 키가 먼저 생겨 막힌 새 컬렉션이면 내 것만 버리고 서버의 것을 남긴다. */
 export function dropCollection(edit: CollectionsEdit, key: string): CollectionsEdit {
 	const theirs = own(edit.base, key);
-	if (edit.problems[key] !== "duplicate" || theirs === undefined)
+	if (own(edit.problems, key) !== "duplicate" || theirs === undefined)
 		return { ...edit, mine: removeCollection(edit.mine, key) };
 	const { [key]: _solved, ...problems } = edit.problems;
 	return { ...edit, mine: withCollection(edit.mine, key, theirs), problems };

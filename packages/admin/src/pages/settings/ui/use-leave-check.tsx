@@ -1,5 +1,5 @@
 import { ConfirmDialog } from "@monti-cms/ui";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import type { LeaveCheck, LeaveGuard, LeaveScope } from "../../../shared/lib/leave-guard.ts";
 
@@ -7,7 +7,7 @@ import type { LeaveCheck, LeaveGuard, LeaveScope } from "../../../shared/lib/lea
 export function useLeaveCheck(
 	leaveGuard: LeaveGuard | undefined,
 	losesWork: (scope: LeaveScope) => boolean,
-): { dialog: ReactNode; confirmLeave: () => Promise<boolean> } {
+): { dialog: ReactNode; confirmLeave: LeaveCheck["confirmLeave"] } {
 	const m = useMessages();
 	const [open, setOpen] = useState(false);
 	const losesWorkRef = useRef(losesWork);
@@ -35,7 +35,6 @@ export function useLeaveCheck(
 		[],
 	);
 	useEffect(() => (leaveGuard ? leaveGuard.watch(check) : undefined), [leaveGuard, check]);
-	const confirmLeave = useCallback(() => check.confirmLeave(), [check]);
 
 	const answer = (leave: boolean) => {
 		setOpen(false);
@@ -58,5 +57,5 @@ export function useLeaveCheck(
 			onConfirm={() => answer(true)}
 		/>
 	);
-	return { dialog, confirmLeave };
+	return { dialog, confirmLeave: check.confirmLeave };
 }

@@ -71,6 +71,18 @@ export function resolveCollectionsScreen(location: CollectionsLocation, situatio
 	return { kind: "fields", collection, panel: panelOf(location, collection, situation) };
 }
 
+/** 보던 컬렉션 · 필드 · 분기가 `collections`에 없을 때 대신 갈 자리. 그대로 있으면 `undefined`. */
+export function placeLeft(location: CollectionsLocation, collections: Collections): CollectionsLocation | undefined {
+	const { collection, field } = location;
+	if (collection === undefined || location.new === "collection") return undefined;
+	if (!Object.hasOwn(collections, collection)) return { collection: Object.keys(collections)[0] };
+	const isLeft =
+		location.new === "field"
+			? fieldsAt(collections, { collection, branch: location.in }) !== undefined
+			: field === undefined || fieldAt(collections, { collection, path: field }) !== undefined;
+	return isLeft ? undefined : { collection, view: "fields" };
+}
+
 /** 라우터는 주소의 값을 JSON으로 읽는다. `true` · `123`처럼 다른 값으로 읽힐 이름은 라우터가 쓰는 대로 따옴표로 감싼다. */
 function searchValue(value: string): string {
 	try {

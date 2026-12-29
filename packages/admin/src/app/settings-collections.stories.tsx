@@ -340,6 +340,24 @@ export const AdmApp38: Story = {
 	},
 };
 
+export const RegressionRevertLeavesNewCollection: Story = {
+	name: "회귀: 저장하지 않은 새 컬렉션에 필드를 적다가 되돌리면 패널이 닫히고 주소가 남은 첫 컬렉션으로 옮겨진다",
+	render: appAt("/settings/collections?new=collection"),
+	play: async ({ canvas }) => {
+		await fill(canvas, "이름", "공지");
+		await fill(canvas, "키", "notices");
+		await press(canvas, "만들기");
+		await waitForHref("/settings/collections/notices");
+		await userEvent.click(canvas.getByRole("radio", { name: "필드" }));
+		await press(canvas, "필드 추가");
+		await fill(await findPanel(canvas, "새 필드"), "이름", "작성 중");
+		await press(headerActions(canvas), "되돌리기");
+		await waitForHref("/settings/collections/posts");
+		await canvas.findByRole("heading", { name: "글 posts" });
+		expect([canvas.queryByRole("region"), screen.queryByRole("alertdialog")]).toEqual([null, null]);
+	},
+};
+
 export const AdmApp34: Story = {
 	name: "ADM-APP-34 기본 주소로 들어가면 인증 확인 뒤 스키마의 첫 번째 컬렉션으로 이동한다",
 	render: appAt("/", {

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { configure, expect, screen, userEvent, waitFor } from "storybook/test";
 import { defineAdminPlugin } from "../../../entities/plugin/plugin.ts";
-import { HERO, KIND, postsOf, TITLE } from "../../../fixtures/schema-rig.ts";
+import { HERO, KIND, postsOf, TAGS, TITLE } from "../../../fixtures/schema-rig.ts";
 import {
 	answerDialog,
 	type Canvas,
@@ -261,6 +261,43 @@ export const RegressionRevertClosesNew: Story = {
 		await noDialog();
 		await canvas.findByRole("heading", { name: "글 posts" });
 		await waitFor(() => expect([canvas.queryByRole("region"), isDirty(canvas)]).toEqual([null, false]));
+		expect(rig().updates).toEqual([]);
+	},
+};
+
+export const RegressionRevertDropsNewBranch: Story = {
+	name: "회귀: 저장하지 않은 새 분기에 하위 필드를 적다가 되돌리면 그 패널이 닫히고 필드 목록이 남는다",
+	render: collectionsAt({ collection: "posts", view: "fields" }, { collections: { posts: postsOf({ hero: HERO }) } }),
+	play: async ({ canvas }) => {
+		await press(canvas, "머리 분기 2개 펼치기");
+		const panel = await openField(canvas, "머리");
+		await press(panel, "분기 추가");
+		await fill(panel, "분기 이름", "인용{Enter}");
+		await press(canvas, "인용일 때 하위 필드 추가");
+		await fill(await findPanel(canvas, "인용일 때 필드"), "이름", "출처");
+		await revertAll(canvas);
+		await waitFor(() => expect([canvas.queryByRole("region"), isDirty(canvas)]).toEqual([null, false]));
+		expect([screen.queryByRole("alertdialog"), canvas.getByRole("radio", { name: "필드" }).ariaChecked]).toEqual([
+			null,
+			"true",
+		]);
+	},
+};
+
+export const RegressionInheritedName: Story = {
+	name: "회귀: constructor 컬렉션을 열어 둔 채 저장해도 다른 컬렉션에서 잘못 적은 필드로 옮겨 가 문제를 보여 준다",
+	render: collectionsAt(
+		{ collection: "posts", field: "title" },
+		{ collections: { posts: postsOf({ title: TITLE }), constructor: { ...TAGS, label: "생성자" } } },
+	),
+	play: async ({ canvas }) => {
+		await fill(await findPanel(canvas, "제목"), "최대 글자", "0");
+		await press(canvas, "생성자 1");
+		await userEvent.click(await canvas.findByRole("radio", { name: "기본" }));
+		await canvas.findByRole("heading", { name: "생성자 constructor" });
+		await saveAll(canvas);
+		const max = (await findPanel(canvas, "제목")).getByRole("textbox", { name: "최대 글자" });
+		await waitFor(() => expect(max).toHaveAccessibleDescription(/1 이상/));
 		expect(rig().updates).toEqual([]);
 	},
 };

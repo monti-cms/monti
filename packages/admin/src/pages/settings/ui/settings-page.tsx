@@ -125,6 +125,7 @@ function SettingsPageBody({
 					onNavigate={onNavigateCollections}
 					work={work}
 					panelSlot={sidePanel.slot}
+					confirmLeave={leave.confirmLeave}
 				/>
 			) : activeTab.kind === "builtin" && activeTab.tab === "admin" ? (
 				<AdminTab onNotify={notify} confirmLeave={leave.confirmLeave} />

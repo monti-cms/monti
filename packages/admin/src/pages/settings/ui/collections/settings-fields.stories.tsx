@@ -495,6 +495,28 @@ export const AdmSet85: Story = {
 	},
 };
 
+export const RegressionRemoveParentOfNew: Story = {
+	name: "회귀: 새 하위 필드를 적는 중에 그 조건부 필드를 지우려 하면 먼저 묻고, 취소하면 필드와 적던 것이 모두 남는다",
+	render: posts,
+	play: async ({ canvas }) => {
+		await press(canvas, "머리 분기 2개 펼치기");
+		await press(canvas, "영상일 때 하위 필드 추가");
+		await fill(await findPanel(canvas, "영상일 때 필드"), "이름", "자막");
+		await chooseMenu(canvas, "머리", "삭제");
+		await answerDialog("취소");
+		await until(() => screen.queryByRole("alertdialog") === null, "확인 창 닫힘");
+		const name = (await findPanel(canvas, "영상일 때 필드")).getByRole("textbox", { name: "이름" });
+		expect(name).toHaveValue("자막");
+		expect(rowLabels(canvas)).toContain("머리, 조건부");
+
+		await chooseMenu(canvas, "머리", "삭제");
+		await answerDialog("나가기");
+		await waitFor(() =>
+			expect([rowLabels(canvas), canvas.queryByRole("region")]).toEqual([["제목, 텍스트, 필수", "갈래, 선택"], null]),
+		);
+	},
+};
+
 export const RegressionAddingCloses: Story = {
 	name: "회귀: 새 분기 이름 칸은 이어서 더하거나 저장이 막힌 동안 열려 있고, 되돌리거나 저장하면 닫힌다",
 	render: collectionsAt(

@@ -73,7 +73,24 @@ describe("설정 언어 목록 계산", () => {
 			{ locales: ["ko", "en"], sourceConflict: false },
 			{ locales: ["ja", "ko", "en", "fr"], sourceConflict: false },
 			{ locales: ["en", "ko", "ja"], sourceConflict: false },
-			{ locales: ["ko", "en", "fr"], sourceConflict: false },
+			{ locales: ["ko", "en", "FR"], sourceConflict: false },
+		]);
+	});
+
+	it("회귀: 충돌 뒤 합친 언어는 표기만 다른 것을 하나로 모으고 서버에 저장된 표기를 쓴다", () => {
+		const merge = (latest: string[], base: string[], mine: string[]) => mergeLocales(latest, { base, mine }).locales;
+		expect([
+			merge(["ko", "he", "iw"], ["ko"], ["ko", "ja"]),
+			merge(["ko", "EN"], ["ko"], ["ko", "en"]),
+			merge(["ko", "EN"], ["ko"], ["en", "ko"]),
+			merge(["KO", "en"], ["ko", "en"], ["en", "ko"]),
+			merge(["ko", "he", "iw", "ja"], ["ko", "he", "iw"], ["ko", "iw"]),
+		]).toEqual([
+			["ko", "ja", "he"],
+			["ko", "EN"],
+			["EN", "ko"],
+			["en", "KO"],
+			["ko", "iw", "ja"],
 		]);
 	});
 

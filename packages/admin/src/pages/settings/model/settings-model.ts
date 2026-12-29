@@ -54,24 +54,32 @@ export interface MergedLocales {
 	sourceConflict: boolean;
 }
 
+const isSameCode = (a: string, b: string) => sameCodeKey(a) === sameCodeKey(b);
+const has = (codes: readonly string[], code: string) => codes.some((item) => isSameCode(item, code));
+/** 표기만 다른 같은 언어는 먼저 나온 것 하나만 남긴다. */
+const uniqueCodes = (codes: readonly string[]) =>
+	codes.filter((code, index) => codes.findIndex((item) => isSameCode(item, code)) === index);
+
 /**
  * 읽어 둔 뒤 서버가 바뀐 언어 목록에 내 편집을 얹는다. 서버가 뺀 언어는 되살리지 않고, 양쪽이 더한 언어는 모두 남긴다. 원문은 서버가
- * 바꿨으면 서버의 것을, 아니면 내가 정한 것을 따른다. 보조 언어는 내 순서로 서고 서버가 더한 것이 그 뒤에 선다.
+ * 바꿨으면 서버의 것을, 아니면 내가 정한 것을 따른다. 보조 언어는 내 순서로 서고 서버가 더한 것이 그 뒤에 선다. 서버에 있는 언어는
+ * 서버에 저장된 표기를 쓴다.
  */
 export function mergeLocales(
 	latest: readonly string[],
 	{ base, mine }: { base: readonly string[]; mine: readonly string[] },
 ): MergedLocales {
-	const [serverSource = "", mySource = ""] = [latest[0], mine[0]];
-	const has = (codes: readonly string[], code: string) => codes.some((item) => sameCodeKey(item) === sameCodeKey(code));
-	const isChangedByServer = serverSource !== base[0];
-	const kept = mine.filter((code) => has(latest, code) || !has(base, code));
-	const added = latest.filter((code) => !has(base, code) && !has(mine, code));
-	const source = isChangedByServer || !kept.includes(mySource) ? serverSource : mySource;
-	const isOverruled = (mySource !== base[0] && mySource !== serverSource) || !has(mine, serverSource);
+	const [serverSource = "", mySource = "", baseSource = ""] = [latest[0], mine[0], base[0]];
+	const savedAs = (code: string) =>
+		latest.includes(code) ? code : (latest.find((item) => isSameCode(item, code)) ?? code);
+	const isChangedByServer = !isSameCode(serverSource, baseSource);
+	const kept = mine.filter((code) => has(latest, code) || !has(base, code)).map(savedAs);
+	const added = latest.filter((code) => !has(base, code));
+	const source = isChangedByServer || !has(kept, mySource) ? serverSource : savedAs(mySource);
+	const isMoved = !isSameCode(mySource, baseSource) && !isSameCode(mySource, serverSource);
 	return {
-		locales: [source, ...[...kept, ...added].filter((code) => sameCodeKey(code) !== sameCodeKey(source))],
-		sourceConflict: isChangedByServer && isOverruled,
+		locales: uniqueCodes([source, ...kept, ...added]),
+		sourceConflict: isChangedByServer && (isMoved || !has(mine, serverSource)),
 	};
 }
 

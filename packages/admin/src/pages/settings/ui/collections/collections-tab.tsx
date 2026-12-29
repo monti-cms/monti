@@ -11,6 +11,7 @@ import {
 import { Plus } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
+import type { LeaveCheck } from "../../../../shared/lib/leave-guard.ts";
 import {
 	type CollectionsLocation,
 	type CollectionsScreen,
@@ -33,6 +34,8 @@ export interface CollectionsTabProps {
 	work: SettingsWork;
 	/** 화면 오른쪽 패널 자리. */
 	panelSlot: ShellSlot;
+	/** 옮기면 잃는 것이 있을 때 먼저 묻는다. */
+	confirmLeave: LeaveCheck["confirmLeave"];
 }
 
 /** 설정 > 컬렉션 탭. 스키마를 처음 읽는 동안과 읽지 못했을 때를 맡고, 읽은 뒤에는 `CollectionsView`가 선다. */
@@ -48,7 +51,7 @@ export function CollectionsTab(props: CollectionsTabProps) {
 	);
 }
 
-function CollectionsView({ location, onNavigate, work, panelSlot }: CollectionsTabProps) {
+function CollectionsView({ location, onNavigate, work, panelSlot, confirmLeave }: CollectionsTabProps) {
 	const m = useMessages();
 	const t = m.settings.collections;
 	const { config, collections, isDev, creating } = work;
@@ -57,7 +60,7 @@ function CollectionsView({ location, onNavigate, work, panelSlot }: CollectionsT
 		dev: config.data?.dev,
 		drafting: creating !== null,
 	});
-	const actions = useCollectionActions({ work, screen, onNavigate });
+	const actions = useCollectionActions({ work, screen, onNavigate, confirmLeave });
 
 	const moveTo = screen.kind === "moveTo" ? screen.collection : undefined;
 	const navigateRef = useRef(onNavigate);

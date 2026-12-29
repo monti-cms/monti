@@ -40,7 +40,7 @@ function placesIn(collection: string, fields: Fields, branch?: string): FieldPla
 /** 필드 자신을 고쳤는지. 하위 필드의 변경이나 줄 옮기기는 그 필드를 고친 것이 아니다. */
 function isFieldEdited(edit: CollectionsEdit, place: FieldPlace): boolean {
 	const [base, mine] = [fieldAt(edit.base, place), fieldAt(edit.mine, place)];
-	if (edit.written[placeId(place)] !== undefined) return true;
+	if (own(edit.written, placeId(place)) !== undefined) return true;
 	return base === undefined || mine === undefined || !sameAttributes(base, mine);
 }
 
