@@ -69,8 +69,10 @@ export const WithButtons: Story = {
 		assistant: <MontiLauncher onClick={fn()} />,
 	},
 	play: async ({ canvas }) => {
+		const locale = canvas.getByRole("button", { name: "언어: 한국어" });
 		const deploy = canvas.getByRole("button", { name: "배포 2" });
 		await expect(deploy.offsetHeight).toBe(32);
+		await expect(getComputedStyle(deploy).paddingInlineEnd).toBe(getComputedStyle(locale).paddingInlineStart);
 		await expect(deploy).toHaveAttribute("aria-pressed", "true");
 		await expect(canvas.getByRole("button", { name: "확인할 일 99+" })).toHaveAttribute("aria-pressed", "false");
 	},
