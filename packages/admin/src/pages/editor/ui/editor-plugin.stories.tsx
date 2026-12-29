@@ -248,21 +248,30 @@ const statusHistory = defineAdminPlugin({
 	],
 });
 
-/** 메뉴가 화면에서 사라질 때까지 프레임마다 잰 왼쪽 끝. 전체 화면 모드가 그 전에 나타났는지도 함께 적는다. */
+/** 메뉴의 자리. 판은 열리고 닫히며 크기가 바뀌므로 판을 놓는 바깥 상자를 잰다. */
+function placeOf(menu: HTMLElement): string {
+	const { left, top } = (menu.parentElement ?? menu).getBoundingClientRect();
+	return `${Math.round(left)},${Math.round(top)}`;
+}
+
+/** 메뉴가 화면에서 사라질 때까지 프레임마다 잰 자리들. 전체 화면 모드가 그 전에 나타났는지도 함께 적는다. */
 async function watchClosing(menu: HTMLElement) {
-	const seen = { lefts: new Set<number>(), isViewEarly: false };
+	const places = new Set<string>();
+	let isViewEarly = false;
 	while (menu.isConnected) {
-		const { left, width } = menu.getBoundingClientRect();
-		// 닫히며 작아지는 만큼은 움직임으로 세지 않게 가운데를 잰다.
-		seen.lefts.add(Math.round((left + width / 2) / 50));
-		seen.isViewEarly ||= screen.queryByRole("region", { name: "이력 화면" }) !== null;
+		places.add(placeOf(menu));
+		isViewEarly ||= screen.queryByRole("region", { name: "이력 화면" }) !== null;
 		await new Promise(requestAnimationFrame);
 	}
-	return seen;
+	return { places: [...places], isViewEarly };
 }
 
 export const EditorViewFocus: Story = {
 	name: "플러그인 전체 화면 모드는 메뉴가 제자리에서 다 닫힌 뒤 열리고, 초점은 안으로 옮겼다가 연 단추로 돌아온다",
+	globals: { viewport: { value: "desktop" } },
+	parameters: {
+		viewport: { options: { desktop: { name: "1440×900", styles: { width: "1440px", height: "900px" } } } },
+	},
 	render: editor([statusHistory], ENTRY_ID),
 	play: async () => {
 		await titleBox();
@@ -270,9 +279,10 @@ export const EditorViewFocus: Story = {
 		await userEvent.click(trigger);
 		const item = await screen.findByRole("menuitem", { name: "발행 이력" });
 		await waitFor(() => expect(item).toBeVisible());
+		const menu = screen.getByRole("menu");
+		const opened = placeOf(menu);
 		await userEvent.click(item);
-		const closing = await watchClosing(item.closest<HTMLElement>('[role="menu"]') ?? item);
-		expect([closing.lefts.size, closing.isViewEarly]).toEqual([1, false]);
+		expect(await watchClosing(menu)).toEqual({ places: [opened], isViewEarly: false });
 		const back = await screen.findByRole("button", { name: "초안으로 돌아가기" });
 		expect(back).toHaveFocus();
 		await userEvent.keyboard("{Enter}");
