@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
+import type { AiSettings } from "../../run/types.ts";
 import { createAiAdminPlugin } from "../index.ts";
 import {
 	ANTHROPIC,
@@ -35,10 +36,10 @@ const modelsByKey = (ai: FakeAi) =>
 async function choosing() {
 	const ai = fakeAi({ settings: NO_SETTINGS });
 	modelsByKey(ai);
-	open(pluginOf(ai), "settings");
+	const { show } = open(pluginOf(ai), "settings");
 	await pick("AI 키", /Anthropic/);
 	await pick("모델", "Claude Sonnet 4");
-	return ai;
+	return Object.assign(ai, { show });
 }
 
 /** 고르기 칸에 보이는 값. 끝의 펼침 표시(`▼`)는 뺀다. */
@@ -83,13 +84,28 @@ test("AI-ADM-9 설정 AI 탭을 열면 내장 AI 공급자 키만 보여 주고 
 
 test("AI-ADM-10 AI 키와 모델을 고르고 구역 우측 상단 저장을 누르면 변경된 설정이 서버에 반영된다", async () => {
 	const ai = await choosing();
+	const saving = deferred<AiSettings>();
+	const reading = deferred<AiSettings>();
+	ai.update.mockReturnValueOnce(saving.promise);
 	await sectionAction("저장").click();
+	// 저장이 끝나기 전에 다른 화면에 다녀오면 설정을 다시 읽는다. 그 조회가 옛 값을 늦게 돌려줘도 저장한 값을 덮지 않아야 한다.
+	ai.show("agent");
+	await button("새 대화").findElement();
+	const reads = ai.getSettings.mock.calls.length;
+	ai.getSettings.mockReturnValueOnce(reading.promise);
+	ai.show("settings");
+	await vi.waitUntil(() => ai.getSettings.mock.calls.length > reads);
+	saving.resolve({ keyId: ANTHROPIC, model: SONNET.id });
 	// AI-ADM-10.2
 	await expect.poll(() => page.getByText("저장했어요").element()).toBeVisible();
 	// AI-ADM-10.1
 	expect(ai.update).toHaveBeenCalledExactlyOnceWith({ keyId: ANTHROPIC, model: "claude-sonnet-4" });
 	// AI-ADM-10.3
 	await expect.poll(() => sectionAction("저장").element().matches('[data-variant="primary"]:disabled')).toBe(true);
+	reading.resolve(NO_SETTINGS);
+	await settle();
+	// AI-ADM-10.3
+	expect(chosen()).toEqual([expect.stringContaining("Anthropic"), "Claude Sonnet 4"]);
 });
 
 test("AI-ADM-59 설정 AI 탭에서 키와 모델을 바꾼 뒤 구역 우측 상단 되돌리기를 누르면 확인 창 없이 저장된 값으로 즉시 복원된다", async () => {
@@ -226,6 +242,14 @@ test("AI-ADM-19 설정 저장 중에는 중복 요청을 막고 선택한 키가
 	save.click();
 	// AI-ADM-19.1
 	await expect.poll(() => button("저장").element()).toBeDisabled();
+	// 저장이 끝나기 전에 다른 화면에 다녀와도 잠금과 고른 값이 이어진다.
+	ai.show("agent");
+	await button("새 대화").findElement();
+	ai.show("settings");
+	const controls = () => [select("AI 키"), select("모델"), button("저장")].map((item) => item.element());
+	// AI-ADM-19.1
+	await expect.poll(() => controls().map((item) => item.matches(":disabled"))).toEqual([true, true, true]);
+	(button("저장").element() as HTMLButtonElement).click();
 	// AI-ADM-19.2
 	expect(ai.update).toHaveBeenCalledTimes(1);
 	saving.reject(failure(400, "BAD_REQUEST"));

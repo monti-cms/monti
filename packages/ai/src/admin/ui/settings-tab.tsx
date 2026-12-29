@@ -11,7 +11,7 @@ import {
 	Skeleton,
 } from "@monti-cms/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type FormEvent, useEffect, useId, useState, useSyncExternalStore } from "react";
 import type { AiSettings } from "../../run/types.ts";
 import { formatAiError } from "../model/error.ts";
 import { aiKeyLabel } from "../model/keys.ts";
@@ -31,19 +31,14 @@ function modelOptions(models: readonly { id: string; name?: string }[], current:
 
 /** 기본 키 · 모델을 고르고 저장하는 폼. */
 function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly StoredKey[] }) {
-	const { client, api, m } = useAi();
+	const { settingsSaver, api, m } = useAi();
 	const formId = useId();
 	const queryClient = useQueryClient();
 	const { queryKey } = useAiSettings();
 	const [draft, setDraft] = useState<AiSettings | null>(null);
-	const [status, setStatus] = useState<{ saving: boolean; saved: boolean; error: unknown }>({
-		saving: false,
-		saved: false,
-		error: null,
-	});
-	/** 다시 그리기 전에 두 번 눌러도 한 번만 저장한다. */
-	const locked = useRef(false);
-	const { keyId, model } = draft ?? saved;
+	const status = useSyncExternalStore(settingsSaver.subscribe, settingsSaver.getState);
+	useEffect(() => settingsSaver.clear, [settingsSaver]);
+	const { keyId, model } = draft ?? status.input ?? saved;
 	const models = useAiModels(keyId);
 	const dirty = keyId !== saved.keyId || model !== saved.model;
 	const complete = keyId === null || model !== null;
@@ -51,24 +46,18 @@ function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly Store
 	/** 고른 값을 바꾼다. `null`이면 고친 것을 버리고 저장된 값을 따른다. */
 	function change(next: AiSettings | null): void {
 		setDraft(next);
-		setStatus({ saving: false, saved: false, error: null });
+		settingsSaver.clear();
 	}
 
-	async function save(event: FormEvent): Promise<void> {
+	function save(event: FormEvent): void {
 		event.preventDefault();
-		if (locked.current || !dirty || !complete) return;
-		locked.current = true;
-		setStatus({ saving: true, saved: false, error: null });
-		try {
-			const next = await client.settings.update({ keyId, model });
+		if (status.saving || !dirty || !complete) return;
+		void settingsSaver.save({ keyId, model }, async (next) => {
+			// 저장보다 먼저 떠난 조회가 옛 설정으로 덮지 않게 멈춘다.
+			await queryClient.cancelQueries({ queryKey });
 			queryClient.setQueryData(queryKey, next);
-			setDraft(null);
-			setStatus({ saving: false, saved: true, error: null });
-		} catch (error) {
-			setStatus({ saving: false, saved: false, error });
-		} finally {
-			locked.current = false;
-		}
+		});
+		setDraft(null);
 	}
 
 	return (
@@ -88,7 +77,7 @@ function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly Store
 				</>
 			}
 		>
-			<form id={formId} className="flex max-w-160 flex-col gap-4" onSubmit={(event) => void save(event)} noValidate>
+			<form id={formId} className="flex max-w-160 flex-col gap-4" onSubmit={save} noValidate>
 				{status.error === null ? null : <Banner tone="error">{formatAiError(status.error, api.language)}</Banner>}
 				<Field label={m.settings.key}>
 					<Select
