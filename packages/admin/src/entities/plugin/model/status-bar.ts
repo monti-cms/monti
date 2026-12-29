@@ -49,24 +49,24 @@ type StatusBarSource<I extends StatusBarItemSpec, V extends EditorViewSpec> = Pl
 /** 플러그인들이 상태 줄에 등록한 단추 전부: 플러그인마다 팝업 단추 뒤에 전체 화면 모드 단추가 선다. 겹친 키는 먼저 등록한 것만 남긴다. */
 function registeredStatusBarItems<I extends StatusBarItemSpec, V extends EditorViewSpec>(
 	plugins: readonly StatusBarSource<I, V>[],
-): { key: string; plugin: string; item: I | V; isView: boolean }[] {
+): { key: string; plugin: string; item: I | V; view?: V }[] {
 	const entries = firstOfEach(plugins, (plugin) => plugin.name).flatMap(
 		({ name, statusBar = [], editorViews = [] }) => [
-			...statusBar.map((item) => ({ key: `${name}:${item.id}`, plugin: name, item, isView: false })),
-			...editorViews.map((item) => ({ key: `${name}:${item.id}`, plugin: name, item, isView: true })),
+			...statusBar.map((item) => ({ key: `${name}:${item.id}`, plugin: name, item })),
+			...editorViews.map((item) => ({ key: `${name}:${item.id}`, plugin: name, item, view: item })),
 		],
 	);
 	return firstOfEach(entries, (entry) => entry.key);
 }
 
-/** 플러그인들이 등록한 항목을 지금 맥락으로 풀어, 저장된 차례 → 나머지 등록 차례로 놓는다. */
+/** 플러그인들이 등록한 항목을 지금 맥락으로 풀어, 저장된 차례 → 나머지 등록 차례로 놓는다. 우상단 막대에 서는 전체 화면 모드는 뺀다. */
 export function resolveStatusBarItems<I extends StatusBarItemSpec, V extends EditorViewSpec>(
 	plugins: readonly StatusBarSource<I, V>[],
 	context: AdminPluginContext,
 	savedOrder: readonly string[] = [],
 ): ResolvedStatusBarItem<I | V>[] {
-	const resolved = registeredStatusBarItems(plugins).flatMap(({ plugin, item, isView }) => {
-		if (isView && context.screen !== "editor") return [];
+	const resolved = registeredStatusBarItems(plugins).flatMap(({ plugin, item, view }) => {
+		if (view && (context.screen !== "editor" || view.placement === "topbar")) return [];
 		const found = resolveItem(plugin, item, context);
 		return found === null ? [] : [found];
 	});
@@ -76,6 +76,7 @@ export function resolveStatusBarItems<I extends StatusBarItemSpec, V extends Edi
 /** 지금 편집 화면에서 열 수 있는 전체 화면 모드 하나. */
 export interface ResolvedEditorView<V extends EditorViewSpec> extends ResolvedStatusBarItem<V> {
 	menuLabel: string;
+	placement: "statusBar" | "topbar";
 }
 
 /** 편집 화면에서 열 수 있는 전체 화면 모드를 등록 차례로 추린다. */
@@ -87,7 +88,11 @@ export function resolveEditorViews<V extends EditorViewSpec>(
 	const views = firstOfEach(plugins, (plugin) => plugin.name).flatMap(({ name, editorViews = [] }) =>
 		firstOfEach(editorViews, (view) => view.id).flatMap((view) => resolveItem(name, view, context) ?? []),
 	);
-	return views.map((view) => ({ ...view, menuLabel: view.item.menuLabel ?? view.label }));
+	return views.map((view) => ({
+		...view,
+		menuLabel: view.item.menuLabel ?? view.label,
+		placement: view.item.placement ?? "statusBar",
+	}));
 }
 
 /** `activeKey`를 `overKey` 자리로 옮긴 새 차례. 둘 중 하나라도 없으면 차례를 그대로 둔다. */

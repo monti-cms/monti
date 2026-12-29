@@ -97,6 +97,20 @@ describe("편집기 전체 화면 모드", () => {
 		]);
 	});
 
+	it('ADM-PLG-37 `placement: "topbar"`인 편집기 전체 화면 모드는 상태 줄 항목에서 제외되고 편집기 모드 목록에 `topbar`로 포함된다', () => {
+		const plugins: PluginSpec[] = [
+			{ name: "mdx", editorViews: [{ id: "source", label: "MDX", placement: "topbar" }] },
+			{ name: "revisions", editorViews: [{ id: "history", label: "이력" }] },
+		];
+		// ADM-PLG-37.1
+		expect(resolveStatusBarItems(plugins, editor, ["mdx:source"]).map(({ key }) => key)).toEqual(["revisions:history"]);
+		// ADM-PLG-37.2
+		expect(resolveEditorViews(plugins, editor).map(({ key, placement }) => [key, placement])).toEqual([
+			["mdx:source", "topbar"],
+			["revisions:history", "statusBar"],
+		]);
+	});
+
 	it("메뉴 이름이 없으면 단추 이름을 쓰고 편집 화면 밖에서는 아무것도 내놓지 않는다", () => {
 		const plugins: PluginSpec[] = [
 			{ name: "plain" },

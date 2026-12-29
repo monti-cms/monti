@@ -168,6 +168,8 @@ export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "on
 	settingsButtonRef: RefObject<HTMLButtonElement | null>;
 	/** 닫힌 원문 칸을 여는 단추(번역 글). 초안 편집과 발행본 보기 모두에 선다. */
 	sourceControl?: ReactNode;
+	/** 플러그인의 전체 화면 모드를 여는 단추들. 초안 편집에만 선다. */
+	viewControls?: ReactNode;
 	onBack: () => void;
 	onSave: () => void;
 	onUndo: () => void;
@@ -179,7 +181,7 @@ export interface EditorHeaderBarProps extends Omit<PublishSplitControlProps, "on
 
 /**
  * 편집 판 좌상단 · 우상단의 모서리 막대(`EditorTopbar`). 글 제목과 발행 상태 · 발행 시각은 본문 도화지에 둔다.
- * - 초안 편집: 왼쪽에 `< 글 목록`, 오른쪽에 되돌리기 · 다시 실행 · 구분선 · 저장(상태 겸용) · (닫혔으면) 원문 칸 열기 · 미리보기 · 글 설정 · 발행 분할 버튼.
+ * - 초안 편집: 왼쪽에 `< 글 목록`, 오른쪽에 되돌리기 · 다시 실행 · 구분선 · 저장(상태 겸용) · (닫혔으면) 원문 칸 열기 · 미리보기 · 플러그인 전체 화면 모드 · 글 설정 · 발행 분할 버튼.
  * - 발행본 보기: 전용 읽기 막대로 전환해 `< 초안으로` · (닫혔으면) 원문 칸 열기 · 글 설정 · `이 버전으로 되돌리기` · `초안으로 돌아가기`만 표시한다.
  */
 export function EditorHeaderBar({
@@ -195,6 +197,7 @@ export function EditorHeaderBar({
 	hasPreview,
 	settingsButtonRef,
 	sourceControl,
+	viewControls,
 	onBack,
 	onSave,
 	onUndo,
@@ -272,6 +275,7 @@ export function EditorHeaderBar({
 					<Icon icon={Eye} />
 				</Button>
 			) : null}
+			{viewControls}
 			{settingsButton}
 			<PublishSplitControl
 				status={status}

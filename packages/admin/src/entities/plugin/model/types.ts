@@ -93,8 +93,10 @@ export interface StatusBarItemSpec {
 
 /** 편집기 전체 화면 모드에서 순수 계산이 읽는 부분. */
 export interface EditorViewSpec extends StatusBarItemSpec {
-	/** `발행 및 글 작업` 메뉴에 적는 이름. 없으면 `label`을 쓴다. */
+	/** `발행 및 글 작업` 메뉴나 우상단 막대 단추에 적는 이름. 없으면 `label`을 쓴다. */
 	menuLabel?: string;
+	/** 여는 단추가 서는 곳: 하단 상태 줄과 `발행 및 글 작업` 메뉴(`"statusBar"`, 기본), 또는 초안 편집기의 우상단 막대(`"topbar"`). */
+	placement?: "statusBar" | "topbar";
 }
 
 /** 사이드바 플러그인 페이지에서 순수 계산이 읽는 부분. */
