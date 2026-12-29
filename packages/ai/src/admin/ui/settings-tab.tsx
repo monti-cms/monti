@@ -88,7 +88,7 @@ function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly Store
 				</>
 			}
 		>
-			<form id={formId} className="flex flex-col gap-4" onSubmit={(event) => void save(event)} noValidate>
+			<form id={formId} className="flex max-w-160 flex-col gap-4" onSubmit={(event) => void save(event)} noValidate>
 				{status.error === null ? null : <Banner tone="error">{formatAiError(status.error, api.language)}</Banner>}
 				<Field label={m.settings.key}>
 					<Select
@@ -157,9 +157,5 @@ export function SettingsTab() {
 			</div>
 		);
 	}
-	return (
-		<div className="max-w-160">
-			<SettingsForm saved={settings.data} keys={keys.data} />
-		</div>
-	);
+	return <SettingsForm saved={settings.data} keys={keys.data} />;
 }

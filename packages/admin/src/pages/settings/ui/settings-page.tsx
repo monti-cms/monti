@@ -90,6 +90,7 @@ function SettingsPageBody({
 
 	return (
 		<PluginTabbedShell
+			width="content"
 			header={
 				<PageHeader
 					title={m.nav.settings}

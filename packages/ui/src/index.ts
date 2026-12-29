@@ -187,6 +187,7 @@ export {
 	type ProposalCardProps,
 	type ProposalItem,
 } from "./patterns/proposal-card.tsx";
+export { RailItem, type RailItemProps, RailLayout, type RailLayoutProps } from "./patterns/rail-layout.tsx";
 export {
 	RemovedSourcePopover,
 	type RemovedSourcePopoverLabels,

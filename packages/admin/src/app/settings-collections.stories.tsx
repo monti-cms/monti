@@ -200,7 +200,7 @@ export const AdmApp42: Story = {
 		expect([
 			viewOf(canvas),
 			headerActions(canvas).getByText("읽기 전용").checkVisibility(),
-			canvas.getByText("posts").checkVisibility(),
+			canvas.getByRole("heading", { name: "글 posts" }).checkVisibility(),
 			visibleOf(canvas, ["button", /저장|삭제|새 컬렉션|더 보기/]),
 		]).toEqual(["기본", true, true, []]);
 	},

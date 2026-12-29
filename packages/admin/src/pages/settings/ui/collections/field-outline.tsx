@@ -114,6 +114,7 @@ function OutlineItem({
 		<FieldListItem {...item}>
 			<FieldRow
 				name={name}
+				fieldKey={name === field.key ? undefined : field.key}
 				type={m.types[field.type]}
 				required={field.required ? m.required : undefined}
 				label={[name, m.types[field.type], ...(field.required ? [m.required] : [])].join(", ")}

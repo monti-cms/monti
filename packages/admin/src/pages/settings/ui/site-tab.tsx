@@ -112,7 +112,7 @@ export function SiteTab({ onNotify, leaveGuard, headerSlot }: SiteTabProps) {
 	if (!isDev) {
 		return (
 			<SettingsTabBody>
-				<DetailList>
+				<DetailList fit="page">
 					<DetailItem label={m.settings.site.name}>
 						<span data-slot="settings-site-name-readonly">{savedName}</span>
 					</DetailItem>
@@ -126,7 +126,7 @@ export function SiteTab({ onNotify, leaveGuard, headerSlot }: SiteTabProps) {
 			<InShell slot={headerSlot}>
 				<SaveActions form={formId} dirty={dirty} pending={lock.pending} onRevert={handleRevert} />
 			</InShell>
-			<form id={formId} className="flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
+			<form id={formId} className="flex max-w-160 flex-col gap-4" onSubmit={handleSubmit} noValidate>
 				{serverError ? <Banner tone="error">{serverError}</Banner> : null}
 				<Field label={m.settings.site.name} error={nameError ?? undefined}>
 					<Input

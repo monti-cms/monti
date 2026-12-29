@@ -15,7 +15,7 @@ import { type CollectionsEditing, useSchemaEditor } from "./use-schema-editor.ts
 
 // 컬렉션의 `기본` 보기와 새 컬렉션 폼.
 
-/** 컬렉션 자체의 값을 고치는 폼. 키는 만든 뒤에 바꿀 수 없다. */
+/** 컬렉션 자체의 값을 고치는 폼. 키는 만든 뒤에 바꿀 수 없어 위의 이름 옆에만 보인다. */
 function InfoForm({
 	editing,
 	collection,
@@ -26,7 +26,6 @@ function InfoForm({
 	headerSlot: ShellSlot;
 }) {
 	const formId = useId();
-	const m = useMessages().settings.collections;
 	const editor = useSchemaEditor<CollectionDraft>(editing, {
 		read: (collections) => {
 			const found = collections[collection];
@@ -45,11 +44,6 @@ function InfoForm({
 				<SaveActions form={formId} dirty={editor.dirty} pending={editor.pending} onRevert={editor.revert} />
 			</InShell>
 			<EditorForm editor={editor} id={formId}>
-				<DetailList>
-					<DetailItem label={m.key} mono>
-						{collection}
-					</DetailItem>
-				</DetailList>
 				<IdentityFields editor={editor} />
 				<BodySwitch editor={editor} />
 			</EditorForm>
@@ -62,7 +56,7 @@ function InfoDetails({ collections, collection }: { collections: Collections; co
 	const m = useMessages().settings.collections;
 	const found = collections[collection];
 	return (
-		<DetailList>
+		<DetailList fit="page">
 			<DetailItem label={m.label}>{found?.label || collection}</DetailItem>
 			<DetailItem label={m.key} mono>
 				{collection}
@@ -94,26 +88,21 @@ export function CollectionInfo({
 }: CollectionInfoProps) {
 	const m = useMessages().settings.collections;
 	const uses = usesOfCollection(collections, collection).filter((use) => use.collection !== collection);
+	if (!editing) return <InfoDetails collections={collections} collection={collection} />;
 	return (
 		<SectionStack fit="page">
 			<StackSection>
-				{editing ? (
-					<InfoForm editing={editing} collection={collection} headerSlot={headerSlot} />
+				<InfoForm editing={editing} collection={collection} headerSlot={headerSlot} />
+			</StackSection>
+			<StackSection title={m.removeCollection} layout={uses.length > 0 ? "column" : "row"}>
+				{uses.length > 0 ? (
+					<UseLinks uses={uses} onNavigate={onNavigate} />
 				) : (
-					<InfoDetails collections={collections} collection={collection} />
+					<Button variant="danger" disabled={editing.pending} onClick={onRemove}>
+						{m.remove}
+					</Button>
 				)}
 			</StackSection>
-			{editing ? (
-				<StackSection title={m.removeCollection} layout={uses.length > 0 ? "column" : "row"}>
-					{uses.length > 0 ? (
-						<UseLinks uses={uses} onNavigate={onNavigate} />
-					) : (
-						<Button variant="danger" disabled={editing.pending} onClick={onRemove}>
-							{m.remove}
-						</Button>
-					)}
-				</StackSection>
-			) : null}
 		</SectionStack>
 	);
 }

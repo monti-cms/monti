@@ -87,8 +87,11 @@ const editControls = (canvas: Canvas) =>
 const barItems = (canvas: Canvas) =>
 	within(canvas.getByRole("navigation", { name: "컬렉션" }))
 		.getAllByRole("button")
-		.filter((item) => item.getAttribute("aria-label") !== "새 컬렉션")
-		.map((item) => `${item.textContent}${item.getAttribute("aria-current") === "true" ? " (지금)" : ""}`);
+		.filter((item) => item.textContent !== "새 컬렉션")
+		.map(
+			(item) =>
+				`${item.querySelector('[data-slot="rail-item-label"]')?.textContent}${item.getAttribute("aria-current") === "true" ? " (지금)" : ""}`,
+		);
 
 export const AdmSet11: Story = {
 	name: "ADM-SET-11 운영 서버의 컬렉션 필드 보기에서는 8종 필드와 조건부 하위 필드가 읽기 전용으로 표시되고 편집 컨트롤이 나타나지 않는다",
@@ -159,7 +162,7 @@ export const AdmSet90: Story = {
 	name: "ADM-SET-90 운영 서버의 컬렉션 필드 보기에서 다른 컬렉션을 선택하면 필드 보기를 유지한 채 해당 컬렉션의 필드가 읽기 전용으로 표시된다",
 	render: collectionsAt({ collection: "posts", view: "fields" }, { dev: false, collections: POSTS_AND_TAGS }),
 	play: async ({ canvas }) => {
-		await press(canvas, "태그");
+		await press(canvas, "태그 1");
 		await findRow(canvas, "이름표");
 		// ADM-SET-90.1
 		expect([barItems(canvas), rowLabels(canvas)]).toEqual([["글", "태그 (지금)"], ["이름표, 텍스트"]]);
@@ -294,11 +297,14 @@ const postsInfo = collectionsAt({ collection: "posts" }, { collections: POSTS_AN
 export const AdmSet46: Story = {
 	name: "ADM-SET-46 개발 서버의 컬렉션 기본 보기에서 이름과 설명을 고쳐 헤더 우측 저장으로 저장하면 반영되고 키는 고정된다",
 	render: postsInfo,
-	play: async ({ canvas, canvasElement }) => {
+	play: async ({ canvas }) => {
 		await fill(canvas, "이름", "아티클");
 		await fill(canvas, "설명", "기술 글");
 		// ADM-SET-46.1
-		expect([detailsIn(canvasElement), canvas.queryByRole("textbox", { name: "키" })]).toEqual([{ 키: "posts" }, null]);
+		expect([canvas.getByText("posts").checkVisibility(), canvas.queryByRole("textbox", { name: "키" })]).toEqual([
+			true,
+			null,
+		]);
 		await press(headerActions(canvas), "저장");
 		const posts = { ...POSTS, label: "아티클", description: "기술 글", body: true };
 		// ADM-SET-46.2
@@ -427,7 +433,7 @@ export const AdmSet62: Story = {
 		// ADM-SET-62.1
 		expect(openedAt(canvas, "작성자")).toEqual(["글 (지금)", "true", "author"]);
 
-		await press(canvas, "작성자들");
+		await press(canvas, "작성자들 1");
 		await userEvent.click(await canvas.findByRole("radio", { name: "기본" }));
 		await canvas.findByRole("heading", { name: "컬렉션 삭제" });
 		await userEvent.click(deleteSection(canvas).getByRole("link", { name: "페이지 › 작성자" }));

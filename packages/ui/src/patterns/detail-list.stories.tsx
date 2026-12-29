@@ -43,6 +43,27 @@ export const InPanel: Story = {
 	},
 };
 
+export const PageRows: Story = {
+	name: "화면 본문 · 가는 선으로 나눈 줄",
+	args: { children: null },
+	render: () => (
+		<div data-monti-surface="block" className="max-w-160 bg-block p-6">
+			<DetailList fit="page">
+				<DetailItem label="이름">글</DetailItem>
+				<DetailItem label="키" mono>
+					posts
+				</DetailItem>
+				<DetailItem label="설명">생각을 정리해 두는 글. 짧게 쓰고 자주 고친다.</DetailItem>
+			</DetailList>
+		</div>
+	),
+	play: async ({ canvas, canvasElement }) => {
+		const [first, second] = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="detail-item"]')];
+		await expect(first?.offsetHeight).toBeGreaterThanOrEqual(44);
+		await expect(second?.offsetWidth).toBe(canvas.getByText("글").closest("dl")?.offsetWidth);
+	},
+};
+
 export const OnPage: Story = {
 	name: "화면 본문 · 제목이 달린 구역과 한 줄 구역",
 	args: { children: null },

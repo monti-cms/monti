@@ -83,7 +83,7 @@ export function FloatingDock({ children, offsetFloatingBar = false }: FloatingDo
 export interface PageShellProps {
 	/** 왼쪽 사이드바(접혔으면 생략). */
 	sidebar?: ReactNode;
-	/** 본문 폭. 목록·미디어·휴지통·도구·설정은 `"full"`, 사이드 패널이 없는 좁은 문서형 화면은 `"content"`(좌측 정렬 최대 640px). */
+	/** 폭. 표 · 격자 화면(목록 · 미디어 · 휴지통 · 도구)은 `"full"`, 폼 · 구조 화면(설정)은 머리 · 탭 · 본문을 880px 가운데 열로 묶는 `"content"`. */
 	width?: "full" | "content";
 	/** 흰 판 아래 틀 위 상태 줄(`StatusBar`: 언어 메뉴 · 플러그인 단추 · Monti). */
 	statusBar?: ReactNode;
@@ -121,6 +121,23 @@ export function PageShell({
 	flushBottom = false,
 }: PageShellProps) {
 	const gutter = useShellGutter(Boolean(sidebar));
+	const content = (
+		<>
+			{header}
+			{tabs}
+			<div
+				data-slot="page-shell-body"
+				// 좌우 여백까지 본문 칸에 담아 `PageCanvas`가 여백을 덮을 수 있다. 내용의 자리는 같다.
+				className={cn(
+					"-mx-6 flex min-w-0 flex-1 flex-col px-6",
+					// 끝까지 내리면 본문의 마지막 버튼이 떠 있는 막대(아래 16 + 높이 44px)에 가리지 않는다.
+					floatingBar ? "pb-20" : "pb-6",
+				)}
+			>
+				{children}
+			</div>
+		</>
+	);
 	return (
 		<div data-slot="page-shell" data-width={width} className="isolate flex h-full min-h-0 flex-1">
 			{sidebar}
@@ -136,20 +153,19 @@ export function PageShell({
 						<SurfaceProvider value="block">
 							<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
 								<ScrollArea layout="page">
-									{header}
-									{tabs}
-									<div
-										data-slot="page-shell-body"
-										// "full"은 좌우 여백까지 본문 칸에 담아 `PageCanvas`가 여백을 덮을 수 있다. 내용의 자리는 같다.
-										className={cn(
-											"flex min-w-0 flex-1 flex-col",
-											// 끝까지 내리면 본문의 마지막 버튼이 떠 있는 막대(아래 16 + 높이 44px)에 가리지 않는다.
-											floatingBar ? "pb-20" : "pb-6",
-											width === "content" ? "max-w-160 gap-8 pt-4" : "-mx-6 px-6",
-										)}
-									>
-										{children}
-									</div>
+									{width === "content" ? (
+										// 내용이 880px(`max-w-220`)인 열이다. 본문 칸이 좌우로 덮는 여백(24px씩)까지 품어 928px로 잰다.
+										<div className="-mx-6 flex flex-1 flex-col">
+											<div
+												data-slot="page-shell-column"
+												className="mx-auto flex w-full min-w-0 max-w-232 flex-1 flex-col gap-3 px-6"
+											>
+												{content}
+											</div>
+										</div>
+									) : (
+										content
+									)}
 								</ScrollArea>
 								{floatingBar ? (
 									<div

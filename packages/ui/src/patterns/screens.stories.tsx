@@ -775,6 +775,7 @@ function SettingsScreen() {
 	return (
 		<Workspace ai={ai}>
 			<PageShell
+				width="content"
 				sidebar={<DemoSidebar active="settings" />}
 				header={
 					<PageHeader

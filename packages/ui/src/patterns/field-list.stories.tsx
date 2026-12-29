@@ -139,6 +139,38 @@ export const Conditional: Story = {
 	},
 };
 
+export const WithKey: Story = {
+	name: "이름 뒤 키 · 좁으면 키가 먼저 줄고 숨는다",
+	render: (args) => (
+		<div className="flex flex-col gap-6">
+			{["w-160", "w-100", "w-80"].map((width) => (
+				<div key={width} className={width}>
+					<FieldList>
+						<FieldListItem>
+							<FieldRow
+								{...args}
+								{...editing("대표 이미지")}
+								name="대표 이미지"
+								fieldKey="cover_image_for_social_preview_card"
+							/>
+						</FieldListItem>
+					</FieldList>
+				</div>
+			))}
+		</div>
+	),
+	play: async ({ canvas, canvasElement }) => {
+		const keys = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="field-row-key"]')];
+		const names = canvas.getAllByText("대표 이미지", { selector: "span" });
+		await expect(keys.map((key) => [key.checkVisibility(), key.scrollWidth > key.clientWidth])).toEqual([
+			[true, false],
+			[true, true],
+			[false, false],
+		]);
+		await expect(names.every((name) => name.scrollWidth <= name.clientWidth)).toBe(true);
+	},
+};
+
 export const WithBadge: Story = {
 	name: "이름 뒤 배지 · 이유는 말풍선, 눌러도 필드가 열린다",
 	render: (args) => (

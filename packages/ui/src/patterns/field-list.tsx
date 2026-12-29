@@ -57,6 +57,8 @@ export function FieldListItem({ dragging = false, drop, children, ...rest }: Fie
 
 export interface FieldRowProps {
 	name: string;
+	/** 코드에서 쓰는 키(`cover_image`). 이름 뒤에 흐린 고정폭 글자로 서고, 자리가 모자라면 이름보다 먼저 줄고 목록이 384px보다 좁으면 숨는다. */
+	fieldKey?: string;
 	/** 종류 이름(`텍스트`). 오른쪽 끝에 흐리게 선다. */
 	type: string;
 	/** 꼭 채워야 하는 필드면 그 말(`필수`). */
@@ -80,7 +82,8 @@ export interface FieldRowProps {
 
 /** 필드 한 줄(40px). 이름 · 필수 · 종류만 보이고, 어디를 눌러도 필드가 열린다. */
 export function FieldRow(props: FieldRowProps) {
-	const { name, type, required, label, current = false, selected = current, onOpen, grip, badge, toggle, menu } = props;
+	const { name, fieldKey, type, required, label, current = false, selected = current, onOpen } = props;
+	const { grip, badge, toggle, menu } = props;
 	return (
 		<div
 			data-slot="field-row"
@@ -103,6 +106,15 @@ export function FieldRow(props: FieldRowProps) {
 				<span aria-hidden="true" className="min-w-0 truncate font-medium">
 					{name}
 				</span>
+				{fieldKey ? (
+					<span
+						data-slot="field-row-key"
+						aria-hidden="true"
+						className="mx-1 @max-sm:hidden min-w-0 shrink-999 truncate font-mono text-ink-soft text-type-label"
+					>
+						{fieldKey}
+					</span>
+				) : null}
 				{badge ? (
 					// biome-ignore lint/a11y/noStaticElementInteractions: 키보드로는 줄을 덮는 버튼이 연다.
 					// biome-ignore lint/a11y/useKeyWithClickEvents: 키보드로는 줄을 덮는 버튼이 연다.

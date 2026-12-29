@@ -2,13 +2,12 @@ import {
 	Banner,
 	Button,
 	EmptyState,
-	Icon,
 	MontiMotion,
+	PageSection,
+	RailItem,
+	RailLayout,
 	SegmentedControl,
 	Skeleton,
-	SwitchBar,
-	SwitchBarItem,
-	Tooltip,
 } from "@monti-cms/ui";
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
@@ -102,46 +101,6 @@ function CollectionsView({
 		<div className="flex flex-col gap-3 pt-4">
 			{config.data === undefined && config.isError ? <ConfigLoadBanner onRetry={() => void config.refetch()} /> : null}
 			{work.message ? <Banner tone="error">{work.message}</Banner> : null}
-			{Object.keys(collections).length > 0 || isCreating ? (
-				<SwitchBar
-					label={t.nav}
-					end={
-						collection === undefined ? null : (
-							<SegmentedControl
-								aria-label={t.view.label}
-								fullWidth
-								value={screen.kind === "info" ? "info" : "fields"}
-								options={[
-									{ value: "info", label: t.view.info },
-									{ value: "fields", label: t.view.fields },
-								]}
-								onValueChange={(view) => onNavigate({ collection, view: view === "fields" ? "fields" : undefined })}
-							/>
-						)
-					}
-				>
-					{Object.entries(collections).map(([key, { label }]) => (
-						<SwitchBarItem
-							key={key}
-							active={key === collection}
-							onClick={() => {
-								if (key !== collection)
-									onNavigate({ collection: key, view: screen.kind === "fields" ? "fields" : undefined });
-							}}
-						>
-							{label || key}
-						</SwitchBarItem>
-					))}
-					{isCreating ? <SwitchBarItem active>{t.create}</SwitchBarItem> : null}
-					{isDev && !isCreating ? (
-						<Tooltip label={t.create}>
-							<Button variant="quiet" size="sm" iconOnly aria-label={t.create} onClick={create}>
-								<Icon icon={Plus} size="sm" />
-							</Button>
-						</Tooltip>
-					) : null}
-				</SwitchBar>
-			) : null}
 			{screen.kind === "empty" ? (
 				<div className="flex min-h-60 items-center justify-center py-12">
 					<EmptyState
@@ -158,46 +117,101 @@ function CollectionsView({
 					/>
 				</div>
 			) : null}
-			{isCreating ? (
-				<div className="max-w-160">
-					<CollectionCreate
-						editing={editing}
-						onCancel={closeCreate}
-						onCreated={(key) => onNavigate({ collection: key }, { replace: true, force: true })}
-						headerSlot={headerSlot}
-					/>
-				</div>
-			) : null}
-			{screen.kind === "info" ? (
-				<div className="max-w-160">
-					<CollectionInfo
-						key={screen.collection}
-						collections={collections}
-						collection={screen.collection}
-						editing={isDev ? editing : undefined}
-						onNavigate={onNavigate}
-						onRemove={() => work.askRemoveCollection(screen.collection)}
-						headerSlot={headerSlot}
-					/>
-				</div>
-			) : null}
-			{screen.kind === "fields" ? (
-				<FieldsView
-					screen={screen}
-					isDev={isDev}
-					collections={collections}
-					work={work}
-					onNavigate={onNavigate}
-					slot={panelSlot}
-				/>
-			) : null}
+			{screen.kind === "empty" || (collection === undefined && !isCreating) ? null : (
+				<RailLayout
+					label={t.nav}
+					rail={
+						<>
+							{Object.entries(collections).map(([key, { label, fields }]) => (
+								<RailItem
+									key={key}
+									active={key === collection}
+									count={Object.keys(fields).length}
+									onClick={() => {
+										if (key !== collection)
+											onNavigate({ collection: key, view: screen.kind === "fields" ? "fields" : undefined });
+									}}
+								>
+									{label || key}
+								</RailItem>
+							))}
+							{isDev ? (
+								<RailItem icon={Plus} active={isCreating} onClick={isCreating ? undefined : create}>
+									{t.create}
+								</RailItem>
+							) : null}
+						</>
+					}
+				>
+					{isCreating ? (
+						<PageSection title={t.create}>
+							<CollectionCreate
+								editing={editing}
+								onCancel={closeCreate}
+								onCreated={(key) => onNavigate({ collection: key }, { replace: true, force: true })}
+								headerSlot={headerSlot}
+							/>
+						</PageSection>
+					) : null}
+					{collection === undefined ? null : (
+						<PageSection
+							title={<CollectionTitle name={collections[collection]?.label} collection={collection} />}
+							actions={
+								<SegmentedControl
+									aria-label={t.view.label}
+									value={screen.kind === "info" ? "info" : "fields"}
+									options={[
+										{ value: "info", label: t.view.info },
+										{ value: "fields", label: t.view.fields },
+									]}
+									onValueChange={(view) => onNavigate({ collection, view: view === "fields" ? "fields" : undefined })}
+								/>
+							}
+						>
+							{screen.kind === "info" ? (
+								<CollectionInfo
+									key={collection}
+									collections={collections}
+									collection={collection}
+									editing={isDev ? editing : undefined}
+									onNavigate={onNavigate}
+									onRemove={() => work.askRemoveCollection(collection)}
+									headerSlot={headerSlot}
+								/>
+							) : null}
+							{screen.kind === "fields" ? (
+								<FieldsView
+									screen={screen}
+									isDev={isDev}
+									collections={collections}
+									work={work}
+									onNavigate={onNavigate}
+									slot={panelSlot}
+								/>
+							) : null}
+						</PageSection>
+					)}
+				</RailLayout>
+			)}
 			{work.dialog}
 			{leave.dialog}
 		</div>
 	);
 }
 
-/** `필드` 보기: 왼쪽 목록과 오른쪽 패널. */
+/** 고른 컬렉션의 이름과 키. */
+function CollectionTitle({ name, collection }: { name?: string; collection: string }) {
+	return (
+		<span className="flex min-w-0 items-baseline gap-2">
+			<span className="min-w-0 truncate">{name || collection}</span>
+			<span className="min-w-0 shrink-999 truncate font-mono font-normal text-ink-soft text-type-label">
+				{collection}
+			</span>
+		</span>
+	);
+}
+
+/** `필드` 보기: 필드 목록과 오른쪽 패널. */
 function FieldsView({
 	screen: { collection, panel },
 	isDev,

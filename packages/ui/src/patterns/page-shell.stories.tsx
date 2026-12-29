@@ -162,6 +162,7 @@ export const WithFloatingBarAndInspector: Story = {
 export const Settings: Story = {
 	name: "설정 · 저장은 머리나 구역 제목의 오른쪽 끝",
 	args: {
+		width: "content",
 		header: (
 			<PageHeader
 				title="설정"
@@ -183,10 +184,12 @@ export const Settings: Story = {
 			</Tabs>
 		),
 		children: (
-			<div className="flex max-w-160 flex-col gap-8 pt-4">
-				<Field label="사이트 이름">
-					<Input defaultValue="example.dev" />
-				</Field>
+			<div className="flex flex-col gap-8 pt-4">
+				<div className="max-w-160">
+					<Field label="사이트 이름">
+						<Input defaultValue="example.dev" />
+					</Field>
+				</div>
 				<PageSection
 					title="사이트 언어"
 					actions={
@@ -207,11 +210,13 @@ export const Settings: Story = {
 		const section = canvasElement.querySelector('[data-slot="page-section"]') as HTMLElement;
 		await expect([getComputedStyle(title).fontSize, getComputedStyle(title).fontWeight]).toEqual(["14px", "700"]);
 		await expect(actions.getBoundingClientRect().right).toBe(section.getBoundingClientRect().right);
+		const header = canvasElement.querySelector('[data-slot="page-header-actions"]') as HTMLElement;
+		await expect(actions.getBoundingClientRect().right).toBe(header.getBoundingClientRect().right);
 	},
 };
 
 export const ContentWidth: Story = {
-	name: "사이드 패널이 없는 좁은 문서형 화면",
+	name: "폼 · 구조 화면 · 머리와 탭과 본문이 880px 가운데 열로 묶인다",
 	args: {
 		width: "content",
 		header: <PageHeader title="안내" />,
@@ -225,7 +230,12 @@ export const ContentWidth: Story = {
 	},
 	play: async ({ canvas, canvasElement }) => {
 		await expect(canvas.getByRole("heading", { name: "이름" })).toBeVisible();
-		const body = canvasElement.querySelector('[data-slot="page-shell-body"]') as HTMLElement;
-		await expect(body.offsetWidth).toBeLessThanOrEqual(640);
+		const main = (canvasElement.querySelector('[data-slot="page-shell-main"]') as HTMLElement).getBoundingClientRect();
+		const [header, section] = ["page-header", "page-section"].map((slot) =>
+			(canvasElement.querySelector(`[data-slot="${slot}"]`) as HTMLElement).getBoundingClientRect(),
+		) as [DOMRect, DOMRect];
+		await expect(header.width).toBe(Math.min(880, main.width - 48));
+		await expect(Math.abs(header.left - main.left - (main.right - header.right))).toBeLessThanOrEqual(1);
+		await expect([section.left, section.right]).toEqual([header.left, header.right]);
 	},
 };
