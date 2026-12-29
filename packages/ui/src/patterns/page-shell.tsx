@@ -174,13 +174,14 @@ export function PageShell({
 				className={cn("flex min-h-0 min-w-0 flex-1 flex-col pt-2", statusBar || flushBottom ? "pb-0" : "pb-2", gutter)}
 			>
 				<div className="relative flex min-h-0 min-w-0 flex-1 gap-2">
-					<div className="relative z-10 flex min-h-0 min-w-0 flex-1">
+					{/* 쌓임 순서는 이 칸이 아니라 안의 판(10)과 알림(40)이 갖는다. 그래야 알림이 옆 패널(30) 위에 선다. */}
+					<div className="relative flex min-h-0 min-w-0 flex-1">
 						<main
 							ref={mainRef}
 							inert={covered}
 							data-slot="page-shell-main"
 							data-monti-surface="block"
-							className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-block bg-block"
+							className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-block bg-block"
 						>
 							<SurfaceProvider value="block">
 								<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">

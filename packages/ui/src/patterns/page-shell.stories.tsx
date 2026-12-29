@@ -300,6 +300,43 @@ export const NarrowWindowPanel: Story = {
 	},
 };
 
+const undo = fn();
+
+export const NarrowWindowToastOverPanel: Story = {
+	...NARROW_WINDOW,
+	name: "좁은 창 · 알림이 판 위에 뜬 패널보다 앞에 서서 되돌리기를 누를 수 있다",
+	args: {
+		header: <PageHeader title="설정" />,
+		children: null,
+		toast: (
+			<Toast>
+				<span className="w-120">‘2026년 겨울 여행 사진 모음’ 폴더로 파일 24개를 옮겼어요</span>
+				<Button variant="quiet" size="sm" onClick={undo}>
+					되돌리기
+				</Button>
+			</Toast>
+		),
+		sidePanel: (
+			<FloatingPanel title="상세" onClose={() => {}}>
+				<p className="m-0">안내</p>
+			</FloatingPanel>
+		),
+	},
+	play: async ({ canvas, canvasElement }) => {
+		undo.mockClear();
+		const button = canvas.getByRole("button", { name: "되돌리기" });
+		await Promise.all(canvasElement.getAnimations({ subtree: true }).map((animation) => animation.finished));
+		const { left, right, top, bottom } = button.getBoundingClientRect();
+		const panel = rectOf(canvasElement, "page-shell-side-panel");
+		await expect([left > panel.left, right < panel.right, bottom < panel.bottom]).toEqual([true, true, true]);
+		// 단추 가운데를 짚었을 때 맨 앞에 있는 것을 누른다. 패널이 가리면 패널이 눌린다.
+		const front = document.elementFromPoint((left + right) / 2, (top + bottom) / 2) as HTMLElement;
+		await expect(button.contains(front)).toBe(true);
+		front.click();
+		await expect(undo).toHaveBeenCalledOnce();
+	},
+};
+
 export const WideWindowPanel: Story = {
 	name: "넓은 창 · 패널이 판 옆에 서고 본문도 조작할 수 있다",
 	args: { header: <PageHeader title="설정" />, children: null },
