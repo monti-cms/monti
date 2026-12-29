@@ -289,6 +289,16 @@ const splitSections = (
 const boxesOf = (root: HTMLElement, slot: string) =>
 	[...root.querySelectorAll(`[data-slot="${slot}"]`)].map((element) => element.getBoundingClientRect());
 
+/** 글자가 앉은 줄(baseline)의 위치. */
+function baselineOf(element: HTMLElement) {
+	const probe = document.createElement("span");
+	probe.style.display = "inline-block";
+	(element.querySelector("span") ?? element).append(probe);
+	const { bottom } = probe.getBoundingClientRect();
+	probe.remove();
+	return bottom;
+}
+
 export const SplitSections: Story = {
 	name: "2단 구역 · 제목은 168px 열에, 본문은 RailLayout의 상세와 같은 세로축에 선다",
 	args: { width: "content", header: <PageHeader title="설정" />, children: splitSections },
@@ -305,13 +315,17 @@ export const SplitSections: Story = {
 			[detail.left, header.right],
 			[detail.left, header.right],
 		]);
-		await expect(bodies[0]?.top).toBe(titles[0]?.top);
+		// 버튼이 없으면 제목이 본문의 첫 글줄과 나란하다.
+		const [title, label] = ["page-section-title", "field-label"].map((slot) =>
+			baselineOf(canvasElement.querySelector(`[data-slot="${slot}"]`) as HTMLElement),
+		) as [number, number];
+		await expect(Math.abs(title - label)).toBeLessThan(1);
 		// 버튼은 제목과 같은 줄의 오른쪽 끝에 서고 본문은 그 아래에 온다.
 		const [actions] = boxesOf(canvasElement, "page-section-actions") as [DOMRect];
-		const title = titles[1] as DOMRect;
+		const actionTitle = titles[1] as DOMRect;
 		await expect([actions.right, actions.top + actions.height / 2]).toEqual([
 			header.right,
-			title.top + title.height / 2,
+			actionTitle.top + actionTitle.height / 2,
 		]);
 		await expect(bodies[1]?.top).toBe(actions.bottom + 12);
 	},
