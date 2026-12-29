@@ -90,7 +90,7 @@ export function open(plugin: AdminPlugin, view: View, language: AdminPluginApi["
 		queryClient.removeQueries({ type: "inactive", predicate: (query) => query.queryKey[0] !== "session" });
 	};
 	show(view);
-	return { badges, endSession, invalidate, listKeys, navigate, onClose, show };
+	return { badges, endSession, invalidate, listKeys, navigate, onClose, queryClient, show };
 }
 
 /** 이름이 같은 단추. */

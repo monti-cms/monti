@@ -36,10 +36,10 @@ const modelsByKey = (ai: FakeAi) =>
 async function choosing() {
 	const ai = fakeAi({ settings: NO_SETTINGS });
 	modelsByKey(ai);
-	const { show, endSession } = open(pluginOf(ai), "settings");
+	const { show, endSession, queryClient } = open(pluginOf(ai), "settings");
 	await pick("AI 키", /Anthropic/);
 	await pick("모델", "Claude Sonnet 4");
-	return Object.assign(ai, { show, endSession });
+	return Object.assign(ai, { show, endSession, queryClient });
 }
 
 /** 고르기 칸에 보이는 값. 끝의 펼침 표시(`▼`)는 뺀다. */
@@ -272,12 +272,16 @@ test("AI-ADM-19 설정 저장 중에는 중복 요청을 막고 선택한 키가
 	save.click();
 	// AI-ADM-19.1
 	await expect.poll(() => button("저장").element()).toBeDisabled();
-	// 저장이 끝나기 전에 다른 화면에 다녀와도 잠금과 고른 값이 이어진다.
+	// 저장이 끝나기 전에 다른 화면에 다녀오고, 그사이 호스트가 쿼리를 모두 다시 불러도 잠금과 고른 값이 이어진다.
 	ai.show("agent");
 	await button("새 대화").findElement();
+	await ai.queryClient.refetchQueries({ type: "inactive" });
 	ai.show("settings");
+	// 고른 값이 사라져도 `저장`은 꺼지므로, 고른 값이 남은 채 잠겼는지 함께 본다.
 	// AI-ADM-19.1
-	await expect.poll(() => button("저장").element()).toBeDisabled();
+	await expect
+		.poll(() => [(button("저장").element() as HTMLButtonElement).disabled, shown("모델")])
+		.toEqual([true, "Claude Sonnet 4"]);
 	(button("저장").element() as HTMLButtonElement).click();
 	// AI-ADM-19.2
 	expect(ai.update).toHaveBeenCalledTimes(1);

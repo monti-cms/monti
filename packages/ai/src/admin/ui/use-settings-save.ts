@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import type { AiSettings } from "../../run/types.ts";
 import { useAi } from "./ai-context.tsx";
@@ -27,11 +27,10 @@ export function useSettingsSave() {
 	const queryClient = useQueryClient();
 	const cache = queryClient.getQueryCache();
 	const queryKey = ["ai", id, "settings-save"];
-	const { data: status } = useQuery({
+	const { data: status = IDLE } = useQuery({
 		queryKey,
-		// 서버에서 읽는 값이 아니라 이 화면이 써넣는 값이다. `queryFn`은 불리지 않지만, 없으면 개발 콘솔에 오류가 찍힌다.
-		queryFn: () => IDLE,
-		enabled: false,
+		// 서버에서 읽는 값이 아니라 이 화면이 써넣는 값이다. 호스트가 쿼리를 모두 다시 불러도 진행 중인 저장을 덮지 않는다.
+		queryFn: skipToken,
 		initialData: IDLE,
 		// 답을 오래 기다리는 동안 탭을 떠나 있어도 잠금이 풀리지 않는다.
 		gcTime: Number.POSITIVE_INFINITY,
