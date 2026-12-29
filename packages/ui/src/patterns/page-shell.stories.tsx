@@ -331,6 +331,29 @@ export const SplitSections: Story = {
 	},
 };
 
+export const SplitSectionLongTitle: Story = {
+	name: "2단 구역 · 제목이 여러 줄이어도 버튼은 제목의 세로 가운데에 선다",
+	args: {
+		width: "content",
+		header: <PageHeader title="설정" />,
+		children: (
+			<PageSection
+				layout="split"
+				title="새 글을 쓸 때 고를 수 있는 콘텐츠 언어와 번역 언어의 순서와 원문"
+				actions={<Button variant="secondary">언어 추가</Button>}
+			>
+				<div className="text-type-control">한국어</div>
+			</PageSection>
+		),
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const title = rectOf(canvasElement, "page-section-title");
+		const button = canvas.getByRole("button", { name: "언어 추가" }).getBoundingClientRect();
+		await expect(title.height).toBeGreaterThan(button.height);
+		await expect(button.top + button.height / 2).toBe(title.top + title.height / 2);
+	},
+};
+
 const NARROW_WINDOW = {
 	globals: { viewport: { value: "narrow" } },
 	parameters: { viewport: { options: { narrow: { name: "900×800", styles: { width: "900px", height: "800px" } } } } },

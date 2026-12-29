@@ -375,11 +375,16 @@ export function PageSection({ title, actions, layout = "stack", children }: Page
 	);
 }
 
-/** 두 열의 폭 · 사이 · 접히는 조건이 `RailLayout`과 같아, 레일이 있는 화면과 같은 세로축에 선다. 제목은 본문의 첫 글줄과 나란하고, 접히면 `stack`과 같은 모습이다. */
+/** 두 열의 폭 · 사이 · 접히는 조건이 `RailLayout`과 같아, 레일이 있는 화면과 같은 세로축에 선다. 제목은 버튼이 있으면 버튼과, 없으면 본문의 첫 글줄과 나란하고, 접히면 `stack`과 같은 모습이다. */
 function SplitSection({ title, actions, children }: Omit<PageSectionProps, "layout">) {
 	return (
 		<section data-slot="page-section" data-layout="split" className="@container">
-			<div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-3 lg:@md:grid-cols-[auto_minmax(0,1fr)] lg:@md:items-baseline lg:@md:gap-x-8">
+			<div
+				className={cn(
+					"grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-3 lg:@md:grid-cols-[auto_minmax(0,1fr)] lg:@md:gap-x-8",
+					!actions && "lg:@md:items-baseline",
+				)}
+			>
 				<h2
 					data-slot="page-section-title"
 					className={cn("m-0 min-w-0 text-type-heading lg:@md:w-42", actions && "self-center")}
