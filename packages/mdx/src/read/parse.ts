@@ -3,13 +3,10 @@ import { directiveFromMarkdown } from "mdast-util-directive";
 import { type CompileContext, type Extension, fromMarkdown, type Handle, type Token } from "mdast-util-from-markdown";
 import { frontmatterFromMarkdown } from "mdast-util-frontmatter";
 import { gfmFromMarkdown } from "mdast-util-gfm";
-import { frontmatter } from "micromark-extension-frontmatter";
-import { gfm } from "micromark-extension-gfm";
 import { InputError } from "../input-error.ts";
 import { assertSafeKey } from "../values.ts";
-import { directiveSyntax } from "./directive-syntax.ts";
+import { markdownExtensions } from "./extensions.ts";
 import { parseTag, type Tag } from "./literal.ts";
-import { mdxSyntax } from "./syntax.ts";
 
 /** JSX 태그 하나. 짝은 트리를 읽을 때 형제끼리 맞춘다(`tags.ts`). */
 interface JsxTag extends Literal {
@@ -115,7 +112,7 @@ function gfmTree(): Extension[] {
 export function parseMarkdown(source: string, isMdx: boolean): Root {
 	try {
 		return fromMarkdown(source, {
-			extensions: [gfm(), directiveSyntax(), frontmatter(), ...(isMdx ? [mdxSyntax()] : [])],
+			extensions: markdownExtensions(isMdx),
 			mdastExtensions: [gfmTree(), directiveTree(), frontmatterFromMarkdown(), MDX_TREE],
 		});
 	} catch (error) {

@@ -1,11 +1,11 @@
 import { type AdminPluginEditorViewProps, representativeTextFieldKey } from "@monti-cms/admin";
 import {
-	CodeText,
 	DocumentCanvas,
 	EditorShell,
 	EditorTopbar,
 	EditorTopbarButton,
 	EmptyState,
+	MarkdownSource,
 	MontiMotion,
 	ScrollArea,
 	Toast,
@@ -14,7 +14,9 @@ import { Check, Copy } from "lucide-react";
 import { useMemo } from "react";
 import type { MdxSyntax } from "../../types.ts";
 import { sourceOf } from "../model/source.ts";
+import { sourceParts } from "../model/source-parts.ts";
 import { MESSAGES } from "./messages.ts";
+import { SourceNodes } from "./source-nodes.tsx";
 import { useCopy } from "./use-copy.ts";
 
 export interface MdxViewProps extends AdminPluginEditorViewProps {
@@ -25,6 +27,7 @@ export interface MdxViewProps extends AdminPluginEditorViewProps {
 export function MdxView({ api, context: { draft, collectionSchema }, onClose, syntax }: MdxViewProps) {
 	const m = MESSAGES[api.language];
 	const source = useMemo(() => sourceOf(draft, syntax), [draft, syntax]);
+	const nodes = useMemo(() => sourceParts(source ?? ""), [source]);
 	const title = draft?.fields[representativeTextFieldKey(collectionSchema?.fields) ?? "title"];
 	const [copyState, copy] = useCopy();
 	const copied = copyState === "copied";
@@ -47,6 +50,7 @@ export function MdxView({ api, context: { draft, collectionSchema }, onClose, sy
 			/>
 			<ScrollArea corner="none">
 				<DocumentCanvas
+					centered={!source}
 					meta="MDX"
 					title={
 						<h1 className="wrap-anywhere m-0 break-keep text-ink text-type-prose-h1">
@@ -55,9 +59,11 @@ export function MdxView({ api, context: { draft, collectionSchema }, onClose, sy
 					}
 				>
 					{source ? (
-						<CodeText>{source}</CodeText>
+						<MarkdownSource>
+							<SourceNodes nodes={nodes} />
+						</MarkdownSource>
 					) : (
-						<div role={source === null ? "alert" : undefined} className="flex justify-center py-16">
+						<div role={source === null ? "alert" : undefined}>
 							<EmptyState
 								illustration={<MontiMotion state={source === null ? "problem" : "empty"} size="xl" />}
 								title={source === null ? m.writeError : m.empty}
