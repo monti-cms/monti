@@ -33,7 +33,7 @@ export function MontiLauncher({
 			data-active={active || undefined}
 			aria-pressed={active}
 			onClick={onClick}
-			className={`state-layer inline-flex h-8 flex-none cursor-pointer items-center rounded-control border-0 bg-transparent px-label-2.5 font-sans font-semibold text-ink text-type-label outline-none data-active:bg-selected ${focusRing}`}
+			className={`state-layer inline-flex h-8 flex-none cursor-pointer items-center gap-2 rounded-control border-0 bg-transparent ps-2 pe-2.5 font-sans font-semibold text-ink text-type-label outline-none data-active:bg-selected ${focusRing}`}
 		>
 			<MontiMotion variant="eyes" state={state} size="sm" />
 			<span className="whitespace-nowrap">{label}</span>
