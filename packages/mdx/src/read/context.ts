@@ -1,5 +1,5 @@
 import type { BlockDefinition, MarkDefinition } from "@monti-cms/core";
-import type { FootnoteDefinition, Nodes, Root } from "mdast";
+import type { FootnoteDefinition, Nodes, Root, Table } from "mdast";
 import { InputError } from "../input-error.ts";
 import { componentName } from "../names.ts";
 import type { ReadMarkdownOptions } from "../types.ts";
@@ -21,6 +21,10 @@ export interface ReadContext {
 	links: ReadonlyMap<string, { url: string; title?: string | null }>;
 	/** 각주 이름 → 각주의 정의. */
 	footnotes: ReadonlyMap<string, FootnoteDefinition>;
+	/** 어디에 있든 문서의 모든 표. */
+	tables: readonly Table[];
+	/** 지시자의 `[…]` 안인지. */
+	isLabel?: boolean;
 }
 
 /** 블록이 놓이는 자리. 최상위 블록이 1단계다. */
@@ -47,17 +51,19 @@ function byTag<T extends { type: string }>(definitions: readonly T[]): Map<strin
 const byType = <T extends { type: string }>(definitions: readonly T[]): Map<string, T> =>
 	new Map(definitions.map((definition) => [definition.type, definition]));
 
-/** 정의(`[docs]: ...`)와 각주를 문서 전체에서 모은다. 같은 이름은 먼저 적은 것이 이긴다. */
-function collectReferences(root: Root): Pick<ReadContext, "links" | "footnotes"> {
+/** 정의(`[docs]: ...`)와 각주, 표를 문서 전체에서 모은다. 같은 이름은 먼저 적은 것이 이긴다. */
+function collect(root: Root): Pick<ReadContext, "links" | "footnotes" | "tables"> {
 	const links = new Map<string, { url: string; title?: string | null }>();
 	const footnotes = new Map<string, FootnoteDefinition>();
+	const tables: Table[] = [];
 	const rest: Nodes[] = [root];
 	for (let node = rest.pop(); node; node = rest.pop()) {
 		if (node.type === "definition" && !links.has(node.identifier)) links.set(node.identifier, node);
 		if (node.type === "footnoteDefinition" && !footnotes.has(node.identifier)) footnotes.set(node.identifier, node);
-		if ("children" in node) rest.push(...node.children.toReversed());
+		if (node.type === "table") tables.push(node);
+		if ("children" in node) for (const child of node.children.toReversed()) rest.push(child);
 	}
-	return { links, footnotes };
+	return { links, footnotes, tables };
 }
 
 export function createContext(source: string, root: Root, options: ReadMarkdownOptions): ReadContext {
@@ -71,7 +77,7 @@ export function createContext(source: string, root: Root, options: ReadMarkdownO
 		marks: byType(marks),
 		blockTags,
 		markTags: byTag(marks),
-		...collectReferences(root),
+		...collect(root),
 	};
 }
 

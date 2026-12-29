@@ -3,11 +3,11 @@ import { directiveFromMarkdown } from "mdast-util-directive";
 import { type CompileContext, type Extension, fromMarkdown, type Handle, type Token } from "mdast-util-from-markdown";
 import { frontmatterFromMarkdown } from "mdast-util-frontmatter";
 import { gfmFromMarkdown } from "mdast-util-gfm";
-import { directive } from "micromark-extension-directive";
 import { frontmatter } from "micromark-extension-frontmatter";
 import { gfm } from "micromark-extension-gfm";
 import { InputError } from "../input-error.ts";
 import { assertSafeKey } from "../values.ts";
+import { directiveSyntax } from "./directive-syntax.ts";
 import { parseTag, type Tag } from "./literal.ts";
 import { mdxSyntax } from "./syntax.ts";
 
@@ -115,7 +115,7 @@ function gfmTree(): Extension[] {
 export function parseMarkdown(source: string, isMdx: boolean): Root {
 	try {
 		return fromMarkdown(source, {
-			extensions: [gfm(), directive(), frontmatter(), ...(isMdx ? [mdxSyntax()] : [])],
+			extensions: [gfm(), directiveSyntax(), frontmatter(), ...(isMdx ? [mdxSyntax()] : [])],
 			mdastExtensions: [gfmTree(), directiveTree(), frontmatterFromMarkdown(), MDX_TREE],
 		});
 	} catch (error) {

@@ -1,7 +1,8 @@
 import { type Expression, Parser, type Property, type SpreadElement } from "acorn";
 import jsx from "acorn-jsx";
 import { InputError } from "../input-error.ts";
-import { assertSafeKey, assertSafeValue, type Value } from "../values.ts";
+import { assertSafeKey, type Value } from "../values.ts";
+import { assertSafeLiterals } from "./literal-limits.ts";
 
 // JSX 태그 하나를 이름과 속성으로 읽는다. 속성은 JSON으로 적을 수 있는 리터럴만 값으로 풀고 실행하지 않는다.
 
@@ -98,13 +99,13 @@ function attributesOf(attributes: readonly JsxAttribute[]): Pick<Tag, "attrs" | 
 	const attrs: Value = {};
 	let isDynamic = false;
 	for (const attribute of attributes) {
+		assertSafeLiterals(attribute);
 		const value = attributeValue(attribute);
 		const key = attribute.type === "JSXAttribute" ? nameOf(attribute.name) : undefined;
 		if (key !== undefined) assertSafeKey(key);
 		if (key === undefined || value === DYNAMIC) isDynamic = true;
 		else attrs[key] = value;
 	}
-	assertSafeValue(attrs);
 	return { attrs, isDynamic };
 }
 

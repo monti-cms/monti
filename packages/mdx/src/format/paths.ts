@@ -24,13 +24,14 @@ function assertEntryPath(file: string): void {
 	}
 }
 
-/** 글 파일의 경로가 올바르고, 같은 경로나 같은 글 · 언어 · 상태가 두 번 나오지 않는지 확인한다. */
+/** 글 파일의 경로가 올바르고, 대소문자를 구분하지 않는 디스크에서 같은 경로나 같은 글 · 언어 · 상태가 두 번 나오지 않는지 확인한다. */
 export function assertEntryFiles(refs: readonly EntryFileRef[]): void {
 	const seen = new Set<string>();
 	for (const { collection, entryId, locale, state, file } of refs) {
 		assertEntryPath(file);
 		const copy = JSON.stringify([collection, entryId.toLowerCase(), locale, state]);
-		if (seen.has(file) || seen.has(copy)) throw new MontiError("BAD_REQUEST", "manifest.json에 중복된 글 파일이 있다");
-		seen.add(file).add(copy);
+		const place = file.toLowerCase();
+		if (seen.has(place) || seen.has(copy)) throw new MontiError("BAD_REQUEST", "manifest.json에 중복된 글 파일이 있다");
+		seen.add(place).add(copy);
 	}
 }

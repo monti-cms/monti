@@ -220,6 +220,28 @@ ${raws.join("\n\n")}
 		meaningOf(customDoc({ tone: "warning", count: "2" }).blocks),
 		raws,
 	]);
+	const brackets: Doc = {
+		blocks: [
+			...["a[0]", "a]b", "[", "\\]", "\\\\[x"].map((value) => paragraph(value, mark("code"), mark("color"))),
+			block("heading", {
+				attrs: { level: 1 },
+				content: [{ type: "footnoteRef", id: "note" }, text("글", mark("color"))],
+			}),
+			block("footnote", { id: "note", content: [text("각주")] }),
+		],
+	};
+	const bracketed = toMdx(brackets, { syntax: "directive" });
+	// MDX-WR-2.2
+	expect(bracketed.split("\n\n").slice(0, 6)).toEqual([
+		":color[`a[0]`]",
+		":color[`a\\]b`]",
+		":color[`\\[`]",
+		":color[`\\\\\\]`]",
+		":color[`\\\\\\\\\\[x`]",
+		"# [^note]:color[글]",
+	]);
+	// MDX-WR-2.4
+	expect(meaningOf(readMarkdown(bracketed, { blocks, marks }).doc.blocks)).toEqual(meaningOf(brackets.blocks));
 });
 
 it("MDX-WR-3 `mediaUrl` 매핑을 주면 이미지와 파일 블록의 `mediaId`가 매핑된 주소로 출력된다", () => {

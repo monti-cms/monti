@@ -1,6 +1,7 @@
 import type { Image, ImageReference, Link, LinkReference, RootContent } from "mdast";
 import type { TextDirective } from "mdast-util-directive";
 import { isSafeUrl, mediaIdOf } from "../addresses.ts";
+import { unescapeLabelCode } from "../label-code.ts";
 import { compareMarks, type Inline, type Mark } from "../marks.ts";
 import { isHtmlName } from "../names.ts";
 import type { KeptBlock } from "../types.ts";
@@ -51,11 +52,17 @@ export function targetOf(
 	return "url" in node ? node : (context.links.get(node.identifier) ?? { url: "" });
 }
 
+/** 안쪽 글에 마크를 더한다. 위험한 주소의 링크는, 등록한 정의로 적은 것이라도 글만 남긴다. */
+function adopt(marks: readonly Mark[], mark: Mark, result: InlineResult): readonly Mark[] {
+	const { type, href } = mark;
+	if (type !== "link" || href === undefined) return withMark(marks, mark);
+	if (typeof href !== "string" || mediaIdOf(href) !== undefined) markUnread(result, "mdx");
+	return typeof href === "string" && isSafeUrl(href) ? withMark(marks, mark) : marks;
+}
+
 function readLink(context: ReadContext, node: Link | LinkReference, marks: readonly Mark[], result: InlineResult) {
-	const { url } = targetOf(context, node);
-	if (mediaIdOf(url) !== undefined) markUnread(result, "mdx");
-	const next = isSafeUrl(url) ? withMark(marks, { type: "link", href: url }) : marks;
-	readItems(context, pairTags(node.children), next, result);
+	const mark = { type: "link", href: targetOf(context, node).url };
+	readItems(context, pairTags(node.children), adopt(marks, mark, result), result);
 }
 
 function readImage(context: ReadContext, node: Image | ImageReference, marks: readonly Mark[], result: InlineResult) {
@@ -70,7 +77,7 @@ function readElement(context: ReadContext, element: Element, marks: readonly Mar
 	const custom = context.markTags.get(name);
 	const readable = custom && !isDynamic && !("type" in attrs) ? { type: custom.type, ...attrs } : undefined;
 	const mark = builtIn ? { type: builtIn } : readable;
-	if (mark) readItems(context, element.children, withMark(marks, mark), result);
+	if (mark) readItems(context, element.children, adopt(marks, mark, result), result);
 	else markUnread(result, isHtmlName(name) ? "html" : "mdx");
 }
 
@@ -80,7 +87,8 @@ function readDirective(context: ReadContext, node: TextDirective, marks: readonl
 		markUnread(result, "mdx");
 		return;
 	}
-	readItems(context, pairTags(node.children), withMark(marks, { type: node.name, ...attributes }), result);
+	const inside = adopt(marks, { type: node.name, ...attributes }, result);
+	readItems({ ...context, isLabel: true }, pairTags(node.children), inside, result);
 }
 
 function readHtml(value: string, result: InlineResult): void {
@@ -95,7 +103,7 @@ function readItem(context: ReadContext, item: Item, marks: readonly Mark[], resu
 			pushText(result, item.value.replace(/\n/g, " "), marks);
 			return;
 		case "inlineCode":
-			pushText(result, item.value, withMark(marks, { type: "code" }));
+			pushText(result, context.isLabel ? unescapeLabelCode(item.value) : item.value, withMark(marks, { type: "code" }));
 			return;
 		case "strong":
 		case "emphasis":

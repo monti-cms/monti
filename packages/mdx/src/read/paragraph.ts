@@ -2,6 +2,7 @@ import { toString as plainText } from "mdast-util-to-string";
 import { isSafeUrl, mediaIdOf } from "../addresses.ts";
 import type { Inline } from "../marks.ts";
 import type { KeptBlock } from "../types.ts";
+import { isRecord } from "../values.ts";
 import { FILE_TYPE, type ReadContext } from "./context.ts";
 import type { Draft } from "./draft.ts";
 import { type InlineResult, markUnread, readInlines, targetOf } from "./inline.ts";
@@ -18,11 +19,46 @@ function addressOf(url: string, key: "src" | "url"): Record<string, string> | un
 	return isSafeUrl(url) ? { [key]: url } : undefined;
 }
 
+/** 주소를 채택할 수 없는 이미지나 파일이 남기는 이름. */
+function readName(name: unknown): Draft[] {
+	return typeof name === "string" && name.trim() ? [paragraphDraft([{ type: "text", text: name }])] : [];
+}
+
 /** 외부 파일이나 미디어 파일. 주소를 채택할 수 없으면 이름만 글로 남긴다. */
 export function readFile(url: string, label: string | undefined): Draft[] {
 	const address = addressOf(url, "url");
-	if (address) return [{ type: FILE_TYPE, attrs: { ...address, ...(label === undefined ? {} : { label }) } }];
-	return label?.trim() ? [paragraphDraft([{ type: "text", text: label }])] : [];
+	if (!address) return readName(label);
+	return [{ type: FILE_TYPE, attrs: { ...address, ...(label === undefined ? {} : { label }) } }];
+}
+
+/** 표의 칸에 위험한 주소의 링크가 있는지. */
+function hasUnsafeLink(value: unknown): boolean {
+	if (typeof value !== "object" || value === null) return false;
+	if (isRecord(value) && value.type === "link" && value.href !== undefined) {
+		if (typeof value.href !== "string" || !isSafeUrl(value.href)) return true;
+	}
+	return Object.values(value).some(hasUnsafeLink);
+}
+
+/** 이름과 주소를 담는 내장 블록의 속성. */
+const ADDRESSED = new Map([
+	["image", { key: "src", name: "alt" } as const],
+	[FILE_TYPE, { key: "url", name: "label" } as const],
+]);
+
+/**
+ * 등록한 정의로 읽은 블록. 정의의 `type`이 내장 블록과 같으면 내장 블록처럼 안전한 주소만 채택한다. 읽을 수 없으면
+ * `undefined`다.
+ */
+export function readDefined(draft: Draft): Draft[] | undefined {
+	const { type, attrs = {} } = draft;
+	if (type === "table") return hasUnsafeLink(attrs.rows) ? undefined : [draft];
+	const addressed = ADDRESSED.get(type);
+	if (!addressed || attrs[addressed.key] === undefined) return [draft];
+	const { [addressed.key]: url, ...rest } = attrs;
+	if (typeof url !== "string") return undefined;
+	const address = addressOf(url, addressed.key);
+	return address ? [{ ...draft, attrs: { ...rest, ...address } }] : readName(rest[addressed.name]);
 }
 
 /** 문단 바로 아래의 이미지와 `media:` 링크는 문단 밖의 블록이 된다. */

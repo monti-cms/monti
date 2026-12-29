@@ -23,7 +23,7 @@ const mdx = toMdx(doc, { frontmatter });
 | Block `embed` that holds nothing | `<Embed url="…" />` | `::embed{url="…"}` |
 | Mark `color` | `<Color tone="red">text</Color>` | `:color[text]{tone="red"}` |
 
-`toMdx` writes JSX, which keeps the type of every attribute. With `syntax: "directive"` it writes directives, whose attributes are always strings: `2` comes back as `"2"`.
+`toMdx` writes JSX, which keeps the type of every attribute. With `syntax: "directive"` it writes directives, whose attributes are always strings: `2` comes back as `"2"`. Inside the `[…]` of a directive, a bracket without its pair in inline code is written as `\[` or `\]`, and read back the same way. A mark right after a footnote reference that starts a line is written as JSX, because `[^1]:` would define the footnote.
 
 ### What cannot be read
 
@@ -56,8 +56,9 @@ media/…
 - Each `.mdx` file holds one locale of one entry: its fields in the front matter, its body below.
 - A collection or locale name with anything but `a-z`, `0-9`, `_` and `-` becomes a hash in the path. The real name is in the front matter.
 - Only the files `manifest.json` lists are read. A file left over from an earlier export is ignored, and a file you add by hand must be listed there.
-- An export that stops midway leaves a manifest that refuses to be read. Writing to the same directory from two exports at once is not guarded.
-- A bundle that could not be read back is refused before anything is written, including an entry larger than `maxBytes`.
+- `mdxFormat().write` marks the manifest incomplete first and completes it last, so a write that stops midway leaves a manifest that refuses to be read. Writing to the same directory from two exports at once is not guarded.
+- `mdxFormat().write` refuses a bundle that `importFrom` could not read back, including an entry larger than `maxBytes`, before it writes anything.
+- `exportTo` copies the media files before it calls `write`. An export that is refused, or that stops while copying media, may leave new files in `media/`, and the manifest of an earlier export there stays as it was.
 
 ## Editor
 
@@ -89,7 +90,7 @@ To show directives instead of JSX, register `createMdxAdminPlugin({ syntax: "dir
 - `KEPT`, `KEPT_HTML`: The languages of the kept blocks.
 - `@monti-cms/mdx/admin`: `createMdxAdminPlugin({ syntax? })`, and a default export made with the defaults. Needs the optional peers `@monti-cms/admin`, `@monti-cms/ui`, `lucide-react`, `react` and `react-dom`.
 
-Input that is too large, broken, nested too deeply (32 blocks, 64 levels of values), or holds a NUL character or a `__proto__` key throws `MontiError("BAD_REQUEST")`. The message never quotes the input. The size limit does not bound the time: thousands of nested lists or directives in one file can take many seconds, so do not read files from strangers in a request.
+Input that is too large, broken, nested too deeply (32 blocks or directives, 64 levels of values), has more than 1,000,000 table cells once short rows are filled up, or holds a NUL character or a `__proto__` key throws `MontiError("BAD_REQUEST")`. The message never quotes the input. The size limit does not bound the time: thousands of nested lists or quotes in one file can take many seconds, so do not read files from strangers in a request.
 
 ## Development
 

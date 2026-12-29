@@ -10,5 +10,8 @@ export const MAX_BLOCK_DEPTH = 32;
 /** 프런트매터와 속성 값의 최대 중첩 단계. 바깥 객체가 1단계다. */
 export const MAX_VALUE_DEPTH = 64;
 
+/** 글 하나의 표들이 담는 칸의 최대 수. 머리글에 맞춰 채운 빈칸도 센다. */
+export const MAX_TABLE_CELLS = 1_000_000;
+
 /** `.mdx` 원문 하나의 기본 크기 상한(1 MiB). */
 export const DEFAULT_MAX_BYTES = 1_048_576;

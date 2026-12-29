@@ -7,6 +7,7 @@ import { readBlocks } from "./blocks.ts";
 import { createContext, type Place } from "./context.ts";
 import { finishDrafts } from "./draft.ts";
 import { readFrontmatter } from "./frontmatter.ts";
+import { assertTableCells } from "./leaf-blocks.ts";
 import { parseMarkdown } from "./parse.ts";
 import { pairTags } from "./tags.ts";
 
@@ -28,6 +29,7 @@ function read(input: string, options: ReadMarkdownOptions): ReadMarkdownResult {
 	const [first, ...rest] = root.children;
 	const yaml = first?.type === "yaml" ? first : undefined;
 	const context = createContext(source, root, options);
+	assertTableCells(context.tables);
 	const doc = finishDrafts(readBlocks(context, pairTags(yaml ? rest : root.children), ROOT));
 	return { doc, frontmatter: yaml ? readFrontmatter(yaml.value) : {}, kept: findKeptBlocks(doc) };
 }

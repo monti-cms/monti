@@ -1,4 +1,6 @@
 import type { Code, FootnoteDefinition, Heading, PhrasingContent, RootContent, Table } from "mdast";
+import { MAX_TABLE_CELLS } from "../constants.ts";
+import { InputError } from "../input-error.ts";
 import type { KeptBlock } from "../types.ts";
 import { footnoteId, type ReadContext } from "./context.ts";
 import type { Draft } from "./draft.ts";
@@ -20,11 +22,19 @@ export function readCode({ value, lang, meta }: Code): Draft {
 	};
 }
 
+const columnsOf = (table: Table): number => table.children[0]?.children.length ?? 0;
+
+/** 머리글이 넓고 행이 많으면 짧은 글도 채울 빈칸이 끝없이 는다. 채우기 전에 글 전체의 칸을 센다. */
+export function assertTableCells(tables: readonly Table[]): void {
+	const cells = tables.reduce((total, table) => total + columnsOf(table) * table.children.length, 0);
+	if (cells > MAX_TABLE_CELLS) throw new InputError(`표의 칸은 모두 ${MAX_TABLE_CELLS}개를 넘을 수 없다`);
+}
+
 /** 모든 행의 칸 수를 머리글 행에 맞춘다. */
 export function readTable(context: ReadContext, node: Table): LeafResult {
 	const total: InlineResult = { content: [] };
 	const rows = node.children.map((row) =>
-		(node.children[0]?.children ?? []).map((_, index) => {
+		Array.from({ length: columnsOf(node) }, (_, index) => {
 			const { content, unread } = readChildren(context, row.children[index]?.children ?? []);
 			markUnread(total, unread);
 			return content;

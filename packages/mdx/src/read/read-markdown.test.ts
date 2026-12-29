@@ -238,6 +238,25 @@ it("MDX-RD-3 등록된 커스텀 블록과 커스텀 마크를 JSX와 지시자 
 	expect(read.slice(5)).toEqual(meaningOf(UNREADABLE.map((raw) => kept(raw))));
 	// MDX-RD-3.3
 	expect(validateDoc(doc, { blocks, marks })).toEqual([]);
+	const onlyParagraphs = [...blocks, { type: "listItem", holds: "blocks" as const, children: ["paragraph"] }];
+	const flat = "- 하나\n- 둘";
+	const nestedList = "- 하나\n  - 하나의 하나\n- 둘";
+	const lists = readMarkdown(`${flat}\n\n글\n\n${nestedList}\n\n> ${nestedList.replace(/\n/g, "\n> ")}\n`, {
+		blocks: onlyParagraphs,
+	}).doc;
+	// MDX-RD-3.3
+	expect(meaningOf(lists.blocks)).toEqual(
+		meaningOf([
+			block("bulletList", {
+				children: ["하나", "둘"].map((line) => block("listItem", { children: [paragraph(line)] })),
+			}),
+			paragraph("글"),
+			kept(nestedList),
+			block("quote", { children: [kept(nestedList)] }),
+		]),
+	);
+	// MDX-RD-3.3
+	expect(validateDoc(lists, { blocks: onlyParagraphs })).toEqual([]);
 });
 
 const RAW_HTML = '<div class="raw">원시</div>';
@@ -294,6 +313,36 @@ const withUrl = (url: string): string => {
 	].join("\n\n");
 };
 
+/** 주소를 받는 내장 타입을 다시 정의한 옵션. `core`의 주소 검사도 이 정의가 대신해, 문서 검증으로는 위험한 주소가 드러나지 않는다. */
+const REDEFINED = {
+	blocks: ["image", "file", "table"].map((type) => ({ type, holds: "nothing" as const })),
+	marks: [{ type: "link" }],
+};
+
+/** 주소를 등록한 `link` · `image` · `file` · `table`의 JSX와 지시자에 하나씩 넣은 글. */
+const withDefinedUrl = (url: string): string => {
+	const value = JSON.stringify(url);
+	const cell = JSON.stringify([[[{ type: "text", text: "셀", marks: [{ type: "link", href: url }] }]]]);
+	return [
+		`<Link href={${value}}>문단</Link> :link[글]{href="${url}"}`,
+		`| 표 |\n| - |\n| <Link href={${value}}>셀</Link> |`,
+		`<Image src={${value}} alt="그림" />`,
+		`::image{src="${url}" alt="그림"}`,
+		`:::file{url="${url}" label="파일"}\n:::`,
+		`<Table rows={${cell}} />`,
+	].join("\n\n");
+};
+
+/** 문서가 링크 · 이미지 · 파일로 채택한 주소들. */
+function adoptedUrls(doc: Doc): unknown[] {
+	const urls: unknown[] = [];
+	JSON.stringify(doc, (key, value) => {
+		if (key === "href" || key === "src" || key === "url") urls.push(value);
+		return value;
+	});
+	return urls;
+}
+
 it("MDX-RD-5 안전하지 않은 URL은 본문 문단·표 셀 링크와 이미지·파일 속성 어디에도 채택하지 않는다", () => {
 	const { doc } = readMarkdown(UNSAFE_URLS.map(withUrl).join("\n\n"));
 	const issues = validateDoc(doc);
@@ -308,7 +357,22 @@ it("MDX-RD-5 안전하지 않은 URL은 본문 문단·표 셀 링크와 이미�
 	expect(typed(doc, "image", "file")).toEqual([]);
 	// MDX-RD-5.3
 	expect(issues).toEqual([]);
+	const defined = readMarkdown(UNSAFE_URLS.map(withDefinedUrl).join("\n\n"), REDEFINED).doc;
+	const safeUrl = "https://example.com/a";
+	const safe = readMarkdown(withDefinedUrl(safeUrl), REDEFINED).doc;
+	// MDX-RD-5.1
+	expect(adoptedUrls(defined)).toEqual([]);
+	// MDX-RD-5.2
+	expect(typed(defined, "image", "file")).toEqual([]);
+	// MDX-RD-5.2
+	expect(adoptedUrls(safe)).toEqual(Array.from({ length: 7 }, () => safeUrl));
 });
+
+/** 머리글이 천 칸이고 나머지 행은 빈 표. 머리글을 넣어 `rows`행이다. */
+const wideTable = (rows: number): string => {
+	const line = (cell: string) => `|${`${cell}|`.repeat(1_000)}\n`;
+	return line("a") + line("-") + "|\n".repeat(rows - 1);
+};
 
 it("MDX-RD-6 입력 크기 상한 초과, NUL 문자, 손상된 YAML 프런트매터, YAML·JSX 리터럴·본문 중첩 상한 초과와 JSX 태그명 충돌은 거절하고 원문 비밀값을 노출하지 않는다", () => {
 	const nestedLiteral = JSON.stringify(deepObject(65));
@@ -323,6 +387,16 @@ it("MDX-RD-6 입력 크기 상한 초과, NUL 문자, 손상된 YAML 프런트�
 		() => readMarkdown(`<Callout a={${nestedLiteral}} />`, { blocks }),
 		() => readMarkdown(`---\na: ${"[".repeat(65)}${"]".repeat(65)}\n---\n`),
 		() => readMarkdown(`${"> ".repeat(33)}글`),
+		// 동적이라 원문으로 보존할 속성
+		() => readMarkdown('<Callout a={run("\\u0000")} />', { blocks }),
+		() => readMarkdown("<Callout a={`\\0`} />", { blocks }),
+		() => readMarkdown('<Callout {...{ a: "\\u0000" }} />', { blocks }),
+		() => readMarkdown(`<Callout a={[name, ${JSON.stringify(deepObject(64))}]} />`, { blocks }),
+		// 등록하지 않아 원문으로 보존할 지시자
+		() => readMarkdown(":::a\n".repeat(33)),
+		() => readMarkdown("> :::a\n".repeat(33)),
+		() => readMarkdown(wideTable(1_001)),
+		() => readMarkdown(`${wideTable(501)}\n${wideTable(501)}`),
 		() =>
 			readMarkdown("글", {
 				blocks: [
@@ -338,6 +412,11 @@ it("MDX-RD-6 입력 크기 상한 초과, NUL 문자, 손상된 YAML 프런트�
 		() => readMarkdown("a".repeat(64), { maxBytes: 64 }),
 		() => readMarkdown(`---\na: ${JSON.stringify(deepObject(63))}\n---\n`),
 		() => readMarkdown(`${"> ".repeat(31)}글`),
+		() => readMarkdown(`<Callout a={[name, ${JSON.stringify(deepObject(63))}]} />`, { blocks }),
+		() => readMarkdown(":::a\n".repeat(32)),
+		() => readMarkdown(":::a\n:::\n".repeat(100)),
+		() => readMarkdown("> :::a\n- :::a\n".repeat(100)),
+		() => readMarkdown(`\`\`\`\n${":::a\n".repeat(33)}\`\`\`\n`),
 	];
 	// MDX-RD-6.1
 	expect(atLimit.map(errorCodeOf)).toEqual(atLimit.map(() => "던지지 않음"));

@@ -17,7 +17,7 @@ import {
 	schema,
 	textsOf,
 } from "../__test__/bundles.ts";
-import { block, deepObject, MEDIA_ID, nested, paragraph, text } from "../__test__/docs.ts";
+import { block, blocks, deepObject, MEDIA_ID, nested, paragraph, text } from "../__test__/docs.ts";
 import { errorCodeOf } from "../__test__/errors.ts";
 import { mdxFormat, readMarkdown } from "../index.ts";
 
@@ -224,6 +224,12 @@ async function brokenStores() {
 	const without = (file: string): Files => Object.fromEntries(Object.entries(files).filter(([name]) => name !== file));
 	const moved = (file: string) => withRef({ file }, { [file]: files[draft] ?? "" });
 	const [json, yaml] = [JSON.stringify(deepObject(65)), JSON.stringify(deepObject(62))];
+	const upperCase = draft.replace("ko.mdx", "KO.mdx");
+	/** 대소문자만 다른 두 경로에 저마다 올바른 글이 있다. */
+	const sameCase = {
+		...withManifest(({ entryFiles }) => entryFiles.push({ ...entryFiles[0], locale: "ja", file: upperCase })),
+		[upperCase]: files[draft]?.replace('locale: "ko"', 'locale: "ja"') ?? "",
+	};
 	const broken = [
 		{ ...files, "folders.json": `[{ "name": "${SECRET}" ` },
 		change(draft, "title:", `title: "${SECRET}\n  - [`),
@@ -249,6 +255,7 @@ async function brokenStores() {
 				[`${base}/draft/ko2.mdx`]: files[draft] ?? "",
 			},
 			withManifest(({ entryFiles }) => entryFiles.push({ ...entryFiles[0], locale: "ja" })),
+			sameCase,
 			// ④ 누락
 			without("folders.json"),
 			without(draft),
@@ -317,15 +324,19 @@ it("MDX-FMT-7 `maxBytes`를 넘는 파일, 비정상 `maxBytes`·`syntax` 옵션
 		},
 	];
 	const limited = (store: Files) => rejectionOf(readWith(looseSource(store), mdxFormat({ maxBytes: 256 })));
+	const deepAttribute = (depth: number) =>
+		copyOf("글", block("callout", { attrs: { data: deepObject(depth) }, children: [] }));
 	const unwritable = [
 		copyOf("글", block("callout", { attrs: { tone: "a\0b" }, children: [] })),
 		{ slug: null, fields: JSON.parse('{ "__proto__": 1 }') },
 		{ slug: null, fields: deepObject(65) },
 		{ slug: null, fields: {}, body: nested(34) },
+		// 파일마다는 읽히지만 합친 번들이 64단계를 넘는다.
+		deepAttribute(57),
 	].map((draft) => bundleOf(entryOf({ ko: { draft } })));
 	const targets = unwritable.map(() => memoryStore());
 	const writes = unwritable.map((bundle, index) =>
-		rejectionOf(mdxFormat().write(bundle, targets[index] ?? memoryStore(), { docOptions: {} })),
+		rejectionOf(mdxFormat().write(bundle, targets[index] ?? memoryStore(), { docOptions: { blocks } })),
 	);
 	// MDX-FMT-7.1
 	expect([await limited(empty), ...(await Promise.all(stores.map(limited)))]).toEqual([
@@ -338,8 +349,13 @@ it("MDX-FMT-7 `maxBytes`를 넘는 파일, 비정상 `maxBytes`·`syntax` 옵션
 		errorCodeOf(() => mdxFormat({ maxBytes: 0 })),
 		errorCodeOf(() => mdxFormat({ syntax: "yaml" as "jsx" })),
 	]).toEqual(["BAD_REQUEST", "BAD_REQUEST"]);
+	const atLimit = bundleOf(entryOf({ ko: { draft: deepAttribute(56) } }));
 	// MDX-FMT-7.1
 	expect(await Promise.all(writes)).toEqual(unwritable.map(() => "BAD_REQUEST"));
+	// MDX-FMT-7.1
+	expect(await rejectionOf(mdxFormat().write(atLimit, memoryStore(), { docOptions: { blocks } }))).toBe(
+		"거절하지 않음",
+	);
 	// MDX-FMT-7.2
 	expect(await Promise.all(targets.map((target) => target.list()))).toEqual(unwritable.map(() => []));
 });

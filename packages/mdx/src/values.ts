@@ -14,8 +14,15 @@ export function assertSafeKey(key: string): void {
 	assertNoNul(key);
 }
 
-function assertNoNul(text: string): void {
+export function assertNoNul(text: string): void {
 	if (text.includes("\u0000")) throw new InputError("NUL 문자는 쓸 수 없다");
+}
+
+/** 겹친 객체나 배열이 한도를 넘지 않는지 확인한다. */
+export function assertValueDepth(objects: number, arrays: number): void {
+	if (Math.max(objects, arrays) > MAX_VALUE_DEPTH) {
+		throw new InputError(`값은 ${MAX_VALUE_DEPTH}단계보다 깊이 중첩할 수 없다`);
+	}
 }
 
 /**
@@ -28,9 +35,7 @@ export function assertSafeValue(value: unknown, objects = 0, arrays = 0): void {
 	const isArray = Array.isArray(value);
 	const nextObjects = isArray ? objects : objects + 1;
 	const nextArrays = isArray ? arrays + 1 : arrays;
-	if (Math.max(nextObjects, nextArrays) > MAX_VALUE_DEPTH) {
-		throw new InputError(`값은 ${MAX_VALUE_DEPTH}단계보다 깊이 중첩할 수 없다`);
-	}
+	assertValueDepth(nextObjects, nextArrays);
 	for (const [key, child] of Object.entries(value)) {
 		if (!isArray) assertSafeKey(key);
 		assertSafeValue(child, nextObjects, nextArrays);
