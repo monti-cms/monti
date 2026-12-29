@@ -1,31 +1,78 @@
-# @monti-cms/blocks
+# `@monti-cms/blocks`
 
-Monti's blocks and marks, as source a site copies in and then owns: callout, tabs, columns, collapsible, code explorer, math, Mermaid diagram,
-chart, tooltip and text colour (design: `docs/design/features/18-blocks-package.md`).
+Extra blocks and marks for Monti documents, as pure data contracts: 10 block definitions, 2 mark definitions and the constants of the values they allow.
 
-A site does not import this package. Install it, then add what you want:
+The package holds data only (`type`, `holds`, `children`, `attrs`). It has no components, styles or framework code, and depends on nothing but `zod` at run time. How a block looks is up to the site, through the `components` of [`@monti-cms/render`](../render).
 
-```sh
-pnpm add -D @monti-cms/blocks
-pnpm monti add callout math
+## Usage
+
+### 1. Register the definitions
+
+Import what you need, or the whole `blocks` and `marks`, in `monti.config.ts`:
+
+```ts
+import { blocks, marks } from "@monti-cms/blocks";
+
+const config = {
+	name: "My Blog",
+	blocks: [...blocks],
+	marks: [...marks],
+};
 ```
 
-`monti add` copies each block's folder into the site's `monti/blocks/` and, the first time, wires the site: `monti.config.ts` gets `blocks` and
-`marks`, the admin page gets the blocks, the site's root layouts get `blocks.css`, and the calls to `renderDocument` get `blocks` and `marks`. A
-folder already there is never written over: the site may have changed it. Run `monti add` with no name to list what can be added.
+### 2. Draw them on the site
 
-| Name | What | Needs |
+`RenderComponentsFor` asks for a component for each registered block and mark, and infers its `attrs`:
+
+```tsx
+import type { blocks, marks } from "@monti-cms/blocks";
+import { MontiDoc, type RenderComponentsFor } from "@monti-cms/render";
+
+const components = {
+	callout: ({ attrs, children }) => <aside data-tone={attrs.tone ?? "note"}>{children}</aside>,
+	// ...the other 9 blocks and 2 marks
+} satisfies RenderComponentsFor<typeof blocks, typeof marks>;
+
+<MontiDoc doc={doc} components={components} />;
+```
+
+### 3. Extend a definition
+
+Definitions are frozen, so copy one to change it:
+
+```ts
+import { callout } from "@monti-cms/blocks";
+import { z } from "zod";
+
+const myCallout = { ...callout, attrs: callout.attrs.extend({ badge: z.string().optional() }) };
+```
+
+## Blocks
+
+| Export | Holds | `attrs` |
 |---|---|---|
-| `callout` | A box for a note, a tip, information, a warning or a danger | |
-| `tabs` | The same thing a few ways, one at a time | |
-| `columns` | Blocks side by side | |
-| `collapsible` | A part a reader opens by its title | |
-| `code-explorer` | Files of a project as a tree with their code | |
-| `math` | A formula in LaTeX, drawn on the server by KaTeX | `katex` |
-| `mermaid` | A Mermaid diagram, drawn in the reader's browser | `mermaid` |
-| `chart` | A table's numbers as bars, lines, areas or a pie | |
-| `tooltip` (mark) | A note on some words | |
-| `color` (mark) | Words in a colour, or on one | |
+| `callout` | any blocks | `tone?` (`CALLOUT_TONES`), `title?` |
+| `tabs` | `tab` | `defaultValue?` |
+| `tab` | any blocks | `label` |
+| `columns` | `column` | `widths?` |
+| `column` | any blocks | |
+| `collapsible` | any blocks | `title?`, `defaultOpen?` |
+| `codeExplorer` | `codeBlock` | `open?` |
+| `math` | nothing | `source` |
+| `mermaid` | nothing | `source` |
+| `chart` | nothing | `source` |
 
-Each block's words for readers (a callout's kind, "Show more") are in its `site.tsx` in English, Korean and Japanese, picked by the entry's
-`locale` that the site hands to `renderDocument`. Its look is its `.css` file, on the variables of `base.css`.
+## Marks
+
+| Export | `attrs` |
+|---|---|
+| `tooltip` | `text` (not empty) |
+| `color` | `color?`, `background?` (`COLOR_NAMES`), at least one of the two |
+
+## Other exports
+
+- `blocks` / `marks`: every block definition and every mark definition, in the order above.
+- `CALLOUT_TONES` / `CalloutTone`: `note`, `tip`, `info`, `warning`, `danger`.
+- `COLOR_NAMES` / `ColorName`: `gray`, `red`, `orange`, `yellow`, `green`, `blue`, `purple`, `pink`.
+
+With [`@monti-cms/mdx`](../mdx), pass the same definitions to `readMarkdown(source, { blocks, marks })` to read back what `toMdx` wrote. The design is in [`docs/refactor/blocks.md`](../../docs/refactor/blocks.md).

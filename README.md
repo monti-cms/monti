@@ -31,7 +31,7 @@ first, from [`docs/refactor/core.md`](docs/refactor/core.md); the other packages
 | [`@monti-cms/storage-s3`](packages/storage-s3) | Media files in S3 and what speaks its API (Cloudflare R2, MinIO): files go straight from the browser to the bucket |
 | [`@monti-cms/seo`](packages/seo) | SEO: a field preset for the schema, `seoOf` and `pageMetadata` for the site's pages, and a live preview in the editor |
 | [`@monti-cms/mdx`](packages/mdx) | Markdown/MDX conversion, `.mdx` export and import, and a "View as MDX" screen in the editor |
-| [`@monti-cms/blocks`](packages/blocks) | Block-specific definitions and code-block tooling (pending refactor) |
+| [`@monti-cms/blocks`](packages/blocks) | Data contracts for extra blocks (callout, tabs, columns, collapsible, code explorer, math, Mermaid, chart) and marks (tooltip, text colour) |
 
 [`examples/blog`](examples/blog) is a complete Next.js blog with Monti mounted on it via `@monti-cms/admin/next`.
 

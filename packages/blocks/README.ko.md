@@ -1,31 +1,78 @@
-# @monti-cms/blocks
+# `@monti-cms/blocks`
 
-Monti의 블록과 서식을 사이트가 복사해 가져가 고쳐 쓰는 소스로 내놓는다: 콜아웃, 탭, 단 나누기, 접기, 코드 탐색기, 수식, Mermaid 다이어그램,
-차트, 툴팁, 글자 색(설계: `docs/design/features/18-blocks-package.md`).
+Monti 문서에 더해 쓰는 확장 블록과 마크의 순수 데이터 계약입니다. 블록 정의 10종, 마크 정의 2종, 허용 값 상수를 내보냅니다.
 
-사이트는 이 패키지를 가져오지(import) 않는다. 설치한 뒤 원하는 것을 더한다:
+이 패키지에는 데이터(`type`, `holds`, `children`, `attrs`)만 있습니다. 컴포넌트, 스타일, 프레임워크 코드는 없고 런타임 의존성은 `zod`뿐입니다. 블록의 모양은 사이트가 [`@monti-cms/render`](../render)의 `components`로 정합니다.
 
-```sh
-pnpm add -D @monti-cms/blocks
-pnpm monti add callout math
+## 사용법
+
+### 1. 정의 등록
+
+`monti.config.ts`에서 필요한 정의만, 또는 `blocks`와 `marks` 전체를 import합니다:
+
+```ts
+import { blocks, marks } from "@monti-cms/blocks";
+
+const config = {
+	name: "내 블로그",
+	blocks: [...blocks],
+	marks: [...marks],
+};
 ```
 
-`monti add`는 블록마다 그 폴더를 사이트의 `monti/blocks/`에 복사하고, 처음 더할 때 사이트를 잇는다: `monti.config.ts`에 `blocks`와 `marks`,
-관리자 페이지에 블록, 사이트의 맨 위 레이아웃에 `blocks.css`, `renderDocument`를 부르는 곳에 `blocks`와 `marks`. 이미 있는 폴더는 덮지 않는다.
-사이트가 고쳤을 수 있어서다. 이름 없이 `monti add`를 부르면 더할 수 있는 것을 보인다.
+### 2. 사이트에서 그리기
 
-| 이름 | 무엇 | 설치할 것 |
+`RenderComponentsFor`는 등록한 블록과 마크마다 컴포넌트를 요구하고 각 `attrs` 타입을 추론합니다:
+
+```tsx
+import type { blocks, marks } from "@monti-cms/blocks";
+import { MontiDoc, type RenderComponentsFor } from "@monti-cms/render";
+
+const components = {
+	callout: ({ attrs, children }) => <aside data-tone={attrs.tone ?? "note"}>{children}</aside>,
+	// ...나머지 블록 9종과 마크 2종
+} satisfies RenderComponentsFor<typeof blocks, typeof marks>;
+
+<MontiDoc doc={doc} components={components} />;
+```
+
+### 3. 정의 확장
+
+정의는 동결되어 있으므로 복사해서 바꿉니다:
+
+```ts
+import { callout } from "@monti-cms/blocks";
+import { z } from "zod";
+
+const myCallout = { ...callout, attrs: callout.attrs.extend({ badge: z.string().optional() }) };
+```
+
+## 블록
+
+| export | 담는 것 | `attrs` |
 |---|---|---|
-| `callout` | 노트, 팁, 정보, 경고, 위험을 담는 상자 | |
-| `tabs` | 같은 것을 몇 가지로, 한 번에 하나씩 | |
-| `columns` | 블록을 나란히 | |
-| `collapsible` | 제목을 눌러 여는 부분 | |
-| `code-explorer` | 프로젝트의 파일을 나무와 코드로 | |
-| `math` | LaTeX 수식, 서버에서 KaTeX가 그린다 | `katex` |
-| `mermaid` | Mermaid 다이어그램, 읽는 사람의 브라우저가 그린다 | `mermaid` |
-| `chart` | 표의 숫자를 막대, 선, 영역, 원으로 | |
-| `tooltip` (서식) | 몇 글자에 붙는 설명 | |
-| `color` (서식) | 색 있는 글자, 색 바탕의 글자 | |
+| `callout` | 모든 블록 | `tone?`(`CALLOUT_TONES`), `title?` |
+| `tabs` | `tab` | `defaultValue?` |
+| `tab` | 모든 블록 | `label` |
+| `columns` | `column` | `widths?` |
+| `column` | 모든 블록 | |
+| `collapsible` | 모든 블록 | `title?`, `defaultOpen?` |
+| `codeExplorer` | `codeBlock` | `open?` |
+| `math` | 없음 | `source` |
+| `mermaid` | 없음 | `source` |
+| `chart` | 없음 | `source` |
 
-블록이 독자에게 보이는 말(콜아웃의 종류, "펼치기")은 그 블록의 `site.tsx`에 영어, 한국어, 일본어로 있고, 사이트가 `renderDocument`에 넘긴 글의
-`locale`로 고른다. 모양은 그 블록의 `.css` 파일이고 `base.css`의 변수를 쓴다.
+## 마크
+
+| export | `attrs` |
+|---|---|
+| `tooltip` | `text`(빈 문자열 불가) |
+| `color` | `color?`, `background?`(`COLOR_NAMES`), 둘 중 하나는 필수 |
+
+## 그 밖의 export
+
+- `blocks` / `marks`: 위 순서대로 담은 블록 정의 전체와 마크 정의 전체.
+- `CALLOUT_TONES` / `CalloutTone`: `note`, `tip`, `info`, `warning`, `danger`.
+- `COLOR_NAMES` / `ColorName`: `gray`, `red`, `orange`, `yellow`, `green`, `blue`, `purple`, `pink`.
+
+[`@monti-cms/mdx`](../mdx)를 쓸 때는 같은 정의를 `readMarkdown(source, { blocks, marks })`에 넘겨야 `toMdx`가 쓴 것을 그대로 다시 읽습니다. 설계는 [`docs/refactor/blocks.md`](../../docs/refactor/blocks.md)에 있습니다.
