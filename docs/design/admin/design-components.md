@@ -315,7 +315,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 목록 · 미디어 · 휴지통 · 도구 · 설정 화면의 공통 뼈대다. 스토리: `page-shell.stories.tsx`.
 
 - 왼쪽에 `sidebar`, 가운데에 흰 판(`block`, `rounded-block`, 그림자 없음, 틀과 8px 사이), 판 아래 틀 위에 `statusBar`가 선다. 판 안은 ScrollArea(`layout="page"`)이고 `header` · `tabs` · 본문이 차례로 쌓인다.
-- `width`는 `full`(목록 · 미디어 · 휴지통 · 도구 등 표·격자 화면)과 `content`(설정 등 폼·구조 화면, 헤더·탭·본문 전체를 흰 판 왼쪽 기준선 `px-6`에서 시작하는 최대 `880px`(`max-w-220`) 왼쪽 정렬 열로 묶음)다. `content` 화면의 탭 줄은 첫 탭 글자 시작선을 `PageHeader` 제목 왼쪽 끝과 맞추고 탭 아래에 열 전체 폭(`880px`)의 얇은 가로 구분선을 두어 다른 화면(`글` · `미디어` · `도구`)과 같은 왼쪽 기준선을 유지한다. `content` 화면에서 오른쪽 `sidePanel`이 열리면 메인 판의 남는 폭 안에서 열이 자연스럽게 맞춰져 `FloatingPanel`과 `8px`(`gap-2`) 간격으로 바로 붙어 선다.
+- `width`는 `full`(목록 · 미디어 · 휴지통 · 도구 등 표·격자 화면)과 `content`(설정 등 폼·구조 화면)다. `content` 화면에서도 `PageHeader`(우측 `되돌리기` · `저장` 등)와 탭 줄 · 탭 하단 구분선은 다른 화면(`글` · `미디어` · `도구`)과 똑같이 흰 판 전체 폭을 채워 우측 상단 버튼이 판 오른쪽 끝에 서게 하고, 본문(`page-shell-body`)만 흰 판 왼쪽 기준선 `px-6`에서 시작하는 최대 `880px`(`max-w-220`) 열로 제한한다. `content` 화면의 탭 줄은 첫 탭 글자 시작선을 `PageHeader` 제목 왼쪽 끝과 맞추고, 오른쪽 `sidePanel`이 열리면 메인 판의 남는 폭 안에서 헤더·탭·본문이 자연스럽게 맞춰져 `FloatingPanel`과 `8px`(`gap-2`) 간격으로 바로 붙어 선다.
 - `floatingBar`(BulkActionBar)는 판 아래 가운데에서 16px 위에 뜨고, 떠 있는 동안 본문 아래 여백이 24px에서 80px로 늘어 마지막 줄을 가리지 않는다. `toast`는 그 위에 뜨고, 막대가 있으면 72px, 없으면 16px 위에 선다. `sidePanel`은 판 오른쪽에 서고, `1024px` 미만에서는 판 위로 겹쳐 그림자(`shadow-float`)와 둥근 모서리로 구분되며 가려진 본문(`main`)은 `inert`로 초점에서 빠진다. 설정 화면의 기존 필드 편집 패널(`FieldEditPanel`)은 변경을 통합 초안에 실시간 반영하므로 `1024px` 미만에서 패널을 닫아도(`×` · `Escape`) 입력이 그대로 보존되며 닫은 뒤 상단 헤더의 `저장`으로 이어서 저장한다. 닫을 수 없는 옆 패널(`sidePanelBeside`)은 좁은 창에서도 본문 옆에 선다.
 
 #### PageHeader · HeaderCrumbButton
