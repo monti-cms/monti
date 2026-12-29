@@ -2,52 +2,34 @@
 	"name": "@monti-cms/blocks",
 	"version": "0.2.0-next.16",
 	"private": true,
-	"description": "Monti's blocks and marks (callout, tabs, columns, collapsible, code explorer, math, chart, Mermaid diagram, tooltip, text colour): `monti add` copies their source into a site, which then owns it.",
+	"description": "Monti's extra blocks (callout, tabs, columns, collapsible, code explorer, math, Mermaid, chart) and marks (tooltip, text colour) as pure data contracts for `monti.config.ts`.",
 	"license": "MIT",
 	"type": "module",
 	"exports": {
-		".": "./blocks/index.ts",
-		"./registry.json": "./registry.json",
-		"./*.ts": "./blocks/*.ts",
-		"./*": "./blocks/*.tsx"
+		".": "./src/index.ts"
 	},
-	"files": [
-		"blocks",
-		"registry.json",
-		"README.md"
-	],
 	"scripts": {
-		"typecheck": "tsc --noEmit -p ."
+		"lint:deps": "depcruise --config .dependency-cruiser.cjs src",
+		"lint:dup": "jscpd src",
+		"lint:unused": "knip --no-config-hints",
+		"typecheck": "tsc --noEmit -p .",
+		"test": "vitest run",
+		"test:mutation": "stryker run"
 	},
 	"peerDependencies": {
-		"@monti-cms/core": "workspace:*",
-		"katex": ">=0.16",
-		"mermaid": ">=11",
-		"react": ">=19",
-		"@monti-cms/admin": "workspace:*",
-		"react-dom": ">=19"
+		"@monti-cms/core": "workspace:*"
 	},
-	"peerDependenciesMeta": {
-		"katex": {
-			"optional": true
-		},
-		"mermaid": {
-			"optional": true
-		}
+	"dependencies": {
+		"zod": "^4.6.7"
 	},
 	"devDependencies": {
 		"@monti-cms/core": "workspace:*",
 		"@monti-cms/mdx": "workspace:*",
-		"@types/katex": "^0.16.8",
-		"@types/node": "^20",
-		"@types/react": "^19",
-		"@types/react-dom": "^19",
-		"katex": "^0.16.47",
-		"mermaid": "^11.17.2",
-		"react": "^19.0.0",
-		"react-dom": "^19.0.0",
-		"typescript": "^6.0.3",
-		"@monti-cms/admin": "workspace:*",
-		"@monti-cms/ui": "workspace:*"
-	}
+		"@monti-cms/render": "workspace:*",
+		"@stryker-mutator/core": "^10.1.1",
+		"@stryker-mutator/vitest-runner": "^10.1.1",
+		"@types/node": "^24.19.2",
+		"vitest": "^5.1.0"
+	},
+	"sideEffects": false
 }

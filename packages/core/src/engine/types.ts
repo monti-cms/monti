@@ -97,9 +97,9 @@ export interface MontiConfig<R extends ResourceTree = Record<never, never>> {
 	/** Whether this is a dev server: only a dev server changes the schema and the config. */
 	dev?: boolean;
 	/** Block types added to the built-in ones; one with a built-in's `type` replaces it. */
-	blocks?: BlockDefinition[];
+	blocks?: readonly BlockDefinition[];
 	/** Mark types added to the built-in ones; one with a built-in's `type` replaces it. */
-	marks?: MarkDefinition[];
+	marks?: readonly MarkDefinition[];
 	/** Where the media files live; without it the media resource is refused. */
 	storage?: StorageAdapter;
 	/** 컬렉션마다 초안을 미리 볼 사이트의 주소. 적은 컬렉션만 관리자에 미리보기 단추가 보인다. */
