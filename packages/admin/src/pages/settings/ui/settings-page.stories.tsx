@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { configure, expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { configure, expect, fireEvent, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Schema } from "../../../data/types.ts";
 import { type AdminPluginPageProps, defineAdminPlugin } from "../../../entities/plugin/plugin.ts";
 import { configQueries } from "../../../entities/schema/api/queries.ts";
@@ -827,5 +827,25 @@ export const RegressionLanguageRows: Story = {
 		const popover = document.querySelector('[data-slot="popover-content"]') as HTMLElement;
 		await Promise.all(popover.getAnimations().map((animation) => animation.finished));
 		expect(popover.getBoundingClientRect().top).toBeGreaterThanOrEqual(bottom);
+	},
+};
+
+export const RegressionLanguageEnter: Story = {
+	name: "회귀: 언어 검색칸에서 Enter를 누르면 첫 결과를 더하고 언어 추가로 초점이 돌아오며, 빈 검색어나 조합 중에는 더하지 않는다",
+	render: () => {
+		const [client] = useState(() => createTwoLocaleClient());
+		return <SettingsStoryHost initialTab={{ kind: "builtin", tab: "languages" }} client={client} />;
+	},
+	play: async ({ canvas }) => {
+		const search = (await openLanguageAdd(canvas)).getByRole("searchbox");
+		await waitFor(() => expect(search).toHaveFocus());
+		await userEvent.keyboard("{Enter}");
+		await userEvent.type(search, "일본");
+		await fireEvent.keyDown(search, { key: "Enter", isComposing: true });
+		expect([localeRows(), search.checkVisibility()]).toEqual([["ko", "en"], true]);
+		await userEvent.keyboard("{Enter}");
+		await until(() => screen.queryByRole("dialog") === null, "언어 추가 창 닫힘");
+		expect(localeRows()).toEqual(["ko", "en", "ja"]);
+		await waitFor(() => expect(canvas.getByRole("button", { name: "언어 추가" })).toHaveFocus());
 	},
 };

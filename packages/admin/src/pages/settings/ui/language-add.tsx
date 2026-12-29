@@ -64,8 +64,22 @@ function LanguageSearch({ locales, uiLocale, onAdd, onType }: StepProps & { onTy
 	const m = useMessages().settings.languages;
 	const [query, setQuery] = useState("");
 	const options = filterLanguageOptions(query, locales, uiLocale);
+	const addFirst = (event: KeyboardEvent<HTMLElement>) => {
+		const [first] = options;
+		const isSearching = event.target instanceof HTMLInputElement && query.trim() !== "";
+		if (event.key !== "Enter" || isComposingKey(event) || !isSearching || first === undefined) return;
+		// 창이 닫히며 초점을 돌려받은 `+ 언어 추가`가 같은 Enter로 다시 눌리지 않게 한다.
+		event.preventDefault();
+		onAdd(first.code);
+	};
 	return (
-		<search className="flex w-72 flex-col gap-2" onKeyDown={moveWithArrows}>
+		<search
+			className="flex w-72 flex-col gap-2"
+			onKeyDown={(event) => {
+				moveWithArrows(event);
+				addFirst(event);
+			}}
+		>
 			<SearchInput size="sm" autoFocus value={query} onValueChange={setQuery} placeholder={m.search} />
 			<div className="flex max-h-52 flex-col overflow-y-auto">
 				{options.map(({ code, name }, index) => (
