@@ -46,7 +46,7 @@ it('MDX-ADM-1 `createMdxAdminPlugin`은 `name: "mdx"` 플러그인을 반환하�
 	// MDX-ADM-1.1
 	expect(mdxAdmin).toMatchObject({
 		name: "mdx",
-		editorViews: [{ id: "source", label: "MDX", menuLabel: "MDX로 보기" }],
+		editorViews: [{ id: "source", label: "MDX", menuLabel: "MDX로 보기", placement: "topbar" }],
 		diagnoseEntry: expect.any(Function),
 	});
 	// MDX-ADM-1.2

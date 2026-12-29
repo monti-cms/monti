@@ -15,7 +15,15 @@ export function createMdxAdminPlugin({ syntax = "jsx" }: MdxAdminPluginOptions =
 	return defineAdminPlugin({
 		name: "mdx",
 		editorViews: [
-			{ id: "source", icon: FileCode2, label: "MDX", menuLabel: "MDX로 보기", when: canViewMdx, Component },
+			{
+				id: "source",
+				icon: FileCode2,
+				label: "MDX",
+				menuLabel: "MDX로 보기",
+				placement: "topbar",
+				when: canViewMdx,
+				Component,
+			},
 		],
 		diagnoseEntry: diagnoseKept,
 	});
