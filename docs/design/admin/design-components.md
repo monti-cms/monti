@@ -315,7 +315,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 목록 · 미디어 · 휴지통 · 도구 · 설정 화면의 공통 뼈대다. 스토리: `page-shell.stories.tsx`.
 
 - 왼쪽에 `sidebar`, 가운데에 흰 판(`block`, `rounded-block`, 그림자 없음, 틀과 8px 사이), 판 아래 틀 위에 `statusBar`가 선다. 판 안은 ScrollArea(`layout="page"`)이고 `header` · `tabs` · 본문이 차례로 쌓인다.
-- `width`는 `full`(목록 · 미디어 · 휴지통)과 `content`(설정 · 도구, 왼쪽 정렬 최대 640px, 구역 사이 32px)다.
+- `width`는 `full`(목록 · 미디어 · 휴지통 · 도구 · 설정 등 주 화면 기본값)과 `content`(사이드 패널이 없는 좁은 단일 문서형 화면용, 왼쪽 정렬 최대 640px, 구역 사이 32px)다. `sidePanel`이 함께 서는 화면(`컬렉션 > 필드` 포함)은 본문이 가용 폭을 채워 `FloatingPanel`과 `8px`(`gap-2`) 간격으로 바로 붙어 서도록 늘 `full`을 쓰고, 단일 폼 영역만 내부에서 읽기 좋은 폭으로 제한한다.
 - `floatingBar`(BulkActionBar)는 판 아래 가운데에서 16px 위에 뜨고, 떠 있는 동안 본문 아래 여백이 24px에서 80px로 늘어 마지막 줄을 가리지 않는다. `toast`는 그 위에 뜨고, 막대가 있으면 72px, 없으면 16px 위에 선다. `sidePanel`은 판 오른쪽에 서고, 좁은 창에서는 판 위로 겹친다.
 
 #### PageHeader · HeaderCrumbButton
@@ -327,7 +327,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 #### PageSection
 
-설정 · 도구 화면에서 항목을 제목(`heading`)과 함께 묶는 세로 구역이다(사이 12px). 스토리: `page-shell.stories.tsx`.
+설정 · 도구 화면에서 항목을 제목(`heading`, 14px Bold)과 함께 묶는 세로 구역이다(사이 12px). 구역 안의 목록 행·읽기 전용 값은 `body`(14px)가 아니라 `control`/`menu`(13px)를 써서 구역 제목보다 크지 않게 유지한다. 선택적 `actions`를 넘기면 구역 제목 오른쪽 끝에 버튼·도구(`+ 언어 추가`, 플러그인 설정 탭의 `되돌리기` · `저장` 등)를 배치한다. 스토리: `page-shell.stories.tsx`.
 
 #### Sidebar · SidebarGroup · SidebarItem
 
@@ -400,7 +400,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 #### SwitchBar · SwitchBarItem
 
-탭 아래에서 볼 대상(컬렉션)을 고르는 줄이다. 지금 보는 항목은 바탕 없이 굵은 글자로만 서서 위의 `Tabs`와 겹쳐 보이지 않는다. 스토리: `switch-bar.stories.tsx`.
+탭 아래에서 볼 대상(컬렉션)을 고르는 줄이다. 지금 보는 항목은 바탕 없이 굵은 글자로만 서서 위의 `Tabs`와 겹쳐 보이지 않으며, 글자 크기는 부모 `Tab`(`control`, 13px)을 넘지 않는다(`control` 13px). 스토리: `switch-bar.stories.tsx`.
 
 - `label`이 `nav`의 이름이 되고, 지금 보는 항목은 `aria-current`를 단다.
 - `end`는 오른쪽 끝에 서는 것(`기본 | 필드`를 고르는 `SegmentedControl`)이다.
@@ -415,9 +415,9 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 #### FieldBranchToggle · FieldBranches · FieldBranch
 
-조건부 필드의 분기다. 줄의 `분기 2 ›`를 누르면 아래에 2px 세로선과 함께 `영상일 때` 같은 제목과 하위 필드가 들여 선다. 스토리: `field-list.stories.tsx`.
+조건부 필드의 분기다. 줄의 `분기 2 ›`를 누르면 아래에 2px 세로선과 함께 `영상일 때` 같은 제목(`control` 13px, 분기명 굵게 — 하위 `FieldRow` 13px보다 작아지지 않는다)과 하위 필드가 들여 선다. 스토리: `field-list.stories.tsx`.
 
-- `FieldBranch`의 `action`은 제목 옆에 서는 것(`+ 필드 추가`나 `비어 있음`)이다.
+- `FieldBranch`의 `action`은 제목 옆에 서는 것(`+ 하위 필드 추가`나 `비어 있음`)이다.
 
 #### OptionList · OptionRow · OptionAdd
 
@@ -431,7 +431,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 읽기 전용 값의 `이름 — 값` 목록과, 가는 선으로 나눈 구역이다. 스토리: `detail-list.stories.tsx`.
 
 - 키처럼 그대로 옮겨 적는 값은 `mono`로 쓴다.
-- `SectionStack`은 `FloatingPanel` 본문(`fit="panel"`)이나 화면 본문(`fit="page"`)의 폭에 맞춘다.
+- `SectionStack`은 `FloatingPanel` 본문(`fit="panel"`)이나 화면 본문(`fit="page"`)의 폭에 맞추고, `StackSection` 구역 제목은 `design.md` 규칙대로 두 자리 모두 `heading`(14px Bold)을 써서 하위 `control`/`menu`(13px) 항목보다 위계를 유지한다.
 
 ### 떠 있는 것과 알림
 

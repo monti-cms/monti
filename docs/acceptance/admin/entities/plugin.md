@@ -4,8 +4,8 @@
 
 | 기능 | 하는 일 | 주요 경계 · 거절 |
 |---|---|---|
-| 상태 줄 단추 · 팝업 · 드래그 정렬 | 등록한 플러그인의 상태 줄 단추를 세우고(`useBadge`로 동적 배지 표시), 좌우 드래그 앤 드롭으로 바꾼 순서를 `localStorage`(`monti.admin.statusBarTools`)에 기억하며, 단추를 누르면 우하단 팝업(`FloatingPanel surface="floating"`)을 열어 `AdminPluginApi`와 화면 맥락을 전달하고 화면 맥락이 바뀌어도 열린 팝업의 입력 상태와 새 맥락을 유지한다 | 한 번에 팝업 하나만 열림(다른 상태 줄 단추 클릭 시 기존 팝업 닫힘), 닫기 단추·`Escape`로 닫힘, `when(context)`가 거짓이 되면 단추 숨김 및 열린 팝업 자동 닫힘, `useBadge` 오류 시 배지만 숨기고 단추·팝업 유지, 팝업 본문 오류 시 해당 팝업 안에만 오류 안내(`화면을 열지 못했어요`)와 `다시 시도` 표시 |
-| 순수 항목 해석 · 순서 계산 · 글쓰기 진단 수집 | `resolveStatusBarItems`로 저장된 순서·숨김 목록과 화면 조건을 합쳐 표시할 상태 줄 항목을 추리고, `reorderStatusBarKeys`로 드래그 이동 후의 새 키 순서를 계산하며, `resolvePluginPages`로 사이드바 플러그인 페이지를, `resolvePluginToolsTabs`로 도구 화면 플러그인 탭을, `resolvePluginSettingsTabs`로 설정 화면 플러그인 탭을 추리고, `collectPluginDiagnostics`로 각 플러그인의 `diagnoseEntry` 결과를 등록 순서대로 수집한다 | 사라진 플러그인 저장 키 자동 제외 및 새 플러그인 뒤쪽 추가, 숨김 목록(`hidden`)에 포함된 항목 제외, 같은 위치·없는 키 이동 시 기존 순서 유지, `when` · `label` · `diagnoseEntry` 예외 격리, 중복 플러그인 이름·중복 항목/페이지/도구 탭/설정 탭 `id` 선행 항목 우선 유지, 경로 세그먼트로 안전하지 않은 이름·`id`와 내장 도구 탭(`keys`·`templates`)·내장 설정 탭(`site`·`languages`·`collections`·`admin`) 예약 이름 제외 |
+| 상태 줄 단추 · 팝업 · 드래그 정렬 | 등록한 플러그인의 상태 줄 단추를 세우고(`useBadge`로 동적 배지 표시), 좌우 드래그 앤 드롭으로 바꾼 순서(`order`)를 `localStorage`(`monti.admin.statusBarTools`)에 기억하며(이전 버전이 남긴 `hidden` 필드는 무시해 도구가 영구 숨김으로 고립되지 않게 함), 단추를 누르면 우하단 팝업(`FloatingPanel surface="floating"`)을 열어 `AdminPluginApi`와 화면 맥락을 전달하고 화면 맥락이 바뀌어도 열린 팝업의 입력 상태와 새 맥락을 유지한다 | 한 번에 팝업 하나만 열림(다른 상태 줄 단추 클릭 시 기존 팝업 닫힘), 닫기 단추·`Escape`로 닫힘, `when(context)`가 거짓이 되면 단추 숨김 및 열린 팝업 자동 닫힘, `useBadge` 오류 시 배지만 숨기고 단추·팝업 유지, 팝업 본문 오류 시 해당 팝업 안에만 오류 안내(`화면을 열지 못했어요`)와 `다시 시도` 표시 |
+| 순수 항목 해석 · 순서 계산 · 글쓰기 진단 수집 | `resolveStatusBarItems`로 저장된 순서(`order`)와 화면 조건을 합쳐 표시할 상태 줄 항목을 추리고(이전 버전의 `hidden` 목록은 무시), `reorderStatusBarKeys`로 드래그 이동 후의 새 키 순서를 계산하며, `resolvePluginPages`로 사이드바 플러그인 페이지를, `resolvePluginToolsTabs`로 도구 화면 플러그인 탭을, `resolvePluginSettingsTabs`로 설정 화면 플러그인 탭을 추리고, `collectPluginDiagnostics`로 각 플러그인의 `diagnoseEntry` 결과를 등록 순서대로 수집한다 | 사라진 플러그인 저장 키 자동 제외 및 새 플러그인 뒤쪽 추가, 이전 버전 `hidden` 무시 및 드래그 `order` 보존, 같은 위치·없는 키 이동 시 기존 순서 유지, `when` · `label` · `diagnoseEntry` 예외 격리, 중복 플러그인 이름·중복 항목/페이지/도구 탭/설정 탭 `id` 선행 항목 우선 유지, 경로 세그먼트로 안전하지 않은 이름·`id`와 내장 도구 탭(`keys`·`templates`)·내장 설정 탭(`site`·`languages`·`collections`·`admin`) 예약 이름 제외 |
 | 플러그인 데이터 · 이동 API (`AdminPluginApi`) | `api.resource<T>(name)`로 코어·플러그인 리소스 작업을 `Jsonified` 응답과 선택적 호출 옵션(`dryRun`·`signal`)으로 호출하고, `api.invalidate(...scopes)`로 관련 쿼리 캐시를 무효화하며, `api.href(to)`·`api.navigate(to, options?)`로 관리자 내부 화면 주소를 만들고 이동한다 | `"session"`·`"admin"` 리소스 접근 `FORBIDDEN` 거절, 잘못된 리소스·액션 이름(`""`·`"."`·`".."`·`"/"` 등) `BAD_REQUEST` 거절, 프로토타입·예약 속성(`then`·`toJSON`·`toString`·`valueOf`·`constructor`·`__proto__`·`symbol`) 조회 시 `undefined` 반환 및 하위 호출 차단, `invalidate`에서 `"session"`·빈 범위(`""`·`[]`) 무시 및 지정 외 쿼리 유지, 쓰기 `dryRun`은 상태 미변경·읽기 `dryRun`은 `BAD_REQUEST` 거절, 오류 정규화(`AdminErrorCode` 유지·그 외 코드와 코드 없는 오류는 `INTERNAL_ERROR`·취소 오류는 동일 객체 그대로 전파), `href`·`navigate`에서 외부 출처·스킴·프래그먼트·점 세그먼트(원문/퍼센트 인코딩)·제어 문자 차단 |
 
 > **공통 계약**:
@@ -73,6 +73,16 @@
 - **결과**:
   - `ADM-PLG-12.1` 상태 줄에서 `SEO` 단추가 `배포` 단추보다 앞에 표시된다
   - `ADM-PLG-12.2` `localStorage`의 `monti.admin.statusBarTools`에 `order`가 `["seo:main", "deploy:main"]`으로 저장된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-PLG-36</code></strong> <code>[story]</code> 이전 버전의 숨김 설정이 localStorage에 남아 있어도 모든 상태 줄 단추가 저장된 순서대로 표시된다</summary>
+
+- **전제**: `localStorage`의 `monti.admin.statusBarTools`에 `{ order: ["seo:main", "deploy:main"], hidden: ["seo:main"] }`가 미리 저장되어 있고 `배포`(`deploy:main`)와 `SEO`(`seo:main`) 단추를 등록한 플러그인들이 있다
+- **행동**: 상태 줄 호스트 화면을 연다
+- **결과**:
+  - `ADM-PLG-36.1` `hidden`에 있던 `SEO` 단추를 포함해 두 단추가 모두 표시되고 `SEO`가 `배포`보다 앞에 선다
 
 </details>
 
@@ -226,12 +236,12 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-PLG-31</code></strong> <code>[unit]</code> 사용자가 숨긴 상태 줄 항목은 화면 조건이 참이어도 상태 줄에서 제외된다</summary>
+<summary><strong><code>ADM-PLG-31</code></strong> <code>[unit]</code> 이전 버전이 남긴 숨김 목록이 있어도 상태 줄 항목은 숨기지 않고 드래그 순서만 보존한다</summary>
 
-- **전제**: 상태 줄 항목 `배포`(`deploy:main`), `SEO`(`seo:main`), `통계`(`stats:main`)를 등록한 플러그인들과 숨김 목록 `["seo:main", "gone:old"]`가 있다
-- **행동**: `resolveStatusBarItems(plugins, context, [], ["seo:main", "gone:old"])`를 호출한다
+- **전제**: 상태 줄 항목 `배포`(`deploy:main`), `SEO`(`seo:main`), `통계`(`stats:main`)를 등록한 플러그인들과 저장된 순서 `["seo:main", "gone:old"]`가 있다
+- **행동**: `resolveStatusBarItems(plugins, context, ["seo:main", "gone:old"])`를 호출한다
 - **결과**:
-  - `ADM-PLG-31.1` 숨겨진 `"seo:main"`을 제외한 `["deploy:main", "stats:main"]`만 반환된다
+  - `ADM-PLG-31.1` 모든 등록 항목이 `["seo:main", "deploy:main", "stats:main"]` 순서로 반환되고 어느 항목도 숨겨지지 않는다
 
 </details>
 
