@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Check } from "lucide-react";
+import { useState } from "react";
 import { expect, screen, waitFor } from "storybook/test";
 import { Icon } from "../../primitives/icon.tsx";
 import { Button } from "./button.tsx";
@@ -97,5 +98,30 @@ export const LongItem: Story = {
 		await expect(menu.offsetWidth).toBeLessThanOrEqual(320);
 		await expect(menu.scrollWidth).toBe(menu.clientWidth);
 		await expect(screen.getByText("⌘K")).toBeVisible();
+	},
+};
+
+/** 항목을 고르면 여는 버튼이 다른 버튼으로 바뀌는 메뉴. */
+function Replacing() {
+	const [isOpen, setIsOpen] = useState(false);
+	if (isOpen) return <Button onClick={() => setIsOpen(false)}>돌아가기</Button>;
+	return (
+		<Menu trigger={<Button>보기</Button>}>
+			<MenuItem onAfterClose={() => setIsOpen(true)}>이력</MenuItem>
+		</Menu>
+	);
+}
+
+export const AfterClose: Story = {
+	name: "고른 뒤: 여는 버튼을 숨기는 일은 메뉴가 다 닫힌 다음에 한다",
+	render: () => <Replacing />,
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "보기" }));
+		const item = await screen.findByRole("menuitem", { name: "이력" });
+		await waitFor(() => expect(item).toBeVisible());
+		await userEvent.click(item);
+		await expect(canvas.queryByRole("button", { name: "돌아가기" })).toBeNull();
+		await waitFor(() => expect(canvas.getByRole("button", { name: "돌아가기" })).toBeVisible());
+		await expect(screen.queryByRole("menu")).toBeNull();
 	},
 };
