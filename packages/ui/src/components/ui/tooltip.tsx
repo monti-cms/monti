@@ -40,17 +40,19 @@ export function Tooltip({
 				tabIndex={focusable ? 0 : undefined}
 				render={children}
 			/>
-			<TooltipPrimitive.Portal container={host.container}>
-				<TooltipPrimitive.Positioner {...POPUP_POSITIONER} side={side} sideOffset={6} className="isolate">
-					<TooltipPrimitive.Popup
-						data-slot="tooltip-content"
-						data-monti-inverse=""
-						className="data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=delayed-open]:fade-in-0 data-closed:fade-out-0 data-open:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-closed:zoom-out-95 data-open:zoom-in-95 inline-flex h-7 w-fit max-w-xs origin-(--transform-origin) items-center rounded-control px-2.5 font-sans font-semibold text-type-label data-[state=delayed-open]:animate-in data-closed:animate-out data-open:animate-in motion-reduce:animate-none"
-					>
-						{label}
-					</TooltipPrimitive.Popup>
-				</TooltipPrimitive.Positioner>
-			</TooltipPrimitive.Portal>
+			{disabled ? null : (
+				<TooltipPrimitive.Portal container={host.container}>
+					<TooltipPrimitive.Positioner {...POPUP_POSITIONER} side={side} sideOffset={6} className="isolate">
+						<TooltipPrimitive.Popup
+							data-slot="tooltip-content"
+							data-monti-inverse=""
+							className="data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=delayed-open]:fade-in-0 data-closed:fade-out-0 data-open:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-closed:zoom-out-95 data-open:zoom-in-95 inline-flex h-7 w-fit max-w-xs origin-(--transform-origin) items-center rounded-control px-2.5 font-sans font-semibold text-type-label data-[state=delayed-open]:animate-in data-closed:animate-out data-open:animate-in motion-reduce:animate-none"
+						>
+							{label}
+						</TooltipPrimitive.Popup>
+					</TooltipPrimitive.Positioner>
+				</TooltipPrimitive.Portal>
+			)}
 		</TooltipPrimitive.Root>
 	);
 }
