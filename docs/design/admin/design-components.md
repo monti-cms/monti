@@ -383,7 +383,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 켜고 끄는 머리 줄 버튼(`글 설정`, 서식 막대)이다. 꺼지면 투명 바탕에 흐린 글자이고 가리키면 `state-layer`가 덮인다. 켜지면 `selected` 바탕에 본 글자로 서고 `aria-pressed`로 알린다. `size`는 `sm` 28 · `md` 32px이고, `iconOnly`면 정사각형이다. 스토리: `controls.stories.tsx`.
 
-#### CodeBlock · CodeBlockHeader · CodeBlockTitle · CodeBlockLanguage · CodeBlockActions · CodeBlockCopyButton · CodeBlockContent · CodeBlockLine · CodeText
+#### CodeBlock · CodeBlockHeader · CodeBlockTitle · CodeBlockLanguage · CodeBlockActions · CodeBlockCopyButton · CodeBlockContent · CodeBlockLine
 
 코드, 도구 출력, 로그, 차이(diff)를 담는다. 손으로 만든 `<pre>` 대신 이것을 쓴다. 스토리: `code-block.stories.tsx`.
 
@@ -395,7 +395,14 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - `tone="error"`는 실패한 일의 출력이다. 다른 오류와 같은 옅은 빨간 면 + `danger-line` 테두리 + 빨간 글자로 선다.
 - 글자 하나만 주면 고정폭으로 보이고, 가리키거나 초점이 들어올 때 오른쪽 위에 복사 버튼이 뜬다(터치 화면은 늘 보인다). 복사하면 2초 동안 체크로 바뀌고 `복사했어요`를 알린다.
 - `CodeBlockContent`는 `wrap`, `lineNumbers`, `startLine`, `maxHeight`(`sm` 256 · `md` 384px)를 받는다. `CodeBlockLine`의 `variant`는 `added`(초록 글자, 앞에 `+`), `removed`(`danger-soft` 바탕에 빨간 글자, 앞에 `−`), `highlighted`(`selected` 바탕)다.
-- `CodeText`는 상자 없이 흰 판 위에 바로 흐르는 원문이다. 도화지(`DocumentCanvas`)의 본문이 원문 하나뿐인 화면(`MDX로 보기`)에 쓴다. 글 제목과 같은 왼쪽 선에서 시작하고 긴 줄은 접는다. 스크롤과 키보드 초점은 둘러싼 `ScrollArea`가 맡는다.
+
+#### MarkdownSource · MarkdownSourcePart
+
+Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문이다. 도화지(`DocumentCanvas`)의 본문이 원문 하나뿐인 화면(`MDX로 보기`)에 쓴다. 스토리: `markdown-source.stories.tsx`.
+
+- `MarkdownSource`는 상자 없이 흰 판 위에 바로 흐르는 본문 글꼴의 글(16px, 줄 28px)이다. 글 제목과 같은 왼쪽 선에서 시작하고 긴 줄은 접는다. 스크롤과 키보드 초점은 둘러싼 `ScrollArea`가 맡는다.
+- `MarkdownSourcePart`는 원문의 한 조각에 모양만 입힌다. 글자를 더하거나 빼지 않고 모두 인라인이라, 끌어 복사한 글이 원문과 같다. 조각 안에 조각을 넣을 수 있다. 원문을 조각으로 나누는 일은 부르는 쪽이 맡는다.
+- `kind`: `mark`(기호 · 주소, `ink-soft`), `heading1`~`heading4`(편집기 본문의 제목 단계와 같은 크기 · 굵기, 넷째부터는 본문 크기), `strong`, `emphasis`, `strike`, `link`(본문 링크처럼 밑줄), `quote`(`ink-soft`), `code`(`fill` 면의 고정폭), `codeBlock`(고정폭), `tag`(JSX · HTML 태그와 지시자, 흐린 고정폭).
 
 ### 구조 편집
 
@@ -508,6 +515,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - 자리는 위에서부터 `banner`(원문 조회 실패 `다시 시도` 같은 알림), `title`(편집기는 `Textarea variant="title"`, 읽기와 원문은 `<h1>`), `children`(본문 렌더러 `BodyEditor`와 그 여백 오버레이)이고, 서로 20px씩 떨어진다. 세 자리 모두 최대 672px(`max-w-2xl`) 폭에 선다.
 - 여백은 위 64px(판 모서리에 뜬 막대의 아래 끝 48px에서 16px 아래), 아래 48px, 왼쪽 96px, 오른쪽 24px이다. 왼쪽 96px은 여백에 서는 것들의 자리다. 원문 상태와 단추(`SourceMargin` 76px과 글 사이 10px, 바깥 10px)나 편집기의 `[+][⋮⋮]` 손잡이가 본문 폭과 자리를 밀지 않고 그 안에 선다. 오른쪽 24px은 칸 끝에서 5px 떨어진 4px 스크롤 막대를 비킨다.
 - 틀은 컨테이너(`@container`)라 칸의 폭으로 판단한다. 칸이 본문 폭과 양쪽 96px을 다 담는 864px(54rem) 이상이면 좌우 여백이 96px로 같아지고 글이 가운데에 선다.
+- `centered`는 본문 대신 서는 안내(`EmptyState`)를 제목 구분선 아래 남은 판의 가로 · 세로 한가운데에 놓는다. 판 높이를 채우는 `ScrollArea` 안에서 쓴다.
 - `titleGutter`를 주면 제목 왼쪽 10px, 제목 첫 줄(`text-type-prose-h1`의 한 줄 40px)의 가운데에 선다. 있든 없든 제목과 본문의 자리와 폭은 같다.
 
 #### Anchored

@@ -56,8 +56,6 @@ export {
 	type CodeBlockLineVariant,
 	type CodeBlockProps,
 	CodeBlockTitle,
-	CodeText,
-	type CodeTextProps,
 } from "./patterns/code-block.tsx";
 export {
 	CommandList,
@@ -149,6 +147,12 @@ export {
 	type LocaleMenuLabels,
 	type LocaleMenuProps,
 } from "./patterns/locale-menu.tsx";
+export {
+	MarkdownSource,
+	MarkdownSourcePart,
+	type MarkdownSourcePartProps,
+	type MarkdownSourceProps,
+} from "./patterns/markdown-source.tsx";
 export { ModeBar, type ModeBarProps } from "./patterns/mode-bar.tsx";
 export {
 	ModelMenu,

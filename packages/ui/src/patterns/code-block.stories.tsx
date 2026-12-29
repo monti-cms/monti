@@ -10,7 +10,6 @@ import {
 	CodeBlockLanguage,
 	CodeBlockLine,
 	CodeBlockTitle,
-	CodeText,
 } from "./code-block.tsx";
 
 const SOURCE = `import { defineConfig } from "@monti-cms/core";
@@ -31,7 +30,6 @@ const meta = {
 		CodeBlockCopyButton,
 		CodeBlockContent,
 		CodeBlockLine,
-		CodeText,
 	},
 	args: { size: "default", children: SOURCE },
 	argTypes: {
@@ -114,31 +112,6 @@ export const Language: Story = {
 		// 읽기 전용이면 칸이 없고 값만 글자로 선다.
 		await expect(canvas.queryByRole("textbox", { name: "읽기 전용 언어" })).toBeNull();
 		await expect(canvas.getByText("tsx")).toBeVisible();
-	},
-};
-
-export const Plain: Story = {
-	name: "상자 없는 원문",
-	render: () => (
-		<div className="max-w-96 p-10">
-			<p className="m-0 text-type-body">제목</p>
-			<CodeText>{`# 원문\n\n${"줄바꿈하는긴줄".repeat(12)}`}</CodeText>
-		</div>
-	),
-	play: async ({ canvas }) => {
-		const title = canvas.getByText("제목").getBoundingClientRect();
-		const source = canvas.getByText(/# 원문/);
-		const block = source.closest("pre") as HTMLElement;
-		const text = document.createRange();
-		text.selectNodeContents(source);
-		const lines = text.getBoundingClientRect();
-		await expect(getComputedStyle(block).borderWidth).toBe("0px");
-		// 글자가 앞 글과 같은 왼쪽 선에서 시작하고, 긴 줄은 같은 폭 안에서 접힌다.
-		await expect(lines.left).toBe(title.left);
-		await expect(lines.right).toBeLessThanOrEqual(title.right);
-		await expect(lines.height).toBeGreaterThan(80);
-		// 스스로 초점을 받지 않아 글을 누르고 화살표를 눌러도 초점 테두리가 서지 않는다.
-		await expect(block.tabIndex).toBe(-1);
 	},
 };
 

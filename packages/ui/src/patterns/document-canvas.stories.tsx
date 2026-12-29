@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
-import { Button, Textarea } from "../foundation.ts";
+import { Button, ScrollArea, Textarea } from "../foundation.ts";
 import { PARAGRAPHS } from "../stories/translation-demo.tsx";
 import { Banner } from "./banner.tsx";
 import { DocumentCanvas } from "./document-canvas.tsx";
+import { EmptyState } from "./empty-state.tsx";
 import { SourceMargin } from "./source-margin.tsx";
 
 const TITLE = "API 키 넣기";
@@ -169,5 +170,29 @@ export const TitleGutter: Story = {
 			plainBody.width,
 			plainBody.top - plain.top,
 		]);
+	},
+};
+
+/** 본문 대신 서는 안내는 제목 구분선 아래 남은 판의 한가운데에 놓이고, 판이 스크롤되지 않는다. */
+export const Centered: Story = {
+	name: "본문 가운데 · 빈 글",
+	args: { meta: "MDX", centered: true, children: <EmptyState title="아직 내용이 없어요" /> },
+	decorators: [
+		(Story) => (
+			<div className="flex h-160 flex-col">
+				<ScrollArea corner="none">
+					<Story />
+				</ScrollArea>
+			</div>
+		),
+	],
+	play: async ({ canvasElement }) => {
+		const panel = slot(canvasElement, "scroll-area-viewport");
+		const { bottom, left, width } = panel.getBoundingClientRect();
+		const line = slot(canvasElement, "document-canvas-title").getBoundingClientRect().bottom;
+		const notice = slot(canvasElement, "empty").getBoundingClientRect();
+		await expect(Math.abs(notice.top + notice.height / 2 - (line + bottom) / 2)).toBeLessThanOrEqual(1);
+		await expect(Math.abs(notice.left + notice.width / 2 - (left + width / 2))).toBeLessThanOrEqual(1);
+		await expect(panel.scrollHeight).toBe(panel.clientHeight);
 	},
 };

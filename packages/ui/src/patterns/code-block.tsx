@@ -253,24 +253,3 @@ export function CodeBlockLine({ variant = "default", children }: CodeBlockLinePr
 		</span>
 	);
 }
-
-export interface CodeTextProps {
-	/** 원문. */
-	children: string;
-}
-
-/**
- * 상자 없이 흰 판 위에 바로 흐르는 원문. 화면 전체가 원문 하나인 자리(`DocumentCanvas`의 본문)에 쓴다.
- * 긴 줄은 접는다. 스크롤과 키보드 초점은 둘러싼 `ScrollArea`가 맡으므로 스스로 초점을 받지 않는다.
- */
-export function CodeText({ children }: CodeTextProps) {
-	return (
-		<pre
-			data-slot="code-text"
-			dir="ltr"
-			className="wrap-anywhere m-0 min-w-0 whitespace-pre-wrap text-start font-mono text-ink text-type-control leading-relaxed"
-		>
-			<code>{children}</code>
-		</pre>
-	);
-}
