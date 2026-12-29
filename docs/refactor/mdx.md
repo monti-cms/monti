@@ -99,7 +99,7 @@ Markdown 또는 MDX 문자열을 `{ doc: Doc, frontmatter: Record<string, unknow
 - **편집기 전체 화면 보기 (`editorViews`)**:
   - `id: "source"`, 아이콘 `FileCode2`, 상태 줄 라벨 `"MDX"`, 메뉴 라벨 `"MDX로 보기"`(호스트 `EditorViewSpec.menuLabel` 계약이 정적 문자열이므로 한국어 기본값 사용; `MdxView` 내부 제목·복사·닫기·안내 문구는 `api.language` `"ko"` | `"en"`에 따라 전환한다).
   - 표시 조건(`when`): `context.screen === "editor" && context.collectionSchema?.body === true`.
-  - 화면 구성: `@monti-cms/ui`의 `EditorShell` + `EditorTopbar`(닫기 단추 → `onClose`, `복사` 단추 → 클립보드 복사 및 상태 피드백) + 본문 읽기 전용 코드 영역(`toMdx`에 플러그인의 `syntax` 기본 `"jsx"`를 전달해 현재 `context.draft`의 `body`와 `fields`를 실시간 직렬화해 표시).
+  - 화면 구성: `@monti-cms/ui`의 `EditorShell` + `EditorTopbar`(닫기 단추 → `onClose`, `복사` 단추 → 클립보드 복사 및 상태 피드백) + `DocumentCanvas`(`meta`에 조용한 `"MDX"` 표시, `title`에 실제 글 제목(`representativeTextFieldKey` 기준 초안 제목, 비어 있으면 `"제목 없음"`/`"Untitled"`), 본문 영역에 별도 테두리 박스 없이 `toMdx`로 직렬화한 **본문(`context.draft.body`) MDX 원문만** 모노스페이스로 바로 표시 — 프런트매터는 편집기 필드에서 관리하므로 본문 보기에 포함하지 않는다). 복사 실패 토스트는 하단 상태 줄과 겹치지 않게 표시한다.
 - **글쓰기 진단 (`diagnoseEntry`)**:
   - `context.body`에 `findKeptBlocks`를 실행해 미변환 블록마다 고유 ID(`kept:<blockId>`)·라벨·비차단 경고(`tone: "warning"`)·대상(`target: { kind: "block", id: blockId }`)을 반환한다(호스트가 같은 진단 ID를 합치지 않도록 블록별 고유 ID 보장).
   - `body`가 없거나 비정상 구조·32단계 초과 중첩이어도 예외 없이 빈 배열(또는 깊이 내 진단)을 반환한다.
