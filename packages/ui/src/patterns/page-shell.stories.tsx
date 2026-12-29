@@ -4,6 +4,7 @@ import { type ComponentProps, useState } from "react";
 import { expect, fn } from "storybook/test";
 import {
 	Button,
+	Divider,
 	Field,
 	Icon,
 	Input,
@@ -26,6 +27,7 @@ import { LoadMore } from "./load-more.tsx";
 import { LocaleMenu } from "./locale-menu.tsx";
 import { MontiLauncher } from "./monti-launcher.tsx";
 import { PageHeader, PageSection, PageShell } from "./page-shell.tsx";
+import { RailItem, RailLayout } from "./rail-layout.tsx";
 import { SearchInput } from "./search-input.tsx";
 import { StatusBar, StatusBarButton } from "./status-bar.tsx";
 import { Toast } from "./toast.tsx";
@@ -234,7 +236,7 @@ export const Settings: Story = {
 };
 
 export const ContentWidth: Story = {
-	name: "폼 · 구조 화면 · 머리와 탭과 본문이 880px 가운데 열로 묶인다",
+	name: "폼 · 구조 화면 · 머리와 탭과 본문이 왼쪽 기준선에서 시작하는 최대 880px 열로 묶인다",
 	args: {
 		width: "content",
 		header: <PageHeader title="안내" />,
@@ -253,8 +255,65 @@ export const ContentWidth: Story = {
 			(canvasElement.querySelector(`[data-slot="${slot}"]`) as HTMLElement).getBoundingClientRect(),
 		) as [DOMRect, DOMRect];
 		await expect(header.width).toBe(Math.min(880, main.width - 48));
-		await expect(Math.abs(header.left - main.left - (main.right - header.right))).toBeLessThanOrEqual(1);
+		await expect(header.left - main.left).toBe(24);
 		await expect([section.left, section.right]).toEqual([header.left, header.right]);
+	},
+};
+
+const splitSections = (
+	<div className="flex flex-col gap-8 pt-4">
+		<PageSection layout="split" title="사이트">
+			<Field label="사이트 이름">
+				<Input defaultValue="example.dev" />
+			</Field>
+		</PageSection>
+		<Divider />
+		<PageSection
+			layout="split"
+			title="콘텐츠 언어"
+			actions={
+				<Button variant="secondary">
+					<Icon icon={Plus} size="sm" />
+					언어 추가
+				</Button>
+			}
+		>
+			<div className="text-type-control">한국어</div>
+		</PageSection>
+		<RailLayout label="컬렉션" rail={<RailItem active>글</RailItem>}>
+			<p className="m-0 text-type-control">레일이 있는 탭의 상세</p>
+		</RailLayout>
+	</div>
+);
+
+const boxesOf = (root: HTMLElement, slot: string) =>
+	[...root.querySelectorAll(`[data-slot="${slot}"]`)].map((element) => element.getBoundingClientRect());
+
+export const SplitSections: Story = {
+	name: "2단 구역 · 제목은 168px 열에, 본문은 RailLayout의 상세와 같은 세로축에 선다",
+	args: { width: "content", header: <PageHeader title="설정" />, children: splitSections },
+	play: async ({ canvasElement }) => {
+		const [header] = boxesOf(canvasElement, "page-header") as [DOMRect];
+		const titles = boxesOf(canvasElement, "page-section-title");
+		const [detail] = boxesOf(canvasElement, "rail-layout-detail") as [DOMRect];
+		const bodies = boxesOf(canvasElement, "page-section-body");
+		await expect(titles.map(({ left, width }) => [left, width])).toEqual([
+			[header.left, 168],
+			[header.left, 168],
+		]);
+		await expect(bodies.map(({ left, right }) => [left, right])).toEqual([
+			[detail.left, header.right],
+			[detail.left, header.right],
+		]);
+		await expect(bodies[0]?.top).toBe(titles[0]?.top);
+		// 버튼은 제목과 같은 줄의 오른쪽 끝에 서고 본문은 그 아래에 온다.
+		const [actions] = boxesOf(canvasElement, "page-section-actions") as [DOMRect];
+		const title = titles[1] as DOMRect;
+		await expect([actions.right, actions.top + actions.height / 2]).toEqual([
+			header.right,
+			title.top + title.height / 2,
+		]);
+		await expect(bodies[1]?.top).toBe(actions.bottom + 12);
 	},
 };
 
@@ -265,6 +324,24 @@ const NARROW_WINDOW = {
 
 const rectOf = (root: HTMLElement, slot: string) =>
 	(root.querySelector(`[data-slot="${slot}"]`) as HTMLElement).getBoundingClientRect();
+
+export const NarrowSplitSections: Story = {
+	...NARROW_WINDOW,
+	name: "좁은 창 · 2단 구역이 위아래로 접히고 버튼은 제목 줄의 오른쪽 끝에 남는다",
+	args: SplitSections.args,
+	play: async ({ canvasElement }) => {
+		const [header] = boxesOf(canvasElement, "page-header") as [DOMRect];
+		const titles = boxesOf(canvasElement, "page-section-title");
+		const bodies = boxesOf(canvasElement, "page-section-body");
+		await expect(bodies.map(({ left, right }) => [left, right])).toEqual([
+			[header.left, header.right],
+			[header.left, header.right],
+		]);
+		await expect(bodies[0]?.top).toBe((titles[0]?.bottom ?? 0) + 12);
+		const [actions] = boxesOf(canvasElement, "page-section-actions") as [DOMRect];
+		await expect([actions.right, bodies[1]?.top]).toEqual([header.right, actions.bottom + 12]);
+	},
+};
 
 function PanelHost(props: ComponentProps<typeof PageShell>) {
 	const [open, setOpen] = useState(false);

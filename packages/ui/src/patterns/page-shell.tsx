@@ -92,7 +92,7 @@ export function FloatingDock({ children, offsetFloatingBar = false }: FloatingDo
 export interface PageShellProps {
 	/** 왼쪽 사이드바(접혔으면 생략). */
 	sidebar?: ReactNode;
-	/** 폭. 표 · 격자 화면(목록 · 미디어 · 휴지통 · 도구)은 `"full"`, 폼 · 구조 화면(설정)은 머리 · 탭 · 본문을 880px 가운데 열로 묶는 `"content"`. */
+	/** 폭. 표 · 격자 화면(목록 · 미디어 · 휴지통 · 도구)은 `"full"`, 폼 · 구조 화면(설정)은 머리 · 탭 · 본문을 왼쪽 기준선에서 시작하는 최대 880px 열로 묶는 `"content"`. */
 	width?: "full" | "content";
 	/** 흰 판 아래 틀 위 상태 줄(`StatusBar`: 언어 메뉴 · 플러그인 단추 · Monti). */
 	statusBar?: ReactNode;
@@ -194,11 +194,11 @@ export function PageShell({
 								<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
 									<ScrollArea layout="page">
 										{width === "content" ? (
-											// 내용이 880px(`max-w-220`)인 열이다. 본문 칸이 좌우로 덮는 여백(24px씩)까지 품어 928px로 잰다.
+											// 다른 화면과 같은 왼쪽 기준선에서 시작하는, 내용이 최대 880px(`max-w-220`)인 열이다. 본문 칸이 좌우로 덮는 여백(24px씩)까지 품어 928px로 잰다.
 											<div className="-mx-6 flex flex-1 flex-col">
 												<div
 													data-slot="page-shell-column"
-													className="mx-auto flex w-full min-w-0 max-w-232 flex-1 flex-col gap-3 px-6"
+													className="flex w-full min-w-0 max-w-232 flex-1 flex-col gap-3 px-6"
 												>
 													{content}
 												</div>
@@ -337,13 +337,22 @@ export function PageHeader({ title, meta, actions }: PageHeaderProps) {
 export interface PageSectionProps {
 	/** 구역 제목(`이름`, `글 쓰는 방식`, `공개 주소` 등). */
 	title: ReactNode;
-	/** 제목 오른쪽 끝에 서는 버튼 · 도구(`+ 언어 추가`, `되돌리기` · `저장`). */
+	/** 오른쪽 끝에 서는 버튼 · 도구(`+ 언어 추가`, `되돌리기` · `저장`). */
 	actions?: ReactNode;
+	/** `stack`(기본)은 제목 아래에 본문을 쌓고, `split`은 제목을 왼쪽 168px 열에, 본문을 오른쪽 열에 나란히 둔다. */
+	layout?: "stack" | "split";
 	children: ReactNode;
 }
 
-/** 설정 · 도구 화면에서 항목들을 제목과 함께 묶는 세로 구역. */
-export function PageSection({ title, actions, children }: PageSectionProps) {
+/** 설정 · 도구 화면에서 항목들을 제목과 함께 묶는 구역. */
+export function PageSection({ title, actions, layout = "stack", children }: PageSectionProps) {
+	if (layout === "split") {
+		return (
+			<SplitSection title={title} actions={actions}>
+				{children}
+			</SplitSection>
+		);
+	}
 	const heading = (
 		<h2 data-slot="page-section-title" className="m-0 min-w-0 text-type-heading">
 			{title}
@@ -362,6 +371,36 @@ export function PageSection({ title, actions, children }: PageSectionProps) {
 				heading
 			)}
 			{children}
+		</section>
+	);
+}
+
+/** 두 열의 폭 · 사이 · 접히는 조건이 `RailLayout`과 같아, 레일이 있는 화면과 같은 세로축에 선다. 접히면 `stack`과 같은 모습이다. */
+function SplitSection({ title, actions, children }: Omit<PageSectionProps, "layout">) {
+	return (
+		<section data-slot="page-section" data-layout="split" className="@container">
+			<div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-3 lg:@md:grid-cols-[auto_minmax(0,1fr)] lg:@md:gap-x-8">
+				<h2
+					data-slot="page-section-title"
+					className={cn("m-0 min-w-0 text-type-heading lg:@md:w-42", actions && "self-center")}
+				>
+					{title}
+				</h2>
+				{actions ? (
+					<div
+						data-slot="page-section-actions"
+						className="flex min-h-8 min-w-0 flex-wrap items-center justify-end gap-2"
+					>
+						{actions}
+					</div>
+				) : null}
+				<div
+					data-slot="page-section-body"
+					className="col-span-2 flex min-w-0 flex-col gap-3 lg:@md:col-span-1 lg:@md:col-start-2"
+				>
+					{children}
+				</div>
+			</div>
 		</section>
 	);
 }
