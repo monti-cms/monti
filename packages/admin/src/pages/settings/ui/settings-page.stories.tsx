@@ -813,3 +813,31 @@ export const AdmSet28: Story = {
 		expect(await canvas.findByText("복구된 설정 탭")).toBeVisible();
 	},
 };
+
+export const RegressionLanguageArrows: Story = {
+	name: "회귀: 언어 추가 창에서 화살표로 검색칸과 언어들과 직접 코드 입력 사이를 옮기고 Tab은 언어 목록을 한 번에 지난다",
+	render: () => <SettingsStoryHost initialTab={{ kind: "builtin", tab: "languages" }} />,
+	play: async ({ canvas }) => {
+		const popover = await openLanguageAdd(canvas);
+		const search = popover.getByRole("searchbox");
+		await waitFor(() => expect(search).toHaveFocus());
+		const items = popover.getAllByRole("button").filter((item) => item.dataset.slot === "popover-item");
+		const typeCode = popover.getByRole("button", { name: "직접 코드 입력" });
+		const path: [string, HTMLElement | undefined][] = [
+			["{ArrowDown}", items[0]],
+			["{ArrowDown}", items[1]],
+			["{ArrowUp}", items[0]],
+			["{Tab}", typeCode],
+			["{ArrowDown}", search],
+			["{ArrowUp}", typeCode],
+		];
+		for (const [key, target] of path) {
+			await userEvent.keyboard(key);
+			expect(document.activeElement).toBe(target);
+		}
+		await userEvent.type(search, "없는언어");
+		await popover.findByRole("status");
+		await userEvent.keyboard("{ArrowDown}");
+		expect(typeCode).toHaveFocus();
+	},
+};

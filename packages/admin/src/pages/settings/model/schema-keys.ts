@@ -6,6 +6,7 @@ export type KeyProblem = "empty" | "characters" | "numeric" | "reserved" | "dupl
 export type KeyResult = { ok: true; key: string } | { ok: false; reason: KeyProblem };
 
 const RESERVED_COLLECTIONS = [
+	"entry",
 	"templates",
 	"folders",
 	"media",

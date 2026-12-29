@@ -1,7 +1,8 @@
 import { Banner, Button, Divider, Field, Icon, Input, Popover, PopoverItem, SearchInput } from "@monti-cms/ui";
 import { Plus } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type KeyboardEvent, useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { isComposingKey } from "../../../shared/lib/keyboard.ts";
 import { filterLanguageOptions, validateNewLocale } from "../model/language-options.ts";
 
 export interface LanguageAddProps {
@@ -49,6 +50,17 @@ export function LanguageAdd({ open, onOpenChange, serverError, ...props }: Langu
 	);
 }
 
+/** 위아래 화살표로 검색칸 · 언어들 · `직접 코드 입력` 사이를 옮긴다. 끝에서 더 가면 반대쪽 끝으로 돌아온다. */
+function moveWithArrows(event: KeyboardEvent<HTMLElement>) {
+	if ((event.key !== "ArrowDown" && event.key !== "ArrowUp") || isComposingKey(event)) return;
+	const stops = [
+		...event.currentTarget.querySelectorAll<HTMLElement>('input, [data-slot="popover-item"]:not(:disabled)'),
+	];
+	const next = stops.indexOf(event.target as HTMLElement) + (event.key === "ArrowDown" ? 1 : -1);
+	event.preventDefault();
+	stops.at(next % stops.length)?.focus();
+}
+
 type StepProps = Pick<LanguageAddProps, "locales" | "uiLocale" | "pending" | "onAdd">;
 
 function LanguageSearch({ locales, uiLocale, pending, onAdd, onType }: StepProps & { onType: () => void }) {
@@ -56,12 +68,13 @@ function LanguageSearch({ locales, uiLocale, pending, onAdd, onType }: StepProps
 	const [query, setQuery] = useState("");
 	const options = filterLanguageOptions(query, locales, uiLocale);
 	return (
-		<>
+		<search className="flex flex-col gap-2" onKeyDown={moveWithArrows}>
 			<SearchInput autoFocus value={query} onValueChange={setQuery} placeholder={m.search} />
 			<div className="flex max-h-60 flex-col overflow-y-auto">
-				{options.map(({ code, name }) => (
+				{options.map(({ code, name }, index) => (
 					<div key={code} className="shrink-0">
-						<PopoverItem disabled={pending} onClick={() => onAdd(code)}>
+						{/* Tab은 목록을 한 번에 지나 `직접 코드 입력`으로 간다. 목록 안은 화살표로 옮긴다. */}
+						<PopoverItem tabIndex={index === 0 ? undefined : -1} disabled={pending} onClick={() => onAdd(code)}>
 							<span className="min-w-0 flex-1 truncate">{name}</span>
 							<span className="font-mono text-ink-soft text-type-caption">{code}</span>
 						</PopoverItem>
@@ -75,7 +88,7 @@ function LanguageSearch({ locales, uiLocale, pending, onAdd, onType }: StepProps
 			</div>
 			<Divider />
 			<PopoverItem onClick={onType}>{m.typeCode}</PopoverItem>
-		</>
+		</search>
 	);
 }
 

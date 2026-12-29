@@ -74,7 +74,7 @@ export function LanguagesTab({ onNotify }: LanguagesTabProps) {
 	/** `base`는 사용자가 보고 고친 목록이다. 그사이 다른 수정이 먼저 저장됐으면 서버가 `CONFLICT`로 거절한다. */
 	const commitLocales = (base: readonly string[], next: string[], onSaved?: () => void) => {
 		if (!isDev || sameLocales(base, next)) return;
-		write({ locales: next, expected: { locales: [...base] } }, { onSaved, onError: setServerError });
+		void write({ locales: next, expected: { locales: [...base] } }, { onSaved, onError: setServerError });
 	};
 
 	return (

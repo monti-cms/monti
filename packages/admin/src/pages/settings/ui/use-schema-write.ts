@@ -33,7 +33,8 @@ export function useSchemaWrite(onNotify: (message: string) => void) {
 	const mountedRef = useMountedRef();
 	const query = schemaQueries.get(client);
 
-	const write = (update: SchemaUpdate, { onSaved, onConflict, onError }: SchemaWriteHandlers) => {
+	/** 응답을 다 처리하면 풀리는 약속을 돌려준다. 다른 쓰기가 진행 중이면 보내지 않고 바로 풀린다. */
+	const write = async (update: SchemaUpdate, { onSaved, onConflict, onError }: SchemaWriteHandlers): Promise<void> => {
 		const epochAtStart = sessionEpochOf(queryClient);
 		const isStale = () => !isSameActiveSession(queryClient, epochAtStart);
 
@@ -45,7 +46,7 @@ export function useSchemaWrite(onNotify: (message: string) => void) {
 			if (!isStale() && mountedRef.current) onConflict?.(latest);
 		};
 
-		void lock.run(async () => {
+		await lock.run(async () => {
 			if (mountedRef.current) onError(null);
 			try {
 				const updated = await client.schema.update(update);

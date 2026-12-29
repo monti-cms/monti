@@ -1,5 +1,4 @@
 import type { Collection, Field } from "../../../data/types.ts";
-import { canonicalEqual } from "../../../shared/lib/canonical-equal.ts";
 import { type Collections, type ConditionalField, type FieldPlace, fieldAt, withField } from "./schema-edit.ts";
 
 // 읽어 둔 뒤 서버가 바뀌었을 때, 내가 바꾼 것만 최신 스키마 위에 얹는 계산. 바뀐 것이 없으면 내 값 그대로가 된다.
@@ -10,12 +9,18 @@ export interface Edit<T> {
 	mine: T;
 }
 
+/** 이 탭이 폼 밖에서 저장한 것(줄 옮기기): 저장한 기준과 저장된 결과. */
+export interface OwnWrite {
+	from: Collections;
+	to: Collections;
+}
+
 /**
- * 저장할 맵을 얹을 바탕. 서버는 `expected`를 키 순서와 관계없이 견주므로, 지금 맵이 순서만 다르면 충돌 없이 저장된다. 그때
- * 예전 맵 위에 얹으면 그사이 저장한 순서가 되돌아가므로 지금 맵을 쓴다. 값까지 다르면 `expected` 그대로 두어 충돌로 드러난다.
+ * 폼 밖의 저장이 초안과 같은 기준에서 나갔으면 그 결과로 초안의 기준을 옮긴다. 서버가 그 기준이 최신임을 확인하고 받은 저장이라 그사이
+ * 다른 사람의 수정은 없다. 기준이 순서까지 같지 않으면 그대로 두어 충돌로 드러난다.
  */
-export function withLatestOrder(expected: Collections, current: Collections): Collections {
-	return canonicalEqual(expected, current) ? current : expected;
+export function afterOwnWrite(expected: Collections, { from, to }: OwnWrite): Collections {
+	return JSON.stringify(expected) === JSON.stringify(from) ? to : expected;
 }
 
 type MergeRejection = "missing" | "structure";

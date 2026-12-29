@@ -11,7 +11,7 @@ import {
 	usesOfCollection,
 } from "./schema-edit.ts";
 import { suggestSchemaKey, validateBranchName, validateCollectionKey, validateFieldKey } from "./schema-keys.ts";
-import { deletedBranches, isDeletionWidened, mergeFieldEdit, withLatestOrder } from "./schema-merge.ts";
+import { afterOwnWrite, deletedBranches, isDeletionWidened, mergeFieldEdit } from "./schema-merge.ts";
 import { planCollectionEdit, planFieldEdit } from "./schema-save.ts";
 
 const text = (label?: string): Field => ({ type: "text", ...(label && { label }) });
@@ -75,6 +75,22 @@ describe("스키마 키 검사", () => {
 			{ ok: true, key: "summary" },
 			{ ok: true, key: "quote" },
 		]);
+	});
+
+	it("회귀: core의 예약 컬렉션 키와 예약 필드 키를 모두 거절한다", () => {
+		const reservedCollections = [
+			...["entry", "templates", "folders", "media", "media_uses", "loose_files", "admin", "session", "api_keys"],
+			...["migrations", "posts_data", "posts_rels", suggestSchemaKey("Entry")],
+		];
+		const reservedFields = [
+			...["entry_id", "locale", "status", "slug", "published_at", "created_at", "updated_at"],
+			...["translation_seen", "body"],
+		];
+		const accepted = [
+			...reservedCollections.filter((key) => validateCollectionKey(key, {}).ok),
+			...reservedFields.filter((key) => validateFieldKey(key, postsWith({}), { collection: "posts" }).ok),
+		];
+		expect(accepted).toEqual([]);
 	});
 
 	it("ADM-SET-93 충돌 뒤 컬렉션 생성 키 재검증은 최신 스키마에 이미 선점된 컬렉션 키를 거절한다", () => {
@@ -255,16 +271,15 @@ describe("컬렉션 맵 편집", () => {
 });
 
 describe("충돌 뒤 병합", () => {
-	it("회귀: 저장할 바탕은 키 순서만 다르면 지금 맵이고 값이 하나라도 다르면 저장 기준 그대로다", () => {
-		const heroWith = (fields: Branches[string]["fields"]) => postsWith({ hero: conditional({ image: { fields } }) });
-		const expected = postsWith({ title: text("제목"), kind: text() });
-		const moved = postsWith({ kind: text(), title: text("제목") });
-		const edited = postsWith({ kind: text(), title: text("동료 제목") });
-		const nested = heroWith({ file: { type: "media" }, note: { type: "text" } });
-		const nestedMoved = heroWith({ note: { type: "text" }, file: { type: "media" } });
-		expect(withLatestOrder(expected, moved)).toBe(moved);
-		expect(withLatestOrder(expected, edited)).toBe(expected);
-		expect(withLatestOrder(nested, nestedMoved)).toBe(nestedMoved);
+	it("회귀: 폼 밖의 저장은 초안과 순서까지 같은 기준에서 나갔을 때만 초안의 저장 기준을 옮긴다", () => {
+		const from = postsWith({ title: text("제목"), kind: text() });
+		const to = postsWith({ kind: text(), title: text("제목") });
+		expect(afterOwnWrite(structuredClone(from), { from, to })).toBe(to);
+		const others = [
+			postsWith({ kind: text(), title: text("제목") }),
+			postsWith({ title: text("동료 제목"), kind: text() }),
+		];
+		for (const expected of others) expect(afterOwnWrite(expected, { from, to })).toBe(expected);
 	});
 
 	const hero = { collection: "posts", path: "hero" };

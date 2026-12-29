@@ -32,6 +32,7 @@ import { FieldMenu, FieldOutline } from "./field-outline.tsx";
 import { FieldCreatePanel, FieldEditPanel, FieldReadPanel } from "./field-panel.tsx";
 import { useCollectionsEditing } from "./use-collections-editing.tsx";
 import { useExpandedFields } from "./use-expanded-fields.ts";
+import { useReturnFocus } from "./use-return-focus.ts";
 
 export interface CollectionsTabProps {
 	location: CollectionsLocation;
@@ -75,10 +76,19 @@ function CollectionsView({
 	const t = m.settings.collections;
 	const dev = config.data?.dev;
 	const [drafting, setDrafting] = useState(false);
+	const [saving, setSaving] = useState(false);
 	const screen = resolveCollectionsScreen(location, { collections, dev, drafting });
-	const work = useCollectionsEditing({ collections, screen, onNavigate, onNotify, onDirtyChange: setDrafting });
+	const work = useCollectionsEditing({
+		collections,
+		screen,
+		onNavigate,
+		onNotify,
+		onDirtyChange: setDrafting,
+		onSavingChange: setSaving,
+	});
 	const { editing } = work;
-	const leave = useLeaveCheck(leaveGuard, drafting && !editing.pending);
+	// 보내 둔 초안은 떠나도 저장된다. 줄 옮기기 같은 다른 쓰기가 진행 중이면 초안은 아직 보내지 않은 것이다.
+	const leave = useLeaveCheck(leaveGuard, drafting && !saving);
 	const isDev = dev === true;
 
 	const moveTo = screen.kind === "moveTo" ? screen.collection : undefined;
@@ -234,19 +244,22 @@ function FieldsView({
 	const actions = isDev ? work.actions : undefined;
 	const place = openPath === undefined ? undefined : { collection, path: openPath };
 	const close = () => onNavigate({ collection, view: "fields" });
+	const list = useReturnFocus({ panelKey: panel && JSON.stringify(panel), isShellOpen: slot.open });
 	return (
 		<>
-			<FieldOutline
-				collections={collections}
-				collection={collection}
-				openPath={openPath}
-				openField={openField}
-				isExpanded={expanded.has}
-				onToggle={expanded.toggle}
-				onOpen={(path) => (path === openPath ? expanded.expand(path) : onNavigate({ collection, field: path }))}
-				onCreate={(branch) => onNavigate({ collection, new: "field", in: branch })}
-				actions={actions}
-			/>
+			<div {...list}>
+				<FieldOutline
+					collections={collections}
+					collection={collection}
+					openPath={openPath}
+					openField={openField}
+					isExpanded={expanded.has}
+					onToggle={expanded.toggle}
+					onOpen={(path) => (path === openPath ? expanded.expand(path) : onNavigate({ collection, field: path }))}
+					onCreate={(branch) => onNavigate({ collection, new: "field", in: branch })}
+					actions={actions}
+				/>
+			</div>
 			{place && actions ? (
 				<InShell slot={slot}>
 					<FieldEditPanel
@@ -259,7 +272,7 @@ function FieldsView({
 				</InShell>
 			) : place ? (
 				<InShell slot={slot}>
-					<FieldReadPanel collections={collections} place={place} onClose={close} />
+					<FieldReadPanel key={place.path} collections={collections} place={place} onClose={close} />
 				</InShell>
 			) : createIn ? (
 				<InShell slot={slot}>

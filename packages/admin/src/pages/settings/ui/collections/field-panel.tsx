@@ -125,6 +125,7 @@ export function FieldEditPanel({ editing, place, menu, onClose }: FieldPanelProp
 	return (
 		<FloatingPanel
 			title={field?.label || key}
+			takesFocus
 			headerActions={menu}
 			onClose={onClose}
 			footer={
@@ -179,6 +180,7 @@ export function FieldCreatePanel({
 	const branchName = group.branch?.split(".")[1];
 	return (
 		<FloatingPanel
+			takesFocus
 			title={branchName === undefined ? m.newField : m.newFieldIn(branchName)}
 			onClose={onClose}
 			footer={
@@ -239,7 +241,7 @@ export function FieldReadPanel({
 	const field = fieldAt(collections, place);
 	if (field === undefined) return null;
 	return (
-		<FloatingPanel title={field.label || key} onClose={onClose}>
+		<FloatingPanel takesFocus title={field.label || key} onClose={onClose}>
 			<SectionStack>
 				<StackSection>
 					{field.description ? <p className="m-0 text-type-control">{field.description}</p> : null}

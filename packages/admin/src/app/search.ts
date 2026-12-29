@@ -44,15 +44,21 @@ export const signInSearch = z.object({
 /** 설정 탭. `컬렉션` 탭은 탭 안의 자리까지 주소에 담아 제 라우트(`settings/collections`)를 따로 갖는다. */
 export const SETTINGS_TABS = ["site", "languages", "admin"] as const;
 
+/** 필드 · 분기의 자리. 손으로 적은 `?field=true`는 라우터가 참 · 숫자 · `null`로 읽으므로 이름으로 되돌린다. */
+const schemaPath = z.preprocess(
+	(value) => (value === null || typeof value === "boolean" || typeof value === "number" ? String(value) : value),
+	z.string().min(1),
+);
+
 /** `/settings/collections/:collection?view&field&new&in`. 필드 · 분기의 자리는 `hero.영상.url`처럼 점으로 잇는다. */
 export const collectionsSearch = z.object({
 	/** `필드` 보기. 없으면 `기본` 보기. */
 	view: optional(z.enum(["fields"])),
 	/** 오른쪽 패널에 연 필드. */
-	field: optional(z.string().min(1)),
+	field: optional(schemaPath),
 	new: optional(z.enum(["collection", "field"])),
 	/** 새 하위 필드를 넣을 분기. */
-	in: optional(z.string().min(1)),
+	in: optional(schemaPath),
 });
 
 /** 도구 내장 탭. */

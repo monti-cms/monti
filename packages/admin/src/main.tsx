@@ -43,7 +43,13 @@ createRoot(root).render(
 		<MontiAdminDemo api={api} plugins={demoPlugins} />
 		{DevFeedback !== null && (
 			<Suspense fallback={null}>
-				<DevFeedback endpoint="http://localhost:4747" useHashLocation appName="Monti Admin" />
+				{/* 오른쪽 아래는 패널의 `저장`과 Monti 버튼, 왼쪽 아래는 사이드바의 `설정` 자리라 비어 있는 상태 줄 가운데에 둔다. */}
+				<DevFeedback
+					endpoint="http://localhost:4747"
+					useHashLocation
+					appName="Monti Admin"
+					className="right-1/2 bottom-0"
+				/>
 			</Suspense>
 		)}
 	</StrictMode>,

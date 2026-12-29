@@ -11,7 +11,7 @@ import {
 	removeCollection,
 	removeField,
 } from "../../model/schema-edit.ts";
-import { withLatestOrder } from "../../model/schema-merge.ts";
+import type { OwnWrite } from "../../model/schema-merge.ts";
 import { useSchemaWrite } from "../use-schema-write.ts";
 import type { FieldActions } from "./field-outline.tsx";
 import type { CollectionsEditing } from "./use-schema-editor.ts";
@@ -46,28 +46,32 @@ export function useCollectionsEditing({
 	onNavigate,
 	onNotify,
 	onDirtyChange,
+	onSavingChange,
 }: {
 	collections: Collections;
 	screen: CollectionsScreen;
 	onNavigate: NavigateCollections;
 	onNotify: (message: string) => void;
 	onDirtyChange: (dirty: boolean) => void;
+	onSavingChange: (saving: boolean) => void;
 }) {
 	const m = useMessages();
 	const t = m.settings.collections;
 	const { pending, write } = useSchemaWrite(onNotify);
 	const [message, setMessage] = useState<string | null>(null);
+	const [ownWrite, setOwnWrite] = useState<OwnWrite | null>(null);
 	const [removal, setRemoval] = useState<Removal | null>(null);
 
 	const commit = (from: Collections, next: Collections, onSaved?: (updated: Schema) => void) =>
-		write({ collections: next, expected: { collections: from } }, { onSaved, onError: setMessage });
+		void write({ collections: next, expected: { collections: from } }, { onSaved, onError: setMessage });
 
 	const actions: FieldActions = {
 		pending,
 		onMove: (path, delta) => {
 			if (pending || screen.kind !== "fields") return;
 			const next = movePath(collections, screen.collection, path, delta);
-			if (next !== collections) commit(collections, next);
+			if (next === collections) return;
+			commit(collections, next, (updated) => setOwnWrite({ from: collections, to: updated.collections }));
 		},
 		onRemove: (path) => {
 			if (pending || screen.kind !== "fields") return;
@@ -78,14 +82,13 @@ export function useCollectionsEditing({
 	};
 
 	const remove = ({ collections: from, collection, field }: Removal) => {
-		const latest = withLatestOrder(from, collections);
 		if (field !== undefined) {
-			commit(from, removeField(latest, { collection, path: field }), () => {
+			commit(from, removeField(from, { collection, path: field }), () => {
 				if (isInside(screen, field)) onNavigate({ collection, view: "fields" }, { replace: true, force: true });
 			});
 			return;
 		}
-		commit(from, removeCollection(latest, collection), (updated) =>
+		commit(from, removeCollection(from, collection), (updated) =>
 			onNavigate({ collection: Object.keys(updated.collections)[0] }, { replace: true, force: true }),
 		);
 	};
@@ -95,6 +98,8 @@ export function useCollectionsEditing({
 		pending,
 		write,
 		onDirtyChange,
+		onSavingChange,
+		ownWrite,
 		onLateError: setMessage,
 	};
 	const copy = removal?.field === undefined ? t.confirm.collection : t.confirm.field;

@@ -4,6 +4,8 @@ import { createPortal } from "react-dom";
 /** 탭 안에서 화면 틀(`PageShell`)의 자리(오른쪽 패널 · 머리 오른쪽)를 빌려 쓰는 약속. */
 export interface ShellSlot {
 	host: HTMLElement | null;
+	/** 자리가 열려 있는지. */
+	open: boolean;
 	setOpen: (open: boolean) => void;
 }
 
@@ -13,7 +15,7 @@ export function useShellSlot(): { node: ReactNode; slot: ShellSlot } {
 	const [host, setHost] = useState<HTMLElement | null>(null);
 	return {
 		node: open ? <div ref={setHost} className="contents" /> : undefined,
-		slot: { host, setOpen },
+		slot: { host, open, setOpen },
 	};
 }
 

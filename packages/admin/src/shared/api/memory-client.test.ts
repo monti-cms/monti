@@ -672,6 +672,39 @@ describe("설정 · 키 · 템플릿 · 로그인", () => {
 		expect((await client.schema.get({})).locales).toEqual(["ko", "zh-Hans"]);
 	});
 
+	it("회귀: 읽어 둔 뒤 컬렉션·필드·분기·하위 필드의 순서만 바뀌어도 CONFLICT이고, 정의 안의 속성 순서는 보지 않는다", async () => {
+		const client = createMemoryClient();
+		type Collections = Awaited<ReturnType<typeof client.schema.get>>["collections"];
+		const text = { type: "text", label: "글" } as const;
+		const start = {
+			collections: ["posts", "tags"],
+			fields: ["title", "hero"],
+			options: ["a", "b"],
+			subfields: ["x", "y"],
+		};
+		const map = ({ collections, fields, options, subfields }: typeof start): Collections => {
+			const inOrder = <T>(names: string[], itemOf: (name: string) => T) =>
+				Object.fromEntries(names.map((name) => [name, itemOf(name)]));
+			const hero = {
+				type: "conditional",
+				options: inOrder(options, () => ({ fields: inOrder(subfields, () => text) })),
+			} as const;
+			return inOrder(collections, () => ({ fields: inOrder(fields, (name) => (name === "hero" ? hero : text)) }));
+		};
+		for (const part of ["collections", "fields", "options", "subfields"] as const) {
+			const moved = map({ ...start, [part]: start[part].toReversed() });
+			await client.schema.update({ collections: moved });
+			const stale = client.schema.update({ collections: {}, expected: { collections: map(start) } });
+			expect([part, await codeOf(stale)]).toEqual([part, "CONFLICT"]);
+			expect(JSON.stringify((await client.schema.get({})).collections)).toBe(JSON.stringify(moved));
+		}
+		await client.schema.update({ collections: { tags: { label: "태그", body: true, fields: { name: text } } } });
+		const expected = { tags: { fields: { name: { label: "글", type: "text" as const } }, body: true, label: "태그" } };
+		expect((await client.schema.update({ collections: {}, expected: { collections: expected } })).collections).toEqual(
+			{},
+		);
+	});
+
 	it("로그인은 픽스처 관리자의 이메일만 들이고, 로그아웃하면 관리자가 없다", async () => {
 		const client = createMemoryClient();
 		const admin = client.getSnapshot().admin;

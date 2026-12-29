@@ -3,7 +3,7 @@ import type { Schema } from "../../../../data/types.ts";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
 import { type CollectionDraft, type FieldDraft, isChanged } from "../../model/schema-draft.ts";
 import type { Collections } from "../../model/schema-edit.ts";
-import { withLatestOrder } from "../../model/schema-merge.ts";
+import { afterOwnWrite, type OwnWrite } from "../../model/schema-merge.ts";
 import type { DraftErrors, SavePlan } from "../../model/schema-save.ts";
 import { useMountedRef } from "../use-mounted-ref.ts";
 import type { useSchemaWrite } from "../use-schema-write.ts";
@@ -15,6 +15,10 @@ export interface CollectionsEditing {
 	pending: boolean;
 	write: ReturnType<typeof useSchemaWrite>["write"];
 	onDirtyChange: (dirty: boolean) => void;
+	/** 이 폼의 저장이 진행 중인지. 줄 옮기기 같은 다른 쓰기는 세지 않는다. */
+	onSavingChange: (saving: boolean) => void;
+	/** 이 탭이 폼 밖에서 마지막으로 저장한 것. */
+	ownWrite: OwnWrite | null;
 	/** 폼이 닫힌 뒤에 돌아온 오류를 화면 위에 띄운다. */
 	onLateError: (message: string | null) => void;
 }
@@ -27,8 +31,8 @@ interface Edit<D> {
 	/** 고치기 시작할 때의 맵. 무엇을 바꿨는지 여기에 견준다. */
 	base: Collections;
 	/**
-	 * 저장할 때 `expected`로 보낼 맵. 이 초안의 저장이 충돌했을 때만 다시 읽은 최신 맵으로 바뀐다. 줄 옮기기처럼 폼 밖에서
-	 * 저장한 결과로 바꾸면, 그사이 들어온 다른 사람의 수정을 충돌 없이 덮는다.
+	 * 저장할 때 `expected`로 보낼 맵. 이 초안의 저장이 충돌하면 다시 읽은 최신 맵으로, 이 맵을 기준으로 줄을 옮겨 저장했으면 그
+	 * 결과로 바뀐다. 그 밖에 새로 들어온 맵으로 바꾸면 다른 사람의 수정을 충돌 없이 덮는다.
 	 */
 	expected: Collections;
 	written: D;
@@ -39,7 +43,7 @@ interface Edit<D> {
 interface EditorRules<D> {
 	/** 맵에서 이 폼의 저장된 값을 읽는다. 사라졌으면 `undefined`. */
 	read: (collections: Collections) => D | undefined;
-	/** 저장할 맵을 만든다. 받는 `expected`는 지금 화면과 값이 같으면 지금 화면의 키 순서를 따른다. */
+	/** 저장할 맵을 `expected` 위에 만든다. */
 	plan: (edit: Edit<D>, confirmed: Asking | null) => SavePlan;
 	onSaved?: (updated: Schema, written: D) => void;
 }
@@ -55,7 +59,7 @@ const problemsLeft = (errors: DraftErrors, patch: object): DraftErrors => {
  * 저장 기준(`expected`)으로 쓴다. 충돌하면 초안을 둔 채 기준만 최신으로 바꾸고, 사용자가 다시 저장할 때 새로 검사한다.
  */
 export function useSchemaEditor<D extends CollectionDraft | FieldDraft>(
-	{ collections, pending, write, onDirtyChange, onLateError }: CollectionsEditing,
+	{ collections, pending, write, onDirtyChange, onSavingChange, ownWrite, onLateError }: CollectionsEditing,
 	{ read, plan, onSaved }: EditorRules<D>,
 ) {
 	const m = useMessages();
@@ -77,6 +81,16 @@ export function useSchemaEditor<D extends CollectionDraft | FieldDraft>(
 		return () => onDirtyChange(false);
 	}, [dirty, onDirtyChange]);
 
+	const [saving, setSaving] = useState(false);
+	useLayoutEffect(() => {
+		onSavingChange(saving);
+		return () => onSavingChange(false);
+	}, [saving, onSavingChange]);
+
+	useLayoutEffect(() => {
+		if (ownWrite) setEdit((prev) => prev && { ...prev, expected: afterOwnWrite(prev.expected, ownWrite) });
+	}, [ownWrite]);
+
 	useEffect(() => {
 		if (Object.keys(errors).length > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
 	}, [errors]);
@@ -91,7 +105,8 @@ export function useSchemaEditor<D extends CollectionDraft | FieldDraft>(
 
 	const send = (current: Edit<D>, next: Collections) => {
 		setEdit(current);
-		write(
+		setSaving(true);
+		void write(
 			{ collections: next, expected: { collections: current.expected } },
 			{
 				onSaved: (updated) => {
@@ -102,12 +117,12 @@ export function useSchemaEditor<D extends CollectionDraft | FieldDraft>(
 				onConflict: (latest) => setEdit((prev) => prev && { ...prev, expected: latest.collections }),
 				onError: (text) => (mountedRef.current ? setMessage(text) : onLateError(text)),
 			},
-		);
+		).finally(() => setSaving(false));
 	};
 
 	const save = (confirmed: Asking | null) => {
 		if (edit === null || pending) return;
-		const next = plan({ ...edit, expected: withLatestOrder(edit.expected, collections) }, confirmed);
+		const next = plan(edit, confirmed);
 		setErrors(next.kind === "invalid" ? next.errors : {});
 		setMessage(next.kind === "rejected" ? m.settings.collections.problems[next.reason] : null);
 		setAsking(next.kind === "confirmBranches" || next.kind === "confirmBody" ? next : null);

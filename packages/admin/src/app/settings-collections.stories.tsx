@@ -189,6 +189,24 @@ export const AdmApp46: Story = {
 	},
 };
 
+const ODD = postsOf({ true: { type: "relation", label: "짝", to: "tags" } });
+
+export const RegressionLiteralFieldKey: Story = {
+	name: "회귀: 이름이 true인 필드는 참조 링크의 주소로도 손으로 적은 주소로도 그 필드의 패널이 열린다",
+	render: appAt("/settings/collections/tags", { collections: { posts: ODD, tags: TAGS } }),
+	play: async ({ canvas }) => {
+		const link = await canvas.findByRole<HTMLAnchorElement>("link", { name: "글 › 짝" });
+		const fromLink = link.hash.slice(1);
+		for (const path of [fromLink, "/settings/collections/posts?field=true"]) {
+			app.history.push("/settings/collections/tags");
+			await canvas.findByRole("link", { name: "글 › 짝" });
+			app.history.push(path);
+			const panel = await findPanel(canvas, "짝");
+			expect(panel.getByText("true")).toBeVisible();
+		}
+	},
+};
+
 export const AdmApp42: Story = {
 	name: "ADM-APP-42 운영 서버에서 컬렉션 생성 주소로 직접 들어가도 생성 폼을 열지 않고 읽기 전용 기본 보기를 표시한다",
 	render: appAt("/settings/collections?new=collection", { dev: false }),

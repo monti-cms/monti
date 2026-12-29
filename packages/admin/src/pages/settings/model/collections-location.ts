@@ -69,9 +69,21 @@ export function resolveCollectionsScreen(location: CollectionsLocation, situatio
 	return { kind: "fields", collection, panel: panelOf(location, collection, situation) };
 }
 
+/** 라우터는 주소의 값을 JSON으로 읽는다. `true` · `123`처럼 다른 값으로 읽힐 이름은 라우터가 쓰는 대로 따옴표로 감싼다. */
+function searchValue(value: string): string {
+	try {
+		JSON.parse(value);
+		return JSON.stringify(value);
+	} catch {
+		return value;
+	}
+}
+
 /** 관리자 안에서 본 탭 안의 자리. */
 export function collectionsPath({ collection, ...search }: CollectionsLocation): string {
 	const path = `/settings/collections${collection === undefined ? "" : `/${encodeURIComponent(collection)}`}`;
-	const query = Object.entries(search).filter(([, value]) => value !== undefined);
-	return query.length === 0 ? path : `${path}?${new URLSearchParams(query as [string, string][])}`;
+	const query = Object.entries(search).flatMap(([name, value]) =>
+		value === undefined ? [] : [[name, searchValue(value)]],
+	);
+	return query.length === 0 ? path : `${path}?${new URLSearchParams(query)}`;
 }

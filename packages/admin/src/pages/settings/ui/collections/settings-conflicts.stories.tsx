@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { configure, expect, screen, waitFor } from "storybook/test";
+import { configure, expect, screen, userEvent, waitFor } from "storybook/test";
 import type { Schema } from "../../../../data/types.ts";
 import { schemaQueries } from "../../../../entities/schema/api/queries.ts";
 import { bumpSessionEpoch, sessionQueries, signOut } from "../../../../entities/session/api/queries.ts";
@@ -12,6 +12,7 @@ import {
 	fill,
 	findDialog,
 	findPanel,
+	findRow,
 	openField,
 	press,
 	queryRow,
@@ -57,11 +58,10 @@ const LATEST = { posts: heroOf({ image: IMAGE, embed: EMBED }) };
 const refreshSchema = () => rig().queryClient.refetchQueries({ queryKey: schemaQueries.all });
 
 /** `hero` 이름과 분기를 고치는 사이 서버에서 `video`가 `embed`로 바뀌어, 저장이 충돌한 상태까지 간다. */
-async function conflictOnHero(canvas: Canvas, beforeSave?: () => Promise<void>) {
+async function conflictOnHero(canvas: Canvas) {
 	const panel = await openField(canvas, "머리");
 	await fill(panel, "이름", "히어로");
 	rig().editServer(() => LATEST);
-	await beforeSave?.();
 	await press(panel, "분기 추가");
 	await fill(panel, "분기 이름", "quote");
 	await press(panel, "분기 추가");
@@ -74,7 +74,7 @@ export const AdmSet68: Story = {
 	name: "ADM-SET-68 필드 수정 중 충돌이 나면 자동 재시도 없이 최신 스키마를 불러오고 초안과 충돌 안내를 유지한다",
 	render: heroStory,
 	play: async ({ canvas }) => {
-		const panel = await conflictOnHero(canvas, refreshSchema);
+		const panel = await conflictOnHero(canvas);
 		// ADM-SET-68.3
 		await waitFor(() => expect(branchNames(canvas)).toEqual(["image일 때", "embed일 때"]));
 		const { queryClient, client, start, updates } = rig();
@@ -211,6 +211,10 @@ async function moveKindUp(canvas: Canvas) {
 const fieldOrders = () =>
 	[...rig().updates, rig().saved()].map(({ collections }) => Object.keys(collections?.posts?.fields ?? {}));
 
+/** 저장마다 기준으로 보낸 `posts`의 필드 순서. */
+const expectedOrders = () =>
+	rig().updates.map(({ expected }) => Object.keys(expected?.collections?.posts?.fields ?? {}));
+
 export const RegressionMoveThenSaveDraft: Story = {
 	name: "회귀: 필드를 고치는 중에 옮겨 저장한 다른 필드의 순서는 초안을 저장한 뒤에도 유지된다",
 	render: titleAndKind,
@@ -222,7 +226,8 @@ export const RegressionMoveThenSaveDraft: Story = {
 		await waitFor(() => expect(rig().saved().collections.posts?.fields.title?.label).toBe("내 제목"));
 		const moved = ["kind", "title"];
 		expect(fieldOrders()).toEqual([moved, moved, moved]);
-		expect(rig().updates[1]?.expected).toEqual({ collections: rig().start.collections });
+		// 내가 옮긴 것은 다른 사람의 수정이 아니므로 한 번에 저장된다.
+		expect(expectedOrders()).toEqual([["title", "kind"], moved]);
 	},
 };
 
@@ -268,20 +273,26 @@ async function reorderElsewhere(fields: Collections[string]["fields"]) {
 }
 
 export const RegressionReorderThenSaveInfo: Story = {
-	name: "회귀: 컬렉션 기본 보기를 고치는 중에 바뀐 필드 순서는 이름을 저장한 뒤에도 유지된다",
+	name: "회귀: 컬렉션 기본 보기를 고치는 중에 다른 곳에서 필드 순서를 바꿨으면 저장이 충돌하고 다시 저장해도 그 순서가 유지된다",
 	render: collectionsAt({ collection: "posts" }, { collections: { posts: postsOf({ title: TITLE, kind: KIND }) } }),
 	play: async ({ canvas }) => {
 		await fill(canvas, "이름", "새 글");
 		await reorderElsewhere({ kind: KIND, title: TITLE });
 		await press(canvas, "저장");
+		await expect(await canvas.findByText(CONFLICT)).toBeVisible();
+		expect(rig().saved().collections.posts?.label).toBe("글");
+		await press(canvas, "저장");
 		await waitFor(() => expect(rig().saved().collections.posts?.label).toBe("새 글"));
-		expect(fieldOrders()).toEqual(Array(2).fill(["kind", "title"]));
-		expect(rig().updates[0]?.expected).toEqual({ collections: rig().start.collections });
+		expect(expectedOrders()).toEqual([
+			["title", "kind"],
+			["kind", "title"],
+		]);
+		expect(fieldOrders().slice(1)).toEqual(Array(2).fill(["kind", "title"]));
 	},
 };
 
 export const RegressionReorderThenRemove: Story = {
-	name: "회귀: 삭제 확인 창이 열린 동안 바뀐 필드 순서는 다른 필드를 지운 뒤에도 유지된다",
+	name: "회귀: 삭제 확인 창이 열린 동안 다른 곳에서 필드 순서를 바꿨으면 삭제가 충돌하고 다시 지워도 그 순서가 유지된다",
 	render: collectionsAt(
 		{ collection: "posts", view: "fields" },
 		{ collections: { posts: postsOf({ title: TITLE, kind: KIND, hero: HERO }) } },
@@ -291,9 +302,13 @@ export const RegressionReorderThenRemove: Story = {
 		await findDialog();
 		await reorderElsewhere({ kind: KIND, title: TITLE, hero: HERO });
 		await answerDialog("삭제");
+		await expect(await canvas.findByText(CONFLICT)).toBeVisible();
+		expect(rig().saved().collections.posts?.fields).toHaveProperty("hero");
+		await until(() => screen.queryByRole("alertdialog") === null, "확인 창 닫힘");
+		await chooseMenu(canvas, "머리", "삭제");
+		await answerDialog("삭제");
 		await waitFor(() => expect(rig().saved().collections.posts?.fields).not.toHaveProperty("hero"));
-		expect(fieldOrders()).toEqual(Array(2).fill(["kind", "title"]));
-		expect(rig().updates[0]?.expected).toEqual({ collections: rig().start.collections });
+		expect(fieldOrders().slice(1)).toEqual(Array(2).fill(["kind", "title"]));
 	},
 };
 
@@ -362,5 +377,30 @@ export const AdmSet86: Story = {
 		expect(getCount()).toBe(readsBefore);
 		// ADM-SET-86.4
 		expect(canvas.queryByText(SAVED)).toBeNull();
+	},
+};
+
+export const RegressionLeaveWhileMoving: Story = {
+	name: "회귀: 다른 필드를 옮기는 저장이 끝나지 않았어도 고치던 초안을 떠나려 하면 묻고, 초안 자신을 저장하는 중에만 묻지 않는다",
+	render: heldSave(false),
+	play: async ({ canvas }) => {
+		const panel = await openField(canvas, "제목");
+		const input = await fill(panel, "이름", "수정 중");
+		await chooseMenu(canvas, "갈래", "위로");
+		await until(() => gate.getCalls() === 1, "옮기기 요청");
+		await userEvent.click(await findRow(canvas, "갈래"));
+		await answerDialog("취소");
+		await until(() => screen.queryByRole("alertdialog") === null, "확인 창 닫힘");
+		expect([input.isConnected, (input as HTMLInputElement).value]).toEqual([true, "수정 중"]);
+
+		gate.release();
+		await canvas.findByText(SAVED);
+		gate = createPendingGate();
+		await press(panel, "저장");
+		await until(() => gate.getCalls() === 1, "초안 저장 요청");
+		await openField(canvas, "갈래");
+		expect(screen.queryByRole("alertdialog")).toBeNull();
+		gate.release();
+		await waitFor(() => expect(rig().saved().collections.posts?.fields.title?.label).toBe("수정 중"));
 	},
 };
