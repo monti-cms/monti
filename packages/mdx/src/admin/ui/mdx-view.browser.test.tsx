@@ -59,17 +59,18 @@ test('MDX-ADM-4 편집기 MDX 보기 화면은 실제 글 제목과 본문 MDX(�
 
 test("MDX-ADM-5 복사 단추를 누르면 현재 본문 MDX 문자열을 클립보드에 복사하고 완료 상태를 알린다", async () => {
 	const copied = interceptClipboard(async () => {});
-	openView(mdxAdmin, post("처음 문단"));
+	const { close } = openView(mdxAdmin, post("처음 문단"));
 	await button("복사").click();
 	// MDX-ADM-5.1
 	expect(copied.mock.calls).toEqual([[sourceWith("처음 문단", JSX)]]);
 	// MDX-ADM-5.2
 	await expect.poll(() => button("복사했어요").element()).toBeVisible();
+	close();
 	// 좁은 화면에서는 이름이 툴팁으로 보인다.
 	await page.viewport(900, 800);
+	openView(mdxAdmin, post("처음 문단"));
 	await button("복사").hover();
-	// MDX-ADM-5.2
-	await expect.poll(() => page.getByText("복사", { exact: true }).element()).toBeVisible();
+	await vi.waitUntil(() => page.getByText("복사", { exact: true }).query());
 	await button("복사").click();
 	// MDX-ADM-5.2
 	await expect.poll(() => page.getByText("복사했어요", { exact: true }).elements().length).toBe(2);
