@@ -1,57 +1,78 @@
-import { Button } from "@monti-cms/ui";
-import type { ReactNode } from "react";
+import { Button, ConfirmDialog } from "@monti-cms/ui";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import type { SettingsWork } from "./use-settings-work.ts";
 
-// 폼 밖(화면 머리 · 패널 바닥)에 서는 변경 상태와 버튼들. 저장 버튼은 `form`으로 폼과 잇는다.
+// 화면 머리의 저장 버튼들, 저장하기 전에 묻는 창, 새로 만드는 폼의 버튼들.
 
-interface FormActionsProps {
-	/** 저장할 폼의 id. */
-	form: string;
-	dirty: boolean;
-	pending: boolean;
-	size?: "sm" | "md";
-}
-
-function FormActions({
-	form,
-	dirty,
-	pending,
-	size = "md",
-	submit,
-	children,
-}: FormActionsProps & { submit: string; children: ReactNode }) {
+/** 통합 초안의 `되돌리기` · `저장`. 탭을 옮겨도 그대로 선다. */
+export function SaveActions({ work }: { work: SettingsWork }) {
 	const m = useMessages();
+	const { isDirty, pending, creating, revert, save } = work;
 	return (
 		<>
-			{dirty ? <span className="grow text-ink-soft text-type-caption">{m.editor.unsaved}</span> : null}
-			{children}
-			<Button type="submit" form={form} variant="primary" size={size} disabled={!dirty || pending}>
-				{submit}
+			{isDirty ? <span className="text-ink-soft text-type-caption">{m.editor.unsaved}</span> : null}
+			<Button variant="quiet" disabled={!isDirty || pending} onClick={revert}>
+				{m.settings.revert}
+			</Button>
+			<Button variant="primary" disabled={(!isDirty && creating === null) || pending} onClick={save}>
+				{m.settings.save}
 			</Button>
 		</>
 	);
 }
 
-/** 고친 것이 있을 때만 켜지는 `되돌리기` · `저장`. */
-export function SaveActions({ onRevert, ...props }: FormActionsProps & { onRevert: () => void }) {
-	const m = useMessages().settings;
+/** 저장하면 지워지거나 크게 달라지는 것을 한 번에 모아 묻는 창. */
+export function SaveConfirm({ work: { isAsking, asking, answer } }: { work: SettingsWork }) {
+	const m = useMessages();
+	const { title, note, impacts } = m.settings.confirm;
 	return (
-		<FormActions {...props} submit={m.save}>
-			<Button variant="quiet" size={props.size} disabled={!props.dirty || props.pending} onClick={onRevert}>
-				{m.revert}
-			</Button>
-		</FormActions>
+		<ConfirmDialog
+			open={isAsking}
+			onOpenChange={(open) => {
+				if (!open) answer(false);
+			}}
+			title={title}
+			description={note}
+			confirmLabel={m.settings.save}
+			cancelLabel={m.cancel}
+			danger
+			onConfirm={() => answer(true)}
+		>
+			<ul className="m-0 flex list-none flex-col gap-3 p-0">
+				{asking.map(({ kind, name, label, fields }) => (
+					<li key={name} className="flex flex-col gap-0.5">
+						<span className="wrap-anywhere font-medium text-ink text-type-control">{impacts[kind].title(label)}</span>
+						<span className="text-ink-soft text-type-caption">{impacts[kind].note(fields.length)}</span>
+					</li>
+				))}
+			</ul>
+		</ConfirmDialog>
 	);
 }
 
-/** 새로 만드는 폼의 `취소` · `만들기`. */
-export function CreateActions({ onCancel, ...props }: FormActionsProps & { onCancel: () => void }) {
+/** 새로 만드는 폼의 `취소`와 만들기 버튼. 만들기 버튼은 `form`으로 폼과 잇는다. */
+export function CreateActions({
+	form,
+	submit,
+	dirty,
+	pending,
+	onCancel,
+}: {
+	form: string;
+	submit: string;
+	dirty: boolean;
+	pending: boolean;
+	onCancel: () => void;
+}) {
 	const m = useMessages();
 	return (
-		<FormActions {...props} submit={m.settings.collections.createConfirm}>
-			<Button variant="quiet" size={props.size} disabled={props.pending} onClick={onCancel}>
+		<div className="flex justify-end gap-2">
+			<Button variant="quiet" size="sm" disabled={pending} onClick={onCancel}>
 				{m.cancel}
 			</Button>
-		</FormActions>
+			<Button type="submit" form={form} variant="primary" size="sm" disabled={!dirty || pending}>
+				{submit}
+			</Button>
+		</div>
 	);
 }

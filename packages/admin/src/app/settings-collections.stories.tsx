@@ -23,6 +23,7 @@ import {
 	headerActions,
 	press,
 	rowLabels,
+	saveAll,
 	until,
 } from "../fixtures/story-actions.ts";
 import type { AdminClient } from "../shared/api/client.ts";
@@ -308,13 +309,14 @@ export const AdmApp43: Story = {
 };
 
 export const AdmApp33: Story = {
-	name: "ADM-APP-33 설정 컬렉션에서 새 컬렉션을 만들면 사이드바에 즉시 추가된다",
+	name: "ADM-APP-33 설정 컬렉션에서 새 컬렉션을 만들어 저장하면 사이드바에 즉시 추가된다",
 	render: appAt("/settings/collections/posts"),
 	play: async ({ canvas }) => {
 		await press(canvas, "새 컬렉션");
 		await fill(canvas, "이름", "공지");
 		await fill(canvas, "키", "notices");
 		await press(canvas, "만들기");
+		await saveAll(canvas);
 		// ADM-APP-33.1
 		await waitFor(() => expect(sidebarNames()).toContain("공지"));
 		// ADM-APP-33.2
@@ -323,14 +325,16 @@ export const AdmApp33: Story = {
 };
 
 export const AdmApp38: Story = {
-	name: "ADM-APP-38 설정 컬렉션에서 컬렉션을 삭제하면 사이드바에서 즉시 사라진다",
+	name: "ADM-APP-38 설정 컬렉션에서 컬렉션을 삭제해 저장하면 사이드바에서 즉시 사라진다",
 	render: appAt("/settings/collections/tags"),
 	play: async ({ canvas }) => {
 		await press(canvas, "삭제");
-		await answerDialog("삭제");
-		await waitForHref("/settings/collections/posts");
+		await saveAll(canvas);
+		await answerDialog("저장");
 		// ADM-APP-38.1
-		expect([sidebarNames().includes("글"), sidebarNames().includes("태그")]).toEqual([true, false]);
+		await waitFor(() =>
+			expect([sidebarNames().includes("글"), sidebarNames().includes("태그")]).toEqual([true, false]),
+		);
 		// ADM-APP-38.2
 		expect(href()).toBe("/settings/collections/posts");
 	},
@@ -387,7 +391,7 @@ export const AdmApp35: Story = {
 };
 
 export const AdmApp40: Story = {
-	name: "ADM-APP-40 설정 컬렉션 편집 중 세션이 만료되어 확인 창을 취소한 뒤 다른 필드로 옮기면 로그인 화면으로 이동한다",
+	name: "ADM-APP-40 설정 통합 초안 편집 중 세션이 만료되어 확인 창을 취소한 뒤 다른 화면으로 옮기면 로그인 화면으로 이동한다",
 	render: editTitle,
 	play: async ({ canvas }) => {
 		await fill(await findPanel(canvas, "제목"), "이름", "수정 중");
@@ -396,16 +400,13 @@ export const AdmApp40: Story = {
 		await answerDialog("취소");
 		await until(() => screen.queryByRole("alertdialog") === null, "확인 창 닫힘");
 
-		await userEvent.click(await findRow(canvas, "갈래"));
+		await userEvent.click(sidebar().getByRole("button", { name: /^미디어/ }));
 		const before = app.protectedCalls.length;
 		await answerDialog("나가기");
 		await canvas.findByRole("button", { name: "로그인" });
 		const { pathname, search } = app.history.location;
 		// ADM-APP-40.1
-		expect([pathname, new URLSearchParams(search).get("next")]).toEqual([
-			"/sign-in",
-			"/settings/collections/posts?field=kind",
-		]);
+		expect([pathname, new URLSearchParams(search).get("next")]).toEqual(["/sign-in", "/media"]);
 		await new Promise((resolve) => setTimeout(resolve, 200));
 		// ADM-APP-40.2
 		expect(app.protectedCalls.slice(before)).toEqual([]);

@@ -40,7 +40,8 @@ function canonicalCode(code: string): string | null {
 	}
 }
 
-const sameCodeKey = (code: string): string => (canonicalCode(code) ?? code).toLowerCase();
+/** 같은 언어인지 견줄 때 쓰는 이름. 대소문자와 옛 코드의 차이를 없앤다. */
+export const sameCodeKey = (code: string): string => (canonicalCode(code) ?? code).toLowerCase();
 
 /** 새 언어 코드를 검사하고 표준 표기로 고친다. 제어 문자는 앞뒤 공백을 정리하기 전에 거른다. */
 export function validateNewLocale(raw: string, existing: readonly string[]): LocaleValidationResult {

@@ -67,11 +67,28 @@ export async function chooseOption(scope: Canvas, name: string, option: string) 
 	return names;
 }
 
+/** 화면 머리의 `저장`. 사이트 · 언어 · 컬렉션에서 고친 것을 한 번에 저장한다. */
+export const saveAll = (canvas: Canvas) => press(headerActions(canvas), "저장");
+/** 화면 머리의 `되돌리기`. */
+export const revertAll = (canvas: Canvas) => press(headerActions(canvas), "되돌리기");
+
+/** 설정의 `name` 탭으로 옮긴다. */
+export const openTab = async (canvas: Canvas, name: string) =>
+	userEvent.click(await canvas.findByRole("tab", { name }));
+
 export const findDialog = async () => within(await screen.findByRole("alertdialog"));
 
 /** 확인 창에서 `name`을 누르고 창이 닫힐 때까지 기다린다. */
 export async function answerDialog(name: string) {
 	await press(await findDialog(), name);
+}
+
+/** `저장`을 눌렀다가 확인 창에서 취소하고 `되돌리기`를 누른다. */
+export async function cancelSaveAndRevert(canvas: Canvas) {
+	await saveAll(canvas);
+	await answerDialog("취소");
+	await until(() => screen.queryByRole("alertdialog") === null, "확인 창 닫힘");
+	await revertAll(canvas);
 }
 
 /** `언어 추가` 창을 연다. */

@@ -503,6 +503,40 @@ export const en: Messages = {
 		loadErrorTitle: "Could not load settings",
 		readOnly: "Read only",
 		devOnlyNote: "Editable on the development server only.",
+		confirm: {
+			title: "Save these changes?",
+			note: "The changes below take effect as soon as you save.",
+			impacts: {
+				source: {
+					title: (name) => `Make “${name}” the source language`,
+					note: () => "New entries will default to this language. Existing entries keep their current source language.",
+				},
+				locale: {
+					title: (name) => `Remove the “${name}” language`,
+					note: () =>
+						"It will be hidden from the editor and list language selectors. Existing translated entries are not deleted.",
+				},
+				collection: {
+					title: (name) => `Delete the “${name}” collection`,
+					note: () => "Its entries, including those in the trash, are erased and can't be restored.",
+				},
+				body: {
+					title: (name) => `Turn off the body of “${name}”`,
+					note: () => "Every entry's body is erased and can't be restored.",
+				},
+				field: {
+					title: (name) => `Delete the “${name}” field`,
+					note: () => "Its value is erased from every entry and can't be restored.",
+				},
+				branch: {
+					title: (name) => `Delete the “${name}” branch`,
+					note: (fields) =>
+						fields > 0
+							? `${fields} ${fields === 1 ? "sub-field" : "sub-fields"} and all saved values are erased and can't be restored.`
+							: "Entries using this branch need a new choice before publishing.",
+				},
+			},
+		},
 		site: {
 			name: "Site name",
 			namePlaceholder: "Enter site name",
@@ -515,14 +549,8 @@ export const en: Messages = {
 			up: "Move up",
 			down: "Move down",
 			makeSource: "Make source",
-			makeSourceTitle: (name) => `Make “${name}” the source language?`,
-			makeSourceNote: "New entries will default to this language. Existing entries keep their current source language.",
-			makeSourceConfirm: "Make source",
+			sourceKept: (name) => `The source stays “${name}”, which was saved first.`,
 			remove: (name) => `Remove ${name}`,
-			removeTitle: (name) => `Remove “${name}” from languages?`,
-			removeNote:
-				"This language will be hidden from the editor and list language selectors. Existing translated entries are not deleted.",
-			removeConfirm: "Remove",
 			add: "Add language",
 			search: "Search by name or code",
 			searchEmpty: "No matching languages",
@@ -596,6 +624,7 @@ export const en: Messages = {
 					numeric: "Can't be numbers only",
 					reserved: "This key can't be used",
 					duplicate: "Already in use",
+					unsavedRemoval: "Save the deletion first to use this key again",
 					tooLong: "Too long",
 				},
 				option: { empty: "Enter an option", duplicate: "Already added", none: "Add at least one option" },
@@ -605,28 +634,9 @@ export const en: Messages = {
 				missing: "It was deleted in the meantime, so it can't be saved",
 				structure: "Its structure changed in the meantime, so it can't be saved",
 			},
-			confirm: {
-				field: {
-					title: (name) => `Delete the “${name}” field?`,
-					note: "Its value is erased from every entry and can't be restored.",
-				},
-				collection: {
-					title: (name) => `Delete the “${name}” collection?`,
-					note: "Its entries, including those in the trash, are erased and can't be restored.",
-				},
-				body: {
-					title: "Turn off the body?",
-					note: "Every entry's body is erased and can't be restored.",
-					action: "Turn off",
-				},
-				branches: {
-					title: (names) =>
-						`Delete the ${names.map((name) => `“${name}”`).join(", ")} ${names.length === 1 ? "branch" : "branches"}?`,
-					note: (fields) =>
-						fields > 0
-							? `${fields} ${fields === 1 ? "sub-field" : "sub-fields"} and all saved values are erased and can't be restored.`
-							: "Entries using this branch need a new choice before publishing.",
-				},
+			finishCreate: {
+				collection: "Create or cancel the new collection first.",
+				field: "Add or cancel the new field first.",
 			},
 			drag: {
 				instructions: "Use the up and down arrow keys to reorder.",

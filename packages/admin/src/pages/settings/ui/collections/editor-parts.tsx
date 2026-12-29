@@ -1,25 +1,53 @@
-import { Banner, ConfirmDialog, Field, Input, Switch, Textarea } from "@monti-cms/ui";
-import { type ReactNode, useState } from "react";
+import { Banner, Field, Input, Switch, Textarea } from "@monti-cms/ui";
+import { type FormEvent, type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
+import { isComposingKey } from "../../../../shared/lib/keyboard.ts";
 import type { CollectionDraft, FieldDraft } from "../../model/schema-draft.ts";
 import { suggestSchemaKey } from "../../model/schema-keys.ts";
-import type { SchemaEditor } from "./use-schema-editor.ts";
+import type { DraftErrors } from "../../model/schema-save.ts";
+import type { FormEditor } from "../use-settings-work.ts";
 
-// 컬렉션 폼과 필드 폼이 함께 쓰는 칸 · 확인 창.
+// 컬렉션 폼과 필드 폼이 함께 쓰는 칸.
 
 interface EditorProps<D extends CollectionDraft | FieldDraft> {
-	editor: SchemaEditor<D>;
+	editor: FormEditor<D>;
 }
 
-/** 폼의 틀. 폼 밖(화면 머리 · 패널 바닥)에 서는 저장 버튼을 `id`로 잇는다. */
+/** 칸 하나로 보여 줄 수 없는 문제: 항목 전체의 문제와, 만든 뒤에는 칸이 없는 관계 대상. */
+function useItemMessage({ item, to }: DraftErrors, hasTargetField: boolean): string | undefined {
+	const { problems } = useMessages().settings.collections;
+	if (item !== undefined) return item === "duplicate" ? problems.key.duplicate : problems[item];
+	return to !== undefined && !hasTargetField ? problems.target : undefined;
+}
+
+/**
+ * 폼의 틀. 입력칸에서 Enter를 누르거나 폼 밖의 버튼(`id`로 잇는다)을 누르면 `onSubmit`을 부른다. 저장하려다 문제를 찾으면 그 칸으로
+ * 초점을 옮긴다.
+ */
 export function EditorForm<D extends CollectionDraft | FieldDraft>({
-	editor,
+	editor: { errors, attempt },
 	id,
+	hasTargetField = false,
+	onSubmit,
 	children,
-}: EditorProps<D> & { id: string; children: ReactNode }) {
+}: EditorProps<D> & { id?: string; hasTargetField?: boolean; onSubmit: () => void; children: ReactNode }) {
+	const formRef = useRef<HTMLFormElement>(null);
+	const message = useItemMessage(errors, hasTargetField);
+	useEffect(() => {
+		if (attempt > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+	}, [attempt]);
+
+	const submit = (event: FormEvent | KeyboardEvent) => {
+		event.preventDefault();
+		onSubmit();
+	};
+	const handleKeyDown = (event: KeyboardEvent) => {
+		if (event.key !== "Enter" || event.defaultPrevented || isComposingKey(event)) return;
+		if (event.target instanceof HTMLInputElement) submit(event);
+	};
 	return (
-		<form ref={editor.formRef} id={id} className="flex flex-col gap-4" onSubmit={editor.submit} noValidate>
-			{editor.message ? <Banner tone="error">{editor.message}</Banner> : null}
+		<form ref={formRef} id={id} className="flex flex-col gap-4" onSubmit={submit} onKeyDown={handleKeyDown} noValidate>
+			{message ? <Banner tone="error">{message}</Banner> : null}
 			{children}
 		</form>
 	);
@@ -76,28 +104,6 @@ export function BodySwitch({ editor: { draft, pending, change } }: EditorProps<C
 			checked={draft.body}
 			disabled={pending}
 			onCheckedChange={(body) => change({ body })}
-		/>
-	);
-}
-
-/** 저장하면 본문이나 분기의 값이 지워질 때 묻는 창. */
-export function SaveConfirm<D extends CollectionDraft | FieldDraft>({ editor: { asking, answer } }: EditorProps<D>) {
-	const m = useMessages();
-	const { body, branches } = m.settings.collections.confirm;
-	const isBranches = asking?.kind === "confirmBranches";
-	const lost = isBranches ? asking.branches : [];
-	return (
-		<ConfirmDialog
-			open={asking !== null}
-			onOpenChange={(open) => {
-				if (!open) answer(false);
-			}}
-			title={isBranches ? branches.title(lost.map(({ name }) => name)) : body.title}
-			description={isBranches ? branches.note(lost.reduce((sum, { fields }) => sum + fields.length, 0)) : body.note}
-			confirmLabel={isBranches ? m.settings.collections.remove : body.action}
-			cancelLabel={m.cancel}
-			danger
-			onConfirm={() => answer(true)}
 		/>
 	);
 }

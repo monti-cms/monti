@@ -1,54 +1,28 @@
 import { Button, DetailItem, DetailList, Icon, ItemLink, SectionStack, StackSection } from "@monti-cms/ui";
 import { ChevronRight } from "lucide-react";
 import { type MouseEvent, useId } from "react";
-import type { Collection } from "../../../../data/types.ts";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
 import { useHrefOf } from "../../../../shared/lib/admin-address.ts";
 import { type CollectionsLocation, collectionsPath } from "../../model/collections-location.ts";
-import { type CollectionDraft, collectionDraftOf, EMPTY_COLLECTION_DRAFT } from "../../model/schema-draft.ts";
+import { EMPTY_COLLECTION_DRAFT } from "../../model/schema-draft.ts";
 import { type Collections, usesOfCollection } from "../../model/schema-edit.ts";
-import { planCollectionCreate, planCollectionEdit } from "../../model/schema-save.ts";
-import { CreateActions, SaveActions } from "../form-actions.tsx";
-import { InShell, type ShellSlot } from "../shell-slot.tsx";
-import { BodySwitch, EditorForm, IdentityFields, SaveConfirm } from "./editor-parts.tsx";
-import { type CollectionsEditing, useSchemaEditor } from "./use-schema-editor.ts";
+import { planCollectionCreate } from "../../model/schema-save.ts";
+import { CreateActions } from "../form-actions.tsx";
+import type { SettingsWork } from "../use-settings-work.ts";
+import { BodySwitch, EditorForm, IdentityFields } from "./editor-parts.tsx";
+import { useCreateForm } from "./use-create-form.ts";
 
 // 컬렉션의 `기본` 보기와 새 컬렉션 폼.
 
 /** 컬렉션 자체의 값을 고치는 폼. 키는 만든 뒤에 바꿀 수 없어 위의 이름 옆에만 보인다. */
-function InfoForm({
-	editing,
-	collection,
-	headerSlot,
-}: {
-	editing: CollectionsEditing;
-	collection: string;
-	headerSlot: ShellSlot;
-}) {
-	const formId = useId();
-	const editor = useSchemaEditor<CollectionDraft>(editing, {
-		read: (collections) => {
-			const found = collections[collection];
-			return found && collectionDraftOf(collection, found);
-		},
-		plan: ({ base, expected, written }, confirmed) =>
-			planCollectionEdit(expected, collection, {
-				base: base[collection] as Collection,
-				written,
-				bodyConfirmed: confirmed?.kind === "confirmBody",
-			}),
-	});
+function InfoForm({ work, collection }: { work: SettingsWork; collection: string }) {
+	const editor = work.collectionEditor(collection);
+	if (editor === undefined) return null;
 	return (
-		<>
-			<InShell slot={headerSlot}>
-				<SaveActions form={formId} dirty={editor.dirty} pending={editor.pending} onRevert={editor.revert} />
-			</InShell>
-			<EditorForm editor={editor} id={formId}>
-				<IdentityFields editor={editor} />
-				<BodySwitch editor={editor} />
-			</EditorForm>
-			<SaveConfirm editor={editor} />
-		</>
+		<EditorForm editor={editor} onSubmit={work.save}>
+			<IdentityFields editor={editor} />
+			<BodySwitch editor={editor} />
+		</EditorForm>
 	);
 }
 
@@ -68,37 +42,28 @@ function InfoDetails({ collections, collection }: { collections: Collections; co
 }
 
 interface CollectionInfoProps {
-	collections: Collections;
+	work: SettingsWork;
 	collection: string;
-	/** 없으면 읽기 전용이다. */
-	editing?: CollectionsEditing;
 	onNavigate: (next: CollectionsLocation) => void;
 	onRemove: () => void;
-	headerSlot: ShellSlot;
 }
 
 /** `기본` 보기: 컬렉션의 값과 삭제. 다른 컬렉션이 가리키면 지울 수 없고, 가리키는 필드로 가는 링크가 대신 선다. */
-export function CollectionInfo({
-	collections,
-	collection,
-	editing,
-	onNavigate,
-	onRemove,
-	headerSlot,
-}: CollectionInfoProps) {
+export function CollectionInfo({ work, collection, onNavigate, onRemove }: CollectionInfoProps) {
 	const m = useMessages().settings.collections;
+	const { collections, isDev, pending } = work;
 	const uses = usesOfCollection(collections, collection).filter((use) => use.collection !== collection);
-	if (!editing) return <InfoDetails collections={collections} collection={collection} />;
+	if (!isDev) return <InfoDetails collections={collections} collection={collection} />;
 	return (
 		<SectionStack fit="page">
 			<StackSection>
-				<InfoForm editing={editing} collection={collection} headerSlot={headerSlot} />
+				<InfoForm work={work} collection={collection} />
 			</StackSection>
 			<StackSection title={m.removeCollection} layout={uses.length > 0 ? "column" : "row"}>
 				{uses.length > 0 ? (
 					<UseLinks uses={uses} onNavigate={onNavigate} />
 				) : (
-					<Button variant="danger" disabled={editing.pending} onClick={onRemove}>
+					<Button variant="danger" disabled={pending} onClick={onRemove}>
 						{m.remove}
 					</Button>
 				)}
@@ -146,33 +111,36 @@ function UseLinks({
 	);
 }
 
-/** 새 컬렉션 폼. 만들면 그 컬렉션이 열린다. */
+/** 새 컬렉션 폼. 만들면 초안에 들어가고 그 컬렉션이 열린다. */
 export function CollectionCreate({
-	editing,
+	work,
 	onCancel,
 	onCreated,
-	headerSlot,
 }: {
-	editing: CollectionsEditing;
-	headerSlot: ShellSlot;
+	work: SettingsWork;
 	onCancel: () => void;
 	onCreated: (collection: string) => void;
 }) {
+	const m = useMessages().settings.collections;
 	const formId = useId();
-	const editor = useSchemaEditor<CollectionDraft>(editing, {
-		read: () => EMPTY_COLLECTION_DRAFT,
-		plan: ({ expected, written }) => planCollectionCreate(expected, written),
-		onSaved: (_updated, written) => onCreated(written.key.trim()),
+	const { editor, dirty, submit } = useCreateForm(work, EMPTY_COLLECTION_DRAFT, {
+		kind: "collection",
+		plan: planCollectionCreate,
+		onCreated,
 	});
 	return (
-		<>
-			<InShell slot={headerSlot}>
-				<CreateActions form={formId} dirty={editor.dirty} pending={editor.pending} onCancel={onCancel} />
-			</InShell>
-			<EditorForm editor={editor} id={formId}>
+		<div className="flex flex-col gap-6">
+			<EditorForm editor={editor} id={formId} onSubmit={submit}>
 				<IdentityFields editor={editor} withKey />
 				<BodySwitch editor={editor} />
 			</EditorForm>
-		</>
+			<CreateActions
+				form={formId}
+				submit={m.createConfirm}
+				dirty={dirty}
+				pending={editor.pending}
+				onCancel={onCancel}
+			/>
+		</div>
 	);
 }

@@ -7,6 +7,7 @@ import { createStoryQueryClient } from "./story-helpers.ts";
 
 type Collections = Schema["collections"];
 type SchemaUpdate = In<"schema", "update">;
+type ConfigUpdate = In<"config", "update">;
 
 export const TITLE: Field = { type: "text", label: "제목", required: true, max: 80 };
 export const KIND = { type: "select", label: "갈래", options: ["공지", "소식", "후기"] } satisfies Field;
@@ -35,6 +36,8 @@ export interface SchemaRigOptions extends Pick<MemoryClientOptions, "dev" | "fai
 	collections: Collections;
 	/** `schema.update`가 서버에 닿기 전에 부른다. 기다리거나 던질 수 있다. */
 	beforeUpdate?: () => Promise<void> | void;
+	/** `config.update`가 서버에 닿기 전에, 몇 번째 호출인지(1부터)와 함께 부른다. */
+	beforeRename?: (count: number) => void;
 	/** `schema.get`이 서버에 닿기 전에, 몇 번째 호출인지(1부터)와 함께 부른다. */
 	beforeGet?: (count: number) => void;
 }
@@ -46,6 +49,8 @@ export interface SchemaRig {
 	start: Schema;
 	/** `schema.update`가 받은 입력들. */
 	updates: SchemaUpdate[];
+	/** `config.update`가 받은 입력들. */
+	renames: ConfigUpdate[];
 	getCount: () => number;
 	/** 서버가 지금 지닌 스키마. */
 	saved: () => Schema;
@@ -73,17 +78,25 @@ function spySchema(
 }
 
 export function createSchemaRig(options: SchemaRigOptions): SchemaRig {
-	const { collections, beforeUpdate: _update, beforeGet: _get, ...memory } = options;
+	const { collections, beforeUpdate: _update, beforeRename, beforeGet: _get, ...memory } = options;
 	const client = createMemoryClient({ dev: true, ...memory });
 	const start = schemaOf(collections);
 	client.updateSnapshot((prev) => ({ ...prev, schema: structuredClone(start) }));
 	const calls = { updates: [] as SchemaUpdate[], gets: 0 };
 	Object.assign(client.schema, spySchema({ ...client.schema }, calls, options));
+	const renames: ConfigUpdate[] = [];
+	const { update: rename } = client.config;
+	client.config.update = async (input) => {
+		renames.push(input);
+		beforeRename?.(renames.length);
+		return rename(input);
+	};
 	return {
 		client,
 		queryClient: createStoryQueryClient(),
 		start,
 		updates: calls.updates,
+		renames,
 		getCount: () => calls.gets,
 		saved: () => client.getSnapshot().schema,
 		editServer: (change) =>

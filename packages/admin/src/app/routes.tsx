@@ -284,7 +284,7 @@ const routeTree = root.addChildren([
 		entry,
 		media,
 		trash,
-		...settingsRoutes,
+		settingsRoutes,
 		...toolsRoutes,
 		pluginPageRoute,
 		pluginFallbackRoute,

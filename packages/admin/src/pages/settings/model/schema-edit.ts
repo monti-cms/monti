@@ -27,12 +27,24 @@ export function splitPlace({ collection, path }: FieldPlace): { group: FieldGrou
 	return { group: { collection, branch: path.slice(0, at) }, key: path.slice(at + 1) };
 }
 
+/** 자리를 이름 하나로 적는다. 키에는 점을 쓸 수 없어 되돌려 읽을 수 있다. 컬렉션의 자리는 그 키다. */
+export function placeId({ collection, path }: FieldPlace): string {
+	return `${collection}.${path}`;
+}
+
+/** 자리의 이름을 되돌려 읽는다. `path`가 없으면 컬렉션이다. */
+export function placeOfId(id: string): { collection: string; path?: string } {
+	const at = id.indexOf(".");
+	return at < 0 ? { collection: id } : { collection: id.slice(0, at), path: id.slice(at + 1) };
+}
+
 /** 모인 곳 안의 키를 주소에 쓰는 자리 이름으로 잇는다. */
 export function pathIn(branch: string | undefined, key: string): string {
 	return branch === undefined ? key : `${branch}.${key}`;
 }
 
-function own<T>(record: Readonly<Record<string, T>> | undefined, key: string): T | undefined {
+/** 제 것인 값. 물려받은 이름(`constructor`)은 없는 것으로 본다. */
+export function own<T>(record: Readonly<Record<string, T>> | undefined, key: string): T | undefined {
 	return record !== undefined && Object.hasOwn(record, key) ? record[key] : undefined;
 }
 

@@ -32,7 +32,7 @@ function isRejected(basePath: string): boolean {
 }
 
 describe("createAdminBrowserHistory", () => {
-	it("ADM-APP-61 createAdminBrowserHistory와 basePath 정규화는 안전하지 않은 basePath를 거절하고, 경로·쿼리가 같은 호스트 replaceState에는 알림을 보내지 않으며, 변경은 마이크로태스크로 반영하고 pushState 경합과 destroy() 정리를 보장한다", async () => {
+	it("ADM-APP-61 <code>createAdminBrowserHistory</code>와 <code>basePath</code> 정규화는 안전하지 않은 <code>basePath</code>를 거절하고, 경로·쿼리가 같은 호스트 <code>replaceState</code>에는 알림을 보내지 않으며, 변경은 마이크로태스크로 반영하고 <code>pushState</code> 경합과 <code>destroy()</code> 정리를 보장한다", async () => {
 		// ADM-APP-61.1
 		expect(["/admin/", "", "/"].map(normalizeAdminBasePath)).toEqual(["/admin", "", ""]);
 		// ADM-APP-61.1

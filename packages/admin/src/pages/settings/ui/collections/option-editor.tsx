@@ -7,7 +7,7 @@ import { SortableArea, useSortableItem } from "../../../../shared/ui/sortable.ts
 import { type FieldDraft, takePending } from "../../model/schema-draft.ts";
 import { moveName, removeName } from "../../model/schema-edit.ts";
 import type { DraftErrors } from "../../model/schema-save.ts";
-import type { SchemaEditor } from "./use-schema-editor.ts";
+import type { FormEditor } from "../use-settings-work.ts";
 
 type ListKind = "option" | "branch";
 
@@ -47,7 +47,7 @@ function OptionItem({
 	);
 }
 
-/** 선택지나 분기의 이름 목록: 끌거나 화살표로 옮기고, ×로 빼고, 아래 칸에서 더한다. 저장은 폼이 한다. */
+/** 선택지나 분기의 이름 목록: 끌거나 화살표로 옮기고, ×로 빼고, 아래 칸에서 더한다. */
 export function OptionEditor({
 	kind,
 	keepsLast,
@@ -56,7 +56,7 @@ export function OptionEditor({
 	kind: ListKind;
 	/** 이미 있는 필드라 하나는 남겨야 하는지. */
 	keepsLast: boolean;
-	editor: SchemaEditor<FieldDraft>;
+	editor: FormEditor<FieldDraft>;
 }) {
 	const m = useMessages();
 	const t = m.settings.collections;
@@ -94,6 +94,7 @@ export function OptionEditor({
 						<Field error={problem}>
 							<div className="flex items-center gap-2">
 								<Input
+									size="sm"
 									aria-label={t[kind].name}
 									autoComplete="off"
 									// 방금 누른 `추가` 자리에 선 칸이라 바로 적을 수 있게 한다.
@@ -103,7 +104,7 @@ export function OptionEditor({
 									onChange={(event) => change({ pending: event.target.value })}
 									onKeyDown={handleKeyDown}
 								/>
-								<Button disabled={pending} onClick={add}>
+								<Button size="sm" disabled={pending} onClick={add}>
 									{t[kind].add}
 								</Button>
 							</div>

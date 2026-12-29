@@ -10,7 +10,7 @@ import { configQueries } from "../entities/schema/api/queries.ts";
 import { sessionQueries } from "../entities/session/api/queries.ts";
 import { idOf } from "../fixtures/builders.ts";
 import { mdxPlugin } from "../fixtures/plugins.tsx";
-import { openLanguageAdd, pickLanguage } from "../fixtures/story-actions.ts";
+import { headerActions, pickLanguage, saveAll } from "../fixtures/story-actions.ts";
 import { createPendingGate, ignoreCaughtError } from "../fixtures/story-helpers.ts";
 import { AdminClientError } from "../shared/api/client.ts";
 import { createMemoryClient, type MemoryClient } from "../shared/api/memory-client.ts";
@@ -1000,13 +1000,18 @@ export const RegressionLanguageLockSurvivesTabSwitch: Story = {
 	},
 	play: async ({ canvas, canvasElement }) => {
 		await pickLanguage(canvas, "일본", "일본어 ja");
+		await saveAll(canvas);
 		await userEvent.click(canvas.getByRole("tab", { name: "사이트" }));
 		await canvas.findByRole("textbox", { name: "사이트 이름" });
 		await userEvent.click(canvas.getByRole("tab", { name: "언어" }));
-		const popover = await openLanguageAdd(canvas);
-		expect(popover.getByRole("button", { name: "포르투갈어 pt" })).toBeDisabled();
+		const save = headerActions(canvas).getByRole("button", { name: "저장" });
+		expect([
+			save.matches(":disabled"),
+			(await canvas.findByRole("button", { name: "언어 추가" })).matches(":disabled"),
+		]).toEqual([true, true]);
 		regLangLockRelease?.();
-		await waitFor(() => expect(canvasElement.querySelector('[data-locale="ja"]')).not.toBeNull());
+		await canvas.findByText("설정을 저장했어요");
+		expect(canvasElement.querySelector('[data-locale="ja"]')).not.toBeNull();
 		expect(regLangLockCalls).toBe(1);
 	},
 };
@@ -1053,6 +1058,7 @@ export const RegressionLateLanguageWriteAfterSignOutDoesNotResurrectCache: Story
 	play: async ({ canvas }) => {
 		const queryClient = (window as unknown as { __regLateQueryClient?: QueryClient }).__regLateQueryClient;
 		await pickLanguage(canvas, "일본", "일본어 ja");
+		await saveAll(canvas);
 		await userEvent.click(canvas.getByRole("tab", { name: "관리자" }));
 		await userEvent.click(await canvas.findByRole("button", { name: "로그아웃" }));
 		await waitFor(() =>
@@ -1098,7 +1104,9 @@ export const RegressionLanguageUpdatePreservesServerAddedCollection: Story = {
 			},
 		}));
 		await pickLanguage(canvas, "일본", "일본어 ja");
-		await waitFor(() => expect(canvasElement.querySelector('[data-locale="ja"]')).not.toBeNull());
+		await saveAll(canvas);
+		await canvas.findByText("설정을 저장했어요");
+		expect(canvasElement.querySelector('[data-locale="ja"]')).not.toBeNull();
 		expect(Object.keys(regPreserveServerCollection?.getSnapshot().schema.collections ?? {})).toContain("products");
 	},
 };
@@ -1117,7 +1125,7 @@ function createDeferredForbiddenLocaleClient(onRelease: (release: () => void) =>
 
 let regTabFailRelease: (() => void) | null = null;
 export const RegressionLanguageFailureToastAfterTabSwitch: Story = {
-	name: "회귀: 언어 저장 중 다른 설정 탭을 다녀온 뒤 서버가 거절하면 오류 토스트를 표시한다",
+	name: "회귀: 언어 저장 중 다른 설정 탭을 다녀온 뒤 서버가 거절하면 오류 안내를 표시한다",
 	render: () => {
 		const [client] = useState(() =>
 			createDeferredForbiddenLocaleClient((release) => {
@@ -1128,6 +1136,7 @@ export const RegressionLanguageFailureToastAfterTabSwitch: Story = {
 	},
 	play: async ({ canvas }) => {
 		await pickLanguage(canvas, "일본", "일본어 ja");
+		await saveAll(canvas);
 		await userEvent.click(canvas.getByRole("tab", { name: "사이트" }));
 		await canvas.findByRole("textbox", { name: "사이트 이름" });
 		await userEvent.click(canvas.getByRole("tab", { name: "언어" }));
@@ -1139,7 +1148,7 @@ export const RegressionLanguageFailureToastAfterTabSwitch: Story = {
 
 let regPluginTabFailRelease: (() => void) | null = null;
 export const RegressionLanguageFailureToastAfterPluginTabSwitch: Story = {
-	name: "회귀: 언어 저장 중 플러그인 설정 탭을 다녀온 뒤 서버가 거절해도 오류 토스트가 표시된다",
+	name: "회귀: 언어 저장 중 플러그인 설정 탭으로 옮긴 뒤 서버가 거절해도 오류 토스트가 뜨고 돌아오면 초안이 남아 있다",
 	render: () => {
 		const [plugin] = useState(() =>
 			defineAdminPlugin({
@@ -1156,12 +1165,13 @@ export const RegressionLanguageFailureToastAfterPluginTabSwitch: Story = {
 	},
 	play: async ({ canvas }) => {
 		await pickLanguage(canvas, "일본", "일본어 ja");
+		await saveAll(canvas);
 		await userEvent.click(canvas.getByRole("tab", { name: "검색" }));
 		await canvas.findByText("검색 설정");
-		await userEvent.click(canvas.getByRole("tab", { name: "언어" }));
-		await canvas.findByRole("button", { name: "언어 추가" });
 		regPluginTabFailRelease?.();
 		expect(await canvas.findByText("이 일을 할 권한이 없어요.")).toBeVisible();
+		await userEvent.click(canvas.getByRole("tab", { name: "언어" }));
+		await waitFor(() => expect(headerActions(canvas).getByRole("button", { name: "저장" })).toBeEnabled());
 	},
 };
 

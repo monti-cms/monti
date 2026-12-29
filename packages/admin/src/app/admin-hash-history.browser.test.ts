@@ -8,7 +8,7 @@ afterEach(() => {
 });
 
 describe("createAdminHashHistory", () => {
-	it("ADM-APP-57 createAdminHashHistory는 해시 안 경로와 쿼리가 바뀌지 않은 호스트 window.history.replaceState 호출에는 구독자에게 알림을 보내지 않고, 해시 변경은 커밋 이후 마이크로태스크로 안전하게 반영하며 대기 중인 관리자 이동을 덮어쓰지 않는다", async () => {
+	it("ADM-APP-57 <code>createAdminHashHistory</code>는 해시 안 경로와 쿼리가 바뀌지 않은 호스트 <code>window.history.replaceState</code> 호출에는 구독자에게 알림을 보내지 않고, 해시 변경은 커밋 이후 마이크로태스크로 안전하게 반영하며 대기 중인 관리자 이동을 덮어쓰지 않는다", async () => {
 		window.history.replaceState(null, "", "#/media?folder=a");
 		const original = window.history.replaceState;
 		const history = createAdminHashHistory();

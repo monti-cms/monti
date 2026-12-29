@@ -1,4 +1,5 @@
 import type { Field } from "../../../data/types.ts";
+import { sameCodeKey } from "./language-options.ts";
 
 // 설정 화면의 순수 계산 규칙: 언어 목록 편집과 스키마 필드 읽기 요약.
 
@@ -45,6 +46,33 @@ export function makeSourceLocale(locales: readonly string[], code: string): stri
 export function removeLocale(locales: readonly string[], code: string): string[] {
 	if (locales.length <= 1 || locales[0] === code || !locales.includes(code)) return [...locales];
 	return locales.filter((item) => item !== code);
+}
+
+export interface MergedLocales {
+	locales: string[];
+	/** 서버가 바꾼 원문이 내가 정한 원문이나 내가 뺀 언어와 부딪혀 서버의 것을 남겼는지. */
+	sourceConflict: boolean;
+}
+
+/**
+ * 읽어 둔 뒤 서버가 바뀐 언어 목록에 내 편집을 얹는다. 서버가 뺀 언어는 되살리지 않고, 양쪽이 더한 언어는 모두 남긴다. 원문은 서버가
+ * 바꿨으면 서버의 것을, 아니면 내가 정한 것을 따른다. 보조 언어는 내 순서로 서고 서버가 더한 것이 그 뒤에 선다.
+ */
+export function mergeLocales(
+	latest: readonly string[],
+	{ base, mine }: { base: readonly string[]; mine: readonly string[] },
+): MergedLocales {
+	const [serverSource = "", mySource = ""] = [latest[0], mine[0]];
+	const has = (codes: readonly string[], code: string) => codes.some((item) => sameCodeKey(item) === sameCodeKey(code));
+	const isChangedByServer = serverSource !== base[0];
+	const kept = mine.filter((code) => has(latest, code) || !has(base, code));
+	const added = latest.filter((code) => !has(base, code) && !has(mine, code));
+	const source = isChangedByServer || !kept.includes(mySource) ? serverSource : mySource;
+	const isOverruled = (mySource !== base[0] && mySource !== serverSource) || !has(mine, serverSource);
+	return {
+		locales: [source, ...[...kept, ...added].filter((code) => sameCodeKey(code) !== sameCodeKey(source))],
+		sourceConflict: isChangedByServer && isOverruled,
+	};
 }
 
 function describeField(key: string, field: Field): DescribedField {

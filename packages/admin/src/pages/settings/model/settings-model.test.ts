@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Field } from "../../../data/types.ts";
 import { filterLanguageOptions, localeDisplayName, validateNewLocale } from "./language-options.ts";
-import { addLocale, describeCollectionFields, makeSourceLocale, moveLocale, removeLocale } from "./settings-model.ts";
+import {
+	addLocale,
+	describeCollectionFields,
+	makeSourceLocale,
+	mergeLocales,
+	moveLocale,
+	removeLocale,
+} from "./settings-model.ts";
 
 const valid = (code: string) => JSON.stringify({ ok: true, code });
 const INVALID = JSON.stringify({ ok: false, reason: "invalid" });
@@ -41,6 +48,33 @@ describe("설정 언어 목록 계산", () => {
 		expect(next).toEqual(["ko", "ja"]);
 		// ADM-SET-42.2
 		expect(locales).toEqual(["ko", "en", "ja"]);
+	});
+
+	it("ADM-SET-115 언어 충돌 3-way 병합은 보조 언어 상대 순서와 서버 증감을 함께 보존하고 서버 원문 변경과 사용자 제거가 충돌하면 서버 원문을 유지한다", () => {
+		const reordered = mergeLocales(["ko", "en", "ja", "fr"], { base: ["ko", "en", "ja"], mine: ["ko", "ja", "en"] });
+		// ADM-SET-115.1
+		expect(reordered.locales).toEqual(["ko", "ja", "en", "fr"]);
+		const contested = mergeLocales(["en", "ko", "ja"], { base: ["ko", "en", "ja"], mine: ["ja", "ko"] });
+		// ADM-SET-115.2
+		expect(contested).toEqual({ locales: ["en", "ja", "ko"], sourceConflict: true });
+		const removed = mergeLocales(["ko"], { base: ["ko", "en"], mine: ["ko", "en", "ja"] });
+		// ADM-SET-115.3
+		expect(removed.locales).toEqual(["ko", "ja"]);
+	});
+
+	it("회귀: 원문으로 정한 언어를 서버가 뺐으면 원문을 서버의 것으로 두고, 서버가 그대로면 내가 정한 원문을 따른다", () => {
+		const base = ["ko", "en", "ja"];
+		expect([
+			mergeLocales(["ko", "en"], { base, mine: ["ja", "en"] }),
+			mergeLocales(["ko", "en", "ja", "fr"], { base, mine: ["ja", "ko", "en"] }),
+			mergeLocales(["en", "ko", "ja"], { base, mine: ["ko", "ja", "en"] }),
+			mergeLocales(["ko", "en", "FR"], { base: ["ko", "en"], mine: ["ko", "en", "fr"] }),
+		]).toEqual([
+			{ locales: ["ko", "en"], sourceConflict: false },
+			{ locales: ["ja", "ko", "en", "fr"], sourceConflict: false },
+			{ locales: ["en", "ko", "ja"], sourceConflict: false },
+			{ locales: ["ko", "en", "fr"], sourceConflict: false },
+		]);
 	});
 
 	it("ADM-SET-32 비어 있거나 공백만 있는 언어 코드는 거절하고 정상 BCP-47 코드는 공백 정리와 대소문자 정규화를 적용한다", () => {

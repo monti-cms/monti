@@ -6,6 +6,7 @@ import {
 	answerDialog,
 	branchNames,
 	type Canvas,
+	cancelSaveAndRevert,
 	fill,
 	findDialog,
 	findPanel,
@@ -15,6 +16,7 @@ import {
 	press,
 	queryRow,
 	rowLabels,
+	saveAll,
 } from "../../../../fixtures/story-actions.ts";
 import { AdminClientError } from "../../../../shared/api/client.ts";
 import { collectionsAt, collectionsUpdate, detailsIn, rig } from "./collections-story-rig.tsx";
@@ -194,7 +196,7 @@ export const AdmSet80: Story = {
 };
 
 export const AdmSet45: Story = {
-	name: "ADM-SET-45 개발 서버에서 새 컬렉션을 만들어 저장하면 컬렉션 목록에 추가되고 해당 컬렉션이 열린다",
+	name: "ADM-SET-45 개발 서버에서 새 컬렉션을 초안에 만들고 상단 저장으로 저장하면 컬렉션 목록에 추가되고 해당 컬렉션이 열린다",
 	render: collectionsAt({ collection: "posts" }, { collections: { posts: POSTS } }),
 	play: async ({ canvas }) => {
 		await press(canvas, "새 컬렉션");
@@ -204,6 +206,7 @@ export const AdmSet45: Story = {
 		const body = canvas.getByRole("switch", { name: "본문 사용" });
 		if (body.getAttribute("aria-checked") !== "true") await userEvent.click(body);
 		await press(canvas, "만들기");
+		await saveAll(canvas);
 		const notices = { label: "공지", description: "안내 글", body: true, fields: {} };
 		// ADM-SET-45.1
 		await waitFor(() => expect(rig().updates).toStrictEqual([collectionsUpdate((map) => ({ ...map, notices }))]));
@@ -334,7 +337,7 @@ export const AdmSet47: Story = {
 
 async function turnBodyOff(canvas: Canvas) {
 	await userEvent.click(await canvas.findByRole("switch", { name: "본문 사용" }));
-	await press(canvas, "저장");
+	await saveAll(canvas);
 	return findDialog();
 }
 
@@ -360,7 +363,7 @@ export const AdmSet49: Story = {
 	render: postsInfo,
 	play: async ({ canvas }) => {
 		await turnBodyOff(canvas);
-		await answerDialog("끄기");
+		await answerDialog("저장");
 		await waitFor(() => {
 			const [update] = rig().updates;
 			// ADM-SET-49.1
@@ -386,24 +389,25 @@ const NESTED_TAGS = {
 const tagsInfo = collectionsAt({ collection: "tags" }, { collections: { posts: POSTS, tags: NESTED_TAGS } });
 
 export const AdmSet50: Story = {
-	name: "ADM-SET-50 다른 컬렉션에서 쓰지 않는 컬렉션은 자기참조 관계가 있어도 삭제 확인 대화창을 열고 취소하면 그대로 남는다",
+	name: "ADM-SET-50 다른 컬렉션에서 쓰지 않는 컬렉션은 자기참조 관계가 있어도 초안 삭제 뒤 저장 확인 창에서 취소하면 서버에 반영되지 않고 되돌리기로 복원할 수 있다",
 	render: tagsInfo,
 	play: async ({ canvas }) => {
 		await press(canvas, "삭제");
-		await answerDialog("취소");
+		await cancelSaveAndRevert(canvas);
 		// ADM-SET-50.1
 		expect(rig().updates).toEqual([]);
 		// ADM-SET-50.2
-		await waitFor(() => expect(barItems(canvas)).toEqual(["글", "태그 (지금)"]));
+		await waitFor(() => expect(barItems(canvas)).toEqual(["글 (지금)", "태그"]));
 	},
 };
 
 export const AdmSet51: Story = {
-	name: "ADM-SET-51 다른 컬렉션에서 쓰지 않는 컬렉션은 자기참조 관계가 있어도 삭제 확인 대화창에서 승인하면 스키마에서 제거된다",
+	name: "ADM-SET-51 다른 컬렉션에서 쓰지 않는 컬렉션은 자기참조 관계가 있어도 초안 삭제 뒤 상단 저장 확인 대화창에서 승인하면 스키마에서 제거된다",
 	render: tagsInfo,
 	play: async ({ canvas }) => {
 		await press(canvas, "삭제");
-		await answerDialog("삭제");
+		await saveAll(canvas);
+		await answerDialog("저장");
 		// ADM-SET-51.1
 		await waitFor(() => expect(rig().updates).toStrictEqual([collectionsUpdate(() => ({ posts: POSTS }))]));
 		// ADM-SET-51.2

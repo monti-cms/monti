@@ -379,7 +379,7 @@ const fakeTab = () => ({ opener: window as Window | null, location: { replace: f
 let failSave = false;
 let preview56: ReturnType<typeof createPreviewServer>;
 export const OpensPreviewFromConfig: Story = {
-	name: "ADM-APP-56 config.get의 previewCollections에 포함된 컬렉션 편집기에서는 미리보기 버튼이 자동으로 표시되어 클릭 시 탭을 먼저 확보한 뒤 변경 저장 완료 후 <baseUrl>/preview?id=<id>&locale=<locale>로 이동하고, 포함되지 않은 컬렉션에서는 버튼이 숨겨진다",
+	name: "ADM-APP-56 <code>config.get</code>의 <code>previewCollections</code>에 포함된 컬렉션 편집기에서는 <code>미리보기</code> 버튼이 자동으로 표시되어 클릭 시 탭을 먼저 확보한 뒤 변경 저장 완료 후 <code>&lt;baseUrl&gt;/preview?id=&lt;id&gt;&amp;locale=&lt;locale&gt;</code>로 이동하고, 포함되지 않은 컬렉션에서는 버튼이 숨겨진다",
 	beforeEach: () => {
 		preview56 = createPreviewServer("/cms/api", { previewCollections: ["posts"] });
 		failSave = false;
@@ -467,7 +467,7 @@ export const RegressionPreviewsNewEntry: Story = {
 
 let preview59: ReturnType<typeof createPreviewServer>;
 export const HidesPreviewWithoutConfig: Story = {
-	name: "ADM-APP-59 config.get 응답에 previewCollections가 없으면 편집기가 정상 열리고 미리보기 버튼은 숨겨진다",
+	name: "ADM-APP-59 <code>config.get</code> 응답에 <code>previewCollections</code>가 없으면 편집기가 정상 열리고 미리보기 버튼은 숨겨진다",
 	beforeEach: () => {
 		preview59 = createPreviewServer("/api", {});
 		goTo(`/admin/c/posts/${preview59.id}`);
@@ -775,7 +775,7 @@ export const MovesByBrowserPath: Story = {
 
 let server62: StoryServer;
 export const ReturnsToPathAfterSignIn: Story = {
-	name: "ADM-APP-62 미인증 상태로 브라우저 경로의 보호 화면에 진입하면 라우터 상대 next로 로그인 화면에 갔다가 원래 경로와 폴더로 replace 복귀한다",
+	name: "ADM-APP-62 미인증 상태로 브라우저 경로의 보호 화면에 진입하면 라우터 상대 <code>next</code>로 로그인 화면에 갔다가 원래 경로와 폴더로 <code>replace</code> 복귀한다",
 	beforeEach: () => {
 		goTo("/before");
 		window.history.pushState(null, "", "/admin/media?folder=f1");
@@ -821,7 +821,7 @@ export const ReturnsToPathAfterSignIn: Story = {
 let oldPath: StoryServer;
 let newPath: StoryServer;
 export const IsolatesPreviousBasePath: Story = {
-	name: "ADM-APP-63 MontiAdmin의 basePath가 바뀌어 다시 렌더링되면 새 세션 확인 전 이전 화면과 보호 호출을 차단하고 뒤늦은 이전 응답을 격리한 채 새 basePath 기준으로 동작한다",
+	name: "ADM-APP-63 <code>MontiAdmin</code>의 <code>basePath</code>가 바뀌어 다시 렌더링되면 새 세션 확인 전 이전 화면과 보호 호출을 차단하고 뒤늦은 이전 응답을 격리한 채 새 <code>basePath</code> 기준으로 동작한다",
 	beforeEach: openAt("/admin/c/posts"),
 	render: () => {
 		oldPath = createSinglePostServer("/api", "이전 경로 글");

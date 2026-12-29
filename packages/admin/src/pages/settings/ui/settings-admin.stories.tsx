@@ -23,10 +23,15 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const AdmSet12: Story = {
-	name: "ADM-SET-12 관리자 탭에서 화면 모드를 바꾸면 개인 설정에 저장되고 문서 테마에 즉시 적용된다",
-	render: () => <SettingsStoryHost initialTab={{ kind: "builtin", tab: "admin" }} />,
+	name: "ADM-SET-12 관리자 탭에서 화면 모드를 바꾸면 운영 서버에서도 읽기 전용 배지 없이 개인 설정에 저장되고 문서 테마에 즉시 적용된다",
+	render: () => {
+		const [client] = useState(() => createMemoryClient({ dev: false }));
+		return <SettingsStoryHost initialTab={{ kind: "builtin", tab: "admin" }} client={client} />;
+	},
 	play: async ({ canvas }) => {
 		const darkRadio = await canvas.findByRole("radio", { name: "어둡게" });
+		// ADM-SET-12.1
+		expect([canvas.queryByRole("button", { name: "저장" }), canvas.queryByText("읽기 전용")]).toEqual([null, null]);
 		await userEvent.click(darkRadio);
 		// ADM-SET-12.1
 		await waitFor(() =>

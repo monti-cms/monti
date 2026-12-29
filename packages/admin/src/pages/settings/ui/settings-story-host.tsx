@@ -9,10 +9,11 @@ import type { AdminClient } from "../../../shared/api/client.ts";
 import { createMemoryClient, memoryTransport } from "../../../shared/api/memory-client.ts";
 import { AdminClientProvider } from "../../../shared/api/provider.tsx";
 import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
-import type { LeaveCheck, LeaveGuard } from "../../../shared/lib/leave-guard.ts";
+import type { LeaveCheck, LeaveGuard, LeaveScope } from "../../../shared/lib/leave-guard.ts";
 import { usePref } from "../../../shared/settings/prefs.ts";
 import type { CollectionsLocation } from "../model/collections-location.ts";
-import { type SettingsActiveTab, SettingsPage } from "./settings-page.tsx";
+import type { SettingsActiveTab } from "../model/settings-tab.ts";
+import { SettingsPage } from "./settings-page.tsx";
 
 export interface SettingsStoryHostProps {
 	initialTab?: SettingsActiveTab;
@@ -25,7 +26,7 @@ export interface SettingsStoryHostProps {
 
 const NO_PLUGINS: readonly AdminPlugin[] = [];
 
-/** 라우터 없이 화면의 자리를 상태로 쥔다. 앱처럼 저장하지 않은 것이 있으면 화면에 먼저 묻고 옮긴다. */
+/** 라우터 없이 화면의 자리를 상태로 쥔다. 앱처럼 잃는 것이 있으면 화면에 먼저 묻고 옮긴다. 이 안의 이동은 모두 설정 안의 이동이다. */
 function useStoryLocation(initialTab: SettingsActiveTab, initialCollections: CollectionsLocation | undefined) {
 	const [activeTab, setActiveTab] = useState<SettingsActiveTab>(
 		initialCollections ? { kind: "builtin", tab: "collections" } : initialTab,
@@ -42,14 +43,18 @@ function useStoryLocation(initialTab: SettingsActiveTab, initialCollections: Col
 	}));
 	const leave = async (go: () => void, force = false) => {
 		const check = watched.current;
-		if (force || !check?.losesWork() || (await check.confirmLeave())) go();
+		const scope: LeaveScope = "within";
+		if (force || !check?.losesWork(scope) || (await check.confirmLeave(scope))) go();
 	};
 	return {
 		activeTab,
 		onSelectTab: (next: SettingsActiveTab) => void leave(() => setActiveTab(next)),
 		collectionsLocation,
 		onNavigateCollections: (next: CollectionsLocation, options?: { force?: boolean }) =>
-			void leave(() => setCollectionsLocation(next), options?.force),
+			void leave(() => {
+				setCollectionsLocation(next);
+				setActiveTab({ kind: "builtin", tab: "collections" });
+			}, options?.force),
 		leaveGuard,
 	};
 }
