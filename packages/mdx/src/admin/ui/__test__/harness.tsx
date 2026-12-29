@@ -67,3 +67,7 @@ export const button = (name: string) => page.getByRole("button", { name, exact: 
 
 /** 화면에 보이는 MDX 원문. 아직 없으면 `null`이다. */
 export const shownSource = (): string | null => document.querySelector("pre")?.textContent ?? null;
+
+/** `kind` 모양을 입힌 원문 조각들의 글자. */
+export const shownParts = (kind: string): (string | null)[] =>
+	[...document.querySelectorAll(`[data-kind="${kind}"]`)].map(({ textContent }) => textContent);

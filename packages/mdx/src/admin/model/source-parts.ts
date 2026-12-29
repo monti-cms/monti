@@ -94,13 +94,13 @@ function kindOf(token: Token, source: string, group: TokenType | undefined): Par
 	return KINDS[type];
 }
 
-function eventsOf(source: string): Event[] {
-	const { document } = parse({ extensions: markdownExtensions(true) });
+function eventsOf(source: string, isMdx: boolean): Event[] {
+	const { document } = parse({ extensions: markdownExtensions(isMdx) });
 	return postprocess(document().write(preprocess()(source, undefined, true)));
 }
 
 /** 토큰의 짜임대로 원문을 나눈다. 글자는 늘 원문에서 차례로 잘라 넣으므로 이어 붙이면 원문 그대로다. */
-function nest(source: string): SourceNode[] {
+function nest(source: string, isMdx: boolean): SourceNode[] {
 	const root: SourceNode[] = [];
 	// 열린 토큰들. 쓰임새가 없는 토큰은 바깥 칸에 글자를 그대로 넣는다.
 	const open: { type: TokenType; into: SourceNode[] }[] = [];
@@ -110,7 +110,7 @@ function nest(source: string): SourceNode[] {
 		if (offset > cursor) into.push(source.slice(cursor, offset));
 		cursor = Math.max(cursor, offset);
 	};
-	for (const [side, token] of eventsOf(source)) {
+	for (const [side, token] of eventsOf(source, isMdx)) {
 		// 줄바꿈 토큰의 끝은 다음 줄의 인용 기호까지 넘어가 있어, 뒤따르는 기호가 제 글자를 잃는다.
 		if (token.type.startsWith("lineEnding")) continue;
 		if (side === "exit") {
@@ -132,11 +132,17 @@ function nest(source: string): SourceNode[] {
 	return root;
 }
 
-/** 원문을 쓰임새별 조각으로 나눈다. 문법으로 읽지 못하는 원문은 통째로 한 조각이다. */
+/**
+ * 원문을 쓰임새별 조각으로 나눈다. 일반 Markdown에서 보존한 HTML(`<Widget value={x>`)은 MDX로 읽지 못하고, MDX 문법은 한 곳만
+ * 틀려도 글 전체를 거절한다. 그때는 일반 Markdown으로 나눈다. 그것도 안 되면 통째로 한 조각이다.
+ */
 export function sourceParts(source: string): SourceNode[] {
-	try {
-		return nest(source);
-	} catch {
-		return [source];
+	for (const isMdx of [true, false]) {
+		try {
+			return nest(source, isMdx);
+		} catch {
+			// 다음 문법으로 다시 나눈다.
+		}
 	}
+	return [source];
 }
