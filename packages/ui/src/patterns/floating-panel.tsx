@@ -64,6 +64,8 @@ export function FloatingPanel({
 		// 패널에서 연 메뉴 · 고르기 · 확인 창은 패널 밖에 그려지지만 React로는 이 안에서 올라온다. 그것들의 Escape는 저마다 닫는 데 쓴다.
 		if (!event.currentTarget.contains(event.target as Node)) return;
 		event.preventDefault();
+		// 닫기 전에 묻는 확인 창이 바로 뜨면 같은 키 입력이 `document`까지 올라가 그 창을 닫는다.
+		event.stopPropagation();
 		onClose?.();
 	};
 	const hasHeader = title !== undefined || headerActions !== undefined || onClose !== undefined;

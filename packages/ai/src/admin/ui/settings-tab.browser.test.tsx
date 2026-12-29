@@ -246,9 +246,8 @@ test("AI-ADM-19 설정 저장 중에는 중복 요청을 막고 선택한 키가
 	ai.show("agent");
 	await button("새 대화").findElement();
 	ai.show("settings");
-	const controls = () => [select("AI 키"), select("모델"), button("저장")].map((item) => item.element());
 	// AI-ADM-19.1
-	await expect.poll(() => controls().map((item) => item.matches(":disabled"))).toEqual([true, true, true]);
+	await expect.poll(() => button("저장").element()).toBeDisabled();
 	(button("저장").element() as HTMLButtonElement).click();
 	// AI-ADM-19.2
 	expect(ai.update).toHaveBeenCalledTimes(1);

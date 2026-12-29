@@ -63,7 +63,12 @@ export const TakesFocus: Story = {
 		await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
 		await expect(args.onClose).not.toHaveBeenCalled();
 		await waitFor(() => expect(select).toHaveFocus());
+		// 닫으면서 뜬 확인 창이 같은 Escape를 받아 바로 닫히지 않게, 패널이 쓴 키는 `document`까지 올라가지 않는다.
+		const reached = fn();
+		document.addEventListener("keydown", reached);
 		await userEvent.keyboard("{Escape}");
+		document.removeEventListener("keydown", reached);
 		await expect(args.onClose).toHaveBeenCalledOnce();
+		await expect(reached).not.toHaveBeenCalled();
 	},
 };

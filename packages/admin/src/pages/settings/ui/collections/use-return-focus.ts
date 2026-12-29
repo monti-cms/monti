@@ -21,6 +21,7 @@ export function useReturnFocus({
 	useEffect(() => {
 		if (panelKey === undefined) return;
 		opener.current = pressed.current ?? listRef.current?.querySelector<HTMLElement>('[aria-current="true"]') ?? null;
+		pressed.current = null;
 	}, [panelKey]);
 
 	useEffect(() => {

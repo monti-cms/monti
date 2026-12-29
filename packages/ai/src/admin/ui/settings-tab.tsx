@@ -37,7 +37,7 @@ function SettingsForm({ saved, keys }: { saved: AiSettings; keys: readonly Store
 	const { queryKey } = useAiSettings();
 	const [draft, setDraft] = useState<AiSettings | null>(null);
 	const status = useSyncExternalStore(settingsSaver.subscribe, settingsSaver.getState);
-	useEffect(() => settingsSaver.clear, [settingsSaver]);
+	useEffect(() => settingsSaver.forgetSaved, [settingsSaver]);
 	const { keyId, model } = draft ?? status.input ?? saved;
 	const models = useAiModels(keyId);
 	const dirty = keyId !== saved.keyId || model !== saved.model;

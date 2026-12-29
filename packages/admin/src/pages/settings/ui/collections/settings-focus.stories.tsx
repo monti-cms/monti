@@ -46,6 +46,12 @@ async function openTitleByKey(canvas: Canvas) {
 	return { row, panel };
 }
 
+/** 확인 창이 다 닫히고 제 초점까지 돌려줄 만큼 기다린다. */
+async function dialogGone() {
+	await until(() => openPanel() === null && screen.queryByRole("alertdialog") === null, "패널과 확인 창 닫힘");
+	await new Promise((resolve) => setTimeout(resolve, 200));
+}
+
 async function closeByEscape() {
 	await userEvent.keyboard("{Escape}");
 	await until(() => openPanel() === null, "패널 닫힘");
@@ -121,7 +127,7 @@ export const RegressionEscapeLayers: Story = {
 		input.focus();
 		await userEvent.keyboard("{Escape}");
 		await answerDialog("나가기");
-		await until(() => openPanel() === null, "패널 닫힘");
+		await dialogGone();
 		await waitFor(() => expect(document.activeElement).toBe(row));
 	},
 };
@@ -133,7 +139,7 @@ export const RegressionRemoveOpenField: Story = {
 		const { panel } = await openTitleByKey(canvas);
 		await chooseMenu(panel, "제목", "삭제");
 		await answerDialog("삭제");
-		await until(() => openPanel() === null, "패널 닫힘");
+		await dialogGone();
 		const add = await canvas.findByRole("button", { name: "필드 추가" });
 		await waitFor(() => expect(document.activeElement).toBe(add));
 	},

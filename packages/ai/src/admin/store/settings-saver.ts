@@ -18,6 +18,8 @@ export interface SettingsSaver {
 	save(input: AiSettings, apply: (saved: AiSettings) => Promise<void>): Promise<void>;
 	/** 끝난 저장의 결과를 지운다. 진행 중인 저장은 그대로 둔다. */
 	clear(): void;
+	/** 저장했다는 알림만 지운다. 실패한 저장은 고른 값과 함께 남아 돌아왔을 때 보인다. */
+	forgetSaved(): void;
 }
 
 const IDLE: SettingsSaveState = { saving: false, saved: false, error: null, input: null };
@@ -48,6 +50,9 @@ export function createSettingsSaver(client: AiClient): SettingsSaver {
 		},
 		clear() {
 			if (!state.saving) set(IDLE);
+		},
+		forgetSaved() {
+			if (state.saved) set(IDLE);
 		},
 	};
 }
