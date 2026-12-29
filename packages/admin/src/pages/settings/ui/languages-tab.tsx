@@ -21,7 +21,7 @@ export function LanguagesTab({ work }: { work: SettingsWork }) {
 		if (schema.isError) return <SettingsLoadError onRetry={() => void schema.refetch()} />;
 		return (
 			<SettingsTabBody>
-				<PageSection title={m.title}>
+				<PageSection layout="split" title={m.title}>
 					<Skeleton corner="control" height="control" motion="delayed" />
 				</PageSection>
 			</SettingsTabBody>
@@ -31,6 +31,7 @@ export function LanguagesTab({ work }: { work: SettingsWork }) {
 	return (
 		<SettingsTabBody>
 			<PageSection
+				layout="split"
 				title={m.title}
 				actions={
 					isDev ? (
@@ -60,7 +61,8 @@ export function LanguagesTab({ work }: { work: SettingsWork }) {
 								<div
 									data-slot="settings-locale-row"
 									data-locale={code}
-									className="flex min-h-11 items-center justify-between gap-3 py-2"
+									// 읽기 전용이면 버튼 줄이 없어 첫 줄이 구역 제목과 나란히 선다.
+									className={`flex items-center justify-between gap-3 ${isDev ? "min-h-11 py-2" : "py-3 first:pt-0"}`}
 								>
 									<div className="flex min-w-0 items-center gap-2">
 										<span className="truncate font-medium text-ink text-type-control">
