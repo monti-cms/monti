@@ -221,12 +221,13 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 
 Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20px)로 그린다. 늘 장식(`aria-hidden`)이다. `soft`면 옆 글자보다 흐린 `ink-soft`로 그린다. 스토리: `icon.stories.tsx`.
 
-### Badge · CountBadge · FieldAffix
+### Badge · CountBadge · FieldAffix · IconHint
 
 이름 옆의 작은 표시다. 스토리: `badge.stories.tsx`.
 
 - `Badge`는 한두 낱말의 상태 말(`원문 바뀜`)이다. `fill` 바탕에 `control` 모서리, `caption` 500 글자, 좌우 안쪽 여백 6px이고 좁은 자리에서도 줄지 않는다. `tone="warning"`이면 글자가 `status-changed`, 기본은 흐린 글자다.
 - `CountBadge`는 참 원 모양의 개수, `FieldAffix`는 입력칸 옆에 같은 높이(32px)로 붙는 고정 글자(`.png`)다.
+- `IconHint`는 이름 옆에 글자·바탕 없이 붙는 흐린 14px 상태 아이콘(`Lock` 등)이다. 가리키거나 키보드 초점이 닿으면 `Tooltip`으로 이유를 알리고 접근성 이름(`role="img"`, `aria-label`)을 제공한다.
 
 ### LocaleBadge
 
