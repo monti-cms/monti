@@ -251,6 +251,19 @@ export const RegressionRepeatedBranch: Story = {
 	},
 };
 
+export const RegressionDraftToRepeatedBranch: Story = {
+	name: "회귀: 새 필드를 적다가 분기를 겹쳐 적은 주소로 옮기며 나가기를 누르면 초안과 함께 패널이 닫힌다",
+	render: appAt("/settings/collections/posts?new=field"),
+	play: async ({ canvas, canvasElement }) => {
+		await fill(await findPanel(canvas, "새 필드"), "이름", "작성 중");
+		app.history.push("/settings/collections/posts?new=field&in=a.x&in=b.y");
+		await answerDialog("나가기");
+		await waitForHref("/settings/collections/posts?new=field&in=a.x&in=b.y");
+		await waitFor(() => expect(canvasElement.querySelector('[data-slot="floating-panel"]')).toBeNull());
+		expect([viewOf(canvas), rowLabels(canvas)]).toEqual(["필드", POSTS_ROWS]);
+	},
+};
+
 export const AdmApp42: Story = {
 	name: "ADM-APP-42 운영 서버에서 컬렉션 생성 주소로 직접 들어가도 생성 폼을 열지 않고 읽기 전용 기본 보기를 표시한다",
 	render: appAt("/settings/collections?new=collection", { dev: false }),

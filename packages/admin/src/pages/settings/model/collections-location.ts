@@ -48,6 +48,8 @@ function panelOf(
 	{ collections, dev, drafting }: Situation,
 ): { field: string } | { createIn: FieldGroup } | undefined {
 	if (location.new === "field") {
+		// 빈 분기는 어디에 넣을지 알 수 없는 주소라, 앞 화면의 초안이 남아 있어도 만들기를 열지 않는다.
+		if (location.in === "") return undefined;
 		const createIn = { collection, branch: location.in };
 		return dev && (drafting || fieldsAt(collections, createIn)) ? { createIn } : undefined;
 	}
