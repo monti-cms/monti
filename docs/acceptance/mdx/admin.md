@@ -62,7 +62,7 @@
 - **전제**: `title: "첫 글"`과 문단·코드 블록(일반 `monti-mdx-kept`·`monti-html-kept` 펜스 포함)·커스텀 `callout` 블록·`{ language: KEPT, kept: true }` 미변환 `<Tweet id="1" />` 블록이 담긴 `context.draft`와 `onClose` 스파이를 연결한 브라우저 하네스가 준비되어 있다
 - **행동**: 기본 플러그인으로 `MdxView`를 열어 제목과 출력된 MDX를 확인한 뒤 초안의 문단 내용을 변경하고 상단 닫기 단추를 클릭한다. 또한 `createMdxAdminPlugin({ syntax: "directive" })`로 같은 초안을 열어 출력 문법을 확인한다
 - **결과**:
-  - `MDX-ADM-4.1` 기본 `MdxView`의 제목 영역에 실제 글 제목 `"첫 글"`이 표시되고, 본문 영역에는 프런트매터(`---`) 없이 본문 Markdown, `<Callout ...>` JSX 커스텀 블록, 코드 펜스 없이 원문 `<Tweet id="1" />`, 그리고 일반 `monti-mdx-kept`·`monti-html-kept` 코드 블록이 코드 펜스로 감싸 표시된다
+  - `MDX-ADM-4.1` 기본 `MdxView`의 제목 영역에 실제 글 제목 `"첫 글"`이 표시되고, 본문 영역에는 프런트매터(`---`) 없이 본문 Markdown, `<Callout ...>` JSX 커스텀 블록, 코드 펜스 없이 원문 `<Tweet id="1" />`, 그리고 일반 `monti-mdx-kept`·`monti-html-kept` 코드 블록이 코드 펜스로 감싸 표시된다(제목·굵게·코드·태그·기호 서식이 구분되어 보이며 MDX로 파싱되지 않는 보존 HTML이 섞여도 나머지 문서 서식이 유지된다)
   - `MDX-ADM-4.2` 초안을 바꾸면 열린 화면의 MDX 출력이 즉시 갱신된다
   - `MDX-ADM-4.3` 닫기 단추를 누르면 `onClose`가 1회 호출된다
   - `MDX-ADM-4.4` `syntax: "directive"` 옵션으로 생성한 플러그인의 `MdxView`에서는 `callout` 블록이 `:::callout` 지시자로 표시된다
