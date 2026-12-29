@@ -18,11 +18,7 @@ const post = (line: string) =>
 		kept(TWEET),
 	);
 
-const sourceWith = (line: string, callout: string) => `---
-title: "첫 글"
----
-
-${line}
+const sourceWith = (line: string, callout: string) => `${line}
 
 \`\`\`ts
 const a = 1;
@@ -43,8 +39,10 @@ ${TWEET}
 
 const JSX = '<Callout tone="info">\n\n안쪽\n\n</Callout>';
 
-test('MDX-ADM-4 편집기 MDX 보기 화면은 현재 초안의 프런트매터와 본문(커스텀 블록 기본 JSX 및 `syntax: "directive"` 선택)을 실시간 MDX로 표시하고 닫기를 누르면 편집기로 돌아간다', async () => {
+test('MDX-ADM-4 편집기 MDX 보기 화면은 실제 글 제목과 본문 MDX(커스텀 블록 기본 JSX 및 `syntax: "directive"` 선택)를 프런트매터 없이 실시간으로 표시하고 닫기를 누르면 편집기로 돌아간다', async () => {
 	const { close, move, onClose } = openView(mdxAdmin, post("처음 문단"));
+	// MDX-ADM-4.1
+	await expect.poll(() => page.getByRole("heading", { name: "첫 글", exact: true }).element()).toBeVisible();
 	// MDX-ADM-4.1
 	await expect.poll(shownSource).toBe(sourceWith("처음 문단", JSX));
 	move(post("바꾼 문단"));
@@ -59,7 +57,7 @@ test('MDX-ADM-4 편집기 MDX 보기 화면은 현재 초안의 프런트매터�
 	await expect.poll(shownSource).toBe(sourceWith("처음 문단", ':::callout{tone="info"}\n안쪽\n:::'));
 });
 
-test("MDX-ADM-5 복사 단추를 누르면 현재 MDX 문자열을 클립보드에 복사하고 완료 상태를 알린다", async () => {
+test("MDX-ADM-5 복사 단추를 누르면 현재 본문 MDX 문자열을 클립보드에 복사하고 완료 상태를 알린다", async () => {
 	const copied = interceptClipboard(async () => {});
 	openView(mdxAdmin, post("처음 문단"));
 	await button("복사").click();
@@ -69,19 +67,20 @@ test("MDX-ADM-5 복사 단추를 누르면 현재 MDX 문자열을 클립보드�
 	await expect.poll(() => button("복사했어요").element()).toBeVisible();
 });
 
-test("MDX-ADM-7 관리자 표시 언어(`api.language`)가 영어이면 MDX 보기 화면의 제목·단추·안내 문구가 영어로 표시된다", async () => {
-	openView(mdxAdmin, post("처음 문단"), "en");
+test("MDX-ADM-7 관리자 표시 언어(`api.language`)가 영어이면 MDX 보기 화면의 단추·안내 문구가 영어로 표시된다", async () => {
+	const { move } = openView(mdxAdmin, editorContext({}), "en");
 	// MDX-ADM-7.1
-	await expect.poll(() => page.getByRole("heading", { name: "View as MDX", exact: true }).element()).toBeVisible();
+	await expect.poll(() => page.getByText("Nothing here yet").element()).toBeVisible();
+	move(post("처음 문단"));
 	// MDX-ADM-7.1
 	await expect.poll(() => button("Copy").element()).toBeVisible();
 	// MDX-ADM-7.1
 	await expect.poll(() => button("Back to draft").element()).toBeVisible();
 });
 
-test("MDX-ADM-6 초안이 비어 있거나 클립보드 복사가 거절되어도 화면이 깨지지 않고 원문 오류나 비밀값을 노출하지 않는다", async () => {
+test("MDX-ADM-6 본문이 비어 있거나 클립보드 복사가 거절되어도 화면이 깨지지 않고 원문 오류나 비밀값을 노출하지 않는다", async () => {
 	interceptClipboard(() => Promise.reject(new Error("secret-clipboard-err")));
-	const { move } = openView(mdxAdmin, editorContext({}));
+	const { move } = openView(mdxAdmin, editorContext({ title: "초안" }));
 	// MDX-ADM-6.1
 	await expect.poll(() => page.getByText("아직 내용이 없어요").element()).toBeVisible();
 	move(post("처음 문단"));

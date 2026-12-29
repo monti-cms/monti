@@ -3,7 +3,7 @@ import type { AdminPluginApi } from "@monti-cms/admin";
 // MDX 보기 화면의 말. `확인할 일` 진단의 말은 `model/diagnose.ts`에 있다.
 
 const ko = {
-	title: "MDX로 보기",
+	untitled: "제목 없음",
 	back: "초안으로 돌아가기",
 	copy: "복사",
 	copied: "복사했어요",
@@ -13,7 +13,7 @@ const ko = {
 };
 
 const en: typeof ko = {
-	title: "View as MDX",
+	untitled: "Untitled",
 	back: "Back to draft",
 	copy: "Copy",
 	copied: "Copied",

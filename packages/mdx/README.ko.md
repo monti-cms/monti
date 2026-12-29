@@ -75,7 +75,7 @@ export default {
 
 `withMonti`(`@monti-cms/admin/next/config`)와 `monti prepare`가 이 등록을 보고 `@monti-cms/mdx/admin`과 `@monti-cms/mdx/admin.css`를 찾아 연결합니다.
 
-- `MDX로 보기`는 저장하지 않은 변경까지 담은 지금 초안을 MDX로 보여 주고, 복사 단추를 둡니다.
+- `MDX로 보기`는 저장하지 않은 변경까지 담은 지금 초안의 본문을 글 제목 아래에 MDX로 보여 주고, 복사 단추를 둡니다. 필드는 편집기에 있으므로 화면과 복사한 글에 프런트매터를 넣지 않습니다.
 - `확인할 일`은 원문 그대로 남은 블록을 하나씩 알립니다. 발행을 막지는 않습니다. 이 말과 메뉴 이름은 한국어로만 나옵니다.
 
 JSX 대신 지시자로 보이려면 `@monti-cms/mdx/admin`의 `createMdxAdminPlugin({ syntax: "directive" })`를 직접 등록합니다. 방법은 [`@monti-cms/seo`](../seo/README.ko.md)와 같습니다.
