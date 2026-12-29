@@ -29,7 +29,8 @@ export function useSettingsSave() {
 	const queryKey = ["ai", id, "settings-save"];
 	const { data: status } = useQuery({
 		queryKey,
-		// 서버에서 읽는 값이 아니라 이 화면이 써넣는 값이다.
+		// 서버에서 읽는 값이 아니라 이 화면이 써넣는 값이다. `queryFn`은 불리지 않지만, 없으면 개발 콘솔에 오류가 찍힌다.
+		queryFn: () => IDLE,
 		enabled: false,
 		initialData: IDLE,
 		// 답을 오래 기다리는 동안 탭을 떠나 있어도 잠금이 풀리지 않는다.
