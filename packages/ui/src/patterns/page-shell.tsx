@@ -98,7 +98,7 @@ export interface PageShellProps {
 	statusBar?: ReactNode;
 	/** 맨 위 PageHeader. */
 	header?: ReactNode;
-	/** 머리 바로 아래 탭 줄(설정 · 도구 등). */
+	/** 머리 바로 아래 탭 줄(설정 · 도구 등). `width="content"`면 아래에 열 전체 폭의 가는 선이 선다. */
 	tabs?: ReactNode;
 	/** 본문 콘텐츠(표, 그리드, 설정 섹션 등). */
 	children: ReactNode;
@@ -153,7 +153,14 @@ export function PageShell({
 	const content = (
 		<>
 			{header}
-			{tabs}
+			{tabs && width === "content" ? (
+				<div data-slot="page-shell-tabs" className="border-line border-b pb-3">
+					{/* 탭의 안쪽 여백(테두리 1 + 12px)만큼 당겨 첫 탭의 글자가 화면 제목과 같은 선에서 시작한다. */}
+					<div className="relative -start-3.25">{tabs}</div>
+				</div>
+			) : (
+				tabs
+			)}
 			<div
 				data-slot="page-shell-body"
 				// 좌우 여백까지 본문 칸에 담아 `PageCanvas`가 여백을 덮을 수 있다. 내용의 자리는 같다.

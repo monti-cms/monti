@@ -47,6 +47,17 @@ export const Top: Story = {
 	},
 };
 
+export const WithoutTitle: Story = {
+	name: "제목 없이 이름만",
+	args: { title: undefined, label: "링크" },
+	play: async ({ canvas, userEvent }) => {
+		await userEvent.click(canvas.getByRole("button", { name: "링크 넣기" }));
+		const dialog = await screen.findByRole("dialog", { name: "링크" });
+		await waitFor(() => expect(dialog).toBeVisible());
+		await expect(dialog.querySelector('[data-slot="popover-title"]')).toBeNull();
+	},
+};
+
 /** 고르기 줄: 전체 폭 체크박스와 끝 단추. 줄 높이 34px. */
 export const Rows: Story = {
 	name: "고르기 줄",

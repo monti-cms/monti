@@ -90,6 +90,7 @@ function OutlineItem({
 	index,
 	outline,
 	isTitle = false,
+	alignToggle = false,
 	children,
 }: {
 	field: DescribedField;
@@ -98,6 +99,8 @@ function OutlineItem({
 	outline: OutlineContext;
 	/** 목록과 편집기가 글 제목으로 쓰는 필드. */
 	isTitle?: boolean;
+	/** 같은 목록에 펼칠 수 있는 줄이 있어 화살표 자리를 맞추는지. */
+	alignToggle?: boolean;
 	children?: ReactNode;
 }) {
 	const m = useMessages().settings.collections;
@@ -122,11 +125,11 @@ function OutlineItem({
 				onOpen={() => onOpen(path)}
 				grip={actions && <RowGrip label={m.reorder(name)} onClick={() => onOpen(path)} {...grip} />}
 				badge={isTitle ? { label: m.titleField, hint: m.titleFieldNote } : undefined}
+				note={count === undefined ? undefined : `${m.branches} ${count}`}
+				alignToggle={alignToggle}
 				toggle={
 					count === undefined ? undefined : (
 						<FieldBranchToggle
-							unit={m.branches}
-							count={count}
 							expanded={expanded}
 							label={m.toggleBranches(name, count, expanded)}
 							onClick={() => onToggle(field.key)}
@@ -184,6 +187,7 @@ export function FieldOutline(outline: OutlineContext) {
 	const { collections, collection, actions, onCreate } = outline;
 	const saved = collections[collection]?.fields;
 	const fields = describeCollectionFields(saved ?? {});
+	const hasBranches = fields.some(({ branches }) => branches !== undefined);
 	const titleKey = representativeTextFieldKey(saved);
 	const nameOf = (path: string) => fieldAt(collections, { collection, path })?.label || path;
 	return (
@@ -201,6 +205,7 @@ export function FieldOutline(outline: OutlineContext) {
 									index={index}
 									outline={outline}
 									isTitle={field.key === titleKey}
+									alignToggle={hasBranches}
 								>
 									<Branches field={field} outline={outline} />
 								</OutlineItem>

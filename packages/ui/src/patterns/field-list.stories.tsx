@@ -46,6 +46,7 @@ function moreMenu(name: string) {
 
 const editing = (name: string) => ({ grip: <RowGrip label={`${name} 순서 바꾸기`} />, menu: moreMenu(name) });
 
+const rectOf = (element: Element) => element.getBoundingClientRect();
 const leftOf = (element: Element) => element.getBoundingClientRect().left;
 
 export const Default: Story = {
@@ -78,7 +79,7 @@ export const Default: Story = {
 };
 
 export const Conditional: Story = {
-	name: "조건부 · 분기를 펼치면 글자가 24px씩 들어간다",
+	name: "조건부 · 줄 맨 앞의 28px 화살표로 펼치면 글자가 24px씩 들어간다",
 	render: (args) => {
 		const [expanded, setExpanded] = useState(false);
 		return (
@@ -91,10 +92,9 @@ export const Conditional: Story = {
 						type="조건부"
 						label="히어로, 조건부, 필수"
 						selected={!expanded}
+						note="분기 2"
 						toggle={
 							<FieldBranchToggle
-								unit="분기"
-								count={2}
 								expanded={expanded}
 								label={expanded ? "히어로 분기 2개 접기" : "히어로 분기 2개 펼치기"}
 								onClick={() => setExpanded(!expanded)}
@@ -125,12 +125,22 @@ export const Conditional: Story = {
 						</FieldBranches>
 					) : null}
 				</FieldListItem>
+				<FieldListItem>
+					<FieldRow {...args} {...editing("제목")} alignToggle />
+				</FieldListItem>
 			</FieldList>
 		);
 	},
 	play: async ({ canvas, userEvent }) => {
 		const parent = leftOf(canvas.getByText("히어로"));
-		await userEvent.click(canvas.getByRole("button", { name: "히어로 분기 2개 펼치기" }));
+		const toggle = canvas.getByRole("button", { name: "히어로 분기 2개 펼치기" });
+		await expect([rectOf(toggle).width, rectOf(toggle).height, toggle.ariaExpanded]).toEqual([28, 28, "false"]);
+		// 화살표는 이름 앞에, 분기 수는 이름 뒤에 서고, 화살표가 없는 줄의 이름도 같은 선에서 시작한다.
+		await expect(rectOf(toggle).right).toBeLessThanOrEqual(parent);
+		await expect(leftOf(canvas.getByText("분기 2"))).toBeGreaterThan(rectOf(canvas.getByText("히어로")).right);
+		await expect(leftOf(canvas.getByText("제목"))).toBe(parent);
+		await userEvent.click(toggle);
+		await expect(toggle.ariaExpanded).toBe("true");
 		const branch = leftOf(canvas.getByRole("heading", { name: "영상일 때" }));
 		const child = leftOf(canvas.getByText("주소"));
 		await expect([branch - parent, child - branch]).toEqual([24, 24]);

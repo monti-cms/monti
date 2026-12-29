@@ -49,6 +49,8 @@ export interface PopoverProps {
 	trigger: ReactElement;
 	/** 팝오버 제목. 팝오버의 이름이 된다. */
 	title?: ReactNode;
+	/** 제목을 보이지 않을 때 팝오버의 이름. 여는 버튼이 이미 말한 것을 되풀이하지 않는다. */
+	label?: string;
 	children: ReactNode;
 	align?: "start" | "center" | "end";
 	/** 팝오버가 여는 버튼의 어느 쪽에 서는지. 기본 `"bottom"`. 자리가 모자라면 반대쪽으로 넘어간다. */
@@ -68,6 +70,7 @@ const POPUP = { sm: "min-w-60 gap-2 rounded-around-3 p-3", md: "w-72 gap-3 round
 export function Popover({
 	trigger,
 	title,
+	label,
 	children,
 	align = "start",
 	side = "bottom",
@@ -90,6 +93,7 @@ export function Popover({
 					<PopoverPrimitive.Popup
 						finalFocus={restoreFocus ? undefined : false}
 						data-slot="popover-content"
+						aria-label={title ? undefined : label}
 						data-monti-surface="popover"
 						className={`${POPUP[size]} data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 flex max-h-[min(24rem,var(--available-height))] origin-(--transform-origin) flex-col overflow-y-auto bg-popover font-sans text-ink text-type-body shadow-float outline-hidden duration-100 ease-out data-closed:animate-out data-open:animate-in motion-reduce:animate-none`}
 					>
