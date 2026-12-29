@@ -224,7 +224,7 @@ export const AdmSet4: Story = {
 	play: async ({ canvas }) => {
 		const name = await canvas.findByText("Monti 블로그");
 		// ADM-SET-4.1
-		expect([name.checkVisibility(), hasReadOnlyLock(canvas, "사이트"), canvas.queryByText(DEV_ONLY)]).toEqual([
+		expect([name.checkVisibility(), hasReadOnlyLock(canvas, "사이트 이름"), canvas.queryByText(DEV_ONLY)]).toEqual([
 			true,
 			true,
 			null,
@@ -860,6 +860,11 @@ export const RegressionLanguageEnter: Story = {
 	},
 };
 
+const middleOf = (element: HTMLElement) => {
+	const { top, bottom } = element.getBoundingClientRect();
+	return (top + bottom) / 2;
+};
+
 let releaseConfig: (() => void) | null = null;
 export const RegressionHeaderWhileLoading: Story = {
 	name: "회귀: 설정을 읽는 동안에도 머리의 되돌리기와 저장이 눌리지 않게 서 있다",
@@ -878,22 +883,43 @@ export const RegressionHeaderWhileLoading: Story = {
 		return <SettingsStoryHost client={client} />;
 	},
 	play: async ({ canvas }) => {
-		await canvas.findByRole("heading", { name: "사이트" });
+		const title = await canvas.findByRole("heading", { name: "사이트 이름" });
+		const { top } = title.getBoundingClientRect();
 		expect([isHeaderLocked(canvas), canvas.queryByRole("textbox")]).toEqual([true, null]);
 		releaseConfig?.();
-		await canvas.findByRole("textbox", { name: "사이트 이름" });
+		const input = await canvas.findByRole("textbox", { name: "사이트 이름" });
 		expect(isHeaderLocked(canvas)).toBe(true);
+		// 다 읽어도 제목은 제자리이고, 이름은 제목으로 한 번만 보인다.
+		expect([title.getBoundingClientRect().top - top, canvas.getAllByText("사이트 이름")]).toEqual([
+			0,
+			[within(title).getByText("사이트 이름")],
+		]);
+		expect(Math.abs(middleOf(title) - middleOf(input))).toBeLessThanOrEqual(1);
+	},
+};
+
+export const RegressionSiteNameReadOnly: Story = {
+	name: "회귀: 운영 서버의 사이트 이름은 제목으로 한 번만 보이고 값은 입력칸 없이 제목과 나란히 선다",
+	render: () => {
+		const [client] = useState(() => createMemoryClient({ dev: false }));
+		return <SettingsStoryHost client={client} />;
+	},
+	play: async ({ canvas }) => {
+		const value = await canvas.findByText("Monti 블로그");
+		const title = canvas.getByText("사이트 이름");
+		expect(value.offsetHeight).toBe(32);
+		expect(Math.abs(middleOf(title) - middleOf(value))).toBeLessThanOrEqual(1);
 	},
 };
 
 const LOCKED_TITLES = {
 	ko: [
-		["사이트", "사이트", "사이트"],
+		["사이트", "사이트 이름", "사이트 이름"],
 		["언어", "콘텐츠 언어", "콘텐츠 언어"],
 		["컬렉션", "글 posts", "posts"],
 	],
 	en: [
-		["Site", "Site", "Site"],
+		["Site", "Site name", "Site name"],
 		["Languages", "Content languages", "Content languages"],
 		["Collections", "글 posts", "posts"],
 	],
@@ -920,7 +946,7 @@ export const RegressionLockAlignment: Story = {
 	},
 	play: async ({ canvas }) => {
 		expect(await measureLocks(canvas, "ko", "읽기 전용")).toEqual([
-			["사이트", true, 1],
+			["사이트 이름", true, 1],
 			["콘텐츠 언어", true, 1],
 			["posts", true, 1],
 		]);
@@ -935,7 +961,7 @@ export const RegressionLockAlignmentEnglish: Story = {
 	render: RegressionLockAlignment.render,
 	play: async ({ canvas }) => {
 		expect(await measureLocks(canvas, "en", "Read only")).toEqual([
-			["Site", true, 1],
+			["Site name", true, 1],
 			["Content languages", true, 1],
 			["posts", true, 1],
 		]);
