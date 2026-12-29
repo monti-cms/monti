@@ -14,8 +14,10 @@ import {
 	findDialog,
 	hasReadOnlyBadge,
 	headerActions,
+	isBadgeBeside,
 	isHeaderLocked,
 	openLanguageAdd,
+	openTab,
 	pickLanguage,
 	press,
 	saveAll,
@@ -873,5 +875,25 @@ export const RegressionHeaderWhileLoading: Story = {
 		releaseConfig?.();
 		await canvas.findByRole("textbox", { name: "사이트 이름" });
 		expect(isHeaderLocked(canvas)).toBe(true);
+	},
+};
+
+export const RegressionBadgeBaseline: Story = {
+	name: "회귀: 읽기 전용 배지의 글자가 사이트와 콘텐츠 언어와 컬렉션 이름의 글자와 같은 줄에 앉는다",
+	render: () => {
+		const [client] = useState(() => createMemoryClient({ dev: false }));
+		return <SettingsStoryHost client={client} />;
+	},
+	play: async ({ canvas }) => {
+		const titles = [
+			["사이트", "사이트 읽기 전용", "사이트"],
+			["언어", "콘텐츠 언어 읽기 전용", "콘텐츠 언어"],
+			["컬렉션", "글 posts 읽기 전용", "글"],
+		] as const;
+		for (const [tab, heading, label] of titles) {
+			await openTab(canvas, tab);
+			const title = await canvas.findByRole("heading", { name: heading });
+			expect([label, isBadgeBeside(title, label)]).toEqual([label, true]);
+		}
 	},
 };

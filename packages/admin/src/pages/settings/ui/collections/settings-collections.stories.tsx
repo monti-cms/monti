@@ -13,6 +13,7 @@ import {
 	findRow,
 	hasReadOnlyBadge,
 	headerActions,
+	isBadgeBeside,
 	isHeaderLocked,
 	openField,
 	press,
@@ -188,10 +189,11 @@ export const AdmSet24: Story = {
 };
 
 export const RegressionEmptyReadOnly: Story = {
-	name: "회귀: 운영 서버의 빈 컬렉션 화면에도 읽기 전용 배지가 서고 머리의 되돌리기와 저장은 눌리지 않는다",
+	name: "회귀: 운영 서버의 빈 컬렉션 화면에도 제목 바로 옆에 읽기 전용 배지가 서고 머리의 되돌리기와 저장은 눌리지 않는다",
 	render: collectionsAt({}, { dev: false, collections: {} }),
-	play: async ({ canvas }) => {
+	play: async ({ canvas, canvasElement }) => {
 		expect(await canvas.findByText("읽기 전용")).toBeVisible();
+		expect(isBadgeBeside(canvasElement, "등록된 컬렉션이 없어요")).toBe(true);
 		expect(isHeaderLocked(canvas)).toBe(true);
 	},
 };

@@ -280,7 +280,11 @@ export const AdmApp42: Story = {
 			hasReadOnlyBadge(canvas, "글 posts"),
 			isHeaderLocked(canvas),
 			visibleOf(canvas, ["button", /삭제|새 컬렉션|더 보기/]),
-		]).toEqual(["기본", true, true, []]);
+			// 늘 서 있는 화면 머리의 `저장` 말고는 본문에도 패널에도 `저장`이 없다.
+			canvas
+				.getAllByRole("button", { name: /저장/ })
+				.map((button) => button.closest("[data-slot^=page-header]") !== null),
+		]).toEqual(["기본", true, true, [], [true]]);
 	},
 };
 

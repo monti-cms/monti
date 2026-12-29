@@ -30,6 +30,22 @@ export const hasReadOnlyBadge = (canvas: Canvas, name: string) =>
 		.getByText("읽기 전용")
 		.checkVisibility();
 
+/** 글자가 앉은 줄(baseline)의 위치. */
+function baselineOf(element: HTMLElement) {
+	const probe = document.createElement("span");
+	probe.style.display = "inline-block";
+	element.append(probe);
+	const { bottom } = probe.getBoundingClientRect();
+	probe.remove();
+	return bottom;
+}
+/** `scope` 안에서 `읽기 전용` 배지가 `label`의 오른쪽에, 같은 글자 줄에 서 있는지. */
+export const isBadgeBeside = (scope: HTMLElement, label: string) => {
+	const [name, badge] = [within(scope).getByText(label), within(scope).getByText("읽기 전용")];
+	const isAfter = badge.getBoundingClientRect().left > name.getBoundingClientRect().right;
+	return isAfter && Math.abs(baselineOf(badge) - baselineOf(name)) < 0.5;
+};
+
 /** 필드 목록에서 이름으로 찾은 줄의 버튼. */
 export const findRow = (canvas: Canvas, name: string) =>
 	canvas.findByRole("button", { name: new RegExp(`^${name}, `) });

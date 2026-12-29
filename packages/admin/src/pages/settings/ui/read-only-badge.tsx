@@ -13,10 +13,10 @@ export function ReadOnlyBadge() {
 	);
 }
 
-/** 개발 서버에서만 고치는 구역의 제목. 이름과 배지가 한 줄에 못 서면 배지가 아랫줄로 간다. */
+/** 개발 서버에서만 고치는 곳의 제목. 이름과 배지가 한 줄에 못 서면 배지가 아랫줄로 간다. */
 export function DevOnlyTitle({ isReadOnly, children }: { isReadOnly: boolean; children: ReactNode }) {
 	return (
-		<span className="flex flex-wrap items-center gap-2">
+		<span className="flex flex-wrap items-baseline gap-2">
 			<span className="min-w-0">{children}</span>
 			{isReadOnly ? <ReadOnlyBadge /> : null}
 		</span>
