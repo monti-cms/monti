@@ -1,5 +1,4 @@
 import {
-	Badge,
 	Button,
 	FieldBranch,
 	FieldBranches,
@@ -122,7 +121,7 @@ function OutlineItem({
 				selected={isCurrent || (branch === undefined && !expanded && openField === field.key)}
 				onOpen={() => onOpen(path)}
 				grip={actions && <RowGrip label={m.reorder(name)} onClick={() => onOpen(path)} {...grip} />}
-				badge={isTitle ? <Badge hint={m.titleFieldNote}>{m.titleField}</Badge> : undefined}
+				badge={isTitle ? { label: m.titleField, hint: m.titleFieldNote } : undefined}
 				toggle={
 					count === undefined ? undefined : (
 						<FieldBranchToggle

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Ellipsis, Plus } from "lucide-react";
 import { useState } from "react";
 import { expect, fn, screen, waitFor } from "storybook/test";
-import { Badge, Button, Icon, Menu, MenuItem } from "../foundation.ts";
+import { Button, Icon, Menu, MenuItem } from "../foundation.ts";
 import {
 	FieldBranch,
 	FieldBranches,
@@ -172,11 +172,11 @@ export const WithKey: Story = {
 };
 
 export const WithBadge: Story = {
-	name: "이름 뒤 배지 · 이유는 말풍선, 눌러도 필드가 열린다",
+	name: "이름 뒤 배지 · 이유는 말풍선, 눌러도 필드가 열리고 Tab은 줄 버튼만 받는다",
 	render: (args) => (
 		<FieldList>
 			<FieldListItem>
-				<FieldRow {...args} {...editing("제목")} badge={<Badge hint="목록에서 글 이름으로 써요.">글 제목</Badge>} />
+				<FieldRow {...args} {...editing("제목")} badge={{ label: "글 제목", hint: "목록에서 글 이름으로 써요." }} />
 			</FieldListItem>
 		</FieldList>
 	),
@@ -187,6 +187,13 @@ export const WithBadge: Story = {
 		await waitFor(() => expect(hint).toBeVisible());
 		await userEvent.click(badge);
 		await expect(args.onOpen).toHaveBeenCalledOnce();
+		const open = canvas.getByRole("button", { name: "제목, 텍스트, 필수" });
+		await expect(open).toHaveFocus();
+		await expect(open).toHaveAccessibleDescription("글 제목. 목록에서 글 이름으로 써요.");
+		await userEvent.tab();
+		await expect(canvas.getByRole("button", { name: "제목 순서 바꾸기" })).toHaveFocus();
+		await userEvent.tab();
+		await expect(canvas.getByRole("button", { name: "제목 더 보기" })).toHaveFocus();
 	},
 };
 

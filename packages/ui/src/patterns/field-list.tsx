@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight, GripVertical } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
-import { Icon, Tooltip } from "../foundation.ts";
+import { type ComponentProps, type ReactNode, useId } from "react";
+import { Badge, Icon, Tooltip } from "../foundation.ts";
 import { cn, focusRing } from "../lib/utils.ts";
 
 // 컬렉션의 필드 줄들. 상자는 감싼 칸의 왼쪽 선에, 글자는 13px(테두리 1 + 12) 안에 선다. 조건부 필드의 분기와 하위 필드는
@@ -72,8 +72,8 @@ export interface FieldRowProps {
 	onOpen: () => void;
 	/** 왼쪽 여백에 서는 `RowGrip`. 가리키거나 초점이 오면 나타난다. */
 	grip?: ReactNode;
-	/** 이름 바로 뒤에 서는 `Badge`(`글 제목`). 줄을 덮는 버튼 위에 서지만 눌러도 필드가 열린다. */
-	badge?: ReactNode;
+	/** 이름 바로 뒤에 서는 `Badge`의 말(`글 제목`)과, 가리키면 뜨는 이유. 눌러도 필드가 열리고 따로 초점을 받지 않는다. */
+	badge?: { label: string; hint: string };
 	/** 조건부 필드의 `FieldBranchToggle`. */
 	toggle?: ReactNode;
 	/** `…` 메뉴. 가리키거나 초점이 오면 나타나고, 열려 있는 동안 남는다. */
@@ -84,6 +84,7 @@ export interface FieldRowProps {
 export function FieldRow(props: FieldRowProps) {
 	const { name, fieldKey, type, required, label, current = false, selected = current, onOpen } = props;
 	const { grip, badge, toggle, menu } = props;
+	const openId = useId();
 	return (
 		<div
 			data-slot="field-row"
@@ -91,9 +92,11 @@ export function FieldRow(props: FieldRowProps) {
 			className="group/field-row state-layer relative flex h-10 items-center gap-2 whitespace-nowrap rounded-control border border-transparent px-3 text-ink text-type-control not-data-selected:has-data-popup-open:bg-fill data-selected:bg-selected"
 		>
 			<button
+				id={openId}
 				type="button"
 				data-slot="field-row-open"
 				aria-label={label}
+				aria-description={badge && `${badge.label}. ${badge.hint}`}
 				aria-current={current || undefined}
 				onClick={onOpen}
 				className={cn(
@@ -116,15 +119,16 @@ export function FieldRow(props: FieldRowProps) {
 					</span>
 				) : null}
 				{badge ? (
-					// biome-ignore lint/a11y/noStaticElementInteractions: 키보드로는 줄을 덮는 버튼이 연다.
-					// biome-ignore lint/a11y/useKeyWithClickEvents: 키보드로는 줄을 덮는 버튼이 연다.
-					<span
-						data-slot="field-row-badge"
-						onClick={onOpen}
-						className="pointer-events-auto flex flex-none cursor-pointer"
-					>
-						{badge}
-					</span>
+					// 줄을 덮는 버튼의 `label`이라, 누르면 그 버튼이 눌리고 초점도 거기로 간다.
+					<Tooltip label={badge.hint}>
+						<label
+							htmlFor={openId}
+							data-slot="field-row-badge"
+							className="pointer-events-auto flex flex-none cursor-pointer"
+						>
+							<Badge>{badge.label}</Badge>
+						</label>
+					</Tooltip>
 				) : null}
 				{toggle ? <span className="pointer-events-auto flex flex-none">{toggle}</span> : null}
 			</span>
