@@ -26,7 +26,13 @@ it("MDX-KP-1 중첩 블록 트리 안에서 `kept: true`인 미변환 MDX·HTML 
 });
 
 it("MDX-KP-2 `null`·비어 있거나 32단계를 초과해 중첩된 비정상 문서에서도 예외 없이 안전하게 반환한다", () => {
-	const inputs: (Doc | null | undefined)[] = [null, undefined, nested(40)];
+	const inputs: (Doc | null | undefined)[] = [
+		null,
+		undefined,
+		nested(40),
+		nested(50_000),
+		JSON.parse('{ "blocks": [null, { "type": "quote" }] }'),
+	];
 	// MDX-KP-2.1
-	expect(inputs.map((doc) => findKeptBlocks(doc))).toEqual([[], [], []]);
+	expect(inputs.map((doc) => findKeptBlocks(doc))).toEqual(inputs.map(() => []));
 });

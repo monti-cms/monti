@@ -10,6 +10,7 @@ import {
 	entryMeaning,
 	entryOf,
 	filesOf,
+	looseSource,
 	PUBLISHED_AT,
 	readWith,
 	rejectionOf,
@@ -188,19 +189,28 @@ type Manifest = { version: number; format: string; entryFiles: Record<string, st
 
 const SECRET = "secret-bundle-val";
 
+const ROW = `"id": "${MEDIA_ID}", "name": "이름"`;
+const FOLDER = `${ROW}, "scope": "posts", "parent_id": null`;
+
 /** 글 하나(`ko` 작업본 · 발행본, `en` 작업본)를 쓴 저장소의 파일들과, 그 일부를 망가뜨린 저장소들. */
 async function brokenStores() {
 	const entry = entryOf({
-		ko: { draft: copyOf("글"), published: { published_at: PUBLISHED_AT, copy: copyOf("옛 글") } },
+		ko: { draft: copyOf("글", paragraph("본문")), published: { published_at: PUBLISHED_AT, copy: copyOf("옛 글") } },
 		en: { draft: copyOf("Post") },
 	});
 	const files = await filesOf(bundleOf(entry));
 	const base = `entries/posts/${entry.id}`;
 	const draft = `${base}/draft/ko.mdx`;
+	const published = `${base}/published/ko.mdx`;
 	const change = (file: string, from: string, to: string): Files => {
 		if (!files[file]?.includes(from)) throw new Error(`${file}에 ${from}이 없다`);
 		return { ...files, [file]: files[file].replace(from, to) };
 	};
+	/** 본문이 없는 글로 고친 파일. */
+	const noBody = (file: string): Files => ({
+		...files,
+		[file]: change(file, "hasBody: true", "hasBody: false")[file]?.replace("\n본문\n", "") ?? "",
+	});
 	const withManifest = (edit: (manifest: Manifest) => void): Files => {
 		const manifest: Manifest = JSON.parse(files["manifest.json"] ?? "");
 		edit(manifest);
@@ -223,13 +233,20 @@ async function brokenStores() {
 		refused: [
 			// ① 경로
 			withRef({ file: "../escape.mdx" }),
-			withRef({ file: `entries/posts/../${entry.id}/ko.mdx` }),
+			moved("../escape.mdx"),
+			moved("entries/../posts/draft/ko.mdx"),
+			moved("entries/posts/./draft/ko.mdx"),
+			moved(`다른/${draft}`),
+			moved(`${draft}.txt`),
 			moved(`entries/posts/${entry.id}/ko.mdx`),
 			// ② 형식 · 버전
 			withManifest((manifest) => Object.assign(manifest, { format: "json" })),
 			withManifest((manifest) => Object.assign(manifest, { version: 2 })),
 			// ③ 중복
-			withManifest(({ entryFiles }) => entryFiles.push({ ...entryFiles[0], file: `${base}/draft/ko2.mdx` })),
+			{
+				...withManifest(({ entryFiles }) => entryFiles.push({ ...entryFiles[0], file: `${base}/draft/ko2.mdx` })),
+				[`${base}/draft/ko2.mdx`]: files[draft] ?? "",
+			},
 			withManifest(({ entryFiles }) => entryFiles.push({ ...entryFiles[0], locale: "ja" })),
 			// ④ 누락
 			without("folders.json"),
@@ -242,17 +259,24 @@ async function brokenStores() {
 			withManifest((manifest) => {
 				manifest.entryFiles = manifest.entryFiles.filter(({ locale }) => locale !== "ko");
 			}),
-			change(draft, "hasBody: true", "hasBody: false"),
+			withManifest((manifest) => {
+				manifest.entryFiles = manifest.entryFiles.filter(({ file }) => file !== draft);
+			}),
+			{ ...noBody(published), [draft]: change(draft, "hasBody: true", "hasBody: false")[draft] ?? "" },
+			noBody(draft),
+			change(published, `publishedAt: "${PUBLISHED_AT}"`, 'publishedAt: "2026-12-11T01:00:00.000Z"'),
+			change(`${base}/draft/en.mdx`, "folderId: null", `folderId: "${randomUUID()}"`),
+			change(`${base}/draft/en.mdx`, 'sourceLocale: "ko"', 'sourceLocale: "en"'),
 			// ⑦ 손상된 파일
 			...broken,
 			// ⑧ 깊이
-			{ ...files, "templates.json": json },
+			{ ...files, "templates.json": `[{ ${ROW}, "collection": "posts", "content": ${json} }]` },
 			change(draft, 'title: "글"', `title: { a: { a: { a: ${yaml} } } }`),
 			// ⑨ `__proto__`와 NUL
 			change(draft, "title:", "__proto__:"),
-			{ ...files, "folders.json": '[{ "__proto__": 1 }]' },
+			{ ...files, "folders.json": `[{ ${FOLDER}, "__proto__": 1 }]` },
 			change(draft, 'title: "글"', 'title: "\\u0000"'),
-			{ ...files, "folders.json": '["\\u0000"]' },
+			{ ...files, "folders.json": `[{ ${FOLDER}, "extra": "\\u0000" }]` },
 		],
 	};
 }
@@ -260,10 +284,10 @@ async function brokenStores() {
 it("MDX-FMT-5 경로 탈출, 잘못된 형식·버전, 중복 항목, 필수 파일 누락, 매니페스트·프런트매터 불일치, 번들 일관성 위반, 손상된 JSON·YAML, 64단계 초과 깊이, `__proto__`·디코딩 NUL이 있는 번들은 읽기를 거절한다", async () => {
 	const before = Reflect.ownKeys(Object.prototype);
 	const { files, broken, refused } = await brokenStores();
-	const codes = await Promise.all(refused.map((store) => rejectionOf(readWith(memoryStore(store)))));
-	const messages = await Promise.all(broken.map((store) => readWith(memoryStore(store)).then(() => "", String)));
+	const codes = await Promise.all(refused.map((store) => rejectionOf(readWith(looseSource(store)))));
+	const messages = await Promise.all(broken.map((store) => readWith(looseSource(store)).then(() => "", String)));
 	// MDX-FMT-5.1
-	expect(await rejectionOf(readWith(memoryStore(files)))).toBe("거절하지 않음");
+	expect(await rejectionOf(readWith(looseSource(files)))).toBe("거절하지 않음");
 	// MDX-FMT-5.1
 	expect(codes).toEqual(refused.map(() => "BAD_REQUEST"));
 	// MDX-FMT-5.2
@@ -291,7 +315,7 @@ it("MDX-FMT-7 `maxBytes`를 넘는 파일, 비정상 `maxBytes`·`syntax` 옵션
 			[file]: files[file] ?? "",
 		},
 	];
-	const limited = (store: Files) => rejectionOf(readWith(memoryStore(store), mdxFormat({ maxBytes: 256 })));
+	const limited = (store: Files) => rejectionOf(readWith(looseSource(store), mdxFormat({ maxBytes: 256 })));
 	const unwritable = [
 		copyOf("글", block("callout", { attrs: { tone: "a\0b" }, children: [] })),
 		{ slug: null, fields: JSON.parse('{ "__proto__": 1 }') },

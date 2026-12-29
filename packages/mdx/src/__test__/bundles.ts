@@ -68,6 +68,12 @@ export async function textsOf(source: TransferSource): Promise<Record<string, st
 	return Object.fromEntries(await Promise.all(files.map(read)));
 }
 
+/** 경로도 크기도 검사하지 않는 저장소. 형식이 스스로 거절하는지 본다. */
+export const looseSource = (files: Record<string, string>): TransferSource => ({
+	list: async () => Object.keys(files),
+	read: async (file) => (files[file] === undefined ? null : new TextEncoder().encode(files[file])),
+});
+
 /** `bundle`을 MDX로 쓴 파일들. */
 export async function filesOf(bundle: TransferBundle): Promise<Record<string, string>> {
 	const store = memoryStore();

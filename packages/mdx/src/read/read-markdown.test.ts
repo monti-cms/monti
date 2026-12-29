@@ -273,7 +273,14 @@ it("MDX-RD-4 등록되지 않은 MDX 컴포넌트, 내장 형식에 맞지 않�
 	expect([validateDoc(inMdx.doc), validateDoc(inMarkdown.doc)]).toEqual([[], []]);
 });
 
-const UNSAFE_URLS = ["javascript:alert(1)", "data:text/html,<script>", "//evil.example/a", "java\tscript:alert(1)"];
+const UNSAFE_URLS = [
+	"javascript:alert(1)",
+	"data:text/html,<script>",
+	"//evil.example/a",
+	"java\tscript:alert(1)",
+	"https://example.com/\u0001",
+	"/\u007f/evil.example",
+];
 
 /** 주소를 문단 링크 · 표 셀 링크 · 이미지 · `<File>` · `::file`에 하나씩 넣은 글. */
 const withUrl = (url: string): string => {
@@ -292,7 +299,11 @@ it("MDX-RD-5 안전하지 않은 URL은 본문 문단·표 셀 링크와 이미�
 	const issues = validateDoc(doc);
 	const written = JSON.stringify(doc);
 	// MDX-RD-5.1
-	expect([typed(doc, "table").length, written.includes("셀"), written.includes('"link"')]).toEqual([4, true, false]);
+	expect([typed(doc, "table").length, written.includes("셀"), written.includes('"link"')]).toEqual([
+		UNSAFE_URLS.length,
+		true,
+		false,
+	]);
 	// MDX-RD-5.2
 	expect(typed(doc, "image", "file")).toEqual([]);
 	// MDX-RD-5.3
@@ -310,6 +321,7 @@ it("MDX-RD-6 입력 크기 상한 초과, NUL 문자, 손상된 YAML 프런트�
 		() => readMarkdown(broken),
 		() => readMarkdown(`---\na: ${nestedLiteral}\n---\n`),
 		() => readMarkdown(`<Callout a={${nestedLiteral}} />`, { blocks }),
+		() => readMarkdown(`---\na: ${"[".repeat(65)}${"]".repeat(65)}\n---\n`),
 		() => readMarkdown(`${"> ".repeat(33)}글`),
 		() =>
 			readMarkdown("글", {
@@ -322,6 +334,13 @@ it("MDX-RD-6 입력 크기 상한 초과, NUL 문자, 손상된 YAML 프런트�
 	];
 	// MDX-RD-6.1
 	expect(refused.map(errorCodeOf)).toEqual(refused.map(() => "BAD_REQUEST"));
+	const atLimit = [
+		() => readMarkdown("a".repeat(64), { maxBytes: 64 }),
+		() => readMarkdown(`---\na: ${JSON.stringify(deepObject(63))}\n---\n`),
+		() => readMarkdown(`${"> ".repeat(31)}글`),
+	];
+	// MDX-RD-6.1
+	expect(atLimit.map(errorCodeOf)).toEqual(atLimit.map(() => "던지지 않음"));
 	// MDX-RD-6.2
 	expect(() => readMarkdown(broken)).toThrow(
 		expect.objectContaining({ message: expect.not.stringContaining("secret-yaml-val") }),

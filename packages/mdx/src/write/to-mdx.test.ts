@@ -248,6 +248,7 @@ it("MDX-WR-4 `null`·빈 문서, 코드 안의 백틱, 문단 시작 마크업 �
 		() => toMdx(withAttrs({ data: deepObject(65) })),
 		() => toMdx(nested(34)),
 	];
+	const atLimit = [() => toMdx(withAttrs({ data: deepObject(63) })), () => toMdx(nested(32))];
 	// MDX-WR-4.1
 	expect([toMdx(null), toMdx({ blocks: [] })]).toEqual(["", ""]);
 	// MDX-WR-4.2
@@ -258,4 +259,6 @@ it("MDX-WR-4 `null`·빈 문서, 코드 안의 백틱, 문단 시작 마크업 �
 	expect(meaningOf(allBlocks(readMarkdown(toMdx(plain)).doc))).toEqual(meaningOf(plain.blocks));
 	// MDX-WR-4.3
 	expect(refused.map(errorCodeOf)).toEqual(refused.map(() => "BAD_REQUEST"));
+	// MDX-WR-4.3
+	expect(atLimit.map(errorCodeOf)).toEqual(["던지지 않음", "던지지 않음"]);
 });
