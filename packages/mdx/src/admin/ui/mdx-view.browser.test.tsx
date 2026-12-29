@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { block, code, kept, paragraph } from "../../__test__/docs.ts";
 import { KEPT, KEPT_HTML } from "../../constants.ts";
@@ -93,4 +93,21 @@ test("MDX-ADM-6 초안이 비어 있거나 클립보드 복사가 거절되어�
 		sourceWith("처음 문단", JSX),
 		false,
 	]);
+	const toast = () => document.body.textContent?.includes("복사하지 못했어요");
+	const copyAgain = [...document.querySelectorAll("button")].find(({ textContent }) => textContent === "복사");
+	vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+	onTestFinished(() => void vi.useRealTimers());
+	const shown: unknown[] = [];
+	// 실패 토스트는 6초 뜬다. 뜬 지 4초마다 다시 실패하면 그때부터 6초를 다시 센다.
+	for (const wait of [4_000, 4_000, 1_900, 200]) {
+		if (wait === 4_000) copyAgain?.click();
+		// 거절된 결과가 화면에 반영된 뒤에 시간을 흘린다.
+		for (let frame = 0; frame < 3; frame += 1) await new Promise(requestAnimationFrame);
+		await vi.advanceTimersByTimeAsync(wait);
+		shown.push(toast());
+	}
+	// MDX-ADM-6.2
+	await expect.poll(toast).toBe(false);
+	// MDX-ADM-6.2
+	expect(shown.slice(0, 3)).toEqual([true, true, true]);
 });
