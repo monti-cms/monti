@@ -1,68 +1,102 @@
-# @monti-cms/mdx
+# `@monti-cms/mdx`
 
 English | [한국어](README.ko.md)
 
-Monti's MDX plugin: reads `.md` and `.mdx` files (with `:::directive` blocks) into the body on import, and writes a body back as MDX.
+Markdown and MDX for Monti: conversion between Markdown/MDX and a Monti document (`readMarkdown`, `toMdx`), an `.mdx` file format for [`@monti-cms/transfer`](../transfer) (`mdxFormat`), and a "View as MDX" screen in the editor (`./admin`).
 
-```ts
-// monti.config.ts
-import { defineConfig } from "@monti-cms/core";
-import { mdx } from "@monti-cms/mdx";
+Monti stores a body as a JSON document. MDX is a way in and a way out, not what is stored.
 
-export default defineConfig({
-	// …
-	plugins: [mdx()],
-});
-```
-
-```tsx
-// app/admin/page.tsx
-import { mdxAdmin } from "@monti-cms/mdx/admin";
-import { AdminPage } from "@monti-cms/next/admin";
-
-export default function Page() {
-	return <AdminPage plugins={[mdxAdmin]} />;
-}
-```
-
-The first is the plugin's server half: with it, the import of a collection's list ("+ New ▾ › Import") reads `.md` and `.mdx` files, alone
-or in a zip with their pictures. The second is its half in the browser: "View as MDX" in the editors' ⋯. `npx monti init` writes both when
-the package is installed.
-
-Monti keeps a body as a JSON document. MDX is read into it once, on import; it is not what is stored.
-
-## What is read
-
-| In the file | In the body |
-|---|---|
-| Front matter | The file's keys, matched to the collection's fields in the import sheet |
-| Headings | Heading blocks, levels 2 to 4 (a `#` is level 2) |
-| Paragraphs, bold, italic, strike, inline code, links, `<u>`, `<sup>`, `<sub>`, line breaks | Paragraphs with those marks |
-| Lists, task lists, quotes, tables, rules, footnotes | Their blocks |
-| A fenced code block | A code block: its text as written, the rest of the fence line kept in its language |
-| A picture on a line of its own | A picture block. A picture the upload carries goes to the media library |
-| `:::callout{tone="warn"}` naming a block of the site | That block, with the attributes given |
-| A component (`<Tweet />`), an unknown directive, a chunk of HTML | Kept as written in a code block (language `mdx-kept` or `html-kept`), with a to-do "Unknown component Tweet" on the entry (it does not block publishing) |
-| `import` and `export` lines of an `.mdx` file | Left out |
-
-A link by the name of an address the file defines (`[docs][d]`) gets that address; a script address is no link.
-
-A code fence's Shiki notations (`// [!code ++]`, `--`, `highlight`, `focus`, `error`, `warning`, `word:`) become the code block's line effects on import, and the fence line's `title="…"` and `showLineNumbers` its file name and line numbers. On export the effects Shiki has go back as its notation and the rest (folds, labels, text effects, rules) as Monti comments (`// @line collapse {0-4}`), so a file read back gives the same block. A code link is `<CodeRef to="c1">words</CodeRef>`: it goes to the first code block with that label.
-
-## Writing
+## Convert
 
 ```ts
 import { readMarkdown, toMdx } from "@monti-cms/mdx";
 
-const text = toMdx(doc, { values: { title: "Hello" }, mediaUrl: (id) => `/files/${id}` });
-const { values, doc: again, unknown } = readMarkdown(text, { mdx: true });
+const { doc, frontmatter, kept } = readMarkdown(source, { blocks, marks });
+const mdx = toMdx(doc, { frontmatter });
 ```
 
-`toMdx` writes a body as MDX: the site's own blocks as directives, what was kept as written exactly as it was, `values` first as front
-matter. What is read and written back reads as the same body.
+`blocks` and `marks` are the ones in your `monti.config.ts`. A custom block or mark is read from both syntaxes:
 
-## Options
+| | JSX | Directive |
+|---|---|---|
+| Block `callout` | `<Callout tone="info">…</Callout>` | `:::callout{tone="info"}` … `:::` |
+| Block `embed` that holds nothing | `<Embed url="…" />` | `::embed{url="…"}` |
+| Mark `color` | `<Color tone="red">text</Color>` | `:color[text]{tone="red"}` |
+
+`toMdx` writes JSX, which keeps the type of every attribute. With `syntax: "directive"` it writes directives, whose attributes are always strings: `2` comes back as `"2"`.
+
+### What cannot be read
+
+An unknown component (`<Tweet id="1" />`), an expression, an `import` or `export`, an unknown directive or a chunk of HTML is kept exactly as written, in a code block whose `attrs` are `{ language: KEPT, kept: true }` (`KEPT_HTML` for HTML). A component with a computed attribute (`tone={fn()}`) or a spread is kept the same way. `toMdx` writes the original text back. `kept` lists these blocks; `findKeptBlocks(doc)` finds them in any document.
+
+### What changes on a round trip
+
+- Block ids are new on every read. A footnote keeps the id that links it to its reference.
+- `colWidths`, `header: false`, `align` and `widthPercent` have no Markdown form and are lost, as are empty paragraphs. A line feed inside a text becomes a space.
+- Links, images and files keep only `http(s):`, `mailto:`, `#…` and `/…` addresses, and `media:<uuid>` for the media library. Anything else, such as `javascript:` or `./a.png`, is dropped and its text stays.
+
+## Files
 
 ```ts
-mdx({ language: "en" }); // the language of the to-do's words; Korean when left out, as the admin is
+import { mdxFormat } from "@monti-cms/mdx";
+import { dirSource, dirTarget, exportTo, importFrom } from "@monti-cms/transfer";
+
+await exportTo(monti, dirTarget("./content"), { format: mdxFormat() });
+await importFrom(monti, dirSource("./content"), { format: mdxFormat() });
 ```
+
+```text
+manifest.json
+folders.json  media.json  templates.json
+entries/<collection>/<entry id>/draft/<locale>.mdx
+entries/<collection>/<entry id>/published/<locale>.mdx   only when it differs from the draft
+media/…
+```
+
+- Each `.mdx` file holds one locale of one entry: its fields in the front matter, its body below.
+- A collection or locale name with anything but `a-z`, `0-9`, `_` and `-` becomes a hash in the path. The real name is in the front matter.
+- Only the files `manifest.json` lists are read. A file left over from an earlier export is ignored, and a file you add by hand must be listed there.
+- An export that stops midway leaves a manifest that refuses to be read. Writing to the same directory from two exports at once is not guarded.
+- A bundle that could not be read back is refused before anything is written, including an entry larger than `maxBytes`.
+
+## Editor
+
+```ts
+// monti.config.ts
+import type { MontiConfig } from "@monti-cms/core";
+import { mdx } from "@monti-cms/mdx";
+
+export default {
+	name: "My Blog",
+	plugins: [mdx()],
+} satisfies MontiConfig;
+```
+
+`withMonti` (`@monti-cms/admin/next/config`) and `monti prepare` find `@monti-cms/mdx/admin` and `@monti-cms/mdx/admin.css` from this registration and connect them.
+
+- `MDX로 보기` ("View as MDX") shows the current draft as MDX, unsaved changes included, with a button to copy it.
+- `확인할 일` (issues) lists every block kept as written. It does not block publishing. These messages and the menu label are in Korean only.
+
+To show directives instead of JSX, register `createMdxAdminPlugin({ syntax: "directive" })` from `@monti-cms/mdx/admin` yourself, as in [`@monti-cms/seo`](../seo#custom-lengths-and-field-names).
+
+## API
+
+- `readMarkdown(source, { mdx?, blocks?, marks?, maxBytes? })`: `{ doc, frontmatter, kept }`. `mdx: false` reads plain Markdown, without JSX, expressions and ESM. `maxBytes` is 1 MiB by default.
+- `toMdx(doc, { frontmatter?, mediaUrl?, syntax? })`: The document as MDX, or `""` for `null` and an empty document. `mediaUrl` turns a media id into an address; without it media are written as `media:<uuid>`.
+- `findKeptBlocks(doc)`: `{ blockId, kind, name, raw }[]`, in document order.
+- `mdxFormat({ maxBytes?, syntax? })`: A `TransferFormat`. `maxBytes` limits each file read; by default 50 MiB for the JSON files and 1 MiB for an `.mdx` file.
+- `mdx()`: The marker plugin for `monti.config.ts`. It adds nothing to the server.
+- `KEPT`, `KEPT_HTML`: The languages of the kept blocks.
+- `@monti-cms/mdx/admin`: `createMdxAdminPlugin({ syntax? })`, and a default export made with the defaults. Needs the optional peers `@monti-cms/admin`, `@monti-cms/ui`, `lucide-react`, `react` and `react-dom`.
+
+Input that is too large, broken, nested too deeply (32 blocks, 64 levels of values), or holds a NUL character or a `__proto__` key throws `MontiError("BAD_REQUEST")`. The message never quotes the input. The size limit does not bound the time: thousands of nested lists or directives in one file can take many seconds, so do not read files from strangers in a request.
+
+## Development
+
+```sh
+pnpm --filter @monti-cms/mdx test
+pnpm --filter @monti-cms/mdx test:stories
+pnpm --filter @monti-cms/mdx typecheck
+```
+
+`test` needs PostgreSQL, like `@monti-cms/transfer`.

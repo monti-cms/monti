@@ -2,52 +2,95 @@
 	"name": "@monti-cms/mdx",
 	"version": "0.2.0-next.16",
 	"private": true,
-	"description": "Monti's MDX plugin: reads .md and .mdx files (with :::directive blocks) into the body on import, and writes a body back as MDX.",
+	"description": "Monti's Markdown/MDX conversion (`readMarkdown`, `toMdx`), an MDX format for `@monti-cms/transfer` (`mdxFormat`), and an editor view (`./admin`).",
 	"license": "MIT",
 	"type": "module",
 	"exports": {
 		".": "./src/index.ts",
-		"./admin": "./src/admin.tsx"
+		"./admin": "./src/admin/index.ts",
+		"./admin.css": "./src/admin/styles.css"
 	},
-	"files": [
-		"dist",
-		"README.md"
+	"sideEffects": [
+		"./src/admin/*.css"
 	],
 	"scripts": {
+		"lint:deps": "depcruise --config .dependency-cruiser.cjs src",
+		"lint:dup": "jscpd src",
+		"lint:unused": "knip --no-config-hints",
 		"typecheck": "tsc --noEmit -p .",
-		"build": "node ../../scripts/build-package.mjs"
+		"test": "vitest run --project unit",
+		"test:stories": "vitest run --project browser",
+		"test:mutation": "stryker run"
+	},
+	"dependencies": {
+		"@types/mdast": "^4.0.4",
+		"acorn": "^8.19.0",
+		"acorn-jsx": "^5.3.2",
+		"mdast-util-directive": "^3.2.1",
+		"mdast-util-from-markdown": "^2.1.0",
+		"mdast-util-frontmatter": "^2.0.1",
+		"mdast-util-gfm": "^3.1.0",
+		"mdast-util-to-markdown": "^2.1.2",
+		"mdast-util-to-string": "^4.0.0",
+		"micromark-core-commonmark": "^2.0.3",
+		"micromark-extension-directive": "^4.0.0",
+		"micromark-extension-frontmatter": "^2.0.0",
+		"micromark-extension-gfm": "^3.0.0",
+		"micromark-extension-mdx-expression": "^3.0.1",
+		"micromark-extension-mdx-jsx": "^3.0.2",
+		"micromark-util-character": "^2.1.1",
+		"micromark-util-classify-character": "^2.0.1",
+		"micromark-util-types": "^2.0.2",
+		"yaml": "^2.9.1",
+		"zod": "^4.6.7"
 	},
 	"peerDependencies": {
 		"@monti-cms/admin": "workspace:*",
 		"@monti-cms/core": "workspace:*",
+		"@monti-cms/transfer": "workspace:*",
 		"@monti-cms/ui": "workspace:*",
+		"lucide-react": "^1.90.0",
 		"react": ">=19",
 		"react-dom": ">=19"
+	},
+	"peerDependenciesMeta": {
+		"@monti-cms/admin": {
+			"optional": true
+		},
+		"@monti-cms/transfer": {
+			"optional": true
+		},
+		"@monti-cms/ui": {
+			"optional": true
+		},
+		"lucide-react": {
+			"optional": true
+		},
+		"react": {
+			"optional": true
+		},
+		"react-dom": {
+			"optional": true
+		}
 	},
 	"devDependencies": {
 		"@monti-cms/admin": "workspace:*",
 		"@monti-cms/core": "workspace:*",
+		"@monti-cms/transfer": "workspace:*",
 		"@monti-cms/ui": "workspace:*",
-		"@types/node": "^20",
-		"@types/pg": "^8.23.1",
-		"@types/react": "^19",
-		"kysely": "^0.29.6",
-		"pg": "^8.23.0",
-		"react": "^19.0.0",
-		"typescript": "^6.0.3",
-		"zod": "^4.6.7"
-	},
-	"sideEffects": false,
-	"publishConfig": {
-		"exports": {
-			".": {
-				"types": "./dist/index.d.ts",
-				"default": "./dist/index.js"
-			},
-			"./admin": {
-				"types": "./dist/admin.d.ts",
-				"default": "./dist/admin.js"
-			}
-		}
+		"@stryker-mutator/core": "^10.1.1",
+		"@stryker-mutator/vitest-runner": "^10.1.1",
+		"@tailwindcss/vite": "^4.3.3",
+		"@types/node": "^24.19.2",
+		"@types/react": "^19.3.0",
+		"@types/react-dom": "^19.3.0",
+		"@vitest/browser-playwright": "^5.1.0",
+		"lucide-react": "^1.90.0",
+		"playwright": "^1.66.0",
+		"react": "19.2.3",
+		"react-dom": "19.2.3",
+		"tailwindcss": "^4.3.3",
+		"vite": "^8.3.0",
+		"vitest": "^5.1.0"
 	}
 }

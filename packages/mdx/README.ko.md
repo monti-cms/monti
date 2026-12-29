@@ -1,68 +1,102 @@
-# @monti-cms/mdx
+# `@monti-cms/mdx`
 
 [English](README.md) | 한국어
 
-Monti의 MDX 플러그인. 가져올 때 `.md`, `.mdx` 파일(`:::지시문` 블록 포함)을 본문으로 읽고, 본문을 MDX로 다시 씁니다.
+Monti의 Markdown · MDX 패키지입니다. Markdown/MDX와 Monti 문서를 서로 바꾸고(`readMarkdown`, `toMdx`), [`@monti-cms/transfer`](../transfer)가 쓸 `.mdx` 파일 형식(`mdxFormat`)과 편집기의 `MDX로 보기` 화면(`./admin`)을 제공합니다.
 
-```ts
-// monti.config.ts
-import { defineConfig } from "@monti-cms/core";
-import { mdx } from "@monti-cms/mdx";
+Monti는 본문을 JSON 문서로 저장합니다. MDX는 들여오고 내보내는 형식이지, 저장되는 형식이 아닙니다.
 
-export default defineConfig({
-	// …
-	plugins: [mdx()],
-});
-```
-
-```tsx
-// app/admin/page.tsx
-import { mdxAdmin } from "@monti-cms/mdx/admin";
-import { AdminPage } from "@monti-cms/next/admin";
-
-export default function Page() {
-	return <AdminPage plugins={[mdxAdmin]} />;
-}
-```
-
-첫째는 플러그인의 서버 쪽입니다. 이것이 있으면 컬렉션 목록의 가져오기("+ 새 글 쓰기 ▾ › 가져오기")가 `.md`, `.mdx` 파일을 읽습니다. 파일
-하나여도 되고, 그림과 함께 묶은 zip이어도 됩니다. 둘째는 브라우저 쪽으로, 편집기 ⋯에 "MDX로 보기"를 더합니다. 패키지가 설치되어 있으면
-`npx monti init`이 둘 다 써 줍니다.
-
-Monti는 본문을 JSON 문서로 둡니다. MDX는 가져올 때 한 번 읽을 뿐, 저장되는 모양이 아닙니다.
-
-## 무엇을 읽나
-
-| 파일에서 | 본문에서 |
-|---|---|
-| front matter | 파일의 키. 가져오기 시트에서 컬렉션의 필드에 맞춥니다 |
-| 소제목 | 소제목 블록, 2~4단계(`#`는 2단계) |
-| 문단, 굵게, 기울임, 취소선, 인라인 코드, 링크, `<u>`, `<sup>`, `<sub>`, 줄바꿈 | 그 서식이 붙은 문단 |
-| 목록, 체크 목록, 인용, 표, 구분선, 각주 | 각각의 블록 |
-| 코드 울타리 | 코드 블록. 글자는 쓴 그대로이고, 울타리 줄의 나머지는 언어 값에 남습니다 |
-| 한 줄을 혼자 차지한 그림 | 그림 블록. 올린 파일에 든 그림은 미디어로 갑니다 |
-| 사이트의 블록 이름인 `:::callout{tone="warn"}` | 그 블록과 준 속성 |
-| 컴포넌트(`<Tweet />`), 모르는 지시문, HTML 덩어리 | 쓴 그대로 코드 블록(언어 `mdx-kept`, `html-kept`)에 남고, 글에 할 일 "모르는 컴포넌트 Tweet"이 붙습니다(발행을 막지 않습니다) |
-| `.mdx` 파일의 `import`, `export` 줄 | 버립니다 |
-
-파일이 따로 적어 둔 주소의 이름으로 건 링크(`[문서][d]`)는 그 주소를 받습니다. 스크립트 주소는 링크가 되지 않습니다.
-
-코드 울타리의 Shiki 표기(`// [!code ++]`, `--`, `highlight`, `focus`, `error`, `warning`, `word:`)는 가져올 때 코드 블록의 줄 효과가 되고, 울타리 줄의 `title="…"`와 `showLineNumbers`는 파일 이름과 줄 번호가 됩니다. 내보낼 때 Shiki에 있는 효과는 그 표기로, 나머지(접기, 라벨, 글자 효과, 규칙)는 Monti 주석(`// @line collapse {0-4}`)으로 나갑니다. 그래서 다시 읽으면 같은 블록입니다. 코드 링크는 `<CodeRef to="c1">글</CodeRef>`이고, 그 라벨을 가진 첫 코드 블록으로 갑니다.
-
-## 쓰기
+## 변환
 
 ```ts
 import { readMarkdown, toMdx } from "@monti-cms/mdx";
 
-const text = toMdx(doc, { values: { title: "Hello" }, mediaUrl: (id) => `/files/${id}` });
-const { values, doc: again, unknown } = readMarkdown(text, { mdx: true });
+const { doc, frontmatter, kept } = readMarkdown(source, { blocks, marks });
+const mdx = toMdx(doc, { frontmatter });
 ```
 
-`toMdx`는 본문을 MDX로 씁니다. 사이트의 블록은 지시문으로, 쓴 그대로 남겨 둔 것은 그대로, `values`는 맨 앞에 front matter로 나갑니다.
-읽은 것을 다시 쓰고 읽으면 같은 본문입니다.
+`blocks`와 `marks`는 `monti.config.ts`에 적은 것입니다. 커스텀 블록과 마크는 두 문법 모두로 읽습니다.
 
-## 옵션
+| | JSX | 지시자 |
+|---|---|---|
+| 블록 `callout` | `<Callout tone="info">…</Callout>` | `:::callout{tone="info"}` … `:::` |
+| 아무것도 담지 않는 블록 `embed` | `<Embed url="…" />` | `::embed{url="…"}` |
+| 마크 `color` | `<Color tone="red">글</Color>` | `:color[글]{tone="red"}` |
+
+`toMdx`는 속성의 타입이 모두 남는 JSX로 씁니다. `syntax: "directive"`를 주면 지시자로 쓰는데, 지시자의 속성은 늘 문자열이라 `2`는 `"2"`로 돌아옵니다.
+
+### 읽을 수 없는 것
+
+모르는 컴포넌트(`<Tweet id="1" />`), 표현식, `import` · `export`, 모르는 지시자, HTML 덩어리는 쓴 그대로 코드 블록에 남습니다. 이 블록의 `attrs`는 `{ language: KEPT, kept: true }`이고, HTML이면 `KEPT_HTML`입니다. 계산하는 속성(`tone={fn()}`)이나 스프레드가 든 컴포넌트도 똑같이 남습니다. `toMdx`는 원문을 그대로 되돌려 씁니다. `kept`가 이 블록들의 목록이고, `findKeptBlocks(doc)`로 어느 문서에서나 찾을 수 있습니다.
+
+### 다시 읽으면 달라지는 것
+
+- 블록 id는 읽을 때마다 새로 붙습니다. 각주는 참조와 잇는 id를 유지합니다.
+- `colWidths`, `header: false`, `align`, `widthPercent`는 Markdown에 없는 표현이라 사라지고, 빈 문단도 사라집니다. 글 안의 줄바꿈 문자는 띄어쓰기가 됩니다.
+- 링크 · 이미지 · 파일에는 `http(s):`, `mailto:`, `#…`, `/…` 주소와 미디어 라이브러리의 `media:<uuid>`만 남습니다. `javascript:`나 `./a.png` 같은 다른 주소는 버리고 글만 남깁니다.
+
+## 파일
 
 ```ts
-mdx({ language: "en" }); // 할 일의 말이 쓰는 언어. 주지 않으면 관리자 화면처럼 한국어
+import { mdxFormat } from "@monti-cms/mdx";
+import { dirSource, dirTarget, exportTo, importFrom } from "@monti-cms/transfer";
+
+await exportTo(monti, dirTarget("./content"), { format: mdxFormat() });
+await importFrom(monti, dirSource("./content"), { format: mdxFormat() });
 ```
+
+```text
+manifest.json
+folders.json  media.json  templates.json
+entries/<컬렉션>/<글 id>/draft/<언어>.mdx
+entries/<컬렉션>/<글 id>/published/<언어>.mdx   작업본과 다를 때만
+media/…
+```
+
+- `.mdx` 파일 하나에 글 하나의 언어 하나가 들어갑니다. 필드는 프런트매터에, 본문은 그 아래에 있습니다.
+- `a-z`, `0-9`, `_`, `-`가 아닌 글자가 든 컬렉션 · 언어 이름은 경로에서 해시가 됩니다. 진짜 이름은 프런트매터에 있습니다.
+- `manifest.json`에 적힌 파일만 읽습니다. 지난 내보내기에서 남은 파일은 무시하고, 직접 더한 파일은 거기에도 적어야 합니다.
+- 내보내기가 중간에 멈추면 읽기를 거절하는 매니페스트가 남습니다. 같은 폴더에 내보내기 두 개를 동시에 하는 것은 막지 않습니다.
+- 다시 읽을 수 없는 번들은 아무것도 쓰기 전에 거절합니다. `maxBytes`보다 큰 글도 마찬가지입니다.
+
+## 편집기
+
+```ts
+// monti.config.ts
+import type { MontiConfig } from "@monti-cms/core";
+import { mdx } from "@monti-cms/mdx";
+
+export default {
+	name: "My Blog",
+	plugins: [mdx()],
+} satisfies MontiConfig;
+```
+
+`withMonti`(`@monti-cms/admin/next/config`)와 `monti prepare`가 이 등록을 보고 `@monti-cms/mdx/admin`과 `@monti-cms/mdx/admin.css`를 찾아 연결합니다.
+
+- `MDX로 보기`는 저장하지 않은 변경까지 담은 지금 초안을 MDX로 보여 주고, 복사 단추를 둡니다.
+- `확인할 일`은 원문 그대로 남은 블록을 하나씩 알립니다. 발행을 막지는 않습니다. 이 말과 메뉴 이름은 한국어로만 나옵니다.
+
+JSX 대신 지시자로 보이려면 `@monti-cms/mdx/admin`의 `createMdxAdminPlugin({ syntax: "directive" })`를 직접 등록합니다. 방법은 [`@monti-cms/seo`](../seo/README.ko.md)와 같습니다.
+
+## API
+
+- `readMarkdown(source, { mdx?, blocks?, marks?, maxBytes? })`: `{ doc, frontmatter, kept }`. `mdx: false`면 JSX · 표현식 · ESM이 없는 일반 Markdown으로 읽습니다. `maxBytes`의 기본값은 1 MiB입니다.
+- `toMdx(doc, { frontmatter?, mediaUrl?, syntax? })`: 문서를 쓴 MDX. `null`이나 빈 문서면 `""`입니다. `mediaUrl`은 미디어 id를 주소로 바꾸며, 없으면 `media:<uuid>`로 씁니다.
+- `findKeptBlocks(doc)`: 문서 순서대로 `{ blockId, kind, name, raw }[]`.
+- `mdxFormat({ maxBytes?, syntax? })`: `TransferFormat`. `maxBytes`는 읽는 파일 하나의 상한이고, 기본값은 JSON 파일 50 MiB, `.mdx` 파일 1 MiB입니다.
+- `mdx()`: `monti.config.ts`에 넣는 표시 플러그인. 서버에는 아무것도 더하지 않습니다.
+- `KEPT`, `KEPT_HTML`: 보존한 블록의 언어 이름.
+- `@monti-cms/mdx/admin`: `createMdxAdminPlugin({ syntax? })`와, 기본값으로 만든 기본 내보내기. 선택 peer인 `@monti-cms/admin`, `@monti-cms/ui`, `lucide-react`, `react`, `react-dom`이 필요합니다.
+
+너무 크거나 깨졌거나 너무 깊은(블록 32단계, 값 64단계) 입력, NUL 문자나 `__proto__` 키가 든 입력은 `MontiError("BAD_REQUEST")`로 거절합니다. 오류에는 입력 내용을 적지 않습니다. 크기 상한이 걸리는 시간까지 묶지는 않습니다. 목록이나 지시자를 한 파일에 수천 겹 겹치면 수십 초가 걸릴 수 있으니, 모르는 사람의 파일을 요청 안에서 읽지 마세요.
+
+## 개발
+
+```sh
+pnpm --filter @monti-cms/mdx test
+pnpm --filter @monti-cms/mdx test:stories
+pnpm --filter @monti-cms/mdx typecheck
+```
+
+`test`에는 `@monti-cms/transfer`처럼 PostgreSQL이 필요합니다.

@@ -30,7 +30,7 @@ Monti는 다시 만들고 있습니다. 이전 패키지는 지웠고, 그것이
 | [`@monti-cms/ai`](packages/ai) | 어시스턴트. 사이트의 기능 위에서 모델을 돌리고, 검토할 제안을 돌려준다 |
 | [`@monti-cms/storage-s3`](packages/storage-s3) | S3와 그 API를 말하는 저장소(Cloudflare R2, MinIO)에 미디어 파일을 둡니다. 파일은 브라우저에서 버킷으로 곧장 올라갑니다 |
 | [`@monti-cms/seo`](packages/seo) | SEO. 스키마에 펼치는 필드 프리셋, 사이트 페이지의 `seoOf`와 `pageMetadata`, 편집기의 실시간 미리보기 |
-| [`@monti-cms/mdx`](packages/mdx) | Markdown/MDX 변환 플러그인 (리팩토링 대기) |
+| [`@monti-cms/mdx`](packages/mdx) | Markdown/MDX 변환, `.mdx` 내보내기 · 가져오기, 편집기의 `MDX로 보기` 화면 |
 | [`@monti-cms/blocks`](packages/blocks) | 블록 전용 정의 및 코드 블록 도구 (리팩토링 대기) |
 
 [`examples/blog`](examples/blog)는 `@monti-cms/admin/next`로 Monti를 붙인 전체 Next.js 블로그 예제다.
