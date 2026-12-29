@@ -24,8 +24,11 @@ export function OptionList({ title, count, children, footer }: OptionListProps) 
 				{title}
 				<span className="font-medium text-ink-soft tabular-nums">{count}</span>
 			</h3>
-			{count > 0 ? <ul className="m-0 flex list-none flex-col p-0">{children}</ul> : null}
-			{footer}
+			{/* 첫 이름이 생겨도 아래가 밀리지 않게, 제목 밑의 4px은 목록과 `footer`를 묶은 이 칸에만 준다. */}
+			<div className="flex flex-col">
+				{count > 0 ? <ul className="m-0 flex list-none flex-col p-0">{children}</ul> : null}
+				{footer}
+			</div>
 		</section>
 	);
 }
