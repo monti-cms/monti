@@ -1,6 +1,6 @@
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { Button, Icon } from "../foundation.ts";
+import { Button, Icon, Tooltip } from "../foundation.ts";
 import { cn } from "../lib/utils.ts";
 import { CORNER_CAPSULE, cornerSurface, useEditorCorners } from "./editor-corners.ts";
 
@@ -47,5 +47,28 @@ export function EditorTopbar({ onBack, backLabel = "글 목록", actions, floati
 				</div>
 			) : null}
 		</header>
+	);
+}
+
+export interface EditorTopbarButtonProps {
+	icon: LucideIcon;
+	/** 버튼의 이름. 판이 좁으면 글자 대신 말풍선으로 보인다. */
+	label: string;
+	onClick: () => void;
+}
+
+/**
+ * `actions`에 두는, 아이콘과 이름이 나란한 버튼. 판이 1024px보다 좁으면 떠오른 버튼이 본문 글자에 닿으므로 32px 아이콘 버튼이 된다.
+ * 폭이 바뀌어도 같은 버튼이라 초점이 남고, 누른 결과로 이름이 바뀌면 말풍선도 열린 채 따라 바뀐다.
+ */
+export function EditorTopbarButton({ icon, label, onClick }: EditorTopbarButtonProps) {
+	const narrow = useEditorCorners()?.narrow ?? false;
+	return (
+		<Tooltip label={label} disabled={!narrow} keepOnClick>
+			<Button variant="secondary" iconOnly={narrow} aria-label={narrow ? label : undefined} onClick={onClick}>
+				<Icon icon={icon} />
+				{narrow ? null : label}
+			</Button>
+		</Tooltip>
 	);
 }

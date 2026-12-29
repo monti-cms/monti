@@ -185,7 +185,7 @@ export function CodeBlockContent({
 			tabIndex={0}
 			// 줄 번호 세기(CSS counter)의 시작값은 실행할 때 정해지는 값이라 속성으로 준다.
 			style={{ counterReset: `line ${startLine - 1}` }}
-			className={`data-wrap:wrap-break-word scroll-fade-end m-0 min-h-0 min-w-0 overflow-auto bg-inherit py-3 text-start font-mono leading-relaxed outline-none data-wrap:whitespace-pre-wrap group-data-[size=sm]/code-block:py-2.5 ${MAX_HEIGHT[maxHeight]}`}
+			className={`data-wrap:wrap-anywhere scroll-fade-end m-0 min-h-0 min-w-0 overflow-auto bg-inherit py-3 text-start font-mono leading-relaxed outline-none data-wrap:whitespace-pre-wrap group-data-[size=sm]/code-block:py-2.5 ${MAX_HEIGHT[maxHeight]}`}
 		>
 			<code
 				data-slot="code-block-code"

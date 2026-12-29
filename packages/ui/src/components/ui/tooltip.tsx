@@ -16,25 +16,43 @@ export interface TooltipProps {
 	side?: "top" | "right";
 	/** 아이콘처럼 스스로 초점을 받지 못하는 요소를 키보드로도 가리킬 수 있게 한다. */
 	focusable?: boolean;
+	/** 말풍선을 열지 않는다. 넓은 자리에서 버튼이 이름을 글자로 보일 때처럼, 같은 요소를 두고 말풍선만 끈다. */
+	disabled?: boolean;
+	/** 눌러도 말풍선을 닫지 않는다. 누른 결과로 `label`이 바뀌는 버튼(`복사` → `복사했어요`)에 쓴다. */
+	keepOnClick?: boolean;
 }
 
 /** 아이콘만 있는 버튼 같은 것에 이름을 보여 주는 짧은 말풍선. 가리키거나 키보드 초점이 닿으면 열린다. */
-export function Tooltip({ children, label, side = "top", focusable = false }: TooltipProps) {
+export function Tooltip({
+	children,
+	label,
+	side = "top",
+	focusable = false,
+	disabled = false,
+	keepOnClick = false,
+}: TooltipProps) {
 	const host = useOverlayHost();
 	return (
-		<TooltipPrimitive.Root data-slot="tooltip" open={host.open}>
-			<TooltipPrimitive.Trigger data-slot="tooltip-trigger" tabIndex={focusable ? 0 : undefined} render={children} />
-			<TooltipPrimitive.Portal container={host.container}>
-				<TooltipPrimitive.Positioner {...POPUP_POSITIONER} side={side} sideOffset={6} className="isolate">
-					<TooltipPrimitive.Popup
-						data-slot="tooltip-content"
-						data-monti-inverse=""
-						className="data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=delayed-open]:fade-in-0 data-closed:fade-out-0 data-open:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-closed:zoom-out-95 data-open:zoom-in-95 inline-flex h-7 w-fit max-w-xs origin-(--transform-origin) items-center rounded-control px-2.5 font-sans font-semibold text-type-label data-[state=delayed-open]:animate-in data-closed:animate-out data-open:animate-in motion-reduce:animate-none"
-					>
-						{label}
-					</TooltipPrimitive.Popup>
-				</TooltipPrimitive.Positioner>
-			</TooltipPrimitive.Portal>
+		<TooltipPrimitive.Root data-slot="tooltip" open={host.open} disabled={disabled}>
+			<TooltipPrimitive.Trigger
+				closeOnClick={!keepOnClick}
+				data-slot="tooltip-trigger"
+				tabIndex={focusable ? 0 : undefined}
+				render={children}
+			/>
+			{disabled ? null : (
+				<TooltipPrimitive.Portal container={host.container}>
+					<TooltipPrimitive.Positioner {...POPUP_POSITIONER} side={side} sideOffset={6} className="isolate">
+						<TooltipPrimitive.Popup
+							data-slot="tooltip-content"
+							data-monti-inverse=""
+							className="data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=delayed-open]:fade-in-0 data-closed:fade-out-0 data-open:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-closed:zoom-out-95 data-open:zoom-in-95 inline-flex h-7 w-fit max-w-xs origin-(--transform-origin) items-center rounded-control px-2.5 font-sans font-semibold text-type-label data-[state=delayed-open]:animate-in data-closed:animate-out data-open:animate-in motion-reduce:animate-none"
+						>
+							{label}
+						</TooltipPrimitive.Popup>
+					</TooltipPrimitive.Positioner>
+				</TooltipPrimitive.Portal>
+			)}
 		</TooltipPrimitive.Root>
 	);
 }

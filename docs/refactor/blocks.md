@@ -8,7 +8,7 @@
 - 기존 core의 `code/`에 있던 Shiki 문법 색칠, 언어·테마 처리, 줄 강조·집중·접기·글자 효과·코드 줄 참조와 그 검사를 받는다. core에 `code/`나 `code-blocks/`를 다시 만들지 않는다.
 - 코드 블록 전용 속성과 표시·편집 규칙을 블록 기능에 둔다. core는 공개된 문서·블록 규격과 등록된 데이터 검증 계약을 사용하며 특정 블록의 표시 규칙을 하드코딩하지 않는다.
 - `BlockDefinition`·`MarkDefinition`의 데이터 계약은 core의 `rich-text/`에 남는다. `Site`·`Editor` 같은 화면 컴포넌트는 블록·서식 정의에 담지 않는다(아래 "고칠 것"). 서버 데이터 계약과 화면 부품을 분리한다.
-- Markdown 펜스의 읽기·쓰기는 [mdx.md](mdx.md)와 연결한다. 본문 전체를 그리는 순회·기본 렌더러는 [rendering.md](rendering.md)의 책임이다.
+- 코드 펜스(```` ```mermaid ```` 등)는 `@monti-cms/mdx`에서 별도 매핑 없이 표준 `codeBlock`으로 왕복하며, 특정 언어의 컴포넌트 렌더링은 [rendering.md](rendering.md)(`@monti-cms/render`)와 편집기 공통 렌더러에서 처리한다. 본문 전체를 그리는 순회·기본 렌더러는 [rendering.md](rendering.md)의 책임이다.
 - 기존 `@monti-cms/core/code` 소비자와 토큰·테마 생성 스크립트의 경로를 후속 작업에서 함께 맞춘다. 예전 파일 경로가 새 패키지 배치를 제약하지 않는다.
 
 ## 고칠 것

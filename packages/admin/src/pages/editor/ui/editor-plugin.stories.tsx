@@ -2,6 +2,7 @@
 
 import { Button } from "@monti-cms/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { History } from "lucide-react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import type { Entry } from "../../../data/types.ts";
 import {
@@ -227,5 +228,74 @@ export const OpensEditorViewFromMenu: Story = {
 		expect(screen.queryByRole("region", { name: "이력 화면" })).toBeNull();
 		// ADM-EDT-50.2
 		expect(title).toBeVisible();
+	},
+};
+
+const statusHistory = defineAdminPlugin({
+	name: "status-history",
+	editorViews: [
+		{
+			id: "main",
+			icon: History,
+			label: "이력",
+			menuLabel: "발행 이력",
+			Component: ({ onClose }) => (
+				<section aria-label="이력 화면">
+					<Button onClick={onClose}>초안으로 돌아가기</Button>
+				</section>
+			),
+		},
+	],
+});
+
+/** 메뉴의 자리. 판은 열리고 닫히며 크기가 바뀌므로 판을 놓는 바깥 상자를 잰다. */
+function placeOf(menu: HTMLElement): string {
+	const { left, top } = (menu.parentElement ?? menu).getBoundingClientRect();
+	return `${Math.round(left)},${Math.round(top)}`;
+}
+
+/** 메뉴가 화면에서 사라질 때까지 프레임마다 잰 자리들. 전체 화면 모드가 그 전에 나타났는지도 함께 적는다. */
+async function watchClosing(menu: HTMLElement) {
+	const places = new Set<string>();
+	let isViewEarly = false;
+	while (menu.isConnected) {
+		places.add(placeOf(menu));
+		isViewEarly ||= screen.queryByRole("region", { name: "이력 화면" }) !== null;
+		await new Promise(requestAnimationFrame);
+	}
+	return { places: [...places], isViewEarly };
+}
+
+export const EditorViewFocus: Story = {
+	name: "플러그인 전체 화면 모드는 메뉴가 제자리에서 다 닫힌 뒤 열리고, 초점은 안으로 옮겼다가 연 단추로 돌아온다",
+	globals: { viewport: { value: "desktop" } },
+	parameters: {
+		viewport: { options: { desktop: { name: "1440×900", styles: { width: "1440px", height: "900px" } } } },
+	},
+	render: editor([statusHistory], ENTRY_ID),
+	play: async () => {
+		await titleBox();
+		const trigger = await screen.findByRole("button", { name: "발행 및 글 작업" });
+		await userEvent.click(trigger);
+		const item = await screen.findByRole("menuitem", { name: "발행 이력" });
+		await waitFor(() => expect(item).toBeVisible());
+		const menu = screen.getByRole("menu");
+		const opened = placeOf(menu);
+		await userEvent.click(item);
+		expect(await watchClosing(menu)).toEqual({ places: [opened], isViewEarly: false });
+		const back = await screen.findByRole("button", { name: "초안으로 돌아가기" });
+		expect(back).toHaveFocus();
+		await userEvent.keyboard("{Enter}");
+		await waitFor(() => expect(trigger).toHaveFocus());
+		const tool = screen.getByRole("button", { name: "이력" });
+		await userEvent.click(tool);
+		expect(await screen.findByRole("button", { name: "초안으로 돌아가기" })).toHaveFocus();
+		await userEvent.keyboard("{Enter}");
+		await waitFor(() => expect(tool).toHaveFocus());
+		await userEvent.keyboard("{Enter}");
+		await screen.findByRole("region", { name: "이력 화면" });
+		await userEvent.click(tool);
+		expect(screen.queryByRole("region", { name: "이력 화면" })).toBeNull();
+		expect(tool).toHaveFocus();
 	},
 };

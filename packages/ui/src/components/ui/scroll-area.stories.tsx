@@ -40,6 +40,29 @@ export const HardClip: Story = {
 	},
 };
 
+/** 초점 고리는 키보드로 들어왔을 때만 선다. 글을 누른 뒤 방향키로 스크롤하는 동안에는 서지 않는다. */
+export const KeyboardFocusRing: Story = {
+	name: "초점 고리 · 키보드로 들어왔을 때만",
+	play: async ({ canvas, canvasElement, userEvent }) => {
+		const area = canvasElement.querySelector('[data-slot="scroll-area"]') as HTMLElement;
+		const viewport = canvasElement.querySelector('[data-slot="scroll-area-viewport"]') as HTMLElement;
+		const rings = () => getComputedStyle(area).boxShadow.includes("2px");
+		await waitFor(() => expect(viewport.tabIndex).toBe(0));
+		await userEvent.tab();
+		await expect(viewport).toHaveFocus();
+		await waitFor(() => expect(rings()).toBe(true));
+		await userEvent.click(canvas.getByText("스크롤 줄 1"));
+		await userEvent.keyboard("{ArrowDown}");
+		await expect(viewport).toHaveFocus();
+		await waitFor(() => expect(rings()).toBe(false));
+		await userEvent.tab();
+		await expect(viewport).not.toHaveFocus();
+		await userEvent.tab({ shift: true });
+		await expect(viewport).toHaveFocus();
+		await waitFor(() => expect(rings()).toBe(true));
+	},
+};
+
 const thumbInset = (root: HTMLElement) => {
 	const area = root.querySelector('[data-slot="scroll-area"]') as HTMLElement;
 	const bar = root.querySelector('[data-slot="scroll-area-scrollbar"]') as HTMLElement;

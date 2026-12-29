@@ -104,7 +104,12 @@ export {
 	type LinkCardProps,
 } from "./patterns/editor-blocks.tsx";
 export { EditorShell, type EditorShellProps } from "./patterns/editor-shell.tsx";
-export { EditorTopbar, type EditorTopbarProps } from "./patterns/editor-topbar.tsx";
+export {
+	EditorTopbar,
+	EditorTopbarButton,
+	type EditorTopbarButtonProps,
+	type EditorTopbarProps,
+} from "./patterns/editor-topbar.tsx";
 export { EmptyState, type EmptyStateProps } from "./patterns/empty-state.tsx";
 export {
 	type DropEdge,
@@ -142,6 +147,12 @@ export {
 	type LocaleMenuLabels,
 	type LocaleMenuProps,
 } from "./patterns/locale-menu.tsx";
+export {
+	MarkdownSource,
+	MarkdownSourcePart,
+	type MarkdownSourcePartProps,
+	type MarkdownSourceProps,
+} from "./patterns/markdown-source.tsx";
 export { ModeBar, type ModeBarProps } from "./patterns/mode-bar.tsx";
 export {
 	ModelMenu,

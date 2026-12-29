@@ -28,15 +28,27 @@ export interface DocumentCanvasProps {
 	titleGutter?: ReactNode;
 	/** 본문 자리(`BodyEditor`)와 그 여백 오버레이. */
 	children?: ReactNode;
+	/** 본문을 제목 구분선 아래 남은 판의 가로 · 세로 가운데에 놓는다. 본문 대신 서는 안내(`EmptyState`)에 쓴다. */
+	centered?: boolean;
 }
 
 /** 알림 · 메타 · 제목 · 본문을 672px 본문 폭에 세로로 쌓는다. 제목 여백(`titleGutter`)은 제목 첫 줄(40px) 가운데, 제목 왼쪽 10px에 선다. */
-export function DocumentCanvas({ gutter = "handle", banner, meta, title, titleGutter, children }: DocumentCanvasProps) {
+export function DocumentCanvas({
+	gutter = "handle",
+	banner,
+	meta,
+	title,
+	titleGutter,
+	children,
+	centered = false,
+}: DocumentCanvasProps) {
 	return (
-		<div data-slot="document-canvas" className="@container flex justify-center">
+		<div data-slot="document-canvas" className={cn("@container flex justify-center", centered && "flex-1")}>
 			<div
 				className={cn(
-					"flex w-full min-w-0 justify-center in-data-[floating-bar]:pb-20 pb-12",
+					"flex w-full min-w-0 justify-center",
+					// 가운데에 놓을 때는 구분선과 본문 사이(8 + 20px)만큼만 아래를 비워 위아래가 같다.
+					centered ? "pb-7" : "in-data-[floating-bar]:pb-20 pb-12",
 					meta ? "pt-14" : "pt-16",
 					GUTTER[gutter],
 				)}
@@ -65,7 +77,7 @@ export function DocumentCanvas({ gutter = "handle", banner, meta, title, titleGu
 							{title}
 						</div>
 					</div>
-					{children}
+					{centered ? <div className="flex flex-1 items-center justify-center">{children}</div> : children}
 				</div>
 			</div>
 		</div>

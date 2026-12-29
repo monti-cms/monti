@@ -138,6 +138,7 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 브라우저 스크롤바를 숨기고, 둥근 판과 겹치지 않는 떠 있는 스크롤바를 그린다. 스토리: `scroll-area.stories.tsx`.
 
 - 스크롤바는 두께 4px 막대가 칸 끝에서 5px 떨어져 서고, 스크롤하거나 가리킬 때만 보인다. `horizontal`이면 가로 스크롤바도 선다.
+- 초점 고리(2px, 칸 안쪽)는 키보드로 들어왔을 때만 선다. 글을 누른 뒤 방향키로 스크롤하는 동안에는 서지 않는다.
 - 스크롤바의 길은 기본으로 위아래(가로는 좌우) 4px만 비우고 칸 끝까지 닿는다. 평평한 칸(`SourceSplit`의 두 칸 · `FloatingPanel` 본문)이나 떠 있는 카드 안(원문 카드)에 쓴다.
 - `layout="page"`는 PageShell 본문용이다. 좌우 안쪽 여백 24px, 사이 12px, 첫 줄 위 16px를 두고, 24px 모서리 판 바로 안이라 스크롤바 길이 위아래(가로는 좌우) 12px을 비워 판 모서리를 피한다.
 - 판은 `block` 모서리로 잘린다(`corner`). 안의 `mark` 모서리 표시 · 칩 · 그림이 가장자리에 바로 붙으면(원문 카드의 몸) `mark`로 그 모서리를 지키고, 이미 잘린 틀 안의 평평한 칸(`SourceSplit`의 두 칸)은 `none`으로 모서리를 깎지 않는다.
@@ -348,7 +349,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 #### EditorTopbar
 
-편집 화면(`EditorShell`) 판의 좌상단 · 우상단 모서리 위에 떠서 서는 막대다. 가로 띠로 본문을 잘라먹지 않고 가운데를 비워 두어(`pointer-events-none`) 도화지가 흰 판 맨 위(`top: 0`)까지 올라온다. 판 가장자리에서 8px 안쪽에 `rounded-around-1`(안쪽 32px 컨트롤 + 사방 4px 여백) 묶음 둘이 서며, 왼쪽 묶음에는 돌아가기 버튼(`ChevronLeft` 32px 투명 아이콘 버튼, 이름 `글 목록`) 하나만 40×40 정사각으로 서고(글 제목은 본문에, 발행 상태·발행 시각은 하단 `StatusBar` 왼쪽에 둔다) 오른쪽 묶음에는 `actions`가 선다. 스크롤 맨 위에서는 바탕과 그림자 없이 평평하게 놓이고, 안쪽 스크롤이 내려가면 불투명 캡슐(`popover` 바탕 + `shadow-float`, `data-monti-surface="popover"`)로 떠오른다(`floating` prop으로 단독 제어 가능). 막대는 컨테이너(`@container`)라 안의 것이 폭에 따라 모양을 바꿀 수 있다. 스토리: `editor-topbar.stories.tsx`.
+편집 화면(`EditorShell`) 판의 좌상단 · 우상단 모서리 위에 떠서 서는 막대다. 가로 띠로 본문을 잘라먹지 않고 가운데를 비워 두어(`pointer-events-none`) 도화지가 흰 판 맨 위(`top: 0`)까지 올라온다. 판 가장자리에서 8px 안쪽에 `rounded-around-1`(안쪽 32px 컨트롤 + 사방 4px 여백) 묶음 둘이 서며, 왼쪽 묶음에는 돌아가기 버튼(`ChevronLeft` 32px 투명 아이콘 버튼, 이름 `글 목록`) 하나만 40×40 정사각으로 서고(글 제목은 본문에, 발행 상태·발행 시각은 하단 `StatusBar` 왼쪽에 둔다) 오른쪽 묶음에는 `actions`가 선다. 스크롤 맨 위에서는 바탕과 그림자 없이 평평하게 놓이고, 안쪽 스크롤이 내려가면 불투명 캡슐(`popover` 바탕 + `shadow-float`, `data-monti-surface="popover"`)로 떠오른다(`floating` prop으로 단독 제어 가능). 막대는 컨테이너(`@container`)라 안의 것이 폭에 따라 모양을 바꿀 수 있다. `EditorTopbarButton`은 아이콘과 이름이 나란한 `secondary` 버튼이고, 판이 1024px보다 좁으면 본문 글자에 닿지 않게 32px 아이콘 버튼이 되어 이름을 툴팁으로 보인다. 스토리: `editor-topbar.stories.tsx`.
 
 `EditorShell`의 `sidePanel`은 판 줄이 1024px보다 좁아지면 판 위로 겹쳐 뜬다. 패널에서 고른 것을 판에 펼쳐 둘을 함께 봐야 하는 화면(발행 이력)은 `sidePanelBeside`로 늘 판 옆에 세운다(판 줄이 768px보다 좁아지면 줄의 3분의 1까지 줄어든다). 스토리: `editor-shell.stories.tsx`.
 
@@ -394,6 +395,14 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - `tone="error"`는 실패한 일의 출력이다. 다른 오류와 같은 옅은 빨간 면 + `danger-line` 테두리 + 빨간 글자로 선다.
 - 글자 하나만 주면 고정폭으로 보이고, 가리키거나 초점이 들어올 때 오른쪽 위에 복사 버튼이 뜬다(터치 화면은 늘 보인다). 복사하면 2초 동안 체크로 바뀌고 `복사했어요`를 알린다.
 - `CodeBlockContent`는 `wrap`, `lineNumbers`, `startLine`, `maxHeight`(`sm` 256 · `md` 384px)를 받는다. `CodeBlockLine`의 `variant`는 `added`(초록 글자, 앞에 `+`), `removed`(`danger-soft` 바탕에 빨간 글자, 앞에 `−`), `highlighted`(`selected` 바탕)다.
+
+#### MarkdownSource · MarkdownSourcePart
+
+Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문이다. 도화지(`DocumentCanvas`)의 본문이 원문 하나뿐인 화면(`MDX로 보기`)에 쓴다. 스토리: `markdown-source.stories.tsx`.
+
+- `MarkdownSource`는 상자 없이 흰 판 위에 바로 흐르는 본문 글꼴의 글(16px, 줄 28px)이다. 글 제목과 같은 왼쪽 선에서 시작하고 긴 줄은 접는다. 스크롤과 키보드 초점은 둘러싼 `ScrollArea`가 맡는다.
+- `MarkdownSourcePart`는 원문의 한 조각에 모양만 입힌다. 글자를 더하거나 빼지 않고 모두 인라인이라, 끌어 복사한 글이 원문과 같다. 조각 안에 조각을 넣을 수 있다. 원문을 조각으로 나누는 일은 부르는 쪽이 맡는다.
+- `kind`: `mark`(기호 · 주소, `ink-soft`), `heading1`~`heading4`(편집기 본문의 제목 단계와 같은 크기 · 굵기, 넷째부터는 본문 크기), `strong`, `emphasis`, `strike`, `link`(본문 링크처럼 밑줄), `quote`(`ink-soft`), `code`(`fill` 면의 고정폭), `codeBlock`(고정폭), `tag`(JSX · HTML 태그와 지시자, 흐린 고정폭).
 
 ### 구조 편집
 
@@ -486,7 +495,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 
 #### Tooltip · TooltipProvider
 
-아이콘만 있는 버튼 같은 것에 이름을 보이는 짧은 툴팁이다. 가리키거나 키보드 초점이 닿으면 열린다. 뒤집힌 판이고 높이 28px, 좌우 안쪽 여백 10px, `control` 모서리, `label` 단계 600이다. `side`는 `top`(기본)과 `right`(화면 가장자리에 붙은 요소)다. `TooltipProvider`는 여는 지연을 함께 나누도록 화면 뿌리에 하나 둔다. 스토리: `tooltip.stories.tsx`.
+아이콘만 있는 버튼 같은 것에 이름을 보이는 짧은 툴팁이다. 가리키거나 키보드 초점이 닿으면 열린다. 뒤집힌 판이고 높이 28px, 좌우 안쪽 여백 10px, `control` 모서리, `label` 단계 600이다. `side`는 `top`(기본)과 `right`(화면 가장자리에 붙은 요소)다. `TooltipProvider`는 여는 지연을 함께 나누도록 화면 뿌리에 하나 둔다. `disabled`는 툴팁만 끄고, `keepOnClick`은 눌러도 열어 두어 바뀐 이름(`복사했어요`)을 이어 보인다. 스토리: `tooltip.stories.tsx`.
 
 #### EmptyState
 
@@ -506,6 +515,7 @@ Lucide 아이콘을 한 굵기(1.75)와 세 크기(`sm` 14 · `md` 16 · `lg` 20
 - 자리는 위에서부터 `banner`(원문 조회 실패 `다시 시도` 같은 알림), `title`(편집기는 `Textarea variant="title"`, 읽기와 원문은 `<h1>`), `children`(본문 렌더러 `BodyEditor`와 그 여백 오버레이)이고, 서로 20px씩 떨어진다. 세 자리 모두 최대 672px(`max-w-2xl`) 폭에 선다.
 - 여백은 위 64px(판 모서리에 뜬 막대의 아래 끝 48px에서 16px 아래), 아래 48px, 왼쪽 96px, 오른쪽 24px이다. 왼쪽 96px은 여백에 서는 것들의 자리다. 원문 상태와 단추(`SourceMargin` 76px과 글 사이 10px, 바깥 10px)나 편집기의 `[+][⋮⋮]` 손잡이가 본문 폭과 자리를 밀지 않고 그 안에 선다. 오른쪽 24px은 칸 끝에서 5px 떨어진 4px 스크롤 막대를 비킨다.
 - 틀은 컨테이너(`@container`)라 칸의 폭으로 판단한다. 칸이 본문 폭과 양쪽 96px을 다 담는 864px(54rem) 이상이면 좌우 여백이 96px로 같아지고 글이 가운데에 선다.
+- `centered`는 본문 대신 서는 안내(`EmptyState`)를 제목 구분선 아래 남은 판의 가로 · 세로 한가운데에 놓는다. 판 높이를 채우는 `ScrollArea` 안에서 쓴다.
 - `titleGutter`를 주면 제목 왼쪽 10px, 제목 첫 줄(`text-type-prose-h1`의 한 줄 40px)의 가운데에 선다. 있든 없든 제목과 본문의 자리와 폭은 같다.
 
 #### Anchored

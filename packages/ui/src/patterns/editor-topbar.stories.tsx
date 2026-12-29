@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Eye, PanelRight, Redo2, Undo2 } from "lucide-react";
+import { Check, Copy, Eye, PanelRight, Redo2, Undo2 } from "lucide-react";
 import { useState } from "react";
-import { expect, fn } from "storybook/test";
-import { Tooltip } from "../components/ui/tooltip.tsx";
+import { expect, fn, screen, waitFor } from "storybook/test";
+import { Tooltip, TooltipProvider } from "../components/ui/tooltip.tsx";
 import { Button, Divider, Icon } from "../foundation.ts";
 import { ToggleButton } from "./controls.tsx";
-import { EditorTopbar } from "./editor-topbar.tsx";
+import { EditorShell } from "./editor-shell.tsx";
+import { EditorTopbar, EditorTopbarButton } from "./editor-topbar.tsx";
 
 const meta = {
 	title: "Editor/EditorTopbar",
@@ -171,5 +172,52 @@ export const ActionsOnly: Story = {
 		const [start, actions] = clusters(canvasElement) as [HTMLElement | null, HTMLElement];
 		await expect(start).toBeNull();
 		await expect(bar(canvasElement).getBoundingClientRect().right - actions.getBoundingClientRect().right).toBe(8);
+	},
+};
+
+function CopyTopbar() {
+	const [copied, setCopied] = useState(false);
+	return (
+		<TooltipProvider delay={0}>
+			<div data-testid="frame" className="flex h-40 w-300">
+				<EditorShell>
+					<EditorTopbar
+						actions={
+							<EditorTopbarButton
+								icon={copied ? Check : Copy}
+								label={copied ? "복사했어요" : "복사"}
+								onClick={() => setCopied(true)}
+							/>
+						}
+					/>
+				</EditorShell>
+			</div>
+		</TooltipProvider>
+	);
+}
+
+/** 판이 1024px보다 좁아지면 같은 버튼이 32px 아이콘 버튼이 되고, 이름은 툴팁으로 보인다. */
+export const NarrowButton: Story = {
+	name: "좁은 판의 아이콘 버튼",
+	render: () => <CopyTopbar />,
+	play: async ({ canvas, userEvent }) => {
+		const frame = canvas.getByTestId("frame");
+		const button = canvas.getByRole("button", { name: "복사" });
+		button.focus();
+		await expect(button).toHaveTextContent("복사");
+		frame.style.width = "800px";
+		await waitFor(() => expect(button.getBoundingClientRect().width).toBe(32));
+		// 버튼을 바꿔 끼우지 않으므로 초점이 남는다.
+		await expect(button).toHaveFocus();
+		await expect(button).toHaveAccessibleName("복사");
+		await userEvent.hover(button);
+		await waitFor(() => expect(screen.getByText("복사")).toBeVisible());
+		await userEvent.click(button);
+		await waitFor(() => expect(screen.getByText("복사했어요")).toBeVisible());
+		frame.style.width = "1200px";
+		await waitFor(() => expect(button).toHaveTextContent("복사했어요"));
+		await expect(button).toHaveFocus();
+		// 이름이 글자로 보이면 툴팁은 닫힌다.
+		await waitFor(() => expect(screen.getAllByText("복사했어요")).toEqual([button]));
 	},
 };
