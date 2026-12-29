@@ -1,7 +1,16 @@
-import { type ComponentProps, createContext, type ReactNode, useContext, useState } from "react";
+import {
+	type ComponentProps,
+	createContext,
+	type ReactNode,
+	useContext,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from "react";
 import { ScrollArea } from "../components/ui/scroll-area.tsx";
 import { OverlayHostProvider } from "../lib/overlay-host.tsx";
 import { SurfaceProvider } from "../lib/surface.tsx";
+import { useNarrowWindow } from "../lib/use-narrow-window.ts";
 import { cn, focusRing } from "../lib/utils.ts";
 
 /** `WorkspaceShell`에 사이드바가 서 있는지. 사이드바가 제 오른쪽 여백(12px)을 이미 두므로 그 옆의 판은 왼쪽 여백을 겹쳐 두지 않는다. */
@@ -97,10 +106,27 @@ export interface PageShellProps {
 	floatingBar?: ReactNode;
 	/** 본문 하단 중앙에 잠깐 뜨는 완료·오류 알림(Toast). `floatingBar`와 겹치지 않게 위로 비켜 선다. */
 	toast?: ReactNode;
-	/** 오른쪽 보조 상세 패널(FloatingPanel — 미디어 · 태그 상세 등). */
+	/** 오른쪽 보조 상세 패널(FloatingPanel — 미디어 · 태그 상세 등). 창이 1024px보다 좁으면 판 위에 뜨고, 그동안 가려진 본문은 조작할 수 없다. */
 	sidePanel?: ReactNode;
+	/** 좁아져도 패널이 판 위에 뜨지 않고 늘 판 옆에 선다(줄의 3분의 1까지 줄어든다). 닫을 수 없는 패널(에이전트의 지난 대화)에 쓴다. */
+	sidePanelBeside?: boolean;
 	/** 판 아래 여백을 두지 않는다. 상태 줄을 이 틀 밖(바로 아래)에 따로 세울 때 쓴다. */
 	flushBottom?: boolean;
+}
+
+/** 패널이 본문을 가리는 순간 본문에 있던 초점을 패널로 옮기고, 걷히면 갈 곳 없는 초점을 원래 자리로 되돌린다. */
+function useCoveredFocus(covered: boolean) {
+	const mainRef = useRef<HTMLElement>(null);
+	const panelRef = useRef<HTMLDivElement>(null);
+	useLayoutEffect(() => {
+		const from = document.activeElement;
+		if (!covered || !(from instanceof HTMLElement) || !mainRef.current?.contains(from)) return;
+		panelRef.current?.focus({ preventScroll: true });
+		return () => {
+			if (document.activeElement === document.body) from.focus();
+		};
+	}, [covered]);
+	return { mainRef, panelRef };
 }
 
 /**
@@ -118,8 +144,11 @@ export function PageShell({
 	floatingBar,
 	toast,
 	sidePanel,
+	sidePanelBeside = false,
 	flushBottom = false,
 }: PageShellProps) {
+	const covered = useNarrowWindow() && Boolean(sidePanel) && !sidePanelBeside;
+	const { mainRef, panelRef } = useCoveredFocus(covered);
 	const gutter = useShellGutter(Boolean(sidebar));
 	const content = (
 		<>
@@ -145,54 +174,68 @@ export function PageShell({
 				className={cn("flex min-h-0 min-w-0 flex-1 flex-col pt-2", statusBar || flushBottom ? "pb-0" : "pb-2", gutter)}
 			>
 				<div className="relative flex min-h-0 min-w-0 flex-1 gap-2">
-					<main
-						data-slot="page-shell-main"
-						data-monti-surface="block"
-						className="relative z-10 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-block bg-block"
-					>
-						<SurfaceProvider value="block">
-							<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-								<ScrollArea layout="page">
-									{width === "content" ? (
-										// 내용이 880px(`max-w-220`)인 열이다. 본문 칸이 좌우로 덮는 여백(24px씩)까지 품어 928px로 잰다.
-										<div className="-mx-6 flex flex-1 flex-col">
-											<div
-												data-slot="page-shell-column"
-												className="mx-auto flex w-full min-w-0 max-w-232 flex-1 flex-col gap-3 px-6"
-											>
-												{content}
+					<div className="relative z-10 flex min-h-0 min-w-0 flex-1">
+						<main
+							ref={mainRef}
+							inert={covered}
+							data-slot="page-shell-main"
+							data-monti-surface="block"
+							className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-block bg-block"
+						>
+							<SurfaceProvider value="block">
+								<div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
+									<ScrollArea layout="page">
+										{width === "content" ? (
+											// 내용이 880px(`max-w-220`)인 열이다. 본문 칸이 좌우로 덮는 여백(24px씩)까지 품어 928px로 잰다.
+											<div className="-mx-6 flex flex-1 flex-col">
+												<div
+													data-slot="page-shell-column"
+													className="mx-auto flex w-full min-w-0 max-w-232 flex-1 flex-col gap-3 px-6"
+												>
+													{content}
+												</div>
 											</div>
-										</div>
-									) : (
-										content
-									)}
-								</ScrollArea>
-								{floatingBar ? (
-									<div
-										data-slot="page-shell-floating"
-										className="motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 bottom-4 z-30 flex justify-center duration-150 ease-out *:pointer-events-auto motion-safe:animate-in"
-									>
-										{floatingBar}
-									</div>
-								) : null}
-								{toast ? (
-									<div
-										data-slot="page-shell-toast"
-										className={cn(
-											"motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 z-40 flex justify-center transition-[bottom] duration-150 ease-out *:pointer-events-auto motion-safe:animate-in motion-reduce:transition-none",
-											floatingBar ? "bottom-18" : "bottom-4",
+										) : (
+											content
 										)}
-									>
-										{toast}
-									</div>
-								) : null}
-							</div>
+									</ScrollArea>
+									{floatingBar ? (
+										<div
+											data-slot="page-shell-floating"
+											className="motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 bottom-4 z-30 flex justify-center duration-150 ease-out *:pointer-events-auto motion-safe:animate-in"
+										>
+											{floatingBar}
+										</div>
+									) : null}
+								</div>
+							</SurfaceProvider>
+						</main>
+						{/* 알림은 `main` 밖에 둔다. 패널이 본문을 가린 동안에도 읽히고 `되돌리기`를 누를 수 있다. */}
+						<SurfaceProvider value="block">
+							{toast ? (
+								<div
+									data-slot="page-shell-toast"
+									className={cn(
+										"motion-safe:fade-in-15 motion-safe:slide-in-from-bottom-2 pointer-events-none absolute inset-x-4 z-40 flex justify-center transition-[bottom] duration-150 ease-out *:pointer-events-auto motion-safe:animate-in motion-reduce:transition-none",
+										floatingBar ? "bottom-18" : "bottom-4",
+									)}
+								>
+									{toast}
+								</div>
+							) : null}
 						</SurfaceProvider>
-					</main>
+					</div>
 					{sidePanel ? (
 						<div
+							ref={panelRef}
+							tabIndex={-1}
 							data-slot="page-shell-side-panel"
-							className="flex flex-none max-lg:absolute max-lg:inset-y-0 max-lg:end-0 max-lg:z-30 max-lg:max-w-[calc(100%-1rem)]"
+							className={cn(
+								"flex flex-none outline-none",
+								sidePanelBeside
+									? "max-lg:max-w-1/3"
+									: "max-lg:absolute max-lg:inset-y-0 max-lg:end-0 max-lg:z-30 max-lg:max-w-[calc(100%-1rem)] max-lg:rounded-block max-lg:shadow-float",
+							)}
 						>
 							{sidePanel}
 						</div>

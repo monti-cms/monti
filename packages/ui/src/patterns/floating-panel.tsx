@@ -1,7 +1,8 @@
 import { X } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef } from "react";
 import { ScrollArea } from "../components/ui/scroll-area.tsx";
 import { Button, Icon } from "../foundation.ts";
+import { isComposingKey } from "../lib/keyboard.ts";
 import { type Surface, SurfaceProvider } from "../lib/surface.tsx";
 
 const WIDTH = { sm: "w-72", md: "w-85" } as const;
@@ -32,6 +33,8 @@ export interface FloatingPanelProps {
 	 * `auto`는 내용 높이로 서고 감싼 칸 높이를 넘으면 본문이 제 안에서 스크롤한다(상태 줄 단추의 팝업).
 	 */
 	height?: "fill" | "auto";
+	/** 서면 초점을 받고, 안에서 Escape를 누르면 `onClose`를 부른다. 목록에서 연 상세 패널처럼 키보드로 드나드는 패널에 쓴다. */
+	takesFocus?: boolean;
 	children: ReactNode;
 }
 
@@ -48,21 +51,36 @@ export function FloatingPanel({
 	scroll = "auto",
 	surface = "inset",
 	height = "fill",
+	takesFocus = false,
 	children,
 }: FloatingPanelProps) {
 	const titleId = useId();
+	const ref = useRef<HTMLElement>(null);
+	useEffect(() => {
+		if (takesFocus && !ref.current?.contains(document.activeElement)) ref.current?.focus({ preventScroll: true });
+	}, [takesFocus]);
+	const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+		if (event.key !== "Escape" || event.defaultPrevented || isComposingKey(event)) return;
+		// 패널에서 연 메뉴 · 고르기 · 확인 창은 패널 밖에 그려지지만 React로는 이 안에서 올라온다. 그것들의 Escape는 저마다 닫는 데 쓴다.
+		if (!event.currentTarget.contains(event.target as Node)) return;
+		event.preventDefault();
+		onClose?.();
+	};
 	const hasHeader = title !== undefined || headerActions !== undefined || onClose !== undefined;
 	// floating(Monti 창)은 틀 바탕이고, 안쪽 보내기 칸(ChatInput, 바닥 여백 p-3)을 감싸 모서리를 그 칸 + 여백으로 계산한다.
 	const ground: Surface = surface === "floating" ? "frame" : "block";
 	const frame = surface === "floating" ? "rounded-around-5.5 bg-frame shadow-float" : "rounded-block bg-block";
 	return (
 		<section
+			ref={ref}
+			tabIndex={takesFocus ? -1 : undefined}
+			onKeyDown={takesFocus ? handleKeyDown : undefined}
 			data-slot="floating-panel"
 			data-surface={surface}
 			data-monti-surface={ground}
 			data-height={height}
 			aria-labelledby={title === undefined ? undefined : titleId}
-			className={`flex max-w-full flex-none flex-col overflow-hidden font-sans text-ink ${height === "fill" ? "h-full" : "max-h-full"} ${frame} ${WIDTH[width]}`}
+			className={`flex max-w-full flex-none flex-col overflow-hidden font-sans text-ink outline-none ${height === "fill" ? "h-full" : "max-h-full"} ${frame} ${WIDTH[width]}`}
 		>
 			<SurfaceProvider value={ground}>
 				{hasHeader ? (

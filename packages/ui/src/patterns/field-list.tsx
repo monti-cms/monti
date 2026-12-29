@@ -88,7 +88,7 @@ export function FieldRow(props: FieldRowProps) {
 		<div
 			data-slot="field-row"
 			data-selected={selected || undefined}
-			className="group/field-row relative flex h-10 items-center gap-2 whitespace-nowrap rounded-control border border-transparent px-3 text-ink text-type-control hover:bg-row-hover has-data-popup-open:bg-row-hover data-selected:bg-row-selected"
+			className="group/field-row state-layer relative flex h-10 items-center gap-2 whitespace-nowrap rounded-control border border-transparent px-3 text-ink text-type-control not-data-selected:has-data-popup-open:bg-fill data-selected:bg-selected"
 		>
 			<button
 				type="button"

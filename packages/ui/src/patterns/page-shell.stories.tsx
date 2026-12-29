@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { Plus, Rocket, Trash2 } from "lucide-react";
+import { type ComponentProps, useState } from "react";
 import { expect, fn } from "storybook/test";
 import {
 	Button,
@@ -27,6 +28,7 @@ import { MontiLauncher } from "./monti-launcher.tsx";
 import { PageHeader, PageSection, PageShell } from "./page-shell.tsx";
 import { SearchInput } from "./search-input.tsx";
 import { StatusBar, StatusBarButton } from "./status-bar.tsx";
+import { Toast } from "./toast.tsx";
 
 const locales = [
 	{ code: "ko", name: "한국어" },
@@ -237,5 +239,101 @@ export const ContentWidth: Story = {
 		await expect(header.width).toBe(Math.min(880, main.width - 48));
 		await expect(Math.abs(header.left - main.left - (main.right - header.right))).toBeLessThanOrEqual(1);
 		await expect([section.left, section.right]).toEqual([header.left, header.right]);
+	},
+};
+
+const NARROW_WINDOW = {
+	globals: { viewport: { value: "narrow" } },
+	parameters: { viewport: { options: { narrow: { name: "900×800", styles: { width: "900px", height: "800px" } } } } },
+};
+
+const rectOf = (root: HTMLElement, slot: string) =>
+	(root.querySelector(`[data-slot="${slot}"]`) as HTMLElement).getBoundingClientRect();
+
+function PanelHost(props: ComponentProps<typeof PageShell>) {
+	const [open, setOpen] = useState(false);
+	const panel = (
+		<FloatingPanel title="상세" onClose={() => setOpen(false)}>
+			<Field label="이름">
+				<Input defaultValue="안내" />
+			</Field>
+		</FloatingPanel>
+	);
+	return (
+		<PageShell
+			{...props}
+			toast={
+				<Toast>
+					옮겼어요
+					<Button variant="quiet" size="sm">
+						되돌리기
+					</Button>
+				</Toast>
+			}
+			sidePanel={open ? panel : undefined}
+		>
+			<div className="pt-4">
+				<Button onClick={() => setOpen(true)}>상세 열기</Button>
+			</div>
+		</PageShell>
+	);
+}
+
+export const NarrowWindowPanel: Story = {
+	...NARROW_WINDOW,
+	name: "좁은 창 · 패널이 판 위에 뜨고 가려진 본문은 조작할 수 없다",
+	args: { header: <PageHeader title="설정" />, children: null },
+	render: (args) => <PanelHost {...args} />,
+	play: async ({ canvas, canvasElement, userEvent }) => {
+		const main = canvas.getByRole("main") as HTMLElement;
+		const opener = canvas.getByRole("button", { name: "상세 열기" });
+		await userEvent.click(opener);
+		const side = canvasElement.querySelector('[data-slot="page-shell-side-panel"]') as HTMLElement;
+		await expect([main.inert, side.contains(document.activeElement)]).toEqual([true, true]);
+		await expect(getComputedStyle(side).boxShadow).not.toBe("none");
+		await expect(rectOf(canvasElement, "page-shell-side-panel").right).toBe(main.getBoundingClientRect().right);
+		// 알림은 본문과 함께 꺼지지 않는다.
+		await expect(canvas.getByRole("button", { name: "되돌리기" }).closest("[inert]")).toBeNull();
+		await userEvent.click(canvas.getByRole("button", { name: "닫기" }));
+		await expect(main.inert).toBe(false);
+		await expect(opener).toHaveFocus();
+	},
+};
+
+export const WideWindowPanel: Story = {
+	name: "넓은 창 · 패널이 판 옆에 서고 본문도 조작할 수 있다",
+	args: { header: <PageHeader title="설정" />, children: null },
+	render: (args) => <PanelHost {...args} />,
+	play: async ({ canvas, canvasElement, userEvent }) => {
+		const opener = canvas.getByRole("button", { name: "상세 열기" });
+		await userEvent.click(opener);
+		const main = canvas.getByRole("main") as HTMLElement;
+		await expect(main.inert).toBe(false);
+		await expect(opener).toHaveFocus();
+		await expect(rectOf(canvasElement, "page-shell-side-panel").left).toBeGreaterThan(
+			main.getBoundingClientRect().right,
+		);
+	},
+};
+
+export const NarrowWindowBeside: Story = {
+	...NARROW_WINDOW,
+	name: "좁은 창 · 닫을 수 없는 패널은 판 옆에 줄어들어 선다",
+	args: {
+		header: <PageHeader title="에이전트" />,
+		children: <p>대화</p>,
+		sidePanelBeside: true,
+		sidePanel: (
+			<FloatingPanel title="지난 대화" width="sm">
+				<p className="m-0">대화 없음</p>
+			</FloatingPanel>
+		),
+	},
+	play: async ({ canvas, canvasElement }) => {
+		const main = canvas.getByRole("main") as HTMLElement;
+		await expect(main.inert).toBe(false);
+		await expect(rectOf(canvasElement, "page-shell-side-panel").left).toBeGreaterThan(
+			main.getBoundingClientRect().right,
+		);
 	},
 };

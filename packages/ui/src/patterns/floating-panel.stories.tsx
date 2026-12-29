@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { expect, fn } from "storybook/test";
-import { Field, Input, Textarea } from "../foundation.ts";
+import { expect, fn, screen, waitFor } from "storybook/test";
+import { Field, Input, Select, Textarea } from "../foundation.ts";
 import { FloatingPanel } from "./floating-panel.tsx";
 
 const meta = {
@@ -43,3 +43,27 @@ export const Default: Story = {
 };
 
 export const Narrow: Story = { name: "좁은 너비", args: { width: "sm" } };
+
+export const TakesFocus: Story = {
+	name: "드나드는 패널 · 서면 초점을 받고 Escape로 닫힌다",
+	args: {
+		takesFocus: true,
+		children: (
+			<Field label="종류">
+				<Select value="text" options={[{ value: "text", label: "텍스트" }]} onValueChange={fn()} />
+			</Field>
+		),
+	},
+	play: async ({ args, canvas, userEvent }) => {
+		await waitFor(() => expect(canvas.getByRole("region", { name: "속성" })).toHaveFocus());
+		const select = canvas.getByRole("combobox", { name: "종류" });
+		await userEvent.click(select);
+		await screen.findByRole("option", { name: "텍스트" });
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(screen.queryByRole("option")).toBeNull());
+		await expect(args.onClose).not.toHaveBeenCalled();
+		await waitFor(() => expect(select).toHaveFocus());
+		await userEvent.keyboard("{Escape}");
+		await expect(args.onClose).toHaveBeenCalledOnce();
+	},
+};
