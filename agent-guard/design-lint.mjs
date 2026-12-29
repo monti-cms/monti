@@ -83,6 +83,41 @@ const BASE_TOKEN =
 	/(?<![\w-])--monti-(?:font-(?:size|line|weight)|(?!(?:gray|rose|shadow|surface)-)[a-z]+)-\d+(?![\w-])/g;
 const BASE_TOKEN_EXEMPT = "packages/ui/styles/theme.css";
 
+// 3층 Component(부품 전용 예외) 토큰: `theme.css`와 각 담당 부품 파일 밖에서 쓰지 못하게 차단한다.
+const COMPONENT_TOKEN_RULES = [
+	[
+		new RegExp(
+			`(?<![\\w-])(?:${COLOR_PREFIX}-row-(?:hover|selected)|--(?:color|monti)-row-(?:hover|selected))(?![\\w-])`,
+			"g",
+		),
+		new Set([BASE_TOKEN_EXEMPT, "packages/ui/src/components/ui/table.tsx"]),
+		"표(`table.tsx`) 전용",
+		"`state-layer` · `bg-selected` · `bg-fill` 같은 2층 Semantic 토큰",
+	],
+	[
+		new RegExp(`(?<![\\w-])(?:${COLOR_PREFIX}-thumb|--(?:color|monti)-thumb)(?![\\w-])`, "g"),
+		new Set([BASE_TOKEN_EXEMPT, "packages/ui/src/components/ui/switch.tsx"]),
+		"스위치(`switch.tsx`) 전용",
+		"2층 Semantic 토큰",
+	],
+	[
+		new RegExp(
+			`(?<![\\w-])(?:${COLOR_PREFIX}-ai-(?:text|soft|fill)|--(?:color|monti)-ai-(?:text|soft|fill))(?![\\w-])`,
+			"g",
+		),
+		new Set([
+			BASE_TOKEN_EXEMPT,
+			"packages/ui/src/components/ui/proposal.tsx",
+			"packages/ui/src/patterns/proposal-card.tsx",
+			"packages/ui/src/patterns/suggestion.tsx",
+			"packages/ui/src/primitives/file-row.tsx",
+			"packages/ui/src/components/ui/multi-select.tsx",
+		]),
+		"AI 본문 제안 부품 전용",
+		"2층 Semantic 토큰",
+	],
+];
+
 // 흐림과 그림자: 곡선과 값은 `theme.css`에 하나씩만 둔다. [찾을 글자, 무엇, 대신 쓸 것].
 const FADES = "`fade-bottom-*` · `fade-end-*` · `scroll-fade-bottom` · `scroll-fade-end`";
 const ONE_SHADOW = "`shadow-float`(떠 있는 면만) 또는 그림자 없음";
@@ -799,11 +834,32 @@ function checkVisualEffects(root, problems) {
 	}
 }
 
-/** `packages/admin/src`와 플러그인 어드민 UI의 정적 디자인 린트와 지운 토큰 · 원본 토큰 · 흐림 · 그림자 검사를 실행해 위반 목록을 돌려준다. */
+/** `theme.css`와 담당 부품 파일 바깥에서 3층 Component(부품 전용 예외) 토큰 사용을 차단한다. */
+function checkComponentTokens(root, problems) {
+	for (const dir of REMOVED_TOKEN_DIRS) {
+		for (const file of walkFiles(path.join(root, dir), (full) => REMOVED_TOKEN_FILE.test(full))) {
+			const relative = path.relative(root, file).split(path.sep).join("/");
+			const lines = readFileSync(file, "utf8").split("\n");
+			for (let i = 0; i < lines.length; i++) {
+				for (const [pattern, allowed, owner, replacement] of COMPONENT_TOKEN_RULES) {
+					if (allowed.has(relative)) continue;
+					for (const match of lines[i].matchAll(pattern)) {
+						problems.push(
+							`${relative}:${i + 1}: 부품(Component) 전용 토큰 \`${match[0]}\`은 ${owner} 토큰입니다. 대신 ${replacement}을 쓰세요.`,
+						);
+					}
+				}
+			}
+		}
+	}
+}
+
+/** `packages/admin/src`와 플러그인 어드민 UI의 정적 디자인 린트와 지운 토큰 · 원본 토큰 · 부품 전용 토큰 · 흐림 · 그림자 검사를 실행해 위반 목록을 돌려준다. */
 export function checkDesignLint(root) {
 	const problems = [];
 	checkRemovedTokens(root, problems);
 	checkBaseTokens(root, problems);
+	checkComponentTokens(root, problems);
 	checkVisualEffects(root, problems);
 
 	let ts;
