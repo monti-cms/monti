@@ -24,7 +24,8 @@ export function Badge({ children, tone = "neutral", icon, hint }: BadgeProps) {
 			aria-description={hint}
 			tabIndex={hint ? 0 : undefined}
 			className={cn(
-				"inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-control bg-fill in-data-[state=selected]:bg-block px-1.5 py-0.5 font-medium text-ink-soft text-type-caption outline-none data-[tone=warning]:text-status-changed",
+				// 아이콘만 가운데에 두어, 옆 글자와 줄을 맞출 때 아이콘이 아니라 배지의 글자가 기준이 된다.
+				"inline-flex shrink-0 items-baseline gap-1 whitespace-nowrap rounded-control bg-fill in-data-[state=selected]:bg-block px-1.5 py-0.5 font-medium text-ink-soft text-type-caption outline-none data-[tone=warning]:text-status-changed *:data-[slot=icon]:self-center",
 				focusRing,
 			)}
 		>
