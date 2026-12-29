@@ -244,6 +244,7 @@ it("MDX-WR-4 `null`·빈 문서, 코드 안의 백틱, 문단 시작 마크업 �
 	const refused = [
 		() => toMdx(plain, { syntax: "yaml" as "jsx" }),
 		() => toMdx(withAttrs({ url: "a\0b" })),
+		() => toMdx(plain, { frontmatter: { "a\0b": 1 } }),
 		() => toMdx(plain, { frontmatter: JSON.parse('{ "__proto__": 1 }') }),
 		() => toMdx(withAttrs({ data: deepObject(65) })),
 		() => toMdx(nested(34)),

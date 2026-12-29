@@ -131,6 +131,7 @@ it("MDX-FMT-3 대소문자만 다른 컬렉션과 마침표가 든 언어(`ko.pu
 		entryOf({ ko: { draft: copyOf(title, paragraph(title)) } }, { id, collection });
 	const bundle = bundleOf(
 		draftOnly("큰 글자", "Posts"),
+		draftOnly("가운데 큰 글자", "poSts"),
 		draftOnly("특수 문자", "글/../모음 *"),
 		entryOf(
 			{
@@ -147,7 +148,7 @@ it("MDX-FMT-3 대소문자만 다른 컬렉션과 마침표가 든 언어(`ko.pu
 	const listed = (await dirSource(dir).list()).filter((file) => file.endsWith(".mdx"));
 	const read = await readWith(dirSource(dir));
 	// MDX-FMT-3.1
-	expect([listed.length, new Set(listed.map((file) => file.toLowerCase())).size]).toEqual([5, 5]);
+	expect([listed.length, new Set(listed.map((file) => file.toLowerCase())).size]).toEqual([6, 6]);
 	// MDX-FMT-3.2
 	expect(read.entries.map(entryMeaning)).toEqual(bundle.entries.map(entryMeaning));
 });
