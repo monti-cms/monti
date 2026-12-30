@@ -1,5 +1,6 @@
 import type { BlockDefinition, MarkDefinition } from "@monti-cms/core";
 import type { z } from "zod";
+import { withoutCatch } from "./schema-without-catch.ts";
 
 // 맞춤 블록과 맞춤 마크의 Zod 속성 스키마에서 편집 칸을 뽑고, 고친 속성을 검사한다.
 
@@ -108,13 +109,15 @@ export function initialAttrs(definition: AttrDefinition): InitialAttrs {
 
 /**
  * 저장된 속성에서 정의에 맞는 것. 모두 맞으면 받은 그대로 돌려주고, 정의가 바뀌기 전에 저장한 것처럼 맞지 않는 것이 있으면 저마다 맞는
- * 속성만 남긴다.
+ * 속성만 남긴다. `.catch()`가 가린 깨진 값도 맞지 않는 것이다. 사이트가 받는 타입은 스키마의 입력 타입이라 스키마를 거친 값으로 바꾸지 않는다.
  */
 export function validAttrs(
-	{ attrs: schema }: AttrDefinition,
+	definition: AttrDefinition,
 	attrs: Readonly<Record<string, unknown>>,
 ): Readonly<Record<string, unknown>> {
-	if (!schema || schema.safeParse(attrs).success) return attrs;
+	if (!definition.attrs) return attrs;
+	const schema = withoutCatch(definition.attrs);
+	if (schema.safeParse(attrs).success) return attrs;
 	const { def } = unwrap(schema).inner._zod;
 	if (def.type !== "object") return {};
 	return Object.fromEntries(
