@@ -534,7 +534,7 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 글 위에 뜨는 한 줄 도구 막대(서식 막대 · 블록 막대)다. 스토리: `floating-bar.stories.tsx`.
 
 - 떠 있는 판이고 모서리 `rounded-around-1`, 안쪽 여백 4px, 버튼 사이 2px, `shadow-float`이며 `role="toolbar"`다. 줄을 바꾸지 않는다.
-- `FloatingBarButton`은 28px 투명 아이콘 버튼(흐린 16px 아이콘)이다. 켜진 서식(`pressed`)만 `fill-hover` 바탕에 본 글자로 서고, `tone="danger"`는 빨간 아이콘이다. `named`면 아이콘 옆에 이름을 글자로 보이고 툴팁은 뜨지 않는다. `trigger`로 감싸면 메뉴나 팝오버를 연다.
+- `FloatingBarButton`은 28px 투명 아이콘 버튼(흐린 16px 아이콘)이다. 켜진 서식(`pressed`)만 `fill-hover` 바탕에 본 글자로 서고, `tone="danger"`는 빨간 아이콘이다. `trigger`로 감싸면 메뉴나 팝오버를 연다.
 - `FloatingBarSeparator`는 묶음 사이의 1×16px `line` 세로 선(양옆 4px)이다.
 
 #### CommandList · CommandListGroup · CommandListItem · CommandListEmpty
@@ -584,6 +584,10 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 #### LinkCard
 
 커서가 링크 위에 있을 때 뜨는 카드다. `FloatingBar`에 주소(`label`, 최대 256px에서 말줄임)와 열기 · 복사 · 수정 · 링크 빼기 버튼이 선다. 복사하면 2초 동안 체크로 바뀌고 `복사했어요`를 알린다. `readOnly`면 열기 · 복사만 남는다. 주소가 안전한지는 쓰는 쪽이 먼저 검사한다. 스토리: `floating-bar.stories.tsx`.
+
+#### MarkCard
+
+커서가 속성 있는 맞춤 마크 안에 있을 때 뜨는 카드다. `LinkCard`와 같은 막대에 마크의 아이콘 · 이름(`label`) · 지금 값(`ink-soft`)과 수정 · 제거 버튼이 선다. 이름과 값은 저마다 최대 256px에서 말줄임하고, 값이 없으면 이름만 보인다. 스토리: `floating-bar.stories.tsx`.
 
 #### TableGrip · TableAddStrip · TableColumnResize
 
