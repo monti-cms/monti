@@ -542,7 +542,7 @@ export const RegressionLateEdits: Story = {
 };
 
 export const RegressionLateCardEdits: Story = {
-	name: "회귀: 커서 카드에서 연 편집 UI도 닫은 바로 그때부터 `apply`와 `remove`를 듣지 않는다",
+	name: "회귀: 커서 카드에서 연 편집 UI도 닫은 바로 그때부터, 커서가 마크를 벗어나 카드가 사라져도 `apply`와 `remove`를 듣지 않는다",
 	render: closing.render,
 	play: async ({ canvasElement }) => {
 		const body = await findBody(canvasElement);
@@ -554,6 +554,16 @@ export const RegressionLateCardEdits: Story = {
 			expect((await lateEdits(body, leave)).calls).toEqual(refusedWith(KEPT_ATTRS));
 			await focusReturns(body);
 		}
+
+		await findCard("글자색");
+		await press("수정");
+		await waitFor(() => expect(screen.getByRole("button", { name: "빨강" })).toHaveFocus());
+		const left = received;
+		await putCaret(body.querySelector("p"));
+		await waitFor(() => expect(screen.queryByRole("button", { name: "노랑" })).toBeNull());
+		expect(left?.apply({ color: "yellow" })).toBe(false);
+		left?.remove();
+		expect(attrsOf(drawn(body, "color", "색칠"))).toEqual(KEPT_ATTRS);
 	},
 };
 
@@ -609,6 +619,7 @@ export const RegressionCardWithoutEdit: Story = {
 
 		await putCaret(await findDrawn(body, "highlight", "켜기만"));
 		await noCard("사람");
+		await new Promise((resolve) => setTimeout(resolve, 100));
 		expect(screen.queryByRole("toolbar", { name: "형광펜" })).toBeNull();
 
 		await putCaret(await findDrawn(body, "people", "부른 이름"));
