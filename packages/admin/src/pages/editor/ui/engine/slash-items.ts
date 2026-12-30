@@ -1,18 +1,22 @@
 import { TextSelection, type Transaction } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
-import { Asterisk, Image, type LucideIcon, Minus, Paperclip, Table } from "lucide-react";
+import { Asterisk, Blocks, Image, type LucideIcon, Minus, Paperclip, Table } from "lucide-react";
 import type { Messages } from "../../../../shared/i18n/ko.ts";
+import { type BlockRegistry, NO_CUSTOM_BLOCKS } from "../../model/block-registry.ts";
 import { SLASH_GROUPS, type SlashEntry, type SlashGroup } from "../../model/slash-filter.ts";
+import { initialAttrs } from "../../model/zod-attrs.ts";
 import { insertBlock } from "./block-edits.ts";
 import { TURN_KINDS } from "./block-kinds.ts";
 import { type TurnKind, turnInto, turnTarget } from "./block-transforms.ts";
-import type { BodyHost } from "./body-host.tsx";
+import { type BodyHost, editBody } from "./body-host.tsx";
+import { insertCustom, newCustomNode } from "./custom-edits.ts";
+import { textAnchor } from "./floating-position.ts";
 import { insertFootnote } from "./footnote-tree.ts";
 import { insertMedia } from "./media-nodes.ts";
 import { insertTable } from "./table-commands.ts";
 
 export interface SlashItem extends SlashEntry {
-	id: keyof Messages["editor"]["slash"]["items"];
+	id: string;
 	icon: LucideIcon;
 	/** 본문을 고친다. 친 글(`/…`)을 지운 것과 같은 트랜잭션이라 되돌리기 한 번에 함께 되돌아온다. */
 	edit?: (tr: Transaction) => void;
@@ -54,20 +58,44 @@ const KEYWORDS: Record<TurnKind, string> = {
 	codeBlock: "code codeblock",
 };
 
+/** 맞춤 블록의 항목. 자식으로만 쓰는 블록과, 필수 속성을 자동으로 채우거나 받을 수 없는 블록은 뺀다. */
+function customItems(registry: BlockRegistry): SlashItem[] {
+	return [...registry.values()].flatMap((custom): SlashItem[] => {
+		const { status } = initialAttrs(custom);
+		if (custom.childOnly || status === "unsupported") return [];
+		const insert = (tr: Transaction, attrs?: Record<string, unknown>) => {
+			const node = newCustomNode(tr.doc.type.schema, registry, custom, attrs);
+			if (node) insertCustom(tr, node);
+		};
+		const ask: SlashItem["after"] = (editor, host) =>
+			host.askAttrs({
+				custom,
+				anchor: textAnchor(editor.view, editor.state.selection.from),
+				onSubmit: (attrs) => editBody(editor, (tr) => insert(tr, attrs)),
+			});
+		const { type } = custom;
+		const work = status === "ready" ? { edit: (tr: Transaction) => insert(tr) } : { after: ask };
+		return [{ id: `custom-${type}`, group: "custom", label: type, keywords: type, icon: Blocks, ...work }];
+	});
+}
+
 /** `/` 메뉴의 항목. 묶음 순서대로다. */
-export function buildSlashItems(labels: Messages["editor"]["slash"]["items"]): SlashItem[] {
+export function buildSlashItems(
+	labels: Messages["editor"]["slash"]["items"],
+	registry: BlockRegistry = NO_CUSTOM_BLOCKS,
+): SlashItem[] {
 	const turns = TURN_KINDS.map(({ kind, icon, hint }): SlashItem => {
 		const group: SlashGroup = kind === "codeBlock" ? "advanced" : "basic";
 		const edit = (tr: Transaction) => startBlock(tr, kind);
 		return { id: kind, group, label: labels[kind], keywords: KEYWORDS[kind], icon, hint, edit };
 	});
-	const inserts: Omit<SlashItem, "label">[] = [
+	const inserts: (Omit<SlashItem, "label"> & { id: keyof typeof labels })[] = [
 		{ id: "divider", group: "basic", keywords: "hr divider", hint: "---", icon: Minus, edit: insertDivider },
 		{ id: "image", group: "media", keywords: "image picture photo 사진 그림", icon: Image, after: pickInto("image") },
 		{ id: "file", group: "media", keywords: "file attachment 첨부", icon: Paperclip, after: pickInto("file") },
 		{ id: "table", group: "advanced", keywords: "table grid", icon: Table, edit: insertTable },
 		{ id: "footnote", group: "advanced", keywords: "footnote note", icon: Asterisk, edit: insertFootnote },
 	];
-	const all = [...turns, ...inserts.map((item) => ({ ...item, label: labels[item.id] }))];
+	const all = [...turns, ...inserts.map((item) => ({ ...item, label: labels[item.id] })), ...customItems(registry)];
 	return SLASH_GROUPS.flatMap((group) => all.filter((item) => item.group === group));
 }

@@ -1,9 +1,10 @@
-import { useScrollViewport } from "@monti-cms/ui";
+import { type Anchor, useScrollViewport } from "@monti-cms/ui";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { createContext, useContext } from "react";
 import type { MediaItem } from "../../../../data/types.ts";
+import type { BlockRegistry, CustomBlock } from "../../model/block-registry.ts";
 
 interface BodyMediaRequest {
 	/** `image`는 이미지만 고른다. */
@@ -14,11 +15,24 @@ interface BodyMediaRequest {
 	onPick: (items: readonly MediaItem[]) => void;
 }
 
+/** 넣기 전에 받을 속성. */
+export interface AttrRequest {
+	custom: CustomBlock;
+	/** 입력 창이 가리킬 곳. */
+	anchor: Anchor;
+	/** 검사를 통과한 속성을 준다. 그만두면 부르지 않는다. */
+	onSubmit: (attrs: Record<string, unknown>) => void;
+}
+
 /** 본문 블록이 편집 화면에 부탁하는 것. */
 export interface BodyHost {
 	readOnly: boolean;
 	/** 미디어 피커를 연다. */
 	pickMedia: (request: BodyMediaRequest) => void;
+	/** 등록된 맞춤 블록. */
+	registry: BlockRegistry;
+	/** 넣기 전에 속성을 받아야 하는 맞춤 블록의 입력 창을 연다. */
+	askAttrs: (request: AttrRequest) => void;
 }
 
 const BodyHostContext = createContext<BodyHost | null>(null);
@@ -63,7 +77,7 @@ export function setBlockAttrs(editor: Editor, pos: number | undefined, attrs: Re
 interface AttrTyping {
 	id: string;
 	pos: number;
-	name: string;
+	part: string;
 	doc: ProseMirrorNode;
 }
 
@@ -72,14 +86,20 @@ let typings = 0;
 
 /**
  * 글자를 쳐서 고치는 속성(설명 · 대체 텍스트 · 파일 이름 · 코드 언어)을 바꾼다. 글자마다 문서에 바로 들어가지만, 같은 칸에 이어 친
- * 글자는 되돌리기 한 번에 함께 되돌아온다. 이력은 같은 `composition`의 변경을 한 묶음으로 본다.
+ * 글자는 되돌리기 한 번에 함께 되돌아온다. 속성 하나에 여러 칸이 담겼으면 `part`로 칸을 가린다. 이력은 같은 `composition`의 변경을 한 묶음으로 본다.
  * 지키는 스토리: `body-media.stories.tsx`의 "회귀: 이미지 설명에 이어 친 글자는 되돌리기 한 번에 함께 되돌아온다".
  */
-export function typeBlockAttr(editor: Editor, pos: number | undefined, name: string, value: string | null): void {
+export function typeBlockAttr(
+	editor: Editor,
+	pos: number | undefined,
+	name: string,
+	value: unknown,
+	part = name,
+): void {
 	if (pos === undefined) return;
 	const last = typing.get(editor);
-	const continues = last && last.pos === pos && last.name === name && last.doc === editor.state.doc;
+	const continues = last && last.pos === pos && last.part === part && last.doc === editor.state.doc;
 	const id = continues ? last.id : `attr-${++typings}`;
 	editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, name, value).setMeta("composition", id));
-	typing.set(editor, { id, pos, name, doc: editor.state.doc });
+	typing.set(editor, { id, pos, part, doc: editor.state.doc });
 }

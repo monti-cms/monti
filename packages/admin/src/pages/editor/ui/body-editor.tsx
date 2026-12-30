@@ -1,32 +1,33 @@
 import "./editor.css";
-import { redoDepth, undoDepth } from "@tiptap/pm/history";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
-import { type RefObject, useEffect, useImperativeHandle, useMemo, useRef } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Block, Doc } from "../../../data/types.ts";
 import { usePickMedia } from "../../../entities/media/ui/media-workspace.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { useSiteBlocks } from "../../../shared/lib/site-blocks.ts";
+import { type BlockRegistry, blockRegistry, schemaKeyOf } from "../model/block-registry.ts";
 import { docToTiptap, tiptapToDoc } from "../model/doc-adapter.ts";
 import type { TiptapDoc } from "../model/tiptap-json.ts";
 import { previewDoc, type RemovedBlockStatus } from "../model/translation-model.ts";
+import { AttrRequestCard } from "./attr-request-card.tsx";
 import { BodyLinkCard } from "./body-link-card.tsx";
 import { BlockTools } from "./engine/block-tools.tsx";
-import { deleteBlock as deleteBlockInDoc } from "./engine/block-transforms.ts";
-import { type BodyHost, BodyHostProvider } from "./engine/body-host.tsx";
+import { type AttrRequest, type BodyHost, BodyHostProvider } from "./engine/body-host.tsx";
+import { CustomTools } from "./engine/custom-tools.tsx";
 import { createEditorExtensions } from "./engine/extensions.ts";
 import { pasteRules } from "./engine/paste-rules.ts";
 import { useTranslationMarks } from "./engine/plugin-input.ts";
-import { type PutSource, putSourceBlock } from "./engine/put-source-block.ts";
 import { buildSlashItems } from "./engine/slash-items.ts";
 import type { SourceMark } from "./engine/source-decorations.ts";
 import type { SourcePlaceholders } from "./engine/source-placeholder.ts";
 import { TableTools } from "./engine/table-tools.tsx";
 import { UploadCard } from "./engine/upload-card.tsx";
+import { type BodyEditorHandle, type BodyHistory, useBodyHandle, useHistoryReport } from "./engine/use-body-handle.ts";
 import { type UploadTracker, useBodyUploads } from "./engine/use-body-uploads.ts";
 import { type CursorBlock, useCursorBlock } from "./engine/use-cursor-block.ts";
 import { escapeFromBody, useOutsidePress } from "./engine/use-dismiss.ts";
 import { useFloatingTools } from "./engine/use-floating-tools.ts";
-import { useOverwriteUndo } from "./engine/use-overwrite-undo.ts";
 import { useSlashMenu } from "./engine/use-slash-menu.ts";
 import { useWriteBelow } from "./engine/use-write-below.ts";
 import { FormattingToolbar } from "./formatting-toolbar.tsx";
@@ -34,24 +35,10 @@ import { LinkTargetMark, pickLeafBlock, useLinkTarget } from "./link-target.tsx"
 import { OrphanTools } from "./orphan-tools.tsx";
 import { SlashMenu } from "./slash-menu.tsx";
 
-export interface BodyEditorHandle {
-	focusStart: () => void;
-	undo: () => void;
-	redo: () => void;
-	deleteBlock: (blockId: string) => boolean;
-	/** 원문 블록을 그대로 넣거나 번역 블록을 덮어쓰고, 그 번역 블록 `id`를 돌려준다. 덮어쓴 것을 되돌리면 `onUndone`을 부른다. */
-	putSourceBlock: (input: PutSource, onUndone: () => void) => string | null;
-}
-
-/** 본문에서 되돌리거나 다시 실행할 것이 있는지. */
-export interface BodyHistory {
-	canUndo: boolean;
-	canRedo: boolean;
-}
-
 export interface BodyEditorProps {
 	/**
 	 * 처음 보일 문서. 나중에 통째로 바꾸려면 `key`를 바꿔 새로 만든다. 그래야 되돌리기가 앞 문서로 넘어가지 않는다.
+	 * 사이트의 맞춤 블록 구성이 바뀌면 이 문서로 다시 열리므로 `onChange`로 받은 문서를 이어서 준다.
 	 * 읽기 전용이면 되돌리기가 없어, 다른 문서(참조)를 주면 그 자리에서 바꿔 그린다(다시 읽은 원문).
 	 */
 	doc: Doc;
@@ -85,38 +72,28 @@ export interface BodyEditorProps {
 /** 커서가 스크롤 칸 위 · 아래 끝에서 이만큼(px) 안쪽에 남게 스크롤한다. 위 48px은 떠 있는 모서리 막대가 덮으므로 그 8px 아래다. */
 const CARET_ROOM = { top: 56, right: 0, bottom: 16, left: 0 };
 
-/** 되돌리기 이력이 생기거나 비는 때만 알린다. */
-function useHistoryReport(editor: Editor | null, onChange: BodyEditorProps["onHistoryChange"]) {
-	useEffect(() => {
-		if (!editor || !onChange) return;
-		let last = "";
-		const report = () => {
-			const next = { canUndo: undoDepth(editor.state) > 0, canRedo: redoDepth(editor.state) > 0 };
-			const key = `${next.canUndo},${next.canRedo}`;
-			if (key === last) return;
-			last = key;
-			onChange(next);
-		};
-		report();
-		editor.on("transaction", report);
-		return () => {
-			editor.off("transaction", report);
-		};
-	}, [editor, onChange]);
-}
-
 /** 읽기 전용이면 처음 그린 뒤 받은 다른 문서로 내용을 바꾼다. 고치는 편집기는 `key`로 새로 만든다(되돌리기 이력을 지킨다). */
-function useReadOnlyDoc(editor: Editor | null, readOnly: boolean, doc: Doc) {
+function useReadOnlyDoc(editor: Editor | null, readOnly: boolean, doc: Doc, registry: BlockRegistry) {
 	const shown = useRef(doc);
 	useEffect(() => {
 		if (!editor || editor.isDestroyed || !readOnly || shown.current === doc) return;
 		shown.current = doc;
-		editor.commands.setContent(docToTiptap(doc), { emitUpdate: false });
-	}, [editor, readOnly, doc]);
+		editor.commands.setContent(docToTiptap(doc, registry), { emitUpdate: false });
+	}, [editor, readOnly, doc, registry]);
 }
 
-/** TipTap 기반 본문 리치 텍스트 편집기. 읽기 전용이면 같은 모습에서 고치는 것만 빠진다. */
-export function BodyEditor({
+/**
+ * TipTap 기반 본문 리치 텍스트 편집기. 읽기 전용이면 같은 모습에서 고치는 것만 빠진다. 사이트의 맞춤 블록 구성이 바뀌면 새
+ * 구성으로 다시 연다. 컴포넌트나 속성 스키마만 바뀌면 편집기를 그대로 둔다.
+ */
+export function BodyEditor(props: BodyEditorProps) {
+	const { blocks } = useSiteBlocks();
+	const registry = useMemo(() => blockRegistry(blocks), [blocks]);
+	return <BodySurface {...props} key={schemaKeyOf(registry)} registry={registry} />;
+}
+
+/** 맞춤 블록 구성 하나로 연 편집기. */
+function BodySurface({
 	doc,
 	readOnly = false,
 	handleRef,
@@ -135,21 +112,27 @@ export function BodyEditor({
 	onDeleteRemoved,
 	placeholders,
 	sourceMarks,
-}: BodyEditorProps) {
+	registry,
+}: BodyEditorProps & { registry: BlockRegistry }) {
 	const m = useMessages();
 	const pick = usePickMedia();
+	const [asked, setAsked] = useState<AttrRequest | null>(null);
 	const host: BodyHost = {
 		readOnly,
+		registry,
+		askAttrs: setAsked,
 		pickMedia: ({ kind, ...request }) => pick({ imageOnly: kind === "image", ...request }),
 	};
 	const { uploads, start, retry, dismiss } = useBodyUploads(uploadTracker);
-	const slashItems = useMemo(() => buildSlashItems(m.editor.slash.items), [m.editor.slash.items]);
+	const slashItems = useMemo(() => buildSlashItems(m.editor.slash.items, registry), [m.editor.slash.items, registry]);
 	const slash = useSlashMenu(slashItems, host);
 
-	const extensions = useMemo(() => createEditorExtensions(m), [m]);
-	const pasting = useMemo(() => pasteRules(start), [start]);
+	const live = useRef(registry);
+	live.current = registry;
+	const extensions = useMemo(() => createEditorExtensions(m, live.current), [m]);
+	const pasting = useMemo(() => pasteRules(start, () => live.current), [start]);
 	const content = useRef<TiptapDoc>(null);
-	content.current ??= docToTiptap(doc);
+	content.current ??= docToTiptap(doc, registry);
 	const swallowClickRef = useRef(false);
 
 	const editor: Editor | null = useEditor({
@@ -174,40 +157,8 @@ export function BodyEditor({
 	useHistoryReport(editor, onHistoryChange);
 	useCursorBlock(editor, onCursorChange);
 	useTranslationMarks(editor, readOnly, removedBlocks, placeholders, sourceMarks);
-	useReadOnlyDoc(editor, readOnly, doc);
-	const onOverwriteUndone = useOverwriteUndo(editor);
-	useImperativeHandle(
-		handleRef,
-		() => ({
-			focusStart: () => editor?.commands.focus("start"),
-			undo: () => editor?.chain().focus().undo().run(),
-			redo: () => editor?.chain().focus().redo().run(),
-			deleteBlock: (blockId: string) => {
-				if (!editor) return false;
-				let posFound: number | null = null;
-				editor.state.doc.descendants((node, pos) => {
-					if (posFound !== null) return false;
-					if (node.attrs.blockId === blockId) {
-						posFound = pos;
-						return false;
-					}
-					return true;
-				});
-				if (posFound === null) return false;
-				const targetPos = posFound;
-				return editor.commands.command(({ tr }) => {
-					deleteBlockInDoc(tr, targetPos);
-					return true;
-				});
-			},
-			putSourceBlock: (input: PutSource, onUndone: () => void) => {
-				const put = editor ? putSourceBlock(editor, input) : null;
-				if (put !== null && put === input.targetId) onOverwriteUndone(onUndone);
-				return put;
-			},
-		}),
-		[editor, onOverwriteUndone],
-	);
+	useReadOnlyDoc(editor, readOnly, doc, registry);
+	useBodyHandle(editor, registry, handleRef);
 	const { tool, close: closeTool } = useFloatingTools(editor, readOnly);
 	useOutsidePress(editor?.view.dom ?? null, slash.command !== null, slash.close);
 	useWriteBelow(editor, readOnly);
@@ -247,6 +198,7 @@ export function BodyEditor({
 					<>
 						<BlockTools editor={editor} onAdded={() => slash.openLine(editor)} />
 						<TableTools editor={editor} />
+						<CustomTools editor={editor} />
 					</>
 				) : null}
 				{editor && linkTarget ? <LinkTargetMark editor={editor} target={linkTarget} /> : null}
@@ -273,6 +225,7 @@ export function BodyEditor({
 						onSelect={(item) => slash.choose(editor, item)}
 					/>
 				) : null}
+				{editor && asked ? <AttrRequestCard editor={editor} request={asked} onClose={() => setAsked(null)} /> : null}
 				{editor && tool?.kind === "bar" ? <FormattingToolbar editor={editor} onClose={closeTool} /> : null}
 				{editor && tool?.kind === "link" ? (
 					<BodyLinkCard key={tool.pos} editor={editor} pos={tool.pos} readOnly={readOnly} onClose={closeTool} />

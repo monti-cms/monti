@@ -1,10 +1,12 @@
 import { Fragment, type Node as ProseMirrorNode, Slice } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import type { EditorProps, EditorView } from "@tiptap/pm/view";
+import type { BlockRegistry } from "../../model/block-registry.ts";
 import { pastedLink } from "../../model/link-input.ts";
 import { safePastedImageUrl } from "../../model/media-refs.ts";
 import { blockSpot, bodyEnd, isInlineOnly } from "./block-edits.ts";
 import { linkText } from "./mark-edits.ts";
+import { dropUnsavable } from "./paste-check.ts";
 
 const CELL_BLOCKS = "p, div, li, ul, ol, blockquote, pre, h1, h2, h3, h4, h5, h6";
 
@@ -57,8 +59,14 @@ function linkSelection({ state, dispatch }: EditorView, text: string): boolean {
 	return true;
 }
 
-/** 본문에 붙여넣고 끌어 놓을 때의 규칙. 파일은 피커 없이 그 자리에 올린다. 표 칸 · 코드 블록 · 각주에서는 파일을 받지 않는다. */
-export function pasteRules(upload: (view: EditorView, files: readonly File[], pos: number) => void): EditorProps {
+/**
+ * 본문에 붙여넣고 끌어 놓을 때의 규칙. 파일은 피커 없이 그 자리에 올린다. 표 칸 · 코드 블록 · 각주에서는 파일을 받지 않는다. `registry`는
+ * 붙여넣는 때의 맞춤 블록 정의를 준다.
+ */
+export function pasteRules(
+	upload: (view: EditorView, files: readonly File[], pos: number) => void,
+	registry: () => BlockRegistry,
+): EditorProps {
 	const place = (view: EditorView, files: readonly File[], at: number) => {
 		const { image } = view.state.schema.nodes;
 		const $at = view.state.doc.resolve(at);
@@ -67,12 +75,13 @@ export function pasteRules(upload: (view: EditorView, files: readonly File[], po
 	return {
 		transformPastedHTML: cleanPastedHtml,
 		transformPasted: (slice, view) => {
-			const { parent } = view.state.selection.$from;
+			const { $from } = view.state.selection;
+			const { parent } = $from;
 			const isTable = slice.content.firstChild?.type.spec.tableRole !== undefined;
 			if (parent.type.name === "footnote" || (parent.type.name === "tableCell" && !isTable)) {
 				return inlineSlice(slice, parent);
 			}
-			return slice;
+			return dropUnsavable(slice, $from, registry());
 		},
 		handlePaste: (view, event) => {
 			const files = [...(event.clipboardData?.files ?? [])];

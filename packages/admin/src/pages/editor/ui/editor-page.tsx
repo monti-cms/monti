@@ -7,7 +7,6 @@ import { EditorViewHost } from "../../../entities/plugin/ui/editor-view-host.tsx
 import { StatusBarScope, StatusBarStart } from "../../../entities/plugin/ui/status-bar-scope.tsx";
 import { PublishCopyScope } from "../../../entities/schema/ui/publish-copy.tsx";
 import { isDirty, saveStatus } from "../model/editor-session.ts";
-import type { BodyEditorHandle, BodyHistory } from "./body-editor.tsx";
 import { EditorCanvas } from "./editor-canvas.tsx";
 import {
 	EditorDialogs,
@@ -19,6 +18,7 @@ import {
 import { EditorIssuesList, useEditorStatusBar } from "./editor-status-bar.tsx";
 import { EditorHeaderBar } from "./editor-topbar-controls.tsx";
 import { EditorViewButtons, EditorViewItems } from "./editor-view-controls.tsx";
+import type { BodyEditorHandle, BodyHistory } from "./engine/use-body-handle.ts";
 import { fieldSourceNote } from "./field-source-note.tsx";
 import type { LeaveGuard } from "./leave-guard.ts";
 import { EditorLocaleMenu } from "./locale-switcher.tsx";

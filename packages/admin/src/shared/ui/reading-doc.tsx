@@ -8,6 +8,8 @@ import {
 	type RenderMedia,
 } from "@monti-cms/render";
 import { type CSSProperties, useMemo } from "react";
+import { useSiteBlocks } from "../lib/site-blocks.ts";
+import { guardedComponents } from "./site-component.tsx";
 
 /** 그림: render의 `<figure>`에 관리자 캡션(편집기 캡션 칸과 같은 `menu` 단계, 흐림). 미디어를 찾지 못한 그림은 대체 글만 남긴다. */
 function ReadingImage({ attrs, media }: BlockRenderProps<{ alt?: string; caption?: string }>) {
@@ -67,8 +69,8 @@ function ReadingTable({ attrs, children }: BlockRenderProps<{ rows?: unknown }>)
 }
 
 /**
- * 관리자가 render에 주는 components 맵. 관리자 모양이 필요한 블록만 덮고, 나머지(사이트의 맞춤 블록 포함)는 render의
- * 기본 시맨틱 HTML에 맡긴다. 타이포는 `reading.css`가 Monti 토큰으로 입힌다.
+ * 관리자가 render에 주는 components 맵. 관리자 모양이 필요한 블록만 사이트의 컴포넌트보다 앞서 덮고, 나머지는 사이트의
+ * 컴포넌트나 render의 기본 시맨틱 HTML에 맡긴다. 타이포는 `reading.css`가 Monti 토큰으로 입힌다.
  */
 const adminComponents: RenderComponents = {
 	image: ReadingImage,
@@ -94,7 +96,10 @@ export interface ReadingDocProps {
 	components?: RenderComponents;
 }
 
-/** 읽기 전용 본문(미리보기, 휴지통 · 비교의 본문): render가 그리고 관리자 토큰으로 읽기 타이포를 입힌다. */
+/**
+ * 읽기 전용 본문(미리보기, 휴지통 · 비교의 본문): render가 그리고 관리자 토큰으로 읽기 타이포를 입힌다. 사이트가 관리자에 준 컴포넌트를
+ * 물려받고, 관리자의 안전한 그림 · 파일 · 링크 · 표와 여기에 직접 준 것이 차례로 앞선다.
+ */
 export function ReadingDoc({
 	doc,
 	media,
@@ -105,15 +110,18 @@ export function ReadingDoc({
 	codeBlock,
 	components: extra,
 }: ReadingDocProps) {
+	const { components: site } = useSiteBlocks();
+	const inherited = useMemo(() => guardedComponents(site), [site]);
 	const components = useMemo(
 		() => ({
+			...inherited,
 			...adminComponents,
 			...(paragraph ? { paragraph } : {}),
 			...(heading ? { heading } : {}),
 			...(codeBlock ? { codeBlock } : {}),
 			...extra,
 		}),
-		[paragraph, heading, codeBlock, extra],
+		[inherited, paragraph, heading, codeBlock, extra],
 	);
 	return (
 		<div className="ma-reading">

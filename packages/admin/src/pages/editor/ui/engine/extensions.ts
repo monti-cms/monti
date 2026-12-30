@@ -1,8 +1,10 @@
 import Placeholder from "@tiptap/extension-placeholder";
 import type { Messages } from "../../../../shared/i18n/ko.ts";
+import { type BlockRegistry, NO_CUSTOM_BLOCKS } from "../../model/block-registry.ts";
 import { isSafeHref } from "../../model/editor-model.ts";
 import { BlockIdExtension } from "./block-id.ts";
 import { TaskItem, TaskList } from "./checklist-nodes.tsx";
+import { customNodes } from "./custom-nodes.ts";
 import { Footnote, FootnoteSection, MontiFootnoteRef } from "./footnote-nodes.ts";
 import { MontiFile, MontiImage } from "./media-nodes.ts";
 import { OrphanBlocks } from "./orphan-decorations.ts";
@@ -14,8 +16,8 @@ import { MontiTable, MontiTableCell, MontiTableRow } from "./table-nodes.ts";
 import { TextKit } from "./text-nodes.ts";
 import { UploadPlaces } from "./upload-plugin.ts";
 
-/** 본문 편집기의 TipTap 확장 구성을 만든다. */
-export function createEditorExtensions(m: Messages) {
+/** 본문 편집기의 TipTap 확장 구성을 만든다. `registry`의 맞춤 블록마다 전용 노드가 하나씩 선다. */
+export function createEditorExtensions(m: Messages, registry: BlockRegistry = NO_CUSTOM_BLOCKS) {
 	return [
 		TextKit.configure({
 			document: false,
@@ -32,7 +34,8 @@ export function createEditorExtensions(m: Messages) {
 		}),
 		MontiDocument,
 		MontiCode,
-		BlockIdExtension,
+		BlockIdExtension.configure({ registry }),
+		...customNodes(registry),
 		MontiRawBlock,
 		MontiImage,
 		MontiFile,

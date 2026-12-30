@@ -1,4 +1,4 @@
-import type { Selection } from "@tiptap/pm/state";
+import { NodeSelection, type Selection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { useEffect, useRef, useState } from "react";
 import { linkAround } from "./mark-edits.ts";
@@ -12,7 +12,7 @@ function toolFor(editor: Editor): FloatingTool | null {
 	const { doc, selection } = editor.state;
 	const { empty, from, to } = selection;
 	if (empty) return linkAround(editor.state, from) ? { kind: "link", pos: from } : null;
-	if (editor.isActive("codeBlock") || editor.isActive("montiRawBlock")) return null;
+	if (editor.isActive("codeBlock") || selection instanceof NodeSelection) return null;
 	return doc.textBetween(from, to, " ").trim() === "" ? null : { kind: "bar" };
 }
 

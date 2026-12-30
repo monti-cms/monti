@@ -30,10 +30,28 @@ export const Admin = () => <MontiAdmin baseUrl="/cms/api" />;
 | `fetch` | 브라우저의 `fetch` | 요청을 보내는 방법을 바꾼다 |
 | `transport` | `putFile` | 업로드 주소로 파일 바이트를 보내는 방법을 바꾼다 |
 | `plugins` | 없음 | 화면 확장 플러그인(`defineAdminPlugin`) |
+| `blocks` | 없음 | 사이트의 맞춤 블록 정의. `monti.config.ts`의 `blocks`와 같은 목록이다 |
+| `marks` | 없음 | 사이트의 맞춤 마크 정의. `monti.config.ts`의 `marks`와 같은 목록이다 |
+| `components` | 없음 | 그것들을 그리는 컴포넌트. `<MontiDoc />`의 `components`와 같은 맵이다 |
 
-`fetch`, `headers`, `transport`, `plugins`를 새로 넘기면 다시 로그인하거나 화면을 초기화하지 않고 다음 요청부터 쓴다. `baseUrl`, `basePath`, `credentials`가 바뀌면 이전 세션과 라우터를 격리하고, 이전 화면과 캐시를 버린 뒤 세션부터 다시 확인한다.
+`fetch`, `headers`, `transport`, `plugins`, `blocks`, `marks`, `components`를 새로 넘기면 다시 로그인하거나 화면을 초기화하지 않고 다음 요청부터 쓴다. `baseUrl`, `basePath`, `credentials`가 바뀌면 이전 세션과 라우터를 격리하고, 이전 화면과 캐시를 버린 뒤 세션부터 다시 확인한다.
 
 `createHttpAdminClient(options)`는 같은 클라이언트를 화면 밖에서 쓰게 해 준다. 실패하면 `AdminClientError`로 거절하고, 예상하지 못한 오류의 원문은 메시지에 싣지 않는다. `AbortSignal`로 취소한 호출은 `AdminClientError`로 감싸지 않고 원래 취소 사유 그대로 거절한다.
+
+### 맞춤 블록
+
+사이트가 쓰는 `blocks`, `marks`, `components`를 그대로 넘기면 편집기가 맞춤 블록을 블로그의 컴포넌트로 그린다.
+
+```tsx
+<MontiAdmin blocks={blocks} marks={marks} components={components} />
+```
+
+- 등록한 블록은 `/` 메뉴에 나오고, 속성은 Zod `attrs` 스키마로 만든 폼에서 고친다. `holds`가 `"blocks"`나 `"text"`인 블록은 컴포넌트 안에서 바로 쓴다.
+- 컴포넌트는 `children`을 늘 그려야 한다. 그리지 않는 동안(`{open && children}`)에는 쓸 자리가 없다. CSS나 `<details>`로 접는다.
+- 오류를 던지거나 Promise를 돌려주는 컴포넌트는 기본 카드로 대신하고, 안의 글은 그대로 고칠 수 있다.
+- 컴포넌트는 마크업만 가져온다. 컴포넌트의 CSS는 관리자 페이지에서도 불러온다.
+- 읽기 화면(미리보기, 비교, 플러그인 화면의 `ReadingDoc`)도 같은 컴포넌트를 쓴다. 이미지, 파일, 링크, 표는 관리자의 것을 쓴다.
+- 블록을 더하거나 빼거나 `holds`, `children`을 바꾸면 열린 편집기가 저장하지 않은 글을 지닌 채 다시 열리고, 되돌리기 이력은 비워진다.
 
 데모 앱(`pnpm dev`)과 카탈로그 스토리는 서버 대신 메모리의 데모 데이터로 돈다(`MontiAdminDemo`). 데모 앱에 `?api=<경로>`를 붙이면 같은 출처의 서버에 연결한다. 그 밖의 값은 무시한다.
 

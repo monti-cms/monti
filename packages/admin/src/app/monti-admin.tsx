@@ -13,6 +13,7 @@ import { putFile, type UploadTransport } from "../shared/api/upload-transport.ts
 import { I18nProvider } from "../shared/i18n/i18n.tsx";
 import { AdminAddressContext } from "../shared/lib/admin-address.ts";
 import { AppNoticeProvider } from "../shared/lib/app-notice.tsx";
+import { type SiteBlocks, SiteBlocksContext } from "../shared/lib/site-blocks.ts";
 import { usePref } from "../shared/settings/prefs.ts";
 import { createAdminBrowserHistory, normalizeAdminBasePath } from "./admin-browser-history.ts";
 import { ServerUrlContext } from "./entry-preview.ts";
@@ -50,11 +51,17 @@ export interface MontiAdminProps {
 	transport?: UploadTransport;
 	/** 상태 줄 단추 · 팝업과 글쓰기 진단을 더하는 화면 확장 플러그인. */
 	plugins?: readonly AdminPlugin[];
+	/** 사이트의 맞춤 블록 정의. `monti.config.ts`의 `blocks`에 주는 것과 같은 목록이다. */
+	blocks?: SiteBlocks["blocks"];
+	/** 사이트의 맞춤 마크 정의. `monti.config.ts`의 `marks`에 주는 것과 같은 목록이다. */
+	marks?: SiteBlocks["marks"];
+	/** 맞춤 블록 · 마크를 그리는 컴포넌트. `<MontiDoc />`의 `components`에 주는 것과 같은 맵이다. */
+	components?: SiteBlocks["components"];
 }
 
 const NO_PLUGINS: readonly AdminPlugin[] = [];
 
-export interface MontiAdminAppProps {
+export interface MontiAdminAppProps extends SiteBlocks {
 	client: AdminClient;
 	queryClient: QueryClient;
 	/** 파일 전송기(기본 `putFile`). 메모리 클라이언트에는 `memoryTransport`를 함께 넘긴다. */
@@ -76,9 +83,13 @@ export function MontiAdminApp({
 	basePath,
 	plugins = NO_PLUGINS,
 	baseUrl,
+	blocks,
+	marks,
+	components,
 }: MontiAdminAppProps) {
 	const [router] = useState(() => createAdminRouter(history, basePath));
 	const address = useMemo(() => createRouterAddress(router, basePath), [router, basePath]);
+	const site = useMemo(() => ({ blocks, marks, components }), [blocks, marks, components]);
 	const [language] = usePref("language");
 	const [screenMode] = usePref("screenMode");
 	useScreenMode(screenMode);
@@ -95,7 +106,9 @@ export function MontiAdminApp({
 							<AppNoticeProvider>
 								<ServerUrlContext value={baseUrl ?? null}>
 									<AdminAddressContext value={address}>
-										<RouterProvider router={router} />
+										<SiteBlocksContext value={site}>
+											<RouterProvider router={router} />
+										</SiteBlocksContext>
 									</AdminAddressContext>
 								</ServerUrlContext>
 							</AppNoticeProvider>
@@ -150,7 +163,7 @@ interface AdminSessionProps extends MontiAdminProps {
  * 한 서버 · 한 쿠키 정책 · 한 경로의 연결. 히스토리와 라우터, 클라이언트, 쿼리 캐시를 쥐고, 내려갈 때 더 보내거나 옮기지 않고 진행 중인
  * 조회와 캐시를 함께 버린다.
  */
-function AdminSession({ baseUrl, basePath, credentials, fetch, headers, transport, plugins }: AdminSessionProps) {
+function AdminSession({ baseUrl, basePath, credentials, fetch, headers, transport, ...shown }: AdminSessionProps) {
 	const connected = useConnectedHistory(createAdminBrowserHistory);
 	const latest = useRef({ fetch, headers, transport });
 	latest.current = { fetch, headers, transport };
@@ -174,9 +187,7 @@ function AdminSession({ baseUrl, basePath, credentials, fetch, headers, transpor
 	);
 	if (connected === null) return null;
 	const { key, history } = connected;
-	return (
-		<MontiAdminApp key={key} {...session} history={history} basePath={basePath} plugins={plugins} baseUrl={baseUrl} />
-	);
+	return <MontiAdminApp key={key} {...session} {...shown} history={history} basePath={basePath} baseUrl={baseUrl} />;
 }
 
 /** 서버 렌더와 하이드레이션의 첫 렌더에서만 `false`다. 처음부터 브라우저에서 그리면 바로 `true`다. */

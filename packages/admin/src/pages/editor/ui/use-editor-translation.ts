@@ -3,7 +3,7 @@ import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { isComposingKey } from "../../../shared/lib/keyboard.ts";
 import { blockIdSet, blocksById, type SourceUnit } from "../model/translation-model.ts";
 import { type BlockPlaceholder, hasBlockContent, linkableUnitIds } from "../model/translation-skeleton.ts";
-import type { BodyEditorHandle } from "./body-editor.tsx";
+import type { BodyEditorHandle } from "./engine/use-body-handle.ts";
 import type { CursorBlock } from "./engine/use-cursor-block.ts";
 import type { EditorToast } from "./notice-text.ts";
 import type { useEditorController } from "./use-editor-controller.ts";

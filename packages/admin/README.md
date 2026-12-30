@@ -30,10 +30,28 @@ export const Admin = () => <MontiAdmin baseUrl="/cms/api" />;
 | `fetch` | the browser's `fetch` | Replaces how requests are sent |
 | `transport` | `putFile` | Replaces how file bytes are sent to the upload address |
 | `plugins` | none | Screen plugins (`defineAdminPlugin`) |
+| `blocks` | none | The site's custom block definitions, the same list as `blocks` in `monti.config.ts` |
+| `marks` | none | The site's custom mark definitions, the same list as `marks` in `monti.config.ts` |
+| `components` | none | The components that draw them, the same map as `components` of `<MontiDoc />` |
 
-A new `fetch`, `headers`, `transport` or `plugins` applies from the next request without signing in again or resetting the screen. A new `baseUrl`, `basePath` or `credentials` isolates the previous session and router: the admin drops the old screens and cache and checks the session again.
+A new `fetch`, `headers`, `transport`, `plugins`, `blocks`, `marks` or `components` applies from the next request without signing in again or resetting the screen. A new `baseUrl`, `basePath` or `credentials` isolates the previous session and router: the admin drops the old screens and cache and checks the session again.
 
 `createHttpAdminClient(options)` gives the same client outside the screens. It rejects with `AdminClientError` and never puts the raw text of an unexpected error in the message. A call stopped by its `AbortSignal` rejects with the original abort reason instead, not wrapped in `AdminClientError`.
+
+### Custom blocks
+
+Pass the site's own `blocks`, `marks` and `components` and the editor draws custom blocks with the blog's components:
+
+```tsx
+<MontiAdmin blocks={blocks} marks={marks} components={components} />
+```
+
+- Registered blocks are in the `/` menu, and their attributes are edited in a form made from the Zod `attrs` schema. A block whose `holds` is `"blocks"` or `"text"` is written in place, inside the component.
+- A component must always render `children`: while it does not (`{open && children}`), there is nowhere to write. Hide them with CSS or `<details>` instead.
+- A component that throws, or returns a promise, is replaced by a plain card, and its content stays editable.
+- The components bring only their markup. Load their CSS on the admin page too.
+- Reading views (previews, comparisons, plugin views with `ReadingDoc`) use the same components, except for images, files, links and tables, which stay the admin's.
+- Adding or removing a block, or changing its `holds` or `children`, reopens the open editor with the unsaved text kept and the undo history cleared.
 
 The demo app (`pnpm dev`) and the catalog stories run on fixtures in memory instead (`MontiAdminDemo`). `?api=<path>` connects the demo app to a server on the same origin; any other value is ignored.
 

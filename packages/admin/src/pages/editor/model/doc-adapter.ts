@@ -1,11 +1,23 @@
 import type { Block, Doc } from "../../../data/types.ts";
 import { type BlockIds, blockIdsOf, createBlockIds } from "./block-ids.ts";
+import { type BlockRegistry, NO_CUSTOM_BLOCKS } from "./block-registry.ts";
+import { customNodeToBlock, customToTiptap } from "./custom-adapter.ts";
 import { footnoteSectionOf, restoreFootnotes } from "./footnotes.ts";
 import { type InlineNode, inlinesToTiptap, tiptapToInlines } from "./inline-adapter.ts";
 import { mediaBlockToTiptap, mediaNodeToBlock } from "./media-adapter.ts";
+import { MAX_DEPTH } from "./pasted-block.ts";
 import { tableNodeToBlock, tableToTiptap } from "./table-adapter.ts";
 import { alignAttrs } from "./text-align.ts";
 import { extraAttrsOf, mergeExtraAttrs, type TiptapDoc, type TiptapNode } from "./tiptap-json.ts";
+
+/** 문서를 여는 동안 함께 쓰는 것: 새 id 창구, 등록된 맞춤 블록, 지금 블록의 단계(최상위가 1). */
+interface Opening {
+	ids: BlockIds;
+	registry: BlockRegistry;
+	depth: number;
+}
+
+const inner = (at: Opening): Opening => ({ ...at, depth: at.depth + 1 });
 
 /** 코드 블록의 글. 줄바꿈 인라인은 `\n`이고, 글이 아닌 것은 뺀다(`docs/refactor/render.md` 3.1). */
 const codeTextOf = (block: Block): string =>
@@ -51,10 +63,10 @@ function containerAttrs(block: Block): Record<string, unknown> {
 }
 
 /** 자식 블록을 담는 Monti 컨테이너 블록을 TipTap 컨테이너 노드로 바꾼다. 자식이 없으면 빈 문단 하나를 담는다. */
-function containerToTiptap(type: string, block: Block, ids: BlockIds): TiptapNode {
+function containerToTiptap(type: string, block: Block, at: Opening): TiptapNode {
 	const content = block.children?.length
-		? block.children.map((child) => blockToTiptap(child, ids))
-		: [emptyParagraph(ids)];
+		? block.children.map((child) => blockToTiptap(child, inner(at)))
+		: [emptyParagraph(at.ids)];
 	return { type, attrs: containerAttrs(block), content };
 }
 
@@ -70,21 +82,21 @@ const isEditableItem = (block: Block): boolean =>
 	block.type === "listItem" && (!block.children?.length || block.children[0]?.type === "paragraph");
 
 /** 목록 항목을 바꾼다. 할 일은 완료 여부가 적혀 있지 않으면 `false`다. */
-function itemToTiptap(type: string, block: Block, ids: BlockIds): TiptapNode {
-	if (type !== "taskItem") return containerToTiptap(type, block, ids);
+function itemToTiptap(type: string, block: Block, at: Opening): TiptapNode {
+	if (type !== "taskItem") return containerToTiptap(type, block, at);
 	const { checked, ...rest } = block.attrs ?? {};
-	const node = containerToTiptap(type, { ...block, attrs: rest }, ids);
+	const node = containerToTiptap(type, { ...block, attrs: rest }, at);
 	return { ...node, attrs: { ...node.attrs, checked: checked === true } };
 }
 
 /** 목록을 바꾼다. 빈 목록은 빈 항목 하나를 담고, 편집기가 담을 수 없는 항목이 있으면 목록을 통째로 원형 보존한다. */
-function listToTiptap({ list, item }: { list: string; item: string }, block: Block, ids: BlockIds): TiptapNode {
+function listToTiptap({ list, item }: { list: string; item: string }, block: Block, at: Opening): TiptapNode {
 	const items = block.children ?? [];
 	if (!items.every(isEditableItem)) return rawToTiptap(block);
 	const content =
 		items.length > 0
-			? items.map((each) => itemToTiptap(item, each, ids))
-			: [{ type: item, attrs: { blockId: ids.take(undefined) }, content: [emptyParagraph(ids)] }];
+			? items.map((each) => itemToTiptap(item, each, inner(at)))
+			: [{ type: item, attrs: { blockId: at.ids.take(undefined) }, content: [emptyParagraph(at.ids)] }];
 	return { type: list, attrs: containerAttrs(block), content };
 }
 
@@ -93,10 +105,17 @@ function rawToTiptap(block: Block): TiptapNode {
 	return { type: "montiRawBlock", attrs: { blockId: block.id, raw: structuredClone(block) } };
 }
 
+/** 등록된 맞춤 블록을 전용 노드로 바꾼다. 등록되지 않았거나 담을 수 없거나 너무 깊으면 원형 그대로 보관한다. */
+function customBlockToTiptap(block: Block, at: Opening): TiptapNode {
+	const custom = at.depth > MAX_DEPTH ? undefined : at.registry.get(block.type);
+	const open = (child: Block) => blockToTiptap(child, inner(at));
+	return (custom && customToTiptap(block, custom, open, () => emptyParagraph(at.ids))) ?? rawToTiptap(block);
+}
+
 /** Monti 블록 하나를 TipTap 노드로 바꾼다. 미등록 블록, 비정상 표, 목록 밖의 항목은 `montiRawBlock`에 원형 그대로 보관한다. */
-function blockToTiptap(block: Block, ids: BlockIds): TiptapNode {
+function blockToTiptap(block: Block, at: Opening): TiptapNode {
 	const list = LISTS[block.type];
-	if (list) return listToTiptap(list, block, ids);
+	if (list) return listToTiptap(list, block, at);
 	switch (block.type) {
 		case "paragraph":
 		case "heading":
@@ -107,14 +126,14 @@ function blockToTiptap(block: Block, ids: BlockIds): TiptapNode {
 			return { type: "horizontalRule", attrs: { blockId: block.id, ...(extraAttrs ? { extraAttrs } : {}) } };
 		}
 		case "quote":
-			return containerToTiptap("blockquote", block, ids);
+			return containerToTiptap("blockquote", block, at);
 		case "image":
 		case "file":
 			return mediaBlockToTiptap(block.type, block);
 		case "table":
 			return tableToTiptap(block) ?? rawToTiptap(block);
 		default:
-			return rawToTiptap(block);
+			return customBlockToTiptap(block, at);
 	}
 }
 
@@ -194,19 +213,26 @@ function tiptapNodeToBlock(node: TiptapNode, ids: BlockIds): Block | null {
 	if (container) return containerNodeToBlock(container, node, id, ids);
 	if (node.type === "image" || node.type === "file") return mediaNodeToBlock(node.type, node, id);
 	if (node.type === "table") return tableNodeToBlock(node, id);
-	return leafNodeToBlock(node, id, node.attrs?.extraAttrs);
+	return (
+		customNodeToBlock(node, id, (nodes) => nodesToBlocks(nodes, ids)) ??
+		leafNodeToBlock(node, id, node.attrs?.extraAttrs)
+	);
 }
+
+/** 노드 하나와 그 안의 것만 블록으로 바꾼다(붙여넣은 블록의 검사, 컴포넌트에 넘기는 블록). */
+export const nodeToBlock = (node: TiptapNode): Block | null => tiptapNodeToBlock(node, createBlockIds([node]));
 
 /** TipTap 자식 노드 배열을 Monti 블록 배열로 바꾼다. */
 function nodesToBlocks(nodes: readonly TiptapNode[] | undefined, ids: BlockIds): Block[] {
 	return (nodes ?? []).map((child) => tiptapNodeToBlock(child, ids)).filter((block): block is Block => block !== null);
 }
 
-/** Monti `Doc`을 TipTap JSON 문서로 바꾼다. 최상위 각주는 맨 아래 `footnoteSection`에 번호순으로 모은다. */
-export function docToTiptap(doc: Doc | undefined): TiptapDoc {
+/** Monti `Doc`을 TipTap JSON 문서로 바꾼다. `registry`의 맞춤 블록은 전용 노드가 된다. 최상위 각주는 맨 아래 `footnoteSection`에 번호순으로 모은다. */
+export function docToTiptap(doc: Doc | undefined, registry: BlockRegistry = NO_CUSTOM_BLOCKS): TiptapDoc {
 	const ids = blockIdsOf(doc?.blocks ?? []);
+	const at: Opening = { ids, registry, depth: 1 };
 	const blocks = (doc?.blocks ?? []).filter((block) => block.type !== "footnote");
-	const content = blocks.length > 0 ? blocks.map((block) => blockToTiptap(block, ids)) : [emptyParagraph(ids)];
+	const content = blocks.length > 0 ? blocks.map((block) => blockToTiptap(block, at)) : [emptyParagraph(ids)];
 	const section = footnoteSectionOf(doc ?? { blocks: [] });
 	return { type: "doc", content: section ? [...content, section] : content };
 }

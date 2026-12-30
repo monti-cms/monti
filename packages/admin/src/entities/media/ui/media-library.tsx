@@ -123,19 +123,32 @@ export function useMediaRef(id: unknown): MediaRef {
 	return { status: gone ? "missing" : "error" };
 }
 
-/** 미디어 파일의 이름, id로. 목록에 없으면 하나씩 확인하고, 확인하는 동안은 `불러오는 중`이다. 찾을 수 없는 id는 빠진다. */
-export function useMediaNames(ids: readonly string[]): ReadonlyMap<string, string> {
+/** 목록에 있는 미디어와, 목록에 없어 하나씩 확인한 `ids`의 조회. */
+function useMediaDetails(ids: readonly string[]) {
 	const client = useAdminClient();
-	const m = useMessages();
 	const { items, settled, unavailable } = useMediaLibrary();
 	const unlisted = [...new Set(ids)].filter((id) => !items.has(id));
 	const details = useQueries({
 		queries: unlisted.map((id) => ({ ...mediaQueries.detail(client, id), enabled: settled, retry: false })),
 	});
+	return { items, unavailable, unlisted: unlisted.map((id, index) => ({ id, detail: details[index] })) };
+}
+
+/** 미디어 파일의 이름, id로. 목록에 없으면 하나씩 확인하고, 확인하는 동안은 `불러오는 중`이다. 찾을 수 없는 id는 빠진다. */
+export function useMediaNames(ids: readonly string[]): ReadonlyMap<string, string> {
+	const m = useMessages();
+	const { items, unavailable, unlisted } = useMediaDetails(ids);
 	const names = new Map([...items.values()].map((item) => [item.id, item.filename]));
-	unlisted.forEach((id, index) => {
-		const name = details[index]?.isPending && !unavailable ? m.list.loading : details[index]?.data?.filename;
+	for (const { id, detail } of unlisted) {
+		const name = detail?.isPending && !unavailable ? m.list.loading : detail?.data?.filename;
 		if (name !== undefined) names.set(id, name);
-	});
+	}
 	return names;
+}
+
+/** `ids`의 미디어를 차례대로. 목록에 없으면 하나씩 확인하고, 아직 모르거나 찾을 수 없는 id는 빠진다. */
+export function useMediaItems(ids: readonly string[]): MediaItem[] {
+	const { items, unlisted } = useMediaDetails(ids);
+	const found = new Map(unlisted.map(({ id, detail }) => [id, detail?.data]));
+	return ids.flatMap((id) => items.get(id) ?? found.get(id) ?? []);
 }

@@ -1,0 +1,139 @@
+import type { BlockDefinition } from "@monti-cms/core";
+import type { z } from "zod";
+
+// 맞춤 블록의 Zod 속성 스키마에서 편집 칸을 뽑고, 고친 속성을 검사한다.
+
+/** 속성 하나를 고치는 칸. */
+export interface AttrField {
+	name: string;
+	kind: "enum" | "boolean" | "number" | "string";
+	/** 값이 없으면 저장할 수 없는 속성. */
+	required: boolean;
+	nullable: boolean;
+	/** 적지 않았을 때 스키마가 쓰는 값. */
+	fallback?: unknown;
+	/** `enum`의 선택지. */
+	options?: readonly string[];
+	/** 여러 줄을 쓰는 글. */
+	multiline?: boolean;
+}
+
+/** core가 따로 검사하는 미디어 속성. 글자로 고치지 않는다. */
+const RESERVED = new Set(["mediaId", "mediaIds"]);
+
+type Schema = z.core.$ZodTypes;
+
+/** 감싼 것(`optional` · `default` · `nullable` · `readonly` 등)을 벗긴 스키마와, 벗기며 알게 된 것. */
+function unwrap(schema: z.core.$ZodType): { inner: Schema; nullable: boolean; fallback?: unknown } {
+	const def = (schema as Schema)._zod.def;
+	switch (def.type) {
+		case "nullable":
+			return { ...unwrap(def.innerType), nullable: true };
+		case "default":
+		case "prefault":
+			return { ...unwrap(def.innerType), fallback: def.defaultValue };
+		case "optional":
+		case "nonoptional":
+		case "readonly":
+		case "catch":
+			return unwrap(def.innerType);
+		default:
+			return { inner: schema as Schema, nullable: false };
+	}
+}
+
+/** 속성 하나의 칸. 자동으로 고칠 수 없는 종류(안쪽 객체 · 배열 등)면 `null`이다. */
+function fieldOf(name: string, schema: z.core.$ZodType): AttrField | null {
+	const { inner, nullable, fallback } = unwrap(schema);
+	const { def } = inner._zod;
+	const base = { name, required: schema._zod.optin === undefined, nullable, fallback };
+	if (def.type === "string" || def.type === "number" || def.type === "boolean") return { ...base, kind: def.type };
+	if (def.type !== "enum") return null;
+	const options = Object.values(def.entries);
+	return options.every((option) => typeof option === "string") ? { ...base, kind: "enum", options } : null;
+}
+
+/** 정의의 속성 칸들, 스키마에 적힌 차례로. 글 하나로 그리는 블록(`source`나 하나뿐인 글)은 여러 줄 칸이다. */
+export function attrFields({ attrs, holds }: BlockDefinition): AttrField[] {
+	if (!attrs) return [];
+	const { def } = unwrap(attrs).inner._zod;
+	if (def.type !== "object") return [];
+	const fields = Object.entries(def.shape).flatMap(([name, schema]) =>
+		RESERVED.has(name) ? [] : (fieldOf(name, schema) ?? []),
+	);
+	return fields.map((field) =>
+		holds === "nothing" && field.kind === "string" && (field.name === "source" || fields.length === 1)
+			? { ...field, multiline: true }
+			: field,
+	);
+}
+
+/** 칸을 비웠을 때의 값. 없어도 되는 속성은 `undefined`라 빠진다. */
+const blankOf = ({ kind, required, nullable }: AttrField): unknown => {
+	if (!required) return undefined;
+	if (nullable) return null;
+	return kind === "string" ? "" : undefined;
+};
+
+/** 글자를 치는 칸의 글을 속성 값으로 바꾼다. */
+export function typedValue(field: AttrField, text: string): unknown {
+	if (text === "") return blankOf(field);
+	return field.kind === "number" ? Number(text) : text;
+}
+
+const STARTS = { string: "", number: 0, boolean: false } as const;
+
+/** 새로 넣을 블록의 속성과, 그대로 넣을 수 있는지(`ready`) · 먼저 입력을 받아야 하는지 · 자동으로 넣을 수 없는지. */
+export interface InitialAttrs {
+	status: "ready" | "needs-input" | "unsupported";
+	attrs: Record<string, unknown>;
+}
+
+/** 필수 속성만 채운 처음 속성. 없어도 되는 속성은 적지 않는다. */
+export function initialAttrs(definition: BlockDefinition): InitialAttrs {
+	const fields = attrFields(definition);
+	const attrs = Object.fromEntries(
+		fields
+			.filter((field) => field.required)
+			.map((field) => [field.name, field.kind === "enum" ? field.options?.[0] : STARTS[field.kind]]),
+	);
+	const issues = definition.attrs?.safeParse(attrs).error?.issues ?? [];
+	if (issues.length === 0) return { status: "ready", attrs };
+	const isEditable = ({ path }: z.core.$ZodIssue) =>
+		path.length === 0 ? fields.length > 0 : fields.some((field) => field.name === path[0]);
+	return { status: issues.every(isEditable) ? "needs-input" : "unsupported", attrs };
+}
+
+/** 스키마에 문구가 없는 오류의 까닭. */
+export interface AttrReasons {
+	required: string;
+	invalid: string;
+}
+
+/** 칸 이름마다의 오류. 칸이 없는 속성이나 블록 전체의 오류는 빈 이름에 모은다. */
+export type AttrErrors = Readonly<Record<string, string>>;
+
+/**
+ * 속성에 바꾼 것만 합쳐 검사한다. 스키마를 거친 값이 아니라 합친 값을 돌려주므로 예약 속성과 스키마에 없는 속성이 그대로 남는다.
+ * `undefined`로 바꾸면 그 속성이 빠진다.
+ */
+export function changeAttrs(
+	definition: BlockDefinition,
+	before: Readonly<Record<string, unknown>>,
+	patch: Readonly<Record<string, unknown>>,
+	reasons: AttrReasons,
+): { attrs: Record<string, unknown>; errors: AttrErrors | null } {
+	const attrs = Object.fromEntries(Object.entries({ ...before, ...patch }).filter(([, value]) => value !== undefined));
+	const isBlank = (input: unknown) => input === undefined || input === null || input === "";
+	const result = definition.attrs?.safeParse(attrs, {
+		error: ({ input }) => (isBlank(input) ? reasons.required : reasons.invalid),
+	});
+	if (!result?.error) return { attrs, errors: null };
+	const names = new Set(attrFields(definition).map((field) => field.name));
+	const errors: Record<string, string> = {};
+	for (const { path, message } of result.error.issues) {
+		const name = names.has(String(path[0])) ? String(path[0]) : "";
+		errors[name] ??= message;
+	}
+	return { attrs, errors };
+}

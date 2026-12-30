@@ -1,14 +1,14 @@
-import { NodeSelection, Selection } from "@tiptap/pm/state";
 import { type Editor, Node, ReactNodeViewRenderer } from "@tiptap/react";
 import type { MediaItem } from "../../../../data/types.ts";
 import { MEDIA_ATTRS, type MediaBlockType } from "../../model/media-adapter.ts";
 import { safePastedImageUrl } from "../../model/media-refs.ts";
 import { pastedBlockAttrs } from "../../model/pasted-block.ts";
-import { insertBlocks, removeBlock } from "./block-edits.ts";
+import { insertBlocks } from "./block-edits.ts";
 import { parseJsonAttr } from "./block-id.ts";
 import { editBody } from "./body-host.tsx";
 import { FileView } from "./file-view.tsx";
 import { ImageView } from "./image-view.tsx";
+import { wholeBlockKeys } from "./whole-block-keys.ts";
 
 /** 복사할 때 블록 속성을 통째로 담는 곳. */
 const copied = (type: MediaBlockType) => ({ tag: `div[data-monti-media="${type}"]`, attribute: "data-monti-attrs" });
@@ -23,17 +23,6 @@ function pastedAttrs(type: MediaBlockType, element: HTMLElement): Record<string,
 	const attrs = pastedBlockAttrs(Object.fromEntries(safe)) ?? {};
 	const lost = "mediaId" in parsed && attrs.mediaId === undefined && attrs[address] === undefined;
 	return lost ? false : attrs;
-}
-
-/** 고른 블록을 놓고 가까운 글로 커서를 옮긴다. */
-function leaveBlock(editor: Editor, name: string): boolean {
-	const { selection, doc } = editor.state;
-	if (!(selection instanceof NodeSelection) || selection.node.type.name !== name) return false;
-	const below = Selection.findFrom(doc.resolve(selection.to), 1, true);
-	const text = below ?? Selection.findFrom(doc.resolve(selection.from), -1, true);
-	if (text) editor.view.dispatch(editor.state.tr.setSelection(text));
-	else editor.commands.blur();
-	return true;
 }
 
 function mediaNode(type: MediaBlockType) {
@@ -67,17 +56,7 @@ function mediaNode(type: MediaBlockType) {
 			return ReactNodeViewRenderer(type === "image" ? ImageView : FileView);
 		},
 		addKeyboardShortcuts() {
-			return {
-				Escape: () => leaveBlock(this.editor as Editor, type),
-				Backspace: () => {
-					const { selection } = this.editor.state;
-					if (!(selection instanceof NodeSelection) || selection.node.type.name !== type) return false;
-					return this.editor.commands.command(({ tr }) => {
-						removeBlock(tr, selection.from);
-						return true;
-					});
-				},
-			};
+			return wholeBlockKeys(this.editor as Editor, type);
 		},
 	});
 }

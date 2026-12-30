@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Block } from "../../../data/types.ts";
+import { type BlockRegistry, NO_CUSTOM_BLOCKS } from "./block-registry.ts";
 import { isSafeUrl } from "./editor-model.ts";
 import { type RawMark, safeRawMark } from "./inline-adapter.ts";
 import { isInline } from "./table-adapter.ts";
@@ -10,7 +11,7 @@ import { isInline } from "./table-adapter.ts";
 const RESERVED_ATTRS: Record<string, z.ZodType> = { mediaId: z.uuid(), mediaIds: z.array(z.uuid()) };
 
 /** 블록을 중첩할 수 있는 깊이(core `MAX_DEPTH`의 사본, `core-rules.test.ts`가 지킨다). */
-const MAX_DEPTH = 32;
+export const MAX_DEPTH = 32;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
@@ -41,8 +42,18 @@ function isSavableInline(node: unknown): boolean {
 const isOptionalList = (value: unknown, isValid: (each: unknown) => boolean): boolean =>
 	value === undefined || (Array.isArray(value) && value.every(isValid));
 
-/** 붙여넣은 원형 보존 블록을 본문에 넣어도 저장할 수 있는지: 종류와 id가 있고, 안의 속성 · 글 · 자식이 모두 올바르다. */
-export function isPastableBlock(raw: unknown, depth = 1): raw is Block {
+/** 붙여넣을 곳: 등록된 맞춤 블록과, 감싼 블록의 단계 수. */
+export interface PastePlace {
+	registry?: BlockRegistry;
+	baseDepth?: number;
+}
+
+/** 붙여넣은 블록을 본문에 넣어도 저장할 수 있는지: 종류와 id가 있고, 놓일 깊이와 안의 속성 · 글 · 자식이 모두 올바르다. */
+export function isPastableBlock(
+	raw: unknown,
+	{ registry = NO_CUSTOM_BLOCKS, baseDepth = 0 }: PastePlace = {},
+): raw is Block {
+	const depth = baseDepth + 1;
 	if (depth > MAX_DEPTH || !isRecord(raw)) return false;
 	const { type, id, attrs, content, children } = raw;
 	return (
@@ -51,7 +62,8 @@ export function isPastableBlock(raw: unknown, depth = 1): raw is Block {
 		typeof id === "string" &&
 		id !== "" &&
 		(attrs === undefined || (isRecord(attrs) && Object.entries(attrs).every(isSavableAttr))) &&
+		(registry.get(type)?.attrs?.safeParse(attrs ?? {}).success ?? true) &&
 		isOptionalList(content, isSavableInline) &&
-		isOptionalList(children, (child) => isPastableBlock(child, depth + 1))
+		isOptionalList(children, (child) => isPastableBlock(child, { registry, baseDepth: depth }))
 	);
 }
