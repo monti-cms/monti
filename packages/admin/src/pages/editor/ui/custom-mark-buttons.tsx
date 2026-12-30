@@ -6,7 +6,7 @@ import { CustomMarkButton } from "./custom-mark-button.tsx";
 import { MoreMarks } from "./more-marks.tsx";
 
 /**
- * 막대가 글 칸(`column`)을 벗어나지 않게 막대에 세울 단추의 수. 이름의 길이는 사이트가 정하므로 실제 너비를 잰다. 처음에는 `null`이라 모두
+ * 막대가 글 칸(`column`)을 벗어나지 않게 막대에 세울 단추의 수. 단추와 여백의 크기는 디자인 토큰이 정하므로 실제 너비를 잰다. 처음에는 `null`이라 모두
  * 그려 재고, 화면에 보이기 전에 수를 정한다. 마크의 종류가 바뀌면 `key`로 새로 만든다.
  */
 function useFitCount(group: RefObject<HTMLElement | null>, column: Element | null, total: number) {

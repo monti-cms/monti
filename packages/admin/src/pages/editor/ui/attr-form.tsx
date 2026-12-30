@@ -5,6 +5,8 @@ import { type AttrDefinition, type AttrErrors, attrFields, changeAttrs } from ".
 import { AttrFields } from "./attr-fields.tsx";
 
 export interface AttrFormProps {
+	/** 칸 묶음의 이름. 없으면 정의의 `type`이다. */
+	label?: string;
 	definition: AttrDefinition;
 	/** 처음 보일 속성. 칸이 없는 속성도 그대로 돌려준다. */
 	initial: Readonly<Record<string, unknown>>;
@@ -18,7 +20,7 @@ export interface AttrFormProps {
 }
 
 /** 맞춤 블록이나 마크의 속성을 받아 한 번에 내는 칸들. 잘못된 값이면 내지 않고 까닭을 알리며 첫 오류 칸으로 간다. */
-export function AttrForm({ definition, initial, check, onSubmit, children, ref }: AttrFormProps) {
+export function AttrForm({ label, definition, initial, check, onSubmit, children, ref }: AttrFormProps) {
 	const m = useMessages().editor.custom;
 	const [attrs, setAttrs] = useState(initial);
 	const [errors, setErrors] = useState<AttrErrors | null>(null);
@@ -51,7 +53,7 @@ export function AttrForm({ definition, initial, check, onSubmit, children, ref }
 	};
 	const spoken = Object.entries(errors ?? {}).flatMap(([name, reason]) => (name ? `${name}: ${reason}` : []));
 	return (
-		<form ref={ref} aria-label={definition.type} noValidate onSubmit={submit} onKeyDown={keepComposing}>
+		<form ref={ref} aria-label={label ?? definition.type} noValidate onSubmit={submit} onKeyDown={keepComposing}>
 			<div ref={fields} className="flex flex-col gap-3">
 				<AttrFields fields={attrFields(definition)} attrs={attrs} errors={errors} onChange={change} />
 				{refusals > 0 && spoken.length > 0 ? (

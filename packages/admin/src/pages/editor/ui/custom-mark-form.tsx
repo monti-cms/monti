@@ -3,15 +3,19 @@ import { Button } from "@monti-cms/ui";
 import { type Editor, useEditorState } from "@tiptap/react";
 import { useEffect, useRef } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
+import { markLook } from "../../../shared/lib/editor-marks.ts";
+import { useSiteBlocks } from "../../../shared/lib/site-blocks.ts";
 import { attrFields, changeAttrs, initialAttrs } from "../model/zod-attrs.ts";
 import { AttrForm } from "./attr-form.tsx";
 import { editBody } from "./engine/body-host.tsx";
 import { applyCustomMark, customMarkResults, removeCustomMark, selectedCustomMark } from "./engine/mark-edits.ts";
 
-/** 고른 글자에 걸린 맞춤 마크 하나와, 그것을 걸고 푸는 일. */
+/** 맞춤 마크 하나를 보일 아이콘 · 이름과, 고른 글자에 그것을 걸고 푸는 일. */
 export function useCustomMark(editor: Editor, { type }: MarkDefinition) {
 	const selected = useEditorState({ editor, selector: () => selectedCustomMark(editor.state, type) });
+	const { editorMarks } = useSiteBlocks();
 	return {
+		...markLook(editorMarks, type),
 		...selected,
 		apply: (patch: Record<string, unknown> = {}) => editBody(editor, (tr) => applyCustomMark(tr, type, patch)),
 		remove: () => editBody(editor, (tr) => removeCustomMark(tr, type)),
@@ -33,7 +37,7 @@ export interface CustomMarkFormProps {
 /** 맞춤 마크의 속성 창. 고른 글자 조각마다 합친 속성이 모두 정의에 맞아야 건다. */
 export function CustomMarkForm({ editor, definition, onDone, takeFocus = false }: CustomMarkFormProps) {
 	const m = useMessages().editor.custom;
-	const { attrs, apply, remove } = useCustomMark(editor, definition);
+	const { label, attrs, apply, remove } = useCustomMark(editor, definition);
 	const form = useRef<HTMLFormElement>(null);
 	useEffect(() => {
 		if (takeFocus) form.current?.querySelector<HTMLElement>("input, textarea, button")?.focus();
@@ -51,6 +55,7 @@ export function CustomMarkForm({ editor, definition, onDone, takeFocus = false }
 	return (
 		<AttrForm
 			ref={form}
+			label={label}
 			definition={definition}
 			initial={attrs ?? initialAttrs(definition).attrs}
 			check={check}

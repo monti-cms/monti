@@ -33,6 +33,8 @@ export type {
 	EditorBlockComponentsFor,
 	EditorBlockViewProps,
 } from "./shared/lib/editor-block-view.ts";
+// 서식 막대에서 맞춤 마크가 보이는 모습(`editorMarks`)의 모양.
+export type { EditorMarkConfig, EditorMarkConfigs, EditorMarkConfigsFor } from "./shared/lib/editor-marks.ts";
 // 플러그인 화면이 관리자와 같은 제목 · 본문 모양으로 글을 읽고 두 글을 견주는 부품.
 export { representativeTextFieldKey } from "./shared/lib/entry-title.ts";
 export { diffWords } from "./shared/lib/text-diff.ts";

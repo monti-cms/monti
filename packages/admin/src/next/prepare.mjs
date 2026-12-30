@@ -58,13 +58,14 @@ function blocksOf(root, target, name) {
 import type { MontiAdminProps } from "@monti-cms/admin";
 import * as source from ${JSON.stringify(from)};
 
-type SiteBlocks = Pick<MontiAdminProps, "blocks" | "marks" | "components" | "editorComponents">;
+type SiteBlocks = Pick<MontiAdminProps, "blocks" | "marks" | "components" | "editorComponents" | "editorMarks">;
 const named: SiteBlocks & { default?: SiteBlocks } = { ...source };
 const site: SiteBlocks = {
 	blocks: named.blocks ?? named.default?.blocks,
 	marks: named.marks ?? named.default?.marks,
 	components: named.components ?? named.default?.components,
 	editorComponents: named.editorComponents ?? named.default?.editorComponents,
+	editorMarks: named.editorMarks ?? named.default?.editorMarks,
 };
 export default site;
 `;

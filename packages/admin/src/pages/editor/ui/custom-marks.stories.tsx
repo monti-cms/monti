@@ -1,9 +1,11 @@
 import type { BlockRenderProps, MarkRenderProps, RenderComponents } from "@monti-cms/render";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { MessageSquareText, Pilcrow } from "lucide-react";
 import { forwardRef, lazy, memo, useEffect } from "react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { z } from "zod";
 import type { Block } from "../../../data/types.ts";
+import type { EditorMarkConfigs } from "../../../shared/lib/editor-marks.ts";
 import { ENTRY_ID } from "./story-fixtures.ts";
 import {
 	bodyScene,
@@ -431,11 +433,26 @@ export const RegressionMixedPieces: Story = {
 	},
 };
 
-const MANY = ["highlight", "strong-emphasis", "keyboard-shortcut", "abbreviation", "inline-quotation", "spoiler"];
+/** 아이콘 단추여도 글 칸 하나에 다 서지 못하는 수의 마크. */
+const MANY = ["highlight", ...Array.from({ length: 15 }, (_, at) => `strong-emphasis-${at + 1}`)];
 const LONG = "a".repeat(80);
-const crowded = bodyScene([line("p-1", `${"글 칸의 오른쪽 끝까지 이어지는 문장이에요. ".repeat(3)}끝말`)], [], {
-	site: { marks: [...MANY.map((type) => ({ type })), ...marks.slice(1), { type: LONG }], components },
-});
+const CROWD = [...MANY, "color", "tooltip", LONG];
+const crowdedScene = (editorMarks?: EditorMarkConfigs) =>
+	bodyScene([line("p-1", `${"글 칸의 오른쪽 끝까지 이어지는 문장이에요. ".repeat(3)}끝말`)], [], {
+		site: {
+			marks: [...MANY.map((type) => ({ type })), ...marks.slice(1), { type: LONG }],
+			components,
+			editorMarks,
+		},
+	});
+const crowded = crowdedScene();
+
+const nameOf = (button: Element) => button.getAttribute("aria-label") ?? button.textContent ?? "";
+/** `root` 안에서 맞춤 마크를 거는 단추들. 내장 서식의 단추는 뺀다. */
+const markButtons = (root: HTMLElement, types: readonly string[] = CROWD) =>
+	within(root)
+		.getAllByRole("button")
+		.filter((each) => types.includes(nameOf(each)));
 
 /** 글자를 골라 막대를 띄우고 `더 보기`를 연다. 막대가 글 칸 안에 섰는지와, 막대와 `더 보기`에 나온 마크를 차례대로 돌려준다. */
 async function openCrowded(canvasElement: HTMLElement, body: HTMLElement) {
@@ -450,11 +467,10 @@ async function openCrowded(canvasElement: HTMLElement, body: HTMLElement) {
 	const list = within(popover);
 	const column = (body.parentElement as Element).getBoundingClientRect();
 	const { left, right } = bar.getBoundingClientRect();
-	const buttons = [...within(bar).getAllByRole("button"), ...list.getAllByRole("button")];
 	return {
 		list,
 		isInside: left >= column.left - 1 && right <= column.right + 1,
-		names: buttons.map((each) => each.textContent).filter(Boolean),
+		names: [...markButtons(bar), ...markButtons(popover)].map(nameOf),
 	};
 }
 
@@ -466,7 +482,7 @@ export const RegressionCrowdedNarrow: Story = {
 	play: async ({ canvasElement }) => {
 		const body = await findBody(canvasElement);
 		const { list, isInside, names } = await openCrowded(canvasElement, body);
-		expect([window.innerWidth, isInside, names]).toEqual([900, true, [...MANY, "color", "tooltip", LONG]]);
+		expect([window.innerWidth, isInside, names]).toEqual([900, true, CROWD]);
 
 		await userEvent.click(list.getByRole("button", { name: "tooltip" }));
 		const form = within(await screen.findByRole("dialog", { name: "tooltip" }));
@@ -498,24 +514,21 @@ export const RegressionCrowdedDesktop: Story = {
 	play: async ({ canvasElement }) => {
 		const body = await findBody(canvasElement);
 		const { isInside, names } = await openCrowded(canvasElement, body);
-		expect([window.innerWidth, isInside, names]).toEqual([1440, true, [...MANY, "color", "tooltip", LONG]]);
+		expect([window.innerWidth, isInside, names]).toEqual([1440, true, CROWD]);
 		pressEscape();
 		await focusReturns(body);
 
 		const bar = screen.getByRole("toolbar", { name: "글자 서식" });
 		const column = body.parentElement as HTMLElement;
-		const named = () =>
-			within(bar)
-				.getAllByRole("button")
-				.filter((each) => each.textContent).length;
-		const wide = named();
+		const shown = () => markButtons(bar).length;
+		const wide = shown();
 		column.style.width = "480px";
 		await waitFor(() => {
-			expect(named()).toBeLessThan(wide);
+			expect(shown()).toBeLessThan(wide);
 			expect(bar.getBoundingClientRect().right).toBeLessThanOrEqual(column.getBoundingClientRect().right + 1);
 		});
 		column.style.width = "";
-		await waitFor(() => expect(named()).toBe(wide));
+		await waitFor(() => expect(shown()).toBe(wide));
 	},
 };
 
@@ -526,7 +539,7 @@ async function tabToMark(name: string) {
 	for (let tries = 0; tries < 60; tries += 1) {
 		await userEvent.tab();
 		const { activeElement } = document;
-		if (activeElement?.closest('[role="toolbar"]') && activeElement.textContent === name) return;
+		if (activeElement?.closest('[role="toolbar"]') && nameOf(activeElement) === name) return;
 	}
 	throw new Error(`Tab으로 ${name} 단추에 닿지 못했다`);
 }
@@ -548,6 +561,68 @@ export const RegressionTabBackToBar: Story = {
 		await userEvent.keyboard("{Enter}");
 		await focusReturns(body);
 		await waitFor(() => expect(drawn(body, "highlight")).toEqual([]));
+	},
+};
+
+/** 단추의 이름 · 보이는 글자 · 아이콘 · 크기. */
+const lookOf = (button: HTMLElement) => ({
+	name: nameOf(button),
+	text: button.textContent,
+	icon: [...(button.querySelector("svg")?.classList ?? [])].find((each) => each.startsWith("lucide-")),
+	size: [button.offsetWidth, button.offsetHeight],
+});
+const ICON_SIZE = [28, 28];
+
+const looks = bodyScene([line("p-1", "강조할 글")], [], {
+	site: { ...site, editorMarks: { highlight: { icon: Pilcrow, label: "문단 강조" }, color: { label: "글자색" } } },
+});
+
+export const RegressionMarkLooks: Story = {
+	name: "회귀: 서식 막대의 맞춤 마크는 늘 28×28 아이콘 단추이고, `editorMarks`의 아이콘과 이름을 쓰며 없으면 기본 아이콘과 `type`을 쓴다",
+	render: looks.render,
+	play: async ({ canvasElement }) => {
+		await findBody(canvasElement);
+		selectTextInEditor(canvasElement, "강조할");
+		const bar = await screen.findByRole("toolbar", { name: "글자 서식" });
+		expect(markButtons(bar, ["문단 강조", "글자색", "tooltip"]).map(lookOf)).toEqual([
+			{ name: "문단 강조", text: "", icon: "lucide-pilcrow", size: ICON_SIZE },
+			{ name: "글자색", text: "", icon: "lucide-highlighter", size: ICON_SIZE },
+			{ name: "tooltip", text: "", icon: "lucide-highlighter", size: ICON_SIZE },
+		]);
+
+		await userEvent.hover(within(bar).getByRole("button", { name: "문단 강조" }));
+		await waitFor(() => expect(screen.getByText("문단 강조")).toBeVisible());
+
+		const form = await openMark("글자색");
+		await waitFor(() => expect(form.getByRole("form", { name: "글자색" })).toBeVisible());
+	},
+};
+
+const crowdedLooks = crowdedScene({ tooltip: { icon: MessageSquareText, label: "도움말" } });
+
+export const RegressionMoreMarksLooks: Story = {
+	name: "회귀: `더 보기`의 맞춤 마크는 아이콘과 이름으로 서고, 눌러서 열면 창이, 키보드로 열면 첫 항목이 초점을 받는다",
+	render: crowdedLooks.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const { list } = await openCrowded(canvasElement, body);
+		const popover = screen.getByRole("dialog", { name: "더 보기" });
+		expect(document.activeElement).toBe(popover);
+		const icons = list.getAllByRole("button").map((each) => [nameOf(each), lookOf(each).icon]);
+		expect(icons.slice(-3)).toEqual([
+			["color", "lucide-highlighter"],
+			["도움말", "lucide-message-square-text"],
+			[LONG, "lucide-highlighter"],
+		]);
+		await userEvent.click(list.getByRole("button", { name: "도움말" }));
+		await waitFor(() => expect(screen.getByRole("dialog", { name: "도움말" })).toBeVisible());
+		pressEscape();
+		await focusReturns(body);
+
+		await tabToMark("더 보기");
+		await userEvent.keyboard("{Enter}");
+		const [first] = within(await screen.findByRole("dialog", { name: "더 보기" })).getAllByRole("button");
+		await waitFor(() => expect(first).toHaveFocus());
 	},
 };
 

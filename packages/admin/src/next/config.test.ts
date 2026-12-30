@@ -354,6 +354,20 @@ describe("맞춤 블록 자동 연결", () => {
 		// ADM-NXT-77.4
 		expect(textOf(path.join(outside, "target.ts"))).toBe("그대로");
 	});
+
+	it("회귀: monti.blocks의 editorMarks도 이름 붙인 내보내기와 기본 내보내기에서 읽고, 이름 붙인 것이 앞선다", async () => {
+		const fromDefault = `export default { editorMarks: { color: { label: "기본" } } };\n`;
+		const labelOf = async (name: string, source: string) => {
+			const dir = path.join(cwd, name);
+			writeFiles(dir, { "monti.config.ts": configText([]), "monti.blocks.ts": source });
+			await prepareAdminPlugins({ cwd: dir });
+			return (await import(path.join(dir, ".monti", "admin-blocks.ts"))).default.editorMarks?.color.label;
+		};
+		expect([
+			await labelOf("marks-default", fromDefault),
+			await labelOf("marks-named", `${fromDefault}export const editorMarks = { color: { label: "이름" } };\n`),
+		]).toEqual(["기본", "이름"]);
+	});
 });
 
 const LOCK = ".admin-plugins.lock";

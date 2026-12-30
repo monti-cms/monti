@@ -7,13 +7,13 @@ import { type AdminPluginEditorViewProps, defineAdminPlugin } from "../entities/
 import { callout } from "../fixtures/custom-blocks.ts";
 import { createStoryServer, type StoryServer } from "../fixtures/story-http-server.ts";
 import { ENTRY_ID, seedFixtures } from "../pages/editor/ui/story-fixtures.ts";
-import { findBody, line, press, putCaret, slash, text } from "../pages/editor/ui/story-harness.tsx";
+import { findBody, line, press, putCaret, selectTextInEditor, slash, text } from "../pages/editor/ui/story-harness.tsx";
 import type { EditorBlockComponents } from "../shared/lib/editor-block-view.ts";
 import { useSiteBlocks } from "../shared/lib/site-blocks.ts";
 import { ReadingDoc } from "../shared/ui/reading-doc.tsx";
 import { MontiAdmin, type MontiAdminProps } from "./monti-admin.tsx";
 
-// 공개 `<MontiAdmin />`에 준 사이트의 맞춤 블록 · 마크 · 컴포넌트 스토리 (`ADM-APP-64` · `ADM-APP-65`).
+// 공개 `<MontiAdmin />`에 준 사이트의 맞춤 블록 · 마크 · 컴포넌트 스토리 (`ADM-APP-64` · `ADM-APP-65`와 회귀).
 
 configure({ asyncUtilTimeout: 5000 });
 
@@ -226,5 +226,31 @@ export const EditorComponentsStayInEditor: StoryObj<typeof meta> = {
 			reading.querySelector<HTMLElement>("[data-callout]")?.dataset.callout,
 			reading.querySelector("[data-editor-callout]"),
 		]).toEqual(["블로그", null]);
+	},
+};
+
+let marksServer: StoryServer;
+export const RegressionEditorMarks: StoryObj<typeof meta> = {
+	name: "회귀: 공개 MontiAdmin에 넘긴 editorMarks가 서식 막대에 쓰이고, 바꿔 넘기면 미저장 본문을 둔 채 바로 바뀐다",
+	render: () => {
+		const client = seedFixtures((fixtures) => {
+			const post = fixtures.entries.find(({ id }) => id === ENTRY_ID);
+			if (!post) throw new Error("글이 없다");
+			post.body = { blocks: [line("p-1", "색칠할 글")] };
+		});
+		marksServer = createStoryServer("/api", client);
+		return <AdminHost initial={{ fetch: marksServer.fetch, marks, editorMarks: { color: { label: "글자색" } } }} />;
+	},
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await putCaret(body.querySelector("p"));
+		await userEvent.keyboard("!!");
+		selectTextInEditor(canvasElement, "색칠할");
+		await waitFor(() => expect(screen.getByRole("button", { name: "글자색" })).toBeVisible());
+
+		rerender({ fetch: marksServer.fetch, marks, editorMarks: { color: { label: "색" } } });
+		await waitFor(() => expect(screen.getByRole("button", { name: "색" })).toBeVisible());
+		expect([body.isConnected, body.textContent]).toEqual([true, "색칠할 글!!"]);
+		expect(marksServer.sent(/^GET \/session$/)).toHaveLength(1);
 	},
 };

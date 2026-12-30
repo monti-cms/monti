@@ -34,8 +34,9 @@ export const Admin = () => <MontiAdmin baseUrl="/cms/api" />;
 | `marks` | 없음 | 사이트의 맞춤 마크 정의. `monti.config.ts`의 `marks`와 같은 목록이다 |
 | `components` | 없음 | 그것들을 그리는 컴포넌트. `<MontiDoc />`의 `components`와 같은 맵이다 |
 | `editorComponents` | 없음 | 편집기 본문에서만 `components` 대신 쓰는 블록 컴포넌트 |
+| `editorMarks` | 없음 | 서식 막대에서 맞춤 마크마다 보일 아이콘과 이름 |
 
-`fetch`, `headers`, `transport`, `plugins`, `blocks`, `marks`, `components`, `editorComponents`를 새로 넘기면 다시 로그인하거나 화면을 초기화하지 않고 다음 요청부터 쓴다. `baseUrl`, `basePath`, `credentials`가 바뀌면 이전 세션과 라우터를 격리하고, 이전 화면과 캐시를 버린 뒤 세션부터 다시 확인한다.
+`fetch`, `headers`, `transport`, `plugins`, `blocks`, `marks`, `components`, `editorComponents`, `editorMarks`를 새로 넘기면 다시 로그인하거나 화면을 초기화하지 않고 다음 요청부터 쓴다. `baseUrl`, `basePath`, `credentials`가 바뀌면 이전 세션과 라우터를 격리하고, 이전 화면과 캐시를 버린 뒤 세션부터 다시 확인한다.
 
 `createHttpAdminClient(options)`는 같은 클라이언트를 화면 밖에서 쓰게 해 준다. 실패하면 `AdminClientError`로 거절하고, 예상하지 못한 오류의 원문은 메시지에 싣지 않는다. `AbortSignal`로 취소한 호출은 `AdminClientError`로 감싸지 않고 원래 취소 사유 그대로 거절한다.
 
@@ -54,7 +55,20 @@ export const Admin = () => <MontiAdmin baseUrl="/cms/api" />;
 - 읽기 화면(미리보기, 비교, 플러그인 화면의 `ReadingDoc`)도 같은 컴포넌트를 쓴다. 이미지, 파일, 링크, 표는 관리자의 것을 쓴다.
 - 블록이나 마크를 더하거나 빼거나 블록의 `holds`, `children`을 바꾸면 열린 편집기가 저장하지 않은 글을 지닌 채 다시 열리고, 되돌리기 이력은 비워진다.
 
-등록한 `marks`는 서식 막대 끝에 `type` 이름의 단추로 나온다. 다 들어가지 않는 것은 `더 보기`에 모인다. 속성이 없는 마크는 누르면 켜지고 꺼지며, 속성이 있는 마크는 Zod 스키마로 만든 폼을 연다. 폼에서 고칠 수 없는 필수 속성(안쪽 객체, 목록)이 있는 마크는 단추가 없지만, 이미 글에 걸린 것은 그대로 남는다. 컴포넌트가 없거나 오류를 던지거나 Promise를 돌려주는 마크는 글자만 보인다.
+등록한 `marks`는 서식 막대 끝에 아이콘 단추로 나오고, 이름은 말풍선으로 보인다. 다 들어가지 않는 것은 `더 보기`에 아이콘과 이름으로 모인다. 속성이 없는 마크는 누르면 켜지고 꺼지며, 속성이 있는 마크는 Zod 스키마로 만든 폼을 연다. 폼에서 고칠 수 없는 필수 속성(안쪽 객체, 목록)이 있는 마크는 단추가 없지만, 이미 글에 걸린 것은 그대로 남는다. 컴포넌트가 없거나 오류를 던지거나 Promise를 돌려주는 마크는 글자만 보인다.
+
+따로 정하지 않은 마크는 형광펜 아이콘과 `type` 이름으로 보인다. `editorMarks`로 마크마다 아이콘이나 이름을 바꾼다.
+
+```tsx
+import type { EditorMarkConfigsFor } from "@monti-cms/admin";
+import { Palette } from "lucide-react";
+
+export const editorMarks: EditorMarkConfigsFor<typeof marks> = {
+	color: { icon: Palette, label: "글자색" },
+};
+```
+
+`icon`은 [Lucide](https://lucide.dev) 아이콘 컴포넌트다. 가져오려면 사이트에 `lucide-react`를 설치한다. `marks`가 `type`의 글자를 그대로 지니면(`as const satisfies readonly MarkDefinition[]`) `EditorMarkConfigsFor`는 그 마크 이름만 받는다.
 
 ### 본문에서 블록 바로 고치기 (`editorComponents`)
 
@@ -201,9 +215,10 @@ export const blocks = [callout];
 export const marks = [color];
 export const components = { callout: Callout, color: Color };
 export const editorComponents = { callout: CalloutEditor };
+export const editorMarks = { color: { icon: Palette, label: "글자색" } };
 ```
 
-네 항목은 모두 없어도 된다. `export default { blocks, marks, components, editorComponents }` 하나로 적어도 되고, 같은 항목이면 이름 붙인 내보내기가 앞선다. 이 파일이 있으면 `withMonti`와 `monti prepare`가 `.monti/admin-blocks.ts`도 만든다. `withMonti`는 예약된 이름 `@monti-cms/admin/blocks`를 그 파일로 잇고 `@monti-cms/blocks`를 `transpilePackages`에 더하며, `prepareAdminPlugins`는 파일 이름을 `blocks`로 돌려준다. 파일이 없으면 이 일을 모두 하지 않고, 전에 만든 파일이 남아 있으면 지운다. 파일을 더하거나 지우면 개발 서버를 다시 띄운다. 프로젝트 밖의 파일을 가리키는 심볼릭 링크는 거절한다.
+다섯 항목은 모두 없어도 된다. `export default { blocks, marks, components, editorComponents, editorMarks }` 하나로 적어도 되고, 같은 항목이면 이름 붙인 내보내기가 앞선다. 이 파일이 있으면 `withMonti`와 `monti prepare`가 `.monti/admin-blocks.ts`도 만든다. `withMonti`는 예약된 이름 `@monti-cms/admin/blocks`를 그 파일로 잇고 `@monti-cms/blocks`를 `transpilePackages`에 더하며, `prepareAdminPlugins`는 파일 이름을 `blocks`로 돌려준다. 파일이 없으면 이 일을 모두 하지 않고, 전에 만든 파일이 남아 있으면 지운다. 파일을 더하거나 지우면 개발 서버를 다시 띄운다. 프로젝트 밖의 파일을 가리키는 심볼릭 링크는 거절한다.
 
 ### 손으로 잇기
 

@@ -34,8 +34,9 @@ export const Admin = () => <MontiAdmin baseUrl="/cms/api" />;
 | `marks` | none | The site's custom mark definitions, the same list as `marks` in `monti.config.ts` |
 | `components` | none | The components that draw them, the same map as `components` of `<MontiDoc />` |
 | `editorComponents` | none | Block components for the editor body only, used there instead of `components` |
+| `editorMarks` | none | The icon and name of each custom mark in the formatting bar |
 
-A new `fetch`, `headers`, `transport`, `plugins`, `blocks`, `marks`, `components` or `editorComponents` applies from the next request without signing in again or resetting the screen. A new `baseUrl`, `basePath` or `credentials` isolates the previous session and router: the admin drops the old screens and cache and checks the session again.
+A new `fetch`, `headers`, `transport`, `plugins`, `blocks`, `marks`, `components`, `editorComponents` or `editorMarks` applies from the next request without signing in again or resetting the screen. A new `baseUrl`, `basePath` or `credentials` isolates the previous session and router: the admin drops the old screens and cache and checks the session again.
 
 `createHttpAdminClient(options)` gives the same client outside the screens. It rejects with `AdminClientError` and never puts the raw text of an unexpected error in the message. A call stopped by its `AbortSignal` rejects with the original abort reason instead, not wrapped in `AdminClientError`.
 
@@ -54,7 +55,20 @@ Pass the site's own `blocks`, `marks` and `components` and the editor draws cust
 - Reading views (previews, comparisons, plugin views with `ReadingDoc`) use the same components, except for images, files, links and tables, which stay the admin's.
 - Adding or removing a block or a mark, or changing a block's `holds` or `children`, reopens the open editor with the unsaved text kept and the undo history cleared.
 
-Registered `marks` are buttons at the end of the formatting bar, named by their `type`. Those that do not fit are under `More`. A mark without attributes toggles; one with attributes opens a form made from its Zod schema. A mark with a required attribute the form cannot edit (a nested object, a list) has no button, but one already in the text is kept. A mark whose component is missing, throws or returns a promise shows its text only.
+Registered `marks` are icon buttons at the end of the formatting bar, with their name in a tooltip. Those that do not fit are under `More`, as icon and name. A mark without attributes toggles; one with attributes opens a form made from its Zod schema. A mark with a required attribute the form cannot edit (a nested object, a list) has no button, but one already in the text is kept. A mark whose component is missing, throws or returns a promise shows its text only.
+
+Without settings a mark has a highlighter icon and its `type` as the name. `editorMarks` changes either one, per mark:
+
+```tsx
+import type { EditorMarkConfigsFor } from "@monti-cms/admin";
+import { Palette } from "lucide-react";
+
+export const editorMarks: EditorMarkConfigsFor<typeof marks> = {
+	color: { icon: Palette, label: "Text color" },
+};
+```
+
+`icon` is a [Lucide](https://lucide.dev) icon component; add `lucide-react` to the site to import one. `EditorMarkConfigsFor` accepts only your mark names when `marks` keeps its literal `type`s (`as const satisfies readonly MarkDefinition[]`).
 
 ### Editing a block in place (`editorComponents`)
 
@@ -201,9 +215,10 @@ export const blocks = [callout];
 export const marks = [color];
 export const components = { callout: Callout, color: Color };
 export const editorComponents = { callout: CalloutEditor };
+export const editorMarks = { color: { icon: Palette, label: "Text color" } };
 ```
 
-All four are optional. One `export default { blocks, marks, components, editorComponents }` works too; a named export wins over the same item there. With this file, `withMonti` and `monti prepare` also write `.monti/admin-blocks.ts`, `withMonti` points the reserved name `@monti-cms/admin/blocks` at it and adds `@monti-cms/blocks` to `transpilePackages`, and `prepareAdminPlugins` returns the file's name as `blocks`. Without it none of this happens, and a generated file left from before is deleted. Restart the dev server after adding or deleting the file. A symbolic link to a file outside the project is refused.
+All five are optional. One `export default { blocks, marks, components, editorComponents, editorMarks }` works too; a named export wins over the same item there. With this file, `withMonti` and `monti prepare` also write `.monti/admin-blocks.ts`, `withMonti` points the reserved name `@monti-cms/admin/blocks` at it and adds `@monti-cms/blocks` to `transpilePackages`, and `prepareAdminPlugins` returns the file's name as `blocks`. Without it none of this happens, and a generated file left from before is deleted. Restart the dev server after adding or deleting the file. A symbolic link to a file outside the project is refused.
 
 ### Wiring by hand
 
