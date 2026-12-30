@@ -695,6 +695,7 @@ const consent = bodyScene([EMPTY_PARAGRAPH], [], {
 				attrs: z.object({
 					title: z.string().min(1),
 					agreed: z.boolean().refine((value) => value, "동의가 필요해요"),
+					scope: z.enum(["all", "some"]).refine((value) => value !== "all", "범위를 좁혀 주세요"),
 				}),
 			},
 		],
@@ -713,13 +714,21 @@ export const RegressionRefusedSubmit: Story = {
 		const agreed = form.getByRole("switch", { name: "agreed" });
 		await userEvent.click(form.getByRole("button", { name: "넣기" }));
 		await waitFor(() => expect(title).toHaveFocus());
-		expect(form.getByRole("alert").textContent).toBe("title: 값을 입력해 주세요, agreed: 동의가 필요해요");
+		expect(form.getByRole("alert").textContent).toBe(
+			"title: 값을 입력해 주세요, agreed: 동의가 필요해요, scope: 범위를 좁혀 주세요",
+		);
 
 		await userEvent.keyboard("약관{Enter}");
 		await waitFor(() => expect(agreed).toHaveFocus());
 		expect([agreed.getAttribute("aria-invalid"), form.queryByText("동의가 필요해요") !== null]).toEqual(["true", true]);
 
 		await userEvent.click(agreed);
+		await userEvent.click(title);
+		await userEvent.keyboard("{Enter}");
+		await waitFor(() => expect(form.getByRole("combobox", { name: "scope" })).toHaveFocus());
+
+		await userEvent.click(form.getByRole("combobox", { name: "scope" }));
+		await userEvent.click(await screen.findByRole("option", { name: "some" }));
 		await userEvent.click(title);
 		await userEvent.keyboard("{Enter}");
 		await waitFor(() => {
