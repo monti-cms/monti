@@ -28,10 +28,18 @@ function useFitCount(group: RefObject<HTMLElement | null>, column: Element | nul
 			setCount(fitCount(widths.current, { room, gap, more: more.current }));
 		};
 		measure();
-		const watch = new ResizeObserver(measure);
+		let frame = 0;
+		// 알림을 받은 자리에서 막대의 너비를 바꾸면 브라우저가 알림을 다 전하지 못했다는 오류를 낸다. 다음 프레임에 잰다.
+		const watch = new ResizeObserver(() => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(measure);
+		});
 		watch.observe(column);
 		watch.observe(bar);
-		return () => watch.disconnect();
+		return () => {
+			watch.disconnect();
+			cancelAnimationFrame(frame);
+		};
 	}, [group, column, count, total]);
 	return count;
 }

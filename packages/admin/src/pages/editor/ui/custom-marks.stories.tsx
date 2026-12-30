@@ -14,6 +14,7 @@ import {
 	line,
 	pasteHtml,
 	press,
+	pressEscape,
 	putCaret,
 	saveBody,
 	selectTextInEditor,
@@ -293,22 +294,26 @@ export const RegressionMarkViews: Story = {
 };
 
 export const RegressionPasteMarks: Story = {
-	name: "회귀: 맞춤 마크가 걸린 글을 복사해 붙이면 속성째 옮겨 오고, 정의에 맞지 않는 마크는 글자만 남는다",
+	name: "회귀: 맞춤 마크가 걸린 글을 복사해 붙이면 원형 보존 마크까지 속성째 맞춤 마크로 옮겨 오고, 정의에 맞지 않는 마크는 글자만 남는다",
 	render: counted.render,
 	play: async ({ canvasElement }) => {
 		const body = await findBody(canvasElement);
 		await putCaret(body.querySelectorAll("p")[1]);
 		const mark = (type: string, attrs: object, value: string) =>
 			`<span data-monti-custom-mark="customMark_${type}" data-monti-attrs='${JSON.stringify(attrs)}'>${value}</span>`;
+		const raw = (value: object, word: string) => `<span data-monti-raw-mark='${JSON.stringify(value)}'>${word}</span>`;
 		pasteHtml(
 			body,
-			`<p>${mark("color", { color: "red", extra: "keep" }, "빨강")}${mark("tooltip", { text: "" }, "빈 설명")}</p>`,
+			`<p>${mark("color", { color: "red", extra: "keep" }, "빨강")}${mark("tooltip", { text: "" }, "빈 설명")}${raw({ type: "tooltip", text: "원형" }, "원형 설명")}${raw({ type: "tooltip", text: "" }, "빈 원형")}</p>`,
 		);
+		expect((await findDrawn(body, "tooltip", "원형 설명")).title).toBe("원형");
 		const [, second] = await saveBody(canvasElement, counted);
 		expect(second?.content).toEqual([
 			text("붙일 곳"),
 			text("빨강", [{ type: "color", color: "red", extra: "keep" }]),
 			text("빈 설명"),
+			text("원형 설명", [{ type: "tooltip", text: "원형" }]),
+			text("빈 원형"),
 		]);
 	},
 };
@@ -479,14 +484,32 @@ export const RegressionCrowdedNarrow: Story = {
 };
 
 export const RegressionCrowdedDesktop: Story = {
-	name: "회귀: 맞춤 마크가 많아도 1440×900에서 서식 막대가 글 칸을 벗어나지 않고 모든 마크가 막대나 `더 보기`에 있다",
+	name: "회귀: 1440×900에서도 모든 맞춤 마크가 막대나 `더 보기`에 있고, 글 칸이 좁아지면 막대의 마크를 줄여 칸 안에 선다",
 	globals: { viewport: { value: "desktop" } },
 	parameters: {
 		viewport: { options: { desktop: { name: "1440×900", styles: { width: "1440px", height: "900px" } } } },
 	},
 	render: crowded.render,
 	play: async ({ canvasElement }) => {
-		const { isInside, names } = await openCrowded(canvasElement, await findBody(canvasElement));
+		const body = await findBody(canvasElement);
+		const { isInside, names } = await openCrowded(canvasElement, body);
 		expect([window.innerWidth, isInside, names]).toEqual([1440, true, [...MANY, "color", "tooltip", LONG]]);
+		pressEscape();
+		await focusReturns(body);
+
+		const bar = screen.getByRole("toolbar", { name: "글자 서식" });
+		const column = body.parentElement as HTMLElement;
+		const named = () =>
+			within(bar)
+				.getAllByRole("button")
+				.filter((each) => each.textContent).length;
+		const wide = named();
+		column.style.width = "480px";
+		await waitFor(() => {
+			expect(named()).toBeLessThan(wide);
+			expect(bar.getBoundingClientRect().right).toBeLessThanOrEqual(column.getBoundingClientRect().right + 1);
+		});
+		column.style.width = "";
+		await waitFor(() => expect(named()).toBe(wide));
 	},
 };
