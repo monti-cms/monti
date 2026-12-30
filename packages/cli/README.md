@@ -19,7 +19,8 @@ and errors to standard error. The exit code is `0` for success, `1` for a failur
 ## `monti prepare`
 
 Finds which plugins in `monti.config.ts` export an admin screen (`./admin`) or its styles (`./admin.css`), and writes `admin-plugins.ts` and
-`admin.css` to `.monti`, or to the folder given with `--out`. It prints the folder and the packages it found:
+`admin.css` to `.monti`, or to the folder given with `--out`. With a `monti.blocks.tsx` (or `.ts`) in the project it also writes
+`admin-blocks.ts`. It prints the folder and the packages it found:
 
 ```json
 {

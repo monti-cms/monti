@@ -19,7 +19,7 @@
 ## `monti prepare`
 
 `monti.config.ts`의 플러그인 가운데 관리자 화면(`./admin`)이나 그 스타일(`./admin.css`)을 내보내는 것을 찾아 `admin-plugins.ts`와
-`admin.css`를 `.monti`에, `--out`을 주면 그 폴더에 쓴다. 폴더와 찾은 패키지를 출력한다.
+`admin.css`를 `.monti`에, `--out`을 주면 그 폴더에 쓴다. 프로젝트에 `monti.blocks.tsx`(또는 `.ts`)가 있으면 `admin-blocks.ts`도 쓴다. 폴더와 찾은 패키지를 출력한다.
 
 ```json
 {
