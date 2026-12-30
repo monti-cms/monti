@@ -54,7 +54,7 @@ Pass the site's own `blocks`, `marks` and `components` and the editor draws cust
 - Reading views (previews, comparisons, plugin views with `ReadingDoc`) use the same components, except for images, files, links and tables, which stay the admin's.
 - Adding or removing a block or a mark, or changing a block's `holds` or `children`, reopens the open editor with the unsaved text kept and the undo history cleared.
 
-Registered `marks` are buttons at the end of the formatting bar, named by their `type`. A mark without attributes toggles; one with attributes opens a form made from its Zod schema. A mark with a required attribute the form cannot edit (a nested object, a list) has no button, but one already in the text is kept. A mark whose component is missing, throws or returns a promise shows its text only.
+Registered `marks` are buttons at the end of the formatting bar, named by their `type`. Those that do not fit are under `More`. A mark without attributes toggles; one with attributes opens a form made from its Zod schema. A mark with a required attribute the form cannot edit (a nested object, a list) has no button, but one already in the text is kept. A mark whose component is missing, throws or returns a promise shows its text only.
 
 ### Editing a block in place (`editorComponents`)
 
@@ -66,16 +66,23 @@ import type { EditorBlockComponentsFor } from "@monti-cms/admin";
 export const editorComponents: EditorBlockComponentsFor<typeof blocks> = {
 	callout: ({ attrs, children, readOnly, setAttrs }) => (
 		<aside data-tone={attrs.tone}>
-			<select
-				value={attrs.tone}
-				disabled={readOnly}
-				onChange={(event) => setAttrs({ tone: event.target.value as typeof attrs.tone })}
-			>
-				<option>info</option>
-				<option>warning</option>
-			</select>
+			{readOnly ? null : (
+				<select
+					value={attrs.tone}
+					onChange={(event) => setAttrs({ tone: event.target.value as typeof attrs.tone })}
+				>
+					<option>info</option>
+					<option>warning</option>
+				</select>
+			)}
 			{children}
 		</aside>
+	),
+	tabs: ({ children, addChild }) => (
+		<section>
+			{children}
+			{addChild ? <button type="button" onClick={() => addChild()}>+ Tab</button> : null}
+		</section>
 	),
 };
 ```
@@ -92,7 +99,9 @@ It gets the props of a blog component (`attrs`, `children`, `block`, `media`, `m
 
 The body redraws after the event, so give a text input its own state and call `setAttrs` from there (or on blur). Otherwise the caret jumps to the end while typing.
 
-The editor's own attribute form, delete button and `+ Add` stay available next to it. The rules for `children` and for components that throw or return a promise are the same as above.
+In the published view (`readOnly`), hide the controls that write, as above. The functions do nothing there, and `addChild` is absent.
+
+The editor's own attribute form and delete button stay available next to it. Its `+ Add` button does not: a block with `children` needs a button of its own that calls `addChild`. While the component cannot be drawn, the plain card brings `+ Add` back. The rules for `children` and for components that throw or return a promise are the same as above.
 
 The demo app (`pnpm dev`) and the catalog stories run on fixtures in memory instead (`MontiAdminDemo`). `?api=<path>` connects the demo app to a server on the same origin; any other value is ignored.
 

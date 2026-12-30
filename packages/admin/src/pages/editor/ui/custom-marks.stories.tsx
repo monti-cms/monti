@@ -1,6 +1,6 @@
 import type { MarkRenderProps, RenderComponents } from "@monti-cms/render";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useEffect } from "react";
+import { forwardRef, lazy, memo, useEffect } from "react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { z } from "zod";
 import type { Block } from "../../../data/types.ts";
@@ -341,5 +341,152 @@ export const RegressionComposeInMark: Story = {
 		await waitFor(() => expect([alive, drawn(body, "counted").length]).toEqual([1, 1]));
 		const [first] = await saveBody(canvasElement, composed);
 		expect(first?.content).toEqual([text("알림 글한", [{ type: "counted" }])]);
+	},
+};
+
+const wrapped = {
+	memoMark: memo(async ({ children }: MarkRenderProps) => <em>{children}</em>),
+	refMark: forwardRef<HTMLElement, MarkRenderProps>((async ({ children }: MarkRenderProps) => (
+		<em>{children}</em>
+	)) as unknown as Parameters<typeof forwardRef<HTMLElement, MarkRenderProps>>[0]),
+	lazyMark: lazy(async () => ({
+		default: (async ({ children }: MarkRenderProps) => <em>{children}</em>) as unknown as () => null,
+	})),
+	calmMark: memo(({ children }: MarkRenderProps) => <span data-mark="calm">{children}</span>),
+};
+const WRAPPED = Object.keys(wrapped);
+const wrappedScene = bodyScene(
+	WRAPPED.map((type) => ({ id: type, type: "paragraph", content: [text(`${type} 글`, [{ type }])] })),
+	[],
+	{ site: { marks: WRAPPED.map((type) => ({ type })), components: wrapped as unknown as RenderComponents } },
+);
+
+export const RegressionWrappedAsyncMarks: Story = {
+	name: "회귀: memo · forwardRef · lazy로 감싼 비동기 마크도 글자만 남아 편집되고, 감싼 보통 마크는 그대로 그려진다",
+	render: wrappedScene.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await findDrawn(body, "calm", "calmMark 글");
+		const lineOf = (type: string) => [...body.querySelectorAll("p")].find((each) => each.textContent?.startsWith(type));
+		for (const type of WRAPPED) {
+			await putCaret(lineOf(type));
+			await userEvent.keyboard("!");
+		}
+		expect([body.querySelector("em"), WRAPPED.map((type) => lineOf(type)?.textContent)]).toEqual([
+			null,
+			WRAPPED.map((type) => `${type} 글!`),
+		]);
+	},
+};
+
+const note = {
+	type: "note",
+	attrs: z
+		.object({ level: z.enum(["low", "mid", "high"]), locks: z.array(z.string()).optional() })
+		.refine((attrs) => !(attrs.locks && attrs.level === "high"), "잠긴 글은 high로 바꿀 수 없어요"),
+};
+const LOCKED = { type: "note", level: "low", locks: ["a"] };
+const mixed = bodyScene(
+	[
+		{
+			id: "p-1",
+			type: "paragraph",
+			content: [text("열린 글", [{ type: "note", level: "low" }]), text("잠긴 글", [LOCKED]), text("맨 글")],
+		},
+	],
+	[],
+	{ site: { marks: [note] } },
+);
+
+export const RegressionMixedPieces: Story = {
+	name: "회귀: 속성이 다른 글자를 함께 골라 고치면 조각마다 검사해, 하나라도 맞지 않으면 까닭을 알리고 아무것도 바꾸지 않는다",
+	render: mixed.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const before = body.querySelector("p")?.outerHTML;
+		body.focus();
+		window.getSelection()?.selectAllChildren(body.querySelector("p") as Element);
+		document.dispatchEvent(new Event("selectionchange"));
+		const form = await openMark("note");
+		await choose(form, "level", "high");
+		await userEvent.click(form.getByRole("button", { name: "적용" }));
+		expect((await form.findByRole("alert")).textContent).toBe("잠긴 글은 high로 바꿀 수 없어요");
+		expect(body.querySelector("p")?.outerHTML).toBe(before);
+
+		await choose(form, "level", "mid");
+		expect(form.queryByRole("alert")).toBeNull();
+		await userEvent.click(form.getByRole("button", { name: "적용" }));
+		await focusReturns(body);
+		const [changed] = await saveBody(canvasElement, mixed);
+		expect(changed?.content).toEqual([
+			text("열린 글", [{ type: "note", level: "mid" }]),
+			text("잠긴 글", [{ ...LOCKED, level: "mid" }]),
+			text("맨 글", [{ type: "note", level: "mid" }]),
+		]);
+	},
+};
+
+const MANY = ["highlight", "strong-emphasis", "keyboard-shortcut", "abbreviation", "inline-quotation", "spoiler"];
+const LONG = "a".repeat(80);
+const crowded = bodyScene([line("p-1", `${"글 칸의 오른쪽 끝까지 이어지는 문장이에요. ".repeat(3)}끝말`)], [], {
+	site: { marks: [...MANY.map((type) => ({ type })), ...marks.slice(1), { type: LONG }], components },
+});
+
+/** 글자를 골라 막대를 띄우고 `더 보기`를 연다. 막대가 글 칸 안에 섰는지와, 막대와 `더 보기`에 나온 마크를 차례대로 돌려준다. */
+async function openCrowded(canvasElement: HTMLElement, body: HTMLElement) {
+	selectTextInEditor(canvasElement, "끝말");
+	const bar = await screen.findByRole("toolbar", { name: "글자 서식" });
+	await press("더 보기");
+	const list = within(await screen.findByRole("dialog", { name: "더 보기" }));
+	const column = (body.parentElement as Element).getBoundingClientRect();
+	const { left, right } = bar.getBoundingClientRect();
+	const buttons = [...within(bar).getAllByRole("button"), ...list.getAllByRole("button")];
+	return {
+		list,
+		isInside: left >= column.left - 1 && right <= column.right + 1,
+		names: buttons.map((each) => each.textContent).filter(Boolean),
+	};
+}
+
+export const RegressionCrowdedNarrow: Story = {
+	name: "회귀: 맞춤 마크가 많아도 900×800에서 서식 막대가 글 칸을 벗어나지 않고 모든 마크를 걸고 고칠 수 있다",
+	globals: { viewport: { value: "narrow" } },
+	parameters: { viewport: { options: { narrow: { name: "900×800", styles: { width: "900px", height: "800px" } } } } },
+	render: crowded.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const { list, isInside, names } = await openCrowded(canvasElement, body);
+		expect([window.innerWidth, isInside, names]).toEqual([900, true, [...MANY, "color", "tooltip", LONG]]);
+
+		await userEvent.click(list.getByRole("button", { name: "tooltip" }));
+		const form = within(await screen.findByRole("dialog", { name: "tooltip" }));
+		const field = form.getByRole("textbox", { name: "text" });
+		await waitFor(() => expect(field).toHaveFocus());
+		await userEvent.type(field, "도움말{Enter}");
+		await focusReturns(body);
+		expect((await findDrawn(body, "tooltip", "끝말")).title).toBe("도움말");
+
+		await userEvent.click(await screen.findByRole("button", { name: "더 보기", pressed: true }));
+		await userEvent.click(await screen.findByRole("button", { name: "tooltip", pressed: true }));
+		await press("제거");
+		await waitFor(() => expect(drawn(body, "tooltip")).toEqual([]));
+
+		await press("더 보기");
+		await press(LONG);
+		const [saved] = await saveBody(canvasElement, crowded);
+		expect(saved?.content?.at(-1)).toEqual(text("끝말", [{ type: LONG }]));
+	},
+};
+
+export const RegressionCrowdedDesktop: Story = {
+	name: "회귀: 맞춤 마크가 많아도 1440×900에서 서식 막대가 글 칸을 벗어나지 않고 모든 마크가 막대나 `더 보기`에 있다",
+	globals: { viewport: { value: "desktop" } },
+	parameters: {
+		viewport: { options: { desktop: { name: "1440×900", styles: { width: "1440px", height: "900px" } } } },
+	},
+	render: crowded.render,
+	play: async ({ canvasElement }) => {
+		const { isInside, names } = await openCrowded(canvasElement, await findBody(canvasElement));
+		expect([window.innerWidth, isInside, names]).toEqual([1440, true, [...MANY, "color", "tooltip", LONG]]);
 	},
 };

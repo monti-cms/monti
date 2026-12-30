@@ -56,7 +56,7 @@ export function createEditorExtensions(
 		MontiFootnoteRef.configure({ nameOf: m.editor.footnote.toNote, unknown: m.editor.footnote.label }),
 		MontiSup,
 		MontiSub,
-		MontiRawMark,
+		MontiRawMark.configure({ latestMarks }),
 		...customMarks(marks, latestMarks),
 		UploadPlaces,
 		PressScroll,

@@ -17,7 +17,7 @@ import {
 import { useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { initialAttrs } from "../model/zod-attrs.ts";
-import { CustomMarkButton } from "./custom-mark-button.tsx";
+import { CustomMarkButtons } from "./custom-mark-buttons.tsx";
 import { editBody, useBodyHost } from "./engine/body-host.tsx";
 import { textAnchor } from "./engine/floating-position.ts";
 import { canInsertFootnote, insertFootnote } from "./engine/footnote-tree.ts";
@@ -130,10 +130,12 @@ export function FormattingToolbar({ editor, onClose }: FormattingToolbarProps) {
 						<Icon icon={Unlink} />
 					</FloatingBarButton>
 				) : null}
-				{custom.length > 0 ? <FloatingBarSeparator /> : null}
-				{custom.map((definition) => (
-					<CustomMarkButton key={definition.type} editor={editor} definition={definition} />
-				))}
+				{custom.length > 0 ? (
+					<>
+						<FloatingBarSeparator />
+						<CustomMarkButtons key={custom.map(({ type }) => type).join(" ")} editor={editor} definitions={custom} />
+					</>
+				) : null}
 			</FloatingBar>
 		</Anchored>
 	);

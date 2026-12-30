@@ -1,9 +1,14 @@
 import type { BlockRenderProps, RenderComponents } from "@monti-cms/render";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { memo } from "react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { z } from "zod";
 import type { Block } from "../../../data/types.ts";
-import type { EditorBlockComponentsFor, EditorBlockViewProps } from "../../../shared/lib/editor-block-view.ts";
+import type {
+	EditorBlockComponents,
+	EditorBlockComponentsFor,
+	EditorBlockViewProps,
+} from "../../../shared/lib/editor-block-view.ts";
 import { ENTRY_ID } from "./story-fixtures.ts";
 import {
 	bodyScene,
@@ -273,5 +278,53 @@ export const IsolatesBrokenEditorViews: Story = {
 		const removed = await saveBody(canvasElement, isolated);
 		// ADM-CBL-17.3
 		expect(removed.map(({ type }) => type)).toEqual(["asyncEditor", "paragraph"]);
+	},
+};
+
+const ADDING = ["ownAdd", "brokenAdd", "asyncAdd", "blogAdd", "asyncBlogAdd", "plainAdd"];
+const adding = bodyScene(
+	ADDING.map((type) => ({ id: type, type, children: [line(`${type}-1`, `${type} 글`)] })),
+	[],
+	{
+		site: {
+			blocks: ADDING.map((type) => ({ type, holds: "blocks", children: ["paragraph"] }) as const),
+			components: {
+				blogAdd: blogBox("blogAdd"),
+				asyncBlogAdd: async ({ children }: BlockRenderProps) => <div>{children}</div>,
+			} as RenderComponents,
+			editorComponents: {
+				ownAdd: ({ children, addChild }) => (
+					<section data-editor="ownAdd">
+						<button type="button" onClick={() => addChild?.()}>
+							문단 더하기
+						</button>
+						{children}
+					</section>
+				),
+				brokenAdd: () => {
+					throw new Error(SECRET);
+				},
+				asyncAdd: memo(async ({ children }: EditorBlockViewProps) => (
+					<div>{children}</div>
+				)) as unknown as EditorBlockComponents[string],
+			},
+		},
+	},
+);
+
+export const RegressionHostAdd: Story = {
+	name: "회귀: 그려진 editorComponents 곁에는 기본 `+ 추가`를 두지 않고, 그리지 못했거나 블로그 컴포넌트로 그린 블록에는 둔다",
+	parameters: { layoutLint: { allowConsoleError: [SECRET] } },
+	render: adding.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await findDrawn(body, "ownAdd");
+		const boxOf = (type: string) => body.querySelector<HTMLElement>(`[data-monti-custom="${type}"]`) as HTMLElement;
+		const hostAdds = (type: string) => within(boxOf(type)).queryAllByRole("button", { name: "paragraph 추가" });
+		await waitFor(() => expect(ADDING.map((type) => hostAdds(type).length)).toEqual([0, 1, 1, 1, 1, 1]));
+		await press("문단 더하기");
+		for (const type of ADDING.slice(1)) await userEvent.click(hostAdds(type)[0] as HTMLElement);
+		const saved = await saveBody(canvasElement, adding);
+		expect(saved.map(({ children }) => children?.length)).toEqual(ADDING.map(() => 2));
 	},
 };

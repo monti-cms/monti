@@ -8,6 +8,8 @@ export interface AttrFormProps {
 	definition: AttrDefinition;
 	/** 처음 보일 속성. 칸이 없는 속성도 그대로 돌려준다. */
 	initial: Readonly<Record<string, unknown>>;
+	/** 정의에 맞는 속성을 한 번 더 검사한다. 돌려준 오류가 있으면 내지 않고 칸에 보인다. */
+	check?: (attrs: Record<string, unknown>) => AttrErrors | null;
 	/** 검사를 통과한 속성을 준다. */
 	onSubmit: (attrs: Record<string, unknown>) => void;
 	/** 칸 아래의 단추들. 내는 단추는 `type="submit"`이다. */
@@ -16,7 +18,7 @@ export interface AttrFormProps {
 }
 
 /** 맞춤 블록이나 마크의 속성을 받아 한 번에 내는 칸들. 잘못된 값이면 내지 않고 까닭을 알리며 첫 오류 칸으로 간다. */
-export function AttrForm({ definition, initial, onSubmit, children, ref }: AttrFormProps) {
+export function AttrForm({ definition, initial, check, onSubmit, children, ref }: AttrFormProps) {
 	const m = useMessages().editor.custom;
 	const [attrs, setAttrs] = useState(initial);
 	const [errors, setErrors] = useState<AttrErrors | null>(null);
@@ -27,15 +29,19 @@ export function AttrForm({ definition, initial, onSubmit, children, ref }: AttrF
 		if (refusals > 0) fields.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
 	}, [refusals]);
 
+	const checked = (patch: Record<string, unknown>) => {
+		const next = changeAttrs(definition, attrs, patch, m);
+		return next.errors ? next : { ...next, errors: check?.(next.attrs) ?? null };
+	};
 	const change = (name: string, value: unknown) => {
-		const next = changeAttrs(definition, attrs, { [name]: value }, m);
+		const next = checked({ [name]: value });
 		setAttrs(next.attrs);
 		if (errors) setErrors(next.errors);
 	};
 	const submit = (event: FormEvent) => {
 		event.preventDefault();
 		event.stopPropagation();
-		const next = changeAttrs(definition, attrs, {}, m);
+		const next = checked({});
 		setErrors(next.errors);
 		if (next.errors) setRefusals((was) => was + 1);
 		else onSubmit(next.attrs);

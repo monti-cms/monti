@@ -355,6 +355,8 @@ export interface Messages {
 			linkApply: string;
 			linkRemove: string;
 			clear: string;
+			/** 막대에 다 서지 못한 맞춤 마크를 모은 단추. */
+			more: string;
 			ai: string;
 			aiPrompt: (text: string) => string;
 		};
@@ -1088,6 +1090,7 @@ export const ko: Messages = {
 			linkApply: "넣기",
 			linkRemove: "링크 빼기",
 			clear: "서식 지우기",
+			more: "더 보기",
 			ai: "AI",
 			aiPrompt: (text) => `다음 문장을 더 자연스럽게 다듬어 줘:\n"${text}"`,
 		},

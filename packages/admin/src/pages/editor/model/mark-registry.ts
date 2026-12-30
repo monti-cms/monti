@@ -25,3 +25,8 @@ export const customMarkName = (type: string): string => PREFIX + encodeName(type
 /** 편집 마크 이름이 가리키는 맞춤 마크의 `type`. 맞춤 마크가 아니면 `null`이다. */
 export const customMarkOf = (name: string): string | null =>
 	name.startsWith(PREFIX) ? decodeName(name.slice(PREFIX.length)) : null;
+
+/** 저장된 마크 하나(`{ type, ...속성 }`)가 등록된 정의에 맞는지. 등록되지 않은 마크는 검사하지 않는다. */
+export function fitsDefinition(marks: MarkRegistry, { type, ...attrs }: { type: string }): boolean {
+	return marks.get(type)?.attrs?.safeParse(attrs).success ?? true;
+}

@@ -35,12 +35,15 @@ function SiteBlock({
 	node,
 	type,
 	edits,
+	add,
 	children,
 }: {
 	node: ReactNodeViewProps["node"];
 	type: string;
 	/** `editorComponents`만 받는 것. */
 	edits: Omit<EditorBlockViewProps, keyof BlockRenderProps>;
+	/** 자식을 더하는 기본 단추. 편집기 전용 컴포넌트는 `addChild`로 제 것을 그리므로, 그것을 그린 동안에는 두지 않는다. */
+	add: ReactNode;
 	children: ReactNode;
 }) {
 	const m = useMessages().editor.custom;
@@ -51,16 +54,25 @@ function SiteBlock({
 	const EditorSite = siteComponentOf(editorComponents, type);
 	const Site = EditorSite ?? siteComponentOf(components, type);
 	const card = (notice?: string) => (
-		<BlockFallbackCard name={type} summary={summaryOf(attrs)} notice={notice}>
-			{children}
-		</BlockFallbackCard>
+		<>
+			<BlockFallbackCard name={type} summary={summaryOf(attrs)} notice={notice}>
+				{children}
+			</BlockFallbackCard>
+			{EditorSite ? add : null}
+		</>
 	);
-	if (!Site) return card();
 	const props: BlockRenderProps = { kind: "block", type, attrs, children, block, ...media };
 	return (
-		<SiteFrame site={Site} attrs={attrs} failed={card(m.failed)} pending={card()}>
-			<Site {...props} {...(EditorSite ? edits : null)} />
-		</SiteFrame>
+		<>
+			{Site ? (
+				<SiteFrame site={Site} attrs={attrs} failed={card(m.failed)} pending={card()}>
+					<Site {...props} {...(EditorSite ? edits : null)} />
+				</SiteFrame>
+			) : (
+				card()
+			)}
+			{EditorSite ? null : add}
+		</>
 	);
 }
 
@@ -85,6 +97,8 @@ export function CustomBlockView({ editor, node, getPos, selected }: ReactNodeVie
 		const pos = getPos();
 		if (pos !== undefined) editor.chain().setNodeSelection(pos).focus(undefined, { scrollIntoView: false }).run();
 	};
+	const add =
+		custom?.children && !readOnly ? <AddChild editor={editor} getPos={getPos} childTypes={custom.children} /> : null;
 	return (
 		<NodeViewWrapper data-monti-custom={type} data-block-id={node.attrs.blockId ?? undefined}>
 			<BlockBox selected={isSelected} pointable={isLeaf && !readOnly} onMouseDown={press}>
@@ -96,13 +110,10 @@ export function CustomBlockView({ editor, node, getPos, selected }: ReactNodeVie
 						if (!readOnly && event.target instanceof Element && event.target.closest("a[href]")) event.preventDefault();
 					}}
 				>
-					<SiteBlock node={node} type={type} edits={{ ...handle, selected: isSelected }}>
+					<SiteBlock node={node} type={type} edits={{ ...handle, selected: isSelected }} add={add}>
 						{isLeaf ? null : holds === "text" ? <NodeViewContent<"span"> as="span" /> : <NodeViewContent />}
 					</SiteBlock>
 				</div>
-				{custom?.children && !readOnly ? (
-					<AddChild editor={editor} getPos={getPos} childTypes={custom.children} />
-				) : null}
 			</BlockBox>
 		</NodeViewWrapper>
 	);

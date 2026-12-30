@@ -1,6 +1,5 @@
-import type { MarkDefinition } from "@monti-cms/core";
 import { Mark, mergeAttributes, type ReactMarkView, ReactMarkViewRenderer } from "@tiptap/react";
-import { customMarkName, type MarkRegistry } from "../../model/mark-registry.ts";
+import { customMarkName, fitsDefinition, type MarkRegistry } from "../../model/mark-registry.ts";
 import { extraAttrsOf } from "../../model/tiptap-json.ts";
 import { parseJsonAttr } from "./block-id.ts";
 import { CustomMarkView } from "./custom-mark-view.tsx";
@@ -9,14 +8,14 @@ import { cleanedUp } from "./mark-view-cleanup.ts";
 // 등록된 맞춤 마크마다 하나씩 만드는 편집 마크. 거는 일과 푸는 일은 `mark-edits.ts`가 한다.
 
 /** 복사해 온 맞춤 마크의 속성. 정의에 맞지 않으면 저장할 수 없으므로 마크를 버리고 글자만 남긴다. */
-function pastedAttrs(element: HTMLElement, name: string, definition: MarkDefinition | undefined) {
-	if (element.getAttribute("data-monti-custom-mark") !== name) return false;
+function pastedAttrs(element: HTMLElement, type: string, marks: MarkRegistry) {
+	if (element.getAttribute("data-monti-custom-mark") !== customMarkName(type)) return false;
 	const raw = parseJsonAttr(element.getAttribute("data-monti-attrs"));
 	const attrs =
 		typeof raw === "object" && raw !== null && !Array.isArray(raw)
 			? extraAttrsOf(raw as Record<string, unknown>, ["type"])
 			: null;
-	return (definition?.attrs?.safeParse(attrs ?? {}).success ?? true) && { attrs };
+	return fitsDefinition(marks, { ...attrs, type }) && { attrs };
 }
 
 function customMark(type: string, latest: () => MarkRegistry) {
@@ -35,9 +34,7 @@ function customMark(type: string, latest: () => MarkRegistry) {
 			};
 		},
 		parseHTML() {
-			return [
-				{ tag: "span[data-monti-custom-mark]", getAttrs: (element) => pastedAttrs(element, name, latest().get(type)) },
-			];
+			return [{ tag: "span[data-monti-custom-mark]", getAttrs: (element) => pastedAttrs(element, type, latest()) }];
 		},
 		renderHTML({ HTMLAttributes }) {
 			return ["span", mergeAttributes(HTMLAttributes, { "data-monti-custom-mark": name }), 0];

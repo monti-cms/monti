@@ -139,7 +139,10 @@ function BodySurface({
 		() => createEditorExtensions(m, opened.current.blocks, opened.current.marks, () => live.current.marks),
 		[m],
 	);
-	const pasting = useMemo(() => pasteRules(start, () => blockDefinitions(live.current.blocks)), [start]);
+	const pasting = useMemo(
+		() => pasteRules(start, () => ({ definitions: blockDefinitions(live.current.blocks), marks: live.current.marks })),
+		[start],
+	);
 	const content = useRef<TiptapDoc>(null);
 	content.current ??= docToTiptap(doc, registry, marks);
 	const swallowClickRef = useRef(false);

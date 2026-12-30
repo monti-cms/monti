@@ -54,7 +54,7 @@ export const Admin = () => <MontiAdmin baseUrl="/cms/api" />;
 - 읽기 화면(미리보기, 비교, 플러그인 화면의 `ReadingDoc`)도 같은 컴포넌트를 쓴다. 이미지, 파일, 링크, 표는 관리자의 것을 쓴다.
 - 블록이나 마크를 더하거나 빼거나 블록의 `holds`, `children`을 바꾸면 열린 편집기가 저장하지 않은 글을 지닌 채 다시 열리고, 되돌리기 이력은 비워진다.
 
-등록한 `marks`는 서식 막대 끝에 `type` 이름의 단추로 나온다. 속성이 없는 마크는 누르면 켜지고 꺼지며, 속성이 있는 마크는 Zod 스키마로 만든 폼을 연다. 폼에서 고칠 수 없는 필수 속성(안쪽 객체, 목록)이 있는 마크는 단추가 없지만, 이미 글에 걸린 것은 그대로 남는다. 컴포넌트가 없거나 오류를 던지거나 Promise를 돌려주는 마크는 글자만 보인다.
+등록한 `marks`는 서식 막대 끝에 `type` 이름의 단추로 나온다. 다 들어가지 않는 것은 `더 보기`에 모인다. 속성이 없는 마크는 누르면 켜지고 꺼지며, 속성이 있는 마크는 Zod 스키마로 만든 폼을 연다. 폼에서 고칠 수 없는 필수 속성(안쪽 객체, 목록)이 있는 마크는 단추가 없지만, 이미 글에 걸린 것은 그대로 남는다. 컴포넌트가 없거나 오류를 던지거나 Promise를 돌려주는 마크는 글자만 보인다.
 
 ### 본문에서 블록 바로 고치기 (`editorComponents`)
 
@@ -66,16 +66,23 @@ import type { EditorBlockComponentsFor } from "@monti-cms/admin";
 export const editorComponents: EditorBlockComponentsFor<typeof blocks> = {
 	callout: ({ attrs, children, readOnly, setAttrs }) => (
 		<aside data-tone={attrs.tone}>
-			<select
-				value={attrs.tone}
-				disabled={readOnly}
-				onChange={(event) => setAttrs({ tone: event.target.value as typeof attrs.tone })}
-			>
-				<option>info</option>
-				<option>warning</option>
-			</select>
+			{readOnly ? null : (
+				<select
+					value={attrs.tone}
+					onChange={(event) => setAttrs({ tone: event.target.value as typeof attrs.tone })}
+				>
+					<option>info</option>
+					<option>warning</option>
+				</select>
+			)}
 			{children}
 		</aside>
+	),
+	tabs: ({ children, addChild }) => (
+		<section>
+			{children}
+			{addChild ? <button type="button" onClick={() => addChild()}>+ 탭</button> : null}
+		</section>
 	),
 };
 ```
@@ -92,7 +99,9 @@ export const editorComponents: EditorBlockComponentsFor<typeof blocks> = {
 
 본문은 이벤트가 끝난 뒤에 다시 그려진다. 그래서 글자를 치는 칸은 제 상태를 따로 두고 거기서(또는 초점이 떠날 때) `setAttrs`를 부른다. 그러지 않으면 글자를 칠 때 커서가 칸 끝으로 튄다.
 
-편집기의 속성 폼, 지우기 단추, `+ 추가`는 그 곁에 그대로 있다. `children`과, 오류를 던지거나 Promise를 돌려주는 컴포넌트의 규칙은 위와 같다.
+발행본 보기(`readOnly`)에서는 위처럼 고치는 단추와 칸을 숨긴다. 거기서는 함수를 불러도 아무 일도 하지 않고, `addChild`는 없다.
+
+편집기의 속성 폼과 지우기 단추는 그 곁에 그대로 있다. 기본 `+ 추가`는 없으므로, `children`이 있는 블록은 `addChild`를 부르는 단추를 직접 그린다. 컴포넌트를 그리지 못한 동안에는 기본 카드와 함께 `+ 추가`가 다시 나온다. `children`과, 오류를 던지거나 Promise를 돌려주는 컴포넌트의 규칙은 위와 같다.
 
 데모 앱(`pnpm dev`)과 카탈로그 스토리는 서버 대신 메모리의 데모 데이터로 돈다(`MontiAdminDemo`). 데모 앱에 `?api=<경로>`를 붙이면 같은 출처의 서버에 연결한다. 그 밖의 값은 무시한다.
 

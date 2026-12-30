@@ -21,7 +21,7 @@ export interface AttrField {
 	multiline?: boolean;
 }
 
-/** core가 따로 검사하는 미디어 속성. 글자로 고치지 않는다. */
+/** core가 블록에서 따로 검사하는 미디어 속성. 블록에서는 글자로 고치지 않고, 마크에서는 보통 속성이다. */
 const RESERVED = new Set(["mediaId", "mediaIds"]);
 
 type Schema = z.core.$ZodTypes;
@@ -61,8 +61,9 @@ export function attrFields({ attrs, holds }: AttrDefinition): AttrField[] {
 	if (!attrs) return [];
 	const { def } = unwrap(attrs).inner._zod;
 	if (def.type !== "object") return [];
+	const isBlock = holds !== undefined;
 	const fields = Object.entries(def.shape).flatMap(([name, schema]) =>
-		RESERVED.has(name) ? [] : (fieldOf(name, schema) ?? []),
+		isBlock && RESERVED.has(name) ? [] : (fieldOf(name, schema) ?? []),
 	);
 	return fields.map((field) =>
 		holds === "nothing" && field.kind === "string" && field.name === "source" ? { ...field, multiline: true } : field,

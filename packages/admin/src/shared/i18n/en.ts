@@ -367,6 +367,7 @@ export const en: Messages = {
 			linkApply: "Apply",
 			linkRemove: "Remove link",
 			clear: "Clear formatting",
+			more: "More",
 			ai: "AI",
 			aiPrompt: (text) => `Polish this phrasing:\n"${text}"`,
 		},

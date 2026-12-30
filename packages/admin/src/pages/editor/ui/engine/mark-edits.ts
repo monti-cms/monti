@@ -31,15 +31,19 @@ export function clearFormat(tr: Transaction): void {
 
 type Attrs = Record<string, unknown>;
 
-/** 고른 글자 조각마다 `visit`을 부른다. */
+/** 맞춤 마크 `type`을 걸 수 있는 글자 조각마다 `visit`을 부른다. 코드 블록처럼 마크를 걸 수 없는 곳의 글자는 건너뛴다. */
 function eachSelectedText(
 	doc: ProseMirrorNode,
 	{ ranges }: Selection,
+	type: string,
 	visit: (node: ProseMirrorNode, from: number, to: number) => void,
 ): void {
+	const mark = doc.type.schema.marks[customMarkName(type)];
+	if (!mark) return;
 	for (const { $from, $to } of ranges) {
-		doc.nodesBetween($from.pos, $to.pos, (node, pos) => {
-			if (node.isText) visit(node, Math.max($from.pos, pos), Math.min($to.pos, pos + node.nodeSize));
+		doc.nodesBetween($from.pos, $to.pos, (node, pos, parent) => {
+			if (node.isText && parent?.type.allowsMarkType(mark))
+				visit(node, Math.max($from.pos, pos), Math.min($to.pos, pos + node.nodeSize));
 		});
 	}
 }
@@ -56,18 +60,32 @@ export function selectedCustomMark(
 	type: string,
 ): { active: boolean; attrs: Attrs | null } {
 	const found: (Attrs | null)[] = [];
-	eachSelectedText(doc, selection, (node) => found.push(customAttrsOf(node, type)));
+	eachSelectedText(doc, selection, type, (node) => found.push(customAttrsOf(node, type)));
 	return { active: found.length > 0 && !found.includes(null), attrs: found.find((attrs) => attrs !== null) ?? null };
 }
 
-/** 고른 글자에 맞춤 마크를 건다. 이미 걸린 글자는 `patch`만 바꾼다. `undefined`면 그 속성이 빠진다. */
+/** 글자 조각 하나에 `patch`를 합친 속성. 이미 걸린 마크의 다른 속성은 남고, `undefined`면 그 속성이 빠진다. */
+const mergedAttrs = (node: ProseMirrorNode, type: string, patch: Readonly<Attrs>): Attrs | null =>
+	extraAttrsOf({ ...customAttrsOf(node, type), ...patch }, []);
+
+/** `applyCustomMark`가 고른 글자 조각마다 걸 속성들. 걸기 전에 모두 검사할 때 쓴다. */
+export function customMarkResults(
+	{ doc, selection }: EditorState,
+	type: string,
+	patch: Readonly<Attrs>,
+): readonly Attrs[] {
+	const results: Attrs[] = [];
+	eachSelectedText(doc, selection, type, (node) => results.push(mergedAttrs(node, type, patch) ?? {}));
+	return results;
+}
+
+/** 고른 글자에 맞춤 마크를 건다. 이미 걸린 글자는 `patch`만 바꾼다. */
 export function applyCustomMark(tr: Transaction, type: string, patch: Readonly<Attrs>): void {
 	const mark = tr.doc.type.schema.marks[customMarkName(type)];
 	if (!mark) return;
 	closeHistory(tr);
-	eachSelectedText(tr.doc, tr.selection, (node, from, to) => {
-		const attrs = extraAttrsOf({ ...customAttrsOf(node, type), ...patch }, []);
-		tr.addMark(from, to, mark.create({ attrs }));
+	eachSelectedText(tr.doc, tr.selection, type, (node, from, to) => {
+		tr.addMark(from, to, mark.create({ attrs: mergedAttrs(node, type, patch) }));
 	});
 }
 

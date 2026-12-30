@@ -6,7 +6,8 @@ import { ko } from "../../../../shared/i18n/ko.ts";
 import { NO_CUSTOM_BLOCKS } from "../../model/block-registry.ts";
 import { type InlineNode, inlinesToTiptap, tiptapToInlines } from "../../model/inline-adapter.ts";
 import { markRegistry } from "../../model/mark-registry.ts";
-import { changeAttrs, initialAttrs } from "../../model/zod-attrs.ts";
+import { isPastableBlock } from "../../model/pasted-block.ts";
+import { attrFields, changeAttrs, initialAttrs } from "../../model/zod-attrs.ts";
 import { createEditorExtensions } from "./extensions.ts";
 
 const COLORS = z.enum(["red", "yellow"]).optional();
@@ -99,4 +100,35 @@ it("ADM-CBL-21 커스텀 마크 정의를 정규화하고 속성 병합·인라�
 		[marked("글", { type: "tooltip", text: "도움말" })],
 		false,
 	]);
+});
+
+it("회귀: 원형 보존 마크로 붙여넣어도 등록된 마크는 정의에 맞을 때만 받고, 등록되지 않은 마크는 그대로 받는다", () => {
+	const registry = markRegistry(definitions);
+	const schema = getSchema(createEditorExtensions(ko, NO_CUSTOM_BLOCKS, registry));
+	const [rule] = schema.marks.montiRawMark?.spec.parseDOM ?? [];
+	const accepts = (raw: object) => {
+		const element = { getAttribute: () => JSON.stringify(raw) } as unknown as HTMLElement & string;
+		return rule?.getAttrs?.(element) !== false;
+	};
+	const raws = [
+		{ type: "tooltip", text: "도움말", extra: "keep" },
+		{ type: "legacyMark", level: 3 },
+		{ type: "tooltip", text: "" },
+		{ type: "color", extra: "keep" },
+	];
+	expect(raws.map(accepts)).toEqual([true, true, false, false]);
+
+	const holding = (mark: { type: string }) => ({ id: "a", type: "legacyBlock", content: [marked("글", mark)] });
+	expect(raws.map((raw) => isPastableBlock(holding(raw), { marks: registry }))).toEqual([true, true, false, false]);
+});
+
+it("회귀: 마크의 `mediaId`는 보통 속성처럼 칸으로 고치고, 블록에서는 예약 속성이라 칸을 두지 않는다", () => {
+	const attrs = z.object({ mediaId: z.string().min(1), mediaIds: z.string().optional(), label: z.string().optional() });
+	const names = (definition: Parameters<typeof attrFields>[0]) => attrFields(definition).map(({ name }) => name);
+	expect([
+		names({ type: "clip", attrs }),
+		initialAttrs({ type: "clip", attrs }).status,
+		names({ type: "clip", holds: "text", attrs }),
+		initialAttrs({ type: "clip", holds: "text", attrs }).status,
+	]).toEqual([["mediaId", "mediaIds", "label"], "needs-input", ["label"], "unsupported"]);
 });
