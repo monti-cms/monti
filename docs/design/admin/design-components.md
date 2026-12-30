@@ -587,7 +587,7 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 
 #### MarkCard
 
-커서가 속성 있는 맞춤 마크 안에 있을 때 뜨는 카드다. `LinkCard`와 같은 막대에 마크의 아이콘 · 이름(`label`) · 지금 값(`ink-soft`)과 수정 · 제거 버튼이 선다. 이름과 값은 저마다 최대 256px에서 말줄임하고, 값이 없으면 이름만 보인다. 스토리: `floating-bar.stories.tsx`.
+커서가 속성 있는 맞춤 마크 안에 있을 때 뜨는 카드다. `LinkCard`와 같은 막대에 마크의 아이콘 · 이름(`label`) · 지금 값(`ink-soft`)과 수정 · 제거 버튼이 선다. `onEdit`을 주지 않으면 수정 버튼을 두지 않는다. 이름과 값은 저마다 최대 256px에서 말줄임하고, 값이 없으면 이름만 보인다. 스토리: `floating-bar.stories.tsx`.
 
 #### TableGrip · TableAddStrip · TableColumnResize
 
