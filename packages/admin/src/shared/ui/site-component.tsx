@@ -100,13 +100,15 @@ function syncOnly(site: SiteComponent): SiteComponent {
 	return made;
 }
 
+/** 틀(`SiteFrame`) 안에서 그릴 수 있게 한 사이트의 컴포넌트 하나. */
+export const siteComponent = (site: unknown): SiteComponent | null => (site ? syncOnly(site as SiteComponent) : null);
+
 /** 사이트가 `type`에 준 컴포넌트. 프로토타입에서 온 이름은 없는 것으로 본다. */
 export function siteComponentOf(
 	components: Readonly<Record<string, unknown>> | undefined,
 	type: string,
 ): SiteComponent | null {
-	const site = components && Object.hasOwn(components, type) ? components[type] : undefined;
-	return site ? syncOnly(site as SiteComponent) : null;
+	return components && Object.hasOwn(components, type) ? siteComponent(components[type]) : null;
 }
 
 const guarded = new WeakMap<object, SiteComponent>();

@@ -13,6 +13,8 @@ import type { TiptapDoc } from "../model/tiptap-json.ts";
 import { previewDoc, type RemovedBlockStatus } from "../model/translation-model.ts";
 import { AttrRequestCard } from "./attr-request-card.tsx";
 import { BodyLinkCard } from "./body-link-card.tsx";
+import { BodyMarkCard } from "./body-mark-card.tsx";
+import { markView } from "./custom-mark.ts";
 import { BlockTools } from "./engine/block-tools.tsx";
 import { type AttrRequest, type BodyHost, BodyHostProvider } from "./engine/body-host.tsx";
 import { CustomTools } from "./engine/custom-tools.tsx";
@@ -131,7 +133,7 @@ function BodySurface({
 	const slash = useSlashMenu(slashItems, host);
 
 	const opened = useRef(site);
-	const { blocks } = useSiteBlocks();
+	const { blocks, editorMarks } = useSiteBlocks();
 	/** 붙여넣는 때의 정의. 속성 스키마만 바뀌면 편집기를 새로 열지 않는다. */
 	const live = useRef({ definitions: blocks, site });
 	live.current = { definitions: blocks, site };
@@ -173,7 +175,11 @@ function BodySurface({
 	useTranslationMarks(editor, readOnly, removedBlocks, placeholders, sourceMarks);
 	useReadOnlyDoc(editor, readOnly, doc, site);
 	useBodyHandle(editor, site, handleRef);
-	const { tool, close: closeTool } = useFloatingTools(editor, readOnly);
+	const { tool, close: closeTool } = useFloatingTools(editor, readOnly, (type) => {
+		const definition = marks.get(type);
+		return definition !== undefined && markView(editorMarks, definition).form.canEdit;
+	});
+	const markOfTool = tool?.kind === "mark" ? marks.get(tool.type) : undefined;
 	useOutsidePress(editor?.view.dom ?? null, slash.command !== null, slash.close);
 	useWriteBelow(editor, readOnly);
 	const linkTarget = useLinkTarget(editor, linking && !readOnly, linkable);
@@ -243,6 +249,15 @@ function BodySurface({
 				{editor && tool?.kind === "bar" ? <FormattingToolbar editor={editor} onClose={closeTool} /> : null}
 				{editor && tool?.kind === "link" ? (
 					<BodyLinkCard key={tool.pos} editor={editor} pos={tool.pos} readOnly={readOnly} onClose={closeTool} />
+				) : null}
+				{editor && tool?.kind === "mark" && markOfTool ? (
+					<BodyMarkCard
+						key={`${tool.type} ${tool.pos}`}
+						editor={editor}
+						pos={tool.pos}
+						definition={markOfTool}
+						onClose={closeTool}
+					/>
 				) : null}
 				{uploads.map((upload) =>
 					createPortal(

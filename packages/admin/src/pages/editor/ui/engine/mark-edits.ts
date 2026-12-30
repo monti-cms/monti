@@ -31,36 +31,50 @@ export function clearFormat(tr: Transaction): void {
 
 type Attrs = Record<string, unknown>;
 
-/** 맞춤 마크 `type`을 걸 수 있는 글자 조각마다 `visit`을 부른다. 코드 블록처럼 마크를 걸 수 없는 곳의 글자는 건너뛴다. */
-function eachSelectedText(
+/** 본문에서 이어진 글자의 자리. */
+export interface TextRange {
+	from: number;
+	to: number;
+}
+
+/** 고른 글자의 자리들. */
+export const selectedRanges = ({ ranges }: Selection): TextRange[] =>
+	ranges.map(({ $from, $to }) => ({ from: $from.pos, to: $to.pos }));
+
+/** `ranges`에서 맞춤 마크 `type`을 걸 수 있는 글자 조각마다 `visit`을 부른다. 코드 블록처럼 마크를 걸 수 없는 곳의 글자는 건너뛴다. */
+function eachText(
 	doc: ProseMirrorNode,
-	{ ranges }: Selection,
+	ranges: readonly TextRange[],
 	type: string,
-	visit: (node: ProseMirrorNode, from: number, to: number) => void,
+	visit: (node: ProseMirrorNode, range: TextRange) => void,
 ): void {
 	const mark = doc.type.schema.marks[customMarkName(type)];
 	if (!mark) return;
-	for (const { $from, $to } of ranges) {
-		doc.nodesBetween($from.pos, $to.pos, (node, pos, parent) => {
+	for (const { from, to } of ranges) {
+		doc.nodesBetween(from, to, (node, pos, parent) => {
 			if (node.isText && parent?.type.allowsMarkType(mark))
-				visit(node, Math.max($from.pos, pos), Math.min($to.pos, pos + node.nodeSize));
+				visit(node, { from: Math.max(from, pos), to: Math.min(to, pos + node.nodeSize) });
 		});
 	}
 }
 
+const customMarkIn = (node: ProseMirrorNode | null | undefined, type: string): Mark | null =>
+	node?.marks.find((each) => each.type.name === customMarkName(type)) ?? null;
+
 /** 글자에 걸린 맞춤 마크 `type`의 속성. 걸리지 않았으면 `null`이다. */
 const customAttrsOf = (node: ProseMirrorNode, type: string): Attrs | null => {
-	const mark = node.marks.find((each) => each.type.name === customMarkName(type));
+	const mark = customMarkIn(node, type);
 	return mark ? (mark.attrs.attrs ?? {}) : null;
 };
 
-/** 고른 글자의 맞춤 마크. `active`는 고른 글자에 빠짐없이 걸렸는지, `attrs`는 그중 첫 속성이다. */
-export function selectedCustomMark(
-	{ doc, selection }: EditorState,
+/** 글자들의 맞춤 마크. `active`는 글자에 빠짐없이 걸렸는지, `attrs`는 그중 첫 속성이다. */
+export function customMarkOn(
+	doc: ProseMirrorNode,
+	ranges: readonly TextRange[],
 	type: string,
 ): { active: boolean; attrs: Attrs | null } {
 	const found: (Attrs | null)[] = [];
-	eachSelectedText(doc, selection, type, (node) => found.push(customAttrsOf(node, type)));
+	eachText(doc, ranges, type, (node) => found.push(customAttrsOf(node, type)));
 	return { active: found.length > 0 && !found.includes(null), attrs: found.find((attrs) => attrs !== null) ?? null };
 }
 
@@ -68,37 +82,88 @@ export function selectedCustomMark(
 const mergedAttrs = (node: ProseMirrorNode, type: string, patch: Readonly<Attrs>): Attrs | null =>
 	extraAttrsOf({ ...customAttrsOf(node, type), ...patch }, []);
 
-/** `applyCustomMark`가 고른 글자 조각마다 걸 속성들. 걸기 전에 모두 검사할 때 쓴다. */
+/** `applyCustomMark`가 글자 조각마다 걸 속성들. 걸기 전에 모두 검사할 때 쓴다. */
 export function customMarkResults(
-	{ doc, selection }: EditorState,
+	doc: ProseMirrorNode,
+	ranges: readonly TextRange[],
 	type: string,
 	patch: Readonly<Attrs>,
 ): readonly Attrs[] {
 	const results: Attrs[] = [];
-	eachSelectedText(doc, selection, type, (node) => results.push(mergedAttrs(node, type, patch) ?? {}));
+	eachText(doc, ranges, type, (node) => results.push(mergedAttrs(node, type, patch) ?? {}));
 	return results;
 }
 
-/** 고른 글자에 맞춤 마크를 건다. 이미 걸린 글자는 `patch`만 바꾼다. */
-export function applyCustomMark(tr: Transaction, type: string, patch: Readonly<Attrs>): void {
+/** 글자들에 맞춤 마크를 건다. 이미 걸린 글자는 `patch`만 바꾼다. */
+export function applyCustomMark(
+	tr: Transaction,
+	ranges: readonly TextRange[],
+	type: string,
+	patch: Readonly<Attrs>,
+): void {
 	const mark = tr.doc.type.schema.marks[customMarkName(type)];
 	if (!mark) return;
 	closeHistory(tr);
-	eachSelectedText(tr.doc, tr.selection, type, (node, from, to) => {
+	eachText(tr.doc, ranges, type, (node, { from, to }) => {
 		tr.addMark(from, to, mark.create({ attrs: mergedAttrs(node, type, patch) }));
 	});
 }
 
-export function removeCustomMark(tr: Transaction, type: string): void {
+export function removeCustomMark(tr: Transaction, ranges: readonly TextRange[], type: string): void {
 	const mark = tr.doc.type.schema.marks[customMarkName(type)];
 	closeHistory(tr);
-	for (const { $from, $to } of tr.selection.ranges) tr.removeMark($from.pos, $to.pos, mark);
+	for (const { from, to } of ranges) tr.removeMark(from, to, mark);
+}
+
+/** `pos`의 글자(뒤 글자가 먼저다)에서 `read`가 읽은 값과, 같은 값이 이어지는 자리. */
+function spanAround<T>(
+	doc: ProseMirrorNode,
+	pos: number,
+	read: (node: ProseMirrorNode | null) => T | null,
+	same: (one: T, other: T) => boolean,
+): (TextRange & { value: T }) | null {
+	if (pos > doc.content.size) return null;
+	const { parent, parentOffset } = doc.resolve(pos);
+	const after = parent.childAfter(parentOffset);
+	const { node, index, offset } = read(after.node) === null ? parent.childBefore(parentOffset) : after;
+	const value = read(node);
+	if (!node || value === null) return null;
+	const isSame = (at: number) => {
+		const other = read(parent.child(at));
+		return other !== null && same(value, other);
+	};
+	let from = pos - parentOffset + offset;
+	let to = from + node.nodeSize;
+	for (let i = index - 1; i >= 0 && isSame(i); i--) from -= parent.child(i).nodeSize;
+	for (let i = index + 1; i < parent.childCount && isSame(i); i++) to += parent.child(i).nodeSize;
+	return { from, to, value };
+}
+
+/** `pos`의 글자에 걸린 맞춤 마크 `type`의 자리. 속성까지 같은 마크가 이어지는 데까지가 하나다. */
+export function markAround({ doc }: EditorState, pos: number, type: string): TextRange | null {
+	const span = spanAround(
+		doc,
+		pos,
+		(node) => customMarkIn(node, type),
+		(one, other) => one.eq(other),
+	);
+	return span && { from: span.from, to: span.to };
+}
+
+/** `pos`의 글자에 걸린 맞춤 마크 가운데 `accepts`가 받는 것의 `type`. 여럿이 겹치면 가장 짧게 걸린 것이다. */
+export function markAt(state: EditorState, pos: number, accepts: (type: string) => boolean): string | null {
+	const { parent, parentOffset } = state.doc.resolve(pos);
+	const near = [parent.childAfter(parentOffset).node, parent.childBefore(parentOffset).node];
+	const types = new Set(near.flatMap((node) => node?.marks.map((mark) => customMarkOf(mark.type.name)) ?? []));
+	const found = [...types].flatMap((type) => {
+		const range = type !== null && accepts(type) ? markAround(state, pos, type) : null;
+		return range && type !== null ? { type, length: range.to - range.from } : [];
+	});
+	return found.sort((one, other) => one.length - other.length)[0]?.type ?? null;
 }
 
 /** 본문의 링크 하나. */
-export interface LinkRange {
-	from: number;
-	to: number;
+export interface LinkRange extends TextRange {
 	href: string;
 }
 
@@ -115,23 +180,12 @@ function hrefOf(node: ProseMirrorNode | null | undefined): string | null {
 
 /** `pos`의 글자에 걸린 링크. 같은 주소가 이어지는 데까지가 하나다. */
 export function linkAround({ doc }: EditorState, pos: number): LinkRange | null {
-	if (pos > doc.content.size) return null;
-	const { parent, parentOffset } = doc.resolve(pos);
-	const after = parent.childAfter(parentOffset);
-	const { node, index, offset } = hrefOf(after.node) === null ? parent.childBefore(parentOffset) : after;
-	const href = hrefOf(node);
-	if (!node || href === null) return null;
-	const start = pos - parentOffset;
-	let from = start + offset;
-	let to = from + node.nodeSize;
-	for (let i = index - 1; i >= 0 && hrefOf(parent.child(i)) === href; i--) from -= parent.child(i).nodeSize;
-	for (let i = index + 1; i < parent.childCount && hrefOf(parent.child(i)) === href; i++)
-		to += parent.child(i).nodeSize;
-	return { from, to, href };
+	const span = spanAround(doc, pos, hrefOf, (one, other) => one === other);
+	return span && { from: span.from, to: span.to, href: span.value };
 }
 
 /** `from`~`to` 글자의 링크를 `href`로 바꾼다. `null`이면 글자만 남긴다. 링크에 있던 추가 속성은 주소를 바꿔도 남는다. */
-export function linkText(tr: Transaction, { from, to }: { from: number; to: number }, href: string | null): void {
+export function linkText(tr: Transaction, { from, to }: TextRange, href: string | null): void {
 	const { link } = tr.doc.type.schema.marks;
 	if (!link) return;
 	const { doc } = tr;

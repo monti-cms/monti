@@ -2,15 +2,16 @@ import type { MarkDefinition } from "@monti-cms/core";
 import { FloatingBarButton, Icon, Popover } from "@monti-cms/ui";
 import type { Editor } from "@tiptap/react";
 import { useState } from "react";
-import { CustomMarkForm, isToggle, useCustomMark } from "./custom-mark-form.tsx";
+import { useCustomMark } from "./custom-mark.ts";
+import { CustomMarkForm } from "./custom-mark-form.tsx";
 
 /** 서식 막대의 맞춤 마크 하나. 이름은 말풍선으로 보인다. 고칠 속성이 없으면 누르는 즉시 켜고 끄고, 있으면 속성 창을 연다. */
 export function CustomMarkButton({ editor, definition }: { editor: Editor; definition: MarkDefinition }) {
 	const [open, setOpen] = useState(false);
-	const { icon, label, active, apply, remove } = useCustomMark(editor, definition);
-	if (isToggle(definition)) {
+	const { icon, label, size, form, active, toggle } = useCustomMark(editor, definition);
+	if (!form.canEdit) {
 		return (
-			<FloatingBarButton label={label} pressed={active} onClick={active ? remove : () => apply()}>
+			<FloatingBarButton label={label} pressed={active} onClick={toggle}>
 				<Icon icon={icon} />
 			</FloatingBarButton>
 		);
@@ -25,7 +26,7 @@ export function CustomMarkButton({ editor, definition }: { editor: Editor; defin
 			label={label}
 			pressed={active}
 			trigger={(button) => (
-				<Popover trigger={button} title={label} size="md" open={open} onOpenChange={change} restoreFocus={false}>
+				<Popover trigger={button} label={label} size={size} open={open} onOpenChange={change} restoreFocus={false}>
 					<CustomMarkForm editor={editor} definition={definition} onDone={() => setOpen(false)} />
 				</Popover>
 			)}

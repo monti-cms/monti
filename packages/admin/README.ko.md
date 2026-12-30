@@ -34,7 +34,7 @@ export const Admin = () => <MontiAdmin baseUrl="/cms/api" />;
 | `marks` | 없음 | 사이트의 맞춤 마크 정의. `monti.config.ts`의 `marks`와 같은 목록이다 |
 | `components` | 없음 | 그것들을 그리는 컴포넌트. `<MontiDoc />`의 `components`와 같은 맵이다 |
 | `editorComponents` | 없음 | 편집기 본문에서만 `components` 대신 쓰는 블록 컴포넌트 |
-| `editorMarks` | 없음 | 서식 막대에서 맞춤 마크마다 보일 아이콘과 이름 |
+| `editorMarks` | 없음 | 맞춤 마크마다의 아이콘, 이름, 속성 편집 UI |
 
 `fetch`, `headers`, `transport`, `plugins`, `blocks`, `marks`, `components`, `editorComponents`, `editorMarks`를 새로 넘기면 다시 로그인하거나 화면을 초기화하지 않고 다음 요청부터 쓴다. `baseUrl`, `basePath`, `credentials`가 바뀌면 이전 세션과 라우터를 격리하고, 이전 화면과 캐시를 버린 뒤 세션부터 다시 확인한다.
 
@@ -55,7 +55,7 @@ export const Admin = () => <MontiAdmin baseUrl="/cms/api" />;
 - 읽기 화면(미리보기, 비교, 플러그인 화면의 `ReadingDoc`)도 같은 컴포넌트를 쓴다. 이미지, 파일, 링크, 표는 관리자의 것을 쓴다.
 - 블록이나 마크를 더하거나 빼거나 블록의 `holds`, `children`을 바꾸면 열린 편집기가 저장하지 않은 글을 지닌 채 다시 열리고, 되돌리기 이력은 비워진다.
 
-등록한 `marks`는 서식 막대 끝에 아이콘 단추로 나오고, 이름은 말풍선으로 보인다. 다 들어가지 않는 것은 `더 보기`에 아이콘과 이름으로 모인다. 속성이 없는 마크는 누르면 켜지고 꺼지며, 속성이 있는 마크는 Zod 스키마로 만든 폼을 연다. 폼에서 고칠 수 없는 필수 속성(안쪽 객체, 목록)이 있는 마크는 단추가 없지만, 이미 글에 걸린 것은 그대로 남는다. 컴포넌트가 없거나 오류를 던지거나 Promise를 돌려주는 마크는 글자만 보인다.
+등록한 `marks`는 서식 막대 끝에 아이콘 단추로 나오고, 이름은 말풍선으로 보인다. 다 들어가지 않는 것은 `더 보기`에 아이콘과 이름으로 모인다. 속성이 없는 마크는 누르면 켜지고 꺼지며, 속성이 있는 마크는 Zod 스키마로 만든 폼을 연다. 속성이 글 하나뿐이면 한 줄 폼이다. 속성이 있는 마크 안에 커서를 두면 이름과 값을 보이는 카드가 떠서, 그 마크를 그 자리에서 고치거나 뺀다(링크와 겹치면 링크 카드가 먼저다). 폼에서 고칠 수 없는 필수 속성(안쪽 객체, 목록)이 있는 마크는 아래의 `Editor`를 주지 않으면 단추가 없지만, 이미 글에 걸린 것은 그대로 남는다. 컴포넌트가 없거나 오류를 던지거나 Promise를 돌려주는 마크는 글자만 보인다.
 
 따로 정하지 않은 마크는 형광펜 아이콘과 `type` 이름으로 보인다. `editorMarks`로 마크마다 아이콘이나 이름을 바꾼다.
 
@@ -69,6 +69,38 @@ export const editorMarks: EditorMarkConfigsFor<typeof marks> = {
 ```
 
 `icon`은 [Lucide](https://lucide.dev) 아이콘 컴포넌트다. 가져오려면 사이트에 `lucide-react`를 설치한다. `marks`가 `type`의 글자를 그대로 지니면(`as const satisfies readonly MarkDefinition[]`) `EditorMarkConfigsFor`는 그 마크 이름만 받는다.
+
+`Editor`는 서식 막대와 카드에서 폼 대신 선다.
+
+```tsx
+export const editorMarks: EditorMarkConfigsFor<typeof marks> = {
+	color: {
+		icon: Palette,
+		label: "글자색",
+		Editor: ({ attrs, apply, remove, close }) => (
+			<div>
+				{(["red", "yellow"] as const).map((color) => (
+					<button key={color} type="button" aria-pressed={attrs.color === color} onClick={() => apply({ color })}>
+						{color}
+					</button>
+				))}
+				<button type="button" onClick={remove}>빼기</button>
+				<button type="button" onClick={close}>닫기</button>
+			</div>
+		),
+	},
+};
+```
+
+| prop (`EditorMarkEditorProps`) | |
+|---|---|
+| `type`, `attrs` | 마크와 그 속성. 아직 걸지 않았으면 필수 속성은 빈 값이고, 안쪽 객체와 목록은 빠져 있다 |
+| `active` | 고치는 글자 전체에 마크가 걸려 있는지 |
+| `apply(patch)` | 마크를 걸거나 `patch`에 있는 속성만 바꾼다(`undefined`면 뺀다). 글자 조각 하나라도 스키마에 맞지 않으면 아무것도 바꾸지 않고 `false`를 돌려준다. 창은 열린 채이고, 한 번 부를 때마다 되돌리기 한 번이다 |
+| `remove()` | 마크를 빼고 창을 닫는다 |
+| `close()` | 창을 닫고 본문으로 돌아간다 |
+
+창이 닫힌 뒤에는 이 함수들이 아무 일도 하지 않고 `apply`는 `false`를 돌려준다. 오류를 던지거나 Promise를 돌려주는 `Editor`는 폼으로 대신하고, 폼을 만들 수 없으면 짧은 안내를 보인다.
 
 ### 본문에서 블록 바로 고치기 (`editorComponents`)
 

@@ -9,6 +9,7 @@ import { useSiteBlocks } from "../../../../shared/lib/site-blocks.ts";
 import { SiteFrame, siteComponentOf } from "../../../../shared/ui/site-component.tsx";
 import { customNodeOf } from "../../model/block-registry.ts";
 import { nodeToBlock } from "../../model/doc-adapter.ts";
+import { attrsSummary } from "../../model/mark-form.ts";
 import type { TiptapNode } from "../../model/tiptap-json.ts";
 import { AddChild } from "./add-child.tsx";
 import { useBlockHandle } from "./block-handle.ts";
@@ -23,12 +24,6 @@ const PRESSABLE = "button, summary, input, select, textarea, [role=button], [rol
 
 const CUSTOM = "[data-monti-custom]";
 const CONTENT = "[data-node-view-content]";
-
-/** 속성을 한 줄로 줄인 글(`tone: warning · title: 주의`). */
-const summaryOf = (attrs: Record<string, unknown>): string =>
-	Object.entries(attrs)
-		.map(([name, value]) => `${name}: ${typeof value === "object" ? JSON.stringify(value) : String(value)}`)
-		.join(" · ");
 
 /** 사이트의 컴포넌트로 그린 블록. 편집기 전용 컴포넌트(`editorComponents`)가 있으면 블로그의 것 대신 쓴다. 컴포넌트가 없거나 그리지 못하면 종류 · 속성 · 편집 칸을 담은 카드로 대신한다. */
 function SiteBlock({
@@ -55,7 +50,7 @@ function SiteBlock({
 	const Site = EditorSite ?? siteComponentOf(components, type);
 	const card = (notice?: string) => (
 		<>
-			<BlockFallbackCard name={type} summary={summaryOf(attrs)} notice={notice}>
+			<BlockFallbackCard name={type} summary={attrsSummary(attrs)} notice={notice}>
 				{children}
 			</BlockFallbackCard>
 			{EditorSite ? add : null}

@@ -1,6 +1,7 @@
 import { Highlighter, Pilcrow } from "lucide-react";
-import { describe, expect, it } from "vitest";
-import { type EditorMarkConfigsFor, markLook } from "./editor-marks.ts";
+import { describe, expect, expectTypeOf, it } from "vitest";
+import { z } from "zod";
+import { type EditorMarkConfigs, type EditorMarkConfigsFor, markLook } from "./editor-marks.ts";
 
 const marks = [{ type: "highlight" }, { type: "color" }] as const;
 
@@ -22,5 +23,22 @@ describe("markLook", () => {
 		const inherited = Object.create({ color: { label: "물려받음" } });
 		expect(markLook(inherited, "color").label).toBe("color");
 		expect(markLook({}, "toString").label).toBe("toString");
+	});
+});
+
+describe("EditorMarkConfigsFor", () => {
+	it("회귀: `Editor`가 받을 속성을 정의에서 추론하고, 그대로 `editorMarks`에 넘길 수 있다", () => {
+		const typed = [{ type: "tooltip", attrs: z.object({ text: z.string(), note: z.string().optional() }) }] as const;
+		const editorMarks: EditorMarkConfigsFor<typeof typed> = {
+			tooltip: {
+				Editor: ({ attrs, apply }) => {
+					expectTypeOf(attrs).toEqualTypeOf<{ text: string; note?: string | undefined }>();
+					expectTypeOf(apply).parameter(0).toEqualTypeOf<{ text?: string; note?: string | undefined }>();
+					return null;
+				},
+			},
+		};
+		const passed: EditorMarkConfigs = editorMarks;
+		expect(markLook(passed, "tooltip").Editor).toBe(editorMarks.tooltip?.Editor);
 	});
 });

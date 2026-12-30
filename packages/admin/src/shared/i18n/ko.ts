@@ -391,6 +391,9 @@ export interface Messages {
 			addChild: (type: string) => string;
 			insert: string;
 			applyMark: string;
+			editMark: string;
+			/** 사이트의 전용 편집 UI를 그리지 못했고 자동 폼도 없다. */
+			editorFailed: string;
 			removeMark: string;
 			failed: string;
 			required: string;
@@ -1123,6 +1126,8 @@ export const ko: Messages = {
 			addChild: (type) => `${type} 추가`,
 			insert: "넣기",
 			applyMark: "적용",
+			editMark: "수정",
+			editorFailed: "편집 창을 열지 못했어요",
 			removeMark: "제거",
 			failed: "이 블록을 그리지 못했어요",
 			required: "값을 입력해 주세요",

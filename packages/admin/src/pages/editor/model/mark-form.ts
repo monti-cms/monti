@@ -1,0 +1,38 @@
+import type { MarkDefinition } from "@monti-cms/core";
+import { type AttrField, attrFields, initialAttrs } from "./zod-attrs.ts";
+
+/** 맞춤 마크의 속성을 고치는 방법. */
+export interface MarkForm {
+	/** 자동 폼의 모양: 한 줄 글 하나(`line`), 칸 목록(`fields`), 칸이 없음(`none`). */
+	auto: "none" | "line" | "fields";
+	fields: readonly AttrField[];
+	/** 마크가 없는 글자에 새로 걸 수 있는지. 자동으로 채울 수 없는 필수 속성이 있으면 전용 `Editor`가 있어야 한다. */
+	canAdd: boolean;
+	/** 고칠 것이 있는지. 없으면 켜고 끄기만 하는 마크다. */
+	canEdit: boolean;
+}
+
+/** 정의와 전용 `Editor`가 있는지로 마크를 고치는 방법을 정한다. */
+export function markForm(definition: MarkDefinition, hasEditor: boolean): MarkForm {
+	const fields = attrFields(definition);
+	const isLine = fields.length === 1 && fields[0]?.kind === "string";
+	return {
+		auto: fields.length === 0 ? "none" : isLine ? "line" : "fields",
+		fields,
+		canAdd: hasEditor || initialAttrs(definition).status !== "unsupported",
+		canEdit: hasEditor || fields.length > 0,
+	};
+}
+
+/** 카드에 보일 속성 값. 칸 하나면 값만, 여럿이면 `이름: 값`을 늘어놓는다. */
+export function markSummary({ fields }: MarkForm, attrs: Readonly<Record<string, unknown>>): string {
+	const shown = fields.filter(({ name }) => attrs[name] !== undefined && attrs[name] !== null);
+	if (fields.length === 1) return shown.map(({ name }) => String(attrs[name])).join("");
+	return attrsSummary(Object.fromEntries(shown.map(({ name }) => [name, attrs[name]])));
+}
+
+/** 속성을 한 줄로 줄인 글(`tone: warning · title: 주의`). */
+export const attrsSummary = (attrs: Readonly<Record<string, unknown>>): string =>
+	Object.entries(attrs)
+		.map(([name, value]) => `${name}: ${typeof value === "object" ? JSON.stringify(value) : String(value)}`)
+		.join(" · ");

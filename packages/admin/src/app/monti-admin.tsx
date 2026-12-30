@@ -59,7 +59,7 @@ export interface MontiAdminProps {
 	components?: SiteBlocks["components"];
 	/** 편집기 본문에서만 `components` 대신 쓰는 블록 컴포넌트. 속성과 자식을 본문에서 바로 고치게 한다. */
 	editorComponents?: SiteBlocks["editorComponents"];
-	/** 서식 막대에서 맞춤 마크를 보일 아이콘과 이름. 없는 마크는 기본 아이콘과 `type`으로 보인다. */
+	/** 맞춤 마크를 보일 아이콘 · 이름과 전용 속성 편집 UI. 없는 마크는 기본 아이콘과 `type`, 자동 폼을 쓴다. */
 	editorMarks?: SiteBlocks["editorMarks"];
 }
 

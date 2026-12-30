@@ -24,15 +24,16 @@ export interface EditorBlockViewProps<TAttrs = Record<string, unknown>>
 	selectOuter?: () => void;
 }
 
-type EditorBlockComponent =
-	| { bivariant(props: EditorBlockViewProps): ReactNode | Promise<ReactNode> }["bivariant"]
+/** props의 속성 타입이 저마다 다른 컴포넌트들을 한 맵에 담는 모양. */
+export type BivariantComponent<P> =
+	| { bivariant(props: P): ReactNode | Promise<ReactNode> }["bivariant"]
 	| (new (
 			props: never,
 			context?: unknown,
 	  ) => Component<unknown>);
 
 /** 블록 `type`마다의 편집기 전용 컴포넌트. 없는 블록은 블로그의 `components`로 그린다. */
-export type EditorBlockComponents = Readonly<Record<string, EditorBlockComponent | undefined>>;
+export type EditorBlockComponents = Readonly<Record<string, BivariantComponent<EditorBlockViewProps> | undefined>>;
 
 type DefinitionShape = { readonly type: string; readonly attrs?: unknown };
 

@@ -4,10 +4,10 @@ import { type Editor, useEditorState } from "@tiptap/react";
 import { Check, Ellipsis } from "lucide-react";
 import { useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { markLook } from "../../../shared/lib/editor-marks.ts";
 import { useSiteBlocks } from "../../../shared/lib/site-blocks.ts";
-import { CustomMarkForm, isToggle, useCustomMark } from "./custom-mark-form.tsx";
-import { selectedCustomMark } from "./engine/mark-edits.ts";
+import { markView, useCustomMark } from "./custom-mark.ts";
+import { CustomMarkForm } from "./custom-mark-form.tsx";
+import { customMarkOn, selectedRanges } from "./engine/mark-edits.ts";
 
 interface MarkItemProps {
 	editor: Editor;
@@ -18,14 +18,13 @@ interface MarkItemProps {
 }
 
 function MarkItem({ editor, definition, onPick, onDone }: MarkItemProps) {
-	const { icon, label, active, apply, remove } = useCustomMark(editor, definition);
-	const toggle = () => {
-		if (active) remove();
-		else apply();
+	const { icon, label, form, active, toggle } = useCustomMark(editor, definition);
+	const press = () => {
+		toggle();
 		onDone();
 	};
 	return (
-		<PopoverItem selected={active} aria-pressed={active} onClick={isToggle(definition) ? toggle : onPick}>
+		<PopoverItem selected={active} aria-pressed={active} onClick={form.canEdit ? onPick : press}>
 			<Icon icon={icon} />
 			<span className="min-w-0 flex-1 truncate">{label}</span>
 			{active ? <Icon icon={Check} size="sm" /> : null}
@@ -41,8 +40,10 @@ export function MoreMarks({ editor, definitions }: { editor: Editor; definitions
 	const [picked, setPicked] = useState<MarkDefinition | null>(null);
 	const active = useEditorState({
 		editor,
-		selector: () => definitions.some(({ type }) => selectedCustomMark(editor.state, type).active),
+		selector: ({ editor: { state } }) =>
+			definitions.some(({ type }) => customMarkOn(state.doc, selectedRanges(state.selection), type).active),
 	});
+	const view = picked && markView(editorMarks, picked);
 	const change = (next: boolean) => {
 		setOpen(next);
 		if (next) setPicked(null);
@@ -56,9 +57,8 @@ export function MoreMarks({ editor, definitions }: { editor: Editor; definitions
 			trigger={(button) => (
 				<Popover
 					trigger={button}
-					title={picked ? markLook(editorMarks, picked.type).label : undefined}
-					label={more}
-					size={picked ? "md" : "sm"}
+					label={view?.label ?? more}
+					size={view?.size}
 					open={open}
 					onOpenChange={change}
 					restoreFocus={false}

@@ -1,17 +1,24 @@
 import { NodeSelection, type Selection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { useEffect, useRef, useState } from "react";
-import { linkAround } from "./mark-edits.ts";
+import { linkAround, markAt } from "./mark-edits.ts";
 import { useOutsidePress } from "./use-dismiss.ts";
 
-/** 글자 곁에 뜨는 것: 고른 글자의 서식 막대나 링크 하나의 카드. */
-export type FloatingTool = { kind: "bar" } | { kind: "link"; pos: number };
+/** 글자 곁에 뜨는 것: 고른 글자의 서식 막대나 링크 하나의 카드, 맞춤 마크 하나의 카드. */
+export type FloatingTool =
+	| { kind: "bar" }
+	| { kind: "link"; pos: number }
+	| { kind: "mark"; pos: number; type: string };
 
-/** 지금 고른 것에 맞는 도구. 커서가 링크에 있으면 카드, 글자를 골랐으면 막대다. */
-function toolFor(editor: Editor): FloatingTool | null {
+/** 지금 고른 것에 맞는 도구. 커서가 링크나 고칠 것이 있는 맞춤 마크에 있으면 카드(링크가 먼저다), 글자를 골랐으면 막대다. */
+function toolFor(editor: Editor, hasCard: (type: string) => boolean): FloatingTool | null {
 	const { doc, selection } = editor.state;
 	const { empty, from, to } = selection;
-	if (empty) return linkAround(editor.state, from) ? { kind: "link", pos: from } : null;
+	if (empty) {
+		if (linkAround(editor.state, from)) return { kind: "link", pos: from };
+		const type = markAt(editor.state, from, hasCard);
+		return type === null ? null : { kind: "mark", pos: from, type };
+	}
 	if (editor.isActive("codeBlock") || selection instanceof NodeSelection) return null;
 	return doc.textBetween(from, to, " ").trim() === "" ? null : { kind: "bar" };
 }
@@ -25,8 +32,13 @@ function pressedLink(editor: Editor, event: MouseEvent): number | null {
 	return editor.view.posAtDOM(link, 0);
 }
 
-/** 고른 것을 따라 글자 곁의 도구를 띄우고, 본문 밖을 누르면 닫는다. 읽기 전용에는 커서가 없어 누른 링크의 카드만 띄운다. */
-export function useFloatingTools(editor: Editor | null, readOnly: boolean) {
+/**
+ * 고른 것을 따라 글자 곁의 도구를 띄우고, 본문 밖을 누르면 닫는다. 읽기 전용에는 커서가 없어 누른 링크의 카드만 띄운다. `hasCard`는 카드를
+ * 띄울 맞춤 마크인지 답한다.
+ */
+export function useFloatingTools(editor: Editor | null, readOnly: boolean, hasCard: (type: string) => boolean) {
+	const accepts = useRef(hasCard);
+	accepts.current = hasCard;
 	const [tool, setTool] = useState<FloatingTool | null>(null);
 	/** `Escape`로 닫은 때의 고른 자리. 초점만 본문으로 돌아와서는 다시 띄우지 않는다. */
 	const closed = useRef<Selection | null>(null);
@@ -36,7 +48,7 @@ export function useFloatingTools(editor: Editor | null, readOnly: boolean) {
 			const { selection } = editor.state;
 			if (closed.current?.eq(selection)) return;
 			closed.current = null;
-			setTool(toolFor(editor));
+			setTool(toolFor(editor, (type) => accepts.current(type)));
 		};
 		const onClick = (event: MouseEvent) => {
 			const pos = pressedLink(editor, event);
