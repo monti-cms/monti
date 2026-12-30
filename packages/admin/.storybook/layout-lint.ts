@@ -19,7 +19,8 @@ export interface LayoutIssue {
 
 export interface LayoutLintOptions {
 	disable?: boolean;
-	allowConsoleError?: boolean;
+	/** 의도한 오류 경계 테스트 등에서 허용할 `console.error` 메시지 패턴. 일치하지 않는 오류는 실패한다. */
+	allowConsoleError?: readonly (string | RegExp)[];
 	gridBase?: number;
 	minTouchTarget?: number;
 	minLineHeightRatio?: number;

@@ -341,8 +341,8 @@ const guarded = bodyScene(
 
 export const IsolatesBrokenComponents: Story = {
 	name: "ADM-CBL-4 컴포넌트 미등록 블록, 렌더 예외·비동기 컴포넌트, 미등록 원형 블록과 미디어 참조 블록이 안전하게 격리·폴백되어 본문 편집을 유지한다",
-	// React는 오류 경계가 받은 오류도 콘솔에 적는다.
-	parameters: { layoutLint: { allowConsoleError: true } },
+	// React는 오류 경계가 받은 오류도 콘솔에 적으므로 의도한 오류 메시지만 허용한다.
+	parameters: { layoutLint: { allowConsoleError: ["사이트 컴포넌트의 비밀 스택"] } },
 	render: guarded.render,
 	play: async ({ canvasElement }) => {
 		const body = await findBody(canvasElement);

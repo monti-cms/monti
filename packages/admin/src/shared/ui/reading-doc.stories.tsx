@@ -38,8 +38,8 @@ const brokenOverrides = { quote: broken, note: broken } as RenderComponents;
 
 export const RegressionIsolatesOverrides: StoryObj<typeof meta> = {
 	name: "회귀: 직접 준 컴포넌트가 오류를 던져도 그 자리에 안의 글만 남고 나머지 본문은 그대로다",
-	// React는 오류 경계가 받은 오류도 콘솔에 적는다.
-	parameters: { layoutLint: { allowConsoleError: true } },
+	// React는 오류 경계가 받은 오류도 콘솔에 적으므로 의도한 오류 메시지만 허용한다.
+	parameters: { layoutLint: { allowConsoleError: ["직접 준 컴포넌트의 오류"] } },
 	args: {
 		doc: {
 			blocks: [
