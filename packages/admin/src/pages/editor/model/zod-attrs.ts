@@ -107,6 +107,20 @@ export function initialAttrs(definition: AttrDefinition): InitialAttrs {
 	return { status: issues.every(isEditable) ? "needs-input" : "unsupported", attrs };
 }
 
+/** 감싼 것과 `z.lazy()`를 벗긴 객체의 속성 스키마들. 객체가 아니면 비어 있다. 기본값은 읽지 않는다. */
+function shapeOf(schema: z.core.$ZodType): z.core.$ZodShape {
+	const seen = new Set<z.core.$ZodType>();
+	let inner = schema;
+	while (!seen.has(inner)) {
+		seen.add(inner);
+		const { def } = (inner as Schema)._zod;
+		if (def.type === "object") return def.shape;
+		if (def.type === "lazy") inner = def.getter();
+		else if ("innerType" in def) inner = def.innerType;
+	}
+	return {};
+}
+
 /**
  * 저장된 속성에서 정의에 맞는 것. 모두 맞으면 받은 그대로 돌려주고, 정의가 바뀌기 전에 저장한 것처럼 맞지 않는 것이 있으면 저마다 맞는
  * 속성만 남긴다. `.catch()`가 가린 깨진 값도 맞지 않는 것이다. 사이트가 받는 타입은 스키마의 입력 타입이라 스키마를 거친 값으로 바꾸지 않는다.
@@ -118,10 +132,8 @@ export function validAttrs(
 	if (!definition.attrs) return attrs;
 	const schema = withoutCatch(definition.attrs);
 	if (schema.safeParse(attrs).success) return attrs;
-	const { def } = unwrap(schema).inner._zod;
-	if (def.type !== "object") return {};
 	return Object.fromEntries(
-		Object.entries(def.shape)
+		Object.entries(shapeOf(schema))
 			.filter(([name, each]) => Object.hasOwn(attrs, name) && (each as z.ZodType).safeParse(attrs[name]).success)
 			.map(([name]) => [name, attrs[name]]),
 	);

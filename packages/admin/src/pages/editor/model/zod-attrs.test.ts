@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { validAttrs } from "./zod-attrs.ts";
 
@@ -50,6 +50,7 @@ describe("정의에 맞는 속성만 고르기", () => {
 			only(z.array(z.object({ id })).optional(), [{ id: 1 }]),
 			only(z.union([z.string(), z.object({ id })]), { id: 1 }),
 			only(z.record(z.string(), id), { a: 1 }),
+			only(z.object({}).merge(z.object({}).catchall(id)), { extra: 1 }),
 			only(tree, { id: "a", children: [{ id: 1 }] }),
 			only(lazy, { id: "a", next: { id: 1 } }),
 			validAttrs({ type: "whole", attrs: z.object({ value: z.string() }).catch({ value: "" }) }, { value: 1 }),
@@ -65,6 +66,38 @@ describe("정의에 맞는 속성만 고르기", () => {
 		expect([validAttrs({ type, attrs }, { size: "3", name: "b" }), validAttrs({ type, attrs }, { size: "3" })]).toEqual(
 			[{ size: "3", name: "b" }, { size: "3" }],
 		);
+	});
+
+	it("회귀: `.catch()`와 `z.lazy()`에 붙은 `.refine()`도 검사한다", () => {
+		const allowed = (value: string) => value !== "금지";
+		const word = z.string().min(2, "두 글자부터");
+		for (const value of [word.catch("기본").refine(allowed), z.lazy(() => word.catch("기본")).refine(allowed)]) {
+			const definition = { type: "word", attrs: z.object({ value }) };
+			const read = (stored: unknown) => validAttrs(definition, { value: stored });
+			expect([read("금지"), read("한"), read("허용")]).toEqual([{}, {}, { value: "허용" }]);
+		}
+	});
+
+	it("회귀: 저장된 값이 있으면 `.default()`와 `.prefault()`의 콜백을 부르지 않는다", () => {
+		const fallback = vi.fn((): never => {
+			throw new Error("부르지 않아야 한다");
+		});
+		const inner = z.object({ a: z.string().default(fallback), b: z.string().prefault(fallback), c: z.string() });
+		for (const attrs of [inner, inner.default(fallback), inner.prefault(fallback)]) {
+			const read = (c: unknown) => validAttrs({ type: "filled", attrs }, { a: "가", b: "나", c });
+			expect([read("다"), read(1)]).toEqual([
+				{ a: "가", b: "나", c: "다" },
+				{ a: "가", b: "나" },
+			]);
+		}
+		expect(fallback).not.toHaveBeenCalled();
+	});
+
+	it("회귀: 정의 전체를 `z.lazy()`로 감싸도 맞는 속성은 남긴다", () => {
+		const inner = z.object({ value: z.string().catch("기본"), name: z.string() });
+		for (const attrs of [z.lazy(() => inner), z.lazy(() => z.lazy(() => inner).optional()).readonly()]) {
+			expect(validAttrs({ type: "lazy", attrs }, { value: 1, name: "몬티" })).toEqual({ name: "몬티" });
+		}
 	});
 
 	it("회귀: 속성 정의가 없으면 받은 그대로다", () => {
