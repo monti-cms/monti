@@ -90,7 +90,7 @@ It gets the props of a blog component (`attrs`, `children`, `block`, `media`, `m
 | `selectOuter?()` | Selects the custom block around this one. Absent when there is none, or when read-only |
 | `readOnly`, `selected` | Whether the body is read-only (the published view), and whether this block is selected |
 
-The body redraws after the event, so give a text input its own state and call `setAttrs` from there (or on blur). Otherwise the caret jumps and input methods such as Korean break.
+The body redraws after the event, so give a text input its own state and call `setAttrs` from there (or on blur). Otherwise the caret jumps to the end while typing.
 
 The editor's own attribute form, delete button and `+ Add` stay available next to it. The rules for `children` and for components that throw or return a promise are the same as above.
 

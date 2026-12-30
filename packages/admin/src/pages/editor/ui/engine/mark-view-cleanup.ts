@@ -16,11 +16,12 @@ const RECHECK_MS = 100;
 const keptIn = new WeakMap<EditorView, Set<Kept>>();
 const waiting = new WeakSet<EditorView>();
 
-/** 본문에서 빠진 뷰를 치운다. 다 썼지만 아직 본문에 있는 것은 조합이 이어지는 DOM이므로 나중에 다시 본다. */
+/** 본문에서 빠진 뷰를 치운다. 편집기가 닫혔으면 모두 치운다. 다 썼지만 아직 본문에 있는 것은 조합이 이어지는 DOM이므로 나중에 다시 본다. */
 function sweep(editorView: EditorView, kept: Set<Kept>): void {
 	for (const each of kept) {
 		const { element } = each.view.renderer;
-		if (element.parentNode !== null && !(each.released && !editorView.dom.contains(element))) continue;
+		const isGone = element.parentNode === null || (each.released && !editorView.dom.contains(element));
+		if (!isGone && !editorView.isDestroyed) continue;
 		kept.delete(each);
 		each.view.renderer.destroy();
 	}
