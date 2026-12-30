@@ -100,6 +100,16 @@ describe("정의에 맞는 속성만 고르기", () => {
 		}
 	});
 
+	it("회귀: 부를 때마다 다른 스키마를 주는 `z.lazy()`도 처음 받은 스키마 하나로 전체와 속성마다를 검사한다", () => {
+		const first = z.object({ value: z.string(), name: z.string() });
+		const getter = vi.fn((): z.ZodType => z.object({ value: z.string(), name: z.number() }));
+		getter.mockReturnValueOnce(first);
+		const definition = { type: "lazy", attrs: z.lazy(getter) };
+		const read = () => validAttrs(definition, { value: 1, name: "몬티" });
+		expect([read(), read()]).toEqual([{ name: "몬티" }, { name: "몬티" }]);
+		expect(getter).toHaveBeenCalledOnce();
+	});
+
 	it("회귀: 속성 정의가 없으면 받은 그대로다", () => {
 		expect(validAttrs({ type: "highlight" }, { extra: "keep" })).toEqual({ extra: "keep" });
 	});

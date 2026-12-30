@@ -35,8 +35,9 @@ function stripOuter(schema: Schema, strip: Strip): Schema {
 		return def.checks ? inner.check(...(def.checks as z.core.$ZodCheck<unknown>[])) : inner;
 	}
 	if (def.type === "lazy") {
-		const { type, checks, error, getter } = def;
-		return z.core.clone(schema, { type, checks, error, getter: () => strip(getter()) } as typeof def);
+		const { type, checks, error } = def;
+		const { _zod: lazy } = schema as z.core.$ZodLazy;
+		return z.core.clone(schema, { type, checks, error, getter: () => strip(lazy.innerType) } as typeof def);
 	}
 	return z.core.clone(schema, stripDef(def, strip));
 }

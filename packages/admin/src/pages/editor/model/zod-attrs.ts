@@ -115,7 +115,8 @@ function shapeOf(schema: z.core.$ZodType): z.core.$ZodShape {
 		seen.add(inner);
 		const { def } = (inner as Schema)._zod;
 		if (def.type === "object") return def.shape;
-		if (def.type === "lazy") inner = def.getter();
+		// `getter`를 다시 부르면 전체를 검사한 것과 다른 스키마가 올 수 있다.
+		if (def.type === "lazy") inner = (inner as z.core.$ZodLazy)._zod.innerType;
 		else if ("innerType" in def) inner = def.innerType;
 	}
 	return {};
