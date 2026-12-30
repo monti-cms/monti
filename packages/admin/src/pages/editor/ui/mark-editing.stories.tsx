@@ -475,3 +475,149 @@ export const RegressionCardEditor: Story = {
 		await waitFor(() => expect(body.querySelector("[data-mark]")).toBeNull());
 	},
 };
+
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+/**
+ * `leave`로 창을 닫고 그 자리, 다음 마이크로태스크, 다음 프레임에 `Editor`가 늦게 부른 `apply`의 답과 그때의 본문을 모은다. 닫기 전에 받은 것과
+ * 닫힌 뒤 다시 그려지며 받은 것을 모두 부른다.
+ */
+async function lateEdits(body: HTMLElement, leave: (props: EditorMarkEditorProps) => void) {
+	const before = received;
+	if (!before) throw new Error("편집 UI가 아직 그려지지 않았다");
+	const late = () => {
+		const answers = [before, received].map((props) => props?.apply({ color: "yellow" }));
+		before.remove();
+		received?.remove();
+		return [...answers, body.querySelector<HTMLElement>('[data-mark="color"]')?.dataset.attrs ?? null];
+	};
+	leave(before);
+	const calls = [late()];
+	await Promise.resolve();
+	calls.push(late());
+	await nextFrame();
+	const isStillDrawn = screen.queryByRole("button", { name: "노랑" }) !== null;
+	calls.push(late());
+	return { before, isStillDrawn, calls };
+}
+const refusedWith = (attrs: object | null) => Array(3).fill([false, false, attrs && JSON.stringify(attrs)]);
+
+const closing = bodyScene([{ id: "p-1", type: "paragraph", content: [text("색칠", [KEPT]), text("할 글")] }], [], {
+	site: { marks, components, editorMarks },
+});
+const KEPT_ATTRS = { color: "red", background: "yellow", extra: "keep" };
+
+export const RegressionLateEdits: Story = {
+	name: "회귀: 닫거나 뺀 바로 그때부터 창이 사라지는 동안에도 `apply`는 `false`이고 `remove`도 듣지 않으며, 다시 연 뒤에도 먼저 연 창의 것은 듣지 않는다",
+	render: closing.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const open = async () => {
+			selectTextInEditor(canvasElement, "색칠");
+			await press("글자색");
+			await findWindow("글자색");
+		};
+		await open();
+		const closed = await lateEdits(body, ({ close }) => close());
+		expect([closed.isStillDrawn, closed.calls]).toEqual([true, refusedWith(KEPT_ATTRS)]);
+		await noWindow();
+
+		await open();
+		expect([closed.before.apply({ color: "yellow" }), closed.before.remove()]).toEqual([false, undefined]);
+		closed.before.close();
+		await nextFrame();
+		await findWindow("글자색");
+		expect(attrsOf(drawn(body, "color", "색칠"))).toEqual(KEPT_ATTRS);
+
+		const escaped = await lateEdits(body, () => pressEscape());
+		expect([escaped.isStillDrawn, escaped.calls]).toEqual([true, refusedWith(KEPT_ATTRS)]);
+		await noWindow();
+
+		await open();
+		const removed = await lateEdits(body, ({ remove }) => remove());
+		expect(removed.calls.map(([before, after]) => [before, after])).toEqual(Array(3).fill([false, false]));
+		await noWindow();
+		await waitFor(() => expect(body.querySelector("[data-mark]")).toBeNull());
+	},
+};
+
+export const RegressionLateCardEdits: Story = {
+	name: "회귀: 커서 카드에서 연 편집 UI도 닫은 바로 그때부터 `apply`와 `remove`를 듣지 않는다",
+	render: closing.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await putCaret(await findDrawn(body, "color", "색칠"));
+		for (const leave of [({ close }: EditorMarkEditorProps) => close(), () => pressEscape()]) {
+			await findCard("글자색");
+			await press("수정");
+			await waitFor(() => expect(screen.getByRole("button", { name: "빨강" })).toHaveFocus());
+			expect((await lateEdits(body, leave)).calls).toEqual(refusedWith(KEPT_ATTRS));
+			await focusReturns(body);
+		}
+	},
+};
+
+const FILLERS = Array.from({ length: 12 }, (_, index) => ({ type: `filler-${index + 1}` }));
+const crowded = bodyScene([{ id: "p-1", type: "paragraph", content: [text("색칠", [KEPT]), text("할 글")] }], [], {
+	site: { marks: [...FILLERS, ...marks], components, editorMarks: editorMarks as EditorMarkConfigs },
+});
+
+export const RegressionLateMoreEdits: Story = {
+	name: "회귀: `더 보기`에서 연 편집 UI도 닫은 바로 그때부터 `apply`와 `remove`를 듣지 않는다",
+	render: crowded.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		selectTextInEditor(canvasElement, "색칠");
+		await press("더 보기");
+		await findWindow("더 보기");
+		await press("글자색");
+		await findWindow("글자색");
+		const { isStillDrawn, calls } = await lateEdits(body, ({ close }) => close());
+		expect([isStillDrawn, calls]).toEqual([true, refusedWith(KEPT_ATTRS)]);
+	},
+};
+
+const PEOPLE = { type: "people", target: { id: "monti" } };
+const plainCards = bodyScene(
+	[
+		{ id: "p-1", type: "paragraph", content: [text("켜기만", [{ type: "highlight" }]), text(" 하는 글")] },
+		{ id: "p-2", type: "paragraph", content: [text("부른 이름", [PEOPLE]), text(" 뒤")] },
+	],
+	[],
+	{
+		site: {
+			marks: [...marks, { type: "people", attrs: z.object({ target: z.object({ id: z.string() }) }) }],
+			components: { ...components, people: drawnAs("people") } as RenderComponents,
+			editorMarks: { highlight: { label: "형광펜", Editor: Swatches }, people: { label: "사람" } } as EditorMarkConfigs,
+		},
+	},
+);
+
+export const RegressionCardWithoutEdit: Story = {
+	name: "회귀: 속성 정의가 없는 마크는 Editor가 있어도 카드가 뜨지 않고, 속성은 있지만 고칠 칸이 없는 마크의 카드에는 속성과 제거만 있다",
+	render: plainCards.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await putCaret(await findDrawn(body, "people", "부른 이름"));
+		const card = await findCard("사람");
+		expect([
+			card.textContent,
+			within(card)
+				.getAllByRole("button")
+				.map((each) => each.getAttribute("aria-label")),
+		]).toEqual(['사람target: {"id":"monti"}', ["제거"]]);
+
+		await putCaret(await findDrawn(body, "highlight", "켜기만"));
+		await noCard("사람");
+		expect(screen.queryByRole("toolbar", { name: "형광펜" })).toBeNull();
+
+		await putCaret(await findDrawn(body, "people", "부른 이름"));
+		await findCard("사람");
+		await press("제거");
+		await focusReturns(body);
+		await noCard("사람");
+		await waitFor(() => expect(body.querySelector('[data-mark="people"]')).toBeNull());
+		await press("되돌리기");
+		expect(attrsOf(await findDrawn(body, "people", "부른 이름"))).toEqual({ target: { id: "monti" } });
+	},
+};

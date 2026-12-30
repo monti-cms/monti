@@ -55,7 +55,7 @@ Pass the site's own `blocks`, `marks` and `components` and the editor draws cust
 - Reading views (previews, comparisons, plugin views with `ReadingDoc`) use the same components, except for images, files, links and tables, which stay the admin's.
 - Adding or removing a block or a mark, or changing a block's `holds` or `children`, reopens the open editor with the unsaved text kept and the undo history cleared.
 
-Registered `marks` are icon buttons at the end of the formatting bar, with their name in a tooltip. Those that do not fit are under `More`, as icon and name. A mark without attributes toggles; one with attributes opens a form made from its Zod schema, a single line when the only attribute is a string. With the caret inside a mark that has attributes, a card shows its name and values, and edits or removes that mark in place (on a link, the link card comes first). A mark with a required attribute the form cannot edit (a nested object, a list) has no button unless it has an `Editor` (below), but one already in the text is kept. A mark whose component is missing, throws or returns a promise shows its text only.
+Registered `marks` are icon buttons at the end of the formatting bar, with their name in a tooltip. Those that do not fit are under `More`, as icon and name. A mark without attributes toggles; one with attributes opens a form made from its Zod schema, a single line when the only attribute is a string. With the caret inside a mark that has attributes, a card shows its name and values, and edits or removes that mark in place (on a link, the link card comes first). The card of a mark that has neither a form nor an `Editor` can only remove it. A mark with a required attribute the form cannot edit (a nested object, a list) has no button unless it has an `Editor` (below), but one already in the text is kept. A mark whose component is missing, throws or returns a promise shows its text only.
 
 Without settings a mark has a highlighter icon and its `type` as the name. `editorMarks` changes either one, per mark:
 
@@ -94,13 +94,13 @@ export const editorMarks: EditorMarkConfigsFor<typeof marks> = {
 
 | Prop (`EditorMarkEditorProps`) | |
 |---|---|
-| `type`, `attrs` | The mark and its attributes. Before the mark is applied, required attributes are blank, and nested objects and lists are missing |
+| `type`, `attrs` | The mark and its attributes. Before the mark is applied, required attributes are blank, and nested objects and lists are missing, so every attribute is typed as optional (`Partial`): check it before use, as in `attrs.target?.id` |
 | `active` | Whether all of the text being edited has the mark |
 | `apply(patch)` | Applies the mark, or changes only the attributes in `patch` (`undefined` removes one). Returns `false` and changes nothing when any piece of the text would not match the schema. The window stays open, and each call is one undo step |
 | `remove()` | Removes the mark and closes the window |
 | `close()` | Closes the window and returns to the text |
 
-Once the window is closed, these functions do nothing and `apply` returns `false`. An `Editor` that throws or returns a promise is replaced by the form, or by a short notice when no form can be made.
+From the moment the window closes, these functions do nothing and `apply` returns `false`. An `Editor` that throws or returns a promise is replaced by the form, or by a short notice when no form can be made.
 
 ### Editing a block in place (`editorComponents`)
 

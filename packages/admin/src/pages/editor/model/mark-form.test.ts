@@ -38,7 +38,16 @@ describe("맞춤 마크를 고치는 방법", () => {
 		);
 	});
 
-	it("회귀: 카드에는 칸이 하나면 값만, 여럿이면 이름과 값을 적고 칸이 없는 속성은 적지 않는다", () => {
+	it("회귀: 카드는 전용 `Editor`나 고칠 칸이 있는지와 관계없이 속성 정의가 있는 마크에만 뜬다", () => {
+		const cardsOf = (hasEditor: boolean) =>
+			Object.values(definitions).map((definition) => markForm(definition, hasEditor).hasCard);
+		expect([cardsOf(false), cardsOf(true)]).toEqual([
+			[false, true, true, true, true, true],
+			[false, true, true, true, true, true],
+		]);
+	});
+
+	it("회귀: 카드에는 칸이 하나면 값만, 여럿이면 칸마다 이름과 값을 적고, 칸이 하나도 없으면 속성을 모두 적는다", () => {
 		const summary = (name: string, attrs: Record<string, unknown>) =>
 			markSummary(markForm(definitions[name] as MarkDefinition, false), attrs);
 		expect([
@@ -46,6 +55,6 @@ describe("맞춤 마크를 고치는 방법", () => {
 			summary("pair", { color: "red", background: "yellow", extra: "keep" }),
 			summary("pair", { background: "yellow" }),
 			summary("nested", { target: { id: "a" } }),
-		]).toEqual(["도움말", "color: red · background: yellow", "background: yellow", ""]);
+		]).toEqual(["도움말", "color: red · background: yellow", "background: yellow", 'target: {"id":"a"}']);
 	});
 });

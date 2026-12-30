@@ -8,6 +8,7 @@ import { useSiteBlocks } from "../../../shared/lib/site-blocks.ts";
 import { markView, useCustomMark } from "./custom-mark.ts";
 import { CustomMarkForm } from "./custom-mark-form.tsx";
 import { customMarkOn, selectedRanges } from "./engine/mark-edits.ts";
+import { useEditSession } from "./use-edit-session.ts";
 
 interface MarkItemProps {
 	editor: Editor;
@@ -36,7 +37,7 @@ function MarkItem({ editor, definition, onPick, onDone }: MarkItemProps) {
 export function MoreMarks({ editor, definitions }: { editor: Editor; definitions: readonly MarkDefinition[] }) {
 	const { more } = useMessages().editor.toolbar;
 	const { editorMarks } = useSiteBlocks();
-	const [open, setOpen] = useState(false);
+	const { session, open, close } = useEditSession();
 	const [picked, setPicked] = useState<MarkDefinition | null>(null);
 	const active = useEditorState({
 		editor,
@@ -45,11 +46,14 @@ export function MoreMarks({ editor, definitions }: { editor: Editor; definitions
 	});
 	const view = picked && markView(editorMarks, picked);
 	const change = (next: boolean) => {
-		setOpen(next);
-		if (next) setPicked(null);
-		else editor.commands.focus();
+		if (next) {
+			setPicked(null);
+			open();
+		} else {
+			close();
+			editor.commands.focus();
+		}
 	};
-	const done = () => setOpen(false);
 	return (
 		<FloatingBarButton
 			label={more}
@@ -59,13 +63,13 @@ export function MoreMarks({ editor, definitions }: { editor: Editor; definitions
 					trigger={button}
 					label={view?.label ?? more}
 					size={view?.size}
-					open={open}
+					open={session !== null}
 					onOpenChange={change}
 					restoreFocus={false}
 					initialFocus="popup"
 				>
 					{picked ? (
-						<CustomMarkForm editor={editor} definition={picked} onDone={done} takeFocus />
+						<CustomMarkForm editor={editor} definition={picked} session={session} onDone={close} takeFocus />
 					) : (
 						<div className="flex w-54 flex-col gap-0.5">
 							{definitions.map((each) => (
@@ -74,7 +78,7 @@ export function MoreMarks({ editor, definitions }: { editor: Editor; definitions
 									editor={editor}
 									definition={each}
 									onPick={() => setPicked(each)}
-									onDone={done}
+									onDone={close}
 								/>
 							))}
 						</div>

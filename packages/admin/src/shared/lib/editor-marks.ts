@@ -6,8 +6,8 @@ import type { BivariantComponent } from "./editor-block-view.ts";
 /** 맞춤 마크의 속성을 직접 고치는 컴포넌트(`Editor`)가 받는 props. */
 export interface EditorMarkEditorProps<TAttrs = Record<string, unknown>> {
 	type: string;
-	/** 지금 속성. 아직 걸지 않았으면 필수 속성을 빈 값으로 채운 것이고, 자동으로 채울 수 없는 안쪽 객체 · 목록은 빠져 있다. */
-	attrs: TAttrs;
+	/** 지금 속성. 아직 걸지 않았으면 필수 속성을 빈 값으로 채운 것이고, 자동으로 채울 수 없는 안쪽 객체 · 목록은 빠져 있다. 이미 걸린 것도 전에 저장한 글이면 모자랄 수 있다. */
+	attrs: Partial<TAttrs>;
 	/** 고치는 글자 전체에 이 마크가 걸려 있는지. */
 	active: boolean;
 	/**

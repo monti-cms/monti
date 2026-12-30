@@ -11,6 +11,7 @@ import { type CustomMark, useCustomMark } from "./custom-mark.ts";
 import { FocusFirst } from "./focus-first.tsx";
 import { LineForm } from "./line-form.tsx";
 import { MarkEditorFrame } from "./mark-editor-frame.tsx";
+import type { EditSession } from "./use-edit-session.ts";
 
 interface AutoFormProps {
 	definition: MarkDefinition;
@@ -129,6 +130,8 @@ export interface CustomMarkFormProps {
 	definition: MarkDefinition;
 	/** 고칠 마크의 자리. 없으면 고른 글자에 건다. */
 	at?: number;
+	/** 이 폼이 선 창. 닫혀 사라지는 동안은 `null`이다. */
+	session: EditSession | null;
 	/** 창을 닫을 때 부른다. */
 	onDone: () => void;
 	/** 이미 열린 창 안에 들어선 것이라 첫 칸으로 초점을 옮긴다. */
@@ -136,7 +139,7 @@ export interface CustomMarkFormProps {
 }
 
 /** 맞춤 마크의 속성을 고치는 창의 내용. 사이트의 `Editor`가 있으면 그것을, 없으면 정의에서 만든 폼을 그린다. 제목은 두지 않는다. */
-export function CustomMarkForm({ editor, definition, at, onDone, takeFocus = false }: CustomMarkFormProps) {
+export function CustomMarkForm({ editor, definition, at, session, onDone, takeFocus = false }: CustomMarkFormProps) {
 	const mark = useCustomMark(editor, definition, at);
 	const auto = (
 		<FocusFirst active={takeFocus}>
@@ -148,6 +151,7 @@ export function CustomMarkForm({ editor, definition, at, onDone, takeFocus = fal
 			editor={editor}
 			definition={definition}
 			mark={mark}
+			session={session}
 			onDone={onDone}
 			takeFocus={takeFocus}
 			fallback={auto}

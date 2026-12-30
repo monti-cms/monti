@@ -1,7 +1,12 @@
 import { Highlighter, Pilcrow } from "lucide-react";
 import { describe, expect, expectTypeOf, it } from "vitest";
 import { z } from "zod";
-import { type EditorMarkConfigs, type EditorMarkConfigsFor, markLook } from "./editor-marks.ts";
+import {
+	type EditorMarkConfigs,
+	type EditorMarkConfigsFor,
+	type EditorMarkEditorProps,
+	markLook,
+} from "./editor-marks.ts";
 
 const marks = [{ type: "highlight" }, { type: "color" }] as const;
 
@@ -32,7 +37,7 @@ describe("EditorMarkConfigsFor", () => {
 		const editorMarks: EditorMarkConfigsFor<typeof typed> = {
 			tooltip: {
 				Editor: ({ attrs, apply }) => {
-					expectTypeOf(attrs).toEqualTypeOf<{ text: string; note?: string | undefined }>();
+					expectTypeOf(attrs).toEqualTypeOf<{ text?: string; note?: string | undefined }>();
 					expectTypeOf(apply).parameter(0).toEqualTypeOf<{ text?: string; note?: string | undefined }>();
 					return null;
 				},
@@ -40,5 +45,16 @@ describe("EditorMarkConfigsFor", () => {
 		};
 		const passed: EditorMarkConfigs = editorMarks;
 		expect(markLook(passed, "tooltip").Editor).toBe(editorMarks.tooltip?.Editor);
+	});
+
+	it("회귀: 새로 걸 때 빠져 있는 속성을 있다고 여기고 읽는 `Editor`는 타입 검사에서 걸린다", () => {
+		const nested = [{ type: "mention", attrs: z.object({ target: z.object({ id: z.string() }) }) }] as const;
+		type Attrs = z.infer<(typeof nested)[0]["attrs"]>;
+		type Config = NonNullable<EditorMarkConfigsFor<typeof nested>["mention"]>;
+		type EditorReading<A> = (props: Omit<EditorMarkEditorProps<Attrs>, "attrs"> & { attrs: A }) => null;
+		expectTypeOf<{ Editor: EditorReading<Attrs> }>().not.toExtend<Config>();
+		expectTypeOf<{ Editor: EditorReading<Partial<Attrs>> }>().toExtend<Config>();
+		expectTypeOf<EditorMarkEditorProps<Attrs>["attrs"]["target"]>().toEqualTypeOf<{ id: string } | undefined>();
+		expectTypeOf<EditorMarkEditorProps<Attrs>["apply"]>().toEqualTypeOf<(patch: Partial<Attrs>) => boolean>();
 	});
 });

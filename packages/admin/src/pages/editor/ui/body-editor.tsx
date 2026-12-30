@@ -177,7 +177,7 @@ function BodySurface({
 	useBodyHandle(editor, site, handleRef);
 	const { tool, close: closeTool } = useFloatingTools(editor, readOnly, (type) => {
 		const definition = marks.get(type);
-		return definition !== undefined && markView(editorMarks, definition).form.canEdit;
+		return definition !== undefined && markView(editorMarks, definition).form.hasCard;
 	});
 	const markOfTool = tool?.kind === "mark" ? marks.get(tool.type) : undefined;
 	useOutsidePress(editor?.view.dom ?? null, slash.command !== null, slash.close);

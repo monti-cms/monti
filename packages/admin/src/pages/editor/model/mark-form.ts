@@ -10,6 +10,8 @@ export interface MarkForm {
 	canAdd: boolean;
 	/** 고칠 것이 있는지. 없으면 켜고 끄기만 하는 마크다. */
 	canEdit: boolean;
+	/** 커서를 두면 카드로 속성을 보일지. 고칠 방법이 없어도 속성이 있으면 보인다. */
+	hasCard: boolean;
 }
 
 /** 정의와 전용 `Editor`가 있는지로 마크를 고치는 방법을 정한다. */
@@ -21,11 +23,13 @@ export function markForm(definition: MarkDefinition, hasEditor: boolean): MarkFo
 		fields,
 		canAdd: hasEditor || initialAttrs(definition).status !== "unsupported",
 		canEdit: hasEditor || fields.length > 0,
+		hasCard: definition.attrs !== undefined,
 	};
 }
 
-/** 카드에 보일 속성 값. 칸 하나면 값만, 여럿이면 `이름: 값`을 늘어놓는다. */
+/** 카드에 보일 속성 값. 칸 하나면 값만, 여럿이면 칸마다 `이름: 값`을 늘어놓고, 칸이 하나도 없으면 속성을 모두 적는다. */
 export function markSummary({ fields }: MarkForm, attrs: Readonly<Record<string, unknown>>): string {
+	if (fields.length === 0) return attrsSummary(attrs);
 	const shown = fields.filter(({ name }) => attrs[name] !== undefined && attrs[name] !== null);
 	if (fields.length === 1) return shown.map(({ name }) => String(attrs[name])).join("");
 	return attrsSummary(Object.fromEntries(shown.map(({ name }) => [name, attrs[name]])));

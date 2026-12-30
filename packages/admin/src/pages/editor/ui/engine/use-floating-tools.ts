@@ -10,7 +10,7 @@ export type FloatingTool =
 	| { kind: "link"; pos: number }
 	| { kind: "mark"; pos: number; type: string };
 
-/** 지금 고른 것에 맞는 도구. 커서가 링크나 고칠 것이 있는 맞춤 마크에 있으면 카드(링크가 먼저다), 글자를 골랐으면 막대다. */
+/** 지금 고른 것에 맞는 도구. 커서가 링크나 속성이 있는 맞춤 마크에 있으면 카드(링크가 먼저다), 글자를 골랐으면 막대다. */
 function toolFor(editor: Editor, hasCard: (type: string) => boolean): FloatingTool | null {
 	const { doc, selection } = editor.state;
 	const { empty, from, to } = selection;
