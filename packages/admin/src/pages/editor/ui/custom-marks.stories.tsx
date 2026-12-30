@@ -442,7 +442,12 @@ async function openCrowded(canvasElement: HTMLElement, body: HTMLElement) {
 	selectTextInEditor(canvasElement, "끝말");
 	const bar = await screen.findByRole("toolbar", { name: "글자 서식" });
 	await press("더 보기");
-	const list = within(await screen.findByRole("dialog", { name: "더 보기" }));
+	const popover = await screen.findByRole("dialog", { name: "더 보기" });
+	// 초점이 창으로 옮겨 오기 전에 누른 Escape는 본문이 받아 막대째 닫는다.
+	await waitFor(() => {
+		if (!popover.contains(document.activeElement)) throw new Error("더 보기 창에 초점이 없다");
+	});
+	const list = within(popover);
 	const column = (body.parentElement as Element).getBoundingClientRect();
 	const { left, right } = bar.getBoundingClientRect();
 	const buttons = [...within(bar).getAllByRole("button"), ...list.getAllByRole("button")];
