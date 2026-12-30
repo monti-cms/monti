@@ -90,7 +90,11 @@ const preview: Preview = {
 		const allowed = options.allowConsoleError ?? [];
 		const unexpected = capturedErrors.filter(
 			(message) =>
-				!allowed.some((pattern) => (typeof pattern === "string" ? message.includes(pattern) : pattern.test(message))),
+				!allowed.some((pattern) =>
+					typeof pattern === "string"
+						? message.includes(pattern)
+						: new RegExp(pattern.source, pattern.flags).test(message),
+				),
 		);
 		restoreConsoleError?.();
 		if (unexpected.length > 0) {
