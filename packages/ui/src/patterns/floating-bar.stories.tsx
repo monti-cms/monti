@@ -172,7 +172,7 @@ export const FormattingAndLinkBar: Story = {
 const editMark = fn();
 const removeMark = fn();
 
-function MarkDemo({ name, value }: { name: string; value?: string }) {
+function MarkDemo({ name, value, onEdit }: { name: string; value?: string; onEdit?: () => void }) {
 	const [mark, setMark] = useState<HTMLElement | null>(null);
 	return (
 		<Paper label={`마크 카드 · ${name}`}>
@@ -188,7 +188,7 @@ function MarkDemo({ name, value }: { name: string; value?: string }) {
 					icon={value ? TextSelect : Highlighter}
 					name={name}
 					value={value}
-					onEdit={editMark}
+					onEdit={onEdit}
 					onRemove={removeMark}
 				/>
 			</Anchored>
@@ -202,8 +202,9 @@ export const MarkCards: Story = {
 	name: "마크 카드",
 	render: () => (
 		<div className="flex flex-col gap-4">
-			<MarkDemo name="툴팁" value={LONG_VALUE} />
-			<MarkDemo name="색" />
+			<MarkDemo name="툴팁" value={LONG_VALUE} onEdit={editMark} />
+			<MarkDemo name="색" onEdit={editMark} />
+			<MarkDemo name="언급" value="target: monti" />
 		</div>
 	),
 	play: async ({ userEvent }) => {
@@ -218,5 +219,10 @@ export const MarkCards: Story = {
 
 		const plain = screen.getByRole("toolbar", { name: "색" });
 		await expect(plain.querySelector('[data-slot="mark-card-value"]')).toBeNull();
+		const buttonsOf = (name: string) =>
+			within(screen.getByRole("toolbar", { name }))
+				.getAllByRole("button")
+				.map((each) => each.getAttribute("aria-label"));
+		await expect([buttonsOf("색"), buttonsOf("언급")]).toEqual([["수정", "제거"], ["제거"]]);
 	},
 };

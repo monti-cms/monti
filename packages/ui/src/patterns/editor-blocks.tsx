@@ -126,7 +126,8 @@ function CardText({ slot, soft = false, children }: { slot: string; soft?: boole
 }
 
 interface CardEditsProps {
-	edit: string;
+	/** 수정 버튼의 이름. 없으면 버튼을 두지 않는다. */
+	edit?: string;
 	remove: string;
 	removeIcon: LucideIcon;
 	onEdit?: () => void;
@@ -137,9 +138,11 @@ interface CardEditsProps {
 function CardEdits({ edit, remove, removeIcon, onEdit, onRemove }: CardEditsProps) {
 	return (
 		<>
-			<FloatingBarButton label={edit} onClick={onEdit}>
-				<Icon icon={Pencil} />
-			</FloatingBarButton>
+			{edit ? (
+				<FloatingBarButton label={edit} onClick={onEdit}>
+					<Icon icon={Pencil} />
+				</FloatingBarButton>
+			) : null}
 			<FloatingBarButton label={remove} onClick={onRemove}>
 				<Icon icon={removeIcon} />
 			</FloatingBarButton>
@@ -213,7 +216,8 @@ export interface MarkCardProps {
 	name: string;
 	/** 지금 속성 값. 보일 값이 없으면 비운다. */
 	value?: string;
-	onEdit: () => void;
+	/** 속성을 고치기. 없으면 수정 버튼을 두지 않는다. */
+	onEdit?: () => void;
 	onRemove: () => void;
 	labels?: Partial<MarkCardLabels>;
 }
@@ -232,7 +236,13 @@ export function MarkCard({ icon, name, value, onEdit, onRemove, labels }: MarkCa
 					</CardText>
 				) : null}
 			</span>
-			<CardEdits edit={text.edit} remove={text.remove} removeIcon={Eraser} onEdit={onEdit} onRemove={onRemove} />
+			<CardEdits
+				edit={onEdit && text.edit}
+				remove={text.remove}
+				removeIcon={Eraser}
+				onEdit={onEdit}
+				onRemove={onRemove}
+			/>
 		</FloatingBar>
 	);
 }
