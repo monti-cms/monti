@@ -6,7 +6,7 @@ import type { BivariantComponent } from "./editor-block-view.ts";
 /** 맞춤 마크의 속성을 직접 고치는 컴포넌트(`Editor`)가 받는 props. */
 export interface EditorMarkEditorProps<TAttrs = Record<string, unknown>> {
 	type: string;
-	/** 지금 속성. 아직 걸지 않았으면 필수 속성을 빈 값으로 채운 것이고, 자동으로 채울 수 없는 안쪽 객체 · 목록은 빠져 있다. 이미 걸린 것도 전에 저장한 글이면 모자랄 수 있다. */
+	/** 지금 속성. 아직 걸지 않았으면 필수 속성을 빈 값으로 채운 것이고, 자동으로 채울 수 없는 안쪽 객체 · 목록은 빠져 있다. 이미 걸린 속성이 정의에 맞지 않으면 그 속성도 빠진다. */
 	attrs: Partial<TAttrs>;
 	/** 고치는 글자 전체에 이 마크가 걸려 있는지. */
 	active: boolean;
@@ -27,7 +27,7 @@ export interface EditorMarkConfig<TAttrs = Record<string, unknown>> {
 	icon?: LucideIcon;
 	/** 말풍선, `더 보기` 항목, 카드에 쓰는 이름. 없으면 마크의 `type`이다. */
 	label?: string;
-	/** 자동 폼 대신 쓰는 속성 편집 UI. 그리지 못하면 자동 폼이 대신한다. */
+	/** 자동 폼 대신 쓰는 속성 편집 UI. 그리지 못하면 자동 폼이 대신한다. 속성 정의가 없는 마크에서는 쓰지 않는다. */
 	Editor?: ComponentType<EditorMarkEditorProps<TAttrs>>;
 }
 

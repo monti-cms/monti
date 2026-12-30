@@ -32,9 +32,11 @@ describe("맞춤 마크를 고치는 방법", () => {
 		});
 	});
 
-	it("회귀: 전용 `Editor`가 있으면 어떤 마크든 걸고 고칠 수 있다", () => {
-		expect(Object.values(waysOf(true)).map(([, canAdd, canEdit]) => [canAdd, canEdit])).toEqual(
-			Object.keys(definitions).map(() => [true, true]),
+	it("회귀: 전용 `Editor`가 있으면 속성이 있는 어떤 마크든 걸고 고칠 수 있고, 속성 정의가 없는 마크는 그대로 켜고 끄기만 한다", () => {
+		const { toggle, ...others } = waysOf(true);
+		expect(toggle).toEqual(["none", true, false]);
+		expect(Object.values(others).map(([, canAdd, canEdit]) => [canAdd, canEdit])).toEqual(
+			Object.keys(others).map(() => [true, true]),
 		);
 	});
 

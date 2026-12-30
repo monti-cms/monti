@@ -70,7 +70,7 @@ export const editorMarks: EditorMarkConfigsFor<typeof marks> = {
 
 `icon` is a [Lucide](https://lucide.dev) icon component; add `lucide-react` to the site to import one. `EditorMarkConfigsFor` accepts only your mark names when `marks` keeps its literal `type`s (`as const satisfies readonly MarkDefinition[]`).
 
-`Editor` replaces the form, in the formatting bar and in the card:
+`Editor` replaces the form, in the formatting bar and in the card. A mark without `attrs` toggles even if it has one:
 
 ```tsx
 export const editorMarks: EditorMarkConfigsFor<typeof marks> = {
@@ -94,7 +94,7 @@ export const editorMarks: EditorMarkConfigsFor<typeof marks> = {
 
 | Prop (`EditorMarkEditorProps`) | |
 |---|---|
-| `type`, `attrs` | The mark and its attributes. Before the mark is applied, required attributes are blank, and nested objects and lists are missing, so every attribute is typed as optional (`Partial`): check it before use, as in `attrs.target?.id` |
+| `type`, `attrs` | The mark and its attributes. Before the mark is applied, required attributes are blank, and nested objects and lists are missing. A stored attribute that does not match the schema is missing too. So every attribute is typed as optional (`Partial`): check it before use, as in `attrs.target?.id` |
 | `active` | Whether all of the text being edited has the mark |
 | `apply(patch)` | Applies the mark, or changes only the attributes in `patch` (`undefined` removes one). Returns `false` and changes nothing when any piece of the text would not match the schema. The window stays open, and each call is one undo step |
 | `remove()` | Removes the mark and closes the window |

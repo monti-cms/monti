@@ -70,7 +70,7 @@ export const editorMarks: EditorMarkConfigsFor<typeof marks> = {
 
 `icon`은 [Lucide](https://lucide.dev) 아이콘 컴포넌트다. 가져오려면 사이트에 `lucide-react`를 설치한다. `marks`가 `type`의 글자를 그대로 지니면(`as const satisfies readonly MarkDefinition[]`) `EditorMarkConfigsFor`는 그 마크 이름만 받는다.
 
-`Editor`는 서식 막대와 카드에서 폼 대신 선다.
+`Editor`는 서식 막대와 카드에서 폼 대신 선다. `attrs`가 없는 마크는 `Editor`가 있어도 켜지고 꺼지기만 한다.
 
 ```tsx
 export const editorMarks: EditorMarkConfigsFor<typeof marks> = {
@@ -94,7 +94,7 @@ export const editorMarks: EditorMarkConfigsFor<typeof marks> = {
 
 | prop (`EditorMarkEditorProps`) | |
 |---|---|
-| `type`, `attrs` | 마크와 그 속성. 아직 걸지 않았으면 필수 속성은 빈 값이고, 안쪽 객체와 목록은 빠져 있다. 그래서 속성은 모두 없을 수 있는 타입(`Partial`)이므로 `attrs.target?.id`처럼 확인하고 읽는다 |
+| `type`, `attrs` | 마크와 그 속성. 아직 걸지 않았으면 필수 속성은 빈 값이고, 안쪽 객체와 목록은 빠져 있다. 저장된 속성이 스키마에 맞지 않으면 그 속성도 빠져 있다. 그래서 속성은 모두 없을 수 있는 타입(`Partial`)이므로 `attrs.target?.id`처럼 확인하고 읽는다 |
 | `active` | 고치는 글자 전체에 마크가 걸려 있는지 |
 | `apply(patch)` | 마크를 걸거나 `patch`에 있는 속성만 바꾼다(`undefined`면 뺀다). 글자 조각 하나라도 스키마에 맞지 않으면 아무것도 바꾸지 않고 `false`를 돌려준다. 창은 열린 채이고, 한 번 부를 때마다 되돌리기 한 번이다 |
 | `remove()` | 마크를 빼고 창을 닫는다 |

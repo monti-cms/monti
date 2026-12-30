@@ -632,3 +632,74 @@ export const RegressionCardWithoutEdit: Story = {
 		expect(attrsOf(await findDrawn(body, "people", "부른 이름"))).toEqual({ target: { id: "monti" } });
 	},
 };
+
+const toggles = bodyScene([line("p-1", "켜고 끌 글")], [], {
+	site: {
+		marks: [{ type: "highlight" }, ...FILLERS, { type: "marker" }],
+		components,
+		editorMarks: {
+			highlight: { label: "형광펜", Editor: Swatches },
+			marker: { label: "굵은 펜", Editor: Swatches },
+		} as EditorMarkConfigs,
+	},
+});
+
+export const RegressionToggleWithEditor: Story = {
+	name: "회귀: 속성 정의가 없는 마크는 Editor를 등록했어도 서식 막대와 `더 보기`에서 누르는 즉시 켜지고 꺼진다",
+	render: toggles.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const marksNow = async () => (await saveBody(canvasElement, toggles))[0]?.content?.[0];
+		received = null;
+		selectTextInEditor(canvasElement, "켜고");
+		await press("형광펜");
+		await findDrawn(body, "highlight", "켜고");
+		await press("더 보기");
+		await findWindow("더 보기");
+		await press("굵은 펜");
+		await focusReturns(body);
+		await noWindow();
+		expect(received).toBeNull();
+		expect(await marksNow()).toEqual(text("켜고", [{ type: "highlight" }, { type: "marker" }]));
+
+		selectTextInEditor(canvasElement, "켜고");
+		await userEvent.click(await screen.findByRole("button", { name: "형광펜", pressed: true }));
+		await waitFor(() => expect(body.querySelector('[data-mark="highlight"]')).toBeNull());
+		expect([screen.queryByRole("dialog"), received]).toEqual([null, null]);
+	},
+};
+
+/** 정의가 바뀌기 전에 저장해 필수 `id`가 빠진 마크. */
+const OLD_MENTION = { type: "mention", target: {}, extra: "keep" };
+const Mention = ({ attrs, apply }: EditorMarkEditorProps<{ target: { id: string } }>) => (
+	<button type="button" onClick={() => apply({ target: { id: "monti" } })}>
+		{attrs.target ? `지금 ${attrs.target.id.trim()}` : "아직 없음"}
+	</button>
+);
+const oldMention = bodyScene(
+	[{ id: "p-1", type: "paragraph", content: [text("부른", [OLD_MENTION]), text(" 이름")] }],
+	[],
+	{ site: { marks, components, editorMarks: { mention: { label: "언급", Editor: Mention } } as EditorMarkConfigs } },
+);
+
+export const RegressionOldAttrs: Story = {
+	name: "회귀: 저장된 속성이 정의에 맞지 않으면 Editor는 그 속성을 없는 것으로 받아 그대로 열리고, 고치면 스키마에 없는 속성은 남는다",
+	render: oldMention.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await putCaret(await findDrawn(body, "mention", "부른"));
+		await findCard("언급");
+		await press("수정");
+		await userEvent.click(await screen.findByRole("button", { name: "아직 없음" }));
+		await screen.findByRole("button", { name: "지금 monti" });
+		expect(attrsOf(drawn(body, "mention", "부른"))).toEqual({ target: { id: "monti" }, extra: "keep" });
+		pressEscape();
+		await focusReturns(body);
+
+		await press("되돌리기");
+		await waitFor(() => expect(attrsOf(drawn(body, "mention", "부른"))).toEqual({ target: {}, extra: "keep" }));
+		selectTextInEditor(canvasElement, "부른");
+		await press("언급");
+		expect((await findWindow("언급")).textContent).toBe("아직 없음");
+	},
+};
