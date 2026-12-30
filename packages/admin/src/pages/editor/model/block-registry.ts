@@ -53,6 +53,12 @@ function withKnownChildren(definitions: ReadonlyMap<string, BlockDefinition>): M
 	);
 }
 
+export type BlockDefinitions = ReadonlyMap<string, BlockDefinition>;
+
+/** 사이트가 등록한 정의 모두, `type`으로 찾게. 편집기가 전용 노드로 다루지 않는 것도 붙여넣을 때 속성을 검사한다. */
+export const blockDefinitions = (definitions: readonly BlockDefinition[] = []): BlockDefinitions =>
+	new Map(definitions.filter(({ type }) => !isBuiltInBlock(type)).map((each) => [each.type, each]));
+
 /** 정의 목록을 편집기가 쓸 묶음으로 바꾼다. 같은 `type`이면 core처럼 뒤 정의를 쓴다. */
 export function blockRegistry(definitions: readonly BlockDefinition[] = []): BlockRegistry {
 	const usable = definitions.filter(({ type }) => isUsableType(type));

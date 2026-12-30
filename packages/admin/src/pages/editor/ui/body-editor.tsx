@@ -6,7 +6,7 @@ import type { Block, Doc } from "../../../data/types.ts";
 import { usePickMedia } from "../../../entities/media/ui/media-workspace.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useSiteBlocks } from "../../../shared/lib/site-blocks.ts";
-import { type BlockRegistry, blockRegistry, schemaKeyOf } from "../model/block-registry.ts";
+import { type BlockRegistry, blockDefinitions, blockRegistry, schemaKeyOf } from "../model/block-registry.ts";
 import { docToTiptap, tiptapToDoc } from "../model/doc-adapter.ts";
 import type { TiptapDoc } from "../model/tiptap-json.ts";
 import { previewDoc, type RemovedBlockStatus } from "../model/translation-model.ts";
@@ -127,10 +127,12 @@ function BodySurface({
 	const slashItems = useMemo(() => buildSlashItems(m.editor.slash.items, registry), [m.editor.slash.items, registry]);
 	const slash = useSlashMenu(slashItems, host);
 
-	const live = useRef(registry);
-	live.current = registry;
-	const extensions = useMemo(() => createEditorExtensions(m, live.current), [m]);
-	const pasting = useMemo(() => pasteRules(start, () => live.current), [start]);
+	const opened = useRef(registry);
+	const extensions = useMemo(() => createEditorExtensions(m, opened.current), [m]);
+	const { blocks } = useSiteBlocks();
+	const live = useRef(blocks);
+	live.current = blocks;
+	const pasting = useMemo(() => pasteRules(start, () => blockDefinitions(live.current)), [start]);
 	const content = useRef<TiptapDoc>(null);
 	content.current ??= docToTiptap(doc, registry);
 	const swallowClickRef = useRef(false);
@@ -139,6 +141,8 @@ function BodySurface({
 		extensions,
 		content: content.current,
 		editable: !readOnly,
+		// 기본 스타일은 `editor.css`에 있다. 끼워 넣으면 고칠 수 없는 요소의 공백 규칙이 사이트 컴포넌트의 것을 덮는다.
+		injectCSS: false,
 		editorProps: {
 			...pasting,
 			scrollThreshold: CARET_ROOM,

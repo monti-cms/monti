@@ -1,7 +1,7 @@
 import { Fragment, type Node as ProseMirrorNode, Slice } from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import type { EditorProps, EditorView } from "@tiptap/pm/view";
-import type { BlockRegistry } from "../../model/block-registry.ts";
+import type { BlockDefinitions } from "../../model/block-registry.ts";
 import { pastedLink } from "../../model/link-input.ts";
 import { safePastedImageUrl } from "../../model/media-refs.ts";
 import { blockSpot, bodyEnd, isInlineOnly } from "./block-edits.ts";
@@ -60,12 +60,12 @@ function linkSelection({ state, dispatch }: EditorView, text: string): boolean {
 }
 
 /**
- * 본문에 붙여넣고 끌어 놓을 때의 규칙. 파일은 피커 없이 그 자리에 올린다. 표 칸 · 코드 블록 · 각주에서는 파일을 받지 않는다. `registry`는
- * 붙여넣는 때의 맞춤 블록 정의를 준다.
+ * 본문에 붙여넣고 끌어 놓을 때의 규칙. 파일은 피커 없이 그 자리에 올린다. 표 칸 · 코드 블록 · 각주에서는 파일을 받지 않는다. `definitions`는
+ * 붙여넣는 때의 사이트의 맞춤 블록 정의를 준다.
  */
 export function pasteRules(
 	upload: (view: EditorView, files: readonly File[], pos: number) => void,
-	registry: () => BlockRegistry,
+	definitions: () => BlockDefinitions,
 ): EditorProps {
 	const place = (view: EditorView, files: readonly File[], at: number) => {
 		const { image } = view.state.schema.nodes;
@@ -81,7 +81,7 @@ export function pasteRules(
 			if (parent.type.name === "footnote" || (parent.type.name === "tableCell" && !isTable)) {
 				return inlineSlice(slice, parent);
 			}
-			return dropUnsavable(slice, $from, registry());
+			return dropUnsavable(slice, $from, definitions());
 		},
 		handlePaste: (view, event) => {
 			const files = [...(event.clipboardData?.files ?? [])];

@@ -25,7 +25,9 @@ const CONTENT = "[data-node-view-content]";
 function lockAround(root: Element, content: Element | null): void {
 	for (const child of root.children) {
 		if (child === content) continue;
-		if (!content || !child.contains(content)) child.setAttribute("contenteditable", "false");
+		const holdsContent = child.contains(content) && content !== null;
+		child.toggleAttribute("data-monti-locked", !holdsContent);
+		if (!holdsContent) child.setAttribute("contenteditable", "false");
 		else {
 			child.removeAttribute("contenteditable");
 			lockAround(child, content);
@@ -103,6 +105,7 @@ export function CustomBlockView({ editor, node, getPos, selected }: ReactNodeVie
 			<BlockBox selected={selected && !readOnly} pointable={isLeaf && !readOnly} onMouseDown={press}>
 				<div
 					ref={chrome}
+					data-monti-site=""
 					onClickCapture={(event) => {
 						// 고치는 중에 컴포넌트 안의 링크가 관리자 화면을 떠나지 않게 한다.
 						if (!readOnly && event.target instanceof Element && event.target.closest("a[href]")) event.preventDefault();

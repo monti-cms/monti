@@ -55,8 +55,8 @@ function customNode(registry: BlockRegistry, custom: CustomBlock) {
 			// 글을 담는 블록은 사이트가 `<p>` · `<h2>` 안에 그릴 수 있어 편집 칸도 `span`이다.
 			return ReactNodeViewRenderer(CustomBlockView, custom.holds === "text" ? { contentDOMElementTag: "span" } : {});
 		},
-		addKeyboardShortcuts() {
-			return wholeBlockKeys(this.editor as Editor, name);
+		addProseMirrorPlugins() {
+			return [wholeBlockKeys(this.editor as Editor, name)];
 		},
 	});
 }

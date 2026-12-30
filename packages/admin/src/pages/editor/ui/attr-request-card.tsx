@@ -21,6 +21,8 @@ export function AttrRequestCard({
 	const m = useMessages().editor.custom;
 	const [attrs, setAttrs] = useState(() => initialAttrs(custom).attrs);
 	const [errors, setErrors] = useState<AttrErrors | null>(null);
+	/** 거절된 제출의 횟수. 같은 오류로 다시 거절돼도 초점과 알림이 다시 간다. */
+	const [refusals, setRefusals] = useState(0);
 	const [form, setForm] = useState<HTMLFormElement | null>(null);
 	const cancel = () => {
 		onClose();
@@ -36,6 +38,10 @@ export function AttrRequestCard({
 		requestAnimationFrame(() => form.querySelector<HTMLElement>("input, textarea, button")?.focus());
 	}, [form]);
 
+	useEffect(() => {
+		if (refusals > 0) form?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+	}, [form, refusals]);
+
 	const change = (name: string, value: unknown) => {
 		const next = changeAttrs(custom, attrs, { [name]: value }, m);
 		setAttrs(next.attrs);
@@ -46,7 +52,10 @@ export function AttrRequestCard({
 		event.stopPropagation();
 		const next = changeAttrs(custom, attrs, {}, m);
 		setErrors(next.errors);
-		if (next.errors) return;
+		if (next.errors) {
+			setRefusals((was) => was + 1);
+			return;
+		}
 		onClose();
 		onSubmit(next.attrs);
 	};
@@ -66,6 +75,13 @@ export function AttrRequestCard({
 				>
 					<p className="m-0 truncate font-semibold text-type-body">{custom.type}</p>
 					<AttrFields fields={attrFields(custom)} attrs={attrs} errors={errors} onChange={change} />
+					{refusals > 0 && errors ? (
+						<p key={refusals} role="alert" className="sr-only">
+							{Object.entries(errors)
+								.flatMap(([name, reason]) => (name ? `${name}: ${reason}` : []))
+								.join(", ")}
+						</p>
+					) : null}
 					<div className="flex justify-end">
 						<Button type="submit" variant="primary" size="sm">
 							{m.insert}

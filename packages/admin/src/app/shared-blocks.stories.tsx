@@ -8,6 +8,7 @@ import { callout } from "../fixtures/custom-blocks.ts";
 import { createStoryServer, type StoryServer } from "../fixtures/story-http-server.ts";
 import { ENTRY_ID, seedFixtures } from "../pages/editor/ui/story-fixtures.ts";
 import { findBody, line, press, putCaret, slash, text } from "../pages/editor/ui/story-harness.tsx";
+import { useSiteBlocks } from "../shared/lib/site-blocks.ts";
 import { ReadingDoc } from "../shared/ui/reading-doc.tsx";
 import { MontiAdmin, type MontiAdminProps } from "./monti-admin.tsx";
 
@@ -55,9 +56,10 @@ const overrides = {
 
 function ReadingView({ context }: AdminPluginEditorViewProps) {
 	const body = context.draft?.body;
+	const { marks: shared } = useSiteBlocks();
 	return body ? (
 		<>
-			<section aria-label="기본">
+			<section aria-label="기본" data-marks={shared?.map(({ type }) => type).join()}>
 				<ReadingDoc doc={body} />
 			</section>
 			<section aria-label="오버라이드">
@@ -152,7 +154,9 @@ export const SharesSiteComponents: StoryObj<typeof meta> = {
 				root.querySelector("a")?.target,
 			];
 		};
-		await screen.findByRole("region", { name: "기본" });
+		const plain = await screen.findByRole("region", { name: "기본" });
+		// ADM-APP-64.3
+		expect(plain.dataset.marks).toBe("color");
 		// ADM-APP-64.3
 		expect([read("기본"), read("오버라이드")]).toEqual([
 			["새 블록", "red", "site", undefined, "_blank"],

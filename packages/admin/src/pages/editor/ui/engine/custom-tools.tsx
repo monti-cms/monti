@@ -18,6 +18,7 @@ import { removeBlock } from "./block-edits.ts";
 import { blockBox } from "./block-spots.ts";
 import { editBody, setBlockAttrs, typeBlockAttr, useBodyHost } from "./body-host.tsx";
 import { activeCustom, customAround } from "./custom-edits.ts";
+import { useBarPlace } from "./use-bar-place.ts";
 
 type Attrs = Readonly<Record<string, unknown>>;
 
@@ -77,6 +78,7 @@ export function CustomTools({ editor }: { editor: Editor }) {
 	useEditorState({ editor, selector: ({ transactionNumber }) => transactionNumber });
 	const active = activeCustom(editor.state);
 	const custom = active && registry.get(customNodeOf(active.node.type.name)?.type ?? "");
+	const [placement, barRef] = useBarPlace(editor, active?.pos ?? null);
 	if (!useTouched(editor) || !active || !custom) return null;
 	const { pos, node } = active;
 	const outer = customAround(editor.state.doc.resolve(pos));
@@ -88,35 +90,37 @@ export function CustomTools({ editor }: { editor: Editor }) {
 	return (
 		<Anchored anchor={{ spot: () => blockBox(editor.view, pos), context: editor.view.dom }} place="over-box">
 			<div className="pointer-events-auto">
-				<BlockBarPlace placement="above">
-					<FloatingBar label={custom.type}>
-						<span className="max-w-48 truncate ps-2 pe-1 text-ink-soft text-type-label">{custom.type}</span>
-						{outer ? (
-							<FloatingBarButton label={m.outer} onClick={() => editor.commands.setNodeSelection(outer.pos)}>
-								<Icon icon={CornerLeftUp} />
-							</FloatingBarButton>
-						) : null}
-						{attrFields(custom).length > 0 ? (
+				<BlockBarPlace placement={placement}>
+					<div ref={barRef}>
+						<FloatingBar label={custom.type}>
+							<span className="max-w-48 truncate ps-2 pe-1 text-ink-soft text-type-label">{custom.type}</span>
+							{outer ? (
+								<FloatingBarButton label={m.outer} onClick={() => editor.commands.setNodeSelection(outer.pos)}>
+									<Icon icon={CornerLeftUp} />
+								</FloatingBarButton>
+							) : null}
+							{attrFields(custom).length > 0 ? (
+								<FloatingBarButton
+									label={m.edit}
+									trigger={(button) => (
+										<Popover key={String(node.attrs.blockId)} trigger={button} title={custom.type} size="md">
+											<LiveAttrs custom={custom} attrs={node.attrs.attrs ?? NO_ATTRS} onCommit={commit} />
+										</Popover>
+									)}
+								>
+									<Icon icon={Settings} />
+								</FloatingBarButton>
+							) : null}
+							<FloatingBarSeparator />
 							<FloatingBarButton
-								label={m.edit}
-								trigger={(button) => (
-									<Popover key={String(node.attrs.blockId)} trigger={button} title={custom.type} size="md">
-										<LiveAttrs custom={custom} attrs={node.attrs.attrs ?? NO_ATTRS} onCommit={commit} />
-									</Popover>
-								)}
+								label={m.remove}
+								tone="danger"
+								onClick={() => editBody(editor, (tr) => removeBlock(tr, pos), { scroll: false })}
 							>
-								<Icon icon={Settings} />
+								<Icon icon={Trash2} />
 							</FloatingBarButton>
-						) : null}
-						<FloatingBarSeparator />
-						<FloatingBarButton
-							label={m.remove}
-							tone="danger"
-							onClick={() => editBody(editor, (tr) => removeBlock(tr, pos), { scroll: false })}
-						>
-							<Icon icon={Trash2} />
-						</FloatingBarButton>
-					</FloatingBar>
+						</FloatingBar>
+					</div>
 				</BlockBarPlace>
 			</div>
 		</Anchored>

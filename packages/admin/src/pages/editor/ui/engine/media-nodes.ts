@@ -55,8 +55,8 @@ function mediaNode(type: MediaBlockType) {
 		addNodeView() {
 			return ReactNodeViewRenderer(type === "image" ? ImageView : FileView);
 		},
-		addKeyboardShortcuts() {
-			return wholeBlockKeys(this.editor as Editor, type);
+		addProseMirrorPlugins() {
+			return [wholeBlockKeys(this.editor as Editor, type)];
 		},
 	});
 }

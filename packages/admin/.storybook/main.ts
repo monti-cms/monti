@@ -18,7 +18,7 @@ const config: StorybookConfig = {
 	viteFinal(viteConfig) {
 		viteConfig.plugins = [...(viteConfig.plugins ?? []), tailwindcss()];
 		// 본문 편집기가 하위 경로로 가져오는 꾸러미와 주소를 만드는 꾸러미, 목록의 가상 스크롤 꾸러미. 미리 묶지 않으면 첫 실행에서 새로 찾아 묶느라 스토리 테스트가 다시 시작된다.
-		const include = ["history", "model", "state", "tables", "view"].map((part) => `@tiptap/pm/${part}`);
+		const include = ["history", "keymap", "model", "state", "tables", "view"].map((part) => `@tiptap/pm/${part}`);
 		viteConfig.optimizeDeps = {
 			...viteConfig.optimizeDeps,
 			include: [

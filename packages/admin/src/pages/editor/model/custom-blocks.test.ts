@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import type { Block } from "../../../data/types.ts";
 import { badge, callout, math, siteBlocks, tabs } from "../../../fixtures/custom-blocks.ts";
-import { blockRegistry } from "./block-registry.ts";
+import { blockDefinitions, blockRegistry } from "./block-registry.ts";
 import { docToTiptap, tiptapToDoc } from "./doc-adapter.ts";
 import { isPastableBlock } from "./pasted-block.ts";
 import type { TiptapNode } from "./tiptap-json.ts";
@@ -84,7 +84,25 @@ describe("맞춤 블록 속성", () => {
 	});
 });
 
+describe("맞춤 블록 속성의 여러 줄 칸", () => {
+	it("자식이 없는 블록의 `source`만 여러 줄이고, 글이 하나뿐이어도 제목은 한 줄이다", () => {
+		expect([math, badge].map((definition) => attrFields(definition)[0]?.multiline ?? false)).toEqual([true, false]);
+	});
+});
+
 describe("맞춤 블록 변환", () => {
+	it("종류가 객체의 기본 이름(`__proto__` 등)과 같은 블록도 최상위와 안쪽에서 원형 그대로 왕복한다", () => {
+		const odd = (at: string) =>
+			["__proto__", "constructor", "toString"].map(
+				(type): Block => ({ id: `${at}-${type}`, type, attrs: { a: 1 }, content: [{ type: "text", text: "글" }] }),
+			);
+		const blocks: Block[] = [...odd("top"), { id: "call", type: "callout", children: odd("in") }];
+		const { nodes, blocks: back } = roundTrip(blocks, siteBlocks);
+		const raws = ["montiRawBlock", "montiRawBlock", "montiRawBlock"];
+		expect(typesIn(nodes)).toEqual([...raws, "customBlocks_callout", ...raws]);
+		expect(back).toEqual(blocks);
+	});
+
 	it("ADM-CBL-11 등록된 맞춤 블록이 전용 편집 노드로 docToTiptap과 tiptapToDoc을 손실 없이 왕복한다", () => {
 		const blocks: Block[] = [
 			{
@@ -158,9 +176,9 @@ describe("맞춤 블록 변환", () => {
 
 describe("맞춤 블록 붙여넣기", () => {
 	it("ADM-CBL-13 붙여넣기 검증은 삽입 위치 깊이를 더한 32단계 초과와 속성 · 예약 미디어 위반을 거절한다", () => {
-		const registry = blockRegistry(siteBlocks);
+		const definitions = blockDefinitions(siteBlocks);
 		const call = (attrs: Record<string, unknown>): Block => ({ id: "c", type: "callout", attrs, children: [p("c-p")] });
-		const accepts = (block: Block) => isPastableBlock(block, { registry, baseDepth: 15 });
+		const accepts = (block: Block) => isPastableBlock(block, { definitions, baseDepth: 15 });
 		// ADM-CBL-13.1
 		expect(
 			[nested(20), call({ tone: "loud" }), call({ mediaId: "x" }), call({ mediaIds: [UUID, "x"] })].map(accepts),
@@ -169,8 +187,28 @@ describe("맞춤 블록 붙여넣기", () => {
 		expect(accepts(call({ tone: "info", mediaId: UUID, mediaIds: [UUID] }))).toBe(true);
 	});
 
+	it("편집기가 전용 노드로 다루지 않는 정의(`children: []`)도 속성을 검사하고, 정의가 없는 종류는 받는다", () => {
+		const locked: BlockDefinition = {
+			type: "locked",
+			holds: "blocks",
+			children: [],
+			attrs: z.object({ level: z.number() }),
+		};
+		const definitions = blockDefinitions([callout, locked]);
+		const accepts = (type: string, attrs: Block["attrs"]) => isPastableBlock({ id: "a", type, attrs }, { definitions });
+		expect([
+			accepts("locked", { level: "높음" }),
+			accepts("locked", { level: 1 }),
+			accepts("unknown", { level: "높음" }),
+			accepts("unknown", { constructor: 1 }),
+		]).toEqual([false, true, true, true]);
+	});
+
 	it("깊이는 삽입 위치와 합쳐 꼭 32단계까지 받는다", () => {
-		const registry = blockRegistry([callout, tabs]);
-		expect([17, 18].map((depth) => isPastableBlock(nested(depth), { registry, baseDepth: 15 }))).toEqual([true, false]);
+		const definitions = blockDefinitions([callout, tabs]);
+		expect([17, 18].map((depth) => isPastableBlock(nested(depth), { definitions, baseDepth: 15 }))).toEqual([
+			true,
+			false,
+		]);
 	});
 });

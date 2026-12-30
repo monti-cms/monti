@@ -1,6 +1,7 @@
 import type { BlockRenderProps, RenderComponents } from "@monti-cms/render";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { z } from "zod";
 import type { Block } from "../../../data/types.ts";
 import { callout, siteBlocks } from "../../../fixtures/custom-blocks.ts";
 import { site, siteComponents } from "../../../fixtures/custom-components.tsx";
@@ -11,6 +12,7 @@ import {
 	EMPTY_PARAGRAPH,
 	editorScene,
 	findBody,
+	focusReturns,
 	isSaved,
 	line,
 	pasteHtml,
@@ -231,6 +233,7 @@ export const ManageRestrictedChildren: Story = {
 		await waitFor(() => {
 			if (tabsIn().length !== 2) throw new Error("자식이 아직 늘지 않았다");
 		});
+		await focusReturns(body);
 		await userEvent.keyboard("둘째 글");
 		await retype((await openAttrs("tab")).getByRole("textbox", { name: "label" }), "둘째");
 		await closeAttrs();
@@ -581,5 +584,165 @@ export const RegressionPasteBounds: Story = {
 		await findDrawn(body, "badge");
 		const badges = [...body.querySelectorAll('[data-site="badge"]')].map((each) => each.textContent);
 		expect([badges, body.textContent?.includes("너무 깊은 글")]).toEqual([["올바른 것"], false]);
+	},
+};
+
+const LONG = "앞 문단은 오른쪽 끝까지 글이 가득 차 있어서 막대가 위에 서면 글을 가린다. ".repeat(4).trim();
+
+/** 오른쪽 끝까지 찬 한 줄. */
+const FULL = LONG.slice(0, 60);
+
+/** 본문에서 막대와 겹치는 글을 품은 최상위 블록의 차례. */
+function coveredBlocks(body: HTMLElement): number[] {
+	const bar = document.querySelector('[data-slot="block-bar-place"]')?.getBoundingClientRect();
+	if (!bar) throw new Error("막대가 없다");
+	return [...body.children].flatMap((block, index) => {
+		const range = document.createRange();
+		const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+		while (walker.nextNode()) {
+			range.selectNodeContents(walker.currentNode);
+			const hit = [...range.getClientRects()].some(
+				(rect) =>
+					rect.width > 0 &&
+					rect.right > bar.left &&
+					rect.left < bar.right &&
+					rect.bottom > bar.top &&
+					rect.top < bar.bottom,
+			);
+			if (hit) return [index];
+		}
+		return [];
+	});
+}
+
+const crowded = bodyScene(
+	[
+		line("long-1", FULL),
+		{ id: "callout-1", type: "callout", attrs: { title: "제목" }, children: [line("c-1", "짧은 글")] },
+		line("long-2", FULL),
+		{ id: "callout-2", type: "callout", children: [line("c-2", LONG), line("c-3", "끝")] },
+		line("short-1", "짧은 앞 문단"),
+		line("banner-1", FULL, "banner"),
+		line("long-3", FULL),
+		line("banner-2", FULL, "banner"),
+		line("long-4", LONG),
+	],
+	[],
+	{ site },
+);
+
+export const RegressionBarKeepsTextVisible: Story = {
+	name: "회귀: 맞춤 블록의 막대는 앞뒤 문단을 가리지 않고, 제 글도 비킬 자리가 있으면 가리지 않는다",
+	render: crowded.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const covered: number[][] = [];
+		for (const index of [1, 3, 5, 7]) {
+			await putCaret(lineIn(body.children[index]));
+			await screen.findByRole("button", { name: "지우기" });
+			covered.push(coveredBlocks(body));
+		}
+		const middleOf = (box: DOMRect | undefined) => box && Math.round(box.top + box.height / 2);
+		const bar = document.querySelector('[data-slot="block-bar-place"]')?.getBoundingClientRect();
+		// 막대보다 낮은 블록에서는 세로 가운데에 선다.
+		expect(middleOf(bar)).toBe(middleOf(drawn(body.children[7] as HTMLElement, "banner")?.getBoundingClientRect()));
+		// 마지막 배너는 앞 문단도 제 줄도 가득 차 비킬 곳이 없다. 그때만 제 글에 겹친다.
+		expect(covered).toEqual([[], [], [], [7]]);
+	},
+};
+
+const Lines = ({ children, attrs }: BlockRenderProps<{ source?: string }>) => (
+	<div>
+		<div data-site="lines" className="whitespace-pre-line">
+			{attrs.source}
+		</div>
+		<div>{children}</div>
+	</div>
+);
+
+const SOURCE = "첫 줄\n둘째  줄";
+const spaced = bodyScene(
+	[
+		{ id: "math-1", type: "math", attrs: { source: SOURCE } },
+		{ id: "note-1", type: "note", attrs: { source: SOURCE }, children: [line("n-1", "안의  글")] },
+	],
+	[],
+	{
+		site: {
+			blocks: [...(site.blocks ?? []), { type: "note", holds: "blocks" }],
+			components: { ...siteComponents, note: Lines } as RenderComponents,
+		},
+	},
+);
+
+export const RegressionKeepsSiteWhitespace: Story = {
+	name: "회귀: 사이트 컴포넌트가 정한 줄바꿈과 공백이 편집기에서도 그대로 보인다",
+	render: spaced.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const shown = await Promise.all(["math", "lines"].map((name) => findDrawn(body, name)));
+		const styles = [...shown, lineIn(body.children[1])].map((each) => each && getComputedStyle(each).whiteSpace);
+		expect(styles).toEqual(["pre-wrap", "pre-line", "pre-wrap"]);
+	},
+};
+
+const consent = bodyScene([EMPTY_PARAGRAPH], [], {
+	site: {
+		blocks: [
+			{
+				type: "consent",
+				holds: "nothing",
+				attrs: z.object({
+					title: z.string().min(1),
+					agreed: z.boolean().refine((value) => value, "동의가 필요해요"),
+				}),
+			},
+		],
+	},
+});
+
+export const RegressionRefusedSubmit: Story = {
+	name: "회귀: 거절된 입력은 첫 오류 칸으로 초점을 옮겨 알리고, 켜고 끄는 속성의 오류도 보이며, 한 줄 칸은 Enter로 넣는다",
+	render: consent.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await putCaret(body.querySelector("p"));
+		await slash("consent");
+		const form = within(await screen.findByRole("form", { name: "consent" }));
+		const title = form.getByRole("textbox", { name: "title" });
+		const agreed = form.getByRole("switch", { name: "agreed" });
+		await userEvent.click(form.getByRole("button", { name: "넣기" }));
+		await waitFor(() => expect(title).toHaveFocus());
+		expect(form.getByRole("alert").textContent).toBe("title: 값을 입력해 주세요, agreed: 동의가 필요해요");
+
+		await userEvent.keyboard("약관{Enter}");
+		await waitFor(() => expect(agreed).toHaveFocus());
+		expect([agreed.getAttribute("aria-invalid"), form.queryByText("동의가 필요해요") !== null]).toEqual(["true", true]);
+
+		await userEvent.click(agreed);
+		await userEvent.click(title);
+		await userEvent.keyboard("{Enter}");
+		await waitFor(() => {
+			if (!body.querySelector('[data-monti-custom="consent"]')) throw new Error("블록이 들어가지 않았다");
+		});
+	},
+};
+
+const selected = bodyScene([{ id: "badge-1", type: "badge", attrs: { title: "배지" } }, EMPTY_PARAGRAPH], [], { site });
+
+export const RegressionComposingEscape: Story = {
+	name: "회귀: 한글을 조합하는 동안의 Escape는 고른 블록을 놓지 않는다",
+	render: selected.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await pick(await findDrawn(body, "badge"));
+		await screen.findByRole("button", { name: "지우기" });
+		const isSelected = () => body.querySelector("[data-selected]") !== null;
+		const pressed = { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true };
+		body.dispatchEvent(new KeyboardEvent("keydown", { ...pressed, isComposing: true }));
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		expect(isSelected()).toBe(true);
+		body.dispatchEvent(new KeyboardEvent("keydown", pressed));
+		await waitFor(() => expect(isSelected()).toBe(false));
 	},
 };

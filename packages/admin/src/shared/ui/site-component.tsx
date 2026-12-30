@@ -1,5 +1,5 @@
 import type { RenderComponents } from "@monti-cms/render";
-import { Component, type ComponentType, type ReactNode, Suspense } from "react";
+import { Component, type ComponentType, createContext, type ReactNode, Suspense, useContext } from "react";
 
 // 사이트가 준 컴포넌트를 관리자 화면에서 부르는 길. 오류를 던지거나 비동기인 컴포넌트가 화면 전체를 무너뜨리지 않게 한다.
 
@@ -35,11 +35,16 @@ class SiteBoundary extends Component<BoundaryProps, BoundaryState> {
 	}
 }
 
+/** 가장 가까운 틀이 그리지 못했을 때 대신 그리는 것. */
+const FailedContext = createContext<ReactNode>(null);
+
 /** 사이트 컴포넌트를 감싸는 틀. 그리지 못하면 `failed`를, 늦게 불러오는 동안은 `pending`을 대신 그린다. */
 export function SiteFrame({ pending, ...boundary }: BoundaryProps & { pending: ReactNode }) {
 	return (
 		<SiteBoundary {...boundary}>
-			<Suspense fallback={pending}>{boundary.children}</Suspense>
+			<FailedContext value={boundary.failed}>
+				<Suspense fallback={pending}>{boundary.children}</Suspense>
+			</FailedContext>
 		</SiteBoundary>
 	);
 }
@@ -47,8 +52,8 @@ export function SiteFrame({ pending, ...boundary }: BoundaryProps & { pending: R
 const checked = new WeakMap<object, SiteComponent>();
 
 /**
- * Promise를 돌려주는 컴포넌트가 오류를 던지게 한다. 브라우저의 React는 그런 컴포넌트를 끝없이 다시 부르므로 오류 경계가 받게 한다. 같은
- * 컴포넌트에는 늘 같은 것을 돌려줘 다시 그릴 때 새로 서지 않는다.
+ * Promise를 돌려주는 컴포넌트 자리에 틀(`SiteFrame`)의 `failed`를 그린다. 브라우저의 React는 그런 컴포넌트를 끝없이 다시 부르고 콘솔에
+ * 오류를 쌓으므로, Promise를 React에 넘기지 않는다. 같은 컴포넌트에는 늘 같은 것을 돌려줘 다시 그릴 때 새로 서지 않는다.
  */
 function syncOnly(site: SiteComponent): SiteComponent {
 	if (typeof site !== "function" || site.prototype?.isReactComponent) return site;
@@ -56,10 +61,11 @@ function syncOnly(site: SiteComponent): SiteComponent {
 	if (known) return known;
 	const render = site as (props: Record<string, unknown>) => ReactNode | Promise<ReactNode>;
 	const SyncOnly: SiteComponent = (props) => {
+		const failed = useContext(FailedContext);
 		const drawn = render(props);
 		if (!(drawn instanceof Promise)) return drawn;
 		drawn.catch(() => {});
-		throw new Error("비동기 컴포넌트는 관리자 화면에서 그릴 수 없습니다.");
+		return failed;
 	};
 	checked.set(site, SyncOnly);
 	return SyncOnly;

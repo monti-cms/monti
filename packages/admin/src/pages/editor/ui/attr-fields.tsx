@@ -46,10 +46,14 @@ function EnumInput({ field, value, error, onChange }: AttrInputProps) {
 }
 
 function AttrInput(props: AttrInputProps) {
-	const { field, value, onChange } = props;
+	const { field, value, error, onChange } = props;
 	if (field.kind === "enum") return <EnumInput {...props} />;
 	if (field.kind !== "boolean") return <TypedInput {...props} />;
-	return <Switch layout="row" label={field.name} checked={value === true} onCheckedChange={onChange} />;
+	return (
+		<Field error={error}>
+			<Switch layout="row" label={field.name} checked={value === true} onCheckedChange={onChange} />
+		</Field>
+	);
 }
 
 export interface AttrFieldsProps {

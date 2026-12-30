@@ -1,3 +1,4 @@
+import type { RenderComponents } from "@monti-cms/render";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect } from "storybook/test";
 import { fixturesOf } from "../../fixtures/scenarios.ts";
@@ -27,5 +28,43 @@ export const AllBlocks: StoryObj<typeof meta> = {
 		await expect(canvas.getByText("그림의 캡션")).toBeVisible();
 		await expect(canvasElement.querySelector("blockquote")).not.toBeNull();
 		await expect(canvasElement.querySelector("[data-monti-footnotes]")).not.toBeNull();
+	},
+};
+
+const broken = () => {
+	throw new Error("직접 준 컴포넌트의 오류");
+};
+const brokenOverrides = { quote: broken, note: broken } as RenderComponents;
+
+export const RegressionIsolatesOverrides: StoryObj<typeof meta> = {
+	name: "회귀: 직접 준 컴포넌트가 오류를 던져도 그 자리에 안의 글만 남고 나머지 본문은 그대로다",
+	// React는 오류 경계가 받은 오류도 콘솔에 적는다.
+	parameters: { layoutLint: { allowConsoleError: true } },
+	args: {
+		doc: {
+			blocks: [
+				{ id: "code", type: "codeBlock", content: [{ type: "text", text: "const a = 1;" }] },
+				{
+					id: "quote",
+					type: "quote",
+					children: [{ id: "q-1", type: "paragraph", content: [{ type: "text", text: "인용 글" }] }],
+				},
+				{
+					id: "p-1",
+					type: "paragraph",
+					content: [
+						{ type: "text", text: "멀쩡한 문단과 " },
+						{ type: "text", text: "표시한 글", marks: [{ type: "note" }] },
+					],
+				},
+			],
+		},
+		codeBlock: broken,
+		components: brokenOverrides,
+	},
+	play: async ({ canvasElement }) => {
+		const body = canvasElement.querySelector(".ma-reading");
+		await expect(body?.textContent).toBe("const a = 1;인용 글멀쩡한 문단과 표시한 글");
+		await expect(body?.querySelector("p:last-of-type")).toBeVisible();
 	},
 };

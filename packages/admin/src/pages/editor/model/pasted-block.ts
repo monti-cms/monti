@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Block } from "../../../data/types.ts";
-import { type BlockRegistry, NO_CUSTOM_BLOCKS } from "./block-registry.ts";
+import type { BlockDefinitions } from "./block-registry.ts";
 import { isSafeUrl } from "./editor-model.ts";
 import { type RawMark, safeRawMark } from "./inline-adapter.ts";
 import { isInline } from "./table-adapter.ts";
@@ -17,7 +17,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
 
 const isSavableAttr = ([name, value]: [string, unknown]): boolean =>
-	RESERVED_ATTRS[name]?.safeParse(value).success ?? true;
+	!Object.hasOwn(RESERVED_ATTRS, name) || RESERVED_ATTRS[name]?.safeParse(value).success === true;
 
 /** 붙여넣은 블록 속성에서 저장할 수 없는 미디어 id를 뺀다. 속성 묶음이 아니거나 남는 것이 없으면 `null`이다. */
 export function pastedBlockAttrs(raw: unknown): Record<string, unknown> | null {
@@ -42,17 +42,14 @@ function isSavableInline(node: unknown): boolean {
 const isOptionalList = (value: unknown, isValid: (each: unknown) => boolean): boolean =>
 	value === undefined || (Array.isArray(value) && value.every(isValid));
 
-/** 붙여넣을 곳: 등록된 맞춤 블록과, 감싼 블록의 단계 수. */
+/** 붙여넣을 곳: 사이트가 등록한 맞춤 블록 정의와, 감싼 블록의 단계 수. */
 export interface PastePlace {
-	registry?: BlockRegistry;
+	definitions?: BlockDefinitions;
 	baseDepth?: number;
 }
 
 /** 붙여넣은 블록을 본문에 넣어도 저장할 수 있는지: 종류와 id가 있고, 놓일 깊이와 안의 속성 · 글 · 자식이 모두 올바르다. */
-export function isPastableBlock(
-	raw: unknown,
-	{ registry = NO_CUSTOM_BLOCKS, baseDepth = 0 }: PastePlace = {},
-): raw is Block {
+export function isPastableBlock(raw: unknown, { definitions, baseDepth = 0 }: PastePlace = {}): raw is Block {
 	const depth = baseDepth + 1;
 	if (depth > MAX_DEPTH || !isRecord(raw)) return false;
 	const { type, id, attrs, content, children } = raw;
@@ -62,8 +59,8 @@ export function isPastableBlock(
 		typeof id === "string" &&
 		id !== "" &&
 		(attrs === undefined || (isRecord(attrs) && Object.entries(attrs).every(isSavableAttr))) &&
-		(registry.get(type)?.attrs?.safeParse(attrs ?? {}).success ?? true) &&
+		(definitions?.get(type)?.attrs?.safeParse(attrs ?? {}).success ?? true) &&
 		isOptionalList(content, isSavableInline) &&
-		isOptionalList(children, (child) => isPastableBlock(child, { registry, baseDepth: depth }))
+		isOptionalList(children, (child) => isPastableBlock(child, { definitions, baseDepth: depth }))
 	);
 }

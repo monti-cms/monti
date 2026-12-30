@@ -70,6 +70,10 @@ function containerToTiptap(type: string, block: Block, at: Opening): TiptapNode 
 	return { type, attrs: containerAttrs(block), content };
 }
 
+/** 표에 적힌 값만 찾는다. 종류 이름이 `constructor` 같은 객체의 기본 이름이어도 물려받은 것을 집지 않는다. */
+const ownValue = <T>(table: Readonly<Record<string, T>>, key: string): T | undefined =>
+	Object.hasOwn(table, key) ? table[key] : undefined;
+
 /** 목록 블록이 되는 TipTap 목록과 항목. */
 const LISTS: Record<string, { list: string; item: string }> = {
 	bulletList: { list: "bulletList", item: "listItem" },
@@ -114,7 +118,7 @@ function customBlockToTiptap(block: Block, at: Opening): TiptapNode {
 
 /** Monti 블록 하나를 TipTap 노드로 바꾼다. 미등록 블록, 비정상 표, 목록 밖의 항목은 `montiRawBlock`에 원형 그대로 보관한다. */
 function blockToTiptap(block: Block, at: Opening): TiptapNode {
-	const list = LISTS[block.type];
+	const list = ownValue(LISTS, block.type);
 	if (list) return listToTiptap(list, block, at);
 	switch (block.type) {
 		case "paragraph":
@@ -209,7 +213,7 @@ function tiptapNodeToBlock(node: TiptapNode, ids: BlockIds): Block | null {
 		return normalizeRawBlock(typeof blockId === "string" && blockId !== "" ? { ...raw, id: blockId } : raw, ids);
 	}
 	const id = ids.take(node.attrs?.blockId);
-	const container = CONTAINERS[node.type];
+	const container = ownValue(CONTAINERS, node.type);
 	if (container) return containerNodeToBlock(container, node, id, ids);
 	if (node.type === "image" || node.type === "file") return mediaNodeToBlock(node.type, node, id);
 	if (node.type === "table") return tableNodeToBlock(node, id);

@@ -274,7 +274,8 @@ export const WriteBelowLast: Story = {
 	render: ending.render,
 	play: async ({ canvasElement }) => {
 		const body = await findBody(canvasElement);
-		await within(body).findByAltText("강가");
+		// 그림이 다 실려 제 높이를 가진 뒤에 자리를 잰다.
+		await (await within(body).findByAltText<HTMLImageElement>("강가")).decode();
 		const { left, bottom } = (body.querySelector("[data-monti-image]") as HTMLElement).getBoundingClientRect();
 		await userEvent.pointer({
 			target: body,

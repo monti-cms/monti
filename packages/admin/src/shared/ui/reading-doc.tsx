@@ -98,7 +98,7 @@ export interface ReadingDocProps {
 
 /**
  * 읽기 전용 본문(미리보기, 휴지통 · 비교의 본문): render가 그리고 관리자 토큰으로 읽기 타이포를 입힌다. 사이트가 관리자에 준 컴포넌트를
- * 물려받고, 관리자의 안전한 그림 · 파일 · 링크 · 표와 여기에 직접 준 것이 차례로 앞선다.
+ * 물려받고, 관리자의 안전한 그림 · 파일 · 링크 · 표와 여기에 직접 준 것이 차례로 앞선다. 어느 것이든 그리지 못하면 그 블록만 안의 글로 남는다.
  */
 export function ReadingDoc({
 	doc,
@@ -111,17 +111,17 @@ export function ReadingDoc({
 	components: extra,
 }: ReadingDocProps) {
 	const { components: site } = useSiteBlocks();
-	const inherited = useMemo(() => guardedComponents(site), [site]);
 	const components = useMemo(
-		() => ({
-			...inherited,
-			...adminComponents,
-			...(paragraph ? { paragraph } : {}),
-			...(heading ? { heading } : {}),
-			...(codeBlock ? { codeBlock } : {}),
-			...extra,
-		}),
-		[inherited, paragraph, heading, codeBlock, extra],
+		() =>
+			guardedComponents({
+				...site,
+				...adminComponents,
+				...(paragraph ? { paragraph } : {}),
+				...(heading ? { heading } : {}),
+				...(codeBlock ? { codeBlock } : {}),
+				...extra,
+			}),
+		[site, paragraph, heading, codeBlock, extra],
 	);
 	return (
 		<div className="ma-reading">

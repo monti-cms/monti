@@ -53,7 +53,7 @@ function fieldOf(name: string, schema: z.core.$ZodType): AttrField | null {
 	return options.every((option) => typeof option === "string") ? { ...base, kind: "enum", options } : null;
 }
 
-/** 정의의 속성 칸들, 스키마에 적힌 차례로. 글 하나로 그리는 블록(`source`나 하나뿐인 글)은 여러 줄 칸이다. */
+/** 정의의 속성 칸들, 스키마에 적힌 차례로. 자식이 없는 블록의 `source`(수식 · 도표의 원본)만 여러 줄 칸이다. */
 export function attrFields({ attrs, holds }: BlockDefinition): AttrField[] {
 	if (!attrs) return [];
 	const { def } = unwrap(attrs).inner._zod;
@@ -62,9 +62,7 @@ export function attrFields({ attrs, holds }: BlockDefinition): AttrField[] {
 		RESERVED.has(name) ? [] : (fieldOf(name, schema) ?? []),
 	);
 	return fields.map((field) =>
-		holds === "nothing" && field.kind === "string" && (field.name === "source" || fields.length === 1)
-			? { ...field, multiline: true }
-			: field,
+		holds === "nothing" && field.kind === "string" && field.name === "source" ? { ...field, multiline: true } : field,
 	);
 }
 
