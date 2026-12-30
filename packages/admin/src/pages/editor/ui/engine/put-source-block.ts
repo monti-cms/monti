@@ -3,7 +3,7 @@ import type { Node as ProseMirrorNode, Schema } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import type { Block } from "../../../../data/types.ts";
-import type { BlockRegistry } from "../../model/block-registry.ts";
+import type { SiteRegistry } from "../../model/block-registry.ts";
 import { docToTiptap } from "../../model/doc-adapter.ts";
 import { bodyEnd } from "./block-edits.ts";
 import { blockIdsIn, newBlockId } from "./block-id.ts";
@@ -32,8 +32,8 @@ function positionOf(doc: ProseMirrorNode, id: string): number | null {
 }
 
 /** 원문 블록을 `id`를 붙인 편집기 노드로. 각주는 각주 자리 안의 각주 노드다. */
-function nodeOf(schema: Schema, registry: BlockRegistry, block: Block, id: string): ProseMirrorNode {
-	const json = docToTiptap({ blocks: [{ ...structuredClone(block), id }] }, registry);
+function nodeOf(schema: Schema, { blocks, marks }: SiteRegistry, block: Block, id: string): ProseMirrorNode {
+	const json = docToTiptap({ blocks: [{ ...structuredClone(block), id }] }, blocks, marks);
 	const [first, section] = json.content ?? [];
 	const node = block.type === "footnote" ? section?.content?.[0] : first;
 	return schema.nodeFromJSON(node);
@@ -70,7 +70,7 @@ function insertNew(tr: Transaction, node: ProseMirrorNode, afterBlockId: string 
 /** 원문 블록을 되돌리기 한 번으로 넣거나 덮어쓰고, 그 번역 블록의 `id`를 돌려준다. */
 export function putSourceBlock(
 	editor: Editor,
-	registry: BlockRegistry,
+	registry: SiteRegistry,
 	{ block, targetId, afterBlockId }: PutSource,
 ): string | null {
 	const { state } = editor;

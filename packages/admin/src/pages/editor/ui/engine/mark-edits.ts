@@ -1,20 +1,23 @@
 import { closeHistory } from "@tiptap/pm/history";
-import type { Mark, Node as ProseMirrorNode } from "@tiptap/pm/model";
-import type { EditorState, Transaction } from "@tiptap/pm/state";
+import type { Mark, MarkType, Node as ProseMirrorNode, Schema } from "@tiptap/pm/model";
+import type { EditorState, Selection, Transaction } from "@tiptap/pm/state";
 import { safeHref } from "../../model/editor-model.ts";
+import { customMarkName, customMarkOf, FORMAT_MARKS } from "../../model/mark-registry.ts";
+import { extraAttrsOf } from "../../model/tiptap-json.ts";
 
 /** 켜고 끄는 글자 서식. 링크는 서식이 아니라서 `서식 지우기`에 걸리지 않는다. */
-export type FormatMark = "bold" | "italic" | "underline" | "strike" | "code" | "sup" | "sub";
+export type FormatMark = (typeof FORMAT_MARKS)[number];
 
-const FORMATS: readonly FormatMark[] = ["bold", "italic", "underline", "strike", "code", "sup", "sub"];
+/** `서식 지우기`가 지우는 마크: 켜고 끄는 서식과 사이트의 맞춤 마크. */
+const clearable = (schema: Schema): MarkType[] =>
+	Object.values(schema.marks).filter(
+		({ name }) => (FORMAT_MARKS as readonly string[]).includes(name) || customMarkOf(name) !== null,
+	);
 
 /** 고른 글자에 지울 서식이 있는지. */
 export function hasFormat({ doc, schema, selection }: EditorState): boolean {
 	return selection.ranges.some(({ $from, $to }) =>
-		FORMATS.some((name) => {
-			const type = schema.marks[name];
-			return type !== undefined && doc.rangeHasMark($from.pos, $to.pos, type);
-		}),
+		clearable(schema).some((type) => doc.rangeHasMark($from.pos, $to.pos, type)),
 	);
 }
 
@@ -22,8 +25,56 @@ export function hasFormat({ doc, schema, selection }: EditorState): boolean {
 export function clearFormat(tr: Transaction): void {
 	closeHistory(tr);
 	for (const { $from, $to } of tr.selection.ranges) {
-		for (const name of FORMATS) tr.removeMark($from.pos, $to.pos, tr.doc.type.schema.marks[name]);
+		for (const type of clearable(tr.doc.type.schema)) tr.removeMark($from.pos, $to.pos, type);
 	}
+}
+
+type Attrs = Record<string, unknown>;
+
+/** 고른 글자 조각마다 `visit`을 부른다. */
+function eachSelectedText(
+	doc: ProseMirrorNode,
+	{ ranges }: Selection,
+	visit: (node: ProseMirrorNode, from: number, to: number) => void,
+): void {
+	for (const { $from, $to } of ranges) {
+		doc.nodesBetween($from.pos, $to.pos, (node, pos) => {
+			if (node.isText) visit(node, Math.max($from.pos, pos), Math.min($to.pos, pos + node.nodeSize));
+		});
+	}
+}
+
+/** 글자에 걸린 맞춤 마크 `type`의 속성. 걸리지 않았으면 `null`이다. */
+const customAttrsOf = (node: ProseMirrorNode, type: string): Attrs | null => {
+	const mark = node.marks.find((each) => each.type.name === customMarkName(type));
+	return mark ? (mark.attrs.attrs ?? {}) : null;
+};
+
+/** 고른 글자의 맞춤 마크. `active`는 고른 글자에 빠짐없이 걸렸는지, `attrs`는 그중 첫 속성이다. */
+export function selectedCustomMark(
+	{ doc, selection }: EditorState,
+	type: string,
+): { active: boolean; attrs: Attrs | null } {
+	const found: (Attrs | null)[] = [];
+	eachSelectedText(doc, selection, (node) => found.push(customAttrsOf(node, type)));
+	return { active: found.length > 0 && !found.includes(null), attrs: found.find((attrs) => attrs !== null) ?? null };
+}
+
+/** 고른 글자에 맞춤 마크를 건다. 이미 걸린 글자는 `patch`만 바꾼다. `undefined`면 그 속성이 빠진다. */
+export function applyCustomMark(tr: Transaction, type: string, patch: Readonly<Attrs>): void {
+	const mark = tr.doc.type.schema.marks[customMarkName(type)];
+	if (!mark) return;
+	closeHistory(tr);
+	eachSelectedText(tr.doc, tr.selection, (node, from, to) => {
+		const attrs = extraAttrsOf({ ...customAttrsOf(node, type), ...patch }, []);
+		tr.addMark(from, to, mark.create({ attrs }));
+	});
+}
+
+export function removeCustomMark(tr: Transaction, type: string): void {
+	const mark = tr.doc.type.schema.marks[customMarkName(type)];
+	closeHistory(tr);
+	for (const { $from, $to } of tr.selection.ranges) tr.removeMark($from.pos, $to.pos, mark);
 }
 
 /** 본문의 링크 하나. */

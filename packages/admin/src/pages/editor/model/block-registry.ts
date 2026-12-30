@@ -1,4 +1,6 @@
 import type { BlockDefinition } from "@monti-cms/core";
+import { decodeName, encodeName, isUsableName } from "./custom-names.ts";
+import type { MarkRegistry } from "./mark-registry.ts";
 
 // 사이트가 넘긴 맞춤 블록 정의에서 편집기가 다룰 수 있는 것만 고르고, 정의마다 겹치지 않는 편집 노드 이름을 준다.
 
@@ -33,8 +35,7 @@ const BUILT_IN_NODES: Readonly<Record<string, string | null>> = {
 
 export const isBuiltInBlock = (type: string): boolean => Object.hasOwn(BUILT_IN_NODES, type);
 
-const isUsableType = (type: unknown): type is string =>
-	typeof type === "string" && /^\S+$/.test(type) && !(type in Object.prototype) && !isBuiltInBlock(type);
+const isUsableType = (type: unknown): type is string => isUsableName(type) && !isBuiltInBlock(type);
 
 /** 허용 자식 중 편집기 노드가 있는 것만 남긴 정의들. 담을 수 있는 자식이 없어진 정의를 빼면 그것만 담던 정의도 빠진다. */
 function withKnownChildren(definitions: ReadonlyMap<string, BlockDefinition>): Map<string, BlockDefinition> {
@@ -68,9 +69,18 @@ export function blockRegistry(definitions: readonly BlockDefinition[] = []): Blo
 	return new Map([...known].map(([type, each]) => [type, { ...each, childOnly: isChild(type) }]));
 }
 
+/** 사이트가 등록한 맞춤 블록과 맞춤 마크. */
+export interface SiteRegistry {
+	blocks: BlockRegistry;
+	marks: MarkRegistry;
+}
+
 /** 편집기 스키마를 정하는 것만 담은 글. 같으면 편집기를 새로 만들지 않아도 된다. */
-export const schemaKeyOf = (registry: BlockRegistry): string =>
-	JSON.stringify([...registry.values()].map(({ type, holds, children }) => [type, holds, children ?? null]).sort());
+export const schemaKeyOf = ({ blocks, marks }: SiteRegistry): string =>
+	JSON.stringify([
+		[...blocks.values()].map(({ type, holds, children }) => [type, holds, children ?? null]).sort(),
+		[...marks.keys()].sort(),
+	]);
 
 const PREFIX: Readonly<Record<BlockHolds, string>> = {
 	text: "customText_",
@@ -78,19 +88,16 @@ const PREFIX: Readonly<Record<BlockHolds, string>> = {
 	nothing: "customLeaf_",
 };
 
-/** 맞춤 블록의 편집 노드 이름. 콘텐츠 식에 쓸 수 있게 영문자와 숫자가 아닌 글자는 코드로 바꾼다. */
+/** 맞춤 블록의 편집 노드 이름. */
 export const customNodeName = ({ type, holds }: Pick<BlockDefinition, "type" | "holds">): string =>
-	PREFIX[holds] + type.replace(/[^A-Za-z0-9]/g, (char) => `_${char.charCodeAt(0).toString(16)}_`);
+	PREFIX[holds] + encodeName(type);
 
 /** 편집 노드 이름이 가리키는 맞춤 블록. 맞춤 블록의 노드가 아니면 `null`이다. */
 export function customNodeOf(name: string): { type: string; holds: BlockHolds } | null {
 	const found = (Object.entries(PREFIX) as [BlockHolds, string][]).find(([, prefix]) => name.startsWith(prefix));
 	if (!found) return null;
 	const [holds, prefix] = found;
-	const type = name
-		.slice(prefix.length)
-		.replace(/_([0-9a-f]+)_/g, (_all, code: string) => String.fromCharCode(Number.parseInt(code, 16)));
-	return { type, holds };
+	return { type: decodeName(name.slice(prefix.length)), holds };
 }
 
 /** 허용 자식 하나의 편집 노드 이름. */

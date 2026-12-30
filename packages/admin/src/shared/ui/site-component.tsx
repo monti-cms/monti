@@ -72,7 +72,10 @@ function syncOnly(site: SiteComponent): SiteComponent {
 }
 
 /** 사이트가 `type`에 준 컴포넌트. 프로토타입에서 온 이름은 없는 것으로 본다. */
-export function siteComponentOf(components: RenderComponents | undefined, type: string): SiteComponent | null {
+export function siteComponentOf(
+	components: Readonly<Record<string, unknown>> | undefined,
+	type: string,
+): SiteComponent | null {
 	const site = components && Object.hasOwn(components, type) ? components[type] : undefined;
 	return site ? syncOnly(site as SiteComponent) : null;
 }

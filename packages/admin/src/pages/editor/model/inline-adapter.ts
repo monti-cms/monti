@@ -1,5 +1,6 @@
 import type { Block } from "../../../data/types.ts";
 import { safeHref } from "./editor-model.ts";
+import { customMarkName, customMarkOf, FORMAT_MARKS, type MarkRegistry, NO_CUSTOM_MARKS } from "./mark-registry.ts";
 import { extraAttrsOf, type TiptapMark, type TiptapNode } from "./tiptap-json.ts";
 
 /** Monti 인라인 노드 하나. */
@@ -7,10 +8,11 @@ export type InlineNode = NonNullable<Block["content"]>[number];
 /** 저장된 마크 하나. */
 export type RawMark = NonNullable<Extract<InlineNode, { type: "text" }>["marks"]>[number];
 
-const SIMPLE_MARKS = new Set(["bold", "italic", "underline", "strike", "code", "sup", "sub"]);
+const SIMPLE_MARKS = new Set<string>(FORMAT_MARKS);
 
-/** Monti 마크를 TipTap 마크로 바꾼다. 모르는 마크나 추가 속성이 있는 링크는 `montiRawMark`에 원형 보존한다. */
-function montiMarkToTiptap(mark: RawMark): TiptapMark {
+/** Monti 마크를 TipTap 마크로 바꾼다. 등록된 맞춤 마크는 속성을 통째로 담은 전용 마크가 된다. 모르는 마크나 추가 속성이 있는 링크는 `montiRawMark`에 원형 보존한다. */
+function montiMarkToTiptap(mark: RawMark, marks: MarkRegistry): TiptapMark {
+	if (marks.has(mark.type)) return { type: customMarkName(mark.type), attrs: { attrs: extraAttrsOf(mark, ["type"]) } };
 	if (SIMPLE_MARKS.has(mark.type) && Object.keys(mark).length === 1) return { type: mark.type };
 	if (mark.type === "link" && !extraAttrsOf(mark, ["type", "href"])) {
 		const href = safeHref(mark.href);
@@ -36,6 +38,8 @@ export function safeRawMark(raw: unknown): RawMark | null {
 function tiptapMarkToMonti(mark: TiptapMark): RawMark | null {
 	if (mark.type === "montiRawMark") return safeRawMark(mark.attrs?.raw);
 	if (SIMPLE_MARKS.has(mark.type)) return { type: mark.type };
+	const custom = customMarkOf(mark.type);
+	if (custom !== null) return { ...structuredClone(mark.attrs?.attrs as object | null), type: custom };
 	if (mark.type === "link") {
 		const href = safeHref(mark.attrs?.href);
 		return href === null ? null : { type: "link", href };
@@ -43,15 +47,18 @@ function tiptapMarkToMonti(mark: TiptapMark): RawMark | null {
 	return null;
 }
 
-/** Monti 인라인 노드 배열을 TipTap 인라인 노드 배열로 바꾼다. */
-export function inlinesToTiptap(inlines: readonly InlineNode[] | undefined): TiptapNode[] | undefined {
+/** Monti 인라인 노드 배열을 TipTap 인라인 노드 배열로 바꾼다. `registry`의 맞춤 마크는 전용 마크가 된다. */
+export function inlinesToTiptap(
+	inlines: readonly InlineNode[] | undefined,
+	registry: MarkRegistry = NO_CUSTOM_MARKS,
+): TiptapNode[] | undefined {
 	if (!inlines || inlines.length === 0) return undefined;
 	const nodes: TiptapNode[] = [];
 	for (const inline of inlines) {
 		if (inline.type === "hardBreak") nodes.push({ type: "hardBreak" });
 		else if (inline.type === "footnoteRef") nodes.push({ type: "montiFootnoteRef", attrs: { id: inline.id } });
 		else if (inline.text !== "") {
-			const marks = inline.marks?.length ? inline.marks.map(montiMarkToTiptap) : undefined;
+			const marks = inline.marks?.length ? inline.marks.map((mark) => montiMarkToTiptap(mark, registry)) : undefined;
 			nodes.push(marks ? { type: "text", text: inline.text, marks } : { type: "text", text: inline.text });
 		}
 	}

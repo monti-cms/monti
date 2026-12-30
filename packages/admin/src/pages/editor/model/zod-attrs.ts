@@ -1,7 +1,10 @@
-import type { BlockDefinition } from "@monti-cms/core";
+import type { BlockDefinition, MarkDefinition } from "@monti-cms/core";
 import type { z } from "zod";
 
-// 맞춤 블록의 Zod 속성 스키마에서 편집 칸을 뽑고, 고친 속성을 검사한다.
+// 맞춤 블록과 맞춤 마크의 Zod 속성 스키마에서 편집 칸을 뽑고, 고친 속성을 검사한다.
+
+/** 속성을 고칠 맞춤 블록이나 마크의 정의. `holds`는 블록에만 있다. */
+export type AttrDefinition = MarkDefinition & Partial<Pick<BlockDefinition, "holds">>;
 
 /** 속성 하나를 고치는 칸. */
 export interface AttrField {
@@ -54,7 +57,7 @@ function fieldOf(name: string, schema: z.core.$ZodType): AttrField | null {
 }
 
 /** 정의의 속성 칸들, 스키마에 적힌 차례로. 자식이 없는 블록의 `source`(수식 · 도표의 원본)만 여러 줄 칸이다. */
-export function attrFields({ attrs, holds }: BlockDefinition): AttrField[] {
+export function attrFields({ attrs, holds }: AttrDefinition): AttrField[] {
 	if (!attrs) return [];
 	const { def } = unwrap(attrs).inner._zod;
 	if (def.type !== "object") return [];
@@ -81,14 +84,14 @@ export function typedValue(field: AttrField, text: string): unknown {
 
 const STARTS = { string: "", number: 0, boolean: false } as const;
 
-/** 새로 넣을 블록의 속성과, 그대로 넣을 수 있는지(`ready`) · 먼저 입력을 받아야 하는지 · 자동으로 넣을 수 없는지. */
+/** 새로 넣을 블록이나 마크의 속성과, 그대로 넣을 수 있는지(`ready`) · 먼저 입력을 받아야 하는지 · 자동으로 넣을 수 없는지. */
 export interface InitialAttrs {
 	status: "ready" | "needs-input" | "unsupported";
 	attrs: Record<string, unknown>;
 }
 
 /** 필수 속성만 채운 처음 속성. 없어도 되는 속성은 적지 않는다. */
-export function initialAttrs(definition: BlockDefinition): InitialAttrs {
+export function initialAttrs(definition: AttrDefinition): InitialAttrs {
 	const fields = attrFields(definition);
 	const attrs = Object.fromEntries(
 		fields
@@ -108,7 +111,7 @@ export interface AttrReasons {
 	invalid: string;
 }
 
-/** 칸 이름마다의 오류. 칸이 없는 속성이나 블록 전체의 오류는 빈 이름에 모은다. */
+/** 칸 이름마다의 오류. 칸이 없는 속성이나 전체의 오류는 빈 이름에 모은다. */
 export type AttrErrors = Readonly<Record<string, string>>;
 
 /**
@@ -116,7 +119,7 @@ export type AttrErrors = Readonly<Record<string, string>>;
  * `undefined`로 바꾸면 그 속성이 빠진다.
  */
 export function changeAttrs(
-	definition: BlockDefinition,
+	definition: AttrDefinition,
 	before: Readonly<Record<string, unknown>>,
 	patch: Readonly<Record<string, unknown>>,
 	reasons: AttrReasons,

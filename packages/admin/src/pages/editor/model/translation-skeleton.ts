@@ -1,4 +1,7 @@
+import type { BlockDefinition } from "@monti-cms/core";
 import type { Block, Doc } from "../../../data/types.ts";
+import { type HoldsOf, holdsIn, unitsIn } from "../../../shared/lib/block-holds.ts";
+import { isBuiltInBlock } from "./block-registry.ts";
 import { comparableText } from "./source-doc.ts";
 
 // 새 번역을 시작할 때 원문 본문으로 깔아 둘 골격 문서. 옮길 글이 없는 블록은 그대로 베껴 바로 잇고, 글 블록은 비워 두고
@@ -25,18 +28,16 @@ interface SkeletonOptions {
 	makeId?: () => string;
 	/** 그림 · 파일 블록을 빼고 만든다(원문이 가리키는 미디어를 쓸 수 없을 때). */
 	skipMedia?: boolean;
+	/** 사이트가 등록한 맞춤 블록 정의. */
+	blocks?: readonly BlockDefinition[];
 }
 
 type Inline = NonNullable<Block["content"]>[number];
 
-/** 안에 블록을 품는 블록. 스스로는 상태를 갖지 않는다. */
-const CONTAINERS: ReadonlySet<string> = new Set(["quote", "bulletList", "orderedList", "checklist", "listItem"]);
-/** 비워 두고 원문 글을 자리 표시로 보이는 글 블록. */
-const TEXTS: ReadonlySet<string> = new Set(["paragraph", "heading", "footnote"]);
-
 interface Build {
 	fresh: () => string;
 	skipMedia: boolean;
+	holdsOf: HoldsOf;
 	immediateLinks: [string, string][];
 	pendingLinks: PendingLinks;
 }
@@ -95,19 +96,22 @@ function copied(block: Block, build: Build): Block {
 	return copy;
 }
 
+/** 품은 블록을 하나씩 바꾼 블록. 담을 것이 없는 내장 블록은 빼고, 맞춤 블록은 비어 있어도 구조와 속성을 지킨다. */
 function container(block: Block, build: Build): Block[] {
 	const id = build.fresh();
 	const children = (block.children ?? []).flatMap((child) => skeletonOf(child, build));
-	if (children.length === 0) return [];
+	if (children.length === 0 && isBuiltInBlock(block.type)) return [];
 	return [{ id, type: block.type, ...(block.attrs ? { attrs: structuredClone(block.attrs) } : {}), children }];
 }
 
 function skeletonOf(block: Block, build: Build): Block[] {
-	if (CONTAINERS.has(block.type)) return container(block, build);
 	if (block.type === "divider") {
 		return [{ id: build.fresh(), type: "divider", ...(block.attrs ? { attrs: structuredClone(block.attrs) } : {}) }];
 	}
-	if (TEXTS.has(block.type)) return [emptyText(block, build)];
+	const holds = build.holdsOf(block.type);
+	if (holds === "blocks") return container(block, build);
+	// 코드는 옮길 글이 아니라 그대로 베낀다.
+	if (holds === "text" && block.type !== "codeBlock") return [emptyText(block, build)];
 	if (block.type === "table") return [emptyTable(block, build)];
 	if ((block.type === "image" || block.type === "file") && build.skipMedia) return [];
 	return [copied(block, build)];
@@ -118,6 +122,7 @@ export function buildTranslationSkeleton(sourceBody: Doc, options: SkeletonOptio
 	const build: Build = {
 		fresh: idIssuer(sourceBody, options.makeId ?? (() => crypto.randomUUID())),
 		skipMedia: options.skipMedia ?? false,
+		holdsOf: holdsIn(options.blocks),
 		immediateLinks: [],
 		pendingLinks: {},
 	};
@@ -128,15 +133,6 @@ export function buildTranslationSkeleton(sourceBody: Doc, options: SkeletonOptio
 /** 블록에 쓴 글이 있는지(표는 칸마다 본다). */
 export const hasBlockContent = (block: Block): boolean => comparableText(block).length > 0;
 
-/** 번역 블록으로 이을 수 있는 블록 `id`: 컨테이너와 구분선을 뺀 말단 블록. */
-export function linkableUnitIds(doc: Doc | undefined): ReadonlySet<string> {
-	const ids = new Set<string>();
-	const walk = (blocks: readonly Block[]) => {
-		for (const block of blocks) {
-			if (CONTAINERS.has(block.type)) walk(block.children ?? []);
-			else if (block.type !== "divider") ids.add(block.id);
-		}
-	};
-	walk(doc?.blocks ?? []);
-	return ids;
-}
+/** 번역 블록으로 이을 수 있는 블록 `id`: 컨테이너와 구분선을 뺀 말단 블록. `blocks`는 사이트가 등록한 맞춤 블록 정의다. */
+export const linkableUnitIds = (doc: Doc | undefined, blocks?: readonly BlockDefinition[]): ReadonlySet<string> =>
+	new Set(unitsIn(doc?.blocks ?? [], holdsIn(blocks)).map(({ id }) => id));

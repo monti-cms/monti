@@ -5,6 +5,7 @@ import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { type AdminClient, AdminClientError } from "../../../shared/api/client.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { errorMessage, useMessages } from "../../../shared/i18n/i18n.tsx";
+import { useSiteBlocks } from "../../../shared/lib/site-blocks.ts";
 import { useWriteLock } from "../../../shared/lib/use-write-lock.ts";
 import type { EditorToast } from "./notice-text.ts";
 import { startFromSource } from "./translation-start.ts";
@@ -46,6 +47,7 @@ export function useAddLocale(id: string, pushToast: (toast: Omit<EditorToast, "i
 	const client = useAdminClient();
 	const queryClient = useQueryClient();
 	const m = useMessages();
+	const { blocks } = useSiteBlocks();
 	const { pending, run } = useWriteLock();
 	const mounted = useRef(false);
 	useEffect(() => {
@@ -64,7 +66,7 @@ export function useAddLocale(id: string, pushToast: (toast: Omit<EditorToast, "i
 				// 골격을 다 깐 뒤에 캐시에 넣는다. 캐시에 넣으면 편집 화면이 열리므로, 그 전에 넣으면 빈 본문 · 옛 `updated_at`으로 열린다.
 				const { entry, failure } =
 					made.created && made.entry.body !== undefined
-						? await startFromSource({ client, queryClient, entry: made.entry, source })
+						? await startFromSource({ client, queryClient, entry: made.entry, source, blocks })
 						: { entry: made.entry, failure: undefined };
 				queryClient.setQueryData(entryQueries.detail(client, id, locale).queryKey, entry);
 				if (failure !== undefined) pushToast({ message: errorMessage(m, failure), tone: "danger" });

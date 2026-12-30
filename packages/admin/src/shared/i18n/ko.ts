@@ -388,6 +388,8 @@ export interface Messages {
 			add: string;
 			addChild: (type: string) => string;
 			insert: string;
+			applyMark: string;
+			removeMark: string;
 			failed: string;
 			required: string;
 			invalid: string;
@@ -1117,6 +1119,8 @@ export const ko: Messages = {
 			add: "추가",
 			addChild: (type) => `${type} 추가`,
 			insert: "넣기",
+			applyMark: "적용",
+			removeMark: "제거",
 			failed: "이 블록을 그리지 못했어요",
 			required: "값을 입력해 주세요",
 			invalid: "쓸 수 없는 값이에요",

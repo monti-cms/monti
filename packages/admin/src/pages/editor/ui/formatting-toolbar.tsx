@@ -16,7 +16,9 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import { editBody } from "./engine/body-host.tsx";
+import { initialAttrs } from "../model/zod-attrs.ts";
+import { CustomMarkButton } from "./custom-mark-button.tsx";
+import { editBody, useBodyHost } from "./engine/body-host.tsx";
 import { textAnchor } from "./engine/floating-position.ts";
 import { canInsertFootnote, insertFootnote } from "./engine/footnote-tree.ts";
 import { clearFormat, type FormatMark, hasFormat, linkSelected, selectedLink } from "./engine/mark-edits.ts";
@@ -71,6 +73,9 @@ function LinkButton({ editor, open, onOpen }: { editor: Editor; open: boolean; o
 export function FormattingToolbar({ editor, onClose }: FormattingToolbarProps) {
 	const m = useMessages().editor.toolbar;
 	const [linkOpen, setLinkOpen] = useState(false);
+	const { marks } = useBodyHost();
+	// 자동으로 고칠 수 없는 필수 속성이 있는 마크는 걸 수 없다. 이미 걸린 것은 본문에 그대로 남는다.
+	const custom = [...marks.values()].filter((each) => initialAttrs(each).status !== "unsupported");
 	const active = useEditorState({
 		editor,
 		selector: ({ editor: now }) => ({
@@ -125,6 +130,10 @@ export function FormattingToolbar({ editor, onClose }: FormattingToolbarProps) {
 						<Icon icon={Unlink} />
 					</FloatingBarButton>
 				) : null}
+				{custom.length > 0 ? <FloatingBarSeparator /> : null}
+				{custom.map((definition) => (
+					<CustomMarkButton key={definition.type} editor={editor} definition={definition} />
+				))}
 			</FloatingBar>
 		</Anchored>
 	);

@@ -1,6 +1,7 @@
 import type { Block, Doc } from "../../../data/types.ts";
 import type { BlockIds } from "./block-ids.ts";
 import { type InlineNode, inlinesToTiptap, tiptapToInlines } from "./inline-adapter.ts";
+import type { MarkRegistry } from "./mark-registry.ts";
 import { extraAttrsOf, mergeExtraAttrs, type TiptapNode } from "./tiptap-json.ts";
 
 /** 본문 첫 참조 순서로 매긴 각주 번호와, 본문에서 아무도 가리키지 않는 각주. */
@@ -61,7 +62,7 @@ interface FootnoteOrigin {
 }
 
 /** 최상위 각주 블록들을 번호순 `footnoteSection` 하나로 바꾼다. 각주가 없으면 만들지 않는다. */
-export function footnoteSectionOf(doc: Doc): TiptapNode | null {
+export function footnoteSectionOf(doc: Doc, marks: MarkRegistry): TiptapNode | null {
 	const lastBody = doc.blocks.findLastIndex((block) => block.type !== "footnote");
 	let after: string | null = null;
 	const placed: { block: Block; origin: FootnoteOrigin }[] = [];
@@ -71,16 +72,19 @@ export function footnoteSectionOf(doc: Doc): TiptapNode | null {
 	});
 	if (placed.length === 0) return null;
 	const sorted = sortByFootnoteNumber(placed, ({ block }) => block.id, numberFootnotes(doc));
-	return { type: "footnoteSection", content: sorted.map(({ block, origin }) => footnoteToTiptap(block, origin)) };
+	return {
+		type: "footnoteSection",
+		content: sorted.map(({ block, origin }) => footnoteToTiptap(block, origin, marks)),
+	};
 }
 
 /** 각주 본문 안의 각주 참조는 그릴 곳이 없으므로 뺀다. */
 const withoutRefs = (inlines: readonly InlineNode[] | undefined): InlineNode[] =>
 	(inlines ?? []).filter((inline) => inline.type !== "footnoteRef");
 
-function footnoteToTiptap(block: Block, origin: FootnoteOrigin): TiptapNode {
+function footnoteToTiptap(block: Block, origin: FootnoteOrigin, marks: MarkRegistry): TiptapNode {
 	const extraAttrs = extraAttrsOf(block.attrs, []);
-	const content = inlinesToTiptap(withoutRefs(block.content));
+	const content = inlinesToTiptap(withoutRefs(block.content), marks);
 	const attrs = { blockId: block.id, origin, ...(extraAttrs ? { extraAttrs } : {}) };
 	return content ? { type: "footnote", attrs, content } : { type: "footnote", attrs };
 }

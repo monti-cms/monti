@@ -1,7 +1,7 @@
 import { redoDepth, undoDepth } from "@tiptap/pm/history";
 import type { Editor } from "@tiptap/react";
 import { type RefObject, useEffect, useImperativeHandle } from "react";
-import type { BlockRegistry } from "../../model/block-registry.ts";
+import type { SiteRegistry } from "../../model/block-registry.ts";
 import { deleteBlock } from "./block-transforms.ts";
 import { type PutSource, putSourceBlock } from "./put-source-block.ts";
 import { useOverwriteUndo } from "./use-overwrite-undo.ts";
@@ -61,7 +61,7 @@ function deleteById(editor: Editor, id: string): boolean {
 /** 편집 화면이 쥐는 본문의 손잡이. */
 export function useBodyHandle(
 	editor: Editor | null,
-	registry: BlockRegistry,
+	site: SiteRegistry,
 	handleRef: RefObject<BodyEditorHandle | null> | undefined,
 ) {
 	const onOverwriteUndone = useOverwriteUndo(editor);
@@ -73,11 +73,11 @@ export function useBodyHandle(
 			redo: () => editor?.chain().focus().redo().run(),
 			deleteBlock: (blockId) => (editor ? deleteById(editor, blockId) : false),
 			putSourceBlock: (input, onUndone) => {
-				const put = editor ? putSourceBlock(editor, registry, input) : null;
+				const put = editor ? putSourceBlock(editor, site, input) : null;
 				if (put !== null && put === input.targetId) onOverwriteUndone(onUndone);
 				return put;
 			},
 		}),
-		[editor, registry, onOverwriteUndone],
+		[editor, site, onOverwriteUndone],
 	);
 }

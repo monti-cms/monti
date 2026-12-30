@@ -19,6 +19,8 @@ export interface PreparedAdminPlugins {
 	plugins: string[];
 	/** `./admin.css`가 있는 패키지. */
 	css: string[];
+	/** 이은 맞춤 블록 파일(`monti.blocks.tsx`나 `monti.blocks.ts`). 프로젝트에 없으면 이 키도 없다. */
+	blocks?: string;
 }
 
 export function prepareAdminPlugins(options?: PrepareAdminPluginsOptions): Promise<PreparedAdminPlugins>;

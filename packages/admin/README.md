@@ -33,8 +33,9 @@ export const Admin = () => <MontiAdmin baseUrl="/cms/api" />;
 | `blocks` | none | The site's custom block definitions, the same list as `blocks` in `monti.config.ts` |
 | `marks` | none | The site's custom mark definitions, the same list as `marks` in `monti.config.ts` |
 | `components` | none | The components that draw them, the same map as `components` of `<MontiDoc />` |
+| `editorComponents` | none | Block components for the editor body only, used there instead of `components` |
 
-A new `fetch`, `headers`, `transport`, `plugins`, `blocks`, `marks` or `components` applies from the next request without signing in again or resetting the screen. A new `baseUrl`, `basePath` or `credentials` isolates the previous session and router: the admin drops the old screens and cache and checks the session again.
+A new `fetch`, `headers`, `transport`, `plugins`, `blocks`, `marks`, `components` or `editorComponents` applies from the next request without signing in again or resetting the screen. A new `baseUrl`, `basePath` or `credentials` isolates the previous session and router: the admin drops the old screens and cache and checks the session again.
 
 `createHttpAdminClient(options)` gives the same client outside the screens. It rejects with `AdminClientError` and never puts the raw text of an unexpected error in the message. A call stopped by its `AbortSignal` rejects with the original abort reason instead, not wrapped in `AdminClientError`.
 
@@ -51,7 +52,47 @@ Pass the site's own `blocks`, `marks` and `components` and the editor draws cust
 - A component that throws, or returns a promise, is replaced by a plain card, and its content stays editable.
 - The components bring only their markup. Load their CSS on the admin page too.
 - Reading views (previews, comparisons, plugin views with `ReadingDoc`) use the same components, except for images, files, links and tables, which stay the admin's.
-- Adding or removing a block, or changing its `holds` or `children`, reopens the open editor with the unsaved text kept and the undo history cleared.
+- Adding or removing a block or a mark, or changing a block's `holds` or `children`, reopens the open editor with the unsaved text kept and the undo history cleared.
+
+Registered `marks` are buttons at the end of the formatting bar, named by their `type`. A mark without attributes toggles; one with attributes opens a form made from its Zod schema. A mark with a required attribute the form cannot edit (a nested object, a list) has no button, but one already in the text is kept. A mark whose component is missing, throws or returns a promise shows its text only.
+
+### Editing a block in place (`editorComponents`)
+
+To edit attributes or children in the body itself, give a block its own editor component. Reading views never use it.
+
+```tsx
+import type { EditorBlockComponentsFor } from "@monti-cms/admin";
+
+export const editorComponents: EditorBlockComponentsFor<typeof blocks> = {
+	callout: ({ attrs, children, readOnly, setAttrs }) => (
+		<aside data-tone={attrs.tone}>
+			<select
+				value={attrs.tone}
+				disabled={readOnly}
+				onChange={(event) => setAttrs({ tone: event.target.value as typeof attrs.tone })}
+			>
+				<option>info</option>
+				<option>warning</option>
+			</select>
+			{children}
+		</aside>
+	),
+};
+```
+
+It gets the props of a blog component (`attrs`, `children`, `block`, `media`, `mediaList`) and:
+
+| Prop | |
+|---|---|
+| `setAttrs(patch)` | Changes only the attributes in `patch` (`undefined` removes one). Returns `false` and changes nothing when the result does not match the schema, or when read-only |
+| `addChild?(type?)` | Adds a child at the end; without `type`, the first one that can be added. Asks for required attributes first. Absent when read-only, or when the definition has no `children` to add |
+| `remove()` | Deletes the block |
+| `selectOuter?()` | Selects the custom block around this one. Absent when there is none, or when read-only |
+| `readOnly`, `selected` | Whether the body is read-only (the published view), and whether this block is selected |
+
+The body redraws after the event, so give a text input its own state and call `setAttrs` from there (or on blur). Otherwise the caret jumps and input methods such as Korean break.
+
+The editor's own attribute form, delete button and `+ Add` stay available next to it. The rules for `children` and for components that throw or return a promise are the same as above.
 
 The demo app (`pnpm dev`) and the catalog stories run on fixtures in memory instead (`MontiAdminDemo`). `?api=<path>` connects the demo app to a server on the same origin; any other value is ignored.
 
@@ -106,7 +147,7 @@ const entry = await monti.entries.get({ id, locale, draft: await isDraftPreview(
 | `<PreviewBar apiPath? labels? />` | The bar with the exit link, and `noindex`, while draft mode is on. `apiPath` (default `"/api"`) is where `adminRoute` is |
 | `attachNextRevalidation(monti, { refresh?, settleMs?, onError? })` | Revalidates the whole site after a write visitors can see, at once and again after `settleMs` (default `2000`, `0` for once). `refresh(event)` replaces that and gets every event. Failures go to `onError` only; without it they are silent. Returns the unsubscribe function |
 | `refreshSite({ settleMs? })` | The same two revalidations, called by hand |
-| `<AdminPage baseUrl? basePath? credentials? />` | The admin with `noindex` and the screen mode script. Mount it in `app/admin/[[...path]]/page.tsx` so direct requests to `/admin/...` render the admin while static routes like `app/admin/api/[...path]/route.ts` still match first. It does not import the stylesheet: import `@monti-cms/admin/styles.css` (a Tailwind CSS v4 source, so the site needs `@tailwindcss/postcss`) in the admin's layout only. Its plugins are the ones `withMonti` found (none without `withMonti`) |
+| `<AdminPage baseUrl? basePath? credentials? />` | The admin with `noindex` and the screen mode script. Mount it in `app/admin/[[...path]]/page.tsx` so direct requests to `/admin/...` render the admin while static routes like `app/admin/api/[...path]/route.ts` still match first. It does not import the stylesheet: import `@monti-cms/admin/styles.css` (a Tailwind CSS v4 source, so the site needs `@tailwindcss/postcss`) in the admin's layout only. Its plugins and custom blocks are the ones `withMonti` found (none without `withMonti`) |
 
 ### Preview button
 
@@ -141,7 +182,23 @@ A plugin counts when its `name` is the npm name of an installed package whose `e
 
 `monti prepare` ([`@monti-cms/cli`](../cli)) writes the same files without Next.js. In code, `prepareAdminPlugins({ cwd?, configFile?, outDir?, loader? })` does it and returns `{ outDir, plugins, css }`; it is also at `@monti-cms/admin/next/prepare`, whose types do not need `next`. `@monti-cms/admin/base.css` is the admin's own stylesheet, never aliased.
 
-To wire plugins by hand instead, for a plugin that is not a package or one that takes options, use a client component and give it as `children` (a server component cannot pass functions). It replaces the default app, so list every plugin there:
+### Custom blocks (`monti.blocks.tsx`)
+
+Put `monti.blocks.tsx` (or `monti.blocks.ts`; `.tsx` wins when both exist) next to `monti.config.ts`, and `withMonti` passes it to `<AdminPage>`. The page itself does not change.
+
+```tsx
+// monti.blocks.tsx
+export const blocks = [callout];
+export const marks = [color];
+export const components = { callout: Callout, color: Color };
+export const editorComponents = { callout: CalloutEditor };
+```
+
+All four are optional. One `export default { blocks, marks, components, editorComponents }` works too; a named export wins over the same item there. With this file, `withMonti` and `monti prepare` also write `.monti/admin-blocks.ts`, `withMonti` points the reserved name `@monti-cms/admin/blocks` at it and adds `@monti-cms/blocks` to `transpilePackages`, and `prepareAdminPlugins` returns the file's name as `blocks`. Without it none of this happens, and a generated file left from before is deleted. Restart the dev server after adding or deleting the file. A symbolic link to a file outside the project is refused.
+
+### Wiring by hand
+
+To wire plugins by hand instead, for a plugin that is not a package or one that takes options, use a client component and give it as `children` (a server component cannot pass functions). It replaces the default app, so list every plugin there, and pass the custom blocks too:
 
 ```tsx
 // app/admin/admin.tsx

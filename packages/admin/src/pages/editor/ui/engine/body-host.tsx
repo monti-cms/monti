@@ -5,6 +5,7 @@ import type { Editor } from "@tiptap/react";
 import { createContext, useContext } from "react";
 import type { MediaItem } from "../../../../data/types.ts";
 import type { BlockRegistry, CustomBlock } from "../../model/block-registry.ts";
+import type { MarkRegistry } from "../../model/mark-registry.ts";
 
 interface BodyMediaRequest {
 	/** `image`는 이미지만 고른다. */
@@ -31,6 +32,8 @@ export interface BodyHost {
 	pickMedia: (request: BodyMediaRequest) => void;
 	/** 등록된 맞춤 블록. */
 	registry: BlockRegistry;
+	/** 등록된 맞춤 마크. */
+	marks: MarkRegistry;
 	/** 넣기 전에 속성을 받아야 하는 맞춤 블록의 입력 창을 연다. */
 	askAttrs: (request: AttrRequest) => void;
 }

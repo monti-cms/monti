@@ -398,6 +398,8 @@ export const en: Messages = {
 			add: "Add",
 			addChild: (type) => `Add ${type}`,
 			insert: "Insert",
+			applyMark: "Apply",
+			removeMark: "Remove",
 			failed: "Couldn't render this block",
 			required: "Enter a value",
 			invalid: "This value isn't allowed",

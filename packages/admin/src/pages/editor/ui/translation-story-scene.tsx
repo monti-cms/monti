@@ -10,6 +10,7 @@ import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import type { AdminClient } from "../../../shared/api/client.ts";
 import type { MemoryClientOptions } from "../../../shared/api/memory-client.ts";
 import type { UploadTransport } from "../../../shared/api/upload-transport.ts";
+import { type SiteBlocks, SiteBlocksContext } from "../../../shared/lib/site-blocks.ts";
 import { SETTINGS_PREFIX } from "../../../shared/settings/keys.ts";
 import { BASE_TIME, makeBaseSchema, seedFixtures } from "./story-fixtures.ts";
 import { EditorHarness, SideEditorHarness } from "./story-harness.tsx";
@@ -111,6 +112,8 @@ interface Setup extends Omit<MemoryClientOptions, "failOn"> {
 	uploadTransport?: UploadTransport;
 	/** 사이트가 넘긴 플러그인들. */
 	plugins?: readonly AdminPlugin[];
+	/** 사이트가 관리자에 준 맞춤 블록. 서버도 같은 정의로 상태를 가른다. */
+	siteBlocks?: SiteBlocks;
 	/** 작업 하나를 바꿔 끼운다. 기록에는 바꿔 끼운 뒤의 부름이 남는다. */
 	override?: (client: AdminClient) => AdminClient;
 }
@@ -146,12 +149,15 @@ function recordAll(client: AdminClient, log: Call[]): AdminClient {
 	return Object.fromEntries(recorded);
 }
 
+const NO_SITE: SiteBlocks = {};
+
 /** 편집 화면 하나 또는 여럿. 여럿이면 한 번에 하나만 열고 `show(차례)`로 바꿔 연다. 자동 저장은 따로 정하지 않으면 돌지 않는다. */
 export function translationScene(...setups: Setup[]) {
 	const bag = { log: [] as Call[], opened: [] as unknown[], show: (_: number) => {}, base: null as AdminClient | null };
 
 	function Scene({ setup }: { setup: Setup }) {
-		const { seed, site = ["ko", "en"], side, id = POST_ID, override, delayMs, failOn, plugins = [], ...editor } = setup;
+		const { seed, site = ["ko", "en"], side, id = POST_ID, override, delayMs, failOn, plugins = [], ...rest } = setup;
+		const { siteBlocks = NO_SITE, ...editor } = rest;
 		const [client] = useState(() => {
 			bag.log = [];
 			bag.opened = [];
@@ -160,7 +166,7 @@ export function translationScene(...setups: Setup[]) {
 					fixtures.schema = { ...makeBaseSchema(), locales: site };
 					seed?.(fixtures);
 				},
-				{ delayMs, failOn: typeof failOn === "function" ? failOn() : failOn },
+				{ delayMs, failOn: typeof failOn === "function" ? failOn() : failOn, blocks: siteBlocks.blocks },
 			);
 			bag.base = memory;
 			return recordAll(override?.(memory) ?? memory, bag.log);
@@ -173,9 +179,15 @@ export function translationScene(...setups: Setup[]) {
 			...editor,
 		};
 		return (
-			<PluginsProvider plugins={plugins}>
-				{side ? <SideEditorHarness {...shared} collection="tags" /> : <EditorHarness {...shared} collection="posts" />}
-			</PluginsProvider>
+			<SiteBlocksContext value={siteBlocks}>
+				<PluginsProvider plugins={plugins}>
+					{side ? (
+						<SideEditorHarness {...shared} collection="tags" />
+					) : (
+						<EditorHarness {...shared} collection="posts" />
+					)}
+				</PluginsProvider>
+			</SiteBlocksContext>
 		);
 	}
 

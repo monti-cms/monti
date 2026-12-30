@@ -32,17 +32,24 @@ const READ = constants.O_RDONLY | NO_FOLLOW | (constants.O_NONBLOCK ?? 0);
 /** 새 파일로만 연다. 그 자리에 무엇이든(링크도) 있으면 열리지 않는다. */
 const CREATE = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | NO_FOLLOW;
 
+export function isSymlink(file) {
+	return lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
+}
+
 function assertNoSymlink(files) {
-	const link = files.find((file) => lstatSync(file, { throwIfNoEntry: false })?.isSymbolicLink());
+	const link = files.find(isSymlink);
 	if (link !== undefined) throw new Error(`심볼릭 링크를 거쳐서는 쓰지 않는다: ${link}`);
 }
 
+/** `target`이 폴더 `cwd`이거나 그 안에 있는지. */
+export function isInside(cwd, target) {
+	const relative = path.relative(cwd, target);
+	return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
 function assertInside(cwd, dir) {
-	const relative = path.relative(cwd, dir);
-	if (relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
-		throw new Error(`outDir은 프로젝트 안의 폴더여야 한다: ${dir}`);
-	}
-	return relative;
+	if (!isInside(cwd, dir)) throw new Error(`outDir은 프로젝트 안의 폴더여야 한다: ${dir}`);
+	return path.relative(cwd, dir);
 }
 
 /**
@@ -78,7 +85,9 @@ function readText(file) {
 	}
 }
 
+/** 파일이 이미 이 글인지. `text`가 `undefined`면 파일이 없어야 참이다. */
 function hasText(file, text) {
+	if (text === undefined) return !existsSync(file);
 	try {
 		return readText(file) === text;
 	} catch (error) {
@@ -212,7 +221,7 @@ function release({ verify, folders, holder }) {
 }
 
 /**
- * `files`(이름마다 글)를 `outDir`에 한 벌로 쓴다. 글이 모두 그대로면 아무것도 건드리지 않아, 파일을 지켜보는 개발 서버가 다시 묶지 않는다.
+ * `files`(이름마다 글, `undefined`면 남아 있는 파일을 지운다)를 `outDir`에 한 벌로 쓴다. 글이 모두 그대로면 아무것도 건드리지 않아, 파일을 지켜보는 개발 서버가 다시 묶지 않는다.
  * 동시에 쓰는 프로세스가 있어도 마지막에 남는 파일들은 한 프로세스가 쓴 것이다.
  */
 export async function writePluginFiles(cwd, outDir, files) {
@@ -226,7 +235,9 @@ export async function writePluginFiles(cwd, outDir, files) {
 		for (const [file, text] of entries) {
 			verifyOwned();
 			verifyFiles();
-			if (!hasText(file, text)) replaceFile(file, text, verifyOwned);
+			if (hasText(file, text)) continue;
+			if (text === undefined) unlinkSync(file);
+			else replaceFile(file, text, verifyOwned);
 		}
 	});
 }

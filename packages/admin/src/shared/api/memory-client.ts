@@ -1,3 +1,4 @@
+import type { BlockDefinition } from "@monti-cms/core";
 import { type Fixtures, fixturesOf, type Scenario } from "../../fixtures/scenarios.ts";
 import { type AdminCall, type AdminCallOptions, type AdminCallTarget, abortReasonOf } from "./call.ts";
 import { type AdminClient, AdminClientError, type AdminErrorCode, type AdminOperationKey } from "./client.ts";
@@ -5,7 +6,7 @@ import { entries } from "./memory/entries.ts";
 import { folders, mediaHandlers } from "./memory/library.ts";
 import { config, keys, schema, sessionHandlers, templates } from "./memory/site.ts";
 import { createFixtureStore, type Handlers, type Step } from "./memory/store.ts";
-import { translationStatus } from "./memory/translation-status.ts";
+import { translationStatusHandlers } from "./memory/translation-status.ts";
 import { trash } from "./memory/trash.ts";
 import type { UploadTransport } from "./upload-transport.ts";
 
@@ -47,6 +48,8 @@ export interface MemoryClientOptions {
 	failOn?: Partial<Record<MemoryOperationKey, FailRule>>;
 	/** 플러그인이 확장하는 리소스·액션 핸들러. */
 	pluginHandlers?: MemoryPluginHandlers;
+	/** 사이트가 등록한 맞춤 블록 정의. 번역 상태를 갖는 블록을 가른다. */
+	blocks?: readonly BlockDefinition[];
 }
 
 /** 메모리 클라이언트: `AdminClient` 구현, 통합 `AdminCall`, 메모리 저장소 스냅샷 조회/구독 도우미. */
@@ -191,7 +194,7 @@ export function createMemoryClient(options: MemoryClientOptions = {}): MemoryCli
 		config,
 		keys,
 		templates,
-		translationStatus,
+		translationStatus: translationStatusHandlers(options.blocks),
 		session: sessionHandlers(options.signedIn),
 	};
 	const registry = buildRegistry(builtin, options.pluginHandlers);

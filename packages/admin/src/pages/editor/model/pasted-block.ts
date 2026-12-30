@@ -19,6 +19,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isSavableAttr = ([name, value]: [string, unknown]): boolean =>
 	!Object.hasOwn(RESERVED_ATTRS, name) || RESERVED_ATTRS[name]?.safeParse(value).success === true;
 
+/** 예약 속성(`mediaId` · `mediaIds`)이 core가 받는 값인지. 빼려는 속성(`undefined`)은 보지 않는다. */
+export const isSavableAttrs = (attrs: Readonly<Record<string, unknown>>): boolean =>
+	Object.entries(attrs).every((entry) => entry[1] === undefined || isSavableAttr(entry));
+
 /** 붙여넣은 블록 속성에서 저장할 수 없는 미디어 id를 뺀다. 속성 묶음이 아니거나 남는 것이 없으면 `null`이다. */
 export function pastedBlockAttrs(raw: unknown): Record<string, unknown> | null {
 	const entries = isRecord(raw) ? Object.entries(raw).filter(isSavableAttr) : [];
