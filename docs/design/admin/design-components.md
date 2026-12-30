@@ -120,10 +120,11 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 
 ### Popover · PopoverItem
 
-입력칸 한두 개로 끝나는 짧은 편집(링크 넣기 등)에 쓴다. 스토리: `popover.stories.tsx`(PopoverItem은 따로 스토리가 없다).
+입력칸 한두 개로 끝나는 짧은 편집(링크 넣기 등)에 쓴다. 스토리: `popover.stories.tsx`.
 
 - 떠 있는 판이고 최소 폭 240px, 안쪽 여백 12px, 모서리 `rounded-around-3`, `shadow-float`이며 높이는 24rem까지 자란다. `title`은 `body` 600으로 서고 팝오버의 이름이 된다. Escape나 바깥 클릭으로 닫힌다.
 - `side`는 여는 버튼의 어느 쪽에 설지(`bottom` 기본 · `top` · `left` · `right`), `align`은 그 변의 어디에 붙을지다. 자리가 모자라면 반대쪽으로 넘어간다.
+- 열리면 첫 칸이 초점을 받는다. `PopoverItem`을 늘어놓은 판은 `initialFocus="popup"`으로 연다: 눌러서 열면 초점이 판에 머물러 첫 항목에 초점 테두리가 서지 않고, 키보드로 열면 첫 항목으로 간다.
 - `PopoverItem`은 팝오버 안에서 메뉴 항목처럼 쓰는 줄(34px, `control` 모서리)이다. 가리키면 `state-layer`로 짙어지고, `selected`면 `fill` 바탕에 600 글자다.
 
 ### Radio · RadioGroup

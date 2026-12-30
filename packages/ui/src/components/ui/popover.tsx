@@ -1,5 +1,5 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
-import type { ComponentProps, ReactElement, ReactNode } from "react";
+import { type ComponentProps, type ReactElement, type ReactNode, useRef } from "react";
 import { useOverlayHost } from "../../lib/overlay-host.tsx";
 import { POPUP_POSITIONER } from "../../lib/popup.ts";
 import { cn, focusRing } from "../../lib/utils.ts";
@@ -62,6 +62,11 @@ export interface PopoverProps {
 	onOpenChange?: (open: boolean) => void;
 	/** 닫힐 때 여는 버튼에 초점을 돌려준다(기본). `false`면 초점은 부르는 쪽이 옮긴다. */
 	restoreFocus?: boolean;
+	/**
+	 * 열릴 때 초점이 가는 곳. 기본 `"first"`는 첫 칸이나 단추다. `"popup"`은 `PopoverItem`을 늘어놓은 판에 쓴다: 눌러서 열면 초점이 판에
+	 * 머물러 첫 항목이 고른 것처럼 보이지 않고, 키보드로 열면 첫 항목으로 간다.
+	 */
+	initialFocus?: "first" | "popup";
 }
 
 const POPUP = { sm: "min-w-60 gap-2 rounded-around-3 p-3", md: "w-72 gap-3 rounded-around-4 p-4" };
@@ -77,9 +82,11 @@ export function Popover({
 	size = "sm",
 	onOpenChange,
 	restoreFocus = true,
+	initialFocus = "first",
 	...props
 }: PopoverProps) {
 	const host = useOverlayHost();
+	const popup = useRef<HTMLDivElement>(null);
 	return (
 		<PopoverPrimitive.Root
 			data-slot="popover"
@@ -91,6 +98,8 @@ export function Popover({
 			<PopoverPrimitive.Portal container={host.container}>
 				<PopoverPrimitive.Positioner {...POPUP_POSITIONER} side={side} align={align} sideOffset={6} className="isolate">
 					<PopoverPrimitive.Popup
+						ref={popup}
+						initialFocus={initialFocus === "popup" ? (type) => type === "keyboard" || popup.current : undefined}
 						finalFocus={restoreFocus ? undefined : false}
 						data-slot="popover-content"
 						aria-label={title ? undefined : label}
