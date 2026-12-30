@@ -1,4 +1,4 @@
-import type { MarkRenderProps, RenderComponents } from "@monti-cms/render";
+import type { BlockRenderProps, MarkRenderProps, RenderComponents } from "@monti-cms/render";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { forwardRef, lazy, memo, useEffect } from "react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
@@ -351,7 +351,7 @@ export const RegressionComposeInMark: Story = {
 
 const wrapped = {
 	memoMark: memo(async ({ children }: MarkRenderProps) => <em>{children}</em>),
-	refMark: forwardRef<HTMLElement, MarkRenderProps>((async ({ children }: MarkRenderProps) => (
+	refMark: forwardRef<HTMLElement, MarkRenderProps>((async ({ children }: MarkRenderProps, _ref: unknown) => (
 		<em>{children}</em>
 	)) as unknown as Parameters<typeof forwardRef<HTMLElement, MarkRenderProps>>[0]),
 	lazyMark: lazy(async () => ({
@@ -516,5 +516,97 @@ export const RegressionCrowdedDesktop: Story = {
 		});
 		column.style.width = "";
 		await waitFor(() => expect(named()).toBe(wide));
+	},
+};
+
+const keyboard = bodyScene([line("p-1", "강조할 글")], [], { site });
+
+/** 초점이 막대의 `name` 단추에 닿을 때까지 Tab을 누른다. */
+async function tabToMark(name: string) {
+	for (let tries = 0; tries < 60; tries += 1) {
+		await userEvent.tab();
+		const { activeElement } = document;
+		if (activeElement?.closest('[role="toolbar"]') && activeElement.textContent === name) return;
+	}
+	throw new Error(`Tab으로 ${name} 단추에 닿지 못했다`);
+}
+
+export const RegressionTabBackToBar: Story = {
+	name: "회귀: Tab으로 서식 막대에 들어가 마크를 건 뒤에도, 고른 글자가 그대로면 다시 Tab으로 막대에 들어가 뺄 수 있다",
+	render: keyboard.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		selectTextInEditor(canvasElement, "강조할");
+		await screen.findByRole("toolbar", { name: "글자 서식" });
+		await tabToMark("highlight");
+		await userEvent.keyboard("{Enter}");
+		await focusReturns(body);
+		await findDrawn(body, "highlight", "강조할");
+
+		await tabToMark("highlight");
+		expect(document.activeElement).toHaveAttribute("aria-pressed", "true");
+		await userEvent.keyboard("{Enter}");
+		await focusReturns(body);
+		await waitFor(() => expect(drawn(body, "highlight")).toEqual([]));
+	},
+};
+
+const rawPaste = bodyScene([line("p-1", "앞 글"), line("p-2", "끝")], [], {
+	site: {
+		marks,
+		blocks: [
+			{ type: "banner", holds: "text", attrs: z.object({ tone: z.enum(["info", "warning"]) }) },
+			{ type: "group", holds: "blocks" },
+		],
+		components: {
+			...components,
+			banner: ({ children }: BlockRenderProps) => <p data-block="banner">{children}</p>,
+			group: ({ children }: BlockRenderProps) => <section data-block="group">{children}</section>,
+		} as RenderComponents,
+	},
+});
+
+export const RegressionPasteRawBlocks: Story = {
+	name: "회귀: 원형 보존 블록을 붙여넣어도 등록된 블록과 마크는 전용 노드와 마크로 돌아와 바로 고치고, 등록되지 않은 블록은 원형으로 남는다",
+	render: rawPaste.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		await putCaret(body.querySelector("p"));
+		const raw = (value: object) => {
+			const data = JSON.stringify(value).replaceAll('"', "&quot;");
+			return `<div data-monti-raw-block="x" data-monti-raw="${data}">[x]</div>`;
+		};
+		const banner = { type: "banner", attrs: { tone: "info", extra: "keep" } };
+		const marked = text("도움말 글", [{ type: "tooltip", text: "설명" }]);
+		pasteHtml(
+			body,
+			[
+				"<p>에 이어 붙인 글</p>",
+				raw({ ...banner, id: "b-1", content: [marked] }),
+				raw({ id: "g-1", type: "group", children: [{ ...banner, id: "b-2", content: [text("안쪽 글")] }] }),
+				raw({ id: "l-1", type: "legacy", content: [text("옛 글")] }),
+				`<div data-monti-custom="customBlocks_group">${raw({ ...banner, id: "b-4", content: [text("담긴 글")] })}</div>`,
+				raw({ id: "b-3", type: "banner", attrs: { tone: "loud" }, content: [text("틀린 글")] }),
+			].join(""),
+		);
+		expect((await findDrawn(body, "tooltip", "도움말 글")).title).toBe("설명");
+		expect([...body.querySelectorAll("[data-monti-raw-block]")].map((each) => each.textContent)).toEqual([
+			"[legacy] 옛 글",
+		]);
+
+		await putCaret(body.querySelector('[data-block="group"] [data-block="banner"]'));
+		await userEvent.keyboard("!");
+		const saved = await saveBody(canvasElement, rawPaste);
+		const [before, first, group, legacy, holder] = saved;
+		expect(saved.map(({ type }) => type)).toEqual(["paragraph", "banner", "group", "legacy", "group", "paragraph"]);
+		expect([before?.content, body.querySelectorAll('[data-block="group"] [data-node-view-content] p').length]).toEqual([
+			[text("앞 글에 이어 붙인 글")],
+			2,
+		]);
+		expect(holder?.children?.map(({ type, content }) => [type, content])).toEqual([["banner", [text("담긴 글")]]]);
+		expect([first?.attrs, first?.content, legacy?.content]).toEqual([banner.attrs, [marked], [text("옛 글")]]);
+		expect(group?.children?.map(({ type, attrs, content }) => [type, attrs, content])).toEqual([
+			["banner", banner.attrs, [text("안쪽 글!")]],
+		]);
 	},
 };

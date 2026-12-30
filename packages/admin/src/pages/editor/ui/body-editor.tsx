@@ -133,14 +133,14 @@ function BodySurface({
 	const opened = useRef(site);
 	const { blocks } = useSiteBlocks();
 	/** 붙여넣는 때의 정의. 속성 스키마만 바뀌면 편집기를 새로 열지 않는다. */
-	const live = useRef({ blocks, marks });
-	live.current = { blocks, marks };
+	const live = useRef({ definitions: blocks, site });
+	live.current = { definitions: blocks, site };
 	const extensions = useMemo(
-		() => createEditorExtensions(m, opened.current.blocks, opened.current.marks, () => live.current.marks),
+		() => createEditorExtensions(m, opened.current.blocks, opened.current.marks, () => live.current.site.marks),
 		[m],
 	);
 	const pasting = useMemo(
-		() => pasteRules(start, () => ({ definitions: blockDefinitions(live.current.blocks), marks: live.current.marks })),
+		() => pasteRules(start, () => ({ ...live.current.site, definitions: blockDefinitions(live.current.definitions) })),
 		[start],
 	);
 	const content = useRef<TiptapDoc>(null);
