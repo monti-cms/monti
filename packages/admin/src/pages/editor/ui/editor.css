@@ -2,7 +2,57 @@
    색 · 모서리 · 글꼴 · 글자 단계는 Monti 토큰(--monti-*)만 사용한다. */
 @reference "@monti-cms/ui/theme.css";
 .ma-editor-canvas .ProseMirror {
+	position: relative;
 	outline: none;
+	white-space: break-spaces;
+	font-variant-ligatures: none;
+}
+
+/*
+ * 여기부터 `ProseMirror-hideselection`까지는 TipTap이 끼워 넣던 기본 스타일이다(`injectCSS: false`). 고칠 수 없는 곳의 공백은 접되,
+ * 사이트 컴포넌트가 그린 것(`data-monti-locked`)에는 규칙을 걸지 않고 물려주기만 해 제 `white-space`가 그대로 선다.
+ */
+.ma-editor-canvas .ProseMirror [contenteditable="false"]:not([data-monti-locked]),
+.ma-editor-canvas .ProseMirror [data-monti-site] {
+	white-space: normal;
+}
+
+.ma-editor-canvas .ProseMirror img.ProseMirror-separator {
+	display: inline;
+	width: 0;
+	height: 0;
+}
+
+.ma-editor-canvas .ProseMirror .ProseMirror-gapcursor {
+	position: absolute;
+	pointer-events: none;
+}
+
+.ma-editor-canvas .ProseMirror .ProseMirror-gapcursor::after {
+	content: "";
+	position: absolute;
+	top: -2px;
+	width: 20px;
+	border-top: 1px solid var(--monti-ink);
+	animation: ma-gapcursor 1.1s steps(2, start) infinite;
+}
+
+.ma-editor-canvas .ProseMirror:not(.ProseMirror-focused) .ProseMirror-gapcursor {
+	display: none;
+}
+
+@keyframes ma-gapcursor {
+	to {
+		visibility: hidden;
+	}
+}
+
+.ma-editor-canvas .ProseMirror-hideselection * {
+	caret-color: transparent;
+}
+
+.ma-editor-canvas .ProseMirror-hideselection *::selection {
+	background: transparent;
 }
 
 /* 쓰는 본문만 빈 자리를 넉넉히 둔다. 읽기 전용(원문 칸 · 발행본)은 글만큼만 선다. */
@@ -39,7 +89,8 @@
 }
 
 /* 테두리와 바탕은 감싼 `CodeBlock`이 그린다. 안 여백은 머리 줄과 같아 언어와 코드가 한 줄에서 시작한다. */
-.ma-editor-canvas .ProseMirror pre {
+.ma-editor-canvas .ProseMirror [data-monti-code] pre {
+	white-space: pre-wrap;
 	overflow-x: auto;
 	margin: 0;
 	padding: 0.75rem;
@@ -98,7 +149,6 @@
 }
 
 .ma-editor-canvas .ProseMirror [data-monti-raw-block] {
-	margin-block: 0 1rem;
 	border: 1px solid var(--monti-line);
 	border-radius: var(--monti-corner-block);
 	background: var(--monti-fill);
@@ -139,13 +189,34 @@
  * 통째로 고르는 블록은 문단과 같은 사이를 두고, 안쪽 간격은 부품이 정한다. 본문은 세로 flex라 여백이 바깥으로 빠져나가지 않아,
  * React로 그리는 블록은 사이를 바깥 칸(`.react-renderer`)에 둔다. 그래야 블록 아래 빈 곳이 블록이 아니라 본문이다(끝 블록 아래를 누르면 이어 쓴다).
  */
-.ma-editor-canvas .ProseMirror .react-renderer:has(> :is([data-monti-image], [data-monti-file], [data-monti-code])),
+.ma-editor-canvas .ProseMirror
+	.react-renderer:has(> :is([data-monti-image], [data-monti-file], [data-monti-code], [data-monti-custom])),
+.ma-editor-canvas .ProseMirror .node-montiRawBlock,
 .ma-editor-canvas .ProseMirror .ma-upload {
 	margin: 0 0 1rem;
 }
 
 .ma-editor-canvas .ProseMirror :is([data-monti-image], [data-monti-file], [data-monti-code]) {
 	margin: 0;
+}
+
+/* 블록 사이는 편집기가 정한다. 사이트 컴포넌트 뿌리의 바깥 여백까지 더해지면 간격이 두 배가 되고 막대와 손잡이가 어긋난다. */
+.ma-editor-canvas .ProseMirror [data-monti-site] > * {
+	margin-block: 0;
+}
+
+/* 맞춤 블록의 편집 칸도 본문처럼 블록을 세로 flex로 쌓고, 끝 블록의 아래 여백을 사이트가 그린 틀 안에 가두지 않는다. */
+.ma-editor-canvas .ProseMirror [data-monti-custom] div[data-node-view-content-react] {
+	display: flex;
+	flex-direction: column;
+
+	& > :first-child {
+		margin-top: 0;
+	}
+
+	& > :last-child {
+		margin-bottom: 0;
+	}
 }
 
 /* 블록을 고르면 편집기가 본문 글의 커서와 선택을 숨긴다. 블록 안의 입력칸은 제 커서와 선택을 그대로 그린다. 선택 바탕은 `revert`로는
@@ -277,19 +348,18 @@
  * (`data-source-linking`)은 이어짐보다 앞서고, 고른 블록(`BlockBox` `selected`)처럼 2px `primary` 둘레와 `selected` 바탕이다.
  */
 .ma-editor-canvas .ProseMirror [data-source-linking] {
-	&:is([data-monti-raw-block], .ma-table-wrap),
-	& :is([data-slot="code-block"], [data-slot="file-block-card"]:where([data-monti-file] *)) {
+	&.ma-table-wrap,
+	& :is([data-monti-raw-block], [data-slot="code-block"], [data-slot="file-block-card"]:where([data-monti-file] *)) {
 		border-color: var(--monti-primary);
 		outline: 1px solid var(--monti-primary);
 	}
 
-	&[data-monti-raw-block],
 	&.ma-table-wrap > table,
-	& :is([data-slot="code-block"], [data-slot="file-block-card"]:where([data-monti-file] *)) {
+	& :is([data-monti-raw-block], [data-slot="code-block"], [data-slot="file-block-card"]:where([data-monti-file] *)) {
 		background: var(--monti-selected);
 	}
 
-	& [data-slot="block-box-line"]:where([data-monti-image] *) {
+	& [data-slot="block-box-line"]:where([data-monti-image] *, [data-monti-custom] *) {
 		outline: 2px solid var(--monti-primary);
 		outline-offset: -2px;
 	}
@@ -319,17 +389,27 @@
 		.ma-table-wrap
 	)[data-block-id]:not([data-orphan-block], [data-orphan-block] *):hover {
 	&:is([data-monti-raw-block], .ma-table-wrap),
-	& :is([data-slot="code-block"], [data-slot="file-block-card"]:not([data-tone="danger"]):where([data-monti-file] *)) {
+	&
+		:is(
+			[data-monti-raw-block],
+			[data-slot="code-block"],
+			[data-slot="file-block-card"]:not([data-tone="danger"]):where([data-monti-file] *)
+		) {
 		border-color: var(--monti-line-strong);
 	}
 
 	&[data-monti-raw-block],
 	&.ma-table-wrap > table,
-	& :is([data-slot="code-block"], [data-slot="file-block-card"]:not([data-tone="danger"]):where([data-monti-file] *)) {
+	&
+		:is(
+			[data-monti-raw-block],
+			[data-slot="code-block"],
+			[data-slot="file-block-card"]:not([data-tone="danger"]):where([data-monti-file] *)
+		) {
 		background: var(--monti-fill);
 	}
 
-	& [data-slot="block-box-line"]:where([data-monti-image] *) {
+	& [data-slot="block-box-line"]:where([data-monti-image] *, [data-monti-custom] *) {
 		outline: 2px solid var(--monti-line-strong);
 		outline-offset: -2px;
 	}

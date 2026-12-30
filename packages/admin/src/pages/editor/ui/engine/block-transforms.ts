@@ -1,7 +1,7 @@
 import { closeHistory } from "@tiptap/pm/history";
 import { Fragment, type Node as ProseMirrorNode, type ResolvedPos, type Schema } from "@tiptap/pm/model";
 import { NodeSelection, TextSelection, type Transaction } from "@tiptap/pm/state";
-import { isItem, removeBlock, restAttrs } from "./block-edits.ts";
+import { isCustom, isItem, removeBlock, restAttrs } from "./block-edits.ts";
 
 // 블록 하나를 전환 · 이동 · 복제 · 삭제한다. 함수마다 트랜잭션 하나만 고치고 이력을 끊어, 되돌리기 한 번에 되돌아온다.
 
@@ -172,7 +172,10 @@ export function turnInto(tr: Transaction, pos: number, kind: TurnKind): void {
 		start = $pos.before() + cut.offset;
 		tr.replaceWith($pos.before(), $pos.after(), cut.nodes);
 	} else {
-		tr.replaceWith(pos, pos + node.nodeSize, turned(node, kind, node.attrs.blockId));
+		const next = turned(node, kind, node.attrs.blockId);
+		// 자식을 정한 맞춤 블록 안에서는 그 자식이 될 수 있는 종류로만 바꾼다.
+		if (!$pos.parent.canReplace($pos.index(), $pos.index() + 1, Fragment.from(next))) return;
+		tr.replaceWith(pos, pos + node.nodeSize, next);
 	}
 	selectBlock(tr, start, caret);
 }
@@ -209,10 +212,10 @@ export function duplicateBlock(tr: Transaction, pos: number): void {
 	if (node) closeHistory(tr).insert(pos + node.nodeSize, node);
 }
 
-/** 그 블록만 담고 있는 바깥 블록까지 포함한 자리. 빈 목록이나 빈 인용을 남기지 않는다. */
+/** 그 블록만 담고 있는 바깥 블록까지 포함한 자리. 빈 목록이나 빈 인용을 남기지 않는다. 맞춤 블록은 비어도 남긴다. */
 function withEmptied(doc: ProseMirrorNode, pos: number): number {
 	let $at = doc.resolve(pos);
-	while ($at.depth > 0 && $at.parent.childCount === 1) $at = doc.resolve($at.before());
+	while ($at.depth > 0 && $at.parent.childCount === 1 && !isCustom($at.parent)) $at = doc.resolve($at.before());
 	return $at.pos;
 }
 

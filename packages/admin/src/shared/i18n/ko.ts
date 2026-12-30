@@ -362,7 +362,7 @@ export interface Messages {
 		slash: {
 			label: string;
 			empty: string;
-			groups: { basic: string; media: string; advanced: string };
+			groups: { basic: string; media: string; advanced: string; custom: string };
 			items: {
 				paragraph: string;
 				h1: string;
@@ -379,6 +379,18 @@ export interface Messages {
 				table: string;
 				footnote: string;
 			};
+		};
+		/** 사이트의 맞춤 블록. */
+		custom: {
+			edit: string;
+			remove: string;
+			outer: string;
+			add: string;
+			addChild: (type: string) => string;
+			insert: string;
+			failed: string;
+			required: string;
+			invalid: string;
 		};
 		/** 바닥 상태바와 일괄 제안 막대. */
 		status: {
@@ -1080,7 +1092,7 @@ export const ko: Messages = {
 		slash: {
 			label: "블록 넣기",
 			empty: "맞는 블록이 없어요",
-			groups: { basic: "기본", media: "미디어", advanced: "고급" },
+			groups: { basic: "기본", media: "미디어", advanced: "고급", custom: "맞춤 블록" },
 			items: {
 				paragraph: "문단",
 				h1: "제목 1",
@@ -1097,6 +1109,17 @@ export const ko: Messages = {
 				table: "표",
 				footnote: "각주",
 			},
+		},
+		custom: {
+			edit: "속성 편집",
+			remove: "지우기",
+			outer: "바깥 블록 고르기",
+			add: "추가",
+			addChild: (type) => `${type} 추가`,
+			insert: "넣기",
+			failed: "이 블록을 그리지 못했어요",
+			required: "값을 입력해 주세요",
+			invalid: "쓸 수 없는 값이에요",
 		},
 		status: {
 			idle: "할 일 없음",

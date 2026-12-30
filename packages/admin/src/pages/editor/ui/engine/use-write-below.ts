@@ -2,7 +2,7 @@ import { closeHistory } from "@tiptap/pm/history";
 import { TextSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { useEffect } from "react";
-import { bodyEnd } from "./block-edits.ts";
+import { bodyEnd, isCustom } from "./block-edits.ts";
 import { useCanvas } from "./body-host.tsx";
 
 /** 아래에 이어 쓸 글줄이 없는 블록. */
@@ -12,7 +12,7 @@ const NOT_TEXT = new Set(["image", "file", "table", "codeBlock", "horizontalRule
 function spotBelow({ state, view }: Editor, y: number): number | null {
 	const end = bodyEnd(state.doc);
 	const last = state.doc.resolve(end).nodeBefore;
-	const element = last && NOT_TEXT.has(last.type.name) ? view.nodeDOM(end - last.nodeSize) : null;
+	const element = last && (NOT_TEXT.has(last.type.name) || isCustom(last)) ? view.nodeDOM(end - last.nodeSize) : null;
 	return element instanceof HTMLElement && y > element.getBoundingClientRect().bottom ? end : null;
 }
 

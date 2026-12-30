@@ -373,7 +373,7 @@ export const en: Messages = {
 		slash: {
 			label: "Insert block",
 			empty: "No matching block",
-			groups: { basic: "Basic", media: "Media", advanced: "Advanced" },
+			groups: { basic: "Basic", media: "Media", advanced: "Advanced", custom: "Custom blocks" },
 			items: {
 				paragraph: "Paragraph",
 				h1: "Heading 1",
@@ -390,6 +390,17 @@ export const en: Messages = {
 				table: "Table",
 				footnote: "Footnote",
 			},
+		},
+		custom: {
+			edit: "Edit attributes",
+			remove: "Delete",
+			outer: "Select outer block",
+			add: "Add",
+			addChild: (type) => `Add ${type}`,
+			insert: "Insert",
+			failed: "Couldn't render this block",
+			required: "Enter a value",
+			invalid: "This value isn't allowed",
 		},
 		status: {
 			idle: "All clear",

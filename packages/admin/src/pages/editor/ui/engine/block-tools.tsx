@@ -2,6 +2,7 @@ import { Anchored, BlockHandle, DropLine, HeldBlock, Menu } from "@monti-cms/ui"
 import type { Editor } from "@tiptap/react";
 import { useMessages } from "../../../../shared/i18n/i18n.tsx";
 import type { Messages } from "../../../../shared/i18n/ko.ts";
+import { customNodeOf } from "../../model/block-registry.ts";
 import { BlockMenuItems } from "./block-menu.tsx";
 import { blockBox, handleSpot } from "./block-spots.ts";
 import { addBelow, type BlockPlace, kindOf } from "./block-transforms.ts";
@@ -18,7 +19,7 @@ function nameOf({ slash, toolbar }: Messages["editor"], { state }: Editor, pos: 
 	const { name } = node.type;
 	if (name === "heading") return toolbar.heading(node.attrs.level);
 	if (name === "horizontalRule") return slash.items.divider;
-	return name === "image" || name === "file" || name === "table" ? slash.items[name] : "";
+	return name === "image" || name === "file" || name === "table" ? slash.items[name] : (customNodeOf(name)?.type ?? "");
 }
 
 /** 끄는 블록 조각과 놓일 자리의 선. */

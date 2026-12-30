@@ -14,7 +14,7 @@ import type { ReactNode, RefObject } from "react";
 import type { PublicationState } from "../../../data/types.ts";
 import { usePublishCopy } from "../../../entities/schema/ui/publish-copy.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
-import type { BodyHistory } from "./body-editor.tsx";
+import type { BodyHistory } from "./engine/use-body-handle.ts";
 
 export interface PublishSplitControlProps {
 	status: PublicationState;

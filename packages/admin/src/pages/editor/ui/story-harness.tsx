@@ -11,6 +11,7 @@ import { type MemoryClientOptions, memoryTransport } from "../../../shared/api/m
 import { AdminClientProvider } from "../../../shared/api/provider.tsx";
 import type { UploadTransport } from "../../../shared/api/upload-transport.ts";
 import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
+import { type SiteBlocks, SiteBlocksContext } from "../../../shared/lib/site-blocks.ts";
 import { EditorPage, type EditorPageProps } from "./editor-page.tsx";
 import { EntrySideEditor, type EntrySideEditorProps } from "./entry-side-editor.tsx";
 import { DRAFT_ID, ENTRY_ID, recordCalls, seedFixtures } from "./story-fixtures.ts";
@@ -104,12 +105,16 @@ interface SceneOptions extends MemoryClientOptions {
 	uploadTransport?: UploadTransport;
 	/** 여는 글. 기본은 `ENTRY_ID`(이미 발행한 뒤 고친 글)다. */
 	id?: string;
+	/** 사이트가 관리자에 준 맞춤 블록. 기본은 없음이다. */
+	site?: SiteBlocks;
 }
+
+const NO_SITE: SiteBlocks = {};
 
 /** 글 하나를 연 편집 화면과, 그 화면이 부른 작업의 기록. 자동 저장은 시험이 끝날 때까지 돌지 않는다. */
 export function editorScene(
 	mutate: (fixtures: Fixtures) => void,
-	{ uploadTransport, id = ENTRY_ID, ...options }: SceneOptions = {},
+	{ uploadTransport, id = ENTRY_ID, site = NO_SITE, ...options }: SceneOptions = {},
 ) {
 	let calls: Record<string, unknown[]> = {};
 	return {
@@ -117,13 +122,15 @@ export function editorScene(
 			const recorder = recordCalls(seedFixtures(mutate, options));
 			calls = recorder.calls;
 			return (
-				<EditorHarness
-					client={recorder.client}
-					collection="posts"
-					id={id}
-					autosaveDelayMs={600_000}
-					uploadTransport={uploadTransport}
-				/>
+				<SiteBlocksContext value={site}>
+					<EditorHarness
+						client={recorder.client}
+						collection="posts"
+						id={id}
+						autosaveDelayMs={600_000}
+						uploadTransport={uploadTransport}
+					/>
+				</SiteBlocksContext>
 			);
 		},
 		/** `작업`을 부른 입력들. */

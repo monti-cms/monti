@@ -1,5 +1,5 @@
 /** 슬래시 메뉴 묶음. 메뉴에 이 순서로 선다. */
-export const SLASH_GROUPS = ["basic", "media", "advanced"] as const;
+export const SLASH_GROUPS = ["basic", "media", "advanced", "custom"] as const;
 
 export type SlashGroup = (typeof SLASH_GROUPS)[number];
 

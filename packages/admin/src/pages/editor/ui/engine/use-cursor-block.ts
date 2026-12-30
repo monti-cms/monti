@@ -2,6 +2,7 @@ import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { type EditorState, NodeSelection } from "@tiptap/pm/state";
 import type { Editor } from "@tiptap/react";
 import { useEffect } from "react";
+import { isCustom } from "./block-edits.ts";
 import { FLOATING } from "./use-dismiss.ts";
 
 /** 표에서 셀의 자리. 행과 그 행 안의 셀을 0부터 센다. */
@@ -23,6 +24,10 @@ const PREVIEW_LENGTH = 24;
 
 const CONTAINERS = new Set(["blockquote", "bulletList", "orderedList", "taskList", "listItem", "taskItem"]);
 
+/** 다른 블록을 품는 블록인지. */
+const isContainer = (node: ProseMirrorNode) =>
+	CONTAINERS.has(node.type.name) || (isCustom(node) && !node.isLeaf && !node.isTextblock);
+
 /** 초점이 이리로 옮겨 가도 커서 블록을 잊지 않는 곳: 원문 칸과 그 머리, 번역 도구가 선 하단 상태 줄, 상단 막대의 원문 칸 열기 단추(`data-keep-cursor`), 본문이나 원문 칸이 띄운 것. */
 const KEEPS_CURSOR = `[data-slot="source-split-source"], [data-slot="source-split-header"], [data-slot="status-bar"], [data-keep-cursor], ${FLOATING}`;
 
@@ -33,13 +38,13 @@ const RELEASES = ["pointerup", "pointercancel", "mouseup"] as const;
 function cursorNode({ selection }: EditorState): ProseMirrorNode | null {
 	if (selection instanceof NodeSelection) {
 		let node: ProseMirrorNode | null = selection.node;
-		while (node && CONTAINERS.has(node.type.name)) node = node.firstChild;
+		while (node && isContainer(node)) node = node.firstChild;
 		if (node?.attrs.blockId) return node;
 	}
 	const { $from } = selection;
 	for (let depth = $from.depth; depth > 0; depth--) {
 		const node = $from.node(depth);
-		if (node.attrs.blockId) return CONTAINERS.has(node.type.name) ? null : node;
+		if (node.attrs.blockId) return isContainer(node) ? null : node;
 	}
 	return null;
 }

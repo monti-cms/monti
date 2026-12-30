@@ -1,9 +1,12 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Trash2 } from "lucide-react";
 import { expect, screen, waitFor, within } from "storybook/test";
+import { Icon } from "../primitives/icon.tsx";
 import { hitSize } from "../stories/editor-demo.tsx";
 import { MediaDemo, MediaStates, ReadOnlyImage } from "../stories/media-demo.tsx";
-import { BlockImage } from "./block-box.tsx";
+import { BlockBarPlace, BlockBox, BlockImage } from "./block-box.tsx";
 import { FileBlockCard, FloatingCard } from "./editor-blocks.tsx";
+import { FloatingBar, FloatingBarButton } from "./floating-bar.tsx";
 
 const meta = {
 	title: "Editor/MediaBlocks",
@@ -124,5 +127,56 @@ export const DownloadAndFloating: Story = {
 		link.focus();
 		await expect(getComputedStyle(link).outlineStyle).toBe("solid");
 		await expect(canvas.getByText("링크 고치기").closest('[data-monti-surface="popover"]')).not.toBeNull();
+	},
+};
+
+const barred = (id: string, placement: "inset-top-right" | "inset-bottom-right", lines: string[]) => (
+	<div data-testid={id}>
+		<BlockBox selected>
+			{lines.map((each) => (
+				<p key={each} className="m-0 text-type-body">
+					{each}
+				</p>
+			))}
+			<BlockBarPlace placement={placement}>
+				<FloatingBar label={id}>
+					<FloatingBarButton label="지우기">
+						<Icon icon={Trash2} />
+					</FloatingBarButton>
+				</FloatingBar>
+			</BlockBarPlace>
+		</BlockBox>
+	</div>
+);
+
+export const BarPlaces: Story = {
+	name: "블록 막대가 서는 자리",
+	render: () => (
+		<div className="flex w-120 flex-col gap-8 p-6">
+			{barred("위", "inset-top-right", ["짧은 글", "둘째 줄", "셋째 줄", "넷째 줄"])}
+			{barred("아래", "inset-bottom-right", [
+				"막대 자리까지 찬 첫 줄이 오른쪽 끝까지 이어지는 글",
+				"둘째 줄",
+				"셋째 줄",
+				"끝",
+			])}
+			{barred("낮은 위", "inset-top-right", ["한 줄"])}
+			{barred("낮은 아래", "inset-bottom-right", ["한 줄"])}
+		</div>
+	),
+	play: async ({ canvas }) => {
+		/** 막대와 블록의 위 · 아래 사이. */
+		const gaps = (id: string) => {
+			const block = canvas.getByTestId(id).getBoundingClientRect();
+			const bar = canvas.getByRole("toolbar", { name: id }).getBoundingClientRect();
+			return [bar.top - block.top, block.bottom - bar.bottom].map(Math.round);
+		};
+		await expect([gaps("위")[0], gaps("아래")[1]]).toEqual([8, 8]);
+		// 막대보다 낮은 블록에서는 위아래로 똑같이 비어져 나온다.
+		for (const id of ["낮은 위", "낮은 아래"]) {
+			const [above = 0, below = 0] = gaps(id);
+			await expect(above).toBeLessThan(0);
+			await expect(Math.abs(above - below)).toBeLessThanOrEqual(1);
+		}
 	},
 };

@@ -557,7 +557,7 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 이미지 · 파일처럼 통째로 고르는 블록의 틀이다. 스토리: `editor-blocks.stories.tsx`.
 
 - `BlockBox`는 면이나 여백 없이 선만 두른다. 누를 수 있는 블록(`pointable`)을 가리키면 1px `line-strong`, 고르면(`selected`) 2px `primary` 선이다. `corner`는 `block`(이미지 · 코드)과 `control`(한 줄 카드)이고, `width`는 px나 글 칸에 대한 %다. 크기를 바꾸는 동안 `measure`를 주면 아래 가운데에 지금 크기가 뒤집힌 판(24px)으로 뜬다.
-- `BlockBarPlace`는 막대 자리다. `inset-top-right`(기본)는 블록 안 오른쪽 위 8px에 겹치고, `above`는 블록 위 8px에 선다. 막대가 제 글을 가리는 블록(파일 · 코드)이나 막대보다 좁은 이미지에 `above`를 쓰고, `align`을 이미지 정렬과 맞춘다.
+- `BlockBarPlace`는 막대 자리다. `inset-top-right`(기본)는 블록 안 오른쪽 위 8px에 겹치고, `inset-bottom-right`는 오른쪽 아래 8px에, `above`는 블록 위 8px에 선다. 막대보다 낮은 블록에서는 `inset-*`이 세로 가운데에 서서 앞뒤 블록을 덮지 않는다. 글을 담는 맞춤 블록은 이 차례로 글을 가리지 않는 첫 자리를 고르고, 다 막혔으면 앞 문단 대신 제 블록에 겹친다. 막대가 제 글을 가리는 블록(파일 · 코드)이나 막대보다 좁은 이미지에 `above`를 쓰고, `align`을 이미지 정렬과 맞춘다.
 - `ResizeCorner`는 고른 이미지의 모서리 손잡이다. 12px 동그라미(`primary` 2px 테두리)에 누르는 영역은 24px다. 끌면 너비가 바뀌고 높이는 비율대로 따라온다. 움직일 수 있는 쪽에만 둔다: 왼쪽 정렬은 오른쪽 둘, 오른쪽 정렬은 왼쪽 둘, 가운데 정렬(`centered`)은 넷 다. 아래쪽 손잡이는 ←→(16px씩) · Home · End로도 바꾸고, 끄는 중 Escape는 처음 너비로 되돌린다.
 
 #### UploadingImage
@@ -571,6 +571,13 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 - 높이 48px, `control` 모서리, `line` 테두리, 흰 판 바탕이다. 앞에 흐린 아이콘, 이름(`body`, 말줄임), 끝에 종류와 크기(`PDF · 2.3 MB`, 흐린 `caption`)가 선다. 이름이 길어도 종류와 크기는 줄이지 않는다.
 - `tone="danger"`는 파일을 찾을 수 없거나 올리지 못한 때다. 다른 오류와 같은 `danger-soft` 면 + `danger-line` 테두리에 아이콘과 까닭이 빨갛다. `action`에는 `다시 시도`(`sm`) 버튼 하나를 둔다.
 - `href`를 주면 카드 전체가 받기 링크다. 본문 안에서도 밑줄이 붙지 않고, 키보드 초점은 `focusRing`이 카드 둘레에 선다.
+
+#### BlockFallbackCard
+
+제 모양이 없는 맞춤 블록을 본문에서 대신하는 카드다. 사이트가 그 종류의 컴포넌트를 주지 않았거나 컴포넌트가 그리지 못했을 때 선다. 고르기와 막대는 `BlockBox`가 맡는다. 스토리: `block-fallback-card.stories.tsx`.
+
+- `control` 모서리, `line` 테두리, 흰 판 바탕이고 안쪽 여백은 위아래 10 · 좌우 12px다. 머리 줄에 흐린 16px 아이콘, 종류 이름(`label` 600), 한 줄로 줄인 속성(흐린 `caption`, 말줄임)이 서고, 8px 아래에 안의 글이 그대로 선다. 안의 글이 없으면 머리 줄만 선다.
+- `notice`를 주면 다른 오류와 같은 `danger-soft` 면 + `danger-line` 테두리에 아이콘과 까닭이 빨갛다. 까닭은 줄이지 않고, 오류의 자세한 내용(스택)은 보이지 않는다.
 
 #### LinkCard
 

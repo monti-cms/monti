@@ -14,3 +14,9 @@ export const comparableText = (block: Block): string =>
 		.map((inlines) => inlines.map((inline) => (inline?.type === "text" ? inline.text : " ")).join(""))
 		.join(" ")
 		.trim();
+
+/** 원형 보존 블록을 대신하는 글: 종류 이름과 원래 글(`[callout] 알림 글`). */
+export function rawLabel(raw: Block | null): string {
+	const detail = raw ? comparableText(raw) : "";
+	return `[${raw?.type ?? "block"}]${detail ? ` ${detail}` : ""}`;
+}

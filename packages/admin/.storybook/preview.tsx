@@ -87,10 +87,20 @@ const preview: Preview = {
 	afterEach({ canvasElement, parameters }) {
 		if (!isTestRun) return;
 		const options = (parameters.layoutLint ?? {}) as LayoutLintOptions;
-		const errors = [...capturedErrors];
+		const allowed = options.allowConsoleError ?? [];
+		const unexpected = capturedErrors.filter(
+			(message) =>
+				!allowed.some((pattern) =>
+					typeof pattern === "string"
+						? message.includes(pattern)
+						: new RegExp(pattern.source, pattern.flags).test(message),
+				),
+		);
 		restoreConsoleError?.();
-		if (!options.allowConsoleError && errors.length > 0) {
-			throw new Error(`스토리 실행 중 console.error ${errors.length}건 발생:\n${errors.join("\n")}`);
+		if (unexpected.length > 0) {
+			throw new Error(
+				`스토리 실행 중 예상치 못한 console.error ${unexpected.length}건 발생:\n${unexpected.join("\n")}`,
+			);
 		}
 		assertLayoutClean(canvasElement, options);
 	},
