@@ -30,13 +30,11 @@ export function FloatingBar({ label, children }: FloatingBarProps) {
 export const BAR_BUTTON =
 	"state-layer min-h-7 min-w-7 rounded-control bg-transparent text-ink-soft hover:text-ink aria-expanded:text-ink aria-pressed:bg-fill-hover aria-pressed:text-ink data-[tone=danger]:text-danger data-[tone=danger]:hover:text-danger [&_svg:not([class*='size-'])]:size-4";
 
-export interface FloatingBarButtonProps extends Omit<EditorButtonProps, "look" | "onGrab" | "aria-pressed"> {
+export interface FloatingBarButtonProps extends Omit<EditorButtonProps, "look" | "named" | "onGrab" | "aria-pressed"> {
 	/** 켜고 끄는 서식이면 지금 켜졌는지. 켜고 끄는 버튼이 아니면 주지 않는다. */
 	pressed?: boolean;
 	/** 지우는 일이면 `danger`. */
 	tone?: "danger";
-	/** 아이콘 옆에 이름을 글자로 보인다. */
-	named?: boolean;
 	/** 메뉴나 팝오버를 여는 버튼으로 감싼다: `trigger={(button) => <Popover trigger={button}>…</Popover>}`. */
 	trigger?: (button: ReactElement) => ReactElement;
 	/** 아이콘(`<Icon icon={Bold} />`). */
@@ -44,27 +42,17 @@ export interface FloatingBarButtonProps extends Omit<EditorButtonProps, "look" |
 }
 
 /** 떠 있는 막대의 버튼(28px). 누를 때 본문에서 고른 글자와 초점을 그대로 둔다. 이름은 말풍선으로 보인다. */
-export function FloatingBarButton({
-	pressed,
-	tone,
-	named = false,
-	trigger,
-	label,
-	children,
-	...props
-}: FloatingBarButtonProps) {
+export function FloatingBarButton({ pressed, tone, trigger, label, children, ...props }: FloatingBarButtonProps) {
 	const button = (
 		<EditorButton
 			data-slot="floating-bar-button"
 			data-tone={tone}
 			aria-pressed={pressed}
 			label={label}
-			named={named}
-			look={named ? `${BAR_BUTTON} px-label-2.5 font-semibold text-type-label` : BAR_BUTTON}
+			look={BAR_BUTTON}
 			{...props}
 		>
 			{children}
-			{named ? <span>{label}</span> : null}
 		</EditorButton>
 	);
 	return trigger ? trigger(button) : button;

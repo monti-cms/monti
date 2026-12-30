@@ -3,6 +3,7 @@ import {
 	Asterisk,
 	Bold,
 	Code,
+	Highlighter,
 	Italic,
 	Link,
 	type LucideIcon,
@@ -10,14 +11,15 @@ import {
 	Strikethrough,
 	Subscript,
 	Superscript,
+	TextSelect,
 	Underline,
 } from "lucide-react";
 import { useState } from "react";
-import { expect, fn, screen, waitFor } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 import { Button, Icon, Input, Popover } from "../foundation.ts";
 import { EDITABLE, Paper, PROSE } from "../stories/editor-demo.tsx";
 import { Anchored } from "./anchored.tsx";
-import { LinkCard } from "./editor-blocks.tsx";
+import { LinkCard, MarkCard } from "./editor-blocks.tsx";
 import { FloatingBar, FloatingBarButton, FloatingBarSeparator } from "./floating-bar.tsx";
 
 const meta = {
@@ -164,5 +166,57 @@ export const FormattingAndLinkBar: Story = {
 		unlink.mockClear();
 		await userEvent.click(screen.getByRole("button", { name: "링크 빼기" }));
 		await expect(unlink).toHaveBeenCalledOnce();
+	},
+};
+
+const editMark = fn();
+const removeMark = fn();
+
+function MarkDemo({ name, value }: { name: string; value?: string }) {
+	const [mark, setMark] = useState<HTMLElement | null>(null);
+	return (
+		<Paper label={`마크 카드 · ${name}`}>
+			<p className={`${PROSE} pb-12`}>
+				걷는 길은{" "}
+				<span ref={setMark} className="underline decoration-dotted underline-offset-2">
+					둑길
+				</span>
+				이다.
+			</p>
+			<Anchored anchor={mark} place="below-start">
+				<MarkCard
+					icon={value ? TextSelect : Highlighter}
+					name={name}
+					value={value}
+					onEdit={editMark}
+					onRemove={removeMark}
+				/>
+			</Anchored>
+		</Paper>
+	);
+}
+
+const LONG_VALUE = "해가 들기 전까지는 아무도 없는, 강을 따라 난 오래된 둑길로 역에서 걸어서 십 분이 걸린다";
+
+export const MarkCards: Story = {
+	name: "마크 카드",
+	render: () => (
+		<div className="flex flex-col gap-4">
+			<MarkDemo name="툴팁" value={LONG_VALUE} />
+			<MarkDemo name="색" />
+		</div>
+	),
+	play: async ({ userEvent }) => {
+		const card = await screen.findByRole("toolbar", { name: "툴팁" });
+		const value = within(card).getByTitle(LONG_VALUE);
+		await expect(value.scrollWidth).toBeGreaterThan(value.clientWidth);
+		editMark.mockClear();
+		removeMark.mockClear();
+		await userEvent.click(within(card).getByRole("button", { name: "수정" }));
+		await userEvent.click(within(card).getByRole("button", { name: "제거" }));
+		await expect([editMark.mock.calls.length, removeMark.mock.calls.length]).toEqual([1, 1]);
+
+		const plain = screen.getByRole("toolbar", { name: "색" });
+		await expect(plain.querySelector('[data-slot="mark-card-value"]')).toBeNull();
 	},
 };
