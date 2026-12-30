@@ -13,6 +13,7 @@ import {
 	findBody,
 	isSaved,
 	line,
+	pasteHtml,
 	press,
 	pressEscape,
 	putCaret,
@@ -546,5 +547,39 @@ export const PublishedIsReadOnly: Story = {
 			null,
 			null,
 		]);
+	},
+};
+
+/** `inner`를 콜아웃 `count`겹으로 감싼 블록. */
+const nested = (count: number, inner: Block): Block =>
+	Array.from({ length: count }).reduce<Block>(
+		(block, _, index) => ({ id: `nest-${index}`, type: "callout", children: [block] }),
+		inner,
+	);
+
+const deep = bodyScene([nested(15, line("deep", "깊은 글")), EMPTY_PARAGRAPH], [], { site });
+
+export const RegressionPasteBounds: Story = {
+	name: "회귀: 깊은 곳에 붙여넣으면 속성이 잘못됐거나 32단계를 넘는 맞춤 블록은 빠지고 올바른 것만 들어간다",
+	render: deep.render,
+	play: async ({ canvasElement }) => {
+		const body = await findBody(canvasElement);
+		const caret = [...body.querySelectorAll("p")].find((each) => each.textContent === "깊은 글");
+		await putCaret(caret);
+		const badge = (attrs: object) =>
+			`<div data-monti-custom="customLeaf_badge" data-monti-attrs='${JSON.stringify(attrs)}'></div>`;
+		const open = '<div data-monti-custom="customBlocks_callout">';
+		pasteHtml(
+			body,
+			[
+				badge({ title: "" }),
+				badge({ title: "나쁜 미디어", mediaId: 3 }),
+				`${open.repeat(20)}<p>너무 깊은 글</p>${"</div>".repeat(20)}`,
+				badge({ title: "올바른 것" }),
+			].join(""),
+		);
+		await findDrawn(body, "badge");
+		const badges = [...body.querySelectorAll('[data-site="badge"]')].map((each) => each.textContent);
+		expect([badges, body.textContent?.includes("너무 깊은 글")]).toEqual([["올바른 것"], false]);
 	},
 };
