@@ -557,7 +557,7 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 이미지 · 파일처럼 통째로 고르는 블록의 틀이다. 스토리: `editor-blocks.stories.tsx`.
 
 - `BlockBox`는 면이나 여백 없이 선만 두른다. 누를 수 있는 블록(`pointable`)을 가리키면 1px `line-strong`, 고르면(`selected`) 2px `primary` 선이다. `corner`는 `block`(이미지 · 코드)과 `control`(한 줄 카드)이고, `width`는 px나 글 칸에 대한 %다. 크기를 바꾸는 동안 `measure`를 주면 아래 가운데에 지금 크기가 뒤집힌 판(24px)으로 뜬다.
-- `BlockBarPlace`는 막대 자리다. `inset-top-right`(기본)는 블록 안 오른쪽 위 8px에 겹치고, `above`는 블록 위 8px에 선다. 막대가 제 글을 가리는 블록(파일 · 코드)이나 막대보다 좁은 이미지에 `above`를 쓰고, `align`을 이미지 정렬과 맞춘다.
+- `BlockBarPlace`는 막대 자리다. `inset-top-right`(기본)는 블록 안 오른쪽 위 8px에 겹치고, `inset-bottom-right`는 오른쪽 아래 8px에, `above`는 블록 위 8px에 선다. 막대보다 낮은 블록에서는 `inset-*`이 세로 가운데에 서서 앞뒤 블록을 덮지 않는다. 글을 담는 맞춤 블록은 이 차례로 글을 가리지 않는 첫 자리를 고르고, 다 막혔으면 앞 문단 대신 제 블록에 겹친다. 막대가 제 글을 가리는 블록(파일 · 코드)이나 막대보다 좁은 이미지에 `above`를 쓰고, `align`을 이미지 정렬과 맞춘다.
 - `ResizeCorner`는 고른 이미지의 모서리 손잡이다. 12px 동그라미(`primary` 2px 테두리)에 누르는 영역은 24px다. 끌면 너비가 바뀌고 높이는 비율대로 따라온다. 움직일 수 있는 쪽에만 둔다: 왼쪽 정렬은 오른쪽 둘, 오른쪽 정렬은 왼쪽 둘, 가운데 정렬(`centered`)은 넷 다. 아래쪽 손잡이는 ←→(16px씩) · Home · End로도 바꾸고, 끄는 중 Escape는 처음 너비로 되돌린다.
 
 #### UploadingImage

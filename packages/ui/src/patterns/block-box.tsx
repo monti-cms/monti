@@ -120,11 +120,12 @@ export function ResizeCorner({ corner, centered = false, label = "크기 조절"
 
 export interface BlockBarPlaceProps {
 	/**
-	 * `inset-top-right`는 블록 안 오른쪽 위에 겹친다(이미지 · 임베드): 앞 문단과의 사이를 벌리지 않는다.
+	 * `inset-top-right`는 블록 안 오른쪽 위에 겹친다(이미지 · 임베드): 앞 문단과의 사이를 벌리지 않는다. 막대보다 낮은 블록에서는 세로 가운데다.
+	 * `inset-bottom-right`는 그 아래쪽 짝이다: 첫 줄이 막대 자리까지 찬 글 블록에 쓴다.
 	 * `above`는 블록 위 오른쪽에 선다: 안에 겹치면 제 글을 가리는 블록(코드 · 파일)이나 막대보다 작은 이미지에 쓴다.
 	 * 자리를 따로 비우지 않으므로 고른 동안 앞 문단의 오른쪽 끝에 겹칠 수 있다.
 	 */
-	placement?: "above" | "inset-top-right";
+	placement?: "above" | "inset-top-right" | "inset-bottom-right";
 	/** `above`일 때 맞출 블록의 쪽. 막대보다 좁은 이미지에서 막대가 글 칸 밖으로 나가지 않게 이미지 정렬과 같은 쪽을 준다. */
 	align?: "left" | "center" | "right";
 	/** `FloatingBar` 하나. */
@@ -133,6 +134,12 @@ export interface BlockBarPlaceProps {
 
 const ABOVE = { left: "left-0", center: "left-1/2 -translate-x-1/2", right: "right-0" };
 
+/** 가장자리에서 8px 안쪽. 막대(36px)보다 낮은 블록에서는 위아래로 똑같이 비어져 나와 앞뒤 블록을 덮지 않는다. */
+const INSET = {
+	"inset-top-right": "right-2 top-[min(0.5rem,calc(50%-1.125rem))]",
+	"inset-bottom-right": "right-2 bottom-[min(0.5rem,calc(50%-1.125rem))]",
+};
+
 /** 고른 블록의 막대가 서는 자리. `BlockBox` 안에 둔다. */
 export function BlockBarPlace({ placement = "inset-top-right", align = "right", children }: BlockBarPlaceProps) {
 	return (
@@ -140,7 +147,7 @@ export function BlockBarPlace({ placement = "inset-top-right", align = "right", 
 			data-slot="block-bar-place"
 			data-placement={placement}
 			contentEditable={false}
-			className={`absolute z-10 ${placement === "above" ? `bottom-full pb-2 ${ABOVE[align]}` : "top-2 right-2"}`}
+			className={`absolute z-10 ${placement === "above" ? `bottom-full pb-2 ${ABOVE[align]}` : INSET[placement]}`}
 		>
 			{children}
 		</div>
