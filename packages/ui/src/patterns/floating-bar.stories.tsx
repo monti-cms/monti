@@ -144,6 +144,11 @@ export const FormattingAndLinkBar: Story = {
 		await userEvent.click(bold);
 		await expect(bold).toHaveAttribute("aria-pressed", "true");
 
+		// 막대에 들어갔다가 본문으로 돌아와도 막대의 단추는 Tab 순서에 남는다.
+		bold.focus();
+		body.focus();
+		await expect(bold.tabIndex).toBe(0);
+
 		const link = screen.getByRole("button", { name: "링크" });
 		await userEvent.hover(link);
 		await waitFor(() => expect(document.querySelector('[data-slot="tooltip-content"]')).toHaveTextContent("링크"));

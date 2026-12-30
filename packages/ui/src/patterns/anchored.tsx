@@ -1,5 +1,5 @@
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";
-import { type ReactNode, useEffect, useInsertionEffect, useMemo, useRef, useState } from "react";
+import { type FocusEvent, type ReactNode, useEffect, useInsertionEffect, useMemo, useRef, useState } from "react";
 import { OverlayHostProvider, useOverlayHost } from "../lib/overlay-host.tsx";
 import { POPUP_POSITIONER } from "../lib/popup.ts";
 
@@ -127,6 +127,19 @@ function useTarget(anchor: Anchor | null) {
 	return virtual;
 }
 
+/**
+ * Base UI의 Portal은 초점이 밖으로 나가면 담긴 것을 모두 Tab 순서에서 빼고(원래 값은 `data-tabindex`에 둔다), 여는 버튼 곁의 초점 가드로만
+ * 다시 넣는다. 이 판에는 여는 버튼이 없어 되돌아올 길이 끊기므로 바로 되돌린다.
+ */
+function keepTabStops({ currentTarget }: FocusEvent<HTMLElement>): void {
+	for (const element of currentTarget.querySelectorAll<HTMLElement>("[data-tabindex]")) {
+		const { tabindex } = element.dataset;
+		delete element.dataset.tabindex;
+		if (tabindex) element.setAttribute("tabindex", tabindex);
+		else element.removeAttribute("tabindex");
+	}
+}
+
 export interface AnchoredProps {
 	/** 가리키는 곳. `null`이면 아무것도 띄우지 않는다. */
 	anchor: Anchor | null;
@@ -161,7 +174,7 @@ export function Anchored({ anchor, place, within, children }: AnchoredProps) {
 				details.allowPropagation();
 			}}
 		>
-			<PopoverPrimitive.Portal container={layer === undefined ? host.container : layer}>
+			<PopoverPrimitive.Portal container={layer === undefined ? host.container : layer} onBlur={keepTabStops}>
 				<PopoverPrimitive.Positioner
 					data-slot="anchored"
 					data-place={place}
