@@ -15,6 +15,7 @@ export {
 	ResizeCorner,
 	type ResizeCornerProps,
 } from "./patterns/block-box.tsx";
+export { BlockFallbackCard, type BlockFallbackCardProps } from "./patterns/block-fallback-card.tsx";
 export {
 	BlockHandle,
 	type BlockHandleProps,
