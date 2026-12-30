@@ -1,3 +1,4 @@
+import type { BlockDefinition } from "@monti-cms/core";
 import type { QueryClient } from "@tanstack/react-query";
 import type { Entry } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
@@ -15,6 +16,8 @@ interface StartInput {
 	entry: Entry;
 	/** 이미 읽어 둔 원문 작업본. 원문 언어 글이 아니면 쓰지 않고 다시 읽는다. */
 	source?: Entry;
+	/** 사이트가 등록한 맞춤 블록 정의. */
+	blocks?: readonly BlockDefinition[];
 }
 
 async function sourceOf({ client, entry, source }: StartInput): Promise<Entry> {
@@ -23,9 +26,9 @@ async function sourceOf({ client, entry, source }: StartInput): Promise<Entry> {
 }
 
 /** 골격을 저장한다. 원문이 가리키는 미디어를 쓸 수 없어 거절되면(`BAD_REQUEST`) 그림 · 파일을 빼고 한 번 더 저장한다. */
-async function saveSkeleton({ client, entry }: StartInput, body: NonNullable<Entry["body"]>) {
+async function saveSkeleton({ client, entry, blocks }: StartInput, body: NonNullable<Entry["body"]>) {
 	const save = async (skipMedia: boolean) => {
-		const skeleton = buildTranslationSkeleton(body, { skipMedia });
+		const skeleton = buildTranslationSkeleton(body, { skipMedia, blocks });
 		const { id, locale } = entry;
 		const expected_updated_at = entry.updated_at;
 		const saved = await client.entries.update({ id, locale, body: skeleton.doc, expected_updated_at });

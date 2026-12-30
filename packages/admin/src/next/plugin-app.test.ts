@@ -52,6 +52,53 @@ const plugin: AdminPlugin = { name: "side", pages: [{ id: "home", label: "곁 �
 export default plugin;`,
 };
 
+const POST_ID = "00000001-0000-4000-8000-000000000001";
+/** 맞춤 블록과 마크가 든 글 하나. */
+const POST = {
+	id: POST_ID,
+	collection: "posts",
+	locale: "ko",
+	source_locale: "ko",
+	folder_id: null,
+	slug: "custom",
+	published_at: null,
+	created_at: "2026-12-01T00:00:00.000Z",
+	updated_at: "2026-12-01T00:00:00.000Z",
+	locales: { ko: "draft" },
+	fields: { title: "맞춤 글" },
+	body: {
+		blocks: [
+			{
+				id: "callout-1",
+				type: "callout",
+				children: [
+					{
+						id: "p-1",
+						type: "paragraph",
+						content: [{ type: "text", text: "알림 글", marks: [{ type: "color", value: "red" }] }],
+					},
+				],
+			},
+		],
+	},
+};
+
+/** 맞춤 블록 파일을 둔 사이트에 더하는 파일. */
+const BLOCKS_SITE = {
+	"monti.blocks.tsx": `export const blocks = [{ type: "callout", holds: "blocks" }];
+export const marks = [{ type: "color" }];
+export const components = {
+	callout: ({ children }) => <aside data-callout="blog">{children}</aside>,
+	color: ({ attrs, children }) => <em data-color={attrs.value}>{children}</em>,
+};
+export const editorComponents = {
+	callout: ({ children, readOnly }) => <aside data-callout="editor" data-readonly={readOnly}>{children}</aside>,
+};`,
+	"app/api/schema/route.js": `const posts = { label: "글", body: true, fields: { title: { type: "text" } } };
+export const GET = () => Response.json({ locales: ["ko"], collections: { posts } });`,
+	"app/api/entries/[id]/route.js": `export const GET = () => Response.json(${JSON.stringify(POST)});`,
+};
+
 let parent: string;
 let modules: string;
 let browser: Browser;
@@ -107,6 +154,33 @@ afterAll(async () => {
 		rmSync(parent, { recursive: true, force: true });
 	}
 }, 30_000);
+
+describe("맞춤 블록 자동 연결: 실제 Next.js 사이트", () => {
+	it("ADM-NXT-78 실제 Next.js 앱에서 monti.blocks.tsx와 <AdminPage />만 두면 수동 래퍼 없이 편집기에 등록 블록·마크·editorComponents가 자동 연결된다", async () => {
+		const dir = makeSite("blocks");
+		writeFiles(dir, BLOCKS_SITE);
+		const server = await startNextDev(dir);
+		try {
+			const page = await browser.newPage();
+			page.setDefaultTimeout(90_000);
+			await page.goto(`${server.origin}/admin/c/posts/${POST_ID}`);
+			const body = page.getByRole("textbox", { name: "본문" });
+			await body.getByText("알림 글").waitFor();
+			const drawn = await body.evaluate((element) => [
+				element
+					.querySelector("[data-callout]")
+					?.outerHTML.match(/data-callout="(\w+)" data-readonly="(\w+)"/)
+					?.slice(1),
+				element.querySelector<HTMLElement>("[data-callout] [data-color]")?.dataset.color,
+				element.querySelector("[data-color]")?.textContent,
+			]);
+			// ADM-NXT-78.1
+			expect(drawn).toEqual([["editor", "false"], "red", "알림 글"]);
+		} finally {
+			await server.stop();
+		}
+	}, 120_000);
+});
 
 describe("플러그인 자동 연결: 실제 Next.js 사이트", () => {
 	it("ADM-NXT-76 실제 Next.js App Router 앱에서 @monti-cms/admin/next/config의 withMonti와 <AdminPage />만 연결하면 Turbopack과 --webpack 모두에서 수동 래퍼·수동 CSS·수동 transpilePackages 없이 플러그인 UI와 스타일이 렌더링되고, 배포 node_modules에서도 Node가 설정 진입점을 직접 로드한다", async () => {

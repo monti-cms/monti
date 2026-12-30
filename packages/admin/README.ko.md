@@ -33,8 +33,10 @@ export const Admin = () => <MontiAdmin baseUrl="/cms/api" />;
 | `blocks` | 없음 | 사이트의 맞춤 블록 정의. `monti.config.ts`의 `blocks`와 같은 목록이다 |
 | `marks` | 없음 | 사이트의 맞춤 마크 정의. `monti.config.ts`의 `marks`와 같은 목록이다 |
 | `components` | 없음 | 그것들을 그리는 컴포넌트. `<MontiDoc />`의 `components`와 같은 맵이다 |
+| `editorComponents` | 없음 | 편집기 본문에서만 `components` 대신 쓰는 블록 컴포넌트 |
+| `editorMarks` | 없음 | 맞춤 마크마다의 아이콘, 이름, 속성 편집 UI |
 
-`fetch`, `headers`, `transport`, `plugins`, `blocks`, `marks`, `components`를 새로 넘기면 다시 로그인하거나 화면을 초기화하지 않고 다음 요청부터 쓴다. `baseUrl`, `basePath`, `credentials`가 바뀌면 이전 세션과 라우터를 격리하고, 이전 화면과 캐시를 버린 뒤 세션부터 다시 확인한다.
+`fetch`, `headers`, `transport`, `plugins`, `blocks`, `marks`, `components`, `editorComponents`, `editorMarks`를 새로 넘기면 다시 로그인하거나 화면을 초기화하지 않고 다음 요청부터 쓴다. `baseUrl`, `basePath`, `credentials`가 바뀌면 이전 세션과 라우터를 격리하고, 이전 화면과 캐시를 버린 뒤 세션부터 다시 확인한다.
 
 `createHttpAdminClient(options)`는 같은 클라이언트를 화면 밖에서 쓰게 해 준다. 실패하면 `AdminClientError`로 거절하고, 예상하지 못한 오류의 원문은 메시지에 싣지 않는다. `AbortSignal`로 취소한 호출은 `AdminClientError`로 감싸지 않고 원래 취소 사유 그대로 거절한다.
 
@@ -51,7 +53,101 @@ export const Admin = () => <MontiAdmin baseUrl="/cms/api" />;
 - 오류를 던지거나 Promise를 돌려주는 컴포넌트는 기본 카드로 대신하고, 안의 글은 그대로 고칠 수 있다.
 - 컴포넌트는 마크업만 가져온다. 컴포넌트의 CSS는 관리자 페이지에서도 불러온다.
 - 읽기 화면(미리보기, 비교, 플러그인 화면의 `ReadingDoc`)도 같은 컴포넌트를 쓴다. 이미지, 파일, 링크, 표는 관리자의 것을 쓴다.
-- 블록을 더하거나 빼거나 `holds`, `children`을 바꾸면 열린 편집기가 저장하지 않은 글을 지닌 채 다시 열리고, 되돌리기 이력은 비워진다.
+- 블록이나 마크를 더하거나 빼거나 블록의 `holds`, `children`을 바꾸면 열린 편집기가 저장하지 않은 글을 지닌 채 다시 열리고, 되돌리기 이력은 비워진다.
+
+등록한 `marks`는 서식 막대 끝에 아이콘 단추로 나오고, 이름은 말풍선으로 보인다. 다 들어가지 않는 것은 `더 보기`에 아이콘과 이름으로 모인다. 속성이 없는 마크는 누르면 켜지고 꺼지며, 속성이 있는 마크는 Zod 스키마로 만든 폼을 연다. 속성이 글 하나뿐이면 한 줄 폼이다. 속성이 있는 마크 안에 커서를 두면 이름과 값을 보이는 카드가 떠서, 그 마크를 그 자리에서 고치거나 뺀다(링크와 겹치면 링크 카드가 먼저다). 폼도 `Editor`도 없는 마크의 카드에서는 빼기만 할 수 있다. 폼에서 고칠 수 없는 필수 속성(안쪽 객체, 목록)이 있는 마크는 아래의 `Editor`를 주지 않으면 단추가 없지만, 이미 글에 걸린 것은 그대로 남는다. 컴포넌트가 없거나 오류를 던지거나 Promise를 돌려주는 마크는 글자만 보인다.
+
+따로 정하지 않은 마크는 형광펜 아이콘과 `type` 이름으로 보인다. `editorMarks`로 마크마다 아이콘이나 이름을 바꾼다.
+
+```tsx
+import type { EditorMarkConfigsFor } from "@monti-cms/admin";
+import { Palette } from "lucide-react";
+
+export const editorMarks: EditorMarkConfigsFor<typeof marks> = {
+	color: { icon: Palette, label: "글자색" },
+};
+```
+
+`icon`은 [Lucide](https://lucide.dev) 아이콘 컴포넌트다. 가져오려면 사이트에 `lucide-react`를 설치한다. `marks`가 `type`의 글자를 그대로 지니면(`as const satisfies readonly MarkDefinition[]`) `EditorMarkConfigsFor`는 그 마크 이름만 받는다.
+
+`Editor`는 서식 막대와 카드에서 폼 대신 선다. `attrs`가 없는 마크는 `Editor`가 있어도 켜지고 꺼지기만 한다.
+
+```tsx
+export const editorMarks: EditorMarkConfigsFor<typeof marks> = {
+	color: {
+		icon: Palette,
+		label: "글자색",
+		Editor: ({ attrs, apply, remove, close }) => (
+			<div>
+				{(["red", "yellow"] as const).map((color) => (
+					<button key={color} type="button" aria-pressed={attrs.color === color} onClick={() => apply({ color })}>
+						{color}
+					</button>
+				))}
+				<button type="button" onClick={remove}>빼기</button>
+				<button type="button" onClick={close}>닫기</button>
+			</div>
+		),
+	},
+};
+```
+
+| prop (`EditorMarkEditorProps`) | |
+|---|---|
+| `type`, `attrs` | 마크와 그 속성. 아직 걸지 않았으면 필수 속성은 빈 값이고, 안쪽 객체와 목록은 빠져 있다. 저장된 속성이 스키마에 맞지 않으면 그 속성도 빠져 있다. 그래서 속성은 모두 없을 수 있는 타입(`Partial`)이므로 `attrs.target?.id`처럼 확인하고 읽는다 |
+| `active` | 고치는 글자 전체에 마크가 걸려 있는지 |
+| `apply(patch)` | 마크를 걸거나 `patch`에 있는 속성만 바꾼다(`undefined`면 뺀다). 글자 조각 하나라도 스키마에 맞지 않으면 아무것도 바꾸지 않고 `false`를 돌려준다. 창은 열린 채이고, 한 번 부를 때마다 되돌리기 한 번이다 |
+| `remove()` | 마크를 빼고 창을 닫는다 |
+| `close()` | 창을 닫고 본문으로 돌아간다 |
+
+창이 닫히는 순간부터 이 함수들은 아무 일도 하지 않고 `apply`는 `false`를 돌려준다. 오류를 던지거나 Promise를 돌려주는 `Editor`는 폼으로 대신하고, 폼을 만들 수 없으면 짧은 안내를 보인다.
+
+### 본문에서 블록 바로 고치기 (`editorComponents`)
+
+속성이나 자식을 본문 안에서 고치려면 블록에 편집기 전용 컴포넌트를 준다. 읽기 화면에서는 쓰지 않는다.
+
+```tsx
+import type { EditorBlockComponentsFor } from "@monti-cms/admin";
+
+export const editorComponents: EditorBlockComponentsFor<typeof blocks> = {
+	callout: ({ attrs, children, readOnly, setAttrs }) => (
+		<aside data-tone={attrs.tone}>
+			{readOnly ? null : (
+				<select
+					value={attrs.tone}
+					onChange={(event) => setAttrs({ tone: event.target.value as typeof attrs.tone })}
+				>
+					<option>info</option>
+					<option>warning</option>
+				</select>
+			)}
+			{children}
+		</aside>
+	),
+	tabs: ({ children, addChild }) => (
+		<section>
+			{children}
+			{addChild ? <button type="button" onClick={() => addChild()}>+ 탭</button> : null}
+		</section>
+	),
+};
+```
+
+블로그 컴포넌트의 props(`attrs`, `children`, `block`, `media`, `mediaList`)에 다음을 더 받는다.
+
+| Prop | |
+|---|---|
+| `setAttrs(patch)` | `patch`에 적은 속성만 바꾼다(`undefined`면 뺀다). 결과가 스키마에 맞지 않거나 읽기 전용이면 아무것도 바꾸지 않고 `false`를 돌려준다 |
+| `addChild?(type?)` | 끝에 자식을 더한다. `type`이 없으면 더할 수 있는 첫 종류다. 필수 속성이 있으면 먼저 묻는다. 읽기 전용이거나 정의에 더할 `children`이 없으면 이 함수도 없다 |
+| `remove()` | 블록을 지운다 |
+| `selectOuter?()` | 바로 바깥의 맞춤 블록을 고른다. 바깥에 없거나 읽기 전용이면 이 함수도 없다 |
+| `readOnly`, `selected` | 본문이 읽기 전용인지(발행본 보기), 이 블록을 골랐는지 |
+
+본문은 이벤트가 끝난 뒤에 다시 그려진다. 그래서 글자를 치는 칸은 제 상태를 따로 두고 거기서(또는 초점이 떠날 때) `setAttrs`를 부른다. 그러지 않으면 글자를 칠 때 커서가 칸 끝으로 튄다.
+
+발행본 보기(`readOnly`)에서는 위처럼 고치는 단추와 칸을 숨긴다. 거기서는 함수를 불러도 아무 일도 하지 않고, `addChild`는 없다.
+
+편집기의 속성 폼과 지우기 단추는 그 곁에 그대로 있다. 기본 `+ 추가`는 없으므로, `children`이 있는 블록은 `addChild`를 부르는 단추를 직접 그린다. 컴포넌트를 그리지 못한 동안에는 기본 카드와 함께 `+ 추가`가 다시 나온다. `children`과, 오류를 던지거나 Promise를 돌려주는 컴포넌트의 규칙은 위와 같다.
 
 데모 앱(`pnpm dev`)과 카탈로그 스토리는 서버 대신 메모리의 데모 데이터로 돈다(`MontiAdminDemo`). 데모 앱에 `?api=<경로>`를 붙이면 같은 출처의 서버에 연결한다. 그 밖의 값은 무시한다.
 
@@ -106,7 +202,7 @@ const entry = await monti.entries.get({ id, locale, draft: await isDraftPreview(
 | `<PreviewBar apiPath? labels? />` | 초안 모드가 켜져 있는 동안 종료 링크가 있는 막대와 `noindex`를 그린다. `apiPath`(기본 `"/api"`)는 `adminRoute`가 놓인 경로다 |
 | `attachNextRevalidation(monti, { refresh?, settleMs?, onError? })` | 방문자에게 보이는 쓰기 뒤에 사이트 전체를 바로 한 번, `settleMs`(기본 `2000`, `0`이면 한 번만) 뒤에 한 번 더 재검증한다. `refresh(event)`를 주면 그것이 대신하고 모든 이벤트를 받는다. 실패는 `onError`로만 알리므로, 주지 않으면 조용히 지나간다. 구독을 해제하는 함수를 돌려준다 |
 | `refreshSite({ settleMs? })` | 같은 두 번의 재검증을 직접 부른다 |
-| `<AdminPage baseUrl? basePath? credentials? />` | `noindex`와 화면 모드 스크립트를 붙인 관리자. `/admin/...` 직접 요청을 받도록 `app/admin/[[...path]]/page.tsx`에 놓는다(`app/admin/api/[...path]/route.ts` 같은 정적 라우트가 먼저 매칭된다). 스타일은 가져오지 않는다. `@monti-cms/admin/styles.css`(Tailwind CSS v4 소스라 사이트에 `@tailwindcss/postcss`가 있어야 한다)를 관리자의 레이아웃에서만 가져온다. 플러그인은 `withMonti`가 찾은 것이다(`withMonti`가 없으면 비어 있다) |
+| `<AdminPage baseUrl? basePath? credentials? />` | `noindex`와 화면 모드 스크립트를 붙인 관리자. `/admin/...` 직접 요청을 받도록 `app/admin/[[...path]]/page.tsx`에 놓는다(`app/admin/api/[...path]/route.ts` 같은 정적 라우트가 먼저 매칭된다). 스타일은 가져오지 않는다. `@monti-cms/admin/styles.css`(Tailwind CSS v4 소스라 사이트에 `@tailwindcss/postcss`가 있어야 한다)를 관리자의 레이아웃에서만 가져온다. 플러그인과 맞춤 블록은 `withMonti`가 찾은 것이다(`withMonti`가 없으면 비어 있다) |
 
 ### 미리보기 단추
 
@@ -141,7 +237,24 @@ export default {
 
 `monti prepare`([`@monti-cms/cli`](../cli))는 Next.js 없이 같은 파일을 만든다. 코드에서는 `prepareAdminPlugins({ cwd?, configFile?, outDir?, loader? })`가 만들고 `{ outDir, plugins, css }`를 돌려준다. 타입에 `next`가 필요 없는 `@monti-cms/admin/next/prepare`에서도 가져올 수 있다. `@monti-cms/admin/base.css`는 관리자 자신의 스타일이고 별칭이 걸리지 않는다.
 
-패키지가 아니거나 옵션을 받는 플러그인처럼 손으로 이어야 하면 클라이언트 컴포넌트를 만들어 `children`으로 넣는다(서버 컴포넌트는 함수를 넘길 수 없다). 기본 앱을 대신하므로 쓸 플러그인을 모두 적는다.
+### 맞춤 블록 (`monti.blocks.tsx`)
+
+`monti.config.ts` 옆에 `monti.blocks.tsx`(또는 `monti.blocks.ts`. 둘 다 있으면 `.tsx`를 쓴다)를 두면 `withMonti`가 `<AdminPage>`에 넘긴다. 페이지는 고치지 않는다.
+
+```tsx
+// monti.blocks.tsx
+export const blocks = [callout];
+export const marks = [color];
+export const components = { callout: Callout, color: Color };
+export const editorComponents = { callout: CalloutEditor };
+export const editorMarks = { color: { icon: Palette, label: "글자색" } };
+```
+
+다섯 항목은 모두 없어도 된다. `export default { blocks, marks, components, editorComponents, editorMarks }` 하나로 적어도 되고, 같은 항목이면 이름 붙인 내보내기가 앞선다. 이 파일이 있으면 `withMonti`와 `monti prepare`가 `.monti/admin-blocks.ts`도 만든다. `withMonti`는 예약된 이름 `@monti-cms/admin/blocks`를 그 파일로 잇고 `@monti-cms/blocks`를 `transpilePackages`에 더하며, `prepareAdminPlugins`는 파일 이름을 `blocks`로 돌려준다. 파일이 없으면 이 일을 모두 하지 않고, 전에 만든 파일이 남아 있으면 지운다. 파일을 더하거나 지우면 개발 서버를 다시 띄운다. 프로젝트 밖의 파일을 가리키는 심볼릭 링크는 거절한다.
+
+### 손으로 잇기
+
+패키지가 아니거나 옵션을 받는 플러그인처럼 손으로 이어야 하면 클라이언트 컴포넌트를 만들어 `children`으로 넣는다(서버 컴포넌트는 함수를 넘길 수 없다). 기본 앱을 대신하므로 쓸 플러그인을 모두 적고 맞춤 블록도 넘긴다.
 
 ```tsx
 // app/admin/admin.tsx

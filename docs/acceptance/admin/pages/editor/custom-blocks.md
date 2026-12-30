@@ -4,12 +4,12 @@
 
 | 영역 | 하는 일 | 주요 경계 · 거절 |
 |---|---|---|
-| 커스텀 블록 삽입 · 공유 렌더링 · 편집 (`[story]`) | `/` 슬래시 메뉴에서 등록된 커스텀 블록(`holds: "blocks"` · `"text"` · `"nothing"`)을 삽입하고, 사이트의 `RenderComponents`를 그대로 써서 본문에 그리며(`holds: "blocks"`·`"text"`는 컴포넌트 안에서 직접 글 편집, `holds: "nothing"`은 실시간 미리보기), Zod `attrs` 스키마로 자동 생성된 팝오버에서 열거형·문자열·여러 줄 문자열·숫자·불리언 속성을 고쳐 저장하고, `children` 제한 컨테이너(`tabs`, `codeExplorer`)에서는 기본 자식 생성·자식 추가·개별 자식 삭제·전체 삭제를 수행한다 | 자식 전용 블록(`tab` 등)은 루트 `/` 메뉴 숨김, 컴포넌트 미등록 블록 기본 카드 폴백, 사용자 컴포넌트 렌더 예외(`holds: "blocks"`·`"text"`·`"nothing"`)와 비동기(Promise 반환) 컴포넌트 `ErrorBoundary`/폴백 격리(스택 비노출 · `blocks`/`text` 본문 편집 및 속성 편집/지우기 유지), 미등록 블록의 `components` 읽기 전용 렌더링 및 안전한 `media`/`mediaList` 전달(위험 URL 제외), 초기값 무효 필수 속성 블록의 삽입 전 입력 게이트, 필수 속성 검증 실패 시 인라인 오류 및 커밋 차단, `ready` 자식이 없는 제한 컨테이너의 빈 삽입·`+ 추가` 입력 팝오버, 발행본 읽기 전용 시 편집/추가/지우기 컨트롤 숨김, 1회 `되돌리기` 복구 |
-| Zod 속성 추출 · 변환 왕복 · 방어 (`[unit]`) | Zod v4 객체 스키마(래퍼 포함)에서 편집 필드 목록·초기 기본 속성·삽입 가능 분류를 추출하고 속성 병합 시 예약·추가 속성을 보존하며, 등록된 커스텀 블록(`holds` 3종 · `children` 제한 · 빈 `children: []`)을 전용 편집 TipTap 노드로 왕복하고 복제·붙여넣기 시 고유 `blockId`를 발급한다 | 내장 13종 블록 덮어쓰기 차단, 중복 커스텀 `type` 뒤 정의 우선, 프로토타입 키(`__proto__`·`constructor`·`toString`) 격리, `children: []` 및 미등록 자식 전용 정의의 `montiRawBlock` 무손실 폴백, 허용되지 않은 자식과 32단계 초과 중첩의 `montiRawBlock` 보존, 삽입 위치 깊이(`baseDepth`) 포함 32단계 초과 및 `def.attrs`·`mediaId`·`mediaIds` 위반 붙여넣기 거절, 정상 붙여넣기/복제 시 원본 ID 보존 및 신규 ID 발급 |
+| 커스텀 블록 · 마크 삽입 · 공유 렌더링 · 에디터 오버라이드 (`[story]`) | `/` 슬래시 메뉴에서 등록된 커스텀 블록(`holds: "blocks"` · `"text"` · `"nothing"`)을 삽입하고, 사이트의 `RenderComponents` 또는 공개 `editorComponents`(`setAttrs`·`addChild`·`remove`·`selectOuter`·`readOnly`)로 본문에 그리며, Zod `attrs` 팝오버로 속성을 고쳐 저장하고, `children` 제한 컨테이너(`tabs`, `codeExplorer`)에서 자식 추가·편집·삭제를 수행한다. 등록된 커스텀 마크(`marks`)는 서식 툴바에서 토글하거나 Zod 팝오버로 적용·수정·해제하고 본문 안에서 사이트 `components[mark.type]`으로 그린다 | 자식 전용 블록 루트 `/` 숨김, 컴포넌트 미등록 기본 카드/평문 폴백, `components`·`editorComponents`·마크 컴포넌트 렌더 예외 및 비동기(Promise) `SiteFrame` 격리(스택 비노출 · 편집 유지), 안전한 `media`/`mediaList` 전달(위험 URL 제외), 초기값 무효 필수 속성 삽입 전 입력 게이트, 블록·마크 필수 속성 검증 실패 시 인라인 오류·첫 오류 필드 초점 및 커밋 차단, 발행본 읽기 전용 시 쓰기 컨트롤 숨김 및 `editorComponents` 쓰기 무효화, 1회 `되돌리기` 복구 |
+| Zod 추출 · 변환 왕복 · 번역 단위 · 방어 (`[unit]`) | Zod v4 객체 스키마에서 블록·마크 편집 필드·초기 기본 속성·삽입 가능 분류를 추출하고 속성 병합 시 예약·추가 속성을 보존하며, 등록된 커스텀 블록과 마크를 전용 TipTap 노드·마크로 왕복하고 복제·붙여넣기 시 고유 `blockId`를 발급한다. 번역 골격과 연결 가능 단위 계산(`buildTranslationSkeleton`·`linkableUnitIds`)에서 등록된 `holds: "blocks"` 커스텀 블록을 코어와 동일한 컨테이너로 다룬다 | 내장 블록 13종·마크 8종 덮어쓰기 차단, 중복 `type` 뒤 정의 우선, 프로토타입 키 격리, `children: []`·미등록 자식 전용 정의 및 허용되지 않은 자식·32단계 초과 중첩의 `montiRawBlock` 보존, `unsupported` 필수 중첩 마크 툴바 제외 및 기존 마크 보존, 삽입 깊이(`baseDepth`) 포함 32단계 초과 및 `def.attrs`·`mediaId`·`mediaIds` 위반 붙여넣기 거절 |
 
 > **공통 계약**:
-> - **범위 (1단계)**: 이 문서는 `<MontiAdmin blocks marks components>`로 주입된 커스텀 블록의 편집기 지원(`BodyEditor` · `doc-adapter` · `zod-attrs`)을 다룬다. 커스텀 마크의 서식 툴바 적용/편집과 `monti.blocks.tsx` `withMonti` 자동 연결, `@monti-cms/blocks` 기본 디자인 컴포넌트는 2단계 후속 PR에서 다룬다.
-> - **단일 컴포넌트 공유와 폴백**: 사이트가 `<MontiDoc components={components} />`에 넘기는 동일한 `RenderComponents`를 `BlockRenderProps`(`kind: "block"`, `type`, `attrs`, `children`, `block`, 안전한 `isSafeUrl` 통과 `media`/`mediaList`)로 호출한다. `holds: "blocks"` · `"text"`는 단일 `<NodeViewContent />`를 `children`으로 전달하므로 `{children}`을 직접 렌더링하는 동기 React 컴포넌트가 그대로 동작한다. 비동기(Promise 반환) 또는 렌더 예외 컴포넌트는 오류 경계/폴백으로 격리하며, `holds: "blocks"` · `"text"`는 폴백 안에서도 `<NodeViewContent />` 편집 영역을 유지한다.
+> - **범위 (1단계 + 2A단계)**: 이 문서는 `<MontiAdmin blocks marks components editorComponents>`로 주입된 커스텀 블록·커스텀 마크의 편집기 지원(`BodyEditor` · `FormattingToolbar` · `doc-adapter` · `inline-adapter` · `zod-attrs` · `translation-skeleton`)을 다룬다. `@monti-cms/blocks` 기본 React 디자인 컴포넌트는 2B단계 후속 PR에서 다룬다.
+> - **단일 컴포넌트 공유 · 공개 에디터 뷰 오버라이드 · 폴백**: 사이트가 `<MontiDoc components={components} />`에 넘기는 동일한 `RenderComponents`를 블록(`BlockRenderProps`)과 마크(`MarkRenderProps`)에 그대로 호출한다. 특수 블록은 공개 `editorComponents[type]`(`EditorBlockViewProps`: `attrs`, `setAttrs`, `children`, `block`, `media`, `mediaList`, `readOnly`, `selected`, `addChild`, `remove`, `selectOuter`)으로 에디터 화면만 투명하게 덮어쓸 수 있다. 비동기(Promise 반환) 또는 렌더 예외 컴포넌트는 `SiteFrame`으로 격리하며 블록은 `BlockFallbackCard` 안에서 `<NodeViewContent />`를, 마크는 평문 `<MarkViewContent />`를 유지한다.
 > - **자식 전용 블록과 제한 컨테이너**: 다른 등록 블록의 `children` 목록에 포함되는 등록 블록(`tabs.children = ["tab"]`의 `tab` 등)은 루트 `/` 슬래시 메뉴에서 숨긴다. 제한 컨테이너는 기존 문서의 빈 `children: []`를 손실 없이 연다. `/`로 새로 삽입할 때는 허용 자식 중 즉시 유효(`ready`)한 첫 자식 타입으로 기본 자식 1건을 함께 생성하고, `ready`인 허용 자식이 없으면 빈 `children: []`로 삽입한다. 컨테이너의 `+ 추가`는 추가할 자식이 `needs-input`이면 입력 팝오버를 먼저 열어 유효한 값으로 삽입하고, `unsupported`이면 `+ 추가`를 숨긴다.
 > - **유효 초기값 및 속성 보존**: `/` 선택 시 초기 기본 속성이 `def.attrs.safeParse`를 통과하면 즉시 삽입하고, 자동 편집 가능한 필수 필드가 비어 무효하면 삽입 전 입력 팝오버를 먼저 열어 유효한 값이 갖춰진 뒤에만 본문에 삽입한다(자동 편집 불가능한 필수 중첩 필드가 있는 블록은 `/`에서 제외). 속성을 수정할 때는 `parsed.data` 대신 기존 `attrs`에 변경 키만 병합해 검증·커밋하므로 예약 속성(`mediaId`, `mediaIds`)과 미지원/추가 속성이 유지된다.
 
@@ -115,6 +115,76 @@
 
 </details>
 
+<details>
+<summary><strong><code>ADM-CBL-15</code></strong> <code>[story]</code> 공개 <code>editorComponents</code>를 넘긴 블록은 에디터 전용 뷰로 그려지고 <code>setAttrs</code>·<code>addChild</code>·<code>remove</code>·<code>selectOuter</code>로 직접 편집·저장·되돌리기된다</summary>
+
+- **전제**: `tabs`(`holds: "blocks"`, `children: ["tab"]`, `attrs`: `defaultValue?`) · `tab`(`holds: "blocks"`, `attrs`: `label: z.string().min(1)`) 정의, 블로그 `components`, 그리고 `tabs`용(`setAttrs`·`addChild`·`remove` 버튼 표시)과 `tab`용(`setAttrs`·`selectOuter` 버튼 표시) `editorComponents`가 연결된 초안 편집기가 열려 있고 본문의 `tabs` 블록에 예약 속성 `mediaId`와 추가 속성 `meta: "keep"`이 들어 있다
+- **행동**: ① `tabs`에서 `setAttrs`로 `defaultValue`를 유효한 값으로 바꾸고, ② 중첩 `tab`에서 잘못된 빈 `label` 패치로 `setAttrs`를 호출해 반환값 `false`를 확인하며, ③ `tabs`의 `addChild`로 자식 추가, `tab`의 `selectOuter`로 바깥 `tabs` 선택을 확인하고 저장한다. 이어서 ④ `tabs`의 `remove`로 삭제하고 `되돌리기`로 복구한다
+- **결과**:
+  - `ADM-CBL-15.1` 초안에서 `tabs`·`tab`이 블로그 `components` 대신 `editorComponents`로 그려지고, 유효한 `setAttrs`는 기존 예약 `mediaId`와 추가 `meta`를 보존한 채 저장 요청(`entries.update`)에 반영되며 잘못된 `setAttrs`는 `false`를 반환하고 문서를 바꾸지 않는다
+  - `ADM-CBL-15.2` `addChild`로 자식이 추가되고 `selectOuter`로 바깥 `tabs`가 선택된다
+  - `ADM-CBL-15.3` `remove` 호출로 `tabs`가 삭제되고 `되돌리기` 1회로 복구된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-CBL-16</code></strong> <code>[story]</code> 발행본 읽기 전용 보기에서는 <code>editorComponents</code>가 <code>readOnly: true</code>로 그려지고 쓰기 동작이 모두 무효화된다</summary>
+
+- **전제**: 발행본 본문에 `tabs`+`tab`이 들어 있는 `바뀜` 상태 글과 `tabs`·`tab`용 `editorComponents`가 연결된 편집기가 열려 있다
+- **행동**: `발행본 보기`로 전환해 `editorComponents`가 받은 `readOnly`·`addChild` 상태와 `setAttrs`·`remove` 호출 결과를 확인한다
+- **결과**:
+  - `ADM-CBL-16.1` `editorComponents`가 `readOnly: true`와 `addChild: undefined`를 받는다
+  - `ADM-CBL-16.2` `setAttrs`는 `false`를 반환하고 `remove` 호출 후에도 발행본 본문이 바뀌지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-CBL-17</code></strong> <code>[story]</code> <code>editorComponents</code>가 렌더 예외를 던지거나 비동기 Promise를 반환해도 폴백 카드로 격리되어 본문 편집과 속성 편집·지우기가 유지된다</summary>
+
+- **전제**: 렌더 예외를 던지는 `brokenEditor`(`holds: "blocks"`, `attrs`: `title?`)와 Promise를 반환하는 `asyncEditor`(`holds: "blocks"`)가 `editorComponents`에 등록되고, 두 블록이 본문에 들어 있는 초안 편집기가 열려 있다
+- **행동**: 두 블록의 폴백 표시를 확인하고 각 안쪽 문단에 글을 입력하며 `brokenEditor`의 속성을 수정해 저장한 뒤, `brokenEditor`를 `지우기`로 삭제한다
+- **결과**:
+  - `ADM-CBL-17.1` 두 블록 모두 `BlockFallbackCard` 안에 한국어 대체 안내만 표시하고 스택 트레이스를 노출하지 않으며 `asyncEditor`에서 Promise 관련 콘솔 오류가 발생하지 않는다
+  - `ADM-CBL-17.2` 두 블록 안쪽 본문 편집과 `brokenEditor` 속성 수정이 정상 저장된다
+  - `ADM-CBL-17.3` `brokenEditor`를 `지우기`로 삭제하면 본문에서 제거된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-CBL-18</code></strong> <code>[story]</code> 등록된 커스텀 마크를 서식 툴바에서 토글하거나 Zod 속성 팝오버로 적용·수정·해제하면 본문에 사이트 컴포넌트로 그려지고 저장·되돌리기·서식 지우기가 동작한다</summary>
+
+- **전제**: 속성 없는 `highlight` 마크, `color` 마크(`color`·`background` 열거형 + 둘 중 하나 필수 `.refine()`), `tooltip` 마크(`text: z.string().min(1)`) 정의와 각 사이트 `components`가 연결된 `바뀜` 상태 글(초안에 일반 링크 문단 포함, 발행본에 `color` 마크 포함)이 편집기에 열려 있다
+- **행동**: 초안에서 ① 글자를 선택해 `highlight` 토글, `color`(`color: "red"` 적용 → 같은 위치에서 `background: "yellow"` 추가 수정 — 중복 마크 없이 교체), `tooltip`(`text` 적용)을 적용해 저장하고, ② `tooltip` 제거 후 `되돌리기` 1회 복구를 확인하며, ③ 커스텀 마크(`color`)와 링크만 붙은 글자를 선택해 `서식 지우기` 활성화와 실행 결과를 확인하고, ④ `발행본 보기`로 전환한다
+- **결과**:
+  - `ADM-CBL-18.1` 적용된 `highlight`·`color`·`tooltip`이 편집기 본문 안에서 각각 사이트 `components`로 그려지고, `color` 수정 후 중복 마크 없이 단일 `{ type: "color", color: "red", background: "yellow" }`로 저장된다
+  - `ADM-CBL-18.2` `tooltip` 제거 후 `되돌리기` 1회로 복구된다
+  - `ADM-CBL-18.3` 커스텀 마크만 붙은 글자 선택 시 `서식 지우기` 버튼이 활성화되며, 실행하면 커스텀 마크는 제거되고 링크(`link`)는 그대로 유지된다
+  - `ADM-CBL-18.4` `발행본 보기`에서는 `color` 마크가 사이트 `components.color`로 그려지고 텍스트 선택 시 서식 툴바가 표시되지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-CBL-19</code></strong> <code>[story]</code> 커스텀 마크 속성 검증 실패 시 오류를 알리고 커밋을 막으며, 컴포넌트 미등록·예외·비동기 마크에서도 글자 편집이 유지된다</summary>
+
+- **전제**: ① `tooltip`(`text: z.string().min(1)`) 마크, ② `components`에 없는 `plainMark`, ③ 렌더 예외를 던지는 `brokenMark`와 Promise를 반환하는 `asyncMark`가 본문 텍스트에 적용된 초안 편집기가 열려 있다
+- **행동**: ① 글자를 선택해 `tooltip` 팝오버에서 빈 값으로 제출을 시도한 뒤 유효한 값으로 적용하고, ② `plainMark`·`brokenMark`·`asyncMark`가 붙은 텍스트를 본문에서 직접 이어 입력한다
+- **결과**:
+  - `ADM-CBL-19.1` `tooltip`에 빈 값을 제출하면 `role="alert"` 검증 오류가 표시되고 첫 오류 필드로 초점이 이동하며 마크가 적용되지 않는다
+  - `ADM-CBL-19.2` `plainMark`·`brokenMark`·`asyncMark`가 붙은 텍스트가 평문으로 안전하게 표시(스택 비노출, `asyncMark` 콘솔 오류 0건)되고 본문 안에서 그대로 편집할 수 있다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-CBL-20</code></strong> <code>[story]</code> 컨테이너 커스텀 블록이 포함된 원문 글로 번역을 시작하면 컨테이너가 아니라 안쪽 리프 블록이 번역 단위로 연결된다</summary>
+
+- **전제**: `callout`(`holds: "blocks"`) 안에 문단 1개가 들어 있는 한국어 원문 글과 `callout` 정의가 연결된 번역 편집 화면이 준비되어 있다
+- **행동**: 영어 번역을 시작하고 번역 본문의 `callout` 안쪽 문단에 번역 글을 입력해 저장한 뒤 원문 대조 연결 상태를 확인한다
+- **결과**:
+  - `ADM-CBL-20.1` 번역 시작 직후 생성된 본문에 `callout` 구조가 유지되고 안쪽 문단에 원문 자리 표시가 놓인다
+  - `ADM-CBL-20.2` 번역 글을 입력해 저장하면 `translationStatus`의 연결 대상이 `callout` 컨테이너가 아니라 안쪽 문단 `id`로 갱신되어 확인됨 상태로 전환된다
+
+</details>
+
 ---
 
 ## 2. 순수 계산 규칙 (`[unit]`)
@@ -186,5 +256,29 @@
 - **결과**:
   - `ADM-CBL-14.1` 원본 커스텀 블록과 원본 중첩 자식의 `id`가 원래 값 그대로 유지된다
   - `ADM-CBL-14.2` 새로 삽입된 커스텀 블록과 그 중첩 자식에는 원본 및 서로와 겹치지 않는 비어 있지 않은 새 문자열 `id`가 부여된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-CBL-21</code></strong> <code>[unit]</code> 커스텀 마크 정의를 정규화하고 속성 병합·인라인 JSON 및 HTML 복사·붙여넣기 왕복에서 등록 마크와 추가 속성을 손실 없이 보존한다</summary>
+
+- **전제**: 내장 마크(`bold`, `link`), 중복 `color` 정의 2건, 프로토타입 키(`__proto__`, `constructor`, `toString`)·빈 문자열·공백 포함 `type`, 필수 중첩 객체 속성을 가진 `complexMark`, 정상 `highlight`·`color`·`tooltip` 정의와, 추가 속성 `extra: "keep"`이 붙은 `color` 마크 · 미등록 `legacyMark`가 섞인 인라인 배열, 그리고 잘못된 속성(`text: ""`)이 든 붙여넣기 `tooltip` HTML 조각이 있다
+- **행동**: 커스텀 마크 정규화, 속성 수정 병합 검증, 마크 레지스트리를 넘긴 `inlinesToTiptap` → `tiptapToInlines` JSON 왕복, 그리고 전용 커스텀 마크 확장의 `renderHTML` → `parseHTML` 붙여넣기 왕복·거절을 실행한다
+- **결과**:
+  - `ADM-CBL-21.1` 내장 8종·빈 문자열·공백 포함·프로토타입 키는 등록에서 제외되고 중복 `type`은 뒤 정의가 채택되며, 필수 중첩 필드를 가진 `complexMark`는 툴바 삽입 불가(`unsupported`)로 분류된다
+  - `ADM-CBL-21.2` `color` 마크 속성 수정 병합 시 기존 추가 속성 `extra: "keep"`이 보존되고, `color`·`background`를 모두 비우면 `.refine()` 오류를 반환한다
+  - `ADM-CBL-21.3` `inlinesToTiptap`이 등록된 `highlight`·`color`·`tooltip`을 전용 커스텀 마크로, 미등록 `legacyMark`를 `montiRawMark`로 변환해 `tiptapToInlines` 왕복 후 원래와 일치하며, 정상 커스텀 마크 HTML은 복사·붙여넣기 왕복에서 속성이 보존되고 `attrs`를 위반한 붙여넣기 마크는 거절된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-CBL-22</code></strong> <code>[unit]</code> 번역 골격 생성과 연결 가능 블록 계산이 등록된 커스텀 블록의 <code>holds</code> 규칙과 빈 컨테이너 보존을 코어와 동일하게 따른다</summary>
+
+- **전제**: `callout`(`holds: "blocks"` · 안에 문단 1개), `tabs`+`tab`(`holds: "blocks"` · 안에 문단 1개), 빈 `tabs`(`holds: "blocks"`, `children: []`, `attrs: { defaultValue: "a" }`), `banner`(`holds: "text"`), `math`(`holds: "nothing"`)이 담긴 원문 `Doc`과 블록 정의 목록이 있다
+- **행동**: 블록 정의 목록을 넘겨 `buildTranslationSkeleton(doc, { blocks, makeId })`와 `linkableUnitIds(doc, blocks)`를 실행한다
+- **결과**:
+  - `ADM-CBL-22.1` `callout`·`tabs`·`tab` 컨테이너는 구조·속성(빈 `tabs` 포함)이 유지되되 자체 `id`가 `immediateLinks`, `pendingLinks`, `linkableUnitIds` 어디에도 포함되지 않고 안쪽 문단들만 번역 단위로 포함된다
+  - `ADM-CBL-22.2` `banner`(`holds: "text"`)는 내용이 비워져 `pendingLinks`에 원문 자리 표시와 함께 매핑되고 `linkableUnitIds`에 포함된다
+  - `ADM-CBL-22.3` `math`(`holds: "nothing"`)는 그대로 복제되어 `immediateLinks`와 `linkableUnitIds`에 포함된다
 
 </details>

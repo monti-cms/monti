@@ -1,5 +1,6 @@
 import type { Block } from "../../../data/types.ts";
 import { type InlineNode, inlinesToTiptap, tiptapToInlines } from "./inline-adapter.ts";
+import { type MarkRegistry, NO_CUSTOM_MARKS } from "./mark-registry.ts";
 import { extraAttrsOf, mergeExtraAttrs, type TiptapNode } from "./tiptap-json.ts";
 
 const TABLE_ATTRS = ["header", "colWidths", "rows"] as const;
@@ -27,7 +28,7 @@ function editableRows(rows: unknown): InlineNode[][][] | null {
 }
 
 /** Monti 표를 TipTap 표 노드로 바꾼다. 비정상 표는 `null`이라 부르는 쪽이 원형 그대로 보존한다. */
-export function tableToTiptap(block: Block): TiptapNode | null {
+export function tableToTiptap(block: Block, marks: MarkRegistry = NO_CUSTOM_MARKS): TiptapNode | null {
 	const rows = editableRows(block.attrs?.rows);
 	if (!rows) return null;
 	const extraAttrs = extraAttrsOf(block.attrs, TABLE_ATTRS);
@@ -38,7 +39,7 @@ export function tableToTiptap(block: Block): TiptapNode | null {
 		content: rows.map((row) => ({
 			type: "tableRow",
 			content: row.map((cell) => {
-				const content = inlinesToTiptap(cell);
+				const content = inlinesToTiptap(cell, marks);
 				return content ? { type: "tableCell", content } : { type: "tableCell" };
 			}),
 		})),

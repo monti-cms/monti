@@ -27,6 +27,19 @@ export {
 	type HttpAdminClientOptions,
 } from "./shared/api/http-client.ts";
 export { putFile, type UploadTransport } from "./shared/api/upload-transport.ts";
+// 편집기 본문에서 맞춤 블록을 직접 고치는 컴포넌트(`editorComponents`)의 모양.
+export type {
+	EditorBlockComponents,
+	EditorBlockComponentsFor,
+	EditorBlockViewProps,
+} from "./shared/lib/editor-block-view.ts";
+// 맞춤 마크의 아이콘 · 이름과 전용 속성 편집 UI(`editorMarks`)의 모양.
+export type {
+	EditorMarkConfig,
+	EditorMarkConfigs,
+	EditorMarkConfigsFor,
+	EditorMarkEditorProps,
+} from "./shared/lib/editor-marks.ts";
 // 플러그인 화면이 관리자와 같은 제목 · 본문 모양으로 글을 읽고 두 글을 견주는 부품.
 export { representativeTextFieldKey } from "./shared/lib/entry-title.ts";
 export { diffWords } from "./shared/lib/text-diff.ts";

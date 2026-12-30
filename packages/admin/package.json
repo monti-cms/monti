@@ -8,6 +8,7 @@
 	"exports": {
 		".": "./src/index.ts",
 		"./base.css": "./src/styles.css",
+		"./blocks": "./src/blocks.ts",
 		"./next": "./src/next/index.ts",
 		"./next/config": "./src/next/config.mjs",
 		"./next/prepare": "./src/next/prepare.mjs",

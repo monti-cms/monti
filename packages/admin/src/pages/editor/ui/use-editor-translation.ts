@@ -1,6 +1,7 @@
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { NEW_ENTRY } from "../../../entities/entry/model/entry.ts";
 import { isComposingKey } from "../../../shared/lib/keyboard.ts";
+import { useSiteBlocks } from "../../../shared/lib/site-blocks.ts";
 import { blockIdSet, blocksById, type SourceUnit } from "../model/translation-model.ts";
 import { type BlockPlaceholder, hasBlockContent, linkableUnitIds } from "../model/translation-skeleton.ts";
 import type { BodyEditorHandle } from "./engine/use-body-handle.ts";
@@ -32,6 +33,7 @@ export function useEditorTranslation({
 	bodyEditorRef,
 }: UseEditorTranslationInput) {
 	const { data, session, state } = ctrl;
+	const { blocks } = useSiteBlocks();
 	const siteLocales = data.schema?.locales ?? [];
 	const entry = siteLocales.length > 1 && state && state.entry.id !== NEW_ENTRY ? state.entry : null;
 	const translation = entry && entry.locale !== entry.source_locale ? entry : null;
@@ -51,7 +53,7 @@ export function useEditorTranslation({
 	const draftBody = state?.draft.body;
 	const draftBlockIds = useMemo(() => blockIdSet(draftBody), [draftBody]);
 	/** 연결할 수 있는 번역 블록: 컨테이너와 구분선을 뺀 말단 블록. */
-	const linkableBlockIds = useMemo(() => linkableUnitIds(draftBody), [draftBody]);
+	const linkableBlockIds = useMemo(() => linkableUnitIds(draftBody, blocks), [draftBody, blocks]);
 	const pending = usePendingPairs({
 		translation,
 		status,

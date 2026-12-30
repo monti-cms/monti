@@ -2,6 +2,7 @@ import { Mark, markInputRule, mergeAttributes, Node, ReactNodeViewRenderer } fro
 import type { Block } from "../../../../data/types.ts";
 import { safeHref } from "../../model/editor-model.ts";
 import { type RawMark, safeRawMark } from "../../model/inline-adapter.ts";
+import { fitsDefinition, type MarkRegistry, NO_CUSTOM_MARKS } from "../../model/mark-registry.ts";
 import { isPastableBlock } from "../../model/pasted-block.ts";
 import { rawLabel } from "../../model/source-doc.ts";
 import { parseJsonAttr } from "./block-id.ts";
@@ -114,19 +115,22 @@ export const MontiCode = Mark.create({
 	},
 });
 
-/** 복사해 온 원형 보존 마크. 저장할 수 없는 모양이면 버린다. */
-function pastedMark(element: HTMLElement): { raw: RawMark } | false {
+/** 복사해 온 원형 보존 마크. 저장할 수 없는 모양이거나, 등록된 맞춤 마크인데 정의에 맞지 않으면 버린다. */
+function pastedMark(element: HTMLElement, marks: MarkRegistry): { raw: RawMark } | false {
 	const raw = safeRawMark(parseJsonAttr(element.getAttribute("data-monti-raw-mark")));
-	return raw ? { raw } : false;
+	return raw && fitsDefinition(marks, raw) ? { raw } : false;
 }
 
 /**
  * 사이트 맞춤 마크나 추가 속성을 가진 링크를 손실 없이 원형 보존한다. 여러 raw 마크가 함께 붙을 수 있게 `excludes: ""`를 둔다.
- * 링크는 다른 링크와 똑같이 보이고 눌리게 `<a>`로 그린다.
+ * 링크는 다른 링크와 똑같이 보이고 눌리게 `<a>`로 그린다. `latestMarks`는 붙여넣는 때 등록된 맞춤 마크를 준다.
  */
-export const MontiRawMark = Mark.create({
+export const MontiRawMark = Mark.create<{ latestMarks: () => MarkRegistry }>({
 	name: "montiRawMark",
 	excludes: "",
+	addOptions() {
+		return { latestMarks: () => NO_CUSTOM_MARKS };
+	},
 	addAttributes() {
 		return {
 			raw: {
@@ -138,7 +142,13 @@ export const MontiRawMark = Mark.create({
 	},
 	parseHTML() {
 		// 기본 링크(`a[href]`)보다 먼저 받아야 추가 속성이 남는다.
-		return [{ tag: "[data-monti-raw-mark]", priority: 100, getAttrs: pastedMark }];
+		return [
+			{
+				tag: "[data-monti-raw-mark]",
+				priority: 100,
+				getAttrs: (element) => pastedMark(element, this.options.latestMarks()),
+			},
+		];
 	},
 	renderHTML({ HTMLAttributes, mark }) {
 		const raw = mark.attrs.raw as RawMark | null;

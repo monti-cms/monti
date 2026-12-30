@@ -120,10 +120,11 @@ Monti가 고치자고 한 값을 칸 안에서 지금 값과 견주어 보이고
 
 ### Popover · PopoverItem
 
-입력칸 한두 개로 끝나는 짧은 편집(링크 넣기 등)에 쓴다. 스토리: `popover.stories.tsx`(PopoverItem은 따로 스토리가 없다).
+입력칸 한두 개로 끝나는 짧은 편집(링크 넣기 등)에 쓴다. 스토리: `popover.stories.tsx`.
 
 - 떠 있는 판이고 최소 폭 240px, 안쪽 여백 12px, 모서리 `rounded-around-3`, `shadow-float`이며 높이는 24rem까지 자란다. `title`은 `body` 600으로 서고 팝오버의 이름이 된다. Escape나 바깥 클릭으로 닫힌다.
 - `side`는 여는 버튼의 어느 쪽에 설지(`bottom` 기본 · `top` · `left` · `right`), `align`은 그 변의 어디에 붙을지다. 자리가 모자라면 반대쪽으로 넘어간다.
+- 열리면 첫 칸이 초점을 받는다. `PopoverItem`을 늘어놓은 판은 `initialFocus="popup"`으로 연다: 눌러서 열면 초점이 판에 머물러 첫 항목에 초점 테두리가 서지 않고, 키보드로 열면 첫 항목으로 간다.
 - `PopoverItem`은 팝오버 안에서 메뉴 항목처럼 쓰는 줄(34px, `control` 모서리)이다. 가리키면 `state-layer`로 짙어지고, `selected`면 `fill` 바탕에 600 글자다.
 
 ### Radio · RadioGroup
@@ -523,6 +524,7 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 편집기의 떠 있는 것이 서는 자리다. 스스로 판을 그리지 않고 초점도 옮기지 않으며, 닫는 때는 쓰는 쪽이 정한다. 따로 스토리가 없고 아래 부품들의 스토리에서 함께 본다.
 
 - `anchor`는 요소이거나, 지금 자리를 재어 돌려주는 `spot`(고른 글자 · 첫 줄 · 표의 한 열)이다. `null`이면 아무것도 띄우지 않는다.
+- 담긴 단추는 떠 있는 동안 늘 Tab 순서에 있다. 초점이 본문으로 돌아온 뒤에도 Tab으로 다시 들어간다.
 - `place`는 여섯 가지다. `block-left`는 블록 왼쪽 4px, 첫 줄 높이의 가운데(블록 손잡이), `selection-above`는 고른 글자 위 8px(서식 막대), `below-start`는 글자 아래 6px(슬래시 메뉴 · 링크 카드), `table-above` · `table-left`는 표 바깥 4px(표 손잡이), `over-box`는 상자 위에 같은 크기로 겹친 자리(놓을 자리 선 · 표의 `+` 띠 · 열 너비)다.
 - `selection-above`와 `below-start`는 자리가 모자라면 반대쪽으로 넘어가고, `within`을 주면 그 글 칸의 양옆을 벗어나지 않는다. 이 둘은 WorkspaceShell의 층에 선다.
 - 나머지는 시킨 자리에 그대로 선다. ScrollArea 안에서 쓰며, 글과 함께 스크롤되고 끝에서 글자처럼 잘린다.
@@ -532,7 +534,7 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 글 위에 뜨는 한 줄 도구 막대(서식 막대 · 블록 막대)다. 스토리: `floating-bar.stories.tsx`.
 
 - 떠 있는 판이고 모서리 `rounded-around-1`, 안쪽 여백 4px, 버튼 사이 2px, `shadow-float`이며 `role="toolbar"`다. 줄을 바꾸지 않는다.
-- `FloatingBarButton`은 28px 투명 아이콘 버튼(흐린 16px 아이콘)이다. 켜진 서식(`pressed`)만 `fill-hover` 바탕에 본 글자로 서고, `tone="danger"`는 빨간 아이콘이다. `named`면 아이콘 옆에 이름을 글자로 보이고 툴팁은 뜨지 않는다. `trigger`로 감싸면 메뉴나 팝오버를 연다.
+- `FloatingBarButton`은 28px 투명 아이콘 버튼(흐린 16px 아이콘)이다. 켜진 서식(`pressed`)만 `fill-hover` 바탕에 본 글자로 서고, `tone="danger"`는 빨간 아이콘이다. `trigger`로 감싸면 메뉴나 팝오버를 연다.
 - `FloatingBarSeparator`는 묶음 사이의 1×16px `line` 세로 선(양옆 4px)이다.
 
 #### CommandList · CommandListGroup · CommandListItem · CommandListEmpty
@@ -582,6 +584,10 @@ Bear · Obsidian처럼 기호까지 모두 보이는 마크다운 · MDX 원문�
 #### LinkCard
 
 커서가 링크 위에 있을 때 뜨는 카드다. `FloatingBar`에 주소(`label`, 최대 256px에서 말줄임)와 열기 · 복사 · 수정 · 링크 빼기 버튼이 선다. 복사하면 2초 동안 체크로 바뀌고 `복사했어요`를 알린다. `readOnly`면 열기 · 복사만 남는다. 주소가 안전한지는 쓰는 쪽이 먼저 검사한다. 스토리: `floating-bar.stories.tsx`.
+
+#### MarkCard
+
+커서가 속성 있는 맞춤 마크 안에 있을 때 뜨는 카드다. `LinkCard`와 같은 막대에 마크의 아이콘 · 이름(`label`) · 지금 값(`ink-soft`)과 수정 · 제거 버튼이 선다. `onEdit`을 주지 않으면 수정 버튼을 두지 않는다. 이름과 값은 저마다 최대 256px에서 말줄임하고, 값이 없으면 이름만 보인다. 스토리: `floating-bar.stories.tsx`.
 
 #### TableGrip · TableAddStrip · TableColumnResize
 

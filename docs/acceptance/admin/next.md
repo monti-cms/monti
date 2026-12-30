@@ -8,7 +8,7 @@
 | 초안 판별 · 미리보기 막대 (`isDraftPreview`, `PreviewBar`) | `isDraftPreview`는 `draftMode`와 관리자 세션 쿠키를 함께 검증해 `entries.get`에 넘길 `draft` 불리언을 돌려준다. `PreviewBar`는 `draftMode`가 켜졌을 때 `@monti-cms/ui/preview-bar` 부품으로 검색 차단 메타 태그와 비프리페치 종료 링크 막대를 그린다 | `draftMode` 비활성 시 `cookies()`·`session.get` 미호출(정적/ISR 캐시 보존), 쿠키 미존재·만료·세션 조회 오류 시 `false` 차단(초안 미노출), `PreviewBar`에 외부 출처·`javascript:`·`//`·`/\`·제어 문자·쿼리/해시 포함 `apiPath` 거절, 링크 클릭 전 종료 요청 미발생 |
 | 캐시 재검증 (`refreshSite`, `attachNextRevalidation`) | `refreshSite`는 `revalidatePath("/", "layout")` 즉시 실행과 `after` 지연 정착 재검증을 수행한다. `attachNextRevalidation`은 `monti.onEvent`를 구독해 공개 화면에 영향을 주는 쓰기(발행 글 폴더 이동 포함)와 플러그인 쓰기·비민감 외부 효과에서 캐시를 재검증하고 해제 함수를 돌려준다 | 초안 내용·슬러그만 바꾸는 `entries.update`(`folder_id` 없음)와 관리자 전용 작업 미재검증, `settleMs === 0` 시 지연 생략, 음수·`NaN`·`Infinity` `settleMs` 거절, Next 요청 컨텍스트 밖 `revalidatePath`/`after` 실패 격리 및 커스텀 `refresh` 즉시 폴백, 지연 재검증·동기/비동기 `onError` 예외의 코어 이벤트 흐름 비전파 |
 | 관리자 페이지 (`AdminPage`) | Next.js App Router 선택적 catch-all 페이지(`app/admin/[[...path]]/page.tsx`)에 놓을 검색 차단 메타 태그, 첫 그림 전 화면 모드 스크립트(`screenModeScript`), 직렬화 가능한 옵션(`baseUrl`·`basePath`·`credentials`)을 받는 클라이언트 `<MontiAdmin />` 래퍼(기본으로 `@monti-cms/admin/plugins` 자동 플러그인 목록 연결) 또는 클라이언트 `children`(커스텀 주입용)을 렌더링한다 | 함수가 든 `AdminPlugin`을 서버→클라이언트 경계로 넘기지 않고 `@monti-cms/admin/plugins` 별칭 또는 클라이언트 `children`으로 합성, `AdminPage` 자체가 CSS를 암묵 import하지 않아 `route.ts`·공개 페이지에 관리자 스타일 미유입(`.dependency-cruiser.cjs`로 브라우저 번들↔`src/next/` 격리 및 `src/next/`의 `@monti-cms/http` 허용 강제) |
-| 플러그인 자동 연결 (`@monti-cms/admin/next/config`: `withMonti`, `prepareAdminPlugins`) | Node에서 직접 로드 가능한 순수 ESM 설정 진입점(`@monti-cms/admin/next/config`, React·TSX·`next/*` 미포함)이 `jiti`로 `monti.config.ts`를 읽어 `./admin`·`./admin.css`를 내보내는 패키지를 판별해 `.monti/admin-plugins.ts`·`.monti/admin.css`를 생성하고, `withMonti`가 `turbopack.resolveAlias`·`webpack` alias(`@monti-cms/admin/plugins`, `@monti-cms/admin/styles.css` → `.monti/*`, 내부 기본 스타일은 비별칭 export `@monti-cms/admin/base.css`)와 `transpilePackages`(`serverExternalPackages` 충돌 제외)를 기존 `NextConfig`에 병합한다 | 안전하지 않은 `plugin.name` 코드 인젝션·경로 이탈·미설치·조건부 `null`·`require` 전용 export 차단, 중복 플러그인 1회 정규화, 프로젝트 밖 `outDir`(상대 `..`·외부 절대 경로·존재/미존재 심볼릭 링크 조상·출력 파일 심볼릭 링크) 거절, 무변경 시 재쓰기 생략(HMR 루프 방지)과 동시 실행 시 JS·CSS 쌍 일관성 보장 |
+| 플러그인 · 공유 블록 자동 연결 (`@monti-cms/admin/next/config`: `withMonti`, `prepareAdminPlugins`) | Node에서 직접 로드 가능한 순수 ESM 설정 진입점(`@monti-cms/admin/next/config`, React·TSX·`next/*` 미포함)이 `jiti`로 `monti.config.ts`를 읽어 `./admin`·`./admin.css`를 내보내는 패키지를 판별해 `.monti/admin-plugins.ts`·`.monti/admin.css`를 생성하고, 프로젝트 루트에 선택적 `monti.blocks.tsx`(또는 `.ts`)가 있으면 `.monti/admin-blocks.ts`도 함께 생성한다. `withMonti`가 `turbopack.resolveAlias`·`webpack` alias(`@monti-cms/admin/plugins`, `@monti-cms/admin/styles.css`, 블록 파일 존재 시 `@monti-cms/admin/blocks` → `.monti/*`, 내부 기본 스타일은 비별칭 export `@monti-cms/admin/base.css`)와 `transpilePackages`(`serverExternalPackages` 충돌 제외)를 기존 `NextConfig`에 병합하고, `<AdminPage />`의 `<AdminApp />`이 이를 자동 주입한다 | 안전하지 않은 `plugin.name` 코드 인젝션·경로 이탈·미설치·조건부 `null`·`require` 전용 export 차단, 중복 플러그인 1회 정규화, 프로젝트 밖 `outDir`(상대 `..`·외부 절대 경로·존재/미존재 심볼릭 링크 조상·출력 파일 심볼릭 링크) 및 루트 밖을 가리키는 심볼릭 링크 `monti.blocks.tsx`/`.ts` 거절, 블록 파일 미존재 시 `.monti/admin-blocks.ts` 미생성 및 기본 빈 모듈 유지, 무변경 시 재쓰기 생략(HMR 루프 방지)과 동시 실행 시 생성 파일 일관성 보장 |
 
 > **공통 계약**:
 > - **번들 격리**: `packages/admin/src/next/`는 Next.js 서버/App Router 전용 서브패스(`@monti-cms/admin/next`)다. 브라우저 관리자 코드(`src/index.ts`, `src/app/`, `src/pages/`, `src/entities/`, `src/shared/`)는 `src/next/`를 import하지 않고, `src/next/`의 서버 모듈(`route.ts`, `preview.ts`, `revalidation.ts`, `preview-bar.tsx`)은 `src/app/`과 `src/styles.css`를 import하지 않는다(`.dependency-cruiser.cjs`로 자동 강제하며, `http-client-only` 규칙에서 `src/next/`의 `@monti-cms/http` 서버 핸들러 import만 예외로 허용한다). `PreviewBar`의 시각 표면은 서버 안전 서브패스 `@monti-cms/ui/preview-bar`가 소유한다.
@@ -912,5 +912,28 @@
   - `ADM-NXT-75.2` 동일한 설정으로 두 번째 실행했을 때 두 파일의 `mtime`이 바뀌지 않는다
   - `ADM-NXT-75.3` 프로젝트 루트를 벗어나는 `outDir`(상대 이탈·외부 절대 경로·심볼릭 링크 폴더·심볼릭 링크 조상)과 외부 심볼릭 링크 출력 파일 모두 대상 밖에 파일을 쓰지 않고 오류를 던진다
   - `ADM-NXT-75.4` 두 자식 프로세스가 모두 종료 코드 `0`으로 완료되고, 완료 뒤 디스크의 `admin-plugins.ts`와 `admin.css`는 반드시 같은 설정(둘 다 플러그인 A만 또는 둘 다 플러그인 B만)의 쌍으로 일치한다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-NXT-77</code></strong> <code>[unit]</code> 프로젝트 루트에 <code>monti.blocks.tsx</code> 또는 <code>monti.blocks.ts</code>가 있으면 <code>prepareAdminPlugins</code>와 <code>withMonti</code>가 <code>.monti/admin-blocks.ts</code>와 <code>@monti-cms/admin/blocks</code> 별칭을 자동 연결하고, 소스 삭제 시 이전 생성물을 정리하며 심볼릭 링크를 거절한다</summary>
+
+- **전제**: ① named export(`blocks`, `marks`, `components`, `editorComponents`)의 `monti.blocks.tsx`와 `monti.blocks.ts`가 모두 있는 프로젝트, ② `default` export 객체만 있는 `monti.blocks.ts` 프로젝트, ③ 블록 파일이 없는 프로젝트, ④ 프로젝트 밖을 가리키는 심볼릭 링크 `monti.blocks.tsx` 프로젝트, ⑤ 출력 파일 `.monti/admin-blocks.ts`가 외부 심볼릭 링크인 프로젝트가 준비되어 있다
+- **행동**: 각 프로젝트에서 `prepareAdminPlugins({ cwd })`와 `withMonti({}, { cwd })("phase-development-server", { defaultConfig: {} })`를 실행하고, ①·②에서 생성된 `.monti/admin-blocks.ts`를 동적 `import`해 기본 내보내기를 확인하며, ①에서는 무변경 재실행 `mtime` 확인과 `monti.blocks.tsx`·`.ts` 삭제 후 재실행 정리를 함께 확인한다
+- **결과**:
+  - `ADM-NXT-77.1` ①에서는 `.tsx`를 우선 선택해 `prepareAdminPlugins`가 `blocks: "monti.blocks.tsx"`를 반환하고, 생성된 `.monti/admin-blocks.ts`의 기본 내보내기가 `blocks`·`marks`·`components`·`editorComponents` 네 항목을 모두 전달하며, 무변경 재실행 시 `mtime`이 바뀌지 않는다
+  - `ADM-NXT-77.2` ②에서는 `prepareAdminPlugins`가 `blocks: "monti.blocks.ts"`를 반환하고 생성된 `.monti/admin-blocks.ts`의 기본 내보내기가 네 항목을 모두 전달하며, ①·②의 `withMonti` 결과에 `turbopack.resolveAlias["@monti-cms/admin/blocks"]`·`webpack` alias와 `transpilePackages`의 `"@monti-cms/blocks"`가 설정된다
+  - `ADM-NXT-77.3` ③에서는 `.monti/admin-blocks.ts`를 생성하지 않고 반환 객체에 `blocks` 키가 없으며 `@monti-cms/admin/blocks` 별칭을 추가하지 않는다. ①에서 소스 파일을 삭제한 뒤 다시 실행하면 남아 있던 `.monti/admin-blocks.ts`가 제거된다
+  - `ADM-NXT-77.4` ④의 외부 심볼릭 링크 입력과 ⑤의 외부 심볼릭 링크 출력 `.monti/admin-blocks.ts`는 모두 오류를 던져 거절한다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-NXT-78</code></strong> <code>[unit]</code> 실제 Next.js 앱에서 <code>monti.blocks.tsx</code>와 <code>&lt;AdminPage /&gt;</code>만 두면 수동 래퍼 없이 편집기에 등록 블록·마크·<code>editorComponents</code>가 자동 연결된다</summary>
+
+- **전제**: `withMonti()`와 `<AdminPage />`만 연결된 Next.js App Router 앱의 루트에 `callout` 블록, `color` 마크, 블로그 `components`, 에디터 `editorComponents`를 내보내는 `monti.blocks.tsx`가 놓여 있고, 편집할 글 본문에 `callout` 블록과 `color` 마크가 들어 있다
+- **행동**: Turbopack 개발 서버에서 실제 브라우저(Playwright Chromium)로 `/admin/c/posts/<id>`를 열어 편집기 본문 렌더링을 확인한다
+- **결과**:
+  - `ADM-NXT-78.1` 별도 `<MontiAdmin>` 래퍼 없이 `<AdminPage />`만으로 본문에 `callout`이 `monti.blocks.tsx`의 `editorComponents.callout`으로 그려지고, `color` 마크가 `components.color`로 그려진다
 
 </details>

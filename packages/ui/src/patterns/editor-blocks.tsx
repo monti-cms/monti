@@ -1,4 +1,4 @@
-import { Check, Copy, ExternalLink, FileText, FileX, Pencil, Unlink } from "lucide-react";
+import { Check, Copy, Eraser, ExternalLink, FileText, FileX, type LucideIcon, Pencil, Unlink } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { Tooltip } from "../components/ui/tooltip.tsx";
 import { Icon } from "../foundation.ts";
@@ -112,6 +112,44 @@ export function FloatingCard({ children }: { children: ReactNode }) {
 	);
 }
 
+/** 카드에 적는 한 줄. 최대 256px에서 말줄임하고, 가리키면 다 보인다. */
+function CardText({ slot, soft = false, children }: { slot: string; soft?: boolean; children: string }) {
+	return (
+		<span
+			data-slot={slot}
+			title={children}
+			className={cn("max-w-64 truncate text-type-label", soft && "text-ink-soft")}
+		>
+			{children}
+		</span>
+	);
+}
+
+interface CardEditsProps {
+	/** 수정 버튼의 이름. 없으면 버튼을 두지 않는다. */
+	edit?: string;
+	remove: string;
+	removeIcon: LucideIcon;
+	onEdit?: () => void;
+	onRemove?: () => void;
+}
+
+/** 카드 끝의 수정 · 빼기 버튼. */
+function CardEdits({ edit, remove, removeIcon, onEdit, onRemove }: CardEditsProps) {
+	return (
+		<>
+			{edit ? (
+				<FloatingBarButton label={edit} onClick={onEdit}>
+					<Icon icon={Pencil} />
+				</FloatingBarButton>
+			) : null}
+			<FloatingBarButton label={remove} onClick={onRemove}>
+				<Icon icon={removeIcon} />
+			</FloatingBarButton>
+		</>
+	);
+}
+
 /** 커서가 링크 위에 있을 때 뜨는 작은 카드. `Anchored place="below-start"`에 담는다. */
 export function LinkCard({ href, onEdit, onUnlink, readOnly = false, labels }: LinkCardProps) {
 	const text = { ...LINK_LABELS, ...labels };
@@ -123,8 +161,8 @@ export function LinkCard({ href, onEdit, onUnlink, readOnly = false, labels }: L
 	}, [copied]);
 	return (
 		<FloatingBar label={text.card}>
-			<span data-slot="link-card-href" title={href} className="max-w-64 truncate ps-2.5 pe-1.5 text-type-label">
-				{href}
+			<span className="flex min-w-0 items-center ps-2.5 pe-1.5">
+				<CardText slot="link-card-href">{href}</CardText>
 			</span>
 			<Tooltip label={text.open}>
 				<a
@@ -155,18 +193,56 @@ export function LinkCard({ href, onEdit, onUnlink, readOnly = false, labels }: L
 				<Icon icon={copied ? Check : Copy} />
 			</FloatingBarButton>
 			{readOnly ? null : (
-				<>
-					<FloatingBarButton label={text.edit} onClick={onEdit}>
-						<Icon icon={Pencil} />
-					</FloatingBarButton>
-					<FloatingBarButton label={text.unlink} onClick={onUnlink}>
-						<Icon icon={Unlink} />
-					</FloatingBarButton>
-				</>
+				<CardEdits edit={text.edit} remove={text.unlink} removeIcon={Unlink} onEdit={onEdit} onRemove={onUnlink} />
 			)}
 			<span aria-live="polite" className="sr-only">
 				{copied ? text.copied : ""}
 			</span>
+		</FloatingBar>
+	);
+}
+
+export interface MarkCardLabels {
+	edit: string;
+	remove: string;
+}
+
+const MARK_LABELS: MarkCardLabels = { edit: "수정", remove: "제거" };
+
+export interface MarkCardProps {
+	/** 마크의 아이콘(`Highlighter`). */
+	icon: LucideIcon;
+	/** 마크의 이름. 카드의 이름이기도 하다. */
+	name: string;
+	/** 지금 속성 값. 보일 값이 없으면 비운다. */
+	value?: string;
+	/** 속성을 고치기. 없으면 수정 버튼을 두지 않는다. */
+	onEdit?: () => void;
+	onRemove: () => void;
+	labels?: Partial<MarkCardLabels>;
+}
+
+/** 커서가 속성 있는 맞춤 마크 안에 있을 때 뜨는 작은 카드. `LinkCard`와 같은 막대에 아이콘 · 이름 · 값과 수정 · 제거가 선다. */
+export function MarkCard({ icon, name, value, onEdit, onRemove, labels }: MarkCardProps) {
+	const text = { ...MARK_LABELS, ...labels };
+	return (
+		<FloatingBar label={name}>
+			<span className="flex min-w-0 items-center gap-1.5 ps-2 pe-1.5">
+				<Icon icon={icon} />
+				<CardText slot="mark-card-name">{name}</CardText>
+				{value ? (
+					<CardText slot="mark-card-value" soft>
+						{value}
+					</CardText>
+				) : null}
+			</span>
+			<CardEdits
+				edit={onEdit && text.edit}
+				remove={text.remove}
+				removeIcon={Eraser}
+				onEdit={onEdit}
+				onRemove={onRemove}
+			/>
 		</FloatingBar>
 	);
 }

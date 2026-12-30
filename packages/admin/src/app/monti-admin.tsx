@@ -57,6 +57,10 @@ export interface MontiAdminProps {
 	marks?: SiteBlocks["marks"];
 	/** 맞춤 블록 · 마크를 그리는 컴포넌트. `<MontiDoc />`의 `components`에 주는 것과 같은 맵이다. */
 	components?: SiteBlocks["components"];
+	/** 편집기 본문에서만 `components` 대신 쓰는 블록 컴포넌트. 속성과 자식을 본문에서 바로 고치게 한다. */
+	editorComponents?: SiteBlocks["editorComponents"];
+	/** 맞춤 마크를 보일 아이콘 · 이름과 전용 속성 편집 UI. 없는 마크는 기본 아이콘과 `type`, 자동 폼을 쓴다. */
+	editorMarks?: SiteBlocks["editorMarks"];
 }
 
 const NO_PLUGINS: readonly AdminPlugin[] = [];
@@ -86,10 +90,15 @@ export function MontiAdminApp({
 	blocks,
 	marks,
 	components,
+	editorComponents,
+	editorMarks,
 }: MontiAdminAppProps) {
 	const [router] = useState(() => createAdminRouter(history, basePath));
 	const address = useMemo(() => createRouterAddress(router, basePath), [router, basePath]);
-	const site = useMemo(() => ({ blocks, marks, components }), [blocks, marks, components]);
+	const site = useMemo(
+		() => ({ blocks, marks, components, editorComponents, editorMarks }),
+		[blocks, marks, components, editorComponents, editorMarks],
+	);
 	const [language] = usePref("language");
 	const [screenMode] = usePref("screenMode");
 	useScreenMode(screenMode);

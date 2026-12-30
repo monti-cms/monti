@@ -6,12 +6,15 @@ import type { Block, Doc } from "../../../data/types.ts";
 import { usePickMedia } from "../../../entities/media/ui/media-workspace.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useSiteBlocks } from "../../../shared/lib/site-blocks.ts";
-import { type BlockRegistry, blockDefinitions, blockRegistry, schemaKeyOf } from "../model/block-registry.ts";
+import { blockDefinitions, blockRegistry, type SiteRegistry, schemaKeyOf } from "../model/block-registry.ts";
 import { docToTiptap, tiptapToDoc } from "../model/doc-adapter.ts";
+import { markRegistry } from "../model/mark-registry.ts";
 import type { TiptapDoc } from "../model/tiptap-json.ts";
 import { previewDoc, type RemovedBlockStatus } from "../model/translation-model.ts";
 import { AttrRequestCard } from "./attr-request-card.tsx";
 import { BodyLinkCard } from "./body-link-card.tsx";
+import { BodyMarkCard } from "./body-mark-card.tsx";
+import { markView } from "./custom-mark.ts";
 import { BlockTools } from "./engine/block-tools.tsx";
 import { type AttrRequest, type BodyHost, BodyHostProvider } from "./engine/body-host.tsx";
 import { CustomTools } from "./engine/custom-tools.tsx";
@@ -73,26 +76,26 @@ export interface BodyEditorProps {
 const CARET_ROOM = { top: 56, right: 0, bottom: 16, left: 0 };
 
 /** 읽기 전용이면 처음 그린 뒤 받은 다른 문서로 내용을 바꾼다. 고치는 편집기는 `key`로 새로 만든다(되돌리기 이력을 지킨다). */
-function useReadOnlyDoc(editor: Editor | null, readOnly: boolean, doc: Doc, registry: BlockRegistry) {
+function useReadOnlyDoc(editor: Editor | null, readOnly: boolean, doc: Doc, site: SiteRegistry) {
 	const shown = useRef(doc);
 	useEffect(() => {
 		if (!editor || editor.isDestroyed || !readOnly || shown.current === doc) return;
 		shown.current = doc;
-		editor.commands.setContent(docToTiptap(doc, registry), { emitUpdate: false });
-	}, [editor, readOnly, doc, registry]);
+		editor.commands.setContent(docToTiptap(doc, site.blocks, site.marks), { emitUpdate: false });
+	}, [editor, readOnly, doc, site]);
 }
 
 /**
- * TipTap 기반 본문 리치 텍스트 편집기. 읽기 전용이면 같은 모습에서 고치는 것만 빠진다. 사이트의 맞춤 블록 구성이 바뀌면 새
+ * TipTap 기반 본문 리치 텍스트 편집기. 읽기 전용이면 같은 모습에서 고치는 것만 빠진다. 사이트의 맞춤 블록이나 맞춤 마크의 종류가 바뀌면 새
  * 구성으로 다시 연다. 컴포넌트나 속성 스키마만 바뀌면 편집기를 그대로 둔다.
  */
 export function BodyEditor(props: BodyEditorProps) {
-	const { blocks } = useSiteBlocks();
-	const registry = useMemo(() => blockRegistry(blocks), [blocks]);
-	return <BodySurface {...props} key={schemaKeyOf(registry)} registry={registry} />;
+	const { blocks, marks } = useSiteBlocks();
+	const site = useMemo(() => ({ blocks: blockRegistry(blocks), marks: markRegistry(marks) }), [blocks, marks]);
+	return <BodySurface {...props} key={schemaKeyOf(site)} site={site} />;
 }
 
-/** 맞춤 블록 구성 하나로 연 편집기. */
+/** 맞춤 블록 · 마크 구성 하나로 연 편집기. */
 function BodySurface({
 	doc,
 	readOnly = false,
@@ -112,14 +115,16 @@ function BodySurface({
 	onDeleteRemoved,
 	placeholders,
 	sourceMarks,
-	registry,
-}: BodyEditorProps & { registry: BlockRegistry }) {
+	site,
+}: BodyEditorProps & { site: SiteRegistry }) {
 	const m = useMessages();
 	const pick = usePickMedia();
 	const [asked, setAsked] = useState<AttrRequest | null>(null);
+	const { blocks: registry, marks } = site;
 	const host: BodyHost = {
 		readOnly,
 		registry,
+		marks,
 		askAttrs: setAsked,
 		pickMedia: ({ kind, ...request }) => pick({ imageOnly: kind === "image", ...request }),
 	};
@@ -127,14 +132,21 @@ function BodySurface({
 	const slashItems = useMemo(() => buildSlashItems(m.editor.slash.items, registry), [m.editor.slash.items, registry]);
 	const slash = useSlashMenu(slashItems, host);
 
-	const opened = useRef(registry);
-	const extensions = useMemo(() => createEditorExtensions(m, opened.current), [m]);
-	const { blocks } = useSiteBlocks();
-	const live = useRef(blocks);
-	live.current = blocks;
-	const pasting = useMemo(() => pasteRules(start, () => blockDefinitions(live.current)), [start]);
+	const opened = useRef(site);
+	const { blocks, editorMarks } = useSiteBlocks();
+	/** 붙여넣는 때의 정의. 속성 스키마만 바뀌면 편집기를 새로 열지 않는다. */
+	const live = useRef({ definitions: blocks, site });
+	live.current = { definitions: blocks, site };
+	const extensions = useMemo(
+		() => createEditorExtensions(m, opened.current.blocks, opened.current.marks, () => live.current.site.marks),
+		[m],
+	);
+	const pasting = useMemo(
+		() => pasteRules(start, () => ({ ...live.current.site, definitions: blockDefinitions(live.current.definitions) })),
+		[start],
+	);
 	const content = useRef<TiptapDoc>(null);
-	content.current ??= docToTiptap(doc, registry);
+	content.current ??= docToTiptap(doc, registry, marks);
 	const swallowClickRef = useRef(false);
 
 	const editor: Editor | null = useEditor({
@@ -161,9 +173,13 @@ function BodySurface({
 	useHistoryReport(editor, onHistoryChange);
 	useCursorBlock(editor, onCursorChange);
 	useTranslationMarks(editor, readOnly, removedBlocks, placeholders, sourceMarks);
-	useReadOnlyDoc(editor, readOnly, doc, registry);
-	useBodyHandle(editor, registry, handleRef);
-	const { tool, close: closeTool } = useFloatingTools(editor, readOnly);
+	useReadOnlyDoc(editor, readOnly, doc, site);
+	useBodyHandle(editor, site, handleRef);
+	const { tool, close: closeTool } = useFloatingTools(editor, readOnly, (type) => {
+		const definition = marks.get(type);
+		return definition !== undefined && markView(editorMarks, definition).form.hasCard;
+	});
+	const markOfTool = tool?.kind === "mark" ? marks.get(tool.type) : undefined;
 	useOutsidePress(editor?.view.dom ?? null, slash.command !== null, slash.close);
 	useWriteBelow(editor, readOnly);
 	const linkTarget = useLinkTarget(editor, linking && !readOnly, linkable);
@@ -233,6 +249,15 @@ function BodySurface({
 				{editor && tool?.kind === "bar" ? <FormattingToolbar editor={editor} onClose={closeTool} /> : null}
 				{editor && tool?.kind === "link" ? (
 					<BodyLinkCard key={tool.pos} editor={editor} pos={tool.pos} readOnly={readOnly} onClose={closeTool} />
+				) : null}
+				{editor && tool?.kind === "mark" && markOfTool ? (
+					<BodyMarkCard
+						key={`${tool.type} ${tool.pos}`}
+						editor={editor}
+						pos={tool.pos}
+						definition={markOfTool}
+						onClose={closeTool}
+					/>
 				) : null}
 				{uploads.map((upload) =>
 					createPortal(

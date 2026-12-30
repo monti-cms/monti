@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, waitFor, within } from "storybook/test";
 import type { Block } from "../../../data/types.ts";
+import { site } from "../../../fixtures/custom-components.tsx";
 import { EditorHarness, findBody, line, pressSave, putCaret } from "./story-harness.tsx";
 import {
 	addPost,
@@ -207,5 +208,50 @@ export const DiscardDropsQueuedConfirmation: Story = {
 		await waitFor(() => expect(confirms()[0]?.done).toBe(true), { timeout: 5000 });
 		await new Promise((resolve) => setTimeout(resolve, 50));
 		expect([discarding.calls("entries.update").length, confirms().length]).toEqual([1, 1]);
+	},
+};
+
+const nestedKo = {
+	slug: "hello-ko",
+	fields: { title: "안녕" },
+	blocks: [
+		{ id: "ko-callout", type: "callout", attrs: { tone: "info" }, children: [line("ko-inner", "콜아웃 안의 글")] },
+	],
+};
+const nested = translationScene({
+	locale: "en",
+	siteBlocks: site,
+	seed: (fixtures) => addPost(fixtures, { ko: nestedKo }),
+});
+
+export const StartWithCustomContainer: Story = {
+	name: "ADM-CBL-20 컨테이너 커스텀 블록이 포함된 원문 글로 번역을 시작하면 컨테이너가 아니라 안쪽 리프 블록이 번역 단위로 연결된다",
+	render: nested.render,
+	play: async ({ canvas, canvasElement }) => {
+		await userEvent.click(await canvas.findByRole("button", { name: "번역 시작하기" }));
+		const body = await findBody(canvasElement);
+		const inner = () => body.querySelector<HTMLElement>('[data-site="callout"] p');
+		// ADM-CBL-20.1
+		await waitFor(() =>
+			expect([
+				body.querySelector<HTMLElement>('[data-site="callout"]')?.dataset.tone,
+				inner()?.textContent,
+				inner()?.dataset.sourcePlaceholder,
+			]).toEqual(["info", "", "콜아웃 안의 글"]),
+		);
+
+		await putCaret(inner(), "start");
+		await userEvent.keyboard("Inside");
+		await within(body).findByText("Inside");
+		await pressSave(canvasElement);
+		const target = inner()?.dataset.blockId;
+		// ADM-CBL-20.2
+		await waitFor(async () =>
+			expect([
+				nested.calls("translationStatus.update"),
+				(await sourceBlock("콜아웃 안의 글")).ariaLabel,
+				document.querySelectorAll('[data-slot="source-block"]').length,
+			]).toEqual([[{ id: POST_ID, locale: "en", blocks: { "ko-inner": { link: target } } }], "확인함", 2]),
+		);
 	},
 };

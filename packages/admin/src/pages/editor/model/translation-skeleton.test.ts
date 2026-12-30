@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import type { Block } from "../../../data/types.ts";
-import { buildTranslationSkeleton } from "./translation-skeleton.ts";
+import { siteBlocks } from "../../../fixtures/custom-blocks.ts";
+import { buildTranslationSkeleton, linkableUnitIds } from "./translation-skeleton.ts";
 
 const text = (value: string) => ({ type: "text" as const, text: value });
 
@@ -105,5 +106,69 @@ it("ADM-TRN-32 원문 본문에서 번역 시작용 골격 문서와 즉시 연�
 			["file", file?.id],
 		],
 		divider: ["divider", false, false],
+	});
+});
+
+it("ADM-CBL-22 번역 골격 생성과 연결 가능 블록 계산이 등록된 커스텀 블록의 holds 규칙과 빈 컨테이너 보존을 코어와 동일하게 따른다", () => {
+	const inner = (id: string): Block => ({ id, type: "paragraph", content: [text(id)] });
+	const source: Block[] = [
+		{ id: "callout", type: "callout", attrs: { tone: "info" }, children: [inner("callout-p")] },
+		{
+			id: "tabs",
+			type: "tabs",
+			children: [{ id: "tab", type: "tab", attrs: { label: "첫째" }, children: [inner("tab-p")] }],
+		},
+		{ id: "empty", type: "tabs", attrs: { defaultValue: "a" }, children: [] },
+		{ id: "banner", type: "banner", attrs: { badge: "새" }, content: [text("알림")] },
+		{ id: "math", type: "math", attrs: { source: "a+b" } },
+	];
+	let n = 0;
+	const skeleton = buildTranslationSkeleton({ blocks: source }, { blocks: siteBlocks, makeId: () => `n${n++}` });
+	const [callout, tabs, empty, banner, math] = skeleton.doc.blocks;
+	const linkable = [...linkableUnitIds({ blocks: source }, siteBlocks)];
+	const pending = Object.entries(skeleton.pendingLinks).map(([target, { sourceId }]) => [sourceId, target]);
+
+	const tab = tabs?.children?.[0];
+	// ADM-CBL-22.1
+	expect({
+		shapes: [callout, tabs, tab, empty].map((block) => [block?.type, block?.attrs, block?.children?.length]),
+		pending: pending.filter(([sourceId]) => sourceId !== "banner"),
+		containers: [...linkable, ...skeleton.immediateLinks.flat(), ...pending.flat()].filter((id) =>
+			["callout", "tabs", "tab", "empty", ...[callout, tabs, tab, empty].map((block) => block?.id)].includes(id),
+		),
+		inner: linkable.filter((id) => id?.endsWith("-p")),
+	}).toEqual({
+		shapes: [
+			["callout", { tone: "info" }, 1],
+			["tabs", undefined, 1],
+			["tab", { label: "첫째" }, 1],
+			["tabs", { defaultValue: "a" }, 0],
+		],
+		pending: [
+			["callout-p", callout?.children?.[0]?.id],
+			["tab-p", tab?.children?.[0]?.id],
+		],
+		containers: [],
+		inner: ["callout-p", "tab-p"],
+	});
+	// ADM-CBL-22.2
+	expect({
+		block: { ...banner, id: undefined },
+		placeholder: skeleton.pendingLinks[banner?.id ?? ""],
+		linkable: linkable.includes("banner"),
+	}).toEqual({
+		block: { type: "banner", attrs: { badge: "새" }, content: [] },
+		placeholder: { sourceId: "banner", text: "알림" },
+		linkable: true,
+	});
+	// ADM-CBL-22.3
+	expect({
+		block: { ...math, id: undefined },
+		links: skeleton.immediateLinks,
+		linkable: linkable.includes("math"),
+	}).toEqual({
+		block: { type: "math", attrs: { source: "a+b" } },
+		links: [["math", math?.id]],
+		linkable: true,
 	});
 });

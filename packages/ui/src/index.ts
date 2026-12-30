@@ -103,6 +103,9 @@ export {
 	LinkCard,
 	type LinkCardLabels,
 	type LinkCardProps,
+	MarkCard,
+	type MarkCardLabels,
+	type MarkCardProps,
 } from "./patterns/editor-blocks.tsx";
 export { EditorShell, type EditorShellProps } from "./patterns/editor-shell.tsx";
 export {

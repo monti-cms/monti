@@ -5,6 +5,7 @@ import type { Editor } from "@tiptap/react";
 import { createContext, useContext } from "react";
 import type { MediaItem } from "../../../../data/types.ts";
 import type { BlockRegistry, CustomBlock } from "../../model/block-registry.ts";
+import type { MarkRegistry } from "../../model/mark-registry.ts";
 
 interface BodyMediaRequest {
 	/** `image`는 이미지만 고른다. */
@@ -31,6 +32,8 @@ export interface BodyHost {
 	pickMedia: (request: BodyMediaRequest) => void;
 	/** 등록된 맞춤 블록. */
 	registry: BlockRegistry;
+	/** 등록된 맞춤 마크. */
+	marks: MarkRegistry;
 	/** 넣기 전에 속성을 받아야 하는 맞춤 블록의 입력 창을 연다. */
 	askAttrs: (request: AttrRequest) => void;
 }
@@ -45,16 +48,13 @@ export function useBodyHost(): BodyHost {
 	return host;
 }
 
-/** 본문을 한 번에 고치고 초점을 본문에 둔다. `edit`이 한 일은 되돌리기 한 번에 함께 되돌아온다. */
-export function editBody(editor: Editor, edit: (tr: Transaction) => void, { scroll = true } = {}): void {
-	editor
-		.chain()
-		.command(({ tr }) => {
-			edit(tr);
-			return true;
-		})
-		.focus(undefined, { scrollIntoView: scroll })
-		.run();
+/** 본문을 한 번에 고치고 초점을 본문에 둔다(`focus: false`면 두지 않는다). `edit`이 한 일은 되돌리기 한 번에 함께 되돌아온다. */
+export function editBody(editor: Editor, edit: (tr: Transaction) => void, { scroll = true, focus = true } = {}): void {
+	const edited = editor.chain().command(({ tr }) => {
+		edit(tr);
+		return true;
+	});
+	(focus ? edited.focus(undefined, { scrollIntoView: scroll }) : edited).run();
 }
 
 /** 본문이 놓인 편집 영역. 분할 화면에서는 번역 칸(`source-split-target`) 안으로 한정해 원문 칸 클릭·가리킴이 본문을 건드리지 않게 한다. */

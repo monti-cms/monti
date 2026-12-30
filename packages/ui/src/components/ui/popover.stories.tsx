@@ -3,7 +3,7 @@ import { expect, screen, waitFor } from "storybook/test";
 import { Button } from "./button.tsx";
 import { Checkbox } from "./checkbox.tsx";
 import { Input } from "./input.tsx";
-import { Popover, PopoverRow } from "./popover.tsx";
+import { Popover, PopoverItem, PopoverRow } from "./popover.tsx";
 
 const meta = {
 	title: "Components/Overlays/Popover",
@@ -80,5 +80,36 @@ export const Rows: Story = {
 		await waitFor(() => expect(screen.getByRole("checkbox", { name: "상태" })).toBeVisible());
 		const row = screen.getByRole("checkbox", { name: "상태" }).closest<HTMLElement>('[data-slot="popover-row"]');
 		await expect(row?.offsetHeight).toBe(34);
+	},
+};
+
+/**
+ * 메뉴처럼 항목을 늘어놓은 팝오버는 `initialFocus="popup"`으로 연다. 눌러서 열면 초점이 창에 있어 첫 항목에 초점 테두리가 서지 않고,
+ * 키보드로 열면 첫 항목으로 간다.
+ */
+export const Items: Story = {
+	name: "항목 목록",
+	args: {
+		title: undefined,
+		label: "더 보기",
+		initialFocus: "popup",
+		trigger: <Button>더 보기</Button>,
+		children: (
+			<div className="flex flex-col gap-0.5">
+				<PopoverItem>형광펜</PopoverItem>
+				<PopoverItem selected>글자색</PopoverItem>
+			</div>
+		),
+	},
+	play: async ({ canvas, userEvent }) => {
+		const trigger = canvas.getByRole("button", { name: "더 보기" });
+		await userEvent.click(trigger);
+		const dialog = await screen.findByRole("dialog", { name: "더 보기" });
+		await waitFor(() => expect(dialog).toHaveFocus());
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(trigger).toHaveFocus());
+
+		await userEvent.keyboard("{Enter}");
+		await waitFor(() => expect(screen.getByRole("button", { name: "형광펜" })).toHaveFocus());
 	},
 };

@@ -1,6 +1,6 @@
 import type { Block } from "../../../data/types.ts";
 import { type CustomBlock, customNodeName, customNodeOf } from "./block-registry.ts";
-import { inlinesToTiptap, tiptapToInlines } from "./inline-adapter.ts";
+import { type InlineNode, tiptapToInlines } from "./inline-adapter.ts";
 import type { TiptapNode } from "./tiptap-json.ts";
 
 // 등록된 맞춤 블록과 그 전용 편집 노드 사이의 변환. 속성은 노드의 `attrs`에 통째로 담아 모르는 속성도 잃지 않는다.
@@ -19,8 +19,15 @@ function isWellFormed({ content, children }: Block, { holds, children: allowed }
 export function customToTiptap(
 	block: Block,
 	custom: CustomBlock,
-	toNode: (child: Block) => TiptapNode,
-	emptyParagraph: () => TiptapNode,
+	{
+		toNode,
+		toInlines,
+		emptyParagraph,
+	}: {
+		toNode: (child: Block) => TiptapNode;
+		toInlines: (content: readonly InlineNode[] | undefined) => TiptapNode[] | undefined;
+		emptyParagraph: () => TiptapNode;
+	},
 ): TiptapNode | null {
 	if (!isWellFormed(block, custom)) return null;
 	const node: TiptapNode = {
@@ -29,7 +36,7 @@ export function customToTiptap(
 	};
 	if (custom.holds === "nothing") return node;
 	if (custom.holds === "text") {
-		const content = inlinesToTiptap(block.content);
+		const content = toInlines(block.content);
 		return content ? { ...node, content } : node;
 	}
 	const content = (block.children ?? []).map(toNode);

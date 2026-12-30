@@ -1,7 +1,11 @@
-import type { BlockDefinition } from "@monti-cms/core";
+import type { BlockDefinition, MarkDefinition } from "@monti-cms/core";
 import type { z } from "zod";
+import { withoutCatch } from "./schema-without-catch.ts";
 
-// 맞춤 블록의 Zod 속성 스키마에서 편집 칸을 뽑고, 고친 속성을 검사한다.
+// 맞춤 블록과 맞춤 마크의 Zod 속성 스키마에서 편집 칸을 뽑고, 고친 속성을 검사한다.
+
+/** 속성을 고칠 맞춤 블록이나 마크의 정의. `holds`는 블록에만 있다. */
+export type AttrDefinition = MarkDefinition & Partial<Pick<BlockDefinition, "holds">>;
 
 /** 속성 하나를 고치는 칸. */
 export interface AttrField {
@@ -18,7 +22,7 @@ export interface AttrField {
 	multiline?: boolean;
 }
 
-/** core가 따로 검사하는 미디어 속성. 글자로 고치지 않는다. */
+/** core가 블록에서 따로 검사하는 미디어 속성. 블록에서는 글자로 고치지 않고, 마크에서는 보통 속성이다. */
 const RESERVED = new Set(["mediaId", "mediaIds"]);
 
 type Schema = z.core.$ZodTypes;
@@ -54,12 +58,13 @@ function fieldOf(name: string, schema: z.core.$ZodType): AttrField | null {
 }
 
 /** 정의의 속성 칸들, 스키마에 적힌 차례로. 자식이 없는 블록의 `source`(수식 · 도표의 원본)만 여러 줄 칸이다. */
-export function attrFields({ attrs, holds }: BlockDefinition): AttrField[] {
+export function attrFields({ attrs, holds }: AttrDefinition): AttrField[] {
 	if (!attrs) return [];
 	const { def } = unwrap(attrs).inner._zod;
 	if (def.type !== "object") return [];
+	const isBlock = holds !== undefined;
 	const fields = Object.entries(def.shape).flatMap(([name, schema]) =>
-		RESERVED.has(name) ? [] : (fieldOf(name, schema) ?? []),
+		isBlock && RESERVED.has(name) ? [] : (fieldOf(name, schema) ?? []),
 	);
 	return fields.map((field) =>
 		holds === "nothing" && field.kind === "string" && field.name === "source" ? { ...field, multiline: true } : field,
@@ -81,14 +86,14 @@ export function typedValue(field: AttrField, text: string): unknown {
 
 const STARTS = { string: "", number: 0, boolean: false } as const;
 
-/** 새로 넣을 블록의 속성과, 그대로 넣을 수 있는지(`ready`) · 먼저 입력을 받아야 하는지 · 자동으로 넣을 수 없는지. */
+/** 새로 넣을 블록이나 마크의 속성과, 그대로 넣을 수 있는지(`ready`) · 먼저 입력을 받아야 하는지 · 자동으로 넣을 수 없는지. */
 export interface InitialAttrs {
 	status: "ready" | "needs-input" | "unsupported";
 	attrs: Record<string, unknown>;
 }
 
 /** 필수 속성만 채운 처음 속성. 없어도 되는 속성은 적지 않는다. */
-export function initialAttrs(definition: BlockDefinition): InitialAttrs {
+export function initialAttrs(definition: AttrDefinition): InitialAttrs {
 	const fields = attrFields(definition);
 	const attrs = Object.fromEntries(
 		fields
@@ -102,13 +107,46 @@ export function initialAttrs(definition: BlockDefinition): InitialAttrs {
 	return { status: issues.every(isEditable) ? "needs-input" : "unsupported", attrs };
 }
 
+/** 감싼 것과 `z.lazy()`를 벗긴 객체의 속성 스키마들. 객체가 아니면 비어 있다. 기본값은 읽지 않는다. */
+function shapeOf(schema: z.core.$ZodType): z.core.$ZodShape {
+	const seen = new Set<z.core.$ZodType>();
+	let inner = schema;
+	while (!seen.has(inner)) {
+		seen.add(inner);
+		const { def } = (inner as Schema)._zod;
+		if (def.type === "object") return def.shape;
+		// `getter`를 다시 부르면 전체를 검사한 것과 다른 스키마가 올 수 있다.
+		if (def.type === "lazy") inner = (inner as z.core.$ZodLazy)._zod.innerType;
+		else if ("innerType" in def) inner = def.innerType;
+	}
+	return {};
+}
+
+/**
+ * 저장된 속성에서 정의에 맞는 것. 모두 맞으면 받은 그대로 돌려주고, 정의가 바뀌기 전에 저장한 것처럼 맞지 않는 것이 있으면 저마다 맞는
+ * 속성만 남긴다. `.catch()`가 가린 깨진 값도 맞지 않는 것이다. 사이트가 받는 타입은 스키마의 입력 타입이라 스키마를 거친 값으로 바꾸지 않는다.
+ */
+export function validAttrs(
+	definition: AttrDefinition,
+	attrs: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>> {
+	if (!definition.attrs) return attrs;
+	const schema = withoutCatch(definition.attrs);
+	if (schema.safeParse(attrs).success) return attrs;
+	return Object.fromEntries(
+		Object.entries(shapeOf(schema))
+			.filter(([name, each]) => Object.hasOwn(attrs, name) && (each as z.ZodType).safeParse(attrs[name]).success)
+			.map(([name]) => [name, attrs[name]]),
+	);
+}
+
 /** 스키마에 문구가 없는 오류의 까닭. */
 export interface AttrReasons {
 	required: string;
 	invalid: string;
 }
 
-/** 칸 이름마다의 오류. 칸이 없는 속성이나 블록 전체의 오류는 빈 이름에 모은다. */
+/** 칸 이름마다의 오류. 칸이 없는 속성이나 전체의 오류는 빈 이름에 모은다. */
 export type AttrErrors = Readonly<Record<string, string>>;
 
 /**
@@ -116,7 +154,7 @@ export type AttrErrors = Readonly<Record<string, string>>;
  * `undefined`로 바꾸면 그 속성이 빠진다.
  */
 export function changeAttrs(
-	definition: BlockDefinition,
+	definition: AttrDefinition,
 	before: Readonly<Record<string, unknown>>,
 	patch: Readonly<Record<string, unknown>>,
 	reasons: AttrReasons,

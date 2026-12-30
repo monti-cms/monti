@@ -246,6 +246,130 @@ describe("플러그인 자동 연결 경계 · 방어 검증", () => {
 	}, 60_000);
 });
 
+/** `blocks` · `marks` · `components` · `editorComponents`를 하나씩 담은 글. 어디서 왔는지 `from`으로 가린다. */
+const siteParts = (from: string) => ({
+	blocks: `[{ type: "${from}-block", holds: "blocks" }]`,
+	marks: `[{ type: "${from}-mark" }]`,
+	components: `{ "${from}-block": "view" }`,
+	editorComponents: `{ "${from}-block": "editor" }`,
+});
+
+/** 네 항목을 이름 붙여 내보내는 `monti.blocks.*`. */
+const namedParts = (from: string) =>
+	Object.entries(siteParts(from))
+		.map(([name, value]) => `export const ${name} = ${value};\n`)
+		.join("");
+
+/** 네 항목을 담은 객체를 기본으로 내보내는 `monti.blocks.*`. */
+const defaultParts = (from: string) =>
+	`export default { ${Object.entries(siteParts(from))
+		.map(([name, value]) => `${name}: ${value}`)
+		.join(", ")} };\n`;
+
+const partsOf = (from: string) => ({
+	blocks: [{ type: `${from}-block`, holds: "blocks" }],
+	marks: [{ type: `${from}-mark` }],
+	components: { [`${from}-block`]: "view" },
+	editorComponents: { [`${from}-block`]: "editor" },
+});
+
+describe("맞춤 블록 자동 연결", () => {
+	const BLOCKS = "@monti-cms/admin/blocks";
+
+	it("ADM-NXT-77 프로젝트 루트에 monti.blocks.tsx 또는 monti.blocks.ts가 있으면 prepareAdminPlugins와 withMonti가 .monti/admin-blocks.ts와 @monti-cms/admin/blocks 별칭을 자동 연결하고, 소스 삭제 시 이전 생성물을 정리하며 심볼릭 링크를 거절한다", async () => {
+		const project = (name: string, files: Record<string, string>) => {
+			const dir = path.join(cwd, name);
+			writeFiles(dir, { "monti.config.ts": configText([]), ...files });
+			return dir;
+		};
+		const made = (dir: string) => path.join(dir, ".monti", "admin-blocks.ts");
+		const defaultOf = async (dir: string) => (existsSync(made(dir)) ? (await import(made(dir))).default : undefined);
+		const configured = async (dir: string) => {
+			const config = await withMonti({}, { cwd: dir })("phase-development-server", { defaultConfig: {} });
+			const hooked = config.webpack?.({ resolve: {} }, {} as Parameters<NonNullable<NextConfig["webpack"]>>[1]);
+			return {
+				turbopack: config.turbopack?.resolveAlias?.[BLOCKS],
+				webpack: hooked.resolve.alias[`${BLOCKS}$`],
+				transpiled: config.transpilePackages?.includes("@monti-cms/blocks"),
+			};
+		};
+		const both = project("both", { "monti.blocks.tsx": namedParts("tsx"), "monti.blocks.ts": namedParts("ts") });
+		const fallback = project("fallback", { "monti.blocks.ts": defaultParts("default") });
+		const none = project("none", {});
+		const linkedInput = project("linked-input", {});
+		const linkedOutput = project("linked-output", { "monti.blocks.ts": defaultParts("default"), ".monti/.keep": "" });
+		writeFiles(outside, { "blocks.tsx": namedParts("outside"), "target.ts": "그대로" });
+		symlinkSync(path.join(outside, "blocks.tsx"), path.join(linkedInput, "monti.blocks.tsx"));
+		symlinkSync(path.join(outside, "target.ts"), made(linkedOutput));
+
+		const first = await prepareAdminPlugins({ cwd: both });
+		const past = new Date("2020-01-01T00:00:00Z");
+		if (existsSync(made(both))) utimesSync(made(both), past, past);
+		await prepareAdminPlugins({ cwd: both });
+		// ADM-NXT-77.1
+		expect({
+			blocks: first.blocks,
+			parts: await defaultOf(both),
+			mtime: statSync(made(both), { throwIfNoEntry: false })?.mtime,
+		}).toEqual({ blocks: "monti.blocks.tsx", parts: partsOf("tsx"), mtime: past });
+
+		const second = await prepareAdminPlugins({ cwd: fallback });
+		const aliased = (dir: string) => ({ turbopack: "./.monti/admin-blocks.ts", webpack: made(dir), transpiled: true });
+		// ADM-NXT-77.2
+		expect({
+			blocks: second.blocks,
+			parts: await defaultOf(fallback),
+			configs: [await configured(both), await configured(fallback)],
+		}).toEqual({
+			blocks: "monti.blocks.ts",
+			parts: partsOf("default"),
+			configs: [aliased(both), aliased(fallback)],
+		});
+
+		const bare = await prepareAdminPlugins({ cwd: none });
+		const bareConfig = await configured(none);
+		for (const name of ["monti.blocks.tsx", "monti.blocks.ts"]) rmSync(path.join(both, name));
+		const emptied = await prepareAdminPlugins({ cwd: both });
+		const files = ["admin-plugins.ts", "admin.css"];
+		// ADM-NXT-77.3
+		expect({
+			keys: [bare, emptied].map((prepared) => Object.keys(prepared).sort()),
+			config: bareConfig,
+			files: [none, both].map((dir) => readdirSync(path.join(dir, ".monti")).sort()),
+		}).toEqual({
+			keys: [
+				["css", "outDir", "plugins"],
+				["css", "outDir", "plugins"],
+			],
+			config: { turbopack: undefined, webpack: undefined, transpiled: false },
+			files: [files, files],
+		});
+
+		for (const dir of [linkedInput, linkedOutput]) {
+			// ADM-NXT-77.4
+			await expect(prepareAdminPlugins({ cwd: dir }), dir).rejects.toThrow("심볼릭 링크");
+			// ADM-NXT-77.4
+			await expect(configured(dir), dir).rejects.toThrow("심볼릭 링크");
+		}
+		// ADM-NXT-77.4
+		expect(textOf(path.join(outside, "target.ts"))).toBe("그대로");
+	});
+
+	it("회귀: monti.blocks의 editorMarks도 이름 붙인 내보내기와 기본 내보내기에서 읽고, 이름 붙인 것이 앞선다", async () => {
+		const fromDefault = `export default { editorMarks: { color: { label: "기본" } } };\n`;
+		const labelOf = async (name: string, source: string) => {
+			const dir = path.join(cwd, name);
+			writeFiles(dir, { "monti.config.ts": configText([]), "monti.blocks.ts": source });
+			await prepareAdminPlugins({ cwd: dir });
+			return (await import(path.join(dir, ".monti", "admin-blocks.ts"))).default.editorMarks?.color.label;
+		};
+		expect([
+			await labelOf("marks-default", fromDefault),
+			await labelOf("marks-named", `${fromDefault}export const editorMarks = { color: { label: "이름" } };\n`),
+		]).toEqual(["기본", "이름"]);
+	});
+});
+
 const LOCK = ".admin-plugins.lock";
 
 describe("플러그인 자동 연결 회귀: 잠금과 심볼릭 링크", () => {

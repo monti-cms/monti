@@ -4,6 +4,7 @@ import { type BlockRegistry, NO_CUSTOM_BLOCKS } from "./block-registry.ts";
 import { customNodeToBlock, customToTiptap } from "./custom-adapter.ts";
 import { footnoteSectionOf, restoreFootnotes } from "./footnotes.ts";
 import { type InlineNode, inlinesToTiptap, tiptapToInlines } from "./inline-adapter.ts";
+import { type MarkRegistry, NO_CUSTOM_MARKS } from "./mark-registry.ts";
 import { mediaBlockToTiptap, mediaNodeToBlock } from "./media-adapter.ts";
 import { MAX_DEPTH } from "./pasted-block.ts";
 import { tableNodeToBlock, tableToTiptap } from "./table-adapter.ts";
@@ -14,6 +15,7 @@ import { extraAttrsOf, mergeExtraAttrs, type TiptapDoc, type TiptapNode } from "
 interface Opening {
 	ids: BlockIds;
 	registry: BlockRegistry;
+	marks: MarkRegistry;
 	depth: number;
 }
 
@@ -26,7 +28,7 @@ const codeTextOf = (block: Block): string =>
 		.join("");
 
 /** 문단·제목·코드 블록을 TipTap 노드로 바꾼다. */
-function textBlockToTiptap(block: Block): TiptapNode {
+function textBlockToTiptap(block: Block, marks: MarkRegistry): TiptapNode {
 	if (block.type === "codeBlock") {
 		const language = typeof block.attrs?.language === "string" ? block.attrs.language : null;
 		const extraAttrs = extraAttrsOf(block.attrs, ["language"]);
@@ -35,7 +37,7 @@ function textBlockToTiptap(block: Block): TiptapNode {
 		const attrs = { blockId: block.id, language, ...(extraAttrs ? { extraAttrs } : {}) };
 		return content ? { type: "codeBlock", attrs, content } : { type: "codeBlock", attrs };
 	}
-	const content = inlinesToTiptap(block.content);
+	const content = inlinesToTiptap(block.content, marks);
 	const own = {
 		...(block.type === "heading" ? { level: Number(block.attrs?.level ?? 2) } : {}),
 		...alignAttrs(block.attrs),
@@ -112,8 +114,13 @@ function rawToTiptap(block: Block): TiptapNode {
 /** 등록된 맞춤 블록을 전용 노드로 바꾼다. 등록되지 않았거나 담을 수 없거나 너무 깊으면 원형 그대로 보관한다. */
 function customBlockToTiptap(block: Block, at: Opening): TiptapNode {
 	const custom = at.depth > MAX_DEPTH ? undefined : at.registry.get(block.type);
-	const open = (child: Block) => blockToTiptap(child, inner(at));
-	return (custom && customToTiptap(block, custom, open, () => emptyParagraph(at.ids))) ?? rawToTiptap(block);
+	if (!custom) return rawToTiptap(block);
+	const node = customToTiptap(block, custom, {
+		toNode: (child) => blockToTiptap(child, inner(at)),
+		toInlines: (content) => inlinesToTiptap(content, at.marks),
+		emptyParagraph: () => emptyParagraph(at.ids),
+	});
+	return node ?? rawToTiptap(block);
 }
 
 /** Monti 블록 하나를 TipTap 노드로 바꾼다. 미등록 블록, 비정상 표, 목록 밖의 항목은 `montiRawBlock`에 원형 그대로 보관한다. */
@@ -124,7 +131,7 @@ function blockToTiptap(block: Block, at: Opening): TiptapNode {
 		case "paragraph":
 		case "heading":
 		case "codeBlock":
-			return textBlockToTiptap(block);
+			return textBlockToTiptap(block, at.marks);
 		case "divider": {
 			const extraAttrs = extraAttrsOf(block.attrs, []);
 			return { type: "horizontalRule", attrs: { blockId: block.id, ...(extraAttrs ? { extraAttrs } : {}) } };
@@ -135,7 +142,7 @@ function blockToTiptap(block: Block, at: Opening): TiptapNode {
 		case "file":
 			return mediaBlockToTiptap(block.type, block);
 		case "table":
-			return tableToTiptap(block) ?? rawToTiptap(block);
+			return tableToTiptap(block, at.marks) ?? rawToTiptap(block);
 		default:
 			return customBlockToTiptap(block, at);
 	}
@@ -231,13 +238,17 @@ function nodesToBlocks(nodes: readonly TiptapNode[] | undefined, ids: BlockIds):
 	return (nodes ?? []).map((child) => tiptapNodeToBlock(child, ids)).filter((block): block is Block => block !== null);
 }
 
-/** Monti `Doc`을 TipTap JSON 문서로 바꾼다. `registry`의 맞춤 블록은 전용 노드가 된다. 최상위 각주는 맨 아래 `footnoteSection`에 번호순으로 모은다. */
-export function docToTiptap(doc: Doc | undefined, registry: BlockRegistry = NO_CUSTOM_BLOCKS): TiptapDoc {
+/** Monti `Doc`을 TipTap JSON 문서로 바꾼다. `registry`의 맞춤 블록은 전용 노드가, `marks`의 맞춤 마크는 전용 마크가 된다. 최상위 각주는 맨 아래 `footnoteSection`에 번호순으로 모은다. */
+export function docToTiptap(
+	doc: Doc | undefined,
+	registry: BlockRegistry = NO_CUSTOM_BLOCKS,
+	marks: MarkRegistry = NO_CUSTOM_MARKS,
+): TiptapDoc {
 	const ids = blockIdsOf(doc?.blocks ?? []);
-	const at: Opening = { ids, registry, depth: 1 };
+	const at: Opening = { ids, registry, marks, depth: 1 };
 	const blocks = (doc?.blocks ?? []).filter((block) => block.type !== "footnote");
 	const content = blocks.length > 0 ? blocks.map((block) => blockToTiptap(block, at)) : [emptyParagraph(ids)];
-	const section = footnoteSectionOf(doc ?? { blocks: [] });
+	const section = footnoteSectionOf(doc ?? { blocks: [] }, marks);
 	return { type: "doc", content: section ? [...content, section] : content };
 }
 
