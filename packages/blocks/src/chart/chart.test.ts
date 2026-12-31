@@ -128,6 +128,11 @@ describe("차트 글", () => {
 		// BLK-VIS-2.1
 		expect([Object.keys(Object.prototype), typeof {}.toString]).toEqual([[], "function"]);
 
+		// BLK-VIS-2.2
+		expect(read(...bar("legend top")).errors.map(({ code, line }) => [code, line])).toEqual([
+			["unknown_header", 4],
+			["data_required", 4],
+		]);
 		for (const [code, line, source, named] of BROKEN) {
 			const { spec, errors } = read(...source);
 			// BLK-VIS-2.2
