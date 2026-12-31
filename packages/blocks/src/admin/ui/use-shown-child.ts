@@ -6,8 +6,8 @@ import type { TabListProps } from "../../react/ui/tab-list";
 /** 편집기가 자식 블록을 바로 담는 요소. 자식은 저마다 다른 React 포털에서 그려져 props로는 숨길 수 없다. */
 const CONTENT = "[data-node-view-content-react]";
 
-/** 편집 칸의 자식 가운데 `shown`번째만 보이고, 자식마다 제 탭(`idOf`)과 이어진 패널로 알린다. 돌려준 `ref`는 편집 칸을 감싼 요소에 걸고, `show`는 그리기를 기다리지 않고 바로 바꾼다. */
-export function useShownChild<T extends HTMLElement>(shown: number, idOf: TabListProps["idOf"]) {
+/** 편집 칸의 자식 가운데 `shown`번째만 보인다. `idOf`가 있으면 자식마다 제 탭과 이어진 패널로 알린다. 돌려준 `ref`는 편집 칸을 감싼 요소에 걸고, `show`는 그리기를 기다리지 않고 바로 바꾼다. */
+export function useShownChild<T extends HTMLElement>(shown: number, idOf?: TabListProps["idOf"]) {
 	const ref = useRef<T>(null);
 	const index = useRef(shown);
 	const show = (next: number) => {
@@ -17,6 +17,7 @@ export function useShownChild<T extends HTMLElement>(shown: number, idOf: TabLis
 		const blocks = [...children].filter((each) => !each.classList.contains("ProseMirror-widget"));
 		for (const [at, each] of blocks.entries()) {
 			each.toggleAttribute("hidden", at !== next);
+			if (!idOf) continue;
 			each.id = idOf("panel", at);
 			each.role = "tabpanel";
 			each.setAttribute("aria-labelledby", idOf("tab", at));
