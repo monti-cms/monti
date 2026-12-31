@@ -23,21 +23,22 @@ it("INB-HLP-1 헬퍼와 작업 명세는 1단계 인박스 작업과 단건·다
 	const inputOf = (name: string) => spec.find((operation) => operation.name === name)?.input;
 
 	const all = ["create", "delete", "get", "list", "tags", "update"];
-	const described = expect.objectContaining({ description: expect.stringMatching(/단건.*다건|다건.*단건/s) });
-	const branch = (keys: string[], required: string[]) =>
-		expect.objectContaining({
-			properties: expect.objectContaining(Object.fromEntries(keys.map((key) => [key, described]))),
-			required,
-			additionalProperties: false,
-		});
+	const describing = (text: string) => expect.objectContaining({ description: expect.stringContaining(text) });
+	/** 갈래 하나: 받는 속성마다 단건·다건 가운데 어느 쪽인지 설명한다. */
+	const branch = (rule: string, required: string[], optional: string[] = []) => ({
+		type: "object",
+		description: expect.stringContaining(rule),
+		properties: Object.fromEntries([...required, ...optional].map((key) => [key, describing(rule)])),
+		required,
+		additionalProperties: false,
+	});
+	const optional = ["title", "link", "body", "tags", "status", "entries", "expected_updated_at"];
 	// INB-HLP-1.1
 	expect(operations).toEqual({ monti: all, transaction: all, dryRun: ["create", "delete", "update"] });
 	// INB-HLP-1.2
 	expect([inputOf("inbox.update"), inputOf("inbox.delete")]).toEqual([
-		expect.objectContaining({
-			anyOf: [branch(["id", "status"], ["id"]), branch(["ids", "status"], ["ids", "status"])],
-		}),
-		expect.objectContaining({ anyOf: [branch(["id"], ["id"]), branch(["ids"], ["ids"])] }),
+		expect.objectContaining({ anyOf: [branch("단건", ["id"], optional), branch("다건", ["ids", "status"])] }),
+		expect.objectContaining({ anyOf: [branch("단건", ["id"]), branch("다건", ["ids"])] }),
 	]);
 });
 

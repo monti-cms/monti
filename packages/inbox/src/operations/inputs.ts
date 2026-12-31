@@ -48,7 +48,7 @@ const entryLinkInput = z.object({ collection: z.string(), entry_id: uuidInput })
 const contentShape = {
 	title: z.string().trim().nullable().optional(),
 	link: linkInput.nullable().optional(),
-	body: z.unknown().optional().describe("리치 텍스트 본문(Doc). null이면 본문을 비운다"),
+	body: z.unknown().optional().describe("리치 텍스트 본문(Doc)"),
 	tags: tagsInput.optional(),
 	status: statusInput.optional(),
 	entries: z.array(entryLinkInput).optional(),
@@ -95,26 +95,38 @@ const idsInput = z
 /** AI 도구는 갈래의 속성을 하나로 합쳐 보이므로, 두 갈래에 있는 `status`는 어느 쪽에서 읽어도 같은 설명을 둔다. */
 const STATUS_RULE = "단건(id)이면 생략할 수 있고, 다건(ids)이면 모든 조각에 넣을 상태로 꼭 지정한다";
 
-const updateOneInput = z.strictObject({
-	id: uuidInput.describe("단건 수정: 고칠 조각 하나. 다건(ids)과 함께 쓸 수 없다"),
-	...contentShape,
-	status: statusInput.optional().describe(STATUS_RULE),
-	expected_updated_at: z.iso
-		.datetime({ offset: true })
-		.optional()
-		.describe("단건 수정에서만: 읽어 둔 updated_at. 그사이 바뀌었으면 거절한다"),
-});
+const updateOneInput = z
+	.strictObject({
+		id: uuidInput.describe("단건 수정: 고칠 조각 하나. 다건(ids)과 함께 쓸 수 없다"),
+		title: contentShape.title.describe("단건(id) 수정에서만: 새 제목. null이면 비운다"),
+		link: contentShape.link.describe("단건(id) 수정에서만: 통째로 바꿀 링크. null이면 비운다"),
+		body: contentShape.body.describe("단건(id) 수정에서만: 통째로 바꿀 본문(Doc). null이면 비운다"),
+		tags: contentShape.tags.describe("단건(id) 수정에서만: 통째로 바꿀 태그 목록"),
+		status: contentShape.status.describe(STATUS_RULE),
+		entries: contentShape.entries.describe("단건(id) 수정에서만: 통째로 바꿀 글 연결 목록"),
+		expected_updated_at: z.iso
+			.datetime({ offset: true })
+			.optional()
+			.describe("단건(id) 수정에서만: 읽어 둔 updated_at. 그사이 바뀌었으면 거절한다"),
+	})
+	.describe("단건 수정: 보낸 항목만 바꾼다");
 
-const updateManyInput = z.strictObject({
-	ids: idsInput.describe("다건 수정: 상태(status)만 함께 바꿀 조각 1~100개. 단건(id)과 함께 쓸 수 없다"),
-	status: statusInput.describe(STATUS_RULE),
-});
+const updateManyInput = z
+	.strictObject({
+		ids: idsInput.describe("다건 수정: 상태(status)만 함께 바꿀 조각 1~100개. 단건(id)과 함께 쓸 수 없다"),
+		status: statusInput.describe(STATUS_RULE),
+	})
+	.describe("다건 수정: 여러 조각의 상태를 한 번에 바꾼다");
 
 /** `inbox.update` 입력 스키마: 조각 하나를 고치거나 여러 조각의 상태를 바꾼다. */
 export const updateInput = z.union([updateOneInput, updateManyInput]);
 
 /** `inbox.delete` 입력 스키마: 조각 하나 또는 여러 조각. */
 export const deleteInput = z.union([
-	z.strictObject({ id: uuidInput.describe("단건 삭제: 지울 조각 하나. 다건(ids)과 함께 쓸 수 없다") }),
-	z.strictObject({ ids: idsInput.describe("다건 삭제: 함께 지울 조각 1~100개. 단건(id)과 함께 쓸 수 없다") }),
+	z
+		.strictObject({ id: uuidInput.describe("단건 삭제: 지울 조각 하나. 다건(ids)과 함께 쓸 수 없다") })
+		.describe("단건 삭제"),
+	z
+		.strictObject({ ids: idsInput.describe("다건 삭제: 함께 지울 조각 1~100개. 단건(id)과 함께 쓸 수 없다") })
+		.describe("다건 삭제: 하나라도 없으면 모두 지우지 않는다"),
 ]);
