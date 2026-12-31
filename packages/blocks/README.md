@@ -173,7 +173,7 @@ A mistake is reported with its line number.
 
 `codeMarks` holds the marks for code, apart from `marks` because the admin has no editor for them yet. To use them, put both in the config: `marks: [...marks, ...codeMarks]`.
 
-The admin's code editor keeps only the text of a code block. Saving a post there removes `codeTip` and `codeFold` marks from its code, so write those two as `@char` comments, which stay with the text.
+`<MontiAdmin />` shows code blocks in its built-in code editor, both while you write and in the published view. The code blocks described here appear on your blog, and the admin gets them in the next stage. Until then, the admin's code editor keeps only the text of a code block. Saving a post there removes `codeTip` and `codeFold` marks from its code, so write those two as `@char` comments, which stay with the text.
 
 | Export | `attrs` |
 |---|---|
