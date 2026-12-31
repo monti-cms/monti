@@ -5,7 +5,7 @@
 | 액션 | 하는 일 | 주요 거절 |
 |---|---|---|
 | `schema.get` | 현재 스키마(`ctx.schema`)의 독립 사본을 돌려준다 | 없음 |
-| `schema.update` | 개발 서버(`dev: true`)에서 전체 또는 일부(`locales`·`collections`) 스키마·컬렉션 테이블·열·타입 변환을 동기화하고, 없어진 미디어 자리의 `media_uses`와 삭제된 컬렉션의 `templates`·`folders`·`media_uses`를 정리한 뒤 파일에 반영한다(선택 `expected` 일치·키 순서 확인, 동시 저장 안전, 롤백·`dryRun`·파일 쓰기 실패 시 원복) | 운영 서버 `FORBIDDEN`, 기준 스키마·키 순서 불일치 `CONFLICT`, 빈 입력·빈 `expected`·잘못된 `locales`(빈 목록·공백·제어 문자·`/`·`\`·대소문자 무시 중복)·미지원 필드·빈 키·예약어(`entry`·코어 기본 테이블)·금지 기호(`"`,`.`,`__`)·63바이트 초과·없는 `relation.to` `BAD_REQUEST` |
+| `schema.update` | 개발 서버(`dev: true`)에서 전체 또는 일부(`locales`·`collections`, 컬렉션 `icon` 포함) 스키마·컬렉션 테이블·열·타입 변환을 동기화하고, 없어진 미디어 자리의 `media_uses`와 삭제된 컬렉션의 `templates`·`folders`·`media_uses`를 정리한 뒤 파일에 반영한다(선택 `expected` 일치·키 순서 확인, 동시 저장 안전, 롤백·`dryRun`·파일 쓰기 실패 시 원복) | 운영 서버 `FORBIDDEN`, 기준 스키마·키 순서·아이콘 불일치 `CONFLICT`, 빈 입력·빈 `expected`·잘못된 `locales`(빈 목록·공백·제어 문자·`/`·`\`·대소문자 무시 중복)·허용 목록 밖 `icon`·미지원 필드·빈 키·예약어(`entry`·코어 기본 테이블)·금지 기호(`"`,`.`,`__`)·63바이트 초과·없는 `relation.to` `BAD_REQUEST` |
 | `config.get` | 현재 사이트 설정(`ctx.config`)의 독립 사본을 돌려준다 | 없음 |
 | `config.update` | 개발 서버에서 사이트 `name`을 변경하고 `monti.config.ts`의 사이트 이름 자리만 기록한다(동시 저장 안전, 롤백·`dryRun` 시 원복) | 운영 서버 `FORBIDDEN`, 빈 `name`·글자 그대로 적히지 않은 사이트 이름 `BAD_REQUEST` |
 
@@ -194,6 +194,19 @@
 - **결과**:
   - `SCH-UPD-25.1` 반환값에 `expected` 속성이 없고 `locales`가 `["ko", "en"]`, `collections`가 원래 `posts` 그대로이다
   - `SCH-UPD-25.2` `schema.get`과 스키마 파일에서 읽은 값이 반환값과 같다
+
+</details>
+
+<details>
+<summary><strong><code>SCH-UPD-34</code></strong> 컬렉션에 허용된 아이콘을 지정하거나 비워 저장하면 DB 테이블을 바꾸지 않고 스키마와 파일에 반영된다</summary>
+
+- **전제**: `config.dev`가 `true`이고 `posts` 컬렉션과 기존 글 행이 들어 있는 초기 스키마 파일이 있다
+- **행동**: `posts` 컬렉션에 `COLLECTION_ICONS`에 속한 `"book-open"`을 `icon`으로 넣어 `schema.update`를 실행한 뒤, 이어서 `icon`을 생략해 `schema.update`를 다시 실행한다
+- **결과**:
+  - `SCH-UPD-34.1` 첫 번째 저장 뒤 `schema.get`과 스키마 파일의 `posts.icon`이 `"book-open"`이다
+  - `SCH-UPD-34.2` 두 번째 저장 뒤 `schema.get`과 스키마 파일의 `posts` 객체에 `icon` 속성이 없다
+  - `SCH-UPD-34.3` 두 저장 전후로 `posts`의 DB 테이블 열 구조와 기존 글 행이 그대로 유지된다
+  - `SCH-UPD-34.4` `COLLECTION_ICONS`는 중복 없는 96개 항목을 공개한다
 
 </details>
 
@@ -427,6 +440,28 @@
 - **결과**:
   - `SCH-UPD-33.1` 네 호출 모두 `CONFLICT` 오류를 던진다
   - `SCH-UPD-33.2` 각 거절 뒤 `schema.get`과 스키마 파일의 키 순서가 먼저 저장된 순서와 같다
+
+</details>
+
+<details>
+<summary><strong><code>SCH-UPD-35</code></strong> 허용 목록에 없는 값이나 빈 문자열은 컬렉션 아이콘으로 저장할 수 없다</summary>
+
+- **전제**: `config.dev`가 `true`이고 `posts` 컬렉션이 있는 초기 스키마 파일이 있다
+- **행동**: `posts.icon`에 허용 목록 밖 문자열(`"unknown-icon"`), 빈 문자열(`""`), 경로 문자(`"../file-text"`)를 각각 넣어 `schema.update`를 실행한다
+- **결과**:
+  - `SCH-UPD-35.1` 세 호출 모두 `BAD_REQUEST` 오류를 던진다
+  - `SCH-UPD-35.2` 각 거절 뒤 `schema.get`과 스키마 파일이 원래 스키마 그대로이다
+
+</details>
+
+<details>
+<summary><strong><code>SCH-UPD-36</code></strong> 내가 읽어 둔 뒤 다른 곳에서 컬렉션 아이콘이 먼저 바뀐 스키마는 덮어쓸 수 없다</summary>
+
+- **전제**: `config.dev`가 `true`이고 `posts` 컬렉션의 `icon`이 이미 `"book-open"`으로 저장된 스키마 파일이 있다
+- **행동**: 이전 기준(`icon` 없음)을 `expected.collections`로 넘기며 `posts.icon`을 `"rocket"`으로 바꾸는 `schema.update`를 실행한다
+- **결과**:
+  - `SCH-UPD-36.1` `CONFLICT` 오류를 던진다
+  - `SCH-UPD-36.2` `schema.get`과 스키마 파일의 `posts.icon`이 `"book-open"` 그대로이다
 
 </details>
 

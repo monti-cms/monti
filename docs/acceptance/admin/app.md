@@ -136,6 +136,17 @@
 
 </details>
 
+<details>
+<summary><strong><code>ADM-APP-66</code></strong> <code>[story]</code> 설정에서 컬렉션 아이콘을 바꿔 저장하면 앱 사이드바와 휴지통 목록의 해당 컬렉션 아이콘이 함께 갱신된다</summary>
+
+- **전제**: `posts` 컬렉션(`icon` 미지정)과 휴지통에 버려진 `posts` 글 1건이 있는 개발 서버(`dev: true`)로 `<MontiAdminApp />`을 `/settings/collections/posts`에서 열었다
+- **행동**: `기본` 보기에서 `posts` 아이콘을 `"book-open"`으로 골라 상단 `저장`으로 저장한 뒤 사이드바를 확인하고, 이어서 사이드바의 `휴지통`으로 이동한다
+- **결과**:
+  - `ADM-APP-66.1` 저장 직후 사이드바의 `posts` 항목이 `book-open` 아이콘으로 갱신된다
+  - `ADM-APP-66.2` `휴지통` 목록의 `posts` 글 행에도 `book-open` 아이콘이 표시된다
+
+</details>
+
 ### 경계 · 방어 검증
 
 <details>
