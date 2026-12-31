@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useId, useState } from "react";
 import { expect, screen, waitFor } from "storybook/test";
-import { Icon } from "../foundation.ts";
+import { Icon, Input } from "../foundation.ts";
 import { COMMANDS, type Command, Paper, PROSE } from "../stories/editor-demo.tsx";
 import { Anchored } from "./anchored.tsx";
 import { CommandList, CommandListEmpty, CommandListGroup, CommandListItem } from "./command-list.tsx";
@@ -123,5 +123,27 @@ export const SlashCommandPalette: Story = {
 		await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
 		await userEvent.type(body, "/");
 		await expect(await screen.findByRole("listbox", { name: "블록 넣기" })).toBeVisible();
+	},
+};
+
+export const WithSearch: Story = {
+	name: "찾는 칸이 있는 목록",
+	render: () => (
+		<CommandList
+			id="languages"
+			label="언어"
+			search={<Input size="sm" role="combobox" aria-label="언어 찾기" aria-expanded aria-controls="languages" />}
+		>
+			{Array.from({ length: 20 }, (_, index) => `언어 ${index + 1}`).map((label) => (
+				<CommandListItem key={label} label={label} active={label === "언어 20"} onSelect={() => {}} />
+			))}
+		</CommandList>
+	),
+	play: async ({ canvas }) => {
+		const list = canvas.getByRole("listbox", { name: "언어" });
+		// 맨 끝 줄까지 스크롤해도 찾는 칸은 목록 위에 그대로 있다.
+		await expect(list.scrollTop).toBeGreaterThan(0);
+		const { bottom } = canvas.getByRole("combobox", { name: "언어 찾기" }).getBoundingClientRect();
+		await expect(bottom).toBeLessThanOrEqual(list.getBoundingClientRect().top);
 	},
 };

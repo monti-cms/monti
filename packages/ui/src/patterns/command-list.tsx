@@ -20,12 +20,14 @@ export interface CommandListProps {
 	label: string;
 	/** 초점이 있는 칸의 `aria-controls`가 가리킬 id. 고른 줄은 `aria-activedescendant`로 그 줄의 `id`를 가리킨다. */
 	id?: string;
+	/** 목록 위에 붙는 찾기 칸(`Input role="combobox"`). 목록이 스크롤해도 제자리에 남는다. */
+	search?: ReactNode;
 	/** `CommandListGroup` · `CommandListItem`, 맞는 것이 없으면 `CommandListEmpty`. */
 	children: ReactNode;
 }
 
 /** 떠 있는 명령 목록. 길면 안에서 스크롤하고, 창의 남은 높이보다 커지지 않는다. `Anchored place="below-start"`에 담는다. */
-export function CommandList({ label, id, children }: CommandListProps) {
+export function CommandList({ label, id, search, children }: CommandListProps) {
 	const [empty, setEmpty] = useState(false);
 	return (
 		<EmptyContext value={setEmpty}>
@@ -34,6 +36,11 @@ export function CommandList({ label, id, children }: CommandListProps) {
 				data-monti-surface="popover"
 				className="w-72 max-w-full overflow-hidden rounded-around-1.5 bg-popover font-sans text-ink text-type-menu shadow-float"
 			>
+				{search ? (
+					<div data-slot="command-list-search" className="border-line-soft border-b p-1.5">
+						{search}
+					</div>
+				) : null}
 				{/* 줄이 하나도 없으면 고르기 목록이 아니다. */}
 				<div
 					id={id}
