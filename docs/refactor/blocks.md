@@ -1,6 +1,6 @@
 # `@monti-cms/blocks` 설계
 
-상태: 1단계(순수 데이터 계약) 완료 · 2B-1단계 완료 · 2B-2단계 완료 · 3A단계(코드 블록 엔진 · 블로그 `CodeBlock` · `CodeRef`) 설계 (2026-12-31).
+상태: 1단계 완료 · 2B-1단계 완료 · 2B-2단계 완료 · 3A단계 완료 · 3B-1단계(어드민 GUI 코드 블록 편집기) 설계 (2026-12-31).
 
 ## 1. 책임과 경계
 
@@ -8,9 +8,10 @@
 
 - **일반 npm 직접 import**: 예전의 복사 레지스트리(`monti add`, `registry.json`, `blocks/` 폴더)는 폐기한다. 리팩토링된 Monti는 데이터 계약(`@monti-cms/blocks`), 코드 엔진(`@monti-cms/blocks/code`), 블로그 표현(`@monti-cms/blocks/react` + `<MontiDoc />`), 어드민 편집기 UI(`@monti-cms/blocks/admin` + `<MontiAdmin />`)가 역할별로 나뉘어 있다. `monti.config.ts`(서버·CLI)는 React·Shiki 없는 `@monti-cms/blocks`만, 공개 블로그 페이지는 `@monti-cms/ui` 의존이 없는 `@monti-cms/blocks/react`만(서버 사전 하이라이트가 필요하면 `@monti-cms/blocks/code`와 조합), 어드민 `monti.blocks.tsx`는 `@monti-cms/blocks/admin`을 import해 2줄로 연결한다.
 - **데이터 계약 진입점 순수성 유지 (`@monti-cms/blocks`)**: 루트 진입점의 블록·서식 정의에는 `@monti-cms/core`의 `BlockDefinition` · `MarkDefinition` 데이터 키(`type`, `holds`, `children`, `attrs` / `type`, `attrs`)만 둔다. 루트 진입점은 `zod`만 런타임 의존성으로 유지하고 `react`, `react-dom`, `next`, `katex`, `mermaid`, `shiki`, `lucide-react`, `@monti-cms/admin`, `@monti-cms/ui`를 import하지 않는다.
-- **3A·3B 단계 경계 (`marks` vs `codeMarks` · 어드민 `CodeView`)**: 3A단계는 `@monti-cms/admin`을 수정하지 않고 순수 코드 엔진(`@monti-cms/blocks/code`)과 블로그 `<MontiDoc />` 컴포넌트(`@monti-cms/blocks/react`)를 완결한다. 따라서 3A단계에서는 기존 `<MontiAdmin marks={marks} editorMarks={editorMarks} />` 동작을 그대로 유지하기 위해 `codeRef`·`codeTip`·`codeFold`를 개별 export 및 `codeMarks` 묶음으로 분리 제공하며(`marks`는 2종 유지), `<MontiAdmin />`의 초안 및 `발행본 보기`는 기존 TipTap `CodeView`를 계속 사용한다. **3B단계**에서 어드민 `CodeBlockView`(초안·발행본 공통)·`doc-adapter`(코드 안 마크 보존)·`CodeLinkBanner`·문단 툴바 코드 전용 마크 숨김이 함께 들어갈 때 `codeMarks`를 `marks`에 통합한다.
-- **후속 범위 (3B단계)**:
-  - **3B단계**: `@monti-cms/ui` `CodeFrame` 부품 + 어드민 GUI 코드 블록 편집기(실시간 Shiki 색칠 + `FloatingBar` 도구 행 + 검색 가능 언어 선택기 + 줄 번호 드래그 `LineMenu` + `RulesCard` + 2단계 `CodeLinkBanner` + `doc-adapter` 코드 마크 보존 + `codeMarks`의 `marks` 통합).
+- **3A·3B 단계 경계 (`marks` vs `codeMarks` · 어드민 코드 편집기)**:
+  - **3A단계**: `@monti-cms/admin`을 수정하지 않고 순수 코드 엔진(`@monti-cms/blocks/code`)과 블로그 `<MontiDoc />` 컴포넌트(`@monti-cms/blocks/react`)를 완결한다(`codeMarks` 분리 유지).
+  - **3B-1단계**: `@monti-cms/ui` `CodeEditorFrame` 시각 부품 + `@monti-cms/admin` 코드 블록 호스트 계약(`SiteBlocks.codeEditor`, `EditorMarkConfig.scope`, `doc-adapter` 코드 안 마크 보존, `monti.blocks.tsx` 자동 연결) + `@monti-cms/blocks/admin` GUI 코드 블록 편집기(실시간 Shiki 색칠 · `FloatingBar` 도구 행 · 검색 가능 언어 선택기 · 파일명 · 줄 번호 드래그 `LineMenu` · 접기 세로선 · `RulesCard` · 코드 안 `codeTip`/`codeFold` 마크 · `발행본 보기` 읽기 전용 뷰)를 도입한다. `codeTip`·`codeFold`는 `scope: "code"`로 등록해 문단 `FormattingToolbar`에서 숨기고 코드 안에서만 동작한다(`marks`는 3B-2에서 `codeRef` UI와 함께 통합).
+  - **3B-2단계**: 2단계 시각 `CodeLinkBanner`(본문→코드·코드→본문) · `CodeRefCard` · 발행 전 끊긴 코드 링크 검사 · `codeMarks`의 `marks` 통합.
   - 코드 펜스(```` ```mermaid ```` 등)는 `@monti-cms/mdx`에서 별도 펜스 매핑 없이 표준 `codeBlock`으로 왕복하며, 블록 계약으로 등록된 `math`·`mermaid`·`chart`는 JSX(`<Math source="..." />`) 또는 지시자(`::math{source="..."}`)로 왕복한다. 구조화 코드 블록의 펜스 직렬화·역직렬화는 `@monti-cms/blocks/code`의 `readFence`·`writeFence`를 사용한다.
 
 ---
@@ -235,4 +236,64 @@ import { components } from "@monti-cms/blocks/react";
   - `"코드 전체 보기"`(또는 데스크톱 직접 클릭) 시 ① 감싼 `<details>` 접기를 모두 펼치고, ② 대상이 비활성 `Tabs` 패널이나 비활성 `CodeExplorer` 파일 패널(`[hidden]`) 안에 있으면 해당 패널에 `monti:reveal` 이벤트를 보내 React 상태로 패널을 활성화한 뒤 대상 줄로 스크롤하고 하단에 `"읽던 곳으로"` 복귀 버튼을 띄운다. 복귀 버튼은 `window`뿐 아니라 트리거를 감싼 내부 스크롤 컨테이너의 스크롤 위치도 함께 되돌린다.
   - `data-anchor` 속성은 `codeLineId`와 동일한 단사 이스케이프 토큰(공백 구분)을 사용해 줄바꿈·공백·특수문자가 들어간 앵커 ID도 분할되거나 오매칭되지 않도록 격리한다.
   - `CodeBlock`·`CodeRef` 어디에도 `dangerouslySetInnerHTML`을 쓰지 않고, 미리보기 줄도 텍스트·토큰 색을 읽은 안전한 React 노드로만 그려 코드 안의 HTML 문자열이 절대 실행되지 않는다.
-  - `<MontiAdmin />`의 `codeBlock` 초안 및 `발행본 보기`는 3A단계에서 기존 TipTap `CodeView`를 유지하고 3B단계에서 통합 교체한다.
+  - `<MontiAdmin />`의 `codeBlock` 초안 및 `발행본 보기`는 3A단계에서 기존 TipTap `CodeView`를 유지하고 3B-1단계의 `SiteBlocks.codeEditor` 계약으로 통합 교체한다.
+
+---
+
+## 7. 3B-1단계: 어드민 GUI 코드 블록 편집기 (`@monti-cms/ui` · `@monti-cms/admin` · `@monti-cms/blocks/admin`)
+
+**시각 디자인 및 아키텍처 기준 (2026-12-31 오너 확정)**:
+- 옛 Monti(`17-code-tools`)의 검증된 코드 블록 GUI 인터랙션과 현재 `@monti-cms/ui` 디자인 시스템(`FloatingBar`, `FloatingCard`, `CommandList`, `DropdownMenu`, `Input`, `Button`, `Switch`, `Tooltip`, `--monti-*` 토큰)을 결합한다.
+- **순환 의존 없는 3계층 경계**:
+  1. **`@monti-cms/ui`**: 순수 시각 부품(`CodeEditorFrame`, `CodeEditorArea`, `CodeNumber`, `CodeGround`, `CodeAside`)을 `packages/ui/styles/theme.css`의 기존 토큰만으로 제공한다(Shiki·TipTap·도메인 로직 금지, 공개 prop에 `className`/`style` 금지, Storybook `:6007` 라이트·다크 스토리 포함).
+  2. **`@monti-cms/admin`**: `shiki`나 `@monti-cms/blocks`를 import하지 않고 범용 호스트 계약(`SiteBlocks.codeEditor: EditorCodeBlockConfig`, `EditorMarkConfig.scope?: "prose" | "code" | "both"`, `codeBlock` 인라인 마크 보존, `prepare.mjs`의 `codeEditor` 자동 연결)만 제공한다. `codeEditor`를 넘기지 않은 어드민은 기존 경량 `CodeView`를 그대로 유지한다.
+  3. **`@monti-cms/blocks/admin`**: `@monti-cms/blocks/code`의 지연 Shiki·규칙·줄 이동 엔진과 `@monti-cms/ui` 부품으로 `codeEditor`를 구현해 내보내며, `editorMarks`에 `codeTip`(`scope: "code"`)·`codeFold`(`scope: "code"`)를 함께 등록한다. 따라서 기존 `monti.blocks.tsx`의 2줄(`export * from "@monti-cms/blocks/admin"`)만으로 어드민 초안과 `발행본 보기` 양쪽에 GUI 코드 편집기가 자동 연결된다.
+
+### 7.1 `@monti-cms/ui` 코드 편집기 부품
+
+- **`CodeEditorFrame`**: `CodeBlock`과 같은 `rounded-around-2 border border-line bg-block` 상자. 상단 헤더 슬롯(`head`: 언어 이름 · 파일 이름 · 읽기 전용 복사 버튼)과 호버·포커스·줄 선택 시 상자 위에 뜨는 도구 행 슬롯(`toolbar`: `BlockBarPlace` + `FloatingBar`)을 받는다. 파일 이름을 상자 위 탭으로 띄우지 않는다.
+- **`CodeEditorArea`**: 왼쪽 줄 번호 칸(`gutter`: `CodeNumber` 행), 코드 뒤 배경 칸(`grounds`: `CodeGround` 행, 각 줄 고정 `24px` 높이로 이웃 줄 사이 흰 틈 없이 이어짐), 접힌 줄 우측 요약 슬롯(`aside`: `CodeAside`), `picking` 상태(줄 번호 드래그 중 텍스트 캐럿 숨김), 그리고 실제 TipTap `<NodeViewContent<"code"> as="code" />` 편집 칸으로 구성한다. 편집 칸 내부 스타일은 `[data-token]`의 `--shiki-light`/`dark:--shiki-dark`, `[data-code-hidden]` 숨김, `[data-effect]`·`[data-monti-mark]`(`bold`·`italic`·`strike`·`underline`·`codeTip` 점선 밑줄·`codeFold` 점선 테두리), `[data-code-wavy=warning|error]` 물결 밑줄을 Monti 토큰으로 처리한다.
+- **`CodeNumber` · `CodeGround` · `CodeAside`**:
+  - `CodeNumber`: `24px` 행. 접기 토글(`▾`/`▸`), 열린 접기 세로선(`edge: "mid" | "end"`), `+`/`−` 표시, 줄 번호(`numbersOff`일 때 숫자는 숨기되 초안에서는 클릭·드래그 영역 유지), 선택(`picked`)·효과 톤 표시, `readOnly` 비인터랙티브 커서.
+  - `CodeGround`: `24px` 행. `neutral`·`focus`·`dim`·`plus`·`minus`·`warning`·`error`·`picked` 톤을 라이트·다크 양쪽 4.5:1 이상 가독성을 유지하는 Monti 시맨틱 토큰으로 칠한다.
+  - `CodeAside`: 닫힌 접기의 첫 줄 오른쪽 끝에 `"접힌 N줄"` 버튼을 표시한다(클릭 시 편집기 로컬 펼침).
+
+### 7.2 `@monti-cms/admin` 코드 블록 호스트 계약
+
+- **공개 타입 (`@monti-cms/admin`)**:
+  - `CodeDecoration`: `{ from: number; to: number; attrs: Readonly<Record<string, string>> }` (코드 블록 텍스트 기준 0-based UTF-16 오프셋).
+  - `EditorCodeBlockProps`: `{ block: Block; code: string; selection: { from: number; to: number } | null; activeMarks: Readonly<Record<string, Readonly<Record<string, unknown>> | true>>; setAttrs: (patch: Readonly<Record<string, unknown>>) => boolean; setCodeMark: (type: string, attrs?: Readonly<Record<string, unknown>> | null) => boolean; setDecorations: (decorations: readonly CodeDecoration[]) => void; nested: boolean; readOnly: boolean; selected: boolean; children: ReactNode }`.
+  - `EditorCodeBlockConfig`: `{ Editor: ComponentType<EditorCodeBlockProps>; onTextEdit?: (edit: { before: string; from: number; to: number; inserted: string; attrs: Readonly<Record<string, unknown>> }) => Readonly<Record<string, unknown>> | null }`.
+  - `EditorMarkConfig.scope?: "prose" | "code" | "both"` (기본 `"prose"`).
+- **`codeBlock` 인라인 마크 보존 및 범위 분리**:
+  - `docToTiptap`과 `tiptapToDoc`은 `codeBlock`의 `content`에서 텍스트와 허용 마크(`bold`, `italic`, `strike`, `underline`, 등록된 `scope: "code" | "both"` 맞춤 마크, 알 수 없는 원형 보존 마크 `montiRawMark`)를 손실 없이 왕복한다(`hardBreak`는 `"\n"` 텍스트로, `footnoteRef` 등 비텍스트는 제외).
+  - TipTap `codeBlock` 노드는 `code: true`를 유지하면서 명시적 `marks` 허용 목록으로 `bold`, `italic`, `strike`, `underline`, 등록된 코드 허용 맞춤 마크, `montiRawMark`만 허용해 `link`·`code`·`sup`·`sub`·문단 전용 맞춤 마크(`tooltip`·`color`) 붙여넣기나 적용을 자동 차단한다.
+  - 문단·제목 등 일반 블록의 `FormattingToolbar`는 `scope === "code"` 마크를 숨기고, `codeBlock` 안에서 글자를 선택했을 때는 코드 허용 서식(`bold`·`italic`·`underline`·`strike`·서식 지우기)만 표시한다(`codeTip`·`codeFold`는 코드 블록의 `FloatingBar` 도구 행에서 제어). 일반 문단 블록에 `scope === "code"` 마크를 붙여넣거나 적용하는 경로는 차단한다.
+- **단일 트랜잭션 `onTextEdit` · 안전한 데코레이션 · 자동 연결**:
+  - ProseMirror `appendTransaction` 플러그인이 `codeBlock` 내부 텍스트 편집을 감지해 `codeEditor.onTextEdit({ before, from, to, inserted, attrs })`를 호출하고, 반환된 패치를 `changeCodeAttrs`(평범한 JSON 객체·프로토타입 키·비문자열 `language`·예약 미디어 검증)로 검증해 **같은 트랜잭션**에 반영한다(1회 `되돌리기`로 텍스트와 줄 효과·규칙 동시 복구).
+  - 데코레이션 플러그인은 `[from, to]`를 `[0, codeLength]`로 보정하고(`from >= to` 무시), 속성 키는 `/^data-[a-z0-9-]+$/`와 안전한 CSS 선언(`--shiki-light`, `--shiki-dark`, `font-style`, `font-weight`, `text-decoration`만 허용, `url(`/`javascript:`/기타 속성 차단)만 통과시켜 `Decoration.inline`으로 적용한다.
+  - `setAttrs`와 `setCodeMark`는 `readOnly: true`이거나 검증 실패(`changeCodeAttrs` / Zod `fitsDefinition` / 허용 외 마크) 시 문서를 바꾸지 않고 `false`를 반환한다.
+  - `SiteBlocks`, `MontiAdminProps`, `AdminApp`, `prepare.mjs`가 `codeEditor`를 named/default export로 자동 전달하며, `SiteFrame` 오류 경계 안에서 렌더해 오류 시 기본 `CodeView`로 안전 폴백한다.
+
+### 7.3 `@monti-cms/blocks/admin` GUI 코드 블록 편집기 (`codeEditor`)
+
+- **상자와 도구 행**:
+  - 상단 헤더에 언어 표시 이름(`languageName`, 없으면 `"일반 텍스트"`)과 파일 이름(`title`, `nested`이면 `CodeExplorer` 상단 바와 중복되지 않도록 생략)을 표시한다. `readOnly`에서는 헤더 오른쪽 끝에 순수 코드 복사 버튼만 둔다.
+  - 초안(`!readOnly`)에서 포인터 호버·커서 진입·줄 선택·하위 팝오버 열림 동안 상자 위에 `FloatingBar` 도구 행이 뜬다:
+    - `언어`(`CommandList` 검색 팝오버: `"언어 찾기"`, `"일반 텍스트"`, 26종 + 사이트 언어의 이름·코드·`✓`, 목록 밖 언어도 안전 표시) · `파일 이름`(`!nested`, `Input` 1개 카드, IME 조합 가드 + `Enter`/포커스 아웃 반영)
+    - `줄 번호` 토글(`lineNumbers: true | undefined`) · `줄 효과`(`LineMenu`) · `정규식 규칙`(`RulesCard`, 개수 배지)
+    - *(코드 안 글자 선택 시)* `툴팁`(`codeTip`, `Input` 1개 카드, 빈 값 제출 시 제거, IME 가드) · `글자 접기`(`codeFold` 토글, 이미 걸려 있으면 `처음부터 펼치기` 토글 함께 표시)
+    - `복사`(지시자 없는 순수 코드 복사 + 2초 체크 피드백)
+- **줄 번호 드래그 · `LineMenu` · 접기**:
+  - 줄 번호를 클릭·드래그·`Shift+클릭`하면 이웃 줄 사이 흰 틈 없이 선택(`picked`)되고 마우스를 떼면 `LineMenu`가 열린다(우클릭·도구 행 `줄 효과`도 같은 메뉴).
+  - `LineMenu`: `"N–M번째 줄 효과"` 머리말, 6종 줄 효과(`강조`·`초점`·`추가 (+)`·`삭제 (−)`·`경고`·`오류`) 체크 행(모두 걸림 `☑`, 일부 걸림 `– k/m`, 없음 `☐`), 구분선, 2줄 이상이면 `"이 줄들 접기"`(다른 접기와 교차하거나 시작 줄이 같으면 비활성화 + `"다른 접기와 겹침"`) 또는 기존 접기 범위면 `"접기 해제"` + `"처음부터 펼치기"` 토글.
+  - 열린 접기는 줄 번호 앞 `▾` + 세로선(`mid`/`end`)으로 범위를 명시하고, 닫힌 접기는 첫 줄 오른쪽 끝에 `"접힌 N줄"`(`CodeAside`)을 표시하며 클릭 시 펼친다. 편집기에서 접기 열닫기는 로컬 UI 상태(문서 미변경)이며, 닫힌 접기 안에 커서가 들어가면 자동으로 펼쳐 편집을 막지 않는다.
+- **정규식 규칙 카드 (`RulesCard`)**:
+  - **목록 화면**: 규칙 행(`/pattern/` · `효과 · N곳 ›`), 구분선, `"+ 규칙 추가"`(코드 안 글자를 선택한 상태면 그 글자를 이스케이프해 초기 패턴으로 채우고 기본 효과는 **`글자 접기`**로 시작).
+  - **편집 화면**: `"‹ 정규식 규칙"`, 실시간 적용 수(`"N곳에 적용"` 또는 오류 안내), `"찾을 글자"` 패턴 입력 + 플래그 토글(`i`·`m`·`u`), `"효과"` 6종(`굵게`·`기울임`·`취소선`·`밑줄`·`글자 접기`·`툴팁`), `글자 접기` 선택 시 `"처음부터 펼치기"` 토글, `툴팁` 선택 시 `"툴팁 글"` 입력(비어 있으면 저장 차단), `"찾는 곳"`(`코드 전체` / `한 줄` + 줄 번호), `"규칙 지우기"`.
+  - `ruleRegex` 검증(빈 패턴·길이 초과·문법 오류·ReDoS 위험 패턴)을 통과하지 못하거나 `codeProblems` 위반 시 문서를 변경하지 않고 오류 안내를 표시한다.
+- **실시간 Shiki · 규칙 데코레이션**:
+  - 블록이 마운트되거나 언어가 바뀔 때 `@monti-cms/blocks/code`의 공유 지연 하이라이터(`codeHighlighter(config, { lazy: true })`)로 해당 언어만 1회 로드(시퀀스 번호·언마운트 취소 가드)하고, Shiki 토큰 + `ruleRanges` 글자 효과 + 닫힌 접기 숨김 범위를 `setDecorations`로 전달한다. `MAX_HIGHLIGHT_CHARS`·`MAX_HIGHLIGHT_LINE_CHARS` 상한은 3A 엔진 규칙을 그대로 따른다.
+  - `onTextEdit`는 `moveLineEffects`와 `moveLineRules`를 호출해 텍스트 편집 시 줄 효과와 한 줄 규칙을 단일 트랜잭션으로 따라 이동시킨다.
+- **보안 · XSS · 경계**:
+  - 모든 파일명·언어명·툴팁·규칙 패턴·오류 메시지는 React 텍스트 노드로만 출력하며 `dangerouslySetInnerHTML`을 사용하지 않는다. `readOnly`에서는 쓰기 컨트롤 없이 Shiki·줄 번호·줄 효과·접기 열닫기·복사만 동작한다.

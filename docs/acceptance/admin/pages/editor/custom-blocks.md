@@ -209,6 +209,30 @@
 
 </details>
 
+<details>
+<summary><strong><code>ADM-CBL-25</code></strong> <code>[story]</code> 코드 블록 안 허용 마크를 손실 없이 왕복하고 문단과 코드의 마크 적용 범위를 격리한다</summary>
+
+- **전제**: `bold`·`codeTip`(`scope: "code"`)·`codeFold`(`scope: "code"`) 마크가 들어 있는 `codeBlock`과 문단 1개가 담긴 초안 문서, 그리고 `tooltip`(`scope` 생략)·`codeTip`(`scope: "code"`)·`codeFold`(`scope: "code"`)가 등록된 `<MontiAdmin />`이 열려 있다
+- **행동**: 문단 글자를 선택해 `FormattingToolbar`를 확인한 뒤, `codeBlock` 안의 글자를 선택해 `setCodeMark`로 허용 마크(`bold`, `codeTip`, `codeFold`)와 허용 외·무효 마크(`tooltip`, `link`, 빈 `codeTip.text`)를 호출하고 저장한다
+- **결과**:
+  - `ADM-CBL-25.1` 문단의 `FormattingToolbar`에는 `tooltip`만 보이고 `scope: "code"`인 `codeTip`·`codeFold`는 표시되지 않으며, 코드 블록 안 선택 시에는 `bold`·`italic`·`underline`·`strike`와 지우개만 표시된다
+  - `ADM-CBL-25.2` 기존 `codeBlock`의 `bold`·`codeTip`·`codeFold` 마크와 `setCodeMark`로 추가한 유효 마크가 저장된 문서에 손실 없이 보존된다
+  - `ADM-CBL-25.3` `codeBlock`에 허용되지 않거나 스키마를 위반한 `setCodeMark`(`tooltip`, `link`, 빈 `codeTip.text`)는 `false`를 반환하고 문서를 바꾸지 않는다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-CBL-26</code></strong> <code>[story]</code> <code>codeEditor</code> 호스트 계약이 단일 트랜잭션 편집 추적·안전한 데코레이션·오류 폴백·읽기 전용 차단을 보장한다</summary>
+
+- **전제**: `setAttrs`, `setDecorations`, `onTextEdit`를 사용하는 `codeEditor`가 연결된 `<MontiAdmin />` 초안·`발행본 보기` 화면과, 렌더링 중 예외를 던지는 `codeEditor` 화면이 준비되어 있다
+- **행동**: 초안의 `codeBlock`에 줄을 삽입한 뒤 `되돌리기`를 1회 실행하고, 안전·위험 데코레이션(`data-token` + `--shiki-light`, 위험한 `onclick`·`background: url(javascript:...)`·범위 밖 오프셋)과 무효 `setAttrs`(프로토타입 키·비문자열 `language`)를 호출하며, `발행본 보기`와 오류 `codeEditor` 화면을 확인한다
+- **결과**:
+  - `ADM-CBL-26.1` 텍스트 편집 시 `onTextEdit`가 반환한 속성 패치가 같은 트랜잭션에 반영되고 1회 `되돌리기`로 텍스트와 속성이 함께 이전 상태로 복구된다
+  - `ADM-CBL-26.2` `setDecorations`는 허용된 `data-*`와 Shiki CSS 속성만 DOM에 적용하고 위험 속성·`url(`/`javascript:` 스타일은 차단하며, 무효 `setAttrs`와 `발행본 보기`의 `setAttrs`는 `false`를 반환하고 문서를 바꾸지 않는다
+  - `ADM-CBL-26.3` `codeEditor.Editor`가 예외를 던지면 기본 `CodeView`로 안전하게 폴백해 본문 편집기가 깨지지 않는다
+
+</details>
+
 ---
 
 ## 2. 순수 계산 규칙 (`[unit]`)
