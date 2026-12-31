@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+import {
+	type CodeRule,
+	MAX_RULE_CODE_CHARS,
+	MAX_RULE_MATCHES,
+	MAX_RULE_PATTERN_CHARS,
+	ruleRanges,
+	ruleRegex,
+} from "./index";
+
+const find = (pattern: string, flags = ""): CodeRule => ({ scope: "document", name: "bold", pattern, flags });
+const TWO_LINES = "foo bar\nfoo bar";
+
+describe("정규식 규칙", () => {
+	it("BLK-CRL-1 문서 전체 규칙과 한 줄 규칙이 일치하는 모든 글자 위치를 돌려준다", () => {
+		// BLK-CRL-1.1
+		expect(ruleRanges(find("foo"), TWO_LINES)).toEqual([
+			{ from: 0, to: 3 },
+			{ from: 8, to: 11 },
+		]);
+		const inLine = (line?: number, pattern = "bar") => ruleRanges({ ...find(pattern), scope: "line", line }, TWO_LINES);
+		// BLK-CRL-1.2
+		expect(inLine(1)).toEqual([{ from: 12, to: 15 }]);
+		// BLK-CRL-1.2
+		expect([inLine(0), inLine(0, "$|bar\\nfoo"), inLine(2), inLine(9, "undefined"), inLine()]).toEqual([
+			[{ from: 4, to: 7 }],
+			[],
+			[],
+			[],
+			[],
+		]);
+		// BLK-CRL-1.1
+		expect([ruleRegex(find("a", "i"))?.flags, ruleRegex(find("a", "gi"))?.flags]).toEqual(["gi", "gi"]);
+		const safe: [pattern: string, code: string, to: number][] = [
+			["(?:ab)+", "ababc", 4],
+			["(a+)?b", "aab", 3],
+			["(a+){1}b", "aab", 3],
+			["(?<name>a)+", "aa", 2],
+			["(a|b)c", "bc", 2],
+			["\\(a+\\)+", "(aa))", 5],
+			["[(a+)+]+", "(a+)", 4],
+			["[\\](a+)+]+", "](a+", 4],
+			["(?=a)a+", "aa", 2],
+			["(?<!b)(a)+", "aa", 2],
+			["(a{x})+", "a{x}a{x}", 8],
+			["a+b*", "aab", 3],
+			["\\d{2,}", "123", 3],
+			["k<\\w>", "k<a>", 4],
+			["((a)b)+", "abab", 4],
+			["([\\ +]x)+", " x+x", 4],
+		];
+		// BLK-CRL-1.1
+		for (const [pattern, code, to] of safe) expect(ruleRanges(find(pattern), code)).toEqual([{ from: 0, to }]);
+		// BLK-CRL-1.1
+		expect(ruleRegex(find("a".repeat(MAX_RULE_PATTERN_CHARS)))).not.toBeNull();
+	});
+
+	it("BLK-CRL-2 비어 있거나 길이 상한을 넘거나 문법이 틀린 패턴과 허용 외 플래그는 거절한다", () => {
+		const refused = [
+			find(""),
+			find("a".repeat(MAX_RULE_PATTERN_CHARS + 1)),
+			find("("),
+			find("a", "z"),
+			find("a", "v"),
+			find("a", "gz"),
+			find("a", "zg"),
+			find("a", "gg"),
+		];
+		// BLK-CRL-2.1
+		expect(refused.map(ruleRegex)).toEqual(refused.map(() => null));
+		// BLK-CRL-2.2
+		expect(refused.map((rule) => ruleRanges(rule, "abc"))).toEqual(refused.map(() => []));
+	});
+
+	it("BLK-CRL-3 빈 문자열에 일치하거나 역참조·중첩 수량자가 들어 있는 위험한 패턴은 거절한다", () => {
+		const refused = [
+			"a*",
+			"^",
+			"(\\w+)\\1",
+			"(a)b\\9",
+			"(?<n>a)\\k<n>",
+			"(a+)+b",
+			"(a*)*b",
+			"(.+)*b",
+			"(a|aa)+b",
+			"(a?b)+c",
+			"(\\(?a)+b",
+			"((a+)b)+c",
+			"(?:(?:a|b)c)+d",
+			"(a+){2}b",
+			"(a+){2,}b",
+			"(a+){10}b",
+			"(a+){1,3}b",
+			"(a{2,3})+b",
+			"((?=a)a)+b",
+			"((?!b)a)+b",
+			"((?<=b)a)+b",
+			"((?<!b)a)+b",
+			"(?<n>a+)+b",
+			"([)]+)+b",
+			"(\\)+)+b",
+			"x(a+)+b",
+			"(a)(b+)+c",
+		].map((pattern) => find(pattern));
+		// BLK-CRL-3.1
+		expect(refused.filter((rule) => ruleRegex(rule) !== null)).toEqual([]);
+		// BLK-CRL-3.2
+		expect(refused.map((rule) => ruleRanges(rule, `${"a".repeat(28)}!`))).toEqual(refused.map(() => []));
+	});
+
+	it("BLK-CRL-4 길이 0으로 일치하는 전방탐색과 유니코드 서로게이트 쌍 앞에서도 멈추지 않고 안전하게 끝난다", () => {
+		const empty = [find("(?=a)"), find("(?=😀)", "u"), find("(?=.)", "u")];
+		// BLK-CRL-4.1
+		expect(empty.map((rule) => ruleRanges(rule, "😀a"))).toEqual([[], [], []]);
+		// BLK-CRL-4.1
+		expect(ruleRanges(find("(?=b)|a"), "bab")).toEqual([{ from: 1, to: 2 }]);
+		// BLK-CRL-4.1
+		expect(ruleRanges(find("(?=😀)|a", "u"), "😀a")).toEqual([{ from: 2, to: 3 }]);
+		// BLK-CRL-4.1
+		expect(ruleRanges(find("(?=\uffff)|a"), "\uffffa")).toEqual([{ from: 1, to: 2 }]);
+	});
+
+	it("BLK-CRL-5 일치 개수가 상한을 넘으면 상한까지만 돌려주고 코드 길이가 상한을 넘으면 빈 목록을 돌려준다", () => {
+		// BLK-CRL-5.1
+		expect(ruleRanges(find("a"), "a ".repeat(600)).length).toBe(MAX_RULE_MATCHES);
+		// BLK-CRL-5.2
+		expect([1, 0].map((over) => ruleRanges(find("a"), "a".padEnd(MAX_RULE_CODE_CHARS + over)).length)).toEqual([0, 1]);
+	});
+});
