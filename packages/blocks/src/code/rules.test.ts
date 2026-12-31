@@ -210,6 +210,8 @@ describe("정규식 규칙", () => {
 				"[\\u{2ff00}-\\u{3134f}]+\\p{Unified_Ideograph}[^\\u{2ff00}\\u{3134f}]+!",
 				"\\p{Co}+\\p{Co}+!",
 				"\\p{Cs}+\\p{Cs}+!",
+				"\\p{Cs}+[^a]+!",
+				`\\p{Lu}+[a-z]+(?:${MANY}|\\p{Pc}|\\p{Pd})?`,
 				"\\p{Noncharacter_Code_Point}+[\\u{4fff0}-\\u{50010}]+!",
 				"\\p{Noncharacter_Code_Point}+[\\u{efff0}-\\u{f0010}]+!",
 				"\\p{Noncharacter_Code_Point}+[\\u{ffff0}-\\u{100010}]+!",

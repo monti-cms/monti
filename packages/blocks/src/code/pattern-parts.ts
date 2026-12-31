@@ -61,13 +61,11 @@ export const tokensOf = (pattern: string): string[] => pattern.match(TOKEN) ?? [
 
 const plainFlags = (flags: string) => flags.replace(/[gy]/g, "");
 
-/** 토큰이 맞는 글자가 이어지는 곳마다의 첫 글자와, 끝난 다음 글자. */
-function edgesOf(token: string, flags: string): number[] {
+/** 토큰이 맞는 글자가 이어지는 곳마다의 첫 글자. */
+function startsOf(token: string, flags: string): number[] {
 	unicode ??= everyChar();
-	const text = unicode;
-	return [...text.matchAll(new RegExp(`(?:${token})+`, `${plainFlags(flags)}g`))].flatMap(({ 0: run, index }) =>
-		[index, index + run.length].flatMap((at) => text.codePointAt(at) ?? []),
-	);
+	const runs = unicode.matchAll(new RegExp(`(?:${token})+`, `${plainFlags(flags)}g`));
+	return [...runs].map(([run]) => run.codePointAt(0) ?? 0);
 }
 
 /** 정규식에 적은 서로 다른 유니코드 속성들. 반복이 하나뿐이면 견줄 것이 없다. */
@@ -78,13 +76,13 @@ function propertiesOf(pattern: string): string[] {
 }
 
 /**
- * 조각들이 같은 글자에 맞는지 견줄 글자들. 맞는 글자가 이어지다 끊기는 곳을 모두 넣으므로, 겹치는 글자가 있으면 반드시 걸린다.
+ * 조각들이 같은 글자에 맞는지 견줄 글자들. 겹치는 곳은 언제나 어느 한 조각이 맞기 시작하는 글자에서 시작하므로, 그 글자를 모두 넣는다.
  */
 function samplesOf(pattern: string, flags: string, properties: readonly string[]): string[] {
 	const escaped = [...pattern.matchAll(ESCAPED_CHAR)].map(([, ...codes]) => Number.parseInt(codes.join(""), 16));
 	const written = [...pattern, ...pattern.split("")].map((char) => char.codePointAt(0) ?? 0);
 	const near = [...written, ...escaped].flatMap((code) => [code, Math.min(code + 1, LAST_CODE)]);
-	const codes = [...COMMON_CODES, ...near, ...properties.flatMap((token) => edgesOf(token, flags))];
+	const codes = [...COMMON_CODES, ...near, ...properties.flatMap((token) => startsOf(token, flags))];
 	return [...new Set(codes.map((code) => String.fromCodePoint(code))), UNSAMPLED];
 }
 
