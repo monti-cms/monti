@@ -187,6 +187,22 @@ test("BLK-RCT-3 `<MontiDoc />`에 `components`와 `styles.css`를 연결하면 `
 	];
 	// BLK-RCT-3.4
 	expect(shown).toEqual({ light, byClass: dark, byData: dark, bySystem: dark, pinned: light });
+
+	const long = { type: "tooltip", text: "글자보다 훨씬 넓게 펼쳐지는 긴 설명입니다. ".repeat(3) };
+	const findClipped = await openDoc(paragraph(text("왼끝", long)), paragraph(text("오른끝", long)));
+	const [start, end] = findClipped("p");
+	const box = start?.parentElement as HTMLElement;
+	box.style.cssText = "margin-left: 300px; width: 420px; overflow-x: hidden; padding-top: 120px";
+	if (end) end.style.textAlign = "end";
+	for (const each of findClipped(".monti-block-tooltip")) {
+		const tip = each.querySelector<HTMLElement>('[role="tooltip"]');
+		each.querySelector<HTMLElement>("[tabindex]")?.focus();
+		// BLK-RCT-3.4
+		await expect.poll(() => tip?.checkVisibility()).toBe(true);
+		const [inner, outer] = [tip?.getBoundingClientRect(), box.getBoundingClientRect()];
+		// BLK-RCT-3.4
+		expect([(inner?.left ?? 0) >= outer.left, (inner?.right ?? 0) <= outer.right]).toEqual([true, true]);
+	}
 });
 
 test("BLK-RCT-4 `Tabs`와 `Tab`이 상자 없는 글자 밑줄 탭으로 렌더링되어 `defaultValue`·클릭·키보드 탐색과 빈 탭 목록을 처리한다", async () => {
