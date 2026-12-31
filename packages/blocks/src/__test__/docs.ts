@@ -28,6 +28,19 @@ export const holding = (type: string, attrs: Attrs | undefined, ...children: Blo
 export const code = (value: string, title?: string): Block =>
 	block("codeBlock", { language: "ts", ...(title === undefined ? {} : { title }) }, { content: [text(value)] });
 
+/** `id`를 정한 TypeScript 코드 블록. */
+export const codeAs = (id: string, attrs: Attrs, ...content: Content): Block => ({
+	...block("codeBlock", { language: "ts", ...attrs }, { content }),
+	id,
+});
+
+export const effect = (name: string, start: number, end: number, attrs?: Attrs) => ({
+	name,
+	start,
+	end,
+	...(attrs ? { attrs } : {}),
+});
+
 /** 최상위 블록 가운데 `from`번째부터 `size`개 안에서 찾은 문제의 경로. */
 export function pathsWithin(issues: readonly DocIssue[], from: number, size: number): string[] {
 	return issues

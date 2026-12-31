@@ -48,10 +48,10 @@ const BROKEN: [code: ChartDslErrorCode, line: number, source: string[], named?: 
 ];
 
 describe("차트 글", () => {
-	it("BLK-VIS-2 Chart DSL 파서와 정규화가 4종 차트와 옵션을 검증·정규화하고 문법 오류마다 줄 번호와 오류 코드를 반환한다", () => {
+	it("BLK-CHT-1 4종 차트와 옵션이 정상 스펙으로 정규화된다", () => {
 		for (const type of ["bar", "line", "area"]) {
 			const options = ["show-values", "hide-grid", "", "hide-y-axis", "y-range 0  100"];
-			// BLK-VIS-2.1
+			// BLK-CHT-1.1
 			expect(read(`chart  ${type}\r`, "x 월\r", ...SERIES, ...options, ...TABLE)).toEqual({
 				errors: [],
 				spec: {
@@ -76,7 +76,7 @@ describe("차트 글", () => {
 				},
 			});
 		}
-		// BLK-VIS-2.1
+		// BLK-CHT-1.1
 		expect(read(...bar("data", "월 | 글")).spec?.options).toEqual({
 			showTooltip: true,
 			showLegend: false,
@@ -85,7 +85,7 @@ describe("차트 글", () => {
 			hideYAxis: false,
 		});
 		const slices = ["가", "나", "다", "라", "마", "바"];
-		// BLK-VIS-2.1
+		// BLK-CHT-1.2
 		expect(read(...pie("data", "언어 | 비율", ...slices.map((name, index) => `${name} | ${index}`)))).toEqual({
 			errors: [],
 			spec: {
@@ -102,11 +102,33 @@ describe("차트 글", () => {
 			},
 		});
 		const one = read(...pie("data", "언어 | 비율", "ko | 1")).spec;
-		// BLK-VIS-2.1
+		// BLK-CHT-1.2
 		expect([one?.options.showLegend, one?.data[0]?.fill]).toEqual([false, "var(--chart-1)"]);
-		// BLK-VIS-2.1
+		// BLK-CHT-1.2
 		expect(chartColor("chart-1")).toBe("var(--monti-chart-1, var(--chart-1))");
+	});
 
+	it("BLK-CHT-2 문법 오류마다 빈 줄을 건너뛰지 않은 원본 줄 번호와 오류 코드·한국어 메시지를 돌려준다", () => {
+		// BLK-CHT-2.1
+		expect(read(...bar("legend top")).errors.map(({ code, line }) => [code, line])).toEqual([
+			["unknown_header", 4],
+			["data_required", 4],
+		]);
+		for (const [code, line, source, named] of BROKEN) {
+			const { spec, errors } = read(...source);
+			// BLK-CHT-2.1
+			expect([spec, errors.map((error) => [error.code, error.line])]).toEqual([undefined, [[code, line]]]);
+			const message = errors.map(chartErrorMessage).join("");
+			// BLK-CHT-2.2
+			expect([/[가-힣]/.test(message), message.includes(named ?? ""), /[{}]/.test(message)]).toEqual([
+				true,
+				true,
+				false,
+			]);
+		}
+	});
+
+	it("BLK-CHT-3 프로토타입 속성 이름의 열 헤더도 프로토타입을 오염시키지 않고 자체 속성으로 보존한다", () => {
 		const names = ["constructor", "toString"];
 		const { spec } = read(
 			"chart bar",
@@ -116,37 +138,19 @@ describe("차트 글", () => {
 			`__proto__ | ${names.join(" | ")}`,
 			"1월 | 3 | 4",
 		);
-		// BLK-VIS-2.1
+		// BLK-CHT-3.1
 		expect(Object.entries(spec?.data[0] ?? {})).toEqual([
 			["__proto__", "1월"],
 			["constructor", 3],
 			["toString", 4],
 		]);
 		const own = read("chart bar", "x 월", "series __proto__ | 값 | chart-1", "data", "월 | __proto__", "1월 | 3");
-		// BLK-VIS-2.1
+		// BLK-CHT-3.1
 		expect(Object.entries(own.spec?.data[0] ?? {})).toEqual([
 			["월", "1월"],
 			["__proto__", 3],
 		]);
-		// BLK-VIS-2.1
+		// BLK-CHT-3.1
 		expect([Object.keys(Object.prototype), typeof {}.toString]).toEqual([[], "function"]);
-
-		// BLK-VIS-2.2
-		expect(read(...bar("legend top")).errors.map(({ code, line }) => [code, line])).toEqual([
-			["unknown_header", 4],
-			["data_required", 4],
-		]);
-		for (const [code, line, source, named] of BROKEN) {
-			const { spec, errors } = read(...source);
-			// BLK-VIS-2.2
-			expect([spec, errors.map((error) => [error.code, error.line])]).toEqual([undefined, [[code, line]]]);
-			const message = errors.map(chartErrorMessage).join("");
-			// BLK-VIS-2.2
-			expect([/[가-힣]/.test(message), message.includes(named ?? ""), /[{}]/.test(message)]).toEqual([
-				true,
-				true,
-				false,
-			]);
-		}
 	});
 });
