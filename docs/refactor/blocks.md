@@ -276,6 +276,7 @@ import { components } from "@monti-cms/blocks/react";
   - `EditorCodeBlockConfig`:
     - `Editor: ComponentType<EditorCodeBlockProps>`
     - `onTextEdit?: (edit: { before: string; from: number; to: number; inserted: string; attrs: Readonly<Record<string, unknown>> }) => Readonly<Record<string, unknown>> | null`
+    - `onFirstMark?: (edit: { block: Block; allowedCodeMarks: readonly string[] }) => { content: Inline[]; attrs: Readonly<Record<string, unknown>> } | null` (마크가 없던 원시 펜스 `codeBlock`에 호스트 `FormattingToolbar`나 단축키 `⌘B` 등으로 처음 마크를 걸 때 호출; 반환한 `content`와 `attrs`를 `materialize`와 동일하게 검증해 같은 이력 단계에 병합하며, `null`·예외·무효 반환 시 격리해 마크만 유지)
   - `EditorMarkConfig.scope?: "prose" | "code" | "both"` (기본 `"prose"`).
 - **`codeBlock` 인라인 마크 보존 · 양방향 범위 격리 · 스키마 안정성**:
   - `docToTiptap`과 `tiptapToDoc`은 `codeBlock`의 `content`에서 텍스트와 허용 마크(`bold`, `italic`, `strike`, `underline`, 등록된 `scope: "code" | "both"` 맞춤 마크, 알 수 없는 원형 보존 마크 `montiRawMark` — 단 `link`는 추가 속성이 있어도 제외)를 손실 없이 왕복한다(`hardBreak`는 `"\n"` 텍스트로, `footnoteRef` 등 비텍스트는 제외).
