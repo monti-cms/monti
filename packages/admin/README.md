@@ -140,8 +140,8 @@ It gets the props of a blog component (`attrs`, `children`, `block`, `media`, `m
 | `setAttrs(patch)` | Changes only the attributes in `patch` (`undefined` removes one). Returns `false` and changes nothing when the result does not match the schema, or when read-only |
 | `childAt` | Index of the direct child that holds the caret or the selection, or `null` |
 | `focusChild?(index)` | Moves the caret and the focus into a direct child |
-| `addChild?(type?, attrs?, ownPatch?)` | Adds a child at the end; without `type`, the first one that can be added. Without `attrs`, asks for required attributes first and returns `true`; with `attrs` (custom blocks only), adds it at once without asking. Returns `false` when nothing can be added, such as a child whose required attributes the form cannot ask for and `attrs` is missing. Absent when the definition has no `children` |
-| `setChildAttrs?(index, patch, ownPatch?)` | Changes the attributes of a direct child, as `setAttrs` does. Custom blocks only |
+| `addChild?(type?, attrs?, ownPatch?)` | Adds a child at the end; without `type`, the first one that can be added. Without `attrs`, asks for required attributes first and returns `true`; with `attrs` (custom blocks and the built-in `codeBlock`), adds it at once without asking. Returns `false` when nothing can be added, such as a child whose required attributes the form cannot ask for and `attrs` is missing, or one past the nesting limit. Absent when the definition has no `children` |
+| `setChildAttrs?(index, patch, ownPatch?)` | Changes the attributes of a direct child, as `setAttrs` does. Custom blocks and the built-in `codeBlock` (`language`, `title` and any other JSON value) |
 | `removeChild?(index, ownPatch?)` | Deletes a direct child |
 | `remove()` | Deletes the block |
 | `selectOuter?()` | Selects the custom block around this one. Absent when there is none, or when read-only |

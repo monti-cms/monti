@@ -140,8 +140,8 @@ export const editorComponents: EditorBlockComponentsFor<typeof blocks> = {
 | `setAttrs(patch)` | `patch`에 적은 속성만 바꾼다(`undefined`면 뺀다). 결과가 스키마에 맞지 않거나 읽기 전용이면 아무것도 바꾸지 않고 `false`를 돌려준다 |
 | `childAt` | 커서나 고른 것이 든 직계 자식의 차례. 없으면 `null`이다 |
 | `focusChild?(index)` | 직계 자식 안으로 커서와 초점을 옮긴다 |
-| `addChild?(type?, attrs?, ownPatch?)` | 끝에 자식을 더한다. `type`이 없으면 더할 수 있는 첫 종류다. `attrs`가 없으면 필수 속성을 먼저 묻고 `true`를 돌려준다. `attrs`를 주면(맞춤 블록만) 묻지 않고 바로 넣는다. 폼으로 물을 수 없는 필수 속성이 있는데 `attrs`를 주지 않은 때처럼 더할 수 없으면 `false`를 돌려준다. 정의에 `children`이 없으면 이 함수도 없다 |
-| `setChildAttrs?(index, patch, ownPatch?)` | `setAttrs`처럼 직계 자식의 속성을 바꾼다. 맞춤 블록만 된다 |
+| `addChild?(type?, attrs?, ownPatch?)` | 끝에 자식을 더한다. `type`이 없으면 더할 수 있는 첫 종류다. `attrs`가 없으면 필수 속성을 먼저 묻고 `true`를 돌려준다. `attrs`를 주면(맞춤 블록과 내장 `codeBlock`) 묻지 않고 바로 넣는다. 폼으로 물을 수 없는 필수 속성이 있는데 `attrs`를 주지 않은 때나 중첩할 수 있는 깊이를 넘는 때처럼 더할 수 없으면 `false`를 돌려준다. 정의에 `children`이 없으면 이 함수도 없다 |
+| `setChildAttrs?(index, patch, ownPatch?)` | `setAttrs`처럼 직계 자식의 속성을 바꾼다. 맞춤 블록과 내장 `codeBlock`(`language`, `title`과 그 밖의 JSON 값)에 된다 |
 | `removeChild?(index, ownPatch?)` | 직계 자식을 지운다 |
 | `remove()` | 블록을 지운다 |
 | `selectOuter?()` | 바로 바깥의 맞춤 블록을 고른다. 바깥에 없거나 읽기 전용이면 이 함수도 없다 |

@@ -12,7 +12,7 @@ export interface PasteSite extends SiteRegistry {
 }
 
 /** `$at`에 놓일 블록을 감싼 블록의 단계 수. 커서가 있는 글줄은 세지 않는다. */
-function outerDepth($at: ResolvedPos): number {
+export function outerDepth($at: ResolvedPos): number {
 	let count = 0;
 	for (let depth = $at.depth; depth > 0; depth--) {
 		const node = $at.node(depth);
