@@ -25,8 +25,11 @@
 	--monti-background-pink: #fce7f3;
 	--monti-tooltip-fill: oklch(0.25 0.01 260);
 	--monti-tooltip-ink: oklch(0.98 0 0);
-	--monti-block-code-bg: oklch(0.55 0.01 260 / 0.07);
-	--monti-code-float: oklch(0.985 0.002 260);
+	--monti-block-code-bg: oklch(0.55 0.01 260 / 0.035);
+	--monti-code-focus: #fff;
+	/* 흐린 줄과 줄 번호에 남기는 글자색의 몫. */
+	--monti-code-dim: 74%;
+	--monti-code-float: #fff;
 	--monti-code-ink: oklch(0.25 0.01 260);
 	/* 문법 색에서 밝은 쪽을 고른다. 빈 값은 그쪽을 지우고 `initial`은 살린다. */
 	--monti-code-light: initial;
@@ -59,6 +62,8 @@
 	--monti-tooltip-fill: oklch(0.93 0.005 260);
 	--monti-tooltip-ink: oklch(0.22 0.01 260);
 	--monti-block-code-bg: oklch(0.8 0.01 260 / 0.08);
+	--monti-code-focus: color-mix(in oklch, var(--monti-callout-info) 5%, transparent);
+	--monti-code-dim: 66%;
 	--monti-code-float: oklch(0.24 0.008 260);
 	--monti-code-ink: oklch(0.93 0.005 260);
 	--monti-code-light: ;
@@ -92,6 +97,8 @@
 		--monti-tooltip-fill: oklch(0.93 0.005 260);
 		--monti-tooltip-ink: oklch(0.22 0.01 260);
 		--monti-block-code-bg: oklch(0.8 0.01 260 / 0.08);
+		--monti-code-focus: color-mix(in oklch, var(--monti-callout-info) 5%, transparent);
+		--monti-code-dim: 66%;
 		--monti-code-float: oklch(0.24 0.008 260);
 		--monti-code-ink: oklch(0.93 0.005 260);
 		--monti-code-light: ;

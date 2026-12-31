@@ -93,14 +93,14 @@
 	position: absolute;
 	inset-inline-start: 0;
 	width: calc(var(--monti-code-digits, 1) * 1ch + 1.25rem);
-	color: var(--monti-code-number, color-mix(in oklch, currentColor 65%, transparent));
+	color: var(--monti-code-number, color-mix(in oklch, currentColor var(--monti-code-dim), transparent));
 	text-align: end;
 }
 
 /* ── 줄 효과 ── */
-/* 바탕이 짙으면 문법 색이 묻힌다. 초점을 둔 줄은 옅은 바탕과 앞의 띠로만 가른다. */
+/* 바탕이 짙으면 문법 색이 묻힌다. 초점을 둔 줄은 밝은 바탕과 앞의 띠로 가른다. */
 .monti-block-code-line:is([data-effect~="focus"], [data-focused]) {
-	background: color-mix(in oklch, var(--monti-callout-info) 5%, transparent);
+	background: var(--monti-code-focus);
 	box-shadow: inset 2px 0 var(--monti-callout-info);
 }
 .monti-block-code-line[data-effect~="highlight"] {
@@ -151,7 +151,7 @@
 	--monti-code-light: currentColor;
 	--monti-code-dark: ;
 	--monti-code-number: currentColor;
-	color: color-mix(in oklch, currentColor 60%, transparent);
+	color: color-mix(in oklch, currentColor var(--monti-code-dim), transparent);
 }
 
 @media (prefers-reduced-motion: no-preference) {
