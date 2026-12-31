@@ -4,7 +4,7 @@
 
 | 영역 | 하는 일 | 주요 경계 · 거절 |
 |---|---|---|
-| 커스텀 블록 · 마크 삽입 · 공유 렌더링 · 에디터 오버라이드 (`[story]`) | `/` 슬래시 메뉴에서 등록된 커스텀 블록(`holds: "blocks"` · `"text"` · `"nothing"`)을 삽입하고, 사이트의 `RenderComponents` 또는 공개 `editorComponents`(`setAttrs`·`addChild`·`remove`·`selectOuter`·`readOnly`)로 본문에 그리며, Zod `attrs` 팝오버로 속성을 고쳐 저장하고, `children` 제한 컨테이너(`tabs`, `codeExplorer`)에서 자식 추가·편집·삭제를 수행한다. 등록된 커스텀 마크(`marks`)는 서식 툴바에서 토글하거나 Zod 팝오버로 적용·수정·해제하고 본문 안에서 사이트 `components[mark.type]`으로 그린다 | 자식 전용 블록 루트 `/` 숨김, 컴포넌트 미등록 기본 카드/평문 폴백, `components`·`editorComponents`·마크 컴포넌트 렌더 예외 및 비동기(Promise) `SiteFrame` 격리(스택 비노출 · 편집 유지), 안전한 `media`/`mediaList` 전달(위험 URL 제외), 초기값 무효 필수 속성 삽입 전 입력 게이트, 블록·마크 필수 속성 검증 실패 시 인라인 오류·첫 오류 필드 초점 및 커밋 차단, 발행본 읽기 전용 시 쓰기 컨트롤 숨김 및 `editorComponents` 쓰기 무효화, 1회 `되돌리기` 복구 |
+| 커스텀 블록 · 마크 삽입 · 공유 렌더링 · 에디터 오버라이드 (`[story]`) | `/` 슬래시 메뉴에서 등록된 커스텀 블록(`holds: "blocks"` · `"text"` · `"nothing"`)을 삽입하고, 사이트의 `RenderComponents` 또는 공개 `editorComponents`(`setAttrs`·`childAt`·`focusChild`·`setChildAttrs`·`removeChild`·`addChild`(내장 `codeBlock` 자식 포함)·`remove`·`selectOuter`·`readOnly`)로 본문에 그리며, Zod `attrs` 팝오버로 속성을 고쳐 저장하고, `children` 제한 컨테이너(`tabs`, `codeExplorer`)에서 자식 추가·편집·삭제를 수행한다. 등록된 커스텀 마크(`marks`)는 서식 툴바에서 토글하거나 Zod 팝오버로 적용·수정·해제하고 본문 안에서 사이트 `components[mark.type]`으로 그린다 | 자식 전용 블록 루트 `/` 숨김, 컴포넌트 미등록 기본 카드/평문 폴백, `components`·`editorComponents`·마크 컴포넌트 렌더 예외 및 비동기(Promise) `SiteFrame` 격리(스택 비노출 · 편집 유지), 안전한 `media`/`mediaList` 전달(위험 URL 제외), 초기값 무효 필수 속성 삽입 전 입력 게이트, 블록·마크 필수 속성 검증 실패 시 인라인 오류·첫 오류 필드 초점 및 커밋 차단, 내장 `codeBlock` 자식의 저장 불가 값·프로토타입 키·비문자열 `language`·최대 깊이 초과·무효 부모 패치 거절(`false`), 발행본 읽기 전용 시 쓰기 컨트롤 숨김 및 `editorComponents` 쓰기 무효화, 1회 `되돌리기` 복구 |
 | Zod 추출 · 변환 왕복 · 번역 단위 · 방어 (`[unit]`) | Zod v4 객체 스키마에서 블록·마크 편집 필드·초기 기본 속성·삽입 가능 분류를 추출하고 속성 병합 시 예약·추가 속성을 보존하며, 등록된 커스텀 블록과 마크를 전용 TipTap 노드·마크로 왕복하고 복제·붙여넣기 시 고유 `blockId`를 발급한다. 번역 골격과 연결 가능 단위 계산(`buildTranslationSkeleton`·`linkableUnitIds`)에서 등록된 `holds: "blocks"` 커스텀 블록을 코어와 동일한 컨테이너로 다룬다 | 내장 블록 13종·마크 8종 덮어쓰기 차단, 중복 `type` 뒤 정의 우선, 프로토타입 키 격리, `children: []`·미등록 자식 전용 정의 및 허용되지 않은 자식·32단계 초과 중첩의 `montiRawBlock` 보존, `unsupported` 필수 중첩 마크 툴바 제외 및 기존 마크 보존, 삽입 깊이(`baseDepth`) 포함 32단계 초과 및 `def.attrs`·`mediaId`·`mediaIds` 위반 붙여넣기 거절 |
 
 > **공통 계약**:
@@ -194,6 +194,18 @@
   - `ADM-CBL-23.1` `focusChild(1)` 호출 시 둘째 `tab`에 초점이 들어가 `childAt === 1`이 되고, `addChild()`는 `needs-input` 팝오버를 열며 `true`를 반환하고, 명시적 무효 `addChild("tab", { label: "" })`와 자식·부모 어느 한쪽이라도 무효한 `setChildAttrs`는 `false`를 반환하며 팝오버를 열거나 문서를 바꾸지 않고, 유효한 `setChildAttrs`·`addChild(type, attrs, ownPatch)`·`removeChild`는 자식과 부모 속성을 단일 변경·1회 `되돌리기`로 원자 갱신한다
   - `ADM-CBL-23.2` `color` 혼합 선택에서 `apply({ color: undefined }, { removeEmpty: true })` 실행 시 선언 속성이 모두 비워진 앞 조각의 `color` 마크만 제거되고 뒤 조각은 `{ background: "yellow", extra: "keep" }`이 유지되며 1회 `되돌리기`로 양쪽이 복구되고, `pairMark` 혼합 선택에서 `apply({ b: undefined }, { removeEmpty: true })` 실행 시 뒤 조각의 검증 실패로 전체가 롤백(`false`)되어 앞·뒤 두 조각의 마크가 모두 호출 전과 동일하게 남는다
   - `ADM-CBL-23.3` `발행본 보기`에서는 `childAt`이 `null`이고 `focusChild`·`setChildAttrs`·`removeChild`·`addChild`가 모두 `undefined`다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-CBL-24</code></strong> <code>[story]</code> 내장 <code>codeBlock</code>을 자식으로 허용하는 컨테이너에서 <code>addChild</code>와 <code>setChildAttrs</code>가 코드 블록 속성과 부모 속성을 단일 트랜잭션으로 갱신하고 저장 불가 입력과 최대 깊이 초과를 거절한다</summary>
+
+- **전제**: `codeExplorer`(`holds: "blocks"`, `children: ["codeBlock"]`, `attrs`: `open?: z.string().optional()`)와 `codeBlock` 1개(`attrs: { language: "ts", title: "src/app.ts", extra: "keep" }`) 및 `addChild`·`setChildAttrs`를 호출하는 `editorComponents.codeExplorer`가 연결된 초안 편집기(그리고 최대 깊이 32에 놓인 `codeExplorer` 1건)가 열려 있다
+- **행동**: ① `setChildAttrs(0, { title: "src/main.ts", language: undefined }, { open: "src/main.ts" })`를 호출해 저장과 1회 `되돌리기`를 확인한 뒤, ② `addChild("codeBlock", { title: "src/util.ts", language: "ts" }, { open: "src/util.ts" })`로 새 `codeBlock`을 추가해 저장과 1회 `되돌리기`를 확인하고, ③ `addChild("codeBlock", ...)`와 `setChildAttrs(0, ...)` 각각에 일반 객체가 아닌 값(`[]`), 함수 값(`{ title: () => {} }`), 프로토타입 키(`JSON.parse('{"__proto__":{"x":1}}')`), 비문자열 `language`(`{ language: 123 }`), 잘못된 예약 `mediaId`·`mediaIds`, 무효한 부모 패치(`{ open: 123 }`)를 호출하고, 최대 깊이 32 컨테이너에서 `addChild("codeBlock", { title: "deep.ts" })`를 호출한다
+- **결과**:
+  - `ADM-CBL-24.1` `setChildAttrs`가 기존 `extra: "keep"`을 보존한 채 `title: "src/main.ts"`·`language` 제거와 부모 `open: "src/main.ts"`를 단일 변경으로 저장하고 1회 `되돌리기`로 `language: "ts"`, `title: "src/app.ts"`, 이전 `open`을 함께 복구한다
+  - `ADM-CBL-24.2` `addChild("codeBlock", { title: "src/util.ts", language: "ts" }, { open: "src/util.ts" })`가 지정 속성을 가진 새 `codeBlock` 추가와 부모 `open: "src/util.ts"` 갱신을 단일 변경으로 저장하고 1회 `되돌리기`로 함께 되돌린다
+  - `ADM-CBL-24.3` `addChild`와 `setChildAttrs` 양쪽의 모든 거절 사례(비객체·함수·프로토타입 키·비문자열 `language`·잘못된 `mediaId`/`mediaIds`·무효 부모 패치)와 최대 깊이 32 초과의 `addChild`는 모두 `false`를 반환하고 자식과 부모 문서를 변경하지 않는다
 
 </details>
 
