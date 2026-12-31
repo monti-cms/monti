@@ -6,7 +6,7 @@ import * as admin from "./admin/index";
 import { blocks, codeFold, codeMarks, codeRef, codeTip, color, marks, tooltip } from "./index";
 import * as react from "./react/index";
 
-const options = { blocks, marks: [...marks, ...codeMarks] };
+const options = { blocks, marks };
 /** 코드 전용 마크 3종을 모두 쓴 글. */
 const doc = (): Doc => ({
 	blocks: [
@@ -20,26 +20,31 @@ const doc = (): Doc => ({
 });
 
 describe("코드 전용 마크", () => {
-	it("BLK-CMK-1 코드 전용 마크 3종을 기존 마크 묶음과 분리해 동결된 묶음으로 제공한다", () => {
+	it("BLK-CMK-1 코드 전용 마크 3종이 `marks` 5종에 통합되고 동결된 부분 묶음 `codeMarks`로도 제공된다", () => {
 		// BLK-CMK-1.1
-		expect(marks).toEqual([tooltip, color]);
+		expect(marks.map((each, index) => each === [tooltip, color, codeRef, codeTip, codeFold][index])).toEqual(
+			marks.map(() => true),
+		);
+		// BLK-CMK-1.1
+		expect(marks.map(({ type }) => type)).toEqual(["tooltip", "color", "codeRef", "codeTip", "codeFold"]);
 		// BLK-CMK-1.2
 		expect(codeMarks.map((each, index) => each === [codeRef, codeTip, codeFold][index])).toEqual([true, true, true]);
 		// BLK-CMK-1.2
 		expect(codeMarks.map(({ type }) => type)).toEqual(["codeRef", "codeTip", "codeFold"]);
 		// BLK-CMK-1.3
-		expect([codeMarks, ...codeMarks].map(Object.isFrozen)).toEqual([true, true, true, true]);
+		expect([marks, codeMarks, ...marks].map(Object.isFrozen)).toEqual([true, true, true, true, true, true, true]);
 		// BLK-CMK-1.4
 		for (const entry of [react, admin])
 			expect([
+				entry.marks === marks,
 				entry.codeMarks === codeMarks,
 				entry.codeRef === codeRef,
 				entry.codeTip === codeTip,
 				entry.codeFold === codeFold,
-			]).toEqual([true, true, true, true]);
+			]).toEqual([true, true, true, true, true]);
 	});
 
-	it("BLK-CMK-2 유효한 코드 전용 마크 3종은 문서 검증을 통과한다", () => {
+	it("BLK-CMK-2 유효한 코드 전용 마크 3종은 `marks`만으로 문서 검증을 통과한다", () => {
 		// BLK-CMK-2.1
 		expect(validateDoc(doc(), options)).toEqual([]);
 	});

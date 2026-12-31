@@ -37,8 +37,14 @@ export const codeFold = Object.freeze({
 	attrs: z.object({ open: z.literal(true).optional() }),
 }) satisfies MarkDefinition;
 
-/** 글에 붙이는 마크 정의 전체. `monti.config.ts`의 `marks`에 그대로 넘길 수 있다. */
-export const marks = Object.freeze([tooltip, color] as const) satisfies readonly MarkDefinition[];
+/** 마크 정의 전체. `monti.config.ts`의 `marks`에 그대로 넘길 수 있다. */
+export const marks = Object.freeze([
+	tooltip,
+	color,
+	codeRef,
+	codeTip,
+	codeFold,
+] as const) satisfies readonly MarkDefinition[];
 
-/** 코드 전용 마크 정의 전체. `marks`와 함께 `[...marks, ...codeMarks]`로 넘긴다. */
+/** `marks` 가운데 코드 블록과 함께 쓰는 마크만 모은 것. */
 export const codeMarks = Object.freeze([codeRef, codeTip, codeFold] as const) satisfies readonly MarkDefinition[];
