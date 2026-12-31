@@ -23,10 +23,12 @@ const around = (turn: number, radius: number) =>
 /** 행마다의 조각. 음수는 `0`으로 센다. 적힌 값의 합이 `0` 이하면 비어 있다. */
 export function slicesOf({ data, labelKey, valueKey }: PieChartSpec): Slice[] {
 	const written = data.map((row) => numberIn(row, valueKey));
-	// 가장 큰 값으로 먼저 나누면 합이 넘치지 않는다.
-	const top = Math.max(...written.map(Math.abs));
+	// 가장 큰 값에 맞춘 2의 거듭제곱으로 나누면 합이 넘치지 않고 자릿수도 잃지 않는다. `2 ** 1024`는 `Infinity`다.
+	const top = 2 ** Math.min(1023, Math.floor(Math.log2(Math.max(...written.map(Math.abs)))));
+	// 소수는 적힌 값부터 반올림돼 `0.1 + 0.2 - 0.3`이 `0`이 아니다. 그만한 오차는 `0`으로 센다.
+	const slack = written.every(Number.isInteger) ? 0 : written.length * Number.EPSILON;
 	// 값이 모두 `0`이면 합이 `NaN`이라 `<=`로는 거르지 못한다.
-	if (!(written.reduce((sum, value) => sum + value / top, 0) > 0)) return [];
+	if (!(written.reduce((sum, value) => sum + value / top, 0) > slack)) return [];
 	const values = written.map((value) => Math.max(0, value) / top);
 	const total = values.reduce((sum, value) => sum + value, 0);
 	let from = 0;
