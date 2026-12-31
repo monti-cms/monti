@@ -198,15 +198,25 @@
 </details>
 
 <details>
-<summary><strong><code>SCH-UPD-34</code></strong> 컬렉션에 허용된 아이콘을 지정하거나 비워 저장하면 DB 테이블을 바꾸지 않고 스키마와 파일에 반영된다</summary>
+<summary><strong><code>SCH-UPD-34</code></strong> 컬렉션에 허용된 아이콘을 지정해 저장하면 DB 테이블을 바꾸지 않고 스키마와 파일에 반영된다</summary>
 
 - **전제**: `config.dev`가 `true`이고 `posts` 컬렉션과 기존 글 행이 들어 있는 초기 스키마 파일이 있다
-- **행동**: `posts` 컬렉션에 `COLLECTION_ICONS`에 속한 `"book-open"`을 `icon`으로 넣어 `schema.update`를 실행한 뒤, 이어서 `icon`을 생략해 `schema.update`를 다시 실행한다
+- **행동**: `posts` 컬렉션에 `@monti-cms/core/icons`의 `COLLECTION_ICONS`에 속한 `"book-open"`을 `icon`으로 넣어 `schema.update`를 실행한다
 - **결과**:
-  - `SCH-UPD-34.1` 첫 번째 저장 뒤 `schema.get`과 스키마 파일의 `posts.icon`이 `"book-open"`이다
-  - `SCH-UPD-34.2` 두 번째 저장 뒤 `schema.get`과 스키마 파일의 `posts` 객체에 `icon` 속성이 없다
-  - `SCH-UPD-34.3` 두 저장 전후로 `posts`의 DB 테이블 열 구조와 기존 글 행이 그대로 유지된다
-  - `SCH-UPD-34.4` `COLLECTION_ICONS`는 중복 없는 96개 항목을 공개한다
+  - `SCH-UPD-34.1` `schema.get`과 스키마 파일의 `posts.icon`이 `"book-open"`이다
+  - `SCH-UPD-34.2` `posts`의 DB 테이블 열 구조와 기존 글 행이 그대로 유지된다
+  - `SCH-UPD-34.3` `@monti-cms/core/icons`와 `@monti-cms/core`가 동일한 중복 없는 96개 `COLLECTION_ICONS`를 공개한다
+
+</details>
+
+<details>
+<summary><strong><code>SCH-UPD-37</code></strong> 컬렉션에 지정된 아이콘을 비워 저장하면 DB 테이블을 바꾸지 않고 스키마와 파일에서 아이콘이 제거된다</summary>
+
+- **전제**: `config.dev`가 `true`이고 `posts.icon`이 `"book-open"`으로 저장된 초기 스키마 파일과 기존 글 행이 있다
+- **행동**: `posts` 컬렉션에서 `icon`을 생략해 `schema.update`를 실행한다
+- **결과**:
+  - `SCH-UPD-37.1` `schema.get`과 스키마 파일의 `posts` 객체에 `icon` 속성이 없다
+  - `SCH-UPD-37.2` `posts`의 DB 테이블 열 구조와 기존 글 행이 그대로 유지된다
 
 </details>
 
@@ -444,12 +454,12 @@
 </details>
 
 <details>
-<summary><strong><code>SCH-UPD-35</code></strong> 허용 목록에 없는 값이나 빈 문자열은 컬렉션 아이콘으로 저장할 수 없다</summary>
+<summary><strong><code>SCH-UPD-35</code></strong> 허용 목록 밖의 문자열·빈 문자열·상속 속성 이름·비문자열은 컬렉션 아이콘으로 저장할 수 없다</summary>
 
 - **전제**: `config.dev`가 `true`이고 `posts` 컬렉션이 있는 초기 스키마 파일이 있다
-- **행동**: `posts.icon`에 허용 목록 밖 문자열(`"unknown-icon"`), 빈 문자열(`""`), 경로 문자(`"../file-text"`)를 각각 넣어 `schema.update`를 실행한다
+- **행동**: `posts.icon`에 `"unknown-icon"`, `""`, `"../file-text"`, `"toString"`, `"__proto__"`, 숫자 `123`을 각각 넣어 `schema.update`를 실행하고, 같은 잘못된 스키마로 `snapshotOf`도 호출한다
 - **결과**:
-  - `SCH-UPD-35.1` 세 호출 모두 `BAD_REQUEST` 오류를 던진다
+  - `SCH-UPD-35.1` 모든 `schema.update`와 `snapshotOf` 호출이 `BAD_REQUEST` 오류를 던진다
   - `SCH-UPD-35.2` 각 거절 뒤 `schema.get`과 스키마 파일이 원래 스키마 그대로이다
 
 </details>

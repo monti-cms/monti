@@ -537,27 +537,49 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-SET-117</code></strong> <code>[story]</code> 개발 서버에서 컬렉션 아이콘을 한글·초성·영문으로 검색해 선택하면 레일에 즉시 반영되고 상단 저장으로 저장된다</summary>
+<summary><strong><code>ADM-SET-117</code></strong> <code>[story]</code> 개발 서버에서 컬렉션 아이콘을 검색 팝오버로 골라 저장하면 레일에 즉시 반영되고 서버 스키마에 저장된다</summary>
 
 - **전제**: `posts` 컬렉션(`icon` 미지정)이 있는 개발 서버(`dev: true`)의 `컬렉션 > 기본` 보기가 열려 있다
-- **행동**: 아이콘 선택 버튼을 열어 검색칸에 `"ㅊ"`(초성), `"rocket"`, `"책"`을 차례로 입력해 필터 결과를 확인한 뒤 `"책"`(`book-open`) 아이콘을 고르고, 상단 헤더의 `저장` 버튼을 클릭한다
+- **행동**: 아이콘 선택 버튼을 열어 검색칸에 `"책"`을 입력한 뒤 `book-open` 아이콘을 고르고, 상단 헤더의 `저장` 버튼을 클릭한다
 - **결과**:
-  - `ADM-SET-117.1` `"ㅊ"` · `"rocket"` · `"책"` 검색마다 일치하는 아이콘 타일만 필터링되어 표시된다
-  - `ADM-SET-117.2` `"책"`(`book-open`) 선택 직후 팝오버가 닫히며 초점이 아이콘 선택 버튼으로 돌아오고, 왼쪽 컬렉션 레일의 `posts` 항목 아이콘과 버튼 표시가 즉시 `book-open`으로 바뀐다
-  - `ADM-SET-117.3` 상단 `저장` 클릭 시 `schema.update`의 `collections.posts.icon`이 `"book-open"`으로 전달된다
-  - `ADM-SET-117.4` 저장 완료 뒤 설정 저장 완료 토스트가 표시되고 상단 `저장` 버튼이 비활성화된다
+  - `ADM-SET-117.1` 검색 결과에 `book-open`을 포함한 일치 아이콘만 표시된다
+  - `ADM-SET-117.2` 선택 직후 팝오버가 닫히고 초점이 아이콘 선택 버튼으로 돌아온다
+  - `ADM-SET-117.3` 저장 전에도 왼쪽 컬렉션 레일의 `posts` 항목 아이콘과 버튼 표시가 즉시 `book-open`으로 바뀐다
+  - `ADM-SET-117.4` 상단 `저장` 클릭 시 `schema.update`의 `collections.posts.icon`이 `"book-open"`으로 전달된다
+  - `ADM-SET-117.5` 저장 완료 뒤 설정 저장 완료 토스트가 표시되고 상단 `저장` 버튼이 비활성화된다
 
 </details>
 
 <details>
-<summary><strong><code>ADM-SET-118</code></strong> <code>[story]</code> 컬렉션 아이콘을 기본값으로 되돌려 저장하면 아이콘 설정이 제거되고 저장 전 변경은 되돌리기로 복원된다</summary>
+<summary><strong><code>ADM-SET-118</code></strong> <code>[story]</code> 개발 서버에서 컬렉션 아이콘을 기본값으로 되돌려 저장하면 스키마에서 아이콘 속성이 제거된다</summary>
 
 - **전제**: `posts` 컬렉션의 `icon`이 `"book-open"`으로 저장된 개발 서버(`dev: true`)의 `컬렉션 > 기본` 보기가 열려 있다
-- **행동**: 아이콘을 `"rocket"`으로 바꾼 뒤 상단 `되돌리기`를 눌러 복원을 확인하고, 다시 아이콘 선택 팝오버에서 `기본값`을 골라 상단 `저장`을 클릭한다
+- **행동**: 아이콘 선택 팝오버에서 `기본값`을 고르고 상단 헤더의 `저장` 버튼을 클릭한다
 - **결과**:
-  - `ADM-SET-118.1` `되돌리기` 뒤 `schema.update` 호출 없이 아이콘 표시가 `"book-open"`으로 복원된다
-  - `ADM-SET-118.2` `기본값` 선택 뒤 상단 `저장` 클릭 시 `schema.update`의 `collections.posts`에 `icon` 속성이 없다
-  - `ADM-SET-118.3` 저장 완료 뒤 아이콘 표시가 기본값으로 유지된다
+  - `ADM-SET-118.1` `schema.update`의 `collections.posts`에 `icon` 속성이 없다
+  - `ADM-SET-118.2` 저장 완료 뒤 아이콘 표시가 기본값으로 유지된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-126</code></strong> <code>[story]</code> 개발 서버에서 새 컬렉션을 만들 때 고른 아이콘이 초안과 저장 요청에 함께 반영된다</summary>
+
+- **전제**: `posts` 컬렉션이 있는 개발 서버(`dev: true`)의 `컬렉션` 탭에서 `새 컬렉션` 폼이 열려 있다
+- **행동**: 이름 `"공지"`, 키 `"notices"`, 아이콘 `"megaphone"`을 골라 `만들기`로 초안에 추가한 뒤 상단 헤더의 `저장` 버튼을 클릭한다
+- **결과**:
+  - `ADM-SET-126.1` `만들기` 직후 왼쪽 컬렉션 레일의 `공지` 항목에 `megaphone` 아이콘이 표시된다
+  - `ADM-SET-126.2` 상단 `저장` 클릭 시 `schema.update`의 `collections.notices.icon`이 `"megaphone"`으로 전달된다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-128</code></strong> <code>[story]</code> 컬렉션 아이콘만 바꾼 뒤 상단 되돌리기를 누르면 서버 호출 없이 원래 아이콘으로 복원된다</summary>
+
+- **전제**: `posts` 컬렉션의 `icon`이 `"book-open"`으로 저장된 개발 서버(`dev: true`)의 `컬렉션 > 기본` 보기에서 아이콘을 `"rocket"`으로 바꾼 상태다
+- **행동**: 상단 헤더의 `되돌리기` 버튼을 클릭한다
+- **결과**:
+  - `ADM-SET-128.1` `schema.update`가 호출되지 않는다
+  - `ADM-SET-128.2` 아이콘 선택 버튼과 왼쪽 컬렉션 레일의 `posts` 아이콘이 `"book-open"`으로 복원된다
 
 </details>
 
@@ -573,25 +595,47 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-SET-120</code></strong> <code>[story]</code> 컬렉션 필드 보기에서 미리보기를 열면 저장 전 초안의 필드를 실제 입력으로 체험할 수 있고 입력한 값은 초안이나 서버에 영향을 주지 않는다</summary>
+<summary><strong><code>ADM-SET-120</code></strong> <code>[story]</code> 컬렉션 필드 보기에서 미리보기를 열면 저장 전 초안의 필드와 제약 표시를 실제 입력으로 체험할 수 있고 초안과 서버에는 영향을 주지 않는다</summary>
 
-- **전제**: `posts` 컬렉션에 `text`(제목), `number`, `boolean`, `date`, `select`, `conditional`(분기 2개와 하위 필드 포함) 필드가 있는 개발 서버(`dev: true`)의 `컬렉션 > 필드` 보기에서, `제목` 필드의 이름을 `"글 제목"`으로 바꾸고 설명을 적은 뒤 아직 저장하지 않은 상태다
-- **행동**: `미리보기` 버튼을 클릭해 오른쪽 `폼 미리보기` 패널을 열고, 텍스트 입력·스위치 토글·조건부 분기 선택과 하위 필드 입력을 해 본다
+- **전제**: `posts` 컬렉션에 `text`(제목, `required: true`, `max: 80`), `number`, `boolean`, `date`, `select`, `conditional`(분기 2개와 하위 필드 포함) 필드가 있는 개발 서버(`dev: true`)의 `컬렉션 > 필드` 보기에서, `제목` 필드의 이름을 `"글 제목"`으로 바꾸고 설명 `"목록에 보여요"`를 적은 뒤 아직 저장하지 않은 상태다
+- **행동**: `미리보기` 버튼을 클릭해 오른쪽 `폼 미리보기` 패널을 열고, `"글 제목"`에 `"안녕"`을 입력한 뒤 스위치를 켜고 조건부 분기를 골라 하위 필드에 값을 입력한다
 - **결과**:
-  - `ADM-SET-120.1` `폼 미리보기` 패널에 저장 전 초안의 바뀐 이름(`"글 제목"`)과 설명을 포함한 모든 필드가 순서대로 표시된다
+  - `ADM-SET-120.1` `폼 미리보기` 패널에 저장 전 초안의 바뀐 이름(`"글 제목"`), 설명(`"목록에 보여요"`), 필수 표시, 최대 글자 표시(`"2 / 80"`)를 포함한 모든 필드가 순서대로 표시된다
   - `ADM-SET-120.2` 패널 안에서 조건부 분기를 고르면 해당 분기의 하위 필드가 나타나고 값을 입력할 수 있다
   - `ADM-SET-120.3` 패널 안에서 값을 입력·전환해도 `schema.update` 등 서버 쓰기가 호출되지 않고, 기존 통합 초안 외의 추가 변경을 만들지 않는다
 
 </details>
 
 <details>
-<summary><strong><code>ADM-SET-121</code></strong> <code>[story]</code> 미리보기 패널은 닫고 다시 열면 임시 입력값이 초기화되고 필드 선택 시 편집 패널로 전환된다</summary>
+<summary><strong><code>ADM-SET-121</code></strong> <code>[story]</code> 미리보기 패널을 Escape로 닫으면 초점이 미리보기 버튼으로 돌아오고 다시 열면 임시 입력값이 초기화된다</summary>
 
-- **전제**: `posts` 컬렉션이 있는 개발 서버(`dev: true`)의 `컬렉션 > 필드` 보기가 열려 있다
-- **행동**: `미리보기`를 열어 텍스트를 입력한 뒤 `Escape`로 닫고 다시 `미리보기`를 열어 초기화를 확인한 뒤, 왼쪽 목록의 필드를 클릭한다
+- **전제**: `posts` 컬렉션이 있는 개발 서버(`dev: true`)의 `컬렉션 > 필드` 보기에서 `미리보기` 패널을 열어 텍스트 칸에 `"임시 값"`을 입력한 상태다
+- **행동**: `Escape`를 눌러 `폼 미리보기` 패널을 닫은 뒤 `미리보기` 버튼을 다시 클릭한다
 - **결과**:
-  - `ADM-SET-121.1` `Escape`로 `폼 미리보기`를 닫으면 `미리보기` 버튼의 `aria-pressed`가 `"false"`가 되고 다시 열었을 때 이전 임시 입력값이 비어 있다
-  - `ADM-SET-121.2` `폼 미리보기`가 열린 상태에서 필드를 클릭하면 `폼 미리보기`가 닫히고 해당 필드의 편집 패널이 열린다
+  - `ADM-SET-121.1` `Escape`로 닫힌 직후 `미리보기` 버튼의 `aria-pressed`가 `"false"`가 되고 키보드 초점이 `미리보기` 버튼으로 돌아온다
+  - `ADM-SET-121.2` 다시 연 `폼 미리보기` 패널의 텍스트 칸이 비어 있다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-129</code></strong> <code>[story]</code> 넓은 화면에서 미리보기 패널이 열려 있을 때 왼쪽 목록의 필드를 클릭하면 해당 필드의 편집 패널로 바로 전환된다</summary>
+
+- **전제**: `posts` 컬렉션이 있는 개발 서버(`dev: true`)의 넓은 화면(`1440×900`) `컬렉션 > 필드` 보기에서 `미리보기` 패널이 열려 있다
+- **행동**: 왼쪽 필드 목록의 `제목` 필드를 클릭한다
+- **결과**:
+  - `ADM-SET-129.1` `폼 미리보기` 패널이 닫히고 `미리보기` 버튼의 `aria-pressed`가 `"false"`가 된다
+  - `ADM-SET-129.2` `제목` 필드의 편집 패널이 오른쪽에 열린다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-127</code></strong> <code>[story]</code> 미제출 새 필드 입력이 남아 있을 때 미리보기를 누르면 이탈 확인을 거치고 취소하면 입력을 유지한다</summary>
+
+- **전제**: `posts` 컬렉션이 있는 개발 서버(`dev: true`)의 넓은 화면 `컬렉션 > 필드` 보기에서 `새 필드` 패널을 열어 이름 칸에 `"부제"`를 입력하고 아직 추가하지 않은 상태다
+- **행동**: `미리보기` 버튼을 눌러 열린 이탈 확인 대화창에서 `취소`를 고른 뒤, 다시 `미리보기` 버튼을 눌러 확인 대화창에서 이동을 확정한다
+- **결과**:
+  - `ADM-SET-127.1` 첫 번째 대화창에서 `취소`하면 `새 필드` 패널과 `"부제"` 입력값이 그대로 유지된다
+  - `ADM-SET-127.2` 두 번째 대화창에서 이동을 확정하면 `새 필드` 패널이 닫히고 `폼 미리보기` 패널이 열린다
 
 </details>
 
@@ -602,7 +646,7 @@
 - **행동**: `미리보기` 버튼을 클릭해 `폼 미리보기` 패널을 연 뒤 패널 닫기 버튼을 클릭한다
 - **결과**:
   - `ADM-SET-125.1` 운영 서버에서도 `미리보기` 버튼이 표시되고 클릭하면 현재 스키마 필드의 `폼 미리보기` 패널이 열린다
-  - `ADM-SET-125.2` 닫기 버튼을 누르면 `폼 미리보기` 패널이 닫히고 `미리보기` 버튼의 `aria-pressed`가 `"false"`로 돌아간다
+  - `ADM-SET-125.2` 닫기 버튼을 누르면 `폼 미리보기` 패널이 닫히고 초점이 `미리보기` 버튼으로 돌아온다
 
 </details>
 
@@ -1024,14 +1068,15 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-SET-122</code></strong> <code>[story]</code> 필드가 없거나 미완성 초안·미저장 관계·미디어 필드가 있어도 미리보기가 서버 조회 없이 안전하게 표시된다</summary>
+<summary><strong><code>ADM-SET-122</code></strong> <code>[story]</code> 미완성 초안·미저장 관계·미디어 필드가 있는 미리보기에서 컨트롤을 조작해도 피커나 서버 API가 호출되지 않는다</summary>
 
-- **전제**: 개발 서버(`dev: true`)의 통합 초안에 필드가 하나도 없는 미저장 새 컬렉션 `notes`와, 빈 선택지 `select`·빈 분기 `conditional`·미저장 `notes`를 가리키는 `relation`·`media` 필드를 가진 `posts` 초안이 함께 들어 있다
-- **행동**: `notes`의 `필드` 보기에서 `미리보기`를 확인한 뒤 `posts`의 `필드` 보기로 옮겨 `미리보기`를 연다
+- **전제**: `MediaWorkspace` 없이 마운트된 개발 서버(`dev: true`)의 통합 초안에 필드가 없는 미저장 컬렉션 `notes`와, 빈 선택지 `select`·빈 분기 `conditional`·미저장 `notes`를 가리키는 `relation`·`media` 필드를 가진 `posts` 초안이 들어 있다
+- **행동**: `posts`의 `필드` 보기에서 `미리보기`를 열어 `relation` 선택 칸을 열어 보고 `media` 칸의 비활성 상태를 확인한 뒤, `notes`의 `필드` 보기에서 `미리보기`를 연다
 - **결과**:
-  - `ADM-SET-122.1` `notes`의 `폼 미리보기`는 오류 없이 필드가 없다는 빈 안내를 표시한다
-  - `ADM-SET-122.2` `posts`의 `폼 미리보기`는 빈 선택지·빈 분기·미저장 `relation`·`media` 필드를 모두 오류 없이 렌더링한다
-  - `ADM-SET-122.3` 두 미리보기를 여는 동안 `entries.list`와 `media.list`를 포함한 추가 서버 조회가 호출되지 않는다
+  - `ADM-SET-122.1` `posts`의 `폼 미리보기`가 빈 선택지·빈 분기·미저장 `relation`·`media` 필드를 오류 없이 렌더링한다
+  - `ADM-SET-122.2` `relation` 선택 칸을 열어도 선택 항목 생성 버튼이 없고 `media` 칸은 비활성 상태라 미디어 피커가 열리지 않는다
+  - `ADM-SET-122.3` 두 미리보기 열람과 조작 동안 `entries.list` · `entries.create` · `media.list` · `schema.update`가 한 번도 호출되지 않는다
+  - `ADM-SET-122.4` `notes`의 `폼 미리보기`는 오류 없이 필드가 없다는 빈 안내를 표시한다
 
 </details>
 
@@ -1132,12 +1177,23 @@
 <details>
 <summary><strong><code>ADM-SET-123</code></strong> <code>[unit]</code> 컬렉션 아이콘 검색 필터는 96종을 한글·초성·영문 키워드로 걸러내고 일치하는 항목이 없으면 빈 목록을 돌려준다</summary>
 
-- **전제**: `@monti-cms/core`의 `COLLECTION_ICONS` 96종을 모두 매핑한 아이콘 카탈로그가 준비되어 있다
+- **전제**: `@monti-cms/core/icons`의 `COLLECTION_ICONS` 96종을 모두 매핑한 아이콘 카탈로그가 준비되어 있다
 - **행동**: 아이콘 검색 함수에 빈 검색어(`""`), 한글(`"책"`), 초성(`"ㅊ"`), 영문(`"rocket"`), 일치 없는 검색어(`"zzzzzz"`)를 각각 넣어 호출한다
 - **결과**:
   - `ADM-SET-123.1` 빈 검색어는 `COLLECTION_ICONS` 96종 전부를 돌려준다
   - `ADM-SET-123.2` `"책"`과 `"ㅊ"`은 `"book-open"`을 포함한 일치 목록을, `"rocket"`은 `"rocket"`을 포함한 일치 목록을 돌려준다
   - `ADM-SET-123.3` `"zzzzzz"`는 빈 배열을 돌려준다
+
+</details>
+
+<details>
+<summary><strong><code>ADM-SET-130</code></strong> <code>[unit]</code> 컬렉션 주소 해석은 <code>preview=1</code>을 필드 보기의 미리보기 패널로 열고 필드·생성 패널이 함께 있으면 해당 패널을 우선한다</summary>
+
+- **전제**: `posts` 컬렉션(`title` 필드 포함)이 있는 개발·운영 서버 스키마가 준비되어 있다
+- **행동**: `{ collection: "posts", preview: "1" }`, `{ collection: "posts", preview: "1", field: "title" }`, `{ collection: "posts", preview: "1", new: "field" }` 조합에 `resolveCollectionsScreen`과 `collectionsPath`를 호출한다
+- **결과**:
+  - `ADM-SET-130.1` `{ collection: "posts", preview: "1" }`은 개발·운영 서버 모두 `{ kind: "fields", collection: "posts", panel: { preview: true } }`를 돌려주고 주소는 `"/settings/collections/posts?preview=1"`이다
+  - `ADM-SET-130.2` `field: "title"` 또는 개발 서버의 `new: "field"`가 `preview: "1"`과 함께 오면 해당 편집·생성 패널을 우선한다
 
 </details>
 
