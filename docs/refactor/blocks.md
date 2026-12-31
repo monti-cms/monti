@@ -1,18 +1,16 @@
 # `@monti-cms/blocks` 설계
 
-상태: 1단계(순수 데이터 계약) 설계 초안 (2026-12-30).
+상태: 1단계(순수 데이터 계약) 완료 · 2B-1단계(React 기본 디자인 컴포넌트 · 에디터 UI) 설계 (2026-12-31).
 
 ## 1. 책임과 경계
 
-`@monti-cms/blocks`는 블로그·기술 문서에서 자주 쓰는 확장 블록 10종과 인라인 마크 2종의 **순수 데이터 계약(`BlockDefinition` · `MarkDefinition`)**을 제공하는 일반 npm 패키지다.
+`@monti-cms/blocks`는 블로그·기술 문서에서 자주 쓰는 확장 블록 10종과 인라인 마크 2종의 **순수 데이터 계약(`@monti-cms/blocks`)**과, 이를 바로 렌더링·편집할 수 있는 **기본 React 컴포넌트 · 에디터 UI(`@monti-cms/blocks/react`, `@monti-cms/blocks/styles.css`)**를 제공하는 일반 npm 패키지다.
 
-- **일반 npm 직접 import**: 예전의 복사 레지스트리(`monti add`, `registry.json`, `blocks/` 폴더)는 폐기한다. 리팩토링된 Monti는 데이터 계약(`@monti-cms/blocks`)과 사이트 렌더링(`@monti-cms/render`의 `<MontiDoc components={...} />`)이 분리되어 있으므로, 사이트는 필요한 정의만 `monti.config.ts`에 직접 import해 등록하고 화면 표현은 `<MontiDoc components={...} />`로 자유롭게 구현한다.
-- **데이터 계약만 포함**: 블록·서식 정의에는 `@monti-cms/core`의 `BlockDefinition` · `MarkDefinition` 데이터 키(`type`, `holds`, `children`, `attrs` / `type`, `attrs`)만 둔다. 옛 화면·편집기·파서 칸(`Site`, `Editor`, `Icon`, `label`, `menu`, `fields`, `starter`, `check`, `fence`, `translate`, `description`)과 `TODO(refactor)` 주석은 모두 제거한다.
-- **프레임워크·UI 무관 순수 패키지**: `sideEffects: false`로 유지하며 런타임 의존성은 `zod`만 둔다. `@monti-cms/core`는 `peerDependencies`(타입 참조)로만 연결한다. `react`, `react-dom`, `next`, `katex`, `mermaid`, `@monti-cms/admin`, `@monti-cms/ui`를 런타임에서 import하지 않는다.
-- **1단계 범위 밖 (후속 작업)**:
-  - 기존 `core/code` 이관(Shiki 문법 색칠, 언어·테마 처리, 줄 강조·집중·접기·글자 효과·코드 줄 참조).
-  - 비-스키마 순수 유틸리티(`chart` DSL 파서, `columns` 너비 파서, `codeExplorer` 파일 트리 빌더).
-  - 선택적 사이트/편집기 스타터 React 컴포넌트.
+- **일반 npm 직접 import**: 예전의 복사 레지스트리(`monti add`, `registry.json`, `blocks/` 폴더)는 폐기한다. 리팩토링된 Monti는 데이터 계약(`@monti-cms/blocks`)과 화면 표현(`@monti-cms/blocks/react`, `@monti-cms/render`의 `<MontiDoc components={...} />`)이 분리되어 있으므로, `monti.config.ts`(서버·CLI)는 React 없는 순수 진입점 `@monti-cms/blocks`만 import하고, 사이트·에디터(`monti.blocks.tsx`)는 `@monti-cms/blocks/react`와 `@monti-cms/blocks/styles.css`를 import해 바로 쓰거나 원하는 블록만 개별 덮어쓰기한다.
+- **데이터 계약 진입점 순수성 유지 (`@monti-cms/blocks`)**: 루트 진입점의 블록·서식 정의에는 `@monti-cms/core`의 `BlockDefinition` · `MarkDefinition` 데이터 키(`type`, `holds`, `children`, `attrs` / `type`, `attrs`)만 둔다. 루트 진입점은 `zod`만 런타임 의존성으로 유지하고 `react`, `react-dom`, `next`, `katex`, `mermaid`, `lucide-react`, `@monti-cms/admin`, `@monti-cms/ui`를 import하지 않는다.
+- **후속 범위 (2B-2 · 3단계)**:
+  - **2B-2단계**: 비주얼 블록 4종(`codeExplorer` 파일 트리 + 인터랙티브 탐색기, `chart` DSL 파서 + 순수 SVG 차트, `math` 선택적 `katex` 수식 렌더, `mermaid` 선택적 `mermaid` 동적 다이어그램)의 `8f46f1b10` 디자인·에디터 UI 이관(2B-1에서는 이 4종에 안전한 최소 폴백 컴포넌트를 두어 `RenderComponentsFor<typeof blocks, typeof marks>` 12키 타입을 먼저 완결한다).
+  - **3단계**: 기존 `core/code` 이관(Shiki 문법 색칠, 언어·테마 처리, 줄 강조·집중·접기·글자 효과·코드 줄 참조).
   - 코드 펜스(```` ```mermaid ```` 등)는 `@monti-cms/mdx`에서 별도 펜스 매핑 없이 표준 `codeBlock`으로 왕복하며, 블록 계약으로 등록된 `math`·`mermaid`·`chart`는 JSX(`<Math source="..." />`) 또는 지시자(`::math{source="..."}`)로 왕복한다.
 
 ---
@@ -71,7 +69,45 @@ export type ColorName = (typeof COLOR_NAMES)[number];
 
 ## 3. 패키지 품질 · 의존 규칙
 
-- `packages/blocks/src/`에 소스를 두고 `package.json`의 `exports`는 `".": "./src/index.ts"` 단일 진입점으로 노출한다.
-- 루트 `package.json`의 `test`, `typecheck`, `lint:deps`, `lint:unused`, `lint:dup`과 `.github/workflows/ci.yml`의 억제 주석 검사 대상에 `@monti-cms/blocks`를 포함한다.
-- `biome.json`에서 프로덕션 소스의 `react`, `react-dom`, `next`, `katex`, `mermaid`, `@monti-cms/admin`, `@monti-cms/ui` import를 금지한다.
-- `.dependency-cruiser.cjs`로 순환 의존과 프로덕션→테스트 헬퍼 참조를 차단하고, `knip.jsonc`·`.jscpd.json`·`stryker.config.mjs`·`vitest.config.ts`를 다른 관리 패키지와 같은 기준으로 둔다.
+- `packages/blocks/src/`에 소스를 두고 `package.json`의 `exports`는 `"."`(순수 데이터 계약), `"./react"`(React 컴포넌트 · 에디터 UI · 편의 re-export), `"./styles.css"`(블록 스타일시트)로 노출한다. `sideEffects`는 `["./src/react/*.css"]`만 선언한다.
+- 루트 `package.json`의 `test`, `test:stories`, `typecheck`, `lint:deps`, `lint:unused`, `lint:dup`과 `.github/workflows/ci.yml`의 억제 주석·`stories` 검사 대상에 `@monti-cms/blocks`를 포함한다.
+- `biome.json`의 `noRestrictedImports`는 루트 데이터 소스(`src/**`, `!src/react/**`, 테스트 제외)에서 `react`, `react-dom`, `next`, `katex`, `mermaid`, `lucide-react`, `@monti-cms/admin`, `@monti-cms/ui` import를 계속 금지한다. `src/react/**` 운영 코드(테스트 제외)는 순수 React + `lucide-react` + 타입 전용 `@monti-cms/render`/`@monti-cms/admin`으로만 구성한다(`@monti-cms/ui`, `@base-ui/react`, `next`, `katex`, `mermaid`, DB 패키지 import 금지, 파일 300줄 상한, `src/react/model/**` 함수 30줄 상한). 브라우저 통합 테스트(`src/**/*.browser.test.{ts,tsx}`)는 실제 `<MontiDoc />`·`<MontiAdmin />` 검증을 위해 `@monti-cms/render`·`@monti-cms/admin` 런타임 import를 허용한다.
+- `.dependency-cruiser.cjs`로 순환 의존, 루트 데이터→`src/react/` 역참조, 운영 코드(`src/**`, 테스트 제외)의 `@monti-cms/core`/`@monti-cms/render`/`@monti-cms/admin` 런타임 import(타입 전용만 허용), 프로덕션→테스트 헬퍼 참조를 차단한다(`src/react/index.ts`는 `src/index.ts`를 거치지 않고 정의 모듈에서 직접 re-export해 기존 `nobody-imports-root-index` 규칙을 그대로 유지한다).
+- `knip.jsonc`는 진입점 `["src/index.ts", "src/react/index.ts"]`과 프로젝트 `["src/**/*.{ts,tsx}"]`를 검사한다. Vitest는 `@monti-cms/mdx`와 동일하게 `unit`(Node)과 `browser`(Playwright Chromium, `src/**/*.browser.test.{ts,tsx}`) 프로젝트로 분리하고, Stryker(`stryker.config.mjs`)는 `vitest.unit.config.ts`로 순수 로직(`src/**/*.ts`, `src/react/ui/**`·`*.browser.test.*` 제외)만 변이 검사한다.
+
+---
+
+## 4. 2B-1단계: 기본 React 디자인 컴포넌트 · 에디터 UI (`@monti-cms/blocks/react`, `@monti-cms/blocks/styles.css`)
+
+**시각 디자인 원본**: 예전 Monti(`8f46f1b10:packages/blocks/blocks/*`)의 시각 디자인과 CSS 토큰(`--monti-callout-*`, `--monti-block-*`, `--monti-color-*`, `--monti-background-*`)을 그대로 계승한다. 임의로 디자인을 변형하지 않고 라이트·다크(`.dark`, `[data-theme="dark"]`, `@media (prefers-color-scheme: dark)`) 모두 `8f46f1b10` 스타일과 일치시킨다.
+
+### 4.1 2줄 원스톱 연결 (`monti.blocks.tsx` · 블로그 `<MontiDoc />`)
+
+```tsx
+// monti.blocks.tsx
+import "@monti-cms/blocks/styles.css";
+export * from "@monti-cms/blocks/react";
+```
+
+`@monti-cms/blocks/react`는 아래를 모두 내보낸다:
+- **편의 re-export**: `blocks`, `marks`, `CALLOUT_TONES`, `COLOR_NAMES`, 개별 정의 12종(`callout`..`color`)
+- **블로그·공용 컴포넌트**: `components` (`RenderComponentsFor<typeof blocks, typeof marks>` 충족, 12키 완결) 및 개별 컴포넌트(`Callout`, `Tabs`, `Tab`, `Columns`, `Column`, `Collapsible`, `CodeExplorer`, `MathBlock`, `MermaidBlock`, `ChartBlock`, `TooltipMark`, `ColorMark`)
+- **에디터 전용 컴포넌트 · 마크 설정**: `editorComponents` (`EditorBlockComponentsFor<typeof blocks>` 충족: `callout`, `collapsible`, `tabs`, `tab`, `columns`, `column`), `editorMarks` (`EditorMarkConfigsFor<typeof marks>` 충족: `tooltip`, `color`)
+- **순수 헬퍼**: `parseColumnWidths`, `columnsGridTemplate`
+
+### 4.2 2B-1 컴포넌트 명세 (`8f46f1b10` 디자인 원본 기준)
+
+| 대상 | 블로그 컴포넌트 (`components`) | 에디터 UI (`editorComponents` / `editorMarks`) |
+|---|---|---|
+| `callout` | `8f46f1b10` 직각 박스 + 4px 왼쪽 톤 바 + 10% 틴트 + `currentColor` 톤 아이콘(`note`..`danger`, 미지정/허용 외/프로토타입 키는 `note` 폴백), `role="note"`, 비어 있는 본문은 바디 div 생략, 제목 미지정 시 기본 톤 이름 표시 | 같은 `.monti-block-callout` 박스 안에서 제목 인라인 수정(`setAttrs`, IME `isComposing` 가드, 비우면 `undefined`) + 5종 톤 선택(`!readOnly`) |
+| `collapsible` | `8f46f1b10` 네이티브 `<details open={Boolean(attrs.defaultOpen)}>` + `<summary>`(CSS 꺾쇠 45°→135°, 열림 시 `muted` 헤더, JS 없이 동작), 제목 미지정 시 기본 이름(`"자세히 보기"`) | 같은 `.monti-block-collapsible` 박스 안에서 접기/펼치기 토글(커서가 안쪽 자식에 들어가면 `childAt !== null`로 자동 펼침), 제목 인라인 수정(IME 가드), `처음 펼침`(`defaultOpen`) 토글(`!readOnly`) |
+| `tabs` · `tab` | `8f46f1b10` **폴더 탭**(`monti-block-tabs-tab[aria-selected="true"]` 아래선 제거·패널과 같은 `--monti-block-ground`, 패널 좌상단 직각 `0 0.5rem 0.5rem 0.5rem`, `4.5rem` 최소 축소 후 가로 스크롤). `role="tablist"`/`role="tab"`/`role="tabpanel"`, `defaultValue` 일치 탭 초기 선택(없으면 첫 탭), 비활성 패널은 DOM에 `hidden` 유지(SEO/무JS 대응), `ArrowLeft`/`ArrowRight`/`ArrowUp`/`ArrowDown`/`Home`/`End` 키보드 이동. 빈 `children: []` 안전 렌더 | 같은 폴더 탭 모양으로 `block.children`에서 탭 막대를 그리고, 편집 영역 래퍼의 직계 자식 중 선택된 탭(`shown`)만 표시(나머지는 DOM `hidden`으로 숨겨 포털 경계·8개 상한 없이 동작)한다. 커서가 다른 탭으로 들어가 `childAt`이 바뀌면 `shown`을 따라 맞추고, 탭 클릭·`+` 탭 추가(`addChild("tab", { label: "새 탭 N" })`)·탭 삭제(`removeChild(shown, ownPatch)`)로 활성 탭을 바꿀 때는 `focusChild(next)`로 편집기 선택도 새 활성 패널 안으로 옮겨 보이지 않는 패널에 입력이 들어가지 않게 한다. 활성 탭 이름 인라인 수정(IME 가드)은 `setChildAttrs(shown, { label }, ownPatch)`로(기본 탭이면 `defaultValue`도 같은 트랜잭션에 동기화), 기본 탭 지정(★)은 `setAttrs({ defaultValue })`로, 탭 삭제는 기본 탭 삭제 시 `defaultValue: undefined` 동시 반영 및 이전 탭 선택(탭이 2개 이상일 때 삭제 가능)으로 원자 처리한다(`!readOnly`) |
+| `columns` · `column` | `8f46f1b10` 반응형 그리드(48rem 미만 1열, 이상에서 `--monti-columns` 적용, 1.5rem 간격). `parseColumnWidths`는 쉼표 구분 양수 숫자만 허용(개수 불일치·음수·0·`NaN`·`Infinity`·CSS 주입 문자열은 모두 `null`), `columnsGridTemplate(widths, count)`는 `count <= 0`이면 `""`, `widths`가 유효한 양수 배열(길이 `count` 일치)이면 `minmax(0, Nfr)` 조합, 아니면 `repeat(count, minmax(0, 1fr))`을 반환한다 | `8f46f1b10`과 동일하게 편집 영역 래퍼(`[data-node-view-content]`, `[data-node-view-content-react]`)에 `display: contents`를 적용해 각 `column` 노드가 `.monti-block-columns` 그리드의 직계 셀로 나란히 서게 한다. 비율(`widths`) 변경·초기화, `+` 열 추가(`addChild("column", undefined, { widths: undefined })`), 열 삭제(`removeChild(index, { widths: undefined })`)를 제공한다(`!readOnly`) |
+| `tooltip` | `8f46f1b10` 점선 밑줄 트리거(`tabIndex={0}`, `aria-describedby`) + 반전 말풍선(`role="tooltip"`, 마우스 호버·키보드 포커스·터치 탭 토글, `Escape` 닫힘, HTML 실행 없는 순수 텍스트 렌더) | `editorMarks.tooltip`: 아이콘(`MessageSquareText`) + 이름(`"툴팁"`) + 헤더 없는 2줄 `Textarea` `TooltipEditor`(`Enter` 적용 + IME `isComposing` 가드 + `Shift+Enter` 줄바꿈 + 빈 문자열 `""` 및 공백 전용 `"   "` 제출 시 `role="alert"` 오류 표시 및 커밋 차단 + 활성 시 `제거` 버튼 + `적용`) |
+| `color` | `8f46f1b10` 8색 라이트/다크 튜닝 팔레트(`#6b7280`..`#db2777` / `#9ca3af`..`#f472b6`, 배경 `#f1f2f4`..`#fce7f3` / `#2f3237`..`#4a1d38`). 허용 목록(`COLOR_NAMES`) 밖 값·프로토타입 키는 `data-color`와 `data-background` 양쪽 모두에서 제외 | `editorMarks.color`: 아이콘(`Palette`) + 이름(`"글자 색"`) + 헤더 없는 2줄 스와치 팔레트 `ColorEditor`(`글자` 행 + `배경` 행, 기본 + 8색, `aria-pressed` 및 체크 표시). 색 선택 시 `apply({ [key]: name })`, 기본 선택 시 `apply({ [key]: undefined }, { removeEmpty: true })`를 호출해 혼합 선택에서도 남은 색·추가 속성이 있는 조각은 보존하고 색이 모두 비워진 조각에서만 마크를 제거한다(단일 트랜잭션·1회 되돌리기) |
+| `codeExplorer` · `math` · `mermaid` · `chart` (2B-1 폴백) | 2B-2 이관 전까지 `RenderComponentsFor` 12키 완결을 위한 안전한 최소 폴백 컴포넌트(소스·자식을 HTML 실행 없이 평문으로 안전 표시, 빈 입력 크래시 없음) | 2B-1에서는 기본 호스트 편집 사용(2B-2에서 전용 에디터 UI 추가) |
+
+### 4.3 `readOnly` · 경계 · 보안 규칙
+- `readOnly: true`(`발행본 보기`)에서 `editorComponents`는 블로그와 같은 시각 모양을 유지하되 모든 쓰기 컨트롤(`+`, 톤 변경, 비율 변경, 삭제, 편집 가능한 제목 input 등)을 렌더링하지 않으며 문서 변경을 일으키지 않는다.
+- 어떤 컴포넌트도 `dangerouslySetInnerHTML`이나 원시 CSS 문자열 주입을 사용하지 않는다. `widths`는 숫자 파싱 후 `minmax(0, Nfr)`로만 출력하고, `tone`·`color`·`background`는 `Object.hasOwn`/허용 상수 배열로만 검증한다.
+- 모든 `editorComponents`·`editorMarks`는 동기 React 컴포넌트이며(`Promise` 반환 금지), `setAttrs`·`setChildAttrs`·`removeChild`·`apply`가 `false`를 반환해도 예외를 던지지 않고 문서와 편집 UI 상태를 안전하게 유지한다.
