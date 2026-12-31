@@ -173,6 +173,20 @@ export function uploadFile(name: string, type: string): File {
 	return new File([type.startsWith("image/") ? bytes : "bytes"], name, { type });
 }
 
+/** 파일 하나를 쥔 붙여넣기 · 끌어 놓기 자료. */
+export function carryFile(name: string, type: string): DataTransfer {
+	const data = new DataTransfer();
+	data.items.add(uploadFile(name, type));
+	return data;
+}
+
+/** `target`의 줄 끝에 파일을 끌어 놓는다. */
+export function dropFile(target: Element, name: string, type: string) {
+	const { right, top, height } = target.getBoundingClientRect();
+	const at = { clientX: right - 4, clientY: top + height / 2, bubbles: true, cancelable: true };
+	target.dispatchEvent(new DragEvent("drop", { ...at, dataTransfer: carryFile(name, type) }));
+}
+
 /** 창 안의 파일 칸에 파일을 준다. 종류 제한(`accept`)을 무시하고 고른 것처럼 한다. */
 export async function chooseFile(name: string, type: string) {
 	const input = await screen.findByLabelText("올리기", { selector: "input" });

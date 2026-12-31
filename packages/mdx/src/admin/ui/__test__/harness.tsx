@@ -36,6 +36,7 @@ export function openView(
 		href: (to) => to,
 		navigate: vi.fn(),
 		resource: vi.fn(),
+		uploadMedia: vi.fn<AdminPluginApi["uploadMedia"]>(),
 		invalidate: vi.fn(async () => {}),
 	};
 	const container = document.body.appendChild(document.createElement("div"));

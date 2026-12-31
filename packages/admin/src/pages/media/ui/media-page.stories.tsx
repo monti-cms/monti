@@ -8,6 +8,8 @@ import type {
 	CoreMediaDetail as MediaDetail,
 	MediaListInput,
 } from "../../../data/types.ts";
+import { type AdminPlugin, defineAdminPlugin } from "../../../entities/plugin/plugin.ts";
+import { PluginsProvider } from "../../../entities/plugin/ui/plugins-provider.tsx";
 import {
 	allLoaded,
 	collectByScrolling,
@@ -20,6 +22,7 @@ import { shortDoc } from "../../../fixtures/docs.ts";
 import { keyboardFocus, OUTLINED } from "../../../fixtures/keyboard-focus.ts";
 import type { Fixtures } from "../../../fixtures/scenarios.ts";
 import { shiftClick } from "../../../fixtures/selecting.ts";
+import { ignoreCaughtError } from "../../../fixtures/story-helpers.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
 import {
 	createMemoryClient,
@@ -30,6 +33,7 @@ import {
 import { AdminClientProvider } from "../../../shared/api/provider.tsx";
 import type { UploadTransport } from "../../../shared/api/upload-transport.ts";
 import { I18nProvider } from "../../../shared/i18n/i18n.tsx";
+import { type AdminAddress, AdminAddressContext } from "../../../shared/lib/admin-address.ts";
 import type { OpenEntryTarget } from "./media-detail-panel.tsx";
 import { MediaPage, type MediaSearchState } from "./media-page.tsx";
 
@@ -2022,5 +2026,116 @@ export const RegressionMediaBulkContextMenu: Story = {
 		await user.click(await within(document.body).findByRole("menuitem", { name: "2개 휴지통으로" }));
 		await waitFor(() => expect(canvas.queryByRole("link", { name: "two.png" })).toBeNull());
 		expect(canvas.getByRole("link", { name: "three.png" })).toBeVisible();
+	},
+};
+
+const pluginNavigate = fn<AdminAddress["navigate"]>();
+/** `/cms`에 놓인 관리자의 주소. 이동은 기록만 한다. */
+const pluginAddress: AdminAddress = { hrefOf: (path) => `/cms${path}`, navigate: pluginNavigate };
+
+/** 플러그인 출처들이 쓰는 파일 하나를 연 미디어 화면. */
+function renderPluginUses(plugins: readonly AdminPlugin[], uses: Omit<MediaDetail["uses"][number], "field_path">[]) {
+	resetMediaPrefs();
+	pluginNavigate.mockReset();
+	const client = createStoryClient(() => ({
+		media: [makeMedia("m-hero", "hero.png", { uses: uses.map((use) => ({ ...use, field_path: "body" })) })],
+	}));
+	return (
+		<PluginsProvider plugins={plugins}>
+			<AdminAddressContext value={pluginAddress}>
+				<MediaStoryHarness client={client} initialFile="m-hero" />
+			</AdminAddressContext>
+		</PluginsProvider>
+	);
+}
+
+/** 상세 패널의 `쓰는 곳` 구역. */
+async function findUses(canvasElement: HTMLElement) {
+	const heading = await within(canvasElement).findByRole("heading", { name: "쓰는 곳" });
+	const section = heading.closest("section") as HTMLElement;
+	await within(section).findByRole("list");
+	return within(section);
+}
+
+const memoPlugin = defineAdminPlugin({
+	name: "inbox",
+	mediaUses: [
+		{
+			kind: "inbox",
+			fallbackLabel: "인박스 조각",
+			useResolve: (id) => (id === "i1" ? { label: "영감 메모", to: "/p/inbox/inbox?item=i1" } : null),
+		},
+	],
+});
+
+export const PluginUses: Story = {
+	name: "ADM-MED-42 미디어 상세 패널의 쓰는 곳은 등록된 플러그인 출처를 제목과 안전한 링크로 표시하고 항목을 찾지 못하면 대체 이름을 보여 준다",
+	render: () =>
+		renderPluginUses(
+			[memoPlugin],
+			[
+				{ source_kind: "inbox", source_id: "i1" },
+				{ source_kind: "inbox", source_id: "i2" },
+			],
+		),
+	play: async ({ canvasElement }) => {
+		const uses = await findUses(canvasElement);
+		const link = await uses.findByRole("link", { name: "영감 메모" });
+		// ADM-MED-42.1
+		expect([
+			uses.queryByText("2") !== null,
+			link.getAttribute("href"),
+			uses.getAllByRole("listitem").map((row) => row.textContent),
+			uses.getAllByRole("link").length,
+		]).toEqual([true, "/cms/p/inbox/inbox?item=i1", ["영감 메모", "인박스 조각"], 1]);
+		await userEvent.click(link);
+		// ADM-MED-42.2
+		expect(pluginNavigate.mock.calls.map(([to]) => to)).toEqual(["/p/inbox/inbox?item=i1"]);
+	},
+};
+
+const riskyPlugins = [
+	defineAdminPlugin({
+		name: "inbox",
+		mediaUses: [
+			{
+				kind: "inbox",
+				fallbackLabel: "인박스 조각",
+				useResolve: () => ({ label: "외부 링크", to: "https://evil.example" }),
+			},
+		],
+	}),
+	defineAdminPlugin({
+		name: "broken",
+		mediaUses: [
+			{
+				kind: "broken",
+				fallbackLabel: "깨진 출처",
+				useResolve: () => {
+					throw new Error("EXPECTED_MEDIA_USE_ERROR");
+				},
+			},
+		],
+	}),
+];
+
+export const RiskyPluginUses: Story = {
+	name: "ADM-MED-43 미디어 상세 패널의 쓰는 곳은 위험 주소·훅 예외·미등록 출처 종류가 섞여 있어도 패널을 깨뜨리지 않고 건수와 일치하게 격리 표시한다",
+	parameters: ignoreCaughtError("EXPECTED_MEDIA_USE_ERROR"),
+	render: () =>
+		renderPluginUses(riskyPlugins, [
+			{ source_kind: "inbox", source_id: "bad-url" },
+			{ source_kind: "broken", source_id: "b1" },
+			{ source_kind: "legacy", source_id: "l1" },
+		]),
+	play: async ({ canvasElement }) => {
+		const uses = await findUses(canvasElement);
+		const external = await uses.findByText("외부 링크");
+		// ADM-MED-43.1
+		expect([uses.queryByText("3") !== null, uses.getAllByRole("listitem").length]).toEqual([true, 3]);
+		// ADM-MED-43.2
+		expect([external.closest("a"), uses.queryByRole("link")]).toEqual([null, null]);
+		// ADM-MED-43.3
+		expect(uses.getAllByRole("listitem").map((row) => row.textContent)).toEqual(["외부 링크", "깨진 출처", "legacy"]);
 	},
 };

@@ -1,10 +1,13 @@
 import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useContext, useMemo } from "react";
-import { type AdminCall, observeAdminCall } from "../../../shared/api/call.ts";
+import type { MediaItem } from "../../../data/types.ts";
+import { type AdminCall, abortReasonOf, normalizeAdminError, observeAdminCall } from "../../../shared/api/call.ts";
 import { AdminClientError } from "../../../shared/api/client.ts";
-import { useOptionalAdminCall } from "../../../shared/api/provider.tsx";
+import { useOptionalAdminConnection } from "../../../shared/api/provider.tsx";
 import { useLanguage } from "../../../shared/i18n/i18n.tsx";
 import { type AdminAddress, AdminAddressContext } from "../../../shared/lib/admin-address.ts";
+import { mediaQueries } from "../../media/api/queries.ts";
+import { uploadMediaFile } from "../../media/api/upload.ts";
 import {
 	checkPluginResourceName,
 	invalidateKeyOf,
@@ -12,13 +15,26 @@ import {
 	isReservedPluginProp,
 	isValidPluginActionName,
 } from "../model/api-guard.ts";
-import type { AdminPluginApi, PluginCallOptions, PluginInvalidateScope, PluginResource } from "../model/types.ts";
+import type {
+	AdminPluginApi,
+	PluginCallOptions,
+	PluginInvalidateScope,
+	PluginResource,
+	PluginUploadOptions,
+} from "../model/types.ts";
 import { rejectReplaceEntry, useEntryReplacer } from "./entry-replacer.tsx";
 
 // 플러그인 UI에 건네는 안전한 데이터 · 이동 API: 인증 리소스·잘못된 이름·예약 속성·관리자 밖의 주소를 차단하고 오류를 정규화한다.
 
 const NO_CALL: AdminCall = async ({ resource, action }) => {
 	throw new AdminClientError("NOT_FOUND", `클라이언트 없이 작업을 호출할 수 없다: ${resource}.${action}`);
+};
+
+/** 파일 하나를 올려 등록하는 호스트의 업로드. 등록이 끝나면, 그만둔 뒤라도 `onRegistered`를 부른다. */
+type UploadHandler = (file: File, options: PluginUploadOptions, onRegistered: () => void) => Promise<MediaItem>;
+
+const NO_UPLOAD: UploadHandler = async () => {
+	throw new AdminClientError("NOT_FOUND", "클라이언트 없이 파일을 올릴 수 없다");
 };
 
 /** 라우터 없이 만든 API의 주소. 자리를 그대로 적고, 옮기지는 않는다. */
@@ -32,7 +48,11 @@ export function createPluginApi(
 		language = "ko",
 		replaceEntry = rejectReplaceEntry,
 		address = NO_ROUTER,
-	}: Partial<Pick<AdminPluginApi, "language" | "replaceEntry">> & { address?: AdminAddress } = {},
+		upload = NO_UPLOAD,
+	}: Partial<Pick<AdminPluginApi, "language" | "replaceEntry">> & {
+		address?: AdminAddress;
+		upload?: UploadHandler;
+	} = {},
 ): AdminPluginApi {
 	const safeCall = observeAdminCall(call);
 	return {
@@ -65,6 +85,16 @@ export function createPluginApi(
 				},
 			}) as PluginResource<T>;
 		},
+		async uploadMedia(file, options = {}) {
+			const { signal } = options;
+			try {
+				return await upload(file, options, () => {
+					void queryClient.invalidateQueries({ queryKey: mediaQueries.all });
+				});
+			} catch (error) {
+				throw signal?.aborted ? abortReasonOf(signal) : normalizeAdminError(error);
+			}
+		},
 		async invalidate(...scopes: readonly PluginInvalidateScope[]): Promise<void> {
 			const keys = scopes.flatMap((scope) => {
 				const key = invalidateKeyOf(scope);
@@ -84,18 +114,29 @@ export function createPluginApi(
 
 /** 현재 앱의 `AdminCall`과 `QueryClient`, 라우터에 연결된 안정적인 `AdminPluginApi`. */
 export function usePluginApi(): AdminPluginApi {
-	const call = useOptionalAdminCall() ?? NO_CALL;
+	const connection = useOptionalAdminConnection();
 	const queryClient = useQueryClient();
 	const language = useLanguage();
 	const replacer = useEntryReplacer();
 	const address = useContext(AdminAddressContext) ?? undefined;
 	return useMemo(
 		() =>
-			createPluginApi(call, queryClient, {
+			createPluginApi(connection?.call ?? NO_CALL, queryClient, {
 				language,
 				replaceEntry: (write) => (replacer?.current ?? rejectReplaceEntry)(write),
 				address,
+				upload:
+					connection === null
+						? undefined
+						: (file, { folderId = null, onProgress, signal }, onRegistered) =>
+								uploadMediaFile(connection.client, file, {
+									folderId,
+									onProgress,
+									signal,
+									transport: connection.transport,
+									onRegistered,
+								}),
 			}),
-		[call, queryClient, language, replacer, address],
+		[connection, queryClient, language, replacer, address],
 	);
 }

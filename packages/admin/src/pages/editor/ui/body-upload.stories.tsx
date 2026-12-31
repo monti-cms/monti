@@ -4,8 +4,10 @@ import type { Block } from "../../../data/types.ts";
 import type { UploadTransport } from "../../../shared/api/upload-transport.ts";
 import {
 	bodyScene,
+	carryFile,
 	chooseInMenu,
 	clip,
+	dropFile,
 	EditorHarness,
 	findBody,
 	isSaved,
@@ -14,7 +16,6 @@ import {
 	press,
 	putCaret,
 	saveBody,
-	uploadFile,
 } from "./story-harness.tsx";
 
 // 본문 직접 업로드(docs/acceptance/admin/pages/editor/blocks.md).
@@ -42,22 +43,9 @@ function heldTransport() {
 	};
 }
 
-function carrying(name: string, type: string): DataTransfer {
-	const data = new DataTransfer();
-	data.items.add(uploadFile(name, type));
-	return data;
-}
-
 /** 본문에 파일을 붙여넣는다. */
 function pasteFile(body: HTMLElement, name: string, type: string) {
-	clip(body, "paste", carrying(name, type));
-}
-
-/** `target`의 줄 끝에 파일을 끌어 놓는다. */
-function dropFile(target: Element, name: string, type: string) {
-	const { right, top, height } = target.getBoundingClientRect();
-	const at = { clientX: right - 4, clientY: top + height / 2, bubbles: true, cancelable: true };
-	target.dispatchEvent(new DragEvent("drop", { ...at, dataTransfer: carrying(name, type) }));
+	clip(body, "paste", carryFile(name, type));
 }
 
 const paragraph = (id: string, text: string): Block => ({ id, type: "paragraph", content: [{ type: "text", text }] });

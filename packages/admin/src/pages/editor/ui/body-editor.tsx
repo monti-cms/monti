@@ -29,7 +29,7 @@ import { TableTools } from "./engine/table-tools.tsx";
 import { UploadCard } from "./engine/upload-card.tsx";
 import { type BodyEditorHandle, type BodyHistory, useBodyHandle, useHistoryReport } from "./engine/use-body-handle.ts";
 import { useBodyMode } from "./engine/use-body-mode.ts";
-import { type UploadTracker, useBodyUploads } from "./engine/use-body-uploads.ts";
+import { type UploadFolder, type UploadTracker, useBodyUploads } from "./engine/use-body-uploads.ts";
 import { type CursorBlock, useCursorBlock } from "./engine/use-cursor-block.ts";
 import { escapeFromBody, useOutsidePress } from "./engine/use-dismiss.ts";
 import { useFloatingTools } from "./engine/use-floating-tools.ts";
@@ -57,6 +57,8 @@ export interface BodyEditorProps {
 	onCursorChange?: (next: CursorBlock | null) => void;
 	/** 본문에 올리는 파일이 생기고 끝날 때마다 알린다. 편집기가 사라지면 남은 올리기도 그만둔다. */
 	uploadTracker?: UploadTracker;
+	/** 본문에 바로 올리는 파일을 둘 미디어 폴더. 없으면 최상위다. */
+	uploadFolder?: UploadFolder;
 	/** 클릭 연결 모드가 켜졌는지. 켜지면 본문 블록을 클릭해 연결 대상으로 고른다. */
 	linking?: boolean;
 	onPickBlock?: (blockId: string) => void;
@@ -103,6 +105,7 @@ function BodySurface({
 	onHistoryChange,
 	onCursorChange,
 	uploadTracker,
+	uploadFolder,
 	linking = false,
 	onPickBlock,
 	linkable,
@@ -128,7 +131,7 @@ function BodySurface({
 		askAttrs: setAsked,
 		pickMedia: ({ kind, ...request }) => pick({ imageOnly: kind === "image", ...request }),
 	};
-	const { uploads, start, retry, dismiss } = useBodyUploads(uploadTracker);
+	const { uploads, start, retry, dismiss } = useBodyUploads(uploadTracker, uploadFolder);
 	const slashItems = useMemo(() => buildSlashItems(m.editor.slash.items, registry), [m.editor.slash.items, registry]);
 	const slash = useSlashMenu(slashItems, host);
 

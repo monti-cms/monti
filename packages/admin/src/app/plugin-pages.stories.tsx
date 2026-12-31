@@ -3,9 +3,10 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import type { QueryClient } from "@tanstack/react-query";
 import { createMemoryHistory, type RouterHistory } from "@tanstack/react-router";
 import { BarChart3, Inbox, Puzzle } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { configure, expect, screen, userEvent, waitFor, within } from "storybook/test";
 import { type AdminPlugin, type AdminPluginPageProps, defineAdminPlugin } from "../entities/plugin/plugin.ts";
+import { useUnsavedGuard } from "../entities/plugin/ui/unsaved-guard.tsx";
 import { configQueries } from "../entities/schema/api/queries.ts";
 import { sessionQueries } from "../entities/session/api/queries.ts";
 import { idOf } from "../fixtures/builders.ts";
@@ -1255,5 +1256,156 @@ export const RegressionSiteSaveBackToNotFoundShowsToast: Story = {
 		regNotFoundSaveRelease?.();
 		expect(await canvas.findByText("설정을 저장했어요")).toBeVisible();
 		await waitFor(() => expect(sidebar().getByText("Monti 프레스")).toBeVisible());
+	},
+};
+
+/** `useUnsavedGuard`를 쓰는 페이지. 단추로 변경을 켜고, `confirmDiscard()`가 돌려준 답을 차례대로 적는다. */
+function GuardedBoardPage({ startsDirty, api }: { startsDirty: boolean } & AdminPluginPageProps) {
+	const [dirty, setDirty] = useState(startsDirty);
+	const [answers, setAnswers] = useState<boolean[]>([]);
+	const { confirmDiscard } = useUnsavedGuard(dirty);
+	const ask = () => void confirmDiscard().then((answer) => setAnswers((was) => [...was, answer]));
+	return (
+		<PageShell flushBottom header={<PageHeader title="보드" />}>
+			<div className="flex gap-2 pt-4">
+				<Button onClick={() => setDirty(true)}>고치기</Button>
+				<Button onClick={ask}>버리기 묻기</Button>
+				<Button
+					onClick={() => {
+						ask();
+						ask();
+					}}
+				>
+					두 번 묻기
+				</Button>
+				<Button onClick={() => api.navigate("/p/demo/board?item=b")}>다른 항목</Button>
+			</div>
+			<output className="pt-4">답: {answers.join(", ")}</output>
+		</PageShell>
+	);
+}
+
+const boardPlugin = (Component: (props: AdminPluginPageProps) => ReactNode) =>
+	defineAdminPlugin({ name: "demo", pages: [{ id: "board", label: "보드", Component }] });
+const dirtyBoardPlugin = boardPlugin((props) => <GuardedBoardPage {...props} startsDirty />);
+const cleanBoardPlugin = boardPlugin((props) => <GuardedBoardPage {...props} startsDirty={false} />);
+
+const leaveDialog = () => screen.findByRole("alertdialog", { name: "저장하지 않고 나갈까요?" });
+const answerLeave = async (name: "취소" | "나가기") => {
+	await userEvent.click(within(await leaveDialog()).getByRole("button", { name }));
+	await waitFor(() => {
+		if (screen.queryByRole("alertdialog")) throw new Error("확인 창이 아직 닫히지 않았다");
+	});
+};
+const answersShown = () => document.querySelector("output")?.textContent;
+
+let app66History: RouterHistory | null = null;
+export const GuardsUnsavedPluginPage: Story = {
+	name: "ADM-APP-66 useUnsavedGuard가 켜진 플러그인 페이지에서 다른 화면으로 이동하려 하면 호스트 이탈 확인 창으로 보호한다",
+	render: () => (
+		<PluginAppHost
+			initialEntries={["/p/demo/board"]}
+			plugins={[dirtyBoardPlugin]}
+			onHistory={(history) => {
+				app66History = history;
+			}}
+		/>
+	),
+	play: async () => {
+		await screen.findByRole("button", { name: "버리기 묻기" });
+		await userEvent.click(sidebar().getByRole("button", { name: /^미디어/ }));
+		await answerLeave("취소");
+		// ADM-APP-66.1
+		expect([app66History?.location.pathname, answersShown()]).toEqual(["/p/demo/board", "답: "]);
+		await userEvent.click(sidebar().getByRole("button", { name: /^미디어/ }));
+		await answerLeave("나가기");
+		// ADM-APP-66.2
+		await waitFor(() => expect(app66History?.location.pathname).toBe("/media"));
+	},
+};
+
+const searchBoardPlugin = boardPlugin(({ api, search }) => (
+	<PageShell flushBottom header={<PageHeader title="보드" />}>
+		<div className="flex flex-col items-start gap-4 pt-4">
+			<Button onClick={() => api.navigate("/p/demo/board?item=xyz")}>다른 항목</Button>
+			<output>{search}</output>
+		</div>
+	</PageShell>
+));
+
+export const PassesSearchToPluginPage: Story = {
+	name: "ADM-APP-67 쿼리 문자열이 붙은 플러그인 페이지로 이동하면 현재 쿼리가 페이지 컴포넌트에 전달된다",
+	render: () => <PluginAppHost initialEntries={["/p/demo/board?item=abc&tab=open"]} plugins={[searchBoardPlugin]} />,
+	play: async () => {
+		const move = await screen.findByRole("button", { name: "다른 항목" });
+		// ADM-APP-67.1
+		expect(answersShown()).toBe("?item=abc&tab=open");
+		await userEvent.click(move);
+		// ADM-APP-67.2
+		await waitFor(() => expect(answersShown()).toBe("?item=xyz"));
+	},
+};
+
+export const ConfirmsDiscardInPluginPage: Story = {
+	name: "ADM-APP-68 useUnsavedGuard의 confirmDiscard는 변경이 없으면 바로 통과하고 변경이 있으면 공통 확인 창을 공유해 결과를 돌려준다",
+	render: () => <PluginAppHost initialEntries={["/p/demo/board"]} plugins={[cleanBoardPlugin]} />,
+	play: async () => {
+		await userEvent.click(await screen.findByRole("button", { name: "버리기 묻기" }));
+		await waitFor(() => {
+			// ADM-APP-68.1
+			expect([answersShown(), screen.queryByRole("alertdialog")]).toEqual(["답: true", null]);
+		});
+		await userEvent.click(screen.getByRole("button", { name: "고치기" }));
+		await userEvent.click(screen.getByRole("button", { name: "버리기 묻기" }));
+		await answerLeave("취소");
+		// ADM-APP-68.2
+		await waitFor(() => expect(answersShown()).toBe("답: true, false"));
+		await userEvent.click(screen.getByRole("button", { name: "두 번 묻기" }));
+		await leaveDialog();
+		const dialogs = screen.getAllByRole("alertdialog").length;
+		await answerLeave("나가기");
+		await waitFor(() => {
+			// ADM-APP-68.3
+			expect([dialogs, answersShown()]).toEqual([1, "답: true, false, true, true"]);
+		});
+	},
+};
+
+export const RegressionQueryMoveKeepsPluginEdits: Story = {
+	name: "회귀: 저장하지 않은 플러그인 페이지에서 쿼리만 바꾸는 이동은 묻지 않고 페이지를 그대로 둔다",
+	render: () => <PluginAppHost initialEntries={["/p/demo/board?item=a"]} plugins={[dirtyBoardPlugin]} />,
+	play: async () => {
+		await userEvent.click(await screen.findByRole("button", { name: "버리기 묻기" }));
+		await answerLeave("취소");
+		await userEvent.click(screen.getByRole("button", { name: "다른 항목" }));
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		expect([screen.queryByRole("alertdialog"), answersShown()]).toEqual([null, "답: false"]);
+	},
+};
+
+const standaloneTabPlugin = defineAdminPlugin({
+	name: "demo",
+	toolsTabs: [{ id: "board", label: "보드", Component: (props) => <GuardedBoardPage {...props} startsDirty /> }],
+});
+
+export const RegressionDiscardWithoutPageHost: Story = {
+	name: "회귀: 확인 창을 그려 줄 페이지가 없는 도구 탭에서도 confirmDiscard가 창을 열고, 탭을 떠나면 창도 닫힌다",
+	render: () => (
+		<PluginAppHost
+			initialEntries={["/tools/demo/board"]}
+			plugins={[standaloneTabPlugin]}
+			onHistory={(history) => {
+				app66History = history;
+			}}
+		/>
+	),
+	play: async () => {
+		await userEvent.click(await screen.findByRole("button", { name: "두 번 묻기" }));
+		await answerLeave("나가기");
+		await waitFor(() => expect(answersShown()).toBe("답: true, true"));
+		await userEvent.click(screen.getByRole("button", { name: "버리기 묻기" }));
+		await leaveDialog();
+		app66History?.push("/media");
+		await waitFor(() => expect([screen.queryByRole("alertdialog"), answersShown()]).toEqual([null, undefined]));
 	},
 };

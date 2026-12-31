@@ -4,7 +4,7 @@ import type { UploadProgress, UploadTransport } from "../../../shared/api/upload
 import { readImageDimensions } from "./image-dimensions.ts";
 
 /** `signal`이 끊기면 `work`를 기다리지 않고 바로 그만둔다. 멈추지 못하는 전송기가 뒤의 파일까지 붙잡지 않는다. */
-function orAbort<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
+export function orAbort<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
 	if (!signal) return work;
 	return new Promise((resolve, reject) => {
 		const stop = () => reject(signal.reason);

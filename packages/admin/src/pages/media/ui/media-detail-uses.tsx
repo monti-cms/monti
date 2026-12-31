@@ -1,15 +1,18 @@
-import { Icon, ItemLink, Skeleton } from "@monti-cms/ui";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { FileText } from "lucide-react";
 import { useMemo } from "react";
 import type { MediaDetail } from "../../../data/types.ts";
 import { entryQueries } from "../../../entities/entry/api/queries.ts";
 import { entryPath, titleOf } from "../../../entities/entry/model/entry.ts";
+import { resolvePluginMediaUses } from "../../../entities/plugin/model/media-uses.ts";
+import { usePlugins } from "../../../entities/plugin/ui/plugins-provider.tsx";
 import { schemaQueries } from "../../../entities/schema/api/queries.ts";
 import { useAdminClient } from "../../../shared/api/provider.tsx";
 import { useMessages } from "../../../shared/i18n/i18n.tsx";
 import { useHrefOf } from "../../../shared/lib/admin-address.ts";
 import { dedupeMediaUses } from "../model/media-model.ts";
+import { MediaPluginUse } from "./media-plugin-use.tsx";
+import { MediaUseRow, MediaUseSkeleton } from "./media-use-row.tsx";
 
 export interface OpenEntryTarget {
 	collection: string;
@@ -17,7 +20,7 @@ export interface OpenEntryTarget {
 	locale: string;
 }
 
-/** 상세 패널 하단 `쓰는 곳` 구역: 중복 합산 + 글 제목 비동기 조회(로딩 중 스켈레톤) + 템플릿 라벨. */
+/** 상세 패널 하단 `쓰는 곳` 구역: 중복 합산 + 글 제목 비동기 조회(로딩 중 스켈레톤) + 템플릿 라벨 + 플러그인 출처. */
 export function MediaDetailUsesSection({
 	uses,
 	loading,
@@ -35,6 +38,15 @@ export function MediaDetailUsesSection({
 	const uniqueUses = useMemo(() => dedupeMediaUses(uses), [uses]);
 	const entryUses = useMemo(() => uniqueUses.filter((use) => use.source_kind === "entry"), [uniqueUses]);
 	const templateUses = useMemo(() => uniqueUses.filter((use) => use.source_kind === "template"), [uniqueUses]);
+	const pluginUses = useMemo(
+		() => uniqueUses.filter((use) => use.source_kind !== "entry" && use.source_kind !== "template"),
+		[uniqueUses],
+	);
+	const plugins = usePlugins();
+	const resolvers = useMemo(
+		() => new Map(resolvePluginMediaUses(plugins).map((use) => [use.kind, use] as const)),
+		[plugins],
+	);
 
 	const entryQueriesResult = useQueries({
 		queries: entryUses.map((use) => ({
@@ -58,61 +70,33 @@ export function MediaDetailUsesSection({
 					{entryUses.map((use, index) => {
 						const query = entryQueriesResult[index];
 						const entry = query?.data;
-						if (query?.isPending) {
-							return (
-								<li key={`entry:${use.source_id}`} className="flex h-7 items-center px-2">
-									<span className="w-36">
-										<Skeleton corner="mark" height="text" motion="pulse" />
-									</span>
-								</li>
-							);
-						}
 						const rawTitle = entry ? titleOf(entry, schemaQuery.data).trim() || entry.slug || "" : "";
-						const title = rawTitle || m.list.untitled;
-						const canOpen = Boolean(entry && onOpenEntry);
+						const link =
+							entry && onOpenEntry
+								? {
+										href: hrefOf(entryPath(entry)),
+										onOpen: () =>
+											onOpenEntry({ collection: entry.collection, id: entry.id, locale: entry.source_locale }),
+									}
+								: undefined;
 						return (
 							<li key={`entry:${use.source_id}`} className="min-w-0">
-								{canOpen && entry ? (
-									<ItemLink
-										fit="row"
-										tone={rawTitle ? "medium" : "soft"}
-										icon={<Icon icon={FileText} size="sm" />}
-										href={hrefOf(entryPath(entry))}
-										title={title}
-										onClick={(event) => {
-											event.preventDefault();
-											onOpenEntry?.({
-												collection: entry.collection,
-												id: entry.id,
-												locale: entry.source_locale,
-											});
-										}}
-									>
-										{title}
-									</ItemLink>
+								{query?.isPending ? (
+									<MediaUseSkeleton />
 								) : (
-									<span
-										title={title}
-										className="flex h-7 w-full min-w-0 items-center gap-2 px-2 text-ink-soft text-type-label"
-									>
-										<span className="shrink-0 text-ink-soft">
-											<Icon icon={FileText} size="sm" />
-										</span>
-										<span className="min-w-0 flex-1 truncate">{title}</span>
-									</span>
+									<MediaUseRow icon={FileText} title={rawTitle || m.list.untitled} soft={!rawTitle} link={link} />
 								)}
 							</li>
 						);
 					})}
 					{templateUses.map((use) => (
-						<li
-							key={`template:${use.source_id}`}
-							className="flex h-7 min-w-0 items-center gap-2 px-2 text-ink-soft text-type-label"
-						>
-							<span className="shrink-0 text-ink-soft">
-								<Icon icon={FileText} size="sm" />
-							</span>
-							<span className="min-w-0 flex-1 truncate">{m.media.templateLabel}</span>
+						<li key={`template:${use.source_id}`} className="min-w-0">
+							<MediaUseRow icon={FileText} title={m.media.templateLabel} />
+						</li>
+					))}
+					{pluginUses.map(({ source_kind: kind, source_id: sourceId }) => (
+						<li key={`${kind}:${sourceId}`} className="min-w-0">
+							<MediaPluginUse kind={kind} sourceId={sourceId} use={resolvers.get(kind)} />
 						</li>
 					))}
 				</ul>

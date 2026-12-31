@@ -6,12 +6,14 @@ import type {
 	AdminPluginApi,
 	AdminPluginContext,
 	EditorViewSpec,
+	MediaUseSpec,
 	PluginCallOptions,
 	PluginEntryWrite,
 	PluginInvalidateScope,
 	PluginPageSpec,
 	PluginResource,
 	PluginSpec,
+	PluginUploadOptions,
 	StatusBarItemSpec,
 } from "./model/types.ts";
 
@@ -26,6 +28,7 @@ export type {
 	PluginEntryWrite,
 	PluginInvalidateScope,
 	PluginResource,
+	PluginUploadOptions,
 };
 
 /** 상태 줄 팝업이 받는 것: 지금 화면의 맥락, 데이터 API, 닫기. 맥락이 바뀌어도 팝업은 새로 마운트되지 않는다. */
@@ -35,9 +38,11 @@ export interface AdminPluginPopupProps {
 	onClose: () => void;
 }
 
-/** 사이드바 플러그인 페이지가 받는 것: 데이터 API. */
+/** 플러그인 페이지와 도구 · 설정 탭이 받는 것: 데이터 API와 지금 주소의 쿼리. */
 export interface AdminPluginPageProps {
 	api: AdminPluginApi;
+	/** 사이드바 페이지 주소의 쿼리 문자열(`"?item=a"`). 쿼리가 없으면 빈 문자열이다. 도구 · 설정 탭에는 주지 않는다. */
+	search?: string;
 }
 
 /** 상태 줄 오른쪽에 서는 단추 하나와 그것이 여는 우하단 팝업. */
@@ -91,6 +96,24 @@ export interface AdminPluginEditorView extends EditorViewSpec {
 	Component: ComponentType<AdminPluginEditorViewProps>;
 }
 
+/** 플러그인 출처 하나가 `쓰는 곳`에 보일 이름과, 누르면 갈 관리자 안의 자리(`"/p/inbox/list?item=a"`). */
+export interface AdminPluginMediaUseResolved {
+	label: string;
+	/** 없거나 안전하지 않은 주소면 누를 수 없는 글자로 보인다. */
+	to?: string;
+}
+
+/** 미디어 상세의 `쓰는 곳`에서 플러그인 출처(`source_kind`) 하나를 그리는 법. */
+export interface AdminPluginMediaUse extends MediaUseSpec {
+	/** 플러그인이 `media_uses`에 적는 `source_kind`. `"entry"` · `"template"`은 쓸 수 없고, 겹치면 먼저 등록한 것만 쓴다. */
+	kind: string;
+	icon?: LucideIcon;
+	/** 항목을 찾지 못했을 때 보일 이름. */
+	fallbackLabel: string | ((language: AdminPluginApi["language"]) => string);
+	/** React 훅으로 출처 항목을 찾는다. 읽는 동안은 `undefined`, 없는 항목이면 `null`을 돌려준다. */
+	useResolve: (sourceId: string, api: AdminPluginApi) => AdminPluginMediaUseResolved | null | undefined;
+}
+
 /** 화면 확장 플러그인. `name`이 겹치면 먼저 등록한 것만 쓴다. */
 export interface AdminPlugin
 	extends PluginSpec<
@@ -98,7 +121,8 @@ export interface AdminPlugin
 		AdminPluginPage,
 		AdminPluginToolsTab,
 		AdminPluginSettingsTab,
-		AdminPluginEditorView
+		AdminPluginEditorView,
+		AdminPluginMediaUse
 	> {
 	name: string;
 	pages?: readonly AdminPluginPage[];
@@ -106,6 +130,7 @@ export interface AdminPlugin
 	settingsTabs?: readonly AdminPluginSettingsTab[];
 	statusBar?: readonly AdminStatusBarItem[];
 	editorViews?: readonly AdminPluginEditorView[];
+	mediaUses?: readonly AdminPluginMediaUse[];
 	diagnoseEntry?: (context: AdminDiagnoseContext) => readonly AdminDiagnostic[];
 }
 

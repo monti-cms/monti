@@ -5,7 +5,7 @@ import { after } from "next/server";
 /** 페이지 하나를 그리는 데 걸리는 시간보다 넉넉한 기본 정착 시간. */
 const SETTLE_MS = 2000;
 
-/** 방문자에게 보이지 않는 작업. 여기 없는 작업(플러그인의 것 포함)은 모두 사이트를 바꿀 수 있다고 본다. */
+/** 방문자에게 보이지 않는 작업. 여기 없는 작업(적지 않은 플러그인의 것 포함)은 모두 사이트를 바꿀 수 있다고 본다. */
 const ADMIN_ONLY = new Set([
 	"entries.create",
 	"entries.duplicate",
@@ -18,6 +18,11 @@ const ADMIN_ONLY = new Set([
 	"templates.delete",
 	"translationStatus.update",
 	"keys.delete",
+	"inbox.create",
+	"inbox.update",
+	"inbox.delete",
+	"inbox.promote",
+	"inbox.fetchLink",
 ]);
 
 export interface RefreshSiteOptions {
