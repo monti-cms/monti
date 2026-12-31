@@ -259,13 +259,23 @@ test("BLK-CED-8 발행본 보기에서는 쓰기 컨트롤 없이 구조화 블�
 		codeAs(
 			"b3",
 			{ rules: [{ scope: "document", name: "codeFold", pattern: "className", flags: "" }] },
-			text("const "),
+			text("const", { type: "color", background: "yellow" }),
+			text(" "),
 			text("a = className", { type: "color", color: "red" }),
-			text(";"),
+			text(";\n"),
+			text("const", { type: "tooltip", text: "상수" }),
+			text(" b = 1;\nconst c = 2;"),
 		),
 	];
-	const { color } = admin.editorMarks;
-	const site = { ...CODE_SITE, editorMarks: { ...admin.editorMarks, color: { ...color, scope: "both" as const } } };
+	const { color, tooltip } = admin.editorMarks;
+	const site = {
+		...CODE_SITE,
+		editorMarks: {
+			...admin.editorMarks,
+			color: { ...color, scope: "both" as const },
+			tooltip: { ...tooltip, scope: "both" as const },
+		},
+	};
 	await openPost([codeAs("b1", {}, text("초안"))], published, site);
 	await openPublished();
 	// BLK-CED-8.1
@@ -295,16 +305,31 @@ test("BLK-CED-8 발행본 보기에서는 쓰기 컨트롤 없이 구조화 블�
 	await expect.poll(() => numbersOf("b1").map(([line]) => line)).toEqual([1, 2, 3, 4, 5]);
 	const reds = () => allIn("b3", "pre .monti-block-color[data-color=red]").map((each) => each.textContent);
 	// BLK-CED-8.2
-	expect([reds().join(""), shownCode("b3")]).toEqual(["a = ", "const a = …;"]);
+	expect([reds().join(""), shownCode("b3")]).toEqual(["a = ", "const a = …;\nconst b = 1;\nconst c = 2;"]);
 	await oneIn("b3", '[aria-label="접은 글자 펼치기"]').click();
 	// BLK-CED-8.2
-	await expect.poll(() => [reds().join(""), shownCode("b3")]).toEqual(["a = className", "const a = className‹;"]);
+	await expect
+		.poll(() => [reds().join(""), shownCode("b3")])
+		.toEqual(["a = className", "const a = className‹;\nconst b = 1;\nconst c = 2;"]);
 	const [redWrap] = allIn("b3", "pre .monti-block-color[data-color=red]");
 	const expandedToken = allIn("b3", "pre .monti-block-color[data-color=red] [data-token]").find(
 		(each) => each.textContent === "className",
 	);
+	const plainConst = allIn("b3", "pre [data-token]").find(
+		(each) => each.textContent === "const" && !each.closest(".monti-block-color, .monti-block-tooltip"),
+	);
+	const [bgConst] = allIn("b3", "pre .monti-block-color[data-background=yellow] [data-token]");
+	const [tipConst] = allIn("b3", "pre .monti-block-tooltip [data-token]");
 	// BLK-CED-8.2
-	expect(expandedToken ? getComputedStyle(expandedToken).color : "").toBe(getComputedStyle(redWrap).color);
+	expect([
+		expandedToken ? getComputedStyle(expandedToken).color : "",
+		bgConst ? getComputedStyle(bgConst).color : "",
+		tipConst ? getComputedStyle(tipConst).color : "",
+	]).toEqual([
+		getComputedStyle(redWrap).color,
+		plainConst ? getComputedStyle(plainConst).color : "",
+		plainConst ? getComputedStyle(plainConst).color : "",
+	]);
 	await oneIn("b1", '[aria-label="접은 글자 펼치기"]').click();
 	// BLK-CED-8.2
 	await expect.poll(() => shownCode("b1")?.startsWith("run(a, b")).toBe(true);
