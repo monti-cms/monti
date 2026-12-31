@@ -48,6 +48,10 @@ const scene = bodyScene([EXPLORER, DEEP, line("p-1", "끝")], [], {
 				views[props.block.id] = props;
 				return <section data-editor={props.block.id}>{props.children}</section>;
 			},
+			box: (props: EditorBlockViewProps) => {
+				views[props.block.id] = props;
+				return <div>{props.children}</div>;
+			},
 		} as EditorBlockComponents,
 	},
 });
@@ -117,11 +121,14 @@ export const CodeChildEdits: Story = {
 			views.deep?.addChild?.("codeBlock", { title: "deep.ts" }),
 		]).toEqual([false, false, false]);
 		// ADM-CBL-24.3
-		expect(BAD_OWN.map((own) => views.explorer?.addChild?.("codeBlock", undefined, own as never))).toEqual([
-			false,
-			false,
-			false,
-		]);
+		expect(
+			BAD_OWN.map((own) => [
+				views.explorer?.addChild?.("codeBlock", undefined, own as never),
+				views.explorer?.setChildAttrs?.(0, file, own as never),
+				views["box-30"]?.setChildAttrs?.(0, {}, own as never),
+				views.explorer?.removeChild?.(0, own as never),
+			]),
+		).toEqual(BAD_OWN.map(() => [false, false, false, false]));
 		// 거절한 뒤에 받아 준 변경만 저장된다.
 		views.explorer?.setAttrs({ open: "끝" });
 		const after = await saveBody(canvasElement, scene);

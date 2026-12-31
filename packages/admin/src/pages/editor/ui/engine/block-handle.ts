@@ -140,13 +140,14 @@ function useChildEdits(editor: Editor, getPos: GetPos, custom: CustomBlock | und
 		const child = at && childOf(at.node, at.pos, index);
 		return at && child ? { at, child } : null;
 	};
-	/** 이 블록의 속성과 자식을 함께 바꾼다. */
+	/** 이 블록의 속성과 자식을 함께 바꾼다. 속성이 맞지 않으면 아무것도 바꾸지 않는다. */
 	const commit = (
 		{ pos, node }: Spot,
 		ownPatch: Attrs | undefined,
 		edit: (tr: Transaction) => void,
 		focus: boolean,
 	) => {
+		if (!isOwnPatch(ownPatch)) return false;
 		const own = custom && ownPatch ? merge(custom, node.attrs.attrs ?? {}, ownPatch) : undefined;
 		if (own === null) return false;
 		const change = (tr: Transaction) => {
@@ -166,7 +167,7 @@ function useChildEdits(editor: Editor, getPos: GetPos, custom: CustomBlock | und
 		setChildAttrs: (index: number, patch: Attrs, ownPatch?: Attrs) => {
 			const found = childAt(index);
 			if (found?.child.node.type.name === "codeBlock") {
-				const own = isOwnPatch(ownPatch) && changeCodeAttrs(found.child.node.attrs, patch);
+				const own = changeCodeAttrs(found.child.node.attrs, patch);
 				if (!own) return false;
 				const edit = (tr: Transaction) => {
 					for (const [name, value] of Object.entries(own)) tr.setNodeAttribute(found.child.pos, name, value);
