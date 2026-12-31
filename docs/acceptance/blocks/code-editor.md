@@ -21,7 +21,7 @@
 - **행동**: `@monti-cms/blocks/admin`의 내보내기와 초안 편집기 `codeBlock`의 렌더링 및 각 보이는 줄의 높이와 위치를 확인한다
 - **결과**:
   - `BLK-CED-1.1` `@monti-cms/blocks/admin`이 `codeEditor`, `createCodeEditor`, 그리고 `scope: "code"`인 `editorMarks.codeTip`·`editorMarks.codeFold`를 내보낸다
-  - `BLK-CED-1.2` 초안 `codeBlock`이 `@monti-cms/ui` `CodeEditorFrame` 안에서 `"TypeScript"` 헤더와 `--shiki-light`·`--shiki-dark` 실시간 문법 색 토큰을 그리고, 긴 한 줄(줄바꿈 없이 가로 스크롤)·빈 줄·접힌 줄에서도 `CodeNumber`·`CodeGround`·코드 줄이 24px 단위로 어긋나지 않고 맞는다
+  - `BLK-CED-1.2` 초안 `codeBlock`이 `@monti-cms/ui` `CodeEditorFrame` 안에서 `"TypeScript"` 헤더와 `--shiki-light`·`--shiki-dark` 실시간 문법 색 토큰을 그리고(라이트·다크 모든 줄 바탕 위 4.5:1 이상 대비), 긴 한 줄(줄바꿈 없이 가로 스크롤)·빈 줄·접힌 줄에서도 `CodeNumber`·`CodeGround`·코드 줄이 24px 단위로 어긋나지 않고 맞는다
 
 </details>
 
