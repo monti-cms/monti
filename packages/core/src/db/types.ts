@@ -57,10 +57,13 @@ export interface MediaTable {
 	trashed_at: NullableTimestamp;
 }
 
-/** 글이나 템플릿이 미디어 파일을 쓰는 곳. `source_id`는 외래 키가 아닌 논리 참조다. */
+/**
+ * 글·템플릿·플러그인 항목이 미디어 파일을 쓰는 곳. `source_kind`는 글이 `"entry"`, 템플릿이 `"template"`이고, 플러그인은 자기 종류
+ * 이름을 쓴다. `source_id`는 외래 키가 아닌 논리 참조다.
+ */
 export interface MediaUsesTable {
 	media_id: string;
-	source_kind: "entry" | "template";
+	source_kind: string;
 	source_id: string;
 	field_path: string;
 }

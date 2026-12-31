@@ -310,7 +310,7 @@ async function publishedTopic(name = "이름") {
 
 interface UseSeed {
 	media_id: string;
-	source_kind: "entry" | "template";
+	source_kind: string;
 	source_id: string;
 	field_path: string;
 }
@@ -621,7 +621,7 @@ it("ENT-CRT-5 본문·최상위 미디어·조건부 하위 미디어의 참조�
 		{ media_id: third, field_path: "body" },
 		{ media_id: first, field_path: "gallery" },
 		{ media_id: second, field_path: "layout.hero.image" },
-	].map((use) => ({ ...use, source_kind: "entry" as const, source_id: output.id }));
+	].map((use) => ({ ...use, source_kind: "entry", source_id: output.id }));
 	const sorted = (rows: UseSeed[]) =>
 		[...rows].sort((a, b) => `${a.field_path}${a.media_id}`.localeCompare(`${b.field_path}${b.media_id}`));
 	// ENT-CRT-5.1

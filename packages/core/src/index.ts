@@ -80,6 +80,7 @@ export {
 	type RemoveLooseFilesResult,
 	removeLooseFiles,
 } from "./resources/media/loose-files";
+export { removePluginMediaUses, replacePluginMediaUses } from "./resources/media/plugin-uses";
 export type { MediaItem } from "./resources/media/queries";
 export { planSchemaDiff } from "./resources/schema/schema-diff";
 export type { SchemaSnapshot } from "./resources/schema/snapshot";

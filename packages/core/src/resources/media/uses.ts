@@ -5,7 +5,7 @@ import { bodyReferences, type References, referencesIn, rejectInactive } from ".
 import { decodeData, everyTarget } from "../entries/decode";
 import { copyQuery, storedOf } from "../entries/read";
 
-/** `media_uses` 행을 쓰는 글이나 템플릿. */
+/** `media_uses` 행을 쓰는 글·템플릿·플러그인 항목. */
 interface UseSource {
 	source_kind: MediaUsesTable["source_kind"];
 	source_id: string;
