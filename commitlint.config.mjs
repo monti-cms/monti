@@ -33,6 +33,7 @@ export default {
 				"render",
 				"transfer",
 				"revisions",
+				"inbox",
 				"seo",
 				"mdx",
 				"blocks",
