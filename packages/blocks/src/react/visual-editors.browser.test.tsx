@@ -131,17 +131,33 @@ test("BLK-VIS-7 `<MontiAdmin />`의 `CodeExplorerEditor`가 빈 파일·거절 �
 
 	await openPublished();
 	// BLK-VIS-7.3
-	await expect.poll(shown).toEqual(["config"]);
+	await expect.poll(shown).toEqual(["config", "dup", "bad"]);
+	// BLK-VIS-7.3
+	expect(["./src//config.ts", "../bad.ts"].map((each) => button(each).query())).toEqual([null, null]);
 	// BLK-VIS-7.3
 	expect(
 		[field("파일 경로"), ...["파일 추가", "처음 열 파일", "파일 삭제"].map(button)].map((each) => each.query()),
 	).toEqual([null, null, null, null]);
 	await pick("blocks.tsx");
 	// BLK-VIS-7.3
-	await expect.poll(shown).toEqual(["blocks"]);
+	await expect.poll(shown).toEqual(["blocks", "dup", "bad"]);
+	/** 트리에 넣지 못한 코드가 탐색기 아래에 탐색기와 같은 폭으로 차례로 놓였는지. */
+	const isBelow = () => {
+		const [open, dup, bad] = codes().map((each) => (each.closest("[data-monti-code]") ?? each).getBoundingClientRect());
+		const [bar, tree] = [".monti-block-explorer-bar", "[role=tree]"].map((each) =>
+			inBody(each).getBoundingClientRect(),
+		);
+		if (!open || !dup || !bad || !bar || !tree) return false;
+		const isFullWidth = [dup, bad].every(({ left, right }) => left < bar.left + 2 && right > bar.right - 2);
+		return isFullWidth && dup.top > Math.max(open.bottom, tree.bottom) && bad.top > dup.bottom;
+	};
+	// BLK-VIS-7.3
+	await expect.poll(isBelow).toBe(true);
 	await button("파일 트리 접기").click();
 	// BLK-VIS-7.3
 	await expect.poll(() => isShown("[role=tree]")).toBe(false);
+	// BLK-VIS-7.3
+	expect([shown(), isBelow()]).toEqual([["blocks", "dup", "bad"], true]);
 });
 
 const BAR = ["chart bar", "x 월", "series 글 | 글 | chart-1", "data", "월 | 글", "1월 | 3", "2월 | 5"].join("\n");

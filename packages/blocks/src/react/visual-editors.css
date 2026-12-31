@@ -13,30 +13,24 @@
 	line-height: 1.5rem;
 }
 
-.monti-block-explorer-loose {
+/* 단추를 트리의 줄처럼 온 폭에 깔고, 긴 경로는 줄인다. */
+.monti-block-explorer-loose > button {
+	justify-content: flex-start;
 	width: 100%;
-	margin: 0;
-	border: 0;
-	background: none;
-	font: inherit;
-	font-size: 0.8125rem;
-	line-height: 1.25rem;
-	text-align: start;
+	padding-inline: 0.375rem;
+	font-weight: 400;
 }
 
 /* 편집기는 누른 것이 단추 자신일 때만 물러선다. */
-.monti-block-explorer-loose > * {
+.monti-block-explorer-loose span {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
 	pointer-events: none;
 }
 
-.monti-block-explorer-loose[title] > svg {
+.monti-block-explorer-loose > [title] > svg {
 	color: var(--monti-callout-warning);
-}
-
-.monti-block-explorer-loose[aria-current] {
-	background: color-mix(in oklch, currentColor 12%, transparent);
-	color: inherit;
-	font-weight: 500;
 }
 
 /* ── 편집기: 소스로 고치는 블록 ── */
@@ -97,7 +91,98 @@
 	margin: 0;
 }
 
-.monti-block-explorer-main.monti-block-explorer-main.monti-block-explorer-main [data-slot="code-block"] {
+.monti-block-explorer-main.monti-block-explorer-main.monti-block-explorer-main
+	> [data-node-view-content]
+	> [data-node-view-content-react]
+	> :not([data-kept])
+	[data-slot="code-block"] {
 	border: 0;
 	border-radius: 0;
+}
+
+/* 발행본: 트리에 넣지 못한 코드를 틀 아래에 둔다. 편집기는 자식을 한 칸에만 담으므로, 칸을 풀어 코드마다 격자에 놓고 틀의 테두리는 막대·트리·연 코드에만 따로 그린다. 그 1px만큼은 투명한 테두리로 비워 둔다. */
+.monti-block-explorer-frame[data-below] {
+	overflow: visible;
+	border-color: transparent;
+}
+
+.monti-block-explorer-frame[data-below]::before {
+	content: "";
+	z-index: 1;
+	grid-row: 1 / 3;
+	grid-column: 1 / -1;
+	margin: -1px;
+	border: 1px solid var(--monti-block-line);
+	border-radius: inherit;
+	pointer-events: none;
+}
+
+.monti-block-explorer-frame[data-below] > .monti-block-explorer-bar {
+	grid-row: 1;
+}
+
+.monti-block-explorer-frame[data-below] > .monti-block-explorer-side {
+	grid-row: 2;
+	grid-column: 1;
+}
+
+.monti-block-explorer-frame[data-below] > .monti-block-explorer-main.monti-block-explorer-main,
+.monti-block-explorer-frame[data-below]
+	> .monti-block-explorer-main.monti-block-explorer-main
+	> [data-node-view-content],
+.monti-block-explorer-frame[data-below]
+	> .monti-block-explorer-main.monti-block-explorer-main
+	> [data-node-view-content]
+	> [data-node-view-content-react] {
+	display: contents;
+}
+
+.monti-block-explorer-frame[data-below]
+	> .monti-block-explorer-main.monti-block-explorer-main.monti-block-explorer-main
+	> [data-node-view-content]
+	> [data-node-view-content-react]
+	> * {
+	grid-row: 2;
+	grid-column: 2;
+	overflow: hidden;
+	border-end-end-radius: 10px;
+}
+
+.monti-block-explorer-frame[data-below]
+	> .monti-block-explorer-side[hidden]
+	+ .monti-block-explorer-main.monti-block-explorer-main.monti-block-explorer-main
+	> [data-node-view-content]
+	> [data-node-view-content-react]
+	> * {
+	grid-column: 1 / -1;
+	border-end-start-radius: 10px;
+}
+
+.monti-block-explorer-frame[data-below]
+	> .monti-block-explorer-side
+	+ .monti-block-explorer-main.monti-block-explorer-main.monti-block-explorer-main
+	> [data-node-view-content]
+	> [data-node-view-content-react]
+	> [data-kept] {
+	grid-row: auto;
+	grid-column: 1 / -1;
+	overflow: visible;
+	margin: calc(1rem + 1px) -1px -1px;
+}
+
+@media (max-width: 639.98px) {
+	.monti-block-explorer-frame[data-below]::before {
+		grid-row: 1 / 4;
+	}
+
+	.monti-block-explorer-frame[data-below]
+		> .monti-block-explorer-side
+		+ .monti-block-explorer-main.monti-block-explorer-main.monti-block-explorer-main
+		> [data-node-view-content]
+		> [data-node-view-content-react]
+		> :not([data-kept]) {
+		grid-row: 3;
+		grid-column: 1;
+		border-end-start-radius: 10px;
+	}
 }
