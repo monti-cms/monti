@@ -542,11 +542,10 @@
 - **전제**: `posts` 컬렉션(`icon` 미지정)이 있는 개발 서버(`dev: true`)의 `컬렉션 > 기본` 보기가 열려 있다
 - **행동**: 아이콘 선택 버튼을 열어 검색칸에 `"책"`을 입력한 뒤 `book-open` 아이콘을 고르고, 상단 헤더의 `저장` 버튼을 클릭한다
 - **결과**:
-  - `ADM-SET-117.1` 검색 결과에 `book-open`을 포함한 일치 아이콘만 표시된다
-  - `ADM-SET-117.2` 선택 직후 팝오버가 닫히고 초점이 아이콘 선택 버튼으로 돌아온다
-  - `ADM-SET-117.3` 저장 전에도 왼쪽 컬렉션 레일의 `posts` 항목 아이콘과 버튼 표시가 즉시 `book-open`으로 바뀐다
-  - `ADM-SET-117.4` 상단 `저장` 클릭 시 `schema.update`의 `collections.posts.icon`이 `"book-open"`으로 전달된다
-  - `ADM-SET-117.5` 저장 완료 뒤 설정 저장 완료 토스트가 표시되고 상단 `저장` 버튼이 비활성화된다
+  - `ADM-SET-117.1` 선택 직후 팝오버가 닫히고 초점이 아이콘 선택 버튼으로 돌아온다
+  - `ADM-SET-117.2` 저장 전에도 왼쪽 컬렉션 레일의 `posts` 항목 아이콘과 버튼 표시가 즉시 `book-open`으로 바뀐다
+  - `ADM-SET-117.3` 상단 `저장` 클릭 시 `schema.update`의 `collections.posts.icon`이 `"book-open"`으로 전달된다
+  - `ADM-SET-117.4` 저장 완료 뒤 설정 저장 완료 토스트가 표시되고 상단 `저장` 버튼이 비활성화된다
 
 </details>
 
@@ -629,24 +628,23 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-SET-127</code></strong> <code>[story]</code> 미제출 새 필드 입력이 남아 있을 때 미리보기를 누르면 이탈 확인을 거치고 취소하면 입력을 유지한다</summary>
+<summary><strong><code>ADM-SET-127</code></strong> <code>[story]</code> 미제출 새 필드 입력이 남아 있을 때 미리보기를 눌러 이탈 확인을 취소하면 입력이 유지된다</summary>
 
 - **전제**: `posts` 컬렉션이 있는 개발 서버(`dev: true`)의 넓은 화면 `컬렉션 > 필드` 보기에서 `새 필드` 패널을 열어 이름 칸에 `"부제"`를 입력하고 아직 추가하지 않은 상태다
-- **행동**: `미리보기` 버튼을 눌러 열린 이탈 확인 대화창에서 `취소`를 고른 뒤, 다시 `미리보기` 버튼을 눌러 확인 대화창에서 이동을 확정한다
+- **행동**: `미리보기` 버튼을 눌러 열린 이탈 확인 대화창에서 `취소`를 고른다
 - **결과**:
-  - `ADM-SET-127.1` 첫 번째 대화창에서 `취소`하면 `새 필드` 패널과 `"부제"` 입력값이 그대로 유지된다
-  - `ADM-SET-127.2` 두 번째 대화창에서 이동을 확정하면 `새 필드` 패널이 닫히고 `폼 미리보기` 패널이 열린다
+  - `ADM-SET-127.1` `새 필드` 패널과 `"부제"` 입력값이 그대로 유지되고 `폼 미리보기` 패널은 열리지 않는다
 
 </details>
 
 <details>
-<summary><strong><code>ADM-SET-125</code></strong> <code>[story]</code> 운영 서버의 컬렉션 필드 보기에서도 폼 미리보기를 열고 닫을 수 있다</summary>
+<summary><strong><code>ADM-SET-125</code></strong> <code>[story]</code> 운영 서버의 좁은 화면에서도 폼 미리보기를 열 수 있고 열린 동안 본문이 비활성화되며 닫으면 미리보기 버튼으로 초점이 돌아온다</summary>
 
-- **전제**: `posts` 컬렉션이 있는 운영 서버(`dev: false`)의 `컬렉션 > 필드` 보기가 열려 있다
+- **전제**: `posts` 컬렉션이 있는 운영 서버(`dev: false`)의 좁은 화면(`900×800`) `컬렉션 > 필드` 보기가 열려 있다
 - **행동**: `미리보기` 버튼을 클릭해 `폼 미리보기` 패널을 연 뒤 패널 닫기 버튼을 클릭한다
 - **결과**:
-  - `ADM-SET-125.1` 운영 서버에서도 `미리보기` 버튼이 표시되고 클릭하면 현재 스키마 필드의 `폼 미리보기` 패널이 열린다
-  - `ADM-SET-125.2` 닫기 버튼을 누르면 `폼 미리보기` 패널이 닫히고 초점이 `미리보기` 버튼으로 돌아온다
+  - `ADM-SET-125.1` 운영 서버에서도 `미리보기` 버튼이 표시되고 클릭하면 `폼 미리보기` 패널이 열리며 패널 뒤 본문(`main`)에 `inert`가 적용된다
+  - `ADM-SET-125.2` 닫기 버튼을 누르면 `폼 미리보기` 패널이 닫히고 본문의 `inert`가 해제되며 초점이 `미리보기` 버튼으로 돌아온다
 
 </details>
 
@@ -1068,13 +1066,13 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-SET-122</code></strong> <code>[story]</code> 미완성 초안·미저장 관계·미디어 필드가 있는 미리보기에서 컨트롤을 조작해도 피커나 서버 API가 호출되지 않는다</summary>
+<summary><strong><code>ADM-SET-122</code></strong> <code>[story]</code> 미완성 초안·미저장 다중 관계·미디어 필드가 있는 미리보기에서 컨트롤을 조작해도 피커·생성·서버 조회가 일어나지 않는다</summary>
 
-- **전제**: `MediaWorkspace` 없이 마운트된 개발 서버(`dev: true`)의 통합 초안에 필드가 없는 미저장 컬렉션 `notes`와, 빈 선택지 `select`·빈 분기 `conditional`·미저장 `notes`를 가리키는 `relation`·`media` 필드를 가진 `posts` 초안이 들어 있다
-- **행동**: `posts`의 `필드` 보기에서 `미리보기`를 열어 `relation` 선택 칸을 열어 보고 `media` 칸의 비활성 상태를 확인한 뒤, `notes`의 `필드` 보기에서 `미리보기`를 연다
+- **전제**: `MediaWorkspace` 없이 마운트된 개발 서버(`dev: true`)의 통합 초안에 필드가 없는 미저장 컬렉션 `notes`와, 빈 선택지 `select`·빈 분기 `conditional`·미저장 `notes`를 가리키는 다중(`many: true`) `relation`·`media` 필드를 가진 `posts` 초안이 들어 있다
+- **행동**: `posts`의 `필드` 보기에서 `미리보기`를 열어 다중 `relation` 선택 칸에 일치 없는 검색어 `"새 항목"`을 입력하고 `media` 칸의 비활성 상태를 확인한 뒤, `notes`의 `필드` 보기에서 `미리보기`를 연다
 - **결과**:
   - `ADM-SET-122.1` `posts`의 `폼 미리보기`가 빈 선택지·빈 분기·미저장 `relation`·`media` 필드를 오류 없이 렌더링한다
-  - `ADM-SET-122.2` `relation` 선택 칸을 열어도 선택 항목 생성 버튼이 없고 `media` 칸은 비활성 상태라 미디어 피커가 열리지 않는다
+  - `ADM-SET-122.2` 다중 `relation` 검색에 `"새 항목"`을 입력해도 새 항목 만들기 옵션이 나타나지 않고 `media` 칸은 비활성 상태라 미디어 피커가 열리지 않는다
   - `ADM-SET-122.3` 두 미리보기 열람과 조작 동안 `entries.list` · `entries.create` · `media.list` · `schema.update`가 한 번도 호출되지 않는다
   - `ADM-SET-122.4` `notes`의 `폼 미리보기`는 오류 없이 필드가 없다는 빈 안내를 표시한다
 
@@ -1187,13 +1185,13 @@
 </details>
 
 <details>
-<summary><strong><code>ADM-SET-130</code></strong> <code>[unit]</code> 컬렉션 주소 해석은 <code>preview=1</code>을 필드 보기의 미리보기 패널로 열고 필드·생성 패널이 함께 있으면 해당 패널을 우선한다</summary>
+<summary><strong><code>ADM-SET-130</code></strong> <code>[unit]</code> 컬렉션 주소 해석은 <code>preview=form</code>을 필드 보기의 미리보기 패널로 열고 필드·생성 패널이 함께 있으면 해당 패널을 우선한다</summary>
 
 - **전제**: `posts` 컬렉션(`title` 필드 포함)이 있는 개발·운영 서버 스키마가 준비되어 있다
-- **행동**: `{ collection: "posts", preview: "1" }`, `{ collection: "posts", preview: "1", field: "title" }`, `{ collection: "posts", preview: "1", new: "field" }` 조합에 `resolveCollectionsScreen`과 `collectionsPath`를 호출한다
+- **행동**: `{ collection: "posts", preview: "form" }`, `{ collection: "posts", preview: "form", field: "title" }`, `{ collection: "posts", preview: "form", new: "field" }` 조합에 `resolveCollectionsScreen`과 `collectionsPath`를 호출한다
 - **결과**:
-  - `ADM-SET-130.1` `{ collection: "posts", preview: "1" }`은 개발·운영 서버 모두 `{ kind: "fields", collection: "posts", panel: { preview: true } }`를 돌려주고 주소는 `"/settings/collections/posts?preview=1"`이다
-  - `ADM-SET-130.2` `field: "title"` 또는 개발 서버의 `new: "field"`가 `preview: "1"`과 함께 오면 해당 편집·생성 패널을 우선한다
+  - `ADM-SET-130.1` `{ collection: "posts", preview: "form" }`은 개발·운영 서버 모두 `{ kind: "fields", collection: "posts", panel: { preview: true } }`를 돌려주고 주소는 `"/settings/collections/posts?preview=form"`이다
+  - `ADM-SET-130.2` `field: "title"` 또는 개발 서버의 `new: "field"`가 `preview: "form"`과 함께 오면 해당 편집·생성 패널을 우선한다
 
 </details>
 

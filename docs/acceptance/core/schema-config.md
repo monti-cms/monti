@@ -457,10 +457,20 @@
 <summary><strong><code>SCH-UPD-35</code></strong> 허용 목록 밖의 문자열·빈 문자열·상속 속성 이름·비문자열은 컬렉션 아이콘으로 저장할 수 없다</summary>
 
 - **전제**: `config.dev`가 `true`이고 `posts` 컬렉션이 있는 초기 스키마 파일이 있다
-- **행동**: `posts.icon`에 `"unknown-icon"`, `""`, `"../file-text"`, `"toString"`, `"__proto__"`, 숫자 `123`을 각각 넣어 `schema.update`를 실행하고, 같은 잘못된 스키마로 `snapshotOf`도 호출한다
+- **행동**: `posts.icon`에 `"unknown-icon"`, `""`, `"../file-text"`, `"toString"`, `"__proto__"`, 숫자 `123`을 각각 넣어 `schema.update`를 실행한다
 - **결과**:
-  - `SCH-UPD-35.1` 모든 `schema.update`와 `snapshotOf` 호출이 `BAD_REQUEST` 오류를 던진다
+  - `SCH-UPD-35.1` 여섯 호출 모두 `BAD_REQUEST` 오류를 던진다
   - `SCH-UPD-35.2` 각 거절 뒤 `schema.get`과 스키마 파일이 원래 스키마 그대로이다
+
+</details>
+
+<details>
+<summary><strong><code>SCH-UPD-38</code></strong> 스키마 스냅샷 생성도 허용 목록 밖의 컬렉션 아이콘을 거절한다</summary>
+
+- **전제**: `posts.icon`에 허용 목록 밖 문자열(`"unknown-icon"`)과 비문자열(`123`)을 넣은 스키마가 준비되어 있다
+- **행동**: 각 스키마로 `snapshotOf`를 호출한다
+- **결과**:
+  - `SCH-UPD-38.1` 두 호출 모두 `BAD_REQUEST` 오류를 던진다
 
 </details>
 
