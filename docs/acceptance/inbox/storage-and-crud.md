@@ -491,12 +491,12 @@
 </details>
 
 <details>
-<summary><strong><code>INB-HLP-1</code></strong> 헬퍼와 작업 명세는 1단계 인박스 작업과 단건·다건 분기 규칙을 실행 문맥에 맞게 노출한다</summary>
+<summary><strong><code>INB-HLP-1</code></strong> 헬퍼와 작업 명세는 인박스 작업과 단건·다건 분기 규칙을 실행 문맥에 맞게 노출한다</summary>
 
 - **전제**: `inbox()` 플러그인이 등록된 엔진이 있다
 - **행동**: `monti`, `monti.transaction`의 `tx`, `monti.dryRun`의 `tx`에서 `inboxOf` 결과를 확인하고 `monti.spec()`을 조회한다
 - **결과**:
-  - `INB-HLP-1.1` `monti`와 `transaction`의 `inboxOf`는 1단계 작업 6종(`list`, `get`, `tags`, `create`, `update`, `delete`)을, `dryRun`은 쓰기 3종(`create`, `update`, `delete`)만 노출한다
+  - `INB-HLP-1.1` `monti`의 `inboxOf`는 인박스 작업 8종(`list`, `get`, `tags`, `create`, `update`, `delete`, `promote`, `fetchLink`)을, `transaction`은 `fetchLink`를 뺀 7종을, `dryRun`은 쓰기 4종(`create`, `update`, `delete`, `promote`)만 노출한다
   - `INB-HLP-1.2` `monti.spec()`의 `inbox.update`·`inbox.delete` 입력 스키마가 단건(`id`)과 다건(`ids`) 분기 및 필드 설명을 포함한다
 
 </details>
